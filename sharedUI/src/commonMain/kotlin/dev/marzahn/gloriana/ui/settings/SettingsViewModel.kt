@@ -12,8 +12,8 @@ import dev.marzahn.gloriana.logic.keys.KeyFindings
 import dev.marzahn.gloriana.logic.keys.KeyVault
 import dev.marzahn.gloriana.logic.keys.KeysOpening
 import dev.marzahn.gloriana.logic.keys.VaultState
-import dev.marzahn.gloriana.ui.connections.CommandResult
 import dev.marzahn.gloriana.ui.connections.ConnectionCommands
+import dev.marzahn.gloriana.ui.connections.ConnectionSessions
 import dev.marzahn.gloriana.ui.connections.PassphraseIntent
 import dev.marzahn.gloriana.ui.connections.UnlockFlow
 import dev.marzahn.gloriana.ui.connections.UnlockPrompt
@@ -21,6 +21,7 @@ import dev.marzahn.gloriana.ui.connections.UnlockPromptSlot
 import dev.marzahn.gloriana.ui.connections.WriteFailure
 import dev.marzahn.gloriana.ui.connections.failure
 import dev.marzahn.gloriana.ui.lists.Deleted
+import dev.marzahn.gloriana.ui.lists.ItemWork
 import dev.marzahn.gloriana.ui.lists.UserOrderMoves
 import dev.marzahn.gloriana.ui.messages.AppMessage
 import dev.marzahn.gloriana.ui.messages.AppMessages
@@ -45,6 +46,8 @@ import kotlin.uuid.Uuid
 
 data class ConnectionRowState(val connection: Connection, val isDefault: Boolean, val secrets: SecretsState) {
   val id: Uuid get() = connection.id
+
+  val name: String get() = connection.fields.name
 }
 
 sealed interface ConnectionsList {
@@ -77,19 +80,7 @@ sealed interface KeysNote {
 
 data class StartOverSheet(val holding: Int?, val erasing: Boolean)
 
-sealed interface RowActivity {
-  data object Idle : RowActivity
-
-  data class MakingDefault(val row: ConnectionRowState) : RowActivity
-
-  data class ConfirmingDelete(val row: ConnectionRowState) : RowActivity
-
-  data class Deleting(val row: ConnectionRowState) : RowActivity
-
-  data class DeleteFailed(val row: ConnectionRowState) : RowActivity
-
-  data class NotMadeDefault(val row: ConnectionRowState) : RowActivity
-}
+data class RowAtWork(val row: ConnectionRowState, val work: ItemWork)
 
 data class SettingsState(
   val connections: ConnectionsList = ConnectionsList.Loading,
@@ -99,7 +90,7 @@ data class SettingsState(
   val locked: List<String> = emptyList(),
   val unlock: UnlockPrompt? = null,
   val startOver: StartOverSheet? = null,
-  val rowActivity: RowActivity = RowActivity.Idle,
+  val rowsAtWork: List<RowAtWork> = emptyList(),
   val focus: ListFocus = ListFocus.None,
 )
 
@@ -116,9 +107,9 @@ sealed interface SettingsIntent {
 
   data class AskToDelete(val row: ConnectionRowState) : SettingsIntent
 
-  data object CancelDelete : SettingsIntent
+  data class CancelDelete(val row: ConnectionRowState) : SettingsIntent
 
-  data object ConfirmDelete : SettingsIntent
+  data class ConfirmDelete(val row: ConnectionRowState) : SettingsIntent
 
   data object AskToStartOver : SettingsIntent
 
@@ -136,16 +127,16 @@ sealed interface SettingsIntent {
 private data class SettingsSession(
   val startOver: StartOverStep = StartOverStep.Idle,
   val unlock: UnlockPrompt? = null,
-  val rows: RowActivity = RowActivity.Idle,
   val focusFirstRow: Boolean = false,
 )
 
-private class Stored(val connections: List<Connection>, val default: Uuid?)
+private class Stored(val connections: List<Connection>, val default: Uuid?, val work: Map<Uuid, ItemWork>)
 
 class SettingsViewModel(
   private val repository: ConnectionRepository,
   private val vault: KeyVault,
   private val commands: ConnectionCommands,
+  sessions: ConnectionSessions,
   private val messages: AppMessages,
 ) : ViewModel() {
   private val attempts = MutableStateFlow(0)
@@ -155,7 +146,7 @@ class SettingsViewModel(
 
   @OptIn(ExperimentalCoroutinesApi::class)
   private val stored: Flow<Result<Stored>> = attempts.flatMapLatest {
-    combine(moves.arranged, repository.defaultConnection(), ::Stored)
+    combine(moves.arranged, repository.defaultConnection(), sessions.heldWork, ::Stored)
       .map { Result.success(it) }
       .catch { emit(Result.failure(it)) }
   }
@@ -183,7 +174,7 @@ class SettingsViewModel(
         locked = list.lockedNames(),
         unlock = current.unlock,
         startOver = current.startOver.sheet(holding),
-        rowActivity = current.rows,
+        rowsAtWork = loaded.getOrNull()?.let { list.rowsAtWork(it.work) }.orEmpty(),
         focus = focus(list, deleted, current.focusFirstRow),
       )
     }.stateIn(viewModelScope, WhileCollected, SettingsState())
@@ -210,10 +201,10 @@ class SettingsViewModel(
   fun on(intent: SettingsIntent) {
     when (intent) {
       SettingsIntent.Retry -> attempts.update { it + 1 }
-      is SettingsIntent.MakeDefault -> makeDefault(intent.row)
-      is SettingsIntent.AskToDelete -> rows(RowActivity.ConfirmingDelete(intent.row))
-      SettingsIntent.CancelDelete -> rows(RowActivity.Idle)
-      SettingsIntent.ConfirmDelete -> confirmDelete()
+      is SettingsIntent.MakeDefault -> commands.onStored.makeDefault(intent.row.id, intent.row.name)
+      is SettingsIntent.AskToDelete -> commands.onStored.askToDelete(intent.row.id)
+      is SettingsIntent.CancelDelete -> commands.onStored.cancelDelete(intent.row.id)
+      is SettingsIntent.ConfirmDelete -> commands.onStored.confirmDelete(intent.row.id, intent.row.name)
       SettingsIntent.AskToStartOver -> startOver(StartOverStep.Confirming)
       SettingsIntent.CancelStartOver -> startOver(StartOverStep.Idle)
       SettingsIntent.ConfirmStartOver -> confirmStartOver()
@@ -228,37 +219,10 @@ class SettingsViewModel(
     }
   }
 
-  private fun rows(activity: RowActivity) = session.update { it.copy(rows = activity) }
-
   private fun startOver(step: StartOverStep) = session.update { it.copy(startOver = step) }
 
   private fun closeStartOverQuestion() = session.update { current ->
     if (current.startOver is StartOverStep.Confirming) current.copy(startOver = StartOverStep.Idle) else current
-  }
-
-  private fun makeDefault(row: ConnectionRowState) {
-    if (session.value.rows is RowActivity.MakingDefault) return
-    rows(RowActivity.MakingDefault(row))
-    viewModelScope.launch {
-      when (commands.makeDefault(row.connection)) {
-        CommandResult.Done -> rows(RowActivity.Idle)
-        CommandResult.Failed -> rows(RowActivity.NotMadeDefault(row))
-      }
-    }
-  }
-
-  private fun confirmDelete() {
-    val row = session.updateAndClaim { current ->
-      (current.rows as? RowActivity.ConfirmingDelete)?.row
-        ?.let { current.copy(rows = RowActivity.Deleting(it)) to it }
-        ?: (current to null)
-    } ?: return
-    viewModelScope.launch {
-      when (commands.delete(row.connection)) {
-        CommandResult.Done -> rows(RowActivity.Idle)
-        CommandResult.Failed -> rows(RowActivity.DeleteFailed(row))
-      }
-    }
   }
 
   private fun confirmStartOver() {
@@ -289,6 +253,11 @@ class SettingsViewModel(
 private fun ConnectionsList.holding(findings: KeyFindings): Int? = when (this) {
   is ConnectionsList.Loaded -> findings.countHolding(rows.map { it.connection })
   ConnectionsList.Loading, ConnectionsList.CouldNotLoad -> null
+}
+
+private fun ConnectionsList.rowsAtWork(work: Map<Uuid, ItemWork>): List<RowAtWork> = when (this) {
+  is ConnectionsList.Loaded -> rows.mapNotNull { row -> work[row.id]?.let { RowAtWork(row, it) } }
+  ConnectionsList.Loading, ConnectionsList.CouldNotLoad -> emptyList()
 }
 
 private fun ConnectionsList.lockedNames(): List<String> = when (this) {

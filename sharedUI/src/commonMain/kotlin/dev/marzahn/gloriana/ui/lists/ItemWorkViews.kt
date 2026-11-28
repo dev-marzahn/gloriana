@@ -3,11 +3,11 @@ package dev.marzahn.gloriana.ui.lists
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import dev.marzahn.gloriana.ui.components.Confirmation
+import dev.marzahn.gloriana.ui.components.DefaultDeletion
 import dev.marzahn.gloriana.ui.components.GlorianaConfirmation
 import dev.marzahn.gloriana.ui.components.MenuItem
 import dev.marzahn.gloriana.ui.components.NotDeletedNote
 import dev.marzahn.gloriana.ui.components.NotMadeDefaultNote
-import dev.marzahn.gloriana.ui.components.RefusedAsDefaultCopy
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.delete
 import dev.marzahn.gloriana.ui.resources.delete_title
@@ -22,13 +22,13 @@ import org.jetbrains.compose.resources.stringResource
 fun ItemWorkNotes(
   work: ItemWork,
   name: String,
-  refused: RefusedAsDefaultCopy,
+  copy: DeleteItemCopy,
   onMakeDefault: () -> Unit,
   onAskToDelete: () -> Unit,
   modifier: Modifier = Modifier,
 ) {
   if (work.notMadeDefault) NotMadeDefaultNote(name, onMakeDefault, modifier)
-  work.notDeleted?.let { why -> NotDeletedNote(why, name, refused, onAskToDelete, modifier) }
+  work.notDeleted?.let { why -> NotDeletedNote(why, name, copy.default, onAskToDelete, modifier) }
 }
 
 @Composable
@@ -53,17 +53,19 @@ fun ItemDeleteQuestion(
   )
 }
 
-class DeleteItemCopy(val label: StringResource, val defaultCantDelete: StringResource)
+class DeleteItemCopy(val label: StringResource, val default: DefaultDeletion)
 
 @Composable
 fun makeDefaultMenuItem(isDefault: Boolean, onClick: () -> Unit): MenuItem? =
   MenuItem(stringResource(Res.string.make_default), Res.drawable.ic_star, onClick).takeUnless { isDefault }
 
 @Composable
-fun deleteMenuItem(copy: DeleteItemCopy, isDefault: Boolean, onClick: () -> Unit): MenuItem = MenuItem(
-  stringResource(copy.label),
-  Res.drawable.ic_delete,
-  onClick = onClick,
-  enabled = !isDefault,
-  detail = if (isDefault) stringResource(copy.defaultCantDelete) else null,
-)
+fun deleteMenuItem(copy: DeleteItemCopy, isDefault: Boolean, onClick: () -> Unit): MenuItem {
+  val label = stringResource(copy.label)
+  val default = copy.default
+  return if (isDefault && default is DefaultDeletion.Refused) {
+    MenuItem(label, Res.drawable.ic_delete, onClick, enabled = false, detail = stringResource(default.menuDetail))
+  } else {
+    MenuItem(label, Res.drawable.ic_delete, onClick)
+  }
+}

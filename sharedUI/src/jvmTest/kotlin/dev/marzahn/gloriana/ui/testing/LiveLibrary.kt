@@ -119,7 +119,17 @@ class CountedChats : ChatsUsing {
     counts[key] = chats
   }
 
-  override suspend fun count(setting: ChatSetting, id: Uuid): Int = counts[setting to id] ?: 0
+  @Volatile
+  private var countable = true
+
+  fun cannotCount() {
+    countable = false
+  }
+
+  override suspend fun count(setting: ChatSetting, id: Uuid): Int {
+    check(countable) { "The chats cannot be read" }
+    return counts[setting to id] ?: 0
+  }
 
   override suspend fun move(setting: ChatSetting.EveryChatHasOne, from: Uuid, to: Uuid) = moved(setting, from, to)
 

@@ -11,7 +11,7 @@
     <string name="format_openai_responses">OpenAI Responses</string>
 
     <string name="delete_connection">Delete Connection</string>
-    <string name="snack_made_default">%1$s is the default Connection.</string>
+    <string name="snack_made_default_connection">%1$s is the default Connection.</string>
 
     <string name="key_missing_key">Key missing: enter it again</string>
     <string name="key_missing_headers">Header values missing: enter them again</string>
@@ -258,6 +258,14 @@
     <string name="delete_connection_key">Its key becomes unreadable in every file Gloriana keeps. An encrypted backup made before now still holds the key.</string>
     <string name="delete_connection_headers">Its header values become unreadable in every file Gloriana keeps.</string>
     <string name="delete_connection_default">%1$s is the default, so no Connection will be the default.</string>
+    <plurals name="delete_connection_chats">
+        <item quantity="one">%1$d chat uses it and moves to the default Connection, %2$s.</item>
+        <item quantity="other">%1$d chats use it and move to the default Connection, %2$s.</item>
+    </plurals>
+    <plurals name="delete_connection_chats_cleared">
+        <item quantity="one">%1$d chat uses it and will have no Connection until you pick one for it.</item>
+        <item quantity="other">%1$d chats use it and will have no Connection until you pick one for them.</item>
+    </plurals>
 
     <string name="connection_error">This Connection couldn't be loaded.</string>
     <string name="connection_error_detail">Nothing was changed. Retry, or go back to Settings.</string>
@@ -328,8 +336,6 @@
     <string name="two_sentences">%1$s %2$s</string>
     <string name="formats_two">%1$s, %2$s</string>
     <string name="range_groups_two">%1$s; %2$s</string>
-    <string name="not_made_default">%1$s wasn't made the default.</string>
-    <string name="not_made_default_detail">Nothing was changed. Retry.</string>
     <string name="samplers_pick_format">Pick an API format to see its samplers.</string>
     <string name="cancel_replace_value">Keep the saved value</string>
 

@@ -195,8 +195,11 @@ fun PresetDeleteQuestion(page: PresetPageState.Shown, onIntent: (PresetIntent) -
     lines = { impact ->
       listOfNotNull(
         stringResource(Res.string.delete_text, page.name),
-        (impact as? DeleteImpact.MovesChats)?.let {
-          pluralStringResource(Res.plurals.delete_preset_chats, it.chats, it.chats, it.defaultName)
+        when (impact) {
+          is DeleteImpact.MovesChats -> impact.movingTo?.let { default ->
+            pluralStringResource(Res.plurals.delete_preset_chats, impact.chats, impact.chats, default)
+          }
+          DeleteImpact.NoChats, DeleteImpact.Unknown -> null
         },
       )
     },

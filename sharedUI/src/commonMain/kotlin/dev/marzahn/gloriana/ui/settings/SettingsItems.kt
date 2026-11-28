@@ -5,7 +5,6 @@ import dev.marzahn.gloriana.ui.resources.settings_group_connections
 import dev.marzahn.gloriana.ui.resources.settings_group_every_connection
 import dev.marzahn.gloriana.ui.resources.settings_group_keys
 import org.jetbrains.compose.resources.StringResource
-import kotlin.uuid.Uuid
 
 internal sealed interface SettingsItem {
   val key: String
@@ -43,8 +42,6 @@ internal sealed interface SettingsItem {
   }
 }
 
-internal fun connectionKey(id: Uuid) = "connection-$id"
-
 internal class SettingsRows(state: SettingsState, inPane: Boolean, reordering: Boolean) {
   val connections = (state.connections as? ConnectionsList.Loaded)?.rows.orEmpty()
 
@@ -72,7 +69,7 @@ internal class SettingsRows(state: SettingsState, inPane: Boolean, reordering: B
   }
 
   val focusAfterDelete: String? = (state.focus as? ListFocus.Row)?.let { focused ->
-    connections.getOrNull(focused.index)?.let { connectionKey(it.id) }
+    connections.getOrNull(focused.index)?.let { it.id.toString() }
       ?: after.firstOrNull { it == SettingsItem.Add || it == SettingsItem.Empty }?.key
   }
 }

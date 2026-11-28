@@ -1,26 +1,21 @@
 package dev.marzahn.gloriana.ui.settings
 
 import androidx.compose.runtime.Composable
-import dev.marzahn.gloriana.ui.connections.DeleteConnectionConfirmation
+import androidx.navigation3.runtime.NavKey
+import dev.marzahn.gloriana.ui.connections.ConnectionRoute
+import dev.marzahn.gloriana.ui.connections.DeleteConnectionQuestion
 import dev.marzahn.gloriana.ui.connections.StartOverConfirmation
 import dev.marzahn.gloriana.ui.connections.UnlockPromptSheet
 
-private class DeleteSheet(val row: ConnectionRowState, val deleting: Boolean)
-
 @Composable
-internal fun SettingsSheets(state: SettingsState, onIntent: (SettingsIntent) -> Unit) {
-  val delete = when (val activity = state.rowActivity) {
-    is RowActivity.ConfirmingDelete -> DeleteSheet(activity.row, deleting = false)
-    is RowActivity.Deleting -> DeleteSheet(activity.row, deleting = true)
-    RowActivity.Idle, is RowActivity.MakingDefault, is RowActivity.DeleteFailed, is RowActivity.NotMadeDefault -> null
-  }
-  delete?.let { sheet ->
-    DeleteConnectionConfirmation(
-      sheet.row.connection,
-      sheet.row.isDefault,
-      sheet.deleting,
-      onConfirm = { onIntent(SettingsIntent.ConfirmDelete) },
-      onDismiss = { onIntent(SettingsIntent.CancelDelete) },
+internal fun SettingsSheets(state: SettingsState, selected: NavKey?, onIntent: (SettingsIntent) -> Unit) {
+  state.rowsAtWork.withoutPage(selected).forEach { (row, work) ->
+    DeleteConnectionQuestion(
+      row.connection,
+      row.isDefault,
+      work,
+      onConfirm = { onIntent(SettingsIntent.ConfirmDelete(row)) },
+      onDismiss = { onIntent(SettingsIntent.CancelDelete(row)) },
     )
   }
   state.unlock?.let { prompt -> UnlockPromptSheet(prompt) { onIntent(SettingsIntent.Passphrase(it)) } }
@@ -33,3 +28,6 @@ internal fun SettingsSheets(state: SettingsState, onIntent: (SettingsIntent) -> 
     )
   }
 }
+
+internal fun List<RowAtWork>.withoutPage(selected: NavKey?): List<RowAtWork> =
+  filterNot { ConnectionRoute.Saved(it.row.id) == selected }

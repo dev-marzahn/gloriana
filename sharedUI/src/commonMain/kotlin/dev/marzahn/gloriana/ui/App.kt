@@ -21,6 +21,7 @@ import dev.marzahn.gloriana.ui.navigation.Shell
 import dev.marzahn.gloriana.ui.navigation.ShellNavigator
 import dev.marzahn.gloriana.ui.navigation.platformHasSystemBack
 import dev.marzahn.gloriana.ui.navigation.rememberShellNavigator
+import dev.marzahn.gloriana.ui.settings.RowWorkClosesOnLeavingSettings
 import dev.marzahn.gloriana.ui.setup.FirstSetup
 import dev.marzahn.gloriana.ui.setup.SetupGate
 import dev.marzahn.gloriana.ui.tasks.NoticeTaps
@@ -49,6 +50,7 @@ fun App(modifier: Modifier = Modifier) {
         shell = {
           shell()
           LaunchedEffect(noticeTaps, navigator) { noticeTaps.openWhileShown(navigator) }
+          RowWorkClosesOnLeavingSettings(navigator)
         },
       )
     },

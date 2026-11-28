@@ -86,6 +86,7 @@ import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
+import kotlin.uuid.Uuid
 
 private val ChevronSize = 24.dp
 
@@ -121,7 +122,7 @@ fun SettingsScreen(modifier: Modifier = Modifier) {
       onDismiss = { creating = false },
     )
   }
-  SettingsSheets(state, viewModel::on)
+  SettingsSheets(state, selected, viewModel::on)
 }
 
 @Composable
@@ -143,7 +144,7 @@ internal fun SettingsContent(
       stringResource(Res.string.settings_nothing_picked_text),
     )
   }
-  val list = rememberReorderableList(moves, ::connectionKey)
+  val list = rememberReorderableList(moves, Uuid::toString)
   val reorder = list.control(stringResource(Res.string.settings_group_connections), connections.orEmpty().size)
   val content = TopLevelContent.Items(
     nothingPicked,
@@ -203,7 +204,7 @@ private fun SettingsList(
         actions,
         row,
         { actions.onOpen(route) },
-        row.modifier.then(focus(connectionKey(connection.id))),
+        row.modifier.then(focus(connection.id.toString())),
       )
     }
     items(rows.after, key = { it.key }) { item -> Item(scope, item) }
@@ -223,7 +224,7 @@ private fun LazyItemScope.Item(scope: ListScope, item: SettingsItem) = with(scop
       style = GlorianaTheme.type.material.labelLarge,
       color = GlorianaTheme.colors.textSubtle,
     )
-    SettingsItem.Notes -> ConnectionNotes(state, actions.onIntent)
+    SettingsItem.Notes -> ConnectionNotes(state, selected, actions.onIntent)
     SettingsItem.Loading -> Skeleton { RowSkeletons() }
     SettingsItem.LoadFailed -> RetryNote(
       stringResource(Res.string.connections_error),

@@ -2,6 +2,8 @@ package dev.marzahn.gloriana.logic.connection
 
 import dev.marzahn.gloriana.logic.keys.KeysBlocked
 
+data class ChatsOnDelete(val chats: Int, val movingTo: String?)
+
 sealed interface ConnectionSaveResult {
   class Saved(val connection: Connection) : ConnectionSaveResult
 

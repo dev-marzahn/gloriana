@@ -14,8 +14,6 @@ import dev.marzahn.gloriana.ui.resources.character_invisible
 import dev.marzahn.gloriana.ui.resources.character_line_break
 import dev.marzahn.gloriana.ui.resources.character_space
 import dev.marzahn.gloriana.ui.resources.character_special
-import dev.marzahn.gloriana.ui.resources.delete_failed
-import dev.marzahn.gloriana.ui.resources.delete_failed_detail
 import dev.marzahn.gloriana.ui.resources.error_header_name_character
 import dev.marzahn.gloriana.ui.resources.error_header_name_taken
 import dev.marzahn.gloriana.ui.resources.error_header_reserved
@@ -42,8 +40,6 @@ import dev.marzahn.gloriana.ui.resources.missing_note_headers
 import dev.marzahn.gloriana.ui.resources.missing_note_key
 import dev.marzahn.gloriana.ui.resources.missing_note_key_detail
 import dev.marzahn.gloriana.ui.resources.missing_note_values_detail
-import dev.marzahn.gloriana.ui.resources.not_made_default
-import dev.marzahn.gloriana.ui.resources.not_made_default_detail
 import dev.marzahn.gloriana.ui.resources.not_saved_detail
 import dev.marzahn.gloriana.ui.resources.not_saved_storage_detail
 import dev.marzahn.gloriana.ui.resources.reason_bad_address
@@ -174,10 +170,6 @@ fun PageNote.text(name: String): AnnotatedString = when (this) {
     )
   }
   is PageNote.NotSaved -> notSavedText(failure, ConnectionSaveFailures, name)
-  PageNote.NotDeleted ->
-    boldThenPlain(stringResource(Res.string.delete_failed, name), stringResource(Res.string.delete_failed_detail))
-  PageNote.NotMadeDefault ->
-    boldThenPlain(stringResource(Res.string.not_made_default, name), stringResource(Res.string.not_made_default_detail))
 }
 
 @Composable

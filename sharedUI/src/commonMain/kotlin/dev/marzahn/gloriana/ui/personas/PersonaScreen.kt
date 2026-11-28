@@ -30,6 +30,7 @@ import dev.marzahn.gloriana.ui.components.NotSavedCopy
 import dev.marzahn.gloriana.ui.components.NotSavedNote
 import dev.marzahn.gloriana.ui.components.PageBack
 import dev.marzahn.gloriana.ui.components.PageName
+import dev.marzahn.gloriana.ui.components.DefaultDeletion
 import dev.marzahn.gloriana.ui.components.RefusedAsDefaultCopy
 import dev.marzahn.gloriana.ui.components.RetryNote
 import dev.marzahn.gloriana.ui.components.SaveButton
@@ -76,10 +77,13 @@ import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
 
-private val PersonaRefusedAsDefault =
-  RefusedAsDefaultCopy(Res.string.persona_refused_default, Res.string.persona_refused_default_detail)
-
-private val DeletePersonaCopy = DeleteItemCopy(Res.string.delete_persona, Res.string.persona_default_cant_delete)
+private val DeletePersonaCopy = DeleteItemCopy(
+  Res.string.delete_persona,
+  DefaultDeletion.Refused(
+    Res.string.persona_default_cant_delete,
+    RefusedAsDefaultCopy(Res.string.persona_refused_default, Res.string.persona_refused_default_detail),
+  ),
+)
 
 private val PersonaSaveFailures =
   NotSavedCopy.forANamedItem(Res.string.persona_not_saved_storage_detail, Res.string.persona_not_saved_detail)
@@ -236,7 +240,7 @@ private fun Outcome(page: PersonaPageState.Shown, onIntent: (PersonaIntent) -> U
     ItemWorkNotes(
       session.work,
       page.savedName,
-      PersonaRefusedAsDefault,
+      DeletePersonaCopy,
       onMakeDefault = { onIntent(PersonaIntent.MakeDefault) },
       onAskToDelete = { onIntent(PersonaIntent.AskToDelete) },
     )
@@ -253,9 +257,11 @@ private fun PersonaDeleteQuestion(page: PersonaPageState.Shown, onIntent: (Perso
       when (impact) {
         DeleteImpact.NoChats -> listOf(stringResource(Res.string.persona_delete_text_no_chats, name))
         DeleteImpact.Unknown -> listOf(stringResource(Res.string.persona_delete_text, name))
-        is DeleteImpact.MovesChats -> listOf(
+        is DeleteImpact.MovesChats -> listOfNotNull(
           stringResource(Res.string.persona_delete_text, name),
-          pluralStringResource(Res.plurals.delete_persona_chats, impact.chats, impact.chats, impact.defaultName),
+          impact.movingTo?.let { default ->
+            pluralStringResource(Res.plurals.delete_persona_chats, impact.chats, impact.chats, default)
+          },
         )
       }
     },

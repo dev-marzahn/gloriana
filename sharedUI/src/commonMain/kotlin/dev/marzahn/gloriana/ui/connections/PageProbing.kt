@@ -4,8 +4,7 @@ import dev.marzahn.gloriana.logic.connection.ConnectionProblem
 import dev.marzahn.gloriana.logic.connection.api.ConnectionProbe
 import dev.marzahn.gloriana.logic.connection.api.ProbeResult
 import dev.marzahn.gloriana.logic.connection.api.ProbeWaives
-import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.launch
+import dev.marzahn.gloriana.ui.state.update
 import kotlin.time.TimeSource
 
 internal class PageProbing(
@@ -19,8 +18,7 @@ internal class PageProbing(
     val page = context.idlePage() ?: return
     val draft = context.ready(page.form, ProbeWaives.test) ?: return
     val probed = Probed(page.form.keyContext, draft.fields.timeoutSeconds)
-    session.update { it.copy(activity = PageActivity.Testing, note = null, test = null) }
-    context.scope.launch {
+    context.launchWhenIdle({ it.copy(activity = PageActivity.Testing, note = null, test = null) }) {
       val started = TimeSource.Monotonic.markNow()
       val step = probe.test(draft, page.saved).step(
         probed,
@@ -49,8 +47,7 @@ internal class PageProbing(
     val draft = context.ready(page.form, ProbeWaives.modelList) ?: return
     val probed = Probed(page.form.keyContext, draft.fields.timeoutSeconds)
     val asking = PageActivity.PickingModel(ModelList.Asking)
-    session.update { it.copy(activity = asking, modelListNote = null) }
-    context.scope.launch {
+    context.launchWhenIdle({ it.copy(activity = asking, modelListNote = null) }) {
       val step = probe.models(draft, page.saved).step(
         probed,
         done = { models ->

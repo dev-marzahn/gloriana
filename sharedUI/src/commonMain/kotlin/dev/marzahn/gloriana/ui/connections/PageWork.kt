@@ -11,17 +11,16 @@ import dev.marzahn.gloriana.logic.connection.api.ConnectionProbe
 import dev.marzahn.gloriana.logic.keys.KeyVault
 import dev.marzahn.gloriana.logic.keys.KeysBlocked
 import dev.marzahn.gloriana.ui.state.SaveFailure
+import dev.marzahn.gloriana.ui.state.StateCell
 import dev.marzahn.gloriana.ui.state.StoredRow
 import dev.marzahn.gloriana.ui.state.StoredValue
 import dev.marzahn.gloriana.ui.state.UnsavedCopy
 import dev.marzahn.gloriana.ui.state.UnsavedSaves
-import dev.marzahn.gloriana.ui.state.asCell
-import dev.marzahn.gloriana.ui.state.updateAndClaim
+import dev.marzahn.gloriana.ui.state.part
+import dev.marzahn.gloriana.ui.state.update
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.channels.Channel
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 typealias FormChange = (ConnectionForm) -> ConnectionForm
@@ -42,14 +41,28 @@ internal data class PageSession(
 }
 
 internal class PageContext(
-  val session: MutableStateFlow<PageSession>,
+  val whole: StateCell<ConnectionSession>,
   val scope: CoroutineScope,
   val events: Channel<PageEvent>,
   private val state: StateFlow<ConnectionPageState>,
 ) {
+  val session: StateCell<PageSession> =
+    whole.part(ConnectionSession::page) { current, page -> current.copy(page = page) }
+
   fun page(): ConnectionPageState.Shown? = state.value as? ConnectionPageState.Shown
 
-  fun idlePage(): ConnectionPageState.Shown? = page()?.takeIf { session.value.isIdle }
+  fun idlePage(): ConnectionPageState.Shown? = page()?.takeIf { whole.value.isIdle }
+
+  fun launchWhenIdle(start: (PageSession) -> PageSession, work: suspend () -> Unit) {
+    val started = whole.claim { current ->
+      current.takeIf { it.isIdle }?.let { it.copy(page = start(it.page)) to Unit }
+    }
+    if (started != null) scope.launch { work() }
+  }
+
+  fun changeUnlocked(change: (PageSession) -> PageSession) = whole.update { current ->
+    if (current.locksForm) current else current.copy(page = change(current.page))
+  }
 
   fun ready(form: ConnectionForm, waived: Set<ConnectionProblem> = emptySet()): ConnectionDraft? =
     when (val check = form.check(waived)) {
@@ -65,7 +78,7 @@ internal class PageContext(
   fun activity(activity: PageActivity) = session.update { it.copy(activity = activity) }
 }
 
-private class PageUnlockSlot(private val session: MutableStateFlow<PageSession>) : UnlockPromptSlot {
+private class PageUnlockSlot(private val session: StateCell<PageSession>) : UnlockPromptSlot {
   override val prompt: UnlockPrompt? get() = (session.value.activity as? PageActivity.Unlocking)?.prompt
 
   override fun show(prompt: UnlockPrompt?) = session.update { current ->
@@ -89,20 +102,16 @@ internal class PageWork(
     PagePassphrase(context, vault, UnlockFlow(vault, keys::holding, context.scope, PageUnlockSlot(session)))
   private val probing = PageProbing(context, probe, onLocked = passphrase::ask)
   private val subject = PageSubject(context, commands)
-  private val saves = UnsavedSaves(session.asCell(), PageSession::unsaved) { current, unsaved ->
-    current.copy(unsaved = unsaved)
+  private val saves = UnsavedSaves(context.whole, { it.page.unsaved }) { current, unsaved ->
+    current.copy(page = current.page.copy(unsaved = unsaved))
   }
 
   fun on(intent: PageIntent.PageAction, route: ConnectionRoute) {
     when (intent) {
       is PageIntent.Edit -> edit(intent)
       is PageIntent.Toggle -> changeForm(intent) { it }
-      PageIntent.Discard -> session.update { current ->
-        if (current.activity.locksForm) {
-          current
-        } else {
-          current.withUnsaved { it.discarded() }.copy(errors = FormErrors.None, note = null)
-        }
+      PageIntent.Discard -> context.changeUnlocked { page ->
+        page.withUnsaved { it.discarded() }.copy(errors = FormErrors.None, note = null)
       }
       PageIntent.Save -> save(route)
       PageIntent.Test -> probing.test()
@@ -150,19 +159,17 @@ internal class PageWork(
     )
   }
 
-  private fun changeForm(edit: PageIntent.FormEdit, adjust: (PageSession) -> PageSession) {
-    session.update { current ->
-      if (current.activity.locksForm || current.unsaved == null) return@update current
-      adjust(current.withUnsaved { it.edited(edit) }.copy(test = null, note = null))
+  private fun changeForm(edit: PageIntent.FormEdit, adjust: (PageSession) -> PageSession) =
+    context.changeUnlocked { page ->
+      if (page.unsaved == null) page else adjust(page.withUnsaved { it.edited(edit) }.copy(test = null, note = null))
     }
-  }
 
   private fun save(route: ConnectionRoute) {
-    val form = session.value.takeIf { it.isIdle }?.unsaved?.draft ?: return
+    val form = context.whole.value.takeIf { it.isIdle }?.page?.unsaved?.draft ?: return
     val draft = context.ready(form) ?: return
     val started = saves.start(
       ready = { current, unsaved -> current.isIdle && unsaved.draft === form },
-      started = { it.copy(note = null, test = null) },
+      started = { it.copy(page = it.page.copy(note = null, test = null)) },
     )
     if (started != null) context.scope.launch { finishSave(route, SaveInFlight(form, draft)) }
   }
@@ -196,13 +203,15 @@ internal class PageWork(
   private suspend fun saved(route: ConnectionRoute, start: SaveInFlight, written: Connection) {
     when (route) {
       is ConnectionRoute.Saved -> {
-        saves.saved(ConnectionForm.of(written).withHeaderIdsOf(start.form)) { it.copy(errors = FormErrors.None) }
+        saves.saved(ConnectionForm.of(written).withHeaderIdsOf(start.form)) {
+          it.copy(page = it.page.copy(errors = FormErrors.None))
+        }
         commands.saved(written.fields.name)
       }
       is ConnectionRoute.New -> {
-        val edits = session.updateAndClaim { current ->
+        val edits = session.claim { current ->
           current.copy(activity = PageActivity.OpeningSaved) to current.unsaved?.editsSinceSaveStarted.orEmpty()
-        }
+        }.orEmpty()
         commands.saved(written.fields.name)
         context.events.send(PageEvent.Saved(ConnectionRoute.Saved(written.id, editsDuringItsFirstSave = edits)))
       }

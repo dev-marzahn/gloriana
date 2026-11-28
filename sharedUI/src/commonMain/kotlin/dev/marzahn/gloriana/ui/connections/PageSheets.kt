@@ -14,16 +14,16 @@ import org.jetbrains.compose.resources.stringResource
 @Composable
 internal fun PageSheets(page: ConnectionPageState.Shown, onIntent: (PageIntent) -> Unit) {
   val onPassphrase = { intent: PassphraseIntent -> onIntent(PageIntent.Passphrase(intent)) }
+  page.saved?.let { saved ->
+    DeleteConnectionQuestion(
+      saved,
+      page.isDefault,
+      page.work,
+      onConfirm = { onIntent(PageIntent.ConfirmDelete) },
+      onDismiss = { onIntent(PageIntent.CancelDelete) },
+    )
+  }
   when (val activity = page.activity) {
-    PageActivity.ConfirmingDelete, PageActivity.Deleting -> page.saved?.let { saved ->
-      DeleteConnectionConfirmation(
-        saved,
-        page.isDefault,
-        activity == PageActivity.Deleting,
-        onConfirm = { onIntent(PageIntent.ConfirmDelete) },
-        onDismiss = { onIntent(PageIntent.CancelDelete) },
-      )
-    }
     is PageActivity.PickingModel -> ModelPickerSheet(
       host = hostOf(page.form.baseUrl),
       list = activity.list,
@@ -43,7 +43,7 @@ internal fun PageSheets(page: ConnectionPageState.Shown, onIntent: (PageIntent) 
       )
     }
     is PageActivity.Unlocking -> UnlockPromptSheet(activity.prompt, onPassphrase)
-    PageActivity.Idle, PageActivity.OpeningSaved, PageActivity.Testing, PageActivity.MakingDefault -> Unit
+    PageActivity.Idle, PageActivity.OpeningSaved, PageActivity.Testing -> Unit
   }
 }
 

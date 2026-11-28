@@ -21,6 +21,7 @@ import dev.marzahn.gloriana.ui.chats.ChatsViewModel
 import dev.marzahn.gloriana.ui.chats.PersonaPickerItems
 import dev.marzahn.gloriana.ui.chats.StartChatViewModel
 import dev.marzahn.gloriana.ui.connections.ConnectionCommands
+import dev.marzahn.gloriana.ui.connections.ConnectionSessions
 import dev.marzahn.gloriana.ui.connections.ConnectionRoute
 import dev.marzahn.gloriana.ui.connections.ConnectionScreen
 import dev.marzahn.gloriana.ui.connections.ConnectionViewModel
@@ -57,6 +58,7 @@ val uiModule = module {
   single<AppMessages>()
   single<QuitRequests>()
   single<ConnectionCommands>()
+  single<ConnectionSessions>()
   single<RepositoryCardImporter>() bind CardImporter::class
   single<CharacterImports>()
   single<CharacterExports>()

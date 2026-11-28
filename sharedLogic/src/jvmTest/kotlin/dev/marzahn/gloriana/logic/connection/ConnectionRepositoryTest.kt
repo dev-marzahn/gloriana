@@ -152,7 +152,7 @@ class ConnectionRepositoryTest {
     assertFalse(library.dataKeyFileHolds(stored.id))
     assertEquals(OpenResult.Missing, library.vault.open(apiKey(stored.id), checkNotNull(stored.key)))
     assertEquals(ConnectionDeleteResult.Gone, library.repository.delete(stored.id))
-    assertEquals(0, library.repository.chatsUsing(stored.id))
+    assertEquals(0, library.repository.chatsOnDelete(stored.id).chats)
   }
 
   @Test

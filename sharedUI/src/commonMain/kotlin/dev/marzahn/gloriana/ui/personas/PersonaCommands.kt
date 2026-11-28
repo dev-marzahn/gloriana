@@ -9,6 +9,8 @@ import dev.marzahn.gloriana.ui.components.NotDeleted
 import dev.marzahn.gloriana.ui.lists.DefaultAndDelete
 import dev.marzahn.gloriana.ui.lists.DefaultedLibrary
 import dev.marzahn.gloriana.ui.lists.LastDeleted
+import dev.marzahn.gloriana.ui.lists.DeleteImpact
+import dev.marzahn.gloriana.ui.lists.readDeleteImpact
 import dev.marzahn.gloriana.ui.messages.AppMessage
 import dev.marzahn.gloriana.ui.messages.AppMessages
 import dev.marzahn.gloriana.ui.resources.Res
@@ -27,9 +29,10 @@ enum class PersonaSaveRefusal { NoName }
 private class PersonaLibrary(private val repository: PersonaRepository) : DefaultedLibrary {
   override suspend fun idsInListOrder() = repository.personas().first().map { it.id }
 
-  override suspend fun chatsUsing(id: Uuid) = repository.chatsUsing(id)
-
-  override suspend fun defaultName() = repository.defaultName()
+  override suspend fun deleteImpact(id: Uuid) =
+    readDeleteImpact({ repository.chatsUsing(id) }) { chats ->
+      repository.defaultName()?.let { DeleteImpact.MovesChats(chats, movingTo = it) } ?: DeleteImpact.Unknown
+    }
 
   override suspend fun makeDefault(id: Uuid) = repository.makeDefault(id)
 

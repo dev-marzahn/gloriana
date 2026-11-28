@@ -12,8 +12,10 @@ import dev.marzahn.gloriana.logic.connection.Samplers
 import dev.marzahn.gloriana.logic.keys.KeyVault
 import dev.marzahn.gloriana.logic.keys.SealedSecret
 import dev.marzahn.gloriana.logic.keys.SecretSlot
+import dev.marzahn.gloriana.logic.storage.ChatSetting
 import dev.marzahn.gloriana.logic.storage.GlorianaDatabase
 import dev.marzahn.gloriana.logic.storage.UuidV7IdFactory
+import dev.marzahn.gloriana.ui.lists.DeleteImpact
 import dev.marzahn.gloriana.ui.messages.AppMessages
 import dev.marzahn.gloriana.ui.navigation.Opening
 import dev.marzahn.gloriana.ui.resources.Res
@@ -42,6 +44,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -95,7 +98,7 @@ class ConnectionViewModelTest {
       val page = shownPage(library, "Work")
 
       library.writes.hold()
-      page.on(PageIntent.AskToDelete)
+      page.asked()
       page.on(PageIntent.ConfirmDelete)
       page.on(PageIntent.ConfirmDelete)
       library.writes.awaitCaught()
@@ -107,6 +110,27 @@ class ConnectionViewModelTest {
       assertEquals(emptyList(), library.connections())
       coroutineContext.cancelChildren()
     }
+  }
+
+  @Test
+  fun thePagesDeleteQuestionNamesTheChatsLeftWithNoConnectionWhenItIsTheDefault() = LiveLibrary.use { library ->
+    runBlocking {
+      val page = shownPage(library, "Work")
+      val work = library.connections().single()
+      library.koin.get<ConnectionRepository>().makeDefault(work.id)
+      library.chatsUsing[ChatSetting.Connection to work.id] = 5
+
+      assertEquals(DeleteImpact.MovesChats(chats = 5, movingTo = null), page.asked())
+      coroutineContext.cancelChildren()
+    }
+  }
+
+  private suspend fun ConnectionViewModel.asked(): DeleteImpact {
+    on(PageIntent.AskToDelete)
+    val shown = withTimeout(WAIT_MILLIS) {
+      state.first { it is ConnectionPageState.Shown && it.work.askedImpact != null }
+    }
+    return assertNotNull(assertIs<ConnectionPageState.Shown>(shown).work.askedImpact)
   }
 
   private suspend fun ConnectionViewModel.settled(saved: (ConnectionPageState.Shown) -> Boolean) =
@@ -248,7 +272,7 @@ class ConnectionViewModelTest {
       }
       val database = library.koin.get<GlorianaDatabase>()
       database.useWriterConnection { it.execSQL("ALTER TABLE connections RENAME TO connections_away") }
-      val page = with(library.koin) { ConnectionViewModel(get(), get(), countingVault, get(), get(), get()) }
+      val page = with(library.koin) { ConnectionViewModel(get(), get(), countingVault, get(), get(), get(), get()) }
       launch(Dispatchers.Main) { page.state.collect {} }
       page.show(ConnectionRoute.Saved(saved.id))
       withTimeout(WAIT_MILLIS) { page.state.first { it is ConnectionPageState.CouldNotLoad } }

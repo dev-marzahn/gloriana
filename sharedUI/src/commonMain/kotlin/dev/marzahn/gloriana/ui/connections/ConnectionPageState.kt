@@ -6,6 +6,7 @@ import dev.marzahn.gloriana.logic.connection.Samplers
 import dev.marzahn.gloriana.logic.connection.SecretsState
 import dev.marzahn.gloriana.logic.connection.api.ModelApiError
 import dev.marzahn.gloriana.logic.keys.KeysBlocked
+import dev.marzahn.gloriana.ui.lists.ItemWork
 import dev.marzahn.gloriana.ui.state.SaveFailure
 import dev.marzahn.gloriana.ui.state.UnsavedCopy
 import kotlin.time.Duration
@@ -52,10 +53,6 @@ sealed interface PageNote {
   data class KeysBlockedSave(val problem: KeysProblem) : PageNote
 
   data class NotSaved(val failure: SaveFailure) : PageNote
-
-  data object NotDeleted : PageNote
-
-  data object NotMadeDefault : PageNote
 }
 
 sealed interface Refusal {
@@ -115,19 +112,11 @@ sealed interface ModelListNote {
 }
 
 sealed interface PageActivity {
-  val locksForm: Boolean get() = this == OpeningSaved || this == Deleting
-
   data object Idle : PageActivity
 
   data object OpeningSaved : PageActivity
 
   data object Testing : PageActivity
-
-  data object MakingDefault : PageActivity
-
-  data object ConfirmingDelete : PageActivity
-
-  data object Deleting : PageActivity
 
   data class PickingModel(val list: ModelList) : PageActivity
 
@@ -165,15 +154,17 @@ sealed interface ConnectionPageState {
     val secrets: SecretsState,
     val globalSamplers: Samplers,
     val activity: PageActivity,
+    val work: ItemWork,
     val test: TestOutcome?,
     val note: PageNote?,
     val modelListNote: ModelListNote?,
     val isIdle: Boolean,
+    val canEdit: Boolean,
   ) : ConnectionPageState {
     val form: ConnectionForm get() = unsaved.draft
 
     val canSave: Boolean get() = isIdle && (saved == null || unsaved.hasChanges)
 
-    val canEdit: Boolean get() = !activity.locksForm
+    val showsOutcome: Boolean get() = test != null || note != null || work.notDeleted != null || work.notMadeDefault
   }
 }

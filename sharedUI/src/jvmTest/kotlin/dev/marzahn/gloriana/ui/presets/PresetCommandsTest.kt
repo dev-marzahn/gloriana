@@ -118,7 +118,7 @@ class PresetCommandsTest {
 
     val confirming = awaitConfirming()
 
-    assertEquals(DeleteImpact.MovesChats(chats = 3, defaultName = read(defaultId()).name), confirming.impact)
+    assertEquals(DeleteImpact.MovesChats(chats = 3, movingTo = read(defaultId()).name), confirming.impact)
   }
 
   @Test

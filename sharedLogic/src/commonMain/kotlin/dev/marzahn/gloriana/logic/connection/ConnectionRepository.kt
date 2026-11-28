@@ -60,7 +60,10 @@ class ConnectionRepository internal constructor(
 
   fun defaultConnection(): Flow<Uuid?> = default.observe()
 
-  suspend fun chatsUsing(id: Uuid): Int = chats.count(ChatSetting.Connection, id)
+  suspend fun chatsOnDelete(id: Uuid): ChatsOnDelete = ChatsOnDelete(
+    chats = chats.count(ChatSetting.Connection, id),
+    movingTo = default.currentOtherThan(id)?.let { dao.name(it) },
+  )
 
   suspend fun create(draft: ConnectionDraft): ConnectionSaveResult =
     save { writes.ready(SaveTarget.New(ids.newId()), draft) }

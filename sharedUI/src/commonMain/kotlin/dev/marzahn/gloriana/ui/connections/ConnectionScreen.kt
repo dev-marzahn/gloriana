@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -24,7 +25,6 @@ import dev.marzahn.gloriana.ui.components.DetailPage
 import dev.marzahn.gloriana.ui.components.DetailSkeleton
 import dev.marzahn.gloriana.ui.components.GlorianaButton
 import dev.marzahn.gloriana.ui.components.InfoCard
-import dev.marzahn.gloriana.ui.components.NotDeletedNote
 import dev.marzahn.gloriana.ui.components.NoteCard
 import dev.marzahn.gloriana.ui.components.NoteLine
 import dev.marzahn.gloriana.ui.components.PageBack
@@ -34,6 +34,7 @@ import dev.marzahn.gloriana.ui.components.SaveButton
 import dev.marzahn.gloriana.ui.components.SkeletonHeader
 import dev.marzahn.gloriana.ui.components.boldThenPlain
 import dev.marzahn.gloriana.ui.components.textWith
+import dev.marzahn.gloriana.ui.lists.ItemWorkNotes
 import dev.marzahn.gloriana.ui.navigation.Destination
 import dev.marzahn.gloriana.ui.navigation.GuardUnsavedChanges
 import dev.marzahn.gloriana.ui.navigation.LocalBackLabel
@@ -60,6 +61,7 @@ import dev.marzahn.gloriana.ui.resources.this_connection
 import dev.marzahn.gloriana.ui.text.withOneDecimal
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import org.jetbrains.compose.resources.stringResource
+import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
 import kotlin.time.DurationUnit
 
@@ -76,9 +78,15 @@ class FocusRequesters {
 @Composable
 fun ConnectionScreen(route: ConnectionRoute, modifier: Modifier = Modifier) {
   val viewModel: ConnectionViewModel = koinViewModel()
+  val sessions: ConnectionSessions = koinInject()
   val navigator = LocalShellNavigator.current
   val focus = remember { FocusRequesters() }
   LaunchedEffect(viewModel, route) { viewModel.show(route) }
+  DisposableEffect(route) {
+    onDispose {
+      if (route is ConnectionRoute.Saved && route !in navigator.stack(Destination.Settings)) sessions.closed(route.id)
+    }
+  }
   LaunchedEffect(viewModel) {
     viewModel.events.collect { event ->
       when (event) {
@@ -148,7 +156,7 @@ private fun OutcomeSlot(page: ConnectionPageState.Shown, onIntent: (PageIntent) 
   val standard = GlorianaTheme.motion.standard
   Column(Modifier.animateContentSize(standard.tween())) {
     AnimatedVisibility(
-      page.test != null || page.note != null,
+      page.showsOutcome,
       enter = fadeIn(standard.tween()),
       exit = fadeOut(standard.tween()),
     ) {
@@ -218,10 +226,15 @@ private fun ActionsRow(page: ConnectionPageState.Shown, onIntent: (PageIntent) -
 private fun Outcome(page: ConnectionPageState.Shown, onIntent: (PageIntent) -> Unit) {
   val name = page.form.name.trim().ifEmpty { stringResource(Res.string.this_connection) }
   val note = page.note
-  when {
-    note == PageNote.NotDeleted -> NotDeletedNote(name, onRetry = { onIntent(PageIntent.AskToDelete) })
-    note != null -> NoteCard { NoteLine(note.text(name)) }
-    else -> TestResult(page.test)
+  Column(verticalArrangement = Arrangement.spacedBy(GlorianaTheme.spacing.s8)) {
+    ItemWorkNotes(
+      page.work,
+      name,
+      DeleteConnectionCopy,
+      onMakeDefault = { onIntent(PageIntent.MakeDefault) },
+      onAskToDelete = { onIntent(PageIntent.AskToDelete) },
+    )
+    if (note != null) NoteCard { NoteLine(note.text(name)) } else TestResult(page.test)
   }
 }
 

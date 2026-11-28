@@ -16,9 +16,7 @@ import kotlin.uuid.Uuid
 interface DefaultedLibrary {
   suspend fun idsInListOrder(): List<Uuid>
 
-  suspend fun chatsUsing(id: Uuid): Int
-
-  suspend fun defaultName(): String?
+  suspend fun deleteImpact(id: Uuid): DeleteImpact
 
   suspend fun makeDefault(id: Uuid): MakeDefaultResult
 
@@ -52,7 +50,7 @@ class DefaultAndDelete(
   fun askToDelete(id: Uuid) {
     claimWhenActing(id) { it } ?: return
     scope.launch {
-      val impact = readDeleteImpact({ library.chatsUsing(id) }, library::defaultName)
+      val impact = library.deleteImpact(id)
       claimWhenActing(id) { it.copy(activity = ItemActivity.ConfirmingDelete(impact), notDeleted = null) }
     }
   }

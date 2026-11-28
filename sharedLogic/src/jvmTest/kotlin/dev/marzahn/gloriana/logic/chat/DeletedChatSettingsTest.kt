@@ -31,7 +31,7 @@ class DeletedChatSettingsTest {
 
       assertEquals(2, library.personas.repository.chatsUsing(newChat.personaId))
       assertEquals(2, library.presets.repository.chatsUsing(newChat.presetId))
-      assertEquals(2, library.connections.repository.chatsUsing(connection.id))
+      assertEquals(2, library.connections.repository.chatsOnDelete(connection.id).chats)
       assertEquals(0, library.personas.repository.chatsUsing(Uuid.random()))
     }
   }

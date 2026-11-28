@@ -20,6 +20,7 @@ import dev.marzahn.gloriana.ui.components.GlorianaButton
 import dev.marzahn.gloriana.ui.components.GlorianaMoreMenu
 import dev.marzahn.gloriana.ui.components.MenuItem
 import dev.marzahn.gloriana.ui.components.NotSavedNote
+import dev.marzahn.gloriana.ui.components.DefaultDeletion
 import dev.marzahn.gloriana.ui.components.RefusedAsDefaultCopy
 import dev.marzahn.gloriana.ui.components.NoteCard
 import dev.marzahn.gloriana.ui.components.NoteLine
@@ -227,10 +228,13 @@ internal fun SaveNote(page: PresetPageState.Shown, modifier: Modifier = Modifier
   NotSavedNote(failure, PresetSaveFailures, page.name, modifier.padding(bottom = GlorianaTheme.spacing.s8))
 }
 
-private val DeletePresetCopy = DeleteItemCopy(Res.string.delete_preset, Res.string.preset_default_cant_delete)
-
-private val PresetRefusedAsDefault =
-  RefusedAsDefaultCopy(Res.string.preset_refused_default, Res.string.preset_refused_default_detail)
+private val DeletePresetCopy = DeleteItemCopy(
+  Res.string.delete_preset,
+  DefaultDeletion.Refused(
+    Res.string.preset_default_cant_delete,
+    RefusedAsDefaultCopy(Res.string.preset_refused_default, Res.string.preset_refused_default_detail),
+  ),
+)
 
 private val PresetSaveFailures =
   NotSavedCopy.forANamedItem(Res.string.preset_not_saved_storage_detail, Res.string.preset_not_saved_detail)
@@ -243,7 +247,7 @@ private fun Outcome(page: PresetPageState.Shown, actions: PresetPageActions) {
     ItemWorkNotes(
       page.session.work,
       page.name,
-      PresetRefusedAsDefault,
+      DeletePresetCopy,
       onMakeDefault = { actions.onIntent(PresetIntent.MakeDefault) },
       onAskToDelete = { actions.onIntent(PresetIntent.AskToDelete) },
       modifier = Modifier.padding(bottom = spacing.s8),

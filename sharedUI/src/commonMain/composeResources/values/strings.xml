@@ -169,6 +169,8 @@
     <string name="snack_deleted">%1$s was deleted.</string>
     <string name="delete_failed">%1$s wasn't deleted.</string>
     <string name="delete_failed_detail">Nothing was changed. Retry.</string>
+    <string name="not_made_default">%1$s wasn't made the default.</string>
+    <string name="not_made_default_detail">Nothing was changed. Retry.</string>
 
     <string name="library_kind_characters">Characters</string>
     <string name="library_kind_presets">Presets</string>
