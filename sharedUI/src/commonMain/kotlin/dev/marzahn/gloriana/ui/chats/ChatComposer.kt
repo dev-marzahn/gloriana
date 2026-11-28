@@ -12,6 +12,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -52,13 +54,13 @@ private val SendSize = 40.dp
 private val SendSizeExpanded = 36.dp
 private val SendIconSize = 20.dp
 
-class ComposerActions(val onType: (String) -> Unit, val onSend: () -> Unit, val onStop: () -> Unit)
+class ComposerActions(val onSend: () -> Unit, val onStop: () -> Unit)
 
 enum class ComposerButton { Send, Stop, Disabled }
 
 @Composable
 internal fun ChatComposer(
-  draft: String,
+  draft: TextFieldState,
   button: ComposerButton,
   actions: ComposerActions,
   modifier: Modifier = Modifier,
@@ -68,7 +70,7 @@ internal fun ChatComposer(
   val shape = GlorianaTheme.shapes.panel
   val interaction = remember { MutableInteractionSource() }
   val focused by interaction.collectIsFocusedAsState()
-  val canSend = button == ComposerButton.Send && draft.isNotBlank()
+  val canSend = button == ComposerButton.Send && draft.text.isNotBlank()
   Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(spacing.s6)) {
     Row(
       Modifier
@@ -92,7 +94,7 @@ internal fun ChatComposer(
 
 @Composable
 private fun ComposerField(
-  draft: String,
+  draft: TextFieldState,
   actions: ComposerActions,
   canSend: Boolean,
   interaction: MutableInteractionSource,
@@ -102,7 +104,6 @@ private fun ComposerField(
   val style = GlorianaTheme.type.material.bodyLarge.copy(color = colors.text)
   BasicTextField(
     draft,
-    actions.onType,
     modifier.onPreviewKeyEvent { event ->
       val sends = enterSends && event.key == Key.Enter && !event.isShiftPressed
       if (!sends || event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent sends
@@ -110,12 +111,12 @@ private fun ComposerField(
       true
     },
     textStyle = style,
-    maxLines = MAX_LINES,
+    lineLimits = TextFieldLineLimits.MultiLine(maxHeightInLines = MAX_LINES),
     cursorBrush = SolidColor(colors.accent),
     interactionSource = interaction,
-    decorationBox = { field ->
+    decorator = { field ->
       Box {
-        if (draft.isEmpty()) {
+        if (draft.text.isEmpty()) {
           Text(stringResource(Res.string.composer_placeholder), style = style.copy(color = colors.textSubtle))
         }
         field()

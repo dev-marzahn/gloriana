@@ -5,7 +5,6 @@ import dev.marzahn.gloriana.logic.connection.ConnectionRepository
 import dev.marzahn.gloriana.logic.presets.PresetRepository
 import dev.marzahn.gloriana.logic.presets.PresetSummary
 import dev.marzahn.gloriana.ui.connections.hostOf
-import dev.marzahn.gloriana.ui.personas.PersonaChoices
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.joined_by_dot
 import kotlinx.coroutines.flow.Flow
@@ -24,12 +23,14 @@ class ChoiceLists(
     PickerKind.Preset -> presets
     PickerKind.Connection -> connections
   }
+}
 
-  fun defaultOf(kind: PickerKind): PickerItem? = of(kind).firstOrNull { it.isDefault }
+interface PersonaPickerItems {
+  val items: Flow<List<PickerItem>>
 }
 
 class ChatChoices(
-  personas: PersonaChoices,
+  personas: PersonaPickerItems,
   private val presets: PresetRepository,
   private val connections: ConnectionRepository,
 ) {

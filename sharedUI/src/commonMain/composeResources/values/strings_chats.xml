@@ -73,7 +73,6 @@
     <string name="greeting_previous">Previous greeting</string>
     <string name="greeting_next">Next greeting</string>
     <string name="picker_back">Back</string>
-    <string name="picker_close">Close</string>
     <string name="chat_back">Back to Chats</string>
     <string name="chat_no_connection">No Connection</string>
     <string name="chat_settings">Chat settings</string>

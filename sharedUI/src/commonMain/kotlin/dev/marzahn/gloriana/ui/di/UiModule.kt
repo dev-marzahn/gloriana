@@ -8,7 +8,6 @@ import dev.marzahn.gloriana.ui.characters.CharacterScreen
 import dev.marzahn.gloriana.ui.characters.CharacterViewModel
 import dev.marzahn.gloriana.ui.characters.RepositoryCardImporter
 import dev.marzahn.gloriana.ui.chats.ChatChoices
-import dev.marzahn.gloriana.ui.personas.PersonaChoices
 import dev.marzahn.gloriana.ui.chats.ChatDrafts
 import dev.marzahn.gloriana.ui.chats.ChatExports
 import dev.marzahn.gloriana.ui.chats.ChatPageSource
@@ -19,6 +18,7 @@ import dev.marzahn.gloriana.ui.chats.ChatViewModel
 import dev.marzahn.gloriana.ui.chats.ChatsRoute
 import dev.marzahn.gloriana.ui.chats.ChatsScreen
 import dev.marzahn.gloriana.ui.chats.ChatsViewModel
+import dev.marzahn.gloriana.ui.chats.PersonaPickerItems
 import dev.marzahn.gloriana.ui.chats.StartChatViewModel
 import dev.marzahn.gloriana.ui.connections.ConnectionCommands
 import dev.marzahn.gloriana.ui.connections.ConnectionRoute
@@ -36,6 +36,7 @@ import dev.marzahn.gloriana.ui.library.LibraryScreen
 import dev.marzahn.gloriana.ui.library.LibraryViewModel
 import dev.marzahn.gloriana.ui.messages.AppMessages
 import dev.marzahn.gloriana.ui.navigation.QuitRequests
+import dev.marzahn.gloriana.ui.personas.PersonaChoices
 import dev.marzahn.gloriana.ui.personas.personasUiModule
 import dev.marzahn.gloriana.ui.presets.presetsUiModule
 import dev.marzahn.gloriana.ui.settings.SettingsRoute
@@ -60,7 +61,7 @@ val uiModule = module {
   single<CharacterImports>()
   single<CharacterExports>()
   single<NoticeTaps>()
-  single<PersonaChoices>()
+  single<PersonaChoices>() bind PersonaPickerItems::class
   single<ChatChoices>()
   single<ChatDrafts>()
   single<ChatExports>()
@@ -77,7 +78,7 @@ val uiModule = module {
   viewModel<PassphraseViewModel>()
   viewModel<KeysGateViewModel>()
   navigation<ChatsRoute> { ChatsScreen() }
-  navigation<ChatRoute> { route -> ChatScreen(route.uuid) }
+  navigation<ChatRoute> { route -> ChatScreen(route.chatId) }
   navigation<LibraryRoute> { LibraryScreen() }
   navigation<CharacterRoute> { route -> CharacterScreen(route.id) }
   navigation<SettingsRoute> { SettingsScreen() }

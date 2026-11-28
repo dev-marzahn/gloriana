@@ -48,7 +48,6 @@ private val RowIconSize = 20.dp
 private val ChevronSize = 20.dp
 private val RowMinHeight = 52.dp
 private val PanelAvatarSize = 48.dp
-private val ChatSettingKinds = listOf(PickerKind.Persona, PickerKind.Connection, PickerKind.Preset)
 
 private enum class RowTone { Normal, Danger }
 
@@ -123,7 +122,7 @@ private fun CharacterBlock(page: ChatPage, times: ChatTimes) {
 private fun ThisChatGroup(page: ChatPage, actions: PanelActions) {
   GroupLabel(stringResource(Res.string.chat_settings_this_chat))
   PanelFrame {
-    ChatSettingKinds.forEachIndexed { index, kind ->
+    PickerKind.entries.forEachIndexed { index, kind ->
       if (index > 0) RowDivider()
       PanelRow(
         kind.icon,

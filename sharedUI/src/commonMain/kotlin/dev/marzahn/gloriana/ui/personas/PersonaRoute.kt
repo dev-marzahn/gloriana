@@ -3,7 +3,6 @@ package dev.marzahn.gloriana.ui.personas
 import androidx.navigation3.runtime.NavKey
 import dev.marzahn.gloriana.logic.storage.IdFactory
 import dev.marzahn.gloriana.ui.navigation.Destination
-import dev.marzahn.gloriana.ui.navigation.LibraryKind
 import dev.marzahn.gloriana.ui.navigation.Opening
 import dev.marzahn.gloriana.ui.navigation.ShellNavigator
 import dev.marzahn.gloriana.ui.navigation.replaceTop
@@ -24,8 +23,6 @@ sealed interface PersonaRoute : NavKey {
     override val avatarId: Uuid get() = opening.id
   }
 }
-
-fun ShellNavigator.showPersonas() = showLibraryKind(LibraryKind.Personas)
 
 fun ShellNavigator.pickPersona(id: Uuid) {
   replaceTop(Destination.Library, PersonaRoute.Saved(id))

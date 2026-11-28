@@ -2,6 +2,7 @@ package dev.marzahn.gloriana.ui.chats
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.ComposeUiTest
@@ -59,7 +60,7 @@ class ChatScreenTest {
   private fun actions(recorded: Recorded = Recorded()) = ChatScreenActions(
     header = HeaderActions({}, {}, { _, _ -> }),
     messages = MessageActions(onRetry = { recorded.retried++ }, onOpenConnection = {}),
-    composer = ComposerActions(onType = {}, onSend = { recorded.sent++ }, onStop = { recorded.stopped++ }),
+    composer = ComposerActions(onSend = { recorded.sent++ }, onStop = { recorded.stopped++ }),
     notes = NoteActions({}, {}, {}, {}),
     panel = { PanelActions({}, {}, { _, _ -> }, {}, {}) },
     asks = AskActions({}, {}, {}, {}, {}),
@@ -72,18 +73,19 @@ class ChatScreenTest {
     recorded: Recorded = Recorded(),
     width: Dp = phone,
   ) {
-    val ui = ChatUi(ChatPageState.Shown(page), draft, note = null, ask = null)
+    val ui = ChatUi(ChatPageState.Shown(page), note = null, ask = null)
+    val field = TextFieldState(draft)
     setContent {
       Box(Modifier.size(width, 800.dp)) {
-        GlorianaTheme(WidthClass.of(width)) { Content(ui, recorded) }
+        GlorianaTheme(WidthClass.of(width)) { Content(ui, field, recorded) }
       }
     }
   }
 
   @Composable
-  private fun Content(ui: ChatUi, recorded: Recorded) {
+  private fun Content(ui: ChatUi, draft: TextFieldState, recorded: Recorded) {
     val closed = PanelPlace(standingOpen = false, modalOpen = false, picking = null)
-    ChatContent(ui, closed, actions(recorded), rememberChatTimes())
+    ChatContent(ui, draft, closed, actions(recorded), rememberChatTimes())
   }
 
   private fun text(resource: org.jetbrains.compose.resources.StringResource) = runBlocking { getString(resource) }

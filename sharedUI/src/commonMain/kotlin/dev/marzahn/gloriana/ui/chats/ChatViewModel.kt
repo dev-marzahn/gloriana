@@ -1,5 +1,6 @@
 package dev.marzahn.gloriana.ui.chats
 
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dev.marzahn.gloriana.logic.chat.ChatDeleteResult
@@ -22,11 +23,9 @@ import dev.marzahn.gloriana.ui.resources.delete_chat_done
 import dev.marzahn.gloriana.ui.state.WhileCollected
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.filterNotNull
@@ -52,19 +51,12 @@ sealed interface ChatAsk {
 
 data class ChatUi(
   val state: ChatPageState,
-  val draft: String,
   val note: ChatNote?,
   val ask: ChatAsk?,
 )
 
-sealed interface ChatOutcome {
-  data object Closed : ChatOutcome
-}
-
 sealed interface ChatIntent {
   sealed interface OnPage : ChatIntent
-
-  data class Type(val text: String) : ChatIntent
 
   data object Send : OnPage
 
@@ -107,29 +99,33 @@ class ChatViewModel(
   connections: ConnectionRepository,
   vault: KeyVault,
   keys: KeysUnlock,
+  saved: SavedStateHandle,
 ) : ViewModel() {
   private val showing = MutableStateFlow<Showing?>(null)
+  private val savedDrafts = SavedDrafts(drafts, saved, viewModelScope).also(::addCloseable)
   private val deletedHere = MutableStateFlow<Uuid?>(null)
   private val prompts = ChatPrompts(messages)
-  private val outcomes = MutableSharedFlow<ChatOutcome>(extraBufferCapacity = 1)
+  private val closedChat = MutableStateFlow<Uuid?>(null)
   private val sender = ChatSender(chats, replies, connections, drafts, prompts, viewModelScope) { slot ->
     UnlockFlow(vault, keys::holding, viewModelScope, slot)
   }
 
-  val outcome: SharedFlow<ChatOutcome> = outcomes.asSharedFlow()
+  val closed: StateFlow<Uuid?> = closedChat.asStateFlow()
 
   val standingPanelOpen: StateFlow<Boolean> = panel.open.stateIn(viewModelScope, WhileCollected, false)
 
   val ui: StateFlow<ChatUi> = showing.filterNotNull().flatMapLatest { (id) ->
-    val page = pages.of(id).steps().onEach { if (it.wentAway) closed(id) }.map { it.now }
-    combine(page, drafts.of(id), prompts.note, prompts.ask, exports.runs.state(id)) { state, draft, note, ask, export ->
-      ChatUi(state, draft, note ?: export.asNote(), ask)
+    val page = pages.of(id).steps().onEach { if (it.wentAway) wentAway(id) }.map { it.now }
+    combine(page, prompts.note, prompts.ask, exports.runs.state(id)) { state, note, ask, export ->
+      ChatUi(state, note ?: export.asNote(), ask)
     }
-  }.stateIn(viewModelScope, WhileCollected, ChatUi(ChatPageState.Loading, "", null, null))
+  }.stateIn(viewModelScope, WhileCollected, ChatUi(ChatPageState.Loading, null, null))
 
   fun show(id: Uuid) {
     if (showing.value?.id == id) return
     prompts.clear()
+    sender.forgetPending()
+    savedDrafts.follow(id)
     showing.value = Showing(id)
   }
 
@@ -137,7 +133,6 @@ class ChatViewModel(
     val id = showing.value?.id ?: return
     when (intent) {
       is ChatIntent.OnPage -> onPage(intent)
-      is ChatIntent.Type -> drafts.write(id, intent.text)
       is ChatIntent.SendWith -> sender.sendWith(id, intent.connectionId)
       ChatIntent.Retry -> sender.retry(id)
       ChatIntent.Stop -> replies.stop(id)
@@ -210,20 +205,25 @@ class ChatViewModel(
     when (val open = prompts.ask.value) {
       is ChatAsk.ConfirmDelete -> if (!open.busy) prompts.ask.value = null
       is ChatAsk.Unlock -> sender.passphrase(PassphraseIntent.Cancel)
-      ChatAsk.NoConnectionYet, ChatAsk.PickConnectionToSend, null -> prompts.ask.value = null
+      ChatAsk.NoConnectionYet, ChatAsk.PickConnectionToSend -> {
+        sender.forgetPending()
+        prompts.ask.value = null
+      }
+      null -> Unit
     }
   }
 
-  private suspend fun closed(id: Uuid) {
+  private suspend fun wentAway(id: Uuid) {
+    savedDrafts.forget(id)
+    closedChat.value = id
     if (deletedHere.value != id) messages.show(AppMessage(getString(Res.string.chat_gone)))
-    outcomes.emit(ChatOutcome.Closed)
   }
 }
 
 private data class Showing(val id: Uuid, val attempt: Int = 0)
 
 internal data class PageStep(val before: ChatPageState, val now: ChatPageState) {
-  val wentAway: Boolean get() = before is ChatPageState.Shown && now == ChatPageState.Gone
+  val wentAway: Boolean get() = before != ChatPageState.Gone && now == ChatPageState.Gone
 }
 
 internal fun Flow<ChatPageState>.steps(): Flow<PageStep> =

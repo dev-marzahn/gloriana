@@ -33,8 +33,8 @@ class PageStepsTest {
   }
 
   @Test
-  fun aChatThatWasGoneBeforeItWasEverShownDidNotGoAway() = runTest {
-    assertEquals(listOf(false, false), wentAway(ChatPageState.Loading, ChatPageState.Gone))
+  fun aChatAlreadyGoneWhenItFirstLoadsWentAway() = runTest {
+    assertEquals(listOf(false, true), wentAway(ChatPageState.Loading, ChatPageState.Gone))
   }
 
   @Test

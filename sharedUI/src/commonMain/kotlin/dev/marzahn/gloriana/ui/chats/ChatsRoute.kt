@@ -11,11 +11,7 @@ import kotlin.uuid.Uuid
 data object ChatsRoute : NavKey
 
 @Serializable
-data class ChatRoute(val chatId: String) : NavKey {
-  constructor(id: Uuid) : this(id.toString())
-
-  val uuid: Uuid get() = Uuid.parse(chatId)
-}
+data class ChatRoute(val chatId: Uuid) : NavKey
 
 fun ShellNavigator.pickChat(id: Uuid) = replaceTop(Destination.Chats, ChatRoute(id))
 
@@ -29,4 +25,4 @@ fun ShellNavigator.showChats() {
   returnToRoot(Destination.Chats)
 }
 
-fun ShellNavigator.shownChat(): Uuid? = stack(Destination.Chats).filterIsInstance<ChatRoute>().firstOrNull()?.uuid
+fun ShellNavigator.shownChat(): Uuid? = stack(Destination.Chats).filterIsInstance<ChatRoute>().firstOrNull()?.chatId

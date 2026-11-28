@@ -28,15 +28,17 @@ class ReplyWriter internal constructor(
   private val runner: TaskRunner,
   private val run: ReplyRun,
   private val live: LiveReplies,
-) {
+) : ReplyStarts {
   val replies: Flow<Map<Uuid, LiveReply>> = live.replies
 
-  suspend fun send(chatId: Uuid, text: String): ReplyStartResult =
-    start(chatId, refusedWhenNoRow = ReplyStartResult.ChatGone) { material ->
+  override suspend fun send(chatId: Uuid, text: String): ReplyStartResult {
+    if (text.isBlank()) return ReplyStartResult.NothingToSend
+    return start(chatId, refusedWhenNoRow = ReplyStartResult.ChatGone) { material ->
       rows.startReply(chatId, text.withNamesFilled(material.prompt.names), material.characterId)
     }
+  }
 
-  suspend fun retry(chatId: Uuid): ReplyStartResult =
+  override suspend fun retry(chatId: Uuid): ReplyStartResult =
     start(chatId, refusedWhenNoRow = ReplyStartResult.NothingToRetry) { retryRows(chatId) }
 
   fun stop(chatId: Uuid) = live.stop(chatId)

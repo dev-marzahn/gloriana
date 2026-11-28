@@ -325,6 +325,9 @@ class LiveLibrary private constructor(
     whenTheNextKeysetWriteIsRefused = alongside
   }
 
+  fun clearConnectionOf(chatId: Uuid) =
+    onDatabase("UPDATE chats SET connectionId = NULL WHERE id = X'${chatId.toHexString()}'")
+
   fun makeUnreadable(table: String) = onDatabase("ALTER TABLE $table RENAME TO ${table}_away")
 
   fun makeReadableAgain(table: String) = onDatabase("ALTER TABLE ${table}_away RENAME TO $table")

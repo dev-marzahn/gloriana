@@ -340,4 +340,15 @@ class ReplyWriterTest {
     assertIs<ReplyStartResult.NoConnection>(writer.send(unconnected.id, "Hi"))
     assertEquals(listOf(MessageRole.Character), messages(unconnected.id).map { it.role })
   }
+
+  @Test
+  fun aBlankMessageIsNotSent() = runBlocking {
+    val chat = harness.chat()
+
+    listOf("", " \n\t").forEach { blank ->
+      assertEquals(ReplyStartResult.NothingToSend, writer.send(chat.id, blank))
+    }
+    assertEquals(listOf(MessageRole.Character), messages(chat.id).map { it.role })
+    assertEquals(emptyMap(), writer.replies.first())
+  }
 }

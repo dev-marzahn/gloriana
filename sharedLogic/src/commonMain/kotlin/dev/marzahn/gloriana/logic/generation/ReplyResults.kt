@@ -31,6 +31,8 @@ sealed interface ReplyStartResult {
 
   data object NothingToRetry : ReplyStartResult
 
+  data object NothingToSend : ReplyStartResult
+
   data object StorageFull : ReplyStartResult
 
   data object Failed : ReplyStartResult

@@ -6,7 +6,7 @@ import dev.marzahn.gloriana.logic.chat.ChatSettingChange
 import dev.marzahn.gloriana.logic.connection.ConnectionRepository
 import dev.marzahn.gloriana.logic.connection.api.ModelApiError
 import dev.marzahn.gloriana.logic.generation.ReplyStartResult
-import dev.marzahn.gloriana.logic.generation.ReplyWriter
+import dev.marzahn.gloriana.logic.generation.ReplyStarts
 import dev.marzahn.gloriana.logic.keys.KeysBlocked
 import dev.marzahn.gloriana.ui.connections.PassphraseIntent
 import dev.marzahn.gloriana.ui.connections.UnlockFlow
@@ -17,9 +17,11 @@ import dev.marzahn.gloriana.ui.messages.AppMessages
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.chat_settings_not_changed
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.getString
 import kotlin.uuid.Uuid
 
@@ -41,7 +43,7 @@ private fun interface ChatStart {
 
 internal class ChatSender(
   private val chats: ChatRepository,
-  private val replies: ReplyWriter,
+  private val replies: ReplyStarts,
   private val connections: ConnectionRepository,
   private val drafts: ChatDrafts,
   private val prompts: ChatPrompts,
@@ -62,15 +64,15 @@ internal class ChatSender(
     },
   )
   private var afterUnlock: ChatStart? = null
+  private var afterConnectionPicked: ChatStart? = null
 
   fun send(page: ChatPage) {
     val id = page.chat.id
-    val text = drafts.current(id)
-    val sendable = text.isNotBlank() && !page.writing && page.canGoOn
+    val sendable = drafts.current(id).isNotBlank() && !page.writing && page.canGoOn
     when {
       !sendable -> Unit
-      page.chat.connectionId == null -> askForConnection()
-      else -> begin(sending(id, text))
+      page.chat.connectionId == null -> askForConnection(sending(id))
+      else -> begin(sending(id))
     }
   }
 
@@ -80,8 +82,10 @@ internal class ChatSender(
 
   fun sendWith(chatId: Uuid, connectionId: Uuid) {
     prompts.ask.value = null
+    val pending = afterConnectionPicked ?: return
+    afterConnectionPicked = null
     scope.launch {
-      if (changed(chatId, PickerKind.Connection.change(connectionId))) begin(sending(chatId, drafts.current(chatId)))
+      if (changed(chatId, PickerKind.Connection.change(connectionId))) begin(pending)
     }
   }
 
@@ -99,26 +103,39 @@ internal class ChatSender(
 
   fun passphrase(intent: PassphraseIntent) = unlocking.on(intent) { afterUnlock?.let(::begin) }
 
-  private fun askForConnection() {
+  private fun askForConnection(then: ChatStart) {
+    afterConnectionPicked = then
     scope.launch {
       val none = connections.connections().first().isEmpty()
       prompts.ask.value = if (none) ChatAsk.NoConnectionYet else ChatAsk.PickConnectionToSend
     }
   }
 
-  private fun sending(id: Uuid, text: String) = ChatStart {
-    replies.send(id, text).also { if (it is ReplyStartResult.Started) drafts.write(id, "") }
+  fun forgetPending() {
+    afterUnlock = null
+    afterConnectionPicked = null
+  }
+
+  private fun sending(id: Uuid) = ChatStart {
+    val text = drafts.current(id)
+    if (text.isBlank()) return@ChatStart ReplyStartResult.NothingToSend
+    drafts.clear(id)
+    withContext(NonCancellable) {
+      replies.send(id, text).also {
+        if (it !is ReplyStartResult.Started && it != ReplyStartResult.ChatGone) drafts.putBack(id, text)
+      }
+    }
   }
 
   private fun begin(start: ChatStart) {
-    afterUnlock = null
+    forgetPending()
     prompts.note.value = null
     scope.launch {
       when (val result = start.start()) {
         is ReplyStartResult.Started, ReplyStartResult.ReplyRunning, ReplyStartResult.ChatGone,
-        ReplyStartResult.CharacterGone, ReplyStartResult.NothingToRetry,
+        ReplyStartResult.CharacterGone, ReplyStartResult.NothingToRetry, ReplyStartResult.NothingToSend,
         -> Unit
-        ReplyStartResult.NoConnection -> askForConnection()
+        ReplyStartResult.NoConnection -> askForConnection(start)
         is ReplyStartResult.KeysNotReady -> keysNotReady(start, result)
         ReplyStartResult.StorageFull -> prompts.note.value = ChatNote.StorageFull
         ReplyStartResult.PersonaGone, ReplyStartResult.PresetGone, ReplyStartResult.PresetUnreadable,

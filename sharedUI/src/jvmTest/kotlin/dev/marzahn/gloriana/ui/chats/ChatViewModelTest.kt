@@ -1,12 +1,19 @@
 package dev.marzahn.gloriana.ui.chats
 
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
+import androidx.compose.runtime.snapshots.Snapshot
+import androidx.lifecycle.SavedStateHandle
+import dev.marzahn.gloriana.logic.chat.ChatDeleteResult
+import dev.marzahn.gloriana.logic.chat.ChatMessage
 import dev.marzahn.gloriana.logic.chat.ChatRepository
-import dev.marzahn.gloriana.logic.chat.NewChat
-import dev.marzahn.gloriana.logic.chat.StartChatResult
+import dev.marzahn.gloriana.logic.chat.MessageRole
 import dev.marzahn.gloriana.logic.generation.LiveReply
+import dev.marzahn.gloriana.logic.generation.ReplyStartResult
 import dev.marzahn.gloriana.logic.generation.ReplyWriter
+import dev.marzahn.gloriana.ui.messages.AppMessages
+import dev.marzahn.gloriana.ui.resources.Res
+import dev.marzahn.gloriana.ui.resources.chat_gone
 import dev.marzahn.gloriana.ui.testing.LiveLibrary
-import dev.marzahn.gloriana.ui.testing.importedCharacter
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -18,12 +25,16 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
+import org.jetbrains.compose.resources.getString
+import org.koin.core.parameter.parametersOf
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
+import kotlin.test.assertNull
 import kotlin.uuid.Uuid
 
 private const val WAIT_MILLIS = 10_000L
@@ -36,29 +47,191 @@ class ChatViewModelTest {
   @AfterTest
   fun reset() = Dispatchers.resetMain()
 
-  private suspend fun LiveLibrary.startedChat(): Uuid {
-    created("Local", baseUrl = "http://127.0.0.1:9/v1")
-    val chats = koin.get<ChatRepository>()
-    val defaults = chats.newChatDefaults()
-    val chat = NewChat(
-      importedCharacter("Ada"),
-      checkNotNull(defaults.personaId),
-      checkNotNull(defaults.presetId),
-      defaults.connectionId,
-    )
-    return assertIs<StartChatResult.Started>(chats.start(chat)).chatId
+  private fun CoroutineScope.chatViewModel(library: LiveLibrary, saved: SavedStateHandle): ChatViewModel {
+    val chat = library.koin.get<ChatViewModel> { parametersOf(saved) }
+    launch(Dispatchers.Main) { chat.ui.collect {} }
+    return chat
   }
 
-  private suspend fun CoroutineScope.shownChat(library: LiveLibrary, id: Uuid): ChatViewModel {
-    val chat = library.koin.get<ChatViewModel>()
-    launch(Dispatchers.Main) { chat.ui.collect {} }
-    chat.show(id)
+  private suspend fun CoroutineScope.shownChat(
+    library: LiveLibrary,
+    id: Uuid,
+    saved: SavedStateHandle = SavedStateHandle(),
+  ): ChatViewModel {
+    val chat = chatViewModel(library, saved)
+    chat.showOnMain(id)
     chat.awaitUi { it.state.page != null }
     return chat
   }
 
+  private suspend fun ChatViewModel.showOnMain(id: Uuid) = withContext(Dispatchers.Main) { show(id) }
+
   private suspend fun ChatViewModel.awaitUi(until: (ChatUi) -> Boolean): ChatUi =
     withTimeout(WAIT_MILLIS) { ui.first(until) }
+
+  private suspend fun ChatViewModel.act(intent: ChatIntent) = withContext(Dispatchers.Main) { on(intent) }
+
+  private suspend fun LiveLibrary.typed(id: Uuid, text: String) =
+    withContext(Dispatchers.Main) { koin.get<ChatDrafts>().field(id).setTextAndPlaceCursorAtEnd(text) }
+
+  private suspend fun LiveLibrary.messages(id: Uuid): List<ChatMessage> =
+    koin.get<ChatRepository>().messages(id).first()
+
+  private suspend fun LiveLibrary.connectionOf(id: Uuid): Uuid? =
+    koin.get<ChatRepository>().chat(id).first()?.connectionId
+
+  private suspend fun LiveLibrary.failedReplyWithNoConnection(): Uuid {
+    val id = startedChat()
+    val replies = koin.get<ReplyWriter>()
+    assertIs<ReplyStartResult.Started>(replies.send(id, "Hi"))
+    withTimeout(WAIT_MILLIS) { replies.replies.first { it[id] is LiveReply.Failed } }
+    clearConnectionOf(id)
+    assertNull(connectionOf(id))
+    return id
+  }
+
+  @Test
+  fun retryOnAFailedReplyWithNoConnectionRetriesItOnceAConnectionIsPickedAndLeavesTheDraftAlone() = LiveLibrary.use {
+    library ->
+    runBlocking {
+      val id = library.failedReplyWithNoConnection()
+      val picked = library.created("Other", baseUrl = UNREACHABLE).id
+      val chat = shownChat(library, id)
+      library.typed(id, "Not meant to be sent")
+      assertEquals(0, library.messages(id).last().shown.index)
+
+      chat.act(ChatIntent.Retry)
+      chat.awaitUi { it.ask == ChatAsk.PickConnectionToSend }
+      chat.act(ChatIntent.SendWith(picked))
+
+      val retried = withTimeout(WAIT_MILLIS) {
+        library.koin.get<ChatRepository>().messages(id).first { it.last().shown.index == 1 }
+      }
+      assertEquals(listOf("Hi"), retried.filter { it.role == MessageRole.User }.map { it.shown.text })
+      assertEquals(picked, library.connectionOf(id))
+      assertEquals("Not meant to be sent", library.koin.get<ChatDrafts>().current(id))
+      coroutineContext.cancelChildren()
+    }
+  }
+
+  @Test
+  fun aDismissedConnectionPickerLeavesNothingToSendWhenAConnectionIsPickedLater() = LiveLibrary.use { library ->
+    runBlocking {
+      val id = library.startedChat(connected = false)
+      val picked = library.connections().single().id
+      val chat = shownChat(library, id)
+      library.typed(id, "Hi")
+
+      chat.act(ChatIntent.Send)
+      chat.awaitUi { it.ask == ChatAsk.PickConnectionToSend }
+      chat.act(ChatIntent.DismissAsk)
+      chat.act(ChatIntent.SendWith(picked))
+
+      assertNull(library.connectionOf(id))
+      assertEquals(listOf(MessageRole.Character), library.messages(id).map { it.role })
+      coroutineContext.cancelChildren()
+    }
+  }
+
+  @Test
+  fun aSendWaitingForAConnectionIsDroppedWhenThePageShowsAnotherChat() = LiveLibrary.use { library ->
+    runBlocking {
+      val first = library.startedChat(connected = false)
+      val second = library.startedChat(connected = false)
+      val picked = library.connections().first().id
+      val chat = shownChat(library, first)
+      library.typed(first, "Hi")
+
+      chat.act(ChatIntent.Send)
+      chat.awaitUi { it.ask == ChatAsk.PickConnectionToSend }
+      chat.showOnMain(second)
+      chat.act(ChatIntent.SendWith(picked))
+
+      assertNull(library.connectionOf(second))
+      assertEquals("Hi", library.koin.get<ChatDrafts>().current(first))
+      coroutineContext.cancelChildren()
+    }
+  }
+
+  @Test
+  fun textTypedWhileAMessageIsBeingSentStaysInTheField() = LiveLibrary.use { library ->
+    runBlocking {
+      val id = library.startedChat()
+      val chat = shownChat(library, id)
+      val replies = library.koin.get<ReplyWriter>()
+      val drafts = library.koin.get<ChatDrafts>()
+      library.typed(id, "Hi")
+      library.writes.hold()
+      try {
+        chat.act(ChatIntent.Send)
+        library.writes.awaitCaught()
+        assertEquals("", drafts.current(id))
+        library.typed(id, "And then")
+      } finally {
+        library.writes.release()
+      }
+
+      withTimeout(WAIT_MILLIS) { replies.replies.first { it[id] != null && it[id] !is LiveReply.Writing } }
+      assertEquals("And then", drafts.current(id))
+      coroutineContext.cancelChildren()
+    }
+  }
+
+  @Test
+  fun aChatAlreadyDeletedWhenItsPageOpensClosesThePageAndSaysSo() = LiveLibrary.use { library ->
+    runBlocking {
+      val id = library.startedChat()
+      assertEquals(ChatDeleteResult.Deleted, library.koin.get<ChatRepository>().delete(id))
+      val said = async { library.koin.get<AppMessages>().messages.first().text }
+      val chat = chatViewModel(library, SavedStateHandle())
+
+      chat.showOnMain(id)
+
+      assertEquals(id, withTimeout(WAIT_MILLIS) { chat.closed.first { it != null } })
+      assertEquals(getString(Res.string.chat_gone), withTimeout(WAIT_MILLIS) { said.await() })
+      coroutineContext.cancelChildren()
+    }
+  }
+
+  @Test
+  fun theDraftComesBackFromSavedStateAndIsSavedAsItIsTyped() = LiveLibrary.use { library ->
+    runBlocking {
+      val id = library.startedChat()
+      val saved = SavedStateHandle(mapOf(savedDraftKey(id) to "Half a thought"))
+      shownChat(library, id, saved)
+
+      assertEquals("Half a thought", library.koin.get<ChatDrafts>().current(id))
+
+      library.typed(id, "A whole thought")
+      Snapshot.sendApplyNotifications()
+      withTimeout(WAIT_MILLIS) { saved.getStateFlow(savedDraftKey(id), "").first { it == "A whole thought" } }
+
+      library.typed(id, "")
+      Snapshot.sendApplyNotifications()
+      withTimeout(WAIT_MILLIS) { saved.getStateFlow<String?>(savedDraftKey(id), null).first { it == null } }
+      coroutineContext.cancelChildren()
+    }
+  }
+
+  @Test
+  fun aChatThatGoesAwayForgetsItsDraft() = LiveLibrary.use { library ->
+    runBlocking {
+      val id = library.startedChat()
+      val saved = SavedStateHandle()
+      val chat = shownChat(library, id, saved)
+      val drafts = library.koin.get<ChatDrafts>()
+      library.typed(id, "Unsent")
+      Snapshot.sendApplyNotifications()
+      withTimeout(WAIT_MILLIS) { saved.getStateFlow(savedDraftKey(id), "").first { it == "Unsent" } }
+
+      assertEquals(ChatDeleteResult.Deleted, library.koin.get<ChatRepository>().delete(id))
+      withTimeout(WAIT_MILLIS) { chat.closed.first { it == id } }
+
+      assertEquals(false, saved.contains(savedDraftKey(id)))
+      assertEquals("", drafts.current(id))
+      coroutineContext.cancelChildren()
+    }
+  }
 
   @Test
   fun aDeleteRefusedWhileAReplyIsStartingShowsTheNotDeletedNoteOnConfirmAndOnRetry() = LiveLibrary.use { library ->
@@ -71,11 +244,11 @@ class ChatViewModelTest {
       try {
         library.writes.awaitCaught()
 
-        chat.on(ChatIntent.AskToDelete)
-        chat.on(ChatIntent.ConfirmDelete)
+        chat.act(ChatIntent.AskToDelete)
+        chat.act(ChatIntent.ConfirmDelete)
         assertEquals(null, chat.awaitUi { it.note == ChatNote.NotDeleted }.ask)
 
-        chat.on(ChatIntent.RetryDelete)
+        chat.act(ChatIntent.RetryDelete)
         assertEquals(ChatNote.NotDeleted, chat.ui.value.note)
       } finally {
         library.writes.release()
