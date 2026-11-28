@@ -15,6 +15,7 @@ import dev.marzahn.gloriana.logic.connection.Connection
 import dev.marzahn.gloriana.logic.connection.HeldSecrets
 import dev.marzahn.gloriana.logic.connection.heldSecrets
 import dev.marzahn.gloriana.ui.components.ButtonKind
+import dev.marzahn.gloriana.ui.components.DefaultDeletion
 import dev.marzahn.gloriana.ui.components.GlorianaButton
 import dev.marzahn.gloriana.ui.components.GlorianaMoreMenu
 import dev.marzahn.gloriana.ui.components.GlorianaSheet
@@ -23,7 +24,6 @@ import dev.marzahn.gloriana.ui.components.RowTile
 import dev.marzahn.gloriana.ui.components.SheetButtons
 import dev.marzahn.gloriana.ui.components.tappable
 import dev.marzahn.gloriana.ui.lists.DeleteImpact
-import dev.marzahn.gloriana.ui.components.DefaultDeletion
 import dev.marzahn.gloriana.ui.lists.DeleteItemCopy
 import dev.marzahn.gloriana.ui.lists.ItemDeleteQuestion
 import dev.marzahn.gloriana.ui.lists.ItemWork
