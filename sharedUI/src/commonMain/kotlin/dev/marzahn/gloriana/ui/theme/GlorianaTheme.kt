@@ -14,7 +14,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 
 @Immutable
-class Look(val tokens: LookTokens, val set: LookSet, val widthClass: WidthClass) {
+class Look(val tokens: LookTokens, val set: LookSet, val widthClass: WidthClass, val reducedMotion: Boolean) {
   val shapes = LookShapes(tokens.baseRadius)
   val type = lookType(tokens.fonts, widthClass)
 }
@@ -27,10 +27,11 @@ fun GlorianaTheme(
   widthClass: WidthClass,
   tokens: LookTokens = rememberDefaultLookTokens(),
   dark: Boolean = isSystemInDarkTheme(),
+  reducedMotion: Boolean = rememberReducedMotion(),
   content: @Composable () -> Unit,
 ) {
   val set = tokens.forMode(dark)
-  val look = remember(tokens, set, widthClass) { Look(tokens, set, widthClass) }
+  val look = remember(tokens, set, widthClass, reducedMotion) { Look(tokens, set, widthClass, reducedMotion) }
   MaterialTheme(
     colorScheme = remember(set.colors) { set.colors.toColorScheme() },
     typography = look.type.material,
@@ -73,4 +74,7 @@ object GlorianaTheme {
 
   val widthClass: WidthClass
     @Composable @ReadOnlyComposable get() = LocalLook.current.widthClass
+
+  val reducedMotion: Boolean
+    @Composable @ReadOnlyComposable get() = LocalLook.current.reducedMotion
 }

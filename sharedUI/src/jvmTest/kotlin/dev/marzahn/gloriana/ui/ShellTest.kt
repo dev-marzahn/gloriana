@@ -26,8 +26,11 @@ import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.entryProvider
 import androidx.navigationevent.NavigationEventInput
 import androidx.navigationevent.compose.LocalNavigationEventDispatcherOwner
+import dev.marzahn.gloriana.ui.chats.ChatsActions
+import dev.marzahn.gloriana.ui.chats.ChatsContent
 import dev.marzahn.gloriana.ui.chats.ChatsRoute
-import dev.marzahn.gloriana.ui.chats.ChatsScreen
+import dev.marzahn.gloriana.ui.chats.ChatsState
+import dev.marzahn.gloriana.ui.chats.rememberChatTimes
 import dev.marzahn.gloriana.ui.components.EmptyBlock
 import dev.marzahn.gloriana.ui.library.LibraryContent
 import dev.marzahn.gloriana.ui.library.LibraryRoute
@@ -88,7 +91,14 @@ class ShellTest {
       Box(Modifier.size(width, WindowHeight)) {
         GlorianaApp(
           entryProvider<NavKey> {
-            entry<ChatsRoute> { ChatsScreen() }
+            entry<ChatsRoute> {
+              ChatsContent(
+                ChatsState.Loaded(emptyList()),
+                ChatsActions({}, {}, {}),
+                null,
+                rememberChatTimes(),
+              )
+            }
             entry<LibraryRoute> { library() }
             entry<SettingsRoute> {
               SettingsContent(

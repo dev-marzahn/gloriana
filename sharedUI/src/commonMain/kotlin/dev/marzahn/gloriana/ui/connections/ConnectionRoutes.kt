@@ -2,7 +2,10 @@ package dev.marzahn.gloriana.ui.connections
 
 import androidx.navigation3.runtime.NavKey
 import dev.marzahn.gloriana.logic.connection.ConnectionTemplate
+import dev.marzahn.gloriana.ui.navigation.Destination
 import dev.marzahn.gloriana.ui.navigation.Opening
+import dev.marzahn.gloriana.ui.navigation.ShellNavigator
+import dev.marzahn.gloriana.ui.navigation.replaceTop
 import dev.marzahn.gloriana.ui.state.DraftEdit
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.Transient
@@ -43,3 +46,8 @@ data object ModelSettingsRoute : NavKey
 
 @Serializable
 data object PassphraseRoute : NavKey
+
+fun ShellNavigator.openConnection(route: ConnectionRoute) {
+  if (current != Destination.Settings) select(Destination.Settings)
+  replaceTop(Destination.Settings, route)
+}

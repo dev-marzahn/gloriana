@@ -1,0 +1,57 @@
+package dev.marzahn.gloriana.ui.chats
+
+import dev.marzahn.gloriana.logic.assets.AssetFiles
+import dev.marzahn.gloriana.logic.characters.CharacterRepository
+import dev.marzahn.gloriana.logic.chat.Chat
+import dev.marzahn.gloriana.logic.chat.ChatRepository
+import dev.marzahn.gloriana.logic.connection.Connection
+import dev.marzahn.gloriana.logic.connection.ConnectionRepository
+import dev.marzahn.gloriana.logic.generation.LiveReply
+import dev.marzahn.gloriana.logic.generation.ReplyWriter
+import dev.marzahn.gloriana.logic.tasks.ProcessHold
+import dev.marzahn.gloriana.logic.tasks.TaskRunner
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onStart
+import kotlin.uuid.Uuid
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class ChatPageSource(
+  private val chats: ChatRepository,
+  private val characters: CharacterRepository,
+  private val replies: ReplyWriter,
+  private val connections: ConnectionRepository,
+  private val choices: ChatChoices,
+  private val runner: TaskRunner,
+  private val assets: AssetFiles,
+) {
+  fun of(id: Uuid): Flow<ChatPageState> = chats.chat(id)
+    .flatMapLatest { chat -> if (chat == null) flowOf(ChatPageState.Gone) else shownOf(chat) }
+    .onStart { emit(ChatPageState.Loading) }
+    .catch { emit(ChatPageState.CouldNotLoad) }
+
+  private fun shownOf(chat: Chat): Flow<ChatPageState> {
+    val live = replies.replies.map { it[chat.id] }
+    val messages = combine(chats.messages(chat.id), live) { stored, reply -> shownMessages(stored, reply) to reply }
+    return combine(speakerOf(chat), connectionOf(chat.connectionId), messages, choices.lists, runner.processHold) {
+        speaker, connection, (shown, reply), lists, hold ->
+      val writing = reply is LiveReply.Writing
+      val refused = writing && hold == ProcessHold.Refused
+      ChatPageState.Shown(ChatPage(chat, speaker, connection, shown, lists, writing, refused))
+    }
+  }
+
+  private fun speakerOf(chat: Chat): Flow<ChatSpeaker> {
+    val id = chat.characterIds.firstOrNull() ?: return flowOf(ChatSpeaker.Deleted)
+    return characters.character(id).map { character ->
+      character?.let { ChatSpeaker.Of(it.id, it.fields.name, it.avatar?.let(assets::pathOf)) } ?: ChatSpeaker.Deleted
+    }
+  }
+
+  private fun connectionOf(id: Uuid?): Flow<Connection?> = id?.let(connections::connection) ?: flowOf(null)
+}

@@ -54,7 +54,7 @@ sealed interface RowLine {
   data class Flagged(val icon: DrawableResource, val text: String, val tone: LineTone) : RowLine
 }
 
-enum class LineTone { Muted, Danger }
+enum class LineTone { Muted, Subtle, Danger }
 
 private val RowChevronSize = 20.dp
 
@@ -238,7 +238,11 @@ private fun RowLineText(line: RowLine) {
       verticalAlignment = Alignment.CenterVertically,
       horizontalArrangement = Arrangement.spacedBy(GlorianaTheme.spacing.s6),
     ) {
-      val tint = if (line.tone == LineTone.Danger) colors.dangerText else colors.textMuted
+      val tint = when (line.tone) {
+        LineTone.Muted -> colors.textMuted
+        LineTone.Subtle -> colors.textSubtle
+        LineTone.Danger -> colors.dangerText
+      }
       Icon(painterResource(line.icon), null, Modifier.size(FlagIconSize), tint = tint)
       Text(line.text, style = style, color = tint, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }

@@ -46,7 +46,7 @@ import dev.marzahn.gloriana.ui.files.ExportState
 import dev.marzahn.gloriana.ui.files.exportNote
 import dev.marzahn.gloriana.ui.files.proposedFileName
 import dev.marzahn.gloriana.ui.files.rememberFileSaver
-import dev.marzahn.gloriana.ui.library.StartChatButton
+import dev.marzahn.gloriana.ui.chats.StartChatButton
 import dev.marzahn.gloriana.ui.navigation.Destination
 import dev.marzahn.gloriana.ui.navigation.LocalShellNavigator
 import dev.marzahn.gloriana.ui.resources.Res
@@ -110,10 +110,11 @@ fun CharacterScreen(id: Uuid, modifier: Modifier = Modifier, viewModel: Characte
     onExport = { exporting = true },
     onDismissExportNote = viewModel::dismissExportNote,
     onAvatar = { enlarged = true },
-    onDelete = viewModel::askToDelete,
+    onDelete = { viewModel.deletion.ask(id) },
   )
   CharacterContent(state, actions, modifier)
-  val shown = state as? CharacterPageState.Shown ?: return
+  val shown = state
+  if (shown !is CharacterPageState.Shown) return
   val character = shown.character
   if (exporting) {
     ExportSheet(character, onChoose = { format ->
@@ -122,8 +123,10 @@ fun CharacterScreen(id: Uuid, modifier: Modifier = Modifier, viewModel: Characte
       saver.choose(proposedFileName(character.fields.name, format.savedFileType), format.savedFileType)
     }, onDismiss = { exporting = false })
   }
-  if (shown.delete == DeleteProgress.Confirming || shown.delete == DeleteProgress.Deleting) {
-    DeleteSheet(character, shown.delete == DeleteProgress.Deleting, viewModel::confirmDelete, viewModel::cancelDelete)
+  if (shown.delete.asking) {
+    val deletion = viewModel.deletion
+    val deleteActions = DeleteActions(deletion::pick, { deletion.confirm(character) }, deletion::cancel)
+    DeleteSheet(character, shown.delete, deleteActions)
   }
   val path = shown.avatarPath
   if (enlarged && path != null) FullScreenAvatar(character.fields.name, path) { enlarged = false }
@@ -160,14 +163,14 @@ private fun ShownPage(state: CharacterPageState.Shown, actions: PageActions) {
         GlorianaButton(stringResource(Res.string.export_again), actions.onExport, icon = Res.drawable.ic_file_save_20)
       }
     }
-    if (state.delete == DeleteProgress.Failed) {
+    if (state.delete.progress == DeleteProgress.Failed) {
       NoteCard {
         val headline = stringResource(Res.string.delete_failed, character.fields.name)
         NoteLine(boldThenPlain(headline, stringResource(Res.string.delete_failed_detail)))
         GlorianaButton(stringResource(Res.string.retry), actions.onDelete)
       }
     }
-    ActionsRow(state.export, actions)
+    ActionsRow(character.id, state.export, actions)
     CharacterPanels(character)
   }
 }
@@ -214,17 +217,16 @@ private fun Header(character: Character, avatarPath: String?, exporting: Boolean
 }
 
 @Composable
-private fun ActionsRow(export: ExportState?, actions: PageActions) {
+private fun ActionsRow(characterId: Uuid, export: ExportState?, actions: PageActions) {
   val spacing = GlorianaTheme.spacing
-  val expanded = GlorianaTheme.widthClass.navigation == Navigation.Workbench
   val running = export as? ExportState.Running
   Column(verticalArrangement = Arrangement.spacedBy(spacing.s8)) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(spacing.s8)) {
-      if (!expanded) StartChatButton()
+      StartChatButton(characterId)
       GlorianaButton(
         stringResource(Res.string.export),
         actions.onExport,
-        kind = if (expanded) ButtonKind.Primary else ButtonKind.Secondary,
+        kind = ButtonKind.Secondary,
         icon = Res.drawable.ic_file_save_20,
         enabled = running == null,
       )

@@ -23,6 +23,7 @@ import androidx.compose.ui.semantics.Role
 import dev.marzahn.gloriana.logic.characters.AssetSource
 import dev.marzahn.gloriana.logic.characters.CardFormat
 import dev.marzahn.gloriana.logic.characters.Character
+import dev.marzahn.gloriana.logic.characters.ChatsOfDeletedCharacter
 import dev.marzahn.gloriana.logic.characters.LeftOutOfJson
 import dev.marzahn.gloriana.ui.components.ButtonKind
 import dev.marzahn.gloriana.ui.components.GlorianaButton
@@ -33,6 +34,11 @@ import dev.marzahn.gloriana.ui.library.SheetTitle
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.cancel
 import dev.marzahn.gloriana.ui.resources.delete
+import dev.marzahn.gloriana.ui.resources.delete_character_chats
+import dev.marzahn.gloriana.ui.resources.delete_chats_too
+import dev.marzahn.gloriana.ui.resources.delete_chats_too_line
+import dev.marzahn.gloriana.ui.resources.delete_keep_chats
+import dev.marzahn.gloriana.ui.resources.delete_keep_chats_line
 import dev.marzahn.gloriana.ui.resources.delete_part_assets
 import dev.marzahn.gloriana.ui.resources.delete_part_avatar
 import dev.marzahn.gloriana.ui.resources.delete_part_lorebook
@@ -156,27 +162,40 @@ private fun LeftOutBox(leftOut: List<LeftOutOfJson>) {
   }
 }
 
+class DeleteActions(
+  val onPick: (ChatsOfDeletedCharacter) -> Unit,
+  val onConfirm: () -> Unit,
+  val onDismiss: () -> Unit,
+)
+
 @Composable
 fun DeleteSheet(
   character: Character,
-  deleting: Boolean,
-  onConfirm: () -> Unit,
-  onDismiss: () -> Unit,
+  state: DeleteState,
+  actions: DeleteActions,
   modifier: Modifier = Modifier,
 ) {
   val cancelFocus = remember { FocusRequester() }
   val name = character.fields.name
-  GlorianaSheet({ if (!deleting) onDismiss() }, modifier) {
+  val deleting = state.progress == DeleteProgress.Deleting
+  GlorianaSheet({ if (!deleting) actions.onDismiss() }, modifier) {
     SheetTitle(stringResource(Res.string.delete_title, name))
     SheetText(deleteMessage(character))
+    if (state.chats > 0) ChatsChoice(name, state, actions.onPick)
     val delete = @Composable { buttonModifier: Modifier ->
       val label = if (deleting) Res.string.deleting else Res.string.delete
-      GlorianaButton(stringResource(label), onConfirm, buttonModifier, kind = ButtonKind.Danger, enabled = !deleting)
+      GlorianaButton(
+        stringResource(label),
+        actions.onConfirm,
+        buttonModifier,
+        kind = ButtonKind.Danger,
+        enabled = !deleting,
+      )
     }
     val cancel = @Composable { buttonModifier: Modifier ->
       GlorianaButton(
         stringResource(Res.string.cancel),
-        onDismiss,
+        actions.onDismiss,
         buttonModifier.focusRequester(cancelFocus),
         kind = ButtonKind.Ghost,
         enabled = !deleting,
@@ -184,6 +203,28 @@ fun DeleteSheet(
     }
     SheetButtons(stacked = listOf(delete, cancel), inRow = listOf(cancel, delete))
     FocusFirstForKeyboard(cancelFocus)
+  }
+}
+
+@Composable
+private fun ChatsChoice(name: String, state: DeleteState, onPick: (ChatsOfDeletedCharacter) -> Unit) {
+  val count = state.chats
+  Column(Modifier.selectableGroup().padding(bottom = GlorianaTheme.spacing.s16)) {
+    Text(
+      pluralStringResource(Res.plurals.delete_character_chats, count, name, count),
+      style = GlorianaTheme.type.material.labelMedium,
+      color = GlorianaTheme.colors.textSubtle,
+    )
+    FormatRow(
+      pluralStringResource(Res.plurals.delete_keep_chats, count, count),
+      stringResource(Res.string.delete_keep_chats_line),
+      state.chatsOfIt == ChatsOfDeletedCharacter.Keep,
+    ) { onPick(ChatsOfDeletedCharacter.Keep) }
+    FormatRow(
+      pluralStringResource(Res.plurals.delete_chats_too, count, count),
+      stringResource(Res.string.delete_chats_too_line),
+      state.chatsOfIt == ChatsOfDeletedCharacter.Delete,
+    ) { onPick(ChatsOfDeletedCharacter.Delete) }
   }
 }
 

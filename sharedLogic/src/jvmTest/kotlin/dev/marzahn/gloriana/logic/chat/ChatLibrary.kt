@@ -63,7 +63,8 @@ class ChatLibrary(
   val personas = PersonaLibrary(directory, database, faults)
   val presets = PresetLibrary(directory, database, faults)
   val connections = presets.connections
-  private val updatedAt = UpdatedAtClock(TestClock(epochMillis = 1_000))
+  val clock = TestClock(epochMillis = 1_000)
+  private val updatedAt = UpdatedAtClock(clock)
   private val scope = ApplicationScope { throw it }
   private val shippedDefaults =
     ShippedDefaultsAtStart(ShippedDefaults(personas.default, presets.default, nothingLogged), scope)
@@ -91,6 +92,7 @@ class ChatLibrary(
       presets.repository,
       ConnectionLookup(database.connectionDao()),
     ),
+    ChatSettingTargets(personas.prompts, presets.repository, ConnectionLookup(database.connectionDao())),
     shippedDefaults,
     personas.prompts,
     presets.repository,

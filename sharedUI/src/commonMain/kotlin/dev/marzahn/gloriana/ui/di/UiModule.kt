@@ -7,8 +7,19 @@ import dev.marzahn.gloriana.ui.characters.CharacterRoute
 import dev.marzahn.gloriana.ui.characters.CharacterScreen
 import dev.marzahn.gloriana.ui.characters.CharacterViewModel
 import dev.marzahn.gloriana.ui.characters.RepositoryCardImporter
+import dev.marzahn.gloriana.ui.chats.ChatChoices
+import dev.marzahn.gloriana.ui.personas.PersonaChoices
+import dev.marzahn.gloriana.ui.chats.ChatDrafts
+import dev.marzahn.gloriana.ui.chats.ChatExports
+import dev.marzahn.gloriana.ui.chats.ChatPageSource
+import dev.marzahn.gloriana.ui.chats.ChatPanelChoice
+import dev.marzahn.gloriana.ui.chats.ChatRoute
+import dev.marzahn.gloriana.ui.chats.ChatScreen
+import dev.marzahn.gloriana.ui.chats.ChatViewModel
 import dev.marzahn.gloriana.ui.chats.ChatsRoute
 import dev.marzahn.gloriana.ui.chats.ChatsScreen
+import dev.marzahn.gloriana.ui.chats.ChatsViewModel
+import dev.marzahn.gloriana.ui.chats.StartChatViewModel
 import dev.marzahn.gloriana.ui.connections.ConnectionCommands
 import dev.marzahn.gloriana.ui.connections.ConnectionRoute
 import dev.marzahn.gloriana.ui.connections.ConnectionScreen
@@ -46,6 +57,15 @@ val uiModule = module {
   single<RepositoryCardImporter>() bind CardImporter::class
   single<CharacterImports>()
   single<CharacterExports>()
+  single<PersonaChoices>()
+  single<ChatChoices>()
+  single<ChatDrafts>()
+  single<ChatExports>()
+  single<ChatPanelChoice>()
+  single<ChatPageSource>()
+  viewModel<ChatsViewModel>()
+  viewModel<ChatViewModel>()
+  viewModel<StartChatViewModel>()
   viewModel<LibraryViewModel>()
   viewModel<CharacterViewModel>()
   viewModel<SettingsViewModel>()
@@ -54,6 +74,7 @@ val uiModule = module {
   viewModel<PassphraseViewModel>()
   viewModel<KeysGateViewModel>()
   navigation<ChatsRoute> { ChatsScreen() }
+  navigation<ChatRoute> { route -> ChatScreen(route.uuid) }
   navigation<LibraryRoute> { LibraryScreen() }
   navigation<CharacterRoute> { route -> CharacterScreen(route.id) }
   navigation<SettingsRoute> { SettingsScreen() }

@@ -1,5 +1,7 @@
 package dev.marzahn.gloriana.ui.testing
 
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withTimeout
 import java.awt.EventQueue
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.atomic.AtomicInteger
@@ -15,6 +17,8 @@ class WriteGate : Clock {
   private val caught = AtomicInteger()
 
   val writesCaught: Int get() = caught.get()
+
+  suspend fun awaitCaught() = withTimeout(CAUGHT_WAIT_MILLIS) { while (caught.get() == 0) delay(POLL_MILLIS) }
 
   fun hold() {
     caught.set(0)
@@ -37,5 +41,10 @@ class WriteGate : Clock {
       latch.await()
     }
     return Clock.System.now()
+  }
+
+  private companion object {
+    const val CAUGHT_WAIT_MILLIS = 10_000L
+    const val POLL_MILLIS = 10L
   }
 }

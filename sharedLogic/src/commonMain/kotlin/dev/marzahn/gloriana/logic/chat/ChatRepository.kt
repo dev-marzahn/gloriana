@@ -19,12 +19,19 @@ class ChatRepository internal constructor(
   private val writes: ChatWrites,
   private val removals: ChatRemovals,
   private val openings: ChatOpenings,
+  private val targets: ChatSettingTargets,
   private val shippedDefaults: ShippedDefaultsAtStart,
   private val personas: PersonaPrompts,
   private val presets: PresetRepository,
   private val connections: ConnectionRepository,
 ) {
+  fun chats(): Flow<List<ChatSummary>> =
+    dao.observeList().map { rows -> rows.map { it.toSummary() }.sortedByDescending { it.activeAt } }
+
   fun chat(id: Uuid): Flow<Chat?> = dao.observeRows(id).map { it?.toChat() }
+
+  suspend fun change(chatId: Uuid, change: ChatSettingChange): ChatChangeResult =
+    failingAs(ChatChangeResult.Failed) { writes.change(chatId, change, targets::exists) }
 
   fun messages(chatId: Uuid): Flow<List<ChatMessage>> =
     dao.observeShownMessages(chatId).map { rows -> rows.map { it.toMessage() } }

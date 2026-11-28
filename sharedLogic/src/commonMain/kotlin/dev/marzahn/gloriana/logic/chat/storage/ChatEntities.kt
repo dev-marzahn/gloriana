@@ -10,10 +10,13 @@ import androidx.room.TypeConverter
 import androidx.room.TypeConverters
 import dev.marzahn.gloriana.logic.chat.Chat
 import dev.marzahn.gloriana.logic.chat.ChatMessage
+import dev.marzahn.gloriana.logic.chat.ChatSummary
+import dev.marzahn.gloriana.logic.chat.LatestMessage
 import dev.marzahn.gloriana.logic.chat.MessageRole
 import dev.marzahn.gloriana.logic.chat.Swipe
 import dev.marzahn.gloriana.logic.chat.SwipeState
 import dev.marzahn.gloriana.logic.storage.EntityType
+import kotlin.time.Instant
 import kotlin.uuid.Uuid
 
 internal const val CHATS_TABLE = "chats"
@@ -110,6 +113,21 @@ internal data class ChatRows(
     presetId = chat.presetId,
     connectionId = chat.connectionId,
   )
+}
+
+internal data class ChatListRow(
+  val id: Uuid,
+  val title: String,
+  val characterId: Uuid?,
+  val connectionId: Uuid?,
+  @Embedded(prefix = "latest_") val latest: LatestMessageColumns?,
+) {
+  fun toSummary() = ChatSummary(id, title, characterId, connectionId, latest?.toLatest())
+}
+
+@TypeConverters(ChatConverters::class)
+internal data class LatestMessageColumns(val role: MessageRole, val text: String, val state: SwipeState, val at: Long) {
+  fun toLatest() = LatestMessage(role, text, state, Instant.fromEpochMilliseconds(at))
 }
 
 internal data class ShownMessageRow(

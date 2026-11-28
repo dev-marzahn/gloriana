@@ -17,11 +17,34 @@ private const val MESSAGES_OF_CHAT = "SELECT id FROM $MESSAGES_TABLE WHERE chatI
 
 private const val JOIN_ROW_KEY = "CAST(chatId || characterId AS BLOB)"
 
+private const val SHOWN_SWIPE_OF_M2 = "JOIN $SWIPES_TABLE s2 ON s2.messageId = m2.id AND s2.swipeIndex = m2.shownSwipe"
+
 @Dao
 internal interface ChatDao {
   @Transaction
   @Query("SELECT * FROM $CHATS_TABLE WHERE id = :id")
   fun observeRows(id: Uuid): Flow<ChatRows?>
+
+  @Query(
+    "SELECT c.id, c.title, c.connectionId, " +
+      "(SELECT cc.characterId FROM $CHAT_CHARACTERS_TABLE cc WHERE cc.chatId = c.id " +
+      "ORDER BY cc.position LIMIT 1) AS characterId, " +
+      "m.role AS latest_role, s.text AS latest_text, s.state AS latest_state, s.updatedAt AS latest_at " +
+      "FROM $CHATS_TABLE c " +
+      "LEFT JOIN $MESSAGES_TABLE m ON m.chatId = c.id AND m.position = " +
+      "(SELECT MAX(m2.position) FROM $MESSAGES_TABLE m2 $SHOWN_SWIPE_OF_M2 WHERE m2.chatId = c.id AND m2.hidden = 0) " +
+      "LEFT JOIN $SWIPES_TABLE s ON s.messageId = m.id AND s.swipeIndex = m.shownSwipe",
+  )
+  fun observeList(): Flow<List<ChatListRow>>
+
+  @Query("UPDATE $CHATS_TABLE SET personaId = :personaId, $UPDATED_AT_BUMPED_TO_NOW WHERE id = :chatId")
+  suspend fun setPersona(chatId: Uuid, personaId: Uuid, now: Long): Int
+
+  @Query("UPDATE $CHATS_TABLE SET presetId = :presetId, $UPDATED_AT_BUMPED_TO_NOW WHERE id = :chatId")
+  suspend fun setPreset(chatId: Uuid, presetId: Uuid, now: Long): Int
+
+  @Query("UPDATE $CHATS_TABLE SET connectionId = :connectionId, $UPDATED_AT_BUMPED_TO_NOW WHERE id = :chatId")
+  suspend fun setConnection(chatId: Uuid, connectionId: Uuid, now: Long): Int
 
   @Query(
     "SELECT m.*, s.text AS shown_text, s.reasoning AS shown_reasoning, s.state AS shown_state " +

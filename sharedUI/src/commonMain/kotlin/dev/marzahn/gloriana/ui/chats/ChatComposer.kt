@@ -1,0 +1,168 @@
+package dev.marzahn.gloriana.ui.chats
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.isShiftPressed
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import dev.marzahn.gloriana.ui.components.tappable
+import dev.marzahn.gloriana.ui.resources.Res
+import dev.marzahn.gloriana.ui.resources.composer_hint_line
+import dev.marzahn.gloriana.ui.resources.composer_hint_send
+import dev.marzahn.gloriana.ui.resources.composer_placeholder
+import dev.marzahn.gloriana.ui.resources.composer_send
+import dev.marzahn.gloriana.ui.resources.composer_stop
+import dev.marzahn.gloriana.ui.resources.ic_arrow_upward
+import dev.marzahn.gloriana.ui.resources.ic_stop
+import dev.marzahn.gloriana.ui.theme.DISABLED_ALPHA
+import dev.marzahn.gloriana.ui.theme.GlorianaTheme
+import dev.marzahn.gloriana.ui.theme.WidthClass
+import dev.marzahn.gloriana.ui.theme.lookShadow
+import org.jetbrains.compose.resources.painterResource
+import org.jetbrains.compose.resources.stringResource
+
+internal expect val enterSends: Boolean
+
+private const val MAX_LINES = 6
+private val SendSize = 40.dp
+private val SendSizeExpanded = 36.dp
+private val SendIconSize = 20.dp
+
+class ComposerActions(val onType: (String) -> Unit, val onSend: () -> Unit, val onStop: () -> Unit)
+
+enum class ComposerButton { Send, Stop, Disabled }
+
+@Composable
+internal fun ChatComposer(
+  draft: String,
+  button: ComposerButton,
+  actions: ComposerActions,
+  modifier: Modifier = Modifier,
+) {
+  val colors = GlorianaTheme.colors
+  val spacing = GlorianaTheme.spacing
+  val shape = GlorianaTheme.shapes.panel
+  val interaction = remember { MutableInteractionSource() }
+  val focused by interaction.collectIsFocusedAsState()
+  val canSend = button == ComposerButton.Send && draft.isNotBlank()
+  Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(spacing.s6)) {
+    Row(
+      Modifier
+        .fillMaxWidth()
+        .lookShadow(GlorianaTheme.shadows.soft, shape)
+        .background(colors.raised, shape)
+        .border(if (focused) 2.dp else 1.dp, if (focused) colors.accent else colors.borderStrong, shape)
+        .padding(start = spacing.s16, end = spacing.s8, top = spacing.s8, bottom = spacing.s8),
+      verticalAlignment = Alignment.Bottom,
+      horizontalArrangement = Arrangement.spacedBy(spacing.s8),
+    ) {
+      ComposerField(draft, actions, canSend, interaction, Modifier.weight(1f).align(Alignment.CenterVertically))
+      when (button) {
+        ComposerButton.Stop -> RoundButton(ComposerButton.Stop, enabled = true, actions.onStop)
+        ComposerButton.Send, ComposerButton.Disabled -> RoundButton(ComposerButton.Send, canSend, actions.onSend)
+      }
+    }
+    if (enterSends) KeyHints(Modifier.padding(horizontal = spacing.s16))
+  }
+}
+
+@Composable
+private fun ComposerField(
+  draft: String,
+  actions: ComposerActions,
+  canSend: Boolean,
+  interaction: MutableInteractionSource,
+  modifier: Modifier = Modifier,
+) {
+  val colors = GlorianaTheme.colors
+  val style = GlorianaTheme.type.material.bodyLarge.copy(color = colors.text)
+  BasicTextField(
+    draft,
+    actions.onType,
+    modifier.onPreviewKeyEvent { event ->
+      val sends = enterSends && event.key == Key.Enter && !event.isShiftPressed
+      if (!sends || event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent sends
+      if (canSend) actions.onSend()
+      true
+    },
+    textStyle = style,
+    maxLines = MAX_LINES,
+    cursorBrush = SolidColor(colors.accent),
+    interactionSource = interaction,
+    decorationBox = { field ->
+      Box {
+        if (draft.isEmpty()) {
+          Text(stringResource(Res.string.composer_placeholder), style = style.copy(color = colors.textSubtle))
+        }
+        field()
+      }
+    },
+  )
+}
+
+@Composable
+private fun RoundButton(kind: ComposerButton, enabled: Boolean, onClick: () -> Unit) {
+  val colors = GlorianaTheme.colors
+  val shape = GlorianaTheme.shapes.pill
+  val stop = kind == ComposerButton.Stop
+  val label = stringResource(if (stop) Res.string.composer_stop else Res.string.composer_send)
+  val side = if (GlorianaTheme.widthClass == WidthClass.Expanded) SendSizeExpanded else SendSize
+  val alpha = if (enabled) 1f else DISABLED_ALPHA
+  val frame = if (stop) {
+    Modifier
+      .lookShadow(GlorianaTheme.shadows.soft, shape)
+      .background(colors.raised, shape)
+      .border(1.dp, colors.borderStrong, shape)
+  } else {
+    Modifier.background(colors.accent.copy(alpha = alpha), shape)
+  }
+  Box(
+    Modifier
+      .size(side)
+      .then(frame)
+      .tappable(shape, enabled = enabled, onClick = onClick)
+      .semantics { contentDescription = label },
+    contentAlignment = Alignment.Center,
+  ) {
+    Icon(
+      painterResource(if (stop) Res.drawable.ic_stop else Res.drawable.ic_arrow_upward),
+      null,
+      Modifier.size(SendIconSize),
+      tint = if (stop) colors.text else colors.accentFg.copy(alpha = alpha),
+    )
+  }
+}
+
+@Composable
+private fun KeyHints(modifier: Modifier = Modifier) {
+  val colors = GlorianaTheme.colors
+  val style = GlorianaTheme.type.material.labelSmall
+  Row(modifier, horizontalArrangement = Arrangement.spacedBy(GlorianaTheme.spacing.s12)) {
+    Text(stringResource(Res.string.composer_hint_send), style = style, color = colors.textSubtle)
+    Text(stringResource(Res.string.composer_hint_line), style = style, color = colors.textSubtle)
+  }
+}

@@ -19,4 +19,16 @@ class ResourceKeysTest {
 
     assertEquals(emptyList(), keys.groupBy { it }.filterValues { it.size > 1 }.keys.sorted())
   }
+
+  @Test
+  fun stringsUseOnlyTheEscapesComposeUnescapesSoNoBackslashShows() {
+    val unescapedByCompose = Regex("""\\(?:n|t|\\|u[0-9a-fA-F]{4})""")
+    val escaped = values.listDirectoryEntries("*.xml").filter(Files::isRegularFile).flatMap { file ->
+      file.readText().lines()
+        .filter { '\\' in unescapedByCompose.replace(it, "") }
+        .map { "${file.fileName}: ${it.trim()}" }
+    }
+
+    assertEquals(emptyList(), escaped)
+  }
 }

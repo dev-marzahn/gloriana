@@ -25,7 +25,8 @@ val chatsModule = module {
   single { CharacterChats(get(), get(), get()) } bind ChatsWithCharacter::class
   single { ChatWrites(get(), get(), get(), get(), get()) }
   single { ChatOpenings(get(), get(), get(), get()) }
-  single { ChatRepository(get(), get(), get(), get(), get(), get(), get(), get()) }
+  single { ChatSettingTargets(get(), get(), get()) }
+  single { ChatRepository(get(), get(), get(), get(), get(), get(), get(), get(), get()) }
   single { ChatFileReads(get(), get(), get(), get(), get()) }
   single { ChatExport(get()) }
   single { DraftSettling(get(), get(), get(), get(), get()) }

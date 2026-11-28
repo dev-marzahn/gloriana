@@ -1,6 +1,8 @@
 package dev.marzahn.gloriana.logic.chat.storage
 
+import dev.marzahn.gloriana.logic.chat.ChatChangeResult
 import dev.marzahn.gloriana.logic.chat.ChatOpening
+import dev.marzahn.gloriana.logic.chat.ChatSettingChange
 import dev.marzahn.gloriana.logic.chat.ChatWritePoint
 import dev.marzahn.gloriana.logic.chat.MessageRole
 import dev.marzahn.gloriana.logic.chat.NewChat
@@ -29,6 +31,21 @@ internal class ChatWrites(
         is ChatOpening.Ready -> StartChatResult.Started(insert(chat, opened.title, opened.greeting))
       }
     }
+
+  suspend fun change(
+    chatId: Uuid,
+    change: ChatSettingChange,
+    exists: suspend (ChatSettingChange) -> Boolean,
+  ): ChatChangeResult = database.writeTransaction {
+    if (!exists(change)) return@writeTransaction ChatChangeResult.PickedGone
+    val now = clock.now()
+    val changedRows = when (change) {
+      is ChatSettingChange.Persona -> dao.setPersona(chatId, change.id, now)
+      is ChatSettingChange.Preset -> dao.setPreset(chatId, change.id, now)
+      is ChatSettingChange.Connection -> dao.setConnection(chatId, change.id, now)
+    }
+    if (changedRows == 0) ChatChangeResult.ChatGone else ChatChangeResult.Changed
+  }
 
   private suspend fun insert(chat: NewChat, title: String, greeting: String?): Uuid {
     val now = clock.now()

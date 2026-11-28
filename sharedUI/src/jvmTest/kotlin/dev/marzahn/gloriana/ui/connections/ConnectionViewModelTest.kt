@@ -70,9 +70,6 @@ class ConnectionViewModelTest {
     return page
   }
 
-  private suspend fun LiveLibrary.writeHeld() =
-    withTimeout(WAIT_MILLIS) { while (writes.writesCaught == 0) delay(POLL_MILLIS) }
-
   @Test
   fun aSamplerTheNewFormatDoesNotSendIsKeptInStorageForASwitchBack() = LiveLibrary.use { library ->
     runBlocking {
@@ -101,7 +98,7 @@ class ConnectionViewModelTest {
       page.on(PageIntent.AskToDelete)
       page.on(PageIntent.ConfirmDelete)
       page.on(PageIntent.ConfirmDelete)
-      library.writeHeld()
+      library.writes.awaitCaught()
       library.writes.release()
 
       val messages = library.koin.get<AppMessages>().messages
@@ -125,7 +122,7 @@ class ConnectionViewModelTest {
 
       library.writes.hold()
       page.on(PageIntent.Save)
-      library.writeHeld()
+      library.writes.awaitCaught()
       page.on(PageIntent.Edit(FormField.Model) { it.copy(model = "model-late") })
       val whileHeld = assertIs<ConnectionPageState.Shown>(page.state.value)
       assertTrue(whileHeld.unsaved.isSaving)
@@ -171,7 +168,7 @@ class ConnectionViewModelTest {
 
       library.writes.hold()
       page.on(PageIntent.Save)
-      library.writeHeld()
+      library.writes.awaitCaught()
       page.on(PageIntent.Edit(FormField.Model) { it.copy(model = "model-late") })
       page.on(PageIntent.Discard)
       page.on(PageIntent.Edit(FormField.Model) { it.copy(model = "model-later") })
@@ -293,7 +290,7 @@ class ConnectionViewModelTest {
 
       library.writes.hold()
       page.on(PageIntent.Save)
-      library.writeHeld()
+      library.writes.awaitCaught()
       page.on(rename("X-Newer"))
       library.writes.release()
 
@@ -339,7 +336,7 @@ class ConnectionViewModelTest {
 
       library.writes.hold()
       creating.on(PageIntent.Save)
-      library.writeHeld()
+      library.writes.awaitCaught()
       creating.on(PageIntent.Edit(FormField.Model) { it.copy(model = "model-late") })
       library.writes.release()
       val route = assertIs<PageEvent.Saved>(opened.await()).route

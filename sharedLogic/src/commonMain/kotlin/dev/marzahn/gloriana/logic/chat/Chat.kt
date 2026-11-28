@@ -1,6 +1,9 @@
 package dev.marzahn.gloriana.logic.chat
 
+import kotlin.time.Instant
 import kotlin.uuid.Uuid
+
+private const val UUID_V7_RANDOM_BITS_IN_HIGH_HALF = 16
 
 data class Chat(
   val id: Uuid,
@@ -9,7 +12,34 @@ data class Chat(
   val personaId: Uuid,
   val presetId: Uuid,
   val connectionId: Uuid?,
-)
+) {
+  val startedAt: Instant get() = startTimeOf(id)
+}
+
+internal fun startTimeOf(chatId: Uuid): Instant =
+  chatId.toLongs { high, _ -> Instant.fromEpochMilliseconds(high ushr UUID_V7_RANDOM_BITS_IN_HIGH_HALF) }
+
+data class LatestMessage(val role: MessageRole, val text: String, val state: SwipeState, val at: Instant)
+
+data class ChatSummary(
+  val id: Uuid,
+  val title: String,
+  val characterId: Uuid?,
+  val connectionId: Uuid?,
+  val latest: LatestMessage?,
+) {
+  val activeAt: Instant get() = latest?.at ?: startTimeOf(id)
+}
+
+sealed interface ChatSettingChange {
+  data class Persona(val id: Uuid) : ChatSettingChange
+
+  data class Preset(val id: Uuid) : ChatSettingChange
+
+  data class Connection(val id: Uuid) : ChatSettingChange
+}
+
+enum class ChatChangeResult { Changed, ChatGone, PickedGone, Failed }
 
 enum class MessageRole { User, Character }
 
