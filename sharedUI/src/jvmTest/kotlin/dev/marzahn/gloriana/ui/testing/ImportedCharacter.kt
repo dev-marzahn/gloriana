@@ -11,12 +11,15 @@ import kotlin.io.path.writeText
 import kotlin.test.assertIs
 import kotlin.uuid.Uuid
 
-suspend fun LiveLibrary.importedCharacter(name: String, alternateGreetings: List<String> = emptyList()): Uuid {
+fun cardFile(name: String, alternateGreetings: List<String> = emptyList()): DesktopPickedFile {
   val alternates = alternateGreetings.joinToString { "\"$it\"" }
   val data = """{"name": "$name", "first_mes": "Hello, {{user}}.", "alternate_greetings": [$alternates]}"""
   val card = """{"spec": "chara_card_v2", "spec_version": "2.0", "data": $data}"""
-  val file = Files.createTempFile("card", ".json").apply { writeText(card) }
+  return DesktopPickedFile(Files.createTempFile("card", ".json").apply { writeText(card) })
+}
+
+suspend fun LiveLibrary.importedCharacter(name: String, alternateGreetings: List<String> = emptyList()): Uuid {
   val keepBoth = AlreadyInLibraryQuestion { AlreadyInLibraryAnswer(AlreadyInLibraryChoice.Copy) }
-  val result = koin.get<CharacterRepository>().import(listOf(DesktopPickedFile(file)), keepBoth).single()
+  val result = koin.get<CharacterRepository>().import(listOf(cardFile(name, alternateGreetings)), keepBoth).single()
   return assertIs<FileImportResult.Imported>(result).id
 }

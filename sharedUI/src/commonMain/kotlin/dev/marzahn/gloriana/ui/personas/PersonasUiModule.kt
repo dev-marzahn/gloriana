@@ -10,6 +10,7 @@ import org.koin.plugin.module.dsl.viewModel
 val personasUiModule = module {
   single<PersonaSessions>()
   single<PersonaCommands>()
+  single<DefaultPersonaName>()
   viewModel<PersonasViewModel>()
   viewModel<PersonaViewModel>()
   navigation<PersonaRoute.Saved> { route -> PersonaScreen(route) }

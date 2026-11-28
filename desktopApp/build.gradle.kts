@@ -15,6 +15,7 @@ dependencies {
   implementation(libs.java.keyring)
   implementation(libs.jna)
   testImplementation(libs.koin.test)
+  testImplementation(libs.jetbrains.lifecycle.viewmodel.savedstate)
 }
 
 compose.desktop {

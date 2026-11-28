@@ -36,10 +36,10 @@ import dev.marzahn.gloriana.ui.components.boldThenPlain
 import dev.marzahn.gloriana.ui.components.textWith
 import dev.marzahn.gloriana.ui.navigation.Destination
 import dev.marzahn.gloriana.ui.navigation.GuardUnsavedChanges
+import dev.marzahn.gloriana.ui.navigation.LocalBackLabel
 import dev.marzahn.gloriana.ui.navigation.LocalShellNavigator
 import dev.marzahn.gloriana.ui.navigation.UnsavedPage
 import dev.marzahn.gloriana.ui.resources.Res
-import dev.marzahn.gloriana.ui.resources.back_to_settings
 import dev.marzahn.gloriana.ui.resources.changes_not_saved
 import dev.marzahn.gloriana.ui.resources.connection_error
 import dev.marzahn.gloriana.ui.resources.connection_error_detail
@@ -126,7 +126,7 @@ internal fun ConnectionContent(
   focus: FocusRequesters,
   modifier: Modifier = Modifier,
 ) {
-  DetailPage(PageBack(stringResource(Res.string.back_to_settings), actions.onBack), modifier) {
+  DetailPage(PageBack(stringResource(LocalBackLabel.current), actions.onBack), modifier) {
     when (state) {
       ConnectionPageState.Loading, ConnectionPageState.Gone -> DetailSkeleton(SkeletonHeader.Tile, buttons = 2)
       ConnectionPageState.CouldNotLoad ->

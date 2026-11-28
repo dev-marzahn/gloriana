@@ -74,7 +74,7 @@ class ShellNavigator(
     leaving(destination, dropping = listOf(stack.last())) { stack.removeAt(stack.lastIndex) }
   }
 
-  fun leaving(destination: Destination, dropping: List<NavKey> = stack(destination).drop(1), leave: () -> Unit) {
+  fun leaving(destination: Destination, dropping: List<NavKey> = pushedPages(destination), leave: () -> Unit) {
     unsaved.askAbout(dropping) { leaveAndForget(leave) }
   }
 
@@ -105,6 +105,12 @@ class ShellNavigator(
 }
 
 fun ShellNavigator.isAtRoot(destination: Destination): Boolean = stack(destination).size == 1
+
+fun ShellNavigator.pushedPages(destination: Destination): List<NavKey> = stack(destination).drop(1)
+
+fun ShellNavigator.closePushedPagesWithoutAsking(destination: Destination) {
+  pushedPages(destination).firstOrNull()?.let { closeWithoutAsking(destination, it) }
+}
 
 fun ShellNavigator.replaceTop(destination: Destination, key: NavKey) =
   returnToRoot(destination) { push(key, destination) }

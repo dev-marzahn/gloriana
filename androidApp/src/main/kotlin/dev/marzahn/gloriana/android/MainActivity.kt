@@ -8,6 +8,7 @@ import androidx.activity.enableEdgeToEdge
 import dev.marzahn.gloriana.android.tasks.NoticeTapExtra
 import dev.marzahn.gloriana.ui.App
 import dev.marzahn.gloriana.ui.tasks.NoticeTaps
+import org.koin.android.ext.android.get
 import org.koin.android.ext.android.inject
 
 class MainActivity : ComponentActivity() {
@@ -18,6 +19,7 @@ class MainActivity : ComponentActivity() {
     super.onCreate(savedInstanceState)
     val restored = savedInstanceState != null
     NoticeTapExtra.atLaunch(NoticeTapExtra.of(intent), restored, intent.launchedFromHistory)?.let(noticeTaps::tapped)
+    askForNotificationsOnFirstTask(get())
     setContent { App() }
   }
 

@@ -50,6 +50,7 @@ import dev.marzahn.gloriana.logic.tasks.KeepAliveLosses
 import dev.marzahn.gloriana.logic.tasks.TaskHold
 import dev.marzahn.gloriana.logic.tasks.BackgroundNotice
 import dev.marzahn.gloriana.ui.di.uiModule
+import dev.marzahn.gloriana.ui.setup.FirstSetup
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.flow.Flow
@@ -154,7 +155,11 @@ private class QueryThreads {
   }
 }
 
-class LiveLibrary private constructor(private val directory: Path, private val device: DeviceKeyStore) {
+class LiveLibrary private constructor(
+  private val directory: Path,
+  private val device: DeviceKeyStore,
+  firstSetupShown: Boolean,
+) {
   var keysetWritesFail = false
 
   private var whenTheNextKeysetWriteIsRefused: (() -> Unit)? = null
@@ -176,6 +181,10 @@ class LiveLibrary private constructor(private val directory: Path, private val d
   private var application = startApplication()
 
   val koin: Koin get() = application.koin
+
+  init {
+    if (!firstSetupShown) runBlocking { koin.get<FirstSetup>().end().join() }
+  }
 
   private val repository: ConnectionRepository get() = application.koin.get()
 
@@ -346,10 +355,15 @@ class LiveLibrary private constructor(private val directory: Path, private val d
   }
 
   companion object {
-    fun start(keychain: OsKeychain) = LiveLibrary(Files.createTempDirectory("gloriana-ui"), KeychainKeyStore(keychain))
+    fun start(keychain: OsKeychain, firstSetupShown: Boolean = false) =
+      LiveLibrary(Files.createTempDirectory("gloriana-ui"), KeychainKeyStore(keychain), firstSetupShown)
 
-    inline fun <T> use(keychain: OsKeychain = MemoryKeychain(), block: (LiveLibrary) -> T): T {
-      val library = start(keychain)
+    inline fun <T> use(
+      keychain: OsKeychain = MemoryKeychain(),
+      firstSetupShown: Boolean = false,
+      block: (LiveLibrary) -> T,
+    ): T {
+      val library = start(keychain, firstSetupShown)
       return try {
         block(library)
       } finally {

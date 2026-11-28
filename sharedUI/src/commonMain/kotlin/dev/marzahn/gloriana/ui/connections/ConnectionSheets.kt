@@ -95,7 +95,7 @@ fun CreateConnectionSheet(onPick: (NewConnectionStart) -> Unit, onDismiss: () ->
       style = type.bodyMedium,
       color = colors.textMuted,
     )
-    NewConnectionStart.choices.forEach { start -> TemplateRow(start) { onPick(start) } }
+    NewConnectionStart.choices.forEach { start -> TemplateRow(start, { onPick(start) }) }
     if (GlorianaTheme.widthClass.sheetStyle == SheetStyle.Dialog) {
       SheetButtons(Modifier.padding(top = spacing.s16)) { buttonModifier ->
         GlorianaButton(stringResource(Res.string.cancel), onDismiss, buttonModifier, kind = ButtonKind.Ghost)
@@ -105,7 +105,11 @@ fun CreateConnectionSheet(onPick: (NewConnectionStart) -> Unit, onDismiss: () ->
 }
 
 @Composable
-private fun TemplateRow(start: NewConnectionStart, onClick: () -> Unit) {
+internal fun TemplateRow(
+  start: NewConnectionStart,
+  onClick: () -> Unit,
+  trailing: (@Composable () -> Unit)? = null,
+) {
   val type = GlorianaTheme.type.material
   val colors = GlorianaTheme.colors
   val spacing = GlorianaTheme.spacing
@@ -136,10 +140,11 @@ private fun TemplateRow(start: NewConnectionStart, onClick: () -> Unit) {
     horizontalArrangement = Arrangement.spacedBy(spacing.s12),
   ) {
     RowTile(icon, ListDensity.Screen)
-    Column {
+    Column(Modifier.weight(1f)) {
       Text(title, style = type.titleMedium, color = colors.text)
       Text(line, style = type.bodyMedium, color = colors.textMuted)
     }
+    trailing?.invoke()
   }
 }
 
