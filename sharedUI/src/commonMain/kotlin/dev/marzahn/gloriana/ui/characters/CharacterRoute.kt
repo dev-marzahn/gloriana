@@ -11,7 +11,7 @@ import kotlin.uuid.Uuid
 @Serializable
 data class CharacterRoute(val id: Uuid) : NavKey
 
-fun ShellNavigator.showLibrary() = showLibraryKind(LibraryKind.Characters)
+fun ShellNavigator.showLibrary(then: () -> Unit = {}) = showLibraryKind(LibraryKind.Characters, then)
 
 fun ShellNavigator.openCharacter(id: Uuid) {
   showLibraryKind(LibraryKind.Characters) { push(CharacterRoute(id), Destination.Library) }

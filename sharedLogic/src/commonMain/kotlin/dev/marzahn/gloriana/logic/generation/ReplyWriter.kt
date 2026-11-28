@@ -11,6 +11,7 @@ import dev.marzahn.gloriana.logic.prompt.withNamesFilled
 import dev.marzahn.gloriana.logic.tasks.TaskNotice
 import dev.marzahn.gloriana.logic.tasks.TaskRunner
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlin.uuid.Uuid
 
 private sealed interface RowsWritten {
@@ -30,13 +31,13 @@ class ReplyWriter internal constructor(
 ) {
   val replies: Flow<Map<Uuid, LiveReply>> = live.replies
 
-  suspend fun send(chatId: Uuid, text: String, notice: Flow<TaskNotice>): ReplyStartResult =
-    start(chatId, notice, refusedWhenNoRow = ReplyStartResult.ChatGone) { material ->
+  suspend fun send(chatId: Uuid, text: String): ReplyStartResult =
+    start(chatId, refusedWhenNoRow = ReplyStartResult.ChatGone) { material ->
       rows.startReply(chatId, text.withNamesFilled(material.prompt.names), material.characterId)
     }
 
-  suspend fun retry(chatId: Uuid, notice: Flow<TaskNotice>): ReplyStartResult =
-    start(chatId, notice, refusedWhenNoRow = ReplyStartResult.NothingToRetry) { retryRows(chatId) }
+  suspend fun retry(chatId: Uuid): ReplyStartResult =
+    start(chatId, refusedWhenNoRow = ReplyStartResult.NothingToRetry) { retryRows(chatId) }
 
   fun stop(chatId: Uuid) = live.stop(chatId)
 
@@ -53,7 +54,6 @@ class ReplyWriter internal constructor(
 
   private suspend fun start(
     chatId: Uuid,
-    notice: Flow<TaskNotice>,
     refusedWhenNoRow: ReplyStartResult,
     writeRows: suspend (ReplyMaterial) -> ReplyDraft?,
   ): ReplyStartResult {
@@ -61,7 +61,7 @@ class ReplyWriter internal constructor(
     val started = runCatching {
       when (val prepared = preparation.prepare(chatId)) {
         is Preparation.Refused -> prepared.result
-        is Preparation.Ready -> startWith(chatId, prepared.material, notice, refusedWhenNoRow, writeRows)
+        is Preparation.Ready -> startWith(chatId, prepared.material, refusedWhenNoRow, writeRows)
       }
     }
     if (started.getOrNull() !is ReplyStartResult.Started) live.release(chatId)
@@ -71,7 +71,6 @@ class ReplyWriter internal constructor(
   private suspend fun startWith(
     chatId: Uuid,
     material: ReplyMaterial,
-    notice: Flow<TaskNotice>,
     refusedWhenNoRow: ReplyStartResult,
     writeRows: suspend (ReplyMaterial) -> ReplyDraft?,
   ): ReplyStartResult {
@@ -81,7 +80,7 @@ class ReplyWriter internal constructor(
     }
     return when (written) {
       is RowsWritten.Refused -> written.result
-      is RowsWritten.Ready -> launched(RunningReply(chatId, written.draft, material), notice)
+      is RowsWritten.Ready -> launched(RunningReply(chatId, written.draft, material))
     }
   }
 
@@ -94,8 +93,9 @@ class ReplyWriter internal constructor(
   private fun rowsNotWritten(cause: Exception): ReplyStartResult =
     if (cause.isStorageFull()) ReplyStartResult.StorageFull else ReplyStartResult.Failed
 
-  private fun launched(reply: RunningReply, notice: Flow<TaskNotice>): ReplyStartResult {
+  private fun launched(reply: RunningReply): ReplyStartResult {
     live.track(reply)
+    val notice = MutableStateFlow(TaskNotice.Reply(reply.chatId))
     runner.launch(notice, onBackgroundTimeOut = { run.settleCutOffByBackgroundTime(reply) }) {
       run.writeAndSettle(reply)
     }

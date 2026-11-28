@@ -19,12 +19,11 @@ import dev.marzahn.gloriana.logic.storage.DatabaseOpenedAtStart
 import dev.marzahn.gloriana.logic.tasks.KeepAlive
 import dev.marzahn.gloriana.logic.tasks.KeepAliveLosses
 import dev.marzahn.gloriana.logic.tasks.TaskHold
-import dev.marzahn.gloriana.logic.tasks.TaskNotice
+import dev.marzahn.gloriana.logic.tasks.BackgroundNotice
 import dev.marzahn.gloriana.logic.tasks.TaskRunner
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.withTimeout
 import java.nio.file.Path
 import java.util.concurrent.CopyOnWriteArrayList
@@ -33,13 +32,11 @@ import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 import kotlin.uuid.Uuid
 
-val writingNotice: Flow<TaskNotice> = flowOf(TaskNotice("Writing a reply", "", null))
-
 class LosableKeepAlive : KeepAlive {
   @Volatile
   var losses: KeepAliveLosses? = null
 
-  override fun start(opening: TaskNotice, shown: Flow<TaskNotice?>, losses: KeepAliveLosses) {
+  override suspend fun start(opening: BackgroundNotice, shown: Flow<BackgroundNotice?>, losses: KeepAliveLosses) {
     this.losses = losses
   }
 
@@ -98,7 +95,7 @@ internal class ReplyHarness(
   }
 
   suspend fun sent(chatId: Uuid, text: String = "Hello, {{char}}."): Uuid =
-    (writer.send(chatId, text, writingNotice) as ReplyStartResult.Started).messageId
+    (writer.send(chatId, text) as ReplyStartResult.Started).messageId
 
   suspend fun settled(chatId: Uuid): LiveReply? = withTimeout(10.seconds) {
     writer.replies.first { it[chatId] !is LiveReply.Writing }[chatId]

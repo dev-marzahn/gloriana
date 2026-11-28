@@ -9,7 +9,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.job
@@ -22,7 +22,9 @@ enum class ProcessHold { Released, Held, Refused }
 
 private class BackgroundTimeRanOut : CancellationException("Background time ran out")
 
-private class RunningTask(val notice: Flow<TaskNotice>, val job: Job)
+private class RunningTask(val notice: StateFlow<TaskNotice>, val job: Job)
+
+private fun List<RunningTask>.summed(): BackgroundNotice = BackgroundNotice.of(map { it.notice.value })
 
 class TaskRunner(private val scope: ApplicationScope, private val keepAlive: KeepAlive) {
   private val running = MutableStateFlow<List<RunningTask>>(emptyList())
@@ -31,14 +33,16 @@ class TaskRunner(private val scope: ApplicationScope, private val keepAlive: Kee
   private var holdGeneration = 0
 
   @OptIn(ExperimentalCoroutinesApi::class)
-  private val shown: Flow<TaskNotice?> = running.flatMapLatest { tasks -> tasks.firstOrNull()?.notice ?: flowOf(null) }
+  private val shown: Flow<BackgroundNotice?> = running.flatMapLatest { tasks ->
+    if (tasks.isEmpty()) flowOf(null) else combine(tasks.map { it.notice }) { tasks.summed() }
+  }
 
   val processHold: StateFlow<ProcessHold> = mutableProcessHold.asStateFlow()
 
-  fun launch(notice: Flow<TaskNotice>, onBackgroundTimeOut: suspend () -> Unit, work: suspend () -> Unit): Job =
+  fun launch(notice: StateFlow<TaskNotice>, onBackgroundTimeOut: suspend () -> Unit, work: suspend () -> Unit): Job =
     scope.launch {
       val task = RunningTask(notice, coroutineContext.job)
-      register(task, opening = notice.first())
+      register(task)
       val wakeHold = keepAlive.holdWhileRunning()
       try {
         work()
@@ -51,13 +55,13 @@ class TaskRunner(private val scope: ApplicationScope, private val keepAlive: Kee
       }
     }
 
-  private suspend fun register(task: RunningTask, opening: TaskNotice) = bookkeeping.withLock {
+  private suspend fun register(task: RunningTask) = bookkeeping.withLock {
     val first = running.value.isEmpty()
     running.value += task
     if (first) {
       holdGeneration++
       mutableProcessHold.value = ProcessHold.Held
-      keepAlive.start(opening, shown, Losses(holdGeneration))
+      keepAlive.start(running.value.summed(), shown, Losses(holdGeneration))
     }
   }
 

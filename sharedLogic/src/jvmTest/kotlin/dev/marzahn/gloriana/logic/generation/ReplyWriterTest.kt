@@ -134,11 +134,11 @@ class ReplyWriterTest {
     val replyId = harness.sent(chat.id)
     harness.settled(chat.id)
 
-    assertEquals(ReplyStartResult.Started(replyId), writer.retry(chat.id, writingNotice))
+    assertEquals(ReplyStartResult.Started(replyId), writer.retry(chat.id))
     harness.settled(chat.id)
     assertEquals(Swipe(1, PLAIN_REPLY, "", SwipeState.Complete), messages(chat.id).last().shown)
 
-    writer.retry(chat.id, writingNotice)
+    writer.retry(chat.id)
     writer.stop(chat.id)
     harness.settled(chat.id)
 
@@ -151,7 +151,7 @@ class ReplyWriterTest {
     harness.sent(chat.id)
     harness.settled(chat.id)
 
-    writer.retry(chat.id, writingNotice)
+    writer.retry(chat.id)
     harness.settled(chat.id)
 
     val retried = harness.stub.recordedRequests().last().toString()
@@ -163,7 +163,7 @@ class ReplyWriterTest {
   fun aGreetingIsNotRetried() = runBlocking {
     val chat = harness.chat()
 
-    assertEquals(ReplyStartResult.NothingToRetry, writer.retry(chat.id, writingNotice))
+    assertEquals(ReplyStartResult.NothingToRetry, writer.retry(chat.id))
     assertEquals(emptyList(), drafts())
   }
 
@@ -173,7 +173,7 @@ class ReplyWriterTest {
     val replyId = harness.sent(chat.id)
     val failed = assertIs<LiveReply.Failed>(harness.settled(chat.id))
 
-    writer.retry(chat.id, writingNotice)
+    writer.retry(chat.id)
     writer.stop(chat.id)
 
     assertEquals(failed, harness.settled(chat.id))
@@ -200,7 +200,7 @@ class ReplyWriterTest {
     assertEquals(ChatDeleteResult.Deleted, harness.library.repository.delete(chat.id))
 
     assertNull(harness.settled(chat.id))
-    assertEquals(ReplyStartResult.ChatGone, writer.send(chat.id, "Hi", writingNotice))
+    assertEquals(ReplyStartResult.ChatGone, writer.send(chat.id, "Hi"))
     assertEquals(emptyList(), drafts())
     assertEquals(emptyList(), harness.problems)
   }
@@ -249,7 +249,7 @@ class ReplyWriterTest {
         .copy(connectionId = chat.connectionId),
     )
 
-    assertEquals(ReplyStartResult.NothingToRetry, writer.retry(empty.id, writingNotice))
+    assertEquals(ReplyStartResult.NothingToRetry, writer.retry(empty.id))
   }
 
   @Test
@@ -257,8 +257,8 @@ class ReplyWriterTest {
     val chat = harness.chat("slow-100")
     harness.sent(chat.id)
 
-    assertEquals(ReplyStartResult.ReplyRunning, writer.send(chat.id, "Again", writingNotice))
-    assertEquals(ReplyStartResult.ReplyRunning, writer.retry(chat.id, writingNotice))
+    assertEquals(ReplyStartResult.ReplyRunning, writer.send(chat.id, "Again"))
+    assertEquals(ReplyStartResult.ReplyRunning, writer.retry(chat.id))
     assertEquals(ReplyDeleteResult.ReplyRunning, writer.delete(chat.id))
 
     harness.settled(chat.id)
@@ -293,7 +293,7 @@ class ReplyWriterTest {
     val chat = harness.chat()
     harness.library.replyRows.startReply(chat.id, SENT, chat.characterIds.single())
 
-    assertEquals(ReplyStartResult.NothingToRetry, writer.retry(chat.id, writingNotice))
+    assertEquals(ReplyStartResult.NothingToRetry, writer.retry(chat.id))
     assertEquals(listOf(MessageRole.Character to GREETING, MessageRole.User to SENT), messages(chat.id).shown())
     assertEquals(emptyList(), drafts())
   }
@@ -325,7 +325,7 @@ class ReplyWriterTest {
     harness.settled(chat.id)
     harness.library.faults.failing = null
 
-    assertEquals(ReplyStartResult.Started(messageId), writer.retry(chat.id, writingNotice))
+    assertEquals(ReplyStartResult.Started(messageId), writer.retry(chat.id))
     harness.settled(chat.id)
 
     assertEquals(Swipe(1, PLAIN_REPLY, "", SwipeState.Complete), messages(chat.id).last().shown)
@@ -337,7 +337,7 @@ class ReplyWriterTest {
   fun aChatWithNoConnectionWritesNothing() = runBlocking {
     val unconnected = harness.library.started(harness.library.newChat(harness.library.character("Lone")))
 
-    assertIs<ReplyStartResult.NoConnection>(writer.send(unconnected.id, "Hi", writingNotice))
+    assertIs<ReplyStartResult.NoConnection>(writer.send(unconnected.id, "Hi"))
     assertEquals(listOf(MessageRole.Character), messages(unconnected.id).map { it.role })
   }
 }

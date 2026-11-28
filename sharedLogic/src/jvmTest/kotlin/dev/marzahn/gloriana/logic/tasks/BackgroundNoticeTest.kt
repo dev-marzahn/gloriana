@@ -1,0 +1,40 @@
+package dev.marzahn.gloriana.logic.tasks
+
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.uuid.Uuid
+
+class BackgroundNoticeTest {
+  private val oren = Uuid.random()
+  private val wren = Uuid.random()
+  private val progress = TaskProgress(done = 1, of = 3)
+  private val import = TaskNotice.Import(importing = 2, progress, needsAnswer = false)
+
+  @Test
+  fun `one reply names its chat`() {
+    assertEquals(BackgroundNotice.OneReply(oren), BackgroundNotice.of(listOf(TaskNotice.Reply(oren))))
+  }
+
+  @Test
+  fun `replies in several chats count the chats, not the replies`() {
+    val running = listOf(TaskNotice.Reply(oren), TaskNotice.Reply(wren), TaskNotice.Reply(oren))
+    assertEquals(BackgroundNotice.Replies(chats = 2), BackgroundNotice.of(running))
+  }
+
+  @Test
+  fun `an import leads and counts the reply chats beside it`() {
+    val running = listOf(TaskNotice.Reply(oren), import, TaskNotice.Reply(wren))
+    assertEquals(BackgroundNotice.Import(2, progress, replyChats = 2), BackgroundNotice.of(running))
+  }
+
+  @Test
+  fun `an import waiting for an answer says so over everything else`() {
+    val running = listOf(TaskNotice.Reply(oren), import.copy(needsAnswer = true))
+    assertEquals(BackgroundNotice.ImportNeedsAnswer, BackgroundNotice.of(running))
+  }
+
+  @Test
+  fun `nothing with a row of its own is the starting row`() {
+    assertEquals(BackgroundNotice.Starting, BackgroundNotice.of(emptyList()))
+  }
+}

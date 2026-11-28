@@ -59,6 +59,7 @@ dependencies {
   implementation(projects.sharedUI)
   implementation(libs.androidx.activity.compose)
   implementation(libs.koin.android)
+  implementation(libs.kotlinx.serialization.json)
 
   testImplementation(libs.koin.test)
   testImplementation(libs.kotlinx.coroutines.test)

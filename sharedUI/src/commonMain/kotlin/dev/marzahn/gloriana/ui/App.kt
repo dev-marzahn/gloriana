@@ -2,6 +2,7 @@ package dev.marzahn.gloriana.ui
 
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
@@ -18,6 +19,7 @@ import dev.marzahn.gloriana.ui.navigation.Shell
 import dev.marzahn.gloriana.ui.navigation.ShellNavigator
 import dev.marzahn.gloriana.ui.navigation.platformHasSystemBack
 import dev.marzahn.gloriana.ui.navigation.rememberShellNavigator
+import dev.marzahn.gloriana.ui.tasks.NoticeTaps
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import dev.marzahn.gloriana.ui.theme.WidthClass
 import org.koin.compose.koinInject
@@ -27,12 +29,22 @@ import org.koin.core.annotation.KoinExperimentalAPI
 @OptIn(KoinExperimentalAPI::class)
 @Composable
 fun App(modifier: Modifier = Modifier) {
+  val navigator = rememberShellNavigator()
+  val noticeTaps: NoticeTaps = koinInject()
   GlorianaApp(
     koinEntryProvider(),
     modifier,
+    navigator = navigator,
     messages = koinInject(),
     quitRequests = koinInject(),
-    beforeShell = { shell -> KeysGateBeforeShell(shell = shell) },
+    beforeShell = { shell ->
+      KeysGateBeforeShell(
+        shell = {
+          shell()
+          LaunchedEffect(noticeTaps, navigator) { noticeTaps.openWhileShown(navigator) }
+        },
+      )
+    },
   )
 }
 

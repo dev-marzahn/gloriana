@@ -2,8 +2,9 @@ package dev.marzahn.gloriana.desktop.tasks
 
 import com.sun.jna.Pointer
 import dev.marzahn.gloriana.logic.tasks.KeepAliveLosses
-import dev.marzahn.gloriana.logic.tasks.TaskNotice
+import dev.marzahn.gloriana.logic.tasks.BackgroundNotice
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Assumptions.assumeTrue
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -16,7 +17,7 @@ private object NoLosses : KeepAliveLosses {
   override fun backgroundTimeRanOut() = Unit
 }
 
-private fun DesktopKeepAlive.startTask() = start(TaskNotice("Importing", "1 of 1", null), flowOf(null), NoLosses)
+private fun DesktopKeepAlive.startTask() = runBlocking { start(BackgroundNotice.Starting, flowOf(null), NoLosses) }
 
 class DesktopKeepAliveTest {
   private val log = mutableListOf<String>()

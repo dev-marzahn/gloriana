@@ -4,9 +4,12 @@ import android.app.ForegroundServiceStartNotAllowedException
 import android.os.Build
 import dev.marzahn.gloriana.logic.tasks.KeepAliveLosses
 import dev.marzahn.gloriana.logic.tasks.TaskHold
-import dev.marzahn.gloriana.logic.tasks.TaskNotice
+import dev.marzahn.gloriana.logic.tasks.BackgroundNotice
+import dev.marzahn.gloriana.ui.tasks.DrawnNotice
+import dev.marzahn.gloriana.ui.tasks.NoticeTap
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.plus
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -31,13 +34,13 @@ private class RecordingForeground : Foreground {
   val events = mutableListOf<String>()
   var refuses = false
 
-  override fun enter(notice: TaskNotice): Boolean {
-    events += "enter ${notice.detail}"
+  override fun enter(notice: DrawnNotice): Boolean {
+    events += "enter ${notice.text ?: notice.title}"
     return !refuses
   }
 
-  override fun show(notice: TaskNotice) {
-    events += "show ${notice.detail}"
+  override fun show(notice: DrawnNotice) {
+    events += "show ${notice.text ?: notice.title}"
   }
 
   override fun leave() {
@@ -45,25 +48,26 @@ private class RecordingForeground : Foreground {
   }
 }
 
-private fun notice(detail: String) = TaskNotice("Importing", detail, null)
+private fun notice(title: String, text: String? = null) = DrawnNotice(title, text, progress = null, NoticeTap.App)
 
-private fun session(id: Int, shown: MutableStateFlow<TaskNotice?>, losses: KeepAliveLosses) =
+private fun importing(file: Int, of: Int) = notice("Importing Character Cards", "$file of $of")
+
+private fun session(id: Int, shown: MutableStateFlow<DrawnNotice?>, losses: KeepAliveLosses) =
   KeepAliveSession(id, notice("opening $id"), shown, losses)
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class TaskForegroundTest {
   private val losses = RecordingLosses()
-  private val shown = MutableStateFlow<TaskNotice?>(null)
+  private val shown = MutableStateFlow<DrawnNotice?>(null)
   private val first = session(1, shown, losses)
   private val sessions = MutableStateFlow<KeepAliveSession?>(first)
-  private var lastStarted: KeepAliveSession? = first
+  private var lastOpening = first.opening
   private val foreground = RecordingForeground()
 
   private fun TestScope.tasks() =
     TaskForeground(
       sessions,
-      { lastStarted },
-      notice("starting"),
+      { lastOpening },
       foreground,
       backgroundScope + UnconfinedTestDispatcher(testScheduler),
     )
@@ -114,8 +118,8 @@ class TaskForegroundTest {
   fun `the notification follows the session's notice and leaves when the session ends`() = runTest {
     val tasks = tasks()
     tasks.started(session = 1)
-    shown.value = notice("1 of 2")
-    shown.value = notice("2 of 2")
+    shown.value = importing(1, of = 2)
+    shown.value = importing(2, of = 2)
     sessions.value = null
     assertEquals(listOf("enter opening 1", "show 1 of 2", "show 2 of 2", "leave"), foreground.events)
   }
@@ -124,7 +128,7 @@ class TaskForegroundTest {
   fun `a later start keeps the notice already shown`() = runTest {
     val tasks = tasks()
     tasks.started(session = 1)
-    shown.value = notice("1 of 2")
+    shown.value = importing(1, of = 2)
     tasks.started(session = 1)
     assertEquals(listOf("enter opening 1", "show 1 of 2", "enter 1 of 2"), foreground.events)
   }
@@ -133,7 +137,7 @@ class TaskForegroundTest {
   fun `a new session's start never shows the notice of the session before`() = runTest {
     val tasks = tasks()
     tasks.started(session = 1)
-    shown.value = notice("1 of 2")
+    shown.value = importing(1, of = 2)
     sessions.value = session(2, MutableStateFlow(null), losses)
     tasks.started(session = 2)
     assertEquals("enter opening 2", foreground.events.last())
@@ -149,9 +153,9 @@ class TaskForegroundTest {
   @Test
   fun `a start before any session enters with the starting notice and leaves`() = runTest {
     sessions.value = null
-    lastStarted = null
+    lastOpening = notice("Working in the background")
     tasks().started(session = NO_SESSION)
-    assertEquals(listOf("enter starting", "leave"), foreground.events)
+    assertEquals(listOf("enter Working in the background", "leave"), foreground.events)
   }
 }
 
@@ -185,20 +189,45 @@ class AndroidKeepAliveTest {
   private val losses = RecordingLosses()
   private var answer = ServiceStart.Started
   private val startedSessions = mutableListOf<Int>()
-  private val keepAlive = AndroidKeepAlive({ session -> answer.also { startedSessions += session } }) { TaskHold { } }
+  private val keepAlive = AndroidKeepAlive(
+    { session -> answer.also { startedSessions += session } },
+    { TaskHold { } },
+    { background -> notice(background.toString()) },
+  )
 
   @Test
-  fun `a refused service start is reported as refused`() {
+  fun `a refused service start is reported as refused`() = runTest {
     answer = ServiceStart.Refused
-    keepAlive.start(notice("opening"), MutableStateFlow(null), losses)
+    keepAlive.start(BackgroundNotice.Starting, MutableStateFlow(null), losses)
     assertEquals(listOf("refused"), losses.reported)
   }
 
   @Test
-  fun `each start names a new session and stop ends it`() {
-    keepAlive.start(notice("opening"), MutableStateFlow(null), losses)
+  fun `a session draws its opening notice and every notice shown after it`() = runTest {
+    val shown = MutableStateFlow<BackgroundNotice?>(BackgroundNotice.Replies(chats = 2))
+    keepAlive.start(BackgroundNotice.Starting, shown, losses)
+    val session = checkNotNull(keepAlive.session.value)
+    assertEquals(notice("Starting"), session.opening)
+    assertEquals(notice("Replies(chats=2)"), session.shown.first())
+  }
+
+  @Test
+  fun `before any session the last opening is the drawn starting notice`() {
+    assertEquals(notice("Starting"), keepAlive.lastOpening())
+  }
+
+  @Test
+  fun `after a session the last opening is that session's opening`() = runTest {
+    keepAlive.start(BackgroundNotice.Replies(chats = 2), MutableStateFlow(null), losses)
     keepAlive.stop()
-    keepAlive.start(notice("opening"), MutableStateFlow(null), losses)
+    assertEquals(notice("Replies(chats=2)"), keepAlive.lastOpening())
+  }
+
+  @Test
+  fun `each start names a new session and stop ends it`() = runTest {
+    keepAlive.start(BackgroundNotice.Starting, MutableStateFlow(null), losses)
+    keepAlive.stop()
+    keepAlive.start(BackgroundNotice.Starting, MutableStateFlow(null), losses)
     assertEquals(listOf(1, 2), startedSessions)
     assertEquals(2, keepAlive.session.value?.id)
     keepAlive.stop()

@@ -2,10 +2,6 @@ package dev.marzahn.gloriana.logic.tasks
 
 import kotlinx.coroutines.flow.Flow
 
-data class TaskProgress(val done: Int, val of: Int)
-
-data class TaskNotice(val title: String, val detail: String, val progress: TaskProgress?)
-
 interface KeepAliveLosses {
   fun refused()
 
@@ -17,7 +13,7 @@ fun interface TaskHold {
 }
 
 interface KeepAlive {
-  fun start(opening: TaskNotice, shown: Flow<TaskNotice?>, losses: KeepAliveLosses)
+  suspend fun start(opening: BackgroundNotice, shown: Flow<BackgroundNotice?>, losses: KeepAliveLosses)
 
   fun stop()
 

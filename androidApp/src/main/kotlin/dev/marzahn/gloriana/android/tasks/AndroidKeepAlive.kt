@@ -9,11 +9,15 @@ import android.os.PowerManager
 import dev.marzahn.gloriana.logic.tasks.KeepAlive
 import dev.marzahn.gloriana.logic.tasks.KeepAliveLosses
 import dev.marzahn.gloriana.logic.tasks.TaskHold
-import dev.marzahn.gloriana.logic.tasks.TaskNotice
+import dev.marzahn.gloriana.logic.tasks.BackgroundNotice
+import dev.marzahn.gloriana.ui.tasks.DrawnNotice
+import dev.marzahn.gloriana.ui.tasks.drawn
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.runBlocking
 import kotlin.time.Duration.Companion.minutes
 
 private val cpuHeldAtMostPerTask = 30.minutes
@@ -24,8 +28,8 @@ internal const val NO_SESSION = 0
 
 internal class KeepAliveSession(
   val id: Int,
-  val opening: TaskNotice,
-  val shown: Flow<TaskNotice?>,
+  val opening: DrawnNotice,
+  val shown: Flow<DrawnNotice?>,
   val losses: KeepAliveLosses,
 )
 
@@ -70,7 +74,19 @@ fun interface WakeLocks {
   }
 }
 
-class AndroidKeepAlive(private val service: TaskServiceStart, private val wakeLocks: WakeLocks) : KeepAlive {
+fun interface NoticeDrawing {
+  suspend fun draw(notice: BackgroundNotice): DrawnNotice
+
+  companion object {
+    val Strings = NoticeDrawing { it.drawn() }
+  }
+}
+
+class AndroidKeepAlive(
+  private val service: TaskServiceStart,
+  private val wakeLocks: WakeLocks,
+  private val drawing: NoticeDrawing,
+) : KeepAlive {
   private val current = MutableStateFlow<KeepAliveSession?>(null)
   private var started = NO_SESSION
 
@@ -80,8 +96,12 @@ class AndroidKeepAlive(private val service: TaskServiceStart, private val wakeLo
   internal var lastStarted: KeepAliveSession? = null
     private set
 
-  override fun start(opening: TaskNotice, shown: Flow<TaskNotice?>, losses: KeepAliveLosses) {
-    val session = KeepAliveSession(++started, opening, shown, losses)
+  internal fun lastOpening(): DrawnNotice =
+    lastStarted?.opening ?: runBlocking { drawing.draw(BackgroundNotice.Starting) }
+
+  override suspend fun start(opening: BackgroundNotice, shown: Flow<BackgroundNotice?>, losses: KeepAliveLosses) {
+    val drawnShown = shown.map { notice -> notice?.let { drawing.draw(it) } }
+    val session = KeepAliveSession(++started, drawing.draw(opening), drawnShown, losses)
     lastStarted = session
     current.value = session
     if (service.start(session.id) == ServiceStart.Refused) losses.refused()

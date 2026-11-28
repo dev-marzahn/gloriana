@@ -5,7 +5,6 @@ import dev.marzahn.gloriana.logic.chat.NewChat
 import dev.marzahn.gloriana.logic.chat.StartChatResult
 import dev.marzahn.gloriana.logic.generation.LiveReply
 import dev.marzahn.gloriana.logic.generation.ReplyWriter
-import dev.marzahn.gloriana.logic.tasks.TaskNotice
 import dev.marzahn.gloriana.ui.testing.LiveLibrary
 import dev.marzahn.gloriana.ui.testing.importedCharacter
 import kotlinx.coroutines.CoroutineScope
@@ -14,7 +13,6 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
 import kotlinx.coroutines.cancelChildren
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -29,8 +27,6 @@ import kotlin.test.assertIs
 import kotlin.uuid.Uuid
 
 private const val WAIT_MILLIS = 10_000L
-
-private val writing = flowOf(TaskNotice("Writing a reply", "", progress = null))
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class ChatViewModelTest {
@@ -71,7 +67,7 @@ class ChatViewModelTest {
       val chat = shownChat(library, id)
       val replies = library.koin.get<ReplyWriter>()
       library.writes.hold()
-      val sending = async(Dispatchers.IO) { replies.send(id, "Hi", writing) }
+      val sending = async(Dispatchers.IO) { replies.send(id, "Hi") }
       try {
         library.writes.awaitCaught()
 

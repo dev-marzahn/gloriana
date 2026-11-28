@@ -17,13 +17,11 @@ import dev.marzahn.gloriana.logic.tasks.KeepAlive
 import dev.marzahn.gloriana.logic.tasks.KeepAliveLosses
 import dev.marzahn.gloriana.logic.tasks.ProcessHold
 import dev.marzahn.gloriana.logic.tasks.TaskHold
-import dev.marzahn.gloriana.logic.tasks.TaskNotice
+import dev.marzahn.gloriana.logic.tasks.BackgroundNotice
 import dev.marzahn.gloriana.logic.tasks.TaskProgress
 import dev.marzahn.gloriana.logic.tasks.TaskRunner
 import dev.marzahn.gloriana.ui.messages.AppMessages
 import dev.marzahn.gloriana.ui.resources.Res
-import dev.marzahn.gloriana.ui.resources.import_notice_detail
-import dev.marzahn.gloriana.ui.resources.import_notice_title
 import dev.marzahn.gloriana.ui.resources.snack_imported
 import dev.marzahn.gloriana.ui.resources.snack_imported_one
 import dev.marzahn.gloriana.ui.resources.snack_needs_answer
@@ -116,15 +114,17 @@ private class ScriptedImporter(
 }
 
 private class RecordingKeepAlive : KeepAlive {
-  private var session: Pair<Flow<TaskNotice?>, KeepAliveLosses>? = null
+  private var session: Pair<Flow<BackgroundNotice?>, KeepAliveLosses>? = null
+  var opening: BackgroundNotice? = null
   var started = 0
   var stopped = 0
 
-  fun shown(): Flow<TaskNotice?> = checkNotNull(session).first
+  fun shown(): Flow<BackgroundNotice?> = checkNotNull(session).first
 
   fun losses(): KeepAliveLosses = checkNotNull(session).second
 
-  override fun start(opening: TaskNotice, shown: Flow<TaskNotice?>, losses: KeepAliveLosses) {
+  override suspend fun start(opening: BackgroundNotice, shown: Flow<BackgroundNotice?>, losses: KeepAliveLosses) {
+    this.opening = opening
     session = shown to losses
     started++
   }
@@ -307,19 +307,26 @@ class CharacterImportsTest {
   }
 
   @Test
-  fun `the import holds the process while it runs and says which file it is on`() = runImportTest {
+  fun `the import holds the process while it runs and says which file it is on and when it asks`() = runImportTest {
     val ask = Step.Ask("Wren") { FileImportResult.Imported(wren) }
     val imports = imports("oren.png" to imported(oren), "wren.json" to ask)
     imports.start(listOf(NamedFile("oren.png"), NamedFile("wren.json")))
     imports.state.first { it.question != null }
-    val notice = keepAlive.shown().first { it?.progress?.done == 1 }
-    assertEquals(getString(Res.string.import_notice_title), notice?.title)
-    assertEquals(getString(Res.string.import_notice_detail, 2, 2), notice?.detail)
-    assertEquals(TaskProgress(done = 1, of = 2), notice?.progress)
+    assertEquals(BackgroundNotice.Import(1, TaskProgress(done = 0, of = 2), replyChats = 0), keepAlive.opening)
+    assertEquals(BackgroundNotice.ImportNeedsAnswer, keepAlive.shown().first())
     assertEquals(1, keepAlive.started)
     assertEquals(ProcessHold.Held, runner.processHold.value)
     imports.answer(AlreadyInLibraryAnswer(AlreadyInLibraryChoice.Copy))
     runner.processHold.first { it == ProcessHold.Released }
     assertEquals(1, keepAlive.stopped)
+  }
+
+  @Test
+  fun `the import's notice moves on to the next file once one is done`() = runImportTest {
+    val importer = ScriptedImporter(mapOf("oren.png" to imported(oren), "wren.json" to Step.Hang), emptyMap())
+    val imports = CharacterImports(importer, runner, scope, messages)
+    imports.start(listOf(NamedFile("oren.png"), NamedFile("wren.json")))
+    importer.hanging.await()
+    assertEquals(BackgroundNotice.Import(2, TaskProgress(done = 1, of = 2), replyChats = 0), keepAlive.shown().first())
   }
 }

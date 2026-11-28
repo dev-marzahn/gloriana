@@ -5,7 +5,7 @@ import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.IBinder
-import dev.marzahn.gloriana.logic.tasks.TaskNotice
+import dev.marzahn.gloriana.ui.tasks.DrawnNotice
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.cancel
 import org.koin.android.ext.android.inject
@@ -17,8 +17,7 @@ class TaskService : Service() {
   private val tasks by lazy {
     TaskForeground(
       keepAlive.session,
-      { keepAlive.lastStarted },
-      notifications.starting,
+      keepAlive::lastOpening,
       ServiceForeground(),
       serviceScope,
     )
@@ -43,7 +42,7 @@ class TaskService : Service() {
   }
 
   private inner class ServiceForeground : Foreground {
-    override fun enter(notice: TaskNotice): Boolean = foregroundStartOr(refused = false, Build.VERSION.SDK_INT) {
+    override fun enter(notice: DrawnNotice): Boolean = foregroundStartOr(refused = false, Build.VERSION.SDK_INT) {
       val notification = notifications.notification(notice)
       if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
         startForeground(TASK_NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
@@ -53,7 +52,7 @@ class TaskService : Service() {
       true
     }
 
-    override fun show(notice: TaskNotice) {
+    override fun show(notice: DrawnNotice) {
       notifications.show(notice)
     }
 

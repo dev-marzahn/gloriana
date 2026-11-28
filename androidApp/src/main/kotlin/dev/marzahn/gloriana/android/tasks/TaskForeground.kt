@@ -1,6 +1,6 @@
 package dev.marzahn.gloriana.android.tasks
 
-import dev.marzahn.gloriana.logic.tasks.TaskNotice
+import dev.marzahn.gloriana.ui.tasks.DrawnNotice
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.StateFlow
@@ -9,19 +9,18 @@ import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.launch
 
 internal interface Foreground {
-  fun enter(notice: TaskNotice): Boolean
+  fun enter(notice: DrawnNotice): Boolean
 
-  fun show(notice: TaskNotice)
+  fun show(notice: DrawnNotice)
 
   fun leave()
 }
 
-private class Shown(val session: KeepAliveSession, val notice: TaskNotice)
+private class Shown(val session: KeepAliveSession, val notice: DrawnNotice)
 
 internal class TaskForeground(
   private val sessions: StateFlow<KeepAliveSession?>,
-  private val lastStarted: () -> KeepAliveSession?,
-  private val starting: TaskNotice,
+  private val lastOpening: () -> DrawnNotice,
   private val foreground: Foreground,
   private val scope: CoroutineScope,
 ) {
@@ -31,7 +30,7 @@ internal class TaskForeground(
 
   fun started(session: Int) {
     val current = sessions.value
-    val notice = shown?.takeIf { it.session === current }?.notice ?: (current ?: lastStarted())?.opening ?: starting
+    val notice = shown?.takeIf { it.session === current }?.notice ?: current?.opening ?: lastOpening()
     if (!foreground.enter(notice)) {
       current?.takeIf { it.id == session }?.losses?.refused()
       foreground.leave()

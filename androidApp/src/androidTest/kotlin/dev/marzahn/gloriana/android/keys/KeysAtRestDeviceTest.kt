@@ -96,7 +96,7 @@ class KeysAtRestDeviceTest {
       KeyInput.Entered(MARKER_KEY),
       listOf(HeaderDraft("X-Marker", HeaderValueInput.Entered(MARKER_HEADER_VALUE))),
     )
-    val id = assertIs<ConnectionSaveResult.Saved>(repository.create(draft)).id
+    val id = assertIs<ConnectionSaveResult.Saved>(repository.create(draft)).connection.id
     return checkNotNull(repository.connection(id).first())
   }
 

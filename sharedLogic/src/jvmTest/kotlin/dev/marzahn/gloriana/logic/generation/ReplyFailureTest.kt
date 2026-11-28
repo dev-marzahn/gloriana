@@ -113,7 +113,7 @@ class ReplyFailureTest {
     val connectionId = checkNotNull(chat.connectionId)
     assertEquals(KeyFileResult.Done, harness.library.connections.vault.erase(connectionId))
 
-    val result = assertIs<ReplyStartResult.KeysNotReady>(harness.writer.send(chat.id, "Hi", writingNotice))
+    val result = assertIs<ReplyStartResult.KeysNotReady>(harness.writer.send(chat.id, "Hi"))
 
     assertEquals(ModelApiError.KeysMissing(HeldSecrets.Key), result.error)
     assertEquals(listOf(MessageRole.Character), harness.library.messages(chat.id).map { it.role })

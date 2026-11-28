@@ -6,6 +6,7 @@ import dev.marzahn.gloriana.android.keys.AndroidKeystoreKeys
 import dev.marzahn.gloriana.android.keys.KeystoreKeyStore
 import dev.marzahn.gloriana.android.keys.PassphraseSwitch
 import dev.marzahn.gloriana.android.tasks.AndroidKeepAlive
+import dev.marzahn.gloriana.android.tasks.NoticeDrawing
 import dev.marzahn.gloriana.android.tasks.TaskServiceStart
 import dev.marzahn.gloriana.android.tasks.WakeLocks
 import dev.marzahn.gloriana.logic.assets.LibraryDirectory
@@ -30,7 +31,8 @@ private val androidPlatformModule = module {
   single<DeviceKeyStore> { PassphraseSwitch(KeystoreKeyStore(AndroidKeystoreKeys()), get()) }
   single { TaskServiceStart.of(androidContext()) }
   single { WakeLocks.of(androidContext()) }
-  single { AndroidKeepAlive(get(), get()) } bind KeepAlive::class
+  single { NoticeDrawing.Strings }
+  single { AndroidKeepAlive(get(), get(), get()) } bind KeepAlive::class
 }
 
 val androidAppModule = module {

@@ -41,6 +41,7 @@ import dev.marzahn.gloriana.ui.presets.presetsUiModule
 import dev.marzahn.gloriana.ui.settings.SettingsRoute
 import dev.marzahn.gloriana.ui.settings.SettingsScreen
 import dev.marzahn.gloriana.ui.settings.SettingsViewModel
+import dev.marzahn.gloriana.ui.tasks.NoticeTaps
 import org.koin.core.annotation.KoinExperimentalAPI
 import org.koin.dsl.bind
 import org.koin.dsl.module
@@ -57,6 +58,7 @@ val uiModule = module {
   single<RepositoryCardImporter>() bind CardImporter::class
   single<CharacterImports>()
   single<CharacterExports>()
+  single<NoticeTaps>()
   single<PersonaChoices>()
   single<ChatChoices>()
   single<ChatDrafts>()

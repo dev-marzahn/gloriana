@@ -3,7 +3,7 @@ package dev.marzahn.gloriana.desktop.tasks
 import dev.marzahn.gloriana.logic.tasks.KeepAlive
 import dev.marzahn.gloriana.logic.tasks.KeepAliveLosses
 import dev.marzahn.gloriana.logic.tasks.TaskHold
-import dev.marzahn.gloriana.logic.tasks.TaskNotice
+import dev.marzahn.gloriana.logic.tasks.BackgroundNotice
 import kotlinx.coroutines.flow.Flow
 import kotlin.concurrent.Volatile
 
@@ -28,7 +28,7 @@ class DesktopKeepAlive(private val activities: ProcessActivities) : KeepAlive {
   @Volatile
   private var activity: ProcessActivity? = null
 
-  override fun start(opening: TaskNotice, shown: Flow<TaskNotice?>, losses: KeepAliveLosses) {
+  override suspend fun start(opening: BackgroundNotice, shown: Flow<BackgroundNotice?>, losses: KeepAliveLosses) {
     activity?.end()
     activity = activities.begin(ACTIVITY_REASON)
   }

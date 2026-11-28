@@ -8,7 +8,6 @@ import dev.marzahn.gloriana.logic.connection.api.ModelApiError
 import dev.marzahn.gloriana.logic.generation.ReplyStartResult
 import dev.marzahn.gloriana.logic.generation.ReplyWriter
 import dev.marzahn.gloriana.logic.keys.KeysBlocked
-import dev.marzahn.gloriana.logic.tasks.TaskNotice
 import dev.marzahn.gloriana.ui.connections.PassphraseIntent
 import dev.marzahn.gloriana.ui.connections.UnlockFlow
 import dev.marzahn.gloriana.ui.connections.UnlockPrompt
@@ -17,12 +16,9 @@ import dev.marzahn.gloriana.ui.messages.AppMessage
 import dev.marzahn.gloriana.ui.messages.AppMessages
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.chat_settings_not_changed
-import dev.marzahn.gloriana.ui.resources.reply_notice_title
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.getString
 import kotlin.uuid.Uuid
@@ -39,7 +35,9 @@ class ChatPrompts(private val messages: AppMessages) {
   suspend fun notChanged() = messages.show(AppMessage(getString(Res.string.chat_settings_not_changed)))
 }
 
-private class ChatStart(val action: suspend (Flow<TaskNotice>) -> ReplyStartResult)
+private fun interface ChatStart {
+  suspend fun start(): ReplyStartResult
+}
 
 internal class ChatSender(
   private val chats: ChatRepository,
@@ -97,7 +95,7 @@ internal class ChatSender(
       }
     }
 
-  fun retry(chatId: Uuid) = begin(ChatStart { notice -> replies.retry(chatId, notice) })
+  fun retry(chatId: Uuid) = begin { replies.retry(chatId) }
 
   fun passphrase(intent: PassphraseIntent) = unlocking.on(intent) { afterUnlock?.let(::begin) }
 
@@ -108,16 +106,15 @@ internal class ChatSender(
     }
   }
 
-  private fun sending(id: Uuid, text: String) = ChatStart { notice ->
-    replies.send(id, text, notice).also { if (it is ReplyStartResult.Started) drafts.write(id, "") }
+  private fun sending(id: Uuid, text: String) = ChatStart {
+    replies.send(id, text).also { if (it is ReplyStartResult.Started) drafts.write(id, "") }
   }
 
   private fun begin(start: ChatStart) {
     afterUnlock = null
     prompts.note.value = null
     scope.launch {
-      val notice = flow { emit(TaskNotice(getString(Res.string.reply_notice_title), "", null)) }
-      when (val result = start.action(notice)) {
+      when (val result = start.start()) {
         is ReplyStartResult.Started, ReplyStartResult.ReplyRunning, ReplyStartResult.ChatGone,
         ReplyStartResult.CharacterGone, ReplyStartResult.NothingToRetry,
         -> Unit

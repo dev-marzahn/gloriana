@@ -8,8 +8,9 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
@@ -17,16 +18,17 @@ import kotlinx.coroutines.test.runTest
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.uuid.Uuid
 
 private class RecordingKeepAlive : KeepAlive {
   val events = mutableListOf<String>()
-  val sessions = mutableListOf<Pair<Flow<TaskNotice?>, KeepAliveLosses>>()
-  val openings = mutableListOf<String>()
+  val sessions = mutableListOf<Pair<Flow<BackgroundNotice?>, KeepAliveLosses>>()
+  val openings = mutableListOf<BackgroundNotice>()
   var wakeHolds = 0
 
-  override fun start(opening: TaskNotice, shown: Flow<TaskNotice?>, losses: KeepAliveLosses) {
+  override suspend fun start(opening: BackgroundNotice, shown: Flow<BackgroundNotice?>, losses: KeepAliveLosses) {
     sessions += shown to losses
-    openings += opening.title
+    openings += opening
     events += "start"
   }
 
@@ -40,7 +42,7 @@ private class RecordingKeepAlive : KeepAlive {
   }
 }
 
-private fun notice(title: String) = flowOf(TaskNotice(title, "", null))
+private fun replyIn(chat: Uuid = Uuid.random()): StateFlow<TaskNotice> = MutableStateFlow(TaskNotice.Reply(chat))
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class TaskRunnerTest {
@@ -54,16 +56,16 @@ class TaskRunnerTest {
 
   private fun TaskRunner.launchUntil(
     release: CompletableDeferred<Unit>,
-    title: String = "task",
+    notice: StateFlow<TaskNotice> = replyIn(),
     onBackgroundTimeOut: suspend () -> Unit = {},
-  ) = launch(notice(title), onBackgroundTimeOut) { release.await() }
+  ) = launch(notice, onBackgroundTimeOut) { release.await() }
 
   @Test
   fun `a task outlives the screen that started it`() = runTest(dispatcher) {
     val screen = CoroutineScope(Job())
     val release = CompletableDeferred<Unit>()
     var finished = false
-    screen.launch { runner.launch(notice("task"), {}) { release.await().also { finished = true } } }.join()
+    screen.launch { runner.launch(replyIn(),{}) { release.await().also { finished = true } } }.join()
     advanceUntilIdle()
     screen.cancel()
     release.complete(Unit)
@@ -93,18 +95,28 @@ class TaskRunnerTest {
   }
 
   @Test
-  fun `the notice shown is the oldest running task's`() = runTest(dispatcher) {
+  fun `the notice shown sums up every running task and follows them as they end`() = runTest(dispatcher) {
+    val oren = Uuid.random()
+    val wren = Uuid.random()
     val first = CompletableDeferred<Unit>()
     val second = CompletableDeferred<Unit>()
-    runner.launchUntil(first, title = "first")
-    runner.launchUntil(second, title = "second")
+    val import = MutableStateFlow(TaskNotice.Import(1, TaskProgress(0, 3), needsAnswer = false))
+    val third = CompletableDeferred<Unit>()
+    runner.launchUntil(first, replyIn(oren))
+    runner.launchUntil(second, replyIn(wren))
     advanceUntilIdle()
     val shown = keepAlive.sessions.single().first
-    assertEquals(listOf("first"), keepAlive.openings)
-    assertEquals("first", shown.first()?.title)
+    assertEquals(listOf<BackgroundNotice>(BackgroundNotice.OneReply(oren)), keepAlive.openings)
+    assertEquals(BackgroundNotice.Replies(chats = 2), shown.first())
+    runner.launchUntil(third, import)
+    advanceUntilIdle()
+    assertEquals(BackgroundNotice.Import(1, TaskProgress(0, 3), replyChats = 2), shown.first())
+    import.value = TaskNotice.Import(2, TaskProgress(1, 3), needsAnswer = true)
+    assertEquals(BackgroundNotice.ImportNeedsAnswer, shown.first())
+    third.complete(Unit)
     first.complete(Unit)
     advanceUntilIdle()
-    assertEquals("second", shown.first()?.title)
+    assertEquals(BackgroundNotice.OneReply(wren), shown.first())
     second.complete(Unit)
   }
 
@@ -112,7 +124,7 @@ class TaskRunnerTest {
   fun `a refused start lets the task run on and says so until it ends`() = runTest(dispatcher) {
     val release = CompletableDeferred<Unit>()
     var finished = false
-    runner.launch(notice("task"), {}) { release.await().also { finished = true } }
+    runner.launch(replyIn(),{}) { release.await().also { finished = true } }
     advanceUntilIdle()
     keepAlive.sessions.single().second.refused()
     advanceUntilIdle()
@@ -142,7 +154,7 @@ class TaskRunnerTest {
     val wound = mutableListOf<String>()
     var cancelled = 0
     repeat(2) { index ->
-      runner.launch(notice("task"), { wound += "task $index" }) {
+      runner.launch(replyIn(),{ wound += "task $index" }) {
         try {
           awaitCancellation()
         } finally {
@@ -163,7 +175,7 @@ class TaskRunnerTest {
   @Test
   fun `a task that finishes on its own never winds down`() = runTest(dispatcher) {
     var wound = false
-    runner.launch(notice("task"), { wound = true }) { }
+    runner.launch(replyIn(),{ wound = true }) { }
     advanceUntilIdle()
     keepAlive.sessions.single().second.backgroundTimeRanOut()
     advanceUntilIdle()
@@ -172,7 +184,7 @@ class TaskRunnerTest {
 
   @Test
   fun `a task started after background time ran out holds the process again`() = runTest(dispatcher) {
-    runner.launch(notice("task"), {}) { awaitCancellation() }
+    runner.launch(replyIn(),{}) { awaitCancellation() }
     advanceUntilIdle()
     keepAlive.sessions.single().second.backgroundTimeRanOut()
     val release = CompletableDeferred<Unit>()

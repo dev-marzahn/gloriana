@@ -24,4 +24,9 @@ fun ShellNavigator.openChat(id: Uuid) {
   pickChat(id)
 }
 
+fun ShellNavigator.showChats() {
+  if (current != Destination.Chats) select(Destination.Chats)
+  returnToRoot(Destination.Chats)
+}
+
 fun ShellNavigator.shownChat(): Uuid? = stack(Destination.Chats).filterIsInstance<ChatRoute>().firstOrNull()?.uuid

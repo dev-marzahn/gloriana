@@ -1,0 +1,14 @@
+<resources>
+    <string name="task_starting_title">Working in the background</string>
+    <plurals name="task_replies_title">
+        <item quantity="one">Writing a reply</item>
+        <item quantity="other">Writing replies in %1$d chats</item>
+    </plurals>
+    <string name="task_import_title">Importing Character Cards</string>
+    <string name="task_import_progress">%1$d of %2$d</string>
+    <plurals name="task_import_progress_and_replies">
+        <item quantity="one">%1$d of %2$d, and a reply is being written</item>
+        <item quantity="other">%1$d of %2$d, and replies in %3$d chats</item>
+    </plurals>
+    <string name="task_import_needs_answer_title">An import needs your answer</string>
+</resources>

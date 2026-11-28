@@ -88,7 +88,6 @@
     <string name="composer_hint_send">↵ send</string>
     <string name="composer_hint_line">shift ↵ new line</string>
     <string name="reply_writing">Writing a reply</string>
-    <string name="reply_notice_title">Writing a reply</string>
     <string name="jump_to_latest">Jump to latest</string>
     <string name="background_refused">Android didn't let this reply run in the background, so it may stop if you leave Gloriana.</string>
     <string name="reply_failed_because">The reply failed: %1$s.</string>
