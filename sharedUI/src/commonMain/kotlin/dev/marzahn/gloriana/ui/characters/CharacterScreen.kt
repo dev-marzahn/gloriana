@@ -180,7 +180,7 @@ private fun ShownPage(state: CharacterPageState.Shown, actions: PageActions) {
       }
     }
     ActionsRow(character.id, state.export, actions)
-    CharacterPanels(character)
+    CharacterPanels(character, actions.onRetry)
   }
 }
 

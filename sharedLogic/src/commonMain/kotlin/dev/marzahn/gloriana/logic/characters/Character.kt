@@ -13,11 +13,36 @@ data class Character(
   val avatar: AssetHash?,
   val assets: List<CharacterAsset>,
   val pronouns: Pronouns,
-  val keptFields: KeptCardFields,
+  val keptFields: StoredKeptFields,
 ) {
   val leftOutOfJson: List<LeftOutOfJson>
     get() = listOfNotNull(avatar?.let { LeftOutOfJson.Avatar }) +
       assets.filter { it.source is AssetSource.Stored }.map(LeftOutOfJson::Asset)
+
+  val embeddedLorebook: EmbeddedLorebook
+    get() = when (keptFields) {
+      is StoredKeptFields.Readable ->
+        if (keptFields.fields.hasEmbeddedLorebook) EmbeddedLorebook.Held else EmbeddedLorebook.None
+      StoredKeptFields.Unreadable -> EmbeddedLorebook.Unknown
+    }
+}
+
+enum class EmbeddedLorebook { Held, None, Unknown }
+
+sealed interface StoredKeptFields {
+  data class Readable(val fields: KeptCardFields) : StoredKeptFields
+
+  data object Unreadable : StoredKeptFields
+}
+
+sealed interface StoredCharacter {
+  val name: String
+
+  data class Readable(val character: Character) : StoredCharacter {
+    override val name: String get() = character.fields.name
+  }
+
+  data class Unreadable(override val name: String) : StoredCharacter
 }
 
 data class CharacterSummary(

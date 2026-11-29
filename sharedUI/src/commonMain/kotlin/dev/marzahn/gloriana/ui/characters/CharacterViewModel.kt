@@ -7,6 +7,7 @@ import dev.marzahn.gloriana.logic.characters.CardFormat
 import dev.marzahn.gloriana.logic.characters.Character
 import dev.marzahn.gloriana.logic.characters.CharacterDeletes
 import dev.marzahn.gloriana.logic.characters.CharacterRepository
+import dev.marzahn.gloriana.logic.characters.StoredCharacter
 import dev.marzahn.gloriana.ui.files.ExportState
 import dev.marzahn.gloriana.ui.files.SaveTarget
 import dev.marzahn.gloriana.ui.messages.AppMessages
@@ -80,17 +81,22 @@ class CharacterViewModel(
 
   fun pageHidden(id: Uuid) = exports.runs.pageHidden(id)
 
-  private fun characterOf(id: Uuid): Flow<Result<Character?>> =
-    repository.character(id).map { Result.success(it) }.catch { emit(Result.failure(it)) }
+  private fun characterOf(id: Uuid): Flow<Result<StoredCharacter?>> =
+    repository.storedCharacter(id).map { Result.success(it) }.catch { emit(Result.failure(it)) }
 
   private fun pageState(
-    character: Result<Character?>,
+    character: Result<StoredCharacter?>,
     export: ExportState?,
     delete: DeleteState,
   ): CharacterPageState = character.fold(
-    onSuccess = { loaded ->
-      loaded?.let { CharacterPageState.Shown(it, it.avatar?.let(assets::pathOf), export, delete) }
-        ?: CharacterPageState.Gone
+    onSuccess = { stored ->
+      when (stored) {
+        null -> CharacterPageState.Gone
+        is StoredCharacter.Unreadable -> CharacterPageState.CouldNotLoad
+        is StoredCharacter.Readable -> stored.character.let {
+          CharacterPageState.Shown(it, it.avatar?.let(assets::pathOf), export, delete)
+        }
+      }
     },
     onFailure = { CharacterPageState.CouldNotLoad },
   )

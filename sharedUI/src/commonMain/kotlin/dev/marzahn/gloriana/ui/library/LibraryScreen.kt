@@ -9,6 +9,7 @@ import androidx.compose.foundation.lazy.grid.LazyGridScope
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -130,18 +131,19 @@ private fun CharactersLibrary(
   if (creating) {
     CreateSheet(onImport = { creating = false; picker.pick() }, onDismiss = { creating = false })
   }
-  previewing?.let { id ->
-    val preview by remember(id) { viewModel.preview(Uuid.parse(id)) }.collectAsState(null)
-    val shown = preview
-    if (shown != null) {
-      PreviewSheet(
-        shown,
-        onOpen = { previewing = null; navigator.pickCharacter(shown.id) },
-        onAvatar = { enlarged = true },
-        onDismiss = { previewing = null },
-      )
-      val path = shown.avatarPath
-      if (enlarged && path != null) FullScreenAvatar(shown.name, path) { enlarged = false }
+  previewing?.let { previewed ->
+    val id = Uuid.parse(previewed)
+    val openPage = { previewing = null; navigator.pickCharacter(id) }
+    val preview by remember(id) { viewModel.preview(id) }.collectAsState(null)
+    when (val read = preview) {
+      null -> Unit
+      PreviewRead.Unreadable -> LaunchedEffect(id) { openPage() }
+      is PreviewRead.Shown -> {
+        val shown = read.preview
+        PreviewSheet(shown, onOpen = openPage, onAvatar = { enlarged = true }, onDismiss = { previewing = null })
+        val path = shown.avatarPath
+        if (enlarged && path != null) FullScreenAvatar(shown.name, path) { enlarged = false }
+      }
     }
   }
   val noSheetOpen = !creating && previewing == null

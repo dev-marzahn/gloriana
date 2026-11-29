@@ -3,6 +3,7 @@ package dev.marzahn.gloriana.logic.characters.storage
 import dev.marzahn.gloriana.logic.characters.Character
 import dev.marzahn.gloriana.logic.characters.CharacterFields
 import dev.marzahn.gloriana.logic.characters.CharacterWritePoint
+import dev.marzahn.gloriana.logic.characters.StoredCharacter
 import dev.marzahn.gloriana.logic.debug.Faults
 import dev.marzahn.gloriana.logic.storage.ChatsWithCharacter
 import dev.marzahn.gloriana.logic.storage.GlorianaDatabase
@@ -49,7 +50,10 @@ internal class CharacterWrites(
   ): CharacterWrite = database.writeTransaction {
     val match = characters.lastImportedMatch(matchKey(fields.name), matchKey(fields.creator))
     val previous = match?.let { characters.rows(it.id) }
-    if (previous == null) CharacterWrite.Inserted(insert(fresh())) else replace(previous, replacement)
+    when (val stored = previous?.stored()) {
+      is StoredCharacter.Readable -> replace(previous, replacement(stored.character))
+      is StoredCharacter.Unreadable, null -> CharacterWrite.Inserted(insert(fresh()))
+    }
   }
 
   suspend fun delete(id: Uuid, chatsToDelete: Set<Uuid>): Boolean = database.writeTransaction {
@@ -66,11 +70,10 @@ internal class CharacterWrites(
     previous != null
   }
 
-  private suspend fun replace(previous: CharacterRows, replacement: (Character) -> CharacterContent): CharacterWrite {
+  private suspend fun replace(previous: CharacterRows, content: CharacterContent): CharacterWrite {
     val id = previous.character.id
     val now = clock.now()
     val stamp = RowStamp(id, previous.character.importedAt, clock.updatedAt(previous.character.updatedAt, now))
-    val content = replacement(previous.toCharacter())
     removeChildren(previous)
     faults.reached(CharacterWritePoint.UpdateChildrenRemoved)
     characters.update(content.toEntity(stamp))

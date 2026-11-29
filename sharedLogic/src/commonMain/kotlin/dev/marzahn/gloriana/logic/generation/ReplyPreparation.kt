@@ -1,6 +1,7 @@
 package dev.marzahn.gloriana.logic.generation
 
 import dev.marzahn.gloriana.logic.characters.CharacterLookup
+import dev.marzahn.gloriana.logic.characters.StoredCharacter
 import dev.marzahn.gloriana.logic.chat.Chat
 import dev.marzahn.gloriana.logic.chat.ChatRepository
 import dev.marzahn.gloriana.logic.connection.Connection
@@ -40,6 +41,7 @@ internal class ReplyPreparation(
     val connection = chat.connectionId?.let { connections.read(it) }
     return when {
       character == null -> Preparation.Refused(ReplyStartResult.CharacterGone)
+      character !is StoredCharacter.Readable -> Preparation.Refused(ReplyStartResult.CharacterUnreadable)
       persona == null -> Preparation.Refused(ReplyStartResult.PersonaGone)
       preset == null -> Preparation.Refused(ReplyStartResult.PresetGone)
       preset !is StoredPreset.Readable -> Preparation.Refused(ReplyStartResult.PresetUnreadable)
@@ -48,8 +50,8 @@ internal class ReplyPreparation(
       connection !is ConnectionRead.Readable -> Preparation.Refused(ReplyStartResult.ConnectionUnreadable)
       else -> withKeysOpen(
         ReplyMaterial(
-          character.id,
-          PromptSource(character.fields, persona, preset.preset.content),
+          character.character.id,
+          PromptSource(character.character.fields, persona, preset.preset.content),
           connection.connection,
         ),
       )

@@ -25,5 +25,5 @@ class RepositoryCardImporter(private val repository: CharacterRepository) : Card
     listener: ImportStatusListener,
   ): List<FileImportResult> = repository.import(files, alreadyInLibrary, listener)
 
-  override suspend fun nameOf(id: Uuid): String? = repository.character(id).first()?.fields?.name
+  override suspend fun nameOf(id: Uuid): String? = repository.storedCharacter(id).first()?.name
 }

@@ -101,6 +101,18 @@ class StartChatTest {
   }
 
   @Test
+  fun aCharacterThatCantBeReadRefusesTheStartAsUnreadableAndStoresNoChat() = runTest {
+    ChatLibrary(directory).use { library ->
+      val newChat = library.newChat(library.character())
+      library.makeUnreadable(newChat.characterId)
+
+      assertEquals(StartChatResult.CharacterUnreadable, library.repository.start(newChat))
+
+      assertEquals(0, library.presets.repository.chatsUsing(newChat.presetId))
+    }
+  }
+
+  @Test
   fun aStartThatFailsPartWayStoresNeitherTheChatNorItsGreeting() = runTest {
     ChatLibrary(directory).use { library ->
       val newChat = library.newChat(library.character())

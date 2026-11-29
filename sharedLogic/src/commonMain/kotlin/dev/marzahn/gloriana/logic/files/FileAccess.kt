@@ -30,12 +30,17 @@ sealed interface ExportWrite {
   data class Failed(val problem: ExportProblem) : ExportWrite
 }
 
-data class ExportProblem(val reason: ExportFailure, val incompleteFileLeft: Boolean)
+data class ExportProblem(val reason: ExportFailure, val incompleteFileLeft: Boolean) {
+  companion object {
+    val StoredCardUnreadable = ExportProblem(ExportFailure.StoredCardUnreadable, incompleteFileLeft = false)
+  }
+}
 
 enum class ExportFailure {
   StorageFull,
   CantWrite,
   StoredFileUnreadable,
+  StoredCardUnreadable,
 }
 
 class ExportContentFailure(val reason: ExportFailure, cause: Throwable) : RuntimeException(cause)

@@ -48,7 +48,7 @@ internal class ChatFileReads(
 
   private suspend fun characterNames(rows: ChatRows): Map<Uuid, String> =
     rows.characters
-      .mapNotNull { place -> characters.character(place.characterId)?.let { place.characterId to it.fields.name } }
+      .mapNotNull { place -> characters.character(place.characterId)?.let { place.characterId to it.name } }
       .toMap()
 }
 

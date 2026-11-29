@@ -4,6 +4,7 @@ import dev.marzahn.gloriana.logic.characters.Character
 import dev.marzahn.gloriana.logic.characters.CharacterFields
 import dev.marzahn.gloriana.logic.characters.KeptCardFields
 import dev.marzahn.gloriana.logic.characters.Pronouns
+import dev.marzahn.gloriana.logic.characters.StoredKeptFields
 import kotlin.uuid.Uuid
 
 val CharacterIds = List(10) { Uuid.random() }
@@ -20,5 +21,5 @@ fun character(
   avatar = null,
   assets = emptyList(),
   pronouns = pronouns,
-  keptFields = kept,
+  keptFields = StoredKeptFields.Readable(kept),
 )

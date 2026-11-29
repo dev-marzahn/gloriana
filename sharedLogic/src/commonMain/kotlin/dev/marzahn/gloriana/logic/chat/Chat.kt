@@ -87,6 +87,8 @@ sealed interface StartChatResult {
 
   data object CharacterGone : StartChatResult
 
+  data object CharacterUnreadable : StartChatResult
+
   data object GreetingGone : StartChatResult
 
   data object PersonaGone : StartChatResult

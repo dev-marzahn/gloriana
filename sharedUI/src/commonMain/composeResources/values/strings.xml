@@ -115,6 +115,7 @@
     <string name="role_assistant">Assistant</string>
     <string name="field_creator_notes">Creator notes</string>
     <string name="field_tags">Tags</string>
+    <string name="field_tags_unreadable">The tags couldn't be read.</string>
     <string name="field_assets">Other assets</string>
     <string name="asset_kind">%1$s · %2$s</string>
     <string name="pronouns_not_set">Not set</string>
@@ -146,6 +147,7 @@
     <string name="export_failed_cant_write">Gloriana may not write to that folder. Nothing was left there. Try another place.</string>
     <string name="export_failed_storage">there isn't enough storage. Nothing was left there. Free some space or try another place.</string>
     <string name="export_failed_unreadable">a picture or file stored in Gloriana couldn't be read. Nothing was left there. A JSON file leaves them out.</string>
+    <string name="export_failed_card_unreadable">its Character data stored in Gloriana couldn't be read. Nothing was left there.</string>
     <string name="all_characters">All Characters</string>
     <string name="export_incomplete">%1$s is incomplete:</string>
     <string name="export_incomplete_storage">storage ran out while it was written. Delete it in your Files app, then export again.</string>
@@ -162,6 +164,7 @@
         <item quantity="other">its %1$d other assets</item>
     </plurals>
     <string name="delete_part_lorebook">its Lorebook</string>
+    <string name="delete_part_lorebook_unknown">any Lorebook it has</string>
     <string name="list_two">%1$s and %2$s</string>
     <string name="list_more">%1$s, %2$s</string>
     <string name="delete">Delete</string>

@@ -145,6 +145,11 @@ class ChatLibrary(
     )
   }
 
+  suspend fun makeUnreadable(characterId: Uuid) {
+    val dao = database.characterDao()
+    dao.update(checkNotNull(dao.rows(characterId)).character.copy(avatarHash = "not a hash"))
+  }
+
   suspend fun started(chat: NewChat): Chat =
     stored(assertIs<StartChatResult.Started>(repository.start(chat)).chatId)
 

@@ -212,7 +212,8 @@ internal class ChatSender(
         ReplyStartResult.NoConnection -> askForConnection(start)
         is ReplyStartResult.KeysNotReady -> keysNotReady(start, result)
         ReplyStartResult.StorageFull -> prompts.note.value = ChatNote.StorageFull
-        ReplyStartResult.PersonaGone, ReplyStartResult.PresetGone, ReplyStartResult.PresetUnreadable,
+        ReplyStartResult.CharacterUnreadable, ReplyStartResult.PersonaGone, ReplyStartResult.PresetGone,
+        ReplyStartResult.PresetUnreadable,
         ReplyStartResult.ConnectionGone, ReplyStartResult.ConnectionUnreadable, ReplyStartResult.Failed,
         -> prompts.note.value = ChatNote.Failed
       }

@@ -91,7 +91,7 @@ class CardRoundTripTest {
       ),
       brannoc.fields,
     )
-    assertEquals(listOf("smith", "fantasy"), brannoc.keptFields.tags)
+    assertEquals(listOf("smith", "fantasy"), brannoc.kept.tags)
   }
 
   @Test
@@ -131,7 +131,7 @@ class CardRoundTripTest {
         modificationDate = 1_700_100_000,
         creatorNotesInOtherLanguages = mapOf("en" to "English notes.", "de" to "Deutsche Hinweise."),
       ),
-      isolde.keptFields,
+      isolde.kept,
     )
   }
 
@@ -147,7 +147,7 @@ class CardRoundTripTest {
       ),
       tamsin.assets,
     )
-    assertTrue(tamsin.keptFields.hasEmbeddedLorebook)
+    assertTrue(tamsin.kept.hasEmbeddedLorebook)
   }
 
   @Test

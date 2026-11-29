@@ -21,7 +21,10 @@ import dev.marzahn.gloriana.logic.storage.UuidV7IdFactory
 import dev.marzahn.gloriana.logic.storage.desktopGlorianaDatabase
 import kotlinx.coroutines.flow.first
 import java.nio.file.Path
+import kotlin.test.assertIs
 import kotlin.uuid.Uuid
+
+val Character.kept: KeptCardFields get() = assertIs<StoredKeptFields.Readable>(keptFields).fields
 
 class CharacterLibrary(
   val directory: Path,
@@ -61,7 +64,8 @@ class CharacterLibrary(
     return character(result.id)
   }
 
-  suspend fun character(id: Uuid): Character = checkNotNull(repository.character(id).first())
+  suspend fun character(id: Uuid): Character =
+    assertIs<StoredCharacter.Readable>(repository.storedCharacter(id).first()).character
 
   suspend fun list(): List<CharacterSummary> = repository.characters().first()
 

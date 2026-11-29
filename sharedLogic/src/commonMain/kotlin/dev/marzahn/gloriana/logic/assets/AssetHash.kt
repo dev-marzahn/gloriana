@@ -8,7 +8,9 @@ value class AssetHash(val hex: String) {
     require(SHA_256_HEX.matches(hex)) { "An asset hash is 64 lowercase hex digits" }
   }
 
-  private companion object {
-    val SHA_256_HEX = Regex("[0-9a-f]{64}")
+  companion object {
+    private val SHA_256_HEX = Regex("[0-9a-f]{64}")
+
+    fun parsedOrNull(hex: String): AssetHash? = if (SHA_256_HEX.matches(hex)) AssetHash(hex) else null
   }
 }

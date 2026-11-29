@@ -156,7 +156,7 @@ class CharacterImportTest {
     assertEquals(listOf("Evening."), updated.fields.alternateGreetings)
     assertEquals(sha256(CardFixtures.image(43)), updated.avatar)
     assertEquals(emptyList(), updated.assets)
-    assertEquals(listOf("river"), updated.keptFields.tags)
+    assertEquals(listOf("river"), updated.kept.tags)
     val (_, json) = library.export(copy.id, CardFormat.Json)
     assertNull(Json.parseToJsonElement(json.decodeToString()).jsonObject.getValue("data").jsonObject["character_book"])
   }
