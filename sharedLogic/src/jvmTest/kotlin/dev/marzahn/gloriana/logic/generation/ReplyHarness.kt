@@ -11,6 +11,7 @@ import dev.marzahn.gloriana.logic.connection.GlobalModelSettings
 import dev.marzahn.gloriana.logic.connection.KeyInput
 import dev.marzahn.gloriana.logic.connection.draft
 import dev.marzahn.gloriana.logic.connection.api.ModelApi
+import dev.marzahn.gloriana.logic.connection.api.ModelEvent
 import dev.marzahn.gloriana.logic.connection.api.SecretsCheck
 import dev.marzahn.gloriana.logic.connection.api.StubHostReplies
 import dev.marzahn.gloriana.logic.connection.api.TEST_KEY
@@ -23,7 +24,9 @@ import dev.marzahn.gloriana.logic.tasks.BackgroundNotice
 import dev.marzahn.gloriana.logic.tasks.TaskRunner
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.withTimeout
 import java.nio.file.Path
 import java.util.concurrent.CopyOnWriteArrayList
@@ -48,6 +51,31 @@ class LosableKeepAlive : KeepAlive {
   override fun holdWhileRunning() = TaskHold {}
 }
 
+internal class ReplyGate {
+  private val limit = MutableStateFlow<Int?>(null)
+
+  fun open() {
+    limit.value = null
+  }
+
+  fun close(textsLetThrough: Int = 0) {
+    limit.value = textsLetThrough
+  }
+
+  fun holding(api: ModelApi) = ModelApi { sections, connection ->
+    flow {
+      var texts = 0
+      api.reply(sections, connection).collect { event ->
+        if (event is ModelEvent.TextDelta && event.text.isNotEmpty()) {
+          limit.first { it == null || texts < it }
+          texts++
+        }
+        emit(event)
+      }
+    }
+  }
+}
+
 internal class ReplyHarness(
   directory: Path,
   saveInterval: Duration = 100.milliseconds,
@@ -60,7 +88,9 @@ internal class ReplyHarness(
   private val log = ProblemLog { message, _ -> problems += message }
   private val scope = ApplicationScope { problems += "Escaped: $it" }
   private val connections = library.connections
-  private val api = modelApi(VaultModelApi(connections.vault, GlobalModelSettings(connections.settings), stub.replies))
+  val gate = ReplyGate()
+  private val api =
+    gate.holding(modelApi(VaultModelApi(connections.vault, GlobalModelSettings(connections.settings), stub.replies)))
   private val live = LiveReplies()
   val writer = ReplyWriter(
     library.repository,
@@ -96,6 +126,10 @@ internal class ReplyHarness(
 
   suspend fun sent(chatId: Uuid, text: String = "Hello, {{char}}."): Uuid =
     (writer.send(chatId, text) as ReplyStartResult.Started).messageId
+
+  suspend fun arrivedSome(chatId: Uuid) = withTimeout(10.seconds) {
+    writer.replies.first { (it[chatId] as? LiveReply.Writing)?.text?.text?.isNotEmpty() == true }
+  }
 
   suspend fun settled(chatId: Uuid): LiveReply? = withTimeout(10.seconds) {
     writer.replies.first { it[chatId] !is LiveReply.Writing }[chatId]

@@ -7,6 +7,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.getAndUpdate
@@ -24,31 +25,42 @@ internal class RunningReply(val chatId: Uuid, val draft: ReplyDraft, val materia
   fun endsNow(): Boolean = ended.complete(Unit)
 }
 
+private data class ChatsInUse(
+  val busy: Set<Uuid> = emptySet(),
+  val running: Map<Uuid, RunningReply> = emptyMap(),
+) {
+  fun claimed(chatId: Uuid) = copy(busy = busy + chatId)
+
+  fun released(chatId: Uuid) = copy(busy = busy - chatId)
+
+  fun tracking(reply: RunningReply) = copy(running = running + (reply.chatId to reply))
+
+  fun forgetting(reply: RunningReply) = released(reply.chatId).copy(running = running - reply.chatId)
+}
+
 internal class LiveReplies {
-  private val busy = MutableStateFlow<Set<Uuid>>(emptySet())
-  private val running = MutableStateFlow<Map<Uuid, RunningReply>>(emptyMap())
+  private val inUse = MutableStateFlow(ChatsInUse())
   private val settled = MutableStateFlow<Map<Uuid, LiveReply>>(emptyMap())
 
   @OptIn(ExperimentalCoroutinesApi::class)
-  val replies: Flow<Map<Uuid, LiveReply>> =
-    combine(running.flatMapLatest(::writing), settled) { writing, settled -> settled + writing }
+  val replies: Flow<Map<Uuid, LiveReply>> = combine(
+    inUse.map { it.running }.distinctUntilChanged().flatMapLatest(::writing),
+    settled,
+  ) { writing, settled -> settled + writing }
 
-  fun claim(chatId: Uuid): Boolean = chatId !in busy.getAndUpdate { it + chatId }
+  fun claim(chatId: Uuid): Boolean = chatId !in inUse.getAndUpdate { it.claimed(chatId) }.busy
 
-  fun release(chatId: Uuid) = busy.update { it - chatId }
+  fun release(chatId: Uuid) = inUse.update { it.released(chatId) }
 
-  fun track(reply: RunningReply) = running.update { it + (reply.chatId to reply) }
+  fun track(reply: RunningReply) = inUse.update { it.tracking(reply) }
 
   fun stop(chatId: Uuid) {
-    running.value[chatId]?.stopped?.complete(Unit)
+    inUse.value.running[chatId]?.stopped?.complete(Unit)
   }
 
   fun changeSettled(change: (Map<Uuid, LiveReply>) -> Map<Uuid, LiveReply>) = settled.update(change)
 
-  fun forget(reply: RunningReply) {
-    running.update { it - reply.chatId }
-    release(reply.chatId)
-  }
+  fun forget(reply: RunningReply) = inUse.update { it.forgetting(reply) }
 
   private fun writing(running: Map<Uuid, RunningReply>): Flow<Map<Uuid, LiveReply>> =
     if (running.isEmpty()) {
