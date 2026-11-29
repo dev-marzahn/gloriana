@@ -5,6 +5,7 @@ import dev.marzahn.gloriana.ui.resources.settings_group_chats
 import dev.marzahn.gloriana.ui.resources.settings_group_connections
 import dev.marzahn.gloriana.ui.resources.settings_group_every_connection
 import dev.marzahn.gloriana.ui.resources.settings_group_keys
+import dev.marzahn.gloriana.ui.resources.settings_group_opening
 import org.jetbrains.compose.resources.StringResource
 
 internal sealed interface SettingsItem {
@@ -45,6 +46,10 @@ internal sealed interface SettingsItem {
   data object LoadImages : SettingsItem {
     override val key = "load-images"
   }
+
+  data object StartTabRow : SettingsItem {
+    override val key = "start-tab"
+  }
 }
 
 internal class SettingsRows(state: SettingsState, inPane: Boolean, reordering: Boolean) {
@@ -73,6 +78,8 @@ internal class SettingsRows(state: SettingsState, inPane: Boolean, reordering: B
     }
     add(SettingsItem.Group(Res.string.settings_group_chats))
     add(SettingsItem.LoadImages)
+    add(SettingsItem.Group(Res.string.settings_group_opening))
+    add(SettingsItem.StartTabRow)
   }
 
   val focusAfterDelete: String? = (state.focus as? ListFocus.Row)?.let { focused ->

@@ -1,0 +1,151 @@
+package dev.marzahn.gloriana.logic.settings
+
+import dev.marzahn.gloriana.logic.app.ApplicationScope
+import dev.marzahn.gloriana.logic.settings.storage.LibrarySettingEntity
+import dev.marzahn.gloriana.logic.storage.GlorianaDatabase
+import dev.marzahn.gloriana.logic.storage.TestClock
+import dev.marzahn.gloriana.logic.storage.UpdatedAtClock
+import dev.marzahn.gloriana.logic.storage.desktopGlorianaDatabase
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
+import org.junit.jupiter.api.io.TempDir
+import java.io.IOException
+import java.nio.file.Files
+import java.nio.file.Path
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNull
+
+private const val PATIENCE_MILLIS = 5_000L
+private const val POLL_MILLIS = 10L
+
+class StartTabsTest {
+  @TempDir
+  lateinit var directory: Path
+
+  private val lastTabFile get() = LastTabFile { directory }
+
+  @Test
+  fun aFreshInstallOpensOnChatsWithTheLastTabUsedChosen() = runBlocking {
+    launched { tabs ->
+      assertEquals(Tab.Chats, tabs.opening())
+      assertEquals(StartTab.LastTabUsed, tabs.choice.first())
+    }
+  }
+
+  @Test
+  fun theNextLaunchOpensOnTheTabLastSwitchedTo() = runBlocking {
+    launched { tabs ->
+      tabs.switchedTo(Tab.Library)
+      tabs.switchedTo(Tab.Settings)
+      awaitRecorded(Tab.Settings)
+    }
+
+    launched { tabs -> assertEquals(Tab.Settings, tabs.opening()) }
+  }
+
+  @Test
+  fun eachLaunchInOneProcessReadsTheStartTabAgain() = runBlocking {
+    launched { tabs ->
+      tabs.switchedTo(Tab.Library)
+      awaitRecorded(Tab.Library)
+      assertEquals(Tab.Library, tabs.opening())
+
+      tabs.switchedTo(Tab.Chats)
+      awaitRecorded(Tab.Chats)
+      assertEquals(Tab.Chats, tabs.opening())
+
+      assertNull(tabs.choose(StartTab.Fixed(Tab.Settings)))
+      assertEquals(Tab.Settings, tabs.opening())
+    }
+  }
+
+  @Test
+  fun eachFixedChoiceOverridesTheLastTabUsedAndKeepsRecordingIt() = runBlocking {
+    lastTabFile.record(Tab.Settings)
+    for (tab in Tab.entries) {
+      val fixed = StartTab.Fixed(tab)
+      launched { tabs -> assertNull(tabs.choose(fixed)) }
+      launched { tabs ->
+        assertEquals(tab, tabs.opening())
+        assertEquals(fixed, tabs.choice.first())
+      }
+    }
+
+    launched { tabs ->
+      tabs.switchedTo(Tab.Library)
+      awaitRecorded(Tab.Library)
+      tabs.choose(StartTab.LastTabUsed)
+    }
+    launched { tabs -> assertEquals(Tab.Library, tabs.opening()) }
+  }
+
+  @Test
+  fun aRecordedTabThatNamesNoTabOpensOnChats() = runBlocking {
+    Files.createDirectories(directory.resolve("device"))
+    Files.writeString(directory.resolve("device/last-tab"), "inbox")
+
+    launched { tabs -> assertEquals(Tab.Chats, tabs.opening()) }
+  }
+
+  @Test
+  fun aStoredChoiceFromANewerBuildReadsAsTheLastTabUsed() = runBlocking {
+    lastTabFile.record(Tab.Library)
+    withDatabase { database -> database.librarySettingDao().upsert(LibrarySettingEntity("startTab", "\"inbox\"", 1)) }
+
+    launched { tabs ->
+      assertEquals(Tab.Library, tabs.opening())
+      assertEquals(StartTab.LastTabUsed, tabs.choice.first())
+    }
+  }
+
+  @Test
+  fun aSwitchThatCantBeRecordedIsDroppedAndChangesNothingElse() = runBlocking {
+    val firstRecordFailed = CompletableDeferred<Unit>()
+    val failingOnce = object : LastTabStore {
+      override fun read(): Tab = throw IOException("unreadable")
+
+      override fun record(tab: Tab) {
+        if (firstRecordFailed.complete(Unit)) throw IOException("No space left on device")
+        lastTabFile.record(tab)
+      }
+    }
+    launched(failingOnce) { tabs ->
+      assertEquals(Tab.Chats, tabs.opening())
+      tabs.switchedTo(Tab.Library)
+      withTimeout(PATIENCE_MILLIS) { firstRecordFailed.await() }
+      assertNull(tabs.choose(StartTab.Fixed(Tab.Library)))
+      assertEquals(Tab.Library, tabs.opening())
+
+      tabs.switchedTo(Tab.Settings)
+      awaitRecorded(Tab.Settings)
+    }
+  }
+
+  private suspend fun withDatabase(use: suspend (GlorianaDatabase) -> Unit) {
+    val database = desktopGlorianaDatabase(directory)
+    try {
+      use(database)
+    } finally {
+      database.close()
+    }
+  }
+
+  private suspend fun launched(store: LastTabStore = lastTabFile, use: suspend (StartTabs) -> Unit) {
+    val failures = mutableListOf<Throwable>()
+    val scope = ApplicationScope { failures += it }
+    withDatabase { database ->
+      use(StartTabs(LibrarySettings(database, UpdatedAtClock(TestClock(epochMillis = 1_000))), store, scope))
+    }
+    scope.cancel()
+    assertEquals(emptyList(), failures)
+  }
+
+  private suspend fun awaitRecorded(tab: Tab) = withTimeout(PATIENCE_MILLIS) {
+    while (lastTabFile.read() != tab) delay(POLL_MILLIS)
+  }
+}

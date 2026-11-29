@@ -89,7 +89,7 @@ class ShellTest {
     setContent {
       val dispatcher = LocalNavigationEventDispatcherOwner.current!!.navigationEventDispatcher
       remember { dispatcher.addInput(harness.back) }
-      harness.navigator = rememberShellNavigator()
+      harness.navigator = rememberShellNavigator(Destination.Library)
       Box(Modifier.size(width, WindowHeight)) {
         GlorianaApp(
           entryProvider<NavKey> {

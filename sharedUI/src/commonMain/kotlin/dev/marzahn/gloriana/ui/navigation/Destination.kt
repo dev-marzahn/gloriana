@@ -1,6 +1,7 @@
 package dev.marzahn.gloriana.ui.navigation
 
 import androidx.navigation3.runtime.NavKey
+import dev.marzahn.gloriana.logic.settings.Tab
 import dev.marzahn.gloriana.ui.chats.ChatsRoute
 import dev.marzahn.gloriana.ui.library.LibraryRoute
 import dev.marzahn.gloriana.ui.resources.Res
@@ -20,6 +21,7 @@ import org.jetbrains.compose.resources.StringResource
 enum class RailPlacement { Top, Foot }
 
 enum class Destination(
+  val tab: Tab,
   val root: NavKey,
   val label: StringResource,
   val icon: DrawableResource,
@@ -27,6 +29,7 @@ enum class Destination(
   val railPlacement: RailPlacement,
 ) {
   Chats(
+    Tab.Chats,
     ChatsRoute,
     Res.string.destination_chats,
     Res.drawable.ic_forum,
@@ -34,6 +37,7 @@ enum class Destination(
     RailPlacement.Top,
   ),
   Library(
+    Tab.Library,
     LibraryRoute,
     Res.string.destination_library,
     Res.drawable.ic_auto_stories,
@@ -41,6 +45,7 @@ enum class Destination(
     RailPlacement.Top,
   ),
   Settings(
+    Tab.Settings,
     SettingsRoute,
     Res.string.destination_settings,
     Res.drawable.ic_settings,
@@ -51,6 +56,7 @@ enum class Destination(
 
   companion object {
     val Home = Chats
-    val Start = Library
+
+    fun of(tab: Tab): Destination = entries.first { it.tab == tab }
   }
 }

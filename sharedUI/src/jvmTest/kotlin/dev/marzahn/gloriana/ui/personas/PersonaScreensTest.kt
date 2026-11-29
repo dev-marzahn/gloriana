@@ -39,6 +39,7 @@ import dev.marzahn.gloriana.ui.App
 import dev.marzahn.gloriana.ui.components.SKELETON_TAG
 import dev.marzahn.gloriana.ui.components.SKELETON_WAIT_MILLIS
 import dev.marzahn.gloriana.ui.lists.RowsShown
+import dev.marzahn.gloriana.ui.navigation.Destination
 import dev.marzahn.gloriana.ui.navigation.LocalShellNavigator
 import dev.marzahn.gloriana.ui.navigation.Opening
 import dev.marzahn.gloriana.ui.navigation.rememberShellNavigator
@@ -652,7 +653,7 @@ class PersonaScreensTest {
     setContent {
       library.Show {
         CompositionLocalProvider(
-          LocalShellNavigator provides rememberShellNavigator(),
+          LocalShellNavigator provides rememberShellNavigator(Destination.Library),
           LocalViewModelStoreOwner provides freshPageStore,
         ) {
           Box(Modifier.size(400.dp, 900.dp)) {

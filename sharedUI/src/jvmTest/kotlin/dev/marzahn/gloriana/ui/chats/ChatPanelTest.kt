@@ -158,7 +158,7 @@ class ChatPanelTest {
     lateinit var navigator: ShellNavigator
     setContent {
       library.Show {
-        navigator = rememberShellNavigator()
+        navigator = rememberShellNavigator(Destination.Library)
         Box(Modifier.size(width, Tall)) {
           GlorianaApp(koinEntryProvider(), navigator = navigator, messages = koinInject())
         }

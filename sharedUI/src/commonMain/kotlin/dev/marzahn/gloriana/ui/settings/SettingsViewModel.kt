@@ -13,6 +13,8 @@ import dev.marzahn.gloriana.logic.keys.KeyFindings
 import dev.marzahn.gloriana.logic.keys.KeyVault
 import dev.marzahn.gloriana.logic.keys.KeysOpening
 import dev.marzahn.gloriana.logic.keys.VaultState
+import dev.marzahn.gloriana.logic.settings.StartTab
+import dev.marzahn.gloriana.logic.settings.StartTabs
 import dev.marzahn.gloriana.ui.connections.ConnectionCommands
 import dev.marzahn.gloriana.ui.connections.ConnectionSessions
 import dev.marzahn.gloriana.ui.connections.PassphraseIntent
@@ -93,6 +95,8 @@ data class SettingsState(
   val rowWork: Map<Uuid, ItemWork> = emptyMap(),
   val focus: ListFocus = ListFocus.None,
   val loadsImages: Boolean = false,
+  val startTab: StartTab = StartTab.Default,
+  val startTabChoice: StartTabChoice? = null,
 )
 
 sealed interface ListFocus {
@@ -119,12 +123,15 @@ sealed interface SettingsIntent {
   data object Focused : SettingsIntent
 
   data class LoadImages(val allowed: Boolean) : SettingsIntent
+
+  data class StartTabSheet(val intent: StartTabIntent) : SettingsIntent
 }
 
 private data class SettingsSession(
   val startOver: StartOverStep = StartOverStep.Idle,
   val unlock: UnlockPrompt? = null,
   val focusFirstRow: Boolean = false,
+  val startTabChoice: StartTabChoice? = null,
 )
 
 private class Stored(val connections: List<Connection>, val default: Uuid?, val work: Map<Uuid, ItemWork>)
@@ -136,6 +143,7 @@ class SettingsViewModel(
   sessions: ConnectionSessions,
   private val messages: AppMessages,
   private val images: ImageLoading,
+  private val startTabs: StartTabs,
 ) : ViewModel() {
   private val attempts = MutableStateFlow(0)
   private val session = MutableStateFlow(SettingsSession())
@@ -174,8 +182,10 @@ class SettingsViewModel(
         startOver = current.startOver.sheet(holding),
         rowWork = loaded.getOrNull()?.work.orEmpty(),
         focus = focus(list, deleted, current.focusFirstRow),
+        startTabChoice = current.startTabChoice,
       )
     }.combine(images.allowed) { shown, allowed -> shown.copy(loadsImages = allowed) }
+      .combine(startTabs.choice.catch { emit(StartTab.Default) }) { shown, choice -> shown.copy(startTab = choice) }
       .stateIn(viewModelScope, WhileCollected, SettingsState())
 
   private val unlocking = UnlockFlow(
@@ -213,7 +223,35 @@ class SettingsViewModel(
         session.update { it.copy(focusFirstRow = false) }
       }
       is SettingsIntent.LoadImages -> viewModelScope.launch { images.allow(intent.allowed) }
+      is SettingsIntent.StartTabSheet -> onStartTab(intent.intent)
     }
+  }
+
+  private fun onStartTab(intent: StartTabIntent) = when (intent) {
+    StartTabIntent.Open -> session.update { it.copy(startTabChoice = it.startTabChoice ?: StartTabChoice()) }
+    is StartTabIntent.Pick -> pickStartTab(intent.choice)
+    StartTabIntent.Close -> closeStartTab()
+  }
+
+  private fun pickStartTab(choice: StartTab) {
+    if (choice == state.value.startTab) return closeStartTab()
+    session.updateAndClaim { current ->
+      val open = current.startTabChoice?.takeUnless { it.saving }
+      if (open == null) current to null else current.copy(startTabChoice = open.copy(saving = true)) to Unit
+    } ?: return
+    viewModelScope.launch {
+      when (val failure = startTabs.choose(choice)) {
+        null -> {
+          session.update { it.copy(startTabChoice = null) }
+          messages.show(AppMessage(getString(choice.savedMessage)))
+        }
+        else -> session.update { it.copy(startTabChoice = StartTabChoice(failure)) }
+      }
+    }
+  }
+
+  private fun closeStartTab() = session.update { current ->
+    if (current.startTabChoice?.saving == true) current else current.copy(startTabChoice = null)
   }
 
   private fun startOver(step: StartOverStep) = session.update { it.copy(startOver = step) }

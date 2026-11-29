@@ -66,7 +66,7 @@ class LibraryPushTest {
     lateinit var navigator: ShellNavigator
     setContent {
       library.Show {
-        navigator = rememberShellNavigator()
+        navigator = rememberShellNavigator(Destination.Library)
         Box(Modifier.size(400.dp, 700.dp)) {
           GlorianaApp(koinEntryProvider(), navigator = navigator)
         }

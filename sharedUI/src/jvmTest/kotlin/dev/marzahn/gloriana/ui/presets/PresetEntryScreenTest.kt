@@ -21,6 +21,7 @@ import dev.marzahn.gloriana.logic.presets.PresetImport
 import dev.marzahn.gloriana.logic.presets.PresetImportResult
 import dev.marzahn.gloriana.logic.presets.PresetRepository
 import dev.marzahn.gloriana.logic.presets.StoredPreset
+import dev.marzahn.gloriana.ui.navigation.Destination
 import dev.marzahn.gloriana.ui.navigation.LocalShellNavigator
 import dev.marzahn.gloriana.ui.navigation.rememberShellNavigator
 import dev.marzahn.gloriana.ui.resources.Res
@@ -74,7 +75,7 @@ class PresetEntryScreenTest {
       setContent {
         library.Show {
           CompositionLocalProvider(
-            LocalShellNavigator provides rememberShellNavigator(),
+            LocalShellNavigator provides rememberShellNavigator(Destination.Library),
             LocalViewModelStoreOwner provides freshPageStore,
           ) {
             Box(Modifier.size(400.dp, 900.dp)) {

@@ -42,7 +42,7 @@ class EscapeTest {
     val pushed = PushedScreen()
     var shown: ShellNavigator? = null
     val app: @Composable () -> Unit = {
-      val navigator = rememberShellNavigator().also { shown = it }
+      val navigator = rememberShellNavigator(Destination.Library).also { shown = it }
       GlorianaApp(
         entryProvider = { key -> NavEntry(key) { if (key == Pushed) pushed.content() else Text(key.toString()) } },
         navigator = navigator,
