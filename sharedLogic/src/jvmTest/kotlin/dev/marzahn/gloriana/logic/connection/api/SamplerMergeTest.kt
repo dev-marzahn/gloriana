@@ -87,6 +87,7 @@ class SamplerMergeTest {
   fun aWholeRangeHoldsOnlyWholeNumbers() {
     val topK = ApiFormat.AnthropicMessages.samplerRanges.getValue(Sampler.TopK)
 
+    assertTrue(topK.holds(1L))
     assertTrue(topK.holds(40L))
     assertTrue(topK.holds(50L))
     assertFalse(topK.holds(40.5))
