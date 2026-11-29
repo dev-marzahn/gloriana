@@ -3,9 +3,12 @@ package dev.marzahn.gloriana.ui.chats
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.LocalSaveableStateRegistry
+import androidx.compose.runtime.saveable.SaveableStateRegistry
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.ComposeUiTest
@@ -33,6 +36,7 @@ import dev.marzahn.gloriana.ui.navigation.rememberShellNavigator
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.back_to_chat
 import dev.marzahn.gloriana.ui.resources.chat_settings
+import dev.marzahn.gloriana.ui.resources.chat_settings_this_chat
 import dev.marzahn.gloriana.ui.testing.LiveLibrary
 import dev.marzahn.gloriana.ui.testing.opensCharacterPage
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
@@ -152,6 +156,58 @@ class ChatPanelTest {
     back.complete()
     waitForIdle()
     assertEquals(1, panel.dismissed)
+  }
+
+  private class SavedUiState {
+    var registry by mutableStateOf(SaveableStateRegistry(null) { true })
+    var shown by mutableStateOf(true)
+
+    fun saveAndDispose() {
+      registry = SaveableStateRegistry(registry.performSave()) { true }
+      shown = false
+    }
+  }
+
+  private fun ComposeUiTest.pickerShowing(kind: PickerKind): Boolean =
+    onAllNodes(hasText(text(Res.string.chat_settings_this_chat))).fetchSemanticsNodes().isEmpty() &&
+      onAllNodes(hasText(text(kind.title))).fetchSemanticsNodes().isNotEmpty()
+
+  @Test
+  fun `the open modal panel and its picker come back when the chat page's state is restored`() = runComposeUiTest {
+    LiveLibrary.use { library ->
+      val chatId = runBlocking { library.startedChat() }
+      val state = SavedUiState()
+      lateinit var navigator: ShellNavigator
+      setContent {
+        if (state.shown) {
+          CompositionLocalProvider(LocalSaveableStateRegistry provides state.registry) {
+            library.Show {
+              navigator = rememberShellNavigator(Destination.Library)
+              Box(Modifier.size(Phone, Tall)) {
+                GlorianaApp(koinEntryProvider(), navigator = navigator, messages = koinInject())
+              }
+            }
+          }
+        }
+      }
+      waitForIdle()
+      runOnIdle {
+        navigator.select(Destination.Chats)
+        navigator.push(ChatRoute(chatId), Destination.Chats)
+      }
+      val settings = text(Res.string.chat_settings)
+      waitForNode(settings)
+      onAllNodes(hasContentDescription(settings) and hasClickAction()).onFirst().performClick()
+      val preset = text(PickerKind.Preset.title)
+      waitForNode(preset)
+      onAllNodes(hasText(preset) and hasClickAction()).onFirst().performClick()
+      waitUntil(timeoutMillis = WAIT_MILLIS) { pickerShowing(PickerKind.Preset) }
+
+      runOnIdle(state::saveAndDispose)
+      runOnIdle { state.shown = true }
+
+      waitUntil(timeoutMillis = WAIT_MILLIS) { pickerShowing(PickerKind.Preset) }
+    }
   }
 
   private fun ComposeUiTest.showApp(library: LiveLibrary, width: Dp): ShellNavigator {
