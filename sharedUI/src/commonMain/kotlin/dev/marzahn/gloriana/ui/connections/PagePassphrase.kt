@@ -14,6 +14,10 @@ internal class PagePassphrase(
 
   fun ask(then: AfterUnlock) = unlocking.open { context.activity(PageActivity.Unlocking(it, then)) }
 
+  fun prompt(then: AfterUnlock) = PageActivity.Unlocking(unlocking.firstPrompt(), then)
+
+  fun countIfDamaged() = unlocking.countIfShownDamaged()
+
   fun unlock(intent: PassphraseIntent, continueWith: (AfterUnlock) -> Unit) {
     val asking = session.value.activity as? PageActivity.Unlocking ?: return
     unlocking.on(intent) { continueWith(asking.then) }

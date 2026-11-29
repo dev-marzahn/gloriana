@@ -13,6 +13,8 @@ import dev.marzahn.gloriana.logic.connection.SecretsState
 import dev.marzahn.gloriana.logic.connection.api.ConnectionProbe
 import dev.marzahn.gloriana.logic.keys.KeyVault
 import dev.marzahn.gloriana.logic.keys.KeysBlocked
+import dev.marzahn.gloriana.ui.state.DraftEdit
+import dev.marzahn.gloriana.ui.state.OutlivesItsPage
 import dev.marzahn.gloriana.ui.state.SaveFailure
 import dev.marzahn.gloriana.ui.state.StateCell
 import dev.marzahn.gloriana.ui.state.StoredRow
@@ -36,8 +38,8 @@ internal data class PageSession(
   val test: TestOutcome? = null,
   val note: PageNote? = null,
   val modelListNote: ModelListNote? = null,
-) {
-  private val isSaving: Boolean get() = unsaved?.isSaving == true
+) : OutlivesItsPage<PageSession> {
+  override val isSaving: Boolean get() = unsaved?.isSaving == true
 
   val isIdle: Boolean get() = activity == PageActivity.Idle && !isSaving
 
@@ -46,6 +48,11 @@ internal data class PageSession(
 
   fun withUnsaved(change: (UnsavedCopy<ConnectionForm>) -> UnsavedCopy<ConnectionForm>) =
     copy(unsaved = unsaved?.let(change))
+
+  override val holdsWhatThePageShouldGetBack: Boolean
+    get() = isSaving || unsaved?.hasChanges == true || note != null || errors != FormErrors.None
+
+  override fun withoutWhatOnlyThePageShows() = copy(activity = PageActivity.Idle, test = null, modelListNote = null)
 }
 
 internal class PageContext(
@@ -97,6 +104,11 @@ internal class PageContext(
   fun activity(activity: PageActivity) = session.update { it.copy(activity = activity) }
 }
 
+private fun ConnectionSession.promptOrNote(prompt: PageActivity.Prompt, ifLeft: PageNote) =
+  copy(page = if (isShown) page.copy(activity = prompt) else page.copy(note = ifLeft))
+
+private fun ConnectionSession.noted(note: PageNote) = copy(page = page.copy(note = note))
+
 private class PageUnlockSlot(private val session: StateCell<PageSession>) : UnlockPromptSlot {
   override val prompt: UnlockPrompt? get() = (session.value.activity as? PageActivity.Unlocking)?.prompt
 
@@ -107,6 +119,12 @@ private class PageUnlockSlot(private val session: StateCell<PageSession>) : Unlo
 }
 
 private class SaveInFlight(val form: ConnectionForm, val draft: ConnectionDraft)
+
+private sealed interface OpeningCreated {
+  class OnThePage(val edits: List<DraftEdit<ConnectionForm>>) : OpeningCreated
+
+  data object NoPageLeft : OpeningCreated
+}
 
 private suspend fun ChatRepository.afterCreating(
   afterSave: AfterSave,
@@ -217,23 +235,28 @@ internal class PageWork(
     }
     when (result) {
       is ConnectionSaveResult.Saved -> saved(route, start, result.connection)
-      is ConnectionSaveResult.Refused -> notSaved {
-        val form = context.page()?.form ?: start.form
-        context.showErrors(form.errorsOf(result.problems), form)
+      is ConnectionSaveResult.Refused ->
+        saves.refused(start, result.problems)?.let { context.events.trySend(PageEvent.Focus(it)) }
+      ConnectionSaveResult.NeedsPassphrase -> saves.notSaved {
+        it.promptOrNote(
+          PageActivity.SettingPassphrase(NewPassphraseEntry()),
+          ifLeft = PageNote.KeysNeededSave(KeysNeed.Passphrase),
+        )
       }
-      ConnectionSaveResult.NeedsPassphrase ->
-        notSaved { context.activity(PageActivity.SettingPassphrase(NewPassphraseEntry())) }
-      is ConnectionSaveResult.Blocked -> notSaved {
-        when (result.keys) {
-          KeysBlocked.Locked -> passphrase.ask(AfterUnlock.Save)
-          KeysBlocked.Unavailable -> note(PageNote.KeysBlockedSave(KeysProblem.KeychainUnavailable))
-          KeysBlocked.Unreadable -> note(PageNote.KeysBlockedSave(KeysProblem.Unreadable))
-        }
-      }
-      ConnectionSaveResult.StorageFull -> notSaved { note(PageNote.NotSaved(SaveFailure.Storage)) }
+      is ConnectionSaveResult.Blocked -> blocked(result.keys)
+      ConnectionSaveResult.StorageFull -> saves.notSaved { it.noted(PageNote.NotSaved(SaveFailure.Storage)) }
       ConnectionSaveResult.Failed, ConnectionSaveResult.Gone, ConnectionSaveResult.Unreadable ->
-        notSaved { note(PageNote.NotSaved(SaveFailure.Other)) }
+        saves.notSaved { it.noted(PageNote.NotSaved(SaveFailure.Other)) }
     }
+  }
+
+  fun countIfDamaged() = passphrase.countIfDamaged()
+
+  private fun blocked(keys: KeysBlocked) = when (keys) {
+    KeysBlocked.Locked ->
+      saves.notSaved { it.promptOrNote(passphrase.prompt(AfterUnlock.Save), PageNote.KeysNeededSave(KeysNeed.Unlock)) }
+    KeysBlocked.Unavailable -> saves.notSaved { it.noted(PageNote.KeysBlockedSave(KeysProblem.KeychainUnavailable)) }
+    KeysBlocked.Unreadable -> saves.notSaved { it.noted(PageNote.KeysBlockedSave(KeysProblem.Unreadable)) }
   }
 
   private suspend fun saved(route: ConnectionRoute, start: SaveInFlight, written: Connection) {
@@ -245,19 +268,35 @@ internal class PageWork(
         commands.saved(written.fields.name)
       }
       is ConnectionRoute.New -> {
-        val edits = session.claim { current ->
-          current.copy(activity = PageActivity.OpeningSaved) to current.unsaved?.editsSinceSaveStarted.orEmpty()
-        }.orEmpty()
-        val created = ConnectionRoute.Saved(written.id, edits)
-        context.events.send(chats.afterCreating(route.afterSave, created, written.fields.name, commands))
+        val opening = context.whole.claim { current ->
+          when {
+            current.isShown -> current.copy(page = current.page.copy(activity = PageActivity.OpeningSaved)) to
+              OpeningCreated.OnThePage(current.page.unsaved?.editsSinceSaveStarted.orEmpty())
+            else -> current.copy(page = PageSession()) to OpeningCreated.NoPageLeft
+          }
+        } ?: return
+        val name = written.fields.name
+        when (opening) {
+          is OpeningCreated.OnThePage -> context.events.send(
+            chats.afterCreating(route.afterSave, ConnectionRoute.Saved(written.id, opening.edits), name, commands),
+          )
+          OpeningCreated.NoPageLeft ->
+            chats.afterCreating(route.afterSave, ConnectionRoute.Saved(written.id), name, commands)
+        }
       }
     }
   }
 
-  private inline fun notSaved(then: () -> Unit) {
-    saves.notSaved()
-    then()
-  }
-
-  private fun note(note: PageNote) = session.update { it.copy(note = note) }
 }
+
+private class RefusedFocus(val field: FormField?)
+
+private fun UnsavedSaves<ConnectionSession, ConnectionForm>.refused(
+  start: SaveInFlight,
+  problems: Set<ConnectionProblem>,
+): FormField? = notSavedReturning { current ->
+  val form = current.page.unsaved?.draft ?: start.form
+  val errors = form.errorsOf(problems)
+  val shown = current.copy(page = current.page.copy(activity = PageActivity.Idle, errors = errors))
+  shown to RefusedFocus(errors.firstIn(form.fieldOrder())?.takeIf { current.isShown })
+}?.field

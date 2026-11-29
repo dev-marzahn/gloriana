@@ -168,6 +168,15 @@ class UnsavedCopyTest {
     assertEquals(Form(name = "Home", model = "later"), saved.draft)
   }
 
+  @Test
+  fun aDiscardDuringASaveThatThenFailsKeepsWhatWasBeingSaved() {
+    val failed = UnsavedCopy.of(stored).edited(SetName("Home")).savingStarted().edited(SetModel("late")).discarded()
+      .notSaved()
+
+    assertEquals(Form(name = "Home"), failed.draft)
+    assertTrue(failed.hasChanges)
+  }
+
   private fun typing(text: String, copy: UnsavedCopy<Form>) =
     text.indices.fold(copy) { typed, end -> typed.edited(SetName(text.take(end + 1))) }
 }

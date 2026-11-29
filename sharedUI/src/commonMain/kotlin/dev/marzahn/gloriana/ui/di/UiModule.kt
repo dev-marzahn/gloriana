@@ -28,6 +28,7 @@ import dev.marzahn.gloriana.ui.connections.ConnectionViewModel
 import dev.marzahn.gloriana.ui.connections.KeysGateViewModel
 import dev.marzahn.gloriana.ui.connections.ModelSettingsRoute
 import dev.marzahn.gloriana.ui.connections.ModelSettingsScreen
+import dev.marzahn.gloriana.ui.connections.ModelSettingsSessions
 import dev.marzahn.gloriana.ui.connections.ModelSettingsViewModel
 import dev.marzahn.gloriana.ui.connections.PassphraseRoute
 import dev.marzahn.gloriana.ui.connections.PassphraseScreen
@@ -60,6 +61,7 @@ val uiModule = module {
   single<QuitRequests>()
   single<ConnectionCommands>()
   single<ConnectionSessions>()
+  single<ModelSettingsSessions>()
   single<RepositoryCardImporter>() bind CardImporter::class
   single<CharacterImports>()
   single<CharacterExports>()

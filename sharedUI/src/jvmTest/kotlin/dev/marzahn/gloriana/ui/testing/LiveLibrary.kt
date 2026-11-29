@@ -367,8 +367,8 @@ class LiveLibrary private constructor(
 
   fun makeReadableAgain(table: String) = onDatabase("ALTER TABLE ${table}_away RENAME TO $table")
 
-  fun refuseChangesTo(table: String) = listOf("INSERT", "UPDATE").forEach { change ->
-    onDatabase("CREATE TRIGGER refuse_$change BEFORE $change ON $table BEGIN SELECT RAISE(ABORT, 'refused'); END")
+  fun refuseChangesTo(table: String, because: String = "refused") = listOf("INSERT", "UPDATE").forEach { change ->
+    onDatabase("CREATE TRIGGER refuse_$change BEFORE $change ON $table BEGIN SELECT RAISE(ABORT, '$because'); END")
   }
 
   fun allowChangesAgain() = listOf("INSERT", "UPDATE").forEach { onDatabase("DROP TRIGGER refuse_$it") }

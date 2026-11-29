@@ -33,6 +33,11 @@ class KeyedSessions<K, S>(
     }
   }
 
+  fun <R> updateReturning(key: K, change: (S) -> Pair<S, R>): R = sessions.updateAndClaim { all ->
+    val (session, returned) = change(all[key] ?: initial(key))
+    all.with(key, session) to returned
+  }
+
   fun whileHeld(key: K, change: (S) -> S) = sessions.update { all ->
     all[key]?.let { all.with(key, change(it)) } ?: all
   }

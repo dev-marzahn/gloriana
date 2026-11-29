@@ -45,6 +45,8 @@ data class HostFailure(val problem: HostProblem, val keys: KeyContext)
 
 enum class KeysProblem { KeychainUnavailable, Unreadable }
 
+enum class KeysNeed { Unlock, Passphrase }
+
 sealed interface PageNote {
   sealed interface BlockedSend : PageNote
 
@@ -53,6 +55,8 @@ sealed interface PageNote {
   data class KeysMissing(val held: HeldSecrets) : BlockedSend
 
   data class KeysBlockedSave(val problem: KeysProblem) : PageNote
+
+  data class KeysNeededSave(val need: KeysNeed) : PageNote
 
   data class NotSaved(val failure: SaveFailure) : PageNote
 }

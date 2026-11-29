@@ -32,11 +32,18 @@ class UnsavedSaves<S, T : Any>(
   private fun savingStarted(current: S, unsaved: UnsavedCopy<T>, started: (S) -> S): S =
     started(withUnsaved(current, unsaved.savingStarted()))
 
-  fun saved(written: T, then: (S) -> S = { it }) = finish(then) { it.saved(written) }
-
-  fun notSaved(then: (S) -> S = { it }) = finish(then) { it.notSaved() }
-
-  private fun finish(then: (S) -> S, change: (UnsavedCopy<T>) -> UnsavedCopy<T>) = cell.update { current ->
-    unsavedIn(current)?.takeIf { it.isSaving }?.let { then(withUnsaved(current, change(it))) } ?: current
+  fun saved(written: T, then: (S) -> S = { it }) {
+    finish({ then(it) to Unit }) { it.saved(written) }
   }
+
+  fun notSaved(then: (S) -> S = { it }) {
+    notSavedReturning { then(it) to Unit }
+  }
+
+  fun <R : Any> notSavedReturning(then: (S) -> Pair<S, R>): R? = finish(then) { it.notSaved() }
+
+  private fun <R : Any> finish(then: (S) -> Pair<S, R>, change: (UnsavedCopy<T>) -> UnsavedCopy<T>): R? =
+    cell.claim { current ->
+      unsavedIn(current)?.takeIf { it.isSaving }?.let { then(withUnsaved(current, change(it))) }
+    }
 }

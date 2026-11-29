@@ -44,4 +44,19 @@ class PresetSessionsTest {
     assertEquals("Speak as the user.", unsaved.draft.wrappers[WrapperPrompt.Impersonation])
     assertNull(left.notSaved)
   }
+
+  @Test
+  fun aDiscardDuringASaveThatThenFailsKeepsWhatWasBeingSaved() {
+    edit("Speak as the user.")
+    val saves = sessions.saves(id)
+    saves.start(ready = { _, _ -> true })
+    edit("Speak as someone else.")
+
+    sessions.discard(id)
+    saves.notSaved()
+
+    val unsaved = assertNotNull(sessions.current(id).unsaved)
+    assertEquals("Speak as the user.", unsaved.draft.wrappers[WrapperPrompt.Impersonation])
+    assertTrue(unsaved.hasChanges)
+  }
 }
