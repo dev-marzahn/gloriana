@@ -26,7 +26,7 @@ class WrapperPromptsTest {
   fun aWrapperSetBackToItsShippedTextIsNoLongerAChange() {
     val changed = WrapperPrompts.Defaults.with(WrapperPrompt.NewChat, "[Begin]")
 
-    assertEquals(WrapperPrompts.Defaults,changed.with(WrapperPrompt.NewChat, "[The story starts here.]"))
+    assertEquals(WrapperPrompts.Defaults, changed.with(WrapperPrompt.NewChat, "[The story starts here.]"))
   }
 
   private companion object {
