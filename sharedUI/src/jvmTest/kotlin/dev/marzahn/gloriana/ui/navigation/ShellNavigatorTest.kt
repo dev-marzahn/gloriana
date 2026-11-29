@@ -24,10 +24,12 @@ class ShellNavigatorTest {
     )
 
   @Test
-  fun opensAtTheStartDestinationsRoot() {
-    val navigator = navigator()
-    assertEquals(Destination.Start, navigator.current)
-    assertEquals(listOf(Destination.Start.root), navigator.stack(Destination.Start))
+  fun opensAtTheStartDestinationsRootWithTheOthersAtTheirRoots() {
+    for (start in Destination.entries) {
+      val navigator = navigator(start)
+      assertEquals(start, navigator.current)
+      Destination.entries.forEach { assertEquals(listOf(it.root), navigator.stack(it)) }
+    }
   }
 
   @Test

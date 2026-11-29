@@ -33,7 +33,7 @@ class ChatGoneTapTest {
     lateinit var navigator: ShellNavigator
     setContent {
       library.Show {
-        navigator = rememberShellNavigator()
+        navigator = rememberShellNavigator(Destination.Library)
         val taps: NoticeTaps = koinInject()
         Box(Modifier.size(width, 800.dp)) {
           GlorianaApp(koinEntryProvider(), navigator = navigator, messages = koinInject())

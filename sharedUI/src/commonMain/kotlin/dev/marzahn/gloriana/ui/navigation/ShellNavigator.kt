@@ -124,9 +124,9 @@ private fun MutableList<NavKey>.popToRoot() {
 val LocalShellNavigator = staticCompositionLocalOf<ShellNavigator> { error("No Shell above this screen") }
 
 @Composable
-internal fun rememberShellNavigator(): ShellNavigator {
+internal fun rememberShellNavigator(start: Destination): ShellNavigator {
   val stacks = Destination.entries.associateWith { rememberNavBackStack(backStackConfiguration, it.root) }
-  val current = rememberSaveable { mutableStateOf(Destination.Start) }
+  val current = rememberSaveable { mutableStateOf(start) }
   val libraryKind = rememberSaveable { mutableStateOf(LibraryKind.Characters) }
   return remember(stacks, current, libraryKind) { ShellNavigator(stacks, current, libraryKind) }
 }

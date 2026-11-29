@@ -75,7 +75,7 @@ class SetupScreenTest {
       library.Show {
         val dispatcher = LocalNavigationEventDispatcherOwner.current!!.navigationEventDispatcher
         remember { dispatcher.addInput(harness.back) }
-        harness.navigator = rememberShellNavigator()
+        harness.navigator = rememberShellNavigator(Destination.Library)
         val gate by koinInject<FirstSetup>().gate.collectAsStateWithLifecycle()
         Box(Modifier.size(400.dp, 700.dp)) {
           GlorianaApp(koinEntryProvider(), navigator = harness.navigator, setupGate = gate)

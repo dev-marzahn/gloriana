@@ -10,6 +10,10 @@ import dev.marzahn.gloriana.logic.connection.api.ModelApi
 import dev.marzahn.gloriana.stubhost.PLAIN_REPLY
 import dev.marzahn.gloriana.logic.debug.FaultPoint
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.flow.dropWhile
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.runBlocking
@@ -46,8 +50,10 @@ class ReplyWriterTest {
 
   private fun List<ChatMessage>.shown() = map { it.role to it.shown.text }
 
-  private suspend fun arrivedSome(chatId: Uuid) = withTimeout(10.seconds) {
-    writer.replies.first { (it[chatId] as? LiveReply.Writing)?.text?.text?.isNotEmpty() == true }
+  private suspend fun savedDraft() = withTimeout(10.seconds) {
+    var found = drafts().singleOrNull()
+    while (found == null || found.text.isEmpty()) found = drafts().singleOrNull()
+    found
   }
 
   @Test
@@ -83,26 +89,25 @@ class ReplyWriterTest {
 
   @Test
   fun theDraftRowFollowsTheReplyWhileItStreams() = runBlocking {
-    val chat = harness.chat("slow-150")
+    val chat = harness.chat()
+    harness.gate.close(textsLetThrough = 1)
 
     val messageId = harness.sent(chat.id)
 
-    val draft = withTimeout(10.seconds) {
-      var found = drafts().singleOrNull()
-      while (found == null || found.text.isEmpty()) found = drafts().singleOrNull()
-      found
-    }
+    val draft = savedDraft()
     assertEquals(messageId, draft.messageId)
     assertTrue(PLAIN_REPLY.startsWith(draft.text))
     assertEquals(listOf(MessageRole.Character, MessageRole.User), messages(chat.id).map { it.role })
+    harness.gate.open()
     harness.settled(chat.id)
   }
 
   @Test
   fun stopKeepsWhatArrivedAsAnUnfinishedSwipe() = runBlocking {
-    val chat = harness.chat("slow-150")
+    val chat = harness.chat()
+    harness.gate.close(textsLetThrough = 1)
     val messageId = harness.sent(chat.id)
-    arrivedSome(chat.id)
+    harness.arrivedSome(chat.id)
 
     writer.stop(chat.id)
 
@@ -115,7 +120,8 @@ class ReplyWriterTest {
 
   @Test
   fun stopBeforeAnythingArrivedLeavesNoReplyButKeepsTheSentMessage() = runBlocking {
-    val chat = harness.chat("delay-3000")
+    val chat = harness.chat()
+    harness.gate.close()
     harness.sent(chat.id)
 
     writer.stop(chat.id)
@@ -130,7 +136,7 @@ class ReplyWriterTest {
 
   @Test
   fun aRetryAddsASwipeToTheLastReplyAndAStoppedRetryKeepsThePreviousOne() = runBlocking {
-    val chat = harness.chat("slow-20")
+    val chat = harness.chat()
     val replyId = harness.sent(chat.id)
     harness.settled(chat.id)
 
@@ -138,6 +144,7 @@ class ReplyWriterTest {
     harness.settled(chat.id)
     assertEquals(Swipe(1, PLAIN_REPLY, "", SwipeState.Complete), messages(chat.id).last().shown)
 
+    harness.gate.close()
     writer.retry(chat.id)
     writer.stop(chat.id)
     harness.settled(chat.id)
@@ -193,9 +200,10 @@ class ReplyWriterTest {
 
   @Test
   fun aChatDeletedElsewhereWhileItsReplyIsWrittenEndsTheReply() = runBlocking {
-    val chat = harness.chat("slow-150")
+    val chat = harness.chat()
+    harness.gate.close(textsLetThrough = 1)
     harness.sent(chat.id)
-    arrivedSome(chat.id)
+    harness.arrivedSome(chat.id)
 
     assertEquals(ChatDeleteResult.Deleted, harness.library.repository.delete(chat.id))
 
@@ -254,22 +262,43 @@ class ReplyWriterTest {
 
   @Test
   fun oneReplyAtATimeAndTheChatCannotBeDeletedWhileItIsWritten() = runBlocking {
-    val chat = harness.chat("slow-100")
+    val chat = harness.chat()
+    harness.gate.close()
     harness.sent(chat.id)
 
     assertEquals(ReplyStartResult.ReplyRunning, writer.send(chat.id, "Again"))
     assertEquals(ReplyStartResult.ReplyRunning, writer.retry(chat.id))
     assertEquals(ReplyDeleteResult.ReplyRunning, writer.delete(chat.id))
 
-    harness.settled(chat.id)
+    harness.gate.open()
+    assertNull(harness.settled(chat.id))
     assertEquals(ReplyDeleteResult.Done(ChatDeleteResult.Deleted), writer.delete(chat.id))
   }
 
   @Test
+  fun theChatIsFreeTheMomentItsReplyNoLongerShowsAsWritten() = runBlocking {
+    val chat = harness.chat()
+    harness.gate.close()
+    harness.sent(chat.id)
+
+    val deletedTheMomentItEnded = async(Dispatchers.Unconfined, CoroutineStart.UNDISPATCHED) {
+      writer.replies
+        .dropWhile { it[chat.id] !is LiveReply.Writing }
+        .first { it[chat.id] !is LiveReply.Writing }
+      writer.delete(chat.id)
+    }
+    harness.gate.open()
+
+    val deleted = withTimeout(10.seconds) { deletedTheMomentItEnded.await() }
+    assertEquals(ReplyDeleteResult.Done(ChatDeleteResult.Deleted), deleted)
+  }
+
+  @Test
   fun aReplyCutOffByTheBackgroundTimeIsKeptUnfinished() = runBlocking {
-    val chat = harness.chat("slow-150")
+    val chat = harness.chat()
+    harness.gate.close(textsLetThrough = 1)
     val messageId = harness.sent(chat.id)
-    arrivedSome(chat.id)
+    harness.arrivedSome(chat.id)
 
     checkNotNull(harness.keepAlive.losses).backgroundTimeRanOut()
 
@@ -300,9 +329,12 @@ class ReplyWriterTest {
 
   @Test
   fun aReplyKilledBeforeItsSwipeIsWrittenComesBackUnfinishedFromItsLastDraft() = runBlocking {
-    val chat = harness.chat("slow-150")
+    val chat = harness.chat()
     harness.library.faults.failing = ChatWritePoint.DraftSwipeWritten
+    harness.gate.close(textsLetThrough = 1)
     val messageId = harness.sent(chat.id)
+    savedDraft()
+    harness.gate.open()
 
     assertEquals(LiveReply.Failed(messageId, ReplyFailure.NotSaved), harness.settled(chat.id))
     assertEquals(listOf("A reply could not be saved"), harness.problems)
@@ -319,9 +351,12 @@ class ReplyWriterTest {
 
   @Test
   fun aRetryAfterAReplyThatWasNotSavedKeepsItsDraftFirst() = runBlocking {
-    val chat = harness.chat("slow-150")
+    val chat = harness.chat()
     harness.library.faults.failing = ChatWritePoint.DraftSwipeWritten
+    harness.gate.close(textsLetThrough = 1)
     val messageId = harness.sent(chat.id)
+    savedDraft()
+    harness.gate.open()
     harness.settled(chat.id)
     harness.library.faults.failing = null
 

@@ -16,6 +16,8 @@ import dev.marzahn.gloriana.ui.resources.start_chat_character_deleted
 import dev.marzahn.gloriana.ui.testing.LiveLibrary
 import dev.marzahn.gloriana.ui.testing.importedCharacter
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
@@ -54,6 +56,9 @@ class StartChatViewModelTest {
     sheet.ready()
     return sheet
   }
+
+  private fun CoroutineScope.nextOutcome(sheet: StartChatViewModel): Deferred<StartOutcome> =
+    async(start = CoroutineStart.UNDISPATCHED) { withTimeout(WAIT_MILLIS) { sheet.outcome.first() } }
 
   private suspend fun StartChatViewModel.ready(
     until: (StartChatState.Ready) -> Boolean = { true },
@@ -97,7 +102,7 @@ class StartChatViewModelTest {
     runBlocking {
       val id = library.importedCharacter("Ada", alternateGreetings = listOf("Back again?"))
       val sheet = openedSheet(library, id)
-      val outcome = async { withTimeout(WAIT_MILLIS) { sheet.outcome.first() } }
+      val outcome = nextOutcome(sheet)
       sheet.pickGreeting(Greeting.Alternate(0))
       sheet.ready { it.picks.greeting == Greeting.Alternate(0) }
       sheet.start()
@@ -117,7 +122,7 @@ class StartChatViewModelTest {
     runBlocking {
       val id = library.importedCharacter("Ada", alternateGreetings = listOf("Back again?"))
       val sheet = openedSheet(library, id)
-      val outcome = async { withTimeout(WAIT_MILLIS) { sheet.outcome.first() } }
+      val outcome = nextOutcome(sheet)
 
       sheet.pickGreeting(Greeting.Alternate(0))
       sheet.ready { it.picks.greeting == Greeting.Alternate(0) }
@@ -179,7 +184,7 @@ class StartChatViewModelTest {
     runBlocking {
       val id = library.importedCharacter("Ada")
       val sheet = openedSheet(library, id)
-      val outcome = async { withTimeout(WAIT_MILLIS) { sheet.outcome.first() } }
+      val outcome = nextOutcome(sheet)
       val message = async { withTimeout(WAIT_MILLIS) { library.koin.get<AppMessages>().messages.first() } }
 
       library.koin.get<CharacterRepository>().delete(id, ChatsOfDeletedCharacter.Keep)

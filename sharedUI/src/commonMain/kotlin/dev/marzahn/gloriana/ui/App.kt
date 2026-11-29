@@ -1,10 +1,16 @@
 package dev.marzahn.gloriana.ui
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
@@ -12,11 +18,13 @@ import androidx.navigation3.runtime.NavEntry
 import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.rememberDecoratedNavEntries
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
+import dev.marzahn.gloriana.logic.settings.StartTabs
 import dev.marzahn.gloriana.ui.connections.KeysGateBeforeShell
 import dev.marzahn.gloriana.ui.messages.AppMessages
 import dev.marzahn.gloriana.ui.navigation.Destination
 import dev.marzahn.gloriana.ui.navigation.QuitQuestion
 import dev.marzahn.gloriana.ui.navigation.QuitRequests
+import dev.marzahn.gloriana.ui.navigation.RecordShownTabs
 import dev.marzahn.gloriana.ui.navigation.Shell
 import dev.marzahn.gloriana.ui.navigation.ShellNavigator
 import dev.marzahn.gloriana.ui.navigation.platformHasSystemBack
@@ -30,17 +38,45 @@ import org.koin.compose.koinInject
 import org.koin.compose.navigation3.koinEntryProvider
 import org.koin.core.annotation.KoinExperimentalAPI
 
-@OptIn(KoinExperimentalAPI::class)
 @Composable
 fun App(modifier: Modifier = Modifier) {
-  val navigator = rememberShellNavigator()
+  val startTabs: StartTabs = koinInject()
+  var start by rememberSaveable { mutableStateOf<Destination?>(null) }
+  LaunchedEffect(startTabs) {
+    if (start == null) start = Destination.of(startTabs.opening())
+  }
+  when (val opening = start) {
+    null -> CanvasWhileOpening(modifier)
+    else -> OpenedApp(opening, startTabs, modifier)
+  }
+}
+
+@Composable
+private fun CanvasWhileOpening(modifier: Modifier = Modifier) {
+  ThemedForItsWidth(modifier.fillMaxSize()) {
+    Box(Modifier.fillMaxSize().background(GlorianaTheme.colors.canvas))
+  }
+}
+
+@Composable
+private fun ThemedForItsWidth(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+  BoxWithConstraints(modifier) {
+    GlorianaTheme(WidthClass.of(maxWidth), content = content)
+  }
+}
+
+@OptIn(KoinExperimentalAPI::class)
+@Composable
+private fun OpenedApp(start: Destination, startTabs: StartTabs, modifier: Modifier = Modifier) {
+  val navigator = rememberShellNavigator(start)
   val noticeTaps: NoticeTaps = koinInject()
   val firstSetup: FirstSetup = koinInject()
   val setupGate by firstSetup.gate.collectAsStateWithLifecycle()
+  if (setupGate == SetupGate.Ended) RecordShownTabs(navigator, startTabs::recordShown)
   GlorianaApp(
     koinEntryProvider(),
+    navigator,
     modifier,
-    navigator = navigator,
     messages = koinInject(),
     quitRequests = koinInject(),
     setupGate = setupGate,
@@ -59,8 +95,8 @@ fun App(modifier: Modifier = Modifier) {
 @Composable
 internal fun GlorianaApp(
   entryProvider: (NavKey) -> NavEntry<NavKey>,
+  navigator: ShellNavigator,
   modifier: Modifier = Modifier,
-  navigator: ShellNavigator = rememberShellNavigator(),
   hasSystemBack: Boolean = platformHasSystemBack,
   messages: AppMessages = remember { AppMessages() },
   quitRequests: QuitRequests = remember { QuitRequests() },
@@ -74,10 +110,8 @@ internal fun GlorianaApp(
   val entries = Destination.entries.associateWith { destination ->
     rememberDecoratedNavEntries(navigator.stack(destination), decorators, entryProvider)
   }
-  BoxWithConstraints(modifier) {
-    GlorianaTheme(WidthClass.of(maxWidth)) {
-      QuitQuestion(navigator, quitRequests)
-      beforeShell { Shell(navigator, entries, hasSystemBack, messages, setupGate) }
-    }
+  ThemedForItsWidth(modifier) {
+    QuitQuestion(navigator, quitRequests)
+    beforeShell { Shell(navigator, entries, hasSystemBack, messages, setupGate) }
   }
 }

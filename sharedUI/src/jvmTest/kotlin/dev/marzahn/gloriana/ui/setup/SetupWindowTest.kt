@@ -41,7 +41,7 @@ class SetupWindowTest {
       var shown: ShellNavigator? = null
       val app: @Composable () -> Unit = {
         library.Show {
-          val navigator = rememberShellNavigator().also { shown = it }
+          val navigator = rememberShellNavigator(Destination.Library).also { shown = it }
           val gate by koinInject<FirstSetup>().gate.collectAsStateWithLifecycle()
           GlorianaApp(koinEntryProvider(), navigator = navigator, setupGate = gate)
         }

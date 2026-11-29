@@ -205,4 +205,21 @@
     <string name="reorder_not_moved_storage_detail">Free some space, then move it again.</string>
     <string name="slider_not_sent">Not sent</string>
     <string name="slider_out_of_range">%1$s, out of range</string>
+    <string name="settings_group_opening">Opening the app</string>
+    <string name="start_tab">Start tab</string>
+    <string name="start_tab_row">Where Gloriana opens when you launch it</string>
+    <string name="start_tab_row_description">Start tab, %1$s</string>
+    <string name="start_tab_row_click">Change</string>
+    <string name="start_tab_last_used">Last tab used</string>
+    <string name="start_tab_choice_text">Where Gloriana opens when you launch it. A change applies from the next launch.</string>
+    <string name="start_tab_last_used_line">Opens where you were last</string>
+    <string name="start_tab_fixed_line">Always opens here</string>
+    <string name="start_tab_not_changed">The start tab wasn't changed.</string>
+    <string name="start_tab_not_changed_detail">Pick it again.</string>
+    <string name="start_tab_not_changed_storage">The start tab wasn't changed: there isn't enough storage.</string>
+    <string name="start_tab_not_changed_storage_detail">Free some space, then pick it again.</string>
+    <string name="snack_start_tab_last_used">Gloriana opens on the last tab used from the next launch.</string>
+    <string name="snack_start_tab_chats">Gloriana opens on Chats from the next launch.</string>
+    <string name="snack_start_tab_library">Gloriana opens on Library from the next launch.</string>
+    <string name="snack_start_tab_settings">Gloriana opens on Settings from the next launch.</string>
 </resources>

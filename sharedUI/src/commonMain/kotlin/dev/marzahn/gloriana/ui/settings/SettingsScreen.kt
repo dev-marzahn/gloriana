@@ -290,6 +290,11 @@ private fun LazyItemScope.Item(scope: ListScope, item: SettingsItem) = with(scop
     SettingsItem.LoadImages -> LoadImagesRow(state.loadsImages, density) {
       actions.onIntent(SettingsIntent.LoadImages(it))
     }
+    SettingsItem.StartTabRow -> StartTabRow(
+      state.startTab,
+      density,
+      onOpen = { actions.onIntent(SettingsIntent.StartTabSheet(StartTabIntent.Open)) },
+    )
   }
 }
 
