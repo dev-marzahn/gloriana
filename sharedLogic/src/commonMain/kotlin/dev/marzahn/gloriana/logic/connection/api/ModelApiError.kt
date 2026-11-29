@@ -17,6 +17,8 @@ sealed interface ModelApiError {
 
   data object PlainHttpToPublicHost : ModelApiError
 
+  data object LocalNetworkDenied : ModelApiError
+
   data object BadAddress : ModelApiError
 
   data object BadHeader : ModelApiError

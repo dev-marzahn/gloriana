@@ -29,6 +29,7 @@ private fun List<RunningTask>.summed(): BackgroundNotice = BackgroundNotice.of(m
 class TaskRunner(private val scope: ApplicationScope, private val keepAlive: KeepAlive) {
   private val running = MutableStateFlow<List<RunningTask>>(emptyList())
   private val mutableProcessHold = MutableStateFlow(ProcessHold.Released)
+  private val mutableAnyTaskStarted = MutableStateFlow(false)
   private val bookkeeping = Mutex()
   private var holdGeneration = 0
 
@@ -38,6 +39,8 @@ class TaskRunner(private val scope: ApplicationScope, private val keepAlive: Kee
   }
 
   val processHold: StateFlow<ProcessHold> = mutableProcessHold.asStateFlow()
+
+  val anyTaskStarted: StateFlow<Boolean> = mutableAnyTaskStarted.asStateFlow()
 
   fun launch(notice: StateFlow<TaskNotice>, onBackgroundTimeOut: suspend () -> Unit, work: suspend () -> Unit): Job =
     scope.launch {
@@ -58,6 +61,7 @@ class TaskRunner(private val scope: ApplicationScope, private val keepAlive: Kee
   private suspend fun register(task: RunningTask) = bookkeeping.withLock {
     val first = running.value.isEmpty()
     running.value += task
+    mutableAnyTaskStarted.value = true
     if (first) {
       holdGeneration++
       mutableProcessHold.value = ProcessHold.Held

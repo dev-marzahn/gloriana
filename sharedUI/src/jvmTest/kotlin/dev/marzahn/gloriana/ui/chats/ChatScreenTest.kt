@@ -4,9 +4,14 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.getBoundsInRoot
+import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -14,6 +19,7 @@ import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import dev.marzahn.gloriana.logic.chat.Chat
+import dev.marzahn.gloriana.logic.generation.ReplyFailure
 import dev.marzahn.gloriana.logic.generation.UnfinishedWhy
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.character_deleted_box
@@ -22,12 +28,15 @@ import dev.marzahn.gloriana.ui.resources.composer_stop
 import dev.marzahn.gloriana.ui.resources.no_connection_box
 import dev.marzahn.gloriana.ui.resources.retry
 import dev.marzahn.gloriana.ui.resources.unfinished_stopped
+import dev.marzahn.gloriana.ui.testing.assertReadsWholeQuote
+import dev.marzahn.gloriana.ui.testing.quotingErrors
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import dev.marzahn.gloriana.ui.theme.WidthClass
 import kotlinx.coroutines.runBlocking
 import org.jetbrains.compose.resources.getString
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 import kotlin.uuid.Uuid
 
 @OptIn(ExperimentalTestApi::class)
@@ -119,6 +128,17 @@ class ChatScreenTest {
   }
 
   @Test
+  fun `every error quoting the host's reply exposes the whole quote, masked key included, to screen readers`() =
+    quotingErrors.forEach { error ->
+      runComposeUiTest {
+        val failure = ReplyFailure.Host(error)
+        show(page(listOf(ShownMessage(Uuid.random(), false, "", MessageLook.Failed(failure)))))
+
+        assertReadsWholeQuote()
+      }
+    }
+
+  @Test
   fun `a chat with no Connection says nothing is sent yet`() = runComposeUiTest {
     show(page(connection = null))
     onNodeWithText(text(Res.string.no_connection_box)).assertExists()
@@ -129,5 +149,27 @@ class ChatScreenTest {
     show(page(speaker = ChatSpeaker.Deleted))
     onNodeWithText(text(Res.string.character_deleted_box)).assertExists()
     onNodeWithContentDescription(text(Res.string.composer_send)).assertDoesNotExist()
+  }
+
+  @Test
+  fun `a reply that ends in an error scrolls until its Retry is fully in view`() = runComposeUiTest {
+    val earlier = List(12) { ShownMessage(Uuid.random(), it % 2 == 0, "Line $it. ".repeat(12), MessageLook.Complete) }
+    val reply = Uuid.random()
+    val writing = ShownMessage(reply, byUser = false, text = "Once upon", look = MessageLook.Writing)
+    var ui by mutableStateOf(ChatUi(ChatPageState.Shown(page(earlier + writing, writing = true)), null, null))
+    setContent {
+      Box(Modifier.size(phone, 800.dp)) {
+        GlorianaTheme(WidthClass.of(phone)) { Content(ui, TextFieldState(), Recorded()) }
+      }
+    }
+    waitForIdle()
+
+    val failed = writing.copy(look = MessageLook.Failed(failure = null))
+    ui = ChatUi(ChatPageState.Shown(page(earlier + failed)), null, null)
+    waitForIdle()
+
+    val list = onNode(hasScrollToIndexAction()).getBoundsInRoot()
+    val retry = onNodeWithText(text(Res.string.retry)).getBoundsInRoot()
+    assertTrue(retry.top >= list.top && retry.bottom <= list.bottom, "Retry at $retry, messages at $list")
   }
 }

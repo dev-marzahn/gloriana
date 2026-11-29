@@ -6,11 +6,17 @@ import androidx.lifecycle.SavedStateHandle
 import dev.marzahn.gloriana.logic.chat.ChatDeleteResult
 import dev.marzahn.gloriana.logic.chat.ChatMessage
 import dev.marzahn.gloriana.logic.chat.ChatRepository
+import dev.marzahn.gloriana.logic.chat.ChatSettingChange
 import dev.marzahn.gloriana.logic.chat.MessageRole
 import dev.marzahn.gloriana.logic.generation.LiveReply
 import dev.marzahn.gloriana.logic.generation.ReplyStartResult
 import dev.marzahn.gloriana.logic.generation.ReplyWriter
+import dev.marzahn.gloriana.logic.storage.UuidV7IdFactory
+import dev.marzahn.gloriana.ui.connections.AfterSave
+import dev.marzahn.gloriana.ui.connections.ConnectionRoute
+import dev.marzahn.gloriana.ui.connections.NewConnectionStart
 import dev.marzahn.gloriana.ui.messages.AppMessages
+import dev.marzahn.gloriana.ui.navigation.Opening
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.chat_gone
 import dev.marzahn.gloriana.ui.testing.LiveLibrary
@@ -113,6 +119,77 @@ class ChatViewModelTest {
       coroutineContext.cancelChildren()
     }
   }
+
+  @Test
+  fun retryWithNoConnectionRunsOnceAConnectionCreatedForTheChatIsSavedToItWithNoPageShown() = LiveLibrary.use {
+    library ->
+    runBlocking {
+      val id = library.failedReplyWithNoConnection()
+      val created = library.created("Made", baseUrl = UNREACHABLE).id
+      val chat = library.koin.get<ChatViewModel> { parametersOf(SavedStateHandle()) }
+      val shown = launch(Dispatchers.Main) { chat.ui.collect {} }
+      chat.showOnMain(id)
+      chat.awaitUi { it.state.page != null }
+
+      chat.act(ChatIntent.Retry)
+      chat.awaitUi { it.ask != null }
+      chat.act(ChatIntent.CreateConnection(id.newConnectionForm()))
+      shown.cancel()
+      library.koin.get<ChatRepository>().change(id, ChatSettingChange.Connection(created))
+
+      val retried = withTimeout(WAIT_MILLIS) {
+        library.koin.get<ChatRepository>().messages(id).first { it.last().shown.index == 1 }
+      }
+      assertEquals(listOf("Hi"), retried.filter { it.role == MessageRole.User }.map { it.shown.text })
+      coroutineContext.cancelChildren()
+    }
+  }
+
+  @Test
+  fun aSendWaitingForACreatedConnectionIsDroppedWhenAConnectionIsPickedInstead() = LiveLibrary.use { library ->
+    runBlocking {
+      val id = library.startedChat(connected = false)
+      val picked = library.connections().single().id
+      val chat = shownChat(library, id)
+      library.typed(id, "Hi")
+
+      chat.act(ChatIntent.Send)
+      chat.awaitUi { it.ask != null }
+      chat.act(ChatIntent.CreateConnection(id.newConnectionForm()))
+      chat.act(ChatIntent.Change(PickerKind.Connection, picked))
+      chat.awaitUi { it.state.page?.chat?.connectionId == picked }
+
+      assertEquals(listOf(MessageRole.Character), library.messages(id).map { it.role })
+      assertEquals("Hi", library.koin.get<ChatDrafts>().current(id))
+      coroutineContext.cancelChildren()
+    }
+  }
+
+  @Test
+  fun aSendWaitingForACreatedConnectionIsDroppedWhenItsFormIsLeftUnsaved() = LiveLibrary.use { library ->
+    runBlocking {
+      val id = library.startedChat(connected = false)
+      val later = library.connections().single().id
+      val chat = shownChat(library, id)
+      library.typed(id, "Hi")
+      chat.act(ChatIntent.Send)
+      chat.awaitUi { it.ask != null }
+      val form = id.newConnectionForm()
+      chat.act(ChatIntent.CreateConnection(form))
+
+      chat.act(ChatIntent.ConnectionFormClosed(form))
+      withTimeout(WAIT_MILLIS) { chat.awaitedConnectionForm.first { it == null } }
+      library.koin.get<ChatRepository>().change(id, ChatSettingChange.Connection(later))
+      chat.awaitUi { it.state.page?.chat?.connectionId == later }
+
+      assertEquals(listOf(MessageRole.Character), library.messages(id).map { it.role })
+      assertEquals("Hi", library.koin.get<ChatDrafts>().current(id))
+      coroutineContext.cancelChildren()
+    }
+  }
+
+  private fun Uuid.newConnectionForm() =
+    ConnectionRoute.New(NewConnectionStart.FromNothing, Opening.fresh(UuidV7IdFactory), AfterSave.UseInChat(this))
 
   @Test
   fun aDismissedConnectionPickerLeavesNothingToSendWhenAConnectionIsPickedLater() = LiveLibrary.use { library ->

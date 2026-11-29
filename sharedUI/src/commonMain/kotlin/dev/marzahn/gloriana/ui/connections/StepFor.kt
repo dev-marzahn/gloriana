@@ -4,6 +4,7 @@ import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.field_step_bad_address
 import dev.marzahn.gloriana.ui.resources.field_step_headers
 import dev.marzahn.gloriana.ui.resources.field_step_host_error
+import dev.marzahn.gloriana.ui.resources.field_step_local_network
 import dev.marzahn.gloriana.ui.resources.field_step_no_key
 import dev.marzahn.gloriana.ui.resources.field_step_plain_http
 import dev.marzahn.gloriana.ui.resources.field_step_rate_limited
@@ -16,6 +17,7 @@ import dev.marzahn.gloriana.ui.resources.field_step_unreachable
 import dev.marzahn.gloriana.ui.resources.list_step_bad_address
 import dev.marzahn.gloriana.ui.resources.list_step_headers
 import dev.marzahn.gloriana.ui.resources.list_step_host_error
+import dev.marzahn.gloriana.ui.resources.list_step_local_network
 import dev.marzahn.gloriana.ui.resources.list_step_no_key
 import dev.marzahn.gloriana.ui.resources.list_step_plain_http
 import dev.marzahn.gloriana.ui.resources.list_step_rate_limited
@@ -28,6 +30,7 @@ import dev.marzahn.gloriana.ui.resources.list_step_unreachable
 import dev.marzahn.gloriana.ui.resources.step_bad_address
 import dev.marzahn.gloriana.ui.resources.step_headers
 import dev.marzahn.gloriana.ui.resources.step_host_error
+import dev.marzahn.gloriana.ui.resources.step_local_network
 import dev.marzahn.gloriana.ui.resources.step_no_key
 import dev.marzahn.gloriana.ui.resources.step_plain_http
 import dev.marzahn.gloriana.ui.resources.step_rate_limited
@@ -64,6 +67,8 @@ private val hostErrorSteps =
   Steps(Res.string.step_host_error, Res.string.list_step_host_error, Res.string.field_step_host_error)
 private val plainHttpSteps =
   Steps(Res.string.step_plain_http, Res.string.list_step_plain_http, Res.string.field_step_plain_http)
+private val localNetworkSteps =
+  Steps(Res.string.step_local_network, Res.string.list_step_local_network, Res.string.field_step_local_network)
 private val badAddressSteps =
   Steps(Res.string.step_bad_address, Res.string.list_step_bad_address, Res.string.field_step_bad_address)
 private val streamSteps = Steps(Res.string.step_stream, Res.string.list_step_stream, Res.string.field_step_stream)
@@ -86,6 +91,7 @@ private fun HostFailure.steps(): Steps = when (problem) {
   is HostProblem.RateLimited -> rateLimitedSteps
   is HostProblem.HostError -> hostErrorSteps
   HostProblem.PlainHttpToPublicHost -> plainHttpSteps
+  HostProblem.LocalNetworkDenied -> localNetworkSteps
   HostProblem.BadAddress -> badAddressSteps
   HostProblem.BadHeader -> headersSteps
   HostProblem.StreamNotBoolean -> streamSteps

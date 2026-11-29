@@ -212,6 +212,7 @@
     <string name="reason_host_error">the host answered with an error (%1$s)</string>
     <string name="reason_host_error_unknown">the host answered with an error</string>
     <string name="reason_plain_http">plain http goes only to your own network</string>
+    <string name="reason_local_network">Gloriana isn't allowed to reach your local network</string>
     <string name="reason_bad_address">the address can't be used as written</string>
     <string name="reason_bad_header">a custom header can't be sent</string>
     <string name="reason_stream_not_boolean">%1$s in the custom body isn't true or false</string>
@@ -224,6 +225,7 @@
     <string name="step_rate_limited">Try again in a while.</string>
     <string name="step_host_error">Check the model and the custom body, then test again.</string>
     <string name="step_plain_http">Use https, then test again.</string>
+    <string name="step_local_network">Allow local network access when asked or in Gloriana's app settings, then test again.</string>
     <string name="step_bad_address">Check the base URL, then test again.</string>
     <string name="step_stream">Set it to true or false, or take it out, then test again.</string>
     <string name="reason_unexpected">Gloriana ran into a problem of its own</string>
@@ -348,6 +350,7 @@
     <string name="list_step_rate_limited">Try again in a while, or close this and type the model.</string>
     <string name="list_step_host_error">Check the custom body, or close this and type the model.</string>
     <string name="list_step_plain_http">Use https, or close this and type the model.</string>
+    <string name="list_step_local_network">Allow local network access in Gloriana's app settings, or close this and type the model.</string>
     <string name="list_step_bad_address">Check the base URL, or close this and type the model.</string>
     <string name="list_step_stream">Set stream to true or false or take it out, or close this and type the model.</string>
     <string name="list_step_unexpected">Retry, or close this and type the model.</string>
@@ -360,6 +363,7 @@
     <string name="field_step_rate_limited">Try again in a while, or type the model.</string>
     <string name="field_step_host_error">Check the custom body, or type the model.</string>
     <string name="field_step_plain_http">Use https, or type the model.</string>
+    <string name="field_step_local_network">Allow local network access in Gloriana's app settings, or type the model.</string>
     <string name="field_step_bad_address">Check the base URL, or type the model.</string>
     <string name="field_step_stream">Set stream to true or false or take it out, or type the model.</string>
     <string name="field_step_unexpected">Try again, or type the model.</string>

@@ -21,14 +21,17 @@ import androidx.navigationevent.NavigationEventInfo
 import androidx.navigationevent.compose.NavigationBackHandler
 import androidx.navigationevent.compose.rememberNavigationEventState
 import dev.marzahn.gloriana.logic.storage.IdFactory
+import dev.marzahn.gloriana.ui.components.BackButtonShown
 import dev.marzahn.gloriana.ui.components.ErrorNote
+import dev.marzahn.gloriana.ui.components.PageBack
+import dev.marzahn.gloriana.ui.components.PageExit
 import dev.marzahn.gloriana.ui.connections.ConnectionRoute
 import dev.marzahn.gloriana.ui.connections.NewConnectionStart
 import dev.marzahn.gloriana.ui.files.rememberFilePicker
 import dev.marzahn.gloriana.ui.library.AlreadyInLibrarySheet
 import dev.marzahn.gloriana.ui.library.CardFiles
 import dev.marzahn.gloriana.ui.navigation.Destination
-import dev.marzahn.gloriana.ui.navigation.LocalBackLabel
+import dev.marzahn.gloriana.ui.navigation.LocalPageBack
 import dev.marzahn.gloriana.ui.navigation.LocalShellNavigator
 import dev.marzahn.gloriana.ui.navigation.Opening
 import dev.marzahn.gloriana.ui.navigation.ShellNavigator
@@ -38,12 +41,27 @@ import dev.marzahn.gloriana.ui.navigation.replaceTop
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.back_to_setup
 import dev.marzahn.gloriana.ui.resources.setup_not_loaded
+import dev.marzahn.gloriana.ui.resources.setup_skip_setup
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
 
 private data object SetupKey : NavKey
+
+private fun backToSetup(skipSetup: () -> Unit): @Composable (onBack: () -> Unit) -> PageBack = { onBack ->
+  PageBack(
+    stringResource(Res.string.back_to_setup),
+    onBack,
+    BackButtonShown.OnEveryWidth,
+    PageExit.To(stringResource(Res.string.setup_skip_setup), skipSetup),
+  )
+}
+
+private fun SetupViewModel.skip(navigator: ShellNavigator) {
+  navigator.select(Destination.Chats)
+  end()
+}
 
 @Composable
 internal fun FirstSetupScreen(settingsPages: List<NavEntry<NavKey>>, modifier: Modifier = Modifier) {
@@ -67,7 +85,8 @@ private fun SetupPages(settingsPages: List<NavEntry<NavKey>>, modifier: Modifier
   )
   val push = rememberPushTransitions()
   val setupEntry = NavEntry<NavKey>(SetupKey) { SetupSteps(state, viewModel) }
-  CompositionLocalProvider(LocalBackLabel provides Res.string.back_to_setup) {
+  val back = remember(viewModel, navigator) { backToSetup { viewModel.skip(navigator) } }
+  CompositionLocalProvider(LocalPageBack provides back) {
     NavDisplay(
       entries = listOf(setupEntry) + settingsPages,
       modifier = modifier,
@@ -94,10 +113,7 @@ private fun SetupSteps(state: SetupState, viewModel: SetupViewModel) {
   val navigator = LocalShellNavigator.current
   val actions = SetupFrameActions(
     onBack = { viewModel.on(SetupIntent.Back) },
-    onSkipSetup = {
-      navigator.select(Destination.Chats)
-      viewModel.end()
-    },
+    onSkipSetup = { viewModel.skip(navigator) },
     onSkipStep = { viewModel.on(SetupIntent.SkipStep) },
   )
   val shown = when (state) {

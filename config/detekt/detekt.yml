@@ -14,7 +14,7 @@ Compose:
     active: true
   CompositionLocalAllowlist:
     allowedCompositionLocals:
-      - LocalBackLabel
       - LocalLook
+      - LocalPageBack
       - LocalShellNavigator
       - LocalWorkbenchPanes

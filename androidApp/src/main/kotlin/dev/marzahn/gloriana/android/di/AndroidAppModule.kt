@@ -2,6 +2,7 @@ package dev.marzahn.gloriana.android.di
 
 import android.content.pm.ApplicationInfo
 import dev.marzahn.gloriana.android.AndroidAvatarTranscoder
+import dev.marzahn.gloriana.android.LocalNetworkPermission
 import dev.marzahn.gloriana.android.keys.AndroidKeystoreKeys
 import dev.marzahn.gloriana.android.keys.KeystoreKeyStore
 import dev.marzahn.gloriana.android.keys.PassphraseSwitch
@@ -11,6 +12,7 @@ import dev.marzahn.gloriana.android.tasks.TaskServiceStart
 import dev.marzahn.gloriana.android.tasks.WakeLocks
 import dev.marzahn.gloriana.logic.assets.LibraryDirectory
 import dev.marzahn.gloriana.logic.characters.AvatarTranscoder
+import dev.marzahn.gloriana.logic.connection.api.LocalNetworkAccess
 import dev.marzahn.gloriana.logic.debug.DebuggableBuild
 import dev.marzahn.gloriana.logic.di.logicModule
 import dev.marzahn.gloriana.logic.keys.DeviceKeyStore
@@ -33,6 +35,7 @@ private val androidPlatformModule = module {
   single { WakeLocks.of(androidContext()) }
   single { NoticeDrawing.Strings }
   single { AndroidKeepAlive(get(), get(), get()) } bind KeepAlive::class
+  single { LocalNetworkPermission.of(androidContext()) } bind LocalNetworkAccess::class
 }
 
 val androidAppModule = module {

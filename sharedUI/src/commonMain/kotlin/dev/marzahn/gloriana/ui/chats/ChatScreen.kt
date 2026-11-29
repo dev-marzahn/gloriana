@@ -25,6 +25,7 @@ import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.mapSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -34,6 +35,7 @@ import dev.marzahn.gloriana.ui.components.ModalSidePanel
 import dev.marzahn.gloriana.ui.components.RetryNote
 import dev.marzahn.gloriana.ui.components.StandingSidePanel
 import dev.marzahn.gloriana.ui.components.sidePanelStands
+import dev.marzahn.gloriana.ui.connections.AfterSave
 import dev.marzahn.gloriana.ui.connections.ConnectionRoute
 import dev.marzahn.gloriana.ui.connections.NewConnectionStart
 import dev.marzahn.gloriana.ui.connections.openConnection
@@ -43,6 +45,7 @@ import dev.marzahn.gloriana.ui.files.rememberFileSaver
 import dev.marzahn.gloriana.ui.navigation.Destination
 import dev.marzahn.gloriana.ui.navigation.LocalShellNavigator
 import dev.marzahn.gloriana.ui.navigation.Opening
+import dev.marzahn.gloriana.ui.navigation.ShellNavigator
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.chat_not_loaded
 import dev.marzahn.gloriana.ui.resources.chat_not_loaded_detail
@@ -103,7 +106,7 @@ class PanelControl(
 private class ChatNavigation(
   val onBack: () -> Unit,
   val onOpen: (ConnectionRoute) -> Unit,
-  val onNewConnection: () -> Unit,
+  val newConnectionForm: () -> ConnectionRoute.New,
   val onExport: () -> Unit,
 )
 
@@ -122,6 +125,8 @@ fun ChatScreen(id: Uuid, modifier: Modifier = Modifier, viewModel: ChatViewModel
     viewModel.closed.first { it == id }
     navigator.closeWithoutAsking(Destination.Chats, ChatRoute(id))
   }
+  val awaitedForm by viewModel.awaitedConnectionForm.collectAsStateWithLifecycle()
+  AwaitedConnectionFormWatch(awaitedForm, navigator) { viewModel.on(ChatIntent.ConnectionFormClosed(it)) }
   val draft = remember(id) { drafts.field(id) }
   val ui by viewModel.ui.collectAsStateWithLifecycle()
   val standingOpen by viewModel.standingPanelOpen.collectAsStateWithLifecycle()
@@ -131,13 +136,27 @@ fun ChatScreen(id: Uuid, modifier: Modifier = Modifier, viewModel: ChatViewModel
   val navigation = ChatNavigation(
     onBack = { navigator.pop(Destination.Chats) },
     onOpen = navigator::openConnection,
-    onNewConnection = {
-      navigator.openConnection(ConnectionRoute.New(NewConnectionStart.FromNothing, Opening.fresh(ids)))
+    newConnectionForm = {
+      ConnectionRoute.New(NewConnectionStart.FromNothing, Opening.fresh(ids), AfterSave.UseInChat(id))
     },
     onExport = { saver.choose(proposedFileName(title, SavedFileType.Jsonl), SavedFileType.Jsonl) },
   )
   val place = PanelPlace(standingOpen, panel.modalOpen, panel.picking)
   ChatContent(ui, draft, place, chatActions(viewModel::on, panel, navigation), rememberChatTimes(), modifier)
+}
+
+@Composable
+private fun AwaitedConnectionFormWatch(
+  awaited: ConnectionRoute.New?,
+  navigator: ShellNavigator,
+  onClose: (ConnectionRoute.New) -> Unit,
+) {
+  val closed by rememberUpdatedState(onClose)
+  LaunchedEffect(awaited) {
+    val form = awaited ?: return@LaunchedEffect
+    snapshotFlow { form in navigator.stack(Destination.Settings) || navigator.pendingLeave != null }.first { !it }
+    closed(form)
+  }
 }
 
 @Composable
@@ -172,8 +191,9 @@ private fun chatActions(on: (ChatIntent) -> Unit, panel: PanelControl, navigatio
       onDismiss = { on(ChatIntent.DismissAsk) },
       onSendWith = { on(ChatIntent.SendWith(it)) },
       onCreateConnection = {
-        on(ChatIntent.DismissAsk)
-        navigation.onNewConnection()
+        val form = navigation.newConnectionForm()
+        on(ChatIntent.CreateConnection(form))
+        navigation.onOpen(form)
       },
       onConfirmDelete = { on(ChatIntent.ConfirmDelete) },
       onPassphrase = { on(ChatIntent.Passphrase(it)) },

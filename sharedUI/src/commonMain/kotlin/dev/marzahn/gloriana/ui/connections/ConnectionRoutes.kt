@@ -38,7 +38,20 @@ sealed interface ConnectionRoute : NavKey {
   }
 
   @Serializable
-  data class New(val start: NewConnectionStart, val opening: Opening) : ConnectionRoute
+  data class New(
+    val start: NewConnectionStart,
+    val opening: Opening,
+    val afterSave: AfterSave = AfterSave.OpenIt,
+  ) : ConnectionRoute
+}
+
+@Serializable
+sealed interface AfterSave {
+  @Serializable
+  data object OpenIt : AfterSave
+
+  @Serializable
+  data class UseInChat(val chatId: Uuid) : AfterSave
 }
 
 @Serializable

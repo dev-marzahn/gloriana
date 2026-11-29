@@ -9,6 +9,8 @@ import java.awt.Container
 import java.awt.EventQueue
 import java.awt.GraphicsEnvironment
 import java.awt.event.KeyEvent
+import javax.accessibility.AccessibleAction
+import javax.accessibility.AccessibleContext
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
@@ -16,6 +18,7 @@ import kotlin.time.TimeSource
 
 private val PollInterval = 10.milliseconds
 private val DefaultPatience = 5.seconds
+private const val MERGED_TEXT_SEPARATOR = ", "
 
 class DesktopWindow private constructor(private val window: ComposeWindow) : AutoCloseable {
   fun pressKey(keyCode: Int) {
@@ -38,7 +41,26 @@ class DesktopWindow private constructor(private val window: ComposeWindow) : Aut
 
   fun <T> onUiThread(block: () -> T): T = onEdt(block)
 
+  fun shows(name: String): Boolean = onEdt { accessibles().any { it.accessibleName == name } }
+
+  fun click(name: String) {
+    awaitUntil("$name can be clicked") { actionNamed(name) != null }
+    onEdt { checkNotNull(actionNamed(name)).doAccessibleAction(0) }
+  }
+
   override fun close() = onEdt { window.dispose() }
+
+  private fun actionNamed(name: String): AccessibleAction? =
+    accessibles().filter { it.firstMergedText() == name }.firstNotNullOfOrNull { it.accessibleAction }
+
+  private fun AccessibleContext.firstMergedText(): String? = accessibleName?.substringBefore(MERGED_TEXT_SEPARATOR)
+
+  private fun accessibles(): Sequence<AccessibleContext> = window.accessibleContext.withDescendants()
+
+  private fun AccessibleContext.withDescendants(): Sequence<AccessibleContext> = sequenceOf(this) +
+    (0 until accessibleChildrenCount).asSequence()
+      .mapNotNull { getAccessibleChild(it)?.accessibleContext }
+      .flatMap { it.withDescendants() }
 
   private fun composeComponent(): Component = window.descendants().first { it.keyListeners.isNotEmpty() }
 

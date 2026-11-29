@@ -44,6 +44,7 @@ internal class ChatWrites(
       is ChatSettingChange.Preset -> dao.setPreset(chatId, change.id, now)
       is ChatSettingChange.Connection -> dao.setConnection(chatId, change.id, now)
     }
+    faults.reached(ChatWritePoint.SettingWritten)
     if (changedRows == 0) ChatChangeResult.ChatGone else ChatChangeResult.Changed
   }
 

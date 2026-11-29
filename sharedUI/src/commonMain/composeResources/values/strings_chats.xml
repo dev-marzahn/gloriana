@@ -106,6 +106,7 @@
     <string name="reply_step_rate_limited">Retry in a while.</string>
     <string name="reply_step_host_error">Retry in a while, or check the model and the custom body in %1$s.</string>
     <string name="reply_step_plain_http">Use https in %1$s, then retry.</string>
+    <string name="reply_step_local_network">Allow local network access in Gloriana's app settings, then retry.</string>
     <string name="reply_step_bad_address">Check the base URL in %1$s, then retry.</string>
     <string name="reply_step_stream">Set it to true or false in %1$s, or take it out, then retry.</string>
     <string name="reply_step_gloriana">Retry, or restart Gloriana if it keeps happening.</string>

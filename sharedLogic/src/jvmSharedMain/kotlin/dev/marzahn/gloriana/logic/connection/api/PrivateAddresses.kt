@@ -15,7 +15,10 @@ private const val SHARED_SPACE_MASK = 0xc0
 private const val SHARED_SPACE_PREFIX = 0x40
 
 internal fun InetAddress.isPrivate(): Boolean =
-  isLoopbackAddress || isLinkLocalAddress || isPrivateV4() || isUniqueLocal() || isSharedAddressSpace()
+  isLoopbackAddress || needsLocalNetwork()
+
+internal fun InetAddress.needsLocalNetwork(): Boolean =
+  isLinkLocalAddress || isPrivateV4() || isUniqueLocal() || isSharedAddressSpace()
 
 private fun InetAddress.isPrivateV4(): Boolean = this is Inet4Address && isSiteLocalAddress
 
@@ -34,6 +37,15 @@ internal class PrivateAddressesOnly(private val resolver: Dns) : Dns {
     return addresses
   }
 }
+
+internal class LocalNamesChecked(private val localNetwork: LocalNetworkAccess, private val resolver: Dns) : Dns {
+  override fun lookup(hostname: String): List<InetAddress> {
+    if (hostname.isLocalName() && !localNetwork.granted()) throw LocalNetworkRefused()
+    return resolver.lookup(hostname)
+  }
+}
+
+private fun String.isLocalName(): Boolean = lowercase().trimEnd('.').endsWith(".local")
 
 internal object PrivateAddressLiteralsOnly : Interceptor {
   override fun intercept(chain: Interceptor.Chain): Response {

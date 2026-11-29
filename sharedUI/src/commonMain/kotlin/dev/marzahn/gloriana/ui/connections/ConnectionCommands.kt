@@ -15,6 +15,7 @@ import dev.marzahn.gloriana.ui.messages.AppMessages
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.snack_made_default_connection
 import dev.marzahn.gloriana.ui.resources.snack_saved
+import dev.marzahn.gloriana.ui.resources.snack_saved_not_set_on_chat
 import kotlinx.coroutines.flow.first
 import org.jetbrains.compose.resources.getString
 import kotlin.uuid.Uuid
@@ -56,4 +57,7 @@ class ConnectionCommands(
   )
 
   suspend fun saved(name: String) = messages.show(AppMessage(getString(Res.string.snack_saved, name)))
+
+  suspend fun savedButNotSetOnChat(name: String) =
+    messages.show(AppMessage(getString(Res.string.snack_saved_not_set_on_chat, name)))
 }

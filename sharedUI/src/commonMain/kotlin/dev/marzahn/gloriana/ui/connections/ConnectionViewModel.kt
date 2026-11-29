@@ -2,6 +2,7 @@ package dev.marzahn.gloriana.ui.connections
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import dev.marzahn.gloriana.logic.chat.ChatRepository
 import dev.marzahn.gloriana.logic.connection.Connection
 import dev.marzahn.gloriana.logic.connection.ConnectionRepository
 import dev.marzahn.gloriana.logic.connection.GlobalModelSettings
@@ -90,6 +91,8 @@ sealed interface PageEvent {
   data class Focus(val field: FormField) : PageEvent
 
   data class Saved(val route: ConnectionRoute.Saved) : PageEvent
+
+  data object UsedInChat : PageEvent
 }
 
 internal class ShownConnection(val connection: Connection?, val isDefault: Boolean)
@@ -102,6 +105,7 @@ class ConnectionViewModel(
   keys: KeysUnlock,
   commands: ConnectionCommands,
   private val sessions: ConnectionSessions,
+  chats: ChatRepository,
 ) : ViewModel() {
   private val route = MutableStateFlow<ConnectionRoute?>(null)
   private val unsavedConnection = MutableStateFlow(ConnectionSession())
@@ -157,6 +161,7 @@ class ConnectionViewModel(
     vault,
     keys,
     commands,
+    chats,
   )
 
   fun show(route: ConnectionRoute) {

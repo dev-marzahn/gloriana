@@ -12,20 +12,30 @@ import java.net.InetAddress
 import java.net.InetSocketAddress
 import java.net.Proxy
 import java.net.Socket
+import java.net.SocketAddress
 import javax.net.SocketFactory
 
 internal actual val modelHttpModule: Module = module {
-  single { OkHttpModelClients() } bind ModelHttpClients::class
+  single<Dns> { Dns.SYSTEM }
+  single { OkHttpModelClients(get(), get()) } bind ModelHttpClients::class
 }
 
-internal class OkHttpModelClients : ModelHttpClients {
-  private val secure = modelHttpClient(OkHttp.create())
+internal class OkHttpModelClients(localNetwork: LocalNetworkAccess, resolver: Dns) : ModelHttpClients {
+  private val names = LocalNamesChecked(localNetwork, resolver)
+  private val secure = modelHttpClient(
+    OkHttp.create {
+      config {
+        socketFactory(LocalNetworkCheckedSockets(localNetwork))
+        dns(names)
+      }
+    },
+  )
   private val plain = modelHttpClient(
     OkHttp.create {
       config {
         proxy(Proxy.NO_PROXY)
-        socketFactory(NoProxySockets)
-        dns(PrivateAddressesOnly(Dns.SYSTEM))
+        socketFactory(LocalNetworkCheckedSockets(localNetwork))
+        dns(PrivateAddressesOnly(names))
         addInterceptor(PrivateAddressLiteralsOnly)
       }
     },
@@ -34,8 +44,8 @@ internal class OkHttpModelClients : ModelHttpClients {
   override fun forUrl(url: Url): HttpClient = if (url.protocol == URLProtocol.HTTP) plain else secure
 }
 
-internal object NoProxySockets : SocketFactory() {
-  override fun createSocket(): Socket = Socket(Proxy.NO_PROXY)
+internal class LocalNetworkCheckedSockets(private val localNetwork: LocalNetworkAccess) : SocketFactory() {
+  override fun createSocket(): Socket = CheckedSocket(localNetwork)
 
   override fun createSocket(host: String, port: Int): Socket = connected(InetSocketAddress(host, port))
 
@@ -52,4 +62,12 @@ internal object NoProxySockets : SocketFactory() {
       local?.let(::bind)
       connect(remote)
     }
+}
+
+private class CheckedSocket(private val localNetwork: LocalNetworkAccess) : Socket(Proxy.NO_PROXY) {
+  override fun connect(endpoint: SocketAddress, timeout: Int) {
+    val address = (endpoint as? InetSocketAddress)?.address
+    if (address != null && address.needsLocalNetwork() && !localNetwork.granted()) throw LocalNetworkRefused()
+    super.connect(endpoint, timeout)
+  }
 }

@@ -1,5 +1,8 @@
 package dev.marzahn.gloriana.ui.connections
 
+import dev.marzahn.gloriana.logic.chat.ChatChangeResult
+import dev.marzahn.gloriana.logic.chat.ChatRepository
+import dev.marzahn.gloriana.logic.chat.ChatSettingChange
 import dev.marzahn.gloriana.logic.connection.Connection
 import dev.marzahn.gloriana.logic.connection.ConnectionDraft
 import dev.marzahn.gloriana.logic.connection.ConnectionProblem
@@ -89,6 +92,21 @@ private class PageUnlockSlot(private val session: StateCell<PageSession>) : Unlo
 
 private class SaveInFlight(val form: ConnectionForm, val draft: ConnectionDraft)
 
+private suspend fun ChatRepository.afterCreating(
+  afterSave: AfterSave,
+  created: ConnectionRoute.Saved,
+  name: String,
+  commands: ConnectionCommands,
+): PageEvent = when (afterSave) {
+  AfterSave.OpenIt -> PageEvent.Saved(created).also { commands.saved(name) }
+  is AfterSave.UseInChat -> when (change(afterSave.chatId, ChatSettingChange.Connection(created.id))) {
+    ChatChangeResult.Changed -> PageEvent.UsedInChat.also { commands.saved(name) }
+    ChatChangeResult.ChatGone -> PageEvent.Saved(created).also { commands.saved(name) }
+    ChatChangeResult.PickedGone, ChatChangeResult.Failed ->
+      PageEvent.Saved(created).also { commands.savedButNotSetOnChat(name) }
+  }
+}
+
 internal class PageWork(
   private val context: PageContext,
   private val repository: ConnectionRepository,
@@ -96,6 +114,7 @@ internal class PageWork(
   vault: KeyVault,
   keys: KeysUnlock,
   private val commands: ConnectionCommands,
+  private val chats: ChatRepository,
 ) {
   private val session = context.session
   private val passphrase =
@@ -212,8 +231,8 @@ internal class PageWork(
         val edits = session.claim { current ->
           current.copy(activity = PageActivity.OpeningSaved) to current.unsaved?.editsSinceSaveStarted.orEmpty()
         }.orEmpty()
-        commands.saved(written.fields.name)
-        context.events.send(PageEvent.Saved(ConnectionRoute.Saved(written.id, editsDuringItsFirstSave = edits)))
+        val created = ConnectionRoute.Saved(written.id, edits)
+        context.events.send(chats.afterCreating(route.afterSave, created, written.fields.name, commands))
       }
     }
   }

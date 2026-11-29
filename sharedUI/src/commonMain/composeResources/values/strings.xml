@@ -180,6 +180,7 @@
     <string name="save">Save</string>
     <string name="saving">Saving…</string>
     <string name="snack_saved">%1$s was saved.</string>
+    <string name="snack_saved_not_set_on_chat">%1$s was saved, but the chat couldn't be set to use it. Pick it in the chat's settings.</string>
     <string name="not_saved_storage">%1$s wasn't saved: there isn't enough storage.</string>
     <string name="not_saved">%1$s wasn't saved.</string>
 

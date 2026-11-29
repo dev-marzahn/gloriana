@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.FlowRowScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -51,10 +52,17 @@ private val SkeletonPanel = 220.dp
 
 enum class BackButtonShown { BelowTheWorkbench, OnEveryWidth }
 
+sealed interface PageExit {
+  data object None : PageExit
+
+  class To(val label: String, val onExit: () -> Unit) : PageExit
+}
+
 class PageBack(
   val label: String,
   val onBack: () -> Unit,
   val shown: BackButtonShown = BackButtonShown.BelowTheWorkbench,
+  val exit: PageExit = PageExit.None,
 )
 
 sealed interface PageName {
@@ -75,8 +83,20 @@ fun DetailPage(back: PageBack, modifier: Modifier = Modifier, content: @Composab
     modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(if (onWorkbench) spacing.s20 else spacing.s16),
     verticalArrangement = Arrangement.spacedBy(spacing.s16),
   ) {
-    if (!onWorkbench || back.shown == BackButtonShown.OnEveryWidth) BackButton(back.label, back.onBack)
+    BackRow(back, showsBack = !onWorkbench || back.shown == BackButtonShown.OnEveryWidth)
     content()
+  }
+}
+
+@Composable
+private fun BackRow(back: PageBack, showsBack: Boolean) {
+  when (val exit = back.exit) {
+    PageExit.None -> if (showsBack) BackButton(back.label, back.onBack)
+    is PageExit.To -> Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+      if (showsBack) BackButton(back.label, back.onBack)
+      Spacer(Modifier.weight(1f))
+      GlorianaButton(exit.label, exit.onExit, kind = ButtonKind.Ghost)
+    }
   }
 }
 

@@ -20,6 +20,7 @@ class MainActivity : ComponentActivity() {
     val restored = savedInstanceState != null
     NoticeTapExtra.atLaunch(NoticeTapExtra.of(intent), restored, intent.launchedFromHistory)?.let(noticeTaps::tapped)
     askForNotificationsOnFirstTask(get())
+    askForLocalNetworkWhenNeeded(get())
     setContent { App() }
   }
 

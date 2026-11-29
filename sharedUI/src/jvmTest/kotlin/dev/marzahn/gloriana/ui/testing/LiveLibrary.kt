@@ -19,6 +19,8 @@ import dev.marzahn.gloriana.logic.connection.GlobalModelSettings
 import dev.marzahn.gloriana.logic.connection.HeaderDraft
 import dev.marzahn.gloriana.logic.connection.KeyInput
 import dev.marzahn.gloriana.logic.connection.Samplers
+import dev.marzahn.gloriana.logic.connection.api.LocalNetworkAccess
+import dev.marzahn.gloriana.logic.connection.api.OpenLocalNetwork
 import dev.marzahn.gloriana.logic.debug.DebuggableBuild
 import dev.marzahn.gloriana.logic.debug.FaultPoint
 import dev.marzahn.gloriana.logic.debug.Faults
@@ -45,10 +47,10 @@ import dev.marzahn.gloriana.logic.storage.GlorianaDatabase
 import dev.marzahn.gloriana.logic.storage.UpdatedAtClock
 import dev.marzahn.gloriana.logic.storage.UuidV7IdFactory
 import dev.marzahn.gloriana.logic.storage.desktopGlorianaDatabase
+import dev.marzahn.gloriana.logic.tasks.BackgroundNotice
 import dev.marzahn.gloriana.logic.tasks.KeepAlive
 import dev.marzahn.gloriana.logic.tasks.KeepAliveLosses
 import dev.marzahn.gloriana.logic.tasks.TaskHold
-import dev.marzahn.gloriana.logic.tasks.BackgroundNotice
 import dev.marzahn.gloriana.ui.di.uiModule
 import dev.marzahn.gloriana.ui.setup.FirstSetup
 import kotlinx.coroutines.CoroutineDispatcher
@@ -326,6 +328,7 @@ class LiveLibrary private constructor(
       single<ChatsUsing> { chatsUsing }
       single { UpdatedAtClock(writes) }
       single<KeepAlive> { HeldInProcess }
+      single<LocalNetworkAccess> { OpenLocalNetwork }
     }
     return koinApplication { modules(logicModule, uiModule, platform) }
       .also { started -> runBlocking { started.koin.get<ShippedDefaultsAtStart>().missing.await() } }

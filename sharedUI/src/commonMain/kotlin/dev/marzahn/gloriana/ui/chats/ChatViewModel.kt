@@ -10,6 +10,7 @@ import dev.marzahn.gloriana.logic.connection.KeysUnlock
 import dev.marzahn.gloriana.logic.generation.ReplyDeleteResult
 import dev.marzahn.gloriana.logic.generation.ReplyWriter
 import dev.marzahn.gloriana.logic.keys.KeyVault
+import dev.marzahn.gloriana.ui.connections.ConnectionRoute
 import dev.marzahn.gloriana.ui.connections.PassphraseIntent
 import dev.marzahn.gloriana.ui.connections.UnlockFlow
 import dev.marzahn.gloriana.ui.connections.UnlockPrompt
@@ -78,6 +79,10 @@ sealed interface ChatIntent {
 
   data object DismissAsk : ChatIntent
 
+  data class CreateConnection(val form: ConnectionRoute.New) : ChatIntent
+
+  data class ConnectionFormClosed(val form: ConnectionRoute.New) : ChatIntent
+
   data object DismissNote : ChatIntent
 
   data class Passphrase(val intent: PassphraseIntent) : ChatIntent
@@ -112,6 +117,9 @@ class ChatViewModel(
 
   val closed: StateFlow<Uuid?> = closedChat.asStateFlow()
 
+  val awaitedConnectionForm: StateFlow<ConnectionRoute.New?> =
+    sender.awaitedConnectionForm.stateIn(viewModelScope, WhileCollected, null)
+
   val standingPanelOpen: StateFlow<Boolean> = panel.open.stateIn(viewModelScope, WhileCollected, false)
 
   val ui: StateFlow<ChatUi> = showing.filterNotNull().flatMapLatest { (id) ->
@@ -138,6 +146,9 @@ class ChatViewModel(
       ChatIntent.Stop -> replies.stop(id)
       is ChatIntent.Change -> sender.change(id, intent.kind, intent.id)
       ChatIntent.DismissAsk -> dismissAsk()
+      is ChatIntent.CreateConnection ->
+        sender.awaitCreatedConnection(id, intent.form, ui.value.state.page?.chat?.connectionId)
+      is ChatIntent.ConnectionFormClosed -> sender.connectionFormClosed(id, intent.form)
       ChatIntent.DismissNote -> dismissNote(id)
       is ChatIntent.Passphrase -> sender.passphrase(intent.intent)
       ChatIntent.RetryLoading -> showing.update { it?.copy(attempt = it.attempt + 1) }

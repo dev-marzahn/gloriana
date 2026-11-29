@@ -95,6 +95,15 @@ class TaskRunnerTest {
   }
 
   @Test
+  fun `a started task is remembered after it ends`() = runTest(dispatcher) {
+    assertEquals(false, runner.anyTaskStarted.value)
+    runner.launch(replyIn(), {}) {}
+    advanceUntilIdle()
+    assertEquals(true, runner.anyTaskStarted.value)
+    assertEquals(ProcessHold.Released, runner.processHold.value)
+  }
+
+  @Test
   fun `the notice shown sums up every running task and follows them as they end`() = runTest(dispatcher) {
     val oren = Uuid.random()
     val wren = Uuid.random()

@@ -47,6 +47,7 @@ import dev.marzahn.gloriana.ui.resources.reason_bad_header
 import dev.marzahn.gloriana.ui.resources.reason_host_error
 import dev.marzahn.gloriana.ui.resources.reason_host_error_unknown
 import dev.marzahn.gloriana.ui.resources.reason_key_rejected
+import dev.marzahn.gloriana.ui.resources.reason_local_network
 import dev.marzahn.gloriana.ui.resources.reason_plain_http
 import dev.marzahn.gloriana.ui.resources.reason_rate_limited
 import dev.marzahn.gloriana.ui.resources.reason_refused
@@ -123,30 +124,29 @@ private fun characterClass(character: Char): StringResource? = when {
 fun HostFailure.reason(): AnnotatedString = when (val failed = problem) {
   HostProblem.Unreachable -> textWith(Res.string.reason_unreachable)
   is HostProblem.Timeout -> AnnotatedString(stringResource(Res.string.reason_timeout, failed.seconds))
-  is HostProblem.KeyRejected -> AnnotatedString(
-    stringResource(
-      if (keys == KeyContext.SavedKey) Res.string.reason_key_rejected else Res.string.reason_refused,
-      failed.status,
-    ),
-  )
+  is HostProblem.KeyRejected -> AnnotatedString(stringResource(keys.rejectedReason(), failed.status))
   is HostProblem.RateLimited -> textWith(Res.string.reason_rate_limited)
   is HostProblem.HostError -> failed.status?.let {
     AnnotatedString(stringResource(Res.string.reason_host_error, it.toString()))
   } ?: textWith(Res.string.reason_host_error_unknown)
   HostProblem.PlainHttpToPublicHost -> textWith(Res.string.reason_plain_http)
+  HostProblem.LocalNetworkDenied -> textWith(Res.string.reason_local_network)
   HostProblem.BadAddress -> textWith(Res.string.reason_bad_address)
   HostProblem.BadHeader -> textWith(Res.string.reason_bad_header)
   HostProblem.StreamNotBoolean -> textWithCode(Res.string.reason_stream_not_boolean, STREAM_KEY)
   HostProblem.Unexpected -> textWith(Res.string.reason_unexpected)
 }
 
+private fun KeyContext.rejectedReason(): StringResource =
+  if (this == KeyContext.SavedKey) Res.string.reason_key_rejected else Res.string.reason_refused
+
 @Composable
 fun HostFailure.details(use: StepFor): String {
   val step = stringResource(step(use))
   val said = when (val failed = problem) {
     is HostProblem.WithBody -> failed.body
-    HostProblem.Unreachable, is HostProblem.Timeout, HostProblem.PlainHttpToPublicHost, HostProblem.BadAddress,
-    HostProblem.BadHeader, HostProblem.StreamNotBoolean, HostProblem.Unexpected,
+    HostProblem.Unreachable, is HostProblem.Timeout, HostProblem.PlainHttpToPublicHost, HostProblem.LocalNetworkDenied,
+    HostProblem.BadAddress, HostProblem.BadHeader, HostProblem.StreamNotBoolean, HostProblem.Unexpected,
     -> ""
   }
   return if (said.isBlank()) {

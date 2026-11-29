@@ -82,7 +82,8 @@ internal fun ChatMessages(page: ChatPage, actions: MessageActions, modifier: Mod
   val following by remember { derivedStateOf { !(list.lastScrolledBackward && list.canScrollForward) } }
   val messages = page.messages
   val endIndex = messages.size + if (messages.isEmpty()) 1 else 0
-  LaunchedEffect(messages.size, messages.lastOrNull()?.text?.length) {
+  val last = messages.lastOrNull()
+  LaunchedEffect(messages.size, last?.text?.length, last?.look) {
     if (following) list.scrollToItem(endIndex)
   }
   val spacing = GlorianaTheme.spacing

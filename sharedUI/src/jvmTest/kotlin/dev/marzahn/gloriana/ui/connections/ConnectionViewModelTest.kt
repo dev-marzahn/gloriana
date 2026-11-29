@@ -2,6 +2,8 @@ package dev.marzahn.gloriana.ui.connections
 
 import androidx.room.execSQL
 import androidx.room.useWriterConnection
+import dev.marzahn.gloriana.logic.chat.ChatRepository
+import dev.marzahn.gloriana.logic.chat.ChatWritePoint
 import dev.marzahn.gloriana.logic.connection.ApiFormat
 import dev.marzahn.gloriana.logic.connection.ConnectionRepository
 import dev.marzahn.gloriana.logic.connection.HeaderDraft
@@ -15,11 +17,14 @@ import dev.marzahn.gloriana.logic.keys.SecretSlot
 import dev.marzahn.gloriana.logic.storage.ChatSetting
 import dev.marzahn.gloriana.logic.storage.GlorianaDatabase
 import dev.marzahn.gloriana.logic.storage.UuidV7IdFactory
+import dev.marzahn.gloriana.ui.chats.UNREACHABLE
+import dev.marzahn.gloriana.ui.chats.startedChat
 import dev.marzahn.gloriana.ui.lists.DeleteImpact
 import dev.marzahn.gloriana.ui.messages.AppMessages
 import dev.marzahn.gloriana.ui.navigation.Opening
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.snack_saved
+import dev.marzahn.gloriana.ui.resources.snack_saved_not_set_on_chat
 import dev.marzahn.gloriana.ui.testing.LiveLibrary
 import dev.marzahn.gloriana.ui.testing.NoKeychain
 import kotlinx.coroutines.CoroutineScope
@@ -272,7 +277,9 @@ class ConnectionViewModelTest {
       }
       val database = library.koin.get<GlorianaDatabase>()
       database.useWriterConnection { it.execSQL("ALTER TABLE connections RENAME TO connections_away") }
-      val page = with(library.koin) { ConnectionViewModel(get(), get(), countingVault, get(), get(), get(), get()) }
+      val page = with(library.koin) {
+        ConnectionViewModel(get(), get(), countingVault, get(), get(), get(), get(), get())
+      }
       launch(Dispatchers.Main) { page.state.collect {} }
       page.show(ConnectionRoute.Saved(saved.id))
       withTimeout(WAIT_MILLIS) { page.state.first { it is ConnectionPageState.CouldNotLoad } }
@@ -335,6 +342,59 @@ class ConnectionViewModelTest {
       val message = withTimeout(WAIT_MILLIS) { library.koin.get<AppMessages>().messages.first() }
       assertEquals(getString(Res.string.snack_saved, "Home"), message.text)
       assertFalse(assertIs<ConnectionPageState.Shown>(page.state.value).unsaved.isSaving)
+      coroutineContext.cancelChildren()
+    }
+  }
+
+  @Test
+  fun aConnectionCreatedForAChatIsSavedToThatChatWithNoChatPageOpen() = LiveLibrary.use { library ->
+    runBlocking {
+      val chatId = library.startedChat(connected = false)
+      val creating = library.koin.get<ConnectionViewModel>()
+      launch(Dispatchers.Main) { creating.state.collect {} }
+      val opening = Opening.fresh(UuidV7IdFactory)
+      creating.show(ConnectionRoute.New(NewConnectionStart.FromNothing, opening, AfterSave.UseInChat(chatId)))
+      withTimeout(WAIT_MILLIS) { creating.state.first { it is ConnectionPageState.Shown } }
+      creating.on(
+        PageIntent.Edit(FormField.Name) {
+          it.copy(name = "Made", format = ApiFormat.OpenAiChatCompletions, baseUrl = UNREACHABLE, model = "model-1")
+        },
+      )
+      val event = async { creating.events.first() }
+
+      creating.on(PageIntent.Save)
+
+      assertEquals(PageEvent.UsedInChat, withTimeout(WAIT_MILLIS) { event.await() })
+      val made = library.connections().single { it.fields.name == "Made" }.id
+      assertEquals(made, library.koin.get<ChatRepository>().chat(chatId).first()?.connectionId)
+      coroutineContext.cancelChildren()
+    }
+  }
+
+  @Test
+  fun aConnectionThatCouldNotBeSetOnItsChatOpensAndSaysSo() = LiveLibrary.use { library ->
+    runBlocking {
+      val chatId = library.startedChat(connected = false)
+      val creating = library.koin.get<ConnectionViewModel>()
+      launch(Dispatchers.Main) { creating.state.collect {} }
+      val opening = Opening.fresh(UuidV7IdFactory)
+      creating.show(ConnectionRoute.New(NewConnectionStart.FromNothing, opening, AfterSave.UseInChat(chatId)))
+      withTimeout(WAIT_MILLIS) { creating.state.first { it is ConnectionPageState.Shown } }
+      creating.on(
+        PageIntent.Edit(FormField.Name) {
+          it.copy(name = "Made", format = ApiFormat.OpenAiChatCompletions, baseUrl = UNREACHABLE, model = "model-1")
+        },
+      )
+      val event = async { creating.events.first() }
+      val said = async { library.koin.get<AppMessages>().messages.first().text }
+      library.failingWrite = ChatWritePoint.SettingWritten
+
+      creating.on(PageIntent.Save)
+
+      val opened = assertIs<PageEvent.Saved>(withTimeout(WAIT_MILLIS) { event.await() })
+      assertEquals(library.connections().single { it.fields.name == "Made" }.id, opened.route.id)
+      assertEquals(getString(Res.string.snack_saved_not_set_on_chat, "Made"), withTimeout(WAIT_MILLIS) { said.await() })
+      assertNull(library.koin.get<ChatRepository>().chat(chatId).first()?.connectionId)
       coroutineContext.cancelChildren()
     }
   }

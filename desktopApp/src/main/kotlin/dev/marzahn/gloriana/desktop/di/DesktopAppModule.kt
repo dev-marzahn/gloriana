@@ -6,6 +6,8 @@ import dev.marzahn.gloriana.desktop.tasks.DesktopKeepAlive
 import dev.marzahn.gloriana.desktop.tasks.ProcessActivities
 import dev.marzahn.gloriana.logic.assets.LibraryDirectory
 import dev.marzahn.gloriana.logic.characters.AvatarTranscoder
+import dev.marzahn.gloriana.logic.connection.api.LocalNetworkAccess
+import dev.marzahn.gloriana.logic.connection.api.OpenLocalNetwork
 import dev.marzahn.gloriana.logic.debug.DebuggableBuild
 import dev.marzahn.gloriana.logic.di.logicModule
 import dev.marzahn.gloriana.logic.keys.DeviceKeyStore
@@ -25,6 +27,7 @@ private val desktopPlatformModule = module {
   single { SkiaAvatarTranscoder() } bind AvatarTranscoder::class
   single<DeviceKeyStore> { KeychainKeyStore(JavaKeyringKeychain(service = DesktopBuild.current().directoryName)) }
   single<KeepAlive> { DesktopKeepAlive(ProcessActivities.forOs(System.getProperty("os.name"))) }
+  single<LocalNetworkAccess> { OpenLocalNetwork }
 }
 
 val desktopAppModule = module {

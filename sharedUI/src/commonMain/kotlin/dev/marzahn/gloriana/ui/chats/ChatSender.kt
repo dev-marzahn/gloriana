@@ -8,6 +8,7 @@ import dev.marzahn.gloriana.logic.connection.api.ModelApiError
 import dev.marzahn.gloriana.logic.generation.ReplyStartResult
 import dev.marzahn.gloriana.logic.generation.ReplyStarts
 import dev.marzahn.gloriana.logic.keys.KeysBlocked
+import dev.marzahn.gloriana.ui.connections.ConnectionRoute
 import dev.marzahn.gloriana.ui.connections.PassphraseIntent
 import dev.marzahn.gloriana.ui.connections.UnlockFlow
 import dev.marzahn.gloriana.ui.connections.UnlockPrompt
@@ -17,9 +18,13 @@ import dev.marzahn.gloriana.ui.messages.AppMessages
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.chat_settings_not_changed
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.getString
@@ -40,6 +45,74 @@ class ChatPrompts(private val messages: AppMessages) {
 private fun interface ChatStart {
   suspend fun start(): ReplyStartResult
 }
+
+private fun ChatDrafts.sending(id: Uuid, replies: ReplyStarts) = ChatStart {
+  val text = current(id)
+  if (text.isBlank()) return@ChatStart ReplyStartResult.NothingToSend
+  clear(id)
+  withContext(NonCancellable) {
+    replies.send(id, text).also {
+      if (it !is ReplyStartResult.Started && it != ReplyStartResult.ChatGone) putBack(id, text)
+    }
+  }
+}
+
+private class CreatedConnectionWait(
+  val start: ChatStart,
+  val form: ConnectionRoute.New,
+  val connectionBefore: Uuid?,
+  val watching: Job,
+)
+
+private fun Uuid?.isNewSince(before: Uuid?) = this != null && this != before
+
+private class CreatedConnectionWaits(
+  private val chats: ChatRepository,
+  private val scope: CoroutineScope,
+  private val begin: (ChatStart) -> Unit,
+) {
+  private val held = MutableStateFlow<CreatedConnectionWait?>(null)
+
+  val awaitedForm: Flow<ConnectionRoute.New?> = held.map { it?.form }
+
+  fun await(start: ChatStart, chatId: Uuid, form: ConnectionRoute.New, connectionBefore: Uuid?) {
+    drop()
+    val watching = scope.launch(start = CoroutineStart.LAZY) {
+      chats.chat(chatId).first { it?.connectionId.isNewSince(connectionBefore) }
+      take(form)?.let { begin(it.start) }
+    }
+    held.value = CreatedConnectionWait(start, form, connectionBefore, watching)
+    watching.start()
+  }
+
+  fun formClosed(chatId: Uuid, form: ConnectionRoute.New) {
+    val wait = held.value?.takeIf { it.form == form } ?: return
+    wait.watching.cancel()
+    scope.launch {
+      val connection = chats.chat(chatId).first()?.connectionId
+      val taken = take(form) ?: return@launch
+      if (connection.isNewSince(taken.connectionBefore)) begin(taken.start)
+    }
+  }
+
+  fun drop() {
+    held.value?.watching?.cancel()
+    held.value = null
+  }
+
+  private fun take(form: ConnectionRoute.New): CreatedConnectionWait? =
+    held.value?.takeIf { it.form == form }?.also { held.value = null }
+}
+
+private suspend fun ChatRepository.changed(chatId: Uuid, change: ChatSettingChange, prompts: ChatPrompts): Boolean =
+  when (change(chatId, change)) {
+    ChatChangeResult.Changed -> true
+    ChatChangeResult.ChatGone -> false
+    ChatChangeResult.PickedGone, ChatChangeResult.Failed -> {
+      prompts.notChanged()
+      false
+    }
+  }
 
 internal class ChatSender(
   private val chats: ChatRepository,
@@ -65,19 +138,23 @@ internal class ChatSender(
   )
   private var afterUnlock: ChatStart? = null
   private var afterConnectionPicked: ChatStart? = null
+  private val afterConnectionCreated = CreatedConnectionWaits(chats, scope, ::begin)
+
+  val awaitedConnectionForm: Flow<ConnectionRoute.New?> get() = afterConnectionCreated.awaitedForm
 
   fun send(page: ChatPage) {
     val id = page.chat.id
     val sendable = drafts.current(id).isNotBlank() && !page.writing && page.canGoOn
     when {
       !sendable -> Unit
-      page.chat.connectionId == null -> askForConnection(sending(id))
-      else -> begin(sending(id))
+      page.chat.connectionId == null -> askForConnection(drafts.sending(id, replies))
+      else -> begin(drafts.sending(id, replies))
     }
   }
 
   fun change(chatId: Uuid, kind: PickerKind, picked: Uuid) {
-    scope.launch { changed(chatId, kind.change(picked)) }
+    afterConnectionCreated.drop()
+    scope.launch { chats.changed(chatId, kind.change(picked), prompts) }
   }
 
   fun sendWith(chatId: Uuid, connectionId: Uuid) {
@@ -85,19 +162,18 @@ internal class ChatSender(
     val pending = afterConnectionPicked ?: return
     afterConnectionPicked = null
     scope.launch {
-      if (changed(chatId, PickerKind.Connection.change(connectionId))) begin(pending)
+      if (chats.changed(chatId, PickerKind.Connection.change(connectionId), prompts)) begin(pending)
     }
   }
 
-  private suspend fun changed(chatId: Uuid, change: ChatSettingChange): Boolean =
-    when (chats.change(chatId, change)) {
-      ChatChangeResult.Changed -> true
-      ChatChangeResult.ChatGone -> false
-      ChatChangeResult.PickedGone, ChatChangeResult.Failed -> {
-        prompts.notChanged()
-        false
-      }
-    }
+  fun awaitCreatedConnection(chatId: Uuid, form: ConnectionRoute.New, connectionBefore: Uuid?) {
+    prompts.ask.value = null
+    val start = afterConnectionPicked ?: return
+    afterConnectionPicked = null
+    afterConnectionCreated.await(start, chatId, form, connectionBefore)
+  }
+
+  fun connectionFormClosed(chatId: Uuid, form: ConnectionRoute.New) = afterConnectionCreated.formClosed(chatId, form)
 
   fun retry(chatId: Uuid) = begin { replies.retry(chatId) }
 
@@ -114,17 +190,7 @@ internal class ChatSender(
   fun forgetPending() {
     afterUnlock = null
     afterConnectionPicked = null
-  }
-
-  private fun sending(id: Uuid) = ChatStart {
-    val text = drafts.current(id)
-    if (text.isBlank()) return@ChatStart ReplyStartResult.NothingToSend
-    drafts.clear(id)
-    withContext(NonCancellable) {
-      replies.send(id, text).also {
-        if (it !is ReplyStartResult.Started && it != ReplyStartResult.ChatGone) drafts.putBack(id, text)
-      }
-    }
+    afterConnectionCreated.drop()
   }
 
   private fun begin(start: ChatStart) {

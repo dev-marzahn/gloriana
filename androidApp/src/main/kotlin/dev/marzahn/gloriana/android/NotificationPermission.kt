@@ -12,7 +12,6 @@ import androidx.core.content.ContextCompat
 import androidx.core.content.edit
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.withStarted
-import dev.marzahn.gloriana.logic.tasks.ProcessHold
 import dev.marzahn.gloriana.logic.tasks.TaskRunner
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
@@ -28,8 +27,8 @@ internal interface AskedFlag {
 internal class NotificationAsk(private val flag: AskedFlag, private val granted: () -> Boolean) {
   val due: Boolean get() = !flag.asked && !granted()
 
-  suspend fun awaitFirstTask(hold: Flow<ProcessHold>) {
-    hold.first { it != ProcessHold.Released }
+  suspend fun awaitFirstTask(anyTaskStarted: Flow<Boolean>) {
+    anyTaskStarted.first { it }
   }
 
   fun take(): Boolean {
@@ -47,7 +46,7 @@ fun ComponentActivity.askForNotificationsOnFirstTask(tasks: TaskRunner) {
   if (!ask.due) return
   val request = registerForActivityResult(RequestPermission()) {}
   lifecycleScope.launch {
-    ask.awaitFirstTask(tasks.processHold)
+    ask.awaitFirstTask(tasks.anyTaskStarted)
     withStarted { if (ask.take()) request.launch(Manifest.permission.POST_NOTIFICATIONS) }
   }
 }

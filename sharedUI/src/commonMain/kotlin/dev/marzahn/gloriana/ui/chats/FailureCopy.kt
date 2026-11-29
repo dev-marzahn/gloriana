@@ -26,6 +26,7 @@ import dev.marzahn.gloriana.ui.resources.reply_step_bad_address
 import dev.marzahn.gloriana.ui.resources.reply_step_gloriana
 import dev.marzahn.gloriana.ui.resources.reply_step_headers
 import dev.marzahn.gloriana.ui.resources.reply_step_host_error
+import dev.marzahn.gloriana.ui.resources.reply_step_local_network
 import dev.marzahn.gloriana.ui.resources.reply_step_no_key
 import dev.marzahn.gloriana.ui.resources.reply_step_pick_connection
 import dev.marzahn.gloriana.ui.resources.reply_step_plain_http
@@ -112,18 +113,21 @@ private val HostFailure.keyToReplace: Boolean
 private fun HostFailure.chatStep(): StringResource = when (problem) {
   HostProblem.Unreachable -> Res.string.reply_step_unreachable
   is HostProblem.Timeout -> Res.string.reply_step_timeout
-  is HostProblem.KeyRejected -> when (keys) {
-    KeyContext.SavedKey, KeyContext.TypedKey -> Res.string.reply_step_replace_key
-    KeyContext.HeadersOnly -> Res.string.reply_step_headers
-    KeyContext.NoKey -> Res.string.reply_step_no_key
-  }
+  is HostProblem.KeyRejected -> keys.rejectedChatStep()
   is HostProblem.RateLimited -> Res.string.reply_step_rate_limited
   is HostProblem.HostError -> Res.string.reply_step_host_error
   HostProblem.PlainHttpToPublicHost -> Res.string.reply_step_plain_http
+  HostProblem.LocalNetworkDenied -> Res.string.reply_step_local_network
   HostProblem.BadAddress -> Res.string.reply_step_bad_address
   HostProblem.BadHeader -> Res.string.reply_step_headers
   HostProblem.StreamNotBoolean -> Res.string.reply_step_stream
   HostProblem.Unexpected -> Res.string.reply_step_gloriana
+}
+
+private fun KeyContext.rejectedChatStep(): StringResource = when (this) {
+  KeyContext.SavedKey, KeyContext.TypedKey -> Res.string.reply_step_replace_key
+  KeyContext.HeadersOnly -> Res.string.reply_step_headers
+  KeyContext.NoKey -> Res.string.reply_step_no_key
 }
 
 private fun Connection?.probed(): Probed {

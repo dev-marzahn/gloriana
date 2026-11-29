@@ -7,6 +7,7 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -19,16 +20,22 @@ import kotlinx.coroutines.runBlocking
 import org.jetbrains.compose.resources.getString
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 private val Phone = 400.dp
 private val Desktop = 1280.dp
 
 @OptIn(ExperimentalTestApi::class)
 class DetailPageTest {
-  private fun ComposeUiTest.page(width: Dp, shown: BackButtonShown, content: @Composable () -> Unit = {}) {
+  private fun ComposeUiTest.page(
+    width: Dp,
+    shown: BackButtonShown,
+    exit: PageExit = PageExit.None,
+    content: @Composable () -> Unit = {},
+  ) {
     setContent {
       GlorianaTheme(WidthClass.of(width)) {
-        DetailPage(PageBack("All Presets", onBack = {}, shown)) { content() }
+        DetailPage(PageBack("All Presets", onBack = {}, shown, exit)) { content() }
       }
     }
   }
@@ -52,6 +59,16 @@ class DetailPageTest {
       page(Desktop, BackButtonShown.OnEveryWidth)
       assertEquals(1, count("All Presets"))
     }
+  }
+
+  @Test
+  fun onTheWorkbenchAPageWithAnExitShowsItBesideTheBackButtonAskedForOnEveryWidth() = runComposeUiTest {
+    var exited = false
+    page(Desktop, BackButtonShown.OnEveryWidth, PageExit.To("Skip setup") { exited = true })
+
+    assertEquals(1, count("All Presets"))
+    onNodeWithText("Skip setup").performClick()
+    assertTrue(exited)
   }
 
   @Test

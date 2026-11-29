@@ -27,7 +27,6 @@ import dev.marzahn.gloriana.ui.components.GlorianaButton
 import dev.marzahn.gloriana.ui.components.InfoCard
 import dev.marzahn.gloriana.ui.components.NoteCard
 import dev.marzahn.gloriana.ui.components.NoteLine
-import dev.marzahn.gloriana.ui.components.PageBack
 import dev.marzahn.gloriana.ui.components.PageName
 import dev.marzahn.gloriana.ui.components.RetryNote
 import dev.marzahn.gloriana.ui.components.SaveButton
@@ -37,7 +36,7 @@ import dev.marzahn.gloriana.ui.components.textWith
 import dev.marzahn.gloriana.ui.lists.ItemWorkNotes
 import dev.marzahn.gloriana.ui.navigation.Destination
 import dev.marzahn.gloriana.ui.navigation.GuardUnsavedChanges
-import dev.marzahn.gloriana.ui.navigation.LocalBackLabel
+import dev.marzahn.gloriana.ui.navigation.LocalPageBack
 import dev.marzahn.gloriana.ui.navigation.LocalShellNavigator
 import dev.marzahn.gloriana.ui.navigation.UnsavedPage
 import dev.marzahn.gloriana.ui.resources.Res
@@ -92,6 +91,10 @@ fun ConnectionScreen(route: ConnectionRoute, modifier: Modifier = Modifier) {
       when (event) {
         is PageEvent.Focus -> focus.of(event.field).requestFocus()
         is PageEvent.Saved -> navigator.replaceWithoutAsking(Destination.Settings, shown = route, with = event.route)
+        PageEvent.UsedInChat -> {
+          navigator.closeWithoutAsking(Destination.Settings, route)
+          navigator.select(Destination.Chats)
+        }
       }
     }
   }
@@ -134,7 +137,7 @@ internal fun ConnectionContent(
   focus: FocusRequesters,
   modifier: Modifier = Modifier,
 ) {
-  DetailPage(PageBack(stringResource(LocalBackLabel.current), actions.onBack), modifier) {
+  DetailPage(LocalPageBack.current(actions.onBack), modifier) {
     when (state) {
       ConnectionPageState.Loading, ConnectionPageState.Gone -> DetailSkeleton(SkeletonHeader.Tile, buttons = 2)
       ConnectionPageState.CouldNotLoad ->
@@ -239,7 +242,7 @@ private fun Outcome(page: ConnectionPageState.Shown, onIntent: (PageIntent) -> U
 }
 
 @Composable
-private fun TestResult(test: TestOutcome?) {
+internal fun TestResult(test: TestOutcome?) {
   when (test) {
     is TestOutcome.Passed ->
       PassedBox(

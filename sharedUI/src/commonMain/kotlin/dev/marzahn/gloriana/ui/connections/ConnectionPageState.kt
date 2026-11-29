@@ -30,6 +30,8 @@ sealed interface HostProblem {
 
   data object PlainHttpToPublicHost : HostProblem
 
+  data object LocalNetworkDenied : HostProblem
+
   data object BadAddress : HostProblem
 
   data object BadHeader : HostProblem
@@ -76,6 +78,7 @@ fun ModelApiError.refusal(probed: Probed): Refusal {
     is ModelApiError.RateLimited -> host(HostProblem.RateLimited(body))
     is ModelApiError.HostError -> host(HostProblem.HostError(status, body))
     ModelApiError.PlainHttpToPublicHost -> host(HostProblem.PlainHttpToPublicHost)
+    ModelApiError.LocalNetworkDenied -> host(HostProblem.LocalNetworkDenied)
     ModelApiError.BadAddress -> host(HostProblem.BadAddress)
     ModelApiError.BadHeader -> host(HostProblem.BadHeader)
     ModelApiError.StreamNotBoolean -> host(HostProblem.StreamNotBoolean)
