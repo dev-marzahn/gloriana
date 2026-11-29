@@ -52,6 +52,7 @@ import dev.marzahn.gloriana.ui.resources.destination_library
 import dev.marzahn.gloriana.ui.resources.destination_settings
 import dev.marzahn.gloriana.ui.resources.ic_person_add
 import dev.marzahn.gloriana.ui.resources.library_empty
+import dev.marzahn.gloriana.ui.resources.settings_group_every_connection
 import dev.marzahn.gloriana.ui.settings.ConnectionsList
 import dev.marzahn.gloriana.ui.settings.SettingsActions
 import dev.marzahn.gloriana.ui.settings.SettingsContent
@@ -247,7 +248,7 @@ class ShellTest {
 
   private val creatingLibrary: @Composable () -> Unit = {
     val navigator = LocalShellNavigator.current
-    val content = TopLevelContent.Items(nothingPicked, onCreate = { navigator.push(Pushed) }) { header ->
+    val content = TopLevelContent.Items(nothingPicked, 0.dp, onCreate = { navigator.push(Pushed) }) { header ->
       Column { header() }
     }
     TopLevelScreen(Destination.Library, content)
@@ -261,6 +262,15 @@ class ShellTest {
     runOnIdle { harness.navigator.push(Pushed) }
     waitForIdle()
     onNodeWithText(NOTHING_PICKED).assertDoesNotExist()
+  }
+
+  @Test
+  fun aListsGroupLabelSitsOnTheGutter() = runComposeUiTest {
+    showApp(400.dp)
+    onNodeWithText(getString(Res.string.destination_settings)).performClick()
+    waitForIdle()
+
+    assertEquals(16.dp, onNodeWithText(getString(Res.string.settings_group_every_connection)).getBoundsInRoot().left)
   }
 
   @Test

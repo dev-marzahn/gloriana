@@ -4,7 +4,9 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -19,19 +21,26 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import dev.marzahn.gloriana.ui.components.GlorianaButton
+import dev.marzahn.gloriana.ui.components.GlorianaIconButton
+import dev.marzahn.gloriana.ui.components.GroupLabel
 import dev.marzahn.gloriana.ui.components.PanelFrame
 import dev.marzahn.gloriana.ui.components.tappable
 import dev.marzahn.gloriana.ui.resources.Res
-import dev.marzahn.gloriana.ui.resources.chat_settings
+import dev.marzahn.gloriana.ui.resources.character_page
+import dev.marzahn.gloriana.ui.resources.chat_character_deleted
 import dev.marzahn.gloriana.ui.resources.chat_settings_change_line
 import dev.marzahn.gloriana.ui.resources.chat_settings_chat
+import dev.marzahn.gloriana.ui.resources.chat_settings_close
 import dev.marzahn.gloriana.ui.resources.chat_settings_not_set
 import dev.marzahn.gloriana.ui.resources.chat_settings_started
 import dev.marzahn.gloriana.ui.resources.chat_settings_this_chat
 import dev.marzahn.gloriana.ui.resources.delete_chat
 import dev.marzahn.gloriana.ui.resources.export_chat
 import dev.marzahn.gloriana.ui.resources.export_chat_line
+import dev.marzahn.gloriana.ui.resources.ic_arrow_forward_20
 import dev.marzahn.gloriana.ui.resources.ic_chevron_right
+import dev.marzahn.gloriana.ui.resources.ic_close
 import dev.marzahn.gloriana.ui.resources.ic_delete
 import dev.marzahn.gloriana.ui.resources.ic_file_save_20
 import dev.marzahn.gloriana.ui.resources.not_while_writing
@@ -47,7 +56,8 @@ import kotlin.uuid.Uuid
 private val RowIconSize = 20.dp
 private val ChevronSize = 20.dp
 private val RowMinHeight = 52.dp
-private val PanelAvatarSize = 48.dp
+private val PanelAvatarSize = 72.dp
+private val CloseBarHeight = 56.dp
 
 private enum class RowTone { Normal, Danger }
 
@@ -57,6 +67,7 @@ class PanelActions(
   val onPick: (PickerKind, Uuid) -> Unit,
   val onExport: () -> Unit,
   val onDelete: () -> Unit,
+  val onOpenCharacter: (Uuid) -> Unit,
 )
 
 @Composable
@@ -85,42 +96,73 @@ internal fun ColumnScope.ChatSettingsPanel(
     return
   }
   val spacing = GlorianaTheme.spacing
-  PickerHeader(stringResource(Res.string.chat_settings), PickerExit.Close, actions.onClose)
+  CloseBar(actions.onClose)
   Column(
     Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(spacing.s16),
     verticalArrangement = Arrangement.spacedBy(spacing.s8),
   ) {
-    CharacterBlock(page, times)
+    CharacterBlock(page, times, actions.onOpenCharacter)
     if (page.canGoOn) ThisChatGroup(page, actions)
     ChatGroup(page, actions)
   }
 }
 
 @Composable
-private fun CharacterBlock(page: ChatPage, times: ChatTimes) {
+private fun CloseBar(onClose: () -> Unit) {
+  Row(
+    Modifier.fillMaxWidth().height(CloseBarHeight).padding(horizontal = GlorianaTheme.spacing.s8),
+    verticalAlignment = Alignment.CenterVertically,
+    horizontalArrangement = Arrangement.End,
+  ) {
+    GlorianaIconButton(Res.drawable.ic_close, stringResource(Res.string.chat_settings_close), onClose)
+  }
+}
+
+@Composable
+private fun CharacterBlock(page: ChatPage, times: ChatTimes, onOpenCharacter: (Uuid) -> Unit) {
   val colors = GlorianaTheme.colors
   val type = GlorianaTheme.type.material
-  val count = page.messages.size
-  Row(
-    Modifier.padding(bottom = GlorianaTheme.spacing.s8),
-    verticalAlignment = Alignment.CenterVertically,
-    horizontalArrangement = Arrangement.spacedBy(GlorianaTheme.spacing.s12),
+  val spacing = GlorianaTheme.spacing
+  val speaker = page.speaker
+  Column(
+    Modifier.fillMaxWidth().padding(bottom = spacing.s8),
+    horizontalAlignment = Alignment.CenterHorizontally,
   ) {
-    ChatAvatar(page.speaker.picture, PanelAvatarSize)
-    Column(Modifier.weight(1f)) {
-      Text(page.title, style = type.titleMedium, color = colors.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
-      Text(
-        pluralStringResource(Res.plurals.chat_settings_started, count, times.date(page.chat.startedAt), count),
-        style = type.bodyMedium,
-        color = colors.textMuted,
+    ChatAvatar(speaker.picture, PanelAvatarSize)
+    Spacer(Modifier.height(spacing.s12))
+    Text(
+      page.title,
+      style = type.titleLarge,
+      color = colors.text,
+      maxLines = 2,
+      overflow = TextOverflow.Ellipsis,
+      textAlign = TextAlign.Center,
+    )
+    Text(characterLine(page, times), style = type.bodyMedium, color = colors.textMuted, textAlign = TextAlign.Center)
+    if (speaker is ChatSpeaker.Of) {
+      Spacer(Modifier.height(spacing.s12))
+      GlorianaButton(
+        stringResource(Res.string.character_page),
+        { onOpenCharacter(speaker.id) },
+        Modifier.fillMaxWidth(),
+        icon = Res.drawable.ic_arrow_forward_20,
       )
     }
   }
 }
 
 @Composable
+private fun characterLine(page: ChatPage, times: ChatTimes): String = when (page.speaker) {
+  is ChatSpeaker.Of -> {
+    val count = page.messages.size
+    pluralStringResource(Res.plurals.chat_settings_started, count, times.date(page.chat.startedAt), count)
+  }
+  ChatSpeaker.Deleted -> stringResource(Res.string.chat_character_deleted)
+}
+
+@Composable
 private fun ThisChatGroup(page: ChatPage, actions: PanelActions) {
-  GroupLabel(stringResource(Res.string.chat_settings_this_chat))
+  GroupLabel(stringResource(Res.string.chat_settings_this_chat), GlorianaTheme.spacing.s12)
   PanelFrame {
     PickerKind.entries.forEachIndexed { index, kind ->
       if (index > 0) RowDivider()
@@ -138,7 +180,7 @@ private fun ThisChatGroup(page: ChatPage, actions: PanelActions) {
 @Composable
 private fun ChatGroup(page: ChatPage, actions: PanelActions) {
   val enabled = !page.writing
-  GroupLabel(stringResource(Res.string.chat_settings_chat))
+  GroupLabel(stringResource(Res.string.chat_settings_chat), GlorianaTheme.spacing.s12)
   PanelFrame {
     PanelRow(
       Res.drawable.ic_file_save_20,

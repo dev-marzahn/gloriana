@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
@@ -27,7 +26,6 @@ import dev.marzahn.gloriana.ui.chats.StartChatButton
 import dev.marzahn.gloriana.ui.components.BackButton
 import dev.marzahn.gloriana.ui.components.ButtonKind
 import dev.marzahn.gloriana.ui.components.GlorianaButton
-import dev.marzahn.gloriana.ui.navigation.ShellInsets
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.ic_arrow_forward_20
 import dev.marzahn.gloriana.ui.resources.setup_back
@@ -77,7 +75,6 @@ internal fun SetupFrame(
     modifier
       .fillMaxSize()
       .background(GlorianaTheme.colors.canvas)
-      .windowInsetsPadding(ShellInsets.safeDrawingWithoutKeyboard)
       .imePadding(),
     contentAlignment = Alignment.TopCenter,
   ) {
@@ -86,7 +83,7 @@ internal fun SetupFrame(
         .fillMaxHeight()
         .fillMaxWidth()
         .then(if (compact) Modifier else Modifier.widthIn(max = ColumnWidth))
-        .padding(horizontal = spacing.s16),
+        .padding(horizontal = GlorianaTheme.gutter),
     ) {
       val counted = step?.takeIf { it != SetupStep.Welcome }
       TopRow(actions.onBack.takeIf { counted != null }, actions.onSkipSetup)

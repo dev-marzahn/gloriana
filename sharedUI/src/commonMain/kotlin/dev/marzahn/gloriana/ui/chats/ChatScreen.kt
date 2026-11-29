@@ -31,6 +31,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.marzahn.gloriana.logic.storage.IdFactory
+import dev.marzahn.gloriana.ui.characters.openCharacterFromChat
 import dev.marzahn.gloriana.ui.components.ModalSidePanel
 import dev.marzahn.gloriana.ui.components.RetryNote
 import dev.marzahn.gloriana.ui.components.StandingSidePanel
@@ -108,6 +109,7 @@ private class ChatNavigation(
   val onOpen: (ConnectionRoute) -> Unit,
   val newConnectionForm: () -> ConnectionRoute.New,
   val onExport: () -> Unit,
+  val onOpenCharacter: (Uuid) -> Unit,
 )
 
 @Composable
@@ -140,6 +142,7 @@ fun ChatScreen(id: Uuid, modifier: Modifier = Modifier, viewModel: ChatViewModel
       ConnectionRoute.New(NewConnectionStart.FromNothing, Opening.fresh(ids), AfterSave.UseInChat(id))
     },
     onExport = { saver.choose(proposedFileName(title, SavedFileType.Jsonl), SavedFileType.Jsonl) },
+    onOpenCharacter = navigator::openCharacterFromChat,
   )
   val place = PanelPlace(standingOpen, panel.modalOpen, panel.picking)
   ChatContent(ui, draft, place, chatActions(viewModel::on, panel, navigation), rememberChatTimes(), modifier)
@@ -172,7 +175,6 @@ private fun chatActions(on: (ChatIntent) -> Unit, panel: PanelControl, navigatio
   return ChatScreenActions(
     header = HeaderActions(
       onBack = navigation.onBack,
-      onConnection = { standing -> panel.open(PickerKind.Connection, standing) },
       onTogglePanel = { standing, open -> if (open) panel.close(standing) else panel.open(null, standing) },
     ),
     messages = MessageActions({ on(ChatIntent.Retry) }, openSaved),
@@ -185,6 +187,10 @@ private fun chatActions(on: (ChatIntent) -> Unit, panel: PanelControl, navigatio
         onPick = { kind, id -> on(ChatIntent.Change(kind, id)) },
         onExport = navigation.onExport,
         onDelete = askToDelete,
+        onOpenCharacter = { characterId ->
+          panel.close(standing)
+          navigation.onOpenCharacter(characterId)
+        },
       )
     },
     asks = AskActions(
@@ -222,12 +228,12 @@ internal fun ChatContent(
         HorizontalDivider(thickness = 1.dp, color = GlorianaTheme.colors.borderSubtle)
         ChatBody(ui, draft, actions, Modifier.weight(1f))
       }
-      if (standing && open && page != null) {
-        StandingSidePanel { ChatSettingsPanel(page, place.picking, times, panel) }
+      if (standing && page != null) {
+        StandingSidePanel(open) { ChatSettingsPanel(page, place.picking, times, panel) }
       }
     }
-    if (!standing && open && page != null) {
-      ModalSidePanel(panel.onClose) { ChatSettingsPanel(page, place.picking, times, panel) }
+    if (!standing && page != null) {
+      ModalSidePanel(open, panel.onClose) { ChatSettingsPanel(page, place.picking, times, panel) }
     }
     val ask = ui.ask
     if (ask != null && page != null) ChatAskShown(ask, page, actions.asks)
@@ -238,16 +244,17 @@ internal fun ChatContent(
 private fun ChatBody(ui: ChatUi, draft: TextFieldState, actions: ChatScreenActions, modifier: Modifier = Modifier) {
   val spacing = GlorianaTheme.spacing
   val column = Modifier.widthIn(max = ColumnMaxWidth).fillMaxWidth()
+  val gutter = GlorianaTheme.gutter
   Column(modifier.fillMaxWidth().imePadding(), horizontalAlignment = Alignment.CenterHorizontally) {
     when (val state = ui.state) {
       ChatPageState.Loading -> {
         MessageSkeletons(column.weight(1f))
-        ChatComposer(draft, ComposerButton.Disabled, actions.composer, column.padding(spacing.s16))
+        ChatComposer(draft, ComposerButton.Disabled, actions.composer, column.padding(gutter, spacing.s16))
       }
       ChatPageState.CouldNotLoad -> RetryNote(
         stringResource(Res.string.chat_not_loaded),
         Res.string.chat_not_loaded_detail,
-        column.padding(spacing.s16),
+        column.padding(gutter, spacing.s16),
         onRetry = actions.onRetryLoading,
       )
       ChatPageState.Gone -> Spacer(Modifier.weight(1f))
@@ -269,7 +276,7 @@ private fun ComposerArea(
 ) {
   val spacing = GlorianaTheme.spacing
   Column(
-    modifier.padding(start = spacing.s16, end = spacing.s16, bottom = spacing.s16),
+    modifier.padding(start = GlorianaTheme.gutter, end = GlorianaTheme.gutter, bottom = spacing.s16),
     verticalArrangement = Arrangement.spacedBy(spacing.s8),
   ) {
     ChatNotes(page, note, actions.notes)

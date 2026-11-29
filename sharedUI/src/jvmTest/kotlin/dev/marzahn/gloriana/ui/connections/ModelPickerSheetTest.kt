@@ -1,5 +1,7 @@
 package dev.marzahn.gloriana.ui.connections
 
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsSelected
@@ -9,9 +11,15 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.v2.runComposeUiTest
+import androidx.compose.ui.text.font.FontWeight
 import dev.marzahn.gloriana.logic.connection.api.HostModel
+import dev.marzahn.gloriana.ui.resources.Res
+import dev.marzahn.gloriana.ui.resources.picker_clear_search
+import dev.marzahn.gloriana.ui.resources.picker_count
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import dev.marzahn.gloriana.ui.theme.WidthClass
+import kotlinx.coroutines.runBlocking
+import org.jetbrains.compose.resources.getString
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -55,15 +63,44 @@ class ModelPickerSheetTest {
   }
 
   @Test
-  fun noMatchSaysSo() = runComposeUiTest {
+  fun noMatchSaysSoAndClearSearchShowsEveryModelAgain() = runComposeUiTest {
     show()
     onNode(hasText("Search 3 models")).performTextInput("qwen")
     onNodeWithText("No models match \"qwen\".").assertExists()
+    onNodeWithText(runBlocking { getString(Res.string.picker_clear_search) }).performClick()
+    onNodeWithText("gpt-small").assertExists()
+  }
+
+  @Test
+  fun aSearchCountsItsMatchesOutOfAllModels() = runComposeUiTest {
+    show()
+    onNode(hasText("Search 3 models")).performTextInput("7")
+    onNodeWithText(runBlocking { getString(Res.string.picker_count, 2, 3) }).assertExists()
+  }
+
+  @Test
+  fun theMatchIsInTheAccentAtWeight600InTheNameAndTheId() = runComposeUiTest {
+    var accent = Color.Unspecified
+    setContent {
+      GlorianaTheme(WidthClass.Compact) {
+        accent = GlorianaTheme.colors.accentText
+        ModelPickerSheet("api.example.com", ModelList.Listed(models), "mistral-7b", { picked = it }, {}, {})
+      }
+    }
+    onNode(hasText("Search 3 models")).performTextInput("llama")
+    listOf("Llama 3 70B", "llama-3-70b").forEach { text ->
+      val shown = onNodeWithText(text, useUnmergedTree = true).fetchSemanticsNode()
+        .config[SemanticsProperties.Text].single()
+      val strong = shown.spanStyles.filter { it.item.fontWeight == FontWeight.W600 }
+      assertEquals(listOf(0 until 5), strong.map { it.start until it.end }, shown.text)
+      assertEquals(accent, strong.single().item.color, shown.text)
+    }
   }
 
   @Test
   fun theCurrentModelComesFirstUntilASearchKeepsTheHostsOrder() {
-    assertEquals(listOf("mistral-7b", "gpt-small", "llama-3-70b"), models.shownFor("", " mistral-7b ").map { it.id })
-    assertEquals(listOf("llama-3-70b", "mistral-7b"), models.shownFor("7", "mistral-7b").map { it.id })
+    val browsing = models.shownFor("", " mistral-7b ").map { it.model.id }
+    assertEquals(listOf("mistral-7b", "gpt-small", "llama-3-70b"), browsing)
+    assertEquals(listOf("llama-3-70b", "mistral-7b"), models.shownFor("7", "mistral-7b").map { it.model.id })
   }
 }

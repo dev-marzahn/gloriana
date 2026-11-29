@@ -47,10 +47,8 @@ import dev.marzahn.gloriana.ui.files.exportNote
 import dev.marzahn.gloriana.ui.files.proposedFileName
 import dev.marzahn.gloriana.ui.files.rememberFileSaver
 import dev.marzahn.gloriana.ui.chats.StartChatButton
-import dev.marzahn.gloriana.ui.navigation.Destination
 import dev.marzahn.gloriana.ui.navigation.LocalShellNavigator
 import dev.marzahn.gloriana.ui.resources.Res
-import dev.marzahn.gloriana.ui.resources.all_characters
 import dev.marzahn.gloriana.ui.resources.avatar_full_screen
 import dev.marzahn.gloriana.ui.resources.delete
 import dev.marzahn.gloriana.ui.resources.delete_failed
@@ -91,28 +89,34 @@ class PageActions(
 )
 
 @Composable
-fun CharacterScreen(id: Uuid, modifier: Modifier = Modifier, viewModel: CharacterViewModel = koinViewModel()) {
+fun CharacterScreen(
+  route: CharacterRoute,
+  modifier: Modifier = Modifier,
+  viewModel: CharacterViewModel = koinViewModel(),
+) {
   val navigator = LocalShellNavigator.current
+  val id = route.id
+  val stack = route.from.destination
   DisposableEffect(viewModel, id) {
     viewModel.show(id)
     viewModel.pageShown(id)
     onDispose { viewModel.pageHidden(id) }
   }
-  LaunchedEffect(viewModel) { viewModel.closeRequests.collect { navigator.pop(Destination.Library) } }
+  LaunchedEffect(viewModel) { viewModel.closeRequests.collect { navigator.pop(stack) } }
   val state by viewModel.state.collectAsStateWithLifecycle()
   var exporting by rememberSaveable { mutableStateOf(false) }
   var enlarged by rememberSaveable { mutableStateOf(false) }
   var pendingFormat by rememberSaveable { mutableStateOf<CardFormat?>(null) }
   val saver = rememberFileSaver { target -> pendingFormat?.let { viewModel.export(it, target) } }
   val actions = PageActions(
-    onBack = { navigator.pop(Destination.Library) },
+    onBack = { navigator.pop(stack) },
     onRetry = viewModel::retry,
     onExport = { exporting = true },
     onDismissExportNote = viewModel::dismissExportNote,
     onAvatar = { enlarged = true },
     onDelete = { viewModel.deletion.ask(id) },
   )
-  CharacterContent(state, actions, modifier)
+  CharacterContent(state, actions, modifier, route.from)
   val shown = state
   if (shown !is CharacterPageState.Shown) return
   val character = shown.character
@@ -133,11 +137,16 @@ fun CharacterScreen(id: Uuid, modifier: Modifier = Modifier, viewModel: Characte
 }
 
 @Composable
-internal fun CharacterContent(state: CharacterPageState, actions: PageActions, modifier: Modifier = Modifier) {
-  val spacing = GlorianaTheme.spacing
-  Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(spacing.s16)) {
-    if (GlorianaTheme.widthClass.navigation != Navigation.Workbench) {
-      BackButton(stringResource(Res.string.all_characters), actions.onBack)
+internal fun CharacterContent(
+  state: CharacterPageState,
+  actions: PageActions,
+  modifier: Modifier = Modifier,
+  from: CharacterPageFrom = CharacterPageFrom.Library,
+) {
+  val onWorkbench = GlorianaTheme.widthClass.navigation == Navigation.Workbench
+  Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(GlorianaTheme.gutter)) {
+    if (!onWorkbench || from == CharacterPageFrom.Chat) {
+      BackButton(stringResource(from.backLabel), actions.onBack)
     }
     when (state) {
       CharacterPageState.Loading -> Skeleton { PageSkeleton() }
@@ -181,7 +190,7 @@ private fun Header(character: Character, avatarPath: String?, exporting: Boolean
   val colors = GlorianaTheme.colors
   val shape = GlorianaTheme.shapes.panel
   var menu by rememberSaveable { mutableStateOf(false) }
-  Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(spacing.s12)) {
+  Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(spacing.s14)) {
     val avatarLabel = stringResource(Res.string.avatar_full_screen, character.fields.name)
     val opens = if (avatarPath != null) {
       Modifier.tappable(shape, Role.Image, avatarLabel, onClick = actions.onAvatar)

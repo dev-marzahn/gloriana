@@ -74,8 +74,10 @@
     <string name="greeting_next">Next greeting</string>
     <string name="picker_back">Back</string>
     <string name="chat_back">Back to Chats</string>
-    <string name="chat_no_connection">No Connection</string>
+    <string name="back_to_chat">Chat</string>
+    <string name="character_page">Character page</string>
     <string name="chat_settings">Chat settings</string>
+    <string name="chat_settings_close">Close chat settings</string>
     <string name="chat_no_greeting">%1$s's card has no greeting, so the chat starts empty.</string>
     <string name="chat_no_greeting_hint">Write the first message.</string>
     <string name="chat_not_loaded">This chat couldn't be loaded.</string>

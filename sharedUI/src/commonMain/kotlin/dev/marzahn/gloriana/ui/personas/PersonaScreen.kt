@@ -2,29 +2,21 @@ package dev.marzahn.gloriana.ui.personas
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.marzahn.gloriana.ui.components.Avatar
 import dev.marzahn.gloriana.ui.components.AvatarSize
-import dev.marzahn.gloriana.ui.components.ButtonKind
 import dev.marzahn.gloriana.ui.components.DefaultMark
 import dev.marzahn.gloriana.ui.components.DetailHeader
 import dev.marzahn.gloriana.ui.components.DetailPage
 import dev.marzahn.gloriana.ui.components.DetailSkeleton
-import dev.marzahn.gloriana.ui.components.GlorianaButton
-import dev.marzahn.gloriana.ui.components.GlorianaConfirmation
-import dev.marzahn.gloriana.ui.components.GlorianaIconButton
 import dev.marzahn.gloriana.ui.components.NotSavedCopy
 import dev.marzahn.gloriana.ui.components.NotSavedNote
 import dev.marzahn.gloriana.ui.components.PageBack
@@ -43,18 +35,14 @@ import dev.marzahn.gloriana.ui.navigation.Destination
 import dev.marzahn.gloriana.ui.navigation.GuardUnsavedChanges
 import dev.marzahn.gloriana.ui.navigation.LocalShellNavigator
 import dev.marzahn.gloriana.ui.navigation.UnsavedPage
-import dev.marzahn.gloriana.ui.navigation.discardConfirmation
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.back_to_personas
-import dev.marzahn.gloriana.ui.resources.cancel
 import dev.marzahn.gloriana.ui.resources.changes_not_saved
 import dev.marzahn.gloriana.ui.resources.delete_persona_chats
 import dev.marzahn.gloriana.ui.resources.discard_new_persona
 import dev.marzahn.gloriana.ui.resources.discard_new_persona_unnamed
 import dev.marzahn.gloriana.ui.resources.discard_persona_title
 import dev.marzahn.gloriana.ui.resources.discard_title
-import dev.marzahn.gloriana.ui.resources.edit
-import dev.marzahn.gloriana.ui.resources.ic_edit
 import dev.marzahn.gloriana.ui.resources.new_persona
 import dev.marzahn.gloriana.ui.resources.not_saved_yet
 import dev.marzahn.gloriana.ui.resources.persona_default_cant_delete
@@ -87,7 +75,6 @@ fun PersonaScreen(route: PersonaRoute, modifier: Modifier = Modifier) {
   val navigator = LocalShellNavigator.current
   val sessions: PersonaSessions = koinInject()
   val nameFocus = remember { FocusRequester() }
-  var askingToCancel by rememberSaveable(route) { mutableStateOf(false) }
   LaunchedEffect(viewModel, route) { viewModel.show(route) }
   LaunchedEffect(viewModel) { viewModel.focusName.collect { nameFocus.requestFocus() } }
   val state by viewModel.state.collectAsStateWithLifecycle()
@@ -108,18 +95,7 @@ fun PersonaScreen(route: PersonaRoute, modifier: Modifier = Modifier) {
       UnsavedPage(copy.title, copy.message, copy.quittingName, discard = { sessions.discard(route) })
     }
   }
-  val discardEditing = {
-    askingToCancel = false
-    when (route) {
-      is PersonaRoute.New -> navigator.closeWithoutAsking(Destination.Library, route)
-      is PersonaRoute.Saved -> viewModel.on(PersonaIntent.Discard)
-    }
-  }
-  val actions = PersonaPageActions(
-    onBack = { navigator.pop(Destination.Library) },
-    onIntent = viewModel::on,
-    onCancel = { if (shown?.hasChanges == true) askingToCancel = true else discardEditing() },
-  )
+  val actions = PersonaPageActions(onBack = { navigator.pop(Destination.Library) }, onIntent = viewModel::on)
   PersonaPageContent(state, actions, nameFocus, modifier)
   shown?.let { page ->
     PersonaDeleteQuestion(
@@ -127,13 +103,6 @@ fun PersonaScreen(route: PersonaRoute, modifier: Modifier = Modifier) {
       page.savedName,
       onConfirm = { viewModel.on(PersonaIntent.ConfirmDelete) },
       onDismiss = { viewModel.on(PersonaIntent.CancelDelete) },
-    )
-  }
-  if (askingToCancel && leaving != null) {
-    GlorianaConfirmation(
-      discardConfirmation(leaving.title, leaving.message),
-      onConfirm = discardEditing,
-      onDismiss = { askingToCancel = false },
     )
   }
 }
@@ -177,9 +146,9 @@ internal fun PersonaPageContent(
         }
       is PersonaPageState.Shown -> {
         Header(state, actions.onIntent)
-        if (state.isEditing) EditingActions(state, actions)
+        SaveButton(state.session.isSaving, state.canSave, { actions.onIntent(PersonaIntent.Save) })
         Outcome(state, actions.onIntent)
-        PersonaPanels(state, PersonaFieldEditing(nameFocus, actions.onIntent).takeIf { state.isEditing })
+        PersonaPanels(state, PersonaFieldEditing(nameFocus, actions.onIntent))
       }
     }
   }
@@ -202,12 +171,7 @@ private fun Header(page: PersonaPageState.Shown, onIntent: (PersonaIntent) -> Un
       DefaultMark(page.isDefault)
     },
     actions = {
-      if (page.stored != null && !page.isEditing) {
-        GlorianaIconButton(Res.drawable.ic_edit, stringResource(Res.string.edit), {
-          onIntent(PersonaIntent.StartEditing)
-        })
-        PersonaMoreMenu(page, onIntent)
-      }
+      if (page.stored != null) PersonaMoreMenu(page, onIntent)
     },
   )
 }
@@ -221,15 +185,6 @@ private fun PersonaMoreMenu(page: PersonaPageState.Shown, onIntent: (PersonaInte
     onMakeDefault = { onIntent(PersonaIntent.MakeDefault) },
     onDelete = { onIntent(PersonaIntent.AskToDelete) },
   )
-}
-
-@Composable
-private fun EditingActions(page: PersonaPageState.Shown, actions: PersonaPageActions) {
-  val saving = page.session.isSaving
-  Row(horizontalArrangement = Arrangement.spacedBy(GlorianaTheme.spacing.s8)) {
-    SaveButton(saving, page.canSave, { actions.onIntent(PersonaIntent.Save) })
-    GlorianaButton(stringResource(Res.string.cancel), actions.onCancel, kind = ButtonKind.Ghost, enabled = !saving)
-  }
 }
 
 @Composable

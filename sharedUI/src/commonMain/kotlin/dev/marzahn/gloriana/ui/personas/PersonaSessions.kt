@@ -25,9 +25,7 @@ data class PersonaSession(
 
   val isIdle: Boolean get() = work.isIdle && !isSaving
 
-  override val storedActionsShown: Boolean get() = editing == null
-
-  override val canActOnStored: Boolean get() = isIdle && storedActionsShown
+  override val canActOnStored: Boolean get() = isIdle
 
   override fun withWork(work: ItemWork) = copy(work = work)
 
@@ -36,13 +34,9 @@ data class PersonaSession(
   fun canSave(route: PersonaRoute): Boolean =
     isIdle && editing != null && (route is PersonaRoute.New || editing.hasChanges)
 
-  fun holdsNothing(route: PersonaRoute): Boolean =
-    holdsNoEdits(route) && work.holdsNothing && !nameMissing && notSaved == null && savedAs == null
-
-  private fun holdsNoEdits(route: PersonaRoute): Boolean = when (route) {
-    is PersonaRoute.New -> editing?.holdsNothingBeyondTheStoredValue != false
-    is PersonaRoute.Saved -> editing == null
-  }
+  val holdsNothing: Boolean
+    get() = editing?.holdsNothingBeyondTheStoredValue != false && work.holdsNothing && !nameMissing &&
+      notSaved == null && savedAs == null
 
   companion object {
     val BlankFields = PersonaFields(name = "")
@@ -57,8 +51,8 @@ data class PersonaSession(
 private val StoredPersonas = StoredKeys<PersonaRoute>(PersonaRoute::Saved) { (it as? PersonaRoute.Saved)?.id }
 
 class PersonaSessions {
-  private val sessions = KeyedSessions<PersonaRoute, PersonaSession>(PersonaSession::initial) { route, session ->
-    session.holdsNothing(route)
+  private val sessions = KeyedSessions<PersonaRoute, PersonaSession>(PersonaSession::initial) { _, session ->
+    session.holdsNothing
   }
 
   val storedWork: ItemWorkSessions = KeyedItemWork(sessions, StoredPersonas)
@@ -74,22 +68,16 @@ class PersonaSessions {
     session.copy(editing = session.editing?.storedNow(stored))
   }
 
-  fun startEditing(route: PersonaRoute, stored: PersonaFields) = sessions.update(route) { session ->
-    if (session.editing != null || !session.isIdle) {
-      session
-    } else {
-      session.copy(editing = UnsavedCopy.of(stored), work = ItemWork())
+  fun edit(route: PersonaRoute, latestStored: PersonaFields?, edit: DraftEdit<PersonaFields>) =
+    sessions.update(route) { session ->
+      val editing = (session.editing ?: latestStored?.let(UnsavedCopy.Companion::of))
+        ?.takeUnless { it.isSaving } ?: return@update session
+      session.copy(
+        editing = editing.edited(edit),
+        notSaved = null,
+        nameMissing = session.nameMissing && edit !is PersonaIntent.SetName,
+      )
     }
-  }
-
-  fun edit(route: PersonaRoute, edit: DraftEdit<PersonaFields>) = sessions.update(route) { session ->
-    val editing = session.editing?.takeUnless { it.isSaving } ?: return@update session
-    session.copy(
-      editing = editing.edited(edit),
-      notSaved = null,
-      nameMissing = session.nameMissing && edit !is PersonaIntent.SetName,
-    )
-  }
 
   fun discard(route: PersonaRoute) = when (route) {
     is PersonaRoute.New -> sessions.forget(route)

@@ -48,7 +48,8 @@ class PersonaViewModelTest {
       assertEquals(PersonaRoute.Saved(route.opening.id), saved.route)
       assertEquals("Wren", saved.fields.name)
       assertTrue(
-        seen.filterIsInstance<PersonaPageState.Shown>().none { it.route is PersonaRoute.New && !it.isEditing },
+        seen.filterIsInstance<PersonaPageState.Shown>()
+          .none { it.route is PersonaRoute.New && it.session.editing == null },
       )
       coroutineContext.cancelChildren()
     }

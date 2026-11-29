@@ -7,7 +7,7 @@ import dev.marzahn.gloriana.logic.presets.PresetRepository
 import dev.marzahn.gloriana.logic.presets.PresetSummary
 import dev.marzahn.gloriana.ui.lists.DefaultAndDelete
 import dev.marzahn.gloriana.ui.lists.Deleted
-import dev.marzahn.gloriana.ui.lists.RowWork
+import dev.marzahn.gloriana.ui.lists.ItemWork
 import dev.marzahn.gloriana.ui.lists.UserOrderMoves
 import dev.marzahn.gloriana.ui.state.WhileCollected
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -30,7 +30,7 @@ sealed interface PresetsListing {
   data class Loaded(
     val presets: List<PresetSummary>,
     val defaultId: Uuid?,
-    val work: Map<Uuid, RowWork> = emptyMap(),
+    val work: Map<Uuid, ItemWork> = emptyMap(),
   ) : PresetsListing
 }
 
@@ -58,7 +58,7 @@ class PresetsViewModel(
 
   @OptIn(ExperimentalCoroutinesApi::class)
   private val listing: Flow<PresetsListing> = attempt.flatMapLatest {
-    combine<List<PresetSummary>, Uuid?, Map<Uuid, RowWork>, PresetsListing>(
+    combine<List<PresetSummary>, Uuid?, Map<Uuid, ItemWork>, PresetsListing>(
       moves.arranged,
       repository.defaultPreset(),
       sessions.storedWork.rowWork,

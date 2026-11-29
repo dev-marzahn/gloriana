@@ -30,6 +30,8 @@ import dev.marzahn.gloriana.logic.connection.api.HostModel
 import dev.marzahn.gloriana.ui.components.ButtonKind
 import dev.marzahn.gloriana.ui.components.GlorianaButton
 import dev.marzahn.gloriana.ui.components.GlorianaSheet
+import dev.marzahn.gloriana.ui.components.GroupLabel
+import dev.marzahn.gloriana.ui.components.NoSearchMatch
 import dev.marzahn.gloriana.ui.components.NoteCard
 import dev.marzahn.gloriana.ui.components.NoteLine
 import dev.marzahn.gloriana.ui.components.SearchField
@@ -38,6 +40,8 @@ import dev.marzahn.gloriana.ui.components.Skeleton
 import dev.marzahn.gloriana.ui.components.SkeletonBlock
 import dev.marzahn.gloriana.ui.components.SkeletonSurface
 import dev.marzahn.gloriana.ui.components.boldThenPlain
+import dev.marzahn.gloriana.ui.components.highlighted
+import dev.marzahn.gloriana.ui.components.rangeOf
 import dev.marzahn.gloriana.ui.components.tappable
 import dev.marzahn.gloriana.ui.components.textWith
 import dev.marzahn.gloriana.ui.resources.Res
@@ -50,6 +54,7 @@ import dev.marzahn.gloriana.ui.resources.model_list_failed
 import dev.marzahn.gloriana.ui.resources.no_model_matches
 import dev.marzahn.gloriana.ui.resources.pick_model_count
 import dev.marzahn.gloriana.ui.resources.pick_model_title
+import dev.marzahn.gloriana.ui.resources.picker_count
 import dev.marzahn.gloriana.ui.resources.retry
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import dev.marzahn.gloriana.ui.theme.SheetStyle
@@ -92,7 +97,7 @@ fun ModelPickerSheet(
         is ModelList.Listed -> {
           val placeholder = pluralStringResource(Res.plurals.filter_models, list.models.size, list.models.size)
           SearchField(filter, { filter = it }, placeholder, Modifier.fillMaxWidth())
-          ModelRows(list.models, filter, current, onPick)
+          ModelRows(list.models, filter, current, onPick, onClear = { filter = "" })
         }
         is ModelList.Failed -> NoteCard {
           when (val refusal = list.refusal) {
@@ -116,35 +121,43 @@ fun ModelPickerSheet(
   }
 }
 
-internal fun List<HostModel>.shownFor(filter: String, current: String): List<HostModel> {
+internal class ModelMatch(val model: HostModel, val inName: IntRange?, val inId: IntRange?)
+
+internal fun List<HostModel>.shownFor(filter: String, current: String): List<ModelMatch> {
   val query = filter.trim()
   val chosen = current.trim()
-  return if (query.isEmpty()) sortedByDescending { it.id == chosen } else filter { it.matches(query) }
+  if (query.isEmpty()) return sortedByDescending { it.id == chosen }.map { ModelMatch(it, null, null) }
+  return mapNotNull { model ->
+    val inName = model.shownName?.rangeOf(query)
+    val inId = model.id.rangeOf(query)
+    if (inName == null && inId == null) null else ModelMatch(model, inName, inId)
+  }
 }
-
-private fun HostModel.matches(query: String) =
-  id.contains(query, ignoreCase = true) || name?.contains(query, ignoreCase = true) == true
 
 private val HostModel.shownName: String? get() = name?.trim()?.takeIf { it.isNotEmpty() && it != id }
 
 @Composable
-private fun ModelRows(models: List<HostModel>, filter: String, current: String, onPick: (HostModel) -> Unit) {
-  val shown = models.shownFor(filter, current)
-  if (shown.isEmpty()) {
-    Text(
-      stringResource(Res.string.no_model_matches, filter.trim()),
-      style = GlorianaTheme.type.material.bodyMedium,
-      color = GlorianaTheme.colors.textMuted,
-    )
-    return
+private fun ModelRows(
+  models: List<HostModel>,
+  filter: String,
+  current: String,
+  onPick: (HostModel) -> Unit,
+  onClear: () -> Unit,
+) {
+  val query = filter.trim()
+  val shown = models.shownFor(query, current)
+  if (shown.isEmpty()) return NoSearchMatch(stringResource(Res.string.no_model_matches, query), onClear)
+  if (query.isNotEmpty()) {
+    GroupLabel(stringResource(Res.string.picker_count, shown.size, models.size), GlorianaTheme.spacing.s8)
   }
   LazyColumn(Modifier.fillMaxWidth().heightIn(max = ListHeight)) {
-    items(shown, key = { it.id }) { model -> ModelRow(model, model.id == current.trim(), onPick) }
+    items(shown, key = { it.model.id }) { match -> ModelRow(match, match.model.id == current.trim(), onPick) }
   }
 }
 
 @Composable
-private fun ModelRow(model: HostModel, current: Boolean, onPick: (HostModel) -> Unit) {
+private fun ModelRow(match: ModelMatch, current: Boolean, onPick: (HostModel) -> Unit) {
+  val model = match.model
   val colors = GlorianaTheme.colors
   val type = GlorianaTheme.type.material
   val spacing = GlorianaTheme.spacing
@@ -163,11 +176,12 @@ private fun ModelRow(model: HostModel, current: Boolean, onPick: (HostModel) -> 
   ) {
     Column(Modifier.weight(1f)) {
       val name = model.shownName
+      val id = highlighted(model.id, match.inId)
       if (name == null) {
-        Text(model.id, style = type.bodyLarge.copy(fontFamily = FontFamily.Monospace), color = colors.text)
+        Text(id, style = type.bodyLarge.copy(fontFamily = FontFamily.Monospace), color = colors.text)
       } else {
-        Text(name, style = type.bodyLarge, color = colors.text)
-        Text(model.id, style = type.bodySmall.copy(fontFamily = FontFamily.Monospace), color = colors.textSubtle)
+        Text(highlighted(name, match.inName), style = type.bodyLarge, color = colors.text)
+        Text(id, style = type.bodySmall.copy(fontFamily = FontFamily.Monospace), color = colors.textSubtle)
       }
     }
     if (current) Icon(painterResource(Res.drawable.ic_check_20), null, tint = colors.accentText)

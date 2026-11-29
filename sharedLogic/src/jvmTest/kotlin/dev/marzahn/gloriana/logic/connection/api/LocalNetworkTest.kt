@@ -14,7 +14,6 @@ import java.nio.file.Path
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
-import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNotEquals
 import kotlin.test.assertTrue
@@ -65,19 +64,11 @@ class LocalNetworkTest {
   private fun calls(access: LocalNetworkAccess) = HostCalls(OkHttpModelClients(access, printerOnThisDevice), access)
 
   @Test
-  fun theLocalNetworkIsThePrivateRangesButNotThisDevice() {
-    listOf("10.0.2.2", "172.16.0.1", "192.168.1.20", "169.254.1.1", "100.64.0.1", "fe80::1", "fd12::1")
-      .forEach { assertTrue(address(it).needsLocalNetwork(), it) }
-    listOf("127.0.0.1", "::1", "8.8.8.8", "2001:4860::8888")
-      .forEach { assertFalse(address(it).needsLocalNetwork(), it) }
-  }
-
-  @Test
   fun aSocketToTheLocalNetworkIsRefusedBeforeConnectingWhileAccessIsDenied() {
     val denied = AskedLocalNetwork(answer = false)
 
     listOf("10.0.2.2", "192.168.1.20", "fd12::1").forEach { literal ->
-      LocalNetworkCheckedSockets(denied).createSocket().use { socket ->
+      localNetworkCheckedSockets(denied).createSocket().use { socket ->
         assertFailsWith<LocalNetworkRefused>(literal) { socket.connect(InetSocketAddress(address(literal), 1)) }
       }
     }
@@ -88,7 +79,7 @@ class LocalNetworkTest {
     val denied = AskedLocalNetwork(answer = false)
     val port = Url(stub.host.address).port
 
-    LocalNetworkCheckedSockets(denied).createSocket().use { socket ->
+    localNetworkCheckedSockets(denied).createSocket().use { socket ->
       socket.connect(InetSocketAddress(address("127.0.0.1"), port))
       assertTrue(socket.isConnected)
     }

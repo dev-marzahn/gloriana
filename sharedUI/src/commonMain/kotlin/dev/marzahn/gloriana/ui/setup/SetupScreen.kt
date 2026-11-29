@@ -4,6 +4,7 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -34,6 +35,7 @@ import dev.marzahn.gloriana.ui.navigation.Destination
 import dev.marzahn.gloriana.ui.navigation.LocalPageBack
 import dev.marzahn.gloriana.ui.navigation.LocalShellNavigator
 import dev.marzahn.gloriana.ui.navigation.Opening
+import dev.marzahn.gloriana.ui.navigation.ShellInsets
 import dev.marzahn.gloriana.ui.navigation.ShellNavigator
 import dev.marzahn.gloriana.ui.navigation.closePushedPagesWithoutAsking
 import dev.marzahn.gloriana.ui.navigation.rememberPushTransitions
@@ -89,7 +91,7 @@ private fun SetupPages(settingsPages: List<NavEntry<NavKey>>, modifier: Modifier
   CompositionLocalProvider(LocalPageBack provides back) {
     NavDisplay(
       entries = listOf(setupEntry) + settingsPages,
-      modifier = modifier,
+      modifier = modifier.windowInsetsPadding(ShellInsets.safeDrawingWithoutKeyboard),
       transitionSpec = { push.forward() },
       popTransitionSpec = { push.backward() },
       predictivePopTransitionSpec = { push.scrubbedBackward() },

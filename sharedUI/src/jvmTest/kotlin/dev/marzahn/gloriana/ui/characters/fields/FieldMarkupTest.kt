@@ -117,10 +117,48 @@ class FieldMarkupTest {
       paragraph(Inline.Link("https://x.org", listOf(Text("go")))),
       parseFieldMarkup("[go](https://x.org)"),
     )
-    assertEquals(listOf(FieldBlock.ImageNotLoaded("cat")), parseFieldMarkup("![cat](https://x.org/cat.png)"))
     assertEquals(
-      listOf(Paragraph(listOf(Text("before"))), FieldBlock.ImageNotLoaded(""), Paragraph(listOf(Text("after")))),
+      listOf(FieldBlock.Image("https://x.org/cat.png", "cat")),
+      parseFieldMarkup("![cat](https://x.org/cat.png)"),
+    )
+    assertEquals(
+      listOf(
+        Paragraph(listOf(Text("before"))),
+        FieldBlock.Image("data:image/png;base64,AA", ""),
+        Paragraph(listOf(Text("after"))),
+      ),
       parseFieldMarkup("before <img src=\"data:image/png;base64,AA\"> after"),
+    )
+  }
+
+  @Test
+  fun `an image inside formatting stands on its own and the formatting goes on around it`() {
+    assertEquals(
+      listOf(
+        Paragraph(listOf(bold(Text("a")))),
+        FieldBlock.Image("u.png", "x"),
+        Paragraph(listOf(bold(Text("b")))),
+      ),
+      parseFieldMarkup("**a ![x](u.png) b**"),
+    )
+    assertEquals(
+      listOf(FieldBlock.Image("u.png", "x")),
+      parseFieldMarkup("<a href=\"https://x.org\"><img src=\"u.png\" alt=\"x\"></a>"),
+    )
+  }
+
+  @Test
+  fun `an image in a heading stands on its own, and one in a summary stands above the fold`() {
+    assertEquals(
+      listOf(FieldBlock.Heading(2, listOf(Text("Title"))), FieldBlock.Image("u.png", "x")),
+      parseFieldMarkup("<h2>Title <img src=\"u.png\" alt=\"x\"></h2>"),
+    )
+    assertEquals(
+      listOf(
+        FieldBlock.Image("u.png", "x"),
+        FieldBlock.Details(listOf(Text("More")), listOf(Paragraph(listOf(Text("Body"))))),
+      ),
+      parseFieldMarkup("<details><summary>More <img src=\"u.png\" alt=\"x\"></summary>Body</details>"),
     )
   }
 

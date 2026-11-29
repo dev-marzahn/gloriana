@@ -83,7 +83,7 @@ fun DetailPage(back: PageBack, modifier: Modifier = Modifier, content: @Composab
   val spacing = GlorianaTheme.spacing
   val onWorkbench = GlorianaTheme.widthClass.navigation == Navigation.Workbench
   Column(
-    modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(if (onWorkbench) spacing.s20 else spacing.s16),
+    modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(GlorianaTheme.gutter),
     verticalArrangement = Arrangement.spacedBy(spacing.s16),
   ) {
     BackRow(back, showsBack = !onWorkbench || back.shown == BackButtonShown.OnEveryWidth)

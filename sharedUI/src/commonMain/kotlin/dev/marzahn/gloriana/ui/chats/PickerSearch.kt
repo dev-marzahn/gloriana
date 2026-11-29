@@ -1,5 +1,6 @@
 package dev.marzahn.gloriana.ui.chats
 
+import dev.marzahn.gloriana.ui.components.rangeOf
 import kotlin.uuid.Uuid
 
 class PickerItem(val id: Uuid, val name: String, val line: String?, val isDefault: Boolean)
@@ -42,9 +43,4 @@ fun snippetAround(text: String, match: IntRange?): Snippet {
 private fun snippetStart(text: String, match: IntRange): Int {
   if (match.first <= SNIPPET_LEAD) return 0
   return text.lastIndexOf(' ', match.first - SNIPPET_LEAD) + 1
-}
-
-fun String.rangeOf(needle: String): IntRange? {
-  val start = indexOf(needle, ignoreCase = true)
-  return if (start < 0) null else start until start + needle.length
 }

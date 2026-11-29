@@ -16,7 +16,6 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
@@ -100,8 +99,9 @@ fun ColumnScope.GreetingReader(
       },
     key = { it },
   ) { page ->
-    Box(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(spacing.s16)) {
-      Text(greetings[page], style = GlorianaTheme.type.reading, color = colors.text)
+    val gutter = GlorianaTheme.gutter
+    Box(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(gutter, spacing.s12)) {
+      MessageBody(greetings[page], GlorianaTheme.type.reading, colors.text)
     }
   }
   ReaderFoot(position, greetings.lastIndex, step) { onUse(position) }
@@ -112,7 +112,7 @@ fun ColumnScope.GreetingReader(
 private fun ReaderFoot(position: Int, last: Int, step: (Int) -> Unit, onUse: () -> Unit) {
   val spacing = GlorianaTheme.spacing
   Row(
-    Modifier.fillMaxWidth().padding(spacing.s16),
+    Modifier.fillMaxWidth().padding(start = GlorianaTheme.gutter, end = GlorianaTheme.gutter, bottom = spacing.s16),
     verticalAlignment = Alignment.CenterVertically,
     horizontalArrangement = Arrangement.spacedBy(spacing.s12),
   ) {

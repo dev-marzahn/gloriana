@@ -3,16 +3,12 @@ package dev.marzahn.gloriana.ui.personas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.text.TextStyle
-import dev.marzahn.gloriana.logic.personas.PersonaFields
 import dev.marzahn.gloriana.ui.components.GlorianaTextField
 import dev.marzahn.gloriana.ui.components.LabelledField
 import dev.marzahn.gloriana.ui.components.Panel
@@ -45,61 +41,21 @@ private const val DESCRIPTION_LINES = 3
 private const val NAME_PLACEHOLDER = "{{user}}"
 
 @Composable
-internal fun PersonaPanels(page: PersonaPageState.Shown, editing: PersonaFieldEditing?) {
-  val spacing = GlorianaTheme.spacing
-  Column(verticalArrangement = Arrangement.spacedBy(spacing.s24)) {
-    if (editing == null) ReadPanels(page.fields) else EditingPanels(page, editing)
+internal fun PersonaPanels(page: PersonaPageState.Shown, editing: PersonaFieldEditing) {
+  if (page.stored == null) LaunchedEffect(editing.nameFocus) { editing.nameFocus.requestFocus() }
+  Column(verticalArrangement = Arrangement.spacedBy(GlorianaTheme.spacing.s24)) {
+    SentPanel(page, editing)
+    PrivatePanel(page, editing.onIntent)
   }
 }
 
 class PersonaFieldEditing(val nameFocus: FocusRequester, val onIntent: (PersonaIntent) -> Unit)
 
 @Composable
-private fun ReadPanels(fields: PersonaFields) {
-  val type = GlorianaTheme.type
-  val colors = GlorianaTheme.colors
-  Panel(
-    Res.drawable.ic_description,
-    stringResource(Res.string.persona_panel_sent),
-    listOf(
-      { ValueRow(Res.string.field_name, fields.name, type.material.bodyLarge) },
-      { ValueRow(Res.string.field_description, fields.description, type.reading) },
-      { ValueRow(Res.string.field_pronouns, "", type.material.bodyLarge) },
-    ),
-  )
-  Panel(
-    Res.drawable.ic_lock,
-    stringResource(Res.string.persona_panel_private),
-    listOf(
-      { ValueRow(Res.string.persona_field_label, fields.personaLabel, type.material.bodyLarge) },
-      { ValueRow(Res.string.persona_field_note, fields.personaNote, type.material.bodyMedium, colors.textMuted) },
-    ),
-  )
-}
-
-@Composable
-private fun ValueRow(label: StringResource, value: String, style: TextStyle, color: Color = GlorianaTheme.colors.text) {
-  val colors = GlorianaTheme.colors
-  Column(verticalArrangement = Arrangement.spacedBy(GlorianaTheme.spacing.s6)) {
-    Text(stringResource(label), style = GlorianaTheme.type.material.labelMedium, color = colors.textSubtle)
-    if (value.isBlank()) {
-      Text(
-        stringResource(Res.string.persona_not_set),
-        style = GlorianaTheme.type.material.bodyMedium,
-        color = colors.textSubtle,
-      )
-    } else {
-      Text(value, style = style, color = color)
-    }
-  }
-}
-
-@Composable
-private fun EditingPanels(page: PersonaPageState.Shown, editing: PersonaFieldEditing) {
+private fun SentPanel(page: PersonaPageState.Shown, editing: PersonaFieldEditing) {
   val fields = page.fields
   val enabled = !page.session.isSaving
   val onIntent = editing.onIntent
-  LaunchedEffect(editing.nameFocus) { editing.nameFocus.requestFocus() }
   Panel(
     Res.drawable.ic_description,
     stringResource(Res.string.persona_panel_sent),
@@ -131,6 +87,12 @@ private fun EditingPanels(page: PersonaPageState.Shown, editing: PersonaFieldEdi
       },
     ),
   )
+}
+
+@Composable
+private fun PrivatePanel(page: PersonaPageState.Shown, onIntent: (PersonaIntent) -> Unit) {
+  val fields = page.fields
+  val enabled = !page.session.isSaving
   Panel(
     Res.drawable.ic_lock,
     stringResource(Res.string.persona_panel_private),

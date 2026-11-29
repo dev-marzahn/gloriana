@@ -1,6 +1,5 @@
 package dev.marzahn.gloriana.ui.chats
 
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
@@ -10,13 +9,13 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.marzahn.gloriana.ui.characters.showLibrary
 import dev.marzahn.gloriana.ui.components.AddRow
 import dev.marzahn.gloriana.ui.components.AvatarSize
 import dev.marzahn.gloriana.ui.components.EmptyAction
 import dev.marzahn.gloriana.ui.components.EmptyBlock
+import dev.marzahn.gloriana.ui.components.GroupLabel
 import dev.marzahn.gloriana.ui.components.LineTone
 import dev.marzahn.gloriana.ui.components.ListDensity
 import dev.marzahn.gloriana.ui.components.ListRow
@@ -26,6 +25,9 @@ import dev.marzahn.gloriana.ui.components.RowSelection
 import dev.marzahn.gloriana.ui.components.Skeleton
 import dev.marzahn.gloriana.ui.components.listMotion
 import dev.marzahn.gloriana.ui.lists.RowSkeletons
+import dev.marzahn.gloriana.ui.lists.drawnBoxInset
+import dev.marzahn.gloriana.ui.lists.topLevelListInset
+import dev.marzahn.gloriana.ui.lists.topLevelListPadding
 import dev.marzahn.gloriana.ui.navigation.Destination
 import dev.marzahn.gloriana.ui.navigation.LocalShellNavigator
 import dev.marzahn.gloriana.ui.navigation.TopLevelContent
@@ -99,7 +101,7 @@ internal fun ChatsContent(
       heading = stringResource(Res.string.chats_nothing_picked),
       text = stringResource(Res.string.chats_nothing_picked_text),
     )
-    TopLevelContent.Items(nothingPicked, onCreate = actions.onPickCharacter) { header ->
+    TopLevelContent.Items(nothingPicked, topLevelListInset, onCreate = actions.onPickCharacter) { header ->
       ChatRows(state, actions, selected, times, header)
     }
   }
@@ -119,7 +121,7 @@ private fun ChatRows(
   val spacing = GlorianaTheme.spacing
   LazyColumn(
     Modifier.fillMaxSize(),
-    contentPadding = PaddingValues(spacing.s8, if (inPane) spacing.s8 else 0.dp, spacing.s8, spacing.s16),
+    contentPadding = topLevelListPadding(inPane),
   ) {
     item(key = "header", contentType = "header") { header() }
     when (state) {
@@ -135,7 +137,7 @@ private fun ChatRows(
           AddRow(
             stringResource(Res.string.chats_start_new),
             actions.onPickCharacter,
-            listMotion().padding(top = spacing.s8),
+            listMotion().padding(top = spacing.s8).padding(horizontal = drawnBoxInset(density)),
             density,
           )
         }
@@ -150,7 +152,7 @@ private fun LazyListScope.group(
   row: @Composable LazyItemScope.(ChatRow) -> Unit,
 ) {
   if (rows.isEmpty()) return
-  item(key = label.key, contentType = "group") { GroupLabel(stringResource(label)) }
+  item(key = label.key, contentType = "group") { GroupLabel(stringResource(label), topLevelListInset) }
   items(rows, key = { it.id.toString() }) { row(it) }
 }
 

@@ -9,6 +9,7 @@ import androidx.compose.foundation.lazy.grid.LazyGridScope
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -16,6 +17,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.marzahn.gloriana.ui.characters.CharacterRoute
@@ -165,14 +167,18 @@ internal fun LibraryContent(
         action = EmptyAction(stringResource(Res.string.create), Res.drawable.ic_add_20, actions.onCreate),
       ),
     )
-    LibraryState.Loading -> TopLevelContent.Items(nothingPicked, onCreate = actions.onCreate) { header ->
+    LibraryState.Loading -> TopLevelContent.Items(nothingPicked, gridMargin(), onCreate = actions.onCreate) { header ->
       Grid(header) { skeletons() }
     }
-    LibraryState.CouldNotLoad -> TopLevelContent.Items(nothingPicked, onCreate = actions.onCreate) { header ->
+    LibraryState.CouldNotLoad -> TopLevelContent.Items(
+      nothingPicked,
+      gridMargin(),
+      onCreate = actions.onCreate,
+    ) { header ->
       val error = stringResource(Res.string.characters_error)
       Grid(header) { wide("error") { ErrorNote(error, onRetry = actions.onRetry) } }
     }
-    is LibraryState.Shown -> TopLevelContent.Items(nothingPicked, onCreate = actions.onCreate) { header ->
+    is LibraryState.Shown -> TopLevelContent.Items(nothingPicked, gridMargin(), onCreate = actions.onCreate) { header ->
       Grid(header) { metrics -> shown(state, metrics, actions, selected) }
     }
   }
@@ -180,11 +186,16 @@ internal fun LibraryContent(
 }
 
 @Composable
+@ReadOnlyComposable
+private fun gridMargin(): Dp =
+  if (GlorianaTheme.widthClass.navigation == Navigation.Workbench) GlorianaTheme.spacing.s8 else GlorianaTheme.gutter
+
+@Composable
 private fun Grid(header: @Composable () -> Unit, content: LazyGridScope.(TileMetrics) -> Unit) {
   val inPane = GlorianaTheme.widthClass.navigation == Navigation.Workbench
   val spacing = GlorianaTheme.spacing
   val metrics = if (inPane) PaneTile else PhoneTile
-  val margin = if (inPane) spacing.s8 else spacing.s16
+  val margin = gridMargin()
   LazyVerticalGrid(
     columns = GridCells.Fixed(COLUMNS),
     modifier = Modifier.fillMaxSize(),

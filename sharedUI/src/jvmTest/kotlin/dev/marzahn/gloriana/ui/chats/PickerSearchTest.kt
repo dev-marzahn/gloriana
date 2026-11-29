@@ -1,5 +1,6 @@
 package dev.marzahn.gloriana.ui.chats
 
+import dev.marzahn.gloriana.ui.components.rangeOf
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs

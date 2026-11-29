@@ -1,12 +1,10 @@
 package dev.marzahn.gloriana.ui.personas
 
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.marzahn.gloriana.logic.personas.Persona
 import dev.marzahn.gloriana.logic.storage.IdFactory
@@ -38,6 +36,9 @@ import dev.marzahn.gloriana.ui.lists.UserOrderMoves
 import dev.marzahn.gloriana.ui.lists.rememberReorderableList
 import dev.marzahn.gloriana.ui.lists.rememberRowFocus
 import dev.marzahn.gloriana.ui.lists.rowWorkNotes
+import dev.marzahn.gloriana.ui.lists.drawnBoxInset
+import dev.marzahn.gloriana.ui.lists.topLevelListInset
+import dev.marzahn.gloriana.ui.lists.topLevelListPadding
 import dev.marzahn.gloriana.ui.navigation.Destination
 import dev.marzahn.gloriana.ui.navigation.LocalShellNavigator
 import dev.marzahn.gloriana.ui.navigation.TopLevelContent
@@ -114,7 +115,12 @@ internal fun PersonasContent(
   val personas = (listing as? PersonasListing.Loaded)?.personas.orEmpty()
   val list = rememberReorderableList(moves, Uuid::toString)
   val reorder = list.control(stringResource(Res.string.library_kind_personas), personas.size)
-  val content = TopLevelContent.Items(nothingPicked, onCreate = actions.onCreate, reorder = reorder) { header ->
+  val content = TopLevelContent.Items(
+    nothingPicked,
+    topLevelListInset,
+    onCreate = actions.onCreate,
+    reorder = reorder,
+  ) { header ->
     PersonaRows(listing, actions, shown, header, focus, list)
   }
   TopLevelScreen(Destination.Library, content, modifier, kindPicker)
@@ -138,7 +144,7 @@ private fun PersonaRows(
     list,
     personas,
     StoredPersonas.identity,
-    PaddingValues(spacing.s8, if (inPane) spacing.s8 else 0.dp, spacing.s8, spacing.s16),
+    topLevelListPadding(inPane),
     Modifier.fillMaxSize(),
   ) {
     item(key = "header", contentType = "header") { header() }
@@ -156,7 +162,7 @@ private fun PersonaRows(
         reorderableRows { persona, row ->
           PersonaRow(
             persona,
-            RowState(persona.id == listing.defaultId, persona.id == shown.selected, listing.work[persona.id]),
+            RowState(persona.id == listing.defaultId, persona.id == shown.selected),
             density = density,
             row = row,
             actions = actions,
@@ -168,7 +174,10 @@ private fun PersonaRows(
             AddRow(
               stringResource(Res.string.create_persona),
               actions.onCreate,
-              listMotion().padding(top = spacing.s8).then(focusModifier(ADD_ROW_KEY)),
+              listMotion()
+                .padding(top = spacing.s8)
+                .padding(horizontal = drawnBoxInset(density))
+                .then(focusModifier(ADD_ROW_KEY)),
               density,
             )
           }

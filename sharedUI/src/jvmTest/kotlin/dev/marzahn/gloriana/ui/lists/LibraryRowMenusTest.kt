@@ -9,11 +9,13 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isFocused
 import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -27,13 +29,13 @@ import dev.marzahn.gloriana.ui.resources.delete_persona_chats
 import dev.marzahn.gloriana.ui.resources.delete_preset_chats
 import dev.marzahn.gloriana.ui.resources.delete_title
 import dev.marzahn.gloriana.ui.resources.destination_library
-import dev.marzahn.gloriana.ui.resources.edit
 import dev.marzahn.gloriana.ui.resources.entry_in_chat_title
 import dev.marzahn.gloriana.ui.resources.library_kind_personas
 import dev.marzahn.gloriana.ui.resources.library_kind_presets
 import dev.marzahn.gloriana.ui.resources.make_default
 import dev.marzahn.gloriana.ui.resources.more_for
 import dev.marzahn.gloriana.ui.resources.persona_default_cant_delete
+import dev.marzahn.gloriana.ui.resources.persona_panel_private
 import dev.marzahn.gloriana.ui.resources.preset_default_cant_delete
 import dev.marzahn.gloriana.ui.resources.snack_deleted
 import dev.marzahn.gloriana.ui.resources.snack_made_default_persona
@@ -93,7 +95,7 @@ private val Personas = LibraryRows(
   created = { createdPersona(it).id },
   defaultRow = { defaultPersona().let { it.id to it.fields.name } },
   stored = { personas().map { it.id }.toSet() },
-  pageShown = { hasContentDescription(getString(Res.string.edit)) },
+  pageShown = { hasText(getString(Res.string.persona_panel_private)) },
 )
 
 @OptIn(ExperimentalTestApi::class)
@@ -218,15 +220,16 @@ class LibraryRowMenusTest {
   }
 
   @Test
-  fun aPersonaRowOffersNoActionsWhileItsPageIsEditing() = runComposeUiTest {
+  fun aPersonaRowKeepsItsMenuWhileItsPageHasChanges() = runComposeUiTest {
     LiveLibrary.use { library ->
       openedPage(library, Personas)
       val rowMenu = rowMenuOf(ROW)
       waitFor(rowMenu)
 
-      tap(Personas.pageShown())
+      onAllNodes(hasSetTextAction())[1].performTextReplacement("Changed")
 
-      waitUntil(timeoutMillis = WAIT_MILLIS) { count(rowMenu) == 0 }
+      waitFor(hasText("Changed"))
+      assertEquals(1, count(rowMenu))
     }
   }
 

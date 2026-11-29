@@ -27,7 +27,7 @@ data class RowsShown(val selected: Uuid?, val pageInDetail: Uuid?) {
   }
 }
 
-class RowState(val isDefault: Boolean, selected: Boolean, val work: RowWork?) {
+class RowState(val isDefault: Boolean, selected: Boolean) {
   val selection: RowSelection = if (selected) RowSelection.Selected else RowSelection.Unselected
 }
 
@@ -36,9 +36,9 @@ class StoredRows<T>(
   val deletion: DefaultDeletion,
   val question: @Composable (row: T, work: ItemWork, onConfirm: () -> Unit, onDismiss: () -> Unit) -> Unit,
 ) {
-  fun atWork(rows: List<T>, work: Map<Uuid, RowWork>, pageShown: Uuid?): List<RowAtWork<T>> = rows.mapNotNull { row ->
+  fun atWork(rows: List<T>, work: Map<Uuid, ItemWork>, pageShown: Uuid?): List<RowAtWork<T>> = rows.mapNotNull { row ->
     val id = identity.id(row)
-    work[id]?.work?.takeUnless { id == pageShown || it.holdsNothing }?.let { RowAtWork(row, it) }
+    work[id]?.takeUnless { id == pageShown || it.holdsNothing }?.let { RowAtWork(row, it) }
   }
 
   fun makeDefault(row: T) = RowAction.MakeDefault(identity.id(row), identity.name(row))
@@ -84,7 +84,6 @@ fun <T> RowDeleteQuestions(rows: List<RowAtWork<T>>, kind: StoredRows<T>, onActi
 
 @Composable
 fun <T> StoredRowMenu(row: T, state: RowState, kind: StoredRows<T>, onAction: (RowAction) -> Unit) {
-  if (state.work?.storedActionsShown == false) return
   DefaultAndDeleteMenu(
     kind.identity.name(row),
     state.isDefault,

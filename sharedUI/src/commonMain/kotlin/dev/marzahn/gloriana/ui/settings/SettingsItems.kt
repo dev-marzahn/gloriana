@@ -1,6 +1,7 @@
 package dev.marzahn.gloriana.ui.settings
 
 import dev.marzahn.gloriana.ui.resources.Res
+import dev.marzahn.gloriana.ui.resources.settings_group_chats
 import dev.marzahn.gloriana.ui.resources.settings_group_connections
 import dev.marzahn.gloriana.ui.resources.settings_group_every_connection
 import dev.marzahn.gloriana.ui.resources.settings_group_keys
@@ -40,6 +41,10 @@ internal sealed interface SettingsItem {
   data object Passphrase : SettingsItem {
     override val key = "passphrase"
   }
+
+  data object LoadImages : SettingsItem {
+    override val key = "load-images"
+  }
 }
 
 internal class SettingsRows(state: SettingsState, inPane: Boolean, reordering: Boolean) {
@@ -66,6 +71,8 @@ internal class SettingsRows(state: SettingsState, inPane: Boolean, reordering: B
       add(SettingsItem.Group(Res.string.settings_group_keys))
       add(SettingsItem.Passphrase)
     }
+    add(SettingsItem.Group(Res.string.settings_group_chats))
+    add(SettingsItem.LoadImages)
   }
 
   val focusAfterDelete: String? = (state.focus as? ListFocus.Row)?.let { focused ->

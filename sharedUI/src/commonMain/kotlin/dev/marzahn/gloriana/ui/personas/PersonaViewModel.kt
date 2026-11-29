@@ -50,11 +50,7 @@ sealed interface PersonaIntent {
     override fun applied(to: PersonaFields) = to.copy(personaNote = text)
   }
 
-  data object StartEditing : OnPage
-
   data object Save : OnPage
-
-  data object Discard : OnPage
 
   data object MakeDefault : OnStored
 
@@ -81,8 +77,6 @@ sealed interface PersonaPageState {
     val isDefault: Boolean,
   ) : PersonaPageState {
     val fields: PersonaFields = session.editing?.draft ?: stored?.fields ?: PersonaSession.BlankFields
-
-    val isEditing: Boolean get() = session.editing != null
 
     val savedName: String get() = stored?.fields?.name.orEmpty()
 
@@ -122,10 +116,8 @@ class PersonaViewModel(
   private fun onPage(page: PersonaPageState.Shown, intent: PersonaIntent.OnPage) {
     val route = page.route
     when (intent) {
-      is PersonaIntent.Edit -> sessions.edit(route, intent)
-      PersonaIntent.StartEditing -> page.stored?.let { sessions.startEditing(route, it.fields) }
+      is PersonaIntent.Edit -> sessions.edit(route, page.stored?.fields, intent)
       PersonaIntent.Save -> commands.save(route)?.let { nameFocus.trySend(Unit) }
-      PersonaIntent.Discard -> sessions.discard(route)
       is PersonaIntent.OnStored -> page.stored?.let { onStored(page, it, intent) }
     }
   }

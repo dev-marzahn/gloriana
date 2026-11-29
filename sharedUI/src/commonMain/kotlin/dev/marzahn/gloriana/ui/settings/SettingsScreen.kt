@@ -1,6 +1,5 @@
 package dev.marzahn.gloriana.ui.settings
 
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -8,14 +7,15 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyItemScope
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.Icon
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation3.runtime.NavKey
@@ -26,6 +26,8 @@ import dev.marzahn.gloriana.ui.components.DefaultMark
 import dev.marzahn.gloriana.ui.components.EmptyAction
 import dev.marzahn.gloriana.ui.components.EmptyBlock
 import dev.marzahn.gloriana.ui.components.EmptyState
+import dev.marzahn.gloriana.ui.components.GlorianaSwitch
+import dev.marzahn.gloriana.ui.components.GroupLabel
 import dev.marzahn.gloriana.ui.components.ListDensity
 import dev.marzahn.gloriana.ui.components.ListRow
 import dev.marzahn.gloriana.ui.components.RetryNote
@@ -55,6 +57,9 @@ import dev.marzahn.gloriana.ui.lists.StoredRows
 import dev.marzahn.gloriana.ui.lists.UserOrderMoves
 import dev.marzahn.gloriana.ui.lists.rememberReorderableList
 import dev.marzahn.gloriana.ui.lists.rememberRowFocus
+import dev.marzahn.gloriana.ui.lists.drawnBoxInset
+import dev.marzahn.gloriana.ui.lists.topLevelListInset
+import dev.marzahn.gloriana.ui.lists.topLevelListPadding
 import dev.marzahn.gloriana.ui.navigation.Destination
 import dev.marzahn.gloriana.ui.navigation.LocalShellNavigator
 import dev.marzahn.gloriana.ui.navigation.Opening
@@ -74,10 +79,14 @@ import dev.marzahn.gloriana.ui.resources.ic_add_20
 import dev.marzahn.gloriana.ui.resources.ic_chevron_right
 import dev.marzahn.gloriana.ui.resources.ic_hub
 import dev.marzahn.gloriana.ui.resources.ic_hub_20
+import dev.marzahn.gloriana.ui.resources.ic_image
 import dev.marzahn.gloriana.ui.resources.ic_password_20
 import dev.marzahn.gloriana.ui.resources.ic_settings
 import dev.marzahn.gloriana.ui.resources.ic_tune_20
 import dev.marzahn.gloriana.ui.resources.joined_by_dot
+import dev.marzahn.gloriana.ui.resources.load_images
+import dev.marzahn.gloriana.ui.resources.load_images_row
+import dev.marzahn.gloriana.ui.resources.load_images_row_short
 import dev.marzahn.gloriana.ui.resources.model_settings
 import dev.marzahn.gloriana.ui.resources.model_settings_row
 import dev.marzahn.gloriana.ui.resources.model_settings_row_short
@@ -169,6 +178,7 @@ internal fun SettingsContent(
   val reorder = list.control(stringResource(Res.string.settings_group_connections), connections.orEmpty().size)
   val content = TopLevelContent.Items(
     nothingPicked,
+    topLevelListInset,
     onCreate = actions.onCreate.takeUnless { empty },
     reorder = reorder,
   ) { header ->
@@ -213,7 +223,7 @@ private fun SettingsList(
     list,
     rows.connections,
     StoredConnections.identity,
-    PaddingValues(spacing.s8, if (inPane) spacing.s8 else 0.dp, spacing.s8, spacing.s16),
+    topLevelListPadding(inPane),
     Modifier.fillMaxSize(),
   ) {
     item(key = "header", contentType = "header") { header() }
@@ -221,7 +231,7 @@ private fun SettingsList(
     reorderableRows { connection, row ->
       ConnectionRow(
         connection,
-        RowState(connection.isDefault, connection.id == shown.selected, state.rowWork[connection.id]),
+        RowState(connection.isDefault, connection.id == shown.selected),
         density,
         actions,
         row,
@@ -240,12 +250,7 @@ private fun ListScope.focusModifier(item: SettingsItem): Modifier = focus(item.k
 private fun LazyItemScope.Item(scope: ListScope, item: SettingsItem) = with(scope) {
   val spacing = GlorianaTheme.spacing
   when (item) {
-    is SettingsItem.Group -> Text(
-      stringResource(item.title),
-      Modifier.padding(start = spacing.s12, top = spacing.s14, bottom = spacing.s6),
-      style = GlorianaTheme.type.material.labelLarge,
-      color = GlorianaTheme.colors.textSubtle,
-    )
+    is SettingsItem.Group -> GroupLabel(stringResource(item.title), topLevelListInset)
     SettingsItem.Notes -> ConnectionNotes(state, rows.pageInDetail, actions.onIntent)
     SettingsItem.Loading -> Skeleton { RowSkeletons() }
     SettingsItem.LoadFailed -> RetryNote(
@@ -255,7 +260,10 @@ private fun LazyItemScope.Item(scope: ListScope, item: SettingsItem) = with(scop
     SettingsItem.Add -> AddRow(
       stringResource(Res.string.create_connection),
       actions.onCreate,
-      listMotion().padding(top = spacing.s8).then(focusModifier(item)),
+      listMotion()
+        .padding(top = spacing.s8)
+        .padding(horizontal = drawnBoxInset(density))
+        .then(focusModifier(item)),
       density,
     )
     SettingsItem.Empty -> EmptyState(
@@ -279,7 +287,25 @@ private fun LazyItemScope.Item(scope: ListScope, item: SettingsItem) = with(scop
       selected == PassphraseRoute,
       density,
     ) { actions.onOpen(PassphraseRoute) }
+    SettingsItem.LoadImages -> LoadImagesRow(state.loadsImages, density) {
+      actions.onIntent(SettingsIntent.LoadImages(it))
+    }
   }
+}
+
+@Composable
+private fun LoadImagesRow(loads: Boolean, density: ListDensity, onChange: (Boolean) -> Unit) {
+  ListRow(
+    name = stringResource(Res.string.load_images),
+    line = RowLine.Plain(
+      stringResource(if (density == ListDensity.Pane) Res.string.load_images_row_short else Res.string.load_images_row),
+    ),
+    onClick = null,
+    modifier = Modifier.toggleable(loads, role = Role.Switch, onValueChange = onChange),
+    density = density,
+    trailing = { GlorianaSwitch(loads, onCheckedChange = null) },
+    avatar = { RowTile(Res.drawable.ic_image, density) },
+  )
 }
 
 @Composable

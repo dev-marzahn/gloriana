@@ -2,6 +2,10 @@
     <string name="settings_group_connections">Connections</string>
     <string name="settings_group_every_connection">For every Connection</string>
     <string name="settings_group_keys">Keys</string>
+    <string name="settings_group_chats">Chats</string>
+    <string name="load_images">Load images</string>
+    <string name="load_images_row">Shows images in cards, greetings and messages from secure public addresses, and none behind a proxy. Off, each one is a placeholder.</string>
+    <string name="load_images_row_short">Show images in cards and chats</string>
     <string name="settings_nothing_picked">Pick a Connection or a setting</string>
     <string name="settings_nothing_picked_text">Or create a Connection.</string>
     <string name="back_to_settings">Settings</string>

@@ -26,6 +26,7 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.navigation3.runtime.NavEntry
 import androidx.navigation3.runtime.NavKey
@@ -52,6 +53,7 @@ sealed interface TopLevelContent {
 
   class Items(
     override val idle: EmptyBlock,
+    val listInset: Dp,
     override val onCreate: (() -> Unit)? = null,
     override val reorder: ReorderControl? = null,
     val list: @Composable (header: @Composable () -> Unit) -> Unit,
@@ -79,16 +81,18 @@ fun TopLevelScreen(
   } else {
     when (content) {
       is TopLevelContent.Empty -> Column(screen.fillMaxSize()) {
-        TitleRow(destination, content)
-        kindPicker?.let { KindPickerRow(it) }
-        EmptyState(content.idle, Modifier.weight(1f).fillMaxWidth().padding(GlorianaTheme.spacing.s16))
+        val gutter = GlorianaTheme.gutter
+        TitleRow(destination, content, gutter)
+        kindPicker?.let { KindPickerRow(it, gutter) }
+        EmptyState(content.idle, Modifier.weight(1f).fillMaxWidth().padding(gutter))
       }
       is TopLevelContent.Items -> Box(screen.fillMaxSize()) {
+        val inset = GlorianaTheme.gutter - content.listInset
         content.list {
           Column {
-            TitleRow(destination, content)
-            kindPicker?.let { KindPickerRow(it) }
-            if (content.reordering) ReorderHint(withKeys = false)
+            TitleRow(destination, content, inset)
+            kindPicker?.let { KindPickerRow(it, inset) }
+            if (content.reordering) ReorderHint(withKeys = false, inset)
           }
         }
       }
@@ -97,8 +101,8 @@ fun TopLevelScreen(
 }
 
 @Composable
-private fun KindPickerRow(kindPicker: @Composable () -> Unit) {
-  Box(Modifier.fillMaxWidth().padding(bottom = GlorianaTheme.spacing.s8)) { kindPicker() }
+private fun KindPickerRow(kindPicker: @Composable () -> Unit, inset: Dp) {
+  Box(Modifier.fillMaxWidth().padding(start = inset, end = inset, bottom = GlorianaTheme.spacing.s8)) { kindPicker() }
 }
 
 @Composable
@@ -115,7 +119,7 @@ private fun Workbench(
     Row(Modifier.weight(1f).fillMaxWidth()) {
       Column(Modifier.width(ListPaneWidth).fillMaxHeight().background(colors.pane)) {
         kindPicker?.let { Box(Modifier.fillMaxWidth().padding(GlorianaTheme.spacing.s8)) { it() } }
-        if (content.reordering) ReorderHint(withKeys = true)
+        if (content.reordering) ReorderHint(withKeys = true, GlorianaTheme.spacing.s16)
         if (content is TopLevelContent.Items) Box(Modifier.weight(1f)) { content.list {} }
       }
       VerticalDivider(color = colors.border)
@@ -139,7 +143,7 @@ private fun DetailPane(detail: NavEntry<NavKey>?, idle: EmptyBlock, modifier: Mo
         if (shown != null) {
           shown.Content()
         } else {
-          EmptyState(idle, Modifier.fillMaxSize().padding(GlorianaTheme.spacing.s20))
+          EmptyState(idle, Modifier.fillMaxSize().padding(GlorianaTheme.gutter))
         }
       }
     }
@@ -152,7 +156,7 @@ private fun TopBar(destination: Destination, content: TopLevelContent) {
   val spacing = GlorianaTheme.spacing
   Column(Modifier.fillMaxWidth().background(colors.canvas)) {
     Row(
-      Modifier.fillMaxWidth().heightIn(min = TopBarHeight).padding(start = spacing.s20, end = spacing.s12),
+      Modifier.fillMaxWidth().heightIn(min = TopBarHeight).padding(start = GlorianaTheme.gutter, end = spacing.s12),
       verticalAlignment = Alignment.CenterVertically,
     ) {
       Text(
@@ -168,10 +172,9 @@ private fun TopBar(destination: Destination, content: TopLevelContent) {
 }
 
 @Composable
-private fun TitleRow(destination: Destination, content: TopLevelContent) {
-  val spacing = GlorianaTheme.spacing
+private fun TitleRow(destination: Destination, content: TopLevelContent, inset: Dp) {
   Row(
-    Modifier.fillMaxWidth().heightIn(min = TitleRowHeight).padding(horizontal = spacing.s16),
+    Modifier.fillMaxWidth().heightIn(min = TitleRowHeight).padding(horizontal = inset),
     verticalAlignment = Alignment.CenterVertically,
   ) {
     Text(

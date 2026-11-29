@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -32,26 +33,23 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import dev.marzahn.gloriana.ui.components.ApplyDialogScrim
-import dev.marzahn.gloriana.ui.components.ButtonKind
 import dev.marzahn.gloriana.ui.components.DefaultMark
-import dev.marzahn.gloriana.ui.components.GlorianaButton
+import dev.marzahn.gloriana.ui.components.EdgeToEdgeDialogBars
 import dev.marzahn.gloriana.ui.components.GlorianaIconButton
+import dev.marzahn.gloriana.ui.components.GroupLabel
 import dev.marzahn.gloriana.ui.components.ListDensity
+import dev.marzahn.gloriana.ui.components.NoSearchMatch
 import dev.marzahn.gloriana.ui.components.RowTile
 import dev.marzahn.gloriana.ui.components.Scrim
 import dev.marzahn.gloriana.ui.components.SearchField
 import dev.marzahn.gloriana.ui.components.dialogProperties
+import dev.marzahn.gloriana.ui.components.highlighted
 import dev.marzahn.gloriana.ui.components.tappable
+import dev.marzahn.gloriana.ui.lists.topLevelListInset
 import dev.marzahn.gloriana.ui.navigation.ShellInsets
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.close
@@ -59,7 +57,6 @@ import dev.marzahn.gloriana.ui.resources.ic_arrow_back
 import dev.marzahn.gloriana.ui.resources.ic_check_20
 import dev.marzahn.gloriana.ui.resources.ic_close
 import dev.marzahn.gloriana.ui.resources.picker_back
-import dev.marzahn.gloriana.ui.resources.picker_clear_search
 import dev.marzahn.gloriana.ui.resources.picker_count
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import dev.marzahn.gloriana.ui.theme.SheetStyle
@@ -76,24 +73,25 @@ enum class PickerExit { Back, Close }
 private val PickerMaxWidth = 480.dp
 private val PickerMaxHeight = 620.dp
 private val PickerRowHeight = 64.dp
+private val PickerHeaderMinHeight = 56.dp
 
 @Composable
-fun PickerDialog(onDismiss: () -> Unit, content: @Composable ColumnScope.(PickerExit) -> Unit) {
+fun PickerDialog(
+  onDismiss: () -> Unit,
+  safeArea: WindowInsets = ShellInsets.safeDrawingWithoutKeyboard,
+  content: @Composable ColumnScope.(PickerExit) -> Unit,
+) {
   val colors = GlorianaTheme.colors
   val spacing = GlorianaTheme.spacing
   val shape = GlorianaTheme.shapes.panel
   val scrim = Scrim(colors.scrim, colors.scrimAlpha)
   val fullScreen = GlorianaTheme.widthClass.sheetStyle == SheetStyle.BottomSheet
-  val properties = if (fullScreen) {
-    DialogProperties(usePlatformDefaultWidth = false)
-  } else {
-    dialogProperties(scrim, dismissible = true)
-  }
+  val properties = dialogProperties(scrim, dismissible = true, edgeToEdge = fullScreen)
   val container = if (fullScreen) {
     Modifier
       .fillMaxSize()
       .background(colors.canvas)
-      .windowInsetsPadding(ShellInsets.safeDrawingWithoutKeyboard)
+      .windowInsetsPadding(safeArea)
       .imePadding()
   } else {
     Modifier
@@ -106,7 +104,7 @@ fun PickerDialog(onDismiss: () -> Unit, content: @Composable ColumnScope.(Picker
       .background(colors.raised, shape)
   }
   Dialog(onDismiss, properties) {
-    if (!fullScreen) ApplyDialogScrim(scrim)
+    if (fullScreen) EdgeToEdgeDialogBars() else ApplyDialogScrim(scrim)
     Column(container) { content(if (fullScreen) PickerExit.Back else PickerExit.Close) }
   }
 }
@@ -123,16 +121,17 @@ fun PickerHeader(
   val spacing = GlorianaTheme.spacing
   val type = GlorianaTheme.type.material
   Row(
-    modifier.fillMaxWidth().padding(start = spacing.s8, end = spacing.s8, top = spacing.s8),
+    modifier
+      .fillMaxWidth()
+      .heightIn(min = PickerHeaderMinHeight)
+      .padding(horizontal = spacing.s8, vertical = spacing.s6),
     verticalAlignment = Alignment.CenterVertically,
     horizontalArrangement = Arrangement.spacedBy(spacing.s8),
   ) {
     if (exit == PickerExit.Back) {
       GlorianaIconButton(Res.drawable.ic_arrow_back, stringResource(Res.string.picker_back), onExit)
     }
-    Column(
-      Modifier.weight(1f).padding(start = if (exit == PickerExit.Close) spacing.s16 else 0.dp, top = spacing.s8),
-    ) {
+    Column(Modifier.weight(1f).padding(start = if (exit == PickerExit.Close) spacing.s16 else 0.dp)) {
       Text(title, style = type.titleLarge, color = colors.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
       if (subtitle != null) Text(subtitle, style = type.bodyMedium, color = colors.textMuted, maxLines = 1)
     }
@@ -198,10 +197,10 @@ fun ColumnScope.ChoicePicker(
 private fun LazyListScope.browsingRows(list: PickerList.Browsing, choices: PickerChoices, onPick: (Uuid) -> Unit) {
   val current = list.current
   if (current != null) {
-    item(key = "current-heading") { GroupLabel(stringResource(choices.currentHeading)) }
+    item(key = "current-heading") { GroupLabel(stringResource(choices.currentHeading), topLevelListInset) }
     item(key = "current") { PickerRow(PickerMatch(current, null, null), choices.kind, true, onPick) }
   }
-  item(key = "all-heading") { GroupLabel(stringResource(choices.kind.all, list.total)) }
+  item(key = "all-heading") { GroupLabel(stringResource(choices.kind.all, list.total), topLevelListInset) }
   items(list.all, key = { "all-${it.id}" }) { item ->
     PickerRow(PickerMatch(item, null, null), choices.kind, item.id == choices.currentId, onPick)
   }
@@ -214,37 +213,15 @@ private fun LazyListScope.searchRows(
   onClear: () -> Unit,
 ) {
   if (list.matches.isEmpty()) {
-    item(key = "no-match") { PickerNoMatch(stringResource(choices.kind.noMatch, list.query), onClear) }
+    item(key = "no-match") { NoSearchMatch(stringResource(choices.kind.noMatch, list.query), onClear) }
     return
   }
-  item(key = "count") { GroupLabel(stringResource(Res.string.picker_count, list.matches.size, list.total)) }
+  item(key = "count") {
+    GroupLabel(stringResource(Res.string.picker_count, list.matches.size, list.total), topLevelListInset)
+  }
   items(list.matches, key = { "match-${it.item.id}" }) { match ->
     PickerRow(match, choices.kind, match.item.id == choices.currentId, onPick)
   }
-}
-
-@Composable
-fun PickerNoMatch(text: String, onClear: () -> Unit, modifier: Modifier = Modifier) {
-  val spacing = GlorianaTheme.spacing
-  Column(
-    modifier.fillMaxWidth().padding(spacing.s24),
-    horizontalAlignment = Alignment.CenterHorizontally,
-    verticalArrangement = Arrangement.spacedBy(spacing.s12),
-  ) {
-    Text(text, style = GlorianaTheme.type.material.bodyMedium, color = GlorianaTheme.colors.textMuted)
-    GlorianaButton(stringResource(Res.string.picker_clear_search), onClear, kind = ButtonKind.Ghost)
-  }
-}
-
-@Composable
-fun GroupLabel(text: String, modifier: Modifier = Modifier) {
-  val spacing = GlorianaTheme.spacing
-  Text(
-    text,
-    modifier.padding(start = spacing.s12, top = spacing.s14, bottom = spacing.s6),
-    style = GlorianaTheme.type.material.labelLarge,
-    color = GlorianaTheme.colors.textSubtle,
-  )
 }
 
 @Composable
@@ -290,19 +267,5 @@ private fun PickerRow(match: PickerMatch, kind: PickerKind, current: Boolean, on
       }
     }
     if (current) Icon(painterResource(Res.drawable.ic_check_20), null, tint = colors.accentText)
-  }
-}
-
-@Composable
-fun highlighted(text: String, match: IntRange?): AnnotatedString {
-  val accent = GlorianaTheme.colors.accentText
-  return buildAnnotatedString {
-    if (match == null) {
-      append(text)
-      return@buildAnnotatedString
-    }
-    append(text.substring(0, match.first))
-    withStyle(SpanStyle(color = accent, fontWeight = FontWeight.W600)) { append(text.substring(match)) }
-    append(text.substring(match.last + 1))
   }
 }

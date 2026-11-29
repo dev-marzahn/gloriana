@@ -12,11 +12,13 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isFocused
+import androidx.compose.ui.test.isNotEnabled
 import androidx.compose.ui.test.isSelected
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithTag
@@ -123,7 +125,7 @@ class PersonaScreensTest {
   private suspend fun ComposeUiTest.openPersona(library: LiveLibrary, name: String, width: Dp = EXPANDED_WIDTH) {
     openPersonas(library, width)
     tap(hasText(name) and hasClickAction())
-    waitFor(hasContentDescription(getString(Res.string.edit)))
+    waitFor(menuOf(name).inDetailHeader())
   }
 
   private suspend fun menuOf(name: String) = hasContentDescription(getString(Res.string.more_for, name))
@@ -193,20 +195,22 @@ class PersonaScreensTest {
   }
 
   @Test
-  fun theEditingStateHasNoHeaderButtonsAndItsRowNoMenu() = runComposeUiTest {
+  fun aSavedPersonaOpensReadyToEditWithSaveAloneAndItsMenus() = runComposeUiTest {
     LiveLibrary.use { library ->
-      library.createdPersona("Wren")
+      library.createdPersona("Wren", label = "Work")
       openPersona(library, "Wren")
-      tap(hasContentDescription(getString(Res.string.edit)))
-      waitFor(hasText(getString(Res.string.save)) and hasClickAction())
 
-      waitForMenus("Wren", count = 0)
+      waitForPage("Wren")
+      onAllNodes(hasText(getString(Res.string.save)) and hasClickAction()).onFirst().assertIsNotEnabled()
       assertTrue(onAllNodes(hasContentDescription(getString(Res.string.edit))).fetchSemanticsNodes().isEmpty())
+      assertTrue(onAllNodes(hasText(getString(Res.string.cancel))).fetchSemanticsNodes().isEmpty())
+      waitFor(hasSetTextAction() and hasText("Wren"))
+      waitFor(hasSetTextAction() and hasText("Work"))
     }
   }
 
   @Test
-  fun aNewPersonaAsksForANameThenSavesAndShowsItReadOnly() = runComposeUiTest {
+  fun aNewPersonaAsksForANameThenSavesAndStaysOpenToEdit() = runComposeUiTest {
     LiveLibrary.use { library ->
       openPersonas(library)
       tap(Res.string.create_persona)
@@ -220,24 +224,24 @@ class PersonaScreensTest {
       tap(Res.string.save)
 
       waitFor(hasText(getString(Res.string.snack_saved, "Wren")))
-      waitFor(hasContentDescription(getString(Res.string.edit)))
+      waitFor(menuOf("Wren").inDetailHeader())
+      waitFor(hasSetTextAction() and hasText("Wren"))
       assertTrue(library.personas().any { it.fields.name == "Wren" })
     }
   }
 
   @Test
-  fun anEditedPersonaSavesItsFieldsAndGoesBackToReadOnly() = runComposeUiTest {
+  fun anEditedPersonaSavesItsFieldsAndSaveTurnsOffAgain() = runComposeUiTest {
     LiveLibrary.use { library ->
       val wren = library.createdPersona("Wren")
       openPersona(library, "Wren")
-      tap(hasContentDescription(getString(Res.string.edit)))
-      onAllNodes(hasText(getString(Res.string.save)) and hasClickAction()).onFirst().assertIsNotEnabled()
 
       type(DESCRIPTION_FIELD, "A quiet archivist.")
+      onAllNodes(hasText(getString(Res.string.save)) and hasClickAction()).onFirst().assertIsEnabled()
       tap(Res.string.save)
 
       waitFor(hasText(getString(Res.string.snack_saved, "Wren")))
-      waitFor(hasContentDescription(getString(Res.string.edit)))
+      waitFor(hasText(getString(Res.string.save)) and hasClickAction() and isNotEnabled())
       val stored = library.personas().single { it.id == wren.id }
       assertEquals("A quiet archivist.", stored.fields.description)
     }
@@ -248,7 +252,6 @@ class PersonaScreensTest {
     LiveLibrary.use { library ->
       library.createdPersona("Wren")
       openPersona(library, "Wren")
-      tap(hasContentDescription(getString(Res.string.edit)))
       type(DESCRIPTION_FIELD, "Kept")
       library.failingWrite = PersonaWritePoint.UpdateRowWritten
       tap(Res.string.save)
@@ -259,29 +262,24 @@ class PersonaScreensTest {
   }
 
   @Test
-  fun cancellingChangesAsksThenDiscardsThem() = runComposeUiTest {
+  fun theAddRowsDashedBoxSitsOnTheGutter() = runComposeUiTest {
     LiveLibrary.use { library ->
-      library.createdPersona("Wren")
-      openPersona(library, "Wren")
-      tap(hasContentDescription(getString(Res.string.edit)))
-      type(DESCRIPTION_FIELD, "Never kept")
-      tap(Res.string.cancel)
+      openPersonas(library, COMPACT_WIDTH)
 
-      waitFor(hasText(getString(Res.string.changes_not_saved, "Wren")))
-      tap(Res.string.discard)
+      val box = onNode(hasText(getString(Res.string.create_persona)) and hasClickAction()).getBoundsInRoot()
 
-      waitFor(hasContentDescription(getString(Res.string.edit)))
-      waitForNone(hasText("Never kept"))
+      assertEquals(16.dp, box.left)
+      assertEquals(COMPACT_WIDTH - 16.dp, box.right)
     }
   }
 
   @Test
-  fun cancellingANewPersonaWithANameAsksToDiscardIt() = runComposeUiTest {
+  fun leavingANewPersonaWithANameAsksToDiscardIt() = runComposeUiTest {
     LiveLibrary.use { library ->
-      openPersonas(library)
+      openPersonas(library, COMPACT_WIDTH)
       tap(Res.string.create_persona)
       type(NAME_FIELD, "Draft")
-      tap(Res.string.cancel)
+      runOnIdle { backInput.back() }
 
       waitFor(hasText(getString(Res.string.discard_persona_title)))
       waitFor(hasText(getString(Res.string.discard_new_persona, "Draft")))
@@ -295,10 +293,10 @@ class PersonaScreensTest {
   @Test
   fun anEmptyNewPersonaClosesWithoutAsking() = runComposeUiTest {
     LiveLibrary.use { library ->
-      openPersonas(library)
+      openPersonas(library, COMPACT_WIDTH)
       tap(Res.string.create_persona)
       waitFor(hasText(getString(Res.string.not_saved_yet)))
-      tap(Res.string.cancel)
+      runOnIdle { backInput.back() }
 
       waitForNone(hasText(getString(Res.string.not_saved_yet)))
       assertTrue(onAllNodes(hasText(getString(Res.string.discard_persona_title))).fetchSemanticsNodes().isEmpty())
@@ -492,18 +490,17 @@ class PersonaScreensTest {
   }
 
   @Test
-  fun aSavingPersonaSaysSoAndCannotBeSavedOrCancelledAgain() = runComposeUiTest {
+  fun aSavingPersonaSaysSoAndCannotBeSavedOrEditedAgain() = runComposeUiTest {
     LiveLibrary.use { library ->
       library.createdPersona("Wren")
       openPersona(library, "Wren")
-      tap(hasContentDescription(getString(Res.string.edit)))
       type(DESCRIPTION_FIELD, "Changed")
       library.writes.hold()
       tap(Res.string.save)
 
       waitFor(hasText(getString(Res.string.saving)))
       onAllNodes(hasText(getString(Res.string.saving)) and hasClickAction()).onFirst().assertIsNotEnabled()
-      onAllNodes(hasText(getString(Res.string.cancel)) and hasClickAction()).onFirst().assertIsNotEnabled()
+      waitFor(hasText("Changed") and isNotEnabled())
       library.writes.release()
 
       waitFor(hasText(getString(Res.string.snack_saved, "Wren")))
@@ -515,7 +512,6 @@ class PersonaScreensTest {
     LiveLibrary.use { library ->
       library.createdPersona("Wren")
       openPersona(library, "Wren")
-      tap(hasContentDescription(getString(Res.string.edit)))
       type(DESCRIPTION_FIELD, "Kept")
       library.storageFullAt = PersonaWritePoint.UpdateRowWritten
       tap(Res.string.save)
@@ -567,7 +563,6 @@ class PersonaScreensTest {
     library.createdPersona("Wren")
     library.createdPersona("Alba")
     openPersona(library, "Wren", width)
-    tap(hasContentDescription(getString(Res.string.edit)))
     type(DESCRIPTION_FIELD, "Never kept")
   }
 

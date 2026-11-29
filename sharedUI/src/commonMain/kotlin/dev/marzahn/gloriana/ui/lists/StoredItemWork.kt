@@ -11,17 +11,11 @@ interface HoldsItemWork<S> {
 
   val canActOnStored: Boolean
 
-  val storedActionsShown: Boolean get() = true
-
   fun withWork(work: ItemWork): S
 }
 
-data class RowWork(val work: ItemWork = ItemWork(), val storedActionsShown: Boolean = true) {
-  val isPlainRow: Boolean get() = work.holdsNothing && storedActionsShown
-}
-
 interface ItemWorkSessions {
-  val rowWork: Flow<Map<Uuid, RowWork>>
+  val rowWork: Flow<Map<Uuid, ItemWork>>
 
   fun <R : Any> claimWork(id: Uuid, change: (work: ItemWork, canAct: Boolean) -> Pair<ItemWork, R>?): R?
 
@@ -42,10 +36,9 @@ class KeyedItemWork<K, S : HoldsItemWork<S>>(
   private val sessions: KeyedSessions<K, S>,
   private val keys: StoredKeys<K>,
 ) : ItemWorkSessions {
-  override val rowWork: Flow<Map<Uuid, RowWork>> = sessions.held.map { all ->
+  override val rowWork: Flow<Map<Uuid, ItemWork>> = sessions.held.map { all ->
     all.entries.mapNotNull { (key, session) ->
-      val row = RowWork(session.work, session.storedActionsShown)
-      keys.idOf(key)?.takeUnless { row.isPlainRow }?.let { id -> id to row }
+      keys.idOf(key)?.takeUnless { session.work.holdsNothing }?.let { id -> id to session.work }
     }.toMap()
   }.distinctUntilChanged()
 

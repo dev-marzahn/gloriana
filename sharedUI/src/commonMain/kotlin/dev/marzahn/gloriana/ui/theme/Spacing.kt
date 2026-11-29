@@ -13,4 +13,8 @@ data class Spacing(
   val s16: Dp,
   val s20: Dp,
   val s24: Dp,
-)
+  val gutter: Dp,
+  val expandedGutter: Dp,
+) {
+  fun gutterFor(widthClass: WidthClass): Dp = if (widthClass == WidthClass.Expanded) expandedGutter else gutter
+}

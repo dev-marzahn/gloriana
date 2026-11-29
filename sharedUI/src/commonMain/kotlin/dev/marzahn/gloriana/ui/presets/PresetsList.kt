@@ -1,6 +1,5 @@
 package dev.marzahn.gloriana.ui.presets
 
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListScope
@@ -9,7 +8,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.marzahn.gloriana.logic.presets.PresetImportFailure
 import dev.marzahn.gloriana.logic.presets.PresetSummary
@@ -47,6 +45,9 @@ import dev.marzahn.gloriana.ui.lists.UserOrderMoves
 import dev.marzahn.gloriana.ui.lists.rememberReorderableList
 import dev.marzahn.gloriana.ui.lists.rememberRowFocus
 import dev.marzahn.gloriana.ui.lists.rowWorkNotes
+import dev.marzahn.gloriana.ui.lists.drawnBoxInset
+import dev.marzahn.gloriana.ui.lists.topLevelListInset
+import dev.marzahn.gloriana.ui.lists.topLevelListPadding
 import dev.marzahn.gloriana.ui.navigation.Destination
 import dev.marzahn.gloriana.ui.navigation.LocalShellNavigator
 import dev.marzahn.gloriana.ui.navigation.OpenPagesWhileShown
@@ -151,7 +152,7 @@ internal fun PresetsContent(
     )
     val presets = (state.listing as? PresetsListing.Loaded)?.presets.orEmpty()
     val reorder = list.control(stringResource(Res.string.library_kind_presets), presets.size)
-    TopLevelContent.Items(nothingPicked, onCreate = actions.onCreate, reorder = reorder) { header ->
+    TopLevelContent.Items(nothingPicked, topLevelListInset, onCreate = actions.onCreate, reorder = reorder) { header ->
       PresetRows(state, actions, shown, header, focus, list)
     }
   }
@@ -209,7 +210,7 @@ private fun PresetRows(
     list,
     presets,
     StoredPresets.identity,
-    PaddingValues(spacing.s8, if (inPane) spacing.s8 else 0.dp, spacing.s8, spacing.s16),
+    topLevelListPadding(inPane),
     Modifier.fillMaxSize(),
   ) {
     item(key = "header", contentType = "header") { header() }
@@ -228,7 +229,7 @@ private fun PresetRows(
         reorderableRows { preset, row ->
           PresetRow(
             preset,
-            RowState(preset.id == listing.defaultId, preset.id == shown.selected, listing.work[preset.id]),
+            RowState(preset.id == listing.defaultId, preset.id == shown.selected),
             density,
             row,
             actions,
@@ -240,7 +241,10 @@ private fun PresetRows(
             AddRow(
               stringResource(Res.string.create_preset),
               actions.onCreate,
-              listMotion().padding(top = spacing.s8).then(focusModifier(ADD_ROW_KEY)),
+              listMotion()
+                .padding(top = spacing.s8)
+                .padding(horizontal = drawnBoxInset(density))
+                .then(focusModifier(ADD_ROW_KEY)),
               density,
             )
           }

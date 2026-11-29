@@ -1,9 +1,7 @@
 package dev.marzahn.gloriana.ui.personas
 
 import dev.marzahn.gloriana.logic.storage.UuidV7IdFactory
-import dev.marzahn.gloriana.ui.components.NotDeleted
 import dev.marzahn.gloriana.ui.lists.ItemActivity
-import dev.marzahn.gloriana.ui.lists.ItemWork
 import dev.marzahn.gloriana.ui.messages.AppMessages
 import dev.marzahn.gloriana.ui.navigation.Opening
 import dev.marzahn.gloriana.ui.testing.LiveLibrary
@@ -24,7 +22,7 @@ class PersonaCommandsTest {
     val commands: PersonaCommands = library.koin.get()
     val route = PersonaRoute.New(Opening.fresh(UuidV7IdFactory))
 
-    fun named(name: String) = sessions.edit(route, PersonaIntent.SetName(name))
+    fun named(name: String) = sessions.edit(route, null, PersonaIntent.SetName(name))
 
     fun awaitSession(route: PersonaRoute, reached: (PersonaSession) -> Boolean) = runBlocking {
       withTimeout(WAIT_MILLIS) { sessions.session(route).first(reached) }
@@ -73,36 +71,50 @@ class PersonaCommandsTest {
     awaitSavedMessage()
 
     val left = sessions.current(route)
-    assertTrue(left.holdsNothing(route))
+    assertTrue(left.holdsNothing)
     assertNull(left.savedAs)
     assertTrue(library.personas().any { it.fields.name == "Wren" })
   }
 
   @Test
-  fun aPersonaBeingEditedIsNeitherMadeTheDefaultNorAskedAboutDeleting() = withNewPersona {
+  fun aPersonaWithUnsavedChangesCanStillBeAskedAboutDeleting() = withNewPersona {
     val wren = library.createdPersona("Wren")
     val saved = PersonaRoute.Saved(wren.id)
-    sessions.startEditing(saved, wren.fields)
+    sessions.edit(saved, wren.fields, PersonaIntent.SetName("Wren Ash"))
+
+    commands.onStored.askToDelete(wren.id)
+
+    awaitSession(saved) { it.work.activity is ItemActivity.ConfirmingDelete }
+  }
+
+  @Test
+  fun aPersonaBeingSavedIsNeitherMadeTheDefaultNorAskedAboutDeleting() = withNewPersona {
+    val wren = library.createdPersona("Wren")
+    val saved = PersonaRoute.Saved(wren.id)
+    sessions.edit(saved, wren.fields, PersonaIntent.SetName("Wren Ash"))
+    library.writes.hold()
+    commands.save(saved)
 
     commands.onStored.makeDefault(wren.id, wren.fields.name)
     commands.onStored.askToDelete(wren.id)
+    library.writes.release()
+    awaitSavedMessage()
 
     assertEquals(ItemActivity.Idle, sessions.current(saved).work.activity)
     assertTrue(library.defaultPersona().id != wren.id)
   }
 
   @Test
-  fun editingAPersonaWhoseDeleteWasRefusedClearsTheNoteItCouldNotAct() = withNewPersona {
-    val default = library.defaultPersona()
-    val saved = PersonaRoute.Saved(default.id)
-    commands.onStored.askToDelete(default.id)
-    awaitSession(saved) { it.work.activity is ItemActivity.ConfirmingDelete }
-    commands.onStored.confirmDelete(default.id, default.fields.name)
-    awaitSession(saved) { it.work.notDeleted == NotDeleted.IsDefault }
+  fun aSavedPersonaOpensWithNoDraftAndItsFirstEditStartsOneFromTheStoredFields() = withNewPersona {
+    val wren = library.createdPersona("Wren")
+    val saved = PersonaRoute.Saved(wren.id)
 
-    sessions.startEditing(saved, default.fields)
+    assertNull(sessions.current(saved).editing)
+    sessions.edit(saved, wren.fields, PersonaIntent.SetNote("Met at the harbour"))
 
-    assertEquals(ItemWork(), sessions.current(saved).work)
+    val draft = sessions.current(saved).editing?.draft
+    assertEquals(wren.fields.copy(personaNote = "Met at the harbour"), draft)
+    assertTrue(sessions.current(saved).canSave(saved))
   }
 
   @Test

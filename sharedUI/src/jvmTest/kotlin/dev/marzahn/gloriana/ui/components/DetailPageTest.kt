@@ -5,6 +5,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -24,6 +25,7 @@ import kotlin.test.assertTrue
 
 private val Phone = 400.dp
 private val Desktop = 1280.dp
+private val BackTargetPadding = 8.dp
 
 @OptIn(ExperimentalTestApi::class)
 class DetailPageTest {
@@ -69,6 +71,27 @@ class DetailPageTest {
     assertEquals(1, count("All Presets"))
     onNodeWithText("Skip setup").performClick()
     assertTrue(exited)
+  }
+
+  @Test
+  fun theContentSitsOnTheScreenGutterOfItsWidthClass() {
+    listOf(Phone to 16.dp, Desktop to 20.dp).forEach { (width, gutter) ->
+      runComposeUiTest {
+        page(width, BackButtonShown.OnEveryWidth) { Text("Body") }
+
+        assertEquals(gutter, onNodeWithText("Body").getBoundsInRoot().left)
+      }
+    }
+  }
+
+  @Test
+  fun theBackArrowGlyphSitsOnTheGutter() = runComposeUiTest {
+    page(Phone, BackButtonShown.BelowTheWorkbench)
+
+    val target = onNodeWithText("All Presets").getBoundsInRoot().left
+    val arrowInk = target + BackTargetPadding
+
+    assertEquals(16f, arrowInk.value, absoluteTolerance = 0.5f)
   }
 
   @Test

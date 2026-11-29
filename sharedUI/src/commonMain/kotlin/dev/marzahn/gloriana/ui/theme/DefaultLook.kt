@@ -33,6 +33,8 @@ private val DefaultSpacing = Spacing(
   s16 = 16.dp,
   s20 = 20.dp,
   s24 = 24.dp,
+  gutter = 16.dp,
+  expandedGutter = 20.dp,
 )
 
 private val StandardEasing = CubicBezierEasing(0.2f, 0f, 0f, 1f)
@@ -108,7 +110,7 @@ private fun defaultLookSet(colors: LookColors, shadows: LookShadows): LookSet {
       blurRadius = 0.dp,
       characterBubble = Bubble(colors.raised, colors.text, colors.border, bubbleShape, bubblePadding),
       userBubble = Bubble(colors.accentSoft, colors.text, colors.accentRing, bubbleShape, bubblePadding),
-      highlights = emptyMap(),
+      highlights = Highlights(dialogue = colors.accentText, narration = colors.textMuted),
     ),
   )
 }

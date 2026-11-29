@@ -46,8 +46,8 @@ class SettingsDeleteTest {
     }.let { shown -> (shown.connections as ConnectionsList.Loaded).rows.single { it.name == name } }
     on(SettingsIntent.Row(RowAction.AskToDelete(row.id)))
     return withTimeout(WAIT_MILLIS) {
-      state.first { shown -> shown.rowWork[row.id]?.work?.askedImpact != null }
-    }.rowWork.getValue(row.id).work.askedImpact
+      state.first { shown -> shown.rowWork[row.id]?.askedImpact != null }
+    }.rowWork.getValue(row.id).askedImpact
   }
 
   @Test

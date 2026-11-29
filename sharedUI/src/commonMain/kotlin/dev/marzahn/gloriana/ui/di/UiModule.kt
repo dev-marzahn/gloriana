@@ -32,6 +32,7 @@ import dev.marzahn.gloriana.ui.connections.ModelSettingsViewModel
 import dev.marzahn.gloriana.ui.connections.PassphraseRoute
 import dev.marzahn.gloriana.ui.connections.PassphraseScreen
 import dev.marzahn.gloriana.ui.connections.PassphraseViewModel
+import dev.marzahn.gloriana.ui.images.writtenImagesModule
 import dev.marzahn.gloriana.ui.library.LibraryRoute
 import dev.marzahn.gloriana.ui.library.LibraryScreen
 import dev.marzahn.gloriana.ui.library.LibraryViewModel
@@ -54,7 +55,7 @@ import org.koin.plugin.module.dsl.viewModel
 
 @OptIn(KoinExperimentalAPI::class)
 val uiModule = module {
-  includes(presetsUiModule, personasUiModule, setupUiModule)
+  includes(presetsUiModule, personasUiModule, setupUiModule, writtenImagesModule)
   single<AppMessages>()
   single<QuitRequests>()
   single<ConnectionCommands>()
@@ -82,7 +83,7 @@ val uiModule = module {
   navigation<ChatsRoute> { ChatsScreen() }
   navigation<ChatRoute> { route -> ChatScreen(route.chatId) }
   navigation<LibraryRoute> { LibraryScreen() }
-  navigation<CharacterRoute> { route -> CharacterScreen(route.id) }
+  navigation<CharacterRoute> { route -> CharacterScreen(route) }
   navigation<SettingsRoute> { SettingsScreen() }
   navigation<ConnectionRoute.Saved> { route -> ConnectionScreen(route) }
   navigation<ConnectionRoute.New> { route -> ConnectionScreen(route) }

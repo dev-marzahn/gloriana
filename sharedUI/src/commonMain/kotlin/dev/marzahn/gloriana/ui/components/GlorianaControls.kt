@@ -69,7 +69,7 @@ private fun LookColors.checkedTrack(state: InteractionState): Color = state.pick
 @Composable
 fun GlorianaSwitch(
   checked: Boolean,
-  onCheckedChange: (Boolean) -> Unit,
+  onCheckedChange: ((Boolean) -> Unit)?,
   modifier: Modifier = Modifier,
   enabled: Boolean = true,
 ) {

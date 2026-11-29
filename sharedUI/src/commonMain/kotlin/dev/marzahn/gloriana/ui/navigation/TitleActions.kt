@@ -16,6 +16,7 @@ import androidx.compose.material3.rememberTooltipState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import dev.marzahn.gloriana.ui.components.ButtonSize
 import dev.marzahn.gloriana.ui.components.GlorianaButton
@@ -78,11 +79,11 @@ private fun ReorderButton(reorder: ReorderControl) {
 }
 
 @Composable
-internal fun ReorderHint(withKeys: Boolean, modifier: Modifier = Modifier) {
+internal fun ReorderHint(withKeys: Boolean, inset: Dp, modifier: Modifier = Modifier) {
   val colors = GlorianaTheme.colors
   val spacing = GlorianaTheme.spacing
   Row(
-    modifier.fillMaxWidth().padding(horizontal = spacing.s16, vertical = spacing.s8),
+    modifier.fillMaxWidth().padding(horizontal = inset, vertical = spacing.s8),
     verticalAlignment = Alignment.CenterVertically,
     horizontalArrangement = Arrangement.spacedBy(spacing.s6),
   ) {

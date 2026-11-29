@@ -19,6 +19,9 @@ import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import dev.marzahn.gloriana.logic.chat.Chat
+import dev.marzahn.gloriana.logic.connection.ApiFormat
+import dev.marzahn.gloriana.logic.connection.Connection
+import dev.marzahn.gloriana.logic.connection.ConnectionFields
 import dev.marzahn.gloriana.logic.generation.ReplyFailure
 import dev.marzahn.gloriana.logic.generation.UnfinishedWhy
 import dev.marzahn.gloriana.ui.resources.Res
@@ -67,11 +70,11 @@ class ChatScreenTest {
   }
 
   private fun actions(recorded: Recorded = Recorded()) = ChatScreenActions(
-    header = HeaderActions({}, {}, { _, _ -> }),
+    header = HeaderActions({}, { _, _ -> }),
     messages = MessageActions(onRetry = { recorded.retried++ }, onOpenConnection = {}),
     composer = ComposerActions(onSend = { recorded.sent++ }, onStop = { recorded.stopped++ }),
     notes = NoteActions({}, {}, {}, {}),
-    panel = { PanelActions({}, {}, { _, _ -> }, {}, {}) },
+    panel = { PanelActions({}, {}, { _, _ -> }, {}, {}, {}) },
     asks = AskActions({}, {}, {}, {}, {}),
     onRetryLoading = {},
   )
@@ -137,6 +140,15 @@ class ChatScreenTest {
         assertReadsWholeQuote()
       }
     }
+
+  @Test
+  fun `the header names only the Character, with no Connection or model`() = runComposeUiTest {
+    val fields = ConnectionFields("Home box", ApiFormat.OpenAiChatCompletions, "https://example.com/v1", "small-7b")
+    show(page().copy(connection = Connection(connectionId, fields, key = null, headers = emptyList())))
+    onNodeWithText("Ada").assertExists()
+    onNodeWithText("Home box", substring = true).assertDoesNotExist()
+    onNodeWithText("small-7b", substring = true).assertDoesNotExist()
+  }
 
   @Test
   fun `a chat with no Connection says nothing is sent yet`() = runComposeUiTest {

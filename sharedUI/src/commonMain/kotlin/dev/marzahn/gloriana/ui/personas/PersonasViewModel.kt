@@ -7,7 +7,7 @@ import dev.marzahn.gloriana.logic.personas.Persona
 import dev.marzahn.gloriana.logic.personas.PersonaRepository
 import dev.marzahn.gloriana.ui.lists.DefaultAndDelete
 import dev.marzahn.gloriana.ui.lists.Deleted
-import dev.marzahn.gloriana.ui.lists.RowWork
+import dev.marzahn.gloriana.ui.lists.ItemWork
 import dev.marzahn.gloriana.ui.lists.UserOrderMoves
 import dev.marzahn.gloriana.ui.state.WhileCollected
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -30,7 +30,7 @@ sealed interface PersonasListing {
   data class Loaded(
     val personas: List<Persona>,
     val defaultId: Uuid?,
-    val work: Map<Uuid, RowWork> = emptyMap(),
+    val work: Map<Uuid, ItemWork> = emptyMap(),
   ) : PersonasListing
 }
 
@@ -55,7 +55,7 @@ class PersonasViewModel(
     flow {
       shippedDefaults.missing.await()
       emitAll(
-        combine<List<Persona>, Uuid?, Map<Uuid, RowWork>, PersonasListing>(
+        combine<List<Persona>, Uuid?, Map<Uuid, ItemWork>, PersonasListing>(
           moves.arranged,
           repository.defaultPersona(),
           sessions.storedWork.rowWork,

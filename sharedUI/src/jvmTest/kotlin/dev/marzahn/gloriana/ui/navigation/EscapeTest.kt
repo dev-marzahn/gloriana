@@ -65,7 +65,7 @@ class EscapeTest {
     val panel = PushedScreen()
     val app: @Composable () -> Unit = {
       GlorianaTheme(WidthClass.of(CompactWindow.width)) {
-        if (open) ModalSidePanel(onDismiss = { open = false }) { panel.content() }
+        ModalSidePanel(open, onDismiss = { open = false }) { panel.content() }
       }
     }
     withDesktopWindow(CompactWindow, app) {

@@ -17,8 +17,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.text.InlineTextContent
-import androidx.compose.foundation.text.appendInlineContent
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -29,12 +27,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
-import androidx.compose.ui.text.Placeholder
-import androidx.compose.ui.text.PlaceholderVerticalAlign
-import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -59,9 +53,7 @@ import org.jetbrains.compose.resources.stringResource
 import kotlin.uuid.Uuid
 
 private const val BUBBLE_WIDTH_SHARE = 0.85f
-private const val CURSOR_ID = "cursor"
 private const val END_KEY = "end"
-private val CursorPlaceholderWidth = 4.dp
 private val NameGap = 4.dp
 private val SkeletonBubbleHeight = 56.dp
 
@@ -99,7 +91,7 @@ internal fun ChatMessages(page: ChatPage, actions: MessageActions, modifier: Mod
     LazyColumn(
       Modifier.fillMaxSize(),
       state = list,
-      contentPadding = PaddingValues(horizontal = spacing.s16, vertical = spacing.s16),
+      contentPadding = PaddingValues(horizontal = GlorianaTheme.gutter, vertical = spacing.s16),
       verticalArrangement = Arrangement.spacedBy(spacing.s16),
     ) {
       if (messages.isEmpty()) item(key = "no-greeting") { NoGreeting(context.speakerName) }
@@ -184,27 +176,16 @@ private fun SpeakerName(context: BubbleContext, failed: Boolean) {
 
 @Composable
 private fun MessageText(message: ShownMessage, color: Color) {
-  val style = GlorianaTheme.type.message
-  if (message.look != MessageLook.Writing) {
-    if (message.text.isNotEmpty()) Text(message.text, style = style, color = color)
-    return
-  }
-  val placeholder = with(LocalDensity.current) {
-    Placeholder(CursorPlaceholderWidth.toPx().toSp(), style.lineHeight, PlaceholderVerticalAlign.TextCenter)
-  }
-  val cursor = mapOf(CURSOR_ID to InlineTextContent(placeholder) { StreamingCursor() })
-  val text = buildAnnotatedString {
-    append(message.text)
-    appendInlineContent(CURSOR_ID)
-  }
-  Text(text, style = style, color = color, inlineContent = cursor)
+  val writing = message.look == MessageLook.Writing
+  if (message.text.isEmpty() && !writing) return
+  MessageBody(message.text, GlorianaTheme.type.message, color, writing = writing)
 }
 
 @Composable
 internal fun MessageSkeletons(modifier: Modifier = Modifier) {
   val spacing = GlorianaTheme.spacing
   Skeleton(modifier) {
-    BoxWithConstraints(Modifier.fillMaxWidth().padding(spacing.s16)) {
+    BoxWithConstraints(Modifier.fillMaxWidth().padding(GlorianaTheme.gutter, spacing.s16)) {
       val width = maxWidth * BUBBLE_WIDTH_SHARE
       Column(verticalArrangement = Arrangement.spacedBy(spacing.s16)) {
         listOf(false, true, false, true).forEach { byUser ->

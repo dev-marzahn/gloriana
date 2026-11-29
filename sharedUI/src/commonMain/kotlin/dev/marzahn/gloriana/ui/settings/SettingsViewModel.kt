@@ -8,6 +8,7 @@ import dev.marzahn.gloriana.logic.connection.SecretsState
 import dev.marzahn.gloriana.logic.connection.countHolding
 import dev.marzahn.gloriana.logic.connection.secretChecks
 import dev.marzahn.gloriana.logic.connection.secretsState
+import dev.marzahn.gloriana.logic.images.ImageLoading
 import dev.marzahn.gloriana.logic.keys.KeyFindings
 import dev.marzahn.gloriana.logic.keys.KeyVault
 import dev.marzahn.gloriana.logic.keys.KeysOpening
@@ -21,8 +22,8 @@ import dev.marzahn.gloriana.ui.connections.UnlockPromptSlot
 import dev.marzahn.gloriana.ui.connections.WriteFailure
 import dev.marzahn.gloriana.ui.connections.failure
 import dev.marzahn.gloriana.ui.lists.Deleted
+import dev.marzahn.gloriana.ui.lists.ItemWork
 import dev.marzahn.gloriana.ui.lists.RowAction
-import dev.marzahn.gloriana.ui.lists.RowWork
 import dev.marzahn.gloriana.ui.lists.UserOrderMoves
 import dev.marzahn.gloriana.ui.messages.AppMessage
 import dev.marzahn.gloriana.ui.messages.AppMessages
@@ -89,8 +90,9 @@ data class SettingsState(
   val locked: List<String> = emptyList(),
   val unlock: UnlockPrompt? = null,
   val startOver: StartOverSheet? = null,
-  val rowWork: Map<Uuid, RowWork> = emptyMap(),
+  val rowWork: Map<Uuid, ItemWork> = emptyMap(),
   val focus: ListFocus = ListFocus.None,
+  val loadsImages: Boolean = false,
 )
 
 sealed interface ListFocus {
@@ -115,6 +117,8 @@ sealed interface SettingsIntent {
   data class Passphrase(val intent: PassphraseIntent) : SettingsIntent
 
   data object Focused : SettingsIntent
+
+  data class LoadImages(val allowed: Boolean) : SettingsIntent
 }
 
 private data class SettingsSession(
@@ -123,7 +127,7 @@ private data class SettingsSession(
   val focusFirstRow: Boolean = false,
 )
 
-private class Stored(val connections: List<Connection>, val default: Uuid?, val work: Map<Uuid, RowWork>)
+private class Stored(val connections: List<Connection>, val default: Uuid?, val work: Map<Uuid, ItemWork>)
 
 class SettingsViewModel(
   private val repository: ConnectionRepository,
@@ -131,6 +135,7 @@ class SettingsViewModel(
   private val commands: ConnectionCommands,
   sessions: ConnectionSessions,
   private val messages: AppMessages,
+  private val images: ImageLoading,
 ) : ViewModel() {
   private val attempts = MutableStateFlow(0)
   private val session = MutableStateFlow(SettingsSession())
@@ -170,7 +175,8 @@ class SettingsViewModel(
         rowWork = loaded.getOrNull()?.work.orEmpty(),
         focus = focus(list, deleted, current.focusFirstRow),
       )
-    }.stateIn(viewModelScope, WhileCollected, SettingsState())
+    }.combine(images.allowed) { shown, allowed -> shown.copy(loadsImages = allowed) }
+      .stateIn(viewModelScope, WhileCollected, SettingsState())
 
   private val unlocking = UnlockFlow(
     vault,
@@ -206,6 +212,7 @@ class SettingsViewModel(
         commands.deletions.latest.value?.let(commands.deletions::handled)
         session.update { it.copy(focusFirstRow = false) }
       }
+      is SettingsIntent.LoadImages -> viewModelScope.launch { images.allow(intent.allowed) }
     }
   }
 
