@@ -109,7 +109,7 @@ class StartChatTest {
 
       assertEquals(StartChatResult.CharacterUnreadable, library.repository.start(newChat))
 
-      assertEquals(0, library.presets.repository.chatsUsing(newChat.presetId))
+      assertEquals(ChatsOnDelete.None, library.personas.repository.chatsOnDelete(newChat.personaId))
     }
   }
 
