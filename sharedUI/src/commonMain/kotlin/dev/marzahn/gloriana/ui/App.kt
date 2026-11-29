@@ -24,7 +24,7 @@ import dev.marzahn.gloriana.ui.messages.AppMessages
 import dev.marzahn.gloriana.ui.navigation.Destination
 import dev.marzahn.gloriana.ui.navigation.QuitQuestion
 import dev.marzahn.gloriana.ui.navigation.QuitRequests
-import dev.marzahn.gloriana.ui.navigation.RecordTabSwitches
+import dev.marzahn.gloriana.ui.navigation.RecordShownTabs
 import dev.marzahn.gloriana.ui.navigation.Shell
 import dev.marzahn.gloriana.ui.navigation.ShellNavigator
 import dev.marzahn.gloriana.ui.navigation.platformHasSystemBack
@@ -69,10 +69,10 @@ private fun ThemedForItsWidth(modifier: Modifier = Modifier, content: @Composabl
 @Composable
 private fun OpenedApp(start: Destination, startTabs: StartTabs, modifier: Modifier = Modifier) {
   val navigator = rememberShellNavigator(start)
-  RecordTabSwitches(navigator, startTabs::switchedTo)
   val noticeTaps: NoticeTaps = koinInject()
   val firstSetup: FirstSetup = koinInject()
   val setupGate by firstSetup.gate.collectAsStateWithLifecycle()
+  if (setupGate == SetupGate.Ended) RecordShownTabs(navigator, startTabs::recordShown)
   GlorianaApp(
     koinEntryProvider(),
     navigator,

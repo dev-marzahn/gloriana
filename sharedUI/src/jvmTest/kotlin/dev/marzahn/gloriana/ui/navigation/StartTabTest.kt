@@ -16,6 +16,7 @@ import androidx.compose.ui.test.isSelected
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.v2.runComposeUiTest
+import dev.marzahn.gloriana.logic.assets.LibraryDirectory
 import dev.marzahn.gloriana.logic.settings.LastTabStore
 import dev.marzahn.gloriana.logic.settings.StartTab
 import dev.marzahn.gloriana.logic.settings.StartTabs
@@ -25,6 +26,7 @@ import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.model_settings
 import dev.marzahn.gloriana.ui.resources.model_settings_intro
 import dev.marzahn.gloriana.ui.resources.setup_welcome_title
+import dev.marzahn.gloriana.ui.setup.FirstSetup
 import dev.marzahn.gloriana.ui.testing.LiveLibrary
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
@@ -61,7 +63,7 @@ class StartTabTest {
   }
 
   @Test
-  fun aFreshLibraryOpensOnChatsThenOnTheTabLastSwitchedTo() = LiveLibrary.use { library ->
+  fun aFreshLibraryOpensOnChatsThenOnTheTabLastShown() = LiveLibrary.use { library ->
     runComposeUiTest {
       launchApp(library)
       awaitShown(Destination.Chats)
@@ -79,7 +81,7 @@ class StartTabTest {
   }
 
   @Test
-  fun eachFixedStartTabOverridesTheLastTabUsed() = LiveLibrary.use { library ->
+  fun eachFixedStartTabOverridesTheLastTabUsedAndIsRecordedAsUsed() = LiveLibrary.use { library ->
     for (fixed in Tab.entries) {
       val other = Tab.entries.first { it != fixed }
       library.koin.get<LastTabStore>().record(other)
@@ -90,12 +92,39 @@ class StartTabTest {
         launchApp(library)
         awaitShown(Destination.of(fixed))
       }
-      assertEquals(other, library.koin.get<LastTabStore>().read())
+      library.awaitRecorded(fixed)
     }
   }
 
   @Test
-  fun theFirstSetupComesBeforeTheStartTab() = LiveLibrary.use(firstSetupShown = true) { library ->
+  fun theFixedTabALaunchOpenedOnIsWhereTheLastTabUsedReopens() = LiveLibrary.use { library ->
+    assertNull(runBlocking { library.koin.get<StartTabs>().choose(StartTab.Fixed(Tab.Settings)) })
+    library.restart()
+    runComposeUiTest {
+      launchApp(library)
+      awaitShown(Destination.Settings)
+      onAllNodes(tabItem(Destination.Library)).onFirst().performClick()
+      awaitShown(Destination.Library)
+    }
+    library.awaitRecorded(Tab.Library)
+    library.restart()
+
+    runComposeUiTest {
+      launchApp(library)
+      awaitShown(Destination.Settings)
+    }
+    library.awaitRecorded(Tab.Settings)
+    assertNull(runBlocking { library.koin.get<StartTabs>().choose(StartTab.LastTabUsed) })
+    library.restart()
+
+    runComposeUiTest {
+      launchApp(library)
+      awaitShown(Destination.Settings)
+    }
+  }
+
+  @Test
+  fun theStartTabIsShownAndRecordedOnlyOnceTheFirstSetupEnds() =LiveLibrary.use(firstSetupShown = true) { library ->
     runBlocking { library.koin.get<StartTabs>().choose(StartTab.Fixed(Tab.Library)) }
     library.restart()
     runComposeUiTest {
@@ -103,6 +132,27 @@ class StartTabTest {
       val welcome = runBlocking { getString(Res.string.setup_welcome_title) }
       waitUntil(timeoutMillis = WAIT_MILLIS) { onAllNodes(hasText(welcome)).fetchSemanticsNodes().isNotEmpty() }
       assertEquals(0, onAllNodes(tabItem(Destination.Library)).fetchSemanticsNodes().size)
+      waitForIdle()
+      assertNull(library.koin.get<LastTabStore>().read())
+
+      runBlocking { library.koin.get<FirstSetup>().end().join() }
+      awaitShown(Destination.Library)
+      awaitRecorded(library, Tab.Library)
+    }
+  }
+
+  @Test
+  fun aLastTabThatCantBeReadOpensOnChatsWhichIsThenRecorded() = LiveLibrary.use { library ->
+    val store = library.koin.get<LastTabStore>()
+    store.record(Tab.Library)
+    val lastTabFile = library.koin.get<LibraryDirectory>().path().resolve("device/last-tab").toFile()
+    check(lastTabFile.setReadable(false))
+    library.restart()
+
+    runComposeUiTest {
+      launchApp(library)
+      awaitShown(Destination.Chats)
+      waitUntil(timeoutMillis = WAIT_MILLIS) { runCatching { store.read() }.getOrNull() == Tab.Chats }
     }
   }
 
@@ -166,16 +216,16 @@ class StartTabTest {
   }
 
   @Test
-  fun everyChangeOfTheShownTabIsRecordedAndNothingElse() = runComposeUiTest {
+  fun theOpeningTabAndEveryChangeOfTheShownTabAreRecordedAndNothingElse() = runComposeUiTest {
     val recorded = mutableListOf<Tab>()
     var shown: ShellNavigator? = null
     setContent {
       val navigator = rememberShellNavigator(Destination.Library).also { shown = it }
-      RecordTabSwitches(navigator) { recorded += it }
+      RecordShownTabs(navigator) { recorded += it }
     }
     waitForIdle()
     val navigator = checkNotNull(shown)
-    assertEquals(emptyList(), recorded)
+    assertEquals(listOf(Tab.Library), recorded)
 
     navigator.select(Destination.Settings)
     waitForIdle()
@@ -186,6 +236,6 @@ class StartTabTest {
     navigator.showLibraryKind(LibraryKind.Characters)
     waitForIdle()
 
-    assertEquals(listOf(Tab.Settings, Tab.Chats, Tab.Library), recorded)
+    assertEquals(listOf(Tab.Library, Tab.Settings, Tab.Chats, Tab.Library), recorded)
   }
 }

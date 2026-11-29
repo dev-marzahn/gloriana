@@ -24,12 +24,12 @@ class StartTabs(
   private val lastTab: LastTabStore,
   scope: ApplicationScope,
 ) {
-  private val latestSwitchToRecord = MutableStateFlow<Tab?>(null)
+  private val latestTabToRecord = MutableStateFlow<Tab?>(null)
 
   val choice: Flow<StartTab> = settings.observe(FixedStartTabSetting).map(StartTab::fixedOrLastTabUsed)
 
   init {
-    scope.launch { latestSwitchToRecord.filterNotNull().collect { recordOrDropOnFailure(it) } }
+    scope.launch { latestTabToRecord.filterNotNull().collect { recordOrDropOnFailure(it) } }
   }
 
   suspend fun opening(): Tab =
@@ -41,8 +41,8 @@ class StartTabs(
   private suspend fun storedChoiceOrDefault(): StartTab =
     failingAs(StartTab.Default) { StartTab.fixedOrLastTabUsed(settings.read(FixedStartTabSetting)) }
 
-  fun switchedTo(tab: Tab) {
-    latestSwitchToRecord.value = tab
+  fun recordShown(tab: Tab) {
+    latestTabToRecord.value = tab
   }
 
   suspend fun choose(choice: StartTab): StartTabFailure? =

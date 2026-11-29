@@ -38,10 +38,10 @@ class StartTabsTest {
   }
 
   @Test
-  fun theNextLaunchOpensOnTheTabLastSwitchedTo() = runBlocking {
+  fun theNextLaunchOpensOnTheTabLastShown() = runBlocking {
     launched { tabs ->
-      tabs.switchedTo(Tab.Library)
-      tabs.switchedTo(Tab.Settings)
+      tabs.recordShown(Tab.Library)
+      tabs.recordShown(Tab.Settings)
       awaitRecorded(Tab.Settings)
     }
 
@@ -51,11 +51,11 @@ class StartTabsTest {
   @Test
   fun eachLaunchInOneProcessReadsTheStartTabAgain() = runBlocking {
     launched { tabs ->
-      tabs.switchedTo(Tab.Library)
+      tabs.recordShown(Tab.Library)
       awaitRecorded(Tab.Library)
       assertEquals(Tab.Library, tabs.opening())
 
-      tabs.switchedTo(Tab.Chats)
+      tabs.recordShown(Tab.Chats)
       awaitRecorded(Tab.Chats)
       assertEquals(Tab.Chats, tabs.opening())
 
@@ -77,7 +77,7 @@ class StartTabsTest {
     }
 
     launched { tabs ->
-      tabs.switchedTo(Tab.Library)
+      tabs.recordShown(Tab.Library)
       awaitRecorded(Tab.Library)
       tabs.choose(StartTab.LastTabUsed)
     }
@@ -104,7 +104,7 @@ class StartTabsTest {
   }
 
   @Test
-  fun aSwitchThatCantBeRecordedIsDroppedAndChangesNothingElse() = runBlocking {
+  fun aShownTabThatCantBeRecordedIsDroppedAndChangesNothingElse() = runBlocking {
     val firstRecordFailed = CompletableDeferred<Unit>()
     val failingOnce = object : LastTabStore {
       override fun read(): Tab = throw IOException("unreadable")
@@ -116,12 +116,12 @@ class StartTabsTest {
     }
     launched(failingOnce) { tabs ->
       assertEquals(Tab.Chats, tabs.opening())
-      tabs.switchedTo(Tab.Library)
+      tabs.recordShown(Tab.Library)
       withTimeout(PATIENCE_MILLIS) { firstRecordFailed.await() }
       assertNull(tabs.choose(StartTab.Fixed(Tab.Library)))
       assertEquals(Tab.Library, tabs.opening())
 
-      tabs.switchedTo(Tab.Settings)
+      tabs.recordShown(Tab.Settings)
       awaitRecorded(Tab.Settings)
     }
   }
