@@ -117,7 +117,6 @@ private class ScriptedImporter(
 
 private class RecordingKeepAlive : KeepAlive {
   private var session: Pair<Flow<BackgroundNotice?>, KeepAliveLosses>? = null
-  var opening: BackgroundNotice? = null
   var started = 0
   var stopped = 0
 
@@ -125,8 +124,7 @@ private class RecordingKeepAlive : KeepAlive {
 
   fun losses(): KeepAliveLosses = checkNotNull(session).second
 
-  override suspend fun start(opening: BackgroundNotice, shown: Flow<BackgroundNotice?>, losses: KeepAliveLosses) {
-    this.opening = opening
+  override suspend fun start(shown: Flow<BackgroundNotice?>, losses: KeepAliveLosses) {
     session = shown to losses
     started++
   }
@@ -314,7 +312,6 @@ class CharacterImportsTest {
     val imports = imports("oren.png" to imported(oren), "wren.json" to ask)
     imports.start(listOf(NamedFile("oren.png"), NamedFile("wren.json")))
     imports.state.first { it.question != null }
-    assertEquals(BackgroundNotice.Import(1, TaskProgress(done = 0, of = 2), replyChats = 0), keepAlive.opening)
     assertEquals(BackgroundNotice.ImportNeedsAnswer, keepAlive.shown().first())
     assertEquals(1, keepAlive.started)
     assertEquals(ProcessHold.Held, runner.processHold.value)

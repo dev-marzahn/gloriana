@@ -154,7 +154,7 @@ class CountedChats : ChatsUsing {
 }
 
 private object HeldInProcess : KeepAlive {
-  override suspend fun start(opening: BackgroundNotice, shown: Flow<BackgroundNotice?>, losses: KeepAliveLosses) = Unit
+  override suspend fun start(shown: Flow<BackgroundNotice?>, losses: KeepAliveLosses) = Unit
 
   override fun stop() = Unit
 

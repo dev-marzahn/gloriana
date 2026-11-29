@@ -6,6 +6,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
 internal interface Foreground {
@@ -18,9 +19,10 @@ internal interface Foreground {
 
 private class Shown(val session: KeepAliveSession, val notice: DrawnNotice)
 
+private val LatestSession?.held: KeepAliveSession? get() = (this as? LatestSession.Held)?.session
+
 internal class TaskForeground(
-  private val sessions: StateFlow<KeepAliveSession?>,
-  private val lastOpening: () -> DrawnNotice,
+  private val latestSession: StateFlow<LatestSession?>,
   private val foreground: Foreground,
   private val scope: CoroutineScope,
 ) {
@@ -29,31 +31,39 @@ internal class TaskForeground(
   private var enteredFor: KeepAliveSession? = null
 
   fun started(session: Int) {
-    val current = sessions.value
-    val notice = shown?.takeIf { it.session === current }?.notice ?: current?.opening ?: lastOpening()
-    if (!foreground.enter(notice)) {
-      current?.takeIf { it.id == session }?.losses?.refused()
-      foreground.leave()
-      return
+    when (val latest = latestSession.value) {
+      null -> foreground.leave()
+      is LatestSession.Ended -> enterAndLeave(latest.session.opening)
+      is LatestSession.Held -> enterHeld(latest.session, session)
     }
-    if (current == null) {
+  }
+
+  private fun enterAndLeave(notice: DrawnNotice) {
+    foreground.enter(notice)
+    foreground.leave()
+  }
+
+  private fun enterHeld(held: KeepAliveSession, startedFor: Int) {
+    val notice = shown?.takeIf { it.session === held }?.notice ?: held.opening
+    if (foreground.enter(notice)) {
+      enteredFor = held
+      if (following == null) following = scope.launch { follow() }
+    } else {
+      if (held.id == startedFor) held.losses.refused()
       foreground.leave()
-      return
     }
-    enteredFor = current
-    if (following == null) following = scope.launch { follow() }
   }
 
   fun timedOut() {
     following?.cancel()
     following = null
     foreground.leave()
-    enteredFor?.takeIf { it === sessions.value }?.losses?.backgroundTimeRanOut()
+    enteredFor?.takeIf { it === latestSession.value.held }?.losses?.backgroundTimeRanOut()
     enteredFor = null
   }
 
   private suspend fun follow() {
-    sessions.collectLatest { session ->
+    latestSession.map { it.held }.collectLatest { session ->
       if (session == null) {
         foreground.leave()
       } else {

@@ -17,6 +17,7 @@ import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertIs
 
 private class RecordingLosses : KeepAliveLosses {
   val reported = mutableListOf<String>()
@@ -60,14 +61,12 @@ class TaskForegroundTest {
   private val losses = RecordingLosses()
   private val shown = MutableStateFlow<DrawnNotice?>(null)
   private val first = session(1, shown, losses)
-  private val sessions = MutableStateFlow<KeepAliveSession?>(first)
-  private var lastOpening = first.opening
+  private val latestSession = MutableStateFlow<LatestSession?>(LatestSession.Held(first))
   private val foreground = RecordingForeground()
 
   private fun TestScope.tasks() =
     TaskForeground(
-      sessions,
-      { lastOpening },
+      latestSession,
       foreground,
       backgroundScope + UnconfinedTestDispatcher(testScheduler),
     )
@@ -89,7 +88,7 @@ class TaskForegroundTest {
   @Test
   fun `a refused start of an earlier session tells the current one nothing`() = runTest {
     val later = RecordingLosses()
-    sessions.value = session(2, MutableStateFlow(null), later)
+    latestSession.value = LatestSession.Held(session(2, MutableStateFlow(null), later))
     foreground.refuses = true
     tasks().started(session = 1)
     assertEquals(emptyList(), later.reported)
@@ -109,7 +108,7 @@ class TaskForegroundTest {
   fun `a time-out after the session ended tells nobody`() = runTest {
     val tasks = tasks()
     tasks.started(session = 1)
-    sessions.value = null
+    latestSession.value = LatestSession.Ended(first)
     tasks.timedOut()
     assertEquals(emptyList(), losses.reported)
   }
@@ -120,7 +119,7 @@ class TaskForegroundTest {
     tasks.started(session = 1)
     shown.value = importing(1, of = 2)
     shown.value = importing(2, of = 2)
-    sessions.value = null
+    latestSession.value = LatestSession.Ended(first)
     assertEquals(listOf("enter opening 1", "show 1 of 2", "show 2 of 2", "leave"), foreground.events)
   }
 
@@ -138,24 +137,23 @@ class TaskForegroundTest {
     val tasks = tasks()
     tasks.started(session = 1)
     shown.value = importing(1, of = 2)
-    sessions.value = session(2, MutableStateFlow(null), losses)
+    latestSession.value = LatestSession.Held(session(2, MutableStateFlow(null), losses))
     tasks.started(session = 2)
     assertEquals("enter opening 2", foreground.events.last())
   }
 
   @Test
   fun `a start that comes after its session ended enters with that session's notice and leaves`() = runTest {
-    sessions.value = null
+    latestSession.value = LatestSession.Ended(first)
     tasks().started(session = 1)
     assertEquals(listOf("enter opening 1", "leave"), foreground.events)
   }
 
   @Test
-  fun `a start before any session enters with the starting notice and leaves`() = runTest {
-    sessions.value = null
-    lastOpening = notice("Working in the background")
+  fun `a start before any session leaves without a notice`() = runTest {
+    latestSession.value = null
     tasks().started(session = NO_SESSION)
-    assertEquals(listOf("enter Working in the background", "leave"), foreground.events)
+    assertEquals(listOf("leave"), foreground.events)
   }
 }
 
@@ -198,41 +196,28 @@ class AndroidKeepAliveTest {
   @Test
   fun `a refused service start is reported as refused`() = runTest {
     answer = ServiceStart.Refused
-    keepAlive.start(BackgroundNotice.Starting, MutableStateFlow(null), losses)
+    keepAlive.start(MutableStateFlow(null), losses)
     assertEquals(listOf("refused"), losses.reported)
   }
 
   @Test
-  fun `a session draws its opening notice and every notice shown after it`() = runTest {
+  fun `a session opens on the starting notice and draws every notice shown after it`() = runTest {
     val shown = MutableStateFlow<BackgroundNotice?>(BackgroundNotice.Replies(chats = 2))
-    keepAlive.start(BackgroundNotice.Starting, shown, losses)
-    val session = checkNotNull(keepAlive.session.value)
+    keepAlive.start(shown, losses)
+    val session = assertIs<LatestSession.Held>(keepAlive.latestSession.value).session
     assertEquals(notice("Starting"), session.opening)
     assertEquals(notice("Replies(chats=2)"), session.shown.first())
   }
 
   @Test
-  fun `before any session the last opening is the drawn starting notice`() {
-    assertEquals(notice("Starting"), keepAlive.lastOpening())
-  }
-
-  @Test
-  fun `after a session the last opening is that session's opening`() = runTest {
-    keepAlive.start(BackgroundNotice.Replies(chats = 2), MutableStateFlow(null), losses)
+  fun `each start names a new session and stop keeps it as the latest, no longer held`() = runTest {
+    keepAlive.start(MutableStateFlow(null), losses)
     keepAlive.stop()
-    assertEquals(notice("Replies(chats=2)"), keepAlive.lastOpening())
-  }
-
-  @Test
-  fun `each start names a new session and stop ends it`() = runTest {
-    keepAlive.start(BackgroundNotice.Starting, MutableStateFlow(null), losses)
-    keepAlive.stop()
-    keepAlive.start(BackgroundNotice.Starting, MutableStateFlow(null), losses)
+    keepAlive.start(MutableStateFlow(null), losses)
     assertEquals(listOf(1, 2), startedSessions)
-    assertEquals(2, keepAlive.session.value?.id)
+    assertEquals(2, assertIs<LatestSession.Held>(keepAlive.latestSession.value).session.id)
     keepAlive.stop()
-    assertEquals(null, keepAlive.session.value)
-    assertEquals(2, keepAlive.lastStarted?.id)
+    assertEquals(2, assertIs<LatestSession.Ended>(keepAlive.latestSession.value).session.id)
     assertEquals(emptyList(), losses.reported)
   }
 }

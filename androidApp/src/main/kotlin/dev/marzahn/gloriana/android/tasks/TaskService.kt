@@ -15,12 +15,7 @@ class TaskService : Service() {
   private val serviceScope = MainScope()
   private val notifications by lazy { TaskNotifications(this) }
   private val tasks by lazy {
-    TaskForeground(
-      keepAlive.session,
-      keepAlive::lastOpening,
-      ServiceForeground(),
-      serviceScope,
-    )
+    TaskForeground(keepAlive.latestSession, ServiceForeground(), serviceScope)
   }
   private var lastStartId = 0
 

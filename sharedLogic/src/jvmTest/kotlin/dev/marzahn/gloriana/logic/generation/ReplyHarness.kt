@@ -39,7 +39,11 @@ class LosableKeepAlive : KeepAlive {
   @Volatile
   var losses: KeepAliveLosses? = null
 
-  override suspend fun start(opening: BackgroundNotice, shown: Flow<BackgroundNotice?>, losses: KeepAliveLosses) {
+  @Volatile
+  var failsToStart = false
+
+  override suspend fun start(shown: Flow<BackgroundNotice?>, losses: KeepAliveLosses) {
+    check(!failsToStart) { "The keep-alive could not start" }
     this.losses = losses
   }
 

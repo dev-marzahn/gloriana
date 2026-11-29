@@ -17,7 +17,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.flow.update
 import kotlin.time.Duration.Companion.minutes
 
 private val cpuHeldAtMostPerTask = 30.minutes
@@ -32,6 +32,14 @@ internal class KeepAliveSession(
   val shown: Flow<DrawnNotice?>,
   val losses: KeepAliveLosses,
 )
+
+internal sealed interface LatestSession {
+  val session: KeepAliveSession
+
+  class Held(override val session: KeepAliveSession) : LatestSession
+
+  class Ended(override val session: KeepAliveSession) : LatestSession
+}
 
 internal inline fun <T> foregroundStartOr(refused: T, sdk: Int, start: () -> T): T = try {
   start()
@@ -87,28 +95,20 @@ class AndroidKeepAlive(
   private val wakeLocks: WakeLocks,
   private val drawing: NoticeDrawing,
 ) : KeepAlive {
-  private val current = MutableStateFlow<KeepAliveSession?>(null)
+  private val latest = MutableStateFlow<LatestSession?>(null)
   private var started = NO_SESSION
 
-  internal val session: StateFlow<KeepAliveSession?> = current.asStateFlow()
+  internal val latestSession: StateFlow<LatestSession?> = latest.asStateFlow()
 
-  @Volatile
-  internal var lastStarted: KeepAliveSession? = null
-    private set
-
-  internal fun lastOpening(): DrawnNotice =
-    lastStarted?.opening ?: runBlocking { drawing.draw(BackgroundNotice.Starting) }
-
-  override suspend fun start(opening: BackgroundNotice, shown: Flow<BackgroundNotice?>, losses: KeepAliveLosses) {
+  override suspend fun start(shown: Flow<BackgroundNotice?>, losses: KeepAliveLosses) {
     val drawnShown = shown.map { notice -> notice?.let { drawing.draw(it) } }
-    val session = KeepAliveSession(++started, drawing.draw(opening), drawnShown, losses)
-    lastStarted = session
-    current.value = session
+    val session = KeepAliveSession(++started, drawing.draw(BackgroundNotice.Starting), drawnShown, losses)
+    latest.value = LatestSession.Held(session)
     if (service.start(session.id) == ServiceStart.Refused) losses.refused()
   }
 
   override fun stop() {
-    current.value = null
+    latest.update { it?.let { last -> LatestSession.Ended(last.session) } }
   }
 
   override fun holdWhileRunning(): TaskHold = wakeLocks.acquire()

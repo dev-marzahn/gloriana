@@ -16,6 +16,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.dropWhile
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.junit.jupiter.api.AfterEach
@@ -385,5 +386,29 @@ class ReplyWriterTest {
     }
     assertEquals(listOf(MessageRole.Character), messages(chat.id).map { it.role })
     assertEquals(emptyMap(), writer.replies.first())
+  }
+
+  @Test
+  fun aReplyWhoseKeepAliveFailsToStartStopsTheAppAndLeavesItsChatFree() = runBlocking {
+    val chat = harness.chat()
+    harness.keepAlive.failsToStart = true
+
+    harness.sent(chat.id)
+    withTimeout(10.seconds) { writer.replies.first { chat.id !in it } }
+
+    assertEquals(listOf("Escaped: java.lang.IllegalStateException: The keep-alive could not start"), harness.problems)
+    assertIs<ReplyDeleteResult.Done>(writer.delete(chat.id))
+  }
+
+  @Test
+  fun aSendCancelledWhileItPreparesLeavesItsChatFree() = runBlocking {
+    val chat = harness.chat()
+
+    val sending = launch(start = CoroutineStart.UNDISPATCHED) { writer.send(chat.id, SENT) }
+    sending.cancel()
+    sending.join()
+
+    assertTrue(sending.isCancelled)
+    assertIs<ReplyDeleteResult.Done>(writer.delete(chat.id))
   }
 }

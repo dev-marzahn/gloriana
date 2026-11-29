@@ -24,18 +24,17 @@ private class BackgroundTimeRanOut : CancellationException("Background time ran 
 
 private class RunningTask(val notice: StateFlow<TaskNotice>, val job: Job)
 
-private fun List<RunningTask>.summed(): BackgroundNotice = BackgroundNotice.of(map { it.notice.value })
-
 class TaskRunner(private val scope: ApplicationScope, private val keepAlive: KeepAlive) {
   private val running = MutableStateFlow<List<RunningTask>>(emptyList())
   private val mutableProcessHold = MutableStateFlow(ProcessHold.Released)
   private val mutableAnyTaskStarted = MutableStateFlow(false)
   private val bookkeeping = Mutex()
   private var holdGeneration = 0
+  private var windingDown = emptyList<RunningTask>()
 
   @OptIn(ExperimentalCoroutinesApi::class)
   private val shown: Flow<BackgroundNotice?> = running.flatMapLatest { tasks ->
-    if (tasks.isEmpty()) flowOf(null) else combine(tasks.map { it.notice }) { tasks.summed() }
+    if (tasks.isEmpty()) flowOf(null) else combine(tasks.map { it.notice }) { BackgroundNotice.of(it.toList()) }
   }
 
   val processHold: StateFlow<ProcessHold> = mutableProcessHold.asStateFlow()
@@ -45,9 +44,9 @@ class TaskRunner(private val scope: ApplicationScope, private val keepAlive: Kee
   fun launch(notice: StateFlow<TaskNotice>, onBackgroundTimeOut: suspend () -> Unit, work: suspend () -> Unit): Job =
     scope.launch {
       val task = RunningTask(notice, coroutineContext.job)
-      register(task)
       val wakeHold = keepAlive.holdWhileRunning()
       try {
+        register(task)
         work()
       } catch (ended: CancellationException) {
         if (ended is BackgroundTimeRanOut) withContext(NonCancellable) { onBackgroundTimeOut() }
@@ -63,16 +62,20 @@ class TaskRunner(private val scope: ApplicationScope, private val keepAlive: Kee
     running.value += task
     mutableAnyTaskStarted.value = true
     if (first) {
+      if (windingDown.isNotEmpty()) keepAlive.stop()
       holdGeneration++
       mutableProcessHold.value = ProcessHold.Held
-      keepAlive.start(running.value.summed(), shown, Losses(holdGeneration))
+      keepAlive.start(shown, Losses(holdGeneration))
     }
   }
 
   private suspend fun unregister(task: RunningTask) = bookkeeping.withLock {
-    if (task !in running.value) return@withLock
-    running.value -= task
-    if (running.value.isEmpty()) release()
+    when (task) {
+      in running.value -> running.value -= task
+      in windingDown -> windingDown -= task
+      else -> return@withLock
+    }
+    if (running.value.isEmpty() && windingDown.isEmpty()) release()
   }
 
   private fun release() {
@@ -89,7 +92,7 @@ class TaskRunner(private val scope: ApplicationScope, private val keepAlive: Kee
       whileCurrent {
         val cutOff = running.value
         running.value = emptyList()
-        release()
+        windingDown += cutOff
         cutOff.forEach { it.job.cancel(BackgroundTimeRanOut()) }
       }
     }

@@ -1,7 +1,12 @@
 package dev.marzahn.gloriana.ui.tasks
 
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.v2.runComposeUiTest
 import dev.marzahn.gloriana.logic.app.ApplicationScope
+import dev.marzahn.gloriana.ui.OnceSetupEnded
 import dev.marzahn.gloriana.logic.characters.AlreadyInLibrary
 import dev.marzahn.gloriana.logic.characters.AlreadyInLibraryQuestion
 import dev.marzahn.gloriana.logic.characters.CharacterSummary
@@ -24,6 +29,7 @@ import dev.marzahn.gloriana.ui.navigation.Destination
 import dev.marzahn.gloriana.ui.navigation.LibraryKind
 import dev.marzahn.gloriana.ui.navigation.ShellNavigator
 import dev.marzahn.gloriana.ui.navigation.UnsavedPage
+import dev.marzahn.gloriana.ui.setup.SetupGate
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.awaitCancellation
@@ -42,7 +48,7 @@ import kotlin.test.assertTrue
 import kotlin.uuid.Uuid
 
 private object Unheld : KeepAlive {
-  override suspend fun start(opening: BackgroundNotice, shown: Flow<BackgroundNotice?>, losses: KeepAliveLosses) = Unit
+  override suspend fun start(shown: Flow<BackgroundNotice?>, losses: KeepAliveLosses) = Unit
 
   override fun stop() = Unit
 
@@ -163,6 +169,20 @@ class NoticeTapsTest {
     runCurrent()
     checkNotNull(navigator.pendingLeave).discardAndLeave()
     assertEquals(true, imports.state.value.question?.showing)
+  }
+
+  @OptIn(ExperimentalTestApi::class)
+  @Test
+  fun `a tap made during the first setup waits until the setup ends`() = runComposeUiTest {
+    var gate by mutableStateOf(SetupGate.Checking)
+    setContent { OnceSetupEnded(gate) { OpenNoticeTaps(taps, navigator) } }
+    taps.tapped(NoticeTap.Chat(oren))
+    gate = SetupGate.Shown
+    waitForIdle()
+    assertEquals(Destination.Settings, navigator.current)
+    gate = SetupGate.Ended
+    waitUntil { navigator.current == Destination.Chats }
+    assertEquals(listOf(Destination.Chats.root, ChatRoute(oren)), navigator.stack(Destination.Chats))
   }
 
   @Test
