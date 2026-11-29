@@ -5,7 +5,6 @@ import dev.marzahn.gloriana.logic.connection.Connection
 import dev.marzahn.gloriana.logic.connection.ConnectionDeleteResult
 import dev.marzahn.gloriana.logic.connection.ConnectionDraft
 import dev.marzahn.gloriana.logic.connection.HeaderDraft
-import dev.marzahn.gloriana.logic.connection.HostContextSize
 import dev.marzahn.gloriana.logic.connection.KeyInput
 import dev.marzahn.gloriana.logic.connection.Sampler
 import dev.marzahn.gloriana.logic.connection.Samplers
@@ -207,7 +206,7 @@ class SamplerOfferTest {
   fun copyingTheOfferChangesOnlyTheSamplers() = runTest {
     PresetLibrary(directory).use { library ->
       val connection = library.connections.created(
-        draft().let { it.copy(fields = it.fields.copy(hostContextSize = HostContextSize(it.fields.model, 65_536))) },
+        draft().let { it.copy(fields = it.fields.copy(hostContextTokens = 65_536)) },
       )
       val samplers = library.imported("sillytavern-full.json").samplers
       val difference = found(library, samplers, connection.id)

@@ -2,7 +2,6 @@ package dev.marzahn.gloriana.logic.connection.api
 
 import dev.marzahn.gloriana.logic.connection.ApiFormat
 import dev.marzahn.gloriana.logic.connection.ConnectionFields
-import dev.marzahn.gloriana.logic.connection.HostContextSize
 import dev.marzahn.gloriana.logic.connection.Samplers
 import dev.marzahn.gloriana.logic.connection.StreamValue
 import dev.marzahn.gloriana.logic.connection.streamValue
@@ -122,7 +121,7 @@ class GoldenRequestTest {
   @Test
   fun anthropicAsksForTheReplyReserveSoPromptAndReplyFitTheHostsContext() {
     val body = request(ApiFormat.AnthropicMessages) {
-      golden(it).copy(hostContextSize = HostContextSize(it.model, 8_192))
+      golden(it).copy(hostContextTokens = 8_192)
     }.body
 
     assertEquals(JsonPrimitive(2_048), body?.get("max_tokens"))

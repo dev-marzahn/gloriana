@@ -1,5 +1,6 @@
 package dev.marzahn.gloriana.logic.connection
 
+import dev.marzahn.gloriana.logic.connection.api.HostModel
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -15,36 +16,46 @@ class ContextSizeTest {
   }
 
   @Test
-  fun theHostsContextSizeForTheChosenModelSetsTheBudget() {
-    val read = fields.copy(hostContextSize = HostContextSize("m", 200_000))
+  fun theHostsContextSizeSetsTheBudget() {
+    val read = fields.copy(hostContextTokens = 200_000)
 
     assertEquals(200_000, read.contextSize)
     assertEquals(200_000 - LARGEST_REPLY_RESERVE, read.promptBudget)
   }
 
   @Test
-  fun aContextSizeReadForAnotherModelIsNotUsed() {
-    val retyped = fields.copy(hostContextSize = HostContextSize("other", 200_000))
-
-    assertEquals(FALLBACK_CONTEXT_SIZE, retyped.contextSize)
-  }
-
-  @Test
   fun aSmallContextReservesAQuarterForTheReplyAndKeepsTheRestForThePrompt() {
-    val small = fields.copy(hostContextSize = HostContextSize("m", 4_096))
+    val small = fields.copy(hostContextTokens = 4_096)
 
     assertEquals(1_024, small.replyReserve)
     assertEquals(3_072, small.promptBudget)
   }
 
   @Test
+  fun anotherModelClearsTheHostsContextSizeAndTheSameOneRetypedKeepsIt() {
+    val read = fields.copy(hostContextTokens = 200_000)
+
+    assertNull(read.withModel("other").hostContextTokens)
+    assertEquals(200_000, read.withModel(" m ").hostContextTokens)
+  }
+
+  @Test
   fun aFetchedListSetsOrClearsTheChosenModelsContextSizeAndLeavesItWhenTheModelIsNotListed() {
     val listed = listOf(HostModel("m", "Model", 32_768), HostModel("bare", null, null))
 
-    assertEquals(HostContextSize("m", 32_768), fields.withContextSizeFrom(listed).hostContextSize)
-    val bare = fields.copy(model = "bare", hostContextSize = HostContextSize("bare", 9))
-    assertNull(bare.withContextSizeFrom(listed).hostContextSize)
-    val unlisted = fields.copy(model = "typed", hostContextSize = HostContextSize("typed", 9))
+    assertEquals(32_768, fields.withContextSizeFrom(listed).hostContextTokens)
+    val bare = fields.copy(model = "bare", hostContextTokens = 9)
+    assertNull(bare.withContextSizeFrom(listed).hostContextTokens)
+    val unlisted = fields.copy(model = "typed", hostContextTokens = 9)
     assertEquals(unlisted, unlisted.withContextSizeFrom(listed))
+  }
+
+  @Test
+  fun pickingAModelThenFetchingSetsThatModelsSize() {
+    val listed = listOf(HostModel("big", null, 200_000))
+
+    val picked = fields.copy(hostContextTokens = 8_192).withModel("big").withContextSizeFrom(listed)
+
+    assertEquals(200_000, picked.hostContextTokens)
   }
 }

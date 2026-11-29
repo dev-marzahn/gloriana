@@ -9,9 +9,9 @@ import dev.marzahn.gloriana.logic.connection.ConnectionTemplate
 import dev.marzahn.gloriana.logic.connection.CustomBodyText
 import dev.marzahn.gloriana.logic.connection.HeaderDraft
 import dev.marzahn.gloriana.logic.connection.HeaderValueInput
-import dev.marzahn.gloriana.logic.connection.HostContextSize
 import dev.marzahn.gloriana.logic.connection.KeyInput
 import dev.marzahn.gloriana.logic.connection.customBodyText
+import dev.marzahn.gloriana.logic.connection.hostContextTokensAfterModelChange
 import dev.marzahn.gloriana.logic.connection.problems
 import dev.marzahn.gloriana.logic.connection.samplerProblems
 import dev.marzahn.gloriana.logic.connection.textProblems
@@ -88,7 +88,7 @@ data class ConnectionForm(
   val keyStored: Boolean,
   val key: KeyEdit,
   val headers: List<HeaderRow>,
-  val hostContextSize: HostContextSize? = null,
+  val hostContextTokens: Int? = null,
 ) {
   val keptHeaders: List<HeaderRow> get() = headers.filterNot { it.isBlank }
 
@@ -106,7 +106,10 @@ data class ConnectionForm(
   private fun startsEnteringKey(after: ConnectionForm) = after.key.isEntering && after.key != key &&
     (key == KeyEdit.Kept || key == KeyEdit.Entering)
 
-  fun withHeader() = copy(headers = headers + HeaderRow(nextHeaderId(), "", null, ValueEdit.Entering))
+  fun withModel(chosen: String) =
+    copy(model = chosen, hostContextTokens = hostContextTokensAfterModelChange(hostContextTokens, model, chosen))
+
+  fun withHeader() =copy(headers = headers + HeaderRow(nextHeaderId(), "", null, ValueEdit.Entering))
 
   fun withoutHeader(id: Int) = copy(headers = headers.filterNot { it.id == id })
 
@@ -185,7 +188,7 @@ data class ConnectionForm(
       keyStored = keyStored,
       key = if (keyStored) KeyEdit.Kept else KeyEdit.Entering,
       headers = headers,
-      hostContextSize = fields.hostContextSize,
+      hostContextTokens = fields.hostContextTokens,
     )
   }
 }
@@ -234,7 +237,7 @@ private fun ConnectionForm.fields(timeout: Int?, body: CustomBodyText): Connecti
     format = format,
     baseUrl = baseUrl,
     model = model,
-    hostContextSize = hostContextSize,
+    hostContextTokens = hostContextTokens,
     streaming = streaming,
     includeUsage = includeUsage,
     samplers = samplers.toSamplers(),

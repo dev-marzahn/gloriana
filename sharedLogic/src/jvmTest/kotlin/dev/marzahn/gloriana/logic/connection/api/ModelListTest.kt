@@ -3,7 +3,6 @@ package dev.marzahn.gloriana.logic.connection.api
 import dev.marzahn.gloriana.logic.connection.ApiFormat
 import dev.marzahn.gloriana.logic.connection.ConnectionProblem
 import dev.marzahn.gloriana.logic.connection.HeaderDraft
-import dev.marzahn.gloriana.logic.connection.HostModel
 import dev.marzahn.gloriana.logic.connection.KeyInput
 import dev.marzahn.gloriana.logic.connection.MASK
 import dev.marzahn.gloriana.logic.connection.entered

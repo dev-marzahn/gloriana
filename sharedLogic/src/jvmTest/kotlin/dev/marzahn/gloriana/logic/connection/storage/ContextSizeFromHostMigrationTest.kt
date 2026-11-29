@@ -37,7 +37,7 @@ class ContextSizeFromHostMigrationTest {
         format = "AnthropicMessages",
         baseUrl = "http://192.168.1.4:8080/v1",
         model = "claude",
-        hostContext = null,
+        hostContextTokens = null,
         streaming = false,
         includeUsage = true,
         timeoutSeconds = 120,

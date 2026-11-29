@@ -1,12 +1,13 @@
 package dev.marzahn.gloriana.logic.connection.api
 
-import dev.marzahn.gloriana.logic.connection.HostModel
 import dev.marzahn.gloriana.logic.json.long
 import dev.marzahn.gloriana.logic.json.parsedObject
 import dev.marzahn.gloriana.logic.json.string
 import io.ktor.http.HttpStatusCode
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
+
+data class HostModel(val id: String, val name: String?, val contextSize: Int?)
 
 private val noListStatuses: Set<HttpStatusCode> =
   setOf(HttpStatusCode.NotFound, HttpStatusCode.MethodNotAllowed, HttpStatusCode.NotImplemented)

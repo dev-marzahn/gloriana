@@ -6,7 +6,6 @@ import dev.marzahn.gloriana.logic.connection.ConnectionDraft
 import dev.marzahn.gloriana.logic.connection.ConnectionProblem
 import dev.marzahn.gloriana.logic.connection.DraftCheck
 import dev.marzahn.gloriana.logic.connection.GlobalModelSettings
-import dev.marzahn.gloriana.logic.connection.HostModel
 import dev.marzahn.gloriana.logic.connection.check
 import dev.marzahn.gloriana.logic.keys.KeyVault
 import io.ktor.http.HttpMethod

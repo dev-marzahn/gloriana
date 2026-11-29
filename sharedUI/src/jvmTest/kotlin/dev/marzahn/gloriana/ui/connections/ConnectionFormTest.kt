@@ -5,7 +5,6 @@ import dev.marzahn.gloriana.logic.connection.ConnectionFields
 import dev.marzahn.gloriana.logic.connection.ConnectionProblem
 import dev.marzahn.gloriana.logic.connection.ConnectionTemplate
 import dev.marzahn.gloriana.logic.connection.HeaderValueInput
-import dev.marzahn.gloriana.logic.connection.HostContextSize
 import dev.marzahn.gloriana.logic.connection.JsonFault
 import dev.marzahn.gloriana.logic.connection.KeyInput
 import dev.marzahn.gloriana.logic.connection.Sampler
@@ -136,11 +135,19 @@ class ConnectionFormTest {
 
   @Test
   fun aSaveKeepsTheContextSizeTheHostGaveAndANewOneIsAChangeToSave() {
-    val stored = HostContextSize("claude", 200_000)
     val form = ConnectionForm.of(ConnectionTemplate.Anthropic).copy(model = "claude")
+    val read = form.copy(hostContextTokens = 200_000)
 
-    assertEquals(stored, form.copy(hostContextSize = stored).readyDraft().fields.hostContextSize)
-    assertFalse(form.sameAs(form.copy(hostContextSize = stored)))
+    assertEquals(200_000, read.readyDraft().fields.hostContextTokens)
+    assertFalse(form.sameAs(read))
+  }
+
+  @Test
+  fun anotherModelClearsTheHostsContextSizeAndTheSameOneRetypedKeepsIt() {
+    val read = ConnectionForm.of(ConnectionTemplate.Anthropic).copy(model = "claude", hostContextTokens = 200_000)
+
+    assertNull(read.withModel("other").hostContextTokens)
+    assertEquals(200_000, read.withModel("claude ").hostContextTokens)
   }
 
   @Test

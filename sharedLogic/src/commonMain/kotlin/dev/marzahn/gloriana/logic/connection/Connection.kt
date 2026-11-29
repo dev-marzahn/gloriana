@@ -16,7 +16,7 @@ data class ConnectionFields(
   val format: ApiFormat,
   val baseUrl: String,
   val model: String,
-  val hostContextSize: HostContextSize? = null,
+  val hostContextTokens: Int? = null,
   val streaming: Boolean = true,
   val includeUsage: Boolean = true,
   val samplers: Samplers = Samplers(),

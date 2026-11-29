@@ -11,7 +11,6 @@ internal object ContextSizeFromHost : Migration(WITH_USER_ORDER, WITH_CONTEXT_SI
   private val statements = listOf(
     "ALTER TABLE `connections` DROP COLUMN `contextSize`",
     "ALTER TABLE `connections` DROP COLUMN `maxReplyTokens`",
-    "ALTER TABLE `connections` ADD COLUMN `hostContextModel` TEXT",
     "ALTER TABLE `connections` ADD COLUMN `hostContextTokens` INTEGER",
   )
 

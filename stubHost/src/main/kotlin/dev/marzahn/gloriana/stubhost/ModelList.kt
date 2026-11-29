@@ -24,7 +24,8 @@ internal val stubModels = listOf(
 
 val stubModelIds: List<String> = stubModels.map { it.id }
 
-val stubModelDisplayNames: List<String> = stubModels.map { it.displayName }
+fun stubModelNames(anthropicListing: Boolean): List<String?> =
+  stubModels.map { it.displayName.takeIf { anthropicListing } }
 
 internal suspend fun ApplicationCall.listModels(target: Target.ModelList) {
   val mode = target.mode

@@ -1,13 +1,13 @@
 package dev.marzahn.gloriana.logic.connection
 
+import dev.marzahn.gloriana.logic.connection.api.HostModel
+
 const val FALLBACK_CONTEXT_SIZE = 16_384
 const val LARGEST_REPLY_RESERVE = 4_096
 private const val SMALL_CONTEXT_REPLY_DIVISOR = 4
 
-data class HostContextSize(val model: String, val tokens: Int)
-
 val ConnectionFields.contextSize: Int
-  get() = hostContextSize?.takeIf { it.model == model.trim() }?.tokens ?: FALLBACK_CONTEXT_SIZE
+  get() = hostContextTokens ?: FALLBACK_CONTEXT_SIZE
 
 val ConnectionFields.replyReserve: Int
   get() = minOf(LARGEST_REPLY_RESERVE, contextSize / SMALL_CONTEXT_REPLY_DIVISOR)
@@ -15,8 +15,13 @@ val ConnectionFields.replyReserve: Int
 val ConnectionFields.promptBudget: Int
   get() = contextSize - replyReserve
 
+fun hostContextTokensAfterModelChange(tokens: Int?, from: String, to: String): Int? =
+  tokens.takeIf { from.trim() == to.trim() }
+
+fun ConnectionFields.withModel(chosen: String): ConnectionFields =
+  copy(model = chosen, hostContextTokens = hostContextTokensAfterModelChange(hostContextTokens, model, chosen))
+
 fun ConnectionFields.withContextSizeFrom(models: List<HostModel>): ConnectionFields {
-  val chosen = model.trim()
-  val listed = models.firstOrNull { it.id == chosen } ?: return this
-  return copy(hostContextSize = listed.contextSize?.let { HostContextSize(chosen, it) })
+  val listed = models.firstOrNull { it.id == model.trim() } ?: return this
+  return copy(hostContextTokens = listed.contextSize)
 }

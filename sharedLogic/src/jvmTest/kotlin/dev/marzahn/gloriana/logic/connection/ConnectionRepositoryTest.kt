@@ -48,7 +48,7 @@ class ConnectionRepositoryTest {
     assertEquals("OpenRouter", fields.name)
     assertEquals(ApiFormat.OpenAiChatCompletions, fields.format)
     assertEquals("https://openrouter.ai/api/v1", fields.baseUrl)
-    assertNull(fields.hostContextSize)
+    assertNull(fields.hostContextTokens)
     assertEquals(60, fields.timeoutSeconds)
     assertTrue(fields.streaming && fields.includeUsage)
     assertEquals(Samplers(), fields.samplers)
@@ -68,7 +68,7 @@ class ConnectionRepositoryTest {
       format = ApiFormat.AnthropicMessages,
       baseUrl = "http://192.168.1.4:8080/v1",
       model = "claude",
-      hostContextSize = HostContextSize("claude", 200_000),
+      hostContextTokens = 200_000,
       streaming = false,
       includeUsage = false,
       samplers = Samplers(temperature = 0.7, topK = 40, seed = 9_007_199_254_740_993),

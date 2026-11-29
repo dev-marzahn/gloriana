@@ -153,7 +153,7 @@ private fun ModelRow(editing: FormEditing) {
     FormField.Model,
     stringResource(Res.string.field_model),
     editing.form.model,
-    { form, text -> form.copy(model = text) },
+    { form, text -> form.withModel(text) },
     hint = note,
     placeholder = stringResource(Res.string.model_placeholder),
     trailing = {
