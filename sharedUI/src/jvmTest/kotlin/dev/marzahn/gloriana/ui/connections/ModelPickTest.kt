@@ -38,6 +38,16 @@ private class ListingProbe(private val models: List<HostModel>) : ConnectionProb
   override suspend fun models(draft: ConnectionDraft, stored: Connection?) = ProbeResult.Done(models)
 }
 
+private class FailingOnceProbe(private val models: List<HostModel>) : ConnectionProbe {
+  private var asked = 0
+
+  override suspend fun test(draft: ConnectionDraft, stored: Connection?): ProbeResult<String> =
+    ProbeResult.Failed(ModelApiError.Unreachable)
+
+  override suspend fun models(draft: ConnectionDraft, stored: Connection?): ProbeResult<List<HostModel>> =
+    if (asked++ == 0) ProbeResult.Failed(ModelApiError.Unreachable) else ProbeResult.Done(models)
+}
+
 @OptIn(ExperimentalCoroutinesApi::class)
 class ModelPickTest {
   @BeforeTest
@@ -51,9 +61,12 @@ class ModelPickTest {
     HostModel(OTHER_MODEL, null, OTHER_MODEL_CONTEXT),
   )
 
-  private suspend fun CoroutineScope.pageListing(library: LiveLibrary): ConnectionViewModel {
+  private suspend fun CoroutineScope.pageListing(
+    library: LiveLibrary,
+    probe: ConnectionProbe = ListingProbe(listed),
+  ): ConnectionViewModel {
     val saved = library.created("Work")
-    library.koin.loadModules(listOf(module { single<ConnectionProbe> { ListingProbe(listed) } }), allowOverride = true)
+    library.koin.loadModules(listOf(module { single<ConnectionProbe> { probe } }), allowOverride = true)
     val page = library.koin.get<ConnectionViewModel>()
     launch(Dispatchers.Main) { page.state.collect {} }
     page.show(ConnectionRoute.Saved(saved.id))
@@ -75,6 +88,20 @@ class ModelPickTest {
       val shown = page.shown { (it.activity as? PageActivity.PickingModel)?.list is ModelList.Listed }
       assertEquals(listed, assertIs<ModelList.Listed>(assertIs<PageActivity.PickingModel>(shown.activity).list).models)
       assertEquals(SAVED_MODEL_CONTEXT, shown.form.hostContextTokens)
+      coroutineContext.cancelChildren()
+    }
+  }
+
+  @Test
+  fun retryAfterAFailedListAsksTheHostAgain() = LiveLibrary.use { library ->
+    runBlocking {
+      val page = pageListing(library, FailingOnceProbe(listed))
+      page.on(PageIntent.OpenModelList)
+      page.shown { (it.activity as? PageActivity.PickingModel)?.list is ModelList.Failed }
+
+      page.on(PageIntent.RetryModelList)
+
+      page.shown { (it.activity as? PageActivity.PickingModel)?.list is ModelList.Listed }
       coroutineContext.cancelChildren()
     }
   }

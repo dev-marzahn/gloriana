@@ -31,6 +31,10 @@ import dev.marzahn.gloriana.ui.components.rangeOf
 import dev.marzahn.gloriana.ui.components.tappable
 import dev.marzahn.gloriana.ui.lists.topLevelListInset
 import dev.marzahn.gloriana.ui.navigation.ShellInsets
+import dev.marzahn.gloriana.ui.picker.PickerDialog
+import dev.marzahn.gloriana.ui.picker.PickerExit
+import dev.marzahn.gloriana.ui.picker.PickerHeader
+import dev.marzahn.gloriana.ui.picker.PickerSearchField
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.greeting_no_match
 import dev.marzahn.gloriana.ui.resources.greeting_picker_hint
@@ -62,9 +66,9 @@ fun GreetingPickerDialog(
   safeArea: WindowInsets = ShellInsets.safeDrawingWithoutKeyboard,
 ) {
   var reading by rememberSaveable { mutableStateOf<Int?>(null) }
-  PickerDialog(onDismiss, safeArea) { exit ->
+  PickerDialog(onDismiss, safeArea) { frame ->
     when (val position = reading) {
-      null -> GreetingList(character, picked.position, exit, onOpen = { reading = it }, onExit = onDismiss)
+      null -> GreetingList(character, picked.position, frame.exit, onOpen = { reading = it }, onExit = onDismiss)
       else -> GreetingReader(
         character.greetings,
         position,

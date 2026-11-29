@@ -45,12 +45,16 @@ internal class PageProbing(
     }
   }
 
-  fun openModelList() {
-    val page = context.idlePage() ?: return
+  fun openModelList() = askForModels { it.isIdle }
+
+  fun retryModelList() = askForModels { it.canRetryModelList }
+
+  private fun askForModels(startable: (ConnectionSession) -> Boolean) {
+    val page = context.pageWhen(startable) ?: return
     val draft = context.ready(page.form, ProbeWaives.modelList) ?: return
     val probed = Probed(page.form.keyContext, draft.fields.timeoutSeconds)
     val asking = PageActivity.PickingModel(ModelList.Asking)
-    context.launchWhenIdle({ it.copy(activity = asking, modelListNote = null) }) {
+    context.launchWhen(startable, { it.copy(activity = asking, modelListNote = null) }) {
       val step = probe.models(draft, page.saved).step(
         probed,
         done = { models ->

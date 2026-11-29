@@ -11,6 +11,8 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.dp
 import dev.marzahn.gloriana.logic.chat.Chat
+import dev.marzahn.gloriana.ui.testing.assertOn
+import dev.marzahn.gloriana.ui.testing.inkOf
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.character_page
 import dev.marzahn.gloriana.ui.resources.chat_character_deleted
@@ -70,6 +72,12 @@ class ChatSettingsPanelTest {
     onNodeWithText(text(Res.string.chat_settings)).assertDoesNotExist()
     onNodeWithContentDescription(text(Res.string.chat_settings_close)).performClick()
     assertEquals(1, recorded.closed)
+  }
+
+  @Test
+  fun `the close icon draws on the panel's 16 dp inset`() = runComposeUiTest {
+    show(page(ChatSpeaker.Of(characterId, "Ada", null)))
+    assertOn(360.dp - 16.dp, inkOf(text(Res.string.chat_settings_close)).end, "close icon")
   }
 
   @Test

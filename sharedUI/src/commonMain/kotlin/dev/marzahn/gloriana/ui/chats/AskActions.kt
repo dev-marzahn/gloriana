@@ -12,6 +12,7 @@ import dev.marzahn.gloriana.ui.components.GlorianaSheet
 import dev.marzahn.gloriana.ui.components.SheetButtons
 import dev.marzahn.gloriana.ui.connections.PassphraseIntent
 import dev.marzahn.gloriana.ui.connections.UnlockPromptSheet
+import dev.marzahn.gloriana.ui.picker.PickerDialog
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.cancel
 import dev.marzahn.gloriana.ui.resources.connection_for_chat
@@ -40,11 +41,11 @@ class AskActions(
 @Composable
 internal fun ChatAskShown(ask: ChatAsk, page: ChatPage, actions: AskActions) {
   when (ask) {
-    ChatAsk.PickConnectionToSend -> PickerDialog(actions.onDismiss) { exit ->
+    ChatAsk.PickConnectionToSend -> PickerDialog(actions.onDismiss) { frame ->
       val connections = page.choices.of(PickerKind.Connection)
       ChoicePicker(
         PickerChoices(PickerKind.Connection, connections, null, Res.string.picker_in_this_chat),
-        exit,
+        frame.exit,
         onPick = actions.onSendWith,
         onExit = actions.onDismiss,
         title = stringResource(Res.string.connection_for_chat),

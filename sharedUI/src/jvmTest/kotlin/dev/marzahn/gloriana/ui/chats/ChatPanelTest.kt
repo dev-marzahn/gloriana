@@ -191,7 +191,7 @@ class ChatPanelTest {
     val backToChat = text(Res.string.back_to_chat)
     waitForNode(backToChat)
 
-    onAllNodes(hasText(backToChat) and hasClickAction()).onFirst().performClick()
+    onAllNodes(hasContentDescription(backToChat) and hasClickAction()).onFirst().performClick()
 
     waitUntil(timeoutMillis = WAIT_MILLIS) { navigator.stack(Destination.Chats).last() == ChatRoute(chatId) }
     waitForIdle()

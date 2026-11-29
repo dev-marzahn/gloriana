@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
@@ -83,7 +84,7 @@ fun DetailPage(back: PageBack, modifier: Modifier = Modifier, content: @Composab
   val spacing = GlorianaTheme.spacing
   val onWorkbench = GlorianaTheme.widthClass.navigation == Navigation.Workbench
   Column(
-    modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(GlorianaTheme.gutter),
+    modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState()).padding(GlorianaTheme.gutter),
     verticalArrangement = Arrangement.spacedBy(spacing.s16),
   ) {
     BackRow(back, showsBack = !onWorkbench || back.shown == BackButtonShown.OnEveryWidth)

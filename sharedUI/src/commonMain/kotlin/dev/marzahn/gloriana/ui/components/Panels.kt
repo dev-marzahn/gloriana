@@ -2,14 +2,13 @@ package dev.marzahn.gloriana.ui.components
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -19,9 +18,10 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.hideFromAccessibility
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import dev.marzahn.gloriana.ui.resources.Res
-import dev.marzahn.gloriana.ui.resources.ic_arrow_back_flush
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import dev.marzahn.gloriana.ui.theme.lookShadow
 import org.jetbrains.compose.resources.DrawableResource
@@ -30,8 +30,6 @@ import org.jetbrains.compose.resources.painterResource
 typealias PanelRow = @Composable () -> Unit
 
 private val PanelIconSize = 20.dp
-private val BackIconSize = 16.dp
-private val BackButtonHeight = 40.dp
 
 @Composable
 fun Panel(icon: DrawableResource, title: String, rows: List<PanelRow>, modifier: Modifier = Modifier) {
@@ -76,23 +74,17 @@ fun PanelFrame(modifier: Modifier = Modifier, content: @Composable ColumnScope.(
 
 @Composable
 fun BackButton(label: String, onBack: () -> Unit, modifier: Modifier = Modifier) {
-  val colors = GlorianaTheme.colors
-  val spacing = GlorianaTheme.spacing
-  Row(
-    modifier
-      .offset(x = -spacing.s8)
-      .heightIn(min = BackButtonHeight)
-      .tappable(GlorianaTheme.shapes.control, onClick = onBack)
-      .padding(horizontal = spacing.s8),
-    verticalAlignment = Alignment.CenterVertically,
-    horizontalArrangement = Arrangement.spacedBy(spacing.s6),
-  ) {
-    Icon(
-      painterResource(Res.drawable.ic_arrow_back_flush),
-      null,
-      Modifier.height(BackIconSize),
-      tint = colors.textMuted,
+  val gutter = GlorianaTheme.gutter
+  Row(modifier.offset(x = -gutter), verticalAlignment = Alignment.CenterVertically) {
+    EdgeIconButton(EdgeIcon.Back, label, onBack, Edge.Start, gutter)
+    Text(
+      label,
+      Modifier
+        .semantics { hideFromAccessibility() }
+        .pointerInput(onBack) { detectTapGestures { onBack() } }
+        .padding(end = GlorianaTheme.spacing.s8),
+      style = GlorianaTheme.type.material.labelLarge,
+      color = GlorianaTheme.colors.textMuted,
     )
-    Text(label, style = GlorianaTheme.type.material.labelLarge, color = colors.textMuted)
   }
 }

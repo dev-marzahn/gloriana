@@ -1,5 +1,6 @@
 package dev.marzahn.gloriana.ui.components
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Icon
@@ -12,6 +13,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.unit.dp
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import dev.marzahn.gloriana.ui.theme.InteractionState
@@ -34,6 +36,17 @@ fun GlorianaIconButton(
   modifier: Modifier = Modifier,
   enabled: Boolean = true,
   stateDescription: String? = null,
+) = GlorianaIconButton(painterResource(icon), contentDescription, onClick, modifier, enabled, stateDescription)
+
+@Composable
+fun GlorianaIconButton(
+  icon: Painter,
+  contentDescription: String,
+  onClick: () -> Unit,
+  modifier: Modifier = Modifier,
+  enabled: Boolean = true,
+  stateDescription: String? = null,
+  selected: Boolean = false,
 ) {
   val interactionSource = remember { MutableInteractionSource() }
   val colors = GlorianaTheme.colors
@@ -42,7 +55,10 @@ fun GlorianaIconButton(
   ControlFrame(interactionSource, shape, modifier) {
     IconButton(
       onClick = onClick,
-      modifier = Modifier.size(IconButtonSize).describingState(stateDescription),
+      modifier = Modifier
+        .size(IconButtonSize)
+        .background(if (selected) colors.accentSoft else Color.Transparent, shape)
+        .describingState(stateDescription),
       enabled = enabled,
       shape = shape,
       colors = IconButtonDefaults.iconButtonColors(
@@ -53,7 +69,7 @@ fun GlorianaIconButton(
       ),
       interactionSource = interactionSource,
     ) {
-      Icon(painterResource(icon), contentDescription)
+      Icon(icon, contentDescription)
     }
   }
 }

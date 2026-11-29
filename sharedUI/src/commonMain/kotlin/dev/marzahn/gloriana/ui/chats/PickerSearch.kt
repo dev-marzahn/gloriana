@@ -1,32 +1,12 @@
 package dev.marzahn.gloriana.ui.chats
 
-import dev.marzahn.gloriana.ui.components.rangeOf
+import dev.marzahn.gloriana.ui.picker.PickerOptions
 import kotlin.uuid.Uuid
 
 class PickerItem(val id: Uuid, val name: String, val line: String?, val isDefault: Boolean)
 
-class PickerMatch(val item: PickerItem, val inName: IntRange?, val inLine: IntRange?)
-
-sealed interface PickerList {
-  val total: Int
-
-  class Browsing(val current: PickerItem?, val all: List<PickerItem>) : PickerList {
-    override val total: Int get() = all.size
-  }
-
-  class Searching(val query: String, val matches: List<PickerMatch>, override val total: Int) : PickerList
-}
-
-fun pickerList(items: List<PickerItem>, currentId: Uuid?, query: String): PickerList {
-  val needle = query.trim()
-  if (needle.isEmpty()) return PickerList.Browsing(items.firstOrNull { it.id == currentId }, items)
-  val matches = items.mapNotNull { item ->
-    val inName = item.name.rangeOf(needle)
-    val inLine = item.line?.rangeOf(needle)
-    if (inName == null && inLine == null) null else PickerMatch(item, inName, inLine)
-  }
-  return PickerList.Searching(needle, matches, items.size)
-}
+fun pickerOptions(items: List<PickerItem>, currentId: Uuid?): PickerOptions<PickerItem> =
+  PickerOptions(items, key = { it.id }, isCurrent = { it.id == currentId }, name = { it.name }, line = { it.line })
 
 class Snippet(val text: String, val match: IntRange?)
 

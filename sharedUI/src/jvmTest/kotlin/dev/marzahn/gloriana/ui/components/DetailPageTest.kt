@@ -2,10 +2,13 @@ package dev.marzahn.gloriana.ui.components
 
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.platform.InspectableValue
+import androidx.compose.ui.platform.isDebugInspectorInfoEnabled
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.getBoundsInRoot
+import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -15,6 +18,8 @@ import androidx.compose.ui.unit.dp
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.ic_hub
 import dev.marzahn.gloriana.ui.resources.saving
+import dev.marzahn.gloriana.ui.testing.assertOn
+import dev.marzahn.gloriana.ui.testing.inkOf
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import dev.marzahn.gloriana.ui.theme.WidthClass
 import kotlinx.coroutines.runBlocking
@@ -25,7 +30,6 @@ import kotlin.test.assertTrue
 
 private val Phone = 400.dp
 private val Desktop = 1280.dp
-private val BackTargetPadding = 8.dp
 
 @OptIn(ExperimentalTestApi::class)
 class DetailPageTest {
@@ -85,13 +89,36 @@ class DetailPageTest {
   }
 
   @Test
+  fun theKeyboardInsetShrinksTheScrolledAreaSoAFocusedFieldScrollsAboveIt() = runComposeUiTest {
+    val inspecting = isDebugInspectorInfoEnabled
+    isDebugInspectorInfoEnabled = true
+    try {
+      page(Phone, BackButtonShown.BelowTheWorkbench)
+      val names = onNode(hasScrollAction()).fetchSemanticsNode().layoutInfo.getModifierInfo()
+        .map { (it.modifier as? InspectableValue)?.nameFallback }
+      assertTrue(names.indexOf("imePadding") in 0 until names.indexOf("scroll"), names.toString())
+    } finally {
+      isDebugInspectorInfoEnabled = inspecting
+    }
+  }
+
+  @Test
   fun theBackArrowGlyphSitsOnTheGutter() = runComposeUiTest {
     page(Phone, BackButtonShown.BelowTheWorkbench)
 
-    val target = onNodeWithText("All Presets").getBoundsInRoot().left
-    val arrowInk = target + BackTargetPadding
+    assertOn(16.dp, inkOf("All Presets").start, "back arrow ink start")
+  }
 
-    assertEquals(16f, arrowInk.value, absoluteTolerance = 0.5f)
+  @Test
+  fun tappingTheBackLabelGoesBack() = runComposeUiTest {
+    var wentBack = false
+    setContent {
+      GlorianaTheme(WidthClass.of(Phone)) { DetailPage(PageBack("All Presets", onBack = { wentBack = true })) {} }
+    }
+
+    onNodeWithText("All Presets").performClick()
+
+    assertTrue(wentBack)
   }
 
   @Test

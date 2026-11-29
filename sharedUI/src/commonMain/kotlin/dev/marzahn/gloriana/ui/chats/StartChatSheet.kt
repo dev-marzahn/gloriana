@@ -35,11 +35,13 @@ import dev.marzahn.gloriana.ui.components.SheetButtons
 import dev.marzahn.gloriana.ui.components.boldThenPlain
 import dev.marzahn.gloriana.ui.components.tappable
 import dev.marzahn.gloriana.ui.navigation.LocalShellNavigator
+import dev.marzahn.gloriana.ui.picker.PickerDialog
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.cancel
 import dev.marzahn.gloriana.ui.resources.ic_add_comment_20
 import dev.marzahn.gloriana.ui.resources.ic_chevron_right
 import dev.marzahn.gloriana.ui.resources.ic_waving_hand
+import dev.marzahn.gloriana.ui.resources.picker_picked
 import dev.marzahn.gloriana.ui.resources.start_chat_alternate
 import dev.marzahn.gloriana.ui.resources.start_chat_first_greeting
 import dev.marzahn.gloriana.ui.resources.start_chat_greeting
@@ -58,7 +60,6 @@ import dev.marzahn.gloriana.ui.resources.start_note_failed_detail
 import dev.marzahn.gloriana.ui.resources.start_note_picked_gone
 import dev.marzahn.gloriana.ui.resources.start_note_storage_full
 import dev.marzahn.gloriana.ui.resources.start_note_storage_full_detail
-import dev.marzahn.gloriana.ui.resources.picker_picked
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.painterResource
@@ -118,7 +119,7 @@ fun StartChatSheet(characterId: Uuid, onDismiss: () -> Unit, onChatOpen: () -> U
       },
       onDismiss = { picker = null },
     )
-    is StartPicker.Of -> PickerDialog({ picker = null }) { exit ->
+    is StartPicker.Of -> PickerDialog({ picker = null }) { frame ->
       val choices = PickerChoices(
         open.kind,
         ready.lists.of(open.kind),
@@ -127,7 +128,7 @@ fun StartChatSheet(characterId: Uuid, onDismiss: () -> Unit, onChatOpen: () -> U
       )
       ChoicePicker(
         choices,
-        exit,
+        frame.exit,
         onPick = {
           viewModel.pick(open.kind, it)
           picker = null

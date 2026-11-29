@@ -37,7 +37,12 @@ internal data class PageSession(
   val note: PageNote? = null,
   val modelListNote: ModelListNote? = null,
 ) {
-  val isIdle: Boolean get() = activity == PageActivity.Idle && unsaved?.isSaving != true
+  private val isSaving: Boolean get() = unsaved?.isSaving == true
+
+  val isIdle: Boolean get() = activity == PageActivity.Idle && !isSaving
+
+  val showsFailedModelList: Boolean
+    get() = (activity as? PageActivity.PickingModel)?.list is ModelList.Failed && !isSaving
 
   fun withUnsaved(change: (UnsavedCopy<ConnectionForm>) -> UnsavedCopy<ConnectionForm>) =
     copy(unsaved = unsaved?.let(change))
@@ -54,11 +59,21 @@ internal class PageContext(
 
   fun page(): ConnectionPageState.Shown? = state.value as? ConnectionPageState.Shown
 
-  fun idlePage(): ConnectionPageState.Shown? = page()?.takeIf { whole.value.isIdle }
+  fun idlePage(): ConnectionPageState.Shown? = pageWhen { it.isIdle }
 
-  fun launchWhenIdle(start: (PageSession) -> PageSession, work: suspend () -> Unit) {
+  fun pageWhen(startable: (ConnectionSession) -> Boolean): ConnectionPageState.Shown? =
+    page()?.takeIf { startable(whole.value) }
+
+  fun launchWhenIdle(start: (PageSession) -> PageSession, work: suspend () -> Unit) =
+    launchWhen({ it.isIdle }, start, work)
+
+  fun launchWhen(
+    startable: (ConnectionSession) -> Boolean,
+    start: (PageSession) -> PageSession,
+    work: suspend () -> Unit,
+  ) {
     val started = whole.claim { current ->
-      current.takeIf { it.isIdle }?.let { it.copy(page = start(it.page)) to Unit }
+      current.takeIf(startable)?.let { it.copy(page = start(it.page)) to Unit }
     }
     if (started != null) scope.launch { work() }
   }
@@ -135,6 +150,7 @@ internal class PageWork(
       PageIntent.Save -> save(route)
       PageIntent.Test -> probing.test()
       PageIntent.OpenModelList -> probing.openModelList()
+      PageIntent.RetryModelList -> probing.retryModelList()
       PageIntent.CloseModelList -> context.activity(PageActivity.Idle)
       is PageIntent.PickModel -> {
         context.activity(PageActivity.Idle)

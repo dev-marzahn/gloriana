@@ -26,12 +26,16 @@ import dev.marzahn.gloriana.logic.generation.ReplyFailure
 import dev.marzahn.gloriana.logic.generation.UnfinishedWhy
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.character_deleted_box
+import dev.marzahn.gloriana.ui.resources.chat_back
+import dev.marzahn.gloriana.ui.resources.chat_settings
 import dev.marzahn.gloriana.ui.resources.composer_send
 import dev.marzahn.gloriana.ui.resources.composer_stop
 import dev.marzahn.gloriana.ui.resources.no_connection_box
 import dev.marzahn.gloriana.ui.resources.retry
 import dev.marzahn.gloriana.ui.resources.unfinished_stopped
+import dev.marzahn.gloriana.ui.testing.assertOn
 import dev.marzahn.gloriana.ui.testing.assertReadsWholeQuote
+import dev.marzahn.gloriana.ui.testing.inkOf
 import dev.marzahn.gloriana.ui.testing.quotingErrors
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import dev.marzahn.gloriana.ui.theme.WidthClass
@@ -140,6 +144,14 @@ class ChatScreenTest {
         assertReadsWholeQuote()
       }
     }
+
+  @Test
+  fun `the header's back arrow and panel toggle draw on the gutter`() = runComposeUiTest {
+    show(page())
+    val gutter = 16.dp
+    assertOn(gutter, inkOf(text(Res.string.chat_back)).start, "back arrow")
+    assertOn(phone - gutter, inkOf(text(Res.string.chat_settings)).end, "panel toggle")
+  }
 
   @Test
   fun `the header names only the Character, with no Connection or model`() = runComposeUiTest {

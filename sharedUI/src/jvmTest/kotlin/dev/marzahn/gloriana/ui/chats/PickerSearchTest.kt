@@ -1,6 +1,7 @@
 package dev.marzahn.gloriana.ui.chats
 
 import dev.marzahn.gloriana.ui.components.rangeOf
+import dev.marzahn.gloriana.ui.picker.PickerList
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
@@ -15,7 +16,7 @@ class PickerSearchTest {
 
   @Test
   fun aBlankQueryBrowsesEveryItemWithTheCurrentOneApart() {
-    val list = assertIs<PickerList.Browsing>(pickerList(items, oren.id, "  "))
+    val list = assertIs<PickerList.Browsing<PickerItem>>(pickerOptions(items, oren.id).listFor("  "))
     assertSame(oren, list.current)
     assertEquals(items, list.all)
     assertEquals(2, list.total)
@@ -23,7 +24,7 @@ class PickerSearchTest {
 
   @Test
   fun aQueryMatchesNamesIgnoringCaseAndKeepsTheTotal() {
-    val list = assertIs<PickerList.Searching>(pickerList(items, null, " REN "))
+    val list = assertIs<PickerList.Searching<PickerItem>>(pickerOptions(items, null).listFor(" REN "))
     assertEquals("REN", list.query)
     assertEquals(listOf(wren, oren), list.matches.map { it.item })
     assertEquals(1..3, list.matches.first().inName)
@@ -32,7 +33,7 @@ class PickerSearchTest {
 
   @Test
   fun aQueryMatchesTheLineWhenTheNameDoesNot() {
-    val list = assertIs<PickerList.Searching>(pickerList(items, null, "archivist"))
+    val list = assertIs<PickerList.Searching<PickerItem>>(pickerOptions(items, null).listFor("archivist"))
     val match = list.matches.single()
     assertSame(wren, match.item)
     assertNull(match.inName)
@@ -41,7 +42,7 @@ class PickerSearchTest {
 
   @Test
   fun aQueryNothingMatchesFindsNothing() {
-    val list = assertIs<PickerList.Searching>(pickerList(items, null, "zebra"))
+    val list = assertIs<PickerList.Searching<PickerItem>>(pickerOptions(items, null).listFor("zebra"))
     assertEquals(emptyList(), list.matches)
   }
 

@@ -124,6 +124,7 @@
         <item quantity="one">Search %1$d model</item>
         <item quantity="other">Search %1$d models</item>
     </plurals>
+    <string name="model_picker_all">All models · %1$d</string>
     <string name="asking_models">Asking %1$s for its models…</string>
     <string name="no_model_matches">No models match "%1$s".</string>
     <string name="model_list_failed">The model list couldn't be fetched: %1$s.</string>

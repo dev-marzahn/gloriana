@@ -17,6 +17,8 @@ internal data class ConnectionSession(
 ) : HoldsItemWork<ConnectionSession> {
   val isIdle: Boolean get() = page.isIdle && work.isIdle
 
+  val canRetryModelList: Boolean get() = page.showsFailedModelList && work.isIdle
+
   override val canActOnStored: Boolean get() = isIdle
 
   val locksForm: Boolean get() = page.activity == PageActivity.OpeningSaved || work.activity is ItemActivity.Deleting

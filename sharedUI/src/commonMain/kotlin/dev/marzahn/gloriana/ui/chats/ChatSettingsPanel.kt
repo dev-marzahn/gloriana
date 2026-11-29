@@ -21,11 +21,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import dev.marzahn.gloriana.ui.components.Edge
+import dev.marzahn.gloriana.ui.components.EdgeIcon
+import dev.marzahn.gloriana.ui.components.EdgeIconButton
 import dev.marzahn.gloriana.ui.components.GlorianaButton
-import dev.marzahn.gloriana.ui.components.GlorianaIconButton
 import dev.marzahn.gloriana.ui.components.GroupLabel
 import dev.marzahn.gloriana.ui.components.PanelFrame
 import dev.marzahn.gloriana.ui.components.tappable
+import dev.marzahn.gloriana.ui.picker.PickerExit
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.character_page
 import dev.marzahn.gloriana.ui.resources.chat_character_deleted
@@ -40,7 +43,6 @@ import dev.marzahn.gloriana.ui.resources.export_chat
 import dev.marzahn.gloriana.ui.resources.export_chat_line
 import dev.marzahn.gloriana.ui.resources.ic_arrow_forward_20
 import dev.marzahn.gloriana.ui.resources.ic_chevron_right
-import dev.marzahn.gloriana.ui.resources.ic_close
 import dev.marzahn.gloriana.ui.resources.ic_delete
 import dev.marzahn.gloriana.ui.resources.ic_file_save_20
 import dev.marzahn.gloriana.ui.resources.not_while_writing
@@ -110,11 +112,17 @@ internal fun ColumnScope.ChatSettingsPanel(
 @Composable
 private fun CloseBar(onClose: () -> Unit) {
   Row(
-    Modifier.fillMaxWidth().height(CloseBarHeight).padding(horizontal = GlorianaTheme.spacing.s8),
+    Modifier.fillMaxWidth().height(CloseBarHeight),
     verticalAlignment = Alignment.CenterVertically,
     horizontalArrangement = Arrangement.End,
   ) {
-    GlorianaIconButton(Res.drawable.ic_close, stringResource(Res.string.chat_settings_close), onClose)
+    EdgeIconButton(
+      EdgeIcon.Close,
+      stringResource(Res.string.chat_settings_close),
+      onClose,
+      Edge.End,
+      GlorianaTheme.spacing.s16,
+    )
   }
 }
 

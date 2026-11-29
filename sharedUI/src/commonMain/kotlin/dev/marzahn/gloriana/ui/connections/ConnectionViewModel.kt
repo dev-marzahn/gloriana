@@ -64,6 +64,8 @@ sealed interface PageIntent {
 
   data object OpenModelList : ProbeIntent
 
+  data object RetryModelList : ProbeIntent
+
   data object CloseModelList : ProbeIntent
 
   data class PickModel(val model: HostModel) : ProbeIntent

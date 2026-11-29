@@ -5,160 +5,37 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyListScope
-import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
-import dev.marzahn.gloriana.ui.components.ApplyDialogScrim
 import dev.marzahn.gloriana.ui.components.DefaultMark
-import dev.marzahn.gloriana.ui.components.EdgeToEdgeDialogBars
-import dev.marzahn.gloriana.ui.components.GlorianaIconButton
-import dev.marzahn.gloriana.ui.components.GroupLabel
 import dev.marzahn.gloriana.ui.components.ListDensity
-import dev.marzahn.gloriana.ui.components.NoSearchMatch
 import dev.marzahn.gloriana.ui.components.RowTile
-import dev.marzahn.gloriana.ui.components.Scrim
-import dev.marzahn.gloriana.ui.components.SearchField
-import dev.marzahn.gloriana.ui.components.dialogProperties
 import dev.marzahn.gloriana.ui.components.highlighted
 import dev.marzahn.gloriana.ui.components.tappable
-import dev.marzahn.gloriana.ui.lists.topLevelListInset
-import dev.marzahn.gloriana.ui.navigation.ShellInsets
+import dev.marzahn.gloriana.ui.picker.PickerExit
+import dev.marzahn.gloriana.ui.picker.PickerHeader
+import dev.marzahn.gloriana.ui.picker.PickerMatch
+import dev.marzahn.gloriana.ui.picker.PickerText
+import dev.marzahn.gloriana.ui.picker.SearchablePickerList
 import dev.marzahn.gloriana.ui.resources.Res
-import dev.marzahn.gloriana.ui.resources.close
-import dev.marzahn.gloriana.ui.resources.ic_arrow_back
 import dev.marzahn.gloriana.ui.resources.ic_check_20
-import dev.marzahn.gloriana.ui.resources.ic_close
-import dev.marzahn.gloriana.ui.resources.picker_back
-import dev.marzahn.gloriana.ui.resources.picker_count
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
-import dev.marzahn.gloriana.ui.theme.SheetStyle
-import dev.marzahn.gloriana.ui.theme.WidthClass
-import dev.marzahn.gloriana.ui.theme.lookShadow
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.painterResource
-import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 import kotlin.uuid.Uuid
 
-enum class PickerExit { Back, Close }
-
-private val PickerMaxWidth = 480.dp
-private val PickerMaxHeight = 620.dp
 private val PickerRowHeight = 64.dp
-private val PickerHeaderMinHeight = 56.dp
-
-@Composable
-fun PickerDialog(
-  onDismiss: () -> Unit,
-  safeArea: WindowInsets = ShellInsets.safeDrawingWithoutKeyboard,
-  content: @Composable ColumnScope.(PickerExit) -> Unit,
-) {
-  val colors = GlorianaTheme.colors
-  val spacing = GlorianaTheme.spacing
-  val shape = GlorianaTheme.shapes.panel
-  val scrim = Scrim(colors.scrim, colors.scrimAlpha)
-  val fullScreen = GlorianaTheme.widthClass.sheetStyle == SheetStyle.BottomSheet
-  val properties = dialogProperties(scrim, dismissible = true, edgeToEdge = fullScreen)
-  val container = if (fullScreen) {
-    Modifier
-      .fillMaxSize()
-      .background(colors.canvas)
-      .windowInsetsPadding(safeArea)
-      .imePadding()
-  } else {
-    Modifier
-      .padding(spacing.s24)
-      .widthIn(max = PickerMaxWidth)
-      .fillMaxWidth()
-      .heightIn(max = PickerMaxHeight)
-      .fillMaxHeight()
-      .lookShadow(GlorianaTheme.shadows.elevated, shape)
-      .background(colors.raised, shape)
-  }
-  Dialog(onDismiss, properties) {
-    if (fullScreen) EdgeToEdgeDialogBars() else ApplyDialogScrim(scrim)
-    Column(container) { content(if (fullScreen) PickerExit.Back else PickerExit.Close) }
-  }
-}
-
-@Composable
-fun PickerHeader(
-  title: String,
-  exit: PickerExit,
-  onExit: () -> Unit,
-  modifier: Modifier = Modifier,
-  subtitle: String? = null,
-) {
-  val colors = GlorianaTheme.colors
-  val spacing = GlorianaTheme.spacing
-  val type = GlorianaTheme.type.material
-  Row(
-    modifier
-      .fillMaxWidth()
-      .heightIn(min = PickerHeaderMinHeight)
-      .padding(horizontal = spacing.s8, vertical = spacing.s6),
-    verticalAlignment = Alignment.CenterVertically,
-    horizontalArrangement = Arrangement.spacedBy(spacing.s8),
-  ) {
-    if (exit == PickerExit.Back) {
-      GlorianaIconButton(Res.drawable.ic_arrow_back, stringResource(Res.string.picker_back), onExit)
-    }
-    Column(Modifier.weight(1f).padding(start = if (exit == PickerExit.Close) spacing.s16 else 0.dp)) {
-      Text(title, style = type.titleLarge, color = colors.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
-      if (subtitle != null) Text(subtitle, style = type.bodyMedium, color = colors.textMuted, maxLines = 1)
-    }
-    if (exit == PickerExit.Close) {
-      GlorianaIconButton(Res.drawable.ic_close, stringResource(Res.string.close), onExit)
-    }
-  }
-}
-
-@Composable
-fun PickerSearchField(
-  query: String,
-  onQueryChange: (String) -> Unit,
-  placeholder: String,
-  modifier: Modifier = Modifier,
-) {
-  val focus = remember { FocusRequester() }
-  val spacing = GlorianaTheme.spacing
-  SearchField(
-    query,
-    onQueryChange,
-    placeholder,
-    modifier.fillMaxWidth().padding(horizontal = spacing.s16, vertical = spacing.s12).focusRequester(focus),
-  )
-  val focusOnOpen = GlorianaTheme.widthClass == WidthClass.Expanded
-  LaunchedEffect(Unit) { if (focusOnOpen) focus.requestFocus() }
-}
 
 class PickerChoices(
   val kind: PickerKind,
@@ -178,54 +55,20 @@ fun ColumnScope.ChoicePicker(
   subtitle: String? = null,
 ) {
   val kind = choices.kind
-  var query by rememberSaveable { mutableStateOf("") }
   PickerHeader(title, exit, onExit, subtitle = subtitle)
-  PickerSearchField(query, { query = it }, pluralStringResource(kind.search, choices.items.size, choices.items.size))
-  val list = pickerList(choices.items, choices.currentId, query)
-  val spacing = GlorianaTheme.spacing
-  LazyColumn(
-    modifier.weight(1f).fillMaxWidth(),
-    contentPadding = PaddingValues(start = spacing.s8, end = spacing.s8, bottom = spacing.s16),
-  ) {
-    when (list) {
-      is PickerList.Browsing -> browsingRows(list, choices, onPick)
-      is PickerList.Searching -> searchRows(list, choices, onPick) { query = "" }
-    }
-  }
-}
-
-private fun LazyListScope.browsingRows(list: PickerList.Browsing, choices: PickerChoices, onPick: (Uuid) -> Unit) {
-  val current = list.current
-  if (current != null) {
-    item(key = "current-heading") { GroupLabel(stringResource(choices.currentHeading), topLevelListInset) }
-    item(key = "current") { PickerRow(PickerMatch(current, null, null), choices.kind, true, onPick) }
-  }
-  item(key = "all-heading") { GroupLabel(stringResource(choices.kind.all, list.total), topLevelListInset) }
-  items(list.all, key = { "all-${it.id}" }) { item ->
-    PickerRow(PickerMatch(item, null, null), choices.kind, item.id == choices.currentId, onPick)
-  }
-}
-
-private fun LazyListScope.searchRows(
-  list: PickerList.Searching,
-  choices: PickerChoices,
-  onPick: (Uuid) -> Unit,
-  onClear: () -> Unit,
-) {
-  if (list.matches.isEmpty()) {
-    item(key = "no-match") { NoSearchMatch(stringResource(choices.kind.noMatch, list.query), onClear) }
-    return
-  }
-  item(key = "count") {
-    GroupLabel(stringResource(Res.string.picker_count, list.matches.size, list.total), topLevelListInset)
-  }
-  items(list.matches, key = { "match-${it.item.id}" }) { match ->
-    PickerRow(match, choices.kind, match.item.id == choices.currentId, onPick)
+  val text = PickerText(
+    search = kind.search,
+    currentHeading = choices.currentHeading,
+    allHeading = kind.all,
+    noMatch = kind.noMatch,
+  )
+  SearchablePickerList(pickerOptions(choices.items, choices.currentId), text, modifier) { match, current ->
+    PickerRow(match, kind, current, onPick)
   }
 }
 
 @Composable
-private fun PickerRow(match: PickerMatch, kind: PickerKind, current: Boolean, onPick: (Uuid) -> Unit) {
+private fun PickerRow(match: PickerMatch<PickerItem>, kind: PickerKind, current: Boolean, onPick: (Uuid) -> Unit) {
   val colors = GlorianaTheme.colors
   val spacing = GlorianaTheme.spacing
   val type = GlorianaTheme.type.material

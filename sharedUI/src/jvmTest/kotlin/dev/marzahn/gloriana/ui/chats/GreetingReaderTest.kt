@@ -15,6 +15,8 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.dp
 import dev.marzahn.gloriana.logic.chat.Greeting
+import dev.marzahn.gloriana.ui.testing.assertOn
+import dev.marzahn.gloriana.ui.testing.inkOf
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.greeting_next
 import dev.marzahn.gloriana.ui.resources.picker_back
@@ -58,6 +60,7 @@ class GreetingReaderTest {
       val reader = onNode(isRoot() and hasAnyDescendant(hasText(second))).getUnclippedBoundsInRoot()
       val footGap = reader.bottom - next.bottom
 
+      assertOn(16.dp, inkOf(runBlocking { getString(Res.string.picker_back) }).start, "back arrow")
       assertTrue(back.top >= statusBar && back.top < statusBar * 2, "back at ${back.top}, status bar $statusBar")
       assertTrue(text.top >= back.bottom && text.top >= count.bottom, "text at ${text.top}, header ends ${back.bottom}")
       assertTrue(

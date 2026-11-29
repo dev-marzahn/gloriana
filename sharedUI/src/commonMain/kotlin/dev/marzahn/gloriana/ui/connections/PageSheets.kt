@@ -24,12 +24,12 @@ internal fun PageSheets(page: ConnectionPageState.Shown, onIntent: (PageIntent) 
     )
   }
   when (val activity = page.activity) {
-    is PageActivity.PickingModel -> ModelPickerSheet(
+    is PageActivity.PickingModel -> ModelPicker(
       host = hostOf(page.form.baseUrl),
       list = activity.list,
       current = page.form.model,
       onPick = { onIntent(PageIntent.PickModel(it)) },
-      onRetry = { onIntent(PageIntent.OpenModelList) },
+      onRetry = { onIntent(PageIntent.RetryModelList) },
       onDismiss = { onIntent(PageIntent.CloseModelList) },
     )
     is PageActivity.SettingPassphrase -> {

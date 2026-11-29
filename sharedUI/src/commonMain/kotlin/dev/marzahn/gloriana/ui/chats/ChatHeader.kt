@@ -1,6 +1,5 @@
 package dev.marzahn.gloriana.ui.chats
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -14,14 +13,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import dev.marzahn.gloriana.ui.components.GlorianaIconButton
+import dev.marzahn.gloriana.ui.components.Edge
+import dev.marzahn.gloriana.ui.components.EdgeIcon
+import dev.marzahn.gloriana.ui.components.EdgeIconButton
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.chat_back
 import dev.marzahn.gloriana.ui.resources.chat_character_deleted
 import dev.marzahn.gloriana.ui.resources.chat_settings
-import dev.marzahn.gloriana.ui.resources.ic_arrow_back
-import dev.marzahn.gloriana.ui.resources.ic_right_panel_close
-import dev.marzahn.gloriana.ui.resources.ic_right_panel_open
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import dev.marzahn.gloriana.ui.theme.Navigation
 import dev.marzahn.gloriana.ui.theme.WidthClass
@@ -53,12 +51,18 @@ internal fun ChatHeader(
     modifier
       .fillMaxWidth()
       .height(if (expanded) HeaderHeightExpanded else HeaderHeight)
-      .padding(start = if (showsBack) spacing.s8 else GlorianaTheme.gutter, end = spacing.s8),
+      .padding(start = if (showsBack) 0.dp else GlorianaTheme.gutter),
     verticalAlignment = Alignment.CenterVertically,
     horizontalArrangement = Arrangement.spacedBy(spacing.s8),
   ) {
     if (showsBack) {
-      GlorianaIconButton(Res.drawable.ic_arrow_back, stringResource(Res.string.chat_back), actions.onBack)
+      EdgeIconButton(
+        EdgeIcon.Back,
+        stringResource(Res.string.chat_back),
+        actions.onBack,
+        Edge.Start,
+        GlorianaTheme.gutter,
+      )
     }
     val page = state.page
     if (page == null) {
@@ -92,13 +96,12 @@ private fun HeaderTitle(page: ChatPage, expanded: Boolean, modifier: Modifier = 
 @Composable
 private fun PanelToggle(panel: HeaderPanel, actions: HeaderActions) {
   val open = panel.standingOpen
-  val toggle = Modifier.then(
-    if (open) Modifier.background(GlorianaTheme.colors.accentSoft, GlorianaTheme.shapes.control) else Modifier,
-  )
-  GlorianaIconButton(
-    if (open) Res.drawable.ic_right_panel_close else Res.drawable.ic_right_panel_open,
+  EdgeIconButton(
+    if (open) EdgeIcon.PanelClose else EdgeIcon.PanelOpen,
     stringResource(Res.string.chat_settings),
     { actions.onTogglePanel(panel.standing, open) },
-    toggle,
+    Edge.End,
+    GlorianaTheme.gutter,
+    selected = open,
   )
 }
