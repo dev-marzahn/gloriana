@@ -25,7 +25,6 @@ import dev.marzahn.gloriana.ui.components.DetailSkeleton
 import dev.marzahn.gloriana.ui.components.GlorianaButton
 import dev.marzahn.gloriana.ui.components.GlorianaConfirmation
 import dev.marzahn.gloriana.ui.components.GlorianaIconButton
-import dev.marzahn.gloriana.ui.components.GlorianaMoreMenu
 import dev.marzahn.gloriana.ui.components.NotSavedCopy
 import dev.marzahn.gloriana.ui.components.NotSavedNote
 import dev.marzahn.gloriana.ui.components.PageBack
@@ -35,12 +34,11 @@ import dev.marzahn.gloriana.ui.components.RefusedAsDefaultCopy
 import dev.marzahn.gloriana.ui.components.RetryNote
 import dev.marzahn.gloriana.ui.components.SaveButton
 import dev.marzahn.gloriana.ui.components.SkeletonHeader
+import dev.marzahn.gloriana.ui.lists.DefaultAndDeleteMenu
 import dev.marzahn.gloriana.ui.lists.DeleteImpact
-import dev.marzahn.gloriana.ui.lists.DeleteItemCopy
 import dev.marzahn.gloriana.ui.lists.ItemDeleteQuestion
+import dev.marzahn.gloriana.ui.lists.ItemWork
 import dev.marzahn.gloriana.ui.lists.ItemWorkNotes
-import dev.marzahn.gloriana.ui.lists.deleteMenuItem
-import dev.marzahn.gloriana.ui.lists.makeDefaultMenuItem
 import dev.marzahn.gloriana.ui.navigation.Destination
 import dev.marzahn.gloriana.ui.navigation.GuardUnsavedChanges
 import dev.marzahn.gloriana.ui.navigation.LocalShellNavigator
@@ -50,7 +48,6 @@ import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.back_to_personas
 import dev.marzahn.gloriana.ui.resources.cancel
 import dev.marzahn.gloriana.ui.resources.changes_not_saved
-import dev.marzahn.gloriana.ui.resources.delete_persona
 import dev.marzahn.gloriana.ui.resources.delete_persona_chats
 import dev.marzahn.gloriana.ui.resources.discard_new_persona
 import dev.marzahn.gloriana.ui.resources.discard_new_persona_unnamed
@@ -58,7 +55,6 @@ import dev.marzahn.gloriana.ui.resources.discard_persona_title
 import dev.marzahn.gloriana.ui.resources.discard_title
 import dev.marzahn.gloriana.ui.resources.edit
 import dev.marzahn.gloriana.ui.resources.ic_edit
-import dev.marzahn.gloriana.ui.resources.more_for
 import dev.marzahn.gloriana.ui.resources.new_persona
 import dev.marzahn.gloriana.ui.resources.not_saved_yet
 import dev.marzahn.gloriana.ui.resources.persona_default_cant_delete
@@ -77,12 +73,9 @@ import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
 
-private val DeletePersonaCopy = DeleteItemCopy(
-  Res.string.delete_persona,
-  DefaultDeletion.Refused(
-    Res.string.persona_default_cant_delete,
-    RefusedAsDefaultCopy(Res.string.persona_refused_default, Res.string.persona_refused_default_detail),
-  ),
+internal val PersonaDeletion = DefaultDeletion.Refused(
+  Res.string.persona_default_cant_delete,
+  RefusedAsDefaultCopy(Res.string.persona_refused_default, Res.string.persona_refused_default_detail),
 )
 
 private val PersonaSaveFailures =
@@ -128,7 +121,14 @@ fun PersonaScreen(route: PersonaRoute, modifier: Modifier = Modifier) {
     onCancel = { if (shown?.hasChanges == true) askingToCancel = true else discardEditing() },
   )
   PersonaPageContent(state, actions, nameFocus, modifier)
-  shown?.let { page -> PersonaDeleteQuestion(page, viewModel::on) }
+  shown?.let { page ->
+    PersonaDeleteQuestion(
+      page.session.work,
+      page.savedName,
+      onConfirm = { viewModel.on(PersonaIntent.ConfirmDelete) },
+      onDismiss = { viewModel.on(PersonaIntent.CancelDelete) },
+    )
+  }
   if (askingToCancel && leaving != null) {
     GlorianaConfirmation(
       discardConfirmation(leaving.title, leaving.message),
@@ -214,11 +214,13 @@ private fun Header(page: PersonaPageState.Shown, onIntent: (PersonaIntent) -> Un
 
 @Composable
 private fun PersonaMoreMenu(page: PersonaPageState.Shown, onIntent: (PersonaIntent) -> Unit) {
-  val items = listOfNotNull(
-    makeDefaultMenuItem(page.isDefault) { onIntent(PersonaIntent.MakeDefault) },
-    deleteMenuItem(DeletePersonaCopy, page.isDefault) { onIntent(PersonaIntent.AskToDelete) },
+  DefaultAndDeleteMenu(
+    page.savedName,
+    page.isDefault,
+    PersonaDeletion,
+    onMakeDefault = { onIntent(PersonaIntent.MakeDefault) },
+    onDelete = { onIntent(PersonaIntent.AskToDelete) },
   )
-  GlorianaMoreMenu(stringResource(Res.string.more_for, page.savedName), items)
 }
 
 @Composable
@@ -240,7 +242,7 @@ private fun Outcome(page: PersonaPageState.Shown, onIntent: (PersonaIntent) -> U
     ItemWorkNotes(
       session.work,
       page.savedName,
-      DeletePersonaCopy,
+      PersonaDeletion,
       onMakeDefault = { onIntent(PersonaIntent.MakeDefault) },
       onAskToDelete = { onIntent(PersonaIntent.AskToDelete) },
     )
@@ -248,10 +250,9 @@ private fun Outcome(page: PersonaPageState.Shown, onIntent: (PersonaIntent) -> U
 }
 
 @Composable
-private fun PersonaDeleteQuestion(page: PersonaPageState.Shown, onIntent: (PersonaIntent) -> Unit) {
-  val name = page.savedName
+internal fun PersonaDeleteQuestion(work: ItemWork, name: String, onConfirm: () -> Unit, onDismiss: () -> Unit) {
   ItemDeleteQuestion(
-    page.session.work,
+    work,
     name,
     lines = { impact ->
       when (impact) {
@@ -265,7 +266,7 @@ private fun PersonaDeleteQuestion(page: PersonaPageState.Shown, onIntent: (Perso
         )
       }
     },
-    onConfirm = { onIntent(PersonaIntent.ConfirmDelete) },
-    onDismiss = { onIntent(PersonaIntent.CancelDelete) },
+    onConfirm = onConfirm,
+    onDismiss = onDismiss,
   )
 }

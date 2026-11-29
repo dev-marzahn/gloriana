@@ -37,7 +37,7 @@ import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.add_group
 import dev.marzahn.gloriana.ui.resources.add_group_confirm
 import dev.marzahn.gloriana.ui.resources.changes_not_saved
-import dev.marzahn.gloriana.ui.resources.delete_preset
+import dev.marzahn.gloriana.ui.resources.delete
 import dev.marzahn.gloriana.ui.resources.depth_error
 import dev.marzahn.gloriana.ui.resources.destination_library
 import dev.marzahn.gloriana.ui.resources.discard
@@ -51,9 +51,11 @@ import dev.marzahn.gloriana.ui.resources.move_down
 import dev.marzahn.gloriana.ui.resources.offer_copy
 import dev.marzahn.gloriana.ui.resources.offer_dont_copy
 import dev.marzahn.gloriana.ui.resources.preset_default_cant_delete
+import dev.marzahn.gloriana.ui.resources.rename
 import dev.marzahn.gloriana.ui.resources.save
 import dev.marzahn.gloriana.ui.resources.save_changes_first
 import dev.marzahn.gloriana.ui.testing.LiveLibrary
+import dev.marzahn.gloriana.ui.testing.inDetailHeader
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -106,7 +108,7 @@ class PresetScreensTest {
     setContent { library.Show { App() } }
     tap(hasContentDescription(getString(Res.string.destination_library)) and hasClickAction())
     tap(hasText(getString(Res.string.library_kind_presets)) and hasClickAction())
-    waitFor(hasText(library.shippedPreset().name))
+    waitFor(hasText(library.defaultPreset().name))
     waitForIdle()
   }
 
@@ -119,6 +121,17 @@ class PresetScreensTest {
 
   private fun ComposeUiTest.waitFor(matcher: SemanticsMatcher) {
     waitUntil(timeoutMillis = WAIT_MILLIS) { onAllNodes(matcher).fetchSemanticsNodes().isNotEmpty() }
+  }
+
+  private suspend fun menuOf(name: String) = hasContentDescription(getString(Res.string.more_for, name))
+
+  private suspend fun ComposeUiTest.waitForPage(name: String) {
+    waitFor(menuOf(name).inDetailHeader())
+  }
+
+  private suspend fun ComposeUiTest.pageMenu(name: String) {
+    waitForPage(name)
+    onNode(menuOf(name).inDetailHeader()).performClick()
   }
 
   private fun LiveLibrary.imported(file: PickedFile) = koin.get<PresetImports>().start(file)
@@ -148,7 +161,7 @@ class PresetScreensTest {
       waitUntil(timeoutMillis = WAIT_MILLIS) {
         library.connections().single { it.id == connection.id }.fields.samplers.temperature == 0.7
       }
-      waitFor(hasContentDescription(getString(Res.string.more_for, "Tuned")))
+      waitForPage("Tuned")
     }
   }
 
@@ -161,7 +174,7 @@ class PresetScreensTest {
 
       tap(Res.string.offer_dont_copy)
 
-      waitFor(hasContentDescription(getString(Res.string.more_for, "Tuned")))
+      waitForPage("Tuned")
       assertNull(library.connections().single().fields.samplers.temperature)
       assertEquals(listOf("Tuned"), library.addedPresets().map { it.name })
     }
@@ -173,7 +186,7 @@ class PresetScreensTest {
       openPresets(library)
       library.imported(presetFile("Plain.json"))
       val id = waitForPreset(library)
-      waitFor(hasContentDescription(getString(Res.string.more_for, "Plain")))
+      waitForPage("Plain")
 
       onAllNodes(hasText("Main Prompt") and hasClickAction()).onFirst()
         .performCustomAccessibilityActionWithLabel(getString(Res.string.move_down))
@@ -194,13 +207,13 @@ class PresetScreensTest {
   fun theDefaultPresetHidesMakeDefaultAndCantBeDeleted() = runComposeUiTest {
     LiveLibrary.use { library ->
       openPresets(library)
-      val name = library.shippedPreset().name
+      val name = library.defaultPreset().name
       tap(hasText(name) and hasClickAction())
-      tap(hasContentDescription(getString(Res.string.more_for, name)))
+      pageMenu(name)
 
       waitFor(hasText(getString(Res.string.preset_default_cant_delete)))
       assertTrue(onAllNodes(hasText(getString(Res.string.make_default))).fetchSemanticsNodes().isEmpty())
-      onAllNodes(hasText(getString(Res.string.delete_preset)) and hasClickAction()).onFirst().assertIsNotEnabled()
+      onAllNodes(hasText(getString(Res.string.delete)) and hasClickAction()).onFirst().assertIsNotEnabled()
     }
   }
 
@@ -210,11 +223,10 @@ class PresetScreensTest {
       openPresets(library)
       library.imported(presetFile("Plain.json"))
       val id = waitForPreset(library)
-      val menu = hasContentDescription(getString(Res.string.more_for, "Plain"))
       val export = hasText(getString(Res.string.export)) and hasClickAction()
-      waitFor(menu)
+      waitForPage("Plain")
       onAllNodes(isToggleable()).onFirst().performClick()
-      tap(menu)
+      pageMenu("Plain")
       waitFor(hasText(getString(Res.string.save_changes_first)))
       onAllNodes(export).onFirst().assertIsNotEnabled()
       onAllNodes(isRoot()).onFirst().performTouchInput { click(Offset(1f, 1f)) }
@@ -222,7 +234,7 @@ class PresetScreensTest {
 
       tap(Res.string.save)
       waitUntil(timeoutMillis = WAIT_MILLIS) { !library.entries(id).first().enabled }
-      tap(menu)
+      pageMenu("Plain")
       waitFor(export)
       onAllNodes(export).onFirst().assertIsEnabled()
       assertTrue(onAllNodes(hasText(getString(Res.string.save_changes_first))).fetchSemanticsNodes().isEmpty())
@@ -255,7 +267,7 @@ class PresetScreensTest {
       waitFor(hasText(getString(Res.string.import_waiting)))
       gate.complete(Unit)
 
-      waitFor(hasContentDescription(getString(Res.string.more_for, "Plain")))
+      waitForPage("Plain")
       val failures = library.koin.get<PresetImports>().state.value.failures
       assertEquals(listOf("Broken.json" to PresetImportFailure.CantBeOpened), failures.map { it.fileName to it.reason })
     }
@@ -267,9 +279,9 @@ class PresetScreensTest {
       openPresets(library)
       library.imported(presetFile("Plain.json"))
       val id = waitForPreset(library)
-      val page = hasContentDescription(getString(Res.string.more_for, "Plain"))
-      waitFor(page)
-      onAllNodes(isToggleable()).onFirst().performClick()
+      val page = isToggleable()
+      waitForPage("Plain")
+      onAllNodes(page).onFirst().performClick()
       val libraryItem = hasContentDescription(getString(Res.string.destination_library)) and hasClickAction()
       val sessions = library.koin.get<PresetSessions>()
 
@@ -292,7 +304,7 @@ class PresetScreensTest {
       openPresets(library)
       library.imported(presetFile("Plain.json"))
       waitForPreset(library)
-      waitFor(hasContentDescription(getString(Res.string.more_for, "Plain")))
+      waitForPage("Plain")
       onAllNodes(isToggleable()).onFirst().performClick()
       var quit = false
 
@@ -312,7 +324,7 @@ class PresetScreensTest {
       library.imported(presetFile("Plain.json"))
       val id = waitForPreset(library)
       val sessions = library.koin.get<PresetSessions>()
-      waitFor(hasContentDescription(getString(Res.string.more_for, "Plain")))
+      waitForPage("Plain")
       tap(hasText(getString(WrapperPrompt.entries.first().title)) and hasClickAction())
       waitFor(hasSetTextAction())
 
@@ -351,7 +363,7 @@ class PresetScreensTest {
       openPresets(library)
       library.imported(deepFile())
       val id = waitForPreset(library)
-      waitFor(hasContentDescription(getString(Res.string.more_for, "Deep")))
+      waitForPage("Deep")
       tap(hasText("Auxiliary Prompt") and hasClickAction())
       val depthField = hasSetTextAction() and hasText("4")
       waitFor(depthField)
@@ -377,7 +389,7 @@ class PresetScreensTest {
       openPresets(library)
       library.imported(presetFile("Plain.json"))
       val id = waitForPreset(library)
-      waitFor(hasContentDescription(getString(Res.string.more_for, "Plain")))
+      waitForPage("Plain")
 
       tap(Res.string.add_group)
       waitFor(hasSetTextAction())
@@ -392,12 +404,35 @@ class PresetScreensTest {
   }
 
   @Test
+  fun aGroupMenuNamesOnlyRenameAndDelete() = runComposeUiTest {
+    LiveLibrary.use { library ->
+      openPresets(library)
+      library.imported(presetFile("Plain.json"))
+      waitForPreset(library)
+      waitForPage("Plain")
+      tap(Res.string.add_group)
+      waitFor(hasSetTextAction())
+      onAllNodes(hasSetTextAction()).onFirst().performTextReplacement("Extras")
+      tap(Res.string.add_group_confirm)
+
+      tap(menuOf("Extras"))
+
+      val rename = hasText(getString(Res.string.rename)) and hasClickAction()
+      waitFor(rename)
+      assertEquals(1, onAllNodes(rename).fetchSemanticsNodes().size)
+      assertEquals(1, onAllNodes(hasText(getString(Res.string.delete)) and hasClickAction()).fetchSemanticsNodes().size)
+      onNode(hasText("Rename group", substring = true, ignoreCase = true)).assertDoesNotExist()
+      onNode(hasText("Delete group", substring = true, ignoreCase = true)).assertDoesNotExist()
+    }
+  }
+
+  @Test
   fun draggingAnEntryJustPastHalfARowMovesItOnePlace() = runComposeUiTest {
     LiveLibrary.use { library ->
       openPresets(library)
       library.imported(presetFile("Plain.json"))
       val id = waitForPreset(library)
-      waitFor(hasContentDescription(getString(Res.string.more_for, "Plain")))
+      waitForPage("Plain")
       val row = onAllNodes(hasText("Main Prompt") and hasClickAction()).onFirst()
       val height = row.fetchSemanticsNode().size.height.toFloat()
 

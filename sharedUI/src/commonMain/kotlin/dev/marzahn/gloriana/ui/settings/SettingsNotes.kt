@@ -10,15 +10,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.text.AnnotatedString
-import androidx.navigation3.runtime.NavKey
 import dev.marzahn.gloriana.ui.components.GlorianaButton
 import dev.marzahn.gloriana.ui.components.InfoCard
 import dev.marzahn.gloriana.ui.components.NoteCard
 import dev.marzahn.gloriana.ui.components.NoteLine
 import dev.marzahn.gloriana.ui.components.boldThenPlain
-import dev.marzahn.gloriana.ui.connections.DeleteConnectionCopy
 import dev.marzahn.gloriana.ui.connections.WriteFailure
-import dev.marzahn.gloriana.ui.lists.ItemWorkNotes
+import dev.marzahn.gloriana.ui.lists.RowWorkNote
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.ic_lock_20
 import dev.marzahn.gloriana.ui.resources.ic_lock_open_20
@@ -40,9 +38,10 @@ import dev.marzahn.gloriana.ui.resources.unlock
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
+import kotlin.uuid.Uuid
 
 @Composable
-internal fun ConnectionNotes(state: SettingsState, selected: NavKey?, onIntent: (SettingsIntent) -> Unit) {
+internal fun ConnectionNotes(state: SettingsState, pageInDetail: Uuid?, onIntent: (SettingsIntent) -> Unit) {
   Column(verticalArrangement = Arrangement.spacedBy(GlorianaTheme.spacing.s8)) {
     if (state.locked.isNotEmpty()) LockedNote(state.locked) { onIntent(SettingsIntent.AskToUnlock) }
     when (val keys = state.keys) {
@@ -58,14 +57,8 @@ internal fun ConnectionNotes(state: SettingsState, selected: NavKey?, onIntent: 
       is KeysNote.StartOverFailed -> StartOverNote(failedText(keys.failure), failed = true, onIntent)
       KeysNote.None -> Unit
     }
-    state.rowsAtWork.withoutPage(selected).forEach { (row, work) ->
-      ItemWorkNotes(
-        work,
-        row.name,
-        DeleteConnectionCopy,
-        onMakeDefault = { onIntent(SettingsIntent.MakeDefault(row)) },
-        onAskToDelete = { onIntent(SettingsIntent.AskToDelete(row)) },
-      )
+    state.rowsAtWork(pageInDetail).forEach { atWork ->
+      RowWorkNote(atWork, StoredConnections, { onIntent(SettingsIntent.Row(it)) })
     }
   }
 }

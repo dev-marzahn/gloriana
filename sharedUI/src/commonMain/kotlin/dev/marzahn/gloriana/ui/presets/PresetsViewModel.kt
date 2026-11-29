@@ -5,7 +5,9 @@ import androidx.lifecycle.viewModelScope
 import dev.marzahn.gloriana.logic.files.PickedFile
 import dev.marzahn.gloriana.logic.presets.PresetRepository
 import dev.marzahn.gloriana.logic.presets.PresetSummary
+import dev.marzahn.gloriana.ui.lists.DefaultAndDelete
 import dev.marzahn.gloriana.ui.lists.Deleted
+import dev.marzahn.gloriana.ui.lists.RowWork
 import dev.marzahn.gloriana.ui.lists.UserOrderMoves
 import dev.marzahn.gloriana.ui.state.WhileCollected
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -25,7 +27,11 @@ sealed interface PresetsListing {
 
   data object CouldNotLoad : PresetsListing
 
-  data class Loaded(val presets: List<PresetSummary>, val defaultId: Uuid?) : PresetsListing
+  data class Loaded(
+    val presets: List<PresetSummary>,
+    val defaultId: Uuid?,
+    val work: Map<Uuid, RowWork> = emptyMap(),
+  ) : PresetsListing
 }
 
 data class PresetsState(val listing: PresetsListing, val imports: PresetImportState) {
@@ -38,8 +44,11 @@ class PresetsViewModel(
   private val repository: PresetRepository,
   private val imports: PresetImports,
   private val commands: PresetCommands,
+  sessions: PresetSessions,
 ) : ViewModel() {
   private val attempt = MutableStateFlow(0)
+
+  val onStored: DefaultAndDelete = commands.onStored
 
   val moves = UserOrderMoves(viewModelScope, repository.order, repository.presets(), PresetSummary::id)
 
@@ -49,10 +58,11 @@ class PresetsViewModel(
 
   @OptIn(ExperimentalCoroutinesApi::class)
   private val listing: Flow<PresetsListing> = attempt.flatMapLatest {
-    combine<List<PresetSummary>, Uuid?, PresetsListing>(
+    combine<List<PresetSummary>, Uuid?, Map<Uuid, RowWork>, PresetsListing>(
       moves.arranged,
       repository.defaultPreset(),
-    ) { presets, defaultId -> PresetsListing.Loaded(presets, defaultId) }
+      sessions.storedWork.rowWork,
+    ) { presets, defaultId, work -> PresetsListing.Loaded(presets, defaultId, work) }
       .onStart { emit(PresetsListing.Loading) }
       .catch { emit(PresetsListing.CouldNotLoad) }
   }

@@ -1,8 +1,11 @@
 package dev.marzahn.gloriana.ui.personas
 
 import dev.marzahn.gloriana.logic.personas.PersonaFields
+import dev.marzahn.gloriana.ui.lists.HoldsItemWork
 import dev.marzahn.gloriana.ui.lists.ItemWork
 import dev.marzahn.gloriana.ui.lists.ItemWorkSessions
+import dev.marzahn.gloriana.ui.lists.KeyedItemWork
+import dev.marzahn.gloriana.ui.lists.StoredKeys
 import dev.marzahn.gloriana.ui.state.DraftEdit
 import dev.marzahn.gloriana.ui.state.KeyedSessions
 import dev.marzahn.gloriana.ui.state.SaveFailure
@@ -13,16 +16,20 @@ import kotlin.uuid.Uuid
 
 data class PersonaSession(
   val editing: UnsavedCopy<PersonaFields>? = null,
-  val work: ItemWork = ItemWork(),
+  override val work: ItemWork = ItemWork(),
   val nameMissing: Boolean = false,
   val notSaved: SaveFailure? = null,
   val savedAs: Uuid? = null,
-) {
+) : HoldsItemWork<PersonaSession> {
   val isSaving: Boolean get() = editing?.isSaving == true
 
   val isIdle: Boolean get() = work.isIdle && !isSaving
 
-  val canActOnStored: Boolean get() = isIdle && editing == null
+  override val storedActionsShown: Boolean get() = editing == null
+
+  override val canActOnStored: Boolean get() = isIdle && storedActionsShown
+
+  override fun withWork(work: ItemWork) = copy(work = work)
 
   val hasChanges: Boolean get() = !isSaving && editing?.hasChanges == true
 
@@ -47,23 +54,18 @@ data class PersonaSession(
   }
 }
 
-class PersonaSessions : ItemWorkSessions {
+private val StoredPersonas = StoredKeys<PersonaRoute>(PersonaRoute::Saved) { (it as? PersonaRoute.Saved)?.id }
+
+class PersonaSessions {
   private val sessions = KeyedSessions<PersonaRoute, PersonaSession>(PersonaSession::initial) { route, session ->
     session.holdsNothing(route)
   }
 
+  val storedWork: ItemWorkSessions = KeyedItemWork(sessions, StoredPersonas)
+
   fun session(route: PersonaRoute): Flow<PersonaSession> = sessions.session(route)
 
   fun current(route: PersonaRoute): PersonaSession = sessions.current(route)
-
-  override fun <R : Any> claimWork(
-    id: Uuid,
-    change: (work: ItemWork, canAct: Boolean) -> Pair<ItemWork, R>?,
-  ): R? = sessions.cell(PersonaRoute.Saved(id)).claim { session ->
-    change(session.work, session.canActOnStored)?.let { (work, result) -> session.copy(work = work) to result }
-  }
-
-  override fun deleted(id: Uuid) = sessions.forget(PersonaRoute.Saved(id))
 
   fun saves(route: PersonaRoute): UnsavedSaves<PersonaSession, PersonaFields> =
     UnsavedSaves(sessions.cell(route), PersonaSession::editing) { session, editing -> session.copy(editing = editing) }
@@ -98,13 +100,11 @@ class PersonaSessions : ItemWorkSessions {
 
   fun closed(route: PersonaRoute) = when (route) {
     is PersonaRoute.New -> sessions.forget(route)
-    is PersonaRoute.Saved -> sessions.update(route) { session ->
-      session.copy(
-        editing = session.editing?.takeIf { it.isSaving },
-        work = session.work.closed(),
-        nameMissing = false,
-        notSaved = null,
-      )
+    is PersonaRoute.Saved -> {
+      sessions.update(route) { session ->
+        session.copy(editing = session.editing?.takeIf { it.isSaving }, nameMissing = false, notSaved = null)
+      }
+      storedWork.closed(route.id)
     }
   }
 }

@@ -118,7 +118,7 @@ class ReorderListsTest {
   @Test
   fun presetsReorderAndTheMoveIsSaved() = runComposeUiTest {
     LiveLibrary.use { library ->
-      val shipped = library.shippedPreset().name
+      val shipped = library.defaultPreset().name
       val added = library.importedPreset("Vivid")
       waitUntil(timeoutMillis = WAIT_MILLIS) { library.presetNames().size == 2 }
       show(library)

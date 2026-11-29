@@ -5,7 +5,9 @@ import androidx.lifecycle.viewModelScope
 import dev.marzahn.gloriana.logic.app.ShippedDefaultsAtStart
 import dev.marzahn.gloriana.logic.personas.Persona
 import dev.marzahn.gloriana.logic.personas.PersonaRepository
+import dev.marzahn.gloriana.ui.lists.DefaultAndDelete
 import dev.marzahn.gloriana.ui.lists.Deleted
+import dev.marzahn.gloriana.ui.lists.RowWork
 import dev.marzahn.gloriana.ui.lists.UserOrderMoves
 import dev.marzahn.gloriana.ui.state.WhileCollected
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -25,15 +27,22 @@ sealed interface PersonasListing {
 
   data object CouldNotLoad : PersonasListing
 
-  data class Loaded(val personas: List<Persona>, val defaultId: Uuid?) : PersonasListing
+  data class Loaded(
+    val personas: List<Persona>,
+    val defaultId: Uuid?,
+    val work: Map<Uuid, RowWork> = emptyMap(),
+  ) : PersonasListing
 }
 
 class PersonasViewModel(
   private val repository: PersonaRepository,
   private val commands: PersonaCommands,
   private val shippedDefaults: ShippedDefaultsAtStart,
+  sessions: PersonaSessions,
 ) : ViewModel() {
   private val attempt = MutableStateFlow(0)
+
+  val onStored: DefaultAndDelete = commands.onStored
 
   val moves = UserOrderMoves(viewModelScope, repository.order, repository.personas(), Persona::id)
 
@@ -46,10 +55,11 @@ class PersonasViewModel(
     flow {
       shippedDefaults.missing.await()
       emitAll(
-        combine<List<Persona>, Uuid?, PersonasListing>(
+        combine<List<Persona>, Uuid?, Map<Uuid, RowWork>, PersonasListing>(
           moves.arranged,
           repository.defaultPersona(),
-        ) { personas, defaultId -> PersonasListing.Loaded(personas, defaultId) },
+          sessions.storedWork.rowWork,
+        ) { personas, defaultId, work -> PersonasListing.Loaded(personas, defaultId, work) },
       )
     }
       .onStart { emit(PersonasListing.Loading) }

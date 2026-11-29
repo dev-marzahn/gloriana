@@ -5,6 +5,7 @@ import dev.marzahn.gloriana.logic.presets.WrapperPrompt
 import dev.marzahn.gloriana.ui.navigation.Destination
 import dev.marzahn.gloriana.ui.navigation.LibraryKind
 import dev.marzahn.gloriana.ui.navigation.ShellNavigator
+import dev.marzahn.gloriana.ui.navigation.detailPage
 import dev.marzahn.gloriana.ui.navigation.replaceTop
 import kotlinx.serialization.Serializable
 import kotlin.uuid.Uuid
@@ -34,3 +35,5 @@ fun ShellNavigator.pickPreset(id: Uuid) {
 
 fun ShellNavigator.shownPreset(): Uuid? =
   stack(Destination.Library).filterIsInstance<PresetPart>().firstOrNull()?.presetId
+
+fun ShellNavigator.presetPageInDetail(): Uuid? = (detailPage(Destination.Library) as? PresetRoute)?.presetId

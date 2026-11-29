@@ -33,6 +33,7 @@ import dev.marzahn.gloriana.ui.components.SheetButtons
 import dev.marzahn.gloriana.ui.components.tappable
 import dev.marzahn.gloriana.ui.lists.DeleteImpact
 import dev.marzahn.gloriana.ui.lists.ItemDeleteQuestion
+import dev.marzahn.gloriana.ui.lists.ItemWork
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.add_group
 import dev.marzahn.gloriana.ui.resources.add_group_confirm
@@ -188,13 +189,13 @@ private fun PromptButtons(prompt: GroupPrompt, onSubmit: () -> Unit, onCancel: (
 }
 
 @Composable
-fun PresetDeleteQuestion(page: PresetPageState.Shown, onIntent: (PresetIntent) -> Unit) {
+internal fun PresetDeleteQuestion(work: ItemWork, name: String, onConfirm: () -> Unit, onDismiss: () -> Unit) {
   ItemDeleteQuestion(
-    page.session.work,
-    page.name,
+    work,
+    name,
     lines = { impact ->
       listOfNotNull(
-        stringResource(Res.string.delete_text, page.name),
+        stringResource(Res.string.delete_text, name),
         when (impact) {
           is DeleteImpact.MovesChats -> impact.movingTo?.let { default ->
             pluralStringResource(Res.plurals.delete_preset_chats, impact.chats, impact.chats, default)
@@ -203,8 +204,8 @@ fun PresetDeleteQuestion(page: PresetPageState.Shown, onIntent: (PresetIntent) -
         },
       )
     },
-    onConfirm = { onIntent(PresetIntent.ConfirmDelete) },
-    onDismiss = { onIntent(PresetIntent.CancelDelete) },
+    onConfirm = onConfirm,
+    onDismiss = onDismiss,
   )
 }
 

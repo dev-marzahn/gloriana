@@ -10,7 +10,6 @@
     <string name="format_openai_chat_completions">OpenAI Chat Completions</string>
     <string name="format_openai_responses">OpenAI Responses</string>
 
-    <string name="delete_connection">Delete Connection</string>
     <string name="snack_made_default_connection">%1$s is the default Connection.</string>
 
     <string name="key_missing_key">Key missing: enter it again</string>

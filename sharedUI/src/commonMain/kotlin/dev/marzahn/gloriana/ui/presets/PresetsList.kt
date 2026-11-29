@@ -24,11 +24,9 @@ import dev.marzahn.gloriana.ui.components.NoteCard
 import dev.marzahn.gloriana.ui.components.NoteLine
 import dev.marzahn.gloriana.ui.components.RetryNote
 import dev.marzahn.gloriana.ui.components.RowLine
-import dev.marzahn.gloriana.ui.components.RowSelection
 import dev.marzahn.gloriana.ui.components.RowTile
 import dev.marzahn.gloriana.ui.components.Skeleton
 import dev.marzahn.gloriana.ui.components.boldThenPlain
-import dev.marzahn.gloriana.ui.components.chevron
 import dev.marzahn.gloriana.ui.components.listMotion
 import dev.marzahn.gloriana.ui.files.FileChoice
 import dev.marzahn.gloriana.ui.files.rememberFilePicker
@@ -36,11 +34,19 @@ import dev.marzahn.gloriana.ui.lists.DeleteFocus
 import dev.marzahn.gloriana.ui.lists.ReorderRow
 import dev.marzahn.gloriana.ui.lists.ReorderableColumn
 import dev.marzahn.gloriana.ui.lists.ReorderableList
+import dev.marzahn.gloriana.ui.lists.RowAction
+import dev.marzahn.gloriana.ui.lists.RowAtWork
+import dev.marzahn.gloriana.ui.lists.RowDeleteQuestions
 import dev.marzahn.gloriana.ui.lists.RowIdentity
 import dev.marzahn.gloriana.ui.lists.RowSkeletons
+import dev.marzahn.gloriana.ui.lists.RowState
+import dev.marzahn.gloriana.ui.lists.RowsShown
+import dev.marzahn.gloriana.ui.lists.StoredRowMenu
+import dev.marzahn.gloriana.ui.lists.StoredRows
 import dev.marzahn.gloriana.ui.lists.UserOrderMoves
 import dev.marzahn.gloriana.ui.lists.rememberReorderableList
 import dev.marzahn.gloriana.ui.lists.rememberRowFocus
+import dev.marzahn.gloriana.ui.lists.rowWorkNotes
 import dev.marzahn.gloriana.ui.navigation.Destination
 import dev.marzahn.gloriana.ui.navigation.LocalShellNavigator
 import dev.marzahn.gloriana.ui.navigation.OpenPagesWhileShown
@@ -89,6 +95,7 @@ class PresetsActions(
   val onOpen: (Uuid) -> Unit = {},
   val onRetry: () -> Unit = {},
   val onDismissFailure: (ImportFailureNote) -> Unit = {},
+  val onRow: (RowAction) -> Unit = {},
 )
 
 @Composable
@@ -103,19 +110,14 @@ fun PresetsLibrary(kindPicker: @Composable () -> Unit, modifier: Modifier = Modi
     onOpen = navigator::pickPreset,
     onRetry = viewModel::retry,
     onDismissFailure = viewModel::dismissFailure,
+    onRow = viewModel.onStored::on,
   )
   val onWorkbench = GlorianaTheme.widthClass.navigation == Navigation.Workbench
   val deleted by viewModel.lastDeleted.collectAsStateWithLifecycle()
   val focus = DeleteFocus(deleted, viewModel::focused)
-  PresetsContent(
-    state,
-    actions,
-    navigator.shownPreset()?.takeIf { onWorkbench },
-    kindPicker,
-    viewModel.moves,
-    modifier,
-    focus,
-  )
+  val shown = RowsShown(navigator.shownPreset(), navigator.presetPageInDetail()).onlyOnWorkbench(onWorkbench)
+  PresetsContent(state, actions, shown, kindPicker, viewModel.moves, modifier, focus)
+  RowDeleteQuestions(state.listing.rowsAtWork(shown.pageInDetail), StoredPresets, actions.onRow)
   state.imports.offer?.let { offer ->
     SamplerOfferSheet(offer, onPick = viewModel::pick, onCopy = viewModel::copy, onDecline = viewModel::decline)
   }
@@ -125,7 +127,7 @@ fun PresetsLibrary(kindPicker: @Composable () -> Unit, modifier: Modifier = Modi
 internal fun PresetsContent(
   state: PresetsState,
   actions: PresetsActions,
-  selected: Uuid?,
+  shown: RowsShown,
   kindPicker: @Composable () -> Unit,
   moves: UserOrderMoves<*>,
   modifier: Modifier = Modifier,
@@ -150,7 +152,7 @@ internal fun PresetsContent(
     val presets = (state.listing as? PresetsListing.Loaded)?.presets.orEmpty()
     val reorder = list.control(stringResource(Res.string.library_kind_presets), presets.size)
     TopLevelContent.Items(nothingPicked, onCreate = actions.onCreate, reorder = reorder) { header ->
-      PresetRows(state, actions, selected, header, focus, list)
+      PresetRows(state, actions, shown, header, focus, list)
     }
   }
   TopLevelScreen(Destination.Library, content, modifier, kindPicker)
@@ -158,7 +160,15 @@ internal fun PresetsContent(
 
 private const val ADD_ROW_KEY = "add"
 
-private val PresetIdentity = RowIdentity(PresetSummary::id, PresetSummary::name)
+private val StoredPresets = StoredRows(
+  RowIdentity(PresetSummary::id, PresetSummary::name),
+  PresetDeletion,
+) { preset, work, onConfirm, onDismiss -> PresetDeleteQuestion(work, preset.name, onConfirm, onDismiss) }
+
+private fun PresetsListing.rowsAtWork(pageInDetail: Uuid?): List<RowAtWork<PresetSummary>> = when (this) {
+  is PresetsListing.Loaded -> StoredPresets.atWork(presets, work, pageInDetail)
+  PresetsListing.Loading, PresetsListing.CouldNotLoad -> emptyList()
+}
 
 private fun LazyListScope.importRows(imports: PresetImportState, actions: PresetsActions, density: ListDensity) {
   items(imports.failures, key = { "failure-${it.importId}" }) { failure ->
@@ -185,7 +195,7 @@ private fun LazyListScope.importRows(imports: PresetImportState, actions: Preset
 private fun PresetRows(
   state: PresetsState,
   actions: PresetsActions,
-  selected: Uuid?,
+  shown: RowsShown,
   header: @Composable () -> Unit,
   focus: DeleteFocus,
   list: ReorderableList,
@@ -198,7 +208,7 @@ private fun PresetRows(
   ReorderableColumn(
     list,
     presets,
-    PresetIdentity,
+    StoredPresets.identity,
     PaddingValues(spacing.s8, if (inPane) spacing.s8 else 0.dp, spacing.s8, spacing.s16),
     Modifier.fillMaxSize(),
   ) {
@@ -214,14 +224,14 @@ private fun PresetRows(
         )
       }
       is PresetsListing.Loaded -> {
+        rowWorkNotes(listing.rowsAtWork(shown.pageInDetail), StoredPresets, actions.onRow)
         reorderableRows { preset, row ->
           PresetRow(
             preset,
-            preset.id == listing.defaultId,
-            preset.id == selected,
+            RowState(preset.id == listing.defaultId, preset.id == shown.selected, listing.work[preset.id]),
             density,
             row,
-            { actions.onOpen(preset.id) },
+            actions,
             row.modifier.then(focusModifier(preset.id.toString())),
           )
         }
@@ -255,22 +265,21 @@ private fun rememberFocusAfterDelete(
 @Composable
 private fun PresetRow(
   preset: PresetSummary,
-  isDefault: Boolean,
-  selected: Boolean,
+  state: RowState,
   density: ListDensity,
   row: ReorderRow,
-  onOpen: () -> Unit,
+  actions: PresetsActions,
   modifier: Modifier = Modifier,
 ) {
   ListRow(
     name = preset.name,
     line = RowLine.Plain(entriesLine(preset.entries, preset.entriesOn)),
-    onClick = row.onClick(onOpen),
+    onClick = row.onClick { actions.onOpen(preset.id) },
     modifier = modifier,
-    selection = if (selected) RowSelection.Selected else RowSelection.Unselected,
+    selection = state.selection,
     density = density,
-    nameMark = { DefaultMark(isDefault) },
-    trailing = row.trailing(density.chevron()),
+    nameMark = { DefaultMark(state.isDefault) },
+    trailing = row.trailing { StoredRowMenu(preset, state, StoredPresets, actions.onRow) },
     avatar = row.avatar { RowTile(Res.drawable.ic_view_list, density) },
   )
 }

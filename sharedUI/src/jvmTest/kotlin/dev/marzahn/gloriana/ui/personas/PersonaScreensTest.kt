@@ -36,6 +36,7 @@ import dev.marzahn.gloriana.logic.storage.UuidV7IdFactory
 import dev.marzahn.gloriana.ui.App
 import dev.marzahn.gloriana.ui.components.SKELETON_TAG
 import dev.marzahn.gloriana.ui.components.SKELETON_WAIT_MILLIS
+import dev.marzahn.gloriana.ui.lists.RowsShown
 import dev.marzahn.gloriana.ui.navigation.LocalShellNavigator
 import dev.marzahn.gloriana.ui.navigation.Opening
 import dev.marzahn.gloriana.ui.navigation.rememberShellNavigator
@@ -45,7 +46,6 @@ import dev.marzahn.gloriana.ui.resources.cancel
 import dev.marzahn.gloriana.ui.resources.changes_not_saved
 import dev.marzahn.gloriana.ui.resources.create_persona
 import dev.marzahn.gloriana.ui.resources.delete
-import dev.marzahn.gloriana.ui.resources.delete_persona
 import dev.marzahn.gloriana.ui.resources.delete_failed
 import dev.marzahn.gloriana.ui.resources.delete_persona_chats
 import dev.marzahn.gloriana.ui.resources.deleting
@@ -77,6 +77,8 @@ import dev.marzahn.gloriana.ui.resources.snack_deleted
 import dev.marzahn.gloriana.ui.resources.snack_made_default_persona
 import dev.marzahn.gloriana.ui.resources.snack_saved
 import dev.marzahn.gloriana.ui.testing.LiveLibrary
+import dev.marzahn.gloriana.ui.testing.inDetailHeader
+import dev.marzahn.gloriana.ui.testing.outsideDetailHeader
 import dev.marzahn.gloriana.ui.testing.rememberUnstoredMoves
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import dev.marzahn.gloriana.ui.theme.WidthClass
@@ -121,7 +123,26 @@ class PersonaScreensTest {
   private suspend fun ComposeUiTest.openPersona(library: LiveLibrary, name: String, width: Dp = EXPANDED_WIDTH) {
     openPersonas(library, width)
     tap(hasText(name) and hasClickAction())
-    waitFor(hasContentDescription(getString(Res.string.more_for, name)))
+    waitFor(hasContentDescription(getString(Res.string.edit)))
+  }
+
+  private suspend fun menuOf(name: String) = hasContentDescription(getString(Res.string.more_for, name))
+
+  private suspend fun ComposeUiTest.waitForMenus(name: String, count: Int) {
+    val menu = menuOf(name)
+    waitUntil(timeoutMillis = WAIT_MILLIS) { onAllNodes(menu).fetchSemanticsNodes().size == count }
+  }
+
+  private suspend fun ComposeUiTest.waitForPage(name: String) = waitForMenus(name, count = 2)
+
+  private suspend fun ComposeUiTest.pageMenu(name: String) {
+    waitFor(menuOf(name).inDetailHeader())
+    onNode(menuOf(name).inDetailHeader()).performClick()
+  }
+
+  private suspend fun ComposeUiTest.rowMenu(name: String) {
+    waitFor(menuOf(name).outsideDetailHeader())
+    onNode(menuOf(name).outsideDetailHeader()).performClick()
   }
 
   private suspend fun ComposeUiTest.tap(text: StringResource) = tap(hasText(getString(text)) and hasClickAction())
@@ -172,14 +193,14 @@ class PersonaScreensTest {
   }
 
   @Test
-  fun theEditingStateHasNoHeaderButtons() = runComposeUiTest {
+  fun theEditingStateHasNoHeaderButtonsAndItsRowNoMenu() = runComposeUiTest {
     LiveLibrary.use { library ->
       library.createdPersona("Wren")
       openPersona(library, "Wren")
       tap(hasContentDescription(getString(Res.string.edit)))
       waitFor(hasText(getString(Res.string.save)) and hasClickAction())
 
-      waitForNone(hasContentDescription(getString(Res.string.more_for, "Wren")))
+      waitForMenus("Wren", count = 0)
       assertTrue(onAllNodes(hasContentDescription(getString(Res.string.edit))).fetchSemanticsNodes().isEmpty())
     }
   }
@@ -289,15 +310,15 @@ class PersonaScreensTest {
     LiveLibrary.use { library ->
       val wren = library.createdPersona("Wren")
       openPersona(library, "Wren")
-      tap(hasContentDescription(getString(Res.string.more_for, "Wren")))
+      pageMenu("Wren")
       tap(Res.string.make_default)
 
       waitFor(hasText(getString(Res.string.snack_made_default_persona, "Wren")))
       waitUntil(timeoutMillis = WAIT_MILLIS) { library.defaultPersona().id == wren.id }
-      tap(hasContentDescription(getString(Res.string.more_for, "Wren")))
+      pageMenu("Wren")
       waitFor(hasText(getString(Res.string.persona_default_cant_delete)))
       assertTrue(onAllNodes(hasText(getString(Res.string.make_default))).fetchSemanticsNodes().isEmpty())
-      onAllNodes(hasText(getString(Res.string.delete_persona)) and hasClickAction()).onFirst().assertIsNotEnabled()
+      onAllNodes(hasText(getString(Res.string.delete)) and hasClickAction()).onFirst().assertIsNotEnabled()
     }
   }
 
@@ -308,8 +329,8 @@ class PersonaScreensTest {
       library.chatsUsing[ChatSetting.Persona to wren.id] = 2
       val defaultName = library.defaultPersona().fields.name
       openPersona(library, "Wren")
-      tap(hasContentDescription(getString(Res.string.more_for, "Wren")))
-      tap(Res.string.delete_persona)
+      pageMenu("Wren")
+      tap(Res.string.delete)
 
       waitFor(hasText(getPluralString(Res.plurals.delete_persona_chats, 2, 2, defaultName)))
       tap(Res.string.delete)
@@ -324,8 +345,8 @@ class PersonaScreensTest {
     LiveLibrary.use { library ->
       library.createdPersona("Wren")
       openPersona(library, "Wren")
-      tap(hasContentDescription(getString(Res.string.more_for, "Wren")))
-      tap(Res.string.delete_persona)
+      pageMenu("Wren")
+      tap(Res.string.delete)
 
       waitFor(hasText(getString(Res.string.persona_delete_text_no_chats, "Wren")))
     }
@@ -336,8 +357,8 @@ class PersonaScreensTest {
     LiveLibrary.use { library ->
       val wren = library.createdPersona("Wren")
       openPersona(library, "Wren")
-      tap(hasContentDescription(getString(Res.string.more_for, "Wren")))
-      tap(Res.string.delete_persona)
+      pageMenu("Wren")
+      tap(Res.string.delete)
       waitFor(hasText(getString(Res.string.delete)) and hasClickAction())
       runBlocking { library.personaRepository.makeDefault(wren.id) }
       tap(Res.string.delete)
@@ -371,7 +392,7 @@ class PersonaScreensTest {
     LiveLibrary.use { library ->
       mainClock.autoAdvance = false
       showAlone(library) {
-        PersonasContent(PersonasListing.Loading, PersonasActions(), null, {}, rememberUnstoredMoves())
+        PersonasContent(PersonasListing.Loading, PersonasActions(), RowsShown.None, {}, rememberUnstoredMoves())
       }
 
       onNodeWithTag(SKELETON_TAG).assertDoesNotExist()
@@ -438,7 +459,7 @@ class PersonaScreensTest {
       val wren = library.createdPersona("Wren")
       openPersona(library, "Wren")
       library.refuseChangesTo("library_settings")
-      tap(hasContentDescription(getString(Res.string.more_for, "Wren")))
+      pageMenu("Wren")
       tap(Res.string.make_default)
 
       waitFor(shown(getString(Res.string.not_made_default, "Wren")))
@@ -456,8 +477,8 @@ class PersonaScreensTest {
       val wren = library.createdPersona("Wren")
       openPersona(library, "Wren")
       library.failingWrite = PersonaWritePoint.DeleteRowRemoved
-      tap(hasContentDescription(getString(Res.string.more_for, "Wren")))
-      tap(Res.string.delete_persona)
+      pageMenu("Wren")
+      tap(Res.string.delete)
       tap(Res.string.delete)
 
       waitFor(shown(getString(Res.string.delete_failed, "Wren")))
@@ -511,8 +532,8 @@ class PersonaScreensTest {
       library.createdPersona("Wren")
       library.createdPersona("Wren Hale")
       openPersona(library, "Wren")
-      tap(hasContentDescription(getString(Res.string.more_for, "Wren")))
-      tap(Res.string.delete_persona)
+      pageMenu("Wren")
+      tap(Res.string.delete)
       tap(Res.string.delete)
 
       waitFor(hasText(getString(Res.string.snack_deleted, "Wren")))
@@ -528,8 +549,8 @@ class PersonaScreensTest {
     LiveLibrary.use { library ->
       library.createdPersona("Wren")
       openPersona(library, "Wren")
-      tap(hasContentDescription(getString(Res.string.more_for, "Wren")))
-      tap(Res.string.delete_persona)
+      pageMenu("Wren")
+      tap(Res.string.delete)
       library.writes.hold()
       tap(Res.string.delete)
 
@@ -595,7 +616,7 @@ class PersonaScreensTest {
       tap(hasText("Alba") and hasClickAction())
 
       discardsWhenAsked()
-      waitFor(hasContentDescription(getString(Res.string.more_for, "Alba")))
+      waitForPage("Alba")
     }
   }
 
@@ -604,8 +625,8 @@ class PersonaScreensTest {
     LiveLibrary.use { library ->
       library.createdPersona("Wren")
       openPersona(library, "Wren")
-      tap(hasContentDescription(getString(Res.string.more_for, "Wren")))
-      tap(Res.string.delete_persona)
+      pageMenu("Wren")
+      tap(Res.string.delete)
       tap(Res.string.delete)
 
       waitFor(hasText(getString(Res.string.personas_nothing_picked)))

@@ -21,7 +21,8 @@ import dev.marzahn.gloriana.ui.connections.UnlockPromptSlot
 import dev.marzahn.gloriana.ui.connections.WriteFailure
 import dev.marzahn.gloriana.ui.connections.failure
 import dev.marzahn.gloriana.ui.lists.Deleted
-import dev.marzahn.gloriana.ui.lists.ItemWork
+import dev.marzahn.gloriana.ui.lists.RowAction
+import dev.marzahn.gloriana.ui.lists.RowWork
 import dev.marzahn.gloriana.ui.lists.UserOrderMoves
 import dev.marzahn.gloriana.ui.messages.AppMessage
 import dev.marzahn.gloriana.ui.messages.AppMessages
@@ -80,8 +81,6 @@ sealed interface KeysNote {
 
 data class StartOverSheet(val holding: Int?, val erasing: Boolean)
 
-data class RowAtWork(val row: ConnectionRowState, val work: ItemWork)
-
 data class SettingsState(
   val connections: ConnectionsList = ConnectionsList.Loading,
   val showsPassphrase: Boolean = false,
@@ -90,7 +89,7 @@ data class SettingsState(
   val locked: List<String> = emptyList(),
   val unlock: UnlockPrompt? = null,
   val startOver: StartOverSheet? = null,
-  val rowsAtWork: List<RowAtWork> = emptyList(),
+  val rowWork: Map<Uuid, RowWork> = emptyMap(),
   val focus: ListFocus = ListFocus.None,
 )
 
@@ -103,13 +102,7 @@ sealed interface ListFocus {
 sealed interface SettingsIntent {
   data object Retry : SettingsIntent
 
-  data class MakeDefault(val row: ConnectionRowState) : SettingsIntent
-
-  data class AskToDelete(val row: ConnectionRowState) : SettingsIntent
-
-  data class CancelDelete(val row: ConnectionRowState) : SettingsIntent
-
-  data class ConfirmDelete(val row: ConnectionRowState) : SettingsIntent
+  data class Row(val action: RowAction) : SettingsIntent
 
   data object AskToStartOver : SettingsIntent
 
@@ -130,7 +123,7 @@ private data class SettingsSession(
   val focusFirstRow: Boolean = false,
 )
 
-private class Stored(val connections: List<Connection>, val default: Uuid?, val work: Map<Uuid, ItemWork>)
+private class Stored(val connections: List<Connection>, val default: Uuid?, val work: Map<Uuid, RowWork>)
 
 class SettingsViewModel(
   private val repository: ConnectionRepository,
@@ -146,7 +139,7 @@ class SettingsViewModel(
 
   @OptIn(ExperimentalCoroutinesApi::class)
   private val stored: Flow<Result<Stored>> = attempts.flatMapLatest {
-    combine(moves.arranged, repository.defaultConnection(), sessions.heldWork, ::Stored)
+    combine(moves.arranged, repository.defaultConnection(), sessions.storedWork.rowWork, ::Stored)
       .map { Result.success(it) }
       .catch { emit(Result.failure(it)) }
   }
@@ -174,7 +167,7 @@ class SettingsViewModel(
         locked = list.lockedNames(),
         unlock = current.unlock,
         startOver = current.startOver.sheet(holding),
-        rowsAtWork = loaded.getOrNull()?.let { list.rowsAtWork(it.work) }.orEmpty(),
+        rowWork = loaded.getOrNull()?.work.orEmpty(),
         focus = focus(list, deleted, current.focusFirstRow),
       )
     }.stateIn(viewModelScope, WhileCollected, SettingsState())
@@ -201,10 +194,7 @@ class SettingsViewModel(
   fun on(intent: SettingsIntent) {
     when (intent) {
       SettingsIntent.Retry -> attempts.update { it + 1 }
-      is SettingsIntent.MakeDefault -> commands.onStored.makeDefault(intent.row.id, intent.row.name)
-      is SettingsIntent.AskToDelete -> commands.onStored.askToDelete(intent.row.id)
-      is SettingsIntent.CancelDelete -> commands.onStored.cancelDelete(intent.row.id)
-      is SettingsIntent.ConfirmDelete -> commands.onStored.confirmDelete(intent.row.id, intent.row.name)
+      is SettingsIntent.Row -> commands.onStored.on(intent.action)
       SettingsIntent.AskToStartOver -> startOver(StartOverStep.Confirming)
       SettingsIntent.CancelStartOver -> startOver(StartOverStep.Idle)
       SettingsIntent.ConfirmStartOver -> confirmStartOver()
@@ -253,11 +243,6 @@ class SettingsViewModel(
 private fun ConnectionsList.holding(findings: KeyFindings): Int? = when (this) {
   is ConnectionsList.Loaded -> findings.countHolding(rows.map { it.connection })
   ConnectionsList.Loading, ConnectionsList.CouldNotLoad -> null
-}
-
-private fun ConnectionsList.rowsAtWork(work: Map<Uuid, ItemWork>): List<RowAtWork> = when (this) {
-  is ConnectionsList.Loaded -> rows.mapNotNull { row -> work[row.id]?.let { RowAtWork(row, it) } }
-  ConnectionsList.Loading, ConnectionsList.CouldNotLoad -> emptyList()
 }
 
 private fun ConnectionsList.lockedNames(): List<String> = when (this) {

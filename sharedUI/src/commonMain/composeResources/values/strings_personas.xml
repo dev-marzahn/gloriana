@@ -9,7 +9,6 @@
     <string name="back_to_personas">All Personas</string>
     <string name="persona_error">This Persona couldn't be loaded.</string>
     <string name="persona_error_detail">Nothing was changed. Retry, or go back to your Personas.</string>
-    <string name="delete_persona">Delete Persona</string>
     <string name="persona_default_cant_delete">Make another Persona the default first</string>
     <string name="new_persona">New Persona</string>
 

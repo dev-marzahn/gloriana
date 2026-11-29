@@ -23,10 +23,14 @@ interface DefaultedLibrary {
   suspend fun delete(id: Uuid): NotDeleted?
 }
 
-interface ItemWorkSessions {
-  fun <R : Any> claimWork(id: Uuid, change: (work: ItemWork, canAct: Boolean) -> Pair<ItemWork, R>?): R?
+sealed interface RowAction {
+  data class MakeDefault(val id: Uuid, val name: String) : RowAction
 
-  fun deleted(id: Uuid)
+  data class AskToDelete(val id: Uuid) : RowAction
+
+  data class CancelDelete(val id: Uuid) : RowAction
+
+  data class ConfirmDelete(val id: Uuid, val name: String) : RowAction
 }
 
 class DefaultAndDelete(
@@ -37,6 +41,13 @@ class DefaultAndDelete(
   private val messages: AppMessages,
   private val madeDefault: StringResource,
 ) {
+  fun on(action: RowAction) = when (action) {
+    is RowAction.MakeDefault -> makeDefault(action.id, action.name)
+    is RowAction.AskToDelete -> askToDelete(action.id)
+    is RowAction.CancelDelete -> cancelDelete(action.id)
+    is RowAction.ConfirmDelete -> confirmDelete(action.id, action.name)
+  }
+
   fun makeDefault(id: Uuid, name: String) {
     claimWhenActing(id) { it.copy(notMadeDefault = false) } ?: return
     scope.launch {

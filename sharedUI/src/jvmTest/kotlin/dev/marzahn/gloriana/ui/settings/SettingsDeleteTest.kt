@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModelStore
 import dev.marzahn.gloriana.logic.connection.ConnectionRepository
 import dev.marzahn.gloriana.logic.storage.ChatSetting
 import dev.marzahn.gloriana.ui.lists.DeleteImpact
+import dev.marzahn.gloriana.ui.lists.RowAction
 import dev.marzahn.gloriana.ui.testing.LiveLibrary
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -39,14 +40,14 @@ class SettingsDeleteTest {
     return settings
   }
 
-  private suspend fun SettingsViewModel.asked(name: String): RowAtWork {
+  private suspend fun SettingsViewModel.askedImpact(name: String): DeleteImpact? {
     val row = withTimeout(WAIT_MILLIS) {
       state.first { shown -> (shown.connections as? ConnectionsList.Loaded)?.rows?.any { it.name == name } == true }
     }.let { shown -> (shown.connections as ConnectionsList.Loaded).rows.single { it.name == name } }
-    on(SettingsIntent.AskToDelete(row))
+    on(SettingsIntent.Row(RowAction.AskToDelete(row.id)))
     return withTimeout(WAIT_MILLIS) {
-      state.first { shown -> shown.rowsAtWork.any { it.row.id == row.id && it.work.askedImpact != null } }
-    }.rowsAtWork.single { it.row.id == row.id }
+      state.first { shown -> shown.rowWork[row.id]?.work?.askedImpact != null }
+    }.rowWork.getValue(row.id).work.askedImpact
   }
 
   @Test
@@ -58,9 +59,9 @@ class SettingsDeleteTest {
       library.chatsUsing[ChatSetting.Connection to work.id] = 4
       val settings = shownSettings(library, ViewModelStore())
 
-      val asked = settings.asked("Work")
+      val impact = settings.askedImpact("Work")
 
-      assertEquals(DeleteImpact.MovesChats(chats = 4, movingTo = "Home"), asked.work.askedImpact)
+      assertEquals(DeleteImpact.MovesChats(chats = 4, movingTo = "Home"), impact)
       coroutineContext.cancelChildren()
     }
   }

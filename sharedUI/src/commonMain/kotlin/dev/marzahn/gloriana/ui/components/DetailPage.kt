@@ -22,6 +22,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.dp
 import dev.marzahn.gloriana.ui.resources.Res
@@ -41,6 +42,8 @@ import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
+
+const val DETAIL_HEADER_TAG = "detail-header"
 
 private val HeaderTile = 56.dp
 private val HeaderIcon = 28.dp
@@ -135,7 +138,7 @@ fun DetailHeader(
   val colors = GlorianaTheme.colors
   val type = GlorianaTheme.type.material
   val spacing = GlorianaTheme.spacing
-  Row(modifier, horizontalArrangement = Arrangement.spacedBy(spacing.s14)) {
+  Row(modifier.testTag(DETAIL_HEADER_TAG), horizontalArrangement = Arrangement.spacedBy(spacing.s14)) {
     tile()
     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(spacing.s6)) {
       when (name) {

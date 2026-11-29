@@ -53,7 +53,7 @@ class PersonaCommands(
 
   val onStored = DefaultAndDelete(
     PersonaLibrary(repository),
-    sessions,
+    sessions.storedWork,
     deletions,
     scope,
     messages,

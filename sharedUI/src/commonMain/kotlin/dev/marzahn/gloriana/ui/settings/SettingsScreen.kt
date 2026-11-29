@@ -21,6 +21,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation3.runtime.NavKey
 import dev.marzahn.gloriana.logic.storage.IdFactory
 import dev.marzahn.gloriana.ui.components.AddRow
+import dev.marzahn.gloriana.ui.components.DefaultDeletion
 import dev.marzahn.gloriana.ui.components.DefaultMark
 import dev.marzahn.gloriana.ui.components.EmptyAction
 import dev.marzahn.gloriana.ui.components.EmptyBlock
@@ -33,9 +34,9 @@ import dev.marzahn.gloriana.ui.components.RowSelection
 import dev.marzahn.gloriana.ui.components.RowTile
 import dev.marzahn.gloriana.ui.components.Skeleton
 import dev.marzahn.gloriana.ui.components.listMotion
-import dev.marzahn.gloriana.ui.connections.ConnectionMoreMenu
 import dev.marzahn.gloriana.ui.connections.ConnectionRoute
 import dev.marzahn.gloriana.ui.connections.CreateConnectionSheet
+import dev.marzahn.gloriana.ui.connections.DeleteConnectionQuestion
 import dev.marzahn.gloriana.ui.connections.ModelSettingsRoute
 import dev.marzahn.gloriana.ui.connections.PassphraseRoute
 import dev.marzahn.gloriana.ui.connections.hostOf
@@ -44,8 +45,13 @@ import dev.marzahn.gloriana.ui.connections.secretsLine
 import dev.marzahn.gloriana.ui.lists.ReorderRow
 import dev.marzahn.gloriana.ui.lists.ReorderableColumn
 import dev.marzahn.gloriana.ui.lists.ReorderableList
+import dev.marzahn.gloriana.ui.lists.RowAtWork
 import dev.marzahn.gloriana.ui.lists.RowIdentity
 import dev.marzahn.gloriana.ui.lists.RowSkeletons
+import dev.marzahn.gloriana.ui.lists.RowState
+import dev.marzahn.gloriana.ui.lists.RowsShown
+import dev.marzahn.gloriana.ui.lists.StoredRowMenu
+import dev.marzahn.gloriana.ui.lists.StoredRows
 import dev.marzahn.gloriana.ui.lists.UserOrderMoves
 import dev.marzahn.gloriana.ui.lists.rememberReorderableList
 import dev.marzahn.gloriana.ui.lists.rememberRowFocus
@@ -54,6 +60,8 @@ import dev.marzahn.gloriana.ui.navigation.LocalShellNavigator
 import dev.marzahn.gloriana.ui.navigation.Opening
 import dev.marzahn.gloriana.ui.navigation.TopLevelContent
 import dev.marzahn.gloriana.ui.navigation.TopLevelScreen
+import dev.marzahn.gloriana.ui.navigation.detailPage
+import dev.marzahn.gloriana.ui.navigation.pushedPages
 import dev.marzahn.gloriana.ui.navigation.replaceTop
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.connections_empty
@@ -96,7 +104,15 @@ class SettingsActions(
   val onIntent: (SettingsIntent) -> Unit,
 )
 
-private val ConnectionIdentity = RowIdentity<ConnectionRowState>(ConnectionRowState::id) { it.connection.fields.name }
+internal val StoredConnections = StoredRows(
+  RowIdentity<ConnectionRowState>(ConnectionRowState::id) { it.connection.fields.name },
+  DefaultDeletion.Allowed,
+) { row, work, onConfirm, onDismiss ->
+  DeleteConnectionQuestion(row.connection, row.isDefault, work, onConfirm, onDismiss)
+}
+
+internal fun SettingsState.rowsAtWork(pageInDetail: Uuid?): List<RowAtWork<ConnectionRowState>> =
+  (connections as? ConnectionsList.Loaded)?.rows?.let { StoredConnections.atWork(it, rowWork, pageInDetail) }.orEmpty()
 
 @Composable
 fun SettingsScreen(modifier: Modifier = Modifier) {
@@ -111,8 +127,12 @@ fun SettingsScreen(modifier: Modifier = Modifier) {
     onIntent = viewModel::on,
   )
   val onWorkbench = GlorianaTheme.widthClass.navigation == Navigation.Workbench
-  val selected = navigator.stack(Destination.Settings).drop(1).firstOrNull()?.takeIf { onWorkbench }
-  SettingsContent(state, actions, selected, viewModel.moves, modifier)
+  val selected = navigator.pushedPages(Destination.Settings).firstOrNull()?.takeIf { onWorkbench }
+  val rows = RowsShown(
+    (selected as? ConnectionRoute.Saved)?.id,
+    (navigator.detailPage(Destination.Settings) as? ConnectionRoute.Saved)?.id,
+  ).onlyOnWorkbench(onWorkbench)
+  SettingsContent(state, actions, selected, rows, viewModel.moves, modifier)
   if (creating) {
     CreateConnectionSheet(
       onPick = { start ->
@@ -122,7 +142,7 @@ fun SettingsScreen(modifier: Modifier = Modifier) {
       onDismiss = { creating = false },
     )
   }
-  SettingsSheets(state, selected, viewModel::on)
+  SettingsSheets(state, rows.pageInDetail, viewModel::on)
 }
 
 @Composable
@@ -130,6 +150,7 @@ internal fun SettingsContent(
   state: SettingsState,
   actions: SettingsActions,
   selected: NavKey?,
+  rows: RowsShown,
   moves: UserOrderMoves<*>,
   modifier: Modifier = Modifier,
 ) {
@@ -151,7 +172,7 @@ internal fun SettingsContent(
     onCreate = actions.onCreate.takeUnless { empty },
     reorder = reorder,
   ) { header ->
-    SettingsList(state, actions, selected, header, list)
+    SettingsList(state, actions, selected, rows, header, list)
   }
   TopLevelScreen(Destination.Settings, content, modifier)
 }
@@ -168,6 +189,7 @@ private class ListScope(
   val state: SettingsState,
   val actions: SettingsActions,
   val selected: NavKey?,
+  val rows: RowsShown,
   val density: ListDensity,
   val focus: (String) -> Modifier,
 )
@@ -177,6 +199,7 @@ private fun SettingsList(
   state: SettingsState,
   actions: SettingsActions,
   selected: NavKey?,
+  shown: RowsShown,
   header: @Composable () -> Unit,
   list: ReorderableList,
 ) {
@@ -185,25 +208,24 @@ private fun SettingsList(
   val rows = SettingsRows(state, inPane, list.active)
   val focus = rememberRowFocus(list, rows.focusAfterDelete) { actions.onIntent(SettingsIntent.Focused) }
   val density = if (inPane) ListDensity.Pane else ListDensity.Screen
-  val scope = ListScope(state, actions, selected, density, focus)
+  val scope = ListScope(state, actions, selected, shown, density, focus)
   ReorderableColumn(
     list,
     rows.connections,
-    ConnectionIdentity,
+    StoredConnections.identity,
     PaddingValues(spacing.s8, if (inPane) spacing.s8 else 0.dp, spacing.s8, spacing.s16),
     Modifier.fillMaxSize(),
   ) {
     item(key = "header", contentType = "header") { header() }
     items(rows.before, key = { it.key }) { item -> Item(scope, item) }
     reorderableRows { connection, row ->
-      val route = ConnectionRoute.Saved(connection.id)
       ConnectionRow(
         connection,
-        selected == route,
+        RowState(connection.isDefault, connection.id == shown.selected, state.rowWork[connection.id]),
         density,
         actions,
         row,
-        { actions.onOpen(route) },
+        { actions.onOpen(ConnectionRoute.Saved(connection.id)) },
         row.modifier.then(focus(connection.id.toString())),
       )
     }
@@ -224,7 +246,7 @@ private fun LazyItemScope.Item(scope: ListScope, item: SettingsItem) = with(scop
       style = GlorianaTheme.type.material.labelLarge,
       color = GlorianaTheme.colors.textSubtle,
     )
-    SettingsItem.Notes -> ConnectionNotes(state, selected, actions.onIntent)
+    SettingsItem.Notes -> ConnectionNotes(state, rows.pageInDetail, actions.onIntent)
     SettingsItem.Loading -> Skeleton { RowSkeletons() }
     SettingsItem.LoadFailed -> RetryNote(
       stringResource(Res.string.connections_error),
@@ -263,7 +285,7 @@ private fun LazyItemScope.Item(scope: ListScope, item: SettingsItem) = with(scop
 @Composable
 private fun ConnectionRow(
   connection: ConnectionRowState,
-  selected: Boolean,
+  state: RowState,
   density: ListDensity,
   actions: SettingsActions,
   row: ReorderRow,
@@ -278,17 +300,12 @@ private fun ConnectionRow(
     line = line,
     onClick = row.onClick(onOpen),
     modifier = modifier,
-    selection = if (selected) RowSelection.Selected else RowSelection.Unselected,
+    selection = state.selection,
     density = density,
-    nameMark = { DefaultMark(connection.isDefault) },
+    nameMark = { DefaultMark(state.isDefault) },
     thirdLine = stringResource(fields.format.label),
     trailing = row.trailing {
-      ConnectionMoreMenu(
-        fields.name,
-        connection.isDefault,
-        onMakeDefault = { actions.onIntent(SettingsIntent.MakeDefault(connection)) },
-        onDelete = { actions.onIntent(SettingsIntent.AskToDelete(connection)) },
-      )
+      StoredRowMenu(connection, state, StoredConnections) { actions.onIntent(SettingsIntent.Row(it)) }
     },
     avatar = row.avatar { RowTile(Res.drawable.ic_hub_20, density) },
   )

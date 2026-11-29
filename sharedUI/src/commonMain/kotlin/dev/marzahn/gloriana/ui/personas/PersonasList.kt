@@ -19,19 +19,25 @@ import dev.marzahn.gloriana.ui.components.ListDensity
 import dev.marzahn.gloriana.ui.components.ListRow
 import dev.marzahn.gloriana.ui.components.RetryNote
 import dev.marzahn.gloriana.ui.components.RowLine
-import dev.marzahn.gloriana.ui.components.RowSelection
 import dev.marzahn.gloriana.ui.components.Skeleton
-import dev.marzahn.gloriana.ui.components.chevron
 import dev.marzahn.gloriana.ui.components.listMotion
 import dev.marzahn.gloriana.ui.lists.DeleteFocus
 import dev.marzahn.gloriana.ui.lists.ReorderRow
 import dev.marzahn.gloriana.ui.lists.ReorderableColumn
 import dev.marzahn.gloriana.ui.lists.ReorderableList
+import dev.marzahn.gloriana.ui.lists.RowAction
+import dev.marzahn.gloriana.ui.lists.RowAtWork
+import dev.marzahn.gloriana.ui.lists.RowDeleteQuestions
 import dev.marzahn.gloriana.ui.lists.RowIdentity
 import dev.marzahn.gloriana.ui.lists.RowSkeletons
+import dev.marzahn.gloriana.ui.lists.RowState
+import dev.marzahn.gloriana.ui.lists.RowsShown
+import dev.marzahn.gloriana.ui.lists.StoredRowMenu
+import dev.marzahn.gloriana.ui.lists.StoredRows
 import dev.marzahn.gloriana.ui.lists.UserOrderMoves
 import dev.marzahn.gloriana.ui.lists.rememberReorderableList
 import dev.marzahn.gloriana.ui.lists.rememberRowFocus
+import dev.marzahn.gloriana.ui.lists.rowWorkNotes
 import dev.marzahn.gloriana.ui.navigation.Destination
 import dev.marzahn.gloriana.ui.navigation.LocalShellNavigator
 import dev.marzahn.gloriana.ui.navigation.TopLevelContent
@@ -57,6 +63,7 @@ class PersonasActions(
   val onCreate: () -> Unit = {},
   val onOpen: (Uuid) -> Unit = {},
   val onRetry: () -> Unit = {},
+  val onRow: (RowAction) -> Unit = {},
 )
 
 @Composable
@@ -69,28 +76,31 @@ fun PersonasLibrary(kindPicker: @Composable () -> Unit, modifier: Modifier = Mod
     onCreate = { navigator.createPersona(ids) },
     onOpen = navigator::pickPersona,
     onRetry = viewModel::retry,
+    onRow = viewModel.onStored::on,
   )
   val onWorkbench = GlorianaTheme.widthClass.navigation == Navigation.Workbench
   val deleted by viewModel.lastDeleted.collectAsStateWithLifecycle()
   val focus = DeleteFocus(deleted, viewModel::focused)
-  PersonasContent(
-    listing,
-    actions,
-    navigator.shownPersona()?.takeIf { onWorkbench },
-    kindPicker,
-    viewModel.moves,
-    modifier,
-    focus,
-  )
+  val shown = RowsShown(navigator.shownPersona(), navigator.personaPageInDetail()).onlyOnWorkbench(onWorkbench)
+  PersonasContent(listing, actions, shown, kindPicker, viewModel.moves, modifier, focus)
+  RowDeleteQuestions(listing.rowsAtWork(shown.pageInDetail), StoredPersonas, actions.onRow)
 }
 
-private val PersonaIdentity = RowIdentity<Persona>(Persona::id) { it.fields.name }
+private val StoredPersonas = StoredRows(
+  RowIdentity<Persona>(Persona::id) { it.fields.name },
+  PersonaDeletion,
+) { persona, work, onConfirm, onDismiss -> PersonaDeleteQuestion(work, persona.fields.name, onConfirm, onDismiss) }
+
+private fun PersonasListing.rowsAtWork(pageInDetail: Uuid?): List<RowAtWork<Persona>> = when (this) {
+  is PersonasListing.Loaded -> StoredPersonas.atWork(personas, work, pageInDetail)
+  PersonasListing.Loading, PersonasListing.CouldNotLoad -> emptyList()
+}
 
 @Composable
 internal fun PersonasContent(
   listing: PersonasListing,
   actions: PersonasActions,
-  selected: Uuid?,
+  shown: RowsShown,
   kindPicker: @Composable () -> Unit,
   moves: UserOrderMoves<*>,
   modifier: Modifier = Modifier,
@@ -105,7 +115,7 @@ internal fun PersonasContent(
   val list = rememberReorderableList(moves, Uuid::toString)
   val reorder = list.control(stringResource(Res.string.library_kind_personas), personas.size)
   val content = TopLevelContent.Items(nothingPicked, onCreate = actions.onCreate, reorder = reorder) { header ->
-    PersonaRows(listing, actions, selected, header, focus, list)
+    PersonaRows(listing, actions, shown, header, focus, list)
   }
   TopLevelScreen(Destination.Library, content, modifier, kindPicker)
 }
@@ -114,7 +124,7 @@ internal fun PersonasContent(
 private fun PersonaRows(
   listing: PersonasListing,
   actions: PersonasActions,
-  selected: Uuid?,
+  shown: RowsShown,
   header: @Composable () -> Unit,
   focus: DeleteFocus,
   list: ReorderableList,
@@ -127,7 +137,7 @@ private fun PersonaRows(
   ReorderableColumn(
     list,
     personas,
-    PersonaIdentity,
+    StoredPersonas.identity,
     PaddingValues(spacing.s8, if (inPane) spacing.s8 else 0.dp, spacing.s8, spacing.s16),
     Modifier.fillMaxSize(),
   ) {
@@ -142,14 +152,14 @@ private fun PersonaRows(
         )
       }
       is PersonasListing.Loaded -> {
+        rowWorkNotes(listing.rowsAtWork(shown.pageInDetail), StoredPersonas, actions.onRow)
         reorderableRows { persona, row ->
           PersonaRow(
             persona,
-            isDefault = persona.id == listing.defaultId,
-            selected = persona.id == selected,
+            RowState(persona.id == listing.defaultId, persona.id == shown.selected, listing.work[persona.id]),
             density = density,
             row = row,
-            onOpen = { actions.onOpen(persona.id) },
+            actions = actions,
             modifier = row.modifier.then(focusModifier(persona.id.toString())),
           )
         }
@@ -183,23 +193,22 @@ private fun rememberFocusAfterDelete(
 @Composable
 private fun PersonaRow(
   persona: Persona,
-  isDefault: Boolean,
-  selected: Boolean,
+  state: RowState,
   density: ListDensity,
   row: ReorderRow,
-  onOpen: () -> Unit,
+  actions: PersonasActions,
   modifier: Modifier = Modifier,
 ) {
   val fields = persona.fields
   ListRow(
     name = fields.name,
     line = fields.personaLabel.takeIf { it.isNotBlank() }?.let(RowLine::Plain),
-    onClick = row.onClick(onOpen),
+    onClick = row.onClick { actions.onOpen(persona.id) },
     modifier = modifier,
-    selection = if (selected) RowSelection.Selected else RowSelection.Unselected,
+    selection = state.selection,
     density = density,
-    nameMark = { DefaultMark(isDefault) },
-    trailing = row.trailing(density.chevron()),
+    nameMark = { DefaultMark(state.isDefault) },
+    trailing = row.trailing { StoredRowMenu(persona, state, StoredPersonas, actions.onRow) },
     avatar = row.avatar {
       Avatar(persona.id, fields.name, if (density == ListDensity.Pane) AvatarSize.ListPane else AvatarSize.List)
     },

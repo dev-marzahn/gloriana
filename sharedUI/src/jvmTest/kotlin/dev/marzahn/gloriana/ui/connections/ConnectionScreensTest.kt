@@ -16,7 +16,6 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isNotEnabled
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
-import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.v2.runComposeUiTest
@@ -27,7 +26,6 @@ import dev.marzahn.gloriana.ui.resources.cancel
 import dev.marzahn.gloriana.ui.resources.default_mark
 import dev.marzahn.gloriana.ui.resources.create
 import dev.marzahn.gloriana.ui.resources.delete
-import dev.marzahn.gloriana.ui.resources.delete_connection
 import dev.marzahn.gloriana.ui.resources.destination_settings
 import dev.marzahn.gloriana.ui.resources.discard
 import dev.marzahn.gloriana.ui.resources.keep_editing
@@ -38,6 +36,7 @@ import dev.marzahn.gloriana.ui.resources.more_for
 import dev.marzahn.gloriana.ui.resources.save
 import dev.marzahn.gloriana.ui.resources.saving
 import dev.marzahn.gloriana.ui.testing.LiveLibrary
+import dev.marzahn.gloriana.ui.testing.inDetailHeader
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.getString
 import kotlin.test.Test
@@ -75,9 +74,9 @@ class ConnectionScreensTest {
   private suspend fun ComposeUiTest.rowMenu(name: String) = tap(menuOf(name))
 
   private suspend fun ComposeUiTest.pageMenu(name: String) {
-    val menu = menuOf(name)
-    waitUntil(timeoutMillis = WAIT_MILLIS) { onAllNodes(menu).fetchSemanticsNodes().size == 2 }
-    onAllNodes(menu).onLast().performClick()
+    val menu = menuOf(name).inDetailHeader()
+    waitFor(menu)
+    onNode(menu).performClick()
   }
 
   private suspend fun rowMarkedDefault(name: String) =
@@ -152,7 +151,7 @@ class ConnectionScreensTest {
       library.created("Work")
       openSettings(library)
       rowMenu("Work")
-      tap(Res.string.delete_connection)
+      tap(Res.string.delete)
       tap(Res.string.delete)
 
       waitUntil(timeoutMillis = WAIT_MILLIS) { library.connections().isEmpty() }
@@ -169,7 +168,7 @@ class ConnectionScreensTest {
       openRow("Work")
       field("Work").performTextReplacement("Work, edited")
       pageMenu("Work")
-      tap(Res.string.delete_connection)
+      tap(Res.string.delete)
       tap(Res.string.delete)
 
       waitUntil(timeoutMillis = WAIT_MILLIS) { library.connections().isEmpty() }

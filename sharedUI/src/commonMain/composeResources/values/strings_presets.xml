@@ -58,7 +58,6 @@
 
     <string name="back_to_presets">All Presets</string>
     <string name="save_changes_first">Save your changes first</string>
-    <string name="delete_preset">Delete Preset</string>
     <string name="preset_not_saved_storage_detail">Your changes are still here. Free some space, then save again.</string>
     <string name="preset_not_saved_detail">Your changes are still here. Save again.</string>
     <string name="preset_error">This Preset couldn't be loaded.</string>
@@ -95,8 +94,6 @@
     <string name="unfold_group">Unfold %1$s</string>
     <string name="group_no_entries">No entries</string>
     <string name="group_empty_hint">Move entries under this name to group them.</string>
-    <string name="rename_group">Rename group</string>
-    <string name="delete_group">Delete group</string>
     <string name="delete_group_detail">Its entries stay where they are</string>
     <string name="rename_group_title">Rename %1$s</string>
     <string name="group_prompt_text">Groups only organise the list; they send nothing.</string>

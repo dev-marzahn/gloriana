@@ -33,7 +33,6 @@ import dev.marzahn.gloriana.ui.components.NotSavedCopy
 import dev.marzahn.gloriana.ui.components.SkeletonHeader
 import dev.marzahn.gloriana.ui.components.boldThenPlain
 import dev.marzahn.gloriana.ui.files.ExportState
-import dev.marzahn.gloriana.ui.lists.DeleteItemCopy
 import dev.marzahn.gloriana.ui.lists.ItemWorkNotes
 import dev.marzahn.gloriana.ui.lists.deleteMenuItem
 import dev.marzahn.gloriana.ui.lists.makeDefaultMenuItem
@@ -48,7 +47,6 @@ import dev.marzahn.gloriana.ui.navigation.UnsavedPage
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.back_to_presets
 import dev.marzahn.gloriana.ui.resources.changes_not_saved
-import dev.marzahn.gloriana.ui.resources.delete_preset
 import dev.marzahn.gloriana.ui.resources.discard_title
 import dev.marzahn.gloriana.ui.resources.export
 import dev.marzahn.gloriana.ui.resources.export_again
@@ -91,7 +89,10 @@ internal fun rememberPresetPage(part: PresetPart): PresetViewModel {
     }
     DisposableEffect(part) {
       onDispose {
-        if (part !in navigator.stack(Destination.Library)) sessions.importNotes(part.presetId, null)
+        if (part !in navigator.stack(Destination.Library)) {
+          sessions.importNotes(part.presetId, null)
+          sessions.storedWork.closed(part.presetId)
+        }
       }
     }
   }
@@ -119,7 +120,12 @@ fun PresetScreen(route: PresetRoute, modifier: Modifier = Modifier) {
   )
   PresetPageContent(state, actions, onAskGroup = { asking = it }, modifier)
   shown?.let { page ->
-    PresetDeleteQuestion(page, viewModel::on)
+    PresetDeleteQuestion(
+      page.session.work,
+      page.name,
+      onConfirm = { viewModel.on(PresetIntent.ConfirmDelete) },
+      onDismiss = { viewModel.on(PresetIntent.CancelDelete) },
+    )
     asking?.let { prompt ->
       GroupPromptSheet(prompt, page.content, onDone = { intent ->
         asking = null
@@ -208,7 +214,7 @@ private fun PresetMoreMenu(page: PresetPageState.Shown, actions: PresetPageActio
       enabled = !page.hasChanges && !exporting,
       detail = if (page.hasChanges) stringResource(Res.string.save_changes_first) else null,
     ),
-    deleteMenuItem(DeletePresetCopy, page.isDefault) { actions.onIntent(PresetIntent.AskToDelete) },
+    deleteMenuItem(PresetDeletion, page.isDefault) { actions.onIntent(PresetIntent.AskToDelete) },
   )
   GlorianaMoreMenu(stringResource(Res.string.more_for, page.name), items)
 }
@@ -228,12 +234,9 @@ internal fun SaveNote(page: PresetPageState.Shown, modifier: Modifier = Modifier
   NotSavedNote(failure, PresetSaveFailures, page.name, modifier.padding(bottom = GlorianaTheme.spacing.s8))
 }
 
-private val DeletePresetCopy = DeleteItemCopy(
-  Res.string.delete_preset,
-  DefaultDeletion.Refused(
-    Res.string.preset_default_cant_delete,
-    RefusedAsDefaultCopy(Res.string.preset_refused_default, Res.string.preset_refused_default_detail),
-  ),
+internal val PresetDeletion = DefaultDeletion.Refused(
+  Res.string.preset_default_cant_delete,
+  RefusedAsDefaultCopy(Res.string.preset_refused_default, Res.string.preset_refused_default_detail),
 )
 
 private val PresetSaveFailures =
@@ -247,7 +250,7 @@ private fun Outcome(page: PresetPageState.Shown, actions: PresetPageActions) {
     ItemWorkNotes(
       page.session.work,
       page.name,
-      DeletePresetCopy,
+      PresetDeletion,
       onMakeDefault = { actions.onIntent(PresetIntent.MakeDefault) },
       onAskToDelete = { actions.onIntent(PresetIntent.AskToDelete) },
       modifier = Modifier.padding(bottom = spacing.s8),

@@ -5,6 +5,7 @@ import dev.marzahn.gloriana.logic.storage.IdFactory
 import dev.marzahn.gloriana.ui.navigation.Destination
 import dev.marzahn.gloriana.ui.navigation.Opening
 import dev.marzahn.gloriana.ui.navigation.ShellNavigator
+import dev.marzahn.gloriana.ui.navigation.detailPage
 import dev.marzahn.gloriana.ui.navigation.replaceTop
 import kotlinx.serialization.Serializable
 import kotlin.uuid.Uuid
@@ -34,3 +35,5 @@ fun ShellNavigator.createPersona(ids: IdFactory) {
 
 fun ShellNavigator.shownPersona(): Uuid? =
   stack(Destination.Library).filterIsInstance<PersonaRoute.Saved>().firstOrNull()?.id
+
+fun ShellNavigator.personaPageInDetail(): Uuid? = (detailPage(Destination.Library) as? PersonaRoute.Saved)?.id

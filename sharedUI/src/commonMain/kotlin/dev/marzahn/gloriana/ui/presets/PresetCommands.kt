@@ -49,7 +49,7 @@ class PresetCommands(
 
   val onStored = DefaultAndDelete(
     PresetLibrary(repository),
-    sessions,
+    sessions.storedWork,
     deletions,
     scope,
     messages,

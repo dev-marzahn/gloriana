@@ -49,7 +49,7 @@ class ConnectionCommands(
 
   val onStored = DefaultAndDelete(
     ConnectionLibrary(repository),
-    sessions,
+    sessions.storedWork,
     deletions,
     scope,
     messages,

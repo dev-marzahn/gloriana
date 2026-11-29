@@ -15,25 +15,19 @@ import dev.marzahn.gloriana.logic.connection.Connection
 import dev.marzahn.gloriana.logic.connection.HeldSecrets
 import dev.marzahn.gloriana.logic.connection.heldSecrets
 import dev.marzahn.gloriana.ui.components.ButtonKind
-import dev.marzahn.gloriana.ui.components.DefaultDeletion
 import dev.marzahn.gloriana.ui.components.GlorianaButton
-import dev.marzahn.gloriana.ui.components.GlorianaMoreMenu
 import dev.marzahn.gloriana.ui.components.GlorianaSheet
 import dev.marzahn.gloriana.ui.components.ListDensity
 import dev.marzahn.gloriana.ui.components.RowTile
 import dev.marzahn.gloriana.ui.components.SheetButtons
 import dev.marzahn.gloriana.ui.components.tappable
 import dev.marzahn.gloriana.ui.lists.DeleteImpact
-import dev.marzahn.gloriana.ui.lists.DeleteItemCopy
 import dev.marzahn.gloriana.ui.lists.ItemDeleteQuestion
 import dev.marzahn.gloriana.ui.lists.ItemWork
-import dev.marzahn.gloriana.ui.lists.deleteMenuItem
-import dev.marzahn.gloriana.ui.lists.makeDefaultMenuItem
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.cancel
 import dev.marzahn.gloriana.ui.resources.create_connection
 import dev.marzahn.gloriana.ui.resources.create_connection_text
-import dev.marzahn.gloriana.ui.resources.delete_connection
 import dev.marzahn.gloriana.ui.resources.delete_connection_both
 import dev.marzahn.gloriana.ui.resources.delete_connection_chats
 import dev.marzahn.gloriana.ui.resources.delete_connection_chats_cleared
@@ -43,7 +37,6 @@ import dev.marzahn.gloriana.ui.resources.delete_connection_key
 import dev.marzahn.gloriana.ui.resources.ic_edit_note_20
 import dev.marzahn.gloriana.ui.resources.ic_hub_20
 import dev.marzahn.gloriana.ui.resources.joined_by_dot
-import dev.marzahn.gloriana.ui.resources.more_for
 import dev.marzahn.gloriana.ui.resources.template_from_nothing
 import dev.marzahn.gloriana.ui.resources.template_from_nothing_text
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
@@ -157,20 +150,3 @@ internal fun TemplateRow(
     trailing?.invoke()
   }
 }
-
-@Composable
-fun ConnectionMoreMenu(
-  name: String,
-  isDefault: Boolean,
-  onMakeDefault: () -> Unit,
-  onDelete: () -> Unit,
-  modifier: Modifier = Modifier,
-) {
-  val items = listOfNotNull(
-    makeDefaultMenuItem(isDefault, onMakeDefault),
-    deleteMenuItem(DeleteConnectionCopy, isDefault, onDelete),
-  )
-  GlorianaMoreMenu(stringResource(Res.string.more_for, name), items, modifier)
-}
-
-internal val DeleteConnectionCopy = DeleteItemCopy(Res.string.delete_connection, DefaultDeletion.Allowed)

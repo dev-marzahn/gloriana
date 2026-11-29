@@ -52,7 +52,7 @@ import dev.marzahn.gloriana.ui.navigation.LocalShellNavigator
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.all_characters
 import dev.marzahn.gloriana.ui.resources.avatar_full_screen
-import dev.marzahn.gloriana.ui.resources.delete_character
+import dev.marzahn.gloriana.ui.resources.delete
 import dev.marzahn.gloriana.ui.resources.delete_failed
 import dev.marzahn.gloriana.ui.resources.delete_failed_detail
 import dev.marzahn.gloriana.ui.resources.edit
@@ -203,7 +203,7 @@ private fun Header(character: Character, avatarPath: String?, exporting: Boolean
       GlorianaIconButton(Res.drawable.ic_more_horiz, stringResource(Res.string.more), { menu = true })
       DropdownMenu(menu, { menu = false }, containerColor = colors.raised) {
         DropdownMenuItem(
-          text = { Text(stringResource(Res.string.delete_character)) },
+          text = { Text(stringResource(Res.string.delete)) },
           onClick = {
             menu = false
             actions.onDelete()

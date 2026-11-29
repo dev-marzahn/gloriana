@@ -17,7 +17,6 @@ import dev.marzahn.gloriana.logic.storage.ChatSetting
 import dev.marzahn.gloriana.ui.App
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.delete
-import dev.marzahn.gloriana.ui.resources.delete_connection
 import dev.marzahn.gloriana.ui.resources.delete_connection_chats_cleared
 import dev.marzahn.gloriana.ui.resources.delete_title
 import dev.marzahn.gloriana.ui.resources.destination_library
@@ -54,7 +53,7 @@ class SettingsRowDeleteTest {
 
   private suspend fun ComposeUiTest.askToDeleteRow(name: String): SemanticsMatcher {
     tap(hasContentDescription(getString(Res.string.more_for, name)))
-    tap(hasText(getString(Res.string.delete_connection)) and hasClickAction())
+    tap(hasText(getString(Res.string.delete)) and hasClickAction())
     return hasText(getString(Res.string.delete_title, name)).also { waitFor(it) }
   }
 

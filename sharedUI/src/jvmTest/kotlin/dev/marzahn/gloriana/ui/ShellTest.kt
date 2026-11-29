@@ -35,6 +35,7 @@ import dev.marzahn.gloriana.ui.components.EmptyBlock
 import dev.marzahn.gloriana.ui.library.LibraryContent
 import dev.marzahn.gloriana.ui.library.LibraryRoute
 import dev.marzahn.gloriana.ui.library.LibraryState
+import dev.marzahn.gloriana.ui.lists.RowsShown
 import dev.marzahn.gloriana.ui.navigation.Destination
 import dev.marzahn.gloriana.ui.navigation.LocalShellNavigator
 import dev.marzahn.gloriana.ui.navigation.ShellNavigator
@@ -105,6 +106,7 @@ class ShellTest {
                 SettingsState(ConnectionsList.Loaded(emptyList())),
                 SettingsActions(onOpen = {}, onCreate = {}, onIntent = {}),
                 selected = null,
+                rows = RowsShown.None,
                 moves = rememberUnstoredMoves(),
               )
             }

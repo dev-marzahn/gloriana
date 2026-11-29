@@ -94,7 +94,6 @@
 
     <string name="edit">Edit</string>
     <string name="more">More</string>
-    <string name="delete_character">Delete Character</string>
     <string name="export">Export</string>
     <string name="panel_model">Sent to the model</string>
     <string name="panel_private">Only you see this</string>

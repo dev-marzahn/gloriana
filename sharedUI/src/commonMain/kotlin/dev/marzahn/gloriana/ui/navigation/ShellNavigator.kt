@@ -108,6 +108,8 @@ fun ShellNavigator.isAtRoot(destination: Destination): Boolean = stack(destinati
 
 fun ShellNavigator.pushedPages(destination: Destination): List<NavKey> = stack(destination).drop(1)
 
+fun ShellNavigator.detailPage(destination: Destination): NavKey? = pushedPages(destination).lastOrNull()
+
 fun ShellNavigator.closePushedPagesWithoutAsking(destination: Destination) {
   pushedPages(destination).firstOrNull()?.let { closeWithoutAsking(destination, it) }
 }

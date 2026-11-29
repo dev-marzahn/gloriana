@@ -19,6 +19,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.marzahn.gloriana.ui.components.DefaultDeletion
 import dev.marzahn.gloriana.ui.components.DefaultMark
 import dev.marzahn.gloriana.ui.components.DetailHeader
 import dev.marzahn.gloriana.ui.components.DetailPage
@@ -33,6 +34,7 @@ import dev.marzahn.gloriana.ui.components.SaveButton
 import dev.marzahn.gloriana.ui.components.SkeletonHeader
 import dev.marzahn.gloriana.ui.components.boldThenPlain
 import dev.marzahn.gloriana.ui.components.textWith
+import dev.marzahn.gloriana.ui.lists.DefaultAndDeleteMenu
 import dev.marzahn.gloriana.ui.lists.ItemWorkNotes
 import dev.marzahn.gloriana.ui.navigation.Destination
 import dev.marzahn.gloriana.ui.navigation.GuardUnsavedChanges
@@ -83,7 +85,9 @@ fun ConnectionScreen(route: ConnectionRoute, modifier: Modifier = Modifier) {
   LaunchedEffect(viewModel, route) { viewModel.show(route) }
   DisposableEffect(route) {
     onDispose {
-      if (route is ConnectionRoute.Saved && route !in navigator.stack(Destination.Settings)) sessions.closed(route.id)
+      if (route is ConnectionRoute.Saved && route !in navigator.stack(Destination.Settings)) {
+        sessions.storedWork.closed(route.id)
+      }
     }
   }
   LaunchedEffect(viewModel) {
@@ -199,9 +203,10 @@ private fun Header(page: ConnectionPageState.Shown, onIntent: (PageIntent) -> Un
     },
     actions = {
       if (saved != null) {
-        ConnectionMoreMenu(
+        DefaultAndDeleteMenu(
           saved.fields.name,
           page.isDefault,
+          DefaultDeletion.Allowed,
           onMakeDefault = { onIntent(PageIntent.MakeDefault) },
           onDelete = { onIntent(PageIntent.AskToDelete) },
         )
@@ -233,7 +238,7 @@ private fun Outcome(page: ConnectionPageState.Shown, onIntent: (PageIntent) -> U
     ItemWorkNotes(
       page.work,
       name,
-      DeleteConnectionCopy,
+      DefaultDeletion.Allowed,
       onMakeDefault = { onIntent(PageIntent.MakeDefault) },
       onAskToDelete = { onIntent(PageIntent.AskToDelete) },
     )

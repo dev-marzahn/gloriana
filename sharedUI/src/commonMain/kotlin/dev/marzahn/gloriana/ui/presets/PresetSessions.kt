@@ -1,8 +1,11 @@
 package dev.marzahn.gloriana.ui.presets
 
 import dev.marzahn.gloriana.logic.presets.PresetContent
+import dev.marzahn.gloriana.ui.lists.HoldsItemWork
 import dev.marzahn.gloriana.ui.lists.ItemWork
 import dev.marzahn.gloriana.ui.lists.ItemWorkSessions
+import dev.marzahn.gloriana.ui.lists.KeyedItemWork
+import dev.marzahn.gloriana.ui.lists.StoredKeys
 import dev.marzahn.gloriana.ui.state.DraftEdit
 import dev.marzahn.gloriana.ui.state.KeyedSessions
 import dev.marzahn.gloriana.ui.state.SaveFailure
@@ -34,11 +37,15 @@ data class ImportNotes(
 
 data class PresetSession(
   val unsaved: UnsavedCopy<PresetContent>? = null,
-  val work: ItemWork = ItemWork(),
+  override val work: ItemWork = ItemWork(),
   val notSaved: SaveFailure? = null,
   val importNotes: ImportNotes? = null,
-) {
+) : HoldsItemWork<PresetSession> {
   val isIdle: Boolean get() = work.isIdle && unsaved?.isSaving != true
+
+  override val canActOnStored: Boolean get() = isIdle
+
+  override fun withWork(work: ItemWork) = copy(work = work)
 
   val canSave: Boolean get() = isIdle && unsaved?.hasChanges == true
 
@@ -47,23 +54,16 @@ data class PresetSession(
       notSaved == null && importNotes == null
 }
 
-class PresetSessions : ItemWorkSessions {
+class PresetSessions {
   private val sessions = KeyedSessions<Uuid, PresetSession>({ PresetSession() }) { _, session ->
     session.holdsNothing
   }
 
+  val storedWork: ItemWorkSessions = KeyedItemWork(sessions, StoredKeys.ById)
+
   fun session(id: Uuid): Flow<PresetSession> = sessions.session(id)
 
   fun current(id: Uuid): PresetSession = sessions.current(id)
-
-  override fun <R : Any> claimWork(
-    id: Uuid,
-    change: (work: ItemWork, canAct: Boolean) -> Pair<ItemWork, R>?,
-  ): R? = sessions.cell(id).claim { session ->
-    change(session.work, session.isIdle)?.let { (work, result) -> session.copy(work = work) to result }
-  }
-
-  override fun deleted(id: Uuid) = sessions.forget(id)
 
   fun saves(id: Uuid): UnsavedSaves<PresetSession, PresetContent> =
     UnsavedSaves(sessions.cell(id), PresetSession::unsaved) { session, unsaved -> session.copy(unsaved = unsaved) }

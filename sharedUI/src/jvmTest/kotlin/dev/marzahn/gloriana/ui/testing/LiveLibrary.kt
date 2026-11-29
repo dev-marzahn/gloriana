@@ -9,6 +9,7 @@ import dev.marzahn.gloriana.logic.app.ShippedDefaultsAtStart
 import dev.marzahn.gloriana.logic.assets.LibraryDirectory
 import dev.marzahn.gloriana.logic.assets.StorageFullException
 import dev.marzahn.gloriana.logic.characters.AvatarTranscoder
+import dev.marzahn.gloriana.logic.characters.DesktopPickedFile
 import dev.marzahn.gloriana.logic.connection.ApiFormat
 import dev.marzahn.gloriana.logic.connection.Connection
 import dev.marzahn.gloriana.logic.connection.ConnectionDraft
@@ -39,6 +40,8 @@ import dev.marzahn.gloriana.logic.personas.Persona
 import dev.marzahn.gloriana.logic.personas.PersonaFields
 import dev.marzahn.gloriana.logic.personas.PersonaRepository
 import dev.marzahn.gloriana.logic.personas.PersonaSaveResult
+import dev.marzahn.gloriana.logic.presets.PresetImport
+import dev.marzahn.gloriana.logic.presets.PresetImportResult
 import dev.marzahn.gloriana.logic.presets.PresetRepository
 import dev.marzahn.gloriana.logic.presets.PresetSummary
 import dev.marzahn.gloriana.logic.storage.ChatSetting
@@ -81,6 +84,10 @@ import kotlin.io.path.writeText
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.uuid.Uuid
+
+private const val ONE_PROMPT_PRESET =
+  """{"prompts": [{"identifier": "main", "name": "Main Prompt", "role": "system", "content": "Be vivid."}],
+  "prompt_order": [{"character_id": 100001, "order": [{"identifier": "main", "enabled": true}]}]}"""
 
 class MemoryKeychain : OsKeychain {
   private val secrets = mutableMapOf<String, ByteArray>()
@@ -247,9 +254,15 @@ class LiveLibrary private constructor(
 
   fun default(): Uuid? = runBlocking { repository.defaultConnection().first() }
 
-  fun shippedPreset(): PresetSummary = runBlocking {
-    val shipped = checkNotNull(presetRepository.defaultPreset().first())
-    presetRepository.presets().first().single { it.id == shipped }
+  fun defaultPreset(): PresetSummary = runBlocking {
+    val default = checkNotNull(presetRepository.defaultPreset().first())
+    presetRepository.presets().first().single { it.id == default }
+  }
+
+  fun createdPreset(name: String): PresetSummary = runBlocking {
+    val file = directory.resolve("$name.json").apply { writeText(ONE_PROMPT_PRESET) }
+    val id = assertIs<PresetImportResult.Imported>(koin.get<PresetImport>().import(DesktopPickedFile(file))).id
+    presetRepository.presets().first().single { it.id == id }
   }
 
   fun addedPresetsChanges(): Flow<List<PresetSummary>> =
