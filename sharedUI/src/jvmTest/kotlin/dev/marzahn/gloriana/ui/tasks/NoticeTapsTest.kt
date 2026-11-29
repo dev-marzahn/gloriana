@@ -55,7 +55,8 @@ private class AskingImporter : CardImporter {
     alreadyInLibrary: AlreadyInLibraryQuestion,
     listener: ImportStatusListener,
   ): List<FileImportResult> {
-    alreadyInLibrary.ask(AlreadyInLibrary("wren.png", CharacterSummary(Uuid.random(), "Wren", null), 0, false, false))
+    val wren = CharacterSummary(Uuid.random(), "Wren", null, creator = "", characterVersion = "")
+    alreadyInLibrary.ask(AlreadyInLibrary("wren.png", wren, 0, false, false))
     awaitCancellation()
   }
 

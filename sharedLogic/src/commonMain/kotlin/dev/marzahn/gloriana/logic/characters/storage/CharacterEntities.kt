@@ -103,7 +103,13 @@ internal data class CharacterRows(
   val assets: List<CharacterAssetEntity>,
 )
 
-internal data class CharacterSummaryRow(val id: Uuid, val name: String, val avatarHash: String?)
+internal data class CharacterSummaryRow(
+  val id: Uuid,
+  val name: String,
+  val avatarHash: String?,
+  val creator: String,
+  val characterVersion: String,
+)
 
 internal object CharacterConverters {
   @TypeConverter

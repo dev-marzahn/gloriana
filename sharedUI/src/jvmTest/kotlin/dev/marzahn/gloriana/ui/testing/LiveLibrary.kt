@@ -5,6 +5,7 @@ import androidx.room.execSQL
 import androidx.room.useWriterConnection
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import androidx.sqlite.execSQL
+import dev.marzahn.gloriana.logic.app.ApplicationScope
 import dev.marzahn.gloriana.logic.app.ShippedDefaultsAtStart
 import dev.marzahn.gloriana.logic.assets.LibraryDirectory
 import dev.marzahn.gloriana.logic.assets.StorageFullException
@@ -58,9 +59,11 @@ import dev.marzahn.gloriana.ui.di.uiModule
 import dev.marzahn.gloriana.ui.setup.FirstSetup
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.asCoroutineDispatcher
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.job
 import kotlinx.coroutines.runBlocking
 import org.koin.compose.KoinIsolatedContext
 import org.koin.core.Koin
@@ -324,6 +327,7 @@ class LiveLibrary private constructor(
   }
 
   private fun stopApplication() {
+    runBlocking { application.koin.get<ApplicationScope>().coroutineContext.job.cancelAndJoin() }
     queries.finishRunningQueries()
     application.koin.get<GlorianaDatabase>().close()
     application.close()

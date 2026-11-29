@@ -5,8 +5,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dev.marzahn.gloriana.logic.assets.AssetFiles
 import dev.marzahn.gloriana.logic.characters.AlreadyInLibraryAnswer
-import dev.marzahn.gloriana.logic.characters.Character
 import dev.marzahn.gloriana.logic.characters.CharacterRepository
+import dev.marzahn.gloriana.logic.characters.CharacterSummary
 import dev.marzahn.gloriana.logic.connection.Connection
 import dev.marzahn.gloriana.logic.connection.ConnectionRepository
 import dev.marzahn.gloriana.logic.files.PickedFile
@@ -15,16 +15,12 @@ import dev.marzahn.gloriana.ui.connections.hostOf
 import dev.marzahn.gloriana.ui.personas.DefaultPersonaName
 import dev.marzahn.gloriana.ui.state.StoredReads
 import dev.marzahn.gloriana.ui.state.StoredValue
-import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterIsInstance
-import kotlinx.coroutines.flow.flatMapLatest
-import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.runningFold
 import kotlinx.coroutines.flow.stateIn
@@ -38,9 +34,13 @@ private data class SetupProgress(
   val picked: Uuid? = null,
 )
 
+private val StayOnTheSetup: (Uuid) -> Unit = {}
+
 private data class Loaded(val library: SetupLibrary, val resumed: Boolean)
 
 private const val SAVED_STEP = "step"
+private const val SAVED_TYPED_NAME = "typedName"
+private const val SAVED_PICKED = "picked"
 
 class SetupViewModel(
   private val firstSetup: FirstSetup,
@@ -51,7 +51,7 @@ class SetupViewModel(
   assets: AssetFiles,
   saved: SavedStateHandle,
 ) : ViewModel() {
-  private val progress = MutableStateFlow(SetupProgress(step = saved.setupStep()))
+  private val progress = MutableStateFlow(saved.setupProgress())
 
   private val reads = StoredReads.values<SetupLibrary>()
 
@@ -81,7 +81,7 @@ class SetupViewModel(
 
   init {
     viewModelScope.launch {
-      progress.map { it.step }.distinctUntilChanged().collect { saved[SAVED_STEP] = it.name }
+      progress.collect { saved.keep(it) }
     }
     viewModelScope.launch {
       var before: SetupLibrary? = null
@@ -92,7 +92,7 @@ class SetupViewModel(
     }
   }
 
-  suspend fun holdImportsHere(): Nothing = imports.openPagesWhileShown { }
+  suspend fun keepImportsOnTheSetup(): Nothing = imports.openPagesWhileShown(open = StayOnTheSetup)
 
   fun on(intent: SetupIntent) {
     when (intent) {
@@ -144,8 +144,17 @@ class SetupViewModel(
   }
 }
 
-private fun SavedStateHandle.setupStep(): SetupStep =
-  SetupStep.entries.firstOrNull { it.name == get<String>(SAVED_STEP) } ?: SetupStep.Welcome
+private fun SavedStateHandle.setupProgress() = SetupProgress(
+  step = SetupStep.entries.firstOrNull { it.name == get<String>(SAVED_STEP) } ?: SetupStep.Welcome,
+  name = NameEntry(typed = get<String>(SAVED_TYPED_NAME)),
+  picked = get<String>(SAVED_PICKED)?.let(Uuid::parseOrNull),
+)
+
+private fun SavedStateHandle.keep(progress: SetupProgress) {
+  set(SAVED_STEP, progress.step.name)
+  set(SAVED_TYPED_NAME, progress.name.typed)
+  set(SAVED_PICKED, progress.picked?.toString())
+}
 
 private fun StoredValue<SetupLibrary>.loadedAfter(before: StoredValue<Loaded>): StoredValue<Loaded> = when (this) {
   StoredValue.Loading -> StoredValue.Loading
@@ -171,22 +180,13 @@ private fun defaultConnection(repository: ConnectionRepository): Flow<SetupConne
 
 private fun Connection.toSetup() = SetupConnection(fields.name, fields.model, hostOf(fields.baseUrl))
 
-@OptIn(ExperimentalCoroutinesApi::class)
 private fun setupCharacters(repository: CharacterRepository, assets: AssetFiles): Flow<List<SetupCharacter>> =
-  repository.characters().flatMapLatest { summaries ->
-    if (summaries.isEmpty()) {
-      flowOf(emptyList())
-    } else {
-      combine(summaries.map { repository.character(it.id) }) { found ->
-        found.filterNotNull().map { it.toSetup(assets) }
-      }
-    }
-  }
+  repository.characters().map { summaries -> summaries.map { it.toSetup(assets) } }
 
-private fun Character.toSetup(assets: AssetFiles) = SetupCharacter(
+private fun CharacterSummary.toSetup(assets: AssetFiles) = SetupCharacter(
   id = id,
-  name = fields.name,
+  name = name,
   avatarPath = avatar?.let(assets::pathOf),
-  creator = fields.creator,
-  version = fields.characterVersion,
+  creator = creator,
+  version = characterVersion,
 )

@@ -34,21 +34,15 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import dev.marzahn.gloriana.ui.characters.CharacterPicture
+import dev.marzahn.gloriana.ui.characters.ImportStatusLine
 import dev.marzahn.gloriana.ui.characters.RunningFile
 import dev.marzahn.gloriana.ui.characters.RunningStatus
-import dev.marzahn.gloriana.ui.components.ButtonSize
-import dev.marzahn.gloriana.ui.components.GlorianaButton
-import dev.marzahn.gloriana.ui.components.RunningLine
 import dev.marzahn.gloriana.ui.components.tappable
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.create
 import dev.marzahn.gloriana.ui.resources.ic_add
 import dev.marzahn.gloriana.ui.resources.ic_draft
 import dev.marzahn.gloriana.ui.resources.import_announce
-import dev.marzahn.gloriana.ui.resources.import_choose
-import dev.marzahn.gloriana.ui.resources.import_importing
-import dev.marzahn.gloriana.ui.resources.import_needs_answer
-import dev.marzahn.gloriana.ui.resources.import_waiting
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import dev.marzahn.gloriana.ui.theme.lookShadow
 import org.jetbrains.compose.resources.painterResource
@@ -160,22 +154,7 @@ fun RunningTileView(file: RunningFile, metrics: TileMetrics, onChoose: () -> Uni
         overflow = TextOverflow.Ellipsis,
       )
       Spacer(Modifier.height(GlorianaTheme.spacing.s6 / 2))
-      RunningLine(file.status, onChoose)
-    }
-  }
-}
-
-@Composable
-private fun RunningLine(status: RunningStatus, onChoose: () -> Unit) {
-  val colors = GlorianaTheme.colors
-  val type = GlorianaTheme.type.material
-  when (status) {
-    RunningStatus.Importing -> RunningLine(stringResource(Res.string.import_importing))
-    RunningStatus.Waiting ->
-      Text(stringResource(Res.string.import_waiting), style = type.bodySmall, color = colors.textSubtle)
-    RunningStatus.NeedsAnswer -> Column {
-      Text(stringResource(Res.string.import_needs_answer), style = type.bodySmall, color = colors.accentText)
-      GlorianaButton(stringResource(Res.string.import_choose), onChoose, size = ButtonSize.Small)
+      ImportStatusLine(file.status, onChoose)
     }
   }
 }

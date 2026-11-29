@@ -109,8 +109,10 @@ private class ScriptedImporter(
 
   override suspend fun nameOf(id: Uuid): String? = names[id]
 
-  private fun question(file: String, existing: String, left: Int) =
-    AlreadyInLibrary(file, CharacterSummary(Uuid.random(), existing, null), left, false, false)
+  private fun question(file: String, existing: String, left: Int): AlreadyInLibrary {
+    val summary = CharacterSummary(Uuid.random(), existing, null, creator = "", characterVersion = "")
+    return AlreadyInLibrary(file, summary, left, false, false)
+  }
 }
 
 private class RecordingKeepAlive : KeepAlive {

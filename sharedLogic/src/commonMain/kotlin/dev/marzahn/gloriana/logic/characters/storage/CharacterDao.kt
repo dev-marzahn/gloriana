@@ -8,9 +8,11 @@ import androidx.room.Update
 import kotlinx.coroutines.flow.Flow
 import kotlin.uuid.Uuid
 
+private const val SUMMARY_COLUMNS = "id, name, avatarHash, creator, characterVersion"
+
 @Dao
 internal interface CharacterDao {
-  @Query("SELECT id, name, avatarHash FROM characters ORDER BY importedAt DESC")
+  @Query("SELECT $SUMMARY_COLUMNS FROM characters ORDER BY importedAt DESC")
   fun summaries(): Flow<List<CharacterSummaryRow>>
 
   @Transaction
@@ -22,7 +24,7 @@ internal interface CharacterDao {
   suspend fun rows(id: Uuid): CharacterRows?
 
   @Query(
-    "SELECT id, name, avatarHash FROM characters WHERE nameKey = :nameKey AND creatorKey = :creatorKey " +
+    "SELECT $SUMMARY_COLUMNS FROM characters WHERE nameKey = :nameKey AND creatorKey = :creatorKey " +
       "ORDER BY importedAt DESC LIMIT 1",
   )
   suspend fun lastImportedMatch(nameKey: String, creatorKey: String): CharacterSummaryRow?

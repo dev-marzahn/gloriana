@@ -110,7 +110,8 @@ internal fun CharacterRows.toCharacter(): Character {
   )
 }
 
-internal fun CharacterSummaryRow.toSummary() = CharacterSummary(id, name, avatarHash?.let(::AssetHash))
+internal fun CharacterSummaryRow.toSummary() =
+  CharacterSummary(id, name, avatarHash?.let(::AssetHash), creator, characterVersion)
 
 private fun List<CharacterGreetingEntity>.texts(kind: GreetingKind) =
   filter { it.kind == kind }.sortedBy { it.position }.map { it.text }

@@ -20,7 +20,13 @@ data class Character(
       assets.filter { it.source is AssetSource.Stored }.map(LeftOutOfJson::Asset)
 }
 
-data class CharacterSummary(val id: Uuid, val name: String, val avatar: AssetHash?)
+data class CharacterSummary(
+  val id: Uuid,
+  val name: String,
+  val avatar: AssetHash?,
+  val creator: String,
+  val characterVersion: String,
+)
 
 data class CharacterFields(
   val name: String,

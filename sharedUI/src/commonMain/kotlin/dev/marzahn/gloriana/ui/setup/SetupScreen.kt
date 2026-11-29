@@ -78,7 +78,7 @@ private fun SetupPages(settingsPages: List<NavEntry<NavKey>>, modifier: Modifier
   val navigator = LocalShellNavigator.current
   val state by viewModel.state.collectAsStateWithLifecycle()
   val step = (state as? SetupState.Shown)?.step
-  LaunchedEffect(viewModel) { viewModel.holdImportsHere() }
+  LaunchedEffect(viewModel) { viewModel.keepImportsOnTheSetup() }
   CloseConnectionPagesWhenLeaving(step, navigator)
   NavigationBackHandler(
     state = rememberNavigationEventState(NavigationEventInfo.None),

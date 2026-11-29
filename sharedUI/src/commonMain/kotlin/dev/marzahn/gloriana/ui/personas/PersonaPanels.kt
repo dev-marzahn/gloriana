@@ -3,12 +3,15 @@ package dev.marzahn.gloriana.ui.personas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.input.ImeAction
 import dev.marzahn.gloriana.ui.components.GlorianaTextField
 import dev.marzahn.gloriana.ui.components.LabelledField
 import dev.marzahn.gloriana.ui.components.Panel
@@ -113,20 +116,47 @@ private fun PrivatePanel(page: PersonaPageState.Shown, onIntent: (PersonaIntent)
 
 @Composable
 private fun NameField(name: String, missing: Boolean, enabled: Boolean, editing: PersonaFieldEditing) {
-  val error = if (missing) stringResource(Res.string.persona_no_name) else null
-  LabelledField(
+  PersonaNameField(
     stringResource(Res.string.field_name),
-    hint = textWithCode(Res.string.persona_name_hint, NAME_PLACEHOLDER),
-    error = error,
-  ) {
+    name,
+    { editing.onIntent(PersonaIntent.SetName(it)) },
+    editing.nameFocus,
+    error = if (missing) stringResource(Res.string.persona_no_name) else null,
+    enabled = enabled,
+  )
+}
+
+@Composable
+internal fun PersonaNameField(
+  label: String,
+  name: String,
+  onName: (String) -> Unit,
+  focus: FocusRequester,
+  modifier: Modifier = Modifier,
+  error: String? = null,
+  enabled: Boolean = true,
+  onDone: (() -> Unit)? = null,
+) {
+  val keys = nameKeys(onDone)
+  LabelledField(label, modifier, hint = textWithCode(Res.string.persona_name_hint, NAME_PLACEHOLDER), error = error) {
     GlorianaTextField(
       name,
-      { editing.onIntent(PersonaIntent.SetName(it)) },
-      Modifier.fillMaxWidth().focusRequester(editing.nameFocus),
+      onName,
+      Modifier.fillMaxWidth().focusRequester(focus),
       enabled = enabled,
       error = error,
+      keyboardOptions = keys.options,
+      keyboardActions = keys.actions,
     )
   }
+}
+
+private class NameKeys(val options: KeyboardOptions, val actions: KeyboardActions)
+
+private fun nameKeys(onDone: (() -> Unit)?): NameKeys = if (onDone == null) {
+  NameKeys(KeyboardOptions.Default, KeyboardActions.Default)
+} else {
+  NameKeys(KeyboardOptions(imeAction = ImeAction.Done), KeyboardActions(onDone = { onDone() }))
 }
 
 private fun textRow(

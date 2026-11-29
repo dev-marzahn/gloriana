@@ -98,6 +98,17 @@ class CharacterImportTest {
   }
 
   @Test
+  fun theListShowsEachCharactersCreatorAndVersion() = runTest {
+    val imported = library.importedCharacter(ImporterCorpus.charx)
+
+    val listed = library.list().single()
+
+    assertTrue(imported.fields.creator.isNotEmpty() && imported.fields.characterVersion.isNotEmpty())
+    assertEquals(imported.fields.creator, listed.creator)
+    assertEquals(imported.fields.characterVersion, listed.characterVersion)
+  }
+
+  @Test
   fun cancelLeavesTheFileOutAndWritesNothing() = runTest {
     library.importOne(ImporterCorpus.ccv3PngFile)
 

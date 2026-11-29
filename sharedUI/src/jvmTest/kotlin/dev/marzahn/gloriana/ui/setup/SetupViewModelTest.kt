@@ -37,7 +37,7 @@ class SetupViewModelTest {
     saved: SavedStateHandle = SavedStateHandle(),
   ): SetupViewModel {
     val setup = library.koin.get<SetupViewModel> { parametersOf(saved) }
-    launch(Dispatchers.Main) { setup.holdImportsHere() }
+    launch(Dispatchers.Main) { setup.keepImportsOnTheSetup() }
     return setup
   }
 
@@ -72,10 +72,10 @@ class SetupViewModelTest {
       library.created("Work")
       setup.reaches(SetupStep.Character)
 
-      setup.import(listOf(cardFile("Ada")))
+      setup.import(listOf(cardFile("Ada", creator = "Lovelace", version = "1.2")))
       setup.reaches(SetupStep.You)
-      val imported = setup.shown { it.library.characters.isNotEmpty() }
-      assertEquals(listOf("Ada"), imported.library.characters.map { it.name })
+      val imported = setup.shown { it.library.characters.isNotEmpty() }.library.characters.single()
+      assertEquals(Triple("Ada", "Lovelace", "1.2"), Triple(imported.name, imported.creator, imported.version))
       coroutineContext.cancelChildren()
     }
   }
@@ -89,7 +89,7 @@ class SetupViewModelTest {
       before.on(SetupIntent.Start)
       before.reaches(SetupStep.Connection)
 
-      val restored = shownSetup(library, SavedStateHandle(saved.keys().associateWith { saved.get<Any>(it) }))
+      val restored = shownSetup(library, saved.copied())
       assertEquals(SetupStep.Connection, restored.shown().step)
       library.created("Work")
       restored.reaches(SetupStep.Character)
@@ -173,6 +173,43 @@ class SetupViewModelTest {
       coroutineContext.cancelChildren()
     }
   }
+
+  @Test
+  fun aTypedNameSurvivesProcessDeathUntilTheStepChanges() = LiveLibrary.use { library ->
+    runBlocking {
+      val saved = SavedStateHandle()
+      val before = shownSetup(library, saved)
+      before.toYou()
+      before.on(SetupIntent.TypeName("Mira"))
+
+      val restoredSaved = saved.copied()
+      val restored = shownSetup(library, restoredSaved)
+      assertEquals("Mira", restored.reaches(SetupStep.You).shownName)
+
+      restored.on(SetupIntent.Back)
+      restored.reaches(SetupStep.Character)
+      assertEquals(null, shownSetup(library, restoredSaved.copied()).shown().name.typed)
+      coroutineContext.cancelChildren()
+    }
+  }
+
+  @Test
+  fun aPickedCharacterSurvivesProcessDeath() = LiveLibrary.use { library ->
+    runBlocking {
+      val saved = SavedStateHandle()
+      val before = shownSetup(library, saved)
+      before.import(listOf(cardFile("Ada"), cardFile("Bea")))
+      val bea = before.shown { it.library.characters.size == 2 }.library.characters.single { it.name == "Bea" }
+      before.on(SetupIntent.Pick(bea.id))
+      before.shown { it.picked == bea.id }
+
+      val restored = shownSetup(library, saved.copied())
+      assertEquals("Bea", restored.shown { it.library.characters.size == 2 }.pickedCharacter?.name)
+      coroutineContext.cancelChildren()
+    }
+  }
+
+  private fun SavedStateHandle.copied() = SavedStateHandle(keys().associateWith { get<Any>(it) })
 
   private suspend fun SetupViewModel.toYou() {
     shown()
