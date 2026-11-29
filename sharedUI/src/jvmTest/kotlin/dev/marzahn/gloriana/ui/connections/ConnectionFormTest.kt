@@ -5,6 +5,7 @@ import dev.marzahn.gloriana.logic.connection.ConnectionFields
 import dev.marzahn.gloriana.logic.connection.ConnectionProblem
 import dev.marzahn.gloriana.logic.connection.ConnectionTemplate
 import dev.marzahn.gloriana.logic.connection.HeaderValueInput
+import dev.marzahn.gloriana.logic.connection.HostContextSize
 import dev.marzahn.gloriana.logic.connection.JsonFault
 import dev.marzahn.gloriana.logic.connection.KeyInput
 import dev.marzahn.gloriana.logic.connection.Sampler
@@ -54,8 +55,6 @@ class ConnectionFormTest {
     assertEquals("OpenRouter", form.name)
     assertEquals(ApiFormat.OpenAiChatCompletions, form.format)
     assertEquals("https://openrouter.ai/api/v1", form.baseUrl)
-    assertEquals(ConnectionFields.DEFAULT_CONTEXT_SIZE.toString(), form.contextSize)
-    assertEquals(ConnectionFields.DEFAULT_MAX_REPLY_TOKENS.toString(), form.maxReplyTokens)
     assertEquals(ConnectionFields.DEFAULT_TIMEOUT_SECONDS.toString(), form.timeout)
   }
 
@@ -72,7 +71,7 @@ class ConnectionFormTest {
 
     val sameValues = saved.copy(
       samplers = samplers(Sampler.Temperature to "0.70"),
-      contextSize = "0" + saved.contextSize,
+      timeout = "0" + saved.timeout,
     )
     assertTrue(saved.sameAs(sameValues))
     assertFalse(saved.sameAs(saved.copy(samplers = samplers(Sampler.Temperature to "0.8"))))
@@ -133,6 +132,15 @@ class ConnectionFormTest {
     val samplers = form.readyDraft().fields.samplers
     assertEquals(7L, samplers.seed)
     assertEquals(40L, samplers.topK)
+  }
+
+  @Test
+  fun aSaveKeepsTheContextSizeTheHostGaveAndANewOneIsAChangeToSave() {
+    val stored = HostContextSize("claude", 200_000)
+    val form = ConnectionForm.of(ConnectionTemplate.Anthropic).copy(model = "claude")
+
+    assertEquals(stored, form.copy(hostContextSize = stored).readyDraft().fields.hostContextSize)
+    assertFalse(form.sameAs(form.copy(hostContextSize = stored)))
   }
 
   @Test

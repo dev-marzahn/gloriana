@@ -41,7 +41,7 @@ class ReplyGoldenTest {
     assertEquals(
       json(
         """
-        {"model":"model-1","max_tokens":1024,"system":"$MAIN\n\n$DESCRIPTION\n\n$NEW_CHAT",
+        {"model":"model-1","max_tokens":4096,"system":"$MAIN\n\n$DESCRIPTION\n\n$NEW_CHAT",
          "messages":[{"role":"user","content":"Let's get started."},
                      {"role":"assistant","content":"Hello, User. I am Ada."},
                      {"role":"user","content":"Hello, Ada."}],
@@ -63,7 +63,7 @@ class ReplyGoldenTest {
         {"model":"model-1","messages":[{"role":"system","content":"$MAIN"},
            {"role":"system","content":"$DESCRIPTION"},{"role":"system","content":"$NEW_CHAT"},
            {"role":"assistant","content":"Hello, User. I am Ada."},{"role":"user","content":"Hello, Ada."}],
-         "max_tokens":1024,"stream":true,"stream_options":{"include_usage":true}}
+         "stream":true,"stream_options":{"include_usage":true}}
         """,
       ),
       request["body"],
@@ -80,7 +80,7 @@ class ReplyGoldenTest {
         """
         {"model":"model-1","instructions":"$MAIN\n\n$DESCRIPTION\n\n$NEW_CHAT",
          "input":[{"role":"assistant","content":"Hello, User. I am Ada."},{"role":"user","content":"Hello, Ada."}],
-         "max_output_tokens":1024,"store":false,"stream":true}
+         "store":false,"stream":true}
         """,
       ),
       request["body"],

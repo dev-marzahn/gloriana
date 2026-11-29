@@ -54,7 +54,7 @@ internal class PageProbing(
           if (models.isEmpty()) {
             { it.copy(activity = PageActivity.Idle, modelListNote = ModelListNote.NoneListed) }
           } else {
-            { it.copy(activity = PageActivity.PickingModel(ModelList.Listed(models))) }
+            { it.copy(activity = PageActivity.PickingModel(ModelList.Listed(models.map { model -> model.id }))) }
           }
         },
         failed = { refusal ->

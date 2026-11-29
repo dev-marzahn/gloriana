@@ -57,7 +57,7 @@ class SamplerMergeTest {
     val penalty = SamplerRange.Decimal(-2.0..2.0)
 
     assertEquals(
-      mapOf(Sampler.Temperature to unit, Sampler.TopP to unit, Sampler.TopK to SamplerRange.Whole(0..Long.MAX_VALUE)),
+      mapOf(Sampler.Temperature to unit, Sampler.TopP to unit, Sampler.TopK to SamplerRange.Whole(1L..50L)),
       ApiFormat.AnthropicMessages.samplerRanges,
     )
     assertEquals(
@@ -88,7 +88,9 @@ class SamplerMergeTest {
     val topK = ApiFormat.AnthropicMessages.samplerRanges.getValue(Sampler.TopK)
 
     assertTrue(topK.holds(40L))
+    assertTrue(topK.holds(50L))
     assertFalse(topK.holds(40.5))
-    assertFalse(topK.holds(-1L))
+    assertFalse(topK.holds(0L))
+    assertFalse(topK.holds(51L))
   }
 }

@@ -21,12 +21,6 @@ sealed interface ConnectionProblem {
 
   data object BaseUrlBadCharacter : ConnectionProblem
 
-  data object ContextSizeNotPositive : ConnectionProblem
-
-  data object MaxReplyTokensNotPositive : ConnectionProblem
-
-  data object MaxReplyTokensNotBelowContextSize : ConnectionProblem
-
   data object TimeoutNotPositive : ConnectionProblem
 
   data class SamplerOutOfRange(val sampler: Sampler, val range: SamplerRange) : ConnectionProblem

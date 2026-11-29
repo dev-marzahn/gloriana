@@ -3,6 +3,7 @@ package dev.marzahn.gloriana.logic.connection.api
 import dev.marzahn.gloriana.logic.connection.ConnectionFields
 import dev.marzahn.gloriana.logic.connection.STREAM
 import dev.marzahn.gloriana.logic.connection.mergedWith
+import dev.marzahn.gloriana.logic.connection.replyReserve
 import dev.marzahn.gloriana.logic.json.long
 import dev.marzahn.gloriana.logic.json.objectAt
 import dev.marzahn.gloriana.logic.json.objects
@@ -29,7 +30,7 @@ internal object AnthropicMessagesAdapter : FormatAdapter {
   override fun body(sections: List<PromptSection>, fields: ConnectionFields, samplers: SentSamplers) =
     buildJsonObject {
       put("model", fields.model)
-      put("max_tokens", fields.maxReplyTokens)
+      put("max_tokens", fields.replyReserve)
       leadingSystemText(sections)?.let { put("system", it) }
       put("messages", roleMessages(turns(sections)))
       put(STREAM, fields.streaming)

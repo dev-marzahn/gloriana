@@ -2,10 +2,12 @@ package dev.marzahn.gloriana.logic.connection.api
 
 import dev.marzahn.gloriana.logic.connection.ApiFormat
 import dev.marzahn.gloriana.logic.connection.ConnectionFields
+import dev.marzahn.gloriana.logic.connection.HostContextSize
 import dev.marzahn.gloriana.logic.connection.Samplers
 import dev.marzahn.gloriana.logic.connection.StreamValue
 import dev.marzahn.gloriana.logic.connection.streamValue
 import io.ktor.http.HttpMethod
+import kotlinx.serialization.json.JsonPrimitive
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -22,7 +24,6 @@ class GoldenRequestTest {
   private val global = Samplers(temperature = 0.3, topP = 0.9)
 
   private fun golden(fields: ConnectionFields) = fields.copy(
-    maxReplyTokens = 512,
     samplers = Samplers(temperature = 0.7),
     customBody = json("""{"metadata":{"user":"u1"}}"""),
     timeoutSeconds = 30,
@@ -53,7 +54,7 @@ class GoldenRequestTest {
     assertEquals(
       json(
         """
-        {"model":"model-1","max_tokens":512,"system":"You are Wren.\n\nScene: a library.",
+        {"model":"model-1","max_tokens":4096,"system":"You are Wren.\n\nScene: a library.",
          "messages":[{"role":"user","content":"Hello"},{"role":"assistant","content":"Hi."},
                      {"role":"user","content":"Keep it short.\n\nTell me more"}],
          "stream":true,"temperature":0.7,"top_p":0.9,"metadata":{"user":"u1"}}
@@ -76,7 +77,7 @@ class GoldenRequestTest {
           {"role":"system","content":"Scene: a library."},{"role":"user","content":"Hello"},
           {"role":"assistant","content":"Hi."},{"role":"system","content":"Keep it short."},
           {"role":"user","content":"Tell me more"}],
-         "max_tokens":512,"stream":true,"temperature":0.7,"top_p":0.9,"stream_options":{"include_usage":true},
+         "stream":true,"temperature":0.7,"top_p":0.9,"stream_options":{"include_usage":true},
          "metadata":{"user":"u1"}}
         """,
       ),
@@ -96,10 +97,52 @@ class GoldenRequestTest {
         {"model":"model-1","instructions":"You are Wren.\n\nScene: a library.",
          "input":[{"role":"user","content":"Hello"},{"role":"assistant","content":"Hi."},
                   {"role":"system","content":"Keep it short."},{"role":"user","content":"Tell me more"}],
-         "max_output_tokens":512,"store":false,"stream":true,"temperature":0.7,"top_p":0.9,"metadata":{"user":"u1"}}
+         "store":false,"stream":true,"temperature":0.7,"top_p":0.9,"metadata":{"user":"u1"}}
         """,
       ),
       request.body,
+    )
+  }
+
+  @Test
+  fun aReplyLengthInTheCustomBodyIsSentInEveryFormat() {
+    val lengthKeys = mapOf(
+      ApiFormat.AnthropicMessages to "max_tokens",
+      ApiFormat.OpenAiChatCompletions to "max_completion_tokens",
+      ApiFormat.OpenAiResponses to "max_output_tokens",
+    )
+
+    lengthKeys.forEach { (format, key) ->
+      val body = request(format) { it.copy(customBody = json("""{"$key":300}""")) }.body
+
+      assertEquals(JsonPrimitive(300), body?.get(key), "$format")
+    }
+  }
+
+  @Test
+  fun anthropicAsksForTheReplyReserveSoPromptAndReplyFitTheHostsContext() {
+    val body = request(ApiFormat.AnthropicMessages) {
+      golden(it).copy(hostContextSize = HostContextSize(it.model, 8_192))
+    }.body
+
+    assertEquals(JsonPrimitive(2_048), body?.get("max_tokens"))
+  }
+
+  @Test
+  fun onlyAnthropicMessagesAsksForAReplyLength() {
+    val lengthKeys = setOf("max_tokens", "max_completion_tokens", "max_output_tokens")
+
+    val sent = ApiFormat.entries.associateWith { format ->
+      request(format).body?.keys.orEmpty().intersect(lengthKeys)
+    }
+
+    assertEquals(
+      mapOf(
+        ApiFormat.AnthropicMessages to setOf("max_tokens"),
+        ApiFormat.OpenAiChatCompletions to emptySet(),
+        ApiFormat.OpenAiResponses to emptySet(),
+      ),
+      sent,
     )
   }
 

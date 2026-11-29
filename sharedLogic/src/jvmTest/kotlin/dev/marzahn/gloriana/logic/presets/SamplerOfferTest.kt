@@ -5,6 +5,7 @@ import dev.marzahn.gloriana.logic.connection.Connection
 import dev.marzahn.gloriana.logic.connection.ConnectionDeleteResult
 import dev.marzahn.gloriana.logic.connection.ConnectionDraft
 import dev.marzahn.gloriana.logic.connection.HeaderDraft
+import dev.marzahn.gloriana.logic.connection.HostContextSize
 import dev.marzahn.gloriana.logic.connection.KeyInput
 import dev.marzahn.gloriana.logic.connection.Sampler
 import dev.marzahn.gloriana.logic.connection.Samplers
@@ -62,13 +63,16 @@ class SamplerOfferTest {
     PresetLibrary(directory).use { library ->
       val connection = anthropic(library)
       library.global.setSamplers(Samplers(temperature = 1.5))
-      val samplers = PresetSamplers.of(Samplers(temperature = 1.5, topP = 0.9))
+      val samplers = PresetSamplers.of(Samplers(temperature = 1.5, topP = 0.9, topK = 60))
 
       val difference = found(library, samplers, connection.id)
 
       assertEquals(listOf(SamplerChange(Sampler.TopP, 0.9, SentValue.NotSet)), difference.changes)
       assertEquals(
-        listOf(NotCopied(fileSampler(Sampler.Temperature), 1.5, NotCopiedBecause.OutOfRange)),
+        listOf(
+          NotCopied(fileSampler(Sampler.Temperature), 1.5, NotCopiedBecause.OutOfRange),
+          NotCopied(fileSampler(Sampler.TopK), 60L, NotCopiedBecause.OutOfRange),
+        ),
         difference.notCopied,
       )
       val withinRange = PresetSamplers.of(Samplers(temperature = 0.4))
@@ -82,14 +86,9 @@ class SamplerOfferTest {
   @Test
   fun sentNowIsWhatTheMergeSendsEvenWhereThePresetRuleWouldReadItAsUnset() = runTest {
     PresetLibrary(directory).use { library ->
-      val anthropic = anthropic(library)
       val chatCompletions = library.connections.created(draft(name = "Chat Completions"))
-      library.global.setSamplers(Samplers(topK = 0, seed = -1))
+      library.global.setSamplers(Samplers(seed = -1))
 
-      assertEquals(
-        listOf(SamplerChange(Sampler.TopK, 40L, SentValue.Global(0L))),
-        found(library, PresetSamplers.of(Samplers(topK = 40)), anthropic.id).changes,
-      )
       assertEquals(
         listOf(SamplerChange(Sampler.Seed, 7L, SentValue.Global(-1L))),
         found(library, PresetSamplers.of(Samplers(seed = 7)), chatCompletions.id).changes,
@@ -205,9 +204,11 @@ class SamplerOfferTest {
   }
 
   @Test
-  fun theFilesContextSizeAndMaximumReplyTokensAreNeverOffered() = runTest {
+  fun copyingTheOfferChangesOnlyTheSamplers() = runTest {
     PresetLibrary(directory).use { library ->
-      val connection = library.connections.created(draft())
+      val connection = library.connections.created(
+        draft().let { it.copy(fields = it.fields.copy(hostContextSize = HostContextSize(it.fields.model, 65_536))) },
+      )
       val samplers = library.imported("sillytavern-full.json").samplers
       val difference = found(library, samplers, connection.id)
 
@@ -217,8 +218,7 @@ class SamplerOfferTest {
       assertEquals(read.toSet(), listed.toSet())
       library.offer.copy(connection.id, difference.changes)
       val copied = library.connections.stored(connection.id).fields
-      assertEquals(connection.fields.contextSize, copied.contextSize)
-      assertEquals(connection.fields.maxReplyTokens, copied.maxReplyTokens)
+      assertEquals(connection.fields.copy(samplers = copied.samplers), copied)
     }
   }
 

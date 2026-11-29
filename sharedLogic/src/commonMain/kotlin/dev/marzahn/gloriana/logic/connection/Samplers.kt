@@ -61,11 +61,12 @@ private fun Sampler.within(least: Number, most: Number): Pair<Sampler, SamplerRa
 private const val UNIT = 1.0
 private const val OPENAI_TEMPERATURE = 2.0
 private const val OPENAI_PENALTY = 2.0
+private const val ANTHROPIC_TOP_K = 50L
 
 internal val anthropicSamplerRanges: Map<Sampler, SamplerRange> = mapOf(
   Sampler.Temperature.within(0.0, UNIT),
   Sampler.TopP.within(0.0, UNIT),
-  Sampler.TopK.within(0L, Long.MAX_VALUE),
+  Sampler.TopK.within(1L, ANTHROPIC_TOP_K),
 )
 
 internal val chatCompletionsSamplerRanges: Map<Sampler, SamplerRange> = mapOf(

@@ -3,6 +3,7 @@ package dev.marzahn.gloriana.logic.connection.api
 import dev.marzahn.gloriana.logic.connection.Connection
 import dev.marzahn.gloriana.logic.connection.ConnectionDraft
 import dev.marzahn.gloriana.logic.connection.ConnectionProblem
+import dev.marzahn.gloriana.logic.connection.HostModel
 
 sealed interface ProbeResult<out T> {
   data class Done<T>(val value: T) : ProbeResult<T>
@@ -21,5 +22,5 @@ object ProbeWaives {
 interface ConnectionProbe {
   suspend fun test(draft: ConnectionDraft, stored: Connection?): ProbeResult<String>
 
-  suspend fun models(draft: ConnectionDraft, stored: Connection?): ProbeResult<List<String>>
+  suspend fun models(draft: ConnectionDraft, stored: Connection?): ProbeResult<List<HostModel>>
 }

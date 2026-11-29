@@ -1,5 +1,7 @@
 package dev.marzahn.gloriana.logic.connection.storage
 
+import androidx.room.ColumnInfo
+import androidx.room.Embedded
 import androidx.room.Entity
 import androidx.room.Index
 import androidx.room.PrimaryKey
@@ -7,6 +9,7 @@ import dev.marzahn.gloriana.logic.connection.ApiFormat
 import dev.marzahn.gloriana.logic.connection.Connection
 import dev.marzahn.gloriana.logic.connection.ConnectionFields
 import dev.marzahn.gloriana.logic.connection.CustomHeader
+import dev.marzahn.gloriana.logic.connection.HostContextSize
 import dev.marzahn.gloriana.logic.connection.Samplers
 import dev.marzahn.gloriana.logic.connection.holdsSealedValues
 import dev.marzahn.gloriana.logic.json.decodedOrNull
@@ -24,6 +27,11 @@ internal const val CONNECTIONS_TABLE = "connections"
 
 internal val ConnectionsEntityType = EntityType(CONNECTIONS_TABLE)
 
+internal data class HostContextColumns(
+  @ColumnInfo(name = "hostContextModel") val model: String,
+  @ColumnInfo(name = "hostContextTokens") val tokens: Int,
+)
+
 @Entity(tableName = CONNECTIONS_TABLE, indices = [Index(value = ["nameKey"], unique = true)])
 internal data class ConnectionEntity(
   @PrimaryKey val id: Uuid,
@@ -32,8 +40,7 @@ internal data class ConnectionEntity(
   val format: String,
   val baseUrl: String,
   val model: String,
-  val contextSize: Int,
-  val maxReplyTokens: Int,
+  @Embedded val hostContext: HostContextColumns?,
   val streaming: Boolean,
   val includeUsage: Boolean,
   val timeoutSeconds: Int,
@@ -101,8 +108,7 @@ private fun ConnectionEntity.readable(): Connection? {
       format = secrets.format,
       baseUrl = baseUrl,
       model = model,
-      contextSize = contextSize,
-      maxReplyTokens = maxReplyTokens,
+      hostContextSize = hostContext?.let { HostContextSize(it.model, it.tokens) },
       streaming = streaming,
       includeUsage = includeUsage,
       samplers = storedSamplers,
@@ -121,8 +127,7 @@ internal fun Connection.toEntity(position: Long, updatedAt: Long) = ConnectionEn
   format = fields.format.name,
   baseUrl = fields.baseUrl,
   model = fields.model,
-  contextSize = fields.contextSize,
-  maxReplyTokens = fields.maxReplyTokens,
+  hostContext = fields.hostContextSize?.let { HostContextColumns(it.model, it.tokens) },
   streaming = fields.streaming,
   includeUsage = fields.includeUsage,
   timeoutSeconds = fields.timeoutSeconds,

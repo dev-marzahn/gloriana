@@ -7,7 +7,6 @@ import dev.marzahn.gloriana.logic.connection.ConnectionProblem.BaseUrlHasQuery
 import dev.marzahn.gloriana.logic.connection.ConnectionProblem.BaseUrlHasUserInfo
 import dev.marzahn.gloriana.logic.connection.ConnectionProblem.BaseUrlNoHost
 import dev.marzahn.gloriana.logic.connection.ConnectionProblem.BaseUrlNotHttp
-import dev.marzahn.gloriana.logic.connection.ConnectionProblem.ContextSizeNotPositive
 import dev.marzahn.gloriana.logic.connection.ConnectionProblem.HeaderContentTypeInvalid
 import dev.marzahn.gloriana.logic.connection.ConnectionProblem.HeaderNameEmpty
 import dev.marzahn.gloriana.logic.connection.ConnectionProblem.HeaderNameNotToken
@@ -17,8 +16,6 @@ import dev.marzahn.gloriana.logic.connection.ConnectionProblem.HeaderValueBadCha
 import dev.marzahn.gloriana.logic.connection.ConnectionProblem.HeaderValueGone
 import dev.marzahn.gloriana.logic.connection.ConnectionProblem.KeyBadCharacter
 import dev.marzahn.gloriana.logic.connection.ConnectionProblem.KeyBlank
-import dev.marzahn.gloriana.logic.connection.ConnectionProblem.MaxReplyTokensNotBelowContextSize
-import dev.marzahn.gloriana.logic.connection.ConnectionProblem.MaxReplyTokensNotPositive
 import dev.marzahn.gloriana.logic.connection.ConnectionProblem.ModelEmpty
 import dev.marzahn.gloriana.logic.connection.ConnectionProblem.NameEmpty
 import dev.marzahn.gloriana.logic.connection.ConnectionProblem.NameTaken
@@ -112,13 +109,7 @@ class ConnectionRefusalTest {
       HeaderContentTypeInvalid(0)),
     Refusal("a kept value no header holds",
       draft(headers = listOf(HeaderDraft("X-Org", HeaderValueInput.Kept("X-Gone")))), HeaderValueGone(0)),
-    Refusal("a context size of 0", numbers(contextSize = 0), ContextSizeNotPositive),
-    Refusal("negative maximum reply tokens", numbers(maxReplyTokens = -1), MaxReplyTokensNotPositive),
-    Refusal("maximum reply tokens equal to the context size", numbers(contextSize = 1_024, maxReplyTokens = 1_024),
-      MaxReplyTokensNotBelowContextSize),
-    Refusal("maximum reply tokens above the context size", numbers(contextSize = 1_000, maxReplyTokens = 2_000),
-      MaxReplyTokensNotBelowContextSize),
-    Refusal("a timeout of 0", numbers(timeoutSeconds = 0), TimeoutNotPositive),
+    Refusal("a timeout of 0", timeout(0), TimeoutNotPositive),
     Refusal("a temperature that is not a number", draft(samplers = Samplers(temperature = Double.NaN)),
       SamplerOutOfRange(Sampler.Temperature, SamplerRange.Decimal(0.0..2.0))),
     Refusal("an infinite penalty", draft(samplers = Samplers(presencePenalty = Double.POSITIVE_INFINITY)),
@@ -236,16 +227,9 @@ class ConnectionRefusalTest {
     assertIs<CustomBodyText.Object>(CustomBodyText.parse("""{"top_a": 0.2, "thinking": null}"""))
   }
 
-  private fun numbers(contextSize: Int = 16_384, maxReplyTokens: Int = 1_024, timeoutSeconds: Int = 60) =
-    draft().let { base ->
-      base.copy(
-        fields = base.fields.copy(
-          contextSize = contextSize,
-          maxReplyTokens = maxReplyTokens,
-          timeoutSeconds = timeoutSeconds,
-        ),
-      )
-    }
+  private fun timeout(seconds: Int) = draft().let { base ->
+    base.copy(fields = base.fields.copy(timeoutSeconds = seconds))
+  }
 
   private class Refusal(val case: String, val draft: ConnectionDraft, vararg problems: ConnectionProblem) {
     val problems = problems.toSet()

@@ -109,9 +109,6 @@
     <string name="field_model">Model</string>
     <string name="model_placeholder">Type it, or pick from the host's list</string>
     <string name="pick_model">Pick from the host's list</string>
-    <string name="field_context_size">Context size</string>
-    <string name="field_max_reply_tokens">Max reply tokens</string>
-    <string name="prompt_budget">Leaves %1$s tokens for the prompt.</string>
     <string name="model_list_none">The host lists no models here. Type the model.</string>
 
     <string name="pick_model_title">Pick a model</string>
@@ -169,7 +166,6 @@
     <string name="error_base_url_character">Take out spaces and backslashes: a base URL can't hold them.</string>
     <string name="error_model_empty">Type a model, or pick one from the host's list.</string>
     <string name="error_whole_above_zero">Use a whole number above 0.</string>
-    <string name="error_below_context">Must be below the context size.</string>
     <string name="error_sampler_range">Use a number from %1$s to %2$s.</string>
     <string name="error_sampler_at_least">Use a number of %1$s or more.</string>
     <string name="error_sampler_whole">Use a whole number.</string>

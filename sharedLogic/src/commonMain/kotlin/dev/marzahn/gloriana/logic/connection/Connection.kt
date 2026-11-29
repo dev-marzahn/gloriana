@@ -16,8 +16,7 @@ data class ConnectionFields(
   val format: ApiFormat,
   val baseUrl: String,
   val model: String,
-  val contextSize: Int = DEFAULT_CONTEXT_SIZE,
-  val maxReplyTokens: Int = DEFAULT_MAX_REPLY_TOKENS,
+  val hostContextSize: HostContextSize? = null,
   val streaming: Boolean = true,
   val includeUsage: Boolean = true,
   val samplers: Samplers = Samplers(),
@@ -25,8 +24,6 @@ data class ConnectionFields(
   val customBody: JsonObject = NoFields,
 ) {
   companion object {
-    const val DEFAULT_CONTEXT_SIZE = 16_384
-    const val DEFAULT_MAX_REPLY_TOKENS = 1_024
     const val DEFAULT_TIMEOUT_SECONDS = 60
   }
 }

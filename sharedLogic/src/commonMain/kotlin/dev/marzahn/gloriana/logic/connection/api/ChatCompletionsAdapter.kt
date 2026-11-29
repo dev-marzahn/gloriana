@@ -33,7 +33,6 @@ internal object ChatCompletionsAdapter : FormatAdapter {
     buildJsonObject {
       put("model", fields.model)
       put("messages", roleMessages(sections))
-      put("max_tokens", fields.maxReplyTokens)
       put(STREAM, fields.streaming)
       if (fields.streamValue == StreamValue.On && fields.includeUsage) {
         putJsonObject(STREAM_OPTIONS) { put("include_usage", true) }

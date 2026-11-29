@@ -28,7 +28,6 @@ internal object ResponsesAdapter : FormatAdapter {
       put("model", fields.model)
       leadingSystemText(sections)?.let { put("instructions", it) }
       put("input", roleMessages(afterLeadingSystem(sections)))
-      put("max_output_tokens", fields.maxReplyTokens)
       put("store", false)
       put(STREAM, fields.streaming)
       samplers.putInto(this)
