@@ -2,10 +2,10 @@ package dev.marzahn.gloriana.ui.presets
 
 import dev.marzahn.gloriana.logic.app.ApplicationScope
 import dev.marzahn.gloriana.logic.presets.Preset
-import dev.marzahn.gloriana.logic.presets.PresetDeleteResult
 import dev.marzahn.gloriana.logic.presets.PresetRepository
 import dev.marzahn.gloriana.logic.presets.PresetSaveResult
 import dev.marzahn.gloriana.ui.components.NotDeleted
+import dev.marzahn.gloriana.ui.components.notDeleted
 import dev.marzahn.gloriana.ui.lists.DefaultAndDelete
 import dev.marzahn.gloriana.ui.lists.DefaultedLibrary
 import dev.marzahn.gloriana.ui.lists.LastDeleted
@@ -32,11 +32,7 @@ private class PresetLibrary(private val repository: PresetRepository) : Defaulte
 
   override suspend fun makeDefault(id: Uuid) = repository.makeDefault(id)
 
-  override suspend fun delete(id: Uuid): NotDeleted? = when (repository.delete(id)) {
-    PresetDeleteResult.Deleted, PresetDeleteResult.Gone -> null
-    PresetDeleteResult.IsDefault -> NotDeleted.IsDefault
-    PresetDeleteResult.ChatsHaveNoDefault, PresetDeleteResult.Failed -> NotDeleted.Failed
-  }
+  override suspend fun delete(id: Uuid): NotDeleted? = repository.delete(id).notDeleted()
 }
 
 class PresetCommands(

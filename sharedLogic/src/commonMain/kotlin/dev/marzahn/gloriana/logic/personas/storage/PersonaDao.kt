@@ -4,12 +4,14 @@ import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.Query
 import androidx.room.Update
+import dev.marzahn.gloriana.logic.personas.PersonaInPrompt
+import dev.marzahn.gloriana.logic.settings.LibraryRows
 import dev.marzahn.gloriana.logic.storage.PlacedRow
 import kotlinx.coroutines.flow.Flow
 import kotlin.uuid.Uuid
 
 @Dao
-internal interface PersonaDao {
+internal interface PersonaDao : LibraryRows {
   @Query("SELECT * FROM $PERSONAS_TABLE ORDER BY position")
   fun observeAll(): Flow<List<PersonaEntity>>
 
@@ -26,22 +28,19 @@ internal interface PersonaDao {
   fun observe(id: Uuid): Flow<PersonaEntity?>
 
   @Query("SELECT id FROM $PERSONAS_TABLE")
-  fun observeIds(): Flow<List<Uuid>>
+  override fun observeIds(): Flow<List<Uuid>>
 
   @Query("SELECT * FROM $PERSONAS_TABLE WHERE id = :id")
   suspend fun find(id: Uuid): PersonaEntity?
 
   @Query("SELECT EXISTS(SELECT 1 FROM $PERSONAS_TABLE WHERE id = :id)")
-  suspend fun exists(id: Uuid): Boolean
+  override suspend fun exists(id: Uuid): Boolean
 
   @Query("SELECT name FROM $PERSONAS_TABLE WHERE id = :id")
-  suspend fun name(id: Uuid): String?
+  override suspend fun name(id: Uuid): String?
 
-  @Query(
-    "SELECT name, description, pronoun_subject, pronoun_objective, pronoun_possessive, " +
-      "pronoun_possessivePronoun, pronoun_reflexive FROM $PERSONAS_TABLE WHERE id = :id",
-  )
-  suspend fun findInPrompt(id: Uuid): PersonaInPromptRow?
+  @Query("SELECT name, description FROM $PERSONAS_TABLE WHERE id = :id")
+  suspend fun findInPrompt(id: Uuid): PersonaInPrompt?
 
   @Insert
   suspend fun insert(persona: PersonaEntity)
@@ -50,5 +49,5 @@ internal interface PersonaDao {
   suspend fun update(persona: PersonaEntity)
 
   @Query("DELETE FROM $PERSONAS_TABLE WHERE id = :id")
-  suspend fun delete(id: Uuid)
+  suspend fun delete(id: Uuid): Int
 }

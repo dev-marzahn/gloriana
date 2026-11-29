@@ -25,14 +25,6 @@ sealed interface PresetSaveResult {
   data object Failed : PresetSaveResult
 }
 
-enum class PresetDeleteResult {
-  Deleted,
-  IsDefault,
-  ChatsHaveNoDefault,
-  Gone,
-  Failed,
-}
-
 sealed interface PresetExportResult {
   data object Exported : PresetExportResult
 

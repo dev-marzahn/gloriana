@@ -9,6 +9,7 @@ import dev.marzahn.gloriana.logic.presets.Preset
 import dev.marzahn.gloriana.logic.presets.PresetContent
 import dev.marzahn.gloriana.logic.presets.PresetEntry
 import dev.marzahn.gloriana.logic.presets.PresetGroup
+import dev.marzahn.gloriana.logic.presets.PresetLookup
 import dev.marzahn.gloriana.logic.presets.PresetRepository
 import dev.marzahn.gloriana.logic.presets.PresetRow
 import dev.marzahn.gloriana.logic.presets.StoredPreset
@@ -136,6 +137,7 @@ sealed interface PresetPageState {
 
 class PresetViewModel(
   private val repository: PresetRepository,
+  private val lookup: PresetLookup,
   private val sessions: PresetSessions,
   private val commands: PresetCommands,
   private val exports: PresetExports,
@@ -167,7 +169,7 @@ class PresetViewModel(
   }
 
   private fun follow(id: Uuid): Flow<StoredRow<DefaultMarked<StoredPreset>>> =
-    reads.follow(id) { repository.preset(id).markedDefaultWhen(id, repository.defaultPreset()) }
+    reads.follow(id) { repository.preset(id).markedDefaultWhen(id, lookup.default()) }
       .onEach { row -> row.readableContent()?.let { sessions.storedNow(id, it) } }
 
   private fun onPage(page: PresetPageState.Shown, intent: PresetIntent.OnPage) {

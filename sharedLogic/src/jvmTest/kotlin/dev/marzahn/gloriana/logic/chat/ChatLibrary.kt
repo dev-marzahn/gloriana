@@ -2,7 +2,6 @@ package dev.marzahn.gloriana.logic.chat
 
 import dev.marzahn.gloriana.logic.app.ApplicationScope
 import dev.marzahn.gloriana.logic.app.ProblemLog
-import dev.marzahn.gloriana.logic.app.ShippedDefaults
 import dev.marzahn.gloriana.logic.app.ShippedDefaultsAtStart
 import dev.marzahn.gloriana.logic.characters.Character
 import dev.marzahn.gloriana.logic.characters.CharacterLibrary
@@ -14,13 +13,13 @@ import dev.marzahn.gloriana.logic.chat.storage.ChatWrites
 import dev.marzahn.gloriana.logic.chat.storage.DraftSettling
 import dev.marzahn.gloriana.logic.chat.storage.LeftoverDrafts
 import dev.marzahn.gloriana.logic.chat.storage.ReplyRows
-import dev.marzahn.gloriana.logic.connection.ConnectionLookup
 import dev.marzahn.gloriana.logic.debug.FaultInjected
 import dev.marzahn.gloriana.logic.debug.FaultPoint
 import dev.marzahn.gloriana.logic.debug.Faults
 import dev.marzahn.gloriana.logic.files.CorpusFile
 import dev.marzahn.gloriana.logic.personas.PersonaLibrary
 import dev.marzahn.gloriana.logic.presets.PresetLibrary
+import dev.marzahn.gloriana.logic.storage.DatabaseOpenedAtStart
 import dev.marzahn.gloriana.logic.storage.GlorianaDatabase
 import dev.marzahn.gloriana.logic.storage.TestClock
 import dev.marzahn.gloriana.logic.storage.UpdatedAtClock
@@ -65,8 +64,13 @@ class ChatLibrary(
   val clock = TestClock(epochMillis = 1_000)
   private val updatedAt = UpdatedAtClock(clock)
   private val scope = ApplicationScope { throw it }
-  private val shippedDefaults =
-    ShippedDefaultsAtStart(ShippedDefaults(personas.default, presets.default, nothingLogged), scope)
+  private val shippedDefaults = ShippedDefaultsAtStart(
+    personas.default,
+    presets.default,
+    nothingLogged,
+    DatabaseOpenedAtStart(database, scope),
+    scope,
+  )
   val problems = mutableListOf<String>()
   private val settling =
     DraftSettling(database.chatDao(), database.swipeDraftDao(), updatedAt, faults)
@@ -88,20 +92,21 @@ class ChatLibrary(
     ChatOpenings(
       CharacterLookup(database.characterDao()),
       personas.prompts,
-      presets.repository,
-      ConnectionLookup(database.connectionDao()),
+      presets.lookup,
+      connections.lookup,
     ),
-    ChatSettingTargets(personas.prompts, presets.repository, ConnectionLookup(database.connectionDao())),
+    ChatSettingTargets(personas.lookup, presets.lookup, connections.lookup),
     shippedDefaults,
-    personas.prompts,
-    presets.repository,
-    connections.repository,
   )
   val export = ChatExport(
     ChatFileReads(database, database.chatDao(), CharacterLookup(database.characterDao()), personas.prompts, faults),
   )
 
-  suspend fun shippedDefaultsWritten() = check(shippedDefaults.missing.await().isEmpty())
+  suspend fun shippedDefaultsWritten() {
+    shippedDefaults.written.await()
+    checkNotNull(personas.lookup.default().first())
+    checkNotNull(presets.lookup.default().first())
+  }
 
   suspend fun character(
     name: String = "Ada",

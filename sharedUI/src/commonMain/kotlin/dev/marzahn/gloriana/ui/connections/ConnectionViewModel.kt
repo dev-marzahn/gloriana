@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dev.marzahn.gloriana.logic.chat.ChatRepository
 import dev.marzahn.gloriana.logic.connection.Connection
+import dev.marzahn.gloriana.logic.connection.ConnectionLookup
 import dev.marzahn.gloriana.logic.connection.ConnectionRepository
 import dev.marzahn.gloriana.logic.connection.KeysUnlock
 import dev.marzahn.gloriana.logic.connection.SecretsState
@@ -101,6 +102,7 @@ internal class ShownConnection(val connection: Connection?, val isDefault: Boole
 
 class ConnectionViewModel(
   private val repository: ConnectionRepository,
+  private val lookup: ConnectionLookup,
   probe: ConnectionProbe,
   private val vault: KeyVault,
   keys: KeysUnlock,
@@ -197,7 +199,7 @@ class ConnectionViewModel(
   }
 
   private fun followed(route: ConnectionRoute.Saved): Flow<StoredRow<ShownConnection>> = reads.follow(route.id) {
-    combine(repository.connection(route.id), repository.defaultConnection()) { saved, default ->
+    combine(repository.connection(route.id), lookup.default()) { saved, default ->
       saved?.let { ShownConnection(it, default == it.id) }
     }
   }.onEach { side ->

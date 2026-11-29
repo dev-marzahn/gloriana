@@ -3,7 +3,6 @@ package dev.marzahn.gloriana.logic.prompt
 import dev.marzahn.gloriana.logic.characters.CharacterFields
 import dev.marzahn.gloriana.logic.characters.CharacterNote
 import dev.marzahn.gloriana.logic.characters.NoteRole
-import dev.marzahn.gloriana.logic.characters.Pronouns
 import dev.marzahn.gloriana.logic.chat.ChatMessage
 import dev.marzahn.gloriana.logic.chat.MessageRole
 import dev.marzahn.gloriana.logic.chat.Swipe
@@ -37,7 +36,7 @@ private fun marker(identifier: String) = entry(identifier, filledByApp = true)
 private fun message(role: MessageRole, text: String, hidden: Boolean = false) =
   ChatMessage(Uuid.random(), 0, role, null, hidden, Swipe(0, text, "", SwipeState.Complete))
 
-private val persona = PersonaInPrompt("Sam", "{{user}} is a sailor.", Pronouns())
+private val persona = PersonaInPrompt("Sam", "{{user}} is a sailor.")
 
 private val fullOrder = listOf(
   entry("main", "Write {{char}}'s next reply."),

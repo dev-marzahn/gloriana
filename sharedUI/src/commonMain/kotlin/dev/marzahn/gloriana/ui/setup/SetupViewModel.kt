@@ -8,6 +8,7 @@ import dev.marzahn.gloriana.logic.characters.AlreadyInLibraryAnswer
 import dev.marzahn.gloriana.logic.characters.CharacterRepository
 import dev.marzahn.gloriana.logic.characters.CharacterSummary
 import dev.marzahn.gloriana.logic.connection.Connection
+import dev.marzahn.gloriana.logic.connection.ConnectionLookup
 import dev.marzahn.gloriana.logic.connection.ConnectionRepository
 import dev.marzahn.gloriana.logic.files.PickedFile
 import dev.marzahn.gloriana.ui.characters.CharacterImports
@@ -47,6 +48,7 @@ class SetupViewModel(
   private val imports: CharacterImports,
   private val personaName: DefaultPersonaName,
   connections: ConnectionRepository,
+  connectionLookup: ConnectionLookup,
   characters: CharacterRepository,
   assets: AssetFiles,
   saved: SavedStateHandle,
@@ -56,7 +58,7 @@ class SetupViewModel(
   private val reads = StoredReads.values<SetupLibrary>()
 
   private val reading: StateFlow<StoredValue<Loaded>> = reads
-    .follow(Unit) { setupLibrary(connections, characters, assets, personaName.current) }
+    .follow(Unit) { setupLibrary(connections, connectionLookup, characters, assets, personaName.current) }
     .runningFold<StoredValue<SetupLibrary>, StoredValue<Loaded>>(StoredValue.Loading) { before, read ->
       read.loadedAfter(before)
     }
@@ -169,14 +171,19 @@ private fun StoredValue<SetupLibrary>.loadedAfter(before: StoredValue<Loaded>): 
 
 private fun setupLibrary(
   connections: ConnectionRepository,
+  connectionLookup: ConnectionLookup,
   characters: CharacterRepository,
   assets: AssetFiles,
   personaName: Flow<String?>,
-): Flow<SetupLibrary> =
-  combine(defaultConnection(connections), setupCharacters(characters, assets), personaName, ::SetupLibrary)
+): Flow<SetupLibrary> = combine(
+  defaultConnection(connections, connectionLookup),
+  setupCharacters(characters, assets),
+  personaName,
+  ::SetupLibrary,
+)
 
-private fun defaultConnection(repository: ConnectionRepository): Flow<SetupConnection?> =
-  combine(repository.connections(), repository.defaultConnection()) { connections, defaultId ->
+private fun defaultConnection(repository: ConnectionRepository, lookup: ConnectionLookup): Flow<SetupConnection?> =
+  combine(repository.connections(), lookup.default()) { connections, defaultId ->
     connections.firstOrNull { it.id == defaultId }?.toSetup()
   }
 

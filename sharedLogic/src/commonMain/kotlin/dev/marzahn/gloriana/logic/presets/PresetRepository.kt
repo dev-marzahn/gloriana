@@ -11,6 +11,7 @@ import dev.marzahn.gloriana.logic.presets.storage.DecodedPreset
 import dev.marzahn.gloriana.logic.presets.storage.DefaultPreset
 import dev.marzahn.gloriana.logic.presets.storage.PresetDao
 import dev.marzahn.gloriana.logic.presets.storage.PresetWrites
+import dev.marzahn.gloriana.logic.settings.DefaultedDeleteResult
 import dev.marzahn.gloriana.logic.settings.MakeDefaultResult
 import dev.marzahn.gloriana.logic.storage.ChatSetting
 import dev.marzahn.gloriana.logic.storage.ChatsUsing
@@ -25,14 +26,14 @@ class PresetRepository internal constructor(
   private val writes: PresetWrites,
   private val ids: IdFactory,
   private val chats: ChatsUsing,
-  private val default: DefaultPreset,
+  preset: DefaultPreset,
 ) {
+  private val default = preset.shipped
+
   fun presets(): Flow<List<PresetSummary>> =
     dao.summaries().map { rows -> rows.map { PresetSummary(it.id, it.name, it.entries, it.entriesOn) } }
 
   fun preset(id: Uuid): Flow<StoredPreset?> = dao.observeRows(id).map { it?.decoded()?.stored }
-
-  suspend fun exists(id: Uuid): Boolean = dao.exists(id)
 
   fun newGroup(name: String): PresetGroup = PresetGroup(ids.newId(), name)
 
@@ -45,14 +46,12 @@ class PresetRepository internal constructor(
 
   val order: Reordering get() = writes.order
 
-  fun defaultPreset(): Flow<Uuid?> = default.observe()
-
   suspend fun defaultName(): String? = default.name()
 
   suspend fun makeDefault(id: Uuid): MakeDefaultResult = failingAs(MakeDefaultResult.Failed) { default.make(id) }
 
-  suspend fun delete(id: Uuid): PresetDeleteResult = failingAs(PresetDeleteResult.Failed) {
-    default.unlessDefault(id, refused = PresetDeleteResult.IsDefault) { writes.delete(id, chatsMoveTo = it) }
+  suspend fun delete(id: Uuid): DefaultedDeleteResult = failingAs(DefaultedDeleteResult.Failed) {
+    default.deleteUnlessDefault(id)
   }
 
   suspend fun export(id: Uuid, destination: ExportDestination): PresetExportResult =

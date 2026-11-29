@@ -6,7 +6,6 @@ import androidx.room.PrimaryKey
 import dev.marzahn.gloriana.logic.characters.Pronouns
 import dev.marzahn.gloriana.logic.personas.Persona
 import dev.marzahn.gloriana.logic.personas.PersonaFields
-import dev.marzahn.gloriana.logic.personas.PersonaInPrompt
 import dev.marzahn.gloriana.logic.storage.EntityType
 import kotlin.uuid.Uuid
 
@@ -27,14 +26,6 @@ internal data class PersonaEntity(
 ) {
   val persona: Persona
     get() = Persona(id, PersonaFields(name, description, personaLabel, personaNote, pronouns))
-}
-
-internal data class PersonaInPromptRow(
-  val name: String,
-  val description: String,
-  @Embedded(prefix = "pronoun_") val pronouns: Pronouns,
-) {
-  val inPrompt: PersonaInPrompt get() = PersonaInPrompt(name, description, pronouns)
 }
 
 internal fun PersonaFields.toEntity(id: Uuid, position: Long, updatedAt: Long) = PersonaEntity(

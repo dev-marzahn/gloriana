@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dev.marzahn.gloriana.logic.personas.Persona
 import dev.marzahn.gloriana.logic.personas.PersonaFields
+import dev.marzahn.gloriana.logic.personas.PersonaLookup
 import dev.marzahn.gloriana.logic.personas.PersonaRepository
 import dev.marzahn.gloriana.ui.state.DefaultMarked
 import dev.marzahn.gloriana.ui.state.DraftEdit
@@ -88,6 +89,7 @@ sealed interface PersonaPageState {
 
 class PersonaViewModel(
   private val repository: PersonaRepository,
+  private val lookup: PersonaLookup,
   private val sessions: PersonaSessions,
   private val commands: PersonaCommands,
 ) : ViewModel() {
@@ -148,6 +150,6 @@ class PersonaViewModel(
   }
 
   private fun follow(route: PersonaRoute.Saved): Flow<StoredRow<DefaultMarked<Persona>>> =
-    reads.follow(route) { repository.persona(route.id).markedDefaultWhen(route.id, repository.defaultPersona()) }
+    reads.follow(route) { repository.persona(route.id).markedDefaultWhen(route.id, lookup.default()) }
       .onEach { row -> if (row is StoredValue.Found) sessions.storedNow(route, row.value.row.fields) }
 }

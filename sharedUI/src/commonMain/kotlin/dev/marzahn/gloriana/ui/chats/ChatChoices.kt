@@ -1,7 +1,9 @@
 package dev.marzahn.gloriana.ui.chats
 
 import dev.marzahn.gloriana.logic.connection.Connection
+import dev.marzahn.gloriana.logic.connection.ConnectionLookup
 import dev.marzahn.gloriana.logic.connection.ConnectionRepository
+import dev.marzahn.gloriana.logic.presets.PresetLookup
 import dev.marzahn.gloriana.logic.presets.PresetRepository
 import dev.marzahn.gloriana.logic.presets.PresetSummary
 import dev.marzahn.gloriana.ui.connections.hostOf
@@ -34,15 +36,17 @@ interface PersonaPickerItems {
 class ChatChoices(
   personas: PersonaPickerItems,
   private val presets: PresetRepository,
+  private val presetLookup: PresetLookup,
   private val connections: ConnectionRepository,
+  private val connectionLookup: ConnectionLookup,
 ) {
   val lists: Flow<ChoiceLists> = combine(personas.items, presetItems(), connectionItems(), ::ChoiceLists)
 
   private fun presetItems(): Flow<List<PickerItem>> =
-    combine(presets.presets(), presets.defaultPreset()) { all, defaultId -> all.map { it.item(defaultId) } }
+    combine(presets.presets(), presetLookup.default()) { all, defaultId -> all.map { it.item(defaultId) } }
 
   private fun connectionItems(): Flow<List<PickerItem>> =
-    combine(connections.connections(), connections.defaultConnection(), ::Pair)
+    combine(connections.connections(), connectionLookup.default(), ::Pair)
       .map { (all, defaultId) -> all.map { it.item(defaultId) } }
 }
 

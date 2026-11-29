@@ -15,7 +15,7 @@ data class PersonaFields(
 
 data class Persona(val id: Uuid, val fields: PersonaFields)
 
-data class PersonaInPrompt(val name: String, val description: String, val pronouns: Pronouns)
+data class PersonaInPrompt(val name: String, val description: String)
 
 sealed interface PersonaSaveResult {
   data class Saved(val id: Uuid) : PersonaSaveResult
@@ -27,12 +27,4 @@ sealed interface PersonaSaveResult {
   data object StorageFull : PersonaSaveResult
 
   data object Failed : PersonaSaveResult
-}
-
-enum class PersonaDeleteResult {
-  Deleted,
-  IsDefault,
-  ChatsHaveNoDefault,
-  Gone,
-  Failed,
 }

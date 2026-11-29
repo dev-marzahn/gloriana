@@ -4,6 +4,7 @@ import dev.marzahn.gloriana.logic.app.ApplicationScope
 import dev.marzahn.gloriana.logic.app.failingAs
 import dev.marzahn.gloriana.logic.connection.ApiFormat
 import dev.marzahn.gloriana.logic.connection.Connection
+import dev.marzahn.gloriana.logic.connection.ConnectionLookup
 import dev.marzahn.gloriana.logic.connection.ConnectionRepository
 import dev.marzahn.gloriana.logic.connection.SamplersUpdateResult
 import dev.marzahn.gloriana.logic.files.PickedFile
@@ -75,12 +76,14 @@ private sealed interface OfferChoices {
 
 class PresetImports(
   private val import: PresetImport,
-  private val connections: ConnectionRepository,
+  connections: ConnectionRepository,
+  connectionLookup: ConnectionLookup,
   private val offers: SamplerOffer,
   private val sessions: PresetSessions,
   private val scope: ApplicationScope,
   private val messages: AppMessages,
 ) {
+  private val choices = OfferChoiceReads(connections, connectionLookup)
   private val mutableState = MutableStateFlow(PresetImportState())
   private val pages = PageOpener<ImportedPreset> { preset -> scope.launch { messages.showImported(preset) } }
 
@@ -157,7 +160,7 @@ class PresetImports(
   private suspend fun imported(fileName: String, result: PresetImportResult.Imported) {
     val name = presetName(fileName)
     val notes = ImportNotes(fileName, result.credentialsSkipped, samplersDroppedNoConnection = false)
-    val read = if (result.samplers.isEmpty) null else connections.offerChoices()
+    val read = if (result.samplers.isEmpty) null else choices.read()
     val offer = (read as? OfferChoices.Read)?.let { offerOf(result, name, fileName, it.choices) }
     when {
       offer != null -> {
@@ -247,12 +250,14 @@ private fun MutableStateFlow<PresetImportState>.closeOffer(where: (SamplerOfferS
 private fun SamplerOfferState.notes(copyFailed: CopyFailed? = null) =
   ImportNotes(fileName, credentialsSkipped, samplersDroppedNoConnection = false, copyFailed = copyFailed)
 
-private suspend fun ConnectionRepository.offerChoices(): OfferChoices {
-  val default = defaultConnection().catch { emit(null) }.first()
-  val read = connections().map<List<Connection>, OfferChoices> { stored ->
-    OfferChoices.Read(stored.map { OfferChoice(it.id, it.fields.name, it.fields.format, it.id == default) })
+private class OfferChoiceReads(private val connections: ConnectionRepository, private val lookup: ConnectionLookup) {
+  suspend fun read(): OfferChoices {
+    val default = lookup.default().catch { emit(null) }.first()
+    val read = connections.connections().map<List<Connection>, OfferChoices> { stored ->
+      OfferChoices.Read(stored.map { OfferChoice(it.id, it.fields.name, it.fields.format, it.id == default) })
+    }
+    return read.catch { emit(OfferChoices.Unreadable) }.first()
   }
-  return read.catch { emit(OfferChoices.Unreadable) }.first()
 }
 
 private fun MutableStateFlow<PresetImportState>.claimNext(): QueuedImport? = updateAndClaim { state ->

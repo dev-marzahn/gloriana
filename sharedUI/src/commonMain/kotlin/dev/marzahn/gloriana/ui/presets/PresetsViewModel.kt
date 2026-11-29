@@ -3,6 +3,7 @@ package dev.marzahn.gloriana.ui.presets
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dev.marzahn.gloriana.logic.files.PickedFile
+import dev.marzahn.gloriana.logic.presets.PresetLookup
 import dev.marzahn.gloriana.logic.presets.PresetRepository
 import dev.marzahn.gloriana.logic.presets.PresetSummary
 import dev.marzahn.gloriana.ui.lists.DefaultAndDelete
@@ -42,6 +43,7 @@ data class PresetsState(val listing: PresetsListing, val imports: PresetImportSt
 
 class PresetsViewModel(
   private val repository: PresetRepository,
+  private val lookup: PresetLookup,
   private val imports: PresetImports,
   private val commands: PresetCommands,
   sessions: PresetSessions,
@@ -60,7 +62,7 @@ class PresetsViewModel(
   private val listing: Flow<PresetsListing> = attempt.flatMapLatest {
     combine<List<PresetSummary>, Uuid?, Map<Uuid, ItemWork>, PresetsListing>(
       moves.arranged,
-      repository.defaultPreset(),
+      lookup.default(),
       sessions.storedWork.rowWork,
     ) { presets, defaultId, work -> PresetsListing.Loaded(presets, defaultId, work) }
       .onStart { emit(PresetsListing.Loading) }

@@ -1,11 +1,11 @@
 package dev.marzahn.gloriana.ui.personas
 
 import dev.marzahn.gloriana.logic.app.ApplicationScope
-import dev.marzahn.gloriana.logic.personas.PersonaDeleteResult
 import dev.marzahn.gloriana.logic.personas.PersonaFields
 import dev.marzahn.gloriana.logic.personas.PersonaRepository
 import dev.marzahn.gloriana.logic.personas.PersonaSaveResult
 import dev.marzahn.gloriana.ui.components.NotDeleted
+import dev.marzahn.gloriana.ui.components.notDeleted
 import dev.marzahn.gloriana.ui.lists.DefaultAndDelete
 import dev.marzahn.gloriana.ui.lists.DefaultedLibrary
 import dev.marzahn.gloriana.ui.lists.LastDeleted
@@ -36,11 +36,7 @@ private class PersonaLibrary(private val repository: PersonaRepository) : Defaul
 
   override suspend fun makeDefault(id: Uuid) = repository.makeDefault(id)
 
-  override suspend fun delete(id: Uuid): NotDeleted? = when (repository.delete(id)) {
-    PersonaDeleteResult.Deleted, PersonaDeleteResult.Gone -> null
-    PersonaDeleteResult.IsDefault -> NotDeleted.IsDefault
-    PersonaDeleteResult.ChatsHaveNoDefault, PersonaDeleteResult.Failed -> NotDeleted.Failed
-  }
+  override suspend fun delete(id: Uuid): NotDeleted? = repository.delete(id).notDeleted()
 }
 
 class PersonaCommands(

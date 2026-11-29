@@ -1,16 +1,12 @@
 package dev.marzahn.gloriana.logic.personas.storage
 
 import dev.marzahn.gloriana.logic.debug.Faults
-import dev.marzahn.gloriana.logic.personas.PersonaDeleteResult
 import dev.marzahn.gloriana.logic.personas.PersonaFields
 import dev.marzahn.gloriana.logic.personas.PersonaSaveResult
 import dev.marzahn.gloriana.logic.personas.PersonaWritePoint
-import dev.marzahn.gloriana.logic.storage.ChatSetting
-import dev.marzahn.gloriana.logic.storage.ChatsMoved
-import dev.marzahn.gloriana.logic.storage.ChatsUsing
+import dev.marzahn.gloriana.logic.settings.ShippedRows
 import dev.marzahn.gloriana.logic.storage.GlorianaDatabase
 import dev.marzahn.gloriana.logic.storage.IdFactory
-import dev.marzahn.gloriana.logic.storage.moveAll
 import dev.marzahn.gloriana.logic.storage.OrderColumn
 import dev.marzahn.gloriana.logic.storage.RowKey
 import dev.marzahn.gloriana.logic.storage.Tombstones
@@ -25,16 +21,15 @@ internal class PersonaWrites(
   private val ids: IdFactory,
   private val clock: UpdatedAtClock,
   private val tombstones: Tombstones,
-  private val chats: ChatsUsing,
   private val faults: Faults,
-) {
+) : ShippedRows {
   val order =
     UserOrder(database, clock, faults, OrderColumn(dao::placedRows, dao::place, PersonaWritePoint.MoveRowsWritten))
 
   suspend fun insert(id: Uuid, fields: PersonaFields): PersonaSaveResult =
     refusedOr(fields) { PersonaSaveResult.Saved(inserted(id, it)) }
 
-  suspend fun insertShipped(): Uuid = inserted(ids.newId(), ShippedPersona)
+  override suspend fun insertShipped(): Uuid = inserted(ids.newId(), ShippedPersona)
 
   private suspend fun inserted(id: Uuid, fields: PersonaFields): Uuid = database.writeTransaction {
     dao.insert(fields.toEntity(id, dao.nextPosition(), clock.updatedAt(previous = null)))
@@ -51,15 +46,10 @@ internal class PersonaWrites(
     }
   }
 
-  suspend fun delete(id: Uuid, chatsMoveTo: Uuid?): PersonaDeleteResult = database.writeTransaction {
-    if (dao.find(id) == null) return@writeTransaction PersonaDeleteResult.Gone
-    if (chats.moveAll(ChatSetting.Persona, id, toDefault = chatsMoveTo) == ChatsMoved.NoDefaultToMoveTo) {
-      return@writeTransaction PersonaDeleteResult.ChatsHaveNoDefault
-    }
+  override suspend fun removeAfterChatsMoved(id: Uuid) {
     dao.delete(id)
     faults.reached(PersonaWritePoint.DeleteRowRemoved)
     tombstones.record(PersonasEntityType, RowKey.Row(id))
-    PersonaDeleteResult.Deleted
   }
 
   private suspend fun refusedOr(

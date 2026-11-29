@@ -2,6 +2,7 @@ package dev.marzahn.gloriana.logic.presets
 
 import dev.marzahn.gloriana.logic.presets.file.keysNeverStored
 import dev.marzahn.gloriana.logic.presets.storage.SHIPPED_PRESET_JSON
+import dev.marzahn.gloriana.logic.settings.DefaultedDeleteResult
 import dev.marzahn.gloriana.logic.settings.MakeDefaultResult
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
@@ -21,20 +22,20 @@ class DefaultPresetTest {
   @Test
   fun aFreshLibraryGetsTheShippedPresetAsItsDefaultOnce() = runTest {
     PresetLibrary(directory).use { library ->
-      library.default.ensureShipped()
-      library.default.ensureShipped()
+      library.default.shipped.ensureShipped()
+      library.default.shipped.ensureShipped()
 
       val presets = library.repository.presets().first()
       assertEquals(listOf("Default"), presets.map { it.name })
-      assertEquals(presets.single().id, library.repository.defaultPreset().first())
+      assertEquals(presets.single().id, library.lookup.default().first())
     }
   }
 
   @Test
   fun theShippedPresetHoldsSillyTavernsStandardEntriesInOrder() = runTest {
     PresetLibrary(directory).use { library ->
-      library.default.ensureShipped()
-      val id = checkNotNull(library.repository.defaultPreset().first())
+      library.default.shipped.ensureShipped()
+      val id = checkNotNull(library.lookup.default().first())
 
       val entries = library.stored(id).content.entries
       assertEquals(
@@ -55,8 +56,8 @@ class DefaultPresetTest {
   @Test
   fun theShippedPresetExportsAsTheShippedFile() = runTest {
     PresetLibrary(directory).use { library ->
-      library.default.ensureShipped()
-      val id = checkNotNull(library.repository.defaultPreset().first())
+      library.default.shipped.ensureShipped()
+      val id = checkNotNull(library.lookup.default().first())
 
       val pinnedFile = Json.parseToJsonElement(SHIPPED_PRESET_JSON).jsonObject
       assertEquals(JsonObject(pinnedFile - keysNeverStored), library.exported(id))
@@ -66,28 +67,28 @@ class DefaultPresetTest {
   @Test
   fun theDefaultCantBeDeletedUntilAnotherIsTheDefault() = runTest {
     PresetLibrary(directory).use { library ->
-      library.default.ensureShipped()
-      val shipped = checkNotNull(library.repository.defaultPreset().first())
+      library.default.shipped.ensureShipped()
+      val shipped = checkNotNull(library.lookup.default().first())
       val other = library.imported("minimal.json").id
 
-      assertEquals(PresetDeleteResult.IsDefault, library.repository.delete(shipped))
+      assertEquals(DefaultedDeleteResult.IsDefault, library.repository.delete(shipped))
       assertEquals("Default", library.stored(shipped).name)
 
       assertEquals(MakeDefaultResult.Made, library.repository.makeDefault(other))
-      assertEquals(PresetDeleteResult.Deleted, library.repository.delete(shipped))
-      assertEquals(PresetDeleteResult.IsDefault, library.repository.delete(other))
+      assertEquals(DefaultedDeleteResult.Deleted, library.repository.delete(shipped))
+      assertEquals(DefaultedDeleteResult.IsDefault, library.repository.delete(other))
     }
   }
 
   @Test
   fun makingAPresetNoLongerStoredTheDefaultIsGoneAndChangesNothing() = runTest {
     PresetLibrary(directory).use { library ->
-      library.default.ensureShipped()
-      val shipped = library.repository.defaultPreset().first()
+      library.default.shipped.ensureShipped()
+      val shipped = library.lookup.default().first()
 
       assertEquals(MakeDefaultResult.Gone, library.repository.makeDefault(Uuid.random()))
 
-      assertEquals(shipped, library.repository.defaultPreset().first())
+      assertEquals(shipped, library.lookup.default().first())
     }
   }
 }

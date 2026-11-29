@@ -278,7 +278,7 @@ class ConnectionViewModelTest {
       val database = library.koin.get<GlorianaDatabase>()
       database.useWriterConnection { it.execSQL("ALTER TABLE connections RENAME TO connections_away") }
       val page = with(library.koin) {
-        ConnectionViewModel(get(), get(), countingVault, get(), get(), get(), get())
+        ConnectionViewModel(get(), get(), get(), countingVault, get(), get(), get(), get())
       }
       launch(Dispatchers.Main) { page.state.collect {} }
       page.show(ConnectionRoute.Saved(saved.id))

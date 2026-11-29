@@ -7,9 +7,9 @@ import kotlin.uuid.Uuid
 
 internal class ChatReferences(private val dao: ChatReferenceDao, private val clock: UpdatedAtClock) : ChatsUsing {
   override suspend fun count(setting: ChatSetting, id: Uuid): Int = when (setting) {
-    ChatSetting.Connection -> dao.countWithConnection(id)
-    ChatSetting.Preset -> dao.countWithPreset(id)
-    ChatSetting.Persona -> dao.countWithPersona(id)
+    ChatSetting.Connection -> dao.countUsingConnection(id)
+    ChatSetting.Preset -> dao.countUsingPreset(id)
+    ChatSetting.Persona -> dao.countUsingPersona(id)
   }
 
   override suspend fun move(setting: ChatSetting.EveryChatHasOne, from: Uuid, to: Uuid) = when (setting) {

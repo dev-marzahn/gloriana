@@ -91,13 +91,13 @@ internal interface ChatDao {
 @Dao
 internal interface ChatReferenceDao {
   @Query("SELECT COUNT(*) FROM $CHATS_TABLE WHERE personaId = :id")
-  suspend fun countWithPersona(id: Uuid): Int
+  suspend fun countUsingPersona(id: Uuid): Int
 
   @Query("SELECT COUNT(*) FROM $CHATS_TABLE WHERE presetId = :id")
-  suspend fun countWithPreset(id: Uuid): Int
+  suspend fun countUsingPreset(id: Uuid): Int
 
   @Query("SELECT COUNT(*) FROM $CHATS_TABLE WHERE connectionId = :id")
-  suspend fun countWithConnection(id: Uuid): Int
+  suspend fun countUsingConnection(id: Uuid): Int
 
   @Query("UPDATE $CHATS_TABLE SET personaId = :to, $UPDATED_AT_BUMPED_TO_NOW WHERE personaId = :from")
   suspend fun movePersona(from: Uuid, to: Uuid, now: Long)

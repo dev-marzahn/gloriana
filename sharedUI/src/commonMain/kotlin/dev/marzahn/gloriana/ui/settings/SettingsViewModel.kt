@@ -3,6 +3,7 @@ package dev.marzahn.gloriana.ui.settings
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dev.marzahn.gloriana.logic.connection.Connection
+import dev.marzahn.gloriana.logic.connection.ConnectionLookup
 import dev.marzahn.gloriana.logic.connection.ConnectionRepository
 import dev.marzahn.gloriana.logic.connection.SecretsState
 import dev.marzahn.gloriana.logic.connection.countHolding
@@ -138,6 +139,7 @@ private class Stored(val connections: List<Connection>, val default: Uuid?, val 
 
 class SettingsViewModel(
   private val repository: ConnectionRepository,
+  private val lookup: ConnectionLookup,
   private val vault: KeyVault,
   private val commands: ConnectionCommands,
   sessions: ConnectionSessions,
@@ -152,7 +154,7 @@ class SettingsViewModel(
 
   @OptIn(ExperimentalCoroutinesApi::class)
   private val stored: Flow<Result<Stored>> = attempts.flatMapLatest {
-    combine(moves.arranged, repository.defaultConnection(), sessions.storedWork.rowWork, ::Stored)
+    combine(moves.arranged, lookup.default(), sessions.storedWork.rowWork, ::Stored)
       .map { Result.success(it) }
       .catch { emit(Result.failure(it)) }
   }

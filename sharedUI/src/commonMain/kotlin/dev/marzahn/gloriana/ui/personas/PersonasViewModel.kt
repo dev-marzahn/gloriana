@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dev.marzahn.gloriana.logic.app.ShippedDefaultsAtStart
 import dev.marzahn.gloriana.logic.personas.Persona
+import dev.marzahn.gloriana.logic.personas.PersonaLookup
 import dev.marzahn.gloriana.logic.personas.PersonaRepository
 import dev.marzahn.gloriana.ui.lists.DefaultAndDelete
 import dev.marzahn.gloriana.ui.lists.Deleted
@@ -37,6 +38,7 @@ sealed interface PersonasListing {
 class PersonasViewModel(
   private val repository: PersonaRepository,
   private val commands: PersonaCommands,
+  private val lookup: PersonaLookup,
   private val shippedDefaults: ShippedDefaultsAtStart,
   sessions: PersonaSessions,
 ) : ViewModel() {
@@ -53,11 +55,11 @@ class PersonasViewModel(
   @OptIn(ExperimentalCoroutinesApi::class)
   val listing: StateFlow<PersonasListing> = attempt.flatMapLatest {
     flow {
-      shippedDefaults.missing.await()
+      shippedDefaults.written.await()
       emitAll(
         combine<List<Persona>, Uuid?, Map<Uuid, ItemWork>, PersonasListing>(
           moves.arranged,
-          repository.defaultPersona(),
+          lookup.default(),
           sessions.storedWork.rowWork,
         ) { personas, defaultId, work -> PersonasListing.Loaded(personas, defaultId, work) },
       )

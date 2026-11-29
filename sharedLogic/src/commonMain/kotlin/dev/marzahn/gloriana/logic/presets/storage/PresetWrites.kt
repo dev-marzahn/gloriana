@@ -3,17 +3,15 @@ package dev.marzahn.gloriana.logic.presets.storage
 import dev.marzahn.gloriana.logic.debug.Faults
 import dev.marzahn.gloriana.logic.presets.Preset
 import dev.marzahn.gloriana.logic.presets.PresetContent
-import dev.marzahn.gloriana.logic.presets.PresetDeleteResult
 import dev.marzahn.gloriana.logic.presets.PresetGroup
 import dev.marzahn.gloriana.logic.presets.PresetProblem
 import dev.marzahn.gloriana.logic.presets.PresetSaveResult
 import dev.marzahn.gloriana.logic.presets.PresetWritePoint
-import dev.marzahn.gloriana.logic.storage.ChatSetting
-import dev.marzahn.gloriana.logic.storage.ChatsMoved
-import dev.marzahn.gloriana.logic.storage.ChatsUsing
+import dev.marzahn.gloriana.logic.presets.file.PresetFileRead
+import dev.marzahn.gloriana.logic.presets.file.PresetJsonReader
+import dev.marzahn.gloriana.logic.settings.ShippedRows
 import dev.marzahn.gloriana.logic.storage.GlorianaDatabase
 import dev.marzahn.gloriana.logic.storage.IdFactory
-import dev.marzahn.gloriana.logic.storage.moveAll
 import dev.marzahn.gloriana.logic.storage.OrderColumn
 import dev.marzahn.gloriana.logic.storage.RowKey
 import dev.marzahn.gloriana.logic.storage.StoredJson
@@ -30,9 +28,8 @@ internal class PresetWrites(
   private val ids: IdFactory,
   private val clock: UpdatedAtClock,
   private val tombstones: Tombstones,
-  private val chats: ChatsUsing,
   private val faults: Faults,
-) {
+) : ShippedRows {
   val order =
     UserOrder(database, clock, faults, OrderColumn(dao::placedRows, dao::place, PresetWritePoint.MoveRowsWritten))
 
@@ -72,17 +69,18 @@ internal class PresetWrites(
     PresetSaveResult.Saved
   }
 
-  suspend fun delete(id: Uuid, chatsMoveTo: Uuid?): PresetDeleteResult = database.writeTransaction {
-    val previous = dao.rows(id) ?: return@writeTransaction PresetDeleteResult.Gone
-    if (chats.moveAll(ChatSetting.Preset, id, toDefault = chatsMoveTo) == ChatsMoved.NoDefaultToMoveTo) {
-      return@writeTransaction PresetDeleteResult.ChatsHaveNoDefault
-    }
-    remove(previous.children)
+  override suspend fun insertShipped(): Uuid {
+    val shipped = PresetJsonReader(ids).read(SHIPPED_PRESET_JSON)
+    check(shipped is PresetFileRead.Read) { "The shipped Preset reads as $shipped" }
+    return insert(SHIPPED_PRESET_NAME, shipped.content, shipped.source)
+  }
+
+  override suspend fun removeAfterChatsMoved(id: Uuid) {
+    remove(checkNotNull(dao.rows(id)) { "Preset $id was removed before its chats moved" }.children)
     faults.reached(PresetWritePoint.DeleteChildrenRemoved)
     dao.delete(id)
     faults.reached(PresetWritePoint.DeleteRowRemoved)
     tombstones.record(PresetsEntityType, RowKey.Row(id))
-    PresetDeleteResult.Deleted
   }
 
   private suspend fun problems(preset: Preset, previous: PresetRows): Set<PresetProblem> {

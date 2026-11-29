@@ -15,6 +15,7 @@ import dev.marzahn.gloriana.logic.connection.ApiFormat
 import dev.marzahn.gloriana.logic.connection.Connection
 import dev.marzahn.gloriana.logic.connection.ConnectionDraft
 import dev.marzahn.gloriana.logic.connection.ConnectionFields
+import dev.marzahn.gloriana.logic.connection.ConnectionLookup
 import dev.marzahn.gloriana.logic.connection.ConnectionRepository
 import dev.marzahn.gloriana.logic.connection.ConnectionSaveResult
 import dev.marzahn.gloriana.logic.connection.GlobalModelSettings
@@ -39,10 +40,12 @@ import dev.marzahn.gloriana.logic.keys.deviceKeysetFileIn
 import dev.marzahn.gloriana.logic.keys.passphraseKeysetFileIn
 import dev.marzahn.gloriana.logic.personas.Persona
 import dev.marzahn.gloriana.logic.personas.PersonaFields
+import dev.marzahn.gloriana.logic.personas.PersonaLookup
 import dev.marzahn.gloriana.logic.personas.PersonaRepository
 import dev.marzahn.gloriana.logic.personas.PersonaSaveResult
 import dev.marzahn.gloriana.logic.presets.PresetImport
 import dev.marzahn.gloriana.logic.presets.PresetImportResult
+import dev.marzahn.gloriana.logic.presets.PresetLookup
 import dev.marzahn.gloriana.logic.presets.PresetRepository
 import dev.marzahn.gloriana.logic.presets.PresetSummary
 import dev.marzahn.gloriana.logic.storage.ChatSetting
@@ -214,6 +217,8 @@ class LiveLibrary private constructor(
 
   private val presetRepository: PresetRepository get() = application.koin.get()
 
+  private val presetLookup: PresetLookup get() = application.koin.get()
+
   val personaRepository: PersonaRepository get() = application.koin.get()
 
   fun createdPersona(name: String, label: String = ""): Persona = runBlocking {
@@ -224,7 +229,7 @@ class LiveLibrary private constructor(
   fun personas(): List<Persona> = runBlocking { personaRepository.personas().first() }
 
   fun defaultPersona(): Persona = runBlocking {
-    val id = checkNotNull(personaRepository.defaultPersona().first())
+    val id = checkNotNull(koin.get<PersonaLookup>().default().first())
     personaRepository.personas().first().single { it.id == id }
   }
 
@@ -255,10 +260,10 @@ class LiveLibrary private constructor(
 
   fun connections(): List<Connection> = runBlocking { repository.connections().first() }
 
-  fun default(): Uuid? = runBlocking { repository.defaultConnection().first() }
+  fun default(): Uuid? = runBlocking { koin.get<ConnectionLookup>().default().first() }
 
   fun defaultPreset(): PresetSummary = runBlocking {
-    val default = checkNotNull(presetRepository.defaultPreset().first())
+    val default = checkNotNull(presetLookup.default().first())
     presetRepository.presets().first().single { it.id == default }
   }
 
@@ -269,7 +274,7 @@ class LiveLibrary private constructor(
   }
 
   fun addedPresetsChanges(): Flow<List<PresetSummary>> =
-    combine(presetRepository.presets(), presetRepository.defaultPreset()) { presets, shipped ->
+    combine(presetRepository.presets(), presetLookup.default()) { presets, shipped ->
       presets.filter { it.id != shipped }
     }
 
@@ -348,7 +353,7 @@ class LiveLibrary private constructor(
       single<LocalNetworkAccess> { OpenLocalNetwork }
     }
     return koinApplication { modules(logicModule, uiModule, platform) }
-      .also { started -> runBlocking { started.koin.get<ShippedDefaultsAtStart>().missing.await() } }
+      .also { started -> runBlocking { started.koin.get<ShippedDefaultsAtStart>().written.await() } }
   }
 
   fun refuseTheNextKeysetWrite(alongside: () -> Unit) {

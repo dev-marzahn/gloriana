@@ -5,6 +5,7 @@ import dev.marzahn.gloriana.logic.assets.isStorageFull
 import dev.marzahn.gloriana.logic.personas.storage.DefaultPersona
 import dev.marzahn.gloriana.logic.personas.storage.PersonaDao
 import dev.marzahn.gloriana.logic.personas.storage.PersonaWrites
+import dev.marzahn.gloriana.logic.settings.DefaultedDeleteResult
 import dev.marzahn.gloriana.logic.settings.MakeDefaultResult
 import dev.marzahn.gloriana.logic.storage.ChatSetting
 import dev.marzahn.gloriana.logic.storage.ChatsUsing
@@ -16,14 +17,14 @@ import kotlin.uuid.Uuid
 class PersonaRepository internal constructor(
   private val dao: PersonaDao,
   private val writes: PersonaWrites,
-  private val default: DefaultPersona,
+  persona: DefaultPersona,
   private val chats: ChatsUsing,
 ) {
+  private val default = persona.shipped
+
   fun personas(): Flow<List<Persona>> = dao.observeAll().map { rows -> rows.map { it.persona } }
 
   fun persona(id: Uuid): Flow<Persona?> = dao.observe(id).map { it?.persona }
-
-  fun defaultPersona(): Flow<Uuid?> = default.observe()
 
   suspend fun defaultName(): String? = default.name()
 
@@ -33,8 +34,8 @@ class PersonaRepository internal constructor(
 
   suspend fun update(id: Uuid, fields: PersonaFields): PersonaSaveResult = saving { writes.update(id, fields) }
 
-  suspend fun delete(id: Uuid): PersonaDeleteResult = failingAs(PersonaDeleteResult.Failed) {
-    default.unlessDefault(id, refused = PersonaDeleteResult.IsDefault) { writes.delete(id, chatsMoveTo = it) }
+  suspend fun delete(id: Uuid): DefaultedDeleteResult = failingAs(DefaultedDeleteResult.Failed) {
+    default.deleteUnlessDefault(id)
   }
 
   val order: Reordering get() = writes.order

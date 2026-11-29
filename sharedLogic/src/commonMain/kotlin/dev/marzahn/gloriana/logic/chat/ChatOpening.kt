@@ -4,7 +4,7 @@ import dev.marzahn.gloriana.logic.characters.Character
 import dev.marzahn.gloriana.logic.characters.CharacterLookup
 import dev.marzahn.gloriana.logic.connection.ConnectionLookup
 import dev.marzahn.gloriana.logic.personas.PersonaPrompts
-import dev.marzahn.gloriana.logic.presets.PresetRepository
+import dev.marzahn.gloriana.logic.presets.PresetLookup
 import dev.marzahn.gloriana.logic.prompt.MacroNames
 import dev.marzahn.gloriana.logic.prompt.withNamesFilled
 
@@ -17,7 +17,7 @@ internal sealed interface ChatOpening {
 internal class ChatOpenings(
   private val characters: CharacterLookup,
   private val personas: PersonaPrompts,
-  private val presets: PresetRepository,
+  private val presets: PresetLookup,
   private val connections: ConnectionLookup,
 ) {
   suspend fun opening(chat: NewChat): ChatOpening {

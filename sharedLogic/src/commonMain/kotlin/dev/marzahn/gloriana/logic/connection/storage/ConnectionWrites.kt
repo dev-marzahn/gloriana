@@ -102,11 +102,10 @@ internal class ConnectionWrites(
   }
 
   suspend fun delete(id: Uuid): RowDelete = database.writeTransaction {
-    if (dao.find(id) == null) {
+    if (!dao.exists(id)) {
       RowDelete.Gone
     } else {
-      chats.move(ChatSetting.Connection, id, to = default.currentOtherThan(id))
-      default.clearIf(id)
+      chats.move(ChatSetting.Connection, id, to = default.leaving(id))
       dao.delete(id)
       faults.reached(ConnectionWritePoint.DeleteRowRemoved)
       tombstones.record(ConnectionsEntityType, RowKey.Row(id))

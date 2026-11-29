@@ -2,6 +2,7 @@ package dev.marzahn.gloriana.ui.components
 
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import dev.marzahn.gloriana.logic.settings.DefaultedDeleteResult
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.not_made_default
 import dev.marzahn.gloriana.ui.resources.not_made_default_detail
@@ -9,6 +10,12 @@ import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 
 enum class NotDeleted { Failed, IsDefault }
+
+fun DefaultedDeleteResult.notDeleted(): NotDeleted? = when (this) {
+  DefaultedDeleteResult.Deleted, DefaultedDeleteResult.Gone -> null
+  DefaultedDeleteResult.IsDefault -> NotDeleted.IsDefault
+  DefaultedDeleteResult.ChatsHaveNoDefault, DefaultedDeleteResult.Failed -> NotDeleted.Failed
+}
 
 class RefusedAsDefaultCopy(val headline: StringResource, val detail: StringResource)
 

@@ -36,7 +36,8 @@ class ConnectionLibrary(
   internal val vault: TinkKeyVault =
     vaults.start(faults = keyFaults, stored = ConnectionsNeedingDataKeys(database.connectionDao()))
   private val chats = ChatReferences(database.chatReferenceDao(), updatedAt)
-  private val default = DefaultConnection(database, settings, database.connectionDao())
+  internal val default = DefaultConnection(database, settings, database.connectionDao())
+  val lookup = ConnectionLookup(database.connectionDao(), default)
   val repository = ConnectionRepository(
     dao = database.connectionDao(),
     writes = ConnectionWrites(
@@ -61,7 +62,7 @@ class ConnectionLibrary(
 
   suspend fun list(): List<Connection> = repository.connections().first()
 
-  suspend fun default(): Uuid? = repository.defaultConnection().first()
+  suspend fun default(): Uuid? = lookup.default().first()
 
   fun dataKeyFileHolds(id: Uuid): Boolean =
     dataKeyFile().let { Files.exists(it) && id.toString() in Files.readString(it) }

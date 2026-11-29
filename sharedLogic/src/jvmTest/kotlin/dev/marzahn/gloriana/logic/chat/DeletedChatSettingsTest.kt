@@ -3,11 +3,12 @@ package dev.marzahn.gloriana.logic.chat
 import dev.marzahn.gloriana.logic.connection.ConnectionDeleteResult
 import dev.marzahn.gloriana.logic.connection.ConnectionWritePoint
 import dev.marzahn.gloriana.logic.connection.draft
-import dev.marzahn.gloriana.logic.personas.PersonaDeleteResult
 import dev.marzahn.gloriana.logic.personas.PersonaWritePoint
+import dev.marzahn.gloriana.logic.personas.storage.DefaultPersonaSetting
 import dev.marzahn.gloriana.logic.personas.wren
-import dev.marzahn.gloriana.logic.presets.PresetDeleteResult
 import dev.marzahn.gloriana.logic.presets.PresetWritePoint
+import dev.marzahn.gloriana.logic.presets.storage.DefaultPresetSetting
+import dev.marzahn.gloriana.logic.settings.DefaultedDeleteResult
 import dev.marzahn.gloriana.logic.settings.MakeDefaultResult
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.io.TempDir
@@ -43,9 +44,27 @@ class DeletedChatSettingsTest {
       val wren = library.personas.created(wren())
       val chat = library.started(newChat.copy(personaId = wren.id))
 
-      assertEquals(PersonaDeleteResult.Deleted, library.personas.repository.delete(wren.id))
+      assertEquals(DefaultedDeleteResult.Deleted, library.personas.repository.delete(wren.id))
 
       assertEquals(newChat.personaId, library.stored(chat.id).personaId)
+    }
+  }
+
+  @Test
+  fun deletingAPersonaAlreadyGoneIsGoneAndLeavesTheChatsNamingItUntouched() = runTest {
+    ChatLibrary(directory).use { library ->
+      val newChat = library.newChat(library.character())
+      val wren = library.personas.created(wren())
+      val chat = library.started(newChat.copy(personaId = wren.id))
+      library.database.personaDao().delete(wren.id)
+      val before = library.stored(chat.id)
+
+      assertEquals(DefaultedDeleteResult.Gone, library.personas.repository.delete(wren.id))
+      assertEquals(before, library.stored(chat.id))
+
+      library.personas.settings.write(DefaultPersonaSetting, null)
+      assertEquals(DefaultedDeleteResult.Gone, library.personas.repository.delete(wren.id))
+      assertEquals(before, library.stored(chat.id))
     }
   }
 
@@ -57,7 +76,7 @@ class DeletedChatSettingsTest {
       val chat = library.started(newChat.copy(personaId = wren.id))
       library.faults.failing = PersonaWritePoint.DeleteRowRemoved
 
-      assertEquals(PersonaDeleteResult.Failed, library.personas.repository.delete(wren.id))
+      assertEquals(DefaultedDeleteResult.Failed, library.personas.repository.delete(wren.id))
 
       assertEquals(wren.id, library.stored(chat.id).personaId)
     }
@@ -70,9 +89,11 @@ class DeletedChatSettingsTest {
       val wren = library.personas.created(wren())
       val chat = library.started(newChat.copy(personaId = wren.id))
 
-      val deleted = library.personas.writes.delete(wren.id, chatsMoveTo = null)
+      library.personas.settings.write(DefaultPersonaSetting, null)
 
-      assertEquals(PersonaDeleteResult.ChatsHaveNoDefault, deleted)
+      val deleted = library.personas.repository.delete(wren.id)
+
+      assertEquals(DefaultedDeleteResult.ChatsHaveNoDefault, deleted)
       assertEquals(wren, library.personas.stored(wren.id))
       assertEquals(wren.id, library.stored(chat.id).personaId)
     }
@@ -85,10 +106,12 @@ class DeletedChatSettingsTest {
       val minimal = library.presets.imported("minimal.json").id
       val chat = library.started(newChat.copy(presetId = minimal))
 
-      val deleted = library.presets.writes.delete(minimal, chatsMoveTo = null)
+      library.presets.settings.write(DefaultPresetSetting, null)
 
-      assertEquals(PresetDeleteResult.ChatsHaveNoDefault, deleted)
-      assertTrue(library.presets.repository.exists(minimal))
+      val deleted = library.presets.repository.delete(minimal)
+
+      assertEquals(DefaultedDeleteResult.ChatsHaveNoDefault, deleted)
+      assertTrue(library.presets.lookup.exists(minimal))
       assertEquals(minimal, library.stored(chat.id).presetId)
     }
   }
@@ -100,7 +123,7 @@ class DeletedChatSettingsTest {
       val minimal = library.presets.imported("minimal.json").id
       val chat = library.started(newChat.copy(presetId = minimal))
 
-      assertEquals(PresetDeleteResult.Deleted, library.presets.repository.delete(minimal))
+      assertEquals(DefaultedDeleteResult.Deleted, library.presets.repository.delete(minimal))
 
       assertEquals(newChat.presetId, library.stored(chat.id).presetId)
     }
@@ -114,7 +137,7 @@ class DeletedChatSettingsTest {
       val chat = library.started(newChat.copy(presetId = minimal))
       library.faults.failing = PresetWritePoint.DeleteRowRemoved
 
-      assertEquals(PresetDeleteResult.Failed, library.presets.repository.delete(minimal))
+      assertEquals(DefaultedDeleteResult.Failed, library.presets.repository.delete(minimal))
 
       assertEquals(minimal, library.stored(chat.id).presetId)
     }

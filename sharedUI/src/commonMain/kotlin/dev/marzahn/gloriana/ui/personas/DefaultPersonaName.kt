@@ -2,6 +2,7 @@ package dev.marzahn.gloriana.ui.personas
 
 import dev.marzahn.gloriana.logic.app.ApplicationScope
 import dev.marzahn.gloriana.logic.app.failingAs
+import dev.marzahn.gloriana.logic.personas.PersonaLookup
 import dev.marzahn.gloriana.logic.personas.PersonaRepository
 import dev.marzahn.gloriana.logic.personas.PersonaSaveResult
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -14,9 +15,13 @@ import kotlinx.coroutines.flow.map
 
 enum class NameProblem { Empty, StorageFull, NotSaved }
 
-class DefaultPersonaName(private val personas: PersonaRepository, private val scope: ApplicationScope) {
+class DefaultPersonaName(
+  private val personas: PersonaRepository,
+  private val lookup: PersonaLookup,
+  private val scope: ApplicationScope,
+) {
   @OptIn(ExperimentalCoroutinesApi::class)
-  val current: Flow<String?> = personas.defaultPersona()
+  val current: Flow<String?> = lookup.default()
     .flatMapLatest { id -> id?.let(personas::persona) ?: flowOf(null) }
     .map { it?.fields?.name }
 
@@ -27,7 +32,7 @@ class DefaultPersonaName(private val personas: PersonaRepository, private val sc
   }
 
   private suspend fun write(name: String): NameProblem? {
-    val persona = personas.defaultPersona().first()?.let { personas.persona(it).first() }
+    val persona = lookup.default().first()?.let { personas.persona(it).first() }
     return when {
       persona == null -> NameProblem.NotSaved
       persona.fields.name == name -> null
