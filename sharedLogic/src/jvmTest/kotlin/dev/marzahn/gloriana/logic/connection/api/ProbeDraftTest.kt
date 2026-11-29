@@ -11,7 +11,6 @@ import dev.marzahn.gloriana.logic.connection.entered
 import dev.marzahn.gloriana.logic.keys.KeysBlocked
 import dev.marzahn.gloriana.logic.keys.OpenResult
 import dev.marzahn.gloriana.stubhost.PLAIN_REPLY
-import dev.marzahn.gloriana.stubhost.stubModelIds
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.io.TempDir
@@ -76,7 +75,7 @@ class ProbeDraftTest {
     ) { it.copy(name = "Renamed", model = "model-typed") }
 
     assertEquals(ProbeResult.Done(PLAIN_REPLY), harness.probe().test(draft, stored))
-    assertEquals(ProbeResult.Done(stubModelIds), harness.probe().models(draft, stored))
+    assertEquals(harness.listedModels(ApiFormat.AnthropicMessages), harness.probe().models(draft, stored))
 
     val requests = harness.stub.recordedRequests()
     assertEquals(2, requests.size)

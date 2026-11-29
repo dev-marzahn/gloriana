@@ -34,12 +34,11 @@ import dev.marzahn.gloriana.ui.navigation.GuardUnsavedChanges
 import dev.marzahn.gloriana.ui.navigation.LocalShellNavigator
 import dev.marzahn.gloriana.ui.navigation.UnsavedPage
 import dev.marzahn.gloriana.ui.resources.Res
-import dev.marzahn.gloriana.ui.resources.all_formats
 import dev.marzahn.gloriana.ui.resources.back_to_settings
 import dev.marzahn.gloriana.ui.resources.discard_model_settings
+import dev.marzahn.gloriana.ui.resources.discard_title
 import dev.marzahn.gloriana.ui.resources.formats_two
 import dev.marzahn.gloriana.ui.resources.ic_tune_20
-import dev.marzahn.gloriana.ui.resources.joined_by_dot
 import dev.marzahn.gloriana.ui.resources.model_settings
 import dev.marzahn.gloriana.ui.resources.model_settings_error
 import dev.marzahn.gloriana.ui.resources.model_settings_error_detail
@@ -49,7 +48,7 @@ import dev.marzahn.gloriana.ui.resources.model_settings_not_saved
 import dev.marzahn.gloriana.ui.resources.model_settings_not_saved_storage
 import dev.marzahn.gloriana.ui.resources.not_saved_detail
 import dev.marzahn.gloriana.ui.resources.not_saved_storage_detail
-import dev.marzahn.gloriana.ui.resources.range_groups_two
+import dev.marzahn.gloriana.ui.resources.sampler_sent_with
 import dev.marzahn.gloriana.ui.resources.section_samplers
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import org.jetbrains.compose.resources.stringResource
@@ -64,6 +63,7 @@ fun ModelSettingsScreen(modifier: Modifier = Modifier) {
   LaunchedEffect(viewModel) { viewModel.focusRequests.collect { focus.getValue(it).requestFocus() } }
   val unsaved = (state as? ModelSettingsState.Shown)?.takeIf { it.unsaved.hasChanges }?.let {
     UnsavedPage(
+      stringResource(Res.string.discard_title),
       stringResource(Res.string.discard_model_settings),
       stringResource(Res.string.model_settings),
       viewModel::discard,
@@ -115,15 +115,18 @@ private fun ShownSettings(
     Panel(
       Res.drawable.ic_tune_20,
       stringResource(Res.string.section_samplers),
-      Sampler.entries.map { sampler ->
+      Sampler.entries.mapNotNull { sampler ->
+        val widest = sampler.widestRange() ?: return@mapNotNull null
         {
           SamplerRow(
             sampler = sampler,
+            range = widest,
             text = state.unsaved.draft[sampler],
-            hint = formatsHint(sampler),
+            hint = stringResource(sampler.about(SeedFallback.Random)),
             errorText = state.errors[sampler]?.text(),
             onChange = { actions.onEdit(sampler, it) },
-            fieldModifier = Modifier.focusRequester(focus.getValue(sampler)),
+            controlModifier = Modifier.focusRequester(focus.getValue(sampler)),
+            note = sentWithNote(sampler),
           )
         }
       },
@@ -138,18 +141,11 @@ private val ModelSettingsNotSaved = NotSavedCopy(
 )
 
 @Composable
-private fun formatsHint(sampler: Sampler): String {
-  val groups = sampler.rangesByFormat()
-  val single = groups.singleOrNull()
-  if (single != null && single.formats.size == ApiFormat.entries.size) {
-    return stringResource(Res.string.joined_by_dot, stringResource(Res.string.all_formats), rangeText(single.range))
-  }
-  val parts = groups.map { group ->
-    stringResource(
-      Res.string.joined_by_dot,
-      joinedInPairs(group.formats.map { stringResource(it.label) }, Res.string.formats_two),
-      rangeText(group.range),
-    )
-  }
-  return joinedInPairs(parts, Res.string.range_groups_two)
+private fun sentWithNote(sampler: Sampler): String? {
+  val formats = ApiFormat.entries.filter { sampler in it.samplerRanges }
+  if (formats.size == ApiFormat.entries.size) return null
+  return stringResource(
+    Res.string.sampler_sent_with,
+    joinedInPairs(formats.map { stringResource(it.label) }, Res.string.formats_two),
+  )
 }

@@ -9,9 +9,11 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.FlowRowScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
@@ -21,6 +23,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.dp
 import dev.marzahn.gloriana.ui.resources.Res
@@ -41,6 +44,8 @@ import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 
+const val DETAIL_HEADER_TAG = "detail-header"
+
 private val HeaderTile = 56.dp
 private val HeaderIcon = 28.dp
 private val SkeletonName = 180.dp
@@ -51,10 +56,17 @@ private val SkeletonPanel = 220.dp
 
 enum class BackButtonShown { BelowTheWorkbench, OnEveryWidth }
 
+sealed interface PageExit {
+  data object None : PageExit
+
+  class To(val label: String, val onExit: () -> Unit) : PageExit
+}
+
 class PageBack(
   val label: String,
   val onBack: () -> Unit,
   val shown: BackButtonShown = BackButtonShown.BelowTheWorkbench,
+  val exit: PageExit = PageExit.None,
 )
 
 sealed interface PageName {
@@ -72,11 +84,23 @@ fun DetailPage(back: PageBack, modifier: Modifier = Modifier, content: @Composab
   val spacing = GlorianaTheme.spacing
   val onWorkbench = GlorianaTheme.widthClass.navigation == Navigation.Workbench
   Column(
-    modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(if (onWorkbench) spacing.s20 else spacing.s16),
+    modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState()).padding(GlorianaTheme.gutter),
     verticalArrangement = Arrangement.spacedBy(spacing.s16),
   ) {
-    if (!onWorkbench || back.shown == BackButtonShown.OnEveryWidth) BackButton(back.label, back.onBack)
+    BackRow(back, showsBack = !onWorkbench || back.shown == BackButtonShown.OnEveryWidth)
     content()
+  }
+}
+
+@Composable
+private fun BackRow(back: PageBack, showsBack: Boolean) {
+  when (val exit = back.exit) {
+    PageExit.None -> if (showsBack) BackButton(back.label, back.onBack)
+    is PageExit.To -> Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+      if (showsBack) BackButton(back.label, back.onBack)
+      Spacer(Modifier.weight(1f))
+      GlorianaButton(exit.label, exit.onExit, kind = ButtonKind.Ghost)
+    }
   }
 }
 
@@ -88,16 +112,35 @@ fun DetailHeader(
   modifier: Modifier = Modifier,
   actions: @Composable RowScope.() -> Unit = {},
 ) {
+  DetailHeader(
+    tile = {
+      Box(
+        Modifier.size(HeaderTile).background(GlorianaTheme.colors.surface2, GlorianaTheme.shapes.panel),
+        contentAlignment = Alignment.Center,
+      ) {
+        Icon(painterResource(icon), null, Modifier.size(HeaderIcon), tint = GlorianaTheme.colors.textMuted)
+      }
+    },
+    name = name,
+    meta = meta,
+    modifier = modifier,
+    actions = actions,
+  )
+}
+
+@Composable
+fun DetailHeader(
+  tile: @Composable () -> Unit,
+  name: PageName,
+  meta: @Composable FlowRowScope.() -> Unit,
+  modifier: Modifier = Modifier,
+  actions: @Composable RowScope.() -> Unit = {},
+) {
   val colors = GlorianaTheme.colors
   val type = GlorianaTheme.type.material
   val spacing = GlorianaTheme.spacing
-  Row(modifier, horizontalArrangement = Arrangement.spacedBy(spacing.s14)) {
-    Box(
-      Modifier.size(HeaderTile).background(colors.surface2, GlorianaTheme.shapes.panel),
-      contentAlignment = Alignment.Center,
-    ) {
-      Icon(painterResource(icon), null, Modifier.size(HeaderIcon), tint = colors.textMuted)
-    }
+  Row(modifier.testTag(DETAIL_HEADER_TAG), horizontalArrangement = Arrangement.spacedBy(spacing.s14)) {
+    tile()
     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(spacing.s6)) {
       when (name) {
         is PageName.Named -> Text(name.name, style = type.headlineLarge, color = colors.text)

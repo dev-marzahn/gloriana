@@ -9,6 +9,8 @@ import dev.marzahn.gloriana.logic.connection.HeaderDraft
 import dev.marzahn.gloriana.logic.connection.KeyInput
 import dev.marzahn.gloriana.logic.connection.draft
 import dev.marzahn.gloriana.logic.keys.KeyVault
+import dev.marzahn.gloriana.stubhost.stubModelIds
+import dev.marzahn.gloriana.stubhost.stubModelNames
 import java.nio.file.Path
 
 internal class ProbeHarness(directory: Path) : AutoCloseable {
@@ -18,6 +20,12 @@ internal class ProbeHarness(directory: Path) : AutoCloseable {
 
   fun probe(vault: KeyVault = library.vault): ConnectionProbe =
     VaultConnectionProbe(vault, settings, stub.replies, stub.calls)
+
+  fun listedModels(format: ApiFormat): ProbeResult<List<HostModel>> = ProbeResult.Done(
+    stubModelIds.zip(stubModelNames(anthropicListing = format == ApiFormat.AnthropicMessages)) { id, name ->
+      HostModel(id, name, contextSize = null)
+    },
+  )
 
   fun draftFor(
     format: ApiFormat,

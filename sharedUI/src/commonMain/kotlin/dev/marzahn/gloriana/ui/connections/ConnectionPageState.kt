@@ -2,10 +2,11 @@ package dev.marzahn.gloriana.ui.connections
 
 import dev.marzahn.gloriana.logic.connection.Connection
 import dev.marzahn.gloriana.logic.connection.HeldSecrets
-import dev.marzahn.gloriana.logic.connection.Samplers
 import dev.marzahn.gloriana.logic.connection.SecretsState
+import dev.marzahn.gloriana.logic.connection.api.HostModel
 import dev.marzahn.gloriana.logic.connection.api.ModelApiError
 import dev.marzahn.gloriana.logic.keys.KeysBlocked
+import dev.marzahn.gloriana.ui.lists.ItemWork
 import dev.marzahn.gloriana.ui.state.SaveFailure
 import dev.marzahn.gloriana.ui.state.UnsavedCopy
 import kotlin.time.Duration
@@ -28,6 +29,8 @@ sealed interface HostProblem {
   data class HostError(val status: Int?, override val body: String) : WithBody
 
   data object PlainHttpToPublicHost : HostProblem
+
+  data object LocalNetworkDenied : HostProblem
 
   data object BadAddress : HostProblem
 
@@ -52,10 +55,6 @@ sealed interface PageNote {
   data class KeysBlockedSave(val problem: KeysProblem) : PageNote
 
   data class NotSaved(val failure: SaveFailure) : PageNote
-
-  data object NotDeleted : PageNote
-
-  data object NotMadeDefault : PageNote
 }
 
 sealed interface Refusal {
@@ -79,6 +78,7 @@ fun ModelApiError.refusal(probed: Probed): Refusal {
     is ModelApiError.RateLimited -> host(HostProblem.RateLimited(body))
     is ModelApiError.HostError -> host(HostProblem.HostError(status, body))
     ModelApiError.PlainHttpToPublicHost -> host(HostProblem.PlainHttpToPublicHost)
+    ModelApiError.LocalNetworkDenied -> host(HostProblem.LocalNetworkDenied)
     ModelApiError.BadAddress -> host(HostProblem.BadAddress)
     ModelApiError.BadHeader -> host(HostProblem.BadHeader)
     ModelApiError.StreamNotBoolean -> host(HostProblem.StreamNotBoolean)
@@ -103,7 +103,7 @@ sealed interface TestOutcome {
 sealed interface ModelList {
   data object Asking : ModelList
 
-  data class Listed(val models: List<String>) : ModelList
+  data class Listed(val models: List<HostModel>) : ModelList
 
   data class Failed(val refusal: Refusal.Shown) : ModelList
 }
@@ -115,19 +115,11 @@ sealed interface ModelListNote {
 }
 
 sealed interface PageActivity {
-  val locksForm: Boolean get() = this == OpeningSaved || this == Deleting
-
   data object Idle : PageActivity
 
   data object OpeningSaved : PageActivity
 
   data object Testing : PageActivity
-
-  data object MakingDefault : PageActivity
-
-  data object ConfirmingDelete : PageActivity
-
-  data object Deleting : PageActivity
 
   data class PickingModel(val list: ModelList) : PageActivity
 
@@ -163,17 +155,18 @@ sealed interface ConnectionPageState {
     val unsaved: UnsavedCopy<ConnectionForm>,
     val errors: FormErrors,
     val secrets: SecretsState,
-    val globalSamplers: Samplers,
     val activity: PageActivity,
+    val work: ItemWork,
     val test: TestOutcome?,
     val note: PageNote?,
     val modelListNote: ModelListNote?,
     val isIdle: Boolean,
+    val canEdit: Boolean,
   ) : ConnectionPageState {
     val form: ConnectionForm get() = unsaved.draft
 
     val canSave: Boolean get() = isIdle && (saved == null || unsaved.hasChanges)
 
-    val canEdit: Boolean get() = !activity.locksForm
+    val showsOutcome: Boolean get() = test != null || note != null || work.notDeleted != null || work.notMadeDefault
   }
 }

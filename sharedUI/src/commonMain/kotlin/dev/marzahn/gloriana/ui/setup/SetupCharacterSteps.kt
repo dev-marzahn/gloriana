@@ -1,0 +1,233 @@
+package dev.marzahn.gloriana.ui.setup
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.DpSize
+import androidx.compose.ui.unit.dp
+import dev.marzahn.gloriana.ui.characters.CharacterPicture
+import dev.marzahn.gloriana.ui.characters.RunningFile
+import dev.marzahn.gloriana.ui.characters.RunningStatus
+import dev.marzahn.gloriana.ui.characters.metaLine
+import dev.marzahn.gloriana.ui.chats.StartChatButton
+import dev.marzahn.gloriana.ui.components.ButtonKind
+import dev.marzahn.gloriana.ui.components.GlorianaButton
+import dev.marzahn.gloriana.ui.components.GlorianaRadioButton
+import dev.marzahn.gloriana.ui.components.InfoCard
+import dev.marzahn.gloriana.ui.components.ListRow
+import dev.marzahn.gloriana.ui.components.PanelFrame
+import dev.marzahn.gloriana.ui.components.RowLine
+import dev.marzahn.gloriana.ui.files.FilePicker
+import dev.marzahn.gloriana.ui.library.ImportNoteCard
+import dev.marzahn.gloriana.ui.resources.Res
+import dev.marzahn.gloriana.ui.resources.create_import
+import dev.marzahn.gloriana.ui.resources.ic_add_comment_20
+import dev.marzahn.gloriana.ui.resources.ic_arrow_back
+import dev.marzahn.gloriana.ui.resources.ic_draft
+import dev.marzahn.gloriana.ui.resources.ic_file_open
+import dev.marzahn.gloriana.ui.resources.ic_info_20
+import dev.marzahn.gloriana.ui.resources.import_importing
+import dev.marzahn.gloriana.ui.resources.import_needs_answer
+import dev.marzahn.gloriana.ui.resources.import_waiting
+import dev.marzahn.gloriana.ui.resources.setup_back_to_characters
+import dev.marzahn.gloriana.ui.resources.setup_bring_character
+import dev.marzahn.gloriana.ui.resources.setup_character_done_one
+import dev.marzahn.gloriana.ui.resources.setup_character_more
+import dev.marzahn.gloriana.ui.resources.setup_character_text
+import dev.marzahn.gloriana.ui.resources.setup_characters_done
+import dev.marzahn.gloriana.ui.resources.setup_chat_as
+import dev.marzahn.gloriana.ui.resources.setup_chat_as_no_connection
+import dev.marzahn.gloriana.ui.resources.setup_chat_importing
+import dev.marzahn.gloriana.ui.resources.setup_chat_no_character
+import dev.marzahn.gloriana.ui.resources.setup_chat_no_connection
+import dev.marzahn.gloriana.ui.resources.setup_chat_one
+import dev.marzahn.gloriana.ui.resources.setup_chat_several
+import dev.marzahn.gloriana.ui.resources.setup_start_chat
+import dev.marzahn.gloriana.ui.resources.start_chat
+import dev.marzahn.gloriana.ui.theme.GlorianaTheme
+import org.jetbrains.compose.resources.painterResource
+import org.jetbrains.compose.resources.pluralStringResource
+import org.jetbrains.compose.resources.stringResource
+import kotlin.uuid.Uuid
+
+private val RowTileSize = DpSize(36.dp, 48.dp)
+private val SingleTileSize = DpSize(48.dp, 64.dp)
+private val DraftIconSize = 20.dp
+
+class CharacterStepActions(val picker: FilePicker, val onDismissNote: () -> Unit)
+
+@Composable
+internal fun CharacterStep(
+  state: SetupState.Shown,
+  onIntent: (SetupIntent) -> Unit,
+  importing: CharacterStepActions,
+  actions: SetupFrameActions,
+) {
+  val library = state.library
+  val characters = library.characters
+  val running = state.imports.running
+  val primary = if (characters.isEmpty()) {
+    SetupPrimary.Button(Res.string.create_import, Res.drawable.ic_file_open, running.isEmpty(), importing.picker::pick)
+  } else {
+    nextButton({ onIntent(SetupIntent.Next) })
+  }
+  SetupFrame(SetupStep.Character, actions, primary) {
+    SetupHeading(stringResource(Res.string.setup_bring_character), stringResource(Res.string.setup_character_text))
+    state.imports.note?.let { ImportNoteCard(it, importing.picker::pick, importing.onDismissNote) }
+    if (running.isNotEmpty()) RunningPanel(running)
+    if (characters.isNotEmpty()) {
+      DoneLine(
+        characters.singleOrNull()?.let { stringResource(Res.string.setup_character_done_one, it.name) }
+          ?: pluralStringResource(Res.plurals.setup_characters_done, characters.size, characters.size),
+      )
+      PanelFrame { characters.forEach { CharacterRow(it) } }
+      MutedLine(stringResource(Res.string.setup_character_more))
+    }
+  }
+}
+
+@Composable
+internal fun FirstChatStep(
+  state: SetupState.Shown,
+  onIntent: (SetupIntent) -> Unit,
+  onChatOpen: () -> Unit,
+  actions: SetupFrameActions,
+) {
+  val library = state.library
+  val picked = state.pickedCharacter
+  val running = state.imports.running
+  val primary = when {
+    picked != null -> SetupPrimary.StartChat(picked.id, onChatOpen)
+    running.isNotEmpty() -> SetupPrimary.Button(Res.string.start_chat, Res.drawable.ic_add_comment_20, false) {}
+    else -> SetupPrimary.Button(Res.string.setup_back_to_characters, Res.drawable.ic_arrow_back) {
+      onIntent(SetupIntent.BackToCharacters)
+    }
+  }
+  SetupFrame(SetupStep.FirstChat, actions, primary) {
+    SetupHeading(stringResource(Res.string.setup_start_chat), firstChatLine(library, running))
+    val connection = library.connection
+    if (picked != null && connection == null) {
+      InfoCard(Res.drawable.ic_info_20) { MutedLine(stringResource(Res.string.setup_chat_no_connection)) }
+    }
+    FirstChatCharacters(library.characters, running, picked) { onIntent(SetupIntent.Pick(it)) }
+    if (picked != null) ChatAsLine(library.personaName.orEmpty(), connection)
+  }
+}
+
+@Composable
+private fun firstChatLine(library: SetupLibrary, running: List<RunningFile>): String {
+  val characters = library.characters
+  return when {
+    characters.size == 1 -> stringResource(Res.string.setup_chat_one, characters.single().name)
+    characters.size > 1 -> stringResource(Res.string.setup_chat_several)
+    running.isNotEmpty() -> stringResource(Res.string.setup_chat_importing)
+    else -> stringResource(Res.string.setup_chat_no_character)
+  }
+}
+
+@Composable
+private fun FirstChatCharacters(
+  characters: List<SetupCharacter>,
+  running: List<RunningFile>,
+  picked: SetupCharacter?,
+  onPick: (Uuid) -> Unit,
+) {
+  when {
+    characters.size == 1 -> PanelFrame { CharacterRow(characters.single(), SingleTileSize) }
+    characters.size > 1 -> PanelFrame {
+      characters.forEach { character -> PickRow(character, character.id == picked?.id) { onPick(character.id) } }
+    }
+    running.isNotEmpty() -> RunningPanel(running)
+  }
+}
+
+@Composable
+private fun ChatAsLine(persona: String, connection: SetupConnection?) {
+  MutedLine(
+    connection?.let { stringResource(Res.string.setup_chat_as, persona, it.name) }
+      ?: stringResource(Res.string.setup_chat_as_no_connection, persona),
+  )
+}
+
+@Composable
+private fun RunningPanel(running: List<RunningFile>) {
+  PanelFrame { running.forEach { RunningRow(it) } }
+}
+
+@Composable
+private fun RunningRow(file: RunningFile) {
+  val colors = GlorianaTheme.colors
+  val spacing = GlorianaTheme.spacing
+  val type = GlorianaTheme.type.material
+  val line = when (file.status) {
+    RunningStatus.Importing -> Res.string.import_importing
+    RunningStatus.Waiting -> Res.string.import_waiting
+    RunningStatus.NeedsAnswer -> Res.string.import_needs_answer
+  }
+  Row(
+    Modifier.fillMaxWidth().padding(horizontal = spacing.s8, vertical = spacing.s10),
+    verticalAlignment = Alignment.CenterVertically,
+    horizontalArrangement = Arrangement.spacedBy(spacing.s12),
+  ) {
+    Box(
+      Modifier.size(RowTileSize).background(colors.surface2, GlorianaTheme.shapes.control),
+      contentAlignment = Alignment.Center,
+    ) {
+      Icon(painterResource(Res.drawable.ic_draft), null, Modifier.size(DraftIconSize), tint = colors.textSubtle)
+    }
+    Column(Modifier.weight(1f)) {
+      Text(file.name, style = type.titleSmall, color = colors.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+      Text(stringResource(line), style = type.bodySmall, color = colors.textSubtle)
+    }
+  }
+}
+
+@Composable
+private fun CharacterRow(character: SetupCharacter, tile: DpSize = RowTileSize) {
+  ListRow(
+    name = character.name,
+    line = metaLine(character.creator, character.version)?.let(RowLine::Plain),
+    onClick = null,
+    avatar = { CharacterTile(character, tile) },
+  )
+}
+
+@Composable
+private fun PickRow(character: SetupCharacter, selected: Boolean, onPick: () -> Unit) {
+  ListRow(
+    name = character.name,
+    line = metaLine(character.creator, character.version)?.let(RowLine::Plain),
+    onClick = onPick,
+    avatar = {
+      Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(GlorianaTheme.spacing.s12),
+      ) {
+        GlorianaRadioButton(selected, onClick = null)
+        CharacterTile(character, RowTileSize)
+      }
+    },
+  )
+}
+
+@Composable
+private fun CharacterTile(character: SetupCharacter, size: DpSize) {
+  CharacterPicture(
+    character.id,
+    character.name,
+    character.avatarPath,
+    Modifier.size(size).clip(GlorianaTheme.shapes.control),
+  )
+}

@@ -4,6 +4,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -36,8 +37,16 @@ class ShellNavigator(
 
   val canLeaveToHome: Boolean get() = atRoot && current != Destination.Home
 
+  var reselections by mutableIntStateOf(0)
+    private set
+
   fun select(destination: Destination) {
-    if (destination == current) returnToRoot(current) else current = destination
+    if (destination == current) {
+      reselections++
+      returnToRoot(current)
+    } else {
+      current = destination
+    }
   }
 
   fun showLibraryKind(kind: LibraryKind, then: () -> Unit = {}) {
@@ -65,7 +74,7 @@ class ShellNavigator(
     leaving(destination, dropping = listOf(stack.last())) { stack.removeAt(stack.lastIndex) }
   }
 
-  fun leaving(destination: Destination, dropping: List<NavKey> = stack(destination).drop(1), leave: () -> Unit) {
+  fun leaving(destination: Destination, dropping: List<NavKey> = pushedPages(destination), leave: () -> Unit) {
     unsaved.askAbout(dropping) { leaveAndForget(leave) }
   }
 
@@ -96,6 +105,14 @@ class ShellNavigator(
 }
 
 fun ShellNavigator.isAtRoot(destination: Destination): Boolean = stack(destination).size == 1
+
+fun ShellNavigator.pushedPages(destination: Destination): List<NavKey> = stack(destination).drop(1)
+
+fun ShellNavigator.detailPage(destination: Destination): NavKey? = pushedPages(destination).lastOrNull()
+
+fun ShellNavigator.closePushedPagesWithoutAsking(destination: Destination) {
+  pushedPages(destination).firstOrNull()?.let { closeWithoutAsking(destination, it) }
+}
 
 fun ShellNavigator.replaceTop(destination: Destination, key: NavKey) =
   returnToRoot(destination) { push(key, destination) }

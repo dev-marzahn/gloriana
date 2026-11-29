@@ -6,7 +6,6 @@ import dev.marzahn.gloriana.logic.connection.HeaderDraft
 import dev.marzahn.gloriana.logic.connection.KeyInput
 import dev.marzahn.gloriana.logic.connection.MASK
 import dev.marzahn.gloriana.logic.connection.entered
-import dev.marzahn.gloriana.stubhost.stubModelIds
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.jsonPrimitive
@@ -20,8 +19,10 @@ import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNull
 
-private val stubModels = ProbeResult.Done(stubModelIds)
-private val noneListed = ProbeResult.Done(emptyList<String>())
+private val noneListed = ProbeResult.Done(emptyList<HostModel>())
+
+private fun listed(body: String) =
+  assertIs<ProbeResult.Done<List<HostModel>>>(modelListOf(body, Scrubber(emptySet()))).value
 
 class ModelListTest {
   @TempDir
@@ -42,7 +43,8 @@ class ModelListTest {
   @Test
   fun eachFormatGetsTheHostsListWithItsKeyAndCustomHeaders() {
     ApiFormat.entries.forEach { format ->
-      assertEquals(stubModels, models(format, "normal", listOf(HeaderDraft("X-Org", entered("org-7")))), "$format")
+      val listed = models(format, "normal", listOf(HeaderDraft("X-Org", entered("org-7"))))
+      assertEquals(harness.listedModels(format), listed, "$format")
     }
 
     val requests = harness.stub.recordedRequests()
@@ -127,7 +129,8 @@ class ModelListTest {
     assertEquals(ProbeResult.Failed(ModelApiError.PlainHttpToPublicHost), probe.models(public, stored = null))
     assertEquals(emptyList(), harness.stub.recordedRequests())
 
-    assertEquals(stubModels, probe.models(harness.draftFor(format, "normal") { it.copy(model = "") }, stored = null))
+    val noModel = harness.draftFor(format, "normal") { it.copy(model = "") }
+    assertEquals(harness.listedModels(format), probe.models(noModel, stored = null))
   }
 
   @Test
@@ -156,6 +159,39 @@ class ModelListTest {
   fun entriesWithoutAnIdAreSkippedAndRepeatsListedOnce() {
     val body = """{"data":[{"id":"b"},{"name":"no id"},"text",{"id":""},{"id":"a"},{"id":"b"}]}"""
 
-    assertEquals(ProbeResult.Done(listOf("b", "a")), modelListOf(body, Scrubber(emptySet())))
+    assertEquals(listOf("b", "a"), listed(body).map { it.id })
+  }
+
+  @Test
+  fun theHostsDisplayNameIsKeptBesideTheIdWhichStaysWhatIsSent() {
+    val body = """
+      {"data":[{"id":"claude-x","display_name":"Claude X"},{"id":"or/model","name":"OR: Model"},
+               {"id":"gpt-x"},{"id":"same","name":"same"},{"id":"blank","name":"  "},{"id":"odd","name":7}]}
+    """
+
+    assertEquals(
+      listOf("claude-x" to "Claude X", "or/model" to "OR: Model", "gpt-x" to null, "same" to null, "blank" to null,
+        "odd" to null),
+      listed(body).map { it.id to it.name },
+    )
+  }
+
+  @Test
+  fun theContextSizeIsReadFromEachKeyAHostUsesAndOnlyAsAPositiveWholeNumber() {
+    val body = """
+      {"data":[{"id":"openrouter","context_length":200000},{"id":"groq","context_window":131072},
+               {"id":"mistral","max_context_length":32768},{"id":"vllm","max_model_len":8192},
+               {"id":"anthropic","max_input_tokens":1000000},{"id":"openai"},
+               {"id":"zero","context_length":0},{"id":"quoted","context_length":"4096"},
+               {"id":"fraction","context_length":4096.5},{"id":"huge","context_length":99999999999}]}
+    """
+
+    assertEquals(
+      listOf(
+        "openrouter" to 200_000, "groq" to 131_072, "mistral" to 32_768, "vllm" to 8_192, "anthropic" to 1_000_000,
+        "openai" to null, "zero" to null, "quoted" to null, "fraction" to null, "huge" to null,
+      ),
+      listed(body).map { it.id to it.contextSize },
+    )
   }
 }

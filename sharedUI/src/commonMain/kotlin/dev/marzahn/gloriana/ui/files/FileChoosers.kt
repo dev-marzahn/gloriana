@@ -13,6 +13,7 @@ fun interface FilePicker {
 enum class SavedFileType(val extension: String, val mimeType: String) {
   Png("png", "image/png"),
   Json("json", "application/json"),
+  Jsonl("jsonl", "application/octet-stream"),
 }
 
 class SaveTarget(val destination: ExportDestination, val fileName: String)

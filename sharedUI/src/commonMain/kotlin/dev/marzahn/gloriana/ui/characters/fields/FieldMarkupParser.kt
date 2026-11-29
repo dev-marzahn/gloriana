@@ -16,12 +16,12 @@ fun parseFieldMarkup(source: String): List<FieldBlock> {
 private val HeadingLevels = (1..6).associateBy { "h$it" }
 private val PassThroughBlocks = setOf("p", "div", "center", "li", "summary")
 
-private val StructuralBlocks: Map<String, FieldBlocks.(Part.Tag) -> FieldBlock> = mapOf(
-  "hr" to { FieldBlock.Rule },
-  "ul" to { itemList(it, ordered = false) },
-  "ol" to { itemList(it, ordered = true) },
-  "blockquote" to { FieldBlock.Quote(blocks(it.children)) },
-  "pre" to { preformatted(it) },
+private val StructuralBlocks: Map<String, FieldBlocks.(Part.Tag) -> List<FieldBlock>> = mapOf(
+  "hr" to { listOf(FieldBlock.Rule) },
+  "ul" to { listOf(itemList(it, ordered = false)) },
+  "ol" to { listOf(itemList(it, ordered = true)) },
+  "blockquote" to { listOf(FieldBlock.Quote(blocks(it.children))) },
+  "pre" to { listOf(preformatted(it)) },
   "details" to { details(it) },
 )
 
@@ -58,14 +58,18 @@ internal class FieldBlocks(private val writtenMarker: String) {
     listOf(FieldBlock.AsWritten(tag.start)) + blocks(tag.children) + listOfNotNull(tag.end?.let(FieldBlock::AsWritten))
 
   private fun paragraphs(parts: List<Part>): List<FieldBlock> =
-    if (parts.all { it is Part.Text && it.text.isBlank() }) emptyList() else splitImages(inlines.of(parts))
+    if (parts.all { it is Part.Text && it.text.isBlank() }) {
+      emptyList()
+    } else {
+      inlines.of(parts).liftedImages().blocks(FieldBlock::Paragraph)
+    }
 
   private fun block(tag: Part.Tag): List<FieldBlock> {
     val level = HeadingLevels[tag.name]
     val structural = StructuralBlocks[tag.name]
     return when {
-      level != null -> listOf(FieldBlock.Heading(level, inlines.of(tag.children).trimmedText()))
-      structural != null -> listOf(structural(tag))
+      level != null -> inlines.of(tag.children).liftedImages().blocks { FieldBlock.Heading(level, it) }
+      structural != null -> structural(tag)
       else -> blocks(tag.children)
     }
   }
@@ -88,10 +92,10 @@ internal class FieldBlocks(private val writtenMarker: String) {
     return ListItem(mark, blocks(content))
   }
 
-  fun details(tag: Part.Tag): FieldBlock.Details {
+  fun details(tag: Part.Tag): List<FieldBlock> {
     val (summaries, body) = tag.children.partition { it is Part.Tag && it.name == "summary" }
-    val summary = summaries.filterIsInstance<Part.Tag>().firstOrNull()?.let { inlines.of(it.children).trimmedText() }
-    return FieldBlock.Details(summary.orEmpty(), blocks(body))
+    val summary = summaries.filterIsInstance<Part.Tag>().firstOrNull()?.let { inlines.of(it.children).liftedImages() }
+    return summary?.pictures.orEmpty() + FieldBlock.Details(summary?.words.orEmpty(), blocks(body))
   }
 }
 
@@ -100,22 +104,3 @@ private fun Part.Tag.isCheckbox(): Boolean = name == "input" && attribute("type"
 private fun Part.Tag.holdsBlocks(): Boolean =
   children.any { it is Part.Tag && (it.name in BlockTags || it.holdsBlocks()) }
 
-private fun splitImages(inlines: List<Inline>): List<FieldBlock> {
-  val blocks = mutableListOf<FieldBlock>()
-  var run = mutableListOf<Inline>()
-  fun flush() {
-    val trimmed = run.trimmedText()
-    if (trimmed.any { it !is Inline.Text || it.text.isNotBlank() }) blocks += FieldBlock.Paragraph(trimmed)
-    run = mutableListOf()
-  }
-  inlines.forEach { inline ->
-    if (inline is Inline.Image) {
-      flush()
-      blocks += FieldBlock.ImageNotLoaded(inline.alt)
-    } else {
-      run += inline
-    }
-  }
-  flush()
-  return blocks
-}

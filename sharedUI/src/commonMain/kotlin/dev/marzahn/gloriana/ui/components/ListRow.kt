@@ -34,6 +34,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.ic_add
+import dev.marzahn.gloriana.ui.resources.ic_chevron_right
 import dev.marzahn.gloriana.ui.theme.GlorianaIndication
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import dev.marzahn.gloriana.ui.theme.Spacing
@@ -53,7 +54,23 @@ sealed interface RowLine {
   data class Flagged(val icon: DrawableResource, val text: String, val tone: LineTone) : RowLine
 }
 
-enum class LineTone { Muted, Danger }
+enum class LineTone { Muted, Subtle, Danger }
+
+private val RowChevronSize = 20.dp
+
+fun ListDensity.chevron(): (@Composable () -> Unit)? = when (this) {
+  ListDensity.Screen -> {
+    {
+      Icon(
+        painterResource(Res.drawable.ic_chevron_right),
+        null,
+        Modifier.size(RowChevronSize),
+        tint = GlorianaTheme.colors.textMuted,
+      )
+    }
+  }
+  ListDensity.Pane -> null
+}
 
 private val FlagIconSize = 16.dp
 
@@ -78,9 +95,11 @@ private val DotSlot = 14.dp
 private val Dot = 8.dp
 private val DotHalo = 3.dp
 
-private fun Modifier.rowClick(selection: RowSelection, shape: Shape, onClick: () -> Unit): Modifier {
+private fun Modifier.rowClick(selection: RowSelection, shape: Shape, onClick: (() -> Unit)?): Modifier {
   val indication = GlorianaIndication(shape)
-  return if (selection == RowSelection.NotSelectable) {
+  return if (onClick == null) {
+    this
+  } else if (selection == RowSelection.NotSelectable) {
     clickable(interactionSource = null, indication = indication, role = Role.Button, onClick = onClick)
   } else {
     selectable(
@@ -95,8 +114,8 @@ private fun Modifier.rowClick(selection: RowSelection, shape: Shape, onClick: ()
 @Composable
 fun ListRow(
   name: String,
-  line: RowLine,
-  onClick: () -> Unit,
+  line: RowLine?,
+  onClick: (() -> Unit)?,
   avatar: @Composable () -> Unit,
   modifier: Modifier = Modifier,
   selection: RowSelection = RowSelection.NotSelectable,
@@ -137,7 +156,7 @@ fun ListRow(
         )
         nameMark?.invoke()
       }
-      RowLineText(line)
+      line?.let { RowLineText(it) }
       if (thirdLine != null) {
         Text(
           thirdLine,
@@ -219,7 +238,11 @@ private fun RowLineText(line: RowLine) {
       verticalAlignment = Alignment.CenterVertically,
       horizontalArrangement = Arrangement.spacedBy(GlorianaTheme.spacing.s6),
     ) {
-      val tint = if (line.tone == LineTone.Danger) colors.dangerText else colors.textMuted
+      val tint = when (line.tone) {
+        LineTone.Muted -> colors.textMuted
+        LineTone.Subtle -> colors.textSubtle
+        LineTone.Danger -> colors.dangerText
+      }
       Icon(painterResource(line.icon), null, Modifier.size(FlagIconSize), tint = tint)
       Text(line.text, style = style, color = tint, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }

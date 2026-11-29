@@ -2,6 +2,8 @@ package dev.marzahn.gloriana.ui.connections
 
 import androidx.room.execSQL
 import androidx.room.useWriterConnection
+import dev.marzahn.gloriana.logic.chat.ChatRepository
+import dev.marzahn.gloriana.logic.chat.ChatWritePoint
 import dev.marzahn.gloriana.logic.connection.ApiFormat
 import dev.marzahn.gloriana.logic.connection.ConnectionRepository
 import dev.marzahn.gloriana.logic.connection.HeaderDraft
@@ -12,10 +14,17 @@ import dev.marzahn.gloriana.logic.connection.Samplers
 import dev.marzahn.gloriana.logic.keys.KeyVault
 import dev.marzahn.gloriana.logic.keys.SealedSecret
 import dev.marzahn.gloriana.logic.keys.SecretSlot
+import dev.marzahn.gloriana.logic.storage.ChatSetting
 import dev.marzahn.gloriana.logic.storage.GlorianaDatabase
+import dev.marzahn.gloriana.logic.storage.UuidV7IdFactory
+import dev.marzahn.gloriana.ui.chats.UNREACHABLE
+import dev.marzahn.gloriana.ui.chats.startedChat
+import dev.marzahn.gloriana.ui.lists.DeleteImpact
 import dev.marzahn.gloriana.ui.messages.AppMessages
+import dev.marzahn.gloriana.ui.navigation.Opening
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.snack_saved
+import dev.marzahn.gloriana.ui.resources.snack_saved_not_set_on_chat
 import dev.marzahn.gloriana.ui.testing.LiveLibrary
 import dev.marzahn.gloriana.ui.testing.NoKeychain
 import kotlinx.coroutines.CoroutineScope
@@ -40,6 +49,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -68,9 +78,6 @@ class ConnectionViewModelTest {
     return page
   }
 
-  private suspend fun LiveLibrary.writeHeld() =
-    withTimeout(WAIT_MILLIS) { while (writes.writesCaught == 0) delay(POLL_MILLIS) }
-
   @Test
   fun aSamplerTheNewFormatDoesNotSendIsKeptInStorageForASwitchBack() = LiveLibrary.use { library ->
     runBlocking {
@@ -96,10 +103,10 @@ class ConnectionViewModelTest {
       val page = shownPage(library, "Work")
 
       library.writes.hold()
-      page.on(PageIntent.AskToDelete)
+      page.asked()
       page.on(PageIntent.ConfirmDelete)
       page.on(PageIntent.ConfirmDelete)
-      library.writeHeld()
+      library.writes.awaitCaught()
       library.writes.release()
 
       val messages = library.koin.get<AppMessages>().messages
@@ -108,6 +115,27 @@ class ConnectionViewModelTest {
       assertEquals(emptyList(), library.connections())
       coroutineContext.cancelChildren()
     }
+  }
+
+  @Test
+  fun thePagesDeleteQuestionNamesTheChatsLeftWithNoConnectionWhenItIsTheDefault() = LiveLibrary.use { library ->
+    runBlocking {
+      val page = shownPage(library, "Work")
+      val work = library.connections().single()
+      library.koin.get<ConnectionRepository>().makeDefault(work.id)
+      library.chatsUsing[ChatSetting.Connection to work.id] = 5
+
+      assertEquals(DeleteImpact.MovesChats(chats = 5, movingTo = null), page.asked())
+      coroutineContext.cancelChildren()
+    }
+  }
+
+  private suspend fun ConnectionViewModel.asked(): DeleteImpact {
+    on(PageIntent.AskToDelete)
+    val shown = withTimeout(WAIT_MILLIS) {
+      state.first { it is ConnectionPageState.Shown && it.work.askedImpact != null }
+    }
+    return assertNotNull(assertIs<ConnectionPageState.Shown>(shown).work.askedImpact)
   }
 
   private suspend fun ConnectionViewModel.settled(saved: (ConnectionPageState.Shown) -> Boolean) =
@@ -123,7 +151,7 @@ class ConnectionViewModelTest {
 
       library.writes.hold()
       page.on(PageIntent.Save)
-      library.writeHeld()
+      library.writes.awaitCaught()
       page.on(PageIntent.Edit(FormField.Model) { it.copy(model = "model-late") })
       val whileHeld = assertIs<ConnectionPageState.Shown>(page.state.value)
       assertTrue(whileHeld.unsaved.isSaving)
@@ -169,7 +197,7 @@ class ConnectionViewModelTest {
 
       library.writes.hold()
       page.on(PageIntent.Save)
-      library.writeHeld()
+      library.writes.awaitCaught()
       page.on(PageIntent.Edit(FormField.Model) { it.copy(model = "model-late") })
       page.on(PageIntent.Discard)
       page.on(PageIntent.Edit(FormField.Model) { it.copy(model = "model-later") })
@@ -249,7 +277,9 @@ class ConnectionViewModelTest {
       }
       val database = library.koin.get<GlorianaDatabase>()
       database.useWriterConnection { it.execSQL("ALTER TABLE connections RENAME TO connections_away") }
-      val page = with(library.koin) { ConnectionViewModel(get(), get(), countingVault, get(), get(), get()) }
+      val page = with(library.koin) {
+        ConnectionViewModel(get(), get(), countingVault, get(), get(), get(), get())
+      }
       launch(Dispatchers.Main) { page.state.collect {} }
       page.show(ConnectionRoute.Saved(saved.id))
       withTimeout(WAIT_MILLIS) { page.state.first { it is ConnectionPageState.CouldNotLoad } }
@@ -291,7 +321,7 @@ class ConnectionViewModelTest {
 
       library.writes.hold()
       page.on(PageIntent.Save)
-      library.writeHeld()
+      library.writes.awaitCaught()
       page.on(rename("X-Newer"))
       library.writes.release()
 
@@ -317,11 +347,64 @@ class ConnectionViewModelTest {
   }
 
   @Test
+  fun aConnectionCreatedForAChatIsSavedToThatChatWithNoChatPageOpen() = LiveLibrary.use { library ->
+    runBlocking {
+      val chatId = library.startedChat(connected = false)
+      val creating = library.koin.get<ConnectionViewModel>()
+      launch(Dispatchers.Main) { creating.state.collect {} }
+      val opening = Opening.fresh(UuidV7IdFactory)
+      creating.show(ConnectionRoute.New(NewConnectionStart.FromNothing, opening, AfterSave.UseInChat(chatId)))
+      withTimeout(WAIT_MILLIS) { creating.state.first { it is ConnectionPageState.Shown } }
+      creating.on(
+        PageIntent.Edit(FormField.Name) {
+          it.copy(name = "Made", format = ApiFormat.OpenAiChatCompletions, baseUrl = UNREACHABLE, model = "model-1")
+        },
+      )
+      val event = async { creating.events.first() }
+
+      creating.on(PageIntent.Save)
+
+      assertEquals(PageEvent.UsedInChat, withTimeout(WAIT_MILLIS) { event.await() })
+      val made = library.connections().single { it.fields.name == "Made" }.id
+      assertEquals(made, library.koin.get<ChatRepository>().chat(chatId).first()?.connectionId)
+      coroutineContext.cancelChildren()
+    }
+  }
+
+  @Test
+  fun aConnectionThatCouldNotBeSetOnItsChatOpensAndSaysSo() = LiveLibrary.use { library ->
+    runBlocking {
+      val chatId = library.startedChat(connected = false)
+      val creating = library.koin.get<ConnectionViewModel>()
+      launch(Dispatchers.Main) { creating.state.collect {} }
+      val opening = Opening.fresh(UuidV7IdFactory)
+      creating.show(ConnectionRoute.New(NewConnectionStart.FromNothing, opening, AfterSave.UseInChat(chatId)))
+      withTimeout(WAIT_MILLIS) { creating.state.first { it is ConnectionPageState.Shown } }
+      creating.on(
+        PageIntent.Edit(FormField.Name) {
+          it.copy(name = "Made", format = ApiFormat.OpenAiChatCompletions, baseUrl = UNREACHABLE, model = "model-1")
+        },
+      )
+      val event = async { creating.events.first() }
+      val said = async { library.koin.get<AppMessages>().messages.first().text }
+      library.failingWrite = ChatWritePoint.SettingWritten
+
+      creating.on(PageIntent.Save)
+
+      val opened = assertIs<PageEvent.Saved>(withTimeout(WAIT_MILLIS) { event.await() })
+      assertEquals(library.connections().single { it.fields.name == "Made" }.id, opened.route.id)
+      assertEquals(getString(Res.string.snack_saved_not_set_on_chat, "Made"), withTimeout(WAIT_MILLIS) { said.await() })
+      assertNull(library.koin.get<ChatRepository>().chat(chatId).first()?.connectionId)
+      coroutineContext.cancelChildren()
+    }
+  }
+
+  @Test
   fun anEditMadeWhileANewConnectionsFirstSaveIsHeldReachesItsSavedPage() = LiveLibrary.use { library ->
     runBlocking {
       val creating = library.koin.get<ConnectionViewModel>()
       launch(Dispatchers.Main) { creating.state.collect {} }
-      creating.show(ConnectionRoute.New(NewConnectionStart.FromNothing, Opening.fresh()))
+      creating.show(ConnectionRoute.New(NewConnectionStart.FromNothing, Opening.fresh(UuidV7IdFactory)))
       withTimeout(WAIT_MILLIS) { creating.state.first { it is ConnectionPageState.Shown } }
       creating.on(
         PageIntent.Edit(FormField.Name) {
@@ -337,7 +420,7 @@ class ConnectionViewModelTest {
 
       library.writes.hold()
       creating.on(PageIntent.Save)
-      library.writeHeld()
+      library.writes.awaitCaught()
       creating.on(PageIntent.Edit(FormField.Model) { it.copy(model = "model-late") })
       library.writes.release()
       val route = assertIs<PageEvent.Saved>(opened.await()).route

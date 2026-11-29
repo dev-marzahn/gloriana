@@ -2,33 +2,46 @@ package dev.marzahn.gloriana.ui.components
 
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.platform.InspectableValue
+import androidx.compose.ui.platform.isDebugInspectorInfoEnabled
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.getBoundsInRoot
+import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.ic_hub
 import dev.marzahn.gloriana.ui.resources.saving
+import dev.marzahn.gloriana.ui.testing.assertOn
+import dev.marzahn.gloriana.ui.testing.inkOf
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import dev.marzahn.gloriana.ui.theme.WidthClass
 import kotlinx.coroutines.runBlocking
 import org.jetbrains.compose.resources.getString
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 private val Phone = 400.dp
 private val Desktop = 1280.dp
 
 @OptIn(ExperimentalTestApi::class)
 class DetailPageTest {
-  private fun ComposeUiTest.page(width: Dp, shown: BackButtonShown, content: @Composable () -> Unit = {}) {
+  private fun ComposeUiTest.page(
+    width: Dp,
+    shown: BackButtonShown,
+    exit: PageExit = PageExit.None,
+    content: @Composable () -> Unit = {},
+  ) {
     setContent {
       GlorianaTheme(WidthClass.of(width)) {
-        DetailPage(PageBack("All Presets", onBack = {}, shown)) { content() }
+        DetailPage(PageBack("All Presets", onBack = {}, shown, exit)) { content() }
       }
     }
   }
@@ -52,6 +65,60 @@ class DetailPageTest {
       page(Desktop, BackButtonShown.OnEveryWidth)
       assertEquals(1, count("All Presets"))
     }
+  }
+
+  @Test
+  fun onTheWorkbenchAPageWithAnExitShowsItBesideTheBackButtonAskedForOnEveryWidth() = runComposeUiTest {
+    var exited = false
+    page(Desktop, BackButtonShown.OnEveryWidth, PageExit.To("Skip setup") { exited = true })
+
+    assertEquals(1, count("All Presets"))
+    onNodeWithText("Skip setup").performClick()
+    assertTrue(exited)
+  }
+
+  @Test
+  fun theContentSitsOnTheScreenGutterOfItsWidthClass() {
+    listOf(Phone to 16.dp, Desktop to 20.dp).forEach { (width, gutter) ->
+      runComposeUiTest {
+        page(width, BackButtonShown.OnEveryWidth) { Text("Body") }
+
+        assertEquals(gutter, onNodeWithText("Body").getBoundsInRoot().left)
+      }
+    }
+  }
+
+  @Test
+  fun theKeyboardInsetShrinksTheScrolledAreaSoAFocusedFieldScrollsAboveIt() = runComposeUiTest {
+    val inspecting = isDebugInspectorInfoEnabled
+    isDebugInspectorInfoEnabled = true
+    try {
+      page(Phone, BackButtonShown.BelowTheWorkbench)
+      val names = onNode(hasScrollAction()).fetchSemanticsNode().layoutInfo.getModifierInfo()
+        .map { (it.modifier as? InspectableValue)?.nameFallback }
+      assertTrue(names.indexOf("imePadding") in 0 until names.indexOf("scroll"), names.toString())
+    } finally {
+      isDebugInspectorInfoEnabled = inspecting
+    }
+  }
+
+  @Test
+  fun theBackArrowGlyphSitsOnTheGutter() = runComposeUiTest {
+    page(Phone, BackButtonShown.BelowTheWorkbench)
+
+    assertOn(16.dp, inkOf("All Presets").start, "back arrow ink start")
+  }
+
+  @Test
+  fun tappingTheBackLabelGoesBack() = runComposeUiTest {
+    var wentBack = false
+    setContent {
+      GlorianaTheme(WidthClass.of(Phone)) { DetailPage(PageBack("All Presets", onBack = { wentBack = true })) {} }
+    }
+
+    onNodeWithText("All Presets").performClick()
+
+    assertTrue(wentBack)
   }
 
   @Test

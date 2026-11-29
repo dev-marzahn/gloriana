@@ -12,9 +12,11 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.unit.Dp
 
 @Immutable
-class Look(val tokens: LookTokens, val set: LookSet, val widthClass: WidthClass) {
+class Look(val tokens: LookTokens, val dark: Boolean, val widthClass: WidthClass, val reducedMotion: Boolean) {
+  val set: LookSet = tokens.forMode(dark)
   val shapes = LookShapes(tokens.baseRadius)
   val type = lookType(tokens.fonts, widthClass)
 }
@@ -27,12 +29,12 @@ fun GlorianaTheme(
   widthClass: WidthClass,
   tokens: LookTokens = rememberDefaultLookTokens(),
   dark: Boolean = isSystemInDarkTheme(),
+  reducedMotion: Boolean = rememberReducedMotion(),
   content: @Composable () -> Unit,
 ) {
-  val set = tokens.forMode(dark)
-  val look = remember(tokens, set, widthClass) { Look(tokens, set, widthClass) }
+  val look = remember(tokens, dark, widthClass, reducedMotion) { Look(tokens, dark, widthClass, reducedMotion) }
   MaterialTheme(
-    colorScheme = remember(set.colors) { set.colors.toColorScheme() },
+    colorScheme = remember(look.set.colors) { look.set.colors.toColorScheme() },
     typography = look.type.material,
     shapes = look.shapes.material,
   ) {
@@ -65,6 +67,9 @@ object GlorianaTheme {
   val spacing: Spacing
     @Composable @ReadOnlyComposable get() = LocalLook.current.tokens.spacing
 
+  val gutter: Dp
+    @Composable @ReadOnlyComposable get() = spacing.gutterFor(widthClass)
+
   val motion: LookMotion
     @Composable @ReadOnlyComposable get() = LocalLook.current.tokens.motion
 
@@ -73,4 +78,10 @@ object GlorianaTheme {
 
   val widthClass: WidthClass
     @Composable @ReadOnlyComposable get() = LocalLook.current.widthClass
+
+  val reducedMotion: Boolean
+    @Composable @ReadOnlyComposable get() = LocalLook.current.reducedMotion
+
+  val dark: Boolean
+    @Composable @ReadOnlyComposable get() = LocalLook.current.dark
 }

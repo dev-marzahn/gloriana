@@ -149,7 +149,7 @@ class LockedPageTest {
     runBlocking {
       val page = lockedPage(library)
       page.shown { it.secrets is SecretsState.Locked }
-      page.on(PageIntent.Toggle { it.withHeader() })
+      page.on(PageIntent.Toggle { it.newHeader().addedTo(it) })
       val added = page.shown { shown -> shown.form.headers.any { it.storedName == null } }
         .form.headers.single { it.storedName == null }
       val typed: FormChange = {

@@ -1,0 +1,290 @@
+package dev.marzahn.gloriana.ui.chats
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.Saver
+import androidx.compose.runtime.saveable.mapSaver
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.marzahn.gloriana.logic.storage.IdFactory
+import dev.marzahn.gloriana.ui.characters.openCharacterFromChat
+import dev.marzahn.gloriana.ui.components.ModalSidePanel
+import dev.marzahn.gloriana.ui.components.RetryNote
+import dev.marzahn.gloriana.ui.components.StandingSidePanel
+import dev.marzahn.gloriana.ui.components.sidePanelStands
+import dev.marzahn.gloriana.ui.connections.AfterSave
+import dev.marzahn.gloriana.ui.connections.ConnectionRoute
+import dev.marzahn.gloriana.ui.connections.NewConnectionStart
+import dev.marzahn.gloriana.ui.connections.openConnection
+import dev.marzahn.gloriana.ui.files.SavedFileType
+import dev.marzahn.gloriana.ui.files.proposedFileName
+import dev.marzahn.gloriana.ui.files.rememberFileSaver
+import dev.marzahn.gloriana.ui.navigation.Destination
+import dev.marzahn.gloriana.ui.navigation.LocalShellNavigator
+import dev.marzahn.gloriana.ui.navigation.Opening
+import dev.marzahn.gloriana.ui.navigation.ShellNavigator
+import dev.marzahn.gloriana.ui.resources.Res
+import dev.marzahn.gloriana.ui.resources.chat_not_loaded
+import dev.marzahn.gloriana.ui.resources.chat_not_loaded_detail
+import dev.marzahn.gloriana.ui.theme.GlorianaTheme
+import kotlinx.coroutines.flow.first
+import org.jetbrains.compose.resources.stringResource
+import org.koin.compose.koinInject
+import org.koin.compose.viewmodel.koinViewModel
+import kotlin.uuid.Uuid
+
+private val ColumnMaxWidth = 700.dp
+
+class ChatScreenActions(
+  val header: HeaderActions,
+  val messages: MessageActions,
+  val composer: ComposerActions,
+  val notes: NoteActions,
+  val panel: (standing: Boolean) -> PanelActions,
+  val asks: AskActions,
+  val onRetryLoading: () -> Unit,
+)
+
+class PanelPlace(val standingOpen: Boolean, val modalOpen: Boolean, val picking: PickerKind?)
+
+@Stable
+class PanelControl(
+  private val keepStanding: (Boolean) -> Unit,
+  modalOpen: Boolean = false,
+  picking: PickerKind? = null,
+) {
+  var modalOpen by mutableStateOf(modalOpen)
+    private set
+  var picking by mutableStateOf(picking)
+
+  fun open(kind: PickerKind?, standing: Boolean) {
+    picking = kind
+    if (standing) keepStanding(true) else modalOpen = true
+  }
+
+  fun close(standing: Boolean) {
+    picking = null
+    if (standing) keepStanding(false) else modalOpen = false
+  }
+
+  companion object {
+    private const val MODAL_OPEN = "modalOpen"
+    private const val PICKING = "picking"
+
+    fun saver(keepStanding: (Boolean) -> Unit): Saver<PanelControl, Any> = mapSaver(
+      save = { mapOf(MODAL_OPEN to it.modalOpen, PICKING to it.picking?.name) },
+      restore = { kept ->
+        PanelControl(keepStanding, kept[MODAL_OPEN] as Boolean, (kept[PICKING] as String?)?.let(PickerKind::valueOf))
+      },
+    )
+  }
+}
+
+private class ChatNavigation(
+  val onBack: () -> Unit,
+  val onOpen: (ConnectionRoute) -> Unit,
+  val newConnectionForm: () -> ConnectionRoute.New,
+  val onExport: () -> Unit,
+  val onOpenCharacter: (Uuid) -> Unit,
+)
+
+@Composable
+fun ChatScreen(id: Uuid, modifier: Modifier = Modifier, viewModel: ChatViewModel = koinViewModel()) {
+  val navigator = LocalShellNavigator.current
+  val exports: ChatExports = koinInject()
+  val ids: IdFactory = koinInject()
+  val drafts: ChatDrafts = koinInject()
+  DisposableEffect(viewModel, id) {
+    viewModel.show(id)
+    exports.runs.pageShown(id)
+    onDispose { exports.runs.pageHidden(id) }
+  }
+  LaunchedEffect(viewModel, id) {
+    viewModel.closed.first { it == id }
+    navigator.closeWithoutAsking(Destination.Chats, ChatRoute(id))
+  }
+  val awaitedForm by viewModel.awaitedConnectionForm.collectAsStateWithLifecycle()
+  AwaitedConnectionFormWatch(awaitedForm, navigator) { viewModel.on(ChatIntent.ConnectionFormClosed(it)) }
+  val draft = remember(id) { drafts.field(id) }
+  val ui by viewModel.ui.collectAsStateWithLifecycle()
+  val standingOpen by viewModel.standingPanelOpen.collectAsStateWithLifecycle()
+  val panel = rememberPanelControl { viewModel.on(ChatIntent.KeepStandingPanel(it)) }
+  val saver = rememberFileSaver { viewModel.on(ChatIntent.Export(it)) }
+  val title = ui.state.page?.title.orEmpty()
+  val navigation = ChatNavigation(
+    onBack = { navigator.pop(Destination.Chats) },
+    onOpen = navigator::openConnection,
+    newConnectionForm = {
+      ConnectionRoute.New(NewConnectionStart.FromNothing, Opening.fresh(ids), AfterSave.UseInChat(id))
+    },
+    onExport = { saver.choose(proposedFileName(title, SavedFileType.Jsonl), SavedFileType.Jsonl) },
+    onOpenCharacter = navigator::openCharacterFromChat,
+  )
+  val place = PanelPlace(standingOpen, panel.modalOpen, panel.picking)
+  ChatContent(ui, draft, place, chatActions(viewModel::on, panel, navigation), rememberChatTimes(), modifier)
+}
+
+@Composable
+private fun AwaitedConnectionFormWatch(
+  awaited: ConnectionRoute.New?,
+  navigator: ShellNavigator,
+  onClose: (ConnectionRoute.New) -> Unit,
+) {
+  val closed by rememberUpdatedState(onClose)
+  LaunchedEffect(awaited) {
+    val form = awaited ?: return@LaunchedEffect
+    snapshotFlow { form in navigator.stack(Destination.Settings) || navigator.pendingLeave != null }.first { !it }
+    closed(form)
+  }
+}
+
+@Composable
+private fun rememberPanelControl(keepStanding: (Boolean) -> Unit): PanelControl {
+  val keep by rememberUpdatedState(keepStanding)
+  val stableKeep: (Boolean) -> Unit = remember { { keep(it) } }
+  return rememberSaveable(saver = PanelControl.saver(stableKeep)) { PanelControl(stableKeep) }
+}
+
+private fun chatActions(on: (ChatIntent) -> Unit, panel: PanelControl, navigation: ChatNavigation): ChatScreenActions {
+  val openSaved = { connectionId: Uuid -> navigation.onOpen(ConnectionRoute.Saved(connectionId)) }
+  val askToDelete = { on(ChatIntent.AskToDelete) }
+  return ChatScreenActions(
+    header = HeaderActions(
+      onBack = navigation.onBack,
+      onTogglePanel = { standing, open -> if (open) panel.close(standing) else panel.open(null, standing) },
+    ),
+    messages = MessageActions({ on(ChatIntent.Retry) }, openSaved),
+    composer = ComposerActions({ on(ChatIntent.Send) }, { on(ChatIntent.Stop) }),
+    notes = NoteActions({ on(ChatIntent.DismissNote) }, openSaved, navigation.onExport) { on(ChatIntent.RetryDelete) },
+    panel = { standing ->
+      PanelActions(
+        onClose = { panel.close(standing) },
+        onOpenPicker = { panel.picking = it },
+        onPick = { kind, id -> on(ChatIntent.Change(kind, id)) },
+        onExport = navigation.onExport,
+        onDelete = askToDelete,
+        onOpenCharacter = { characterId ->
+          panel.close(standing)
+          navigation.onOpenCharacter(characterId)
+        },
+      )
+    },
+    asks = AskActions(
+      onDismiss = { on(ChatIntent.DismissAsk) },
+      onSendWith = { on(ChatIntent.SendWith(it)) },
+      onCreateConnection = {
+        val form = navigation.newConnectionForm()
+        on(ChatIntent.CreateConnection(form))
+        navigation.onOpen(form)
+      },
+      onConfirmDelete = { on(ChatIntent.ConfirmDelete) },
+      onPassphrase = { on(ChatIntent.Passphrase(it)) },
+    ),
+    onRetryLoading = { on(ChatIntent.RetryLoading) },
+  )
+}
+
+@Composable
+internal fun ChatContent(
+  ui: ChatUi,
+  draft: TextFieldState,
+  place: PanelPlace,
+  actions: ChatScreenActions,
+  times: ChatTimes,
+  modifier: Modifier = Modifier,
+) {
+  val page = ui.state.page
+  BoxWithConstraints(modifier.fillMaxSize()) {
+    val standing = sidePanelStands(GlorianaTheme.widthClass, maxWidth)
+    val open = if (standing) place.standingOpen else place.modalOpen
+    val panel = actions.panel(standing)
+    Row(Modifier.fillMaxSize()) {
+      Column(Modifier.weight(1f).fillMaxHeight()) {
+        ChatHeader(ui.state, HeaderPanel(standing, standing && open), actions.header)
+        HorizontalDivider(thickness = 1.dp, color = GlorianaTheme.colors.borderSubtle)
+        ChatBody(ui, draft, actions, Modifier.weight(1f))
+      }
+      if (standing && page != null) {
+        StandingSidePanel(open) { ChatSettingsPanel(page, place.picking, times, panel) }
+      }
+    }
+    if (!standing && page != null) {
+      ModalSidePanel(open, panel.onClose) { ChatSettingsPanel(page, place.picking, times, panel) }
+    }
+    val ask = ui.ask
+    if (ask != null && page != null) ChatAskShown(ask, page, actions.asks)
+  }
+}
+
+@Composable
+private fun ChatBody(ui: ChatUi, draft: TextFieldState, actions: ChatScreenActions, modifier: Modifier = Modifier) {
+  val spacing = GlorianaTheme.spacing
+  val column = Modifier.widthIn(max = ColumnMaxWidth).fillMaxWidth()
+  val gutter = GlorianaTheme.gutter
+  Column(modifier.fillMaxWidth().imePadding(), horizontalAlignment = Alignment.CenterHorizontally) {
+    when (val state = ui.state) {
+      ChatPageState.Loading -> {
+        MessageSkeletons(column.weight(1f))
+        ChatComposer(draft, ComposerButton.Disabled, actions.composer, column.padding(gutter, spacing.s16))
+      }
+      ChatPageState.CouldNotLoad -> RetryNote(
+        stringResource(Res.string.chat_not_loaded),
+        Res.string.chat_not_loaded_detail,
+        column.padding(gutter, spacing.s16),
+        onRetry = actions.onRetryLoading,
+      )
+      ChatPageState.Gone -> Spacer(Modifier.weight(1f))
+      is ChatPageState.Shown -> {
+        ChatMessages(state.page, actions.messages, column.weight(1f))
+        ComposerArea(state.page, ui.note, draft, actions, column)
+      }
+    }
+  }
+}
+
+@Composable
+private fun ComposerArea(
+  page: ChatPage,
+  note: ChatNote?,
+  draft: TextFieldState,
+  actions: ChatScreenActions,
+  modifier: Modifier = Modifier,
+) {
+  val spacing = GlorianaTheme.spacing
+  Column(
+    modifier.padding(start = GlorianaTheme.gutter, end = GlorianaTheme.gutter, bottom = spacing.s16),
+    verticalArrangement = Arrangement.spacedBy(spacing.s8),
+  ) {
+    ChatNotes(page, note, actions.notes)
+    if (page.canGoOn) {
+      val button = if (page.writing) ComposerButton.Stop else ComposerButton.Send
+      ChatComposer(draft, button, actions.composer)
+    } else {
+      CharacterDeletedBox()
+    }
+  }
+}

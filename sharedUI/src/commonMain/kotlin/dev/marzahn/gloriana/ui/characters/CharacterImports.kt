@@ -6,6 +6,9 @@ import dev.marzahn.gloriana.logic.characters.AlreadyInLibraryAnswer
 import dev.marzahn.gloriana.logic.characters.FileImportResult
 import dev.marzahn.gloriana.logic.characters.FileImportStatus
 import dev.marzahn.gloriana.logic.files.PickedFile
+import dev.marzahn.gloriana.logic.tasks.TaskNotice
+import dev.marzahn.gloriana.logic.tasks.TaskProgress
+import dev.marzahn.gloriana.logic.tasks.TaskRunner
 import dev.marzahn.gloriana.ui.messages.AppMessage
 import dev.marzahn.gloriana.ui.messages.AppMessages
 import dev.marzahn.gloriana.ui.messages.MessageAction
@@ -20,29 +23,80 @@ import dev.marzahn.gloriana.ui.resources.snack_imported
 import dev.marzahn.gloriana.ui.resources.snack_imported_one
 import dev.marzahn.gloriana.ui.resources.snack_needs_answer
 import dev.marzahn.gloriana.ui.resources.snack_timed_out
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.Deferred
-import kotlinx.coroutines.async
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.getAndUpdate
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.flow.updateAndGet
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.getPluralString
 import org.jetbrains.compose.resources.getString
 import kotlin.concurrent.Volatile
 import kotlin.uuid.Uuid
 
-private class ActiveImport(val work: Deferred<List<FileImportResult>>) {
+private class Pick(val files: List<PickedFile>, val keys: List<Long>) {
+  val results = arrayOfNulls<FileImportResult>(files.size)
+
+  val names: List<String> get() = files.map { it.name }
+
+  val startNotice: TaskNotice.Import
+    get() = TaskNotice.Import(importing = 1, TaskProgress(done = 0, of = files.size), needsAnswer = false)
+}
+
+private class ImportQueue(first: Pick) {
+  private val picks = MutableStateFlow<List<Pick>?>(listOf(first))
+  private val mutableNotice = MutableStateFlow(first.startNotice)
+
   @Volatile
-  var timedOut = false
+  var task: Job? = null
+
+  val notice: StateFlow<TaskNotice.Import> = mutableNotice.asStateFlow()
+
+  val head: Pick? get() = picks.value?.firstOrNull()
+
+  fun offer(pick: Pick): Boolean {
+    if (task?.isCancelled == true) return false
+    return picks.getAndUpdate { it?.plus(pick) } != null
+  }
+
+  fun importing(file: Int) = mutableNotice.update { it.copy(importing = file) }
+
+  fun fileDone() = mutableNotice.update { it.copy(progress = it.progress.copy(done = it.progress.done + 1)) }
+
+  fun asking(needsAnswer: Boolean) = mutableNotice.update { it.copy(needsAnswer = needsAnswer) }
+
+  fun finishHead(): Pick? =
+    picks.updateAndGet { it?.drop(1)?.ifEmpty { null } }?.first()?.also { mutableNotice.value = it.startNotice }
+
+  fun close(): List<Pick> = picks.getAndUpdate { null }.orEmpty()
+}
+
+private class ImportQueues(private val launch: (ImportQueue) -> Job) {
+  private val current = MutableStateFlow<ImportQueue?>(null)
+
+  fun enqueue(pick: Pick) {
+    do {
+      val queue = current.value
+      if (queue?.offer(pick) == true) return
+    } while (!launchReplacing(queue, pick))
+  }
+
+  private fun launchReplacing(ended: ImportQueue?, pick: Pick): Boolean {
+    val fresh = ImportQueue(pick)
+    if (!current.compareAndSet(ended, fresh)) return false
+    fresh.task = launch(fresh)
+    return true
+  }
 }
 
 class CharacterImports(
   private val importer: CardImporter,
+  private val runner: TaskRunner,
   private val scope: ApplicationScope,
   messages: AppMessages,
 ) {
@@ -50,8 +104,9 @@ class CharacterImports(
   private val announcer = ImportAnnouncer(messages, importer)
   private val pages = PageOpener<Uuid> { id -> scope.launch { announcer.announceImported(id) } }
   private val pendingAnswer = MutableStateFlow<CompletableDeferred<AlreadyInLibraryAnswer>?>(null)
-  private val active = MutableStateFlow<ActiveImport?>(null)
-  private val oneAtATime = Mutex()
+  private val queues = ImportQueues { queue ->
+    runner.launch(queue.notice, onBackgroundTimeOut = { reportCutOff(queue) }) { importAll(queue) }
+  }
   private var nextKey = 0L
 
   val state: StateFlow<ImportState> = mutableState.asStateFlow()
@@ -67,7 +122,7 @@ class CharacterImports(
       RunningFile(keys[index], file.name, RunningStatus.Waiting, position = index + 1, of = files.size)
     }
     mutableState.update { it.copy(running = it.running + tiles, note = null) }
-    scope.launch { oneAtATime.withLock { run(files, keys) } }
+    queues.enqueue(Pick(files, keys))
   }
 
   fun answer(answer: AlreadyInLibraryAnswer) {
@@ -82,40 +137,43 @@ class CharacterImports(
     mutableState.update { it.copy(note = null) }
   }
 
-  fun backgroundTimeRanOut() {
-    active.value?.let { import ->
-      import.timedOut = true
-      import.work.cancel()
+  private suspend fun importAll(queue: ImportQueue) {
+    var pick = queue.head ?: return
+    while (true) {
+      val importing = pick
+      importer.import(importing.files, { question -> ask(question, importing.keys, queue) }) { index, status ->
+        onStatus(importing, queue, index, status)
+      }
+      pick = withContext(NonCancellable) {
+        report(importing.keys, importOutcome(importing.names, importing.results.toList(), timedOut = false))
+        queue.finishHead()
+      } ?: return
     }
   }
 
-  private suspend fun run(files: List<PickedFile>, keys: List<Long>) {
-    val results = arrayOfNulls<FileImportResult>(files.size)
-    val work = scope.async {
-      importer.import(files, { question -> ask(question, keys) }) { index, status ->
-        onStatus(keys[index], status) { results[index] = it }
-      }
-    }
-    val import = ActiveImport(work).also { active.value = it }
-    try {
-      work.await()
-    } catch (cancelled: CancellationException) {
-      if (!import.timedOut) throw cancelled
-    } finally {
-      active.value = null
-      mutableState.update { state -> state.copy(running = state.running.filterNot { it.key in keys }) }
-    }
-    val outcome = importOutcome(files.map { it.name }, results.toList(), import.timedOut)
-    outcome.note?.let { note -> mutableState.update { it.copy(note = note) } }
+  private suspend fun reportCutOff(queue: ImportQueue) {
+    val cutOff = queue.close()
+    val outcome = importOutcome(cutOff.flatMap { it.names }, cutOff.flatMap { it.results.toList() }, timedOut = true)
+    report(cutOff.flatMap { it.keys }, outcome)
+  }
+
+  private suspend fun report(keys: List<Long>, outcome: ImportOutcome) {
+    mutableState.update { state -> state.copy(running = state.running.filterNot { it.key in keys }) }
+    outcome.note?.let { note -> mutableState.update { it.copy(note = it.note.joinedBy(note)) } }
     announcer.announce(outcome, pages)
   }
 
-  private fun onStatus(key: Long, status: FileImportStatus, record: (FileImportResult) -> Unit) {
+  private fun onStatus(pick: Pick, queue: ImportQueue, index: Int, status: FileImportStatus) {
+    val key = pick.keys[index]
     when (status) {
       FileImportStatus.Waiting -> setStatus(key, RunningStatus.Waiting)
-      FileImportStatus.Importing -> setStatus(key, RunningStatus.Importing)
+      FileImportStatus.Importing -> {
+        queue.importing(file = index + 1)
+        setStatus(key, RunningStatus.Importing)
+      }
       is FileImportStatus.Done -> {
-        record(status.result)
+        pick.results[index] = status.result
+        queue.fileDone()
         mutableState.update { state -> state.copy(running = state.running.filterNot { it.key == key }) }
       }
     }
@@ -127,34 +185,35 @@ class CharacterImports(
     }
   }
 
-  private suspend fun ask(question: AlreadyInLibrary, keys: List<Long>): AlreadyInLibraryAnswer {
+  private suspend fun ask(question: AlreadyInLibrary, keys: List<Long>, queue: ImportQueue): AlreadyInLibraryAnswer {
     val key = mutableState.value.running.firstOrNull { it.key in keys && it.status == RunningStatus.Importing }?.key
     val answer = CompletableDeferred<AlreadyInLibraryAnswer>().also { pendingAnswer.value = it }
     key?.let { setStatus(it, RunningStatus.NeedsAnswer) }
     val showing = inLibrary
     mutableState.update { it.copy(question = PendingQuestion(question, showing)) }
-    if (!showing) announcer.needsAnswer(::showQuestion)
+    queue.asking(needsAnswer = true)
+    if (!showing) announcer.needsAnswer { openQuestion(it) }
     return try {
       answer.await()
     } finally {
       pendingAnswer.value = null
       mutableState.update { it.copy(question = null) }
+      queue.asking(needsAnswer = false)
       key?.let { setStatus(it, RunningStatus.Importing) }
     }
   }
+}
 
+fun CharacterImports.openQuestion(navigator: ShellNavigator) {
+  navigator.showLibrary(then = ::showQuestion)
 }
 
 private class ImportAnnouncer(
   private val messages: AppMessages,
   private val importer: CardImporter,
 ) {
-  suspend fun needsAnswer(showQuestion: () -> Unit) {
-    val open = openAction {
-      it.showLibrary()
-      showQuestion()
-    }
-    messages.show(AppMessage(getString(Res.string.snack_needs_answer), open))
+  suspend fun needsAnswer(openQuestion: (ShellNavigator) -> Unit) {
+    messages.show(AppMessage(getString(Res.string.snack_needs_answer), openAction(openQuestion)))
   }
 
   suspend fun announce(outcome: ImportOutcome, pages: PageOpener<Uuid>) {

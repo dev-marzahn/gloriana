@@ -1,5 +1,8 @@
 package dev.marzahn.gloriana.ui.connections
 
+import dev.marzahn.gloriana.logic.chat.ChatChangeResult
+import dev.marzahn.gloriana.logic.chat.ChatRepository
+import dev.marzahn.gloriana.logic.chat.ChatSettingChange
 import dev.marzahn.gloriana.logic.connection.Connection
 import dev.marzahn.gloriana.logic.connection.ConnectionDraft
 import dev.marzahn.gloriana.logic.connection.ConnectionProblem
@@ -11,17 +14,16 @@ import dev.marzahn.gloriana.logic.connection.api.ConnectionProbe
 import dev.marzahn.gloriana.logic.keys.KeyVault
 import dev.marzahn.gloriana.logic.keys.KeysBlocked
 import dev.marzahn.gloriana.ui.state.SaveFailure
+import dev.marzahn.gloriana.ui.state.StateCell
 import dev.marzahn.gloriana.ui.state.StoredRow
 import dev.marzahn.gloriana.ui.state.StoredValue
 import dev.marzahn.gloriana.ui.state.UnsavedCopy
 import dev.marzahn.gloriana.ui.state.UnsavedSaves
-import dev.marzahn.gloriana.ui.state.asCell
-import dev.marzahn.gloriana.ui.state.updateAndClaim
+import dev.marzahn.gloriana.ui.state.part
+import dev.marzahn.gloriana.ui.state.update
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.channels.Channel
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 typealias FormChange = (ConnectionForm) -> ConnectionForm
@@ -35,21 +37,50 @@ internal data class PageSession(
   val note: PageNote? = null,
   val modelListNote: ModelListNote? = null,
 ) {
-  val isIdle: Boolean get() = activity == PageActivity.Idle && unsaved?.isSaving != true
+  private val isSaving: Boolean get() = unsaved?.isSaving == true
+
+  val isIdle: Boolean get() = activity == PageActivity.Idle && !isSaving
+
+  val showsFailedModelList: Boolean
+    get() = (activity as? PageActivity.PickingModel)?.list is ModelList.Failed && !isSaving
 
   fun withUnsaved(change: (UnsavedCopy<ConnectionForm>) -> UnsavedCopy<ConnectionForm>) =
     copy(unsaved = unsaved?.let(change))
 }
 
 internal class PageContext(
-  val session: MutableStateFlow<PageSession>,
+  val whole: StateCell<ConnectionSession>,
   val scope: CoroutineScope,
   val events: Channel<PageEvent>,
   private val state: StateFlow<ConnectionPageState>,
 ) {
+  val session: StateCell<PageSession> =
+    whole.part(ConnectionSession::page) { current, page -> current.copy(page = page) }
+
   fun page(): ConnectionPageState.Shown? = state.value as? ConnectionPageState.Shown
 
-  fun idlePage(): ConnectionPageState.Shown? = page()?.takeIf { session.value.isIdle }
+  fun idlePage(): ConnectionPageState.Shown? = pageWhen { it.isIdle }
+
+  fun pageWhen(startable: (ConnectionSession) -> Boolean): ConnectionPageState.Shown? =
+    page()?.takeIf { startable(whole.value) }
+
+  fun launchWhenIdle(start: (PageSession) -> PageSession, work: suspend () -> Unit) =
+    launchWhen({ it.isIdle }, start, work)
+
+  fun launchWhen(
+    startable: (ConnectionSession) -> Boolean,
+    start: (PageSession) -> PageSession,
+    work: suspend () -> Unit,
+  ) {
+    val started = whole.claim { current ->
+      current.takeIf(startable)?.let { it.copy(page = start(it.page)) to Unit }
+    }
+    if (started != null) scope.launch { work() }
+  }
+
+  fun changeUnlocked(change: (PageSession) -> PageSession) = whole.update { current ->
+    if (current.locksForm) current else current.copy(page = change(current.page))
+  }
 
   fun ready(form: ConnectionForm, waived: Set<ConnectionProblem> = emptySet()): ConnectionDraft? =
     when (val check = form.check(waived)) {
@@ -65,7 +96,7 @@ internal class PageContext(
   fun activity(activity: PageActivity) = session.update { it.copy(activity = activity) }
 }
 
-private class PageUnlockSlot(private val session: MutableStateFlow<PageSession>) : UnlockPromptSlot {
+private class PageUnlockSlot(private val session: StateCell<PageSession>) : UnlockPromptSlot {
   override val prompt: UnlockPrompt? get() = (session.value.activity as? PageActivity.Unlocking)?.prompt
 
   override fun show(prompt: UnlockPrompt?) = session.update { current ->
@@ -74,7 +105,22 @@ private class PageUnlockSlot(private val session: MutableStateFlow<PageSession>)
   }
 }
 
-private class SaveStart(val form: ConnectionForm, val draft: ConnectionDraft)
+private class SaveInFlight(val form: ConnectionForm, val draft: ConnectionDraft)
+
+private suspend fun ChatRepository.afterCreating(
+  afterSave: AfterSave,
+  created: ConnectionRoute.Saved,
+  name: String,
+  commands: ConnectionCommands,
+): PageEvent = when (afterSave) {
+  AfterSave.OpenIt -> PageEvent.Saved(created).also { commands.saved(name) }
+  is AfterSave.UseInChat -> when (change(afterSave.chatId, ChatSettingChange.Connection(created.id))) {
+    ChatChangeResult.Changed -> PageEvent.UsedInChat.also { commands.saved(name) }
+    ChatChangeResult.ChatGone -> PageEvent.Saved(created).also { commands.saved(name) }
+    ChatChangeResult.PickedGone, ChatChangeResult.Failed ->
+      PageEvent.Saved(created).also { commands.savedButNotSetOnChat(name) }
+  }
+}
 
 internal class PageWork(
   private val context: PageContext,
@@ -83,34 +129,32 @@ internal class PageWork(
   vault: KeyVault,
   keys: KeysUnlock,
   private val commands: ConnectionCommands,
+  private val chats: ChatRepository,
 ) {
   private val session = context.session
   private val passphrase =
     PagePassphrase(context, vault, UnlockFlow(vault, keys::holding, context.scope, PageUnlockSlot(session)))
   private val probing = PageProbing(context, probe, onLocked = passphrase::ask)
   private val subject = PageSubject(context, commands)
-  private val saves = UnsavedSaves(session.asCell(), PageSession::unsaved) { current, unsaved ->
-    current.copy(unsaved = unsaved)
+  private val saves = UnsavedSaves(context.whole, { it.page.unsaved }) { current, unsaved ->
+    current.copy(page = current.page.copy(unsaved = unsaved))
   }
 
   fun on(intent: PageIntent.PageAction, route: ConnectionRoute) {
     when (intent) {
       is PageIntent.Edit -> edit(intent)
       is PageIntent.Toggle -> changeForm(intent) { it }
-      PageIntent.Discard -> session.update { current ->
-        if (current.activity.locksForm) {
-          current
-        } else {
-          current.withUnsaved { it.discarded() }.copy(errors = FormErrors.None, note = null)
-        }
+      PageIntent.Discard -> context.changeUnlocked { page ->
+        page.withUnsaved { it.discarded() }.copy(errors = FormErrors.None, note = null)
       }
       PageIntent.Save -> save(route)
       PageIntent.Test -> probing.test()
       PageIntent.OpenModelList -> probing.openModelList()
+      PageIntent.RetryModelList -> probing.retryModelList()
       PageIntent.CloseModelList -> context.activity(PageActivity.Idle)
       is PageIntent.PickModel -> {
         context.activity(PageActivity.Idle)
-        edit(PageIntent.Edit(FormField.Model) { it.copy(model = intent.model) })
+        edit(PageIntent.Edit(FormField.Model) { it.withPicked(intent.model) })
       }
       is PageIntent.SubjectIntent -> subject.on(intent)
       PageIntent.Unlock -> askToUnlock(AfterUnlock.OnlyUnlock)
@@ -150,26 +194,24 @@ internal class PageWork(
     )
   }
 
-  private fun changeForm(edit: PageIntent.FormEdit, adjust: (PageSession) -> PageSession) {
-    session.update { current ->
-      if (current.activity.locksForm || current.unsaved == null) return@update current
-      adjust(current.withUnsaved { it.edited(edit) }.copy(test = null, note = null))
+  private fun changeForm(edit: PageIntent.FormEdit, adjust: (PageSession) -> PageSession) =
+    context.changeUnlocked { page ->
+      if (page.unsaved == null) page else adjust(page.withUnsaved { it.edited(edit) }.copy(test = null, note = null))
     }
-  }
 
   private fun save(route: ConnectionRoute) {
-    val form = session.value.takeIf { it.isIdle }?.unsaved?.draft ?: return
+    val form = context.whole.value.takeIf { it.isIdle }?.page?.unsaved?.draft ?: return
     val draft = context.ready(form) ?: return
     val started = saves.start(
       ready = { current, unsaved -> current.isIdle && unsaved.draft === form },
-      started = { it.copy(note = null, test = null) },
+      started = { it.copy(page = it.page.copy(note = null, test = null)) },
     )
-    if (started != null) context.scope.launch { finishSave(route, SaveStart(form, draft)) }
+    if (started != null) context.scope.launch { finishSave(route, SaveInFlight(form, draft)) }
   }
 
-  private suspend fun finishSave(route: ConnectionRoute, start: SaveStart) {
+  private suspend fun finishSave(route: ConnectionRoute, start: SaveInFlight) {
     val result = when (route) {
-      is ConnectionRoute.Saved -> repository.update(route.uuid, start.draft)
+      is ConnectionRoute.Saved -> repository.update(route.id, start.draft)
       is ConnectionRoute.New -> repository.create(start.draft)
     }
     when (result) {
@@ -193,18 +235,20 @@ internal class PageWork(
     }
   }
 
-  private suspend fun saved(route: ConnectionRoute, start: SaveStart, written: Connection) {
+  private suspend fun saved(route: ConnectionRoute, start: SaveInFlight, written: Connection) {
     when (route) {
       is ConnectionRoute.Saved -> {
-        saves.saved(ConnectionForm.of(written).withHeaderIdsOf(start.form)) { it.copy(errors = FormErrors.None) }
+        saves.saved(ConnectionForm.of(written).withHeaderIdsOf(start.form)) {
+          it.copy(page = it.page.copy(errors = FormErrors.None))
+        }
         commands.saved(written.fields.name)
       }
       is ConnectionRoute.New -> {
-        val edits = session.updateAndClaim { current ->
+        val edits = session.claim { current ->
           current.copy(activity = PageActivity.OpeningSaved) to current.unsaved?.editsSinceSaveStarted.orEmpty()
-        }
-        commands.saved(written.fields.name)
-        context.events.send(PageEvent.Saved(ConnectionRoute.Saved(written.id, editsDuringItsFirstSave = edits)))
+        }.orEmpty()
+        val created = ConnectionRoute.Saved(written.id, edits)
+        context.events.send(chats.afterCreating(route.afterSave, created, written.fields.name, commands))
       }
     }
   }

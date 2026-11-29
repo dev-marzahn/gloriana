@@ -1,0 +1,107 @@
+package dev.marzahn.gloriana.ui.chats
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import dev.marzahn.gloriana.ui.components.Edge
+import dev.marzahn.gloriana.ui.components.EdgeIcon
+import dev.marzahn.gloriana.ui.components.EdgeIconButton
+import dev.marzahn.gloriana.ui.resources.Res
+import dev.marzahn.gloriana.ui.resources.chat_back
+import dev.marzahn.gloriana.ui.resources.chat_character_deleted
+import dev.marzahn.gloriana.ui.resources.chat_settings
+import dev.marzahn.gloriana.ui.theme.GlorianaTheme
+import dev.marzahn.gloriana.ui.theme.Navigation
+import dev.marzahn.gloriana.ui.theme.WidthClass
+import org.jetbrains.compose.resources.stringResource
+
+private val HeaderHeight = 64.dp
+private val HeaderHeightExpanded = 56.dp
+private val AvatarSide = 40.dp
+private val AvatarSideExpanded = 36.dp
+
+class HeaderActions(
+  val onBack: () -> Unit,
+  val onTogglePanel: (standing: Boolean, open: Boolean) -> Unit,
+)
+
+class HeaderPanel(val standing: Boolean, val standingOpen: Boolean)
+
+@Composable
+internal fun ChatHeader(
+  state: ChatPageState,
+  panel: HeaderPanel,
+  actions: HeaderActions,
+  modifier: Modifier = Modifier,
+) {
+  val spacing = GlorianaTheme.spacing
+  val expanded = GlorianaTheme.widthClass == WidthClass.Expanded
+  val showsBack = GlorianaTheme.widthClass.navigation != Navigation.Workbench
+  Row(
+    modifier
+      .fillMaxWidth()
+      .height(if (expanded) HeaderHeightExpanded else HeaderHeight)
+      .padding(start = if (showsBack) 0.dp else GlorianaTheme.gutter),
+    verticalAlignment = Alignment.CenterVertically,
+    horizontalArrangement = Arrangement.spacedBy(spacing.s8),
+  ) {
+    if (showsBack) {
+      EdgeIconButton(
+        EdgeIcon.Back,
+        stringResource(Res.string.chat_back),
+        actions.onBack,
+        Edge.Start,
+        GlorianaTheme.gutter,
+      )
+    }
+    val page = state.page
+    if (page == null) {
+      Spacer(Modifier.weight(1f))
+      return@Row
+    }
+    ChatAvatar(page.speaker.picture, if (expanded) AvatarSideExpanded else AvatarSide)
+    HeaderTitle(page, expanded, Modifier.weight(1f))
+    PanelToggle(panel, actions)
+  }
+}
+
+@Composable
+private fun HeaderTitle(page: ChatPage, expanded: Boolean, modifier: Modifier = Modifier) {
+  val colors = GlorianaTheme.colors
+  val type = GlorianaTheme.type.material
+  Column(modifier) {
+    Text(
+      page.title,
+      style = if (expanded) type.titleLarge else type.titleMedium,
+      color = colors.text,
+      maxLines = 1,
+      overflow = TextOverflow.Ellipsis,
+    )
+    if (!page.canGoOn) {
+      Text(stringResource(Res.string.chat_character_deleted), style = type.labelSmall, color = colors.textSubtle)
+    }
+  }
+}
+
+@Composable
+private fun PanelToggle(panel: HeaderPanel, actions: HeaderActions) {
+  val open = panel.standingOpen
+  EdgeIconButton(
+    if (open) EdgeIcon.PanelClose else EdgeIcon.PanelOpen,
+    stringResource(Res.string.chat_settings),
+    { actions.onTogglePanel(panel.standing, open) },
+    Edge.End,
+    GlorianaTheme.gutter,
+    selected = open,
+  )
+}

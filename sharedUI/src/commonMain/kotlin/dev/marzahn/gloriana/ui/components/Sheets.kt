@@ -69,7 +69,10 @@ private fun SheetOrDialog(
       ),
     ) {
       val top = if (dismissible) 0.dp else spacing.s24
-      Column(modifier.padding(horizontal = spacing.s24).padding(top = top, bottom = spacing.s24), content = body)
+      Column(
+        modifier.padding(horizontal = GlorianaTheme.gutter).padding(top = top, bottom = spacing.s24),
+        content = body,
+      )
     }
     return
   }

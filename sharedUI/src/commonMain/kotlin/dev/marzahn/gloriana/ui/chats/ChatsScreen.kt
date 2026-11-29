@@ -1,23 +1,191 @@
 package dev.marzahn.gloriana.ui.chats
 
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyItemScope
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.marzahn.gloriana.ui.characters.showLibrary
+import dev.marzahn.gloriana.ui.components.AddRow
+import dev.marzahn.gloriana.ui.components.AvatarSize
+import dev.marzahn.gloriana.ui.components.EmptyAction
 import dev.marzahn.gloriana.ui.components.EmptyBlock
+import dev.marzahn.gloriana.ui.components.GroupLabel
+import dev.marzahn.gloriana.ui.components.LineTone
+import dev.marzahn.gloriana.ui.components.ListDensity
+import dev.marzahn.gloriana.ui.components.ListRow
+import dev.marzahn.gloriana.ui.components.RetryNote
+import dev.marzahn.gloriana.ui.components.RowLine
+import dev.marzahn.gloriana.ui.components.RowSelection
+import dev.marzahn.gloriana.ui.components.Skeleton
+import dev.marzahn.gloriana.ui.components.listMotion
+import dev.marzahn.gloriana.ui.lists.RowSkeletons
+import dev.marzahn.gloriana.ui.lists.drawnBoxInset
+import dev.marzahn.gloriana.ui.lists.topLevelListInset
+import dev.marzahn.gloriana.ui.lists.topLevelListPadding
 import dev.marzahn.gloriana.ui.navigation.Destination
+import dev.marzahn.gloriana.ui.navigation.LocalShellNavigator
 import dev.marzahn.gloriana.ui.navigation.TopLevelContent
 import dev.marzahn.gloriana.ui.navigation.TopLevelScreen
 import dev.marzahn.gloriana.ui.resources.Res
+import dev.marzahn.gloriana.ui.resources.chat_line_failed
+import dev.marzahn.gloriana.ui.resources.chat_line_no_connection
+import dev.marzahn.gloriana.ui.resources.chat_line_unfinished
+import dev.marzahn.gloriana.ui.resources.chat_line_writing
+import dev.marzahn.gloriana.ui.resources.chat_line_you
+import dev.marzahn.gloriana.ui.resources.chats_earlier
 import dev.marzahn.gloriana.ui.resources.chats_empty_heading
 import dev.marzahn.gloriana.ui.resources.chats_empty_text
+import dev.marzahn.gloriana.ui.resources.chats_error
+import dev.marzahn.gloriana.ui.resources.chats_error_detail
+import dev.marzahn.gloriana.ui.resources.chats_nothing_picked
+import dev.marzahn.gloriana.ui.resources.chats_nothing_picked_text
+import dev.marzahn.gloriana.ui.resources.chats_pick_character
+import dev.marzahn.gloriana.ui.resources.chats_start_new
+import dev.marzahn.gloriana.ui.resources.chats_today
+import dev.marzahn.gloriana.ui.resources.ic_arrow_forward_20
+import dev.marzahn.gloriana.ui.resources.ic_error
 import dev.marzahn.gloriana.ui.resources.ic_forum
+import dev.marzahn.gloriana.ui.resources.ic_hub
+import dev.marzahn.gloriana.ui.resources.ic_pending
+import dev.marzahn.gloriana.ui.theme.GlorianaTheme
+import dev.marzahn.gloriana.ui.theme.Navigation
+import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
+import org.koin.compose.viewmodel.koinViewModel
+import kotlin.uuid.Uuid
 
 @Composable
 fun ChatsScreen(modifier: Modifier = Modifier) {
-  val empty = EmptyBlock(
-    icon = Res.drawable.ic_forum,
-    heading = stringResource(Res.string.chats_empty_heading),
-    text = stringResource(Res.string.chats_empty_text),
+  val viewModel: ChatsViewModel = koinViewModel()
+  val state by viewModel.state.collectAsStateWithLifecycle()
+  val navigator = LocalShellNavigator.current
+  val onWorkbench = GlorianaTheme.widthClass.navigation == Navigation.Workbench
+  val actions = ChatsActions(
+    onPickCharacter = { navigator.showLibrary() },
+    onOpen = navigator::pickChat,
+    onRetry = viewModel::retry,
   )
-  TopLevelScreen(Destination.Chats, TopLevelContent.Empty(empty), modifier)
+  ChatsContent(state, actions, navigator.shownChat()?.takeIf { onWorkbench }, rememberChatTimes(), modifier)
+}
+
+@Composable
+internal fun ChatsContent(
+  state: ChatsState,
+  actions: ChatsActions,
+  selected: Uuid?,
+  times: ChatTimes,
+  modifier: Modifier = Modifier,
+) {
+  val content = if (state is ChatsState.Loaded && state.rows.isEmpty()) {
+    TopLevelContent.Empty(
+      EmptyBlock(
+        icon = Res.drawable.ic_forum,
+        heading = stringResource(Res.string.chats_empty_heading),
+        text = stringResource(Res.string.chats_empty_text),
+        action = EmptyAction(
+          stringResource(Res.string.chats_pick_character),
+          Res.drawable.ic_arrow_forward_20,
+          actions.onPickCharacter,
+        ),
+      ),
+    )
+  } else {
+    val nothingPicked = EmptyBlock(
+      icon = Res.drawable.ic_forum,
+      heading = stringResource(Res.string.chats_nothing_picked),
+      text = stringResource(Res.string.chats_nothing_picked_text),
+    )
+    TopLevelContent.Items(nothingPicked, topLevelListInset, onCreate = actions.onPickCharacter) { header ->
+      ChatRows(state, actions, selected, times, header)
+    }
+  }
+  TopLevelScreen(Destination.Chats, content, modifier)
+}
+
+@Composable
+private fun ChatRows(
+  state: ChatsState,
+  actions: ChatsActions,
+  selected: Uuid?,
+  times: ChatTimes,
+  header: @Composable () -> Unit,
+) {
+  val inPane = GlorianaTheme.widthClass.navigation == Navigation.Workbench
+  val density = if (inPane) ListDensity.Pane else ListDensity.Screen
+  val spacing = GlorianaTheme.spacing
+  LazyColumn(
+    Modifier.fillMaxSize(),
+    contentPadding = topLevelListPadding(inPane),
+  ) {
+    item(key = "header", contentType = "header") { header() }
+    when (state) {
+      ChatsState.Loading -> item(key = "loading") { Skeleton { RowSkeletons() } }
+      ChatsState.CouldNotLoad -> item(key = "error") {
+        RetryNote(stringResource(Res.string.chats_error), Res.string.chats_error_detail, onRetry = actions.onRetry)
+      }
+      is ChatsState.Loaded -> {
+        val (today, earlier) = state.rows.partition { times.isToday(it.activeAt) }
+        group(Res.string.chats_today, today) { ChatListRow(it, it.id == selected, density, times, actions) }
+        group(Res.string.chats_earlier, earlier) { ChatListRow(it, it.id == selected, density, times, actions) }
+        item(key = "add") {
+          AddRow(
+            stringResource(Res.string.chats_start_new),
+            actions.onPickCharacter,
+            listMotion().padding(top = spacing.s8).padding(horizontal = drawnBoxInset(density)),
+            density,
+          )
+        }
+      }
+    }
+  }
+}
+
+private fun LazyListScope.group(
+  label: StringResource,
+  rows: List<ChatRow>,
+  row: @Composable LazyItemScope.(ChatRow) -> Unit,
+) {
+  if (rows.isEmpty()) return
+  item(key = label.key, contentType = "group") { GroupLabel(stringResource(label), topLevelListInset) }
+  items(rows, key = { it.id.toString() }) { row(it) }
+}
+
+@Composable
+private fun LazyItemScope.ChatListRow(
+  row: ChatRow,
+  selected: Boolean,
+  density: ListDensity,
+  times: ChatTimes,
+  actions: ChatsActions,
+) {
+  val avatar = if (density == ListDensity.Pane) AvatarSize.ListPane else AvatarSize.List
+  ListRow(
+    name = row.title,
+    line = row.line.rowLine(),
+    onClick = { actions.onOpen(row.id) },
+    avatar = { ChatAvatar(row.picture, avatar.side) },
+    modifier = listMotion(),
+    selection = if (selected) RowSelection.Selected else RowSelection.Unselected,
+    density = density,
+    time = times.rowTime(row.activeAt),
+  )
+}
+
+@Composable
+private fun ChatRowLine.rowLine(): RowLine = when (this) {
+  ChatRowLine.Writing -> RowLine.Running(stringResource(Res.string.chat_line_writing))
+  ChatRowLine.Failed ->
+    RowLine.Flagged(Res.drawable.ic_error, stringResource(Res.string.chat_line_failed), LineTone.Danger)
+  ChatRowLine.NoConnection ->
+    RowLine.Flagged(Res.drawable.ic_hub, stringResource(Res.string.chat_line_no_connection), LineTone.Muted)
+  ChatRowLine.Unfinished ->
+    RowLine.Flagged(Res.drawable.ic_pending, stringResource(Res.string.chat_line_unfinished), LineTone.Subtle)
+  is ChatRowLine.Latest -> RowLine.Plain(if (byUser) stringResource(Res.string.chat_line_you, text) else text)
+  ChatRowLine.Empty -> RowLine.Plain("")
 }

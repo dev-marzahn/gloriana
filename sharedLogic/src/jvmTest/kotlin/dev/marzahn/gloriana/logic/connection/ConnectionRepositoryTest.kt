@@ -16,6 +16,7 @@ import dev.marzahn.gloriana.logic.keys.header
 import dev.marzahn.gloriana.logic.keys.opened
 import dev.marzahn.gloriana.logic.keys.passphrase
 import dev.marzahn.gloriana.logic.keys.sealed
+import dev.marzahn.gloriana.logic.settings.MakeDefaultResult
 import dev.marzahn.gloriana.logic.storage.RowKey
 import dev.marzahn.gloriana.logic.storage.TombstoneEntity
 import kotlinx.coroutines.flow.first
@@ -47,7 +48,7 @@ class ConnectionRepositoryTest {
     assertEquals("OpenRouter", fields.name)
     assertEquals(ApiFormat.OpenAiChatCompletions, fields.format)
     assertEquals("https://openrouter.ai/api/v1", fields.baseUrl)
-    assertEquals(16_384 to 1_024, fields.contextSize to fields.maxReplyTokens)
+    assertNull(fields.hostContextTokens)
     assertEquals(60, fields.timeoutSeconds)
     assertTrue(fields.streaming && fields.includeUsage)
     assertEquals(Samplers(), fields.samplers)
@@ -67,8 +68,7 @@ class ConnectionRepositoryTest {
       format = ApiFormat.AnthropicMessages,
       baseUrl = "http://192.168.1.4:8080/v1",
       model = "claude",
-      contextSize = 200_000,
-      maxReplyTokens = 8_000,
+      hostContextTokens = 200_000,
       streaming = false,
       includeUsage = false,
       samplers = Samplers(temperature = 0.7, topK = 40, seed = 9_007_199_254_740_993),
@@ -151,7 +151,7 @@ class ConnectionRepositoryTest {
     assertFalse(library.dataKeyFileHolds(stored.id))
     assertEquals(OpenResult.Missing, library.vault.open(apiKey(stored.id), checkNotNull(stored.key)))
     assertEquals(ConnectionDeleteResult.Gone, library.repository.delete(stored.id))
-    assertEquals(0, library.repository.chatsUsing(stored.id))
+    assertEquals(0, library.repository.chatsOnDelete(stored.id).chats)
   }
 
   @Test
@@ -380,6 +380,7 @@ class ConnectionRepositoryTest {
       GlobalSamplersSave.Refused(setOf(Sampler.TopP, Sampler.Temperature, Sampler.TopK)),
       global.setSamplers(Samplers(temperature = 2.5, topP = Double.NaN, topK = -1)),
     )
+    assertEquals(GlobalSamplersSave.Refused(setOf(Sampler.TopK)), global.setSamplers(Samplers(topK = 0)))
 
     assertEquals(Samplers(temperature = 1.1, seed = 42), global.samplers().first())
   }

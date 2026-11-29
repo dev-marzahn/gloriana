@@ -28,6 +28,7 @@ import dev.marzahn.gloriana.ui.resources.field_include_usage
 import dev.marzahn.gloriana.ui.resources.field_streaming
 import dev.marzahn.gloriana.ui.resources.field_timeout
 import dev.marzahn.gloriana.ui.resources.include_usage_hint
+import dev.marzahn.gloriana.ui.resources.optional
 import dev.marzahn.gloriana.ui.resources.seconds
 import dev.marzahn.gloriana.ui.resources.streaming_hint
 import dev.marzahn.gloriana.ui.resources.timeout_hint
@@ -39,6 +40,7 @@ private val CodeFontSize = 14.sp
 private const val CUSTOM_BODY_LINES = 4
 private const val INCLUDE_USAGE_KEY = "stream_options.include_usage"
 private const val CUSTOM_BODY_REMOVES = "null"
+private const val CUSTOM_BODY_EXAMPLE = "{ \"min_p\": 0.05 }"
 
 internal fun requestRows(page: ConnectionPageState.Shown, editing: FormEditing): List<PanelRow> = listOf(
   { StreamingRows(editing) },
@@ -101,6 +103,7 @@ private fun CustomBodyRow(editing: FormEditing) {
     stringResource(Res.string.field_custom_body),
     hint = textWithCode(Res.string.custom_body_hint, CUSTOM_BODY_REMOVES),
     error = error,
+    labelEnd = stringResource(Res.string.optional),
   ) {
     GlorianaTextField(
       value = editing.form.customBody,
@@ -108,6 +111,7 @@ private fun CustomBodyRow(editing: FormEditing) {
       modifier = Modifier.fillMaxWidth().focusRequester(editing.focus(FormField.CustomBody)),
       enabled = editing.enabled,
       error = error,
+      placeholder = CUSTOM_BODY_EXAMPLE,
       singleLine = false,
       minLines = CUSTOM_BODY_LINES,
       textStyle = GlorianaTheme.type.material.bodyMedium.copy(

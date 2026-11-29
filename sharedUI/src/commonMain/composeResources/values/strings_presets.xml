@@ -58,15 +58,18 @@
 
     <string name="back_to_presets">All Presets</string>
     <string name="save_changes_first">Save your changes first</string>
-    <string name="delete_preset">Delete Preset</string>
     <string name="preset_not_saved_storage_detail">Your changes are still here. Free some space, then save again.</string>
     <string name="preset_not_saved_detail">Your changes are still here. Save again.</string>
     <string name="preset_error">This Preset couldn't be loaded.</string>
     <string name="preset_error_detail">Nothing was changed. Retry, or go back to your Presets.</string>
     <plurals name="delete_preset_chats">
-        <item quantity="one">%1$d chat uses it and moves to the default Preset.</item>
-        <item quantity="other">%1$d chats use it and move to the default Preset.</item>
+        <item quantity="one">%1$d chat uses it and moves to the default Preset, %2$s.</item>
+        <item quantity="other">%1$d chats use it and move to the default Preset, %2$s.</item>
     </plurals>
+    <string name="snack_made_default_preset">%1$s is the default Preset.</string>
+    <string name="preset_default_cant_delete">The default Preset can't be deleted</string>
+    <string name="preset_refused_default">%1$s wasn't deleted: it's the default Preset now.</string>
+    <string name="preset_refused_default_detail">Make another Preset the default first.</string>
 
     <string name="entries_panel">Entries</string>
     <string name="entries_panel_hint">Sent top to bottom. Groups only organise the list; they send nothing.</string>
@@ -91,8 +94,6 @@
     <string name="unfold_group">Unfold %1$s</string>
     <string name="group_no_entries">No entries</string>
     <string name="group_empty_hint">Move entries under this name to group them.</string>
-    <string name="rename_group">Rename group</string>
-    <string name="delete_group">Delete group</string>
     <string name="delete_group_detail">Its entries stay where they are</string>
     <string name="rename_group_title">Rename %1$s</string>
     <string name="group_prompt_text">Groups only organise the list; they send nothing.</string>

@@ -116,7 +116,13 @@ private class FieldFlavour(private val marker: String) : GFMFlavourDescriptor(us
 
 internal fun markdownToHtml(source: String, writtenMarker: String): String {
   val flavour = FieldFlavour(writtenMarker)
-  val parser = MarkdownParser(flavour, assertionsEnabled = false, CancellationToken.NonCancellable)
+  return HtmlGenerator(source, markdownTree(source, flavour), flavour).generateHtml()
+}
+
+internal fun markdownTree(source: String): ASTNode = markdownTree(source, FieldFlavour(marker = ""))
+
+private fun markdownTree(source: String, flavour: FieldFlavour): ASTNode {
   val text: CharSequence = source
-  return HtmlGenerator(source, parser.buildMarkdownTreeFromString(text), flavour).generateHtml()
+  return MarkdownParser(flavour, assertionsEnabled = false, CancellationToken.NonCancellable)
+    .buildMarkdownTreeFromString(text)
 }

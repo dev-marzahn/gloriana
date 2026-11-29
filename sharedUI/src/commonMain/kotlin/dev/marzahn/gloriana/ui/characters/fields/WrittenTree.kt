@@ -2,6 +2,7 @@ package dev.marzahn.gloriana.ui.characters.fields
 
 import com.fleeksoft.ksoup.Ksoup
 import com.fleeksoft.ksoup.nodes.CDataNode
+import com.fleeksoft.ksoup.nodes.Document
 import com.fleeksoft.ksoup.nodes.Element
 import com.fleeksoft.ksoup.nodes.Node
 import com.fleeksoft.ksoup.nodes.TextNode
@@ -21,10 +22,11 @@ private data class Depth(val levels: Int, val elements: Int) {
 }
 
 internal fun writtenTree(html: String, rawText: Map<String, RawTextElement>): List<Part> {
-  val parser = Parser.xmlParser().settings(ParseSettings.htmlDefault).setTrackPosition(true)
-  val document = Ksoup.parse(html, parser)
-  return WrittenTreeBuilder(html, rawText).children(document, 0, html.length, Depth(0, 0))
+  return WrittenTreeBuilder(html, rawText).children(positionedHtml(html), 0, html.length, Depth(0, 0))
 }
+
+internal fun positionedHtml(html: String): Document =
+  Ksoup.parse(html, Parser.xmlParser().settings(ParseSettings.htmlDefault).setTrackPosition(true))
 
 private class WrittenTreeBuilder(private val html: String, private val rawText: Map<String, RawTextElement>) {
   fun children(parent: Node, from: Int, to: Int, depth: Depth): List<Part> {

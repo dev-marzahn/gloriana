@@ -3,11 +3,13 @@ package dev.marzahn.gloriana.ui.navigation
 import androidx.navigation3.runtime.NavKey
 import androidx.savedstate.serialization.SavedStateConfiguration
 import dev.marzahn.gloriana.ui.characters.CharacterRoute
+import dev.marzahn.gloriana.ui.chats.ChatRoute
 import dev.marzahn.gloriana.ui.chats.ChatsRoute
 import dev.marzahn.gloriana.ui.connections.ConnectionRoute
 import dev.marzahn.gloriana.ui.connections.ModelSettingsRoute
 import dev.marzahn.gloriana.ui.connections.PassphraseRoute
 import dev.marzahn.gloriana.ui.library.LibraryRoute
+import dev.marzahn.gloriana.ui.personas.PersonaRoute
 import dev.marzahn.gloriana.ui.presets.PresetEntryRoute
 import dev.marzahn.gloriana.ui.presets.PresetRoute
 import dev.marzahn.gloriana.ui.presets.PresetWrapperRoute
@@ -20,6 +22,7 @@ internal val backStackConfiguration = SavedStateConfiguration {
   serializersModule = SerializersModule {
     polymorphic(NavKey::class) {
       subclass(ChatsRoute::class)
+      subclass(ChatRoute::class)
       subclass(LibraryRoute::class)
       subclass(CharacterRoute::class)
       subclass(SettingsRoute::class)
@@ -30,6 +33,8 @@ internal val backStackConfiguration = SavedStateConfiguration {
       subclass(PresetRoute::class)
       subclass(PresetEntryRoute::class)
       subclass(PresetWrapperRoute::class)
+      subclass(PersonaRoute.Saved::class)
+      subclass(PersonaRoute.New::class)
     }
   }
 }

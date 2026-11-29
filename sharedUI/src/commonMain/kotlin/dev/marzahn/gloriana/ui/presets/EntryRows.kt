@@ -30,7 +30,7 @@ import dev.marzahn.gloriana.ui.components.GlorianaSwitch
 import dev.marzahn.gloriana.ui.components.MenuItem
 import dev.marzahn.gloriana.ui.components.tappable
 import dev.marzahn.gloriana.ui.resources.Res
-import dev.marzahn.gloriana.ui.resources.delete_group
+import dev.marzahn.gloriana.ui.resources.delete
 import dev.marzahn.gloriana.ui.resources.delete_group_detail
 import dev.marzahn.gloriana.ui.resources.filled_in
 import dev.marzahn.gloriana.ui.resources.fold_group
@@ -43,7 +43,7 @@ import dev.marzahn.gloriana.ui.resources.ic_drag_indicator
 import dev.marzahn.gloriana.ui.resources.ic_edit
 import dev.marzahn.gloriana.ui.resources.ic_expand_more
 import dev.marzahn.gloriana.ui.resources.more_for
-import dev.marzahn.gloriana.ui.resources.rename_group
+import dev.marzahn.gloriana.ui.resources.rename
 import dev.marzahn.gloriana.ui.resources.unfold_group
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import org.jetbrains.compose.resources.painterResource
@@ -169,11 +169,11 @@ internal fun GroupRow(
       GlorianaMoreMenu(
         stringResource(Res.string.more_for, group.name),
         listOf(
-          MenuItem(stringResource(Res.string.rename_group), Res.drawable.ic_edit, {
+          MenuItem(stringResource(Res.string.rename), Res.drawable.ic_edit, {
             actions.onAskGroup(GroupPrompt.Rename(group.id, group.name))
           }),
           MenuItem(
-            stringResource(Res.string.delete_group),
+            stringResource(Res.string.delete),
             Res.drawable.ic_delete,
             { actions.onIntent(PresetIntent.DeleteGroup(group.id)) },
             detail = stringResource(Res.string.delete_group_detail),

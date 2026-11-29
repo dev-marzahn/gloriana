@@ -11,7 +11,6 @@ import dev.marzahn.gloriana.ui.resources.error_base_url_port
 import dev.marzahn.gloriana.ui.resources.error_base_url_query
 import dev.marzahn.gloriana.ui.resources.error_base_url_scheme
 import dev.marzahn.gloriana.ui.resources.error_base_url_user
-import dev.marzahn.gloriana.ui.resources.error_below_context
 import dev.marzahn.gloriana.ui.resources.error_content_type
 import dev.marzahn.gloriana.ui.resources.error_format_empty
 import dev.marzahn.gloriana.ui.resources.error_header_name_empty
@@ -35,10 +34,6 @@ sealed interface FormField {
   data object Key : FormField
 
   data object Model : FormField
-
-  data object ContextSize : FormField
-
-  data object MaxReplyTokens : FormField
 
   data class SamplerField(val sampler: Sampler) : FormField
 
@@ -77,8 +72,6 @@ sealed interface FieldError {
   data object ModelEmpty : Fixed(Res.string.error_model_empty)
 
   data object WholeAboveZero : Fixed(Res.string.error_whole_above_zero)
-
-  data object NotBelowContextSize : Fixed(Res.string.error_below_context)
 
   data object HeaderNameEmpty : Fixed(Res.string.error_header_name_empty)
 
@@ -125,7 +118,7 @@ data class FormErrors(val fields: Map<FormField, FieldError> = emptyMap()) {
 
 fun ConnectionForm.fieldOrder(): List<FormField> =
   listOf(FormField.Name, FormField.Format, FormField.BaseUrl, FormField.Key) +
-    listOf(FormField.Model, FormField.ContextSize, FormField.MaxReplyTokens) +
+    FormField.Model +
     Sampler.entries.map(FormField::SamplerField) +
     FormField.Timeout +
     headers.flatMap { listOf(FormField.HeaderName(it.id), FormField.HeaderValue(it.id)) } +
@@ -147,12 +140,8 @@ internal fun ConnectionForm.fieldError(problem: ConnectionProblem): FieldProblem
   ConnectionProblem.BaseUrlHasQuery, ConnectionProblem.BaseUrlHasFragment ->
     FormField.BaseUrl shows FieldError.BaseUrlQueryOrFragment
   ConnectionProblem.BaseUrlBadCharacter -> FormField.BaseUrl shows FieldError.BaseUrlBadCharacter
-  ConnectionProblem.ContextSizeNotPositive -> FormField.ContextSize shows FieldError.WholeAboveZero
-  ConnectionProblem.MaxReplyTokensNotPositive -> FormField.MaxReplyTokens shows FieldError.WholeAboveZero
-  ConnectionProblem.MaxReplyTokensNotBelowContextSize -> FormField.MaxReplyTokens shows FieldError.NotBelowContextSize
   ConnectionProblem.TimeoutNotPositive -> FormField.Timeout shows FieldError.WholeAboveZero
-  is ConnectionProblem.SamplerOutOfRange ->
-    FormField.SamplerField(problem.sampler) shows FieldError.Sampler(SamplerError.OutOfRange(problem.range))
+  is ConnectionProblem.SamplerOutOfRange -> samplerOutOfRange(problem)
   is ConnectionProblem.SamplerNotFinite ->
     FormField.SamplerField(problem.sampler) shows FieldError.Sampler(SamplerError.NotANumber)
   is ConnectionProblem.KeyBadCharacter -> FormField.Key shows FieldError.KeyBadCharacter(problem.character)
@@ -169,6 +158,11 @@ internal fun ConnectionForm.fieldError(problem: ConnectionProblem): FieldProblem
   is ConnectionProblem.HeaderContentTypeInvalid -> headerValue(problem.index) { FieldError.ContentTypeInvalid }
   is ConnectionProblem.HeaderValueGone -> headerValue(problem.index) { FieldError.HeaderValueMissing }
   is ConnectionProblem.HeaderValueMissing -> headerValue(problem.index) { FieldError.HeaderValueMissing }
+}
+
+private fun samplerOutOfRange(problem: ConnectionProblem.SamplerOutOfRange): FieldProblem {
+  val error = SamplerError.OutOfRange(problem.value, problem.format, problem.range)
+  return FormField.SamplerField(problem.sampler) shows FieldError.Sampler(error)
 }
 
 private fun ConnectionForm.headerName(index: Int, error: (HeaderRow) -> FieldError) =

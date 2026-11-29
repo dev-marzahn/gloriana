@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -18,31 +19,34 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.marzahn.gloriana.ui.components.DefaultDeletion
+import dev.marzahn.gloriana.ui.components.DefaultMark
 import dev.marzahn.gloriana.ui.components.DetailHeader
 import dev.marzahn.gloriana.ui.components.DetailPage
 import dev.marzahn.gloriana.ui.components.DetailSkeleton
 import dev.marzahn.gloriana.ui.components.GlorianaButton
 import dev.marzahn.gloriana.ui.components.InfoCard
-import dev.marzahn.gloriana.ui.components.NotDeletedNote
 import dev.marzahn.gloriana.ui.components.NoteCard
 import dev.marzahn.gloriana.ui.components.NoteLine
-import dev.marzahn.gloriana.ui.components.PageBack
 import dev.marzahn.gloriana.ui.components.PageName
 import dev.marzahn.gloriana.ui.components.RetryNote
 import dev.marzahn.gloriana.ui.components.SaveButton
 import dev.marzahn.gloriana.ui.components.SkeletonHeader
 import dev.marzahn.gloriana.ui.components.boldThenPlain
 import dev.marzahn.gloriana.ui.components.textWith
+import dev.marzahn.gloriana.ui.lists.DefaultAndDeleteMenu
+import dev.marzahn.gloriana.ui.lists.ItemWorkNotes
 import dev.marzahn.gloriana.ui.navigation.Destination
 import dev.marzahn.gloriana.ui.navigation.GuardUnsavedChanges
+import dev.marzahn.gloriana.ui.navigation.LocalPageBack
 import dev.marzahn.gloriana.ui.navigation.LocalShellNavigator
 import dev.marzahn.gloriana.ui.navigation.UnsavedPage
 import dev.marzahn.gloriana.ui.resources.Res
-import dev.marzahn.gloriana.ui.resources.back_to_settings
 import dev.marzahn.gloriana.ui.resources.changes_not_saved
 import dev.marzahn.gloriana.ui.resources.connection_error
 import dev.marzahn.gloriana.ui.resources.connection_error_detail
 import dev.marzahn.gloriana.ui.resources.discard_new_connection
+import dev.marzahn.gloriana.ui.resources.discard_title
 import dev.marzahn.gloriana.ui.resources.followed_by_dot
 import dev.marzahn.gloriana.ui.resources.ic_check_circle_20
 import dev.marzahn.gloriana.ui.resources.ic_hub
@@ -58,6 +62,7 @@ import dev.marzahn.gloriana.ui.resources.this_connection
 import dev.marzahn.gloriana.ui.text.withOneDecimal
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import org.jetbrains.compose.resources.stringResource
+import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
 import kotlin.time.DurationUnit
 
@@ -74,14 +79,26 @@ class FocusRequesters {
 @Composable
 fun ConnectionScreen(route: ConnectionRoute, modifier: Modifier = Modifier) {
   val viewModel: ConnectionViewModel = koinViewModel()
+  val sessions: ConnectionSessions = koinInject()
   val navigator = LocalShellNavigator.current
   val focus = remember { FocusRequesters() }
   LaunchedEffect(viewModel, route) { viewModel.show(route) }
+  DisposableEffect(route) {
+    onDispose {
+      if (route is ConnectionRoute.Saved && route !in navigator.stack(Destination.Settings)) {
+        sessions.storedWork.closed(route.id)
+      }
+    }
+  }
   LaunchedEffect(viewModel) {
     viewModel.events.collect { event ->
       when (event) {
         is PageEvent.Focus -> focus.of(event.field).requestFocus()
         is PageEvent.Saved -> navigator.replaceWithoutAsking(Destination.Settings, shown = route, with = event.route)
+        PageEvent.UsedInChat -> {
+          navigator.closeWithoutAsking(Destination.Settings, route)
+          navigator.select(Destination.Chats)
+        }
       }
     }
   }
@@ -106,6 +123,7 @@ fun ConnectionScreen(route: ConnectionRoute, modifier: Modifier = Modifier) {
 private fun unsavedPage(page: ConnectionPageState.Shown, discard: () -> Unit): UnsavedPage {
   val name = page.form.name.trim().ifEmpty { page.saved?.fields?.name.orEmpty() }
   return UnsavedPage(
+    leavingTitle = stringResource(Res.string.discard_title),
     leavingMessage = if (name.isEmpty()) {
       stringResource(Res.string.discard_new_connection)
     } else {
@@ -123,7 +141,7 @@ internal fun ConnectionContent(
   focus: FocusRequesters,
   modifier: Modifier = Modifier,
 ) {
-  DetailPage(PageBack(stringResource(Res.string.back_to_settings), actions.onBack), modifier) {
+  DetailPage(LocalPageBack.current(actions.onBack), modifier) {
     when (state) {
       ConnectionPageState.Loading, ConnectionPageState.Gone -> DetailSkeleton(SkeletonHeader.Tile, buttons = 2)
       ConnectionPageState.CouldNotLoad ->
@@ -145,7 +163,7 @@ private fun OutcomeSlot(page: ConnectionPageState.Shown, onIntent: (PageIntent) 
   val standard = GlorianaTheme.motion.standard
   Column(Modifier.animateContentSize(standard.tween())) {
     AnimatedVisibility(
-      page.test != null || page.note != null,
+      page.showsOutcome,
       enter = fadeIn(standard.tween()),
       exit = fadeOut(standard.tween()),
     ) {
@@ -185,9 +203,10 @@ private fun Header(page: ConnectionPageState.Shown, onIntent: (PageIntent) -> Un
     },
     actions = {
       if (saved != null) {
-        ConnectionMoreMenu(
+        DefaultAndDeleteMenu(
           saved.fields.name,
           page.isDefault,
+          DefaultDeletion.Allowed,
           onMakeDefault = { onIntent(PageIntent.MakeDefault) },
           onDelete = { onIntent(PageIntent.AskToDelete) },
         )
@@ -215,15 +234,20 @@ private fun ActionsRow(page: ConnectionPageState.Shown, onIntent: (PageIntent) -
 private fun Outcome(page: ConnectionPageState.Shown, onIntent: (PageIntent) -> Unit) {
   val name = page.form.name.trim().ifEmpty { stringResource(Res.string.this_connection) }
   val note = page.note
-  when {
-    note == PageNote.NotDeleted -> NotDeletedNote(name, onRetry = { onIntent(PageIntent.AskToDelete) })
-    note != null -> NoteCard { NoteLine(note.text(name)) }
-    else -> TestResult(page.test)
+  Column(verticalArrangement = Arrangement.spacedBy(GlorianaTheme.spacing.s8)) {
+    ItemWorkNotes(
+      page.work,
+      name,
+      DefaultDeletion.Allowed,
+      onMakeDefault = { onIntent(PageIntent.MakeDefault) },
+      onAskToDelete = { onIntent(PageIntent.AskToDelete) },
+    )
+    if (note != null) NoteCard { NoteLine(note.text(name)) } else TestResult(page.test)
   }
 }
 
 @Composable
-private fun TestResult(test: TestOutcome?) {
+internal fun TestResult(test: TestOutcome?) {
   when (test) {
     is TestOutcome.Passed ->
       PassedBox(

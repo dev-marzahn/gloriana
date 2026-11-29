@@ -1,15 +1,21 @@
 package dev.marzahn.gloriana.ui.connections
 
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import dev.marzahn.gloriana.logic.connection.Sampler
+import dev.marzahn.gloriana.logic.connection.SamplerRange
+import dev.marzahn.gloriana.ui.components.GlorianaSlider
 import dev.marzahn.gloriana.ui.components.GlorianaTextField
 import dev.marzahn.gloriana.ui.components.SettingRow
+import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import org.jetbrains.compose.resources.stringResource
 
 private val SamplerFieldWidth = 96.dp
@@ -17,22 +23,44 @@ private val SamplerFieldWidth = 96.dp
 @Composable
 fun SamplerRow(
   sampler: Sampler,
+  range: SamplerRange,
   text: String,
   hint: String,
   errorText: String?,
   onChange: (String) -> Unit,
   modifier: Modifier = Modifier,
-  fieldModifier: Modifier = Modifier,
+  controlModifier: Modifier = Modifier,
   enabled: Boolean = true,
+  note: String? = null,
 ) {
-  SettingRow(stringResource(sampler.label), AnnotatedString(hint), errorText, modifier) {
-    GlorianaTextField(
-      value = text,
-      onValueChange = onChange,
-      modifier = fieldModifier.width(SamplerFieldWidth),
-      enabled = enabled,
-      error = errorText,
-      keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-    )
+  val name = stringResource(sampler.label)
+  val scale = range.sliderScale()
+  Column(modifier, verticalArrangement = Arrangement.spacedBy(GlorianaTheme.spacing.s6)) {
+    if (scale == null) {
+      SettingRow(name, AnnotatedString(hint), errorText) {
+        GlorianaTextField(
+          value = text,
+          onValueChange = onChange,
+          modifier = controlModifier.width(SamplerFieldWidth),
+          enabled = enabled,
+          error = errorText,
+          keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+        )
+      }
+    } else {
+      GlorianaSlider(
+        name = name,
+        hint = hint,
+        value = (sampler.entry(text) as? SamplerEntry.Set)?.value?.toDouble(),
+        scale = scale,
+        rangeText = rangeText(range),
+        shown = Double::signed,
+        onChange = { value -> onChange(value?.shown().orEmpty()) },
+        trackModifier = controlModifier,
+        error = errorText,
+        enabled = enabled,
+      )
+    }
+    if (note != null) Text(note, style = GlorianaTheme.type.material.bodySmall, color = GlorianaTheme.colors.textSubtle)
   }
 }

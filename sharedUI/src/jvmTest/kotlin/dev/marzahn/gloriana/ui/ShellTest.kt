@@ -26,12 +26,16 @@ import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.entryProvider
 import androidx.navigationevent.NavigationEventInput
 import androidx.navigationevent.compose.LocalNavigationEventDispatcherOwner
+import dev.marzahn.gloriana.ui.chats.ChatsActions
+import dev.marzahn.gloriana.ui.chats.ChatsContent
 import dev.marzahn.gloriana.ui.chats.ChatsRoute
-import dev.marzahn.gloriana.ui.chats.ChatsScreen
+import dev.marzahn.gloriana.ui.chats.ChatsState
+import dev.marzahn.gloriana.ui.chats.rememberChatTimes
 import dev.marzahn.gloriana.ui.components.EmptyBlock
 import dev.marzahn.gloriana.ui.library.LibraryContent
 import dev.marzahn.gloriana.ui.library.LibraryRoute
 import dev.marzahn.gloriana.ui.library.LibraryState
+import dev.marzahn.gloriana.ui.lists.RowsShown
 import dev.marzahn.gloriana.ui.navigation.Destination
 import dev.marzahn.gloriana.ui.navigation.LocalShellNavigator
 import dev.marzahn.gloriana.ui.navigation.ShellNavigator
@@ -48,11 +52,13 @@ import dev.marzahn.gloriana.ui.resources.destination_library
 import dev.marzahn.gloriana.ui.resources.destination_settings
 import dev.marzahn.gloriana.ui.resources.ic_person_add
 import dev.marzahn.gloriana.ui.resources.library_empty
+import dev.marzahn.gloriana.ui.resources.settings_group_every_connection
 import dev.marzahn.gloriana.ui.settings.ConnectionsList
 import dev.marzahn.gloriana.ui.settings.SettingsActions
 import dev.marzahn.gloriana.ui.settings.SettingsContent
 import dev.marzahn.gloriana.ui.settings.SettingsRoute
 import dev.marzahn.gloriana.ui.settings.SettingsState
+import dev.marzahn.gloriana.ui.testing.rememberUnstoredMoves
 import kotlinx.coroutines.flow.MutableSharedFlow
 import org.jetbrains.compose.resources.getString
 import kotlin.test.Test
@@ -87,13 +93,22 @@ class ShellTest {
       Box(Modifier.size(width, WindowHeight)) {
         GlorianaApp(
           entryProvider<NavKey> {
-            entry<ChatsRoute> { ChatsScreen() }
+            entry<ChatsRoute> {
+              ChatsContent(
+                ChatsState.Loaded(emptyList()),
+                ChatsActions({}, {}, {}),
+                null,
+                rememberChatTimes(),
+              )
+            }
             entry<LibraryRoute> { library() }
             entry<SettingsRoute> {
               SettingsContent(
                 SettingsState(ConnectionsList.Loaded(emptyList())),
                 SettingsActions(onOpen = {}, onCreate = {}, onIntent = {}),
                 selected = null,
+                rows = RowsShown.None,
+                moves = rememberUnstoredMoves(),
               )
             }
             entry<Pushed> { Text(PUSHED) }
@@ -233,7 +248,7 @@ class ShellTest {
 
   private val creatingLibrary: @Composable () -> Unit = {
     val navigator = LocalShellNavigator.current
-    val content = TopLevelContent.Items(nothingPicked, onCreate = { navigator.push(Pushed) }) { header ->
+    val content = TopLevelContent.Items(nothingPicked, 0.dp, onCreate = { navigator.push(Pushed) }) { header ->
       Column { header() }
     }
     TopLevelScreen(Destination.Library, content)
@@ -247,6 +262,15 @@ class ShellTest {
     runOnIdle { harness.navigator.push(Pushed) }
     waitForIdle()
     onNodeWithText(NOTHING_PICKED).assertDoesNotExist()
+  }
+
+  @Test
+  fun aListsGroupLabelSitsOnTheGutter() = runComposeUiTest {
+    showApp(400.dp)
+    onNodeWithText(getString(Res.string.destination_settings)).performClick()
+    waitForIdle()
+
+    assertEquals(16.dp, onNodeWithText(getString(Res.string.settings_group_every_connection)).getBoundsInRoot().left)
   }
 
   @Test

@@ -14,12 +14,10 @@ import dev.marzahn.gloriana.ui.components.GlorianaButton
 import dev.marzahn.gloriana.ui.components.InfoCard
 import dev.marzahn.gloriana.ui.components.NoteCard
 import dev.marzahn.gloriana.ui.components.NoteLine
-import dev.marzahn.gloriana.ui.components.RetryNote
 import dev.marzahn.gloriana.ui.components.boldThenPlain
 import dev.marzahn.gloriana.ui.connections.WriteFailure
+import dev.marzahn.gloriana.ui.lists.RowWorkNote
 import dev.marzahn.gloriana.ui.resources.Res
-import dev.marzahn.gloriana.ui.resources.delete_failed
-import dev.marzahn.gloriana.ui.resources.delete_failed_detail
 import dev.marzahn.gloriana.ui.resources.ic_lock_20
 import dev.marzahn.gloriana.ui.resources.ic_lock_open_20
 import dev.marzahn.gloriana.ui.resources.ic_restart_alt_20
@@ -32,8 +30,6 @@ import dev.marzahn.gloriana.ui.resources.keys_not_erased
 import dev.marzahn.gloriana.ui.resources.keys_unreadable
 import dev.marzahn.gloriana.ui.resources.keys_unreadable_detail
 import dev.marzahn.gloriana.ui.resources.keys_unreadable_until_loaded_detail
-import dev.marzahn.gloriana.ui.resources.not_made_default
-import dev.marzahn.gloriana.ui.resources.not_made_default_detail
 import dev.marzahn.gloriana.ui.resources.start_over
 import dev.marzahn.gloriana.ui.resources.start_over_failed_detail
 import dev.marzahn.gloriana.ui.resources.start_over_keys_erased
@@ -42,9 +38,10 @@ import dev.marzahn.gloriana.ui.resources.unlock
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
+import kotlin.uuid.Uuid
 
 @Composable
-internal fun ConnectionNotes(state: SettingsState, onIntent: (SettingsIntent) -> Unit) {
+internal fun ConnectionNotes(state: SettingsState, pageInDetail: Uuid?, onIntent: (SettingsIntent) -> Unit) {
   Column(verticalArrangement = Arrangement.spacedBy(GlorianaTheme.spacing.s8)) {
     if (state.locked.isNotEmpty()) LockedNote(state.locked) { onIntent(SettingsIntent.AskToUnlock) }
     when (val keys = state.keys) {
@@ -60,16 +57,8 @@ internal fun ConnectionNotes(state: SettingsState, onIntent: (SettingsIntent) ->
       is KeysNote.StartOverFailed -> StartOverNote(failedText(keys.failure), failed = true, onIntent)
       KeysNote.None -> Unit
     }
-    when (val activity = state.rowActivity) {
-      is RowActivity.DeleteFailed -> RetryNote(
-        stringResource(Res.string.delete_failed, activity.row.connection.fields.name),
-        Res.string.delete_failed_detail,
-      ) { onIntent(SettingsIntent.AskToDelete(activity.row)) }
-      is RowActivity.NotMadeDefault -> RetryNote(
-        stringResource(Res.string.not_made_default, activity.row.connection.fields.name),
-        Res.string.not_made_default_detail,
-      ) { onIntent(SettingsIntent.MakeDefault(activity.row)) }
-      RowActivity.Idle, is RowActivity.MakingDefault, is RowActivity.ConfirmingDelete, is RowActivity.Deleting -> Unit
+    state.rowsAtWork(pageInDetail).forEach { atWork ->
+      RowWorkNote(atWork, StoredConnections, { onIntent(SettingsIntent.Row(it)) })
     }
   }
 }

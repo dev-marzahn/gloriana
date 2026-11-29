@@ -15,7 +15,7 @@ sealed interface FieldBlock {
 
   data class Details(val summary: List<Inline>, val blocks: List<FieldBlock>) : FieldBlock
 
-  data class ImageNotLoaded(val alt: String) : FieldBlock
+  data class Image(val url: String, val alt: String) : FieldBlock
 
   data class AsWritten(val text: String) : FieldBlock
 }
@@ -45,7 +45,7 @@ sealed interface Inline {
 
   data class AsWritten(val text: String) : Inline
 
-  data class Image(val alt: String) : Inline
+  data class Image(val url: String, val alt: String) : Inline
 
   data object LineBreak : Inline
 }

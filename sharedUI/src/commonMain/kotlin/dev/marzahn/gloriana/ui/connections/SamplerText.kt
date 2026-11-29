@@ -7,8 +7,9 @@ import dev.marzahn.gloriana.logic.connection.SamplerKind
 import dev.marzahn.gloriana.logic.connection.SamplerRange
 import dev.marzahn.gloriana.logic.connection.Samplers
 import dev.marzahn.gloriana.logic.connection.with
+import dev.marzahn.gloriana.ui.components.SliderScale
+import dev.marzahn.gloriana.ui.components.SliderStep
 import dev.marzahn.gloriana.ui.resources.Res
-import dev.marzahn.gloriana.ui.resources.error_sampler_at_least
 import dev.marzahn.gloriana.ui.resources.error_sampler_no_format
 import dev.marzahn.gloriana.ui.resources.error_sampler_number
 import dev.marzahn.gloriana.ui.resources.error_sampler_range
@@ -16,6 +17,13 @@ import dev.marzahn.gloriana.ui.resources.error_sampler_whole
 import dev.marzahn.gloriana.ui.resources.range_at_least
 import dev.marzahn.gloriana.ui.resources.range_between
 import dev.marzahn.gloriana.ui.resources.range_whole
+import dev.marzahn.gloriana.ui.resources.sampler_about_frequency_penalty
+import dev.marzahn.gloriana.ui.resources.sampler_about_presence_penalty
+import dev.marzahn.gloriana.ui.resources.sampler_about_seed
+import dev.marzahn.gloriana.ui.resources.sampler_about_seed_default
+import dev.marzahn.gloriana.ui.resources.sampler_about_temperature
+import dev.marzahn.gloriana.ui.resources.sampler_about_top_k
+import dev.marzahn.gloriana.ui.resources.sampler_about_top_p
 import dev.marzahn.gloriana.ui.resources.sampler_frequency_penalty
 import dev.marzahn.gloriana.ui.resources.sampler_presence_penalty
 import dev.marzahn.gloriana.ui.resources.sampler_seed
@@ -28,6 +36,7 @@ import kotlin.math.abs
 import kotlin.math.floor
 
 private const val LARGEST_EXACT_WHOLE = 1e15
+private const val MINUS_SIGN = '−'
 
 sealed interface SamplerEntry {
   data object Unset : SamplerEntry
@@ -44,7 +53,7 @@ sealed interface SamplerError {
 
   data object NotWhole : SamplerError
 
-  data class OutOfRange(val range: SamplerRange) : SamplerError
+  data class OutOfRange(val value: Number, val format: ApiFormat, val range: SamplerRange) : SamplerError
 
   data class NoFormatTakes(val value: Number, val widest: SamplerRange) : SamplerError
 }
@@ -76,18 +85,16 @@ data class SamplerTexts(val texts: Map<Sampler, String>) {
     only.mapNotNull { sampler -> sampler.entry(this[sampler]).error?.let { sampler to it } }.toMap()
 
   fun toSamplers(only: Set<Sampler> = Sampler.entries.toSet()): Samplers =
-    only.fold(Samplers()) { samplers, sampler ->
-      samplers.with(sampler, (sampler.entry(this[sampler]) as? SamplerEntry.Set)?.value)
-    }
+    only.fold(Samplers()) { samplers, sampler -> samplers.with(sampler, valueOf(sampler)) }
 
-  fun isSet(sampler: Sampler): Boolean = this[sampler].isNotBlank()
+  fun valueOf(sampler: Sampler): Number? = (sampler.entry(this[sampler]) as? SamplerEntry.Set)?.value
 
-  fun holdsValue(sampler: Sampler): Boolean = sampler.entry(this[sampler]) is SamplerEntry.Set
+  fun holdsValue(sampler: Sampler): Boolean = valueOf(sampler) != null
 
   fun sameAs(other: SamplerTexts): Boolean = byValue() == other.byValue()
 
   private fun byValue(): Map<Sampler, String> = Sampler.entries.associateWith { sampler ->
-    (sampler.entry(this[sampler]) as? SamplerEntry.Set)?.value?.shown() ?: this[sampler].trim()
+    valueOf(sampler)?.shown() ?: this[sampler].trim()
   }
 
   companion object {
@@ -112,14 +119,8 @@ val Sampler.label: StringResource
     Sampler.Seed -> Res.string.sampler_seed
   }
 
-class FormatRange(val formats: List<ApiFormat>, val range: SamplerRange)
-
-fun Sampler.rangesByFormat(): List<FormatRange> =
-  ApiFormat.entries.mapNotNull { format -> format.samplerRanges[this]?.let { format to it } }
-    .groupBy({ it.second }, { it.first })
-    .map { (range, formats) -> FormatRange(formats, range) }
-
-fun Sampler.widestRange(): SamplerRange? = rangesByFormat().maxByOrNull { it.range.span }?.range
+fun Sampler.widestRange(): SamplerRange? =
+  ApiFormat.entries.mapNotNull { it.samplerRanges[this] }.maxByOrNull { it.span }
 
 private val SamplerRange.span: Double
   get() = when (this) {
@@ -137,13 +138,39 @@ private sealed interface RangeShape {
 
 private val SamplerRange.shape: RangeShape
   get() = when (this) {
-    is SamplerRange.Decimal -> RangeShape.Between(range.start.shown(), range.endInclusive.shown())
+    is SamplerRange.Decimal -> RangeShape.Between(range.start.signed(), range.endInclusive.signed())
     is SamplerRange.Whole -> when {
       range.first == Long.MIN_VALUE && range.last == Long.MAX_VALUE -> RangeShape.AnyWhole
-      range.last == Long.MAX_VALUE -> RangeShape.AtLeast(range.first.shown())
-      else -> RangeShape.Between(range.first.shown(), range.last.shown())
+      range.last == Long.MAX_VALUE -> RangeShape.AtLeast(range.first.signed())
+      else -> RangeShape.Between(range.first.signed(), range.last.signed())
     }
   }
+
+fun Number.signed(): String = shown().replace('-', MINUS_SIGN)
+
+fun SamplerRange.sliderScale(): SliderScale? = when (this) {
+  is SamplerRange.Decimal -> SliderScale(range, SliderStep.Hundredth)
+  is SamplerRange.Whole ->
+    if (range.first == Long.MIN_VALUE || range.last == Long.MAX_VALUE) {
+      null
+    } else {
+      SliderScale(range.first.toDouble()..range.last.toDouble(), SliderStep.Whole)
+    }
+}
+
+enum class SeedFallback(val about: StringResource) {
+  ModelSettings(Res.string.sampler_about_seed),
+  Random(Res.string.sampler_about_seed_default),
+}
+
+fun Sampler.about(seedFallback: SeedFallback): StringResource = when (this) {
+  Sampler.Temperature -> Res.string.sampler_about_temperature
+  Sampler.TopP -> Res.string.sampler_about_top_p
+  Sampler.TopK -> Res.string.sampler_about_top_k
+  Sampler.FrequencyPenalty -> Res.string.sampler_about_frequency_penalty
+  Sampler.PresencePenalty -> Res.string.sampler_about_presence_penalty
+  Sampler.Seed -> seedFallback.about
+}
 
 @Composable
 fun rangeText(range: SamplerRange): String = when (val shape = range.shape) {
@@ -156,10 +183,7 @@ fun rangeText(range: SamplerRange): String = when (val shape = range.shape) {
 fun SamplerError.text(): String = when (this) {
   SamplerError.NotANumber -> stringResource(Res.string.error_sampler_number)
   SamplerError.NotWhole -> stringResource(Res.string.error_sampler_whole)
-  is SamplerError.OutOfRange -> when (val shape = range.shape) {
-    is RangeShape.Between -> stringResource(Res.string.error_sampler_range, shape.least, shape.most)
-    is RangeShape.AtLeast -> stringResource(Res.string.error_sampler_at_least, shape.least)
-    RangeShape.AnyWhole -> stringResource(Res.string.error_sampler_whole)
-  }
+  is SamplerError.OutOfRange ->
+    stringResource(Res.string.error_sampler_range, value.signed(), stringResource(format.label), rangeText(range))
   is SamplerError.NoFormatTakes -> stringResource(Res.string.error_sampler_no_format, value.shown(), rangeText(widest))
 }

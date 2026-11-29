@@ -2,28 +2,32 @@ package dev.marzahn.gloriana.ui.connections
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import dev.marzahn.gloriana.logic.chat.ChatRepository
 import dev.marzahn.gloriana.logic.connection.Connection
 import dev.marzahn.gloriana.logic.connection.ConnectionRepository
-import dev.marzahn.gloriana.logic.connection.GlobalModelSettings
 import dev.marzahn.gloriana.logic.connection.KeysUnlock
 import dev.marzahn.gloriana.logic.connection.SecretsState
 import dev.marzahn.gloriana.logic.connection.api.ConnectionProbe
+import dev.marzahn.gloriana.logic.connection.api.HostModel
 import dev.marzahn.gloriana.logic.connection.secretChecks
 import dev.marzahn.gloriana.logic.connection.secretsState
 import dev.marzahn.gloriana.logic.keys.KeyVault
 import dev.marzahn.gloriana.ui.state.DraftEdit
+import dev.marzahn.gloriana.ui.state.StateCell
 import dev.marzahn.gloriana.ui.state.StoredReads
 import dev.marzahn.gloriana.ui.state.StoredRow
 import dev.marzahn.gloriana.ui.state.StoredValue
 import dev.marzahn.gloriana.ui.state.UnsavedCopy
 import dev.marzahn.gloriana.ui.state.WhileCollected
 import dev.marzahn.gloriana.ui.state.alongside
+import dev.marzahn.gloriana.ui.state.asCell
+import dev.marzahn.gloriana.ui.state.switchingCell
+import dev.marzahn.gloriana.ui.state.update
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.filterNotNull
@@ -32,7 +36,6 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
-import kotlinx.coroutines.flow.update
 
 sealed interface PageIntent {
   sealed interface PageAction : PageIntent
@@ -61,9 +64,11 @@ sealed interface PageIntent {
 
   data object OpenModelList : ProbeIntent
 
+  data object RetryModelList : ProbeIntent
+
   data object CloseModelList : ProbeIntent
 
-  data class PickModel(val model: String) : ProbeIntent
+  data class PickModel(val model: HostModel) : ProbeIntent
 
   sealed interface SubjectIntent : PageAction
 
@@ -88,6 +93,8 @@ sealed interface PageEvent {
   data class Focus(val field: FormField) : PageEvent
 
   data class Saved(val route: ConnectionRoute.Saved) : PageEvent
+
+  data object UsedInChat : PageEvent
 }
 
 internal class ShownConnection(val connection: Connection?, val isDefault: Boolean)
@@ -96,12 +103,13 @@ class ConnectionViewModel(
   private val repository: ConnectionRepository,
   probe: ConnectionProbe,
   private val vault: KeyVault,
-  globalSettings: GlobalModelSettings,
   keys: KeysUnlock,
   commands: ConnectionCommands,
+  private val sessions: ConnectionSessions,
+  chats: ChatRepository,
 ) : ViewModel() {
   private val route = MutableStateFlow<ConnectionRoute?>(null)
-  private val session = MutableStateFlow(PageSession())
+  private val unsavedConnection = MutableStateFlow(ConnectionSession())
   private val reads = StoredReads.rows<ShownConnection>()
   private val eventChannel = Channel<PageEvent>(Channel.BUFFERED)
   val events: Flow<PageEvent> = eventChannel.receiveAsFlow()
@@ -114,8 +122,15 @@ class ConnectionViewModel(
     }
   }
 
+  private val routedCell = route.switchingCell(::cellOf)
+
   val state: StateFlow<ConnectionPageState> =
-    combine(session, vault.state, vault.findings, globalSettings.samplers()) { current, vaultState, findings, global ->
+    combine(
+      routedCell.values,
+      vault.state,
+      vault.findings,
+    ) { whole, vaultState, findings ->
+      val current = whole.page
       val found = when (val stored = current.stored) {
         StoredValue.Loading -> return@combine ConnectionPageState.Loading
         StoredValue.CouldNotLoad -> return@combine ConnectionPageState.CouldNotLoad
@@ -128,34 +143,49 @@ class ConnectionViewModel(
         unsaved = current.unsaved ?: return@combine ConnectionPageState.Loading,
         errors = current.errors,
         secrets = found.connection?.secretsState(vaultState, findings) ?: SecretsState.Usable,
-        globalSamplers = global,
         activity = current.activity,
+        work = whole.work,
         test = current.test,
         note = current.note,
         modelListNote = current.modelListNote,
-        isIdle = current.isIdle,
+        isIdle = whole.isIdle,
+        canEdit = !whole.locksForm,
       )
     }.alongside(following).stateIn(viewModelScope, WhileCollected, ConnectionPageState.Loading)
 
   private val work = PageWork(
-    PageContext(session, viewModelScope, eventChannel, state),
+    PageContext(routedCell, viewModelScope, eventChannel, state),
     repository,
     probe,
     vault,
     keys,
     commands,
+    chats,
   )
 
   fun show(route: ConnectionRoute) {
-    if (this.route.value == route) return
-    session.value = when (route) {
-      is ConnectionRoute.Saved -> PageSession()
-      is ConnectionRoute.New -> PageSession(
-        stored = StoredValue.Found(ShownConnection(null, isDefault = false)),
-        unsaved = unsavedForm(route.start.form()),
+    val shown = this.route.value
+    if (shown == route) return
+    if (shown is ConnectionRoute.Saved) sessions.pageClosed(shown.id)
+    when (route) {
+      is ConnectionRoute.Saved -> sessions.cell(route.id).update { it.copy(page = PageSession()) }
+      is ConnectionRoute.New -> unsavedConnection.value = ConnectionSession(
+        PageSession(
+          stored = StoredValue.Found(ShownConnection(null, isDefault = false)),
+          unsaved = unsavedForm(route.start.form()),
+        ),
       )
     }
     this.route.value = route
+  }
+
+  override fun onCleared() {
+    (route.value as? ConnectionRoute.Saved)?.let { sessions.pageClosed(it.id) }
+  }
+
+  private fun cellOf(route: ConnectionRoute?): StateCell<ConnectionSession> = when (route) {
+    is ConnectionRoute.Saved -> sessions.cell(route.id)
+    is ConnectionRoute.New, null -> unsavedConnection.asCell()
   }
 
   fun on(intent: PageIntent) {
@@ -166,13 +196,13 @@ class ConnectionViewModel(
     }
   }
 
-  private fun followed(route: ConnectionRoute.Saved): Flow<StoredRow<ShownConnection>> = reads.follow(route.uuid) {
-    combine(repository.connection(route.uuid), repository.defaultConnection().catch { emit(null) }) { saved, default ->
+  private fun followed(route: ConnectionRoute.Saved): Flow<StoredRow<ShownConnection>> = reads.follow(route.id) {
+    combine(repository.connection(route.id), repository.defaultConnection()) { saved, default ->
       saved?.let { ShownConnection(it, default == it.id) }
     }
   }.onEach { side ->
-    session.update { current ->
-      if (this.route.value == route) current.withStored(side, route.editsDuringItsFirstSave) else current
+    if (this.route.value == route) {
+      sessions.cell(route.id).update { it.copy(page = it.page.withStored(side, route.editsDuringItsFirstSave)) }
     }
   }
 }

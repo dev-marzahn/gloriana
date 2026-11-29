@@ -39,6 +39,8 @@ import androidx.navigationevent.compose.NavigationBackHandler
 import androidx.navigationevent.compose.rememberNavigationEventState
 import dev.marzahn.gloriana.ui.components.GlorianaSnackbarHost
 import dev.marzahn.gloriana.ui.messages.AppMessages
+import dev.marzahn.gloriana.ui.setup.FirstSetupScreen
+import dev.marzahn.gloriana.ui.setup.SetupGate
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import dev.marzahn.gloriana.ui.theme.LookMotion
 import dev.marzahn.gloriana.ui.theme.Navigation
@@ -51,28 +53,54 @@ internal fun Shell(
   entries: Map<Destination, List<NavEntry<NavKey>>>,
   hasSystemBack: Boolean,
   messages: AppMessages,
+  setupGate: SetupGate,
   modifier: Modifier = Modifier,
 ) {
   LeaveQuestion(navigator)
+  val motion = GlorianaTheme.motion
   CompositionLocalProvider(LocalShellNavigator provides navigator) {
-    val navigation = GlorianaTheme.widthClass.navigation
-    val shellModifier = modifier.fillMaxSize().background(GlorianaTheme.colors.canvas)
-    val besideRail = @Composable { rail: @Composable () -> Unit ->
-      Row(shellModifier) {
-        rail()
-        val insets = ShellInsets.besideRail
-        DestinationContent(navigator, entries, navigation, messages, Modifier.weight(1f).windowInsetsPadding(insets))
+    AnimatedContent(
+      targetState = setupGate,
+      modifier = modifier.fillMaxSize().background(GlorianaTheme.colors.canvas),
+      transitionSpec = { fadeIn(motion.fadeThroughIn.tween()) togetherWith fadeOut(motion.fadeThroughOut.tween()) },
+    ) { gate ->
+      when (gate) {
+        SetupGate.Checking -> Unit
+        SetupGate.Shown -> Box(Modifier.fillMaxSize()) {
+          val pushed = navigator.pushedPages(Destination.Settings).size
+          FirstSetupScreen(entries.getValue(Destination.Settings).takeLast(pushed))
+          MessagesHost(messages, navigator, Modifier.align(Alignment.BottomCenter))
+        }
+        SetupGate.Ended -> Destinations(navigator, entries, hasSystemBack, messages)
       }
     }
-    when (navigation) {
-      Navigation.Bar -> Column(shellModifier) {
-        val insets = if (navigator.atRoot) ShellInsets.topLevelScreen else ShellInsets.safeDrawingWithoutKeyboard
-        DestinationContent(navigator, entries, navigation, messages, Modifier.weight(1f).windowInsetsPadding(insets))
-        if (navigator.atRoot) GlorianaNavigationBar(navigator.current, navigator::select)
-      }
-      Navigation.LabelledRail -> besideRail { LabelledNavigationRail(navigator.current, navigator::select) }
-      Navigation.Workbench -> besideRail { WorkbenchRail(navigator.current, navigator::select) }
+  }
+}
+
+@Composable
+private fun Destinations(
+  navigator: ShellNavigator,
+  entries: Map<Destination, List<NavEntry<NavKey>>>,
+  hasSystemBack: Boolean,
+  messages: AppMessages,
+) {
+  val navigation = GlorianaTheme.widthClass.navigation
+  val shellModifier = Modifier.fillMaxSize()
+  val besideRail = @Composable { rail: @Composable () -> Unit ->
+    Row(shellModifier) {
+      rail()
+      val insets = ShellInsets.besideRail
+      DestinationContent(navigator, entries, navigation, messages, Modifier.weight(1f).windowInsetsPadding(insets))
     }
+  }
+  when (navigation) {
+    Navigation.Bar -> Column(shellModifier) {
+      val insets = if (navigator.atRoot) ShellInsets.topLevelScreen else ShellInsets.safeDrawingWithoutKeyboard
+      DestinationContent(navigator, entries, navigation, messages, Modifier.weight(1f).windowInsetsPadding(insets))
+      if (navigator.atRoot) GlorianaNavigationBar(navigator.current, navigator::select)
+    }
+    Navigation.LabelledRail -> besideRail { LabelledNavigationRail(navigator.current, navigator::select) }
+    Navigation.Workbench -> besideRail { WorkbenchRail(navigator.current, navigator::select) }
   }
   NavigationBackHandler(
     state = rememberNavigationEventState(NavigationEventInfo.None),
@@ -101,9 +129,9 @@ private fun DestinationContent(
       NavDisplay(
         entries = entries.getValue(destination),
         sceneStrategies = sceneStrategies,
-        transitionSpec = push.forward,
-        popTransitionSpec = push.backward,
-        predictivePopTransitionSpec = { push.scrubbedBackward(this) },
+        transitionSpec = { push.forward() },
+        popTransitionSpec = { push.backward() },
+        predictivePopTransitionSpec = { push.scrubbedBackward() },
         onBack = { navigator.pop(destination) },
       )
     }
@@ -123,31 +151,28 @@ private fun MessagesHost(messages: AppMessages, navigator: ShellNavigator, modif
   GlorianaSnackbarHost(hostState, modifier)
 }
 
-private class PushTransitions(distancePx: Int, direction: LayoutDirection, motion: LookMotion) {
+internal class PushTransitions(distancePx: Int, direction: LayoutDirection, motion: LookMotion) {
   private val towardEnd = if (direction == LayoutDirection.Ltr) distancePx else -distancePx
   private val enter = motion.enter
   private val exit = motion.exit
   private val linear: FiniteAnimationSpec<IntOffset> = tween(motion.exit.durationMillis, easing = LinearEasing)
   private val linearFade: FiniteAnimationSpec<Float> = tween(motion.exit.durationMillis, easing = LinearEasing)
 
-  val forward: AnimatedContentTransitionScope<Scene<NavKey>>.() -> ContentTransform = {
+  fun forward(): ContentTransform =
     (slideInHorizontally(enter.tween()) { towardEnd } + fadeIn(enter.tween())) togetherWith
       (slideOutHorizontally(exit.tween()) { -towardEnd } + fadeOut(exit.tween()))
-  }
 
-  val backward: AnimatedContentTransitionScope<Scene<NavKey>>.() -> ContentTransform = {
+  fun backward(): ContentTransform =
     (slideInHorizontally(enter.tween()) { -towardEnd } + fadeIn(enter.tween())) togetherWith
       (slideOutHorizontally(exit.tween()) { towardEnd } + fadeOut(exit.tween()))
-  }
 
-  val scrubbedBackward: AnimatedContentTransitionScope<Scene<NavKey>>.() -> ContentTransform = {
+  fun scrubbedBackward(): ContentTransform =
     (slideInHorizontally(linear) { -towardEnd } + fadeIn(linearFade)) togetherWith
       (slideOutHorizontally(linear) { towardEnd } + fadeOut(linearFade))
-  }
 }
 
 @Composable
-private fun rememberPushTransitions(): PushTransitions {
+internal fun rememberPushTransitions(): PushTransitions {
   val distancePx = with(LocalDensity.current) { PushDistance.roundToPx() }
   val direction = LocalLayoutDirection.current
   val motion = GlorianaTheme.motion

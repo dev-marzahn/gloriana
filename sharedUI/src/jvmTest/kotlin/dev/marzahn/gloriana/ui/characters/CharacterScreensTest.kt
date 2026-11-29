@@ -10,6 +10,8 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasText
@@ -24,6 +26,7 @@ import dev.marzahn.gloriana.logic.assets.AssetHash
 import dev.marzahn.gloriana.logic.characters.AssetSource
 import dev.marzahn.gloriana.logic.characters.CharacterAsset
 import dev.marzahn.gloriana.logic.characters.CharacterFields
+import dev.marzahn.gloriana.logic.characters.ChatsOfDeletedCharacter
 import dev.marzahn.gloriana.logic.characters.DamagedAs
 import dev.marzahn.gloriana.logic.characters.ImportFailure
 import dev.marzahn.gloriana.logic.characters.KeptCardFields
@@ -38,6 +41,9 @@ import dev.marzahn.gloriana.ui.library.LibraryState
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.characters_error
 import dev.marzahn.gloriana.ui.resources.create
+import dev.marzahn.gloriana.ui.resources.delete_character_chats
+import dev.marzahn.gloriana.ui.resources.delete_chats_too
+import dev.marzahn.gloriana.ui.resources.delete_keep_chats
 import dev.marzahn.gloriana.ui.resources.delete_part_assets
 import dev.marzahn.gloriana.ui.resources.edit
 import dev.marzahn.gloriana.ui.resources.export
@@ -167,7 +173,7 @@ class CharacterScreensTest {
   )
 
   private fun shown(character: dev.marzahn.gloriana.logic.characters.Character, export: ExportState? = null) =
-    CharacterPageState.Shown(character, avatarPath = null, export = export, delete = DeleteProgress.Idle)
+    CharacterPageState.Shown(character, avatarPath = null, export = export, delete = DeleteState())
 
   @Test
   fun `the page shows filled fields in order and hides empty ones`() = runComposeUiTest {
@@ -192,18 +198,23 @@ class CharacterScreensTest {
   }
 
   @Test
-  fun `later actions are drawn but not available`() = runComposeUiTest {
+  fun `edit is drawn but not available`() = runComposeUiTest {
     show(phone) { CharacterContent(shown(fullCharacter), PageActions()) }
     onNodeWithContentDescription(getString(Res.string.edit)).assertIsNotEnabled()
-      .assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.StateDescription))
-    onNodeWithText(getString(Res.string.start_chat)).assertIsNotEnabled()
       .assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.StateDescription))
   }
 
   @Test
-  fun `a wide window has Export as the page's only action`() = runComposeUiTest {
+  fun `a phone's page offers Start a chat beside Export`() = runComposeUiTest {
+    show(phone) { CharacterContent(shown(fullCharacter), PageActions()) }
+    onNodeWithText(getString(Res.string.start_chat)).assertIsEnabled()
+    onNodeWithText(getString(Res.string.export)).assertIsDisplayed()
+  }
+
+  @Test
+  fun `a wide window's page offers Start a chat beside Export`() = runComposeUiTest {
     show(desktop) { CharacterContent(shown(fullCharacter), PageActions()) }
-    onNodeWithText(getString(Res.string.start_chat)).assertDoesNotExist()
+    onNodeWithText(getString(Res.string.start_chat)).assertIsEnabled()
     onNodeWithText(getString(Res.string.export)).assertIsDisplayed()
   }
 
@@ -250,8 +261,22 @@ class CharacterScreensTest {
       CharacterAsset("emotion", name, "png", AssetSource.Stored(AssetHash("${index + 1}".repeat(64))))
     }
     val withAvatar = character().copy(avatar = AssetHash("a".repeat(64)), assets = stored)
-    show(phone) { DeleteSheet(withAvatar, deleting = false, onConfirm = {}, onDismiss = {}) }
+    show(phone) { DeleteSheet(withAvatar, DeleteState(DeleteProgress.Confirming), DeleteActions({}, {}, {})) }
     onNodeWithText(getPluralString(Res.plurals.delete_part_assets, 2, 2), substring = true).assertExists()
+    onNodeWithText(getPluralString(Res.plurals.delete_keep_chats, 1, 1)).assertDoesNotExist()
+  }
+
+  @Test
+  fun `a Character with chats asks to keep or delete them, keeping them first`() = runComposeUiTest {
+    var picked = ChatsOfDeletedCharacter.Keep
+    show(phone) {
+      val state = DeleteState(DeleteProgress.Confirming, chats = 3, chatsOfIt = picked)
+      DeleteSheet(character(), state, DeleteActions({ picked = it }, {}, {}))
+    }
+    onNodeWithText(getPluralString(Res.plurals.delete_character_chats, 3, character().fields.name, 3)).assertExists()
+    onNodeWithText(getPluralString(Res.plurals.delete_keep_chats, 3, 3)).assertIsSelected()
+    onNodeWithText(getPluralString(Res.plurals.delete_chats_too, 3, 3)).performClick()
+    assertEquals(ChatsOfDeletedCharacter.Delete, picked)
   }
 
   @Test

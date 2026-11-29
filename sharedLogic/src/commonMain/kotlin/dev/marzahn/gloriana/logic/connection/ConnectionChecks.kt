@@ -6,8 +6,8 @@ internal fun ConnectionFields.normalised(): ConnectionFields =
   copy(name = name.trim(), model = model.trim(), baseUrl = BaseUrl(baseUrl.trim()).withoutTrailingSlash())
 
 internal fun ConnectionFields.problems(): Set<ConnectionProblem> =
-  textProblems(name, model, baseUrl) + numberProblems(contextSize, maxReplyTokens, timeoutSeconds) +
-    samplerProblems(samplers, format.samplerRanges) +
+  textProblems(name, model, baseUrl) + timeoutProblems(timeoutSeconds) +
+    samplerProblems(samplers, format) +
     setOfNotNull(ConnectionProblem.StreamNotBoolean.takeIf { streamValue == StreamValue.NotBoolean })
 
 fun textProblems(name: String, model: String, baseUrl: String): Set<ConnectionProblem> = buildSet {
@@ -16,24 +16,15 @@ fun textProblems(name: String, model: String, baseUrl: String): Set<ConnectionPr
   addAll(baseUrlProblems(BaseUrl(baseUrl.trim()).withoutTrailingSlash()))
 }
 
-fun numberProblems(contextSize: Int?, maxReplyTokens: Int?, timeoutSeconds: Int?): Set<ConnectionProblem> = buildSet {
-  if (contextSize != null && contextSize <= 0) add(ConnectionProblem.ContextSizeNotPositive)
-  if (maxReplyTokens != null && maxReplyTokens <= 0) add(ConnectionProblem.MaxReplyTokensNotPositive)
-  if (contextSize != null && maxReplyTokens != null && !replyFitsIn(contextSize, maxReplyTokens)) {
-    add(ConnectionProblem.MaxReplyTokensNotBelowContextSize)
-  }
-  if (timeoutSeconds != null && timeoutSeconds <= 0) add(ConnectionProblem.TimeoutNotPositive)
-}
+fun timeoutProblems(timeoutSeconds: Int?): Set<ConnectionProblem> =
+  setOfNotNull(ConnectionProblem.TimeoutNotPositive.takeIf { timeoutSeconds != null && timeoutSeconds <= 0 })
 
-private fun replyFitsIn(contextSize: Int, maxReplyTokens: Int): Boolean =
-  contextSize <= 0 || maxReplyTokens < contextSize
-
-fun samplerProblems(samplers: Samplers, ranges: Map<Sampler, SamplerRange>): List<ConnectionProblem> =
+fun samplerProblems(samplers: Samplers, format: ApiFormat): List<ConnectionProblem> =
   Sampler.entries.mapNotNull { sampler ->
     val value = sampler.valueIn(samplers) ?: return@mapNotNull null
-    val range = ranges[sampler]
+    val range = format.samplerRanges[sampler]
     if (range != null) {
-      ConnectionProblem.SamplerOutOfRange(sampler, range).takeUnless { range.holds(value) }
+      ConnectionProblem.SamplerOutOfRange(sampler, value, format, range).takeUnless { range.holds(value) }
     } else {
       ConnectionProblem.SamplerNotFinite(sampler).takeIf { sampler.kind.isNonFinite(value) }
     }

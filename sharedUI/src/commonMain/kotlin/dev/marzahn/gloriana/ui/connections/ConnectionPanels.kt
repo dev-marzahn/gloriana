@@ -2,7 +2,6 @@ package dev.marzahn.gloriana.ui.connections
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Text
@@ -14,7 +13,6 @@ import androidx.compose.ui.text.input.KeyboardType
 import dev.marzahn.gloriana.logic.connection.ApiFormat
 import dev.marzahn.gloriana.logic.connection.BaseUrl
 import dev.marzahn.gloriana.logic.connection.api.requestAddress
-import dev.marzahn.gloriana.ui.components.FieldNote
 import dev.marzahn.gloriana.ui.components.GlorianaDropdownField
 import dev.marzahn.gloriana.ui.components.GlorianaIconButton
 import dev.marzahn.gloriana.ui.components.GlorianaTextField
@@ -29,8 +27,6 @@ import dev.marzahn.gloriana.ui.resources.base_url_hint
 import dev.marzahn.gloriana.ui.resources.base_url_hint_no_format
 import dev.marzahn.gloriana.ui.resources.field_api_format
 import dev.marzahn.gloriana.ui.resources.field_base_url
-import dev.marzahn.gloriana.ui.resources.field_context_size
-import dev.marzahn.gloriana.ui.resources.field_max_reply_tokens
 import dev.marzahn.gloriana.ui.resources.field_model
 import dev.marzahn.gloriana.ui.resources.field_name
 import dev.marzahn.gloriana.ui.resources.ic_list
@@ -44,7 +40,6 @@ import dev.marzahn.gloriana.ui.resources.model_placeholder
 import dev.marzahn.gloriana.ui.resources.pick_api_format
 import dev.marzahn.gloriana.ui.resources.pick_model
 import dev.marzahn.gloriana.ui.resources.plain_http_note
-import dev.marzahn.gloriana.ui.resources.prompt_budget
 import dev.marzahn.gloriana.ui.resources.section_model
 import dev.marzahn.gloriana.ui.resources.section_request
 import dev.marzahn.gloriana.ui.resources.section_samplers
@@ -58,7 +53,7 @@ fun ConnectionPanels(page: ConnectionPageState.Shown, editing: FormEditing, modi
   Column(modifier, verticalArrangement = Arrangement.spacedBy(GlorianaTheme.spacing.s16)) {
     Panel(Res.drawable.ic_send_20, stringResource(Res.string.section_where_requests_go), whereRows(page, editing))
     Panel(Res.drawable.ic_neurology_20, stringResource(Res.string.section_model), modelRows(editing))
-    Panel(Res.drawable.ic_tune_20, stringResource(Res.string.section_samplers), listOf { SamplerRows(page, editing) })
+    Panel(Res.drawable.ic_tune_20, stringResource(Res.string.section_samplers), listOf { SamplerRows(editing) })
     Panel(Res.drawable.ic_settings_ethernet_20, stringResource(Res.string.section_request), requestRows(page, editing))
   }
 }
@@ -140,7 +135,6 @@ private fun BaseUrlRow(editing: FormEditing) {
 
 private fun modelRows(editing: FormEditing): List<PanelRow> = listOf(
   { ModelRow(editing) },
-  { TokenRows(editing) },
 )
 
 @Composable
@@ -159,7 +153,7 @@ private fun ModelRow(editing: FormEditing) {
     FormField.Model,
     stringResource(Res.string.field_model),
     editing.form.model,
-    { form, text -> form.copy(model = text) },
+    { form, text -> form.withModel(text) },
     hint = note,
     placeholder = stringResource(Res.string.model_placeholder),
     trailing = {
@@ -173,30 +167,3 @@ private fun ModelRow(editing: FormEditing) {
   )
 }
 
-@Composable
-private fun TokenRows(editing: FormEditing) {
-  val form = editing.form
-  Column(verticalArrangement = Arrangement.spacedBy(GlorianaTheme.spacing.s6)) {
-    Row(horizontalArrangement = Arrangement.spacedBy(GlorianaTheme.spacing.s12)) {
-      TextRow(
-        editing,
-        FormField.ContextSize,
-        stringResource(Res.string.field_context_size),
-        form.contextSize,
-        { current, text -> current.copy(contextSize = text) },
-        Modifier.weight(1f),
-        keyboardType = KeyboardType.Number,
-      )
-      TextRow(
-        editing,
-        FormField.MaxReplyTokens,
-        stringResource(Res.string.field_max_reply_tokens),
-        form.maxReplyTokens,
-        { current, text -> current.copy(maxReplyTokens = text) },
-        Modifier.weight(1f),
-        keyboardType = KeyboardType.Number,
-      )
-    }
-    form.promptBudget?.let { FieldNote(AnnotatedString(stringResource(Res.string.prompt_budget, it.toString())), null) }
-  }
-}

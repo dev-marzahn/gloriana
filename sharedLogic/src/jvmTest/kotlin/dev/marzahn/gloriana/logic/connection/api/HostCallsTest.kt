@@ -42,8 +42,8 @@ class HostCallsTest {
   @Test
   fun aNetworkFailureIsUnreachableAndABugIsNotCaught() = runBlocking {
     val request = get("record")
-    val offline = HostCalls { throw IOException("connection reset") }
-    val broken = HostCalls { error("a bug while building the client") }
+    val offline = HostCalls({ throw IOException("connection reset") }, OpenLocalNetwork)
+    val broken = HostCalls({ error("a bug while building the client") }, OpenLocalNetwork)
 
     assertEquals(ModelApiError.Unreachable, assertIs<HostReply.Failed>(offline.whole(request)).error)
     assertEquals(

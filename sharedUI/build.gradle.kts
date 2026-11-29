@@ -38,6 +38,7 @@ kotlin {
       implementation(libs.koin.compose.navigation3)
       implementation(libs.jetbrains.markdown)
       implementation(libs.ksoup)
+      implementation(libs.coil.compose)
     }
     androidMain.dependencies {
       implementation(libs.androidx.activity.compose)

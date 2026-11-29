@@ -11,11 +11,15 @@ import dev.marzahn.gloriana.logic.connection.HeaderDraft
 import dev.marzahn.gloriana.logic.connection.HeaderValueInput
 import dev.marzahn.gloriana.logic.connection.KeyInput
 import dev.marzahn.gloriana.logic.connection.customBodyText
-import dev.marzahn.gloriana.logic.connection.numberProblems
+import dev.marzahn.gloriana.logic.connection.hostContextTokensAfterModelChange
+import dev.marzahn.gloriana.logic.connection.listing
 import dev.marzahn.gloriana.logic.connection.problems
 import dev.marzahn.gloriana.logic.connection.samplerProblems
 import dev.marzahn.gloriana.logic.connection.textProblems
+import dev.marzahn.gloriana.logic.connection.timeoutProblems
 import dev.marzahn.gloriana.logic.connection.withCustomBody
+import dev.marzahn.gloriana.logic.connection.api.HostModel
+
 @ConsistentCopyVisibility
 data class TypedSecret private constructor(val text: SecretText) : KeyEdit, ValueEdit {
   override val isEntering: Boolean get() = true
@@ -74,13 +78,19 @@ data class HeaderRow(val id: Int, val name: String, val storedName: String?, val
     (value == ValueEdit.Kept || value == ValueEdit.Entering)
 }
 
+class NewHeader(val id: Int) {
+  fun addedTo(form: ConnectionForm) = if (form.headers.any { it.id == id }) {
+    form
+  } else {
+    form.copy(headers = form.headers + HeaderRow(id, "", null, ValueEdit.Entering))
+  }
+}
+
 data class ConnectionForm(
   val name: String,
   val format: ApiFormat?,
   val baseUrl: String,
   val model: String,
-  val contextSize: String,
-  val maxReplyTokens: String,
   val streaming: Boolean,
   val includeUsage: Boolean,
   val samplers: SamplerTexts,
@@ -89,15 +99,9 @@ data class ConnectionForm(
   val keyStored: Boolean,
   val key: KeyEdit,
   val headers: List<HeaderRow>,
+  val hostContextTokens: Int? = null,
 ) {
   val keptHeaders: List<HeaderRow> get() = headers.filterNot { it.isBlank }
-
-  val promptBudget: Int?
-    get() {
-      val context = contextSize.wholeNumber() ?: return null
-      val reply = maxReplyTokens.wholeNumber() ?: return null
-      return (context - reply).takeIf { it > 0 }
-    }
 
   val keyContext: KeyContext
     get() = when (keyInput()) {
@@ -113,7 +117,10 @@ data class ConnectionForm(
   private fun startsEnteringKey(after: ConnectionForm) = after.key.isEntering && after.key != key &&
     (key == KeyEdit.Kept || key == KeyEdit.Entering)
 
-  fun withHeader() = copy(headers = headers + HeaderRow(nextHeaderId(), "", null, ValueEdit.Entering))
+  fun withModel(chosen: String) =
+    copy(model = chosen, hostContextTokens = hostContextTokensAfterModelChange(hostContextTokens, model, chosen))
+
+  fun newHeader() = NewHeader(nextHeaderId)
 
   fun withoutHeader(id: Int) = copy(headers = headers.filterNot { it.id == id })
 
@@ -125,12 +132,10 @@ data class ConnectionForm(
 
   private fun headersOrNoKey() = if (keptHeaders.isNotEmpty()) KeyContext.HeadersOnly else KeyContext.NoKey
 
-  private fun nextHeaderId(): Int = (headers.maxOfOrNull { it.id } ?: -1) + 1
+  private val nextHeaderId: Int get() = (headers.maxOfOrNull { it.id } ?: -1) + 1
 
   private fun comparable() = ComparedForm(
     fields = copy(
-      contextSize = contextSize.byValue(),
-      maxReplyTokens = maxReplyTokens.byValue(),
       timeout = timeout.byValue(),
       samplers = SamplerTexts(emptyMap()),
       key = KeyEdit.Kept,
@@ -171,8 +176,6 @@ data class ConnectionForm(
       format = null,
       baseUrl = "",
       model = "",
-      contextSize = ConnectionFields.DEFAULT_CONTEXT_SIZE.toString(),
-      maxReplyTokens = ConnectionFields.DEFAULT_MAX_REPLY_TOKENS.toString(),
       streaming = true,
       includeUsage = true,
       samplers = SamplerTexts(emptyMap()),
@@ -188,8 +191,6 @@ data class ConnectionForm(
       format = fields.format,
       baseUrl = fields.baseUrl,
       model = fields.model,
-      contextSize = fields.contextSize.toString(),
-      maxReplyTokens = fields.maxReplyTokens.toString(),
       streaming = fields.streaming,
       includeUsage = fields.includeUsage,
       samplers = SamplerTexts.of(fields.samplers),
@@ -198,9 +199,15 @@ data class ConnectionForm(
       keyStored = keyStored,
       key = if (keyStored) KeyEdit.Kept else KeyEdit.Entering,
       headers = headers,
+      hostContextTokens = fields.hostContextTokens,
     )
   }
 }
+
+fun ConnectionForm.withPicked(listed: HostModel) = copy(model = listed.id, hostContextTokens = listed.contextSize)
+
+fun ConnectionForm.withContextSizeFrom(models: List<HostModel>) =
+  models.listing(model)?.let { copy(hostContextTokens = it.contextSize) } ?: this
 
 private fun String.wholeNumber(): Int? = trim().toIntOrNull()
 
@@ -214,20 +221,16 @@ sealed interface FormCheck {
 
 fun ConnectionForm.check(waived: Set<ConnectionProblem> = emptySet()): FormCheck {
   val shownSamplers = format?.samplerRanges?.keys.orEmpty()
-  val contextSize = contextSize.wholeNumber()
-  val maxReplyTokens = maxReplyTokens.wholeNumber()
   val timeout = timeout.wholeNumber()
   val body = CustomBodyText.parse(customBody)
   val key = keyInput()
   val headers = keptHeaders.map { it.draft() }
-  val problems = textProblems(name, model, baseUrl) + numberProblems(contextSize, maxReplyTokens, timeout) +
-    format?.let { samplerProblems(samplers.toSamplers(shownSamplers), it.samplerRanges) }.orEmpty() +
+  val problems = textProblems(name, model, baseUrl) + timeoutProblems(timeout) +
+    format?.let { samplerProblems(samplers.toSamplers(shownSamplers), it) }.orEmpty() +
     key.problems() + headers.problems()
   val readErrors = FormErrors(
     listOfNotNull(
       (FormField.Format to FieldError.FormatEmpty).takeIf { format == null },
-      (FormField.ContextSize to FieldError.WholeAboveZero).takeIf { contextSize == null },
-      (FormField.MaxReplyTokens to FieldError.WholeAboveZero).takeIf { maxReplyTokens == null },
       (FormField.Timeout to FieldError.WholeAboveZero).takeIf { timeout == null },
       body.error()?.let { FormField.CustomBody to it },
     ).toMap() + samplers.entryErrors(shownSamplers).map { (sampler, error) ->
@@ -235,7 +238,7 @@ fun ConnectionForm.check(waived: Set<ConnectionProblem> = emptySet()): FormCheck
     },
   )
   val errors = readErrors + errorsOf(problems - waived)
-  val fields = fields(contextSize, maxReplyTokens, timeout, body)
+  val fields = fields(timeout, body)
   return if (errors.isEmpty() && fields != null) {
     FormCheck.Ready(ConnectionDraft(fields, key, headers))
   } else {
@@ -243,21 +246,14 @@ fun ConnectionForm.check(waived: Set<ConnectionProblem> = emptySet()): FormCheck
   }
 }
 
-private fun ConnectionForm.fields(
-  contextSize: Int?,
-  maxReplyTokens: Int?,
-  timeout: Int?,
-  body: CustomBodyText,
-): ConnectionFields? = when {
-  format == null || body !is CustomBodyText.Object -> null
-  contextSize == null || maxReplyTokens == null || timeout == null -> null
+private fun ConnectionForm.fields(timeout: Int?, body: CustomBodyText): ConnectionFields? = when {
+  format == null || body !is CustomBodyText.Object || timeout == null -> null
   else -> ConnectionFields(
     name = name,
     format = format,
     baseUrl = baseUrl,
     model = model,
-    contextSize = contextSize,
-    maxReplyTokens = maxReplyTokens,
+    hostContextTokens = hostContextTokens,
     streaming = streaming,
     includeUsage = includeUsage,
     samplers = samplers.toSamplers(),

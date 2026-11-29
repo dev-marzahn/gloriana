@@ -9,7 +9,14 @@ import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 
 @Immutable
-data class LookType(val material: Typography, val message: TextStyle, val reading: TextStyle)
+data class LookType(
+  val material: Typography,
+  val message: TextStyle,
+  val reading: TextStyle,
+  val readingSmall: TextStyle,
+)
+
+fun TextStyle.withTabularFigures(): TextStyle = copy(fontFeatureSettings = "tnum")
 
 private enum class Family { Display, Ui }
 
@@ -62,6 +69,7 @@ private val LabelMedium = ui(FontWeight.Medium, touch = Size12)
 private val LabelSmall = ui(FontWeight.Normal, touch = Size12, dense = Dense11)
 private val Message = literata(size = 17, line = 27)
 private val Reading = literata(size = 16, line = 25)
+private val ReadingSmall = literata(size = 15, line = 25)
 
 fun lookType(fonts: LookFonts, widthClass: WidthClass): LookType {
   val pointerDense = widthClass.pointerDense
@@ -86,5 +94,6 @@ fun lookType(fonts: LookFonts, widthClass: WidthClass): LookType {
     ),
     message = Message.resolve(),
     reading = Reading.resolve(),
+    readingSmall = ReadingSmall.resolve(),
   )
 }

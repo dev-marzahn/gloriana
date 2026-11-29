@@ -7,9 +7,21 @@ import dev.marzahn.gloriana.ui.characters.CharacterRoute
 import dev.marzahn.gloriana.ui.characters.CharacterScreen
 import dev.marzahn.gloriana.ui.characters.CharacterViewModel
 import dev.marzahn.gloriana.ui.characters.RepositoryCardImporter
+import dev.marzahn.gloriana.ui.chats.ChatChoices
+import dev.marzahn.gloriana.ui.chats.ChatDrafts
+import dev.marzahn.gloriana.ui.chats.ChatExports
+import dev.marzahn.gloriana.ui.chats.ChatPageSource
+import dev.marzahn.gloriana.ui.chats.ChatPanelChoice
+import dev.marzahn.gloriana.ui.chats.ChatRoute
+import dev.marzahn.gloriana.ui.chats.ChatScreen
+import dev.marzahn.gloriana.ui.chats.ChatViewModel
 import dev.marzahn.gloriana.ui.chats.ChatsRoute
 import dev.marzahn.gloriana.ui.chats.ChatsScreen
+import dev.marzahn.gloriana.ui.chats.ChatsViewModel
+import dev.marzahn.gloriana.ui.chats.PersonaPickerItems
+import dev.marzahn.gloriana.ui.chats.StartChatViewModel
 import dev.marzahn.gloriana.ui.connections.ConnectionCommands
+import dev.marzahn.gloriana.ui.connections.ConnectionSessions
 import dev.marzahn.gloriana.ui.connections.ConnectionRoute
 import dev.marzahn.gloriana.ui.connections.ConnectionScreen
 import dev.marzahn.gloriana.ui.connections.ConnectionViewModel
@@ -20,15 +32,20 @@ import dev.marzahn.gloriana.ui.connections.ModelSettingsViewModel
 import dev.marzahn.gloriana.ui.connections.PassphraseRoute
 import dev.marzahn.gloriana.ui.connections.PassphraseScreen
 import dev.marzahn.gloriana.ui.connections.PassphraseViewModel
+import dev.marzahn.gloriana.ui.images.writtenImagesModule
 import dev.marzahn.gloriana.ui.library.LibraryRoute
 import dev.marzahn.gloriana.ui.library.LibraryScreen
 import dev.marzahn.gloriana.ui.library.LibraryViewModel
 import dev.marzahn.gloriana.ui.messages.AppMessages
 import dev.marzahn.gloriana.ui.navigation.QuitRequests
+import dev.marzahn.gloriana.ui.personas.PersonaChoices
+import dev.marzahn.gloriana.ui.personas.personasUiModule
 import dev.marzahn.gloriana.ui.presets.presetsUiModule
 import dev.marzahn.gloriana.ui.settings.SettingsRoute
 import dev.marzahn.gloriana.ui.settings.SettingsScreen
 import dev.marzahn.gloriana.ui.settings.SettingsViewModel
+import dev.marzahn.gloriana.ui.setup.setupUiModule
+import dev.marzahn.gloriana.ui.tasks.NoticeTaps
 import org.koin.core.annotation.KoinExperimentalAPI
 import org.koin.dsl.bind
 import org.koin.dsl.module
@@ -38,13 +55,24 @@ import org.koin.plugin.module.dsl.viewModel
 
 @OptIn(KoinExperimentalAPI::class)
 val uiModule = module {
-  includes(presetsUiModule)
+  includes(presetsUiModule, personasUiModule, setupUiModule, writtenImagesModule)
   single<AppMessages>()
   single<QuitRequests>()
   single<ConnectionCommands>()
+  single<ConnectionSessions>()
   single<RepositoryCardImporter>() bind CardImporter::class
   single<CharacterImports>()
   single<CharacterExports>()
+  single<NoticeTaps>()
+  single<PersonaChoices>() bind PersonaPickerItems::class
+  single<ChatChoices>()
+  single<ChatDrafts>()
+  single<ChatExports>()
+  single<ChatPanelChoice>()
+  single<ChatPageSource>()
+  viewModel<ChatsViewModel>()
+  viewModel<ChatViewModel>()
+  viewModel<StartChatViewModel>()
   viewModel<LibraryViewModel>()
   viewModel<CharacterViewModel>()
   viewModel<SettingsViewModel>()
@@ -53,8 +81,9 @@ val uiModule = module {
   viewModel<PassphraseViewModel>()
   viewModel<KeysGateViewModel>()
   navigation<ChatsRoute> { ChatsScreen() }
+  navigation<ChatRoute> { route -> ChatScreen(route.chatId) }
   navigation<LibraryRoute> { LibraryScreen() }
-  navigation<CharacterRoute> { route -> CharacterScreen(route.uuid) }
+  navigation<CharacterRoute> { route -> CharacterScreen(route) }
   navigation<SettingsRoute> { SettingsScreen() }
   navigation<ConnectionRoute.Saved> { route -> ConnectionScreen(route) }
   navigation<ConnectionRoute.New> { route -> ConnectionScreen(route) }

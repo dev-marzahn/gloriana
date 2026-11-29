@@ -21,5 +21,5 @@ object ProbeWaives {
 interface ConnectionProbe {
   suspend fun test(draft: ConnectionDraft, stored: Connection?): ProbeResult<String>
 
-  suspend fun models(draft: ConnectionDraft, stored: Connection?): ProbeResult<List<String>>
+  suspend fun models(draft: ConnectionDraft, stored: Connection?): ProbeResult<List<HostModel>>
 }

@@ -16,7 +16,6 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isNotEnabled
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
-import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.v2.runComposeUiTest
@@ -24,10 +23,9 @@ import androidx.compose.ui.unit.dp
 import dev.marzahn.gloriana.ui.App
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.cancel
-import dev.marzahn.gloriana.ui.resources.connection_default_mark
+import dev.marzahn.gloriana.ui.resources.default_mark
 import dev.marzahn.gloriana.ui.resources.create
 import dev.marzahn.gloriana.ui.resources.delete
-import dev.marzahn.gloriana.ui.resources.delete_connection
 import dev.marzahn.gloriana.ui.resources.destination_settings
 import dev.marzahn.gloriana.ui.resources.discard
 import dev.marzahn.gloriana.ui.resources.keep_editing
@@ -36,8 +34,14 @@ import dev.marzahn.gloriana.ui.resources.model_placeholder
 import dev.marzahn.gloriana.ui.resources.model_settings
 import dev.marzahn.gloriana.ui.resources.more_for
 import dev.marzahn.gloriana.ui.resources.save
+import dev.marzahn.gloriana.ui.resources.sampler_temperature
 import dev.marzahn.gloriana.ui.resources.saving
+import dev.marzahn.gloriana.ui.resources.slider_not_sent
 import dev.marzahn.gloriana.ui.testing.LiveLibrary
+import dev.marzahn.gloriana.ui.testing.inDetailHeader
+import dev.marzahn.gloriana.ui.testing.setProgress
+import dev.marzahn.gloriana.ui.testing.sliderNamed
+import dev.marzahn.gloriana.ui.testing.sliderShowing
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.getString
 import kotlin.test.Test
@@ -75,13 +79,13 @@ class ConnectionScreensTest {
   private suspend fun ComposeUiTest.rowMenu(name: String) = tap(menuOf(name))
 
   private suspend fun ComposeUiTest.pageMenu(name: String) {
-    val menu = menuOf(name)
-    waitUntil(timeoutMillis = WAIT_MILLIS) { onAllNodes(menu).fetchSemanticsNodes().size == 2 }
-    onAllNodes(menu).onLast().performClick()
+    val menu = menuOf(name).inDetailHeader()
+    waitFor(menu)
+    onNode(menu).performClick()
   }
 
   private suspend fun rowMarkedDefault(name: String) =
-    hasText(name) and hasText(getString(Res.string.connection_default_mark)) and hasClickAction()
+    hasText(name) and hasText(getString(Res.string.default_mark)) and hasClickAction()
 
   private fun listRow(name: String) = hasText(name) and hasClickAction() and !hasSetTextAction()
 
@@ -152,7 +156,7 @@ class ConnectionScreensTest {
       library.created("Work")
       openSettings(library)
       rowMenu("Work")
-      tap(Res.string.delete_connection)
+      tap(Res.string.delete)
       tap(Res.string.delete)
 
       waitUntil(timeoutMillis = WAIT_MILLIS) { library.connections().isEmpty() }
@@ -169,7 +173,7 @@ class ConnectionScreensTest {
       openRow("Work")
       field("Work").performTextReplacement("Work, edited")
       pageMenu("Work")
-      tap(Res.string.delete_connection)
+      tap(Res.string.delete)
       tap(Res.string.delete)
 
       waitUntil(timeoutMillis = WAIT_MILLIS) { library.connections().isEmpty() }
@@ -229,19 +233,19 @@ class ConnectionScreensTest {
     runComposeUiTest {
       openSettings(library)
       tap(Res.string.model_settings)
-      val temperature = hasSetTextAction()
+      val temperature = sliderNamed(getString(Res.string.sampler_temperature))
       waitFor(temperature)
-      onAllNodes(temperature).onFirst().performTextReplacement("0.5")
+      onNode(temperature).setProgress(0.5f)
       library.writes.hold()
       tap(Res.string.save)
       waitFor(hasText(getString(Res.string.saving)))
-      field("0.5").performTextReplacement("0.9")
+      onNode(temperature).setProgress(0.9f)
       waitUntil(timeoutMillis = WAIT_MILLIS) { library.writes.writesCaught > 0 }
       library.writes.release()
 
       waitUntil(timeoutMillis = WAIT_MILLIS) { library.globalSamplers().temperature == 0.5 }
       waitForIdle()
-      field("0.9")
+      waitFor(sliderShowing(getString(Res.string.sampler_temperature), "0.9"))
       tap(Res.string.save)
       waitUntil(timeoutMillis = WAIT_MILLIS) { library.globalSamplers().temperature == 0.9 }
     }
@@ -252,15 +256,15 @@ class ConnectionScreensTest {
     runComposeUiTest {
       openSettings(library)
       tap(Res.string.model_settings)
-      val temperature = hasSetTextAction()
-      waitFor(temperature)
-      onAllNodes(temperature).onFirst().performTextReplacement("0.5")
+      val name = getString(Res.string.sampler_temperature)
+      waitFor(sliderNamed(name))
+      onNode(sliderNamed(name)).setProgress(0.5f)
+      waitFor(sliderShowing(name, "0.5"))
       tap(hasContentDescription(getString(Res.string.destination_settings)) and hasClickAction())
       tap(Res.string.discard)
 
       tap(Res.string.model_settings)
-      waitFor(temperature)
-      assertTrue(onAllNodesWithText("0.5").fetchSemanticsNodes().isEmpty())
+      waitFor(sliderShowing(name, getString(Res.string.slider_not_sent)))
       assertEquals(null, library.globalSamplers().temperature)
     }
   }

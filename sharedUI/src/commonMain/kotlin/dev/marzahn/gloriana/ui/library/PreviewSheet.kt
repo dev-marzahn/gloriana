@@ -18,17 +18,14 @@ import dev.marzahn.gloriana.ui.characters.fields.FieldContent
 import dev.marzahn.gloriana.ui.characters.fields.Folding
 import dev.marzahn.gloriana.ui.characters.fields.rememberFieldBlocks
 import dev.marzahn.gloriana.ui.characters.metaLine
-import dev.marzahn.gloriana.ui.components.tappable
-import dev.marzahn.gloriana.ui.components.ButtonKind
+import dev.marzahn.gloriana.ui.chats.StartChatButton
 import dev.marzahn.gloriana.ui.components.GlorianaButton
 import dev.marzahn.gloriana.ui.components.GlorianaSheet
+import dev.marzahn.gloriana.ui.components.tappable
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.avatar_full_screen
-import dev.marzahn.gloriana.ui.resources.ic_add_comment_20
 import dev.marzahn.gloriana.ui.resources.ic_arrow_forward_20
-import dev.marzahn.gloriana.ui.resources.not_available_yet
 import dev.marzahn.gloriana.ui.resources.open
-import dev.marzahn.gloriana.ui.resources.start_chat
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import org.jetbrains.compose.resources.stringResource
 import kotlin.uuid.Uuid
@@ -87,22 +84,8 @@ fun PreviewSheet(
     }
     Row(Modifier.fillMaxWidth().padding(top = spacing.s16), horizontalArrangement = Arrangement.spacedBy(spacing.s8)) {
       val tall = Modifier.heightIn(min = ButtonHeight)
-      StartChatButton(Modifier.weight(1f).then(tall))
+      StartChatButton(preview.id, Modifier.weight(1f).then(tall), onChatOpen = onDismiss)
       GlorianaButton(stringResource(Res.string.open), onOpen, tall, icon = Res.drawable.ic_arrow_forward_20)
     }
   }
-}
-
-@Composable
-fun StartChatButton(modifier: Modifier = Modifier) {
-  val notYet = stringResource(Res.string.not_available_yet)
-  GlorianaButton(
-    stringResource(Res.string.start_chat),
-    {},
-    modifier,
-    kind = ButtonKind.Primary,
-    icon = Res.drawable.ic_add_comment_20,
-    enabled = false,
-    stateDescription = notYet,
-  )
 }

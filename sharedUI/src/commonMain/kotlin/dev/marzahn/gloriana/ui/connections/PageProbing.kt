@@ -2,10 +2,12 @@ package dev.marzahn.gloriana.ui.connections
 
 import dev.marzahn.gloriana.logic.connection.ConnectionProblem
 import dev.marzahn.gloriana.logic.connection.api.ConnectionProbe
+import dev.marzahn.gloriana.logic.connection.api.HostModel
 import dev.marzahn.gloriana.logic.connection.api.ProbeResult
 import dev.marzahn.gloriana.logic.connection.api.ProbeWaives
-import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.launch
+import dev.marzahn.gloriana.ui.state.DraftEdit
+import dev.marzahn.gloriana.ui.state.UnsavedCopy
+import dev.marzahn.gloriana.ui.state.update
 import kotlin.time.TimeSource
 
 internal class PageProbing(
@@ -19,8 +21,7 @@ internal class PageProbing(
     val page = context.idlePage() ?: return
     val draft = context.ready(page.form, ProbeWaives.test) ?: return
     val probed = Probed(page.form.keyContext, draft.fields.timeoutSeconds)
-    session.update { it.copy(activity = PageActivity.Testing, note = null, test = null) }
-    context.scope.launch {
+    context.launchWhenIdle({ it.copy(activity = PageActivity.Testing, note = null, test = null) }) {
       val started = TimeSource.Monotonic.markNow()
       val step = probe.test(draft, page.saved).step(
         probed,
@@ -44,20 +45,26 @@ internal class PageProbing(
     }
   }
 
-  fun openModelList() {
-    val page = context.idlePage() ?: return
+  fun openModelList() = askForModels { it.isIdle }
+
+  fun retryModelList() = askForModels { it.canRetryModelList }
+
+  private fun askForModels(startable: (ConnectionSession) -> Boolean) {
+    val page = context.pageWhen(startable) ?: return
     val draft = context.ready(page.form, ProbeWaives.modelList) ?: return
     val probed = Probed(page.form.keyContext, draft.fields.timeoutSeconds)
     val asking = PageActivity.PickingModel(ModelList.Asking)
-    session.update { it.copy(activity = asking, modelListNote = null) }
-    context.scope.launch {
+    context.launchWhen(startable, { it.copy(activity = asking, modelListNote = null) }) {
       val step = probe.models(draft, page.saved).step(
         probed,
         done = { models ->
           if (models.isEmpty()) {
             { it.copy(activity = PageActivity.Idle, modelListNote = ModelListNote.NoneListed) }
           } else {
-            { it.copy(activity = PageActivity.PickingModel(ModelList.Listed(models))) }
+            { current ->
+              current.copy(activity = PageActivity.PickingModel(ModelList.Listed(models)))
+                .withUnsaved { it.withContextSizeFrom(models) }
+            }
           }
         },
         failed = { refusal ->
@@ -99,4 +106,13 @@ private inline fun <T> ProbeResult<T>.step(
     is Refusal.Shown -> ProbeStep.Show(failed(refusal))
     Refusal.Locked -> ProbeStep.Locked
   }
+}
+
+private class ContextSizeFromHost(private val models: List<HostModel>) : DraftEdit<ConnectionForm> {
+  override fun applied(to: ConnectionForm) = to.withContextSizeFrom(models)
+}
+
+private fun UnsavedCopy<ConnectionForm>.withContextSizeFrom(models: List<HostModel>): UnsavedCopy<ConnectionForm> {
+  val edit = ContextSizeFromHost(models)
+  return if (edit.applied(draft) == draft) this else edited(edit)
 }

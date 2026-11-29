@@ -9,6 +9,7 @@ import androidx.compose.foundation.lazy.grid.LazyGridScope
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -16,6 +17,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.marzahn.gloriana.ui.characters.CharacterRoute
@@ -34,6 +36,7 @@ import dev.marzahn.gloriana.ui.navigation.LocalShellNavigator
 import dev.marzahn.gloriana.ui.navigation.OpenPagesWhileShown
 import dev.marzahn.gloriana.ui.navigation.TopLevelContent
 import dev.marzahn.gloriana.ui.navigation.TopLevelScreen
+import dev.marzahn.gloriana.ui.personas.PersonasLibrary
 import dev.marzahn.gloriana.ui.presets.PresetsLibrary
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.characters_error
@@ -46,6 +49,7 @@ import dev.marzahn.gloriana.ui.resources.ic_person_add
 import dev.marzahn.gloriana.ui.resources.library_empty
 import dev.marzahn.gloriana.ui.resources.library_empty_text
 import dev.marzahn.gloriana.ui.resources.library_kind_characters
+import dev.marzahn.gloriana.ui.resources.library_kind_personas
 import dev.marzahn.gloriana.ui.resources.library_kind_presets
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import dev.marzahn.gloriana.ui.theme.Navigation
@@ -56,7 +60,7 @@ import kotlin.uuid.Uuid
 
 private const val COLUMNS = 3
 private const val SKELETON_TILES = 6
-private val CardFiles = FileChoice(listOf("png", "json", "charx"), several = true)
+internal val CardFiles = FileChoice(listOf("png", "json", "charx"), several = true)
 
 class LibraryActions(
   val onCreate: () -> Unit = {},
@@ -73,6 +77,7 @@ fun LibraryScreen(modifier: Modifier = Modifier) {
   val kindPicker = @Composable { LibraryKindPicker(navigator.libraryKind) { navigator.showLibraryKind(it) } }
   when (navigator.libraryKind) {
     LibraryKind.Characters -> CharactersLibrary(kindPicker, modifier)
+    LibraryKind.Personas -> PersonasLibrary(kindPicker, modifier)
     LibraryKind.Presets -> PresetsLibrary(kindPicker, modifier)
   }
 }
@@ -86,6 +91,7 @@ private fun LibraryKindPicker(kind: LibraryKind, onPick: (LibraryKind) -> Unit) 
 private val LibraryKind.label: StringResource
   get() = when (this) {
     LibraryKind.Characters -> Res.string.library_kind_characters
+    LibraryKind.Personas -> Res.string.library_kind_personas
     LibraryKind.Presets -> Res.string.library_kind_presets
   }
 
@@ -115,7 +121,7 @@ private fun CharactersLibrary(
       viewModel.showQuestion()
     },
   )
-  val selected = (navigator.stack(Destination.Library).lastOrNull() as? CharacterRoute)?.uuid?.takeIf { onWorkbench }
+  val selected = (navigator.stack(Destination.Library).lastOrNull() as? CharacterRoute)?.id?.takeIf { onWorkbench }
   LibraryContent(state, modifier, actions, selected, kindPicker)
   if (creating) {
     CreateSheet(onImport = { creating = false; picker.pick() }, onDismiss = { creating = false })
@@ -161,14 +167,18 @@ internal fun LibraryContent(
         action = EmptyAction(stringResource(Res.string.create), Res.drawable.ic_add_20, actions.onCreate),
       ),
     )
-    LibraryState.Loading -> TopLevelContent.Items(nothingPicked, onCreate = actions.onCreate) { header ->
+    LibraryState.Loading -> TopLevelContent.Items(nothingPicked, gridMargin(), onCreate = actions.onCreate) { header ->
       Grid(header) { skeletons() }
     }
-    LibraryState.CouldNotLoad -> TopLevelContent.Items(nothingPicked, onCreate = actions.onCreate) { header ->
+    LibraryState.CouldNotLoad -> TopLevelContent.Items(
+      nothingPicked,
+      gridMargin(),
+      onCreate = actions.onCreate,
+    ) { header ->
       val error = stringResource(Res.string.characters_error)
       Grid(header) { wide("error") { ErrorNote(error, onRetry = actions.onRetry) } }
     }
-    is LibraryState.Shown -> TopLevelContent.Items(nothingPicked, onCreate = actions.onCreate) { header ->
+    is LibraryState.Shown -> TopLevelContent.Items(nothingPicked, gridMargin(), onCreate = actions.onCreate) { header ->
       Grid(header) { metrics -> shown(state, metrics, actions, selected) }
     }
   }
@@ -176,11 +186,16 @@ internal fun LibraryContent(
 }
 
 @Composable
+@ReadOnlyComposable
+private fun gridMargin(): Dp =
+  if (GlorianaTheme.widthClass.navigation == Navigation.Workbench) GlorianaTheme.spacing.s8 else GlorianaTheme.gutter
+
+@Composable
 private fun Grid(header: @Composable () -> Unit, content: LazyGridScope.(TileMetrics) -> Unit) {
   val inPane = GlorianaTheme.widthClass.navigation == Navigation.Workbench
   val spacing = GlorianaTheme.spacing
   val metrics = if (inPane) PaneTile else PhoneTile
-  val margin = if (inPane) spacing.s8 else spacing.s16
+  val margin = gridMargin()
   LazyVerticalGrid(
     columns = GridCells.Fixed(COLUMNS),
     modifier = Modifier.fillMaxSize(),

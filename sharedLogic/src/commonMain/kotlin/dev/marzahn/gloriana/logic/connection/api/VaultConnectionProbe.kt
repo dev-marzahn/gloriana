@@ -4,22 +4,14 @@ import dev.marzahn.gloriana.logic.app.failingAs
 import dev.marzahn.gloriana.logic.connection.Connection
 import dev.marzahn.gloriana.logic.connection.ConnectionDraft
 import dev.marzahn.gloriana.logic.connection.ConnectionProblem
-import dev.marzahn.gloriana.logic.connection.GlobalModelSettings
 import dev.marzahn.gloriana.logic.connection.DraftCheck
+import dev.marzahn.gloriana.logic.connection.GlobalModelSettings
 import dev.marzahn.gloriana.logic.connection.check
-import dev.marzahn.gloriana.logic.json.parsedObject
-import dev.marzahn.gloriana.logic.json.string
 import dev.marzahn.gloriana.logic.keys.KeyVault
 import io.ktor.http.HttpMethod
-import io.ktor.http.HttpStatusCode
 import kotlinx.coroutines.flow.toList
-import kotlinx.serialization.json.JsonArray
-import kotlinx.serialization.json.JsonObject
 
 internal val testPrompt = listOf(PromptSection(SectionRole.User, "Reply with one short sentence."))
-
-private val noListStatuses: Set<HttpStatusCode> =
-  setOf(HttpStatusCode.NotFound, HttpStatusCode.MethodNotAllowed, HttpStatusCode.NotImplemented)
 
 internal class VaultConnectionProbe(
   private val vault: KeyVault,
@@ -30,7 +22,7 @@ internal class VaultConnectionProbe(
   override suspend fun test(draft: ConnectionDraft, stored: Connection?): ProbeResult<String> =
     probing(draft, stored, ProbeWaives.test, ::testReply)
 
-  override suspend fun models(draft: ConnectionDraft, stored: Connection?): ProbeResult<List<String>> =
+  override suspend fun models(draft: ConnectionDraft, stored: Connection?): ProbeResult<List<HostModel>> =
     probing(draft, stored, ProbeWaives.modelList, ::modelList)
 
   private suspend fun <T> probing(
@@ -55,7 +47,7 @@ internal class VaultConnectionProbe(
       ?: ProbeResult.Done(events.filterIsInstance<ModelEvent.TextDelta>().joinToString("") { it.text })
   }
 
-  private suspend fun modelList(connection: OpenedConnection): ProbeResult<List<String>> {
+  private suspend fun modelList(connection: OpenedConnection): ProbeResult<List<HostModel>> {
     val target = connection.fields.format.adapter.modelListTarget
     val request = hostRequest(connection, HttpMethod.Get, target, body = null)
       ?: return ProbeResult.Failed(ModelApiError.BadAddress)
@@ -66,16 +58,3 @@ internal class VaultConnectionProbe(
   }
 }
 
-internal fun modelListFailure(error: ModelApiError): ProbeResult<List<String>> =
-  if (error is ModelApiError.HostError && noListStatuses.any { it.value == error.status }) {
-    ProbeResult.Done(emptyList())
-  } else {
-    ProbeResult.Failed(error)
-  }
-
-internal fun modelListOf(text: String, scrubber: Scrubber): ProbeResult<List<String>> {
-  val entries = parsedObject(text)?.get("data") as? JsonArray
-    ?: return ProbeResult.Failed(ModelApiError.HostError(status = null, body = scrubber.scrub(text)))
-  val ids = entries.filterIsInstance<JsonObject>().mapNotNull { it.string("id")?.takeIf(String::isNotBlank) }
-  return ProbeResult.Done(ids.distinct())
-}

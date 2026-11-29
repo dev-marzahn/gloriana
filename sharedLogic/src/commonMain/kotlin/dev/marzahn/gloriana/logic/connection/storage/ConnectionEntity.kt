@@ -32,8 +32,7 @@ internal data class ConnectionEntity(
   val format: String,
   val baseUrl: String,
   val model: String,
-  val contextSize: Int,
-  val maxReplyTokens: Int,
+  val hostContextTokens: Int?,
   val streaming: Boolean,
   val includeUsage: Boolean,
   val timeoutSeconds: Int,
@@ -41,6 +40,7 @@ internal data class ConnectionEntity(
   val customBody: String,
   val headers: String,
   val apiKey: String?,
+  val position: Long,
   val updatedAt: Long,
 )
 
@@ -100,8 +100,7 @@ private fun ConnectionEntity.readable(): Connection? {
       format = secrets.format,
       baseUrl = baseUrl,
       model = model,
-      contextSize = contextSize,
-      maxReplyTokens = maxReplyTokens,
+      hostContextTokens = hostContextTokens,
       streaming = streaming,
       includeUsage = includeUsage,
       samplers = storedSamplers,
@@ -113,15 +112,14 @@ private fun ConnectionEntity.readable(): Connection? {
   )
 }
 
-internal fun Connection.toEntity(updatedAt: Long) = ConnectionEntity(
+internal fun Connection.toEntity(position: Long, updatedAt: Long) = ConnectionEntity(
   id = id,
   name = fields.name,
   nameKey = nameKey(fields.name),
   format = fields.format.name,
   baseUrl = fields.baseUrl,
   model = fields.model,
-  contextSize = fields.contextSize,
-  maxReplyTokens = fields.maxReplyTokens,
+  hostContextTokens = fields.hostContextTokens,
   streaming = fields.streaming,
   includeUsage = fields.includeUsage,
   timeoutSeconds = fields.timeoutSeconds,
@@ -129,6 +127,7 @@ internal fun Connection.toEntity(updatedAt: Long) = ConnectionEntity(
   customBody = StoredJson.encodeToString(fields.customBody),
   headers = StoredJson.encodeToString(headers.map { StoredHeader(it.name, it.value.base64()) }),
   apiKey = key?.base64(),
+  position = position,
   updatedAt = updatedAt,
 )
 

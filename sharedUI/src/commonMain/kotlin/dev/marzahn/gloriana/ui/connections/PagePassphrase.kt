@@ -2,7 +2,7 @@ package dev.marzahn.gloriana.ui.connections
 
 import dev.marzahn.gloriana.logic.keys.KeyVault
 import dev.marzahn.gloriana.logic.keys.PassphraseResult
-import kotlinx.coroutines.flow.update
+import dev.marzahn.gloriana.ui.state.update
 import kotlinx.coroutines.launch
 
 internal class PagePassphrase(

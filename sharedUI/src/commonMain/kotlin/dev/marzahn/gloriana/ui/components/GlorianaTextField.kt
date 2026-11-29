@@ -2,8 +2,12 @@ package dev.marzahn.gloriana.ui.components
 
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
@@ -25,6 +29,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.semantics.error
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
@@ -32,10 +37,14 @@ import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.ic_error_20
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
+import dev.marzahn.gloriana.ui.theme.WidthClass
 import dev.marzahn.gloriana.ui.theme.disabled
 import dev.marzahn.gloriana.ui.theme.disabledUnless
 import org.jetbrains.compose.resources.painterResource
@@ -43,6 +52,8 @@ import org.jetbrains.compose.resources.painterResource
 private val ErrorOutline = 2.dp
 private val RestOutline = 1.dp
 private val NoteIcon = 16.dp
+private val SuffixGap = 8.dp
+private const val MULTI_LINE_MOST = 10
 private const val SELECTION_ALPHA = 0.4f
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -74,6 +85,7 @@ fun GlorianaTextField(
   val shown = if (edited.text == value) edited else TextFieldValue(value, TextRange(value.length))
   LaunchedEffect(selectAll) { if (selectAll) edited = TextFieldValue(value, TextRange(0, value.length)) }
   val selection = TextSelectionColors(colors.accent, colors.accent.copy(alpha = SELECTION_ALPHA))
+  val metrics = FieldMetrics.of(GlorianaTheme.widthClass)
   CompositionLocalProvider(LocalTextSelectionColors provides selection) {
   BasicTextField(
     value = shown,
@@ -81,7 +93,9 @@ fun GlorianaTextField(
       edited = changed
       if (changed.text != value) onValueChange(changed.text)
     },
-    modifier = modifier.semantics { if (error != null) error(error) },
+    modifier = modifier
+      .defaultMinSize(minHeight = metrics.minHeight)
+      .semantics { if (error != null) error(error) },
     enabled = enabled,
     readOnly = readOnly,
     textStyle = textStyle.copy(color = colors.text.disabledUnless(enabled)),
@@ -92,7 +106,7 @@ fun GlorianaTextField(
     interactionSource = interactionSource,
     singleLine = singleLine,
     minLines = minLines,
-    maxLines = if (singleLine) 1 else Int.MAX_VALUE,
+    maxLines = if (singleLine) 1 else MULTI_LINE_MOST,
   ) { innerTextField ->
     OutlinedTextFieldDefaults.DecorationBox(
       value = value,
@@ -102,10 +116,10 @@ fun GlorianaTextField(
       visualTransformation = visualTransformation,
       interactionSource = interactionSource,
       isError = isError,
-      placeholder = placeholder?.let { { Text(it, style = textStyle) } },
-      suffix = suffix?.let { { Text(it, style = textStyle) } },
-      trailingIcon = trailing,
+      placeholder = placeholder?.let { text -> { FieldPlaceholder(text, textStyle) } },
+      suffix = if (suffix == null && trailing == null) null else { { FieldEnd(suffix, textStyle, trailing, metrics) } },
       colors = fieldColors,
+      contentPadding = metrics.padding(singleLine, endsInButton = trailing != null),
       container = {
         OutlinedTextFieldDefaults.Container(
           enabled = enabled,
@@ -120,6 +134,48 @@ fun GlorianaTextField(
     )
   }
   }
+}
+
+internal class FieldMetrics private constructor(val minHeight: Dp, val buttonSize: Dp) {
+  fun padding(singleLine: Boolean, endsInButton: Boolean): PaddingValues {
+    val vertical = if (singleLine) 0.dp else MultiLineVertical
+    val end = if (endsInButton) ButtonInset else Horizontal
+    return PaddingValues(start = Horizontal, end = end, top = vertical, bottom = vertical)
+  }
+
+  companion object {
+    private val Horizontal = 12.dp
+    private val MultiLineVertical = 10.dp
+    private val ButtonInset = 2.dp
+    private val Pointer = FieldMetrics(minHeight = 36.dp, buttonSize = 32.dp)
+    private val Touch = FieldMetrics(minHeight = 40.dp, buttonSize = 36.dp)
+
+    fun of(widthClass: WidthClass): FieldMetrics = if (widthClass.pointerDense) Pointer else Touch
+  }
+}
+
+@Composable
+private fun FieldPlaceholder(text: String, textStyle: TextStyle) {
+  Text(text, style = textStyle, maxLines = 1, overflow = TextOverflow.Ellipsis)
+}
+
+@Composable
+private fun FieldEnd(
+  suffix: String?,
+  textStyle: TextStyle,
+  trailing: (@Composable () -> Unit)?,
+  metrics: FieldMetrics,
+) {
+  Row(verticalAlignment = Alignment.CenterVertically) {
+    if (suffix != null) Text(suffix, Modifier.padding(start = SuffixGap), style = textStyle)
+    if (trailing != null) Box(Modifier.drawnAt(metrics.buttonSize), contentAlignment = Alignment.Center) { trailing() }
+  }
+}
+
+private fun Modifier.drawnAt(size: Dp): Modifier = layout { measurable, _ ->
+  val placeable = measurable.measure(Constraints())
+  val side = size.roundToPx()
+  layout(side, side) { placeable.place((side - placeable.width) / 2, (side - placeable.height) / 2) }
 }
 
 @Composable
@@ -143,9 +199,10 @@ private fun glorianaFieldColors(): TextFieldColors {
     focusedPlaceholderColor = colors.textSubtle,
     unfocusedPlaceholderColor = colors.textSubtle,
     errorPlaceholderColor = colors.textSubtle,
-    focusedSuffixColor = colors.textMuted,
-    unfocusedSuffixColor = colors.textMuted,
-    errorSuffixColor = colors.textMuted,
+    focusedSuffixColor = colors.textSubtle,
+    unfocusedSuffixColor = colors.textSubtle,
+    errorSuffixColor = colors.textSubtle,
+    disabledSuffixColor = colors.textSubtle.disabled(),
   )
 }
 

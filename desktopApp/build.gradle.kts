@@ -13,7 +13,9 @@ dependencies {
   implementation(libs.compose.components.resources)
   implementation(libs.kotlinx.coroutines.swing)
   implementation(libs.java.keyring)
+  implementation(libs.jna)
   testImplementation(libs.koin.test)
+  testImplementation(libs.jetbrains.lifecycle.viewmodel.savedstate)
 }
 
 compose.desktop {

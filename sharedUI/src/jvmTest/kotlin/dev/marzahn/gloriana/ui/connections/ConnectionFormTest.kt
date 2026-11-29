@@ -9,6 +9,7 @@ import dev.marzahn.gloriana.logic.connection.JsonFault
 import dev.marzahn.gloriana.logic.connection.KeyInput
 import dev.marzahn.gloriana.logic.connection.Sampler
 import dev.marzahn.gloriana.logic.connection.TextPosition
+import dev.marzahn.gloriana.logic.connection.api.HostModel
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -54,8 +55,6 @@ class ConnectionFormTest {
     assertEquals("OpenRouter", form.name)
     assertEquals(ApiFormat.OpenAiChatCompletions, form.format)
     assertEquals("https://openrouter.ai/api/v1", form.baseUrl)
-    assertEquals(ConnectionFields.DEFAULT_CONTEXT_SIZE.toString(), form.contextSize)
-    assertEquals(ConnectionFields.DEFAULT_MAX_REPLY_TOKENS.toString(), form.maxReplyTokens)
     assertEquals(ConnectionFields.DEFAULT_TIMEOUT_SECONDS.toString(), form.timeout)
   }
 
@@ -72,7 +71,7 @@ class ConnectionFormTest {
 
     val sameValues = saved.copy(
       samplers = samplers(Sampler.Temperature to "0.70"),
-      contextSize = "0" + saved.contextSize,
+      timeout = "0" + saved.timeout,
     )
     assertTrue(saved.sameAs(sameValues))
     assertFalse(saved.sameAs(saved.copy(samplers = samplers(Sampler.Temperature to "0.8"))))
@@ -81,7 +80,7 @@ class ConnectionFormTest {
   @Test
   fun aBlankHeaderRowIsDroppedAndChangesNothing() {
     val form = ConnectionForm.of(ConnectionTemplate.Anthropic)
-    val withBlank = form.withHeader()
+    val withBlank = form.newHeader().addedTo(form)
 
     assertTrue(form.sameAs(withBlank))
     val draft = assertIs<FormCheck.Ready>(withBlank.copy(model = "claude").check()).draft
@@ -133,6 +132,31 @@ class ConnectionFormTest {
     val samplers = form.readyDraft().fields.samplers
     assertEquals(7L, samplers.seed)
     assertEquals(40L, samplers.topK)
+  }
+
+  @Test
+  fun aSaveKeepsTheContextSizeTheHostGaveAndANewOneIsAChangeToSave() {
+    val form = ConnectionForm.of(ConnectionTemplate.Anthropic).copy(model = "claude")
+    val read = form.copy(hostContextTokens = 200_000)
+
+    assertEquals(200_000, read.readyDraft().fields.hostContextTokens)
+    assertFalse(form.sameAs(read))
+  }
+
+  @Test
+  fun anotherModelClearsTheHostsContextSizeAndTheSameOneRetypedKeepsIt() {
+    val read = ConnectionForm.of(ConnectionTemplate.Anthropic).copy(model = "claude", hostContextTokens = 200_000)
+
+    assertNull(read.withModel("other").hostContextTokens)
+    assertEquals(200_000, read.withModel("claude ").hostContextTokens)
+  }
+
+  @Test
+  fun aModelTheHostDoesNotListKeepsTheStoredContextSize() {
+    val form = ConnectionForm.of(ConnectionTemplate.Anthropic).copy(model = "claude", hostContextTokens = 200_000)
+
+    assertEquals(200_000, form.withContextSizeFrom(listOf(HostModel("other", null, 8_000))).hostContextTokens)
+    assertNull(form.withContextSizeFrom(listOf(HostModel("claude", null, null))).hostContextTokens)
   }
 
   @Test

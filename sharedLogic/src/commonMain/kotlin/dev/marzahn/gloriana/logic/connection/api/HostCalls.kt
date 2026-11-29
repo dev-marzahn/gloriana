@@ -31,6 +31,8 @@ import kotlin.time.Duration.Companion.seconds
 
 internal class PlainHttpRefused : IOException()
 
+internal class LocalNetworkRefused : IOException()
+
 internal fun interface ModelHttpClients {
   fun forUrl(url: Url): HttpClient
 }
@@ -42,9 +44,13 @@ internal fun modelHttpClient(engine: HttpClientEngine): HttpClient = HttpClient(
 }
 
 internal sealed interface HostReply {
-  class Body(val text: String) : HostReply
+  val error: ModelApiError?
 
-  class Failed(val error: ModelApiError) : HostReply
+  class Body(val text: String) : HostReply {
+    override val error: ModelApiError? get() = null
+  }
+
+  class Failed(override val error: ModelApiError) : HostReply
 }
 
 internal sealed interface HostEvent {
@@ -53,10 +59,26 @@ internal sealed interface HostEvent {
   class Failed(val error: ModelApiError) : HostEvent
 }
 
-internal class HostCalls(private val clients: ModelHttpClients) {
+internal class HostCalls(private val clients: ModelHttpClients, private val localNetwork: LocalNetworkAccess) {
   suspend fun whole(request: HostRequest): HostReply {
     refusal(request)?.let { return HostReply.Failed(it) }
-    return failingOnTheNetworkAs({ HostReply.Failed(failureOf(it)) }) {
+    val first = wholeOnce(request)
+    return if (allowedAfterDenial(first.error)) wholeOnce(request) else first
+  }
+
+  fun events(request: HostRequest): Flow<HostEvent> = channelFlow {
+    val sending: suspend (String) -> Unit = { data -> send(HostEvent.Data(data)) }
+    val failure = refusal(request) ?: eventsOnce(request, sending).let { first ->
+      if (allowedAfterDenial(first)) eventsOnce(request, sending) else first
+    }
+    failure?.let { send(HostEvent.Failed(it)) }
+  }
+
+  private suspend fun allowedAfterDenial(error: ModelApiError?): Boolean =
+    error == ModelApiError.LocalNetworkDenied && localNetwork.request()
+
+  private suspend fun wholeOnce(request: HostRequest): HostReply =
+    failingOnTheNetworkAs({ HostReply.Failed(failureOf(it)) }) {
       val response = clients.forUrl(request.url).request { applyTo(request) }
       if (response.status.isSuccess()) {
         HostReply.Body(response.bodyAsUtf8())
@@ -64,11 +86,10 @@ internal class HostCalls(private val clients: ModelHttpClients) {
         HostReply.Failed(statusError(response, request.scrubber))
       }
     }
-  }
 
-  fun events(request: HostRequest): Flow<HostEvent> = channelFlow {
+  private suspend fun eventsOnce(request: HostRequest, onData: suspend (String) -> Unit): ModelApiError? {
     val scrubber = request.scrubber
-    val failure = refusal(request) ?: failingOnTheNetworkAs(::failureOf) {
+    return failingOnTheNetworkAs(::failureOf) {
       clients.forUrl(request.url).prepareRequest {
         applyTo(request)
         accept(ContentType.Text.EventStream)
@@ -78,13 +99,12 @@ internal class HostCalls(private val clients: ModelHttpClients) {
           !response.isEventStream() ->
             ModelApiError.HostError(response.status.value, scrubber.scrub(response.bodyAsUtf8()))
           else -> {
-            response.bodyAsChannel().readEventData { data -> if (data.isNotBlank()) send(HostEvent.Data(data)) }
+            response.bodyAsChannel().readEventData { data -> if (data.isNotBlank()) onData(data) }
             null
           }
         }
       }
     }
-    failure?.let { send(HostEvent.Failed(it)) }
   }
 }
 
@@ -126,6 +146,7 @@ private fun failureOf(failure: IOException): ModelApiError =
   generateSequence<Throwable>(failure) { it.cause }.firstNotNullOfOrNull { cause ->
     when (cause) {
       is PlainHttpRefused -> ModelApiError.PlainHttpToPublicHost
+      is LocalNetworkRefused -> ModelApiError.LocalNetworkDenied
       is ConnectTimeoutException, is SocketTimeoutException -> ModelApiError.Timeout
       else -> null
     }

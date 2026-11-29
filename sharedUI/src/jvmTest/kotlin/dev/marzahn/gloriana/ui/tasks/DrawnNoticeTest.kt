@@ -1,0 +1,65 @@
+package dev.marzahn.gloriana.ui.tasks
+
+import dev.marzahn.gloriana.logic.tasks.BackgroundNotice
+import dev.marzahn.gloriana.logic.tasks.TaskProgress
+import kotlinx.coroutines.test.runTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.uuid.Uuid
+
+class DrawnNoticeTest {
+  private val oren = Uuid.random()
+  private val progress = TaskProgress(done = 2, of = 5)
+
+  private fun importing(replyChats: Int) = BackgroundNotice.Import(importing = 3, progress, replyChats)
+
+  @Test
+  fun `the starting row says the app is working and opens it as it was`() = runTest {
+    assertEquals(
+      DrawnNotice("Working in the background", text = null, progress = null, NoticeTap.App),
+      BackgroundNotice.Starting.drawn(),
+    )
+  }
+
+  @Test
+  fun `one reply says a reply is being written and opens its chat`() = runTest {
+    assertEquals(
+      DrawnNotice("Writing a reply", text = null, progress = null, NoticeTap.Chat(oren)),
+      BackgroundNotice.OneReply(oren).drawn(),
+    )
+  }
+
+  @Test
+  fun `replies in several chats count the chats and open Chats`() = runTest {
+    assertEquals(
+      DrawnNotice("Writing replies in 3 chats", text = null, progress = null, NoticeTap.Chats),
+      BackgroundNotice.Replies(chats = 3).drawn(),
+    )
+  }
+
+  @Test
+  fun `an import says which file of how many, with the bar, and opens Characters`() = runTest {
+    assertEquals(
+      DrawnNotice("Importing Character Cards", "3 of 5", progress, NoticeTap.Characters),
+      importing(replyChats = 0).drawn(),
+    )
+  }
+
+  @Test
+  fun `an import beside one reply adds that a reply is being written`() = runTest {
+    assertEquals("3 of 5, and a reply is being written", importing(replyChats = 1).drawn().text)
+  }
+
+  @Test
+  fun `an import beside replies in several chats counts the chats`() = runTest {
+    assertEquals("3 of 5, and replies in 2 chats", importing(replyChats = 2).drawn().text)
+  }
+
+  @Test
+  fun `an import waiting for an answer asks for it and opens the question`() = runTest {
+    assertEquals(
+      DrawnNotice("An import needs your answer", text = null, progress = null, NoticeTap.ImportQuestion),
+      BackgroundNotice.ImportNeedsAnswer.drawn(),
+    )
+  }
+}

@@ -46,13 +46,11 @@ import dev.marzahn.gloriana.ui.files.ExportState
 import dev.marzahn.gloriana.ui.files.exportNote
 import dev.marzahn.gloriana.ui.files.proposedFileName
 import dev.marzahn.gloriana.ui.files.rememberFileSaver
-import dev.marzahn.gloriana.ui.library.StartChatButton
-import dev.marzahn.gloriana.ui.navigation.Destination
+import dev.marzahn.gloriana.ui.chats.StartChatButton
 import dev.marzahn.gloriana.ui.navigation.LocalShellNavigator
 import dev.marzahn.gloriana.ui.resources.Res
-import dev.marzahn.gloriana.ui.resources.all_characters
 import dev.marzahn.gloriana.ui.resources.avatar_full_screen
-import dev.marzahn.gloriana.ui.resources.delete_character
+import dev.marzahn.gloriana.ui.resources.delete
 import dev.marzahn.gloriana.ui.resources.delete_failed
 import dev.marzahn.gloriana.ui.resources.delete_failed_detail
 import dev.marzahn.gloriana.ui.resources.edit
@@ -91,29 +89,36 @@ class PageActions(
 )
 
 @Composable
-fun CharacterScreen(id: Uuid, modifier: Modifier = Modifier, viewModel: CharacterViewModel = koinViewModel()) {
+fun CharacterScreen(
+  route: CharacterRoute,
+  modifier: Modifier = Modifier,
+  viewModel: CharacterViewModel = koinViewModel(),
+) {
   val navigator = LocalShellNavigator.current
+  val id = route.id
+  val stack = route.from.destination
   DisposableEffect(viewModel, id) {
     viewModel.show(id)
     viewModel.pageShown(id)
     onDispose { viewModel.pageHidden(id) }
   }
-  LaunchedEffect(viewModel) { viewModel.closeRequests.collect { navigator.pop(Destination.Library) } }
+  LaunchedEffect(viewModel) { viewModel.closeRequests.collect { navigator.pop(stack) } }
   val state by viewModel.state.collectAsStateWithLifecycle()
   var exporting by rememberSaveable { mutableStateOf(false) }
   var enlarged by rememberSaveable { mutableStateOf(false) }
   var pendingFormat by rememberSaveable { mutableStateOf<CardFormat?>(null) }
   val saver = rememberFileSaver { target -> pendingFormat?.let { viewModel.export(it, target) } }
   val actions = PageActions(
-    onBack = { navigator.pop(Destination.Library) },
+    onBack = { navigator.pop(stack) },
     onRetry = viewModel::retry,
     onExport = { exporting = true },
     onDismissExportNote = viewModel::dismissExportNote,
     onAvatar = { enlarged = true },
-    onDelete = viewModel::askToDelete,
+    onDelete = { viewModel.deletion.ask(id) },
   )
-  CharacterContent(state, actions, modifier)
-  val shown = state as? CharacterPageState.Shown ?: return
+  CharacterContent(state, actions, modifier, route.from)
+  val shown = state
+  if (shown !is CharacterPageState.Shown) return
   val character = shown.character
   if (exporting) {
     ExportSheet(character, onChoose = { format ->
@@ -122,19 +127,26 @@ fun CharacterScreen(id: Uuid, modifier: Modifier = Modifier, viewModel: Characte
       saver.choose(proposedFileName(character.fields.name, format.savedFileType), format.savedFileType)
     }, onDismiss = { exporting = false })
   }
-  if (shown.delete == DeleteProgress.Confirming || shown.delete == DeleteProgress.Deleting) {
-    DeleteSheet(character, shown.delete == DeleteProgress.Deleting, viewModel::confirmDelete, viewModel::cancelDelete)
+  if (shown.delete.asking) {
+    val deletion = viewModel.deletion
+    val deleteActions = DeleteActions(deletion::pick, { deletion.confirm(character) }, deletion::cancel)
+    DeleteSheet(character, shown.delete, deleteActions)
   }
   val path = shown.avatarPath
   if (enlarged && path != null) FullScreenAvatar(character.fields.name, path) { enlarged = false }
 }
 
 @Composable
-internal fun CharacterContent(state: CharacterPageState, actions: PageActions, modifier: Modifier = Modifier) {
-  val spacing = GlorianaTheme.spacing
-  Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(spacing.s16)) {
-    if (GlorianaTheme.widthClass.navigation != Navigation.Workbench) {
-      BackButton(stringResource(Res.string.all_characters), actions.onBack)
+internal fun CharacterContent(
+  state: CharacterPageState,
+  actions: PageActions,
+  modifier: Modifier = Modifier,
+  from: CharacterPageFrom = CharacterPageFrom.Library,
+) {
+  val onWorkbench = GlorianaTheme.widthClass.navigation == Navigation.Workbench
+  Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(GlorianaTheme.gutter)) {
+    if (!onWorkbench || from == CharacterPageFrom.Chat) {
+      BackButton(stringResource(from.backLabel), actions.onBack)
     }
     when (state) {
       CharacterPageState.Loading -> Skeleton { PageSkeleton() }
@@ -160,14 +172,14 @@ private fun ShownPage(state: CharacterPageState.Shown, actions: PageActions) {
         GlorianaButton(stringResource(Res.string.export_again), actions.onExport, icon = Res.drawable.ic_file_save_20)
       }
     }
-    if (state.delete == DeleteProgress.Failed) {
+    if (state.delete.progress == DeleteProgress.Failed) {
       NoteCard {
         val headline = stringResource(Res.string.delete_failed, character.fields.name)
         NoteLine(boldThenPlain(headline, stringResource(Res.string.delete_failed_detail)))
         GlorianaButton(stringResource(Res.string.retry), actions.onDelete)
       }
     }
-    ActionsRow(state.export, actions)
+    ActionsRow(character.id, state.export, actions)
     CharacterPanels(character)
   }
 }
@@ -178,7 +190,7 @@ private fun Header(character: Character, avatarPath: String?, exporting: Boolean
   val colors = GlorianaTheme.colors
   val shape = GlorianaTheme.shapes.panel
   var menu by rememberSaveable { mutableStateOf(false) }
-  Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(spacing.s12)) {
+  Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(spacing.s14)) {
     val avatarLabel = stringResource(Res.string.avatar_full_screen, character.fields.name)
     val opens = if (avatarPath != null) {
       Modifier.tappable(shape, Role.Image, avatarLabel, onClick = actions.onAvatar)
@@ -200,7 +212,7 @@ private fun Header(character: Character, avatarPath: String?, exporting: Boolean
       GlorianaIconButton(Res.drawable.ic_more_horiz, stringResource(Res.string.more), { menu = true })
       DropdownMenu(menu, { menu = false }, containerColor = colors.raised) {
         DropdownMenuItem(
-          text = { Text(stringResource(Res.string.delete_character)) },
+          text = { Text(stringResource(Res.string.delete)) },
           onClick = {
             menu = false
             actions.onDelete()
@@ -214,17 +226,16 @@ private fun Header(character: Character, avatarPath: String?, exporting: Boolean
 }
 
 @Composable
-private fun ActionsRow(export: ExportState?, actions: PageActions) {
+private fun ActionsRow(characterId: Uuid, export: ExportState?, actions: PageActions) {
   val spacing = GlorianaTheme.spacing
-  val expanded = GlorianaTheme.widthClass.navigation == Navigation.Workbench
   val running = export as? ExportState.Running
   Column(verticalArrangement = Arrangement.spacedBy(spacing.s8)) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(spacing.s8)) {
-      if (!expanded) StartChatButton()
+      StartChatButton(characterId)
       GlorianaButton(
         stringResource(Res.string.export),
         actions.onExport,
-        kind = if (expanded) ButtonKind.Primary else ButtonKind.Secondary,
+        kind = ButtonKind.Secondary,
         icon = Res.drawable.ic_file_save_20,
         enabled = running == null,
       )

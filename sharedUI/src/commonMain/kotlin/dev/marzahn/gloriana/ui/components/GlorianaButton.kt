@@ -37,7 +37,7 @@ import org.jetbrains.compose.resources.painterResource
 
 enum class ButtonKind { Primary, Secondary, Ghost, Danger }
 
-enum class ButtonSize(val minHeight: Dp) { Regular(40.dp), Small(32.dp) }
+enum class ButtonSize(val minHeight: Dp) { Regular(40.dp), Medium(36.dp), Small(32.dp) }
 
 private val ChipSize = 28.dp
 private val IconSize = 18.dp

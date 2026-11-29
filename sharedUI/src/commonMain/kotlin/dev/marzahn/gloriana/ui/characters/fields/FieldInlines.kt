@@ -28,7 +28,7 @@ private val TaggedInlines: Map<String, FieldInlines.(Part.Tag) -> List<Inline>> 
   "ruby" to { listOf(ruby(it)) },
   "rb" to { of(it.children) },
   "rt" to { of(it.children) },
-  "img" to { listOf(Inline.Image(it.attribute("alt"))) },
+  "img" to { listOf(Inline.Image(it.attribute("src"), it.attribute("alt"))) },
   "br" to { listOf(Inline.LineBreak) },
 )
 
@@ -104,15 +104,39 @@ private fun colored(value: String?, children: List<Inline>): List<Inline> =
 
 internal fun List<Inline>.trimmedText(): List<Inline> {
   val edges = dropWhile { it == Inline.LineBreak }.dropLastWhile { it == Inline.LineBreak }.toMutableList()
-  edges.firstOrNull()?.let { edges[0] = it.trimmed(String::trimStart) }
-  edges.lastOrNull()?.let { edges[edges.lastIndex] = it.trimmed(String::trimEnd) }
-  return edges.merged()
+  return edges.trimmedAt({ 0 }, String::trimStart).trimmedAt(List<Inline>::lastIndex, String::trimEnd).merged()
 }
 
-private fun Inline.trimmed(trim: (String) -> String): Inline = when (this) {
+private fun List<Inline>.trimmedAt(edge: (List<Inline>) -> Int, trim: (String) -> String): List<Inline> =
+  if (isEmpty()) this else toMutableList().also { it[edge(it)] = it[edge(it)].trimmed(edge, trim) }
+
+private fun Inline.trimmed(edge: (List<Inline>) -> Int, trim: (String) -> String): Inline = when (this) {
   is Inline.Text -> Inline.Text(trim(text))
   is Inline.AsWritten -> Inline.AsWritten(trim(text))
+  else -> nested?.let { rewrapped(it.trimmedAt(edge, trim)) } ?: this
+}
+
+internal val Inline.nested: List<Inline>?
+  get() = when (this) {
+    is Inline.Styled -> children
+    is Inline.Link -> children
+    is Inline.Colored -> children
+    is Inline.Quoted -> children
+    else -> null
+  }
+
+internal fun Inline.rewrapped(children: List<Inline>): Inline = when (this) {
+  is Inline.Styled -> copy(children = children)
+  is Inline.Link -> copy(children = children)
+  is Inline.Colored -> copy(children = children)
+  is Inline.Quoted -> copy(children = children)
   else -> this
+}
+
+internal fun Inline.isBlank(): Boolean = when (this) {
+  is Inline.Text -> text.isBlank()
+  Inline.LineBreak -> true
+  else -> nested?.all(Inline::isBlank) ?: false
 }
 
 internal fun List<Inline>.merged(): List<Inline> = fold(mutableListOf()) { merged, inline ->

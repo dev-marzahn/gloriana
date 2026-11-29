@@ -42,7 +42,8 @@ data class Bubble(
   val padding: PaddingValues,
 )
 
-enum class Highlight { Tone, Quote }
+@Immutable
+data class Highlights(val dialogue: Color, val narration: Color)
 
 @Immutable
 data class ChatLook(
@@ -51,5 +52,5 @@ data class ChatLook(
   val blurRadius: Dp,
   val characterBubble: Bubble,
   val userBubble: Bubble,
-  val highlights: Map<Highlight, Color>,
+  val highlights: Highlights,
 )

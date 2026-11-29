@@ -21,10 +21,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.PathEffect
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
@@ -32,9 +29,7 @@ import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.details_summary
 import dev.marzahn.gloriana.ui.resources.ic_chevron_right
 import dev.marzahn.gloriana.ui.resources.ic_expand_more
-import dev.marzahn.gloriana.ui.resources.ic_image
-import dev.marzahn.gloriana.ui.resources.image_not_loaded
-import dev.marzahn.gloriana.ui.resources.image_not_loaded_alt
+import dev.marzahn.gloriana.ui.images.WrittenImage
 import dev.marzahn.gloriana.ui.components.tappable
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import org.jetbrains.compose.resources.painterResource
@@ -42,8 +37,6 @@ import org.jetbrains.compose.resources.stringResource
 
 private const val LAST_SMALL_HEADING = 3
 private const val CODE_BLOCK = 0.9f
-private const val DASH_ON = 6f
-private const val DASH_OFF = 4f
 private val QuoteBar = 2.dp
 private val QuoteInset = 12.dp
 
@@ -69,7 +62,7 @@ private fun FieldBlockView(block: FieldBlock, panel: Color) {
     is FieldBlock.Preformatted -> Preformatted(block.text)
     FieldBlock.Rule -> HorizontalDivider(thickness = 1.dp, color = colors.border)
     is FieldBlock.Details -> DetailsView(block, panel)
-    is FieldBlock.ImageNotLoaded -> ImagePlaceholder(block.alt)
+    is FieldBlock.Image -> WrittenImage(block.url, block.alt)
     is FieldBlock.AsWritten -> Text(block.text, style = reading, color = colors.textMuted)
   }
 }
@@ -155,30 +148,3 @@ private fun DetailsView(details: FieldBlock.Details, panel: Color) {
   }
 }
 
-@Composable
-private fun ImagePlaceholder(alt: String) {
-  val colors = GlorianaTheme.colors
-  val radius = GlorianaTheme.shapes.controlRadius
-  val text = if (alt.isBlank()) {
-    stringResource(Res.string.image_not_loaded)
-  } else {
-    stringResource(Res.string.image_not_loaded_alt, alt)
-  }
-  Row(
-    Modifier
-      .fillMaxWidth()
-      .drawBehind {
-        drawRoundRect(
-          colors.borderStrong,
-          cornerRadius = CornerRadius(radius.toPx()),
-          style = Stroke(1.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(DASH_ON, DASH_OFF))),
-        )
-      }
-      .padding(GlorianaTheme.spacing.s12),
-    verticalAlignment = Alignment.CenterVertically,
-    horizontalArrangement = Arrangement.spacedBy(GlorianaTheme.spacing.s8),
-  ) {
-    Icon(painterResource(Res.drawable.ic_image), null, tint = colors.textSubtle)
-    Text(text, style = GlorianaTheme.type.material.bodyMedium, color = colors.textSubtle)
-  }
-}

@@ -10,6 +10,8 @@
     <string name="open">Open</string>
     <string name="search_clear">Clear search</string>
     <string name="not_available_yet">Not available yet</string>
+    <string name="default_mark">Default</string>
+    <string name="make_default">Make default</string>
     <string name="chats_empty_heading">No chats yet</string>
     <string name="chats_empty_text">Start one from a Character in your Library.</string>
     <string name="library_empty">No Characters yet</string>
@@ -92,7 +94,6 @@
 
     <string name="edit">Edit</string>
     <string name="more">More</string>
-    <string name="delete_character">Delete Character</string>
     <string name="export">Export</string>
     <string name="panel_model">Sent to the model</string>
     <string name="panel_private">Only you see this</string>
@@ -167,6 +168,8 @@
     <string name="snack_deleted">%1$s was deleted.</string>
     <string name="delete_failed">%1$s wasn't deleted.</string>
     <string name="delete_failed_detail">Nothing was changed. Retry.</string>
+    <string name="not_made_default">%1$s wasn't made the default.</string>
+    <string name="not_made_default_detail">Nothing was changed. Retry.</string>
 
     <string name="library_kind_characters">Characters</string>
     <string name="library_kind_presets">Presets</string>
@@ -176,6 +179,7 @@
     <string name="save">Save</string>
     <string name="saving">Saving…</string>
     <string name="snack_saved">%1$s was saved.</string>
+    <string name="snack_saved_not_set_on_chat">%1$s was saved, but the chat couldn't be set to use it. Pick it in the chat's settings.</string>
     <string name="not_saved_storage">%1$s wasn't saved: there isn't enough storage.</string>
     <string name="not_saved">%1$s wasn't saved.</string>
 
@@ -188,4 +192,17 @@
     </plurals>
     <string name="discard">Discard</string>
     <string name="keep_editing">Keep editing</string>
+    <string name="reorder_kind">Reorder %1$s</string>
+    <string name="reorder_hint">Drag a row by its handle. Each move is saved.</string>
+    <string name="reorder_hint_keys">Drag a handle, or Tab to it and press Space. Each move is saved.</string>
+    <string name="reorder_move_row">Move %1$s</string>
+    <string name="reorder_lifted">%1$s lifted, %2$d of %3$d. Up and down move it, Space drops it, Escape puts it back.</string>
+    <string name="reorder_step">%1$s, %2$d of %3$d.</string>
+    <string name="reorder_moved">%1$s moved to %2$d of %3$d.</string>
+    <string name="reorder_not_moved">%1$s wasn't moved.</string>
+    <string name="reorder_not_moved_detail">The list shows the order last saved. Move it again.</string>
+    <string name="reorder_not_moved_storage">%1$s wasn't moved: there isn't enough storage.</string>
+    <string name="reorder_not_moved_storage_detail">Free some space, then move it again.</string>
+    <string name="slider_not_sent">Not sent</string>
+    <string name="slider_out_of_range">%1$s, out of range</string>
 </resources>

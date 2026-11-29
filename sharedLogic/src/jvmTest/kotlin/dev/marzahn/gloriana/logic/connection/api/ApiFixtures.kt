@@ -17,6 +17,7 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import okhttp3.Dns
 import java.nio.file.Path
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
@@ -50,7 +51,7 @@ internal class ThrowingVault(vault: KeyVault) : KeyVault by vault {
 
 internal class StubHostReplies(directory: Path, delay: Duration = 3.seconds) : AutoCloseable {
   val host: RunningStubHost = runBlocking { startStubHost(directory.resolve("record.jsonl"), delay = delay) }
-  val calls = HostCalls(OkHttpModelClients())
+  val calls = HostCalls(OkHttpModelClients(OpenLocalNetwork, Dns.SYSTEM), OpenLocalNetwork)
   val replies = ModelReplies(calls)
 
   fun connection(

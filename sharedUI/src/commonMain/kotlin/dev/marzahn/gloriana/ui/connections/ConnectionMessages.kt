@@ -14,8 +14,6 @@ import dev.marzahn.gloriana.ui.resources.character_invisible
 import dev.marzahn.gloriana.ui.resources.character_line_break
 import dev.marzahn.gloriana.ui.resources.character_space
 import dev.marzahn.gloriana.ui.resources.character_special
-import dev.marzahn.gloriana.ui.resources.delete_failed
-import dev.marzahn.gloriana.ui.resources.delete_failed_detail
 import dev.marzahn.gloriana.ui.resources.error_header_name_character
 import dev.marzahn.gloriana.ui.resources.error_header_name_taken
 import dev.marzahn.gloriana.ui.resources.error_header_reserved
@@ -42,8 +40,6 @@ import dev.marzahn.gloriana.ui.resources.missing_note_headers
 import dev.marzahn.gloriana.ui.resources.missing_note_key
 import dev.marzahn.gloriana.ui.resources.missing_note_key_detail
 import dev.marzahn.gloriana.ui.resources.missing_note_values_detail
-import dev.marzahn.gloriana.ui.resources.not_made_default
-import dev.marzahn.gloriana.ui.resources.not_made_default_detail
 import dev.marzahn.gloriana.ui.resources.not_saved_detail
 import dev.marzahn.gloriana.ui.resources.not_saved_storage_detail
 import dev.marzahn.gloriana.ui.resources.reason_bad_address
@@ -51,6 +47,7 @@ import dev.marzahn.gloriana.ui.resources.reason_bad_header
 import dev.marzahn.gloriana.ui.resources.reason_host_error
 import dev.marzahn.gloriana.ui.resources.reason_host_error_unknown
 import dev.marzahn.gloriana.ui.resources.reason_key_rejected
+import dev.marzahn.gloriana.ui.resources.reason_local_network
 import dev.marzahn.gloriana.ui.resources.reason_plain_http
 import dev.marzahn.gloriana.ui.resources.reason_rate_limited
 import dev.marzahn.gloriana.ui.resources.reason_refused
@@ -127,30 +124,29 @@ private fun characterClass(character: Char): StringResource? = when {
 fun HostFailure.reason(): AnnotatedString = when (val failed = problem) {
   HostProblem.Unreachable -> textWith(Res.string.reason_unreachable)
   is HostProblem.Timeout -> AnnotatedString(stringResource(Res.string.reason_timeout, failed.seconds))
-  is HostProblem.KeyRejected -> AnnotatedString(
-    stringResource(
-      if (keys == KeyContext.SavedKey) Res.string.reason_key_rejected else Res.string.reason_refused,
-      failed.status,
-    ),
-  )
+  is HostProblem.KeyRejected -> AnnotatedString(stringResource(keys.rejectedReason(), failed.status))
   is HostProblem.RateLimited -> textWith(Res.string.reason_rate_limited)
   is HostProblem.HostError -> failed.status?.let {
     AnnotatedString(stringResource(Res.string.reason_host_error, it.toString()))
   } ?: textWith(Res.string.reason_host_error_unknown)
   HostProblem.PlainHttpToPublicHost -> textWith(Res.string.reason_plain_http)
+  HostProblem.LocalNetworkDenied -> textWith(Res.string.reason_local_network)
   HostProblem.BadAddress -> textWith(Res.string.reason_bad_address)
   HostProblem.BadHeader -> textWith(Res.string.reason_bad_header)
   HostProblem.StreamNotBoolean -> textWithCode(Res.string.reason_stream_not_boolean, STREAM_KEY)
   HostProblem.Unexpected -> textWith(Res.string.reason_unexpected)
 }
 
+private fun KeyContext.rejectedReason(): StringResource =
+  if (this == KeyContext.SavedKey) Res.string.reason_key_rejected else Res.string.reason_refused
+
 @Composable
 fun HostFailure.details(use: StepFor): String {
   val step = stringResource(step(use))
   val said = when (val failed = problem) {
     is HostProblem.WithBody -> failed.body
-    HostProblem.Unreachable, is HostProblem.Timeout, HostProblem.PlainHttpToPublicHost, HostProblem.BadAddress,
-    HostProblem.BadHeader, HostProblem.StreamNotBoolean, HostProblem.Unexpected,
+    HostProblem.Unreachable, is HostProblem.Timeout, HostProblem.PlainHttpToPublicHost, HostProblem.LocalNetworkDenied,
+    HostProblem.BadAddress, HostProblem.BadHeader, HostProblem.StreamNotBoolean, HostProblem.Unexpected,
     -> ""
   }
   return if (said.isBlank()) {
@@ -174,10 +170,6 @@ fun PageNote.text(name: String): AnnotatedString = when (this) {
     )
   }
   is PageNote.NotSaved -> notSavedText(failure, ConnectionSaveFailures, name)
-  PageNote.NotDeleted ->
-    boldThenPlain(stringResource(Res.string.delete_failed, name), stringResource(Res.string.delete_failed_detail))
-  PageNote.NotMadeDefault ->
-    boldThenPlain(stringResource(Res.string.not_made_default, name), stringResource(Res.string.not_made_default_detail))
 }
 
 @Composable
