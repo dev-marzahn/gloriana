@@ -1,7 +1,6 @@
 package dev.marzahn.gloriana.logic.generation
 
 import dev.marzahn.gloriana.logic.characters.CharacterFields
-import dev.marzahn.gloriana.logic.characters.Pronouns
 import dev.marzahn.gloriana.logic.chat.ReplyDraft
 import dev.marzahn.gloriana.logic.connection.ApiFormat
 import dev.marzahn.gloriana.logic.connection.Connection
@@ -33,7 +32,7 @@ class LiveRepliesTest {
       Uuid.random(),
       PromptSource(
         CharacterFields(name = "Ada"),
-        PersonaInPrompt("Sam", "", Pronouns()),
+        PersonaInPrompt("Sam", ""),
         PresetContent(emptyList(), WrapperPrompts.Defaults),
       ),
       Connection(
