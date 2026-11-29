@@ -1,6 +1,7 @@
 package dev.marzahn.gloriana.ui.chats
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
@@ -18,19 +19,24 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.PointerIcon
+import androidx.compose.ui.input.pointer.pointerHoverIcon
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.isTraversalGroup
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.traversalIndex
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.marzahn.gloriana.ui.components.Edge
 import dev.marzahn.gloriana.ui.components.EdgeIcon
 import dev.marzahn.gloriana.ui.components.EdgeIconButton
-import dev.marzahn.gloriana.ui.components.GlorianaButton
 import dev.marzahn.gloriana.ui.components.GroupLabel
 import dev.marzahn.gloriana.ui.components.PanelFrame
 import dev.marzahn.gloriana.ui.components.tappable
 import dev.marzahn.gloriana.ui.picker.PickerExit
 import dev.marzahn.gloriana.ui.resources.Res
-import dev.marzahn.gloriana.ui.resources.character_page
 import dev.marzahn.gloriana.ui.resources.chat_character_deleted
 import dev.marzahn.gloriana.ui.resources.chat_settings_change_line
 import dev.marzahn.gloriana.ui.resources.chat_settings_chat
@@ -41,11 +47,11 @@ import dev.marzahn.gloriana.ui.resources.chat_settings_this_chat
 import dev.marzahn.gloriana.ui.resources.delete_chat
 import dev.marzahn.gloriana.ui.resources.export_chat
 import dev.marzahn.gloriana.ui.resources.export_chat_line
-import dev.marzahn.gloriana.ui.resources.ic_arrow_forward_20
 import dev.marzahn.gloriana.ui.resources.ic_chevron_right
 import dev.marzahn.gloriana.ui.resources.ic_delete
 import dev.marzahn.gloriana.ui.resources.ic_file_save_20
 import dev.marzahn.gloriana.ui.resources.not_while_writing
+import dev.marzahn.gloriana.ui.resources.open_character_page
 import dev.marzahn.gloriana.ui.resources.picker_in_this_chat
 import dev.marzahn.gloriana.ui.theme.DISABLED_ALPHA
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
@@ -59,7 +65,8 @@ private val RowIconSize = 20.dp
 private val ChevronSize = 20.dp
 private val RowMinHeight = 52.dp
 private val PanelAvatarSize = 72.dp
-private val CloseBarHeight = 56.dp
+private val FirstBlockInset = 56.dp
+private val CloseRowHeight = 56.dp
 
 private enum class RowTone { Normal, Danger }
 
@@ -98,24 +105,33 @@ internal fun ColumnScope.ChatSettingsPanel(
     return
   }
   val spacing = GlorianaTheme.spacing
-  CloseBar(actions.onClose)
   Column(
-    Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(spacing.s16),
+    Modifier
+      .weight(1f)
+      .fillMaxWidth()
+      .verticalScroll(rememberScrollState())
+      .padding(bottom = spacing.s16),
     verticalArrangement = Arrangement.spacedBy(spacing.s8),
   ) {
-    CharacterBlock(page, times, actions.onOpenCharacter)
-    if (page.canGoOn) ThisChatGroup(page, actions)
-    ChatGroup(page, actions)
+    Box(Modifier.fillMaxWidth().semantics { isTraversalGroup = true }) {
+      CloseButton(actions.onClose, Modifier.align(Alignment.TopEnd).semantics { traversalIndex = -1f })
+      CharacterBlock(
+        page,
+        times,
+        actions.onOpenCharacter,
+        Modifier.padding(start = FirstBlockInset, top = spacing.s8, end = FirstBlockInset),
+      )
+    }
+    Column(Modifier.padding(horizontal = spacing.s16), verticalArrangement = Arrangement.spacedBy(spacing.s8)) {
+      if (page.canGoOn) ThisChatGroup(page, actions)
+      ChatGroup(page, actions)
+    }
   }
 }
 
 @Composable
-private fun CloseBar(onClose: () -> Unit) {
-  Row(
-    Modifier.fillMaxWidth().height(CloseBarHeight),
-    verticalAlignment = Alignment.CenterVertically,
-    horizontalArrangement = Arrangement.End,
-  ) {
+private fun CloseButton(onClose: () -> Unit, modifier: Modifier = Modifier) {
+  Box(modifier.height(CloseRowHeight), contentAlignment = Alignment.CenterEnd) {
     EdgeIconButton(
       EdgeIcon.Close,
       stringResource(Res.string.chat_settings_close),
@@ -127,13 +143,29 @@ private fun CloseBar(onClose: () -> Unit) {
 }
 
 @Composable
-private fun CharacterBlock(page: ChatPage, times: ChatTimes, onOpenCharacter: (Uuid) -> Unit) {
+private fun CharacterBlock(
+  page: ChatPage,
+  times: ChatTimes,
+  onOpenCharacter: (Uuid) -> Unit,
+  modifier: Modifier = Modifier,
+) {
   val colors = GlorianaTheme.colors
   val type = GlorianaTheme.type.material
   val spacing = GlorianaTheme.spacing
   val speaker = page.speaker
+  val line = characterLine(page, times)
+  val opens = when (speaker) {
+    is ChatSpeaker.Of -> {
+      val label = stringResource(Res.string.open_character_page, page.title, line)
+      Modifier
+        .pointerHoverIcon(PointerIcon.Hand)
+        .tappable(GlorianaTheme.shapes.panel) { onOpenCharacter(speaker.id) }
+        .clearAndSetSemantics { contentDescription = label }
+    }
+    ChatSpeaker.Deleted -> Modifier
+  }
   Column(
-    Modifier.fillMaxWidth().padding(bottom = spacing.s8),
+    modifier.padding(bottom = spacing.s8).fillMaxWidth().then(opens).padding(spacing.s8),
     horizontalAlignment = Alignment.CenterHorizontally,
   ) {
     ChatAvatar(speaker.picture, PanelAvatarSize)
@@ -146,16 +178,7 @@ private fun CharacterBlock(page: ChatPage, times: ChatTimes, onOpenCharacter: (U
       overflow = TextOverflow.Ellipsis,
       textAlign = TextAlign.Center,
     )
-    Text(characterLine(page, times), style = type.bodyMedium, color = colors.textMuted, textAlign = TextAlign.Center)
-    if (speaker is ChatSpeaker.Of) {
-      Spacer(Modifier.height(spacing.s12))
-      GlorianaButton(
-        stringResource(Res.string.character_page),
-        { onOpenCharacter(speaker.id) },
-        Modifier.fillMaxWidth(),
-        icon = Res.drawable.ic_arrow_forward_20,
-      )
-    }
+    Text(line, style = type.bodyMedium, color = colors.textMuted, textAlign = TextAlign.Center)
   }
 }
 

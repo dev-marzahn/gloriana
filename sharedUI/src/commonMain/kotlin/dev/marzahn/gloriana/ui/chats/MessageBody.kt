@@ -29,7 +29,17 @@ internal fun MessageBody(
   modifier: Modifier = Modifier,
   writing: Boolean = false,
 ) {
-  val message = remember(text) { splitMessage(text) }
+  MessageBody(remember(text) { splitMessage(text) }, style, color, modifier, writing)
+}
+
+@Composable
+internal fun MessageBody(
+  message: SplitMessage,
+  style: TextStyle,
+  color: Color,
+  modifier: Modifier = Modifier,
+  writing: Boolean = false,
+) {
   val parts = message.parts
   val endsInWords = parts.lastOrNull() is MessagePart.Words
   val shown = if (writing && !endsInWords) parts + MessagePart.Words(IntRange.EMPTY) else parts

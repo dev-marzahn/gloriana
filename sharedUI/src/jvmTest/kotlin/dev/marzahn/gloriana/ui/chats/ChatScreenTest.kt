@@ -11,7 +11,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.getBoundsInRoot
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.hasScrollToIndexAction
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -27,12 +29,15 @@ import dev.marzahn.gloriana.logic.generation.UnfinishedWhy
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.character_deleted_box
 import dev.marzahn.gloriana.ui.resources.chat_back
+import dev.marzahn.gloriana.ui.resources.chat_deleted_character_name
 import dev.marzahn.gloriana.ui.resources.chat_settings
 import dev.marzahn.gloriana.ui.resources.composer_send
 import dev.marzahn.gloriana.ui.resources.composer_stop
+import dev.marzahn.gloriana.ui.resources.message_image
 import dev.marzahn.gloriana.ui.resources.no_connection_box
 import dev.marzahn.gloriana.ui.resources.retry
 import dev.marzahn.gloriana.ui.resources.unfinished_stopped
+import dev.marzahn.gloriana.ui.testing.LiveLibrary
 import dev.marzahn.gloriana.ui.testing.assertOn
 import dev.marzahn.gloriana.ui.testing.assertReadsWholeQuote
 import dev.marzahn.gloriana.ui.testing.inkOf
@@ -119,7 +124,7 @@ class ChatScreenTest {
     val recorded = Recorded()
     val writing = ShownMessage(Uuid.random(), byUser = false, text = "Once upon", look = MessageLook.Writing)
     show(page(listOf(writing), writing = true), recorded = recorded)
-    onNodeWithText("Once upon", substring = true).assertExists()
+    onNodeWithText("Once upon", substring = true, useUnmergedTree = true).assertExists()
     onNodeWithContentDescription(text(Res.string.composer_stop)).performClick()
     assertEquals(1, recorded.stopped)
   }
@@ -174,6 +179,53 @@ class ChatScreenTest {
     onNodeWithText(text(Res.string.character_deleted_box)).assertExists()
     onNodeWithContentDescription(text(Res.string.composer_send)).assertDoesNotExist()
   }
+
+  private val characterReplies = listOf(
+    ShownMessage(Uuid.random(), byUser = false, text = "Good evening.", look = MessageLook.Complete),
+    ShownMessage(Uuid.random(), byUser = true, text = "Hello.", look = MessageLook.Complete),
+    ShownMessage(Uuid.random(), byUser = false, text = "", look = MessageLook.Failed(failure = null)),
+  )
+
+  @Test
+  fun `the Character's bubbles carry no name, a failed reply's included, only the header names it`() =
+    runComposeUiTest {
+      show(page(characterReplies))
+      onNodeWithText("Good evening.", useUnmergedTree = true).assertExists()
+      onAllNodesWithText("Ada", useUnmergedTree = true).assertCountEquals(1)
+    }
+
+  @Test
+  fun `a screen reader hears each bubble's speaker before its text`() = runComposeUiTest {
+    show(page(characterReplies))
+    onNodeWithContentDescription("Ada: Good evening.").assertExists()
+    onNodeWithContentDescription("You: Hello.").assertExists()
+  }
+
+  @Test
+  fun `a screen reader hears an image-only bubble's images, by alt text or as an image`() = LiveLibrary.use { library ->
+    runComposeUiTest {
+      val images = "![](https://example.com/a.png)\n\n![A lantern](https://example.com/b.png)"
+      val bubble = ShownMessage(Uuid.random(), byUser = false, text = images, look = MessageLook.Complete)
+      val ui = ChatUi(ChatPageState.Shown(page(listOf(bubble))), note = null, ask = null)
+      setContent {
+        library.Show {
+          Box(Modifier.size(phone, 800.dp)) {
+            GlorianaTheme(WidthClass.of(phone)) { Content(ui, TextFieldState(), Recorded()) }
+          }
+        }
+      }
+      onNodeWithContentDescription("Ada: ${text(Res.string.message_image)} A lantern").assertExists()
+    }
+  }
+
+  @Test
+  fun `a deleted Character's bubbles carry no name, and a screen reader hears Deleted Character`() =
+    runComposeUiTest {
+      show(page(characterReplies, speaker = ChatSpeaker.Deleted))
+      val deleted = text(Res.string.chat_deleted_character_name)
+      onNodeWithText(deleted, useUnmergedTree = true).assertDoesNotExist()
+      onNodeWithContentDescription("$deleted: Good evening.").assertExists()
+    }
 
   @Test
   fun `a reply that ends in an error scrolls until its Retry is fully in view`() = runComposeUiTest {

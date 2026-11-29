@@ -32,9 +32,9 @@ import dev.marzahn.gloriana.ui.navigation.ShellNavigator
 import dev.marzahn.gloriana.ui.navigation.rememberShellNavigator
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.back_to_chat
-import dev.marzahn.gloriana.ui.resources.character_page
 import dev.marzahn.gloriana.ui.resources.chat_settings
 import dev.marzahn.gloriana.ui.testing.LiveLibrary
+import dev.marzahn.gloriana.ui.testing.opensCharacterPage
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import dev.marzahn.gloriana.ui.theme.WidthClass
 import kotlinx.coroutines.runBlocking
@@ -45,6 +45,7 @@ import org.koin.compose.navigation3.koinEntryProvider
 import org.koin.core.annotation.KoinExperimentalAPI
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
 import kotlin.uuid.Uuid
@@ -107,10 +108,12 @@ class ChatPanelTest {
   }
 
   private fun ComposeUiTest.panelStart(): Dp =
-    onNodeWithText(text(Res.string.character_page)).getUnclippedBoundsInRoot().left
+    onNode(openCharacter()).getUnclippedBoundsInRoot().left
 
   private fun ComposeUiTest.panelExists(): Boolean =
-    onAllNodes(hasText(text(Res.string.character_page))).fetchSemanticsNodes().isNotEmpty()
+    onAllNodes(openCharacter()).fetchSemanticsNodes().isNotEmpty()
+
+  private fun openCharacter() = opensCharacterPage("Ada")
 
   @Test
   fun `the modal panel slides in from the end edge and slides back out`() = runComposeUiTest {
@@ -179,10 +182,9 @@ class ChatPanelTest {
     val settings = text(Res.string.chat_settings)
     waitForNode(settings)
     onAllNodes(hasContentDescription(settings) and hasClickAction()).onFirst().performClick()
-    val characterPage = text(Res.string.character_page)
-    waitForNode(characterPage)
+    waitUntil(timeoutMillis = WAIT_MILLIS) { onAllNodes(openCharacter()).fetchSemanticsNodes().isNotEmpty() }
 
-    onAllNodes(hasText(characterPage)).onFirst().performClick()
+    onAllNodes(openCharacter()).onFirst().performClick()
 
     waitUntil(timeoutMillis = WAIT_MILLIS) { navigator.stack(Destination.Chats).last() is CharacterRoute }
     val pushed = assertIs<CharacterRoute>(navigator.stack(Destination.Chats).last())
@@ -195,7 +197,7 @@ class ChatPanelTest {
 
     waitUntil(timeoutMillis = WAIT_MILLIS) { navigator.stack(Destination.Chats).last() == ChatRoute(chatId) }
     waitForIdle()
-    assertTrue(onAllNodes(hasText(characterPage)).fetchSemanticsNodes().isEmpty(), "the panel closed first")
+    assertFalse(panelExists(), "the panel closed first")
   }
 
   @Test

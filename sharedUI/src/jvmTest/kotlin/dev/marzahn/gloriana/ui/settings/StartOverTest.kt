@@ -36,6 +36,7 @@ import dev.marzahn.gloriana.ui.testing.LiveLibrary
 import dev.marzahn.gloriana.ui.testing.MemoryKeychain
 import org.jetbrains.compose.resources.getPluralString
 import org.jetbrains.compose.resources.getString
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -169,16 +170,25 @@ class StartOverTest {
       library.created("Work", KeyInput.Entered("sk-made-up"))
       library.damageDeviceKeyset()
       library.restart()
-      library.refuseTheNextKeysetWrite { library.loseTheDeviceKeysetFile() }
+      val damagedFileLost = AtomicBoolean(false)
+      library.refuseTheNextKeysetWrite {
+        library.loseTheDeviceKeysetFile()
+        damagedFileLost.set(true)
+      }
       openSettings(library)
       waitFor(hasText(getString(Res.string.keys_unreadable), substring = true))
       startOver()
 
-      waitFor(hasText(getString(Res.string.key_missing_key_short)))
-      waitForIdle()
+      val keyMissing = hasText(getString(Res.string.key_missing_key_short))
       val erasedNote = hasText(getString(Res.string.start_over_keys_erased), substring = true)
-      assertTrue(onAllNodes(erasedNote).fetchSemanticsNodes().isEmpty())
-      assertTrue(onAllNodes(hasText(getString(Res.string.start_over))).fetchSemanticsNodes().isEmpty())
+      val startOverOffered = hasText(getString(Res.string.start_over))
+      waitUntil(timeoutMillis = WAIT_MILLIS) {
+        damagedFileLost.get() &&
+          library.keysetFiles().isNotEmpty() &&
+          onAllNodes(keyMissing).fetchSemanticsNodes().isNotEmpty() &&
+          onAllNodes(erasedNote).fetchSemanticsNodes().isEmpty() &&
+          onAllNodes(startOverOffered).fetchSemanticsNodes().isEmpty()
+      }
       assertEquals(listOf("keyset-device.json"), library.keysetFiles())
     }
   }

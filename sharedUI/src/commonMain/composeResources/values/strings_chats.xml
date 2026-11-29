@@ -75,7 +75,10 @@
     <string name="picker_back">Back</string>
     <string name="chat_back">Back to Chats</string>
     <string name="back_to_chat">Chat</string>
-    <string name="character_page">Character page</string>
+    <string name="open_character_page">Open %1$s's page. %2$s</string>
+    <string name="message_spoken">%1$s: %2$s</string>
+    <string name="message_speaker_you">You</string>
+    <string name="message_image">Image</string>
     <string name="chat_settings">Chat settings</string>
     <string name="chat_settings_close">Close chat settings</string>
     <string name="chat_no_greeting">%1$s's card has no greeting, so the chat starts empty.</string>

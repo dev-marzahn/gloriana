@@ -17,6 +17,13 @@ sealed interface MessagePart {
 class SplitMessage internal constructor(val parts: List<MessagePart>, private val imagesAsObjects: String) {
   fun highlightedWords(words: IntRange, highlights: Highlights): AnnotatedString =
     highlighted(imagesAsObjects, highlights, words)
+
+  fun spokenText(highlights: Highlights, imageWithoutAlt: String): String = parts.joinToString(" ") { part ->
+    when (part) {
+      is MessagePart.Words -> highlightedWords(part.range, highlights).text
+      is MessagePart.Image -> part.alt.ifBlank { imageWithoutAlt }
+    }
+  }
 }
 
 fun splitMessage(text: String): SplitMessage {

@@ -27,6 +27,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextAlign
@@ -44,6 +46,9 @@ import dev.marzahn.gloriana.ui.resources.chat_no_greeting
 import dev.marzahn.gloriana.ui.resources.chat_no_greeting_hint
 import dev.marzahn.gloriana.ui.resources.ic_arrow_downward_20
 import dev.marzahn.gloriana.ui.resources.jump_to_latest
+import dev.marzahn.gloriana.ui.resources.message_image
+import dev.marzahn.gloriana.ui.resources.message_speaker_you
+import dev.marzahn.gloriana.ui.resources.message_spoken
 import dev.marzahn.gloriana.ui.resources.reply_writing
 import dev.marzahn.gloriana.ui.theme.Bubble
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
@@ -54,14 +59,13 @@ import kotlin.uuid.Uuid
 
 private const val BUBBLE_WIDTH_SHARE = 0.85f
 private const val END_KEY = "end"
-private val NameGap = 4.dp
+private val PartGap = 4.dp
 private val SkeletonBubbleHeight = 56.dp
 
 class MessageActions(val onRetry: () -> Unit, val onOpenConnection: (Uuid) -> Unit)
 
 internal class BubbleContext(
   val speakerName: String,
-  val speakerDeleted: Boolean,
   val retryable: Uuid?,
   val connection: Connection?,
   val maxWidth: Dp,
@@ -82,7 +86,6 @@ internal fun ChatMessages(page: ChatPage, actions: MessageActions, modifier: Mod
   BoxWithConstraints(modifier) {
     val context = BubbleContext(
       speakerName = page.speakerName(),
-      speakerDeleted = page.speaker == ChatSpeaker.Deleted,
       retryable = page.retryable,
       connection = page.connection,
       maxWidth = maxWidth * BUBBLE_WIDTH_SHARE,
@@ -158,27 +161,31 @@ private fun MessageBubble(message: ShownMessage, context: BubbleContext) {
         .border(1.dp, frame.border, frame.shape)
         .padding(frame.padding)
         .then(if (message.look == MessageLook.Writing) Modifier.semantics { stateDescription = writing } else Modifier),
-      verticalArrangement = Arrangement.spacedBy(NameGap),
+      verticalArrangement = Arrangement.spacedBy(PartGap),
     ) {
-      if (!message.byUser) SpeakerName(context, failed)
-      MessageText(message, frame.content)
+      MessageText(message, frame.content, context.speakerName)
       MessageEnd(message, context)
     }
   }
 }
 
 @Composable
-private fun SpeakerName(context: BubbleContext, failed: Boolean) {
-  val colors = GlorianaTheme.colors
-  val color = if (failed || context.speakerDeleted) colors.textMuted else colors.accentText
-  Text(context.speakerName, style = GlorianaTheme.type.material.labelLarge, color = color)
-}
-
-@Composable
-private fun MessageText(message: ShownMessage, color: Color) {
+private fun MessageText(message: ShownMessage, color: Color, speakerName: String) {
   val writing = message.look == MessageLook.Writing
   if (message.text.isEmpty() && !writing) return
-  MessageBody(message.text, GlorianaTheme.type.message, color, writing = writing)
+  val speaker = if (message.byUser) stringResource(Res.string.message_speaker_you) else speakerName
+  val highlights = GlorianaTheme.chat.highlights
+  val imageWithoutAlt = stringResource(Res.string.message_image)
+  val split = remember(message.text) { splitMessage(message.text) }
+  val words = remember(split, highlights, imageWithoutAlt) { split.spokenText(highlights, imageWithoutAlt) }
+  val spoken = stringResource(Res.string.message_spoken, speaker, words)
+  MessageBody(
+    split,
+    GlorianaTheme.type.message,
+    color,
+    Modifier.clearAndSetSemantics { contentDescription = spoken },
+    writing = writing,
+  )
 }
 
 @Composable
