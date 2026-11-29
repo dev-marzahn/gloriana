@@ -7,7 +7,6 @@ import dev.marzahn.gloriana.logic.chat.storage.ChatCharactersEntityType
 import dev.marzahn.gloriana.logic.chat.storage.ChatsEntityType
 import dev.marzahn.gloriana.logic.chat.storage.MessagesEntityType
 import dev.marzahn.gloriana.logic.chat.storage.SwipeDraftEntity
-import dev.marzahn.gloriana.logic.chat.storage.SwipeDraftsEntityType
 import dev.marzahn.gloriana.logic.chat.storage.SwipesEntityType
 import dev.marzahn.gloriana.logic.storage.RowKey
 import kotlinx.coroutines.flow.first
@@ -52,8 +51,7 @@ class DeletedCharacterChatsTest {
       assertNull(library.database.swipeDraftDao().message(greeting))
       assertEquals(other, library.stored(other.id))
       val chatTypes =
-        listOf(SwipeDraftsEntityType, SwipesEntityType, MessagesEntityType, ChatCharactersEntityType, ChatsEntityType)
-          .map { it.name }
+        listOf(SwipesEntityType, MessagesEntityType, ChatCharactersEntityType, ChatsEntityType).map { it.name }
       assertEquals(
         chatTypes.toSet(),
         library.database.tombstoneDao().all().map { it.entityType }.filter { it in chatTypes }.toSet(),

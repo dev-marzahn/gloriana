@@ -23,7 +23,6 @@ import dev.marzahn.gloriana.logic.personas.PersonaLibrary
 import dev.marzahn.gloriana.logic.presets.PresetLibrary
 import dev.marzahn.gloriana.logic.storage.GlorianaDatabase
 import dev.marzahn.gloriana.logic.storage.TestClock
-import dev.marzahn.gloriana.logic.storage.Tombstones
 import dev.marzahn.gloriana.logic.storage.UpdatedAtClock
 import dev.marzahn.gloriana.logic.storage.UuidV7IdFactory
 import dev.marzahn.gloriana.logic.storage.desktopGlorianaDatabase
@@ -68,9 +67,9 @@ class ChatLibrary(
   private val scope = ApplicationScope { throw it }
   private val shippedDefaults =
     ShippedDefaultsAtStart(ShippedDefaults(personas.default, presets.default, nothingLogged), scope)
-  private val tombstones = Tombstones(database, updatedAt)
   val problems = mutableListOf<String>()
-  private val settling = DraftSettling(database.swipeDraftDao(), UuidV7IdFactory, updatedAt, tombstones, faults)
+  private val settling =
+    DraftSettling(database.chatDao(), database.swipeDraftDao(), updatedAt, faults)
   internal val leftoverDrafts = LeftoverDrafts(database, database.swipeDraftDao(), settling) { message, _ ->
     problems += message
   }
@@ -85,7 +84,7 @@ class ChatLibrary(
   val repository = ChatRepository(
     database.chatDao(),
     ChatWrites(database, database.chatDao(), UuidV7IdFactory, updatedAt, faults),
-    ChatRemovals(database, database.chatRemovalDao(), updatedAt, tombstones, faults),
+    ChatRemovals(database, database.chatDao(), database.chatRemovalDao(), updatedAt, faults),
     ChatOpenings(
       CharacterLookup(database.characterDao()),
       personas.prompts,

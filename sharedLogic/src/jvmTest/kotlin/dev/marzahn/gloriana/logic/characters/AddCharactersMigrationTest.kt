@@ -40,7 +40,7 @@ class AddCharactersMigrationTest {
     val (tombstones, stored) = harness.migrateToLatest { database ->
       val clock = UpdatedAtClock(TestClock(epochMillis = 1_000))
       val tombstones = Tombstones(database, clock)
-      val removals = ChatRemovals(database, database.chatRemovalDao(), clock, tombstones, Faults.None)
+      val removals = ChatRemovals(database, database.chatDao(), database.chatRemovalDao(), clock, Faults.None)
       val chats = CharacterChats(database.chatReferenceDao(), removals, clock)
       val writes = CharacterWrites(database, UuidV7IdFactory, clock, tombstones, chats, Faults.None)
       val id = writes.insert(content)

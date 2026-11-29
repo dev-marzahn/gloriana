@@ -27,6 +27,9 @@ import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Path
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+import kotlin.time.Clock
+import kotlin.time.Instant
 import kotlin.uuid.Uuid
 
 class ChatExportTest {
@@ -101,6 +104,83 @@ class ChatExportTest {
       assertEquals("Because.", reply.reasoning())
       val reasonings = reply.getValue("swipe_info").jsonArray.map { it.jsonObject.reasoning() }
       assertEquals(listOf(null, "Because.", null), reasonings)
+    }
+  }
+
+  @Test
+  fun aSwipeThatFailedBeforeAnyTextIsLeftOutAndTheSwipeBeforeItShown() = runTest {
+    ChatLibrary(directory).use { library ->
+      val chat = library.started(library.newChat(library.character()))
+      ChatRowsForTests(library, chat).character(
+        TestSwipe("", state = SwipeState.Failed),
+        TestSwipe("First."),
+        TestSwipe("Failed part way.", state = SwipeState.Failed),
+        TestSwipe("", state = SwipeState.Failed),
+        shownSwipe = 3,
+      )
+
+      val reply = jsonLines(exported(library, chat.id)).last()
+
+      val swipes = reply.getValue("swipes").jsonArray.map { it.jsonPrimitive.content }
+      assertEquals(listOf("First.", "Failed part way."), swipes)
+      assertEquals(2, reply.getValue("swipe_info").jsonArray.size)
+      assertEquals(1, reply.string("swipe_id").toInt())
+      assertEquals("Failed part way.", reply.string("mes"))
+    }
+  }
+
+  @Test
+  fun aShownSwipeThatFailedBeforeAnyTextWithNoKeptSwipeBeforeItShowsTheFirstKept() = runTest {
+    ChatLibrary(directory).use { library ->
+      val chat = library.started(library.newChat(library.character()))
+      ChatRowsForTests(library, chat).character(
+        TestSwipe("", state = SwipeState.Failed),
+        TestSwipe("A retry."),
+      )
+
+      val reply = jsonLines(exported(library, chat.id)).last()
+
+      assertEquals(0, reply.string("swipe_id").toInt())
+      assertEquals("A retry.", reply.string("mes"))
+    }
+  }
+
+  @Test
+  fun aReplyWhoseEverySwipeFailedBeforeAnyTextIsLeftOut() = runTest {
+    ChatLibrary(directory).use { library ->
+      val chat = library.started(library.newChat(library.character()).copy(personaId = robin(library)))
+      ChatRowsForTests(library, chat).apply {
+        user("Hello.")
+        character(TestSwipe("", state = SwipeState.Failed), TestSwipe("", state = SwipeState.Failed))
+      }
+
+      val lines = jsonLines(exported(library, chat.id))
+
+      assertEquals(listOf("Hello, Robin. I am Ada.", "Hello."), lines.drop(1).map { it.string("mes") })
+    }
+  }
+
+  @Test
+  fun aMessageIsDatedWhenItsShownSwipeWasWrittenAndEachSwipeWhenItWas() = runTest {
+    ChatLibrary(directory).use { library ->
+      val before = Clock.System.now()
+      val chat = library.started(library.newChat(library.character()))
+      val after = Clock.System.now()
+      val first = Instant.parse("2026-11-28T13:57:00.431Z")
+      val shown = Instant.parse("2026-11-28T13:58:12Z")
+      ChatRowsForTests(library, chat).character(
+        TestSwipe("First.", sentAt = first),
+        TestSwipe("Shown.", sentAt = shown),
+        shownSwipe = 1,
+      )
+
+      val (greeting, reply) = jsonLines(exported(library, chat.id)).drop(1)
+
+      assertEquals("2026-11-28T13:58:12.000Z", reply.string("send_date"))
+      val swipesSent = reply.getValue("swipe_info").jsonArray.map { it.jsonObject.string("send_date") }
+      assertEquals(listOf("2026-11-28T13:57:00.431Z", "2026-11-28T13:58:12.000Z"), swipesSent)
+      val greetingSent = Instant.parse(greeting.string("send_date"))
+      assertTrue(greetingSent >= before.truncatedToMillis() && greetingSent <= after)
     }
   }
 
@@ -183,5 +263,7 @@ private suspend fun GlorianaDatabase.runSql(sql: String) =
   useWriterConnection { connection -> connection.usePrepared(sql) { it.step() } }
 
 private fun JsonObject.string(key: String): String = getValue(key).jsonPrimitive.content
+
+private fun Instant.truncatedToMillis(): Instant = Instant.fromEpochMilliseconds(toEpochMilliseconds())
 
 private fun JsonObject.reasoning(): String? = getValue("extra").jsonObject["reasoning"]?.jsonPrimitive?.content

@@ -8,25 +8,23 @@ import kotlin.jvm.JvmInline
 
 private const val KEYS_PER_LOOKUP = 10_000
 
-const val TOMBSTONES_TABLE = "tombstones"
+internal const val TOMBSTONES_TABLE = "tombstones"
 
-const val INSERT_TOMBSTONES = "INSERT INTO $TOMBSTONES_TABLE (entityType, rowKey, deletedAt, updatedAt)"
+internal const val INSERT_TOMBSTONES = "INSERT INTO $TOMBSTONES_TABLE (entityType, rowKey, deletedAt, updatedAt)"
 
-const val OR_RENEW_TOMBSTONES =
+internal const val OR_RENEW_TOMBSTONES =
   "ON CONFLICT(entityType, rowKey) DO UPDATE SET deletedAt = :now, $UPDATED_AT_BUMPED_TO_NOW"
 
 @JvmInline
 value class EntityType(val name: String)
 
 class Tombstones(private val database: GlorianaDatabase, private val clock: UpdatedAtClock) {
-  suspend fun record(entityType: EntityType, vararg keys: RowKey) = record(entityType, keys.asList())
-
-  suspend fun record(entityType: EntityType, keys: List<RowKey>) {
+  suspend fun record(entityType: EntityType, vararg keys: RowKey) {
     if (keys.isEmpty()) return
     val dao = database.tombstoneDao()
     database.writeTransaction {
       val now = clock.now()
-      keys.chunked(KEYS_PER_LOOKUP).forEach { chunk ->
+      keys.asList().chunked(KEYS_PER_LOOKUP).forEach { chunk ->
         val previous = dao.find(entityType.name, chunk).associate { it.rowKey to it.updatedAt }
         dao.upsert(
           chunk.map { key ->
@@ -43,7 +41,7 @@ class Tombstones(private val database: GlorianaDatabase, private val clock: Upda
   }
 }
 
-@Entity(tableName = TOMBSTONES_TABLE,primaryKeys = ["entityType", "rowKey"])
+@Entity(tableName = TOMBSTONES_TABLE, primaryKeys = ["entityType", "rowKey"])
 internal data class TombstoneEntity(
   val entityType: String,
   val rowKey: RowKey,

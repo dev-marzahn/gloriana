@@ -35,7 +35,7 @@ class CharacterLibrary(
   private val tombstones = Tombstones(database, updatedAt)
   private val chats = CharacterChats(
     database.chatReferenceDao(),
-    ChatRemovals(database, database.chatRemovalDao(), updatedAt, tombstones, faults),
+    ChatRemovals(database, database.chatDao(), database.chatRemovalDao(), updatedAt, faults),
     updatedAt,
   )
   val repository = CharacterRepository(

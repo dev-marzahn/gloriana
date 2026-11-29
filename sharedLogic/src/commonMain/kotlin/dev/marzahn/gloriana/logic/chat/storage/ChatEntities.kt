@@ -29,7 +29,6 @@ internal val ChatsEntityType = EntityType(CHATS_TABLE)
 internal val ChatCharactersEntityType = EntityType(CHAT_CHARACTERS_TABLE)
 internal val MessagesEntityType = EntityType(MESSAGES_TABLE)
 internal val SwipesEntityType = EntityType(SWIPES_TABLE)
-internal val SwipeDraftsEntityType = EntityType(SWIPE_DRAFTS_TABLE)
 
 @Entity(tableName = CHATS_TABLE, indices = [Index("personaId"), Index("presetId"), Index("connectionId")])
 internal data class ChatEntity(
@@ -148,10 +147,7 @@ internal data class MessageWithSwipes(
   @Embedded val message: MessageEntity,
   @Relation(parentColumn = "id", entityColumn = "messageId")
   val swipes: List<SwipeEntity>,
-) {
-  val orderedSwipes: List<Swipe>
-    get() = swipes.sortedBy { it.swipeIndex }.map { Swipe(it.swipeIndex, it.text, it.reasoning, it.state) }
-}
+)
 
 @TypeConverters(ChatConverters::class)
 internal data class ShownSwipeColumns(val text: String, val reasoning: String, val state: SwipeState)

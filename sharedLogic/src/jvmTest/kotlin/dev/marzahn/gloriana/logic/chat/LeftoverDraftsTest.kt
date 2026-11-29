@@ -3,10 +3,12 @@ package dev.marzahn.gloriana.logic.chat
 import dev.marzahn.gloriana.logic.chat.storage.MessageEntity
 import dev.marzahn.gloriana.logic.chat.storage.MessagesEntityType
 import dev.marzahn.gloriana.logic.chat.storage.SwipeDraftEntity
-import dev.marzahn.gloriana.logic.chat.storage.SwipeDraftsEntityType
 import dev.marzahn.gloriana.logic.chat.storage.SwipeEntity
 import dev.marzahn.gloriana.logic.storage.EntityType
 import dev.marzahn.gloriana.logic.storage.RowKey
+import dev.marzahn.gloriana.logic.storage.UuidV7IdFactory
+import dev.marzahn.gloriana.logic.storage.createdAt
+import dev.marzahn.gloriana.logic.storage.idCreatedAt
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Path
@@ -15,6 +17,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlin.time.Instant
 import kotlin.uuid.Uuid
 
 class LeftoverDraftsTest {
@@ -26,7 +29,7 @@ class LeftoverDraftsTest {
     ChatLibrary(directory).use { library ->
       val chat = library.started(library.newChat(library.character()))
       val greeting = library.messages(chat.id).single()
-      val draft = library.draft(greeting.id, text = "Half a reply", reasoning = "thinking")
+      library.draft(greeting.id, text = "Half a reply", reasoning = "thinking")
 
       assertTrue(library.leftoverDrafts.keepAsUnfinished())
 
@@ -34,8 +37,23 @@ class LeftoverDraftsTest {
         Swipe(1, "Half a reply", "thinking", SwipeState.Unfinished),
         library.messages(chat.id).single().shown,
       )
-      assertEquals(listOf(SwipeDraftsEntityType to RowKey.Row(draft)), library.tombstones())
+      assertEquals(emptyList(), library.tombstones())
       assertEquals(emptyList(), library.database.swipeDraftDao().all())
+    }
+  }
+
+  @Test
+  fun aDraftKeptAtALaterStartIsDatedWhenItsReplyBegan() = runTest {
+    ChatLibrary(directory).use { library ->
+      val chat = library.started(library.newChat(library.character()))
+      val greeting = library.messages(chat.id).single()
+      val began = Instant.parse("2026-11-28T13:57:00.431Z")
+      library.draft(greeting.id, text = "Half a reply", id = idCreatedAt(began))
+
+      assertTrue(library.leftoverDrafts.keepAsUnfinished())
+
+      val kept = library.database.chatDao().messagesWithSwipes(chat.id).single().swipes.single { it.swipeIndex == 1 }
+      assertEquals(began, createdAt(kept.id))
     }
   }
 
@@ -72,15 +90,12 @@ class LeftoverDraftsTest {
     ChatLibrary(directory).use { library ->
       val chat = library.started(library.newChat(library.character(firstMessage = "")))
       val reply = library.reply(chat)
-      val draft = library.draft(reply)
+      library.draft(reply)
 
       assertTrue(library.leftoverDrafts.keepAsUnfinished())
 
       assertNull(library.database.swipeDraftDao().message(reply))
-      assertEquals(
-        setOf(SwipeDraftsEntityType to RowKey.Row(draft), MessagesEntityType to RowKey.Row(reply)),
-        library.tombstones().toSet(),
-      )
+      assertEquals(listOf(MessagesEntityType to RowKey.Row(reply)), library.tombstones())
     }
   }
 
@@ -102,13 +117,18 @@ class LeftoverDraftsTest {
     }
   }
 
-  private suspend fun ChatLibrary.draft(messageId: Uuid, text: String = "", reasoning: String = "") =
-    Uuid.random().also { id ->
-      database.swipeDraftDao().upsert(SwipeDraftEntity(id, messageId, text, reasoning, updatedAt = 1))
-    }
+  private suspend fun ChatLibrary.draft(
+    messageId: Uuid,
+    text: String = "",
+    reasoning: String = "",
+    id: Uuid = UuidV7IdFactory.newId(),
+  ): Uuid {
+    database.swipeDraftDao().upsert(SwipeDraftEntity(id, messageId, text, reasoning, updatedAt = 1))
+    return id
+  }
 
   private suspend fun ChatLibrary.swipes(messageId: Uuid, vararg indexes: Int) = indexes.forEach { index ->
-    database.swipeDraftDao().insert(
+    database.chatDao().insert(
       SwipeEntity(Uuid.random(), messageId, index, "Take $index", "", SwipeState.Complete, updatedAt = 1),
     )
   }

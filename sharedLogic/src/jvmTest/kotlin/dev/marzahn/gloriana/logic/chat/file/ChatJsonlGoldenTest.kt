@@ -15,6 +15,7 @@ import java.nio.file.Path
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
+import kotlin.time.Instant
 
 private const val SILLYTAVERN_CHAT = "/chats/sillytavern-1.19.1.jsonl"
 
@@ -30,6 +31,14 @@ class ChatJsonlGoldenTest {
     assertEquals(saved.size, exported.size)
     assertEquals(saved.first().keys, exported.first().keys)
     assertEquals(saved.drop(1).map(::asRead), exported.drop(1).map(::asRead))
+  }
+
+  @Test
+  fun eachMessageAndSwipeIsDatedAsThePinnedReleaseDatesThem() = runTest {
+    val exported = jsonLines(sameChatExported()).drop(2)
+    val saved = jsonLines(sillyTavernChat()).drop(2)
+
+    assertEquals(saved.map(::sendDates), exported.map(::sendDates))
   }
 
   @Test
@@ -78,13 +87,13 @@ class ChatJsonlGoldenTest {
     val chat = library.started(library.newChat(ada).copy(personaId = robin.id))
     val rows = ChatRowsForTests(library, chat)
     rows.swipeOn(library.messages(chat.id).single().id, index = 1, TestSwipe("Good evening, Robin."))
-    rows.user("Hello, Ada. Shall we begin?")
+    rows.user("Hello, Ada. Shall we begin?", sentAt = Instant.parse("2026-11-28T13:57:00.305Z"))
     rows.character(
-      TestSwipe("Of course. Where to?", reasoning = "Robin seems eager."),
-      TestSwipe("A second take: \"Anywhere you like.\""),
+      TestSwipe("Of course. Where to?", "Robin seems eager.", sentAt = Instant.parse("2026-11-28T13:57:00.431Z")),
+      TestSwipe("A second take: \"Anywhere you like.\"", sentAt = Instant.parse("2026-11-28T13:57:00.548Z")),
     )
-    rows.user("(A note to myself, hidden.)", hidden = true)
-    rows.character(TestSwipe("Then let us go."))
+    rows.user("(A note to myself, hidden.)", hidden = true, sentAt = Instant.parse("2026-11-28T13:57:00.786Z"))
+    rows.character(TestSwipe("Then let us go.", sentAt = Instant.parse("2026-11-28T13:57:01.006Z")))
     MemoryDestination().also { assertEquals(ChatExportResult.Exported, library.export.export(chat.id, it)) }.bytes
   }
 }
@@ -107,6 +116,13 @@ private fun asRead(line: JsonObject) = ReadMessage(
   reasoning = line.getValue("extra").jsonObject["reasoning"]?.jsonPrimitive?.content.orEmpty(),
   shownSwipe = line["swipe_id"]?.jsonPrimitive?.content?.toInt(),
   swipes = line["swipes"]?.jsonArray?.map { namesFilledAsGlorianaStoresAGreeting(it.jsonPrimitive.content) },
+)
+
+private data class SendDates(val message: String, val swipes: List<String>)
+
+private fun sendDates(line: JsonObject) = SendDates(
+  message = line.getValue("send_date").jsonPrimitive.content,
+  swipes = line["swipe_info"]?.jsonArray.orEmpty().map { it.jsonObject.getValue("send_date").jsonPrimitive.content },
 )
 
 private fun JsonPrimitive.isTruthy(): Boolean = booleanOrNull ?: (isString && content.isNotEmpty())

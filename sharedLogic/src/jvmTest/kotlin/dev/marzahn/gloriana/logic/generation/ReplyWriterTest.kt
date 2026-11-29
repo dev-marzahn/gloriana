@@ -365,7 +365,8 @@ class ReplyWriterTest {
     harness.settled(chat.id)
 
     assertEquals(Swipe(1, PLAIN_REPLY, "", SwipeState.Complete), messages(chat.id).last().shown)
-    assertTrue(harness.library.database.swipeDraftDao().swipeExists(messageId, 0))
+    val reply = harness.library.database.chatDao().messagesWithSwipes(chat.id).single { it.message.id == messageId }
+    assertEquals(listOf(0, 1), reply.swipes.map { it.swipeIndex }.sorted())
     assertEquals(emptyList(), drafts())
   }
 

@@ -15,7 +15,9 @@ import kotlin.uuid.Uuid
 
 private const val MESSAGES_OF_CHAT = "SELECT id FROM $MESSAGES_TABLE WHERE chatId = :chatId"
 
-private const val JOIN_ROW_KEY = "CAST(chatId || characterId AS BLOB)"
+private const val TOMBSTONE_CHAT_CHARACTERS_WHERE =
+  "$INSERT_TOMBSTONES SELECT '$CHAT_CHARACTERS_TABLE', CAST(chatId || characterId AS BLOB), :now, :now " +
+    "FROM $CHAT_CHARACTERS_TABLE WHERE"
 
 private const val SHOWN_SWIPE_OF_M2 = "JOIN $SWIPES_TABLE s2 ON s2.messageId = m2.id AND s2.swipeIndex = m2.shownSwipe"
 
@@ -112,10 +114,7 @@ internal interface ChatReferenceDao {
   @Query("SELECT DISTINCT chatId FROM $CHAT_CHARACTERS_TABLE WHERE characterId = :characterId")
   suspend fun chatsWithCharacter(characterId: Uuid): List<Uuid>
 
-  @Query(
-    "$INSERT_TOMBSTONES SELECT '$CHAT_CHARACTERS_TABLE', $JOIN_ROW_KEY, :now, :now FROM $CHAT_CHARACTERS_TABLE " +
-      "WHERE characterId = :characterId $OR_RENEW_TOMBSTONES",
-  )
+  @Query("$TOMBSTONE_CHAT_CHARACTERS_WHERE characterId = :characterId $OR_RENEW_TOMBSTONES")
   suspend fun tombstonePlacesOf(characterId: Uuid, now: Long)
 
   @Query(
@@ -136,15 +135,6 @@ internal interface ChatReferenceDao {
 
 @Dao
 internal interface ChatRemovalDao {
-  @Query("SELECT EXISTS(SELECT 1 FROM $CHATS_TABLE WHERE id = :chatId)")
-  suspend fun exists(chatId: Uuid): Boolean
-
-  @Query(
-    "$INSERT_TOMBSTONES SELECT '$SWIPE_DRAFTS_TABLE', id, :now, :now FROM $SWIPE_DRAFTS_TABLE " +
-      "WHERE messageId IN ($MESSAGES_OF_CHAT) $OR_RENEW_TOMBSTONES",
-  )
-  suspend fun tombstoneDraftsOf(chatId: Uuid, now: Long)
-
   @Query(
     "$INSERT_TOMBSTONES SELECT '$SWIPES_TABLE', id, :now, :now FROM $SWIPES_TABLE " +
       "WHERE messageId IN ($MESSAGES_OF_CHAT) $OR_RENEW_TOMBSTONES",
@@ -157,11 +147,14 @@ internal interface ChatRemovalDao {
   )
   suspend fun tombstoneMessagesOf(chatId: Uuid, now: Long)
 
-  @Query(
-    "$INSERT_TOMBSTONES SELECT '$CHAT_CHARACTERS_TABLE', $JOIN_ROW_KEY, :now, :now FROM $CHAT_CHARACTERS_TABLE " +
-      "WHERE chatId = :chatId $OR_RENEW_TOMBSTONES",
-  )
+  @Query("$TOMBSTONE_CHAT_CHARACTERS_WHERE chatId = :chatId $OR_RENEW_TOMBSTONES")
   suspend fun tombstoneCharactersOf(chatId: Uuid, now: Long)
+
+  @Query(
+    "$INSERT_TOMBSTONES SELECT '$CHATS_TABLE', id, :now, :now FROM $CHATS_TABLE " +
+      "WHERE id = :chatId $OR_RENEW_TOMBSTONES",
+  )
+  suspend fun tombstoneChat(chatId: Uuid, now: Long)
 
   @Query("DELETE FROM $SWIPE_DRAFTS_TABLE WHERE messageId IN ($MESSAGES_OF_CHAT)")
   suspend fun deleteDraftsOf(chatId: Uuid)
@@ -190,23 +183,23 @@ internal interface SwipeDraftDao {
   @Query("SELECT MAX(swipeIndex) FROM $SWIPES_TABLE WHERE messageId = :messageId")
   suspend fun lastSwipeIndex(messageId: Uuid): Int?
 
-  @Query("SELECT EXISTS(SELECT 1 FROM $SWIPES_TABLE WHERE messageId = :messageId AND swipeIndex = :swipeIndex)")
-  suspend fun swipeExists(messageId: Uuid, swipeIndex: Int): Boolean
-
   @Query("SELECT * FROM $MESSAGES_TABLE WHERE id = :id")
   suspend fun message(id: Uuid): MessageEntity?
-
-  @Insert
-  suspend fun insert(swipe: SwipeEntity)
 
   @Upsert
   suspend fun upsert(draft: SwipeDraftEntity)
 
-  @Query("UPDATE $MESSAGES_TABLE SET shownSwipe = :shownSwipe, updatedAt = :updatedAt WHERE id = :id")
-  suspend fun showSwipe(id: Uuid, shownSwipe: Int, updatedAt: Long)
+  @Query("UPDATE $MESSAGES_TABLE SET shownSwipe = :shownSwipe, $UPDATED_AT_BUMPED_TO_NOW WHERE id = :id")
+  suspend fun showSwipe(id: Uuid, shownSwipe: Int, now: Long)
 
   @Query("DELETE FROM $SWIPE_DRAFTS_TABLE WHERE id = :id")
   suspend fun delete(id: Uuid)
+
+  @Query(
+    "$INSERT_TOMBSTONES SELECT '$MESSAGES_TABLE', id, :now, :now FROM $MESSAGES_TABLE " +
+      "WHERE id = :id $OR_RENEW_TOMBSTONES",
+  )
+  suspend fun tombstoneMessage(id: Uuid, now: Long)
 
   @Query("DELETE FROM $MESSAGES_TABLE WHERE id = :id")
   suspend fun deleteMessage(id: Uuid)
