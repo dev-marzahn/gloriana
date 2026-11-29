@@ -64,13 +64,13 @@ import dev.marzahn.gloriana.ui.resources.sampler_repetition_penalty
 import dev.marzahn.gloriana.ui.resources.sampler_top_a
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import dev.marzahn.gloriana.ui.theme.SheetStyle
+import dev.marzahn.gloriana.ui.theme.withTabularFigures
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 
 private val ArrowSize = 16.dp
-private const val TABULAR_FIGURES = "tnum"
 
 private val PresetSampler.label: StringResource
   get() = when (this) {
@@ -162,7 +162,7 @@ private fun ChangeRow(change: SamplerChange) {
         is SentValue.Global -> sent.value.shown()
         SentValue.NotSet -> stringResource(Res.string.offer_not_set)
       }
-      Text(now, style = type.bodyMedium.copy(fontFeatureSettings = TABULAR_FIGURES), color = colors.textSubtle)
+      Text(now, style = type.bodyMedium.withTabularFigures(), color = colors.textSubtle)
       if (change.sentNow is SentValue.Global) {
         Text(stringResource(Res.string.offer_from_model_settings), style = type.bodySmall, color = colors.textSubtle)
       }
@@ -175,7 +175,7 @@ private fun ChangeRow(change: SamplerChange) {
     )
     Text(
       change.presetValue.shown(),
-      style = type.titleMedium.copy(fontFeatureSettings = TABULAR_FIGURES),
+      style = type.titleMedium.withTabularFigures(),
       color = colors.text,
     )
   }

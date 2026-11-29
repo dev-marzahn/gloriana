@@ -7,7 +7,7 @@ internal fun ConnectionFields.normalised(): ConnectionFields =
 
 internal fun ConnectionFields.problems(): Set<ConnectionProblem> =
   textProblems(name, model, baseUrl) + timeoutProblems(timeoutSeconds) +
-    samplerProblems(samplers, format.samplerRanges) +
+    samplerProblems(samplers, format) +
     setOfNotNull(ConnectionProblem.StreamNotBoolean.takeIf { streamValue == StreamValue.NotBoolean })
 
 fun textProblems(name: String, model: String, baseUrl: String): Set<ConnectionProblem> = buildSet {
@@ -19,12 +19,12 @@ fun textProblems(name: String, model: String, baseUrl: String): Set<ConnectionPr
 fun timeoutProblems(timeoutSeconds: Int?): Set<ConnectionProblem> =
   setOfNotNull(ConnectionProblem.TimeoutNotPositive.takeIf { timeoutSeconds != null && timeoutSeconds <= 0 })
 
-fun samplerProblems(samplers: Samplers, ranges: Map<Sampler, SamplerRange>): List<ConnectionProblem> =
+fun samplerProblems(samplers: Samplers, format: ApiFormat): List<ConnectionProblem> =
   Sampler.entries.mapNotNull { sampler ->
     val value = sampler.valueIn(samplers) ?: return@mapNotNull null
-    val range = ranges[sampler]
+    val range = format.samplerRanges[sampler]
     if (range != null) {
-      ConnectionProblem.SamplerOutOfRange(sampler, range).takeUnless { range.holds(value) }
+      ConnectionProblem.SamplerOutOfRange(sampler, value, format, range).takeUnless { range.holds(value) }
     } else {
       ConnectionProblem.SamplerNotFinite(sampler).takeIf { sampler.kind.isNonFinite(value) }
     }

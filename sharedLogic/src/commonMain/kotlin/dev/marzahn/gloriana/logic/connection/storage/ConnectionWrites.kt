@@ -84,7 +84,7 @@ internal class ConnectionWrites(
     before: ConnectionFields,
     samplers: Samplers,
   ): SamplersUpdateResult {
-    val problems = samplerProblems(samplers, before.format.samplerRanges).toSet()
+    val problems = samplerProblems(samplers, before.format).toSet()
     return when {
       problems.isNotEmpty() -> SamplersUpdateResult.Refused(problems)
       samplers == before.samplers -> SamplersUpdateResult.Unchanged

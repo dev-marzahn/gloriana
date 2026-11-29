@@ -138,7 +138,7 @@ internal class PageWork(
       PageIntent.CloseModelList -> context.activity(PageActivity.Idle)
       is PageIntent.PickModel -> {
         context.activity(PageActivity.Idle)
-        edit(PageIntent.Edit(FormField.Model) { it.withModel(intent.model) })
+        edit(PageIntent.Edit(FormField.Model) { it.withPicked(intent.model) })
       }
       is PageIntent.SubjectIntent -> subject.on(intent)
       PageIntent.Unlock -> askToUnlock(AfterUnlock.OnlyUnlock)

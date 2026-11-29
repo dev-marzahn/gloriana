@@ -2,8 +2,8 @@ package dev.marzahn.gloriana.ui.connections
 
 import dev.marzahn.gloriana.logic.connection.Connection
 import dev.marzahn.gloriana.logic.connection.HeldSecrets
-import dev.marzahn.gloriana.logic.connection.Samplers
 import dev.marzahn.gloriana.logic.connection.SecretsState
+import dev.marzahn.gloriana.logic.connection.api.HostModel
 import dev.marzahn.gloriana.logic.connection.api.ModelApiError
 import dev.marzahn.gloriana.logic.keys.KeysBlocked
 import dev.marzahn.gloriana.ui.lists.ItemWork
@@ -103,7 +103,7 @@ sealed interface TestOutcome {
 sealed interface ModelList {
   data object Asking : ModelList
 
-  data class Listed(val models: List<String>) : ModelList
+  data class Listed(val models: List<HostModel>) : ModelList
 
   data class Failed(val refusal: Refusal.Shown) : ModelList
 }
@@ -155,7 +155,6 @@ sealed interface ConnectionPageState {
     val unsaved: UnsavedCopy<ConnectionForm>,
     val errors: FormErrors,
     val secrets: SecretsState,
-    val globalSamplers: Samplers,
     val activity: PageActivity,
     val work: ItemWork,
     val test: TestOutcome?,

@@ -21,7 +21,7 @@ fun hostContextTokensAfterModelChange(tokens: Int?, from: String, to: String): I
 fun ConnectionFields.withModel(chosen: String): ConnectionFields =
   copy(model = chosen, hostContextTokens = hostContextTokensAfterModelChange(hostContextTokens, model, chosen))
 
-fun ConnectionFields.withContextSizeFrom(models: List<HostModel>): ConnectionFields {
-  val listed = models.firstOrNull { it.id == model.trim() } ?: return this
-  return copy(hostContextTokens = listed.contextSize)
-}
+fun List<HostModel>.listing(model: String): HostModel? = firstOrNull { it.id == model.trim() }
+
+fun ConnectionFields.withContextSizeFrom(models: List<HostModel>): ConnectionFields =
+  models.listing(model)?.let { copy(hostContextTokens = it.contextSize) } ?: this

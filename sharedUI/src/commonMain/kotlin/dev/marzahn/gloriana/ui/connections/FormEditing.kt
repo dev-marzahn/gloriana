@@ -21,5 +21,11 @@ class FormEditing(
 
   fun toggle(change: (ConnectionForm) -> ConnectionForm) = onIntent(PageIntent.Toggle(change))
 
+  fun addHeader(): Int {
+    val header = form.newHeader()
+    toggle(header::addedTo)
+    return header.id
+  }
+
   fun openModelList() = onIntent(PageIntent.OpenModelList)
 }

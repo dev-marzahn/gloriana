@@ -9,6 +9,7 @@ import dev.marzahn.gloriana.logic.connection.JsonFault
 import dev.marzahn.gloriana.logic.connection.KeyInput
 import dev.marzahn.gloriana.logic.connection.Sampler
 import dev.marzahn.gloriana.logic.connection.TextPosition
+import dev.marzahn.gloriana.logic.connection.api.HostModel
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -79,7 +80,7 @@ class ConnectionFormTest {
   @Test
   fun aBlankHeaderRowIsDroppedAndChangesNothing() {
     val form = ConnectionForm.of(ConnectionTemplate.Anthropic)
-    val withBlank = form.withHeader()
+    val withBlank = form.newHeader().addedTo(form)
 
     assertTrue(form.sameAs(withBlank))
     val draft = assertIs<FormCheck.Ready>(withBlank.copy(model = "claude").check()).draft
@@ -148,6 +149,14 @@ class ConnectionFormTest {
 
     assertNull(read.withModel("other").hostContextTokens)
     assertEquals(200_000, read.withModel("claude ").hostContextTokens)
+  }
+
+  @Test
+  fun aModelTheHostDoesNotListKeepsTheStoredContextSize() {
+    val form = ConnectionForm.of(ConnectionTemplate.Anthropic).copy(model = "claude", hostContextTokens = 200_000)
+
+    assertEquals(200_000, form.withContextSizeFrom(listOf(HostModel("other", null, 8_000))).hostContextTokens)
+    assertNull(form.withContextSizeFrom(listOf(HostModel("claude", null, null))).hostContextTokens)
   }
 
   @Test

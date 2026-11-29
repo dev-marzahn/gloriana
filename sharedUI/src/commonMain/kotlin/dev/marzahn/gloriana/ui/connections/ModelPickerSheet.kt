@@ -1,5 +1,7 @@
 package dev.marzahn.gloriana.ui.connections
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -10,6 +12,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -18,11 +21,14 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
+import dev.marzahn.gloriana.logic.connection.api.HostModel
 import dev.marzahn.gloriana.ui.components.ButtonKind
 import dev.marzahn.gloriana.ui.components.GlorianaButton
-import dev.marzahn.gloriana.ui.components.GlorianaRadioButton
 import dev.marzahn.gloriana.ui.components.GlorianaSheet
 import dev.marzahn.gloriana.ui.components.NoteCard
 import dev.marzahn.gloriana.ui.components.NoteLine
@@ -38,6 +44,7 @@ import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.asking_models
 import dev.marzahn.gloriana.ui.resources.cancel
 import dev.marzahn.gloriana.ui.resources.filter_models
+import dev.marzahn.gloriana.ui.resources.ic_check_20
 import dev.marzahn.gloriana.ui.resources.ic_refresh_20
 import dev.marzahn.gloriana.ui.resources.model_list_failed
 import dev.marzahn.gloriana.ui.resources.no_model_matches
@@ -46,6 +53,7 @@ import dev.marzahn.gloriana.ui.resources.pick_model_title
 import dev.marzahn.gloriana.ui.resources.retry
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import dev.marzahn.gloriana.ui.theme.SheetStyle
+import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 
@@ -60,7 +68,7 @@ fun ModelPickerSheet(
   host: String,
   list: ModelList,
   current: String,
-  onPick: (String) -> Unit,
+  onPick: (HostModel) -> Unit,
   onRetry: () -> Unit,
   onDismiss: () -> Unit,
   modifier: Modifier = Modifier,
@@ -82,7 +90,8 @@ fun ModelPickerSheet(
       when (list) {
         ModelList.Asking -> Skeleton { ModelSkeletons() }
         is ModelList.Listed -> {
-          SearchField(filter, { filter = it }, stringResource(Res.string.filter_models), Modifier.fillMaxWidth())
+          val placeholder = pluralStringResource(Res.plurals.filter_models, list.models.size, list.models.size)
+          SearchField(filter, { filter = it }, placeholder, Modifier.fillMaxWidth())
           ModelRows(list.models, filter, current, onPick)
         }
         is ModelList.Failed -> NoteCard {
@@ -107,9 +116,20 @@ fun ModelPickerSheet(
   }
 }
 
+internal fun List<HostModel>.shownFor(filter: String, current: String): List<HostModel> {
+  val query = filter.trim()
+  val chosen = current.trim()
+  return if (query.isEmpty()) sortedByDescending { it.id == chosen } else filter { it.matches(query) }
+}
+
+private fun HostModel.matches(query: String) =
+  id.contains(query, ignoreCase = true) || name?.contains(query, ignoreCase = true) == true
+
+private val HostModel.shownName: String? get() = name?.trim()?.takeIf { it.isNotEmpty() && it != id }
+
 @Composable
-private fun ModelRows(models: List<String>, filter: String, current: String, onPick: (String) -> Unit) {
-  val shown = models.filter { it.contains(filter.trim(), ignoreCase = true) }
+private fun ModelRows(models: List<HostModel>, filter: String, current: String, onPick: (HostModel) -> Unit) {
+  val shown = models.shownFor(filter, current)
   if (shown.isEmpty()) {
     Text(
       stringResource(Res.string.no_model_matches, filter.trim()),
@@ -119,19 +139,38 @@ private fun ModelRows(models: List<String>, filter: String, current: String, onP
     return
   }
   LazyColumn(Modifier.fillMaxWidth().heightIn(max = ListHeight)) {
-    items(shown, key = { it }) { model ->
-      Row(
-        Modifier
-          .fillMaxWidth()
-          .heightIn(min = RowHeight)
-          .tappable(GlorianaTheme.shapes.control, Role.RadioButton) { onPick(model) },
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(GlorianaTheme.spacing.s8),
-      ) {
-        GlorianaRadioButton(model == current, onClick = null)
-        Text(model, style = GlorianaTheme.type.material.bodyLarge, color = GlorianaTheme.colors.text)
+    items(shown, key = { it.id }) { model -> ModelRow(model, model.id == current.trim(), onPick) }
+  }
+}
+
+@Composable
+private fun ModelRow(model: HostModel, current: Boolean, onPick: (HostModel) -> Unit) {
+  val colors = GlorianaTheme.colors
+  val type = GlorianaTheme.type.material
+  val spacing = GlorianaTheme.spacing
+  val shape = GlorianaTheme.shapes.control
+  Row(
+    Modifier
+      .fillMaxWidth()
+      .tappable(shape) { onPick(model) }
+      .semantics { selected = current }
+      .background(if (current) colors.accentSoft else Color.Transparent, shape)
+      .border(1.dp, if (current) colors.accentRing else Color.Transparent, shape)
+      .heightIn(min = RowHeight)
+      .padding(horizontal = spacing.s8, vertical = spacing.s6),
+    verticalAlignment = Alignment.CenterVertically,
+    horizontalArrangement = Arrangement.spacedBy(spacing.s12),
+  ) {
+    Column(Modifier.weight(1f)) {
+      val name = model.shownName
+      if (name == null) {
+        Text(model.id, style = type.bodyLarge.copy(fontFamily = FontFamily.Monospace), color = colors.text)
+      } else {
+        Text(name, style = type.bodyLarge, color = colors.text)
+        Text(model.id, style = type.bodySmall.copy(fontFamily = FontFamily.Monospace), color = colors.textSubtle)
       }
     }
+    if (current) Icon(painterResource(Res.drawable.ic_check_20), null, tint = colors.accentText)
   }
 }
 

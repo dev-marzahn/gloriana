@@ -141,8 +141,7 @@ internal fun ConnectionForm.fieldError(problem: ConnectionProblem): FieldProblem
     FormField.BaseUrl shows FieldError.BaseUrlQueryOrFragment
   ConnectionProblem.BaseUrlBadCharacter -> FormField.BaseUrl shows FieldError.BaseUrlBadCharacter
   ConnectionProblem.TimeoutNotPositive -> FormField.Timeout shows FieldError.WholeAboveZero
-  is ConnectionProblem.SamplerOutOfRange ->
-    FormField.SamplerField(problem.sampler) shows FieldError.Sampler(SamplerError.OutOfRange(problem.range))
+  is ConnectionProblem.SamplerOutOfRange -> samplerOutOfRange(problem)
   is ConnectionProblem.SamplerNotFinite ->
     FormField.SamplerField(problem.sampler) shows FieldError.Sampler(SamplerError.NotANumber)
   is ConnectionProblem.KeyBadCharacter -> FormField.Key shows FieldError.KeyBadCharacter(problem.character)
@@ -159,6 +158,11 @@ internal fun ConnectionForm.fieldError(problem: ConnectionProblem): FieldProblem
   is ConnectionProblem.HeaderContentTypeInvalid -> headerValue(problem.index) { FieldError.ContentTypeInvalid }
   is ConnectionProblem.HeaderValueGone -> headerValue(problem.index) { FieldError.HeaderValueMissing }
   is ConnectionProblem.HeaderValueMissing -> headerValue(problem.index) { FieldError.HeaderValueMissing }
+}
+
+private fun samplerOutOfRange(problem: ConnectionProblem.SamplerOutOfRange): FieldProblem {
+  val error = SamplerError.OutOfRange(problem.value, problem.format, problem.range)
+  return FormField.SamplerField(problem.sampler) shows FieldError.Sampler(error)
 }
 
 private fun ConnectionForm.headerName(index: Int, error: (HeaderRow) -> FieldError) =

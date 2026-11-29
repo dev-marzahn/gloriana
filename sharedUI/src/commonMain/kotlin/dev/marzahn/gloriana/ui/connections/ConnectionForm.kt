@@ -12,11 +12,14 @@ import dev.marzahn.gloriana.logic.connection.HeaderValueInput
 import dev.marzahn.gloriana.logic.connection.KeyInput
 import dev.marzahn.gloriana.logic.connection.customBodyText
 import dev.marzahn.gloriana.logic.connection.hostContextTokensAfterModelChange
+import dev.marzahn.gloriana.logic.connection.listing
 import dev.marzahn.gloriana.logic.connection.problems
 import dev.marzahn.gloriana.logic.connection.samplerProblems
 import dev.marzahn.gloriana.logic.connection.textProblems
 import dev.marzahn.gloriana.logic.connection.timeoutProblems
 import dev.marzahn.gloriana.logic.connection.withCustomBody
+import dev.marzahn.gloriana.logic.connection.api.HostModel
+
 @ConsistentCopyVisibility
 data class TypedSecret private constructor(val text: SecretText) : KeyEdit, ValueEdit {
   override val isEntering: Boolean get() = true
@@ -75,6 +78,14 @@ data class HeaderRow(val id: Int, val name: String, val storedName: String?, val
     (value == ValueEdit.Kept || value == ValueEdit.Entering)
 }
 
+class NewHeader(val id: Int) {
+  fun addedTo(form: ConnectionForm) = if (form.headers.any { it.id == id }) {
+    form
+  } else {
+    form.copy(headers = form.headers + HeaderRow(id, "", null, ValueEdit.Entering))
+  }
+}
+
 data class ConnectionForm(
   val name: String,
   val format: ApiFormat?,
@@ -109,7 +120,7 @@ data class ConnectionForm(
   fun withModel(chosen: String) =
     copy(model = chosen, hostContextTokens = hostContextTokensAfterModelChange(hostContextTokens, model, chosen))
 
-  fun withHeader() =copy(headers = headers + HeaderRow(nextHeaderId(), "", null, ValueEdit.Entering))
+  fun newHeader() = NewHeader(nextHeaderId)
 
   fun withoutHeader(id: Int) = copy(headers = headers.filterNot { it.id == id })
 
@@ -121,7 +132,7 @@ data class ConnectionForm(
 
   private fun headersOrNoKey() = if (keptHeaders.isNotEmpty()) KeyContext.HeadersOnly else KeyContext.NoKey
 
-  private fun nextHeaderId(): Int = (headers.maxOfOrNull { it.id } ?: -1) + 1
+  private val nextHeaderId: Int get() = (headers.maxOfOrNull { it.id } ?: -1) + 1
 
   private fun comparable() = ComparedForm(
     fields = copy(
@@ -193,6 +204,11 @@ data class ConnectionForm(
   }
 }
 
+fun ConnectionForm.withPicked(listed: HostModel) = copy(model = listed.id, hostContextTokens = listed.contextSize)
+
+fun ConnectionForm.withContextSizeFrom(models: List<HostModel>) =
+  models.listing(model)?.let { copy(hostContextTokens = it.contextSize) } ?: this
+
 private fun String.wholeNumber(): Int? = trim().toIntOrNull()
 
 private fun String.byValue(): String = wholeNumber()?.toString() ?: this
@@ -210,7 +226,7 @@ fun ConnectionForm.check(waived: Set<ConnectionProblem> = emptySet()): FormCheck
   val key = keyInput()
   val headers = keptHeaders.map { it.draft() }
   val problems = textProblems(name, model, baseUrl) + timeoutProblems(timeout) +
-    format?.let { samplerProblems(samplers.toSamplers(shownSamplers), it.samplerRanges) }.orEmpty() +
+    format?.let { samplerProblems(samplers.toSamplers(shownSamplers), it) }.orEmpty() +
     key.problems() + headers.problems()
   val readErrors = FormErrors(
     listOfNotNull(

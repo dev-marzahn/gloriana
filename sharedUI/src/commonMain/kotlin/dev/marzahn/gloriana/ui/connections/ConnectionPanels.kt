@@ -53,7 +53,7 @@ fun ConnectionPanels(page: ConnectionPageState.Shown, editing: FormEditing, modi
   Column(modifier, verticalArrangement = Arrangement.spacedBy(GlorianaTheme.spacing.s16)) {
     Panel(Res.drawable.ic_send_20, stringResource(Res.string.section_where_requests_go), whereRows(page, editing))
     Panel(Res.drawable.ic_neurology_20, stringResource(Res.string.section_model), modelRows(editing))
-    Panel(Res.drawable.ic_tune_20, stringResource(Res.string.section_samplers), listOf { SamplerRows(page, editing) })
+    Panel(Res.drawable.ic_tune_20, stringResource(Res.string.section_samplers), listOf { SamplerRows(editing) })
     Panel(Res.drawable.ic_settings_ethernet_20, stringResource(Res.string.section_request), requestRows(page, editing))
   }
 }

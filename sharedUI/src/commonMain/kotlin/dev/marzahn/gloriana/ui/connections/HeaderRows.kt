@@ -2,17 +2,29 @@ package dev.marzahn.gloriana.ui.connections
 
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.unit.dp
 import dev.marzahn.gloriana.logic.keys.HeaderName
 import dev.marzahn.gloriana.ui.components.AddRow
 import dev.marzahn.gloriana.ui.components.FieldNote
@@ -28,6 +40,7 @@ import dev.marzahn.gloriana.ui.resources.header_missing
 import dev.marzahn.gloriana.ui.resources.header_name
 import dev.marzahn.gloriana.ui.resources.header_unreadable_hint
 import dev.marzahn.gloriana.ui.resources.header_value
+import dev.marzahn.gloriana.ui.resources.header_value_placeholder
 import dev.marzahn.gloriana.ui.resources.headers_hint
 import dev.marzahn.gloriana.ui.resources.hide_value
 import dev.marzahn.gloriana.ui.resources.ic_close
@@ -36,15 +49,25 @@ import dev.marzahn.gloriana.ui.resources.ic_undo_20
 import dev.marzahn.gloriana.ui.resources.key_missing_hint
 import dev.marzahn.gloriana.ui.resources.keychain_unavailable_hint
 import dev.marzahn.gloriana.ui.resources.remove_header
+import dev.marzahn.gloriana.ui.resources.remove_header_named
 import dev.marzahn.gloriana.ui.resources.replace_value
 import dev.marzahn.gloriana.ui.resources.show_value
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
+import dev.marzahn.gloriana.ui.theme.WidthClass
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
+
+internal const val HEADER_BLOCK_TAG = "header-block"
+private const val HEADER_NAME_EXAMPLE = "X-Title"
+private const val NAME_SHARE = 0.4f
+private const val VALUE_SHARE = 0.6f
+private val OneRowWidth = 560.dp
+private val RemoveButtonSize = 36.dp
 
 @Composable
 fun HeaderRows(page: ConnectionPageState.Shown, editing: FormEditing, modifier: Modifier = Modifier) {
   val spacing = GlorianaTheme.spacing
+  var added by rememberSaveable { mutableStateOf<Int?>(null) }
   Column(
     modifier.animateContentSize(GlorianaTheme.motion.standard.tween()),
     verticalArrangement = Arrangement.spacedBy(spacing.s10),
@@ -54,8 +77,25 @@ fun HeaderRows(page: ConnectionPageState.Shown, editing: FormEditing, modifier: 
       style = GlorianaTheme.type.material.labelMedium,
       color = GlorianaTheme.colors.textSubtle,
     )
-    editing.form.headers.forEach { row -> HeaderLine(page, editing, row) }
-    AddRow(stringResource(Res.string.add_header), { editing.toggle { it.withHeader() } }, density = ListDensity.Pane)
+    val headers = editing.form.headers
+    if (headers.isNotEmpty()) {
+      Column {
+        headers.forEachIndexed { index, row ->
+          if (index > 0) HeaderDivider()
+          HeaderBlock(page, editing, row)
+        }
+      }
+    }
+    LaunchedEffect(added, headers) {
+      val row = headers.firstOrNull { it.id == added } ?: return@LaunchedEffect
+      editing.focus(FormField.HeaderName(row.id)).requestFocus()
+      added = null
+    }
+    AddRow(
+      stringResource(Res.string.add_header),
+      { added = editing.addHeader() },
+      density = ListDensity.Pane,
+    )
     FieldNote(AnnotatedString(stringResource(Res.string.headers_hint)), null)
   }
 }
@@ -69,55 +109,79 @@ private val StoredSecret.headerHint: StringResource?
   }
 
 @Composable
-private fun HeaderLine(page: ConnectionPageState.Shown, editing: FormEditing, row: HeaderRow) {
-  val nameField = FormField.HeaderName(row.id)
-  val valueField = FormField.HeaderValue(row.id)
-  val nameError = editing.error(nameField)?.text()
-  val valueError = editing.error(valueField)?.text()
+private fun HeaderDivider() {
+  Box(Modifier.height(GlorianaTheme.spacing.s12), contentAlignment = Alignment.Center) {
+    HorizontalDivider(color = GlorianaTheme.colors.borderSubtle)
+  }
+}
+
+@Composable
+private fun HeaderBlock(page: ConnectionPageState.Shown, editing: FormEditing, row: HeaderRow) {
   val stored = row.storedName?.let { name -> page.secrets.stored { HeaderName.of(name) in it.headers } }
-  val setValue = { value: ValueEdit ->
-    editing.edit(valueField) { it.withHeaderChanged(row.id) { header -> header.copy(value = value) } }
-  }
-  Column(verticalArrangement = Arrangement.spacedBy(GlorianaTheme.spacing.s6)) {
-    Row(horizontalArrangement = Arrangement.spacedBy(GlorianaTheme.spacing.s8), verticalAlignment = Alignment.Top) {
-      HeaderNameField(editing, row, nameError)
-      when (val value = row.value) {
-        ValueEdit.Entering, is TypedSecret ->
-          Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
-            SecretField(
-              value.typedText,
-              { setValue(ValueEdit.typing(it)) },
-              SecretLabels(stringResource(Res.string.show_value), stringResource(Res.string.hide_value)),
-              Modifier.weight(1f).focusRequester(editing.focus(valueField)),
-              enabled = editing.enabled,
-              error = valueError,
-              placeholder = stringResource(Res.string.header_value),
-            )
-            if (stored != null) {
-              GlorianaIconButton(
-                Res.drawable.ic_undo_20,
-                stringResource(Res.string.cancel_replace_value),
-                { setValue(ValueEdit.Kept) },
-                enabled = editing.enabled,
-              )
-            }
-          }
-        ValueEdit.Kept -> KeptHeaderValue(
-          stored ?: StoredSecret.Saved,
-          enabled = editing.enabled,
-          onEnter = { setValue(ValueEdit.Entering) },
-          enterFocus = editing.focus(valueField),
-        )
+  val nameError = editing.error(FormField.HeaderName(row.id))?.text()
+  val valueError = editing.error(FormField.HeaderValue(row.id))?.text()
+  val valueHint = stored?.headerHint?.let { AnnotatedString(stringResource(it)) }
+  val spacing = GlorianaTheme.spacing
+  BoxWithConstraints(Modifier.testTag(HEADER_BLOCK_TAG)) {
+    val inOneRow = GlorianaTheme.widthClass == WidthClass.Expanded && maxWidth >= OneRowWidth
+    if (inOneRow) {
+      Row(horizontalArrangement = Arrangement.spacedBy(spacing.s12)) {
+        HeaderPart(stringResource(Res.string.header_name), nameError, null, Modifier.weight(NAME_SHARE)) {
+          HeaderNameField(editing, row, nameError)
+        }
+        HeaderPart(stringResource(Res.string.header_value), valueError, valueHint, Modifier.weight(VALUE_SHARE)) {
+          HeaderValueField(editing, row, stored, valueError)
+          RemoveHeaderButton(editing, row)
+        }
       }
-      GlorianaIconButton(
-        Res.drawable.ic_close,
-        stringResource(Res.string.remove_header),
-        { editing.toggle { it.withoutHeader(row.id) } },
-        enabled = editing.enabled,
-      )
+    } else {
+      Column(verticalArrangement = Arrangement.spacedBy(spacing.s10)) {
+        HeaderPart(stringResource(Res.string.header_name), nameError, null) {
+          HeaderNameField(editing, row, nameError)
+          RemoveHeaderButton(editing, row)
+        }
+        HeaderPart(stringResource(Res.string.header_value), valueError, valueHint) {
+          HeaderValueField(editing, row, stored, valueError)
+        }
+      }
     }
-    FieldNote(stored?.headerHint?.let { AnnotatedString(stringResource(it)) }, nameError ?: valueError)
   }
+}
+
+@Composable
+private fun HeaderPart(
+  label: String,
+  error: String?,
+  hint: AnnotatedString?,
+  modifier: Modifier = Modifier,
+  fields: @Composable RowScope.() -> Unit,
+) {
+  Column(modifier, verticalArrangement = Arrangement.spacedBy(GlorianaTheme.spacing.s6)) {
+    Text(label, style = GlorianaTheme.type.material.labelMedium, color = GlorianaTheme.colors.textSubtle)
+    Row(
+      horizontalArrangement = Arrangement.spacedBy(GlorianaTheme.spacing.s8),
+      verticalAlignment = Alignment.CenterVertically,
+      content = fields,
+    )
+    FieldNote(hint, error)
+  }
+}
+
+@Composable
+private fun RemoveHeaderButton(editing: FormEditing, row: HeaderRow) {
+  val name = row.name.trim()
+  val label = if (name.isEmpty()) {
+    stringResource(Res.string.remove_header)
+  } else {
+    stringResource(Res.string.remove_header_named, name)
+  }
+  GlorianaIconButton(
+    Res.drawable.ic_close,
+    label,
+    { editing.toggle { it.withoutHeader(row.id) } },
+    Modifier.size(RemoveButtonSize),
+    enabled = editing.enabled,
+  )
 }
 
 @Composable
@@ -130,10 +194,45 @@ private fun RowScope.HeaderNameField(editing: FormEditing, row: HeaderRow, error
     },
     modifier = Modifier.weight(1f).focusRequester(editing.focus(nameField)),
     enabled = editing.enabled,
-    placeholder = stringResource(Res.string.header_name),
+    placeholder = HEADER_NAME_EXAMPLE,
     error = error,
     keyboardOptions = KeyboardOptions(autoCorrectEnabled = false),
   )
+}
+
+@Composable
+private fun RowScope.HeaderValueField(editing: FormEditing, row: HeaderRow, stored: StoredSecret?, error: String?) {
+  val valueField = FormField.HeaderValue(row.id)
+  val setValue = { value: ValueEdit ->
+    editing.edit(valueField) { it.withHeaderChanged(row.id) { header -> header.copy(value = value) } }
+  }
+  when (val value = row.value) {
+    ValueEdit.Entering, is TypedSecret -> {
+      SecretField(
+        value.typedText,
+        { setValue(ValueEdit.typing(it)) },
+        SecretLabels(stringResource(Res.string.show_value), stringResource(Res.string.hide_value)),
+        Modifier.weight(1f).focusRequester(editing.focus(valueField)),
+        enabled = editing.enabled,
+        error = error,
+        placeholder = stringResource(Res.string.header_value_placeholder),
+      )
+      if (stored != null) {
+        GlorianaIconButton(
+          Res.drawable.ic_undo_20,
+          stringResource(Res.string.cancel_replace_value),
+          { setValue(ValueEdit.Kept) },
+          enabled = editing.enabled,
+        )
+      }
+    }
+    ValueEdit.Kept -> KeptHeaderValue(
+      stored ?: StoredSecret.Saved,
+      enabled = editing.enabled,
+      onEnter = { setValue(ValueEdit.Entering) },
+      enterFocus = editing.focus(valueField),
+    )
+  }
 }
 
 @Composable
@@ -143,16 +242,14 @@ private fun RowScope.KeptHeaderValue(
   onEnter: () -> Unit,
   enterFocus: FocusRequester,
 ) {
-  Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
-    SecretStatus(secret, Res.string.header_missing, Modifier.weight(1f))
-    if (secret == StoredSecret.Saved || secret == StoredSecret.Missing || secret == StoredSecret.Locked) {
-      GlorianaIconButton(
-        Res.drawable.ic_edit,
-        stringResource(if (secret == StoredSecret.Missing) Res.string.enter_value else Res.string.replace_value),
-        onEnter,
-        Modifier.focusRequester(enterFocus),
-        enabled = enabled,
-      )
-    }
+  SecretStatus(secret, Res.string.header_missing, Modifier.weight(1f))
+  if (secret == StoredSecret.Saved || secret == StoredSecret.Missing || secret == StoredSecret.Locked) {
+    GlorianaIconButton(
+      Res.drawable.ic_edit,
+      stringResource(if (secret == StoredSecret.Missing) Res.string.enter_value else Res.string.replace_value),
+      onEnter,
+      Modifier.focusRequester(enterFocus),
+      enabled = enabled,
+    )
   }
 }

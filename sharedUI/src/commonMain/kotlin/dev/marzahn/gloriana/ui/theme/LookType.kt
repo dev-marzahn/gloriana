@@ -16,6 +16,8 @@ data class LookType(
   val readingSmall: TextStyle,
 )
 
+fun TextStyle.withTabularFigures(): TextStyle = copy(fontFeatureSettings = "tnum")
+
 private enum class Family { Display, Ui }
 
 private class Metrics(val size: TextUnit, val line: TextUnit)

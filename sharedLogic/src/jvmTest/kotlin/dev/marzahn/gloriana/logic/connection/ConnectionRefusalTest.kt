@@ -111,11 +111,11 @@ class ConnectionRefusalTest {
       draft(headers = listOf(HeaderDraft("X-Org", HeaderValueInput.Kept("X-Gone")))), HeaderValueGone(0)),
     Refusal("a timeout of 0", timeout(0), TimeoutNotPositive),
     Refusal("a temperature that is not a number", draft(samplers = Samplers(temperature = Double.NaN)),
-      SamplerOutOfRange(Sampler.Temperature, SamplerRange.Decimal(0.0..2.0))),
+      outOfRange(Sampler.Temperature, Double.NaN, SamplerRange.Decimal(0.0..2.0))),
     Refusal("an infinite penalty", draft(samplers = Samplers(presencePenalty = Double.POSITIVE_INFINITY)),
-      SamplerOutOfRange(Sampler.PresencePenalty, SamplerRange.Decimal(-2.0..2.0))),
+      outOfRange(Sampler.PresencePenalty, Double.POSITIVE_INFINITY, SamplerRange.Decimal(-2.0..2.0))),
     Refusal("a temperature above the format's range", draft(samplers = Samplers(temperature = 2.5)),
-      SamplerOutOfRange(Sampler.Temperature, SamplerRange.Decimal(0.0..2.0))),
+      outOfRange(Sampler.Temperature, 2.5, SamplerRange.Decimal(0.0..2.0))),
     Refusal("a non-finite sampler the format doesn't show",
       draft(samplers = Samplers(frequencyPenalty = Double.NaN), format = ApiFormat.AnthropicMessages),
       SamplerNotFinite(Sampler.FrequencyPenalty)),
@@ -235,3 +235,6 @@ class ConnectionRefusalTest {
     val problems = problems.toSet()
   }
 }
+
+private fun outOfRange(sampler: Sampler, value: Double, range: SamplerRange) =
+  SamplerOutOfRange(sampler, value, ApiFormat.OpenAiChatCompletions, range)

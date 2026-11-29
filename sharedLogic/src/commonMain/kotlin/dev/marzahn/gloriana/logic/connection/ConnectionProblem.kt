@@ -23,7 +23,12 @@ sealed interface ConnectionProblem {
 
   data object TimeoutNotPositive : ConnectionProblem
 
-  data class SamplerOutOfRange(val sampler: Sampler, val range: SamplerRange) : ConnectionProblem
+  data class SamplerOutOfRange(
+    val sampler: Sampler,
+    val value: Number,
+    val format: ApiFormat,
+    val range: SamplerRange,
+  ) : ConnectionProblem
 
   data class SamplerNotFinite(val sampler: Sampler) : ConnectionProblem
 

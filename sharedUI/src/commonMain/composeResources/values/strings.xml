@@ -203,4 +203,6 @@
     <string name="reorder_not_moved_detail">The list shows the order last saved. Move it again.</string>
     <string name="reorder_not_moved_storage">%1$s wasn't moved: there isn't enough storage.</string>
     <string name="reorder_not_moved_storage_detail">Free some space, then move it again.</string>
+    <string name="slider_not_sent">Not sent</string>
+    <string name="slider_out_of_range">%1$s, out of range</string>
 </resources>

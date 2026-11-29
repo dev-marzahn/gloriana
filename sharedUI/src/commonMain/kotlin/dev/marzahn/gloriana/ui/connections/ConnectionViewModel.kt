@@ -5,10 +5,10 @@ import androidx.lifecycle.viewModelScope
 import dev.marzahn.gloriana.logic.chat.ChatRepository
 import dev.marzahn.gloriana.logic.connection.Connection
 import dev.marzahn.gloriana.logic.connection.ConnectionRepository
-import dev.marzahn.gloriana.logic.connection.GlobalModelSettings
 import dev.marzahn.gloriana.logic.connection.KeysUnlock
 import dev.marzahn.gloriana.logic.connection.SecretsState
 import dev.marzahn.gloriana.logic.connection.api.ConnectionProbe
+import dev.marzahn.gloriana.logic.connection.api.HostModel
 import dev.marzahn.gloriana.logic.connection.secretChecks
 import dev.marzahn.gloriana.logic.connection.secretsState
 import dev.marzahn.gloriana.logic.keys.KeyVault
@@ -66,7 +66,7 @@ sealed interface PageIntent {
 
   data object CloseModelList : ProbeIntent
 
-  data class PickModel(val model: String) : ProbeIntent
+  data class PickModel(val model: HostModel) : ProbeIntent
 
   sealed interface SubjectIntent : PageAction
 
@@ -101,7 +101,6 @@ class ConnectionViewModel(
   private val repository: ConnectionRepository,
   probe: ConnectionProbe,
   private val vault: KeyVault,
-  globalSettings: GlobalModelSettings,
   keys: KeysUnlock,
   commands: ConnectionCommands,
   private val sessions: ConnectionSessions,
@@ -128,8 +127,7 @@ class ConnectionViewModel(
       routedCell.values,
       vault.state,
       vault.findings,
-      globalSettings.samplers(),
-    ) { whole, vaultState, findings, global ->
+    ) { whole, vaultState, findings ->
       val current = whole.page
       val found = when (val stored = current.stored) {
         StoredValue.Loading -> return@combine ConnectionPageState.Loading
@@ -143,7 +141,6 @@ class ConnectionViewModel(
         unsaved = current.unsaved ?: return@combine ConnectionPageState.Loading,
         errors = current.errors,
         secrets = found.connection?.secretsState(vaultState, findings) ?: SecretsState.Usable,
-        globalSamplers = global,
         activity = current.activity,
         work = whole.work,
         test = current.test,

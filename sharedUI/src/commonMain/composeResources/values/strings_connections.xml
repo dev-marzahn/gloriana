@@ -116,13 +116,15 @@
         <item quantity="one">%1$s lists %2$d model.</item>
         <item quantity="other">%1$s lists %2$d models.</item>
     </plurals>
-    <string name="filter_models">Filter models</string>
+    <plurals name="filter_models">
+        <item quantity="one">Search %1$d model</item>
+        <item quantity="other">Search %1$d models</item>
+    </plurals>
     <string name="asking_models">Asking %1$s for its models…</string>
-    <string name="no_model_matches">No model matches "%1$s".</string>
+    <string name="no_model_matches">No models match "%1$s".</string>
     <string name="model_list_failed">The model list couldn't be fetched: %1$s.</string>
     <string name="model_list_failed_field">The host's model list couldn't be fetched: %1$s.</string>
 
-    <string name="samplers_intro">Empty means unset: Model settings' value is sent, or nothing.</string>
     <string name="sampler_temperature">Temperature</string>
     <string name="sampler_top_p">Top P</string>
     <string name="sampler_top_k">Top K</string>
@@ -132,8 +134,13 @@
     <string name="range_between">%1$s to %2$s</string>
     <string name="range_at_least">%1$s or more</string>
     <string name="range_whole">A whole number</string>
-    <string name="sampler_hint_global">%1$s · Model settings sends %2$s</string>
-    <string name="sampler_hint_not_sent">%1$s · not sent</string>
+    <string name="sampler_about_temperature">Higher gives looser, more surprising replies; lower keeps them steady and predictable.</string>
+    <string name="sampler_about_top_p">Keeps only the likeliest words that together make up this share. Lower is safer, higher more varied.</string>
+    <string name="sampler_about_top_k">Keeps only this many of the likeliest next words. Lower is safer, higher more varied.</string>
+    <string name="sampler_about_frequency_penalty">Above 0, words get less likely the more often they've already appeared. Below 0, more likely.</string>
+    <string name="sampler_about_presence_penalty">Above 0, any word that has appeared at all gets less likely, nudging toward new topics.</string>
+    <string name="sampler_about_seed">The same seed and prompt can give the same reply again.</string>
+    <string name="sampler_about_seed_default">The same seed and prompt can give the same reply again. Empty picks at random.</string>
     <string name="sampler_kept">%1$s isn't sent with %2$s. It's kept for a switch back.</string>
 
     <string name="field_streaming">Streaming</string>
@@ -145,15 +152,17 @@
     <string name="timeout_hint">How long to wait to connect, and between parts of a reply.</string>
     <string name="field_custom_headers">Custom headers</string>
     <string name="header_name">Header name</string>
-    <string name="header_value">Header value</string>
+    <string name="header_value">Value</string>
+    <string name="header_value_placeholder">Its value</string>
     <string name="remove_header">Remove header</string>
+    <string name="remove_header_named">Remove %1$s</string>
     <string name="replace_value">Replace value</string>
     <string name="enter_value">Enter value</string>
     <string name="header_missing">Missing</string>
     <string name="add_header">Add a header</string>
     <string name="headers_hint">Saved values show as •••. A header named like the format's own replaces it.</string>
     <string name="field_custom_body">Custom body JSON</string>
-    <string name="custom_body_hint">Merged over the request Gloriana builds. %1$s removes a key.</string>
+    <string name="custom_body_hint">Fields added to the body of every request, for settings this page doesn't show. A field here replaces Gloriana's own; %1$s removes it.</string>
 
     <string name="error_name_empty">Give this Connection a name.</string>
     <string name="error_name_taken">Another Connection is named %1$s.</string>
@@ -166,8 +175,7 @@
     <string name="error_base_url_character">Take out spaces and backslashes: a base URL can't hold them.</string>
     <string name="error_model_empty">Type a model, or pick one from the host's list.</string>
     <string name="error_whole_above_zero">Use a whole number above 0.</string>
-    <string name="error_sampler_range">Use a number from %1$s to %2$s.</string>
-    <string name="error_sampler_at_least">Use a number of %1$s or more.</string>
+    <string name="error_sampler_range">%1$s is outside %2$s's range, %3$s. Move the slider or unset it.</string>
     <string name="error_sampler_whole">Use a whole number.</string>
     <string name="error_sampler_number">Use a number.</string>
     <string name="error_sampler_no_format">No format takes %1$s: the widest range is %2$s.</string>
@@ -268,8 +276,8 @@
     <string name="connection_error_detail">Nothing was changed. Retry, or go back to Settings.</string>
 
     <string name="model_settings_intro">Sent through every Connection that leaves a sampler empty, where its API format takes it and the value is in its range.</string>
-    <string name="model_settings_footer">Empty means unset. A Connection's own value always wins.</string>
-    <string name="all_formats">All three formats</string>
+    <string name="model_settings_footer">Not sent means no value from here. A Connection's own value always wins.</string>
+    <string name="sampler_sent_with">Sent with %1$s.</string>
     <string name="snack_model_settings_saved">Model settings were saved.</string>
     <string name="model_settings_error">Model settings couldn't be loaded.</string>
     <string name="model_settings_error_detail">Nothing was changed. Retry, or restart Gloriana if it keeps happening.</string>
@@ -332,7 +340,6 @@
 
     <string name="two_sentences">%1$s %2$s</string>
     <string name="formats_two">%1$s, %2$s</string>
-    <string name="range_groups_two">%1$s; %2$s</string>
     <string name="samplers_pick_format">Pick an API format to see its samplers.</string>
     <string name="cancel_replace_value">Keep the saved value</string>
 
