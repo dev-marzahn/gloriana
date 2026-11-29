@@ -9,10 +9,10 @@ internal class CharacterChats(
   private val removals: ChatRemovals,
   private val clock: UpdatedAtClock,
 ) : ChatsWithCharacter {
-  override suspend fun count(characterId: Uuid): Int = dao.countWithCharacter(characterId)
+  override suspend fun ids(characterId: Uuid): Set<Uuid> = dao.chatsWithCharacter(characterId).toSet()
 
-  override suspend fun delete(characterId: Uuid) {
-    dao.chatsWithCharacter(characterId).forEach { removals.delete(it) }
+  override suspend fun delete(chatIds: Set<Uuid>) {
+    chatIds.forEach { removals.delete(it) }
   }
 
   override suspend fun keepWithout(characterId: Uuid) {

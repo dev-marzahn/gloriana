@@ -46,7 +46,7 @@ class ChatExportTest {
         character(TestSwipe("Hi."))
       }
       library.database.runSql("UPDATE $CHATS_TABLE SET title = 'A walk with Ada'")
-      assertEquals(DeleteResult.Deleted, library.characters.repository.delete(ada.id, ChatsOfDeletedCharacter.Keep))
+      assertEquals(DeleteResult.Deleted, library.characters.deletes.delete(ada.id, ChatsOfDeletedCharacter.Keep))
 
       val lines = jsonLines(exported(library, chat.id))
 

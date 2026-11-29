@@ -2,7 +2,6 @@ package dev.marzahn.gloriana.logic.characters.storage
 
 import dev.marzahn.gloriana.logic.characters.Character
 import dev.marzahn.gloriana.logic.characters.CharacterFields
-import dev.marzahn.gloriana.logic.characters.ChatsOfDeletedCharacter
 import dev.marzahn.gloriana.logic.storage.ChatsWithCharacter
 import dev.marzahn.gloriana.logic.debug.Faults
 import dev.marzahn.gloriana.logic.characters.CharacterWritePoint
@@ -53,13 +52,11 @@ internal class CharacterWrites(
     if (previous == null) CharacterWrite.Inserted(insert(fresh())) else replace(previous, replacement)
   }
 
-  suspend fun delete(id: Uuid, chatsOfIt: ChatsOfDeletedCharacter): Boolean = database.writeTransaction {
+  suspend fun delete(id: Uuid, chatsToDelete: Set<Uuid>): Boolean = database.writeTransaction {
     val previous = characters.rows(id)
     if (previous != null) {
-      when (chatsOfIt) {
-        ChatsOfDeletedCharacter.Keep -> chats.keepWithout(id)
-        ChatsOfDeletedCharacter.Delete -> chats.delete(id)
-      }
+      chats.delete(chatsToDelete)
+      chats.keepWithout(id)
       removeChildren(previous)
       faults.reached(CharacterWritePoint.DeleteChildrenRemoved)
       characters.delete(id)

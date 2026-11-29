@@ -1,6 +1,6 @@
 package dev.marzahn.gloriana.ui.chats
 
-import dev.marzahn.gloriana.logic.characters.CharacterRepository
+import dev.marzahn.gloriana.logic.characters.CharacterDeletes
 import dev.marzahn.gloriana.logic.characters.ChatsOfDeletedCharacter
 import dev.marzahn.gloriana.logic.chat.ChatRepository
 import dev.marzahn.gloriana.logic.chat.Greeting
@@ -187,7 +187,7 @@ class StartChatViewModelTest {
       val outcome = nextOutcome(sheet)
       val message = async { withTimeout(WAIT_MILLIS) { library.koin.get<AppMessages>().messages.first() } }
 
-      library.koin.get<CharacterRepository>().delete(id, ChatsOfDeletedCharacter.Keep)
+      library.koin.get<CharacterDeletes>().delete(id, ChatsOfDeletedCharacter.Keep)
 
       assertEquals(StartOutcome.Closed, outcome.await())
       assertEquals(getString(Res.string.start_chat_character_deleted, "Ada"), message.await().text)

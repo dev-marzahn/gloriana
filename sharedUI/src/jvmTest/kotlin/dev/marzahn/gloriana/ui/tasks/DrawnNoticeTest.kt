@@ -11,7 +11,7 @@ class DrawnNoticeTest {
   private val oren = Uuid.random()
   private val progress = TaskProgress(done = 2, of = 5)
 
-  private fun importing(replyChats: Int) = BackgroundNotice.Import(importing = 3, progress, replyChats)
+  private fun importing(replyChats: Int) = BackgroundNotice.Import(progress, replyChats)
 
   @Test
   fun `the starting row says the app is working and opens it as it was`() = runTest {
@@ -43,6 +43,12 @@ class DrawnNoticeTest {
       DrawnNotice("Importing Character Cards", "3 of 5", progress, NoticeTap.Characters),
       importing(replyChats = 0).drawn(),
     )
+  }
+
+  @Test
+  fun `an import whose last file is done still names that file, not one past it`() = runTest {
+    val allDone = BackgroundNotice.Import(TaskProgress(done = 5, of = 5), replyChats = 0)
+    assertEquals("5 of 5", allDone.drawn().text)
   }
 
   @Test

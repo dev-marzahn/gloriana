@@ -6,6 +6,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.v2.runComposeUiTest
 import dev.marzahn.gloriana.logic.app.ApplicationScope
+import dev.marzahn.gloriana.logic.app.ProblemLog
 import dev.marzahn.gloriana.ui.OnceSetupEnded
 import dev.marzahn.gloriana.logic.characters.AlreadyInLibrary
 import dev.marzahn.gloriana.logic.characters.AlreadyInLibraryQuestion
@@ -79,7 +80,9 @@ private object Picked : PickedFile {
 class NoticeTapsTest {
   private val dispatcher = StandardTestDispatcher()
   private val scope = ApplicationScope(dispatcher) { throw it }
-  private val imports = CharacterImports(AskingImporter(), TaskRunner(scope, Unheld), scope, AppMessages())
+  private val failsOnProblem = ProblemLog { message, cause -> throw AssertionError(message, cause) }
+  private val runner = TaskRunner(scope, Unheld)
+  private val imports = CharacterImports(AskingImporter(), runner, scope, AppMessages(), failsOnProblem)
   private val taps = NoticeTaps(imports)
   private val oren = Uuid.random()
   private val navigator = ShellNavigator(

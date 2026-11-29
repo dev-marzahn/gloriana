@@ -1,5 +1,6 @@
 package dev.marzahn.gloriana.logic.characters
 
+import dev.marzahn.gloriana.logic.app.ApplicationScope
 import dev.marzahn.gloriana.logic.assets.AssetStore
 import dev.marzahn.gloriana.logic.assets.AssetWriteLock
 import dev.marzahn.gloriana.logic.assets.LibraryDirectory
@@ -10,6 +11,7 @@ import dev.marzahn.gloriana.logic.chat.storage.CharacterChats
 import dev.marzahn.gloriana.logic.chat.storage.ChatRemovals
 import dev.marzahn.gloriana.logic.debug.Faults
 import dev.marzahn.gloriana.logic.files.MemoryDestination
+import dev.marzahn.gloriana.logic.generation.LiveReplies
 import dev.marzahn.gloriana.logic.files.PickedFile
 import dev.marzahn.gloriana.logic.storage.GlorianaDatabase
 import dev.marzahn.gloriana.logic.storage.TestClock
@@ -33,7 +35,7 @@ class CharacterLibrary(
   internal val assets = AssetStore(LibraryDirectory { directory })
   internal val lock = AssetWriteLock()
   private val tombstones = Tombstones(database, updatedAt)
-  private val chats = CharacterChats(
+  internal val chats = CharacterChats(
     database.chatReferenceDao(),
     ChatRemovals(database, database.chatDao(), database.chatRemovalDao(), updatedAt, faults),
     updatedAt,
@@ -45,8 +47,8 @@ class CharacterLibrary(
     writer = JvmCardWriter(assets, transcoder),
     hold = hold,
     assetLock = lock,
-    chats = chats,
   )
+  val deletes = CharacterDeletes(repository, chats, LiveReplies(), ApplicationScope { throw AssertionError(it) })
 
   suspend fun importOne(
     file: PickedFile,

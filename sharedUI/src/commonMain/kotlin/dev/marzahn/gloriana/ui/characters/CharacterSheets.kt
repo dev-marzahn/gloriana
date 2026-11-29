@@ -26,6 +26,7 @@ import dev.marzahn.gloriana.logic.characters.Character
 import dev.marzahn.gloriana.logic.characters.ChatsOfDeletedCharacter
 import dev.marzahn.gloriana.logic.characters.LeftOutOfJson
 import dev.marzahn.gloriana.ui.components.ButtonKind
+import dev.marzahn.gloriana.ui.lists.DeleteImpact
 import dev.marzahn.gloriana.ui.components.GlorianaButton
 import dev.marzahn.gloriana.ui.components.GlorianaRadioButton
 import dev.marzahn.gloriana.ui.components.GlorianaSheet
@@ -181,7 +182,10 @@ fun DeleteSheet(
   GlorianaSheet({ if (!deleting) actions.onDismiss() }, modifier) {
     SheetTitle(stringResource(Res.string.delete_title, name))
     SheetText(deleteMessage(character))
-    if (state.chats > 0) ChatsChoice(name, state, actions.onPick)
+    when (val impact = state.impact) {
+      is DeleteImpact.MovesChats -> ChatsChoice(name, impact.chats, state.chatsOfIt, actions.onPick)
+      DeleteImpact.NoChats, DeleteImpact.Unknown -> Unit
+    }
     val delete = @Composable { buttonModifier: Modifier ->
       val label = if (deleting) Res.string.deleting else Res.string.delete
       GlorianaButton(
@@ -207,8 +211,12 @@ fun DeleteSheet(
 }
 
 @Composable
-private fun ChatsChoice(name: String, state: DeleteState, onPick: (ChatsOfDeletedCharacter) -> Unit) {
-  val count = state.chats
+private fun ChatsChoice(
+  name: String,
+  count: Int,
+  picked: ChatsOfDeletedCharacter,
+  onPick: (ChatsOfDeletedCharacter) -> Unit,
+) {
   Column(Modifier.selectableGroup().padding(bottom = GlorianaTheme.spacing.s16)) {
     Text(
       pluralStringResource(Res.plurals.delete_character_chats, count, name, count),
@@ -218,12 +226,12 @@ private fun ChatsChoice(name: String, state: DeleteState, onPick: (ChatsOfDelete
     FormatRow(
       pluralStringResource(Res.plurals.delete_keep_chats, count, count),
       stringResource(Res.string.delete_keep_chats_line),
-      state.chatsOfIt == ChatsOfDeletedCharacter.Keep,
+      picked == ChatsOfDeletedCharacter.Keep,
     ) { onPick(ChatsOfDeletedCharacter.Keep) }
     FormatRow(
       pluralStringResource(Res.plurals.delete_chats_too, count, count),
       stringResource(Res.string.delete_chats_too_line),
-      state.chatsOfIt == ChatsOfDeletedCharacter.Delete,
+      picked == ChatsOfDeletedCharacter.Delete,
     ) { onPick(ChatsOfDeletedCharacter.Delete) }
   }
 }

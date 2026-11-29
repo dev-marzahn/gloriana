@@ -108,9 +108,6 @@ internal interface ChatReferenceDao {
   @Query("UPDATE $CHATS_TABLE SET connectionId = :to, $UPDATED_AT_BUMPED_TO_NOW WHERE connectionId = :from")
   suspend fun moveConnection(from: Uuid, to: Uuid?, now: Long)
 
-  @Query("SELECT COUNT(DISTINCT chatId) FROM $CHAT_CHARACTERS_TABLE WHERE characterId = :characterId")
-  suspend fun countWithCharacter(characterId: Uuid): Int
-
   @Query("SELECT DISTINCT chatId FROM $CHAT_CHARACTERS_TABLE WHERE characterId = :characterId")
   suspend fun chatsWithCharacter(characterId: Uuid): List<Uuid>
 

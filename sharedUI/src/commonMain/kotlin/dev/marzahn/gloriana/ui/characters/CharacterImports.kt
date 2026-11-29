@@ -1,11 +1,15 @@
 package dev.marzahn.gloriana.ui.characters
 
 import dev.marzahn.gloriana.logic.app.ApplicationScope
+import dev.marzahn.gloriana.logic.app.ProblemLog
+import dev.marzahn.gloriana.logic.app.failingAs
 import dev.marzahn.gloriana.logic.characters.AlreadyInLibrary
 import dev.marzahn.gloriana.logic.characters.AlreadyInLibraryAnswer
 import dev.marzahn.gloriana.logic.characters.FileImportResult
 import dev.marzahn.gloriana.logic.characters.FileImportStatus
+import dev.marzahn.gloriana.logic.characters.ImportFailure.CouldNotSave
 import dev.marzahn.gloriana.logic.files.PickedFile
+import dev.marzahn.gloriana.logic.tasks.ProcessHold
 import dev.marzahn.gloriana.logic.tasks.TaskNotice
 import dev.marzahn.gloriana.logic.tasks.TaskProgress
 import dev.marzahn.gloriana.logic.tasks.TaskRunner
@@ -26,9 +30,12 @@ import dev.marzahn.gloriana.ui.resources.snack_timed_out
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.getAndUpdate
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.flow.updateAndGet
@@ -44,8 +51,12 @@ private class Pick(val files: List<PickedFile>, val keys: List<Long>) {
 
   val names: List<String> get() = files.map { it.name }
 
+  fun failUnfinished() {
+    results.indices.filter { results[it] == null }.forEach { results[it] = FileImportResult.Failed(CouldNotSave) }
+  }
+
   val startNotice: TaskNotice.Import
-    get() = TaskNotice.Import(importing = 1, TaskProgress(done = 0, of = files.size), needsAnswer = false)
+    get() = TaskNotice.Import(TaskProgress(done = 0, of = files.size), needsAnswer = false)
 }
 
 private class ImportQueue(first: Pick) {
@@ -63,8 +74,6 @@ private class ImportQueue(first: Pick) {
     if (task?.isCancelled == true) return false
     return picks.getAndUpdate { it?.plus(pick) } != null
   }
-
-  fun importing(file: Int) = mutableNotice.update { it.copy(importing = file) }
 
   fun fileDone() = mutableNotice.update { it.copy(progress = it.progress.copy(done = it.progress.done + 1)) }
 
@@ -99,6 +108,7 @@ class CharacterImports(
   private val runner: TaskRunner,
   private val scope: ApplicationScope,
   messages: AppMessages,
+  private val log: ProblemLog,
 ) {
   private val mutableState = MutableStateFlow(ImportState())
   private val announcer = ImportAnnouncer(messages, importer)
@@ -110,6 +120,10 @@ class CharacterImports(
   private var nextKey = 0L
 
   val state: StateFlow<ImportState> = mutableState.asStateFlow()
+
+  val backgroundRefused: Flow<Boolean> = combine(mutableState, runner.processHold) { imports, hold ->
+    imports.running.isNotEmpty() && hold == ProcessHold.Refused
+  }.distinctUntilChanged()
 
   private val inLibrary: Boolean get() = pages.shown
 
@@ -141,9 +155,16 @@ class CharacterImports(
     var pick = queue.head ?: return
     while (true) {
       val importing = pick
-      importer.import(importing.files, { question -> ask(question, importing.keys, queue) }) { index, status ->
-        onStatus(importing, queue, index, status)
+      val finished = failingAs({ cause ->
+        log.record("A Character Card import failed; its unfinished files are reported as not saved", cause)
+        false
+      }) {
+        importer.import(importing.files, { question -> ask(question, importing.keys, queue) }) { index, status ->
+          onStatus(importing, queue, index, status)
+        }
+        true
       }
+      if (!finished) importing.failUnfinished()
       pick = withContext(NonCancellable) {
         report(importing.keys, importOutcome(importing.names, importing.results.toList(), timedOut = false))
         queue.finishHead()
@@ -167,10 +188,7 @@ class CharacterImports(
     val key = pick.keys[index]
     when (status) {
       FileImportStatus.Waiting -> setStatus(key, RunningStatus.Waiting)
-      FileImportStatus.Importing -> {
-        queue.importing(file = index + 1)
-        setStatus(key, RunningStatus.Importing)
-      }
+      FileImportStatus.Importing -> setStatus(key, RunningStatus.Importing)
       is FileImportStatus.Done -> {
         pick.results[index] = status.result
         queue.fileDone()

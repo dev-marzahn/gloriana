@@ -17,6 +17,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -26,6 +27,7 @@ import dev.marzahn.gloriana.ui.characters.pickCharacter
 import dev.marzahn.gloriana.ui.components.EmptyAction
 import dev.marzahn.gloriana.ui.components.EmptyBlock
 import dev.marzahn.gloriana.ui.components.ErrorNote
+import dev.marzahn.gloriana.ui.components.InfoBox
 import dev.marzahn.gloriana.ui.components.Segment
 import dev.marzahn.gloriana.ui.components.SegmentedControl
 import dev.marzahn.gloriana.ui.files.FileChoice
@@ -46,6 +48,8 @@ import dev.marzahn.gloriana.ui.resources.create
 import dev.marzahn.gloriana.ui.resources.ic_add_20
 import dev.marzahn.gloriana.ui.resources.ic_auto_stories
 import dev.marzahn.gloriana.ui.resources.ic_person_add
+import dev.marzahn.gloriana.ui.resources.ic_warning
+import dev.marzahn.gloriana.ui.resources.import_background_refused
 import dev.marzahn.gloriana.ui.resources.library_empty
 import dev.marzahn.gloriana.ui.resources.library_empty_text
 import dev.marzahn.gloriana.ui.resources.library_kind_characters
@@ -224,6 +228,11 @@ private fun LazyGridScope.shown(
 ) {
   state.imports.note?.let { note ->
     wide("note") { ImportNoteCard(note, actions.onChooseFiles, actions.onDismissNote) }
+  }
+  if (state.importRefused) {
+    wide("refused") {
+      InfoBox(Res.drawable.ic_warning, Res.string.import_background_refused, liveRegion = LiveRegionMode.Polite)
+    }
   }
   items(state.imports.running, key = { "running-${it.key}" }) { file ->
     RunningTileView(file, metrics, actions.onAnswerNow, Modifier.animateItem(fadeOutSpec = null))

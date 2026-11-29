@@ -65,6 +65,7 @@ sealed interface SetupState {
     val resumed: Boolean,
     val name: NameEntry,
     val picked: Uuid?,
+    val importRefused: Boolean = false,
   ) : SetupState {
     val shownName: String get() = name.typed ?: library.personaName.orEmpty()
 

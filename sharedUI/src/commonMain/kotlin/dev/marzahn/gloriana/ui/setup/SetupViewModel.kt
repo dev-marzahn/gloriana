@@ -64,20 +64,22 @@ class SetupViewModel(
 
   private val loaded: Loaded? get() = (reading.value as? StoredValue.Found)?.value
 
-  val state: StateFlow<SetupState> = combine(progress, reading, imports.state) { progress, reading, imports ->
-    when (reading) {
-      StoredValue.Loading -> SetupState.Loading
-      StoredValue.CouldNotLoad -> SetupState.CouldNotLoad
-      is StoredValue.Found -> SetupState.Shown(
-        progress.step,
-        reading.value.library,
-        imports,
-        reading.value.resumed,
-        progress.name,
-        progress.picked,
-      )
-    }
-  }.stateIn(viewModelScope, SharingStarted.Eagerly, SetupState.Loading)
+  val state: StateFlow<SetupState> =
+    combine(progress, reading, imports.state, imports.backgroundRefused) { progress, reading, imports, importRefused ->
+      when (reading) {
+        StoredValue.Loading -> SetupState.Loading
+        StoredValue.CouldNotLoad -> SetupState.CouldNotLoad
+        is StoredValue.Found -> SetupState.Shown(
+          progress.step,
+          reading.value.library,
+          imports,
+          reading.value.resumed,
+          progress.name,
+          progress.picked,
+          importRefused,
+        )
+      }
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, SetupState.Loading)
 
   init {
     viewModelScope.launch {

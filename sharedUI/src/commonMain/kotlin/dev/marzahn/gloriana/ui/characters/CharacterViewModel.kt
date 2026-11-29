@@ -5,9 +5,8 @@ import androidx.lifecycle.viewModelScope
 import dev.marzahn.gloriana.logic.assets.AssetFiles
 import dev.marzahn.gloriana.logic.characters.CardFormat
 import dev.marzahn.gloriana.logic.characters.Character
+import dev.marzahn.gloriana.logic.characters.CharacterDeletes
 import dev.marzahn.gloriana.logic.characters.CharacterRepository
-import dev.marzahn.gloriana.logic.chat.ChatRepository
-import dev.marzahn.gloriana.logic.generation.ReplyWriter
 import dev.marzahn.gloriana.ui.files.ExportState
 import dev.marzahn.gloriana.ui.files.SaveTarget
 import dev.marzahn.gloriana.ui.messages.AppMessages
@@ -48,12 +47,11 @@ class CharacterViewModel(
   private val exports: CharacterExports,
   private val assets: AssetFiles,
   messages: AppMessages,
-  chats: ChatRepository,
-  replies: ReplyWriter,
+  deletes: CharacterDeletes,
 ) : ViewModel() {
   private val inputs = MutableStateFlow<PageInputs?>(null)
 
-  val deletion = CharacterDeletion(repository, chats, replies, messages, viewModelScope)
+  val deletion = CharacterDeletion(deletes, messages, viewModelScope)
 
   @OptIn(ExperimentalCoroutinesApi::class)
   val state: StateFlow<CharacterPageState> = inputs.filterNotNull()

@@ -13,6 +13,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.DpSize
@@ -25,6 +26,7 @@ import dev.marzahn.gloriana.ui.chats.StartChatButton
 import dev.marzahn.gloriana.ui.components.ButtonKind
 import dev.marzahn.gloriana.ui.components.GlorianaButton
 import dev.marzahn.gloriana.ui.components.GlorianaRadioButton
+import dev.marzahn.gloriana.ui.components.InfoBox
 import dev.marzahn.gloriana.ui.components.InfoCard
 import dev.marzahn.gloriana.ui.components.ListRow
 import dev.marzahn.gloriana.ui.components.PanelFrame
@@ -38,6 +40,8 @@ import dev.marzahn.gloriana.ui.resources.ic_arrow_back
 import dev.marzahn.gloriana.ui.resources.ic_draft
 import dev.marzahn.gloriana.ui.resources.ic_file_open
 import dev.marzahn.gloriana.ui.resources.ic_info_20
+import dev.marzahn.gloriana.ui.resources.ic_warning
+import dev.marzahn.gloriana.ui.resources.import_background_refused
 import dev.marzahn.gloriana.ui.resources.setup_back_to_characters
 import dev.marzahn.gloriana.ui.resources.setup_bring_character
 import dev.marzahn.gloriana.ui.resources.setup_character_done_one
@@ -83,6 +87,9 @@ internal fun CharacterStep(
   SetupFrame(SetupStep.Character, actions, primary) {
     SetupHeading(stringResource(Res.string.setup_bring_character), stringResource(Res.string.setup_character_text))
     state.imports.note?.let { ImportNoteCard(it, importing.picker::pick, importing.onDismissNote) }
+    if (state.importRefused) {
+      InfoBox(Res.drawable.ic_warning, Res.string.import_background_refused, liveRegion = LiveRegionMode.Polite)
+    }
     if (running.isNotEmpty()) RunningPanel(running)
     if (characters.isNotEmpty()) {
       DoneLine(

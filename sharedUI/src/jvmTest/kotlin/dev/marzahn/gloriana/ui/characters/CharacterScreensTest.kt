@@ -35,6 +35,7 @@ import dev.marzahn.gloriana.logic.files.ExportFailure
 import dev.marzahn.gloriana.logic.files.ExportProblem
 import dev.marzahn.gloriana.ui.files.ExportState
 import dev.marzahn.gloriana.ui.library.CharacterTile
+import dev.marzahn.gloriana.ui.lists.DeleteImpact
 import dev.marzahn.gloriana.ui.library.LibraryActions
 import dev.marzahn.gloriana.ui.library.LibraryContent
 import dev.marzahn.gloriana.ui.library.LibraryState
@@ -45,6 +46,7 @@ import dev.marzahn.gloriana.ui.resources.delete_character_chats
 import dev.marzahn.gloriana.ui.resources.delete_chats_too
 import dev.marzahn.gloriana.ui.resources.delete_keep_chats
 import dev.marzahn.gloriana.ui.resources.delete_part_assets
+import dev.marzahn.gloriana.ui.resources.delete_title
 import dev.marzahn.gloriana.ui.resources.edit
 import dev.marzahn.gloriana.ui.resources.export
 import dev.marzahn.gloriana.ui.resources.field_alternate_greeting
@@ -55,6 +57,7 @@ import dev.marzahn.gloriana.ui.resources.field_nickname
 import dev.marzahn.gloriana.ui.resources.field_pronouns
 import dev.marzahn.gloriana.ui.resources.field_tags
 import dev.marzahn.gloriana.ui.resources.import_failed_some
+import dev.marzahn.gloriana.ui.resources.import_background_refused
 import dev.marzahn.gloriana.ui.resources.import_importing
 import dev.marzahn.gloriana.ui.resources.import_waiting
 import dev.marzahn.gloriana.ui.resources.library_empty
@@ -64,6 +67,13 @@ import dev.marzahn.gloriana.ui.resources.reason_damaged_png
 import dev.marzahn.gloriana.ui.resources.reason_not_a_card
 import dev.marzahn.gloriana.ui.resources.retry
 import dev.marzahn.gloriana.ui.resources.start_chat
+import dev.marzahn.gloriana.ui.setup.CharacterStep
+import dev.marzahn.gloriana.ui.setup.CharacterStepActions
+import dev.marzahn.gloriana.ui.setup.NameEntry
+import dev.marzahn.gloriana.ui.setup.SetupFrameActions
+import dev.marzahn.gloriana.ui.setup.SetupLibrary
+import dev.marzahn.gloriana.ui.setup.SetupState
+import dev.marzahn.gloriana.ui.setup.SetupStep
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import dev.marzahn.gloriana.ui.theme.WidthClass
 import org.jetbrains.compose.resources.getPluralString
@@ -142,6 +152,31 @@ class CharacterScreensTest {
     onNodeWithText(getString(Res.string.import_importing)).assertIsDisplayed()
     onNodeWithText(getString(Res.string.import_waiting)).assertIsDisplayed()
     assertEquals(1, onAllNodesWithText(getString(Res.string.create)).fetchSemanticsNodes().size, "no Create tile")
+  }
+
+  @Test
+  fun `a refused background start shows its note above the running tiles`() = runComposeUiTest {
+    val running = listOf(RunningFile(1, "one.png", RunningStatus.Importing, 1, 1))
+    show(phone) { LibraryContent(LibraryState.Shown(emptyList(), ImportState(running), importRefused = true)) }
+    onNodeWithText(getString(Res.string.import_background_refused)).assertIsDisplayed()
+  }
+
+  @Test
+  fun `a refused background start shows its note in the first setup's Character step`() = runComposeUiTest {
+    val running = listOf(RunningFile(1, "one.png", RunningStatus.Importing, 1, 1))
+    val state = SetupState.Shown(
+      SetupStep.Character,
+      SetupLibrary(connection = null, characters = emptyList(), personaName = null),
+      ImportState(running),
+      resumed = false,
+      NameEntry(),
+      picked = null,
+      importRefused = true,
+    )
+    show(phone) {
+      CharacterStep(state, {}, CharacterStepActions({}, {}), SetupFrameActions({}, {}, {}))
+    }
+    onNodeWithText(getString(Res.string.import_background_refused)).assertIsDisplayed()
   }
 
   @Test
@@ -270,13 +305,22 @@ class CharacterScreensTest {
   fun `a Character with chats asks to keep or delete them, keeping them first`() = runComposeUiTest {
     var picked = ChatsOfDeletedCharacter.Keep
     show(phone) {
-      val state = DeleteState(DeleteProgress.Confirming, chats = 3, chatsOfIt = picked)
+      val state = DeleteState(DeleteProgress.Confirming, DeleteImpact.MovesChats(3, movingTo = null), picked)
       DeleteSheet(character(), state, DeleteActions({ picked = it }, {}, {}))
     }
     onNodeWithText(getPluralString(Res.plurals.delete_character_chats, 3, character().fields.name, 3)).assertExists()
     onNodeWithText(getPluralString(Res.plurals.delete_keep_chats, 3, 3)).assertIsSelected()
     onNodeWithText(getPluralString(Res.plurals.delete_chats_too, 3, 3)).performClick()
     assertEquals(ChatsOfDeletedCharacter.Delete, picked)
+  }
+
+  @Test
+  fun `a chat count that can't be read still asks, without the chats choice`() = runComposeUiTest {
+    show(phone) {
+      DeleteSheet(character(), DeleteState(DeleteProgress.Confirming, DeleteImpact.Unknown), DeleteActions({}, {}, {}))
+    }
+    onNodeWithText(getString(Res.string.delete_title, character().fields.name)).assertExists()
+    onNodeWithText(getPluralString(Res.plurals.delete_chats_too, 1, 1)).assertDoesNotExist()
   }
 
   @Test

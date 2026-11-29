@@ -18,8 +18,9 @@ val charactersModule = module {
   single { AssetWriteLock() }
   single { CharacterAssetReferences(get()) } bind AssetReferences::class
   single { CharacterWrites(get(), get(), get(), get(), get(), get()) }
-  single { CharacterRepository(get(), get(), get(), get(), get(), get(), get()) }
+  single { CharacterRepository(get(), get(), get(), get(), get(), get()) }
   single { CharacterLookup(get()) }
+  single { CharacterDeletes(get(), get(), get(), get()) }
 }
 
 internal class CharacterAssetReferences(private val dao: CharacterDao) : AssetReferences {
