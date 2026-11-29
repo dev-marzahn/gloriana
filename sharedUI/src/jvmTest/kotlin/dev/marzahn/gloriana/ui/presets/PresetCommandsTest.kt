@@ -120,7 +120,16 @@ class PresetCommandsTest {
 
     val confirming = awaitConfirming()
 
-    assertEquals(DeleteImpact.MovesChats(chats = 3, movingTo = read(defaultId()).name), confirming.impact)
+    assertEquals(DeleteImpact.MovesChats(chats = 3, to = read(defaultId()).name), confirming.impact)
+  }
+
+  @Test
+  fun theDefaultPresetIsAskedAboutAsLeavingItsChatsWithNoOtherDefault() = withPreset {
+    runBlocking { repository.makeDefault(id) }
+    library.chatsUsing[ChatSetting.Preset to id] = 3
+    commands.onStored.askToDelete(id)
+
+    assertEquals(DeleteImpact.LeavesChats(chats = 3), awaitConfirming().impact)
   }
 
   @Test

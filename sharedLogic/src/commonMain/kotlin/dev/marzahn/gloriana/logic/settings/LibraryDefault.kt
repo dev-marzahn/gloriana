@@ -30,9 +30,14 @@ internal class LibraryDefault(
   fun observe(): Flow<Uuid?> =
     combine(settings.observe(setting), rows.observeIds()) { named, stored -> named?.takeIf { it in stored } }
 
-  suspend fun name(): String? = nameOf { it }
-
-  suspend fun nameOtherThan(id: Uuid): String? = nameOf { current -> current.takeIf { it != id } }
+  suspend fun chatsOnDelete(id: Uuid, count: suspend () -> Int): ChatsOnDelete = database.readTransaction {
+    when (val chats = count()) {
+      0 -> ChatsOnDelete.None
+      else -> current()?.takeIf { it != id }?.let { rows.name(it) }
+        ?.let { ChatsOnDelete.MoveTo(chats, it) }
+        ?: ChatsOnDelete.NoOtherDefault(chats)
+    }
+  }
 
   suspend fun make(id: Uuid): MakeDefaultResult = database.writeTransaction {
     if (rows.exists(id)) {
@@ -54,7 +59,4 @@ internal class LibraryDefault(
   }
 
   suspend fun current(): Uuid? = settings.read(setting)?.takeIf { rows.exists(it) }
-
-  private suspend fun nameOf(pick: (current: Uuid) -> Uuid?): String? =
-    database.readTransaction { current()?.let(pick)?.let { rows.name(it) } }
 }

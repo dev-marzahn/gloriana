@@ -112,7 +112,7 @@ fun ConnectionScreen(route: ConnectionRoute, modifier: Modifier = Modifier) {
   }
   GuardUnsavedChanges(
     route,
-    shown?.takeIf { it.unsaved.hasChanges }?.let { unsavedPage(it) { viewModel.on(PageIntent.Discard) } },
+    shown?.takeIf { it.unsaved.losesEditsOnLeave }?.let { unsavedPage(it) { viewModel.on(PageIntent.Discard) } },
   )
   val actions = ConnectionPageActions(onBack = { navigator.pop(Destination.Settings) }, onIntent = viewModel::on)
   ConnectionContent(state, actions, focus, modifier)

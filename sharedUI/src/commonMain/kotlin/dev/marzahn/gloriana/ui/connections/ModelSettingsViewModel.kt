@@ -2,6 +2,7 @@ package dev.marzahn.gloriana.ui.connections
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import dev.marzahn.gloriana.logic.app.ApplicationScope
 import dev.marzahn.gloriana.logic.connection.GlobalModelSettings
 import dev.marzahn.gloriana.logic.connection.GlobalSamplersSave
 import dev.marzahn.gloriana.logic.connection.Sampler
@@ -94,6 +95,7 @@ internal fun UnsavedSaves<ModelSettingsSession, SamplerTexts>.startSave() = star
 class ModelSettingsViewModel(
   private val settings: GlobalModelSettings,
   private val messages: AppMessages,
+  private val outlivingPage: ApplicationScope,
 ) : ViewModel() {
   private val session = MutableStateFlow(ModelSettingsSession())
   private val reads = StoredReads.values<Samplers>()
@@ -120,7 +122,7 @@ class ModelSettingsViewModel(
 
   fun save() {
     when (val start = saves.startSave()) {
-      is SaveStart.Started -> viewModelScope.launch { write(start.draft) }
+      is SaveStart.Started -> outlivingPage.launch { write(start.draft) }
       is SaveStart.Refused -> focusFirst(start.reason)
       null -> Unit
     }

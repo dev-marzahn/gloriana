@@ -21,7 +21,6 @@ import androidx.compose.ui.test.isFocused
 import androidx.compose.ui.test.isNotEnabled
 import androidx.compose.ui.test.isSelected
 import androidx.compose.ui.test.onFirst
-import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.v2.runComposeUiTest
@@ -36,8 +35,9 @@ import dev.marzahn.gloriana.logic.personas.PersonaWritePoint
 import dev.marzahn.gloriana.logic.storage.ChatSetting
 import dev.marzahn.gloriana.logic.storage.UuidV7IdFactory
 import dev.marzahn.gloriana.ui.App
-import dev.marzahn.gloriana.ui.components.SKELETON_TAG
+import dev.marzahn.gloriana.ui.components.IsSkeleton
 import dev.marzahn.gloriana.ui.components.SKELETON_WAIT_MILLIS
+import dev.marzahn.gloriana.ui.lists.Listing
 import dev.marzahn.gloriana.ui.lists.RowsShown
 import dev.marzahn.gloriana.ui.navigation.Destination
 import dev.marzahn.gloriana.ui.navigation.LocalShellNavigator
@@ -391,12 +391,12 @@ class PersonaScreensTest {
     LiveLibrary.use { library ->
       mainClock.autoAdvance = false
       showAlone(library) {
-        PersonasContent(PersonasListing.Loading, PersonasActions(), RowsShown.None, {}, rememberUnstoredMoves())
+        PersonasContent(Listing.Loading, PersonasActions(), RowsShown.None, {}, rememberUnstoredMoves())
       }
 
-      onNodeWithTag(SKELETON_TAG).assertDoesNotExist()
+      onNode(SemanticsMatcher.keyIsDefined(IsSkeleton)).assertDoesNotExist()
       mainClock.advanceTimeBy(SKELETON_WAIT_MILLIS + 1)
-      onNodeWithTag(SKELETON_TAG).assertExists()
+      onNode(SemanticsMatcher.keyIsDefined(IsSkeleton)).assertExists()
     }
   }
 
@@ -408,9 +408,9 @@ class PersonaScreensTest {
         PersonaPageContent(PersonaPageState.Loading, PersonaPageActions(), remember { FocusRequester() })
       }
 
-      onNodeWithTag(SKELETON_TAG).assertDoesNotExist()
+      onNode(SemanticsMatcher.keyIsDefined(IsSkeleton)).assertDoesNotExist()
       mainClock.advanceTimeBy(SKELETON_WAIT_MILLIS + 1)
-      onNodeWithTag(SKELETON_TAG).assertExists()
+      onNode(SemanticsMatcher.keyIsDefined(IsSkeleton)).assertExists()
     }
   }
 

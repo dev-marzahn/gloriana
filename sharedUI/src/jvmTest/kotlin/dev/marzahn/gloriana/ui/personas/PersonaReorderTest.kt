@@ -2,6 +2,7 @@ package dev.marzahn.gloriana.ui.personas
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -23,6 +24,7 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.navigationevent.NavigationEventInput
 import androidx.navigationevent.compose.LocalNavigationEventDispatcherOwner
@@ -42,8 +44,13 @@ import dev.marzahn.gloriana.ui.resources.reorder_move_row
 import dev.marzahn.gloriana.ui.resources.reorder_not_moved
 import dev.marzahn.gloriana.ui.resources.reorder_not_moved_storage
 import dev.marzahn.gloriana.ui.resources.reorder_step
+import dev.marzahn.gloriana.ui.testing.DesktopWindow
 import dev.marzahn.gloriana.ui.testing.LiveLibrary
+import dev.marzahn.gloriana.ui.testing.withDesktopWindow
+import kotlinx.coroutines.runBlocking
+import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.getString
+import java.awt.event.KeyEvent
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -132,6 +139,22 @@ class PersonaReorderTest {
     waitUntil(timeoutMillis = WAIT_MILLIS) { library.names() == names }
   }
 
+  private fun text(resource: StringResource, vararg args: Any): String = runBlocking { getString(resource, *args) }
+
+  private fun reorderLabel() = text(Res.string.reorder_kind, text(Res.string.library_kind_personas))
+
+  private fun reorderingInADesktopWindow(test: DesktopWindow.(LiveLibrary) -> Unit) = LiveLibrary.use { library ->
+    library.createdPersona("Wren")
+    val app: @Composable () -> Unit = { library.Show { App() } }
+    withDesktopWindow(DpSize(EXPANDED_WIDTH, WINDOW_HEIGHT), app) {
+      click(text(Res.string.destination_library))
+      click(text(Res.string.library_kind_personas))
+      click(reorderLabel())
+      awaitUntil("reordering starts") { shows(text(Res.string.done)) }
+      test(library)
+    }
+  }
+
   @Test
   fun reorderShowsOnlyOnceThereAreTwoPersonas() = runComposeUiTest {
     LiveLibrary.use { library ->
@@ -215,40 +238,51 @@ class PersonaReorderTest {
   }
 
   @Test
-  fun escapePutsALiftedRowBackThenEndsReordering() = runComposeUiTest {
-    LiveLibrary.use { library ->
-      library.createdPersona("Wren")
-      val shipped = library.defaultPersona().fields.name
-      openPersonas(library)
-      startReordering()
-      val handle = focusedHandle("Wren")
+  fun escapePutsALiftedRowBackThenEndsReordering() = reorderingInADesktopWindow { library ->
+    val shipped = library.defaultPersona().fields.name
+    focus(text(Res.string.reorder_move_row, "Wren"))
 
-      handle.performKeyInput {
-        pressKey(Key.Spacebar)
-        pressKey(Key.DirectionUp)
-        pressKey(Key.Escape)
-      }
-      waitForIdle()
-      assertTrue(onAllNodes(doneButton()).fetchSemanticsNodes().isNotEmpty())
-      handle.performKeyInput { pressKey(Key.Escape) }
+    pressKey(KeyEvent.VK_SPACE)
+    pressKey(KeyEvent.VK_UP)
+    pressKey(KeyEvent.VK_ESCAPE)
+    awaitUntil("the lifted row is back") { library.names() == listOf(shipped, "Wren") }
+    assertTrue(shows(text(Res.string.done)))
+    pressKey(KeyEvent.VK_ESCAPE)
 
-      waitForReorderingToEnd()
-      assertEquals(listOf(shipped, "Wren"), library.names())
-    }
+    awaitUntil("reordering ends") { shows(reorderLabel()) }
+    assertEquals(listOf(shipped, "Wren"), library.names())
   }
 
   @Test
-  fun escapeWithDoneFocusedEndsReordering() = runComposeUiTest {
+  fun escapeWithDoneFocusedEndsReordering() = reorderingInADesktopWindow {
+    focus(text(Res.string.done))
+
+    pressKey(KeyEvent.VK_ESCAPE)
+
+    awaitUntil("reordering ends") { shows(reorderLabel()) }
+  }
+
+  @Test
+  fun backWhileARowIsLiftedPutsItBackThenBackEndsReorderingOnThePage() = runComposeUiTest {
     LiveLibrary.use { library ->
       library.createdPersona("Wren")
-      openPersonas(library)
+      val shipped = library.defaultPersona().fields.name
+      openPersonas(library, COMPACT_WIDTH)
       startReordering()
-      val done = onAllNodes(doneButton()).onFirst()
+      focusedHandle("Wren").performKeyInput {
+        pressKey(Key.Spacebar)
+        pressKey(Key.DirectionUp)
+      }
+      waitForIdle()
 
-      done.performSemanticsAction(SemanticsActions.RequestFocus)
-      done.performKeyInput { pressKey(Key.Escape) }
+      backInput.back()
+      waitForIdle()
+      assertTrue(onAllNodes(doneButton()).fetchSemanticsNodes().isNotEmpty())
+      backInput.back()
 
       waitForReorderingToEnd()
+      assertTrue(onAllNodes(hasText("Wren")).fetchSemanticsNodes().isNotEmpty())
+      assertEquals(listOf(shipped, "Wren"), library.names())
     }
   }
 

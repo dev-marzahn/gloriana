@@ -33,7 +33,7 @@ class PersonaLibrary(
     faults,
   )
   internal val default = DefaultPersona(database, settings, database.personaDao(), writes, chats)
-  val repository = PersonaRepository(database.personaDao(), writes, default, chats)
+  val repository = PersonaRepository(database.personaDao(), writes, default)
   val prompts = PersonaPrompts(database.personaDao())
   val lookup = PersonaLookup(database.personaDao(), default)
 

@@ -1,9 +1,7 @@
 package dev.marzahn.gloriana.logic.personas
 
 import dev.marzahn.gloriana.logic.characters.Pronouns
-import dev.marzahn.gloriana.logic.debug.FaultInjected
-import dev.marzahn.gloriana.logic.debug.FaultPoint
-import dev.marzahn.gloriana.logic.debug.Faults
+import dev.marzahn.gloriana.logic.debug.FaultSwitch
 import dev.marzahn.gloriana.logic.personas.storage.PersonasEntityType
 import dev.marzahn.gloriana.logic.settings.DefaultedDeleteResult
 import dev.marzahn.gloriana.logic.storage.RowKey
@@ -112,9 +110,9 @@ class PersonaRepositoryTest {
 
   @Test
   fun aCreateThatFailsPartWayAddsNoPersona() = runTest {
-    val faults = ArmedFault(PersonaWritePoint.InsertRowWritten)
+    val faults = FaultSwitch()
     PersonaLibrary(directory, faults = faults).use { library ->
-      faults.armed = true
+      faults.failing = PersonaWritePoint.InsertRowWritten
 
       assertEquals(PersonaSaveResult.Failed, library.repository.create(Uuid.random(), wren()))
 
@@ -124,10 +122,10 @@ class PersonaRepositoryTest {
 
   @Test
   fun anEditThatFailsPartWayLeavesThePersonaAsItWas() = runTest {
-    val faults = ArmedFault(PersonaWritePoint.UpdateRowWritten)
+    val faults = FaultSwitch()
     PersonaLibrary(directory, faults = faults).use { library ->
       val persona = library.created(wren())
-      faults.armed = true
+      faults.failing = PersonaWritePoint.UpdateRowWritten
 
       assertEquals(PersonaSaveResult.Failed, library.repository.update(persona.id, PersonaFields("Changed")))
 
@@ -137,23 +135,15 @@ class PersonaRepositoryTest {
 
   @Test
   fun aDeleteThatFailsPartWayKeepsThePersonaAndLeavesNoTombstone() = runTest {
-    val faults = ArmedFault(PersonaWritePoint.DeleteRowRemoved)
+    val faults = FaultSwitch()
     PersonaLibrary(directory, faults = faults).use { library ->
       val persona = library.created(wren())
-      faults.armed = true
+      faults.failing = PersonaWritePoint.DeleteRowRemoved
 
       assertEquals(DefaultedDeleteResult.Failed, library.repository.delete(persona.id))
 
       assertEquals(persona, library.stored(persona.id))
       assertEquals(emptyList(), library.database.tombstoneDao().all())
-    }
-  }
-
-  private class ArmedFault(private val failing: PersonaWritePoint) : Faults {
-    var armed = false
-
-    override fun reached(point: FaultPoint) {
-      if (armed && point == failing) throw FaultInjected(point)
     }
   }
 }

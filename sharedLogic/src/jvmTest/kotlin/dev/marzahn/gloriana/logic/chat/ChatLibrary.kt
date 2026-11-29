@@ -13,9 +13,7 @@ import dev.marzahn.gloriana.logic.chat.storage.ChatWrites
 import dev.marzahn.gloriana.logic.chat.storage.DraftSettling
 import dev.marzahn.gloriana.logic.chat.storage.LeftoverDrafts
 import dev.marzahn.gloriana.logic.chat.storage.ReplyRows
-import dev.marzahn.gloriana.logic.debug.FaultInjected
-import dev.marzahn.gloriana.logic.debug.FaultPoint
-import dev.marzahn.gloriana.logic.debug.Faults
+import dev.marzahn.gloriana.logic.debug.FaultSwitch
 import dev.marzahn.gloriana.logic.files.CorpusFile
 import dev.marzahn.gloriana.logic.personas.PersonaLibrary
 import dev.marzahn.gloriana.logic.presets.PresetLibrary
@@ -33,24 +31,10 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import java.nio.file.Path
-import java.util.concurrent.CopyOnWriteArrayList
 import kotlin.test.assertIs
 import kotlin.uuid.Uuid
 
 private val nothingLogged = ProblemLog { message, cause -> throw AssertionError("Logged: $message", cause) }
-
-class FaultSwitch : Faults {
-  var failing: FaultPoint? = null
-  val onReaching = mutableMapOf<FaultPoint, () -> Unit>()
-  var failure: (FaultPoint) -> Exception = ::FaultInjected
-  val reachedPoints: MutableList<FaultPoint> = CopyOnWriteArrayList()
-
-  override fun reached(point: FaultPoint) {
-    reachedPoints += point
-    onReaching[point]?.invoke()
-    if (point == failing) throw failure(point)
-  }
-}
 
 class ChatLibrary(
   directory: Path,

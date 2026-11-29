@@ -252,6 +252,52 @@ class ConnectionScreensTest {
   }
 
   @Test
+  fun leavingAConnectionWhileItsOnlyEditSavesDoesNotAskToDiscard() = LiveLibrary.use { library ->
+    runComposeUiTest {
+      library.created("Work")
+      openSettings(library)
+      openRow("Work")
+      field("Work").performTextReplacement("Home")
+      library.writes.hold()
+      tap(Res.string.save)
+      waitFor(hasText(getString(Res.string.saving)) and isNotEnabled())
+      waitUntil(timeoutMillis = WAIT_MILLIS) { library.writes.writesCaught > 0 }
+
+      tap(hasContentDescription(getString(Res.string.destination_settings)) and hasClickAction())
+      val homeField = hasSetTextAction() and hasText("Home")
+      waitUntil(timeoutMillis = WAIT_MILLIS) { onAllNodes(homeField).fetchSemanticsNodes().isEmpty() }
+      noDiscardQuestion()
+      library.writes.release()
+
+      waitUntil(timeoutMillis = WAIT_MILLIS) { library.connections().single().fields.name == "Home" }
+      waitFor(listRow("Home"))
+      noDiscardQuestion()
+    }
+  }
+
+  @Test
+  fun leavingModelSettingsWhileTheirOnlyEditSavesDoesNotAskToDiscard() = LiveLibrary.use { library ->
+    runComposeUiTest {
+      openSettings(library)
+      tap(Res.string.model_settings)
+      val temperature = sliderNamed(getString(Res.string.sampler_temperature))
+      waitFor(temperature)
+      onNode(temperature).setProgress(0.5f)
+      library.writes.hold()
+      tap(Res.string.save)
+      waitFor(hasText(getString(Res.string.saving)))
+      waitUntil(timeoutMillis = WAIT_MILLIS) { library.writes.writesCaught > 0 }
+
+      tap(hasContentDescription(getString(Res.string.destination_settings)) and hasClickAction())
+      waitUntil(timeoutMillis = WAIT_MILLIS) { onAllNodes(temperature).fetchSemanticsNodes().isEmpty() }
+      noDiscardQuestion()
+      library.writes.release()
+
+      waitUntil(timeoutMillis = WAIT_MILLIS) { library.globalSamplers().temperature == 0.5 }
+    }
+  }
+
+  @Test
   fun discardingModelSettingsPutsBackWhatIsSaved() = LiveLibrary.use { library ->
     runComposeUiTest {
       openSettings(library)

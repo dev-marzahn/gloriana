@@ -11,7 +11,7 @@ val presetsModule = module {
   single { PresetJsonReader(get()) }
   single { PresetWrites(get(), get(), get(), get(), get(), get()) }
   single { DefaultPreset(get(), get(), get(), get(), get()) }
-  single { PresetRepository(get(), get(), get(), get(), get()) }
+  single { PresetRepository(get(), get(), get(), get()) }
   single { PresetLookup(get(), get()) }
   single { PresetImport(get(), get()) }
   single { SamplerOffer(get(), get()) }

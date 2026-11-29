@@ -5,7 +5,7 @@ import dev.marzahn.gloriana.logic.characters.CharacterDeletes
 import dev.marzahn.gloriana.logic.characters.ChatsOfDeletedCharacter
 import dev.marzahn.gloriana.logic.characters.DeleteResult
 import dev.marzahn.gloriana.ui.lists.DeleteImpact
-import dev.marzahn.gloriana.ui.lists.readDeleteImpact
+import dev.marzahn.gloriana.ui.lists.readChatsLeftImpact
 import dev.marzahn.gloriana.ui.messages.AppMessage
 import dev.marzahn.gloriana.ui.messages.AppMessages
 import dev.marzahn.gloriana.ui.resources.Res
@@ -33,8 +33,8 @@ data class DeleteState(
 
   val chatsOfItOnConfirm: ChatsOfDeletedCharacter
     get() = when (impact) {
-      is DeleteImpact.MovesChats -> chatsOfIt
-      DeleteImpact.NoChats, DeleteImpact.Unknown -> ChatsOfDeletedCharacter.Keep
+      is DeleteImpact.LeavesChats -> chatsOfIt
+      is DeleteImpact.MovesChats, DeleteImpact.NoChats, DeleteImpact.Unknown -> ChatsOfDeletedCharacter.Keep
     }
 }
 
@@ -51,7 +51,7 @@ class CharacterDeletion(
 
   fun ask(characterId: Uuid) {
     scope.launch {
-      val impact = readDeleteImpact({ deletes.chatCount(characterId) }) { DeleteImpact.MovesChats(it, movingTo = null) }
+      val impact = readChatsLeftImpact { deletes.chatCount(characterId) }
       current.value = DeleteState(DeleteProgress.Confirming, impact)
     }
   }

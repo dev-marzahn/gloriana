@@ -77,11 +77,11 @@ sealed interface PersonaPageState {
     val session: PersonaSession,
     val isDefault: Boolean,
   ) : PersonaPageState {
-    val fields: PersonaFields = session.editing?.draft ?: stored?.fields ?: PersonaSession.BlankFields
+    val fields: PersonaFields = session.unsaved?.draft ?: stored?.fields ?: PersonaSession.BlankFields
 
     val savedName: String get() = stored?.fields?.name.orEmpty()
 
-    val hasChanges: Boolean get() = session.hasChanges
+    val losesEditsOnLeave: Boolean get() = session.losesEditsOnLeave
 
     val canSave: Boolean get() = session.canSave(route)
   }
@@ -136,8 +136,11 @@ class PersonaViewModel(
   @OptIn(ExperimentalCoroutinesApi::class)
   private fun pageState(route: PersonaRoute): Flow<PersonaPageState> = when (route) {
     is PersonaRoute.New -> sessions.session(route).flatMapLatest { session ->
-      session.savedAs?.let { pageState(PersonaRoute.Saved(it)) }
-        ?: flowOf(PersonaPageState.Shown(route, null, session, isDefault = false))
+      if (session.saved) {
+        pageState(PersonaRoute.Saved(route.opening.id))
+      } else {
+        flowOf(PersonaPageState.Shown(route, null, session, isDefault = false))
+      }
     }
     is PersonaRoute.Saved -> combine(follow(route), sessions.session(route)) { row, session ->
       when (row) {

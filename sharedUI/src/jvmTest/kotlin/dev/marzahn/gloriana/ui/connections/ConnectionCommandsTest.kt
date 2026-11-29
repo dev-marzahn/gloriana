@@ -32,8 +32,8 @@ class ConnectionCommandsTest {
     fun impactAskedFor(connection: Connection): DeleteImpact = runBlocking {
       commands.onStored.askToDelete(connection.id)
       withTimeout(WAIT_MILLIS) {
-        val asked = sessions.session(connection.id).first { it.work.activity is ItemActivity.ConfirmingDelete }
-        assertIs<ItemActivity.ConfirmingDelete>(asked.work.activity).impact
+        val asked = sessions.work(connection.id).first { it.activity is ItemActivity.ConfirmingDelete }
+        assertIs<ItemActivity.ConfirmingDelete>(asked.activity).impact
       }
     }
   }
@@ -44,14 +44,14 @@ class ConnectionCommandsTest {
   fun theDeleteQuestionNamesTheDefaultTheChatsMoveTo() = withTwoConnections {
     library.chatsUsing[ChatSetting.Connection to work.id] = 3
 
-    assertEquals(DeleteImpact.MovesChats(chats = 3, movingTo = "Home"), impactAskedFor(work))
+    assertEquals(DeleteImpact.MovesChats(chats = 3, to = "Home"), impactAskedFor(work))
   }
 
   @Test
   fun deletingTheDefaultLeavesItsChatsWithNoConnection() = withTwoConnections {
     library.chatsUsing[ChatSetting.Connection to home.id] = 2
 
-    assertEquals(DeleteImpact.MovesChats(chats = 2, movingTo = null), impactAskedFor(home))
+    assertEquals(DeleteImpact.LeavesChats(chats = 2), impactAskedFor(home))
   }
 
   @Test
@@ -60,7 +60,7 @@ class ConnectionCommandsTest {
     assertNull(library.default())
     library.chatsUsing[ChatSetting.Connection to work.id] = 1
 
-    assertEquals(DeleteImpact.MovesChats(chats = 1, movingTo = null), impactAskedFor(work))
+    assertEquals(DeleteImpact.LeavesChats(chats = 1), impactAskedFor(work))
   }
 
   @Test

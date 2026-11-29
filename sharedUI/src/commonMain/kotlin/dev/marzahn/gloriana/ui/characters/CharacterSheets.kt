@@ -186,8 +186,8 @@ fun DeleteSheet(
     SheetTitle(stringResource(Res.string.delete_title, name))
     SheetText(deleteMessage(character))
     when (val impact = state.impact) {
-      is DeleteImpact.MovesChats -> ChatsChoice(name, impact.chats, state.chatsOfIt, actions.onPick)
-      DeleteImpact.NoChats, DeleteImpact.Unknown -> Unit
+      is DeleteImpact.LeavesChats -> ChatsChoice(name, impact.chats, state.chatsOfIt, actions.onPick)
+      is DeleteImpact.MovesChats, DeleteImpact.NoChats, DeleteImpact.Unknown -> Unit
     }
     val delete = @Composable { buttonModifier: Modifier ->
       val label = if (deleting) Res.string.deleting else Res.string.delete

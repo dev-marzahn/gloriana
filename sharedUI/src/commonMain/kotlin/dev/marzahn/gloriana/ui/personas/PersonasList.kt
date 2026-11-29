@@ -19,12 +19,12 @@ import dev.marzahn.gloriana.ui.components.RetryNote
 import dev.marzahn.gloriana.ui.components.RowLine
 import dev.marzahn.gloriana.ui.components.Skeleton
 import dev.marzahn.gloriana.ui.components.listMotion
+import dev.marzahn.gloriana.ui.lists.ADD_ROW_KEY
 import dev.marzahn.gloriana.ui.lists.DeleteFocus
+import dev.marzahn.gloriana.ui.lists.Listing
 import dev.marzahn.gloriana.ui.lists.ReorderRow
 import dev.marzahn.gloriana.ui.lists.ReorderableColumn
 import dev.marzahn.gloriana.ui.lists.ReorderableList
-import dev.marzahn.gloriana.ui.lists.RowAction
-import dev.marzahn.gloriana.ui.lists.RowAtWork
 import dev.marzahn.gloriana.ui.lists.RowDeleteQuestions
 import dev.marzahn.gloriana.ui.lists.RowIdentity
 import dev.marzahn.gloriana.ui.lists.RowSkeletons
@@ -33,10 +33,12 @@ import dev.marzahn.gloriana.ui.lists.RowsShown
 import dev.marzahn.gloriana.ui.lists.StoredRowMenu
 import dev.marzahn.gloriana.ui.lists.StoredRows
 import dev.marzahn.gloriana.ui.lists.UserOrderMoves
-import dev.marzahn.gloriana.ui.lists.rememberReorderableList
-import dev.marzahn.gloriana.ui.lists.rememberRowFocus
-import dev.marzahn.gloriana.ui.lists.rowWorkNotes
 import dev.marzahn.gloriana.ui.lists.drawnBoxInset
+import dev.marzahn.gloriana.ui.lists.loaded
+import dev.marzahn.gloriana.ui.lists.rememberFocusAfterDelete
+import dev.marzahn.gloriana.ui.lists.rememberReorderableList
+import dev.marzahn.gloriana.ui.lists.rowWorkNotes
+import dev.marzahn.gloriana.ui.lists.rowsAtWork
 import dev.marzahn.gloriana.ui.lists.topLevelListInset
 import dev.marzahn.gloriana.ui.lists.topLevelListPadding
 import dev.marzahn.gloriana.ui.navigation.Destination
@@ -58,15 +60,6 @@ import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
 import kotlin.uuid.Uuid
 
-private const val ADD_ROW_KEY = "add"
-
-class PersonasActions(
-  val onCreate: () -> Unit = {},
-  val onOpen: (Uuid) -> Unit = {},
-  val onRetry: () -> Unit = {},
-  val onRow: (RowAction) -> Unit = {},
-)
-
 @Composable
 fun PersonasLibrary(kindPicker: @Composable () -> Unit, modifier: Modifier = Modifier) {
   val viewModel: PersonasViewModel = koinViewModel()
@@ -84,7 +77,7 @@ fun PersonasLibrary(kindPicker: @Composable () -> Unit, modifier: Modifier = Mod
   val focus = DeleteFocus(deleted, viewModel::focused)
   val shown = RowsShown(navigator.shownPersona(), navigator.personaPageInDetail()).onlyOnWorkbench(onWorkbench)
   PersonasContent(listing, actions, shown, kindPicker, viewModel.moves, modifier, focus)
-  RowDeleteQuestions(listing.rowsAtWork(shown.pageInDetail), StoredPersonas, actions.onRow)
+  RowDeleteQuestions(listing.rowsAtWork(StoredPersonas, shown.pageInDetail), StoredPersonas, actions.onRow)
 }
 
 private val StoredPersonas = StoredRows(
@@ -92,14 +85,9 @@ private val StoredPersonas = StoredRows(
   PersonaDeletion,
 ) { persona, work, onConfirm, onDismiss -> PersonaDeleteQuestion(work, persona.fields.name, onConfirm, onDismiss) }
 
-private fun PersonasListing.rowsAtWork(pageInDetail: Uuid?): List<RowAtWork<Persona>> = when (this) {
-  is PersonasListing.Loaded -> StoredPersonas.atWork(personas, work, pageInDetail)
-  PersonasListing.Loading, PersonasListing.CouldNotLoad -> emptyList()
-}
-
 @Composable
 internal fun PersonasContent(
-  listing: PersonasListing,
+  listing: Listing<Persona>,
   actions: PersonasActions,
   shown: RowsShown,
   kindPicker: @Composable () -> Unit,
@@ -112,7 +100,7 @@ internal fun PersonasContent(
     heading = stringResource(Res.string.personas_nothing_picked),
     text = stringResource(Res.string.personas_nothing_picked_text),
   )
-  val personas = (listing as? PersonasListing.Loaded)?.personas.orEmpty()
+  val personas = listing.loaded.orEmpty()
   val list = rememberReorderableList(moves, Uuid::toString)
   val reorder = list.control(stringResource(Res.string.library_kind_personas), personas.size)
   val content = TopLevelContent.Items(
@@ -128,7 +116,7 @@ internal fun PersonasContent(
 
 @Composable
 private fun PersonaRows(
-  listing: PersonasListing,
+  listing: Listing<Persona>,
   actions: PersonasActions,
   shown: RowsShown,
   header: @Composable () -> Unit,
@@ -138,8 +126,8 @@ private fun PersonaRows(
   val inPane = GlorianaTheme.widthClass.navigation == Navigation.Workbench
   val density = if (inPane) ListDensity.Pane else ListDensity.Screen
   val spacing = GlorianaTheme.spacing
-  val focusModifier = rememberFocusAfterDelete(listing, focus, list)
-  val personas = (listing as? PersonasListing.Loaded)?.personas.orEmpty()
+  val focusModifier = rememberFocusAfterDelete(listing, StoredPersonas.identity, focus, list)
+  val personas = listing.loaded.orEmpty()
   ReorderableColumn(
     list,
     personas,
@@ -149,16 +137,16 @@ private fun PersonaRows(
   ) {
     item(key = "header", contentType = "header") { header() }
     when (listing) {
-      PersonasListing.Loading -> item(key = "loading") { Skeleton { RowSkeletons() } }
-      PersonasListing.CouldNotLoad -> item(key = "error") {
+      Listing.Loading -> item(key = "loading") { Skeleton { RowSkeletons() } }
+      Listing.CouldNotLoad -> item(key = "error") {
         RetryNote(
           stringResource(Res.string.personas_error),
           Res.string.personas_error_detail,
           onRetry = actions.onRetry,
         )
       }
-      is PersonasListing.Loaded -> {
-        rowWorkNotes(listing.rowsAtWork(shown.pageInDetail), StoredPersonas, actions.onRow)
+      is Listing.Loaded -> {
+        rowWorkNotes(listing.rowsAtWork(StoredPersonas, shown.pageInDetail), StoredPersonas, actions.onRow)
         reorderableRows { persona, row ->
           PersonaRow(
             persona,
@@ -187,17 +175,6 @@ private fun PersonaRows(
   }
 }
 
-@Composable
-private fun rememberFocusAfterDelete(
-  listing: PersonasListing,
-  focus: DeleteFocus,
-  list: ReorderableList,
-): (String) -> Modifier {
-  val personas = (listing as? PersonasListing.Loaded)?.personas
-  val deleted = focus.deleted?.takeIf { gone -> personas != null && personas.none { it.id == gone.id } }
-  val target = deleted?.let { gone -> personas?.getOrNull(gone.index)?.id?.toString() ?: ADD_ROW_KEY }
-  return rememberRowFocus(list, target) { deleted?.let(focus.onFocus) }
-}
 
 @Composable
 private fun PersonaRow(

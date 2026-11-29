@@ -12,6 +12,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.marzahn.gloriana.ui.components.DefaultDeletion
 import dev.marzahn.gloriana.ui.components.DefaultMark
 import dev.marzahn.gloriana.ui.components.DetailHeader
 import dev.marzahn.gloriana.ui.components.DetailPage
@@ -19,27 +20,26 @@ import dev.marzahn.gloriana.ui.components.DetailSkeleton
 import dev.marzahn.gloriana.ui.components.GlorianaButton
 import dev.marzahn.gloriana.ui.components.GlorianaMoreMenu
 import dev.marzahn.gloriana.ui.components.MenuItem
+import dev.marzahn.gloriana.ui.components.NotSavedCopy
 import dev.marzahn.gloriana.ui.components.NotSavedNote
-import dev.marzahn.gloriana.ui.components.DefaultDeletion
-import dev.marzahn.gloriana.ui.components.RefusedAsDefaultCopy
 import dev.marzahn.gloriana.ui.components.NoteCard
 import dev.marzahn.gloriana.ui.components.NoteLine
 import dev.marzahn.gloriana.ui.components.PageBack
 import dev.marzahn.gloriana.ui.components.PageName
+import dev.marzahn.gloriana.ui.components.RefusedAsDefaultCopy
 import dev.marzahn.gloriana.ui.components.RetryNote
 import dev.marzahn.gloriana.ui.components.RunningLine
 import dev.marzahn.gloriana.ui.components.SaveButton
-import dev.marzahn.gloriana.ui.components.NotSavedCopy
 import dev.marzahn.gloriana.ui.components.SkeletonHeader
 import dev.marzahn.gloriana.ui.components.boldThenPlain
 import dev.marzahn.gloriana.ui.files.ExportState
-import dev.marzahn.gloriana.ui.lists.ItemWorkNotes
-import dev.marzahn.gloriana.ui.lists.deleteMenuItem
-import dev.marzahn.gloriana.ui.lists.makeDefaultMenuItem
 import dev.marzahn.gloriana.ui.files.SavedFileType
 import dev.marzahn.gloriana.ui.files.exportNote
 import dev.marzahn.gloriana.ui.files.proposedFileName
 import dev.marzahn.gloriana.ui.files.rememberFileSaver
+import dev.marzahn.gloriana.ui.lists.ItemWorkNotes
+import dev.marzahn.gloriana.ui.lists.deleteMenuItem
+import dev.marzahn.gloriana.ui.lists.makeDefaultMenuItem
 import dev.marzahn.gloriana.ui.navigation.Destination
 import dev.marzahn.gloriana.ui.navigation.GuardUnsavedChanges
 import dev.marzahn.gloriana.ui.navigation.LocalShellNavigator
@@ -81,7 +81,7 @@ internal fun rememberPresetPage(part: PresetPart): PresetViewModel {
     val leavingMessage = name?.let { stringResource(Res.string.changes_not_saved, it) }
     GuardUnsavedChanges(part) {
       val id = part.presetId
-      if (leavingMessage != null && (viewModel.state.value as? PresetPageState.Shown)?.hasChanges == true) {
+      if (leavingMessage != null && (viewModel.state.value as? PresetPageState.Shown)?.losesEditsOnLeave == true) {
         UnsavedPage(leavingTitle, leavingMessage, quittingName = name, discard = { sessions.discard(id) })
       } else {
         null
@@ -89,10 +89,7 @@ internal fun rememberPresetPage(part: PresetPart): PresetViewModel {
     }
     DisposableEffect(part) {
       onDispose {
-        if (part !in navigator.stack(Destination.Library)) {
-          sessions.importNotes(part.presetId, null)
-          sessions.storedWork.closed(part.presetId)
-        }
+        if (part !in navigator.stack(Destination.Library)) sessions.closed(part.presetId)
       }
     }
   }

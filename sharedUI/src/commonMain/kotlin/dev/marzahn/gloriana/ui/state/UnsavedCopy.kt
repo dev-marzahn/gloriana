@@ -25,6 +25,8 @@ class UnsavedCopy<T : Any> private constructor(
 
   val hasChanges: Boolean get() = !sameValue.same(draft, baseline)
 
+  val losesEditsOnLeave: Boolean get() = !sameValue.same(draft, beingSaved ?: baseline)
+
   val isSaving: Boolean get() = running != null
 
   val canSave: Boolean get() = hasChanges && !isSaving

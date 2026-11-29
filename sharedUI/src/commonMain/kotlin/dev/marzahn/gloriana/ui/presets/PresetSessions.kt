@@ -68,7 +68,7 @@ class PresetSessions {
   fun saves(id: Uuid): UnsavedSaves<PresetSession, PresetContent> =
     UnsavedSaves(sessions.cell(id), PresetSession::unsaved) { session, unsaved -> session.copy(unsaved = unsaved) }
 
-  fun storedNow(id: Uuid, stored: PresetContent) = sessions.update(id) { session ->
+  fun storedNow(id: Uuid, stored: PresetContent) = sessions.whileHeld(id) { session ->
     session.copy(unsaved = session.unsaved?.storedNow(stored))
   }
 
@@ -80,5 +80,12 @@ class PresetSessions {
 
   fun importNotes(id: Uuid, notes: ImportNotes?) = sessions.update(id) {
     it.copy(importNotes = notes?.takeUnless(ImportNotes::isEmpty))
+  }
+
+  fun closed(id: Uuid) {
+    sessions.whileHeld(id) { session ->
+      session.copy(unsaved = session.unsaved?.takeIf { it.isSaving }, notSaved = null, importNotes = null)
+    }
+    storedWork.closed(id)
   }
 }

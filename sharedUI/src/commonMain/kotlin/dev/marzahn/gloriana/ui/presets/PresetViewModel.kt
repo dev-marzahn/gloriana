@@ -81,15 +81,15 @@ sealed interface PresetIntent {
 
   data object Save : OnPage
 
-  data object MakeDefault : OnPage
+  sealed interface OnStored : OnPage
 
-  sealed interface DeleteIntent : OnPage
+  data object MakeDefault : OnStored
 
-  data object AskToDelete : DeleteIntent
+  data object AskToDelete : OnStored
 
-  data object CancelDelete : DeleteIntent
+  data object CancelDelete : OnStored
 
-  data object ConfirmDelete : DeleteIntent
+  data object ConfirmDelete : OnStored
 
   sealed interface Dismissal : PresetIntent
 
@@ -126,6 +126,8 @@ sealed interface PresetPageState {
     val content: PresetContent get() = unsaved.draft
 
     val hasChanges: Boolean get() = unsaved.hasChanges
+
+    val losesEditsOnLeave: Boolean get() = unsaved.losesEditsOnLeave
 
     val name: String get() = stored.name
 
@@ -179,14 +181,14 @@ class PresetViewModel(
       is PresetIntent.Edit -> sessions.edit(id, latest, intent)
       is PresetIntent.AddGroup -> sessions.edit(id, latest, GroupAdded(repository.newGroup(intent.name), intent.above))
       PresetIntent.Save -> commands.save(page.stored)
-      PresetIntent.MakeDefault -> if (!page.isDefault) commands.onStored.makeDefault(id, page.stored.name)
-      is PresetIntent.DeleteIntent -> deleting(page, intent)
+      is PresetIntent.OnStored -> onStored(page, intent)
       is PresetIntent.Export -> if (!page.hasChanges) exports.start(id, intent.target)
     }
   }
 
-  private fun deleting(page: PresetPageState.Shown, intent: PresetIntent.DeleteIntent) {
+  private fun onStored(page: PresetPageState.Shown, intent: PresetIntent.OnStored) {
     when (intent) {
+      PresetIntent.MakeDefault -> if (!page.isDefault) commands.onStored.makeDefault(page.stored.id, page.stored.name)
       PresetIntent.AskToDelete -> if (!page.isDefault) commands.onStored.askToDelete(page.stored.id)
       PresetIntent.CancelDelete -> commands.onStored.cancelDelete(page.stored.id)
       PresetIntent.ConfirmDelete -> commands.onStored.confirmDelete(page.stored.id, page.stored.name)

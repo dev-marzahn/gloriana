@@ -31,7 +31,8 @@ internal class ShippedDefault(
 ) {
   fun observeUnsetUntilShipped(): Flow<Uuid?> = default.observe()
 
-  suspend fun name(): String? = default.name()
+  suspend fun chatsOnDelete(id: Uuid): ChatsOnDelete =
+    default.chatsOnDelete(id) { chats.count(chatSetting, id) }
 
   suspend fun make(id: Uuid): MakeDefaultResult = default.make(id)
 

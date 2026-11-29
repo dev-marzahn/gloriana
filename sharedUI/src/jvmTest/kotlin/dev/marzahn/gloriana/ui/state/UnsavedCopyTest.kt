@@ -50,6 +50,15 @@ class UnsavedCopyTest {
   }
 
   @Test
+  fun leavingWhileTheOnlyEditsAreBeingSavedLosesNothingButAnEditAfterwardsWould() {
+    val saving = UnsavedCopy.of(stored).edited(SetName("Home")).savingStarted()
+
+    assertTrue(saving.hasChanges)
+    assertFalse(saving.losesEditsOnLeave)
+    assertTrue(saving.edited(SetModel("model-2")).losesEditsOnLeave)
+  }
+
+  @Test
   fun aStoredRowTheSameValueKeepsTheSavedBaseline() {
     val written = stored.copy(model = "model-2")
     val saved = UnsavedCopy.of(stored, sameTrimmed).edited(SetModel("model-2")).savingStarted().saved(written)

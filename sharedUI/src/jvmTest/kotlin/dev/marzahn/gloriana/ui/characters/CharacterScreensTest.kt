@@ -305,7 +305,7 @@ class CharacterScreensTest {
   fun `a Character with chats asks to keep or delete them, keeping them first`() = runComposeUiTest {
     var picked = ChatsOfDeletedCharacter.Keep
     show(phone) {
-      val state = DeleteState(DeleteProgress.Confirming, DeleteImpact.MovesChats(3, movingTo = null), picked)
+      val state = DeleteState(DeleteProgress.Confirming, DeleteImpact.LeavesChats(3), picked)
       DeleteSheet(character(), state, DeleteActions({ picked = it }, {}, {}))
     }
     onNodeWithText(getPluralString(Res.plurals.delete_character_chats, 3, character().fields.name, 3)).assertExists()

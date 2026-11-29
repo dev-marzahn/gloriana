@@ -1,5 +1,6 @@
 package dev.marzahn.gloriana.logic.connection.storage
 
+import dev.marzahn.gloriana.logic.settings.ChatsOnDelete
 import dev.marzahn.gloriana.logic.settings.LibraryDefault
 import dev.marzahn.gloriana.logic.settings.LibrarySettings
 import dev.marzahn.gloriana.logic.settings.MakeDefaultResult
@@ -16,7 +17,7 @@ internal class DefaultConnection(database: GlorianaDatabase, settings: LibrarySe
 
   suspend fun claimIfUnset(id: Uuid) = default.setIfUnset { id }
 
-  suspend fun nameOtherThan(id: Uuid): String? = default.nameOtherThan(id)
+  suspend fun chatsOnDelete(id: Uuid, count: suspend () -> Int): ChatsOnDelete = default.chatsOnDelete(id, count)
 
   suspend fun leaving(id: Uuid): Uuid? = default.leaving(id)
 }

@@ -197,10 +197,9 @@ internal fun PresetDeleteQuestion(work: ItemWork, name: String, onConfirm: () ->
       listOfNotNull(
         stringResource(Res.string.delete_text, name),
         when (impact) {
-          is DeleteImpact.MovesChats -> impact.movingTo?.let { default ->
-            pluralStringResource(Res.plurals.delete_preset_chats, impact.chats, impact.chats, default)
-          }
-          DeleteImpact.NoChats, DeleteImpact.Unknown -> null
+          is DeleteImpact.MovesChats ->
+            pluralStringResource(Res.plurals.delete_preset_chats, impact.chats, impact.chats, impact.to)
+          is DeleteImpact.LeavesChats, DeleteImpact.NoChats, DeleteImpact.Unknown -> null
         },
       )
     },

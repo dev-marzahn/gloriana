@@ -16,6 +16,7 @@ import dev.marzahn.gloriana.logic.keys.header
 import dev.marzahn.gloriana.logic.keys.opened
 import dev.marzahn.gloriana.logic.keys.passphrase
 import dev.marzahn.gloriana.logic.keys.sealed
+import dev.marzahn.gloriana.logic.settings.ChatsOnDelete
 import dev.marzahn.gloriana.logic.settings.MakeDefaultResult
 import dev.marzahn.gloriana.logic.storage.RowKey
 import dev.marzahn.gloriana.logic.storage.TombstoneEntity
@@ -151,7 +152,7 @@ class ConnectionRepositoryTest {
     assertFalse(library.dataKeyFileHolds(stored.id))
     assertEquals(OpenResult.Missing, library.vault.open(apiKey(stored.id), checkNotNull(stored.key)))
     assertEquals(ConnectionDeleteResult.Gone, library.repository.delete(stored.id))
-    assertEquals(0, library.repository.chatsOnDelete(stored.id).chats)
+    assertEquals(ChatsOnDelete.None, library.repository.chatsOnDelete(stored.id))
   }
 
   @Test

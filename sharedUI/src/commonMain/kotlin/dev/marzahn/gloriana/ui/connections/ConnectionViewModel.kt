@@ -2,6 +2,7 @@ package dev.marzahn.gloriana.ui.connections
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import dev.marzahn.gloriana.logic.app.ApplicationScope
 import dev.marzahn.gloriana.logic.chat.ChatRepository
 import dev.marzahn.gloriana.logic.connection.Connection
 import dev.marzahn.gloriana.logic.connection.ConnectionLookup
@@ -109,8 +110,10 @@ class ConnectionViewModel(
   commands: ConnectionCommands,
   private val sessions: ConnectionSessions,
   chats: ChatRepository,
+  private val outlivingPage: ApplicationScope,
 ) : ViewModel() {
   private val route = MutableStateFlow<ConnectionRoute?>(null)
+  private val pageKey = PageKey()
   private val unsavedConnection = MutableStateFlow(ConnectionSession())
   private val reads = StoredReads.rows<ShownConnection>()
   private val eventChannel = Channel<PageEvent>(Channel.BUFFERED)
@@ -156,7 +159,7 @@ class ConnectionViewModel(
     }.alongside(following).stateIn(viewModelScope, WhileCollected, ConnectionPageState.Loading)
 
   private val work = PageWork(
-    PageContext(routedCell, viewModelScope, eventChannel, state),
+    PageContext(routedCell, viewModelScope, outlivingPage, eventChannel, state),
     repository,
     probe,
     vault,
@@ -168,10 +171,9 @@ class ConnectionViewModel(
   fun show(route: ConnectionRoute) {
     val shown = this.route.value
     if (shown == route) return
-    if (shown is ConnectionRoute.Saved) sessions.pageClosed(shown.id)
-    when (route) {
-      is ConnectionRoute.Saved -> sessions.cell(route.id).update { it.copy(page = PageSession()) }
-      is ConnectionRoute.New -> unsavedConnection.value = ConnectionSession(
+    if (shown is ConnectionRoute.Saved) sessions.pageClosed(shown.id, pageKey)
+    if (route is ConnectionRoute.New) {
+      unsavedConnection.value = ConnectionSession(
         PageSession(
           stored = StoredValue.Found(ShownConnection(null, isDefault = false)),
           unsaved = unsavedForm(route.start.form()),
@@ -182,11 +184,11 @@ class ConnectionViewModel(
   }
 
   override fun onCleared() {
-    (route.value as? ConnectionRoute.Saved)?.let { sessions.pageClosed(it.id) }
+    (route.value as? ConnectionRoute.Saved)?.let { sessions.pageClosed(it.id, pageKey) }
   }
 
   private fun cellOf(route: ConnectionRoute?): StateCell<ConnectionSession> = when (route) {
-    is ConnectionRoute.Saved -> sessions.cell(route.id)
+    is ConnectionRoute.Saved -> sessions.page(route.id, pageKey)
     is ConnectionRoute.New, null -> unsavedConnection.asCell()
   }
 
@@ -204,7 +206,9 @@ class ConnectionViewModel(
     }
   }.onEach { side ->
     if (this.route.value == route) {
-      sessions.cell(route.id).update { it.copy(page = it.page.withStored(side, route.editsDuringItsFirstSave)) }
+      sessions.page(route.id, pageKey).update {
+        it.copy(page = it.page.withStored(side, route.editsDuringItsFirstSave))
+      }
     }
   }
 }

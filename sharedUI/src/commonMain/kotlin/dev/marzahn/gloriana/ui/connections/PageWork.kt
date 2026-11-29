@@ -51,6 +51,7 @@ internal data class PageSession(
 internal class PageContext(
   val whole: StateCell<ConnectionSession>,
   val scope: CoroutineScope,
+  val outlivingPage: CoroutineScope,
   val events: Channel<PageEvent>,
   private val state: StateFlow<ConnectionPageState>,
 ) {
@@ -206,7 +207,7 @@ internal class PageWork(
       ready = { current, unsaved -> current.isIdle && unsaved.draft === form },
       started = { it.copy(page = it.page.copy(note = null, test = null)) },
     )
-    if (started != null) context.scope.launch { finishSave(route, SaveInFlight(form, draft)) }
+    if (started != null) context.outlivingPage.launch { finishSave(route, SaveInFlight(form, draft)) }
   }
 
   private suspend fun finishSave(route: ConnectionRoute, start: SaveInFlight) {

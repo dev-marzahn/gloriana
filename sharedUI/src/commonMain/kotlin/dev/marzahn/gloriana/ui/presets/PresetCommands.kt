@@ -4,36 +4,17 @@ import dev.marzahn.gloriana.logic.app.ApplicationScope
 import dev.marzahn.gloriana.logic.presets.Preset
 import dev.marzahn.gloriana.logic.presets.PresetRepository
 import dev.marzahn.gloriana.logic.presets.PresetSaveResult
-import dev.marzahn.gloriana.ui.components.NotDeleted
-import dev.marzahn.gloriana.ui.components.notDeleted
 import dev.marzahn.gloriana.ui.lists.DefaultAndDelete
-import dev.marzahn.gloriana.ui.lists.DefaultedLibrary
 import dev.marzahn.gloriana.ui.lists.LastDeleted
-import dev.marzahn.gloriana.ui.lists.DeleteImpact
-import dev.marzahn.gloriana.ui.lists.readDeleteImpact
+import dev.marzahn.gloriana.ui.lists.ShippedDefaultLibrary
 import dev.marzahn.gloriana.ui.messages.AppMessage
 import dev.marzahn.gloriana.ui.messages.AppMessages
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.snack_made_default_preset
 import dev.marzahn.gloriana.ui.resources.snack_saved
 import dev.marzahn.gloriana.ui.state.SaveFailure
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.getString
-import kotlin.uuid.Uuid
-
-private class PresetLibrary(private val repository: PresetRepository) : DefaultedLibrary {
-  override suspend fun idsInListOrder() = repository.presets().first().map { it.id }
-
-  override suspend fun deleteImpact(id: Uuid) =
-    readDeleteImpact({ repository.chatsUsing(id) }) { chats ->
-      repository.defaultName()?.let { DeleteImpact.MovesChats(chats, movingTo = it) } ?: DeleteImpact.Unknown
-    }
-
-  override suspend fun makeDefault(id: Uuid) = repository.makeDefault(id)
-
-  override suspend fun delete(id: Uuid): NotDeleted? = repository.delete(id).notDeleted()
-}
 
 class PresetCommands(
   private val repository: PresetRepository,
@@ -44,7 +25,7 @@ class PresetCommands(
   val deletions = LastDeleted()
 
   val onStored = DefaultAndDelete(
-    PresetLibrary(repository),
+    ShippedDefaultLibrary(repository),
     sessions.storedWork,
     deletions,
     scope,

@@ -42,7 +42,7 @@ class PresetLibrary(
   )
   private val reader = PresetJsonReader(UuidV7IdFactory)
   internal val default = DefaultPreset(database, settings, database.presetDao(), writes, chats)
-  val repository = PresetRepository(database.presetDao(), writes, UuidV7IdFactory, chats, default)
+  val repository = PresetRepository(database.presetDao(), writes, UuidV7IdFactory, default)
   val lookup = PresetLookup(database.presetDao(), default)
   val import = PresetImport(writes, reader)
   val global = GlobalModelSettings(settings)

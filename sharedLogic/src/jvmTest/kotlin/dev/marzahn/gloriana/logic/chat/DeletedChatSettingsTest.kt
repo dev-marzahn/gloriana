@@ -8,6 +8,7 @@ import dev.marzahn.gloriana.logic.personas.storage.DefaultPersonaSetting
 import dev.marzahn.gloriana.logic.personas.wren
 import dev.marzahn.gloriana.logic.presets.PresetWritePoint
 import dev.marzahn.gloriana.logic.presets.storage.DefaultPresetSetting
+import dev.marzahn.gloriana.logic.settings.ChatsOnDelete
 import dev.marzahn.gloriana.logic.settings.DefaultedDeleteResult
 import dev.marzahn.gloriana.logic.settings.MakeDefaultResult
 import kotlinx.coroutines.test.runTest
@@ -30,10 +31,31 @@ class DeletedChatSettingsTest {
       val newChat = library.newChat(library.character())
       repeat(2) { library.started(newChat) }
 
-      assertEquals(2, library.personas.repository.chatsUsing(newChat.personaId))
-      assertEquals(2, library.presets.repository.chatsUsing(newChat.presetId))
-      assertEquals(2, library.connections.repository.chatsOnDelete(connection.id).chats)
-      assertEquals(0, library.personas.repository.chatsUsing(Uuid.random()))
+      val persona = library.personas.created(wren())
+      library.personas.repository.makeDefault(persona.id)
+      val preset = library.presets.stored(library.presets.imported("odd-order.json").id)
+      library.presets.repository.makeDefault(preset.id)
+
+      assertEquals(
+        ChatsOnDelete.MoveTo(2, persona.fields.name),
+        library.personas.repository.chatsOnDelete(newChat.personaId),
+      )
+      assertEquals(ChatsOnDelete.MoveTo(2, preset.name), library.presets.repository.chatsOnDelete(newChat.presetId))
+      assertEquals(ChatsOnDelete.NoOtherDefault(2), library.connections.repository.chatsOnDelete(connection.id))
+      assertEquals(ChatsOnDelete.None, library.personas.repository.chatsOnDelete(Uuid.random()))
+    }
+  }
+
+  @Test
+  fun chatsWithNoOtherStoredDefaultHaveNowhereToMove() = runTest {
+    ChatLibrary(directory).use { library ->
+      val newChat = library.newChat(library.character())
+      library.started(newChat)
+      val personas = library.personas.repository
+
+      assertEquals(ChatsOnDelete.NoOtherDefault(1), personas.chatsOnDelete(newChat.personaId))
+      library.personas.settings.write(DefaultPersonaSetting, Uuid.random())
+      assertEquals(ChatsOnDelete.NoOtherDefault(1), personas.chatsOnDelete(newChat.personaId))
     }
   }
 

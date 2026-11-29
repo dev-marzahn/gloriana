@@ -4,13 +4,9 @@ import dev.marzahn.gloriana.logic.app.ApplicationScope
 import dev.marzahn.gloriana.logic.personas.PersonaFields
 import dev.marzahn.gloriana.logic.personas.PersonaRepository
 import dev.marzahn.gloriana.logic.personas.PersonaSaveResult
-import dev.marzahn.gloriana.ui.components.NotDeleted
-import dev.marzahn.gloriana.ui.components.notDeleted
 import dev.marzahn.gloriana.ui.lists.DefaultAndDelete
-import dev.marzahn.gloriana.ui.lists.DefaultedLibrary
 import dev.marzahn.gloriana.ui.lists.LastDeleted
-import dev.marzahn.gloriana.ui.lists.DeleteImpact
-import dev.marzahn.gloriana.ui.lists.readDeleteImpact
+import dev.marzahn.gloriana.ui.lists.ShippedDefaultLibrary
 import dev.marzahn.gloriana.ui.messages.AppMessage
 import dev.marzahn.gloriana.ui.messages.AppMessages
 import dev.marzahn.gloriana.ui.resources.Res
@@ -19,25 +15,10 @@ import dev.marzahn.gloriana.ui.resources.snack_saved
 import dev.marzahn.gloriana.ui.state.SaveFailure
 import dev.marzahn.gloriana.ui.state.SaveStart
 import dev.marzahn.gloriana.ui.state.UnsavedSaves
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.getString
-import kotlin.uuid.Uuid
 
 enum class PersonaSaveRefusal { NoName }
-
-private class PersonaLibrary(private val repository: PersonaRepository) : DefaultedLibrary {
-  override suspend fun idsInListOrder() = repository.personas().first().map { it.id }
-
-  override suspend fun deleteImpact(id: Uuid) =
-    readDeleteImpact({ repository.chatsUsing(id) }) { chats ->
-      repository.defaultName()?.let { DeleteImpact.MovesChats(chats, movingTo = it) } ?: DeleteImpact.Unknown
-    }
-
-  override suspend fun makeDefault(id: Uuid) = repository.makeDefault(id)
-
-  override suspend fun delete(id: Uuid): NotDeleted? = repository.delete(id).notDeleted()
-}
 
 class PersonaCommands(
   private val repository: PersonaRepository,
@@ -48,7 +29,7 @@ class PersonaCommands(
   val deletions = LastDeleted()
 
   val onStored = DefaultAndDelete(
-    PersonaLibrary(repository),
+    ShippedDefaultLibrary(repository),
     sessions.storedWork,
     deletions,
     scope,
@@ -80,9 +61,9 @@ class PersonaCommands(
     fields: PersonaFields,
   ) {
     scope.launch {
-      when (val result = write(route, fields)) {
+      when (write(route, fields)) {
         is PersonaSaveResult.Saved -> {
-          saves.saved(fields) { it.copy(editing = null, savedAs = result.id.takeIf { route is PersonaRoute.New }) }
+          saves.saved(fields) { it.copy(unsaved = null, saved = route is PersonaRoute.New) }
           messages.show(AppMessage(getString(Res.string.snack_saved, fields.name.trim())))
         }
         PersonaSaveResult.StorageFull -> saves.notSaved { it.copy(notSaved = SaveFailure.Storage) }

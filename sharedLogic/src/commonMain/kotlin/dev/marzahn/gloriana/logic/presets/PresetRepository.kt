@@ -11,13 +11,14 @@ import dev.marzahn.gloriana.logic.presets.storage.DecodedPreset
 import dev.marzahn.gloriana.logic.presets.storage.DefaultPreset
 import dev.marzahn.gloriana.logic.presets.storage.PresetDao
 import dev.marzahn.gloriana.logic.presets.storage.PresetWrites
+import dev.marzahn.gloriana.logic.settings.ChatsOnDelete
 import dev.marzahn.gloriana.logic.settings.DefaultedDeleteResult
+import dev.marzahn.gloriana.logic.settings.LibraryWithShippedDefault
 import dev.marzahn.gloriana.logic.settings.MakeDefaultResult
-import dev.marzahn.gloriana.logic.storage.ChatSetting
-import dev.marzahn.gloriana.logic.storage.ChatsUsing
 import dev.marzahn.gloriana.logic.storage.IdFactory
 import dev.marzahn.gloriana.logic.storage.Reordering
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlin.uuid.Uuid
 
@@ -25,9 +26,8 @@ class PresetRepository internal constructor(
   private val dao: PresetDao,
   private val writes: PresetWrites,
   private val ids: IdFactory,
-  private val chats: ChatsUsing,
   preset: DefaultPreset,
-) {
+) : LibraryWithShippedDefault {
   private val default = preset.shipped
 
   fun presets(): Flow<List<PresetSummary>> =
@@ -37,7 +37,9 @@ class PresetRepository internal constructor(
 
   fun newGroup(name: String): PresetGroup = PresetGroup(ids.newId(), name)
 
-  suspend fun chatsUsing(id: Uuid): Int = chats.count(ChatSetting.Preset, id)
+  override suspend fun idsInListOrder(): List<Uuid> = presets().first().map { it.id }
+
+  override suspend fun chatsOnDelete(id: Uuid): ChatsOnDelete = default.chatsOnDelete(id)
 
   suspend fun save(preset: Preset): PresetSaveResult =
     failingAs({ if (it.isStorageFull()) PresetSaveResult.StorageFull else PresetSaveResult.Failed }) {
@@ -46,11 +48,10 @@ class PresetRepository internal constructor(
 
   val order: Reordering get() = writes.order
 
-  suspend fun defaultName(): String? = default.name()
+  override suspend fun makeDefault(id: Uuid): MakeDefaultResult =
+    failingAs(MakeDefaultResult.Failed) { default.make(id) }
 
-  suspend fun makeDefault(id: Uuid): MakeDefaultResult = failingAs(MakeDefaultResult.Failed) { default.make(id) }
-
-  suspend fun delete(id: Uuid): DefaultedDeleteResult = failingAs(DefaultedDeleteResult.Failed) {
+  override suspend fun delete(id: Uuid): DefaultedDeleteResult = failingAs(DefaultedDeleteResult.Failed) {
     default.deleteUnlessDefault(id)
   }
 

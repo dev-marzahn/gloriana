@@ -49,7 +49,7 @@ class KeyedItemWork<K, S : HoldsItemWork<S>>(
     change(session.work, session.canActOnStored)?.let { (work, result) -> session.withWork(work) to result }
   }
 
-  override fun deleted(id: Uuid) = sessions.forget(keys.keyOf(id))
+  override fun deleted(id: Uuid) = sessions.whileHeld(keys.keyOf(id)) { it.withWork(ItemWork()) }
 
   override fun closed(id: Uuid) = workClosed(keys.keyOf(id))
 

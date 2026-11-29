@@ -21,11 +21,6 @@ import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.input.key.Key
-import androidx.compose.ui.input.key.KeyEventType
-import androidx.compose.ui.input.key.key
-import androidx.compose.ui.input.key.onKeyEvent
-import androidx.compose.ui.input.key.type
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.navigation3.runtime.NavEntry
@@ -62,11 +57,6 @@ sealed interface TopLevelContent {
 
 private val TopLevelContent.reordering: Boolean get() = reorder?.active == true
 
-private fun Modifier.endsReorderOnEscape(reorder: ReorderControl?): Modifier =
-  onKeyEvent { event ->
-    event.type == KeyEventType.KeyDown && event.key == Key.Escape && reorder?.endsOnEscape() == true
-  }
-
 @Composable
 fun TopLevelScreen(
   destination: Destination,
@@ -75,18 +65,17 @@ fun TopLevelScreen(
   kindPicker: (@Composable () -> Unit)? = null,
 ) {
   val panes = LocalWorkbenchPanes.current
-  val screen = modifier.endsReorderOnEscape(content.reorder)
   if (panes != null) {
-    Workbench(destination, content, panes, screen, kindPicker)
+    Workbench(destination, content, panes, modifier, kindPicker)
   } else {
     when (content) {
-      is TopLevelContent.Empty -> Column(screen.fillMaxSize()) {
+      is TopLevelContent.Empty -> Column(modifier.fillMaxSize()) {
         val gutter = GlorianaTheme.gutter
         TitleRow(destination, content, gutter)
         kindPicker?.let { KindPickerRow(it, gutter) }
         EmptyState(content.idle, Modifier.weight(1f).fillMaxWidth().padding(gutter))
       }
-      is TopLevelContent.Items -> Box(screen.fillMaxSize()) {
+      is TopLevelContent.Items -> Box(modifier.fillMaxSize()) {
         val inset = GlorianaTheme.gutter - content.listInset
         content.list {
           Column {
