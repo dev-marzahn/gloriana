@@ -200,7 +200,7 @@ private fun ThisChatGroup(page: ChatPage, actions: PanelActions) {
       PanelRow(
         kind.icon,
         stringResource(kind.title),
-        value = page.picked(kind)?.name ?: stringResource(Res.string.chat_settings_not_set),
+        value = page.choices.picked(kind, page.chat.picks)?.name ?: stringResource(Res.string.chat_settings_not_set),
         onClick = { actions.onOpenPicker(kind) },
       )
     }

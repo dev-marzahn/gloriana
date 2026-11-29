@@ -167,7 +167,7 @@ class StartChatViewModelTest {
       val defaultPersona = sheet.ready().picks.ids.personaId
 
       sheet.pick(PickerKind.Persona, wren)
-      sheet.ready { state -> state.picked(PickerKind.Persona)?.name == "Wren" }
+      sheet.ready { state -> state.lists.picked(PickerKind.Persona, state.picks.ids)?.name == "Wren" }
       personas.delete(wren)
       sheet.ready { state -> state.lists.of(PickerKind.Persona).none { it.id == wren } }
       sheet.start()

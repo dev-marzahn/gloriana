@@ -23,6 +23,8 @@ class ChoiceLists(
     PickerKind.Preset -> presets
     PickerKind.Connection -> connections
   }
+
+  fun picked(kind: PickerKind, picks: Picks): PickerItem? = of(kind).firstOrNull { it.id == picks[kind] }
 }
 
 interface PersonaPickerItems {

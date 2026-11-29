@@ -63,8 +63,6 @@ sealed interface StartChatState {
     val knownNames: Map<Uuid, String>,
   ) : StartChatState {
     val canStart: Boolean get() = !starting && picks.ids.personaId != null && picks.ids.presetId != null
-
-    fun picked(kind: PickerKind): PickerItem? = lists.of(kind).firstOrNull { it.id == picks.ids[kind] }
   }
 }
 
