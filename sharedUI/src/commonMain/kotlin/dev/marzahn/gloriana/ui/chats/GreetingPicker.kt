@@ -63,7 +63,7 @@ fun GreetingPickerDialog(
   picked: Greeting,
   onPick: (Greeting) -> Unit,
   onDismiss: () -> Unit,
-  safeArea: WindowInsets = ShellInsets.safeDrawingWithoutKeyboard,
+  safeArea: WindowInsets = ShellInsets.safeArea,
 ) {
   var reading by rememberSaveable { mutableStateOf<Int?>(null) }
   PickerDialog(onDismiss, safeArea) { frame ->

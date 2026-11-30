@@ -16,6 +16,7 @@ Compose:
     allowedCompositionLocals:
       - LocalLook
       - LocalPageBack
+      - LocalSafeArea
       - LocalScreenInsets
       - LocalShellNavigator
       - LocalWorkbenchPanes

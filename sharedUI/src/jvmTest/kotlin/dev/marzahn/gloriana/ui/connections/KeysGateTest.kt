@@ -36,6 +36,7 @@ import dev.marzahn.gloriana.ui.resources.unlock
 import dev.marzahn.gloriana.ui.resources.unlock_title
 import dev.marzahn.gloriana.ui.testing.LiveLibrary
 import dev.marzahn.gloriana.ui.testing.NoKeychain
+import dev.marzahn.gloriana.ui.testing.WithoutSystemBars
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import dev.marzahn.gloriana.ui.theme.WidthClass
 import kotlinx.coroutines.runBlocking
@@ -131,7 +132,7 @@ class KeysGateTest {
   @Test
   fun notNowIsDisabledWhileThePassphraseIsChecking() = runComposeUiTest {
     val checking = KeysGate.Unlocking(holding = 1, entry = UnlockEntry(step = UnlockStep.Checking))
-    setContent { GlorianaTheme(WidthClass.of(PHONE_WIDTH)) { UnlockContent(checking, {}) } }
+    setContent { WithoutSystemBars { GlorianaTheme(WidthClass.of(PHONE_WIDTH)) { UnlockContent(checking, {}) } } }
 
     onNode(hasText(runBlocking { getString(Res.string.not_now) })).assertIsNotEnabled()
   }

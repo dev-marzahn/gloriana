@@ -36,7 +36,7 @@ import org.jetbrains.compose.resources.stringResource
 private val TitleRowHeight = 64.dp
 private val TopBarHeight = 48.dp
 private val ListPaneWidth = 330.dp
-private val DetailMaxWidth = 700.dp
+internal val DetailMaxWidth = 700.dp
 
 const val WORKBENCH_DETAIL_PANE_TAG = "workbench-detail-pane"
 
@@ -132,13 +132,14 @@ private fun DetailPane(detail: NavEntry<NavKey>?, idle: EmptyBlock, modifier: Mo
     contentAlignment = Alignment.TopCenter,
     contentKey = { it?.contentKey },
   ) { shown ->
-    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+    val besideEndCutout = Modifier.fillMaxSize().windowInsetsPadding(ShellInsets.workbenchDetailPaneEnd)
+    Box(besideEndCutout, contentAlignment = Alignment.TopCenter) {
       Box(Modifier.widthIn(max = DetailMaxWidth).fillMaxSize()) {
         if (shown != null) {
           shown.Content()
         } else {
-          val idlePadding = Modifier.windowInsetsPadding(ShellInsets.workbenchDetailPane).padding(GlorianaTheme.gutter)
-          EmptyState(idle, Modifier.fillMaxSize().then(idlePadding))
+          val aboveBottomBar = Modifier.fillMaxSize().windowInsetsPadding(ShellInsets.workbenchDetailPaneBottom)
+          EmptyState(idle, aboveBottomBar.padding(GlorianaTheme.gutter))
         }
       }
     }

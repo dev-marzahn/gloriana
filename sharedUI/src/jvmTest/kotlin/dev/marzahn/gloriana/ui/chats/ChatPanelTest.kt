@@ -1,6 +1,7 @@
 package dev.marzahn.gloriana.ui.chats
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.runtime.Composable
@@ -13,6 +14,7 @@ import androidx.compose.runtime.saveable.SaveableStateRegistry
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ComposeUiTest
@@ -33,6 +35,8 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipe
 import androidx.compose.ui.test.v2.runComposeUiTest
+import androidx.compose.ui.test.v2.runSkikoComposeUiTest
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
@@ -43,6 +47,7 @@ import dev.marzahn.gloriana.logic.chat.Chat
 import dev.marzahn.gloriana.ui.GlorianaApp
 import dev.marzahn.gloriana.ui.characters.CharacterPageFrom
 import dev.marzahn.gloriana.ui.characters.CharacterRoute
+import dev.marzahn.gloriana.ui.navigation.DetailMaxWidth
 import dev.marzahn.gloriana.ui.navigation.Destination
 import dev.marzahn.gloriana.ui.navigation.ShellNavigator
 import dev.marzahn.gloriana.ui.navigation.WORKBENCH_DETAIL_PANE_TAG
@@ -397,19 +402,60 @@ class ChatPanelTest {
   private fun ComposeUiTest.shows(label: String): Boolean =
     onAllNodes(hasText(label)).fetchSemanticsNodes().isNotEmpty()
 
-  private fun ComposeUiTest.showApp(library: LiveLibrary, width: Dp, height: Dp = Tall): ShellNavigator {
+  private class TestWindow(width: Dp, val height: Dp = Tall, endCutout: Dp = 0.dp) {
+    var width by mutableStateOf(width)
+    var endCutout by mutableStateOf(endCutout)
+  }
+
+  private fun ComposeUiTest.showApp(library: LiveLibrary, width: Dp, height: Dp = Tall): ShellNavigator =
+    showApp(library, TestWindow(width, height))
+
+  private fun ComposeUiTest.showApp(library: LiveLibrary, window: TestWindow): ShellNavigator {
     lateinit var navigator: ShellNavigator
     setContent {
       library.Show {
         navigator = rememberShellNavigator(Destination.Library)
-        Box(Modifier.size(width, height)) {
-          GlorianaApp(koinEntryProvider(), navigator = navigator, messages = koinInject())
+        Box(Modifier.size(window.width, window.height)) {
+          val safeArea = WindowInsets(right = window.endCutout)
+          GlorianaApp(koinEntryProvider(), navigator = navigator, messages = koinInject(), safeArea = safeArea)
         }
       }
     }
     waitForIdle()
     return navigator
   }
+
+  @Test
+  fun `on the workbench an end cutout keeps the standing panel where a window narrower by the cutout puts it`() =
+    runSkikoComposeUiTest(Size(Expanded.value, Tall.value), Density(1f)) {
+      LiveLibrary.use { library ->
+        val chatId = runBlocking { library.startedChat() }
+        val endCutout = 60.dp
+        val window = TestWindow(Expanded, endCutout = endCutout)
+        val navigator = showApp(library, window)
+        val detailPane = onNodeWithTag(WORKBENCH_DETAIL_PANE_TAG).getUnclippedBoundsInRoot()
+        val detailPaneWidth = detailPane.right - detailPane.left
+        assertTrue(detailPaneWidth > DetailMaxWidth + endCutout, "the detail pane is wide enough to centre its column")
+        runOnIdle {
+          navigator.select(Destination.Chats)
+          navigator.push(ChatRoute(chatId), Destination.Chats)
+        }
+        val settings = text(Res.string.chat_settings)
+        waitForNode(settings)
+        onAllNodes(hasContentDescription(settings) and hasClickAction()).onFirst().performClick()
+        waitUntil(timeoutMillis = WAIT_MILLIS) { panelExists() }
+        waitForIdle()
+        val besideCutout = onAllNodes(openCharacter()).onFirst().getUnclippedBoundsInRoot().right
+
+        window.width = Expanded - endCutout
+        window.endCutout = 0.dp
+        waitForIdle()
+        val narrower = onAllNodes(openCharacter()).onFirst().getUnclippedBoundsInRoot().right
+
+        val onceOutsideTheColumn = "the cutout's inset applies once, outside the centred detail column"
+        assertEquals(narrower.value, besideCutout.value, absoluteTolerance = 0.5f, onceOutsideTheColumn)
+      }
+    }
 
   private fun ComposeUiTest.waitForNode(label: String) = waitUntil(timeoutMillis = WAIT_MILLIS) {
     onAllNodes(hasText(label) or hasContentDescription(label)).fetchSemanticsNodes().isNotEmpty()

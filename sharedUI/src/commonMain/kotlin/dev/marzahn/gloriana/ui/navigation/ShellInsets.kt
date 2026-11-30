@@ -20,29 +20,38 @@ private val TopLevelSides = WindowInsetsSides.Top + WindowInsetsSides.Horizontal
 private val SidesBesideRail = WindowInsetsSides.End + WindowInsetsSides.Vertical
 private val RailSides = WindowInsetsSides.Start + WindowInsetsSides.Vertical
 private val WorkbenchTopBarSides = WindowInsetsSides.Top + WindowInsetsSides.End
-private val WorkbenchDetailSides = WindowInsetsSides.End + WindowInsetsSides.Bottom
+
+internal val LocalSafeArea = staticCompositionLocalOf<WindowInsets> {
+  error("LocalSafeArea is provided by GlorianaApp")
+}
 
 internal object ShellInsets {
-  val safeDrawingWithoutKeyboard: WindowInsets
+  val systemSafeArea: WindowInsets
     @Composable get() = WindowInsets.systemBars.union(WindowInsets.displayCutout)
 
+  val safeArea: WindowInsets
+    @Composable get() = LocalSafeArea.current
+
   val topLevelScreen: WindowInsets
-    @Composable get() = safeDrawingWithoutKeyboard.only(TopLevelSides)
+    @Composable get() = safeArea.only(TopLevelSides)
 
   val besideRail: WindowInsets
-    @Composable get() = safeDrawingWithoutKeyboard.only(SidesBesideRail)
+    @Composable get() = safeArea.only(SidesBesideRail)
 
   val rail: WindowInsets
-    @Composable get() = safeDrawingWithoutKeyboard.only(RailSides)
+    @Composable get() = safeArea.only(RailSides)
 
   val workbenchTopBar: WindowInsets
-    @Composable get() = safeDrawingWithoutKeyboard.only(WorkbenchTopBarSides)
+    @Composable get() = safeArea.only(WorkbenchTopBarSides)
 
   val workbenchListPane: WindowInsets
-    @Composable get() = safeDrawingWithoutKeyboard.only(WindowInsetsSides.Bottom)
+    @Composable get() = safeArea.only(WindowInsetsSides.Bottom)
 
-  val workbenchDetailPane: WindowInsets
-    @Composable get() = safeDrawingWithoutKeyboard.only(WorkbenchDetailSides)
+  val workbenchDetailPaneEnd: WindowInsets
+    @Composable get() = safeArea.only(WindowInsetsSides.End)
+
+  val workbenchDetailPaneBottom: WindowInsets
+    @Composable get() = safeArea.only(WindowInsetsSides.Bottom)
 }
 
 interface DrawsBehindSystemBars : NavKey

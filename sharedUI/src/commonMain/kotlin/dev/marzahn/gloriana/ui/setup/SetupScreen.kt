@@ -91,7 +91,7 @@ private fun SetupPages(settingsPages: List<NavEntry<NavKey>>, modifier: Modifier
   CompositionLocalProvider(LocalPageBack provides back) {
     NavDisplay(
       entries = listOf(setupEntry) + settingsPages,
-      modifier = modifier.windowInsetsPadding(ShellInsets.safeDrawingWithoutKeyboard),
+      modifier = modifier.windowInsetsPadding(ShellInsets.safeArea),
       transitionSpec = { push.forward() },
       popTransitionSpec = { push.backward() },
       predictivePopTransitionSpec = { push.scrubbedBackward() },

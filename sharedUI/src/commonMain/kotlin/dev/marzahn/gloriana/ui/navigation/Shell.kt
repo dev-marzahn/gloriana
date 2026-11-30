@@ -89,7 +89,7 @@ private fun Destinations(
   val shellModifier = Modifier.fillMaxSize()
   when (navigation) {
     Navigation.Bar -> Column(shellModifier) {
-      val insets = ScreenInsets(ShellInsets.topLevelScreen, ShellInsets.safeDrawingWithoutKeyboard)
+      val insets = ScreenInsets(ShellInsets.topLevelScreen, ShellInsets.safeArea)
       val messagesInsets = insets.forDepth(navigator.depth)
       DestinationContent(navigator, entries, navigation, messages, insets, messagesInsets, Modifier.weight(1f))
       if (navigator.atRoot) GlorianaNavigationBar(navigator.current, navigator::select)
@@ -102,7 +102,7 @@ private fun Destinations(
     }
     Navigation.Workbench -> Row(shellModifier) {
       WorkbenchRail(navigator.current, navigator::select)
-      val panesPadThemselves = ScreenInsets(root = WindowInsets(0), pushed = ShellInsets.workbenchDetailPane)
+      val panesPadThemselves = ScreenInsets(root = WindowInsets(0), pushed = ShellInsets.workbenchDetailPaneBottom)
       val besideRail = ShellInsets.besideRail
       DestinationContent(navigator, entries, navigation, messages, panesPadThemselves, besideRail, Modifier.weight(1f))
     }
