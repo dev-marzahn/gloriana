@@ -29,6 +29,7 @@ import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -47,7 +48,7 @@ enum class ListDensity { Screen, Pane }
 enum class RowSelection { NotSelectable, Unselected, Selected }
 
 sealed interface RowLine {
-  data class Plain(val text: String) : RowLine
+  data class Plain(val text: String, val tone: LineTone? = null) : RowLine
 
   data class Running(val text: String) : RowLine
 
@@ -122,7 +123,7 @@ fun ListRow(
   density: ListDensity = ListDensity.Screen,
   time: String? = null,
   nameMark: (@Composable () -> Unit)? = null,
-  thirdLine: String? = null,
+  thirdLine: RowLine? = null,
   trailing: (@Composable () -> Unit)? = null,
 ) {
   val colors = GlorianaTheme.colors
@@ -156,16 +157,8 @@ fun ListRow(
         )
         nameMark?.invoke()
       }
-      line?.let { RowLineText(it) }
-      if (thirdLine != null) {
-        Text(
-          thirdLine,
-          style = type.bodySmall,
-          color = colors.textSubtle,
-          maxLines = 1,
-          overflow = TextOverflow.Ellipsis,
-        )
-      }
+      line?.let { RowLineText(it, type.bodyMedium, plainTone = LineTone.Muted) }
+      thirdLine?.let { RowLineText(it, type.bodySmall, plainTone = LineTone.Subtle) }
     }
     if (time != null) Text(time, style = type.labelSmall, color = colors.textSubtle)
     trailing?.invoke()
@@ -223,12 +216,23 @@ fun RunningDot(modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun RowLineText(line: RowLine) {
+private fun LineTone.color(): Color {
   val colors = GlorianaTheme.colors
-  val style = GlorianaTheme.type.material.bodyMedium
+  return when (this) {
+    LineTone.Muted -> colors.textMuted
+    LineTone.Subtle -> colors.textSubtle
+    LineTone.Danger -> colors.dangerText
+  }
+}
+
+@Composable
+private fun RowLineText(line: RowLine, style: TextStyle, plainTone: LineTone) {
+  val colors = GlorianaTheme.colors
   when (line) {
-    is RowLine.Plain ->
-      Text(line.text, style = style, color = colors.textMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    is RowLine.Plain -> {
+      val color = (line.tone ?: plainTone).color()
+      Text(line.text, style = style, color = color, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
     is RowLine.Running -> Row(verticalAlignment = Alignment.CenterVertically) {
       RunningDot()
       Spacer(Modifier.width(GlorianaTheme.spacing.s6))
@@ -238,11 +242,7 @@ private fun RowLineText(line: RowLine) {
       verticalAlignment = Alignment.CenterVertically,
       horizontalArrangement = Arrangement.spacedBy(GlorianaTheme.spacing.s6),
     ) {
-      val tint = when (line.tone) {
-        LineTone.Muted -> colors.textMuted
-        LineTone.Subtle -> colors.textSubtle
-        LineTone.Danger -> colors.dangerText
-      }
+      val tint = line.tone.color()
       Icon(painterResource(line.icon), null, Modifier.size(FlagIconSize), tint = tint)
       Text(line.text, style = style, color = tint, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }

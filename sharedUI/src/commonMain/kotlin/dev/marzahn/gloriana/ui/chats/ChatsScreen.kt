@@ -35,6 +35,7 @@ import dev.marzahn.gloriana.ui.navigation.TopLevelScreen
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.chat_line_failed
 import dev.marzahn.gloriana.ui.resources.chat_line_no_connection
+import dev.marzahn.gloriana.ui.resources.chat_line_no_messages
 import dev.marzahn.gloriana.ui.resources.chat_line_unfinished
 import dev.marzahn.gloriana.ui.resources.chat_line_writing
 import dev.marzahn.gloriana.ui.resources.chat_line_you
@@ -53,6 +54,7 @@ import dev.marzahn.gloriana.ui.resources.ic_error
 import dev.marzahn.gloriana.ui.resources.ic_forum
 import dev.marzahn.gloriana.ui.resources.ic_hub
 import dev.marzahn.gloriana.ui.resources.ic_pending
+import dev.marzahn.gloriana.ui.resources.message_image
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import dev.marzahn.gloriana.ui.theme.Navigation
 import org.jetbrains.compose.resources.StringResource
@@ -167,7 +169,8 @@ private fun LazyItemScope.ChatListRow(
   val avatar = if (density == ListDensity.Pane) AvatarSize.ListPane else AvatarSize.List
   ListRow(
     name = row.title,
-    line = row.line.rowLine(),
+    line = row.excerpt.rowLine(),
+    thirdLine = row.status?.rowLine(),
     onClick = { actions.onOpen(row.id) },
     avatar = { ChatAvatar(row.picture, avatar.side) },
     modifier = listMotion(),
@@ -178,14 +181,32 @@ private fun LazyItemScope.ChatListRow(
 }
 
 @Composable
-private fun ChatRowLine.rowLine(): RowLine = when (this) {
-  ChatRowLine.Writing -> RowLine.Running(stringResource(Res.string.chat_line_writing))
-  ChatRowLine.Failed ->
+private fun ChatRowExcerpt.rowLine(): RowLine = when (this) {
+  is ChatRowExcerpt.Said -> {
+    val text = parts.read()
+    RowLine.Plain(if (byUser) stringResource(Res.string.chat_line_you, text) else text)
+  }
+  ChatRowExcerpt.NoMessages -> RowLine.Plain(stringResource(Res.string.chat_line_no_messages), LineTone.Subtle)
+}
+
+@Composable
+private fun List<ExcerptPart>.read(): String {
+  val image = stringResource(Res.string.message_image)
+  return joinToString(" ") { part ->
+    when (part) {
+      is ExcerptPart.Words -> part.text
+      ExcerptPart.Image -> image
+    }
+  }
+}
+
+@Composable
+private fun ChatRowStatus.rowLine(): RowLine = when (this) {
+  ChatRowStatus.Writing -> RowLine.Running(stringResource(Res.string.chat_line_writing))
+  ChatRowStatus.Failed ->
     RowLine.Flagged(Res.drawable.ic_error, stringResource(Res.string.chat_line_failed), LineTone.Danger)
-  ChatRowLine.NoConnection ->
+  ChatRowStatus.NoConnection ->
     RowLine.Flagged(Res.drawable.ic_hub, stringResource(Res.string.chat_line_no_connection), LineTone.Muted)
-  ChatRowLine.Unfinished ->
+  ChatRowStatus.Unfinished ->
     RowLine.Flagged(Res.drawable.ic_pending, stringResource(Res.string.chat_line_unfinished), LineTone.Subtle)
-  is ChatRowLine.Latest -> RowLine.Plain(if (byUser) stringResource(Res.string.chat_line_you, text) else text)
-  ChatRowLine.Empty -> RowLine.Plain("")
 }

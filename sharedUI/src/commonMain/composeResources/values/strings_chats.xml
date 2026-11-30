@@ -9,6 +9,7 @@
     <string name="chats_nothing_picked">Pick a chat</string>
     <string name="chats_nothing_picked_text">Or start one from a Character in your Library.</string>
     <string name="chat_line_you">You: %1$s</string>
+    <string name="chat_line_no_messages">No messages yet</string>
     <string name="chat_line_writing">Writing a reply…</string>
     <string name="chat_line_failed">The reply failed</string>
     <string name="chat_line_no_connection">No Connection set</string>

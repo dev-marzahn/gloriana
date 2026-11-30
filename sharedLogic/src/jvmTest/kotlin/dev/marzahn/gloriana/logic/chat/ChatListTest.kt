@@ -30,15 +30,75 @@ class ChatListTest {
       assertEquals(chat.id, listed.id)
       assertEquals("Ada", listed.title)
       assertEquals(ada.id, listed.characterId)
-      assertEquals(MessageRole.User, listed.latest?.role)
-      assertEquals("Hi Ada", listed.latest?.text)
+      assertEquals(MessageRole.User to "Hi Ada", listed.latestText?.said())
+      assertEquals(SwipeState.Complete, listed.latest?.state)
 
       library.replyRows.settle(draft, ReplyText("Hello", ""), SwipeState.Failed)
-      val settled = library.repository.chats().first().single().latest
+      val settled = library.repository.chats().first().single()
 
-      assertEquals(MessageRole.Character, settled?.role)
-      assertEquals("Hello", settled?.text)
-      assertEquals(SwipeState.Failed, settled?.state)
+      assertEquals(MessageRole.Character to "Hello", settled.latestText?.said())
+      assertEquals(SwipeState.Failed, settled.latest?.state)
+    }
+  }
+
+  @Test
+  fun theGreetingIsTheLatestTextOfAChatWithNothingSent() = runTest {
+    ChatLibrary(directory).use { library ->
+      library.started(library.newChat(library.character(firstMessage = "Welcome in.")))
+
+      assertEquals(
+        MessageRole.Character to "Welcome in.",
+        library.repository.chats().first().single().latestText?.said(),
+      )
+    }
+  }
+
+  @Test
+  fun aReplyWithNoTextLeavesTheLatestTextOnTheMessageBefore() = runTest {
+    ChatLibrary(directory).use { library ->
+      val chat = library.started(library.newChat(library.character(firstMessage = "")))
+      ChatRowsForTests(library, chat).apply {
+        user("Are you there?")
+        character(TestSwipe(" \n\t", state = SwipeState.Failed))
+      }
+
+      val listed = library.repository.chats().first().single()
+
+      assertEquals(MessageRole.User to "Are you there?", listed.latestText?.said())
+      assertEquals(SwipeState.Failed, listed.latest?.state)
+    }
+  }
+
+  @Test
+  fun aReplyBeingWrittenLeavesTheLatestTextOnTheMessageBefore() = runTest {
+    ChatLibrary(directory).use { library ->
+      val chat = library.started(library.newChat(library.character(firstMessage = "")))
+      ChatRowsForTests(library, chat).apply {
+        user("Tell me a story")
+        replyBeingWritten("Once upon")
+      }
+
+      assertEquals(
+        MessageRole.User to "Tell me a story",
+        library.repository.chats().first().single().latestText?.said(),
+      )
+    }
+  }
+
+  @Test
+  fun aRetryBeingWrittenLeavesTheLatestTextOnTheMessageBefore() = runTest {
+    ChatLibrary(directory).use { library ->
+      val chat = library.started(library.newChat(library.character(firstMessage = "")))
+      ChatRowsForTests(library, chat).apply {
+        user("Tell me a story")
+        character(TestSwipe("Once upon", state = SwipeState.Unfinished))
+      }
+      checkNotNull(library.replyRows.startRetry(chat.id))
+
+      val listed = library.repository.chats().first().single()
+
+      assertEquals(MessageRole.User to "Tell me a story", listed.latestText?.said())
+      assertEquals(SwipeState.Unfinished, listed.latest?.state)
     }
   }
 
@@ -51,7 +111,28 @@ class ChatListTest {
         character(TestSwipe("Hidden away"), hidden = true)
       }
 
-      assertEquals("Still shown", library.repository.chats().first().single().latest?.text)
+      assertEquals("Still shown", library.repository.chats().first().single().latestText?.text)
+    }
+  }
+
+  @Test
+  fun theTextBeforeAMessageSkipsHiddenEmptyAndRunningMessages() = runTest {
+    ChatLibrary(directory).use { library ->
+      val chat = library.started(library.newChat(library.character(firstMessage = "")))
+      ChatRowsForTests(library, chat).apply {
+        user("First words")
+        character(TestSwipe("Hidden away"), hidden = true)
+        character(TestSwipe(" \n", state = SwipeState.Failed))
+        user("* *")
+        replyBeingWritten("Once upon")
+      }
+      val latest = checkNotNull(library.repository.chats().first().single().latestText)
+
+      val before = library.repository.textBefore(chat.id, latest.position)
+
+      assertEquals(MessageRole.User to "* *", latest.said())
+      assertEquals(MessageRole.User to "First words", before?.said())
+      assertNull(library.repository.textBefore(chat.id, checkNotNull(before).position))
     }
   }
 
@@ -81,6 +162,7 @@ class ChatListTest {
       val listed = library.repository.chats().first().single()
 
       assertNull(listed.latest)
+      assertNull(listed.latestText)
       assertEquals(chat.startedAt, listed.activeAt)
       assertTrue(chat.startedAt > before && chat.startedAt <= Clock.System.now())
     }
@@ -96,4 +178,6 @@ class ChatListTest {
       assertNull(library.repository.chats().first().single().characterId)
     }
   }
+
+  private fun LatestText.said() = role to text
 }

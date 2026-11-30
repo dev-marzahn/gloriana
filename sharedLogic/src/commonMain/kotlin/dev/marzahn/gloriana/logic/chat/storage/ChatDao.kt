@@ -19,7 +19,14 @@ private const val TOMBSTONE_CHAT_CHARACTERS_WHERE =
   "$INSERT_TOMBSTONES SELECT '$CHAT_CHARACTERS_TABLE', CAST(chatId || characterId AS BLOB), :now, :now " +
     "FROM $CHAT_CHARACTERS_TABLE WHERE"
 
-private const val SHOWN_SWIPE_OF_M2 = "JOIN $SWIPES_TABLE s2 ON s2.messageId = m2.id AND s2.swipeIndex = m2.shownSwipe"
+private const val SHOWN_MESSAGES_M2 =
+  "FROM $MESSAGES_TABLE m2 JOIN $SWIPES_TABLE s2 ON s2.messageId = m2.id AND s2.swipeIndex = m2.shownSwipe " +
+    "WHERE m2.hidden = 0"
+
+private const val SETTLED_TEXT_M2 = "trim(s2.text, char(9, 10, 11, 12, 13, 32)) <> '' " +
+  "AND NOT EXISTS (SELECT 1 FROM $SWIPE_DRAFTS_TABLE d WHERE d.messageId = m2.id)"
+
+private const val LATEST_SHOWN_OF_C = "SELECT MAX(m2.position) $SHOWN_MESSAGES_M2 AND m2.chatId = c.id"
 
 @Dao
 internal interface ChatDao {
@@ -31,13 +38,21 @@ internal interface ChatDao {
     "SELECT c.id, c.title, c.connectionId, " +
       "(SELECT cc.characterId FROM $CHAT_CHARACTERS_TABLE cc WHERE cc.chatId = c.id " +
       "ORDER BY cc.position LIMIT 1) AS characterId, " +
-      "m.role AS latest_role, s.text AS latest_text, s.state AS latest_state, s.updatedAt AS latest_at " +
+      "s.state AS latest_state, s.updatedAt AS latest_at, " +
+      "tm.role AS text_role, ts.text AS text_text, tm.position AS text_position " +
       "FROM $CHATS_TABLE c " +
-      "LEFT JOIN $MESSAGES_TABLE m ON m.chatId = c.id AND m.position = " +
-      "(SELECT MAX(m2.position) FROM $MESSAGES_TABLE m2 $SHOWN_SWIPE_OF_M2 WHERE m2.chatId = c.id AND m2.hidden = 0) " +
-      "LEFT JOIN $SWIPES_TABLE s ON s.messageId = m.id AND s.swipeIndex = m.shownSwipe",
+      "LEFT JOIN $MESSAGES_TABLE m ON m.chatId = c.id AND m.position = ($LATEST_SHOWN_OF_C) " +
+      "LEFT JOIN $SWIPES_TABLE s ON s.messageId = m.id AND s.swipeIndex = m.shownSwipe " +
+      "LEFT JOIN $MESSAGES_TABLE tm ON tm.chatId = c.id AND tm.position = ($LATEST_SHOWN_OF_C AND $SETTLED_TEXT_M2) " +
+      "LEFT JOIN $SWIPES_TABLE ts ON ts.messageId = tm.id AND ts.swipeIndex = tm.shownSwipe",
   )
   fun observeList(): Flow<List<ChatListRow>>
+
+  @Query(
+    "SELECT m2.role, s2.text, m2.position $SHOWN_MESSAGES_M2 AND m2.chatId = :chatId " +
+      "AND $SETTLED_TEXT_M2 AND m2.position < :position ORDER BY m2.position DESC LIMIT 1",
+  )
+  suspend fun textBefore(chatId: Uuid, position: Long): LatestTextColumns?
 
   @Query("UPDATE $CHATS_TABLE SET personaId = :personaId, $UPDATED_AT_BUMPED_TO_NOW WHERE id = :chatId")
   suspend fun setPersona(chatId: Uuid, personaId: Uuid, now: Long): Int

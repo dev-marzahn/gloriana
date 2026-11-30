@@ -15,7 +15,9 @@ data class Chat(
   val startedAt: Instant get() = createdAt(id)
 }
 
-data class LatestMessage(val role: MessageRole, val text: String, val state: SwipeState, val at: Instant)
+data class LatestMessage(val state: SwipeState, val at: Instant)
+
+data class LatestText(val role: MessageRole, val text: String, val position: Long)
 
 data class ChatSummary(
   val id: Uuid,
@@ -23,6 +25,7 @@ data class ChatSummary(
   val characterId: Uuid?,
   val connectionId: Uuid?,
   val latest: LatestMessage?,
+  val latestText: LatestText?,
 ) {
   val activeAt: Instant get() = latest?.at ?: createdAt(id)
 }

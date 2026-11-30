@@ -334,7 +334,7 @@ private fun ConnectionRow(
     selection = state.selection,
     density = density,
     nameMark = { DefaultMark(state.isDefault) },
-    thirdLine = stringResource(fields.format.label),
+    thirdLine = RowLine.Plain(stringResource(fields.format.label)),
     trailing = row.trailing {
       StoredRowMenu(connection, state, StoredConnections) { actions.onIntent(SettingsIntent.Row(it)) }
     },

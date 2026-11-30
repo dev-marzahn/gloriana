@@ -119,7 +119,8 @@ internal fun StartTabRow(choice: StartTab, density: ListDensity, onOpen: () -> U
       }
     },
     density = density,
-    thirdLine = stringResource(Res.string.start_tab_row).takeUnless { density == ListDensity.Pane },
+    thirdLine = RowLine.Plain(stringResource(Res.string.start_tab_row))
+      .takeUnless { density == ListDensity.Pane },
     avatar = { RowTile(Res.drawable.ic_home_20, density) },
   )
 }
