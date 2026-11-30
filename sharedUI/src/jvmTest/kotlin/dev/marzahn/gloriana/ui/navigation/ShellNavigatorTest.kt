@@ -136,6 +136,31 @@ class ShellNavigatorTest {
   }
 
   @Test
+  fun quittingNamesADraftShownOnTwoStacksOnce() {
+    val unsaved = Unsaved()
+    val navigator = navigator(Destination.Library)
+    listOf(Destination.Library, Destination.Chats).forEach { destination ->
+      val page = Item("page in ${destination.name}")
+      navigator.push(page, destination)
+      navigator.unsaved.guard(page, draft = "one draft") { unsaved.page }
+    }
+
+    assertEquals(listOf("page"), navigator.unsavedPages.map { it.quittingName })
+  }
+
+  @Test
+  fun quittingNamesADraftWhenOnlyItsLaterPageCanSayWhatIsUnsaved() {
+    val unsaved = Unsaved()
+    val navigator = navigator(Destination.Library)
+    navigator.push(Item("not shown yet"), Destination.Library)
+    navigator.unsaved.guard(Item("not shown yet"), draft = "one draft") { null }
+    navigator.push(Item("shown"), Destination.Chats)
+    navigator.unsaved.guard(Item("shown"), draft = "one draft") { unsaved.page }
+
+    assertEquals(listOf("page"), navigator.unsavedPages.map { it.quittingName })
+  }
+
+  @Test
   fun leavingAPageWithUnsavedChangesAsksFirst() {
     val unsaved = Unsaved()
     val navigator = guarded(unsaved)

@@ -43,8 +43,19 @@ class MacroExpansionTest {
         "char", "user", "persona", "description", "personality", "scenario", "time", "date", "weekday",
         "random", "pick", "roll", "newline", "trim", "noop", "//",
       ),
-      v1Macros.rows.map { it.name },
+      coreMacros().map { it.name },
     )
+  }
+
+  @Test
+  fun everyNameInTheV1TableResolvesToItsOwnRow() {
+    val misrouted = v1Macros.rows.flatMap { row ->
+      val spellings = row.names.flatMap { name ->
+        if (row.matchesCase) listOf(name) else listOf(name, name.lowercase(), name.uppercase())
+      }
+      spellings.filter { v1Macros[it] !== row }
+    }
+    assertEquals(emptyList(), misrouted)
   }
 
   @Test

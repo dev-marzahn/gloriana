@@ -8,6 +8,7 @@ import dev.marzahn.gloriana.ui.lists.KeyedItemWork
 import dev.marzahn.gloriana.ui.lists.StoredKeys
 import dev.marzahn.gloriana.ui.state.DraftEdit
 import dev.marzahn.gloriana.ui.state.KeyedSessions
+import dev.marzahn.gloriana.ui.state.SameValue
 import dev.marzahn.gloriana.ui.state.SaveFailure
 import dev.marzahn.gloriana.ui.state.UnsavedCopy
 import dev.marzahn.gloriana.ui.state.UnsavedSaves
@@ -42,10 +43,16 @@ data class PersonaSession(
 
     fun initial(route: PersonaRoute): PersonaSession = when (route) {
       is PersonaRoute.Saved -> PersonaSession()
-      is PersonaRoute.New -> PersonaSession(unsaved = UnsavedCopy.of(BlankFields))
+      is PersonaRoute.New -> PersonaSession(unsaved = unsavedCopyOf(BlankFields))
     }
   }
 }
+
+private val SamePersonaFields = SameValue<PersonaFields> { one, other -> one.asSaved() == other.asSaved() }
+
+private fun PersonaFields.asSaved(): PersonaFields = copy(pronouns = pronouns.normalised())
+
+private fun unsavedCopyOf(fields: PersonaFields): UnsavedCopy<PersonaFields> = UnsavedCopy.of(fields, SamePersonaFields)
 
 private val StoredPersonas = StoredKeys<PersonaRoute>(PersonaRoute::Saved) { (it as? PersonaRoute.Saved)?.id }
 
@@ -69,7 +76,7 @@ class PersonaSessions {
 
   fun edit(route: PersonaRoute, latestStored: PersonaFields?, edit: DraftEdit<PersonaFields>) =
     sessions.update(route) { session ->
-      val unsaved = (session.unsaved ?: latestStored?.let(UnsavedCopy.Companion::of))
+      val unsaved = (session.unsaved ?: latestStored?.let(::unsavedCopyOf))
         ?.takeUnless { it.isSaving } ?: return@update session
       session.copy(
         unsaved = unsaved.edited(edit),

@@ -95,9 +95,23 @@ data class Pronouns(
   val isEmpty: Boolean
     get() = listOfNotNull(subject, objective, possessive, possessivePronoun, reflexive).isEmpty()
 
+  fun normalised(): Pronouns = PronounForm.pronouns { it.valueIn(this).setForm() }
+
   companion object {
     val None = Pronouns()
   }
+}
+
+private fun String?.setForm(): String? = this?.trim()?.takeIf(String::isNotEmpty)
+
+sealed interface PronounSaveResult {
+  data object Saved : PronounSaveResult
+
+  data object Gone : PronounSaveResult
+
+  data object StorageFull : PronounSaveResult
+
+  data object Failed : PronounSaveResult
 }
 
 data class CharacterAsset(

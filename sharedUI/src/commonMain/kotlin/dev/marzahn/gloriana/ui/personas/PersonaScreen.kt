@@ -44,14 +44,14 @@ import dev.marzahn.gloriana.ui.resources.discard_new_persona_unnamed
 import dev.marzahn.gloriana.ui.resources.discard_persona_title
 import dev.marzahn.gloriana.ui.resources.discard_title
 import dev.marzahn.gloriana.ui.resources.new_persona
+import dev.marzahn.gloriana.ui.resources.not_saved_detail
+import dev.marzahn.gloriana.ui.resources.not_saved_storage_detail
 import dev.marzahn.gloriana.ui.resources.not_saved_yet
 import dev.marzahn.gloriana.ui.resources.persona_default_cant_delete
 import dev.marzahn.gloriana.ui.resources.persona_delete_text
 import dev.marzahn.gloriana.ui.resources.persona_delete_text_no_chats
 import dev.marzahn.gloriana.ui.resources.persona_error
 import dev.marzahn.gloriana.ui.resources.persona_error_detail
-import dev.marzahn.gloriana.ui.resources.persona_not_saved_detail
-import dev.marzahn.gloriana.ui.resources.persona_not_saved_storage_detail
 import dev.marzahn.gloriana.ui.resources.persona_refused_default
 import dev.marzahn.gloriana.ui.resources.persona_refused_default_detail
 import dev.marzahn.gloriana.ui.resources.quit_name_new_persona
@@ -67,7 +67,7 @@ internal val PersonaDeletion = DefaultDeletion.Refused(
 )
 
 private val PersonaSaveFailures =
-  NotSavedCopy.forANamedItem(Res.string.persona_not_saved_storage_detail, Res.string.persona_not_saved_detail)
+  NotSavedCopy.forANamedItem(Res.string.not_saved_storage_detail, Res.string.not_saved_detail)
 
 @Composable
 fun PersonaScreen(route: PersonaRoute, modifier: Modifier = Modifier) {

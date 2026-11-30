@@ -87,6 +87,17 @@ class PersonaRepositoryTest {
   }
 
   @Test
+  fun pronounsSaveTrimmedAndABlankFormIsNotSet() = runTest {
+    PersonaLibrary(directory).use { library ->
+      val persona = library.created(wren())
+
+      library.repository.update(persona.id, wren().copy(pronouns = Pronouns(subject = " xe ", objective = "  ")))
+
+      assertEquals(Pronouns(subject = "xe"), library.stored(persona.id).fields.pronouns)
+    }
+  }
+
+  @Test
   fun anEditOfAPersonaNoLongerStoredIsGone() = runTest {
     PersonaLibrary(directory).use { library ->
       assertEquals(PersonaSaveResult.Gone, library.repository.update(Uuid.random(), wren()))

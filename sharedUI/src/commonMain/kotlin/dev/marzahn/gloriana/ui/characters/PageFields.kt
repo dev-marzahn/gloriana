@@ -2,7 +2,6 @@ package dev.marzahn.gloriana.ui.characters
 
 import dev.marzahn.gloriana.logic.characters.Character
 import dev.marzahn.gloriana.logic.characters.NoteRole
-import dev.marzahn.gloriana.logic.characters.Pronouns
 
 sealed interface FieldLabel {
   data object Nickname : FieldLabel
@@ -53,9 +52,6 @@ fun sentToTheModel(character: Character): List<FieldRow> {
 }
 
 fun creatorNotes(character: Character): FieldRow? = row(FieldLabel.CreatorNotes, character.fields.creatorNotes)
-
-fun Pronouns.forms(): List<String> =
-  listOfNotNull(subject, objective, possessive, possessivePronoun, reflexive).filter { it.isNotBlank() }
 
 private fun row(label: FieldLabel, value: String): FieldRow? =
   value.takeIf { it.isNotBlank() }?.let { FieldRow(label, it) }

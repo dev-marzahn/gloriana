@@ -62,10 +62,12 @@ import dev.marzahn.gloriana.ui.resources.import_importing
 import dev.marzahn.gloriana.ui.resources.import_waiting
 import dev.marzahn.gloriana.ui.resources.library_empty
 import dev.marzahn.gloriana.ui.resources.page_error
-import dev.marzahn.gloriana.ui.resources.pronouns_not_set
+import dev.marzahn.gloriana.ui.resources.pronoun_objective_spoken
+import dev.marzahn.gloriana.ui.resources.pronoun_subjective_spoken
 import dev.marzahn.gloriana.ui.resources.reason_damaged_png
 import dev.marzahn.gloriana.ui.resources.reason_not_a_card
 import dev.marzahn.gloriana.ui.resources.retry
+import dev.marzahn.gloriana.ui.resources.save_pronouns
 import dev.marzahn.gloriana.ui.resources.start_chat
 import dev.marzahn.gloriana.ui.setup.CharacterStep
 import dev.marzahn.gloriana.ui.setup.CharacterStepActions
@@ -214,22 +216,25 @@ class CharacterScreensTest {
   fun `the page shows filled fields in order and hides empty ones`() = runComposeUiTest {
     show(phone) { CharacterContent(shown(fullCharacter), PageActions()) }
     onNodeWithText("by Wren · version 2").assertIsDisplayed()
-    val nickname = onNodeWithText(getString(Res.string.field_nickname)).getBoundsInRoot()
-    val pronouns = onNodeWithText(getString(Res.string.field_pronouns)).getBoundsInRoot()
-    val description = onNodeWithText(getString(Res.string.field_description)).getBoundsInRoot()
-    val alternate = onNodeWithText(getString(Res.string.field_alternate_greeting, 1)).getBoundsInRoot()
-    assertTrue(nickname.top < pronouns.top && pronouns.top < description.top && description.top < alternate.top)
+    val nickname = onNodeWithText(getString(Res.string.field_nickname)).fetchSemanticsNode().positionInRoot.y
+    val pronouns = onNodeWithText(getString(Res.string.field_pronouns)).fetchSemanticsNode().positionInRoot.y
+    val description = onNodeWithText(getString(Res.string.field_description)).fetchSemanticsNode().positionInRoot.y
+    val alternate =
+      onNodeWithText(getString(Res.string.field_alternate_greeting, 1)).fetchSemanticsNode().positionInRoot.y
+    assertTrue(nickname < pronouns && pronouns < description && description < alternate)
     onNodeWithText(getString(Res.string.field_greeting)).assertDoesNotExist()
-    onNodeWithText(getString(Res.string.pronouns_not_set)).assertExists()
+    onNodeWithContentDescription(getString(Res.string.pronoun_subjective_spoken)).assertExists()
+    onNodeWithText(getString(Res.string.save_pronouns)).assertIsNotEnabled()
     onNodeWithText(getString(Res.string.field_tags)).assertExists()
     onNodeWithText("sea, adventure").assertExists()
   }
 
   @Test
-  fun `set pronouns show their forms`() = runComposeUiTest {
+  fun `set pronouns fill their fields`() = runComposeUiTest {
     val withPronouns = character(pronouns = Pronouns(subject = "she", objective = "her"))
     show(phone) { CharacterContent(shown(withPronouns), PageActions()) }
-    onNodeWithText("she / her").assertIsDisplayed()
+    onNodeWithContentDescription(getString(Res.string.pronoun_subjective_spoken)).assert(hasText("she"))
+    onNodeWithContentDescription(getString(Res.string.pronoun_objective_spoken)).assert(hasText("her"))
   }
 
   @Test

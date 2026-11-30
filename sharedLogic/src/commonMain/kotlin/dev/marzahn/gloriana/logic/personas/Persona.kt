@@ -10,7 +10,7 @@ data class PersonaFields(
   val personaNote: String = "",
   val pronouns: Pronouns = Pronouns.None,
 ) {
-  internal fun normalised(): PersonaFields = copy(name = name.trim())
+  internal fun normalised(): PersonaFields = copy(name = name.trim(), pronouns = pronouns.normalised())
 }
 
 data class Persona(val id: Uuid, val fields: PersonaFields)

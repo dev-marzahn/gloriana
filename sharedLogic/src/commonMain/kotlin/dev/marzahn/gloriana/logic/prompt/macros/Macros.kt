@@ -22,18 +22,29 @@ internal class Macro(
   val name: String,
   val aliases: List<String> = emptyList(),
   val arity: IntRange = NoArguments,
+  val matchesCase: Boolean = false,
   val expand: MacroCall.() -> Expansion,
-)
-
-internal class MacroTable(val rows: List<Macro>) {
-  private val byName = rows
-    .flatMap { row -> (listOf(row.name) + row.aliases).map { it.lowercase() to row } }
-    .toMap()
-
-  operator fun get(name: String): Macro? = byName[name.lowercase()]
+) {
+  val names: List<String> get() = listOf(name) + aliases
 }
 
-internal val v1Macros = MacroTable(
+internal class MacroTable(val rows: List<Macro>) {
+  private val byExactName = rows
+    .filter(Macro::matchesCase)
+    .flatMap { row -> row.names.map { it to row } }
+    .toMap()
+
+  private val byAnyCaseName = rows
+    .filterNot(Macro::matchesCase)
+    .flatMap { row -> row.names.map { it.lowercase() to row } }
+    .toMap()
+
+  operator fun get(name: String): Macro? = byExactName[name] ?: byAnyCaseName[name.lowercase()]
+}
+
+internal val v1Macros = MacroTable(coreMacros() + pronounMacros())
+
+internal fun coreMacros(): List<Macro> =
   listOf(
     Macro("char") { Expanded(context.character.name) },
     Macro("user") { Expanded(context.persona.name) },
@@ -54,8 +65,7 @@ internal val v1Macros = MacroTable(
     Macro("trim", arity = OptionalArgument) { Expansion.Trim },
     Macro("noop") { Expanded("") },
     Macro("//", aliases = listOf("comment"), arity = OneArgument) { Expanded("") },
-  ),
-)
+  )
 
 private fun listItems(arguments: List<String>): List<String> {
   val single = arguments.singleOrNull()

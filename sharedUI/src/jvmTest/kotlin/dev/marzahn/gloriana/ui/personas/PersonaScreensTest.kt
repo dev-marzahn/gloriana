@@ -31,6 +31,7 @@ import androidx.lifecycle.ViewModelStoreOwner
 import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import androidx.navigationevent.NavigationEventInput
 import androidx.navigationevent.compose.LocalNavigationEventDispatcherOwner
+import dev.marzahn.gloriana.logic.characters.Pronouns
 import dev.marzahn.gloriana.logic.personas.PersonaWritePoint
 import dev.marzahn.gloriana.logic.storage.ChatSetting
 import dev.marzahn.gloriana.logic.storage.UuidV7IdFactory
@@ -64,15 +65,16 @@ import dev.marzahn.gloriana.ui.resources.more_for
 import dev.marzahn.gloriana.ui.resources.not_made_default
 import dev.marzahn.gloriana.ui.resources.not_saved
 import dev.marzahn.gloriana.ui.resources.not_saved_storage
+import dev.marzahn.gloriana.ui.resources.not_saved_storage_detail
 import dev.marzahn.gloriana.ui.resources.not_saved_yet
 import dev.marzahn.gloriana.ui.resources.persona_default_cant_delete
 import dev.marzahn.gloriana.ui.resources.persona_delete_text_no_chats
 import dev.marzahn.gloriana.ui.resources.persona_error
 import dev.marzahn.gloriana.ui.resources.persona_no_name
-import dev.marzahn.gloriana.ui.resources.persona_not_saved_storage_detail
 import dev.marzahn.gloriana.ui.resources.persona_refused_default
 import dev.marzahn.gloriana.ui.resources.personas_error
 import dev.marzahn.gloriana.ui.resources.personas_nothing_picked
+import dev.marzahn.gloriana.ui.resources.pronoun_subjective_spoken
 import dev.marzahn.gloriana.ui.resources.retry
 import dev.marzahn.gloriana.ui.resources.save
 import dev.marzahn.gloriana.ui.resources.saving
@@ -245,6 +247,25 @@ class PersonaScreensTest {
       waitFor(hasText(getString(Res.string.save)) and hasClickAction() and isNotEnabled())
       val stored = library.personas().single { it.id == wren.id }
       assertEquals("A quiet archivist.", stored.fields.description)
+    }
+  }
+
+  @Test
+  fun typedPronounsSaveTrimmedWithThePersonaAndWhiteSpaceAloneEnablesNoSave() = runComposeUiTest {
+    LiveLibrary.use { library ->
+      val wren = library.createdPersona("Wren")
+      openPersona(library, "Wren")
+      val subject = hasContentDescription(getString(Res.string.pronoun_subjective_spoken))
+      waitFor(subject)
+
+      onNode(subject).performTextReplacement("  ")
+      waitFor(hasText(getString(Res.string.save)) and hasClickAction() and isNotEnabled())
+      onNode(subject).performTextReplacement(" she ")
+      tap(Res.string.save)
+
+      waitFor(hasText(getString(Res.string.snack_saved, "Wren")))
+      val stored = library.personas().single { it.id == wren.id }
+      assertEquals(Pronouns(subject = "she"), stored.fields.pronouns)
     }
   }
 
@@ -518,7 +539,7 @@ class PersonaScreensTest {
       tap(Res.string.save)
 
       waitFor(shown(getString(Res.string.not_saved_storage, "Wren")))
-      waitFor(shown(getString(Res.string.persona_not_saved_storage_detail)))
+      waitFor(shown(getString(Res.string.not_saved_storage_detail)))
       waitFor(hasText("Kept"))
     }
   }

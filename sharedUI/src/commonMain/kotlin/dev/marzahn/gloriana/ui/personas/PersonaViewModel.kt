@@ -2,10 +2,12 @@ package dev.marzahn.gloriana.ui.personas
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import dev.marzahn.gloriana.logic.characters.PronounForm
 import dev.marzahn.gloriana.logic.personas.Persona
 import dev.marzahn.gloriana.logic.personas.PersonaFields
 import dev.marzahn.gloriana.logic.personas.PersonaLookup
 import dev.marzahn.gloriana.logic.personas.PersonaRepository
+import dev.marzahn.gloriana.ui.components.PronounEdit
 import dev.marzahn.gloriana.ui.state.DefaultMarked
 import dev.marzahn.gloriana.ui.state.DraftEdit
 import dev.marzahn.gloriana.ui.state.StoredReads
@@ -49,6 +51,14 @@ sealed interface PersonaIntent {
 
   data class SetNote(val text: String) : Edit {
     override fun applied(to: PersonaFields) = to.copy(personaNote = text)
+  }
+
+  data class SetPronoun(val form: PronounForm, val text: String) : Edit {
+    private val edit = PronounEdit(form, text)
+
+    override fun applied(to: PersonaFields) = to.copy(pronouns = edit.applied(to.pronouns))
+
+    override fun replaces(earlier: DraftEdit<PersonaFields>) = earlier is SetPronoun && edit.replaces(earlier.edit)
   }
 
   data object Save : OnPage

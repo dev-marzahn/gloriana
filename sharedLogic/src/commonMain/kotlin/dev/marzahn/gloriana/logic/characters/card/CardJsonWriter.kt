@@ -3,6 +3,7 @@ package dev.marzahn.gloriana.logic.characters.card
 import dev.marzahn.gloriana.logic.characters.CharacterFields
 import dev.marzahn.gloriana.logic.characters.CharacterNote
 import dev.marzahn.gloriana.logic.characters.NoteRole
+import dev.marzahn.gloriana.logic.characters.PronounForm
 import dev.marzahn.gloriana.logic.characters.Pronouns
 import dev.marzahn.gloriana.logic.json.objectAt
 import dev.marzahn.gloriana.logic.json.orNone
@@ -78,7 +79,9 @@ internal object CardJsonWriter {
     kept.string(DepthPromptKey.Role.key)?.takeIf { NoteRole.fromCard(it) == role } ?: role.cardValue
 
   private fun pronounsJson(pronouns: Pronouns) = JsonObject(
-    PronounKey.entries.mapNotNull { key -> key.of(pronouns)?.let { key.key to text(it) } }.toMap(),
+    PronounForm.entries
+      .mapNotNull { form -> form.valueIn(pronouns)?.let { form.cardKeyAndMacroName to text(it) } }
+      .toMap(),
   )
 
   private fun text(value: String) = JsonPrimitive(value)

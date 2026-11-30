@@ -7,7 +7,10 @@ import dev.marzahn.gloriana.logic.characters.CardFormat
 import dev.marzahn.gloriana.logic.characters.Character
 import dev.marzahn.gloriana.logic.characters.CharacterDeletes
 import dev.marzahn.gloriana.logic.characters.CharacterRepository
+import dev.marzahn.gloriana.logic.characters.PronounForm
+import dev.marzahn.gloriana.logic.characters.Pronouns
 import dev.marzahn.gloriana.logic.characters.StoredCharacter
+import dev.marzahn.gloriana.ui.components.PronounEdit
 import dev.marzahn.gloriana.ui.files.ExportState
 import dev.marzahn.gloriana.ui.files.SaveTarget
 import dev.marzahn.gloriana.ui.messages.AppMessages
@@ -15,7 +18,6 @@ import dev.marzahn.gloriana.ui.state.WhileCollected
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
@@ -38,7 +40,20 @@ sealed interface CharacterPageState {
     val avatarPath: String?,
     val export: ExportState?,
     val delete: DeleteState,
-  ) : CharacterPageState
+    val pronouns: PronounSession = PronounSession(),
+  ) : CharacterPageState {
+    val shownPronouns: Pronouns get() = pronouns.shown(character.pronouns)
+  }
+}
+
+sealed interface PronounIntent {
+  data class Set(val form: PronounForm, val text: String) : PronounIntent
+
+  data object Save : PronounIntent
+
+  data class Discard(val id: Uuid) : PronounIntent
+
+  data class PageClosed(val id: Uuid) : PronounIntent
 }
 
 private data class PageInputs(val id: Uuid, val attempt: Int)
@@ -47,6 +62,7 @@ class CharacterViewModel(
   private val repository: CharacterRepository,
   private val exports: CharacterExports,
   private val assets: AssetFiles,
+  private val pronouns: CharacterPronouns,
   messages: AppMessages,
   deletes: CharacterDeletes,
 ) : ViewModel() {
@@ -56,10 +72,12 @@ class CharacterViewModel(
 
   @OptIn(ExperimentalCoroutinesApi::class)
   val state: StateFlow<CharacterPageState> = inputs.filterNotNull()
-    .flatMapLatest { (id) -> combine(characterOf(id), exports.runs.state(id), deletion.state, ::pageState) }
+    .flatMapLatest { (id) ->
+      combine(characterOf(id), exports.runs.state(id), deletion.state, pronouns.session(id), ::pageState)
+    }
     .stateIn(viewModelScope, WhileCollected, CharacterPageState.Loading)
 
-  val closeRequests: SharedFlow<Unit> = deletion.done
+  val closeRequests: Flow<Unit> = deletion.done
 
   fun show(id: Uuid) {
     if (inputs.value?.id != id) inputs.value = PageInputs(id, attempt = 0)
@@ -81,20 +99,35 @@ class CharacterViewModel(
 
   fun pageHidden(id: Uuid) = exports.runs.pageHidden(id)
 
+  fun on(intent: PronounIntent) {
+    val shown = (state.value as? CharacterPageState.Shown)?.character
+    when (intent) {
+      is PronounIntent.Set -> shown?.let { pronouns.edit(it.id, it.pronouns, PronounEdit(intent.form, intent.text)) }
+      PronounIntent.Save -> shown?.let { pronouns.save(it.id, it.fields.name) }
+      is PronounIntent.Discard -> pronouns.discard(intent.id)
+      is PronounIntent.PageClosed -> pronouns.closed(intent.id)
+    }
+  }
+
+  fun losesPronounEditsOnLeave(id: Uuid): Boolean = pronouns.current(id).losesEditsOnLeave
+
   private fun characterOf(id: Uuid): Flow<Result<StoredCharacter?>> =
-    repository.storedCharacter(id).map { Result.success(it) }.catch { emit(Result.failure(it)) }
+    repository.storedCharacter(id)
+      .map { Result.success(it) }
+      .catch { emit(Result.failure(it)) }
 
   private fun pageState(
     character: Result<StoredCharacter?>,
     export: ExportState?,
     delete: DeleteState,
+    pronounSession: PronounSession,
   ): CharacterPageState = character.fold(
     onSuccess = { stored ->
       when (stored) {
         null -> CharacterPageState.Gone
         is StoredCharacter.Unreadable -> CharacterPageState.CouldNotLoad
         is StoredCharacter.Readable -> stored.character.let {
-          CharacterPageState.Shown(it, it.avatar?.let(assets::pathOf), export, delete)
+          CharacterPageState.Shown(it, it.avatar?.let(assets::pathOf), export, delete, pronounSession)
         }
       }
     },

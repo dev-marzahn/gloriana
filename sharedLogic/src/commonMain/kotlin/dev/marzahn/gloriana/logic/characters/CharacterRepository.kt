@@ -55,6 +55,11 @@ class CharacterRepository internal constructor(
       ?: ExportResult.NotSaved(ExportProblem.StoredCardUnreadable)
   }
 
+  suspend fun savePronouns(id: Uuid, pronouns: Pronouns): PronounSaveResult =
+    failingAs({ if (it.isStorageFull()) PronounSaveResult.StorageFull else PronounSaveResult.Failed }) {
+      if (writes.replacePronouns(id, pronouns)) PronounSaveResult.Saved else PronounSaveResult.Gone
+    }
+
   internal suspend fun delete(id: Uuid, chatsToDelete: Set<Uuid>): DeleteResult = failingAs(DeleteResult.Failed) {
     if (writes.delete(id, chatsToDelete)) DeleteResult.Deleted else DeleteResult.Gone
   }
