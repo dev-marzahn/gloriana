@@ -51,7 +51,7 @@ internal class ReplyPreparation(
       else -> withKeysOpen(
         ReplyMaterial(
           character.character.id,
-          PromptSource(character.character.fields, persona, preset.preset.content),
+          PromptSource(character.character.fields, character.character.pronouns, persona, preset.preset.content),
           connection.connection,
         ),
       )

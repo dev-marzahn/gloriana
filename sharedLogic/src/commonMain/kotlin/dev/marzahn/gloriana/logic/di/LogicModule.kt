@@ -12,6 +12,7 @@ import dev.marzahn.gloriana.logic.images.imagesModule
 import dev.marzahn.gloriana.logic.keys.keysModule
 import dev.marzahn.gloriana.logic.personas.personasModule
 import dev.marzahn.gloriana.logic.presets.presetsModule
+import dev.marzahn.gloriana.logic.prompt.macros.macrosModule
 import dev.marzahn.gloriana.logic.settings.settingsModule
 import dev.marzahn.gloriana.logic.storage.storageModule
 import dev.marzahn.gloriana.logic.tasks.tasksModule
@@ -34,5 +35,6 @@ val logicModule = module {
     tasksModule,
     chatsModule,
     generationModule,
+    macrosModule,
   )
 }

@@ -12,15 +12,16 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.input.ImeAction
+import dev.marzahn.gloriana.logic.prompt.macros.PronounOwner
 import dev.marzahn.gloriana.ui.components.GlorianaTextField
 import dev.marzahn.gloriana.ui.components.LabelledField
 import dev.marzahn.gloriana.ui.components.Panel
 import dev.marzahn.gloriana.ui.components.PanelRow
+import dev.marzahn.gloriana.ui.components.PronounFields
 import dev.marzahn.gloriana.ui.components.textWithCode
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.field_description
 import dev.marzahn.gloriana.ui.resources.field_name
-import dev.marzahn.gloriana.ui.resources.field_pronouns
 import dev.marzahn.gloriana.ui.resources.ic_description
 import dev.marzahn.gloriana.ui.resources.ic_lock
 import dev.marzahn.gloriana.ui.resources.optional
@@ -30,11 +31,9 @@ import dev.marzahn.gloriana.ui.resources.persona_field_note
 import dev.marzahn.gloriana.ui.resources.persona_label_hint
 import dev.marzahn.gloriana.ui.resources.persona_name_hint
 import dev.marzahn.gloriana.ui.resources.persona_no_name
-import dev.marzahn.gloriana.ui.resources.persona_not_set
 import dev.marzahn.gloriana.ui.resources.persona_note_hint
 import dev.marzahn.gloriana.ui.resources.persona_panel_private
 import dev.marzahn.gloriana.ui.resources.persona_panel_sent
-import dev.marzahn.gloriana.ui.resources.persona_pronouns_hint
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
@@ -78,15 +77,12 @@ private fun SentPanel(page: PersonaPageState.Shown, editing: PersonaFieldEditing
         }
       },
       {
-        OptionalField(Res.string.field_pronouns, Res.string.persona_pronouns_hint) {
-          GlorianaTextField(
-            "",
-            {},
-            Modifier.fillMaxWidth(),
-            enabled = false,
-            placeholder = stringResource(Res.string.persona_not_set),
-          )
-        }
+        PronounFields(
+          fields.pronouns,
+          PronounOwner.Persona,
+          { form, text -> onIntent(PersonaIntent.SetPronoun(form, text)) },
+          enabled = enabled,
+        )
       },
     ),
   )

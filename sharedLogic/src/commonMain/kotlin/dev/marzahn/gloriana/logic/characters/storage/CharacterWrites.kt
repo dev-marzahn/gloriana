@@ -3,6 +3,7 @@ package dev.marzahn.gloriana.logic.characters.storage
 import dev.marzahn.gloriana.logic.characters.Character
 import dev.marzahn.gloriana.logic.characters.CharacterFields
 import dev.marzahn.gloriana.logic.characters.CharacterWritePoint
+import dev.marzahn.gloriana.logic.characters.Pronouns
 import dev.marzahn.gloriana.logic.characters.StoredCharacter
 import dev.marzahn.gloriana.logic.debug.Faults
 import dev.marzahn.gloriana.logic.storage.ChatsWithCharacter
@@ -54,6 +55,25 @@ internal class CharacterWrites(
       is StoredCharacter.Readable -> replace(previous, replacement(stored.character))
       is StoredCharacter.Unreadable, null -> CharacterWrite.Inserted(insert(fresh()))
     }
+  }
+
+  suspend fun replacePronouns(id: Uuid, pronouns: Pronouns): Boolean = database.writeTransaction {
+    val previousUpdatedAt = characters.updatedAt(id)
+    if (previousUpdatedAt != null) {
+      with(pronouns.normalised()) {
+        characters.updatePronouns(
+          id,
+          subject,
+          objective,
+          possessive,
+          possessivePronoun,
+          reflexive,
+          clock.updatedAt(previousUpdatedAt),
+        )
+      }
+      faults.reached(CharacterWritePoint.PronounsRowWritten)
+    }
+    previousUpdatedAt != null
   }
 
   suspend fun delete(id: Uuid, chatsToDelete: Set<Uuid>): Boolean = database.writeTransaction {

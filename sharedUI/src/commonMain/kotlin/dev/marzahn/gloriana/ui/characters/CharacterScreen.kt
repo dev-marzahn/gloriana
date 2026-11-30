@@ -30,6 +30,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.marzahn.gloriana.logic.characters.CardFormat
 import dev.marzahn.gloriana.logic.characters.Character
+import dev.marzahn.gloriana.logic.characters.PronounForm
 import dev.marzahn.gloriana.ui.components.BackButton
 import dev.marzahn.gloriana.ui.components.ButtonKind
 import dev.marzahn.gloriana.ui.components.GlorianaButton
@@ -47,12 +48,17 @@ import dev.marzahn.gloriana.ui.files.exportNote
 import dev.marzahn.gloriana.ui.files.proposedFileName
 import dev.marzahn.gloriana.ui.files.rememberFileSaver
 import dev.marzahn.gloriana.ui.chats.StartChatButton
+import dev.marzahn.gloriana.ui.navigation.GuardUnsavedChanges
 import dev.marzahn.gloriana.ui.navigation.LocalShellNavigator
+import dev.marzahn.gloriana.ui.navigation.UnsavedPage
+import dev.marzahn.gloriana.ui.navigation.showsAnywhere
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.avatar_full_screen
+import dev.marzahn.gloriana.ui.resources.changes_not_saved
 import dev.marzahn.gloriana.ui.resources.delete
 import dev.marzahn.gloriana.ui.resources.delete_failed
 import dev.marzahn.gloriana.ui.resources.delete_failed_detail
+import dev.marzahn.gloriana.ui.resources.discard_title
 import dev.marzahn.gloriana.ui.resources.edit
 import dev.marzahn.gloriana.ui.resources.export
 import dev.marzahn.gloriana.ui.resources.export_again
@@ -65,6 +71,7 @@ import dev.marzahn.gloriana.ui.resources.more
 import dev.marzahn.gloriana.ui.resources.not_available_yet
 import dev.marzahn.gloriana.ui.resources.page_error
 import dev.marzahn.gloriana.ui.resources.page_error_detail
+import dev.marzahn.gloriana.ui.resources.pronouns_of
 import dev.marzahn.gloriana.ui.resources.retry
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import dev.marzahn.gloriana.ui.theme.Navigation
@@ -86,6 +93,8 @@ class PageActions(
   val onDismissExportNote: () -> Unit = {},
   val onAvatar: () -> Unit = {},
   val onDelete: () -> Unit = {},
+  val onPronoun: (PronounForm, String) -> Unit = { _, _ -> },
+  val onSavePronouns: () -> Unit = {},
 )
 
 @Composable
@@ -102,8 +111,19 @@ fun CharacterScreen(
     viewModel.pageShown(id)
     onDispose { viewModel.pageHidden(id) }
   }
-  LaunchedEffect(viewModel) { viewModel.closeRequests.collect { navigator.pop(stack) } }
+  DisposableEffect(route) {
+    onDispose {
+      if (!navigator.showsAnywhere { it is CharacterRoute && it.id == id }) viewModel.on(PronounIntent.PageClosed(id))
+    }
+  }
+  LaunchedEffect(viewModel) { viewModel.closeRequests.collect { navigator.closeWithoutAsking(stack, route) } }
   val state by viewModel.state.collectAsStateWithLifecycle()
+  val leaving = (state as? CharacterPageState.Shown)?.let { pronounsLeaveCopy(it.character.fields.name) }
+  GuardUnsavedChanges(route, draft = id) {
+    leaving?.takeIf { viewModel.losesPronounEditsOnLeave(id) }?.let { copy ->
+      UnsavedPage(copy.title, copy.message, copy.quittingName, discard = { viewModel.on(PronounIntent.Discard(id)) })
+    }
+  }
   var exporting by rememberSaveable { mutableStateOf(false) }
   var enlarged by rememberSaveable { mutableStateOf(false) }
   var pendingFormat by rememberSaveable { mutableStateOf<CardFormat?>(null) }
@@ -115,6 +135,8 @@ fun CharacterScreen(
     onDismissExportNote = viewModel::dismissExportNote,
     onAvatar = { enlarged = true },
     onDelete = { viewModel.deletion.ask(id) },
+    onPronoun = { form, text -> viewModel.on(PronounIntent.Set(form, text)) },
+    onSavePronouns = { viewModel.on(PronounIntent.Save) },
   )
   CharacterContent(state, actions, modifier, route.from)
   val shown = state
@@ -180,8 +202,21 @@ private fun ShownPage(state: CharacterPageState.Shown, actions: PageActions) {
       }
     }
     ActionsRow(character.id, state.export, actions)
-    CharacterPanels(character, actions.onRetry)
+    val pronouns = PronounEditing(state.shownPronouns, state.pronouns, actions.onPronoun, actions.onSavePronouns)
+    CharacterPanels(character, pronouns, actions.onRetry)
   }
+}
+
+private class PronounsLeaveCopy(val title: String, val message: String, val quittingName: String)
+
+@Composable
+private fun pronounsLeaveCopy(name: String): PronounsLeaveCopy {
+  val pronounsOf = stringResource(Res.string.pronouns_of, name)
+  return PronounsLeaveCopy(
+    title = stringResource(Res.string.discard_title),
+    message = stringResource(Res.string.changes_not_saved, pronounsOf),
+    quittingName = pronounsOf,
+  )
 }
 
 @Composable

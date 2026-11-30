@@ -108,6 +108,9 @@ class ShellNavigator(
 
 fun ShellNavigator.isAtRoot(destination: Destination): Boolean = stack(destination).size == 1
 
+fun ShellNavigator.showsAnywhere(page: (NavKey) -> Boolean): Boolean =
+  Destination.entries.any { stack(it).any(page) }
+
 fun ShellNavigator.pushedPages(destination: Destination): List<NavKey> = stack(destination).drop(1)
 
 fun ShellNavigator.detailPage(destination: Destination): NavKey? = pushedPages(destination).lastOrNull()

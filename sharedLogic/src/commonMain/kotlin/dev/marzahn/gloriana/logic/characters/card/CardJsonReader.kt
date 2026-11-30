@@ -4,6 +4,7 @@ import dev.marzahn.gloriana.logic.characters.CharacterFields
 import dev.marzahn.gloriana.logic.characters.CharacterNote
 import dev.marzahn.gloriana.logic.characters.KeptCardFields
 import dev.marzahn.gloriana.logic.characters.NoteRole
+import dev.marzahn.gloriana.logic.characters.PronounForm
 import dev.marzahn.gloriana.logic.characters.Pronouns
 import dev.marzahn.gloriana.logic.json.NoFields
 import dev.marzahn.gloriana.logic.json.asString
@@ -91,7 +92,7 @@ internal object CardJsonReader {
       ),
       assets = (fields[ASSETS_KEY] as? JsonArray).orEmpty().takeIf { readsCcv3Keys }.orEmpty().mapNotNull(::assetEntry),
       pronouns = extensions?.objectAt(GLORIANA_KEY)?.objectAt(PRONOUNS_KEY)?.let { forms ->
-        pronouns { forms.string(it.key) }
+        PronounForm.pronouns { forms.string(it.cardKeyAndMacroName) }
       } ?: Pronouns.None,
       kept = keptFields(shape),
       verbatim = shape.root,
