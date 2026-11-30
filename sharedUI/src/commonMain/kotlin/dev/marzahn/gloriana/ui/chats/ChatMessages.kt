@@ -19,7 +19,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -58,7 +58,6 @@ import org.jetbrains.compose.resources.stringResource
 import kotlin.uuid.Uuid
 
 private const val BUBBLE_WIDTH_SHARE = 0.85f
-private const val END_KEY = "end"
 private val PartGap = 4.dp
 private val SkeletonBubbleHeight = 56.dp
 
@@ -75,13 +74,9 @@ internal class BubbleContext(
 @Composable
 internal fun ChatMessages(page: ChatPage, actions: MessageActions, modifier: Modifier = Modifier) {
   val list = rememberLazyListState()
-  val following by remember { derivedStateOf { !(list.lastScrolledBackward && list.canScrollForward) } }
-  val messages = page.messages
-  val endIndex = messages.size + if (messages.isEmpty()) 1 else 0
-  val last = messages.lastOrNull()
-  LaunchedEffect(messages.size, last?.text?.length, last?.look) {
-    if (following) list.scrollToItem(endIndex)
-  }
+  val atLatest by remember { derivedStateOf { !list.canScrollBackward } }
+  val newestFirst = page.messages.asReversed()
+  PinLatestBeforeNextMeasureWhenOneArrives(list, atLatest, newestKey = newestFirst.firstOrNull()?.id)
   val spacing = GlorianaTheme.spacing
   BoxWithConstraints(modifier) {
     val context = BubbleContext(
@@ -95,24 +90,32 @@ internal fun ChatMessages(page: ChatPage, actions: MessageActions, modifier: Mod
       Modifier.fillMaxSize(),
       state = list,
       contentPadding = PaddingValues(horizontal = GlorianaTheme.gutter, vertical = spacing.s16),
-      verticalArrangement = Arrangement.spacedBy(spacing.s16),
+      reverseLayout = true,
+      verticalArrangement = Arrangement.spacedBy(spacing.s16, Alignment.Top),
     ) {
-      if (messages.isEmpty()) item(key = "no-greeting") { NoGreeting(context.speakerName) }
-      items(messages, key = { it.id.toString() }) { MessageBubble(it, context) }
-      item(key = END_KEY) { Box(Modifier.height(0.dp)) }
+      items(newestFirst, key = { it.id.toString() }) { MessageBubble(it, context) }
+      if (newestFirst.isEmpty()) item(key = "no-greeting") { NoGreeting(context.speakerName) }
     }
-    if (!following) JumpToLatest(list, endIndex, Modifier.align(Alignment.BottomCenter).padding(bottom = spacing.s8))
+    if (!atLatest) JumpToLatest(list, Modifier.align(Alignment.BottomCenter).padding(bottom = spacing.s8))
   }
 }
 
 @Composable
-private fun JumpToLatest(list: LazyListState, endIndex: Int, modifier: Modifier = Modifier) {
+private fun PinLatestBeforeNextMeasureWhenOneArrives(list: LazyListState, atLatest: Boolean, newestKey: Uuid?) {
+  DisposableEffect(newestKey) {
+    if (atLatest) list.requestScrollToItem(0)
+    onDispose {}
+  }
+}
+
+@Composable
+private fun JumpToLatest(list: LazyListState, modifier: Modifier = Modifier) {
   val scope = rememberCoroutineScope()
   val reducedMotion = GlorianaTheme.reducedMotion
   GlorianaButton(
     stringResource(Res.string.jump_to_latest),
     onClick = {
-      scope.launch { if (reducedMotion) list.scrollToItem(endIndex) else list.animateScrollToItem(endIndex) }
+      scope.launch { if (reducedMotion) list.scrollToItem(0) else list.animateScrollToItem(0) }
     },
     modifier = modifier,
     kind = ButtonKind.Secondary,

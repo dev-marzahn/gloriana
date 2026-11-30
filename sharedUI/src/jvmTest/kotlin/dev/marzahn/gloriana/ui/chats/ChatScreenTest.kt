@@ -17,6 +17,9 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToIndex
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeDown
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -33,6 +36,7 @@ import dev.marzahn.gloriana.ui.resources.chat_deleted_character_name
 import dev.marzahn.gloriana.ui.resources.chat_settings
 import dev.marzahn.gloriana.ui.resources.composer_send
 import dev.marzahn.gloriana.ui.resources.composer_stop
+import dev.marzahn.gloriana.ui.resources.jump_to_latest
 import dev.marzahn.gloriana.ui.resources.message_image
 import dev.marzahn.gloriana.ui.resources.no_connection_box
 import dev.marzahn.gloriana.ui.resources.retry
@@ -110,6 +114,36 @@ class ChatScreenTest {
   }
 
   private fun text(resource: org.jetbrains.compose.resources.StringResource) = runBlocking { getString(resource) }
+
+  private val longChat = List(12) {
+    ShownMessage(Uuid.random(), it % 2 == 0, "Line $it. ".repeat(12), MessageLook.Complete)
+  }
+
+  private class ResizableChat(messages: List<ShownMessage>) {
+    var height by mutableStateOf(800.dp)
+    var messages by mutableStateOf(messages)
+  }
+
+  private fun ComposeUiTest.showResizable(chat: ResizableChat) {
+    setContent {
+      val ui = ChatUi(ChatPageState.Shown(page(chat.messages)), note = null, ask = null)
+      Box(Modifier.size(phone, chat.height)) {
+        GlorianaTheme(WidthClass.of(phone)) { Content(ui, TextFieldState(), Recorded()) }
+      }
+    }
+    waitForIdle()
+  }
+
+  private fun ComposeUiTest.assertFullyShown(message: ShownMessage) {
+    val list = onNode(hasScrollToIndexAction()).getBoundsInRoot()
+    val shown = onNodeWithText(message.text.trim(), substring = true, useUnmergedTree = true).getBoundsInRoot()
+    assertTrue(shown.top >= list.top && shown.bottom <= list.bottom, "${message.text} at $shown, messages at $list")
+  }
+
+  private fun ComposeUiTest.assertScrolledBack() {
+    onNodeWithText(longChat.last().text.trim(), substring = true, useUnmergedTree = true).assertDoesNotExist()
+    onNodeWithText(text(Res.string.jump_to_latest)).assertExists()
+  }
 
   @Test
   fun `a typed message sends`() = runComposeUiTest {
@@ -248,5 +282,91 @@ class ChatScreenTest {
     val list = onNode(hasScrollToIndexAction()).getBoundsInRoot()
     val retry = onNodeWithText(text(Res.string.retry)).getBoundsInRoot()
     assertTrue(retry.top >= list.top && retry.bottom <= list.bottom, "Retry at $retry, messages at $list")
+  }
+
+  @Test
+  fun `the latest message stays fully in view as the keyboard opens, resizes and closes`() = runComposeUiTest {
+    val chat = ResizableChat(longChat)
+    showResizable(chat)
+    listOf(450.dp, 520.dp, 380.dp, 800.dp).forEach { keyboardLeaves ->
+      chat.height = keyboardLeaves
+      waitForIdle()
+      assertFullyShown(longChat.last())
+    }
+  }
+
+  @Test
+  fun `the first frame after the keyboard opens already shows the latest message in full`() = runComposeUiTest {
+    val chat = ResizableChat(longChat)
+    showResizable(chat)
+    mainClock.autoAdvance = false
+    chat.height = 450.dp
+    mainClock.advanceTimeByFrame()
+    assertFullyShown(longChat.last())
+  }
+
+  @Test
+  fun `a reply streaming while the keyboard is open grows in full view`() = runComposeUiTest {
+    val reply = ShownMessage(Uuid.random(), byUser = false, text = "Once", look = MessageLook.Writing)
+    val chat = ResizableChat(longChat + reply)
+    showResizable(chat)
+    chat.height = 450.dp
+    waitForIdle()
+    (1..6).map { reply.copy(text = "Once upon a time, ".repeat(it * 2)) }.forEach { grown ->
+      chat.messages = longChat + grown
+      waitForIdle()
+      assertFullyShown(grown)
+    }
+  }
+
+  @Test
+  fun `a message sent while the keyboard is open shows in full`() = runComposeUiTest {
+    val chat = ResizableChat(longChat)
+    showResizable(chat)
+    chat.height = 450.dp
+    waitForIdle()
+    val sent = ShownMessage(Uuid.random(), byUser = true, text = "Hello again.", look = MessageLook.Complete)
+    chat.messages = longChat + sent
+    waitForIdle()
+    assertFullyShown(sent)
+  }
+
+  @Test
+  fun `a reader scrolled back is not pulled to the latest as the keyboard opens or a message arrives`() =
+    runComposeUiTest {
+      val chat = ResizableChat(longChat)
+      showResizable(chat)
+      repeat(longChat.size) { onNode(hasScrollToIndexAction()).performTouchInput { swipeDown() } }
+      assertFullyShown(longChat.first())
+      chat.height = 450.dp
+      waitForIdle()
+      assertScrolledBack()
+      val later = ShownMessage(Uuid.random(), byUser = false, text = "Later.", look = MessageLook.Complete)
+      chat.messages = longChat + later
+      waitForIdle()
+      assertScrolledBack()
+      onNodeWithText(later.text, useUnmergedTree = true).assertDoesNotExist()
+    }
+
+  @Test
+  fun `with the keyboard open, scrolling still reaches the first and the latest message`() = runComposeUiTest {
+    val chat = ResizableChat(longChat)
+    showResizable(chat)
+    chat.height = 450.dp
+    waitForIdle()
+    val list = onNode(hasScrollToIndexAction())
+    list.performScrollToIndex(longChat.lastIndex)
+    assertFullyShown(longChat.first())
+    list.performScrollToIndex(0)
+    assertFullyShown(longChat.last())
+  }
+
+  @Test
+  fun `a short chat starts at the top, under the header`() = runComposeUiTest {
+    val greeting = longChat.first()
+    showResizable(ResizableChat(listOf(greeting)))
+    val list = onNode(hasScrollToIndexAction()).getBoundsInRoot()
+    val shown = onNodeWithText(greeting.text, useUnmergedTree = true).getBoundsInRoot()
+    assertTrue(shown.top - list.top < (list.bottom - list.top) / 4, "greeting at $shown, messages at $list")
   }
 }
