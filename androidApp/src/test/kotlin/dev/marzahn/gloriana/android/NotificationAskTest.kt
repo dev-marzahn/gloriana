@@ -25,7 +25,7 @@ import kotlin.uuid.Uuid
 private class MemoryFlag(override var asked: Boolean = false) : AskedFlag
 
 private object IdleKeepAlive : KeepAlive {
-  override suspend fun start(opening: BackgroundNotice, shown: Flow<BackgroundNotice?>, losses: KeepAliveLosses) = Unit
+  override suspend fun start(shown: Flow<BackgroundNotice?>, losses: KeepAliveLosses) = Unit
 
   override fun stop() = Unit
 

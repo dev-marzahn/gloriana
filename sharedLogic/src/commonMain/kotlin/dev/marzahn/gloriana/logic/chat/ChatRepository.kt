@@ -6,11 +6,7 @@ import dev.marzahn.gloriana.logic.assets.isStorageFull
 import dev.marzahn.gloriana.logic.chat.storage.ChatDao
 import dev.marzahn.gloriana.logic.chat.storage.ChatRemovals
 import dev.marzahn.gloriana.logic.chat.storage.ChatWrites
-import dev.marzahn.gloriana.logic.connection.ConnectionRepository
-import dev.marzahn.gloriana.logic.personas.PersonaPrompts
-import dev.marzahn.gloriana.logic.presets.PresetRepository
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlin.uuid.Uuid
 
@@ -21,9 +17,6 @@ class ChatRepository internal constructor(
   private val openings: ChatOpenings,
   private val targets: ChatSettingTargets,
   private val shippedDefaults: ShippedDefaultsAtStart,
-  private val personas: PersonaPrompts,
-  private val presets: PresetRepository,
-  private val connections: ConnectionRepository,
 ) {
   fun chats(): Flow<List<ChatSummary>> =
     dao.observeList().map { rows -> rows.map { it.toSummary() }.sortedByDescending { it.activeAt } }
@@ -37,12 +30,8 @@ class ChatRepository internal constructor(
     dao.observeShownMessages(chatId).map { rows -> rows.map { it.toMessage() } }
 
   suspend fun newChatDefaults(): NewChatDefaults {
-    shippedDefaults.missing.await()
-    return NewChatDefaults(
-      personaId = personas.defaultPersonaId(),
-      presetId = presets.defaultPreset().first(),
-      connectionId = connections.defaultConnection().first(),
-    )
+    shippedDefaults.written.await()
+    return targets.defaults()
   }
 
   suspend fun start(chat: NewChat): StartChatResult =

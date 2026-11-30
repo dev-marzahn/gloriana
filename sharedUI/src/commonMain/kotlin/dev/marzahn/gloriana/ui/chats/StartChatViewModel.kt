@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dev.marzahn.gloriana.logic.characters.Character
 import dev.marzahn.gloriana.logic.characters.CharacterRepository
+import dev.marzahn.gloriana.logic.characters.StoredCharacter
 import dev.marzahn.gloriana.logic.chat.ChatRepository
 import dev.marzahn.gloriana.logic.chat.Greeting
 import dev.marzahn.gloriana.logic.chat.NewChat
@@ -13,6 +14,7 @@ import dev.marzahn.gloriana.ui.messages.AppMessage
 import dev.marzahn.gloriana.ui.messages.AppMessages
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.start_chat_character_deleted
+import dev.marzahn.gloriana.ui.resources.start_chat_character_unreadable
 import dev.marzahn.gloriana.ui.state.WhileCollected
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -31,6 +33,7 @@ import kotlinx.coroutines.flow.runningFold
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.getString
 import kotlin.uuid.Uuid
 
@@ -63,8 +66,6 @@ sealed interface StartChatState {
     val knownNames: Map<Uuid, String>,
   ) : StartChatState {
     val canStart: Boolean get() = !starting && picks.ids.personaId != null && picks.ids.presetId != null
-
-    fun picked(kind: PickerKind): PickerItem? = lists.of(kind).firstOrNull { it.id == picks.ids[kind] }
   }
 }
 
@@ -128,22 +129,28 @@ class StartChatViewModel(
     progress.value = Progress(StartPhase.Starting)
     viewModelScope.launch {
       val chat = NewChat(ready.character.id, personaId, presetId, ids.connectionId, ready.picks.greeting)
-      when (val result = chats.start(chat)) {
-        is StartChatResult.Started -> {
-          progress.value = Progress(StartPhase.Started)
-          outcomes.emit(StartOutcome.Started(result.chatId))
-        }
-        StartChatResult.CharacterGone -> characterGone(ready.character.name)
-        StartChatResult.GreetingGone -> {
-          picks.update { it?.copy(greeting = Greeting.First) }
-          progress.value = Progress()
-        }
-        StartChatResult.PersonaGone -> pickedGone(ready, PickerKind.Persona)
-        StartChatResult.PresetGone -> pickedGone(ready, PickerKind.Preset)
-        StartChatResult.ConnectionGone -> pickedGone(ready, PickerKind.Connection)
-        StartChatResult.StorageFull -> progress.value = Progress(note = StartNote.StorageFull)
-        StartChatResult.Failed -> progress.value = Progress(note = StartNote.Failed)
+      handle(chats.start(chat), ready)
+    }
+  }
+
+  private suspend fun handle(result: StartChatResult, ready: StartChatState.Ready) {
+    when (result) {
+      is StartChatResult.Started -> {
+        progress.value = Progress(StartPhase.Started)
+        outcomes.emit(StartOutcome.Started(result.chatId))
       }
+      StartChatResult.CharacterGone -> close(Closing(Res.string.start_chat_character_deleted, ready.character.name))
+      StartChatResult.CharacterUnreadable ->
+        close(Closing(Res.string.start_chat_character_unreadable, ready.character.name))
+      StartChatResult.GreetingGone -> {
+        picks.update { it?.copy(greeting = Greeting.First) }
+        progress.value = Progress()
+      }
+      StartChatResult.PersonaGone -> pickedGone(ready, PickerKind.Persona)
+      StartChatResult.PresetGone -> pickedGone(ready, PickerKind.Preset)
+      StartChatResult.ConnectionGone -> pickedGone(ready, PickerKind.Connection)
+      StartChatResult.StorageFull -> progress.value = Progress(note = StartNote.StorageFull)
+      StartChatResult.Failed -> progress.value = Progress(note = StartNote.Failed)
     }
   }
 
@@ -156,21 +163,20 @@ class StartChatViewModel(
 
   private suspend fun defaultIdOf(kind: PickerKind): Uuid? = chats.newChatDefaults().toPicks().ids[kind]
 
-  private suspend fun characterGone(name: String) {
+  private suspend fun close(closing: Closing) {
     if (!closed.compareAndSet(expect = false, update = true)) return
-    messages.show(AppMessage(getString(Res.string.start_chat_character_deleted, name)))
+    messages.show(AppMessage(getString(closing.message, closing.name)))
     outcomes.emit(StartOutcome.Closed)
   }
 
   private fun knownChoices(): Flow<KnownChoices> =
     choices.lists.runningFold(KnownChoices.None) { known, lists -> known.after(lists) }.drop(1)
 
-  private fun characterOf(id: Uuid): Flow<StartCharacter?> = characters.character(id)
-    .map { it?.toStart() }
+  private fun characterOf(id: Uuid): Flow<StartCharacter?> = characters.storedCharacter(id)
     .runningFold(CharacterStep(null, null)) { step, now -> CharacterStep(step.now, now) }
     .drop(1)
-    .onEach { step -> step.goneName?.let { characterGone(it) } }
-    .map { it.now }
+    .onEach { step -> step.closing?.let { close(it) } }
+    .map { (it.now as? StoredCharacter.Readable)?.character?.toStart() }
 
   private fun stateOf(
     character: StartCharacter?,
@@ -193,8 +199,15 @@ private class KnownChoices(val lists: ChoiceLists, val names: Map<Uuid, String>)
   }
 }
 
-private class CharacterStep(val before: StartCharacter?, val now: StartCharacter?) {
-  val goneName: String? get() = before?.name?.takeIf { now == null }
+private class Closing(val message: StringResource, val name: String)
+
+private class CharacterStep(val before: StoredCharacter?, val now: StoredCharacter?) {
+  val closing: Closing?
+    get() = when (now) {
+      is StoredCharacter.Readable -> null
+      is StoredCharacter.Unreadable -> Closing(Res.string.start_chat_character_unreadable, now.name)
+      null -> before?.let { Closing(Res.string.start_chat_character_deleted, it.name) }
+    }
 }
 
 private fun Character.toStart() =

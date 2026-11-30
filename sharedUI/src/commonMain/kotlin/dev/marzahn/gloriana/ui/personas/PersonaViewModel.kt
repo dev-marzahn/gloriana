@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dev.marzahn.gloriana.logic.personas.Persona
 import dev.marzahn.gloriana.logic.personas.PersonaFields
+import dev.marzahn.gloriana.logic.personas.PersonaLookup
 import dev.marzahn.gloriana.logic.personas.PersonaRepository
 import dev.marzahn.gloriana.ui.state.DefaultMarked
 import dev.marzahn.gloriana.ui.state.DraftEdit
@@ -76,11 +77,11 @@ sealed interface PersonaPageState {
     val session: PersonaSession,
     val isDefault: Boolean,
   ) : PersonaPageState {
-    val fields: PersonaFields = session.editing?.draft ?: stored?.fields ?: PersonaSession.BlankFields
+    val fields: PersonaFields = session.unsaved?.draft ?: stored?.fields ?: PersonaSession.BlankFields
 
     val savedName: String get() = stored?.fields?.name.orEmpty()
 
-    val hasChanges: Boolean get() = session.hasChanges
+    val losesEditsOnLeave: Boolean get() = session.losesEditsOnLeave
 
     val canSave: Boolean get() = session.canSave(route)
   }
@@ -88,6 +89,7 @@ sealed interface PersonaPageState {
 
 class PersonaViewModel(
   private val repository: PersonaRepository,
+  private val lookup: PersonaLookup,
   private val sessions: PersonaSessions,
   private val commands: PersonaCommands,
 ) : ViewModel() {
@@ -134,8 +136,11 @@ class PersonaViewModel(
   @OptIn(ExperimentalCoroutinesApi::class)
   private fun pageState(route: PersonaRoute): Flow<PersonaPageState> = when (route) {
     is PersonaRoute.New -> sessions.session(route).flatMapLatest { session ->
-      session.savedAs?.let { pageState(PersonaRoute.Saved(it)) }
-        ?: flowOf(PersonaPageState.Shown(route, null, session, isDefault = false))
+      if (session.saved) {
+        pageState(PersonaRoute.Saved(route.opening.id))
+      } else {
+        flowOf(PersonaPageState.Shown(route, null, session, isDefault = false))
+      }
     }
     is PersonaRoute.Saved -> combine(follow(route), sessions.session(route)) { row, session ->
       when (row) {
@@ -148,6 +153,6 @@ class PersonaViewModel(
   }
 
   private fun follow(route: PersonaRoute.Saved): Flow<StoredRow<DefaultMarked<Persona>>> =
-    reads.follow(route) { repository.persona(route.id).markedDefaultWhen(route.id, repository.defaultPersona()) }
+    reads.follow(route) { repository.persona(route.id).markedDefaultWhen(route.id, lookup.default()) }
       .onEach { row -> if (row is StoredValue.Found) sessions.storedNow(route, row.value.row.fields) }
 }

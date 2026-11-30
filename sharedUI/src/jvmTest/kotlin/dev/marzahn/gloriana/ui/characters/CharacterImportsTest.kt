@@ -1,6 +1,7 @@
 package dev.marzahn.gloriana.ui.characters
 
 import dev.marzahn.gloriana.logic.app.ApplicationScope
+import dev.marzahn.gloriana.logic.app.ProblemLog
 import dev.marzahn.gloriana.logic.characters.AlreadyInLibrary
 import dev.marzahn.gloriana.logic.characters.AlreadyInLibraryAnswer
 import dev.marzahn.gloriana.logic.characters.AlreadyInLibraryChoice
@@ -22,6 +23,7 @@ import dev.marzahn.gloriana.logic.tasks.TaskProgress
 import dev.marzahn.gloriana.logic.tasks.TaskRunner
 import dev.marzahn.gloriana.ui.messages.AppMessages
 import dev.marzahn.gloriana.ui.resources.Res
+import dev.marzahn.gloriana.ui.resources.import_failed_some
 import dev.marzahn.gloriana.ui.resources.snack_imported
 import dev.marzahn.gloriana.ui.resources.snack_imported_one
 import dev.marzahn.gloriana.ui.resources.snack_needs_answer
@@ -68,6 +70,8 @@ private sealed interface Step {
 
   data object Hang : Step
 
+  data object Throw : Step
+
   data object HangThenWindDownSlowly : Step
 }
 
@@ -93,6 +97,7 @@ private class ScriptedImporter(
           hanging.complete(Unit)
           awaitCancellation()
         }
+        Step.Throw -> error("the import broke")
         Step.HangThenWindDownSlowly -> {
           hanging.complete(Unit)
           try {
@@ -109,13 +114,14 @@ private class ScriptedImporter(
 
   override suspend fun nameOf(id: Uuid): String? = names[id]
 
-  private fun question(file: String, existing: String, left: Int) =
-    AlreadyInLibrary(file, CharacterSummary(Uuid.random(), existing, null), left, false, false)
+  private fun question(file: String, existing: String, left: Int): AlreadyInLibrary {
+    val summary = CharacterSummary(Uuid.random(), existing, null, creator = "", characterVersion = "")
+    return AlreadyInLibrary(file, summary, left, false, false)
+  }
 }
 
 private class RecordingKeepAlive : KeepAlive {
   private var session: Pair<Flow<BackgroundNotice?>, KeepAliveLosses>? = null
-  var opening: BackgroundNotice? = null
   var started = 0
   var stopped = 0
 
@@ -123,8 +129,7 @@ private class RecordingKeepAlive : KeepAlive {
 
   fun losses(): KeepAliveLosses = checkNotNull(session).second
 
-  override suspend fun start(opening: BackgroundNotice, shown: Flow<BackgroundNotice?>, losses: KeepAliveLosses) {
-    this.opening = opening
+  override suspend fun start(shown: Flow<BackgroundNotice?>, losses: KeepAliveLosses) {
     session = shown to losses
     started++
   }
@@ -141,6 +146,8 @@ class CharacterImportsTest {
   private val importDispatcher = StandardTestDispatcher()
   private val scope = ApplicationScope(importDispatcher) { throw it }
   private val messages = AppMessages()
+  private val problems = mutableListOf<String>()
+  private val log = ProblemLog { message, _ -> problems += message }
   private val keepAlive = RecordingKeepAlive()
   private val runner = TaskRunner(scope, keepAlive)
   private val oren = Uuid.random()
@@ -150,8 +157,10 @@ class CharacterImportsTest {
   @AfterTest
   fun stop() = scope.cancel()
 
-  private fun imports(vararg steps: Pair<String, Step>) =
-    CharacterImports(ScriptedImporter(steps.toMap(), mapOf(oren to "Oren", wren to "Wren")), runner, scope, messages)
+  private fun imports(vararg steps: Pair<String, Step>): CharacterImports {
+    val importer = ScriptedImporter(steps.toMap(), mapOf(oren to "Oren", wren to "Wren"))
+    return CharacterImports(importer, runner, scope, messages, log)
+  }
 
   private fun imported(id: Uuid) = Step.Result(FileImportResult.Imported(id))
 
@@ -211,6 +220,35 @@ class CharacterImportsTest {
   }
 
   @Test
+  fun `an import that throws logs why, fails its unfinished files and goes on to the next pick`() = runImportTest {
+    val imports = imports("oren.png" to imported(oren), "broken.png" to Step.Throw, "never.png" to imported(wren))
+    imports.start(listOf(NamedFile("oren.png"), NamedFile("broken.png"), NamedFile("never.png")))
+    imports.start(listOf(NamedFile("oren.png")))
+    val announced = messages.messages.take(2).toList().map { it.text }
+    val failedTwoOfThree = getPluralString(Res.plurals.import_failed_some, 2, 2, 3)
+    assertEquals(listOf(failedTwoOfThree, getString(Res.string.snack_imported_one, "Oren")), announced)
+    val note = imports.state.first { it.note != null && it.running.isEmpty() }.note as ImportNote.Failed
+    assertEquals(listOf("broken.png", "never.png"), note.failures.map { it.name })
+    assertEquals(listOf(ImportFailure.CouldNotSave, ImportFailure.CouldNotSave), note.failures.map { it.reason })
+    runner.processHold.first { it == ProcessHold.Released }
+    assertEquals(1, problems.size)
+  }
+
+  @Test
+  fun `a refused keep-alive shows the refused note while the import runs`() = runImportTest {
+    val importer = ScriptedImporter(mapOf("slow.png" to Step.Hang), emptyMap())
+    val imports = CharacterImports(importer, runner, scope, messages, log)
+    assertEquals(false, imports.backgroundRefused.first())
+    imports.start(listOf(NamedFile("slow.png")))
+    importer.hanging.await()
+    keepAlive.losses().refused()
+    imports.backgroundRefused.first { it }
+    keepAlive.losses().backgroundTimeRanOut()
+    imports.state.first { it.note != null }
+    assertEquals(false, imports.backgroundRefused.first())
+  }
+
+  @Test
   fun `a question outside Library waits at its file and asks through a Snackbar`() = runImportTest {
     var answered: AlreadyInLibraryChoice? = null
     val ask = Step.Ask("Oren") { answer ->
@@ -233,7 +271,7 @@ class CharacterImportsTest {
   fun `background time running out reports the files cut off`() = runImportTest {
     val steps = mapOf("oren.png" to imported(oren), "slow.png" to Step.Hang, "wren.json" to imported(wren))
     val importer = ScriptedImporter(steps, emptyMap())
-    val imports = CharacterImports(importer, runner, scope, messages)
+    val imports = CharacterImports(importer, runner, scope, messages, log)
     imports.start(listOf(NamedFile("oren.png"), NamedFile("slow.png"), NamedFile("wren.json")))
     importer.hanging.await()
     keepAlive.losses().backgroundTimeRanOut()
@@ -247,7 +285,7 @@ class CharacterImportsTest {
   fun `background time running out cuts off a pick still waiting for the one before`() = runImportTest {
     val steps = mapOf("slow.png" to Step.Hang, "oren.png" to imported(oren))
     val importer = ScriptedImporter(steps, emptyMap())
-    val imports = CharacterImports(importer, runner, scope, messages)
+    val imports = CharacterImports(importer, runner, scope, messages, log)
     imports.start(listOf(NamedFile("slow.png")))
     imports.start(listOf(NamedFile("oren.png")))
     importer.hanging.await()
@@ -267,7 +305,7 @@ class CharacterImportsTest {
   fun `a pick started while a cut-off import winds down is imported, not reported cut off`() = runImportTest {
     val steps = mapOf("slow.png" to Step.HangThenWindDownSlowly, "oren.png" to imported(oren))
     val importer = ScriptedImporter(steps, mapOf(oren to "Oren"))
-    val imports = CharacterImports(importer, runner, scope, messages)
+    val imports = CharacterImports(importer, runner, scope, messages, log)
     imports.start(listOf(NamedFile("slow.png")))
     importer.hanging.await()
     keepAlive.losses().backgroundTimeRanOut()
@@ -312,7 +350,6 @@ class CharacterImportsTest {
     val imports = imports("oren.png" to imported(oren), "wren.json" to ask)
     imports.start(listOf(NamedFile("oren.png"), NamedFile("wren.json")))
     imports.state.first { it.question != null }
-    assertEquals(BackgroundNotice.Import(1, TaskProgress(done = 0, of = 2), replyChats = 0), keepAlive.opening)
     assertEquals(BackgroundNotice.ImportNeedsAnswer, keepAlive.shown().first())
     assertEquals(1, keepAlive.started)
     assertEquals(ProcessHold.Held, runner.processHold.value)
@@ -324,9 +361,9 @@ class CharacterImportsTest {
   @Test
   fun `the import's notice moves on to the next file once one is done`() = runImportTest {
     val importer = ScriptedImporter(mapOf("oren.png" to imported(oren), "wren.json" to Step.Hang), emptyMap())
-    val imports = CharacterImports(importer, runner, scope, messages)
+    val imports = CharacterImports(importer, runner, scope, messages, log)
     imports.start(listOf(NamedFile("oren.png"), NamedFile("wren.json")))
     importer.hanging.await()
-    assertEquals(BackgroundNotice.Import(2, TaskProgress(done = 1, of = 2), replyChats = 0), keepAlive.shown().first())
+    assertEquals(BackgroundNotice.Import(TaskProgress(done = 1, of = 2), replyChats = 0), keepAlive.shown().first())
   }
 }

@@ -5,10 +5,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -17,16 +14,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import dev.marzahn.gloriana.ui.components.AppMark
 import dev.marzahn.gloriana.ui.components.ButtonKind
 import dev.marzahn.gloriana.ui.components.DefaultMark
 import dev.marzahn.gloriana.ui.components.GlorianaButton
-import dev.marzahn.gloriana.ui.components.GlorianaTextField
 import dev.marzahn.gloriana.ui.components.InfoCard
-import dev.marzahn.gloriana.ui.components.LabelledField
 import dev.marzahn.gloriana.ui.components.ListDensity
 import dev.marzahn.gloriana.ui.components.ListRow
 import dev.marzahn.gloriana.ui.components.NoteCard
@@ -36,17 +29,16 @@ import dev.marzahn.gloriana.ui.components.RowLine
 import dev.marzahn.gloriana.ui.components.RowTile
 import dev.marzahn.gloriana.ui.components.boldThenPlain
 import dev.marzahn.gloriana.ui.components.chevron
-import dev.marzahn.gloriana.ui.components.textWithCode
 import dev.marzahn.gloriana.ui.connections.NewConnectionStart
 import dev.marzahn.gloriana.ui.connections.TemplateRow
 import dev.marzahn.gloriana.ui.personas.NameProblem
+import dev.marzahn.gloriana.ui.personas.PersonaNameField
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.ic_arrow_forward_20
 import dev.marzahn.gloriana.ui.resources.ic_check_circle_filled_20
 import dev.marzahn.gloriana.ui.resources.ic_hub_20
 import dev.marzahn.gloriana.ui.resources.ic_info_20
 import dev.marzahn.gloriana.ui.resources.joined_by_dot
-import dev.marzahn.gloriana.ui.resources.persona_name_hint
 import dev.marzahn.gloriana.ui.resources.saving
 import dev.marzahn.gloriana.ui.resources.setup_begin
 import dev.marzahn.gloriana.ui.resources.setup_bring_character
@@ -79,7 +71,6 @@ import org.jetbrains.compose.resources.stringResource
 
 private val WelcomeMarkSize = 56.dp
 private val NumberSize = 28.dp
-private const val NAME_PLACEHOLDER = "{{user}}"
 
 private class WelcomeRow(val title: StringResource, val line: StringResource, val done: Boolean)
 
@@ -199,22 +190,15 @@ internal fun YouStep(state: SetupState.Shown, onIntent: (SetupIntent) -> Unit, a
   SetupFrame(SetupStep.You, actions, primary) {
     SetupHeading(stringResource(Res.string.setup_you_title), stringResource(Res.string.setup_you_text))
     NotSavedNote(entry.problem)
-    val error = stringResource(Res.string.setup_name_empty).takeIf { entry.problem == NameProblem.Empty }
-    LabelledField(
+    PersonaNameField(
       stringResource(Res.string.setup_your_name),
-      hint = textWithCode(Res.string.persona_name_hint, NAME_PLACEHOLDER),
-      error = error,
-    ) {
-      GlorianaTextField(
-        state.shownName,
-        { onIntent(SetupIntent.TypeName(it)) },
-        Modifier.fillMaxWidth().focusRequester(focus),
-        enabled = !entry.saving,
-        error = error,
-        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-        keyboardActions = KeyboardActions(onDone = { submit() }),
-      )
-    }
+      state.shownName,
+      { onIntent(SetupIntent.TypeName(it)) },
+      focus,
+      error = stringResource(Res.string.setup_name_empty).takeIf { entry.problem == NameProblem.Empty },
+      enabled = !entry.saving,
+      onDone = submit,
+    )
     InfoCard(Res.drawable.ic_info_20) { MutedLine(stringResource(Res.string.setup_you_info)) }
   }
 }

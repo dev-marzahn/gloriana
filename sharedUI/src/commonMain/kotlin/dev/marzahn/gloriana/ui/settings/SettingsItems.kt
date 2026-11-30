@@ -1,5 +1,7 @@
 package dev.marzahn.gloriana.ui.settings
 
+import dev.marzahn.gloriana.ui.lists.ADD_ROW_KEY
+import dev.marzahn.gloriana.ui.lists.rowOrAddRowAt
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.settings_group_chats
 import dev.marzahn.gloriana.ui.resources.settings_group_connections
@@ -28,7 +30,7 @@ internal sealed interface SettingsItem {
   }
 
   data object Add : SettingsItem {
-    override val key = "add"
+    override val key = ADD_ROW_KEY
   }
 
   data object Empty : SettingsItem {
@@ -83,7 +85,10 @@ internal class SettingsRows(state: SettingsState, inPane: Boolean, reordering: B
   }
 
   val focusAfterDelete: String? = (state.focus as? ListFocus.Row)?.let { focused ->
-    connections.getOrNull(focused.index)?.let { it.id.toString() }
-      ?: after.firstOrNull { it == SettingsItem.Add || it == SettingsItem.Empty }?.key
+    rowOrAddRowAt(
+      focused.index,
+      connections.map { it.id },
+      after.firstOrNull { it == SettingsItem.Add || it == SettingsItem.Empty }?.key,
+    )
   }
 }

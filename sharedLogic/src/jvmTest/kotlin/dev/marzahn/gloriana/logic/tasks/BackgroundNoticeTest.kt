@@ -8,7 +8,7 @@ class BackgroundNoticeTest {
   private val oren = Uuid.random()
   private val wren = Uuid.random()
   private val progress = TaskProgress(done = 1, of = 3)
-  private val import = TaskNotice.Import(importing = 2, progress, needsAnswer = false)
+  private val import = TaskNotice.Import(progress, needsAnswer = false)
 
   @Test
   fun `one reply names its chat`() {
@@ -24,7 +24,7 @@ class BackgroundNoticeTest {
   @Test
   fun `an import leads and counts the reply chats beside it`() {
     val running = listOf(TaskNotice.Reply(oren), import, TaskNotice.Reply(wren))
-    assertEquals(BackgroundNotice.Import(2, progress, replyChats = 2), BackgroundNotice.of(running))
+    assertEquals(BackgroundNotice.Import(progress, replyChats = 2), BackgroundNotice.of(running))
   }
 
   @Test

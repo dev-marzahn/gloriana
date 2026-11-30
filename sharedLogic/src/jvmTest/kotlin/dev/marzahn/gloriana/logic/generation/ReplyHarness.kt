@@ -2,6 +2,7 @@ package dev.marzahn.gloriana.logic.generation
 
 import dev.marzahn.gloriana.logic.app.ApplicationScope
 import dev.marzahn.gloriana.logic.app.ProblemLog
+import dev.marzahn.gloriana.logic.characters.CharacterDeletes
 import dev.marzahn.gloriana.logic.characters.CharacterLookup
 import dev.marzahn.gloriana.logic.chat.Chat
 import dev.marzahn.gloriana.logic.chat.ChatLibrary
@@ -16,6 +17,7 @@ import dev.marzahn.gloriana.logic.connection.api.SecretsCheck
 import dev.marzahn.gloriana.logic.connection.api.StubHostReplies
 import dev.marzahn.gloriana.logic.connection.api.TEST_KEY
 import dev.marzahn.gloriana.logic.connection.api.VaultModelApi
+import dev.marzahn.gloriana.logic.storage.ChatsWithCharacter
 import dev.marzahn.gloriana.logic.storage.DatabaseOpenedAtStart
 import dev.marzahn.gloriana.logic.tasks.KeepAlive
 import dev.marzahn.gloriana.logic.tasks.KeepAliveLosses
@@ -39,7 +41,11 @@ class LosableKeepAlive : KeepAlive {
   @Volatile
   var losses: KeepAliveLosses? = null
 
-  override suspend fun start(opening: BackgroundNotice, shown: Flow<BackgroundNotice?>, losses: KeepAliveLosses) {
+  @Volatile
+  var failsToStart = false
+
+  override suspend fun start(shown: Flow<BackgroundNotice?>, losses: KeepAliveLosses) {
+    check(!failsToStart) { "The keep-alive could not start" }
     this.losses = losses
   }
 
@@ -108,6 +114,9 @@ internal class ReplyHarness(
     ReplyRun(library.repository, library.replyRows, ReplyStream(api, library.replyRows, log, saveInterval), live, log),
     live,
   )
+
+  fun characterDeletes(chats: ChatsWithCharacter = library.characters.chats) =
+    CharacterDeletes(library.characters.repository, chats, live, scope)
 
   suspend fun chat(
     mode: String = "normal",

@@ -10,6 +10,7 @@ import dev.marzahn.gloriana.logic.connection.storage.StoredConnection
 import dev.marzahn.gloriana.logic.connection.storage.decoded
 import dev.marzahn.gloriana.logic.connection.storage.readableOrNull
 import dev.marzahn.gloriana.logic.keys.KeyVault
+import dev.marzahn.gloriana.logic.settings.ChatsOnDelete
 import dev.marzahn.gloriana.logic.settings.MakeDefaultResult
 import dev.marzahn.gloriana.logic.storage.ChatSetting
 import dev.marzahn.gloriana.logic.storage.ChatsUsing
@@ -58,12 +59,8 @@ class ConnectionRepository internal constructor(
 
   fun connection(id: Uuid): Flow<Connection?> = dao.observe(id).map { it?.readableOrNull() }
 
-  fun defaultConnection(): Flow<Uuid?> = default.observe()
-
-  suspend fun chatsOnDelete(id: Uuid): ChatsOnDelete = ChatsOnDelete(
-    chats = chats.count(ChatSetting.Connection, id),
-    movingTo = default.currentOtherThan(id)?.let { dao.name(it) },
-  )
+  suspend fun chatsOnDelete(id: Uuid): ChatsOnDelete =
+    default.chatsOnDelete(id) { chats.count(ChatSetting.Connection, id) }
 
   suspend fun create(draft: ConnectionDraft): ConnectionSaveResult =
     save { writes.ready(SaveTarget.New(ids.newId()), draft) }

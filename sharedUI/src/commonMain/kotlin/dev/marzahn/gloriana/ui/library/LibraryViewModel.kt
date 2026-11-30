@@ -4,8 +4,10 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dev.marzahn.gloriana.logic.assets.AssetFiles
 import dev.marzahn.gloriana.logic.characters.AlreadyInLibraryAnswer
+import dev.marzahn.gloriana.logic.characters.Character
 import dev.marzahn.gloriana.logic.characters.CharacterRepository
 import dev.marzahn.gloriana.logic.characters.CharacterSummary
+import dev.marzahn.gloriana.logic.characters.StoredCharacter
 import dev.marzahn.gloriana.logic.files.PickedFile
 import dev.marzahn.gloriana.ui.characters.CharacterImports
 import dev.marzahn.gloriana.ui.characters.ImportState
@@ -31,7 +33,17 @@ sealed interface LibraryState {
 
   data object Empty : LibraryState
 
-  data class Shown(val tiles: List<CharacterTile>, val imports: ImportState) : LibraryState
+  data class Shown(
+    val tiles: List<CharacterTile>,
+    val imports: ImportState,
+    val importRefused: Boolean = false,
+  ) : LibraryState
+}
+
+sealed interface PreviewRead {
+  data class Shown(val preview: CharacterPreview) : PreviewRead
+
+  data object Unreadable : PreviewRead
 }
 
 private sealed interface Listing {
@@ -57,21 +69,16 @@ class LibraryViewModel(
       .catch { emit(Listing.Failed) }
   }
 
-  val state: StateFlow<LibraryState> = combine(listing, imports.state, ::libraryState)
+  val state: StateFlow<LibraryState> = combine(listing, imports.state, imports.backgroundRefused, ::libraryState)
     .stateIn(viewModelScope, WhileCollected, LibraryState.Loading)
 
   suspend fun openPagesWhileShown(open: (Uuid) -> Unit): Nothing = imports.openPagesWhileShown(open)
 
-  fun preview(id: Uuid): Flow<CharacterPreview?> = repository.character(id).map { character ->
-    character?.let {
-      CharacterPreview(
-        id = it.id,
-        name = it.fields.name,
-        creator = it.fields.creator,
-        version = it.fields.characterVersion,
-        description = it.fields.description,
-        avatarPath = it.avatar?.let(assets::pathOf),
-      )
+  fun preview(id: Uuid): Flow<PreviewRead?> = repository.storedCharacter(id).map { stored ->
+    when (stored) {
+      null -> null
+      is StoredCharacter.Unreadable -> PreviewRead.Unreadable
+      is StoredCharacter.Readable -> PreviewRead.Shown(previewOf(stored.character))
     }
   }
 
@@ -87,12 +94,26 @@ class LibraryViewModel(
 
   fun dismissNote() = imports.dismissNote()
 
-  private fun libraryState(listing: Listing, imports: ImportState): LibraryState = when (listing) {
-    Listing.Loading -> LibraryState.Loading
-    Listing.Failed -> LibraryState.CouldNotLoad
-    is Listing.Loaded -> {
-      val tiles = listing.characters.map { CharacterTile(it.id, it.name, it.avatar?.let(assets::pathOf)) }
-      if (tiles.isEmpty() && imports == ImportState()) LibraryState.Empty else LibraryState.Shown(tiles, imports)
+  private fun previewOf(character: Character) = CharacterPreview(
+    id = character.id,
+    name = character.fields.name,
+    creator = character.fields.creator,
+    version = character.fields.characterVersion,
+    description = character.fields.description,
+    avatarPath = character.avatar?.let(assets::pathOf),
+  )
+
+  private fun libraryState(listing: Listing, imports: ImportState, importRefused: Boolean): LibraryState =
+    when (listing) {
+      Listing.Loading -> LibraryState.Loading
+      Listing.Failed -> LibraryState.CouldNotLoad
+      is Listing.Loaded -> {
+        val tiles = listing.characters.map { CharacterTile(it.id, it.name, it.avatar?.let(assets::pathOf)) }
+        if (tiles.isEmpty() && imports == ImportState()) {
+          LibraryState.Empty
+        } else {
+          LibraryState.Shown(tiles, imports, importRefused)
+        }
+      }
     }
-  }
 }

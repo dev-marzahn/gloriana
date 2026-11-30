@@ -13,6 +13,8 @@ sealed interface ReplyStartResult {
 
   data object CharacterGone : ReplyStartResult
 
+  data object CharacterUnreadable : ReplyStartResult
+
   data object PersonaGone : ReplyStartResult
 
   data object PresetGone : ReplyStartResult

@@ -34,7 +34,7 @@ class DeleteConnectionQuestionTest {
   fun theQuestionSaysWhereTheChatsGoAndSaysNothingWhenItCannotTell() = LiveLibrary.use { library ->
     val work = library.created("Work")
     runComposeUiTest {
-      var impact by mutableStateOf<DeleteImpact>(DeleteImpact.MovesChats(CHATS, movingTo = "Home"))
+      var impact by mutableStateOf<DeleteImpact>(DeleteImpact.MovesChats(CHATS, to = "Home"))
       setContent {
         GlorianaTheme(WidthClass.of(412.dp)) {
           DeleteConnectionQuestion(work, false, ItemWork(ItemActivity.ConfirmingDelete(impact)), {}, {})
@@ -50,8 +50,8 @@ class DeleteConnectionQuestionTest {
         listOf(shows(moved), shows(cleared))
       }
 
-      assertEquals(listOf(true, false), linesFor(DeleteImpact.MovesChats(CHATS, movingTo = "Home")))
-      assertEquals(listOf(false, true), linesFor(DeleteImpact.MovesChats(CHATS, movingTo = null)))
+      assertEquals(listOf(true, false), linesFor(DeleteImpact.MovesChats(CHATS, to = "Home")))
+      assertEquals(listOf(false, true), linesFor(DeleteImpact.LeavesChats(CHATS)))
       assertEquals(listOf(false, false), linesFor(DeleteImpact.NoChats))
       assertEquals(listOf(false, false), linesFor(DeleteImpact.Unknown))
     }

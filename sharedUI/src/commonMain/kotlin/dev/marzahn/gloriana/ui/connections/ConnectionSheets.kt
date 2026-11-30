@@ -78,10 +78,10 @@ fun DeleteConnectionQuestion(
 
 @Composable
 private fun chatsLine(impact: DeleteImpact): String? = when (impact) {
-  is DeleteImpact.MovesChats -> when (val default = impact.movingTo) {
-    null -> pluralStringResource(Res.plurals.delete_connection_chats_cleared, impact.chats, impact.chats)
-    else -> pluralStringResource(Res.plurals.delete_connection_chats, impact.chats, impact.chats, default)
-  }
+  is DeleteImpact.MovesChats ->
+    pluralStringResource(Res.plurals.delete_connection_chats, impact.chats, impact.chats, impact.to)
+  is DeleteImpact.LeavesChats ->
+    pluralStringResource(Res.plurals.delete_connection_chats_cleared, impact.chats, impact.chats)
   DeleteImpact.NoChats, DeleteImpact.Unknown -> null
 }
 

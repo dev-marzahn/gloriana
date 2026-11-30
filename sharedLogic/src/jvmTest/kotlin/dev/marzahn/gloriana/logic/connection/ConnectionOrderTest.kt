@@ -1,8 +1,6 @@
 package dev.marzahn.gloriana.logic.connection
 
-import dev.marzahn.gloriana.logic.debug.FaultInjected
-import dev.marzahn.gloriana.logic.debug.FaultPoint
-import dev.marzahn.gloriana.logic.debug.Faults
+import dev.marzahn.gloriana.logic.debug.FaultSwitch
 import dev.marzahn.gloriana.logic.storage.MoveResult
 import dev.marzahn.gloriana.logic.storage.Place
 import kotlinx.coroutines.test.runTest
@@ -53,10 +51,10 @@ class ConnectionOrderTest {
 
   @Test
   fun aMoveThatFailsPartWayKeepsTheOrderLastSaved() = runTest {
-    val faults = ArmedMove()
+    val faults = FaultSwitch()
     ConnectionLibrary(directory, faults = faults).use { library ->
       val (zeta) = library.createdNamed("zeta", "Alpha", "beta")
-      faults.armed = true
+      faults.failing = ConnectionWritePoint.MoveRowsWritten
 
       assertEquals(MoveResult.Failed, library.repository.order.move(zeta.id, Place.Last))
 
@@ -67,12 +65,4 @@ class ConnectionOrderTest {
   private suspend fun ConnectionLibrary.createdNamed(vararg names: String) = names.map { created(draft(name = it)) }
 
   private suspend fun ConnectionLibrary.names(): List<String> = list().map { it.fields.name }
-
-  private class ArmedMove : Faults {
-    var armed = false
-
-    override fun reached(point: FaultPoint) {
-      if (armed && point == ConnectionWritePoint.MoveRowsWritten) throw FaultInjected(point)
-    }
-  }
 }

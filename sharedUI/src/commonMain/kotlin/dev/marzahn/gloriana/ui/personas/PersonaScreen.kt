@@ -13,6 +13,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.marzahn.gloriana.ui.components.Avatar
 import dev.marzahn.gloriana.ui.components.AvatarSize
+import dev.marzahn.gloriana.ui.components.DefaultDeletion
 import dev.marzahn.gloriana.ui.components.DefaultMark
 import dev.marzahn.gloriana.ui.components.DetailHeader
 import dev.marzahn.gloriana.ui.components.DetailPage
@@ -21,7 +22,6 @@ import dev.marzahn.gloriana.ui.components.NotSavedCopy
 import dev.marzahn.gloriana.ui.components.NotSavedNote
 import dev.marzahn.gloriana.ui.components.PageBack
 import dev.marzahn.gloriana.ui.components.PageName
-import dev.marzahn.gloriana.ui.components.DefaultDeletion
 import dev.marzahn.gloriana.ui.components.RefusedAsDefaultCopy
 import dev.marzahn.gloriana.ui.components.RetryNote
 import dev.marzahn.gloriana.ui.components.SaveButton
@@ -91,7 +91,7 @@ fun PersonaScreen(route: PersonaRoute, modifier: Modifier = Modifier) {
   val leaving = shown?.let { leaveCopy(it) }
   GuardUnsavedChanges(route) {
     val page = viewModel.state.value as? PersonaPageState.Shown
-    leaving?.takeIf { page?.hasChanges == true }?.let { copy ->
+    leaving?.takeIf { page?.losesEditsOnLeave == true }?.let { copy ->
       UnsavedPage(copy.title, copy.message, copy.quittingName, discard = { sessions.discard(route) })
     }
   }
@@ -212,12 +212,11 @@ internal fun PersonaDeleteQuestion(work: ItemWork, name: String, onConfirm: () -
     lines = { impact ->
       when (impact) {
         DeleteImpact.NoChats -> listOf(stringResource(Res.string.persona_delete_text_no_chats, name))
-        DeleteImpact.Unknown -> listOf(stringResource(Res.string.persona_delete_text, name))
-        is DeleteImpact.MovesChats -> listOfNotNull(
+        DeleteImpact.Unknown, is DeleteImpact.LeavesChats ->
+          listOf(stringResource(Res.string.persona_delete_text, name))
+        is DeleteImpact.MovesChats -> listOf(
           stringResource(Res.string.persona_delete_text, name),
-          impact.movingTo?.let { default ->
-            pluralStringResource(Res.plurals.delete_persona_chats, impact.chats, impact.chats, default)
-          },
+          pluralStringResource(Res.plurals.delete_persona_chats, impact.chats, impact.chats, impact.to),
         )
       }
     },

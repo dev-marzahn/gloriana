@@ -85,6 +85,43 @@ class ChatSenderTest {
   }
 
   @Test
+  fun aBlankDraftIsNotSentAndStaysInTheField() = LiveLibrary.use { library ->
+    runBlocking {
+      starts.answer.complete(ReplyStartResult.Started(Uuid.random()))
+      val id = library.startedChat()
+      typed(id, "  ")
+      library.sender().send(library.page(id))
+      settled()
+      assertEquals(emptyList(), starts.sent)
+      assertEquals("  ", drafts.current(id))
+    }
+  }
+
+  @Test
+  fun aBlankDraftOnAChatWithNoConnectionAsksForNone() = LiveLibrary.use { library ->
+    runBlocking {
+      val id = library.startedChat(connected = false)
+      typed(id, "  ")
+      library.sender().send(library.page(id))
+      settled()
+      assertEquals(null, prompts.ask.value)
+      assertEquals(emptyList(), starts.sent)
+    }
+  }
+
+  @Test
+  fun aBlankSendKeepsTheNoteThatIsShowing() = LiveLibrary.use { library ->
+    runBlocking {
+      val id = library.startedChat()
+      prompts.note.value = ChatNote.StorageFull
+      typed(id, "  ")
+      library.sender().send(library.page(id))
+      settled()
+      assertEquals(ChatNote.StorageFull, prompts.note.value)
+    }
+  }
+
+  @Test
   fun aDraftChangedWhileTheConnectionIsPickedIsSentAsItIsThen() = LiveLibrary.use { library ->
     runBlocking {
       starts.answer.complete(ReplyStartResult.Started(Uuid.random()))

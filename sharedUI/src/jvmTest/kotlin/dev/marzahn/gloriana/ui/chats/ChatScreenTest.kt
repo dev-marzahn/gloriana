@@ -175,9 +175,10 @@ class ChatScreenTest {
 
   @Test
   fun `a kept chat whose Character was deleted can't go on`() = runComposeUiTest {
-    show(page(speaker = ChatSpeaker.Deleted))
+    show(page(characterReplies, speaker = ChatSpeaker.Deleted))
     onNodeWithText(text(Res.string.character_deleted_box)).assertExists()
     onNodeWithContentDescription(text(Res.string.composer_send)).assertDoesNotExist()
+    onNodeWithText(text(Res.string.retry)).assertDoesNotExist()
   }
 
   private val characterReplies = listOf(

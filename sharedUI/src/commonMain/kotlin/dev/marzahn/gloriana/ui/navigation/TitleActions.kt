@@ -37,13 +37,7 @@ import org.jetbrains.compose.resources.stringResource
 
 private val HintIconSize = 16.dp
 
-class ReorderControl(
-  val kind: String,
-  val active: Boolean,
-  val onStart: () -> Unit,
-  val onDone: () -> Unit,
-  val endsOnEscape: () -> Boolean,
-)
+class ReorderControl(val kind: String, val active: Boolean, val onStart: () -> Unit, val onDone: () -> Unit)
 
 @Composable
 internal fun TitleActions(onCreate: (() -> Unit)?, reorder: ReorderControl?, size: ButtonSize) {

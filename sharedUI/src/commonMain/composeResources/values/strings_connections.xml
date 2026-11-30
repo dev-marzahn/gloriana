@@ -247,6 +247,10 @@
     <string name="unreadable_note_sent_detail">Start over in Settings, then enter %1$s again.</string>
     <string name="unreadable_note_saved">%1$s wasn't saved: your saved keys can't be opened.</string>
     <string name="unreadable_note_saved_detail">What you typed is still here. Start over in Settings, then save again.</string>
+    <string name="locked_note_saved">%1$s wasn't saved: your keys are locked.</string>
+    <string name="locked_note_saved_detail">What you typed is still here. Save again to unlock them.</string>
+    <string name="passphrase_note_saved">%1$s wasn't saved: your keys need a passphrase to protect them.</string>
+    <string name="passphrase_note_saved_detail">What you typed is still here. Save again to set one.</string>
     <string name="what_key">the key</string>
     <string name="what_headers">the header values</string>
     <string name="what_both">the key and header values</string>

@@ -9,11 +9,14 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import java.io.IOException
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertNull
 import kotlin.uuid.Uuid
 
@@ -89,6 +92,40 @@ class UserOrderMovesTest {
     runCurrent()
     assertEquals(listOf(c, a, b), first.value)
     assertEquals(listOf(c, a, b), second.value)
+  }
+
+  @Test
+  fun theStoredRowsAreReadOnceHoweverOftenTheListIsShown() = runTest {
+    var reads = 0
+    val moves = UserOrderMoves(backgroundScope, reordering, stored.onStart { reads++ }) { it }
+
+    moves.arranged.stateIn(backgroundScope, SharingStarted.Eagerly, emptyList())
+    moves.arranged.stateIn(backgroundScope, SharingStarted.Eagerly, emptyList())
+    runCurrent()
+
+    assertEquals(1, reads)
+  }
+
+  @Test
+  fun retryAfterAFailedReadReadsAgainAndSavedMovesStillEndAtTheStoredOrder() = runTest {
+    var failing = true
+    val readable = stored.onStart { if (failing) throw IOException("unreadable") }
+    val moves = UserOrderMoves(backgroundScope, reordering, readable) { it }
+    runCurrent()
+    assertFailsWith<IOException> { moves.arranged.first() }
+
+    failing = false
+    moves.retry()
+    val arranged = moves.arranged.stateIn(backgroundScope, SharingStarted.Eagerly, emptyList())
+    runCurrent()
+    assertEquals(listOf(a, b, c), arranged.value)
+
+    moves.move(listOf(b, a, c), b, "B")
+    runCurrent()
+    reordering.answer(MoveResult.Moved)
+    stored.value = listOf(c, a, b)
+    runCurrent()
+    assertEquals(listOf(c, a, b), arranged.value)
   }
 
   @Test

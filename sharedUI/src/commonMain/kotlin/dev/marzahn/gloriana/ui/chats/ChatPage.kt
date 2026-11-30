@@ -66,8 +66,6 @@ data class ChatPage(
       ChatSpeaker.Deleted -> chat.title
     }
   val retryable: Uuid? get() = messages.lastOrNull()?.takeIf { canGoOn && it.look.retryable }?.id
-
-  fun picked(kind: PickerKind): PickerItem? = choices.of(kind).firstOrNull { it.id == chat.picks[kind] }
 }
 
 private val MessageLook.retryable: Boolean

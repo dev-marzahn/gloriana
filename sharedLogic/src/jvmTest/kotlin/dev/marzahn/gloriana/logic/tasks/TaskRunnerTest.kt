@@ -9,8 +9,8 @@ import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
@@ -23,13 +23,13 @@ import kotlin.uuid.Uuid
 private class RecordingKeepAlive : KeepAlive {
   val events = mutableListOf<String>()
   val sessions = mutableListOf<Pair<Flow<BackgroundNotice?>, KeepAliveLosses>>()
-  val openings = mutableListOf<BackgroundNotice>()
   var wakeHolds = 0
+  var failsToStart = false
 
-  override suspend fun start(opening: BackgroundNotice, shown: Flow<BackgroundNotice?>, losses: KeepAliveLosses) {
-    sessions += shown to losses
-    openings += opening
+  override suspend fun start(shown: Flow<BackgroundNotice?>, losses: KeepAliveLosses) {
     events += "start"
+    check(!failsToStart) { "The keep-alive could not start" }
+    sessions += shown to losses
   }
 
   override fun stop() {
@@ -109,18 +109,17 @@ class TaskRunnerTest {
     val wren = Uuid.random()
     val first = CompletableDeferred<Unit>()
     val second = CompletableDeferred<Unit>()
-    val import = MutableStateFlow(TaskNotice.Import(1, TaskProgress(0, 3), needsAnswer = false))
+    val import = MutableStateFlow(TaskNotice.Import(TaskProgress(0, 3), needsAnswer = false))
     val third = CompletableDeferred<Unit>()
     runner.launchUntil(first, replyIn(oren))
     runner.launchUntil(second, replyIn(wren))
     advanceUntilIdle()
     val shown = keepAlive.sessions.single().first
-    assertEquals(listOf<BackgroundNotice>(BackgroundNotice.OneReply(oren)), keepAlive.openings)
     assertEquals(BackgroundNotice.Replies(chats = 2), shown.first())
     runner.launchUntil(third, import)
     advanceUntilIdle()
-    assertEquals(BackgroundNotice.Import(1, TaskProgress(0, 3), replyChats = 2), shown.first())
-    import.value = TaskNotice.Import(2, TaskProgress(1, 3), needsAnswer = true)
+    assertEquals(BackgroundNotice.Import(TaskProgress(0, 3), replyChats = 2), shown.first())
+    import.value = TaskNotice.Import(TaskProgress(1, 3), needsAnswer = true)
     assertEquals(BackgroundNotice.ImportNeedsAnswer, shown.first())
     third.complete(Unit)
     first.complete(Unit)
@@ -159,11 +158,10 @@ class TaskRunnerTest {
   }
 
   @Test
-  fun `background time running out winds down every task and releases the process`() = runTest(dispatcher) {
-    val wound = mutableListOf<String>()
+  fun `background time running out winds every task down before it releases the process`() = runTest(dispatcher) {
     var cancelled = 0
     repeat(2) { index ->
-      runner.launch(replyIn(),{ wound += "task $index" }) {
+      runner.launch(replyIn(), { keepAlive.events += "wind down task $index" }) {
         try {
           awaitCancellation()
         } finally {
@@ -175,8 +173,7 @@ class TaskRunnerTest {
     keepAlive.sessions.single().second.backgroundTimeRanOut()
     advanceUntilIdle()
     assertEquals(2, cancelled)
-    assertEquals(listOf("task 0", "task 1"), wound)
-    assertEquals(listOf("start", "stop"), keepAlive.events)
+    assertEquals(listOf("start", "wind down task 0", "wind down task 1", "stop"), keepAlive.events)
     assertEquals(ProcessHold.Released, runner.processHold.value)
     assertEquals(0, keepAlive.wakeHolds)
   }
@@ -201,6 +198,75 @@ class TaskRunnerTest {
     advanceUntilIdle()
     assertEquals(listOf("start", "stop", "start"), keepAlive.events)
     assertEquals(ProcessHold.Held, runner.processHold.value)
+    release.complete(Unit)
+  }
+
+  @Test
+  fun `a task started while cut-off tasks wind down runs at once on a new hold`() = runTest(dispatcher) {
+    val woundDown = CompletableDeferred<Unit>()
+    runner.launch(replyIn(), { woundDown.await() }) { awaitCancellation() }
+    advanceUntilIdle()
+    keepAlive.sessions.single().second.backgroundTimeRanOut()
+    advanceUntilIdle()
+    assertEquals(ProcessHold.Held, runner.processHold.value)
+    val release = CompletableDeferred<Unit>()
+    var running = false
+    runner.launch(replyIn(), {}) {
+      running = true
+      release.await()
+    }
+    advanceUntilIdle()
+    assertEquals(true, running)
+    assertEquals(listOf("start", "stop", "start"), keepAlive.events)
+    woundDown.complete(Unit)
+    advanceUntilIdle()
+    assertEquals(listOf("start", "stop", "start"), keepAlive.events)
+    assertEquals(ProcessHold.Held, runner.processHold.value)
+    release.complete(Unit)
+    advanceUntilIdle()
+    assertEquals(listOf("start", "stop", "start", "stop"), keepAlive.events)
+    assertEquals(ProcessHold.Released, runner.processHold.value)
+  }
+
+  @Test
+  fun `a task that ends before the cut-off tasks wound down keeps the process held for them`() = runTest(dispatcher) {
+    val woundDown = CompletableDeferred<Unit>()
+    runner.launch(replyIn(), { woundDown.await() }) { awaitCancellation() }
+    advanceUntilIdle()
+    keepAlive.sessions.single().second.backgroundTimeRanOut()
+    advanceUntilIdle()
+    runner.launch(replyIn(), {}) {}
+    advanceUntilIdle()
+    assertEquals(listOf("start", "stop", "start"), keepAlive.events)
+    assertEquals(ProcessHold.Held, runner.processHold.value)
+    assertEquals(1, keepAlive.wakeHolds)
+    woundDown.complete(Unit)
+    advanceUntilIdle()
+    assertEquals(listOf("start", "stop", "start", "stop"), keepAlive.events)
+    assertEquals(ProcessHold.Released, runner.processHold.value)
+    assertEquals(0, keepAlive.wakeHolds)
+  }
+
+  @Test
+  fun `a keep-alive that fails to start leaves no task running and the process released`() = runTest(dispatcher) {
+    val failures = mutableListOf<Throwable>()
+    val failing = TaskRunner(ApplicationScope(dispatcher) { failures += it }, keepAlive)
+    var worked = false
+    keepAlive.failsToStart = true
+    val task = failing.launch(replyIn(), {}) { worked = true }
+    advanceUntilIdle()
+    assertEquals(true, task.isCompleted)
+    assertEquals(false, worked)
+    assertEquals(1, failures.size)
+    assertEquals(listOf("start", "stop"), keepAlive.events)
+    assertEquals(ProcessHold.Released, failing.processHold.value)
+    assertEquals(0, keepAlive.wakeHolds)
+    keepAlive.failsToStart = false
+    val release = CompletableDeferred<Unit>()
+    failing.launchUntil(release)
+    advanceUntilIdle()
+    assertEquals(listOf("start", "stop", "start"), keepAlive.events)
+    assertEquals(ProcessHold.Held, failing.processHold.value)
     release.complete(Unit)
   }
 }

@@ -26,7 +26,7 @@ private fun BackgroundNotice.titleOnly(title: String) = DrawnNotice(title, text 
 
 private suspend fun BackgroundNotice.Import.importText(): String =
   if (replyChats == 0) {
-    getString(Res.string.task_import_progress, importing, progress.of)
+    getString(Res.string.task_import_progress, progress.current, progress.of)
   } else {
-    getPluralString(Res.plurals.task_import_progress_and_replies, replyChats, importing, progress.of, replyChats)
+    getPluralString(Res.plurals.task_import_progress_and_replies, replyChats, progress.current, progress.of, replyChats)
   }

@@ -1,8 +1,6 @@
 package dev.marzahn.gloriana.logic.personas
 
-import dev.marzahn.gloriana.logic.debug.FaultInjected
-import dev.marzahn.gloriana.logic.debug.FaultPoint
-import dev.marzahn.gloriana.logic.debug.Faults
+import dev.marzahn.gloriana.logic.debug.FaultSwitch
 import dev.marzahn.gloriana.logic.storage.MoveResult
 import dev.marzahn.gloriana.logic.storage.Place
 import kotlinx.coroutines.flow.first
@@ -118,10 +116,10 @@ class PersonaOrderTest {
 
   @Test
   fun aMoveThatFailsPartWayKeepsTheOrderLastSaved() = runTest {
-    val faults = ArmedMove()
+    val faults = FaultSwitch()
     PersonaLibrary(directory, faults = faults).use { library ->
       val (ada) = library.createdNamed("Ada", "Bram", "Cleo")
-      faults.armed = true
+      faults.failing = PersonaWritePoint.MoveRowsWritten
 
       assertEquals(MoveResult.Failed, library.repository.order.move(ada.id, Place.Last))
 
@@ -133,12 +131,4 @@ class PersonaOrderTest {
     names.map { created(PersonaFields(name = it)) }
 
   private suspend fun PersonaLibrary.names(): List<String> = repository.personas().first().map { it.fields.name }
-
-  private class ArmedMove : Faults {
-    var armed = false
-
-    override fun reached(point: FaultPoint) {
-      if (armed && point == PersonaWritePoint.MoveRowsWritten) throw FaultInjected(point)
-    }
-  }
 }

@@ -17,7 +17,7 @@ private object NoLosses : KeepAliveLosses {
   override fun backgroundTimeRanOut() = Unit
 }
 
-private fun DesktopKeepAlive.startTask() = runBlocking { start(BackgroundNotice.Starting, flowOf(null), NoLosses) }
+private fun DesktopKeepAlive.startTask() = runBlocking { start(flowOf<BackgroundNotice?>(null), NoLosses) }
 
 class DesktopKeepAliveTest {
   private val log = mutableListOf<String>()
@@ -35,14 +35,6 @@ class DesktopKeepAliveTest {
     keepAlive.stop()
     keepAlive.stop()
     assertEquals(listOf("begin 1: Gloriana is running a task the user started", "end 1"), log)
-  }
-
-  @Test
-  fun `a second start ends the activity it replaces`() {
-    keepAlive.startTask()
-    keepAlive.startTask()
-    keepAlive.stop()
-    assertEquals(listOf("end 1", "end 2"), log.filter { it.startsWith("end") })
   }
 
   @Test

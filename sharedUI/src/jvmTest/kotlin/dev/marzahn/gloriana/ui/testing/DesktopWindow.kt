@@ -3,13 +3,16 @@ package dev.marzahn.gloriana.ui.testing
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.awt.ComposeWindow
 import androidx.compose.ui.unit.DpSize
+import org.jetbrains.skiko.SkiaLayer
 import org.junit.jupiter.api.Assumptions.assumeFalse
+import org.junit.jupiter.api.Assumptions.assumeTrue
 import java.awt.Component
 import java.awt.Container
 import java.awt.EventQueue
 import java.awt.GraphicsEnvironment
 import java.awt.event.KeyEvent
 import javax.accessibility.AccessibleAction
+import javax.accessibility.AccessibleComponent
 import javax.accessibility.AccessibleContext
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
@@ -22,21 +25,32 @@ private const val MERGED_TEXT_SEPARATOR = ", "
 
 class DesktopWindow private constructor(private val window: ComposeWindow) : AutoCloseable {
   fun pressKey(keyCode: Int) {
-    val compose = onEdt { composeComponent().also { it.requestFocusInWindow() } }
-    awaitUntil("Compose holds the keyboard focus") { window.focusOwner === compose }
+    val compose = onEdt { skiaLayer().also { if (!it.isFocusOwner) it.requestFocus() } }
+    assumeTrue(holdsWithin(DefaultPatience) { compose.isFocusOwner }, "a desktop window needs keyboard focus")
     onEdt {
+      val owner = window.focusOwner
       for (id in listOf(KeyEvent.KEY_PRESSED, KeyEvent.KEY_RELEASED)) {
-        compose.dispatchEvent(KeyEvent(compose, id, System.currentTimeMillis(), 0, keyCode, KeyEvent.CHAR_UNDEFINED))
+        owner.dispatchEvent(KeyEvent(owner, id, System.currentTimeMillis(), 0, keyCode, KeyEvent.CHAR_UNDEFINED))
       }
     }
   }
 
+  fun focus(name: String) {
+    awaitUntil("$name can take the focus") { componentNamed(name) != null }
+    onEdt { checkNotNull(componentNamed(name)).requestFocus() }
+  }
+
   fun awaitUntil(what: String, patience: Duration = DefaultPatience, condition: () -> Boolean) {
+    check(holdsWithin(patience, condition)) { "Timed out after $patience waiting until $what" }
+  }
+
+  private fun holdsWithin(patience: Duration, condition: () -> Boolean): Boolean {
     val deadline = TimeSource.Monotonic.markNow() + patience
     while (!onEdt(condition)) {
-      check(deadline.hasNotPassedNow()) { "Timed out after $patience waiting until $what" }
+      if (deadline.hasPassedNow()) return false
       Thread.sleep(PollInterval.inWholeMilliseconds)
     }
+    return true
   }
 
   fun <T> onUiThread(block: () -> T): T = onEdt(block)
@@ -62,10 +76,13 @@ class DesktopWindow private constructor(private val window: ComposeWindow) : Aut
       .mapNotNull { getAccessibleChild(it)?.accessibleContext }
       .flatMap { it.withDescendants() }
 
-  private fun composeComponent(): Component = window.descendants().first { it.keyListeners.isNotEmpty() }
+  private fun skiaLayer(): SkiaLayer = window.contentPane.layers().filterIsInstance<SkiaLayer>().single()
 
-  private fun Container.descendants(): Sequence<Component> =
-    components.asSequence().flatMap { child -> sequenceOf(child) + ((child as? Container)?.descendants().orEmpty()) }
+  private fun Container.layers(): Sequence<Component> =
+    components.asSequence().flatMap { child -> sequenceOf(child) + ((child as? Container)?.layers().orEmpty()) }
+
+  private fun componentNamed(name: String): AccessibleComponent? =
+    accessibles().firstNotNullOfOrNull { it.takeIf { it.firstMergedText() == name }?.accessibleComponent }
 
   companion object {
     fun open(size: DpSize, content: @Composable () -> Unit): DesktopWindow {

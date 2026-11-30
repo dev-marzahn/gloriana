@@ -13,7 +13,7 @@ class LeftoverDraftsAtStart internal constructor(
   scope: ApplicationScope,
 ) {
   val kept: Deferred<Boolean> = scope.async {
-    database.opened.join()
+    database.opened.await()
     failingAs(false) { drafts.keepAsUnfinished() }
   }
 }

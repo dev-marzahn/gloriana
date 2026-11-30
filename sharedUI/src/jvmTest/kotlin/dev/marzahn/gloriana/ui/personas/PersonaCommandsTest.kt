@@ -65,14 +65,14 @@ class PersonaCommandsTest {
     library.writes.hold()
     commands.save(route)
 
-    assertFalse(sessions.current(route).hasChanges)
+    assertFalse(sessions.current(route).losesEditsOnLeave)
     sessions.closed(route)
     library.writes.release()
     awaitSavedMessage()
 
     val left = sessions.current(route)
     assertTrue(left.holdsNothing)
-    assertNull(left.savedAs)
+    assertFalse(left.saved)
     assertTrue(library.personas().any { it.fields.name == "Wren" })
   }
 
@@ -109,10 +109,10 @@ class PersonaCommandsTest {
     val wren = library.createdPersona("Wren")
     val saved = PersonaRoute.Saved(wren.id)
 
-    assertNull(sessions.current(saved).editing)
+    assertNull(sessions.current(saved).unsaved)
     sessions.edit(saved, wren.fields, PersonaIntent.SetNote("Met at the harbour"))
 
-    val draft = sessions.current(saved).editing?.draft
+    val draft = sessions.current(saved).unsaved?.draft
     assertEquals(wren.fields.copy(personaNote = "Met at the harbour"), draft)
     assertTrue(sessions.current(saved).canSave(saved))
   }

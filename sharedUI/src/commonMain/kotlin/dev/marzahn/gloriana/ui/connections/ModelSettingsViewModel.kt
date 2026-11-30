@@ -2,6 +2,7 @@ package dev.marzahn.gloriana.ui.connections
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import dev.marzahn.gloriana.logic.app.ApplicationScope
 import dev.marzahn.gloriana.logic.connection.GlobalModelSettings
 import dev.marzahn.gloriana.logic.connection.GlobalSamplersSave
 import dev.marzahn.gloriana.logic.connection.Sampler
@@ -11,6 +12,7 @@ import dev.marzahn.gloriana.ui.messages.AppMessages
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.snack_model_settings_saved
 import dev.marzahn.gloriana.ui.state.DraftEdit
+import dev.marzahn.gloriana.ui.state.OutlivesItsPage
 import dev.marzahn.gloriana.ui.state.SaveFailure
 import dev.marzahn.gloriana.ui.state.SaveStart
 import dev.marzahn.gloriana.ui.state.StateCell
@@ -20,16 +22,14 @@ import dev.marzahn.gloriana.ui.state.UnsavedCopy
 import dev.marzahn.gloriana.ui.state.UnsavedSaves
 import dev.marzahn.gloriana.ui.state.WhileCollected
 import dev.marzahn.gloriana.ui.state.alongside
-import dev.marzahn.gloriana.ui.state.asCell
+import dev.marzahn.gloriana.ui.state.update
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
-import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.getString
 
@@ -58,7 +58,7 @@ internal enum class SettingsRead { Loading, Failed, Read }
 internal data class ModelSettingsSession(
   val read: SettingsRead = SettingsRead.Loading,
   val page: ModelSettingsState.Shown? = null,
-) {
+) : OutlivesItsPage<ModelSettingsSession> {
   val state: ModelSettingsState
     get() = when (read) {
       SettingsRead.Loading -> ModelSettingsState.Loading
@@ -79,6 +79,13 @@ internal data class ModelSettingsSession(
   fun withPage(change: (ModelSettingsState.Shown) -> ModelSettingsState.Shown) = copy(page = page?.let(change))
 
   fun withNote(note: SaveFailure?) = withPage { it.copy(note = note) }
+
+  override val isSaving: Boolean get() = page?.unsaved?.isSaving == true
+
+  override val holdsWhatThePageShouldGetBack: Boolean
+    get() = page?.run { unsaved.isSaving || unsaved.hasChanges || note != null || errors.isNotEmpty() } == true
+
+  override fun withoutWhatOnlyThePageShows() = this
 }
 
 internal fun modelSettingsSaves(cell: StateCell<ModelSettingsSession>) =
@@ -94,21 +101,25 @@ internal fun UnsavedSaves<ModelSettingsSession, SamplerTexts>.startSave() = star
 class ModelSettingsViewModel(
   private val settings: GlobalModelSettings,
   private val messages: AppMessages,
+  private val outlivingPage: ApplicationScope,
+  private val sessions: ModelSettingsSessions,
 ) : ViewModel() {
-  private val session = MutableStateFlow(ModelSettingsSession())
+  private val page = sessions.pageOpened()
+  private val session = page.session
   private val reads = StoredReads.values<Samplers>()
   private val focusChannel = Channel<Sampler>(Channel.BUFFERED)
-  private val cell = session.asCell()
-  private val saves = modelSettingsSaves(cell)
+  private val saves = modelSettingsSaves(session)
 
   private val following = reads.follow(key = Unit) { settings.samplers() }
     .onEach { read -> session.update { it.withStored(read) } }
 
-  val state: StateFlow<ModelSettingsState> = session.map { it.state }
+  val state: StateFlow<ModelSettingsState> = session.values.map { it.state }
     .alongside(following)
     .stateIn(viewModelScope, WhileCollected, ModelSettingsState.Loading)
 
   val focusRequests: Flow<Sampler> = focusChannel.receiveAsFlow()
+
+  override fun onCleared() = page.close()
 
   fun retry() = reads.retry()
 
@@ -120,7 +131,7 @@ class ModelSettingsViewModel(
 
   fun save() {
     when (val start = saves.startSave()) {
-      is SaveStart.Started -> viewModelScope.launch { write(start.draft) }
+      is SaveStart.Started -> outlivingPage.launch { write(start.draft) }
       is SaveStart.Refused -> focusFirst(start.reason)
       null -> Unit
     }

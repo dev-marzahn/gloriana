@@ -15,9 +15,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import dev.marzahn.gloriana.logic.characters.Character
 import dev.marzahn.gloriana.logic.characters.CharacterAsset
+import dev.marzahn.gloriana.logic.characters.StoredKeptFields
 import dev.marzahn.gloriana.ui.characters.fields.FieldContent
 import dev.marzahn.gloriana.ui.characters.fields.Folding
 import dev.marzahn.gloriana.ui.characters.fields.rememberFieldBlocks
+import dev.marzahn.gloriana.ui.components.ErrorNote
 import dev.marzahn.gloriana.ui.components.Panel
 import dev.marzahn.gloriana.ui.components.PanelRow
 import dev.marzahn.gloriana.ui.resources.Res
@@ -25,6 +27,7 @@ import dev.marzahn.gloriana.ui.resources.asset_kind
 import dev.marzahn.gloriana.ui.resources.field_assets
 import dev.marzahn.gloriana.ui.resources.field_pronouns
 import dev.marzahn.gloriana.ui.resources.field_tags
+import dev.marzahn.gloriana.ui.resources.field_tags_unreadable
 import dev.marzahn.gloriana.ui.resources.ic_description
 import dev.marzahn.gloriana.ui.resources.ic_draft
 import dev.marzahn.gloriana.ui.resources.ic_image
@@ -42,10 +45,10 @@ private val AssetTileSize = 40.dp
 private val ImageKinds = setOf("icon", "background", "emotion", "user_icon", "image")
 
 @Composable
-fun CharacterPanels(character: Character, modifier: Modifier = Modifier) {
+fun CharacterPanels(character: Character, onRetry: () -> Unit, modifier: Modifier = Modifier) {
   val model = remember(character) { sentToTheModel(character) }
   val notes = remember(character) { creatorNotes(character) }
-  val tags = character.keptFields.tags.filter { it.isNotBlank() }
+  val tags = tagsRow(character.keptFields, onRetry)
   Column(modifier, verticalArrangement = Arrangement.spacedBy(GlorianaTheme.spacing.s16)) {
     val (nickname, rest) = model.partition { it.label == FieldLabel.Nickname }
     val sentRows = nickname.map(::markupRow) + listOf<PanelRow> { PronounsRow(character.pronouns.forms()) } +
@@ -53,7 +56,7 @@ fun CharacterPanels(character: Character, modifier: Modifier = Modifier) {
     Panel(Res.drawable.ic_description, stringResource(Res.string.panel_model), sentRows)
     val privateRows = listOfNotNull(
       notes?.let(::markupRow),
-      tags.takeIf { it.isNotEmpty() }?.let(::tagsRow),
+      tags,
       character.assets.takeIf { it.isNotEmpty() }?.let { { AssetsRow(it) } },
     )
     if (privateRows.isNotEmpty()) Panel(Res.drawable.ic_lock, stringResource(Res.string.panel_private), privateRows)
@@ -62,8 +65,20 @@ fun CharacterPanels(character: Character, modifier: Modifier = Modifier) {
 
 private fun markupRow(row: FieldRow): PanelRow = { MarkupRow(labelText(row.label), row.value) }
 
+private fun tagsRow(kept: StoredKeptFields, onRetry: () -> Unit): PanelRow? = when (kept) {
+  is StoredKeptFields.Readable -> kept.fields.tags.filter { it.isNotBlank() }.takeIf { it.isNotEmpty() }?.let(::tagsRow)
+  StoredKeptFields.Unreadable -> unreadableTagsRow(onRetry)
+}
+
 private fun tagsRow(tags: List<String>): PanelRow =
   { PlainRow(stringResource(Res.string.field_tags), tags.joinToString(", ")) }
+
+private fun unreadableTagsRow(onRetry: () -> Unit): PanelRow = {
+  Column(verticalArrangement = Arrangement.spacedBy(GlorianaTheme.spacing.s6)) {
+    RowLabel(stringResource(Res.string.field_tags))
+    ErrorNote(stringResource(Res.string.field_tags_unreadable), onRetry = onRetry)
+  }
+}
 
 @Composable
 private fun RowLabel(text: String) {

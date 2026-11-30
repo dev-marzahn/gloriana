@@ -33,6 +33,10 @@ import dev.marzahn.gloriana.ui.resources.json_trailing
 import dev.marzahn.gloriana.ui.resources.json_value
 import dev.marzahn.gloriana.ui.resources.keychain_note_saved
 import dev.marzahn.gloriana.ui.resources.keychain_note_saved_detail
+import dev.marzahn.gloriana.ui.resources.locked_note_saved
+import dev.marzahn.gloriana.ui.resources.locked_note_saved_detail
+import dev.marzahn.gloriana.ui.resources.passphrase_note_saved
+import dev.marzahn.gloriana.ui.resources.passphrase_note_saved_detail
 import dev.marzahn.gloriana.ui.resources.keychain_note_sent
 import dev.marzahn.gloriana.ui.resources.keychain_note_sent_detail
 import dev.marzahn.gloriana.ui.resources.missing_note_both
@@ -167,6 +171,16 @@ fun PageNote.text(name: String): AnnotatedString = when (this) {
     KeysProblem.KeychainUnavailable -> boldThenPlain(
       stringResource(Res.string.keychain_note_saved, name),
       stringResource(Res.string.keychain_note_saved_detail),
+    )
+  }
+  is PageNote.KeysNeededSave -> when (need) {
+    KeysNeed.Unlock -> boldThenPlain(
+      stringResource(Res.string.locked_note_saved, name),
+      stringResource(Res.string.locked_note_saved_detail),
+    )
+    KeysNeed.Passphrase -> boldThenPlain(
+      stringResource(Res.string.passphrase_note_saved, name),
+      stringResource(Res.string.passphrase_note_saved_detail),
     )
   }
   is PageNote.NotSaved -> notSavedText(failure, ConnectionSaveFailures, name)

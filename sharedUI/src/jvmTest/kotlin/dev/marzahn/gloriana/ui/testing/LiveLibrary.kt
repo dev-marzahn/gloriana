@@ -5,6 +5,7 @@ import androidx.room.execSQL
 import androidx.room.useWriterConnection
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import androidx.sqlite.execSQL
+import dev.marzahn.gloriana.logic.app.ApplicationScope
 import dev.marzahn.gloriana.logic.app.ShippedDefaultsAtStart
 import dev.marzahn.gloriana.logic.assets.LibraryDirectory
 import dev.marzahn.gloriana.logic.assets.StorageFullException
@@ -14,6 +15,7 @@ import dev.marzahn.gloriana.logic.connection.ApiFormat
 import dev.marzahn.gloriana.logic.connection.Connection
 import dev.marzahn.gloriana.logic.connection.ConnectionDraft
 import dev.marzahn.gloriana.logic.connection.ConnectionFields
+import dev.marzahn.gloriana.logic.connection.ConnectionLookup
 import dev.marzahn.gloriana.logic.connection.ConnectionRepository
 import dev.marzahn.gloriana.logic.connection.ConnectionSaveResult
 import dev.marzahn.gloriana.logic.connection.GlobalModelSettings
@@ -38,10 +40,12 @@ import dev.marzahn.gloriana.logic.keys.deviceKeysetFileIn
 import dev.marzahn.gloriana.logic.keys.passphraseKeysetFileIn
 import dev.marzahn.gloriana.logic.personas.Persona
 import dev.marzahn.gloriana.logic.personas.PersonaFields
+import dev.marzahn.gloriana.logic.personas.PersonaLookup
 import dev.marzahn.gloriana.logic.personas.PersonaRepository
 import dev.marzahn.gloriana.logic.personas.PersonaSaveResult
 import dev.marzahn.gloriana.logic.presets.PresetImport
 import dev.marzahn.gloriana.logic.presets.PresetImportResult
+import dev.marzahn.gloriana.logic.presets.PresetLookup
 import dev.marzahn.gloriana.logic.presets.PresetRepository
 import dev.marzahn.gloriana.logic.presets.PresetSummary
 import dev.marzahn.gloriana.logic.storage.ChatSetting
@@ -58,9 +62,11 @@ import dev.marzahn.gloriana.ui.di.uiModule
 import dev.marzahn.gloriana.ui.setup.FirstSetup
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.asCoroutineDispatcher
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.job
 import kotlinx.coroutines.runBlocking
 import org.koin.compose.KoinIsolatedContext
 import org.koin.core.Koin
@@ -151,7 +157,7 @@ class CountedChats : ChatsUsing {
 }
 
 private object HeldInProcess : KeepAlive {
-  override suspend fun start(opening: BackgroundNotice, shown: Flow<BackgroundNotice?>, losses: KeepAliveLosses) = Unit
+  override suspend fun start(shown: Flow<BackgroundNotice?>, losses: KeepAliveLosses) = Unit
 
   override fun stop() = Unit
 
@@ -211,6 +217,8 @@ class LiveLibrary private constructor(
 
   private val presetRepository: PresetRepository get() = application.koin.get()
 
+  private val presetLookup: PresetLookup get() = application.koin.get()
+
   val personaRepository: PersonaRepository get() = application.koin.get()
 
   fun createdPersona(name: String, label: String = ""): Persona = runBlocking {
@@ -221,7 +229,7 @@ class LiveLibrary private constructor(
   fun personas(): List<Persona> = runBlocking { personaRepository.personas().first() }
 
   fun defaultPersona(): Persona = runBlocking {
-    val id = checkNotNull(personaRepository.defaultPersona().first())
+    val id = checkNotNull(koin.get<PersonaLookup>().default().first())
     personaRepository.personas().first().single { it.id == id }
   }
 
@@ -252,10 +260,10 @@ class LiveLibrary private constructor(
 
   fun connections(): List<Connection> = runBlocking { repository.connections().first() }
 
-  fun default(): Uuid? = runBlocking { repository.defaultConnection().first() }
+  fun default(): Uuid? = runBlocking { koin.get<ConnectionLookup>().default().first() }
 
   fun defaultPreset(): PresetSummary = runBlocking {
-    val default = checkNotNull(presetRepository.defaultPreset().first())
+    val default = checkNotNull(presetLookup.default().first())
     presetRepository.presets().first().single { it.id == default }
   }
 
@@ -266,7 +274,7 @@ class LiveLibrary private constructor(
   }
 
   fun addedPresetsChanges(): Flow<List<PresetSummary>> =
-    combine(presetRepository.presets(), presetRepository.defaultPreset()) { presets, shipped ->
+    combine(presetRepository.presets(), presetLookup.default()) { presets, shipped ->
       presets.filter { it.id != shipped }
     }
 
@@ -324,6 +332,7 @@ class LiveLibrary private constructor(
   }
 
   private fun stopApplication() {
+    runBlocking { application.koin.get<ApplicationScope>().coroutineContext.job.cancelAndJoin() }
     queries.finishRunningQueries()
     application.koin.get<GlorianaDatabase>().close()
     application.close()
@@ -344,7 +353,7 @@ class LiveLibrary private constructor(
       single<LocalNetworkAccess> { OpenLocalNetwork }
     }
     return koinApplication { modules(logicModule, uiModule, platform) }
-      .also { started -> runBlocking { started.koin.get<ShippedDefaultsAtStart>().missing.await() } }
+      .also { started -> runBlocking { started.koin.get<ShippedDefaultsAtStart>().written.await() } }
   }
 
   fun refuseTheNextKeysetWrite(alongside: () -> Unit) {
@@ -358,8 +367,8 @@ class LiveLibrary private constructor(
 
   fun makeReadableAgain(table: String) = onDatabase("ALTER TABLE ${table}_away RENAME TO $table")
 
-  fun refuseChangesTo(table: String) = listOf("INSERT", "UPDATE").forEach { change ->
-    onDatabase("CREATE TRIGGER refuse_$change BEFORE $change ON $table BEGIN SELECT RAISE(ABORT, 'refused'); END")
+  fun refuseChangesTo(table: String, because: String = "refused") = listOf("INSERT", "UPDATE").forEach { change ->
+    onDatabase("CREATE TRIGGER refuse_$change BEFORE $change ON $table BEGIN SELECT RAISE(ABORT, '$because'); END")
   }
 
   fun allowChangesAgain() = listOf("INSERT", "UPDATE").forEach { onDatabase("DROP TRIGGER refuse_$it") }

@@ -29,6 +29,7 @@ class PresetLibrary(
   faults: Faults = Faults.None,
 ) : AutoCloseable {
   val connections = ConnectionLibrary(directory, database = database, faults = faults)
+  val settings = connections.settings
   private val updatedAt = UpdatedAtClock(connections.clock)
   private val chats = ChatReferences(database.chatReferenceDao(), updatedAt)
   internal val writes = PresetWrites(
@@ -37,14 +38,14 @@ class PresetLibrary(
     UuidV7IdFactory,
     updatedAt,
     Tombstones(database, updatedAt),
-    chats,
     faults,
   )
   private val reader = PresetJsonReader(UuidV7IdFactory)
-  internal val default = DefaultPreset(database, connections.settings, database.presetDao(), writes, reader)
-  val repository = PresetRepository(database.presetDao(), writes, UuidV7IdFactory, chats, default)
+  internal val default = DefaultPreset(database, settings, database.presetDao(), writes, chats)
+  val repository = PresetRepository(database.presetDao(), writes, UuidV7IdFactory, default)
+  val lookup = PresetLookup(database.presetDao(), default)
   val import = PresetImport(writes, reader)
-  val global = GlobalModelSettings(connections.settings)
+  val global = GlobalModelSettings(settings)
   val offer = SamplerOffer(connections.repository, global)
 
   suspend fun imported(corpusName: String): PresetImportResult.Imported =

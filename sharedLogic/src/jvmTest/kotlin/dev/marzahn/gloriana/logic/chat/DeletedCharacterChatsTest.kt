@@ -7,7 +7,6 @@ import dev.marzahn.gloriana.logic.chat.storage.ChatCharactersEntityType
 import dev.marzahn.gloriana.logic.chat.storage.ChatsEntityType
 import dev.marzahn.gloriana.logic.chat.storage.MessagesEntityType
 import dev.marzahn.gloriana.logic.chat.storage.SwipeDraftEntity
-import dev.marzahn.gloriana.logic.chat.storage.SwipeDraftsEntityType
 import dev.marzahn.gloriana.logic.chat.storage.SwipesEntityType
 import dev.marzahn.gloriana.logic.storage.RowKey
 import kotlinx.coroutines.flow.first
@@ -32,7 +31,7 @@ class DeletedCharacterChatsTest {
       repeat(2) { library.started(newChat) }
       library.started(library.newChat(library.character(name = "Bo")))
 
-      assertEquals(2, library.characters.repository.chatsWith(ada.id))
+      assertEquals(2, library.characters.deletes.chatCount(ada.id))
     }
   }
 
@@ -45,15 +44,14 @@ class DeletedCharacterChatsTest {
       val greeting = library.messages(chat.id).single().id
       library.database.swipeDraftDao().upsert(SwipeDraftEntity(Uuid.random(), greeting, "", "", updatedAt = 1))
 
-      val deleted = library.characters.repository.delete(ada.id, ChatsOfDeletedCharacter.Delete)
+      val deleted = library.characters.deletes.delete(ada.id, ChatsOfDeletedCharacter.Delete)
 
       assertEquals(DeleteResult.Deleted, deleted)
       assertNull(library.repository.chat(chat.id).first())
       assertNull(library.database.swipeDraftDao().message(greeting))
       assertEquals(other, library.stored(other.id))
       val chatTypes =
-        listOf(SwipeDraftsEntityType, SwipesEntityType, MessagesEntityType, ChatCharactersEntityType, ChatsEntityType)
-          .map { it.name }
+        listOf(SwipesEntityType, MessagesEntityType, ChatCharactersEntityType, ChatsEntityType).map { it.name }
       assertEquals(
         chatTypes.toSet(),
         library.database.tombstoneDao().all().map { it.entityType }.filter { it in chatTypes }.toSet(),
@@ -69,7 +67,7 @@ class DeletedCharacterChatsTest {
       val greeting = library.messages(chat.id).single()
       val updatedBefore = library.chatUpdatedAt(chat.id)
 
-      val deleted = library.characters.repository.delete(ada.id, ChatsOfDeletedCharacter.Keep)
+      val deleted = library.characters.deletes.delete(ada.id, ChatsOfDeletedCharacter.Keep)
 
       assertEquals(DeleteResult.Deleted, deleted)
       assertTrue(library.chatUpdatedAt(chat.id) > updatedBefore)
@@ -90,7 +88,7 @@ class DeletedCharacterChatsTest {
       val chat = library.started(library.newChat(ada))
       library.faults.failing = CharacterWritePoint.DeleteRowRemoved
 
-      val deleted = library.characters.repository.delete(ada.id, ChatsOfDeletedCharacter.Delete)
+      val deleted = library.characters.deletes.delete(ada.id, ChatsOfDeletedCharacter.Delete)
 
       assertEquals(DeleteResult.Failed, deleted)
       assertEquals(chat, library.stored(chat.id))

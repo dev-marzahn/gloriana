@@ -13,7 +13,7 @@ fun interface TaskHold {
 }
 
 interface KeepAlive {
-  suspend fun start(opening: BackgroundNotice, shown: Flow<BackgroundNotice?>, losses: KeepAliveLosses)
+  suspend fun start(shown: Flow<BackgroundNotice?>, losses: KeepAliveLosses)
 
   fun stop()
 

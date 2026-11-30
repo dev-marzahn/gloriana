@@ -61,7 +61,7 @@ fun ModelSettingsScreen(modifier: Modifier = Modifier) {
   val state by viewModel.state.collectAsStateWithLifecycle()
   val focus = remember { Sampler.entries.associateWith { FocusRequester() } }
   LaunchedEffect(viewModel) { viewModel.focusRequests.collect { focus.getValue(it).requestFocus() } }
-  val unsaved = (state as? ModelSettingsState.Shown)?.takeIf { it.unsaved.hasChanges }?.let {
+  val unsaved = (state as? ModelSettingsState.Shown)?.takeIf { it.unsaved.losesEditsOnLeave }?.let {
     UnsavedPage(
       stringResource(Res.string.discard_title),
       stringResource(Res.string.discard_model_settings),

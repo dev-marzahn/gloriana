@@ -2,9 +2,9 @@ package dev.marzahn.gloriana.logic.characters
 
 import androidx.sqlite.execSQL
 import dev.marzahn.gloriana.logic.characters.storage.CharacterWrites
+import dev.marzahn.gloriana.logic.characters.storage.stored
 import dev.marzahn.gloriana.logic.chat.storage.CharacterChats
 import dev.marzahn.gloriana.logic.chat.storage.ChatRemovals
-import dev.marzahn.gloriana.logic.characters.storage.toCharacter
 import dev.marzahn.gloriana.logic.debug.Faults
 import dev.marzahn.gloriana.logic.storage.MigrationHarness
 import dev.marzahn.gloriana.logic.storage.RowKey
@@ -17,6 +17,7 @@ import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Path
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertIs
 import kotlin.uuid.Uuid
 
 class AddCharactersMigrationTest {
@@ -40,16 +41,17 @@ class AddCharactersMigrationTest {
     val (tombstones, stored) = harness.migrateToLatest { database ->
       val clock = UpdatedAtClock(TestClock(epochMillis = 1_000))
       val tombstones = Tombstones(database, clock)
-      val removals = ChatRemovals(database, database.chatRemovalDao(), clock, tombstones, Faults.None)
+      val removals = ChatRemovals(database, database.chatDao(), database.chatRemovalDao(), clock, Faults.None)
       val chats = CharacterChats(database.chatReferenceDao(), removals, clock)
       val writes = CharacterWrites(database, UuidV7IdFactory, clock, tombstones, chats, Faults.None)
       val id = writes.insert(content)
-      database.tombstoneDao().all().map { it.rowKey } to database.characterDao().rows(id)?.toCharacter()
+      database.tombstoneDao().all().map { it.rowKey } to database.characterDao().rows(id)?.stored()
     }
 
+    val character = assertIs<StoredCharacter.Readable>(stored).character
     assertEquals(listOf(RowKey.Row(Uuid.parse("0192f6a0-d4c3-7a1b-8c2d-3e4f5a6b7c8d"))), tombstones)
-    assertEquals(content.fields, stored?.fields)
-    assertEquals(content.assets, stored?.assets)
+    assertEquals(content.fields, character.fields)
+    assertEquals(content.assets, character.assets)
   }
 
   private fun parsedCard() = dev.marzahn.gloriana.logic.characters.card.CardJsonReader.read(

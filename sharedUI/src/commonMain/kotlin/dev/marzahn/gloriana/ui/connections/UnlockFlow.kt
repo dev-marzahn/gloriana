@@ -5,6 +5,7 @@ import dev.marzahn.gloriana.logic.keys.KeyVault
 import dev.marzahn.gloriana.logic.keys.PassphraseResult
 import dev.marzahn.gloriana.logic.keys.VaultState
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
 sealed interface UnlockPrompt {
@@ -57,18 +58,24 @@ internal class UnlockFlow(
   private val scope: CoroutineScope,
   private val slot: UnlockPromptSlot,
 ) {
+  private var counting: Job? = null
 
   fun open(place: (UnlockPrompt) -> Unit) {
-    if (vault.state.value != VaultState.PassphraseDamaged) {
-      place(UnlockPrompt.Unlocking())
-      return
-    }
-    place(UnlockPrompt.CountingDamaged)
-    countDamaged()
+    val first = firstPrompt()
+    place(first)
+    if (first == UnlockPrompt.CountingDamaged) countDamaged()
+  }
+
+  fun firstPrompt(): UnlockPrompt =
+    if (vault.state.value == VaultState.PassphraseDamaged) UnlockPrompt.CountingDamaged else UnlockPrompt.Unlocking()
+
+  fun countIfShownDamaged() {
+    if (slot.prompt == UnlockPrompt.CountingDamaged) countDamaged()
   }
 
   private fun countDamaged() {
-    scope.launch {
+    if (counting?.isActive == true) return
+    counting = scope.launch {
       val counted = holding()
       if (slot.prompt != UnlockPrompt.CountingDamaged) return@launch
       slot.show(counted?.let(UnlockPrompt::CountedDamaged) ?: UnlockPrompt.DamagedNotCounted)

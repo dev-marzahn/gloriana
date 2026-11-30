@@ -5,7 +5,6 @@ import dev.marzahn.gloriana.logic.chat.storage.ChatsEntityType
 import dev.marzahn.gloriana.logic.chat.storage.MessageEntity
 import dev.marzahn.gloriana.logic.chat.storage.MessagesEntityType
 import dev.marzahn.gloriana.logic.chat.storage.SwipeDraftEntity
-import dev.marzahn.gloriana.logic.chat.storage.SwipeDraftsEntityType
 import dev.marzahn.gloriana.logic.chat.storage.SwipesEntityType
 import dev.marzahn.gloriana.logic.storage.writeTransaction
 import kotlinx.coroutines.flow.first
@@ -24,7 +23,7 @@ class DeleteChatTest {
   lateinit var directory: Path
 
   @Test
-  fun deletingAChatRemovesEveryRowOfItWithATombstoneEachAndLeavesOtherChats() = runTest {
+  fun deletingAChatRemovesEveryRowOfItWithATombstoneForEachSyncedRowAndLeavesOtherChats() = runTest {
     ChatLibrary(directory).use { library ->
       val ada = library.character()
       val chat = library.started(library.newChat(ada))
@@ -42,7 +41,6 @@ class DeleteChatTest {
       assertEquals(1, library.messages(other.id).size)
       assertEquals(
         mapOf(
-          SwipeDraftsEntityType.name to 1,
           SwipesEntityType.name to 1,
           MessagesEntityType.name to 1,
           ChatCharactersEntityType.name to 1,

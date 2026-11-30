@@ -2,9 +2,10 @@ package dev.marzahn.gloriana.logic.chat
 
 import dev.marzahn.gloriana.logic.characters.Character
 import dev.marzahn.gloriana.logic.characters.CharacterLookup
+import dev.marzahn.gloriana.logic.characters.StoredCharacter
 import dev.marzahn.gloriana.logic.connection.ConnectionLookup
 import dev.marzahn.gloriana.logic.personas.PersonaPrompts
-import dev.marzahn.gloriana.logic.presets.PresetRepository
+import dev.marzahn.gloriana.logic.presets.PresetLookup
 import dev.marzahn.gloriana.logic.prompt.MacroNames
 import dev.marzahn.gloriana.logic.prompt.withNamesFilled
 
@@ -17,15 +18,17 @@ internal sealed interface ChatOpening {
 internal class ChatOpenings(
   private val characters: CharacterLookup,
   private val personas: PersonaPrompts,
-  private val presets: PresetRepository,
+  private val presets: PresetLookup,
   private val connections: ConnectionLookup,
 ) {
   suspend fun opening(chat: NewChat): ChatOpening {
-    val character = characters.character(chat.characterId)
+    val stored = characters.character(chat.characterId)
+    val character = (stored as? StoredCharacter.Readable)?.character
     val persona = personas.persona(chat.personaId)
     val greeting = character?.greeting(chat.greeting)
     return when {
-      character == null -> ChatOpening.Refused(StartChatResult.CharacterGone)
+      stored == null -> ChatOpening.Refused(StartChatResult.CharacterGone)
+      character == null -> ChatOpening.Refused(StartChatResult.CharacterUnreadable)
       persona == null -> ChatOpening.Refused(StartChatResult.PersonaGone)
       greeting == null -> ChatOpening.Refused(StartChatResult.GreetingGone)
       !presets.exists(chat.presetId) -> ChatOpening.Refused(StartChatResult.PresetGone)

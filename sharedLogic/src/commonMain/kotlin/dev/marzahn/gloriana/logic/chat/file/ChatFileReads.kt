@@ -4,12 +4,15 @@ import dev.marzahn.gloriana.logic.app.failingAs
 import dev.marzahn.gloriana.logic.characters.CharacterLookup
 import dev.marzahn.gloriana.logic.chat.ChatReadPoint
 import dev.marzahn.gloriana.logic.chat.MessageRole
+import dev.marzahn.gloriana.logic.chat.SwipeState
 import dev.marzahn.gloriana.logic.chat.storage.ChatDao
 import dev.marzahn.gloriana.logic.chat.storage.ChatRows
 import dev.marzahn.gloriana.logic.chat.storage.MessageWithSwipes
+import dev.marzahn.gloriana.logic.chat.storage.SwipeEntity
 import dev.marzahn.gloriana.logic.debug.Faults
 import dev.marzahn.gloriana.logic.personas.PersonaPrompts
 import dev.marzahn.gloriana.logic.storage.GlorianaDatabase
+import dev.marzahn.gloriana.logic.storage.createdAt
 import dev.marzahn.gloriana.logic.storage.readTransaction
 import kotlin.uuid.Uuid
 
@@ -45,7 +48,7 @@ internal class ChatFileReads(
 
   private suspend fun characterNames(rows: ChatRows): Map<Uuid, String> =
     rows.characters
-      .mapNotNull { place -> characters.character(place.characterId)?.let { place.characterId to it.fields.name } }
+      .mapNotNull { place -> characters.character(place.characterId)?.let { place.characterId to it.name } }
       .toMap()
 }
 
@@ -54,8 +57,8 @@ private class CharacterNames(private val keptChatTitle: String, private val name
 }
 
 private fun MessageWithSwipes.inFile(userName: String, names: CharacterNames): ChatFileMessage? {
-  val swipes = orderedSwipes
-  val shownAt = swipes.indexOfFirst { it.index == message.shownSwipe }.takeIf { it >= 0 } ?: return null
+  val kept = swipes.sortedBy { it.swipeIndex }.filterNot { it.failedBeforeAnyText }
+  val shownInFile = keptSwipeShown(kept) ?: return null
   return ChatFileMessage(
     speaker = when (message.role) {
       MessageRole.User -> userName
@@ -63,7 +66,15 @@ private fun MessageWithSwipes.inFile(userName: String, names: CharacterNames): C
     },
     role = message.role,
     hidden = message.hidden,
-    swipes = swipes,
-    shownAt = shownAt,
+    swipes = kept.map { ChatFileSwipe(it.text, it.reasoning, sentAt = createdAt(it.id)) },
+    shownAt = kept.indexOf(shownInFile),
   )
 }
+
+private fun MessageWithSwipes.keptSwipeShown(kept: List<SwipeEntity>): SwipeEntity? {
+  if (swipes.none { it.swipeIndex == message.shownSwipe }) return null
+  return kept.lastOrNull { it.swipeIndex <= message.shownSwipe } ?: kept.firstOrNull()
+}
+
+private val SwipeEntity.failedBeforeAnyText: Boolean
+  get() = state == SwipeState.Failed && text.isEmpty() && reasoning.isEmpty()

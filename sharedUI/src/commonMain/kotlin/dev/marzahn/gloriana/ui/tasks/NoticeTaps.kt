@@ -1,5 +1,7 @@
 package dev.marzahn.gloriana.ui.tasks
 
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import dev.marzahn.gloriana.ui.characters.CharacterImports
 import dev.marzahn.gloriana.ui.characters.openQuestion
 import dev.marzahn.gloriana.ui.characters.showLibrary
@@ -7,6 +9,11 @@ import dev.marzahn.gloriana.ui.chats.openChat
 import dev.marzahn.gloriana.ui.chats.showChats
 import dev.marzahn.gloriana.ui.navigation.ShellNavigator
 import kotlinx.coroutines.channels.Channel
+
+@Composable
+internal fun OpenNoticeTaps(taps: NoticeTaps, navigator: ShellNavigator) {
+  LaunchedEffect(taps, navigator) { taps.openWhileShown(navigator) }
+}
 
 class NoticeTaps(private val imports: CharacterImports) {
   private val taps = Channel<NoticeTap>(Channel.CONFLATED)

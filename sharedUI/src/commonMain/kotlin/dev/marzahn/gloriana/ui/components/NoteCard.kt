@@ -16,6 +16,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -35,6 +38,19 @@ import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 
 private val InfoIconSize = 20.dp
+
+@Composable
+fun InfoBox(
+  icon: DrawableResource,
+  text: StringResource,
+  modifier: Modifier = Modifier,
+  liveRegion: LiveRegionMode? = null,
+) {
+  val announced = liveRegion?.let { mode -> Modifier.semantics { this.liveRegion = mode } } ?: Modifier
+  InfoCard(icon, modifier.then(announced)) {
+    Text(stringResource(text), style = GlorianaTheme.type.material.bodyMedium, color = GlorianaTheme.colors.textMuted)
+  }
+}
 
 @Composable
 fun RetryNote(headline: String, detail: StringResource, modifier: Modifier = Modifier, onRetry: () -> Unit) {

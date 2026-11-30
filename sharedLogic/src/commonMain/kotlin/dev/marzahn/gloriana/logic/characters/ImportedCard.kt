@@ -5,7 +5,7 @@ import dev.marzahn.gloriana.logic.characters.card.ParsedCard
 import dev.marzahn.gloriana.logic.characters.storage.CharacterContent
 import dev.marzahn.gloriana.logic.files.ExportDestination
 import dev.marzahn.gloriana.logic.files.PickedFile
-import kotlinx.serialization.json.Json
+import dev.marzahn.gloriana.logic.storage.StoredJson
 import kotlinx.serialization.json.JsonObject
 
 internal interface CardReader {
@@ -45,7 +45,7 @@ internal sealed class ImportedCard : AutoCloseable {
     assets = assets,
     pronouns = pronouns,
     kept = parsed.kept,
-    cardJson = Json.encodeToString(parsed.verbatim),
+    cardJson = StoredJson.encodeToString(parsed.verbatim),
   )
 
   class WithFiles(

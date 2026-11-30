@@ -9,6 +9,7 @@ import dev.marzahn.gloriana.logic.presets.Preset
 import dev.marzahn.gloriana.logic.presets.PresetContent
 import dev.marzahn.gloriana.logic.presets.PresetEntry
 import dev.marzahn.gloriana.logic.presets.PresetGroup
+import dev.marzahn.gloriana.logic.presets.PresetLookup
 import dev.marzahn.gloriana.logic.presets.PresetRepository
 import dev.marzahn.gloriana.logic.presets.PresetRow
 import dev.marzahn.gloriana.logic.presets.StoredPreset
@@ -80,15 +81,15 @@ sealed interface PresetIntent {
 
   data object Save : OnPage
 
-  data object MakeDefault : OnPage
+  sealed interface OnStored : OnPage
 
-  sealed interface DeleteIntent : OnPage
+  data object MakeDefault : OnStored
 
-  data object AskToDelete : DeleteIntent
+  data object AskToDelete : OnStored
 
-  data object CancelDelete : DeleteIntent
+  data object CancelDelete : OnStored
 
-  data object ConfirmDelete : DeleteIntent
+  data object ConfirmDelete : OnStored
 
   sealed interface Dismissal : PresetIntent
 
@@ -126,6 +127,8 @@ sealed interface PresetPageState {
 
     val hasChanges: Boolean get() = unsaved.hasChanges
 
+    val losesEditsOnLeave: Boolean get() = unsaved.losesEditsOnLeave
+
     val name: String get() = stored.name
 
     val canSave: Boolean get() = session.canSave
@@ -136,6 +139,7 @@ sealed interface PresetPageState {
 
 class PresetViewModel(
   private val repository: PresetRepository,
+  private val lookup: PresetLookup,
   private val sessions: PresetSessions,
   private val commands: PresetCommands,
   private val exports: PresetExports,
@@ -167,7 +171,7 @@ class PresetViewModel(
   }
 
   private fun follow(id: Uuid): Flow<StoredRow<DefaultMarked<StoredPreset>>> =
-    reads.follow(id) { repository.preset(id).markedDefaultWhen(id, repository.defaultPreset()) }
+    reads.follow(id) { repository.preset(id).markedDefaultWhen(id, lookup.default()) }
       .onEach { row -> row.readableContent()?.let { sessions.storedNow(id, it) } }
 
   private fun onPage(page: PresetPageState.Shown, intent: PresetIntent.OnPage) {
@@ -177,14 +181,14 @@ class PresetViewModel(
       is PresetIntent.Edit -> sessions.edit(id, latest, intent)
       is PresetIntent.AddGroup -> sessions.edit(id, latest, GroupAdded(repository.newGroup(intent.name), intent.above))
       PresetIntent.Save -> commands.save(page.stored)
-      PresetIntent.MakeDefault -> if (!page.isDefault) commands.onStored.makeDefault(id, page.stored.name)
-      is PresetIntent.DeleteIntent -> deleting(page, intent)
+      is PresetIntent.OnStored -> onStored(page, intent)
       is PresetIntent.Export -> if (!page.hasChanges) exports.start(id, intent.target)
     }
   }
 
-  private fun deleting(page: PresetPageState.Shown, intent: PresetIntent.DeleteIntent) {
+  private fun onStored(page: PresetPageState.Shown, intent: PresetIntent.OnStored) {
     when (intent) {
+      PresetIntent.MakeDefault -> if (!page.isDefault) commands.onStored.makeDefault(page.stored.id, page.stored.name)
       PresetIntent.AskToDelete -> if (!page.isDefault) commands.onStored.askToDelete(page.stored.id)
       PresetIntent.CancelDelete -> commands.onStored.cancelDelete(page.stored.id)
       PresetIntent.ConfirmDelete -> commands.onStored.confirmDelete(page.stored.id, page.stored.name)

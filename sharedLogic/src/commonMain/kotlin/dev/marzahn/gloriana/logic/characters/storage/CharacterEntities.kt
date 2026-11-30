@@ -9,13 +9,9 @@ import androidx.room.Relation
 import androidx.room.TypeConverter
 import androidx.room.TypeConverters
 import dev.marzahn.gloriana.logic.characters.CharacterNote
-import dev.marzahn.gloriana.logic.characters.KeptCardFields
 import dev.marzahn.gloriana.logic.characters.NoteRole
 import dev.marzahn.gloriana.logic.characters.Pronouns
 import dev.marzahn.gloriana.logic.storage.EntityType
-import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.jsonObject
 import kotlin.uuid.Uuid
 
 internal const val CHARACTERS_TABLE = "characters"
@@ -30,7 +26,7 @@ internal val CharacterAssetsEntityType = EntityType(CHARACTER_ASSETS_TABLE)
   tableName = CHARACTERS_TABLE,
   indices = [Index("importedAt"), Index("nameKey", "creatorKey")],
 )
-@TypeConverters(CharacterConverters::class)
+@TypeConverters(NoteRoleConverters::class)
 internal data class CharacterEntity(
   @PrimaryKey val id: Uuid,
   val name: String,
@@ -48,7 +44,7 @@ internal data class CharacterEntity(
   @Embedded(prefix = "note_") val characterNote: CharacterNote?,
   @Embedded(prefix = "pronoun_") val pronouns: Pronouns,
   val avatarHash: String?,
-  val keptFields: KeptCardFields,
+  val keptFields: String,
   val cardJson: String,
   val nameKey: String,
   val creatorKey: String,
@@ -56,7 +52,19 @@ internal data class CharacterEntity(
   val updatedAt: Long,
 )
 
-internal enum class GreetingKind { Alternate, GroupOnly }
+internal enum class GreetingKind {
+  Alternate,
+  GroupOnly,
+  ;
+
+  val stored: String get() = name
+
+  companion object {
+    private val byStored = entries.associateBy { it.stored }
+
+    fun ofStored(text: String): GreetingKind? = byStored[text]
+  }
+}
 
 @Entity(
   tableName = CHARACTER_GREETINGS_TABLE,
@@ -68,7 +76,7 @@ internal enum class GreetingKind { Alternate, GroupOnly }
 internal data class CharacterGreetingEntity(
   @PrimaryKey val id: Uuid,
   val characterId: Uuid,
-  val kind: GreetingKind,
+  val kind: String,
   val position: Int,
   val text: String,
   val updatedAt: Long,
@@ -81,7 +89,6 @@ internal data class CharacterGreetingEntity(
   ],
   indices = [Index("characterId"), Index("hash")],
 )
-@TypeConverters(CharacterConverters::class)
 internal data class CharacterAssetEntity(
   @PrimaryKey val id: Uuid,
   val characterId: Uuid,
@@ -91,7 +98,7 @@ internal data class CharacterAssetEntity(
   val extension: String,
   val hash: String?,
   val uri: String?,
-  val otherKeys: JsonObject,
+  val otherKeys: String,
   val updatedAt: Long,
 )
 
@@ -103,21 +110,15 @@ internal data class CharacterRows(
   val assets: List<CharacterAssetEntity>,
 )
 
-internal data class CharacterSummaryRow(val id: Uuid, val name: String, val avatarHash: String?)
+internal data class CharacterSummaryRow(
+  val id: Uuid,
+  val name: String,
+  val avatarHash: String?,
+  val creator: String,
+  val characterVersion: String,
+)
 
-internal object CharacterConverters {
-  @TypeConverter
-  fun keptFieldsToText(kept: KeptCardFields): String = Json.encodeToString(kept)
-
-  @TypeConverter
-  fun textToKeptFields(text: String): KeptCardFields = Json.decodeFromString(text)
-
-  @TypeConverter
-  fun jsonObjectToText(value: JsonObject): String = Json.encodeToString(value)
-
-  @TypeConverter
-  fun textToJsonObject(text: String): JsonObject = Json.parseToJsonElement(text).jsonObject
-
+internal object NoteRoleConverters {
   @TypeConverter
   fun noteRoleToText(role: NoteRole): String = role.cardValue
 

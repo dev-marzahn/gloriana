@@ -1,5 +1,6 @@
 package dev.marzahn.gloriana.logic.di
 
+import dev.marzahn.gloriana.logic.app.problemLogModule
 import dev.marzahn.gloriana.logic.app.shippedDefaultsModule
 import dev.marzahn.gloriana.logic.characters.charactersModule
 import dev.marzahn.gloriana.logic.chat.chatsModule
@@ -18,6 +19,7 @@ import org.koin.dsl.module
 
 val logicModule = module {
   includes(
+    problemLogModule,
     storageModule,
     settingsModule,
     debugModule,

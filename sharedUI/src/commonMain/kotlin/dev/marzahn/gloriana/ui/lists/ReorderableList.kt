@@ -12,7 +12,6 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
@@ -21,6 +20,9 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.navigationevent.NavigationEventInfo
+import androidx.navigationevent.compose.NavigationBackHandler
+import androidx.navigationevent.compose.rememberNavigationEventState
 import dev.marzahn.gloriana.ui.components.listMotion
 import dev.marzahn.gloriana.ui.navigation.ReorderControl
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
@@ -50,15 +52,19 @@ class ReorderableList internal constructor(
 
   internal fun indexOf(key: Any): Int = itemKeys.indexOf(key)
 
-  internal fun laidOut(keys: List<Any?>) {
+  internal fun listed(keys: List<Any?>) {
     itemKeys = keys
   }
 
   fun control(kind: String, rowCount: Int): ReorderControl? =
-    ReorderControl(kind, active, mode::start, mode::end, ::endOnEscape)
-      .takeIf { active || rowCount >= FEWEST_ROWS_TO_REORDER }
+    ReorderControl(kind, active, mode::start, mode::end)
+      .takeIf { rowCount >= if (active) 1 else FEWEST_ROWS_TO_REORDER }
 
-  private fun endOnEscape(): Boolean = (active && lift.lifted == null).also { if (it) mode.end() }
+  internal fun back() = if (lift.lifted == null) mode.end() else lift.putBack()
+
+  internal fun rowsListed(count: Int) {
+    if (count == 0) mode.end()
+  }
 }
 
 @Composable
@@ -71,10 +77,16 @@ fun rememberReorderableList(moves: UserOrderMoves<*>, keyOf: (Uuid) -> Any): Reo
   val saved = moves.saved.collectAsStateWithLifecycle()
   LaunchedEffect(moves, mode.active) { if (!mode.active) moves.dismiss() }
   DisposableEffect(moves) { onDispose { moves.dismiss() } }
-  return remember(mode, moves, listState, scope, notMoved, saved) {
+  val list = remember(mode, moves, listState, scope, notMoved, saved) {
     val keyOfRow: (Uuid) -> Any = { currentKeyOf(it) }
     ReorderableList(mode, moves, listState, RowLift(listState, keyOfRow, scope), keyOfRow, notMoved, saved)
   }
+  NavigationBackHandler(
+    state = rememberNavigationEventState(NavigationEventInfo.None),
+    isBackEnabled = list.active,
+    onBackCompleted = list::back,
+  )
+  return list
 }
 
 @Composable
@@ -93,11 +105,12 @@ fun <T> ReorderableColumn(
     GlorianaTheme.motion.standard.tween(),
   )
   FollowArrangedOrder(order)
-  val keys = ItemKeys().apply { ReorderableListScope(this, order, rows, identity.id).content() }.keys
-  SideEffect { list.laidOut(keys) }
+  LaunchedEffect(list, rows.size) { list.rowsListed(rows.size) }
   Box(modifier) {
     LazyColumn(Modifier.fillMaxSize(), state = list.listState, contentPadding = contentPadding) {
-      ReorderableListScope(this, order, rows, identity.id).content()
+      val keys = KeyRecordingScope(this)
+      ReorderableListScope(keys, order, rows, identity.id).content()
+      list.listed(keys.keys)
     }
     ReorderAnnouncement(order, list.saved)
   }

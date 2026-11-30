@@ -43,16 +43,23 @@ class ChatPrompts(private val messages: AppMessages) {
 }
 
 private fun interface ChatStart {
+  val sendsNothing: Boolean get() = false
+
   suspend fun start(): ReplyStartResult
 }
 
-private fun ChatDrafts.sending(id: Uuid, replies: ReplyStarts) = ChatStart {
-  val text = current(id)
-  if (text.isBlank()) return@ChatStart ReplyStartResult.NothingToSend
-  clear(id)
-  withContext(NonCancellable) {
-    replies.send(id, text).also {
-      if (it !is ReplyStartResult.Started && it != ReplyStartResult.ChatGone) putBack(id, text)
+private class DraftSend(private val drafts: ChatDrafts, private val id: Uuid, private val replies: ReplyStarts) :
+  ChatStart {
+  override val sendsNothing: Boolean get() = drafts.current(id).isBlank()
+
+  override suspend fun start(): ReplyStartResult {
+    val text = drafts.current(id)
+    if (text.isBlank()) return ReplyStartResult.NothingToSend
+    drafts.clear(id)
+    return withContext(NonCancellable) {
+      replies.send(id, text).also {
+        if (it !is ReplyStartResult.Started && it != ReplyStartResult.ChatGone) drafts.putBack(id, text)
+      }
     }
   }
 }
@@ -144,11 +151,10 @@ internal class ChatSender(
 
   fun send(page: ChatPage) {
     val id = page.chat.id
-    val sendable = drafts.current(id).isNotBlank() && !page.writing && page.canGoOn
     when {
-      !sendable -> Unit
-      page.chat.connectionId == null -> askForConnection(drafts.sending(id, replies))
-      else -> begin(drafts.sending(id, replies))
+      page.writing || !page.canGoOn -> Unit
+      page.chat.connectionId == null -> askForConnection(DraftSend(drafts, id, replies))
+      else -> begin(DraftSend(drafts, id, replies))
     }
   }
 
@@ -180,6 +186,7 @@ internal class ChatSender(
   fun passphrase(intent: PassphraseIntent) = unlocking.on(intent) { afterUnlock?.let(::begin) }
 
   private fun askForConnection(then: ChatStart) {
+    if (then.sendsNothing) return
     afterConnectionPicked = then
     scope.launch {
       val none = connections.connections().first().isEmpty()
@@ -194,6 +201,7 @@ internal class ChatSender(
   }
 
   private fun begin(start: ChatStart) {
+    if (start.sendsNothing) return
     forgetPending()
     prompts.note.value = null
     scope.launch {
@@ -204,7 +212,8 @@ internal class ChatSender(
         ReplyStartResult.NoConnection -> askForConnection(start)
         is ReplyStartResult.KeysNotReady -> keysNotReady(start, result)
         ReplyStartResult.StorageFull -> prompts.note.value = ChatNote.StorageFull
-        ReplyStartResult.PersonaGone, ReplyStartResult.PresetGone, ReplyStartResult.PresetUnreadable,
+        ReplyStartResult.CharacterUnreadable, ReplyStartResult.PersonaGone, ReplyStartResult.PresetGone,
+        ReplyStartResult.PresetUnreadable,
         ReplyStartResult.ConnectionGone, ReplyStartResult.ConnectionUnreadable, ReplyStartResult.Failed,
         -> prompts.note.value = ChatNote.Failed
       }

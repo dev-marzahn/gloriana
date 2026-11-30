@@ -1,13 +1,11 @@
 package dev.marzahn.gloriana.ui.connections
 
 import dev.marzahn.gloriana.logic.app.ApplicationScope
-import dev.marzahn.gloriana.logic.connection.ChatsOnDelete
 import dev.marzahn.gloriana.logic.connection.ConnectionDeleteResult
 import dev.marzahn.gloriana.logic.connection.ConnectionRepository
 import dev.marzahn.gloriana.ui.components.NotDeleted
 import dev.marzahn.gloriana.ui.lists.DefaultAndDelete
 import dev.marzahn.gloriana.ui.lists.DefaultedLibrary
-import dev.marzahn.gloriana.ui.lists.DeleteImpact
 import dev.marzahn.gloriana.ui.lists.LastDeleted
 import dev.marzahn.gloriana.ui.lists.readDeleteImpact
 import dev.marzahn.gloriana.ui.messages.AppMessage
@@ -23,10 +21,7 @@ import kotlin.uuid.Uuid
 private class ConnectionLibrary(private val repository: ConnectionRepository) : DefaultedLibrary {
   override suspend fun idsInListOrder() = repository.connections().first().map { it.id }
 
-  override suspend fun deleteImpact(id: Uuid): DeleteImpact =
-    readDeleteImpact({ repository.chatsOnDelete(id) }, ChatsOnDelete::chats) { onDelete ->
-      DeleteImpact.MovesChats(onDelete.chats, movingTo = onDelete.movingTo)
-    }
+  override suspend fun deleteImpact(id: Uuid) = readDeleteImpact { repository.chatsOnDelete(id) }
 
   override suspend fun makeDefault(id: Uuid) = repository.makeDefault(id)
 

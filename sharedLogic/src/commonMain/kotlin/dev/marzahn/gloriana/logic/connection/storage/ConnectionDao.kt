@@ -4,12 +4,13 @@ import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.Query
 import androidx.room.Update
+import dev.marzahn.gloriana.logic.settings.LibraryRows
 import dev.marzahn.gloriana.logic.storage.PlacedRow
 import kotlinx.coroutines.flow.Flow
 import kotlin.uuid.Uuid
 
 @Dao
-internal interface ConnectionDao {
+internal interface ConnectionDao : LibraryRows {
   @Query("SELECT * FROM $CONNECTIONS_TABLE ORDER BY position")
   fun observeAll(): Flow<List<ConnectionEntity>>
 
@@ -29,10 +30,10 @@ internal interface ConnectionDao {
   suspend fun find(id: Uuid): ConnectionEntity?
 
   @Query("SELECT name FROM $CONNECTIONS_TABLE WHERE id = :id")
-  suspend fun name(id: Uuid): String?
+  override suspend fun name(id: Uuid): String?
 
   @Query("SELECT EXISTS(SELECT 1 FROM $CONNECTIONS_TABLE WHERE id = :id)")
-  suspend fun exists(id: Uuid): Boolean
+  override suspend fun exists(id: Uuid): Boolean
 
   @Query("SELECT id, format, apiKey, headers FROM $CONNECTIONS_TABLE")
   suspend fun allSecretColumns(): List<SecretColumns>
@@ -41,7 +42,7 @@ internal interface ConnectionDao {
   suspend fun secretColumns(id: Uuid): SecretColumns?
 
   @Query("SELECT id FROM $CONNECTIONS_TABLE")
-  fun observeIds(): Flow<List<Uuid>>
+  override fun observeIds(): Flow<List<Uuid>>
 
   @Query("SELECT id FROM $CONNECTIONS_TABLE WHERE nameKey = :nameKey")
   suspend fun idNamed(nameKey: String): Uuid?

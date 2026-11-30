@@ -28,8 +28,7 @@ class DesktopKeepAlive(private val activities: ProcessActivities) : KeepAlive {
   @Volatile
   private var activity: ProcessActivity? = null
 
-  override suspend fun start(opening: BackgroundNotice, shown: Flow<BackgroundNotice?>, losses: KeepAliveLosses) {
-    activity?.end()
+  override suspend fun start(shown: Flow<BackgroundNotice?>, losses: KeepAliveLosses) {
     activity = activities.begin(ACTIVITY_REASON)
   }
 

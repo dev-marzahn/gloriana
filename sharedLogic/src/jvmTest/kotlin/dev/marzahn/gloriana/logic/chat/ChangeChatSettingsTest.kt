@@ -1,8 +1,8 @@
 package dev.marzahn.gloriana.logic.chat
 
 import dev.marzahn.gloriana.logic.connection.draft
-import dev.marzahn.gloriana.logic.personas.PersonaDeleteResult
 import dev.marzahn.gloriana.logic.personas.wren
+import dev.marzahn.gloriana.logic.settings.DefaultedDeleteResult
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Path
@@ -41,7 +41,7 @@ class ChangeChatSettingsTest {
     ChatLibrary(directory).use { library ->
       val chat = library.started(library.newChat(library.character()))
       val wren = library.personas.created(wren())
-      assertEquals(PersonaDeleteResult.Deleted, library.personas.repository.delete(wren.id))
+      assertEquals(DefaultedDeleteResult.Deleted, library.personas.repository.delete(wren.id))
 
       val changed = library.repository.change(chat.id, ChatSettingChange.Persona(wren.id))
 

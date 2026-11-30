@@ -2,7 +2,6 @@ package dev.marzahn.gloriana.logic.chat
 
 import dev.marzahn.gloriana.logic.app.ApplicationScope
 import dev.marzahn.gloriana.logic.app.ProblemLog
-import dev.marzahn.gloriana.logic.app.ShippedDefaults
 import dev.marzahn.gloriana.logic.app.ShippedDefaultsAtStart
 import dev.marzahn.gloriana.logic.characters.Character
 import dev.marzahn.gloriana.logic.characters.CharacterLibrary
@@ -11,19 +10,16 @@ import dev.marzahn.gloriana.logic.chat.file.ChatExport
 import dev.marzahn.gloriana.logic.chat.file.ChatFileReads
 import dev.marzahn.gloriana.logic.chat.storage.ChatRemovals
 import dev.marzahn.gloriana.logic.chat.storage.ChatWrites
-import dev.marzahn.gloriana.logic.connection.ConnectionLookup
 import dev.marzahn.gloriana.logic.chat.storage.DraftSettling
 import dev.marzahn.gloriana.logic.chat.storage.LeftoverDrafts
 import dev.marzahn.gloriana.logic.chat.storage.ReplyRows
-import dev.marzahn.gloriana.logic.debug.FaultInjected
-import dev.marzahn.gloriana.logic.debug.FaultPoint
-import dev.marzahn.gloriana.logic.debug.Faults
+import dev.marzahn.gloriana.logic.debug.FaultSwitch
 import dev.marzahn.gloriana.logic.files.CorpusFile
 import dev.marzahn.gloriana.logic.personas.PersonaLibrary
 import dev.marzahn.gloriana.logic.presets.PresetLibrary
+import dev.marzahn.gloriana.logic.storage.DatabaseOpenedAtStart
 import dev.marzahn.gloriana.logic.storage.GlorianaDatabase
 import dev.marzahn.gloriana.logic.storage.TestClock
-import dev.marzahn.gloriana.logic.storage.Tombstones
 import dev.marzahn.gloriana.logic.storage.UpdatedAtClock
 import dev.marzahn.gloriana.logic.storage.UuidV7IdFactory
 import dev.marzahn.gloriana.logic.storage.desktopGlorianaDatabase
@@ -35,24 +31,10 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import java.nio.file.Path
-import java.util.concurrent.CopyOnWriteArrayList
 import kotlin.test.assertIs
 import kotlin.uuid.Uuid
 
 private val nothingLogged = ProblemLog { message, cause -> throw AssertionError("Logged: $message", cause) }
-
-class FaultSwitch : Faults {
-  var failing: FaultPoint? = null
-  val onReaching = mutableMapOf<FaultPoint, () -> Unit>()
-  var failure: (FaultPoint) -> Exception = ::FaultInjected
-  val reachedPoints: MutableList<FaultPoint> = CopyOnWriteArrayList()
-
-  override fun reached(point: FaultPoint) {
-    reachedPoints += point
-    onReaching[point]?.invoke()
-    if (point == failing) throw failure(point)
-  }
-}
 
 class ChatLibrary(
   directory: Path,
@@ -66,11 +48,16 @@ class ChatLibrary(
   val clock = TestClock(epochMillis = 1_000)
   private val updatedAt = UpdatedAtClock(clock)
   private val scope = ApplicationScope { throw it }
-  private val shippedDefaults =
-    ShippedDefaultsAtStart(ShippedDefaults(personas.default, presets.default, nothingLogged), scope)
-  private val tombstones = Tombstones(database, updatedAt)
+  private val shippedDefaults = ShippedDefaultsAtStart(
+    personas.default,
+    presets.default,
+    nothingLogged,
+    DatabaseOpenedAtStart(database, scope),
+    scope,
+  )
   val problems = mutableListOf<String>()
-  private val settling = DraftSettling(database.swipeDraftDao(), UuidV7IdFactory, updatedAt, tombstones, faults)
+  private val settling =
+    DraftSettling(database.chatDao(), database.swipeDraftDao(), updatedAt, faults)
   internal val leftoverDrafts = LeftoverDrafts(database, database.swipeDraftDao(), settling) { message, _ ->
     problems += message
   }
@@ -85,24 +72,25 @@ class ChatLibrary(
   val repository = ChatRepository(
     database.chatDao(),
     ChatWrites(database, database.chatDao(), UuidV7IdFactory, updatedAt, faults),
-    ChatRemovals(database, database.chatRemovalDao(), updatedAt, tombstones, faults),
+    ChatRemovals(database, database.chatDao(), database.chatRemovalDao(), updatedAt, faults),
     ChatOpenings(
       CharacterLookup(database.characterDao()),
       personas.prompts,
-      presets.repository,
-      ConnectionLookup(database.connectionDao()),
+      presets.lookup,
+      connections.lookup,
     ),
-    ChatSettingTargets(personas.prompts, presets.repository, ConnectionLookup(database.connectionDao())),
+    ChatSettingTargets(personas.lookup, presets.lookup, connections.lookup),
     shippedDefaults,
-    personas.prompts,
-    presets.repository,
-    connections.repository,
   )
   val export = ChatExport(
     ChatFileReads(database, database.chatDao(), CharacterLookup(database.characterDao()), personas.prompts, faults),
   )
 
-  suspend fun shippedDefaultsWritten() = check(shippedDefaults.missing.await().isEmpty())
+  suspend fun shippedDefaultsWritten() {
+    shippedDefaults.written.await()
+    checkNotNull(personas.lookup.default().first())
+    checkNotNull(presets.lookup.default().first())
+  }
 
   suspend fun character(
     name: String = "Ada",
@@ -139,6 +127,11 @@ class ChatLibrary(
       presetId = checkNotNull(defaults.presetId),
       connectionId = defaults.connectionId,
     )
+  }
+
+  suspend fun makeUnreadable(characterId: Uuid) {
+    val dao = database.characterDao()
+    dao.update(checkNotNull(dao.rows(characterId)).character.copy(avatarHash = "not a hash"))
   }
 
   suspend fun started(chat: NewChat): Chat =

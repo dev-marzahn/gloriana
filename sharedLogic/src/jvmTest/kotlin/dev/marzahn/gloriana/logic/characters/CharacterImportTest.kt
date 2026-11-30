@@ -98,6 +98,17 @@ class CharacterImportTest {
   }
 
   @Test
+  fun theListShowsEachCharactersCreatorAndVersion() = runTest {
+    val imported = library.importedCharacter(ImporterCorpus.charx)
+
+    val listed = library.list().single()
+
+    assertTrue(imported.fields.creator.isNotEmpty() && imported.fields.characterVersion.isNotEmpty())
+    assertEquals(imported.fields.creator, listed.creator)
+    assertEquals(imported.fields.characterVersion, listed.characterVersion)
+  }
+
+  @Test
   fun cancelLeavesTheFileOutAndWritesNothing() = runTest {
     library.importOne(ImporterCorpus.ccv3PngFile)
 
@@ -145,7 +156,7 @@ class CharacterImportTest {
     assertEquals(listOf("Evening."), updated.fields.alternateGreetings)
     assertEquals(sha256(CardFixtures.image(43)), updated.avatar)
     assertEquals(emptyList(), updated.assets)
-    assertEquals(listOf("river"), updated.keptFields.tags)
+    assertEquals(listOf("river"), updated.kept.tags)
     val (_, json) = library.export(copy.id, CardFormat.Json)
     assertNull(Json.parseToJsonElement(json.decodeToString()).jsonObject.getValue("data").jsonObject["character_book"])
   }
@@ -210,7 +221,7 @@ class CharacterImportTest {
     val tamsin = library.importedCharacter(ImporterCorpus.charx)
 
     val result = library.repository.import(listOf(ImporterCorpus.charxUpdated), { question ->
-      library.repository.delete(question.existing.id, ChatsOfDeletedCharacter.Keep)
+      library.deletes.delete(question.existing.id, ChatsOfDeletedCharacter.Keep)
       AlreadyInLibraryAnswer(AlreadyInLibraryChoice.Update)
     }).single()
 
@@ -306,7 +317,7 @@ class CharacterImportTest {
   fun deleteRemovesTheCharacterAndItsRowsWithTombstones() = runTest {
     val tamsin = library.importedCharacter(ImporterCorpus.charx)
 
-    val deleted = library.repository.delete(tamsin.id, ChatsOfDeletedCharacter.Keep)
+    val deleted = library.deletes.delete(tamsin.id, ChatsOfDeletedCharacter.Keep)
 
     assertEquals(DeleteResult.Deleted, deleted)
     assertEquals(emptyList(), library.list())
@@ -322,9 +333,9 @@ class CharacterImportTest {
   @Test
   fun deletingACharacterThatIsGoneChangesNothing() = runTest {
     val tamsin = library.importedCharacter(ImporterCorpus.charx)
-    library.repository.delete(tamsin.id, ChatsOfDeletedCharacter.Keep)
+    library.deletes.delete(tamsin.id, ChatsOfDeletedCharacter.Keep)
 
-    assertEquals(DeleteResult.Gone, library.repository.delete(tamsin.id, ChatsOfDeletedCharacter.Keep))
+    assertEquals(DeleteResult.Gone, library.deletes.delete(tamsin.id, ChatsOfDeletedCharacter.Keep))
     assertEquals(3, library.database.tombstoneDao().all().size)
   }
 

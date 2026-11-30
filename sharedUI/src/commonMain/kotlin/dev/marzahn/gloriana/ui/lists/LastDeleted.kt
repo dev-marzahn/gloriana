@@ -5,7 +5,9 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlin.uuid.Uuid
 
-data class Deleted(val id: Uuid, val index: Int)
+data class Deleted(val id: Uuid, val index: Int) {
+  fun isGoneFrom(ids: List<Uuid>): Boolean = id !in ids
+}
 
 class LastDeleted {
   private val deleted = MutableStateFlow<Deleted?>(null)

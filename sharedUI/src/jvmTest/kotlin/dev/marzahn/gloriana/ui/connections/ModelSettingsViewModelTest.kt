@@ -64,4 +64,26 @@ class ModelSettingsViewModelTest {
       assertEquals(0.7, library.globalSamplers().temperature)
     }
   }
+
+  @Test
+  fun aDiscardDuringASaveThatThenFailsKeepsWhatWasBeingSaved() = LiveLibrary.use { library ->
+    runBlocking {
+      val page = library.koin.get<ModelSettingsViewModel>()
+      page.shownWhen { true }
+      page.edit(Sampler.Temperature, "0.7")
+      library.refuseChangesTo("library_settings")
+      library.writes.hold()
+      page.save()
+      library.writes.awaitCaught()
+      page.edit(Sampler.TopK, "40")
+
+      page.discard()
+      library.writes.release()
+
+      val failed = page.shownWhen { !it.unsaved.isSaving }
+      assertEquals("0.7", failed.unsaved.draft[Sampler.Temperature])
+      assertEquals("", failed.unsaved.draft[Sampler.TopK])
+      assertTrue(failed.unsaved.hasChanges)
+    }
+  }
 }

@@ -1,6 +1,8 @@
 package dev.marzahn.gloriana.ui.chats
 
-import dev.marzahn.gloriana.logic.characters.CharacterRepository
+import androidx.room.execSQL
+import androidx.room.useWriterConnection
+import dev.marzahn.gloriana.logic.characters.CharacterDeletes
 import dev.marzahn.gloriana.logic.characters.ChatsOfDeletedCharacter
 import dev.marzahn.gloriana.logic.chat.ChatRepository
 import dev.marzahn.gloriana.logic.chat.Greeting
@@ -8,11 +10,13 @@ import dev.marzahn.gloriana.logic.connection.ConnectionRepository
 import dev.marzahn.gloriana.logic.personas.PersonaFields
 import dev.marzahn.gloriana.logic.personas.PersonaRepository
 import dev.marzahn.gloriana.logic.personas.PersonaSaveResult
+import dev.marzahn.gloriana.logic.storage.GlorianaDatabase
 import dev.marzahn.gloriana.logic.storage.MoveResult
 import dev.marzahn.gloriana.logic.storage.Place
 import dev.marzahn.gloriana.ui.messages.AppMessages
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.start_chat_character_deleted
+import dev.marzahn.gloriana.ui.resources.start_chat_character_unreadable
 import dev.marzahn.gloriana.ui.testing.LiveLibrary
 import dev.marzahn.gloriana.ui.testing.importedCharacter
 import kotlinx.coroutines.CoroutineScope
@@ -167,7 +171,7 @@ class StartChatViewModelTest {
       val defaultPersona = sheet.ready().picks.ids.personaId
 
       sheet.pick(PickerKind.Persona, wren)
-      sheet.ready { state -> state.picked(PickerKind.Persona)?.name == "Wren" }
+      sheet.ready { state -> state.lists.picked(PickerKind.Persona, state.picks.ids)?.name == "Wren" }
       personas.delete(wren)
       sheet.ready { state -> state.lists.of(PickerKind.Persona).none { it.id == wren } }
       sheet.start()
@@ -187,11 +191,50 @@ class StartChatViewModelTest {
       val outcome = nextOutcome(sheet)
       val message = async { withTimeout(WAIT_MILLIS) { library.koin.get<AppMessages>().messages.first() } }
 
-      library.koin.get<CharacterRepository>().delete(id, ChatsOfDeletedCharacter.Keep)
+      library.koin.get<CharacterDeletes>().delete(id, ChatsOfDeletedCharacter.Keep)
 
       assertEquals(StartOutcome.Closed, outcome.await())
       assertEquals(getString(Res.string.start_chat_character_deleted, "Ada"), message.await().text)
       coroutineContext.cancelChildren()
     }
   }
+
+  @Test
+  fun aCharacterThatCantBeReadClosesTheSheetAndSaysSo() = LiveLibrary.use { library ->
+    runBlocking {
+      val id = library.importedCharacter("Ada")
+      makeUnreadable(library, id)
+      val sheet = library.koin.get<StartChatViewModel>()
+      launch(Dispatchers.Main) { sheet.state.collect {} }
+      val outcome = nextOutcome(sheet)
+      val message = async { withTimeout(WAIT_MILLIS) { library.koin.get<AppMessages>().messages.first() } }
+
+      sheet.open(id)
+
+      assertEquals(StartOutcome.Closed, outcome.await())
+      assertEquals(getString(Res.string.start_chat_character_unreadable, "Ada"), message.await().text)
+      coroutineContext.cancelChildren()
+    }
+  }
+
+  @Test
+  fun theCharacterTurningUnreadableWhileShownClosesTheSheetAndSaysSo() = LiveLibrary.use { library ->
+    runBlocking {
+      val id = library.importedCharacter("Ada")
+      val sheet = openedSheet(library, id)
+      val outcome = nextOutcome(sheet)
+      val message = async { withTimeout(WAIT_MILLIS) { library.koin.get<AppMessages>().messages.first() } }
+
+      makeUnreadable(library, id)
+
+      assertEquals(StartOutcome.Closed, outcome.await())
+      assertEquals(getString(Res.string.start_chat_character_unreadable, "Ada"), message.await().text)
+      coroutineContext.cancelChildren()
+    }
+  }
+
+  private suspend fun makeUnreadable(library: LiveLibrary, id: Uuid) =
+    library.koin.get<GlorianaDatabase>().useWriterConnection {
+      it.execSQL("UPDATE characters SET avatarHash = 'not a hash' WHERE id = X'${id.toHexString()}'")
+    }
 }

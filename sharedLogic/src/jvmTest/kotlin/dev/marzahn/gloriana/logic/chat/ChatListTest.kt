@@ -91,7 +91,7 @@ class ChatListTest {
     ChatLibrary(directory).use { library ->
       val ada = library.character()
       library.started(library.newChat(ada))
-      library.characters.repository.delete(ada.id, ChatsOfDeletedCharacter.Keep)
+      library.characters.deletes.delete(ada.id, ChatsOfDeletedCharacter.Keep)
 
       assertNull(library.repository.chats().first().single().characterId)
     }

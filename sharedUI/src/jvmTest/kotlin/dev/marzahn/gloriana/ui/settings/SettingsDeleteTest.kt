@@ -61,7 +61,7 @@ class SettingsDeleteTest {
 
       val impact = settings.askedImpact("Work")
 
-      assertEquals(DeleteImpact.MovesChats(chats = 4, movingTo = "Home"), impact)
+      assertEquals(DeleteImpact.MovesChats(chats = 4, to = "Home"), impact)
       coroutineContext.cancelChildren()
     }
   }

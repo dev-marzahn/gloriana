@@ -9,9 +9,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.navigationevent.NavigationEventInfo
-import androidx.navigationevent.compose.NavigationBackHandler
-import androidx.navigationevent.compose.rememberNavigationEventState
 import dev.marzahn.gloriana.ui.navigation.LocalShellNavigator
 
 @Stable
@@ -35,10 +32,5 @@ fun rememberReorderMode(): ReorderMode {
   val reselections = LocalShellNavigator.current.reselections
   val reselectionsAtStart = remember { reselections }
   LaunchedEffect(reselections) { if (reselections != reselectionsAtStart) mode.end() }
-  NavigationBackHandler(
-    state = rememberNavigationEventState(NavigationEventInfo.None),
-    isBackEnabled = mode.active,
-    onBackCompleted = mode::end,
-  )
   return mode
 }

@@ -1,8 +1,6 @@
 package dev.marzahn.gloriana.logic.presets
 
-import dev.marzahn.gloriana.logic.debug.FaultInjected
-import dev.marzahn.gloriana.logic.debug.FaultPoint
-import dev.marzahn.gloriana.logic.debug.Faults
+import dev.marzahn.gloriana.logic.debug.FaultSwitch
 import dev.marzahn.gloriana.logic.storage.MoveResult
 import dev.marzahn.gloriana.logic.storage.Place
 import kotlinx.coroutines.flow.first
@@ -55,10 +53,10 @@ class PresetOrderTest {
 
   @Test
   fun aMoveThatFailsPartWayKeepsTheOrderLastSaved() = runTest {
-    val faults = ArmedMove()
+    val faults = FaultSwitch()
     PresetLibrary(directory, faults = faults).use { library ->
       val ids = library.importedThree()
-      faults.armed = true
+      faults.failing = PresetWritePoint.MoveRowsWritten
 
       assertEquals(MoveResult.Failed, library.repository.order.move(ids.first(), Place.Last))
 
@@ -70,12 +68,4 @@ class PresetOrderTest {
     listOf("minimal.json", "odd-order.json", "only-prompts.json").map { imported(it).id }
 
   private suspend fun PresetLibrary.ids(): List<Uuid> = repository.presets().first().map { it.id }
-
-  private class ArmedMove : Faults {
-    var armed = false
-
-    override fun reached(point: FaultPoint) {
-      if (armed && point == PresetWritePoint.MoveRowsWritten) throw FaultInjected(point)
-    }
-  }
 }

@@ -6,12 +6,13 @@ import androidx.room.Query
 import androidx.room.Transaction
 import androidx.room.Update
 import androidx.room.Upsert
+import dev.marzahn.gloriana.logic.settings.LibraryRows
 import dev.marzahn.gloriana.logic.storage.PlacedRow
 import kotlinx.coroutines.flow.Flow
 import kotlin.uuid.Uuid
 
 @Dao
-internal interface PresetDao {
+internal interface PresetDao : LibraryRows {
   @Query(
     "SELECT id, name, " +
       "(SELECT COUNT(*) FROM $PRESET_ENTRIES_TABLE WHERE presetId = p.id) AS entries, " +
@@ -30,13 +31,13 @@ internal interface PresetDao {
   suspend fun place(id: Uuid, position: Long, updatedAt: Long)
 
   @Query("SELECT id FROM $PRESETS_TABLE")
-  fun observeIds(): Flow<List<Uuid>>
+  override fun observeIds(): Flow<List<Uuid>>
 
   @Query("SELECT EXISTS(SELECT 1 FROM $PRESETS_TABLE WHERE id = :id)")
-  suspend fun exists(id: Uuid): Boolean
+  override suspend fun exists(id: Uuid): Boolean
 
   @Query("SELECT name FROM $PRESETS_TABLE WHERE id = :id")
-  suspend fun name(id: Uuid): String?
+  override suspend fun name(id: Uuid): String?
 
   @Transaction
   @Query("SELECT * FROM $PRESETS_TABLE WHERE id = :id")

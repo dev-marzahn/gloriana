@@ -8,6 +8,7 @@ import dev.marzahn.gloriana.logic.presets.Preset
 import dev.marzahn.gloriana.logic.presets.PresetContent
 import dev.marzahn.gloriana.logic.presets.PresetImport
 import dev.marzahn.gloriana.logic.presets.PresetImportResult
+import dev.marzahn.gloriana.logic.presets.PresetLookup
 import dev.marzahn.gloriana.logic.presets.PresetRepository
 import dev.marzahn.gloriana.logic.presets.StoredPreset
 import dev.marzahn.gloriana.logic.presets.WrapperPrompt
@@ -51,6 +52,7 @@ class PresetCommandsTest {
     val sessions: PresetSessions = library.koin.get()
     val commands: PresetCommands = library.koin.get()
     val repository: PresetRepository = library.koin.get()
+    val lookup: PresetLookup = library.koin.get()
 
     val stored: Preset = runBlocking {
       val file = Files.createTempFile("gloriana-preset", ".json").apply { writeText(PRESET) }
@@ -66,7 +68,7 @@ class PresetCommandsTest {
     }
 
     fun defaultId(): Uuid = runBlocking {
-      withTimeout(WAIT_MILLIS) { checkNotNull(repository.defaultPreset().first { it != null }) }
+      withTimeout(WAIT_MILLIS) { checkNotNull(lookup.default().first { it != null }) }
     }
 
     fun awaitConfirming(): ItemActivity.ConfirmingDelete = runBlocking {
@@ -118,7 +120,16 @@ class PresetCommandsTest {
 
     val confirming = awaitConfirming()
 
-    assertEquals(DeleteImpact.MovesChats(chats = 3, movingTo = read(defaultId()).name), confirming.impact)
+    assertEquals(DeleteImpact.MovesChats(chats = 3, to = read(defaultId()).name), confirming.impact)
+  }
+
+  @Test
+  fun theDefaultPresetIsAskedAboutAsLeavingItsChatsWithNoOtherDefault() = withPreset {
+    runBlocking { repository.makeDefault(id) }
+    library.chatsUsing[ChatSetting.Preset to id] = 3
+    commands.onStored.askToDelete(id)
+
+    assertEquals(DeleteImpact.LeavesChats(chats = 3), awaitConfirming().impact)
   }
 
   @Test
@@ -155,7 +166,7 @@ class PresetCommandsTest {
   fun makeDefaultMovesTheDefaultToThePreset() = withPreset {
     commands.onStored.makeDefault(id, stored.name)
 
-    runBlocking { withTimeout(WAIT_MILLIS) { repository.defaultPreset().first { it == id } } }
+    runBlocking { withTimeout(WAIT_MILLIS) { lookup.default().first { it == id } } }
     assertFalse(sessions.current(id).work.notMadeDefault)
   }
 

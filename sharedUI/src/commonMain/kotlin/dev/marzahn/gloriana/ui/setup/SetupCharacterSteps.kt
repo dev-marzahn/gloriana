@@ -13,18 +13,22 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import dev.marzahn.gloriana.ui.characters.CharacterPicture
+import dev.marzahn.gloriana.ui.characters.ImportStatusLine
 import dev.marzahn.gloriana.ui.characters.RunningFile
-import dev.marzahn.gloriana.ui.characters.RunningStatus
 import dev.marzahn.gloriana.ui.characters.metaLine
 import dev.marzahn.gloriana.ui.chats.StartChatButton
 import dev.marzahn.gloriana.ui.components.ButtonKind
 import dev.marzahn.gloriana.ui.components.GlorianaButton
 import dev.marzahn.gloriana.ui.components.GlorianaRadioButton
+import dev.marzahn.gloriana.ui.components.InfoBox
 import dev.marzahn.gloriana.ui.components.InfoCard
 import dev.marzahn.gloriana.ui.components.ListRow
 import dev.marzahn.gloriana.ui.components.PanelFrame
@@ -38,9 +42,8 @@ import dev.marzahn.gloriana.ui.resources.ic_arrow_back
 import dev.marzahn.gloriana.ui.resources.ic_draft
 import dev.marzahn.gloriana.ui.resources.ic_file_open
 import dev.marzahn.gloriana.ui.resources.ic_info_20
-import dev.marzahn.gloriana.ui.resources.import_importing
-import dev.marzahn.gloriana.ui.resources.import_needs_answer
-import dev.marzahn.gloriana.ui.resources.import_waiting
+import dev.marzahn.gloriana.ui.resources.ic_warning
+import dev.marzahn.gloriana.ui.resources.import_background_refused
 import dev.marzahn.gloriana.ui.resources.setup_back_to_characters
 import dev.marzahn.gloriana.ui.resources.setup_bring_character
 import dev.marzahn.gloriana.ui.resources.setup_character_done_one
@@ -86,6 +89,9 @@ internal fun CharacterStep(
   SetupFrame(SetupStep.Character, actions, primary) {
     SetupHeading(stringResource(Res.string.setup_bring_character), stringResource(Res.string.setup_character_text))
     state.imports.note?.let { ImportNoteCard(it, importing.picker::pick, importing.onDismissNote) }
+    if (state.importRefused) {
+      InfoBox(Res.drawable.ic_warning, Res.string.import_background_refused, liveRegion = LiveRegionMode.Polite)
+    }
     if (running.isNotEmpty()) RunningPanel(running)
     if (characters.isNotEmpty()) {
       DoneLine(
@@ -147,7 +153,9 @@ private fun FirstChatCharacters(
   when {
     characters.size == 1 -> PanelFrame { CharacterRow(characters.single(), SingleTileSize) }
     characters.size > 1 -> PanelFrame {
-      characters.forEach { character -> PickRow(character, character.id == picked?.id) { onPick(character.id) } }
+      characters.forEach { character ->
+        CharacterRow(character, pick = CharacterPick(character.id == picked?.id) { onPick(character.id) })
+      }
     }
     running.isNotEmpty() -> RunningPanel(running)
   }
@@ -171,11 +179,6 @@ private fun RunningRow(file: RunningFile) {
   val colors = GlorianaTheme.colors
   val spacing = GlorianaTheme.spacing
   val type = GlorianaTheme.type.material
-  val line = when (file.status) {
-    RunningStatus.Importing -> Res.string.import_importing
-    RunningStatus.Waiting -> Res.string.import_waiting
-    RunningStatus.NeedsAnswer -> Res.string.import_needs_answer
-  }
   Row(
     Modifier.fillMaxWidth().padding(horizontal = spacing.s8, vertical = spacing.s10),
     verticalAlignment = Alignment.CenterVertically,
@@ -189,34 +192,27 @@ private fun RunningRow(file: RunningFile) {
     }
     Column(Modifier.weight(1f)) {
       Text(file.name, style = type.titleSmall, color = colors.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
-      Text(stringResource(line), style = type.bodySmall, color = colors.textSubtle)
+      ImportStatusLine(file.status, onChoose = null)
     }
   }
 }
 
-@Composable
-private fun CharacterRow(character: SetupCharacter, tile: DpSize = RowTileSize) {
-  ListRow(
-    name = character.name,
-    line = metaLine(character.creator, character.version)?.let(RowLine::Plain),
-    onClick = null,
-    avatar = { CharacterTile(character, tile) },
-  )
-}
+private class CharacterPick(val selected: Boolean, val onPick: () -> Unit)
 
 @Composable
-private fun PickRow(character: SetupCharacter, selected: Boolean, onPick: () -> Unit) {
+private fun CharacterRow(character: SetupCharacter, tile: DpSize = RowTileSize, pick: CharacterPick? = null) {
   ListRow(
     name = character.name,
     line = metaLine(character.creator, character.version)?.let(RowLine::Plain),
-    onClick = onPick,
+    onClick = pick?.onPick,
+    modifier = pick?.let { choice -> Modifier.semantics { selected = choice.selected } } ?: Modifier,
     avatar = {
       Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(GlorianaTheme.spacing.s12),
       ) {
-        GlorianaRadioButton(selected, onClick = null)
-        CharacterTile(character, RowTileSize)
+        pick?.let { GlorianaRadioButton(it.selected, onClick = null) }
+        CharacterTile(character, tile)
       }
     },
   )

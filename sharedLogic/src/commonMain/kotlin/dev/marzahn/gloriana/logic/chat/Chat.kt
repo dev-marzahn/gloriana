@@ -1,9 +1,8 @@
 package dev.marzahn.gloriana.logic.chat
 
+import dev.marzahn.gloriana.logic.storage.createdAt
 import kotlin.time.Instant
 import kotlin.uuid.Uuid
-
-private const val UUID_V7_RANDOM_BITS_IN_HIGH_HALF = 16
 
 data class Chat(
   val id: Uuid,
@@ -13,11 +12,8 @@ data class Chat(
   val presetId: Uuid,
   val connectionId: Uuid?,
 ) {
-  val startedAt: Instant get() = startTimeOf(id)
+  val startedAt: Instant get() = createdAt(id)
 }
-
-internal fun startTimeOf(chatId: Uuid): Instant =
-  chatId.toLongs { high, _ -> Instant.fromEpochMilliseconds(high ushr UUID_V7_RANDOM_BITS_IN_HIGH_HALF) }
 
 data class LatestMessage(val role: MessageRole, val text: String, val state: SwipeState, val at: Instant)
 
@@ -28,7 +24,7 @@ data class ChatSummary(
   val connectionId: Uuid?,
   val latest: LatestMessage?,
 ) {
-  val activeAt: Instant get() = latest?.at ?: startTimeOf(id)
+  val activeAt: Instant get() = latest?.at ?: createdAt(id)
 }
 
 sealed interface ChatSettingChange {
@@ -90,6 +86,8 @@ sealed interface StartChatResult {
   data class Started(val chatId: Uuid) : StartChatResult
 
   data object CharacterGone : StartChatResult
+
+  data object CharacterUnreadable : StartChatResult
 
   data object GreetingGone : StartChatResult
 

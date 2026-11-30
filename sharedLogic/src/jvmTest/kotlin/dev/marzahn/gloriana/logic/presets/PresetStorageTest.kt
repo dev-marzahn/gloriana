@@ -6,6 +6,7 @@ import dev.marzahn.gloriana.logic.files.MemoryDestination
 import dev.marzahn.gloriana.logic.presets.storage.PresetEntriesEntityType
 import dev.marzahn.gloriana.logic.presets.storage.PresetGroupsEntityType
 import dev.marzahn.gloriana.logic.presets.storage.PresetsEntityType
+import dev.marzahn.gloriana.logic.settings.DefaultedDeleteResult
 import dev.marzahn.gloriana.logic.storage.RowKey
 import dev.marzahn.gloriana.logic.storage.desktopGlorianaDatabase
 import kotlinx.coroutines.flow.first
@@ -103,7 +104,7 @@ class PresetStorageTest {
     PresetLibrary(directory, database).use { library ->
       val preset = library.stored(library.imported("gloriana-groups.json").id)
 
-      assertEquals(PresetDeleteResult.Deleted, library.repository.delete(preset.id))
+      assertEquals(DefaultedDeleteResult.Deleted, library.repository.delete(preset.id))
 
       assertNull(library.repository.preset(preset.id).first())
       val tombstones = database.tombstoneDao().all().map { it.entityType to it.rowKey }.toSet()
@@ -111,7 +112,7 @@ class PresetStorageTest {
         preset.content.entries.map { PresetEntriesEntityType.name to RowKey.Row(it.id) } +
         preset.content.rows.filterIsInstance<PresetGroup>().map { PresetGroupsEntityType.name to RowKey.Row(it.id) }
       assertEquals(expected, tombstones)
-      assertEquals(PresetDeleteResult.Gone, library.repository.delete(preset.id))
+      assertEquals(DefaultedDeleteResult.Gone, library.repository.delete(preset.id))
     }
   }
 
@@ -139,7 +140,7 @@ class PresetStorageTest {
       PresetLibrary(directory.resolve(point.name), database, failingAt(point)).use { library ->
         val preset = library.stored(library.imported("gloriana-groups.json").id)
 
-        assertEquals(PresetDeleteResult.Failed, library.repository.delete(preset.id), point.name)
+        assertEquals(DefaultedDeleteResult.Failed, library.repository.delete(preset.id), point.name)
 
         assertEquals(preset, library.stored(preset.id), point.name)
         assertEquals(emptyList(), database.tombstoneDao().all(), point.name)
@@ -205,7 +206,7 @@ class PresetStorageTest {
   @Test
   fun aDeleteOfAPresetNeverStoredIsGone() = runTest {
     PresetLibrary(directory).use { library ->
-      assertEquals(PresetDeleteResult.Gone, library.repository.delete(Uuid.random()))
+      assertEquals(DefaultedDeleteResult.Gone, library.repository.delete(Uuid.random()))
     }
   }
 

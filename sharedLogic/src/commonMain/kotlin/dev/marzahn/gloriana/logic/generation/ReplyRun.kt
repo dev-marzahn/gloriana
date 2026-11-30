@@ -121,7 +121,6 @@ internal class ReplyRun(
         live.changeSettled { shown -> shownAfter(shown, reply, end, saving) }
       }
     }
-    live.forget(reply)
   }
 
   private suspend fun saved(reply: RunningReply, end: ReplyEnd.Saved): Saving = failingAs({ cause ->

@@ -30,19 +30,19 @@ class PersonaLibrary(
     UuidV7IdFactory,
     updatedAt,
     Tombstones(database, updatedAt),
-    chats,
     faults,
   )
-  internal val default = DefaultPersona(database, settings, database.personaDao(), writes)
-  val repository = PersonaRepository(database.personaDao(), writes, default, chats)
-  val prompts = PersonaPrompts(database.personaDao(), default)
+  internal val default = DefaultPersona(database, settings, database.personaDao(), writes, chats)
+  val repository = PersonaRepository(database.personaDao(), writes, default)
+  val prompts = PersonaPrompts(database.personaDao())
+  val lookup = PersonaLookup(database.personaDao(), default)
 
   suspend fun created(fields: PersonaFields): Persona =
     stored(assertIs<PersonaSaveResult.Saved>(repository.create(UuidV7IdFactory.newId(), fields)).id)
 
   suspend fun stored(id: Uuid): Persona = checkNotNull(repository.persona(id).first())
 
-  suspend fun defaultId(): Uuid? = repository.defaultPersona().first()
+  suspend fun defaultId(): Uuid? = lookup.default().first()
 
   override fun close() = database.close()
 }

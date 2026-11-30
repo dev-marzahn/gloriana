@@ -13,6 +13,7 @@ private const val DATABASE_DECLARATION = "$GLORIANA.logic.storage/GlorianaDataba
 
 private val withoutLabelOrNote = setOf(
   "$PERSONAS.PersonaInPrompt",
+  "$PERSONAS.PersonaLookup",
   "$PERSONAS.PersonaPrompts",
   "$PERSONAS.personasModule",
   "$PERSONAS.storage.DefaultPersona",

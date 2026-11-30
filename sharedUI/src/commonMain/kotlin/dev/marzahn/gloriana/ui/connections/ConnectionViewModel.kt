@@ -2,8 +2,10 @@ package dev.marzahn.gloriana.ui.connections
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import dev.marzahn.gloriana.logic.app.ApplicationScope
 import dev.marzahn.gloriana.logic.chat.ChatRepository
 import dev.marzahn.gloriana.logic.connection.Connection
+import dev.marzahn.gloriana.logic.connection.ConnectionLookup
 import dev.marzahn.gloriana.logic.connection.ConnectionRepository
 import dev.marzahn.gloriana.logic.connection.KeysUnlock
 import dev.marzahn.gloriana.logic.connection.SecretsState
@@ -29,10 +31,13 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
@@ -101,28 +106,37 @@ internal class ShownConnection(val connection: Connection?, val isDefault: Boole
 
 class ConnectionViewModel(
   private val repository: ConnectionRepository,
+  private val lookup: ConnectionLookup,
   probe: ConnectionProbe,
   private val vault: KeyVault,
   keys: KeysUnlock,
   commands: ConnectionCommands,
   private val sessions: ConnectionSessions,
   chats: ChatRepository,
+  private val outlivingPage: ApplicationScope,
 ) : ViewModel() {
-  private val route = MutableStateFlow<ConnectionRoute?>(null)
-  private val unsavedConnection = MutableStateFlow(ConnectionSession())
+  private val opened = MutableStateFlow<OpenPage?>(null)
+  private val noPage = MutableStateFlow(ConnectionSession(isShown = false)).asCell()
   private val reads = StoredReads.rows<ShownConnection>()
   private val eventChannel = Channel<PageEvent>(Channel.BUFFERED)
   val events: Flow<PageEvent> = eventChannel.receiveAsFlow()
 
   @OptIn(ExperimentalCoroutinesApi::class)
-  private val following: Flow<Unit> = route.filterNotNull().flatMapLatest { route ->
-    when (route) {
-      is ConnectionRoute.Saved -> vault.secretChecks(followed(route).map { listOfNotNull(it.connectionOrNull()) })
+  private val following: Flow<Unit> = opened.filterNotNull().flatMapLatest { page ->
+    when (val route = page.route) {
+      is ConnectionRoute.Saved ->
+        vault.secretChecks(followed(route, page).map { listOfNotNull(it.connectionOrNull()) })
       is ConnectionRoute.New -> emptyFlow()
     }
   }
 
-  private val routedCell = route.switchingCell(::cellOf)
+  private val routedCell = opened.switchingCell(::cellOf)
+
+  private val countingDamagedKeys: Flow<Unit> = routedCell.values
+    .map { (it.page.activity as? PageActivity.Unlocking)?.prompt == UnlockPrompt.CountingDamaged }
+    .distinctUntilChanged()
+    .filter { it }
+    .map { work.countIfDamaged() }
 
   val state: StateFlow<ConnectionPageState> =
     combine(
@@ -151,10 +165,11 @@ class ConnectionViewModel(
         isIdle = whole.isIdle,
         canEdit = !whole.locksForm,
       )
-    }.alongside(following).stateIn(viewModelScope, WhileCollected, ConnectionPageState.Loading)
+    }.alongside(merge(following, countingDamagedKeys))
+      .stateIn(viewModelScope, WhileCollected, ConnectionPageState.Loading)
 
   private val work = PageWork(
-    PageContext(routedCell, viewModelScope, eventChannel, state),
+    PageContext(routedCell, viewModelScope, outlivingPage, eventChannel, state),
     repository,
     probe,
     vault,
@@ -164,48 +179,58 @@ class ConnectionViewModel(
   )
 
   fun show(route: ConnectionRoute) {
-    val shown = this.route.value
-    if (shown == route) return
-    if (shown is ConnectionRoute.Saved) sessions.pageClosed(shown.id)
-    when (route) {
-      is ConnectionRoute.Saved -> sessions.cell(route.id).update { it.copy(page = PageSession()) }
-      is ConnectionRoute.New -> unsavedConnection.value = ConnectionSession(
-        PageSession(
-          stored = StoredValue.Found(ShownConnection(null, isDefault = false)),
-          unsaved = unsavedForm(route.start.form()),
-        ),
-      )
-    }
-    this.route.value = route
+    val shown = opened.value
+    if (shown?.route == route) return
+    closePage()
+    val page = OpenPage(route, sessions.pageOpened(route))
+    if (route is ConnectionRoute.New) sessions.page(route, page.key).update { it.startedFrom(route) }
+    opened.value = page
   }
 
-  override fun onCleared() {
-    (route.value as? ConnectionRoute.Saved)?.let { sessions.pageClosed(it.id) }
+  override fun onCleared() = closePage()
+
+  private fun closePage() {
+    opened.value?.let { sessions.pageClosed(it.route, it.key) }
   }
 
-  private fun cellOf(route: ConnectionRoute?): StateCell<ConnectionSession> = when (route) {
-    is ConnectionRoute.Saved -> sessions.cell(route.id)
-    is ConnectionRoute.New, null -> unsavedConnection.asCell()
-  }
+  private fun cellOf(page: OpenPage?): StateCell<ConnectionSession> =
+    page?.let { sessions.page(it.route, it.key) } ?: noPage
 
   fun on(intent: PageIntent) {
-    val current = route.value ?: return
+    val current = opened.value?.route ?: return
     when (intent) {
       PageIntent.Retry -> reads.retry()
       is PageIntent.PageAction -> work.on(intent, current)
     }
   }
 
-  private fun followed(route: ConnectionRoute.Saved): Flow<StoredRow<ShownConnection>> = reads.follow(route.id) {
-    combine(repository.connection(route.id), repository.defaultConnection()) { saved, default ->
-      saved?.let { ShownConnection(it, default == it.id) }
+  private fun followed(route: ConnectionRoute.Saved, page: OpenPage): Flow<StoredRow<ShownConnection>> =
+    reads.follow(route.id) {
+      combine(repository.connection(route.id), lookup.default()) { saved, default ->
+        saved?.let { ShownConnection(it, default == it.id) }
+      }
+    }.onEach { side ->
+      if (opened.value == page) {
+        sessions.page(route, page.key).update {
+          it.copy(page = it.page.withStored(side, route.editsDuringItsFirstSave))
+        }
+      }
     }
-  }.onEach { side ->
-    if (this.route.value == route) {
-      sessions.cell(route.id).update { it.copy(page = it.page.withStored(side, route.editsDuringItsFirstSave)) }
-    }
-  }
 }
+
+private data class OpenPage(val route: ConnectionRoute, val key: PageKey)
+
+private fun ConnectionSession.startedFrom(route: ConnectionRoute.New): ConnectionSession =
+  if (page.unsaved != null) {
+    this
+  } else {
+    copy(
+      page = PageSession(
+        stored = StoredValue.Found(ShownConnection(null, isDefault = false)),
+        unsaved = unsavedForm(route.start.form()),
+      ),
+    )
+  }
 
 private fun StoredRow<ShownConnection>.connectionOrNull(): Connection? = (this as? StoredValue.Found)?.value?.connection
 

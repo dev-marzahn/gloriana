@@ -12,6 +12,7 @@ import dev.marzahn.gloriana.logic.tasks.TaskNotice
 import dev.marzahn.gloriana.logic.tasks.TaskRunner
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlin.uuid.Uuid
 
 private sealed interface RowsWritten {
@@ -97,10 +98,10 @@ class ReplyWriter internal constructor(
 
   private fun launched(reply: RunningReply): ReplyStartResult {
     live.track(reply)
-    val notice = MutableStateFlow(TaskNotice.Reply(reply.chatId))
+    val notice = MutableStateFlow<TaskNotice>(TaskNotice.Reply(reply.chatId)).asStateFlow()
     runner.launch(notice, onBackgroundTimeOut = { run.settleCutOffByBackgroundTime(reply) }) {
       run.writeAndSettle(reply)
-    }
+    }.invokeOnCompletion { live.forget(reply) }
     return ReplyStartResult.Started(reply.draft.messageId)
   }
 }

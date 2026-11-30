@@ -2,12 +2,14 @@ package dev.marzahn.gloriana.logic.generation
 
 import dev.marzahn.gloriana.logic.chat.ReplyDraft
 import dev.marzahn.gloriana.logic.chat.ReplyText
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.getAndUpdate
@@ -31,7 +33,11 @@ private data class ChatsInUse(
 ) {
   fun claimed(chatId: Uuid) = copy(busy = busy + chatId)
 
+  fun claimed(chatIds: Set<Uuid>) = copy(busy = busy + chatIds)
+
   fun released(chatId: Uuid) = copy(busy = busy - chatId)
+
+  fun released(chatIds: Set<Uuid>) = copy(busy = busy - chatIds)
 
   fun tracking(reply: RunningReply) = copy(running = running + (reply.chatId to reply))
 
@@ -51,6 +57,24 @@ internal class LiveReplies {
   fun claim(chatId: Uuid): Boolean = chatId !in inUse.getAndUpdate { it.claimed(chatId) }.busy
 
   fun release(chatId: Uuid) = inUse.update { it.released(chatId) }
+
+  suspend fun claimStoppingReplies(chatIds: Set<Uuid>) {
+    var unclaimed = chatIds
+    try {
+      while (unclaimed.isNotEmpty()) {
+        val before = inUse.getAndUpdate { it.claimed(unclaimed) }
+        val claimedNow = before.claimed(unclaimed)
+        unclaimed = unclaimed intersect before.busy
+        unclaimed.forEach(::stop)
+        if (unclaimed.isNotEmpty()) inUse.first { it != claimedNow }
+      }
+    } catch (cancelled: CancellationException) {
+      release(chatIds - unclaimed)
+      throw cancelled
+    }
+  }
+
+  fun release(chatIds: Set<Uuid>) = inUse.update { it.released(chatIds) }
 
   fun track(reply: RunningReply) = inUse.update { it.tracking(reply) }
 

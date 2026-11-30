@@ -2,8 +2,10 @@ package dev.marzahn.gloriana.ui.lists
 
 import dev.marzahn.gloriana.logic.app.ApplicationScope
 import dev.marzahn.gloriana.logic.app.failingAs
+import dev.marzahn.gloriana.logic.settings.LibraryWithShippedDefault
 import dev.marzahn.gloriana.logic.settings.MakeDefaultResult
 import dev.marzahn.gloriana.ui.components.NotDeleted
+import dev.marzahn.gloriana.ui.components.notDeleted
 import dev.marzahn.gloriana.ui.messages.AppMessage
 import dev.marzahn.gloriana.ui.messages.AppMessages
 import dev.marzahn.gloriana.ui.resources.Res
@@ -21,6 +23,16 @@ interface DefaultedLibrary {
   suspend fun makeDefault(id: Uuid): MakeDefaultResult
 
   suspend fun delete(id: Uuid): NotDeleted?
+}
+
+class ShippedDefaultLibrary(private val library: LibraryWithShippedDefault) : DefaultedLibrary {
+  override suspend fun idsInListOrder() = library.idsInListOrder()
+
+  override suspend fun deleteImpact(id: Uuid) = readDeleteImpact { library.chatsOnDelete(id) }
+
+  override suspend fun makeDefault(id: Uuid) = library.makeDefault(id)
+
+  override suspend fun delete(id: Uuid) = library.delete(id).notDeleted()
 }
 
 sealed interface RowAction {

@@ -155,7 +155,9 @@ internal fun ColumnScope.StartChatContent(ready: StartChatState.Ready, actions: 
   ready.note?.let { StartNoteCard(it, Modifier.padding(top = spacing.s16)) }
   Column(Modifier.padding(top = spacing.s16), verticalArrangement = Arrangement.spacedBy(spacing.s6)) {
     if (character.hasAlternates) GreetingRow(character, ready.picks.greeting, ready.starting, actions)
-    PickerKind.entries.forEach { kind -> ChoiceRow(kind, ready.picked(kind), ready.starting, actions) }
+    PickerKind.entries.forEach { kind ->
+      ChoiceRow(kind, ready.lists.picked(kind, ready.picks.ids), ready.starting, actions)
+    }
   }
   SheetButtons(Modifier.padding(top = spacing.s24)) { buttonModifier ->
     GlorianaButton(

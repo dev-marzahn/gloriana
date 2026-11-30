@@ -21,6 +21,14 @@ jobs:
       - uses: ./.github/actions/setup
       - name: Check
         run: xvfb-run --auto-servernum ./gradlew check
+      - name: Report the skipped tests
+        if: always()
+        run: |
+          skipped=$(find . -path '*/build/test-results/*' -name 'TEST-*.xml' -exec grep -h -B1 '<skipped' {} + \
+            | sed -nE 's/.*<testcase name="([^"]*)" classname="([^"]*)".*/- \2 \1/p')
+          count=$(printf '%s' "$skipped" | grep -c . || true)
+          { echo "### $count skipped tests"; echo "$skipped"; } >> "$GITHUB_STEP_SUMMARY"
+          if [ "$count" -gt 0 ]; then echo "::warning title=Skipped tests::$count tests were skipped"; fi
       - name: Build the Android app
         run: ./gradlew :androidApp:assembleDebug
       - name: Build the desktop app

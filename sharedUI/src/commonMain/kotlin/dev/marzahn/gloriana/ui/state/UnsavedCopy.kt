@@ -25,6 +25,8 @@ class UnsavedCopy<T : Any> private constructor(
 
   val hasChanges: Boolean get() = !sameValue.same(draft, baseline)
 
+  val losesEditsOnLeave: Boolean get() = !sameValue.same(draft, beingSaved ?: baseline)
+
   val isSaving: Boolean get() = running != null
 
   val canSave: Boolean get() = hasChanges && !isSaving
@@ -45,8 +47,7 @@ class UnsavedCopy<T : Any> private constructor(
   fun withEdits(more: List<DraftEdit<T>>): UnsavedCopy<T> =
     more.fold(this) { following, edit -> following.edited(edit) }
 
-  fun discarded(): UnsavedCopy<T> =
-    copy(edits = emptyList(), running = running?.let { RunningSave(edits = 0, it.storedAtStart) })
+  fun discarded(): UnsavedCopy<T> = copy(edits = edits.take(running?.edits ?: 0))
 
   fun storedNow(emission: T): UnsavedCopy<T> =
     if (sameValue.same(emission, stored)) this else copy(stored = emission, savedAhead = null)

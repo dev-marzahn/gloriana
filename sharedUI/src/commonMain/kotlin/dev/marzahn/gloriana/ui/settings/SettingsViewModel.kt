@@ -3,6 +3,7 @@ package dev.marzahn.gloriana.ui.settings
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dev.marzahn.gloriana.logic.connection.Connection
+import dev.marzahn.gloriana.logic.connection.ConnectionLookup
 import dev.marzahn.gloriana.logic.connection.ConnectionRepository
 import dev.marzahn.gloriana.logic.connection.SecretsState
 import dev.marzahn.gloriana.logic.connection.countHolding
@@ -23,8 +24,10 @@ import dev.marzahn.gloriana.ui.connections.UnlockPrompt
 import dev.marzahn.gloriana.ui.connections.UnlockPromptSlot
 import dev.marzahn.gloriana.ui.connections.WriteFailure
 import dev.marzahn.gloriana.ui.connections.failure
+import dev.marzahn.gloriana.ui.lists.DefaultedListing
 import dev.marzahn.gloriana.ui.lists.Deleted
 import dev.marzahn.gloriana.ui.lists.ItemWork
+import dev.marzahn.gloriana.ui.lists.Listing
 import dev.marzahn.gloriana.ui.lists.RowAction
 import dev.marzahn.gloriana.ui.lists.UserOrderMoves
 import dev.marzahn.gloriana.ui.messages.AppMessage
@@ -33,15 +36,11 @@ import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.snack_keys_erased
 import dev.marzahn.gloriana.ui.state.WhileCollected
 import dev.marzahn.gloriana.ui.state.updateAndClaim
-import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.flatMapLatest
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -134,10 +133,9 @@ private data class SettingsSession(
   val startTabChoice: StartTabChoice? = null,
 )
 
-private class Stored(val connections: List<Connection>, val default: Uuid?, val work: Map<Uuid, ItemWork>)
-
 class SettingsViewModel(
   private val repository: ConnectionRepository,
+  private val lookup: ConnectionLookup,
   private val vault: KeyVault,
   private val commands: ConnectionCommands,
   sessions: ConnectionSessions,
@@ -145,32 +143,26 @@ class SettingsViewModel(
   private val images: ImageLoading,
   private val startTabs: StartTabs,
 ) : ViewModel() {
-  private val attempts = MutableStateFlow(0)
   private val session = MutableStateFlow(SettingsSession())
 
   val moves = UserOrderMoves(viewModelScope, repository.order, repository.connections(), Connection::id)
 
-  @OptIn(ExperimentalCoroutinesApi::class)
-  private val stored: Flow<Result<Stored>> = attempts.flatMapLatest {
-    combine(moves.arranged, repository.defaultConnection(), sessions.storedWork.rowWork, ::Stored)
-      .map { Result.success(it) }
-      .catch { emit(Result.failure(it)) }
-  }
+  private val source = DefaultedListing(moves, lookup.default(), sessions.storedWork.rowWork)
 
   val state: StateFlow<SettingsState> =
-    combine(stored, vault.state, vault.findings, session, commands.deletions.latest) { loaded, vaultState, findings,
-                                                                                    current, deleted ->
-      val list = loaded.fold(
-        onSuccess = { stored ->
-          ConnectionsList.Loaded(
-            stored.connections.map { connection ->
-              val secrets = connection.secretsState(vaultState, findings)
-              ConnectionRowState(connection, connection.id == stored.default, secrets)
-            },
-          )
-        },
-        onFailure = { ConnectionsList.CouldNotLoad },
-      )
+    combine(source.listing, vault.state, vault.findings, session, commands.deletions.latest) { loaded, vaultState,
+                                                                                             findings, current,
+                                                                                             deleted ->
+      val list = when (loaded) {
+        Listing.Loading -> ConnectionsList.Loading
+        Listing.CouldNotLoad -> ConnectionsList.CouldNotLoad
+        is Listing.Loaded -> ConnectionsList.Loaded(
+          loaded.items.map { connection ->
+            val secrets = connection.secretsState(vaultState, findings)
+            ConnectionRowState(connection, connection.id == loaded.defaultId, secrets)
+          },
+        )
+      }
       val holding = list.holding(findings)
       SettingsState(
         connections = list,
@@ -180,7 +172,7 @@ class SettingsViewModel(
         locked = list.lockedNames(),
         unlock = current.unlock,
         startOver = current.startOver.sheet(holding),
-        rowWork = loaded.getOrNull()?.work.orEmpty(),
+        rowWork = (loaded as? Listing.Loaded)?.work.orEmpty(),
         focus = focus(list, deleted, current.focusFirstRow),
         startTabChoice = current.startTabChoice,
       )
@@ -209,7 +201,7 @@ class SettingsViewModel(
 
   fun on(intent: SettingsIntent) {
     when (intent) {
-      SettingsIntent.Retry -> attempts.update { it + 1 }
+      SettingsIntent.Retry -> source.retry()
       is SettingsIntent.Row -> commands.onStored.on(intent.action)
       SettingsIntent.AskToStartOver -> startOver(StartOverStep.Confirming)
       SettingsIntent.CancelStartOver -> startOver(StartOverStep.Idle)
@@ -314,7 +306,7 @@ private fun focus(list: ConnectionsList, deleted: Deleted?, focusFirstRow: Boole
     ConnectionsList.Loading, ConnectionsList.CouldNotLoad -> return ListFocus.None
   }
   return when {
-    deleted != null && rows.none { it.id == deleted.id } -> ListFocus.Row(deleted.index)
+    deleted != null && deleted.isGoneFrom(rows.map { it.id }) -> ListFocus.Row(deleted.index)
     focusFirstRow -> ListFocus.Row(0)
     else -> ListFocus.None
   }

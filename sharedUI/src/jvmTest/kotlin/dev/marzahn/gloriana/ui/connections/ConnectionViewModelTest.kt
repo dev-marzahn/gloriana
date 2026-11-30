@@ -125,7 +125,7 @@ class ConnectionViewModelTest {
       library.koin.get<ConnectionRepository>().makeDefault(work.id)
       library.chatsUsing[ChatSetting.Connection to work.id] = 5
 
-      assertEquals(DeleteImpact.MovesChats(chats = 5, movingTo = null), page.asked())
+      assertEquals(DeleteImpact.LeavesChats(chats = 5), page.asked())
       coroutineContext.cancelChildren()
     }
   }
@@ -166,6 +166,26 @@ class ConnectionViewModelTest {
       assertEquals("model-late", settled.form.model)
       assertTrue(settled.unsaved.hasChanges)
       assertTrue(settled.canSave)
+      coroutineContext.cancelChildren()
+    }
+  }
+
+  @Test
+  fun aSecondPageOnTheSameConnectionLeavesTheFirstPagesFormAlone() = LiveLibrary.use { library ->
+    runBlocking {
+      val first = shownPage(library, "Work")
+      first.on(PageIntent.Edit(FormField.Name) { it.copy(name = "Home") })
+      val second = library.koin.get<ConnectionViewModel>()
+      launch(Dispatchers.Main) { second.state.collect {} }
+
+      second.show(ConnectionRoute.Saved(library.connections().single().id))
+      assertEquals("Work", second.settled { true }.form.name)
+      second.on(PageIntent.Edit(FormField.Name) { it.copy(name = "Away") })
+      second.on(PageIntent.Discard)
+
+      val kept = first.settled { true }
+      assertEquals("Home", kept.form.name)
+      assertTrue(kept.unsaved.hasChanges)
       coroutineContext.cancelChildren()
     }
   }
@@ -278,7 +298,7 @@ class ConnectionViewModelTest {
       val database = library.koin.get<GlorianaDatabase>()
       database.useWriterConnection { it.execSQL("ALTER TABLE connections RENAME TO connections_away") }
       val page = with(library.koin) {
-        ConnectionViewModel(get(), get(), countingVault, get(), get(), get(), get())
+        ConnectionViewModel(get(), get(), get(), countingVault, get(), get(), get(), get(), get())
       }
       launch(Dispatchers.Main) { page.state.collect {} }
       page.show(ConnectionRoute.Saved(saved.id))
@@ -341,7 +361,9 @@ class ConnectionViewModelTest {
 
       val message = withTimeout(WAIT_MILLIS) { library.koin.get<AppMessages>().messages.first() }
       assertEquals(getString(Res.string.snack_saved, "Home"), message.text)
-      assertFalse(assertIs<ConnectionPageState.Shown>(page.state.value).unsaved.isSaving)
+      withTimeout(WAIT_MILLIS) {
+        page.state.first { (it as? ConnectionPageState.Shown)?.unsaved?.isSaving == false }
+      }
       coroutineContext.cancelChildren()
     }
   }

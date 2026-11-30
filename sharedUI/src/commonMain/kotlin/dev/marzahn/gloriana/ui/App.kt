@@ -32,6 +32,7 @@ import dev.marzahn.gloriana.ui.navigation.rememberShellNavigator
 import dev.marzahn.gloriana.ui.setup.FirstSetup
 import dev.marzahn.gloriana.ui.setup.SetupGate
 import dev.marzahn.gloriana.ui.tasks.NoticeTaps
+import dev.marzahn.gloriana.ui.tasks.OpenNoticeTaps
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import dev.marzahn.gloriana.ui.theme.WidthClass
 import org.koin.compose.koinInject
@@ -72,7 +73,7 @@ private fun OpenedApp(start: Destination, startTabs: StartTabs, modifier: Modifi
   val noticeTaps: NoticeTaps = koinInject()
   val firstSetup: FirstSetup = koinInject()
   val setupGate by firstSetup.gate.collectAsStateWithLifecycle()
-  if (setupGate == SetupGate.Ended) RecordShownTabs(navigator, startTabs::recordShown)
+  OnceSetupEnded(setupGate) { RecordShownTabs(navigator, startTabs::recordShown) }
   GlorianaApp(
     koinEntryProvider(),
     navigator,
@@ -84,12 +85,17 @@ private fun OpenedApp(start: Destination, startTabs: StartTabs, modifier: Modifi
       KeysGateBeforeShell(
         shell = {
           shell()
-          LaunchedEffect(noticeTaps, navigator) { noticeTaps.openWhileShown(navigator) }
+          OnceSetupEnded(setupGate) { OpenNoticeTaps(noticeTaps, navigator) }
           RowWorkClosesWhenListsHide(navigator)
         },
       )
     },
   )
+}
+
+@Composable
+internal fun OnceSetupEnded(setupGate: SetupGate, content: @Composable () -> Unit) {
+  if (setupGate == SetupGate.Ended) content()
 }
 
 @Composable

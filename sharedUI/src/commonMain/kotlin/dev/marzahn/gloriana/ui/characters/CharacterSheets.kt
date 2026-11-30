@@ -24,8 +24,10 @@ import dev.marzahn.gloriana.logic.characters.AssetSource
 import dev.marzahn.gloriana.logic.characters.CardFormat
 import dev.marzahn.gloriana.logic.characters.Character
 import dev.marzahn.gloriana.logic.characters.ChatsOfDeletedCharacter
+import dev.marzahn.gloriana.logic.characters.EmbeddedLorebook
 import dev.marzahn.gloriana.logic.characters.LeftOutOfJson
 import dev.marzahn.gloriana.ui.components.ButtonKind
+import dev.marzahn.gloriana.ui.lists.DeleteImpact
 import dev.marzahn.gloriana.ui.components.GlorianaButton
 import dev.marzahn.gloriana.ui.components.GlorianaRadioButton
 import dev.marzahn.gloriana.ui.components.GlorianaSheet
@@ -42,6 +44,7 @@ import dev.marzahn.gloriana.ui.resources.delete_keep_chats_line
 import dev.marzahn.gloriana.ui.resources.delete_part_assets
 import dev.marzahn.gloriana.ui.resources.delete_part_avatar
 import dev.marzahn.gloriana.ui.resources.delete_part_lorebook
+import dev.marzahn.gloriana.ui.resources.delete_part_lorebook_unknown
 import dev.marzahn.gloriana.ui.resources.delete_text
 import dev.marzahn.gloriana.ui.resources.delete_text_with
 import dev.marzahn.gloriana.ui.resources.delete_title
@@ -63,6 +66,7 @@ import dev.marzahn.gloriana.ui.resources.list_more
 import dev.marzahn.gloriana.ui.resources.list_two
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import dev.marzahn.gloriana.ui.theme.SheetStyle
+import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 
@@ -181,7 +185,10 @@ fun DeleteSheet(
   GlorianaSheet({ if (!deleting) actions.onDismiss() }, modifier) {
     SheetTitle(stringResource(Res.string.delete_title, name))
     SheetText(deleteMessage(character))
-    if (state.chats > 0) ChatsChoice(name, state, actions.onPick)
+    when (val impact = state.impact) {
+      is DeleteImpact.LeavesChats -> ChatsChoice(name, impact.chats, state.chatsOfIt, actions.onPick)
+      is DeleteImpact.MovesChats, DeleteImpact.NoChats, DeleteImpact.Unknown -> Unit
+    }
     val delete = @Composable { buttonModifier: Modifier ->
       val label = if (deleting) Res.string.deleting else Res.string.delete
       GlorianaButton(
@@ -207,8 +214,12 @@ fun DeleteSheet(
 }
 
 @Composable
-private fun ChatsChoice(name: String, state: DeleteState, onPick: (ChatsOfDeletedCharacter) -> Unit) {
-  val count = state.chats
+private fun ChatsChoice(
+  name: String,
+  count: Int,
+  picked: ChatsOfDeletedCharacter,
+  onPick: (ChatsOfDeletedCharacter) -> Unit,
+) {
   Column(Modifier.selectableGroup().padding(bottom = GlorianaTheme.spacing.s16)) {
     Text(
       pluralStringResource(Res.plurals.delete_character_chats, count, name, count),
@@ -218,12 +229,12 @@ private fun ChatsChoice(name: String, state: DeleteState, onPick: (ChatsOfDelete
     FormatRow(
       pluralStringResource(Res.plurals.delete_keep_chats, count, count),
       stringResource(Res.string.delete_keep_chats_line),
-      state.chatsOfIt == ChatsOfDeletedCharacter.Keep,
+      picked == ChatsOfDeletedCharacter.Keep,
     ) { onPick(ChatsOfDeletedCharacter.Keep) }
     FormatRow(
       pluralStringResource(Res.plurals.delete_chats_too, count, count),
       stringResource(Res.string.delete_chats_too_line),
-      state.chatsOfIt == ChatsOfDeletedCharacter.Delete,
+      picked == ChatsOfDeletedCharacter.Delete,
     ) { onPick(ChatsOfDeletedCharacter.Delete) }
   }
 }
@@ -234,13 +245,19 @@ private fun deleteMessage(character: Character): String {
   val parts = listOfNotNull(
     character.avatar?.let { stringResource(Res.string.delete_part_avatar) },
     otherAssets.takeIf { it > 0 }?.let { pluralStringResource(Res.plurals.delete_part_assets, it, it) },
-    stringResource(Res.string.delete_part_lorebook).takeIf { character.keptFields.hasEmbeddedLorebook },
+    lorebookPart(character.embeddedLorebook)?.let { stringResource(it) },
   )
   val name = character.fields.name
   if (parts.isEmpty()) return stringResource(Res.string.delete_text, name)
   val lastPattern = stringResource(Res.string.list_two, LIST_SLOT_A, LIST_SLOT_B)
   val pattern = stringResource(Res.string.list_more, LIST_SLOT_A, LIST_SLOT_B)
   return stringResource(Res.string.delete_text_with, name, joinedList(parts, lastPattern, pattern))
+}
+
+private fun lorebookPart(lorebook: EmbeddedLorebook): StringResource? = when (lorebook) {
+  EmbeddedLorebook.Held -> Res.string.delete_part_lorebook
+  EmbeddedLorebook.Unknown -> Res.string.delete_part_lorebook_unknown
+  EmbeddedLorebook.None -> null
 }
 
 private const val LIST_SLOT_A = ""

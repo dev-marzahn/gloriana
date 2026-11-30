@@ -46,10 +46,11 @@ import dev.marzahn.gloriana.ui.resources.setup_you_title
 import dev.marzahn.gloriana.ui.resources.start_chat
 import dev.marzahn.gloriana.ui.resources.start_chat_start
 import dev.marzahn.gloriana.ui.testing.LiveLibrary
+import dev.marzahn.gloriana.ui.testing.awaitText
 import dev.marzahn.gloriana.ui.testing.importedCharacter
+import dev.marzahn.gloriana.ui.testing.text
 import kotlinx.coroutines.runBlocking
 import org.jetbrains.compose.resources.StringResource
-import org.jetbrains.compose.resources.getString
 import org.koin.compose.koinInject
 import org.koin.compose.navigation3.koinEntryProvider
 import org.koin.core.annotation.KoinExperimentalAPI
@@ -85,12 +86,7 @@ class SetupScreenTest {
     return harness
   }
 
-  private fun text(resource: StringResource, vararg args: Any): String = runBlocking { getString(resource, *args) }
-
   private fun progress(step: StringResource, number: Int) = text(Res.string.setup_progress, number, 5, text(step))
-
-  private fun ComposeUiTest.awaitText(text: String) =
-    waitUntil(timeoutMillis = WAIT_MILLIS) { onAllNodes(hasText(text)).fetchSemanticsNodes().isNotEmpty() }
 
   private fun ComposeUiTest.click(text: String) = onNodeWithText(text).performClick()
 

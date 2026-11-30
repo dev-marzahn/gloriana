@@ -9,7 +9,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.AnnotatedString
 import dev.marzahn.gloriana.logic.connection.Connection
 import dev.marzahn.gloriana.ui.components.GlorianaButton
-import dev.marzahn.gloriana.ui.components.InfoCard
+import dev.marzahn.gloriana.ui.components.InfoBox
 import dev.marzahn.gloriana.ui.components.NoteCard
 import dev.marzahn.gloriana.ui.components.NoteLine
 import dev.marzahn.gloriana.ui.components.boldThenPlain
@@ -63,13 +63,6 @@ internal fun ChatNotes(page: ChatPage, note: ChatNote?, actions: NoteActions, mo
 @Composable
 internal fun CharacterDeletedBox(modifier: Modifier = Modifier) {
   InfoBox(Res.drawable.ic_person_off, Res.string.character_deleted_box, modifier)
-}
-
-@Composable
-private fun InfoBox(icon: DrawableResource, text: StringResource, modifier: Modifier = Modifier) {
-  InfoCard(icon, modifier) {
-    Text(stringResource(text), style = GlorianaTheme.type.material.bodyMedium, color = GlorianaTheme.colors.textMuted)
-  }
 }
 
 @Composable

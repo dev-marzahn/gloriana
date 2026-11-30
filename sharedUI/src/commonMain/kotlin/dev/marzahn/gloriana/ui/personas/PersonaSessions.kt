@@ -12,16 +12,15 @@ import dev.marzahn.gloriana.ui.state.SaveFailure
 import dev.marzahn.gloriana.ui.state.UnsavedCopy
 import dev.marzahn.gloriana.ui.state.UnsavedSaves
 import kotlinx.coroutines.flow.Flow
-import kotlin.uuid.Uuid
 
 data class PersonaSession(
-  val editing: UnsavedCopy<PersonaFields>? = null,
+  val unsaved: UnsavedCopy<PersonaFields>? = null,
   override val work: ItemWork = ItemWork(),
   val nameMissing: Boolean = false,
   val notSaved: SaveFailure? = null,
-  val savedAs: Uuid? = null,
+  val saved: Boolean = false,
 ) : HoldsItemWork<PersonaSession> {
-  val isSaving: Boolean get() = editing?.isSaving == true
+  val isSaving: Boolean get() = unsaved?.isSaving == true
 
   val isIdle: Boolean get() = work.isIdle && !isSaving
 
@@ -29,21 +28,21 @@ data class PersonaSession(
 
   override fun withWork(work: ItemWork) = copy(work = work)
 
-  val hasChanges: Boolean get() = !isSaving && editing?.hasChanges == true
+  val losesEditsOnLeave: Boolean get() = unsaved?.losesEditsOnLeave == true
 
   fun canSave(route: PersonaRoute): Boolean =
-    isIdle && editing != null && (route is PersonaRoute.New || editing.hasChanges)
+    isIdle && unsaved != null && (route is PersonaRoute.New || unsaved.hasChanges)
 
   val holdsNothing: Boolean
-    get() = editing?.holdsNothingBeyondTheStoredValue != false && work.holdsNothing && !nameMissing &&
-      notSaved == null && savedAs == null
+    get() = unsaved?.holdsNothingBeyondTheStoredValue != false && work.holdsNothing && !nameMissing &&
+      notSaved == null && !saved
 
   companion object {
     val BlankFields = PersonaFields(name = "")
 
     fun initial(route: PersonaRoute): PersonaSession = when (route) {
       is PersonaRoute.Saved -> PersonaSession()
-      is PersonaRoute.New -> PersonaSession(editing = UnsavedCopy.of(BlankFields))
+      is PersonaRoute.New -> PersonaSession(unsaved = UnsavedCopy.of(BlankFields))
     }
   }
 }
@@ -62,18 +61,18 @@ class PersonaSessions {
   fun current(route: PersonaRoute): PersonaSession = sessions.current(route)
 
   fun saves(route: PersonaRoute): UnsavedSaves<PersonaSession, PersonaFields> =
-    UnsavedSaves(sessions.cell(route), PersonaSession::editing) { session, editing -> session.copy(editing = editing) }
+    UnsavedSaves(sessions.cell(route), PersonaSession::unsaved) { session, unsaved -> session.copy(unsaved = unsaved) }
 
   fun storedNow(route: PersonaRoute, stored: PersonaFields) = sessions.whileHeld(route) { session ->
-    session.copy(editing = session.editing?.storedNow(stored))
+    session.copy(unsaved = session.unsaved?.storedNow(stored))
   }
 
   fun edit(route: PersonaRoute, latestStored: PersonaFields?, edit: DraftEdit<PersonaFields>) =
     sessions.update(route) { session ->
-      val editing = (session.editing ?: latestStored?.let(UnsavedCopy.Companion::of))
+      val unsaved = (session.unsaved ?: latestStored?.let(UnsavedCopy.Companion::of))
         ?.takeUnless { it.isSaving } ?: return@update session
       session.copy(
-        editing = editing.edited(edit),
+        unsaved = unsaved.edited(edit),
         notSaved = null,
         nameMissing = session.nameMissing && edit !is PersonaIntent.SetName,
       )
@@ -82,7 +81,7 @@ class PersonaSessions {
   fun discard(route: PersonaRoute) = when (route) {
     is PersonaRoute.New -> sessions.forget(route)
     is PersonaRoute.Saved -> sessions.update(route) { session ->
-      if (session.isSaving) session else session.copy(editing = null, notSaved = null, nameMissing = false)
+      if (session.isSaving) session else session.copy(unsaved = null, notSaved = null, nameMissing = false)
     }
   }
 
@@ -90,7 +89,7 @@ class PersonaSessions {
     is PersonaRoute.New -> sessions.forget(route)
     is PersonaRoute.Saved -> {
       sessions.update(route) { session ->
-        session.copy(editing = session.editing?.takeIf { it.isSaving }, nameMissing = false, notSaved = null)
+        session.copy(unsaved = session.unsaved?.takeIf { it.isSaving }, nameMissing = false, notSaved = null)
       }
       storedWork.closed(route.id)
     }

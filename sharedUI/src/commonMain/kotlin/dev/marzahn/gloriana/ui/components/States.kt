@@ -25,7 +25,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.SemanticsPropertyKey
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import dev.marzahn.gloriana.ui.resources.Res
@@ -39,8 +40,9 @@ import org.jetbrains.compose.resources.stringResource
 
 private val EmptyIconSize = 40.dp
 private val EmptyBlockWidth = 320.dp
-const val SKELETON_WAIT_MILLIS = 300L
-const val SKELETON_TAG = "skeleton"
+internal const val SKELETON_WAIT_MILLIS = 300L
+
+internal val IsSkeleton = SemanticsPropertyKey<Unit>("IsSkeleton")
 
 data class EmptyAction(val label: String, val icon: DrawableResource?, val onClick: () -> Unit)
 
@@ -81,7 +83,7 @@ fun Skeleton(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
     shown = true
   }
   val enter = fadeIn(GlorianaTheme.motion.standard.tween())
-  AnimatedVisibility(shown, modifier.testTag(SKELETON_TAG), enter = enter) { content() }
+  AnimatedVisibility(shown, modifier.semantics { set(IsSkeleton, Unit) }, enter = enter) { content() }
 }
 
 enum class SkeletonSurface { Canvas, Raised }

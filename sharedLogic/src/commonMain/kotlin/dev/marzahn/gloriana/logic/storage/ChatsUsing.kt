@@ -19,15 +19,3 @@ interface ChatsUsing {
 
   suspend fun move(setting: ChatSetting.Connection, from: Uuid, to: Uuid?)
 }
-
-enum class ChatsMoved { All, NoDefaultToMoveTo }
-
-suspend fun ChatsUsing.moveAll(setting: ChatSetting.EveryChatHasOne, from: Uuid, toDefault: Uuid?): ChatsMoved =
-  when {
-    toDefault != null -> {
-      move(setting, from, toDefault)
-      ChatsMoved.All
-    }
-    count(setting, from) == 0 -> ChatsMoved.All
-    else -> ChatsMoved.NoDefaultToMoveTo
-  }

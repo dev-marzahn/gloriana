@@ -1,6 +1,7 @@
 package dev.marzahn.gloriana.logic.chat
 
 import dev.marzahn.gloriana.logic.connection.draft
+import dev.marzahn.gloriana.logic.settings.ChatsOnDelete
 import dev.marzahn.gloriana.logic.settings.MakeDefaultResult
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.io.TempDir
@@ -96,7 +97,19 @@ class StartChatTest {
       )
 
       refusals.forEach { (chat, refused) -> assertEquals(refused, library.repository.start(chat)) }
-      assertEquals(0, library.personas.repository.chatsUsing(newChat.personaId))
+      assertEquals(ChatsOnDelete.None, library.personas.repository.chatsOnDelete(newChat.personaId))
+    }
+  }
+
+  @Test
+  fun aCharacterThatCantBeReadRefusesTheStartAsUnreadableAndStoresNoChat() = runTest {
+    ChatLibrary(directory).use { library ->
+      val newChat = library.newChat(library.character())
+      library.makeUnreadable(newChat.characterId)
+
+      assertEquals(StartChatResult.CharacterUnreadable, library.repository.start(newChat))
+
+      assertEquals(ChatsOnDelete.None, library.personas.repository.chatsOnDelete(newChat.personaId))
     }
   }
 
@@ -108,7 +121,7 @@ class StartChatTest {
 
       assertEquals(StartChatResult.Failed, library.repository.start(newChat))
 
-      assertEquals(0, library.presets.repository.chatsUsing(newChat.presetId))
+      assertEquals(ChatsOnDelete.None, library.presets.repository.chatsOnDelete(newChat.presetId))
     }
   }
 }
