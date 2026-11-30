@@ -140,6 +140,11 @@ class ChatScreenTest {
     assertTrue(shown.top >= list.top && shown.bottom <= list.bottom, "${message.text} at $shown, messages at $list")
   }
 
+  private fun ComposeUiTest.assertScrolledBack() {
+    onNodeWithText(longChat.last().text.trim(), substring = true, useUnmergedTree = true).assertDoesNotExist()
+    onNodeWithText(text(Res.string.jump_to_latest)).assertExists()
+  }
+
   @Test
   fun `a typed message sends`() = runComposeUiTest {
     val recorded = Recorded()
@@ -342,11 +347,6 @@ class ChatScreenTest {
       assertScrolledBack()
       onNodeWithText(later.text, useUnmergedTree = true).assertDoesNotExist()
     }
-
-  private fun ComposeUiTest.assertScrolledBack() {
-    onNodeWithText(longChat.last().text.trim(), substring = true, useUnmergedTree = true).assertDoesNotExist()
-    onNodeWithText(text(Res.string.jump_to_latest)).assertExists()
-  }
 
   @Test
   fun `with the keyboard open, scrolling still reaches the first and the latest message`() = runComposeUiTest {

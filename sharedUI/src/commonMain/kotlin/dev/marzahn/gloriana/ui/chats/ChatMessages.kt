@@ -75,8 +75,8 @@ internal class BubbleContext(
 internal fun ChatMessages(page: ChatPage, actions: MessageActions, modifier: Modifier = Modifier) {
   val list = rememberLazyListState()
   val atLatest by remember { derivedStateOf { !list.canScrollBackward } }
-  val newestFirst = remember(page.messages) { page.messages.asReversed() }
-  StayAtLatestAsMessagesArrive(list, atLatest, newestKey = newestFirst.firstOrNull()?.id)
+  val newestFirst = page.messages.asReversed()
+  PinLatestBeforeNextMeasureWhenOneArrives(list, atLatest, newestKey = newestFirst.firstOrNull()?.id)
   val spacing = GlorianaTheme.spacing
   BoxWithConstraints(modifier) {
     val context = BubbleContext(
@@ -101,7 +101,7 @@ internal fun ChatMessages(page: ChatPage, actions: MessageActions, modifier: Mod
 }
 
 @Composable
-private fun StayAtLatestAsMessagesArrive(list: LazyListState, atLatest: Boolean, newestKey: Uuid?) {
+private fun PinLatestBeforeNextMeasureWhenOneArrives(list: LazyListState, atLatest: Boolean, newestKey: Uuid?) {
   DisposableEffect(newestKey) {
     if (atLatest) list.requestScrollToItem(0)
     onDispose {}
