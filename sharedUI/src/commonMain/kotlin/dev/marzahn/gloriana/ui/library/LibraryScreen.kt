@@ -33,6 +33,7 @@ import dev.marzahn.gloriana.ui.components.Segment
 import dev.marzahn.gloriana.ui.components.SegmentedControl
 import dev.marzahn.gloriana.ui.files.FileChoice
 import dev.marzahn.gloriana.ui.files.rememberFilePicker
+import dev.marzahn.gloriana.ui.lists.KeyHints
 import dev.marzahn.gloriana.ui.navigation.Destination
 import dev.marzahn.gloriana.ui.navigation.LibraryKind
 import dev.marzahn.gloriana.ui.navigation.LocalShellNavigator
@@ -184,7 +185,12 @@ internal fun LibraryContent(
       val error = stringResource(Res.string.characters_error)
       Grid(header) { wide("error") { ErrorNote(error, onRetry = actions.onRetry) } }
     }
-    is LibraryState.Shown -> TopLevelContent.Items(nothingPicked, gridMargin(), onCreate = actions.onCreate) { header ->
+    is LibraryState.Shown -> TopLevelContent.Items(
+      nothingPicked,
+      gridMargin(),
+      onCreate = actions.onCreate,
+      keyHints = KeyHints.Browse.takeIf { state.tiles.isNotEmpty() },
+    ) { header ->
       Grid(header) { metrics -> shown(state, metrics, actions, selected) }
     }
   }

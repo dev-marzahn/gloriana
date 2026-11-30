@@ -108,6 +108,7 @@ internal fun PersonasContent(
     topLevelListInset,
     onCreate = actions.onCreate,
     reorder = reorder,
+    keyHints = list.keyHints(hasItems = personas.isNotEmpty()),
   ) { header ->
     PersonaRows(listing, actions, shown, header, focus, list)
   }

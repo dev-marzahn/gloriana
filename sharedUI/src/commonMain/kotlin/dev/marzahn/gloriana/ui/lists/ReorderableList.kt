@@ -60,6 +60,13 @@ class ReorderableList internal constructor(
     ReorderControl(kind, active, mode::start, mode::end)
       .takeIf { rowCount >= if (active) 1 else FEWEST_ROWS_TO_REORDER }
 
+  fun keyHints(hasItems: Boolean): KeyHints? = when {
+    !hasItems -> null
+    lift.lifted != null && lift.byKeys -> KeyHints.Lifted
+    active -> KeyHints.Reorder
+    else -> KeyHints.Browse
+  }
+
   internal fun back() = if (lift.lifted == null) mode.end() else lift.putBack()
 
   internal fun rowsListed(count: Int) {
