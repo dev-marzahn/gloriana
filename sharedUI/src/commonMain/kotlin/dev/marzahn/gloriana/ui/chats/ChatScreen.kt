@@ -134,7 +134,7 @@ fun ChatScreen(id: Uuid, modifier: Modifier = Modifier, viewModel: ChatViewModel
   val standingOpen by viewModel.standingPanelOpen.collectAsStateWithLifecycle()
   val panel = rememberPanelControl { viewModel.on(ChatIntent.KeepStandingPanel(it)) }
   val saver = rememberFileSaver { viewModel.on(ChatIntent.Export(it)) }
-  val title = ui.state.page?.title.orEmpty()
+  val title = ui.state.page?.chat?.title.orEmpty()
   val navigation = ChatNavigation(
     onBack = { navigator.pop(Destination.Chats) },
     onOpen = navigator::openConnection,
@@ -185,6 +185,7 @@ private fun chatActions(on: (ChatIntent) -> Unit, panel: PanelControl, navigatio
         onClose = { panel.close(standing) },
         onOpenPicker = { panel.picking = it },
         onPick = { kind, id -> on(ChatIntent.Change(kind, id)) },
+        onRename = { on(ChatIntent.AskToRename) },
         onExport = navigation.onExport,
         onDelete = askToDelete,
         onOpenCharacter = { characterId ->
@@ -202,6 +203,7 @@ private fun chatActions(on: (ChatIntent) -> Unit, panel: PanelControl, navigatio
         navigation.onOpen(form)
       },
       onConfirmDelete = { on(ChatIntent.ConfirmDelete) },
+      onRename = { on(ChatIntent.Rename(it)) },
       onPassphrase = { on(ChatIntent.Passphrase(it)) },
     ),
     onRetryLoading = { on(ChatIntent.RetryLoading) },

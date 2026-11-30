@@ -81,14 +81,15 @@ private fun HeaderTitle(page: ChatPage, expanded: Boolean, modifier: Modifier = 
   val type = GlorianaTheme.type.material
   Column(modifier) {
     Text(
-      page.title,
+      page.chat.title,
       style = if (expanded) type.titleLarge else type.titleMedium,
       color = colors.text,
       maxLines = 1,
       overflow = TextOverflow.Ellipsis,
     )
-    if (!page.canGoOn) {
-      Text(stringResource(Res.string.chat_character_deleted), style = type.labelSmall, color = colors.textSubtle)
+    val below = if (page.canGoOn) page.characterNameUnderTitle else stringResource(Res.string.chat_character_deleted)
+    if (below != null) {
+      Text(below, style = type.labelSmall, color = colors.textSubtle, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
   }
 }

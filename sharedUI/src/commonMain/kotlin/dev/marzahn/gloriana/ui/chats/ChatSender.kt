@@ -135,7 +135,12 @@ internal class ChatSender(
       override val prompt: UnlockPrompt?
         get() = when (val open = prompts.ask.value) {
           is ChatAsk.Unlock -> open.prompt
-          ChatAsk.PickConnectionToSend, ChatAsk.NoConnectionYet, is ChatAsk.ConfirmDelete, null -> null
+          ChatAsk.PickConnectionToSend,
+          ChatAsk.NoConnectionYet,
+          is ChatAsk.ConfirmDelete,
+          is ChatAsk.Rename,
+          null,
+          -> null
         }
 
       override fun show(prompt: UnlockPrompt?) {

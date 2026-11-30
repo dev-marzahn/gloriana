@@ -135,7 +135,7 @@
     <string name="connection_for_chat_subtitle">Your message is sent once you pick one</string>
     <string name="no_connection_yet">No Connection yet</string>
     <string name="no_connection_yet_text">A Connection is how Gloriana reaches a model. Create one in Settings; your message stays here until you send it.</string>
-    <string name="character_deleted_box">This chat's Character was deleted, so it can't go on. You can still read, export or delete it.</string>
+    <string name="character_deleted_box">This chat's Character was deleted, so it can't go on. You can still read, rename, export or delete it.</string>
     <plurals name="chat_settings_started">
         <item quantity="one">Started %1$s · %2$d message</item>
         <item quantity="other">Started %1$s · %2$d messages</item>
@@ -171,4 +171,16 @@
         <item quantity="other">Delete the %1$d chats too</item>
     </plurals>
     <string name="delete_chats_too_line">Their messages are removed with it.</string>
+    <string name="rename_chat">Rename chat</string>
+    <string name="rename_chat_line">It shows in Chats and on this chat. %1$s and the messages stay as they are.</string>
+    <string name="rename_chat_line_kept">It shows in Chats and on this chat. The messages stay as they are.</string>
+    <string name="rename_chat_field">Title</string>
+    <string name="rename_chat_count">%1$d of %2$d</string>
+    <string name="rename_chat_empty">Give the chat a title.</string>
+    <string name="rename_chat_too_long">Keep it to %1$d characters.</string>
+    <string name="renaming">Renaming…</string>
+    <string name="rename_chat_storage_full">The chat wasn't renamed: there isn't enough storage.</string>
+    <string name="rename_chat_storage_full_detail">Free some space, then rename again.</string>
+    <string name="rename_chat_failed">The chat wasn't renamed.</string>
+    <string name="rename_chat_failed_detail">Nothing was changed. Retry.</string>
 </resources>

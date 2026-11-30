@@ -2,7 +2,9 @@ package dev.marzahn.gloriana.logic.chat.storage
 
 import dev.marzahn.gloriana.logic.chat.ChatChangeResult
 import dev.marzahn.gloriana.logic.chat.ChatOpening
+import dev.marzahn.gloriana.logic.chat.ChatRenameResult
 import dev.marzahn.gloriana.logic.chat.ChatSettingChange
+import dev.marzahn.gloriana.logic.chat.ChatTitle
 import dev.marzahn.gloriana.logic.chat.ChatWritePoint
 import dev.marzahn.gloriana.logic.chat.MessageRole
 import dev.marzahn.gloriana.logic.chat.NewChat
@@ -46,6 +48,12 @@ internal class ChatWrites(
     }
     faults.reached(ChatWritePoint.SettingWritten)
     if (changedRows == 0) ChatChangeResult.ChatGone else ChatChangeResult.Changed
+  }
+
+  suspend fun rename(chatId: Uuid, title: ChatTitle): ChatRenameResult = database.writeTransaction {
+    val changedRows = dao.setTitle(chatId, title.text, clock.now())
+    faults.reached(ChatWritePoint.TitleWritten)
+    if (changedRows == 0) ChatRenameResult.ChatGone else ChatRenameResult.Renamed
   }
 
   private suspend fun insert(chat: NewChat, title: String, greeting: String?): Uuid {

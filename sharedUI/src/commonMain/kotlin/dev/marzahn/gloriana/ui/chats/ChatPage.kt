@@ -60,11 +60,13 @@ data class ChatPage(
   val backgroundRefused: Boolean,
 ) {
   val canGoOn: Boolean get() = speaker is ChatSpeaker.Of
-  val title: String
+  val name: String
     get() = when (speaker) {
       is ChatSpeaker.Of -> speaker.name
       ChatSpeaker.Deleted -> chat.title
     }
+  val characterNameUnderTitle: String?
+    get() = (speaker as? ChatSpeaker.Of)?.name?.takeIf { it != chat.title }
   val retryable: Uuid? get() = messages.lastOrNull()?.takeIf { canGoOn && it.look.retryable }?.id
 }
 

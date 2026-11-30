@@ -137,6 +137,9 @@ class ChatLibrary(
   suspend fun started(chat: NewChat): Chat =
     stored(assertIs<StartChatResult.Started>(repository.start(chat)).chatId)
 
+  suspend fun renamed(chatId: Uuid, typed: String): ChatRenameResult =
+    repository.rename(chatId, assertIs<ChatTitleCheck.Valid>(ChatTitle.check(typed)).title)
+
   suspend fun stored(id: Uuid): Chat = checkNotNull(repository.chat(id).first())
 
   suspend fun messages(chatId: Uuid): List<ChatMessage> = repository.messages(chatId).first()

@@ -49,10 +49,12 @@ import dev.marzahn.gloriana.ui.resources.export_chat
 import dev.marzahn.gloriana.ui.resources.export_chat_line
 import dev.marzahn.gloriana.ui.resources.ic_chevron_right
 import dev.marzahn.gloriana.ui.resources.ic_delete
+import dev.marzahn.gloriana.ui.resources.ic_edit
 import dev.marzahn.gloriana.ui.resources.ic_file_save_20
 import dev.marzahn.gloriana.ui.resources.not_while_writing
 import dev.marzahn.gloriana.ui.resources.open_character_page
 import dev.marzahn.gloriana.ui.resources.picker_in_this_chat
+import dev.marzahn.gloriana.ui.resources.rename_chat
 import dev.marzahn.gloriana.ui.theme.DISABLED_ALPHA
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import org.jetbrains.compose.resources.DrawableResource
@@ -74,6 +76,7 @@ class PanelActions(
   val onClose: () -> Unit,
   val onOpenPicker: (PickerKind?) -> Unit,
   val onPick: (PickerKind, Uuid) -> Unit,
+  val onRename: () -> Unit,
   val onExport: () -> Unit,
   val onDelete: () -> Unit,
   val onOpenCharacter: (Uuid) -> Unit,
@@ -156,7 +159,7 @@ private fun CharacterBlock(
   val line = characterLine(page, times)
   val opens = when (speaker) {
     is ChatSpeaker.Of -> {
-      val label = stringResource(Res.string.open_character_page, page.title, line)
+      val label = stringResource(Res.string.open_character_page, page.name, line)
       Modifier
         .pointerHoverIcon(PointerIcon.Hand)
         .tappable(GlorianaTheme.shapes.panel) { onOpenCharacter(speaker.id) }
@@ -171,7 +174,7 @@ private fun CharacterBlock(
     ChatAvatar(speaker.picture, PanelAvatarSize)
     Spacer(Modifier.height(spacing.s12))
     Text(
-      page.title,
+      page.name,
       style = type.titleLarge,
       color = colors.text,
       maxLines = 2,
@@ -213,6 +216,14 @@ private fun ChatGroup(page: ChatPage, actions: PanelActions) {
   val enabled = !page.writing
   GroupLabel(stringResource(Res.string.chat_settings_chat), GlorianaTheme.spacing.s12)
   PanelFrame {
+    PanelRow(
+      Res.drawable.ic_edit,
+      stringResource(Res.string.rename_chat),
+      value = page.chat.title,
+      onClick = actions.onRename,
+      opens = false,
+    )
+    RowDivider()
     PanelRow(
       Res.drawable.ic_file_save_20,
       stringResource(Res.string.export_chat),

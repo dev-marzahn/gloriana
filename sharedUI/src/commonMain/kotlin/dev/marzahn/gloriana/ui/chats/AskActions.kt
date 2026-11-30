@@ -35,6 +35,7 @@ class AskActions(
   val onSendWith: (Uuid) -> Unit,
   val onCreateConnection: () -> Unit,
   val onConfirmDelete: () -> Unit,
+  val onRename: (String) -> Unit,
   val onPassphrase: (PassphraseIntent) -> Unit,
 )
 
@@ -58,7 +59,7 @@ internal fun ChatAskShown(ask: ChatAsk, page: ChatPage, actions: AskActions) {
       GlorianaConfirmation(
         Confirmation(
           title = stringResource(Res.string.delete_chat_title),
-          lines = listOf(pluralStringResource(Res.plurals.delete_chat_text, count, page.title, count)),
+          lines = listOf(pluralStringResource(Res.plurals.delete_chat_text, count, page.name, count)),
           confirmLabel = stringResource(Res.string.delete),
         ),
         onConfirm = actions.onConfirmDelete,
@@ -67,6 +68,7 @@ internal fun ChatAskShown(ask: ChatAsk, page: ChatPage, actions: AskActions) {
       )
     }
     is ChatAsk.Unlock -> UnlockPromptSheet(ask.prompt, actions.onPassphrase)
+    is ChatAsk.Rename -> RenameChatPrompt(ask, page, actions.onRename, actions.onDismiss)
   }
 }
 

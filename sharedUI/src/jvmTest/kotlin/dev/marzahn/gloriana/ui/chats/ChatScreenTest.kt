@@ -12,6 +12,7 @@ import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -30,6 +31,7 @@ import dev.marzahn.gloriana.logic.connection.ConnectionFields
 import dev.marzahn.gloriana.logic.generation.ReplyFailure
 import dev.marzahn.gloriana.logic.generation.UnfinishedWhy
 import dev.marzahn.gloriana.ui.resources.Res
+import dev.marzahn.gloriana.ui.resources.chat_character_deleted
 import dev.marzahn.gloriana.ui.resources.character_deleted_box
 import dev.marzahn.gloriana.ui.resources.chat_back
 import dev.marzahn.gloriana.ui.resources.chat_deleted_character_name
@@ -66,8 +68,9 @@ class ChatScreenTest {
     connection: Uuid? = connectionId,
     speaker: ChatSpeaker = ChatSpeaker.Of(characterId, "Ada", avatarPath = null),
     writing: Boolean = false,
+    title: String = "Ada",
   ) = ChatPage(
-    chat = Chat(Uuid.random(), "Ada", listOf(characterId), Uuid.random(), Uuid.random(), connection),
+    chat = Chat(Uuid.random(), title, listOf(characterId), Uuid.random(), Uuid.random(), connection),
     speaker = speaker,
     connection = null,
     messages = messages,
@@ -87,8 +90,8 @@ class ChatScreenTest {
     messages = MessageActions(onRetry = { recorded.retried++ }, onOpenConnection = {}),
     composer = ComposerActions(onSend = { recorded.sent++ }, onStop = { recorded.stopped++ }),
     notes = NoteActions({}, {}, {}, {}),
-    panel = { PanelActions({}, {}, { _, _ -> }, {}, {}, {}) },
-    asks = AskActions({}, {}, {}, {}, {}),
+    panel = { PanelActions({}, {}, { _, _ -> }, {}, {}, {}, {}) },
+    asks = AskActions({}, {}, {}, {}, {}, {}),
     onRetryLoading = {},
   )
 
@@ -199,6 +202,27 @@ class ChatScreenTest {
     onNodeWithText("Ada").assertExists()
     onNodeWithText("Home box", substring = true).assertDoesNotExist()
     onNodeWithText("small-7b", substring = true).assertDoesNotExist()
+  }
+
+  @Test
+  fun `a renamed chat's header shows its title with the Character's name under it`() = runComposeUiTest {
+    show(page(title = "A walk with Ada"))
+    val title = onNodeWithText("A walk with Ada", useUnmergedTree = true).getUnclippedBoundsInRoot()
+    val name = onNodeWithText("Ada", useUnmergedTree = true).getUnclippedBoundsInRoot()
+    assertTrue(title.bottom <= name.top, "the name $name sits under the title $title")
+  }
+
+  @Test
+  fun `a chat titled with the Character's name shows it once`() = runComposeUiTest {
+    show(page())
+    onAllNodesWithText("Ada", useUnmergedTree = true).assertCountEquals(1)
+  }
+
+  @Test
+  fun `a renamed kept chat's header shows its title over Character deleted`() = runComposeUiTest {
+    show(page(title = "A walk with Ada", speaker = ChatSpeaker.Deleted))
+    onNodeWithText("A walk with Ada", useUnmergedTree = true).assertExists()
+    onNodeWithText(text(Res.string.chat_character_deleted), useUnmergedTree = true).assertExists()
   }
 
   @Test

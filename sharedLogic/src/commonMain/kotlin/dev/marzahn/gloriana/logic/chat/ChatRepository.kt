@@ -26,6 +26,11 @@ class ChatRepository internal constructor(
   suspend fun change(chatId: Uuid, change: ChatSettingChange): ChatChangeResult =
     failingAs(ChatChangeResult.Failed) { writes.change(chatId, change, targets::exists) }
 
+  suspend fun rename(chatId: Uuid, title: ChatTitle): ChatRenameResult =
+    failingAs({ if (it.isStorageFull()) ChatRenameResult.StorageFull else ChatRenameResult.Failed }) {
+      writes.rename(chatId, title)
+    }
+
   fun messages(chatId: Uuid): Flow<List<ChatMessage>> =
     dao.observeShownMessages(chatId).map { rows -> rows.map { it.toMessage() } }
 

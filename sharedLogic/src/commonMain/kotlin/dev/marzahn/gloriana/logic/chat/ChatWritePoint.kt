@@ -8,6 +8,7 @@ enum class ChatWritePoint : FaultPoint {
   DraftSwipeWritten,
   DeleteMessagesRemoved,
   SettingWritten,
+  TitleWritten,
   ;
 
   override val key: String

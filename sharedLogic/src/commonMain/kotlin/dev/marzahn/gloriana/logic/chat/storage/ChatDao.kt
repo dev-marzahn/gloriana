@@ -48,6 +48,9 @@ internal interface ChatDao {
   @Query("UPDATE $CHATS_TABLE SET connectionId = :connectionId, $UPDATED_AT_BUMPED_TO_NOW WHERE id = :chatId")
   suspend fun setConnection(chatId: Uuid, connectionId: Uuid, now: Long): Int
 
+  @Query("UPDATE $CHATS_TABLE SET title = :title, $UPDATED_AT_BUMPED_TO_NOW WHERE id = :chatId")
+  suspend fun setTitle(chatId: Uuid, title: String, now: Long): Int
+
   @Query(
     "SELECT m.*, s.text AS shown_text, s.reasoning AS shown_reasoning, s.state AS shown_state " +
       "FROM $MESSAGES_TABLE m JOIN $SWIPES_TABLE s ON s.messageId = m.id AND s.swipeIndex = m.shownSwipe " +

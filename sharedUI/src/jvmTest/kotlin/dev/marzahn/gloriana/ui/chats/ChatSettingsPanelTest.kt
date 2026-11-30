@@ -7,6 +7,8 @@ import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHasNoClickAction
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
@@ -29,6 +31,7 @@ import dev.marzahn.gloriana.ui.resources.chat_settings
 import dev.marzahn.gloriana.ui.resources.chat_settings_close
 import dev.marzahn.gloriana.ui.resources.chat_settings_this_chat
 import dev.marzahn.gloriana.ui.resources.export_chat
+import dev.marzahn.gloriana.ui.resources.rename_chat
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import dev.marzahn.gloriana.ui.theme.WidthClass
 import kotlinx.coroutines.runBlocking
@@ -57,6 +60,7 @@ class ChatSettingsPanelTest {
 
   private class Recorded {
     var closed = 0
+    var renames = 0
     val opened = mutableListOf<Uuid>()
   }
 
@@ -65,6 +69,7 @@ class ChatSettingsPanelTest {
       onClose = { recorded.closed++ },
       onOpenPicker = {},
       onPick = { _, _ -> },
+      onRename = { recorded.renames++ },
       onExport = {},
       onDelete = {},
       onOpenCharacter = { recorded.opened += it },
@@ -143,9 +148,24 @@ class ChatSettingsPanelTest {
   @Test
   fun `a deleted Character shows the chat's title, opens nothing and has no This chat group`() = runComposeUiTest {
     show(page(ChatSpeaker.Deleted))
-    onNodeWithText("Tea with Ada").assertExists().assertHasNoClickAction()
+    onNode(hasText("Tea with Ada") and !hasText(text(Res.string.rename_chat))).assertHasNoClickAction()
     onNodeWithText(text(Res.string.chat_character_deleted)).assertExists()
     onAllNodes(openCharacter()).assertCountEquals(0)
     onNodeWithText(text(Res.string.chat_settings_this_chat)).assertDoesNotExist()
+    onNode(hasText(text(Res.string.rename_chat)) and hasClickAction()).assertExists()
   }
+
+  @Test
+  fun `Rename chat leads the Chat group with the title as its value and opens its prompt while a reply runs`() =
+    runComposeUiTest {
+      val recorded = Recorded()
+      show(page(ChatSpeaker.Of(characterId, "Ada", null)).copy(writing = true), recorded)
+      val rename = onNode(hasText(text(Res.string.rename_chat)) and hasText("Tea with Ada") and hasClickAction())
+      val export = onNode(hasText(text(Res.string.export_chat)) and hasClickAction())
+      val above = rename.getUnclippedBoundsInRoot().bottom <= export.getUnclippedBoundsInRoot().top
+      assertTrue(above, "Rename sits above Export")
+      rename.assertIsEnabled().performClick()
+      export.assertIsNotEnabled()
+      assertEquals(1, recorded.renames)
+    }
 }
