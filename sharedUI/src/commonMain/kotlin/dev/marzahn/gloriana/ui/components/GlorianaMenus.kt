@@ -97,7 +97,7 @@ fun <T> GlorianaDropdownField(
       modifier = Modifier.fillMaxWidth().menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable, enabled),
       enabled = enabled,
       readOnly = true,
-      placeholder = placeholder,
+      placeholder = { FieldPlaceholder(placeholder) },
       error = error,
       trailing = { Icon(painterResource(Res.drawable.ic_arrow_drop_down), null, tint = colors.textMuted) },
     )

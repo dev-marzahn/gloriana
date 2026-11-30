@@ -255,7 +255,7 @@ class PersonaScreensTest {
     LiveLibrary.use { library ->
       val wren = library.createdPersona("Wren")
       openPersona(library, "Wren")
-      val subject = hasContentDescription(getString(Res.string.pronoun_subjective_spoken))
+      val subject = hasContentDescription(getString(Res.string.pronoun_subjective_spoken, "sub"))
       waitFor(subject)
 
       onNode(subject).performTextReplacement("  ")

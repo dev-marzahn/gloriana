@@ -15,6 +15,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.marzahn.gloriana.logic.connection.api.reportsUsageOnRequest
+import dev.marzahn.gloriana.ui.components.FieldPlaceholder
 import dev.marzahn.gloriana.ui.components.GlorianaSwitch
 import dev.marzahn.gloriana.ui.components.GlorianaTextField
 import dev.marzahn.gloriana.ui.components.LabelledField
@@ -111,7 +112,7 @@ private fun CustomBodyRow(editing: FormEditing) {
       modifier = Modifier.fillMaxWidth().focusRequester(editing.focus(FormField.CustomBody)),
       enabled = editing.enabled,
       error = error,
-      placeholder = CUSTOM_BODY_EXAMPLE,
+      placeholder = { FieldPlaceholder(CUSTOM_BODY_EXAMPLE) },
       singleLine = false,
       minLines = CUSTOM_BODY_LINES,
       textStyle = GlorianaTheme.type.material.bodyMedium.copy(

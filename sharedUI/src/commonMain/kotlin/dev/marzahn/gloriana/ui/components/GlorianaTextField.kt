@@ -17,6 +17,7 @@ import androidx.compose.foundation.text.selection.TextSelectionColors
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.ProvideTextStyle
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextFieldColors
 import androidx.compose.runtime.Composable
@@ -64,7 +65,7 @@ fun GlorianaTextField(
   modifier: Modifier = Modifier,
   enabled: Boolean = true,
   readOnly: Boolean = false,
-  placeholder: String? = null,
+  placeholder: (@Composable () -> Unit)? = null,
   error: String? = null,
   singleLine: Boolean = true,
   minLines: Int = 1,
@@ -116,7 +117,7 @@ fun GlorianaTextField(
       visualTransformation = visualTransformation,
       interactionSource = interactionSource,
       isError = isError,
-      placeholder = placeholder?.let { text -> { FieldPlaceholder(text, textStyle) } },
+      placeholder = placeholder?.let { slot -> { ProvideTextStyle(textStyle, slot) } },
       suffix = if (suffix == null && trailing == null) null else { { FieldEnd(suffix, textStyle, trailing, metrics) } },
       colors = fieldColors,
       contentPadding = metrics.padding(singleLine, endsInButton = trailing != null),
@@ -155,8 +156,8 @@ internal class FieldMetrics private constructor(val minHeight: Dp, val buttonSiz
 }
 
 @Composable
-private fun FieldPlaceholder(text: String, textStyle: TextStyle) {
-  Text(text, style = textStyle, maxLines = 1, overflow = TextOverflow.Ellipsis)
+fun FieldPlaceholder(text: String, modifier: Modifier = Modifier) {
+  Text(text, modifier, maxLines = 1, overflow = TextOverflow.Ellipsis)
 }
 
 @Composable
