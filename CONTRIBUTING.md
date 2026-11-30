@@ -343,14 +343,15 @@ Android module, and detekt on every module. Warnings are errors in the Kotlin co
 Locally, run the narrowest tasks that cover your change first, for example `./gradlew :sharedUI:jvmTest` or
 `./gradlew :desktopApp:detekt`, and `./gradlew check` before you push.
 
+The instrumented tests run only locally, with an emulator or device attached (API 26 and 36):
+`./gradlew connectedCheck androidConnectedCheck` runs the app's instrumented tests and the libraries' device tests.
+Run them when your change touches what they cover.
+
 ## CI
 
-CI runs on GitHub Actions in two workflows, in `.github/workflows`, set up by the shared `.github/actions/setup`.
-
-- `build`, on every pull request and every push to `main`, runs the check, then builds the Android app and the desktop
-  app for Linux. Making it required for a merge is a ruleset on `main`, added once the check has run on GitHub.
-- `device`, nightly, on every tag and by hand, boots Android emulators (API 26 and 36, x86_64) and runs
-  `./gradlew connectedCheck androidConnectedCheck`: the app's instrumented tests and the libraries' device tests. It
-  fails if the app's tests did not run, and keeps the results as an artifact.
+CI runs on GitHub Actions in one workflow, `.github/workflows/build.yml`, set up by the shared
+`.github/actions/setup`. On every pull request and every push to `main`, it runs the check, then builds the Android
+app and the desktop app for Linux. Making it required for a merge is a ruleset on `main`, added once the check has run
+on GitHub.
 
 Every third-party action is pinned to a full commit SHA; Dependabot proposes the updates.
