@@ -155,7 +155,13 @@ internal fun PresetsContent(
     )
     val presets = state.listing.loaded.orEmpty()
     val reorder = list.control(stringResource(Res.string.library_kind_presets), presets.size)
-    TopLevelContent.Items(nothingPicked, topLevelListInset, onCreate = actions.onCreate, reorder = reorder) { header ->
+    TopLevelContent.Items(
+      nothingPicked,
+      topLevelListInset,
+      onCreate = actions.onCreate,
+      reorder = reorder,
+      keyHints = list.keyHints(hasItems = presets.isNotEmpty()),
+    ) { header ->
       PresetRows(state, actions, shown, header, focus, list)
     }
   }

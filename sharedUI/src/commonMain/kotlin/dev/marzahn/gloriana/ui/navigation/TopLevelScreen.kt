@@ -30,6 +30,8 @@ import androidx.navigation3.runtime.NavKey
 import dev.marzahn.gloriana.ui.components.ButtonSize
 import dev.marzahn.gloriana.ui.components.EmptyBlock
 import dev.marzahn.gloriana.ui.components.EmptyState
+import dev.marzahn.gloriana.ui.lists.KeyHintFooter
+import dev.marzahn.gloriana.ui.lists.KeyHints
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import org.jetbrains.compose.resources.stringResource
 
@@ -55,6 +57,7 @@ sealed interface TopLevelContent {
     val listInset: Dp,
     override val onCreate: (() -> Unit)? = null,
     override val reorder: ReorderControl? = null,
+    val keyHints: KeyHints? = null,
     val list: @Composable (header: @Composable () -> Unit) -> Unit,
   ) : TopLevelContent
 }
@@ -114,7 +117,10 @@ private fun Workbench(
       Column(listPane.windowInsetsPadding(ShellInsets.workbenchListPane)) {
         kindPicker?.let { Box(Modifier.fillMaxWidth().padding(GlorianaTheme.spacing.s8)) { it() } }
         if (content.reordering) ReorderHint(withKeys = true, GlorianaTheme.spacing.s16)
-        if (content is TopLevelContent.Items) Box(Modifier.weight(1f)) { content.list {} }
+        if (content is TopLevelContent.Items) {
+          Box(Modifier.weight(1f)) { content.list {} }
+          content.keyHints?.takeIf { it.work(somethingOpen = panes.detail != null) }?.let { KeyHintFooter(it) }
+        }
       }
       VerticalDivider(color = colors.border)
       DetailPane(panes.detail, content.idle, Modifier.weight(1f).fillMaxHeight())
