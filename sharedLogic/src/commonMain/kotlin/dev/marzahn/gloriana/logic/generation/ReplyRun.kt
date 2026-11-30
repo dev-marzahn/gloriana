@@ -9,6 +9,7 @@ import dev.marzahn.gloriana.logic.chat.storage.DraftSettled
 import dev.marzahn.gloriana.logic.chat.storage.ReplyRows
 import dev.marzahn.gloriana.logic.connection.api.FinishReason
 import dev.marzahn.gloriana.logic.prompt.assemblePrompt
+import dev.marzahn.gloriana.logic.prompt.macros.MacroMoments
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.async
@@ -61,6 +62,7 @@ internal class ReplyRun(
   private val stream: ReplyStream,
   private val live: LiveReplies,
   private val log: ProblemLog,
+  private val moments: MacroMoments,
 ) {
   suspend fun writeAndSettle(reply: RunningReply) {
     val end = firstEnd(reply)
@@ -99,7 +101,7 @@ internal class ReplyRun(
 
   private suspend fun written(reply: RunningReply): ReplyEnd {
     val history = chats.messages(reply.chatId).first().filterNot { it.id == reply.draft.messageId }
-    val sections = assemblePrompt(reply.material.prompt, history).promptSections
+    val sections = assemblePrompt(reply.material.prompt, history, moments.now(), reply.chatId).promptSections
     return when (val end = stream.stream(sections, reply.material.connection, reply.draft, reply.arrived)) {
       is StreamEnd.Failed -> ReplyEnd.Failed(ReplyFailure.Host(end.error))
       is StreamEnd.Finished -> finishedBy(end.reason)

@@ -26,11 +26,12 @@ internal class ChatWrites(
   private val clock: UpdatedAtClock,
   private val faults: Faults,
 ) {
-  suspend fun start(chat: NewChat, opening: suspend (NewChat) -> ChatOpening): StartChatResult =
+  suspend fun start(chat: NewChat, opening: suspend (chat: NewChat, chatId: Uuid) -> ChatOpening): StartChatResult =
     database.writeTransaction {
-      when (val opened = opening(chat)) {
+      val chatId = ids.newId()
+      when (val opened = opening(chat, chatId)) {
         is ChatOpening.Refused -> opened.result
-        is ChatOpening.Ready -> StartChatResult.Started(insert(chat, opened.title, opened.greeting))
+        is ChatOpening.Ready -> StartChatResult.Started(insert(chat, chatId, opened.title, opened.greeting))
       }
     }
 
@@ -56,9 +57,8 @@ internal class ChatWrites(
     if (changedRows == 0) ChatRenameResult.ChatGone else ChatRenameResult.Renamed
   }
 
-  private suspend fun insert(chat: NewChat, title: String, greeting: String?): Uuid {
+  private suspend fun insert(chat: NewChat, chatId: Uuid, title: String, greeting: String?): Uuid {
     val now = clock.now()
-    val chatId = ids.newId()
     dao.insert(ChatEntity(chatId, title, chat.personaId, chat.presetId, chat.connectionId, updatedAt = now))
     dao.insert(ChatCharacterEntity(chatId, chat.characterId, position = 0, updatedAt = now))
     faults.reached(ChatWritePoint.StartChatRowWritten)

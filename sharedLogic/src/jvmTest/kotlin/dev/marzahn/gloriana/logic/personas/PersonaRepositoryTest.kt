@@ -33,12 +33,13 @@ class PersonaRepositoryTest {
   }
 
   @Test
-  fun aPromptReadsOnlyTheNameAndDescription() = runTest {
+  fun aPromptReadsTheNameDescriptionAndPronouns() = runTest {
     PersonaLibrary(directory).use { library ->
-      val persona = library.created(wren().copy(pronouns = Pronouns("she", "her", "her", "hers", "herself")))
+      val pronouns = Pronouns("she", "her", "her", "hers", "herself")
+      val persona = library.created(wren().copy(pronouns = pronouns))
 
       assertEquals(
-        PersonaInPrompt(name = "Wren", description = "A night-shift archivist."),
+        PersonaInPrompt(name = "Wren", description = "A night-shift archivist.", pronouns = pronouns),
         library.prompts.persona(persona.id),
       )
       assertNull(library.prompts.persona(Uuid.random()))

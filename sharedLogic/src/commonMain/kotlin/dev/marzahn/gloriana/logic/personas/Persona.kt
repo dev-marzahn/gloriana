@@ -15,7 +15,7 @@ data class PersonaFields(
 
 data class Persona(val id: Uuid, val fields: PersonaFields)
 
-data class PersonaInPrompt(val name: String, val description: String)
+data class PersonaInPrompt(val name: String, val description: String, val pronouns: Pronouns)
 
 sealed interface PersonaSaveResult {
   data class Saved(val id: Uuid) : PersonaSaveResult

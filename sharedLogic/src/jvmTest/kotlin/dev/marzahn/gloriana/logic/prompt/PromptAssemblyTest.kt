@@ -3,6 +3,7 @@ package dev.marzahn.gloriana.logic.prompt
 import dev.marzahn.gloriana.logic.characters.CharacterFields
 import dev.marzahn.gloriana.logic.characters.CharacterNote
 import dev.marzahn.gloriana.logic.characters.NoteRole
+import dev.marzahn.gloriana.logic.characters.Pronouns
 import dev.marzahn.gloriana.logic.chat.ChatMessage
 import dev.marzahn.gloriana.logic.chat.MessageRole
 import dev.marzahn.gloriana.logic.chat.Swipe
@@ -18,6 +19,7 @@ import dev.marzahn.gloriana.logic.presets.PresetContent
 import dev.marzahn.gloriana.logic.presets.PresetEntry
 import dev.marzahn.gloriana.logic.presets.WrapperPrompt
 import dev.marzahn.gloriana.logic.presets.WrapperPrompts
+import dev.marzahn.gloriana.logic.prompt.macros.fixedMoment
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.uuid.Uuid
@@ -36,7 +38,7 @@ private fun marker(identifier: String) = entry(identifier, filledByApp = true)
 private fun message(role: MessageRole, text: String, hidden: Boolean = false) =
   ChatMessage(Uuid.random(), 0, role, null, hidden, Swipe(0, text, "", SwipeState.Complete))
 
-private val persona = PersonaInPrompt("Sam", "{{user}} is a sailor.")
+private val persona = PersonaInPrompt("Sam", "{{user}} is a sailor.", Pronouns.None)
 
 private val fullOrder = listOf(
   entry("main", "Write {{char}}'s next reply."),
@@ -56,7 +58,12 @@ private fun assembled(
   messages: List<ChatMessage> = emptyList(),
   wrappers: WrapperPrompts = WrapperPrompts.Defaults,
 ): List<Pair<SectionRole, String>> =
-  assemblePrompt(PromptSource(character, persona, PresetContent(entries, wrappers)), messages)
+  assemblePrompt(
+    PromptSource(character, Pronouns.None, persona, PresetContent(entries, wrappers)),
+    messages,
+    fixedMoment,
+    Uuid.random(),
+  )
     .promptSections.map { it.role to it.text }
 
 class PromptAssemblyTest {
@@ -72,7 +79,7 @@ class PromptAssemblyTest {
 
     val sections = assembled(
       character,
-      messages = listOf(message(MessageRole.Character, "Welcome, {{user}}."), message(MessageRole.User, "Thanks")),
+      messages = listOf(message(MessageRole.Character, "Welcome, Sam."), message(MessageRole.User, "Thanks")),
     )
 
     assertEquals(
@@ -89,6 +96,22 @@ class PromptAssemblyTest {
         User to "Thanks",
         System to "Stay in character.",
       ),
+      sections,
+    )
+  }
+
+  @Test
+  fun chatMessagesGoAsStoredSinceTheirMacrosWereExpandedWhenTheyWereWritten() {
+    val stored = "{{user}} rolls {{roll::d6}} at {{time}}."
+
+    val sections = assembled(
+      CharacterFields(name = "Ada"),
+      entries = listOf(marker("chatHistory")),
+      messages = listOf(message(MessageRole.Character, stored), message(MessageRole.User, stored)),
+    )
+
+    assertEquals(
+      listOf(System to WrapperPrompt.NewChat.default(), Assistant to stored, User to stored),
       sections,
     )
   }

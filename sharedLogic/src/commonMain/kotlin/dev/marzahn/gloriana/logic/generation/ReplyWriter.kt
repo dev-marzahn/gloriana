@@ -7,7 +7,8 @@ import dev.marzahn.gloriana.logic.chat.ChatRepository
 import dev.marzahn.gloriana.logic.chat.LeftoverDraftsAtStart
 import dev.marzahn.gloriana.logic.chat.ReplyDraft
 import dev.marzahn.gloriana.logic.chat.storage.ReplyRows
-import dev.marzahn.gloriana.logic.prompt.withNamesFilled
+import dev.marzahn.gloriana.logic.prompt.macros.MacroMoments
+import dev.marzahn.gloriana.logic.prompt.macros.expandMacros
 import dev.marzahn.gloriana.logic.tasks.TaskNotice
 import dev.marzahn.gloriana.logic.tasks.TaskRunner
 import kotlinx.coroutines.flow.Flow
@@ -29,13 +30,15 @@ class ReplyWriter internal constructor(
   private val runner: TaskRunner,
   private val run: ReplyRun,
   private val live: LiveReplies,
+  private val moments: MacroMoments,
 ) : ReplyStarts {
   val replies: Flow<Map<Uuid, LiveReply>> = live.replies
 
   override suspend fun send(chatId: Uuid, text: String): ReplyStartResult {
     if (text.isBlank()) return ReplyStartResult.NothingToSend
     return start(chatId, refusedWhenNoRow = ReplyStartResult.ChatGone) { material ->
-      rows.startReply(chatId, text.withNamesFilled(material.prompt.names), material.characterId)
+      val macros = material.prompt.macroContext(moments.now(), chatId)
+      rows.startReply(chatId, text.expandMacros(macros), material.characterId)
     }
   }
 

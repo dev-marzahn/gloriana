@@ -6,8 +6,10 @@ import dev.marzahn.gloriana.logic.characters.StoredCharacter
 import dev.marzahn.gloriana.logic.connection.ConnectionLookup
 import dev.marzahn.gloriana.logic.personas.PersonaPrompts
 import dev.marzahn.gloriana.logic.presets.PresetLookup
-import dev.marzahn.gloriana.logic.prompt.MacroNames
-import dev.marzahn.gloriana.logic.prompt.withNamesFilled
+import dev.marzahn.gloriana.logic.prompt.macros.MacroContext
+import dev.marzahn.gloriana.logic.prompt.macros.MacroMoments
+import dev.marzahn.gloriana.logic.prompt.macros.expandMacros
+import kotlin.uuid.Uuid
 
 internal sealed interface ChatOpening {
   data class Refused(val result: StartChatResult) : ChatOpening
@@ -20,8 +22,9 @@ internal class ChatOpenings(
   private val personas: PersonaPrompts,
   private val presets: PresetLookup,
   private val connections: ConnectionLookup,
+  private val moments: MacroMoments,
 ) {
-  suspend fun opening(chat: NewChat): ChatOpening {
+  suspend fun opening(chat: NewChat, chatId: Uuid): ChatOpening {
     val stored = characters.character(chat.characterId)
     val character = (stored as? StoredCharacter.Readable)?.character
     val persona = personas.persona(chat.personaId)
@@ -34,10 +37,10 @@ internal class ChatOpenings(
       !presets.exists(chat.presetId) -> ChatOpening.Refused(StartChatResult.PresetGone)
       chat.connectionId != null && !connections.exists(chat.connectionId) ->
         ChatOpening.Refused(StartChatResult.ConnectionGone)
-      else -> ChatOpening.Ready(
-        title = character.fields.name,
-        greeting = greeting.withNamesFilled(MacroNames(character.fields.name, persona.name)).ifBlank { null },
-      )
+      else -> {
+        val macros = MacroContext.inChat(character.fields, character.pronouns, persona, moments.now(), chatId)
+        ChatOpening.Ready(title = character.fields.name, greeting = greeting.expandMacros(macros).ifBlank { null })
+      }
     }
   }
 }
