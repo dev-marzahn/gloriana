@@ -20,6 +20,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -46,6 +47,7 @@ import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import dev.marzahn.gloriana.ui.testing.HideCountingKeyboard
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import dev.marzahn.gloriana.ui.theme.WidthClass
 import kotlin.test.Test
@@ -78,9 +80,16 @@ class SidePanelTest {
     }
   }
 
-  private fun ComposeUiTest.showModal(panel: Panel, direction: LayoutDirection = LayoutDirection.Ltr) {
+  private fun ComposeUiTest.showModal(
+    panel: Panel,
+    direction: LayoutDirection = LayoutDirection.Ltr,
+    keyboard: HideCountingKeyboard =HideCountingKeyboard(),
+  ) {
     setContent {
-      CompositionLocalProvider(LocalLayoutDirection provides direction) {
+      CompositionLocalProvider(
+        LocalLayoutDirection provides direction,
+        LocalSoftwareKeyboardController provides keyboard,
+      ) {
         Box(Modifier.size(Phone, Tall)) {
           GlorianaTheme(WidthClass.of(Phone)) {
             ModalSidePanel(panel.modal(), panel = { Text(CONTENT) }, Modifier.fillMaxSize()) {
@@ -273,6 +282,47 @@ class SidePanelTest {
     drag(onTag = SIDEWAYS, towardRight = -0.6f, durationMillis = SLOW_MILLIS, fromShare = 0.9f)
 
     assertEquals(emptyList(), panel.changes)
+  }
+
+  @Test
+  fun `opening the sheet by its toggle hides the keyboard, and closing it doesn't hide it again`() =
+    runComposeUiTest {
+      val panel = Panel(open = false)
+      val keyboard = HideCountingKeyboard()
+      showModal(panel, keyboard = keyboard)
+      assertEquals(0, keyboard.hides, "a closed sheet leaves the keyboard alone")
+
+      panel.open = true
+      waitForIdle()
+      assertEquals(1, keyboard.hides)
+
+      panel.open = false
+      waitForIdle()
+      assertEquals(1, keyboard.hides)
+    }
+
+  @Test
+  fun `opening the sheet by a swipe hides the keyboard`() = runComposeUiTest {
+    val panel = Panel(open = false)
+    val keyboard = HideCountingKeyboard()
+    showModal(panel, keyboard = keyboard)
+
+    drag(towardRight = -0.6f, durationMillis = SLOW_MILLIS, fromShare = 0.9f)
+
+    assertEquals(listOf(true), panel.changes)
+    assertEquals(1, keyboard.hides)
+  }
+
+  @Test
+  fun `a swipe that settles back closed leaves the keyboard alone`() = runComposeUiTest {
+    val panel = Panel(open = false)
+    val keyboard = HideCountingKeyboard()
+    showModal(panel, keyboard = keyboard)
+
+    drag(towardRight = -0.2f, durationMillis = SLOW_MILLIS, fromShare = 0.9f)
+
+    assertEquals(emptyList(), panel.changes)
+    assertEquals(0, keyboard.hides)
   }
 
   @Test
