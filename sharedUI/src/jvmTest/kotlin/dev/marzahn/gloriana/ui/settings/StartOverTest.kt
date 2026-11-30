@@ -9,7 +9,6 @@ import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onFirst
-import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.v2.runComposeUiTest
 import dev.marzahn.gloriana.logic.connection.ConnectionRepository
@@ -34,6 +33,8 @@ import dev.marzahn.gloriana.ui.resources.start_over_text
 import dev.marzahn.gloriana.ui.resources.unreadable_note_saved
 import dev.marzahn.gloriana.ui.testing.LiveLibrary
 import dev.marzahn.gloriana.ui.testing.MemoryKeychain
+import dev.marzahn.gloriana.ui.testing.tap
+import dev.marzahn.gloriana.ui.testing.tapDestination
 import org.jetbrains.compose.resources.getPluralString
 import org.jetbrains.compose.resources.getString
 import java.util.concurrent.atomic.AtomicBoolean
@@ -53,14 +54,9 @@ class StartOverTest {
     waitUntil(timeoutMillis = WAIT_MILLIS) { onAllNodes(matcher).fetchSemanticsNodes().isEmpty() }
   }
 
-  private fun ComposeUiTest.tap(matcher: SemanticsMatcher) {
-    waitFor(matcher)
-    onAllNodes(matcher).onFirst().performClick()
-  }
-
-  private suspend fun ComposeUiTest.openSettings(library: LiveLibrary) {
+  private fun ComposeUiTest.openSettings(library: LiveLibrary) {
     setContent { library.Show { App() } }
-    tap(hasContentDescription(getString(Res.string.destination_settings)) and hasClickAction())
+    tapDestination(Res.string.destination_settings)
   }
 
   private suspend fun ComposeUiTest.startOver() {

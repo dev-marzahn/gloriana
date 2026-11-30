@@ -53,6 +53,8 @@ sealed interface RowLine {
 
   data class Styled(val text: AnnotatedString) : RowLine
 
+  data class Explanation(val text: String) : RowLine
+
   data class Running(val text: String) : RowLine
 
   data class Flagged(val icon: DrawableResource, val text: String, val tone: LineTone) : RowLine
@@ -238,6 +240,7 @@ private fun RowLineText(line: RowLine, style: TextStyle, plainTone: LineTone) {
     }
     is RowLine.Styled ->
       Text(line.text, style = style, color = plainTone.color(), maxLines = 1, overflow = TextOverflow.Ellipsis)
+    is RowLine.Explanation -> Text(line.text, style = style, color = plainTone.color())
     is RowLine.Running -> Row(verticalAlignment = Alignment.CenterVertically) {
       RunningDot()
       Spacer(Modifier.width(GlorianaTheme.spacing.s6))

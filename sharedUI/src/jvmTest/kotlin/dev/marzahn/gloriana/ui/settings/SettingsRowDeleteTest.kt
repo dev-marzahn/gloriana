@@ -10,8 +10,6 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.onFirst
-import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.v2.runComposeUiTest
 import dev.marzahn.gloriana.logic.storage.ChatSetting
 import dev.marzahn.gloriana.ui.App
@@ -24,7 +22,8 @@ import dev.marzahn.gloriana.ui.resources.destination_settings
 import dev.marzahn.gloriana.ui.resources.more_for
 import dev.marzahn.gloriana.ui.resources.snack_deleted
 import dev.marzahn.gloriana.ui.testing.LiveLibrary
-import org.jetbrains.compose.resources.StringResource
+import dev.marzahn.gloriana.ui.testing.tap
+import dev.marzahn.gloriana.ui.testing.tapDestination
 import org.jetbrains.compose.resources.getPluralString
 import org.jetbrains.compose.resources.getString
 import kotlin.test.Test
@@ -43,13 +42,6 @@ class SettingsRowDeleteTest {
     waitUntil(timeoutMillis = WAIT_MILLIS) { onAllNodes(matcher).fetchSemanticsNodes().isEmpty() }
   }
 
-  private fun ComposeUiTest.tap(matcher: SemanticsMatcher) {
-    waitFor(matcher)
-    onAllNodes(matcher).onFirst().performClick()
-  }
-
-  private suspend fun ComposeUiTest.tapDestination(destination: StringResource) =
-    tap(hasContentDescription(getString(destination)) and hasClickAction())
 
   private suspend fun ComposeUiTest.askToDeleteRow(name: String): SemanticsMatcher {
     tap(hasContentDescription(getString(Res.string.more_for, name)))

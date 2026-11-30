@@ -12,7 +12,6 @@ import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isEnabled
 import androidx.compose.ui.test.isNotEnabled
-import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextReplacement
@@ -46,6 +45,7 @@ import dev.marzahn.gloriana.ui.testing.assertPairsAtPhoneWidth
 import dev.marzahn.gloriana.ui.testing.assertStacksAtLargeFontScale
 import dev.marzahn.gloriana.ui.testing.importedCharacter
 import dev.marzahn.gloriana.ui.testing.pronounField
+import dev.marzahn.gloriana.ui.testing.tap
 import kotlinx.coroutines.flow.first
 import org.jetbrains.compose.resources.getString
 import org.koin.compose.koinInject
@@ -75,11 +75,6 @@ class CharacterPronounFieldTest {
 
   private fun ComposeUiTest.waitFor(matcher: SemanticsMatcher) {
     waitUntil(timeoutMillis = WAIT_MILLIS) { onAllNodes(matcher).fetchSemanticsNodes().isNotEmpty() }
-  }
-
-  private fun ComposeUiTest.tap(matcher: SemanticsMatcher) {
-    waitFor(matcher)
-    onAllNodes(matcher).onFirst().performClick()
   }
 
   private fun ComposeUiTest.type(field: SemanticsMatcher, text: String) {

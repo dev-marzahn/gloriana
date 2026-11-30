@@ -143,7 +143,7 @@
     <string name="show_all">Show all</string>
     <string name="show_less">Show less</string>
     <string name="page_error">This Character couldn't be loaded.</string>
-    <string name="page_error_detail">Nothing was changed. Retry, or go back to your Characters.</string>
+    <string name="page_error_detail">Nothing was changed. Retry, or delete it if it keeps happening.</string>
     <string name="image_not_loaded">Image not loaded</string>
     <string name="image_not_loaded_alt">Image not loaded: %1$s</string>
     <string name="details_summary">Details</string>
@@ -193,6 +193,16 @@
     <string name="snack_deleted">%1$s was deleted.</string>
     <string name="delete_failed">%1$s wasn't deleted.</string>
     <string name="delete_failed_detail">Nothing was changed. Retry.</string>
+    <string name="delete_this_character">Delete this Character</string>
+    <string name="delete_unread_title">Delete this Character?</string>
+    <string name="delete_unread_text">It is removed from Gloriana, with its avatar, other assets and Lorebook if it has them. Files you exported are kept. This can't be undone.</string>
+    <plurals name="delete_unread_chats">
+        <item quantity="one">It has %1$d chat</item>
+        <item quantity="other">It has %1$d chats</item>
+    </plurals>
+    <string name="snack_deleted_unread">The Character was deleted.</string>
+    <string name="delete_unread_failed">This Character wasn't deleted.</string>
+    <string name="delete_unread_failed_detail">Nothing was changed. Retry loading it, or delete it again.</string>
     <string name="not_made_default">%1$s wasn't made the default.</string>
     <string name="not_made_default_detail">Nothing was changed. Retry.</string>
 

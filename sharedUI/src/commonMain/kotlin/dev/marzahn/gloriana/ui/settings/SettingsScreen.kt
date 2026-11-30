@@ -302,7 +302,7 @@ private fun LazyItemScope.Item(scope: ListScope, item: SettingsItem) = with(scop
 private fun LoadImagesRow(loads: Boolean, density: ListDensity, onChange: (Boolean) -> Unit) {
   ListRow(
     name = stringResource(Res.string.load_images),
-    line = RowLine.Plain(
+    line = RowLine.Explanation(
       stringResource(if (density == ListDensity.Pane) Res.string.load_images_row_short else Res.string.load_images_row),
     ),
     onClick = null,
@@ -353,7 +353,7 @@ private fun DestinationRow(
 ) {
   ListRow(
     name = name,
-    line = RowLine.Plain(line),
+    line = RowLine.Explanation(line),
     onClick = onClick,
     selection = if (selected) RowSelection.Selected else RowSelection.Unselected,
     density = density,

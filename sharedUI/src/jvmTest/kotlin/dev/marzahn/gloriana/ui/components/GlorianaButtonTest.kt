@@ -8,6 +8,10 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertHeightIsEqualTo
 import androidx.compose.ui.test.assertWidthIsEqualTo
@@ -25,6 +29,8 @@ import dev.marzahn.gloriana.ui.theme.LightLookColors
 import dev.marzahn.gloriana.ui.theme.WidthClass
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 @OptIn(ExperimentalTestApi::class)
 class GlorianaButtonTest {
@@ -39,6 +45,22 @@ class GlorianaButtonTest {
     }
     onNodeWithTag(TARGET).assertHeightIsEqualTo(48.dp)
     onNode(hasClickAction()).assertHeightIsEqualTo(40.dp)
+  }
+
+  @Test
+  fun aSpokenLabelIsAllAScreenReaderReadsOfTheButton() = runComposeUiTest {
+    var clicked = false
+    setContent {
+      GlorianaTheme(WidthClass.Compact) {
+        GlorianaButton(label, { clicked = true }, spokenLabel = "spoken")
+      }
+    }
+    val button = onNode(hasClickAction()).fetchSemanticsNode().config
+    assertEquals(listOf("spoken"), button.getOrNull(SemanticsProperties.ContentDescription))
+    assertNull(button.getOrNull(SemanticsProperties.Text))
+    assertEquals(Role.Button, button.getOrNull(SemanticsProperties.Role))
+    onNode(hasClickAction()).performClick()
+    assertTrue(clicked)
   }
 
   @Test

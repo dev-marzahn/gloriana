@@ -5,6 +5,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -52,11 +53,37 @@ fun InfoBox(
   }
 }
 
+class NoteAction(
+  val label: String,
+  val onClick: () -> Unit,
+  val icon: DrawableResource? = null,
+  val spokenLabel: String? = null,
+)
+
 @Composable
 fun RetryNote(headline: String, detail: StringResource, modifier: Modifier = Modifier, onRetry: () -> Unit) {
+  RetryNote(headline, detail, onRetry, otherAction = null, modifier)
+}
+
+@Composable
+fun RetryNote(
+  headline: String,
+  detail: StringResource,
+  onRetry: () -> Unit,
+  otherAction: NoteAction?,
+  modifier: Modifier = Modifier,
+) {
   NoteCard(modifier) {
     NoteLine(boldThenPlain(headline, stringResource(detail)))
-    GlorianaButton(stringResource(Res.string.retry), onRetry, icon = Res.drawable.ic_refresh_20)
+    FlowRow(
+      horizontalArrangement = Arrangement.spacedBy(GlorianaTheme.spacing.s8),
+      verticalArrangement = Arrangement.spacedBy(GlorianaTheme.spacing.s8),
+    ) {
+      GlorianaButton(stringResource(Res.string.retry), onRetry, icon = Res.drawable.ic_refresh_20)
+      otherAction?.let {
+        GlorianaButton(it.label, it.onClick, kind = ButtonKind.Ghost, icon = it.icon, spokenLabel = it.spokenLabel)
+      }
+    }
   }
 }
 
