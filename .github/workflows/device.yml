@@ -21,8 +21,16 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
       - uses: ./.github/actions/setup
-      - name: Build the app and test APKs
-        run: ./gradlew assembleDebug assembleDebugAndroidTest assembleAndroidDeviceTest
+      - name: Build the app and test APKs, waiting out a rate-limited download
+        shell: bash
+        run: |
+          build() { ./gradlew assembleDebug assembleDebugAndroidTest assembleAndroidDeviceTest 2>&1 | tee build.log; }
+          for wait_seconds_before_retry in 120 300; do
+            build && exit 0
+            grep -q 'Too Many Requests' build.log || exit 1
+            sleep "$wait_seconds_before_retry"
+          done
+          build
       - name: Enable KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' \
