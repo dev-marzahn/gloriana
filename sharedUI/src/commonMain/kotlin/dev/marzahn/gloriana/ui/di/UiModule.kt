@@ -2,6 +2,7 @@ package dev.marzahn.gloriana.ui.di
 
 import dev.marzahn.gloriana.ui.characters.CardImporter
 import dev.marzahn.gloriana.ui.characters.CharacterExports
+import dev.marzahn.gloriana.ui.characters.CharacterPronouns
 import dev.marzahn.gloriana.ui.characters.CharacterImports
 import dev.marzahn.gloriana.ui.characters.CharacterRoute
 import dev.marzahn.gloriana.ui.characters.CharacterScreen
@@ -67,6 +68,7 @@ val uiModule = module {
   single<RepositoryCardImporter>() bind CardImporter::class
   single<CharacterImports>()
   single<CharacterExports>()
+  single<CharacterPronouns>()
   single<NoticeTaps>()
   single<PersonaChoices>() bind PersonaPickerItems::class
   single<ChatChoices>()

@@ -6,7 +6,6 @@ import dev.marzahn.gloriana.logic.characters.DamagedAs
 import dev.marzahn.gloriana.logic.characters.FileImportResult
 import dev.marzahn.gloriana.logic.characters.ImportFailure
 import dev.marzahn.gloriana.logic.characters.NoteRole
-import dev.marzahn.gloriana.logic.characters.Pronouns
 import dev.marzahn.gloriana.ui.files.SavedFileType
 import dev.marzahn.gloriana.ui.files.proposedFileName
 import kotlin.test.Test
@@ -90,12 +89,6 @@ class CharacterRulesTest {
     )
     assertEquals(FieldLabel.CreatorNotes, creatorNotes(character(fields))?.label)
     assertNull(creatorNotes(character()))
-  }
-
-  @Test
-  fun `pronouns list only the forms that are set`() {
-    assertEquals(listOf("she", "her"), Pronouns(subject = "she", possessive = "her", reflexive = " ").forms())
-    assertEquals(emptyList(), Pronouns.None.forms())
   }
 
   @Test

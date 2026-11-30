@@ -12,6 +12,10 @@ android {
     minSdk = sdk.min
     targetSdk = sdk.target
     testInstrumentationRunner = ANDROID_TEST_RUNNER
+    testInstrumentationRunnerArguments["clearPackageData"] = "true"
+  }
+  testOptions {
+    execution = "ANDROIDX_TEST_ORCHESTRATOR"
   }
   compileOptions {
     sourceCompatibility = JvmLevel.java
@@ -27,6 +31,11 @@ kotlin {
     targetJvmLevel()
     failOnWarnings()
   }
+}
+
+dependencies {
+  "androidTestUtil"(catalog.library("androidx-test-orchestrator"))
+  "androidTestUtil"(catalog.library("androidx-test-services"))
 }
 
 runTestsOnJUnitPlatform(configurations.testImplementation, configurations.testRuntimeOnly)

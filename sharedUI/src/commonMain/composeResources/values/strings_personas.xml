@@ -16,16 +16,12 @@
     <string name="persona_panel_private">Only you see this</string>
     <string name="persona_field_label">Persona Label</string>
     <string name="persona_field_note">Persona Note</string>
-    <string name="persona_not_set">Not set</string>
     <string name="persona_name_hint">What %1$s stands for in prompts.</string>
     <string name="persona_description_hint">Sent with the prompt in every chat with this Persona.</string>
-    <string name="persona_pronouns_hint">Not available yet.</string>
     <string name="persona_label_hint">Tells your Personas apart, for example two of one name. Never sent.</string>
     <string name="persona_note_hint">Anything you want to remember about this Persona. Never sent.</string>
 
     <string name="persona_no_name">Give this Persona a name.</string>
-    <string name="persona_not_saved_storage_detail">What you typed is still here. Free some space, then save again.</string>
-    <string name="persona_not_saved_detail">What you typed is still here. Save again.</string>
     <string name="discard_persona_title">Discard this Persona?</string>
     <string name="discard_new_persona">%1$s isn't saved yet, so it won't be made.</string>
     <string name="discard_new_persona_unnamed">This new Persona isn't saved yet, so it won't be made.</string>

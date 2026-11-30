@@ -71,6 +71,29 @@ class ReplyGoldenTest {
   }
 
   @Test
+  fun macrosInTheCardAndTheMessageAreExpandedInTheRequest() {
+    val request = runBlocking {
+      val chat = harness.chat(description = "{{char}} keeps a lighthouse on {{weekday}}.{{// note}} {{roll::2d1+1}}")
+      harness.sent(chat.id, "Hello, {{CHAR}}{{noop}}, at {{time}} on {{date}}.")
+      harness.settled(chat.id)
+      harness.stub.recordedRequests().single()
+    }
+
+    assertEquals(
+      json(
+        """
+        {"model":"model-1","messages":[{"role":"system","content":"$MAIN"},
+           {"role":"system","content":"Ada keeps a lighthouse on Tuesday. 3"},{"role":"system","content":"$NEW_CHAT"},
+           {"role":"assistant","content":"Hello, User. I am Ada."},
+           {"role":"user","content":"Hello, Ada, at 2:07 PM on March 5, 2024."}],
+         "stream":true,"stream_options":{"include_usage":true}}
+        """,
+      ),
+      request["body"],
+    )
+  }
+
+  @Test
   fun openAiResponses() {
     val request = requestFromAStoredChat(ApiFormat.OpenAiResponses)
 

@@ -11,6 +11,8 @@ import dev.marzahn.gloriana.logic.presets.FilledWith
 import dev.marzahn.gloriana.logic.presets.OverriddenByCharacter
 import dev.marzahn.gloriana.logic.presets.PresetEntry
 import dev.marzahn.gloriana.logic.presets.WrapperPrompt
+import dev.marzahn.gloriana.logic.prompt.macros.MacroContext
+import dev.marzahn.gloriana.logic.prompt.macros.expandMacros
 
 private const val ORIGINAL = "{{original}}"
 private val exampleStart = Regex("<START>", RegexOption.IGNORE_CASE)
@@ -31,10 +33,14 @@ internal class InChatSection(val depth: Int, val section: AssembledSection)
 
 internal class Gathering(val inOrder: List<Gathered>, val inChat: List<InChatSection>)
 
-internal fun gather(source: PromptSource, messages: List<ChatMessage>): Gathering =
-  Gatherer(source, messages).gathering()
+internal fun gather(source: PromptSource, messages: List<ChatMessage>, macros: MacroContext): Gathering =
+  Gatherer(source, messages, macros).gathering()
 
-private class Gatherer(private val source: PromptSource, private val messages: List<ChatMessage>) {
+private class Gatherer(
+  private val source: PromptSource,
+  private val messages: List<ChatMessage>,
+  private val macros: MacroContext,
+) {
   private val character = source.character
   private val wrappers = source.preset.wrappers
 
@@ -78,7 +84,7 @@ private class Gatherer(private val source: PromptSource, private val messages: L
   )
 
   private fun message(message: ChatMessage): AssembledSection? =
-    section(message.role.sectionRole, message.shown.text, SectionOrigin.Message(message.id))
+    asStored(message.role.sectionRole, message.shown.text, SectionOrigin.Message(message.id))
 
   private fun exampleMessages(): List<Gathered> = character.exampleMessages
     .split(exampleStart)
@@ -95,9 +101,12 @@ private class Gatherer(private val source: PromptSource, private val messages: L
   private fun fixed(role: SectionRole, text: String, origin: SectionOrigin): List<Gathered> =
     listOfNotNull(section(role, text, origin)?.let(Gathered::Fixed))
 
-  private fun section(role: SectionRole, text: String, origin: SectionOrigin): AssembledSection? = text
+  private fun section(role: SectionRole, text: String, origin: SectionOrigin): AssembledSection? =
+    asStored(role, text.expandMacros(macros), origin)
+
+  private fun asStored(role: SectionRole, text: String, origin: SectionOrigin): AssembledSection? = text
     .takeIf(String::isNotBlank)
-    ?.let { AssembledSection(PromptSection(role, it.withNamesFilled(source.names)), origin) }
+    ?.let { AssembledSection(PromptSection(role, it), origin) }
 }
 
 private fun overridden(original: String, override: String): String =

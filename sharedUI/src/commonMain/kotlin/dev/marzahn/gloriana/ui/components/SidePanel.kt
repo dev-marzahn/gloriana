@@ -37,6 +37,7 @@ import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
@@ -71,7 +72,7 @@ fun ModalSidePanel(
         drawerContent = {
           ModalPanelSheet(drawer, sheetWidth) {
             CompositionLocalProvider(LocalLayoutDirection provides appDirection) {
-              Column(Modifier.fillMaxSize().imePadding().holdsFocusOnceOpen(drawer), content = panel)
+              Column(Modifier.fillMaxSize().imePadding().takesInputOnceOpen(drawer), content = panel)
             }
           }
         },
@@ -113,10 +114,15 @@ private fun DrawerState.showsPartOfSheet(sheetWidthPx: Float): Boolean {
 }
 
 @Composable
-private fun Modifier.holdsFocusOnceOpen(drawer: DrawerState): Modifier {
+private fun Modifier.takesInputOnceOpen(drawer: DrawerState): Modifier {
   val entry = remember { FocusRequester() }
+  val keyboard = LocalSoftwareKeyboardController.current
   val settledOpen by remember(drawer) { derivedStateOf { drawer.settledValue() == DrawerValue.Open } }
-  LaunchedEffect(settledOpen) { if (settledOpen) entry.requestFocus() }
+  LaunchedEffect(settledOpen) {
+    if (!settledOpen) return@LaunchedEffect
+    keyboard?.hide()
+    entry.requestFocus()
+  }
   return focusRequester(entry).focusProperties { onExit = { cancelFocusChange() } }.focusGroup()
 }
 

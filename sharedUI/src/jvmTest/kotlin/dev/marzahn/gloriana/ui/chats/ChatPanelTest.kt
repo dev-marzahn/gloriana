@@ -15,16 +15,19 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.onFirst
@@ -56,6 +59,7 @@ import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.back_to_chat
 import dev.marzahn.gloriana.ui.resources.chat_settings
 import dev.marzahn.gloriana.ui.resources.chat_settings_this_chat
+import dev.marzahn.gloriana.ui.testing.HideCountingKeyboard
 import dev.marzahn.gloriana.ui.testing.LiveLibrary
 import dev.marzahn.gloriana.ui.testing.opensCharacterPage
 import dev.marzahn.gloriana.ui.testing.withDesktopWindow
@@ -272,6 +276,32 @@ class ChatPanelTest {
       assertTrue(shows(thisChat), "the standing panel is still open")
       onUiThread { assertTrue(toggles.calls.isEmpty(), "Escape toggled nothing") }
     }
+  }
+
+  @Test
+  fun `opening the standing panel leaves the composer focused and doesn't hide the keyboard`() = runComposeUiTest {
+    val toggles = Toggles().apply { standingOpen = false }
+    val keyboard = HideCountingKeyboard()
+    val actions = chatActions(toggles)
+    setContent {
+      CompositionLocalProvider(LocalSoftwareKeyboardController provides keyboard) {
+        Box(Modifier.size(Expanded, Tall)) {
+          GlorianaTheme(WidthClass.of(Expanded)) {
+            val place = PanelPlace(standingOpen = toggles.standingOpen, modalOpen = false, picking = null)
+            val ui = ChatUi(ChatPageState.Shown(page), note = null, ask = null)
+            ChatContent(ui, remember { TextFieldState() }, place, actions, rememberChatTimes())
+          }
+        }
+      }
+    }
+    onNode(hasSetTextAction()).performClick().assertIsFocused()
+
+    toggles.standingOpen = true
+    waitForIdle()
+
+    assertTrue(panelExists(), "the standing panel shows")
+    onNode(hasSetTextAction()).assertIsFocused()
+    assertEquals(0, keyboard.hides)
   }
 
   @Test

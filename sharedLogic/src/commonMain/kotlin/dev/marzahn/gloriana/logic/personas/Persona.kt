@@ -10,12 +10,12 @@ data class PersonaFields(
   val personaNote: String = "",
   val pronouns: Pronouns = Pronouns.None,
 ) {
-  internal fun normalised(): PersonaFields = copy(name = name.trim())
+  internal fun normalised(): PersonaFields = copy(name = name.trim(), pronouns = pronouns.normalised())
 }
 
 data class Persona(val id: Uuid, val fields: PersonaFields)
 
-data class PersonaInPrompt(val name: String, val description: String)
+data class PersonaInPrompt(val name: String, val description: String, val pronouns: Pronouns)
 
 sealed interface PersonaSaveResult {
   data class Saved(val id: Uuid) : PersonaSaveResult

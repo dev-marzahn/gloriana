@@ -17,6 +17,7 @@ import dev.marzahn.gloriana.logic.connection.api.SecretsCheck
 import dev.marzahn.gloriana.logic.connection.api.StubHostReplies
 import dev.marzahn.gloriana.logic.connection.api.TEST_KEY
 import dev.marzahn.gloriana.logic.connection.api.VaultModelApi
+import dev.marzahn.gloriana.logic.prompt.macros.fixedMoments
 import dev.marzahn.gloriana.logic.storage.ChatsWithCharacter
 import dev.marzahn.gloriana.logic.storage.DatabaseOpenedAtStart
 import dev.marzahn.gloriana.logic.tasks.KeepAlive
@@ -111,8 +112,16 @@ internal class ReplyHarness(
     library.replyRows,
     LeftoverDraftsAtStart(library.leftoverDrafts, DatabaseOpenedAtStart(library.database, scope), scope),
     TaskRunner(scope, keepAlive),
-    ReplyRun(library.repository, library.replyRows, ReplyStream(api, library.replyRows, log, saveInterval), live, log),
+    ReplyRun(
+      library.repository,
+      library.replyRows,
+      ReplyStream(api, library.replyRows, log, saveInterval),
+      live,
+      log,
+      fixedMoments,
+    ),
     live,
+    fixedMoments,
   )
 
   fun characterDeletes(chats: ChatsWithCharacter = library.characters.chats) =

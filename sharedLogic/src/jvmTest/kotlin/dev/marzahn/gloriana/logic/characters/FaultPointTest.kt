@@ -25,20 +25,18 @@ class FaultPointTest {
           val before = library.list() to library.database.tombstoneDao().all()
           armed = true
 
-          val outcome = when (point) {
-            CharacterWritePoint.InsertRowWritten -> library.importOne(ImporterCorpus.ccv1Json)
+          val importFailed = FileImportResult.Failed(ImportFailure.CouldNotSave)
+          val (expected, outcome) = when (point) {
+            CharacterWritePoint.InsertRowWritten -> importFailed to library.importOne(ImporterCorpus.ccv1Json)
             CharacterWritePoint.UpdateChildrenRemoved, CharacterWritePoint.UpdateRowWritten ->
-              library.importOne(ImporterCorpus.charxUpdated, AlreadyInLibraryChoice.Update)
+              importFailed to library.importOne(ImporterCorpus.charxUpdated, AlreadyInLibraryChoice.Update)
+            CharacterWritePoint.PronounsRowWritten ->
+              PronounSaveResult.Failed to library.repository.savePronouns(tamsin.id, Pronouns(subject = "she"))
             CharacterWritePoint.DeleteChildrenRemoved, CharacterWritePoint.DeleteRowRemoved ->
-              library.deletes.delete(tamsin.id, ChatsOfDeletedCharacter.Keep)
+              DeleteResult.Failed to library.deletes.delete(tamsin.id, ChatsOfDeletedCharacter.Keep)
           }
 
-          val expected: Any = if (point.name.startsWith("Delete")) {
-            DeleteResult.Failed
-          } else {
-            FileImportResult.Failed(ImportFailure.CouldNotSave)
-          }
-          assertEquals(expected, outcome)
+          assertEquals<Any>(expected, outcome)
           assertEquals(before, library.list() to library.database.tombstoneDao().all())
           assertEquals(tamsin, library.character(tamsin.id))
         }

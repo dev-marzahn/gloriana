@@ -4,7 +4,6 @@ import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.Query
 import androidx.room.Update
-import dev.marzahn.gloriana.logic.personas.PersonaInPrompt
 import dev.marzahn.gloriana.logic.settings.LibraryRows
 import dev.marzahn.gloriana.logic.storage.PlacedRow
 import kotlinx.coroutines.flow.Flow
@@ -38,9 +37,6 @@ internal interface PersonaDao : LibraryRows {
 
   @Query("SELECT name FROM $PERSONAS_TABLE WHERE id = :id")
   override suspend fun name(id: Uuid): String?
-
-  @Query("SELECT name, description FROM $PERSONAS_TABLE WHERE id = :id")
-  suspend fun findInPrompt(id: Uuid): PersonaInPrompt?
 
   @Insert
   suspend fun insert(persona: PersonaEntity)

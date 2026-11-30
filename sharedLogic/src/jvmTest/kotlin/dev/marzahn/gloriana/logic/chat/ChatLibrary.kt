@@ -17,6 +17,7 @@ import dev.marzahn.gloriana.logic.debug.FaultSwitch
 import dev.marzahn.gloriana.logic.files.CorpusFile
 import dev.marzahn.gloriana.logic.personas.PersonaLibrary
 import dev.marzahn.gloriana.logic.presets.PresetLibrary
+import dev.marzahn.gloriana.logic.prompt.macros.fixedMoments
 import dev.marzahn.gloriana.logic.storage.DatabaseOpenedAtStart
 import dev.marzahn.gloriana.logic.storage.GlorianaDatabase
 import dev.marzahn.gloriana.logic.storage.TestClock
@@ -78,6 +79,7 @@ class ChatLibrary(
       personas.prompts,
       presets.lookup,
       connections.lookup,
+      fixedMoments,
     ),
     ChatSettingTargets(personas.lookup, presets.lookup, connections.lookup),
     shippedDefaults,

@@ -1,0 +1,179 @@
+package dev.marzahn.gloriana.logic.prompt.macros
+
+import kotlin.random.Random
+
+private const val MAX_PASSES = 10
+private const val WHOLE_TEXT = ""
+
+internal const val MAX_WRITTEN_CHARS = 1_000_000
+
+private val legacyTimeOffset = Regex("""\{\{time_(UTC[+-]\d+)\}\}""", RegexOption.IGNORE_CASE)
+private val leadingNewlines = Regex("""^(?:\r?\n)+""")
+
+internal sealed interface Expansion {
+  data class Expanded(val text: String) : Expansion
+
+  data object AsWritten : Expansion
+
+  data object Trim : Expansion
+}
+
+internal sealed interface MacroExpansion {
+  val text: String
+
+  data class Complete(override val text: String) : MacroExpansion
+
+  data class Bounded(override val text: String) : MacroExpansion
+}
+
+fun String.expandMacros(context: MacroContext): String = macroExpansion(context).text
+
+internal fun String.macroExpansion(context: MacroContext): MacroExpansion =
+  Expander(v1Macros, context, this).expansion()
+
+private sealed interface Segment {
+  class Text(val text: String, val site: String) : Segment
+
+  data object Trim : Segment
+}
+
+private sealed interface Pass {
+  class Changed(val segments: List<Segment>) : Pass
+
+  data object Unchanged : Pass
+
+  data object Exceeded : Pass
+}
+
+private class EvaluatedArgument(val raw: String, val value: String)
+
+private class Evaluated(
+  val call: MacroPiece.Call,
+  val site: String,
+  val arguments: List<EvaluatedArgument>,
+  val expansion: Expansion,
+) {
+  val asWritten: String get() = "{{${call.opening}${arguments.joinToString(call.form.separator) { it.raw }}}}"
+
+  val text: String get() = (expansion as? Expansion.Expanded)?.text ?: asWritten
+
+  fun segment(): Segment = when (expansion) {
+    is Expansion.Expanded -> Segment.Text(expansion.text, site)
+    Expansion.AsWritten -> Segment.Text(asWritten, site)
+    Expansion.Trim -> Segment.Trim
+  }
+}
+
+private class Expander(
+  private val table: MacroTable,
+  private val context: MacroContext,
+  private val original: String,
+) {
+  private var writable = MAX_WRITTEN_CHARS
+
+  fun expansion(): MacroExpansion = expanded(listOf(Segment.Text(original, WHOLE_TEXT)), MAX_PASSES)
+
+  private fun expanded(segments: List<Segment>, passesLeft: Int): MacroExpansion {
+    val pass = if (passesLeft == 0) Pass.Unchanged else pass(segments)
+    return when (pass) {
+      Pass.Unchanged -> MacroExpansion.Complete(segments.joined())
+      Pass.Exceeded -> MacroExpansion.Bounded(segments.joined())
+      is Pass.Changed -> expanded(pass.segments, passesLeft - 1)
+    }
+  }
+
+  private fun pass(segments: List<Segment>): Pass {
+    val next = segments.mapAll { segment ->
+      when (segment) {
+        Segment.Trim -> listOf(segment)
+        is Segment.Text -> expandedText(segment)
+      }
+    }?.flatten()
+    return when {
+      next == null -> Pass.Exceeded
+      next.writesTheSameAs(segments) -> Pass.Unchanged
+      else -> Pass.Changed(next)
+    }
+  }
+
+  private fun expandedText(segment: Segment.Text): List<Segment>? =
+    macroPieces(segment.text.replace(legacyTimeOffset, "{{time::$1}}")).withIndex().toList().mapAll { (index, piece) ->
+      when (piece) {
+        is MacroPiece.Text -> Segment.Text(piece.text, segment.site)
+        is MacroPiece.Call -> evaluated(piece, "${segment.site}/$index")?.segment()
+      }
+    }
+
+  private fun evaluated(call: MacroPiece.Call, site: String): Evaluated? {
+    val arguments = call.arguments.withIndex().toList()
+      .mapAll { (index, pieces) -> argument(pieces, "$site.$index") }
+      ?: return null
+    val macro = table[call.name]?.takeIf { arguments.size in it.arity }
+    val expansion = macro?.expand?.invoke(MacroCall(arguments.map { it.value }, context) { pickRandom(site) })
+      ?: Expansion.AsWritten
+    writable -= (expansion as? Expansion.Expanded)?.text?.length ?: 0
+    return Evaluated(call, site, arguments, expansion).takeIf { writable >= 0 }
+  }
+
+  private fun argument(pieces: List<MacroPiece>, site: String): EvaluatedArgument? {
+    val texts = pieces.withIndex().toList().mapAll { (index, piece) ->
+      when (piece) {
+        is MacroPiece.Text -> piece.text
+        is MacroPiece.Call -> evaluated(piece, "$site:$index")?.text
+      }
+    } ?: return null
+    val value = texts.mapIndexed { index, text ->
+      if (pieces[index] is MacroPiece.Text) text.trimmedAtEdges(index == 0, index == texts.lastIndex) else text
+    }
+    return EvaluatedArgument(raw = texts.joinToString(""), value = value.joinToString(""))
+  }
+
+  private fun pickRandom(site: String): Random =
+    Random("${context.pickSeed}-${original.hashCode()}-$site".hashCode())
+}
+
+private inline fun <T, R : Any> List<T>.mapAll(transform: (T) -> R?): List<R>? {
+  val mapped = ArrayList<R>(size)
+  for (item in this) mapped += transform(item) ?: return null
+  return mapped
+}
+
+private fun String.trimmedAtEdges(first: Boolean, last: Boolean): String = when {
+  first && last -> trim()
+  first -> trimStart()
+  last -> trimEnd()
+  else -> this
+}
+
+private fun List<Segment>.writesTheSameAs(other: List<Segment>): Boolean = writtenRuns() == other.writtenRuns()
+
+private fun List<Segment>.writtenRuns(): List<String> {
+  val runs = mutableListOf(StringBuilder())
+  forEach { segment ->
+    when (segment) {
+      is Segment.Text -> runs.last().append(segment.text)
+      Segment.Trim -> runs += StringBuilder()
+    }
+  }
+  return runs.map(StringBuilder::toString)
+}
+
+private fun List<Segment>.joined(): String = buildString {
+  var afterTrim = false
+  this@joined.forEach { segment ->
+    when (segment) {
+      Segment.Trim -> {
+        dropTrailingNewlines()
+        afterTrim = true
+      }
+      is Segment.Text -> {
+        append(if (afterTrim) segment.text.replace(leadingNewlines, "") else segment.text)
+        afterTrim = afterTrim && segment.text.isEmpty()
+      }
+    }
+  }
+}
+
+private fun StringBuilder.dropTrailingNewlines() {
+  while (endsWith("\n")) setLength(length - if (endsWith("\r\n")) 2 else 1)
+}

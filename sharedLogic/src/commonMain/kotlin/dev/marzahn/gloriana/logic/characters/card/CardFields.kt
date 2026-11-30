@@ -2,7 +2,6 @@ package dev.marzahn.gloriana.logic.characters.card
 
 import dev.marzahn.gloriana.logic.characters.CharacterFields
 import dev.marzahn.gloriana.logic.characters.CharacterNote
-import dev.marzahn.gloriana.logic.characters.Pronouns
 
 internal const val SPEC_V2 = "chara_card_v2"
 internal const val SPEC_V3 = "chara_card_v3"
@@ -40,14 +39,6 @@ internal enum class DepthPromptKey(val key: String) {
   Role("role"),
 }
 
-internal enum class PronounKey(val key: String, val of: (Pronouns) -> String?) {
-  Subject("sub", { it.subject }),
-  Objective("obj", { it.objective }),
-  Possessive("poss", { it.possessive }),
-  PossessivePronoun("poss_p", { it.possessivePronoun }),
-  Reflexive("ref", { it.reflexive }),
-}
-
 internal fun characterFields(
   text: (CardTextField) -> String,
   list: (CardListField) -> List<String>,
@@ -68,12 +59,4 @@ internal fun characterFields(
   systemPrompt = text(CardTextField.SystemPrompt),
   postHistoryInstructions = text(CardTextField.PostHistoryInstructions),
   characterNote = note,
-)
-
-internal fun pronouns(form: (PronounKey) -> String?) = Pronouns(
-  subject = form(PronounKey.Subject),
-  objective = form(PronounKey.Objective),
-  possessive = form(PronounKey.Possessive),
-  possessivePronoun = form(PronounKey.PossessivePronoun),
-  reflexive = form(PronounKey.Reflexive),
 )
