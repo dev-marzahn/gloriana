@@ -66,6 +66,7 @@ private const val DRAG_STEPS = 20
 private val Phone = 400.dp
 private val Tall = 800.dp
 private val PanelWidth = 352.dp
+private val PaneWithFractionalSheet = 391.dp
 
 @OptIn(ExperimentalTestApi::class)
 class SidePanelTest {
@@ -348,10 +349,10 @@ class SidePanelTest {
     assertEquals(listOf(true), panel.changes)
   }
 
-  private fun ComposeUiTest.showWithButtons(panel: Panel) {
+  private fun ComposeUiTest.showWithButtons(panel: Panel, paneWidth: Dp = Phone) {
     setContent {
-      Box(Modifier.size(Phone, Tall)) {
-        GlorianaTheme(WidthClass.of(Phone)) {
+      Box(Modifier.size(paneWidth, Tall)) {
+        GlorianaTheme(WidthClass.of(paneWidth)) {
           ModalSidePanel(
             panel.modal(),
             panel = { listOf(FIRST_ROW, SECOND_ROW).forEach { FocusableRow(it) } },
@@ -401,6 +402,23 @@ class SidePanelTest {
       }
       assertTrue(BEHIND !in reached, "Tab reached the screen behind: $reached")
       assertTrue(SECOND_ROW in reached, "Tab moves between the sheet's rows: $reached")
+    }
+
+  @Test
+  fun `a sheet whose width rounds down to whole pixels leaves the semantics tree and focus once closed`() =
+    runComposeUiTest {
+      val panel = Panel(open = false)
+      showWithButtons(panel, PaneWithFractionalSheet)
+      panel.open = true
+      waitForIdle()
+      assertEquals(FIRST_ROW, focusedLabel())
+
+      panel.open = false
+      waitForIdle()
+
+      onAllNodes(hasText(FIRST_ROW) or hasText(SECOND_ROW)).assertCountEquals(0)
+      pressTab()
+      assertEquals(BEHIND, focusedLabel())
     }
 }
 

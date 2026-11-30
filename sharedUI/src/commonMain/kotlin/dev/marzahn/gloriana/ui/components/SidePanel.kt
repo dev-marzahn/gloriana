@@ -27,15 +27,17 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.unit.Dp
@@ -91,12 +93,12 @@ private fun ModalPanelSheet(drawer: DrawerState, width: Dp, content: @Composable
   val colors = GlorianaTheme.colors
   val radius = GlorianaTheme.shapes.panelRadius
   val shape = RoundedCornerShape(topEnd = radius, bottomEnd = radius)
-  val widthPx = with(LocalDensity.current) { width.toPx() }
-  val sheetVisible by remember(drawer, widthPx) { derivedStateOf { drawer.showsPartOfSheet(widthPx) } }
+  var laidOutWidthPx by remember { mutableStateOf<Int?>(null) }
+  val sheetVisible by remember(drawer) { derivedStateOf { drawer.showsPartOfSheet(laidOutWidthPx) } }
   val shadow = if (sheetVisible) Modifier.lookShadow(GlorianaTheme.shadows.elevated, shape) else Modifier
   ModalDrawerSheet(
     drawerState = drawer,
-    modifier = Modifier.width(width).then(shadow),
+    modifier = Modifier.onSizeChanged { laidOutWidthPx = it.width }.width(width).then(shadow),
     drawerShape = shape,
     drawerContainerColor = colors.raised,
     drawerContentColor = LocalContentColor.current,
@@ -107,10 +109,10 @@ private fun ModalPanelSheet(drawer: DrawerState, width: Dp, content: @Composable
   }
 }
 
-private fun DrawerState.showsPartOfSheet(sheetWidthPx: Float): Boolean {
+private fun DrawerState.showsPartOfSheet(laidOutWidthPx: Int?): Boolean {
   val offset = currentOffset
-  val measured = !offset.isNaN()
-  return measured && offset > -sheetWidthPx
+  if (offset.isNaN() || laidOutWidthPx == null) return false
+  return offset > -laidOutWidthPx
 }
 
 @Composable
