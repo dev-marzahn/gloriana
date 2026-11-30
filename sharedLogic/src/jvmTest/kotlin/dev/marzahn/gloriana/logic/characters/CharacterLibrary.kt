@@ -4,6 +4,7 @@ import dev.marzahn.gloriana.logic.app.ApplicationScope
 import dev.marzahn.gloriana.logic.assets.AssetStore
 import dev.marzahn.gloriana.logic.assets.AssetWriteLock
 import dev.marzahn.gloriana.logic.assets.LibraryDirectory
+import dev.marzahn.gloriana.logic.characters.files.JvmAvatarFiles
 import dev.marzahn.gloriana.logic.characters.files.JvmCardReader
 import dev.marzahn.gloriana.logic.characters.files.JvmCardWriter
 import dev.marzahn.gloriana.logic.characters.storage.CharacterWrites
@@ -43,14 +44,16 @@ class CharacterLibrary(
     ChatRemovals(database, database.chatDao(), database.chatRemovalDao(), updatedAt, faults),
     updatedAt,
   )
+  private val writes = CharacterWrites(database, UuidV7IdFactory, updatedAt, tombstones, chats, faults)
   val repository = CharacterRepository(
     dao = database.characterDao(),
-    writes = CharacterWrites(database, UuidV7IdFactory, updatedAt, tombstones, chats, faults),
+    writes = writes,
     reader = JvmCardReader(assets),
     writer = JvmCardWriter(assets, transcoder),
     hold = hold,
     assetLock = lock,
   )
+  val saves = CharacterSaves(writes, JvmAvatarFiles(assets), lock)
   val deletes = CharacterDeletes(repository, chats, LiveReplies(), ApplicationScope { throw AssertionError(it) })
 
   suspend fun importOne(

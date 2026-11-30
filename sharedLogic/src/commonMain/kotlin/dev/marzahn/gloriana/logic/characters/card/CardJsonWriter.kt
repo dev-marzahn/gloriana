@@ -29,40 +29,53 @@ internal data class CardToWrite(
   val assets: List<CardAssetEntry>,
 )
 
+internal data class CardToKeep(
+  val fields: CharacterFields,
+  val pronouns: Pronouns,
+  val verbatim: JsonObject,
+  val savedKeys: Map<String, JsonElement>,
+)
+
 internal object CardJsonWriter {
   fun write(card: CardToWrite, spec: CardSpec): JsonObject {
     val shape = CardShape.of(card.verbatim)
     val keptData = (shape as? CardShape.WithData)?.fields.orNone()
-    val data = keptData + columns(card, shape, keptData)
-    val ccv1Copies = CardTextField.entries.filter { it.inCcv1 }.associate { it.key to text(it.of(card.fields)) }
-    return JsonObject(
-      card.verbatim + ccv1Copies + mapOf(
+    val data = keptData + modelled(card.fields, card.pronouns, keptData) + mapOf(
+      TAGS_KEY to (shape.fields[TAGS_KEY] as? JsonArray ?: JsonArray(emptyList())),
+      ASSETS_KEY to JsonArray(card.assets.map(CardAssetEntry::toJson)),
+    )
+    return card(card.verbatim, card.fields, spec, data)
+  }
+
+  fun keptAfterSave(card: CardToKeep): JsonObject {
+    val shape = CardShape.of(card.verbatim)
+    val data = shape.dataToKeep + modelled(card.fields, card.pronouns, shape.dataToKeep) + card.savedKeys
+    return card(shape.rootToKeep, card.fields, CardSpec.V3, data)
+  }
+
+  private fun card(verbatim: JsonObject, fields: CharacterFields, spec: CardSpec, data: Map<String, JsonElement>) =
+    JsonObject(
+      verbatim + CardTextField.entries.filter { it.inCcv1 }.associate { it.key to text(it.of(fields)) } + mapOf(
         SPEC_KEY to JsonPrimitive(spec.spec),
         SPEC_VERSION_KEY to JsonPrimitive(spec.version),
         DATA_KEY to JsonObject(data),
       ),
     )
-  }
 
-  private fun columns(card: CardToWrite, shape: CardShape, keptData: JsonObject): Map<String, JsonElement> =
-    CardTextField.entries.associate { it.key to text(it.of(card.fields)) } +
-      CardListField.entries.associate { field -> field.key to JsonArray(field.of(card.fields).map(::text)) } +
-      mapOf(
-        TAGS_KEY to (shape.fields[TAGS_KEY] as? JsonArray ?: JsonArray(emptyList())),
-        EXTENSIONS_KEY to extensions(keptData.objectAt(EXTENSIONS_KEY).orNone(), card),
-        ASSETS_KEY to JsonArray(card.assets.map(CardAssetEntry::toJson)),
-      )
+  private fun modelled(fields: CharacterFields, pronouns: Pronouns, keptData: JsonObject): Map<String, JsonElement> =
+    CardTextField.entries.associate { it.key to text(it.of(fields)) } +
+      CardListField.entries.associate { field -> field.key to JsonArray(field.of(fields).map(::text)) } +
+      (EXTENSIONS_KEY to extensions(keptData.objectAt(EXTENSIONS_KEY).orNone(), fields.characterNote, pronouns))
 
-  private fun extensions(kept: JsonObject, card: CardToWrite): JsonObject {
+  private fun extensions(kept: JsonObject, note: CharacterNote?, pronouns: Pronouns): JsonObject {
     val extensions = kept.toMutableMap()
-    val note = card.fields.characterNote
     if (note == null) {
       extensions.remove(DEPTH_PROMPT_KEY)
     } else {
       extensions[DEPTH_PROMPT_KEY] = depthPrompt(kept.objectAt(DEPTH_PROMPT_KEY).orNone(), note)
     }
     val gloriana = kept.objectAt(GLORIANA_KEY).orEmpty().toMutableMap()
-    if (card.pronouns.isEmpty) gloriana.remove(PRONOUNS_KEY) else gloriana[PRONOUNS_KEY] = pronounsJson(card.pronouns)
+    if (pronouns.isEmpty) gloriana.remove(PRONOUNS_KEY) else gloriana[PRONOUNS_KEY] = pronounsJson(pronouns)
     if (gloriana.isEmpty()) extensions.remove(GLORIANA_KEY) else extensions[GLORIANA_KEY] = JsonObject(gloriana)
     return JsonObject(extensions)
   }

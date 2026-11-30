@@ -8,6 +8,7 @@ import dev.marzahn.gloriana.logic.assets.purgeRuleAtStart
 import dev.marzahn.gloriana.logic.debug.DebugSignal
 import dev.marzahn.gloriana.logic.debug.DebugSwitch
 import dev.marzahn.gloriana.logic.debug.DebugSwitches
+import dev.marzahn.gloriana.logic.files.CorpusFile
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitCancellation
@@ -18,11 +19,14 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Files
 import java.nio.file.Path
+import java.nio.file.attribute.FileTime
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertIs
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.days
 
 class AssetPurgeTest {
   @TempDir
@@ -85,6 +89,20 @@ class AssetPurgeTest {
 
     assertEquals(0, purge.run(PurgeRule.Scheduled))
     assertTrue(checkNotNull(tamsin.avatar).hex in library.storedFiles())
+  }
+
+  @Test
+  fun anOldUnusedFilePickedAgainAsAnAvatarIsKeptByTheScheduledPurge() = runTest {
+    val avatar = CorpusFile("avatar.png", CardFixtures.image(90))
+    val picked = assertIs<AvatarPick.Picked>(library.saves.pickAvatar(avatar)).avatar
+    val twoDaysAgo = System.currentTimeMillis() - 2.days.inWholeMilliseconds
+    Files.setLastModifiedTime(Path.of(library.assets.pathOf(picked)), FileTime.fromMillis(twoDaysAgo))
+
+    library.saves.pickAvatar(avatar)
+    library.clock.epochMillis = System.currentTimeMillis()
+
+    assertEquals(0, purge.run(PurgeRule.Scheduled))
+    assertTrue(picked.hex in library.storedFiles())
   }
 
   @Test

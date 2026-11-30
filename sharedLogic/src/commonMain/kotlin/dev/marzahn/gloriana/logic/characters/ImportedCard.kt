@@ -3,6 +3,7 @@ package dev.marzahn.gloriana.logic.characters
 import dev.marzahn.gloriana.logic.assets.AssetHash
 import dev.marzahn.gloriana.logic.characters.card.ParsedCard
 import dev.marzahn.gloriana.logic.characters.storage.CharacterContent
+import dev.marzahn.gloriana.logic.characters.storage.CharacterRowContent
 import dev.marzahn.gloriana.logic.files.ExportDestination
 import dev.marzahn.gloriana.logic.files.PickedFile
 import dev.marzahn.gloriana.logic.storage.StoredJson
@@ -13,7 +14,7 @@ internal interface CardReader {
 }
 
 internal interface CardWriter {
-  fun write(card: CardForExport, format: CardFormat, destination: ExportDestination): ExportResult
+  fun write(card: StoredCard, format: CardFormat, destination: ExportDestination): ExportResult
 }
 
 internal sealed interface CardFileRead {
@@ -22,7 +23,7 @@ internal sealed interface CardFileRead {
   data class Failed(val reason: ImportFailure) : CardFileRead
 }
 
-internal data class CardForExport(val character: Character, val verbatim: JsonObject)
+internal data class StoredCard(val character: Character, val verbatim: JsonObject)
 
 internal interface StagedFiles {
   fun commit()
@@ -40,12 +41,14 @@ internal sealed class ImportedCard : AutoCloseable {
   abstract fun replacing(previous: Character): CharacterContent
 
   protected fun content(avatar: AssetHash?, assets: List<CharacterAsset>, pronouns: Pronouns) = CharacterContent(
-    fields = parsed.fields,
-    avatar = avatar,
-    assets = assets,
-    pronouns = pronouns,
-    kept = parsed.kept,
-    cardJson = StoredJson.encodeToString(parsed.verbatim),
+    CharacterRowContent(
+      fields = parsed.fields,
+      avatar = avatar,
+      pronouns = pronouns,
+      kept = parsed.kept,
+      cardJson = StoredJson.encodeToString(parsed.verbatim),
+    ),
+    assets,
   )
 
   class WithFiles(

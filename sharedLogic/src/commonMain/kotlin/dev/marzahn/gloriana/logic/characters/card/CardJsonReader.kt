@@ -115,14 +115,16 @@ internal object CardJsonReader {
     )
   }
 
+  fun keptFields(card: JsonObject): KeptCardFields = keptFields(CardShape.of(card))
+
   private fun keptFields(shape: CardShape): KeptCardFields {
     val fields = shape.fields
     return KeptCardFields(
       tags = fields.strings(TAGS_KEY),
-      source = fields.strings("source"),
-      creationDate = fields.quotedOrBareLong("creation_date"),
-      modificationDate = fields.quotedOrBareLong("modification_date"),
-      creatorNotesInOtherLanguages = fields.objectAt("creator_notes_multilingual").orEmpty()
+      source = fields.strings(SOURCE_KEY),
+      creationDate = fields.quotedOrBareLong(CREATION_DATE_KEY),
+      modificationDate = fields.quotedOrBareLong(MODIFICATION_DATE_KEY),
+      creatorNotesInOtherLanguages = fields.objectAt(CREATOR_NOTES_IN_OTHER_LANGUAGES_KEY).orEmpty()
         .mapNotNull { (language, notes) -> notes.asString()?.let { language to it } }
         .toMap(),
       hasEmbeddedLorebook = fields[EMBEDDED_LOREBOOK_KEY] is JsonObject,

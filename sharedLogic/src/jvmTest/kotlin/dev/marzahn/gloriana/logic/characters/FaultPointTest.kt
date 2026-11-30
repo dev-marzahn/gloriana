@@ -8,6 +8,7 @@ import org.junit.jupiter.api.TestFactory
 import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Files
 import java.nio.file.Path
+import kotlin.test.Test
 import kotlin.test.assertEquals
 
 class FaultPointTest {
@@ -32,6 +33,13 @@ class FaultPointTest {
               importFailed to library.importOne(ImporterCorpus.charxUpdated, AlreadyInLibraryChoice.Update)
             CharacterWritePoint.PronounsRowWritten ->
               PronounSaveResult.Failed to library.repository.savePronouns(tamsin.id, Pronouns(subject = "she"))
+            CharacterWritePoint.EditRowWritten, CharacterWritePoint.EditGreetingsRemoved -> {
+              val loaded = CharacterDraft.of(tamsin)
+              val edited = loaded.copy(
+                fields = tamsin.fields.copy(description = "Retired.", alternateGreetings = listOf("Evening.")),
+              )
+              CharacterSaveResult.Failed to library.saves.save(tamsin.id, loaded, edited)
+            }
             CharacterWritePoint.DeleteChildrenRemoved, CharacterWritePoint.DeleteRowRemoved ->
               DeleteResult.Failed to library.deletes.delete(tamsin.id, ChatsOfDeletedCharacter.Keep)
           }
@@ -40,6 +48,20 @@ class FaultPointTest {
           assertEquals(before, library.list() to library.database.tombstoneDao().all())
           assertEquals(tamsin, library.character(tamsin.id))
         }
+      }
+    }
+  }
+
+  @Test
+  fun aNewCharacterThatFailsAfterItsRowIsWrittenLeavesTheLibraryAsItWas() {
+    val faults = Faults { reached -> if (reached == CharacterWritePoint.InsertRowWritten) throw FaultInjected(reached) }
+    CharacterLibrary(directory, faults = faults).use { library ->
+      runTest {
+        val nell = CharacterDraft.New.let { it.copy(fields = it.fields.copy(name = "Nell")) }
+
+        assertEquals(CharacterSaveResult.Failed, library.saves.create(nell))
+        assertEquals(emptyList(), library.list())
+        assertEquals(emptyList(), library.database.tombstoneDao().all())
       }
     }
   }

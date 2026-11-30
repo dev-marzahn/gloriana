@@ -2,11 +2,11 @@ package dev.marzahn.gloriana.logic.characters.storage
 
 import dev.marzahn.gloriana.logic.assets.AssetHash
 import dev.marzahn.gloriana.logic.characters.AssetSource
-import dev.marzahn.gloriana.logic.characters.CardForExport
 import dev.marzahn.gloriana.logic.characters.Character
 import dev.marzahn.gloriana.logic.characters.CharacterAsset
 import dev.marzahn.gloriana.logic.characters.CharacterFields
 import dev.marzahn.gloriana.logic.characters.KeptCardFields
+import dev.marzahn.gloriana.logic.characters.StoredCard
 import dev.marzahn.gloriana.logic.characters.StoredCharacter
 import dev.marzahn.gloriana.logic.characters.StoredKeptFields
 import dev.marzahn.gloriana.logic.json.decodedOrNull
@@ -16,10 +16,10 @@ import kotlinx.serialization.json.JsonObject
 internal fun CharacterRows.stored(): StoredCharacter =
   readCharacter()?.let(StoredCharacter::Readable) ?: StoredCharacter.Unreadable(character.name)
 
-internal fun CharacterRows.cardForExport(): CardForExport? {
+internal fun CharacterRows.storedCard(): StoredCard? {
   val read = readCharacter()
   val verbatim = StoredJson.decodedOrNull<JsonObject>(character.cardJson)
-  return if (read == null || verbatim == null) null else CardForExport(read, verbatim)
+  return if (read == null || verbatim == null) null else StoredCard(read, verbatim)
 }
 
 private fun CharacterRows.readCharacter(): Character? {

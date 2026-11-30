@@ -7,11 +7,11 @@ import dev.marzahn.gloriana.logic.assets.StoreIoException
 import dev.marzahn.gloriana.logic.characters.AssetSource
 import dev.marzahn.gloriana.logic.characters.AvatarChange
 import dev.marzahn.gloriana.logic.characters.AvatarTranscoder
-import dev.marzahn.gloriana.logic.characters.CardForExport
 import dev.marzahn.gloriana.logic.characters.CardFormat
 import dev.marzahn.gloriana.logic.characters.CardWriter
 import dev.marzahn.gloriana.logic.characters.CharacterAsset
 import dev.marzahn.gloriana.logic.characters.ExportResult
+import dev.marzahn.gloriana.logic.characters.StoredCard
 import dev.marzahn.gloriana.logic.characters.card.CardAssetEntry
 import dev.marzahn.gloriana.logic.characters.card.CardJsonWriter
 import dev.marzahn.gloriana.logic.characters.card.CardSpec
@@ -26,7 +26,7 @@ import kotlinx.serialization.json.Json
 internal class JvmCardWriter(private val store: AssetStore, transcoder: AvatarTranscoder) : CardWriter {
   private val avatars = PngAvatars(store, transcoder)
 
-  override fun write(card: CardForExport, format: CardFormat, destination: ExportDestination): ExportResult = try {
+  override fun write(card: StoredCard, format: CardFormat, destination: ExportDestination): ExportResult = try {
     writeChecked(card, format, destination)
   } catch (_: StoreIoException) {
     UNREADABLE
@@ -36,7 +36,7 @@ internal class JvmCardWriter(private val store: AssetStore, transcoder: AvatarTr
     UNREADABLE
   }
 
-  private fun writeChecked(card: CardForExport, format: CardFormat, destination: ExportDestination): ExportResult {
+  private fun writeChecked(card: StoredCard, format: CardFormat, destination: ExportDestination): ExportResult {
     val stored = card.character.assets.mapNotNull { (it.source as? AssetSource.Stored)?.hash }
     val needed = if (format == CardFormat.Png) listOfNotNull(card.character.avatar) + stored else emptyList()
     if (needed.any { !store.exists(it) }) return UNREADABLE
@@ -46,14 +46,14 @@ internal class JvmCardWriter(private val store: AssetStore, transcoder: AvatarTr
     }
   }
 
-  private fun writeJson(card: CardForExport, destination: ExportDestination): ExportResult {
+  private fun writeJson(card: StoredCard, destination: ExportDestination): ExportResult {
     val assets = card.character.assets.filterNot { it.source is AssetSource.Stored }
       .map { it.entry(uri = it.uriOrNull()) }
     val json = cardJson(card, CardSpec.V3, assets).toByteArray(Charsets.UTF_8)
     return destination.write { sink -> sink.write(json, 0, json.size) }.toResult(avatarChange = null)
   }
 
-  private fun writePng(card: CardForExport, embedded: Set<AssetHash>, destination: ExportDestination): ExportResult {
+  private fun writePng(card: StoredCard, embedded: Set<AssetHash>, destination: ExportDestination): ExportResult {
     val avatar = avatars.of(card.character)
     val assets = listOf(PNG_AVATAR_ENTRY) + card.character.assets.mapNotNull(::pngEntry)
     val cards = cardJson(card, CardSpec.V2, assets) to cardJson(card, CardSpec.V3, assets)
@@ -73,7 +73,7 @@ internal class JvmCardWriter(private val store: AssetStore, transcoder: AvatarTr
     AssetSource.Unnamed -> asset.entry(uri = null)
   }
 
-  private fun cardJson(card: CardForExport, spec: CardSpec, assets: List<CardAssetEntry>): String {
+  private fun cardJson(card: StoredCard, spec: CardSpec, assets: List<CardAssetEntry>): String {
     val toWrite = CardToWrite(card.character.fields, card.character.pronouns, card.verbatim, assets)
     return Json.encodeToString(CardJsonWriter.write(toWrite, spec))
   }

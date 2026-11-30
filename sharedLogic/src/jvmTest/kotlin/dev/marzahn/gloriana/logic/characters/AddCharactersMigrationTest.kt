@@ -50,7 +50,7 @@ class AddCharactersMigrationTest {
 
     val character = assertIs<StoredCharacter.Readable>(stored).character
     assertEquals(listOf(RowKey.Row(Uuid.parse("0192f6a0-d4c3-7a1b-8c2d-3e4f5a6b7c8d"))), tombstones)
-    assertEquals(content.fields, character.fields)
+    assertEquals(content.row.fields, character.fields)
     assertEquals(content.assets, character.assets)
   }
 
