@@ -37,6 +37,8 @@ sealed interface ChatSettingChange {
 
 enum class ChatChangeResult { Changed, ChatGone, PickedGone, Failed }
 
+enum class ChatRenameResult { Renamed, ChatGone, StorageFull, Failed }
+
 enum class MessageRole { User, Character }
 
 enum class SwipeState { Complete, Unfinished, Failed }

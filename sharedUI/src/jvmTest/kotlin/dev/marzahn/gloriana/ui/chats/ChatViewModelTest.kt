@@ -7,6 +7,7 @@ import dev.marzahn.gloriana.logic.chat.ChatDeleteResult
 import dev.marzahn.gloriana.logic.chat.ChatMessage
 import dev.marzahn.gloriana.logic.chat.ChatRepository
 import dev.marzahn.gloriana.logic.chat.ChatSettingChange
+import dev.marzahn.gloriana.logic.chat.ChatWritePoint
 import dev.marzahn.gloriana.logic.chat.MessageRole
 import dev.marzahn.gloriana.logic.generation.LiveReply
 import dev.marzahn.gloriana.logic.generation.ReplyStartResult
@@ -306,6 +307,75 @@ class ChatViewModelTest {
 
       assertEquals(false, saved.contains(savedDraftKey(id)))
       assertEquals("", drafts.current(id))
+      coroutineContext.cancelChildren()
+    }
+  }
+
+  @Test
+  fun aRenameWritesTheTrimmedOneLineTitleAndClosesThePrompt() = LiveLibrary.use { library ->
+    runBlocking {
+      val id = library.startedChat()
+      val chat = shownChat(library, id)
+
+      chat.act(ChatIntent.AskToRename)
+      assertEquals(ChatAsk.Rename(), chat.ui.value.ask)
+      chat.act(ChatIntent.Rename("  A walk\nwith Ada "))
+
+      val renamed = chat.awaitUi { it.state.page?.chat?.title == "A walk with Ada" }
+      assertNull(renamed.ask)
+      coroutineContext.cancelChildren()
+    }
+  }
+
+  @Test
+  fun aTitleUnchangedAfterTrimmingClosesThePromptWithNoWrite() = LiveLibrary.use { library ->
+    runBlocking {
+      val id = library.startedChat()
+      val chat = shownChat(library, id)
+      library.failingWrite = ChatWritePoint.TitleWritten
+
+      chat.act(ChatIntent.AskToRename)
+      chat.act(ChatIntent.Rename(" Ada "))
+
+      assertNull(chat.ui.value.ask)
+      assertEquals("Ada", chat.ui.value.state.page?.chat?.title)
+      coroutineContext.cancelChildren()
+    }
+  }
+
+  @Test
+  fun aRefusedTitleWritesNothingAndLeavesThePromptOpen() = LiveLibrary.use { library ->
+    runBlocking {
+      val id = library.startedChat()
+      val chat = shownChat(library, id)
+      library.failingWrite = ChatWritePoint.TitleWritten
+
+      chat.act(ChatIntent.AskToRename)
+      chat.act(ChatIntent.Rename(" \n "))
+      chat.act(ChatIntent.Rename("a".repeat(101)))
+
+      assertEquals(ChatAsk.Rename(), chat.ui.value.ask)
+      coroutineContext.cancelChildren()
+    }
+  }
+
+  @Test
+  fun aRenameThatFailsKeepsThePromptOpenWithItsNoteAndTheOldTitle() = LiveLibrary.use { library ->
+    runBlocking {
+      val id = library.startedChat()
+      val chat = shownChat(library, id)
+      chat.act(ChatIntent.AskToRename)
+
+      library.storageFullAt = ChatWritePoint.TitleWritten
+      chat.act(ChatIntent.Rename("A walk with Ada"))
+      chat.awaitUi { it.ask == ChatAsk.Rename(failure = RenameFailure.StorageFull) }
+
+      library.storageFullAt = null
+      library.failingWrite = ChatWritePoint.TitleWritten
+      chat.act(ChatIntent.Rename("A walk with Ada"))
+      chat.awaitUi { it.ask == ChatAsk.Rename(failure = RenameFailure.Failed) }
+
+      assertEquals("Ada", library.koin.get<ChatRepository>().chat(id).first()?.title)
       coroutineContext.cancelChildren()
     }
   }

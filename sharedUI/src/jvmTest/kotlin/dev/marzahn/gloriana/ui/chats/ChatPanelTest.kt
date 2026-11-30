@@ -94,8 +94,8 @@ class ChatPanelTest {
       messages = MessageActions({}, {}),
       composer = ComposerActions({}, {}),
       notes = NoteActions({}, {}, {}, {}),
-      panel = { PanelActions({ panel.dismissed++ }, {}, { _, _ -> }, {}, {}, {}) },
-      asks = AskActions({}, {}, {}, {}, {}),
+      panel = { PanelActions({ panel.dismissed++ }, {}, { _, _ -> }, {}, {}, {}, {}) },
+      asks = AskActions({}, {}, {}, {}, {}, {}),
       onRetryLoading = {},
     )
     setContent {

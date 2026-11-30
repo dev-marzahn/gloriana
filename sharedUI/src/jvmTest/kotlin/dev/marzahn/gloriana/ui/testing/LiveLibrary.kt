@@ -363,6 +363,9 @@ class LiveLibrary private constructor(
   fun clearConnectionOf(chatId: Uuid) =
     onDatabase("UPDATE chats SET connectionId = NULL WHERE id = X'${chatId.toHexString()}'")
 
+  fun renameCharacter(characterId: Uuid, name: String) =
+    onDatabase("UPDATE characters SET name = '$name' WHERE id = X'${characterId.toHexString()}'")
+
   fun makeUnreadable(table: String) = onDatabase("ALTER TABLE $table RENAME TO ${table}_away")
 
   fun makeReadableAgain(table: String) = onDatabase("ALTER TABLE ${table}_away RENAME TO $table")

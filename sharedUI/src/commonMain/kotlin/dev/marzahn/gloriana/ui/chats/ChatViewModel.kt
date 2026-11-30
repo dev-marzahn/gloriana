@@ -48,7 +48,11 @@ sealed interface ChatAsk {
   data class ConfirmDelete(val busy: Boolean) : ChatAsk
 
   data class Unlock(val prompt: UnlockPrompt) : ChatAsk
+
+  data class Rename(val saving: Boolean = false, val failure: RenameFailure? = null) : ChatAsk
 }
+
+enum class RenameFailure { StorageFull, Failed }
 
 data class ChatUi(
   val state: ChatPageState,
@@ -76,6 +80,12 @@ sealed interface ChatIntent {
   data object ConfirmDelete : OnPage
 
   data object RetryDelete : OnPage
+
+  sealed interface Renaming : OnPage
+
+  data object AskToRename : Renaming
+
+  data class Rename(val typed: String) : Renaming
 
   data object DismissAsk : ChatIntent
 
@@ -111,6 +121,7 @@ class ChatViewModel(
   private val deletedHere = MutableStateFlow<Uuid?>(null)
   private val prompts = ChatPrompts(messages)
   private val closedChat = MutableStateFlow<Uuid?>(null)
+  private val renamer = ChatRenamer(chats, prompts, viewModelScope)
   private val sender = ChatSender(chats, replies, connections, drafts, prompts, viewModelScope) { slot ->
     UnlockFlow(vault, keys::holding, viewModelScope, slot)
   }
@@ -160,6 +171,7 @@ class ChatViewModel(
     val page = ui.value.state.page ?: return
     when {
       intent == ChatIntent.Send -> sender.send(page)
+      intent is ChatIntent.Renaming -> renamer.on(page, intent)
       page.writing -> Unit
       intent is ChatIntent.Export -> export(page.chat.id, intent.target)
       intent == ChatIntent.AskToDelete -> prompts.ask.value = ChatAsk.ConfirmDelete(busy = false)
@@ -206,7 +218,7 @@ class ChatViewModel(
     when (result) {
       ChatDeleteResult.Deleted, ChatDeleteResult.Gone -> {
         deletedHere.value = page.chat.id
-        messages.show(AppMessage(getString(Res.string.delete_chat_done, page.title)))
+        messages.show(AppMessage(getString(Res.string.delete_chat_done, page.name)))
       }
       ChatDeleteResult.Failed -> prompts.note.value = ChatNote.NotDeleted
     }
@@ -215,6 +227,7 @@ class ChatViewModel(
   private fun dismissAsk() {
     when (val open = prompts.ask.value) {
       is ChatAsk.ConfirmDelete -> if (!open.busy) prompts.ask.value = null
+      is ChatAsk.Rename -> if (!open.saving) prompts.ask.value = null
       is ChatAsk.Unlock -> sender.passphrase(PassphraseIntent.Cancel)
       ChatAsk.NoConnectionYet, ChatAsk.PickConnectionToSend -> {
         sender.forgetPending()

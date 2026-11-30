@@ -88,7 +88,7 @@ class ChatsViewModel(
     val picture = character
       ?.let { ChatRowPicture.Of(it.id, it.name, it.avatar?.let(assets::pathOf)) }
       ?: ChatRowPicture.CharacterDeleted
-    return ChatRow(id, character?.name ?: title, picture, line(live), activeAt)
+    return ChatRow(id, title, picture, line(live), activeAt)
   }
 
   private fun ChatSummary.line(live: LiveReply?): ChatRowLine {

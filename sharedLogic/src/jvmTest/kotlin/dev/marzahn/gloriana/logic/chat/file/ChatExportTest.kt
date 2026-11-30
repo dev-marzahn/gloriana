@@ -5,8 +5,8 @@ import dev.marzahn.gloriana.logic.characters.ChatsOfDeletedCharacter
 import dev.marzahn.gloriana.logic.characters.DeleteResult
 import dev.marzahn.gloriana.logic.chat.ChatLibrary
 import dev.marzahn.gloriana.logic.chat.ChatReadPoint
+import dev.marzahn.gloriana.logic.chat.ChatRenameResult
 import dev.marzahn.gloriana.logic.chat.SwipeState
-import dev.marzahn.gloriana.logic.chat.storage.CHATS_TABLE
 import dev.marzahn.gloriana.logic.chat.storage.SWIPES_TABLE
 import dev.marzahn.gloriana.logic.files.ByteSink
 import dev.marzahn.gloriana.logic.files.ExportDestination
@@ -45,7 +45,7 @@ class ChatExportTest {
         user("Hello.")
         character(TestSwipe("Hi."))
       }
-      library.database.runSql("UPDATE $CHATS_TABLE SET title = 'A walk with Ada'")
+      assertEquals(ChatRenameResult.Renamed, library.renamed(chat.id, "A walk with Ada"))
       assertEquals(DeleteResult.Deleted, library.characters.deletes.delete(ada.id, ChatsOfDeletedCharacter.Keep))
 
       val lines = jsonLines(exported(library, chat.id))
