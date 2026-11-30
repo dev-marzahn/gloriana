@@ -11,6 +11,7 @@ import androidx.compose.ui.test.assertIsNotFocused
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.runner.lifecycle.ActivityLifecycleCallback
 import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry
 import androidx.test.runner.lifecycle.Stage
@@ -25,7 +26,7 @@ class WindowFocusTest {
   private val compose = createAndroidComposeRule<MainActivity>()
 
   @get:Rule
-  val rules: RuleChain = RuleChain.outerRule(TextFieldOnEveryStart()).around(compose)
+  val rules: RuleChain = RuleChain.outerRule(InTouchMode()).around(TextFieldOnEveryStart()).around(compose)
 
   @Test
   fun aRecreatedWindowLeavesItsTextFieldUnfocusedUntilTapped() {
@@ -35,6 +36,10 @@ class WindowFocusTest {
     compose.onNodeWithTag(FIELD).performClick()
     compose.onNodeWithTag(FIELD).assertIsFocused()
   }
+}
+
+private class InTouchMode : ExternalResource() {
+  override fun before() = InstrumentationRegistry.getInstrumentation().setInTouchMode(true)
 }
 
 private class TextFieldOnEveryStart : ExternalResource() {
