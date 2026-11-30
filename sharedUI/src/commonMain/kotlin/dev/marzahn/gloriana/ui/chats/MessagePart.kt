@@ -14,16 +14,21 @@ sealed interface MessagePart {
   data class Image(val url: String, val alt: String) : MessagePart
 }
 
-class SplitMessage internal constructor(val parts: List<MessagePart>, private val imagesAsObjects: String) {
-  fun highlightedWords(words: IntRange, highlights: Highlights): AnnotatedString =
-    highlighted(imagesAsObjects, highlights, words)
+class SplitMessage internal constructor(val parts: List<MessagePart>, imagesAsObjects: String) {
+  private val marked = MarkedText(imagesAsObjects)
 
-  fun spokenText(highlights: Highlights, imageWithoutAlt: String): String = parts.joinToString(" ") { part ->
+  fun highlightedWords(words: IntRange, highlights: Highlights): AnnotatedString =
+    marked.highlighted(highlights, words)
+
+  fun <T> read(words: (String) -> T, image: (MessagePart.Image) -> T): List<T> = parts.map { part ->
     when (part) {
-      is MessagePart.Words -> highlightedWords(part.range, highlights).text
-      is MessagePart.Image -> part.alt.ifBlank { imageWithoutAlt }
+      is MessagePart.Words -> words(marked.unstyled(part.range))
+      is MessagePart.Image -> image(part)
     }
   }
+
+  fun spokenText(imageWithoutAlt: String): String =
+    read(words = { it }, image = { it.alt.ifBlank { imageWithoutAlt } }).joinToString(" ")
 }
 
 fun splitMessage(text: String): SplitMessage {

@@ -177,10 +177,9 @@ private fun MessageText(message: ShownMessage, color: Color, speakerName: String
   val writing = message.look == MessageLook.Writing
   if (message.text.isEmpty() && !writing) return
   val speaker = if (message.byUser) stringResource(Res.string.message_speaker_you) else speakerName
-  val highlights = GlorianaTheme.chat.highlights
   val imageWithoutAlt = stringResource(Res.string.message_image)
   val split = remember(message.text) { splitMessage(message.text) }
-  val words = remember(split, highlights, imageWithoutAlt) { split.spokenText(highlights, imageWithoutAlt) }
+  val words = remember(split, imageWithoutAlt) { split.spokenText(imageWithoutAlt) }
   val spoken = stringResource(Res.string.message_spoken, speaker, words)
   MessageBody(
     split,

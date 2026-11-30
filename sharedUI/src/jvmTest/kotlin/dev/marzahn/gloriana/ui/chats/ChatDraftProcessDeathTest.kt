@@ -8,6 +8,7 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.dp
@@ -22,6 +23,7 @@ import org.koin.compose.koinInject
 import org.koin.compose.navigation3.koinEntryProvider
 import org.koin.core.annotation.KoinExperimentalAPI
 import kotlin.test.Test
+import kotlin.test.assertEquals
 
 private const val WAIT_MILLIS = 10_000L
 
@@ -70,6 +72,43 @@ class ChatDraftProcessDeathTest {
       assertComposerHolds("Half a thought")
     }
   }
+
+  @Test
+  fun theOpenChatsDraftShowsInItsChatsRowAgainAfterProcessDeath() = runComposeUiTest {
+    LiveLibrary.use { library ->
+      val process = openChat(library)
+      type("Half a thought")
+
+      process.killAndReopen()
+      assertComposerHolds("Half a thought")
+      runOnUiThread { navigator.pop(Destination.Chats) }
+
+      waitUntil(timeoutMillis = WAIT_MILLIS) { rowsReading("Draft: Half a thought") == 1 }
+    }
+  }
+
+  @Test
+  fun otherChatsDraftsAreGoneAfterProcessDeath() = runComposeUiTest {
+    LiveLibrary.use { library ->
+      val open = runBlocking { library.startedChat() }
+      val process = openChat(library)
+      type("Left behind")
+      runOnUiThread { navigator.pop(Destination.Chats) }
+      waitUntil(timeoutMillis = WAIT_MILLIS) { rowsReading("Draft: Left behind") == 1 }
+      runOnUiThread { navigator.push(ChatRoute(open), Destination.Chats) }
+      type("Still open")
+
+      process.killAndReopen()
+      assertComposerHolds("Still open")
+      runOnUiThread { navigator.pop(Destination.Chats) }
+
+      waitUntil(timeoutMillis = WAIT_MILLIS) { rowsReading("Draft: Still open") == 1 }
+      assertEquals(0, rowsReading("Draft: Left behind"))
+    }
+  }
+
+  private fun ComposeUiTest.rowsReading(text: String) =
+    onAllNodesWithText(text, useUnmergedTree = true).fetchSemanticsNodes().size
 
   @Test
   fun aDraftTypedAfterComingBackToTheChatIsTheOneKeptAfterProcessDeath() = runComposeUiTest {

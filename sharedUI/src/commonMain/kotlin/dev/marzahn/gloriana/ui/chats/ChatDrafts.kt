@@ -4,15 +4,21 @@ import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.clearText
 import androidx.compose.foundation.text.input.insert
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.snapshotFlow
 import androidx.lifecycle.SavedStateHandle
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.launch
 import kotlin.uuid.Uuid
 
 class ChatDrafts {
-  private val fields = mutableMapOf<Uuid, TextFieldState>()
+  private val fields = mutableStateMapOf<Uuid, TextFieldState>()
+
+  val unsent: Flow<Map<Uuid, String>> = snapshotFlow {
+    fields.mapValues { (_, field) -> field.text.toString() }.filterValues(String::isNotBlank)
+  }
 
   fun field(chatId: Uuid): TextFieldState = fields.getOrPut(chatId, ::TextFieldState)
 

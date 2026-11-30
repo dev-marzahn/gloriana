@@ -7,6 +7,7 @@ import dev.marzahn.gloriana.logic.chat.storage.ChatDao
 import dev.marzahn.gloriana.logic.chat.storage.ChatRemovals
 import dev.marzahn.gloriana.logic.chat.storage.ChatWrites
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlin.uuid.Uuid
 
@@ -19,7 +20,12 @@ class ChatRepository internal constructor(
   private val shippedDefaults: ShippedDefaultsAtStart,
 ) {
   fun chats(): Flow<List<ChatSummary>> =
-    dao.observeList().map { rows -> rows.map { it.toSummary() }.sortedByDescending { it.activeAt } }
+    dao.observeList()
+      .map { rows -> rows.map { it.toSummary() }.sortedByDescending { it.activeAt } }
+      .distinctUntilChanged()
+
+  suspend fun textBefore(chatId: Uuid, position: Long): LatestText? =
+    dao.textBefore(chatId, position)?.toLatestText()
 
   fun chat(id: Uuid): Flow<Chat?> = dao.observeRows(id).map { it?.toChat() }
 

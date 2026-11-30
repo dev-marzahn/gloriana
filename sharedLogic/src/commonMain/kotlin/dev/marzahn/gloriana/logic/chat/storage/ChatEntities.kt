@@ -12,6 +12,7 @@ import dev.marzahn.gloriana.logic.chat.Chat
 import dev.marzahn.gloriana.logic.chat.ChatMessage
 import dev.marzahn.gloriana.logic.chat.ChatSummary
 import dev.marzahn.gloriana.logic.chat.LatestMessage
+import dev.marzahn.gloriana.logic.chat.LatestText
 import dev.marzahn.gloriana.logic.chat.MessageRole
 import dev.marzahn.gloriana.logic.chat.Swipe
 import dev.marzahn.gloriana.logic.chat.SwipeState
@@ -120,13 +121,20 @@ internal data class ChatListRow(
   val characterId: Uuid?,
   val connectionId: Uuid?,
   @Embedded(prefix = "latest_") val latest: LatestMessageColumns?,
+  @Embedded(prefix = "text_") val latestText: LatestTextColumns?,
 ) {
-  fun toSummary() = ChatSummary(id, title, characterId, connectionId, latest?.toLatest())
+  fun toSummary() =
+    ChatSummary(id, title, characterId, connectionId, latest?.toLatest(), latestText?.toLatestText())
 }
 
 @TypeConverters(ChatConverters::class)
-internal data class LatestMessageColumns(val role: MessageRole, val text: String, val state: SwipeState, val at: Long) {
-  fun toLatest() = LatestMessage(role, text, state, Instant.fromEpochMilliseconds(at))
+internal data class LatestMessageColumns(val state: SwipeState, val at: Long) {
+  fun toLatest() = LatestMessage(state, Instant.fromEpochMilliseconds(at))
+}
+
+@TypeConverters(ChatConverters::class)
+internal data class LatestTextColumns(val role: MessageRole, val text: String, val position: Long) {
+  fun toLatestText() = LatestText(role, text, position)
 }
 
 internal data class ShownMessageRow(
