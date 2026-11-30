@@ -35,8 +35,11 @@ import dev.marzahn.gloriana.ui.components.EmptyBlock
 import dev.marzahn.gloriana.ui.library.LibraryContent
 import dev.marzahn.gloriana.ui.library.LibraryRoute
 import dev.marzahn.gloriana.ui.library.LibraryState
+import dev.marzahn.gloriana.ui.lists.ReorderableList
 import dev.marzahn.gloriana.ui.lists.RowsShown
+import dev.marzahn.gloriana.ui.lists.rememberReorderableList
 import dev.marzahn.gloriana.ui.navigation.Destination
+import dev.marzahn.gloriana.ui.navigation.EscapeKey
 import dev.marzahn.gloriana.ui.navigation.LocalShellNavigator
 import dev.marzahn.gloriana.ui.navigation.ShellNavigator
 import dev.marzahn.gloriana.ui.navigation.TopLevelContent
@@ -76,14 +79,36 @@ class ShellTest {
     fun back() = dispatchOnBackCompleted()
   }
 
+  private class ReorderingSettings {
+    lateinit var list: ReorderableList
+
+    val screen: @Composable () -> Unit = {
+      list = rememberReorderableList(rememberUnstoredMoves()) { it }
+    }
+
+    fun startReordering() = checkNotNull(list.control(REORDER_KIND, rowCount = 2)).onStart()
+  }
+
   private class Harness(val back: BackInput) {
+    val escapeKey = EscapeKey()
     lateinit var navigator: ShellNavigator
+
+    fun pressEscape() = escapeKey.goBack(back::back)
   }
 
   private fun ComposeUiTest.showApp(
     width: Dp,
     hasSystemBack: Boolean = false,
     library: @Composable () -> Unit = { LibraryContent(LibraryState.Empty) },
+    settings: @Composable () -> Unit = {
+      SettingsContent(
+        SettingsState(ConnectionsList.Loaded(emptyList())),
+        SettingsActions(onOpen = {}, onCreate = {}, onIntent = {}),
+        selected = null,
+        rows = RowsShown.None,
+        moves = rememberUnstoredMoves(),
+      )
+    },
   ): Harness {
     val harness = Harness(BackInput())
     setContent {
@@ -102,19 +127,12 @@ class ShellTest {
               )
             }
             entry<LibraryRoute> { library() }
-            entry<SettingsRoute> {
-              SettingsContent(
-                SettingsState(ConnectionsList.Loaded(emptyList())),
-                SettingsActions(onOpen = {}, onCreate = {}, onIntent = {}),
-                selected = null,
-                rows = RowsShown.None,
-                moves = rememberUnstoredMoves(),
-              )
-            }
+            entry<SettingsRoute> { settings() }
             entry<Pushed> { Text(PUSHED) }
           },
           navigator = harness.navigator,
           hasSystemBack = hasSystemBack,
+          escapeKey = harness.escapeKey,
         )
       }
     }
@@ -187,6 +205,63 @@ class ShellTest {
     runOnIdle { harness.back.back() }
     waitForIdle()
     assertEquals(Destination.Chats, harness.navigator.current)
+  }
+
+  @Test
+  fun escapeWithSystemBackOnLibrarysRootDoesNothing() = runComposeUiTest {
+    val harness = showApp(400.dp, hasSystemBack = true)
+    runOnIdle { harness.pressEscape() }
+    waitForIdle()
+    assertEquals(Destination.Library, harness.navigator.current)
+  }
+
+  private fun ComposeUiTest.escapeOnSettingsRootStaysOnSettings(width: Dp) {
+    val harness = showApp(width, hasSystemBack = true)
+    runOnIdle { harness.navigator.select(Destination.Settings) }
+    waitForIdle()
+    runOnIdle { harness.pressEscape() }
+    waitForIdle()
+    assertEquals(Destination.Settings, harness.navigator.current)
+  }
+
+  @Test
+  fun escapeWithSystemBackOnSettingsRootDoesNothingBesideTheBar() =
+    runComposeUiTest { escapeOnSettingsRootStaysOnSettings(400.dp) }
+
+  @Test
+  fun escapeWithSystemBackOnSettingsRootDoesNothingBesideTheRail() =
+    runComposeUiTest { escapeOnSettingsRootStaysOnSettings(700.dp) }
+
+  private fun ComposeUiTest.escapeEndsReorderingOnSettingsRoot(width: Dp) {
+    val reordering = ReorderingSettings()
+    val harness = showApp(width, hasSystemBack = true, settings = reordering.screen)
+    runOnIdle { harness.navigator.select(Destination.Settings) }
+    waitForIdle()
+    runOnIdle { reordering.startReordering() }
+    waitForIdle()
+    runOnIdle { harness.pressEscape() }
+    waitForIdle()
+    assertFalse(reordering.list.active, "Escape ends reorder mode")
+    assertEquals(Destination.Settings, harness.navigator.current)
+  }
+
+  @Test
+  fun escapeWithSystemBackEndsReorderingOnSettingsRootBesideTheBar() =
+    runComposeUiTest { escapeEndsReorderingOnSettingsRoot(400.dp) }
+
+  @Test
+  fun escapeWithSystemBackEndsReorderingOnSettingsRootBesideTheRail() =
+    runComposeUiTest { escapeEndsReorderingOnSettingsRoot(700.dp) }
+
+  @Test
+  fun escapeWithSystemBackPopsAPushedScreen() = runComposeUiTest {
+    val harness = showApp(400.dp, hasSystemBack = true)
+    runOnIdle { harness.navigator.push(Pushed) }
+    onNodeWithText(PUSHED).assertIsDisplayed()
+    runOnIdle { harness.pressEscape() }
+    waitForIdle()
+    onNodeWithText(PUSHED).assertDoesNotExist()
+    assertEquals(listOf(Destination.Library.root), harness.navigator.stack(Destination.Library))
   }
 
   @Test
@@ -351,5 +426,6 @@ class ShellTest {
     const val NOTHING_PICKED = "nothing picked"
     const val SWITCH_MIDWAY_MILLIS = 100L
     const val PUSH_MIDWAY_MILLIS = 100L
+    const val REORDER_KIND = "connections"
   }
 }

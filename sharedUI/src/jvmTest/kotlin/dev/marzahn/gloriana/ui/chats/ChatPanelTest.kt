@@ -52,6 +52,7 @@ import dev.marzahn.gloriana.ui.characters.CharacterPageFrom
 import dev.marzahn.gloriana.ui.characters.CharacterRoute
 import dev.marzahn.gloriana.ui.navigation.DetailMaxWidth
 import dev.marzahn.gloriana.ui.navigation.Destination
+import dev.marzahn.gloriana.ui.navigation.EscapeKey
 import dev.marzahn.gloriana.ui.navigation.ShellNavigator
 import dev.marzahn.gloriana.ui.navigation.WORKBENCH_DETAIL_PANE_TAG
 import dev.marzahn.gloriana.ui.navigation.rememberShellNavigator
@@ -340,7 +341,7 @@ class ChatPanelTest {
             library.Show {
               navigator = rememberShellNavigator(Destination.Library)
               Box(Modifier.size(Phone, Tall)) {
-                GlorianaApp(koinEntryProvider(), navigator = navigator, messages = koinInject())
+                GlorianaApp(koinEntryProvider(), navigator, EscapeKey(), messages = koinInject())
               }
             }
           }
@@ -379,7 +380,7 @@ class ChatPanelTest {
               library.Show {
                 navigator = rememberShellNavigator(Destination.Library)
                 Box(Modifier.size(Phone, Tall)) {
-                  GlorianaApp(koinEntryProvider(), navigator = navigator, messages = koinInject())
+                  GlorianaApp(koinEntryProvider(), navigator, EscapeKey(), messages = koinInject())
                 }
               }
             }
@@ -447,7 +448,7 @@ class ChatPanelTest {
         navigator = rememberShellNavigator(Destination.Library)
         Box(Modifier.size(window.width, window.height)) {
           val safeArea = WindowInsets(right = window.endCutout)
-          GlorianaApp(koinEntryProvider(), navigator = navigator, messages = koinInject(), safeArea = safeArea)
+          GlorianaApp(koinEntryProvider(), navigator, EscapeKey(), messages = koinInject(), safeArea = safeArea)
         }
       }
     }

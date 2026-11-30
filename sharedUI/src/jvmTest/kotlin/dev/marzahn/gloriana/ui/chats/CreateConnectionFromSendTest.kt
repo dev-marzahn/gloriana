@@ -25,6 +25,7 @@ import dev.marzahn.gloriana.logic.chat.NewChat
 import dev.marzahn.gloriana.logic.chat.StartChatResult
 import dev.marzahn.gloriana.ui.GlorianaApp
 import dev.marzahn.gloriana.ui.navigation.Destination
+import dev.marzahn.gloriana.ui.navigation.EscapeKey
 import dev.marzahn.gloriana.ui.navigation.ShellNavigator
 import dev.marzahn.gloriana.ui.navigation.rememberShellNavigator
 import dev.marzahn.gloriana.ui.resources.Res
@@ -70,7 +71,7 @@ class CreateConnectionFromSendTest {
       library.Show {
         navigator = rememberShellNavigator(Destination.Library)
         Box(Modifier.size(400.dp, 800.dp)) {
-          GlorianaApp(koinEntryProvider(), navigator = navigator, messages = koinInject())
+          GlorianaApp(koinEntryProvider(), escapeKey = EscapeKey(), navigator = navigator, messages = koinInject())
         }
       }
     }

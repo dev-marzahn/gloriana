@@ -53,6 +53,7 @@ internal fun Shell(
   navigator: ShellNavigator,
   entries: Map<Destination, List<NavEntry<NavKey>>>,
   hasSystemBack: Boolean,
+  escapeKey: EscapeKey,
   messages: AppMessages,
   setupGate: SetupGate,
   modifier: Modifier = Modifier,
@@ -72,7 +73,7 @@ internal fun Shell(
           FirstSetupScreen(entries.getValue(Destination.Settings).takeLast(pushed))
           MessagesHost(messages, navigator, Modifier.align(Alignment.BottomCenter))
         }
-        SetupGate.Ended -> Destinations(navigator, entries, hasSystemBack, messages)
+        SetupGate.Ended -> Destinations(navigator, entries, hasSystemBack, escapeKey, messages)
       }
     }
   }
@@ -83,6 +84,7 @@ private fun Destinations(
   navigator: ShellNavigator,
   entries: Map<Destination, List<NavEntry<NavKey>>>,
   hasSystemBack: Boolean,
+  escapeKey: EscapeKey,
   messages: AppMessages,
 ) {
   val navigation = GlorianaTheme.widthClass.navigation
@@ -110,8 +112,12 @@ private fun Destinations(
   NavigationBackHandler(
     state = rememberNavigationEventState(NavigationEventInfo.None),
     isBackEnabled = hasSystemBack && navigator.canLeaveToHome,
-    onBackCompleted = navigator::leaveToHome,
+    onBackCompleted = { navigator.leaveToHomeUnlessEscape(escapeKey) },
   )
+}
+
+private fun ShellNavigator.leaveToHomeUnlessEscape(escapeKey: EscapeKey) {
+  if (!escapeKey.isEscapeBack) leaveToHome()
 }
 
 @Composable

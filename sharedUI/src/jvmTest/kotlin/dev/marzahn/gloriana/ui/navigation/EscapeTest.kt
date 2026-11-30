@@ -50,6 +50,7 @@ class EscapeTest {
       GlorianaApp(
         entryProvider = { key -> NavEntry(key) { if (key == Pushed) pushed.content() else Text(key.toString()) } },
         navigator = navigator,
+        escapeKey = EscapeKey(),
       )
     }
     withDesktopWindow(CompactWindow, app) {

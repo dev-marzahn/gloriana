@@ -24,6 +24,7 @@ import androidx.navigationevent.compose.LocalNavigationEventDispatcherOwner
 import dev.marzahn.gloriana.ui.App
 import dev.marzahn.gloriana.ui.GlorianaApp
 import dev.marzahn.gloriana.ui.navigation.Destination
+import dev.marzahn.gloriana.ui.navigation.EscapeKey
 import dev.marzahn.gloriana.ui.navigation.ShellNavigator
 import dev.marzahn.gloriana.ui.navigation.pushedPages
 import dev.marzahn.gloriana.ui.navigation.rememberShellNavigator
@@ -79,7 +80,7 @@ class SetupScreenTest {
         harness.navigator = rememberShellNavigator(Destination.Library)
         val gate by koinInject<FirstSetup>().gate.collectAsStateWithLifecycle()
         Box(Modifier.size(400.dp, 700.dp)) {
-          GlorianaApp(koinEntryProvider(), navigator = harness.navigator, setupGate = gate)
+          GlorianaApp(koinEntryProvider(), escapeKey = EscapeKey(), navigator = harness.navigator, setupGate = gate)
         }
       }
     }

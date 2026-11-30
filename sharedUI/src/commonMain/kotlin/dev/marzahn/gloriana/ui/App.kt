@@ -24,6 +24,7 @@ import dev.marzahn.gloriana.logic.settings.StartTabs
 import dev.marzahn.gloriana.ui.connections.KeysGateBeforeShell
 import dev.marzahn.gloriana.ui.messages.AppMessages
 import dev.marzahn.gloriana.ui.navigation.Destination
+import dev.marzahn.gloriana.ui.navigation.EscapeKey
 import dev.marzahn.gloriana.ui.navigation.LocalSafeArea
 import dev.marzahn.gloriana.ui.navigation.QuitQuestion
 import dev.marzahn.gloriana.ui.navigation.QuitRequests
@@ -44,7 +45,7 @@ import org.koin.compose.navigation3.koinEntryProvider
 import org.koin.core.annotation.KoinExperimentalAPI
 
 @Composable
-fun App(modifier: Modifier = Modifier) {
+fun App(modifier: Modifier = Modifier, escapeKey: EscapeKey = remember { EscapeKey() }) {
   val startTabs: StartTabs = koinInject()
   var start by rememberSaveable { mutableStateOf<Destination?>(null) }
   LaunchedEffect(startTabs) {
@@ -52,7 +53,7 @@ fun App(modifier: Modifier = Modifier) {
   }
   when (val opening = start) {
     null -> CanvasWhileOpening(modifier)
-    else -> OpenedApp(opening, startTabs, modifier)
+    else -> OpenedApp(opening, startTabs, escapeKey, modifier)
   }
 }
 
@@ -72,7 +73,7 @@ private fun ThemedForItsWidth(modifier: Modifier = Modifier, content: @Composabl
 
 @OptIn(KoinExperimentalAPI::class)
 @Composable
-private fun OpenedApp(start: Destination, startTabs: StartTabs, modifier: Modifier = Modifier) {
+private fun OpenedApp(start: Destination, startTabs: StartTabs, escapeKey: EscapeKey, modifier: Modifier = Modifier) {
   val navigator = rememberShellNavigator(start)
   val noticeTaps: NoticeTaps = koinInject()
   val firstSetup: FirstSetup = koinInject()
@@ -81,6 +82,7 @@ private fun OpenedApp(start: Destination, startTabs: StartTabs, modifier: Modifi
   GlorianaApp(
     koinEntryProvider(),
     navigator,
+    escapeKey,
     modifier,
     messages = koinInject(),
     quitRequests = koinInject(),
@@ -106,6 +108,7 @@ internal fun OnceSetupEnded(setupGate: SetupGate, content: @Composable () -> Uni
 internal fun GlorianaApp(
   entryProvider: (NavKey) -> NavEntry<NavKey>,
   navigator: ShellNavigator,
+  escapeKey: EscapeKey,
   modifier: Modifier = Modifier,
   hasSystemBack: Boolean = platformHasSystemBack,
   messages: AppMessages = remember { AppMessages() },
@@ -124,7 +127,7 @@ internal fun GlorianaApp(
   CompositionLocalProvider(LocalSafeArea provides safeArea) {
     ThemedForItsWidth(modifier) {
       QuitQuestion(navigator, quitRequests)
-      beforeShell { Shell(navigator, entries, hasSystemBack, messages, setupGate) }
+      beforeShell { Shell(navigator, entries, hasSystemBack, escapeKey, messages, setupGate) }
     }
   }
 }

@@ -9,12 +9,14 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import dev.marzahn.gloriana.android.tasks.NoticeTapExtra
 import dev.marzahn.gloriana.ui.App
+import dev.marzahn.gloriana.ui.navigation.EscapeKey
 import dev.marzahn.gloriana.ui.tasks.NoticeTaps
 import org.koin.android.ext.android.get
 import org.koin.android.ext.android.inject
 
 class MainActivity : ComponentActivity() {
   private val noticeTaps: NoticeTaps by inject()
+  internal val escapeKey = EscapeKey()
 
   override fun onCreate(savedInstanceState: Bundle?) {
     enableEdgeToEdge()
@@ -23,7 +25,7 @@ class MainActivity : ComponentActivity() {
     NoticeTapExtra.atLaunch(NoticeTapExtra.of(intent), restored, intent.launchedFromHistory)?.let(noticeTaps::tapped)
     askForNotificationsOnFirstTask(get())
     askForLocalNetworkWhenNeeded(get())
-    setContent { App() }
+    setContent { App(escapeKey = escapeKey) }
     letContentFrameTakeTouchModeFocusBeforePie()
   }
 
@@ -40,7 +42,7 @@ class MainActivity : ComponentActivity() {
 
   override fun onKeyUp(keyCode: Int, event: KeyEvent): Boolean {
     if (!event.isPlainEscape) return super.onKeyUp(keyCode, event)
-    if (event.completesAPress) onBackPressedDispatcher.backWithinTheApp()
+    if (event.completesAPress) escapeKey.goBack(onBackPressedDispatcher::backWithinTheApp)
     return true
   }
 }

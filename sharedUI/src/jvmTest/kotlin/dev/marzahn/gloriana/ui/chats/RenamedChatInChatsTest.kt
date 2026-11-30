@@ -21,6 +21,7 @@ import dev.marzahn.gloriana.logic.chat.ChatTitle
 import dev.marzahn.gloriana.logic.chat.ChatTitleCheck
 import dev.marzahn.gloriana.ui.GlorianaApp
 import dev.marzahn.gloriana.ui.navigation.Destination
+import dev.marzahn.gloriana.ui.navigation.EscapeKey
 import dev.marzahn.gloriana.ui.navigation.ShellNavigator
 import dev.marzahn.gloriana.ui.navigation.rememberShellNavigator
 import dev.marzahn.gloriana.ui.testing.LiveLibrary
@@ -52,7 +53,7 @@ class RenamedChatInChatsTest {
         library.Show {
           shown.navigator = rememberShellNavigator(Destination.Chats)
           Box(Modifier.size(400.dp, 800.dp)) {
-            GlorianaApp(koinEntryProvider(), navigator = shown.navigator, messages = koinInject())
+            GlorianaApp(koinEntryProvider(), shown.navigator, EscapeKey(), messages = koinInject())
           }
         }
       }

@@ -23,6 +23,7 @@ import androidx.navigation3.runtime.entryProvider
 import dev.marzahn.gloriana.ui.GlorianaApp
 import dev.marzahn.gloriana.ui.library.LibraryRoute
 import dev.marzahn.gloriana.ui.navigation.Destination
+import dev.marzahn.gloriana.ui.navigation.EscapeKey
 import dev.marzahn.gloriana.ui.navigation.rememberShellNavigator
 import dev.marzahn.gloriana.ui.settings.SettingsRoute
 import dev.marzahn.gloriana.ui.theme.LightLookColors
@@ -71,6 +72,7 @@ class ChatsRowsTest {
             entry<SettingsRoute> { }
           },
           navigator = rememberShellNavigator(Destination.Chats),
+          escapeKey = EscapeKey(),
         )
       }
     }

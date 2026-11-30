@@ -11,6 +11,7 @@ import androidx.compose.ui.unit.dp
 import dev.marzahn.gloriana.logic.characters.DesktopPickedFile
 import dev.marzahn.gloriana.ui.GlorianaApp
 import dev.marzahn.gloriana.ui.characters.CharacterImports
+import dev.marzahn.gloriana.ui.navigation.EscapeKey
 import dev.marzahn.gloriana.ui.testing.LiveLibrary
 import dev.marzahn.gloriana.ui.messages.AppMessage
 import dev.marzahn.gloriana.ui.messages.AppMessages
@@ -68,7 +69,7 @@ class LibraryPushTest {
       library.Show {
         navigator = rememberShellNavigator(Destination.Library)
         Box(Modifier.size(400.dp, 700.dp)) {
-          GlorianaApp(koinEntryProvider(), navigator = navigator)
+          GlorianaApp(koinEntryProvider(), escapeKey = EscapeKey(), navigator = navigator)
         }
       }
     }
