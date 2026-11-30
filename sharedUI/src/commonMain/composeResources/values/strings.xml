@@ -118,7 +118,7 @@
     <string name="field_tags_unreadable">The tags couldn't be read.</string>
     <string name="field_assets">Other assets</string>
     <string name="asset_kind">%1$s · %2$s</string>
-    <string name="pronouns_hint">What %1$s and the other pronoun macros give in prompts and greetings.</string>
+    <string name="pronouns_hint">What %1$s and the other pronoun macros give in prompts and greetings. A form left empty gives nothing.</string>
     <string name="pronoun_subjective">Subject · %1$s</string>
     <string name="pronoun_objective">Object · %1$s</string>
     <string name="pronoun_possessive">Possessive · %1$s</string>
@@ -129,11 +129,6 @@
     <string name="pronoun_possessive_spoken">Pronouns, possessive</string>
     <string name="pronoun_possessive_pronoun_spoken">Pronouns, possessive, alone</string>
     <string name="pronoun_reflexive_spoken">Pronouns, reflexive</string>
-    <string name="pronoun_subjective_placeholder">they</string>
-    <string name="pronoun_objective_placeholder">them</string>
-    <string name="pronoun_possessive_placeholder">their</string>
-    <string name="pronoun_possessive_pronoun_placeholder">theirs</string>
-    <string name="pronoun_reflexive_placeholder">themselves</string>
     <string name="save_pronouns">Save pronouns</string>
     <string name="pronouns_of">%1$s's pronouns</string>
     <string name="snack_pronouns_saved">%1$s's pronouns were saved.</string>

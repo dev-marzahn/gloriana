@@ -22,6 +22,7 @@ import dev.marzahn.gloriana.logic.characters.CharacterRepository
 import dev.marzahn.gloriana.logic.characters.CharacterWritePoint
 import dev.marzahn.gloriana.logic.characters.Pronouns
 import dev.marzahn.gloriana.logic.characters.StoredCharacter
+import dev.marzahn.gloriana.logic.prompt.macros.PronounOwner
 import dev.marzahn.gloriana.ui.GlorianaApp
 import dev.marzahn.gloriana.ui.navigation.Destination
 import dev.marzahn.gloriana.ui.navigation.EscapeKey
@@ -40,7 +41,10 @@ import dev.marzahn.gloriana.ui.resources.save_pronouns
 import dev.marzahn.gloriana.ui.resources.snack_deleted
 import dev.marzahn.gloriana.ui.resources.snack_pronouns_saved
 import dev.marzahn.gloriana.ui.testing.LiveLibrary
+import dev.marzahn.gloriana.ui.testing.assertMacrosAreCode
 import dev.marzahn.gloriana.ui.testing.importedCharacter
+import dev.marzahn.gloriana.ui.testing.showPronounFields
+import dev.marzahn.gloriana.ui.testing.textsShownIn
 import kotlinx.coroutines.flow.first
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.getString
@@ -89,6 +93,19 @@ class CharacterPronounFieldTest {
   private suspend fun LiveLibrary.storedPronouns(id: Uuid): Pronouns {
     val stored = koin.get<CharacterRepository>().storedCharacter(id).first()
     return assertIs<StoredCharacter.Readable>(stored).character.pronouns
+  }
+
+  @Test
+  fun anEmptyFormShowsNothingInItsBoxAndASetOneShowsItsValue() = runComposeUiTest {
+    showPronounFields(PronounOwner.Character, Pronouns(objective = "her"))
+
+    assertEquals(emptyList(), textsShownIn(Res.string.pronoun_subjective_spoken))
+    assertEquals(listOf("her"), textsShownIn(Res.string.pronoun_objective_spoken))
+  }
+
+  @Test
+  fun theCharacterMacrosInLabelsAndHintAreCode() = runComposeUiTest {
+    assertMacrosAreCode(PronounOwner.Character)
   }
 
   @Test

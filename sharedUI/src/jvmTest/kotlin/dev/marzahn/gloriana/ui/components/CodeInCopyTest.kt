@@ -1,7 +1,7 @@
 package dev.marzahn.gloriana.ui.components
 
 import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.text.font.FontFamily
+import dev.marzahn.gloriana.ui.testing.assertCodeAlone
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -12,9 +12,7 @@ class CodeInCopyTest {
     val text = spliced(template, listOf(code("stream_options.include_usage")))
 
     assertEquals("Sends stream_options.include_usage. Turn it off if the host refuses it.", text.text)
-    val span = text.spanStyles.single()
-    assertEquals(FontFamily.Monospace, span.item.fontFamily)
-    assertEquals("stream_options.include_usage", text.text.substring(span.start, span.end))
+    assertCodeAlone(text, "stream_options.include_usage")
   }
 
   @Test
