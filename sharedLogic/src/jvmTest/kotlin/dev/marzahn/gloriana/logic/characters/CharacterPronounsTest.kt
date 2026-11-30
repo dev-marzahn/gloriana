@@ -27,23 +27,15 @@ class CharacterPronounsTest {
   fun close() = library.close()
 
   @Test
-  fun savedPronounsReplaceAllFiveFormsTrimmedAndBlankOnesAreNotSet() = runTest {
-    val ash = library.importedCharacter(ImporterCorpus.withPronouns)
-
-    val saved = library.repository.savePronouns(
-      ash.id,
-      Pronouns(subject = "  xe ", objective = "xem", possessive = "   ", reflexive = ""),
-    )
-
-    assertEquals(PronounSaveResult.Saved, saved)
-    assertEquals(Pronouns(subject = "xe", objective = "xem"), library.character(ash.id).pronouns)
-    assertEquals(ash.fields, library.character(ash.id).fields)
-  }
-
-  @Test
   fun editedPronounsExportUnderGlorianasExtensionByMacroName() = runTest {
     val tamsin = library.importedCharacter(ImporterCorpus.charx)
-    library.repository.savePronouns(tamsin.id, Pronouns(subject = "she", possessivePronoun = "hers"))
+    val loaded = CharacterDraft.of(tamsin)
+    val saved = library.saves.save(
+      tamsin.id,
+      loaded,
+      loaded.copy(pronouns = Pronouns(subject = "she", possessivePronoun = "hers")),
+    )
+    assertEquals(CharacterSaveResult.Saved(tamsin.id), saved)
 
     val (_, json) = library.export(tamsin.id, CardFormat.Json)
 
@@ -53,14 +45,5 @@ class CharacterPronounsTest {
       JsonObject(mapOf("sub" to JsonPrimitive("she"), "poss_p" to JsonPrimitive("hers"))),
       extensions.getValue("gloriana").jsonObject.getValue("pronouns"),
     )
-  }
-
-  @Test
-  fun savingPronounsOfADeletedCharacterSaysGone() = runTest {
-    val tamsin = library.importedCharacter(ImporterCorpus.charx)
-    library.deletes.delete(tamsin.id, ChatsOfDeletedCharacter.Keep)
-
-    assertEquals(PronounSaveResult.Gone, library.repository.savePronouns(tamsin.id, Pronouns(subject = "she")))
-    assertEquals(emptyList(), library.list())
   }
 }

@@ -3,153 +3,137 @@ package dev.marzahn.gloriana.ui.characters
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dev.marzahn.gloriana.logic.assets.AssetFiles
-import dev.marzahn.gloriana.logic.characters.CardFormat
 import dev.marzahn.gloriana.logic.characters.Character
 import dev.marzahn.gloriana.logic.characters.CharacterDeletes
+import dev.marzahn.gloriana.logic.characters.CharacterDraft
 import dev.marzahn.gloriana.logic.characters.CharacterRepository
-import dev.marzahn.gloriana.logic.characters.PronounForm
-import dev.marzahn.gloriana.logic.characters.Pronouns
-import dev.marzahn.gloriana.logic.characters.StoredCharacter
-import dev.marzahn.gloriana.ui.components.PronounEdit
+import dev.marzahn.gloriana.logic.characters.StoredKeptFields
+import dev.marzahn.gloriana.logic.files.PickedFile
 import dev.marzahn.gloriana.ui.files.ExportState
-import dev.marzahn.gloriana.ui.files.SaveTarget
 import dev.marzahn.gloriana.ui.messages.AppMessages
 import dev.marzahn.gloriana.ui.state.WhileCollected
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.catch
-import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.flatMapLatest
-import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
-import kotlinx.coroutines.flow.update
 import kotlin.uuid.Uuid
+
+interface Deletable {
+  val subject: DeleteSubject
+  val delete: DeleteState
+}
+
+data class StoredPage(
+  val character: Character,
+  val export: ExportState?,
+  override val delete: DeleteState,
+) : Deletable {
+  override val subject: DeleteSubject get() = DeleteSubject.Read(character)
+
+  val partial: Boolean get() = character.keptFields == StoredKeptFields.Unreadable
+}
 
 sealed interface CharacterPageState {
   data object Loading : CharacterPageState
 
   data object Gone : CharacterPageState
 
-  sealed interface Deletable : CharacterPageState {
-    val subject: DeleteSubject
-    val delete: DeleteState
-  }
-
-  data class CouldNotLoad(val id: Uuid, override val delete: DeleteState) : Deletable {
+  data class CouldNotLoad(val id: Uuid, override val delete: DeleteState) : CharacterPageState, Deletable {
     override val subject: DeleteSubject get() = DeleteSubject.Unread(id)
   }
 
   data class Shown(
-    val character: Character,
+    val edited: EditedCharacter,
+    val stored: StoredPage?,
+    val session: CharacterSession,
+    val copy: CharacterCopy,
     val avatarPath: String?,
-    val export: ExportState?,
-    override val delete: DeleteState,
-    val pronouns: PronounSession = PronounSession(),
-  ) : Deletable {
-    override val subject: DeleteSubject get() = DeleteSubject.Read(character)
-    val shownPronouns: Pronouns get() = pronouns.shown(character.pronouns)
+  ) : CharacterPageState {
+    val partial: Boolean get() = stored?.partial == true
+
+    val canSave: Boolean get() = session.canSave(edited, partial)
+
+    val hasChanges: Boolean get() = session.unsaved?.hasChanges == true
+
+    val losesEditsOnLeave: Boolean get() = session.losesEditsOnLeave
   }
 }
 
-sealed interface PronounIntent {
-  data class Set(val form: PronounForm, val text: String) : PronounIntent
+enum class FocusTarget { Name, Depth }
 
-  data object Save : PronounIntent
-
-  data class Discard(val id: Uuid) : PronounIntent
-
-  data class PageClosed(val id: Uuid) : PronounIntent
-}
-
-private data class PageInputs(val id: Uuid, val attempt: Int)
+internal fun copyOf(character: Character): CharacterCopy = CharacterCopy.of(CharacterDraft.of(character))
 
 class CharacterViewModel(
-  private val repository: CharacterRepository,
-  private val exports: CharacterExports,
-  private val assets: AssetFiles,
-  private val pronouns: CharacterPronouns,
+  repository: CharacterRepository,
+  exports: CharacterExports,
+  assets: AssetFiles,
+  private val sessions: CharacterSessions,
+  private val editing: CharacterEditing,
   messages: AppMessages,
   deletes: CharacterDeletes,
 ) : ViewModel() {
-  private val inputs = MutableStateFlow<PageInputs?>(null)
+  private val edited = MutableStateFlow<EditedCharacter?>(null)
+  private val focusRequests = Channel<FocusTarget>(Channel.CONFLATED)
 
   val deletion = CharacterDeletion(deletes, messages, viewModelScope)
 
+  private val pages = CharacterPageStates(repository, exports, assets, sessions, deletion)
+
+  val focus: Flow<FocusTarget> = focusRequests.receiveAsFlow()
+
   @OptIn(ExperimentalCoroutinesApi::class)
-  val state: StateFlow<CharacterPageState> = inputs.filterNotNull()
-    .flatMapLatest { (id) ->
-      combine(
-        characterOf(id),
-        exports.runs.state(id),
-        deletion.state,
-        pronouns.session(id),
-      ) { stored, export, delete, session -> pageState(id, stored, export, delete, session) }
-    }
+  val state: StateFlow<CharacterPageState> = edited.filterNotNull()
+    .flatMapLatest(pages::of)
     .stateIn(viewModelScope, WhileCollected, CharacterPageState.Loading)
 
-  val closeRequests: Flow<Unit> = deletion.done
+  val closeRequests: Flow<Unit> = deletion.done.onEach { edited.value?.let(sessions::discard) }
 
-  fun show(id: Uuid) {
-    if (inputs.value?.id != id) inputs.value = PageInputs(id, attempt = 0)
+  fun show(edited: EditedCharacter) {
+    this.edited.value = edited
   }
 
-  fun retry() {
-    inputs.update { it?.copy(attempt = it.attempt + 1) }
-  }
+  fun retry() = pages.retry()
 
   fun reloadUnreadPage() {
     deletion.forgetFailure()
     retry()
   }
 
-  fun export(format: CardFormat, target: SaveTarget) {
-    inputs.value?.let { exports.start(it.id, format, target) }
+  fun edit(edit: CharacterEdit) {
+    val page = state.value as? CharacterPageState.Shown ?: return
+    sessions.edit(page.edited, page.stored?.character?.let(::copyOf), edit)
   }
 
-  fun dismissExportNote() {
-    inputs.value?.let { exports.runs.dismiss(it.id) }
+  fun addGreeting(list: GreetingList): Int? {
+    val page = state.value as? CharacterPageState.Shown ?: return null
+    val key = page.copy.newGreetingKey
+    edit(CharacterEdit.AddGreeting(list, key))
+    return key
   }
 
-  fun pageShown(id: Uuid) = exports.runs.pageShown(id)
-
-  fun pageHidden(id: Uuid) = exports.runs.pageHidden(id)
-
-  fun on(intent: PronounIntent) {
-    val shown = (state.value as? CharacterPageState.Shown)?.character
-    when (intent) {
-      is PronounIntent.Set -> shown?.let { pronouns.edit(it.id, it.pronouns, PronounEdit(intent.form, intent.text)) }
-      PronounIntent.Save -> shown?.let { pronouns.save(it.id, it.fields.name) }
-      is PronounIntent.Discard -> pronouns.discard(intent.id)
-      is PronounIntent.PageClosed -> pronouns.closed(intent.id)
+  fun save() {
+    val page = state.value as? CharacterPageState.Shown ?: return
+    when (editing.save(page.edited, page.partial)) {
+      CharacterSaveRefusal.NoName -> focusRequests.trySend(FocusTarget.Name)
+      CharacterSaveRefusal.BadDepth -> focusRequests.trySend(FocusTarget.Depth)
+      null -> Unit
     }
   }
 
-  fun losesPronounEditsOnLeave(id: Uuid): Boolean = pronouns.current(id).losesEditsOnLeave
+  fun pickAvatar(file: PickedFile) {
+    val page = state.value as? CharacterPageState.Shown ?: return
+    editing.pickAvatar(page.edited, page.stored?.character?.let(::copyOf), file)
+  }
 
-  private fun characterOf(id: Uuid): Flow<Result<StoredCharacter?>> =
-    repository.storedCharacter(id)
-      .map { Result.success(it) }
-      .catch { emit(Result.failure(it)) }
+  fun losesEditsOnLeave(edited: EditedCharacter): Boolean = sessions.current(edited).losesEditsOnLeave
 
-  private fun pageState(
-    id: Uuid,
-    character: Result<StoredCharacter?>,
-    export: ExportState?,
-    delete: DeleteState,
-    pronounSession: PronounSession,
-  ): CharacterPageState = character.fold(
-    onSuccess = { stored ->
-      when (stored) {
-        null -> CharacterPageState.Gone
-        is StoredCharacter.Unreadable -> CharacterPageState.CouldNotLoad(id, delete)
-        is StoredCharacter.Readable -> stored.character.let {
-          CharacterPageState.Shown(it, it.avatar?.let(assets::pathOf), export, delete, pronounSession)
-        }
-      }
-    },
-    onFailure = { CharacterPageState.CouldNotLoad(id, delete) },
-  )
+  fun discard(edited: EditedCharacter) = sessions.discard(edited)
+
+  fun closed(edited: EditedCharacter) = sessions.closed(edited)
 }

@@ -1,0 +1,202 @@
+package dev.marzahn.gloriana.ui.characters
+
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isEnabled
+import androidx.compose.ui.test.isFocused
+import androidx.compose.ui.test.isNotEnabled
+import androidx.compose.ui.test.onLast
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performCustomAccessibilityActionWithLabel
+import androidx.compose.ui.test.v2.runComposeUiTest
+import dev.marzahn.gloriana.logic.characters.CharacterDraft
+import dev.marzahn.gloriana.logic.characters.CharacterSaves
+import dev.marzahn.gloriana.logic.characters.CharacterWritePoint
+import dev.marzahn.gloriana.logic.characters.PronounForm
+import dev.marzahn.gloriana.logic.characters.Pronouns
+import dev.marzahn.gloriana.logic.prompt.macros.PronounOwner
+import dev.marzahn.gloriana.ui.resources.Res
+import dev.marzahn.gloriana.ui.resources.add_alternate_greeting
+import dev.marzahn.gloriana.ui.resources.changes_not_saved
+import dev.marzahn.gloriana.ui.resources.create
+import dev.marzahn.gloriana.ui.resources.create_write
+import dev.marzahn.gloriana.ui.resources.delete
+import dev.marzahn.gloriana.ui.resources.delete_title
+import dev.marzahn.gloriana.ui.resources.discard
+import dev.marzahn.gloriana.ui.resources.field_alternate_greeting
+import dev.marzahn.gloriana.ui.resources.library_empty
+import dev.marzahn.gloriana.ui.resources.more
+import dev.marzahn.gloriana.ui.resources.move_up
+import dev.marzahn.gloriana.ui.resources.new_character
+import dev.marzahn.gloriana.ui.resources.not_saved
+import dev.marzahn.gloriana.ui.resources.remove_alternate_greeting
+import dev.marzahn.gloriana.ui.resources.reorder_move_row
+import dev.marzahn.gloriana.ui.resources.snack_deleted
+import dev.marzahn.gloriana.ui.resources.snack_saved
+import dev.marzahn.gloriana.ui.resources.start_chat
+import dev.marzahn.gloriana.ui.testing.LiveLibrary
+import dev.marzahn.gloriana.ui.testing.assertEachFieldShowsItsFormAboveAndItsMacroAsCodeBelow
+import dev.marzahn.gloriana.ui.testing.assertEmptyFormsShowTheirExampleUnheardAndReadEmpty
+import dev.marzahn.gloriana.ui.testing.assertPairsAtPhoneWidth
+import dev.marzahn.gloriana.ui.testing.assertStacksAtLargeFontScale
+import dev.marzahn.gloriana.ui.testing.importedCharacter
+import dev.marzahn.gloriana.ui.testing.pronounField
+import dev.marzahn.gloriana.ui.testing.tap
+import org.jetbrains.compose.resources.getString
+import kotlin.test.Test
+import kotlin.test.assertEquals
+
+@OptIn(ExperimentalTestApi::class)
+class CharacterPageEditingTest {
+  private fun subject() = pronounField(PronounOwner.Character, PronounForm.Subjective)
+
+  private fun objectForm() = pronounField(PronounOwner.Character, PronounForm.Objective)
+
+  @Test
+  fun emptyFormsShowTheirExampleUnheardAndReadEmptyWhileASetOneShowsItsValue() = runComposeUiTest {
+    assertEmptyFormsShowTheirExampleUnheardAndReadEmpty(PronounOwner.Character)
+  }
+
+  @Test
+  fun eachFieldShowsItsFormAboveAndItsCharacterMacroAsCodeBelow() = runComposeUiTest {
+    assertEachFieldShowsItsFormAboveAndItsMacroAsCodeBelow(PronounOwner.Character)
+  }
+
+  @Test
+  fun subjectAndObjectPairAtPhoneWidth() = runComposeUiTest {
+    assertPairsAtPhoneWidth(PronounOwner.Character)
+  }
+
+  @Test
+  fun theFieldsStackAtTheLargestFontScale() = runComposeUiTest {
+    assertStacksAtLargeFontScale(PronounOwner.Character)
+  }
+
+  @Test
+  fun editedFieldsSaveInOneWriteAndSaveTurnsOffAgain() = runComposeUiTest {
+    LiveLibrary.use { library ->
+      val ada = library.importedCharacter("Ada")
+      openCharacter(library, "Ada")
+      waitFor(saveButton() and isNotEnabled())
+
+      type(nameField("Ada"), "Ada Lovelace")
+      type(subject(), " she ")
+      type(objectForm(), "her")
+      tapOnPage(saveButton() and isEnabled())
+
+      waitFor(hasText(getString(Res.string.snack_saved, "Ada Lovelace")))
+      waitFor(saveButton() and isNotEnabled())
+      val saved = library.stored(ada)
+      assertEquals("Ada Lovelace", saved.fields.name)
+      assertEquals(Pronouns(subject = "she", objective = "her"), saved.pronouns)
+    }
+  }
+
+  @Test
+  fun greetingsAddReorderAndRemoveThenSave() = runComposeUiTest {
+    LiveLibrary.use { library ->
+      val ada = library.importedCharacter("Ada")
+      openCharacter(library, "Ada")
+      val add = hasText(getString(Res.string.add_alternate_greeting)) and hasClickAction()
+      listOf("Ahoy", "Hello", "Hi").forEach { greeting ->
+        tapOnPage(add)
+        type(isFocused() and hasSetTextAction(), greeting)
+      }
+      val third = getString(Res.string.field_alternate_greeting, 3)
+      onNode(hasContentDescription(getString(Res.string.reorder_move_row, third)))
+        .performCustomAccessibilityActionWithLabel(getString(Res.string.move_up))
+      tapOnPage(hasContentDescription(getString(Res.string.remove_alternate_greeting, 1)))
+      tapOnPage(saveButton() and isEnabled())
+
+      waitFor(saveButton() and isNotEnabled())
+      assertEquals(listOf("Hi", "Hello"), library.stored(ada).fields.alternateGreetings)
+    }
+  }
+
+  @Test
+  fun aFailedSaveKeepsWhatWasTypedAndSaysSo() = runComposeUiTest {
+    LiveLibrary.use { library ->
+      library.importedCharacter("Ada")
+      openCharacter(library, "Ada")
+      type(subject(), "she")
+      library.failingWrite = CharacterWritePoint.EditRowWritten
+      tapOnPage(saveButton() and isEnabled())
+
+      waitFor(hasText(getString(Res.string.not_saved, "Ada"), substring = true))
+      waitFor(hasText("she"))
+    }
+  }
+
+  @Test
+  fun leavingWithUnsavedEditsAsksAndDiscardDropsThem() = runComposeUiTest {
+    LiveLibrary.use { library ->
+      library.importedCharacter("Ada")
+      library.importedCharacter("Bo")
+      openCharacter(library, "Ada")
+      type(subject(), "she")
+      tap(tile("Bo"))
+
+      waitFor(hasText(getString(Res.string.changes_not_saved, "Ada")))
+      tap(hasText(getString(Res.string.discard)) and hasClickAction())
+      tap(tile("Ada"))
+      waitFor(saveButton() and isNotEnabled())
+      onAllNodes(hasText("she")).assertCountEquals(0)
+    }
+  }
+
+  @Test
+  fun aCopyFollowsItsStoredRowWhenTheRowChangesElsewhere() = runComposeUiTest {
+    LiveLibrary.use { library ->
+      val ada = library.importedCharacter("Ada")
+      openCharacter(library, "Ada")
+      type(subject(), "she")
+      waitFor(saveButton() and isEnabled())
+
+      val loaded = CharacterDraft.of(library.stored(ada))
+      library.koin.get<CharacterSaves>().save(ada, loaded, loaded.copy(pronouns = Pronouns(subject = "she")))
+
+      waitFor(saveButton() and isNotEnabled())
+      waitFor(hasText("she"))
+    }
+  }
+
+  @Test
+  fun deletingTheCharacterDropsUnsavedEditsWithoutAsking() = runComposeUiTest {
+    LiveLibrary.use { library ->
+      library.importedCharacter("Ada")
+      openCharacter(library, "Ada")
+      type(subject(), "she")
+      tapOnPage(hasContentDescription(getString(Res.string.more)))
+      tap(hasText(getString(Res.string.delete)) and hasClickAction())
+      waitFor(hasText(getString(Res.string.delete_title, "Ada")))
+      onAllNodes(hasText(getString(Res.string.delete)) and hasClickAction()).onLast().performClick()
+
+      waitFor(hasText(getString(Res.string.snack_deleted, "Ada")))
+      waitForNo(saveButton())
+      onAllNodes(hasText(getString(Res.string.discard))).assertCountEquals(0)
+    }
+  }
+
+  @Test
+  fun writeOneOpensAnEmptyPageAndSavingAddsTheCharacterToTheGrid() = runComposeUiTest {
+    LiveLibrary.use { library ->
+      showApp(library)
+      waitFor(hasText(getString(Res.string.library_empty)))
+      tap(hasText(getString(Res.string.create)) and hasClickAction())
+      tap(hasText(getString(Res.string.create_write)) and hasClickAction())
+
+      waitFor(hasText(getString(Res.string.new_character)))
+      type(isFocused() and hasSetTextAction(), "Cy")
+      tapOnPage(saveButton() and isEnabled())
+
+      waitFor(hasText(getString(Res.string.snack_saved, "Cy")))
+      waitFor(tile("Cy"))
+      waitFor(hasText(getString(Res.string.start_chat)) and hasClickAction())
+      waitFor(saveButton() and isNotEnabled())
+    }
+  }
+}

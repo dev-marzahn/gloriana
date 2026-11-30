@@ -22,9 +22,11 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.marzahn.gloriana.logic.storage.IdFactory
 import dev.marzahn.gloriana.ui.characters.CharacterRoute
 import dev.marzahn.gloriana.ui.characters.FullScreenAvatar
 import dev.marzahn.gloriana.ui.characters.pickCharacter
+import dev.marzahn.gloriana.ui.characters.writeCharacter
 import dev.marzahn.gloriana.ui.components.EmptyAction
 import dev.marzahn.gloriana.ui.components.EmptyBlock
 import dev.marzahn.gloriana.ui.components.ErrorNote
@@ -61,6 +63,7 @@ import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import dev.marzahn.gloriana.ui.theme.Navigation
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
+import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
 import kotlin.uuid.Uuid
 
@@ -111,6 +114,7 @@ private fun CharactersLibrary(
   val navigator = LocalShellNavigator.current
   val onWorkbench = GlorianaTheme.widthClass.navigation == Navigation.Workbench
   val picker = rememberFilePicker(CardFiles, viewModel::import)
+  val ids: IdFactory = koinInject()
   var creating by rememberSaveable { mutableStateOf(false) }
   var previewing by rememberSaveable { mutableStateOf<String?>(null) }
   var enlarged by rememberSaveable { mutableStateOf(false) }
@@ -130,7 +134,11 @@ private fun CharactersLibrary(
   val selected = (navigator.stack(Destination.Library).lastOrNull() as? CharacterRoute)?.id?.takeIf { onWorkbench }
   LibraryContent(state, modifier, actions, selected, kindPicker)
   if (creating) {
-    CreateSheet(onImport = { creating = false; picker.pick() }, onDismiss = { creating = false })
+    CreateSheet(
+      onImport = { creating = false; picker.pick() },
+      onWrite = { creating = false; navigator.writeCharacter(ids) },
+      onDismiss = { creating = false },
+    )
   }
   previewing?.let { previewed ->
     val id = Uuid.parse(previewed)

@@ -1,16 +1,12 @@
 package dev.marzahn.gloriana.ui.characters
 
-import dev.marzahn.gloriana.logic.characters.CharacterFields
-import dev.marzahn.gloriana.logic.characters.CharacterNote
 import dev.marzahn.gloriana.logic.characters.DamagedAs
 import dev.marzahn.gloriana.logic.characters.FileImportResult
 import dev.marzahn.gloriana.logic.characters.ImportFailure
-import dev.marzahn.gloriana.logic.characters.NoteRole
 import dev.marzahn.gloriana.ui.files.SavedFileType
 import dev.marzahn.gloriana.ui.files.proposedFileName
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertNull
 
 class CharacterRulesTest {
   private val damaged = FileImportResult.Failed(ImportFailure.Damaged(DamagedAs.Png))
@@ -54,41 +50,6 @@ class CharacterRulesTest {
     val note = (outcome as ImportOutcome.TimedOut).note
     assertEquals(listOf("c", "d"), note.cutOff)
     assertEquals(3, note.notImported)
-  }
-
-  @Test
-  fun `the page shows fields in the page order and hides empty ones`() {
-    val fields = CharacterFields(
-      name = "Tamsin",
-      nickname = "Tam",
-      description = "A sailor.",
-      scenario = "",
-      firstMessage = "",
-      alternateGreetings = listOf("Hi", "", "Ahoy"),
-      groupOnlyGreetings = listOf("All aboard"),
-      exampleMessages = "<START>",
-      systemPrompt = "Be brief.",
-      postHistoryInstructions = "Stay in character.",
-      characterNote = CharacterNote("Remember the sea.", 4, NoteRole.Assistant),
-      creatorNotes = "Made for fun.",
-    )
-    val labels = sentToTheModel(character(fields)).map { it.label }
-    assertEquals(
-      listOf(
-        FieldLabel.Nickname,
-        FieldLabel.Description,
-        FieldLabel.AlternateGreeting(1),
-        FieldLabel.AlternateGreeting(3),
-        FieldLabel.GroupGreeting(1),
-        FieldLabel.ExampleMessages,
-        FieldLabel.MainPrompt,
-        FieldLabel.PostHistoryInstructions,
-        FieldLabel.CharactersNote(4, NoteRole.Assistant),
-      ),
-      labels,
-    )
-    assertEquals(FieldLabel.CreatorNotes, creatorNotes(character(fields))?.label)
-    assertNull(creatorNotes(character()))
   }
 
   @Test

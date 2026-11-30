@@ -15,7 +15,10 @@ import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -24,6 +27,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import dev.marzahn.gloriana.logic.assets.AssetHash
 import dev.marzahn.gloriana.logic.characters.AssetSource
+import dev.marzahn.gloriana.logic.characters.Character
 import dev.marzahn.gloriana.logic.characters.CharacterAsset
 import dev.marzahn.gloriana.logic.characters.CharacterFields
 import dev.marzahn.gloriana.logic.characters.ChatsOfDeletedCharacter
@@ -73,7 +77,11 @@ import dev.marzahn.gloriana.ui.resources.pronoun_subjective_spoken
 import dev.marzahn.gloriana.ui.resources.reason_damaged_png
 import dev.marzahn.gloriana.ui.resources.reason_not_a_card
 import dev.marzahn.gloriana.ui.resources.retry
-import dev.marzahn.gloriana.ui.resources.save_pronouns
+import dev.marzahn.gloriana.ui.resources.more
+import dev.marzahn.gloriana.ui.resources.new_character
+import dev.marzahn.gloriana.ui.resources.not_saved_yet
+import dev.marzahn.gloriana.ui.resources.save
+import dev.marzahn.gloriana.ui.resources.save_changes_first
 import dev.marzahn.gloriana.ui.resources.start_chat
 import dev.marzahn.gloriana.ui.setup.CharacterStep
 import dev.marzahn.gloriana.ui.setup.CharacterStepActions
@@ -215,24 +223,27 @@ class CharacterScreensTest {
     kept = KeptCardFields(tags = listOf("sea", "adventure")),
   )
 
-  private fun shown(character: dev.marzahn.gloriana.logic.characters.Character, export: ExportState? = null) =
-    CharacterPageState.Shown(character, avatarPath = null, export = export, delete = DeleteState())
+  private fun shown(character: Character, export: ExportState? = null) = shownPage(character, export)
+
+  private fun ComposeUiTest.top(text: String): Float =
+    onAllNodesWithText(text).onFirst().fetchSemanticsNode().positionInRoot.y
 
   @Test
-  fun `the page shows filled fields in order and hides empty ones`() = runComposeUiTest {
+  fun `the page shows every field in order, empty ones too, ready to edit`() = runComposeUiTest {
     show(phone) { CharacterContent(shown(fullCharacter), PageActions()) }
     onNodeWithText("by Wren · version 2").assertIsDisplayed()
-    val nickname = onNodeWithText(getString(Res.string.field_nickname)).fetchSemanticsNode().positionInRoot.y
-    val pronouns = onNodeWithText(getString(Res.string.field_pronouns)).fetchSemanticsNode().positionInRoot.y
-    val description = onNodeWithText(getString(Res.string.field_description)).fetchSemanticsNode().positionInRoot.y
-    val alternate =
-      onNodeWithText(getString(Res.string.field_alternate_greeting, 1)).fetchSemanticsNode().positionInRoot.y
-    assertTrue(nickname < pronouns && pronouns < description && description < alternate)
-    onNodeWithText(getString(Res.string.field_greeting)).assertDoesNotExist()
+    val order = listOf(
+      top(getString(Res.string.field_nickname)),
+      top(getString(Res.string.field_pronouns)),
+      top(getString(Res.string.field_description)),
+      top(getString(Res.string.field_greeting)),
+      top(getString(Res.string.field_alternate_greeting, 1)),
+      top(getString(Res.string.field_tags)),
+    )
+    assertEquals(order.sorted(), order)
+    onNode(hasText("Ahoy!")).assertExists()
+    onNode(hasText("sea, adventure")).assertExists()
     onNodeWithContentDescription(getString(Res.string.pronoun_subjective_spoken, "char sub")).assertExists()
-    onNodeWithText(getString(Res.string.save_pronouns)).assertIsNotEnabled()
-    onNodeWithText(getString(Res.string.field_tags)).assertExists()
-    onNodeWithText("sea, adventure").assertExists()
   }
 
   @Test
@@ -244,29 +255,57 @@ class CharacterScreensTest {
   }
 
   @Test
-  fun `edit is drawn but not available`() = runComposeUiTest {
+  fun `a saved page has no Edit button and Save stays off until something changes`() = runComposeUiTest {
     show(phone) { CharacterContent(shown(fullCharacter), PageActions()) }
-    onNodeWithContentDescription(getString(Res.string.edit)).assertIsNotEnabled()
-      .assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.StateDescription))
+    onAllNodesWithText(getString(Res.string.edit)).assertCountEquals(0)
+    onNodeWithText(getString(Res.string.save)).assertIsNotEnabled()
   }
 
   @Test
-  fun `a phone's page offers Start a chat beside Export`() = runComposeUiTest {
+  fun `a changed copy turns Save on and Export waits for it`() = runComposeUiTest {
+    val stored = shown(fullCharacter)
+    val changed = stored.copy(
+      session = CharacterSession(
+        unsaved = unsavedCopyOf(stored.copy).edited(CharacterEdit.SetText(CharacterText.Name, "Tam")),
+      ),
+    )
+    var saved = false
+    show(phone) { CharacterContent(changed, PageActions(onSave = { saved = true })) }
+    onNodeWithText(getString(Res.string.save)).assertIsEnabled().performClick()
+    assertTrue(saved)
+    onNodeWithContentDescription(getString(Res.string.more)).performClick()
+    onNodeWithText(getString(Res.string.save_changes_first)).assertIsDisplayed()
+  }
+
+  @Test
+  fun `a new page shows its placeholder name, Not saved yet, and no Start a chat`() = runComposeUiTest {
+    show(phone) { CharacterContent(newPage(), PageActions()) }
+    onNodeWithText(getString(Res.string.new_character)).assertIsDisplayed()
+    onNodeWithText(getString(Res.string.not_saved_yet)).assertIsDisplayed()
+    onAllNodesWithText(getString(Res.string.start_chat)).assertCountEquals(0)
+    onAllNodesWithContentDescription(getString(Res.string.more)).assertCountEquals(0)
+    onNodeWithText(getString(Res.string.save)).assertIsEnabled()
+  }
+
+  @Test
+  fun `a phone's page offers Start a chat beside Save and Export in More`() = runComposeUiTest {
     show(phone) { CharacterContent(shown(fullCharacter), PageActions()) }
     onNodeWithText(getString(Res.string.start_chat)).assertIsEnabled()
+    onNodeWithContentDescription(getString(Res.string.more)).performClick()
     onNodeWithText(getString(Res.string.export)).assertIsDisplayed()
   }
 
   @Test
-  fun `a wide window's page offers Start a chat beside Export`() = runComposeUiTest {
+  fun `a wide window's page offers Start a chat beside Save`() = runComposeUiTest {
     show(desktop) { CharacterContent(shown(fullCharacter), PageActions()) }
     onNodeWithText(getString(Res.string.start_chat)).assertIsEnabled()
-    onNodeWithText(getString(Res.string.export)).assertIsDisplayed()
+    onNodeWithText(getString(Res.string.save)).assertIsDisplayed()
   }
 
   @Test
   fun `a running export disables Export and says which file it writes`() = runComposeUiTest {
     show(phone) { CharacterContent(shown(fullCharacter, ExportState.Running("Tamsin.png")), PageActions()) }
+    onNodeWithContentDescription(getString(Res.string.more)).performClick()
     onNode(hasText(getString(Res.string.export)) and SemanticsMatcher.keyIsDefined(SemanticsProperties.Disabled))
       .assertExists()
     onNodeWithText("Exporting Tamsin.png…").assertIsDisplayed()

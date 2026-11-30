@@ -68,6 +68,7 @@ fun GlorianaTextField(
   error: String? = null,
   singleLine: Boolean = true,
   minLines: Int = 1,
+  maxLines: Int = if (singleLine) 1 else MULTI_LINE_MOST,
   textStyle: TextStyle = GlorianaTheme.type.material.bodyLarge,
   visualTransformation: VisualTransformation = VisualTransformation.None,
   keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
@@ -86,6 +87,7 @@ fun GlorianaTextField(
     error = error,
     singleLine = singleLine,
     minLines = minLines,
+    maxLines = maxLines,
     textStyle = textStyle,
     visualTransformation = visualTransformation,
     keyboardOptions = keyboardOptions,
@@ -108,6 +110,7 @@ fun GlorianaTextField(
   error: String? = null,
   singleLine: Boolean = true,
   minLines: Int = 1,
+  maxLines: Int = if (singleLine) 1 else MULTI_LINE_MOST,
   textStyle: TextStyle = GlorianaTheme.type.material.bodyLarge,
   visualTransformation: VisualTransformation = VisualTransformation.None,
   keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
@@ -121,7 +124,7 @@ fun GlorianaTextField(
   val fieldColors = glorianaFieldColors()
   val isError = error != null
   val shape = GlorianaTheme.shapes.control
-  var edited by remember { mutableStateOf(TextFieldValue(value)) }
+  var edited by remember { mutableStateOf(TextFieldValue(value, TextRange(value.length))) }
   val shown = if (edited.text == value) edited else TextFieldValue(value, TextRange(value.length))
   LaunchedEffect(selectAll) { if (selectAll) edited = TextFieldValue(value, TextRange(0, value.length)) }
   val selection = TextSelectionColors(colors.accent, colors.accent.copy(alpha = SELECTION_ALPHA))
@@ -146,7 +149,7 @@ fun GlorianaTextField(
     interactionSource = interactionSource,
     singleLine = singleLine,
     minLines = minLines,
-    maxLines = if (singleLine) 1 else MULTI_LINE_MOST,
+    maxLines = maxLines,
   ) { innerTextField ->
     OutlinedTextFieldDefaults.DecorationBox(
       value = value,

@@ -26,25 +26,22 @@ import dev.marzahn.gloriana.ui.resources.reorder_not_moved_storage
 import dev.marzahn.gloriana.ui.resources.reorder_not_moved_storage_detail
 import dev.marzahn.gloriana.ui.resources.reorder_step
 import org.jetbrains.compose.resources.stringResource
-import kotlin.uuid.Uuid
 
 @Composable
-internal fun ReorderAnnouncement(rows: RowOrder, saved: SavedMove?, modifier: Modifier = Modifier) {
-  val shown = rows.shown
-  val place: (Uuid) -> Pair<Int, Int> = { id -> shown.indexOf(id) + 1 to shown.size }
+internal fun <K> ReorderAnnouncement(rows: RowMoves<K>, news: ReorderNews?, modifier: Modifier = Modifier) {
   val spoken = rows.lift.spoken
   val spokenText = spoken?.let { said ->
-    val (at, of) = place(said.id)
+    val shown = rows.shown
+    val at = shown.indexOf(said.key) + 1
     when (said) {
-      is Spoken.Lifted -> stringResource(Res.string.reorder_lifted, rows.name(said.id), at, of)
-      is Spoken.Stepped -> stringResource(Res.string.reorder_step, rows.name(said.id), at, of)
+      is Spoken.Lifted -> stringResource(Res.string.reorder_lifted, rows.name(said.key), at, shown.size)
+      is Spoken.Stepped -> stringResource(Res.string.reorder_step, rows.name(said.key), at, shown.size)
     }
   }
-  val savedText = saved?.let { stringResource(Res.string.reorder_moved, it.name, place(it.id).first, shown.size) }
-  val savedBefore = remember { saved }
+  val serialBefore = remember { news?.serial }
   var text by remember { mutableStateOf<String?>(null) }
   LaunchedEffect(spoken) { spokenText?.let { text = it } }
-  LaunchedEffect(saved) { if (saved != savedBefore) savedText?.let { text = it } }
+  LaunchedEffect(news?.serial) { news?.takeIf { it.serial != serialBefore }?.let { text = it.text } }
   text?.let { said ->
     Box(
       modifier.size(0.dp).semantics {
@@ -53,6 +50,12 @@ internal fun ReorderAnnouncement(rows: RowOrder, saved: SavedMove?, modifier: Mo
       },
     )
   }
+}
+
+@Composable
+internal fun <K> movedText(rows: RowMoves<K>, name: String, key: K): String {
+  val shown = rows.shown
+  return stringResource(Res.string.reorder_moved, name, shown.indexOf(key) + 1, shown.size)
 }
 
 @Composable

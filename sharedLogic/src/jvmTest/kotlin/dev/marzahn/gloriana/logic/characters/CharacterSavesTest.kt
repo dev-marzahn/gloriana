@@ -133,15 +133,17 @@ class CharacterSavesTest {
   }
 
   @Test
-  fun aNewCharacterGetsBothDatesItsNoteDefaultsAndComesFirst() = runTest {
+  fun aNewCharacterKeepsItsOpeningIdGetsBothDatesItsNoteDefaultsAndComesFirst() = runTest {
     library.importedCharacter(ImporterCorpus.ccv2Json)
     library.clock.epochMillis = SAVED_AT_MILLIS
+    val opening = Uuid.random()
     val draft = CharacterDraft.New.let {
       it.copy(fields = it.fields.copy(name = "Nell", description = "A baker."), tagsText = "bread, town")
     }
 
-    val saved = assertIs<CharacterSaveResult.Saved>(library.saves.create(draft))
+    val saved = assertIs<CharacterSaveResult.Saved>(library.saves.create(opening, draft))
 
+    assertEquals(opening, saved.id)
     val nell = library.character(saved.id)
     assertEquals(saved.id, library.list().first().id)
     assertEquals(CharacterNote("", depth = 4, role = NoteRole.System), nell.fields.characterNote)
@@ -157,7 +159,7 @@ class CharacterSavesTest {
     val wren = library.importedCharacter(ImporterCorpus.ccv1Json)
     val blank = CharacterDraft.New.let { it.copy(fields = it.fields.copy(name = " \t")) }
 
-    val created = library.saves.create(blank)
+    val created = library.saves.create(Uuid.random(), blank)
     val edited = edit(wren) { it.copy(fields = it.fields.copy(name = "")) }
 
     assertEquals(CharacterSaveResult.NameMissing, created)
@@ -232,7 +234,7 @@ class CharacterSavesTest {
     }
     edit(brannoc) { it.copy(fields = it.fields.copy(personality = "Gentle")) }
     val nell = CharacterDraft.New.let { it.copy(fields = it.fields.copy(name = "Nell", firstMessage = "Fresh bread?")) }
-    val created = library.saves.create(nell.copy(pronouns = Pronouns(subject = "she")))
+    val created = library.saves.create(Uuid.random(), nell.copy(pronouns = Pronouns(subject = "she")))
     val ids = listOf(tamsin.id, brannoc.id, assertIs<CharacterSaveResult.Saved>(created).id)
 
     val reimported = ids.map { library.character(it) }.associate { saved ->

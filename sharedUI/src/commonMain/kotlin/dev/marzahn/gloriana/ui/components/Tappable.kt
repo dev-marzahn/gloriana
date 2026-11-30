@@ -8,7 +8,7 @@ import dev.marzahn.gloriana.ui.theme.GlorianaIndication
 
 fun Modifier.tappable(
   shape: Shape,
-  role: Role = Role.Button,
+  role: Role? = Role.Button,
   onClickLabel: String? = null,
   enabled: Boolean = true,
   onClick: () -> Unit,

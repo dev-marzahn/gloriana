@@ -21,11 +21,23 @@ class UnsavedSaves<S, T : Any>(
     refusal: (T) -> R?,
     refused: (S, R) -> S,
     started: (S) -> S = { it },
-  ): SaveStart<T, R>? = cell.claim { current ->
+  ): SaveStart<T, R>? = startPrepared(
+    ready,
+    prepare = { unsaved -> refusal(unsaved.draft)?.let { SaveStart.Refused(it) } ?: SaveStart.Started(unsaved.draft) },
+    refused,
+    started,
+  )
+
+  fun <D : Any, R : Any> startPrepared(
+    ready: (S, UnsavedCopy<T>) -> Boolean,
+    prepare: (UnsavedCopy<T>) -> SaveStart<D, R>,
+    refused: (S, R) -> S,
+    started: (S) -> S = { it },
+  ): SaveStart<D, R>? = cell.claim { current ->
     val unsaved = unsavedIn(current)?.takeIf { ready(current, it) } ?: return@claim null
-    when (val reason = refusal(unsaved.draft)) {
-      null -> savingStarted(current, unsaved, started) to SaveStart.Started(unsaved.draft)
-      else -> refused(current, reason) to SaveStart.Refused(reason)
+    when (val start = prepare(unsaved)) {
+      is SaveStart.Started -> savingStarted(current, unsaved, started) to start
+      is SaveStart.Refused -> refused(current, start.reason) to start
     }
   }
 

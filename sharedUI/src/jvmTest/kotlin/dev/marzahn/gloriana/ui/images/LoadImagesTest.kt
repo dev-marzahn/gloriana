@@ -22,10 +22,9 @@ import dev.marzahn.gloriana.logic.characters.CharacterFields
 import dev.marzahn.gloriana.logic.images.ImageLoading
 import dev.marzahn.gloriana.ui.App
 import dev.marzahn.gloriana.ui.characters.CharacterContent
-import dev.marzahn.gloriana.ui.characters.CharacterPageState
-import dev.marzahn.gloriana.ui.characters.DeleteState
 import dev.marzahn.gloriana.ui.characters.PageActions
 import dev.marzahn.gloriana.ui.characters.character
+import dev.marzahn.gloriana.ui.characters.shownPage
 import dev.marzahn.gloriana.ui.chats.MessageBody
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.destination_settings
@@ -45,12 +44,12 @@ private const val DOT =
 
 @OptIn(ExperimentalTestApi::class)
 class LoadImagesTest {
-  private fun ComposeUiTest.waitFor(matcher: SemanticsMatcher) {
-    waitUntil(timeoutMillis = WAIT_MILLIS) { onAllNodes(matcher).fetchSemanticsNodes().isNotEmpty() }
+  private fun ComposeUiTest.waitFor(matcher: SemanticsMatcher, useUnmergedTree: Boolean = false) {
+    waitUntil(timeoutMillis = WAIT_MILLIS) { onAllNodes(matcher, useUnmergedTree).fetchSemanticsNodes().isNotEmpty() }
   }
 
-  private fun ComposeUiTest.waitForNo(matcher: SemanticsMatcher) {
-    waitUntil(timeoutMillis = WAIT_MILLIS) { onAllNodes(matcher).fetchSemanticsNodes().isEmpty() }
+  private fun ComposeUiTest.waitForNo(matcher: SemanticsMatcher, useUnmergedTree: Boolean = false) {
+    waitUntil(timeoutMillis = WAIT_MILLIS) { onAllNodes(matcher, useUnmergedTree).fetchSemanticsNodes().isEmpty() }
   }
 
   private fun ComposeUiTest.showMessage(library: LiveLibrary, text: String) = setContent {
@@ -84,7 +83,7 @@ class LoadImagesTest {
       val placeholder = hasText(runBlocking { getString(Res.string.image_not_loaded_alt, "A dot") })
       val description = "**See ![A dot]($DOT) here**\n\n<a href=\"https://x.org\"><img src=\"$DOT\" alt=\"A dot\"></a>"
       val tamsin = character(CharacterFields(name = "Tamsin", description = description))
-      val page = CharacterPageState.Shown(tamsin, avatarPath = null, export = null, delete = DeleteState())
+      val page = shownPage(tamsin)
       setContent {
         library.Show {
           GlorianaTheme(WidthClass.of(400.dp)) {
@@ -93,13 +92,13 @@ class LoadImagesTest {
         }
       }
 
-      waitFor(placeholder)
-      onAllNodes(placeholder).assertCountEquals(2)
+      waitFor(placeholder, useUnmergedTree = true)
+      onAllNodes(placeholder, useUnmergedTree = true).assertCountEquals(2)
 
       runBlocking { library.koin.get<ImageLoading>().allow(true) }
 
-      waitFor(hasContentDescription("A dot"))
-      waitForNo(placeholder)
+      waitFor(hasContentDescription("A dot", substring = true), useUnmergedTree = true)
+      waitForNo(placeholder, useUnmergedTree = true)
     }
   }
 

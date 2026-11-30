@@ -10,6 +10,7 @@ import java.nio.file.Files
 import java.nio.file.Path
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.uuid.Uuid
 
 class FaultPointTest {
   @TempDir
@@ -31,8 +32,6 @@ class FaultPointTest {
             CharacterWritePoint.InsertRowWritten -> importFailed to library.importOne(ImporterCorpus.ccv1Json)
             CharacterWritePoint.UpdateChildrenRemoved, CharacterWritePoint.UpdateRowWritten ->
               importFailed to library.importOne(ImporterCorpus.charxUpdated, AlreadyInLibraryChoice.Update)
-            CharacterWritePoint.PronounsRowWritten ->
-              PronounSaveResult.Failed to library.repository.savePronouns(tamsin.id, Pronouns(subject = "she"))
             CharacterWritePoint.EditRowWritten, CharacterWritePoint.EditGreetingsRemoved -> {
               val loaded = CharacterDraft.of(tamsin)
               val edited = loaded.copy(
@@ -59,7 +58,7 @@ class FaultPointTest {
       runTest {
         val nell = CharacterDraft.New.let { it.copy(fields = it.fields.copy(name = "Nell")) }
 
-        assertEquals(CharacterSaveResult.Failed, library.saves.create(nell))
+        assertEquals(CharacterSaveResult.Failed, library.saves.create(Uuid.random(), nell))
         assertEquals(emptyList(), library.list())
         assertEquals(emptyList(), library.database.tombstoneDao().all())
       }

@@ -4,7 +4,6 @@ import dev.marzahn.gloriana.logic.characters.Character
 import dev.marzahn.gloriana.logic.characters.CharacterAsset
 import dev.marzahn.gloriana.logic.characters.CharacterFields
 import dev.marzahn.gloriana.logic.characters.CharacterWritePoint
-import dev.marzahn.gloriana.logic.characters.Pronouns
 import dev.marzahn.gloriana.logic.characters.StoredCard
 import dev.marzahn.gloriana.logic.characters.StoredCharacter
 import dev.marzahn.gloriana.logic.debug.Faults
@@ -38,10 +37,10 @@ internal class CharacterWrites(
   private val characters = database.characterDao()
   private val children = CharacterChildRows(database.characterChildDao(), ids, tombstones)
 
-  suspend fun insert(content: CharacterContent): Uuid = insertNew { content }
+  suspend fun insert(content: CharacterContent): Uuid = insertNew(ids.newId()) { content }
 
-  suspend fun insertNew(content: (now: Long) -> CharacterContent): Uuid = database.writeTransaction {
-    insertAt(clock.now(), content)
+  suspend fun insertNew(id: Uuid, content: (now: Long) -> CharacterContent): Uuid = database.writeTransaction {
+    insertAt(id, clock.now(), content)
   }
 
   suspend fun edit(id: Uuid, edited: (StoredCard, now: Long) -> CharacterRowContent): CharacterEdit =
@@ -68,27 +67,8 @@ internal class CharacterWrites(
     val previous = match?.let { characters.rows(it.id) }
     when (val stored = previous?.stored()) {
       is StoredCharacter.Readable -> replace(previous, replacement(stored.character))
-      is StoredCharacter.Unreadable, null -> CharacterWrite.Inserted(insertAt(clock.now()) { fresh() })
+      is StoredCharacter.Unreadable, null -> CharacterWrite.Inserted(insertAt(ids.newId(), clock.now()) { fresh() })
     }
-  }
-
-  suspend fun replacePronouns(id: Uuid, pronouns: Pronouns): Boolean = database.writeTransaction {
-    val previousUpdatedAt = characters.updatedAt(id)
-    if (previousUpdatedAt != null) {
-      with(pronouns.normalised()) {
-        characters.updatePronouns(
-          id,
-          subject,
-          objective,
-          possessive,
-          possessivePronoun,
-          reflexive,
-          clock.updatedAt(previousUpdatedAt),
-        )
-      }
-      faults.reached(CharacterWritePoint.PronounsRowWritten)
-    }
-    previousUpdatedAt != null
   }
 
   suspend fun delete(id: Uuid, chatsToDelete: Set<Uuid>): Boolean = database.writeTransaction {
@@ -105,8 +85,7 @@ internal class CharacterWrites(
     previous != null
   }
 
-  private suspend fun insertAt(now: Long, content: (now: Long) -> CharacterContent): Uuid {
-    val id = ids.newId()
+  private suspend fun insertAt(id: Uuid, now: Long, content: (now: Long) -> CharacterContent): Uuid {
     val written = content(now)
     val importedAt = maxOf(now, (characters.latestImportedAt() ?: Long.MIN_VALUE) + 1)
     characters.insert(written.row.toEntity(RowStamp(id, importedAt, updatedAt = now)))

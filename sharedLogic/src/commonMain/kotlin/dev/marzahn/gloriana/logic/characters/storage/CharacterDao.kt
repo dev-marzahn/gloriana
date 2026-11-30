@@ -38,24 +38,6 @@ internal interface CharacterDao {
   )
   suspend fun storedHashes(): List<String>
 
-  @Query("SELECT updatedAt FROM characters WHERE id = :id")
-  suspend fun updatedAt(id: Uuid): Long?
-
-  @Query(
-    "UPDATE characters SET pronoun_subject = :subject, pronoun_objective = :objective, " +
-      "pronoun_possessive = :possessive, pronoun_possessivePronoun = :possessivePronoun, " +
-      "pronoun_reflexive = :reflexive, updatedAt = :updatedAt WHERE id = :id",
-  )
-  suspend fun updatePronouns(
-    id: Uuid,
-    subject: String?,
-    objective: String?,
-    possessive: String?,
-    possessivePronoun: String?,
-    reflexive: String?,
-    updatedAt: Long,
-  )
-
   @Insert
   suspend fun insert(character: CharacterEntity)
 

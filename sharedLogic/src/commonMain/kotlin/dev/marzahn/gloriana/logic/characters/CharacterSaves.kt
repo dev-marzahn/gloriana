@@ -37,9 +37,9 @@ class CharacterSaves internal constructor(
     }
   }
 
-  suspend fun create(draft: CharacterDraft): CharacterSaveResult = saving(draft) {
+  suspend fun create(id: Uuid, draft: CharacterDraft): CharacterSaveResult = saving(draft) {
     val values = SavedValues.of(draft)
-    val id = writes.insertNew { now -> CharacterContent(values.row(SaveKind.New, NoFields, now), assets = emptyList()) }
+    writes.insertNew(id) { now -> CharacterContent(values.row(SaveKind.New, NoFields, now), assets = emptyList()) }
     CharacterSaveResult.Saved(id)
   }
 

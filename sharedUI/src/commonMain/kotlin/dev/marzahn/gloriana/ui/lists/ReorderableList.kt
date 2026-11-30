@@ -37,7 +37,7 @@ class ReorderableList internal constructor(
   private val mode: ReorderMode,
   internal val moves: UserOrderMoves<*>,
   val listState: LazyListState,
-  internal val lift: RowLift,
+  internal val lift: RowLift<Uuid>,
   internal val keyOf: (Uuid) -> Any,
   notMoved: State<NotMoved?>,
   saved: State<SavedMove?>,
@@ -86,7 +86,8 @@ fun rememberReorderableList(moves: UserOrderMoves<*>, keyOf: (Uuid) -> Any): Reo
   DisposableEffect(moves) { onDispose { moves.dismiss() } }
   val list = remember(mode, moves, listState, scope, notMoved, saved) {
     val keyOfRow: (Uuid) -> Any = { currentKeyOf(it) }
-    ReorderableList(mode, moves, listState, RowLift(listState, keyOfRow, scope), keyOfRow, notMoved, saved)
+    val lift = RowLift(LazyRowPlaces(listState, keyOfRow), scope)
+    ReorderableList(mode, moves, listState, lift, keyOfRow, notMoved, saved)
   }
   NavigationBackHandler(
     state = rememberNavigationEventState(NavigationEventInfo.None),
@@ -119,7 +120,8 @@ fun <T> ReorderableColumn(
       ReorderableListScope(keys, order, rows, identity.id).content()
       list.listed(keys.keys)
     }
-    ReorderAnnouncement(order, list.saved)
+    val saved = list.saved
+    ReorderAnnouncement(order, saved?.let { ReorderNews(movedText(order, it.name, it.id), it.serial) })
   }
 }
 
