@@ -1,16 +1,12 @@
 package dev.marzahn.gloriana.ui.components
 
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.expandHorizontally
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -19,86 +15,134 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.DrawerState
+import androidx.compose.material3.DrawerValue
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.ModalDrawerSheet
+import androidx.compose.material3.ModalNavigationDrawer
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.min
-import androidx.compose.ui.window.Dialog
-import androidx.navigationevent.NavigationEventInfo
-import androidx.navigationevent.NavigationEventTransitionState
-import androidx.navigationevent.compose.NavigationBackHandler
-import androidx.navigationevent.compose.rememberNavigationEventState
-import dev.marzahn.gloriana.ui.navigation.ShellInsets
+import dev.marzahn.gloriana.ui.navigation.LocalScreenInsets
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import dev.marzahn.gloriana.ui.theme.WidthClass
 import dev.marzahn.gloriana.ui.theme.lookShadow
+import kotlinx.coroutines.flow.filterNotNull
 
 private const val MODAL_WIDTH_SHARE = 0.88f
-private const val BACK_GESTURE_SHIFT = 0.25f
 private val ModalMaxWidth = 360.dp
 private val StandingWidth = 340.dp
 private val StandingPaneMinWidth = 700.dp
 
+class ModalPanel(val open: Boolean, val swipeable: Boolean, val onOpenChange: (opens: Boolean) -> Unit)
+
 @Composable
-fun ModalSidePanel(open: Boolean, onDismiss: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
-  val shown = remember { MutableTransitionState(false) }
-  shown.targetState = open
-  if (!shown.currentState && !shown.targetState) return
+fun ModalSidePanel(
+  modal: ModalPanel,
+  panel: @Composable ColumnScope.() -> Unit,
+  modifier: Modifier = Modifier,
+  content: @Composable () -> Unit,
+) {
+  val appDirection = LocalLayoutDirection.current
   val colors = GlorianaTheme.colors
-  val motion = GlorianaTheme.motion
-  val drawnByPanel = Scrim(colors.scrim, 0f)
-  Dialog(onDismiss, dialogProperties(drawnByPanel, dismissible = true, edgeToEdge = true)) {
-    ApplyDialogScrim(drawnByPanel)
-    EdgeToEdgeDialogBars()
-    val back = rememberNavigationEventState(NavigationEventInfo.None)
-    NavigationBackHandler(back, isBackEnabled = open, onBackCompleted = onDismiss)
-    val backProgress = (back.transitionState as? NavigationEventTransitionState.InProgress)?.latestEvent?.progress ?: 0f
-    val towardEnd = endEdgeSign()
-    BoxWithConstraints(Modifier.fillMaxSize()) {
-      val width = min(maxWidth * MODAL_WIDTH_SHARE, ModalMaxWidth)
-      AnimatedVisibility(shown, enter = fadeIn(motion.standard.tween()), exit = fadeOut(motion.standard.tween())) {
-        val outside = Modifier.clickable(interactionSource = null, indication = null, onClick = onDismiss)
-        Box(Modifier.fillMaxSize().background(colors.scrim.copy(alpha = colors.scrimAlpha)).then(outside))
-      }
-      AnimatedVisibility(
-        shown,
-        Modifier
-          .align(Alignment.CenterEnd)
-          .graphicsLayer { translationX = towardEnd * backProgress * BACK_GESTURE_SHIFT * size.width },
-        enter = slideInHorizontally(motion.enter.tween()) { (it * towardEnd).toInt() },
-        exit = slideOutHorizontally(motion.exit.tween()) { (it * towardEnd).toInt() },
+  val drawer = rememberPanelDrawer(modal.open, modal.onOpenChange)
+  BoxWithConstraints(modifier) {
+    val sheetWidth = min(maxWidth * MODAL_WIDTH_SHARE, ModalMaxWidth)
+    CompositionLocalProvider(LocalLayoutDirection provides appDirection.mirrored()) {
+      ModalNavigationDrawer(
+        drawerContent = {
+          ModalPanelSheet(drawer, sheetWidth) {
+            CompositionLocalProvider(LocalLayoutDirection provides appDirection) {
+              Column(Modifier.fillMaxSize().imePadding().holdsFocusOnceOpen(drawer), content = panel)
+            }
+          }
+        },
+        drawerState = drawer,
+        gesturesEnabled = modal.swipeable,
+        scrimColor = colors.scrim.copy(alpha = colors.scrimAlpha),
       ) {
-        ModalPanelSurface(width, content)
+        CompositionLocalProvider(LocalLayoutDirection provides appDirection, content = content)
       }
     }
   }
 }
 
 @Composable
-private fun ModalPanelSurface(width: Dp, content: @Composable ColumnScope.() -> Unit) {
+private fun ModalPanelSheet(drawer: DrawerState, width: Dp, content: @Composable () -> Unit) {
   val colors = GlorianaTheme.colors
   val radius = GlorianaTheme.shapes.panelRadius
-  val shape = RoundedCornerShape(topStart = radius, bottomStart = radius)
-  Column(
-    Modifier
-      .width(width)
-      .fillMaxHeight()
-      .lookShadow(GlorianaTheme.shadows.elevated, shape)
-      .background(colors.raised, shape)
-      .windowInsetsPadding(ShellInsets.safeDrawingWithoutKeyboard)
-      .imePadding(),
-    content = content,
-  )
+  val shape = RoundedCornerShape(topEnd = radius, bottomEnd = radius)
+  val widthPx = with(LocalDensity.current) { width.toPx() }
+  val sheetVisible by remember(drawer, widthPx) { derivedStateOf { drawer.showsPartOfSheet(widthPx) } }
+  val shadow = if (sheetVisible) Modifier.lookShadow(GlorianaTheme.shadows.elevated, shape) else Modifier
+  ModalDrawerSheet(
+    drawerState = drawer,
+    modifier = Modifier.width(width).then(shadow),
+    drawerShape = shape,
+    drawerContainerColor = colors.raised,
+    drawerContentColor = LocalContentColor.current,
+    drawerTonalElevation = 0.dp,
+    windowInsets = LocalScreenInsets.current,
+  ) {
+    if (sheetVisible) content()
+  }
 }
+
+private fun DrawerState.showsPartOfSheet(sheetWidthPx: Float): Boolean {
+  val offset = currentOffset
+  val measured = !offset.isNaN()
+  return measured && offset > -sheetWidthPx
+}
+
+@Composable
+private fun Modifier.holdsFocusOnceOpen(drawer: DrawerState): Modifier {
+  val entry = remember { FocusRequester() }
+  val settledOpen by remember(drawer) { derivedStateOf { drawer.settledValue() == DrawerValue.Open } }
+  LaunchedEffect(settledOpen) { if (settledOpen) entry.requestFocus() }
+  return focusRequester(entry).focusProperties { onExit = { cancelFocusChange() } }.focusGroup()
+}
+
+@Composable
+private fun rememberPanelDrawer(open: Boolean, onOpenChange: (opens: Boolean) -> Unit): DrawerState {
+  val drawer = remember { DrawerState(open.toDrawerValue()) }
+  val wanted by rememberUpdatedState(open)
+  val report by rememberUpdatedState(onOpenChange)
+  LaunchedEffect(drawer) {
+    snapshotFlow { drawer.settledValue() }
+      .filterNotNull()
+      .collect { settled -> if (settled != wanted.toDrawerValue()) report(settled == DrawerValue.Open) }
+  }
+  LaunchedEffect(drawer, open) {
+    if (drawer.settledValue() == open.toDrawerValue()) return@LaunchedEffect
+    if (open) drawer.open() else drawer.close()
+  }
+  return drawer
+}
+
+private fun DrawerState.settledValue(): DrawerValue? =
+  currentValue.takeIf { !isAnimationRunning && it == targetValue }
+
+private fun Boolean.toDrawerValue() = if (this) DrawerValue.Open else DrawerValue.Closed
+
+private fun LayoutDirection.mirrored() = if (this == LayoutDirection.Ltr) LayoutDirection.Rtl else LayoutDirection.Ltr
 
 @Composable
 fun StandingSidePanel(open: Boolean, modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {

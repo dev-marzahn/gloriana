@@ -83,7 +83,6 @@
     <string name="message_speaker_you">You</string>
     <string name="message_image">Image</string>
     <string name="chat_settings">Chat settings</string>
-    <string name="chat_settings_close">Close chat settings</string>
     <string name="chat_no_greeting">%1$s's card has no greeting, so the chat starts empty.</string>
     <string name="chat_no_greeting_hint">Write the first message.</string>
     <string name="chat_not_loaded">This chat couldn't be loaded.</string>

@@ -16,6 +16,7 @@ import androidx.compose.ui.unit.dp
 import dev.marzahn.gloriana.ui.components.Edge
 import dev.marzahn.gloriana.ui.components.EdgeIcon
 import dev.marzahn.gloriana.ui.components.EdgeIconButton
+import dev.marzahn.gloriana.ui.components.EdgeIconToggle
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.chat_back
 import dev.marzahn.gloriana.ui.resources.chat_character_deleted
@@ -32,7 +33,7 @@ private val AvatarSideExpanded = 36.dp
 
 class HeaderActions(
   val onBack: () -> Unit,
-  val onTogglePanel: (standing: Boolean, open: Boolean) -> Unit,
+  val onTogglePanel: (standing: Boolean, opens: Boolean) -> Unit,
 )
 
 class HeaderPanel(val standing: Boolean, val standingOpen: Boolean)
@@ -97,12 +98,12 @@ private fun HeaderTitle(page: ChatPage, expanded: Boolean, modifier: Modifier = 
 @Composable
 private fun PanelToggle(panel: HeaderPanel, actions: HeaderActions) {
   val open = panel.standingOpen
-  EdgeIconButton(
+  EdgeIconToggle(
     if (open) EdgeIcon.PanelClose else EdgeIcon.PanelOpen,
     stringResource(Res.string.chat_settings),
-    { actions.onTogglePanel(panel.standing, open) },
+    checked = open,
+    onCheckedChange = { opens -> actions.onTogglePanel(panel.standing, opens) },
     Edge.End,
     GlorianaTheme.gutter,
-    selected = open,
   )
 }

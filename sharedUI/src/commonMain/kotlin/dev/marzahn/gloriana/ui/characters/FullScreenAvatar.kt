@@ -123,7 +123,7 @@ private fun TopBar(name: String, onClose: () -> Unit, modifier: Modifier = Modif
   Row(
     modifier
       .fillMaxWidth()
-      .windowInsetsPadding(ShellInsets.safeDrawingWithoutKeyboard)
+      .windowInsetsPadding(ShellInsets.safeArea)
       .padding(GlorianaTheme.spacing.s8),
     verticalAlignment = Alignment.CenterVertically,
   ) {

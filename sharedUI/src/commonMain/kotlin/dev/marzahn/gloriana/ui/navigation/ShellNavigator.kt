@@ -35,6 +35,8 @@ class ShellNavigator(
 
   val atRoot: Boolean get() = isAtRoot(current)
 
+  val depth: Int get() = stack(current).lastIndex
+
   val canLeaveToHome: Boolean get() = atRoot && current != Destination.Home
 
   var reselections by mutableIntStateOf(0)

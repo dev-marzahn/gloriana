@@ -32,6 +32,7 @@ import dev.marzahn.gloriana.ui.resources.picker_back
 import dev.marzahn.gloriana.ui.resources.picker_clear_search
 import dev.marzahn.gloriana.ui.resources.picker_count
 import dev.marzahn.gloriana.ui.resources.picker_picked
+import dev.marzahn.gloriana.ui.testing.WithoutSystemBars
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import dev.marzahn.gloriana.ui.theme.WidthClass
 import kotlinx.coroutines.runBlocking
@@ -60,8 +61,10 @@ class ModelPickerTest {
   private fun ComposeUiTest.show(current: String = "mistral-7b", width: Dp = 400.dp, height: Dp = 800.dp) =
     setContent {
       Box(Modifier.size(width, height)) {
-        GlorianaTheme(WidthClass.of(width)) {
-          ModelPicker("api.example.com", ModelList.Listed(models), current, { picked = it }, {}, { dismissed++ })
+        WithoutSystemBars {
+          GlorianaTheme(WidthClass.of(width)) {
+            ModelPicker("api.example.com", ModelList.Listed(models), current, { picked = it }, {}, { dismissed++ })
+          }
         }
       }
     }
@@ -170,9 +173,11 @@ class ModelPickerTest {
   fun `the match is in the accent at weight 600 in the name and the id`() = runComposeUiTest {
     var accent = Color.Unspecified
     setContent {
-      GlorianaTheme(WidthClass.Compact) {
-        accent = GlorianaTheme.colors.accentText
-        ModelPicker("api.example.com", ModelList.Listed(models), "mistral-7b", { picked = it }, {}, {})
+      WithoutSystemBars {
+        GlorianaTheme(WidthClass.Compact) {
+          accent = GlorianaTheme.colors.accentText
+          ModelPicker("api.example.com", ModelList.Listed(models), "mistral-7b", { picked = it }, {}, {})
+        }
       }
     }
     onNode(hasText("Search 3 models")).performTextInput("llama")

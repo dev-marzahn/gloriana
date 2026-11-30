@@ -2,7 +2,9 @@ package dev.marzahn.gloriana.ui.components
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
@@ -11,9 +13,11 @@ import androidx.compose.material3.SwitchDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.painter.Painter
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import dev.marzahn.gloriana.ui.theme.InteractionState
@@ -46,7 +50,6 @@ fun GlorianaIconButton(
   modifier: Modifier = Modifier,
   enabled: Boolean = true,
   stateDescription: String? = null,
-  selected: Boolean = false,
 ) {
   val interactionSource = remember { MutableInteractionSource() }
   val colors = GlorianaTheme.colors
@@ -57,7 +60,6 @@ fun GlorianaIconButton(
       onClick = onClick,
       modifier = Modifier
         .size(IconButtonSize)
-        .background(if (selected) colors.accentSoft else Color.Transparent, shape)
         .describingState(stateDescription),
       enabled = enabled,
       shape = shape,
@@ -70,6 +72,39 @@ fun GlorianaIconButton(
       interactionSource = interactionSource,
     ) {
       Icon(icon, contentDescription)
+    }
+  }
+}
+
+@Composable
+fun GlorianaIconToggle(
+  icon: Painter,
+  contentDescription: String,
+  checked: Boolean,
+  onCheckedChange: (Boolean) -> Unit,
+  modifier: Modifier = Modifier,
+) {
+  val interactionSource = remember { MutableInteractionSource() }
+  val colors = GlorianaTheme.colors
+  val shape = GlorianaTheme.shapes.control
+  val checkedFill by animateLookColor(if (checked) colors.accentSoft else Color.Transparent)
+  val interactionFill by animateLookColor(colors.fillFor(interactionSource.interactionState()))
+  ControlFrame(interactionSource, shape, modifier) {
+    Box(
+      Modifier
+        .size(IconButtonSize)
+        .background(checkedFill, shape)
+        .background(interactionFill, shape)
+        .toggleable(
+          checked,
+          interactionSource,
+          indication = null,
+          role = Role.Switch,
+          onValueChange = onCheckedChange,
+        ),
+      contentAlignment = Alignment.Center,
+    ) {
+      Icon(icon, contentDescription, tint = colors.textMuted)
     }
   }
 }

@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.runtime.Composable
@@ -32,6 +33,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.marzahn.gloriana.logic.storage.IdFactory
 import dev.marzahn.gloriana.ui.characters.openCharacterFromChat
+import dev.marzahn.gloriana.ui.components.ModalPanel
 import dev.marzahn.gloriana.ui.components.ModalSidePanel
 import dev.marzahn.gloriana.ui.components.RetryNote
 import dev.marzahn.gloriana.ui.components.StandingSidePanel
@@ -44,6 +46,7 @@ import dev.marzahn.gloriana.ui.files.SavedFileType
 import dev.marzahn.gloriana.ui.files.proposedFileName
 import dev.marzahn.gloriana.ui.files.rememberFileSaver
 import dev.marzahn.gloriana.ui.navigation.Destination
+import dev.marzahn.gloriana.ui.navigation.LocalScreenInsets
 import dev.marzahn.gloriana.ui.navigation.LocalShellNavigator
 import dev.marzahn.gloriana.ui.navigation.Opening
 import dev.marzahn.gloriana.ui.navigation.ShellNavigator
@@ -175,13 +178,14 @@ private fun chatActions(on: (ChatIntent) -> Unit, panel: PanelControl, navigatio
   return ChatScreenActions(
     header = HeaderActions(
       onBack = navigation.onBack,
-      onTogglePanel = { standing, open -> if (open) panel.close(standing) else panel.open(null, standing) },
+      onTogglePanel = { standing, opens -> if (opens) panel.open(null, standing) else panel.close(standing) },
     ),
     messages = MessageActions({ on(ChatIntent.Retry) }, openSaved),
     composer = ComposerActions({ on(ChatIntent.Send) }, { on(ChatIntent.Stop) }),
     notes = NoteActions({ on(ChatIntent.DismissNote) }, openSaved, navigation.onExport) { on(ChatIntent.RetryDelete) },
     panel = { standing ->
       PanelActions(
+        onOpen = { panel.open(null, standing) },
         onClose = { panel.close(standing) },
         onOpenPicker = { panel.picking = it },
         onPick = { kind, id -> on(ChatIntent.Change(kind, id)) },
@@ -224,18 +228,27 @@ internal fun ChatContent(
     val standing = sidePanelStands(GlorianaTheme.widthClass, maxWidth)
     val open = if (standing) place.standingOpen else place.modalOpen
     val panel = actions.panel(standing)
-    Row(Modifier.fillMaxSize()) {
-      Column(Modifier.weight(1f).fillMaxHeight()) {
-        ChatHeader(ui.state, HeaderPanel(standing, standing && open), actions.header)
-        HorizontalDivider(thickness = 1.dp, color = GlorianaTheme.colors.borderSubtle)
-        ChatBody(ui, draft, actions, Modifier.weight(1f))
+    val modalAvailable = !standing && page != null
+    val modal = ModalPanel(
+      open = modalAvailable && open,
+      swipeable = modalAvailable,
+      onOpenChange = { opens -> if (opens) panel.onOpen() else panel.onClose() },
+    )
+    ModalSidePanel(
+      modal,
+      panel = { if (page != null) ChatSettingsPanel(page, place.picking, times, panel) },
+      modifier = Modifier.fillMaxSize(),
+    ) {
+      Row(Modifier.fillMaxSize().windowInsetsPadding(LocalScreenInsets.current)) {
+        Column(Modifier.weight(1f).fillMaxHeight()) {
+          ChatHeader(ui.state, HeaderPanel(standing, standing && open), actions.header)
+          HorizontalDivider(thickness = 1.dp, color = GlorianaTheme.colors.borderSubtle)
+          ChatBody(ui, draft, actions, Modifier.weight(1f))
+        }
+        if (standing && page != null) {
+          StandingSidePanel(open) { ChatSettingsPanel(page, place.picking, times, panel) }
+        }
       }
-      if (standing && page != null) {
-        StandingSidePanel(open) { ChatSettingsPanel(page, place.picking, times, panel) }
-      }
-    }
-    if (!standing && page != null) {
-      ModalSidePanel(open, panel.onClose) { ChatSettingsPanel(page, place.picking, times, panel) }
     }
     val ask = ui.ask
     if (ask != null && page != null) ChatAskShown(ask, page, actions.asks)

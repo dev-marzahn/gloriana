@@ -15,6 +15,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.SnackbarHostState
@@ -86,21 +87,25 @@ private fun Destinations(
 ) {
   val navigation = GlorianaTheme.widthClass.navigation
   val shellModifier = Modifier.fillMaxSize()
-  val besideRail = @Composable { rail: @Composable () -> Unit ->
-    Row(shellModifier) {
-      rail()
-      val insets = ShellInsets.besideRail
-      DestinationContent(navigator, entries, navigation, messages, Modifier.weight(1f).windowInsetsPadding(insets))
-    }
-  }
   when (navigation) {
     Navigation.Bar -> Column(shellModifier) {
-      val insets = if (navigator.atRoot) ShellInsets.topLevelScreen else ShellInsets.safeDrawingWithoutKeyboard
-      DestinationContent(navigator, entries, navigation, messages, Modifier.weight(1f).windowInsetsPadding(insets))
+      val insets = ScreenInsets(ShellInsets.topLevelScreen, ShellInsets.safeArea)
+      val messagesInsets = insets.forDepth(navigator.depth)
+      DestinationContent(navigator, entries, navigation, messages, insets, messagesInsets, Modifier.weight(1f))
       if (navigator.atRoot) GlorianaNavigationBar(navigator.current, navigator::select)
     }
-    Navigation.LabelledRail -> besideRail { LabelledNavigationRail(navigator.current, navigator::select) }
-    Navigation.Workbench -> besideRail { WorkbenchRail(navigator.current, navigator::select) }
+    Navigation.LabelledRail -> Row(shellModifier) {
+      LabelledNavigationRail(navigator.current, navigator::select)
+      val besideRail = ShellInsets.besideRail
+      val insets = ScreenInsets(besideRail, besideRail)
+      DestinationContent(navigator, entries, navigation, messages, insets, besideRail, Modifier.weight(1f))
+    }
+    Navigation.Workbench -> Row(shellModifier) {
+      WorkbenchRail(navigator.current, navigator::select)
+      val panesPadThemselves = ScreenInsets(root = WindowInsets(0), pushed = ShellInsets.workbenchDetailPaneBottom)
+      val besideRail = ShellInsets.besideRail
+      DestinationContent(navigator, entries, navigation, messages, panesPadThemselves, besideRail, Modifier.weight(1f))
+    }
   }
   NavigationBackHandler(
     state = rememberNavigationEventState(NavigationEventInfo.None),
@@ -115,6 +120,8 @@ private fun DestinationContent(
   entries: Map<Destination, List<NavEntry<NavKey>>>,
   navigation: Navigation,
   messages: AppMessages,
+  insets: ScreenInsets,
+  messagesInsets: WindowInsets,
   modifier: Modifier = Modifier,
 ) {
   val push = rememberPushTransitions()
@@ -126,8 +133,9 @@ private fun DestinationContent(
       modifier = Modifier.fillMaxSize(),
       transitionSpec = { fadeIn(motion.fadeThroughIn.tween()) togetherWith fadeOut(motion.fadeThroughOut.tween()) },
     ) { destination ->
+      val stack = entries.getValue(destination)
       NavDisplay(
-        entries = entries.getValue(destination),
+        entries = remember(stack, insets) { insets.around(stack) },
         sceneStrategies = sceneStrategies,
         transitionSpec = { push.forward() },
         popTransitionSpec = { push.backward() },
@@ -135,7 +143,7 @@ private fun DestinationContent(
         onBack = { navigator.pop(destination) },
       )
     }
-    MessagesHost(messages, navigator, Modifier.align(Alignment.BottomCenter))
+    MessagesHost(messages, navigator, Modifier.align(Alignment.BottomCenter).windowInsetsPadding(messagesInsets))
   }
 }
 

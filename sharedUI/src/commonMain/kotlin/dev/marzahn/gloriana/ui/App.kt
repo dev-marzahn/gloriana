@@ -3,8 +3,10 @@ package dev.marzahn.gloriana.ui
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -22,10 +24,12 @@ import dev.marzahn.gloriana.logic.settings.StartTabs
 import dev.marzahn.gloriana.ui.connections.KeysGateBeforeShell
 import dev.marzahn.gloriana.ui.messages.AppMessages
 import dev.marzahn.gloriana.ui.navigation.Destination
+import dev.marzahn.gloriana.ui.navigation.LocalSafeArea
 import dev.marzahn.gloriana.ui.navigation.QuitQuestion
 import dev.marzahn.gloriana.ui.navigation.QuitRequests
 import dev.marzahn.gloriana.ui.navigation.RecordShownTabs
 import dev.marzahn.gloriana.ui.navigation.Shell
+import dev.marzahn.gloriana.ui.navigation.ShellInsets
 import dev.marzahn.gloriana.ui.navigation.ShellNavigator
 import dev.marzahn.gloriana.ui.navigation.platformHasSystemBack
 import dev.marzahn.gloriana.ui.navigation.rememberShellNavigator
@@ -108,6 +112,7 @@ internal fun GlorianaApp(
   quitRequests: QuitRequests = remember { QuitRequests() },
   setupGate: SetupGate = SetupGate.Ended,
   beforeShell: @Composable (shell: @Composable () -> Unit) -> Unit = { shell -> shell() },
+  safeArea: WindowInsets = ShellInsets.systemSafeArea,
 ) {
   val decorators = listOf(
     rememberSaveableStateHolderNavEntryDecorator<NavKey>(),
@@ -116,8 +121,10 @@ internal fun GlorianaApp(
   val entries = Destination.entries.associateWith { destination ->
     rememberDecoratedNavEntries(navigator.stack(destination), decorators, entryProvider)
   }
-  ThemedForItsWidth(modifier) {
-    QuitQuestion(navigator, quitRequests)
-    beforeShell { Shell(navigator, entries, hasSystemBack, messages, setupGate) }
+  CompositionLocalProvider(LocalSafeArea provides safeArea) {
+    ThemedForItsWidth(modifier) {
+      QuitQuestion(navigator, quitRequests)
+      beforeShell { Shell(navigator, entries, hasSystemBack, messages, setupGate) }
+    }
   }
 }

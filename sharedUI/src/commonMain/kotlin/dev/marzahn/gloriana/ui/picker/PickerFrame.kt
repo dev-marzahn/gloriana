@@ -55,7 +55,7 @@ class PickerFrame(val exit: PickerExit, val surface: SkeletonSurface)
 @Composable
 fun PickerDialog(
   onDismiss: () -> Unit,
-  safeArea: WindowInsets = ShellInsets.safeDrawingWithoutKeyboard,
+  safeArea: WindowInsets = ShellInsets.safeArea,
   content: @Composable ColumnScope.(PickerFrame) -> Unit,
 ) {
   val colors = GlorianaTheme.colors

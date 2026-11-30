@@ -147,7 +147,7 @@ internal fun UnlockContent(gate: KeysGate.Shown, onIntent: (GateIntent) -> Unit,
     modifier
       .fillMaxSize()
       .background(GlorianaTheme.colors.canvas)
-      .windowInsetsPadding(ShellInsets.safeDrawingWithoutKeyboard)
+      .windowInsetsPadding(ShellInsets.safeArea)
       .verticalScroll(rememberScrollState())
       .padding(spacing.s24),
     contentAlignment = Alignment.Center,
