@@ -22,6 +22,8 @@ import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -31,6 +33,7 @@ import dev.marzahn.gloriana.ui.components.tappable
 import dev.marzahn.gloriana.ui.picker.PickerExit
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.chat_character_deleted
+import dev.marzahn.gloriana.ui.resources.chat_settings
 import dev.marzahn.gloriana.ui.resources.chat_settings_change_line
 import dev.marzahn.gloriana.ui.resources.chat_settings_chat
 import dev.marzahn.gloriana.ui.resources.chat_settings_not_set
@@ -63,6 +66,7 @@ private val PanelAvatarSize = 72.dp
 private enum class RowTone { Normal, Danger }
 
 class PanelActions(
+  val onOpen: () -> Unit,
   val onClose: () -> Unit,
   val onOpenPicker: (PickerKind?) -> Unit,
   val onPick: (PickerKind, Uuid) -> Unit,
@@ -103,13 +107,28 @@ internal fun ColumnScope.ChatSettingsPanel(
       .weight(1f)
       .fillMaxWidth()
       .verticalScroll(rememberScrollState())
-      .padding(spacing.s16),
-    verticalArrangement = Arrangement.spacedBy(spacing.s8),
+      .padding(start = spacing.s16, end = spacing.s16, bottom = spacing.s16),
   ) {
-    CharacterBlock(page, times, actions.onOpenCharacter)
-    if (page.canGoOn) ThisChatGroup(page, actions)
-    ChatGroup(page, actions)
+    PanelHeading(stringResource(Res.string.chat_settings), Modifier.fillMaxWidth().height(spacing.s16))
+    Column(verticalArrangement = Arrangement.spacedBy(spacing.s8)) { PanelRows(page, times, actions) }
   }
+}
+
+@Composable
+private fun PanelHeading(text: String, modifier: Modifier = Modifier) {
+  Spacer(
+    modifier.semantics {
+      heading()
+      contentDescription = text
+    },
+  )
+}
+
+@Composable
+private fun PanelRows(page: ChatPage, times: ChatTimes, actions: PanelActions) {
+  CharacterBlock(page, times, actions.onOpenCharacter)
+  if (page.canGoOn) ThisChatGroup(page, actions)
+  ChatGroup(page, actions)
 }
 
 @Composable

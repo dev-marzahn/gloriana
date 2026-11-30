@@ -90,7 +90,7 @@ class ChatScreenTest {
     messages = MessageActions(onRetry = { recorded.retried++ }, onOpenConnection = {}),
     composer = ComposerActions(onSend = { recorded.sent++ }, onStop = { recorded.stopped++ }),
     notes = NoteActions({}, {}, {}, {}),
-    panel = { PanelActions({}, {}, { _, _ -> }, {}, {}, {}, {}) },
+    panel = { PanelActions({}, {}, {}, { _, _ -> }, {}, {}, {}, {}) },
     asks = AskActions({}, {}, {}, {}, {}, {}),
     onRetryLoading = {},
   )

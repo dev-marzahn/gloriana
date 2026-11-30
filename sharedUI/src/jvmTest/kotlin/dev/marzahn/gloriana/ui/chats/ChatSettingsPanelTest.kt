@@ -13,6 +13,7 @@ import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.v2.runComposeUiTest
@@ -58,6 +59,7 @@ class ChatSettingsPanelTest {
 
   private fun ComposeUiTest.show(page: ChatPage, recorded: Recorded = Recorded()) {
     val actions = PanelActions(
+      onOpen = {},
       onClose = {},
       onOpenPicker = {},
       onPick = { _, _ -> },
@@ -93,6 +95,27 @@ class ChatSettingsPanelTest {
   }
 
   private fun openCharacter() = opensCharacterPage("Ada")
+
+  private fun ComposeUiTest.assertHeadingOverTheTopGap() {
+    val heading = onNode(isHeading() and hasContentDescription(text(Res.string.chat_settings)))
+      .getUnclippedBoundsInRoot()
+    assertEquals(0.dp, heading.top, "the heading's top")
+    assertEquals(16.dp, heading.bottom, "the heading's bottom")
+    assertEquals(16.dp, heading.left, "the heading's start")
+  }
+
+  @Test
+  fun `a living chat's panel starts with a screen-reader heading over the 16 dp above the first block`() =
+    runComposeUiTest {
+      show(page(ChatSpeaker.Of(characterId, "Ada", null)))
+      assertHeadingOverTheTopGap()
+    }
+
+  @Test
+  fun `the panel of a kept chat starts with the same screen-reader heading`() = runComposeUiTest {
+    show(page(ChatSpeaker.Deleted))
+    assertHeadingOverTheTopGap()
+  }
 
   @Test
   fun `the Character block starts 16 dp below the top, on the panel's 16 dp gutters`() = runComposeUiTest {

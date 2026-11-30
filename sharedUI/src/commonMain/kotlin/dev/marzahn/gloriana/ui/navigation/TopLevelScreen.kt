@@ -15,12 +15,14 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.navigation3.runtime.NavEntry
@@ -35,6 +37,8 @@ private val TitleRowHeight = 64.dp
 private val TopBarHeight = 48.dp
 private val ListPaneWidth = 330.dp
 private val DetailMaxWidth = 700.dp
+
+const val WORKBENCH_DETAIL_PANE_TAG = "workbench-detail-pane"
 
 sealed interface TopLevelContent {
   val idle: EmptyBlock
@@ -106,7 +110,8 @@ private fun Workbench(
   Column(modifier.fillMaxSize()) {
     TopBar(destination, content)
     Row(Modifier.weight(1f).fillMaxWidth()) {
-      Column(Modifier.width(ListPaneWidth).fillMaxHeight().background(colors.pane)) {
+      val listPane = Modifier.width(ListPaneWidth).fillMaxHeight().background(colors.pane)
+      Column(listPane.windowInsetsPadding(ShellInsets.workbenchListPane)) {
         kindPicker?.let { Box(Modifier.fillMaxWidth().padding(GlorianaTheme.spacing.s8)) { it() } }
         if (content.reordering) ReorderHint(withKeys = true, GlorianaTheme.spacing.s16)
         if (content is TopLevelContent.Items) Box(Modifier.weight(1f)) { content.list {} }
@@ -122,7 +127,7 @@ private fun DetailPane(detail: NavEntry<NavKey>?, idle: EmptyBlock, modifier: Mo
   val motion = GlorianaTheme.motion
   AnimatedContent(
     targetState = detail,
-    modifier = modifier.background(GlorianaTheme.colors.canvas),
+    modifier = modifier.background(GlorianaTheme.colors.canvas).testTag(WORKBENCH_DETAIL_PANE_TAG),
     transitionSpec = { fadeIn(motion.paneIn.tween()) togetherWith fadeOut(motion.paneOut.tween()) },
     contentAlignment = Alignment.TopCenter,
     contentKey = { it?.contentKey },
@@ -132,7 +137,8 @@ private fun DetailPane(detail: NavEntry<NavKey>?, idle: EmptyBlock, modifier: Mo
         if (shown != null) {
           shown.Content()
         } else {
-          EmptyState(idle, Modifier.fillMaxSize().padding(GlorianaTheme.gutter))
+          val idlePadding = Modifier.windowInsetsPadding(ShellInsets.workbenchDetailPane).padding(GlorianaTheme.gutter)
+          EmptyState(idle, Modifier.fillMaxSize().then(idlePadding))
         }
       }
     }
@@ -143,7 +149,7 @@ private fun DetailPane(detail: NavEntry<NavKey>?, idle: EmptyBlock, modifier: Mo
 private fun TopBar(destination: Destination, content: TopLevelContent) {
   val colors = GlorianaTheme.colors
   val spacing = GlorianaTheme.spacing
-  Column(Modifier.fillMaxWidth().background(colors.canvas)) {
+  Column(Modifier.fillMaxWidth().background(colors.canvas).windowInsetsPadding(ShellInsets.workbenchTopBar)) {
     Row(
       Modifier.fillMaxWidth().heightIn(min = TopBarHeight).padding(start = GlorianaTheme.gutter, end = spacing.s12),
       verticalAlignment = Alignment.CenterVertically,

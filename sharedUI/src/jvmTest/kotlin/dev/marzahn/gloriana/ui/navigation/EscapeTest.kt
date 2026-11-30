@@ -1,18 +1,20 @@
 package dev.marzahn.gloriana.ui.navigation
 
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.navigation3.runtime.NavEntry
 import androidx.navigation3.runtime.NavKey
 import dev.marzahn.gloriana.ui.GlorianaApp
+import dev.marzahn.gloriana.ui.components.ModalPanel
 import dev.marzahn.gloriana.ui.components.ModalSidePanel
-import dev.marzahn.gloriana.ui.components.SidePanelLabels
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import dev.marzahn.gloriana.ui.theme.WidthClass
 import dev.marzahn.gloriana.ui.testing.withDesktopWindow
@@ -20,6 +22,7 @@ import java.awt.event.KeyEvent
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
+private const val PANEL_BESIDE = "Beside the panel"
 private val CompactWindow = DpSize(400.dp, 700.dp)
 
 class EscapeTest {
@@ -66,7 +69,8 @@ class EscapeTest {
     val panel = PushedScreen()
     val app: @Composable () -> Unit = {
       GlorianaTheme(WidthClass.of(CompactWindow.width)) {
-        ModalSidePanel(open, SidePanelLabels("Panel", "Close Panel"), onDismiss = { open = false }) { panel.content() }
+        val modal = ModalPanel(open, swipeable = true) { open = it }
+        ModalSidePanel(modal, panel = { panel.content() }, Modifier.fillMaxSize()) { Text(PANEL_BESIDE) }
       }
     }
     withDesktopWindow(CompactWindow, app) {

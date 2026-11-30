@@ -12,6 +12,7 @@ import androidx.compose.runtime.saveable.LocalSaveableStateRegistry
 import androidx.compose.runtime.saveable.SaveableStateRegistry
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ComposeUiTest
@@ -23,9 +24,14 @@ import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipe
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
@@ -39,6 +45,7 @@ import dev.marzahn.gloriana.ui.characters.CharacterPageFrom
 import dev.marzahn.gloriana.ui.characters.CharacterRoute
 import dev.marzahn.gloriana.ui.navigation.Destination
 import dev.marzahn.gloriana.ui.navigation.ShellNavigator
+import dev.marzahn.gloriana.ui.navigation.WORKBENCH_DETAIL_PANE_TAG
 import dev.marzahn.gloriana.ui.navigation.rememberShellNavigator
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.back_to_chat
@@ -66,8 +73,11 @@ import kotlin.uuid.Uuid
 private const val WAIT_MILLIS = 10_000L
 private const val FRAME_MILLIS = 16L
 private const val SETTLED_MILLIS = 2_000L
+private const val SWIPE_MILLIS = 400L
 private val Phone = 400.dp
 private val Expanded = 1400.dp
+private val NarrowWorkbench = 1000.dp
+private val ShortWindow = 700.dp
 private val Tall = 800.dp
 
 @OptIn(ExperimentalTestApi::class, KoinExperimentalAPI::class)
@@ -104,7 +114,7 @@ class ChatPanelTest {
       messages = MessageActions({}, {}),
       composer = ComposerActions({}, {}),
       notes = NoteActions({}, {}, {}, {}),
-      panel = { PanelActions({ panel.dismissed++ }, {}, { _, _ -> }, {}, {}, {}, {}) },
+      panel = { PanelActions({}, { panel.dismissed++ }, {}, { _, _ -> }, {}, {}, {}, {}) },
       asks = AskActions({}, {}, {}, {}, {}, {}),
       onRetryLoading = {},
     )
@@ -147,21 +157,24 @@ class ChatPanelTest {
     assertTrue(panelExists(), "the panel is still on screen while it slides out")
     assertTrue(panelStart() > settled, "the panel moves toward the end edge as it leaves")
     mainClock.advanceTimeBy(SETTLED_MILLIS)
-    assertTrue(!panelExists(), "the panel is gone once it has slid out")
+    assertFalse(panelExists(), "the panel is gone once it has slid out")
   }
 
   @Test
-  fun `a predictive Back gesture moves the modal panel toward its edge and closes it`() = runComposeUiTest {
+  fun `a Back gesture closes the modal panel`() = runComposeUiTest {
     val panel = Panel().apply { open = true }
     val back = BackInput()
     showModalPanel(panel, back)
     waitForIdle()
-    val resting = panelStart()
 
+    val resting = onNode(openCharacter()).getUnclippedBoundsInRoot()
     back.start()
     back.progress(0.5f)
     waitForIdle()
-    assertTrue(panelStart() > resting, "halfway through the gesture the panel sits toward the end edge")
+    val following = onNode(openCharacter()).getUnclippedBoundsInRoot()
+
+    assertEquals(0, panel.dismissed, "the panel stays open while the gesture runs")
+    assertTrue(following.top > resting.top, "the sheet's content shrinks toward its middle ($resting -> $following)")
 
     back.complete()
     waitForIdle()
@@ -181,7 +194,7 @@ class ChatPanelTest {
     messages = MessageActions({}, {}),
     composer = ComposerActions({}, {}),
     notes = NoteActions({}, {}, {}, {}),
-    panel = { PanelActions({}, {}, { _, _ -> }, {}, {}, {}, {}) },
+    panel = { PanelActions({}, {}, {}, { _, _ -> }, {}, {}, {}, {}) },
     asks = AskActions({}, {}, {}, {}, {}, {}),
     onRetryLoading = {},
   )
@@ -218,6 +231,21 @@ class ChatPanelTest {
       onNode(panelToggle()).assertIsOff()
       assertFalse(panelExists(), "the standing panel closed")
     }
+
+  private fun panelHeading() = isHeading() and hasContentDescription(text(Res.string.chat_settings))
+
+  @Test
+  fun `the standing panel carries the screen-reader heading Chat settings`() = runComposeUiTest {
+    showChat(Expanded, Toggles())
+    onNode(panelHeading()).assertExists()
+  }
+
+  @Test
+  fun `the open modal panel carries the screen-reader heading Chat settings`() = runComposeUiTest {
+    showModalPanel(Panel().apply { open = true })
+    waitForIdle()
+    onNode(panelHeading()).assertExists()
+  }
 
   @Test
   fun `Escape in a desktop window leaves the standing panel open`() {
@@ -303,12 +331,78 @@ class ChatPanelTest {
     }
   }
 
-  private fun ComposeUiTest.showApp(library: LiveLibrary, width: Dp): ShellNavigator {
+  @Test
+  fun `a swipe from the end edge over the chat opens the modal panel, which stays open across a restore`() =
+    runComposeUiTest {
+      LiveLibrary.use { library ->
+        val chatId = runBlocking { library.startedChat() }
+        val state = SavedUiState()
+        lateinit var navigator: ShellNavigator
+        setContent {
+          if (state.shown) {
+            CompositionLocalProvider(LocalSaveableStateRegistry provides state.registry) {
+              library.Show {
+                navigator = rememberShellNavigator(Destination.Library)
+                Box(Modifier.size(Phone, Tall)) {
+                  GlorianaApp(koinEntryProvider(), navigator = navigator, messages = koinInject())
+                }
+              }
+            }
+          }
+        }
+        waitForIdle()
+        runOnIdle {
+          navigator.select(Destination.Chats)
+          navigator.push(ChatRoute(chatId), Destination.Chats)
+        }
+        waitForNode(text(Res.string.chat_settings))
+        val thisChat = text(Res.string.chat_settings_this_chat)
+        assertFalse(shows(thisChat), "the panel starts closed")
+
+        onRoot().performTouchInput {
+          swipe(Offset(width * 0.95f, height / 2f), Offset(width * 0.15f, height / 2f), SWIPE_MILLIS)
+        }
+        waitUntil(timeoutMillis = WAIT_MILLIS) { shows(thisChat) }
+
+        runOnIdle(state::saveAndDispose)
+        runOnIdle { state.shown = true }
+
+        waitUntil(timeoutMillis = WAIT_MILLIS) { shows(thisChat) }
+      }
+    }
+
+  @Test
+  fun `on the workbench with a narrow chat pane the modal sheet runs the pane's full height under the top bar`() =
+    runComposeUiTest {
+      LiveLibrary.use { library ->
+        val chatId = runBlocking { library.startedChat() }
+        val navigator = showApp(library, NarrowWorkbench, height = ShortWindow)
+        runOnIdle {
+          navigator.select(Destination.Chats)
+          navigator.push(ChatRoute(chatId), Destination.Chats)
+        }
+        val settings = text(Res.string.chat_settings)
+        waitForNode(settings)
+        onAllNodes(hasContentDescription(settings) and hasClickAction()).onFirst().performClick()
+        waitUntil(timeoutMillis = WAIT_MILLIS) { shows(text(Res.string.chat_settings_this_chat)) }
+
+        val sheet = onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.PaneTitle)).getUnclippedBoundsInRoot()
+        assertEquals(ShortWindow, sheet.bottom, "the sheet reaches the window's bottom edge")
+        assertEquals(NarrowWorkbench, sheet.right, "the sheet sits on the window's end edge")
+        val detailPane = onNodeWithTag(WORKBENCH_DETAIL_PANE_TAG).getUnclippedBoundsInRoot()
+        assertEquals(detailPane.top, sheet.top, "the sheet starts where the top bar ends")
+      }
+    }
+
+  private fun ComposeUiTest.shows(label: String): Boolean =
+    onAllNodes(hasText(label)).fetchSemanticsNodes().isNotEmpty()
+
+  private fun ComposeUiTest.showApp(library: LiveLibrary, width: Dp, height: Dp = Tall): ShellNavigator {
     lateinit var navigator: ShellNavigator
     setContent {
       library.Show {
         navigator = rememberShellNavigator(Destination.Library)
-        Box(Modifier.size(width, Tall)) {
+        Box(Modifier.size(width, height)) {
           GlorianaApp(koinEntryProvider(), navigator = navigator, messages = koinInject())
         }
       }
