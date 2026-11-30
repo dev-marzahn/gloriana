@@ -14,7 +14,6 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isFocused
 import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.onFirst
-import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.Dp
@@ -42,6 +41,8 @@ import dev.marzahn.gloriana.ui.resources.snack_made_default_persona
 import dev.marzahn.gloriana.ui.resources.snack_made_default_preset
 import dev.marzahn.gloriana.ui.testing.LiveLibrary
 import dev.marzahn.gloriana.ui.testing.outsideDetailHeader
+import dev.marzahn.gloriana.ui.testing.tap
+import dev.marzahn.gloriana.ui.testing.tapDestination
 import org.jetbrains.compose.resources.PluralStringResource
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.getPluralString
@@ -102,16 +103,10 @@ private val Personas = LibraryRows(
 class LibraryRowMenusTest {
   private suspend fun ComposeUiTest.openList(library: LiveLibrary, rows: LibraryRows, width: Dp) {
     setContent { library.Show { Box(Modifier.size(width, WINDOW_HEIGHT)) { App() } } }
-    val destination = getString(Res.string.destination_library)
-    tap((hasText(destination) or hasContentDescription(destination)) and hasClickAction())
+    tapDestination(Res.string.destination_library)
     tap(hasText(getString(rows.kind)) and hasClickAction())
     waitFor(hasText(ROW) and hasClickAction())
     waitForIdle()
-  }
-
-  private fun ComposeUiTest.tap(matcher: SemanticsMatcher) {
-    waitFor(matcher)
-    onAllNodes(matcher).onFirst().performClick()
   }
 
   private suspend fun ComposeUiTest.tap(text: StringResource) = tap(hasText(getString(text)) and hasClickAction())
