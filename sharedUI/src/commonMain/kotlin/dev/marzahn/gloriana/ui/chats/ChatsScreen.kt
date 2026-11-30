@@ -9,6 +9,10 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.withStyle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.marzahn.gloriana.ui.characters.showLibrary
 import dev.marzahn.gloriana.ui.components.AddRow
@@ -24,6 +28,7 @@ import dev.marzahn.gloriana.ui.components.RowLine
 import dev.marzahn.gloriana.ui.components.RowSelection
 import dev.marzahn.gloriana.ui.components.Skeleton
 import dev.marzahn.gloriana.ui.components.listMotion
+import dev.marzahn.gloriana.ui.components.textWith
 import dev.marzahn.gloriana.ui.lists.RowSkeletons
 import dev.marzahn.gloriana.ui.lists.drawnBoxInset
 import dev.marzahn.gloriana.ui.lists.topLevelListInset
@@ -33,6 +38,7 @@ import dev.marzahn.gloriana.ui.navigation.LocalShellNavigator
 import dev.marzahn.gloriana.ui.navigation.TopLevelContent
 import dev.marzahn.gloriana.ui.navigation.TopLevelScreen
 import dev.marzahn.gloriana.ui.resources.Res
+import dev.marzahn.gloriana.ui.resources.chat_line_draft
 import dev.marzahn.gloriana.ui.resources.chat_line_failed
 import dev.marzahn.gloriana.ui.resources.chat_line_no_connection
 import dev.marzahn.gloriana.ui.resources.chat_line_no_messages
@@ -187,6 +193,14 @@ private fun ChatRowExcerpt.rowLine(): RowLine = when (this) {
     RowLine.Plain(if (byUser) stringResource(Res.string.chat_line_you, text) else text)
   }
   ChatRowExcerpt.NoMessages -> RowLine.Plain(stringResource(Res.string.chat_line_no_messages), LineTone.Subtle)
+  is ChatRowExcerpt.Draft -> RowLine.Styled(draftLine(parts.read()))
+}
+
+@Composable
+private fun draftLine(draft: String): AnnotatedString {
+  val colors = GlorianaTheme.colors
+  val line = textWith(Res.string.chat_line_draft, AnnotatedString(draft, SpanStyle(color = colors.textMuted)))
+  return buildAnnotatedString { withStyle(SpanStyle(color = colors.accentText)) { append(line) } }
 }
 
 @Composable

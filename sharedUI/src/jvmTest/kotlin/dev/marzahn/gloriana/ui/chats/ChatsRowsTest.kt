@@ -3,6 +3,8 @@ package dev.marzahn.gloriana.ui.chats
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.isSpecified
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.ComposeUiTest
@@ -14,6 +16,7 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.v2.runComposeUiTest
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.dp
 import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.entryProvider
@@ -22,6 +25,7 @@ import dev.marzahn.gloriana.ui.library.LibraryRoute
 import dev.marzahn.gloriana.ui.navigation.Destination
 import dev.marzahn.gloriana.ui.navigation.rememberShellNavigator
 import dev.marzahn.gloriana.ui.settings.SettingsRoute
+import dev.marzahn.gloriana.ui.theme.LightLookColors
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -100,6 +104,34 @@ class ChatsRowsTest {
 
     onAllNodesWithText("No messages yet", useUnmergedTree = true).assertCountEquals(1)
   }
+
+  @Test
+  fun aDraftReadsDraftInAccentTextThenTheDraftInMutedText() = runComposeUiTest {
+    val parts = listOf(ExcerptPart.Words("Look"), ExcerptPart.Image)
+    showRows(row("Wren", ChatRowExcerpt.Draft(parts), ChatRowStatus.Failed))
+
+    val line = onNodeWithText("Draft: Look Image", useUnmergedTree = true).fetchSemanticsNode()
+      .config[SemanticsProperties.Text].single()
+    val draftStart = "Draft: ".length
+    assertEquals(LightLookColors.accentText, line.colorAt(0))
+    assertEquals(LightLookColors.accentText, line.colorAt(draftStart - 1))
+    assertEquals(LightLookColors.textMuted, line.colorAt(draftStart))
+    assertEquals(LightLookColors.textMuted, line.colorAt(line.length - 1))
+    onAllNodesWithText("The reply failed", useUnmergedTree = true).assertCountEquals(1)
+  }
+
+  @Test
+  fun aScreenReaderReadsTheDraftAsWritten() = runComposeUiTest {
+    showRows(row("Wren", ChatRowExcerpt.Draft(listOf(ExcerptPart.Words("Shall we go?")))))
+
+    val read = onNode(hasClickAction() and hasText("Wren")).fetchSemanticsNode()
+      .config.getOrNull(SemanticsProperties.Text).orEmpty().map { it.text }
+
+    assertEquals(listOf("Wren", "Draft: Shall we go?", TIME), read)
+  }
+
+  private fun AnnotatedString.colorAt(index: Int): Color? =
+    spanStyles.filter { index in it.start until it.end }.lastOrNull { it.item.color.isSpecified }?.item?.color
 
   @Test
   fun eachStatusIsAThirdLineUnderTheExcerpt() = runComposeUiTest {

@@ -19,6 +19,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.withContext
@@ -29,6 +30,8 @@ sealed interface ChatRowExcerpt {
   data class Said(val parts: List<ExcerptPart>, val byUser: Boolean) : ChatRowExcerpt
 
   data object NoMessages : ChatRowExcerpt
+
+  data class Draft(val parts: List<ExcerptPart>) : ChatRowExcerpt
 }
 
 enum class ChatRowStatus { Writing, Failed, NoConnection, Unfinished }
@@ -76,6 +79,7 @@ private fun LiveReply.status(): ChatRowStatus = when (this) {
 class ChatsViewModel(
   private val source: ChatListSource,
   private val assets: AssetFiles,
+  drafts: ChatDrafts,
 ) : ViewModel() {
   private val attempt = MutableStateFlow(0)
 
@@ -84,14 +88,23 @@ class ChatsViewModel(
     .distinctUntilChanged()
 
   @OptIn(ExperimentalCoroutinesApi::class)
+  private val draftExcerpts = drafts.unsent.mapLatest { texts ->
+    withContext(Dispatchers.Default) { texts.mapValues { (_, text) -> excerptOf(text) } }
+  }
+
+  private val listedRows = combine(source.chats, source.characters, liveStatuses) { listed, library, live ->
+    val byId = library.associateBy { it.id }
+    val pictures = listed.map { it.picture(byId) }
+    val excerpts = withContext(Dispatchers.Default) { listed.map { it.excerpt() } }
+    listed.mapIndexed { index, chat ->
+      ChatRow(chat.id, chat.title, pictures[index], excerpts[index], chat.status(live[chat.id]), chat.activeAt)
+    }
+  }
+
+  @OptIn(ExperimentalCoroutinesApi::class)
   val state: StateFlow<ChatsState> = attempt.flatMapLatest {
-    combine(source.chats, source.characters, liveStatuses) { listed, library, live ->
-      val byId = library.associateBy { it.id }
-      val pictures = listed.map { it.picture(byId) }
-      val excerpts = withContext(Dispatchers.Default) { listed.map { it.excerpt() } }
-      listed.mapIndexed { index, chat ->
-        ChatRow(chat.id, chat.title, pictures[index], excerpts[index], chat.status(live[chat.id]), chat.activeAt)
-      }
+    combine(listedRows, draftExcerpts) { rows, drafts ->
+      rows.map { row -> drafts[row.id]?.let { row.copy(excerpt = ChatRowExcerpt.Draft(it)) } ?: row }
     }
       .map<List<ChatRow>, ChatsState>(ChatsState::Loaded)
       .onStart { emit(ChatsState.Loading) }

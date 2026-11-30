@@ -29,6 +29,7 @@ import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -49,6 +50,8 @@ enum class RowSelection { NotSelectable, Unselected, Selected }
 
 sealed interface RowLine {
   data class Plain(val text: String, val tone: LineTone? = null) : RowLine
+
+  data class Styled(val text: AnnotatedString) : RowLine
 
   data class Running(val text: String) : RowLine
 
@@ -233,6 +236,8 @@ private fun RowLineText(line: RowLine, style: TextStyle, plainTone: LineTone) {
       val color = (line.tone ?: plainTone).color()
       Text(line.text, style = style, color = color, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
+    is RowLine.Styled ->
+      Text(line.text, style = style, color = plainTone.color(), maxLines = 1, overflow = TextOverflow.Ellipsis)
     is RowLine.Running -> Row(verticalAlignment = Alignment.CenterVertically) {
       RunningDot()
       Spacer(Modifier.width(GlorianaTheme.spacing.s6))

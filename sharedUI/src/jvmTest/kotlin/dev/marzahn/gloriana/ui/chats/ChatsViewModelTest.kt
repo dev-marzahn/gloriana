@@ -1,5 +1,7 @@
 package dev.marzahn.gloriana.ui.chats
 
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
+import androidx.compose.runtime.snapshots.Snapshot
 import dev.marzahn.gloriana.logic.assets.AssetFiles
 import dev.marzahn.gloriana.logic.assets.AssetHash
 import dev.marzahn.gloriana.logic.characters.CharacterSummary
@@ -38,6 +40,14 @@ class ChatsViewModelTest {
   private val source = FakeChatList()
   private var picturesMade = 0
   private val assets = AssetFiles { picturesMade++; "avatars/${it.hex}" }
+  private val drafts = ChatDrafts()
+
+  private fun typed(chatId: Uuid, text: String) {
+    drafts.field(chatId).setTextAndPlaceCursorAtEnd(text)
+    Snapshot.sendApplyNotifications()
+  }
+
+  private fun drafted(text: String) = ChatRowExcerpt.Draft(listOf(ExcerptPart.Words(text)))
 
   @BeforeTest
   fun main() = Dispatchers.setMain(UnconfinedTestDispatcher())
@@ -57,7 +67,7 @@ class ChatsViewModelTest {
   private fun rowsOf(vararg chats: ChatSummary, check: suspend (ChatsViewModel) -> Unit) = runBlocking {
     source.characters.value = listOf(wren)
     source.chats.value = chats.toList()
-    val model = ChatsViewModel(source, assets)
+    val model = ChatsViewModel(source, assets, drafts)
     val collecting = launch(Dispatchers.Main) { model.state.collect {} }
     check(model)
     collecting.cancel()
@@ -132,6 +142,118 @@ class ChatsViewModelTest {
       model.rows { it.single().title == "Wren again" }
 
       assertEquals(builtWhileWriting + 1, picturesMade)
+    }
+  }
+
+  @Test
+  fun aDraftTakesTheExcerptsLineFoldedAndKeepsTheStatusAndTime() {
+    val chat = chat(LatestText(MessageRole.User, "Hi", position = 1), state = SwipeState.Failed)
+
+    rowsOf(chat) { model ->
+      typed(chat.id, "  Half\n a   thought ")
+
+      val row = model.rows { it.single().excerpt is ChatRowExcerpt.Draft }.single()
+      assertEquals(drafted("Half a thought"), row.excerpt)
+      assertEquals(ChatRowStatus.Failed, row.status)
+      assertEquals(chat.activeAt, row.activeAt)
+    }
+  }
+
+  @Test
+  fun aDraftTakesTheLineOfAChatWithNoMessages() = rowsOf(chat(null)) { model ->
+    val id = model.rows().single().id
+    typed(id, "First words")
+
+    val excerpt = model.rows { it.single().excerpt != ChatRowExcerpt.NoMessages }.single().excerpt
+    assertEquals(drafted("First words"), excerpt)
+  }
+
+  @Test
+  fun aDraftIsCutAsTheExcerptIs() = rowsOf(chat(null)) { model ->
+    val id = model.rows().single().id
+    typed(id, "a".repeat(EXCERPT_GRAPHEME_CLUSTERS + 50))
+
+    val draft = model.rows { it.single().excerpt is ChatRowExcerpt.Draft }.single().excerpt
+    assertEquals(drafted("a".repeat(EXCERPT_GRAPHEME_CLUSTERS)), draft)
+  }
+
+  @Test
+  fun aComposerHoldingOnlyWhiteSpaceShowsTheExcerpt() {
+    val chat = chat(LatestText(MessageRole.Character, "Welcome in.", position = 0))
+
+    rowsOf(chat) { model ->
+      typed(chat.id, "Hm")
+      model.rows { it.single().excerpt is ChatRowExcerpt.Draft }
+      typed(chat.id, " \n ")
+
+      val excerpt = model.rows { it.single().excerpt !is ChatRowExcerpt.Draft }.single().excerpt
+      assertEquals(ChatRowExcerpt.Said(listOf(ExcerptPart.Words("Welcome in.")), false), excerpt)
+    }
+  }
+
+  @Test
+  fun theDraftGoesWhenSentAndReturnsWhenASendPutsItBack() {
+    val chat = chat(LatestText(MessageRole.Character, "Welcome in.", position = 0))
+
+    rowsOf(chat) { model ->
+      typed(chat.id, "Shall we?")
+      model.rows { it.single().excerpt == drafted("Shall we?") }
+
+      drafts.clear(chat.id)
+      Snapshot.sendApplyNotifications()
+      model.rows { it.single().excerpt is ChatRowExcerpt.Said }
+
+      drafts.putBack(chat.id, "Shall we?")
+      Snapshot.sendApplyNotifications()
+      assertEquals(drafted("Shall we?"), model.rows { it.single().excerpt is ChatRowExcerpt.Draft }.single().excerpt)
+    }
+  }
+
+  @Test
+  fun aDraftOnlyShowsOnItsOwnChat() {
+    val drafting = chat(LatestText(MessageRole.User, "Hi", position = 1))
+    val other = chat(LatestText(MessageRole.Character, "Welcome in.", position = 0))
+
+    rowsOf(drafting, other) { model ->
+      typed(drafting.id, "Only here")
+
+      val rows = model.rows { rows -> rows.any { it.excerpt is ChatRowExcerpt.Draft } }
+      val welcome = ChatRowExcerpt.Said(listOf(ExcerptPart.Words("Welcome in.")), byUser = false)
+      assertEquals(listOf(drafted("Only here"), welcome), rows.map { it.excerpt })
+    }
+  }
+
+  @Test
+  fun aDeletedChatsRowGoesWithItsDraft() {
+    val deleted = chat(LatestText(MessageRole.User, "Hi", position = 1))
+    val kept = chat(LatestText(MessageRole.Character, "Welcome in.", position = 0))
+
+    rowsOf(deleted, kept) { model ->
+      typed(deleted.id, "Never sent")
+      model.rows { rows -> rows.any { it.excerpt == drafted("Never sent") } }
+
+      source.chats.value = listOf(kept)
+
+      val rows = model.rows { it.size == 1 }
+      assertEquals(listOf(kept.id), rows.map { it.id })
+      assertEquals(ChatRowExcerpt.Said(listOf(ExcerptPart.Words("Welcome in.")), byUser = false), rows.single().excerpt)
+    }
+  }
+
+  @Test
+  fun typingADraftDoesNotRebuildTheRows() {
+    val chat = chat(LatestText(MessageRole.User, "Hi", position = 1))
+
+    rowsOf(chat) { model ->
+      model.rows()
+      val builtBeforeTyping = picturesMade
+
+      typed(chat.id, "O")
+      typed(chat.id, "Once")
+      typed(chat.id, "Once upon")
+      model.rows { it.single().excerpt == drafted("Once upon") }
+
+      assertEquals(builtBeforeTyping, picturesMade)
     }
   }
 }
