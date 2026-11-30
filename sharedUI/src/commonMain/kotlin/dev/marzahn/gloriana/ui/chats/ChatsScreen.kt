@@ -29,6 +29,7 @@ import dev.marzahn.gloriana.ui.components.RowSelection
 import dev.marzahn.gloriana.ui.components.Skeleton
 import dev.marzahn.gloriana.ui.components.listMotion
 import dev.marzahn.gloriana.ui.components.textWith
+import dev.marzahn.gloriana.ui.lists.KeyHints
 import dev.marzahn.gloriana.ui.lists.RowSkeletons
 import dev.marzahn.gloriana.ui.lists.drawnBoxInset
 import dev.marzahn.gloriana.ui.lists.topLevelListInset
@@ -109,7 +110,12 @@ internal fun ChatsContent(
       heading = stringResource(Res.string.chats_nothing_picked),
       text = stringResource(Res.string.chats_nothing_picked_text),
     )
-    TopLevelContent.Items(nothingPicked, topLevelListInset, onCreate = actions.onPickCharacter) { header ->
+    TopLevelContent.Items(
+      nothingPicked,
+      topLevelListInset,
+      onCreate = actions.onPickCharacter,
+      keyHints = KeyHints.Browse.takeIf { state is ChatsState.Loaded },
+    ) { header ->
       ChatRows(state, actions, selected, times, header)
     }
   }

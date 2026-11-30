@@ -181,6 +181,7 @@ internal fun SettingsContent(
     topLevelListInset,
     onCreate = actions.onCreate.takeUnless { empty },
     reorder = reorder,
+    keyHints = list.keyHints(hasItems = !list.active || connections.orEmpty().isNotEmpty()),
   ) { header ->
     SettingsList(state, actions, selected, rows, header, list)
   }
