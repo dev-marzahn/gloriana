@@ -20,6 +20,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
@@ -93,6 +96,7 @@ fun GlorianaButton(
   enabled: Boolean = true,
   stateDescription: String? = null,
   running: Boolean = false,
+  spokenLabel: String? = null,
 ) {
   val interactionSource = remember { MutableInteractionSource() }
   val look = buttonLook(kind, interactionSource.interactionState())
@@ -111,6 +115,7 @@ fun GlorianaButton(
       modifier = Modifier
         .then(if (shadow != null) Modifier.lookShadow(shadow, look.shape) else Modifier)
         .describingState(stateDescription)
+        .speaking(spokenLabel)
         .heightIn(min = size.minHeight),
       enabled = enabled,
       shape = look.shape,
@@ -125,7 +130,8 @@ fun GlorianaButton(
       contentPadding = padding,
       interactionSource = interactionSource,
     ) {
-      Text(label, style = GlorianaTheme.type.material.labelLarge)
+      val shownOnly = if (spokenLabel == null) Modifier else Modifier.clearAndSetSemantics {}
+      Text(label, shownOnly, style = GlorianaTheme.type.material.labelLarge)
       if (running) {
         Spacer(Modifier.width(spacing.s8))
         RunningDot()
@@ -136,6 +142,9 @@ fun GlorianaButton(
     }
   }
 }
+
+private fun Modifier.speaking(label: String?): Modifier =
+  if (label == null) this else semantics { contentDescription = label }
 
 @Composable
 private fun ButtonIcon(icon: DrawableResource, chip: Boolean, enabled: Boolean) {

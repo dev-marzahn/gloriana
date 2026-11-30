@@ -8,8 +8,6 @@ import dev.marzahn.gloriana.ui.lists.DeleteImpact
 import dev.marzahn.gloriana.ui.lists.readChatsLeftImpact
 import dev.marzahn.gloriana.ui.messages.AppMessage
 import dev.marzahn.gloriana.ui.messages.AppMessages
-import dev.marzahn.gloriana.ui.resources.Res
-import dev.marzahn.gloriana.ui.resources.snack_deleted
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -19,10 +17,19 @@ import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import org.jetbrains.compose.resources.getString
 import kotlin.uuid.Uuid
 
 enum class DeleteProgress { Idle, Confirming, Deleting, Failed }
+
+sealed interface DeleteSubject {
+  val id: Uuid
+
+  data class Read(val character: Character) : DeleteSubject {
+    override val id: Uuid get() = character.id
+  }
+
+  data class Unread(override val id: Uuid) : DeleteSubject
+}
 
 data class DeleteState(
   val progress: DeleteProgress = DeleteProgress.Idle,
@@ -62,13 +69,15 @@ class CharacterDeletion(
     current.value = DeleteState()
   }
 
-  fun confirm(character: Character) {
+  fun forgetFailure() = current.update { if (it.progress == DeleteProgress.Failed) DeleteState() else it }
+
+  fun confirm(characterId: Uuid, deletedMessage: String) {
     val asked = current.value
     current.value = asked.copy(progress = DeleteProgress.Deleting)
     scope.launch {
-      when (deletes.delete(character.id, asked.chatsOfItOnConfirm)) {
+      when (deletes.delete(characterId, asked.chatsOfItOnConfirm)) {
         DeleteResult.Deleted, DeleteResult.Gone -> {
-          messages.show(AppMessage(getString(Res.string.snack_deleted, character.fields.name)))
+          messages.show(AppMessage(deletedMessage))
           current.value = DeleteState()
           deleted.emit(Unit)
         }

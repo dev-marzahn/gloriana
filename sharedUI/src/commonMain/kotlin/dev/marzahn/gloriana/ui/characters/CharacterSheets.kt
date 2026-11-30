@@ -48,6 +48,9 @@ import dev.marzahn.gloriana.ui.resources.delete_part_lorebook_unknown
 import dev.marzahn.gloriana.ui.resources.delete_text
 import dev.marzahn.gloriana.ui.resources.delete_text_with
 import dev.marzahn.gloriana.ui.resources.delete_title
+import dev.marzahn.gloriana.ui.resources.delete_unread_chats
+import dev.marzahn.gloriana.ui.resources.delete_unread_text
+import dev.marzahn.gloriana.ui.resources.delete_unread_title
 import dev.marzahn.gloriana.ui.resources.deleting
 import dev.marzahn.gloriana.ui.resources.export_avatar
 import dev.marzahn.gloriana.ui.resources.export_avatar_kind
@@ -64,6 +67,8 @@ import dev.marzahn.gloriana.ui.resources.export_title
 import dev.marzahn.gloriana.ui.resources.ic_arrow_forward_20
 import dev.marzahn.gloriana.ui.resources.list_more
 import dev.marzahn.gloriana.ui.resources.list_two
+import dev.marzahn.gloriana.ui.resources.snack_deleted
+import dev.marzahn.gloriana.ui.resources.snack_deleted_unread
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import dev.marzahn.gloriana.ui.theme.SheetStyle
 import org.jetbrains.compose.resources.StringResource
@@ -168,32 +173,40 @@ private fun LeftOutBox(leftOut: List<LeftOutOfJson>) {
 
 class DeleteActions(
   val onPick: (ChatsOfDeletedCharacter) -> Unit,
-  val onConfirm: () -> Unit,
+  val onConfirm: (deletedMessage: String) -> Unit,
   val onDismiss: () -> Unit,
+)
+
+private class DeleteCopy(
+  val title: String,
+  val message: String,
+  val chatsLine: @Composable (count: Int) -> String,
+  val deleted: String,
 )
 
 @Composable
 fun DeleteSheet(
-  character: Character,
+  subject: DeleteSubject,
   state: DeleteState,
   actions: DeleteActions,
   modifier: Modifier = Modifier,
 ) {
   val cancelFocus = remember { FocusRequester() }
-  val name = character.fields.name
   val deleting = state.progress == DeleteProgress.Deleting
+  val copy = deleteCopy(subject)
   GlorianaSheet({ if (!deleting) actions.onDismiss() }, modifier) {
-    SheetTitle(stringResource(Res.string.delete_title, name))
-    SheetText(deleteMessage(character))
+    SheetTitle(copy.title)
+    SheetText(copy.message)
     when (val impact = state.impact) {
-      is DeleteImpact.LeavesChats -> ChatsChoice(name, impact.chats, state.chatsOfIt, actions.onPick)
+      is DeleteImpact.LeavesChats ->
+        ChatsChoice(copy.chatsLine(impact.chats), impact.chats, state.chatsOfIt, actions.onPick)
       is DeleteImpact.MovesChats, DeleteImpact.NoChats, DeleteImpact.Unknown -> Unit
     }
     val delete = @Composable { buttonModifier: Modifier ->
       val label = if (deleting) Res.string.deleting else Res.string.delete
       GlorianaButton(
         stringResource(label),
-        actions.onConfirm,
+        { actions.onConfirm(copy.deleted) },
         buttonModifier,
         kind = ButtonKind.Danger,
         enabled = !deleting,
@@ -215,14 +228,14 @@ fun DeleteSheet(
 
 @Composable
 private fun ChatsChoice(
-  name: String,
+  countLine: String,
   count: Int,
   picked: ChatsOfDeletedCharacter,
   onPick: (ChatsOfDeletedCharacter) -> Unit,
 ) {
   Column(Modifier.selectableGroup().padding(bottom = GlorianaTheme.spacing.s16)) {
     Text(
-      pluralStringResource(Res.plurals.delete_character_chats, count, name, count),
+      countLine,
       style = GlorianaTheme.type.material.labelMedium,
       color = GlorianaTheme.colors.textSubtle,
     )
@@ -240,7 +253,25 @@ private fun ChatsChoice(
 }
 
 @Composable
-private fun deleteMessage(character: Character): String {
+private fun deleteCopy(subject: DeleteSubject): DeleteCopy = when (subject) {
+  is DeleteSubject.Read -> subject.character.fields.name.let { name ->
+    DeleteCopy(
+      title = stringResource(Res.string.delete_title, name),
+      message = readDeleteMessage(subject.character),
+      chatsLine = { count -> pluralStringResource(Res.plurals.delete_character_chats, count, name, count) },
+      deleted = stringResource(Res.string.snack_deleted, name),
+    )
+  }
+  is DeleteSubject.Unread -> DeleteCopy(
+    title = stringResource(Res.string.delete_unread_title),
+    message = stringResource(Res.string.delete_unread_text),
+    chatsLine = { count -> pluralStringResource(Res.plurals.delete_unread_chats, count, count) },
+    deleted = stringResource(Res.string.snack_deleted_unread),
+  )
+}
+
+@Composable
+private fun readDeleteMessage(character: Character): String {
   val otherAssets = character.assets.count { it.source is AssetSource.Stored }
   val parts = listOfNotNull(
     character.avatar?.let { stringResource(Res.string.delete_part_avatar) },
