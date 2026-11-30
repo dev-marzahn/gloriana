@@ -24,6 +24,7 @@ import dev.marzahn.gloriana.logic.characters.Pronouns
 import dev.marzahn.gloriana.logic.characters.StoredCharacter
 import dev.marzahn.gloriana.ui.GlorianaApp
 import dev.marzahn.gloriana.ui.navigation.Destination
+import dev.marzahn.gloriana.ui.navigation.EscapeKey
 import dev.marzahn.gloriana.ui.navigation.rememberShellNavigator
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.changes_not_saved
@@ -60,7 +61,7 @@ class CharacterPronounFieldTest {
       library.Show {
         Box(Modifier.size(1400.dp, 900.dp)) {
           val navigator = rememberShellNavigator(Destination.Library)
-          GlorianaApp(koinEntryProvider(), navigator = navigator, messages = koinInject())
+          GlorianaApp(koinEntryProvider(), escapeKey = EscapeKey(), navigator = navigator, messages = koinInject())
         }
       }
     }

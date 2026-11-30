@@ -7,6 +7,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.marzahn.gloriana.ui.GlorianaApp
 import dev.marzahn.gloriana.ui.navigation.Destination
+import dev.marzahn.gloriana.ui.navigation.EscapeKey
 import dev.marzahn.gloriana.ui.navigation.ShellNavigator
 import dev.marzahn.gloriana.ui.navigation.pushedPages
 import dev.marzahn.gloriana.ui.navigation.rememberShellNavigator
@@ -39,7 +40,7 @@ class SetupWindowTest {
         library.Show {
           val navigator = rememberShellNavigator(Destination.Library).also { shown = it }
           val gate by koinInject<FirstSetup>().gate.collectAsStateWithLifecycle()
-          GlorianaApp(koinEntryProvider(), navigator = navigator, setupGate = gate)
+          GlorianaApp(koinEntryProvider(), escapeKey = EscapeKey(), navigator = navigator, setupGate = gate)
         }
       }
       withDesktopWindow(WorkbenchWindow, app) {

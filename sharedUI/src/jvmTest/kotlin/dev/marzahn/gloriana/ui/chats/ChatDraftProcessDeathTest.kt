@@ -14,6 +14,7 @@ import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.dp
 import dev.marzahn.gloriana.ui.GlorianaApp
 import dev.marzahn.gloriana.ui.navigation.Destination
+import dev.marzahn.gloriana.ui.navigation.EscapeKey
 import dev.marzahn.gloriana.ui.navigation.ShellNavigator
 import dev.marzahn.gloriana.ui.navigation.rememberShellNavigator
 import dev.marzahn.gloriana.ui.testing.LiveLibrary
@@ -39,7 +40,7 @@ class ChatDraftProcessDeathTest {
         library.Show {
           navigator = rememberShellNavigator(Destination.Chats)
           Box(Modifier.size(400.dp, 800.dp)) {
-            GlorianaApp(koinEntryProvider(), navigator = navigator, messages = koinInject())
+            GlorianaApp(koinEntryProvider(), escapeKey = EscapeKey(), navigator = navigator, messages = koinInject())
           }
         }
       }

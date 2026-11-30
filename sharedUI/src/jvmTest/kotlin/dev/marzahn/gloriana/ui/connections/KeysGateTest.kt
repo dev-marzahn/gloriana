@@ -19,6 +19,7 @@ import dev.marzahn.gloriana.logic.connection.KeyInput
 import dev.marzahn.gloriana.ui.App
 import dev.marzahn.gloriana.ui.GlorianaApp
 import dev.marzahn.gloriana.ui.navigation.Destination
+import dev.marzahn.gloriana.ui.navigation.EscapeKey
 import dev.marzahn.gloriana.ui.navigation.rememberShellNavigator
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.damaged_no_keys
@@ -86,7 +87,9 @@ class KeysGateTest {
       library.protectWithPassphrase(PASSPHRASE)
       library.created("Work")
       library.restart()
-      setContent { library.Show { GlorianaApp(koinEntryProvider(), rememberShellNavigator(Destination.Library)) } }
+      setContent {
+        library.Show { GlorianaApp(koinEntryProvider(), rememberShellNavigator(Destination.Library), EscapeKey()) }
+      }
       tap(hasContentDescription(getString(Res.string.destination_settings)) and hasClickAction())
       tap(hasText("Work") and hasClickAction() and !hasSetTextAction())
       val keyField = hasSetTextAction() and hasAnyDescendant(hasContentDescription(getString(Res.string.show_key)))
