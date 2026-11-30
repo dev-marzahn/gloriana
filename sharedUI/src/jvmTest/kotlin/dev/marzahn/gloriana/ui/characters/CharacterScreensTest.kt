@@ -229,7 +229,7 @@ class CharacterScreensTest {
       onNodeWithText(getString(Res.string.field_alternate_greeting, 1)).fetchSemanticsNode().positionInRoot.y
     assertTrue(nickname < pronouns && pronouns < description && description < alternate)
     onNodeWithText(getString(Res.string.field_greeting)).assertDoesNotExist()
-    onNodeWithContentDescription(getString(Res.string.pronoun_subjective_spoken)).assertExists()
+    onNodeWithContentDescription(getString(Res.string.pronoun_subjective_spoken, "char sub")).assertExists()
     onNodeWithText(getString(Res.string.save_pronouns)).assertIsNotEnabled()
     onNodeWithText(getString(Res.string.field_tags)).assertExists()
     onNodeWithText("sea, adventure").assertExists()
@@ -239,8 +239,8 @@ class CharacterScreensTest {
   fun `set pronouns fill their fields`() = runComposeUiTest {
     val withPronouns = character(pronouns = Pronouns(subject = "she", objective = "her"))
     show(phone) { CharacterContent(shown(withPronouns), PageActions()) }
-    onNodeWithContentDescription(getString(Res.string.pronoun_subjective_spoken)).assert(hasText("she"))
-    onNodeWithContentDescription(getString(Res.string.pronoun_objective_spoken)).assert(hasText("her"))
+    onNodeWithContentDescription(getString(Res.string.pronoun_subjective_spoken, "char sub")).assert(hasText("she"))
+    onNodeWithContentDescription(getString(Res.string.pronoun_objective_spoken, "char obj")).assert(hasText("her"))
   }
 
   @Test

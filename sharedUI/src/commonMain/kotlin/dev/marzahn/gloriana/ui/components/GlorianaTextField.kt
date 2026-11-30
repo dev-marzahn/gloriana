@@ -17,6 +17,7 @@ import androidx.compose.foundation.text.selection.TextSelectionColors
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.ProvideTextStyle
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextFieldColors
 import androidx.compose.runtime.Composable
@@ -56,7 +57,6 @@ private val SuffixGap = 8.dp
 private const val MULTI_LINE_MOST = 10
 private const val SELECTION_ALPHA = 0.4f
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun GlorianaTextField(
   value: String,
@@ -65,6 +65,46 @@ fun GlorianaTextField(
   enabled: Boolean = true,
   readOnly: Boolean = false,
   placeholder: String? = null,
+  error: String? = null,
+  singleLine: Boolean = true,
+  minLines: Int = 1,
+  textStyle: TextStyle = GlorianaTheme.type.material.bodyLarge,
+  visualTransformation: VisualTransformation = VisualTransformation.None,
+  keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
+  keyboardActions: KeyboardActions = KeyboardActions.Default,
+  suffix: String? = null,
+  trailing: (@Composable () -> Unit)? = null,
+  selectAll: Boolean = false,
+) {
+  GlorianaTextField(
+    value = value,
+    onValueChange = onValueChange,
+    modifier = modifier,
+    enabled = enabled,
+    readOnly = readOnly,
+    placeholderSlot = placeholder?.let { text -> { FieldPlaceholder(text) } },
+    error = error,
+    singleLine = singleLine,
+    minLines = minLines,
+    textStyle = textStyle,
+    visualTransformation = visualTransformation,
+    keyboardOptions = keyboardOptions,
+    keyboardActions = keyboardActions,
+    suffix = suffix,
+    trailing = trailing,
+    selectAll = selectAll,
+  )
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun GlorianaTextField(
+  value: String,
+  onValueChange: (String) -> Unit,
+  placeholderSlot: (@Composable () -> Unit)?,
+  modifier: Modifier = Modifier,
+  enabled: Boolean = true,
+  readOnly: Boolean = false,
   error: String? = null,
   singleLine: Boolean = true,
   minLines: Int = 1,
@@ -116,7 +156,7 @@ fun GlorianaTextField(
       visualTransformation = visualTransformation,
       interactionSource = interactionSource,
       isError = isError,
-      placeholder = placeholder?.let { text -> { FieldPlaceholder(text, textStyle) } },
+      placeholder = placeholderSlot?.let { slot -> { ProvideTextStyle(textStyle, slot) } },
       suffix = if (suffix == null && trailing == null) null else { { FieldEnd(suffix, textStyle, trailing, metrics) } },
       colors = fieldColors,
       contentPadding = metrics.padding(singleLine, endsInButton = trailing != null),
@@ -155,8 +195,8 @@ internal class FieldMetrics private constructor(val minHeight: Dp, val buttonSiz
 }
 
 @Composable
-private fun FieldPlaceholder(text: String, textStyle: TextStyle) {
-  Text(text, style = textStyle, maxLines = 1, overflow = TextOverflow.Ellipsis)
+internal fun FieldPlaceholder(text: String, modifier: Modifier = Modifier) {
+  Text(text, modifier, maxLines = 1, overflow = TextOverflow.Ellipsis)
 }
 
 @Composable

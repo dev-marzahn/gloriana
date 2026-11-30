@@ -19,8 +19,10 @@ import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.dp
 import dev.marzahn.gloriana.logic.characters.CharacterRepository
 import dev.marzahn.gloriana.logic.characters.CharacterWritePoint
+import dev.marzahn.gloriana.logic.characters.PronounForm
 import dev.marzahn.gloriana.logic.characters.Pronouns
 import dev.marzahn.gloriana.logic.characters.StoredCharacter
+import dev.marzahn.gloriana.logic.prompt.macros.PronounOwner
 import dev.marzahn.gloriana.ui.GlorianaApp
 import dev.marzahn.gloriana.ui.navigation.Destination
 import dev.marzahn.gloriana.ui.navigation.EscapeKey
@@ -31,18 +33,20 @@ import dev.marzahn.gloriana.ui.resources.delete
 import dev.marzahn.gloriana.ui.resources.delete_title
 import dev.marzahn.gloriana.ui.resources.discard
 import dev.marzahn.gloriana.ui.resources.more
-import dev.marzahn.gloriana.ui.resources.pronoun_objective_spoken
-import dev.marzahn.gloriana.ui.resources.pronoun_subjective_spoken
 import dev.marzahn.gloriana.ui.resources.pronouns_not_saved
 import dev.marzahn.gloriana.ui.resources.pronouns_of
 import dev.marzahn.gloriana.ui.resources.save_pronouns
 import dev.marzahn.gloriana.ui.resources.snack_deleted
 import dev.marzahn.gloriana.ui.resources.snack_pronouns_saved
 import dev.marzahn.gloriana.ui.testing.LiveLibrary
+import dev.marzahn.gloriana.ui.testing.assertEachFieldShowsItsFormAboveAndItsMacroAsCodeBelow
+import dev.marzahn.gloriana.ui.testing.assertEmptyFormsShowTheirExampleUnheardAndReadEmpty
+import dev.marzahn.gloriana.ui.testing.assertPairsAtPhoneWidth
+import dev.marzahn.gloriana.ui.testing.assertStacksAtLargeFontScale
 import dev.marzahn.gloriana.ui.testing.importedCharacter
+import dev.marzahn.gloriana.ui.testing.pronounField
 import dev.marzahn.gloriana.ui.testing.tap
 import kotlinx.coroutines.flow.first
-import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.getString
 import org.koin.compose.koinInject
 import org.koin.compose.navigation3.koinEntryProvider
@@ -73,11 +77,14 @@ class CharacterPronounFieldTest {
     waitUntil(timeoutMillis = WAIT_MILLIS) { onAllNodes(matcher).fetchSemanticsNodes().isNotEmpty() }
   }
 
-  private suspend fun ComposeUiTest.type(form: StringResource, text: String) {
-    val field = hasContentDescription(getString(form))
+  private fun ComposeUiTest.type(field: SemanticsMatcher, text: String) {
     waitFor(field)
     onNode(field).performTextReplacement(text)
   }
+
+  private fun subject() = pronounField(PronounOwner.Character, PronounForm.Subjective)
+
+  private fun objectForm() = pronounField(PronounOwner.Character, PronounForm.Objective)
 
   private suspend fun savePronouns() = hasText(getString(Res.string.save_pronouns)) and hasClickAction()
 
@@ -87,16 +94,36 @@ class CharacterPronounFieldTest {
   }
 
   @Test
+  fun emptyFormsShowTheirExampleUnheardAndReadEmptyWhileASetOneShowsItsValue() = runComposeUiTest {
+    assertEmptyFormsShowTheirExampleUnheardAndReadEmpty(PronounOwner.Character)
+  }
+
+  @Test
+  fun eachFieldShowsItsFormAboveAndItsCharacterMacroAsCodeBelow() = runComposeUiTest {
+    assertEachFieldShowsItsFormAboveAndItsMacroAsCodeBelow(PronounOwner.Character)
+  }
+
+  @Test
+  fun subjectAndObjectPairAtPhoneWidth() = runComposeUiTest {
+    assertPairsAtPhoneWidth(PronounOwner.Character)
+  }
+
+  @Test
+  fun theFieldsStackAtTheLargestFontScale() = runComposeUiTest {
+    assertStacksAtLargeFontScale(PronounOwner.Character)
+  }
+
+  @Test
   fun typedPronounsSaveTrimmedAndSaveTurnsOffAgain() = runComposeUiTest {
     LiveLibrary.use { library ->
       val ada = library.importedCharacter("Ada")
       openCharacter(library, "Ada")
       waitFor(savePronouns() and isNotEnabled())
 
-      type(Res.string.pronoun_subjective_spoken, "   ")
+      type(subject(), "   ")
       waitFor(savePronouns() and isNotEnabled())
-      type(Res.string.pronoun_subjective_spoken, " she ")
-      type(Res.string.pronoun_objective_spoken, "her")
+      type(subject(), " she ")
+      type(objectForm(), "her")
       tap(savePronouns() and isEnabled())
 
       waitFor(hasText(getString(Res.string.snack_pronouns_saved, "Ada")))
@@ -110,7 +137,7 @@ class CharacterPronounFieldTest {
     LiveLibrary.use { library ->
       library.importedCharacter("Ada")
       openCharacter(library, "Ada")
-      type(Res.string.pronoun_subjective_spoken, "she")
+      type(subject(), "she")
       library.failingWrite = CharacterWritePoint.PronounsRowWritten
       tap(savePronouns() and isEnabled())
 
@@ -125,7 +152,7 @@ class CharacterPronounFieldTest {
       library.importedCharacter("Ada")
       library.importedCharacter("Bo")
       openCharacter(library, "Ada")
-      type(Res.string.pronoun_subjective_spoken, "she")
+      type(subject(), "she")
       tap(hasText("Bo") and hasClickAction())
 
       val pronounsOfAda = getString(Res.string.pronouns_of, "Ada")
@@ -142,7 +169,7 @@ class CharacterPronounFieldTest {
     LiveLibrary.use { library ->
       val ada = library.importedCharacter("Ada")
       openCharacter(library, "Ada")
-      type(Res.string.pronoun_subjective_spoken, "she")
+      type(subject(), "she")
       waitFor(savePronouns() and isEnabled())
 
       library.koin.get<CharacterRepository>().savePronouns(ada, Pronouns(subject = "she"))
@@ -157,7 +184,7 @@ class CharacterPronounFieldTest {
     LiveLibrary.use { library ->
       library.importedCharacter("Ada")
       openCharacter(library, "Ada")
-      type(Res.string.pronoun_subjective_spoken, "she")
+      type(subject(), "she")
       tap(hasContentDescription(getString(Res.string.more)))
       tap(hasText(getString(Res.string.delete)) and hasClickAction())
       waitFor(hasText(getString(Res.string.delete_title, "Ada")))

@@ -6,15 +6,24 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.TextMeasurer
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import dev.marzahn.gloriana.logic.characters.PronounForm
 import dev.marzahn.gloriana.logic.characters.Pronouns
@@ -22,66 +31,61 @@ import dev.marzahn.gloriana.logic.prompt.macros.PronounOwner
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.field_pronouns
 import dev.marzahn.gloriana.ui.resources.optional
+import dev.marzahn.gloriana.ui.resources.pronoun_empty
 import dev.marzahn.gloriana.ui.resources.pronoun_objective
-import dev.marzahn.gloriana.ui.resources.pronoun_objective_placeholder
+import dev.marzahn.gloriana.ui.resources.pronoun_objective_example
 import dev.marzahn.gloriana.ui.resources.pronoun_objective_spoken
 import dev.marzahn.gloriana.ui.resources.pronoun_possessive
-import dev.marzahn.gloriana.ui.resources.pronoun_possessive_placeholder
+import dev.marzahn.gloriana.ui.resources.pronoun_possessive_example
 import dev.marzahn.gloriana.ui.resources.pronoun_possessive_pronoun
-import dev.marzahn.gloriana.ui.resources.pronoun_possessive_pronoun_placeholder
+import dev.marzahn.gloriana.ui.resources.pronoun_possessive_pronoun_example
 import dev.marzahn.gloriana.ui.resources.pronoun_possessive_pronoun_spoken
 import dev.marzahn.gloriana.ui.resources.pronoun_possessive_spoken
 import dev.marzahn.gloriana.ui.resources.pronoun_reflexive
-import dev.marzahn.gloriana.ui.resources.pronoun_reflexive_placeholder
+import dev.marzahn.gloriana.ui.resources.pronoun_reflexive_example
 import dev.marzahn.gloriana.ui.resources.pronoun_reflexive_spoken
 import dev.marzahn.gloriana.ui.resources.pronoun_subjective
-import dev.marzahn.gloriana.ui.resources.pronoun_subjective_placeholder
+import dev.marzahn.gloriana.ui.resources.pronoun_subjective_example
 import dev.marzahn.gloriana.ui.resources.pronoun_subjective_spoken
 import dev.marzahn.gloriana.ui.resources.pronouns_hint
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 
-private val SideBySideFieldWidth = 140.dp
+private val PairedFieldWidth = 140.dp
+private val PairedPlaceholderWidth = 116.dp
+private val HelperGap = 4.dp
 
 private val PronounKeys = KeyboardOptions(capitalization = KeyboardCapitalization.None, autoCorrectEnabled = false)
 
-private val PronounRows = listOf(
-  listOf(PronounForm.Subjective, PronounForm.Objective),
-  listOf(PronounForm.Possessive, PronounForm.PossessivePronoun),
-  listOf(PronounForm.Reflexive),
+private class PronounLayout(val rows: List<List<PronounForm>>, val columns: Int)
+
+private val Paired = PronounLayout(
+  listOf(
+    listOf(PronounForm.Subjective, PronounForm.Objective),
+    listOf(PronounForm.Possessive, PronounForm.PossessivePronoun),
+    listOf(PronounForm.Reflexive),
+  ),
+  columns = 2,
 )
 
-private class PronounCopy(val label: StringResource, val spoken: StringResource, val placeholder: StringResource)
+private val Stacked = PronounLayout(PronounForm.entries.map(::listOf), columns = 1)
+
+private class PronounCopy(val label: StringResource, val example: StringResource, val spoken: StringResource)
 
 private val PronounForm.copy: PronounCopy
-  get() = when (this) {
-    PronounForm.Subjective -> PronounCopy(
-      Res.string.pronoun_subjective,
-      Res.string.pronoun_subjective_spoken,
-      Res.string.pronoun_subjective_placeholder,
-    )
-    PronounForm.Objective -> PronounCopy(
-      Res.string.pronoun_objective,
-      Res.string.pronoun_objective_spoken,
-      Res.string.pronoun_objective_placeholder,
-    )
-    PronounForm.Possessive -> PronounCopy(
-      Res.string.pronoun_possessive,
-      Res.string.pronoun_possessive_spoken,
-      Res.string.pronoun_possessive_placeholder,
-    )
-    PronounForm.PossessivePronoun -> PronounCopy(
-      Res.string.pronoun_possessive_pronoun,
-      Res.string.pronoun_possessive_pronoun_spoken,
-      Res.string.pronoun_possessive_pronoun_placeholder,
-    )
-    PronounForm.Reflexive -> PronounCopy(
-      Res.string.pronoun_reflexive,
-      Res.string.pronoun_reflexive_spoken,
-      Res.string.pronoun_reflexive_placeholder,
-    )
+  get() = with(Res.string) {
+    when (this@copy) {
+      PronounForm.Subjective -> PronounCopy(pronoun_subjective, pronoun_subjective_example, pronoun_subjective_spoken)
+      PronounForm.Objective -> PronounCopy(pronoun_objective, pronoun_objective_example, pronoun_objective_spoken)
+      PronounForm.Possessive -> PronounCopy(pronoun_possessive, pronoun_possessive_example, pronoun_possessive_spoken)
+      PronounForm.PossessivePronoun ->
+        PronounCopy(pronoun_possessive_pronoun, pronoun_possessive_pronoun_example, pronoun_possessive_pronoun_spoken)
+      PronounForm.Reflexive -> PronounCopy(pronoun_reflexive, pronoun_reflexive_example, pronoun_reflexive_spoken)
+    }
   }
+
+private fun PronounOwner.helper(form: PronounForm): AnnotatedString = code(macro(form))
 
 @Composable
 fun PronounFields(
@@ -91,28 +95,87 @@ fun PronounFields(
   modifier: Modifier = Modifier,
   enabled: Boolean = true,
 ) {
-  LabelledField(
-    stringResource(Res.string.field_pronouns),
-    modifier,
-    hint = textWithCode(Res.string.pronouns_hint, owner.macro(PronounForm.Subjective)),
-    labelEnd = stringResource(Res.string.optional),
-  ) {
+  val spacing = GlorianaTheme.spacing
+  LabelledField(stringResource(Res.string.field_pronouns), modifier, labelEnd = stringResource(Res.string.optional)) {
     BoxWithConstraints {
-      val gap = GlorianaTheme.spacing.s12
-      val sideBySide = maxWidth >= SideBySideFieldWidth * 2 + gap
-      val rows = if (sideBySide) PronounRows else PronounForm.entries.map(::listOf)
-      Column(verticalArrangement = Arrangement.spacedBy(gap)) {
-        rows.forEach { forms ->
-          Row(horizontalArrangement = Arrangement.spacedBy(gap), verticalAlignment = Alignment.Bottom) {
-            forms.forEach { form ->
-              PronounField(pronouns, form, owner, onForm, enabled, Modifier.weight(1f))
-            }
-            if (sideBySide && forms.size == 1) Spacer(Modifier.weight(1f))
+      val layout = layoutFor(owner, maxWidth)
+      Column(verticalArrangement = Arrangement.spacedBy(spacing.s16)) {
+        layout.rows.forEach { forms ->
+          PronounGroup(forms, owner, layout.columns) { form, cell ->
+            PronounField(pronouns, form, owner, onForm, enabled, cell)
           }
         }
+        FieldNote(AnnotatedString(stringResource(Res.string.pronouns_hint)), error = null)
       }
     }
   }
+}
+
+@Composable
+private fun layoutFor(owner: PronounOwner, width: Dp): PronounLayout {
+  val gap = GlorianaTheme.spacing.s12
+  val helperStyle = GlorianaTheme.type.material.bodySmall
+  val placeholderStyle = GlorianaTheme.type.material.bodyLarge
+  val examples = PronounForm.entries.map { stringResource(it.copy.example) }
+  val measurer = rememberTextMeasurer()
+  val density = LocalDensity.current
+  val widest = remember(owner, examples, helperStyle, placeholderStyle, density) {
+    WidestCopy(
+      helper = PronounForm.entries.maxOf { measurer.widthOf(owner.helper(it), helperStyle, density) },
+      example = examples.maxOf { measurer.widthOf(AnnotatedString(it), placeholderStyle, density) },
+    )
+  }
+  val pairsFit = width >= PairedFieldWidth * 2 + gap &&
+    widest.helper <= PairedFieldWidth &&
+    widest.example <= PairedPlaceholderWidth
+  return if (pairsFit) Paired else Stacked
+}
+
+private class WidestCopy(val helper: Dp, val example: Dp)
+
+private fun TextMeasurer.widthOf(text: AnnotatedString, style: TextStyle, density: Density): Dp =
+  with(density) { measure(text, style, softWrap = false).size.width.toDp() }
+
+@Composable
+private fun PronounGroup(
+  forms: List<PronounForm>,
+  owner: PronounOwner,
+  columns: Int,
+  field: @Composable (PronounForm, Modifier) -> Unit,
+) {
+  val colors = GlorianaTheme.colors
+  val type = GlorianaTheme.type.material
+  Column {
+    CellRow(forms, columns, Alignment.Bottom) { form, cell ->
+      val label = stringResource(form.copy.label)
+      Text(label, cell.unheard(AnnotatedString(label)), style = type.labelMedium, color = colors.textSubtle)
+    }
+    Spacer(Modifier.height(GlorianaTheme.spacing.s6))
+    CellRow(forms, columns, Alignment.Top, field)
+    Spacer(Modifier.height(HelperGap))
+    CellRow(forms, columns, Alignment.Top) { form, cell ->
+      val helper = owner.helper(form)
+      Text(helper, cell.unheard(helper), style = type.bodySmall, color = colors.textSubtle, maxLines = 1)
+    }
+  }
+}
+
+@Composable
+private fun CellRow(
+  forms: List<PronounForm>,
+  columns: Int,
+  alignment: Alignment.Vertical,
+  cell: @Composable (PronounForm, Modifier) -> Unit,
+) {
+  Row(horizontalArrangement = Arrangement.spacedBy(GlorianaTheme.spacing.s12), verticalAlignment = alignment) {
+    forms.forEach { form -> cell(form, Modifier.weight(1f)) }
+    repeat(columns - forms.size) { Spacer(Modifier.weight(1f)) }
+  }
+}
+
+@Composable
+private fun UnheardExample(example: String) {
+  FieldPlaceholder(example, Modifier.unheard(AnnotatedString(example)))
 }
 
 @Composable
@@ -124,22 +187,18 @@ private fun PronounField(
   enabled: Boolean,
   modifier: Modifier = Modifier,
 ) {
-  val copy = form.copy
-  val spoken = stringResource(copy.spoken)
-  Column(modifier, verticalArrangement = Arrangement.spacedBy(GlorianaTheme.spacing.s6)) {
-    Text(
-      stringResource(copy.label, owner.macro(form)),
-      Modifier.clearAndSetSemantics {},
-      style = GlorianaTheme.type.material.labelMedium,
-      color = GlorianaTheme.colors.textSubtle,
-    )
-    GlorianaTextField(
-      form.valueIn(pronouns).orEmpty(),
-      { onForm(form, it) },
-      Modifier.fillMaxWidth().semantics { contentDescription = spoken },
-      enabled = enabled,
-      placeholder = stringResource(copy.placeholder),
-      keyboardOptions = PronounKeys,
-    )
-  }
+  val value = form.valueIn(pronouns).orEmpty()
+  val spoken = stringResource(form.copy.spoken, owner.macroName(form).replace('_', ' '))
+  val empty = stringResource(Res.string.pronoun_empty)
+  GlorianaTextField(
+    value,
+    { onForm(form, it) },
+    modifier = modifier.fillMaxWidth().semantics {
+      contentDescription = spoken
+      if (value.isBlank()) stateDescription = empty
+    },
+    enabled = enabled,
+    placeholderSlot = { UnheardExample(stringResource(form.copy.example)) },
+    keyboardOptions = PronounKeys,
+  )
 }
