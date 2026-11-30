@@ -10,26 +10,20 @@ import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
-import androidx.compose.ui.semantics.SemanticsProperties
-import androidx.compose.ui.test.SemanticsMatcher
-import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.dp
 import dev.marzahn.gloriana.logic.chat.Chat
-import dev.marzahn.gloriana.ui.testing.assertOn
-import dev.marzahn.gloriana.ui.testing.inkOf
 import dev.marzahn.gloriana.ui.testing.opensCharacterPage
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.chat_character_deleted
 import dev.marzahn.gloriana.ui.resources.chat_settings
-import dev.marzahn.gloriana.ui.resources.chat_settings_close
 import dev.marzahn.gloriana.ui.resources.chat_settings_this_chat
+import dev.marzahn.gloriana.ui.resources.close
 import dev.marzahn.gloriana.ui.resources.export_chat
 import dev.marzahn.gloriana.ui.resources.rename_chat
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
@@ -39,7 +33,6 @@ import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.getString
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 import kotlin.uuid.Uuid
 
@@ -59,14 +52,13 @@ class ChatSettingsPanelTest {
   )
 
   private class Recorded {
-    var closed = 0
     var renames = 0
     val opened = mutableListOf<Uuid>()
   }
 
   private fun ComposeUiTest.show(page: ChatPage, recorded: Recorded = Recorded()) {
     val actions = PanelActions(
-      onClose = { recorded.closed++ },
+      onClose = {},
       onOpenPicker = {},
       onPick = { _, _ -> },
       onRename = { recorded.renames++ },
@@ -83,48 +75,32 @@ class ChatSettingsPanelTest {
 
   private fun text(resource: StringResource) = runBlocking { getString(resource) }
 
-  @Test
-  fun `the panel has no title, only a close button`() = runComposeUiTest {
-    val recorded = Recorded()
-    show(page(ChatSpeaker.Of(characterId, "Ada", null)), recorded)
+  private fun ComposeUiTest.assertNoTitleAndNoClose() {
     onNodeWithText(text(Res.string.chat_settings)).assertDoesNotExist()
-    onNodeWithContentDescription(text(Res.string.chat_settings_close)).performClick()
-    assertEquals(1, recorded.closed)
+    onAllNodes(hasContentDescription(text(Res.string.close), substring = true, ignoreCase = true)).assertCountEquals(0)
   }
 
   @Test
-  fun `the close icon draws on the panel's 16 dp inset`() = runComposeUiTest {
+  fun `the panel of a living chat has no title and no close button`() = runComposeUiTest {
     show(page(ChatSpeaker.Of(characterId, "Ada", null)))
-    assertOn(panelWidth - 16.dp, inkOf(text(Res.string.chat_settings_close)).end, "close icon")
+    assertNoTitleAndNoClose()
+  }
+
+  @Test
+  fun `the panel of a kept chat has no title and no close button`() = runComposeUiTest {
+    show(page(ChatSpeaker.Deleted))
+    assertNoTitleAndNoClose()
   }
 
   private fun openCharacter() = opensCharacterPage("Ada")
 
   @Test
-  fun `the Character block starts level with close, 8 dp from the top, and never runs under it`() =
-    runComposeUiTest {
-      show(page(ChatSpeaker.Of(characterId, "Ada", null)))
-      val block = onNode(openCharacter()).getUnclippedBoundsInRoot()
-      val close = onNodeWithContentDescription(text(Res.string.chat_settings_close)).getUnclippedBoundsInRoot()
-      assertEquals(8.dp, block.top, "the block's top")
-      assertEquals(8.dp, close.top, "close's top")
-      assertEquals(56.dp, block.left, "the block's start inset")
-      assertEquals(panelWidth - 56.dp, block.right, "the block's end inset")
-      assertTrue(block.right <= close.left, "the block $block ends before close $close")
-    }
-
-  @Test
-  fun `a screen reader reaches close before the Character block`() = runComposeUiTest {
+  fun `the Character block starts 16 dp below the top, on the panel's 16 dp gutters`() = runComposeUiTest {
     show(page(ChatSpeaker.Of(characterId, "Ada", null)))
-    val closing = hasAnyDescendant(hasContentDescription(text(Res.string.chat_settings_close)))
-    val close = onNode(closing and SemanticsMatcher.keyIsDefined(SemanticsProperties.TraversalIndex))
-      .fetchSemanticsNode()
-    val block = onNode(openCharacter()).fetchSemanticsNode()
-    val group = assertNotNull(close.parent)
-    assertTrue(group.config.getOrElse(SemanticsProperties.IsTraversalGroup) { false }, "close and block in one group")
-    assertTrue(generateSequence(block) { it.parent }.any { it.id == group.id }, "the block sits in close's group")
-    val blockIndex = block.config.getOrElse(SemanticsProperties.TraversalIndex) { 0f }
-    assertTrue(close.config[SemanticsProperties.TraversalIndex] < blockIndex, "close is read first")
+    val block = onNode(openCharacter()).getUnclippedBoundsInRoot()
+    assertEquals(16.dp, block.top, "the block's top")
+    assertEquals(16.dp, block.left, "the block's start")
+    assertEquals(panelWidth - 16.dp, block.right, "the block's end")
   }
 
   @Test

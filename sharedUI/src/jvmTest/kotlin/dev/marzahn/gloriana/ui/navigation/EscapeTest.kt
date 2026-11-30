@@ -12,6 +12,7 @@ import androidx.navigation3.runtime.NavEntry
 import androidx.navigation3.runtime.NavKey
 import dev.marzahn.gloriana.ui.GlorianaApp
 import dev.marzahn.gloriana.ui.components.ModalSidePanel
+import dev.marzahn.gloriana.ui.components.SidePanelLabels
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import dev.marzahn.gloriana.ui.theme.WidthClass
 import dev.marzahn.gloriana.ui.testing.withDesktopWindow
@@ -65,7 +66,7 @@ class EscapeTest {
     val panel = PushedScreen()
     val app: @Composable () -> Unit = {
       GlorianaTheme(WidthClass.of(CompactWindow.width)) {
-        ModalSidePanel(open, onDismiss = { open = false }) { panel.content() }
+        ModalSidePanel(open, SidePanelLabels("Panel", "Close Panel"), onDismiss = { open = false }) { panel.content() }
       }
     }
     withDesktopWindow(CompactWindow, app) {

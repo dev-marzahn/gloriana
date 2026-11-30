@@ -9,7 +9,7 @@ import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -23,11 +23,19 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.dismiss
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.paneTitle
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
@@ -48,8 +56,15 @@ private val ModalMaxWidth = 360.dp
 private val StandingWidth = 340.dp
 private val StandingPaneMinWidth = 700.dp
 
+class SidePanelLabels(val title: String, val close: String)
+
 @Composable
-fun ModalSidePanel(open: Boolean, onDismiss: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
+fun ModalSidePanel(
+  open: Boolean,
+  labels: SidePanelLabels,
+  onDismiss: () -> Unit,
+  content: @Composable ColumnScope.() -> Unit,
+) {
   val shown = remember { MutableTransitionState(false) }
   shown.targetState = open
   if (!shown.currentState && !shown.targetState) return
@@ -65,31 +80,67 @@ fun ModalSidePanel(open: Boolean, onDismiss: () -> Unit, content: @Composable Co
     val towardEnd = endEdgeSign()
     BoxWithConstraints(Modifier.fillMaxSize()) {
       val width = min(maxWidth * MODAL_WIDTH_SHARE, ModalMaxWidth)
+      val swipe = rememberSwipeToClose(width, towardEnd, open, onDismiss)
       AnimatedVisibility(shown, enter = fadeIn(motion.standard.tween()), exit = fadeOut(motion.standard.tween())) {
-        val outside = Modifier.clickable(interactionSource = null, indication = null, onClick = onDismiss)
-        Box(Modifier.fillMaxSize().background(colors.scrim.copy(alpha = colors.scrimAlpha)).then(outside))
+        PanelScrim(labels.close, onDismiss, Modifier.graphicsLayer { alpha = 1f - swipe.closedFraction })
       }
       AnimatedVisibility(
         shown,
         Modifier
           .align(Alignment.CenterEnd)
-          .graphicsLayer { translationX = towardEnd * backProgress * BACK_GESTURE_SHIFT * size.width },
+          .then(swipe.draggable(enabled = open))
+          .graphicsLayer {
+            translationX = swipe.offset + towardEnd * backProgress * BACK_GESTURE_SHIFT * size.width
+          },
         enter = slideInHorizontally(motion.enter.tween()) { (it * towardEnd).toInt() },
         exit = slideOutHorizontally(motion.exit.tween()) { (it * towardEnd).toInt() },
       ) {
-        ModalPanelSurface(width, content)
+        ModalPanelSurface(
+          width,
+          Modifier.semantics {
+            paneTitle = labels.title
+            dismiss {
+              onDismiss()
+              true
+            }
+          },
+          content,
+        )
       }
     }
   }
 }
 
 @Composable
-private fun ModalPanelSurface(width: Dp, content: @Composable ColumnScope.() -> Unit) {
+private fun PanelScrim(label: String, onDismiss: () -> Unit, modifier: Modifier = Modifier) {
+  val colors = GlorianaTheme.colors
+  val dismiss by rememberUpdatedState(onDismiss)
+  Box(
+    modifier
+      .fillMaxSize()
+      .background(colors.scrim.copy(alpha = colors.scrimAlpha))
+      .pointerInput(Unit) { detectTapGestures { dismiss() } }
+      .semantics {
+        contentDescription = label
+        onClick {
+          dismiss()
+          true
+        }
+      },
+  )
+}
+
+@Composable
+private fun ModalPanelSurface(
+  width: Dp,
+  modifier: Modifier = Modifier,
+  content: @Composable ColumnScope.() -> Unit,
+) {
   val colors = GlorianaTheme.colors
   val radius = GlorianaTheme.shapes.panelRadius
   val shape = RoundedCornerShape(topStart = radius, bottomStart = radius)
   Column(
-    Modifier
+    modifier
       .width(width)
       .fillMaxHeight()
       .lookShadow(GlorianaTheme.shadows.elevated, shape)

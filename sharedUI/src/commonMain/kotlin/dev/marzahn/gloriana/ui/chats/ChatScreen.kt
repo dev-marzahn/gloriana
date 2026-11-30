@@ -34,6 +34,7 @@ import dev.marzahn.gloriana.logic.storage.IdFactory
 import dev.marzahn.gloriana.ui.characters.openCharacterFromChat
 import dev.marzahn.gloriana.ui.components.ModalSidePanel
 import dev.marzahn.gloriana.ui.components.RetryNote
+import dev.marzahn.gloriana.ui.components.SidePanelLabels
 import dev.marzahn.gloriana.ui.components.StandingSidePanel
 import dev.marzahn.gloriana.ui.components.sidePanelStands
 import dev.marzahn.gloriana.ui.connections.AfterSave
@@ -50,6 +51,8 @@ import dev.marzahn.gloriana.ui.navigation.ShellNavigator
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.chat_not_loaded
 import dev.marzahn.gloriana.ui.resources.chat_not_loaded_detail
+import dev.marzahn.gloriana.ui.resources.chat_settings
+import dev.marzahn.gloriana.ui.resources.chat_settings_close
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import kotlinx.coroutines.flow.first
 import org.jetbrains.compose.resources.stringResource
@@ -175,7 +178,7 @@ private fun chatActions(on: (ChatIntent) -> Unit, panel: PanelControl, navigatio
   return ChatScreenActions(
     header = HeaderActions(
       onBack = navigation.onBack,
-      onTogglePanel = { standing, open -> if (open) panel.close(standing) else panel.open(null, standing) },
+      onTogglePanel = { standing, opens -> if (opens) panel.open(null, standing) else panel.close(standing) },
     ),
     messages = MessageActions({ on(ChatIntent.Retry) }, openSaved),
     composer = ComposerActions({ on(ChatIntent.Send) }, { on(ChatIntent.Stop) }),
@@ -235,7 +238,11 @@ internal fun ChatContent(
       }
     }
     if (!standing && page != null) {
-      ModalSidePanel(open, panel.onClose) { ChatSettingsPanel(page, place.picking, times, panel) }
+      val labels = SidePanelLabels(
+        title = stringResource(Res.string.chat_settings),
+        close = stringResource(Res.string.chat_settings_close),
+      )
+      ModalSidePanel(open, labels, panel.onClose) { ChatSettingsPanel(page, place.picking, times, panel) }
     }
     val ask = ui.ask
     if (ask != null && page != null) ChatAskShown(ask, page, actions.asks)

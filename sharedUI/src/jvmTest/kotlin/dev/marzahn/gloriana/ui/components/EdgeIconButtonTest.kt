@@ -30,7 +30,7 @@ class EdgeIconButtonTest {
       Edge.entries.flatMap { edge ->
         listOf(400.dp, 1000.dp).flatMap { width ->
           LayoutDirection.entries.flatMap { direction ->
-            listOf(false, true).map { selected -> Case(icon, edge, width, direction, selected) }
+            Control.entries.map { control -> Case(icon, edge, width, direction, control) }
           }
         }
       }
@@ -38,16 +38,18 @@ class EdgeIconButtonTest {
     cases.forEach(::assertDrawnOnInset)
   }
 
+  private enum class Control { Button, ToggleOff, ToggleOn }
+
   private class Case(
     val icon: EdgeIcon,
     val edge: Edge,
     val width: Dp,
     val direction: LayoutDirection,
-    val selected: Boolean,
+    val control: Control,
   ) {
     val atLeft = (edge == Edge.Start) == (direction == LayoutDirection.Ltr)
 
-    override fun toString() = "$icon at $edge, $width wide, $direction${if (selected) ", selected" else ""}"
+    override fun toString() = "$icon $control at $edge, $width wide, $direction"
   }
 
   private fun assertDrawnOnInset(case: Case) = runComposeUiTest {
@@ -56,7 +58,11 @@ class EdgeIconButtonTest {
         GlorianaTheme(WidthClass.of(case.width)) {
           Row(Modifier.width(case.width)) {
             if (case.edge == Edge.End) Spacer(Modifier.weight(1f))
-            EdgeIconButton(case.icon, "edge", {}, case.edge, inset, selected = case.selected)
+            when (case.control) {
+              Control.Button -> EdgeIconButton(case.icon, "edge", {}, case.edge, inset)
+              Control.ToggleOff -> EdgeIconToggle(case.icon, "edge", false, {}, case.edge, inset)
+              Control.ToggleOn -> EdgeIconToggle(case.icon, "edge", true, {}, case.edge, inset)
+            }
           }
         }
       }

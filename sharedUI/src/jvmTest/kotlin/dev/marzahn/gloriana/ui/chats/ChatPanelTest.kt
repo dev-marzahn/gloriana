@@ -3,6 +3,7 @@ package dev.marzahn.gloriana.ui.chats
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -11,8 +12,13 @@ import androidx.compose.runtime.saveable.LocalSaveableStateRegistry
 import androidx.compose.runtime.saveable.SaveableStateRegistry
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
@@ -22,6 +28,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.navigationevent.NavigationEvent
 import androidx.navigationevent.NavigationEventInput
@@ -39,6 +46,7 @@ import dev.marzahn.gloriana.ui.resources.chat_settings
 import dev.marzahn.gloriana.ui.resources.chat_settings_this_chat
 import dev.marzahn.gloriana.ui.testing.LiveLibrary
 import dev.marzahn.gloriana.ui.testing.opensCharacterPage
+import dev.marzahn.gloriana.ui.testing.withDesktopWindow
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import dev.marzahn.gloriana.ui.theme.WidthClass
 import kotlinx.coroutines.runBlocking
@@ -47,6 +55,7 @@ import org.jetbrains.compose.resources.getString
 import org.koin.compose.koinInject
 import org.koin.compose.navigation3.koinEntryProvider
 import org.koin.core.annotation.KoinExperimentalAPI
+import java.awt.event.KeyEvent
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -58,6 +67,7 @@ private const val WAIT_MILLIS = 10_000L
 private const val FRAME_MILLIS = 16L
 private const val SETTLED_MILLIS = 2_000L
 private val Phone = 400.dp
+private val Expanded = 1400.dp
 private val Tall = 800.dp
 
 @OptIn(ExperimentalTestApi::class, KoinExperimentalAPI::class)
@@ -156,6 +166,89 @@ class ChatPanelTest {
     back.complete()
     waitForIdle()
     assertEquals(1, panel.dismissed)
+  }
+
+  private class Toggles {
+    var standingOpen by mutableStateOf(true)
+    val calls = mutableListOf<Pair<Boolean, Boolean>>()
+  }
+
+  private fun chatActions(toggles: Toggles) = ChatScreenActions(
+    header = HeaderActions({}) { standing, opens ->
+      toggles.calls += standing to opens
+      if (standing) toggles.standingOpen = opens
+    },
+    messages = MessageActions({}, {}),
+    composer = ComposerActions({}, {}),
+    notes = NoteActions({}, {}, {}, {}),
+    panel = { PanelActions({}, {}, { _, _ -> }, {}, {}, {}, {}) },
+    asks = AskActions({}, {}, {}, {}, {}, {}),
+    onRetryLoading = {},
+  )
+
+  private fun ComposeUiTest.showChat(width: Dp, toggles: Toggles) {
+    val actions = chatActions(toggles)
+    setContent {
+      Box(Modifier.size(width, Tall)) {
+        GlorianaTheme(WidthClass.of(width)) {
+          val place = PanelPlace(standingOpen = toggles.standingOpen, modalOpen = false, picking = null)
+          val ui = ChatUi(ChatPageState.Shown(page), note = null, ask = null)
+          ChatContent(ui, remember { TextFieldState() }, place, actions, rememberChatTimes())
+        }
+      }
+    }
+    waitForIdle()
+  }
+
+  private fun panelToggle() = hasContentDescription(text(Res.string.chat_settings)) and
+    SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Switch)
+
+  @Test
+  fun `on expanded the header's toggle is a switch, on while the panel stands open, and closes it`() =
+    runComposeUiTest {
+      val toggles = Toggles()
+      showChat(Expanded, toggles)
+      onNode(panelToggle()).assertIsOn()
+      assertTrue(panelExists(), "the standing panel shows")
+
+      onNode(panelToggle()).performClick()
+      waitForIdle()
+
+      assertEquals(listOf(true to false), toggles.calls)
+      onNode(panelToggle()).assertIsOff()
+      assertFalse(panelExists(), "the standing panel closed")
+    }
+
+  @Test
+  fun `Escape in a desktop window leaves the standing panel open`() {
+    val toggles = Toggles()
+    val app: @Composable () -> Unit = {
+      GlorianaTheme(WidthClass.of(Expanded)) {
+        val place = PanelPlace(standingOpen = toggles.standingOpen, modalOpen = false, picking = null)
+        val ui = ChatUi(ChatPageState.Shown(page), note = null, ask = null)
+        ChatContent(ui, remember { TextFieldState() }, place, chatActions(toggles), rememberChatTimes())
+      }
+    }
+    val thisChat = text(Res.string.chat_settings_this_chat)
+    withDesktopWindow(DpSize(Expanded, Tall), app) {
+      awaitUntil("the standing panel shows") { shows(thisChat) }
+
+      pressKey(KeyEvent.VK_ESCAPE)
+      Thread.sleep(SETTLED_MILLIS)
+
+      assertTrue(shows(thisChat), "the standing panel is still open")
+      onUiThread { assertTrue(toggles.calls.isEmpty(), "Escape toggled nothing") }
+    }
+  }
+
+  @Test
+  fun `on a phone the header's toggle is a switch that is off and opens the modal panel`() = runComposeUiTest {
+    val toggles = Toggles()
+    showChat(Phone, toggles)
+
+    onNode(panelToggle()).assertIsOff().performClick()
+
+    assertEquals(listOf(false to true), toggles.calls)
   }
 
   private class SavedUiState {

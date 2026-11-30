@@ -1,7 +1,6 @@
 package dev.marzahn.gloriana.ui.chats
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
@@ -23,15 +22,9 @@ import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.isTraversalGroup
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.traversalIndex
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import dev.marzahn.gloriana.ui.components.Edge
-import dev.marzahn.gloriana.ui.components.EdgeIcon
-import dev.marzahn.gloriana.ui.components.EdgeIconButton
 import dev.marzahn.gloriana.ui.components.GroupLabel
 import dev.marzahn.gloriana.ui.components.PanelFrame
 import dev.marzahn.gloriana.ui.components.tappable
@@ -40,7 +33,6 @@ import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.chat_character_deleted
 import dev.marzahn.gloriana.ui.resources.chat_settings_change_line
 import dev.marzahn.gloriana.ui.resources.chat_settings_chat
-import dev.marzahn.gloriana.ui.resources.chat_settings_close
 import dev.marzahn.gloriana.ui.resources.chat_settings_not_set
 import dev.marzahn.gloriana.ui.resources.chat_settings_started
 import dev.marzahn.gloriana.ui.resources.chat_settings_this_chat
@@ -67,8 +59,6 @@ private val RowIconSize = 20.dp
 private val ChevronSize = 20.dp
 private val RowMinHeight = 52.dp
 private val PanelAvatarSize = 72.dp
-private val FirstBlockInset = 56.dp
-private val CloseRowHeight = 56.dp
 
 private enum class RowTone { Normal, Danger }
 
@@ -113,35 +103,12 @@ internal fun ColumnScope.ChatSettingsPanel(
       .weight(1f)
       .fillMaxWidth()
       .verticalScroll(rememberScrollState())
-      .padding(bottom = spacing.s16),
+      .padding(spacing.s16),
     verticalArrangement = Arrangement.spacedBy(spacing.s8),
   ) {
-    Box(Modifier.fillMaxWidth().semantics { isTraversalGroup = true }) {
-      CloseButton(actions.onClose, Modifier.align(Alignment.TopEnd).semantics { traversalIndex = -1f })
-      CharacterBlock(
-        page,
-        times,
-        actions.onOpenCharacter,
-        Modifier.padding(start = FirstBlockInset, top = spacing.s8, end = FirstBlockInset),
-      )
-    }
-    Column(Modifier.padding(horizontal = spacing.s16), verticalArrangement = Arrangement.spacedBy(spacing.s8)) {
-      if (page.canGoOn) ThisChatGroup(page, actions)
-      ChatGroup(page, actions)
-    }
-  }
-}
-
-@Composable
-private fun CloseButton(onClose: () -> Unit, modifier: Modifier = Modifier) {
-  Box(modifier.height(CloseRowHeight), contentAlignment = Alignment.CenterEnd) {
-    EdgeIconButton(
-      EdgeIcon.Close,
-      stringResource(Res.string.chat_settings_close),
-      onClose,
-      Edge.End,
-      GlorianaTheme.spacing.s16,
-    )
+    CharacterBlock(page, times, actions.onOpenCharacter)
+    if (page.canGoOn) ThisChatGroup(page, actions)
+    ChatGroup(page, actions)
   }
 }
 
