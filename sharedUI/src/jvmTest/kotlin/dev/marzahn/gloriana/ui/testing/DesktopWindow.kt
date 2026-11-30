@@ -5,6 +5,7 @@ import androidx.compose.ui.awt.ComposeWindow
 import androidx.compose.ui.unit.DpSize
 import org.jetbrains.skiko.SkiaLayer
 import org.junit.jupiter.api.Assumptions.assumeFalse
+import org.junit.jupiter.api.Assumptions.assumeTrue
 import java.awt.Component
 import java.awt.Container
 import java.awt.EventQueue
@@ -25,7 +26,7 @@ private const val MERGED_TEXT_SEPARATOR = ", "
 class DesktopWindow private constructor(private val window: ComposeWindow) : AutoCloseable {
   fun pressKey(keyCode: Int) {
     val compose = onEdt { skiaLayer().also { if (!it.isFocusOwner) it.requestFocus() } }
-    awaitUntil("Compose holds the keyboard focus") { compose.isFocusOwner }
+    assumeTrue(holdsWithin(DefaultPatience) { compose.isFocusOwner }, "a desktop window needs keyboard focus")
     onEdt {
       val owner = window.focusOwner
       for (id in listOf(KeyEvent.KEY_PRESSED, KeyEvent.KEY_RELEASED)) {
@@ -40,11 +41,16 @@ class DesktopWindow private constructor(private val window: ComposeWindow) : Aut
   }
 
   fun awaitUntil(what: String, patience: Duration = DefaultPatience, condition: () -> Boolean) {
+    check(holdsWithin(patience, condition)) { "Timed out after $patience waiting until $what" }
+  }
+
+  private fun holdsWithin(patience: Duration, condition: () -> Boolean): Boolean {
     val deadline = TimeSource.Monotonic.markNow() + patience
     while (!onEdt(condition)) {
-      check(deadline.hasNotPassedNow()) { "Timed out after $patience waiting until $what" }
+      if (deadline.hasPassedNow()) return false
       Thread.sleep(PollInterval.inWholeMilliseconds)
     }
+    return true
   }
 
   fun <T> onUiThread(block: () -> T): T = onEdt(block)

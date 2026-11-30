@@ -17,10 +17,8 @@ import dev.marzahn.gloriana.ui.resources.setup_begin
 import dev.marzahn.gloriana.ui.resources.setup_skip_setup
 import dev.marzahn.gloriana.ui.testing.DesktopWindow
 import dev.marzahn.gloriana.ui.testing.LiveLibrary
+import dev.marzahn.gloriana.ui.testing.text
 import dev.marzahn.gloriana.ui.testing.withDesktopWindow
-import kotlinx.coroutines.runBlocking
-import org.jetbrains.compose.resources.StringResource
-import org.jetbrains.compose.resources.getString
 import org.koin.compose.koinInject
 import org.koin.compose.navigation3.koinEntryProvider
 import org.koin.core.annotation.KoinExperimentalAPI
@@ -33,8 +31,6 @@ private const val A_TEMPLATE = "OpenRouter"
 @OptIn(KoinExperimentalAPI::class)
 class SetupWindowTest {
   private class Opened(val library: LiveLibrary, val navigator: ShellNavigator)
-
-  private fun text(resource: StringResource): String = runBlocking { getString(resource) }
 
   private fun onTheSetupsConnectionPage(test: DesktopWindow.(Opened) -> Unit) =
     LiveLibrary.use(firstSetupShown = true) { library ->

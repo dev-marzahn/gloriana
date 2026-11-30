@@ -14,7 +14,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
-import androidx.lifecycle.viewmodel.compose.rememberViewModelStoreOwner
 import androidx.navigation3.runtime.NavEntry
 import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.ui.NavDisplay
@@ -44,6 +43,7 @@ import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.back_to_setup
 import dev.marzahn.gloriana.ui.resources.setup_not_loaded
 import dev.marzahn.gloriana.ui.resources.setup_skip_setup
+import dev.marzahn.gloriana.ui.state.rememberSaveableViewModelStoreOwner
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
@@ -67,7 +67,7 @@ private fun SetupViewModel.skip(navigator: ShellNavigator) {
 
 @Composable
 internal fun FirstSetupScreen(settingsPages: List<NavEntry<NavKey>>, modifier: Modifier = Modifier) {
-  CompositionLocalProvider(LocalViewModelStoreOwner provides rememberViewModelStoreOwner()) {
+  CompositionLocalProvider(LocalViewModelStoreOwner provides rememberSaveableViewModelStoreOwner()) {
     SetupPages(settingsPages, modifier)
   }
 }
