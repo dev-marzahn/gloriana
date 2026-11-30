@@ -25,7 +25,6 @@ import androidx.compose.ui.text.input.VisualTransformation
 import dev.marzahn.gloriana.logic.keys.NewPassphraseProblem
 import dev.marzahn.gloriana.ui.components.ButtonKind
 import dev.marzahn.gloriana.ui.components.Confirmation
-import dev.marzahn.gloriana.ui.components.FieldPlaceholder
 import dev.marzahn.gloriana.ui.components.GlorianaButton
 import dev.marzahn.gloriana.ui.components.GlorianaConfirmation
 import dev.marzahn.gloriana.ui.components.GlorianaIconButton
@@ -84,7 +83,7 @@ fun SecretField(
     selectAll = selectAll,
     modifier = modifier.fillMaxWidth(),
     enabled = enabled,
-    placeholder = placeholder?.let { text -> { FieldPlaceholder(text) } },
+    placeholder = placeholder,
     error = error,
     visualTransformation = if (shown) VisualTransformation.None else PasswordVisualTransformation(),
     keyboardOptions = KeyboardOptions(

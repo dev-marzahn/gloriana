@@ -13,7 +13,6 @@ import androidx.compose.ui.text.input.KeyboardType
 import dev.marzahn.gloriana.logic.connection.ApiFormat
 import dev.marzahn.gloriana.logic.connection.BaseUrl
 import dev.marzahn.gloriana.logic.connection.api.requestAddress
-import dev.marzahn.gloriana.ui.components.FieldPlaceholder
 import dev.marzahn.gloriana.ui.components.GlorianaDropdownField
 import dev.marzahn.gloriana.ui.components.GlorianaIconButton
 import dev.marzahn.gloriana.ui.components.GlorianaTextField
@@ -79,7 +78,7 @@ private fun TextRow(
       onValueChange = { text -> editing.edit(field) { onChange(it, text) } },
       modifier = Modifier.fillMaxWidth().focusRequester(editing.focus(field)),
       enabled = editing.enabled,
-      placeholder = placeholder?.let { text -> { FieldPlaceholder(text) } },
+      placeholder = placeholder,
       error = error,
       keyboardOptions = KeyboardOptions(keyboardType = keyboardType),
       trailing = trailing,

@@ -28,7 +28,6 @@ import androidx.compose.ui.unit.dp
 import dev.marzahn.gloriana.logic.keys.HeaderName
 import dev.marzahn.gloriana.ui.components.AddRow
 import dev.marzahn.gloriana.ui.components.FieldNote
-import dev.marzahn.gloriana.ui.components.FieldPlaceholder
 import dev.marzahn.gloriana.ui.components.GlorianaIconButton
 import dev.marzahn.gloriana.ui.components.GlorianaTextField
 import dev.marzahn.gloriana.ui.components.ListDensity
@@ -195,7 +194,7 @@ private fun RowScope.HeaderNameField(editing: FormEditing, row: HeaderRow, error
     },
     modifier = Modifier.weight(1f).focusRequester(editing.focus(nameField)),
     enabled = editing.enabled,
-    placeholder = { FieldPlaceholder(HEADER_NAME_EXAMPLE) },
+    placeholder = HEADER_NAME_EXAMPLE,
     error = error,
     keyboardOptions = KeyboardOptions(autoCorrectEnabled = false),
   )

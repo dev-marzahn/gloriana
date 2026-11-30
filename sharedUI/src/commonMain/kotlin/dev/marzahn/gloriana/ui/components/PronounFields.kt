@@ -193,12 +193,12 @@ private fun PronounField(
   GlorianaTextField(
     value,
     { onForm(form, it) },
-    modifier.fillMaxWidth().semantics {
+    modifier = modifier.fillMaxWidth().semantics {
       contentDescription = spoken
       if (value.isBlank()) stateDescription = empty
     },
     enabled = enabled,
-    placeholder = { UnheardExample(stringResource(form.copy.example)) },
+    placeholderSlot = { UnheardExample(stringResource(form.copy.example)) },
     keyboardOptions = PronounKeys,
   )
 }
