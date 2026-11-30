@@ -22,6 +22,7 @@ class MainActivity : ComponentActivity() {
     askForNotificationsOnFirstTask(get())
     askForLocalNetworkWhenNeeded(get())
     setContent { App() }
+    letContentFrameTakeTouchModeFocusBeforePie()
   }
 
   override fun onNewIntent(intent: Intent) {

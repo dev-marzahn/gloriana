@@ -69,4 +69,5 @@ dependencies {
   androidTestImplementation(libs.androidx.test.ext.junit)
   androidTestImplementation(libs.compose.ui.test.junit4)
   androidTestImplementation(libs.compose.components.resources)
+  androidTestImplementation(libs.compose.foundation)
 }
