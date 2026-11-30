@@ -39,6 +39,8 @@ private const val CONTENT = "Panel content"
 private const val SLOW_MILLIS = 4_000L
 private const val FLING_MILLIS = 40L
 private const val DRAG_STEPS = 20
+private const val FEW_EVENTS_GAP_MILLIS = 140L
+private const val BRIEF_HOLD_MILLIS = 150L
 private val Phone = 400.dp
 private val Tall = 800.dp
 
@@ -82,6 +84,18 @@ class SidePanelTest {
         advanceEventTime(durationMillis / DRAG_STEPS)
         moveBy(step)
       }
+      up()
+    }
+    waitForIdle()
+  }
+
+  private fun ComposeUiTest.swipeSheetInFewEvents(movedShare: Float, liftedShare: Float, beforeLiftMillis: Long) {
+    onNode(sheet()).performTouchInput {
+      down(Offset(width * 0.2f, height * 0.5f))
+      advanceEventTime(FEW_EVENTS_GAP_MILLIS)
+      moveBy(Offset(width * movedShare, 0f))
+      advanceEventTime(beforeLiftMillis)
+      updatePointerBy(0, Offset(width * liftedShare, 0f))
       up()
     }
     waitForIdle()
@@ -164,6 +178,46 @@ class SidePanelTest {
     dragSheet(towardRight = 0.2f, FLING_MILLIS)
 
     assertEquals(1, panel.dismissed)
+  }
+
+  @Test
+  fun `a short fast fling reported in a few touch events, the lift moving too, closes the sheet`() =
+    runComposeUiTest {
+      val panel = Panel()
+      showModal(panel)
+
+      swipeSheetInFewEvents(movedShare = 0.3f, liftedShare = 0.15f, beforeLiftMillis = FEW_EVENTS_GAP_MILLIS)
+
+      assertEquals(1, panel.dismissed)
+    }
+
+  @Test
+  fun `a fast fling reported only as a touch and a lift short of half the width closes the sheet`() =
+    runComposeUiTest {
+      val panel = Panel()
+      showModal(panel)
+
+      onNode(sheet()).performTouchInput {
+        down(Offset(width * 0.2f, height * 0.5f))
+        advanceEventTime(FEW_EVENTS_GAP_MILLIS)
+        updatePointerBy(0, Offset(width * 0.45f, 0f))
+        up()
+      }
+      waitForIdle()
+
+      assertEquals(1, panel.dismissed)
+    }
+
+  @Test
+  fun `a fast short drag held still briefly before the lift settles back open`() = runComposeUiTest {
+    val panel = Panel()
+    showModal(panel)
+    val resting = sheetLeft()
+
+    swipeSheetInFewEvents(movedShare = 0.3f, liftedShare = 0f, beforeLiftMillis = BRIEF_HOLD_MILLIS)
+
+    assertEquals(0, panel.dismissed)
+    assertEquals(resting, sheetLeft())
   }
 
   @Test
