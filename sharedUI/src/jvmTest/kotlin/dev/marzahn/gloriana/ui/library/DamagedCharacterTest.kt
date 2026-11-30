@@ -5,11 +5,13 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.hasAnySibling
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.waitUntilAtLeastOneExists
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.Dp
@@ -46,6 +48,7 @@ private const val TAGS_UNREADABLE = "The tags couldn't be read."
 private const val UNREADABLE_AVATAR = "avatarHash = 'not a hash'"
 private const val UNREADABLE_KEPT_FIELDS = "keptFields = '{\"tags\": 5}'"
 private const val DELETE_THIS_CHARACTER = "Delete this Character"
+private const val ADA_NOT_DELETED = "Ada wasn't deleted."
 
 private enum class Opening { Tap, FromPreview }
 
@@ -160,6 +163,32 @@ class DamagedCharacterTest {
       onNodeWithText("Retry").performClick()
       waitUntilAtLeastOneExists(hasText(PAGE_ERROR, substring = true), WAIT_MILLIS)
       onNodeWithText("This Character wasn't deleted.", substring = true).assertDoesNotExist()
+    }
+  }
+
+  @Test
+  fun aPanelRetryOnAShownPageKeepsItsFailedDeleteNote() = runComposeUiTest {
+    LiveLibrary.use { library ->
+      library.damagedCharacter("Ada", UNREADABLE_KEPT_FIELDS)
+      library.makeUnreadable("chat_characters")
+      showApp(library, 1400.dp)
+      waitUntilAtLeastOneExists(hasText("Ada"), WAIT_MILLIS)
+      onNodeWithText("Ada").performClick()
+      waitUntilAtLeastOneExists(hasText(TAGS_UNREADABLE), WAIT_MILLIS)
+
+      onNodeWithContentDescription("More").performClick()
+      onNodeWithText("Delete").performClick()
+      waitUntilAtLeastOneExists(hasText("Delete Ada?"), WAIT_MILLIS)
+      onNodeWithText("Delete").performClick()
+      waitUntilAtLeastOneExists(hasText(ADA_NOT_DELETED, substring = true), WAIT_MILLIS)
+      library.makeReadableAgain("chat_characters")
+
+      onNode(hasText("Retry") and hasAnySibling(hasText(TAGS_UNREADABLE, substring = true)))
+        .performScrollTo()
+        .performClick()
+      waitForIdle()
+      waitUntilAtLeastOneExists(hasText(TAGS_UNREADABLE, substring = true), WAIT_MILLIS)
+      onNodeWithText(ADA_NOT_DELETED, substring = true).assertExists()
     }
   }
 
