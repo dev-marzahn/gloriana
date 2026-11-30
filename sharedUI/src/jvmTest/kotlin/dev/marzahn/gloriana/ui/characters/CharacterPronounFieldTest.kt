@@ -12,7 +12,6 @@ import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isEnabled
 import androidx.compose.ui.test.isNotEnabled
-import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextReplacement
@@ -41,6 +40,7 @@ import dev.marzahn.gloriana.ui.resources.snack_deleted
 import dev.marzahn.gloriana.ui.resources.snack_pronouns_saved
 import dev.marzahn.gloriana.ui.testing.LiveLibrary
 import dev.marzahn.gloriana.ui.testing.importedCharacter
+import dev.marzahn.gloriana.ui.testing.tap
 import kotlinx.coroutines.flow.first
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.getString
@@ -71,11 +71,6 @@ class CharacterPronounFieldTest {
 
   private fun ComposeUiTest.waitFor(matcher: SemanticsMatcher) {
     waitUntil(timeoutMillis = WAIT_MILLIS) { onAllNodes(matcher).fetchSemanticsNodes().isNotEmpty() }
-  }
-
-  private fun ComposeUiTest.tap(matcher: SemanticsMatcher) {
-    waitFor(matcher)
-    onAllNodes(matcher).onFirst().performClick()
   }
 
   private suspend fun ComposeUiTest.type(form: StringResource, text: String) {

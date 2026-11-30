@@ -11,7 +11,6 @@ import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onFirst
-import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performCustomAccessibilityActionWithLabel
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.dp
@@ -33,6 +32,8 @@ import dev.marzahn.gloriana.ui.resources.reorder_move_row
 import dev.marzahn.gloriana.ui.resources.reorder_not_moved
 import dev.marzahn.gloriana.ui.resources.settings_group_connections
 import dev.marzahn.gloriana.ui.testing.LiveLibrary
+import dev.marzahn.gloriana.ui.testing.tap
+import dev.marzahn.gloriana.ui.testing.tapDestination
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.jetbrains.compose.resources.StringResource
@@ -63,16 +64,6 @@ class ReorderListsTest {
 
   private fun ComposeUiTest.show(library: LiveLibrary) {
     setContent { library.Show { Box(Modifier.size(1200.dp, 900.dp)) { App() } } }
-  }
-
-  private fun ComposeUiTest.tap(matcher: SemanticsMatcher) {
-    waitFor(matcher)
-    onAllNodes(matcher).onFirst().performClick()
-  }
-
-  private suspend fun ComposeUiTest.tapDestination(destination: StringResource) {
-    val label = getString(destination)
-    tap((hasText(label) or hasContentDescription(label)) and hasClickAction())
   }
 
   private fun ComposeUiTest.waitFor(matcher: SemanticsMatcher) {
