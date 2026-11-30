@@ -31,17 +31,25 @@ import kotlin.uuid.Uuid
 sealed interface CharacterPageState {
   data object Loading : CharacterPageState
 
-  data object CouldNotLoad : CharacterPageState
-
   data object Gone : CharacterPageState
+
+  sealed interface Deletable : CharacterPageState {
+    val subject: DeleteSubject
+    val delete: DeleteState
+  }
+
+  data class CouldNotLoad(val id: Uuid, override val delete: DeleteState) : Deletable {
+    override val subject: DeleteSubject get() = DeleteSubject.Unread(id)
+  }
 
   data class Shown(
     val character: Character,
     val avatarPath: String?,
     val export: ExportState?,
-    val delete: DeleteState,
+    override val delete: DeleteState,
     val pronouns: PronounSession = PronounSession(),
-  ) : CharacterPageState {
+  ) : Deletable {
+    override val subject: DeleteSubject get() = DeleteSubject.Read(character)
     val shownPronouns: Pronouns get() = pronouns.shown(character.pronouns)
   }
 }
@@ -73,7 +81,12 @@ class CharacterViewModel(
   @OptIn(ExperimentalCoroutinesApi::class)
   val state: StateFlow<CharacterPageState> = inputs.filterNotNull()
     .flatMapLatest { (id) ->
-      combine(characterOf(id), exports.runs.state(id), deletion.state, pronouns.session(id), ::pageState)
+      combine(
+        characterOf(id),
+        exports.runs.state(id),
+        deletion.state,
+        pronouns.session(id),
+      ) { stored, export, delete, session -> pageState(id, stored, export, delete, session) }
     }
     .stateIn(viewModelScope, WhileCollected, CharacterPageState.Loading)
 
@@ -85,6 +98,11 @@ class CharacterViewModel(
 
   fun retry() {
     inputs.update { it?.copy(attempt = it.attempt + 1) }
+  }
+
+  fun reloadUnreadPage() {
+    deletion.forgetFailure()
+    retry()
   }
 
   fun export(format: CardFormat, target: SaveTarget) {
@@ -117,6 +135,7 @@ class CharacterViewModel(
       .catch { emit(Result.failure(it)) }
 
   private fun pageState(
+    id: Uuid,
     character: Result<StoredCharacter?>,
     export: ExportState?,
     delete: DeleteState,
@@ -125,12 +144,12 @@ class CharacterViewModel(
     onSuccess = { stored ->
       when (stored) {
         null -> CharacterPageState.Gone
-        is StoredCharacter.Unreadable -> CharacterPageState.CouldNotLoad
+        is StoredCharacter.Unreadable -> CharacterPageState.CouldNotLoad(id, delete)
         is StoredCharacter.Readable -> stored.character.let {
           CharacterPageState.Shown(it, it.avatar?.let(assets::pathOf), export, delete, pronounSession)
         }
       }
     },
-    onFailure = { CharacterPageState.CouldNotLoad },
+    onFailure = { CharacterPageState.CouldNotLoad(id, delete) },
   )
 }

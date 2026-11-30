@@ -46,7 +46,13 @@ import dev.marzahn.gloriana.ui.resources.delete_character_chats
 import dev.marzahn.gloriana.ui.resources.delete_chats_too
 import dev.marzahn.gloriana.ui.resources.delete_keep_chats
 import dev.marzahn.gloriana.ui.resources.delete_part_assets
+import dev.marzahn.gloriana.ui.resources.delete_this_character
 import dev.marzahn.gloriana.ui.resources.delete_title
+import dev.marzahn.gloriana.ui.resources.delete_unread_chats
+import dev.marzahn.gloriana.ui.resources.delete_unread_failed
+import dev.marzahn.gloriana.ui.resources.delete_unread_failed_detail
+import dev.marzahn.gloriana.ui.resources.delete_unread_text
+import dev.marzahn.gloriana.ui.resources.delete_unread_title
 import dev.marzahn.gloriana.ui.resources.edit
 import dev.marzahn.gloriana.ui.resources.export
 import dev.marzahn.gloriana.ui.resources.field_alternate_greeting
@@ -301,7 +307,9 @@ class CharacterScreensTest {
       CharacterAsset("emotion", name, "png", AssetSource.Stored(AssetHash("${index + 1}".repeat(64))))
     }
     val withAvatar = character().copy(avatar = AssetHash("a".repeat(64)), assets = stored)
-    show(phone) { DeleteSheet(withAvatar, DeleteState(DeleteProgress.Confirming), DeleteActions({}, {}, {})) }
+    show(phone) {
+      DeleteSheet(DeleteSubject.Read(withAvatar), DeleteState(DeleteProgress.Confirming), DeleteActions({}, {}, {}))
+    }
     onNodeWithText(getPluralString(Res.plurals.delete_part_assets, 2, 2), substring = true).assertExists()
     onNodeWithText(getPluralString(Res.plurals.delete_keep_chats, 1, 1)).assertDoesNotExist()
   }
@@ -311,7 +319,7 @@ class CharacterScreensTest {
     var picked = ChatsOfDeletedCharacter.Keep
     show(phone) {
       val state = DeleteState(DeleteProgress.Confirming, DeleteImpact.LeavesChats(3), picked)
-      DeleteSheet(character(), state, DeleteActions({ picked = it }, {}, {}))
+      DeleteSheet(DeleteSubject.Read(character()), state, DeleteActions({ picked = it }, {}, {}))
     }
     onNodeWithText(getPluralString(Res.plurals.delete_character_chats, 3, character().fields.name, 3)).assertExists()
     onNodeWithText(getPluralString(Res.plurals.delete_keep_chats, 3, 3)).assertIsSelected()
@@ -322,15 +330,48 @@ class CharacterScreensTest {
   @Test
   fun `a chat count that can't be read still asks, without the chats choice`() = runComposeUiTest {
     show(phone) {
-      DeleteSheet(character(), DeleteState(DeleteProgress.Confirming, DeleteImpact.Unknown), DeleteActions({}, {}, {}))
+      val state = DeleteState(DeleteProgress.Confirming, DeleteImpact.Unknown)
+      DeleteSheet(DeleteSubject.Read(character()), state, DeleteActions({}, {}, {}))
     }
     onNodeWithText(getString(Res.string.delete_title, character().fields.name)).assertExists()
     onNodeWithText(getPluralString(Res.plurals.delete_chats_too, 1, 1)).assertDoesNotExist()
   }
 
   @Test
-  fun `a page that can't be read offers Retry`() = runComposeUiTest {
-    show(phone) { CharacterContent(CharacterPageState.CouldNotLoad, PageActions()) }
+  fun `a page that can't be read offers Retry and Delete`() = runComposeUiTest {
+    var retried = false
+    var deleting = false
+    show(phone) {
+      val actions = PageActions(onReloadUnreadPage = { retried = true }, onDelete = { deleting = true })
+      CharacterContent(CharacterPageState.CouldNotLoad(CharacterIds[0], DeleteState()), actions)
+    }
     onNodeWithText(getString(Res.string.page_error), substring = true).assertIsDisplayed()
+    onNodeWithText(getString(Res.string.retry)).performClick()
+    onNodeWithContentDescription(getString(Res.string.delete_this_character)).performClick()
+    assertTrue(retried)
+    assertTrue(deleting)
+  }
+
+  @Test
+  fun `a failed delete from the Error page says so and offers Retry and Delete again`() = runComposeUiTest {
+    val failed = CharacterPageState.CouldNotLoad(CharacterIds[0], DeleteState(DeleteProgress.Failed))
+    show(phone) { CharacterContent(failed, PageActions()) }
+    onNodeWithText(getString(Res.string.delete_unread_failed), substring = true).assertIsDisplayed()
+    onNodeWithText(getString(Res.string.delete_unread_failed_detail), substring = true).assertIsDisplayed()
+    onNodeWithText(getString(Res.string.page_error), substring = true).assertDoesNotExist()
+    onNodeWithText(getString(Res.string.retry)).assertIsDisplayed()
+    onNodeWithContentDescription(getString(Res.string.delete_this_character)).assertIsDisplayed()
+  }
+
+  @Test
+  fun `deleting a Character that can't be read asks without its name, counting its chats`() = runComposeUiTest {
+    show(phone) {
+      val state = DeleteState(DeleteProgress.Confirming, DeleteImpact.LeavesChats(2))
+      DeleteSheet(DeleteSubject.Unread(CharacterIds[0]), state, DeleteActions({}, {}, {}))
+    }
+    onNodeWithText(getString(Res.string.delete_unread_title)).assertIsDisplayed()
+    onNodeWithText(getString(Res.string.delete_unread_text)).assertIsDisplayed()
+    onNodeWithText(getPluralString(Res.plurals.delete_unread_chats, 2, 2)).assertIsDisplayed()
+    onNodeWithText(getPluralString(Res.plurals.delete_keep_chats, 2, 2)).assertIsSelected()
   }
 }

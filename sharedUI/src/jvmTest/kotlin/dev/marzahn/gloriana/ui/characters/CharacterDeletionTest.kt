@@ -50,7 +50,7 @@ class CharacterDeletionTest {
 
       deletion.pick(ChatsOfDeletedCharacter.Delete)
       val stored = library.koin.get<CharacterRepository>().storedCharacter(characterId).first()
-      deletion.confirm(assertIs<StoredCharacter.Readable>(stored).character)
+      deletion.confirm(assertIs<StoredCharacter.Readable>(stored).character.id, deletedMessage = "Deleted")
       withTimeout(10.seconds) { deletion.state.first { it.progress == DeleteProgress.Idle } }
 
       assertEquals(emptyList(), checkNotNull(chats.chat(chatId).first()).characterIds)

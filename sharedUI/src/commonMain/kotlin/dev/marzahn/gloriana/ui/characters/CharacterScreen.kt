@@ -37,11 +37,13 @@ import dev.marzahn.gloriana.ui.components.GlorianaButton
 import dev.marzahn.gloriana.ui.components.GlorianaIconButton
 import dev.marzahn.gloriana.ui.components.NoteCard
 import dev.marzahn.gloriana.ui.components.NoteLine
+import dev.marzahn.gloriana.ui.components.NotDeletedNote
+import dev.marzahn.gloriana.ui.components.NoteAction
+import dev.marzahn.gloriana.ui.components.RetryNote
 import dev.marzahn.gloriana.ui.components.RunningLine
 import dev.marzahn.gloriana.ui.components.Skeleton
 import dev.marzahn.gloriana.ui.components.SkeletonBlock
 import dev.marzahn.gloriana.ui.components.SkeletonSurface
-import dev.marzahn.gloriana.ui.components.boldThenPlain
 import dev.marzahn.gloriana.ui.components.tappable
 import dev.marzahn.gloriana.ui.files.ExportState
 import dev.marzahn.gloriana.ui.files.exportNote
@@ -56,8 +58,9 @@ import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.avatar_full_screen
 import dev.marzahn.gloriana.ui.resources.changes_not_saved
 import dev.marzahn.gloriana.ui.resources.delete
-import dev.marzahn.gloriana.ui.resources.delete_failed
-import dev.marzahn.gloriana.ui.resources.delete_failed_detail
+import dev.marzahn.gloriana.ui.resources.delete_this_character
+import dev.marzahn.gloriana.ui.resources.delete_unread_failed
+import dev.marzahn.gloriana.ui.resources.delete_unread_failed_detail
 import dev.marzahn.gloriana.ui.resources.discard_title
 import dev.marzahn.gloriana.ui.resources.edit
 import dev.marzahn.gloriana.ui.resources.export
@@ -72,7 +75,6 @@ import dev.marzahn.gloriana.ui.resources.not_available_yet
 import dev.marzahn.gloriana.ui.resources.page_error
 import dev.marzahn.gloriana.ui.resources.page_error_detail
 import dev.marzahn.gloriana.ui.resources.pronouns_of
-import dev.marzahn.gloriana.ui.resources.retry
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import dev.marzahn.gloriana.ui.theme.Navigation
 import org.jetbrains.compose.resources.painterResource
@@ -89,6 +91,7 @@ private val SkeletonPanel = 200.dp
 class PageActions(
   val onBack: () -> Unit = {},
   val onRetry: () -> Unit = {},
+  val onReloadUnreadPage: () -> Unit = {},
   val onExport: () -> Unit = {},
   val onDismissExportNote: () -> Unit = {},
   val onAvatar: () -> Unit = {},
@@ -131,6 +134,7 @@ fun CharacterScreen(
   val actions = PageActions(
     onBack = { navigator.pop(stack) },
     onRetry = viewModel::retry,
+    onReloadUnreadPage = viewModel::reloadUnreadPage,
     onExport = { exporting = true },
     onDismissExportNote = viewModel::dismissExportNote,
     onAvatar = { enlarged = true },
@@ -140,6 +144,11 @@ fun CharacterScreen(
   )
   CharacterContent(state, actions, modifier, route.from)
   val shown = state
+  if (shown is CharacterPageState.Deletable && shown.delete.asking) {
+    val deletion = viewModel.deletion
+    val deleteActions = DeleteActions(deletion::pick, { deletion.confirm(shown.subject.id, it) }, deletion::cancel)
+    DeleteSheet(shown.subject, shown.delete, deleteActions)
+  }
   if (shown !is CharacterPageState.Shown) return
   val character = shown.character
   if (exporting) {
@@ -148,11 +157,6 @@ fun CharacterScreen(
       pendingFormat = format
       saver.choose(proposedFileName(character.fields.name, format.savedFileType), format.savedFileType)
     }, onDismiss = { exporting = false })
-  }
-  if (shown.delete.asking) {
-    val deletion = viewModel.deletion
-    val deleteActions = DeleteActions(deletion::pick, { deletion.confirm(character) }, deletion::cancel)
-    DeleteSheet(character, shown.delete, deleteActions)
   }
   val path = shown.avatarPath
   if (enlarged && path != null) FullScreenAvatar(character.fields.name, path) { enlarged = false }
@@ -172,14 +176,27 @@ internal fun CharacterContent(
     }
     when (state) {
       CharacterPageState.Loading -> Skeleton { PageSkeleton() }
-      CharacterPageState.CouldNotLoad -> NoteCard {
-        NoteLine(boldThenPlain(stringResource(Res.string.page_error), stringResource(Res.string.page_error_detail)))
-        GlorianaButton(stringResource(Res.string.retry), actions.onRetry)
-      }
+      is CharacterPageState.CouldNotLoad -> UnreadPageNote(state, actions)
       CharacterPageState.Gone -> Unit
       is CharacterPageState.Shown -> ShownPage(state, actions)
     }
   }
+}
+
+@Composable
+private fun UnreadPageNote(state: CharacterPageState.CouldNotLoad, actions: PageActions) {
+  val (headline, detail) = when (state.delete.progress) {
+    DeleteProgress.Failed -> Res.string.delete_unread_failed to Res.string.delete_unread_failed_detail
+    DeleteProgress.Idle, DeleteProgress.Confirming, DeleteProgress.Deleting ->
+      Res.string.page_error to Res.string.page_error_detail
+  }
+  val delete = NoteAction(
+    stringResource(Res.string.delete),
+    actions.onDelete,
+    icon = Res.drawable.ic_delete,
+    spokenLabel = stringResource(Res.string.delete_this_character),
+  )
+  RetryNote(stringResource(headline), detail, actions.onReloadUnreadPage, otherAction = delete)
 }
 
 @Composable
@@ -194,13 +211,7 @@ private fun ShownPage(state: CharacterPageState.Shown, actions: PageActions) {
         GlorianaButton(stringResource(Res.string.export_again), actions.onExport, icon = Res.drawable.ic_file_save_20)
       }
     }
-    if (state.delete.progress == DeleteProgress.Failed) {
-      NoteCard {
-        val headline = stringResource(Res.string.delete_failed, character.fields.name)
-        NoteLine(boldThenPlain(headline, stringResource(Res.string.delete_failed_detail)))
-        GlorianaButton(stringResource(Res.string.retry), actions.onDelete)
-      }
-    }
+    if (state.delete.progress == DeleteProgress.Failed) NotDeletedNote(character.fields.name, actions.onDelete)
     ActionsRow(character.id, state.export, actions)
     val pronouns = PronounEditing(state.shownPronouns, state.pronouns, actions.onPronoun, actions.onSavePronouns)
     CharacterPanels(character, pronouns, actions.onRetry)
