@@ -17,6 +17,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.v2.runComposeUiTest
+import dev.marzahn.gloriana.logic.chat.MessageRole
 import dev.marzahn.gloriana.logic.connection.api.SectionRole
 import dev.marzahn.gloriana.logic.contextlog.CharacterPart
 import dev.marzahn.gloriana.logic.contextlog.ContextLog
@@ -24,6 +25,7 @@ import dev.marzahn.gloriana.logic.contextlog.ContextLogSummary
 import dev.marzahn.gloriana.logic.contextlog.FiredLorebookEntry
 import dev.marzahn.gloriana.logic.contextlog.LogOrigin
 import dev.marzahn.gloriana.logic.contextlog.RequestFailure
+import dev.marzahn.gloriana.logic.contextlog.RequestKind
 import dev.marzahn.gloriana.ui.chats.rememberChatTimes
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.context_log_error
@@ -115,6 +117,29 @@ class ContextLogScreensTest {
     val spoken = "Reply, failed, Answering You: Is anyone there?, 1,240 tokens, stub-model"
     onNode(hasContentDescription(spoken, substring = true) and hasClickAction()).assertIsDisplayed().performClick()
     assertEquals(listOf(failed.id), recorded.opened)
+  }
+
+  @Test
+  fun `a Continue names who it continues and an Impersonate names the Persona it writes as`() = runComposeUiTest {
+    val continued = summary(kind = RequestKind.Continue, latest = "The lamp is lit.", writesAs = "Ada")
+    val impersonated = summary(kind = RequestKind.Impersonate, writesAs = "Wren")
+    showList(StoredValue.Found(listOf(continued, impersonated)))
+    fun row(spoken: String) = onNode(hasContentDescription(spoken, substring = true))
+    row("Continue, Continuing Ada: The lamp is lit., ").assertIsDisplayed()
+    row("Impersonate, Writing your next message as Wren, ").assertIsDisplayed()
+  }
+
+  @Test
+  fun `a Swipe answering the Character's message names the Character, not You`() = runComposeUiTest {
+    val swiped = summary(
+      kind = RequestKind.Swipe,
+      latest = "Hello from the stub host",
+      latestBy = MessageRole.Character,
+      writesAs = "Ada",
+    )
+    showList(StoredValue.Found(listOf(swiped)))
+    onNode(hasContentDescription("Swipe, Answering Ada: Hello from the stub host, ", substring = true))
+      .assertIsDisplayed()
   }
 
   @Test

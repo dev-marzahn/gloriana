@@ -82,7 +82,7 @@ class PersonaCommandsTest {
     val saved = PersonaRoute.Saved(wren.id)
     sessions.edit(saved, wren.fields, PersonaIntent.SetName("Wren Ash"))
 
-    commands.onStored.askToDelete(wren.id)
+    commands.onStored.deletes.askToDelete(wren.id)
 
     awaitSession(saved) { it.work.activity is ItemActivity.ConfirmingDelete }
   }
@@ -96,7 +96,7 @@ class PersonaCommandsTest {
     commands.save(saved)
 
     commands.onStored.makeDefault(wren.id, wren.fields.name)
-    commands.onStored.askToDelete(wren.id)
+    commands.onStored.deletes.askToDelete(wren.id)
     library.writes.release()
     awaitSavedMessage()
 

@@ -9,11 +9,7 @@ import dev.marzahn.gloriana.logic.chat.ReplyDraft
 import dev.marzahn.gloriana.logic.chat.storage.ReplyRows
 import dev.marzahn.gloriana.logic.prompt.macros.MacroMoments
 import dev.marzahn.gloriana.logic.prompt.macros.expandMacros
-import dev.marzahn.gloriana.logic.tasks.TaskNotice
-import dev.marzahn.gloriana.logic.tasks.TaskRunner
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.asStateFlow
 import kotlin.uuid.Uuid
 
 private sealed interface RowsWritten {
@@ -24,10 +20,9 @@ private sealed interface RowsWritten {
 
 class ReplyWriter internal constructor(
   private val chats: ChatRepository,
-  private val preparation: ReplyPreparation,
+  private val starts: GenerationStarts,
   private val rows: ReplyRows,
   private val leftoverDrafts: LeftoverDraftsAtStart,
-  private val runner: TaskRunner,
   private val run: ReplyRun,
   private val live: LiveReplies,
   private val moments: MacroMoments,
@@ -45,13 +40,22 @@ class ReplyWriter internal constructor(
   override suspend fun retry(chatId: Uuid): ReplyStartResult =
     start(chatId, refusedWhenNoRow = ReplyStartResult.NothingToRetry) { retryRows(chatId) }
 
+  suspend fun swipe(chatId: Uuid, messageId: Uuid): ReplyStartResult =
+    start(chatId, refusedWhenNoRow = ReplyStartResult.MessageNotLive) { rows.startSwipe(chatId, messageId) }
+
+  suspend fun continueMessage(chatId: Uuid, messageId: Uuid): ReplyStartResult =
+    start(chatId, refusedWhenNoRow = ReplyStartResult.MessageNotLive) { rows.startContinue(chatId, messageId) }
+
   fun stop(chatId: Uuid) = live.stop(chatId)
 
   suspend fun delete(chatId: Uuid): ReplyDeleteResult {
     if (!live.claim(chatId)) return ReplyDeleteResult.ReplyRunning
     return try {
       val deleted = chats.delete(chatId)
-      if (deleted != ChatDeleteResult.Failed) live.changeSettled { it - chatId }
+      if (deleted != ChatDeleteResult.Failed) {
+        live.changeSettled { it - chatId }
+        live.changeImpersonations { it - chatId }
+      }
       ReplyDeleteResult.Done(deleted)
     } finally {
       live.release(chatId)
@@ -62,31 +66,21 @@ class ReplyWriter internal constructor(
     chatId: Uuid,
     refusedWhenNoRow: ReplyStartResult,
     writeRows: suspend (ReplyMaterial) -> ReplyDraft?,
-  ): ReplyStartResult {
-    if (!live.claim(chatId)) return ReplyStartResult.ReplyRunning
-    val started = runCatching {
-      when (val prepared = preparation.prepare(chatId)) {
-        is Preparation.Refused -> prepared.result
-        is Preparation.Ready -> startWith(chatId, prepared.material, refusedWhenNoRow, writeRows)
-      }
-    }
-    if (started.getOrNull() !is ReplyStartResult.Started) live.release(chatId)
-    return started.getOrThrow()
-  }
-
-  private suspend fun startWith(
-    chatId: Uuid,
-    material: ReplyMaterial,
-    refusedWhenNoRow: ReplyStartResult,
-    writeRows: suspend (ReplyMaterial) -> ReplyDraft?,
-  ): ReplyStartResult {
+  ): ReplyStartResult = starts.start(chatId) { material ->
     leftoverDrafts.kept.await()
     val written = failingAs({ RowsWritten.Refused(rowsNotWritten(it)) }) {
       writeRows(material)?.let(RowsWritten::Ready) ?: RowsWritten.Refused(refusedWhenNoRow)
     }
-    return when (written) {
-      is RowsWritten.Refused -> written.result
-      is RowsWritten.Ready -> launched(RunningReply(chatId, written.draft, material))
+    when (written) {
+      is RowsWritten.Refused -> StartPlan.Refused(written.result)
+      is RowsWritten.Ready -> {
+        val reply = RunningReply(chatId, written.draft, material)
+        StartPlan.Launch(
+          reply,
+          ReplyStartResult.Started(reply.draft.messageId),
+          onBackgroundTimeOut = { run.settleCutOffByBackgroundTime(reply) },
+        ) { run.writeAndSettle(reply) }
+      }
     }
   }
 
@@ -98,13 +92,4 @@ class ReplyWriter internal constructor(
 
   private fun rowsNotWritten(cause: Exception): ReplyStartResult =
     if (cause.isStorageFull()) ReplyStartResult.StorageFull else ReplyStartResult.Failed
-
-  private fun launched(reply: RunningReply): ReplyStartResult {
-    live.track(reply)
-    val notice = MutableStateFlow<TaskNotice>(TaskNotice.Reply(reply.chatId)).asStateFlow()
-    runner.launch(notice, onBackgroundTimeOut = { run.settleCutOffByBackgroundTime(reply) }) {
-      run.writeAndSettle(reply)
-    }.invokeOnCompletion { live.forget(reply) }
-    return ReplyStartResult.Started(reply.draft.messageId)
-  }
 }

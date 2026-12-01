@@ -1,5 +1,6 @@
 package dev.marzahn.gloriana.logic.chat
 
+import dev.marzahn.gloriana.logic.generation.ReplyKind
 import dev.marzahn.gloriana.logic.storage.createdAt
 import kotlin.time.Instant
 import kotlin.uuid.Uuid
@@ -55,6 +56,8 @@ data class ChatMessage(
   val speakingCharacterId: Uuid?,
   val hidden: Boolean,
   val shown: Swipe,
+  val swipeCount: Int,
+  val newSwipeFailed: Boolean,
 ) {
   val isGreeting: Boolean get() = role == MessageRole.Character && position == GREETING_POSITION
 }
@@ -71,7 +74,31 @@ data class ReplyText(val text: String, val reasoning: String) {
   }
 }
 
-internal class ReplyDraft(val id: Uuid, val messageId: Uuid)
+internal sealed interface DraftKind {
+  val replyKind: ReplyKind
+
+  sealed interface NewSwipe : DraftKind {
+    fun shows(state: SwipeState): Boolean
+  }
+
+  data object Reply : NewSwipe {
+    override val replyKind = ReplyKind.Reply
+
+    override fun shows(state: SwipeState) = true
+  }
+
+  data object Swipe : NewSwipe {
+    override val replyKind = ReplyKind.Swipe
+
+    override fun shows(state: SwipeState) = state != SwipeState.Failed
+  }
+
+  data class Continuation(val swipeIndex: Int) : DraftKind {
+    override val replyKind = ReplyKind.Continue
+  }
+}
+
+internal class ReplyDraft(val id: Uuid, val messageId: Uuid, val kind: DraftKind, val startsFrom: ReplyText)
 
 data class NewChatDefaults(val personaId: Uuid?, val presetId: Uuid?, val connectionId: Uuid?)
 

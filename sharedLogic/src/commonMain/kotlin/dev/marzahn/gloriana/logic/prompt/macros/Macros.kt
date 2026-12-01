@@ -20,13 +20,32 @@ internal class MacroCall(
 
 internal class Macro(
   val name: String,
+  val meaning: MacroMeaning,
   val aliases: List<String> = emptyList(),
   val arity: IntRange = NoArguments,
   val matchesCase: Boolean = false,
+  private val exampleArguments: String = "",
   val expand: MacroCall.() -> Expansion,
 ) {
+  init {
+    require(needsArguments == exampleArguments.isNotEmpty()) {
+      "{{$name}} needs example arguments exactly when it takes them"
+    }
+  }
+
+  private val needsArguments: Boolean get() = arity.first > 0 || arity.last > 1
+
   val names: List<String> get() = listOf(name) + aliases
+
+  val written: String get() = "{{$name$exampleArguments}}"
 }
+
+private fun coreMacro(
+  macro: CoreMacro,
+  aliases: List<String> = emptyList(),
+  arity: IntRange = NoArguments,
+  expand: MacroCall.() -> Expansion,
+) = Macro(macro.macroName, macro, aliases, arity, exampleArguments = macro.exampleArguments, expand = expand)
 
 internal class MacroTable(val rows: List<Macro>) {
   private val byExactName = rows
@@ -46,25 +65,25 @@ internal val v1Macros = MacroTable(coreMacros() + pronounMacros())
 
 internal fun coreMacros(): List<Macro> =
   listOf(
-    Macro("char") { Expanded(context.character.name) },
-    Macro("user") { Expanded(context.persona.name) },
-    Macro("persona") { Expanded(context.persona.description) },
-    Macro("description", aliases = listOf("charDescription")) { Expanded(context.character.description) },
-    Macro("personality", aliases = listOf("charPersonality")) { Expanded(context.character.personality) },
-    Macro("scenario", aliases = listOf("charScenario")) { Expanded(context.character.scenario) },
-    Macro("time", arity = OptionalArgument) {
+    coreMacro(CoreMacro.CharacterName) { Expanded(context.character.name) },
+    coreMacro(CoreMacro.PersonaName) { Expanded(context.persona.name) },
+    coreMacro(CoreMacro.PersonaDescription) { Expanded(context.persona.description) },
+    coreMacro(CoreMacro.Description, aliases = listOf("charDescription")) { Expanded(context.character.description) },
+    coreMacro(CoreMacro.Personality, aliases = listOf("charPersonality")) { Expanded(context.character.personality) },
+    coreMacro(CoreMacro.Scenario, aliases = listOf("charScenario")) { Expanded(context.character.scenario) },
+    coreMacro(CoreMacro.Time, arity = OptionalArgument) {
       val offset = arguments.firstOrNull()?.let(::utcOffsetSeconds)
       Expanded((offset?.let(context.clock::faceAt) ?: context.clock.face()).shortTime())
     },
-    Macro("date") { Expanded(context.clock.face().longDate()) },
-    Macro("weekday") { Expanded(context.clock.face().weekdayName()) },
-    Macro("random", arity = AnyArguments) { Expanded(listItems(arguments).pickedWith(context.random)) },
-    Macro("pick", arity = AnyArguments) { Expanded(listItems(arguments).pickedWith(stableRandom())) },
-    Macro("roll", arity = OneArgument) { rolled(arguments.single(), context.random) },
-    Macro("newline", arity = OptionalArgument) { newlines(arguments.firstOrNull()) },
-    Macro("trim", arity = OptionalArgument) { Expansion.Trim },
-    Macro("noop") { Expanded("") },
-    Macro("//", aliases = listOf("comment"), arity = OneArgument) { Expanded("") },
+    coreMacro(CoreMacro.Date) { Expanded(context.clock.face().longDate()) },
+    coreMacro(CoreMacro.Weekday) { Expanded(context.clock.face().weekdayName()) },
+    coreMacro(CoreMacro.Random, arity = AnyArguments) { Expanded(listItems(arguments).pickedWith(context.random)) },
+    coreMacro(CoreMacro.Pick, arity = AnyArguments) { Expanded(listItems(arguments).pickedWith(stableRandom())) },
+    coreMacro(CoreMacro.Roll, arity = OneArgument) { rolled(arguments.single(), context.random) },
+    coreMacro(CoreMacro.Newline, arity = OptionalArgument) { newlines(arguments.firstOrNull()) },
+    coreMacro(CoreMacro.Trim, arity = OptionalArgument) { Expansion.Trim },
+    coreMacro(CoreMacro.Noop) { Expanded("") },
+    coreMacro(CoreMacro.Comment, aliases = listOf("comment"), arity = OneArgument) { Expanded("") },
   )
 
 private fun listItems(arguments: List<String>): List<String> {

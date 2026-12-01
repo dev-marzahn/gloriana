@@ -1,13 +1,20 @@
 package dev.marzahn.gloriana.logic.generation
 
 import dev.marzahn.gloriana.logic.chat.ChatDeleteResult
+import dev.marzahn.gloriana.logic.chat.ChatMessage
 import dev.marzahn.gloriana.logic.chat.ReplyText
 import dev.marzahn.gloriana.logic.connection.Connection
 import dev.marzahn.gloriana.logic.connection.api.ModelApiError
+import dev.marzahn.gloriana.logic.contextlog.RequestKind
+import dev.marzahn.gloriana.logic.prompt.PromptAsk
 import kotlin.uuid.Uuid
 
 sealed interface ReplyStartResult {
   data class Started(val messageId: Uuid) : ReplyStartResult
+
+  data object Impersonating : ReplyStartResult
+
+  data object MessageNotLive : ReplyStartResult
 
   data object ChatGone : ReplyStartResult
 
@@ -54,14 +61,37 @@ sealed interface ReplyFailure {
   data object NotSavedStorageFull : ReplyFailure
 }
 
+sealed class ReplyKind(internal val ask: PromptAsk, internal val requestKind: RequestKind) {
+  internal open fun history(messages: List<ChatMessage>, messageId: Uuid): List<ChatMessage> =
+    messages.filterNot { it.id == messageId }
+
+  data object Reply : ReplyKind(PromptAsk.NextReply, RequestKind.Reply)
+
+  data object Swipe : ReplyKind(PromptAsk.NextReply, RequestKind.Swipe)
+
+  data object Continue : ReplyKind(PromptAsk.Continuation, RequestKind.Continue) {
+    override fun history(messages: List<ChatMessage>, messageId: Uuid) = messages
+  }
+}
+
 sealed interface LiveReply {
   val messageId: Uuid
+  val kind: ReplyKind
 
-  data class Writing(override val messageId: Uuid, val text: ReplyText) : LiveReply
+  data class Writing(override val messageId: Uuid, override val kind: ReplyKind, val arrived: ReplyText) : LiveReply
 
-  data class Failed(override val messageId: Uuid, val failure: ReplyFailure) : LiveReply
+  data class Failed(override val messageId: Uuid, override val kind: ReplyKind, val failure: ReplyFailure) : LiveReply
 
-  data class Unfinished(override val messageId: Uuid, val why: UnfinishedWhy) : LiveReply
+  data class Unfinished(override val messageId: Uuid, override val kind: ReplyKind, val why: UnfinishedWhy) :
+    LiveReply
+}
+
+sealed interface LiveImpersonation {
+  data class Writing(val arrived: String) : LiveImpersonation
+
+  data class Written(val text: String, val cutOff: UnfinishedWhy?) : LiveImpersonation
+
+  data class Failed(val failure: ReplyFailure) : LiveImpersonation
 }
 
 sealed interface ReplyDeleteResult {

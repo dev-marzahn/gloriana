@@ -17,10 +17,14 @@ import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
@@ -28,6 +32,8 @@ import androidx.compose.ui.input.key.isShiftPressed
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -40,6 +46,7 @@ import dev.marzahn.gloriana.ui.resources.composer_send
 import dev.marzahn.gloriana.ui.resources.composer_stop
 import dev.marzahn.gloriana.ui.resources.ic_arrow_upward
 import dev.marzahn.gloriana.ui.resources.ic_stop
+import dev.marzahn.gloriana.ui.resources.impersonate_placeholder
 import dev.marzahn.gloriana.ui.theme.DISABLED_ALPHA
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import dev.marzahn.gloriana.ui.theme.WidthClass
@@ -54,47 +61,97 @@ private val SendSize = 40.dp
 private val SendSizeExpanded = 36.dp
 private val SendIconSize = 20.dp
 
-class ComposerActions(val onSend: () -> Unit, val onStop: () -> Unit)
+class ComposerActions(
+  val onSend: () -> Unit,
+  val onStop: () -> Unit,
+  val onAddShortcuts: () -> Unit,
+  val onImpersonate: () -> Unit,
+  val beforeInsert: (() -> Unit) -> Unit,
+)
 
 enum class ComposerButton { Send, Stop, Disabled }
 
 @Composable
 internal fun ChatComposer(
-  draft: TextFieldState,
+  input: ComposerInput,
   button: ComposerButton,
+  impersonate: Impersonate,
   actions: ComposerActions,
   modifier: Modifier = Modifier,
 ) {
-  val colors = GlorianaTheme.colors
   val spacing = GlorianaTheme.spacing
-  val shape = GlorianaTheme.shapes.panel
+  val draft = input.draft
   val interaction = remember { MutableInteractionSource() }
-  val focused by interaction.collectIsFocusedAsState()
-  val canSend = button == ComposerButton.Send && draft.text.isNotBlank()
-  Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(spacing.s6)) {
-    Row(
-      Modifier
-        .fillMaxWidth()
-        .lookShadow(GlorianaTheme.shadows.soft, shape)
-        .background(colors.raised, shape)
-        .border(if (focused) 2.dp else 1.dp, if (focused) colors.accent else colors.borderStrong, shape)
-        .padding(start = spacing.s16, end = spacing.s8, top = spacing.s8, bottom = spacing.s8),
-      verticalAlignment = Alignment.Bottom,
-      horizontalArrangement = Arrangement.spacedBy(spacing.s8),
-    ) {
-      ComposerField(draft, actions, canSend, interaction, Modifier.weight(1f).align(Alignment.CenterVertically))
-      when (button) {
-        ComposerButton.Stop -> RoundButton(ComposerButton.Stop, enabled = true, actions.onStop)
-        ComposerButton.Send, ComposerButton.Disabled -> RoundButton(ComposerButton.Send, canSend, actions.onSend)
-      }
+  val beforeInsert by rememberUpdatedState(actions.beforeInsert)
+  val insertion = remember(draft) { Insertion(draft) { insert -> beforeInsert(insert) } }
+  val window = LocalWindowInfo.current
+  val keyboard = LocalSoftwareKeyboardController.current
+  LaunchedEffect(insertion, window, keyboard) { insertion.focusFieldWhenAsked(window, keyboard) }
+  LaunchedEffect(insertion) { insertion.keepSelectionWhileFocused() }
+  LaunchedEffect(insertion, input.focusAsks) { input.focusAsks.collect { insertion.askFocus() } }
+  Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(spacing.s8)) {
+    ShortcutBar(input.shortcuts, insertion, impersonate, actions)
+    Column(verticalArrangement = Arrangement.spacedBy(spacing.s6)) {
+      ComposerBox(draft, button, actions, interaction, insertion, impersonate)
+      if (enterSends) KeyHints(Modifier.padding(horizontal = spacing.s16))
     }
-    if (enterSends) KeyHints(Modifier.padding(horizontal = spacing.s16))
   }
 }
 
 @Composable
+private fun ComposerBox(
+  draft: TextFieldState,
+  button: ComposerButton,
+  actions: ComposerActions,
+  interaction: MutableInteractionSource,
+  insertion: Insertion,
+  impersonate: Impersonate,
+) {
+  val colors = GlorianaTheme.colors
+  val spacing = GlorianaTheme.spacing
+  val shape = GlorianaTheme.shapes.panel
+  val placeholder = if (impersonate.state == ImpersonateState.Writing) {
+    stringResource(Res.string.impersonate_placeholder, impersonate.persona)
+  } else {
+    stringResource(Res.string.composer_placeholder)
+  }
+  val focused by interaction.collectIsFocusedAsState()
+  val canSend = button == ComposerButton.Send && draft.text.isNotBlank()
+  Row(
+    Modifier
+      .fillMaxWidth()
+      .lookShadow(GlorianaTheme.shadows.soft, shape)
+      .background(colors.raised, shape)
+      .border(if (focused) 2.dp else 1.dp, if (focused) colors.accent else colors.borderStrong, shape)
+      .padding(start = spacing.s16, end = spacing.s8, top = spacing.s8, bottom = spacing.s8),
+    verticalAlignment = Alignment.Bottom,
+    horizontalArrangement = Arrangement.spacedBy(spacing.s8),
+  ) {
+    ComposerField(
+      draft,
+      ComposerFieldLook(placeholder, readOnly = impersonate.state == ImpersonateState.Writing),
+      actions,
+      canSend,
+      interaction,
+      Modifier
+        .weight(1f)
+        .align(Alignment.CenterVertically)
+        .focusRequester(insertion.focus)
+        .onFocusChanged { insertion.focusChanged(it.isFocused) },
+    )
+    when (button) {
+      ComposerButton.Stop -> RoundButton(ComposerButton.Stop, enabled = true, actions.onStop)
+      ComposerButton.Send, ComposerButton.Disabled -> RoundButton(ComposerButton.Send, canSend, actions.onSend)
+    }
+  }
+}
+
+private class ComposerFieldLook(val placeholder: String, val readOnly: Boolean)
+
+@Composable
 private fun ComposerField(
   draft: TextFieldState,
+  look: ComposerFieldLook,
   actions: ComposerActions,
   canSend: Boolean,
   interaction: MutableInteractionSource,
@@ -110,6 +167,7 @@ private fun ComposerField(
       if (canSend) actions.onSend()
       true
     },
+    readOnly = look.readOnly,
     textStyle = style,
     lineLimits = TextFieldLineLimits.MultiLine(maxHeightInLines = MAX_LINES),
     cursorBrush = SolidColor(colors.accent),
@@ -117,7 +175,7 @@ private fun ComposerField(
     decorator = { field ->
       Box {
         if (draft.text.isEmpty()) {
-          Text(stringResource(Res.string.composer_placeholder), style = style.copy(color = colors.textSubtle))
+          Text(look.placeholder, style = style.copy(color = colors.textSubtle))
         }
         field()
       }

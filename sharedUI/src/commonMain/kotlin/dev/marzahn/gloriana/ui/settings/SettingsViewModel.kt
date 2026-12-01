@@ -16,6 +16,8 @@ import dev.marzahn.gloriana.logic.keys.KeysOpening
 import dev.marzahn.gloriana.logic.keys.VaultState
 import dev.marzahn.gloriana.logic.settings.StartTab
 import dev.marzahn.gloriana.logic.settings.StartTabs
+import dev.marzahn.gloriana.logic.shortcuts.ShortcutButton
+import dev.marzahn.gloriana.logic.shortcuts.ShortcutButtons
 import dev.marzahn.gloriana.ui.connections.ConnectionCommands
 import dev.marzahn.gloriana.ui.connections.ConnectionSessions
 import dev.marzahn.gloriana.ui.connections.PassphraseIntent
@@ -36,11 +38,14 @@ import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.snack_keys_erased
 import dev.marzahn.gloriana.ui.state.WhileCollected
 import dev.marzahn.gloriana.ui.state.updateAndClaim
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -94,6 +99,7 @@ data class SettingsState(
   val rowWork: Map<Uuid, ItemWork> = emptyMap(),
   val focus: ListFocus = ListFocus.None,
   val loadsImages: Boolean = false,
+  val shortcutButtons: Int? = null,
   val startTab: StartTab = StartTab.Default,
   val startTabChoice: StartTabChoice? = null,
 )
@@ -142,6 +148,7 @@ class SettingsViewModel(
   private val messages: AppMessages,
   private val images: ImageLoading,
   private val startTabs: StartTabs,
+  shortcuts: ShortcutButtons,
 ) : ViewModel() {
   private val session = MutableStateFlow(SettingsSession())
 
@@ -177,6 +184,7 @@ class SettingsViewModel(
         startTabChoice = current.startTabChoice,
       )
     }.combine(images.allowed) { shown, allowed -> shown.copy(loadsImages = allowed) }
+      .combine(shortcuts.count()) { shown, count -> shown.copy(shortcutButtons = count) }
       .combine(startTabs.choice.catch { emit(StartTab.Default) }) { shown, choice -> shown.copy(startTab = choice) }
       .stateIn(viewModelScope, WhileCollected, SettingsState())
 
@@ -276,6 +284,9 @@ class SettingsViewModel(
     messages.show(AppMessage(getString(Res.string.snack_keys_erased)))
   }
 }
+
+private fun ShortcutButtons.count(): Flow<Int?> =
+  buttons.map<List<ShortcutButton>, Int?> { it.size }.onStart { emit(null) }.catch { emit(null) }
 
 private fun ConnectionsList.holding(findings: KeyFindings): Int? = when (this) {
   is ConnectionsList.Loaded -> findings.countHolding(rows.map { it.connection })

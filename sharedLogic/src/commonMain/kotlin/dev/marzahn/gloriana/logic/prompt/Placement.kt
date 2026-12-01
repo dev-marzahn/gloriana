@@ -3,7 +3,9 @@ package dev.marzahn.gloriana.logic.prompt
 internal fun place(gathering: Gathering): List<AssembledSection> = gathering.inOrder.flatMap { gathered ->
   when (gathered) {
     is Gathered.Fixed -> listOf(gathered.section)
-    is Gathered.History -> listOfNotNull(gathered.opening) + withInChat(gathered.messages, gathering.inChat)
+    is Gathered.History ->
+      listOfNotNull(gathered.opening) + withInChat(gathered.messages, gathering.inChat) +
+        listOfNotNull(gathered.closing)
   }
 }
 

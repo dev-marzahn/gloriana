@@ -6,7 +6,7 @@ import androidx.room.Query
 import androidx.room.Upsert
 import kotlin.jvm.JvmInline
 
-private const val KEYS_PER_LOOKUP = 10_000
+internal const val KEYS_PER_QUERY = 10_000
 
 internal const val TOMBSTONES_TABLE = "tombstones"
 
@@ -24,7 +24,7 @@ class Tombstones(private val database: GlorianaDatabase, private val clock: Upda
     val dao = database.tombstoneDao()
     database.writeTransaction {
       val now = clock.now()
-      keys.asList().chunked(KEYS_PER_LOOKUP).forEach { chunk ->
+      keys.asList().chunked(KEYS_PER_QUERY).forEach { chunk ->
         val previous = dao.find(entityType.name, chunk).associate { it.rowKey to it.updatedAt }
         dao.upsert(
           chunk.map { key ->
@@ -56,6 +56,9 @@ internal interface TombstoneDao {
 
   @Query("SELECT * FROM $TOMBSTONES_TABLE WHERE entityType = :entityType AND rowKey IN (:rowKeys)")
   suspend fun find(entityType: String, rowKeys: List<RowKey>): List<TombstoneEntity>
+
+  @Query("DELETE FROM $TOMBSTONES_TABLE WHERE entityType = :entityType AND rowKey IN (:rowKeys)")
+  suspend fun drop(entityType: String, rowKeys: List<RowKey>)
 
   @Query("SELECT * FROM $TOMBSTONES_TABLE ORDER BY updatedAt")
   suspend fun all(): List<TombstoneEntity>

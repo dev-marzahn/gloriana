@@ -17,6 +17,7 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.unit.dp
 import dev.marzahn.gloriana.ui.images.WrittenImage
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
+import dev.marzahn.gloriana.ui.theme.Highlights
 
 private const val CURSOR_ID = "cursor"
 private val CursorPlaceholderWidth = 4.dp
@@ -39,6 +40,7 @@ internal fun MessageBody(
   color: Color,
   modifier: Modifier = Modifier,
   writing: Boolean = false,
+  highlights: Highlights = GlorianaTheme.chat.highlights,
 ) {
   val parts = message.parts
   val endsInWords = parts.lastOrNull() is MessagePart.Words
@@ -46,7 +48,8 @@ internal fun MessageBody(
   Column(modifier, verticalArrangement = Arrangement.spacedBy(GlorianaTheme.spacing.s8)) {
     shown.forEachIndexed { index, part ->
       when (part) {
-        is MessagePart.Words -> Words(message, part.range, style, color, cursor = writing && index == shown.lastIndex)
+        is MessagePart.Words ->
+          Words(message, part.range, style, color, highlights, cursor = writing && index == shown.lastIndex)
         is MessagePart.Image -> WrittenImage(part.url, part.alt)
       }
     }
@@ -54,8 +57,14 @@ internal fun MessageBody(
 }
 
 @Composable
-private fun Words(message: SplitMessage, range: IntRange, style: TextStyle, color: Color, cursor: Boolean) {
-  val highlights = GlorianaTheme.chat.highlights
+private fun Words(
+  message: SplitMessage,
+  range: IntRange,
+  style: TextStyle,
+  color: Color,
+  highlights: Highlights,
+  cursor: Boolean,
+) {
   val words = remember(message, range, highlights) { message.highlightedWords(range, highlights) }
   if (!cursor) return Text(words, style = style, color = color)
   val placeholder = with(LocalDensity.current) {

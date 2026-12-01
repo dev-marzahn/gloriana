@@ -103,10 +103,10 @@ class PresetCommandsTest {
         it.execSQL("CREATE TRIGGER refuse_delete BEFORE DELETE ON presets BEGIN SELECT RAISE(ABORT, 'refused'); END")
       }
     }
-    commands.onStored.askToDelete(id)
+    commands.onStored.deletes.askToDelete(id)
     awaitConfirming()
 
-    commands.onStored.confirmDelete(id, stored.name)
+    commands.onStored.deletes.confirmDelete(id, stored.name)
     awaitIdle()
 
     assertEquals(NotDeleted.Failed, sessions.current(id).work.notDeleted)
@@ -116,7 +116,7 @@ class PresetCommandsTest {
   @Test
   fun theDeleteQuestionNamesTheDefaultTheChatsMoveTo() = withPreset {
     library.chatsUsing[ChatSetting.Preset to id] = 3
-    commands.onStored.askToDelete(id)
+    commands.onStored.deletes.askToDelete(id)
 
     val confirming = awaitConfirming()
 
@@ -127,14 +127,14 @@ class PresetCommandsTest {
   fun theDefaultPresetIsAskedAboutAsLeavingItsChatsWithNoOtherDefault() = withPreset {
     runBlocking { repository.makeDefault(id) }
     library.chatsUsing[ChatSetting.Preset to id] = 3
-    commands.onStored.askToDelete(id)
+    commands.onStored.deletes.askToDelete(id)
 
     assertEquals(DeleteImpact.LeavesChats(chats = 3), awaitConfirming().impact)
   }
 
   @Test
   fun aPresetNoChatUsesIsAskedAboutWithoutNamingTheDefault() = withPreset {
-    commands.onStored.askToDelete(id)
+    commands.onStored.deletes.askToDelete(id)
 
     assertEquals(DeleteImpact.NoChats, awaitConfirming().impact)
   }
@@ -143,7 +143,7 @@ class PresetCommandsTest {
   fun aDefaultNameThatCannotBeReadAsksWithoutTheCountAndSaysNothingFailed() = withPreset {
     library.chatsUsing[ChatSetting.Preset to id] = 3
     library.makeUnreadable("library_settings")
-    commands.onStored.askToDelete(id)
+    commands.onStored.deletes.askToDelete(id)
 
     assertEquals(DeleteImpact.Unknown, awaitConfirming().impact)
     assertNull(sessions.current(id).work.notDeleted)
@@ -151,11 +151,11 @@ class PresetCommandsTest {
 
   @Test
   fun aPresetMadeTheDefaultBeforeItsDeleteIsRefusedAsTheDefaultWithoutRetry() = withPreset {
-    commands.onStored.askToDelete(id)
+    commands.onStored.deletes.askToDelete(id)
     awaitConfirming()
     runBlocking { repository.makeDefault(id) }
 
-    commands.onStored.confirmDelete(id, stored.name)
+    commands.onStored.deletes.confirmDelete(id, stored.name)
     awaitIdle()
 
     assertEquals(NotDeleted.IsDefault, sessions.current(id).work.notDeleted)

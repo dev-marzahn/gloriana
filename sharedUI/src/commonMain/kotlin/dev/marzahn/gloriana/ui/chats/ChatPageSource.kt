@@ -4,12 +4,16 @@ import dev.marzahn.gloriana.logic.assets.AssetFiles
 import dev.marzahn.gloriana.logic.characters.CharacterRepository
 import dev.marzahn.gloriana.logic.characters.StoredCharacter
 import dev.marzahn.gloriana.logic.chat.Chat
+import dev.marzahn.gloriana.logic.chat.ChatMessage
 import dev.marzahn.gloriana.logic.chat.ChatRepository
 import dev.marzahn.gloriana.logic.connection.Connection
 import dev.marzahn.gloriana.logic.connection.ConnectionRepository
 import dev.marzahn.gloriana.logic.contextlog.ContextLogSummary
 import dev.marzahn.gloriana.logic.contextlog.ContextLogs
+import dev.marzahn.gloriana.logic.generation.ImpersonationWriter
+import dev.marzahn.gloriana.logic.generation.LiveImpersonation
 import dev.marzahn.gloriana.logic.generation.LiveReply
+import dev.marzahn.gloriana.logic.generation.ReplyKind
 import dev.marzahn.gloriana.logic.generation.ReplyWriter
 import dev.marzahn.gloriana.logic.tasks.ProcessHold
 import dev.marzahn.gloriana.logic.tasks.TaskRunner
@@ -17,10 +21,12 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onStart
+import kotlinx.coroutines.flow.scan
 import kotlin.uuid.Uuid
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -28,6 +34,7 @@ class ChatPageSource(
   private val chats: ChatRepository,
   private val characters: CharacterRepository,
   private val replies: ReplyWriter,
+  private val impersonations: ImpersonationWriter,
   private val connections: ConnectionRepository,
   private val choices: ChatChoices,
   private val runner: TaskRunner,
@@ -40,14 +47,24 @@ class ChatPageSource(
     .catch { emit(ChatPageState.CouldNotLoad) }
 
   private fun shownOf(chat: Chat): Flow<ChatPageState> {
-    val live = replies.replies.map { it[chat.id] }
-    val messages = combine(chats.messages(chat.id), live) { stored, reply -> shownMessages(stored, reply) to reply }
+    val live = combine(replies.replies, impersonations.impersonations) { replies, impersonations ->
+      replies[chat.id] to impersonations[chat.id]
+    }
+    val messages = combine(chats.messages(chat.id), live, ::Pair)
+      .scan(null as MessagesNow?) { before, (stored, liveNow) ->
+        val (reply, impersonation) = liveNow
+        val failure = swipeFailureSeen(before?.swipeFailure, stored, reply)
+        MessagesNow(shownMessages(stored, reply, failure?.shownIndex), reply, impersonation, failure)
+      }
+      .filterNotNull()
     val listsAndLogs = combine(choices.lists, logCountOf(chat.id), ::Pair)
     return combine(speakerOf(chat), connectionOf(chat.connectionId), messages, listsAndLogs, runner.processHold) {
-        speaker, connection, (shown, reply), (lists, logCount), hold ->
+        speaker, connection, (shown, reply, impersonation), (lists, logCount), hold ->
       val writing = reply is LiveReply.Writing
-      val refused = writing && hold == ProcessHold.Refused
-      ChatPageState.Shown(ChatPage(chat, speaker, connection, shown, lists, writing, refused, logCount))
+      val refused = (writing || impersonation is LiveImpersonation.Writing) && hold == ProcessHold.Refused
+      ChatPageState.Shown(
+        ChatPage(chat, speaker, connection, shown, lists, writing, refused, logCount, impersonation),
+      )
     }
   }
 
@@ -70,3 +87,19 @@ class ChatPageSource(
 
   private fun connectionOf(id: Uuid?): Flow<Connection?> = id?.let(connections::connection) ?: flowOf(null)
 }
+
+private class SwipeFailure(val reply: LiveReply.Failed, val shownIndex: Int?)
+
+private data class MessagesNow(
+  val shown: List<ShownMessage>,
+  val reply: LiveReply?,
+  val impersonation: LiveImpersonation?,
+  val swipeFailure: SwipeFailure?,
+)
+
+private fun swipeFailureSeen(before: SwipeFailure?, stored: List<ChatMessage>, reply: LiveReply?): SwipeFailure? =
+  when {
+    reply !is LiveReply.Failed || reply.kind != ReplyKind.Swipe -> null
+    before?.reply == reply -> before
+    else -> SwipeFailure(reply, stored.find { it.id == reply.messageId }?.shown?.index)
+  }

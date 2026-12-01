@@ -18,6 +18,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import dev.marzahn.gloriana.ui.theme.InteractionState
@@ -40,7 +41,8 @@ fun GlorianaIconButton(
   modifier: Modifier = Modifier,
   enabled: Boolean = true,
   stateDescription: String? = null,
-) = GlorianaIconButton(painterResource(icon), contentDescription, onClick, modifier, enabled, stateDescription)
+  size: Dp = IconButtonSize,
+) = GlorianaIconButton(painterResource(icon), contentDescription, onClick, modifier, enabled, stateDescription, size)
 
 @Composable
 fun GlorianaIconButton(
@@ -50,6 +52,7 @@ fun GlorianaIconButton(
   modifier: Modifier = Modifier,
   enabled: Boolean = true,
   stateDescription: String? = null,
+  size: Dp = IconButtonSize,
 ) {
   val interactionSource = remember { MutableInteractionSource() }
   val colors = GlorianaTheme.colors
@@ -59,7 +62,7 @@ fun GlorianaIconButton(
     IconButton(
       onClick = onClick,
       modifier = Modifier
-        .size(IconButtonSize)
+        .size(size)
         .describingState(stateDescription),
       enabled = enabled,
       shape = shape,

@@ -137,9 +137,9 @@ class PersonaViewModel(
   private fun onStored(page: PersonaPageState.Shown, stored: Persona, intent: PersonaIntent.OnStored) {
     when (intent) {
       PersonaIntent.MakeDefault -> if (!page.isDefault) commands.onStored.makeDefault(stored.id, stored.fields.name)
-      PersonaIntent.AskToDelete -> if (!page.isDefault) commands.onStored.askToDelete(stored.id)
-      PersonaIntent.CancelDelete -> commands.onStored.cancelDelete(stored.id)
-      PersonaIntent.ConfirmDelete -> commands.onStored.confirmDelete(stored.id, stored.fields.name)
+      PersonaIntent.AskToDelete -> if (!page.isDefault) commands.onStored.deletes.askToDelete(stored.id)
+      PersonaIntent.CancelDelete -> commands.onStored.deletes.cancelDelete(stored.id)
+      PersonaIntent.ConfirmDelete -> commands.onStored.deletes.confirmDelete(stored.id, stored.fields.name)
     }
   }
 

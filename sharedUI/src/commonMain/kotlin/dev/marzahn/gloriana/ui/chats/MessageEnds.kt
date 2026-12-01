@@ -38,22 +38,41 @@ private val FailedIconSize = 20.dp
 @Composable
 internal fun MessageEnd(message: ShownMessage, context: BubbleContext) {
   when (val look = message.look) {
-    MessageLook.Complete, MessageLook.Writing -> Unit
+    MessageLook.Complete, MessageLook.Writing, MessageLook.Continuing -> Unit
     is MessageLook.Failed -> FailedEnd(message, look, context)
     is MessageLook.Unfinished -> UnfinishedEnd(message, look.why, context)
   }
 }
 
 @Composable
+internal fun SideFailureBlock(message: ShownMessage, failure: SideFailure, context: BubbleContext) {
+  val request = when (failure) {
+    is SideFailure.NewSwipe -> FailedRequest.NewSwipe
+    is SideFailure.Continue -> FailedRequest.Continue
+  }
+  val copy = failureCopy(failure.failure, hadText = false, context.page.connection, request)
+  FailureBlock(copy, context, retryable = context.page.canGoOn) {
+    context.actions.on(MessageIntent.RetrySide(message.id))
+  }
+}
+
+@Composable
 private fun FailedEnd(message: ShownMessage, look: MessageLook.Failed, context: BubbleContext) {
-  val colors = GlorianaTheme.colors
-  val spacing = GlorianaTheme.spacing
-  val copy = failureCopy(look.failure, message.text.isNotEmpty(), context.connection)
-  val connection = context.connection
+  val copy = failureCopy(look.failure, message.text.isNotEmpty(), context.page.connection, FailedRequest.Reply)
   Column {
     if (message.text.isNotEmpty()) {
-      HorizontalDivider(Modifier.padding(vertical = spacing.s8), 1.dp, colors.dangerBorder)
+      HorizontalDivider(Modifier.padding(vertical = GlorianaTheme.spacing.s8), 1.dp, GlorianaTheme.colors.dangerBorder)
     }
+    FailureBlock(copy, context, retryable = message.id == context.page.retryable, onRetry = context.actions.onRetry)
+  }
+}
+
+@Composable
+private fun FailureBlock(copy: FailureCopy, context: BubbleContext, retryable: Boolean, onRetry: () -> Unit) {
+  val colors = GlorianaTheme.colors
+  val spacing = GlorianaTheme.spacing
+  val connection = context.page.connection
+  Column {
     Row(horizontalArrangement = Arrangement.spacedBy(spacing.s8)) {
       Icon(painterResource(Res.drawable.ic_error_20), null, Modifier.size(FailedIconSize), tint = colors.dangerText)
       Text(
@@ -62,9 +81,9 @@ private fun FailedEnd(message: ShownMessage, look: MessageLook.Failed, context: 
         color = colors.dangerText,
       )
     }
-    if (message.id == context.retryable) {
+    if (retryable) {
       Row(Modifier.padding(top = spacing.s8), horizontalArrangement = Arrangement.spacedBy(spacing.s8)) {
-        RetryButton(context.actions.onRetry)
+        RetryButton(onRetry, enabled = !context.page.generating)
         if (copy.opensConnection && connection != null) {
           GlorianaButton(
             stringResource(Res.string.open_connection, connection.fields.name),
@@ -88,7 +107,9 @@ private fun UnfinishedEnd(message: ShownMessage, why: UnfinishedWhy?, context: B
       Icon(painterResource(Res.drawable.ic_pending), null, Modifier.size(UnfinishedIconSize), tint = colors.textSubtle)
       Text(stringResource(why.line), style = GlorianaTheme.type.material.bodyMedium, color = colors.textSubtle)
     }
-    if (message.id == context.retryable) RetryButton(context.actions.onRetry, Modifier.padding(top = spacing.s8))
+    if (message.id == context.page.retryable) {
+      RetryButton(context.actions.onRetry, !context.page.generating, Modifier.padding(top = spacing.s8))
+    }
   }
 }
 
@@ -101,6 +122,12 @@ private val UnfinishedWhy?.line: StringResource
   }
 
 @Composable
-private fun RetryButton(onRetry: () -> Unit, modifier: Modifier = Modifier) {
-  GlorianaButton(stringResource(Res.string.retry), onRetry, modifier, icon = Res.drawable.ic_refresh_20)
+private fun RetryButton(onRetry: () -> Unit, enabled: Boolean, modifier: Modifier = Modifier) {
+  GlorianaButton(
+    stringResource(Res.string.retry),
+    onRetry,
+    modifier,
+    icon = Res.drawable.ic_refresh_20,
+    enabled = enabled,
+  )
 }

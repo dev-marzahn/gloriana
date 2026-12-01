@@ -20,6 +20,8 @@ class GreetingTest {
     speakingCharacterId = null,
     hidden = false,
     shown = Swipe(0, "text", "", SwipeState.Complete),
+    swipeCount = 1,
+    newSwipeFailed = false,
   )
 
   @Test

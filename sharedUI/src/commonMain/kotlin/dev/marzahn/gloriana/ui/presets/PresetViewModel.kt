@@ -189,9 +189,9 @@ class PresetViewModel(
   private fun onStored(page: PresetPageState.Shown, intent: PresetIntent.OnStored) {
     when (intent) {
       PresetIntent.MakeDefault -> if (!page.isDefault) commands.onStored.makeDefault(page.stored.id, page.stored.name)
-      PresetIntent.AskToDelete -> if (!page.isDefault) commands.onStored.askToDelete(page.stored.id)
-      PresetIntent.CancelDelete -> commands.onStored.cancelDelete(page.stored.id)
-      PresetIntent.ConfirmDelete -> commands.onStored.confirmDelete(page.stored.id, page.stored.name)
+      PresetIntent.AskToDelete -> if (!page.isDefault) commands.onStored.deletes.askToDelete(page.stored.id)
+      PresetIntent.CancelDelete -> commands.onStored.deletes.cancelDelete(page.stored.id)
+      PresetIntent.ConfirmDelete -> commands.onStored.deletes.confirmDelete(page.stored.id, page.stored.name)
     }
   }
 

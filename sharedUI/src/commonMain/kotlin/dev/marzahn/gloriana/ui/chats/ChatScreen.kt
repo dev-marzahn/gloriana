@@ -12,12 +12,12 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -31,6 +31,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.marzahn.gloriana.logic.generation.LiveImpersonation
+import dev.marzahn.gloriana.logic.shortcuts.ShortcutButton
+import dev.marzahn.gloriana.logic.shortcuts.ShortcutButtons
 import dev.marzahn.gloriana.logic.storage.IdFactory
 import dev.marzahn.gloriana.ui.characters.openCharacterFromChat
 import dev.marzahn.gloriana.ui.components.ModalPanel
@@ -47,14 +50,21 @@ import dev.marzahn.gloriana.ui.files.SavedFileType
 import dev.marzahn.gloriana.ui.files.proposedFileName
 import dev.marzahn.gloriana.ui.files.rememberFileSaver
 import dev.marzahn.gloriana.ui.navigation.Destination
+import dev.marzahn.gloriana.ui.navigation.GuardUnsavedChanges
 import dev.marzahn.gloriana.ui.navigation.LocalScreenInsets
 import dev.marzahn.gloriana.ui.navigation.LocalShellNavigator
 import dev.marzahn.gloriana.ui.navigation.Opening
 import dev.marzahn.gloriana.ui.navigation.ShellNavigator
+import dev.marzahn.gloriana.ui.navigation.UnsavedPage
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.chat_not_loaded
 import dev.marzahn.gloriana.ui.resources.chat_not_loaded_detail
+import dev.marzahn.gloriana.ui.resources.discard_edit_quitting_name
+import dev.marzahn.gloriana.ui.resources.discard_edit_text
+import dev.marzahn.gloriana.ui.resources.discard_edit_title
+import dev.marzahn.gloriana.ui.settings.shortcuts.openShortcutButtons
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.first
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
@@ -65,7 +75,7 @@ private val ColumnMaxWidth = 700.dp
 
 class ChatScreenActions(
   val header: HeaderActions,
-  val messages: MessageActions,
+  val messages: BubbleActions,
   val composer: ComposerActions,
   val notes: NoteActions,
   val panel: (standing: Boolean) -> PanelActions,
@@ -114,7 +124,9 @@ private class ChatNavigation(
   val newConnectionForm: () -> ConnectionRoute.New,
   val onExport: () -> Unit,
   val onOpenCharacter: (Uuid) -> Unit,
+  val onAddShortcuts: () -> Unit,
   val onOpenContextLogs: () -> Unit,
+  val leaving: (() -> Unit) -> Unit,
 )
 
 @Composable
@@ -135,23 +147,46 @@ fun ChatScreen(id: Uuid, modifier: Modifier = Modifier, viewModel: ChatViewModel
   val awaitedForm by viewModel.awaitedConnectionForm.collectAsStateWithLifecycle()
   AwaitedConnectionFormWatch(awaitedForm, navigator) { viewModel.on(ChatIntent.ConnectionFormClosed(it)) }
   val draft = remember(id) { drafts.field(id) }
+  val shortcuts by rememberShortcutButtons()
   val ui by viewModel.ui.collectAsStateWithLifecycle()
   val standingOpen by viewModel.standingPanelOpen.collectAsStateWithLifecycle()
   val panel = rememberPanelControl { viewModel.on(ChatIntent.KeepStandingPanel(it)) }
   val saver = rememberFileSaver { viewModel.on(ChatIntent.Export(it)) }
   val title = ui.state.page?.chat?.title.orEmpty()
+  val leaving = viewModel::leaveEditThen
   val navigation = ChatNavigation(
     onBack = { navigator.pop(Destination.Chats) },
-    onOpen = navigator::openConnection,
+    onOpen = { route -> leaving { navigator.openConnection(route) } },
     newConnectionForm = {
       ConnectionRoute.New(NewConnectionStart.FromNothing, Opening.fresh(ids), AfterSave.UseInChat(id))
     },
     onExport = { saver.choose(proposedFileName(title, SavedFileType.Jsonl), SavedFileType.Jsonl) },
-    onOpenCharacter = navigator::openCharacterFromChat,
-    onOpenContextLogs = { navigator.openContextLogs(id) },
+    onOpenCharacter = { characterId -> leaving { navigator.openCharacterFromChat(characterId) } },
+    onAddShortcuts = { leaving { navigator.openShortcutButtons() } },
+    onOpenContextLogs = { leaving { navigator.openContextLogs(id) } },
+    leaving = leaving,
   )
+  GuardOpenEdit(id, ui.work.editing) { viewModel.on(MessageIntent.DiscardEdit) }
   val place = PanelPlace(standingOpen, panel.modalOpen, panel.picking)
-  ChatContent(ui, draft, place, chatActions(viewModel::on, panel, navigation), rememberChatTimes(), modifier)
+  val input = ComposerInput(draft, shortcuts, viewModel.focusComposer)
+  ChatContent(ui, input, place, chatActions(viewModel::on, panel, navigation), rememberChatTimes(), modifier)
+}
+
+@Composable
+private fun GuardOpenEdit(id: Uuid, editing: MessageEdit?, discard: () -> Unit) {
+  val title = stringResource(Res.string.discard_edit_title)
+  val message = stringResource(Res.string.discard_edit_text)
+  val name = stringResource(Res.string.discard_edit_quitting_name)
+  GuardUnsavedChanges(ChatRoute(id)) {
+    editing?.takeIf { it.changed }?.let { UnsavedPage(title, message, name, discard) }
+  }
+}
+
+@Composable
+private fun rememberShortcutButtons(): State<List<ShortcutButton>> {
+  val buttons: ShortcutButtons = koinInject()
+  val shown = remember(buttons) { buttons.buttons.catch { emit(emptyList()) } }
+  return shown.collectAsStateWithLifecycle(emptyList())
 }
 
 @Composable
@@ -183,14 +218,26 @@ private fun chatActions(on: (ChatIntent) -> Unit, panel: PanelControl, navigatio
       onBack = navigation.onBack,
       onTogglePanel = { standing, opens -> if (opens) panel.open(null, standing) else panel.close(standing) },
     ),
-    messages = MessageActions({ on(ChatIntent.Retry) }, openSaved),
-    composer = ComposerActions({ on(ChatIntent.Send) }, { on(ChatIntent.Stop) }),
-    notes = NoteActions({ on(ChatIntent.DismissNote) }, openSaved, navigation.onExport) { on(ChatIntent.RetryDelete) },
+    messages = BubbleActions({ on(ChatIntent.Retry) }, openSaved, on),
+    composer = ComposerActions(
+      onSend = { on(ChatIntent.Send) },
+      onStop = { on(ChatIntent.Stop) },
+      onAddShortcuts = navigation.onAddShortcuts,
+      onImpersonate = { on(MessageIntent.Impersonate) },
+      beforeInsert = navigation.leaving,
+    ),
+    notes = NoteActions(
+      onDismiss = { on(ChatIntent.DismissNote) },
+      onOpenConnection = openSaved,
+      onExportAgain = navigation.onExport,
+      onRetryDelete = { on(ChatIntent.RetryDelete) },
+      onMessage = on,
+    ),
     panel = { standing ->
       PanelActions(
         onOpen = { panel.open(null, standing) },
         onClose = { panel.close(standing) },
-        onOpenPicker = { panel.picking = it },
+        onOpenPicker = { kind -> navigation.leaving { panel.picking = kind } },
         onPick = { kind, id -> on(ChatIntent.Change(kind, id)) },
         onRename = { on(ChatIntent.AskToRename) },
         onOpenContextLogs = {
@@ -216,6 +263,8 @@ private fun chatActions(on: (ChatIntent) -> Unit, panel: PanelControl, navigatio
       onConfirmDelete = { on(ChatIntent.ConfirmDelete) },
       onRename = { on(ChatIntent.Rename(it)) },
       onPassphrase = { on(ChatIntent.Passphrase(it)) },
+      onConfirmDeleteMessages = { on(MessageIntent.ConfirmDelete) },
+      onDiscardEdit = { on(MessageIntent.DiscardEdit) },
     ),
     onRetryLoading = { on(ChatIntent.RetryLoading) },
   )
@@ -224,14 +273,19 @@ private fun chatActions(on: (ChatIntent) -> Unit, panel: PanelControl, navigatio
 @Composable
 internal fun ChatContent(
   ui: ChatUi,
-  draft: TextFieldState,
+  input: ComposerInput,
   place: PanelPlace,
   actions: ChatScreenActions,
   times: ChatTimes,
   modifier: Modifier = Modifier,
 ) {
   val page = ui.state.page
-  BoxWithConstraints(modifier.fillMaxSize()) {
+  val on = actions.messages.on
+  val selected = ui.work.selection?.let { page?.selectedOf(it) }
+  val selecting = selected != null
+  val copier = rememberMessageCopier { on(MessageIntent.Copied(it)) }
+  LeaveSelectionOnBack(selecting, on)
+  BoxWithConstraints(modifier.fillMaxSize().selectionKeys(selecting, on)) {
     val standing = sidePanelStands(GlorianaTheme.widthClass, maxWidth)
     val open = if (standing) place.standingOpen else place.modalOpen
     val panel = actions.panel(standing)
@@ -248,9 +302,13 @@ internal fun ChatContent(
     ) {
       Row(Modifier.fillMaxSize().windowInsetsPadding(LocalScreenInsets.current)) {
         Column(Modifier.weight(1f).fillMaxHeight()) {
-          ChatHeader(ui.state, HeaderPanel(standing, standing && open), actions.header)
+          if (selected != null) {
+            SelectionBar(selected, on, copy = { copier(it, CopiedText.Selection(it.size)) })
+          } else {
+            ChatHeader(ui.state, HeaderPanel(standing, standing && open), actions.header)
+          }
           HorizontalDivider(thickness = 1.dp, color = GlorianaTheme.colors.borderSubtle)
-          ChatBody(ui, draft, actions, Modifier.weight(1f))
+          ChatBody(ui, input, actions, Modifier.weight(1f))
         }
         if (standing && page != null) {
           StandingSidePanel(open) { ChatSettingsPanel(page, place.picking, times, panel) }
@@ -263,7 +321,7 @@ internal fun ChatContent(
 }
 
 @Composable
-private fun ChatBody(ui: ChatUi, draft: TextFieldState, actions: ChatScreenActions, modifier: Modifier = Modifier) {
+private fun ChatBody(ui: ChatUi, input: ComposerInput, actions: ChatScreenActions, modifier: Modifier = Modifier) {
   val spacing = GlorianaTheme.spacing
   val column = Modifier.widthIn(max = ColumnMaxWidth).fillMaxWidth()
   val gutter = GlorianaTheme.gutter
@@ -271,7 +329,13 @@ private fun ChatBody(ui: ChatUi, draft: TextFieldState, actions: ChatScreenActio
     when (val state = ui.state) {
       ChatPageState.Loading -> {
         MessageSkeletons(column.weight(1f))
-        ChatComposer(draft, ComposerButton.Disabled, actions.composer, column.padding(gutter, spacing.s16))
+        ChatComposer(
+          input,
+          ComposerButton.Disabled,
+          Impersonate("", ImpersonateState.Blocked),
+          actions.composer,
+          column.padding(gutter, spacing.s16),
+        )
       }
       ChatPageState.CouldNotLoad -> RetryNote(
         stringResource(Res.string.chat_not_loaded),
@@ -281,8 +345,8 @@ private fun ChatBody(ui: ChatUi, draft: TextFieldState, actions: ChatScreenActio
       )
       ChatPageState.Gone -> Spacer(Modifier.weight(1f))
       is ChatPageState.Shown -> {
-        ChatMessages(state.page, actions.messages, column.weight(1f))
-        ComposerArea(state.page, ui.note, draft, actions, column)
+        ChatMessages(state.page, ui.work, actions.messages, column.weight(1f))
+        ComposerArea(state.page, ui, input, actions, column)
       }
     }
   }
@@ -291,8 +355,8 @@ private fun ChatBody(ui: ChatUi, draft: TextFieldState, actions: ChatScreenActio
 @Composable
 private fun ComposerArea(
   page: ChatPage,
-  note: ChatNote?,
-  draft: TextFieldState,
+  ui: ChatUi,
+  input: ComposerInput,
   actions: ChatScreenActions,
   modifier: Modifier = Modifier,
 ) {
@@ -301,12 +365,22 @@ private fun ComposerArea(
     modifier.padding(start = GlorianaTheme.gutter, end = GlorianaTheme.gutter, bottom = spacing.s16),
     verticalArrangement = Arrangement.spacedBy(spacing.s8),
   ) {
-    ChatNotes(page, note, actions.notes)
-    if (page.canGoOn) {
-      val button = if (page.writing) ComposerButton.Stop else ComposerButton.Send
-      ChatComposer(draft, button, actions.composer)
-    } else {
-      CharacterDeletedBox()
+    ChatNotes(page, ui.note, ui.work.recalled, actions.notes)
+    when {
+      !page.canGoOn -> CharacterDeletedBox()
+      ui.work.selection == null -> {
+        val button = if (page.generating) ComposerButton.Stop else ComposerButton.Send
+        ChatComposer(input, button, page.impersonate(), actions.composer)
+      }
     }
   }
+}
+
+private fun ChatPage.impersonate(): Impersonate {
+  val state = when {
+    impersonation is LiveImpersonation.Writing -> ImpersonateState.Writing
+    generating -> ImpersonateState.Blocked
+    else -> ImpersonateState.Ready
+  }
+  return Impersonate(personaName, state)
 }

@@ -1,0 +1,117 @@
+<resources>
+    <string name="message_more">More for this message</string>
+    <string name="message_show_actions">Show actions</string>
+    <string name="message_copy">Copy</string>
+    <string name="message_continue">Continue</string>
+    <string name="message_hide">Hide</string>
+    <string name="message_unhide">Unhide</string>
+    <string name="message_select">Select</string>
+    <string name="message_recall">Recall</string>
+    <string name="message_not_while_written">Not while it's being written</string>
+    <string name="message_not_while_reply">Not while a reply is being written</string>
+    <string name="message_copied">Copied.</string>
+    <plurals name="messages_copied">
+        <item quantity="one">Copied %1$d message.</item>
+        <item quantity="other">Copied %1$d messages.</item>
+    </plurals>
+
+    <string name="delete_message_title">Delete this message?</string>
+    <plurals name="delete_message_text">
+        <item quantity="one">It's removed from the chat. This can't be undone.</item>
+        <item quantity="other">It's removed from the chat, with its %1$d Swipes. This can't be undone.</item>
+    </plurals>
+    <string name="delete_message_writing">Its reply stops and is discarded.</string>
+    <plurals name="delete_messages_title">
+        <item quantity="one">Delete %1$d message?</item>
+        <item quantity="other">Delete %1$d messages?</item>
+    </plurals>
+    <string name="delete_messages_text">They're removed from the chat, with their Swipes. This can't be undone.</string>
+    <string name="delete_messages_writing">A reply being written stops and is discarded.</string>
+
+    <string name="not_edited">The message wasn't edited.</string>
+    <string name="not_edited_full">The message wasn't edited: there isn't enough storage.</string>
+    <string name="not_hidden">The message wasn't hidden.</string>
+    <string name="not_hidden_full">The message wasn't hidden: there isn't enough storage.</string>
+    <string name="not_unhidden">The message wasn't shown again.</string>
+    <string name="not_unhidden_full">The message wasn't shown again: there isn't enough storage.</string>
+    <string name="not_deleted">The message wasn't deleted.</string>
+    <string name="not_deleted_full">The message wasn't deleted: there isn't enough storage.</string>
+    <string name="not_recalled">The messages weren't recalled.</string>
+    <string name="not_recalled_full">The messages weren't recalled: there isn't enough storage.</string>
+    <string name="not_put_back">The messages weren't put back.</string>
+    <string name="not_put_back_full">The messages weren't put back: there isn't enough storage.</string>
+    <string name="swipe_not_switched">The Swipe wasn't switched.</string>
+    <string name="swipe_not_switched_full">The Swipe wasn't switched: there isn't enough storage.</string>
+    <plurals name="many_not_hidden">
+        <item quantity="one">%1$d message wasn't hidden.</item>
+        <item quantity="other">%1$d messages weren't hidden.</item>
+    </plurals>
+    <plurals name="many_not_hidden_full">
+        <item quantity="one">%1$d message wasn't hidden: there isn't enough storage.</item>
+        <item quantity="other">%1$d messages weren't hidden: there isn't enough storage.</item>
+    </plurals>
+    <plurals name="many_not_unhidden">
+        <item quantity="one">%1$d message wasn't shown again.</item>
+        <item quantity="other">%1$d messages weren't shown again.</item>
+    </plurals>
+    <plurals name="many_not_unhidden_full">
+        <item quantity="one">%1$d message wasn't shown again: there isn't enough storage.</item>
+        <item quantity="other">%1$d messages weren't shown again: there isn't enough storage.</item>
+    </plurals>
+    <plurals name="many_not_deleted">
+        <item quantity="one">%1$d message wasn't deleted.</item>
+        <item quantity="other">%1$d messages weren't deleted.</item>
+    </plurals>
+    <plurals name="many_not_deleted_full">
+        <item quantity="one">%1$d message wasn't deleted: there isn't enough storage.</item>
+        <item quantity="other">%1$d messages weren't deleted: there isn't enough storage.</item>
+    </plurals>
+    <string name="not_done_detail">Nothing was changed. Retry.</string>
+    <string name="not_done_full_detail">Free some space, then try again.</string>
+    <string name="edit_not_saved_detail">Your changes are still here. Save again.</string>
+    <string name="edit_not_saved_full_detail">Your changes are still here. Free some space, then save again.</string>
+
+    <string name="edit_empty">A message can't be empty. Delete it instead.</string>
+    <string name="edit_hint_save_meta">⌘ ↵ save</string>
+    <string name="edit_hint_save_ctrl">ctrl ↵ save</string>
+    <string name="discard_edit_title">Discard your edit?</string>
+    <string name="discard_edit_text">Your changes to this message aren't saved.</string>
+    <string name="discard_edit_quitting_name">a message</string>
+
+    <string name="hidden_label">Hidden · not sent to the model</string>
+    <string name="hidden_spoken">Hidden, not sent. %1$s: %2$s</string>
+
+    <string name="swipe_previous">Previous Swipe</string>
+    <string name="swipe_next">Next Swipe</string>
+    <string name="swipe_new">New Swipe</string>
+    <string name="swipe_count">%1$d/%2$d</string>
+    <string name="swipe_count_spoken">Swipe %1$d of %2$d</string>
+    <string name="new_swipe_failed_because">The new Swipe failed: %1$s.</string>
+    <string name="new_swipe_failed">The new Swipe failed.</string>
+    <string name="continue_failed_because">Continue failed: %1$s.</string>
+    <string name="continue_failed">Continue failed.</string>
+    <string name="impersonate_failed_because">Impersonate failed: %1$s.</string>
+    <string name="impersonate_failed">Impersonate failed.</string>
+    <string name="continuing">Continuing</string>
+
+    <string name="impersonate_label">Write my next message as %1$s</string>
+    <string name="impersonate_placeholder">Writing as %1$s…</string>
+
+    <plurals name="messages_recalled">
+        <item quantity="one">Message recalled.</item>
+        <item quantity="other">%1$d messages recalled.</item>
+    </plurals>
+    <plurals name="recall_undo_detail">
+        <item quantity="one">Undo puts it back.</item>
+        <item quantity="other">Undo puts them back.</item>
+    </plurals>
+    <string name="recall_took_reply">The reply being written was discarded.</string>
+
+    <string name="leave_selection">Leave selection</string>
+    <plurals name="selected_count">
+        <item quantity="one">%1$d selected</item>
+        <item quantity="other">%1$d selected</item>
+    </plurals>
+    <string name="message_selected">Selected</string>
+    <string name="message_not_selected">Not selected</string>
+</resources>

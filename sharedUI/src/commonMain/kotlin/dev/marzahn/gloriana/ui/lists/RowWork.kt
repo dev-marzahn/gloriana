@@ -47,8 +47,32 @@ class StoredRows<T>(
 }
 
 fun <T> LazyListScope.rowWorkNotes(rows: List<RowAtWork<T>>, kind: StoredRows<T>, onAction: (RowAction) -> Unit) {
+  noteRows(rows, kind) { atWork, modifier -> RowWorkNote(atWork, kind, onAction, modifier) }
+}
+
+fun <T> LazyListScope.rowDeleteNotes(
+  rows: List<RowAtWork<T>>,
+  kind: StoredRows<T>,
+  onAction: (RowAction.Delete) -> Unit,
+) {
+  noteRows(rows.filter { it.work.notDeleted != null }, kind) { atWork, modifier ->
+    ItemNotDeletedNote(
+      atWork.work,
+      kind.identity.name(atWork.row),
+      kind.deletion,
+      onAskToDelete = { onAction(kind.askToDelete(atWork.row)) },
+      modifier,
+    )
+  }
+}
+
+private fun <T> LazyListScope.noteRows(
+  rows: List<RowAtWork<T>>,
+  kind: StoredRows<T>,
+  note: @Composable (RowAtWork<T>, Modifier) -> Unit,
+) {
   items(rows, key = { "work-${kind.identity.id(it.row)}" }) { atWork ->
-    RowWorkNote(atWork, kind, onAction, listMotion().padding(bottom = GlorianaTheme.spacing.s8))
+    note(atWork, listMotion().padding(bottom = GlorianaTheme.spacing.s8))
   }
 }
 
@@ -70,7 +94,7 @@ fun <T> RowWorkNote(
 }
 
 @Composable
-fun <T> RowDeleteQuestions(rows: List<RowAtWork<T>>, kind: StoredRows<T>, onAction: (RowAction) -> Unit) {
+fun <T> RowDeleteQuestions(rows: List<RowAtWork<T>>, kind: StoredRows<T>, onAction: (RowAction.Delete) -> Unit) {
   rows.forEach { (row, work) ->
     val id = kind.identity.id(row)
     kind.question(

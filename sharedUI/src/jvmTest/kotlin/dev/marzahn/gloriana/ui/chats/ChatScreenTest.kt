@@ -50,6 +50,7 @@ import dev.marzahn.gloriana.ui.testing.inkOf
 import dev.marzahn.gloriana.ui.testing.quotingErrors
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import dev.marzahn.gloriana.ui.theme.WidthClass
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.runBlocking
 import org.jetbrains.compose.resources.getString
 import kotlin.test.Test
@@ -78,6 +79,7 @@ class ChatScreenTest {
     writing = writing,
     backgroundRefused = false,
     logCount = LogCount.Known(0),
+    impersonation = null,
   )
 
   private class Recorded {
@@ -88,11 +90,17 @@ class ChatScreenTest {
 
   private fun actions(recorded: Recorded = Recorded()) = ChatScreenActions(
     header = HeaderActions({}, { _, _ -> }),
-    messages = MessageActions(onRetry = { recorded.retried++ }, onOpenConnection = {}),
-    composer = ComposerActions(onSend = { recorded.sent++ }, onStop = { recorded.stopped++ }),
-    notes = NoteActions({}, {}, {}, {}),
+    messages = BubbleActions(onRetry = { recorded.retried++ }, onOpenConnection = {}, on = {}),
+    composer = ComposerActions(
+      onSend = { recorded.sent++ },
+      onStop = { recorded.stopped++ },
+      onAddShortcuts = {},
+      onImpersonate = {},
+      beforeInsert = { it() },
+    ),
+    notes = NoteActions({}, {}, {}, {}, {}),
     panel = { PanelActions({}, {}, {}, { _, _ -> }, {}, {}, {}, {}, {}) },
-    asks = AskActions({}, {}, {}, {}, {}, {}),
+    asks = AskActions({}, {}, {}, {}, {}, {}, {}, {}),
     onRetryLoading = {},
   )
 
@@ -102,7 +110,7 @@ class ChatScreenTest {
     recorded: Recorded = Recorded(),
     width: Dp = phone,
   ) {
-    val ui = ChatUi(ChatPageState.Shown(page), note = null, ask = null)
+    val ui = ChatUi(ChatPageState.Shown(page), note = null, ask = null, work = MessageWorkUi.Idle)
     val field = TextFieldState(draft)
     setContent {
       Box(Modifier.size(width, 800.dp)) {
@@ -114,13 +122,13 @@ class ChatScreenTest {
   @Composable
   private fun Content(ui: ChatUi, draft: TextFieldState, recorded: Recorded) {
     val closed = PanelPlace(standingOpen = false, modalOpen = false, picking = null)
-    ChatContent(ui, draft, closed, actions(recorded), rememberChatTimes())
+    ChatContent(ui, ComposerInput(draft, emptyList(), emptyFlow()), closed, actions(recorded), rememberChatTimes())
   }
 
   private fun text(resource: org.jetbrains.compose.resources.StringResource) = runBlocking { getString(resource) }
 
   private val longChat = List(12) {
-    ShownMessage(Uuid.random(), it % 2 == 0, "Line $it. ".repeat(12), MessageLook.Complete)
+    shownMessage(Uuid.random(), it % 2 == 0, "Line $it. ".repeat(12), MessageLook.Complete)
   }
 
   private class ResizableChat(messages: List<ShownMessage>) {
@@ -130,7 +138,7 @@ class ChatScreenTest {
 
   private fun ComposeUiTest.showResizable(chat: ResizableChat) {
     setContent {
-      val ui = ChatUi(ChatPageState.Shown(page(chat.messages)), note = null, ask = null)
+      val ui = ChatUi(ChatPageState.Shown(page(chat.messages)), note = null, ask = null, work = MessageWorkUi.Idle)
       Box(Modifier.size(phone, chat.height)) {
         GlorianaTheme(WidthClass.of(phone)) { Content(ui, TextFieldState(), Recorded()) }
       }
@@ -160,7 +168,7 @@ class ChatScreenTest {
   @Test
   fun `while a reply is written the reply streams with a cursor and Stop stops it`() = runComposeUiTest {
     val recorded = Recorded()
-    val writing = ShownMessage(Uuid.random(), byUser = false, text = "Once upon", look = MessageLook.Writing)
+    val writing = shownMessage(Uuid.random(), byUser = false, text = "Once upon", look = MessageLook.Writing)
     show(page(listOf(writing), writing = true), recorded = recorded)
     onNodeWithText("Once upon", substring = true, useUnmergedTree = true).assertExists()
     onNodeWithContentDescription(text(Res.string.composer_stop)).performClick()
@@ -170,7 +178,7 @@ class ChatScreenTest {
   @Test
   fun `a stopped reply says so and offers Retry`() = runComposeUiTest {
     val recorded = Recorded()
-    val stopped = ShownMessage(Uuid.random(), false, "Once upon", MessageLook.Unfinished(UnfinishedWhy.Stopped))
+    val stopped = shownMessage(Uuid.random(), false, "Once upon", MessageLook.Unfinished(UnfinishedWhy.Stopped))
     show(page(listOf(stopped)), recorded = recorded)
     onNodeWithText(text(Res.string.unfinished_stopped)).assertExists()
     onNodeWithText(text(Res.string.retry)).performClick()
@@ -182,7 +190,7 @@ class ChatScreenTest {
     quotingErrors.forEach { error ->
       runComposeUiTest {
         val failure = ReplyFailure.Host(error)
-        show(page(listOf(ShownMessage(Uuid.random(), false, "", MessageLook.Failed(failure)))))
+        show(page(listOf(shownMessage(Uuid.random(), false, "", MessageLook.Failed(failure)))))
 
         assertReadsWholeQuote()
       }
@@ -241,9 +249,9 @@ class ChatScreenTest {
   }
 
   private val characterReplies = listOf(
-    ShownMessage(Uuid.random(), byUser = false, text = "Good evening.", look = MessageLook.Complete),
-    ShownMessage(Uuid.random(), byUser = true, text = "Hello.", look = MessageLook.Complete),
-    ShownMessage(Uuid.random(), byUser = false, text = "", look = MessageLook.Failed(failure = null)),
+    shownMessage(Uuid.random(), byUser = false, text = "Good evening.", look = MessageLook.Complete),
+    shownMessage(Uuid.random(), byUser = true, text = "Hello.", look = MessageLook.Complete),
+    shownMessage(Uuid.random(), byUser = false, text = "", look = MessageLook.Failed(failure = null)),
   )
 
   @Test
@@ -265,8 +273,8 @@ class ChatScreenTest {
   fun `a screen reader hears an image-only bubble's images, by alt text or as an image`() = LiveLibrary.use { library ->
     runComposeUiTest {
       val images = "![](https://example.com/a.png)\n\n![A lantern](https://example.com/b.png)"
-      val bubble = ShownMessage(Uuid.random(), byUser = false, text = images, look = MessageLook.Complete)
-      val ui = ChatUi(ChatPageState.Shown(page(listOf(bubble))), note = null, ask = null)
+      val bubble = shownMessage(Uuid.random(), byUser = false, text = images, look = MessageLook.Complete)
+      val ui = ChatUi(ChatPageState.Shown(page(listOf(bubble))), note = null, ask = null, work = MessageWorkUi.Idle)
       setContent {
         library.Show {
           Box(Modifier.size(phone, 800.dp)) {
@@ -289,10 +297,11 @@ class ChatScreenTest {
 
   @Test
   fun `a reply that ends in an error scrolls until its Retry is fully in view`() = runComposeUiTest {
-    val earlier = List(12) { ShownMessage(Uuid.random(), it % 2 == 0, "Line $it. ".repeat(12), MessageLook.Complete) }
+    val earlier = List(12) { shownMessage(Uuid.random(), it % 2 == 0, "Line $it. ".repeat(12), MessageLook.Complete) }
     val reply = Uuid.random()
-    val writing = ShownMessage(reply, byUser = false, text = "Once upon", look = MessageLook.Writing)
-    var ui by mutableStateOf(ChatUi(ChatPageState.Shown(page(earlier + writing, writing = true)), null, null))
+    val writing = shownMessage(reply, byUser = false, text = "Once upon", look = MessageLook.Writing)
+    val writingPage = ChatPageState.Shown(page(earlier + writing, writing = true))
+    var ui by mutableStateOf(ChatUi(writingPage, null, null, MessageWorkUi.Idle))
     setContent {
       Box(Modifier.size(phone, 800.dp)) {
         GlorianaTheme(WidthClass.of(phone)) { Content(ui, TextFieldState(), Recorded()) }
@@ -301,7 +310,7 @@ class ChatScreenTest {
     waitForIdle()
 
     val failed = writing.copy(look = MessageLook.Failed(failure = null))
-    ui = ChatUi(ChatPageState.Shown(page(earlier + failed)), null, null)
+    ui = ChatUi(ChatPageState.Shown(page(earlier + failed)), null, null, MessageWorkUi.Idle)
     waitForIdle()
 
     val list = onNode(hasScrollToIndexAction()).getBoundsInRoot()
@@ -332,7 +341,7 @@ class ChatScreenTest {
 
   @Test
   fun `a reply streaming while the keyboard is open grows in full view`() = runComposeUiTest {
-    val reply = ShownMessage(Uuid.random(), byUser = false, text = "Once", look = MessageLook.Writing)
+    val reply = shownMessage(Uuid.random(), byUser = false, text = "Once", look = MessageLook.Writing)
     val chat = ResizableChat(longChat + reply)
     showResizable(chat)
     chat.height = 450.dp
@@ -350,7 +359,7 @@ class ChatScreenTest {
     showResizable(chat)
     chat.height = 450.dp
     waitForIdle()
-    val sent = ShownMessage(Uuid.random(), byUser = true, text = "Hello again.", look = MessageLook.Complete)
+    val sent = shownMessage(Uuid.random(), byUser = true, text = "Hello again.", look = MessageLook.Complete)
     chat.messages = longChat + sent
     waitForIdle()
     assertFullyShown(sent)
@@ -366,7 +375,7 @@ class ChatScreenTest {
       chat.height = 450.dp
       waitForIdle()
       assertScrolledBack()
-      val later = ShownMessage(Uuid.random(), byUser = false, text = "Later.", look = MessageLook.Complete)
+      val later = shownMessage(Uuid.random(), byUser = false, text = "Later.", look = MessageLook.Complete)
       chat.messages = longChat + later
       waitForIdle()
       assertScrolledBack()

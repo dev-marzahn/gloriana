@@ -23,6 +23,7 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
@@ -97,6 +98,7 @@ fun GlorianaButton(
   stateDescription: String? = null,
   running: Boolean = false,
   spokenLabel: String? = null,
+  labelLines: Int = Int.MAX_VALUE,
 ) {
   val interactionSource = remember { MutableInteractionSource() }
   val look = buttonLook(kind, interactionSource.interactionState())
@@ -131,7 +133,13 @@ fun GlorianaButton(
       interactionSource = interactionSource,
     ) {
       val shownOnly = if (spokenLabel == null) Modifier else Modifier.clearAndSetSemantics {}
-      Text(label, shownOnly, style = GlorianaTheme.type.material.labelLarge)
+      Text(
+        label,
+        shownOnly,
+        style = GlorianaTheme.type.material.labelLarge,
+        maxLines = labelLines,
+        overflow = TextOverflow.Ellipsis,
+      )
       if (running) {
         Spacer(Modifier.width(spacing.s8))
         RunningDot()

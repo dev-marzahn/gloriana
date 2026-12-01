@@ -12,6 +12,7 @@ import dev.marzahn.gloriana.ui.components.GlorianaSheet
 import dev.marzahn.gloriana.ui.components.SheetButtons
 import dev.marzahn.gloriana.ui.connections.PassphraseIntent
 import dev.marzahn.gloriana.ui.connections.UnlockPromptSheet
+import dev.marzahn.gloriana.ui.navigation.discardConfirmation
 import dev.marzahn.gloriana.ui.picker.PickerDialog
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.cancel
@@ -21,10 +22,20 @@ import dev.marzahn.gloriana.ui.resources.create_connection
 import dev.marzahn.gloriana.ui.resources.delete
 import dev.marzahn.gloriana.ui.resources.delete_chat_text
 import dev.marzahn.gloriana.ui.resources.delete_chat_title
+import dev.marzahn.gloriana.ui.resources.delete_message_text
+import dev.marzahn.gloriana.ui.resources.delete_message_title
+import dev.marzahn.gloriana.ui.resources.delete_message_writing
+import dev.marzahn.gloriana.ui.resources.delete_messages_text
+import dev.marzahn.gloriana.ui.resources.delete_messages_title
+import dev.marzahn.gloriana.ui.resources.delete_messages_writing
+import dev.marzahn.gloriana.ui.resources.deleting
+import dev.marzahn.gloriana.ui.resources.discard_edit_text
+import dev.marzahn.gloriana.ui.resources.discard_edit_title
 import dev.marzahn.gloriana.ui.resources.ic_arrow_forward_20
 import dev.marzahn.gloriana.ui.resources.no_connection_yet
 import dev.marzahn.gloriana.ui.resources.no_connection_yet_text
 import dev.marzahn.gloriana.ui.resources.picker_in_this_chat
+import dev.marzahn.gloriana.ui.resources.two_sentences
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
@@ -37,6 +48,8 @@ class AskActions(
   val onConfirmDelete: () -> Unit,
   val onRename: (String) -> Unit,
   val onPassphrase: (PassphraseIntent) -> Unit,
+  val onConfirmDeleteMessages: () -> Unit,
+  val onDiscardEdit: () -> Unit,
 )
 
 @Composable
@@ -69,7 +82,44 @@ internal fun ChatAskShown(ask: ChatAsk, page: ChatPage, actions: AskActions) {
     }
     is ChatAsk.Unlock -> UnlockPromptSheet(ask.prompt, actions.onPassphrase)
     is ChatAsk.Rename -> RenameChatPrompt(ask, page, actions.onRename, actions.onDismiss)
+    is ChatAsk.DeleteMessages -> GlorianaConfirmation(
+      deleteMessagesConfirmation(ask),
+      onConfirm = actions.onConfirmDeleteMessages,
+      onDismiss = actions.onDismiss,
+      busy = ask.busy,
+    )
+    ChatAsk.DiscardEdit -> GlorianaConfirmation(
+      discardConfirmation(stringResource(Res.string.discard_edit_title), stringResource(Res.string.discard_edit_text)),
+      onConfirm = actions.onDiscardEdit,
+      onDismiss = actions.onDismiss,
+    )
   }
+}
+
+@Composable
+private fun deleteMessagesConfirmation(ask: ChatAsk.DeleteMessages): Confirmation {
+  val count = ask.ids.size
+  val single = count == 1 && !ask.fromSelection
+  val title = if (single) {
+    stringResource(Res.string.delete_message_title)
+  } else {
+    pluralStringResource(Res.plurals.delete_messages_title, count, count)
+  }
+  val line = if (single) {
+    pluralStringResource(Res.plurals.delete_message_text, ask.swipes, ask.swipes)
+  } else {
+    stringResource(Res.string.delete_messages_text)
+  }
+  val writing = when {
+    !ask.takesWriting -> null
+    single -> stringResource(Res.string.delete_message_writing)
+    else -> stringResource(Res.string.delete_messages_writing)
+  }
+  return Confirmation(
+    title = title,
+    lines = listOf(writing?.let { stringResource(Res.string.two_sentences, line, it) } ?: line),
+    confirmLabel = stringResource(if (ask.busy) Res.string.deleting else Res.string.delete),
+  )
 }
 
 @Composable

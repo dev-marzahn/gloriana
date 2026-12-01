@@ -1,0 +1,285 @@
+package dev.marzahn.gloriana.ui.settings.shortcuts
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.text.AnnotatedString
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.marzahn.gloriana.logic.shortcuts.SHORTCUT_LABEL_MAX_CHARACTERS
+import dev.marzahn.gloriana.logic.shortcuts.ShortcutRefusal
+import dev.marzahn.gloriana.logic.shortcuts.characterCount
+import dev.marzahn.gloriana.ui.components.DefaultDeletion
+import dev.marzahn.gloriana.ui.components.DetailHeader
+import dev.marzahn.gloriana.ui.components.DetailPage
+import dev.marzahn.gloriana.ui.components.DetailSkeleton
+import dev.marzahn.gloriana.ui.components.GlorianaMoreMenu
+import dev.marzahn.gloriana.ui.components.GlorianaTextField
+import dev.marzahn.gloriana.ui.components.LabelledField
+import dev.marzahn.gloriana.ui.components.NotSavedCopy
+import dev.marzahn.gloriana.ui.components.NotSavedLine
+import dev.marzahn.gloriana.ui.components.NotSavedNote
+import dev.marzahn.gloriana.ui.components.PageBack
+import dev.marzahn.gloriana.ui.components.PageName
+import dev.marzahn.gloriana.ui.components.Panel
+import dev.marzahn.gloriana.ui.components.RetryNote
+import dev.marzahn.gloriana.ui.components.SaveButton
+import dev.marzahn.gloriana.ui.components.SkeletonHeader
+import dev.marzahn.gloriana.ui.lists.ItemDeleteQuestion
+import dev.marzahn.gloriana.ui.lists.ItemWork
+import dev.marzahn.gloriana.ui.lists.ItemWorkNotes
+import dev.marzahn.gloriana.ui.lists.deleteMenuItem
+import dev.marzahn.gloriana.ui.navigation.Destination
+import dev.marzahn.gloriana.ui.navigation.GuardUnsavedChanges
+import dev.marzahn.gloriana.ui.navigation.LocalShellNavigator
+import dev.marzahn.gloriana.ui.navigation.UnsavedPage
+import dev.marzahn.gloriana.ui.resources.Res
+import dev.marzahn.gloriana.ui.resources.changes_not_saved
+import dev.marzahn.gloriana.ui.resources.discard_new_shortcut
+import dev.marzahn.gloriana.ui.resources.discard_shortcut_title
+import dev.marzahn.gloriana.ui.resources.discard_title
+import dev.marzahn.gloriana.ui.resources.ic_smart_button
+import dev.marzahn.gloriana.ui.resources.ic_smart_button_20
+import dev.marzahn.gloriana.ui.resources.joined_by_dot
+import dev.marzahn.gloriana.ui.resources.more_for
+import dev.marzahn.gloriana.ui.resources.new_shortcut_button
+import dev.marzahn.gloriana.ui.resources.not_saved_yet
+import dev.marzahn.gloriana.ui.resources.quit_name_new_shortcut_button
+import dev.marzahn.gloriana.ui.resources.shortcut_button_error
+import dev.marzahn.gloriana.ui.resources.shortcut_button_error_detail
+import dev.marzahn.gloriana.ui.resources.shortcut_buttons
+import dev.marzahn.gloriana.ui.resources.shortcut_delete_text
+import dev.marzahn.gloriana.ui.resources.shortcut_field_label
+import dev.marzahn.gloriana.ui.resources.shortcut_field_text
+import dev.marzahn.gloriana.ui.resources.shortcut_label_count
+import dev.marzahn.gloriana.ui.resources.shortcut_label_hint
+import dev.marzahn.gloriana.ui.resources.shortcut_not_saved
+import dev.marzahn.gloriana.ui.resources.shortcut_not_saved_storage
+import dev.marzahn.gloriana.ui.resources.shortcut_not_saved_storage_detail
+import dev.marzahn.gloriana.ui.resources.shortcut_panel_button
+import dev.marzahn.gloriana.ui.resources.shortcut_refused_empty_label
+import dev.marzahn.gloriana.ui.resources.shortcut_refused_empty_text
+import dev.marzahn.gloriana.ui.resources.shortcut_refused_long_label
+import dev.marzahn.gloriana.ui.resources.shortcut_text_hint
+import dev.marzahn.gloriana.ui.resources.not_saved_detail
+import dev.marzahn.gloriana.ui.theme.GlorianaTheme
+import org.jetbrains.compose.resources.stringResource
+import org.koin.compose.koinInject
+import org.koin.compose.viewmodel.koinViewModel
+
+private val ShortcutSaveFailures = NotSavedCopy(
+  NotSavedLine(Res.string.shortcut_not_saved_storage, Res.string.shortcut_not_saved_storage_detail),
+  NotSavedLine(Res.string.shortcut_not_saved, Res.string.not_saved_detail),
+)
+
+class ShortcutPageActions(
+  val onBack: () -> Unit = {},
+  val onIntent: (ShortcutIntent) -> Unit = {},
+)
+
+class ShortcutFieldFocus(val label: FocusRequester = FocusRequester(), val text: FocusRequester = FocusRequester()) {
+  fun request(field: ShortcutField) = when (field) {
+    ShortcutField.Label -> label.requestFocus()
+    ShortcutField.Text -> text.requestFocus()
+  }
+}
+
+@Composable
+fun ShortcutButtonScreen(route: ShortcutButtonRoute, modifier: Modifier = Modifier) {
+  val viewModel: ShortcutButtonViewModel = koinViewModel()
+  val navigator = LocalShellNavigator.current
+  val sessions: ShortcutSessions = koinInject()
+  val focus = remember { ShortcutFieldFocus() }
+  LaunchedEffect(viewModel, route) { viewModel.show(route) }
+  LaunchedEffect(viewModel) { viewModel.focus.collect(focus::request) }
+  val state by viewModel.state.collectAsStateWithLifecycle()
+  val shown = state as? ShortcutPageState.Shown
+  LaunchedEffect(state) {
+    if (state == ShortcutPageState.Gone) navigator.closeWithoutAsking(Destination.Settings, route)
+    shown?.route?.takeIf { route is ShortcutButtonRoute.New && it == ShortcutButtonRoute.Saved(route.opening.id) }
+      ?.let { saved -> navigator.replaceWithoutAsking(Destination.Settings, shown = route, with = saved) }
+  }
+  DisposableEffect(route) {
+    onDispose { if (route !in navigator.stack(Destination.Settings)) sessions.closed(route) }
+  }
+  val leaving = shown?.let { leaveCopy(it) }
+  GuardUnsavedChanges(route) {
+    val page = viewModel.state.value as? ShortcutPageState.Shown
+    leaving?.takeIf { page?.losesEditsOnLeave == true }?.let { copy ->
+      UnsavedPage(copy.title, copy.message, copy.quittingName, discard = { sessions.discard(route) })
+    }
+  }
+  val actions = ShortcutPageActions(onBack = { navigator.pop(Destination.Settings) }, onIntent = viewModel::on)
+  ShortcutPageContent(state, actions, focus, modifier)
+  shown?.let { page ->
+    ShortcutDeleteQuestion(
+      page.session.work,
+      page.savedLabel,
+      onConfirm = { viewModel.on(ShortcutIntent.ConfirmDelete) },
+      onDismiss = { viewModel.on(ShortcutIntent.CancelDelete) },
+    )
+  }
+}
+
+private class LeaveCopy(val title: String, val message: String, val quittingName: String)
+
+@Composable
+private fun leaveCopy(page: ShortcutPageState.Shown): LeaveCopy = when (page.route) {
+  is ShortcutButtonRoute.Saved -> LeaveCopy(
+    title = stringResource(Res.string.discard_title),
+    message = stringResource(Res.string.changes_not_saved, page.savedLabel),
+    quittingName = page.savedLabel,
+  )
+  is ShortcutButtonRoute.New -> LeaveCopy(
+    title = stringResource(Res.string.discard_shortcut_title),
+    message = stringResource(Res.string.discard_new_shortcut),
+    quittingName = page.fields.label.trim().ifEmpty { stringResource(Res.string.quit_name_new_shortcut_button) },
+  )
+}
+
+@Composable
+internal fun ShortcutPageContent(
+  state: ShortcutPageState,
+  actions: ShortcutPageActions,
+  focus: ShortcutFieldFocus,
+  modifier: Modifier = Modifier,
+) {
+  DetailPage(PageBack(stringResource(Res.string.shortcut_buttons), actions.onBack), modifier) {
+    when (state) {
+      ShortcutPageState.Loading, ShortcutPageState.Gone -> DetailSkeleton(SkeletonHeader.Tile, buttons = 1)
+      ShortcutPageState.CouldNotLoad ->
+        RetryNote(stringResource(Res.string.shortcut_button_error), Res.string.shortcut_button_error_detail) {
+          actions.onIntent(ShortcutIntent.Retry)
+        }
+      is ShortcutPageState.Shown -> {
+        Header(state, actions.onIntent)
+        SaveButton(state.session.isSaving, state.canSave, { actions.onIntent(ShortcutIntent.Save) })
+        Outcome(state, actions.onIntent)
+        ButtonPanel(state, focus) { actions.onIntent(ShortcutIntent.Edit(it)) }
+      }
+    }
+  }
+}
+
+@Composable
+private fun Header(page: ShortcutPageState.Shown, onIntent: (ShortcutIntent) -> Unit) {
+  DetailHeader(
+    icon = Res.drawable.ic_smart_button,
+    name = PageName.of(page.savedLabel, stringResource(Res.string.new_shortcut_button)),
+    meta = {
+      if (page.stored == null) {
+        Text(
+          stringResource(Res.string.not_saved_yet),
+          style = GlorianaTheme.type.material.bodyMedium,
+          color = GlorianaTheme.colors.textMuted,
+        )
+      }
+    },
+    actions = {
+      if (page.stored != null) {
+        GlorianaMoreMenu(
+          stringResource(Res.string.more_for, page.savedLabel),
+          listOf(deleteMenuItem(DefaultDeletion.Allowed, isDefault = false) { onIntent(ShortcutIntent.AskToDelete) }),
+        )
+      }
+    },
+  )
+}
+
+@Composable
+private fun Outcome(page: ShortcutPageState.Shown, onIntent: (ShortcutIntent) -> Unit) {
+  val session = page.session
+  Column(verticalArrangement = Arrangement.spacedBy(GlorianaTheme.spacing.s8)) {
+    session.notSaved?.let { failure -> NotSavedNote(failure, ShortcutSaveFailures, page.savedLabel) }
+    ItemWorkNotes(
+      session.work,
+      page.savedLabel,
+      DefaultDeletion.Allowed,
+      onMakeDefault = {},
+      onAskToDelete = { onIntent(ShortcutIntent.AskToDelete) },
+    )
+  }
+}
+
+@Composable
+private fun ButtonPanel(page: ShortcutPageState.Shown, focus: ShortcutFieldFocus, onEdit: (ShortcutEdit) -> Unit) {
+  val fields = page.fields
+  val refusals = page.session.refusals
+  val enabled = !page.session.isSaving
+  val labelHint = stringResource(
+    Res.string.joined_by_dot,
+    stringResource(Res.string.shortcut_label_hint),
+    stringResource(
+      Res.string.shortcut_label_count,
+      fields.label.trim().characterCount(),
+      SHORTCUT_LABEL_MAX_CHARACTERS,
+    ),
+  )
+  Panel(
+    Res.drawable.ic_smart_button_20,
+    stringResource(Res.string.shortcut_panel_button),
+    listOf(
+      {
+        val refused = labelRefusal(refusals)
+        LabelledField(
+          stringResource(Res.string.shortcut_field_label),
+          hint = AnnotatedString(labelHint),
+          error = refused,
+        ) {
+          GlorianaTextField(
+            fields.label,
+            { onEdit(ShortcutEdit.SetLabel(it)) },
+            Modifier.fillMaxWidth().focusRequester(focus.label),
+            enabled = enabled,
+            error = refused,
+          )
+        }
+      },
+      {
+        val textRefusal =
+          stringResource(Res.string.shortcut_refused_empty_text).takeIf { ShortcutRefusal.EmptyText in refusals }
+        LabelledField(
+          stringResource(Res.string.shortcut_field_text),
+          hint = AnnotatedString(stringResource(Res.string.shortcut_text_hint)),
+          error = textRefusal,
+        ) {
+          GlorianaTextField(
+            fields.text,
+            { onEdit(ShortcutEdit.SetText(it)) },
+            Modifier.fillMaxWidth().focusRequester(focus.text),
+            enabled = enabled,
+            error = textRefusal,
+            singleLine = false,
+            minLines = 3,
+          )
+        }
+      },
+    ),
+  )
+}
+
+@Composable
+private fun labelRefusal(refusals: Set<ShortcutRefusal>): String? = when {
+  ShortcutRefusal.EmptyLabel in refusals -> stringResource(Res.string.shortcut_refused_empty_label)
+  ShortcutRefusal.LongLabel in refusals -> stringResource(Res.string.shortcut_refused_long_label)
+  else -> null
+}
+
+@Composable
+internal fun ShortcutDeleteQuestion(work: ItemWork, label: String, onConfirm: () -> Unit, onDismiss: () -> Unit) {
+  ItemDeleteQuestion(
+    work,
+    label,
+    lines = { listOf(stringResource(Res.string.shortcut_delete_text)) },
+    onConfirm = onConfirm,
+    onDismiss = onDismiss,
+  )
+}

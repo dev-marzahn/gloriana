@@ -47,6 +47,7 @@ import dev.marzahn.gloriana.ui.messages.AppMessages
 import dev.marzahn.gloriana.ui.navigation.QuitRequests
 import dev.marzahn.gloriana.ui.personas.PersonaChoices
 import dev.marzahn.gloriana.ui.personas.personasUiModule
+import dev.marzahn.gloriana.ui.settings.shortcuts.shortcutsUiModule
 import dev.marzahn.gloriana.ui.presets.presetsUiModule
 import dev.marzahn.gloriana.ui.settings.SettingsRoute
 import dev.marzahn.gloriana.ui.settings.SettingsScreen
@@ -62,7 +63,14 @@ import org.koin.plugin.module.dsl.viewModel
 
 @OptIn(KoinExperimentalAPI::class)
 val uiModule = module {
-  includes(presetsUiModule, personasUiModule, setupUiModule, contextLogUiModule, writtenImagesModule)
+  includes(
+    presetsUiModule,
+    personasUiModule,
+    shortcutsUiModule,
+    setupUiModule,
+    contextLogUiModule,
+    writtenImagesModule,
+  )
   single<AppMessages>()
   single<QuitRequests>()
   single<ConnectionCommands>()

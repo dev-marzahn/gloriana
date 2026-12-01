@@ -1,5 +1,6 @@
 package dev.marzahn.gloriana.logic.chat.storage
 
+import dev.marzahn.gloriana.logic.chat.DraftKind
 import dev.marzahn.gloriana.logic.chat.MessageRole
 import dev.marzahn.gloriana.logic.chat.ReplyDraft
 import dev.marzahn.gloriana.logic.chat.ReplyText
@@ -28,17 +29,37 @@ internal class ReplyRows(
       chats.insert(SwipeEntity(ids.newId(), userMessage.id, 0, userText, reasoning = "", SwipeState.Complete, now))
       val reply = message(chatId, next + 1, MessageRole.Character, speakingCharacterId, now)
       chats.insert(reply)
-      emptyDraft(reply.id, now)
+      emptyDraft(reply.id, DraftKind.Reply, now)
     }
 
   suspend fun startRetry(chatId: Uuid): ReplyDraft? = database.writeTransaction {
     lastReply(chatId)
       ?.takeIf { reply -> keptLeftoverDraft(reply) != DraftSettled.MessageRemoved }
-      ?.let { reply -> emptyDraft(reply.id, clock.now()) }
+      ?.let { reply -> emptyDraft(reply.id, DraftKind.Reply, clock.now()) }
+  }
+
+  suspend fun startSwipe(chatId: Uuid, messageId: Uuid): ReplyDraft? = database.writeTransaction {
+    lastReply(chatId)
+      ?.takeIf { reply -> reply.id == messageId && keptLeftoverDraft(reply) != DraftSettled.MessageRemoved }
+      ?.let { reply -> emptyDraft(reply.id, DraftKind.Swipe, clock.now()) }
+  }
+
+  suspend fun startContinue(chatId: Uuid, messageId: Uuid): ReplyDraft? = database.writeTransaction {
+    val last = chats.lastMessage(chatId)
+      ?.takeIf { it.id == messageId && it.role == MessageRole.Character && !it.hidden }
+      ?.takeIf { keptLeftoverDraft(it) != DraftSettled.MessageRemoved }
+      ?.let { drafts.message(it.id) }
+      ?: return@writeTransaction null
+    drafts.swipe(last.id, last.shownSwipe)
+      ?.takeIf { it.text.isNotEmpty() }
+      ?.let { continued ->
+        val startsFrom = ReplyText(continued.text, continued.reasoning)
+        emptyDraft(last.id, DraftKind.Continuation(last.shownSwipe), clock.now(), startsFrom)
+      }
   }
 
   private suspend fun keptLeftoverDraft(reply: MessageEntity): DraftSettled? =
-    drafts.forMessage(reply.id)?.let { leftover -> settling.settle(leftover, SwipeState.Unfinished) }
+    drafts.forMessage(reply.id)?.let { leftover -> settling.settleUnfinished(leftover) }
 
   suspend fun save(draft: ReplyDraft, text: ReplyText) = database.writeTransaction {
     if (drafts.message(draft.messageId) != null) drafts.upsert(draft.entity(text, clock.now()))
@@ -46,14 +67,19 @@ internal class ReplyRows(
 
   suspend fun settle(draft: ReplyDraft, text: ReplyText, state: SwipeState): DraftSettled? =
     database.writeTransaction {
-      drafts.message(draft.messageId)?.let { settling.settle(draft.entity(text, clock.now()), state) }
+      drafts.message(draft.messageId)?.let { settling.settle(draft.entity(text, clock.now()), state, draft.kind) }
     }
 
   private suspend fun lastReply(chatId: Uuid): MessageEntity? = chats.lastMessage(chatId)
     ?.takeIf { it.role == MessageRole.Character && chats.hasEarlier(chatId, MessageRole.User, it.position) }
 
-  private suspend fun emptyDraft(messageId: Uuid, now: Long): ReplyDraft {
-    val draft = ReplyDraft(ids.newId(), messageId)
+  private suspend fun emptyDraft(
+    messageId: Uuid,
+    kind: DraftKind,
+    now: Long,
+    startsFrom: ReplyText = ReplyText.Empty,
+  ): ReplyDraft {
+    val draft = ReplyDraft(ids.newId(), messageId, kind, startsFrom)
     drafts.upsert(draft.entity(ReplyText.Empty, now))
     return draft
   }
@@ -71,5 +97,11 @@ internal class ReplyRows(
     )
 }
 
-private fun ReplyDraft.entity(text: ReplyText, now: Long) =
-  SwipeDraftEntity(id, messageId, text.text, text.reasoning, updatedAt = now)
+private fun ReplyDraft.entity(text: ReplyText, now: Long) = SwipeDraftEntity(
+  id,
+  messageId,
+  text.text,
+  text.reasoning,
+  updatedAt = now,
+  continuesSwipe = (kind as? DraftKind.Continuation)?.swipeIndex,
+)

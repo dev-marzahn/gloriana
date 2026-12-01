@@ -14,6 +14,8 @@ import dev.marzahn.gloriana.ui.personas.PersonaRoute
 import dev.marzahn.gloriana.ui.presets.PresetEntryRoute
 import dev.marzahn.gloriana.ui.presets.PresetRoute
 import dev.marzahn.gloriana.ui.presets.PresetWrapperRoute
+import dev.marzahn.gloriana.ui.settings.shortcuts.ShortcutButtonRoute
+import dev.marzahn.gloriana.ui.settings.shortcuts.ShortcutButtonsRoute
 import kotlinx.serialization.PolymorphicSerializer
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -45,6 +47,9 @@ class BackStackTest {
       PresetEntryRoute(Uuid.random(), Uuid.random()),
       PersonaRoute.Saved(Uuid.random()),
       PersonaRoute.New(opening),
+      ShortcutButtonsRoute,
+      ShortcutButtonRoute.Saved(Uuid.random()),
+      ShortcutButtonRoute.New(opening),
     ).forEach(::assertSurvives)
     WrapperPrompt.entries.forEach { assertSurvives(PresetWrapperRoute(Uuid.random(), it)) }
     NewConnectionStart.choices.forEach { assertSurvives(ConnectionRoute.New(it, opening)) }

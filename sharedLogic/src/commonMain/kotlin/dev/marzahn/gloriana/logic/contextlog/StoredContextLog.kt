@@ -1,6 +1,7 @@
 package dev.marzahn.gloriana.logic.contextlog
 
 import dev.marzahn.gloriana.logic.connection.api.SectionRole
+import dev.marzahn.gloriana.logic.presets.WrapperPrompt
 import dev.marzahn.gloriana.logic.storage.StoredJson
 import dev.marzahn.gloriana.logic.tokens.CountKind
 import dev.marzahn.gloriana.logic.tokens.TokenCount
@@ -29,6 +30,10 @@ private sealed interface StoredOrigin {
   @Serializable
   @SerialName("persona")
   class Persona(val name: String) : StoredOrigin
+
+  @Serializable
+  @SerialName("wrapper")
+  class Wrapper(val prompt: WrapperPrompt) : StoredOrigin
 
   @Serializable
   @SerialName("message")
@@ -70,6 +75,8 @@ internal fun ContextLog.toEntity(): ContextLogEntity = ContextLogEntity(
     totalTokens = summary.total.tokens,
     totalKind = summary.total.kind,
     latestMessage = summary.latestMessage,
+    latestMessageBy = summary.latestMessageBy,
+    writesAs = summary.writesAs,
   ),
   details = StoredJson.encodeToString(
     StoredDetails(
@@ -107,6 +114,8 @@ internal fun ContextLogSummaryColumns.toSummary(): ContextLogSummary = ContextLo
   model = model,
   total = TokenCount(totalTokens, totalKind),
   latestMessage = latestMessage,
+  latestMessageBy = latestMessageBy,
+  writesAs = writesAs,
 )
 
 private fun LoggedSection.stored() = StoredSection(origin.stored(), role, text, count.tokens, count.kind)
@@ -119,6 +128,7 @@ private fun LogOrigin.stored(): StoredOrigin = when (this) {
   LogOrigin.OpeningTurn -> StoredOrigin.OpeningTurn
   is LogOrigin.Character -> StoredOrigin.Character(part)
   is LogOrigin.Persona -> StoredOrigin.Persona(name)
+  is LogOrigin.Wrapper -> StoredOrigin.Wrapper(prompt)
   LogOrigin.Message -> StoredOrigin.Message
   LogOrigin.Greeting -> StoredOrigin.Greeting
 }
@@ -129,6 +139,7 @@ private fun StoredOrigin.logged(): LogOrigin = when (this) {
   StoredOrigin.OpeningTurn -> LogOrigin.OpeningTurn
   is StoredOrigin.Character -> LogOrigin.Character(part)
   is StoredOrigin.Persona -> LogOrigin.Persona(name)
+  is StoredOrigin.Wrapper -> LogOrigin.Wrapper(prompt)
   StoredOrigin.Message -> LogOrigin.Message
   StoredOrigin.Greeting -> LogOrigin.Greeting
 }

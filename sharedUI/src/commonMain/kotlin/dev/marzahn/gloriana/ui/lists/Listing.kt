@@ -28,21 +28,29 @@ class DefaultedListing<T>(
   work: Flow<Map<Uuid, ItemWork>>,
   ready: suspend () -> Unit = {},
 ) {
-  @OptIn(ExperimentalCoroutinesApi::class)
-  val listing: Flow<Listing<T>> = moves.reads.flatMapLatest {
-    flow {
-      ready()
-      emitAll(
-        combine(moves.arranged, default, work) { items, defaultId, rowWork ->
-          Listing.Loaded(items, defaultId, rowWork)
-        },
-      )
-    }
-      .onStart<Listing<T>> { emit(Listing.Loading) }
-      .catch { emit(Listing.CouldNotLoad) }
+  val listing: Flow<Listing<T>> = moves.readEachTime(ready) {
+    combine(moves.arranged, default, work) { items, defaultId, rowWork -> Listing.Loaded(items, defaultId, rowWork) }
   }
 
   fun retry() = moves.retry()
+}
+
+fun <T> UserOrderMoves<T>.listing(work: Flow<Map<Uuid, ItemWork>>): Flow<Listing<T>> =
+  readEachTime(ready = {}) {
+    combine(arranged, work) { items, rowWork -> Listing.Loaded(items, defaultId = null, rowWork) }
+  }
+
+@OptIn(ExperimentalCoroutinesApi::class)
+private fun <T> UserOrderMoves<T>.readEachTime(
+  ready: suspend () -> Unit,
+  loaded: () -> Flow<Listing.Loaded<T>>,
+): Flow<Listing<T>> = reads.flatMapLatest {
+  flow {
+    ready()
+    emitAll(loaded())
+  }
+    .onStart<Listing<T>> { emit(Listing.Loading) }
+    .catch { emit(Listing.CouldNotLoad) }
 }
 
 val <T> Listing<T>.loaded: List<T>? get() = (this as? Listing.Loaded)?.items

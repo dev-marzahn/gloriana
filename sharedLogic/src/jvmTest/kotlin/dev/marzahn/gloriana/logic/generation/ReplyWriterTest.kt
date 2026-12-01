@@ -112,7 +112,7 @@ class ReplyWriterTest {
 
     writer.stop(chat.id)
 
-    assertEquals(LiveReply.Unfinished(messageId, UnfinishedWhy.Stopped), harness.settled(chat.id))
+    assertEquals(LiveReply.Unfinished(messageId, ReplyKind.Reply, UnfinishedWhy.Stopped), harness.settled(chat.id))
     val reply = messages(chat.id).last()
     assertEquals(SwipeState.Unfinished, reply.shown.state)
     assertTrue(reply.shown.text.isNotEmpty() && PLAIN_REPLY.startsWith(reply.shown.text))
@@ -245,8 +245,8 @@ class ReplyWriterTest {
       val chat = it.chat()
       val messageId = it.sent(chat.id)
 
-      assertEquals(LiveReply.Failed(messageId, ReplyFailure.GlorianaProblem), it.settled(chat.id))
-      assertEquals(listOf("A reply could not be written"), it.problems)
+      assertEquals(LiveReply.Failed(messageId, ReplyKind.Reply, ReplyFailure.GlorianaProblem), it.settled(chat.id))
+      assertEquals(listOf("The Reply request could not be written"), it.problems)
     }
   }
 
@@ -303,7 +303,10 @@ class ReplyWriterTest {
 
     checkNotNull(harness.keepAlive.losses).backgroundTimeRanOut()
 
-    assertEquals(LiveReply.Unfinished(messageId, UnfinishedWhy.BackgroundTimeRanOut), harness.settled(chat.id))
+    assertEquals(
+      LiveReply.Unfinished(messageId, ReplyKind.Reply, UnfinishedWhy.BackgroundTimeRanOut),
+      harness.settled(chat.id),
+    )
     assertEquals(SwipeState.Unfinished, messages(chat.id).last().shown.state)
     assertEquals(emptyList(), drafts())
   }
@@ -315,7 +318,10 @@ class ReplyWriterTest {
     harness.library.faults.failing = ChatWritePoint.DraftSwipeWritten
     val messageId = harness.sent(chat.id)
 
-    assertEquals(LiveReply.Failed(messageId, ReplyFailure.NotSavedStorageFull), harness.settled(chat.id))
+    assertEquals(
+      LiveReply.Failed(messageId, ReplyKind.Reply, ReplyFailure.NotSavedStorageFull),
+      harness.settled(chat.id),
+    )
   }
 
   @Test
@@ -337,7 +343,7 @@ class ReplyWriterTest {
     savedDraft()
     harness.gate.open()
 
-    assertEquals(LiveReply.Failed(messageId, ReplyFailure.NotSaved), harness.settled(chat.id))
+    assertEquals(LiveReply.Failed(messageId, ReplyKind.Reply, ReplyFailure.NotSaved), harness.settled(chat.id))
     assertEquals(listOf("A reply could not be saved"), harness.problems)
     val saved = drafts().single().text
 

@@ -1,0 +1,109 @@
+{
+  "formatVersion": 1,
+  "database": {
+    "version": 2,
+    "identityHash": "3b9a7cecf9470f37be36b26269bf3245",
+    "entities": [
+      {
+        "tableName": "context_logs",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`details` TEXT NOT NULL, `id` BLOB NOT NULL, `chatId` BLOB NOT NULL, `sentAt` INTEGER NOT NULL, `kind` TEXT NOT NULL, `failure` TEXT, `model` TEXT NOT NULL, `totalTokens` INTEGER NOT NULL, `totalKind` TEXT NOT NULL, `latestMessage` TEXT NOT NULL, `latestMessageBy` TEXT NOT NULL DEFAULT 'User', `writesAs` TEXT NOT NULL DEFAULT '', PRIMARY KEY(`id`))",
+        "fields": [
+          {
+            "fieldPath": "details",
+            "columnName": "details",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "summary.id",
+            "columnName": "id",
+            "affinity": "BLOB",
+            "notNull": true
+          },
+          {
+            "fieldPath": "summary.chatId",
+            "columnName": "chatId",
+            "affinity": "BLOB",
+            "notNull": true
+          },
+          {
+            "fieldPath": "summary.sentAt",
+            "columnName": "sentAt",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "summary.kind",
+            "columnName": "kind",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "summary.failure",
+            "columnName": "failure",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "summary.model",
+            "columnName": "model",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "summary.totalTokens",
+            "columnName": "totalTokens",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "summary.totalKind",
+            "columnName": "totalKind",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "summary.latestMessage",
+            "columnName": "latestMessage",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "summary.latestMessageBy",
+            "columnName": "latestMessageBy",
+            "affinity": "TEXT",
+            "notNull": true,
+            "defaultValue": "'User'"
+          },
+          {
+            "fieldPath": "summary.writesAs",
+            "columnName": "writesAs",
+            "affinity": "TEXT",
+            "notNull": true,
+            "defaultValue": "''"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_context_logs_chatId",
+            "unique": false,
+            "columnNames": [
+              "chatId"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_context_logs_chatId` ON `${TABLE_NAME}` (`chatId`)"
+          }
+        ]
+      }
+    ],
+    "setupQueries": [
+      "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '3b9a7cecf9470f37be36b26269bf3245')"
+    ]
+  }
+}

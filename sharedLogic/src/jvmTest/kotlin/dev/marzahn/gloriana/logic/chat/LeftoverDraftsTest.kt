@@ -67,7 +67,7 @@ class LeftoverDraftsTest {
 
       assertTrue(library.leftoverDrafts.keepAsUnfinished())
 
-      assertEquals(greeting, library.messages(chat.id).single())
+      assertEquals(greeting.copy(swipeCount = 3), library.messages(chat.id).single())
     }
   }
 
@@ -82,6 +82,22 @@ class LeftoverDraftsTest {
       assertTrue(library.leftoverDrafts.keepAsUnfinished())
 
       assertEquals(Swipe(3, "Another take", "", SwipeState.Unfinished), library.messages(chat.id).single().shown)
+    }
+  }
+
+  @Test
+  fun aContinueDraftGrowsTheSwipeItContinuedAndLeavesItUnfinished() = runTest {
+    ChatLibrary(directory).use { library ->
+      val chat = library.started(library.newChat(library.character(firstMessage = "Hello.")))
+      val greeting = library.messages(chat.id).single()
+      library.swipes(greeting.id, 1)
+      library.draft(greeting.id, text = " And more.", continuesSwipe = 0)
+
+      assertTrue(library.leftoverDrafts.keepAsUnfinished())
+
+      assertEquals(Swipe(0, "Hello. And more.", "", SwipeState.Unfinished), library.messages(chat.id).single().shown)
+      assertEquals(1, library.database.swipeDraftDao().lastSwipeIndex(greeting.id))
+      assertEquals(emptyList(), library.database.swipeDraftDao().all())
     }
   }
 
@@ -122,8 +138,9 @@ class LeftoverDraftsTest {
     text: String = "",
     reasoning: String = "",
     id: Uuid = UuidV7IdFactory.newId(),
+    continuesSwipe: Int? = null,
   ): Uuid {
-    database.swipeDraftDao().upsert(SwipeDraftEntity(id, messageId, text, reasoning, updatedAt = 1))
+    database.swipeDraftDao().upsert(SwipeDraftEntity(id, messageId, text, reasoning, updatedAt = 1, continuesSwipe))
     return id
   }
 

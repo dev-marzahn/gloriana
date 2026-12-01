@@ -37,7 +37,16 @@ private fun entry(identifier: String, text: String = "", filledByApp: Boolean = 
 )
 
 private fun message(index: Int, role: MessageRole = MessageRole.User, hidden: Boolean = false) =
-  ChatMessage(Uuid.random(), 0, role, null, hidden, Swipe(0, "message-%02d".format(index), "", SwipeState.Complete))
+  ChatMessage(
+    Uuid.random(),
+    0,
+    role,
+    null,
+    hidden,
+    Swipe(0, "message-%02d".format(index), "", SwipeState.Complete),
+    swipeCount = 1,
+    newSwipeFailed = false,
+  )
 
 private val source = PromptSource(
   CharacterFields(name = "Ada"),
@@ -52,7 +61,8 @@ private fun assembled(
   format: ApiFormat = ApiFormat.OpenAiChatCompletions,
   counter: TokenCounter = lengthCounter(),
 ): AssembledPrompt = runBlocking {
-  PromptAssembly(counter).assemble(source, messages, fixedMoment, Uuid.random(), target(contextTokens, format))
+  val target = target(contextTokens, format)
+  PromptAssembly(counter).assemble(source, messages, PromptAsk.NextReply, fixedMoment, Uuid.random(), target)
 }
 
 private val AssembledPrompt.messageIds: List<Uuid>
@@ -104,7 +114,7 @@ class BudgetTest {
   fun eachSectionCarriesItsOriginAndCountAndTheTotalIsTheirSum() {
     assertEquals(
       listOf(SectionOrigin.Entry("main", filledWith = null), SectionOrigin.NewChat) +
-        messages.map { SectionOrigin.Message(it.id) },
+        messages.map { SectionOrigin.Message(it.id, it.role) },
       whole.sections.map { it.origin },
     )
     whole.sections.forEach { assertEquals(it.section.text.length, it.count.tokens) }

@@ -49,7 +49,7 @@ internal class ReplyStream(
     }
   }
 
-  private suspend fun read(
+  suspend fun read(
     sections: List<PromptSection>,
     connection: Connection,
     arrived: MutableStateFlow<ReplyText>,

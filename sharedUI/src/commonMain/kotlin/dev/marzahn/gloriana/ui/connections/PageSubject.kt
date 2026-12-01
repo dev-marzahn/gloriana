@@ -6,9 +6,9 @@ internal class PageSubject(private val context: PageContext, private val command
     val onStored = commands.onStored
     when (intent) {
       PageIntent.MakeDefault -> onStored.makeDefault(saved.id, saved.fields.name)
-      PageIntent.AskToDelete -> onStored.askToDelete(saved.id)
-      PageIntent.CancelDelete -> onStored.cancelDelete(saved.id)
-      PageIntent.ConfirmDelete -> onStored.confirmDelete(saved.id, saved.fields.name)
+      PageIntent.AskToDelete -> onStored.deletes.askToDelete(saved.id)
+      PageIntent.CancelDelete -> onStored.deletes.cancelDelete(saved.id)
+      PageIntent.ConfirmDelete -> onStored.deletes.confirmDelete(saved.id, saved.fields.name)
     }
   }
 }

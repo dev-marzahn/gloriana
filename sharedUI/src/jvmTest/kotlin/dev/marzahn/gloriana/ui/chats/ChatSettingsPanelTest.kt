@@ -52,6 +52,7 @@ class ChatSettingsPanelTest {
     writing = false,
     backgroundRefused = false,
     logCount = LogCount.Known(0),
+    impersonation = null,
   )
 
   private class Recorded {

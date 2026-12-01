@@ -1,0 +1,74 @@
+<resources>
+    <string name="shortcut_insert_macro">Insert a macro</string>
+    <string name="shortcut_add">Add shortcuts</string>
+    <string name="shortcut_insert_spoken">Insert %1$s</string>
+
+    <string name="macro_picker_title">Macros</string>
+    <string name="macro_picker_subtitle">Inserted at the cursor as written</string>
+    <plurals name="macro_picker_search">
+        <item quantity="one">Search %1$d macro</item>
+        <item quantity="other">Search %1$d macros</item>
+    </plurals>
+    <string name="macro_picker_all">All macros · %1$d</string>
+    <string name="macro_picker_no_match">No macros match "%1$s".</string>
+
+    <string name="macro_meaning_char">The Character's name</string>
+    <string name="macro_meaning_user">Your Persona's name</string>
+    <string name="macro_meaning_persona">Your Persona's description</string>
+    <string name="macro_meaning_description">The Character's description</string>
+    <string name="macro_meaning_personality">The Character's personality</string>
+    <string name="macro_meaning_scenario">The Character's scenario</string>
+    <string name="macro_meaning_time">The time now; add a UTC offset for elsewhere</string>
+    <string name="macro_meaning_date">Today's date</string>
+    <string name="macro_meaning_weekday">Today's weekday</string>
+    <string name="macro_meaning_random">One of the choices, new each time</string>
+    <string name="macro_meaning_pick">One of the choices, kept for this chat</string>
+    <string name="macro_meaning_roll">A dice roll, such as 1d6</string>
+    <string name="macro_meaning_newline">A line break; add a number for more</string>
+    <string name="macro_meaning_trim">Removes the line breaks around it</string>
+    <string name="macro_meaning_noop">Nothing; it's removed</string>
+    <string name="macro_meaning_comment">A note to yourself; it's removed</string>
+
+    <string name="macro_meaning_pronoun_persona">Your Persona's %1$s</string>
+    <string name="macro_meaning_pronoun_character">The Character's %1$s</string>
+    <string name="macro_meaning_pronoun_capitalised">%1$s, capitalised</string>
+    <string name="macro_pronoun_subjective">subject pronoun</string>
+    <string name="macro_pronoun_objective">object pronoun</string>
+    <string name="macro_pronoun_possessive">possessive</string>
+    <string name="macro_pronoun_possessive_pronoun">possessive pronoun on its own</string>
+    <string name="macro_pronoun_reflexive">reflexive pronoun</string>
+
+    <string name="shortcut_buttons">Shortcut buttons</string>
+    <plurals name="shortcut_buttons_count">
+        <item quantity="one">%1$d button</item>
+        <item quantity="other">%1$d buttons</item>
+    </plurals>
+    <string name="shortcut_buttons_none">None yet</string>
+    <string name="shortcut_buttons_row">Buttons above the composer that insert your text</string>
+    <string name="shortcut_buttons_intro">They show above the composer in every chat. A tap puts the text at the cursor; nothing is sent.</string>
+    <string name="create_shortcut_button">Create a shortcut button</string>
+    <string name="shortcut_buttons_empty">No shortcut buttons yet</string>
+    <string name="shortcut_buttons_empty_text">Make one for text you type often, such as a scene break or an instruction.</string>
+    <string name="shortcut_buttons_error">Your shortcut buttons couldn't be loaded.</string>
+    <string name="shortcut_buttons_error_detail">Nothing was changed. Retry.</string>
+
+    <string name="new_shortcut_button">New shortcut button</string>
+    <string name="shortcut_button_error">This button couldn't be loaded.</string>
+    <string name="shortcut_button_error_detail">Nothing was changed. Retry, or go back to your shortcut buttons.</string>
+    <string name="shortcut_panel_button">Button</string>
+    <string name="shortcut_field_label">Label</string>
+    <string name="shortcut_label_hint">On the button. Keep it short.</string>
+    <string name="shortcut_label_count">%1$d of %2$d</string>
+    <string name="shortcut_field_text">Text</string>
+    <string name="shortcut_text_hint">Goes in at the cursor as written.</string>
+    <string name="shortcut_refused_empty_label">Give the button a label.</string>
+    <string name="shortcut_refused_long_label">Keep it to 40 characters.</string>
+    <string name="shortcut_refused_empty_text">Give the button some text to insert.</string>
+    <string name="shortcut_not_saved_storage">The button wasn't saved: there isn't enough storage.</string>
+    <string name="shortcut_not_saved_storage_detail">Free some space, then save again.</string>
+    <string name="shortcut_not_saved">The button wasn't saved.</string>
+    <string name="discard_shortcut_title">Discard this button?</string>
+    <string name="discard_new_shortcut">It isn't saved.</string>
+    <string name="quit_name_new_shortcut_button">a new shortcut button</string>
+    <string name="shortcut_delete_text">It leaves the bar in every chat. This can't be undone.</string>
+</resources>

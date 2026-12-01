@@ -3,11 +3,12 @@ package dev.marzahn.gloriana.ui.chats
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import dev.marzahn.gloriana.logic.chat.ChatDeleteResult
 import dev.marzahn.gloriana.logic.chat.ChatRepository
+import dev.marzahn.gloriana.logic.chat.MessageActions
 import dev.marzahn.gloriana.logic.connection.ConnectionRepository
 import dev.marzahn.gloriana.logic.connection.KeysUnlock
-import dev.marzahn.gloriana.logic.generation.ReplyDeleteResult
+import dev.marzahn.gloriana.logic.generation.ImpersonationWriter
+import dev.marzahn.gloriana.logic.generation.MessageRemovals
 import dev.marzahn.gloriana.logic.generation.ReplyWriter
 import dev.marzahn.gloriana.logic.keys.KeyVault
 import dev.marzahn.gloriana.ui.connections.ConnectionRoute
@@ -20,11 +21,11 @@ import dev.marzahn.gloriana.ui.messages.AppMessage
 import dev.marzahn.gloriana.ui.messages.AppMessages
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.chat_gone
-import dev.marzahn.gloriana.ui.resources.delete_chat_done
 import dev.marzahn.gloriana.ui.state.WhileCollected
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
@@ -50,6 +51,16 @@ sealed interface ChatAsk {
   data class Unlock(val prompt: UnlockPrompt) : ChatAsk
 
   data class Rename(val saving: Boolean = false, val failure: RenameFailure? = null) : ChatAsk
+
+  data class DeleteMessages(
+    val ids: Set<Uuid>,
+    val swipes: Int,
+    val takesWriting: Boolean,
+    val fromSelection: Boolean,
+    val busy: Boolean = false,
+  ) : ChatAsk
+
+  data object DiscardEdit : ChatAsk
 }
 
 enum class RenameFailure { StorageFull, Failed }
@@ -58,6 +69,7 @@ data class ChatUi(
   val state: ChatPageState,
   val note: ChatNote?,
   val ask: ChatAsk?,
+  val work: MessageWorkUi,
 )
 
 sealed interface ChatIntent {
@@ -67,11 +79,11 @@ sealed interface ChatIntent {
 
   data class SendWith(val connectionId: Uuid) : ChatIntent
 
-  data object Retry : ChatIntent
+  data object Retry : OnPage
 
   data object Stop : ChatIntent
 
-  data class Change(val kind: PickerKind, val id: Uuid) : ChatIntent
+  data class Change(val kind: PickerKind, val id: Uuid) : OnPage
 
   data class Export(val target: SaveTarget) : OnPage
 
@@ -111,6 +123,9 @@ class ChatViewModel(
   private val messages: AppMessages,
   private val panel: ChatPanelChoice,
   pages: ChatPageSource,
+  messageActions: MessageActions,
+  removals: MessageRemovals,
+  impersonations: ImpersonationWriter,
   connections: ConnectionRepository,
   vault: KeyVault,
   keys: KeysUnlock,
@@ -118,13 +133,27 @@ class ChatViewModel(
 ) : ViewModel() {
   private val showing = MutableStateFlow<Showing?>(null)
   private val savedDrafts = SavedDrafts(drafts, saved, viewModelScope).also(::addCloseable)
-  private val deletedHere = MutableStateFlow<Uuid?>(null)
   private val prompts = ChatPrompts(messages)
   private val closedChat = MutableStateFlow<Uuid?>(null)
   private val renamer = ChatRenamer(chats, prompts, viewModelScope)
   private val sender = ChatSender(chats, replies, connections, drafts, prompts, viewModelScope) { slot ->
     UnlockFlow(vault, keys::holding, viewModelScope, slot)
   }
+  private val deletion = ChatDeletion(replies, prompts, messages, viewModelScope)
+  private val work =
+    MessageWork(
+      messageActions,
+      removals,
+      replies,
+      impersonations,
+      drafts,
+      prompts,
+      sender,
+      shownChat = { showing.value?.id },
+      viewModelScope,
+    )
+
+  val focusComposer: SharedFlow<Unit> = work.focusComposer
 
   val closed: StateFlow<Uuid?> = closedChat.asStateFlow()
 
@@ -135,27 +164,29 @@ class ChatViewModel(
 
   val ui: StateFlow<ChatUi> = showing.filterNotNull().flatMapLatest { (id) ->
     val page = pages.of(id).steps().onEach { if (it.wentAway) wentAway(id) }.map { it.now }
-    combine(page, prompts.note, prompts.ask, exports.runs.state(id)) { state, note, ask, export ->
-      ChatUi(state, note ?: export.asNote(), ask)
+    combine(page, prompts.note, prompts.ask, exports.runs.state(id), work.ui) { state, note, ask, export, work ->
+      ChatUi(state, note ?: export.asNote(), ask, work)
     }
-  }.stateIn(viewModelScope, WhileCollected, ChatUi(ChatPageState.Loading, null, null))
+  }.stateIn(viewModelScope, WhileCollected, ChatUi(ChatPageState.Loading, null, null, MessageWorkUi.Idle))
 
   fun show(id: Uuid) {
     if (showing.value?.id == id) return
     prompts.clear()
     sender.forgetPending()
+    work.show(id)
     savedDrafts.follow(id)
     showing.value = Showing(id)
   }
+
+  fun leaveEditThen(go: () -> Unit) = work.edits.leaveEditThen(go)
 
   fun on(intent: ChatIntent) {
     val id = showing.value?.id ?: return
     when (intent) {
       is ChatIntent.OnPage -> onPage(intent)
+      is MessageIntent -> ui.value.state.page?.let { work.on(it, intent) }
       is ChatIntent.SendWith -> sender.sendWith(id, intent.connectionId)
-      ChatIntent.Retry -> sender.retry(id)
       ChatIntent.Stop -> replies.stop(id)
-      is ChatIntent.Change -> sender.change(id, intent.kind, intent.id)
       ChatIntent.DismissAsk -> dismissAsk()
       is ChatIntent.CreateConnection ->
         sender.awaitCreatedConnection(id, intent.form, ui.value.state.page?.chat?.connectionId)
@@ -169,14 +200,17 @@ class ChatViewModel(
 
   private fun onPage(intent: ChatIntent.OnPage) {
     val page = ui.value.state.page ?: return
+    val id = page.chat.id
     when {
-      intent == ChatIntent.Send -> sender.send(page)
+      intent == ChatIntent.Send -> work.beforeSend { sender.send(page) }
+      intent == ChatIntent.Retry -> sender.generate(page) { replies.retry(id) }
+      intent is ChatIntent.Change -> sender.change(id, intent.kind, intent.id)
       intent is ChatIntent.Renaming -> renamer.on(page, intent)
       page.writing -> Unit
-      intent is ChatIntent.Export -> export(page.chat.id, intent.target)
-      intent == ChatIntent.AskToDelete -> prompts.ask.value = ChatAsk.ConfirmDelete(busy = false)
-      intent == ChatIntent.ConfirmDelete -> confirmDelete(page)
-      intent == ChatIntent.RetryDelete -> retryDelete(page)
+      intent is ChatIntent.Export -> export(id, intent.target)
+      intent == ChatIntent.AskToDelete -> deletion.ask()
+      intent == ChatIntent.ConfirmDelete -> deletion.confirm(page)
+      intent == ChatIntent.RetryDelete -> deletion.retry(page)
     }
   }
 
@@ -191,43 +225,12 @@ class ChatViewModel(
     exports.runs.dismiss(id)
   }
 
-  private fun confirmDelete(page: ChatPage) {
-    if (prompts.ask.value != ChatAsk.ConfirmDelete(busy = false)) return
-    prompts.ask.value = ChatAsk.ConfirmDelete(busy = true)
-    delete(page)
-  }
-
-  private fun retryDelete(page: ChatPage) {
-    if (prompts.note.value != ChatNote.NotDeleted) return
-    prompts.note.value = null
-    delete(page)
-  }
-
-  private fun delete(page: ChatPage) {
-    viewModelScope.launch {
-      val result = replies.delete(page.chat.id)
-      prompts.ask.update { open -> open.takeUnless { it is ChatAsk.ConfirmDelete } }
-      when (result) {
-        ReplyDeleteResult.ReplyRunning -> prompts.note.value = ChatNote.NotDeleted
-        is ReplyDeleteResult.Done -> deleted(page, result.result)
-      }
-    }
-  }
-
-  private suspend fun deleted(page: ChatPage, result: ChatDeleteResult) {
-    when (result) {
-      ChatDeleteResult.Deleted, ChatDeleteResult.Gone -> {
-        deletedHere.value = page.chat.id
-        messages.show(AppMessage(getString(Res.string.delete_chat_done, page.name)))
-      }
-      ChatDeleteResult.Failed -> prompts.note.value = ChatNote.NotDeleted
-    }
-  }
-
   private fun dismissAsk() {
     when (val open = prompts.ask.value) {
       is ChatAsk.ConfirmDelete -> if (!open.busy) prompts.ask.value = null
       is ChatAsk.Rename -> if (!open.saving) prompts.ask.value = null
+      is ChatAsk.DeleteMessages -> if (!open.busy) prompts.ask.value = null
+      ChatAsk.DiscardEdit -> work.edits.keepEditing()
       is ChatAsk.Unlock -> sender.passphrase(PassphraseIntent.Cancel)
       ChatAsk.NoConnectionYet, ChatAsk.PickConnectionToSend -> {
         sender.forgetPending()
@@ -240,7 +243,7 @@ class ChatViewModel(
   private suspend fun wentAway(id: Uuid) {
     savedDrafts.forget(id)
     closedChat.value = id
-    if (deletedHere.value != id) messages.show(AppMessage(getString(Res.string.chat_gone)))
+    if (deletion.deletedHere != id) messages.show(AppMessage(getString(Res.string.chat_gone)))
   }
 }
 

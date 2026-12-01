@@ -17,6 +17,8 @@ import dev.marzahn.gloriana.ui.messages.AppMessage
 import dev.marzahn.gloriana.ui.messages.AppMessages
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.chat_settings_not_changed
+import dev.marzahn.gloriana.ui.resources.message_copied
+import dev.marzahn.gloriana.ui.resources.messages_copied
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
@@ -27,6 +29,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.jetbrains.compose.resources.getPluralString
 import org.jetbrains.compose.resources.getString
 import kotlin.uuid.Uuid
 
@@ -40,9 +43,17 @@ class ChatPrompts(private val messages: AppMessages) {
   }
 
   suspend fun notChanged() = messages.show(AppMessage(getString(Res.string.chat_settings_not_changed)))
+
+  suspend fun copied(what: CopiedText) {
+    val said = when (what) {
+      CopiedText.OneMessage -> getString(Res.string.message_copied)
+      is CopiedText.Selection -> getPluralString(Res.plurals.messages_copied, what.count, what.count)
+    }
+    messages.show(AppMessage(said))
+  }
 }
 
-private fun interface ChatStart {
+internal fun interface ChatStart {
   val sendsNothing: Boolean get() = false
 
   suspend fun start(): ReplyStartResult
@@ -139,6 +150,8 @@ internal class ChatSender(
           ChatAsk.NoConnectionYet,
           is ChatAsk.ConfirmDelete,
           is ChatAsk.Rename,
+          is ChatAsk.DeleteMessages,
+          ChatAsk.DiscardEdit,
           null,
           -> null
         }
@@ -154,12 +167,13 @@ internal class ChatSender(
 
   val awaitedConnectionForm: Flow<ConnectionRoute.New?> get() = afterConnectionCreated.awaitedForm
 
-  fun send(page: ChatPage) {
-    val id = page.chat.id
+  fun send(page: ChatPage) = generate(page, DraftSend(drafts, page.chat.id, replies))
+
+  fun generate(page: ChatPage, start: ChatStart) {
     when {
-      page.writing || !page.canGoOn -> Unit
-      page.chat.connectionId == null -> askForConnection(DraftSend(drafts, id, replies))
-      else -> begin(DraftSend(drafts, id, replies))
+      page.generating || !page.canGoOn -> Unit
+      page.chat.connectionId == null -> askForConnection(start)
+      else -> begin(start)
     }
   }
 
@@ -186,8 +200,6 @@ internal class ChatSender(
 
   fun connectionFormClosed(chatId: Uuid, form: ConnectionRoute.New) = afterConnectionCreated.formClosed(chatId, form)
 
-  fun retry(chatId: Uuid) = begin { replies.retry(chatId) }
-
   fun passphrase(intent: PassphraseIntent) = unlocking.on(intent) { afterUnlock?.let(::begin) }
 
   private fun askForConnection(then: ChatStart) {
@@ -213,6 +225,7 @@ internal class ChatSender(
       when (val result = start.start()) {
         is ReplyStartResult.Started, ReplyStartResult.ReplyRunning, ReplyStartResult.ChatGone,
         ReplyStartResult.CharacterGone, ReplyStartResult.NothingToRetry, ReplyStartResult.NothingToSend,
+        ReplyStartResult.Impersonating, ReplyStartResult.MessageNotLive,
         -> Unit
         ReplyStartResult.NoConnection -> askForConnection(start)
         is ReplyStartResult.KeysNotReady -> keysNotReady(start, result)
