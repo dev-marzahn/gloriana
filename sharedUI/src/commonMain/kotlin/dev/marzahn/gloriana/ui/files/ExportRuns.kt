@@ -13,6 +13,8 @@ import dev.marzahn.gloriana.ui.resources.snack_export_failed
 import dev.marzahn.gloriana.ui.resources.snack_export_incomplete
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
@@ -43,6 +45,8 @@ class ExportRuns(
 ) {
   private val states = MutableStateFlow<Map<Uuid, ExportState>>(emptyMap())
   private val pagesShown = MutableStateFlow<Map<Uuid, Int>>(emptyMap())
+
+  val all: StateFlow<Map<Uuid, ExportState>> = states.asStateFlow()
 
   fun state(id: Uuid): Flow<ExportState?> = states.map { it[id] }.distinctUntilChanged()
 

@@ -24,13 +24,13 @@ import dev.marzahn.gloriana.logic.characters.AssetSource
 import dev.marzahn.gloriana.logic.characters.CardFormat
 import dev.marzahn.gloriana.logic.characters.Character
 import dev.marzahn.gloriana.logic.characters.ChatsOfDeletedCharacter
-import dev.marzahn.gloriana.logic.characters.EmbeddedLorebook
 import dev.marzahn.gloriana.logic.characters.LeftOutOfJson
 import dev.marzahn.gloriana.ui.components.ButtonKind
 import dev.marzahn.gloriana.ui.lists.DeleteImpact
 import dev.marzahn.gloriana.ui.components.GlorianaButton
 import dev.marzahn.gloriana.ui.components.GlorianaRadioButton
 import dev.marzahn.gloriana.ui.components.GlorianaSheet
+import dev.marzahn.gloriana.ui.components.joinedAsList
 import dev.marzahn.gloriana.ui.library.SheetButtons
 import dev.marzahn.gloriana.ui.library.SheetTitle
 import dev.marzahn.gloriana.ui.resources.Res
@@ -43,8 +43,6 @@ import dev.marzahn.gloriana.ui.resources.delete_keep_chats
 import dev.marzahn.gloriana.ui.resources.delete_keep_chats_line
 import dev.marzahn.gloriana.ui.resources.delete_part_assets
 import dev.marzahn.gloriana.ui.resources.delete_part_avatar
-import dev.marzahn.gloriana.ui.resources.delete_part_lorebook
-import dev.marzahn.gloriana.ui.resources.delete_part_lorebook_unknown
 import dev.marzahn.gloriana.ui.resources.delete_text
 import dev.marzahn.gloriana.ui.resources.delete_text_with
 import dev.marzahn.gloriana.ui.resources.delete_title
@@ -65,13 +63,10 @@ import dev.marzahn.gloriana.ui.resources.export_png_text
 import dev.marzahn.gloriana.ui.resources.export_text
 import dev.marzahn.gloriana.ui.resources.export_title
 import dev.marzahn.gloriana.ui.resources.ic_arrow_forward_20
-import dev.marzahn.gloriana.ui.resources.list_more
-import dev.marzahn.gloriana.ui.resources.list_two
 import dev.marzahn.gloriana.ui.resources.snack_deleted
 import dev.marzahn.gloriana.ui.resources.snack_deleted_unread
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import dev.marzahn.gloriana.ui.theme.SheetStyle
-import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 
@@ -276,26 +271,8 @@ private fun readDeleteMessage(character: Character): String {
   val parts = listOfNotNull(
     character.avatar?.let { stringResource(Res.string.delete_part_avatar) },
     otherAssets.takeIf { it > 0 }?.let { pluralStringResource(Res.plurals.delete_part_assets, it, it) },
-    lorebookPart(character.embeddedLorebook)?.let { stringResource(it) },
   )
   val name = character.fields.name
   if (parts.isEmpty()) return stringResource(Res.string.delete_text, name)
-  val lastPattern = stringResource(Res.string.list_two, LIST_SLOT_A, LIST_SLOT_B)
-  val pattern = stringResource(Res.string.list_more, LIST_SLOT_A, LIST_SLOT_B)
-  return stringResource(Res.string.delete_text_with, name, joinedList(parts, lastPattern, pattern))
+  return stringResource(Res.string.delete_text_with, name, joinedAsList(parts))
 }
-
-private fun lorebookPart(lorebook: EmbeddedLorebook): StringResource? = when (lorebook) {
-  EmbeddedLorebook.Held -> Res.string.delete_part_lorebook
-  EmbeddedLorebook.Unknown -> Res.string.delete_part_lorebook_unknown
-  EmbeddedLorebook.None -> null
-}
-
-private const val LIST_SLOT_A = ""
-private const val LIST_SLOT_B = ""
-
-fun joinedList(parts: List<String>, lastPattern: String, pattern: String): String =
-  parts.reduceIndexed { index, joined, part ->
-    val template = if (index == parts.lastIndex) lastPattern else pattern
-    template.replace(LIST_SLOT_A, joined).replace(LIST_SLOT_B, part)
-  }

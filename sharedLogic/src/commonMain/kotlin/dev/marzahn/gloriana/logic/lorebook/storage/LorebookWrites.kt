@@ -21,7 +21,7 @@ internal class LorebookWrites(
   suspend fun insert(lorebook: Lorebook): LorebookSaveResult = database.writeTransaction {
     refusedIfEntriesOfOtherLorebooks(lorebook) ?: run {
       val now = clock.now()
-      dao.insert(lorebook.toEntity(clock.updatedAt(previous = null, now)))
+      dao.insert(lorebook.toEntity(createdAt = now, updatedAt = clock.updatedAt(previous = null, now)))
       faults.reached(LorebookWritePoint.RowWritten)
       writeEntries(lorebook, previous = emptyList(), now)
       LorebookSaveResult.Saved(lorebook.id)
@@ -32,7 +32,7 @@ internal class LorebookWrites(
     val previous = dao.find(lorebook.id) ?: return@writeTransaction LorebookSaveResult.Gone
     refusedIfEntriesOfOtherLorebooks(lorebook) ?: run {
       val now = clock.now()
-      dao.update(lorebook.toEntity(clock.updatedAt(previous.updatedAt, now)))
+      dao.update(lorebook.toEntity(previous.createdAt, clock.updatedAt(previous.updatedAt, now)))
       faults.reached(LorebookWritePoint.RowWritten)
       writeEntries(lorebook, dao.entriesOf(lorebook.id), now)
       LorebookSaveResult.Saved(lorebook.id)
@@ -88,4 +88,5 @@ internal class LorebookWrites(
   }
 }
 
-private fun Lorebook.toEntity(updatedAt: Long) = LorebookEntity(id, name, global, extra, updatedAt)
+private fun Lorebook.toEntity(createdAt: Long, updatedAt: Long) =
+  LorebookEntity(id, name, global, extra, createdAt, updatedAt)

@@ -32,13 +32,14 @@ internal val LorebookTimedStatesEntityType = EntityType(LOREBOOK_TIMED_STATES_TA
 
 private val EveryFieldJson = Json(from = StoredJson) { encodeDefaults = true }
 
-@Entity(tableName = LOREBOOKS_TABLE)
+@Entity(tableName = LOREBOOKS_TABLE, indices = [Index("createdAt")])
 @TypeConverters(LorebookConverters::class)
 internal data class LorebookEntity(
   @PrimaryKey val id: Uuid,
   val name: String,
   val global: Boolean,
   val extra: JsonObject,
+  val createdAt: Long,
   val updatedAt: Long,
 )
 

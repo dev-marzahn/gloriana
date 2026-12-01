@@ -41,7 +41,15 @@
 
     <string name="already_title">%1$s is already in your library</string>
     <string name="already_text">Import %1$s as a second Character, or update the one you have. Updating replaces its fields, pictures and assets with the file's, and keeps its place and its pronouns. This can't be undone.</string>
+    <string name="already_text_lorebooks_stay">Import %1$s as a second Character, or update the one you have. Updating replaces its fields, pictures and assets with the file's, and keeps its place and its pronouns. Its Lorebooks stay attached. This can't be undone.</string>
+    <string name="already_text_lorebooks_beside">Import %1$s as a second Character, or update the one you have. Updating replaces its fields, pictures and assets with the file's, and keeps its place and its pronouns. Its Lorebooks stay attached, and the file's is attached beside them. This can't be undone.</string>
+    <string name="already_text_lorebook_refreshes">Import %1$s as a second Character, or update the one you have. Updating replaces its fields, pictures and assets with the file's, and keeps its place and its pronouns. Its Lorebooks stay attached, and %2$s gets the file's entries in place of its own, wherever it's attached. This can't be undone.</string>
+    <string name="already_text_lorebook_attached">Import %1$s as a second Character, or update the one you have. Updating replaces its fields, pictures and assets with the file's, and keeps its place and its pronouns. The file's Lorebook is attached. This can't be undone.</string>
     <string name="already_text_json">Import %1$s as a second Character, or update the one you have. Updating replaces its fields and every picture or file it links to with the file's, and keeps its place, its pronouns and the pictures and files stored in Gloriana. This can't be undone.</string>
+    <string name="already_text_json_lorebooks_stay">Import %1$s as a second Character, or update the one you have. Updating replaces its fields and every picture or file it links to with the file's, and keeps its place, its pronouns and the pictures and files stored in Gloriana. Its Lorebooks stay attached. This can't be undone.</string>
+    <string name="already_text_json_lorebooks_beside">Import %1$s as a second Character, or update the one you have. Updating replaces its fields and every picture or file it links to with the file's, and keeps its place, its pronouns and the pictures and files stored in Gloriana. Its Lorebooks stay attached, and the file's is attached beside them. This can't be undone.</string>
+    <string name="already_text_json_lorebook_refreshes">Import %1$s as a second Character, or update the one you have. Updating replaces its fields and every picture or file it links to with the file's, and keeps its place, its pronouns and the pictures and files stored in Gloriana. Its Lorebooks stay attached, and %2$s gets the file's entries in place of its own, wherever it's attached. This can't be undone.</string>
+    <string name="already_text_json_lorebook_attached">Import %1$s as a second Character, or update the one you have. Updating replaces its fields and every picture or file it links to with the file's, and keeps its place, its pronouns and the pictures and files stored in Gloriana. The file's Lorebook is attached. This can't be undone.</string>
     <string name="already_rest">Do the same for the rest of this import</string>
     <string name="already_copy">Import as a copy</string>
     <string name="already_update">Update %1$s</string>
@@ -210,8 +218,6 @@
         <item quantity="one">its %1$d other asset</item>
         <item quantity="other">its %1$d other assets</item>
     </plurals>
-    <string name="delete_part_lorebook">its Lorebook</string>
-    <string name="delete_part_lorebook_unknown">any Lorebook it has</string>
     <string name="list_two">%1$s and %2$s</string>
     <string name="list_more">%1$s, %2$s</string>
     <string name="delete">Delete</string>
@@ -221,7 +227,7 @@
     <string name="delete_failed_detail">Nothing was changed. Retry.</string>
     <string name="delete_this_character">Delete this Character</string>
     <string name="delete_unread_title">Delete this Character?</string>
-    <string name="delete_unread_text">It is removed from Gloriana, with its avatar, other assets and Lorebook if it has them. Files you exported are kept. This can't be undone.</string>
+    <string name="delete_unread_text">It is removed from Gloriana, with its avatar and other assets if it has them, and its Lorebooks stay in your library. Files you exported are kept. This can't be undone.</string>
     <plurals name="delete_unread_chats">
         <item quantity="one">It has %1$d chat</item>
         <item quantity="other">It has %1$d chats</item>

@@ -13,9 +13,14 @@ private const val TOMBSTONE_ATTACHMENTS =
   "$INSERT_TOMBSTONES SELECT '$LOREBOOK_ATTACHMENTS_TABLE', CAST(lorebookId || targetId AS BLOB), :now, :now " +
     "FROM $LOREBOOK_ATTACHMENTS_TABLE"
 
+internal const val CARD_OWNER_ALIAS = "cardOwner"
+
+internal const val CARD_LOREBOOK_OF_CARD_OWNER_ALIAS =
+  "SELECT card.lorebookId FROM $LOREBOOK_ATTACHMENTS_TABLE card WHERE card.targetId = $CARD_OWNER_ALIAS.id " +
+    "AND (card.pickedForCard OR card.broughtByFile) ORDER BY card.pickedForCard DESC LIMIT 1"
+
 private const val CARD_LOREBOOK =
-  "SELECT lorebookId FROM $LOREBOOK_ATTACHMENTS_TABLE WHERE targetId = :characterId " +
-    "AND (pickedForCard OR broughtByFile) ORDER BY pickedForCard DESC LIMIT 1"
+  "SELECT ($CARD_LOREBOOK_OF_CARD_OWNER_ALIAS) FROM (SELECT :characterId AS id) $CARD_OWNER_ALIAS"
 
 internal data class AttachedLorebook(val id: Uuid, val name: String)
 

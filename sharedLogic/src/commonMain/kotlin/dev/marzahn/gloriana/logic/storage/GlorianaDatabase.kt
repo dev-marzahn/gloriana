@@ -32,6 +32,7 @@ import dev.marzahn.gloriana.logic.lorebook.storage.LorebookAttachmentEntity
 import dev.marzahn.gloriana.logic.lorebook.storage.LorebookDao
 import dev.marzahn.gloriana.logic.lorebook.storage.LorebookEntity
 import dev.marzahn.gloriana.logic.lorebook.storage.LorebookEntryEntity
+import dev.marzahn.gloriana.logic.lorebook.storage.LorebookPlacesDao
 import dev.marzahn.gloriana.logic.lorebook.storage.LorebookTimedStateDao
 import dev.marzahn.gloriana.logic.lorebook.storage.LorebookTimedStateEntity
 import dev.marzahn.gloriana.logic.personas.storage.AddPersonas
@@ -109,6 +110,8 @@ abstract class GlorianaDatabase : RoomDatabase() {
   internal abstract fun lorebookAttachmentDao(): LorebookAttachmentDao
 
   internal abstract fun lorebookTimedStateDao(): LorebookTimedStateDao
+
+  internal abstract fun lorebookPlacesDao(): LorebookPlacesDao
 
   internal abstract fun variableDao(): VariableDao
 }

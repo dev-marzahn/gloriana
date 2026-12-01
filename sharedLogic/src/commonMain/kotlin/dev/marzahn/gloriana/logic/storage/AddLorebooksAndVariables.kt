@@ -10,7 +10,8 @@ private const val WITH_LOREBOOKS_AND_VARIABLES = 11
 internal object AddLorebooksAndVariables : Migration(WITH_CONTINUED_SWIPE, WITH_LOREBOOKS_AND_VARIABLES) {
   private val statements = listOf(
     "CREATE TABLE IF NOT EXISTS `lorebooks` (`id` BLOB NOT NULL, `name` TEXT NOT NULL, `global` INTEGER NOT NULL, " +
-      "`extra` TEXT NOT NULL, `updatedAt` INTEGER NOT NULL, PRIMARY KEY(`id`))",
+      "`extra` TEXT NOT NULL, `createdAt` INTEGER NOT NULL, `updatedAt` INTEGER NOT NULL, PRIMARY KEY(`id`))",
+    "CREATE INDEX IF NOT EXISTS `index_lorebooks_createdAt` ON `lorebooks` (`createdAt`)",
     "CREATE TABLE IF NOT EXISTS `lorebook_entries` (`id` BLOB NOT NULL, `lorebookId` BLOB NOT NULL, " +
       "`indexInBook` INTEGER NOT NULL, `fields` TEXT NOT NULL, `updatedAt` INTEGER NOT NULL, PRIMARY KEY(`id`), " +
       "FOREIGN KEY(`lorebookId`) REFERENCES `lorebooks`(`id`) ON UPDATE NO ACTION ON DELETE NO ACTION )",

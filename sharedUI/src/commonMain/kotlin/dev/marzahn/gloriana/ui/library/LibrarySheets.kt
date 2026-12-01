@@ -27,6 +27,7 @@ import androidx.compose.ui.unit.dp
 import dev.marzahn.gloriana.logic.characters.AlreadyInLibrary
 import dev.marzahn.gloriana.logic.characters.AlreadyInLibraryAnswer
 import dev.marzahn.gloriana.logic.characters.AlreadyInLibraryChoice
+import dev.marzahn.gloriana.logic.characters.LorebooksOnUpdate
 import dev.marzahn.gloriana.ui.characters.FocusFirstForKeyboard
 import dev.marzahn.gloriana.ui.components.tappable
 import dev.marzahn.gloriana.ui.components.ButtonKind
@@ -38,6 +39,14 @@ import dev.marzahn.gloriana.ui.resources.already_copy
 import dev.marzahn.gloriana.ui.resources.already_rest
 import dev.marzahn.gloriana.ui.resources.already_text
 import dev.marzahn.gloriana.ui.resources.already_text_json
+import dev.marzahn.gloriana.ui.resources.already_text_json_lorebook_attached
+import dev.marzahn.gloriana.ui.resources.already_text_json_lorebook_refreshes
+import dev.marzahn.gloriana.ui.resources.already_text_json_lorebooks_beside
+import dev.marzahn.gloriana.ui.resources.already_text_json_lorebooks_stay
+import dev.marzahn.gloriana.ui.resources.already_text_lorebook_attached
+import dev.marzahn.gloriana.ui.resources.already_text_lorebook_refreshes
+import dev.marzahn.gloriana.ui.resources.already_text_lorebooks_beside
+import dev.marzahn.gloriana.ui.resources.already_text_lorebooks_stay
 import dev.marzahn.gloriana.ui.resources.already_title
 import dev.marzahn.gloriana.ui.resources.already_update
 import dev.marzahn.gloriana.ui.resources.cancel
@@ -120,7 +129,7 @@ fun AlreadyInLibrarySheet(
   GlorianaSheet({ answer(AlreadyInLibraryChoice.Cancel) }, modifier) {
     SheetTitle(stringResource(Res.string.already_title, name))
     Text(
-      stringResource(question.message(), question.fileName),
+      alreadyInLibraryText(question),
       Modifier.padding(bottom = GlorianaTheme.spacing.s16),
       style = GlorianaTheme.type.material.bodyMedium,
       color = GlorianaTheme.colors.textMuted,
@@ -145,7 +154,32 @@ fun AlreadyInLibrarySheet(
   }
 }
 
-private fun AlreadyInLibrary.message() = if (fileHoldsNoFiles) Res.string.already_text_json else Res.string.already_text
+@Composable
+private fun alreadyInLibraryText(question: AlreadyInLibrary): String {
+  val file = question.fileName
+  val json = question.fileHoldsNoFiles
+  return when (val lorebooks = question.lorebooks) {
+    LorebooksOnUpdate.NoneInvolved ->
+      stringResource(if (json) Res.string.already_text_json else Res.string.already_text, file)
+    LorebooksOnUpdate.StayAttached -> stringResource(
+      if (json) Res.string.already_text_json_lorebooks_stay else Res.string.already_text_lorebooks_stay,
+      file,
+    )
+    LorebooksOnUpdate.FileAttachedBeside -> stringResource(
+      if (json) Res.string.already_text_json_lorebooks_beside else Res.string.already_text_lorebooks_beside,
+      file,
+    )
+    is LorebooksOnUpdate.FileRefreshes -> stringResource(
+      if (json) Res.string.already_text_json_lorebook_refreshes else Res.string.already_text_lorebook_refreshes,
+      file,
+      lorebooks.lorebookName,
+    )
+    LorebooksOnUpdate.FileAttached -> stringResource(
+      if (json) Res.string.already_text_json_lorebook_attached else Res.string.already_text_lorebook_attached,
+      file,
+    )
+  }
+}
 
 @Composable
 private fun RestOfImportRow(checked: Boolean, onChange: (Boolean) -> Unit) {

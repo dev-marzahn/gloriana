@@ -10,6 +10,9 @@ import dev.marzahn.gloriana.ui.connections.ConnectionRoute
 import dev.marzahn.gloriana.ui.connections.ModelSettingsRoute
 import dev.marzahn.gloriana.ui.connections.NewConnectionStart
 import dev.marzahn.gloriana.ui.connections.PassphraseRoute
+import dev.marzahn.gloriana.ui.lorebooks.LorebookEntryRoute
+import dev.marzahn.gloriana.ui.lorebooks.LorebookRoute
+import dev.marzahn.gloriana.ui.lorebooks.NewLorebookRoute
 import dev.marzahn.gloriana.ui.personas.PersonaRoute
 import dev.marzahn.gloriana.ui.presets.PresetEntryRoute
 import dev.marzahn.gloriana.ui.presets.PresetRoute
@@ -50,6 +53,10 @@ class BackStackTest {
       ShortcutButtonsRoute,
       ShortcutButtonRoute.Saved(Uuid.random()),
       ShortcutButtonRoute.New(opening),
+      LorebookRoute(Uuid.random()),
+      NewLorebookRoute(opening),
+      LorebookEntryRoute(LorebookRoute(Uuid.random()), Uuid.random()),
+      LorebookEntryRoute(NewLorebookRoute(opening), Uuid.random()),
     ).forEach(::assertSurvives)
     WrapperPrompt.entries.forEach { assertSurvives(PresetWrapperRoute(Uuid.random(), it)) }
     NewConnectionStart.choices.forEach { assertSurvives(ConnectionRoute.New(it, opening)) }

@@ -56,4 +56,4 @@ class LorebookRepository internal constructor(
     failingAs({ if (it.isStorageFull()) LorebookSaveResult.StorageFull else LorebookSaveResult.Failed }, write)
 }
 
-private fun LorebookItemRow.toItem() = LorebookItem(id, name, global, entryCount)
+internal fun LorebookItemRow.toItem() = LorebookItem(id, name, global, entryCount)

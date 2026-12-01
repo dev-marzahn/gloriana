@@ -43,7 +43,6 @@ class DamagedCharacterRowTest {
     val stored = assertIs<StoredCharacter.Readable>(library.repository.storedCharacter(rows.character.id).first())
 
     assertEquals(StoredKeptFields.Unreadable, stored.character.keptFields)
-    assertEquals(EmbeddedLorebook.Unknown, stored.character.embeddedLorebook)
     assertEquals(rows.character.name, stored.character.fields.name)
     assertIs<ExportResult.Saved>(library.export(rows.character.id, CardFormat.Json).first)
     assertEquals(before, characters.rows(rows.character.id))

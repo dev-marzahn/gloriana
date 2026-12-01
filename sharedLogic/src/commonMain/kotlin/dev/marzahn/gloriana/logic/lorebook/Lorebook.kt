@@ -1,5 +1,6 @@
 package dev.marzahn.gloriana.logic.lorebook
 
+import dev.marzahn.gloriana.logic.files.ExportProblem
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonObject
@@ -139,6 +140,16 @@ sealed interface LorebookSaveResult {
 }
 
 enum class LorebookDeleteResult { Deleted, Gone, Failed }
+
+sealed interface LorebookExportResult {
+  data object Exported : LorebookExportResult
+
+  data object Gone : LorebookExportResult
+
+  data object Unreadable : LorebookExportResult
+
+  data class Failed(val problem: ExportProblem) : LorebookExportResult
+}
 
 enum class AttachResult { Attached, Gone, Failed }
 

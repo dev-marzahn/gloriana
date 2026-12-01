@@ -36,6 +36,7 @@ class LorebookLibrary(val chats: ChatLibrary) : AutoCloseable {
     AttachmentWrites(database, dao, attachments, targets, updatedAt, Tombstones(database, updatedAt))
   val repository = LorebookRepository(database, dao, attachments, writes, attachmentWrites, targets)
   val cards = CardLorebooks(attachments, attachmentWrites)
+  val places = LorebookPlacesReads(database.lorebookPlacesDao())
   val timedStates = LorebookTimedStates(
     timedStateDao,
     TimedStateWrites(database, timedStateDao, chatLookup, UuidV7IdFactory, updatedAt),

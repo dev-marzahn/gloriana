@@ -11,7 +11,7 @@ import androidx.compose.ui.focus.focusRequester
 import kotlin.uuid.Uuid
 
 @Composable
-fun rememberRowFocus(list: ReorderableList, target: String?, onFocus: () -> Unit): (String) -> Modifier {
+fun rememberRowFocus(list: KeyedList, target: String?, onFocus: () -> Unit): (String) -> Modifier {
   val requester = remember { FocusRequester() }
   val currentOnFocus by rememberUpdatedState(onFocus)
   LaunchedEffect(target) {
@@ -32,7 +32,7 @@ fun <T> rememberFocusAfterDelete(
   listing: Listing<T>,
   identity: RowIdentity<T>,
   focus: DeleteFocus,
-  list: ReorderableList,
+  list: KeyedList,
 ): (String) -> Modifier {
   val ids = listing.loaded?.map(identity.id)
   val deleted = focus.deleted?.takeIf { gone -> ids != null && gone.isGoneFrom(ids) }
