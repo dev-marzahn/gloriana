@@ -9,6 +9,11 @@ enum class ChatWritePoint : FaultPoint {
   DeleteMessagesRemoved,
   SettingWritten,
   TitleWritten,
+  MessageEdited,
+  SwipeShown,
+  HiddenWritten,
+  MessageSwipesRemoved,
+  RecalledMessagesWritten,
   ;
 
   override val key: String

@@ -8,6 +8,7 @@ import dev.marzahn.gloriana.logic.chat.storage.ChatRemovals
 import dev.marzahn.gloriana.logic.chat.storage.ChatWrites
 import dev.marzahn.gloriana.logic.chat.storage.DraftSettling
 import dev.marzahn.gloriana.logic.chat.storage.LeftoverDrafts
+import dev.marzahn.gloriana.logic.chat.storage.MessageWrites
 import dev.marzahn.gloriana.logic.chat.storage.ReplyRows
 import dev.marzahn.gloriana.logic.storage.ChatsUsing
 import dev.marzahn.gloriana.logic.storage.ChatsWithCharacter
@@ -26,6 +27,8 @@ val chatsModule = module {
   single { ChatWrites(get(), get(), get(), get(), get()) }
   single { ChatOpenings(get(), get(), get(), get(), get()) }
   single { ChatSettingTargets(get(), get(), get()) }
+  single { MessageWrites(get(), get(), get(), get()) }
+  single { MessageActions(get()) }
   single { ChatRepository(get(), get(), get(), get(), get(), get()) }
   single { ChatFileReads(get(), get(), get(), get(), get()) }
   single { ChatExport(get()) }

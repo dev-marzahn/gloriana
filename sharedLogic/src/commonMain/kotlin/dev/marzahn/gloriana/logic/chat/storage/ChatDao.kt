@@ -104,6 +104,65 @@ internal interface ChatDao {
 
   @Insert
   suspend fun insert(swipe: SwipeEntity)
+
+  @Query("SELECT COUNT(*) FROM $MESSAGES_TABLE WHERE chatId = :chatId AND id IN (:ids)")
+  suspend fun countOfChat(chatId: Uuid, ids: List<Uuid>): Int
+
+  @Query(
+    "UPDATE $SWIPES_TABLE SET text = :text, $UPDATED_AT_BUMPED_TO_NOW WHERE messageId = :messageId " +
+      "AND swipeIndex = (SELECT shownSwipe FROM $MESSAGES_TABLE WHERE id = :messageId)",
+  )
+  suspend fun setShownText(messageId: Uuid, text: String, now: Long): Int
+
+  @Query(
+    "UPDATE $MESSAGES_TABLE SET shownSwipe = :swipeIndex, $UPDATED_AT_BUMPED_TO_NOW WHERE id = :messageId " +
+      "AND EXISTS(SELECT 1 FROM $SWIPES_TABLE WHERE messageId = :messageId AND swipeIndex = :swipeIndex)",
+  )
+  suspend fun showSwipe(messageId: Uuid, swipeIndex: Int, now: Long): Int
+
+  @Query("UPDATE $MESSAGES_TABLE SET hidden = :hidden, $UPDATED_AT_BUMPED_TO_NOW WHERE id IN (:ids)")
+  suspend fun setHidden(ids: List<Uuid>, hidden: Boolean, now: Long)
+
+  @Transaction
+  @Query(
+    "SELECT later.* FROM $MESSAGES_TABLE recalled JOIN $MESSAGES_TABLE later " +
+      "ON later.chatId = recalled.chatId AND later.position >= recalled.position " +
+      "WHERE recalled.id = :messageId ORDER BY later.position",
+  )
+  suspend fun messageAndLater(messageId: Uuid): List<MessageWithSwipes>
+
+  @Query("SELECT EXISTS(SELECT 1 FROM $SWIPE_DRAFTS_TABLE WHERE messageId IN (:ids))")
+  suspend fun anyBeingWritten(ids: List<Uuid>): Boolean
+
+  @Query("SELECT characterId FROM $CHAT_CHARACTERS_TABLE WHERE chatId = :chatId")
+  suspend fun charactersOf(chatId: Uuid): List<Uuid>
+
+  @Query(
+    "$INSERT_TOMBSTONES SELECT '$SWIPES_TABLE', id, :now, :now FROM $SWIPES_TABLE " +
+      "WHERE messageId IN (:ids) $OR_RENEW_TOMBSTONES",
+  )
+  suspend fun tombstoneSwipesOf(ids: List<Uuid>, now: Long)
+
+  @Query(
+    "$INSERT_TOMBSTONES SELECT '$MESSAGES_TABLE', id, :now, :now FROM $MESSAGES_TABLE " +
+      "WHERE id IN (:ids) $OR_RENEW_TOMBSTONES",
+  )
+  suspend fun tombstone(ids: List<Uuid>, now: Long)
+
+  @Query("DELETE FROM $SWIPE_DRAFTS_TABLE WHERE messageId IN (:ids)")
+  suspend fun deleteDraftsOf(ids: List<Uuid>)
+
+  @Query("DELETE FROM $SWIPES_TABLE WHERE messageId IN (:ids)")
+  suspend fun deleteSwipesOf(ids: List<Uuid>)
+
+  @Query("DELETE FROM $MESSAGES_TABLE WHERE id IN (:ids)")
+  suspend fun delete(ids: List<Uuid>)
+
+  @Insert
+  suspend fun insertMessages(messages: List<MessageEntity>)
+
+  @Insert
+  suspend fun insertSwipes(swipes: List<SwipeEntity>)
 }
 
 @Dao

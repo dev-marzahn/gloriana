@@ -12,6 +12,7 @@ import dev.marzahn.gloriana.logic.chat.storage.ChatRemovals
 import dev.marzahn.gloriana.logic.chat.storage.ChatWrites
 import dev.marzahn.gloriana.logic.chat.storage.DraftSettling
 import dev.marzahn.gloriana.logic.chat.storage.LeftoverDrafts
+import dev.marzahn.gloriana.logic.chat.storage.MessageWrites
 import dev.marzahn.gloriana.logic.chat.storage.ReplyRows
 import dev.marzahn.gloriana.logic.debug.FaultSwitch
 import dev.marzahn.gloriana.logic.files.CorpusFile
@@ -70,6 +71,7 @@ class ChatLibrary(
     UuidV7IdFactory,
     updatedAt,
   )
+  val messageActions = MessageActions(MessageWrites(database, database.chatDao(), updatedAt, faults))
   val repository = ChatRepository(
     database.chatDao(),
     ChatWrites(database, database.chatDao(), UuidV7IdFactory, updatedAt, faults),
