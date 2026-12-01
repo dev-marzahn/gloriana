@@ -1,6 +1,7 @@
 package dev.marzahn.gloriana.logic.connection
 
 import dev.marzahn.gloriana.logic.keys.KeysBlocked
+import dev.marzahn.gloriana.logic.tokens.TokenFactor
 
 sealed interface ConnectionSaveResult {
   class Saved(val connection: Connection) : ConnectionSaveResult
@@ -33,6 +34,14 @@ sealed interface ConnectionRead {
   data object Unreadable : ConnectionRead
 
   data object Gone : ConnectionRead
+}
+
+sealed interface TokenFactorUpdate {
+  data class Calibrated(val factor: TokenFactor) : TokenFactorUpdate
+
+  data object Gone : TokenFactorUpdate
+
+  data object Failed : TokenFactorUpdate
 }
 
 sealed interface SamplersUpdateResult {

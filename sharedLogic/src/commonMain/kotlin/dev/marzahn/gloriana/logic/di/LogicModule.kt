@@ -16,6 +16,7 @@ import dev.marzahn.gloriana.logic.prompt.macros.macrosModule
 import dev.marzahn.gloriana.logic.settings.settingsModule
 import dev.marzahn.gloriana.logic.storage.storageModule
 import dev.marzahn.gloriana.logic.tasks.tasksModule
+import dev.marzahn.gloriana.logic.tokens.tokensModule
 import org.koin.dsl.module
 
 val logicModule = module {
@@ -36,5 +37,6 @@ val logicModule = module {
     chatsModule,
     generationModule,
     macrosModule,
+    tokensModule,
   )
 }

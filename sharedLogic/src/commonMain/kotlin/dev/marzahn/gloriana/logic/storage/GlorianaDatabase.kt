@@ -22,6 +22,7 @@ import dev.marzahn.gloriana.logic.chat.storage.SwipeDraftDao
 import dev.marzahn.gloriana.logic.chat.storage.SwipeDraftEntity
 import dev.marzahn.gloriana.logic.chat.storage.SwipeEntity
 import dev.marzahn.gloriana.logic.connection.storage.AddConnectionsAndLibrarySettings
+import dev.marzahn.gloriana.logic.connection.storage.AddTokenFactor
 import dev.marzahn.gloriana.logic.connection.storage.ConnectionDao
 import dev.marzahn.gloriana.logic.connection.storage.ConnectionEntity
 import dev.marzahn.gloriana.logic.connection.storage.ContextSizeFromHost
@@ -40,7 +41,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 
 internal const val DATABASE_FILE_NAME = "library.db"
-internal const val DATABASE_VERSION = 8
+internal const val DATABASE_VERSION = 9
 
 @Database(
   entities = [
@@ -96,6 +97,7 @@ internal val migrations: List<Migration> =
     AddChats,
     AddUserOrder,
     ContextSizeFromHost,
+    AddTokenFactor,
   )
 
 internal fun RoomDatabase.Builder<GlorianaDatabase>.buildGlorianaDatabase(

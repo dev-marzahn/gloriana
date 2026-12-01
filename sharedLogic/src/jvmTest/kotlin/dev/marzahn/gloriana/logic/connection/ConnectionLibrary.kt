@@ -38,17 +38,19 @@ class ConnectionLibrary(
   private val chats = ChatReferences(database.chatReferenceDao(), updatedAt)
   internal val default = DefaultConnection(database, settings, database.connectionDao())
   val lookup = ConnectionLookup(database.connectionDao(), default)
+  private val writes = ConnectionWrites(
+    database,
+    database.connectionDao(),
+    default,
+    Tombstones(database, updatedAt),
+    chats,
+    updatedAt,
+    faults,
+  )
+  val tokenFactors = ConnectionTokenFactors(database.connectionDao(), writes)
   val repository = ConnectionRepository(
     dao = database.connectionDao(),
-    writes = ConnectionWrites(
-      database,
-      database.connectionDao(),
-      default,
-      Tombstones(database, updatedAt),
-      chats,
-      updatedAt,
-      faults,
-    ),
+    writes = writes,
     default = default,
     vault = vaultAround(vault),
     ids = ids,
