@@ -5,7 +5,9 @@ import dev.marzahn.gloriana.logic.characters.AlreadyInLibraryAnswer
 import dev.marzahn.gloriana.logic.characters.AlreadyInLibraryChoice
 import dev.marzahn.gloriana.logic.characters.CardFormat
 import dev.marzahn.gloriana.logic.characters.CharacterLibrary
+import dev.marzahn.gloriana.logic.characters.CharacterWritePoint
 import dev.marzahn.gloriana.logic.characters.FileImportResult
+import dev.marzahn.gloriana.logic.characters.ImportFailure
 import dev.marzahn.gloriana.logic.characters.KeptLorebooks
 import dev.marzahn.gloriana.logic.characters.LorebooksOnUpdate
 import dev.marzahn.gloriana.logic.characters.card.CardJsonReader
@@ -109,6 +111,23 @@ class EmbeddedLorebookTest {
 
     assertEquals(listOf<FileImportResult>(FileImportResult.LeftOut), results)
     assertEquals(LorebooksOnUpdate.FileRefreshes("Harbor"), asked)
+    assertEquals(cardBefore, storedCardJson(wren))
+    assertEquals(emptyList(), characters.attachedLorebooks(wren))
+  }
+
+  @Test
+  fun anUpdateThatCannotSaveFailsOnlyItsFileAndKeepsTheKeptLorebookInTheCard() = runTest {
+    val wren = keptFromBeforeLorebooks(book("Harbor", "fog"))
+    val cardBefore = storedCardJson(wren)
+    lorebooks.chats.faults.failing = CharacterWritePoint.UpdateRowWritten
+
+    val results = characters.repository.import(
+      listOf(cardWith(book("Harbor", "tide")), cardWith(book = null, name = "Ash")),
+      alreadyInLibrary = { AlreadyInLibraryAnswer(AlreadyInLibraryChoice.Update) },
+    )
+
+    assertEquals(FileImportResult.Failed(ImportFailure.CouldNotSave), results.first())
+    assertIs<FileImportResult.Imported>(results.last())
     assertEquals(cardBefore, storedCardJson(wren))
     assertEquals(emptyList(), characters.attachedLorebooks(wren))
   }
