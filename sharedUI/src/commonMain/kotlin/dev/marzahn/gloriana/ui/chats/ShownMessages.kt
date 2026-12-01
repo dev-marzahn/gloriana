@@ -28,7 +28,7 @@ private fun ChatMessage.shownWith(reply: LiveReply?, latest: Boolean, swipeShown
     look = shown.state.look(),
     hidden = hidden,
     swipes = swipePlace(latest),
-    sideFailure = SideFailure.NewSwipe(null).takeIf { latest && newSwipeFailed },
+    sideFailure = SideFailure.NewSwipe(null).takeIf { latest && newSwipeFailed && showsNewSwipeFailureBeside() },
   )
   return when {
     reply == null -> asStored
@@ -52,11 +52,14 @@ private fun ChatMessage.failedShown(
   swipeShownWhenFailed: Int?,
 ): ShownMessage = when {
   reply.kind == ReplyKind.Swipe && showsTheSwipeThatFailed(swipeShownWhenFailed) ->
-    asStored.copy(look = MessageLook.Failed(reply.failure), sideFailure = null)
-  reply.kind == ReplyKind.Swipe -> asStored.copy(sideFailure = SideFailure.NewSwipe(reply.failure))
+    asStored.copy(look = MessageLook.Failed(reply.failure))
+  reply.kind == ReplyKind.Swipe ->
+    asStored.copy(sideFailure = SideFailure.NewSwipe(reply.failure).takeIf { showsNewSwipeFailureBeside() })
   reply.kind == ReplyKind.Continue -> asStored.copy(sideFailure = SideFailure.Continue(reply.failure))
   else -> asStored.copy(look = reply.look())
 }
+
+private fun ChatMessage.showsNewSwipeFailureBeside(): Boolean = shown.state != SwipeState.Failed
 
 private fun ChatMessage.showsTheSwipeThatFailed(swipeShownWhenFailed: Int?): Boolean =
   shown.state == SwipeState.Failed && (shown.index == swipeCount - 1 || shown.index == swipeShownWhenFailed)

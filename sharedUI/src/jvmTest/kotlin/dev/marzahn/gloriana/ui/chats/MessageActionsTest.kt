@@ -75,6 +75,7 @@ import dev.marzahn.gloriana.ui.resources.message_select
 import dev.marzahn.gloriana.ui.resources.message_unhide
 import dev.marzahn.gloriana.ui.resources.new_swipe_failed
 import dev.marzahn.gloriana.ui.resources.reason_unreachable
+import dev.marzahn.gloriana.ui.resources.reply_failed
 import dev.marzahn.gloriana.ui.resources.reply_failed_because
 import dev.marzahn.gloriana.ui.resources.retry
 import dev.marzahn.gloriana.ui.resources.save
@@ -272,6 +273,29 @@ class MessageActionsTest {
   fun `a Swipe failing on a reply that had already failed shows one error with its reason and one Retry`() =
     runComposeUiTest {
       showsOneErrorWithItsReasonAndOneRetry(shownSwipe = 0)
+    }
+
+  @Test
+  fun `an older failed Swipe shown beside a new Swipe's failure shows its own error and one Retry`() =
+    runComposeUiTest {
+      val olderFailed = ChatMessage(
+        reply.id,
+        position = 2,
+        MessageRole.Character,
+        null,
+        hidden = false,
+        Swipe(2, "", "", SwipeState.Failed),
+        swipeCount = 4,
+        newSwipeFailed = false,
+      )
+      val live = LiveReply.Failed(reply.id, ReplyKind.Swipe, ReplyFailure.Host(ModelApiError.Unreachable))
+      show(listOf(greeting, sent) + shownMessages(listOf(olderFailed), live, swipeShownWhenFailed = 1))
+
+      onAllNodes(hasText(text(Res.string.retry)) and hasClickAction()).assertCountEquals(1)
+      onAllNodesWithText(text(Res.string.reply_failed), substring = true).assertCountEquals(1)
+      onAllNodesWithText(text(Res.string.reason_unreachable), substring = true).assertCountEquals(0)
+      val newSwipeFailedWithOrWithoutReason = text(Res.string.new_swipe_failed).removeSuffix(".")
+      onAllNodesWithText(newSwipeFailedWithOrWithoutReason, substring = true).assertCountEquals(0)
     }
 
   @Test
