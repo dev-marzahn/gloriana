@@ -39,7 +39,6 @@ import dev.marzahn.gloriana.ui.resources.key_unreadable
 import dev.marzahn.gloriana.ui.resources.key_unreadable_hint
 import dev.marzahn.gloriana.ui.resources.keychain_unavailable
 import dev.marzahn.gloriana.ui.resources.keychain_unavailable_hint
-import dev.marzahn.gloriana.ui.resources.optional
 import dev.marzahn.gloriana.ui.resources.remove
 import dev.marzahn.gloriana.ui.resources.replace
 import dev.marzahn.gloriana.ui.resources.saved_secret
@@ -115,7 +114,7 @@ fun KeyRow(page: ConnectionPageState.Shown, editing: FormEditing, modifier: Modi
     modifier,
     hint = shown.hint(editing.form)?.let(::AnnotatedString),
     error = error,
-    labelEnd = stringResource(Res.string.optional),
+    optional = true,
   ) {
     AnimatedContent(
       targetState = shown,

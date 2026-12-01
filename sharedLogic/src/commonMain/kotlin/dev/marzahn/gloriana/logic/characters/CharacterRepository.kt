@@ -6,9 +6,9 @@ import dev.marzahn.gloriana.logic.assets.isStorageFull
 import dev.marzahn.gloriana.logic.characters.storage.CharacterDao
 import dev.marzahn.gloriana.logic.characters.storage.CharacterWrite
 import dev.marzahn.gloriana.logic.characters.storage.CharacterWrites
-import dev.marzahn.gloriana.logic.characters.storage.cardForExport
 import dev.marzahn.gloriana.logic.characters.storage.matchKey
 import dev.marzahn.gloriana.logic.characters.storage.stored
+import dev.marzahn.gloriana.logic.characters.storage.storedCard
 import dev.marzahn.gloriana.logic.characters.storage.toSummary
 import dev.marzahn.gloriana.logic.files.ExportDestination
 import dev.marzahn.gloriana.logic.files.ExportProblem
@@ -50,15 +50,10 @@ class CharacterRepository internal constructor(
 
   suspend fun export(id: Uuid, format: CardFormat, destination: ExportDestination): ExportResult {
     val rows = dao.rows(id) ?: return ExportResult.CharacterGone
-    return rows.cardForExport()
+    return rows.storedCard()
       ?.let { card -> withContext(Dispatchers.IO) { writer.write(card, format, destination) } }
       ?: ExportResult.NotSaved(ExportProblem.StoredCardUnreadable)
   }
-
-  suspend fun savePronouns(id: Uuid, pronouns: Pronouns): PronounSaveResult =
-    failingAs({ if (it.isStorageFull()) PronounSaveResult.StorageFull else PronounSaveResult.Failed }) {
-      if (writes.replacePronouns(id, pronouns)) PronounSaveResult.Saved else PronounSaveResult.Gone
-    }
 
   internal suspend fun delete(id: Uuid, chatsToDelete: Set<Uuid>): DeleteResult = failingAs(DeleteResult.Failed) {
     if (writes.delete(id, chatsToDelete)) DeleteResult.Deleted else DeleteResult.Gone

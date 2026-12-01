@@ -2,11 +2,13 @@ package dev.marzahn.gloriana.ui.di
 
 import dev.marzahn.gloriana.ui.characters.CardImporter
 import dev.marzahn.gloriana.ui.characters.CharacterExports
-import dev.marzahn.gloriana.ui.characters.CharacterPronouns
+import dev.marzahn.gloriana.ui.characters.CharacterEditing
 import dev.marzahn.gloriana.ui.characters.CharacterImports
 import dev.marzahn.gloriana.ui.characters.CharacterRoute
 import dev.marzahn.gloriana.ui.characters.CharacterScreen
+import dev.marzahn.gloriana.ui.characters.CharacterSessions
 import dev.marzahn.gloriana.ui.characters.CharacterViewModel
+import dev.marzahn.gloriana.ui.characters.NewCharacterRoute
 import dev.marzahn.gloriana.ui.characters.RepositoryCardImporter
 import dev.marzahn.gloriana.ui.chats.ChatChoices
 import dev.marzahn.gloriana.ui.chats.ChatDrafts
@@ -68,7 +70,8 @@ val uiModule = module {
   single<RepositoryCardImporter>() bind CardImporter::class
   single<CharacterImports>()
   single<CharacterExports>()
-  single<CharacterPronouns>()
+  single<CharacterSessions>()
+  single<CharacterEditing>()
   single<NoticeTaps>()
   single<PersonaChoices>() bind PersonaPickerItems::class
   single<ChatChoices>()
@@ -91,6 +94,7 @@ val uiModule = module {
   navigation<ChatRoute> { route -> ChatScreen(route.chatId) }
   navigation<LibraryRoute> { LibraryScreen() }
   navigation<CharacterRoute> { route -> CharacterScreen(route) }
+  navigation<NewCharacterRoute> { route -> CharacterScreen(route) }
   navigation<SettingsRoute> { SettingsScreen() }
   navigation<ConnectionRoute.Saved> { route -> ConnectionScreen(route) }
   navigation<ConnectionRoute.New> { route -> ConnectionScreen(route) }

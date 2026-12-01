@@ -11,12 +11,19 @@ private const val DATA_KEY = "data"
 internal sealed interface CardShape {
   val root: JsonObject
   val fields: JsonObject
+  val dataToKeep: JsonObject
+  val rootToKeep: JsonObject
 
   class Ccv1(override val root: JsonObject) : CardShape {
     override val fields: JsonObject = root
+    override val dataToKeep = JsonObject(root.filterKeys { it in KEPT_CARD_KEYS })
+    override val rootToKeep = JsonObject(root.filterKeys { it !in KEPT_CARD_KEYS })
   }
 
-  class WithData(override val root: JsonObject, override val fields: JsonObject) : CardShape
+  class WithData(override val root: JsonObject, override val fields: JsonObject) : CardShape {
+    override val dataToKeep = fields
+    override val rootToKeep = root
+  }
 
   companion object {
     fun of(root: JsonObject): CardShape {

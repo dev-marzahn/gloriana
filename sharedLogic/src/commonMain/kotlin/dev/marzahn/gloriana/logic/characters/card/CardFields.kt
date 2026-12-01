@@ -12,6 +12,19 @@ internal const val DEPTH_PROMPT_KEY = "depth_prompt"
 internal const val GLORIANA_KEY = "gloriana"
 internal const val PRONOUNS_KEY = "pronouns"
 internal const val EMBEDDED_LOREBOOK_KEY = "character_book"
+internal const val SOURCE_KEY = "source"
+internal const val CREATION_DATE_KEY = "creation_date"
+internal const val MODIFICATION_DATE_KEY = "modification_date"
+internal const val CREATOR_NOTES_IN_OTHER_LANGUAGES_KEY = "creator_notes_multilingual"
+
+internal val KEPT_CARD_KEYS = setOf(
+  TAGS_KEY,
+  SOURCE_KEY,
+  CREATION_DATE_KEY,
+  MODIFICATION_DATE_KEY,
+  CREATOR_NOTES_IN_OTHER_LANGUAGES_KEY,
+  EMBEDDED_LOREBOOK_KEY,
+)
 
 internal enum class CardTextField(val key: String, val inCcv1: Boolean, val of: (CharacterFields) -> String) {
   Name("name", inCcv1 = true, { it.name }),

@@ -14,21 +14,12 @@ internal fun embeddedPath(hash: AssetHash) = hash.hex.take(EMBEDDED_PATH_LENGTH)
 
 internal class PngCardWriter(private val store: AssetStore) {
   fun write(avatar: InputStream, cards: Pair<String, String>, embedded: Set<AssetHash>, out: OutputStream) {
-    val chunks = PngChunkReader(avatar)
-    out.write(PNG_SIGNATURE)
-    var chunk = chunks.next()
-    while (chunk.type != END_CHUNK) {
-      if (chunk.keyword.isCardKeyword()) chunk.finish() else chunk.copyTo(out)
-      chunk = chunks.next()
-    }
+    val end = PngChunkReader(avatar).copyWithoutCards(out)
     out.writeTextChunk(CHARA_KEYWORD, cards.first)
     out.writeTextChunk(CCV3_KEYWORD, cards.second)
     embedded.forEach { out.writeAssetChunk(it) }
-    chunk.copyTo(out)
+    end.copyTo(out)
   }
-
-  private fun String?.isCardKeyword() =
-    this == CCV3_KEYWORD || this == CHARA_KEYWORD || this?.startsWith(ASSET_KEYWORD_PREFIX) == true
 
   private fun OutputStream.writeTextChunk(keyword: String, json: String) {
     val text = Base64.getEncoder().encode(json.toByteArray(Charsets.UTF_8))

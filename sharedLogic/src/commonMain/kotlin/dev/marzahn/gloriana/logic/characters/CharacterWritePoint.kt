@@ -6,7 +6,8 @@ enum class CharacterWritePoint : FaultPoint {
   InsertRowWritten,
   UpdateChildrenRemoved,
   UpdateRowWritten,
-  PronounsRowWritten,
+  EditRowWritten,
+  EditGreetingsRemoved,
   DeleteChildrenRemoved,
   DeleteRowRemoved,
   ;

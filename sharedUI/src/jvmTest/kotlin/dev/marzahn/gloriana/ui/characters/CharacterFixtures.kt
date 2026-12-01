@@ -5,6 +5,8 @@ import dev.marzahn.gloriana.logic.characters.CharacterFields
 import dev.marzahn.gloriana.logic.characters.KeptCardFields
 import dev.marzahn.gloriana.logic.characters.Pronouns
 import dev.marzahn.gloriana.logic.characters.StoredKeptFields
+import dev.marzahn.gloriana.ui.files.ExportState
+import dev.marzahn.gloriana.ui.navigation.Opening
 import kotlin.uuid.Uuid
 
 val CharacterIds = List(10) { Uuid.random() }
@@ -22,4 +24,25 @@ fun character(
   assets = emptyList(),
   pronouns = pronouns,
   keptFields = StoredKeptFields.Readable(kept),
+)
+
+fun shownPage(
+  character: Character,
+  export: ExportState? = null,
+  delete: DeleteState = DeleteState(),
+  avatarPath: String? = null,
+) = CharacterPageState.Shown(
+  edited = EditedCharacter.Stored(character.id),
+  stored = StoredPage(character, export, delete),
+  session = CharacterSession(),
+  copy = copyOf(character),
+  avatarPath = avatarPath,
+)
+
+fun newPage(copy: CharacterCopy = CharacterCopy.New) = CharacterPageState.Shown(
+  edited = EditedCharacter.New(Opening(CharacterIds[9])),
+  stored = null,
+  session = CharacterSession(unsaved = unsavedCopyOf(copy)),
+  copy = copy,
+  avatarPath = null,
 )

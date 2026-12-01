@@ -104,16 +104,6 @@ data class Pronouns(
 
 private fun String?.setForm(): String? = this?.trim()?.takeIf(String::isNotEmpty)
 
-sealed interface PronounSaveResult {
-  data object Saved : PronounSaveResult
-
-  data object Gone : PronounSaveResult
-
-  data object StorageFull : PronounSaveResult
-
-  data object Failed : PronounSaveResult
-}
-
 data class CharacterAsset(
   val type: String,
   val name: String,

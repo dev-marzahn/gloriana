@@ -10,6 +10,7 @@ import java.nio.file.Path
 import dev.marzahn.gloriana.logic.storage.createDirectoriesDurably
 import dev.marzahn.gloriana.logic.storage.moveDurably
 import java.nio.file.StandardOpenOption
+import java.nio.file.attribute.FileTime
 import java.security.DigestOutputStream
 import java.security.MessageDigest
 import kotlin.io.path.getLastModifiedTime
@@ -58,6 +59,7 @@ internal class AssetStore(libraryDirectory: LibraryDirectory) : AssetFiles {
       staged.file.moveDurably(target)
     } catch (_: FileAlreadyExistsException) {
       Files.deleteIfExists(staged.file)
+      Files.setLastModifiedTime(target, FileTime.fromMillis(System.currentTimeMillis()))
     }
   }
 

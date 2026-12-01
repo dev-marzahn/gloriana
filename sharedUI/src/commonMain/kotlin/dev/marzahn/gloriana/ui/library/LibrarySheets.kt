@@ -53,7 +53,6 @@ import dev.marzahn.gloriana.ui.resources.ic_edit
 import dev.marzahn.gloriana.ui.resources.ic_file_open
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import dev.marzahn.gloriana.ui.theme.SheetStyle
-import dev.marzahn.gloriana.ui.theme.disabledUnless
 import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.painterResource
@@ -62,12 +61,12 @@ import org.jetbrains.compose.resources.stringResource
 private val RowTileSize = 40.dp
 
 @Composable
-fun CreateSheet(onImport: () -> Unit, onDismiss: () -> Unit, modifier: Modifier = Modifier) {
+fun CreateSheet(onImport: () -> Unit, onWrite: () -> Unit, onDismiss: () -> Unit, modifier: Modifier = Modifier) {
   GlorianaSheet(onDismiss, modifier) {
     SheetTitle(stringResource(Res.string.create_title))
     Column(verticalArrangement = Arrangement.spacedBy(GlorianaTheme.spacing.s8)) {
-      CreateRow(Res.drawable.ic_file_open, Res.string.create_import, Res.string.create_import_text, true, onImport)
-      CreateRow(Res.drawable.ic_edit, Res.string.create_write, Res.string.create_write_text, false) {}
+      CreateRow(Res.drawable.ic_file_open, Res.string.create_import, Res.string.create_import_text, onImport)
+      CreateRow(Res.drawable.ic_edit, Res.string.create_write, Res.string.create_write_text, onWrite)
     }
   }
 }
@@ -87,7 +86,6 @@ private fun CreateRow(
   icon: DrawableResource,
   title: StringResource,
   line: StringResource,
-  enabled: Boolean,
   onClick: () -> Unit,
 ) {
   val colors = GlorianaTheme.colors
@@ -95,18 +93,18 @@ private fun CreateRow(
   Row(
     Modifier
       .fillMaxWidth()
-      .tappable(shape, enabled = enabled, onClick = onClick)
+      .tappable(shape, onClick = onClick)
       .padding(GlorianaTheme.spacing.s8),
     verticalAlignment = Alignment.CenterVertically,
     horizontalArrangement = Arrangement.spacedBy(GlorianaTheme.spacing.s12),
   ) {
     Box(Modifier.size(RowTileSize).background(colors.surface2, shape), contentAlignment = Alignment.Center) {
-      Icon(painterResource(icon), null, tint = colors.textMuted.disabledUnless(enabled))
+      Icon(painterResource(icon), null, tint = colors.textMuted)
     }
     Column(Modifier.weight(1f)) {
       val type = GlorianaTheme.type.material
-      Text(stringResource(title), style = type.titleMedium, color = colors.text.disabledUnless(enabled))
-      Text(stringResource(line), style = type.bodyMedium, color = colors.textMuted.disabledUnless(enabled))
+      Text(stringResource(title), style = type.titleMedium, color = colors.text)
+      Text(stringResource(line), style = type.bodyMedium, color = colors.textMuted)
     }
   }
 }

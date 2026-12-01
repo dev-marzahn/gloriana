@@ -5,7 +5,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
-import androidx.compose.ui.test.hasAnySibling
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -44,7 +45,7 @@ import kotlin.uuid.Uuid
 
 private const val WAIT_MILLIS = 10_000L
 private const val PAGE_ERROR = "This Character couldn't be loaded."
-private const val TAGS_UNREADABLE = "The tags couldn't be read."
+private const val TAGS_UNREADABLE = "The tags couldn't be read, so this Character can't be saved yet."
 private const val UNREADABLE_AVATAR = "avatarHash = 'not a hash'"
 private const val UNREADABLE_KEPT_FIELDS = "keptFields = '{\"tags\": 5}'"
 private const val DELETE_THIS_CHARACTER = "Delete this Character"
@@ -174,7 +175,7 @@ class DamagedCharacterTest {
       showApp(library, 1400.dp)
       waitUntilAtLeastOneExists(hasText("Ada"), WAIT_MILLIS)
       onNodeWithText("Ada").performClick()
-      waitUntilAtLeastOneExists(hasText(TAGS_UNREADABLE), WAIT_MILLIS)
+      waitUntilAtLeastOneExists(hasText(TAGS_UNREADABLE, substring = true), WAIT_MILLIS)
 
       onNodeWithContentDescription("More").performClick()
       onNodeWithText("Delete").performClick()
@@ -183,7 +184,9 @@ class DamagedCharacterTest {
       waitUntilAtLeastOneExists(hasText(ADA_NOT_DELETED, substring = true), WAIT_MILLIS)
       library.makeReadableAgain("chat_characters")
 
-      onNode(hasText("Retry") and hasAnySibling(hasText(TAGS_UNREADABLE, substring = true)))
+      val noteAboveThePanelsThenTagsNote = onAllNodes(hasText("Retry"))
+      noteAboveThePanelsThenTagsNote.assertCountEquals(2)
+      noteAboveThePanelsThenTagsNote.onLast()
         .performScrollTo()
         .performClick()
       waitForIdle()
@@ -240,10 +243,10 @@ class DamagedCharacterTest {
 
       waitUntilAtLeastOneExists(hasText("Ada"), WAIT_MILLIS)
       onNodeWithText("Ada").performClick()
-      waitUntilAtLeastOneExists(hasText(TAGS_UNREADABLE), WAIT_MILLIS)
+      waitUntilAtLeastOneExists(hasText(TAGS_UNREADABLE, substring = true), WAIT_MILLIS)
       onNodeWithText("Retry").performClick()
 
-      waitUntilAtLeastOneExists(hasText(TAGS_UNREADABLE), WAIT_MILLIS)
+      waitUntilAtLeastOneExists(hasText(TAGS_UNREADABLE, substring = true), WAIT_MILLIS)
       onNodeWithText("Sent to the model").assertExists()
     }
   }

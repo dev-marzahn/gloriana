@@ -87,7 +87,6 @@
     <string name="base_url_hint_no_format">Pick an API format to see where requests go.</string>
     <string name="plain_http_note">Plain http reaches only your own network.</string>
     <string name="field_key">Key</string>
-    <string name="optional">· optional</string>
     <string name="key_hint_empty">Leave it empty for a host that needs none.</string>
     <string name="key_hint_typed">Stored encrypted on this device. Once saved, it's never shown again.</string>
     <string name="key_hint_saved">Saved and encrypted. It's never shown again.</string>

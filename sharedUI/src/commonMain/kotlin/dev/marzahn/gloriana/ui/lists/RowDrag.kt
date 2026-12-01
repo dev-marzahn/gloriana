@@ -2,8 +2,6 @@ package dev.marzahn.gloriana.ui.lists
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.AnimationSpec
-import androidx.compose.foundation.lazy.LazyListItemInfo
-import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -11,15 +9,14 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
-import kotlin.uuid.Uuid
 
 @Stable
-internal class FingerPlace(private val listState: LazyListState, private val keyOf: (Uuid) -> Any) {
+internal class FingerPlace<K>(private val places: RowPlaces<K>) {
   private var anchor by mutableFloatStateOf(0f)
   private var awaitedIndex: Int? = null
 
-  fun start(id: Uuid) {
-    anchor = item(id)?.offset?.toFloat() ?: 0f
+  fun start(key: K) {
+    anchor = places.place(key)?.offset?.toFloat() ?: 0f
     awaitedIndex = null
   }
 
@@ -27,13 +24,12 @@ internal class FingerPlace(private val listState: LazyListState, private val key
     anchor += dy
   }
 
-  fun offsetOf(id: Uuid): Float = item(id)?.let { anchor - it.offset } ?: 0f
+  fun offsetOf(key: K): Float = places.place(key)?.let { anchor - it.offset } ?: 0f
 
-  fun edgeSpeed(id: Uuid, edge: Float, fastest: Float): Float {
-    val row = item(id) ?: return 0f
-    val layout = listState.layoutInfo
-    val pastEnd = anchor + row.size - (layout.viewportEndOffset - edge)
-    val pastStart = layout.viewportStartOffset + edge - anchor
+  fun edgeSpeed(key: K, edge: Float, fastest: Float): Float {
+    val row = places.place(key) ?: return 0f
+    val pastEnd = anchor + row.size - (places.viewportEnd - edge)
+    val pastStart = places.viewportStart + edge - anchor
     return when {
       pastEnd > 0 -> fastest * (pastEnd / edge).coerceAtMost(1f)
       pastStart > 0 -> -fastest * (pastStart / edge).coerceAtMost(1f)
@@ -41,45 +37,38 @@ internal class FingerPlace(private val listState: LazyListState, private val key
     }
   }
 
-  fun nextStep(order: List<Uuid>, id: Uuid): Step? {
-    val row = item(id)?.takeIf { awaitedIndex == null || awaitedIndex == it.index } ?: return null
+  fun nextStep(order: List<K>, key: K): Step? {
+    val row = places.place(key)?.takeIf { awaitedIndex == null || awaitedIndex == it.index } ?: return null
     awaitedIndex = null
-    return stepToward(order, id, row)?.also { awaitedIndex = row.index + it.by }
+    return stepToward(order, key, row)?.also { awaitedIndex = row.index + it.by }
   }
 
-  private fun stepToward(order: List<Uuid>, id: Uuid, row: LazyListItemInfo): Step? {
-    val at = order.indexOf(id)
-    val below = order.getOrNull(at + 1)?.let(::item)
-    val above = order.getOrNull(at - 1)?.let(::item)
+  private fun stepToward(order: List<K>, key: K, row: RowPlace): Step? {
+    val at = order.indexOf(key)
+    val below = order.getOrNull(at + 1)?.let(places::place)
+    val above = order.getOrNull(at - 1)?.let(places::place)
     return when {
       below != null && anchor + row.size > below.middle -> Step.Down
       above != null && anchor < above.middle -> Step.Up
       else -> null
     }
   }
-
-  private fun item(id: Uuid): LazyListItemInfo? {
-    val key = keyOf(id)
-    return listState.layoutInfo.visibleItemsInfo.firstOrNull { it.key == key }
-  }
 }
 
 @Stable
-internal class Settle(private val scope: CoroutineScope) {
-  var id by mutableStateOf<Uuid?>(null)
+internal class Settle<K>(private val scope: CoroutineScope) {
+  var key by mutableStateOf<K?>(null)
     private set
   private val offset = Animatable(0f)
 
-  fun offsetOf(row: Uuid): Float = if (row == id) offset.value else 0f
+  fun offsetOf(row: K): Float = if (row == key) offset.value else 0f
 
-  fun from(row: Uuid, start: Float, spec: AnimationSpec<Float>) {
-    id = row
+  fun from(row: K, start: Float, spec: AnimationSpec<Float>) {
+    key = row
     scope.launch {
       offset.snapTo(start)
       offset.animateTo(0f, spec)
-      if (id == row) id = null
+      if (key == row) key = null
     }
   }
 }
-
-private val LazyListItemInfo.middle: Float get() = offset + size / 2f

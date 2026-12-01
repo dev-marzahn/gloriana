@@ -94,6 +94,19 @@ internal class PngChunk(private val length: Int, private val typeBytes: ByteArra
   }
 }
 
+internal fun PngChunkReader.copyWithoutCards(out: OutputStream): PngChunk {
+  out.write(PNG_SIGNATURE)
+  var chunk = next()
+  while (chunk.type != END_CHUNK) {
+    if (chunk.keyword.isCardKeyword()) chunk.finish() else chunk.copyTo(out)
+    chunk = next()
+  }
+  return chunk
+}
+
+private fun String?.isCardKeyword() =
+  this == CCV3_KEYWORD || this == CHARA_KEYWORD || this?.startsWith(ASSET_KEYWORD_PREFIX) == true
+
 internal fun OutputStream.writePngChunk(type: String, body: ByteArray) =
   writePngChunk(type, body.size.toLong()) { it.write(body) }
 

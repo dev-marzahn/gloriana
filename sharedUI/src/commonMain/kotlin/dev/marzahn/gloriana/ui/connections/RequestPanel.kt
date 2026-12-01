@@ -28,7 +28,6 @@ import dev.marzahn.gloriana.ui.resources.field_include_usage
 import dev.marzahn.gloriana.ui.resources.field_streaming
 import dev.marzahn.gloriana.ui.resources.field_timeout
 import dev.marzahn.gloriana.ui.resources.include_usage_hint
-import dev.marzahn.gloriana.ui.resources.optional
 import dev.marzahn.gloriana.ui.resources.seconds
 import dev.marzahn.gloriana.ui.resources.streaming_hint
 import dev.marzahn.gloriana.ui.resources.timeout_hint
@@ -103,7 +102,7 @@ private fun CustomBodyRow(editing: FormEditing) {
     stringResource(Res.string.field_custom_body),
     hint = textWithCode(Res.string.custom_body_hint, CUSTOM_BODY_REMOVES),
     error = error,
-    labelEnd = stringResource(Res.string.optional),
+    optional = true,
   ) {
     GlorianaTextField(
       value = editing.form.customBody,

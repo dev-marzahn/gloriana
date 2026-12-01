@@ -41,6 +41,7 @@ import dev.marzahn.gloriana.ui.theme.GlorianaIndication
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import dev.marzahn.gloriana.ui.theme.Spacing
 import dev.marzahn.gloriana.ui.theme.animateLookColor
+import dev.marzahn.gloriana.ui.theme.disabledUnless
 import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.painterResource
 
@@ -266,19 +267,21 @@ fun AddRow(
   onClick: () -> Unit,
   modifier: Modifier = Modifier,
   density: ListDensity = ListDensity.Screen,
+  enabled: Boolean = true,
 ) {
   val colors = GlorianaTheme.colors
   val spacing = GlorianaTheme.spacing
   val shape = GlorianaTheme.shapes.control
   val radius = GlorianaTheme.shapes.controlRadius
+  val content = colors.textMuted.disabledUnless(enabled)
   Row(
     modifier
       .fillMaxWidth()
-      .rowClick(RowSelection.NotSelectable, shape, onClick)
+      .tappable(shape, enabled = enabled, onClick = onClick)
       .drawBehind {
         val stroke = 1.dp.toPx()
         drawRoundRect(
-          color = colors.borderStrong,
+          color = colors.borderStrong.disabledUnless(enabled),
           topLeft = Offset(stroke / 2, stroke / 2),
           size = Size(size.width - stroke, size.height - stroke),
           cornerRadius = CornerRadius(radius.toPx()),
@@ -290,7 +293,7 @@ fun AddRow(
     verticalAlignment = Alignment.CenterVertically,
     horizontalArrangement = Arrangement.spacedBy(spacing.s10),
   ) {
-    Icon(painterResource(Res.drawable.ic_add), null, tint = colors.textMuted)
-    Text(label, style = GlorianaTheme.type.material.labelLarge, color = colors.textMuted)
+    Icon(painterResource(Res.drawable.ic_add), null, tint = content)
+    Text(label, style = GlorianaTheme.type.material.labelLarge, color = content)
   }
 }

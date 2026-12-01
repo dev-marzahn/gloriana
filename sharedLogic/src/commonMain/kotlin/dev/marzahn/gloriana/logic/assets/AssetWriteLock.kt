@@ -4,16 +4,19 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
 class AssetWriteLock {
-  private val mutex = Mutex()
+  private val imports = Mutex()
+  private val singleFiles = Mutex()
 
-  suspend fun <T> whileImporting(work: suspend () -> T): T = mutex.withLock { work() }
+  suspend fun <T> whileImporting(work: suspend () -> T): T = imports.withLock { work() }
+
+  suspend fun <T> whileStoringFile(work: suspend () -> T): T = singleFiles.withLock { work() }
 
   suspend fun <T> unlessImporting(work: suspend () -> T): T? {
-    if (!mutex.tryLock()) return null
+    if (!imports.tryLock()) return null
     return try {
-      work()
+      singleFiles.withLock { work() }
     } finally {
-      mutex.unlock()
+      imports.unlock()
     }
   }
 }

@@ -16,18 +16,19 @@ private val UNICODE_WHITE_SPACE = setOf(
 
 internal fun matchKey(value: String): String = value.trim { it.code in UNICODE_WHITE_SPACE }
 
-internal data class CharacterContent(
+internal data class CharacterRowContent(
   val fields: CharacterFields,
   val avatar: AssetHash?,
-  val assets: List<CharacterAsset>,
   val pronouns: Pronouns,
   val kept: KeptCardFields,
   val cardJson: String,
 )
 
+internal data class CharacterContent(val row: CharacterRowContent, val assets: List<CharacterAsset>)
+
 internal data class RowStamp(val id: Uuid, val importedAt: Long, val updatedAt: Long)
 
-internal fun CharacterContent.toEntity(stamp: RowStamp) = CharacterEntity(
+internal fun CharacterRowContent.toEntity(stamp: RowStamp) = CharacterEntity(
   id = stamp.id,
   name = fields.name,
   nickname = fields.nickname,
@@ -52,15 +53,15 @@ internal fun CharacterContent.toEntity(stamp: RowStamp) = CharacterEntity(
   updatedAt = stamp.updatedAt,
 )
 
-internal fun CharacterContent.greetingRows(characterId: Uuid, updatedAt: Long, newId: () -> Uuid) =
-  fields.alternateGreetings.mapIndexed { position, text ->
+internal fun CharacterFields.greetingRows(characterId: Uuid, updatedAt: Long, newId: () -> Uuid) =
+  alternateGreetings.mapIndexed { position, text ->
     CharacterGreetingEntity(newId(), characterId, GreetingKind.Alternate.stored, position, text, updatedAt)
-  } + fields.groupOnlyGreetings.mapIndexed { position, text ->
+  } + groupOnlyGreetings.mapIndexed { position, text ->
     CharacterGreetingEntity(newId(), characterId, GreetingKind.GroupOnly.stored, position, text, updatedAt)
   }
 
-internal fun CharacterContent.assetRows(characterId: Uuid, updatedAt: Long, newId: () -> Uuid) =
-  assets.mapIndexed { position, asset ->
+internal fun List<CharacterAsset>.assetRows(characterId: Uuid, updatedAt: Long, newId: () -> Uuid) =
+  mapIndexed { position, asset ->
     val source = asset.source
     CharacterAssetEntity(
       id = newId(),
