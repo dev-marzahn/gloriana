@@ -6,6 +6,7 @@ import dev.marzahn.gloriana.logic.shortcuts.ShortcutButton
 import dev.marzahn.gloriana.logic.shortcuts.ShortcutButtons
 import dev.marzahn.gloriana.logic.shortcuts.ShortcutFields
 import dev.marzahn.gloriana.logic.shortcuts.ShortcutRefusal
+import dev.marzahn.gloriana.ui.itempages.newPageUntilSaved
 import dev.marzahn.gloriana.ui.state.StoredReads
 import dev.marzahn.gloriana.ui.state.StoredRow
 import dev.marzahn.gloriana.ui.state.StoredValue
@@ -18,7 +19,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.flatMapLatest
-import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
@@ -85,6 +85,8 @@ class ShortcutButtonViewModel(
     this.route.value = route
   }
 
+  fun losesEditsOnLeave(): Boolean = (state.value as? ShortcutPageState.Shown)?.losesEditsOnLeave == true
+
   fun on(intent: ShortcutIntent) {
     when (intent) {
       ShortcutIntent.Retry -> reads.retry()
@@ -109,15 +111,12 @@ class ShortcutButtonViewModel(
     }
   }
 
-  @OptIn(ExperimentalCoroutinesApi::class)
   private fun pageState(route: ShortcutButtonRoute): Flow<ShortcutPageState> = when (route) {
-    is ShortcutButtonRoute.New -> sessions.session(route).flatMapLatest { session ->
-      if (session.saved) {
-        pageState(ShortcutButtonRoute.Saved(route.opening.id))
-      } else {
-        flowOf(ShortcutPageState.Shown(route, null, session))
-      }
-    }
+    is ShortcutButtonRoute.New -> sessions.session(route).newPageUntilSaved(
+      savedAs = { session -> ShortcutButtonRoute.Saved(route.opening.id).takeIf { session.saved } },
+      savedPage = ::pageState,
+      newPage = { session -> ShortcutPageState.Shown(route, null, session) },
+    )
     is ShortcutButtonRoute.Saved -> combine(follow(route), sessions.session(route)) { row, session ->
       when (row) {
         StoredValue.Loading -> ShortcutPageState.Loading

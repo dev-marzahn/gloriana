@@ -20,21 +20,19 @@ class PendingLeave(val page: UnsavedPage, val discardAndLeave: () -> Unit, val k
 
 internal typealias UnsavedPageGuard = () -> UnsavedPage?
 
-private class DraftGuard(val draft: Any, val page: UnsavedPageGuard)
-
 @Stable
 class UnsavedGuards {
-  private val guards = mutableMapOf<NavKey, DraftGuard>()
+  private val guards = mutableMapOf<NavKey, UnsavedPageGuard>()
 
   var pending: PendingLeave? by mutableStateOf(null)
     private set
 
   val pages: List<UnsavedPage>
-    get() = guards.values.groupBy { it.draft }.values
-      .mapNotNull { sameDraft -> sameDraft.firstNotNullOfOrNull { it.page() } }
+    get() = guards.entries.groupBy { (key, _) -> key.draftKey() }.values
+      .mapNotNull { sameDraft -> sameDraft.firstNotNullOfOrNull { (_, page) -> page() } }
 
-  internal fun guard(key: NavKey, draft: Any = key, guard: UnsavedPageGuard) {
-    guards[key] = DraftGuard(draft, guard)
+  internal fun guard(key: NavKey, guard: UnsavedPageGuard) {
+    guards[key] = guard
   }
 
   internal fun keepOnly(shown: Set<NavKey>) {
@@ -43,7 +41,7 @@ class UnsavedGuards {
 
   internal fun askAbout(dropping: List<NavKey>, proceed: () -> Unit) {
     val firstUnsaved = dropping.withIndex().firstNotNullOfOrNull { (index, key) ->
-      guards[key]?.page?.invoke()?.let { index to it }
+      guards[key]?.invoke()?.let { index to it }
     }
     if (firstUnsaved == null) {
       pending = null
@@ -94,8 +92,8 @@ fun GuardUnsavedChanges(route: NavKey, page: UnsavedPage?) {
 }
 
 @Composable
-fun GuardUnsavedChanges(route: NavKey, draft: Any = route, page: () -> UnsavedPage?) {
+fun GuardUnsavedChanges(route: NavKey, page: () -> UnsavedPage?) {
   val navigator = LocalShellNavigator.current
   val current by rememberUpdatedState(page)
-  LaunchedEffect(navigator, route, draft) { navigator.unsaved.guard(route, draft) { current() } }
+  LaunchedEffect(navigator, route) { navigator.unsaved.guard(route) { current() } }
 }

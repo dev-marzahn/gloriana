@@ -8,6 +8,7 @@ import dev.marzahn.gloriana.logic.personas.PersonaFields
 import dev.marzahn.gloriana.logic.personas.PersonaLookup
 import dev.marzahn.gloriana.logic.personas.PersonaRepository
 import dev.marzahn.gloriana.ui.components.PronounEdit
+import dev.marzahn.gloriana.ui.itempages.newPageUntilSaved
 import dev.marzahn.gloriana.ui.state.DefaultMarked
 import dev.marzahn.gloriana.ui.state.DraftEdit
 import dev.marzahn.gloriana.ui.state.StoredReads
@@ -23,7 +24,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.flatMapLatest
-import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
@@ -118,6 +118,8 @@ class PersonaViewModel(
     this.route.value = route
   }
 
+  fun losesEditsOnLeave(): Boolean = (state.value as? PersonaPageState.Shown)?.losesEditsOnLeave == true
+
   fun on(intent: PersonaIntent) {
     when (intent) {
       PersonaIntent.Retry -> reads.retry()
@@ -143,15 +145,12 @@ class PersonaViewModel(
     }
   }
 
-  @OptIn(ExperimentalCoroutinesApi::class)
   private fun pageState(route: PersonaRoute): Flow<PersonaPageState> = when (route) {
-    is PersonaRoute.New -> sessions.session(route).flatMapLatest { session ->
-      if (session.saved) {
-        pageState(PersonaRoute.Saved(route.opening.id))
-      } else {
-        flowOf(PersonaPageState.Shown(route, null, session, isDefault = false))
-      }
-    }
+    is PersonaRoute.New -> sessions.session(route).newPageUntilSaved(
+      savedAs = { session -> PersonaRoute.Saved(route.opening.id).takeIf { session.saved } },
+      savedPage = ::pageState,
+      newPage = { session -> PersonaPageState.Shown(route, null, session, isDefault = false) },
+    )
     is PersonaRoute.Saved -> combine(follow(route), sessions.session(route)) { row, session ->
       when (row) {
         StoredValue.Loading -> PersonaPageState.Loading

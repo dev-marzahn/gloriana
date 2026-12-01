@@ -16,6 +16,12 @@ import kotlin.uuid.Uuid
 class ShellNavigatorTest {
   private data class Item(val name: String) : NavKey
 
+  private data object OneDraft : EditedItem
+
+  private data class OneDraftPage(val name: String) : ItemPageRoute {
+    override val edited: EditedItem get() = OneDraft
+  }
+
   private fun navigator(start: Destination = Destination.Library) =
     ShellNavigator(
       Destination.entries.associateWith { mutableListOf(it.root) },
@@ -140,9 +146,9 @@ class ShellNavigatorTest {
     val unsaved = Unsaved()
     val navigator = navigator(Destination.Library)
     listOf(Destination.Library, Destination.Chats).forEach { destination ->
-      val page = Item("page in ${destination.name}")
+      val page = OneDraftPage("page in ${destination.name}")
       navigator.push(page, destination)
-      navigator.unsaved.guard(page, draft = "one draft") { unsaved.page }
+      navigator.unsaved.guard(page) { unsaved.page }
     }
 
     assertEquals(listOf("page"), navigator.unsavedPages.map { it.quittingName })
@@ -152,10 +158,10 @@ class ShellNavigatorTest {
   fun quittingNamesADraftWhenOnlyItsLaterPageCanSayWhatIsUnsaved() {
     val unsaved = Unsaved()
     val navigator = navigator(Destination.Library)
-    navigator.push(Item("not shown yet"), Destination.Library)
-    navigator.unsaved.guard(Item("not shown yet"), draft = "one draft") { null }
-    navigator.push(Item("shown"), Destination.Chats)
-    navigator.unsaved.guard(Item("shown"), draft = "one draft") { unsaved.page }
+    navigator.push(OneDraftPage("not shown yet"), Destination.Library)
+    navigator.unsaved.guard(OneDraftPage("not shown yet")) { null }
+    navigator.push(OneDraftPage("shown"), Destination.Chats)
+    navigator.unsaved.guard(OneDraftPage("shown")) { unsaved.page }
 
     assertEquals(listOf("page"), navigator.unsavedPages.map { it.quittingName })
   }

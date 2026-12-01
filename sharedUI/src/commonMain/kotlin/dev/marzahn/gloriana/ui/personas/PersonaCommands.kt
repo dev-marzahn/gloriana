@@ -13,8 +13,8 @@ import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.snack_made_default_persona
 import dev.marzahn.gloriana.ui.resources.snack_saved
 import dev.marzahn.gloriana.ui.state.SaveFailure
-import dev.marzahn.gloriana.ui.state.SaveStart
 import dev.marzahn.gloriana.ui.state.UnsavedSaves
+import dev.marzahn.gloriana.ui.state.refusalOrWrite
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.getString
 
@@ -39,20 +39,12 @@ class PersonaCommands(
 
   fun save(route: PersonaRoute): PersonaSaveRefusal? {
     val saves = sessions.saves(route)
-    val start = saves.startUnless(
+    return saves.startUnless(
       ready = { session, _ -> session.canSave(route) },
       refusal = { fields -> PersonaSaveRefusal.NoName.takeIf { fields.name.isBlank() } },
       refused = { session, _ -> session.copy(nameMissing = true) },
       started = { it.copy(notSaved = null, nameMissing = false) },
-    )
-    return when (start) {
-      is SaveStart.Started -> {
-        startWriting(route, saves, start.draft)
-        null
-      }
-      is SaveStart.Refused -> start.reason
-      null -> null
-    }
+    ).refusalOrWrite { startWriting(route, saves, it) }
   }
 
   private fun startWriting(

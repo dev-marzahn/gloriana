@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -33,19 +32,20 @@ import dev.marzahn.gloriana.ui.components.Panel
 import dev.marzahn.gloriana.ui.components.RetryNote
 import dev.marzahn.gloriana.ui.components.SaveButton
 import dev.marzahn.gloriana.ui.components.SkeletonHeader
+import dev.marzahn.gloriana.ui.itempages.ItemPageEffects
+import dev.marzahn.gloriana.ui.itempages.NewItemLeaveCopy
+import dev.marzahn.gloriana.ui.itempages.NewItemMessage
+import dev.marzahn.gloriana.ui.itempages.PageLeaving
+import dev.marzahn.gloriana.ui.itempages.leaveCopy
 import dev.marzahn.gloriana.ui.lists.ItemDeleteQuestion
 import dev.marzahn.gloriana.ui.lists.ItemWork
 import dev.marzahn.gloriana.ui.lists.ItemWorkNotes
 import dev.marzahn.gloriana.ui.lists.deleteMenuItem
 import dev.marzahn.gloriana.ui.navigation.Destination
-import dev.marzahn.gloriana.ui.navigation.GuardUnsavedChanges
 import dev.marzahn.gloriana.ui.navigation.LocalShellNavigator
-import dev.marzahn.gloriana.ui.navigation.UnsavedPage
 import dev.marzahn.gloriana.ui.resources.Res
-import dev.marzahn.gloriana.ui.resources.changes_not_saved
 import dev.marzahn.gloriana.ui.resources.discard_new_shortcut
 import dev.marzahn.gloriana.ui.resources.discard_shortcut_title
-import dev.marzahn.gloriana.ui.resources.discard_title
 import dev.marzahn.gloriana.ui.resources.ic_smart_button
 import dev.marzahn.gloriana.ui.resources.ic_smart_button_20
 import dev.marzahn.gloriana.ui.resources.joined_by_dot
@@ -80,6 +80,12 @@ private val ShortcutSaveFailures = NotSavedCopy(
   NotSavedLine(Res.string.shortcut_not_saved, Res.string.not_saved_detail),
 )
 
+private val NewShortcutLeaveCopy = NewItemLeaveCopy(
+  Res.string.discard_shortcut_title,
+  NewItemMessage.Fixed(Res.string.discard_new_shortcut),
+  Res.string.quit_name_new_shortcut_button,
+)
+
 class ShortcutPageActions(
   val onBack: () -> Unit = {},
   val onIntent: (ShortcutIntent) -> Unit = {},
@@ -102,21 +108,18 @@ fun ShortcutButtonScreen(route: ShortcutButtonRoute, modifier: Modifier = Modifi
   LaunchedEffect(viewModel) { viewModel.focus.collect(focus::request) }
   val state by viewModel.state.collectAsStateWithLifecycle()
   val shown = state as? ShortcutPageState.Shown
-  LaunchedEffect(state) {
-    if (state == ShortcutPageState.Gone) navigator.closeWithoutAsking(Destination.Settings, route)
-    shown?.route?.takeIf { route is ShortcutButtonRoute.New && it == ShortcutButtonRoute.Saved(route.opening.id) }
-      ?.let { saved -> navigator.replaceWithoutAsking(Destination.Settings, shown = route, with = saved) }
-  }
-  DisposableEffect(route) {
-    onDispose { if (route !in navigator.stack(Destination.Settings)) sessions.closed(route) }
-  }
-  val leaving = shown?.let { leaveCopy(it) }
-  GuardUnsavedChanges(route) {
-    val page = viewModel.state.value as? ShortcutPageState.Shown
-    leaving?.takeIf { page?.losesEditsOnLeave == true }?.let { copy ->
-      UnsavedPage(copy.title, copy.message, copy.quittingName, discard = { sessions.discard(route) })
-    }
-  }
+  ItemPageEffects(
+    destination = Destination.Settings,
+    route = route,
+    shownRoute = shown?.route,
+    leaving = PageLeaving(
+      copy = shown?.let { leaveCopy(it.stored?.fields?.label, it.fields.label, NewShortcutLeaveCopy) },
+      losesEdits = viewModel::losesEditsOnLeave,
+      discard = { sessions.discard(route) },
+    ),
+    onClose = { sessions.closed(route) },
+    gone = state == ShortcutPageState.Gone,
+  )
   val actions = ShortcutPageActions(onBack = { navigator.pop(Destination.Settings) }, onIntent = viewModel::on)
   ShortcutPageContent(state, actions, focus, modifier)
   shown?.let { page ->
@@ -127,22 +130,6 @@ fun ShortcutButtonScreen(route: ShortcutButtonRoute, modifier: Modifier = Modifi
       onDismiss = { viewModel.on(ShortcutIntent.CancelDelete) },
     )
   }
-}
-
-private class LeaveCopy(val title: String, val message: String, val quittingName: String)
-
-@Composable
-private fun leaveCopy(page: ShortcutPageState.Shown): LeaveCopy = when (page.route) {
-  is ShortcutButtonRoute.Saved -> LeaveCopy(
-    title = stringResource(Res.string.discard_title),
-    message = stringResource(Res.string.changes_not_saved, page.savedLabel),
-    quittingName = page.savedLabel,
-  )
-  is ShortcutButtonRoute.New -> LeaveCopy(
-    title = stringResource(Res.string.discard_shortcut_title),
-    message = stringResource(Res.string.discard_new_shortcut),
-    quittingName = page.fields.label.trim().ifEmpty { stringResource(Res.string.quit_name_new_shortcut_button) },
-  )
 }
 
 @Composable

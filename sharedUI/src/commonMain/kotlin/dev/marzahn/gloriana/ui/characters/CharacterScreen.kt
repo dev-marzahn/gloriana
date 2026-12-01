@@ -6,7 +6,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -15,22 +14,27 @@ import dev.marzahn.gloriana.logic.characters.CardFormat
 import dev.marzahn.gloriana.logic.characters.Character
 import dev.marzahn.gloriana.ui.files.proposedFileName
 import dev.marzahn.gloriana.ui.files.rememberFileSaver
-import dev.marzahn.gloriana.ui.navigation.GuardUnsavedChanges
+import dev.marzahn.gloriana.ui.itempages.ItemPageEffects
+import dev.marzahn.gloriana.ui.itempages.NewItemLeaveCopy
+import dev.marzahn.gloriana.ui.itempages.NewItemMessage
+import dev.marzahn.gloriana.ui.itempages.PageLeaving
+import dev.marzahn.gloriana.ui.itempages.leaveCopy
 import dev.marzahn.gloriana.ui.navigation.LocalShellNavigator
-import dev.marzahn.gloriana.ui.navigation.UnsavedPage
-import dev.marzahn.gloriana.ui.navigation.showsAnywhere
 import dev.marzahn.gloriana.ui.resources.Res
-import dev.marzahn.gloriana.ui.resources.changes_not_saved
 import dev.marzahn.gloriana.ui.resources.discard_character_title
 import dev.marzahn.gloriana.ui.resources.discard_new_character
 import dev.marzahn.gloriana.ui.resources.discard_new_character_unnamed
-import dev.marzahn.gloriana.ui.resources.discard_title
 import dev.marzahn.gloriana.ui.resources.quit_name_new_character
 import kotlinx.coroutines.flow.Flow
-import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
 import kotlin.uuid.Uuid
+
+private val NewCharacterLeaveCopy = NewItemLeaveCopy(
+  Res.string.discard_character_title,
+  NewItemMessage.ByName(Res.string.discard_new_character_unnamed, Res.string.discard_new_character),
+  Res.string.quit_name_new_character,
+)
 
 @Composable
 fun CharacterScreen(
@@ -47,15 +51,19 @@ fun CharacterScreen(
     storedId?.let(exports.runs::pageShown)
     onDispose { storedId?.let(exports.runs::pageHidden) }
   }
-  PageEffects(route, focus, viewModel.focus, viewModel.closeRequests, onClose = viewModel::closed)
+  PageEffects(route, focus, viewModel.focus, viewModel.closeRequests)
   val state by viewModel.state.collectAsStateWithLifecycle()
   val shown = state as? CharacterPageState.Shown
-  NewPageBecomesStored(route, shown)
-  GuardLeaving(
-    route,
-    shown,
-    losesEdits = { viewModel.losesEditsOnLeave(route.edited) },
-    onDiscard = { viewModel.discard(route.edited) },
+  ItemPageEffects(
+    destination = route.from.destination,
+    route = route,
+    shownRoute = shown?.edited?.let(route.from::pageOf),
+    leaving = PageLeaving(
+      copy = shown?.let { leaveCopy(it.stored?.character?.fields?.name, it.copy.name, NewCharacterLeaveCopy) },
+      losesEdits = { viewModel.losesEditsOnLeave(route.edited) },
+      discard = { viewModel.discard(route.edited) },
+    ),
+    onClose = { viewModel.closed(route.edited) },
   )
   var exporting by rememberSaveable { mutableStateOf(false) }
   var enlarged by rememberSaveable { mutableStateOf(false) }
@@ -93,45 +101,11 @@ private fun PageEffects(
   focus: PageFocus,
   focusRequests: Flow<FocusTarget>,
   closeRequests: Flow<Unit>,
-  onClose: (EditedCharacter) -> Unit,
 ) {
   val navigator = LocalShellNavigator.current
-  val edited = route.edited
-  val close by rememberUpdatedState(onClose)
-  DisposableEffect(route) {
-    onDispose {
-      if (!navigator.showsAnywhere { it is CharacterPageRoute && it.edited == edited }) close(edited)
-    }
-  }
   LaunchedEffect(focusRequests) { focusRequests.collect { focus.of(it).show() } }
   LaunchedEffect(closeRequests) {
     closeRequests.collect { navigator.closeWithoutAsking(route.from.destination, route) }
-  }
-}
-
-@Composable
-private fun NewPageBecomesStored(route: CharacterPageRoute, shown: CharacterPageState.Shown?) {
-  val navigator = LocalShellNavigator.current
-  LaunchedEffect(shown?.edited) {
-    val saved = shown?.edited as? EditedCharacter.Stored
-    if (route is NewCharacterRoute && saved != null) {
-      navigator.replaceWithoutAsking(route.from.destination, shown = route, with = CharacterRoute(saved.id))
-    }
-  }
-}
-
-@Composable
-private fun GuardLeaving(
-  route: CharacterPageRoute,
-  shown: CharacterPageState.Shown?,
-  losesEdits: () -> Boolean,
-  onDiscard: () -> Unit,
-) {
-  val leaving = shown?.let { leaveCopy(it) }
-  GuardUnsavedChanges(route, draft = route.edited) {
-    leaving?.takeIf { losesEdits() }?.let { copy ->
-      UnsavedPage(copy.title, copy.message, copy.quittingName, discard = onDiscard)
-    }
   }
 }
 
@@ -157,30 +131,5 @@ private fun rememberCardExport(exports: CharacterExports, storedId: Uuid?): (Cha
   return { character, format ->
     pendingFormat = format
     saver.choose(proposedFileName(character.fields.name, format.savedFileType), format.savedFileType)
-  }
-}
-
-private class LeaveCopy(val title: String, val message: String, val quittingName: String)
-
-@Composable
-private fun leaveCopy(page: CharacterPageState.Shown): LeaveCopy {
-  val savedName = page.stored?.character?.fields?.name
-  val typedName = page.copy.name.trim()
-  return if (savedName != null) {
-    LeaveCopy(
-      title = stringResource(Res.string.discard_title),
-      message = stringResource(Res.string.changes_not_saved, savedName),
-      quittingName = savedName,
-    )
-  } else {
-    LeaveCopy(
-      title = stringResource(Res.string.discard_character_title),
-      message = if (typedName.isEmpty()) {
-        stringResource(Res.string.discard_new_character_unnamed)
-      } else {
-        stringResource(Res.string.discard_new_character, typedName)
-      },
-      quittingName = typedName.ifEmpty { stringResource(Res.string.quit_name_new_character) },
-    )
   }
 }
