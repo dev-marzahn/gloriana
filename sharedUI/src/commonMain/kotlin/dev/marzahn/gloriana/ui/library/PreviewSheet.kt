@@ -15,10 +15,10 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import dev.marzahn.gloriana.ui.characters.CharacterPicture
 import dev.marzahn.gloriana.ui.characters.fields.FieldContent
-import dev.marzahn.gloriana.ui.characters.fields.Folding
 import dev.marzahn.gloriana.ui.characters.fields.rememberFieldBlocks
 import dev.marzahn.gloriana.ui.characters.metaLine
 import dev.marzahn.gloriana.ui.chats.StartChatButton
+import dev.marzahn.gloriana.ui.components.Folding
 import dev.marzahn.gloriana.ui.components.GlorianaButton
 import dev.marzahn.gloriana.ui.components.GlorianaSheet
 import dev.marzahn.gloriana.ui.components.tappable

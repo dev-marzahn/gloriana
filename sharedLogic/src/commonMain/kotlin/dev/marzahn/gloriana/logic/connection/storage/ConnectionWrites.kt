@@ -7,6 +7,7 @@ import dev.marzahn.gloriana.logic.connection.ConnectionSaveResult
 import dev.marzahn.gloriana.logic.connection.ConnectionWritePoint
 import dev.marzahn.gloriana.logic.connection.Samplers
 import dev.marzahn.gloriana.logic.connection.SamplersUpdateResult
+import dev.marzahn.gloriana.logic.connection.TokenFactorUpdate
 import dev.marzahn.gloriana.logic.connection.samplerProblems
 import dev.marzahn.gloriana.logic.debug.Faults
 import dev.marzahn.gloriana.logic.storage.ChatSetting
@@ -20,6 +21,8 @@ import dev.marzahn.gloriana.logic.storage.UpdatedAtClock
 import dev.marzahn.gloriana.logic.storage.UserOrder
 import dev.marzahn.gloriana.logic.storage.nameKey
 import dev.marzahn.gloriana.logic.storage.writeTransaction
+import dev.marzahn.gloriana.logic.tokens.TokenCount
+import dev.marzahn.gloriana.logic.tokens.TokenFactor
 import kotlin.uuid.Uuid
 
 internal enum class RowDelete { Deleted, Gone }
@@ -47,7 +50,7 @@ internal class ConnectionWrites(
     if (nameTakenByAnother(connection.id, connection.fields.name)) {
       ConnectionSaveResult.Refused(setOf(ConnectionProblem.NameTaken))
     } else {
-      dao.insert(connection.toEntity(dao.nextPosition(), clock.updatedAt(previous = null)))
+      dao.insert(connection.toEntity(dao.nextPosition(), TokenFactor.Neutral, clock.updatedAt(previous = null)))
       faults.reached(ConnectionWritePoint.InsertRowWritten)
       default.claimIfUnset(connection.id)
       ConnectionSaveResult.Saved(connection)
@@ -61,7 +64,13 @@ internal class ConnectionWrites(
       nameTakenByAnother(connection.id, connection.fields.name) ->
         ConnectionSaveResult.Refused(setOf(ConnectionProblem.NameTaken))
       else -> {
-        dao.update(connection.toEntity(previous.position, clock.updatedAt(previous.updatedAt)))
+        dao.update(
+          connection.toEntity(
+            position = previous.position,
+            tokenFactor = previous.tokenFactorFor(connection.fields.model),
+            updatedAt = clock.updatedAt(previous.updatedAt),
+          ),
+        )
         faults.reached(ConnectionWritePoint.UpdateRowWritten)
         ConnectionSaveResult.Saved(connection)
       }
@@ -100,6 +109,16 @@ internal class ConnectionWrites(
       }
     }
   }
+
+  suspend fun calibrateTokenFactor(id: Uuid, used: TokenFactor, sent: TokenCount, reported: Long): TokenFactorUpdate =
+    database.writeTransaction {
+      val previous = dao.storedTokenFactor(id) ?: return@writeTransaction TokenFactorUpdate.Gone
+      val after = used.calibrated(reported = reported, sent = sent)
+      val stale = previous.factor != used
+      if (stale || after == used) return@writeTransaction TokenFactorUpdate.Calibrated(previous.factor)
+      dao.setTokenFactor(id, after.value, clock.updatedAt(previous.updatedAt))
+      TokenFactorUpdate.Calibrated(after)
+    }
 
   suspend fun delete(id: Uuid): RowDelete = database.writeTransaction {
     if (!dao.exists(id)) {

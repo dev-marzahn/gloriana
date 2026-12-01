@@ -7,6 +7,7 @@ enum class ChatWritePoint : FaultPoint {
   StartGreetingWritten,
   DraftSwipeWritten,
   DeleteMessagesRemoved,
+  DeleteCommitted,
   SettingWritten,
   TitleWritten,
   MessageEdited,

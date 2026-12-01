@@ -1,0 +1,134 @@
+package dev.marzahn.gloriana.logic.contextlog
+
+import dev.marzahn.gloriana.logic.connection.api.SectionRole
+import dev.marzahn.gloriana.logic.storage.StoredJson
+import dev.marzahn.gloriana.logic.tokens.CountKind
+import dev.marzahn.gloriana.logic.tokens.TokenCount
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+import kotlin.time.Instant
+
+@Serializable
+private sealed interface StoredOrigin {
+  @Serializable
+  @SerialName("presetEntry")
+  class PresetEntry(val name: String) : StoredOrigin
+
+  @Serializable
+  @SerialName("newChat")
+  data object NewChat : StoredOrigin
+
+  @Serializable
+  @SerialName("openingTurn")
+  data object OpeningTurn : StoredOrigin
+
+  @Serializable
+  @SerialName("character")
+  class Character(val part: CharacterPart) : StoredOrigin
+
+  @Serializable
+  @SerialName("persona")
+  class Persona(val name: String) : StoredOrigin
+
+  @Serializable
+  @SerialName("message")
+  data object Message : StoredOrigin
+
+  @Serializable
+  @SerialName("greeting")
+  data object Greeting : StoredOrigin
+}
+
+@Serializable
+private class StoredSection(
+  val origin: StoredOrigin,
+  val role: SectionRole,
+  val text: String,
+  val tokens: Int,
+  val kind: CountKind,
+)
+
+@Serializable
+private class StoredDetails(
+  val host: String,
+  val budget: Int,
+  val characterName: String,
+  val used: UsedLibrary,
+  val sections: List<StoredSection>,
+  val dropped: List<StoredSection>,
+  val firedEntries: List<FiredLorebookEntry>,
+)
+
+internal fun ContextLog.toEntity(): ContextLogEntity = ContextLogEntity(
+  summary = ContextLogSummaryColumns(
+    id = summary.id,
+    chatId = summary.chatId,
+    sentAt = summary.sentAt.toEpochMilliseconds(),
+    kind = summary.kind,
+    failure = summary.failure,
+    model = summary.model,
+    totalTokens = summary.total.tokens,
+    totalKind = summary.total.kind,
+    latestMessage = summary.latestMessage,
+  ),
+  details = StoredJson.encodeToString(
+    StoredDetails(
+      host = host,
+      budget = budget,
+      characterName = characterName,
+      used = used,
+      sections = sections.map { it.stored() },
+      dropped = dropped.map { it.stored() },
+      firedEntries = firedEntries,
+    ),
+  ),
+)
+
+internal fun ContextLogEntity.toLog(): ContextLog {
+  val details = StoredJson.decodeFromString<StoredDetails>(details)
+  return ContextLog(
+    summary = summary.toSummary(),
+    host = details.host,
+    budget = details.budget,
+    characterName = details.characterName,
+    used = details.used,
+    sections = details.sections.map { it.logged() },
+    dropped = details.dropped.map { it.logged() },
+    firedEntries = details.firedEntries,
+  )
+}
+
+internal fun ContextLogSummaryColumns.toSummary(): ContextLogSummary = ContextLogSummary(
+  id = id,
+  chatId = chatId,
+  sentAt = Instant.fromEpochMilliseconds(sentAt),
+  kind = kind,
+  failure = failure,
+  model = model,
+  total = TokenCount(totalTokens, totalKind),
+  latestMessage = latestMessage,
+)
+
+private fun LoggedSection.stored() = StoredSection(origin.stored(), role, text, count.tokens, count.kind)
+
+private fun StoredSection.logged() = LoggedSection(origin.logged(), role, text, TokenCount(tokens, kind))
+
+private fun LogOrigin.stored(): StoredOrigin = when (this) {
+  is LogOrigin.PresetEntry -> StoredOrigin.PresetEntry(name)
+  LogOrigin.NewChat -> StoredOrigin.NewChat
+  LogOrigin.OpeningTurn -> StoredOrigin.OpeningTurn
+  is LogOrigin.Character -> StoredOrigin.Character(part)
+  is LogOrigin.Persona -> StoredOrigin.Persona(name)
+  LogOrigin.Message -> StoredOrigin.Message
+  LogOrigin.Greeting -> StoredOrigin.Greeting
+}
+
+private fun StoredOrigin.logged(): LogOrigin = when (this) {
+  is StoredOrigin.PresetEntry -> LogOrigin.PresetEntry(name)
+  StoredOrigin.NewChat -> LogOrigin.NewChat
+  StoredOrigin.OpeningTurn -> LogOrigin.OpeningTurn
+  is StoredOrigin.Character -> LogOrigin.Character(part)
+  is StoredOrigin.Persona -> LogOrigin.Persona(name)
+  StoredOrigin.Message -> LogOrigin.Message
+  StoredOrigin.Greeting -> LogOrigin.Greeting
+}

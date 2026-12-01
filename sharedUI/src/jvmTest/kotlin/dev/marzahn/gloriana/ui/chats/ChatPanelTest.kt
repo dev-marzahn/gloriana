@@ -116,6 +116,7 @@ class ChatPanelTest {
     choices = ChoiceLists(emptyList(), emptyList(), emptyList()),
     writing = false,
     backgroundRefused = false,
+    logCount = LogCount.Known(0),
   )
 
   @Composable
@@ -127,7 +128,7 @@ class ChatPanelTest {
       messages = MessageActions({}, {}),
       composer = ComposerActions({}, {}, {}),
       notes = NoteActions({}, {}, {}, {}),
-      panel = { PanelActions({}, { panel.dismissed++ }, {}, { _, _ -> }, {}, {}, {}, {}) },
+      panel = { PanelActions({}, { panel.dismissed++ }, {}, { _, _ -> }, {}, {}, {}, {}, {}) },
       asks = AskActions({}, {}, {}, {}, {}, {}),
       onRetryLoading = {},
     )
@@ -207,7 +208,7 @@ class ChatPanelTest {
     messages = MessageActions({}, {}),
     composer = ComposerActions({}, {}, {}),
     notes = NoteActions({}, {}, {}, {}),
-    panel = { PanelActions({}, {}, {}, { _, _ -> }, {}, {}, {}, {}) },
+    panel = { PanelActions({}, {}, {}, { _, _ -> }, {}, {}, {}, {}, {}) },
     asks = AskActions({}, {}, {}, {}, {}, {}),
     onRetryLoading = {},
   )

@@ -16,6 +16,7 @@ val connectionsModule = module {
   single { DefaultConnection(get(), get(), get()) }
   single { ConnectionWrites(get(), get(), get(), get(), get(), get(), get()) }
   single { ConnectionRepository(get(), get(), get(), get(), get(), get()) }
+  single { ConnectionTokenFactors(get(), get()) }
   single { ConnectionLookup(get(), get()) }
   single { GlobalModelSettings(get()) }
   single { KeysUnlock(get(), get()) }

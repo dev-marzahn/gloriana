@@ -56,7 +56,7 @@ private class Gatherer(
 
   private fun contents(entry: PresetEntry): List<Gathered> {
     val role = entry.role.sectionRole
-    val origin = SectionOrigin.Entry(entry.identifier)
+    val origin = SectionOrigin.Entry(entry.name, entry.filledWith)
     return when (entry.filledWith) {
       FilledWith.ChatMessages -> listOf(history())
       FilledWith.ExampleMessages -> exampleMessages()

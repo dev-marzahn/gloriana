@@ -32,13 +32,22 @@ typealias PanelRow = @Composable () -> Unit
 private val PanelIconSize = 20.dp
 
 @Composable
-fun Panel(icon: DrawableResource, title: String, rows: List<PanelRow>, modifier: Modifier = Modifier) {
+fun Panel(
+  icon: DrawableResource,
+  title: String,
+  rows: List<PanelRow>,
+  modifier: Modifier = Modifier,
+  intro: String? = null,
+) {
   val spacing = GlorianaTheme.spacing
   Column(modifier, verticalArrangement = Arrangement.spacedBy(spacing.s8)) {
     PanelHeading(icon, title)
+    if (intro != null) {
+      Text(intro, style = GlorianaTheme.type.material.bodyMedium, color = GlorianaTheme.colors.textMuted)
+    }
     PanelFrame {
       rows.forEachIndexed { index, row ->
-        if (index > 0) HorizontalDivider(thickness = 1.dp, color = GlorianaTheme.colors.borderSubtle)
+        if (index > 0) RowDivider()
         Box(Modifier.fillMaxWidth().padding(horizontal = spacing.s16, vertical = spacing.s14)) { row() }
       }
     }
@@ -70,6 +79,11 @@ fun PanelFrame(modifier: Modifier = Modifier, content: @Composable ColumnScope.(
       .border(1.dp, colors.border, shape),
     content = content,
   )
+}
+
+@Composable
+fun RowDivider(modifier: Modifier = Modifier) {
+  HorizontalDivider(modifier, thickness = 1.dp, color = GlorianaTheme.colors.borderSubtle)
 }
 
 @Composable

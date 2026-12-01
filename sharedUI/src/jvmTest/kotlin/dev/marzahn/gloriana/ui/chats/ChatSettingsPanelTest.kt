@@ -25,6 +25,7 @@ import dev.marzahn.gloriana.ui.resources.chat_character_deleted
 import dev.marzahn.gloriana.ui.resources.chat_settings
 import dev.marzahn.gloriana.ui.resources.chat_settings_this_chat
 import dev.marzahn.gloriana.ui.resources.close
+import dev.marzahn.gloriana.ui.resources.context_logs
 import dev.marzahn.gloriana.ui.resources.export_chat
 import dev.marzahn.gloriana.ui.resources.rename_chat
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
@@ -50,10 +51,12 @@ class ChatSettingsPanelTest {
     choices = ChoiceLists(emptyList(), emptyList(), emptyList()),
     writing = false,
     backgroundRefused = false,
+    logCount = LogCount.Known(0),
   )
 
   private class Recorded {
     var renames = 0
+    var contextLogsOpened = 0
     val opened = mutableListOf<Uuid>()
   }
 
@@ -64,6 +67,7 @@ class ChatSettingsPanelTest {
       onOpenPicker = {},
       onPick = { _, _ -> },
       onRename = { recorded.renames++ },
+      onOpenContextLogs = { recorded.contextLogsOpened++ },
       onExport = {},
       onDelete = {},
       onOpenCharacter = { recorded.opened += it },
@@ -166,5 +170,19 @@ class ChatSettingsPanelTest {
       rename.assertIsEnabled().performClick()
       export.assertIsNotEnabled()
       assertEquals(1, recorded.renames)
+    }
+
+  @Test
+  fun `Context logs sits between Rename and Export, shows how many are kept and opens them while a reply runs`() =
+    runComposeUiTest {
+      val recorded = Recorded()
+      show(page(ChatSpeaker.Of(characterId, "Ada", null)).copy(writing = true, logCount = LogCount.Known(3)), recorded)
+      val rename = onNode(hasText(text(Res.string.rename_chat)) and hasClickAction())
+      val logs = onNode(hasText(text(Res.string.context_logs)) and hasText("3 logs") and hasClickAction())
+      val export = onNode(hasText(text(Res.string.export_chat)) and hasClickAction())
+      assertTrue(rename.getUnclippedBoundsInRoot().bottom <= logs.getUnclippedBoundsInRoot().top, "below Rename")
+      assertTrue(logs.getUnclippedBoundsInRoot().bottom <= export.getUnclippedBoundsInRoot().top, "above Export")
+      logs.assertIsEnabled().performClick()
+      assertEquals(1, recorded.contextLogsOpened)
     }
 }

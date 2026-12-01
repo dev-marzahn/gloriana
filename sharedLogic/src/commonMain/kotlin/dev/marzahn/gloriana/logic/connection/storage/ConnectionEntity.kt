@@ -1,5 +1,6 @@
 package dev.marzahn.gloriana.logic.connection.storage
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.Index
 import androidx.room.PrimaryKey
@@ -15,6 +16,7 @@ import dev.marzahn.gloriana.logic.storage.EntityType
 import dev.marzahn.gloriana.logic.storage.StoredJson
 import dev.marzahn.gloriana.logic.storage.nameKey
 import dev.marzahn.gloriana.logic.text.parsedOrNull
+import dev.marzahn.gloriana.logic.tokens.TokenFactor
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonObject
 import kotlin.io.encoding.Base64
@@ -41,6 +43,7 @@ internal data class ConnectionEntity(
   val headers: String,
   val apiKey: String?,
   val position: Long,
+  @ColumnInfo(defaultValue = NEUTRAL_TOKEN_FACTOR) val tokenFactor: Double,
   val updatedAt: Long,
 )
 
@@ -112,7 +115,7 @@ private fun ConnectionEntity.readable(): Connection? {
   )
 }
 
-internal fun Connection.toEntity(position: Long, updatedAt: Long) = ConnectionEntity(
+internal fun Connection.toEntity(position: Long, tokenFactor: TokenFactor, updatedAt: Long) = ConnectionEntity(
   id = id,
   name = fields.name,
   nameKey = nameKey(fields.name),
@@ -128,8 +131,18 @@ internal fun Connection.toEntity(position: Long, updatedAt: Long) = ConnectionEn
   headers = StoredJson.encodeToString(headers.map { StoredHeader(it.name, it.value.base64()) }),
   apiKey = key?.base64(),
   position = position,
+  tokenFactor = tokenFactor.value,
   updatedAt = updatedAt,
 )
+
+internal val ConnectionEntity.storedTokenFactor: TokenFactor get() = TokenFactor.stored(tokenFactor)
+
+internal data class StoredTokenFactor(val tokenFactor: Double, val updatedAt: Long) {
+  val factor: TokenFactor get() = TokenFactor.stored(tokenFactor)
+}
+
+internal fun ConnectionEntity.tokenFactorFor(nextModel: String): TokenFactor =
+  if (nextModel == model) storedTokenFactor else TokenFactor.Neutral
 
 private fun SealedSecret.base64(): String = Base64.encode(bytes)
 

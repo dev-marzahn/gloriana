@@ -6,6 +6,7 @@ import dev.marzahn.gloriana.logic.characters.charactersModule
 import dev.marzahn.gloriana.logic.chat.chatsModule
 import dev.marzahn.gloriana.logic.connection.api.modelApiModule
 import dev.marzahn.gloriana.logic.connection.connectionsModule
+import dev.marzahn.gloriana.logic.contextlog.contextLogModule
 import dev.marzahn.gloriana.logic.debug.debugModule
 import dev.marzahn.gloriana.logic.generation.generationModule
 import dev.marzahn.gloriana.logic.images.imagesModule
@@ -17,6 +18,7 @@ import dev.marzahn.gloriana.logic.settings.settingsModule
 import dev.marzahn.gloriana.logic.shortcuts.shortcutsModule
 import dev.marzahn.gloriana.logic.storage.storageModule
 import dev.marzahn.gloriana.logic.tasks.tasksModule
+import dev.marzahn.gloriana.logic.tokens.tokensModule
 import org.koin.dsl.module
 
 val logicModule = module {
@@ -35,8 +37,10 @@ val logicModule = module {
     shippedDefaultsModule,
     tasksModule,
     chatsModule,
+    contextLogModule,
     generationModule,
     macrosModule,
     shortcutsModule,
+    tokensModule,
   )
 }

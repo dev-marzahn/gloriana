@@ -84,6 +84,9 @@ internal interface ChatDao {
   @Query("SELECT EXISTS(SELECT 1 FROM $CHATS_TABLE WHERE id = :chatId)")
   suspend fun exists(chatId: Uuid): Boolean
 
+  @Query("SELECT id FROM $CHATS_TABLE")
+  suspend fun ids(): List<Uuid>
+
   @Query("SELECT * FROM $MESSAGES_TABLE WHERE chatId = :chatId ORDER BY position DESC LIMIT 1")
   suspend fun lastMessage(chatId: Uuid): MessageEntity?
 

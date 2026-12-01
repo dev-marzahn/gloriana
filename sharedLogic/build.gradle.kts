@@ -40,6 +40,7 @@ kotlin {
     getByName("jvmSharedMain").dependencies {
       implementation(libs.ktor.client.okhttp)
       implementation(libs.bouncycastle.prov)
+      implementation(libs.jtokkit)
     }
     androidMain.dependencies {
       implementation(libs.tink.android)

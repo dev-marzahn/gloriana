@@ -46,6 +46,7 @@ class ContextSizeFromHostMigrationTest {
         headers = """[{"name":"X-Org","sealedValue":"AQID"}]""",
         apiKey = "BAUG",
         position = 3,
+        tokenFactor = 1.0,
         updatedAt = 42,
       ),
       row,

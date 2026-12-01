@@ -53,6 +53,7 @@ class RenameChatPromptTest {
     choices = ChoiceLists(emptyList(), emptyList(), emptyList()),
     writing = false,
     backgroundRefused = false,
+    logCount = LogCount.Known(0),
   )
 
   private class Shown(page: ChatPage, prompt: ChatAsk.Rename) {

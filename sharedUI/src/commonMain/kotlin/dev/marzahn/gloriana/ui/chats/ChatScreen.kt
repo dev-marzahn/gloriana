@@ -44,6 +44,7 @@ import dev.marzahn.gloriana.ui.connections.AfterSave
 import dev.marzahn.gloriana.ui.connections.ConnectionRoute
 import dev.marzahn.gloriana.ui.connections.NewConnectionStart
 import dev.marzahn.gloriana.ui.connections.openConnection
+import dev.marzahn.gloriana.ui.contextlog.openContextLogs
 import dev.marzahn.gloriana.ui.files.SavedFileType
 import dev.marzahn.gloriana.ui.files.proposedFileName
 import dev.marzahn.gloriana.ui.files.rememberFileSaver
@@ -118,6 +119,7 @@ private class ChatNavigation(
   val onExport: () -> Unit,
   val onOpenCharacter: (Uuid) -> Unit,
   val onAddShortcuts: () -> Unit,
+  val onOpenContextLogs: () -> Unit,
 )
 
 @Composable
@@ -153,6 +155,7 @@ fun ChatScreen(id: Uuid, modifier: Modifier = Modifier, viewModel: ChatViewModel
     onExport = { saver.choose(proposedFileName(title, SavedFileType.Jsonl), SavedFileType.Jsonl) },
     onOpenCharacter = navigator::openCharacterFromChat,
     onAddShortcuts = navigator::openShortcutButtons,
+    onOpenContextLogs = { navigator.openContextLogs(id) },
   )
   val place = PanelPlace(standingOpen, panel.modalOpen, panel.picking)
   val input = ComposerInput(draft, shortcuts)
@@ -205,6 +208,10 @@ private fun chatActions(on: (ChatIntent) -> Unit, panel: PanelControl, navigatio
         onOpenPicker = { panel.picking = it },
         onPick = { kind, id -> on(ChatIntent.Change(kind, id)) },
         onRename = { on(ChatIntent.AskToRename) },
+        onOpenContextLogs = {
+          panel.close(standing)
+          navigation.onOpenContextLogs()
+        },
         onExport = navigation.onExport,
         onDelete = askToDelete,
         onOpenCharacter = { characterId ->

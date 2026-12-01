@@ -1,0 +1,93 @@
+<resources>
+    <string name="context_logs">Context logs</string>
+    <plurals name="context_logs_count">
+        <item quantity="one">%1$d log</item>
+        <item quantity="other">%1$d logs</item>
+    </plurals>
+    <string name="context_logs_lede">What each request in this chat sent to the model. Gloriana keeps the last 20; older ones are removed.</string>
+    <string name="context_logs_empty">No context logs yet</string>
+    <string name="context_logs_empty_text">Each request from now on keeps one, so you can see what was sent.</string>
+    <string name="context_logs_error">The logs couldn't be loaded.</string>
+    <string name="context_log_error">This log couldn't be loaded.</string>
+    <string name="context_log_gone">This log is gone</string>
+    <string name="context_log_gone_text">Gloriana keeps the last 20 logs of each chat, and this one was removed.</string>
+    <string name="context_log_see_kept">See the logs kept</string>
+
+    <string name="log_kind_reply">Reply</string>
+    <string name="log_failed">Failed</string>
+    <string name="log_mark_after">· %1$s</string>
+    <string name="log_failed_spoken">failed</string>
+    <string name="log_answering_you">Answering You: %1$s</string>
+    <string name="log_tokens_and_model">%1$s · %2$s</string>
+    <plurals name="log_tokens">
+        <item quantity="one">%1$s token</item>
+        <item quantity="other">%1$s tokens</item>
+    </plurals>
+    <string name="log_estimate">≈ %1$s</string>
+    <plurals name="log_tokens_spoken_estimate">
+        <item quantity="one">about %1$s token</item>
+        <item quantity="other">about %1$s tokens</item>
+    </plurals>
+    <string name="log_sent_on">%1$s, %2$s</string>
+    <string name="log_meta_item">%1$s ·</string>
+    <string name="log_used">Used</string>
+    <string name="log_used_preset">Preset</string>
+    <string name="log_used_lorebooks">Lorebooks</string>
+    <string name="log_used_regex">Regex scripts</string>
+    <string name="log_none">None</string>
+    <string name="log_this_request">This request</string>
+    <string name="log_result">Result</string>
+    <string name="log_result_failed">Failed:</string>
+    <string name="log_total_sent">Total sent</string>
+    <plurals name="log_of_budget">
+        <item quantity="one">of %1$s token</item>
+        <item quantity="other">of %1$s tokens</item>
+    </plurals>
+    <string name="log_dropped_to_fit">Dropped to fit</string>
+    <plurals name="log_dropped_messages">
+        <item quantity="one">%1$d message · %2$s</item>
+        <item quantity="other">%1$d messages · %2$s</item>
+    </plurals>
+    <string name="log_dropped_nothing">Nothing</string>
+    <string name="log_estimate_line">≈ marks an estimate: this model's tokenizer isn't public, so Gloriana counts close to what the host reports.</string>
+
+    <string name="log_prompt">The prompt</string>
+    <string name="log_prompt_order">In the order sent.</string>
+    <string name="log_fold_all">Fold all</string>
+    <string name="log_unfold_all">Unfold all</string>
+    <string name="log_expanded">Expanded</string>
+    <string name="log_collapsed">Collapsed</string>
+    <string name="log_row_spoken">%1$s, %2$s, %3$s</string>
+    <string name="log_origin_and_role">%1$s · %2$s</string>
+    <string name="log_origin_preset_entry">Preset entry</string>
+    <string name="log_origin_preset">Preset</string>
+    <string name="log_origin_character">Character</string>
+    <string name="log_origin_persona">Persona</string>
+    <string name="log_origin_chat_history">Chat history</string>
+    <plurals name="log_history_messages">
+        <item quantity="one">%1$d message</item>
+        <item quantity="other">%1$d messages</item>
+    </plurals>
+    <string name="log_name_new_chat">New chat</string>
+    <string name="log_name_opening_turn">Opening turn</string>
+    <string name="log_name_description">Description</string>
+    <string name="log_name_personality">Personality</string>
+    <string name="log_name_scenario">Scenario</string>
+    <string name="log_name_example_messages">Example messages</string>
+    <string name="log_name_character_note">Character's note</string>
+    <string name="log_role_system">system</string>
+    <string name="log_role_user">user</string>
+    <string name="log_role_assistant">assistant</string>
+    <string name="log_speaker_you">You</string>
+    <string name="log_speaker_greeting">Greeting</string>
+
+    <string name="log_lorebook_entries">Lorebook entries</string>
+    <string name="log_lorebook_entries_line">The entries that fired, and the keys that fired them.</string>
+    <string name="log_dropped_line">These didn't fit the budget, so this request left them out. They're still in the chat.</string>
+
+    <string name="log_reason_timeout">the host didn't answer in time</string>
+    <string name="log_reason_key_rejected">the host rejected the key</string>
+    <string name="log_reason_refused">the host refused the request</string>
+    <string name="log_reason_not_sent">the request couldn't be sent as the Connection is set up</string>
+    <string name="log_reason_keys_not_ready">the keys weren't unlocked</string>
+</resources>

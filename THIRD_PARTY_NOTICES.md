@@ -9,7 +9,7 @@ Gloriana bundles these works. Their full licence texts ship with the app in
 | [Inter](https://github.com/rsms/inter) | 4.1 | SIL Open Font License 1.1 | `Inter-LICENSE.txt` |
 | [Material Symbols](https://github.com/google/material-design-icons) | Outlined, weight 400, grade 0 | Apache License 2.0 | `MaterialSymbols-LICENSE.txt` |
 
-## Libraries for keys and AI providers
+## Libraries compiled into the apps
 
 These libraries, and the ones they bring in, are compiled into the apps. Their licence texts ship in the same
 folder.
@@ -38,3 +38,4 @@ folder.
 | [kaml](https://github.com/charleskorn/kaml) | 0.79.0 | Apache License 2.0 | `Apache-2.0.txt` | Android, desktop |
 | [snakeyaml-engine-kmp](https://github.com/krzema12/snakeyaml-engine-kmp) | 3.1.1 | Apache License 2.0 | `Apache-2.0.txt` | Android, desktop |
 | [urlencoder](https://github.com/ethauvin/urlencoder) | 1.6.0 | Apache License 2.0 | `Apache-2.0.txt` | Android, desktop |
+| [JTokkit](https://github.com/knuddelsgmbh/jtokkit) | 1.1.0 | MIT | `jtokkit-LICENSE.txt` | Android, desktop |

@@ -29,6 +29,12 @@ internal interface ConnectionDao : LibraryRows {
   @Query("SELECT * FROM $CONNECTIONS_TABLE WHERE id = :id")
   suspend fun find(id: Uuid): ConnectionEntity?
 
+  @Query("SELECT tokenFactor, updatedAt FROM $CONNECTIONS_TABLE WHERE id = :id")
+  suspend fun storedTokenFactor(id: Uuid): StoredTokenFactor?
+
+  @Query("UPDATE $CONNECTIONS_TABLE SET tokenFactor = :tokenFactor, updatedAt = :updatedAt WHERE id = :id")
+  suspend fun setTokenFactor(id: Uuid, tokenFactor: Double, updatedAt: Long)
+
   @Query("SELECT name FROM $CONNECTIONS_TABLE WHERE id = :id")
   override suspend fun name(id: Uuid): String?
 
