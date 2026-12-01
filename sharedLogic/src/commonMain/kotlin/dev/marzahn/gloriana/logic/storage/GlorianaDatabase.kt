@@ -102,9 +102,11 @@ internal val migrations: List<Migration> =
 
 internal fun RoomDatabase.Builder<GlorianaDatabase>.buildGlorianaDatabase(
   queries: CoroutineDispatcher = Dispatchers.IO,
-): GlorianaDatabase =
+): GlorianaDatabase = withBundledDriver(queries).addMigrations(*migrations.toTypedArray()).build()
+
+internal fun <T : RoomDatabase> RoomDatabase.Builder<T>.withBundledDriver(
+  queries: CoroutineDispatcher,
+): RoomDatabase.Builder<T> =
   setDriver(BundledSQLiteDriver())
     .setQueryCoroutineContext(queries)
     .setJournalMode(RoomDatabase.JournalMode.WRITE_AHEAD_LOGGING)
-    .addMigrations(*migrations.toTypedArray())
-    .build()

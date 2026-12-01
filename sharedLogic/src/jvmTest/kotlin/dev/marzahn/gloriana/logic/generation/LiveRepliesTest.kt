@@ -38,6 +38,7 @@ class LiveRepliesTest {
         PersonaInPrompt("Sam", "", Pronouns.None),
         PresetContent(emptyList(), WrapperPrompts.Defaults),
       ),
+      "Default",
       Connection(
         Uuid.random(),
         ConnectionFields("Host", ApiFormat.OpenAiChatCompletions, "https://api.example.com/v1", "model-1"),

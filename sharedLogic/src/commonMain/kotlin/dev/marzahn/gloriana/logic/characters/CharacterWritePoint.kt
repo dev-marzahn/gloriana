@@ -10,6 +10,7 @@ enum class CharacterWritePoint : FaultPoint {
   EditGreetingsRemoved,
   DeleteChildrenRemoved,
   DeleteRowRemoved,
+  DeleteCommitted,
   ;
 
   override val key: String

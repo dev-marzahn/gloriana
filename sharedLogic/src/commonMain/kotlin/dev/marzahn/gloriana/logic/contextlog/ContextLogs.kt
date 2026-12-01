@@ -1,0 +1,76 @@
+package dev.marzahn.gloriana.logic.contextlog
+
+import androidx.room.PooledConnection
+import androidx.room.immediateTransaction
+import androidx.room.useWriterConnection
+import dev.marzahn.gloriana.logic.app.ProblemLog
+import dev.marzahn.gloriana.logic.app.failingAs
+import dev.marzahn.gloriana.logic.storage.IdFactory
+import dev.marzahn.gloriana.logic.storage.LogsOfChats
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
+import kotlin.uuid.Uuid
+
+private const val LOGS_PER_CHAT = 20
+private const val LOG_FILE_CAP_BYTES = 100L * 1024L * 1024L
+
+data class ContextLogLimits(val perChat: Int = LOGS_PER_CHAT, val fileBytes: Long = LOG_FILE_CAP_BYTES)
+
+class ContextLogs internal constructor(
+  private val database: ContextLogDatabase,
+  private val problems: ProblemLog,
+  private val ids: IdFactory,
+  private val limits: ContextLogLimits = ContextLogLimits(),
+) : LogsOfChats {
+  private val dao = database.contextLogDao()
+
+  fun logs(chatId: Uuid): Flow<List<ContextLogSummary>> =
+    dao.summaries(chatId).map { rows -> rows.map { it.toSummary() } }
+
+  fun log(id: Uuid): Flow<ContextLog?> = dao.log(id).map { it?.toLog() }
+
+  internal fun capture() = RequestCapture(ids.newId())
+
+  internal inner class RequestCapture(private val id: Uuid) {
+    suspend fun sent(request: SentRequest) = record(id, request)
+
+    suspend fun failed(failure: RequestFailure) =
+      writing("A context log could not be marked failed") { dao.markFailed(id, failure) }
+  }
+
+  private suspend fun record(id: Uuid, request: SentRequest) = writing("A context log could not be written") {
+    val entity = request.logged(id).toEntity()
+    database.useWriterConnection { connection ->
+      connection.immediateTransaction {
+        dao.insert(entity)
+        dao.keepNewest(entity.summary.chatId, limits.perChat)
+        dropOldestWhileOverCap(connection)
+      }
+    }
+  }
+
+  private tailrec suspend fun dropOldestWhileOverCap(connection: PooledConnection) {
+    if (connection.usedBytes() > limits.fileBytes && dao.deleteOldest() > 0) dropOldestWhileOverCap(connection)
+  }
+
+  override suspend fun removeOf(chatIds: Set<Uuid>) =
+    writing("A deleted chat's context logs could not be removed") { if (chatIds.isNotEmpty()) dao.deleteOf(chatIds) }
+
+  internal suspend fun keepOnlyLogsOf(existingChats: suspend () -> Set<Uuid>) =
+    writing("Context logs of deleted chats could not be removed") {
+      val gone = dao.chatIds().toSet() - existingChats()
+      if (gone.isNotEmpty()) dao.deleteOf(gone)
+    }
+
+  private suspend fun writing(problem: String, write: suspend () -> Unit) =
+    failingAs({ problems.record(problem, it) }, write)
+}
+
+private suspend fun PooledConnection.usedBytes(): Long =
+  (pragma("page_count") - pragma("freelist_count")) * pragma("page_size")
+
+private suspend fun PooledConnection.pragma(name: String): Long =
+  usePrepared("PRAGMA $name") { statement ->
+    statement.step()
+    statement.getLong(0)
+  }

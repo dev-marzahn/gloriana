@@ -10,6 +10,7 @@ import dev.marzahn.gloriana.logic.chat.LeftoverDraftsAtStart
 import dev.marzahn.gloriana.logic.connection.ApiFormat
 import dev.marzahn.gloriana.logic.connection.ConnectionFields
 import dev.marzahn.gloriana.logic.connection.GlobalModelSettings
+import dev.marzahn.gloriana.logic.connection.HeaderDraft
 import dev.marzahn.gloriana.logic.connection.KeyInput
 import dev.marzahn.gloriana.logic.connection.draft
 import dev.marzahn.gloriana.logic.connection.api.ModelApi
@@ -36,12 +37,27 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.withTimeout
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import java.nio.file.Path
 import java.util.concurrent.CopyOnWriteArrayList
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 import kotlin.uuid.Uuid
+
+internal fun JsonObject.texts(key: String): List<String> =
+  this[key]?.jsonArray?.map { it.jsonObject.getValue("content").jsonPrimitive.content }.orEmpty()
+
+private fun JsonObject.text(key: String): List<String> = listOfNotNull(this[key]?.jsonPrimitive?.content)
+
+internal fun promptText(request: JsonObject): String {
+  val body = request.getValue("body").jsonObject
+  return (body.text("system") + body.text("instructions") + body.texts("messages") + body.texts("input"))
+    .joinToString("\n\n")
+}
 
 class LosableKeepAlive : KeepAlive {
   @Volatile
@@ -130,6 +146,7 @@ internal class ReplyHarness(
       live,
       log,
       fixedMoments,
+      library.contextLogs,
     ),
     live,
     fixedMoments,
@@ -145,9 +162,10 @@ internal class ReplyHarness(
     key: KeyInput = KeyInput.Entered(TEST_KEY),
     baseUrl: String = stub.host.baseUrl(mode),
     description: String = "",
+    headers: List<HeaderDraft> = emptyList(),
     fields: (ConnectionFields) -> ConnectionFields = { it },
   ): Chat {
-    val made = draft(name = "Host ${Uuid.random()}", baseUrl = baseUrl, key = key, format = format)
+    val made = draft(name = "Host ${Uuid.random()}", baseUrl = baseUrl, key = key, headers = headers, format = format)
     val fields = fields(made.fields.copy(streaming = streaming, timeoutSeconds = 1))
     val connection = connections.created(made.copy(fields = fields))
     val character = library.character(description = description)

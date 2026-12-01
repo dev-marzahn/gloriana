@@ -8,6 +8,6 @@ val generationModule = module {
   single { ReplyStream(get(), get(), get()) }
   single { LiveReplies() }
   single { PromptAssembly(get()) }
-  single { ReplyRun(get(), get(), get(), get(), get(), get(), get(), get()) }
+  single { ReplyRun(get(), get(), get(), get(), get(), get(), get(), get(), get()) }
   single { ReplyWriter(get(), get(), get(), get(), get(), get(), get(), get()) }
 }

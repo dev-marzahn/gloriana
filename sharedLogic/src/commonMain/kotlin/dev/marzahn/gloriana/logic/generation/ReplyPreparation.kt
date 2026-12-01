@@ -21,6 +21,7 @@ import kotlin.uuid.Uuid
 internal class ReplyMaterial(
   val characterId: Uuid,
   val prompt: PromptSource,
+  val presetName: String,
   val connection: Connection,
   tokenFactor: TokenFactor,
 ) {
@@ -63,6 +64,7 @@ internal class ReplyPreparation(
         ReplyMaterial(
           character.character.id,
           PromptSource(character.character.fields, character.character.pronouns, persona, preset.preset.content),
+          preset.preset.name,
           connection.connection,
           tokenFactors.factor(connection.connection.id) ?: TokenFactor.Neutral,
         ),

@@ -13,6 +13,9 @@ import dev.marzahn.gloriana.logic.chat.storage.ChatWrites
 import dev.marzahn.gloriana.logic.chat.storage.DraftSettling
 import dev.marzahn.gloriana.logic.chat.storage.LeftoverDrafts
 import dev.marzahn.gloriana.logic.chat.storage.ReplyRows
+import dev.marzahn.gloriana.logic.contextlog.ContextLogs
+import dev.marzahn.gloriana.logic.contextlog.ContextLogsSweptAtStart
+import dev.marzahn.gloriana.logic.contextlog.desktopContextLogDatabase
 import dev.marzahn.gloriana.logic.debug.FaultSwitch
 import dev.marzahn.gloriana.logic.files.CorpusFile
 import dev.marzahn.gloriana.logic.personas.PersonaLibrary
@@ -42,7 +45,10 @@ class ChatLibrary(
   val database: GlorianaDatabase = desktopGlorianaDatabase(directory),
 ) : AutoCloseable {
   val faults = FaultSwitch()
-  val characters = CharacterLibrary(directory, faults = faults, database = database)
+  val problems = mutableListOf<String>()
+  val contextLogDatabase = desktopContextLogDatabase(directory)
+  val contextLogs = ContextLogs(contextLogDatabase, { message, _ -> problems += message }, UuidV7IdFactory)
+  val characters = CharacterLibrary(directory, faults = faults, database = database, logs = contextLogs)
   val personas = PersonaLibrary(directory, database, faults)
   val presets = PresetLibrary(directory, database, faults)
   val connections = presets.connections
@@ -56,7 +62,6 @@ class ChatLibrary(
     DatabaseOpenedAtStart(database, scope),
     scope,
   )
-  val problems = mutableListOf<String>()
   private val settling =
     DraftSettling(database.chatDao(), database.swipeDraftDao(), updatedAt, faults)
   internal val leftoverDrafts = LeftoverDrafts(database, database.swipeDraftDao(), settling) { message, _ ->
@@ -73,7 +78,7 @@ class ChatLibrary(
   val repository = ChatRepository(
     database.chatDao(),
     ChatWrites(database, database.chatDao(), UuidV7IdFactory, updatedAt, faults),
-    ChatRemovals(database, database.chatDao(), database.chatRemovalDao(), updatedAt, faults),
+    ChatRemovals(database, database.chatDao(), database.chatRemovalDao(), updatedAt, faults, contextLogs),
     ChatOpenings(
       CharacterLookup(database.characterDao()),
       personas.prompts,
@@ -146,8 +151,12 @@ class ChatLibrary(
 
   suspend fun messages(chatId: Uuid): List<ChatMessage> = repository.messages(chatId).first()
 
+  suspend fun sweepContextLogsAtStart() =
+    ContextLogsSweptAtStart(contextLogs, repository, DatabaseOpenedAtStart(database, scope), scope).swept.await()
+
   override fun close() {
     scope.cancel()
     database.close()
+    contextLogDatabase.close()
   }
 }

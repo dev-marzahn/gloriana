@@ -24,6 +24,8 @@ import dev.marzahn.gloriana.logic.connection.KeyInput
 import dev.marzahn.gloriana.logic.connection.Samplers
 import dev.marzahn.gloriana.logic.connection.api.LocalNetworkAccess
 import dev.marzahn.gloriana.logic.connection.api.OpenLocalNetwork
+import dev.marzahn.gloriana.logic.contextlog.ContextLogDatabase
+import dev.marzahn.gloriana.logic.contextlog.desktopContextLogDatabase
 import dev.marzahn.gloriana.logic.debug.DebuggableBuild
 import dev.marzahn.gloriana.logic.debug.FaultPoint
 import dev.marzahn.gloriana.logic.debug.Faults
@@ -335,6 +337,7 @@ class LiveLibrary private constructor(
     runBlocking { application.koin.get<ApplicationScope>().coroutineContext.job.cancelAndJoin() }
     queries.finishRunningQueries()
     application.koin.get<GlorianaDatabase>().close()
+    application.koin.get<ContextLogDatabase>().close()
     application.close()
   }
 
@@ -343,6 +346,7 @@ class LiveLibrary private constructor(
     val platform = module {
       single<LibraryDirectory> { LibraryDirectory { directory } }
       single { desktopGlorianaDatabase(directory, queries.dispatcher) }
+      single { desktopContextLogDatabase(directory, queries.dispatcher) }
       single<DebuggableBuild> { DebuggableBuild { false } }
       single<AvatarTranscoder> { AvatarTranscoder { _, _ -> null } }
       single<DeviceKeyStore> { device }

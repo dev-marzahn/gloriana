@@ -11,9 +11,7 @@ internal class CharacterChats(
 ) : ChatsWithCharacter {
   override suspend fun ids(characterId: Uuid): Set<Uuid> = dao.chatsWithCharacter(characterId).toSet()
 
-  override suspend fun delete(chatIds: Set<Uuid>) {
-    chatIds.forEach { removals.delete(it) }
-  }
+  override suspend fun delete(chatIds: Set<Uuid>): Set<Uuid> = chatIds.filterTo(HashSet()) { removals.rowsRemoved(it) }
 
   override suspend fun keepWithout(characterId: Uuid) {
     val now = clock.now()

@@ -30,17 +30,6 @@ import kotlin.uuid.Uuid
 private const val GREETING = "Hello, User. I am Ada."
 private val withoutUsage: (ConnectionFields) -> ConnectionFields = { it.copy(includeUsage = false) }
 
-private fun JsonObject.texts(key: String): List<String> =
-  this[key]?.jsonArray?.map { it.jsonObject.getValue("content").jsonPrimitive.content }.orEmpty()
-
-private fun JsonObject.text(key: String): List<String> = listOfNotNull(this[key]?.jsonPrimitive?.content)
-
-private fun promptText(request: JsonObject): String {
-  val body = request.getValue("body").jsonObject
-  return (body.text("system") + body.text("instructions") + body.texts("messages") + body.texts("input"))
-    .joinToString("\n\n")
-}
-
 class ReplyBudgetTest {
   @TempDir
   lateinit var directory: Path

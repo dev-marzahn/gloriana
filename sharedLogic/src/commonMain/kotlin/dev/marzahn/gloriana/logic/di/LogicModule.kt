@@ -6,6 +6,7 @@ import dev.marzahn.gloriana.logic.characters.charactersModule
 import dev.marzahn.gloriana.logic.chat.chatsModule
 import dev.marzahn.gloriana.logic.connection.api.modelApiModule
 import dev.marzahn.gloriana.logic.connection.connectionsModule
+import dev.marzahn.gloriana.logic.contextlog.contextLogModule
 import dev.marzahn.gloriana.logic.debug.debugModule
 import dev.marzahn.gloriana.logic.generation.generationModule
 import dev.marzahn.gloriana.logic.images.imagesModule
@@ -35,6 +36,7 @@ val logicModule = module {
     shippedDefaultsModule,
     tasksModule,
     chatsModule,
+    contextLogModule,
     generationModule,
     macrosModule,
     tokensModule,

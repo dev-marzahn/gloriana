@@ -15,6 +15,7 @@ import dev.marzahn.gloriana.logic.files.MemoryDestination
 import dev.marzahn.gloriana.logic.generation.LiveReplies
 import dev.marzahn.gloriana.logic.files.PickedFile
 import dev.marzahn.gloriana.logic.storage.GlorianaDatabase
+import dev.marzahn.gloriana.logic.storage.LogsOfChats
 import dev.marzahn.gloriana.logic.storage.TestClock
 import dev.marzahn.gloriana.logic.storage.Tombstones
 import dev.marzahn.gloriana.logic.storage.UpdatedAtClock
@@ -33,6 +34,7 @@ class CharacterLibrary(
   faults: Faults = Faults.None,
   hold: ImportHold = ImportHold.None,
   val database: GlorianaDatabase = desktopGlorianaDatabase(directory),
+  logs: LogsOfChats = LogsOfChats {},
 ) : AutoCloseable {
   val clock = TestClock(epochMillis = 1_000)
   internal val updatedAt = UpdatedAtClock(clock)
@@ -41,10 +43,10 @@ class CharacterLibrary(
   private val tombstones = Tombstones(database, updatedAt)
   internal val chats = CharacterChats(
     database.chatReferenceDao(),
-    ChatRemovals(database, database.chatDao(), database.chatRemovalDao(), updatedAt, faults),
+    ChatRemovals(database, database.chatDao(), database.chatRemovalDao(), updatedAt, faults, logs),
     updatedAt,
   )
-  private val writes = CharacterWrites(database, UuidV7IdFactory, updatedAt, tombstones, chats, faults)
+  private val writes = CharacterWrites(database, UuidV7IdFactory, updatedAt, tombstones, chats, faults, logs)
   val repository = CharacterRepository(
     dao = database.characterDao(),
     writes = writes,

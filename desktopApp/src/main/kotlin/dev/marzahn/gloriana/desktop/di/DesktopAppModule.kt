@@ -8,6 +8,7 @@ import dev.marzahn.gloriana.logic.assets.LibraryDirectory
 import dev.marzahn.gloriana.logic.characters.AvatarTranscoder
 import dev.marzahn.gloriana.logic.connection.api.LocalNetworkAccess
 import dev.marzahn.gloriana.logic.connection.api.OpenLocalNetwork
+import dev.marzahn.gloriana.logic.contextlog.desktopContextLogDatabase
 import dev.marzahn.gloriana.logic.debug.DebuggableBuild
 import dev.marzahn.gloriana.logic.di.logicModule
 import dev.marzahn.gloriana.logic.keys.DeviceKeyStore
@@ -23,6 +24,7 @@ import org.koin.dsl.module
 private val desktopPlatformModule = module {
   single<LibraryDirectory> { LibraryDirectory { DesktopEnvironment.current().dataDirectory } }
   single { desktopGlorianaDatabase(get<LibraryDirectory>().path()) }
+  single { desktopContextLogDatabase(get<LibraryDirectory>().path()) }
   single<DebuggableBuild> { DebuggableBuild { DesktopBuild.current() == DesktopBuild.Debuggable } }
   single { SkiaAvatarTranscoder() } bind AvatarTranscoder::class
   single<DeviceKeyStore> { KeychainKeyStore(JavaKeyringKeychain(service = DesktopBuild.current().directoryName)) }
