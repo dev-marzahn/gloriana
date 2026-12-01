@@ -4,6 +4,8 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 
+internal fun estimate(tokens: Int) = TokenCount(tokens, CountKind.Estimate)
+
 class TokenFactorTest {
   @Test
   fun theFactorSettlesWhereTheEstimateEqualsTheReportedCount() {
@@ -12,33 +14,40 @@ class TokenFactorTest {
     var factor = TokenFactor.Neutral
     repeat(200) {
       val estimated = (factor.value * unscaled).toInt()
-      factor = factor.calibrated(reported = reported, estimated = estimated)
+      factor = factor.calibrated(reported = reported.toLong(), sent = estimate(estimated))
     }
 
     assertEquals(reported, (factor.value * unscaled).toInt())
-    assertEquals(factor, factor.calibrated(reported = reported, estimated = reported))
+    assertEquals(factor, factor.calibrated(reported = reported.toLong(), sent = estimate(reported)))
+  }
+
+  @Test
+  fun anExactCountLeavesTheFactor() {
+    val factor = TokenFactor.of(1.3)
+
+    assertEquals(factor, factor.calibrated(reported = 200, sent = TokenCount(100, CountKind.Exact)))
   }
 
   @Test
   fun eachReplyMovesTheFactorAFifthOfTheWay() {
-    assertEquals(1.2, TokenFactor.Neutral.calibrated(reported = 200, estimated = 100).value, 1e-9)
-    assertEquals(0.9, TokenFactor.Neutral.calibrated(reported = 50, estimated = 100).value, 1e-9)
+    assertEquals(1.2, TokenFactor.Neutral.calibrated(reported = 200, sent = estimate(100)).value, 1e-9)
+    assertEquals(0.9, TokenFactor.Neutral.calibrated(reported = 50, sent = estimate(100)).value, 1e-9)
   }
 
   @Test
   fun aReplyWithoutBothCountsLeavesTheFactor() {
     val factor = TokenFactor.of(1.3)
 
-    assertEquals(factor, factor.calibrated(reported = 0, estimated = 100))
-    assertEquals(factor, factor.calibrated(reported = 100, estimated = 0))
-    assertEquals(factor, factor.calibrated(reported = -5, estimated = 100))
+    assertEquals(factor, factor.calibrated(reported = 0, sent = estimate(100)))
+    assertEquals(factor, factor.calibrated(reported = 100, sent = estimate(0)))
+    assertEquals(factor, factor.calibrated(reported = -5, sent = estimate(100)))
   }
 
   @Test
   fun aFactorThatWouldOverflowStaysWhereItWas() {
     val huge = TokenFactor.of(Double.MAX_VALUE / 2)
 
-    assertEquals(huge, huge.calibrated(reported = Int.MAX_VALUE, estimated = 1))
+    assertEquals(huge, huge.calibrated(reported = Long.MAX_VALUE, sent = estimate(1)))
   }
 
   @Test

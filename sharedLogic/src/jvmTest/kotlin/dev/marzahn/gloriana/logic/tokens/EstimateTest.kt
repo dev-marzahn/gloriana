@@ -33,7 +33,7 @@ class EstimateTest {
 
   @Test
   fun theFactorScalesTheEstimate() = runTest {
-    val factor = TokenFactor.Neutral.calibrated(reported = 300, estimated = 100)
+    val factor = TokenFactor.Neutral.calibrated(reported = 300, sent = estimate(100))
 
     assertEquals(1.4, factor.value, 1e-9)
     assertEquals(TokenCount(16, CountKind.Estimate), counter.count(THE_FOX, "claude-sonnet-4-5", factor))

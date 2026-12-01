@@ -17,6 +17,8 @@ internal interface FormatAdapter {
 
   fun keyValue(key: String): String
 
+  fun openingTurn(firstSpoken: SectionRole?): PromptSection? = null
+
   fun body(sections: List<PromptSection>, fields: ConnectionFields, samplers: SentSamplers): JsonObject
 
   fun streamReader(scrubber: Scrubber): StreamReader
@@ -36,6 +38,8 @@ internal val ApiFormat.adapter: FormatAdapter
   }
 
 val ApiFormat.reportsUsageOnRequest: Boolean get() = adapter.reportsUsageOnRequest
+
+internal fun ApiFormat.openingTurn(firstSpoken: SectionRole?): PromptSection? = adapter.openingTurn(firstSpoken)
 
 internal val AuthorizationHeader: HeaderName = HeaderName.of(HttpHeaders.Authorization)
 

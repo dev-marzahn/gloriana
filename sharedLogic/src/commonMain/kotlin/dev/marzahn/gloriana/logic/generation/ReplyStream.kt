@@ -27,6 +27,8 @@ internal sealed interface StreamEnd {
   data class Failed(val error: ModelApiError) : StreamEnd
 }
 
+internal class Streamed(val end: StreamEnd, val reportedPromptTokens: Long?)
+
 internal class ReplyStream(
   private val api: ModelApi,
   private val rows: ReplyRows,
@@ -38,7 +40,7 @@ internal class ReplyStream(
     connection: Connection,
     draft: ReplyDraft,
     arrived: MutableStateFlow<ReplyText>,
-  ): StreamEnd = coroutineScope {
+  ): Streamed = coroutineScope {
     val saving = launch { saveWhileStreaming(draft, arrived) }
     try {
       read(sections, connection, arrived)
@@ -51,18 +53,19 @@ internal class ReplyStream(
     sections: List<PromptSection>,
     connection: Connection,
     arrived: MutableStateFlow<ReplyText>,
-  ): StreamEnd {
+  ): Streamed {
     var end: StreamEnd = StreamEnd.Finished(FinishReason.Unfinished)
+    var promptTokens: Long? = null
     api.reply(sections, connection).collect { event ->
       when (event) {
         is ModelEvent.TextDelta -> arrived.update { it + ReplyText(event.text, "") }
         is ModelEvent.ReasoningDelta -> arrived.update { it + ReplyText("", event.text) }
-        is ModelEvent.Usage -> Unit
+        is ModelEvent.Usage -> promptTokens = event.promptTokens ?: promptTokens
         is ModelEvent.Finish -> end = StreamEnd.Finished(event.reason)
         is ModelEvent.Failed -> end = StreamEnd.Failed(event.error)
       }
     }
-    return end
+    return Streamed(end, promptTokens)
   }
 
   private suspend fun saveWhileStreaming(draft: ReplyDraft, arrived: MutableStateFlow<ReplyText>): Nothing {

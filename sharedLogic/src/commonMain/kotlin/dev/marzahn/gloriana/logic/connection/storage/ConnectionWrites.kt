@@ -21,6 +21,7 @@ import dev.marzahn.gloriana.logic.storage.UpdatedAtClock
 import dev.marzahn.gloriana.logic.storage.UserOrder
 import dev.marzahn.gloriana.logic.storage.nameKey
 import dev.marzahn.gloriana.logic.storage.writeTransaction
+import dev.marzahn.gloriana.logic.tokens.TokenCount
 import dev.marzahn.gloriana.logic.tokens.TokenFactor
 import kotlin.uuid.Uuid
 
@@ -109,13 +110,13 @@ internal class ConnectionWrites(
     }
   }
 
-  suspend fun calibrateTokenFactor(id: Uuid, reported: Int, estimated: Int): TokenFactorUpdate =
+  suspend fun calibrateTokenFactor(id: Uuid, used: TokenFactor, sent: TokenCount, reported: Long): TokenFactorUpdate =
     database.writeTransaction {
       val previous = dao.storedTokenFactor(id) ?: return@writeTransaction TokenFactorUpdate.Gone
-      val after = previous.factor.calibrated(reported = reported, estimated = estimated)
-      if (after != previous.factor) {
-        dao.setTokenFactor(id, after.value, clock.updatedAt(previous.updatedAt))
-      }
+      val after = used.calibrated(reported = reported, sent = sent)
+      val stale = previous.factor != used
+      if (stale || after == used) return@writeTransaction TokenFactorUpdate.Calibrated(previous.factor)
+      dao.setTokenFactor(id, after.value, clock.updatedAt(previous.updatedAt))
       TokenFactorUpdate.Calibrated(after)
     }
 

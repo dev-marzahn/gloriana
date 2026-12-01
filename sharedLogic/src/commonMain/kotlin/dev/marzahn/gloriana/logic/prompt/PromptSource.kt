@@ -3,11 +3,15 @@ package dev.marzahn.gloriana.logic.prompt
 import dev.marzahn.gloriana.logic.characters.CharacterFields
 import dev.marzahn.gloriana.logic.characters.Pronouns
 import dev.marzahn.gloriana.logic.chat.ChatMessage
+import dev.marzahn.gloriana.logic.connection.ConnectionFields
 import dev.marzahn.gloriana.logic.connection.api.PromptSection
 import dev.marzahn.gloriana.logic.personas.PersonaInPrompt
 import dev.marzahn.gloriana.logic.presets.PresetContent
 import dev.marzahn.gloriana.logic.prompt.macros.MacroContext
 import dev.marzahn.gloriana.logic.prompt.macros.MacroMoment
+import dev.marzahn.gloriana.logic.tokens.TokenCount
+import dev.marzahn.gloriana.logic.tokens.TokenCounter
+import dev.marzahn.gloriana.logic.tokens.TokenFactor
 import kotlin.uuid.Uuid
 
 class PromptSource(
@@ -30,17 +34,29 @@ sealed interface SectionOrigin {
   data object ExampleMessages : SectionOrigin
 
   data object CharacterNote : SectionOrigin
+
+  data object OpeningTurn : SectionOrigin
 }
 
-class AssembledSection(val section: PromptSection, val origin: SectionOrigin)
+internal class AssembledSection(val section: PromptSection, val origin: SectionOrigin)
 
-class AssembledPrompt(val sections: List<AssembledSection>) {
+class CountedSection(val section: PromptSection, val origin: SectionOrigin, val count: TokenCount)
+
+class AssembledPrompt(val sections: List<CountedSection>, val dropped: List<CountedSection>, val total: TokenCount) {
   val promptSections: List<PromptSection> get() = sections.map { it.section }
 }
 
-fun assemblePrompt(
-  source: PromptSource,
-  messages: List<ChatMessage>,
-  moment: MacroMoment,
-  chatId: Uuid,
-): AssembledPrompt = AssembledPrompt(place(gather(source, messages, source.macroContext(moment, chatId))))
+class PromptTarget(val connection: ConnectionFields, val factor: TokenFactor)
+
+class PromptAssembly(private val counter: TokenCounter) {
+  suspend fun assemble(
+    source: PromptSource,
+    messages: List<ChatMessage>,
+    moment: MacroMoment,
+    chatId: Uuid,
+    target: PromptTarget,
+  ): AssembledPrompt {
+    val placed = place(gather(source, messages, source.macroContext(moment, chatId)))
+    return withinBudget(placed, target, counter)
+  }
+}

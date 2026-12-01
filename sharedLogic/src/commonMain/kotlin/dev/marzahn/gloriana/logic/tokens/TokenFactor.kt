@@ -6,7 +6,10 @@ private const val CALIBRATION_STEP = 0.2
 
 @JvmInline
 value class TokenFactor private constructor(val value: Double) {
-  fun calibrated(reported: Int, estimated: Int): TokenFactor {
+  fun calibrated(reported: Long, sent: TokenCount): TokenFactor =
+    if (sent.kind == CountKind.Exact) this else calibrated(reported, sent.tokens)
+
+  private fun calibrated(reported: Long, estimated: Int): TokenFactor {
     if (reported <= 0 || estimated <= 0) return this
     val next = value * (1 + CALIBRATION_STEP * (reported.toDouble() / estimated - 1))
     return if (next.isUsableFactor()) TokenFactor(next) else this

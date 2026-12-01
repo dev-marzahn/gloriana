@@ -33,7 +33,7 @@ class ExactCountTest {
   fun anExactCountIgnoresTheFactor() = runTest {
     assertEquals(
       TokenCount(10, CountKind.Exact),
-      counter.count(goldens[2].text, "gpt-4o", TokenFactor.Neutral.calibrated(reported = 300, estimated = 100)),
+      counter.count(goldens[2].text, "gpt-4o", TokenFactor.Neutral.calibrated(reported = 300, sent = estimate(100))),
     )
   }
 

@@ -7,9 +7,12 @@ import dev.marzahn.gloriana.logic.chat.ChatRepository
 import dev.marzahn.gloriana.logic.chat.SwipeState
 import dev.marzahn.gloriana.logic.chat.storage.DraftSettled
 import dev.marzahn.gloriana.logic.chat.storage.ReplyRows
+import dev.marzahn.gloriana.logic.connection.ConnectionTokenFactors
+import dev.marzahn.gloriana.logic.connection.TokenFactorUpdate
 import dev.marzahn.gloriana.logic.connection.api.FinishReason
-import dev.marzahn.gloriana.logic.prompt.assemblePrompt
+import dev.marzahn.gloriana.logic.prompt.PromptAssembly
 import dev.marzahn.gloriana.logic.prompt.macros.MacroMoments
+import dev.marzahn.gloriana.logic.tokens.TokenCount
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.async
@@ -59,7 +62,9 @@ private sealed interface Saving {
 internal class ReplyRun(
   private val chats: ChatRepository,
   private val rows: ReplyRows,
+  private val assembly: PromptAssembly,
   private val stream: ReplyStream,
+  private val tokenFactors: ConnectionTokenFactors,
   private val live: LiveReplies,
   private val log: ProblemLog,
   private val moments: MacroMoments,
@@ -100,12 +105,20 @@ internal class ReplyRun(
   }
 
   private suspend fun written(reply: RunningReply): ReplyEnd {
+    val material = reply.material
     val history = chats.messages(reply.chatId).first().filterNot { it.id == reply.draft.messageId }
-    val sections = assemblePrompt(reply.material.prompt, history, moments.now(), reply.chatId).promptSections
-    return when (val end = stream.stream(sections, reply.material.connection, reply.draft, reply.arrived)) {
+    val prompt = assembly.assemble(material.prompt, history, moments.now(), reply.chatId, material.target)
+    val streamed = stream.stream(prompt.promptSections, material.connection, reply.draft, reply.arrived)
+    streamed.reportedPromptTokens?.let { calibrate(material, prompt.total, it) }
+    return when (val end = streamed.end) {
       is StreamEnd.Failed -> ReplyEnd.Failed(ReplyFailure.Host(end.error))
       is StreamEnd.Finished -> finishedBy(end.reason)
     }
+  }
+
+  private suspend fun calibrate(material: ReplyMaterial, sent: TokenCount, reported: Long) {
+    val update = tokenFactors.calibrate(material.connection.id, material.target.factor, sent, reported)
+    if (update is TokenFactorUpdate.Failed) log.record("The token factor could not be calibrated", update.cause)
   }
 
   private fun finishedBy(reason: FinishReason): ReplyEnd = when (reason) {

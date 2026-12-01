@@ -8,6 +8,7 @@ import dev.marzahn.gloriana.logic.chat.Chat
 import dev.marzahn.gloriana.logic.chat.ChatLibrary
 import dev.marzahn.gloriana.logic.chat.LeftoverDraftsAtStart
 import dev.marzahn.gloriana.logic.connection.ApiFormat
+import dev.marzahn.gloriana.logic.connection.ConnectionFields
 import dev.marzahn.gloriana.logic.connection.GlobalModelSettings
 import dev.marzahn.gloriana.logic.connection.KeyInput
 import dev.marzahn.gloriana.logic.connection.draft
@@ -17,6 +18,7 @@ import dev.marzahn.gloriana.logic.connection.api.SecretsCheck
 import dev.marzahn.gloriana.logic.connection.api.StubHostReplies
 import dev.marzahn.gloriana.logic.connection.api.TEST_KEY
 import dev.marzahn.gloriana.logic.connection.api.VaultModelApi
+import dev.marzahn.gloriana.logic.prompt.PromptAssembly
 import dev.marzahn.gloriana.logic.prompt.macros.fixedMoments
 import dev.marzahn.gloriana.logic.storage.ChatsWithCharacter
 import dev.marzahn.gloriana.logic.storage.DatabaseOpenedAtStart
@@ -25,6 +27,9 @@ import dev.marzahn.gloriana.logic.tasks.KeepAliveLosses
 import dev.marzahn.gloriana.logic.tasks.TaskHold
 import dev.marzahn.gloriana.logic.tasks.BackgroundNotice
 import dev.marzahn.gloriana.logic.tasks.TaskRunner
+import dev.marzahn.gloriana.logic.tokens.CountCache
+import dev.marzahn.gloriana.logic.tokens.JTokkitTokens
+import dev.marzahn.gloriana.logic.tokens.LocalTokenCounter
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -99,23 +104,29 @@ internal class ReplyHarness(
   private val api =
     gate.holding(modelApi(VaultModelApi(connections.vault, GlobalModelSettings(connections.settings), stub.replies)))
   private val live = LiveReplies()
+  val tokenFactors = connections.tokenFactors
+  val assembly = PromptAssembly(LocalTokenCounter(JTokkitTokens(CountCache(capacity = 100))))
+  val preparation = ReplyPreparation(
+    library.repository,
+    CharacterLookup(library.database.characterDao()),
+    library.personas.prompts,
+    library.presets.repository,
+    connections.repository,
+    tokenFactors,
+    SecretsCheck(connections.vault),
+  )
   val writer = ReplyWriter(
     library.repository,
-    ReplyPreparation(
-      library.repository,
-      CharacterLookup(library.database.characterDao()),
-      library.personas.prompts,
-      library.presets.repository,
-      connections.repository,
-      SecretsCheck(connections.vault),
-    ),
+    preparation,
     library.replyRows,
     LeftoverDraftsAtStart(library.leftoverDrafts, DatabaseOpenedAtStart(library.database, scope), scope),
     TaskRunner(scope, keepAlive),
     ReplyRun(
       library.repository,
       library.replyRows,
+      assembly,
       ReplyStream(api, library.replyRows, log, saveInterval),
+      tokenFactors,
       live,
       log,
       fixedMoments,
@@ -134,9 +145,10 @@ internal class ReplyHarness(
     key: KeyInput = KeyInput.Entered(TEST_KEY),
     baseUrl: String = stub.host.baseUrl(mode),
     description: String = "",
+    fields: (ConnectionFields) -> ConnectionFields = { it },
   ): Chat {
     val made = draft(name = "Host ${Uuid.random()}", baseUrl = baseUrl, key = key, format = format)
-    val fields = made.fields.copy(streaming = streaming, timeoutSeconds = 1)
+    val fields = fields(made.fields.copy(streaming = streaming, timeoutSeconds = 1))
     val connection = connections.created(made.copy(fields = fields))
     val character = library.character(description = description)
     return library.started(library.newChat(character).copy(connectionId = connection.id))

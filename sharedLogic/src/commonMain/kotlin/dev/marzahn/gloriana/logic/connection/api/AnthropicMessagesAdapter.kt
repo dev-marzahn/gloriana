@@ -37,6 +37,9 @@ internal object AnthropicMessagesAdapter : FormatAdapter {
       samplers.putInto(this)
     }.mergedWith(fields.customBody)
 
+  override fun openingTurn(firstSpoken: SectionRole?): PromptSection? =
+    PromptSection(SectionRole.User, OPENING_USER_TURN).takeIf { firstSpoken != SectionRole.User }
+
   override fun streamReader(scrubber: Scrubber): StreamReader = AnthropicStream(scrubber)
 
   override fun whole(reply: JsonObject): List<ModelEvent> {
@@ -55,7 +58,8 @@ internal object AnthropicMessagesAdapter : FormatAdapter {
   }
 
   private fun turns(sections: List<PromptSection>): List<PromptSection> = buildList {
-    afterLeadingSystem(sections).forEach { section ->
+    val spoken = afterLeadingSystem(sections)
+    spoken.openedWith(openingTurn(spoken.firstOrNull()?.role)) { it.role }.forEach { section ->
       val role = if (section.role == SectionRole.Assistant) SectionRole.Assistant else SectionRole.User
       val last = lastOrNull()
       if (last?.role == role) {
@@ -64,7 +68,6 @@ internal object AnthropicMessagesAdapter : FormatAdapter {
         add(PromptSection(role, section.text))
       }
     }
-    if (firstOrNull()?.role != SectionRole.User) add(0, PromptSection(SectionRole.User, OPENING_USER_TURN))
   }
 }
 

@@ -7,15 +7,25 @@ import dev.marzahn.gloriana.logic.chat.ChatRepository
 import dev.marzahn.gloriana.logic.connection.Connection
 import dev.marzahn.gloriana.logic.connection.ConnectionRead
 import dev.marzahn.gloriana.logic.connection.ConnectionRepository
+import dev.marzahn.gloriana.logic.connection.ConnectionTokenFactors
 import dev.marzahn.gloriana.logic.connection.api.SecretsCheck
 import dev.marzahn.gloriana.logic.personas.PersonaPrompts
 import dev.marzahn.gloriana.logic.presets.PresetRepository
 import dev.marzahn.gloriana.logic.presets.StoredPreset
 import dev.marzahn.gloriana.logic.prompt.PromptSource
+import dev.marzahn.gloriana.logic.prompt.PromptTarget
+import dev.marzahn.gloriana.logic.tokens.TokenFactor
 import kotlinx.coroutines.flow.first
 import kotlin.uuid.Uuid
 
-internal class ReplyMaterial(val characterId: Uuid, val prompt: PromptSource, val connection: Connection)
+internal class ReplyMaterial(
+  val characterId: Uuid,
+  val prompt: PromptSource,
+  val connection: Connection,
+  tokenFactor: TokenFactor,
+) {
+  val target = PromptTarget(connection.fields, tokenFactor)
+}
 
 internal sealed interface Preparation {
   class Ready(val material: ReplyMaterial) : Preparation
@@ -29,6 +39,7 @@ internal class ReplyPreparation(
   private val personas: PersonaPrompts,
   private val presets: PresetRepository,
   private val connections: ConnectionRepository,
+  private val tokenFactors: ConnectionTokenFactors,
   private val secrets: SecretsCheck,
 ) {
   suspend fun prepare(chatId: Uuid): Preparation =
@@ -53,6 +64,7 @@ internal class ReplyPreparation(
           character.character.id,
           PromptSource(character.character.fields, character.character.pronouns, persona, preset.preset.content),
           connection.connection,
+          tokenFactors.factor(connection.connection.id) ?: TokenFactor.Neutral,
         ),
       )
     }

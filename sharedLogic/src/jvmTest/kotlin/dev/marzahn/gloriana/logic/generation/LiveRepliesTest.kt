@@ -10,6 +10,7 @@ import dev.marzahn.gloriana.logic.personas.PersonaInPrompt
 import dev.marzahn.gloriana.logic.presets.PresetContent
 import dev.marzahn.gloriana.logic.presets.WrapperPrompts
 import dev.marzahn.gloriana.logic.prompt.PromptSource
+import dev.marzahn.gloriana.logic.tokens.TokenFactor
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.async
 import kotlinx.coroutines.cancelAndJoin
@@ -43,6 +44,7 @@ class LiveRepliesTest {
         key = null,
         headers = emptyList(),
       ),
+      TokenFactor.Neutral,
     ),
   )
 

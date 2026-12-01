@@ -41,7 +41,7 @@ sealed interface TokenFactorUpdate {
 
   data object Gone : TokenFactorUpdate
 
-  data object Failed : TokenFactorUpdate
+  class Failed(val cause: Exception) : TokenFactorUpdate
 }
 
 sealed interface SamplersUpdateResult {
