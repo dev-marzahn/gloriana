@@ -84,7 +84,7 @@ class ReplyFailureTest {
     val chat = harness.chat("refusal")
     val messageId = harness.sent(chat.id)
 
-    assertEquals(LiveReply.Failed(messageId, ReplyFailure.Refused), harness.settled(chat.id))
+    assertEquals(LiveReply.Failed(messageId, ReplyKind.Reply, ReplyFailure.Refused), harness.settled(chat.id))
     assertEquals(SwipeState.Failed, harness.library.messages(chat.id).last().shown.state)
   }
 
@@ -93,7 +93,7 @@ class ReplyFailureTest {
     val chat = harness.chat("cut-off")
     val messageId = harness.sent(chat.id)
 
-    assertEquals(LiveReply.Unfinished(messageId, UnfinishedWhy.StreamEnded), harness.settled(chat.id))
+    assertEquals(LiveReply.Unfinished(messageId, ReplyKind.Reply, UnfinishedWhy.StreamEnded), harness.settled(chat.id))
     assertEquals(SwipeState.Unfinished, harness.library.messages(chat.id).last().shown.state)
   }
 

@@ -1,5 +1,6 @@
 package dev.marzahn.gloriana.logic.contextlog
 
+import androidx.room.ColumnInfo
 import androidx.room.Dao
 import androidx.room.Database
 import androidx.room.Embedded
@@ -9,6 +10,9 @@ import androidx.room.Insert
 import androidx.room.Query
 import androidx.room.RoomDatabase
 import androidx.room.TypeConverters
+import androidx.room.migration.Migration
+import androidx.sqlite.SQLiteConnection
+import androidx.sqlite.execSQL
 import dev.marzahn.gloriana.logic.storage.StorageConverters
 import dev.marzahn.gloriana.logic.storage.withBundledDriver
 import dev.marzahn.gloriana.logic.tokens.CountKind
@@ -33,6 +37,7 @@ internal data class ContextLogSummaryColumns(
   val totalTokens: Int,
   val totalKind: CountKind,
   val latestMessage: String,
+  @ColumnInfo(defaultValue = "") val writesAs: String,
 )
 
 @Dao
@@ -41,7 +46,7 @@ internal interface ContextLogDao {
   suspend fun insert(log: ContextLogEntity)
 
   @Query(
-    "SELECT id, chatId, sentAt, kind, failure, model, totalTokens, totalKind, latestMessage " +
+    "SELECT id, chatId, sentAt, kind, failure, model, totalTokens, totalKind, latestMessage, writesAs " +
       "FROM $CONTEXT_LOGS_TABLE WHERE chatId = :chatId $NEWEST_FIRST",
   )
   fun summaries(chatId: Uuid): Flow<List<ContextLogSummaryColumns>>
@@ -71,7 +76,16 @@ internal interface ContextLogDao {
   suspend fun chatIds(): List<Uuid>
 }
 
-@Database(entities = [ContextLogEntity::class], version = 1)
+internal const val CONTEXT_LOG_VERSION = 2
+private const val FIRST_CONTEXT_LOG_VERSION = 1
+
+internal object AddWritesAs : Migration(FIRST_CONTEXT_LOG_VERSION, CONTEXT_LOG_VERSION) {
+  override fun migrate(connection: SQLiteConnection) {
+    connection.execSQL("ALTER TABLE `$CONTEXT_LOGS_TABLE` ADD COLUMN `writesAs` TEXT NOT NULL DEFAULT ''")
+  }
+}
+
+@Database(entities = [ContextLogEntity::class], version = CONTEXT_LOG_VERSION)
 @TypeConverters(StorageConverters::class)
 abstract class ContextLogDatabase : RoomDatabase() {
   internal abstract fun contextLogDao(): ContextLogDao
@@ -79,4 +93,4 @@ abstract class ContextLogDatabase : RoomDatabase() {
 
 internal fun RoomDatabase.Builder<ContextLogDatabase>.buildContextLogDatabase(
   queries: CoroutineDispatcher,
-): ContextLogDatabase = withBundledDriver(queries).build()
+): ContextLogDatabase = withBundledDriver(queries).addMigrations(AddWritesAs).build()

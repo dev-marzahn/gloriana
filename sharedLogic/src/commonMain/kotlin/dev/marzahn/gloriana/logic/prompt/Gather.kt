@@ -26,19 +26,28 @@ private enum class FieldWrapper(val wrapper: WrapperPrompt, val placeholder: Str
 internal sealed interface Gathered {
   class Fixed(val section: AssembledSection) : Gathered
 
-  class History(val opening: AssembledSection?, val messages: List<AssembledSection>) : Gathered
+  class History(
+    val opening: AssembledSection?,
+    val messages: List<AssembledSection>,
+    val closing: AssembledSection?,
+  ) : Gathered
 }
 
 internal class InChatSection(val depth: Int, val section: AssembledSection)
 
 internal class Gathering(val inOrder: List<Gathered>, val inChat: List<InChatSection>)
 
-internal fun gather(source: PromptSource, messages: List<ChatMessage>, macros: MacroContext): Gathering =
-  Gatherer(source, messages, macros).gathering()
+internal fun gather(
+  source: PromptSource,
+  messages: List<ChatMessage>,
+  ask: PromptAsk,
+  macros: MacroContext,
+): Gathering = Gatherer(source, messages, ask, macros).gathering()
 
 private class Gatherer(
   private val source: PromptSource,
   private val messages: List<ChatMessage>,
+  private val ask: PromptAsk,
   private val macros: MacroContext,
 ) {
   private val character = source.character
@@ -81,6 +90,7 @@ private class Gatherer(
   private fun history() = Gathered.History(
     opening = section(SectionRole.System, wrappers[WrapperPrompt.NewChat], SectionOrigin.NewChat),
     messages = messages.filterNot { it.hidden }.mapNotNull(::message),
+    closing = ask.closingInstruction?.let { section(SectionRole.System, wrappers[it], SectionOrigin.Wrapper(it)) },
   )
 
   private fun message(message: ChatMessage): AssembledSection? =

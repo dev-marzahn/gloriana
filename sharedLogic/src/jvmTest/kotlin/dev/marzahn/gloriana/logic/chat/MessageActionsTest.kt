@@ -131,7 +131,7 @@ class MessageActionsTest {
     replied("Another reply")
     val recalled = rows().drop(1)
 
-    val result = assertIs<RecallResult.Recalled>(actions.recall(message(1)))
+    val result = assertIs<RecallResult.Recalled>(actions.recall(chatId, message(1)))
 
     assertEquals("Question", result.undo.composerText)
     assertEquals(listOf(0L), rows().map { it.message.position })
@@ -142,14 +142,26 @@ class MessageActionsTest {
   fun recallingACharacterMessageHandsBackNoText() = story {
     replied("Reply")
 
-    val result = assertIs<RecallResult.Recalled>(actions.recall(message(2)))
+    val result = assertIs<RecallResult.Recalled>(actions.recall(chatId, message(2)))
 
     assertNull(result.undo.composerText)
   }
 
   @Test
   fun recallingAMessageThatIsGoneSaysSo() = story {
-    assertEquals(RecallResult.Gone, actions.recall(Uuid.random()))
+    assertEquals(RecallResult.Gone, actions.recall(chatId, Uuid.random()))
+  }
+
+  @Test
+  fun recallingAMessageOfAnotherChatSaysGoneAndChangesNothing() = story {
+    replied("Reply")
+    val other = StoryChat.started(library)
+    val before = rows()
+
+    assertEquals(RecallResult.Gone, actions.recall(chatId, other.message(0)))
+
+    assertEquals(before, rows())
+    assertEquals(1, other.rows().size)
   }
 
   @Test
@@ -160,7 +172,7 @@ class MessageActionsTest {
     actions.setHidden(chatId, setOf(message(2)), hidden = true)
     replied("Later reply")
     val before = rows()
-    val recalled = assertIs<RecallResult.Recalled>(actions.recall(message(1)))
+    val recalled = assertIs<RecallResult.Recalled>(actions.recall(chatId, message(1)))
 
     assertEquals(MessageActionResult.Done, actions.undoRecall(recalled.undo))
 
@@ -173,7 +185,7 @@ class MessageActionsTest {
     replied("Reply")
     val draft = checkNotNull(library.replyRows.startReply(chatId, "Next question", characterId))
     val beforeTheDiscardedReply = rows().dropLast(1)
-    val recalled = assertIs<RecallResult.Recalled>(actions.recall(message(1)))
+    val recalled = assertIs<RecallResult.Recalled>(actions.recall(chatId, message(1)))
 
     assertEquals(MessageActionResult.Done, actions.undoRecall(recalled.undo))
 
@@ -188,7 +200,7 @@ class MessageActionsTest {
   @Test
   fun undoingARecallAfterTheChatMovedOnSaysGoneAndChangesNothing() = story {
     replied("Reply")
-    val recalled = assertIs<RecallResult.Recalled>(actions.recall(message(1)))
+    val recalled = assertIs<RecallResult.Recalled>(actions.recall(chatId, message(1)))
     replied("A new reply")
     val after = rows()
 
@@ -202,7 +214,7 @@ class MessageActionsTest {
     replied("Reply")
     replied("Another reply")
     actions.deleteMessages(chatId, setOf(message(1), message(2)))
-    val recalled = assertIs<RecallResult.Recalled>(actions.recall(rows()[1].message.id))
+    val recalled = assertIs<RecallResult.Recalled>(actions.recall(chatId, rows()[1].message.id))
     replied("A new reply")
     val after = rows()
 
@@ -214,7 +226,7 @@ class MessageActionsTest {
   @Test
   fun undoingARecallAfterTheMessageBeforeItWasDeletedSaysGone() = story {
     replied("Reply")
-    val recalled = assertIs<RecallResult.Recalled>(actions.recall(message(1)))
+    val recalled = assertIs<RecallResult.Recalled>(actions.recall(chatId, message(1)))
     actions.deleteMessages(chatId, setOf(message(0)))
 
     assertEquals(MessageActionResult.Gone, actions.undoRecall(recalled.undo))
@@ -248,7 +260,7 @@ class MessageActionsTest {
   @Test
   fun undoingARecallInAChatThatIsGoneSaysSo() = story {
     replied("Reply")
-    val recalled = assertIs<RecallResult.Recalled>(actions.recall(message(1)))
+    val recalled = assertIs<RecallResult.Recalled>(actions.recall(chatId, message(1)))
     library.repository.delete(chatId)
 
     assertEquals(MessageActionResult.Gone, actions.undoRecall(recalled.undo))
@@ -257,7 +269,7 @@ class MessageActionsTest {
   @Test
   fun undoingARecallClearsASpeakerNoLongerInTheChat() = story {
     replied("Reply")
-    val recalled = assertIs<RecallResult.Recalled>(actions.recall(message(1)))
+    val recalled = assertIs<RecallResult.Recalled>(actions.recall(chatId, message(1)))
     library.characters.chats.keepWithout(characterId)
 
     assertEquals(MessageActionResult.Done, actions.undoRecall(recalled.undo))
@@ -284,7 +296,7 @@ class MessageActionsTest {
       assertEquals(before, rows(), point.key)
     }
     library.faults.failing = ChatWritePoint.MessageSwipesRemoved
-    assertEquals(RecallResult.Failed, actions.recall(message(1)))
+    assertEquals(RecallResult.Failed, actions.recall(chatId, message(1)))
     assertEquals(before, rows())
     assertEquals(emptyList(), library.database.tombstoneDao().all())
   }
@@ -292,7 +304,7 @@ class MessageActionsTest {
   @Test
   fun anUndoCutShortLeavesTheRecallStanding() = story {
     replied("Reply")
-    val recalled = assertIs<RecallResult.Recalled>(actions.recall(message(1)))
+    val recalled = assertIs<RecallResult.Recalled>(actions.recall(chatId, message(1)))
     val after = rows()
     val tombstones = tombstones()
     library.faults.failing = ChatWritePoint.RecalledMessagesWritten
@@ -310,7 +322,7 @@ class MessageActionsTest {
     library.faults.failing = ChatWritePoint.MessageEdited
     assertEquals(MessageActionResult.StorageFull, actions.editMessage(message(2), "Edited"))
     library.faults.failing = ChatWritePoint.MessageSwipesRemoved
-    assertEquals(RecallResult.StorageFull, actions.recall(message(1)))
+    assertEquals(RecallResult.StorageFull, actions.recall(chatId, message(1)))
   }
 
   private fun List<MessageWithSwipes>.ids(): Set<Uuid> = map { it.message.id }.toSet()

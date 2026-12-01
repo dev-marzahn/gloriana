@@ -1,6 +1,7 @@
 package dev.marzahn.gloriana.logic.chat.storage
 
 import dev.marzahn.gloriana.logic.chat.ChatWritePoint
+import dev.marzahn.gloriana.logic.chat.DraftKind
 import dev.marzahn.gloriana.logic.chat.SwipeState
 import dev.marzahn.gloriana.logic.debug.Faults
 import dev.marzahn.gloriana.logic.storage.UpdatedAtClock
@@ -11,17 +12,31 @@ internal class DraftSettling(
   private val clock: UpdatedAtClock,
   private val faults: Faults,
 ) {
-  suspend fun settle(draft: SwipeDraftEntity, state: SwipeState): DraftSettled {
+  suspend fun settle(draft: SwipeDraftEntity, state: SwipeState, kind: DraftKind): DraftSettled {
     drafts.delete(draft.id)
+    return when (kind) {
+      is DraftKind.Continuation -> extended(draft, state, kind.swipeIndex)
+      is DraftKind.NewSwipe -> added(draft, state, shown = kind.shows(state))
+    }
+  }
+
+  suspend fun settleUnfinished(leftover: SwipeDraftEntity): DraftSettled {
+    drafts.delete(leftover.id)
+    val unfinished = SwipeState.Unfinished
+    val continued = leftover.continuesSwipe ?: return added(leftover, unfinished, shown = true)
+    return extended(leftover, unfinished, continued)
+  }
+
+  private suspend fun added(draft: SwipeDraftEntity, state: SwipeState, shown: Boolean): DraftSettled {
     val last = drafts.lastSwipeIndex(draft.messageId)
-    val keptAsSwipe = draft.text.isNotEmpty() || draft.reasoning.isNotEmpty() || state == SwipeState.Failed
+    val keptAsSwipe = draft.hasText || state == SwipeState.Failed
     val now = clock.now()
     return when {
       keptAsSwipe -> {
         val added = (last ?: -1) + 1
         chats.insert(SwipeEntity(draft.id, draft.messageId, added, draft.text, draft.reasoning, state, now))
         faults.reached(ChatWritePoint.DraftSwipeWritten)
-        drafts.showSwipe(draft.messageId, added, now)
+        if (shown) drafts.showSwipe(draft.messageId, added, now)
         DraftSettled.SwipeAdded
       }
       last == null -> {
@@ -32,6 +47,29 @@ internal class DraftSettling(
       else -> DraftSettled.PreviousSwipeKept
     }
   }
+
+  private suspend fun extended(draft: SwipeDraftEntity, state: SwipeState, swipeIndex: Int): DraftSettled {
+    val swipe = drafts.swipe(draft.messageId, swipeIndex)
+    return when {
+      swipe == null || state == SwipeState.Failed -> DraftSettled.ContinuationDropped
+      !draft.hasText -> DraftSettled.PreviousSwipeKept
+      else -> {
+        val now = clock.now()
+        drafts.update(
+          swipe.copy(
+            text = swipe.text + draft.text,
+            reasoning = swipe.reasoning + draft.reasoning,
+            state = state,
+            updatedAt = clock.updatedAt(swipe.updatedAt, now),
+          ),
+        )
+        drafts.showSwipe(draft.messageId, swipeIndex, now)
+        DraftSettled.SwipeExtended
+      }
+    }
+  }
 }
 
-internal enum class DraftSettled { SwipeAdded, MessageRemoved, PreviousSwipeKept }
+private val SwipeDraftEntity.hasText: Boolean get() = text.isNotEmpty() || reasoning.isNotEmpty()
+
+internal enum class DraftSettled { SwipeAdded, SwipeExtended, MessageRemoved, PreviousSwipeKept, ContinuationDropped }

@@ -131,26 +131,28 @@ internal class ReplyHarness(
     tokenFactors,
     SecretsCheck(connections.vault),
   )
+  private val generations = GenerationRun(
+    library.repository,
+    assembly,
+    ReplyStream(api, library.replyRows, log, saveInterval),
+    tokenFactors,
+    log,
+    fixedMoments,
+    library.contextLogs,
+  )
+  private val starts = GenerationStarts(preparation, TaskRunner(scope, keepAlive), live)
+  private val replyRun = ReplyRun(generations, library.replyRows, live, log)
   val writer = ReplyWriter(
     library.repository,
-    preparation,
+    starts,
     library.replyRows,
     LeftoverDraftsAtStart(library.leftoverDrafts, DatabaseOpenedAtStart(library.database, scope), scope),
-    TaskRunner(scope, keepAlive),
-    ReplyRun(
-      library.repository,
-      library.replyRows,
-      assembly,
-      ReplyStream(api, library.replyRows, log, saveInterval),
-      tokenFactors,
-      live,
-      log,
-      fixedMoments,
-      library.contextLogs,
-    ),
+    replyRun,
     live,
     fixedMoments,
   )
+  val impersonations = ImpersonationWriter(starts, ImpersonationRun(generations, live), live)
+  val removals = MessageRemovals(library.repository, library.messageActions, live, replyRun)
 
   fun characterDeletes(chats: ChatsWithCharacter = library.characters.chats) =
     CharacterDeletes(library.characters.repository, chats, live, scope)
@@ -177,11 +179,16 @@ internal class ReplyHarness(
     (writer.send(chatId, text) as ReplyStartResult.Started).messageId
 
   suspend fun arrivedSome(chatId: Uuid) = withTimeout(10.seconds) {
-    writer.replies.first { (it[chatId] as? LiveReply.Writing)?.text?.text?.isNotEmpty() == true }
+    writer.replies.first { (it[chatId] as? LiveReply.Writing)?.arrived?.text?.isNotEmpty() == true }
   }
 
   suspend fun settled(chatId: Uuid): LiveReply? = withTimeout(10.seconds) {
     writer.replies.first { it[chatId] !is LiveReply.Writing }[chatId]
+  }
+
+  suspend fun impersonated(chatId: Uuid): LiveImpersonation = withTimeout(10.seconds) {
+    val settled = impersonations.impersonations.first { it[chatId] != null && it[chatId] !is LiveImpersonation.Writing }
+    settled.getValue(chatId)
   }
 
   override fun close() {

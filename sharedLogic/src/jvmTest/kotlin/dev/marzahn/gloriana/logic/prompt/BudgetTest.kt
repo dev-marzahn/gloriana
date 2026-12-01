@@ -52,7 +52,8 @@ private fun assembled(
   format: ApiFormat = ApiFormat.OpenAiChatCompletions,
   counter: TokenCounter = lengthCounter(),
 ): AssembledPrompt = runBlocking {
-  PromptAssembly(counter).assemble(source, messages, fixedMoment, Uuid.random(), target(contextTokens, format))
+  val target = target(contextTokens, format)
+  PromptAssembly(counter).assemble(source, messages, PromptAsk.NextReply, fixedMoment, Uuid.random(), target)
 }
 
 private val AssembledPrompt.messageIds: List<Uuid>

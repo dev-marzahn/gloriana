@@ -9,6 +9,7 @@ import dev.marzahn.gloriana.logic.contextlog.RequestFailure
 import dev.marzahn.gloriana.logic.contextlog.RequestKind
 import dev.marzahn.gloriana.logic.tokens.CountKind
 import dev.marzahn.gloriana.logic.tokens.TokenCount
+import dev.marzahn.gloriana.ui.presets.title
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.ic_face
 import dev.marzahn.gloriana.ui.resources.ic_forum
@@ -16,7 +17,10 @@ import dev.marzahn.gloriana.ui.resources.ic_person
 import dev.marzahn.gloriana.ui.resources.ic_view_list
 import dev.marzahn.gloriana.ui.resources.log_estimate
 import dev.marzahn.gloriana.ui.resources.log_history_messages
+import dev.marzahn.gloriana.ui.resources.log_kind_continue
+import dev.marzahn.gloriana.ui.resources.log_kind_impersonate
 import dev.marzahn.gloriana.ui.resources.log_kind_reply
+import dev.marzahn.gloriana.ui.resources.log_kind_swipe
 import dev.marzahn.gloriana.ui.resources.log_name_character_note
 import dev.marzahn.gloriana.ui.resources.log_name_description
 import dev.marzahn.gloriana.ui.resources.log_name_example_messages
@@ -70,9 +74,14 @@ internal fun spokenTokens(count: TokenCount): String {
 }
 
 @Composable
-internal fun kindName(kind: RequestKind): String = when (kind) {
-  RequestKind.Reply -> stringResource(Res.string.log_kind_reply)
-}
+internal fun kindName(kind: RequestKind): String = stringResource(
+  when (kind) {
+    RequestKind.Reply -> Res.string.log_kind_reply
+    RequestKind.Swipe -> Res.string.log_kind_swipe
+    RequestKind.Continue -> Res.string.log_kind_continue
+    RequestKind.Impersonate -> Res.string.log_kind_impersonate
+  },
+)
 
 @Composable
 internal fun reason(failure: RequestFailure): String = stringResource(
@@ -96,6 +105,7 @@ internal fun rowName(row: PromptRow.Section): String = when (val origin = row.or
   LogOrigin.OpeningTurn -> stringResource(Res.string.log_name_opening_turn)
   is LogOrigin.Character -> stringResource(origin.part.label)
   is LogOrigin.Persona -> origin.name
+  is LogOrigin.Wrapper -> stringResource(origin.prompt.title)
 }
 
 @Composable
@@ -107,7 +117,8 @@ internal fun originLine(row: PromptRow): OriginLine = when (row) {
   is PromptRow.Section -> {
     val (icon, label) = when (row.origin) {
       is LogOrigin.PresetEntry -> Res.drawable.ic_view_list to Res.string.log_origin_preset_entry
-      LogOrigin.NewChat, LogOrigin.OpeningTurn -> Res.drawable.ic_view_list to Res.string.log_origin_preset
+      LogOrigin.NewChat, LogOrigin.OpeningTurn, is LogOrigin.Wrapper ->
+        Res.drawable.ic_view_list to Res.string.log_origin_preset
       is LogOrigin.Character -> Res.drawable.ic_face to Res.string.log_origin_character
       is LogOrigin.Persona -> Res.drawable.ic_person to Res.string.log_origin_persona
     }
@@ -122,7 +133,7 @@ internal fun originLine(row: PromptRow): OriginLine = when (row) {
 
 private val LogOrigin.Placed.namesItsRole: Boolean
   get() = when (this) {
-    is LogOrigin.PresetEntry, LogOrigin.NewChat, LogOrigin.OpeningTurn -> true
+    is LogOrigin.PresetEntry, LogOrigin.NewChat, LogOrigin.OpeningTurn, is LogOrigin.Wrapper -> true
     is LogOrigin.Character -> part == CharacterPart.CharacterNote
     is LogOrigin.Persona -> false
   }

@@ -5,6 +5,7 @@ import androidx.room.Insert
 import androidx.room.Query
 import androidx.room.Transaction
 import androidx.room.TypeConverters
+import androidx.room.Update
 import androidx.room.Upsert
 import dev.marzahn.gloriana.logic.chat.MessageRole
 import dev.marzahn.gloriana.logic.storage.INSERT_TOMBSTONES
@@ -259,6 +260,12 @@ internal interface SwipeDraftDao {
 
   @Query("SELECT MAX(swipeIndex) FROM $SWIPES_TABLE WHERE messageId = :messageId")
   suspend fun lastSwipeIndex(messageId: Uuid): Int?
+
+  @Query("SELECT * FROM $SWIPES_TABLE WHERE messageId = :messageId AND swipeIndex = :swipeIndex")
+  suspend fun swipe(messageId: Uuid, swipeIndex: Int): SwipeEntity?
+
+  @Update
+  suspend fun update(swipe: SwipeEntity)
 
   @Query("SELECT * FROM $MESSAGES_TABLE WHERE id = :id")
   suspend fun message(id: Uuid): MessageEntity?

@@ -62,6 +62,7 @@ private fun assembled(
   val prompt = PromptAssembly(lengthCounter()).assemble(
     PromptSource(character, Pronouns.None, persona, PresetContent(entries, wrappers)),
     messages,
+    PromptAsk.NextReply,
     fixedMoment,
     Uuid.random(),
     target(contextTokens = Int.MAX_VALUE),

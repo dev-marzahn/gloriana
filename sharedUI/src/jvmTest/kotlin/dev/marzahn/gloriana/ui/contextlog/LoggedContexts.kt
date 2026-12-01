@@ -35,15 +35,18 @@ internal fun summary(
   total: TokenCount = exact(1_240),
   failure: RequestFailure? = null,
   latest: String = "Where did you leave the map?",
+  kind: RequestKind = RequestKind.Reply,
+  writesAs: String = "Ada",
 ) = ContextLogSummary(
   id = Uuid.random(),
   chatId = Uuid.random(),
   sentAt = Clock.System.now(),
-  kind = RequestKind.Reply,
+  kind = kind,
   failure = failure,
   model = "stub-model",
   total = total,
   latestMessage = latest,
+  writesAs = writesAs,
 )
 
 internal fun contextLog(

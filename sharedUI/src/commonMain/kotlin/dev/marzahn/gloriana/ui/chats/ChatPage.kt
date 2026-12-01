@@ -98,7 +98,7 @@ fun shownMessages(stored: List<ChatMessage>, live: LiveReply?): List<ShownMessag
     ShownMessage(
       message.id,
       byUser = message.role == MessageRole.User,
-      text = if (reply is LiveReply.Writing) reply.text.text else message.shown.text,
+      text = if (reply is LiveReply.Writing) reply.arrived.text else message.shown.text,
       look = reply?.look() ?: message.shown.state.look(),
     )
   }
@@ -107,7 +107,7 @@ fun shownMessages(stored: List<ChatMessage>, live: LiveReply?): List<ShownMessag
 }
 
 private fun LiveReply.shownAlone() =
-  ShownMessage(messageId, byUser = false, text = if (this is LiveReply.Writing) text.text else "", look = look())
+  ShownMessage(messageId, byUser = false, text = if (this is LiveReply.Writing) arrived.text else "", look = look())
 
 private fun LiveReply.look(): MessageLook = when (this) {
   is LiveReply.Writing -> MessageLook.Writing

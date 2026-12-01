@@ -13,6 +13,7 @@ import dev.marzahn.gloriana.logic.chat.ReplyText
 import dev.marzahn.gloriana.logic.chat.SwipeState
 import dev.marzahn.gloriana.logic.generation.LiveReply
 import dev.marzahn.gloriana.logic.generation.ReplyFailure
+import dev.marzahn.gloriana.logic.generation.ReplyKind
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -118,10 +119,10 @@ class ChatsViewModelTest {
     val chat = chat(LatestText(MessageRole.User, "Hi", position = 1))
 
     rowsOf(chat) { model ->
-      source.replies.value = mapOf(chat.id to LiveReply.Writing(Uuid.random(), ReplyText("Once", "")))
+      source.replies.value = mapOf(chat.id to LiveReply.Writing(Uuid.random(), ReplyKind.Reply, ReplyText("Once", "")))
       assertEquals(ChatRowStatus.Writing, model.rows { it.single().status != null }.single().status)
 
-      source.replies.value = mapOf(chat.id to LiveReply.Failed(Uuid.random(), ReplyFailure.Refused))
+      source.replies.value = mapOf(chat.id to LiveReply.Failed(Uuid.random(), ReplyKind.Reply, ReplyFailure.Refused))
       assertEquals(ChatRowStatus.Failed, model.rows { it.single().status != ChatRowStatus.Writing }.single().status)
     }
   }
@@ -132,12 +133,13 @@ class ChatsViewModelTest {
     val messageId = Uuid.random()
 
     rowsOf(chat) { model ->
-      source.replies.value = mapOf(chat.id to LiveReply.Writing(messageId, ReplyText("Once", "")))
+      source.replies.value = mapOf(chat.id to LiveReply.Writing(messageId, ReplyKind.Reply, ReplyText("Once", "")))
       model.rows { it.single().status == ChatRowStatus.Writing }
       val builtWhileWriting = picturesMade
 
-      source.replies.value = mapOf(chat.id to LiveReply.Writing(messageId, ReplyText("Once upon", "")))
-      source.replies.value = mapOf(chat.id to LiveReply.Writing(messageId, ReplyText("Once upon a time", "")))
+      fun writing(text: String) = mapOf(chat.id to LiveReply.Writing(messageId, ReplyKind.Reply, ReplyText(text, "")))
+      source.replies.value = writing("Once upon")
+      source.replies.value = writing("Once upon a time")
       source.chats.value = listOf(chat.copy(title = "Wren again"))
       model.rows { it.single().title == "Wren again" }
 

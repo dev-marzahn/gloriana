@@ -213,6 +213,7 @@ internal class ChatSender(
       when (val result = start.start()) {
         is ReplyStartResult.Started, ReplyStartResult.ReplyRunning, ReplyStartResult.ChatGone,
         ReplyStartResult.CharacterGone, ReplyStartResult.NothingToRetry, ReplyStartResult.NothingToSend,
+        ReplyStartResult.Impersonating, ReplyStartResult.MessageNotLive,
         -> Unit
         ReplyStartResult.NoConnection -> askForConnection(start)
         is ReplyStartResult.KeysNotReady -> keysNotReady(start, result)

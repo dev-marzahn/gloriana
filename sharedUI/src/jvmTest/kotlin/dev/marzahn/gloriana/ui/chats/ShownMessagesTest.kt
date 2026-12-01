@@ -7,6 +7,7 @@ import dev.marzahn.gloriana.logic.chat.Swipe
 import dev.marzahn.gloriana.logic.chat.SwipeState
 import dev.marzahn.gloriana.logic.generation.LiveReply
 import dev.marzahn.gloriana.logic.generation.ReplyFailure
+import dev.marzahn.gloriana.logic.generation.ReplyKind
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.uuid.Uuid
@@ -21,7 +22,7 @@ class ShownMessagesTest {
 
   @Test
   fun aReplyBeingWrittenIsShownAfterTheStoredMessagesBeforeItIsStored() {
-    val live = LiveReply.Writing(replyId, ReplyText("Mira looks", ""))
+    val live = LiveReply.Writing(replyId, ReplyKind.Reply, ReplyText("Mira looks", ""))
 
     val shown = shownMessages(listOf(greeting, sent), live)
 
@@ -31,7 +32,7 @@ class ShownMessagesTest {
 
   @Test
   fun aReplyThatFailedBeforeItWasStoredStillShowsItsFailure() {
-    val live = LiveReply.Failed(replyId, ReplyFailure.NotSavedStorageFull)
+    val live = LiveReply.Failed(replyId, ReplyKind.Reply, ReplyFailure.NotSavedStorageFull)
 
     val shown = shownMessages(listOf(greeting, sent), live)
 
@@ -41,7 +42,7 @@ class ShownMessagesTest {
   @Test
   fun aStoredReplyIsShownOnceWithTheLiveText() {
     val reply = stored(2, MessageRole.Character, "")
-    val live = LiveReply.Writing(reply.id, ReplyText("Mira looks up.", ""))
+    val live = LiveReply.Writing(reply.id, ReplyKind.Reply, ReplyText("Mira looks up.", ""))
 
     val shown = shownMessages(listOf(greeting, sent, reply), live)
 

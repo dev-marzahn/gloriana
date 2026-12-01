@@ -51,9 +51,9 @@ internal class MessageWrites(
       MessageActionResult.Done
     }
 
-  suspend fun recall(messageId: Uuid): RecallResult = database.writeTransaction {
+  suspend fun recall(chatId: Uuid, messageId: Uuid): RecallResult = database.writeTransaction {
     val recalled = dao.messageAndLater(messageId)
-    if (recalled.isEmpty()) return@writeTransaction RecallResult.Gone
+    if (recalled.firstOrNull()?.message?.chatId != chatId) return@writeTransaction RecallResult.Gone
     remove(recalled.map { it.message.id }.chunked(KEYS_PER_QUERY))
     val lastLeft = dao.lastMessage(recalled.first().message.chatId)?.id
     RecallResult.Recalled(RecallUndo(recalled, lastLeft))

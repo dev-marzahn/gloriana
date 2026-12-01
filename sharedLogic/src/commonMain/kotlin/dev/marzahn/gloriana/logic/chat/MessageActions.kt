@@ -19,11 +19,10 @@ class MessageActions internal constructor(private val writes: MessageWrites) {
   suspend fun deleteMessages(chatId: Uuid, messageIds: Set<Uuid>): MessageActionResult =
     mappingStorageFailures { writes.delete(chatId, messageIds) }
 
-  suspend fun recall(messageId: Uuid): RecallResult =
+  suspend fun recall(chatId: Uuid, messageId: Uuid): RecallResult =
     failingAs({ if (it.isStorageFull()) RecallResult.StorageFull else RecallResult.Failed }) {
-      writes.recall(messageId)
+      writes.recall(chatId, messageId)
     }
-
   suspend fun undoRecall(undo: RecallUndo): MessageActionResult = mappingStorageFailures { writes.restore(undo) }
 
   private suspend fun mappingStorageFailures(write: suspend () -> MessageActionResult): MessageActionResult =

@@ -98,6 +98,7 @@ internal data class SwipeDraftEntity(
   val text: String,
   val reasoning: String,
   val updatedAt: Long,
+  val continuesSwipe: Int? = null,
 )
 
 internal data class ChatRows(

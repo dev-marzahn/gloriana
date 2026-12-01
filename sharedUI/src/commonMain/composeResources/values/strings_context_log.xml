@@ -14,10 +14,15 @@
     <string name="context_log_see_kept">See the logs kept</string>
 
     <string name="log_kind_reply">Reply</string>
+    <string name="log_kind_swipe">Swipe</string>
+    <string name="log_kind_continue">Continue</string>
+    <string name="log_kind_impersonate">Impersonate</string>
     <string name="log_failed">Failed</string>
     <string name="log_mark_after">· %1$s</string>
     <string name="log_failed_spoken">failed</string>
     <string name="log_answering_you">Answering You: %1$s</string>
+    <string name="log_continuing">Continuing %1$s: %2$s</string>
+    <string name="log_writing_as">Writing your next message as %1$s</string>
     <string name="log_tokens_and_model">%1$s · %2$s</string>
     <plurals name="log_tokens">
         <item quantity="one">%1$s token</item>

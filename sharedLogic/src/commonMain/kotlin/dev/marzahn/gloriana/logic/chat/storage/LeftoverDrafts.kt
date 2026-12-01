@@ -2,7 +2,6 @@ package dev.marzahn.gloriana.logic.chat.storage
 
 import dev.marzahn.gloriana.logic.app.ProblemLog
 import dev.marzahn.gloriana.logic.app.failingAs
-import dev.marzahn.gloriana.logic.chat.SwipeState
 import dev.marzahn.gloriana.logic.storage.GlorianaDatabase
 import dev.marzahn.gloriana.logic.storage.writeTransaction
 
@@ -18,7 +17,7 @@ internal class LeftoverDrafts(
     log.record("A leftover draft could not be kept as unfinished", cause)
     false
   }) {
-    database.writeTransaction { settling.settle(draft, SwipeState.Unfinished) }
+    database.writeTransaction { settling.settleUnfinished(draft) }
     true
   }
 }

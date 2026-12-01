@@ -8,6 +8,7 @@ import dev.marzahn.gloriana.logic.connection.api.PromptSection
 import dev.marzahn.gloriana.logic.personas.PersonaInPrompt
 import dev.marzahn.gloriana.logic.presets.FilledWith
 import dev.marzahn.gloriana.logic.presets.PresetContent
+import dev.marzahn.gloriana.logic.presets.WrapperPrompt
 import dev.marzahn.gloriana.logic.prompt.macros.MacroContext
 import dev.marzahn.gloriana.logic.prompt.macros.MacroMoment
 import dev.marzahn.gloriana.logic.tokens.TokenCount
@@ -37,6 +38,8 @@ sealed interface SectionOrigin {
   data object CharacterNote : SectionOrigin
 
   data object OpeningTurn : SectionOrigin
+
+  data class Wrapper(val prompt: WrapperPrompt) : SectionOrigin
 }
 
 internal class AssembledSection(val section: PromptSection, val origin: SectionOrigin)
@@ -53,11 +56,12 @@ class PromptAssembly(private val counter: TokenCounter) {
   suspend fun assemble(
     source: PromptSource,
     messages: List<ChatMessage>,
+    ask: PromptAsk,
     moment: MacroMoment,
     chatId: Uuid,
     target: PromptTarget,
   ): AssembledPrompt {
-    val placed = place(gather(source, messages, source.macroContext(moment, chatId)))
+    val placed = place(gather(source, messages, ask, source.macroContext(moment, chatId)))
     return withinBudget(placed, target, counter)
   }
 }

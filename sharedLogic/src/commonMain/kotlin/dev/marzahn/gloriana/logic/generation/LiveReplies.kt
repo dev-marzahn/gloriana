@@ -1,7 +1,10 @@
 package dev.marzahn.gloriana.logic.generation
 
+import dev.marzahn.gloriana.logic.chat.ChatMessage
 import dev.marzahn.gloriana.logic.chat.ReplyDraft
 import dev.marzahn.gloriana.logic.chat.ReplyText
+import dev.marzahn.gloriana.logic.contextlog.RequestKind
+import dev.marzahn.gloriana.logic.prompt.PromptAsk
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -17,19 +20,51 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlin.uuid.Uuid
 
-internal class RunningReply(val chatId: Uuid, val draft: ReplyDraft, val material: ReplyMaterial) {
+internal enum class Interruption { Stopped, Discarded }
+
+internal sealed class RunningGeneration(val chatId: Uuid, val material: ReplyMaterial) {
   val arrived = MutableStateFlow(ReplyText.Empty)
-  val stopped = CompletableDeferred<Unit>()
-  private val ended = CompletableDeferred<Unit>()
+  val interrupted = CompletableDeferred<Interruption>()
+  private val ended = MutableStateFlow<GenerationEnd?>(null)
 
-  val writing: Flow<Pair<Uuid, LiveReply>> = arrived.map { chatId to LiveReply.Writing(draft.messageId, it) }
+  abstract val ask: PromptAsk
+  abstract val requestKind: RequestKind
 
-  fun endsNow(): Boolean = ended.complete(Unit)
+  abstract fun history(messages: List<ChatMessage>): List<ChatMessage>
+
+  fun endsWith(end: GenerationEnd): Boolean = ended.compareAndSet(null, end)
+
+  val end: GenerationEnd? get() = ended.value
+}
+
+internal class RemovalClaim(val discarded: RunningReply?)
+
+internal class RunningReply(chatId: Uuid, val draft: ReplyDraft, material: ReplyMaterial) :
+  RunningGeneration(chatId, material) {
+  val kind: ReplyKind = draft.kind.replyKind
+
+  override val ask = kind.ask
+  override val requestKind = kind.requestKind
+
+  override fun history(messages: List<ChatMessage>) = kind.history(messages, draft.messageId)
+
+  val writing: Flow<Pair<Uuid, LiveReply>> =
+    arrived.map { chatId to LiveReply.Writing(draft.messageId, kind, draft.startsFrom + it) }
+}
+
+internal class RunningImpersonation(chatId: Uuid, material: ReplyMaterial) : RunningGeneration(chatId, material) {
+  override val ask = PromptAsk.Impersonation
+  override val requestKind = RequestKind.Impersonate
+
+  override fun history(messages: List<ChatMessage>) = messages
+
+  val writing: Flow<Pair<Uuid, LiveImpersonation>> =
+    arrived.map { chatId to LiveImpersonation.Writing(it.text) }
 }
 
 private data class ChatsInUse(
   val busy: Set<Uuid> = emptySet(),
-  val running: Map<Uuid, RunningReply> = emptyMap(),
+  val running: Map<Uuid, RunningGeneration> = emptyMap(),
 ) {
   fun claimed(chatId: Uuid) = copy(busy = busy + chatId)
 
@@ -39,20 +74,22 @@ private data class ChatsInUse(
 
   fun released(chatIds: Set<Uuid>) = copy(busy = busy - chatIds)
 
-  fun tracking(reply: RunningReply) = copy(running = running + (reply.chatId to reply))
+  fun tracking(generation: RunningGeneration) = copy(running = running + (generation.chatId to generation))
 
-  fun forgetting(reply: RunningReply) = released(reply.chatId).copy(running = running - reply.chatId)
+  fun forgetting(generation: RunningGeneration) =
+    released(generation.chatId).copy(running = running - generation.chatId)
 }
 
 internal class LiveReplies {
   private val inUse = MutableStateFlow(ChatsInUse())
   private val settled = MutableStateFlow<Map<Uuid, LiveReply>>(emptyMap())
+  private val settledImpersonations = MutableStateFlow<Map<Uuid, LiveImpersonation>>(emptyMap())
 
-  @OptIn(ExperimentalCoroutinesApi::class)
-  val replies: Flow<Map<Uuid, LiveReply>> = combine(
-    inUse.map { it.running }.distinctUntilChanged().flatMapLatest(::writing),
-    settled,
-  ) { writing, settled -> settled + writing }
+  val replies: Flow<Map<Uuid, LiveReply>> =
+    settled.withWriting { running -> running.filterIsInstance<RunningReply>().map { it.writing } }
+
+  val impersonations: Flow<Map<Uuid, LiveImpersonation>> =
+    settledImpersonations.withWriting { running -> running.filterIsInstance<RunningImpersonation>().map { it.writing } }
 
   fun claim(chatId: Uuid): Boolean = chatId !in inUse.getAndUpdate { it.claimed(chatId) }.busy
 
@@ -74,22 +111,41 @@ internal class LiveReplies {
     }
   }
 
+  suspend fun claimDiscarding(chatId: Uuid, takes: (RunningReply) -> Boolean): RemovalClaim? {
+    var discarded: RunningReply? = null
+    while (true) {
+      val before = inUse.getAndUpdate { it.claimed(chatId) }
+      if (chatId !in before.busy) return RemovalClaim(discarded)
+      val running = before.running[chatId]
+      if (running != null && (running !is RunningReply || !takes(running))) return null
+      if (running is RunningReply && running.interrupted.complete(Interruption.Discarded)) discarded = running
+      inUse.first { it != before }
+    }
+  }
+
   fun release(chatIds: Set<Uuid>) = inUse.update { it.released(chatIds) }
 
-  fun track(reply: RunningReply) = inUse.update { it.tracking(reply) }
+  fun track(generation: RunningGeneration) = inUse.update { it.tracking(generation) }
 
   fun stop(chatId: Uuid) {
-    inUse.value.running[chatId]?.stopped?.complete(Unit)
+    inUse.value.running[chatId]?.interrupted?.complete(Interruption.Stopped)
   }
 
   fun changeSettled(change: (Map<Uuid, LiveReply>) -> Map<Uuid, LiveReply>) = settled.update(change)
 
-  fun forget(reply: RunningReply) = inUse.update { it.forgetting(reply) }
+  fun changeImpersonations(change: (Map<Uuid, LiveImpersonation>) -> Map<Uuid, LiveImpersonation>) =
+    settledImpersonations.update(change)
 
-  private fun writing(running: Map<Uuid, RunningReply>): Flow<Map<Uuid, LiveReply>> =
-    if (running.isEmpty()) {
-      flowOf(emptyMap())
-    } else {
-      combine(running.values.map { it.writing }) { pairs -> pairs.toMap() }
-    }
+  fun forget(generation: RunningGeneration) = inUse.update { it.forgetting(generation) }
+
+  @OptIn(ExperimentalCoroutinesApi::class)
+  private fun <L> Flow<Map<Uuid, L>>.withWriting(
+    writing: (Collection<RunningGeneration>) -> List<Flow<Pair<Uuid, L>>>,
+  ): Flow<Map<Uuid, L>> = combine(
+    inUse.map { writing(it.running.values) }.distinctUntilChanged().flatMapLatest(::joined),
+    this,
+  ) { writingNow, settledNow -> settledNow + writingNow }
 }
+
+private fun <L> joined(flows: List<Flow<Pair<Uuid, L>>>): Flow<Map<Uuid, L>> =
+  if (flows.isEmpty()) flowOf(emptyMap()) else combine(flows) { pairs -> pairs.toMap() }

@@ -86,11 +86,11 @@ class MessageActionPromptTest {
 
   @Test
   fun recalledMessagesAreNotSentAndAreSentAgainAfterUndo() = afterOneExchange {
-    val recalled = assertIs<RecallResult.Recalled>(actions.recall(ids[1]))
+    val recalled = assertIs<RecallResult.Recalled>(actions.recall(chatId, ids[1]))
     actions.undoRecall(recalled.undo)
     assertEquals(listOf(GREETING, "First", reply, "Second"), nextPromptHistory())
 
-    actions.recall(ids[1])
+    actions.recall(chatId, ids[1])
     assertEquals(listOf(GREETING, "Rewritten"), nextPromptHistory("Rewritten"))
   }
 }

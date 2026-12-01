@@ -1,12 +1,13 @@
 package dev.marzahn.gloriana.logic.contextlog
 
 import dev.marzahn.gloriana.logic.connection.api.SectionRole
+import dev.marzahn.gloriana.logic.presets.WrapperPrompt
 import dev.marzahn.gloriana.logic.tokens.TokenCount
 import kotlinx.serialization.Serializable
 import kotlin.time.Instant
 import kotlin.uuid.Uuid
 
-enum class RequestKind { Reply }
+enum class RequestKind { Reply, Swipe, Continue, Impersonate }
 
 enum class RequestFailure {
   Unreachable,
@@ -29,6 +30,7 @@ data class ContextLogSummary(
   val model: String,
   val total: TokenCount,
   val latestMessage: String,
+  val writesAs: String,
 )
 
 @Serializable
@@ -50,6 +52,8 @@ sealed interface LogOrigin {
   data class Character(val part: CharacterPart) : Placed
 
   data class Persona(val name: String) : Placed
+
+  data class Wrapper(val prompt: WrapperPrompt) : Placed
 
   data object Message : FromChat
 

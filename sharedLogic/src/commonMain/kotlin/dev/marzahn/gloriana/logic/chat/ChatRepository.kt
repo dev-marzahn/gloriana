@@ -42,6 +42,9 @@ class ChatRepository internal constructor(
   fun messages(chatId: Uuid): Flow<List<ChatMessage>> =
     dao.observeShownMessages(chatId).map { rows -> rows.map { it.toMessage() } }
 
+  internal suspend fun holdsMessage(chatId: Uuid, messageId: Uuid): Boolean =
+    dao.countOfChat(chatId, listOf(messageId)) > 0
+
   suspend fun newChatDefaults(): NewChatDefaults {
     shippedDefaults.written.await()
     return targets.defaults()
