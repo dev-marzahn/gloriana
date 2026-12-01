@@ -293,7 +293,7 @@ class LorebookActivationTest {
 
   @Test
   fun anEntryWithTriggersFiresOnlyForThoseGenerations() {
-    val swipeOnly = LorebookEntryFields(constant = true, triggers = listOf(GenerationType.Swipe.trigger))
+    val swipeOnly = LorebookEntryFields(constant = true, triggers = listOf("swipe"))
     val onSwipes = book("Book", entry("Lamp", swipeOnly))
 
     fun firedOn(type: GenerationType) = fired(scan("Sam: hi"), onSwipes, generationType = type).map { it.content }

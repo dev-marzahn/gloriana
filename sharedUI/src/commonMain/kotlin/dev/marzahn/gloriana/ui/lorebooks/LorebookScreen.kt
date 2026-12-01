@@ -92,10 +92,13 @@ internal fun rememberLorebookPage(route: LorebookPart): LorebookViewModel {
       discard = { sessions.discard(route.edited) },
     ),
     onClose = { sessions.closed(route.edited) },
-    gone = state == LorebookPageState.Gone,
+    gone = state == LorebookPageState.Gone || shown?.lacksPartOf(route) == true,
   )
   return viewModel
 }
+
+private fun LorebookPageState.Shown.lacksPartOf(route: LorebookPart): Boolean =
+  route is LorebookEntryRoute && draft.entries.none { it.id == route.entryId }
 
 @Composable
 internal fun LorebookSaveButton(

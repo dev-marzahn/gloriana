@@ -49,6 +49,7 @@ import dev.marzahn.gloriana.ui.resources.discard_title
 import dev.marzahn.gloriana.ui.resources.export
 import dev.marzahn.gloriana.ui.resources.library_kind_lorebooks
 import dev.marzahn.gloriana.ui.resources.lorebook_add_entry
+import dev.marzahn.gloriana.ui.resources.lorebook_entry_new
 import dev.marzahn.gloriana.ui.resources.lorebook_entry_unnamed
 import dev.marzahn.gloriana.ui.resources.lorebooks_empty
 import dev.marzahn.gloriana.ui.resources.more_for
@@ -364,7 +365,7 @@ class LorebookPageFlowsTest {
       openHarbor(live)
       tapOnPage(Res.string.lorebook_add_entry)
 
-      waitFor(hasText(text(Res.string.lorebook_entry_unnamed)))
+      waitFor(hasText(text(Res.string.lorebook_entry_new)))
       none(hasText(text(Res.string.lorebook_add_entry)))
       back()
 

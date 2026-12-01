@@ -1,0 +1,129 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="lorebook_entry_new">New entry</string>
+    <string name="lorebook_entry_place_of">Entry %1$d of %2$d in %3$s</string>
+    <string name="lorebook_entry_not_saved_in">Not saved yet · in %1$s</string>
+    <string name="lorebook_entry_more">More for this entry</string>
+    <string name="lorebook_entry_remove_chip">Remove %1$s</string>
+    <string name="lorebook_entry_not_number">Use a whole number of 0 or more.</string>
+    <string name="lorebook_entry_msgs">msgs</string>
+    <string name="lorebook_entry_default">Default</string>
+    <string name="lorebook_entry_yes">Yes</string>
+    <string name="lorebook_entry_no">No</string>
+    <string name="lorebook_entry_off">Off</string>
+
+    <string name="lorebook_entry_when_sent">When it's sent</string>
+    <string name="lorebook_entry_on">On</string>
+    <string name="lorebook_entry_on_hint">Off leaves it out of every prompt.</string>
+    <string name="lorebook_entry_sent">Sent</string>
+    <string name="lorebook_entry_sent_on_key">When a key matches</string>
+    <string name="lorebook_entry_sent_always">Always</string>
+    <string name="lorebook_entry_always_hint">Sent whenever the Lorebook applies, keys or not.</string>
+    <string name="lorebook_entry_keys">Keys</string>
+    <string name="lorebook_entry_add_key">Add a key</string>
+    <string name="lorebook_entry_keys_hint">Press Enter after each key. A key in /slashes/ is a regular expression.</string>
+
+    <string name="lorebook_entry_text">Text</string>
+    <string name="lorebook_entry_name">Name</string>
+    <string name="lorebook_entry_name_hint">Names it in this list and in context logs. Never sent.</string>
+    <string name="lorebook_entry_content">Content</string>
+    <string name="lorebook_entry_content_hint">Macros and EJS show as written; they're filled in when it's sent.</string>
+
+    <string name="lorebook_entry_where">Where it goes</string>
+    <string name="lorebook_entry_position">Position</string>
+    <string name="lorebook_entry_depth">Depth</string>
+    <string name="lorebook_entry_depth_hint">0 goes after the last message; 4 goes four messages up.</string>
+    <string name="lorebook_entry_role">Role</string>
+    <string name="lorebook_entry_outlet_name">Outlet name</string>
+    <string name="lorebook_entry_kept_for_export">Not sent in Gloriana yet; kept for export.</string>
+    <string name="lorebook_entry_order">Order</string>
+    <string name="lorebook_entry_order_hint">Among entries in the same place, a higher order goes later.</string>
+
+    <string name="lorebook_entry_more_settings">More settings</string>
+    <string name="lorebook_entry_more_settings_detail">Matching, chance, recursion, groups, timing and filters</string>
+    <string name="lorebook_entry_expanded">Expanded</string>
+    <string name="lorebook_entry_collapsed">Collapsed</string>
+
+    <string name="lorebook_entry_matching">Matching</string>
+    <string name="lorebook_entry_secondary_keys">Secondary keys</string>
+    <string name="lorebook_entry_logic">Logic</string>
+    <string name="lorebook_entry_logic_and_any">And any of them</string>
+    <string name="lorebook_entry_logic_and_all">And all of them</string>
+    <string name="lorebook_entry_logic_not_any">Not any of them</string>
+    <string name="lorebook_entry_logic_not_all">Not all of them</string>
+    <string name="lorebook_entry_logic_and_any_hint">Sent when a key and any secondary key match.</string>
+    <string name="lorebook_entry_logic_and_all_hint">Sent when a key and every secondary key match.</string>
+    <string name="lorebook_entry_logic_not_any_hint">Sent when a key matches and no secondary key does.</string>
+    <string name="lorebook_entry_logic_not_all_hint">Sent when a key matches and not every secondary key does.</string>
+    <string name="lorebook_entry_scan_depth">Scan depth</string>
+    <string name="lorebook_entry_scan_depth_hint">How many recent messages it searches. Empty uses the default.</string>
+    <string name="lorebook_entry_case_sensitive">Case-sensitive</string>
+    <string name="lorebook_entry_whole_words">Whole words</string>
+    <string name="lorebook_entry_also_search">Also search</string>
+    <string name="lorebook_entry_scan_persona_description">Persona description</string>
+    <string name="lorebook_entry_scan_character_description">Character description</string>
+    <string name="lorebook_entry_scan_character_personality">Character personality</string>
+    <string name="lorebook_entry_scan_scenario">Scenario</string>
+    <string name="lorebook_entry_scan_character_note">Character's note</string>
+    <string name="lorebook_entry_scan_creator_notes">Creator notes</string>
+
+    <string name="lorebook_entry_chance_budget">Chance and budget</string>
+    <string name="lorebook_entry_use_chance">Use the chance</string>
+    <string name="lorebook_entry_use_chance_hint">Off: always sent when it matches.</string>
+    <string name="lorebook_entry_chance">Chance</string>
+    <string name="lorebook_entry_chance_hint">How likely it is sent when it matches.</string>
+    <string name="lorebook_entry_chance_range">0 to 100%%</string>
+    <string name="lorebook_entry_ignore_budget">Ignore the budget</string>
+    <string name="lorebook_entry_ignore_budget_hint">Sent even when the Lorebooks' token budget is used up.</string>
+
+    <string name="lorebook_entry_recursion">Recursion</string>
+    <string name="lorebook_entry_not_found">Not found by other entries</string>
+    <string name="lorebook_entry_not_found_hint">Other entries' text never sends it.</string>
+    <string name="lorebook_entry_finds_none">Doesn't find other entries</string>
+    <string name="lorebook_entry_finds_none_hint">Its text never sends other entries.</string>
+    <string name="lorebook_entry_delay_recursion">Delay until recursion</string>
+    <string name="lorebook_entry_delay_recursion_hint">Only other entries' text sends it, from this level on.</string>
+
+    <string name="lorebook_entry_inclusion_group">Inclusion group</string>
+    <string name="lorebook_entry_groups">Groups</string>
+    <string name="lorebook_entry_add_group">Add a group</string>
+    <string name="lorebook_entry_groups_hint">Of the entries in one group that match, only one is sent.</string>
+    <string name="lorebook_entry_prioritise">Prioritise</string>
+    <string name="lorebook_entry_prioritise_hint">Picks the highest order in the group instead of by chance.</string>
+    <string name="lorebook_entry_weight">Weight</string>
+    <string name="lorebook_entry_weight_hint">Its share of the chance within the group.</string>
+    <string name="lorebook_entry_group_scoring">Group scoring</string>
+    <string name="lorebook_entry_group_scoring_hint">Picks the entry with the most matching keys.</string>
+
+    <string name="lorebook_entry_timing">Timing</string>
+    <string name="lorebook_entry_sticky">Sticky</string>
+    <string name="lorebook_entry_sticky_hint">Stays sent for this many messages after it fires.</string>
+    <string name="lorebook_entry_cooldown">Cooldown</string>
+    <string name="lorebook_entry_cooldown_hint">Can't fire again for this many messages after it ends.</string>
+    <string name="lorebook_entry_delay">Delay</string>
+    <string name="lorebook_entry_delay_hint">Can't fire until the chat has this many messages.</string>
+
+    <string name="lorebook_entry_filters">Filters</string>
+    <string name="lorebook_entry_characters">Characters</string>
+    <string name="lorebook_entry_add_character">Add a Character</string>
+    <string name="lorebook_entry_characters_hint">Sent only in chats with these Characters.</string>
+    <string name="lorebook_entry_characters_not_suggested">Sent only in chats with these Characters. Your Characters couldn’t be read, so type their names in full.</string>
+    <string name="lorebook_entry_leave_out">Leave them out instead</string>
+    <string name="lorebook_entry_leave_out_hint">Sent in every chat but theirs.</string>
+    <string name="lorebook_entry_character_tags">Character tags</string>
+    <string name="lorebook_entry_add_tag">Add a tag</string>
+    <string name="lorebook_entry_sent_on">Sent on</string>
+    <string name="lorebook_entry_sent_on_hint">None ticked: on every kind of request.</string>
+    <string name="lorebook_entry_trigger_normal">Replies</string>
+    <string name="lorebook_entry_trigger_swipe">Swipes</string>
+    <string name="lorebook_entry_trigger_continue">Continue</string>
+    <string name="lorebook_entry_trigger_impersonate">Impersonate</string>
+    <string name="lorebook_entry_trigger_regenerate">Regenerate</string>
+    <string name="lorebook_entry_trigger_quiet">Quiet</string>
+
+    <string name="lorebook_entry_from_sillytavern">From SillyTavern</string>
+    <string name="lorebook_entry_automation_id">Automation ID</string>
+    <string name="lorebook_entry_automation_id_hint">Runs a Quick Reply in SillyTavern. Gloriana keeps it for export.</string>
+    <string name="lorebook_entry_vectorized">Vectorized</string>
+    <string name="lorebook_entry_vectorized_hint">Matched by meaning in SillyTavern. Gloriana matches it by its keys and keeps this for export.</string>
+</resources>

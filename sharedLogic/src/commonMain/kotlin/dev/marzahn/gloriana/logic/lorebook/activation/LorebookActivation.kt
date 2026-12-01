@@ -5,6 +5,7 @@ import dev.marzahn.gloriana.logic.lorebook.DepthRole
 import dev.marzahn.gloriana.logic.lorebook.EntryPosition
 import dev.marzahn.gloriana.logic.lorebook.LorebookEntry
 import dev.marzahn.gloriana.logic.lorebook.LorebookEntryFields
+import dev.marzahn.gloriana.logic.lorebook.sentOn
 
 private const val BUDGET_PERCENT = 25
 private const val PERCENT = 100
@@ -60,7 +61,7 @@ private class Candidate(val entry: LorebookEntry, val lorebookName: String) {
 }
 
 private fun LorebookEntryFields.firesOn(generationType: GenerationType): Boolean =
-  triggers.isEmpty() || generationType.trigger in triggers
+  sentOn(generationType.trigger)
 
 private class Triggered(val candidate: Candidate, val keys: List<String>) {
   val ignoresBudget: Boolean get() = candidate.fields.ignoreBudget

@@ -7,10 +7,8 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import dev.marzahn.gloriana.logic.characters.NoteRole
 import dev.marzahn.gloriana.ui.characters.fields.LongTextField
@@ -18,6 +16,7 @@ import dev.marzahn.gloriana.ui.components.GlorianaTextField
 import dev.marzahn.gloriana.ui.components.LabelledField
 import dev.marzahn.gloriana.ui.components.Segment
 import dev.marzahn.gloriana.ui.components.SegmentedControl
+import dev.marzahn.gloriana.ui.components.SideBySideWhereBothFit
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.character_depth_hint
 import dev.marzahn.gloriana.ui.resources.depth_invalid
@@ -55,40 +54,6 @@ internal fun NoteRow(input: PanelInput) {
         }
       },
     )
-  }
-}
-
-@Composable
-private fun SideBySideWhereBothFit(
-  firstReadableWidth: Dp,
-  first: @Composable () -> Unit,
-  second: @Composable () -> Unit,
-) {
-  val gap = GlorianaTheme.spacing.s12
-  Layout(listOf(first, second)) { (firsts, seconds), constraints ->
-    val gapPx = gap.roundToPx()
-    val firstLeast = firsts.maxOf { it.minIntrinsicWidth(constraints.maxHeight) }
-    val firstWidth = maxOf(firstLeast, firstReadableWidth.roundToPx())
-    val secondWidth = seconds.maxOf { it.maxIntrinsicWidth(constraints.maxHeight) }
-    val sideBySide = constraints.maxWidth >= firstWidth + gapPx + secondWidth
-    val free = constraints.copy(minWidth = 0, minHeight = 0)
-    if (sideBySide) {
-      val left = firsts.map { it.measure(free.copy(maxWidth = constraints.maxWidth - gapPx - secondWidth)) }
-      val right = seconds.map { it.measure(free.copy(maxWidth = secondWidth)) }
-      layout(constraints.maxWidth, (left + right).maxOf { it.height }) {
-        left.forEach { it.place(0, 0) }
-        right.forEach { it.place(constraints.maxWidth - secondWidth, 0) }
-      }
-    } else {
-      val stacked = (firsts + seconds).map { it.measure(free) }
-      layout(constraints.maxWidth, stacked.sumOf { it.height } + gapPx * (stacked.size - 1)) {
-        var top = 0
-        stacked.forEach { placeable ->
-          placeable.place(0, top)
-          top += placeable.height + gapPx
-        }
-      }
-    }
   }
 }
 
