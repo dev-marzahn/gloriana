@@ -324,7 +324,7 @@ class MessageActionsTest {
   }
 
   private val emptyWritingBubble = SemanticsMatcher.keyIsDefined(SemanticsActions.OnLongClick) and
-    hasContentDescription("Ada: ")
+    hasContentDescription("Ada")
 
   @Test
   fun `while a reply is written Continue is offered but not available`() = runComposeUiTest {

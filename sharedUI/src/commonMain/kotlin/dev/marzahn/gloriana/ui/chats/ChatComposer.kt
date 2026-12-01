@@ -67,7 +67,18 @@ class ComposerActions(
   val onAddShortcuts: () -> Unit,
   val onImpersonate: () -> Unit,
   val beforeInsert: (() -> Unit) -> Unit,
-)
+) {
+  fun beforeSend(first: () -> Unit) = ComposerActions(
+    onSend = {
+      first()
+      onSend()
+    },
+    onStop = onStop,
+    onAddShortcuts = onAddShortcuts,
+    onImpersonate = onImpersonate,
+    beforeInsert = beforeInsert,
+  )
+}
 
 enum class ComposerButton { Send, Stop, Disabled }
 

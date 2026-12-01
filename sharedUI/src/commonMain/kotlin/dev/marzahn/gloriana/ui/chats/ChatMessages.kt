@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -77,9 +76,14 @@ internal class BubbleContext(
 )
 
 @Composable
-internal fun ChatMessages(page: ChatPage, work: MessageWorkUi, actions: BubbleActions, modifier: Modifier = Modifier) {
-  val list = rememberLazyListState()
-  val atLatest by remember { derivedStateOf { !list.canScrollBackward } }
+internal fun ChatMessages(
+  page: ChatPage,
+  work: MessageWorkUi,
+  actions: BubbleActions,
+  list: LazyListState,
+  modifier: Modifier = Modifier,
+) {
+  val atLatest by remember(list) { derivedStateOf { !list.canScrollBackward } }
   val newestFirst = page.messages.asReversed()
   PinLatestBeforeNextMeasureWhenOneArrives(list, atLatest, newestKey = newestFirst.firstOrNull()?.id)
   val spacing = GlorianaTheme.spacing
@@ -125,6 +129,8 @@ private fun PinLatestBeforeNextMeasureWhenOneArrives(list: LazyListState, atLate
     onDispose {}
   }
 }
+
+internal fun LazyListState.showLatestMessage() = requestScrollToItem(0)
 
 @Composable
 private fun JumpToLatest(list: LazyListState, modifier: Modifier = Modifier) {
