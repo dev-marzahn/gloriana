@@ -154,9 +154,40 @@ class GenerationStartsTest {
       LiveReply.Failed(replyId, ReplyKind.Swipe, ReplyFailure.Host(ModelApiError.Unreachable)),
       harness.settled(chat.id),
     )
-    assertEquals(before, messages(chat.id))
+    val failedKept = before.last().copy(swipeCount = 2, newSwipeFailed = true)
+    assertEquals(before.dropLast(1) + failedKept, messages(chat.id))
     assertEquals(1, lastSwipeIndex(replyId))
     assertEquals(emptyList(), drafts())
+  }
+
+  @Test
+  fun aSwipeWrittenAfterAFailedOneNoLongerReadsAsAFailedNewSwipe() = runBlocking {
+    val chat = harness.chat()
+    val replyId = replied(chat)
+    hostFails.set(true)
+    writer.swipe(chat.id, replyId)
+    harness.settled(chat.id)
+    hostFails.set(false)
+
+    writer.swipe(chat.id, replyId)
+
+    assertNull(harness.settled(chat.id))
+    val reply = messages(chat.id).last()
+    assertEquals(2, reply.shown.index)
+    assertEquals(false, reply.newSwipeFailed)
+  }
+
+  @Test
+  fun showingTheFailedSwipeItselfNoLongerReadsAsAFailedNewSwipe() = runBlocking {
+    val chat = harness.chat()
+    val replyId = replied(chat)
+    hostFails.set(true)
+    writer.swipe(chat.id, replyId)
+    harness.settled(chat.id)
+
+    assertEquals(MessageActionResult.Done, harness.library.messageActions.showSwipe(replyId, 1))
+
+    assertEquals(false, messages(chat.id).last().newSwipeFailed)
   }
 
   @Test

@@ -1,11 +1,8 @@
 package dev.marzahn.gloriana.ui.chats
 
 import dev.marzahn.gloriana.logic.chat.Chat
-import dev.marzahn.gloriana.logic.chat.ChatMessage
-import dev.marzahn.gloriana.logic.chat.MessageRole
-import dev.marzahn.gloriana.logic.chat.SwipeState
 import dev.marzahn.gloriana.logic.connection.Connection
-import dev.marzahn.gloriana.logic.generation.LiveReply
+import dev.marzahn.gloriana.logic.generation.LiveImpersonation
 import dev.marzahn.gloriana.logic.generation.ReplyFailure
 import dev.marzahn.gloriana.logic.generation.UnfinishedWhy
 import dev.marzahn.gloriana.logic.keys.KeysBlocked
@@ -17,12 +14,41 @@ sealed interface MessageLook {
 
   data object Writing : MessageLook
 
+  data object Continuing : MessageLook
+
   data class Failed(val failure: ReplyFailure?) : MessageLook
 
   data class Unfinished(val why: UnfinishedWhy?) : MessageLook
+
+  val streaming: Boolean get() = this == Writing || this == Continuing
 }
 
-data class ShownMessage(val id: Uuid, val byUser: Boolean, val text: String, val look: MessageLook)
+data class SwipePlace(val number: Int, val count: Int, val onLatest: Boolean) {
+  val index: Int get() = number - 1
+  val hasPrevious: Boolean get() = number > 1
+  val hasNext: Boolean get() = number < count
+}
+
+sealed interface SideFailure {
+  val failure: ReplyFailure?
+
+  data class NewSwipe(override val failure: ReplyFailure?) : SideFailure
+
+  data class Continue(override val failure: ReplyFailure) : SideFailure
+}
+
+data class ShownMessage(
+  val id: Uuid,
+  val byUser: Boolean,
+  val text: String,
+  val look: MessageLook,
+  val hidden: Boolean,
+  val swipes: SwipePlace?,
+  val sideFailure: SideFailure?,
+) {
+  val beingWritten: Boolean get() = look.streaming
+  val storedSwipes: Int get() = swipes?.count ?: 1
+}
 
 sealed interface ChatSpeaker {
   val picture: ChatRowPicture
@@ -48,6 +74,10 @@ sealed interface ChatNote {
   data object NotDeleted : ChatNote
 
   data class NotExported(val export: ExportState.NotSaved) : ChatNote
+
+  data class NotDone(val write: MessageWrite, val storageFull: Boolean) : ChatNote
+
+  data class ImpersonateFailed(val failure: ReplyFailure) : ChatNote
 }
 
 sealed interface LogCount {
@@ -65,16 +95,21 @@ data class ChatPage(
   val writing: Boolean,
   val backgroundRefused: Boolean,
   val logCount: LogCount,
+  val impersonation: LiveImpersonation?,
 ) {
   val canGoOn: Boolean get() = speaker is ChatSpeaker.Of
+  val generating: Boolean get() = writing || impersonation is LiveImpersonation.Writing
   val name: String
     get() = when (speaker) {
       is ChatSpeaker.Of -> speaker.name
       ChatSpeaker.Deleted -> chat.title
     }
+  val personaName: String get() = choices.personas.firstOrNull { it.id == chat.personaId }?.name.orEmpty()
   val characterNameUnderTitle: String?
     get() = (speaker as? ChatSpeaker.Of)?.name?.takeIf { it != chat.title }
   val retryable: Uuid? get() = messages.lastOrNull()?.takeIf { canGoOn && it.look.retryable }?.id
+  val continuable: Uuid?
+    get() = messages.lastOrNull()?.takeIf { canGoOn && !it.byUser && !it.hidden && it.text.isNotEmpty() }?.id
 }
 
 private val MessageLook.retryable: Boolean
@@ -90,33 +125,4 @@ sealed interface ChatPageState {
   data class Shown(override val page: ChatPage) : ChatPageState
 
   val page: ChatPage? get() = null
-}
-
-fun shownMessages(stored: List<ChatMessage>, live: LiveReply?): List<ShownMessage> {
-  val shown = stored.filterNot { it.hidden }.map { message ->
-    val reply = live?.takeIf { it.messageId == message.id }
-    ShownMessage(
-      message.id,
-      byUser = message.role == MessageRole.User,
-      text = if (reply is LiveReply.Writing) reply.arrived.text else message.shown.text,
-      look = reply?.look() ?: message.shown.state.look(),
-    )
-  }
-  val notStoredYet = live?.takeIf { reply -> stored.none { it.id == reply.messageId } }
-  return if (notStoredYet == null) shown else shown + notStoredYet.shownAlone()
-}
-
-private fun LiveReply.shownAlone() =
-  ShownMessage(messageId, byUser = false, text = if (this is LiveReply.Writing) arrived.text else "", look = look())
-
-private fun LiveReply.look(): MessageLook = when (this) {
-  is LiveReply.Writing -> MessageLook.Writing
-  is LiveReply.Failed -> MessageLook.Failed(failure)
-  is LiveReply.Unfinished -> MessageLook.Unfinished(why)
-}
-
-private fun SwipeState.look(): MessageLook = when (this) {
-  SwipeState.Complete -> MessageLook.Complete
-  SwipeState.Failed -> MessageLook.Failed(null)
-  SwipeState.Unfinished -> MessageLook.Unfinished(null)
 }

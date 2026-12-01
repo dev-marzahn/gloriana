@@ -28,6 +28,8 @@ import org.jetbrains.compose.resources.stringResource
 
 private val HeaderHeight = 64.dp
 private val HeaderHeightExpanded = 56.dp
+
+internal fun chatHeaderHeight(expanded: Boolean) = if (expanded) HeaderHeightExpanded else HeaderHeight
 private val AvatarSide = 40.dp
 private val AvatarSideExpanded = 36.dp
 
@@ -51,7 +53,7 @@ internal fun ChatHeader(
   Row(
     modifier
       .fillMaxWidth()
-      .height(if (expanded) HeaderHeightExpanded else HeaderHeight)
+      .height(chatHeaderHeight(expanded))
       .padding(start = if (showsBack) 0.dp else GlorianaTheme.gutter),
     verticalAlignment = Alignment.CenterVertically,
     horizontalArrangement = Arrangement.spacedBy(spacing.s8),

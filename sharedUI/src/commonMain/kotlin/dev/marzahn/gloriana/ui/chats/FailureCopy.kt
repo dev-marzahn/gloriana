@@ -13,7 +13,13 @@ import dev.marzahn.gloriana.ui.connections.Refusal
 import dev.marzahn.gloriana.ui.connections.reason
 import dev.marzahn.gloriana.ui.connections.refusal
 import dev.marzahn.gloriana.ui.resources.Res
+import dev.marzahn.gloriana.ui.resources.continue_failed
+import dev.marzahn.gloriana.ui.resources.continue_failed_because
 import dev.marzahn.gloriana.ui.resources.host_said
+import dev.marzahn.gloriana.ui.resources.impersonate_failed
+import dev.marzahn.gloriana.ui.resources.impersonate_failed_because
+import dev.marzahn.gloriana.ui.resources.new_swipe_failed
+import dev.marzahn.gloriana.ui.resources.new_swipe_failed_because
 import dev.marzahn.gloriana.ui.resources.reason_host_error_unknown
 import dev.marzahn.gloriana.ui.resources.reason_unexpected
 import dev.marzahn.gloriana.ui.resources.reply_failed
@@ -44,6 +50,13 @@ import org.jetbrains.compose.resources.stringResource
 
 class FailureCopy(val headline: AnnotatedString, val detail: String, val opensConnection: Boolean)
 
+enum class FailedRequest(internal val failed: StringResource, internal val failedBecause: StringResource) {
+  Reply(Res.string.reply_failed, Res.string.reply_failed_because),
+  NewSwipe(Res.string.new_swipe_failed, Res.string.new_swipe_failed_because),
+  Continue(Res.string.continue_failed, Res.string.continue_failed_because),
+  Impersonate(Res.string.impersonate_failed, Res.string.impersonate_failed_because),
+}
+
 private class Cause(
   val reason: AnnotatedString,
   val step: StringResource,
@@ -52,11 +65,17 @@ private class Cause(
 )
 
 @Composable
-fun failureCopy(failure: ReplyFailure?, hadText: Boolean, connection: Connection?): FailureCopy {
+fun failureCopy(
+  failure: ReplyFailure?,
+  hadText: Boolean,
+  connection: Connection?,
+  request: FailedRequest,
+): FailureCopy {
   val name = connection?.fields?.name.orEmpty()
   val cause = failure?.let { causeOf(it, connection) }
+  val stopped = hadText && request == FailedRequest.Reply
   if (cause == null) {
-    val headline = stringResource(if (hadText) Res.string.reply_stopped else Res.string.reply_failed)
+    val headline = stringResource(if (stopped) Res.string.reply_stopped else request.failed)
     val step = if (connection == null) {
       stringResource(Res.string.reply_step_pick_connection)
     } else {
@@ -64,7 +83,7 @@ fun failureCopy(failure: ReplyFailure?, hadText: Boolean, connection: Connection
     }
     return FailureCopy(AnnotatedString(headline), step, opensConnection = false)
   }
-  val because = if (hadText) Res.string.reply_stopped_because else Res.string.reply_failed_because
+  val because = if (stopped) Res.string.reply_stopped_because else request.failedBecause
   val headline = textWith(because, cause.reason)
   val step = stringResource(cause.step, name)
   val detail = if (cause.said.isBlank()) {

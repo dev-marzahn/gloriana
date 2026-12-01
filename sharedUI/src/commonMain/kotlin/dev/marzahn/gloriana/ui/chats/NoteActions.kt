@@ -48,13 +48,21 @@ class NoteActions(
   val onOpenConnection: (Uuid) -> Unit,
   val onExportAgain: () -> Unit,
   val onRetryDelete: () -> Unit,
+  val onMessage: (MessageIntent) -> Unit,
 )
 
 @Composable
-internal fun ChatNotes(page: ChatPage, note: ChatNote?, actions: NoteActions, modifier: Modifier = Modifier) {
+internal fun ChatNotes(
+  page: ChatPage,
+  note: ChatNote?,
+  recalled: RecallBox?,
+  actions: NoteActions,
+  modifier: Modifier = Modifier,
+) {
   val spacing = GlorianaTheme.spacing
   Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(spacing.s8)) {
-    if (note != null) ChatNoteCard(note, actions, canAct = !page.writing)
+    if (note != null) ChatNoteCard(page, note, actions, canAct = !page.writing)
+    if (recalled != null) RecallUndoBox(recalled, onUndo = { actions.onMessage(MessageIntent.Undo) })
     if (page.backgroundRefused) InfoBox(Res.drawable.ic_warning, Res.string.background_refused)
     if (page.canGoOn && page.chat.connectionId == null) InfoBox(Res.drawable.ic_hub_20, Res.string.no_connection_box)
   }
@@ -66,8 +74,12 @@ internal fun CharacterDeletedBox(modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun ChatNoteCard(note: ChatNote, actions: NoteActions, canAct: Boolean) {
+private fun ChatNoteCard(page: ChatPage, note: ChatNote, actions: NoteActions, canAct: Boolean) {
   when (note) {
+    is ChatNote.NotDone -> NotDoneNote(note, actions.onDismiss) { actions.onMessage(MessageIntent.RetryWrite) }
+    is ChatNote.ImpersonateFailed -> ImpersonateFailedNote(note, page.connection, actions.onDismiss) {
+      actions.onMessage(MessageIntent.Impersonate)
+    }
     is ChatNote.KeysMissing ->
       KeyNote(note.connection, Res.string.send_keys_missing, Res.string.send_keys_missing_detail, actions)
     is ChatNote.KeysUnreadable ->

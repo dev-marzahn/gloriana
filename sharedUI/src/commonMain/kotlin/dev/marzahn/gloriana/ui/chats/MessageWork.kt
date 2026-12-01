@@ -1,0 +1,146 @@
+package dev.marzahn.gloriana.ui.chats
+
+import dev.marzahn.gloriana.logic.chat.MessageActionResult
+import dev.marzahn.gloriana.logic.chat.MessageActions
+import dev.marzahn.gloriana.logic.generation.ImpersonationWriter
+import dev.marzahn.gloriana.logic.generation.MessageRemovals
+import dev.marzahn.gloriana.logic.generation.ReplyWriter
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlin.uuid.Uuid
+
+internal class MessageWork(
+  private val actions: MessageActions,
+  private val removals: MessageRemovals,
+  private val replies: ReplyWriter,
+  impersonations: ImpersonationWriter,
+  drafts: ChatDrafts,
+  private val prompts: ChatPrompts,
+  private val sender: ChatSender,
+  shownChat: () -> Uuid?,
+  private val scope: CoroutineScope,
+) {
+  private val state = MutableStateFlow(MessageWorkUi.Idle)
+  private val composer = ShownComposer(shownChat)
+  private val selecting = MessageSelecting(state)
+  private val recalls = MessageRecalls(state, prompts, actions, removals, drafts, composer, scope)
+  private val impersonation = ComposerImpersonation(impersonations, drafts, prompts, sender, composer, scope)
+
+  val edits = MessageEditing(state, prompts, actions, scope, onSave = ::actionRun)
+  val ui: StateFlow<MessageWorkUi> = state.asStateFlow()
+  val focusComposer: SharedFlow<Unit> = composer.focusRequests
+
+  fun show(chatId: Uuid) {
+    recalls.makeFinal()
+    state.value = MessageWorkUi.Idle
+    edits.reset()
+    impersonation.shown(chatId)
+  }
+
+  fun on(page: ChatPage, intent: MessageIntent) {
+    when (intent) {
+      is MessageIntent.Editing -> edits.on(intent)
+      MessageIntent.Undo -> recalls.undo()
+      MessageIntent.RetryWrite -> retryWrite(page)
+      is MessageIntent.Copied -> {
+        actionRun()
+        if (!copyShowsItsOwnConfirmation) scope.launch { prompts.copied(intent.what) }
+      }
+      is MessageIntent.Acting -> edits.leaveEditThen {
+        actionRun()
+        act(page, intent)
+      }
+    }
+  }
+
+  fun beforeSend(send: () -> Unit) = edits.leaveEditThen {
+    recalls.makeFinal()
+    send()
+  }
+
+  private fun actionRun() {
+    recalls.makeFinal()
+    prompts.note.update { note -> note.takeUnless { it is ChatNote.NotDone || it is ChatNote.ImpersonateFailed } }
+  }
+
+  private fun act(page: ChatPage, intent: MessageIntent.Acting) {
+    val chatId = page.chat.id
+    when (intent) {
+      is MessageIntent.StartEdit -> edits.start(page, intent.id)
+      is MessageIntent.Continue -> sender.generate(page) { replies.continueMessage(chatId, intent.id) }
+      is MessageIntent.NewSwipe -> sender.generate(page) { replies.swipe(chatId, intent.id) }
+      is MessageIntent.RetrySide -> retrySide(page, intent.id)
+      is MessageIntent.ShowSwipe -> write(chatId, MessageWrite.SwitchSwipe(intent.id, intent.index))
+      is MessageIntent.SetHidden -> write(chatId, MessageWrite.Hide(setOf(intent.id), intent.hidden))
+      is MessageIntent.Recall -> recalls.recall(page, intent.id)
+      is MessageIntent.AskToDelete -> askToDelete(page, setOf(intent.id))
+      MessageIntent.ConfirmDelete -> confirmDelete(chatId)
+      MessageIntent.Impersonate -> impersonation.start(page)
+      is MessageIntent.Selecting -> selecting.on(page, intent, { write(chatId, it) }, { askToDelete(page, it) })
+    }
+  }
+
+  private fun retrySide(page: ChatPage, id: Uuid) {
+    val chatId = page.chat.id
+    when (page.messages.firstOrNull { it.id == id }?.sideFailure) {
+      is SideFailure.NewSwipe -> sender.generate(page) { replies.swipe(chatId, id) }
+      is SideFailure.Continue -> sender.generate(page) { replies.continueMessage(chatId, id) }
+      null -> Unit
+    }
+  }
+
+  private fun write(chatId: Uuid, write: MessageWrite.Stored) {
+    scope.launch {
+      val result = when (write) {
+        is MessageWrite.Hide -> actions.setHidden(chatId, write.ids, write.hidden)
+        is MessageWrite.Delete -> removals.deleteMessages(chatId, write.ids)
+        is MessageWrite.SwitchSwipe -> actions.showSwipe(write.id, write.index)
+      }
+      if (result.failed) prompts.note.value = ChatNote.NotDone(write, result.storageFull)
+    }
+  }
+
+  private fun retryWrite(page: ChatPage) {
+    val note = prompts.note.value as? ChatNote.NotDone ?: return
+    prompts.note.value = null
+    when (val write = note.write) {
+      is MessageWrite.Edit -> edits.on(MessageIntent.SaveEdit)
+      is MessageWrite.Recall -> edits.leaveEditThen { recalls.recall(page, write.id) }
+      is MessageWrite.PutBack -> recalls.undo()
+      is MessageWrite.Stored -> write(page.chat.id, write)
+    }
+  }
+
+  private fun askToDelete(page: ChatPage, ids: Set<Uuid>) {
+    val messages = page.messages.filter { it.id in ids }
+    if (messages.isEmpty()) return
+    prompts.ask.value = ChatAsk.DeleteMessages(
+      ids = messages.map { it.id }.toSet(),
+      swipes = messages.sumOf { it.storedSwipes },
+      takesWriting = messages.any { it.beingWritten },
+      fromSelection = state.value.selection != null,
+    )
+  }
+
+  private fun confirmDelete(chatId: Uuid) {
+    val ask = prompts.ask.value as? ChatAsk.DeleteMessages ?: return
+    if (ask.busy) return
+    prompts.ask.value = ask.copy(busy = true)
+    if (ask.fromSelection) state.update { it.copy(selection = null) }
+    scope.launch {
+      val result = removals.deleteMessages(chatId, ask.ids)
+      prompts.ask.update { open -> open.takeUnless { it is ChatAsk.DeleteMessages } }
+      if (result.failed) prompts.note.value = ChatNote.NotDone(MessageWrite.Delete(ask.ids), result.storageFull)
+    }
+  }
+}
+
+internal val MessageActionResult.failed: Boolean
+  get() = this == MessageActionResult.StorageFull || this == MessageActionResult.Failed
+
+internal val MessageActionResult.storageFull: Boolean get() = this == MessageActionResult.StorageFull

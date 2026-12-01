@@ -40,11 +40,15 @@ import dev.marzahn.gloriana.ui.components.GlorianaTooltip
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.ic_add_20
 import dev.marzahn.gloriana.ui.resources.ic_data_object_20
+import dev.marzahn.gloriana.ui.resources.ic_theater_comedy_20
+import dev.marzahn.gloriana.ui.resources.impersonate_label
+import dev.marzahn.gloriana.ui.resources.message_not_while_reply
 import dev.marzahn.gloriana.ui.resources.shortcut_add
 import dev.marzahn.gloriana.ui.resources.shortcut_insert_macro
 import dev.marzahn.gloriana.ui.resources.shortcut_insert_spoken
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.Flow
 import org.jetbrains.compose.resources.stringResource
 
 private val BarMinHeight = 40.dp
@@ -53,10 +57,18 @@ private val ShortcutMaxWidth = 160.dp
 private val DividerHeight = 20.dp
 private val WheelStep = 64.dp
 
-class ComposerInput(val draft: TextFieldState, val shortcuts: List<ShortcutButton>)
+class ComposerInput(
+  val draft: TextFieldState,
+  val shortcuts: List<ShortcutButton>,
+  val focusAsks: Flow<Unit>,
+)
+
+enum class ImpersonateState { Ready, Writing, Blocked }
+
+class Impersonate(val persona: String, val state: ImpersonateState)
 
 @Stable
-internal class Insertion(private val draft: TextFieldState) {
+internal class Insertion(private val draft: TextFieldState, private val beforeInsert: (() -> Unit) -> Unit) {
   val focus = FocusRequester()
   private var fieldFocused = false
   private var selectionWhenLastFocused: TextRange? = null
@@ -71,9 +83,13 @@ internal class Insertion(private val draft: TextFieldState) {
     snapshotFlow { draft.selection }.collect { if (fieldFocused) selectionWhenLastFocused = it }
   }
 
-  fun insert(text: String) {
+  fun insert(text: String) = beforeInsert {
     val at = if (fieldFocused) draft.selection else selectionWhenLastFocused
     selectionWhenLastFocused = draft.insert(text, at)
+    askFocus()
+  }
+
+  fun askFocus() {
     focusAsks.trySend(Unit)
   }
 
@@ -99,7 +115,8 @@ internal fun TextFieldState.insert(text: String, at: TextRange?): TextRange {
 internal fun ShortcutBar(
   shortcuts: List<ShortcutButton>,
   insertion: Insertion,
-  onAddShortcuts: () -> Unit,
+  impersonate: Impersonate,
+  actions: ComposerActions,
   modifier: Modifier = Modifier,
 ) {
   var picking by rememberSaveable { mutableStateOf(false) }
@@ -113,12 +130,13 @@ internal fun ShortcutBar(
     verticalAlignment = Alignment.CenterVertically,
     horizontalArrangement = Arrangement.spacedBy(GlorianaTheme.spacing.s6),
   ) {
+    ImpersonateButton(impersonate, actions.onImpersonate)
     MacroButton { picking = true }
     BarDivider()
     if (shortcuts.isEmpty()) {
       GlorianaButton(
         stringResource(Res.string.shortcut_add),
-        onAddShortcuts,
+        actions.onAddShortcuts,
         kind = ButtonKind.Ghost,
         icon = Res.drawable.ic_add_20,
         size = ButtonSize.Small,
@@ -132,6 +150,25 @@ internal fun ShortcutBar(
       picking = false
       insertion.insert(macro)
     }
+  }
+}
+
+@Composable
+private fun ImpersonateButton(impersonate: Impersonate, onClick: () -> Unit) {
+  val label = stringResource(Res.string.impersonate_label, impersonate.persona)
+  val tooltip = if (impersonate.state == ImpersonateState.Blocked) {
+    stringResource(Res.string.message_not_while_reply)
+  } else {
+    label
+  }
+  GlorianaTooltip(tooltip) {
+    GlorianaIconButton(
+      Res.drawable.ic_theater_comedy_20,
+      label,
+      onClick,
+      enabled = impersonate.state == ImpersonateState.Ready,
+      size = MacroButtonSize,
+    )
   }
 }
 

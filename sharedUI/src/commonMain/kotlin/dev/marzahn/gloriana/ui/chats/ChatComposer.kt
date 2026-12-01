@@ -20,6 +20,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.focusRequester
@@ -43,6 +44,7 @@ import dev.marzahn.gloriana.ui.resources.composer_send
 import dev.marzahn.gloriana.ui.resources.composer_stop
 import dev.marzahn.gloriana.ui.resources.ic_arrow_upward
 import dev.marzahn.gloriana.ui.resources.ic_stop
+import dev.marzahn.gloriana.ui.resources.impersonate_placeholder
 import dev.marzahn.gloriana.ui.theme.DISABLED_ALPHA
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import dev.marzahn.gloriana.ui.theme.WidthClass
@@ -57,7 +59,13 @@ private val SendSize = 40.dp
 private val SendSizeExpanded = 36.dp
 private val SendIconSize = 20.dp
 
-class ComposerActions(val onSend: () -> Unit, val onStop: () -> Unit, val onAddShortcuts: () -> Unit)
+class ComposerActions(
+  val onSend: () -> Unit,
+  val onStop: () -> Unit,
+  val onAddShortcuts: () -> Unit,
+  val onImpersonate: () -> Unit,
+  val beforeInsert: (() -> Unit) -> Unit,
+)
 
 enum class ComposerButton { Send, Stop, Disabled }
 
@@ -65,19 +73,22 @@ enum class ComposerButton { Send, Stop, Disabled }
 internal fun ChatComposer(
   input: ComposerInput,
   button: ComposerButton,
+  impersonate: Impersonate,
   actions: ComposerActions,
   modifier: Modifier = Modifier,
 ) {
   val spacing = GlorianaTheme.spacing
   val draft = input.draft
   val interaction = remember { MutableInteractionSource() }
-  val insertion = remember(draft) { Insertion(draft) }
+  val beforeInsert by rememberUpdatedState(actions.beforeInsert)
+  val insertion = remember(draft) { Insertion(draft) { insert -> beforeInsert(insert) } }
   LaunchedEffect(insertion) { insertion.focusFieldWhenAsked() }
   LaunchedEffect(insertion) { insertion.keepSelectionWhileFocused() }
+  LaunchedEffect(insertion, input.focusAsks) { input.focusAsks.collect { insertion.askFocus() } }
   Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(spacing.s8)) {
-    ShortcutBar(input.shortcuts, insertion, actions.onAddShortcuts)
+    ShortcutBar(input.shortcuts, insertion, impersonate, actions)
     Column(verticalArrangement = Arrangement.spacedBy(spacing.s6)) {
-      ComposerBox(draft, button, actions, interaction, insertion)
+      ComposerBox(draft, button, actions, interaction, insertion, impersonate)
       if (enterSends) KeyHints(Modifier.padding(horizontal = spacing.s16))
     }
   }
@@ -90,10 +101,16 @@ private fun ComposerBox(
   actions: ComposerActions,
   interaction: MutableInteractionSource,
   insertion: Insertion,
+  impersonate: Impersonate,
 ) {
   val colors = GlorianaTheme.colors
   val spacing = GlorianaTheme.spacing
   val shape = GlorianaTheme.shapes.panel
+  val placeholder = if (impersonate.state == ImpersonateState.Writing) {
+    stringResource(Res.string.impersonate_placeholder, impersonate.persona)
+  } else {
+    stringResource(Res.string.composer_placeholder)
+  }
   val focused by interaction.collectIsFocusedAsState()
   val canSend = button == ComposerButton.Send && draft.text.isNotBlank()
   Row(
@@ -108,6 +125,7 @@ private fun ComposerBox(
   ) {
     ComposerField(
       draft,
+      ComposerFieldLook(placeholder, readOnly = impersonate.state == ImpersonateState.Writing),
       actions,
       canSend,
       interaction,
@@ -124,9 +142,12 @@ private fun ComposerBox(
   }
 }
 
+private class ComposerFieldLook(val placeholder: String, val readOnly: Boolean)
+
 @Composable
 private fun ComposerField(
   draft: TextFieldState,
+  look: ComposerFieldLook,
   actions: ComposerActions,
   canSend: Boolean,
   interaction: MutableInteractionSource,
@@ -142,6 +163,7 @@ private fun ComposerField(
       if (canSend) actions.onSend()
       true
     },
+    readOnly = look.readOnly,
     textStyle = style,
     lineLimits = TextFieldLineLimits.MultiLine(maxHeightInLines = MAX_LINES),
     cursorBrush = SolidColor(colors.accent),
@@ -149,7 +171,7 @@ private fun ComposerField(
     decorator = { field ->
       Box {
         if (draft.text.isEmpty()) {
-          Text(stringResource(Res.string.composer_placeholder), style = style.copy(color = colors.textSubtle))
+          Text(look.placeholder, style = style.copy(color = colors.textSubtle))
         }
         field()
       }

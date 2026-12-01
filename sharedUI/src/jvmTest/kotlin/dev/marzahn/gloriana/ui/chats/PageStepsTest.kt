@@ -20,6 +20,7 @@ class PageStepsTest {
       writing = false,
       backgroundRefused = false,
       logCount = LogCount.Known(0),
+      impersonation = null,
     ),
   )
 

@@ -68,7 +68,10 @@ internal interface ChatDao {
   suspend fun setTitle(chatId: Uuid, title: String, now: Long): Int
 
   @Query(
-    "SELECT m.*, s.text AS shown_text, s.reasoning AS shown_reasoning, s.state AS shown_state " +
+    "SELECT m.*, s.text AS shown_text, s.reasoning AS shown_reasoning, s.state AS shown_state, " +
+      "(SELECT COUNT(*) FROM $SWIPES_TABLE c WHERE c.messageId = m.id) AS swipeCount, " +
+      "(SELECT l.state = 'failed' AND l.swipeIndex != m.shownSwipe FROM $SWIPES_TABLE l " +
+      "WHERE l.messageId = m.id ORDER BY l.swipeIndex DESC LIMIT 1) AS newSwipeFailed " +
       "FROM $MESSAGES_TABLE m JOIN $SWIPES_TABLE s ON s.messageId = m.id AND s.swipeIndex = m.shownSwipe " +
       "WHERE m.chatId = :chatId ORDER BY m.position",
   )

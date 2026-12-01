@@ -38,6 +38,8 @@ class StartChatTest {
           speakingCharacterId = ada.id,
           hidden = false,
           shown = Swipe(0, "Hello, User. I am Ada.", reasoning = "", SwipeState.Complete),
+          swipeCount = 1,
+          newSwipeFailed = false,
         ),
         greeting,
       )

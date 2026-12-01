@@ -67,7 +67,7 @@ class LeftoverDraftsTest {
 
       assertTrue(library.leftoverDrafts.keepAsUnfinished())
 
-      assertEquals(greeting, library.messages(chat.id).single())
+      assertEquals(greeting.copy(swipeCount = 3), library.messages(chat.id).single())
     }
   }
 

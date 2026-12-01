@@ -54,6 +54,7 @@ class RenameChatPromptTest {
     writing = false,
     backgroundRefused = false,
     logCount = LogCount.Known(0),
+    impersonation = null,
   )
 
   private class Shown(page: ChatPage, prompt: ChatAsk.Rename) {

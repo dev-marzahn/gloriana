@@ -66,6 +66,7 @@ import dev.marzahn.gloriana.ui.testing.opensCharacterPage
 import dev.marzahn.gloriana.ui.testing.withDesktopWindow
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import dev.marzahn.gloriana.ui.theme.WidthClass
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.runBlocking
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.getString
@@ -117,19 +118,20 @@ class ChatPanelTest {
     writing = false,
     backgroundRefused = false,
     logCount = LogCount.Known(0),
+    impersonation = null,
   )
 
   @Composable
-  private fun rememberBlankInput() = ComposerInput(remember { TextFieldState() }, emptyList())
+  private fun rememberBlankInput() = ComposerInput(remember { TextFieldState() }, emptyList(), emptyFlow())
 
   private fun ComposeUiTest.showModalPanel(panel: Panel, back: BackInput = BackInput()) {
     val actions = ChatScreenActions(
       header = HeaderActions({}, { _, _ -> }),
-      messages = MessageActions({}, {}),
-      composer = ComposerActions({}, {}, {}),
-      notes = NoteActions({}, {}, {}, {}),
+      messages = BubbleActions({}, {}, {}),
+      composer = ComposerActions({}, {}, {}, {}, { it() }),
+      notes = NoteActions({}, {}, {}, {}, {}),
       panel = { PanelActions({}, { panel.dismissed++ }, {}, { _, _ -> }, {}, {}, {}, {}, {}) },
-      asks = AskActions({}, {}, {}, {}, {}, {}),
+      asks = AskActions({}, {}, {}, {}, {}, {}, {}, {}),
       onRetryLoading = {},
     )
     setContent {
@@ -138,7 +140,7 @@ class ChatPanelTest {
       Box(Modifier.size(Phone, Tall)) {
         GlorianaTheme(WidthClass.of(Phone)) {
           val place = PanelPlace(standingOpen = false, modalOpen = panel.open, picking = null)
-          val ui = ChatUi(ChatPageState.Shown(page), note = null, ask = null)
+          val ui = ChatUi(ChatPageState.Shown(page), note = null, ask = null, work = MessageWorkUi.Idle)
           ChatContent(ui, rememberBlankInput(), place, actions, rememberChatTimes())
         }
       }
@@ -205,11 +207,11 @@ class ChatPanelTest {
       toggles.calls += standing to opens
       if (standing) toggles.standingOpen = opens
     },
-    messages = MessageActions({}, {}),
-    composer = ComposerActions({}, {}, {}),
-    notes = NoteActions({}, {}, {}, {}),
+    messages = BubbleActions({}, {}, {}),
+    composer = ComposerActions({}, {}, {}, {}, { it() }),
+    notes = NoteActions({}, {}, {}, {}, {}),
     panel = { PanelActions({}, {}, {}, { _, _ -> }, {}, {}, {}, {}, {}) },
-    asks = AskActions({}, {}, {}, {}, {}, {}),
+    asks = AskActions({}, {}, {}, {}, {}, {}, {}, {}),
     onRetryLoading = {},
   )
 
@@ -219,7 +221,7 @@ class ChatPanelTest {
       Box(Modifier.size(width, Tall)) {
         GlorianaTheme(WidthClass.of(width)) {
           val place = PanelPlace(standingOpen = toggles.standingOpen, modalOpen = false, picking = null)
-          val ui = ChatUi(ChatPageState.Shown(page), note = null, ask = null)
+          val ui = ChatUi(ChatPageState.Shown(page), note = null, ask = null, work = MessageWorkUi.Idle)
           ChatContent(ui, rememberBlankInput(), place, actions, rememberChatTimes())
         }
       }
@@ -267,7 +269,7 @@ class ChatPanelTest {
     val app: @Composable () -> Unit = {
       GlorianaTheme(WidthClass.of(Expanded)) {
         val place = PanelPlace(standingOpen = toggles.standingOpen, modalOpen = false, picking = null)
-        val ui = ChatUi(ChatPageState.Shown(page), note = null, ask = null)
+        val ui = ChatUi(ChatPageState.Shown(page), note = null, ask = null, work = MessageWorkUi.Idle)
         ChatContent(ui, rememberBlankInput(), place, chatActions(toggles), rememberChatTimes())
       }
     }
@@ -293,7 +295,7 @@ class ChatPanelTest {
         Box(Modifier.size(Expanded, Tall)) {
           GlorianaTheme(WidthClass.of(Expanded)) {
             val place = PanelPlace(standingOpen = toggles.standingOpen, modalOpen = false, picking = null)
-            val ui = ChatUi(ChatPageState.Shown(page), note = null, ask = null)
+            val ui = ChatUi(ChatPageState.Shown(page), note = null, ask = null, work = MessageWorkUi.Idle)
             ChatContent(ui, rememberBlankInput(), place, actions, rememberChatTimes())
           }
         }

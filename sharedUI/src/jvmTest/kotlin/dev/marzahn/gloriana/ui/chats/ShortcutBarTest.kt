@@ -34,6 +34,7 @@ import dev.marzahn.gloriana.ui.resources.shortcut_insert_spoken
 import dev.marzahn.gloriana.ui.testing.WithoutSystemBars
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import dev.marzahn.gloriana.ui.theme.WidthClass
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.runBlocking
 import org.jetbrains.compose.resources.getPluralString
 import org.jetbrains.compose.resources.getString
@@ -65,9 +66,16 @@ class ShortcutBarTest {
         GlorianaTheme(WidthClass.of(width)) {
           WithoutSystemBars {
             ChatComposer(
-              ComposerInput(draft, shortcuts),
+              ComposerInput(draft, shortcuts, emptyFlow()),
               ComposerButton.Send,
-              ComposerActions(onSend = { taps.sent++ }, onStop = {}, onAddShortcuts = { taps.addShortcuts++ }),
+              Impersonate("Ash", ImpersonateState.Ready),
+              ComposerActions(
+                onSend = { taps.sent++ },
+                onStop = {},
+                onAddShortcuts = { taps.addShortcuts++ },
+                onImpersonate = {},
+                beforeInsert = { it() },
+              ),
             )
           }
         }

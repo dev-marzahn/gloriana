@@ -9,6 +9,8 @@ import dev.marzahn.gloriana.logic.connection.Connection
 import dev.marzahn.gloriana.logic.connection.ConnectionRepository
 import dev.marzahn.gloriana.logic.contextlog.ContextLogSummary
 import dev.marzahn.gloriana.logic.contextlog.ContextLogs
+import dev.marzahn.gloriana.logic.generation.ImpersonationWriter
+import dev.marzahn.gloriana.logic.generation.LiveImpersonation
 import dev.marzahn.gloriana.logic.generation.LiveReply
 import dev.marzahn.gloriana.logic.generation.ReplyWriter
 import dev.marzahn.gloriana.logic.tasks.ProcessHold
@@ -28,6 +30,7 @@ class ChatPageSource(
   private val chats: ChatRepository,
   private val characters: CharacterRepository,
   private val replies: ReplyWriter,
+  private val impersonations: ImpersonationWriter,
   private val connections: ConnectionRepository,
   private val choices: ChatChoices,
   private val runner: TaskRunner,
@@ -40,14 +43,20 @@ class ChatPageSource(
     .catch { emit(ChatPageState.CouldNotLoad) }
 
   private fun shownOf(chat: Chat): Flow<ChatPageState> {
-    val live = replies.replies.map { it[chat.id] }
-    val messages = combine(chats.messages(chat.id), live) { stored, reply -> shownMessages(stored, reply) to reply }
+    val live = combine(replies.replies, impersonations.impersonations) { replies, impersonations ->
+      replies[chat.id] to impersonations[chat.id]
+    }
+    val messages = combine(chats.messages(chat.id), live) { stored, (reply, impersonation) ->
+      Triple(shownMessages(stored, reply), reply, impersonation)
+    }
     val listsAndLogs = combine(choices.lists, logCountOf(chat.id), ::Pair)
     return combine(speakerOf(chat), connectionOf(chat.connectionId), messages, listsAndLogs, runner.processHold) {
-        speaker, connection, (shown, reply), (lists, logCount), hold ->
+        speaker, connection, (shown, reply, impersonation), (lists, logCount), hold ->
       val writing = reply is LiveReply.Writing
-      val refused = writing && hold == ProcessHold.Refused
-      ChatPageState.Shown(ChatPage(chat, speaker, connection, shown, lists, writing, refused, logCount))
+      val refused = (writing || impersonation is LiveImpersonation.Writing) && hold == ProcessHold.Refused
+      ChatPageState.Shown(
+        ChatPage(chat, speaker, connection, shown, lists, writing, refused, logCount, impersonation),
+      )
     }
   }
 

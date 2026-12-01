@@ -62,6 +62,14 @@ class MessageActionsTest {
   }
 
   @Test
+  fun eachShownMessageCountsItsSwipes() = story {
+    replied("First reply")
+    retried("Second reply")
+
+    assertEquals(listOf(1, 1, 2), library.messages(chatId).map { it.swipeCount })
+  }
+
+  @Test
   fun showingASwipeTheMessageDoesNotHaveSaysGoneAndChangesNothing() = story {
     replied("Reply")
     val before = rows()

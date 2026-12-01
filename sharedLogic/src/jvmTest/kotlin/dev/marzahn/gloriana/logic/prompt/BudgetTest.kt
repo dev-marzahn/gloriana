@@ -37,7 +37,16 @@ private fun entry(identifier: String, text: String = "", filledByApp: Boolean = 
 )
 
 private fun message(index: Int, role: MessageRole = MessageRole.User, hidden: Boolean = false) =
-  ChatMessage(Uuid.random(), 0, role, null, hidden, Swipe(0, "message-%02d".format(index), "", SwipeState.Complete))
+  ChatMessage(
+    Uuid.random(),
+    0,
+    role,
+    null,
+    hidden,
+    Swipe(0, "message-%02d".format(index), "", SwipeState.Complete),
+    swipeCount = 1,
+    newSwipeFailed = false,
+  )
 
 private val source = PromptSource(
   CharacterFields(name = "Ada"),

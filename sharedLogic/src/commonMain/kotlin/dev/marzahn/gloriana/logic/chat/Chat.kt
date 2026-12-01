@@ -56,6 +56,8 @@ data class ChatMessage(
   val speakingCharacterId: Uuid?,
   val hidden: Boolean,
   val shown: Swipe,
+  val swipeCount: Int,
+  val newSwipeFailed: Boolean,
 ) {
   val isGreeting: Boolean get() = role == MessageRole.Character && position == GREETING_POSITION
 }

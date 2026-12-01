@@ -23,7 +23,7 @@ class FailureCopyTest {
     var shown: ShownCopy? = null
     runComposeUiTest {
       setContent {
-        val copy = failureCopy(failure, hadText = false, connection = null)
+        val copy = failureCopy(failure, hadText = false, connection = null, FailedRequest.Reply)
         shown = ShownCopy(copy.headline.text, copy.detail)
       }
       waitForIdle()

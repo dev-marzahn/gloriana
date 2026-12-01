@@ -141,6 +141,8 @@ internal data class LatestTextColumns(val role: MessageRole, val text: String, v
 internal data class ShownMessageRow(
   @Embedded val message: MessageEntity,
   @Embedded(prefix = "shown_") val shown: ShownSwipeColumns,
+  val swipeCount: Int,
+  val newSwipeFailed: Boolean,
 ) {
   fun toMessage() = ChatMessage(
     id = message.id,
@@ -149,6 +151,8 @@ internal data class ShownMessageRow(
     speakingCharacterId = message.speakingCharacterId,
     hidden = message.hidden,
     shown = Swipe(message.shownSwipe, shown.text, shown.reasoning, shown.state),
+    swipeCount = swipeCount,
+    newSwipeFailed = newSwipeFailed,
   )
 }
 

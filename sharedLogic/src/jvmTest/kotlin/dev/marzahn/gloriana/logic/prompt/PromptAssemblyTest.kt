@@ -37,7 +37,7 @@ private fun entry(
 private fun marker(identifier: String) = entry(identifier, filledByApp = true)
 
 private fun message(role: MessageRole, text: String, hidden: Boolean = false) =
-  ChatMessage(Uuid.random(), 0, role, null, hidden, Swipe(0, text, "", SwipeState.Complete))
+  ChatMessage(Uuid.random(), 0, role, null, hidden, Swipe(0, text, "", SwipeState.Complete), 1, false)
 
 private val persona = PersonaInPrompt("Sam", "{{user}} is a sailor.", Pronouns.None)
 

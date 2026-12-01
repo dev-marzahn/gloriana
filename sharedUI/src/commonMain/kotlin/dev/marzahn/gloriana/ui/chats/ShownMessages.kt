@@ -1,0 +1,74 @@
+package dev.marzahn.gloriana.ui.chats
+
+import dev.marzahn.gloriana.logic.chat.ChatMessage
+import dev.marzahn.gloriana.logic.chat.MessageRole
+import dev.marzahn.gloriana.logic.chat.SwipeState
+import dev.marzahn.gloriana.logic.generation.LiveReply
+import dev.marzahn.gloriana.logic.generation.ReplyKind
+
+fun shownMessages(stored: List<ChatMessage>, live: LiveReply?): List<ShownMessage> {
+  val latest = stored.lastOrNull()
+  val shown = stored.map { message ->
+    val reply = live?.takeIf { it.messageId == message.id }
+    message.shownWith(reply, latest = message == latest)
+  }
+  val notStoredYet = live?.takeIf { reply -> stored.none { it.id == reply.messageId } }
+  return if (notStoredYet == null) shown else shown + notStoredYet.shownAlone()
+}
+
+private fun ChatMessage.shownWith(reply: LiveReply?, latest: Boolean): ShownMessage {
+  val asStored = ShownMessage(
+    id,
+    byUser = role == MessageRole.User,
+    text = shown.text,
+    look = shown.state.look(),
+    hidden = hidden,
+    swipes = swipePlace(latest),
+    sideFailure = SideFailure.NewSwipe(null).takeIf { latest && newSwipeFailed },
+  )
+  return when {
+    reply == null -> asStored
+    reply is LiveReply.Writing && reply.kind == ReplyKind.Swipe -> asStored.copy(
+      text = reply.arrived.text,
+      look = MessageLook.Writing,
+      swipes = SwipePlace(swipeCount + 1, swipeCount + 1, onLatest = latest),
+      sideFailure = null,
+    )
+    reply is LiveReply.Writing && reply.kind == ReplyKind.Continue ->
+      asStored.copy(text = reply.arrived.text, look = MessageLook.Continuing, sideFailure = null)
+    reply is LiveReply.Failed && reply.kind == ReplyKind.Swipe ->
+      asStored.copy(sideFailure = SideFailure.NewSwipe(reply.failure))
+    reply is LiveReply.Failed && reply.kind == ReplyKind.Continue ->
+      asStored.copy(sideFailure = SideFailure.Continue(reply.failure))
+    reply is LiveReply.Writing -> asStored.copy(text = reply.arrived.text, look = reply.look())
+    else -> asStored.copy(look = reply.look())
+  }
+}
+
+private fun ChatMessage.swipePlace(latest: Boolean): SwipePlace? {
+  val written = role == MessageRole.Character && !isGreeting
+  val shows = swipeCount > 1 || (latest && written)
+  return if (shows) SwipePlace(shown.index + 1, swipeCount, onLatest = latest && written) else null
+}
+
+private fun LiveReply.shownAlone() = ShownMessage(
+  messageId,
+  byUser = false,
+  text = if (this is LiveReply.Writing) arrived.text else "",
+  look = look(),
+  hidden = false,
+  swipes = SwipePlace(1, 1, onLatest = true),
+  sideFailure = null,
+)
+
+private fun LiveReply.look(): MessageLook = when (this) {
+  is LiveReply.Writing -> MessageLook.Writing
+  is LiveReply.Failed -> MessageLook.Failed(failure)
+  is LiveReply.Unfinished -> MessageLook.Unfinished(why)
+}
+
+private fun SwipeState.look(): MessageLook = when (this) {
+  SwipeState.Complete -> MessageLook.Complete
+  SwipeState.Failed -> MessageLook.Failed(null)
+  SwipeState.Unfinished -> MessageLook.Unfinished(null)
+}

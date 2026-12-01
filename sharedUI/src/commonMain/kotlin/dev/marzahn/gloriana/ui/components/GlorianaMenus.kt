@@ -18,6 +18,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.ic_arrow_drop_down
@@ -47,9 +48,9 @@ fun GlorianaMoreMenu(contentDescription: String, items: List<MenuItem>, modifier
 }
 
 @Composable
-private fun GlorianaMenu(expanded: Boolean, onDismiss: () -> Unit, items: List<MenuItem>) {
+fun GlorianaMenu(expanded: Boolean, onDismiss: () -> Unit, items: List<MenuItem>, offset: DpOffset = DpOffset.Zero) {
   val colors = GlorianaTheme.colors
-  DropdownMenu(expanded, onDismiss, containerColor = colors.raised) {
+  DropdownMenu(expanded, onDismiss, offset = offset, containerColor = colors.raised) {
     items.forEach { item ->
       DropdownMenuItem(
         text = {
