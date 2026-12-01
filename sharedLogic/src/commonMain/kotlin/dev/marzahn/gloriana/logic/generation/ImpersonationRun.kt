@@ -1,19 +1,39 @@
 package dev.marzahn.gloriana.logic.generation
 
+import dev.marzahn.gloriana.logic.app.ProblemLog
+import dev.marzahn.gloriana.logic.app.failingAs
+import dev.marzahn.gloriana.logic.prompt.AssemblyWritesCommit
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
 
-internal class ImpersonationRun(private val generations: GenerationRun, private val live: LiveReplies) {
+internal class ImpersonationRun(
+  private val generations: GenerationRun,
+  private val live: LiveReplies,
+  private val assemblyWrites: AssemblyWritesCommit,
+  private val log: ProblemLog,
+) {
   suspend fun writeAndSettle(impersonation: RunningImpersonation) {
     val end = generations.firstEnd(impersonation)
-    withContext(NonCancellable) { settle(impersonation, end) }
+    withContext(NonCancellable) {
+      if (impersonation.endsWith(end)) show(impersonation, committed(impersonation, end))
+    }
   }
 
-  fun settleCutOffByBackgroundTime(impersonation: RunningImpersonation) =
-    settle(impersonation, GenerationEnd.Unfinished(UnfinishedWhy.BackgroundTimeRanOut))
+  fun settleCutOffByBackgroundTime(impersonation: RunningImpersonation) {
+    val end = GenerationEnd.Unfinished(UnfinishedWhy.BackgroundTimeRanOut)
+    if (impersonation.endsWith(end)) show(impersonation, end)
+  }
 
-  private fun settle(impersonation: RunningImpersonation, end: GenerationEnd) {
-    if (!impersonation.endsWith(end)) return
+  private suspend fun committed(impersonation: RunningImpersonation, end: GenerationEnd): GenerationEnd =
+    when (end) {
+      GenerationEnd.ChatRemoved, GenerationEnd.Discarded -> end
+      is GenerationEnd.Saved -> failingAs({ cause ->
+        log.record("An impersonation's prompt writes could not be saved", cause)
+        GenerationEnd.Failed(cause.notSavedFailure())
+      }) { end.also { assemblyWrites.commit(impersonation.chatId, it.writes) } }
+    }
+
+  private fun show(impersonation: RunningImpersonation, end: GenerationEnd) {
     val text = impersonation.arrived.value.text
     val settled = when (end) {
       GenerationEnd.ChatRemoved, GenerationEnd.Discarded -> null

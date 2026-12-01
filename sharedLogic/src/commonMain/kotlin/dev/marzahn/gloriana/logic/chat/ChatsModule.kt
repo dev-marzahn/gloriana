@@ -36,7 +36,7 @@ val chatsModule = module {
   single { ChatExport(get()) }
   single { DraftSettling(get(), get(), get(), get()) }
   single { LeftoverDrafts(get(), get(), get(), get()) }
-  single { AssemblyWritesCommit(get(), get()) }
+  single { AssemblyWritesCommit(get(), get(), get()) }
   single { ReplyRows(get(), get(), get(), get(), get(), get(), get()) }
   single(createdAtStart = true) { LeftoverDraftsAtStart(get(), get(), get()) }
 }

@@ -1,5 +1,6 @@
 package dev.marzahn.gloriana.logic.generation
 
+import dev.marzahn.gloriana.logic.assets.isStorageFull
 import dev.marzahn.gloriana.logic.chat.ChatDeleteResult
 import dev.marzahn.gloriana.logic.chat.ChatMessage
 import dev.marzahn.gloriana.logic.chat.ReplyText
@@ -60,6 +61,9 @@ sealed interface ReplyFailure {
 
   data object NotSavedStorageFull : ReplyFailure
 }
+
+internal fun Exception.notSavedFailure(): ReplyFailure =
+  if (isStorageFull()) ReplyFailure.NotSavedStorageFull else ReplyFailure.NotSaved
 
 sealed class ReplyKind(internal val ask: PromptAsk, internal val requestKind: RequestKind) {
   internal open fun history(messages: List<ChatMessage>, messageId: Uuid): List<ChatMessage> =

@@ -21,6 +21,7 @@ internal fun GlorianaDatabase.variableRepository(clock: UpdatedAtClock): Variabl
   VariableRepository(variableDao(), variableRowWrites(clock))
 
 internal fun GlorianaDatabase.assemblyWritesCommit(clock: UpdatedAtClock): AssemblyWritesCommit = AssemblyWritesCommit(
+  this,
   variableRowWrites(clock),
   TimedStateWrites(this, lorebookTimedStateDao(), ChatLookup(chatDao()), UuidV7IdFactory, clock),
 )

@@ -153,7 +153,8 @@ internal class ReplyHarness(
     fixedMoments,
     library.variables,
   )
-  val impersonations = ImpersonationWriter(starts, ImpersonationRun(generations, live), live)
+  private val impersonationRun = ImpersonationRun(generations, live, library.assemblyWrites, log)
+  val impersonations = ImpersonationWriter(starts, impersonationRun, live)
   val removals = MessageRemovals(library.repository, library.messageActions, live, replyRun)
 
   fun characterDeletes(chats: ChatsWithCharacter = library.characters.chats) =

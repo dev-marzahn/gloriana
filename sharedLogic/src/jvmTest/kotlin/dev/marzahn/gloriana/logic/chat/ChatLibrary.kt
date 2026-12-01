@@ -72,6 +72,7 @@ class ChatLibrary(
   internal val leftoverDrafts = LeftoverDrafts(database, database.swipeDraftDao(), settling) { message, _ ->
     problems += message
   }
+  internal val assemblyWrites = database.assemblyWritesCommit(updatedAt)
   internal val replyRows = ReplyRows(
     database,
     database.chatDao(),
@@ -79,7 +80,7 @@ class ChatLibrary(
     settling,
     UuidV7IdFactory,
     updatedAt,
-    database.assemblyWritesCommit(updatedAt),
+    assemblyWrites,
   )
   val variables = database.variableRepository(updatedAt)
   val messageActions = MessageActions(MessageWrites(database, database.chatDao(), updatedAt, faults))

@@ -10,7 +10,7 @@ val generationModule = module {
   single { PromptAssembly(get()) }
   single { GenerationRun(get(), get(), get(), get(), get(), get(), get(), get()) }
   single { ReplyRun(get(), get(), get(), get()) }
-  single { ImpersonationRun(get(), get()) }
+  single { ImpersonationRun(get(), get(), get(), get()) }
   single { GenerationStarts(get(), get(), get()) }
   single { ReplyWriter(get(), get(), get(), get(), get(), get(), get(), get()) }
   single { ImpersonationWriter(get(), get(), get()) }

@@ -102,12 +102,37 @@ class ReplyVariablesTest {
   }
 
   @Test
-  fun anImpersonationLeavesTheVariablesAsTheyWere() = runBlocking {
+  fun aCompletedImpersonationKeepsWhatItsPromptWrote() = runBlocking {
     val chat = harness.chat(description = WRITTEN_BY_THE_PROMPT)
 
     harness.impersonations.impersonate(chat.id)
-    assertIs<LiveImpersonation.Written>(harness.impersonated(chat.id))
+    assertEquals(null, assertIs<LiveImpersonation.Written>(harness.impersonated(chat.id)).cutOff)
 
+    assertEquals(mapOf("turns" to "1"), variables.chat(chat.id))
+    assertEquals(mapOf("weather" to "rain"), variables.global())
+  }
+
+  @Test
+  fun aStoppedImpersonationLeavesTheVariablesAsTheyWere() = runBlocking {
+    val chat = harness.chat(description = WRITTEN_BY_THE_PROMPT)
+    harness.gate.close()
+    harness.impersonations.impersonate(chat.id)
+    promptSent(chat.id)
+
+    harness.writer.stop(chat.id)
+
+    assertEquals(UnfinishedWhy.Stopped, assertIs<LiveImpersonation.Written>(harness.impersonated(chat.id)).cutOff)
+    assertEquals(emptyMap(), variables.chat(chat.id))
+    assertEquals(emptyMap(), variables.global())
+  }
+
+  @Test
+  fun aFailedImpersonationLeavesTheVariablesAsTheyWere() = runBlocking {
+    val chat = harness.chat("delay-3000", streaming = false, description = WRITTEN_BY_THE_PROMPT)
+
+    harness.impersonations.impersonate(chat.id)
+
+    assertIs<LiveImpersonation.Failed>(harness.impersonated(chat.id))
     assertEquals(emptyMap(), variables.chat(chat.id))
     assertEquals(emptyMap(), variables.global())
   }
