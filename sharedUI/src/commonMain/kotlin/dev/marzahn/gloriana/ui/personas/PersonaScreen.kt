@@ -4,7 +4,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -26,23 +25,24 @@ import dev.marzahn.gloriana.ui.components.RefusedAsDefaultCopy
 import dev.marzahn.gloriana.ui.components.RetryNote
 import dev.marzahn.gloriana.ui.components.SaveButton
 import dev.marzahn.gloriana.ui.components.SkeletonHeader
+import dev.marzahn.gloriana.ui.itempages.ItemPageEffects
+import dev.marzahn.gloriana.ui.itempages.NewItemLeaveCopy
+import dev.marzahn.gloriana.ui.itempages.NewItemMessage
+import dev.marzahn.gloriana.ui.itempages.PageLeaving
+import dev.marzahn.gloriana.ui.itempages.leaveCopy
 import dev.marzahn.gloriana.ui.lists.DefaultAndDeleteMenu
 import dev.marzahn.gloriana.ui.lists.DeleteImpact
 import dev.marzahn.gloriana.ui.lists.ItemDeleteQuestion
 import dev.marzahn.gloriana.ui.lists.ItemWork
 import dev.marzahn.gloriana.ui.lists.ItemWorkNotes
 import dev.marzahn.gloriana.ui.navigation.Destination
-import dev.marzahn.gloriana.ui.navigation.GuardUnsavedChanges
 import dev.marzahn.gloriana.ui.navigation.LocalShellNavigator
-import dev.marzahn.gloriana.ui.navigation.UnsavedPage
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.back_to_personas
-import dev.marzahn.gloriana.ui.resources.changes_not_saved
 import dev.marzahn.gloriana.ui.resources.delete_persona_chats
 import dev.marzahn.gloriana.ui.resources.discard_new_persona
 import dev.marzahn.gloriana.ui.resources.discard_new_persona_unnamed
 import dev.marzahn.gloriana.ui.resources.discard_persona_title
-import dev.marzahn.gloriana.ui.resources.discard_title
 import dev.marzahn.gloriana.ui.resources.new_persona
 import dev.marzahn.gloriana.ui.resources.not_saved_detail
 import dev.marzahn.gloriana.ui.resources.not_saved_storage_detail
@@ -69,6 +69,12 @@ internal val PersonaDeletion = DefaultDeletion.Refused(
 private val PersonaSaveFailures =
   NotSavedCopy.forANamedItem(Res.string.not_saved_storage_detail, Res.string.not_saved_detail)
 
+private val NewPersonaLeaveCopy = NewItemLeaveCopy(
+  Res.string.discard_persona_title,
+  NewItemMessage.ByName(Res.string.discard_new_persona_unnamed, Res.string.discard_new_persona),
+  Res.string.quit_name_new_persona,
+)
+
 @Composable
 fun PersonaScreen(route: PersonaRoute, modifier: Modifier = Modifier) {
   val viewModel: PersonaViewModel = koinViewModel()
@@ -79,22 +85,18 @@ fun PersonaScreen(route: PersonaRoute, modifier: Modifier = Modifier) {
   LaunchedEffect(viewModel) { viewModel.focusName.collect { nameFocus.requestFocus() } }
   val state by viewModel.state.collectAsStateWithLifecycle()
   val shown = state as? PersonaPageState.Shown
-  LaunchedEffect(state) {
-    if (state == PersonaPageState.Gone) navigator.closeWithoutAsking(Destination.Library, route)
-    shown?.route?.takeIf { route is PersonaRoute.New && it == PersonaRoute.Saved(route.opening.id) }?.let { saved ->
-      navigator.replaceWithoutAsking(Destination.Library, shown = route, with = saved)
-    }
-  }
-  DisposableEffect(route) {
-    onDispose { if (route !in navigator.stack(Destination.Library)) sessions.closed(route) }
-  }
-  val leaving = shown?.let { leaveCopy(it) }
-  GuardUnsavedChanges(route) {
-    val page = viewModel.state.value as? PersonaPageState.Shown
-    leaving?.takeIf { page?.losesEditsOnLeave == true }?.let { copy ->
-      UnsavedPage(copy.title, copy.message, copy.quittingName, discard = { sessions.discard(route) })
-    }
-  }
+  ItemPageEffects(
+    destination = Destination.Library,
+    route = route,
+    shownRoute = shown?.route,
+    leaving = PageLeaving(
+      copy = shown?.let { leaveCopy(it.stored?.fields?.name, it.fields.name, NewPersonaLeaveCopy) },
+      losesEdits = viewModel::losesEditsOnLeave,
+      discard = { sessions.discard(route) },
+    ),
+    onClose = { sessions.closed(route) },
+    gone = state == PersonaPageState.Gone,
+  )
   val actions = PersonaPageActions(onBack = { navigator.pop(Destination.Library) }, onIntent = viewModel::on)
   PersonaPageContent(state, actions, nameFocus, modifier)
   shown?.let { page ->
@@ -103,29 +105,6 @@ fun PersonaScreen(route: PersonaRoute, modifier: Modifier = Modifier) {
       page.savedName,
       onConfirm = { viewModel.on(PersonaIntent.ConfirmDelete) },
       onDismiss = { viewModel.on(PersonaIntent.CancelDelete) },
-    )
-  }
-}
-
-private class LeaveCopy(val title: String, val message: String, val quittingName: String)
-
-@Composable
-private fun leaveCopy(page: PersonaPageState.Shown): LeaveCopy {
-  val typedName = page.fields.name.trim()
-  return when (page.route) {
-    is PersonaRoute.Saved -> LeaveCopy(
-      title = stringResource(Res.string.discard_title),
-      message = stringResource(Res.string.changes_not_saved, page.savedName),
-      quittingName = page.savedName,
-    )
-    is PersonaRoute.New -> LeaveCopy(
-      title = stringResource(Res.string.discard_persona_title),
-      message = if (typedName.isEmpty()) {
-        stringResource(Res.string.discard_new_persona_unnamed)
-      } else {
-        stringResource(Res.string.discard_new_persona, typedName)
-      },
-      quittingName = typedName.ifEmpty { stringResource(Res.string.quit_name_new_persona) },
     )
   }
 }

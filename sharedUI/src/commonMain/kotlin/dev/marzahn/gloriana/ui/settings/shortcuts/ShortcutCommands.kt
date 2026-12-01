@@ -16,8 +16,8 @@ import dev.marzahn.gloriana.ui.messages.AppMessages
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.snack_saved
 import dev.marzahn.gloriana.ui.state.SaveFailure
-import dev.marzahn.gloriana.ui.state.SaveStart
 import dev.marzahn.gloriana.ui.state.UnsavedSaves
+import dev.marzahn.gloriana.ui.state.refusalOrWrite
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.getString
 import kotlin.uuid.Uuid
@@ -45,20 +45,12 @@ class ShortcutCommands(
 
   fun save(route: ShortcutButtonRoute): Set<ShortcutRefusal> {
     val saves = sessions.saves(route)
-    val start = saves.startUnless(
+    return saves.startUnless(
       ready = { session, _ -> session.canSave },
       refusal = { fields -> fields.refusals.takeIf { it.isNotEmpty() } },
       refused = { session, refusals -> session.copy(refusals = refusals) },
       started = { it.copy(notSaved = null, refusals = emptySet()) },
-    )
-    return when (start) {
-      is SaveStart.Started -> {
-        startWriting(route, saves, start.draft.normalised())
-        emptySet()
-      }
-      is SaveStart.Refused -> start.reason
-      null -> emptySet()
-    }
+    ).refusalOrWrite { startWriting(route, saves, it.normalised()) }.orEmpty()
   }
 
   private fun startWriting(

@@ -13,6 +13,7 @@ import dev.marzahn.gloriana.ui.resources.snack_saved
 import dev.marzahn.gloriana.ui.state.SaveStart
 import dev.marzahn.gloriana.ui.state.UnsavedCopy
 import dev.marzahn.gloriana.ui.state.UnsavedSaves
+import dev.marzahn.gloriana.ui.state.refusalOrWrite
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.getString
 
@@ -28,7 +29,7 @@ class CharacterEditing(
 ) {
   fun save(edited: EditedCharacter, partial: Boolean): CharacterSaveRefusal? {
     val copySaves = sessions.saves(edited)
-    val start = copySaves.startPrepared(
+    return copySaves.startPrepared(
       ready = { session, _ -> session.canSave(edited, partial) },
       prepare = ::readyOrRefused,
       refused = { session, refusal ->
@@ -38,15 +39,7 @@ class CharacterEditing(
         )
       },
       started = { it.copy(notSaved = null, nameMissing = false, depthInvalid = false) },
-    )
-    return when (start) {
-      is SaveStart.Started -> {
-        startWriting(edited, copySaves, start.draft)
-        null
-      }
-      is SaveStart.Refused -> start.reason
-      null -> null
-    }
+    ).refusalOrWrite { startWriting(edited, copySaves, it) }
   }
 
   fun pickAvatar(edited: EditedCharacter, latestStored: CharacterCopy?, file: PickedFile) {

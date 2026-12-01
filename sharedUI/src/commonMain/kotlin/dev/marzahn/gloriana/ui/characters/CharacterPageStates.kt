@@ -5,15 +5,13 @@ import dev.marzahn.gloriana.logic.characters.Character
 import dev.marzahn.gloriana.logic.characters.CharacterRepository
 import dev.marzahn.gloriana.logic.characters.StoredCharacter
 import dev.marzahn.gloriana.ui.files.ExportState
+import dev.marzahn.gloriana.ui.itempages.newPageUntilSaved
 import dev.marzahn.gloriana.ui.state.StoredReads
 import dev.marzahn.gloriana.ui.state.StoredRow
 import dev.marzahn.gloriana.ui.state.StoredValue
-import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.filterNotNull
-import kotlinx.coroutines.flow.flatMapLatest
-import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.scan
 
@@ -30,11 +28,12 @@ internal class CharacterPageStates(
 
   fun retry() = reads.retry()
 
-  @OptIn(ExperimentalCoroutinesApi::class)
   fun of(edited: EditedCharacter): Flow<CharacterPageState> = when (edited) {
-    is EditedCharacter.New -> sessions.session(edited).flatMapLatest { session ->
-      session.created?.let { of(EditedCharacter.Stored(it)) } ?: flowOf(newPage(edited, session))
-    }
+    is EditedCharacter.New -> sessions.session(edited).newPageUntilSaved(
+      savedAs = { session -> session.created?.let(EditedCharacter::Stored) },
+      savedPage = ::of,
+      newPage = { session -> newPage(edited, session) },
+    )
     is EditedCharacter.Stored -> combine(
       follow(edited),
       sessions.session(edited),

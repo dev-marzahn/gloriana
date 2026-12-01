@@ -6,6 +6,15 @@ sealed interface SaveStart<out T, out R> {
   data class Refused<R>(val reason: R) : SaveStart<Nothing, R>
 }
 
+inline fun <T, R> SaveStart<T, R>?.refusalOrWrite(write: (T) -> Unit): R? = when (this) {
+  is SaveStart.Started -> {
+    write(draft)
+    null
+  }
+  is SaveStart.Refused -> reason
+  null -> null
+}
+
 class UnsavedSaves<S, T : Any>(
   private val cell: StateCell<S>,
   private val unsavedIn: (S) -> UnsavedCopy<T>?,
