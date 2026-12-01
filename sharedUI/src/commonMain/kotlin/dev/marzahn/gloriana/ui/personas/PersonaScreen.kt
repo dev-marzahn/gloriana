@@ -35,6 +35,7 @@ import dev.marzahn.gloriana.ui.lists.DeleteImpact
 import dev.marzahn.gloriana.ui.lists.ItemDeleteQuestion
 import dev.marzahn.gloriana.ui.lists.ItemWork
 import dev.marzahn.gloriana.ui.lists.ItemWorkNotes
+import dev.marzahn.gloriana.ui.lorebooks.attach.LorebooksNotLoadedNote
 import dev.marzahn.gloriana.ui.navigation.Destination
 import dev.marzahn.gloriana.ui.navigation.LocalShellNavigator
 import dev.marzahn.gloriana.ui.resources.Res
@@ -90,7 +91,7 @@ fun PersonaScreen(route: PersonaRoute, modifier: Modifier = Modifier) {
     route = route,
     shownRoute = shown?.route,
     leaving = PageLeaving(
-      copy = shown?.let { leaveCopy(it.stored?.fields?.name, it.fields.name, NewPersonaLeaveCopy) },
+      copy = shown?.let { leaveCopy(it.stored?.persona?.fields?.name, it.fields.name, NewPersonaLeaveCopy) },
       losesEdits = viewModel::losesEditsOnLeave,
       discard = { sessions.discard(route) },
     ),
@@ -123,6 +124,7 @@ internal fun PersonaPageContent(
         RetryNote(stringResource(Res.string.persona_error), Res.string.persona_error_detail) {
           actions.onIntent(PersonaIntent.Retry)
         }
+      PersonaPageState.LorebooksNotLoaded -> LorebooksNotLoadedNote { actions.onIntent(PersonaIntent.Retry) }
       is PersonaPageState.Shown -> {
         Header(state, actions.onIntent)
         SaveButton(state.session.isSaving, state.canSave, { actions.onIntent(PersonaIntent.Save) })

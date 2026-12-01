@@ -50,6 +50,7 @@ import dev.marzahn.gloriana.logic.chat.Chat
 import dev.marzahn.gloriana.ui.GlorianaApp
 import dev.marzahn.gloriana.ui.characters.CharacterPageFrom
 import dev.marzahn.gloriana.ui.characters.CharacterRoute
+import dev.marzahn.gloriana.ui.lorebooks.attach.ChatLorebooks
 import dev.marzahn.gloriana.ui.navigation.DetailMaxWidth
 import dev.marzahn.gloriana.ui.navigation.Destination
 import dev.marzahn.gloriana.ui.navigation.EscapeKey
@@ -119,6 +120,7 @@ class ChatPanelTest {
     backgroundRefused = false,
     logCount = LogCount.Known(0),
     impersonation = null,
+    lorebooks = ChatLorebooks.None,
   )
 
   @Composable
@@ -130,7 +132,7 @@ class ChatPanelTest {
       messages = BubbleActions({}, {}, {}),
       composer = ComposerActions({}, {}, {}, {}, { it() }),
       notes = NoteActions({}, {}, {}, {}, {}),
-      panel = { PanelActions({}, { panel.dismissed++ }, {}, { _, _ -> }, {}, {}, {}, {}, {}) },
+      panel = { PanelActions({}, { panel.dismissed++ }, {}, { _, _ -> }, {}, {}, {}, {}, {}, {}, {}) },
       asks = AskActions({}, {}, {}, {}, {}, {}, {}, {}),
       onRetryLoading = {},
     )
@@ -139,7 +141,7 @@ class ChatPanelTest {
       remember { dispatcher.addInput(back) }
       Box(Modifier.size(Phone, Tall)) {
         GlorianaTheme(WidthClass.of(Phone)) {
-          val place = PanelPlace(standingOpen = false, modalOpen = panel.open, picking = null)
+          val place = PanelPlace(standingOpen = false, modalOpen = panel.open, subpage = null)
           val ui = ChatUi(ChatPageState.Shown(page), note = null, ask = null, work = MessageWorkUi.Idle)
           ChatContent(ui, rememberBlankInput(), place, actions, rememberChatTimes())
         }
@@ -210,7 +212,7 @@ class ChatPanelTest {
     messages = BubbleActions({}, {}, {}),
     composer = ComposerActions({}, {}, {}, {}, { it() }),
     notes = NoteActions({}, {}, {}, {}, {}),
-    panel = { PanelActions({}, {}, {}, { _, _ -> }, {}, {}, {}, {}, {}) },
+    panel = { PanelActions({}, {}, {}, { _, _ -> }, {}, {}, {}, {}, {}, {}, {}) },
     asks = AskActions({}, {}, {}, {}, {}, {}, {}, {}),
     onRetryLoading = {},
   )
@@ -220,7 +222,7 @@ class ChatPanelTest {
     setContent {
       Box(Modifier.size(width, Tall)) {
         GlorianaTheme(WidthClass.of(width)) {
-          val place = PanelPlace(standingOpen = toggles.standingOpen, modalOpen = false, picking = null)
+          val place = PanelPlace(standingOpen = toggles.standingOpen, modalOpen = false, subpage = null)
           val ui = ChatUi(ChatPageState.Shown(page), note = null, ask = null, work = MessageWorkUi.Idle)
           ChatContent(ui, rememberBlankInput(), place, actions, rememberChatTimes())
         }
@@ -268,7 +270,7 @@ class ChatPanelTest {
     val toggles = Toggles()
     val app: @Composable () -> Unit = {
       GlorianaTheme(WidthClass.of(Expanded)) {
-        val place = PanelPlace(standingOpen = toggles.standingOpen, modalOpen = false, picking = null)
+        val place = PanelPlace(standingOpen = toggles.standingOpen, modalOpen = false, subpage = null)
         val ui = ChatUi(ChatPageState.Shown(page), note = null, ask = null, work = MessageWorkUi.Idle)
         ChatContent(ui, rememberBlankInput(), place, chatActions(toggles), rememberChatTimes())
       }
@@ -294,7 +296,7 @@ class ChatPanelTest {
       CompositionLocalProvider(LocalSoftwareKeyboardController provides keyboard) {
         Box(Modifier.size(Expanded, Tall)) {
           GlorianaTheme(WidthClass.of(Expanded)) {
-            val place = PanelPlace(standingOpen = toggles.standingOpen, modalOpen = false, picking = null)
+            val place = PanelPlace(standingOpen = toggles.standingOpen, modalOpen = false, subpage = null)
             val ui = ChatUi(ChatPageState.Shown(page), note = null, ask = null, work = MessageWorkUi.Idle)
             ChatContent(ui, rememberBlankInput(), place, actions, rememberChatTimes())
           }

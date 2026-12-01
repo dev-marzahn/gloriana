@@ -21,7 +21,7 @@ val charactersModule = module {
   single { KeptLorebooks(get(), get(), get()) }
   single(createdAtStart = true) { KeptLorebooksAtStart(get(), get(), get()) }
   single { CharacterRepository(get(), get(), get(), get(), get(), get(), get()) }
-  single { CharacterSaves(get(), get(), get()) }
+  single { CharacterSaves(get(), get(), get(), get()) }
   single { CharacterLookup(get()) }
   single { CharacterDeletes(get(), get(), get(), get()) }
 }

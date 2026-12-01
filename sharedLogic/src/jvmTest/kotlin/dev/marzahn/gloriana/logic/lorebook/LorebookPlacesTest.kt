@@ -55,6 +55,21 @@ class LorebookPlacesTest {
   }
 
   @Test
+  fun aCharacterWhoseCardPicksNoLorebookExportsNone() = runTest {
+    LorebookLibrary(directory).use { library ->
+      val ada = library.chats.character(name = "Ada")
+      val brought = library.created(lorebook(name = "Brought"))
+      library.cards.attachBroughtByFile(brought.id, ada.id)
+      library.savedWithCharacter(ada.id, CharacterLorebookChanges(cardPick = CardPickChange.None))
+
+      val places = library.places.of(brought.id).first()
+
+      assertEquals(listOf("Ada"), places.characters)
+      assertEquals(emptyList(), places.exportedBy)
+    }
+  }
+
+  @Test
   fun aPersonaTheLorebookIsAttachedToNeverCountsAsExportingIt() = runTest {
     LorebookLibrary(directory).use { library ->
       val ada = library.chats.character(name = "Ada")

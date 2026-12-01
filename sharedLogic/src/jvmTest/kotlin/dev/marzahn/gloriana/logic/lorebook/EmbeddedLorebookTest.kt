@@ -4,6 +4,7 @@ import dev.marzahn.gloriana.logic.app.ProblemLog
 import dev.marzahn.gloriana.logic.characters.AlreadyInLibraryAnswer
 import dev.marzahn.gloriana.logic.characters.AlreadyInLibraryChoice
 import dev.marzahn.gloriana.logic.characters.CardFormat
+import dev.marzahn.gloriana.logic.characters.CharacterDraft
 import dev.marzahn.gloriana.logic.characters.CharacterLibrary
 import dev.marzahn.gloriana.logic.characters.CharacterWritePoint
 import dev.marzahn.gloriana.logic.characters.FileImportResult
@@ -213,6 +214,35 @@ class EmbeddedLorebookTest {
 
     assertEquals(AttachResult.Attached, lorebooks.cards.pick(picked.id, wren.id))
     updated(cardWith(book("Tides", "moon")))
+
+    assertEquals("Lighthouse", exportedBookName(wren.id))
+  }
+
+  @Test
+  fun noneSavedWithTheCharacterEmbedsNoLorebookThroughLaterEditsAndUpdates() = runTest {
+    val wren = characters.importedCharacter(cardWith(book("Harbor", "fog")))
+    val loaded = CharacterDraft.of(wren)
+    val none = CharacterLorebookChanges(cardPick = CardPickChange.None)
+    characters.saves.save(wren.id, loaded, loaded, none)
+
+    characters.saves.save(wren.id, loaded, loaded.copy(fields = loaded.fields.copy(personality = "Warm")))
+    updated(cardWith(book("Tides", "moon")))
+
+    assertNull(exportedBook(wren.id))
+  }
+
+  @Test
+  fun aLorebookAttachedAndPickedInTheCharactersSaveIsExported() = runTest {
+    val wren = characters.importedCharacter(cardWith(book("Harbor", "fog")))
+    val picked = lorebooks.created(lorebook("Lighthouse"))
+    val loaded = CharacterDraft.of(wren)
+
+    characters.saves.save(
+      wren.id,
+      loaded,
+      loaded,
+      CharacterLorebookChanges(AttachChanges(attached = setOf(picked.id)), CardPickChange.Picked(picked.id)),
+    )
 
     assertEquals("Lighthouse", exportedBookName(wren.id))
   }

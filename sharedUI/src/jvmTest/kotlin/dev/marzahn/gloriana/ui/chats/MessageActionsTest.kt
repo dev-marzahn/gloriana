@@ -59,6 +59,7 @@ import dev.marzahn.gloriana.logic.connection.api.ModelApiError
 import dev.marzahn.gloriana.logic.generation.LiveReply
 import dev.marzahn.gloriana.logic.generation.ReplyFailure
 import dev.marzahn.gloriana.logic.generation.ReplyKind
+import dev.marzahn.gloriana.ui.lorebooks.attach.ChatLorebooks
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.delete
 import dev.marzahn.gloriana.ui.resources.edit
@@ -129,6 +130,7 @@ class MessageActionsTest {
     backgroundRefused = false,
     logCount = LogCount.Known(0),
     impersonation = null,
+    lorebooks = ChatLorebooks.None,
   )
 
   private fun actions(screen: Screen) = ChatScreenActions(
@@ -136,7 +138,7 @@ class MessageActionsTest {
     messages = BubbleActions(onRetry = {}, onOpenConnection = {}, on = { screen.sent += it }),
     composer = ComposerActions({}, {}, {}, {}, { it() }),
     notes = NoteActions({}, {}, {}, {}, { screen.sent += it }),
-    panel = { PanelActions({}, {}, {}, { _, _ -> }, {}, {}, {}, {}, {}) },
+    panel = { PanelActions({}, {}, {}, { _, _ -> }, {}, {}, {}, {}, {}, {}, {}) },
     asks = AskActions({}, {}, {}, {}, {}, {}, {}, {}),
     onRetryLoading = {},
   )
@@ -148,7 +150,7 @@ class MessageActionsTest {
     direction: LayoutDirection = LayoutDirection.Ltr,
   ): Screen {
     val screen = Screen(messages, work, writing)
-    val closed = PanelPlace(standingOpen = false, modalOpen = false, picking = null)
+    val closed = PanelPlace(standingOpen = false, modalOpen = false, subpage = null)
     val input = ComposerInput(TextFieldState(), emptyList(), emptyFlow())
     setContent {
       val ui = ChatUi(ChatPageState.Shown(page(screen.messages, screen.writing)), null, null, screen.work)

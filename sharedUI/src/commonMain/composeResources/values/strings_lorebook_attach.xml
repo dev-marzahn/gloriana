@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="attach_lorebooks_field">Lorebooks</string>
+    <plurals name="attach_lorebook_entries">
+        <item quantity="one">%1$d entry</item>
+        <item quantity="other">%1$d entries</item>
+    </plurals>
+    <string name="attach_from_its_file">%1$s · from its file</string>
+    <string name="attach_entries_attached">%1$s · attached</string>
+    <string name="attach_detach">Detach %1$s</string>
+    <string name="attach_a_lorebook">Attach a Lorebook</string>
+    <string name="attach_hint_character">Their entries are sent in its chats when a key comes up. Lorebooks active everywhere apply too.</string>
+    <string name="attach_hint_persona">Their entries are sent in chats with this Persona when a key comes up. Lorebooks active everywhere apply too.</string>
+    <string name="attach_picker_to">To %1$s</string>
+    <string name="attach_picker_all">All Lorebooks · %1$d</string>
+    <plurals name="attach_picker_search">
+        <item quantity="one">Search %1$d Lorebook</item>
+        <item quantity="other">Search %1$d Lorebooks</item>
+    </plurals>
+    <string name="attach_picker_no_match">No Lorebooks match "%1$s".</string>
+    <string name="attach_picker_empty">No Lorebooks yet. Create one in Library.</string>
+    <string name="attach_everywhere_mark">Everywhere</string>
+    <string name="card_lorebook_field">Lorebook in its exported card</string>
+    <string name="card_lorebook_none">None</string>
+    <string name="card_lorebook_hint">A Character Card holds one Lorebook. It starts as the one its file brought.</string>
+    <string name="chat_lorebooks">Lorebooks</string>
+    <string name="chat_lorebooks_line">Every Lorebook this chat uses. A change applies from the next reply.</string>
+    <string name="chat_lorebooks_this_chat">This chat's</string>
+    <string name="chat_lorebooks_from">From %1$s</string>
+    <string name="chat_lorebooks_from_persona">From %1$s, your Persona</string>
+    <string name="chat_lorebooks_everywhere">Everywhere</string>
+    <string name="chat_lorebooks_footer">Change these on the Character's or Persona's page, or the Lorebook's.</string>
+    <string name="chat_lorebook_not_attached">%1$s wasn't attached.</string>
+    <string name="chat_lorebook_not_detached">%1$s wasn't detached.</string>
+    <string name="chat_lorebook_nothing_changed">Nothing was changed. Try again.</string>
+    <string name="lorebooks_not_loaded">Your Lorebooks couldn't be loaded.</string>
+    <string name="lorebooks_not_loaded_detail">Nothing was changed. Retry, or go back.</string>
+</resources>

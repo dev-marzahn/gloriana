@@ -7,6 +7,7 @@ import dev.marzahn.gloriana.logic.characters.CharacterNote
 import dev.marzahn.gloriana.logic.characters.NoteRole
 import dev.marzahn.gloriana.logic.characters.PronounForm
 import dev.marzahn.gloriana.logic.characters.Pronouns
+import dev.marzahn.gloriana.logic.lorebook.CharacterLorebooks
 import dev.marzahn.gloriana.ui.state.SameValue
 
 enum class CharacterText(val of: (CharacterFields) -> String, val setIn: (CharacterFields, String) -> CharacterFields) {
@@ -51,6 +52,7 @@ private data class ComparedCopy(
   val pronouns: Pronouns,
   val tagsText: String,
   val avatar: AssetHash?,
+  val lorebooks: CharacterLorebooks,
 )
 
 @ConsistentCopyVisibility
@@ -62,6 +64,7 @@ data class CharacterCopy private constructor(
   val pronouns: Pronouns,
   val tagsText: String,
   val avatar: AssetHash?,
+  val lorebooks: CharacterLorebooks,
   val basis: CharacterDraft,
 ) {
   val name: String get() = plain.name
@@ -100,6 +103,10 @@ data class CharacterCopy private constructor(
 
   internal fun withAvatar(avatar: AssetHash?) = copy(avatar = avatar)
 
+  internal fun withLorebooks(change: (CharacterLorebooks) -> CharacterLorebooks) = copy(lorebooks = change(lorebooks))
+
+  fun withSaved(saved: CharacterDraft): CharacterCopy = of(saved, lorebooks)
+
   internal fun withGreetings(list: GreetingList, change: (List<Greeting>) -> List<Greeting>) = when (list) {
     GreetingList.Alternate -> copy(alternate = change(alternate))
     GreetingList.Group -> copy(group = change(group))
@@ -114,6 +121,7 @@ data class CharacterCopy private constructor(
       pronouns.normalised(),
       tagsText,
       avatar,
+      lorebooks,
     )
 
   companion object {
@@ -121,7 +129,7 @@ data class CharacterCopy private constructor(
 
     val Same = SameValue<CharacterCopy> { one, other -> one.compared == other.compared }
 
-    fun of(draft: CharacterDraft): CharacterCopy {
+    fun of(draft: CharacterDraft, lorebooks: CharacterLorebooks = CharacterLorebooks.None): CharacterCopy {
       val fields = draft.fields
       return CharacterCopy(
         plain = fields.copy(alternateGreetings = emptyList(), groupOnlyGreetings = emptyList(), characterNote = null),
@@ -131,6 +139,7 @@ data class CharacterCopy private constructor(
         pronouns = draft.pronouns,
         tagsText = draft.tagsText,
         avatar = draft.avatar,
+        lorebooks = lorebooks,
         basis = draft,
       )
     }

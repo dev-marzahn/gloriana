@@ -46,6 +46,7 @@ internal class LorebookWrites(
     timedStates.deleteOfLorebook(id)
     dao.tombstoneEntriesOf(id, now)
     dao.deleteEntriesOf(id)
+    attachments.cardLorebookNoneWhereItIs(id, now)
     attachments.tombstoneAttachmentsOf(id, now)
     attachments.deleteAttachmentsOf(id)
     faults.reached(LorebookWritePoint.DeleteChildrenRemoved)

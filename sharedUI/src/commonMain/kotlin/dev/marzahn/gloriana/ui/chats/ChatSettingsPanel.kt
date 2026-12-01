@@ -30,9 +30,14 @@ import dev.marzahn.gloriana.ui.components.GroupLabel
 import dev.marzahn.gloriana.ui.components.PanelFrame
 import dev.marzahn.gloriana.ui.components.RowDivider
 import dev.marzahn.gloriana.ui.components.tappable
+import dev.marzahn.gloriana.ui.lorebooks.attach.AttachLorebookPicker
+import dev.marzahn.gloriana.ui.lorebooks.attach.ChatLorebooksActions
+import dev.marzahn.gloriana.ui.lorebooks.attach.ChatLorebooksPage
+import dev.marzahn.gloriana.ui.lorebooks.attach.ChatLorebooksShown
 import dev.marzahn.gloriana.ui.picker.PickerExit
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.chat_character_deleted
+import dev.marzahn.gloriana.ui.resources.chat_lorebooks
 import dev.marzahn.gloriana.ui.resources.chat_settings
 import dev.marzahn.gloriana.ui.resources.chat_settings_change_line
 import dev.marzahn.gloriana.ui.resources.chat_settings_chat
@@ -48,6 +53,7 @@ import dev.marzahn.gloriana.ui.resources.ic_chevron_right
 import dev.marzahn.gloriana.ui.resources.ic_delete
 import dev.marzahn.gloriana.ui.resources.ic_edit
 import dev.marzahn.gloriana.ui.resources.ic_file_save_20
+import dev.marzahn.gloriana.ui.resources.ic_menu_book
 import dev.marzahn.gloriana.ui.resources.ic_receipt_long
 import dev.marzahn.gloriana.ui.resources.not_while_writing
 import dev.marzahn.gloriana.ui.resources.open_character_page
@@ -71,8 +77,10 @@ private enum class RowTone { Normal, Danger }
 class PanelActions(
   val onOpen: () -> Unit,
   val onClose: () -> Unit,
-  val onOpenPicker: (PickerKind?) -> Unit,
+  val onShow: (PanelSubpage?) -> Unit,
   val onPick: (PickerKind, Uuid) -> Unit,
+  val onAttachLorebook: (Uuid) -> Unit,
+  val onDetachLorebook: (Uuid) -> Unit,
   val onRename: () -> Unit,
   val onOpenContextLogs: () -> Unit,
   val onExport: () -> Unit,
@@ -83,28 +91,49 @@ class PanelActions(
 @Composable
 internal fun ColumnScope.ChatSettingsPanel(
   page: ChatPage,
-  picking: PickerKind?,
+  subpage: PanelSubpage?,
   times: ChatTimes,
   actions: PanelActions,
 ) {
-  if (picking != null) {
-    val choices = PickerChoices(
-      picking,
-      page.choices.of(picking),
-      page.chat.picks[picking],
-      Res.string.picker_in_this_chat,
+  when (subpage) {
+    is PanelSubpage.Picking -> PanelPicker(page, subpage.kind, actions)
+    PanelSubpage.Lorebooks -> ChatLorebooksPage(
+      ChatLorebooksShown(page.lorebooks, page.personaName),
+      ChatLorebooksActions(
+        onBack = { actions.onShow(null) },
+        onAttach = { actions.onShow(PanelSubpage.AttachingLorebook) },
+        onDetach = actions.onDetachLorebook,
+      ),
     )
-    ChoicePicker(
-      choices,
+    PanelSubpage.AttachingLorebook -> AttachLorebookPicker(
+      page.lorebooks.choices(page.chat.title),
       PickerExit.Back,
-      onPick = { id ->
-        actions.onPick(picking, id)
-        actions.onOpenPicker(null)
+      onAttach = { id ->
+        actions.onAttachLorebook(id)
+        actions.onShow(PanelSubpage.Lorebooks)
       },
-      onExit = { actions.onOpenPicker(null) },
+      onExit = { actions.onShow(PanelSubpage.Lorebooks) },
     )
-    return
+    null -> PanelMain(page, times, actions)
   }
+}
+
+@Composable
+private fun ColumnScope.PanelPicker(page: ChatPage, kind: PickerKind, actions: PanelActions) {
+  val choices = PickerChoices(kind, page.choices.of(kind), page.chat.picks[kind], Res.string.picker_in_this_chat)
+  ChoicePicker(
+    choices,
+    PickerExit.Back,
+    onPick = { id ->
+      actions.onPick(kind, id)
+      actions.onShow(null)
+    },
+    onExit = { actions.onShow(null) },
+  )
+}
+
+@Composable
+private fun ColumnScope.PanelMain(page: ChatPage, times: ChatTimes, actions: PanelActions) {
   val spacing = GlorianaTheme.spacing
   Column(
     Modifier
@@ -194,9 +223,16 @@ private fun ThisChatGroup(page: ChatPage, actions: PanelActions) {
         kind.icon,
         stringResource(kind.title),
         value = page.choices.picked(kind, page.chat.picks)?.name ?: stringResource(Res.string.chat_settings_not_set),
-        onClick = { actions.onOpenPicker(kind) },
+        onClick = { actions.onShow(PanelSubpage.Picking(kind)) },
       )
     }
+    RowDivider()
+    PanelRow(
+      Res.drawable.ic_menu_book,
+      stringResource(Res.string.chat_lorebooks),
+      value = page.lorebooks.count.toString(),
+      onClick = { actions.onShow(PanelSubpage.Lorebooks) },
+    )
   }
   PanelLine(stringResource(Res.string.chat_settings_change_line))
 }

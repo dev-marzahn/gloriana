@@ -43,6 +43,8 @@ import dev.marzahn.gloriana.ui.images.writtenImagesModule
 import dev.marzahn.gloriana.ui.library.LibraryRoute
 import dev.marzahn.gloriana.ui.library.LibraryScreen
 import dev.marzahn.gloriana.ui.library.LibraryViewModel
+import dev.marzahn.gloriana.ui.lorebooks.attach.ChatLorebookEdits
+import dev.marzahn.gloriana.ui.lorebooks.attach.ChatLorebookSource
 import dev.marzahn.gloriana.ui.lorebooks.lorebooksUiModule
 import dev.marzahn.gloriana.ui.messages.AppMessages
 import dev.marzahn.gloriana.ui.navigation.QuitRequests
@@ -89,6 +91,8 @@ val uiModule = module {
   single<ChatDrafts>()
   single<ChatExports>()
   single<ChatPanelChoice>()
+  single<ChatLorebookEdits>()
+  single<ChatLorebookSource>()
   single<ChatPageSource>()
   single<LibraryChatList>() bind ChatListSource::class
   viewModel<ChatsViewModel>()

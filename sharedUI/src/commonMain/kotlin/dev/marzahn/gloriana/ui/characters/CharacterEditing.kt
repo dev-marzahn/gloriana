@@ -6,6 +6,7 @@ import dev.marzahn.gloriana.logic.characters.CharacterDraft
 import dev.marzahn.gloriana.logic.characters.CharacterSaveResult
 import dev.marzahn.gloriana.logic.characters.CharacterSaves
 import dev.marzahn.gloriana.logic.files.PickedFile
+import dev.marzahn.gloriana.logic.lorebook.CharacterLorebookChanges
 import dev.marzahn.gloriana.ui.messages.AppMessage
 import dev.marzahn.gloriana.ui.messages.AppMessages
 import dev.marzahn.gloriana.ui.resources.Res
@@ -19,7 +20,12 @@ import org.jetbrains.compose.resources.getString
 
 enum class CharacterSaveRefusal { NoName, BadDepth }
 
-private class Ready(val edited: CharacterDraft, val loaded: CharacterDraft, val written: CharacterCopy)
+private class Ready(
+  val edited: CharacterDraft,
+  val loaded: CharacterDraft,
+  val links: CharacterLorebookChanges,
+  val written: CharacterCopy,
+)
 
 class CharacterEditing(
   private val saves: CharacterSaves,
@@ -62,7 +68,14 @@ class CharacterEditing(
     return when {
       copy.nameMissing -> SaveStart.Refused(CharacterSaveRefusal.NoName)
       saved == null -> SaveStart.Refused(CharacterSaveRefusal.BadDepth)
-      else -> SaveStart.Started(Ready(saved, unsaved.baseline.basis, CharacterCopy.of(saved)))
+      else -> SaveStart.Started(
+        Ready(
+          edited = saved,
+          loaded = unsaved.baseline.basis,
+          links = copy.lorebooks.changesSince(unsaved.baseline.lorebooks),
+          written = copy.withSaved(saved),
+        ),
+      )
     }
   }
 
@@ -87,8 +100,10 @@ class CharacterEditing(
     }
   }
 
-  private suspend fun write(edited: EditedCharacter, ready: Ready): CharacterSaveResult = when (edited) {
-    is EditedCharacter.New -> saves.create(edited.opening.id, ready.edited)
-    is EditedCharacter.Stored -> saves.save(edited.id, ready.loaded, ready.edited)
+  private suspend fun write(edited: EditedCharacter, ready: Ready): CharacterSaveResult {
+    return when (edited) {
+      is EditedCharacter.New -> saves.create(edited.opening.id, ready.edited, ready.links)
+      is EditedCharacter.Stored -> saves.save(edited.id, ready.loaded, ready.edited, ready.links)
+    }
   }
 }

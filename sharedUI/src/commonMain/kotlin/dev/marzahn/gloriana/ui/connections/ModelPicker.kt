@@ -35,6 +35,7 @@ import dev.marzahn.gloriana.ui.components.textWith
 import dev.marzahn.gloriana.ui.picker.PickerDialog
 import dev.marzahn.gloriana.ui.picker.PickerHeader
 import dev.marzahn.gloriana.ui.picker.PickerMatch
+import dev.marzahn.gloriana.ui.picker.PickerCurrent
 import dev.marzahn.gloriana.ui.picker.PickerOptions
 import dev.marzahn.gloriana.ui.picker.PickerText
 import dev.marzahn.gloriana.ui.picker.SearchablePickerList
@@ -90,9 +91,9 @@ internal fun modelOptions(models: List<HostModel>, current: String): PickerOptio
   return PickerOptions(
     models,
     key = { it.id },
-    isCurrent = { it.id == currentId },
     name = { it.shownName },
     line = { it.id },
+    current = PickerCurrent(Res.string.picker_picked) { it.id == currentId },
   )
 }
 
@@ -102,7 +103,6 @@ private val HostModel.shownName: String? get() = name?.trim()?.takeIf { it.isNot
 private fun ColumnScope.ListedModels(models: List<HostModel>, current: String, onPick: (HostModel) -> Unit) {
   val text = PickerText(
     search = Res.plurals.filter_models,
-    currentHeading = Res.string.picker_picked,
     allHeading = Res.string.model_picker_all,
     noMatch = Res.string.no_model_matches,
   )

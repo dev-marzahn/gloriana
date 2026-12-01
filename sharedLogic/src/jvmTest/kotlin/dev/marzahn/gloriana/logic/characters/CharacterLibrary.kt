@@ -16,6 +16,7 @@ import dev.marzahn.gloriana.logic.files.PickedFile
 import dev.marzahn.gloriana.logic.generation.LiveReplies
 import dev.marzahn.gloriana.logic.lorebook.Lorebook
 import dev.marzahn.gloriana.logic.lorebook.cardLorebookStore
+import dev.marzahn.gloriana.logic.lorebook.storage.LorebookLinkSaves
 import dev.marzahn.gloriana.logic.personas.PersonaLibrary
 import dev.marzahn.gloriana.logic.storage.GlorianaDatabase
 import dev.marzahn.gloriana.logic.storage.LogsOfChats
@@ -23,6 +24,7 @@ import dev.marzahn.gloriana.logic.storage.TestClock
 import dev.marzahn.gloriana.logic.storage.Tombstones
 import dev.marzahn.gloriana.logic.storage.UpdatedAtClock
 import dev.marzahn.gloriana.logic.storage.UuidV7IdFactory
+import dev.marzahn.gloriana.logic.storage.attachmentRows
 import dev.marzahn.gloriana.logic.storage.chatVariableRemoval
 import dev.marzahn.gloriana.logic.storage.desktopGlorianaDatabase
 import dev.marzahn.gloriana.logic.storage.lorebookLinkRemoval
@@ -82,7 +84,8 @@ class CharacterLibrary(
     assetLock = lock,
     cardLorebooks = cardLorebooks,
   )
-  val saves = CharacterSaves(writes, JvmAvatarFiles(assets), lock)
+  private val lorebookLinks = LorebookLinkSaves(database.attachmentRows(updatedAt))
+  val saves = CharacterSaves(writes, JvmAvatarFiles(assets), lock, lorebookLinks)
   val deletes = CharacterDeletes(repository, chats, LiveReplies(), ApplicationScope { throw AssertionError(it) })
 
   suspend fun importOne(

@@ -9,7 +9,12 @@ import dev.marzahn.gloriana.logic.characters.CharacterDraft
 import dev.marzahn.gloriana.logic.characters.CharacterRepository
 import dev.marzahn.gloriana.logic.characters.StoredKeptFields
 import dev.marzahn.gloriana.logic.files.PickedFile
+import dev.marzahn.gloriana.logic.lorebook.CharacterLorebooks
+import dev.marzahn.gloriana.logic.lorebook.LorebookItem
+import dev.marzahn.gloriana.logic.lorebook.LorebookLinks
+import dev.marzahn.gloriana.logic.lorebook.LorebookRepository
 import dev.marzahn.gloriana.ui.files.ExportState
+import dev.marzahn.gloriana.ui.lorebooks.attach.AttachedLorebooks
 import dev.marzahn.gloriana.ui.messages.AppMessages
 import dev.marzahn.gloriana.ui.state.WhileCollected
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -31,10 +36,13 @@ interface Deletable {
 
 data class StoredPage(
   val character: Character,
+  val links: CharacterLorebooks,
   val export: ExportState?,
   override val delete: DeleteState,
 ) : Deletable {
   override val subject: DeleteSubject get() = DeleteSubject.Read(character)
+
+  val storedCopy: CharacterCopy get() = copyOf(character, links)
 
   val partial: Boolean get() = character.keptFields == StoredKeptFields.Unreadable
 }
@@ -43,6 +51,8 @@ sealed interface CharacterPageState {
   data object Loading : CharacterPageState
 
   data object Gone : CharacterPageState
+
+  data object LorebooksNotLoaded : CharacterPageState
 
   data class CouldNotLoad(val id: Uuid, override val delete: DeleteState) : CharacterPageState, Deletable {
     override val subject: DeleteSubject get() = DeleteSubject.Unread(id)
@@ -54,8 +64,12 @@ sealed interface CharacterPageState {
     val session: CharacterSession,
     val copy: CharacterCopy,
     val avatarPath: String?,
+    val lorebooks: List<LorebookItem>,
   ) : CharacterPageState {
     val partial: Boolean get() = stored?.partial == true
+
+    val attachments: AttachedLorebooks
+      get() = AttachedLorebooks(lorebooks, copy.lorebooks.attached, copy.name, copy.lorebooks.card.broughtByFile)
 
     val canSave: Boolean get() = session.canSave(edited, partial)
 
@@ -67,10 +81,13 @@ sealed interface CharacterPageState {
 
 enum class FocusTarget { Name, Depth }
 
-internal fun copyOf(character: Character): CharacterCopy = CharacterCopy.of(CharacterDraft.of(character))
+internal fun copyOf(character: Character, links: CharacterLorebooks): CharacterCopy =
+  CharacterCopy.of(CharacterDraft.of(character), links)
 
 class CharacterViewModel(
   repository: CharacterRepository,
+  lorebooks: LorebookRepository,
+  links: LorebookLinks,
   exports: CharacterExports,
   assets: AssetFiles,
   private val sessions: CharacterSessions,
@@ -83,7 +100,7 @@ class CharacterViewModel(
 
   val deletion = CharacterDeletion(deletes, messages, viewModelScope)
 
-  private val pages = CharacterPageStates(repository, exports, assets, sessions, deletion)
+  private val pages = CharacterPageStates(repository, lorebooks, links, exports, assets, sessions, deletion)
 
   val focus: Flow<FocusTarget> = focusRequests.receiveAsFlow()
 
@@ -107,7 +124,7 @@ class CharacterViewModel(
 
   fun edit(edit: CharacterEdit) {
     val page = state.value as? CharacterPageState.Shown ?: return
-    sessions.edit(page.edited, page.stored?.character?.let(::copyOf), edit)
+    sessions.edit(page.edited, page.stored?.storedCopy, edit)
   }
 
   fun addGreeting(list: GreetingList): Int? {
@@ -128,7 +145,7 @@ class CharacterViewModel(
 
   fun pickAvatar(file: PickedFile) {
     val page = state.value as? CharacterPageState.Shown ?: return
-    editing.pickAvatar(page.edited, page.stored?.character?.let(::copyOf), file)
+    editing.pickAvatar(page.edited, page.stored?.storedCopy, file)
   }
 
   fun losesEditsOnLeave(edited: EditedCharacter): Boolean = sessions.current(edited).losesEditsOnLeave

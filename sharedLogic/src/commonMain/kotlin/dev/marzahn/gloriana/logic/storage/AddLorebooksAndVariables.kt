@@ -34,6 +34,7 @@ internal object AddLorebooksAndVariables : Migration(WITH_CONTINUED_SWIPE, WITH_
     "CREATE TABLE IF NOT EXISTS `global_variables` (`id` BLOB NOT NULL, `name` TEXT NOT NULL, " +
       "`value` TEXT NOT NULL, `updatedAt` INTEGER NOT NULL, PRIMARY KEY(`id`))",
     "CREATE UNIQUE INDEX IF NOT EXISTS `index_global_variables_name` ON `global_variables` (`name`)",
+    "ALTER TABLE `characters` ADD COLUMN `cardLorebookNone` INTEGER NOT NULL DEFAULT 0",
   )
 
   override fun migrate(connection: SQLiteConnection) {

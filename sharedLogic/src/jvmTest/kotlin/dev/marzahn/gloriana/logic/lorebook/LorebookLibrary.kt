@@ -4,15 +4,17 @@ import dev.marzahn.gloriana.logic.characters.CharacterLookup
 import dev.marzahn.gloriana.logic.chat.ChatLibrary
 import dev.marzahn.gloriana.logic.chat.ChatLookup
 import dev.marzahn.gloriana.logic.lorebook.storage.AttachmentWrites
+import dev.marzahn.gloriana.logic.lorebook.storage.LorebookLinkSaves
 import dev.marzahn.gloriana.logic.lorebook.storage.LorebookWrites
 import dev.marzahn.gloriana.logic.lorebook.storage.TimedStateWrites
 import dev.marzahn.gloriana.logic.storage.EntityType
 import dev.marzahn.gloriana.logic.storage.RowKey
 import dev.marzahn.gloriana.logic.storage.TestClock
-import dev.marzahn.gloriana.logic.storage.Tombstones
 import dev.marzahn.gloriana.logic.storage.UpdatedAtClock
 import dev.marzahn.gloriana.logic.storage.UuidV7IdFactory
+import dev.marzahn.gloriana.logic.storage.attachmentRows
 import dev.marzahn.gloriana.logic.storage.variableRepository
+import dev.marzahn.gloriana.logic.storage.writeTransaction
 import kotlinx.coroutines.flow.first
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
@@ -32,9 +34,11 @@ class LorebookLibrary(val chats: ChatLibrary) : AutoCloseable {
   private val chatLookup = ChatLookup(database.chatDao())
   private val writes = LorebookWrites(database, dao, attachments, timedStateDao, updatedAt, chats.faults)
   private val targets = AttachTargets(CharacterLookup(database.characterDao()), chats.personas.lookup, chatLookup)
-  private val attachmentWrites =
-    AttachmentWrites(database, dao, attachments, targets, updatedAt, Tombstones(database, updatedAt))
+  private val rows = database.attachmentRows(updatedAt)
+  private val attachmentWrites = AttachmentWrites(database, rows, targets)
   val repository = LorebookRepository(database, dao, attachments, writes, attachmentWrites, targets)
+  private val linkSaves = LorebookLinkSaves(rows)
+  val links = LorebookLinks(attachments)
   val cards = CardLorebooks(attachments, attachmentWrites)
   val places = LorebookPlacesReads(database.lorebookPlacesDao())
   val timedStates = LorebookTimedStates(
@@ -49,6 +53,9 @@ class LorebookLibrary(val chats: ChatLibrary) : AutoCloseable {
   }
 
   suspend fun stored(id: Uuid): Lorebook? = repository.lorebook(id).first()
+
+  suspend fun savedWithCharacter(characterId: Uuid, changes: CharacterLorebookChanges) =
+    database.writeTransaction { linkSaves.ofCharacter(changes).inSaveOf(characterId) }
 
   suspend fun attachedIds(target: AttachTarget): List<Uuid> = repository.attachedTo(target).first().map { it.id }
 

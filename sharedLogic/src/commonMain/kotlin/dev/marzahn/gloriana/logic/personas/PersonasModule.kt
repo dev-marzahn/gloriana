@@ -9,7 +9,7 @@ val personasModule = module {
   single { get<GlorianaDatabase>().personaDao() }
   single { PersonaWrites(get(), get(), get(), get(), get(), get(), get()) }
   single { DefaultPersona(get(), get(), get(), get(), get()) }
-  single { PersonaRepository(get(), get(), get()) }
+  single { PersonaRepository(get(), get(), get(), get()) }
   single { PersonaPrompts(get()) }
   single { PersonaLookup(get(), get()) }
 }

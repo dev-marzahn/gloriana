@@ -45,6 +45,7 @@ import dev.marzahn.gloriana.ui.components.tappable
 import dev.marzahn.gloriana.ui.files.ExportState
 import dev.marzahn.gloriana.ui.files.exportNote
 import dev.marzahn.gloriana.ui.lists.ScrollViewport
+import dev.marzahn.gloriana.ui.lorebooks.attach.LorebooksNotLoadedNote
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.avatar_full_screen
 import dev.marzahn.gloriana.ui.resources.delete
@@ -122,6 +123,7 @@ internal fun CharacterContent(
     when (state) {
       CharacterPageState.Loading -> Skeleton { PageSkeleton() }
       is CharacterPageState.CouldNotLoad -> UnreadPageNote(state, actions)
+      CharacterPageState.LorebooksNotLoaded -> LorebooksNotLoadedNote(actions.onRetry)
       CharacterPageState.Gone -> Unit
       is CharacterPageState.Shown -> ShownPage(state, actions, focus, viewport)
     }

@@ -1,6 +1,5 @@
 package dev.marzahn.gloriana.ui.personas
 
-import dev.marzahn.gloriana.logic.personas.PersonaFields
 import dev.marzahn.gloriana.ui.lists.HoldsItemWork
 import dev.marzahn.gloriana.ui.lists.ItemWork
 import dev.marzahn.gloriana.ui.lists.ItemWorkSessions
@@ -8,14 +7,13 @@ import dev.marzahn.gloriana.ui.lists.KeyedItemWork
 import dev.marzahn.gloriana.ui.lists.StoredKeys
 import dev.marzahn.gloriana.ui.state.DraftEdit
 import dev.marzahn.gloriana.ui.state.KeyedSessions
-import dev.marzahn.gloriana.ui.state.SameValue
 import dev.marzahn.gloriana.ui.state.SaveFailure
 import dev.marzahn.gloriana.ui.state.UnsavedCopy
 import dev.marzahn.gloriana.ui.state.UnsavedSaves
 import kotlinx.coroutines.flow.Flow
 
 data class PersonaSession(
-  val unsaved: UnsavedCopy<PersonaFields>? = null,
+  val unsaved: UnsavedCopy<PersonaCopy>? = null,
   override val work: ItemWork = ItemWork(),
   val nameMissing: Boolean = false,
   val notSaved: SaveFailure? = null,
@@ -39,20 +37,14 @@ data class PersonaSession(
       notSaved == null && !saved
 
   companion object {
-    val BlankFields = PersonaFields(name = "")
-
     fun initial(route: PersonaRoute): PersonaSession = when (route) {
       is PersonaRoute.Saved -> PersonaSession()
-      is PersonaRoute.New -> PersonaSession(unsaved = unsavedCopyOf(BlankFields))
+      is PersonaRoute.New -> PersonaSession(unsaved = unsavedCopyOf(PersonaCopy.Blank))
     }
   }
 }
 
-private val SamePersonaFields = SameValue<PersonaFields> { one, other -> one.asSaved() == other.asSaved() }
-
-private fun PersonaFields.asSaved(): PersonaFields = copy(pronouns = pronouns.normalised())
-
-private fun unsavedCopyOf(fields: PersonaFields): UnsavedCopy<PersonaFields> = UnsavedCopy.of(fields, SamePersonaFields)
+private fun unsavedCopyOf(copy: PersonaCopy): UnsavedCopy<PersonaCopy> = UnsavedCopy.of(copy, PersonaCopy.Same)
 
 private val StoredPersonas = StoredKeys<PersonaRoute>(PersonaRoute::Saved) { (it as? PersonaRoute.Saved)?.id }
 
@@ -67,14 +59,14 @@ class PersonaSessions {
 
   fun current(route: PersonaRoute): PersonaSession = sessions.current(route)
 
-  fun saves(route: PersonaRoute): UnsavedSaves<PersonaSession, PersonaFields> =
+  fun saves(route: PersonaRoute): UnsavedSaves<PersonaSession, PersonaCopy> =
     UnsavedSaves(sessions.cell(route), PersonaSession::unsaved) { session, unsaved -> session.copy(unsaved = unsaved) }
 
-  fun storedNow(route: PersonaRoute, stored: PersonaFields) = sessions.whileHeld(route) { session ->
+  fun storedNow(route: PersonaRoute, stored: PersonaCopy) = sessions.whileHeld(route) { session ->
     session.copy(unsaved = session.unsaved?.storedNow(stored))
   }
 
-  fun edit(route: PersonaRoute, latestStored: PersonaFields?, edit: DraftEdit<PersonaFields>) =
+  fun edit(route: PersonaRoute, latestStored: PersonaCopy?, edit: DraftEdit<PersonaCopy>) =
     sessions.update(route) { session ->
       val unsaved = (session.unsaved ?: latestStored?.let(::unsavedCopyOf))
         ?.takeUnless { it.isSaving } ?: return@update session

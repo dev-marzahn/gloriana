@@ -114,7 +114,7 @@ private fun PageDeleteSheet(state: CharacterPageState, deletion: CharacterDeleti
   val deletable: Deletable? = when (state) {
     is CharacterPageState.CouldNotLoad -> state
     is CharacterPageState.Shown -> state.stored
-    CharacterPageState.Loading, CharacterPageState.Gone -> null
+    CharacterPageState.Loading, CharacterPageState.Gone, CharacterPageState.LorebooksNotLoaded -> null
   }
   if (deletable != null && deletable.delete.asking) {
     val deleteActions = DeleteActions(deletion::pick, { deletion.confirm(deletable.subject.id, it) }, deletion::cancel)

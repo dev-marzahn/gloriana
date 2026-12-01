@@ -1,7 +1,7 @@
 package dev.marzahn.gloriana.ui.personas
 
 import dev.marzahn.gloriana.logic.app.ApplicationScope
-import dev.marzahn.gloriana.logic.personas.PersonaFields
+import dev.marzahn.gloriana.logic.lorebook.AttachChanges
 import dev.marzahn.gloriana.logic.personas.PersonaRepository
 import dev.marzahn.gloriana.logic.personas.PersonaSaveResult
 import dev.marzahn.gloriana.ui.lists.DefaultAndDelete
@@ -13,6 +13,8 @@ import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.snack_made_default_persona
 import dev.marzahn.gloriana.ui.resources.snack_saved
 import dev.marzahn.gloriana.ui.state.SaveFailure
+import dev.marzahn.gloriana.ui.state.SaveStart
+import dev.marzahn.gloriana.ui.state.UnsavedCopy
 import dev.marzahn.gloriana.ui.state.UnsavedSaves
 import dev.marzahn.gloriana.ui.state.refusalOrWrite
 import kotlinx.coroutines.launch
@@ -39,24 +41,33 @@ class PersonaCommands(
 
   fun save(route: PersonaRoute): PersonaSaveRefusal? {
     val saves = sessions.saves(route)
-    return saves.startUnless(
+    return saves.startPrepared(
       ready = { session, _ -> session.canSave(route) },
-      refusal = { fields -> PersonaSaveRefusal.NoName.takeIf { fields.name.isBlank() } },
+      prepare = ::writeOrRefused,
       refused = { session, _ -> session.copy(nameMissing = true) },
       started = { it.copy(notSaved = null, nameMissing = false) },
     ).refusalOrWrite { startWriting(route, saves, it) }
   }
 
+  private fun writeOrRefused(unsaved: UnsavedCopy<PersonaCopy>): SaveStart<PersonaWrite, PersonaSaveRefusal> =
+    if (unsaved.draft.fields.name.isBlank()) {
+      SaveStart.Refused(PersonaSaveRefusal.NoName)
+    } else {
+      SaveStart.Started(
+        PersonaWrite(unsaved.draft, AttachChanges.between(unsaved.baseline.lorebooks, unsaved.draft.lorebooks)),
+      )
+    }
+
   private fun startWriting(
     route: PersonaRoute,
-    saves: UnsavedSaves<PersonaSession, PersonaFields>,
-    fields: PersonaFields,
+    saves: UnsavedSaves<PersonaSession, PersonaCopy>,
+    write: PersonaWrite,
   ) {
     scope.launch {
-      when (write(route, fields)) {
+      when (write(route, write)) {
         is PersonaSaveResult.Saved -> {
-          saves.saved(fields) { it.copy(unsaved = null, saved = route is PersonaRoute.New) }
-          messages.show(AppMessage(getString(Res.string.snack_saved, fields.name.trim())))
+          saves.saved(write.copy) { it.copy(unsaved = null, saved = route is PersonaRoute.New) }
+          messages.show(AppMessage(getString(Res.string.snack_saved, write.copy.fields.name.trim())))
         }
         PersonaSaveResult.StorageFull -> saves.notSaved { it.copy(notSaved = SaveFailure.Storage) }
         PersonaSaveResult.EmptyName, PersonaSaveResult.Gone, PersonaSaveResult.Failed ->
@@ -65,8 +76,12 @@ class PersonaCommands(
     }
   }
 
-  private suspend fun write(route: PersonaRoute, fields: PersonaFields): PersonaSaveResult = when (route) {
-    is PersonaRoute.New -> repository.create(route.opening.id, fields)
-    is PersonaRoute.Saved -> repository.update(route.id, fields)
+  private suspend fun write(route: PersonaRoute, write: PersonaWrite): PersonaSaveResult {
+    return when (route) {
+      is PersonaRoute.New -> repository.create(route.opening.id, write.copy.fields, write.links)
+      is PersonaRoute.Saved -> repository.update(route.id, write.copy.fields, write.links)
+    }
   }
 }
+
+class PersonaWrite(val copy: PersonaCopy, val links: AttachChanges)

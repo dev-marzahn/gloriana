@@ -1,5 +1,6 @@
 package dev.marzahn.gloriana.ui.personas
 
+import dev.marzahn.gloriana.logic.personas.Persona
 import dev.marzahn.gloriana.logic.storage.UuidV7IdFactory
 import dev.marzahn.gloriana.ui.lists.ItemActivity
 import dev.marzahn.gloriana.ui.messages.AppMessages
@@ -32,6 +33,8 @@ class PersonaCommandsTest {
       withTimeout(WAIT_MILLIS) { library.koin.get<AppMessages>().messages.first().text }
     }
   }
+
+  private val Persona.copy get() = PersonaCopy(fields, emptySet())
 
   private fun withNewPersona(block: Fixture.() -> Unit) = LiveLibrary.use { Fixture(it).block() }
 
@@ -80,7 +83,7 @@ class PersonaCommandsTest {
   fun aPersonaWithUnsavedChangesCanStillBeAskedAboutDeleting() = withNewPersona {
     val wren = library.createdPersona("Wren")
     val saved = PersonaRoute.Saved(wren.id)
-    sessions.edit(saved, wren.fields, PersonaIntent.SetName("Wren Ash"))
+    sessions.edit(saved, wren.copy, PersonaIntent.SetName("Wren Ash"))
 
     commands.onStored.deletes.askToDelete(wren.id)
 
@@ -91,7 +94,7 @@ class PersonaCommandsTest {
   fun aPersonaBeingSavedIsNeitherMadeTheDefaultNorAskedAboutDeleting() = withNewPersona {
     val wren = library.createdPersona("Wren")
     val saved = PersonaRoute.Saved(wren.id)
-    sessions.edit(saved, wren.fields, PersonaIntent.SetName("Wren Ash"))
+    sessions.edit(saved, wren.copy, PersonaIntent.SetName("Wren Ash"))
     library.writes.hold()
     commands.save(saved)
 
@@ -110,10 +113,10 @@ class PersonaCommandsTest {
     val saved = PersonaRoute.Saved(wren.id)
 
     assertNull(sessions.current(saved).unsaved)
-    sessions.edit(saved, wren.fields, PersonaIntent.SetNote("Met at the harbour"))
+    sessions.edit(saved, wren.copy, PersonaIntent.SetNote("Met at the harbour"))
 
     val draft = sessions.current(saved).unsaved?.draft
-    assertEquals(wren.fields.copy(personaNote = "Met at the harbour"), draft)
+    assertEquals(wren.copy.copy(fields = wren.fields.copy(personaNote = "Met at the harbour")), draft)
     assertTrue(sessions.current(saved).canSave(saved))
   }
 

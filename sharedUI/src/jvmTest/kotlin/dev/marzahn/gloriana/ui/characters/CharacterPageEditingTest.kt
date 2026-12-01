@@ -29,12 +29,14 @@ import dev.marzahn.gloriana.ui.resources.delete_title
 import dev.marzahn.gloriana.ui.resources.discard
 import dev.marzahn.gloriana.ui.resources.field_alternate_greeting
 import dev.marzahn.gloriana.ui.resources.library_empty
+import dev.marzahn.gloriana.ui.resources.lorebooks_not_loaded
 import dev.marzahn.gloriana.ui.resources.more
 import dev.marzahn.gloriana.ui.resources.move_up
 import dev.marzahn.gloriana.ui.resources.new_character
 import dev.marzahn.gloriana.ui.resources.not_saved
 import dev.marzahn.gloriana.ui.resources.remove_alternate_greeting
 import dev.marzahn.gloriana.ui.resources.reorder_move_row
+import dev.marzahn.gloriana.ui.resources.retry
 import dev.marzahn.gloriana.ui.resources.snack_deleted
 import dev.marzahn.gloriana.ui.resources.snack_saved
 import dev.marzahn.gloriana.ui.resources.start_chat
@@ -195,6 +197,24 @@ class CharacterPageEditingTest {
       waitFor(hasText(getString(Res.string.snack_deleted, "Ada")))
       waitForNo(saveButton())
       onAllNodes(hasText(getString(Res.string.discard))).assertCountEquals(0)
+    }
+  }
+
+  @Test
+  fun aNewPageWhoseLorebooksCouldNotLoadSaysSoAndIsRetriedIntoTheEmptyPage() = runComposeUiTest {
+    LiveLibrary.use { library ->
+      showApp(library)
+      waitFor(hasText(getString(Res.string.library_empty)))
+      library.makeUnreadable("lorebooks")
+      tap(hasText(getString(Res.string.create)) and hasClickAction())
+      tap(hasText(getString(Res.string.create_write)) and hasClickAction())
+
+      waitFor(hasText(getString(Res.string.lorebooks_not_loaded), substring = true))
+      library.makeReadableAgain("lorebooks")
+      tap(hasText(getString(Res.string.retry)) and hasClickAction())
+
+      waitFor(hasText(getString(Res.string.new_character)))
+      onAllNodes(hasText(getString(Res.string.lorebooks_not_loaded), substring = true)).assertCountEquals(0)
     }
   }
 

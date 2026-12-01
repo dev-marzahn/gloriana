@@ -17,6 +17,8 @@ import dev.marzahn.gloriana.ui.connections.UnlockFlow
 import dev.marzahn.gloriana.ui.connections.UnlockPrompt
 import dev.marzahn.gloriana.ui.files.ExportState
 import dev.marzahn.gloriana.ui.files.SaveTarget
+import dev.marzahn.gloriana.ui.lorebooks.attach.ChatLorebookEdits
+import dev.marzahn.gloriana.ui.lorebooks.attach.LorebookChange
 import dev.marzahn.gloriana.ui.messages.AppMessage
 import dev.marzahn.gloriana.ui.messages.AppMessages
 import dev.marzahn.gloriana.ui.resources.Res
@@ -85,6 +87,12 @@ sealed interface ChatIntent {
 
   data class Change(val kind: PickerKind, val id: Uuid) : OnPage
 
+  sealed interface Lorebooks : OnPage
+
+  data class ChangeLorebook(val id: Uuid, val change: LorebookChange) : Lorebooks
+
+  data object ForgetLorebookFailure : Lorebooks
+
   data class Export(val target: SaveTarget) : OnPage
 
   data object AskToDelete : OnPage
@@ -122,6 +130,7 @@ class ChatViewModel(
   private val exports: ChatExports,
   private val messages: AppMessages,
   private val panel: ChatPanelChoice,
+  private val lorebooks: ChatLorebookEdits,
   pages: ChatPageSource,
   messageActions: MessageActions,
   removals: MessageRemovals,
@@ -205,12 +214,21 @@ class ChatViewModel(
       intent == ChatIntent.Send -> work.beforeSend { sender.send(page) }
       intent == ChatIntent.Retry -> sender.generate(page) { replies.retry(id) }
       intent is ChatIntent.Change -> sender.change(id, intent.kind, intent.id)
+      intent is ChatIntent.Lorebooks -> onLorebooks(page, intent)
       intent is ChatIntent.Renaming -> renamer.on(page, intent)
       page.writing -> Unit
       intent is ChatIntent.Export -> export(id, intent.target)
       intent == ChatIntent.AskToDelete -> deletion.ask()
       intent == ChatIntent.ConfirmDelete -> deletion.confirm(page)
       intent == ChatIntent.RetryDelete -> deletion.retry(page)
+    }
+  }
+
+  private fun onLorebooks(page: ChatPage, intent: ChatIntent.Lorebooks) {
+    when (intent) {
+      is ChatIntent.ChangeLorebook ->
+        page.lorebooks.named(intent.id)?.let { lorebooks.make(page.chat.id, it, intent.change) }
+      ChatIntent.ForgetLorebookFailure -> lorebooks.forgetFailure(page.chat.id)
     }
   }
 

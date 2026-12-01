@@ -2,6 +2,8 @@ package dev.marzahn.gloriana.logic.personas
 
 import dev.marzahn.gloriana.logic.app.failingAs
 import dev.marzahn.gloriana.logic.assets.isStorageFull
+import dev.marzahn.gloriana.logic.lorebook.AttachChanges
+import dev.marzahn.gloriana.logic.lorebook.storage.LorebookLinkSaves
 import dev.marzahn.gloriana.logic.personas.storage.DefaultPersona
 import dev.marzahn.gloriana.logic.personas.storage.PersonaDao
 import dev.marzahn.gloriana.logic.personas.storage.PersonaWrites
@@ -19,6 +21,7 @@ class PersonaRepository internal constructor(
   private val dao: PersonaDao,
   private val writes: PersonaWrites,
   persona: DefaultPersona,
+  private val lorebookLinks: LorebookLinkSaves,
 ) : LibraryWithShippedDefault {
   private val default = persona.shipped
 
@@ -30,9 +33,17 @@ class PersonaRepository internal constructor(
 
   override suspend fun chatsOnDelete(id: Uuid): ChatsOnDelete = default.chatsOnDelete(id)
 
-  suspend fun create(id: Uuid, fields: PersonaFields): PersonaSaveResult = saving { writes.insert(id, fields) }
+  suspend fun create(
+    id: Uuid,
+    fields: PersonaFields,
+    lorebooks: AttachChanges = AttachChanges.None,
+  ): PersonaSaveResult = saving { writes.insert(id, fields, lorebookLinks.ofPersona(lorebooks)) }
 
-  suspend fun update(id: Uuid, fields: PersonaFields): PersonaSaveResult = saving { writes.update(id, fields) }
+  suspend fun update(
+    id: Uuid,
+    fields: PersonaFields,
+    lorebooks: AttachChanges = AttachChanges.None,
+  ): PersonaSaveResult = saving { writes.update(id, fields, lorebookLinks.ofPersona(lorebooks)) }
 
   override suspend fun delete(id: Uuid): DefaultedDeleteResult = failingAs(DefaultedDeleteResult.Failed) {
     default.deleteUnlessDefault(id)

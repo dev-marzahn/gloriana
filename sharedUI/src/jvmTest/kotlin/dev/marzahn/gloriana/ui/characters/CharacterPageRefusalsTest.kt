@@ -20,6 +20,7 @@ import androidx.room.useWriterConnection
 import dev.marzahn.gloriana.logic.characters.CharacterDeletes
 import dev.marzahn.gloriana.logic.characters.ChatsOfDeletedCharacter
 import dev.marzahn.gloriana.logic.characters.DesktopPickedFile
+import dev.marzahn.gloriana.logic.lorebook.CharacterLorebooks
 import dev.marzahn.gloriana.logic.files.OpenedFile
 import dev.marzahn.gloriana.logic.files.PickedFile
 import dev.marzahn.gloriana.logic.storage.GlorianaDatabase
@@ -64,7 +65,8 @@ class CharacterPageRefusalsTest {
   }
 
   private suspend fun LiveLibrary.pickAvatar(id: Uuid, file: PickedFile) =
-    koin.get<CharacterEditing>().pickAvatar(EditedCharacter.Stored(id), copyOf(stored(id)), file)
+    koin.get<CharacterEditing>()
+      .pickAvatar(EditedCharacter.Stored(id), copyOf(stored(id), CharacterLorebooks.None), file)
 
   private suspend fun LiveLibrary.makeTagsUnreadable(id: Uuid) =
     koin.get<GlorianaDatabase>().useWriterConnection {

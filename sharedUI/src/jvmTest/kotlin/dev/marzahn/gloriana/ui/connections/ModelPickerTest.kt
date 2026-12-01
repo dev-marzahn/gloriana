@@ -193,7 +193,7 @@ class ModelPickerTest {
   @Test
   fun `the picked model leads until a search keeps the host's order`() {
     val browsing = assertIs<PickerList.Browsing<HostModel>>(modelOptions(models, " mistral-7b ").listFor(""))
-    assertEquals("mistral-7b", browsing.current?.id)
+    assertEquals("mistral-7b", browsing.current?.item?.id)
     assertEquals(listOf("gpt-small", "llama-3-70b", "mistral-7b"), browsing.all.map { it.id })
     val searching = assertIs<PickerList.Searching<HostModel>>(modelOptions(models, "mistral-7b").listFor("7"))
     assertEquals(listOf("llama-3-70b", "mistral-7b"), searching.matches.map { it.item.id })

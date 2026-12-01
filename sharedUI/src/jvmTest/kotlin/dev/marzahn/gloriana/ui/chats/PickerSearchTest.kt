@@ -2,6 +2,9 @@ package dev.marzahn.gloriana.ui.chats
 
 import dev.marzahn.gloriana.ui.components.rangeOf
 import dev.marzahn.gloriana.ui.picker.PickerList
+import dev.marzahn.gloriana.ui.picker.PickerOptions
+import dev.marzahn.gloriana.ui.resources.Res
+import dev.marzahn.gloriana.ui.resources.picker_in_this_chat
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
@@ -14,17 +17,20 @@ class PickerSearchTest {
   private val oren = PickerItem(Uuid.random(), "Oren", null, isDefault = false)
   private val items = listOf(wren, oren)
 
+  private fun optionsWithCurrent(currentId: Uuid?) = pickerOptions(items, currentId, Res.string.picker_in_this_chat)
+
   @Test
-  fun aBlankQueryBrowsesEveryItemWithTheCurrentOneApart() {
-    val list = assertIs<PickerList.Browsing<PickerItem>>(pickerOptions(items, oren.id).listFor("  "))
-    assertSame(oren, list.current)
+  fun aBlankQueryBrowsesEveryItemWithTheCurrentOneApartUnderItsHeading() {
+    val list = assertIs<PickerList.Browsing<PickerItem>>(optionsWithCurrent(oren.id).listFor("  "))
+    assertSame(oren, list.current?.item)
+    assertEquals(Res.string.picker_in_this_chat, list.current?.heading)
     assertEquals(items, list.all)
     assertEquals(2, list.total)
   }
 
   @Test
   fun aQueryMatchesNamesIgnoringCaseAndKeepsTheTotal() {
-    val list = assertIs<PickerList.Searching<PickerItem>>(pickerOptions(items, null).listFor(" REN "))
+    val list = assertIs<PickerList.Searching<PickerItem>>(optionsWithCurrent(null).listFor(" REN "))
     assertEquals("REN", list.query)
     assertEquals(listOf(wren, oren), list.matches.map { it.item })
     assertEquals(1..3, list.matches.first().inName)
@@ -33,7 +39,7 @@ class PickerSearchTest {
 
   @Test
   fun aQueryMatchesTheLineWhenTheNameDoesNot() {
-    val list = assertIs<PickerList.Searching<PickerItem>>(pickerOptions(items, null).listFor("archivist"))
+    val list = assertIs<PickerList.Searching<PickerItem>>(optionsWithCurrent(null).listFor("archivist"))
     val match = list.matches.single()
     assertSame(wren, match.item)
     assertNull(match.inName)
@@ -41,8 +47,17 @@ class PickerSearchTest {
   }
 
   @Test
+  fun optionsWithoutACurrentSlotBrowseEveryItemWithNoneApart() {
+    val options = PickerOptions(items, key = { it.id }, name = { it.name }, line = { it.line })
+    val list = assertIs<PickerList.Browsing<PickerItem>>(options.listFor(""))
+    assertNull(list.current)
+    assertEquals(items, list.all)
+    assertEquals(listOf(false, false), items.map(options::isCurrent))
+  }
+
+  @Test
   fun aQueryNothingMatchesFindsNothing() {
-    val list = assertIs<PickerList.Searching<PickerItem>>(pickerOptions(items, null).listFor("zebra"))
+    val list = assertIs<PickerList.Searching<PickerItem>>(optionsWithCurrent(null).listFor("zebra"))
     assertEquals(emptyList(), list.matches)
   }
 

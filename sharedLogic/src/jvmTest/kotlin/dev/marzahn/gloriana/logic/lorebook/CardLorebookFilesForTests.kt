@@ -9,9 +9,9 @@ import dev.marzahn.gloriana.logic.lorebook.storage.AttachmentWrites
 import dev.marzahn.gloriana.logic.lorebook.storage.LorebookWrites
 import dev.marzahn.gloriana.logic.personas.PersonaLookup
 import dev.marzahn.gloriana.logic.storage.GlorianaDatabase
-import dev.marzahn.gloriana.logic.storage.Tombstones
 import dev.marzahn.gloriana.logic.storage.UpdatedAtClock
 import dev.marzahn.gloriana.logic.storage.UuidV7IdFactory
+import dev.marzahn.gloriana.logic.storage.attachmentRows
 
 internal fun GlorianaDatabase.cardLorebookStore(
   clock: UpdatedAtClock,
@@ -26,7 +26,7 @@ internal fun GlorianaDatabase.cardLorebookStore(
     dao,
     attachments,
     LorebookWrites(this, dao, attachments, lorebookTimedStateDao(), clock, faults),
-    AttachmentWrites(this, dao, attachments, targets, clock, Tombstones(this, clock)),
+    AttachmentWrites(this, attachmentRows(clock), targets),
     UuidV7IdFactory,
   )
 }

@@ -17,6 +17,8 @@ import dev.marzahn.gloriana.logic.generation.ReplyKind
 import dev.marzahn.gloriana.logic.generation.ReplyWriter
 import dev.marzahn.gloriana.logic.tasks.ProcessHold
 import dev.marzahn.gloriana.logic.tasks.TaskRunner
+import dev.marzahn.gloriana.ui.lorebooks.attach.ChatLorebookSource
+import dev.marzahn.gloriana.ui.lorebooks.attach.ChatLorebooks
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
@@ -40,6 +42,7 @@ class ChatPageSource(
   private val runner: TaskRunner,
   private val assets: AssetFiles,
   private val contextLogs: ContextLogs,
+  private val lorebooks: ChatLorebookSource,
 ) {
   fun of(id: Uuid): Flow<ChatPageState> = chats.chat(id)
     .flatMapLatest { chat -> if (chat == null) flowOf(ChatPageState.Gone) else shownOf(chat) }
@@ -57,13 +60,24 @@ class ChatPageSource(
         MessagesNow(shownMessages(stored, reply, failure?.shownIndex), reply, impersonation, failure)
       }
       .filterNotNull()
-    val listsAndLogs = combine(choices.lists, logCountOf(chat.id), ::Pair)
-    return combine(speakerOf(chat), connectionOf(chat.connectionId), messages, listsAndLogs, runner.processHold) {
-        speaker, connection, (shown, reply, impersonation), (lists, logCount), hold ->
+    val around = combine(choices.lists, logCountOf(chat.id), lorebooks.of(chat), ::AroundTheChat)
+    return combine(speakerOf(chat), connectionOf(chat.connectionId), messages, around, runner.processHold) {
+        speaker, connection, (shown, reply, impersonation), around, hold ->
       val writing = reply is LiveReply.Writing
       val refused = (writing || impersonation is LiveImpersonation.Writing) && hold == ProcessHold.Refused
       ChatPageState.Shown(
-        ChatPage(chat, speaker, connection, shown, lists, writing, refused, logCount, impersonation),
+        ChatPage(
+          chat,
+          speaker,
+          connection,
+          shown,
+          around.lists,
+          writing,
+          refused,
+          around.logCount,
+          impersonation,
+          around.lorebooks,
+        ),
       )
     }
   }
@@ -87,6 +101,8 @@ class ChatPageSource(
 
   private fun connectionOf(id: Uuid?): Flow<Connection?> = id?.let(connections::connection) ?: flowOf(null)
 }
+
+private class AroundTheChat(val lists: ChoiceLists, val logCount: LogCount, val lorebooks: ChatLorebooks)
 
 private class SwipeFailure(val reply: LiveReply.Failed, val shownIndex: Int?)
 

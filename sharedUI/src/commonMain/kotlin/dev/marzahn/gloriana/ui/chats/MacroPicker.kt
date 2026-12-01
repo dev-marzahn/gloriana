@@ -32,7 +32,6 @@ import dev.marzahn.gloriana.ui.resources.macro_picker_no_match
 import dev.marzahn.gloriana.ui.resources.macro_picker_search
 import dev.marzahn.gloriana.ui.resources.macro_picker_subtitle
 import dev.marzahn.gloriana.ui.resources.macro_picker_title
-import dev.marzahn.gloriana.ui.resources.picker_in_this_chat
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import org.jetbrains.compose.resources.stringResource
 
@@ -42,7 +41,6 @@ private class MacroChoice(val macro: InsertableMacro, val meaning: String)
 
 private val MacroPickerText = PickerText(
   search = Res.plurals.macro_picker_search,
-  currentHeading = Res.string.picker_in_this_chat,
   allHeading = Res.string.macro_picker_all,
   noMatch = Res.string.macro_picker_no_match,
 )
@@ -53,7 +51,6 @@ internal fun MacroPicker(onDismiss: () -> Unit, onPick: (String) -> Unit) {
   val options = PickerOptions(
     choices,
     key = { it.macro.name },
-    isCurrent = { false },
     name = { it.macro.written },
     line = { it.meaning },
   )

@@ -58,8 +58,17 @@ class AddCharactersMigrationTest {
       val chats = CharacterChats(database.chatReferenceDao(), removals, clock)
       val personas = PersonaLibrary(dataDirectory, database).lookup
       val cardLorebooks = database.cardLorebookStore(clock, Faults.None, personas)
-      val writes =
-        CharacterWrites(database, UuidV7IdFactory, clock, tombstones, chats, lorebooks, Faults.None, {}, cardLorebooks)
+      val writes = CharacterWrites(
+        database,
+        UuidV7IdFactory,
+        clock,
+        tombstones,
+        chats,
+        lorebooks,
+        Faults.None,
+        {},
+        cardLorebooks,
+      )
       val id = writes.insert(content)
       database.tombstoneDao().all().map { it.rowKey } to database.characterDao().rows(id)?.stored()
     }

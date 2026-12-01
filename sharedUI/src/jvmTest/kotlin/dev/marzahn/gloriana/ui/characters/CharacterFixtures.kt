@@ -5,6 +5,7 @@ import dev.marzahn.gloriana.logic.characters.CharacterFields
 import dev.marzahn.gloriana.logic.characters.KeptCardFields
 import dev.marzahn.gloriana.logic.characters.Pronouns
 import dev.marzahn.gloriana.logic.characters.StoredKeptFields
+import dev.marzahn.gloriana.logic.lorebook.CharacterLorebooks
 import dev.marzahn.gloriana.ui.files.ExportState
 import dev.marzahn.gloriana.ui.navigation.Opening
 import kotlin.uuid.Uuid
@@ -33,10 +34,11 @@ fun shownPage(
   avatarPath: String? = null,
 ) = CharacterPageState.Shown(
   edited = EditedCharacter.Stored(character.id),
-  stored = StoredPage(character, export, delete),
+  stored = StoredPage(character, CharacterLorebooks.None, export, delete),
   session = CharacterSession(),
-  copy = copyOf(character),
+  copy = copyOf(character, CharacterLorebooks.None),
   avatarPath = avatarPath,
+  lorebooks = emptyList(),
 )
 
 fun newPage(copy: CharacterCopy = CharacterCopy.New) = CharacterPageState.Shown(
@@ -45,4 +47,5 @@ fun newPage(copy: CharacterCopy = CharacterCopy.New) = CharacterPageState.Shown(
   session = CharacterSession(unsaved = unsavedCopyOf(copy)),
   copy = copy,
   avatarPath = null,
+  lorebooks = emptyList(),
 )

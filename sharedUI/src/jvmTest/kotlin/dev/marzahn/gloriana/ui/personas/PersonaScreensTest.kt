@@ -60,6 +60,7 @@ import dev.marzahn.gloriana.ui.resources.discard_persona_title
 import dev.marzahn.gloriana.ui.resources.edit
 import dev.marzahn.gloriana.ui.resources.library_kind_personas
 import dev.marzahn.gloriana.ui.resources.library_kind_presets
+import dev.marzahn.gloriana.ui.resources.lorebooks_not_loaded
 import dev.marzahn.gloriana.ui.resources.make_default
 import dev.marzahn.gloriana.ui.resources.more_for
 import dev.marzahn.gloriana.ui.resources.not_made_default
@@ -470,6 +471,21 @@ class PersonaScreensTest {
       tap(Res.string.retry)
 
       waitFor(hasContentDescription(getString(Res.string.more_for, "Wren")))
+    }
+  }
+
+  @Test
+  fun aNewPageWhoseLorebooksCouldNotLoadSaysSoAndIsRetriedIntoTheEmptyPage() = runComposeUiTest {
+    LiveLibrary.use { library ->
+      library.makeUnreadable("lorebooks")
+      showAlone(library) { PersonaScreen(PersonaRoute.New(Opening.fresh(UuidV7IdFactory))) }
+
+      waitFor(shown(getString(Res.string.lorebooks_not_loaded)))
+      library.makeReadableAgain("lorebooks")
+      tap(Res.string.retry)
+
+      waitFor(hasText(getString(Res.string.not_saved_yet)))
+      waitForNone(shown(getString(Res.string.lorebooks_not_loaded)))
     }
   }
 

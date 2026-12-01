@@ -10,6 +10,8 @@ import dev.marzahn.gloriana.logic.characters.storage.SaveKind
 import dev.marzahn.gloriana.logic.characters.storage.row
 import dev.marzahn.gloriana.logic.files.PickedFile
 import dev.marzahn.gloriana.logic.json.NoFields
+import dev.marzahn.gloriana.logic.lorebook.CharacterLorebookChanges
+import dev.marzahn.gloriana.logic.lorebook.storage.LorebookLinkSaves
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 import kotlinx.coroutines.withContext
@@ -23,10 +25,16 @@ class CharacterSaves internal constructor(
   private val writes: CharacterWrites,
   private val avatars: AvatarFiles,
   private val assetLock: AssetWriteLock,
+  private val lorebookLinks: LorebookLinkSaves,
 ) {
-  suspend fun save(id: Uuid, loaded: CharacterDraft, edited: CharacterDraft): CharacterSaveResult = saving(edited) {
+  suspend fun save(
+    id: Uuid,
+    loaded: CharacterDraft,
+    edited: CharacterDraft,
+    lorebooks: CharacterLorebookChanges = CharacterLorebookChanges(),
+  ): CharacterSaveResult = saving(edited) {
     val changes = DraftChanges(loaded, edited)
-    val edit = writes.edit(id) { stored, now ->
+    val edit = writes.edit(id, lorebookLinks.ofCharacter(lorebooks)) { stored, now ->
       changes.onto(CharacterDraft.of(stored.character))
         .row(SaveKind.Edit, stored.verbatim, now)
     }
@@ -37,9 +45,13 @@ class CharacterSaves internal constructor(
     }
   }
 
-  suspend fun create(id: Uuid, draft: CharacterDraft): CharacterSaveResult = saving(draft) {
+  suspend fun create(
+    id: Uuid,
+    draft: CharacterDraft,
+    lorebooks: CharacterLorebookChanges = CharacterLorebookChanges(),
+  ): CharacterSaveResult = saving(draft) {
     val values = SavedValues.of(draft)
-    writes.insertNew(id) { now ->
+    writes.insertNew(id, lorebookLinks.ofCharacter(lorebooks)) { now ->
       CharacterContent(values.row(SaveKind.New, NoFields, now), assets = emptyList(), lorebook = null)
     }
     CharacterSaveResult.Saved(id)

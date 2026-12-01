@@ -1,12 +1,24 @@
 package dev.marzahn.gloriana.ui.chats
 
+import dev.marzahn.gloriana.ui.picker.PickerCurrent
 import dev.marzahn.gloriana.ui.picker.PickerOptions
+import org.jetbrains.compose.resources.StringResource
 import kotlin.uuid.Uuid
 
 class PickerItem(val id: Uuid, val name: String, val line: String?, val isDefault: Boolean)
 
-fun pickerOptions(items: List<PickerItem>, currentId: Uuid?): PickerOptions<PickerItem> =
-  PickerOptions(items, key = { it.id }, isCurrent = { it.id == currentId }, name = { it.name }, line = { it.line })
+fun pickerOptions(
+  items: List<PickerItem>,
+  currentId: Uuid?,
+  currentHeading: StringResource,
+): PickerOptions<PickerItem> =
+  PickerOptions(
+    items,
+    key = { it.id },
+    name = { it.name },
+    line = { it.line },
+    current = PickerCurrent(currentHeading) { it.id == currentId },
+  )
 
 class Snippet(val text: String, val match: IntRange?)
 

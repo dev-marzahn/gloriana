@@ -38,6 +38,7 @@ class PersonaViewModelTest {
       val seen = CopyOnWriteArrayList<PersonaPageState>()
       launch(Dispatchers.Main) { page.state.collect { seen += it } }
       page.show(route)
+      withTimeout(WAIT_MILLIS) { page.state.first { it is PersonaPageState.Shown } }
       page.on(PersonaIntent.SetName("Wren"))
       page.on(PersonaIntent.Save)
 
