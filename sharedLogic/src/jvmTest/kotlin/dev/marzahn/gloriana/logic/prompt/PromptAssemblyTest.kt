@@ -12,6 +12,12 @@ import dev.marzahn.gloriana.logic.connection.api.SectionRole
 import dev.marzahn.gloriana.logic.connection.api.SectionRole.Assistant
 import dev.marzahn.gloriana.logic.connection.api.SectionRole.System
 import dev.marzahn.gloriana.logic.connection.api.SectionRole.User
+import dev.marzahn.gloriana.logic.lorebook.AppliedLorebook
+import dev.marzahn.gloriana.logic.lorebook.EntryPosition
+import dev.marzahn.gloriana.logic.lorebook.Lorebook
+import dev.marzahn.gloriana.logic.lorebook.LorebookEntry
+import dev.marzahn.gloriana.logic.lorebook.LorebookEntryFields
+import dev.marzahn.gloriana.logic.lorebook.LorebookScope
 import dev.marzahn.gloriana.logic.personas.PersonaInPrompt
 import dev.marzahn.gloriana.logic.presets.EntryPlacement
 import dev.marzahn.gloriana.logic.presets.EntryRole
@@ -24,6 +30,7 @@ import dev.marzahn.gloriana.logic.variables.Variables
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertIs
 import kotlin.uuid.Uuid
 
 private fun entry(
@@ -54,14 +61,15 @@ private val fullOrder = listOf(
   entry("jailbreak", "Stay in character."),
 )
 
-private fun assembled(
+private fun assembledPrompt(
   character: CharacterFields,
   entries: List<PresetEntry> = fullOrder,
   messages: List<ChatMessage> = emptyList(),
   wrappers: WrapperPrompts = WrapperPrompts.Defaults,
-): List<Pair<SectionRole, String>> = runBlocking {
-  val prompt = PromptAssembly(lengthCounter()).assemble(
-    PromptSource(character, Pronouns.None, persona, PresetContent(entries, wrappers)),
+  lorebooks: List<AppliedLorebook> = emptyList(),
+): AssembledPrompt = runBlocking {
+  PromptAssembly(lengthCounter()).assemble(
+    PromptSource(character, Pronouns.None, persona, PresetContent(entries, wrappers), lorebooks),
     messages,
     PromptAsk.NextReply,
     fixedMoment,
@@ -69,8 +77,20 @@ private fun assembled(
     target(contextTokens = Int.MAX_VALUE),
     Variables.None,
   )
-  prompt.promptSections.map { it.role to it.text }
 }
+
+private fun assembled(
+  character: CharacterFields,
+  entries: List<PresetEntry> = fullOrder,
+  messages: List<ChatMessage> = emptyList(),
+  wrappers: WrapperPrompts = WrapperPrompts.Defaults,
+): List<Pair<SectionRole, String>> =
+  assembledPrompt(character, entries, messages, wrappers).promptSections.map { it.role to it.text }
+
+private fun constantLore(comment: String, position: EntryPosition) = LorebookEntry(
+  Uuid.random(),
+  LorebookEntryFields(comment = comment, content = comment, constant = true, position = position, depth = 4),
+)
 
 class PromptAssemblyTest {
   @Test
@@ -191,6 +211,49 @@ class PromptAssemblyTest {
       ),
       sections,
     )
+  }
+
+  @Test
+  fun everythingAtOneDepthAndRoleIsOneMessagePresetFirstThenAuthorsNoteCharacterNoteAndLoreEachLoggedApart() {
+    val note = CharacterNote("Note for {{char}}", 4, NoteRole.System)
+    val character = CharacterFields(name = "Ada", characterNote = note)
+    val entries = listOf(
+      marker("chatHistory"),
+      entry("first", "First preset", placement = EntryPlacement.InChat(4)),
+      entry("second", "Second preset", placement = EntryPlacement.InChat(4)),
+    )
+    val lore = listOf(
+      constantLore("Depth lore", EntryPosition.AtDepth),
+      constantLore("Note lore", EntryPosition.AuthorsNoteTop),
+    )
+    val world = Lorebook(Uuid.random(), "World", true, lore)
+
+    val prompt = assembledPrompt(
+      character,
+      entries,
+      listOf(message(MessageRole.User, "Hi")),
+      WrapperPrompts.Defaults.with(WrapperPrompt.NewChat, ""),
+      listOf(AppliedLorebook(world, LorebookScope.Global)),
+    )
+
+    val merged = assertIs<CountedSection.Merged>(prompt.sections.first())
+    assertEquals(
+      System to "First preset\nSecond preset\nNote lore\nNote for Ada\nDepth lore",
+      merged.section.role to merged.section.text,
+    )
+    assertEquals(
+      listOf(
+        SectionOrigin.Entry("first", null) to "First preset",
+        SectionOrigin.Entry("second", null) to "Second preset",
+        SectionOrigin.Lorebook("Note lore") to "Note lore",
+        SectionOrigin.CharacterNote to "Note for Ada",
+        SectionOrigin.Lorebook("Depth lore") to "Depth lore",
+      ),
+      merged.parts.map { it.origin to it.text },
+    )
+    assertEquals(merged.section.text.length, merged.count.tokens)
+    assertEquals(merged.parts.map { it.text.length }, merged.parts.map { it.count.tokens })
+    assertEquals(listOf(User to "Hi"), prompt.promptSections.drop(1).map { it.role to it.text })
   }
 
   @Test

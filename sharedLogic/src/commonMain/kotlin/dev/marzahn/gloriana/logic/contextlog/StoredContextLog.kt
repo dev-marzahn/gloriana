@@ -36,6 +36,10 @@ private sealed interface StoredOrigin {
   class Wrapper(val prompt: WrapperPrompt) : StoredOrigin
 
   @Serializable
+  @SerialName("lorebook")
+  class Lorebook(val name: String) : StoredOrigin
+
+  @Serializable
   @SerialName("message")
   data object Message : StoredOrigin
 
@@ -129,6 +133,7 @@ private fun LogOrigin.stored(): StoredOrigin = when (this) {
   is LogOrigin.Character -> StoredOrigin.Character(part)
   is LogOrigin.Persona -> StoredOrigin.Persona(name)
   is LogOrigin.Wrapper -> StoredOrigin.Wrapper(prompt)
+  is LogOrigin.Lorebook -> StoredOrigin.Lorebook(name)
   LogOrigin.Message -> StoredOrigin.Message
   LogOrigin.Greeting -> StoredOrigin.Greeting
 }
@@ -140,6 +145,7 @@ private fun StoredOrigin.logged(): LogOrigin = when (this) {
   is StoredOrigin.Character -> LogOrigin.Character(part)
   is StoredOrigin.Persona -> LogOrigin.Persona(name)
   is StoredOrigin.Wrapper -> LogOrigin.Wrapper(prompt)
+  is StoredOrigin.Lorebook -> LogOrigin.Lorebook(name)
   StoredOrigin.Message -> LogOrigin.Message
   StoredOrigin.Greeting -> LogOrigin.Greeting
 }

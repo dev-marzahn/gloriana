@@ -3,6 +3,7 @@ plugins {
   id("gloriana.detekt")
   id("gloriana.serialization")
   id("gloriana.room")
+  id("gloriana.benchmark")
 }
 
 val projectSources = isolated.rootProject.projectDirectory.asFileTree.matching {

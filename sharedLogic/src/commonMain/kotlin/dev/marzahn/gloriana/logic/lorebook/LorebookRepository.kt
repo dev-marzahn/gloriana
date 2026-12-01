@@ -28,8 +28,12 @@ class LorebookRepository internal constructor(
   fun attachedTo(target: AttachTarget): Flow<List<LorebookItem>> =
     attachments.observeAttachedTo(target.id).map { rows -> rows.map { it.toItem() } }
 
-  suspend fun lorebooksForChat(chatId: Uuid): List<Lorebook> = database.readTransaction {
-    dao.globalOrAttachedTo(targets.ofChat(chatId).map { it.id }).map { it.toLorebook() }
+  suspend fun lorebooksForChat(chatId: Uuid): List<AppliedLorebook> = database.readTransaction {
+    val targetIds = targets.ofChat(chatId).map { it.id }
+    eachOnce(
+      dao.globalOrAttachedTo(targetIds).map { it.toLorebook() },
+      attachments.attachmentsTo(targetIds).map { Attachment(it.lorebookId, it.target) },
+    )
   }
 
   suspend fun create(lorebook: Lorebook): LorebookSaveResult = saving { writes.insert(lorebook) }

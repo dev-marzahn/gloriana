@@ -20,8 +20,9 @@ import java.nio.file.Path
 import kotlin.test.assertEquals
 import kotlin.uuid.Uuid
 
-class LorebookLibrary(directory: Path) : AutoCloseable {
-  val chats = ChatLibrary(directory)
+class LorebookLibrary(val chats: ChatLibrary) : AutoCloseable {
+  constructor(directory: Path) : this(ChatLibrary(directory))
+
   val database = chats.database
   val clock = TestClock(epochMillis = 1_000)
   private val updatedAt = UpdatedAtClock(clock)

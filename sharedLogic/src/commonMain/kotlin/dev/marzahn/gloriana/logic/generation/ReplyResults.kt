@@ -71,7 +71,7 @@ sealed class ReplyKind(internal val ask: PromptAsk, internal val requestKind: Re
 
   data object Reply : ReplyKind(PromptAsk.NextReply, RequestKind.Reply)
 
-  data object Swipe : ReplyKind(PromptAsk.NextReply, RequestKind.Swipe)
+  data object Swipe : ReplyKind(PromptAsk.NewSwipe, RequestKind.Swipe)
 
   data object Continue : ReplyKind(PromptAsk.Continuation, RequestKind.Continue) {
     override fun history(messages: List<ChatMessage>, messageId: Uuid) = messages

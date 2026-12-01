@@ -36,7 +36,10 @@ class LorebookRepositoryTest {
         library.repository.lorebooks().first(),
       )
       targets.forEach { assertEquals(listOf(harbor.id), library.attachedIds(it)) }
-      assertEquals(listOf(harbor), library.repository.lorebooksForChat(chat.id))
+      assertEquals(
+        listOf(AppliedLorebook(harbor, LorebookScope.Chat)),
+        library.repository.lorebooksForChat(chat.id),
+      )
     }
   }
 
@@ -52,7 +55,37 @@ class LorebookRepositoryTest {
       library.repository.attach(ofAda.id, AttachTarget.Character(ada.id))
       library.repository.attach(ofBo.id, AttachTarget.Character(bo.id))
 
-      assertEquals(setOf(global, ofAda), library.repository.lorebooksForChat(chat.id).toSet())
+      assertEquals(
+        setOf(AppliedLorebook(ofAda, LorebookScope.Character), AppliedLorebook(global, LorebookScope.Global)),
+        library.repository.lorebooksForChat(chat.id).toSet(),
+      )
+    }
+  }
+
+  @Test
+  fun eachLorebookComesOnceWithItsScopeGlobalFirstThenChatPersonaAndCharacter() = runTest {
+    LorebookLibrary(directory).use { library ->
+      val ada = library.chats.character()
+      val chat = library.chats.started(library.chats.newChat(ada))
+      val world = library.created(lorebook(name = "World", global = true))
+      val past = library.created(lorebook(name = "Past"))
+      val sailor = library.created(lorebook(name = "Sailor"))
+      val night = library.created(lorebook(name = "Night"))
+      library.repository.attach(past.id, AttachTarget.Character(ada.id))
+      library.repository.attach(world.id, AttachTarget.Chat(chat.id))
+      library.repository.attach(sailor.id, AttachTarget.Persona(chat.personaId))
+      library.repository.attach(sailor.id, AttachTarget.Character(ada.id))
+      library.repository.attach(night.id, AttachTarget.Chat(chat.id))
+
+      assertEquals(
+        setOf(
+          AppliedLorebook(night, LorebookScope.Chat),
+          AppliedLorebook(sailor, LorebookScope.Persona),
+          AppliedLorebook(past, LorebookScope.Character),
+          AppliedLorebook(world, LorebookScope.Global),
+        ),
+        library.repository.lorebooksForChat(chat.id).toSet(),
+      )
     }
   }
 

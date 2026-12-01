@@ -22,12 +22,17 @@ sealed interface EntryPlacement {
 
 enum class FilledWith(internal val identifiers: Set<String>) {
   ChatMessages(setOf("chatHistory")),
-  LorebookEntries(setOf("worldInfoBefore", "worldInfoAfter")),
+  LorebookEntries(LoreMarker.entries.map { it.identifier }.toSet()),
   PersonaDescription(setOf("personaDescription")),
   CharacterDescription(setOf("charDescription")),
   CharacterPersonality(setOf("charPersonality")),
   Scenario(setOf("scenario")),
   ExampleMessages(setOf("dialogueExamples")),
+}
+
+enum class LoreMarker(internal val identifier: String) {
+  BeforeCharacter("worldInfoBefore"),
+  AfterCharacter("worldInfoAfter"),
 }
 
 enum class OverriddenByCharacter(internal val identifier: String) {
@@ -51,6 +56,9 @@ data class PresetEntry(
 ) : PresetRow {
   val filledWith: FilledWith?
     get() = FilledWith.entries.firstOrNull { identifier in it.identifiers }?.takeIf { filledByApp }
+
+  val loreMarker: LoreMarker?
+    get() = LoreMarker.entries.firstOrNull { it.identifier == identifier }?.takeIf { filledByApp }
 
   val overriddenByCharacter: OverriddenByCharacter?
     get() = OverriddenByCharacter.entries.firstOrNull { it.identifier == identifier }

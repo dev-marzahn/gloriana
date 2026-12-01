@@ -1,0 +1,97 @@
+package dev.marzahn.gloriana.logic.lorebook.activation
+
+import dev.marzahn.gloriana.logic.lorebook.AppliedLorebook
+import dev.marzahn.gloriana.logic.lorebook.DepthRole
+import dev.marzahn.gloriana.logic.lorebook.EntryPosition
+import dev.marzahn.gloriana.logic.lorebook.LorebookEntry
+import dev.marzahn.gloriana.logic.lorebook.LorebookEntryFields
+
+private const val BUDGET_PERCENT = 25
+private const val PERCENT = 100
+
+class FiredEntry(val entry: LorebookEntry, val lorebookName: String, val keys: List<String>, val content: String) {
+  val position: EntryPosition get() = entry.fields.position
+  val depth: Int get() = entry.fields.depth
+  val role: DepthRole get() = entry.fields.role
+  val order: Int get() = entry.fields.order
+
+  val name: String
+    get() = entry.fields.comment.ifBlank { entry.fields.keys.joinToString(", ") }.ifBlank { content.lines().first() }
+}
+
+class Activation(val scanned: List<AppliedLorebook>, val fired: List<FiredEntry>)
+
+class LoreBudget(val tokens: Int, val count: suspend (String) -> Int) {
+  companion object {
+    fun shareOf(promptBudget: Int, count: suspend (String) -> Int): LoreBudget =
+      LoreBudget(((promptBudget * BUDGET_PERCENT + PERCENT / 2) / PERCENT).coerceAtLeast(1), count)
+  }
+}
+
+object LorebookActivation {
+  suspend fun activate(
+    scan: LoreScan,
+    lorebooks: List<AppliedLorebook>,
+    generationType: GenerationType,
+    budget: LoreBudget,
+    expand: (String) -> String,
+  ): Activation {
+    val scanned = lorebooks.sortedBy { it.scope }
+    val triggered = candidatesOf(scanned).mapNotNull { it.triggered(scan, generationType, expand) }
+    return Activation(scanned, withinBudget(triggered, budget, expand))
+  }
+}
+
+private class Candidate(val entry: LorebookEntry, val lorebookName: String) {
+  val fields: LorebookEntryFields get() = entry.fields
+  val decorated: Decorated = decorated(fields.content)
+
+  fun triggered(scan: LoreScan, generationType: GenerationType, expand: (String) -> String): Triggered? = when {
+    !canFire(generationType) -> null
+    ACTIVATE in decorated.decorators -> Triggered(this, emptyList())
+    DONT_ACTIVATE in decorated.decorators -> null
+    fields.constant -> Triggered(this, emptyList())
+    else -> KeyMatcher(fields, scan.text(fields.scanDepth, fields.alsoScans), expand).matchedKeys()
+      ?.let { Triggered(this, it) }
+  }
+
+  private fun canFire(generationType: GenerationType): Boolean =
+    !fields.disabled && fields.delayUntilRecursion == 0 && fields.firesOn(generationType)
+}
+
+private fun LorebookEntryFields.firesOn(generationType: GenerationType): Boolean =
+  triggers.isEmpty() || generationType.trigger in triggers
+
+private class Triggered(val candidate: Candidate, val keys: List<String>) {
+  val ignoresBudget: Boolean get() = candidate.fields.ignoreBudget
+
+  fun fired(content: String) = FiredEntry(candidate.entry, candidate.lorebookName, keys, content)
+}
+
+private fun candidatesOf(scanned: List<AppliedLorebook>): List<Candidate> =
+  scanned.groupBy { it.scope }.values.flatMap { sameScope ->
+    sameScope
+      .flatMap { applied -> applied.lorebook.entries.map { Candidate(it, applied.lorebook.name) } }
+      .sortedByDescending { it.fields.order }
+  }
+
+private suspend fun withinBudget(
+  triggered: List<Triggered>,
+  budget: LoreBudget,
+  expand: (String) -> String,
+): List<FiredEntry> {
+  val activatedText = StringBuilder()
+  var overflowed = false
+  val fired = mutableListOf<FiredEntry>()
+  for (entry in triggered) {
+    if (overflowed && !entry.ignoresBudget) continue
+    val content = expand(entry.candidate.decorated.content)
+    activatedText.append(content).append('\n')
+    if (entry.ignoresBudget || budget.count(activatedText.toString()) < budget.tokens) {
+      fired += entry.fired(content)
+    } else {
+      overflowed = true
+    }
+  }
+  return fired
+}

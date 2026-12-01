@@ -33,7 +33,7 @@ internal interface LorebookDao {
   @Transaction
   @Query(
     "SELECT * FROM $LOREBOOKS_TABLE WHERE global OR id IN " +
-      "(SELECT lorebookId FROM $LOREBOOK_ATTACHMENTS_TABLE WHERE targetId IN (:targetIds)) ORDER BY name",
+      "(SELECT lorebookId FROM $LOREBOOK_ATTACHMENTS_TABLE WHERE targetId IN (:targetIds)) ORDER BY name, id",
   )
   suspend fun globalOrAttachedTo(targetIds: List<Uuid>): List<LorebookRows>
 

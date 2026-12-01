@@ -19,6 +19,7 @@ import dev.marzahn.gloriana.logic.connection.api.SecretsCheck
 import dev.marzahn.gloriana.logic.connection.api.StubHostReplies
 import dev.marzahn.gloriana.logic.connection.api.TEST_KEY
 import dev.marzahn.gloriana.logic.connection.api.VaultModelApi
+import dev.marzahn.gloriana.logic.lorebook.LorebookLibrary
 import dev.marzahn.gloriana.logic.prompt.PromptAssembly
 import dev.marzahn.gloriana.logic.prompt.macros.fixedMoments
 import dev.marzahn.gloriana.logic.storage.ChatsWithCharacter
@@ -111,6 +112,7 @@ internal class ReplyHarness(
 ) : AutoCloseable {
   val stub = StubHostReplies(directory, delay = 2.seconds)
   val library = ChatLibrary(directory.resolve("library"))
+  val lorebooks = LorebookLibrary(library)
   val problems: MutableList<String> = CopyOnWriteArrayList()
   val keepAlive = LosableKeepAlive()
   private val log = ProblemLog { message, _ -> problems += message }
@@ -130,6 +132,7 @@ internal class ReplyHarness(
     connections.repository,
     tokenFactors,
     SecretsCheck(connections.vault),
+    lorebooks.repository,
   )
   private val generations = GenerationRun(
     library.repository,

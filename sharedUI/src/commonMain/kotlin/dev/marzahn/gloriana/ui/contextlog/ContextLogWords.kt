@@ -13,6 +13,7 @@ import dev.marzahn.gloriana.ui.presets.title
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.ic_face
 import dev.marzahn.gloriana.ui.resources.ic_forum
+import dev.marzahn.gloriana.ui.resources.ic_menu_book
 import dev.marzahn.gloriana.ui.resources.ic_person
 import dev.marzahn.gloriana.ui.resources.ic_view_list
 import dev.marzahn.gloriana.ui.resources.log_estimate
@@ -30,6 +31,7 @@ import dev.marzahn.gloriana.ui.resources.log_name_personality
 import dev.marzahn.gloriana.ui.resources.log_name_scenario
 import dev.marzahn.gloriana.ui.resources.log_origin_and_role
 import dev.marzahn.gloriana.ui.resources.log_origin_character
+import dev.marzahn.gloriana.ui.resources.log_origin_lorebook
 import dev.marzahn.gloriana.ui.resources.log_origin_persona
 import dev.marzahn.gloriana.ui.resources.log_origin_preset
 import dev.marzahn.gloriana.ui.resources.log_origin_preset_entry
@@ -106,6 +108,7 @@ internal fun rowName(row: PromptRow.Section): String = when (val origin = row.or
   is LogOrigin.Character -> stringResource(origin.part.label)
   is LogOrigin.Persona -> origin.name
   is LogOrigin.Wrapper -> stringResource(origin.prompt.title)
+  is LogOrigin.Lorebook -> origin.name
 }
 
 @Composable
@@ -121,6 +124,7 @@ internal fun originLine(row: PromptRow): OriginLine = when (row) {
         Res.drawable.ic_view_list to Res.string.log_origin_preset
       is LogOrigin.Character -> Res.drawable.ic_face to Res.string.log_origin_character
       is LogOrigin.Persona -> Res.drawable.ic_person to Res.string.log_origin_persona
+      is LogOrigin.Lorebook -> Res.drawable.ic_menu_book to Res.string.log_origin_lorebook
     }
     val text = if (row.origin.namesItsRole) {
       stringResource(Res.string.log_origin_and_role, stringResource(label), roleName(row.role))
@@ -133,7 +137,9 @@ internal fun originLine(row: PromptRow): OriginLine = when (row) {
 
 private val LogOrigin.Placed.namesItsRole: Boolean
   get() = when (this) {
-    is LogOrigin.PresetEntry, LogOrigin.NewChat, LogOrigin.OpeningTurn, is LogOrigin.Wrapper -> true
+    is LogOrigin.PresetEntry, LogOrigin.NewChat, LogOrigin.OpeningTurn, is LogOrigin.Wrapper,
+    is LogOrigin.Lorebook,
+    -> true
     is LogOrigin.Character -> part == CharacterPart.CharacterNote
     is LogOrigin.Persona -> false
   }

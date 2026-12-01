@@ -40,6 +40,7 @@ class LiveRepliesTest {
         Pronouns.None,
         PersonaInPrompt("Sam", "", Pronouns.None),
         PresetContent(emptyList(), WrapperPrompts.Defaults),
+        lorebooks = emptyList(),
       ),
       "Default",
       Connection(

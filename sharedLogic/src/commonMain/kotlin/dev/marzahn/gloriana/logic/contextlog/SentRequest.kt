@@ -8,6 +8,7 @@ import dev.marzahn.gloriana.logic.prompt.AssembledPrompt
 import dev.marzahn.gloriana.logic.prompt.CountedSection
 import dev.marzahn.gloriana.logic.prompt.PromptSource
 import dev.marzahn.gloriana.logic.prompt.SectionOrigin
+import dev.marzahn.gloriana.logic.prompt.message
 import io.ktor.http.Url
 import kotlin.time.Instant
 import kotlin.uuid.Uuid
@@ -41,17 +42,17 @@ internal fun SentRequest.logged(id: Uuid): ContextLog = ContextLog(
   host = Url(connection.baseUrl).host,
   budget = connection.promptBudget,
   characterName = source.character.name,
-  used = UsedLibrary(presetName, lorebooks = emptyList(), regexScripts = emptyList()),
-  sections = prompt.sections.map { logged(it) },
-  dropped = prompt.dropped.map { logged(it) },
-  firedEntries = emptyList(),
+  used = UsedLibrary(presetName, lorebooks = prompt.lorebooks, regexScripts = emptyList()),
+  sections = prompt.sections.flatMap { logged(it) },
+  dropped = prompt.dropped.flatMap { logged(it) },
+  firedEntries = prompt.fired.map { FiredLorebookEntry(it.name, it.lorebookName, it.keys) },
 )
 
 private class LatestMessage(val text: String, val by: MessageRole)
 
 private val SentRequest.latestMessage: LatestMessage?
   get() = prompt.sections.asReversed().firstNotNullOfOrNull { counted ->
-    (counted.origin as? SectionOrigin.Message)?.let { LatestMessage(counted.section.text, it.by) }
+    counted.message?.let { LatestMessage(counted.section.text, it.by) }
   }
 
 private val SentRequest.writesAs: String
@@ -60,8 +61,13 @@ private val SentRequest.writesAs: String
     RequestKind.Reply, RequestKind.Swipe, RequestKind.Continue -> source.character.name
   }
 
-private fun SentRequest.logged(counted: CountedSection) =
-  LoggedSection(origin(counted.origin), counted.section.role, counted.section.text, counted.count)
+private fun SentRequest.logged(counted: CountedSection): List<LoggedSection> = when (counted) {
+  is CountedSection.Single ->
+    listOf(LoggedSection(origin(counted.origin), counted.section.role, counted.section.text, counted.count))
+  is CountedSection.Merged -> counted.parts.map { part ->
+    LoggedSection(origin(part.origin), counted.section.role, part.text, part.count)
+  }
+}
 
 private fun SentRequest.origin(origin: SectionOrigin): LogOrigin = when (origin) {
   is SectionOrigin.Entry -> entryOrigin(origin)
@@ -71,6 +77,7 @@ private fun SentRequest.origin(origin: SectionOrigin): LogOrigin = when (origin)
   SectionOrigin.ExampleMessages -> LogOrigin.Character(CharacterPart.ExampleMessages)
   SectionOrigin.CharacterNote -> LogOrigin.Character(CharacterPart.CharacterNote)
   is SectionOrigin.Wrapper -> LogOrigin.Wrapper(origin.prompt)
+  is SectionOrigin.Lorebook -> LogOrigin.Lorebook(origin.name)
 }
 
 private fun SentRequest.entryOrigin(entry: SectionOrigin.Entry): LogOrigin = when (entry.filledWith) {

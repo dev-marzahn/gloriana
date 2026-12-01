@@ -69,6 +69,7 @@
     <string name="log_origin_preset">Preset</string>
     <string name="log_origin_character">Character</string>
     <string name="log_origin_persona">Persona</string>
+    <string name="log_origin_lorebook">Lorebook</string>
     <string name="log_origin_chat_history">Chat history</string>
     <plurals name="log_history_messages">
         <item quantity="one">%1$d message</item>

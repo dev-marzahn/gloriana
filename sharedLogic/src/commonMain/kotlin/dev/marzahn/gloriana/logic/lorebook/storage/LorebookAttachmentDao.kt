@@ -42,6 +42,9 @@ internal interface LorebookAttachmentDao {
   @Query("SELECT * FROM $LOREBOOK_ATTACHMENTS_TABLE WHERE lorebookId = :lorebookId AND targetId = :targetId")
   suspend fun attachment(lorebookId: Uuid, targetId: Uuid): LorebookAttachmentEntity?
 
+  @Query("SELECT * FROM $LOREBOOK_ATTACHMENTS_TABLE WHERE targetId IN (:targetIds)")
+  suspend fun attachmentsTo(targetIds: List<Uuid>): List<LorebookAttachmentEntity>
+
   @Insert
   suspend fun insert(attachment: LorebookAttachmentEntity)
 

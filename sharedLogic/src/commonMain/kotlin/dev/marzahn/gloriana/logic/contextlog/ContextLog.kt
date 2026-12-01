@@ -57,6 +57,8 @@ sealed interface LogOrigin {
 
   data class Wrapper(val prompt: WrapperPrompt) : Placed
 
+  data class Lorebook(val name: String) : Placed
+
   data object Message : FromChat
 
   data object Greeting : FromChat

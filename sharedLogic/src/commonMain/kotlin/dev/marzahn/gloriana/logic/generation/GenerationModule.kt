@@ -4,7 +4,7 @@ import dev.marzahn.gloriana.logic.prompt.PromptAssembly
 import org.koin.dsl.module
 
 val generationModule = module {
-  single { ReplyPreparation(get(), get(), get(), get(), get(), get(), get()) }
+  single { ReplyPreparation(get(), get(), get(), get(), get(), get(), get(), get()) }
   single { ReplyStream(get(), get(), get()) }
   single { LiveReplies() }
   single { PromptAssembly(get()) }

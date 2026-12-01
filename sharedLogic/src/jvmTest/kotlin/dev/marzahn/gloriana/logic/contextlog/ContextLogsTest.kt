@@ -39,7 +39,7 @@ private const val SECTION_CHARACTERS = 16 * 1024
 private const val CAP_BYTES = 128L * 1024L
 
 private fun sent(chatId: Uuid, at: Long, text: String = "Hello"): SentRequest {
-  val section = CountedSection(
+  val section = CountedSection.Single(
     PromptSection(SectionRole.User, text),
     SectionOrigin.Message(Uuid.random(), MessageRole.User),
     TokenCount(1, CountKind.Exact),
@@ -55,9 +55,17 @@ private fun sent(chatId: Uuid, at: Long, text: String = "Hello"): SentRequest {
       Pronouns(),
       PersonaInPrompt("You", "", Pronouns()),
       PresetContent(emptyList(), WrapperPrompts.Defaults),
+      lorebooks = emptyList(),
     ),
     greetingId = null,
-    AssembledPrompt(listOf(section), emptyList(), section.count, AssemblyWrites.None),
+    AssembledPrompt(
+      listOf(section),
+      emptyList(),
+      section.count,
+      AssemblyWrites.None,
+      lorebooks = emptyList(),
+      fired = emptyList(),
+    ),
   )
 }
 

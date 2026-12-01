@@ -21,6 +21,8 @@ import dev.marzahn.gloriana.logic.variables.Variables
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertIs
+import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 import kotlin.uuid.Uuid
 
@@ -54,6 +56,7 @@ private val source = PromptSource(
   Pronouns.None,
   PersonaInPrompt("Sam", "", Pronouns.None),
   PresetContent(listOf(entry("main", "System."), entry("chatHistory", filledByApp = true)), WrapperPrompts.Defaults),
+  lorebooks = emptyList(),
 )
 
 private fun assembled(
@@ -69,10 +72,13 @@ private fun assembled(
 }
 
 private val AssembledPrompt.messageIds: List<Uuid>
-  get() = sections.mapNotNull { (it.origin as? SectionOrigin.Message)?.id }
+  get() = sections.mapNotNull { it.message?.id }
 
 private val AssembledPrompt.droppedIds: List<Uuid>
-  get() = dropped.map { (it.origin as SectionOrigin.Message).id }
+  get() = dropped.map { assertNotNull(it.message).id }
+
+private val CountedSection.origin: SectionOrigin
+  get() = assertIs<CountedSection.Single>(this).origin
 
 class BudgetTest {
   private val messages = (1..5).map(::message)
