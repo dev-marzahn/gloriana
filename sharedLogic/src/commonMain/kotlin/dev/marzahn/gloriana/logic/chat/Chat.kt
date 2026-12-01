@@ -55,7 +55,11 @@ data class ChatMessage(
   val speakingCharacterId: Uuid?,
   val hidden: Boolean,
   val shown: Swipe,
-)
+) {
+  val isGreeting: Boolean get() = role == MessageRole.Character && position == GREETING_POSITION
+}
+
+internal const val GREETING_POSITION = 0L
 
 data class ReplyText(val text: String, val reasoning: String) {
   val isEmpty: Boolean get() = text.isEmpty() && reasoning.isEmpty()

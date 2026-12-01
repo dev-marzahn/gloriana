@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -29,6 +28,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.marzahn.gloriana.ui.components.GroupLabel
 import dev.marzahn.gloriana.ui.components.PanelFrame
+import dev.marzahn.gloriana.ui.components.RowDivider
 import dev.marzahn.gloriana.ui.components.tappable
 import dev.marzahn.gloriana.ui.picker.PickerExit
 import dev.marzahn.gloriana.ui.resources.Res
@@ -39,6 +39,8 @@ import dev.marzahn.gloriana.ui.resources.chat_settings_chat
 import dev.marzahn.gloriana.ui.resources.chat_settings_not_set
 import dev.marzahn.gloriana.ui.resources.chat_settings_started
 import dev.marzahn.gloriana.ui.resources.chat_settings_this_chat
+import dev.marzahn.gloriana.ui.resources.context_logs
+import dev.marzahn.gloriana.ui.resources.context_logs_count
 import dev.marzahn.gloriana.ui.resources.delete_chat
 import dev.marzahn.gloriana.ui.resources.export_chat
 import dev.marzahn.gloriana.ui.resources.export_chat_line
@@ -46,6 +48,7 @@ import dev.marzahn.gloriana.ui.resources.ic_chevron_right
 import dev.marzahn.gloriana.ui.resources.ic_delete
 import dev.marzahn.gloriana.ui.resources.ic_edit
 import dev.marzahn.gloriana.ui.resources.ic_file_save_20
+import dev.marzahn.gloriana.ui.resources.ic_receipt_long
 import dev.marzahn.gloriana.ui.resources.not_while_writing
 import dev.marzahn.gloriana.ui.resources.open_character_page
 import dev.marzahn.gloriana.ui.resources.picker_in_this_chat
@@ -71,6 +74,7 @@ class PanelActions(
   val onOpenPicker: (PickerKind?) -> Unit,
   val onPick: (PickerKind, Uuid) -> Unit,
   val onRename: () -> Unit,
+  val onOpenContextLogs: () -> Unit,
   val onExport: () -> Unit,
   val onDelete: () -> Unit,
   val onOpenCharacter: (Uuid) -> Unit,
@@ -211,6 +215,16 @@ private fun ChatGroup(page: ChatPage, actions: PanelActions) {
     )
     RowDivider()
     PanelRow(
+      Res.drawable.ic_receipt_long,
+      stringResource(Res.string.context_logs),
+      value = when (val logs = page.logCount) {
+        is LogCount.Known -> pluralStringResource(Res.plurals.context_logs_count, logs.count, logs.count)
+        LogCount.Unknown -> null
+      },
+      onClick = actions.onOpenContextLogs,
+    )
+    RowDivider()
+    PanelRow(
       Res.drawable.ic_file_save_20,
       stringResource(Res.string.export_chat),
       value = stringResource(Res.string.export_chat_line),
@@ -231,9 +245,6 @@ private fun ChatGroup(page: ChatPage, actions: PanelActions) {
   }
   if (!enabled) PanelLine(stringResource(Res.string.not_while_writing))
 }
-
-@Composable
-private fun RowDivider() = HorizontalDivider(thickness = 1.dp, color = GlorianaTheme.colors.borderSubtle)
 
 @Composable
 private fun PanelLine(text: String) {

@@ -50,6 +50,12 @@ sealed interface ChatNote {
   data class NotExported(val export: ExportState.NotSaved) : ChatNote
 }
 
+sealed interface LogCount {
+  data class Known(val count: Int) : LogCount
+
+  data object Unknown : LogCount
+}
+
 data class ChatPage(
   val chat: Chat,
   val speaker: ChatSpeaker,
@@ -58,6 +64,7 @@ data class ChatPage(
   val choices: ChoiceLists,
   val writing: Boolean,
   val backgroundRefused: Boolean,
+  val logCount: LogCount,
 ) {
   val canGoOn: Boolean get() = speaker is ChatSpeaker.Of
   val name: String

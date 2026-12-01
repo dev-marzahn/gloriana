@@ -1,0 +1,225 @@
+package dev.marzahn.gloriana.ui.contextlog
+
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.ComposeUiTest
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.v2.runComposeUiTest
+import dev.marzahn.gloriana.logic.connection.api.SectionRole
+import dev.marzahn.gloriana.logic.contextlog.CharacterPart
+import dev.marzahn.gloriana.logic.contextlog.ContextLog
+import dev.marzahn.gloriana.logic.contextlog.ContextLogSummary
+import dev.marzahn.gloriana.logic.contextlog.FiredLorebookEntry
+import dev.marzahn.gloriana.logic.contextlog.LogOrigin
+import dev.marzahn.gloriana.logic.contextlog.RequestFailure
+import dev.marzahn.gloriana.ui.chats.rememberChatTimes
+import dev.marzahn.gloriana.ui.resources.Res
+import dev.marzahn.gloriana.ui.resources.context_log_error
+import dev.marzahn.gloriana.ui.resources.context_log_gone
+import dev.marzahn.gloriana.ui.resources.context_log_see_kept
+import dev.marzahn.gloriana.ui.resources.context_logs_empty
+import dev.marzahn.gloriana.ui.resources.context_logs_error
+import dev.marzahn.gloriana.ui.resources.log_collapsed
+import dev.marzahn.gloriana.ui.resources.log_dropped_to_fit
+import dev.marzahn.gloriana.ui.resources.log_estimate_line
+import dev.marzahn.gloriana.ui.resources.log_expanded
+import dev.marzahn.gloriana.ui.resources.log_fold_all
+import dev.marzahn.gloriana.ui.resources.log_lorebook_entries
+import dev.marzahn.gloriana.ui.resources.log_speaker_greeting
+import dev.marzahn.gloriana.ui.resources.log_unfold_all
+import dev.marzahn.gloriana.ui.resources.retry
+import dev.marzahn.gloriana.ui.state.StoredValue
+import androidx.compose.ui.unit.dp
+import dev.marzahn.gloriana.ui.theme.GlorianaTheme
+import dev.marzahn.gloriana.ui.theme.WidthClass
+import kotlinx.coroutines.runBlocking
+import org.jetbrains.compose.resources.StringResource
+import org.jetbrains.compose.resources.getString
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.uuid.Uuid
+
+@OptIn(ExperimentalTestApi::class)
+class ContextLogScreensTest {
+  private class Recorded {
+    var retries = 0
+    var seeKept = 0
+    val opened = mutableListOf<Uuid>()
+  }
+
+  private fun text(resource: StringResource) = runBlocking { getString(resource) }
+
+  private fun ComposeUiTest.showList(state: StoredValue<List<ContextLogSummary>>, recorded: Recorded = Recorded()) {
+    val actions = ContextLogsActions(onBack = {}, onOpen = { recorded.opened += it }, onRetry = { recorded.retries++ })
+    setContent { GlorianaTheme(WidthClass.of(400.dp)) { ContextLogsContent(state, actions, rememberChatTimes()) } }
+  }
+
+  private fun ComposeUiTest.showPage(start: ContextLogPageState, recorded: Recorded = Recorded()) {
+    setContent {
+      var state by remember { mutableStateOf(start) }
+      val actions = ContextLogActions(
+        onBack = {},
+        onShowLogs = { recorded.seeKept++ },
+        onIntent = { intent ->
+          when (intent) {
+            ContextLogIntent.Retry -> recorded.retries++
+            is ContextLogIntent.Folding -> (state as? ContextLogPageState.Shown)?.let {
+              state = it.copy(folded = it.foldedAfter(intent))
+            }
+          }
+        },
+      )
+      GlorianaTheme(WidthClass.of(400.dp)) { ContextLogContent(state, actions, rememberChatTimes()) }
+    }
+  }
+
+  private fun shown(log: ContextLog = contextLog()) =
+    ContextLogPageState.Shown(LoggedPage(log), folded = emptySet())
+
+  private fun folding(state: String) = SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, state)
+
+  @Test
+  fun `the list offers a retry when the logs can't be read`() = runComposeUiTest {
+    val recorded = Recorded()
+    showList(StoredValue.CouldNotLoad, recorded)
+    onNodeWithText(text(Res.string.context_logs_error), substring = true).assertIsDisplayed()
+    onNode(hasText(text(Res.string.retry)) and hasClickAction()).performClick()
+    assertEquals(1, recorded.retries)
+  }
+
+  @Test
+  fun `a chat with no logs says so`() = runComposeUiTest {
+    showList(StoredValue.Found(emptyList()))
+    onNodeWithText(text(Res.string.context_logs_empty)).assertIsDisplayed()
+  }
+
+  @Test
+  fun `each log is one button read with its kind, failure, latest message, count and model`() = runComposeUiTest {
+    val recorded = Recorded()
+    val failed = summary(failure = RequestFailure.Timeout, latest = "Is anyone there?")
+    showList(StoredValue.Found(listOf(summary(), failed)), recorded)
+    val spoken = "Reply, failed, Answering You: Is anyone there?, 1,240 tokens, stub-model"
+    onNode(hasContentDescription(spoken, substring = true) and hasClickAction()).assertIsDisplayed().performClick()
+    assertEquals(listOf(failed.id), recorded.opened)
+  }
+
+  @Test
+  fun `the page offers a retry when the log can't be read`() = runComposeUiTest {
+    val recorded = Recorded()
+    showPage(ContextLogPageState.CouldNotLoad, recorded)
+    onNodeWithText(text(Res.string.context_log_error), substring = true).assertIsDisplayed()
+    onNode(hasText(text(Res.string.retry)) and hasClickAction()).performClick()
+    assertEquals(1, recorded.retries)
+  }
+
+  @Test
+  fun `a removed log says it is gone and leads to the logs kept`() = runComposeUiTest {
+    val recorded = Recorded()
+    showPage(ContextLogPageState.Gone, recorded)
+    onNodeWithText(text(Res.string.context_log_gone)).assertIsDisplayed()
+    onNode(hasText(text(Res.string.context_log_see_kept)) and hasClickAction()).performClick()
+    assertEquals(1, recorded.seeKept)
+  }
+
+  @Test
+  fun `a section folds and unfolds its text`() = runComposeUiTest {
+    showPage(shown())
+    val description = onNode(hasContentDescription("Description, Character, 10 tokens"))
+    description.performScrollTo().assert(folding(text(Res.string.log_expanded)))
+    onNodeWithText("Ada keeps the lighthouse.").assertExists()
+    description.performClick().assert(folding(text(Res.string.log_collapsed)))
+    onNodeWithText("Ada keeps the lighthouse.").assertDoesNotExist()
+    description.performClick()
+    onNodeWithText("Ada keeps the lighthouse.").assertExists()
+  }
+
+  @Test
+  fun `Fold all folds every section and then reads Unfold all`() = runComposeUiTest {
+    showPage(shown())
+    onNode(hasText(text(Res.string.log_fold_all)) and hasClickAction()).performScrollTo().performClick()
+    onNodeWithText("Write the next reply.").assertDoesNotExist()
+    onNodeWithText("Where did you leave the map?").assertDoesNotExist()
+    onNode(hasText(text(Res.string.log_unfold_all)) and hasClickAction()).performClick()
+    onNodeWithText("Write the next reply.").assertExists()
+  }
+
+  @Test
+  fun `the chat history reads the greeting as Greeting and its count of messages`() = runComposeUiTest {
+    showPage(shown())
+    onNode(hasContentDescription("Chat history, 2 messages, 20 tokens")).assertExists()
+    onNodeWithText("2 messages", useUnmergedTree = true).assertExists()
+    onNodeWithText("Chat history · 2 messages", useUnmergedTree = true).assertDoesNotExist()
+    onNodeWithText(text(Res.string.log_speaker_greeting)).assertExists()
+  }
+
+  @Test
+  fun `an estimated chat history reads about its tokens`() = runComposeUiTest {
+    val history = listOf(greeting("The lamp is lit."), fromYou("Where is the map?"))
+      .map { it.copy(count = estimated(12)) }
+    showPage(shown(contextLog(sections = history)))
+    onNode(hasContentDescription("Chat history, 2 messages, about 24 tokens")).assertExists()
+  }
+
+  @Test
+  fun `only Preset sections and the Character's note name the role they were sent as`() = runComposeUiTest {
+    val sections = listOf(
+      placed(LogOrigin.PresetEntry("Main Prompt"), "Write the next reply."),
+      placed(LogOrigin.NewChat, "[Start a new chat]"),
+      placed(LogOrigin.Character(CharacterPart.Description), "Ada keeps the lighthouse."),
+      placed(LogOrigin.Persona("Sam"), "Sam is lost at sea."),
+      placed(LogOrigin.Character(CharacterPart.CharacterNote), "Stay in the lamp room.", role = SectionRole.User),
+    )
+    showPage(shown(contextLog(sections = sections)))
+    listOf(
+      "Main Prompt, Preset entry · system, 10 tokens",
+      "New chat, Preset · system, 10 tokens",
+      "Description, Character, 10 tokens",
+      "Sam, Persona, 10 tokens",
+      "Character's note, Character · user, 10 tokens",
+    ).forEach { onNode(hasContentDescription(it)).performScrollTo().assertIsDisplayed() }
+  }
+
+  @Test
+  fun `an exact count shows no estimate line`() = runComposeUiTest {
+    showPage(shown())
+    onNodeWithText(text(Res.string.log_estimate_line)).assertDoesNotExist()
+    onNodeWithText(text(Res.string.log_dropped_to_fit)).assertExists()
+    onNodeWithText(text(Res.string.log_lorebook_entries)).assertDoesNotExist()
+  }
+
+  @Test
+  fun `an estimated total is marked and explained`() = runComposeUiTest {
+    showPage(shown(contextLog(summary(total = estimated(1_240)))))
+    onNodeWithText("≈ 1,240 tokens of the 8,000 its budget allows").assertExists()
+    onNodeWithText(text(Res.string.log_estimate_line)).assertExists()
+  }
+
+  @Test
+  fun `dropped messages and fired entries get their own parts`() = runComposeUiTest {
+    val dropped = listOf(greeting("The lamp is lit."), fromAda("The tide is high."))
+    val fired = listOf(FiredLorebookEntry("The lighthouse", "Coast", listOf("lamp")))
+    showPage(shown(contextLog(dropped = dropped, fired = fired)))
+    onNodeWithText(text(Res.string.log_lorebook_entries)).performScrollTo().assertIsDisplayed()
+    onNodeWithText("The lighthouse").assertExists()
+    onNodeWithText("lamp").assertExists()
+    onNodeWithText("The tide is high.").performScrollTo().assertIsDisplayed()
+  }
+
+  @Test
+  fun `a failed request names its reason without a status code`() = runComposeUiTest {
+    showPage(shown(contextLog(summary(failure = RequestFailure.Timeout))))
+    onNodeWithText("Failed: the host didn't answer in time").assertExists()
+  }
+}

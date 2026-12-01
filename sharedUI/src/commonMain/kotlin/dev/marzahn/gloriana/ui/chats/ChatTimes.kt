@@ -41,6 +41,8 @@ class ChatTimes(private val formats: LocalTimeFormats, private val clock: Clock)
 
   fun date(at: Instant): String = formats.longDate(at)
 
+  fun time(at: Instant): String = formats.time(at)
+
   private fun daysBeforeToday(at: Instant): Long = localDay(clock.now()) - localDay(at)
 
   private fun localDay(at: Instant): Long =

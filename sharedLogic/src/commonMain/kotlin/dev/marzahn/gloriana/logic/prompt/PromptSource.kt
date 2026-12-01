@@ -6,6 +6,7 @@ import dev.marzahn.gloriana.logic.chat.ChatMessage
 import dev.marzahn.gloriana.logic.connection.ConnectionFields
 import dev.marzahn.gloriana.logic.connection.api.PromptSection
 import dev.marzahn.gloriana.logic.personas.PersonaInPrompt
+import dev.marzahn.gloriana.logic.presets.FilledWith
 import dev.marzahn.gloriana.logic.presets.PresetContent
 import dev.marzahn.gloriana.logic.prompt.macros.MacroContext
 import dev.marzahn.gloriana.logic.prompt.macros.MacroMoment
@@ -25,7 +26,7 @@ class PromptSource(
 }
 
 sealed interface SectionOrigin {
-  data class Entry(val identifier: String) : SectionOrigin
+  data class Entry(val name: String, val filledWith: FilledWith?) : SectionOrigin
 
   data class Message(val id: Uuid) : SectionOrigin
 

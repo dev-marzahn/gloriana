@@ -2,9 +2,10 @@ package dev.marzahn.gloriana.logic.contextlog
 
 import dev.marzahn.gloriana.logic.connection.ConnectionFields
 import dev.marzahn.gloriana.logic.connection.promptBudget
-import dev.marzahn.gloriana.logic.presets.PresetContent
+import dev.marzahn.gloriana.logic.presets.FilledWith
 import dev.marzahn.gloriana.logic.prompt.AssembledPrompt
 import dev.marzahn.gloriana.logic.prompt.CountedSection
+import dev.marzahn.gloriana.logic.prompt.PromptSource
 import dev.marzahn.gloriana.logic.prompt.SectionOrigin
 import io.ktor.http.Url
 import kotlin.time.Instant
@@ -18,33 +19,49 @@ internal class SentRequest(
   val sentAt: Instant,
   val connection: ConnectionFields,
   val presetName: String,
-  val preset: PresetContent,
+  val source: PromptSource,
+  val greetingId: Uuid?,
   val prompt: AssembledPrompt,
 )
 
-internal fun SentRequest.logged(id: Uuid): ContextLog {
-  val identifiers = prompt.sections.mapNotNullTo(HashSet()) { (it.origin as? SectionOrigin.Entry)?.identifier }
-  return ContextLog(
-    summary = ContextLogSummary(
-      id = id,
-      chatId = chatId,
-      sentAt = sentAt,
-      kind = kind,
-      failure = null,
-      model = connection.model,
-      total = prompt.total,
-      latestMessage = prompt.sections.lastOrNull { it.origin is SectionOrigin.Message }?.section?.text.orEmpty()
-        .take(LATEST_MESSAGE_CHARACTERS),
-    ),
-    host = Url(connection.baseUrl).host,
-    budget = connection.promptBudget,
-    used = UsedLibrary(presetName, lorebooks = emptyList(), regexScripts = emptyList()),
-    entryNames = preset.entries.filter { it.identifier in identifiers }.distinctBy { it.identifier }
-      .associate { it.identifier to it.name },
-    sections = prompt.sections.map { it.logged() },
-    dropped = prompt.dropped.map { it.logged() },
-    firedEntries = emptyList(),
-  )
+internal fun SentRequest.logged(id: Uuid): ContextLog = ContextLog(
+  summary = ContextLogSummary(
+    id = id,
+    chatId = chatId,
+    sentAt = sentAt,
+    kind = kind,
+    failure = null,
+    model = connection.model,
+    total = prompt.total,
+    latestMessage = prompt.sections.lastOrNull { it.origin is SectionOrigin.Message }?.section?.text.orEmpty()
+      .take(LATEST_MESSAGE_CHARACTERS),
+  ),
+  host = Url(connection.baseUrl).host,
+  budget = connection.promptBudget,
+  characterName = source.character.name,
+  used = UsedLibrary(presetName, lorebooks = emptyList(), regexScripts = emptyList()),
+  sections = prompt.sections.map { logged(it) },
+  dropped = prompt.dropped.map { logged(it) },
+  firedEntries = emptyList(),
+)
+
+private fun SentRequest.logged(counted: CountedSection) =
+  LoggedSection(origin(counted.origin), counted.section.role, counted.section.text, counted.count)
+
+private fun SentRequest.origin(origin: SectionOrigin): LogOrigin = when (origin) {
+  is SectionOrigin.Entry -> entryOrigin(origin)
+  is SectionOrigin.Message -> if (origin.id == greetingId) LogOrigin.Greeting else LogOrigin.Message
+  SectionOrigin.NewChat -> LogOrigin.NewChat
+  SectionOrigin.OpeningTurn -> LogOrigin.OpeningTurn
+  SectionOrigin.ExampleMessages -> LogOrigin.Character(CharacterPart.ExampleMessages)
+  SectionOrigin.CharacterNote -> LogOrigin.Character(CharacterPart.CharacterNote)
 }
 
-private fun CountedSection.logged() = LoggedSection(origin, section.role, section.text, count)
+private fun SentRequest.entryOrigin(entry: SectionOrigin.Entry): LogOrigin = when (entry.filledWith) {
+  FilledWith.PersonaDescription -> LogOrigin.Persona(source.persona.name)
+  FilledWith.CharacterDescription -> LogOrigin.Character(CharacterPart.Description)
+  FilledWith.CharacterPersonality -> LogOrigin.Character(CharacterPart.Personality)
+  FilledWith.Scenario -> LogOrigin.Character(CharacterPart.Scenario)
+  FilledWith.ExampleMessages -> LogOrigin.Character(CharacterPart.ExampleMessages)
+  FilledWith.ChatMessages, FilledWith.LorebookEntries, null -> LogOrigin.PresetEntry(entry.name)
+}

@@ -8,8 +8,11 @@ import dev.marzahn.gloriana.logic.chat.ChatDeleteResult
 import dev.marzahn.gloriana.logic.chat.ChatWritePoint
 import dev.marzahn.gloriana.logic.connection.HeaderDraft
 import dev.marzahn.gloriana.logic.connection.KeyInput
+import dev.marzahn.gloriana.logic.connection.api.SectionRole
 import dev.marzahn.gloriana.logic.connection.entered
+import dev.marzahn.gloriana.logic.contextlog.CharacterPart
 import dev.marzahn.gloriana.logic.contextlog.ContextLog
+import dev.marzahn.gloriana.logic.contextlog.LogOrigin
 import dev.marzahn.gloriana.logic.contextlog.RequestFailure
 import dev.marzahn.gloriana.logic.contextlog.RequestKind
 import kotlinx.coroutines.flow.first
@@ -22,6 +25,7 @@ import kotlin.io.path.readBytes
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
@@ -58,6 +62,34 @@ class ContextLogCaptureTest {
     assertEquals("model-1", log.summary.model)
     assertEquals(log.sections.sumOf { it.count.tokens }, log.summary.total.tokens)
     assertTrue(log.used.preset.isNotBlank())
+  }
+
+  @Test
+  fun eachSectionNamesWhereItCameFrom() = runBlocking {
+    val chat = harness.chat(description = "{{char}} keeps a lighthouse.")
+
+    val log = loggedReply(chat)
+    val origins = log.sections.map { it.origin }
+
+    assertEquals("Ada", log.characterName)
+    assertTrue(LogOrigin.Character(CharacterPart.Description) in origins)
+    assertTrue(LogOrigin.NewChat in origins)
+    assertTrue(origins.any { it is LogOrigin.PresetEntry })
+    val messages = origins.filter { it is LogOrigin.Greeting || it is LogOrigin.Message }
+    assertIs<LogOrigin.Greeting>(messages.first())
+    assertTrue(messages.drop(1).all { it is LogOrigin.Message })
+  }
+
+  @Test
+  fun aChatWithNoGreetingLogsItsFirstReplyAsAMessage() = runBlocking {
+    val chat = harness.chat(greeting = "")
+    loggedReply(chat, "Hi Ada")
+
+    val log = loggedReply(chat, "Still there?")
+    val history = log.sections.filter { it.origin is LogOrigin.FromChat }
+
+    assertEquals(listOf(SectionRole.User, SectionRole.Assistant, SectionRole.User), history.map { it.role })
+    assertTrue(history.all { it.origin == LogOrigin.Message })
   }
 
   @Test

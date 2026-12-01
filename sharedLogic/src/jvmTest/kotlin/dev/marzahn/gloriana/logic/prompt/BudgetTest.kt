@@ -103,7 +103,8 @@ class BudgetTest {
   @Test
   fun eachSectionCarriesItsOriginAndCountAndTheTotalIsTheirSum() {
     assertEquals(
-      listOf(SectionOrigin.Entry("main"), SectionOrigin.NewChat) + messages.map { SectionOrigin.Message(it.id) },
+      listOf(SectionOrigin.Entry("main", filledWith = null), SectionOrigin.NewChat) +
+        messages.map { SectionOrigin.Message(it.id) },
       whole.sections.map { it.origin },
     )
     whole.sections.forEach { assertEquals(it.section.text.length, it.count.tokens) }

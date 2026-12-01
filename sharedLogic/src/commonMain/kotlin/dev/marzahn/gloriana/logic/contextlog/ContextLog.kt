@@ -1,7 +1,6 @@
 package dev.marzahn.gloriana.logic.contextlog
 
 import dev.marzahn.gloriana.logic.connection.api.SectionRole
-import dev.marzahn.gloriana.logic.prompt.SectionOrigin
 import dev.marzahn.gloriana.logic.tokens.TokenCount
 import kotlinx.serialization.Serializable
 import kotlin.time.Instant
@@ -35,7 +34,29 @@ data class ContextLogSummary(
 @Serializable
 data class UsedLibrary(val preset: String, val lorebooks: List<String>, val regexScripts: List<String>)
 
-data class LoggedSection(val origin: SectionOrigin, val role: SectionRole, val text: String, val count: TokenCount)
+enum class CharacterPart { Description, Personality, Scenario, ExampleMessages, CharacterNote }
+
+sealed interface LogOrigin {
+  sealed interface Placed : LogOrigin
+
+  sealed interface FromChat : LogOrigin
+
+  data class PresetEntry(val name: String) : Placed
+
+  data object NewChat : Placed
+
+  data object OpeningTurn : Placed
+
+  data class Character(val part: CharacterPart) : Placed
+
+  data class Persona(val name: String) : Placed
+
+  data object Message : FromChat
+
+  data object Greeting : FromChat
+}
+
+data class LoggedSection(val origin: LogOrigin, val role: SectionRole, val text: String, val count: TokenCount)
 
 @Serializable
 data class FiredLorebookEntry(val name: String, val lorebook: String, val keys: List<String>)
@@ -44,8 +65,8 @@ data class ContextLog(
   val summary: ContextLogSummary,
   val host: String,
   val budget: Int,
+  val characterName: String,
   val used: UsedLibrary,
-  val entryNames: Map<String, String>,
   val sections: List<LoggedSection>,
   val dropped: List<LoggedSection>,
   val firedEntries: List<FiredLorebookEntry>,

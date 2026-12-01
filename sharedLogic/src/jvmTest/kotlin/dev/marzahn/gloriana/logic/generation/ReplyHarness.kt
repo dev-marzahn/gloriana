@@ -163,12 +163,13 @@ internal class ReplyHarness(
     baseUrl: String = stub.host.baseUrl(mode),
     description: String = "",
     headers: List<HeaderDraft> = emptyList(),
+    greeting: String = "Hello, {{user}}. I am {{char}}.",
     fields: (ConnectionFields) -> ConnectionFields = { it },
   ): Chat {
     val made = draft(name = "Host ${Uuid.random()}", baseUrl = baseUrl, key = key, headers = headers, format = format)
     val fields = fields(made.fields.copy(streaming = streaming, timeoutSeconds = 1))
     val connection = connections.created(made.copy(fields = fields))
-    val character = library.character(description = description)
+    val character = library.character(firstMessage = greeting, description = description)
     return library.started(library.newChat(character).copy(connectionId = connection.id))
   }
 

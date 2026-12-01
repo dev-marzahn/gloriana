@@ -5,9 +5,9 @@ import dev.marzahn.gloriana.logic.connection.api.SectionRole
 import dev.marzahn.gloriana.logic.connection.api.openedWith
 import dev.marzahn.gloriana.logic.connection.api.openingTurn
 import dev.marzahn.gloriana.logic.connection.promptBudget
-import dev.marzahn.gloriana.logic.tokens.CountKind
 import dev.marzahn.gloriana.logic.tokens.TokenCount
 import dev.marzahn.gloriana.logic.tokens.TokenCounter
+import dev.marzahn.gloriana.logic.tokens.summed
 
 internal suspend fun withinBudget(
   placed: List<AssembledSection>,
@@ -65,7 +65,4 @@ private class CountedOpeningTurn(private val target: PromptTarget, private val c
 private suspend fun TokenCounter.count(section: PromptSection, target: PromptTarget): TokenCount =
   count(section.text, target.connection.model, target.factor)
 
-private fun totalOf(sections: List<CountedSection>): TokenCount = TokenCount(
-  tokens = sections.sumOf { it.count.tokens },
-  kind = if (sections.any { it.count.kind == CountKind.Estimate }) CountKind.Estimate else CountKind.Exact,
-)
+private fun totalOf(sections: List<CountedSection>): TokenCount = sections.map { it.count }.summed()

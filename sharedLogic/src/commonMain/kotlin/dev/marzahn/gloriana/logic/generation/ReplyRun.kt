@@ -3,6 +3,7 @@ package dev.marzahn.gloriana.logic.generation
 import dev.marzahn.gloriana.logic.app.ProblemLog
 import dev.marzahn.gloriana.logic.app.failingAs
 import dev.marzahn.gloriana.logic.assets.isStorageFull
+import dev.marzahn.gloriana.logic.chat.ChatMessage
 import dev.marzahn.gloriana.logic.chat.ChatRepository
 import dev.marzahn.gloriana.logic.chat.SwipeState
 import dev.marzahn.gloriana.logic.chat.storage.DraftSettled
@@ -122,7 +123,7 @@ internal class ReplyRun(
     val history = chats.messages(reply.chatId).first().filterNot { it.id == reply.draft.messageId }
     val moment = moments.now()
     val prompt = assembly.assemble(material.prompt, history, moment, reply.chatId, material.target)
-    capture.sent(material.sent(reply.chatId, moment, prompt))
+    capture.sent(material.sent(reply.chatId, moment, history.greetingId(), prompt))
     val streamed = stream.stream(prompt.promptSections, material.connection, reply.draft, reply.arrived)
     streamed.reportedPromptTokens?.let { calibrate(material, prompt.total, it) }
     return when (val end = streamed.end) {
@@ -179,15 +180,19 @@ internal class ReplyRun(
   }
 }
 
-private fun ReplyMaterial.sent(chatId: Uuid, moment: MacroMoment, assembled: AssembledPrompt) = SentRequest(
-  chatId,
-  RequestKind.Reply,
-  Instant.fromEpochMilliseconds(moment.clock.epochMillis),
-  connection.fields,
-  presetName,
-  prompt.preset,
-  assembled,
-)
+private fun ReplyMaterial.sent(chatId: Uuid, moment: MacroMoment, greetingId: Uuid?, assembled: AssembledPrompt) =
+  SentRequest(
+    chatId,
+    RequestKind.Reply,
+    Instant.fromEpochMilliseconds(moment.clock.epochMillis),
+    connection.fields,
+    presetName,
+    prompt,
+    greetingId,
+    assembled,
+  )
+
+private fun List<ChatMessage>.greetingId(): Uuid? = firstOrNull { it.isGreeting }?.id
 
 private fun ReplyFailure.logged(): RequestFailure? = when (this) {
   is ReplyFailure.Host -> error.logged()

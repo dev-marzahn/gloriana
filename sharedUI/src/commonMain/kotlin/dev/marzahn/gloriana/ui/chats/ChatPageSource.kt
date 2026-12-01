@@ -7,6 +7,8 @@ import dev.marzahn.gloriana.logic.chat.Chat
 import dev.marzahn.gloriana.logic.chat.ChatRepository
 import dev.marzahn.gloriana.logic.connection.Connection
 import dev.marzahn.gloriana.logic.connection.ConnectionRepository
+import dev.marzahn.gloriana.logic.contextlog.ContextLogSummary
+import dev.marzahn.gloriana.logic.contextlog.ContextLogs
 import dev.marzahn.gloriana.logic.generation.LiveReply
 import dev.marzahn.gloriana.logic.generation.ReplyWriter
 import dev.marzahn.gloriana.logic.tasks.ProcessHold
@@ -30,6 +32,7 @@ class ChatPageSource(
   private val choices: ChatChoices,
   private val runner: TaskRunner,
   private val assets: AssetFiles,
+  private val contextLogs: ContextLogs,
 ) {
   fun of(id: Uuid): Flow<ChatPageState> = chats.chat(id)
     .flatMapLatest { chat -> if (chat == null) flowOf(ChatPageState.Gone) else shownOf(chat) }
@@ -39,13 +42,18 @@ class ChatPageSource(
   private fun shownOf(chat: Chat): Flow<ChatPageState> {
     val live = replies.replies.map { it[chat.id] }
     val messages = combine(chats.messages(chat.id), live) { stored, reply -> shownMessages(stored, reply) to reply }
-    return combine(speakerOf(chat), connectionOf(chat.connectionId), messages, choices.lists, runner.processHold) {
-        speaker, connection, (shown, reply), lists, hold ->
+    val listsAndLogs = combine(choices.lists, logCountOf(chat.id), ::Pair)
+    return combine(speakerOf(chat), connectionOf(chat.connectionId), messages, listsAndLogs, runner.processHold) {
+        speaker, connection, (shown, reply), (lists, logCount), hold ->
       val writing = reply is LiveReply.Writing
       val refused = writing && hold == ProcessHold.Refused
-      ChatPageState.Shown(ChatPage(chat, speaker, connection, shown, lists, writing, refused))
+      ChatPageState.Shown(ChatPage(chat, speaker, connection, shown, lists, writing, refused, logCount))
     }
   }
+
+  private fun logCountOf(chatId: Uuid): Flow<LogCount> =
+    contextLogs.logs(chatId).map<List<ContextLogSummary>, LogCount> { LogCount.Known(it.size) }
+      .catch { emit(LogCount.Unknown) }
 
   private fun speakerOf(chat: Chat): Flow<ChatSpeaker> {
     val id = chat.characterIds.firstOrNull() ?: return flowOf(ChatSpeaker.Deleted)

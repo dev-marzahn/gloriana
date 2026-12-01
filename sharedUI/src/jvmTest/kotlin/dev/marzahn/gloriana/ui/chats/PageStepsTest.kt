@@ -19,6 +19,7 @@ class PageStepsTest {
       choices = ChoiceLists(emptyList(), emptyList(), emptyList()),
       writing = false,
       backgroundRefused = false,
+      logCount = LogCount.Known(0),
     ),
   )
 

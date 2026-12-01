@@ -1,9 +1,11 @@
 package dev.marzahn.gloriana.logic.contextlog
 
 import dev.marzahn.gloriana.logic.app.ProblemLog
+import dev.marzahn.gloriana.logic.characters.CharacterFields
 import dev.marzahn.gloriana.logic.characters.CharacterWritePoint
 import dev.marzahn.gloriana.logic.characters.ChatsOfDeletedCharacter
 import dev.marzahn.gloriana.logic.characters.DeleteResult
+import dev.marzahn.gloriana.logic.characters.Pronouns
 import dev.marzahn.gloriana.logic.chat.ChatDeleteResult
 import dev.marzahn.gloriana.logic.chat.ChatLibrary
 import dev.marzahn.gloriana.logic.chat.ChatWritePoint
@@ -11,10 +13,12 @@ import dev.marzahn.gloriana.logic.connection.ApiFormat
 import dev.marzahn.gloriana.logic.connection.ConnectionFields
 import dev.marzahn.gloriana.logic.connection.api.PromptSection
 import dev.marzahn.gloriana.logic.connection.api.SectionRole
+import dev.marzahn.gloriana.logic.personas.PersonaInPrompt
 import dev.marzahn.gloriana.logic.presets.PresetContent
 import dev.marzahn.gloriana.logic.presets.WrapperPrompts
 import dev.marzahn.gloriana.logic.prompt.AssembledPrompt
 import dev.marzahn.gloriana.logic.prompt.CountedSection
+import dev.marzahn.gloriana.logic.prompt.PromptSource
 import dev.marzahn.gloriana.logic.prompt.SectionOrigin
 import dev.marzahn.gloriana.logic.storage.UuidV7IdFactory
 import dev.marzahn.gloriana.logic.tokens.CountKind
@@ -44,7 +48,13 @@ private fun sent(chatId: Uuid, at: Long, text: String = "Hello"): SentRequest {
     Instant.fromEpochMilliseconds(at),
     ConnectionFields("Host", ApiFormat.OpenAiChatCompletions, "https://api.example.com/v1", "model-1"),
     "Default",
-    PresetContent(emptyList(), WrapperPrompts.Defaults),
+    PromptSource(
+      CharacterFields("Mira"),
+      Pronouns(),
+      PersonaInPrompt("You", "", Pronouns()),
+      PresetContent(emptyList(), WrapperPrompts.Defaults),
+    ),
+    greetingId = null,
     AssembledPrompt(listOf(section), emptyList(), section.count),
   )
 }
@@ -67,6 +77,28 @@ class ContextLogsTest {
 
   private suspend fun ContextLogs.oneLargeLogEach(): List<Uuid> = List(20) { Uuid.random() }.onEachIndexed { at, chat ->
     capture().sent(sent(chat, at.toLong(), "x".repeat(SECTION_CHARACTERS)))
+  }
+
+  @Test
+  fun aLogStoredWhenChatOriginsCarriedTheirMessagesIdStillReads() {
+    val stored = sent(Uuid.random(), at = 0).logged(Uuid.random()).toEntity()
+
+    val log = stored.copy(details = legacyDetails(Uuid.random(), Uuid.random())).toLog()
+
+    assertEquals(listOf(LogOrigin.Greeting, LogOrigin.Message), log.sections.map { it.origin })
+    assertEquals(listOf("The lamp is lit.", "Hello"), log.sections.map { it.text })
+  }
+
+  private fun legacyDetails(greetingId: Uuid, messageId: Uuid): String {
+    fun section(type: String, id: Uuid, role: String, text: String) =
+      """{"origin":{"type":"$type","id":"$id"},"role":"$role","text":"$text","tokens":4,"kind":"Exact"}"""
+    val sections = listOf(
+      section("greeting", greetingId, "Assistant", "The lamp is lit."),
+      section("message", messageId, "User", "Hello"),
+    )
+    return """{"host":"api.example.com","budget":8000,"characterName":"Mira",""" +
+      """"used":{"preset":"Default","lorebooks":[],"regexScripts":[]},""" +
+      """"sections":[${sections.joinToString(",")}],"dropped":[],"firedEntries":[]}"""
   }
 
   @Test
