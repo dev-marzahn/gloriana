@@ -392,7 +392,7 @@ class MessageActionsTest {
     val field = onNode(editor)
     field.performClick()
 
-    field.performKeyInput { withKeyDown(Key.MetaLeft) { pressKey(Key.Enter) } }
+    field.performKeyInput { withKeyDown(commandKey) { pressKey(Key.Enter) } }
     assertEquals(MessageIntent.SaveEdit, screen.sent.last())
 
     field.performKeyInput { pressKey(Key.Escape) }
