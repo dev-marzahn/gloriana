@@ -10,6 +10,7 @@ import dev.marzahn.gloriana.logic.debug.Faults
 import dev.marzahn.gloriana.logic.storage.ChatsWithCharacter
 import dev.marzahn.gloriana.logic.storage.GlorianaDatabase
 import dev.marzahn.gloriana.logic.storage.IdFactory
+import dev.marzahn.gloriana.logic.storage.LogsOfChats
 import dev.marzahn.gloriana.logic.storage.RowKey
 import dev.marzahn.gloriana.logic.storage.Tombstones
 import dev.marzahn.gloriana.logic.storage.UpdatedAtClock
@@ -33,6 +34,7 @@ internal class CharacterWrites(
   private val tombstones: Tombstones,
   private val chats: ChatsWithCharacter,
   private val faults: Faults,
+  private val logs: LogsOfChats,
 ) {
   private val characters = database.characterDao()
   private val children = CharacterChildRows(database.characterChildDao(), ids, tombstones)
@@ -71,18 +73,25 @@ internal class CharacterWrites(
     }
   }
 
-  suspend fun delete(id: Uuid, chatsToDelete: Set<Uuid>): Boolean = database.writeTransaction {
-    val previous = characters.rows(id)
-    if (previous != null) {
-      chats.delete(chatsToDelete)
-      chats.keepWithout(id)
-      children.removeAll(previous)
-      faults.reached(CharacterWritePoint.DeleteChildrenRemoved)
-      characters.delete(id)
-      faults.reached(CharacterWritePoint.DeleteRowRemoved)
-      tombstones.record(CharactersEntityType, RowKey.Row(id))
+  suspend fun delete(id: Uuid, chatsToDelete: Set<Uuid>): Boolean {
+    val deletedChats = database.writeTransaction { characters.rows(id)?.let { chatsDeletedWith(it, chatsToDelete) } }
+    deletedChats?.let {
+      faults.reached(CharacterWritePoint.DeleteCommitted)
+      logs.removeOf(it)
     }
-    previous != null
+    return deletedChats != null
+  }
+
+  private suspend fun chatsDeletedWith(previous: CharacterRows, chatsToDelete: Set<Uuid>): Set<Uuid> {
+    val id = previous.character.id
+    val deletedChats = chats.delete(chatsToDelete)
+    chats.keepWithout(id)
+    children.removeAll(previous)
+    faults.reached(CharacterWritePoint.DeleteChildrenRemoved)
+    characters.delete(id)
+    faults.reached(CharacterWritePoint.DeleteRowRemoved)
+    tombstones.record(CharactersEntityType, RowKey.Row(id))
+    return deletedChats
   }
 
   private suspend fun insertAt(id: Uuid, now: Long, content: (now: Long) -> CharacterContent): Uuid {

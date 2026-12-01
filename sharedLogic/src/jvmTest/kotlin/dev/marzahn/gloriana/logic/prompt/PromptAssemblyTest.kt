@@ -20,6 +20,7 @@ import dev.marzahn.gloriana.logic.presets.PresetEntry
 import dev.marzahn.gloriana.logic.presets.WrapperPrompt
 import dev.marzahn.gloriana.logic.presets.WrapperPrompts
 import dev.marzahn.gloriana.logic.prompt.macros.fixedMoment
+import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.uuid.Uuid
@@ -57,14 +58,16 @@ private fun assembled(
   entries: List<PresetEntry> = fullOrder,
   messages: List<ChatMessage> = emptyList(),
   wrappers: WrapperPrompts = WrapperPrompts.Defaults,
-): List<Pair<SectionRole, String>> =
-  assemblePrompt(
+): List<Pair<SectionRole, String>> = runBlocking {
+  val prompt = PromptAssembly(lengthCounter()).assemble(
     PromptSource(character, Pronouns.None, persona, PresetContent(entries, wrappers)),
     messages,
     fixedMoment,
     Uuid.random(),
+    target(contextTokens = Int.MAX_VALUE),
   )
-    .promptSections.map { it.role to it.text }
+  prompt.promptSections.map { it.role to it.text }
+}
 
 class PromptAssemblyTest {
   @Test

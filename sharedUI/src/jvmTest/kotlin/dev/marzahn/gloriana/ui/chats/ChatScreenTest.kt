@@ -77,6 +77,7 @@ class ChatScreenTest {
     choices = ChoiceLists(emptyList(), emptyList(), emptyList()),
     writing = writing,
     backgroundRefused = false,
+    logCount = LogCount.Known(0),
   )
 
   private class Recorded {
@@ -90,7 +91,7 @@ class ChatScreenTest {
     messages = MessageActions(onRetry = { recorded.retried++ }, onOpenConnection = {}),
     composer = ComposerActions(onSend = { recorded.sent++ }, onStop = { recorded.stopped++ }),
     notes = NoteActions({}, {}, {}, {}),
-    panel = { PanelActions({}, {}, {}, { _, _ -> }, {}, {}, {}, {}) },
+    panel = { PanelActions({}, {}, {}, { _, _ -> }, {}, {}, {}, {}, {}) },
     asks = AskActions({}, {}, {}, {}, {}, {}),
     onRetryLoading = {},
   )

@@ -6,6 +6,7 @@ import dev.marzahn.gloriana.logic.chat.ChatRenameResult
 import dev.marzahn.gloriana.logic.chat.ChatSettingChange
 import dev.marzahn.gloriana.logic.chat.ChatTitle
 import dev.marzahn.gloriana.logic.chat.ChatWritePoint
+import dev.marzahn.gloriana.logic.chat.GREETING_POSITION
 import dev.marzahn.gloriana.logic.chat.MessageRole
 import dev.marzahn.gloriana.logic.chat.NewChat
 import dev.marzahn.gloriana.logic.chat.StartChatResult
@@ -16,8 +17,6 @@ import dev.marzahn.gloriana.logic.storage.IdFactory
 import dev.marzahn.gloriana.logic.storage.UpdatedAtClock
 import dev.marzahn.gloriana.logic.storage.writeTransaction
 import kotlin.uuid.Uuid
-
-private const val FIRST_POSITION = 0L
 
 internal class ChatWrites(
   private val database: GlorianaDatabase,
@@ -68,7 +67,7 @@ internal class ChatWrites(
         MessageEntity(
           id = messageId,
           chatId = chatId,
-          position = FIRST_POSITION,
+          position = GREETING_POSITION,
           role = MessageRole.Character,
           speakingCharacterId = chat.characterId,
           hidden = false,

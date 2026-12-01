@@ -13,6 +13,7 @@ import dev.marzahn.gloriana.android.tasks.WakeLocks
 import dev.marzahn.gloriana.logic.assets.LibraryDirectory
 import dev.marzahn.gloriana.logic.characters.AvatarTranscoder
 import dev.marzahn.gloriana.logic.connection.api.LocalNetworkAccess
+import dev.marzahn.gloriana.logic.contextlog.androidContextLogDatabase
 import dev.marzahn.gloriana.logic.debug.DebuggableBuild
 import dev.marzahn.gloriana.logic.di.logicModule
 import dev.marzahn.gloriana.logic.keys.DeviceKeyStore
@@ -25,6 +26,7 @@ import org.koin.dsl.module
 
 private val androidPlatformModule = module {
   single { androidGlorianaDatabase(androidContext()) }
+  single { androidContextLogDatabase(androidContext()) }
   single<LibraryDirectory> { LibraryDirectory { androidContext().filesDir.toPath() } }
   single<DebuggableBuild> {
     DebuggableBuild { androidContext().applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0 }

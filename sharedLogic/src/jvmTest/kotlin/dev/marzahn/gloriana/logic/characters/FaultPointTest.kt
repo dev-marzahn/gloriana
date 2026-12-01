@@ -12,12 +12,14 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.uuid.Uuid
 
+private val pointsBeforeCommit = CharacterWritePoint.entries - CharacterWritePoint.DeleteCommitted
+
 class FaultPointTest {
   @TempDir
   lateinit var directory: Path
 
   @TestFactory
-  fun aWriteThatFailsAtAnyFaultPointLeavesTheLibraryAsItWas() = CharacterWritePoint.entries.map { point ->
+  fun aWriteThatFailsAtAnyFaultPointBeforeItsCommitLeavesTheLibraryAsItWas() = pointsBeforeCommit.map { point ->
     DynamicTest.dynamicTest(point.name) {
       var armed = false
       val faults = Faults { reached -> if (armed && reached == point) throw FaultInjected(reached) }
@@ -39,7 +41,10 @@ class FaultPointTest {
               )
               CharacterSaveResult.Failed to library.saves.save(tamsin.id, loaded, edited)
             }
-            CharacterWritePoint.DeleteChildrenRemoved, CharacterWritePoint.DeleteRowRemoved ->
+            CharacterWritePoint.DeleteChildrenRemoved,
+            CharacterWritePoint.DeleteRowRemoved,
+            CharacterWritePoint.DeleteCommitted,
+            ->
               DeleteResult.Failed to library.deletes.delete(tamsin.id, ChatsOfDeletedCharacter.Keep)
           }
 

@@ -24,6 +24,8 @@ class ChatRepository internal constructor(
       .map { rows -> rows.map { it.toSummary() }.sortedByDescending { it.activeAt } }
       .distinctUntilChanged()
 
+  internal suspend fun ids(): Set<Uuid> = dao.ids().toSet()
+
   suspend fun textBefore(chatId: Uuid, position: Long): LatestText? =
     dao.textBefore(chatId, position)?.toLatestText()
 
