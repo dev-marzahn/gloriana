@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.text.AnnotatedString
 import dev.marzahn.gloriana.logic.files.PickedFile
@@ -32,7 +31,6 @@ import dev.marzahn.gloriana.ui.resources.field_post_history
 import dev.marzahn.gloriana.ui.resources.field_scenario
 import dev.marzahn.gloriana.ui.resources.ic_description
 import dev.marzahn.gloriana.ui.resources.ic_lock
-import dev.marzahn.gloriana.ui.resources.optional
 import dev.marzahn.gloriana.ui.resources.overrides_hint
 import dev.marzahn.gloriana.ui.resources.panel_model
 import dev.marzahn.gloriana.ui.resources.panel_private
@@ -44,8 +42,8 @@ private const val NAME_MACRO = "{{char}}"
 private const val ORIGINAL_MACRO = "{{original}}"
 
 class CharacterFieldEditing(
-  val nameFocus: FocusRequester,
-  val depthFocus: FocusRequester,
+  val name: FieldInView,
+  val depth: FieldInView,
   val onEdit: (CharacterEdit) -> Unit,
   val onAddGreeting: (GreetingList) -> Int?,
   val onAvatar: (PickedFile) -> Unit,
@@ -98,24 +96,26 @@ private fun overridesHint(): AnnotatedString = textWithCode(Res.string.overrides
 @Composable
 private fun NameRow(input: PanelInput) {
   val error = if (input.page.session.nameMissing) stringResource(Res.string.character_no_name) else null
-  LabelledField(
-    stringResource(Res.string.field_name),
-    hint = textWithCode(Res.string.character_name_hint, NAME_MACRO),
-    error = error,
-  ) {
-    GlorianaTextField(
-      input.copy.text(CharacterText.Name),
-      { input.edit(CharacterEdit.SetText(CharacterText.Name, it)) },
-      Modifier.fillMaxWidth().focusRequester(input.editing.nameFocus),
-      enabled = input.enabled,
+  KeptInViewWhileFocused(view = input.editing.name.view) {
+    LabelledField(
+      stringResource(Res.string.field_name),
+      hint = textWithCode(Res.string.character_name_hint, NAME_MACRO),
       error = error,
-    )
+    ) {
+      GlorianaTextField(
+        input.copy.text(CharacterText.Name),
+        { input.edit(CharacterEdit.SetText(CharacterText.Name, it)) },
+        Modifier.fillMaxWidth().focusRequester(input.editing.name.focus),
+        enabled = input.enabled,
+        error = error,
+      )
+    }
   }
 }
 
 @Composable
 internal fun OptionalField(label: String, hint: AnnotatedString? = null, field: @Composable () -> Unit) {
-  LabelledField(label, hint = hint, labelEnd = stringResource(Res.string.optional), field = field)
+  LabelledField(label, hint = hint, optional = true, field = field)
 }
 
 @Composable

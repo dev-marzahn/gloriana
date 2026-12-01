@@ -24,7 +24,6 @@ import dev.marzahn.gloriana.ui.resources.field_description
 import dev.marzahn.gloriana.ui.resources.field_name
 import dev.marzahn.gloriana.ui.resources.ic_description
 import dev.marzahn.gloriana.ui.resources.ic_lock
-import dev.marzahn.gloriana.ui.resources.optional
 import dev.marzahn.gloriana.ui.resources.persona_description_hint
 import dev.marzahn.gloriana.ui.resources.persona_field_label
 import dev.marzahn.gloriana.ui.resources.persona_field_note
@@ -173,7 +172,7 @@ private fun OptionalField(label: StringResource, hint: StringResource, field: @C
   LabelledField(
     stringResource(label),
     hint = AnnotatedString(stringResource(hint)),
-    labelEnd = stringResource(Res.string.optional),
+    optional = true,
     field = field,
   )
 }

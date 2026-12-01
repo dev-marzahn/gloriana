@@ -92,7 +92,7 @@ import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
 import kotlin.uuid.Uuid
 
-private val PresetFiles = FileChoice(listOf("json"), several = false)
+private val PresetFiles = FileChoice.byExtension(listOf("json"), several = false)
 
 class PresetsActions(
   val onCreate: () -> Unit = {},

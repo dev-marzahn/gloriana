@@ -10,6 +10,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import dev.marzahn.gloriana.logic.characters.NoteRole
 import dev.marzahn.gloriana.ui.characters.fields.LongTextField
@@ -30,7 +31,7 @@ import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import org.jetbrains.compose.resources.stringResource
 
 private val DepthWidth = 96.dp
-private val LeastTextWidth = 140.dp
+private val DepthHintReadableWidth = 128.dp
 
 @Composable
 internal fun NoteRow(input: PanelInput) {
@@ -41,6 +42,7 @@ internal fun NoteRow(input: PanelInput) {
       LongTextField(label, note.text, { input.edit(CharacterEdit.SetNoteText(it)) }, enabled = input.enabled)
     }
     SideBySideWhereBothFit(
+      firstReadableWidth = DepthHintReadableWidth,
       first = { DepthField(input) },
       second = {
         LabelledField(stringResource(Res.string.field_role)) {
@@ -57,12 +59,18 @@ internal fun NoteRow(input: PanelInput) {
 }
 
 @Composable
-private fun SideBySideWhereBothFit(first: @Composable () -> Unit, second: @Composable () -> Unit) {
+private fun SideBySideWhereBothFit(
+  firstReadableWidth: Dp,
+  first: @Composable () -> Unit,
+  second: @Composable () -> Unit,
+) {
   val gap = GlorianaTheme.spacing.s12
   Layout(listOf(first, second)) { (firsts, seconds), constraints ->
     val gapPx = gap.roundToPx()
+    val firstLeast = firsts.maxOf { it.minIntrinsicWidth(constraints.maxHeight) }
+    val firstWidth = maxOf(firstLeast, firstReadableWidth.roundToPx())
     val secondWidth = seconds.maxOf { it.maxIntrinsicWidth(constraints.maxHeight) }
-    val sideBySide = constraints.maxWidth >= LeastTextWidth.roundToPx() + gapPx + secondWidth
+    val sideBySide = constraints.maxWidth >= firstWidth + gapPx + secondWidth
     val free = constraints.copy(minWidth = 0, minHeight = 0)
     if (sideBySide) {
       val left = firsts.map { it.measure(free.copy(maxWidth = constraints.maxWidth - gapPx - secondWidth)) }
@@ -87,19 +95,21 @@ private fun SideBySideWhereBothFit(first: @Composable () -> Unit, second: @Compo
 @Composable
 private fun DepthField(input: PanelInput) {
   val error = if (input.page.session.depthInvalid) stringResource(Res.string.depth_invalid) else null
-  LabelledField(
-    stringResource(Res.string.field_depth),
-    hint = AnnotatedString(stringResource(Res.string.character_depth_hint)),
-    error = error,
-  ) {
-    GlorianaTextField(
-      input.copy.note.depthText,
-      { input.edit(CharacterEdit.SetDepth(it)) },
-      Modifier.width(DepthWidth).focusRequester(input.editing.depthFocus),
-      enabled = input.enabled,
+  KeptInViewWhileFocused(view = input.editing.depth.view) {
+    LabelledField(
+      stringResource(Res.string.field_depth),
+      hint = AnnotatedString(stringResource(Res.string.character_depth_hint)),
       error = error,
-      keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-    )
+    ) {
+      GlorianaTextField(
+        input.copy.note.depthText,
+        { input.edit(CharacterEdit.SetDepth(it)) },
+        Modifier.width(DepthWidth).focusRequester(input.editing.depth.focus),
+        enabled = input.enabled,
+        error = error,
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+      )
+    }
   }
 }
 

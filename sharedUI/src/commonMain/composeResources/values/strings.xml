@@ -108,6 +108,7 @@
     <string name="field_group_greeting">Group greeting %1$d</string>
     <string name="field_alternate_greetings">Alternate greetings</string>
     <string name="field_group_greetings">Group greetings · only in group chats</string>
+    <string name="field_optional">%1$s · optional</string>
     <string name="add_alternate_greeting">Add an alternate greeting</string>
     <string name="add_group_greeting">Add a group greeting</string>
     <string name="remove_alternate_greeting">Remove alternate greeting %1$d</string>

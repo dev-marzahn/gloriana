@@ -93,6 +93,28 @@ class CharacterCopyTest {
   }
 
   @Test
+  fun greetingsAddedOrEmptiedAndLeftEmptyAreDroppedOnSave() {
+    val added = copy.newGreetingKey
+    val edited = copy.after(
+      CharacterEdit.AddGreeting(GreetingList.Alternate, added),
+      CharacterEdit.SetGreeting(GreetingList.Alternate, copy.greetings(GreetingList.Alternate).first().key, " "),
+      CharacterEdit.AddGreeting(GreetingList.Group, added - 1),
+    )
+
+    val saved = checkNotNull(edited.toSaved())
+    assertEquals(listOf("Hello"), saved.fields.alternateGreetings)
+    assertEquals(listOf("Hello, all"), saved.fields.groupOnlyGreetings)
+  }
+
+  @Test
+  fun aGreetingTheCardAlreadyHadEmptyStaysWhereItIs() {
+    val withEmpty = draft.copy(fields = draft.fields.copy(alternateGreetings = listOf("Hi", "", "Hello")))
+    val moved = CharacterCopy.of(withEmpty).after(CharacterEdit.MoveGreeting(GreetingList.Alternate, 0, 2))
+
+    assertEquals(listOf("", "Hello", "Hi"), moved.toSaved()?.fields?.alternateGreetings)
+  }
+
+  @Test
   fun aNewGreetingKeyIsNeverOneAlreadyInUse() {
     val first = copy.newGreetingKey
     val withFirst = copy.after(CharacterEdit.AddGreeting(GreetingList.Group, first))

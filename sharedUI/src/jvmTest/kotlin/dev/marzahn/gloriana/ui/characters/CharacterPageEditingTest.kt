@@ -118,6 +118,23 @@ class CharacterPageEditingTest {
   }
 
   @Test
+  fun saveDropsGreetingsLeftEmptyAndRenumbersTheRest() = runComposeUiTest {
+    LiveLibrary.use { library ->
+      val ada = library.importedCharacter("Ada", alternateGreetings = listOf("Ahoy", "Hello"))
+      openCharacter(library, "Ada")
+      tapOnPage(hasText("Ahoy") and hasSetTextAction())
+      type(isFocused() and hasSetTextAction(), "")
+      tapOnPage(hasText(getString(Res.string.add_alternate_greeting)) and hasClickAction())
+      tapOnPage(saveButton() and isEnabled())
+
+      waitFor(saveButton() and isNotEnabled())
+      assertEquals(listOf("Hello"), library.stored(ada).fields.alternateGreetings)
+      waitForNo(hasContentDescription(getString(Res.string.field_alternate_greeting, 2)))
+      waitFor(hasContentDescription(getString(Res.string.field_alternate_greeting, 1)) and hasText("Hello"))
+    }
+  }
+
+  @Test
   fun aFailedSaveKeepsWhatWasTypedAndSaysSo() = runComposeUiTest {
     LiveLibrary.use { library ->
       library.importedCharacter("Ada")

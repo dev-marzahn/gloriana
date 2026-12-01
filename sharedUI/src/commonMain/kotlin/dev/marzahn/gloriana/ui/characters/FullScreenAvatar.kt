@@ -55,7 +55,7 @@ private val CloseSize = 48.dp
 @Composable
 fun FullScreenAvatar(name: String, avatarPath: String, onClose: () -> Unit) {
   Dialog(onClose, DialogProperties(usePlatformDefaultWidth = false)) {
-    HideSystemBars()
+    ImmersiveDialogWindow()
     val shown = remember { MutableTransitionState(false).apply { targetState = true } }
     val motion = GlorianaTheme.motion
     AnimatedVisibility(shown, enter = fadeIn(motion.standard.tween()), exit = fadeOut(motion.standard.tween())) {
@@ -136,4 +136,4 @@ private fun TopBar(name: String, onClose: () -> Unit, modifier: Modifier = Modif
 }
 
 @Composable
-internal expect fun HideSystemBars()
+internal expect fun ImmersiveDialogWindow()

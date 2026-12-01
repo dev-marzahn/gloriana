@@ -7,6 +7,7 @@ import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isEnabled
+import androidx.compose.ui.test.isDisplayed
 import androidx.compose.ui.test.isFocused
 import androidx.compose.ui.test.isNotEnabled
 import androidx.compose.ui.test.performKeyInput
@@ -81,6 +82,7 @@ class CharacterPageRefusalsTest {
       val noName = hasText(getString(Res.string.character_no_name))
       waitFor(noName)
       waitFor(isFocused() and nameField(" "))
+      waitUntil { onNode(noName).isDisplayed() && onNode(nameField(" ")).isDisplayed() }
       assertEquals("Ada", library.stored(ada).fields.name)
 
       type(nameField(" "), "Ada")
@@ -100,6 +102,7 @@ class CharacterPageRefusalsTest {
       val badDepth = hasText(getString(Res.string.depth_invalid))
       waitFor(badDepth)
       waitFor(isFocused() and nameField("-1"))
+      waitUntil { onNode(badDepth).isDisplayed() && onNode(nameField("-1")).isDisplayed() }
       assertEquals(note, library.stored(ada).fields.characterNote)
 
       type(nameField("-1"), "2")

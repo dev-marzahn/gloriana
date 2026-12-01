@@ -30,7 +30,6 @@ import dev.marzahn.gloriana.logic.characters.Pronouns
 import dev.marzahn.gloriana.logic.prompt.macros.PronounOwner
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.field_pronouns
-import dev.marzahn.gloriana.ui.resources.optional
 import dev.marzahn.gloriana.ui.resources.pronoun_empty
 import dev.marzahn.gloriana.ui.resources.pronoun_objective
 import dev.marzahn.gloriana.ui.resources.pronoun_objective_example
@@ -96,7 +95,7 @@ fun PronounFields(
   enabled: Boolean = true,
 ) {
   val spacing = GlorianaTheme.spacing
-  LabelledField(stringResource(Res.string.field_pronouns), modifier, labelEnd = stringResource(Res.string.optional)) {
+  LabelledField(stringResource(Res.string.field_pronouns), modifier, optional = true) {
     BoxWithConstraints {
       val layout = layoutFor(owner, maxWidth)
       Column(verticalArrangement = Arrangement.spacedBy(spacing.s16)) {

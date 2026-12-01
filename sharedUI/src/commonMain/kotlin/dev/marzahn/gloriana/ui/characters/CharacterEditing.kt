@@ -69,7 +69,7 @@ class CharacterEditing(
     return when {
       copy.nameMissing -> SaveStart.Refused(CharacterSaveRefusal.NoName)
       saved == null -> SaveStart.Refused(CharacterSaveRefusal.BadDepth)
-      else -> SaveStart.Started(Ready(saved, unsaved.baseline.basis, copy.writtenAs(saved)))
+      else -> SaveStart.Started(Ready(saved, unsaved.baseline.basis, CharacterCopy.of(saved)))
     }
   }
 

@@ -1,13 +1,21 @@
 package dev.marzahn.gloriana.ui.characters
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
@@ -64,6 +72,7 @@ import dev.marzahn.gloriana.ui.resources.field_assets
 import dev.marzahn.gloriana.ui.resources.field_description
 import dev.marzahn.gloriana.ui.resources.field_greeting
 import dev.marzahn.gloriana.ui.resources.field_nickname
+import dev.marzahn.gloriana.ui.resources.field_optional
 import dev.marzahn.gloriana.ui.resources.field_pronouns
 import dev.marzahn.gloriana.ui.resources.field_tags
 import dev.marzahn.gloriana.ui.resources.import_failed_some
@@ -90,13 +99,20 @@ import dev.marzahn.gloriana.ui.setup.SetupFrameActions
 import dev.marzahn.gloriana.ui.setup.SetupLibrary
 import dev.marzahn.gloriana.ui.setup.SetupState
 import dev.marzahn.gloriana.ui.setup.SetupStep
+import dev.marzahn.gloriana.ui.chats.StartChatButton
+import dev.marzahn.gloriana.ui.theme.DarkLookColors
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
+import dev.marzahn.gloriana.ui.theme.LightLookColors
 import dev.marzahn.gloriana.ui.theme.WidthClass
+import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.getPluralString
 import org.jetbrains.compose.resources.getString
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
+
+private const val PRIMARY_START = "primary start"
 
 @OptIn(ExperimentalTestApi::class)
 class CharacterScreensTest {
@@ -228,17 +244,26 @@ class CharacterScreensTest {
   private fun ComposeUiTest.top(text: String): Float =
     onAllNodesWithText(text).onFirst().fetchSemanticsNode().positionInRoot.y
 
+  private fun SemanticsNodeInteraction.drawsAccent(): Boolean {
+    val accents = setOf(LightLookColors.accent, DarkLookColors.accent)
+    val pixels = captureToImage().toPixelMap()
+    return (0 until pixels.width).any { x -> (0 until pixels.height).any { y -> pixels[x, y] in accents } }
+  }
+
+  private suspend fun optional(label: StringResource): String =
+    getString(Res.string.field_optional, getString(label))
+
   @Test
   fun `the page shows every field in order, empty ones too, ready to edit`() = runComposeUiTest {
     show(phone) { CharacterContent(shown(fullCharacter), PageActions()) }
     onNodeWithText("by Wren · version 2").assertIsDisplayed()
     val order = listOf(
-      top(getString(Res.string.field_nickname)),
-      top(getString(Res.string.field_pronouns)),
-      top(getString(Res.string.field_description)),
-      top(getString(Res.string.field_greeting)),
+      top(optional(Res.string.field_nickname)),
+      top(optional(Res.string.field_pronouns)),
+      top(optional(Res.string.field_description)),
+      top(optional(Res.string.field_greeting)),
       top(getString(Res.string.field_alternate_greeting, 1)),
-      top(getString(Res.string.field_tags)),
+      top(optional(Res.string.field_tags)),
     )
     assertEquals(order.sorted(), order)
     onNode(hasText("Ahoy!")).assertExists()
@@ -293,6 +318,20 @@ class CharacterScreensTest {
     onNodeWithText(getString(Res.string.start_chat)).assertIsEnabled()
     onNodeWithContentDescription(getString(Res.string.more)).performClick()
     onNodeWithText(getString(Res.string.export)).assertIsDisplayed()
+  }
+
+  @Test
+  fun `Start a chat is secondary on the page and primary elsewhere`() = runComposeUiTest {
+    show(phone) {
+      Column {
+        Box(Modifier.testTag(PRIMARY_START)) { StartChatButton(fullCharacter.id) }
+        CharacterContent(shown(fullCharacter), PageActions())
+      }
+    }
+    val startChat = hasText(getString(Res.string.start_chat)) and hasClickAction()
+
+    assertTrue(onNode(startChat and hasAnyAncestor(hasTestTag(PRIMARY_START))).drawsAccent())
+    assertFalse(onNode(startChat and !hasAnyAncestor(hasTestTag(PRIMARY_START))).drawsAccent())
   }
 
   @Test

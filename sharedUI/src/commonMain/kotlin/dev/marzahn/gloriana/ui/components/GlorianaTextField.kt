@@ -43,12 +43,14 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import dev.marzahn.gloriana.ui.resources.Res
+import dev.marzahn.gloriana.ui.resources.field_optional
 import dev.marzahn.gloriana.ui.resources.ic_error_20
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import dev.marzahn.gloriana.ui.theme.WidthClass
 import dev.marzahn.gloriana.ui.theme.disabled
 import dev.marzahn.gloriana.ui.theme.disabledUnless
 import org.jetbrains.compose.resources.painterResource
+import org.jetbrains.compose.resources.stringResource
 
 private val ErrorOutline = 2.dp
 private val RestOutline = 1.dp
@@ -255,17 +257,15 @@ fun LabelledField(
   modifier: Modifier = Modifier,
   hint: AnnotatedString? = null,
   error: String? = null,
-  labelEnd: String? = null,
+  optional: Boolean = false,
   field: @Composable () -> Unit,
 ) {
   val colors = GlorianaTheme.colors
   val type = GlorianaTheme.type.material
   val spacing = GlorianaTheme.spacing
   Column(modifier, verticalArrangement = Arrangement.spacedBy(spacing.s6)) {
-    Row(horizontalArrangement = Arrangement.spacedBy(spacing.s6)) {
-      Text(label, style = type.labelMedium, color = colors.textSubtle)
-      if (labelEnd != null) Text(labelEnd, style = type.labelMedium, color = colors.textSubtle)
-    }
+    val shownLabel = if (optional) stringResource(Res.string.field_optional, label) else label
+    Text(shownLabel, style = type.labelMedium, color = colors.textSubtle)
     field()
     FieldNote(hint, error)
   }

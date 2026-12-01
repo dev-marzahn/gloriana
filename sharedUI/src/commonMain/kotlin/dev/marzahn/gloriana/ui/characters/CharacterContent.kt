@@ -17,12 +17,12 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import dev.marzahn.gloriana.logic.files.PickedFile
 import dev.marzahn.gloriana.ui.chats.StartChatButton
 import dev.marzahn.gloriana.ui.components.BackButton
+import dev.marzahn.gloriana.ui.components.ButtonKind
 import dev.marzahn.gloriana.ui.components.DetailHeader
 import dev.marzahn.gloriana.ui.components.GlorianaButton
 import dev.marzahn.gloriana.ui.components.GlorianaMoreMenu
@@ -95,8 +95,8 @@ class PageActions(
   val onPickAvatar: (PickedFile) -> Unit = {},
 )
 
-class PageFocus(val name: FocusRequester = FocusRequester(), val depth: FocusRequester = FocusRequester()) {
-  fun of(target: FocusTarget): FocusRequester = when (target) {
+class PageFocus(val name: FieldInView = FieldInView(), val depth: FieldInView = FieldInView()) {
+  fun of(target: FocusTarget): FieldInView = when (target) {
     FocusTarget.Name -> name
     FocusTarget.Depth -> depth
   }
@@ -153,14 +153,14 @@ private fun ShownPage(
 ) {
   val spacing = GlorianaTheme.spacing
   val stored = page.stored
-  if (stored == null) LaunchedEffect(focus) { focus.name.requestFocus() }
+  if (stored == null) LaunchedEffect(focus) { focus.name.focus.requestFocus() }
   Column(verticalArrangement = Arrangement.spacedBy(spacing.s16)) {
     Header(page, actions)
     stored?.let { StoredNotes(it, page.copy.name, actions) }
     ActionsRow(page, actions)
     val editing = CharacterFieldEditing(
-      nameFocus = focus.name,
-      depthFocus = focus.depth,
+      name = focus.name,
+      depth = focus.depth,
       onEdit = actions.onEdit,
       onAddGreeting = actions.onAddGreeting,
       onAvatar = actions.onPickAvatar,
@@ -241,7 +241,7 @@ private fun ActionsRow(page: CharacterPageState.Shown, actions: PageActions) {
   Column(verticalArrangement = Arrangement.spacedBy(spacing.s8)) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(spacing.s8)) {
       SaveButton(page.session.isSaving, page.canSave, actions.onSave)
-      stored?.let { StartChatButton(it.character.id) }
+      stored?.let { StartChatButton(it.character.id, kind = ButtonKind.Secondary) }
     }
     running?.let { RunningLine(stringResource(Res.string.exporting, it.fileName)) }
     page.session.notSaved?.let { failure ->

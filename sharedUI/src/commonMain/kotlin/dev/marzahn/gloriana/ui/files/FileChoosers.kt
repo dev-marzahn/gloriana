@@ -4,7 +4,28 @@ import androidx.compose.runtime.Composable
 import dev.marzahn.gloriana.logic.files.ExportDestination
 import dev.marzahn.gloriana.logic.files.PickedFile
 
-class FileChoice(val extensions: List<String>, val several: Boolean)
+private val AnyMimeType = listOf("*/*")
+
+enum class ImageFileType(val extensions: List<String>, val mimeType: String) {
+  Png(listOf("png"), "image/png"),
+  Jpeg(listOf("jpg", "jpeg"), "image/jpeg"),
+  Webp(listOf("webp"), "image/webp"),
+  Gif(listOf("gif"), "image/gif"),
+}
+
+class FileChoice private constructor(
+  val extensions: List<String>,
+  val several: Boolean,
+  val mimeTypes: List<String>,
+) {
+  companion object {
+    fun byExtension(extensions: List<String>, several: Boolean) = FileChoice(extensions, several, AnyMimeType)
+
+    fun images(several: Boolean) = ImageFileType.entries.let { types ->
+      FileChoice(types.flatMap(ImageFileType::extensions), several, types.map(ImageFileType::mimeType))
+    }
+  }
+}
 
 fun interface FilePicker {
   fun pick()

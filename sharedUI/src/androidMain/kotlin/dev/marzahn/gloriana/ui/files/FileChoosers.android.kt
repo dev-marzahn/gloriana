@@ -17,8 +17,6 @@ import dev.marzahn.gloriana.logic.characters.AndroidExportDestination
 import dev.marzahn.gloriana.logic.characters.AndroidPickedFile
 import dev.marzahn.gloriana.logic.files.PickedFile
 
-private const val ANY_FILE = "*/*"
-
 @Composable
 actual fun rememberFilePicker(choice: FileChoice, onPick: (List<PickedFile>) -> Unit): FilePicker {
   val resolver = LocalContext.current.contentResolver
@@ -30,7 +28,10 @@ actual fun rememberFilePicker(choice: FileChoice, onPick: (List<PickedFile>) -> 
     uri?.let { latest(listOf(AndroidPickedFile(resolver, it))) }
   }
   return remember(choice, several, one) {
-    FilePicker { if (choice.several) several.launch(arrayOf(ANY_FILE)) else one.launch(arrayOf(ANY_FILE)) }
+    FilePicker {
+      val types = choice.mimeTypes.toTypedArray()
+      if (choice.several) several.launch(types) else one.launch(types)
+    }
   }
 }
 

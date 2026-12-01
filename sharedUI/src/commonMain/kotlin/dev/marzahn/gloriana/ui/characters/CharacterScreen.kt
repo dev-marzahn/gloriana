@@ -103,7 +103,7 @@ private fun PageEffects(
       if (!navigator.showsAnywhere { it is CharacterPageRoute && it.edited == edited }) close(edited)
     }
   }
-  LaunchedEffect(focusRequests) { focusRequests.collect { focus.of(it).requestFocus() } }
+  LaunchedEffect(focusRequests) { focusRequests.collect { focus.of(it).show() } }
   LaunchedEffect(closeRequests) {
     closeRequests.collect { navigator.closeWithoutAsking(route.from.destination, route) }
   }

@@ -83,14 +83,12 @@ data class CharacterCopy private constructor(
     val basisNote = basis.fields.characterNote
     val savedNote = if (note == NoteForm.of(basisNote)) basisNote else note.toNote() ?: return null
     val fields = plain.copy(
-      alternateGreetings = alternate.map(Greeting::text),
-      groupOnlyGreetings = group.map(Greeting::text),
+      alternateGreetings = alternate.kept(basis.fields.alternateGreetings),
+      groupOnlyGreetings = group.kept(basis.fields.groupOnlyGreetings),
       characterNote = savedNote,
     )
     return CharacterDraft(fields, pronouns, tagsText, avatar)
   }
-
-  internal fun writtenAs(saved: CharacterDraft) = copy(basis = saved)
 
   internal fun withText(field: CharacterText, text: String) = copy(plain = field.setIn(plain, text))
 
@@ -138,5 +136,8 @@ data class CharacterCopy private constructor(
     }
 
     private fun List<String>.keyed(): List<Greeting> = mapIndexed(::Greeting)
+
+    private fun List<Greeting>.kept(basisTexts: List<String>): List<String> =
+      filter { it.text.isNotBlank() || basisTexts.getOrNull(it.key)?.isBlank() == true }.map(Greeting::text)
   }
 }

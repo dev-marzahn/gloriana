@@ -52,7 +52,7 @@ import dev.marzahn.gloriana.ui.resources.field_group_greeting
 import dev.marzahn.gloriana.ui.resources.field_group_greetings
 import dev.marzahn.gloriana.ui.resources.greeting_removed
 import dev.marzahn.gloriana.ui.resources.ic_close
-import dev.marzahn.gloriana.ui.resources.optional
+import dev.marzahn.gloriana.ui.resources.field_optional
 import dev.marzahn.gloriana.ui.resources.remove_alternate_greeting
 import dev.marzahn.gloriana.ui.resources.remove_group_greeting
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
@@ -191,12 +191,11 @@ internal fun GreetingsField(
 
 @Composable
 private fun ListTitle(list: GreetingList) {
-  val type = GlorianaTheme.type.material
-  val subtle = GlorianaTheme.colors.textSubtle
-  Row(horizontalArrangement = Arrangement.spacedBy(GlorianaTheme.spacing.s6)) {
-    Text(stringResource(listTitle(list)), style = type.labelMedium, color = subtle)
-    Text(stringResource(Res.string.optional), style = type.labelMedium, color = subtle)
-  }
+  Text(
+    stringResource(Res.string.field_optional, stringResource(listTitle(list))),
+    style = GlorianaTheme.type.material.labelMedium,
+    color = GlorianaTheme.colors.textSubtle,
+  )
 }
 
 private class GreetingAt(val key: Int, val index: Int, val text: String)

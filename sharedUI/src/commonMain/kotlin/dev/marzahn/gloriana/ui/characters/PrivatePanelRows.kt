@@ -52,7 +52,7 @@ import org.jetbrains.compose.resources.stringResource
 private val AssetTileSize = 40.dp
 private val AvatarPreview = 56.dp
 private val ImageKinds = setOf("icon", "background", "emotion", "user_icon", "image")
-private val AvatarFiles = FileChoice(listOf("png", "jpg", "jpeg", "webp", "gif"), several = false)
+private val AvatarFiles = FileChoice.images(several = false)
 
 internal fun privateRows(input: PanelInput): List<PanelRow> = listOfNotNull(
   { AvatarRow(input) },
@@ -120,14 +120,16 @@ private fun TagsRow(input: PanelInput) {
     }
     return
   }
-  OptionalField(label, AnnotatedString(stringResource(Res.string.tags_hint))) {
-    GlorianaTextField(
-      input.copy.tagsText,
-      { input.edit(CharacterEdit.SetTags(it)) },
-      Modifier.fillMaxWidth(),
-      enabled = input.enabled,
-      placeholder = stringResource(Res.string.tags_placeholder),
-    )
+  KeptInViewWhileFocused {
+    OptionalField(label, AnnotatedString(stringResource(Res.string.tags_hint))) {
+      GlorianaTextField(
+        input.copy.tagsText,
+        { input.edit(CharacterEdit.SetTags(it)) },
+        Modifier.fillMaxWidth(),
+        enabled = input.enabled,
+        placeholder = stringResource(Res.string.tags_placeholder),
+      )
+    }
   }
 }
 

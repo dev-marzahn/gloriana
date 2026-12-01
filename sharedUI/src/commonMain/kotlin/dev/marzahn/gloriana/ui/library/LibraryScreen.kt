@@ -69,7 +69,7 @@ import kotlin.uuid.Uuid
 
 private const val COLUMNS = 3
 private const val SKELETON_TILES = 6
-internal val CardFiles = FileChoice(listOf("png", "json", "charx"), several = true)
+internal val CardFiles = FileChoice.byExtension(listOf("png", "json", "charx"), several = true)
 
 class LibraryActions(
   val onCreate: () -> Unit = {},

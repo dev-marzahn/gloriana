@@ -15,13 +15,18 @@ import org.jetbrains.compose.resources.stringResource
 import kotlin.uuid.Uuid
 
 @Composable
-fun StartChatButton(characterId: Uuid, modifier: Modifier = Modifier, onChatOpen: () -> Unit = {}) {
+fun StartChatButton(
+  characterId: Uuid,
+  modifier: Modifier = Modifier,
+  onChatOpen: () -> Unit = {},
+  kind: ButtonKind = ButtonKind.Primary,
+) {
   var starting by rememberSaveable { mutableStateOf(false) }
   GlorianaButton(
     stringResource(Res.string.start_chat),
     { starting = true },
     modifier,
-    kind = ButtonKind.Primary,
+    kind = kind,
     icon = Res.drawable.ic_add_comment_20,
   )
   if (starting) {
