@@ -4,6 +4,9 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 
+private const val REPLIES = 100
+private const val UNSCALED_PROMPT_TOKENS = 100
+
 internal fun estimate(tokens: Int) = TokenCount(tokens, CountKind.Estimate)
 
 class TokenFactorTest {
@@ -43,11 +46,33 @@ class TokenFactorTest {
     assertEquals(factor, factor.calibrated(reported = -5, sent = estimate(100)))
   }
 
-  @Test
-  fun aFactorThatWouldOverflowStaysWhereItWas() {
-    val huge = TokenFactor.of(Double.MAX_VALUE / 2)
+  private fun afterRepliesFromAHostReportingAlways(reported: Long): TokenFactor {
+    var factor = TokenFactor.Neutral
+    repeat(REPLIES) {
+      val sent = estimate((factor.value * UNSCALED_PROMPT_TOKENS).toInt())
+      factor = factor.calibrated(reported = reported, sent = sent)
+    }
+    return factor
+  }
 
-    assertEquals(huge, huge.calibrated(reported = Long.MAX_VALUE, sent = estimate(1)))
+  @Test
+  fun aHostReportingTooFewTokensCannotPushTheFactorBelowItsBound() {
+    assertEquals(TokenFactor.Bounds.start, afterRepliesFromAHostReportingAlways(reported = 10).value)
+  }
+
+  @Test
+  fun aHostReportingTooManyTokensCannotPushTheFactorAboveItsBound() {
+    assertEquals(TokenFactor.Bounds.endInclusive, afterRepliesFromAHostReportingAlways(reported = 100_000).value)
+  }
+
+  @Test
+  fun aHugeReportClampsTheFactorToItsUpperBound() {
+    val factor = TokenFactor.of(1.3)
+
+    assertEquals(
+      TokenFactor.Bounds.endInclusive,
+      factor.calibrated(reported = Long.MAX_VALUE, sent = estimate(1)).value,
+    )
   }
 
   @Test
@@ -58,8 +83,14 @@ class TokenFactorTest {
   }
 
   @Test
-  fun aFactorIsNeverMadeFromAValueThatIsNoFactor() {
-    for (unusable in listOf(0.0, -1.0, Double.NaN, Double.POSITIVE_INFINITY)) {
+  fun aStoredFactorOutsideTheBoundsReadsAsTheNearestBound() {
+    assertEquals(TokenFactor.Bounds.start, TokenFactor.stored(0.04).value)
+    assertEquals(TokenFactor.Bounds.endInclusive, TokenFactor.stored(25.0).value)
+  }
+
+  @Test
+  fun aFactorIsNeverMadeFromAValueOutsideTheBounds() {
+    for (unusable in listOf(0.0, -1.0, 0.49, 4.01, Double.NaN, Double.POSITIVE_INFINITY)) {
       assertFailsWith<IllegalArgumentException>(unusable.toString()) { TokenFactor.of(unusable) }
     }
   }

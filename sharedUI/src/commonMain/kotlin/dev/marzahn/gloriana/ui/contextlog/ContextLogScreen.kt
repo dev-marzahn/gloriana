@@ -9,6 +9,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.marzahn.gloriana.logic.contextlog.ContextLog
 import dev.marzahn.gloriana.ui.chats.ChatTimes
@@ -39,8 +40,8 @@ import dev.marzahn.gloriana.ui.resources.ic_history
 import dev.marzahn.gloriana.ui.resources.ic_layers
 import dev.marzahn.gloriana.ui.resources.ic_receipt_long
 import dev.marzahn.gloriana.ui.resources.log_estimate_line
-import dev.marzahn.gloriana.ui.resources.log_failed_mark
-import dev.marzahn.gloriana.ui.resources.log_meta_next
+import dev.marzahn.gloriana.ui.resources.log_failed
+import dev.marzahn.gloriana.ui.resources.log_meta_item
 import dev.marzahn.gloriana.ui.resources.log_sent_on
 import dev.marzahn.gloriana.ui.resources.log_this_request
 import dev.marzahn.gloriana.ui.resources.log_used
@@ -123,13 +124,21 @@ private fun Header(log: ContextLog, times: ChatTimes) {
     name = PageName.Named(kindName(summary.kind)),
     meta = {
       val colors = GlorianaTheme.colors
-      val style = GlorianaTheme.type.material.bodyMedium
-      Text(sent, style = style, color = colors.textMuted)
-      Text(stringResource(Res.string.log_meta_next, log.host), style = style, color = colors.textMuted)
-      Text(stringResource(Res.string.log_meta_next, summary.model), style = style, color = colors.textMuted)
-      if (summary.failure != null) {
-        Text(stringResource(Res.string.log_failed_mark), style = style, color = colors.dangerText)
+      val items = listOfNotNull(
+        MetaItem(sent, colors.textMuted),
+        MetaItem(log.host, colors.textMuted),
+        MetaItem(summary.model, colors.textMuted),
+        summary.failure?.let { MetaItem(stringResource(Res.string.log_failed), colors.dangerText) },
+      )
+      separated(items.map { it.text }).zip(items) { text, item ->
+        Text(text, style = GlorianaTheme.type.material.bodyMedium, color = item.color)
       }
     },
   )
 }
+
+private class MetaItem(val text: String, val color: Color)
+
+@Composable
+private fun separated(items: List<String>): List<String> =
+  items.dropLast(1).map { stringResource(Res.string.log_meta_item, it) } + items.takeLast(1)

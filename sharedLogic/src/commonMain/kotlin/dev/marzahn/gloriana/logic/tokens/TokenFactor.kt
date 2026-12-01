@@ -12,19 +12,20 @@ value class TokenFactor private constructor(val value: Double) {
   private fun calibrated(reported: Long, estimated: Int): TokenFactor {
     if (reported <= 0 || estimated <= 0) return this
     val next = value * (1 + CALIBRATION_STEP * (reported.toDouble() / estimated - 1))
-    return if (next.isUsableFactor()) TokenFactor(next) else this
+    return TokenFactor(next.coerceIn(Bounds))
   }
 
   companion object {
+    val Bounds: ClosedFloatingPointRange<Double> = 0.5..4.0
+
     val Neutral = TokenFactor(1.0)
 
     fun of(value: Double): TokenFactor {
-      require(value.isUsableFactor()) { "A token factor is finite and above 0, not $value" }
+      require(value in Bounds) { "A token factor is within $Bounds, not $value" }
       return TokenFactor(value)
     }
 
-    internal fun stored(value: Double): TokenFactor = if (value.isUsableFactor()) TokenFactor(value) else Neutral
+    internal fun stored(value: Double): TokenFactor =
+      if (value.isFinite() && value > 0) TokenFactor(value.coerceIn(Bounds)) else Neutral
   }
 }
-
-private fun Double.isUsableFactor(): Boolean = isFinite() && this > 0

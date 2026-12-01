@@ -40,6 +40,8 @@ import dev.marzahn.gloriana.ui.resources.log_lorebook_entries
 import dev.marzahn.gloriana.ui.resources.log_speaker_greeting
 import dev.marzahn.gloriana.ui.resources.log_unfold_all
 import dev.marzahn.gloriana.ui.resources.retry
+import dev.marzahn.gloriana.ui.resources.show_all
+import dev.marzahn.gloriana.ui.resources.show_less
 import dev.marzahn.gloriana.ui.state.StoredValue
 import androidx.compose.ui.unit.dp
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
@@ -202,8 +204,40 @@ class ContextLogScreensTest {
   @Test
   fun `an estimated total is marked and explained`() = runComposeUiTest {
     showPage(shown(contextLog(summary(total = estimated(1_240)))))
-    onNodeWithText("≈ 1,240 tokens of the 8,000 its budget allows").assertExists()
+    onNodeWithText("≈ 1,240 of 8,000 tokens").assertExists()
     onNodeWithText(text(Res.string.log_estimate_line)).assertExists()
+  }
+
+  @Test
+  fun `an exact total names its tokens once`() = runComposeUiTest {
+    showPage(shown(contextLog(summary(total = exact(1_240)))))
+    onNodeWithText("1,240 of 8,000 tokens").assertExists()
+  }
+
+  @Test
+  fun `every header item but the last ends in its separator so no line starts with one`() = runComposeUiTest {
+    showPage(shown())
+    onNodeWithText("Stub host ·").assertExists()
+    onNodeWithText("stub-model").assertExists()
+    onNodeWithText("· Stub host").assertDoesNotExist()
+  }
+
+  @Test
+  fun `a failed request's header ends in Failed after the model's separator`() = runComposeUiTest {
+    showPage(shown(contextLog(summary(failure = RequestFailure.Timeout))))
+    onNodeWithText("stub-model ·").assertExists()
+    onNodeWithText("Failed").assertExists()
+    onNodeWithText("· Failed").assertDoesNotExist()
+  }
+
+  @Test
+  fun `a dropped message reads in full and a long one folds with Show all`() = runComposeUiTest {
+    val long = (1..30).joinToString("\n") { "Line $it of the long goodbye." }
+    showPage(shown(contextLog(dropped = listOf(greeting("The lamp is lit and the tide is high."), fromAda(long)))))
+    onNodeWithText("The lamp is lit and the tide is high.").performScrollTo().assertIsDisplayed()
+    onNodeWithText(long).assertExists()
+    onNode(hasText(text(Res.string.show_all)) and hasClickAction()).performScrollTo().performClick()
+    onNode(hasText(text(Res.string.show_less)) and hasClickAction()).assertExists()
   }
 
   @Test

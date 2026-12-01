@@ -28,6 +28,7 @@ import kotlin.test.assertTrue
 import kotlin.uuid.Uuid
 
 private const val GREETING = "Hello, User. I am Ada."
+private const val CONSTANT_USAGE_REPLIES = 21
 private val withoutUsage: (ConnectionFields) -> ConnectionFields = { it.copy(includeUsage = false) }
 
 class ReplyBudgetTest {
@@ -116,6 +117,18 @@ class ReplyBudgetTest {
 
     val factor = assertNotNull(factorOf(chat))
     assertTrue(factor.value < TokenFactor.Neutral.value, "The stub reports fewer prompt tokens than estimated: $factor")
+  }
+
+  @Test
+  fun aHostReportingAConstantUsageStopsTheFactorAtItsBoundAndTrimmingStillFires() = runBlocking {
+    val whole = twoExchanges(harness.chat(fields = withoutUsage)).second
+    val chat = harness.chat { it.copy(hostContextTokens = contextFor(whole.total.tokens - 1)) }
+
+    repeat(CONSTANT_USAGE_REPLIES) { replied(chat, "Reply $it.") }
+    val replyId = replied(chat, "Last.")
+
+    assertTrue(assembledFor(chat, replyId).dropped.isNotEmpty())
+    assertEquals(TokenFactor.Bounds.start, assertNotNull(factorOf(chat)).value)
   }
 
   @Test

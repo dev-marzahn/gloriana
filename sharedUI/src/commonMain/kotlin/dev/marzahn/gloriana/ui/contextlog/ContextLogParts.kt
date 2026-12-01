@@ -158,7 +158,7 @@ private fun Unfolded(shown: Boolean, content: @Composable () -> Unit) {
 }
 
 @Composable
-private fun SectionText(text: String) {
+internal fun SectionText(text: String) {
   Folding(FOLD_LINES, GlorianaTheme.colors.raised) {
     Text(text, style = GlorianaTheme.type.reading, color = GlorianaTheme.colors.text)
   }

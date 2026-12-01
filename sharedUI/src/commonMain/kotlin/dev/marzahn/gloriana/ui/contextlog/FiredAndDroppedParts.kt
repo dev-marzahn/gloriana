@@ -9,7 +9,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import dev.marzahn.gloriana.logic.contextlog.ContextLog
 import dev.marzahn.gloriana.logic.contextlog.FiredLorebookEntry
 import dev.marzahn.gloriana.logic.contextlog.LoggedSection
@@ -67,12 +66,6 @@ internal fun DroppedPart(log: ContextLog) {
 private fun DroppedRow(message: LoggedSection, characterName: String) {
   Column(verticalArrangement = Arrangement.spacedBy(GlorianaTheme.spacing.s6)) {
     SpeakerLine(speaker(message, characterName), message.count)
-    Text(
-      message.text,
-      style = GlorianaTheme.type.material.bodyMedium,
-      color = GlorianaTheme.colors.text,
-      maxLines = 1,
-      overflow = TextOverflow.Ellipsis,
-    )
+    SectionText(message.text)
   }
 }

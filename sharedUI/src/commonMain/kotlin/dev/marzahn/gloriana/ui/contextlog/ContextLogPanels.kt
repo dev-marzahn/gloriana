@@ -55,8 +55,8 @@ private fun FailedValue(reason: String) {
 @Composable
 private fun TotalValue(log: ContextLog) {
   val colors = GlorianaTheme.colors
-  val total = tokens(log.summary.total)
-  val budget = stringResource(Res.string.log_of_budget, grouped(log.budget))
+  val total = marked(log.summary.total)
+  val budget = pluralStringResource(Res.plurals.log_of_budget, log.budget, grouped(log.budget))
   val text = buildAnnotatedString {
     append(total)
     withStyle(SpanStyle(color = colors.textMuted)) { append(" $budget") }

@@ -14,7 +14,8 @@
     <string name="context_log_see_kept">See the logs kept</string>
 
     <string name="log_kind_reply">Reply</string>
-    <string name="log_failed_mark">· Failed</string>
+    <string name="log_failed">Failed</string>
+    <string name="log_mark_after">· %1$s</string>
     <string name="log_failed_spoken">failed</string>
     <string name="log_answering_you">Answering You: %1$s</string>
     <string name="log_tokens_and_model">%1$s · %2$s</string>
@@ -28,8 +29,7 @@
         <item quantity="other">about %1$s tokens</item>
     </plurals>
     <string name="log_sent_on">%1$s, %2$s</string>
-    <string name="log_meta_next">· %1$s</string>
-
+    <string name="log_meta_item">%1$s ·</string>
     <string name="log_used">Used</string>
     <string name="log_used_preset">Preset</string>
     <string name="log_used_lorebooks">Lorebooks</string>
@@ -39,7 +39,10 @@
     <string name="log_result">Result</string>
     <string name="log_result_failed">Failed:</string>
     <string name="log_total_sent">Total sent</string>
-    <string name="log_of_budget">of the %1$s its budget allows</string>
+    <plurals name="log_of_budget">
+        <item quantity="one">of %1$s token</item>
+        <item quantity="other">of %1$s tokens</item>
+    </plurals>
     <string name="log_dropped_to_fit">Dropped to fit</string>
     <plurals name="log_dropped_messages">
         <item quantity="one">%1$d message · %2$s</item>

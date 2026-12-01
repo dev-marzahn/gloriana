@@ -45,7 +45,8 @@ import dev.marzahn.gloriana.ui.resources.context_logs_error
 import dev.marzahn.gloriana.ui.resources.context_logs_lede
 import dev.marzahn.gloriana.ui.resources.ic_receipt_long
 import dev.marzahn.gloriana.ui.resources.log_answering_you
-import dev.marzahn.gloriana.ui.resources.log_failed_mark
+import dev.marzahn.gloriana.ui.resources.log_failed
+import dev.marzahn.gloriana.ui.resources.log_mark_after
 import dev.marzahn.gloriana.ui.resources.log_failed_spoken
 import dev.marzahn.gloriana.ui.resources.log_tokens_and_model
 import dev.marzahn.gloriana.ui.state.StoredValue
@@ -153,7 +154,7 @@ private fun LogRow(log: ContextLogSummary, times: ChatTimes, onOpen: () -> Unit)
     nameMark = log.failure?.let {
       {
         Text(
-          stringResource(Res.string.log_failed_mark),
+          stringResource(Res.string.log_mark_after, stringResource(Res.string.log_failed)),
           style = GlorianaTheme.type.material.titleMedium,
           color = colors.dangerText,
         )
