@@ -32,6 +32,9 @@ internal interface CharacterDao {
   )
   suspend fun lastImportedMatch(nameKey: String, creatorKey: String): CharacterSummaryRow?
 
+  @Query("SELECT id FROM characters WHERE cardJson LIKE '%\"character_book\"%'")
+  suspend fun idsMaybeHoldingEmbeddedLorebook(): List<Uuid>
+
   @Query("SELECT MAX(importedAt) FROM characters")
   suspend fun latestImportedAt(): Long?
 

@@ -27,6 +27,10 @@ internal interface LorebookDao {
   fun observe(id: Uuid): Flow<LorebookRows?>
 
   @Transaction
+  @Query("SELECT * FROM $LOREBOOKS_TABLE WHERE id = :id")
+  suspend fun rows(id: Uuid): LorebookRows?
+
+  @Transaction
   @Query(
     "SELECT * FROM $LOREBOOKS_TABLE WHERE global OR id IN " +
       "(SELECT lorebookId FROM $LOREBOOK_ATTACHMENTS_TABLE WHERE targetId IN (:targetIds)) ORDER BY name",

@@ -38,8 +38,6 @@ import dev.marzahn.gloriana.ui.resources.already_copy
 import dev.marzahn.gloriana.ui.resources.already_rest
 import dev.marzahn.gloriana.ui.resources.already_text
 import dev.marzahn.gloriana.ui.resources.already_text_json
-import dev.marzahn.gloriana.ui.resources.already_text_json_lorebook
-import dev.marzahn.gloriana.ui.resources.already_text_lorebook
 import dev.marzahn.gloriana.ui.resources.already_title
 import dev.marzahn.gloriana.ui.resources.already_update
 import dev.marzahn.gloriana.ui.resources.cancel
@@ -147,12 +145,7 @@ fun AlreadyInLibrarySheet(
   }
 }
 
-private fun AlreadyInLibrary.message() = when {
-  fileHoldsNoFiles && losesEmbeddedLorebook -> Res.string.already_text_json_lorebook
-  fileHoldsNoFiles -> Res.string.already_text_json
-  losesEmbeddedLorebook -> Res.string.already_text_lorebook
-  else -> Res.string.already_text
-}
+private fun AlreadyInLibrary.message() = if (fileHoldsNoFiles) Res.string.already_text_json else Res.string.already_text
 
 @Composable
 private fun RestOfImportRow(checked: Boolean, onChange: (Boolean) -> Unit) {

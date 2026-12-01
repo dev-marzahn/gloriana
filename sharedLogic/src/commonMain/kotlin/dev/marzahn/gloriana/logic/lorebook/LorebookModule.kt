@@ -1,5 +1,7 @@
 package dev.marzahn.gloriana.logic.lorebook
 
+import dev.marzahn.gloriana.logic.characters.CardLorebookStore
+import dev.marzahn.gloriana.logic.lorebook.file.CardLorebookFiles
 import dev.marzahn.gloriana.logic.lorebook.storage.AttachmentWrites
 import dev.marzahn.gloriana.logic.lorebook.storage.LorebookLinkRemovals
 import dev.marzahn.gloriana.logic.lorebook.storage.LorebookWrites
@@ -20,5 +22,6 @@ val lorebookModule = module {
   single { LorebookLinkRemovals(get(), get(), get()) } bind LorebookLinkRemoval::class
   single { LorebookRepository(get(), get(), get(), get(), get(), get()) }
   single { CardLorebooks(get(), get()) }
+  single { CardLorebookFiles(get(), get(), get(), get(), get(), get()) } bind CardLorebookStore::class
   single { LorebookTimedStates(get(), get()) }
 }

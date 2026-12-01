@@ -27,6 +27,7 @@ internal data class CardToWrite(
   val pronouns: Pronouns,
   val verbatim: JsonObject,
   val assets: List<CardAssetEntry>,
+  val embeddedLorebook: JsonObject?,
 )
 
 internal data class CardToKeep(
@@ -43,7 +44,7 @@ internal object CardJsonWriter {
     val data = keptData + modelled(card.fields, card.pronouns, keptData) + mapOf(
       TAGS_KEY to (shape.fields[TAGS_KEY] as? JsonArray ?: JsonArray(emptyList())),
       ASSETS_KEY to JsonArray(card.assets.map(CardAssetEntry::toJson)),
-    )
+    ) + listOfNotNull(card.embeddedLorebook?.let { EMBEDDED_LOREBOOK_KEY to it })
     return card(card.verbatim, card.fields, spec, data)
   }
 

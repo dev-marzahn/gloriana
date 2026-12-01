@@ -17,8 +17,10 @@ val charactersModule = module {
   single { get<GlorianaDatabase>().characterDao() }
   single { AssetWriteLock() }
   single { CharacterAssetReferences(get()) } bind AssetReferences::class
-  single { CharacterWrites(get(), get(), get(), get(), get(), get(), get(), get()) }
-  single { CharacterRepository(get(), get(), get(), get(), get(), get()) }
+  single { CharacterWrites(get(), get(), get(), get(), get(), get(), get(), get(), get()) }
+  single { KeptLorebooks(get(), get(), get()) }
+  single(createdAtStart = true) { KeptLorebooksAtStart(get(), get(), get()) }
+  single { CharacterRepository(get(), get(), get(), get(), get(), get(), get()) }
   single { CharacterSaves(get(), get(), get()) }
   single { CharacterLookup(get()) }
   single { CharacterDeletes(get(), get(), get(), get()) }

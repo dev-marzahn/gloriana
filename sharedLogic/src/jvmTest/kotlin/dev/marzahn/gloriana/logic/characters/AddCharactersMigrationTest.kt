@@ -6,6 +6,8 @@ import dev.marzahn.gloriana.logic.characters.storage.stored
 import dev.marzahn.gloriana.logic.chat.storage.CharacterChats
 import dev.marzahn.gloriana.logic.chat.storage.ChatRemovals
 import dev.marzahn.gloriana.logic.debug.Faults
+import dev.marzahn.gloriana.logic.lorebook.cardLorebookStore
+import dev.marzahn.gloriana.logic.personas.PersonaLibrary
 import dev.marzahn.gloriana.logic.storage.MigrationHarness
 import dev.marzahn.gloriana.logic.storage.RowKey
 import dev.marzahn.gloriana.logic.storage.TestClock
@@ -54,7 +56,10 @@ class AddCharactersMigrationTest {
         Faults.None,
       ) {}
       val chats = CharacterChats(database.chatReferenceDao(), removals, clock)
-      val writes = CharacterWrites(database, UuidV7IdFactory, clock, tombstones, chats, lorebooks, Faults.None) {}
+      val personas = PersonaLibrary(dataDirectory, database).lookup
+      val cardLorebooks = database.cardLorebookStore(clock, Faults.None, personas)
+      val writes =
+        CharacterWrites(database, UuidV7IdFactory, clock, tombstones, chats, lorebooks, Faults.None, {}, cardLorebooks)
       val id = writes.insert(content)
       database.tombstoneDao().all().map { it.rowKey } to database.characterDao().rows(id)?.stored()
     }

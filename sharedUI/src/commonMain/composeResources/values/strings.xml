@@ -41,9 +41,7 @@
 
     <string name="already_title">%1$s is already in your library</string>
     <string name="already_text">Import %1$s as a second Character, or update the one you have. Updating replaces its fields, pictures and assets with the file's, and keeps its place and its pronouns. This can't be undone.</string>
-    <string name="already_text_lorebook">Import %1$s as a second Character, or update the one you have. Updating replaces its fields, pictures and assets with the file's, and keeps its place and its pronouns. Its Lorebook goes too: this file has none. This can't be undone.</string>
     <string name="already_text_json">Import %1$s as a second Character, or update the one you have. Updating replaces its fields and every picture or file it links to with the file's, and keeps its place, its pronouns and the pictures and files stored in Gloriana. This can't be undone.</string>
-    <string name="already_text_json_lorebook">Import %1$s as a second Character, or update the one you have. Updating replaces its fields and every picture or file it links to with the file's, and keeps its place, its pronouns and the pictures and files stored in Gloriana. Its Lorebook goes too: this file has none. This can't be undone.</string>
     <string name="already_rest">Do the same for the rest of this import</string>
     <string name="already_copy">Import as a copy</string>
     <string name="already_update">Update %1$s</string>

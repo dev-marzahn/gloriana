@@ -13,6 +13,12 @@ private const val TOMBSTONE_ATTACHMENTS =
   "$INSERT_TOMBSTONES SELECT '$LOREBOOK_ATTACHMENTS_TABLE', CAST(lorebookId || targetId AS BLOB), :now, :now " +
     "FROM $LOREBOOK_ATTACHMENTS_TABLE"
 
+private const val CARD_LOREBOOK =
+  "SELECT lorebookId FROM $LOREBOOK_ATTACHMENTS_TABLE WHERE targetId = :characterId " +
+    "AND (pickedForCard OR broughtByFile) ORDER BY pickedForCard DESC LIMIT 1"
+
+internal data class AttachedLorebook(val id: Uuid, val name: String)
+
 @Dao
 internal interface LorebookAttachmentDao {
   @Query(
@@ -21,11 +27,17 @@ internal interface LorebookAttachmentDao {
   )
   fun observeAttachedTo(targetId: Uuid): Flow<List<LorebookItemRow>>
 
-  @Query(
-    "SELECT lorebookId FROM $LOREBOOK_ATTACHMENTS_TABLE WHERE targetId = :characterId " +
-      "AND (pickedForCard OR broughtByFile) ORDER BY pickedForCard DESC LIMIT 1",
-  )
+  @Query(CARD_LOREBOOK)
   fun observeCardLorebook(characterId: Uuid): Flow<Uuid?>
+
+  @Query(CARD_LOREBOOK)
+  suspend fun cardLorebook(characterId: Uuid): Uuid?
+
+  @Query(
+    "SELECT l.id, l.name FROM $LOREBOOKS_TABLE l JOIN $LOREBOOK_ATTACHMENTS_TABLE a ON a.lorebookId = l.id " +
+      "WHERE a.targetId = :targetId ORDER BY a.attachedAt DESC, a.rowid DESC",
+  )
+  suspend fun attachedNewestFirst(targetId: Uuid): List<AttachedLorebook>
 
   @Query("SELECT * FROM $LOREBOOK_ATTACHMENTS_TABLE WHERE lorebookId = :lorebookId AND targetId = :targetId")
   suspend fun attachment(lorebookId: Uuid, targetId: Uuid): LorebookAttachmentEntity?

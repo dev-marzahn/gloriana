@@ -5,6 +5,7 @@ import dev.marzahn.gloriana.logic.characters.AssetSource
 import dev.marzahn.gloriana.logic.characters.CharacterAsset
 import dev.marzahn.gloriana.logic.characters.CharacterFields
 import dev.marzahn.gloriana.logic.characters.CharacterSummary
+import dev.marzahn.gloriana.logic.characters.FileLorebook
 import dev.marzahn.gloriana.logic.characters.KeptCardFields
 import dev.marzahn.gloriana.logic.characters.Pronouns
 import dev.marzahn.gloriana.logic.storage.StoredJson
@@ -24,7 +25,11 @@ internal data class CharacterRowContent(
   val cardJson: String,
 )
 
-internal data class CharacterContent(val row: CharacterRowContent, val assets: List<CharacterAsset>)
+internal data class CharacterContent(
+  val row: CharacterRowContent,
+  val assets: List<CharacterAsset>,
+  val lorebook: FileLorebook?,
+)
 
 internal data class RowStamp(val id: Uuid, val importedAt: Long, val updatedAt: Long)
 

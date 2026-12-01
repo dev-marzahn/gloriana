@@ -13,6 +13,7 @@ import dev.marzahn.gloriana.logic.characters.AlreadyInLibraryQuestion
 import dev.marzahn.gloriana.logic.characters.CharacterSummary
 import dev.marzahn.gloriana.logic.characters.FileImportResult
 import dev.marzahn.gloriana.logic.characters.ImportStatusListener
+import dev.marzahn.gloriana.logic.characters.LorebooksOnUpdate
 import dev.marzahn.gloriana.logic.files.OpenedFile
 import dev.marzahn.gloriana.logic.files.PickedFile
 import dev.marzahn.gloriana.logic.tasks.BackgroundNotice
@@ -63,7 +64,7 @@ private class AskingImporter : CardImporter {
     listener: ImportStatusListener,
   ): List<FileImportResult> {
     val wren = CharacterSummary(Uuid.random(), "Wren", null, creator = "", characterVersion = "")
-    alreadyInLibrary.ask(AlreadyInLibrary("wren.png", wren, 0, false, false))
+    alreadyInLibrary.ask(AlreadyInLibrary("wren.png", wren, 0, LorebooksOnUpdate.NoneInvolved, false))
     awaitCancellation()
   }
 

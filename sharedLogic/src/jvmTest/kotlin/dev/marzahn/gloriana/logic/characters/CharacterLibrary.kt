@@ -12,8 +12,11 @@ import dev.marzahn.gloriana.logic.chat.storage.CharacterChats
 import dev.marzahn.gloriana.logic.chat.storage.ChatRemovals
 import dev.marzahn.gloriana.logic.debug.Faults
 import dev.marzahn.gloriana.logic.files.MemoryDestination
-import dev.marzahn.gloriana.logic.generation.LiveReplies
 import dev.marzahn.gloriana.logic.files.PickedFile
+import dev.marzahn.gloriana.logic.generation.LiveReplies
+import dev.marzahn.gloriana.logic.lorebook.Lorebook
+import dev.marzahn.gloriana.logic.lorebook.cardLorebookStore
+import dev.marzahn.gloriana.logic.personas.PersonaLibrary
 import dev.marzahn.gloriana.logic.storage.GlorianaDatabase
 import dev.marzahn.gloriana.logic.storage.LogsOfChats
 import dev.marzahn.gloriana.logic.storage.TestClock
@@ -57,7 +60,9 @@ class CharacterLibrary(
     ),
     updatedAt,
   )
-  private val writes = CharacterWrites(
+  private val cardLorebooks =
+    database.cardLorebookStore(updatedAt, faults, PersonaLibrary(directory, database, faults).lookup)
+  internal val writes = CharacterWrites(
     database,
     UuidV7IdFactory,
     updatedAt,
@@ -66,6 +71,7 @@ class CharacterLibrary(
     database.lorebookLinkRemoval(updatedAt),
     faults,
     logs,
+    cardLorebooks,
   )
   val repository = CharacterRepository(
     dao = database.characterDao(),
@@ -74,6 +80,7 @@ class CharacterLibrary(
     writer = JvmCardWriter(assets, transcoder),
     hold = hold,
     assetLock = lock,
+    cardLorebooks = cardLorebooks,
   )
   val saves = CharacterSaves(writes, JvmAvatarFiles(assets), lock)
   val deletes = CharacterDeletes(repository, chats, LiveReplies(), ApplicationScope { throw AssertionError(it) })
@@ -98,6 +105,11 @@ class CharacterLibrary(
     val destination = MemoryDestination()
     return repository.export(id, format, destination) to destination.bytes
   }
+
+  suspend fun attachedLorebooks(id: Uuid): List<Lorebook> =
+    database.lorebookAttachmentDao().attachedNewestFirst(id).map { attached ->
+      checkNotNull(database.lorebookDao().rows(attached.id)).toLorebook()
+    }
 
   fun storedFiles(): Set<String> = directory.resolve("assets").toFile().walkTopDown()
     .filter { it.isFile && it.parentFile.name != "staging" }.map { it.name }.toSet()

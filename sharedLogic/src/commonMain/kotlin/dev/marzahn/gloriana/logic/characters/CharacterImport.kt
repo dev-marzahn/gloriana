@@ -53,9 +53,21 @@ data class AlreadyInLibrary(
   val fileName: String,
   val existing: CharacterSummary,
   val filesLeftAfterThis: Int,
-  val losesEmbeddedLorebook: Boolean,
+  val lorebooks: LorebooksOnUpdate,
   val fileHoldsNoFiles: Boolean,
 )
+
+sealed interface LorebooksOnUpdate {
+  data object NoneInvolved : LorebooksOnUpdate
+
+  data object StayAttached : LorebooksOnUpdate
+
+  data object FileAttached : LorebooksOnUpdate
+
+  data object FileAttachedBeside : LorebooksOnUpdate
+
+  data class FileRefreshes(val lorebookName: String) : LorebooksOnUpdate
+}
 
 enum class AlreadyInLibraryChoice {
   Copy,

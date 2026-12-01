@@ -157,8 +157,6 @@ class CharacterImportTest {
     assertEquals(sha256(CardFixtures.image(43)), updated.avatar)
     assertEquals(emptyList(), updated.assets)
     assertEquals(listOf("river"), updated.kept.tags)
-    val (_, json) = library.export(copy.id, CardFormat.Json)
-    assertNull(Json.parseToJsonElement(json.decodeToString()).jsonObject.getValue("data").jsonObject["character_book"])
   }
 
   @Test
@@ -232,16 +230,23 @@ class CharacterImportTest {
   }
 
   @Test
-  fun theUpdateQuestionSaysWhenTheStoredEmbeddedLorebookWouldGo() = runTest {
+  fun theUpdateQuestionSaysWhatHappensToTheLorebooks() = runTest {
     library.importedCharacter(ImporterCorpus.charx)
+    library.importedCharacter(ImporterCorpus.ccv2Json)
     val questions = mutableListOf<AlreadyInLibrary>()
 
-    library.repository.import(listOf(ImporterCorpus.charxUpdated, ImporterCorpus.charx), { question ->
+    val files = listOf(ImporterCorpus.charxUpdated, ImporterCorpus.charx, ImporterCorpus.ccv2Json)
+    library.repository.import(files, { question ->
       questions += question
       AlreadyInLibraryAnswer(AlreadyInLibraryChoice.Cancel)
     })
 
-    assertEquals(listOf(true, false), questions.map { it.losesEmbeddedLorebook })
+    val expected = listOf(
+      LorebooksOnUpdate.StayAttached,
+      LorebooksOnUpdate.FileRefreshes("River lore"),
+      LorebooksOnUpdate.NoneInvolved,
+    )
+    assertEquals(expected, questions.map { it.lorebooks })
   }
 
   @Test
@@ -323,7 +328,7 @@ class CharacterImportTest {
     assertEquals(emptyList(), library.list())
     val tombstones = library.database.tombstoneDao().all()
     assertEquals(
-      listOf("character_assets", "character_assets", "characters"),
+      listOf("character_assets", "character_assets", "characters", "lorebook_attachments"),
       tombstones.map { it.entityType }.sorted(),
     )
     assertTrue(tombstones.any { it.rowKey == RowKey.Row(tamsin.id) })
@@ -336,7 +341,7 @@ class CharacterImportTest {
     library.deletes.delete(tamsin.id, ChatsOfDeletedCharacter.Keep)
 
     assertEquals(DeleteResult.Gone, library.deletes.delete(tamsin.id, ChatsOfDeletedCharacter.Keep))
-    assertEquals(3, library.database.tombstoneDao().all().size)
+    assertEquals(4, library.database.tombstoneDao().all().size)
   }
 
   @Test

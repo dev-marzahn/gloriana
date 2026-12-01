@@ -16,6 +16,7 @@ private val CCV1_KEYS = TEXT_KEYS.take(6)
 private val LIST_KEYS = listOf("alternate_greetings", "group_only_greetings")
 private val DEFAULTS_A_WRITER_MAY_ADD = (TEXT_KEYS + LIST_KEYS + listOf("tags", "extensions", "assets")).toSet()
 private const val ASSET_FILE_URI = "__asset:"
+private const val LOREBOOK_KEY = "character_book"
 private val FILE_URIS = listOf("embeded://", ASSET_FILE_URI)
 
 enum class Container { Png, Json }
@@ -35,14 +36,28 @@ object CardDiff {
       if (written["spec"] != JsonPrimitive("chara_card_v3")) add("spec is ${written["spec"]}")
       if (written["spec_version"] != JsonPrimitive("3.0")) add("spec_version is ${written["spec_version"]}")
       addAll(fieldDifferences(sourceFields, data))
+      addAll(lorebookDifferences(sourceFields, data))
       addAll(topLevelDifferences(source, written, data))
       addAll(extensionDifferences(sourceFields, data))
       addAll(assetDifferences(sourceFields, data, sourceHoldsFiles, container))
     }
   }
 
+  private fun lorebookDifferences(source: JsonObject, data: JsonObject): List<String> {
+    val expected = source[LOREBOOK_KEY] as? JsonObject ?: return emptyList()
+    val written = data[LOREBOOK_KEY]
+    return if (holdsEvery(expected, written)) emptyList() else listOf("$LOREBOOK_KEY is $written, expected $expected")
+  }
+
+  private fun holdsEvery(expected: JsonElement, written: JsonElement?): Boolean = when (expected) {
+    is JsonObject -> written is JsonObject && expected.all { (key, value) -> holdsEvery(value, written[key]) }
+    is JsonArray -> written is JsonArray && written.size == expected.size &&
+      expected.indices.all { holdsEvery(expected[it], written[it]) }
+    else -> expected == written
+  }
+
   private fun fieldDifferences(source: JsonObject, data: JsonObject): List<String> = buildList {
-    source.filterKeys { it != "extensions" && it != "assets" }.forEach { (key, value) ->
+    source.filterKeys { it !in setOf("extensions", "assets", LOREBOOK_KEY) }.forEach { (key, value) ->
       val expected = when (key) {
         in TEXT_KEYS -> (value as? JsonPrimitive)?.takeIf { it.isString } ?: JsonPrimitive("")
         in LIST_KEYS -> JsonArray((value as? JsonArray).orEmpty().filter { it is JsonPrimitive && it.isString })

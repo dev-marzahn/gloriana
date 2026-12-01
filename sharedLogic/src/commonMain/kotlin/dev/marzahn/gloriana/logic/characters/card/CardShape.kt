@@ -13,16 +13,23 @@ internal sealed interface CardShape {
   val fields: JsonObject
   val dataToKeep: JsonObject
   val rootToKeep: JsonObject
+  val rootWithoutEmbeddedLorebook: JsonObject
+
+  val embeddedLorebook: JsonObject?
+    get() = fields[EMBEDDED_LOREBOOK_KEY] as? JsonObject
 
   class Ccv1(override val root: JsonObject) : CardShape {
     override val fields: JsonObject = root
     override val dataToKeep = JsonObject(root.filterKeys { it in KEPT_CARD_KEYS })
     override val rootToKeep = JsonObject(root.filterKeys { it !in KEPT_CARD_KEYS })
+    override val rootWithoutEmbeddedLorebook get() = JsonObject(root - EMBEDDED_LOREBOOK_KEY)
   }
 
   class WithData(override val root: JsonObject, override val fields: JsonObject) : CardShape {
     override val dataToKeep = fields
     override val rootToKeep = root
+    override val rootWithoutEmbeddedLorebook get() =
+      JsonObject(root + (DATA_KEY to JsonObject(fields - EMBEDDED_LOREBOOK_KEY)))
   }
 
   companion object {
