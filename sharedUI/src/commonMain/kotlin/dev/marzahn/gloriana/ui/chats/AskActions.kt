@@ -50,7 +50,21 @@ class AskActions(
   val onPassphrase: (PassphraseIntent) -> Unit,
   val onConfirmDeleteMessages: () -> Unit,
   val onDiscardEdit: () -> Unit,
-)
+) {
+  fun beforeSendWith(first: () -> Unit) = AskActions(
+    onDismiss = onDismiss,
+    onSendWith = {
+      first()
+      onSendWith(it)
+    },
+    onCreateConnection = onCreateConnection,
+    onConfirmDelete = onConfirmDelete,
+    onRename = onRename,
+    onPassphrase = onPassphrase,
+    onConfirmDeleteMessages = onConfirmDeleteMessages,
+    onDiscardEdit = onDiscardEdit,
+  )
+}
 
 @Composable
 internal fun ChatAskShown(ask: ChatAsk, page: ChatPage, actions: AskActions) {

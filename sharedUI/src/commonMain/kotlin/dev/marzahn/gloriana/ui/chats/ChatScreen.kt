@@ -12,6 +12,8 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -81,7 +83,17 @@ class ChatScreenActions(
   val panel: (standing: Boolean) -> PanelActions,
   val asks: AskActions,
   val onRetryLoading: () -> Unit,
-)
+) {
+  fun beforeEverySend(first: () -> Unit) = ChatScreenActions(
+    header,
+    messages,
+    composer.beforeSend(first),
+    notes,
+    panel,
+    asks.beforeSendWith(first),
+    onRetryLoading,
+  )
+}
 
 class PanelPlace(val standingOpen: Boolean, val modalOpen: Boolean, val picking: PickerKind?)
 
@@ -279,6 +291,8 @@ internal fun ChatContent(
   times: ChatTimes,
   modifier: Modifier = Modifier,
 ) {
+  val list = rememberLazyListState()
+  val showingSends = remember(actions, list) { actions.beforeEverySend(list::showLatestMessage) }
   val page = ui.state.page
   val on = actions.messages.on
   val selected = ui.work.selection?.let { page?.selectedOf(it) }
@@ -308,7 +322,7 @@ internal fun ChatContent(
             ChatHeader(ui.state, HeaderPanel(standing, standing && open), actions.header)
           }
           HorizontalDivider(thickness = 1.dp, color = GlorianaTheme.colors.borderSubtle)
-          ChatBody(ui, input, actions, Modifier.weight(1f))
+          ChatBody(ui, input, showingSends, list, Modifier.weight(1f))
         }
         if (standing && page != null) {
           StandingSidePanel(open) { ChatSettingsPanel(page, place.picking, times, panel) }
@@ -316,12 +330,18 @@ internal fun ChatContent(
       }
     }
     val ask = ui.ask
-    if (ask != null && page != null) ChatAskShown(ask, page, actions.asks)
+    if (ask != null && page != null) ChatAskShown(ask, page, showingSends.asks)
   }
 }
 
 @Composable
-private fun ChatBody(ui: ChatUi, input: ComposerInput, actions: ChatScreenActions, modifier: Modifier = Modifier) {
+private fun ChatBody(
+  ui: ChatUi,
+  input: ComposerInput,
+  actions: ChatScreenActions,
+  list: LazyListState,
+  modifier: Modifier = Modifier,
+) {
   val spacing = GlorianaTheme.spacing
   val column = Modifier.widthIn(max = ColumnMaxWidth).fillMaxWidth()
   val gutter = GlorianaTheme.gutter
@@ -345,7 +365,7 @@ private fun ChatBody(ui: ChatUi, input: ComposerInput, actions: ChatScreenAction
       )
       ChatPageState.Gone -> Spacer(Modifier.weight(1f))
       is ChatPageState.Shown -> {
-        ChatMessages(state.page, ui.work, actions.messages, column.weight(1f))
+        ChatMessages(state.page, ui.work, actions.messages, list, column.weight(1f))
         ComposerArea(state.page, ui, input, actions, column)
       }
     }

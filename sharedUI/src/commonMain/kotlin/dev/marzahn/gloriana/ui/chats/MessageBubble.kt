@@ -80,17 +80,11 @@ internal fun MessageBubble(
   modifier: Modifier = Modifier,
 ) {
   val frame = movingTo(bubbleFrame(message))
-  val streaming = when (message.look) {
-    MessageLook.Writing -> stringResource(Res.string.reply_writing)
-    MessageLook.Continuing -> stringResource(Res.string.continuing)
-    else -> null
-  }
   Column(
     modifier
       .then(if (editing != null) Modifier.width(context.maxWidth) else Modifier.widthIn(max = context.maxWidth))
       .bubbleLook(frame, message, selected)
-      .padding(frame.padding)
-      .then(if (streaming != null) Modifier.semantics { stateDescription = streaming } else Modifier),
+      .padding(frame.padding),
     verticalArrangement = Arrangement.spacedBy(PartGap),
   ) {
     if (editing != null) {
@@ -204,13 +198,24 @@ private fun MessageText(message: ShownMessage, color: Color, speakerName: String
   val split = remember(message.text) { splitMessage(message.text) }
   val words = remember(split, imageWithoutAlt) { split.spokenText(imageWithoutAlt) }
   val spokenAs = if (message.hidden) Res.string.hidden_spoken else Res.string.message_spoken
-  val spoken = stringResource(spokenAs, speaker, words)
+  val spoken = if (words.isEmpty()) speaker else stringResource(spokenAs, speaker, words)
+  val progress = streamingState(message.look)
   MessageBody(
     split,
     GlorianaTheme.type.message,
     color,
-    Modifier.clearAndSetSemantics { contentDescription = spoken },
+    Modifier.clearAndSetSemantics {
+      contentDescription = spoken
+      if (progress != null) stateDescription = progress
+    },
     writing = streaming,
     highlights = if (message.hidden) Highlights(color, color) else GlorianaTheme.chat.highlights,
   )
+}
+
+@Composable
+private fun streamingState(look: MessageLook): String? = when (look) {
+  MessageLook.Writing -> stringResource(Res.string.reply_writing)
+  MessageLook.Continuing -> stringResource(Res.string.continuing)
+  else -> null
 }

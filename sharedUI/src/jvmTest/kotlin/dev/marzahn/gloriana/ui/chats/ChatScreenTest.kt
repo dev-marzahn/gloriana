@@ -8,7 +8,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.ComposeUiTest
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.assertCountEquals
@@ -41,6 +44,7 @@ import dev.marzahn.gloriana.ui.resources.composer_stop
 import dev.marzahn.gloriana.ui.resources.jump_to_latest
 import dev.marzahn.gloriana.ui.resources.message_image
 import dev.marzahn.gloriana.ui.resources.no_connection_box
+import dev.marzahn.gloriana.ui.resources.reply_writing
 import dev.marzahn.gloriana.ui.resources.retry
 import dev.marzahn.gloriana.ui.resources.unfinished_stopped
 import dev.marzahn.gloriana.ui.testing.LiveLibrary
@@ -136,11 +140,11 @@ class ChatScreenTest {
     var messages by mutableStateOf(messages)
   }
 
-  private fun ComposeUiTest.showResizable(chat: ResizableChat) {
+  private fun ComposeUiTest.showResizable(chat: ResizableChat, draft: TextFieldState = TextFieldState()) {
     setContent {
       val ui = ChatUi(ChatPageState.Shown(page(chat.messages)), note = null, ask = null, work = MessageWorkUi.Idle)
       Box(Modifier.size(phone, chat.height)) {
-        GlorianaTheme(WidthClass.of(phone)) { Content(ui, TextFieldState(), Recorded()) }
+        GlorianaTheme(WidthClass.of(phone)) { Content(ui, draft, Recorded()) }
       }
     }
     waitForIdle()
@@ -174,6 +178,25 @@ class ChatScreenTest {
     onNodeWithContentDescription(text(Res.string.composer_stop)).performClick()
     assertEquals(1, recorded.stopped)
   }
+
+  @Test
+  fun `a screen reader hears a reply being written as Writing a reply, before and after its first text`() =
+    runComposeUiTest {
+      val writing = text(Res.string.reply_writing)
+      val chat = ResizableChat(listOf(shownMessage(Uuid.random(), false, "", MessageLook.Writing)))
+      showResizable(chat)
+      onNode(spokenAs("Ada", state = writing)).assertExists()
+      chat.messages = listOf(chat.messages.single().copy(text = "Once upon"))
+      waitForIdle()
+      onNode(spokenAs("Ada: Once upon", state = writing)).assertExists()
+      chat.messages = listOf(chat.messages.single().copy(look = MessageLook.Complete))
+      waitForIdle()
+      onNode(spokenAs("Ada: Once upon", state = null)).assertExists()
+    }
+
+  private fun spokenAs(words: String, state: String?) =
+    SemanticsMatcher.expectValue(SemanticsProperties.ContentDescription, listOf(words)) and
+      SemanticsMatcher("state $state") { it.config.getOrNull(SemanticsProperties.StateDescription) == state }
 
   @Test
   fun `a stopped reply says so and offers Retry`() = runComposeUiTest {
@@ -380,6 +403,33 @@ class ChatScreenTest {
       waitForIdle()
       assertScrolledBack()
       onNodeWithText(later.text, useUnmergedTree = true).assertDoesNotExist()
+    }
+
+  @Test
+  fun `sending while scrolled back to an older message brings the sent one into view`() = runComposeUiTest {
+    val chat = ResizableChat(longChat)
+    showResizable(chat, draft = TextFieldState("Typed"))
+    repeat(longChat.size) { onNode(hasScrollToIndexAction()).performTouchInput { swipeDown() } }
+    assertScrolledBack()
+    onNodeWithContentDescription(text(Res.string.composer_send)).performClick()
+    val sent = shownMessage(Uuid.random(), byUser = true, text = "And now?", look = MessageLook.Complete)
+    chat.messages = longChat + sent
+    waitForIdle()
+    assertFullyShown(sent)
+    onNodeWithText(text(Res.string.jump_to_latest)).assertDoesNotExist()
+  }
+
+  @Test
+  fun `a message of the user's that arrives without a send leaves a reader scrolled back where they are`() =
+    runComposeUiTest {
+      val chat = ResizableChat(longChat)
+      showResizable(chat)
+      repeat(longChat.size) { onNode(hasScrollToIndexAction()).performTouchInput { swipeDown() } }
+      val restored = shownMessage(Uuid.random(), byUser = true, text = "Restored.", look = MessageLook.Complete)
+      chat.messages = longChat + restored
+      waitForIdle()
+      assertScrolledBack()
+      onNodeWithText(restored.text, useUnmergedTree = true).assertDoesNotExist()
     }
 
   @Test
