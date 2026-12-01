@@ -18,6 +18,7 @@ import dev.marzahn.gloriana.logic.settings.settingsModule
 import dev.marzahn.gloriana.logic.shortcuts.shortcutsModule
 import dev.marzahn.gloriana.logic.storage.storageModule
 import dev.marzahn.gloriana.logic.tasks.tasksModule
+import dev.marzahn.gloriana.logic.template.engine.scriptEngineModule
 import dev.marzahn.gloriana.logic.tokens.tokensModule
 import org.koin.dsl.module
 
@@ -42,5 +43,6 @@ val logicModule = module {
     macrosModule,
     shortcutsModule,
     tokensModule,
+    scriptEngineModule,
   )
 }
