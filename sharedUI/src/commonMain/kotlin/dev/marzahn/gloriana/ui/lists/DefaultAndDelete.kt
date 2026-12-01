@@ -15,14 +15,16 @@ import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.getString
 import kotlin.uuid.Uuid
 
-interface DefaultedLibrary {
+interface DeletableLibrary {
   suspend fun idsInListOrder(): List<Uuid>
 
   suspend fun deleteImpact(id: Uuid): DeleteImpact
 
-  suspend fun makeDefault(id: Uuid): MakeDefaultResult
-
   suspend fun delete(id: Uuid): NotDeleted?
+}
+
+interface DefaultedLibrary : DeletableLibrary {
+  suspend fun makeDefault(id: Uuid): MakeDefaultResult
 }
 
 class ShippedDefaultLibrary(private val library: LibraryWithShippedDefault) : DefaultedLibrary {
@@ -36,49 +38,39 @@ class ShippedDefaultLibrary(private val library: LibraryWithShippedDefault) : De
 }
 
 sealed interface RowAction {
+  sealed interface Delete : RowAction
+
   data class MakeDefault(val id: Uuid, val name: String) : RowAction
 
-  data class AskToDelete(val id: Uuid) : RowAction
+  data class AskToDelete(val id: Uuid) : Delete
 
-  data class CancelDelete(val id: Uuid) : RowAction
+  data class CancelDelete(val id: Uuid) : Delete
 
-  data class ConfirmDelete(val id: Uuid, val name: String) : RowAction
+  data class ConfirmDelete(val id: Uuid, val name: String) : Delete
 }
 
-class DefaultAndDelete(
-  private val library: DefaultedLibrary,
+class StoredDeletes(
+  private val library: DeletableLibrary,
   private val sessions: ItemWorkSessions,
   private val deletions: LastDeleted,
   private val scope: ApplicationScope,
   private val messages: AppMessages,
-  private val madeDefault: StringResource,
 ) {
-  fun on(action: RowAction) = when (action) {
-    is RowAction.MakeDefault -> makeDefault(action.id, action.name)
+  fun on(action: RowAction.Delete) = when (action) {
     is RowAction.AskToDelete -> askToDelete(action.id)
     is RowAction.CancelDelete -> cancelDelete(action.id)
     is RowAction.ConfirmDelete -> confirmDelete(action.id, action.name)
   }
 
-  fun makeDefault(id: Uuid, name: String) {
-    claimWhenActing(id) { it.copy(notMadeDefault = false) } ?: return
-    scope.launch {
-      when (library.makeDefault(id)) {
-        MakeDefaultResult.Made -> messages.show(AppMessage(getString(madeDefault, name)))
-        MakeDefaultResult.Gone, MakeDefaultResult.Failed -> changeWork(id) { it.copy(notMadeDefault = true) }
-      }
-    }
-  }
-
   fun askToDelete(id: Uuid) {
-    claimWhenActing(id) { it } ?: return
+    sessions.claimWhenActing(id) { it } ?: return
     scope.launch {
       val impact = library.deleteImpact(id)
-      claimWhenActing(id) { it.copy(activity = ItemActivity.ConfirmingDelete(impact), notDeleted = null) }
+      sessions.claimWhenActing(id) { it.copy(activity = ItemActivity.ConfirmingDelete(impact), notDeleted = null) }
     }
   }
 
-  fun cancelDelete(id: Uuid) = changeWork(id) { work ->
+  fun cancelDelete(id: Uuid) = sessions.changeWork(id) { work ->
     if (work.activity is ItemActivity.ConfirmingDelete) work.copy(activity = ItemActivity.Idle) else work
   }
 
@@ -96,15 +88,41 @@ class DefaultAndDelete(
           deletions.record(Deleted(id, index.coerceAtLeast(0)))
           messages.show(AppMessage(getString(Res.string.snack_deleted, name)))
         }
-        else -> changeWork(id) { it.copy(activity = ItemActivity.Idle, notDeleted = refused) }
+        else -> sessions.changeWork(id) { it.copy(activity = ItemActivity.Idle, notDeleted = refused) }
       }
     }
   }
+}
 
-  private fun claimWhenActing(id: Uuid, change: (ItemWork) -> ItemWork): Unit? =
-    sessions.claimWork(id) { work, canAct -> if (canAct) change(work) to Unit else null }
+class DefaultAndDelete(
+  private val library: DefaultedLibrary,
+  private val sessions: ItemWorkSessions,
+  deletions: LastDeleted,
+  private val scope: ApplicationScope,
+  private val messages: AppMessages,
+  private val madeDefault: StringResource,
+) {
+  val deletes = StoredDeletes(library, sessions, deletions, scope, messages)
 
-  private fun changeWork(id: Uuid, change: (ItemWork) -> ItemWork) {
-    sessions.claimWork(id) { work, _ -> change(work) to Unit }
+  fun on(action: RowAction) = when (action) {
+    is RowAction.MakeDefault -> makeDefault(action.id, action.name)
+    is RowAction.Delete -> deletes.on(action)
   }
+
+  fun makeDefault(id: Uuid, name: String) {
+    sessions.claimWhenActing(id) { it.copy(notMadeDefault = false) } ?: return
+    scope.launch {
+      when (library.makeDefault(id)) {
+        MakeDefaultResult.Made -> messages.show(AppMessage(getString(madeDefault, name)))
+        MakeDefaultResult.Gone, MakeDefaultResult.Failed -> sessions.changeWork(id) { it.copy(notMadeDefault = true) }
+      }
+    }
+  }
+}
+
+private fun ItemWorkSessions.claimWhenActing(id: Uuid, change: (ItemWork) -> ItemWork): Unit? =
+  claimWork(id) { work, canAct -> if (canAct) change(work) to Unit else null }
+
+private fun ItemWorkSessions.changeWork(id: Uuid, change: (ItemWork) -> ItemWork) {
+  claimWork(id) { work, _ -> change(work) to Unit }
 }

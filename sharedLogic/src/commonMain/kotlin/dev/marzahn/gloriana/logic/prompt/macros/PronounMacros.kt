@@ -57,7 +57,7 @@ private fun pronounMacro(
   name: String,
   aliases: List<String>,
   capitalised: Boolean,
-) = Macro(name, aliases, matchesCase = true) {
+) = Macro(name, MacroMeaning.Pronoun(owner, form, capitalised), aliases, matchesCase = true) {
   val value = form.valueIn(owner.pronounsIn(context)).orEmpty()
   Expanded(if (capitalised) value.capitalised() else value)
 }

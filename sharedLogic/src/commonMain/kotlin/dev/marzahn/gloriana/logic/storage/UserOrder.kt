@@ -44,7 +44,7 @@ internal class UserOrder(
 
   private suspend fun moveInTransaction(id: Uuid, to: Place): MoveResult {
     val stored = column.placedRows()
-    val order = stored.moved(id, to) ?: return MoveResult.Gone
+    val order = stored.moved(id, to, PlacedRow::id) ?: return MoveResult.Gone
     val now = clock.now()
     order.zip(stored.map { it.position })
       .filter { (row, slot) -> row.position != slot }
@@ -54,13 +54,13 @@ internal class UserOrder(
   }
 }
 
-private fun List<PlacedRow>.moved(id: Uuid, to: Place): List<PlacedRow>? {
-  val moving = firstOrNull { it.id == id } ?: return null
-  val others = filterNot { it.id == id }
+internal fun <T> List<T>.moved(id: Uuid, to: Place, idOf: (T) -> Uuid): List<T>? {
+  val moving = firstOrNull { idOf(it) == id } ?: return null
+  val others = filterNot { idOf(it) == id }
   val index = when (to) {
     Place.Last -> others.size
     Place.Before(id) -> indexOf(moving)
-    is Place.Before -> others.indexOfFirst { it.id == to.id }.takeIf { it >= 0 }
+    is Place.Before -> others.indexOfFirst { idOf(it) == to.id }.takeIf { it >= 0 }
   }
   return index?.let { others.toMutableList().apply { add(it, moving) } }
 }

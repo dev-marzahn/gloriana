@@ -88,7 +88,7 @@ class ChatScreenTest {
   private fun actions(recorded: Recorded = Recorded()) = ChatScreenActions(
     header = HeaderActions({}, { _, _ -> }),
     messages = MessageActions(onRetry = { recorded.retried++ }, onOpenConnection = {}),
-    composer = ComposerActions(onSend = { recorded.sent++ }, onStop = { recorded.stopped++ }),
+    composer = ComposerActions(onSend = { recorded.sent++ }, onStop = { recorded.stopped++ }, onAddShortcuts = {}),
     notes = NoteActions({}, {}, {}, {}),
     panel = { PanelActions({}, {}, {}, { _, _ -> }, {}, {}, {}, {}) },
     asks = AskActions({}, {}, {}, {}, {}, {}),
@@ -113,7 +113,7 @@ class ChatScreenTest {
   @Composable
   private fun Content(ui: ChatUi, draft: TextFieldState, recorded: Recorded) {
     val closed = PanelPlace(standingOpen = false, modalOpen = false, picking = null)
-    ChatContent(ui, draft, closed, actions(recorded), rememberChatTimes())
+    ChatContent(ui, ComposerInput(draft, emptyList()), closed, actions(recorded), rememberChatTimes())
   }
 
   private fun text(resource: org.jetbrains.compose.resources.StringResource) = runBlocking { getString(resource) }

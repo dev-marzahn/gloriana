@@ -1,6 +1,8 @@
 package dev.marzahn.gloriana.ui.testing
 
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import java.awt.EventQueue
 import java.util.concurrent.CountDownLatch
@@ -18,7 +20,9 @@ class WriteGate : Clock {
 
   val writesCaught: Int get() = caught.get()
 
-  suspend fun awaitCaught() = withTimeout(CAUGHT_WAIT_MILLIS) { while (caught.get() == 0) delay(POLL_MILLIS) }
+  suspend fun awaitCaught() = withContext(Dispatchers.Default) {
+    withTimeout(CAUGHT_WAIT_MILLIS) { while (caught.get() == 0) delay(POLL_MILLIS) }
+  }
 
   fun hold() {
     caught.set(0)

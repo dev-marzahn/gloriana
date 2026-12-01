@@ -4,11 +4,9 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyItemScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.toggleable
-import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -16,7 +14,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation3.runtime.NavKey
 import dev.marzahn.gloriana.logic.storage.IdFactory
@@ -32,7 +29,6 @@ import dev.marzahn.gloriana.ui.components.ListDensity
 import dev.marzahn.gloriana.ui.components.ListRow
 import dev.marzahn.gloriana.ui.components.RetryNote
 import dev.marzahn.gloriana.ui.components.RowLine
-import dev.marzahn.gloriana.ui.components.RowSelection
 import dev.marzahn.gloriana.ui.components.RowTile
 import dev.marzahn.gloriana.ui.components.Skeleton
 import dev.marzahn.gloriana.ui.components.listMotion
@@ -76,7 +72,6 @@ import dev.marzahn.gloriana.ui.resources.connections_error_detail
 import dev.marzahn.gloriana.ui.resources.create
 import dev.marzahn.gloriana.ui.resources.create_connection
 import dev.marzahn.gloriana.ui.resources.ic_add_20
-import dev.marzahn.gloriana.ui.resources.ic_chevron_right
 import dev.marzahn.gloriana.ui.resources.ic_hub
 import dev.marzahn.gloriana.ui.resources.ic_hub_20
 import dev.marzahn.gloriana.ui.resources.ic_image
@@ -96,22 +91,13 @@ import dev.marzahn.gloriana.ui.resources.passphrase_row_short
 import dev.marzahn.gloriana.ui.resources.settings_group_connections
 import dev.marzahn.gloriana.ui.resources.settings_nothing_picked
 import dev.marzahn.gloriana.ui.resources.settings_nothing_picked_text
+import dev.marzahn.gloriana.ui.settings.shortcuts.ShortcutButtonsRoute
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import dev.marzahn.gloriana.ui.theme.Navigation
-import org.jetbrains.compose.resources.DrawableResource
-import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
 import kotlin.uuid.Uuid
-
-private val ChevronSize = 24.dp
-
-class SettingsActions(
-  val onOpen: (NavKey) -> Unit,
-  val onCreate: () -> Unit,
-  val onIntent: (SettingsIntent) -> Unit,
-)
 
 internal val StoredConnections = StoredRows(
   RowIdentity<ConnectionRowState>(ConnectionRowState::id) { it.connection.fields.name },
@@ -119,6 +105,12 @@ internal val StoredConnections = StoredRows(
 ) { row, work, onConfirm, onDismiss ->
   DeleteConnectionQuestion(row.connection, row.isDefault, work, onConfirm, onDismiss)
 }
+
+class SettingsActions(
+  val onOpen: (NavKey) -> Unit,
+  val onCreate: () -> Unit,
+  val onIntent: (SettingsIntent) -> Unit,
+)
 
 internal fun SettingsState.rowsAtWork(pageInDetail: Uuid?): List<RowAtWork<ConnectionRowState>> =
   (connections as? ConnectionsList.Loaded)?.rows?.let { StoredConnections.atWork(it, rowWork, pageInDetail) }.orEmpty()
@@ -274,16 +266,14 @@ private fun LazyItemScope.Item(scope: ListScope, item: SettingsItem) = with(scop
     )
     SettingsItem.ModelSettings -> DestinationRow(
       stringResource(Res.string.model_settings),
-      stringResource(
-        if (density == ListDensity.Pane) Res.string.model_settings_row_short else Res.string.model_settings_row,
-      ),
+      explanationFor(density, Res.string.model_settings_row, Res.string.model_settings_row_short),
       Res.drawable.ic_tune_20,
       selected == ModelSettingsRoute,
       density,
     ) { actions.onOpen(ModelSettingsRoute) }
     SettingsItem.Passphrase -> DestinationRow(
       stringResource(Res.string.passphrase),
-      stringResource(if (density == ListDensity.Pane) Res.string.passphrase_row_short else Res.string.passphrase_row),
+      explanationFor(density, Res.string.passphrase_row, Res.string.passphrase_row_short),
       Res.drawable.ic_password_20,
       selected == PassphraseRoute,
       density,
@@ -291,6 +281,10 @@ private fun LazyItemScope.Item(scope: ListScope, item: SettingsItem) = with(scop
     SettingsItem.LoadImages -> LoadImagesRow(state.loadsImages, density) {
       actions.onIntent(SettingsIntent.LoadImages(it))
     }
+    SettingsItem.ShortcutButtons ->
+      ShortcutButtonsRow(state.shortcutButtons, selected == ShortcutButtonsRoute, density) {
+        actions.onOpen(ShortcutButtonsRoute)
+      }
     SettingsItem.StartTabRow -> StartTabRow(
       state.startTab,
       density,
@@ -303,9 +297,7 @@ private fun LazyItemScope.Item(scope: ListScope, item: SettingsItem) = with(scop
 private fun LoadImagesRow(loads: Boolean, density: ListDensity, onChange: (Boolean) -> Unit) {
   ListRow(
     name = stringResource(Res.string.load_images),
-    line = RowLine.Explanation(
-      stringResource(if (density == ListDensity.Pane) Res.string.load_images_row_short else Res.string.load_images_row),
-    ),
+    line = explanationFor(density, Res.string.load_images_row, Res.string.load_images_row_short),
     onClick = null,
     modifier = Modifier.toggleable(loads, role = Role.Switch, onValueChange = onChange),
     density = density,
@@ -343,33 +335,3 @@ private fun ConnectionRow(
   )
 }
 
-@Composable
-private fun DestinationRow(
-  name: String,
-  line: String,
-  icon: DrawableResource,
-  selected: Boolean,
-  density: ListDensity,
-  onClick: () -> Unit,
-) {
-  ListRow(
-    name = name,
-    line = RowLine.Explanation(line),
-    onClick = onClick,
-    selection = if (selected) RowSelection.Selected else RowSelection.Unselected,
-    density = density,
-    trailing = if (density == ListDensity.Pane) {
-      null
-    } else {
-      {
-        Icon(
-          painterResource(Res.drawable.ic_chevron_right),
-          null,
-          Modifier.size(ChevronSize),
-          tint = GlorianaTheme.colors.textMuted,
-        )
-      }
-    },
-    avatar = { RowTile(icon, density) },
-  )
-}

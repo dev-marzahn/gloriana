@@ -30,7 +30,7 @@ class ConnectionCommandsTest {
     }
 
     fun impactAskedFor(connection: Connection): DeleteImpact = runBlocking {
-      commands.onStored.askToDelete(connection.id)
+      commands.onStored.deletes.askToDelete(connection.id)
       withTimeout(WAIT_MILLIS) {
         val asked = sessions.work(connection.id).first { it.activity is ItemActivity.ConfirmingDelete }
         assertIs<ItemActivity.ConfirmingDelete>(asked.activity).impact

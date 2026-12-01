@@ -118,11 +118,14 @@ class ChatPanelTest {
     backgroundRefused = false,
   )
 
+  @Composable
+  private fun rememberBlankInput() = ComposerInput(remember { TextFieldState() }, emptyList())
+
   private fun ComposeUiTest.showModalPanel(panel: Panel, back: BackInput = BackInput()) {
     val actions = ChatScreenActions(
       header = HeaderActions({}, { _, _ -> }),
       messages = MessageActions({}, {}),
-      composer = ComposerActions({}, {}),
+      composer = ComposerActions({}, {}, {}),
       notes = NoteActions({}, {}, {}, {}),
       panel = { PanelActions({}, { panel.dismissed++ }, {}, { _, _ -> }, {}, {}, {}, {}) },
       asks = AskActions({}, {}, {}, {}, {}, {}),
@@ -135,7 +138,7 @@ class ChatPanelTest {
         GlorianaTheme(WidthClass.of(Phone)) {
           val place = PanelPlace(standingOpen = false, modalOpen = panel.open, picking = null)
           val ui = ChatUi(ChatPageState.Shown(page), note = null, ask = null)
-          ChatContent(ui, remember { TextFieldState() }, place, actions, rememberChatTimes())
+          ChatContent(ui, rememberBlankInput(), place, actions, rememberChatTimes())
         }
       }
     }
@@ -202,7 +205,7 @@ class ChatPanelTest {
       if (standing) toggles.standingOpen = opens
     },
     messages = MessageActions({}, {}),
-    composer = ComposerActions({}, {}),
+    composer = ComposerActions({}, {}, {}),
     notes = NoteActions({}, {}, {}, {}),
     panel = { PanelActions({}, {}, {}, { _, _ -> }, {}, {}, {}, {}) },
     asks = AskActions({}, {}, {}, {}, {}, {}),
@@ -216,7 +219,7 @@ class ChatPanelTest {
         GlorianaTheme(WidthClass.of(width)) {
           val place = PanelPlace(standingOpen = toggles.standingOpen, modalOpen = false, picking = null)
           val ui = ChatUi(ChatPageState.Shown(page), note = null, ask = null)
-          ChatContent(ui, remember { TextFieldState() }, place, actions, rememberChatTimes())
+          ChatContent(ui, rememberBlankInput(), place, actions, rememberChatTimes())
         }
       }
     }
@@ -264,7 +267,7 @@ class ChatPanelTest {
       GlorianaTheme(WidthClass.of(Expanded)) {
         val place = PanelPlace(standingOpen = toggles.standingOpen, modalOpen = false, picking = null)
         val ui = ChatUi(ChatPageState.Shown(page), note = null, ask = null)
-        ChatContent(ui, remember { TextFieldState() }, place, chatActions(toggles), rememberChatTimes())
+        ChatContent(ui, rememberBlankInput(), place, chatActions(toggles), rememberChatTimes())
       }
     }
     val thisChat = text(Res.string.chat_settings_this_chat)
@@ -290,7 +293,7 @@ class ChatPanelTest {
           GlorianaTheme(WidthClass.of(Expanded)) {
             val place = PanelPlace(standingOpen = toggles.standingOpen, modalOpen = false, picking = null)
             val ui = ChatUi(ChatPageState.Shown(page), note = null, ask = null)
-            ChatContent(ui, remember { TextFieldState() }, place, actions, rememberChatTimes())
+            ChatContent(ui, rememberBlankInput(), place, actions, rememberChatTimes())
           }
         }
       }

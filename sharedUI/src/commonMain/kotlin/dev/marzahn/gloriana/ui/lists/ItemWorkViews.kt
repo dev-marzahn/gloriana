@@ -29,6 +29,17 @@ fun ItemWorkNotes(
   modifier: Modifier = Modifier,
 ) {
   if (work.notMadeDefault) NotMadeDefaultNote(name, onMakeDefault, modifier)
+  ItemNotDeletedNote(work, name, default, onAskToDelete, modifier)
+}
+
+@Composable
+fun ItemNotDeletedNote(
+  work: ItemWork,
+  name: String,
+  default: DefaultDeletion,
+  onAskToDelete: () -> Unit,
+  modifier: Modifier = Modifier,
+) {
   work.notDeleted?.let { why -> NotDeletedNote(why, name, default, onAskToDelete, modifier) }
 }
 

@@ -17,10 +17,13 @@ import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
@@ -54,41 +57,70 @@ private val SendSize = 40.dp
 private val SendSizeExpanded = 36.dp
 private val SendIconSize = 20.dp
 
-class ComposerActions(val onSend: () -> Unit, val onStop: () -> Unit)
+class ComposerActions(val onSend: () -> Unit, val onStop: () -> Unit, val onAddShortcuts: () -> Unit)
 
 enum class ComposerButton { Send, Stop, Disabled }
 
 @Composable
 internal fun ChatComposer(
-  draft: TextFieldState,
+  input: ComposerInput,
   button: ComposerButton,
   actions: ComposerActions,
   modifier: Modifier = Modifier,
 ) {
+  val spacing = GlorianaTheme.spacing
+  val draft = input.draft
+  val interaction = remember { MutableInteractionSource() }
+  val insertion = remember(draft) { Insertion(draft) }
+  LaunchedEffect(insertion) { insertion.focusFieldWhenAsked() }
+  LaunchedEffect(insertion) { insertion.keepSelectionWhileFocused() }
+  Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(spacing.s8)) {
+    ShortcutBar(input.shortcuts, insertion, actions.onAddShortcuts)
+    Column(verticalArrangement = Arrangement.spacedBy(spacing.s6)) {
+      ComposerBox(draft, button, actions, interaction, insertion)
+      if (enterSends) KeyHints(Modifier.padding(horizontal = spacing.s16))
+    }
+  }
+}
+
+@Composable
+private fun ComposerBox(
+  draft: TextFieldState,
+  button: ComposerButton,
+  actions: ComposerActions,
+  interaction: MutableInteractionSource,
+  insertion: Insertion,
+) {
   val colors = GlorianaTheme.colors
   val spacing = GlorianaTheme.spacing
   val shape = GlorianaTheme.shapes.panel
-  val interaction = remember { MutableInteractionSource() }
   val focused by interaction.collectIsFocusedAsState()
   val canSend = button == ComposerButton.Send && draft.text.isNotBlank()
-  Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(spacing.s6)) {
-    Row(
+  Row(
+    Modifier
+      .fillMaxWidth()
+      .lookShadow(GlorianaTheme.shadows.soft, shape)
+      .background(colors.raised, shape)
+      .border(if (focused) 2.dp else 1.dp, if (focused) colors.accent else colors.borderStrong, shape)
+      .padding(start = spacing.s16, end = spacing.s8, top = spacing.s8, bottom = spacing.s8),
+    verticalAlignment = Alignment.Bottom,
+    horizontalArrangement = Arrangement.spacedBy(spacing.s8),
+  ) {
+    ComposerField(
+      draft,
+      actions,
+      canSend,
+      interaction,
       Modifier
-        .fillMaxWidth()
-        .lookShadow(GlorianaTheme.shadows.soft, shape)
-        .background(colors.raised, shape)
-        .border(if (focused) 2.dp else 1.dp, if (focused) colors.accent else colors.borderStrong, shape)
-        .padding(start = spacing.s16, end = spacing.s8, top = spacing.s8, bottom = spacing.s8),
-      verticalAlignment = Alignment.Bottom,
-      horizontalArrangement = Arrangement.spacedBy(spacing.s8),
-    ) {
-      ComposerField(draft, actions, canSend, interaction, Modifier.weight(1f).align(Alignment.CenterVertically))
-      when (button) {
-        ComposerButton.Stop -> RoundButton(ComposerButton.Stop, enabled = true, actions.onStop)
-        ComposerButton.Send, ComposerButton.Disabled -> RoundButton(ComposerButton.Send, canSend, actions.onSend)
-      }
+        .weight(1f)
+        .align(Alignment.CenterVertically)
+        .focusRequester(insertion.focus)
+        .onFocusChanged { insertion.focusChanged(it.isFocused) },
+    )
+    when (button) {
+      ComposerButton.Stop -> RoundButton(ComposerButton.Stop, enabled = true, actions.onStop)
+      ComposerButton.Send, ComposerButton.Disabled -> RoundButton(ComposerButton.Send, canSend, actions.onSend)
     }
-    if (enterSends) KeyHints(Modifier.padding(horizontal = spacing.s16))
   }
 }
 

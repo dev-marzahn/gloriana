@@ -49,6 +49,10 @@ internal sealed interface SettingsItem {
     override val key = "load-images"
   }
 
+  data object ShortcutButtons : SettingsItem {
+    override val key = "shortcut-buttons"
+  }
+
   data object StartTabRow : SettingsItem {
     override val key = "start-tab"
   }
@@ -80,6 +84,7 @@ internal class SettingsRows(state: SettingsState, inPane: Boolean, reordering: B
     }
     add(SettingsItem.Group(Res.string.settings_group_chats))
     add(SettingsItem.LoadImages)
+    add(SettingsItem.ShortcutButtons)
     add(SettingsItem.Group(Res.string.settings_group_opening))
     add(SettingsItem.StartTabRow)
   }

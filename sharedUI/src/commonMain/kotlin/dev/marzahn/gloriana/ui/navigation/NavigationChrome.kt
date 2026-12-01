@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
@@ -23,19 +22,16 @@ import androidx.compose.material3.NavigationRail
 import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.NavigationRailItemColors
 import androidx.compose.material3.NavigationRailItemDefaults
-import androidx.compose.material3.PlainTooltip
 import androidx.compose.material3.Text
-import androidx.compose.material3.TooltipAnchorPosition
-import androidx.compose.material3.TooltipBox
-import androidx.compose.material3.TooltipDefaults
 import androidx.compose.material3.VerticalDivider
-import androidx.compose.material3.rememberTooltipState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import dev.marzahn.gloriana.ui.components.AppMark
+import dev.marzahn.gloriana.ui.components.GlorianaTooltip
+import dev.marzahn.gloriana.ui.components.TooltipSide
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import dev.marzahn.gloriana.ui.theme.LookColors
 import dev.marzahn.gloriana.ui.theme.focusRing
@@ -164,7 +160,6 @@ internal fun WorkbenchRail(current: Destination, onSelect: (Destination) -> Unit
   }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun IconOnlyRailItem(
   destination: Destination,
@@ -175,16 +170,7 @@ private fun IconOnlyRailItem(
 ) {
   val label = stringResource(destination.label)
   val source = remember { MutableInteractionSource() }
-  TooltipBox(
-    positionProvider = TooltipDefaults.rememberTooltipPositionProvider(TooltipAnchorPosition.End),
-    tooltip = {
-      PlainTooltip(containerColor = GlorianaTheme.colors.inverse, contentColor = GlorianaTheme.colors.inverseFg) {
-        Text(label)
-      }
-    },
-    state = rememberTooltipState(),
-    modifier = modifier,
-  ) {
+  GlorianaTooltip(label, modifier, TooltipSide.End) {
     NavigationRailItem(
       selected = selected,
       onClick = { onSelect(destination) },
