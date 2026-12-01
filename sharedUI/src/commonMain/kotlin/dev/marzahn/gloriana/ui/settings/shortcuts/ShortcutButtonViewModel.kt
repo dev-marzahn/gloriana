@@ -61,7 +61,7 @@ sealed interface ShortcutPageState {
 
     val losesEditsOnLeave: Boolean get() = session.losesEditsOnLeave
 
-    val canSave: Boolean get() = session.canSave(route)
+    val canSave: Boolean get() = session.canSave
   }
 }
 

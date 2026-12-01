@@ -1,5 +1,6 @@
 package dev.marzahn.gloriana.logic.contextlog
 
+import dev.marzahn.gloriana.logic.chat.MessageRole
 import dev.marzahn.gloriana.logic.connection.ConnectionFields
 import dev.marzahn.gloriana.logic.connection.promptBudget
 import dev.marzahn.gloriana.logic.presets.FilledWith
@@ -33,8 +34,8 @@ internal fun SentRequest.logged(id: Uuid): ContextLog = ContextLog(
     failure = null,
     model = connection.model,
     total = prompt.total,
-    latestMessage = prompt.sections.lastOrNull { it.origin is SectionOrigin.Message }?.section?.text.orEmpty()
-      .take(LATEST_MESSAGE_CHARACTERS),
+    latestMessage = latestMessage?.text.orEmpty().take(LATEST_MESSAGE_CHARACTERS),
+    latestMessageBy = latestMessage?.by ?: MessageRole.User,
     writesAs = writesAs,
   ),
   host = Url(connection.baseUrl).host,
@@ -45,6 +46,13 @@ internal fun SentRequest.logged(id: Uuid): ContextLog = ContextLog(
   dropped = prompt.dropped.map { logged(it) },
   firedEntries = emptyList(),
 )
+
+private class LatestMessage(val text: String, val by: MessageRole)
+
+private val SentRequest.latestMessage: LatestMessage?
+  get() = prompt.sections.asReversed().firstNotNullOfOrNull { counted ->
+    (counted.origin as? SectionOrigin.Message)?.let { LatestMessage(counted.section.text, it.by) }
+  }
 
 private val SentRequest.writesAs: String
   get() = when (kind) {

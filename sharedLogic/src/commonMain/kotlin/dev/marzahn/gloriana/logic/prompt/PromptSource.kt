@@ -3,6 +3,7 @@ package dev.marzahn.gloriana.logic.prompt
 import dev.marzahn.gloriana.logic.characters.CharacterFields
 import dev.marzahn.gloriana.logic.characters.Pronouns
 import dev.marzahn.gloriana.logic.chat.ChatMessage
+import dev.marzahn.gloriana.logic.chat.MessageRole
 import dev.marzahn.gloriana.logic.connection.ConnectionFields
 import dev.marzahn.gloriana.logic.connection.api.PromptSection
 import dev.marzahn.gloriana.logic.personas.PersonaInPrompt
@@ -29,7 +30,7 @@ class PromptSource(
 sealed interface SectionOrigin {
   data class Entry(val name: String, val filledWith: FilledWith?) : SectionOrigin
 
-  data class Message(val id: Uuid) : SectionOrigin
+  data class Message(val id: Uuid, val by: MessageRole) : SectionOrigin
 
   data object NewChat : SectionOrigin
 

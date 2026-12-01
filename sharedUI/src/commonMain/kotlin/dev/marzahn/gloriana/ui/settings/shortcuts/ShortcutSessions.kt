@@ -50,8 +50,7 @@ data class ShortcutSession(
 
   val losesEditsOnLeave: Boolean get() = unsaved?.losesEditsOnLeave == true
 
-  fun canSave(route: ShortcutButtonRoute): Boolean =
-    isIdle && unsaved != null && (route is ShortcutButtonRoute.New || unsaved.hasChanges)
+  val canSave: Boolean get() = isIdle && unsaved?.hasChanges == true
 
   val holdsNothing: Boolean
     get() = unsaved?.holdsNothingBeyondTheStoredValue != false && work.holdsNothing && refusals.isEmpty() &&

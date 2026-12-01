@@ -21,6 +21,7 @@
     <string name="log_mark_after">· %1$s</string>
     <string name="log_failed_spoken">failed</string>
     <string name="log_answering_you">Answering You: %1$s</string>
+    <string name="log_answering_character">Answering %1$s: %2$s</string>
     <string name="log_continuing">Continuing %1$s: %2$s</string>
     <string name="log_writing_as">Writing your next message as %1$s</string>
     <string name="log_tokens_and_model">%1$s · %2$s</string>

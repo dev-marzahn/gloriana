@@ -6,6 +6,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollToNodeAction
@@ -151,14 +153,34 @@ class ShortcutScreensTest {
   }
 
   @Test
+  fun aNewButtonCannotBeSavedUntilSomethingIsTyped() = runComposeUiTest {
+    LiveLibrary.use { library ->
+      openShortcutButtons(library, COMPACT_WIDTH)
+      tap(Res.string.create)
+      val save = hasText(getString(Res.string.save)) and hasClickAction()
+      waitFor(save)
+      onNode(save).assertIsNotEnabled()
+
+      type(LABEL_FIELD, " ")
+      onNode(save).assertIsNotEnabled()
+
+      type(LABEL_FIELD, "Scene break")
+      onNode(save).assertIsEnabled()
+    }
+  }
+
+  @Test
   fun aButtonWithoutLabelOrTextIsRefused() = runComposeUiTest {
     LiveLibrary.use { library ->
       openShortcutButtons(library, COMPACT_WIDTH)
       tap(Res.string.create)
-      type(LABEL_FIELD, " ")
+      type(TEXT_FIELD, "* * *")
       tap(Res.string.save)
-
       waitFor(hasText(getString(Res.string.shortcut_refused_empty_label), substring = true))
+
+      type(LABEL_FIELD, "Scene break")
+      type(TEXT_FIELD, "")
+      tap(Res.string.save)
       waitFor(hasText(getString(Res.string.shortcut_refused_empty_text), substring = true))
       assertEquals(emptyList(), library.stored())
     }

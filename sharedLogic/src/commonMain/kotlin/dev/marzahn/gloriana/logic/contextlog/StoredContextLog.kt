@@ -75,6 +75,7 @@ internal fun ContextLog.toEntity(): ContextLogEntity = ContextLogEntity(
     totalTokens = summary.total.tokens,
     totalKind = summary.total.kind,
     latestMessage = summary.latestMessage,
+    latestMessageBy = summary.latestMessageBy,
     writesAs = summary.writesAs,
   ),
   details = StoredJson.encodeToString(
@@ -113,6 +114,7 @@ internal fun ContextLogSummaryColumns.toSummary(): ContextLogSummary = ContextLo
   model = model,
   total = TokenCount(totalTokens, totalKind),
   latestMessage = latestMessage,
+  latestMessageBy = latestMessageBy,
   writesAs = writesAs,
 )
 

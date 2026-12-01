@@ -1,5 +1,6 @@
 package dev.marzahn.gloriana.logic.contextlog
 
+import dev.marzahn.gloriana.logic.chat.MessageRole
 import dev.marzahn.gloriana.logic.connection.api.SectionRole
 import dev.marzahn.gloriana.logic.presets.WrapperPrompt
 import dev.marzahn.gloriana.logic.tokens.TokenCount
@@ -30,6 +31,7 @@ data class ContextLogSummary(
   val model: String,
   val total: TokenCount,
   val latestMessage: String,
+  val latestMessageBy: MessageRole,
   val writesAs: String,
 )
 

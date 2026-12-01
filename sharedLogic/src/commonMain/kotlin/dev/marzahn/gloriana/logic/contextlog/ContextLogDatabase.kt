@@ -13,6 +13,7 @@ import androidx.room.TypeConverters
 import androidx.room.migration.Migration
 import androidx.sqlite.SQLiteConnection
 import androidx.sqlite.execSQL
+import dev.marzahn.gloriana.logic.chat.MessageRole
 import dev.marzahn.gloriana.logic.storage.StorageConverters
 import dev.marzahn.gloriana.logic.storage.withBundledDriver
 import dev.marzahn.gloriana.logic.tokens.CountKind
@@ -37,6 +38,7 @@ internal data class ContextLogSummaryColumns(
   val totalTokens: Int,
   val totalKind: CountKind,
   val latestMessage: String,
+  @ColumnInfo(defaultValue = "User") val latestMessageBy: MessageRole,
   @ColumnInfo(defaultValue = "") val writesAs: String,
 )
 
@@ -46,8 +48,8 @@ internal interface ContextLogDao {
   suspend fun insert(log: ContextLogEntity)
 
   @Query(
-    "SELECT id, chatId, sentAt, kind, failure, model, totalTokens, totalKind, latestMessage, writesAs " +
-      "FROM $CONTEXT_LOGS_TABLE WHERE chatId = :chatId $NEWEST_FIRST",
+    "SELECT id, chatId, sentAt, kind, failure, model, totalTokens, totalKind, " +
+      "latestMessage, latestMessageBy, writesAs FROM $CONTEXT_LOGS_TABLE WHERE chatId = :chatId $NEWEST_FIRST",
   )
   fun summaries(chatId: Uuid): Flow<List<ContextLogSummaryColumns>>
 
@@ -79,8 +81,11 @@ internal interface ContextLogDao {
 internal const val CONTEXT_LOG_VERSION = 2
 private const val FIRST_CONTEXT_LOG_VERSION = 1
 
-internal object AddWritesAs : Migration(FIRST_CONTEXT_LOG_VERSION, CONTEXT_LOG_VERSION) {
+internal object AddAuthors : Migration(FIRST_CONTEXT_LOG_VERSION, CONTEXT_LOG_VERSION) {
   override fun migrate(connection: SQLiteConnection) {
+    connection.execSQL(
+      "ALTER TABLE `$CONTEXT_LOGS_TABLE` ADD COLUMN `latestMessageBy` TEXT NOT NULL DEFAULT 'User'",
+    )
     connection.execSQL("ALTER TABLE `$CONTEXT_LOGS_TABLE` ADD COLUMN `writesAs` TEXT NOT NULL DEFAULT ''")
   }
 }
@@ -93,4 +98,4 @@ abstract class ContextLogDatabase : RoomDatabase() {
 
 internal fun RoomDatabase.Builder<ContextLogDatabase>.buildContextLogDatabase(
   queries: CoroutineDispatcher,
-): ContextLogDatabase = withBundledDriver(queries).addMigrations(AddWritesAs).build()
+): ContextLogDatabase = withBundledDriver(queries).addMigrations(AddAuthors).build()

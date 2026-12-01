@@ -17,6 +17,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.v2.runComposeUiTest
+import dev.marzahn.gloriana.logic.chat.MessageRole
 import dev.marzahn.gloriana.logic.connection.api.SectionRole
 import dev.marzahn.gloriana.logic.contextlog.CharacterPart
 import dev.marzahn.gloriana.logic.contextlog.ContextLog
@@ -126,6 +127,19 @@ class ContextLogScreensTest {
     fun row(spoken: String) = onNode(hasContentDescription(spoken, substring = true))
     row("Continue, Continuing Ada: The lamp is lit., ").assertIsDisplayed()
     row("Impersonate, Writing your next message as Wren, ").assertIsDisplayed()
+  }
+
+  @Test
+  fun `a Swipe answering the Character's message names the Character, not You`() = runComposeUiTest {
+    val swiped = summary(
+      kind = RequestKind.Swipe,
+      latest = "Hello from the stub host",
+      latestBy = MessageRole.Character,
+      writesAs = "Ada",
+    )
+    showList(StoredValue.Found(listOf(swiped)))
+    onNode(hasContentDescription("Swipe, Answering Ada: Hello from the stub host, ", substring = true))
+      .assertIsDisplayed()
   }
 
   @Test

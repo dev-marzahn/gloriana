@@ -47,6 +47,7 @@ data class ShownMessage(
   val sideFailure: SideFailure?,
 ) {
   val beingWritten: Boolean get() = look.streaming
+  val copyable: Boolean get() = !beingWritten || text.isNotEmpty()
   val storedSwipes: Int get() = swipes?.count ?: 1
 }
 

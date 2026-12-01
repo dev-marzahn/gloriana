@@ -14,6 +14,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.marzahn.gloriana.logic.chat.MessageRole
 import dev.marzahn.gloriana.logic.contextlog.ContextLogSummary
 import dev.marzahn.gloriana.logic.contextlog.RequestKind
 import dev.marzahn.gloriana.ui.chats.ChatTimes
@@ -45,6 +46,7 @@ import dev.marzahn.gloriana.ui.resources.context_logs_empty_text
 import dev.marzahn.gloriana.ui.resources.context_logs_error
 import dev.marzahn.gloriana.ui.resources.context_logs_lede
 import dev.marzahn.gloriana.ui.resources.ic_receipt_long
+import dev.marzahn.gloriana.ui.resources.log_answering_character
 import dev.marzahn.gloriana.ui.resources.log_answering_you
 import dev.marzahn.gloriana.ui.resources.log_continuing
 import dev.marzahn.gloriana.ui.resources.log_writing_as
@@ -127,7 +129,10 @@ private fun LogGroup(
 
 @Composable
 private fun purpose(log: ContextLogSummary): String = when (log.kind) {
-  RequestKind.Reply, RequestKind.Swipe -> stringResource(Res.string.log_answering_you, log.latestMessage)
+  RequestKind.Reply, RequestKind.Swipe -> when (log.latestMessageBy) {
+    MessageRole.User -> stringResource(Res.string.log_answering_you, log.latestMessage)
+    MessageRole.Character -> stringResource(Res.string.log_answering_character, log.writesAs, log.latestMessage)
+  }
   RequestKind.Continue -> stringResource(Res.string.log_continuing, log.writesAs, log.latestMessage)
   RequestKind.Impersonate -> stringResource(Res.string.log_writing_as, log.writesAs)
 }

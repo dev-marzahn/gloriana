@@ -31,10 +31,13 @@ private const val BETWEEN_MESSAGES = "\n\n"
 internal fun rememberMessageCopier(onCopy: (CopiedText) -> Unit): (List<ShownMessage>, CopiedText) -> Unit {
   val clipboard = LocalClipboard.current
   val scope = rememberCoroutineScope()
-  return { copied, what ->
-    scope.launch {
-      clipboard.setClipEntry(plainTextClip(copied.joinToString(BETWEEN_MESSAGES) { it.text }))
-      onCopy(what)
+  return { asked, what ->
+    val copied = asked.filter { it.copyable }
+    if (copied.isNotEmpty()) {
+      scope.launch {
+        clipboard.setClipEntry(plainTextClip(copied.joinToString(BETWEEN_MESSAGES) { it.text }))
+        onCopy(what)
+      }
     }
   }
 }

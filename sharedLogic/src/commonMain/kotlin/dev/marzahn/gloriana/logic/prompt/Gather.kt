@@ -94,7 +94,7 @@ private class Gatherer(
   )
 
   private fun message(message: ChatMessage): AssembledSection? =
-    asStored(message.role.sectionRole, message.shown.text, SectionOrigin.Message(message.id))
+    asStored(message.role.sectionRole, message.shown.text, SectionOrigin.Message(message.id, message.role))
 
   private fun exampleMessages(): List<Gathered> = character.exampleMessages
     .split(exampleStart)

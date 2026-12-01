@@ -3,7 +3,16 @@ package dev.marzahn.gloriana.ui.chats
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.platform.SoftwareKeyboardController
+import androidx.compose.ui.platform.WindowInfo
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
@@ -15,6 +24,7 @@ import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isFocused
+import androidx.compose.ui.test.isNotFocused
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performMouseInput
@@ -22,6 +32,7 @@ import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import dev.marzahn.gloriana.logic.shortcuts.ShortcutButton
 import dev.marzahn.gloriana.logic.shortcuts.ShortcutFields
@@ -60,28 +71,75 @@ class ShortcutBarTest {
     shortcuts: List<ShortcutButton> = listOf(sceneBreak),
     width: Dp = Phone,
     taps: Taps = Taps(),
+    window: Window? = null,
   ) {
     setContent {
       Box(Modifier.size(width, 800.dp)) {
         GlorianaTheme(WidthClass.of(width)) {
           WithoutSystemBars {
-            ChatComposer(
-              ComposerInput(draft, shortcuts, emptyFlow()),
-              ComposerButton.Send,
-              Impersonate("Ash", ImpersonateState.Ready),
-              ComposerActions(
-                onSend = { taps.sent++ },
-                onStop = {},
-                onAddShortcuts = { taps.addShortcuts++ },
-                onImpersonate = {},
-                beforeInsert = { it() },
-              ),
-            )
+            CompositionLocalProvider(
+              LocalWindowInfo provides (window ?: LocalWindowInfo.current),
+              LocalSoftwareKeyboardController provides (window?.keyboard ?: LocalSoftwareKeyboardController.current),
+            ) {
+              Composer(draft, shortcuts, taps)
+            }
           }
         }
       }
     }
     waitForIdle()
+  }
+
+  private class Window : WindowInfo {
+    override var isWindowFocused by mutableStateOf(false)
+    override val containerSize = IntSize(Desktop.value.toInt(), 800)
+    val keyboard = Keyboard()
+  }
+
+  private class Keyboard : SoftwareKeyboardController {
+    var shown = 0
+
+    override fun show() {
+      shown++
+    }
+
+    override fun hide() = Unit
+  }
+
+  @Composable
+  private fun Composer(draft: TextFieldState, shortcuts: List<ShortcutButton>, taps: Taps) {
+    ChatComposer(
+      ComposerInput(draft, shortcuts, emptyFlow()),
+      ComposerButton.Send,
+      Impersonate("Ash", ImpersonateState.Ready),
+      ComposerActions(
+        onSend = { taps.sent++ },
+        onStop = {},
+        onAddShortcuts = { taps.addShortcuts++ },
+        onImpersonate = {},
+        beforeInsert = { it() },
+      ),
+    )
+  }
+
+  @Test
+  fun aTapWhileTheWindowIsAwayFocusesTheFieldAndShowsTheKeyboardOnceTheWindowIsBack() = runComposeUiTest {
+    val draft = TextFieldState("")
+    val window = Window()
+    show(draft, window = window)
+
+    onNode(spoken(sceneBreak)).performClick()
+    onNode(spoken(sceneBreak)).performClick()
+    waitForIdle()
+
+    onNode(hasSetTextAction()).assert(isNotFocused())
+    assertEquals(0, window.keyboard.shown)
+
+    window.isWindowFocused = true
+    waitForIdle()
+
+    onNode(hasSetTextAction()).assert(isFocused())
+    assertEquals(1, window.keyboard.shown)
   }
 
   private fun spoken(button: ShortcutButton): SemanticsMatcher =

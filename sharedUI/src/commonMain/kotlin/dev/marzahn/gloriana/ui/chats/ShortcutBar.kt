@@ -28,6 +28,8 @@ import androidx.compose.ui.input.pointer.PointerEvent
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.PointerInputChange
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.SoftwareKeyboardController
+import androidx.compose.ui.platform.WindowInfo
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.unit.dp
 import dev.marzahn.gloriana.logic.shortcuts.ShortcutButton
@@ -49,6 +51,9 @@ import dev.marzahn.gloriana.ui.resources.shortcut_insert_spoken
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.receiveAsFlow
 import org.jetbrains.compose.resources.stringResource
 
 private val BarMinHeight = 40.dp
@@ -93,10 +98,12 @@ internal class Insertion(private val draft: TextFieldState, private val beforeIn
     focusAsks.trySend(Unit)
   }
 
-  suspend fun focusFieldWhenAsked() {
-    for (ask in focusAsks) {
+  suspend fun focusFieldWhenAsked(window: WindowInfo, keyboard: SoftwareKeyboardController?) {
+    focusAsks.receiveAsFlow().collectLatest {
+      snapshotFlow { window.isWindowFocused }.first { it }
       withFrameNanos {}
       focus.requestFocus()
+      keyboard?.show()
     }
   }
 }

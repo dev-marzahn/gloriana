@@ -101,7 +101,10 @@
         <item quantity="one">Message recalled.</item>
         <item quantity="other">%1$d messages recalled.</item>
     </plurals>
-    <string name="recall_undo_detail">Undo puts them back.</string>
+    <plurals name="recall_undo_detail">
+        <item quantity="one">Undo puts it back.</item>
+        <item quantity="other">Undo puts them back.</item>
+    </plurals>
     <string name="recall_took_reply">The reply being written was discarded.</string>
 
     <string name="leave_selection">Leave selection</string>

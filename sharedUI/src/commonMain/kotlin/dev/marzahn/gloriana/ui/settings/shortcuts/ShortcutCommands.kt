@@ -46,7 +46,7 @@ class ShortcutCommands(
   fun save(route: ShortcutButtonRoute): Set<ShortcutRefusal> {
     val saves = sessions.saves(route)
     val start = saves.startUnless(
-      ready = { session, _ -> session.canSave(route) },
+      ready = { session, _ -> session.canSave },
       refusal = { fields -> fields.refusals.takeIf { it.isNotEmpty() } },
       refused = { session, refusals -> session.copy(refusals = refusals) },
       started = { it.copy(notSaved = null, refusals = emptySet()) },

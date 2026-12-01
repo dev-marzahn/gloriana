@@ -32,6 +32,8 @@ import androidx.compose.ui.input.key.isShiftPressed
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -82,7 +84,9 @@ internal fun ChatComposer(
   val interaction = remember { MutableInteractionSource() }
   val beforeInsert by rememberUpdatedState(actions.beforeInsert)
   val insertion = remember(draft) { Insertion(draft) { insert -> beforeInsert(insert) } }
-  LaunchedEffect(insertion) { insertion.focusFieldWhenAsked() }
+  val window = LocalWindowInfo.current
+  val keyboard = LocalSoftwareKeyboardController.current
+  LaunchedEffect(insertion, window, keyboard) { insertion.focusFieldWhenAsked(window, keyboard) }
   LaunchedEffect(insertion) { insertion.keepSelectionWhileFocused() }
   LaunchedEffect(insertion, input.focusAsks) { input.focusAsks.collect { insertion.askFocus() } }
   Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(spacing.s8)) {

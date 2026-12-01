@@ -30,25 +30,27 @@ import org.jetbrains.compose.resources.stringResource
 internal fun messageMenu(message: ShownMessage, context: BubbleContext): List<MenuItem> {
   val on = context.actions.on
   val id = message.id
-  val notWhileWritten = stringResource(Res.string.message_not_while_written).takeIf { message.beingWritten }
-  val notWhileReply = stringResource(Res.string.message_not_while_reply).takeIf { context.page.generating }
+  val notWhileWritten = stringResource(Res.string.message_not_while_written)
+  val copyBlocked = notWhileWritten.takeUnless { message.copyable }
+  val changeBlocked = notWhileWritten.takeIf { message.beingWritten }
+  val continueBlocked = stringResource(Res.string.message_not_while_reply).takeIf { context.page.generating }
   val continues = id == context.page.continuable
   return listOfNotNull(
-    menuItem(Res.string.message_copy, Res.drawable.ic_content_copy_20) { context.copy(message) },
-    menuItem(Res.string.edit, Res.drawable.ic_edit, notWhileWritten) { on(MessageIntent.StartEdit(id)) },
+    menuItem(Res.string.message_copy, Res.drawable.ic_content_copy_20, copyBlocked) { context.copy(message) },
+    menuItem(Res.string.edit, Res.drawable.ic_edit, changeBlocked) { on(MessageIntent.StartEdit(id)) },
     if (continues) {
-      menuItem(Res.string.message_continue, Res.drawable.ic_text_select_end_20, notWhileReply) {
+      menuItem(Res.string.message_continue, Res.drawable.ic_text_select_end_20, continueBlocked) {
         on(MessageIntent.Continue(id))
       }
     } else {
       null
     },
     if (message.hidden) {
-      menuItem(Res.string.message_unhide, Res.drawable.ic_visibility, notWhileWritten) {
+      menuItem(Res.string.message_unhide, Res.drawable.ic_visibility, changeBlocked) {
         on(MessageIntent.SetHidden(id, false))
       }
     } else {
-      menuItem(Res.string.message_hide, Res.drawable.ic_visibility_off, notWhileWritten) {
+      menuItem(Res.string.message_hide, Res.drawable.ic_visibility_off, changeBlocked) {
         on(MessageIntent.SetHidden(id, true))
       }
     },

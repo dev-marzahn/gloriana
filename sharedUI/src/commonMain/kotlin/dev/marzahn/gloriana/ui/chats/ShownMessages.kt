@@ -6,17 +6,21 @@ import dev.marzahn.gloriana.logic.chat.SwipeState
 import dev.marzahn.gloriana.logic.generation.LiveReply
 import dev.marzahn.gloriana.logic.generation.ReplyKind
 
-fun shownMessages(stored: List<ChatMessage>, live: LiveReply?): List<ShownMessage> {
+fun shownMessages(
+  stored: List<ChatMessage>,
+  live: LiveReply?,
+  swipeShownWhenFailed: Int? = null,
+): List<ShownMessage> {
   val latest = stored.lastOrNull()
   val shown = stored.map { message ->
     val reply = live?.takeIf { it.messageId == message.id }
-    message.shownWith(reply, latest = message == latest)
+    message.shownWith(reply, latest = message == latest, swipeShownWhenFailed)
   }
   val notStoredYet = live?.takeIf { reply -> stored.none { it.id == reply.messageId } }
   return if (notStoredYet == null) shown else shown + notStoredYet.shownAlone()
 }
 
-private fun ChatMessage.shownWith(reply: LiveReply?, latest: Boolean): ShownMessage {
+private fun ChatMessage.shownWith(reply: LiveReply?, latest: Boolean, swipeShownWhenFailed: Int?): ShownMessage {
   val asStored = ShownMessage(
     id,
     byUser = role == MessageRole.User,
@@ -36,14 +40,26 @@ private fun ChatMessage.shownWith(reply: LiveReply?, latest: Boolean): ShownMess
     )
     reply is LiveReply.Writing && reply.kind == ReplyKind.Continue ->
       asStored.copy(text = reply.arrived.text, look = MessageLook.Continuing, sideFailure = null)
-    reply is LiveReply.Failed && reply.kind == ReplyKind.Swipe ->
-      asStored.copy(sideFailure = SideFailure.NewSwipe(reply.failure))
-    reply is LiveReply.Failed && reply.kind == ReplyKind.Continue ->
-      asStored.copy(sideFailure = SideFailure.Continue(reply.failure))
+    reply is LiveReply.Failed -> failedShown(asStored, reply, swipeShownWhenFailed)
     reply is LiveReply.Writing -> asStored.copy(text = reply.arrived.text, look = reply.look())
     else -> asStored.copy(look = reply.look())
   }
 }
+
+private fun ChatMessage.failedShown(
+  asStored: ShownMessage,
+  reply: LiveReply.Failed,
+  swipeShownWhenFailed: Int?,
+): ShownMessage = when {
+  reply.kind == ReplyKind.Swipe && showsTheSwipeThatFailed(swipeShownWhenFailed) ->
+    asStored.copy(look = MessageLook.Failed(reply.failure), sideFailure = null)
+  reply.kind == ReplyKind.Swipe -> asStored.copy(sideFailure = SideFailure.NewSwipe(reply.failure))
+  reply.kind == ReplyKind.Continue -> asStored.copy(sideFailure = SideFailure.Continue(reply.failure))
+  else -> asStored.copy(look = reply.look())
+}
+
+private fun ChatMessage.showsTheSwipeThatFailed(swipeShownWhenFailed: Int?): Boolean =
+  shown.state == SwipeState.Failed && (shown.index == swipeCount - 1 || shown.index == swipeShownWhenFailed)
 
 private fun ChatMessage.swipePlace(latest: Boolean): SwipePlace? {
   val written = role == MessageRole.Character && !isGreeting

@@ -129,7 +129,7 @@ private fun RetryButton(onRetry: () -> Unit) {
 internal fun RecallUndoBox(box: RecallBox, onUndo: () -> Unit, modifier: Modifier = Modifier) {
   val colors = GlorianaTheme.colors
   val headline = pluralStringResource(Res.plurals.messages_recalled, box.count, box.count)
-  val undoLine = stringResource(Res.string.recall_undo_detail)
+  val undoLine = pluralStringResource(Res.plurals.recall_undo_detail, box.count)
   val detail = if (box.tookReply) {
     stringResource(Res.string.two_sentences, undoLine, stringResource(Res.string.recall_took_reply))
   } else {

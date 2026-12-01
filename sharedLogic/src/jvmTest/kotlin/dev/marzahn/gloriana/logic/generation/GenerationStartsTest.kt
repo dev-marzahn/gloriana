@@ -82,6 +82,24 @@ class GenerationStartsTest {
   }
 
   @Test
+  fun aSwipeLogsWhoWroteTheMessageItAnswers() = runBlocking {
+    val chat = harness.chat()
+    replied(chat)
+    val replyId = replied(chat)
+    writer.swipe(chat.id, replyId)
+    harness.settled(chat.id)
+    assertEquals(SENT to MessageRole.User, newestLog(chat.id).let { it.latestMessage to it.latestMessageBy })
+
+    val secondSent = messages(chat.id).last { it.role == MessageRole.User }
+    assertEquals(MessageActionResult.Done, removals.deleteMessages(chat.id, setOf(secondSent.id)))
+    assertEquals(ReplyStartResult.Started(replyId), writer.swipe(chat.id, replyId))
+    harness.settled(chat.id)
+
+    val answered = newestLog(chat.id).let { it.latestMessage to it.latestMessageBy }
+    assertEquals(PLAIN_REPLY.take(answered.first.length) to MessageRole.Character, answered)
+  }
+
+  @Test
   fun aSwipeOrContinueOnAMessageThatIsNotTheLatestReplyIsRefused() = runBlocking {
     val chat = harness.chat()
     replied(chat)
@@ -426,6 +444,61 @@ class GenerationStartsTest {
     assertEquals(0, lastSwipeIndex(replyId))
     assertEquals(emptyList(), drafts())
     harness.gate.open()
+  }
+
+  private suspend fun failedLive(kind: ReplyKind): Pair<Chat, Uuid> {
+    val chat = harness.chat()
+    val failedId = when (kind) {
+      ReplyKind.Reply -> failing { harness.sent(chat.id) }
+      ReplyKind.Swipe -> replied(chat).also { failing { writer.swipe(chat.id, it) } }
+      ReplyKind.Continue -> replied(chat).also { failing { writer.continueMessage(chat.id, it) } }
+    }
+    assertIs<LiveReply.Failed>(harness.settled(chat.id))
+    hostFails.set(false)
+    return chat to failedId
+  }
+
+  private suspend fun <T> failing(start: suspend () -> T): T {
+    hostFails.set(true)
+    return start()
+  }
+
+  private suspend fun liveReply(chatId: Uuid) = writer.replies.first()[chatId]
+
+  private val everyKind = listOf(ReplyKind.Reply, ReplyKind.Swipe, ReplyKind.Continue)
+
+  @Test
+  fun recallingTheMessageAFailedReplyAnswersForgetsTheFailure() = runBlocking {
+    for (kind in everyKind) {
+      val (chat, _) = failedLive(kind)
+
+      assertIs<RecallResult.Recalled>(removals.recall(chat.id, messages(chat.id)[1].id))
+
+      assertNull(liveReply(chat.id), "$kind")
+    }
+  }
+
+  @Test
+  fun deletingTheMessageThatFailedForgetsTheFailure() = runBlocking {
+    for (kind in everyKind) {
+      val (chat, failedId) = failedLive(kind)
+
+      assertEquals(MessageActionResult.Done, removals.deleteMessages(chat.id, setOf(failedId)))
+
+      assertNull(liveReply(chat.id), "$kind")
+    }
+  }
+
+  @Test
+  fun deletingAnotherMessageKeepsTheFailure() = runBlocking {
+    for (kind in everyKind) {
+      val (chat, failedId) = failedLive(kind)
+      val greeting = messages(chat.id).first()
+
+      assertEquals(MessageActionResult.Done, removals.deleteMessages(chat.id, setOf(greeting.id)))
+
+      assertEquals(failedId to kind, liveReply(chat.id)?.let { it.messageId to it.kind })
+    }
   }
 
   @Test

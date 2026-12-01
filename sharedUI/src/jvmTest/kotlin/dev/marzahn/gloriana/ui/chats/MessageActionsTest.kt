@@ -19,6 +19,8 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.KeyInjectionScope
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextEquals
@@ -49,6 +51,14 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import dev.marzahn.gloriana.logic.chat.Chat
+import dev.marzahn.gloriana.logic.chat.ChatMessage
+import dev.marzahn.gloriana.logic.chat.MessageRole
+import dev.marzahn.gloriana.logic.chat.Swipe
+import dev.marzahn.gloriana.logic.chat.SwipeState
+import dev.marzahn.gloriana.logic.connection.api.ModelApiError
+import dev.marzahn.gloriana.logic.generation.LiveReply
+import dev.marzahn.gloriana.logic.generation.ReplyFailure
+import dev.marzahn.gloriana.logic.generation.ReplyKind
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.delete
 import dev.marzahn.gloriana.ui.resources.edit
@@ -63,6 +73,10 @@ import dev.marzahn.gloriana.ui.resources.message_not_while_written
 import dev.marzahn.gloriana.ui.resources.message_recall
 import dev.marzahn.gloriana.ui.resources.message_select
 import dev.marzahn.gloriana.ui.resources.message_unhide
+import dev.marzahn.gloriana.ui.resources.new_swipe_failed
+import dev.marzahn.gloriana.ui.resources.reason_unreachable
+import dev.marzahn.gloriana.ui.resources.reply_failed_because
+import dev.marzahn.gloriana.ui.resources.retry
 import dev.marzahn.gloriana.ui.resources.save
 import dev.marzahn.gloriana.ui.resources.selected_count
 import dev.marzahn.gloriana.ui.resources.swipe_count_spoken
@@ -226,6 +240,67 @@ class MessageActionsTest {
       assertEquals(2, it.size)
     }
   }
+
+  private fun ComposeUiTest.showsOneErrorWithItsReasonAndOneRetry(shownSwipe: Int) {
+    val failedSwipe = ChatMessage(
+      reply.id,
+      position = 2,
+      MessageRole.Character,
+      null,
+      hidden = false,
+      Swipe(shownSwipe, "", "", SwipeState.Failed),
+      swipeCount = 2,
+      newSwipeFailed = false,
+    )
+    val failure = ReplyFailure.Host(ModelApiError.Unreachable)
+    val live = LiveReply.Failed(reply.id, ReplyKind.Swipe, failure)
+    val shown = shownMessages(listOf(failedSwipe), live, swipeShownWhenFailed = shownSwipe)
+    show(listOf(greeting, sent) + shown)
+
+    onAllNodes(hasText(text(Res.string.retry)) and hasClickAction()).assertCountEquals(1)
+    onAllNodesWithText(text(Res.string.new_swipe_failed), substring = true).assertCountEquals(0)
+    val withReason = text(Res.string.reply_failed_because, text(Res.string.reason_unreachable))
+    onAllNodesWithText(withReason, substring = true).assertCountEquals(1)
+  }
+
+  @Test
+  fun `showing the failed new Swipe shows one error with its reason and one Retry`() = runComposeUiTest {
+    showsOneErrorWithItsReasonAndOneRetry(shownSwipe = 1)
+  }
+
+  @Test
+  fun `a Swipe failing on a reply that had already failed shows one error with its reason and one Retry`() =
+    runComposeUiTest {
+      showsOneErrorWithItsReasonAndOneRetry(shownSwipe = 0)
+    }
+
+  @Test
+  fun `a reply being written with no text yet can't be copied, and says why`() = runComposeUiTest {
+    val writing = reply.copy(text = "", look = MessageLook.Writing, swipes = SwipePlace(1, 1, onLatest = true))
+    show(listOf(greeting, sent, writing), writing = true)
+    onNode(emptyWritingBubble).performSemanticsAction(SemanticsActions.OnLongClick)
+    waitForIdle()
+
+    menuItem(Res.string.message_copy)
+      .assertIsNotEnabled()
+      .assert(hasText(text(Res.string.message_not_while_written)))
+  }
+
+  @Test
+  fun `the command key with C copies nothing from a reply being written with no text yet`() = runComposeUiTest {
+    val writing = reply.copy(text = "", look = MessageLook.Writing, swipes = SwipePlace(1, 1, onLatest = true))
+    val screen = show(listOf(greeting, sent, writing), writing = true)
+    val bubble = onNode(emptyWritingBubble)
+    bubble.performSemanticsAction(SemanticsActions.RequestFocus)
+
+    bubble.performKeyInput { withKeyDown(commandKey) { pressKey(Key.C) } }
+    waitForIdle()
+
+    assertTrue(screen.sent.none { it is MessageIntent.Copied })
+  }
+
+  private val emptyWritingBubble = SemanticsMatcher.keyIsDefined(SemanticsActions.OnLongClick) and
+    hasContentDescription("Ada: ")
 
   @Test
   fun `while a reply is written Continue is offered but not available`() = runComposeUiTest {

@@ -9,6 +9,7 @@ import dev.marzahn.gloriana.logic.characters.Pronouns
 import dev.marzahn.gloriana.logic.chat.ChatDeleteResult
 import dev.marzahn.gloriana.logic.chat.ChatLibrary
 import dev.marzahn.gloriana.logic.chat.ChatWritePoint
+import dev.marzahn.gloriana.logic.chat.MessageRole
 import dev.marzahn.gloriana.logic.connection.ApiFormat
 import dev.marzahn.gloriana.logic.connection.ConnectionFields
 import dev.marzahn.gloriana.logic.connection.api.PromptSection
@@ -39,7 +40,7 @@ private const val CAP_BYTES = 128L * 1024L
 private fun sent(chatId: Uuid, at: Long, text: String = "Hello"): SentRequest {
   val section = CountedSection(
     PromptSection(SectionRole.User, text),
-    SectionOrigin.Message(Uuid.random()),
+    SectionOrigin.Message(Uuid.random(), MessageRole.User),
     TokenCount(1, CountKind.Exact),
   )
   return SentRequest(
