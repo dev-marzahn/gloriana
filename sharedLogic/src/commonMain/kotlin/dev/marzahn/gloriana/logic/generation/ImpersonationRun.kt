@@ -17,7 +17,7 @@ internal class ImpersonationRun(private val generations: GenerationRun, private 
     val text = impersonation.arrived.value.text
     val settled = when (end) {
       GenerationEnd.ChatRemoved, GenerationEnd.Discarded -> null
-      GenerationEnd.Completed -> LiveImpersonation.Written(text, cutOff = null)
+      is GenerationEnd.Completed -> LiveImpersonation.Written(text, cutOff = null)
       is GenerationEnd.Unfinished -> LiveImpersonation.Written(text, cutOff = end.why)
       is GenerationEnd.Failed -> LiveImpersonation.Failed(end.failure)
     }

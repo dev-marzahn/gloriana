@@ -7,8 +7,11 @@ import dev.marzahn.gloriana.logic.chat.ChatRepository
 import dev.marzahn.gloriana.logic.chat.LeftoverDraftsAtStart
 import dev.marzahn.gloriana.logic.chat.ReplyDraft
 import dev.marzahn.gloriana.logic.chat.storage.ReplyRows
+import dev.marzahn.gloriana.logic.prompt.AssemblyWrites
 import dev.marzahn.gloriana.logic.prompt.macros.MacroMoments
 import dev.marzahn.gloriana.logic.prompt.macros.expandMacros
+import dev.marzahn.gloriana.logic.variables.VariableRepository
+import dev.marzahn.gloriana.logic.variables.VariableSession
 import kotlinx.coroutines.flow.Flow
 import kotlin.uuid.Uuid
 
@@ -26,14 +29,16 @@ class ReplyWriter internal constructor(
   private val run: ReplyRun,
   private val live: LiveReplies,
   private val moments: MacroMoments,
+  private val variables: VariableRepository,
 ) : ReplyStarts {
   val replies: Flow<Map<Uuid, LiveReply>> = live.replies
 
   override suspend fun send(chatId: Uuid, text: String): ReplyStartResult {
     if (text.isBlank()) return ReplyStartResult.NothingToSend
     return start(chatId, refusedWhenNoRow = ReplyStartResult.ChatGone) { material ->
-      val macros = material.prompt.macroContext(moments.now(), chatId)
-      rows.startReply(chatId, text.expandMacros(macros), material.characterId)
+      val session = VariableSession(variables.inChat(chatId))
+      val expanded = text.expandMacros(material.prompt.macroContext(moments.now(), chatId, session))
+      rows.startReply(chatId, expanded, material.characterId, AssemblyWrites(session.changes()))
     }
   }
 

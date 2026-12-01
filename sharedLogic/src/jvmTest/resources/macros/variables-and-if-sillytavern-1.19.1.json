@@ -1,0 +1,691 @@
+[
+  {
+    "name": "setvar writes nothing and getvar reads the value back",
+    "text": "[{{setvar::mood::calm}}]{{getvar::mood}}",
+    "chat": {},
+    "global": {},
+    "output": "[]calm",
+    "chatAfter": {
+      "mood": "calm"
+    },
+    "globalAfter": {}
+  },
+  {
+    "name": "getvar of a variable never set is empty",
+    "text": "[{{getvar::missing}}]",
+    "chat": {},
+    "global": {},
+    "output": "[]",
+    "chatAfter": {},
+    "globalAfter": {}
+  },
+  {
+    "name": "getvar takes its name after a space",
+    "text": "{{setvar::mood::calm}}{{getvar mood}}",
+    "chat": {},
+    "global": {},
+    "output": "calm",
+    "chatAfter": {
+      "mood": "calm"
+    },
+    "globalAfter": {}
+  },
+  {
+    "name": "variable names match only as written",
+    "text": "{{setvar::Mood::calm}}[{{getvar::mood}}]",
+    "chat": {},
+    "global": {},
+    "output": "[]",
+    "chatAfter": {
+      "Mood": "calm"
+    },
+    "globalAfter": {}
+  },
+  {
+    "name": "getvar reads a number as its shortest form",
+    "text": "{{setvar::a::007}}{{setvar::b::1.50}}{{setvar::c::1e3}}{{setvar::d::-0}}{{setvar::e::+5}}{{setvar::f::.5}}{{setvar::g::5.}}{{getvar::a}}|{{getvar::b}}|{{getvar::c}}|{{getvar::d}}|{{getvar::e}}|{{getvar::f}}|{{getvar::g}}",
+    "chat": {},
+    "global": {},
+    "output": "7|1.5|1000|0|5|0.5|5",
+    "chatAfter": {
+      "a": "007",
+      "b": "1.50",
+      "c": "1e3",
+      "d": "-0",
+      "e": "+5",
+      "f": ".5",
+      "g": "5."
+    },
+    "globalAfter": {}
+  },
+  {
+    "name": "getvar reads hexadecimal octal and binary numbers",
+    "text": "{{setvar::a::0x10}}{{setvar::b::0o17}}{{setvar::c::0b101}}{{setvar::d::-0x10}}{{setvar::e::0X1f}}{{getvar::a}}|{{getvar::b}}|{{getvar::c}}|{{getvar::d}}|{{getvar::e}}",
+    "chat": {},
+    "global": {},
+    "output": "16|15|5|-0x10|31",
+    "chatAfter": {
+      "a": "0x10",
+      "b": "0o17",
+      "c": "0b101",
+      "d": "-0x10",
+      "e": "0X1f"
+    },
+    "globalAfter": {}
+  },
+  {
+    "name": "getvar writes very large and very small numbers as JavaScript does",
+    "text": "{{setvar::a::1e21}}{{setvar::b::123456789012345678901}}{{setvar::c::0.0000001}}{{setvar::d::0.000001}}{{setvar::e::1e-300}}{{setvar::f::2e308}}{{getvar::a}}|{{getvar::b}}|{{getvar::c}}|{{getvar::d}}|{{getvar::e}}|{{getvar::f}}",
+    "chat": {},
+    "global": {},
+    "output": "1e+21|123456789012345680000|1e-7|0.000001|1e-300|Infinity",
+    "chatAfter": {
+      "a": "1e21",
+      "b": "123456789012345678901",
+      "c": "0.0000001",
+      "d": "0.000001",
+      "e": "1e-300",
+      "f": "2e308"
+    },
+    "globalAfter": {}
+  },
+  {
+    "name": "getvar keeps text that is not a number",
+    "text": "{{setvar::a::NaN}}{{setvar::b::1_000}}{{setvar::c::12px}}{{setvar::d::Infinity}}{{setvar::e::-Infinity}}{{setvar::f::infinity}}{{getvar::a}}|{{getvar::b}}|{{getvar::c}}|{{getvar::d}}|{{getvar::e}}|{{getvar::f}}",
+    "chat": {},
+    "global": {},
+    "output": "NaN|1_000|12px|Infinity|-Infinity|infinity",
+    "chatAfter": {
+      "a": "NaN",
+      "b": "1_000",
+      "c": "12px",
+      "d": "Infinity",
+      "e": "-Infinity",
+      "f": "infinity"
+    },
+    "globalAfter": {}
+  },
+  {
+    "name": "a stored value is read the same way",
+    "text": "{{getvar::a}}|{{getvar::b}}|{{getvar::c}}",
+    "chat": {
+      "a": "007",
+      "b": " 12 ",
+      "c": "words"
+    },
+    "global": {},
+    "output": "7|12|words",
+    "chatAfter": {
+      "a": "007",
+      "b": " 12 ",
+      "c": "words"
+    },
+    "globalAfter": {}
+  },
+  {
+    "name": "setvar with an empty name stays as written",
+    "text": "{{setvar::::v}}",
+    "chat": {},
+    "global": {},
+    "output": "{{setvar::::v}}",
+    "chatAfter": {},
+    "globalAfter": {}
+  },
+  {
+    "name": "setvar keeps the value with its macros expanded",
+    "text": "{{setvar::who::{{char}}}}{{getvar::who}}",
+    "chat": {},
+    "global": {},
+    "output": "Ada",
+    "chatAfter": {
+      "who": "Ada"
+    },
+    "globalAfter": {}
+  },
+  {
+    "name": "setvar can set an empty value",
+    "text": "{{setvar::a::}}[{{getvar::a}}]",
+    "chat": {
+      "a": "x"
+    },
+    "global": {},
+    "output": "[]",
+    "chatAfter": {
+      "a": ""
+    },
+    "globalAfter": {}
+  },
+  {
+    "name": "addvar adds numbers and writes nothing",
+    "text": "[{{addvar::n::3}}]{{getvar::n}}",
+    "chat": {
+      "n": "2"
+    },
+    "global": {},
+    "output": "[]5",
+    "chatAfter": {
+      "n": "5"
+    },
+    "globalAfter": {}
+  },
+  {
+    "name": "addvar to a variable never set starts from it",
+    "text": "{{addvar::n::3}}{{addvar::s::foo}}{{getvar::n}}|{{getvar::s}}",
+    "chat": {},
+    "global": {},
+    "output": "3|foo",
+    "chatAfter": {
+      "n": "3",
+      "s": "foo"
+    },
+    "globalAfter": {}
+  },
+  {
+    "name": "addvar appends text",
+    "text": "{{addvar::a::x}}{{addvar::b::1}}{{addvar::c::abc}}{{addvar::d::abc}}{{getvar::a}}|{{getvar::b}}|{{getvar::c}}|{{getvar::d}}",
+    "chat": {
+      "a": "2",
+      "b": "a",
+      "c": "0",
+      "d": ""
+    },
+    "global": {},
+    "output": "2x|a1|abc|abc",
+    "chatAfter": {
+      "a": "2x",
+      "b": "a1",
+      "c": "abc",
+      "d": "abc"
+    },
+    "globalAfter": {}
+  },
+  {
+    "name": "addvar adds decimals as JavaScript does",
+    "text": "{{addvar::a::0.2}}{{addvar::b::0.25}}{{getvar::a}}|{{getvar::b}}",
+    "chat": {
+      "a": "0.1",
+      "b": "1.5"
+    },
+    "global": {},
+    "output": "0.30000000000000004|1.75",
+    "chatAfter": {
+      "a": "0.30000000000000004",
+      "b": "1.75"
+    },
+    "globalAfter": {}
+  },
+  {
+    "name": "addvar to an empty value adds to zero",
+    "text": "{{addvar::a::5}}{{getvar::a}}",
+    "chat": {
+      "a": ""
+    },
+    "global": {},
+    "output": "5",
+    "chatAfter": {
+      "a": "5"
+    },
+    "globalAfter": {}
+  },
+  {
+    "name": "addvar that would give no number leaves the variable",
+    "text": "[{{addvar::a::-Infinity}}]{{getvar::a}}",
+    "chat": {
+      "a": "Infinity"
+    },
+    "global": {},
+    "output": "[]Infinity",
+    "chatAfter": {
+      "a": "Infinity"
+    },
+    "globalAfter": {}
+  },
+  {
+    "name": "addvar pushes onto a JSON list",
+    "text": "{{addvar::a::3}}{{addvar::b::x}}{{addvar::c::y}}{{addvar::d::2}}{{getvar::a}}|{{getvar::b}}|{{getvar::c}}|{{getvar::d}}",
+    "chat": {
+      "a": "[1,2]",
+      "b": "[{\"b\":1,\"1\":2}]",
+      "c": "[ 1.0 , \"x\" ]",
+      "d": "{\"a\":1}"
+    },
+    "global": {},
+    "output": "[1,2,\"3\"]|[{\"1\":2,\"b\":1},\"x\"]|[1,\"x\",\"y\"]|{\"a\":1}2",
+    "chatAfter": {
+      "a": "[1,2,\"3\"]",
+      "b": "[{\"1\":2,\"b\":1},\"x\"]",
+      "c": "[1,\"x\",\"y\"]",
+      "d": "{\"a\":1}2"
+    },
+    "globalAfter": {}
+  },
+  {
+    "name": "addvar with an empty name stays as written",
+    "text": "{{addvar::::3}}",
+    "chat": {},
+    "global": {},
+    "output": "{{addvar::::3}}",
+    "chatAfter": {},
+    "globalAfter": {}
+  },
+  {
+    "name": "incvar and decvar count and show the new value",
+    "text": "{{incvar::a}}|{{incvar::b}}|{{incvar::new}}|{{decvar::a}}|{{decvar::fresh}}",
+    "chat": {
+      "a": "5",
+      "b": "1.5"
+    },
+    "global": {},
+    "output": "6|2.5|1|5|-1",
+    "chatAfter": {
+      "a": "5",
+      "b": "2.5",
+      "new": "1",
+      "fresh": "-1"
+    },
+    "globalAfter": {}
+  },
+  {
+    "name": "incvar and decvar append to text",
+    "text": "{{incvar::a}}|{{decvar::b}}|{{incvar::c}}",
+    "chat": {
+      "a": "abc",
+      "b": "xyz",
+      "c": ""
+    },
+    "global": {},
+    "output": "abc1|xyz-1|1",
+    "chatAfter": {
+      "a": "abc1",
+      "b": "xyz-1",
+      "c": "1"
+    },
+    "globalAfter": {}
+  },
+  {
+    "name": "incvar pushes onto a JSON list and shows it",
+    "text": "{{incvar::a}}|{{decvar::a}}",
+    "chat": {
+      "a": "[1]"
+    },
+    "global": {},
+    "output": "[1,1]|[1,1,-1]",
+    "chatAfter": {
+      "a": "[1,1,-1]"
+    },
+    "globalAfter": {}
+  },
+  {
+    "name": "incvar takes its name after a space",
+    "text": "{{incvar count}}{{incvar count}}",
+    "chat": {},
+    "global": {},
+    "output": "12",
+    "chatAfter": {
+      "count": "2"
+    },
+    "globalAfter": {}
+  },
+  {
+    "name": "global variables have their own macros",
+    "text": "{{setglobalvar::g::4}}{{addglobalvar::g::1}}{{incglobalvar::g}}|{{decglobalvar::g}}|{{getglobalvar::g}}",
+    "chat": {},
+    "global": {},
+    "output": "6|5|5",
+    "chatAfter": {},
+    "globalAfter": {
+      "g": "5"
+    }
+  },
+  {
+    "name": "chat and global variables are apart",
+    "text": "{{getvar::x}}|{{getglobalvar::x}}|{{setglobalvar::y::1}}[{{getvar::y}}]",
+    "chat": {
+      "x": "chat"
+    },
+    "global": {
+      "x": "global"
+    },
+    "output": "chat|global|[]",
+    "chatAfter": {
+      "x": "chat"
+    },
+    "globalAfter": {
+      "x": "global",
+      "y": "1"
+    }
+  },
+  {
+    "name": "addglobalvar appends and pushes as addvar does",
+    "text": "{{addglobalvar::a::d}}{{addglobalvar::b::e}}{{getglobalvar::a}}|{{getglobalvar::b}}",
+    "chat": {},
+    "global": {
+      "a": "abc",
+      "b": "[]"
+    },
+    "output": "abcd|[\"e\"]",
+    "chatAfter": {},
+    "globalAfter": {
+      "a": "abcd",
+      "b": "[\"e\"]"
+    }
+  },
+  {
+    "name": "if shows its text when the condition is set",
+    "text": "{{if yes}}shown{{/if}}|{{if 1}}one{{/if}}|{{if 0}}zero{{/if}}",
+    "chat": {},
+    "global": {},
+    "output": "shown|one|",
+    "chatAfter": {},
+    "globalAfter": {}
+  },
+  {
+    "name": "if reads off false and 0 in any case as not set",
+    "text": "[{{if off}}a{{/if}}{{if FALSE}}b{{/if}}{{if  0 }}c{{/if}}{{if no}}d{{/if}}{{if true}}e{{/if}}]",
+    "chat": {},
+    "global": {},
+    "output": "[de]",
+    "chatAfter": {},
+    "globalAfter": {}
+  },
+  {
+    "name": "if shows the else text when the condition is not set",
+    "text": "{{if 0}}then{{else}}otherwise{{/if}}|{{if 1}}then{{else}}otherwise{{/if}}",
+    "chat": {},
+    "global": {},
+    "output": "otherwise|then",
+    "chatAfter": {},
+    "globalAfter": {}
+  },
+  {
+    "name": "if reads a chat variable after a dot",
+    "text": "{{if .on}}A{{/if}}|{{if .off}}B{{else}}b{{/if}}|{{if .missing}}C{{else}}c{{/if}}|{{if .blank}}D{{else}}d{{/if}}",
+    "chat": {
+      "on": "1",
+      "off": "false",
+      "blank": "  "
+    },
+    "global": {},
+    "output": "A|b|c|D",
+    "chatAfter": {
+      "on": "1",
+      "off": "false",
+      "blank": "  "
+    },
+    "globalAfter": {}
+  },
+  {
+    "name": "if reads a global variable after a dollar sign",
+    "text": "{{if $on}}A{{/if}}|{{if $missing}}B{{else}}b{{/if}}",
+    "chat": {},
+    "global": {
+      "on": "yes"
+    },
+    "output": "A|b",
+    "chatAfter": {},
+    "globalAfter": {
+      "on": "yes"
+    }
+  },
+  {
+    "name": "an exclamation mark inverts the condition",
+    "text": "{{if !.on}}A{{else}}a{{/if}}|{{if ! 0}}B{{/if}}|{{if !.missing}}C{{/if}}",
+    "chat": {
+      "on": "1"
+    },
+    "global": {},
+    "output": "a|B|C",
+    "chatAfter": {
+      "on": "1"
+    },
+    "globalAfter": {}
+  },
+  {
+    "name": "if reads a macro named as the condition",
+    "text": "{{if description}}D: {{description}}{{else}}none{{/if}}|{{if personality}}P{{else}}no personality{{/if}}|{{if char}}{{char}}{{/if}}",
+    "chat": {},
+    "global": {},
+    "output": "D: Keeps a lighthouse.|no personality|Ada",
+    "chatAfter": {},
+    "globalAfter": {}
+  },
+  {
+    "name": "if expands macros in the condition",
+    "text": "{{if {{getvar::x}}}}A{{else}}a{{/if}}|{{if {{getvar::y}}}}B{{/if}}",
+    "chat": {
+      "x": "0",
+      "y": "on"
+    },
+    "global": {},
+    "output": "a|B",
+    "chatAfter": {
+      "x": "0",
+      "y": "on"
+    },
+    "globalAfter": {}
+  },
+  {
+    "name": "if trims and dedents its text",
+    "text": "<{{if 1}}\n    first\n      second\n  third\n{{/if}}>",
+    "chat": {},
+    "global": {},
+    "output": "<first\n  second\nthird>",
+    "chatAfter": {},
+    "globalAfter": {}
+  },
+  {
+    "name": "a hash keeps the text of if as written",
+    "text": "<{{#if 1}}\n  kept  \n{{/if}}>|<{{#if 0}} a {{else}}  b  {{/if}}>",
+    "chat": {},
+    "global": {},
+    "output": "<\n  kept  \n>|<  b  >",
+    "chatAfter": {},
+    "globalAfter": {}
+  },
+  {
+    "name": "if takes its condition and text inline",
+    "text": "{{if::.on::yes}}|{{if::0::a{{else}}b}}|{{if::0::hidden}}",
+    "chat": {
+      "on": "1"
+    },
+    "global": {},
+    "output": "yes|b|",
+    "chatAfter": {
+      "on": "1"
+    },
+    "globalAfter": {}
+  },
+  {
+    "name": "nested ifs pair with their own else and closing",
+    "text": "{{if 1}}A{{if 0}}B{{else}}C{{/if}}D{{else}}E{{/if}}|{{if 0}}A{{if 1}}B{{else}}C{{/if}}{{else}}F{{/if}}",
+    "chat": {},
+    "global": {},
+    "output": "ACD|F",
+    "chatAfter": {},
+    "globalAfter": {}
+  },
+  {
+    "name": "only the shown text runs its macros",
+    "text": "{{if 0}}{{setvar::x::1}}{{else}}{{setvar::y::2}}{{/if}}{{if 1}}{{incvar::n}}{{else}}{{incvar::m}}{{/if}}",
+    "chat": {},
+    "global": {},
+    "output": "1",
+    "chatAfter": {
+      "y": "2",
+      "n": "1"
+    },
+    "globalAfter": {}
+  },
+  {
+    "name": "the shown text reads variables set before it",
+    "text": "{{setvar::x::on}}{{if .x}}x is {{getvar::x}}{{/if}}",
+    "chat": {},
+    "global": {},
+    "output": "x is on",
+    "chatAfter": {
+      "x": "on"
+    },
+    "globalAfter": {}
+  },
+  {
+    "name": "if names match in any case",
+    "text": "{{IF 1}}upper{{/if}}|{{if 1}}lower{{/IF}}",
+    "chat": {},
+    "global": {},
+    "output": "upper|lower",
+    "chatAfter": {},
+    "globalAfter": {}
+  },
+  {
+    "name": "if takes white space around its name",
+    "text": "{{ if 1 }}spaced{{ /if }}|{{#  if 1}} kept {{/if}}",
+    "chat": {},
+    "global": {},
+    "output": "spaced| kept ",
+    "chatAfter": {},
+    "globalAfter": {}
+  },
+  {
+    "name": "an else outside an if is removed",
+    "text": "a{{else}}b",
+    "chat": {},
+    "global": {},
+    "output": "ab",
+    "chatAfter": {},
+    "globalAfter": {}
+  },
+  {
+    "name": "an if without its closing stays as written",
+    "text": "{{if 1}}never closed",
+    "chat": {},
+    "global": {},
+    "output": "{{if 1}}never closed",
+    "chatAfter": {},
+    "globalAfter": {}
+  },
+  {
+    "name": "a closing without its if stays as written",
+    "text": "text{{/if}}",
+    "chat": {},
+    "global": {},
+    "output": "text{{/if}}",
+    "chatAfter": {},
+    "globalAfter": {}
+  },
+  {
+    "name": "an if with no condition stays as written",
+    "text": "{{if}}x{{/if}}",
+    "chat": {},
+    "global": {},
+    "output": "{{if}}x{{/if}}",
+    "chatAfter": {},
+    "globalAfter": {}
+  },
+  {
+    "name": "if with an empty text is empty",
+    "text": "[{{if 1}}{{/if}}]",
+    "chat": {},
+    "global": {},
+    "output": "[]",
+    "chatAfter": {},
+    "globalAfter": {}
+  },
+  {
+    "name": "a trim inside if takes effect inside the text",
+    "text": "{{if 1}}a\n{{trim}}\nb{{/if}}",
+    "chat": {},
+    "global": {},
+    "output": "ab",
+    "chatAfter": {},
+    "globalAfter": {}
+  },
+  {
+    "name": "else splits only when written in lower case",
+    "text": "[{{if 0}}a{{ELSE}}b{{/if}}]|{{if 1}}a{{ELSE}}b{{/if}}",
+    "chat": {},
+    "global": {},
+    "output": "[]|ab",
+    "chatAfter": {},
+    "globalAfter": {}
+  },
+  {
+    "name": "else splits with a flag white space or an argument",
+    "text": "{{if 1}}a{{#else}}b{{/if}}|{{if 0}}a{{ else }}b{{/if}}|{{if 0}}a{{else::x}}b{{/if}}",
+    "chat": {},
+    "global": {},
+    "output": "a|b|b",
+    "chatAfter": {},
+    "globalAfter": {}
+  },
+  {
+    "name": "an inline if with a hash still trims its text",
+    "text": "[{{#if::1:: a }}]",
+    "chat": {},
+    "global": {},
+    "output": "[a]",
+    "chatAfter": {},
+    "globalAfter": {}
+  },
+  {
+    "name": "a flag on a macro that takes no text stays as written",
+    "text": "{{#char}}|{{/char}}",
+    "chat": {},
+    "global": {},
+    "output": "{{#char}}|{{/char}}",
+    "chatAfter": {},
+    "globalAfter": {}
+  },
+  {
+    "name": "an if inside an argument pairs there",
+    "text": "{{setvar::x::{{if 1}}yes{{else}}no{{/if}}}}{{getvar::x}}",
+    "chat": {},
+    "global": {},
+    "output": "yes",
+    "chatAfter": {
+      "x": "yes"
+    },
+    "globalAfter": {}
+  },
+  {
+    "name": "addvar treats text that JSON.parse refuses as text",
+    "text": "{{addvar::a::1}}{{addvar::b::1}}{{addvar::c::1}}{{addvar::d::1}}{{addvar::e::1}}{{addvar::f::1}}{{addvar::g::1}}{{addvar::h::1}}{{addvar::i::1}}",
+    "chat": {
+      "a": "[abc]",
+      "b": "[01]",
+      "c": "[1,]",
+      "d": "['x']",
+      "e": "[NaN]",
+      "f": "[1.]",
+      "g": "[\"a\tb\"]",
+      "h": "[+1]",
+      "i": "[True]"
+    },
+    "global": {},
+    "output": "",
+    "chatAfter": {
+      "a": "[abc]1",
+      "b": "[01]1",
+      "c": "[1,]1",
+      "d": "['x']1",
+      "e": "[NaN]1",
+      "f": "[1.]1",
+      "g": "[\"a\tb\"]1",
+      "h": "[+1]1",
+      "i": "[True]1"
+    },
+    "globalAfter": {}
+  },
+  {
+    "name": "addvar writes a pushed list the way JSON.stringify does",
+    "text": "{{addvar::a::z}}{{getvar::a}}",
+    "chat": {
+      "a": "[1e2, -0, 0.10, 1E-7, true, null, \"\\u0041\\/\"]"
+    },
+    "global": {},
+    "output": "[100,0,0.1,1e-7,true,null,\"A/\",\"z\"]",
+    "chatAfter": {
+      "a": "[100,0,0.1,1e-7,true,null,\"A/\",\"z\"]"
+    },
+    "globalAfter": {}
+  }
+]

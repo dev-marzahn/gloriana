@@ -18,6 +18,7 @@ import dev.marzahn.gloriana.logic.personas.PersonaInPrompt
 import dev.marzahn.gloriana.logic.presets.PresetContent
 import dev.marzahn.gloriana.logic.presets.WrapperPrompts
 import dev.marzahn.gloriana.logic.prompt.AssembledPrompt
+import dev.marzahn.gloriana.logic.prompt.AssemblyWrites
 import dev.marzahn.gloriana.logic.prompt.CountedSection
 import dev.marzahn.gloriana.logic.prompt.PromptSource
 import dev.marzahn.gloriana.logic.prompt.SectionOrigin
@@ -56,7 +57,7 @@ private fun sent(chatId: Uuid, at: Long, text: String = "Hello"): SentRequest {
       PresetContent(emptyList(), WrapperPrompts.Defaults),
     ),
     greetingId = null,
-    AssembledPrompt(listOf(section), emptyList(), section.count),
+    AssembledPrompt(listOf(section), emptyList(), section.count, AssemblyWrites.None),
   )
 }
 

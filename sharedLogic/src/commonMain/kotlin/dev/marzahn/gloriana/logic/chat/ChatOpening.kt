@@ -9,6 +9,8 @@ import dev.marzahn.gloriana.logic.presets.PresetLookup
 import dev.marzahn.gloriana.logic.prompt.macros.MacroContext
 import dev.marzahn.gloriana.logic.prompt.macros.MacroMoments
 import dev.marzahn.gloriana.logic.prompt.macros.expandMacros
+import dev.marzahn.gloriana.logic.variables.VariableSession
+import dev.marzahn.gloriana.logic.variables.Variables
 import kotlin.uuid.Uuid
 
 internal sealed interface ChatOpening {
@@ -38,7 +40,9 @@ internal class ChatOpenings(
       chat.connectionId != null && !connections.exists(chat.connectionId) ->
         ChatOpening.Refused(StartChatResult.ConnectionGone)
       else -> {
-        val macros = MacroContext.inChat(character.fields, character.pronouns, persona, moments.now(), chatId)
+        val variables = VariableSession(Variables.None)
+        val macros =
+          MacroContext.inChat(character.fields, character.pronouns, persona, moments.now(), chatId, variables)
         ChatOpening.Ready(title = character.fields.name, greeting = greeting.expandMacros(macros).ifBlank { null })
       }
     }

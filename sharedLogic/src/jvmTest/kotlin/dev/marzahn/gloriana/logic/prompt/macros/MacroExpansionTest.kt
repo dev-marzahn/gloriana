@@ -3,6 +3,8 @@ package dev.marzahn.gloriana.logic.prompt.macros
 import dev.marzahn.gloriana.logic.characters.CharacterFields
 import dev.marzahn.gloriana.logic.characters.Pronouns
 import dev.marzahn.gloriana.logic.personas.PersonaInPrompt
+import dev.marzahn.gloriana.logic.variables.VariableSession
+import dev.marzahn.gloriana.logic.variables.Variables
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
@@ -24,7 +26,9 @@ private fun context(
   character: CharacterFields = ada,
   seed: Long = fixedMoment.seed,
   clock: ClockReading = fixedMoment.clock,
-) = MacroContext.inChat(character, Pronouns.None, sam, MacroMoment(clock, seed), chatId)
+) = MacroContext.inChat(
+  character, Pronouns.None, sam, MacroMoment(clock, seed), chatId, VariableSession(Variables.None),
+)
 
 private fun expanded(
   text: String,
@@ -41,9 +45,11 @@ class MacroExpansionTest {
     assertEquals(
       listOf(
         "char", "user", "persona", "description", "personality", "scenario", "time", "date", "weekday",
-        "random", "pick", "roll", "newline", "trim", "noop", "//",
+        "random", "pick", "roll", "newline", "trim", "noop", "//", "if", "else",
+        "setvar", "getvar", "addvar", "incvar", "decvar",
+        "setglobalvar", "getglobalvar", "addglobalvar", "incglobalvar", "decglobalvar",
       ),
-      coreMacros().map { it.name },
+      (coreMacros() + variableMacros()).map { it.name },
     )
   }
 
@@ -179,7 +185,7 @@ class MacroExpansionTest {
 
   @Test
   fun anUnknownMacroStaysAsWrittenWithItsNestedMacrosExpanded() {
-    assertEquals("Hi {{mood}} {{getvar::x}}", expanded("Hi {{mood}} {{getvar::x}}"))
+    assertEquals("Hi {{mood}} {{hasvar::x}}", expanded("Hi {{mood}} {{hasvar::x}}"))
     assertEquals("Test: {{unknown::\n}}", expanded("Test: {{unknown::{{newline}}}}"))
     assertEquals("Test: {{unknown::my \n example}}", expanded("Test: {{unknown::my {{newline}} example}}"))
   }
@@ -234,6 +240,17 @@ class MacroExpansionTest {
     val text = "{{description}}".repeat(4)
 
     assertEquals(MacroExpansion.Bounded(text), text.macroExpansion(context(long)))
+  }
+
+  @Test
+  fun aPassPastTheBoundTakesBackTheVariablesItWrote() {
+    val long = ada.copy(description = "x".repeat(MAX_WRITTEN_CHARS / 4 + 1))
+    val text = "{{incvar::n}}" + "{{description}}".repeat(4)
+    val variables = VariableSession(Variables(chat = mapOf("n" to "1"), global = emptyMap()))
+
+    text.macroExpansion(MacroContext.inChat(long, Pronouns.None, sam, fixedMoment, chatId, variables))
+
+    assertEquals(Variables(chat = mapOf("n" to "1"), global = emptyMap()), variables.current())
   }
 
   @Test

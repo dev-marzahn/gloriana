@@ -13,10 +13,12 @@ import dev.marzahn.gloriana.logic.contextlog.ContextLogs
 import dev.marzahn.gloriana.logic.contextlog.RequestFailure
 import dev.marzahn.gloriana.logic.contextlog.SentRequest
 import dev.marzahn.gloriana.logic.prompt.AssembledPrompt
+import dev.marzahn.gloriana.logic.prompt.AssemblyWrites
 import dev.marzahn.gloriana.logic.prompt.PromptAssembly
 import dev.marzahn.gloriana.logic.prompt.macros.MacroMoment
 import dev.marzahn.gloriana.logic.prompt.macros.MacroMoments
 import dev.marzahn.gloriana.logic.tokens.TokenCount
+import dev.marzahn.gloriana.logic.variables.VariableRepository
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.async
 import kotlinx.coroutines.cancelChildren
@@ -33,13 +35,16 @@ internal sealed interface GenerationEnd {
 
   sealed interface Saved : GenerationEnd {
     val state: SwipeState
+    val writes: AssemblyWrites
   }
 
-  data object Completed : Saved {
+  class Completed(override val writes: AssemblyWrites) : Saved {
     override val state = SwipeState.Complete
   }
 
-  sealed interface Kept : Saved
+  sealed interface Kept : Saved {
+    override val writes: AssemblyWrites get() = AssemblyWrites.None
+  }
 
   class Failed(val failure: ReplyFailure) : Kept {
     override val state = SwipeState.Failed
@@ -58,6 +63,7 @@ internal class GenerationRun(
   private val log: ProblemLog,
   private val moments: MacroMoments,
   private val contextLogs: ContextLogs,
+  private val variables: VariableRepository,
 ) {
   suspend fun firstEnd(generation: RunningGeneration): GenerationEnd = coroutineScope {
     val ends: List<Deferred<GenerationEnd>> = listOf(
@@ -96,7 +102,15 @@ internal class GenerationRun(
     val material = generation.material
     val history = generation.history(chats.messages(generation.chatId).first())
     val moment = moments.now()
-    val prompt = assembly.assemble(material.prompt, history, generation.ask, moment, generation.chatId, material.target)
+    val prompt = assembly.assemble(
+      material.prompt,
+      history,
+      generation.ask,
+      moment,
+      generation.chatId,
+      material.target,
+      variables.inChat(generation.chatId),
+    )
     capture.sent(generation.sent(moment, history.greetingId(), prompt))
     val sections = prompt.promptSections
     val streamed = when (generation) {
@@ -106,7 +120,7 @@ internal class GenerationRun(
     streamed.reportedPromptTokens?.let { calibrate(material, prompt.total, it) }
     return when (val end = streamed.end) {
       is StreamEnd.Failed -> GenerationEnd.Failed(ReplyFailure.Host(end.error))
-      is StreamEnd.Finished -> finishedBy(end.reason)
+      is StreamEnd.Finished -> finishedBy(end.reason, prompt.writes)
     }
   }
 
@@ -115,8 +129,8 @@ internal class GenerationRun(
     if (update is TokenFactorUpdate.Failed) log.record("The token factor could not be calibrated", update.cause)
   }
 
-  private fun finishedBy(reason: FinishReason): GenerationEnd = when (reason) {
-    FinishReason.Completed, FinishReason.MaxTokens -> GenerationEnd.Completed
+  private fun finishedBy(reason: FinishReason, writes: AssemblyWrites): GenerationEnd = when (reason) {
+    FinishReason.Completed, FinishReason.MaxTokens -> GenerationEnd.Completed(writes)
     FinishReason.Refused -> GenerationEnd.Failed(ReplyFailure.Refused)
     FinishReason.Unfinished -> GenerationEnd.Unfinished(UnfinishedWhy.StreamEnded)
   }

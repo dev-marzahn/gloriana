@@ -57,9 +57,15 @@ private fun pronounMacro(
   name: String,
   aliases: List<String>,
   capitalised: Boolean,
-) = Macro(name, MacroMeaning.Pronoun(owner, form, capitalised), aliases, matchesCase = true) {
-  val value = form.valueIn(owner.pronounsIn(context)).orEmpty()
-  Expanded(if (capitalised) value.capitalised() else value)
-}
+) = Macro(
+  name,
+  MacroMeaning.Pronoun(owner, form, capitalised),
+  aliases,
+  matchesCase = true,
+  body = MacroBody.Inline {
+    val value = form.valueIn(owner.pronounsIn(context)).orEmpty()
+    Expanded(if (capitalised) value.capitalised() else value)
+  },
+)
 
 private fun String.capitalised(): String = replaceFirstChar(Char::titlecaseChar)

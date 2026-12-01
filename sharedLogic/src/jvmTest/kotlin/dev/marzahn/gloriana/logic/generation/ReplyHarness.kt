@@ -139,6 +139,7 @@ internal class ReplyHarness(
     log,
     fixedMoments,
     library.contextLogs,
+    library.variables,
   )
   private val starts = GenerationStarts(preparation, TaskRunner(scope, keepAlive), live)
   private val replyRun = ReplyRun(generations, library.replyRows, live, log)
@@ -150,6 +151,7 @@ internal class ReplyHarness(
     replyRun,
     live,
     fixedMoments,
+    library.variables,
   )
   val impersonations = ImpersonationWriter(starts, ImpersonationRun(generations, live), live)
   val removals = MessageRemovals(library.repository, library.messageActions, live, replyRun)

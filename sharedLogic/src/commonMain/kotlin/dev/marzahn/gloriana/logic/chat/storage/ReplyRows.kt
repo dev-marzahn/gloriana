@@ -5,6 +5,8 @@ import dev.marzahn.gloriana.logic.chat.MessageRole
 import dev.marzahn.gloriana.logic.chat.ReplyDraft
 import dev.marzahn.gloriana.logic.chat.ReplyText
 import dev.marzahn.gloriana.logic.chat.SwipeState
+import dev.marzahn.gloriana.logic.prompt.AssemblyWrites
+import dev.marzahn.gloriana.logic.prompt.AssemblyWritesCommit
 import dev.marzahn.gloriana.logic.storage.GlorianaDatabase
 import dev.marzahn.gloriana.logic.storage.IdFactory
 import dev.marzahn.gloriana.logic.storage.UpdatedAtClock
@@ -18,10 +20,17 @@ internal class ReplyRows(
   private val settling: DraftSettling,
   private val ids: IdFactory,
   private val clock: UpdatedAtClock,
+  private val assemblyWrites: AssemblyWritesCommit,
 ) {
-  suspend fun startReply(chatId: Uuid, userText: String, speakingCharacterId: Uuid): ReplyDraft? =
+  suspend fun startReply(
+    chatId: Uuid,
+    userText: String,
+    speakingCharacterId: Uuid,
+    writes: AssemblyWrites,
+  ): ReplyDraft? =
     database.writeTransaction {
       if (!chats.exists(chatId)) return@writeTransaction null
+      assemblyWrites.commit(chatId, writes)
       val next = (chats.lastMessage(chatId)?.position ?: -1) + 1
       val now = clock.now()
       val userMessage = message(chatId, next, MessageRole.User, speakingCharacterId = null, now)
@@ -65,9 +74,11 @@ internal class ReplyRows(
     if (drafts.message(draft.messageId) != null) drafts.upsert(draft.entity(text, clock.now()))
   }
 
-  suspend fun settle(draft: ReplyDraft, text: ReplyText, state: SwipeState): DraftSettled? =
+  suspend fun settle(draft: ReplyDraft, text: ReplyText, state: SwipeState, writes: AssemblyWrites): DraftSettled? =
     database.writeTransaction {
-      drafts.message(draft.messageId)?.let { settling.settle(draft.entity(text, clock.now()), state, draft.kind) }
+      val message = drafts.message(draft.messageId) ?: return@writeTransaction null
+      assemblyWrites.commit(message.chatId, writes)
+      settling.settle(draft.entity(text, clock.now()), state, draft.kind)
     }
 
   private suspend fun lastReply(chatId: Uuid): MessageEntity? = chats.lastMessage(chatId)

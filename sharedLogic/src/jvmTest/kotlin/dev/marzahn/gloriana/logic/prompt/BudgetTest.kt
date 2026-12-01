@@ -17,6 +17,7 @@ import dev.marzahn.gloriana.logic.presets.WrapperPrompts
 import dev.marzahn.gloriana.logic.prompt.macros.fixedMoment
 import dev.marzahn.gloriana.logic.tokens.CountKind
 import dev.marzahn.gloriana.logic.tokens.TokenCounter
+import dev.marzahn.gloriana.logic.variables.Variables
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -62,7 +63,9 @@ private fun assembled(
   counter: TokenCounter = lengthCounter(),
 ): AssembledPrompt = runBlocking {
   val target = target(contextTokens, format)
-  PromptAssembly(counter).assemble(source, messages, PromptAsk.NextReply, fixedMoment, Uuid.random(), target)
+  PromptAssembly(counter).assemble(
+    source, messages, PromptAsk.NextReply, fixedMoment, Uuid.random(), target, Variables.None,
+  )
 }
 
 private val AssembledPrompt.messageIds: List<Uuid>

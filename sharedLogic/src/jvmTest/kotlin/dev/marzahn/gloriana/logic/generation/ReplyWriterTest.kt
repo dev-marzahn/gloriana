@@ -9,6 +9,7 @@ import dev.marzahn.gloriana.logic.chat.SwipeState
 import dev.marzahn.gloriana.logic.connection.api.ModelApi
 import dev.marzahn.gloriana.stubhost.PLAIN_REPLY
 import dev.marzahn.gloriana.logic.debug.FaultPoint
+import dev.marzahn.gloriana.logic.prompt.AssemblyWrites
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
@@ -327,7 +328,7 @@ class ReplyWriterTest {
   @Test
   fun aRetryOfAReplyWhoseEmptyDraftWasNotSavedRemovesItAndHasNothingToRetry() = runBlocking {
     val chat = harness.chat()
-    harness.library.replyRows.startReply(chat.id, SENT, chat.characterIds.single())
+    harness.library.replyRows.startReply(chat.id, SENT, chat.characterIds.single(), AssemblyWrites.None)
 
     assertEquals(ReplyStartResult.NothingToRetry, writer.retry(chat.id))
     assertEquals(listOf(MessageRole.Character to GREETING, MessageRole.User to SENT), messages(chat.id).shown())

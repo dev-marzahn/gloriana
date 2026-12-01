@@ -49,11 +49,14 @@ private class EvaluatedArgument(val raw: String, val value: String)
 
 private class Evaluated(
   val call: MacroPiece.Call,
+  val block: MacroPiece.Block?,
   val site: String,
   val arguments: List<EvaluatedArgument>,
   val expansion: Expansion,
 ) {
-  val asWritten: String get() = "{{${call.opening}${arguments.joinToString(call.form.separator) { it.raw }}}}"
+  val asWritten: String
+    get() = "{{${call.opening}${arguments.joinToString(call.form.separator) { it.raw }}}}" +
+      block?.let { it.content + it.closing }.orEmpty()
 
   val text: String get() = (expansion as? Expansion.Expanded)?.text ?: asWritten
 
@@ -74,10 +77,14 @@ private class Expander(
   fun expansion(): MacroExpansion = expanded(listOf(Segment.Text(original, WHOLE_TEXT)), MAX_PASSES)
 
   private fun expanded(segments: List<Segment>, passesLeft: Int): MacroExpansion {
+    val variablesBefore = context.variables.checkpoint()
     val pass = if (passesLeft == 0) Pass.Unchanged else pass(segments)
     return when (pass) {
       Pass.Unchanged -> MacroExpansion.Complete(segments.joined())
-      Pass.Exceeded -> MacroExpansion.Bounded(segments.joined())
+      Pass.Exceeded -> {
+        context.variables.restore(variablesBefore)
+        MacroExpansion.Bounded(segments.joined())
+      }
       is Pass.Changed -> expanded(pass.segments, passesLeft - 1)
     }
   }
@@ -97,29 +104,51 @@ private class Expander(
   }
 
   private fun expandedText(segment: Segment.Text): List<Segment>? =
-    macroPieces(segment.text.replace(legacyTimeOffset, "{{time::$1}}")).withIndex().toList().mapAll { (index, piece) ->
-      when (piece) {
-        is MacroPiece.Text -> Segment.Text(piece.text, segment.site)
-        is MacroPiece.Call -> evaluated(piece, "${segment.site}/$index")?.segment()
+    macroPieces(segment.text.replace(legacyTimeOffset, "{{time::$1}}"), table::opensBlock)
+      .withIndex().toList().mapAll { (index, piece) ->
+        when (piece) {
+          is MacroPiece.Text -> Segment.Text(piece.text, segment.site)
+          is MacroPiece.Call -> evaluated(piece, null, "${segment.site}/$index")?.segment()
+          is MacroPiece.Block -> evaluated(piece.opener, piece, "${segment.site}/$index")?.segment()
+        }
       }
-    }
 
-  private fun evaluated(call: MacroPiece.Call, site: String): Evaluated? {
-    val arguments = call.arguments.withIndex().toList()
-      .mapAll { (index, pieces) -> argument(pieces, "$site.$index") }
-      ?: return null
-    val macro = table[call.name]?.takeIf { arguments.size in it.arity }
-    val expansion = macro?.expand?.invoke(MacroCall(arguments.map { it.value }, context) { pickRandom(site) })
+  private fun resolved(text: String, site: String): String =
+    expandedText(Segment.Text(text, site))?.joined().orEmpty()
+
+  private fun evaluated(call: MacroPiece.Call, block: MacroPiece.Block?, site: String): Evaluated? {
+    val macro = table[call.name]?.takeIf { it.accepts(call) }
+    val arguments = when (macro?.body) {
+      is MacroBody.Block -> call.writtenArguments.map { EvaluatedArgument(raw = it, value = it.trim()) }
+      else -> call.arguments.withIndex().toList().mapAll { (index, pieces) -> argument(pieces, "$site.$index") }
+    } ?: return null
+    val values = arguments.map { it.value } + listOfNotNull(block?.content)
+    val expansion = macro?.takeIf { values.size in it.arity }
+      ?.let { expansionOf(it.body, values, call, site) }
       ?: Expansion.AsWritten
     writable -= (expansion as? Expansion.Expanded)?.text?.length ?: 0
-    return Evaluated(call, site, arguments, expansion).takeIf { writable >= 0 }
+    return Evaluated(call, block, site, arguments, expansion).takeIf { writable >= 0 }
   }
+
+  private fun expansionOf(body: MacroBody, values: List<String>, call: MacroPiece.Call, site: String): Expansion =
+    when (body) {
+      is MacroBody.Inline -> body.expand(MacroCall(values, context) { pickRandom(site) })
+      is MacroBody.Block -> {
+        var resolutions = 0
+        body.expand(
+          BlockCall(values, call.keepsWhitespace, context, table) { text ->
+            resolved(text, "$site>${resolutions++}")
+          },
+        )
+      }
+    }
 
   private fun argument(pieces: List<MacroPiece>, site: String): EvaluatedArgument? {
     val texts = pieces.withIndex().toList().mapAll { (index, piece) ->
       when (piece) {
         is MacroPiece.Text -> piece.text
-        is MacroPiece.Call -> evaluated(piece, "$site:$index")?.text
+        is MacroPiece.Call -> evaluated(piece, null, "$site:$index")?.text
+        is MacroPiece.Block -> evaluated(piece.opener, piece, "$site:$index")?.text
       }
     } ?: return null
     val value = texts.mapIndexed { index, text ->

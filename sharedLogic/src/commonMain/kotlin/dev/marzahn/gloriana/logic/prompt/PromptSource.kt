@@ -15,6 +15,8 @@ import dev.marzahn.gloriana.logic.prompt.macros.MacroMoment
 import dev.marzahn.gloriana.logic.tokens.TokenCount
 import dev.marzahn.gloriana.logic.tokens.TokenCounter
 import dev.marzahn.gloriana.logic.tokens.TokenFactor
+import dev.marzahn.gloriana.logic.variables.VariableSession
+import dev.marzahn.gloriana.logic.variables.Variables
 import kotlin.uuid.Uuid
 
 class PromptSource(
@@ -23,8 +25,8 @@ class PromptSource(
   val persona: PersonaInPrompt,
   val preset: PresetContent,
 ) {
-  fun macroContext(moment: MacroMoment, chatId: Uuid): MacroContext =
-    MacroContext.inChat(character, characterPronouns, persona, moment, chatId)
+  fun macroContext(moment: MacroMoment, chatId: Uuid, variables: VariableSession): MacroContext =
+    MacroContext.inChat(character, characterPronouns, persona, moment, chatId, variables)
 }
 
 sealed interface SectionOrigin {
@@ -47,7 +49,12 @@ internal class AssembledSection(val section: PromptSection, val origin: SectionO
 
 class CountedSection(val section: PromptSection, val origin: SectionOrigin, val count: TokenCount)
 
-class AssembledPrompt(val sections: List<CountedSection>, val dropped: List<CountedSection>, val total: TokenCount) {
+class AssembledPrompt(
+  val sections: List<CountedSection>,
+  val dropped: List<CountedSection>,
+  val total: TokenCount,
+  val writes: AssemblyWrites,
+) {
   val promptSections: List<PromptSection> get() = sections.map { it.section }
 }
 
@@ -61,8 +68,10 @@ class PromptAssembly(private val counter: TokenCounter) {
     moment: MacroMoment,
     chatId: Uuid,
     target: PromptTarget,
+    variables: Variables,
   ): AssembledPrompt {
-    val placed = place(gather(source, messages, ask, source.macroContext(moment, chatId)))
-    return withinBudget(placed, target, counter)
+    val session = VariableSession(variables)
+    val placed = place(gather(source, messages, ask, source.macroContext(moment, chatId, session)))
+    return withinBudget(placed, target, counter, AssemblyWrites(session.changes()))
   }
 }

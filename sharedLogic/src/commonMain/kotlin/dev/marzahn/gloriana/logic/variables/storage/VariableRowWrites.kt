@@ -9,9 +9,17 @@ import dev.marzahn.gloriana.logic.storage.RowKey
 import dev.marzahn.gloriana.logic.storage.Tombstones
 import dev.marzahn.gloriana.logic.storage.UpdatedAtClock
 import dev.marzahn.gloriana.logic.storage.writeTransaction
+import dev.marzahn.gloriana.logic.variables.VariableChange
 import dev.marzahn.gloriana.logic.variables.VariableWrite
 import dev.marzahn.gloriana.logic.variables.VariableWrites
+import dev.marzahn.gloriana.logic.variables.Variables
+import dev.marzahn.gloriana.logic.variables.appliedTo
 import kotlin.uuid.Uuid
+
+internal suspend fun VariableDao.inChat(chatId: Uuid): Variables =
+  Variables(chat = chat(chatId).byName(), global = global().byName())
+
+internal fun List<VariableRow>.byName(): Map<String, String> = associate { it.name to it.value }
 
 internal class VariableRowWrites(
   private val database: GlorianaDatabase,
@@ -21,6 +29,10 @@ internal class VariableRowWrites(
   private val clock: UpdatedAtClock,
   private val tombstones: Tombstones,
 ) {
+  suspend fun replay(chatId: Uuid, changes: List<VariableChange>): Boolean = database.writeTransaction {
+    write(chatId, changes.appliedTo(dao.inChat(chatId)))
+  }
+
   suspend fun write(chatId: Uuid, writes: VariableWrites): Boolean = database.writeTransaction {
     chats.exists(chatId).also { chatStored ->
       if (chatStored) {

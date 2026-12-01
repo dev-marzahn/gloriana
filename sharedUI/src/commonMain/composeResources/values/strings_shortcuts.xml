@@ -28,6 +28,15 @@
     <string name="macro_meaning_trim">Removes the line breaks around it</string>
     <string name="macro_meaning_noop">Nothing; it's removed</string>
     <string name="macro_meaning_comment">A note to yourself; it's removed</string>
+    <string name="macro_meaning_if">Its text when the condition holds, else the text after else</string>
+    <string name="macro_meaning_else">Where an if's other text starts</string>
+    <string name="macro_meaning_variable_set">Sets a %1$s</string>
+    <string name="macro_meaning_variable_get">The value of a %1$s</string>
+    <string name="macro_meaning_variable_add">Adds to a %1$s</string>
+    <string name="macro_meaning_variable_increment">Adds 1 to a %1$s and shows the result</string>
+    <string name="macro_meaning_variable_decrement">Takes 1 from a %1$s and shows the result</string>
+    <string name="macro_variable_chat">variable of this chat</string>
+    <string name="macro_variable_global">variable shared by every chat</string>
 
     <string name="macro_meaning_pronoun_persona">Your Persona's %1$s</string>
     <string name="macro_meaning_pronoun_character">The Character's %1$s</string>

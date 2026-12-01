@@ -52,7 +52,7 @@ internal class ReplyRun(
   private suspend fun saved(reply: RunningReply, end: GenerationEnd.Saved): Saving = failingAs({ cause ->
     log.record("A reply could not be saved", cause)
     Saving.NotSaved(if (cause.isStorageFull()) ReplyFailure.NotSavedStorageFull else ReplyFailure.NotSaved)
-  }) { rows.settle(reply.draft, reply.arrived.value, end.state)?.let(Saving::Done) ?: Saving.MessageGone }
+  }) { rows.settle(reply.draft, reply.arrived.value, end.state, end.writes)?.let(Saving::Done) ?: Saving.MessageGone }
 
   private fun shownAfter(
     shown: Map<Uuid, LiveReply>,

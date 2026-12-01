@@ -10,6 +10,7 @@ import dev.marzahn.gloriana.logic.chat.storage.DraftSettling
 import dev.marzahn.gloriana.logic.chat.storage.LeftoverDrafts
 import dev.marzahn.gloriana.logic.chat.storage.MessageWrites
 import dev.marzahn.gloriana.logic.chat.storage.ReplyRows
+import dev.marzahn.gloriana.logic.prompt.AssemblyWritesCommit
 import dev.marzahn.gloriana.logic.storage.ChatsUsing
 import dev.marzahn.gloriana.logic.storage.ChatsWithCharacter
 import dev.marzahn.gloriana.logic.storage.GlorianaDatabase
@@ -35,6 +36,7 @@ val chatsModule = module {
   single { ChatExport(get()) }
   single { DraftSettling(get(), get(), get(), get()) }
   single { LeftoverDrafts(get(), get(), get(), get()) }
-  single { ReplyRows(get(), get(), get(), get(), get(), get()) }
+  single { AssemblyWritesCommit(get(), get()) }
+  single { ReplyRows(get(), get(), get(), get(), get(), get(), get()) }
   single(createdAtStart = true) { LeftoverDraftsAtStart(get(), get(), get()) }
 }

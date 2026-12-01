@@ -3,6 +3,7 @@ package dev.marzahn.gloriana.logic.prompt.macros
 import dev.marzahn.gloriana.logic.characters.CharacterFields
 import dev.marzahn.gloriana.logic.characters.Pronouns
 import dev.marzahn.gloriana.logic.personas.PersonaInPrompt
+import dev.marzahn.gloriana.logic.variables.VariableSession
 import kotlin.random.Random
 import kotlin.uuid.Uuid
 
@@ -21,6 +22,7 @@ class MacroContext private constructor(
   val clock: ClockReading,
   val random: Random,
   val pickSeed: Long,
+  val variables: VariableSession,
 ) {
   companion object {
     fun inChat(
@@ -29,6 +31,7 @@ class MacroContext private constructor(
       persona: PersonaInPrompt,
       moment: MacroMoment,
       chatId: Uuid,
+      variables: VariableSession,
     ): MacroContext = MacroContext(
       character,
       characterPronouns,
@@ -36,6 +39,7 @@ class MacroContext private constructor(
       moment.clock,
       Random(moment.seed),
       pickSeed = chatId.toLongs { mostSignificant, leastSignificant -> mostSignificant xor leastSignificant },
+      variables,
     )
   }
 }

@@ -20,6 +20,7 @@ import dev.marzahn.gloriana.logic.presets.PresetEntry
 import dev.marzahn.gloriana.logic.presets.WrapperPrompt
 import dev.marzahn.gloriana.logic.presets.WrapperPrompts
 import dev.marzahn.gloriana.logic.prompt.macros.fixedMoment
+import dev.marzahn.gloriana.logic.variables.Variables
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -66,6 +67,7 @@ private fun assembled(
     fixedMoment,
     Uuid.random(),
     target(contextTokens = Int.MAX_VALUE),
+    Variables.None,
   )
   prompt.promptSections.map { it.role to it.text }
 }

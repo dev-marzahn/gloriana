@@ -13,6 +13,7 @@ internal suspend fun withinBudget(
   placed: List<AssembledSection>,
   target: PromptTarget,
   counter: TokenCounter,
+  writes: AssemblyWrites,
 ): AssembledPrompt {
   val window = VerbatimWindow(placed.map { CountedSection(it.section, it.origin, counter.count(it.section, target)) })
   val opening = CountedOpeningTurn(target, counter)
@@ -22,7 +23,7 @@ internal suspend fun withinBudget(
     total -= window.oldest(leftOut).count.tokens
     leftOut++
   }
-  return window.sentWithout(leftOut, opening.without(window, leftOut))
+  return window.sentWithout(leftOut, opening.without(window, leftOut), writes)
 }
 
 private val PromptTarget.budget: Int get() = connection.promptBudget
@@ -43,10 +44,10 @@ private class VerbatimWindow(private val sections: List<CountedSection>) {
     return (oldestKept ?: firstKeptSpoken)?.let { sections[it].section.role }
   }
 
-  fun sentWithout(leftOut: Int, turn: CountedSection?): AssembledPrompt {
+  fun sentWithout(leftOut: Int, turn: CountedSection?, writes: AssemblyWrites): AssembledPrompt {
     val dropped = droppableAt.take(leftOut).toSet()
     val sent = sections.filterIndexed { index, _ -> index !in dropped }.openedWith(turn) { it.section.role }
-    return AssembledPrompt(sent, dropped.map(sections::get), totalOf(sent))
+    return AssembledPrompt(sent, dropped.map(sections::get), totalOf(sent), writes)
   }
 }
 

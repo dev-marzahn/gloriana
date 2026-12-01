@@ -3,6 +3,8 @@ package dev.marzahn.gloriana.logic.prompt.macros
 import dev.marzahn.gloriana.logic.characters.CharacterFields
 import dev.marzahn.gloriana.logic.characters.Pronouns
 import dev.marzahn.gloriana.logic.personas.PersonaInPrompt
+import dev.marzahn.gloriana.logic.variables.VariableSession
+import dev.marzahn.gloriana.logic.variables.Variables
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.uuid.Uuid
@@ -18,6 +20,7 @@ private fun expanded(text: String, character: Pronouns = characterPronouns, pers
       PersonaInPrompt("Sam", "", persona),
       fixedMoment,
       Uuid.parse("0190f7a2-3c4d-7e8f-9a0b-1c2d3e4f5a6b"),
+      VariableSession(Variables.None),
     ),
   )
 

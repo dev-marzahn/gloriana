@@ -11,6 +11,7 @@ import dev.marzahn.gloriana.logic.prompt.PromptAsk
 import dev.marzahn.gloriana.logic.prompt.contextFor
 import dev.marzahn.gloriana.logic.prompt.macros.fixedMoment
 import dev.marzahn.gloriana.logic.tokens.TokenFactor
+import dev.marzahn.gloriana.logic.variables.Variables
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.JsonObject
@@ -56,7 +57,9 @@ class ReplyBudgetTest {
     val material = (harness.preparation.prepare(chat.id) as Preparation.Ready).material
     val history = messages(chat).filterNot { it.id == replyId }
     val ask = PromptAsk.NextReply
-    return harness.assembly.assemble(material.prompt, history, ask, fixedMoment, chat.id, material.target)
+    return harness.assembly.assemble(
+      material.prompt, history, ask, fixedMoment, chat.id, material.target, Variables.None,
+    )
   }
 
   private suspend fun twoExchanges(chat: Chat): Pair<List<ChatMessage>, AssembledPrompt> {

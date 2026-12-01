@@ -1,0 +1,131 @@
+package dev.marzahn.gloriana.logic.generation
+
+import dev.marzahn.gloriana.logic.chat.MessageRole
+import dev.marzahn.gloriana.logic.variables.VariableWrite
+import dev.marzahn.gloriana.logic.variables.VariableWrites
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.io.TempDir
+import java.nio.file.Path
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertIs
+import kotlin.time.Duration.Companion.seconds
+import kotlin.uuid.Uuid
+
+private const val WRITTEN_BY_THE_PROMPT = "{{incvar::turns}}{{setglobalvar::weather::rain}}"
+private const val COUNTED_BY_THE_PROMPT = "{{incglobalvar::visits}}"
+
+class ReplyVariablesTest {
+  @TempDir
+  lateinit var directory: Path
+
+  private val harness by lazy { ReplyHarness(directory) }
+  private val variables get() = harness.library.variables
+
+  @AfterEach
+  fun close() = harness.close()
+
+  private suspend fun replied(chatId: Uuid, text: String): String {
+    harness.sent(chatId, text)
+    harness.settled(chatId)
+    return harness.library.messages(chatId).last { it.role == MessageRole.User }.shown.text
+  }
+
+  @Test
+  fun aChatVariableReadsBackInItsChatOnlyAndAGlobalOneInEveryChat() = runBlocking {
+    val first = harness.chat()
+    val second = harness.chat()
+
+    assertEquals("Hi.", replied(first.id, "{{setvar::mood::calm}}{{setglobalvar::visits::1}}Hi."))
+
+    assertEquals("[calm] [1]", replied(first.id, "[{{getvar::mood}}] [{{getglobalvar::visits}}]"))
+    assertEquals("[] [1]", replied(second.id, "[{{getvar::mood}}] [{{getglobalvar::visits}}]"))
+    assertEquals(mapOf("mood" to "calm"), variables.chat(first.id))
+    assertEquals(emptyMap(), variables.chat(second.id))
+    assertEquals(mapOf("visits" to "1"), variables.global())
+  }
+
+  @Test
+  fun aSavedReplyKeepsWhatItsPromptWrote() = runBlocking {
+    val chat = harness.chat(description = WRITTEN_BY_THE_PROMPT)
+
+    replied(chat.id, "Hi.")
+    replied(chat.id, "Again.")
+
+    assertEquals(mapOf("turns" to "2"), variables.chat(chat.id))
+    assertEquals(mapOf("weather" to "rain"), variables.global())
+  }
+
+  @Test
+  fun aFailedReplyLeavesTheVariablesAsTheyWere() = runBlocking {
+    val chat = harness.chat("delay-3000", streaming = false, description = WRITTEN_BY_THE_PROMPT)
+
+    harness.sent(chat.id, "{{setvar::mood::calm}}Hi.")
+    assertIs<LiveReply.Failed>(harness.settled(chat.id))
+
+    assertEquals(mapOf("mood" to "calm"), variables.chat(chat.id))
+    assertEquals(emptyMap(), variables.global())
+  }
+
+  @Test
+  fun repliesWrittenAtOnceInTwoChatsEachCountTheirGlobalIncrement() = runBlocking {
+    val first = harness.chat(description = COUNTED_BY_THE_PROMPT)
+    val second = harness.chat(description = COUNTED_BY_THE_PROMPT)
+    harness.gate.close()
+    harness.sent(first.id, "Hi.")
+    harness.sent(second.id, "Hi.")
+    promptSent(first.id)
+    promptSent(second.id)
+
+    harness.gate.open()
+    harness.settled(first.id)
+    harness.settled(second.id)
+
+    assertEquals(mapOf("visits" to "2"), variables.global())
+  }
+
+  @Test
+  fun aGlobalWrittenWhileAReplyStreamsIsWhatItsIncrementAddsTo() = runBlocking {
+    val chat = harness.chat(description = COUNTED_BY_THE_PROMPT)
+    harness.gate.close()
+    harness.sent(chat.id, "Hi.")
+    promptSent(chat.id)
+
+    variables.write(chat.id, VariableWrites(global = mapOf("visits" to VariableWrite.Set("5"))))
+    harness.gate.open()
+    harness.settled(chat.id)
+
+    assertEquals(mapOf("visits" to "6"), variables.global())
+  }
+
+  @Test
+  fun anImpersonationLeavesTheVariablesAsTheyWere() = runBlocking {
+    val chat = harness.chat(description = WRITTEN_BY_THE_PROMPT)
+
+    harness.impersonations.impersonate(chat.id)
+    assertIs<LiveImpersonation.Written>(harness.impersonated(chat.id))
+
+    assertEquals(emptyMap(), variables.chat(chat.id))
+    assertEquals(emptyMap(), variables.global())
+  }
+
+  private suspend fun promptSent(chatId: Uuid) = withTimeout(10.seconds) {
+    harness.library.contextLogs.logs(chatId).first { it.isNotEmpty() }
+  }
+
+  @Test
+  fun aStoppedReplyLeavesTheVariablesAsTheyWere() = runBlocking {
+    val chat = harness.chat(description = WRITTEN_BY_THE_PROMPT)
+    harness.gate.close()
+    harness.sent(chat.id, "Hi.")
+
+    harness.writer.stop(chat.id)
+    harness.settled(chat.id)
+
+    assertEquals(emptyMap(), variables.chat(chat.id))
+    assertEquals(emptyMap(), variables.global())
+  }
+}

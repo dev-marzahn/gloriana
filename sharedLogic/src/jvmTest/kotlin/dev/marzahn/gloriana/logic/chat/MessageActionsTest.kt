@@ -3,6 +3,7 @@ package dev.marzahn.gloriana.logic.chat
 import dev.marzahn.gloriana.logic.chat.storage.MessageWithSwipes
 import dev.marzahn.gloriana.logic.chat.storage.MessagesEntityType
 import dev.marzahn.gloriana.logic.chat.storage.SwipesEntityType
+import dev.marzahn.gloriana.logic.prompt.AssemblyWrites
 import dev.marzahn.gloriana.logic.storage.RowKey
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.io.TempDir
@@ -108,7 +109,7 @@ class MessageActionsTest {
 
   @Test
   fun deletingAMessageWhoseReplyIsWrittenRemovesItsDraftToo() = story {
-    val draft = checkNotNull(library.replyRows.startReply(chatId, "Question", characterId))
+    val draft = checkNotNull(library.replyRows.startReply(chatId, "Question", characterId, AssemblyWrites.None))
 
     assertEquals(MessageActionResult.Done, actions.deleteMessages(chatId, setOf(draft.messageId)))
 
@@ -191,7 +192,7 @@ class MessageActionsTest {
   @Test
   fun undoingARecallLeavesOutTheReplyItDiscarded() = story {
     replied("Reply")
-    val draft = checkNotNull(library.replyRows.startReply(chatId, "Next question", characterId))
+    val draft = checkNotNull(library.replyRows.startReply(chatId, "Next question", characterId, AssemblyWrites.None))
     val beforeTheDiscardedReply = rows().dropLast(1)
     val recalled = assertIs<RecallResult.Recalled>(actions.recall(chatId, message(1)))
 
@@ -351,13 +352,13 @@ internal class StoryChat private constructor(val library: ChatLibrary, val chatI
   val actions get() = library.messageActions
 
   suspend fun replied(reply: String, question: String = "Question") {
-    val draft = checkNotNull(library.replyRows.startReply(chatId, question, characterId))
-    library.replyRows.settle(draft, ReplyText(reply, ""), SwipeState.Complete)
+    val draft = checkNotNull(library.replyRows.startReply(chatId, question, characterId, AssemblyWrites.None))
+    library.replyRows.settle(draft, ReplyText(reply, ""), SwipeState.Complete, AssemblyWrites.None)
   }
 
   suspend fun retried(reply: String) {
     val draft = checkNotNull(library.replyRows.startRetry(chatId))
-    library.replyRows.settle(draft, ReplyText(reply, ""), SwipeState.Complete)
+    library.replyRows.settle(draft, ReplyText(reply, ""), SwipeState.Complete, AssemblyWrites.None)
   }
 
   suspend fun rows(): List<MessageWithSwipes> =

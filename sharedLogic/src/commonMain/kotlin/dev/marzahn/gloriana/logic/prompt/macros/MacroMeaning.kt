@@ -1,12 +1,19 @@
 package dev.marzahn.gloriana.logic.prompt.macros
 
 import dev.marzahn.gloriana.logic.characters.PronounForm
+import dev.marzahn.gloriana.logic.variables.VariableScope
 
 sealed interface MacroMeaning {
   data class Pronoun(val owner: PronounOwner, val form: PronounForm, val capitalised: Boolean) : MacroMeaning
+
+  data class Variable(val operation: VariableOperation, val scope: VariableScope) : MacroMeaning
 }
 
-enum class CoreMacro(internal val macroName: String, internal val exampleArguments: String = "") : MacroMeaning {
+enum class CoreMacro(
+  internal val macroName: String,
+  exampleArguments: String = "",
+  internal val written: String = "{{$macroName$exampleArguments}}",
+) : MacroMeaning {
   CharacterName("char"),
   PersonaName("user"),
   PersonaDescription("persona"),
@@ -23,4 +30,6 @@ enum class CoreMacro(internal val macroName: String, internal val exampleArgumen
   Trim("trim"),
   Noop("noop"),
   Comment("//", " …"),
+  If("if", written = "{{if .flag}}…{{else}}…{{/if}}"),
+  Else("else"),
 }
