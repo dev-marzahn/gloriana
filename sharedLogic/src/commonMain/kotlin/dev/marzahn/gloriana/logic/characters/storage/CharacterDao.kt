@@ -23,6 +23,9 @@ internal interface CharacterDao {
   @Query("SELECT * FROM characters WHERE id = :id")
   suspend fun rows(id: Uuid): CharacterRows?
 
+  @Query("SELECT EXISTS(SELECT 1 FROM characters WHERE id = :id)")
+  suspend fun exists(id: Uuid): Boolean
+
   @Query(
     "SELECT $SUMMARY_COLUMNS FROM characters WHERE nameKey = :nameKey AND creatorKey = :creatorKey " +
       "ORDER BY importedAt DESC LIMIT 1",

@@ -11,6 +11,7 @@ import dev.marzahn.gloriana.logic.storage.ChatsWithCharacter
 import dev.marzahn.gloriana.logic.storage.GlorianaDatabase
 import dev.marzahn.gloriana.logic.storage.IdFactory
 import dev.marzahn.gloriana.logic.storage.LogsOfChats
+import dev.marzahn.gloriana.logic.storage.LorebookLinkRemoval
 import dev.marzahn.gloriana.logic.storage.RowKey
 import dev.marzahn.gloriana.logic.storage.Tombstones
 import dev.marzahn.gloriana.logic.storage.UpdatedAtClock
@@ -33,6 +34,7 @@ internal class CharacterWrites(
   private val clock: UpdatedAtClock,
   private val tombstones: Tombstones,
   private val chats: ChatsWithCharacter,
+  private val lorebooks: LorebookLinkRemoval,
   private val faults: Faults,
   private val logs: LogsOfChats,
 ) {
@@ -86,6 +88,7 @@ internal class CharacterWrites(
     val id = previous.character.id
     val deletedChats = chats.delete(chatsToDelete)
     chats.keepWithout(id)
+    lorebooks.inDeleteOfCharacter(id)
     children.removeAll(previous)
     faults.reached(CharacterWritePoint.DeleteChildrenRemoved)
     characters.delete(id)

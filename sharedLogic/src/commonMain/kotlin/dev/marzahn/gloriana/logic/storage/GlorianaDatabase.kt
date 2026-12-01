@@ -27,6 +27,13 @@ import dev.marzahn.gloriana.logic.connection.storage.AddTokenFactor
 import dev.marzahn.gloriana.logic.connection.storage.ConnectionDao
 import dev.marzahn.gloriana.logic.connection.storage.ConnectionEntity
 import dev.marzahn.gloriana.logic.connection.storage.ContextSizeFromHost
+import dev.marzahn.gloriana.logic.lorebook.storage.LorebookAttachmentDao
+import dev.marzahn.gloriana.logic.lorebook.storage.LorebookAttachmentEntity
+import dev.marzahn.gloriana.logic.lorebook.storage.LorebookDao
+import dev.marzahn.gloriana.logic.lorebook.storage.LorebookEntity
+import dev.marzahn.gloriana.logic.lorebook.storage.LorebookEntryEntity
+import dev.marzahn.gloriana.logic.lorebook.storage.LorebookTimedStateDao
+import dev.marzahn.gloriana.logic.lorebook.storage.LorebookTimedStateEntity
 import dev.marzahn.gloriana.logic.personas.storage.AddPersonas
 import dev.marzahn.gloriana.logic.personas.storage.PersonaDao
 import dev.marzahn.gloriana.logic.personas.storage.PersonaEntity
@@ -37,12 +44,15 @@ import dev.marzahn.gloriana.logic.presets.storage.PresetEntryEntity
 import dev.marzahn.gloriana.logic.presets.storage.PresetGroupEntity
 import dev.marzahn.gloriana.logic.settings.storage.LibrarySettingDao
 import dev.marzahn.gloriana.logic.settings.storage.LibrarySettingEntity
+import dev.marzahn.gloriana.logic.variables.storage.ChatVariableEntity
+import dev.marzahn.gloriana.logic.variables.storage.GlobalVariableEntity
+import dev.marzahn.gloriana.logic.variables.storage.VariableDao
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 
 internal const val DATABASE_FILE_NAME = "library.db"
-internal const val DATABASE_VERSION = 10
+internal const val DATABASE_VERSION = 11
 
 @Database(
   entities = [
@@ -61,6 +71,12 @@ internal const val DATABASE_VERSION = 10
     MessageEntity::class,
     SwipeEntity::class,
     SwipeDraftEntity::class,
+    LorebookEntity::class,
+    LorebookEntryEntity::class,
+    LorebookAttachmentEntity::class,
+    LorebookTimedStateEntity::class,
+    ChatVariableEntity::class,
+    GlobalVariableEntity::class,
   ],
   version = DATABASE_VERSION,
 )
@@ -87,6 +103,14 @@ abstract class GlorianaDatabase : RoomDatabase() {
   internal abstract fun chatRemovalDao(): ChatRemovalDao
 
   internal abstract fun swipeDraftDao(): SwipeDraftDao
+
+  internal abstract fun lorebookDao(): LorebookDao
+
+  internal abstract fun lorebookAttachmentDao(): LorebookAttachmentDao
+
+  internal abstract fun lorebookTimedStateDao(): LorebookTimedStateDao
+
+  internal abstract fun variableDao(): VariableDao
 }
 
 internal val migrations: List<Migration> =
@@ -100,6 +124,7 @@ internal val migrations: List<Migration> =
     ContextSizeFromHost,
     AddTokenFactor,
     AddContinuedSwipe,
+    AddLorebooksAndVariables,
   )
 
 internal fun RoomDatabase.Builder<GlorianaDatabase>.buildGlorianaDatabase(

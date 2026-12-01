@@ -7,6 +7,7 @@ import dev.marzahn.gloriana.logic.personas.PersonaWritePoint
 import dev.marzahn.gloriana.logic.settings.ShippedRows
 import dev.marzahn.gloriana.logic.storage.GlorianaDatabase
 import dev.marzahn.gloriana.logic.storage.IdFactory
+import dev.marzahn.gloriana.logic.storage.LorebookLinkRemoval
 import dev.marzahn.gloriana.logic.storage.OrderColumn
 import dev.marzahn.gloriana.logic.storage.RowKey
 import dev.marzahn.gloriana.logic.storage.Tombstones
@@ -21,6 +22,7 @@ internal class PersonaWrites(
   private val ids: IdFactory,
   private val clock: UpdatedAtClock,
   private val tombstones: Tombstones,
+  private val lorebooks: LorebookLinkRemoval,
   private val faults: Faults,
 ) : ShippedRows {
   val order =
@@ -47,6 +49,7 @@ internal class PersonaWrites(
   }
 
   override suspend fun removeAfterChatsMoved(id: Uuid) {
+    lorebooks.inDeleteOfPersona(id)
     dao.delete(id)
     faults.reached(PersonaWritePoint.DeleteRowRemoved)
     tombstones.record(PersonasEntityType, RowKey.Row(id))

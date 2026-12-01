@@ -11,6 +11,7 @@ import dev.marzahn.gloriana.logic.storage.Tombstones
 import dev.marzahn.gloriana.logic.storage.UpdatedAtClock
 import dev.marzahn.gloriana.logic.storage.UuidV7IdFactory
 import dev.marzahn.gloriana.logic.storage.desktopGlorianaDatabase
+import dev.marzahn.gloriana.logic.storage.lorebookLinkRemoval
 import kotlinx.coroutines.flow.first
 import java.nio.file.Path
 import kotlin.test.assertIs
@@ -30,6 +31,7 @@ class PersonaLibrary(
     UuidV7IdFactory,
     updatedAt,
     Tombstones(database, updatedAt),
+    database.lorebookLinkRemoval(updatedAt),
     faults,
   )
   internal val default = DefaultPersona(database, settings, database.personaDao(), writes, chats)

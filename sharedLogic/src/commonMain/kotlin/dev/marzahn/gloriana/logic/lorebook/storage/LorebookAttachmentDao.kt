@@ -1,0 +1,62 @@
+package dev.marzahn.gloriana.logic.lorebook.storage
+
+import androidx.room.Dao
+import androidx.room.Insert
+import androidx.room.Query
+import dev.marzahn.gloriana.logic.storage.INSERT_TOMBSTONES
+import dev.marzahn.gloriana.logic.storage.OR_RENEW_TOMBSTONES
+import dev.marzahn.gloriana.logic.storage.UPDATED_AT_BUMPED_TO_NOW
+import kotlinx.coroutines.flow.Flow
+import kotlin.uuid.Uuid
+
+private const val TOMBSTONE_ATTACHMENTS =
+  "$INSERT_TOMBSTONES SELECT '$LOREBOOK_ATTACHMENTS_TABLE', CAST(lorebookId || targetId AS BLOB), :now, :now " +
+    "FROM $LOREBOOK_ATTACHMENTS_TABLE"
+
+@Dao
+internal interface LorebookAttachmentDao {
+  @Query(
+    "$LOREBOOK_ITEMS JOIN $LOREBOOK_ATTACHMENTS_TABLE a ON a.lorebookId = l.id " +
+      "WHERE a.targetId = :targetId ORDER BY l.name",
+  )
+  fun observeAttachedTo(targetId: Uuid): Flow<List<LorebookItemRow>>
+
+  @Query(
+    "SELECT lorebookId FROM $LOREBOOK_ATTACHMENTS_TABLE WHERE targetId = :characterId " +
+      "AND (pickedForCard OR broughtByFile) ORDER BY pickedForCard DESC LIMIT 1",
+  )
+  fun observeCardLorebook(characterId: Uuid): Flow<Uuid?>
+
+  @Query("SELECT * FROM $LOREBOOK_ATTACHMENTS_TABLE WHERE lorebookId = :lorebookId AND targetId = :targetId")
+  suspend fun attachment(lorebookId: Uuid, targetId: Uuid): LorebookAttachmentEntity?
+
+  @Insert
+  suspend fun insert(attachment: LorebookAttachmentEntity)
+
+  @Query("DELETE FROM $LOREBOOK_ATTACHMENTS_TABLE WHERE lorebookId = :lorebookId AND targetId = :targetId")
+  suspend fun delete(lorebookId: Uuid, targetId: Uuid): Int
+
+  @Query(
+    "UPDATE $LOREBOOK_ATTACHMENTS_TABLE SET broughtByFile = (lorebookId = :lorebookId), $UPDATED_AT_BUMPED_TO_NOW " +
+      "WHERE targetId = :characterId AND broughtByFile != (lorebookId = :lorebookId)",
+  )
+  suspend fun markBroughtByFile(lorebookId: Uuid, characterId: Uuid, now: Long)
+
+  @Query(
+    "UPDATE $LOREBOOK_ATTACHMENTS_TABLE SET pickedForCard = (lorebookId = :lorebookId), $UPDATED_AT_BUMPED_TO_NOW " +
+      "WHERE targetId = :characterId AND pickedForCard != (lorebookId = :lorebookId)",
+  )
+  suspend fun markPickedForCard(lorebookId: Uuid, characterId: Uuid, now: Long)
+
+  @Query("$TOMBSTONE_ATTACHMENTS WHERE lorebookId = :lorebookId $OR_RENEW_TOMBSTONES")
+  suspend fun tombstoneAttachmentsOf(lorebookId: Uuid, now: Long)
+
+  @Query("DELETE FROM $LOREBOOK_ATTACHMENTS_TABLE WHERE lorebookId = :lorebookId")
+  suspend fun deleteAttachmentsOf(lorebookId: Uuid)
+
+  @Query("$TOMBSTONE_ATTACHMENTS WHERE targetId = :targetId $OR_RENEW_TOMBSTONES")
+  suspend fun tombstoneAttachmentsTo(targetId: Uuid, now: Long)
+
+  @Query("DELETE FROM $LOREBOOK_ATTACHMENTS_TABLE WHERE targetId = :targetId")
+  suspend fun deleteAttachmentsTo(targetId: Uuid)
+}

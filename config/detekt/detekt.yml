@@ -7,7 +7,7 @@ naming:
 
 complexity:
   TooManyFunctions:
-    ignoreAnnotated: ['Dao']
+    ignoreAnnotated: ['Dao', 'Database']
 
 Compose:
   Material2:

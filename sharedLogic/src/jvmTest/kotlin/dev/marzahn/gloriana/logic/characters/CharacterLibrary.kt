@@ -20,7 +20,9 @@ import dev.marzahn.gloriana.logic.storage.TestClock
 import dev.marzahn.gloriana.logic.storage.Tombstones
 import dev.marzahn.gloriana.logic.storage.UpdatedAtClock
 import dev.marzahn.gloriana.logic.storage.UuidV7IdFactory
+import dev.marzahn.gloriana.logic.storage.chatVariableRemoval
 import dev.marzahn.gloriana.logic.storage.desktopGlorianaDatabase
+import dev.marzahn.gloriana.logic.storage.lorebookLinkRemoval
 import kotlinx.coroutines.flow.first
 import java.nio.file.Path
 import kotlin.test.assertIs
@@ -43,10 +45,28 @@ class CharacterLibrary(
   private val tombstones = Tombstones(database, updatedAt)
   internal val chats = CharacterChats(
     database.chatReferenceDao(),
-    ChatRemovals(database, database.chatDao(), database.chatRemovalDao(), updatedAt, faults, logs),
+    ChatRemovals(
+      database,
+      database.chatDao(),
+      database.chatRemovalDao(),
+      database.lorebookLinkRemoval(updatedAt),
+      database.chatVariableRemoval(updatedAt),
+      updatedAt,
+      faults,
+      logs,
+    ),
     updatedAt,
   )
-  private val writes = CharacterWrites(database, UuidV7IdFactory, updatedAt, tombstones, chats, faults, logs)
+  private val writes = CharacterWrites(
+    database,
+    UuidV7IdFactory,
+    updatedAt,
+    tombstones,
+    chats,
+    database.lorebookLinkRemoval(updatedAt),
+    faults,
+    logs,
+  )
   val repository = CharacterRepository(
     dao = database.characterDao(),
     writes = writes,

@@ -12,6 +12,8 @@ import dev.marzahn.gloriana.logic.storage.TestClock
 import dev.marzahn.gloriana.logic.storage.Tombstones
 import dev.marzahn.gloriana.logic.storage.UpdatedAtClock
 import dev.marzahn.gloriana.logic.storage.UuidV7IdFactory
+import dev.marzahn.gloriana.logic.storage.chatVariableRemoval
+import dev.marzahn.gloriana.logic.storage.lorebookLinkRemoval
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Path
@@ -41,9 +43,18 @@ class AddCharactersMigrationTest {
     val (tombstones, stored) = harness.migrateToLatest { database ->
       val clock = UpdatedAtClock(TestClock(epochMillis = 1_000))
       val tombstones = Tombstones(database, clock)
-      val removals = ChatRemovals(database, database.chatDao(), database.chatRemovalDao(), clock, Faults.None) {}
+      val lorebooks = database.lorebookLinkRemoval(clock)
+      val removals = ChatRemovals(
+        database,
+        database.chatDao(),
+        database.chatRemovalDao(),
+        lorebooks,
+        database.chatVariableRemoval(clock),
+        clock,
+        Faults.None,
+      ) {}
       val chats = CharacterChats(database.chatReferenceDao(), removals, clock)
-      val writes = CharacterWrites(database, UuidV7IdFactory, clock, tombstones, chats, Faults.None) {}
+      val writes = CharacterWrites(database, UuidV7IdFactory, clock, tombstones, chats, lorebooks, Faults.None) {}
       val id = writes.insert(content)
       database.tombstoneDao().all().map { it.rowKey } to database.characterDao().rows(id)?.stored()
     }

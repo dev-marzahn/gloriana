@@ -6,4 +6,6 @@ import kotlin.uuid.Uuid
 
 class CharacterLookup internal constructor(private val dao: CharacterDao) {
   suspend fun character(id: Uuid): StoredCharacter? = dao.rows(id)?.stored()
+
+  suspend fun exists(id: Uuid): Boolean = dao.exists(id)
 }

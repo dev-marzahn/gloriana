@@ -1,0 +1,91 @@
+package dev.marzahn.gloriana.logic.lorebook.storage
+
+import dev.marzahn.gloriana.logic.debug.Faults
+import dev.marzahn.gloriana.logic.lorebook.Lorebook
+import dev.marzahn.gloriana.logic.lorebook.LorebookSaveResult
+import dev.marzahn.gloriana.logic.lorebook.LorebookWritePoint
+import dev.marzahn.gloriana.logic.storage.GlorianaDatabase
+import dev.marzahn.gloriana.logic.storage.KEYS_PER_QUERY
+import dev.marzahn.gloriana.logic.storage.UpdatedAtClock
+import dev.marzahn.gloriana.logic.storage.writeTransaction
+import kotlin.uuid.Uuid
+
+internal class LorebookWrites(
+  private val database: GlorianaDatabase,
+  private val dao: LorebookDao,
+  private val attachments: LorebookAttachmentDao,
+  private val timedStates: LorebookTimedStateDao,
+  private val clock: UpdatedAtClock,
+  private val faults: Faults,
+) {
+  suspend fun insert(lorebook: Lorebook): LorebookSaveResult = database.writeTransaction {
+    refusedIfEntriesOfOtherLorebooks(lorebook) ?: run {
+      val now = clock.now()
+      dao.insert(lorebook.toEntity(clock.updatedAt(previous = null, now)))
+      faults.reached(LorebookWritePoint.RowWritten)
+      writeEntries(lorebook, previous = emptyList(), now)
+      LorebookSaveResult.Saved(lorebook.id)
+    }
+  }
+
+  suspend fun update(lorebook: Lorebook): LorebookSaveResult = database.writeTransaction {
+    val previous = dao.find(lorebook.id) ?: return@writeTransaction LorebookSaveResult.Gone
+    refusedIfEntriesOfOtherLorebooks(lorebook) ?: run {
+      val now = clock.now()
+      dao.update(lorebook.toEntity(clock.updatedAt(previous.updatedAt, now)))
+      faults.reached(LorebookWritePoint.RowWritten)
+      writeEntries(lorebook, dao.entriesOf(lorebook.id), now)
+      LorebookSaveResult.Saved(lorebook.id)
+    }
+  }
+
+  suspend fun delete(id: Uuid): Boolean = database.writeTransaction {
+    if (dao.find(id) == null) return@writeTransaction false
+    val now = clock.now()
+    timedStates.tombstoneOfLorebook(id, now)
+    timedStates.deleteOfLorebook(id)
+    dao.tombstoneEntriesOf(id, now)
+    dao.deleteEntriesOf(id)
+    attachments.tombstoneAttachmentsOf(id, now)
+    attachments.deleteAttachmentsOf(id)
+    faults.reached(LorebookWritePoint.DeleteChildrenRemoved)
+    dao.tombstoneLorebook(id, now)
+    dao.delete(id)
+    true
+  }
+
+  private suspend fun refusedIfEntriesOfOtherLorebooks(lorebook: Lorebook): LorebookSaveResult? {
+    val taken = lorebook.entries.map { it.id }.chunked(KEYS_PER_QUERY).flatMapTo(HashSet()) {
+      dao.entryIdsOfOtherLorebooks(lorebook.id, it)
+    }
+    return if (taken.isEmpty()) null else LorebookSaveResult.EntriesOfAnotherLorebook(taken)
+  }
+
+  private suspend fun writeEntries(lorebook: Lorebook, previous: List<LorebookEntryEntity>, now: Long) {
+    val kept = lorebook.entries.mapTo(HashSet()) { it.id }
+    removeEntries(previous.map { it.id }.filterNot(kept::contains), now)
+    faults.reached(LorebookWritePoint.EntriesRemoved)
+    val previousById = previous.associateBy { it.id }
+    dao.upsertEntries(
+      lorebook.entries.mapIndexedNotNull { indexInBook, entry ->
+        val before = previousById[entry.id]
+        if (before != null && before.indexInBook == indexInBook && before.fields == entry.fields) {
+          null
+        } else {
+          LorebookEntryEntity(entry.id, lorebook.id, indexInBook, entry.fields, clock.updatedAt(before?.updatedAt, now))
+        }
+      },
+    )
+  }
+
+  private suspend fun removeEntries(ids: List<Uuid>, now: Long) {
+    ids.chunked(KEYS_PER_QUERY).forEach { chunk ->
+      timedStates.tombstoneOfEntries(chunk, now)
+      timedStates.deleteOfEntries(chunk)
+      dao.tombstoneEntries(chunk, now)
+      dao.deleteEntries(chunk)
+    }
+  }
+}
+
+private fun Lorebook.toEntity(updatedAt: Long) = LorebookEntity(id, name, global, extra, updatedAt)

@@ -11,6 +11,7 @@ import dev.marzahn.gloriana.logic.debug.debugModule
 import dev.marzahn.gloriana.logic.generation.generationModule
 import dev.marzahn.gloriana.logic.images.imagesModule
 import dev.marzahn.gloriana.logic.keys.keysModule
+import dev.marzahn.gloriana.logic.lorebook.lorebookModule
 import dev.marzahn.gloriana.logic.personas.personasModule
 import dev.marzahn.gloriana.logic.presets.presetsModule
 import dev.marzahn.gloriana.logic.prompt.macros.macrosModule
@@ -20,6 +21,7 @@ import dev.marzahn.gloriana.logic.storage.storageModule
 import dev.marzahn.gloriana.logic.tasks.tasksModule
 import dev.marzahn.gloriana.logic.template.engine.scriptEngineModule
 import dev.marzahn.gloriana.logic.tokens.tokensModule
+import dev.marzahn.gloriana.logic.variables.variablesModule
 import org.koin.dsl.module
 
 val logicModule = module {
@@ -44,5 +46,7 @@ val logicModule = module {
     shortcutsModule,
     tokensModule,
     scriptEngineModule,
+    lorebookModule,
+    variablesModule,
   )
 }
