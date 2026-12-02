@@ -74,6 +74,7 @@ internal interface ChatDao {
       "l.id AS failedNew_swipeId, l.failedLogId AS failedNew_logId " +
       "FROM $MESSAGES_TABLE m JOIN $SWIPES_TABLE s ON s.messageId = m.id AND s.swipeIndex = m.shownSwipe " +
       "LEFT JOIN $SWIPES_TABLE l ON l.messageId = m.id AND l.state = 'failed' AND l.swipeIndex != m.shownSwipe " +
+      "AND l.superseded = 0 " +
       "AND l.swipeIndex = (SELECT MAX(latest.swipeIndex) FROM $SWIPES_TABLE latest WHERE latest.messageId = m.id) " +
       "WHERE m.chatId = :chatId ORDER BY m.position",
   )
@@ -271,6 +272,12 @@ internal interface SwipeDraftDao {
 
   @Update
   suspend fun update(swipe: SwipeEntity)
+
+  @Query(
+    "UPDATE $SWIPES_TABLE SET superseded = 1, $UPDATED_AT_BUMPED_TO_NOW " +
+      "WHERE messageId = :messageId AND state = 'failed' AND superseded = 0",
+  )
+  suspend fun supersedeFailedSwipes(messageId: Uuid, now: Long)
 
   @Query("SELECT * FROM $MESSAGES_TABLE WHERE id = :id")
   suspend fun message(id: Uuid): MessageEntity?

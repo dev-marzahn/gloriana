@@ -57,7 +57,9 @@ internal class ReplyRows(
       ?.takeIf { it.text.isNotEmpty() }
       ?.let { continued ->
         val startsFrom = ReplyText(continued.text, continued.reasoning)
-        emptyDraft(last.id, DraftKind.Continuation(last.shownSwipe), clock.now(), startsFrom)
+        val now = clock.now()
+        drafts.supersedeFailedSwipes(last.id, now)
+        emptyDraft(last.id, DraftKind.Continuation(last.shownSwipe), now, startsFrom)
       }
   }
 
