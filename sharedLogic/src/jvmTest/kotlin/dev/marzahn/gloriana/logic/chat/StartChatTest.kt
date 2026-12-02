@@ -37,9 +37,9 @@ class StartChatTest {
           role = MessageRole.Character,
           speakingCharacterId = ada.id,
           hidden = false,
-          shown = Swipe(0, "Hello, User. I am Ada.", reasoning = "", SwipeState.Complete),
+          shown = Swipe(0, "Hello, User. I am Ada.", reasoning = "", SwipeEnd.Complete),
           swipeCount = 1,
-          newSwipeFailed = false,
+          failedNewSwipe = null,
         ),
         greeting,
       )

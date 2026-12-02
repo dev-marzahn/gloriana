@@ -5,6 +5,7 @@ import dev.marzahn.gloriana.logic.chat.ChatMessage
 import dev.marzahn.gloriana.logic.chat.ChatWritePoint
 import dev.marzahn.gloriana.logic.chat.MessageRole
 import dev.marzahn.gloriana.logic.chat.Swipe
+import dev.marzahn.gloriana.logic.chat.SwipeEnd
 import dev.marzahn.gloriana.logic.chat.SwipeState
 import dev.marzahn.gloriana.logic.connection.api.ModelApi
 import dev.marzahn.gloriana.stubhost.PLAIN_REPLY
@@ -70,7 +71,7 @@ class ReplyWriterTest {
         listOf(MessageRole.Character to GREETING, MessageRole.User to SENT, MessageRole.Character to PLAIN_REPLY),
         stored.shown(),
       )
-      assertEquals(Swipe(0, PLAIN_REPLY, "", SwipeState.Complete), stored.single { it.id == messageId }.shown)
+      assertEquals(Swipe(0, PLAIN_REPLY, "", SwipeEnd.Complete), stored.single { it.id == messageId }.shown)
     }
     assertEquals(emptyList(), drafts())
     assertEquals(emptyList(), harness.problems)
@@ -143,7 +144,7 @@ class ReplyWriterTest {
 
     assertEquals(ReplyStartResult.Started(replyId), writer.retry(chat.id))
     harness.settled(chat.id)
-    assertEquals(Swipe(1, PLAIN_REPLY, "", SwipeState.Complete), messages(chat.id).last().shown)
+    assertEquals(Swipe(1, PLAIN_REPLY, "", SwipeEnd.Complete), messages(chat.id).last().shown)
 
     harness.gate.close()
     writer.retry(chat.id)
@@ -356,7 +357,7 @@ class ReplyWriterTest {
 
     val kept = messages(chat.id).last()
     assertEquals(messageId, kept.id)
-    assertEquals(Swipe(0, saved, "", SwipeState.Unfinished), kept.shown)
+    assertEquals(Swipe(0, saved, "", SwipeEnd.Unfinished), kept.shown)
     assertTrue(saved.isNotEmpty() && PLAIN_REPLY.startsWith(saved))
   }
 
@@ -374,7 +375,7 @@ class ReplyWriterTest {
     assertEquals(ReplyStartResult.Started(messageId), writer.retry(chat.id))
     harness.settled(chat.id)
 
-    assertEquals(Swipe(1, PLAIN_REPLY, "", SwipeState.Complete), messages(chat.id).last().shown)
+    assertEquals(Swipe(1, PLAIN_REPLY, "", SwipeEnd.Complete), messages(chat.id).last().shown)
     val reply = harness.library.database.chatDao().messagesWithSwipes(chat.id).single { it.message.id == messageId }
     assertEquals(listOf(0, 1), reply.swipes.map { it.swipeIndex }.sorted())
     assertEquals(emptyList(), drafts())

@@ -7,6 +7,7 @@ import dev.marzahn.gloriana.logic.chat.MessageActionResult
 import dev.marzahn.gloriana.logic.chat.MessageRole
 import dev.marzahn.gloriana.logic.chat.RecallResult
 import dev.marzahn.gloriana.logic.chat.Swipe
+import dev.marzahn.gloriana.logic.chat.SwipeEnd
 import dev.marzahn.gloriana.logic.chat.SwipeState
 import dev.marzahn.gloriana.logic.connection.api.ModelApi
 import dev.marzahn.gloriana.logic.connection.api.ModelApiError
@@ -76,7 +77,7 @@ class GenerationStartsTest {
     assertEquals(ReplyStartResult.Started(replyId), writer.swipe(chat.id, replyId))
 
     assertNull(harness.settled(chat.id))
-    assertEquals(Swipe(1, PLAIN_REPLY, "", SwipeState.Complete), messages(chat.id).last().shown)
+    assertEquals(Swipe(1, PLAIN_REPLY, "", SwipeEnd.Complete), messages(chat.id).last().shown)
     assertEquals(listOf(RequestKind.Reply, RequestKind.Swipe), requestKinds(chat.id))
     assertEquals(emptyList(), drafts())
   }
@@ -170,8 +171,9 @@ class GenerationStartsTest {
 
     val settled = harness.settled(chat.id)
     val unreachable = ReplyFailure.Host(ModelApiError.Unreachable)
-    assertEquals(LiveReply.Failed(replyId, ReplyKind.Swipe, unreachable, harness.newestLogId(chat.id)), settled)
-    val failedKept = before.last().copy(swipeCount = 2, newSwipeFailed = true)
+    val logId = harness.newestLogId(chat.id)
+    assertEquals(LiveReply.Failed(replyId, ReplyKind.Swipe, unreachable, logId), settled)
+    val failedKept = before.last().copy(swipeCount = 2, failedNewSwipe = SwipeEnd.Failed(logId))
     assertEquals(before.dropLast(1) + failedKept, messages(chat.id))
     assertEquals(1, lastSwipeIndex(replyId))
     assertEquals(emptyList(), drafts())
@@ -191,7 +193,7 @@ class GenerationStartsTest {
     assertNull(harness.settled(chat.id))
     val reply = messages(chat.id).last()
     assertEquals(2, reply.shown.index)
-    assertEquals(false, reply.newSwipeFailed)
+    assertNull(reply.failedNewSwipe)
   }
 
   @Test
@@ -204,7 +206,7 @@ class GenerationStartsTest {
 
     assertEquals(MessageActionResult.Done, harness.library.messageActions.showSwipe(replyId, 1))
 
-    assertEquals(false, messages(chat.id).last().newSwipeFailed)
+    assertNull(messages(chat.id).last().failedNewSwipe)
   }
 
   @Test
@@ -215,7 +217,7 @@ class GenerationStartsTest {
     assertEquals(ReplyStartResult.Started(replyId), writer.continueMessage(chat.id, replyId))
 
     assertNull(harness.settled(chat.id))
-    assertEquals(Swipe(0, PLAIN_REPLY + PLAIN_REPLY, "", SwipeState.Complete), messages(chat.id).last().shown)
+    assertEquals(Swipe(0, PLAIN_REPLY + PLAIN_REPLY, "", SwipeEnd.Complete), messages(chat.id).last().shown)
     assertEquals(0, lastSwipeIndex(replyId))
     assertEquals(listOf(RequestKind.Reply, RequestKind.Continue), requestKinds(chat.id))
     assertEquals("Ada" to PLAIN_REPLY, newestLog(chat.id).let { it.writesAs to it.latestMessage })
@@ -367,7 +369,7 @@ class GenerationStartsTest {
 
     harness.gate.open()
     assertNull(harness.settled(chat.id))
-    assertEquals(Swipe(0, PLAIN_REPLY, "", SwipeState.Complete), messages(chat.id).single { it.id == replyId }.shown)
+    assertEquals(Swipe(0, PLAIN_REPLY, "", SwipeEnd.Complete), messages(chat.id).single { it.id == replyId }.shown)
   }
 
   @Test
@@ -511,7 +513,7 @@ class GenerationStartsTest {
 
     harness.gate.open()
     assertNull(harness.settled(chat.id))
-    assertEquals(Swipe(0, PLAIN_REPLY, "", SwipeState.Complete), messages(chat.id).single { it.id == replyId }.shown)
+    assertEquals(Swipe(0, PLAIN_REPLY, "", SwipeEnd.Complete), messages(chat.id).single { it.id == replyId }.shown)
   }
 
   @Test

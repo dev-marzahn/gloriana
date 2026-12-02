@@ -4,7 +4,7 @@ import dev.marzahn.gloriana.logic.chat.ChatMessage
 import dev.marzahn.gloriana.logic.chat.MessageRole
 import dev.marzahn.gloriana.logic.chat.ReplyText
 import dev.marzahn.gloriana.logic.chat.Swipe
-import dev.marzahn.gloriana.logic.chat.SwipeState
+import dev.marzahn.gloriana.logic.chat.SwipeEnd
 import dev.marzahn.gloriana.logic.generation.LiveReply
 import dev.marzahn.gloriana.logic.generation.ReplyFailure
 import dev.marzahn.gloriana.logic.generation.ReplyKind
@@ -17,6 +17,7 @@ class ShownMessagesTest {
   private val greeting = stored(0, MessageRole.Character, "Hello.")
   private val sent = stored(1, MessageRole.User, "Hi.")
   private val replyId = Uuid.random()
+  private val failedWithNoLog = SwipeEnd.Failed(logId = null)
 
   private fun stored(
     position: Long,
@@ -25,16 +26,16 @@ class ShownMessagesTest {
     swipes: Int = 1,
     shownIndex: Int = 0,
     hidden: Boolean = false,
-    newSwipeFailed: Boolean = false,
+    failedNewSwipe: SwipeEnd.Failed? = null,
   ) = ChatMessage(
     Uuid.random(),
     position,
     role,
     null,
     hidden,
-    Swipe(shownIndex, text, "", SwipeState.Complete),
+    Swipe(shownIndex, text, "", SwipeEnd.Complete),
     swipes,
-    newSwipeFailed,
+    failedNewSwipe,
   )
 
   @Test
@@ -112,7 +113,7 @@ class ShownMessagesTest {
 
   @Test
   fun aStoredFailedNewSwipeOnTheLatestReplyShowsItsFailureWithNoCause() {
-    val reply = stored(2, MessageRole.Character, "First take.", swipes = 2, newSwipeFailed = true)
+    val reply = stored(2, MessageRole.Character, "First take.", swipes = 2, failedNewSwipe = failedWithNoLog)
 
     val shown = shownMessages(listOf(greeting, sent, reply), live = null).last()
 
@@ -121,8 +122,30 @@ class ShownMessagesTest {
   }
 
   @Test
+  fun aStoredFailedReplyNamesTheLogOfTheRequestThatWroteIt() {
+    val logId = Uuid.random()
+    val reply = stored(2, MessageRole.Character, "").let {
+      it.copy(shown = it.shown.copy(end = SwipeEnd.Failed(logId)))
+    }
+
+    val shown = shownMessages(listOf(greeting, sent, reply), live = null).last()
+
+    assertEquals(MessageLook.Failed(failure = null, logId = logId), shown.look)
+  }
+
+  @Test
+  fun aStoredFailedNewSwipeNamesTheLogOfItsRequest() {
+    val logId = Uuid.random()
+    val reply = stored(2, MessageRole.Character, "First take.", swipes = 2, failedNewSwipe = SwipeEnd.Failed(logId))
+
+    val shown = shownMessages(listOf(greeting, sent, reply), live = null).last()
+
+    assertEquals(SideFailure.NewSwipe(failure = null, logId = logId), shown.sideFailure)
+  }
+
+  @Test
   fun aStoredFailedNewSwipeOnAnOlderReplyShowsNoFailure() {
-    val older = stored(1, MessageRole.Character, "First take.", swipes = 2, newSwipeFailed = true)
+    val older = stored(1, MessageRole.Character, "First take.", swipes = 2, failedNewSwipe = failedWithNoLog)
     val later = stored(2, MessageRole.User, "Hi.")
 
     assertNull(shownMessages(listOf(greeting, older, later), live = null)[1].sideFailure)
@@ -130,7 +153,7 @@ class ShownMessagesTest {
 
   @Test
   fun aNewSwipeWrittenAfterAStoredFailedOneShowsNoFailureWhileItIsWritten() {
-    val reply = stored(2, MessageRole.Character, "First take.", swipes = 2, newSwipeFailed = true)
+    val reply = stored(2, MessageRole.Character, "First take.", swipes = 2, failedNewSwipe = failedWithNoLog)
     val live = LiveReply.Writing(reply.id, ReplyKind.Swipe, ReplyText("Third", ""))
 
     assertNull(shownMessages(listOf(greeting, sent, reply), live).last().sideFailure)
@@ -168,9 +191,9 @@ class ShownMessagesTest {
   fun aSwipeThatFailsWhileAFailedSwipeIsShownDrawsOneFailedReplyWithItsReasonAndNoSideFailure() {
     val failure = ReplyFailure.NotSavedStorageFull
     val keptFailed = stored(2, MessageRole.Character, "", swipes = 2).let {
-      it.copy(shown = it.shown.copy(state = SwipeState.Failed))
+      it.copy(shown = it.shown.copy(end = failedWithNoLog))
     }
-    val newFailed = keptFailed.copy(shown = Swipe(1, "", "", SwipeState.Failed))
+    val newFailed = keptFailed.copy(shown = Swipe(1, "", "", failedWithNoLog))
     val live = { message: ChatMessage -> LiveReply.Failed(message.id, ReplyKind.Swipe, failure, logId = null) }
 
     val shownNew = shownMessages(listOf(newFailed), live(newFailed)).single()
@@ -184,7 +207,7 @@ class ShownMessagesTest {
   fun anOlderFailedSwipeShownBesideANewSwipesFailureDrawsOneFailedReplyWithNoSideFailure() {
     val failure = ReplyFailure.NotSavedStorageFull
     val reply = stored(2, MessageRole.Character, "", swipes = 4, shownIndex = 2).let {
-      it.copy(shown = it.shown.copy(state = SwipeState.Failed))
+      it.copy(shown = it.shown.copy(end = failedWithNoLog))
     }
     val live = LiveReply.Failed(reply.id, ReplyKind.Swipe, failure, logId = null)
 
@@ -195,8 +218,8 @@ class ShownMessagesTest {
 
   @Test
   fun anOlderFailedSwipeShownWhileAStoredNewSwipeFailedDrawsOneFailedReplyWithNoSideFailure() {
-    val reply = stored(2, MessageRole.Character, "", swipes = 4, shownIndex = 1, newSwipeFailed = true).let {
-      it.copy(shown = it.shown.copy(state = SwipeState.Failed))
+    val reply = stored(2, MessageRole.Character, "", swipes = 4, shownIndex = 1, failedNewSwipe = failedWithNoLog).let {
+      it.copy(shown = it.shown.copy(end = failedWithNoLog))
     }
 
     val shown = shownMessages(listOf(reply), live = null).single()
