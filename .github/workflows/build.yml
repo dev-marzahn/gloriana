@@ -30,6 +30,6 @@ jobs:
           { echo "### $count skipped tests"; echo "$skipped"; } >> "$GITHUB_STEP_SUMMARY"
           if [ "$count" -gt 0 ]; then echo "::warning title=Skipped tests::$count tests were skipped"; fi
       - name: Build the Android app
-        run: ./gradlew :androidApp:assembleDebug
+        run: ./gradlew :androidApp:assembleDebug :androidApp:assembleRelease
       - name: Build the desktop app
         run: ./gradlew :desktopApp:createDistributable

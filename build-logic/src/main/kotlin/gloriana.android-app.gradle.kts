@@ -17,6 +17,13 @@ android {
   testOptions {
     execution = "ANDROIDX_TEST_ORCHESTRATOR"
   }
+  buildTypes {
+    release {
+      isMinifyEnabled = true
+      isShrinkResources = true
+      proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
+    }
+  }
   compileOptions {
     sourceCompatibility = JvmLevel.java
     targetCompatibility = JvmLevel.java
