@@ -243,7 +243,7 @@ class GenerationStartsTest {
 
     assertNull(harness.settled(chat.id))
     val reply = messages(chat.id).last()
-    assertEquals(Swipe(0, PLAIN_REPLY + PLAIN_REPLY, "", SwipeEnd.Complete), reply.shown)
+    assertEquals(Swipe(0, "$PLAIN_REPLY $PLAIN_REPLY", "", SwipeEnd.Complete), reply.shown)
     assertNull(reply.failedNewSwipe)
   }
 
