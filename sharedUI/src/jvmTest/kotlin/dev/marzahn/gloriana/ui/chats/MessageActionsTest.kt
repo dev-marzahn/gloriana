@@ -31,6 +31,8 @@ import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isFocused
 import androidx.compose.ui.test.isToggleable
+import androidx.compose.ui.test.getBoundsInRoot
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -64,16 +66,20 @@ import dev.marzahn.gloriana.ui.resources.delete
 import dev.marzahn.gloriana.ui.resources.edit
 import dev.marzahn.gloriana.ui.resources.edit_empty
 import dev.marzahn.gloriana.ui.resources.hidden_label
+import dev.marzahn.gloriana.ui.resources.host_said_closed
 import dev.marzahn.gloriana.ui.resources.leave_selection
 import dev.marzahn.gloriana.ui.resources.message_continue
 import dev.marzahn.gloriana.ui.resources.message_copy
 import dev.marzahn.gloriana.ui.resources.message_hide
+import dev.marzahn.gloriana.ui.resources.message_more
 import dev.marzahn.gloriana.ui.resources.message_not_while_reply
 import dev.marzahn.gloriana.ui.resources.message_not_while_written
 import dev.marzahn.gloriana.ui.resources.message_recall
 import dev.marzahn.gloriana.ui.resources.message_select
 import dev.marzahn.gloriana.ui.resources.message_unhide
+import dev.marzahn.gloriana.ui.resources.continue_failed_because
 import dev.marzahn.gloriana.ui.resources.new_swipe_failed
+import dev.marzahn.gloriana.ui.resources.new_swipe_failed_because
 import dev.marzahn.gloriana.ui.resources.reason_unreachable
 import dev.marzahn.gloriana.ui.resources.reply_failed
 import dev.marzahn.gloriana.ui.resources.reply_failed_because
@@ -96,6 +102,8 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 import kotlin.uuid.Uuid
+
+private val MinimumTouchTarget = 48.dp
 
 @OptIn(ExperimentalTestApi::class)
 class MessageActionsTest {
@@ -127,13 +135,13 @@ class MessageActionsTest {
     choices = ChoiceLists(emptyList(), emptyList(), emptyList()),
     writing = writing,
     backgroundRefused = false,
-    logCount = LogCount.Known(0),
+    logs = KeptLogs.Known(emptySet()),
     impersonation = null,
   )
 
   private fun actions(screen: Screen) = ChatScreenActions(
     header = HeaderActions({}, { _, _ -> }),
-    messages = BubbleActions(onRetry = {}, onOpenConnection = {}, on = { screen.sent += it }),
+    messages = BubbleActions(onRetry = {}, onOpenConnection = {}, on = { screen.sent += it }, onOpenLog = {}),
     composer = ComposerActions({}, {}, {}, {}, { it() }),
     notes = NoteActions({}, {}, {}, {}, { screen.sent += it }),
     panel = { PanelActions({}, {}, {}, { _, _ -> }, {}, {}, {}, {}, {}) },
@@ -254,7 +262,7 @@ class MessageActionsTest {
       newSwipeFailed = false,
     )
     val failure = ReplyFailure.Host(ModelApiError.Unreachable)
-    val live = LiveReply.Failed(reply.id, ReplyKind.Swipe, failure)
+    val live = LiveReply.Failed(reply.id, ReplyKind.Swipe, failure, logId = null)
     val shown = shownMessages(listOf(failedSwipe), live, swipeShownWhenFailed = shownSwipe)
     show(listOf(greeting, sent) + shown)
 
@@ -262,6 +270,51 @@ class MessageActionsTest {
     onAllNodesWithText(text(Res.string.new_swipe_failed), substring = true).assertCountEquals(0)
     val withReason = text(Res.string.reply_failed_because, text(Res.string.reason_unreachable))
     onAllNodesWithText(withReason, substring = true).assertCountEquals(1)
+  }
+
+  private fun ComposeUiTest.assertErrorSitsUnderTheActionRow(failure: SideFailure, failed: StringResource) {
+    show(listOf(greeting, sent, reply.copy(sideFailure = failure)))
+    val headline = text(failed, text(Res.string.reason_unreachable))
+    val errorTop = onNodeWithText(headline, useUnmergedTree = true).getBoundsInRoot().top
+    val moreBottom = onAllNodesWithContentDescription(text(Res.string.message_more)).fetchSemanticsNodes()
+      .map { with(density) { it.boundsInRoot.bottom.toDp() } }
+      .filter { it <= errorTop }
+      .max()
+    val rowBottom = moreBottom + (MinimumTouchTarget - RowButtonSize) / 2
+    assertEquals(8.dp, errorTop - rowBottom)
+  }
+
+  @Test
+  fun `a failed new Swipe's error sits 8 dp under the action row`() = runComposeUiTest {
+    val failure = SideFailure.NewSwipe(ReplyFailure.Host(ModelApiError.Unreachable), logId = null)
+    assertErrorSitsUnderTheActionRow(failure, Res.string.new_swipe_failed_because)
+  }
+
+  @Test
+  fun `a failed Continue's error sits 8 dp under the action row`() = runComposeUiTest {
+    val failure = SideFailure.Continue(ReplyFailure.Host(ModelApiError.Unreachable), logId = null)
+    assertErrorSitsUnderTheActionRow(failure, Res.string.continue_failed_because)
+  }
+
+  private fun ComposeUiTest.assertErrorStaysInTheMessageColumn(failure: (ReplyFailure) -> SideFailure) {
+    val message = "The model is overloaded and every worker is busy right now. ".repeat(3).trim()
+    val hostError = ReplyFailure.Host(ModelApiError.HostError(503, message))
+    show(listOf(greeting, sent, reply.copy(sideFailure = failure(hostError))))
+    val gutter = 16.dp
+    val columnEnd = gutter + width * 0.85f
+    val saidEnd = onNodeWithText(text(Res.string.host_said_closed, message), useUnmergedTree = true)
+      .getBoundsInRoot().right
+    assertTrue(saidEnd <= columnEnd, "the error block ends at $saidEnd, past the message's column at $columnEnd")
+  }
+
+  @Test
+  fun `a failed new Swipe's error block stays within the message's column`() = runComposeUiTest {
+    assertErrorStaysInTheMessageColumn { SideFailure.NewSwipe(it, logId = null) }
+  }
+
+  @Test
+  fun `a failed Continue's error block stays within the message's column`() = runComposeUiTest {
+    assertErrorStaysInTheMessageColumn { SideFailure.Continue(it, logId = null) }
   }
 
   @Test
@@ -288,7 +341,7 @@ class MessageActionsTest {
         swipeCount = 4,
         newSwipeFailed = false,
       )
-      val live = LiveReply.Failed(reply.id, ReplyKind.Swipe, ReplyFailure.Host(ModelApiError.Unreachable))
+      val live = LiveReply.Failed(reply.id, ReplyKind.Swipe, ReplyFailure.Host(ModelApiError.Unreachable), logId = null)
       show(listOf(greeting, sent) + shownMessages(listOf(olderFailed), live, swipeShownWhenFailed = 1))
 
       onAllNodes(hasText(text(Res.string.retry)) and hasClickAction()).assertCountEquals(1)

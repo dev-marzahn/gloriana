@@ -5,10 +5,14 @@ import androidx.room.immediateTransaction
 import androidx.room.useWriterConnection
 import dev.marzahn.gloriana.logic.app.ProblemLog
 import dev.marzahn.gloriana.logic.app.failingAs
+import dev.marzahn.gloriana.logic.generation.LoggedFailure
 import dev.marzahn.gloriana.logic.storage.IdFactory
 import dev.marzahn.gloriana.logic.storage.LogsOfChats
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.update
 import kotlin.uuid.Uuid
 
 private const val LOGS_PER_CHAT = 20
@@ -23,19 +27,26 @@ class ContextLogs internal constructor(
   private val limits: ContextLogLimits = ContextLogLimits(),
 ) : LogsOfChats {
   private val dao = database.contextLogDao()
+  private val heldFailures = MutableStateFlow(emptyMap<Uuid, LoggedFailure>())
 
   fun logs(chatId: Uuid): Flow<List<ContextLogSummary>> =
     dao.summaries(chatId).map { rows -> rows.map { it.toSummary() } }
 
   fun log(id: Uuid): Flow<ContextLog?> = dao.log(id).map { it?.toLog() }
 
+  fun failureOf(id: Uuid): Flow<LoggedFailure?> = heldFailures.map { it[id] }.distinctUntilChanged()
+
   internal fun capture() = RequestCapture(ids.newId())
 
-  internal inner class RequestCapture(private val id: Uuid) {
+  internal inner class RequestCapture(val id: Uuid) {
     suspend fun sent(request: SentRequest) = record(id, request)
 
-    suspend fun failed(failure: RequestFailure) =
-      writing("A context log could not be marked failed") { dao.markFailed(id, failure) }
+    suspend fun failed(failure: RequestFailure, held: LoggedFailure) =
+      writing("A context log could not be marked failed") {
+        dao.markFailed(id, failure)
+        heldFailures.update { it + (id to held) }
+        keepHeldOfKeptLogs()
+      }
   }
 
   private suspend fun record(id: Uuid, request: SentRequest) = writing("A context log could not be written") {
@@ -47,6 +58,7 @@ class ContextLogs internal constructor(
         dropOldestWhileOverCap(connection)
       }
     }
+    keepHeldOfKeptLogs()
   }
 
   private tailrec suspend fun dropOldestWhileOverCap(connection: PooledConnection) {
@@ -54,13 +66,24 @@ class ContextLogs internal constructor(
   }
 
   override suspend fun removeOf(chatIds: Set<Uuid>) =
-    writing("A deleted chat's context logs could not be removed") { if (chatIds.isNotEmpty()) dao.deleteOf(chatIds) }
+    writing("A deleted chat's context logs could not be removed") {
+      if (chatIds.isNotEmpty()) dao.deleteOf(chatIds)
+      keepHeldOfKeptLogs()
+    }
 
   internal suspend fun keepOnlyLogsOf(existingChats: suspend () -> Set<Uuid>) =
     writing("Context logs of deleted chats could not be removed") {
       val gone = dao.chatIds().toSet() - existingChats()
       if (gone.isNotEmpty()) dao.deleteOf(gone)
+      keepHeldOfKeptLogs()
     }
+
+  private suspend fun keepHeldOfKeptLogs() {
+    val held = heldFailures.value.keys
+    if (held.isEmpty()) return
+    val kept = dao.existing(held).toSet()
+    heldFailures.update { failures -> failures.filterKeys { it in kept || it !in held } }
+  }
 
   private suspend fun writing(problem: String, write: suspend () -> Unit) =
     failingAs({ problems.record(problem, it) }, write)

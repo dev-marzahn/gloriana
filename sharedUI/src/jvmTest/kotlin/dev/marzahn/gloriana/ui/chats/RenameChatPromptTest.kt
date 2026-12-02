@@ -53,7 +53,7 @@ class RenameChatPromptTest {
     choices = ChoiceLists(emptyList(), emptyList(), emptyList()),
     writing = false,
     backgroundRefused = false,
-    logCount = LogCount.Known(0),
+    logs = KeptLogs.Known(emptySet()),
     impersonation = null,
   )
 

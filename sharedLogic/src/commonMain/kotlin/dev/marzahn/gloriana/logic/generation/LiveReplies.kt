@@ -26,6 +26,13 @@ internal sealed class RunningGeneration(val chatId: Uuid, val material: ReplyMat
   val arrived = MutableStateFlow(ReplyText.Empty)
   val interrupted = CompletableDeferred<Interruption>()
   private val ended = MutableStateFlow<GenerationEnd?>(null)
+  private val sentAs = MutableStateFlow<Uuid?>(null)
+
+  val logId: Uuid? get() = sentAs.value
+
+  fun sentAs(logId: Uuid) {
+    sentAs.value = logId
+  }
 
   abstract val ask: PromptAsk
   abstract val requestKind: RequestKind

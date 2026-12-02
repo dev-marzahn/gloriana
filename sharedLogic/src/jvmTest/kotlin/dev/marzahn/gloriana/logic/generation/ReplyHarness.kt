@@ -191,6 +191,8 @@ internal class ReplyHarness(
     settled.getValue(chatId)
   }
 
+  suspend fun newestLogId(chatId: Uuid): Uuid = library.contextLogs.logs(chatId).first().first().id
+
   override fun close() {
     scope.cancel()
     stub.close()

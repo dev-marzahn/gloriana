@@ -15,12 +15,11 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.flatMapLatest
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.scan
 import kotlinx.coroutines.flow.stateIn
 import kotlin.uuid.Uuid
 
-internal class LoggedPage(val log: ContextLog) {
+internal class LoggedPage(val log: ContextLog, val failureWords: LogFailureWords) {
   val rows: List<PromptRow> = promptRows(log.sections)
   val hasEstimate: Boolean =
     log.summary.total.kind == CountKind.Estimate || log.dropped.any { it.count.kind == CountKind.Estimate }
@@ -57,7 +56,10 @@ internal fun interface ContextLogReader {
   fun log(id: Uuid): Flow<ContextLog?>
 }
 
-internal class ContextLogViewModel(private val logs: ContextLogReader) : ViewModel() {
+internal class ContextLogViewModel(
+  private val logs: ContextLogReader,
+  private val failures: LogFailureReader,
+) : ViewModel() {
   private val route = MutableStateFlow<ContextLogRoute?>(null)
   private val reads = StoredReads.rows<LoggedPage>()
   private val folded = MutableStateFlow(emptySet<Int>())
@@ -82,7 +84,9 @@ internal class ContextLogViewModel(private val logs: ContextLogReader) : ViewMod
   }
 
   private fun drawn(route: ContextLogRoute): Flow<StoredRow<LoggedPage>> =
-    reads.follow(route) { logs.log(route.logId).map { log -> log?.let(::LoggedPage) } }
+    reads.follow(route) {
+      combine(logs.log(route.logId), failures.words(route)) { log, words -> log?.let { LoggedPage(it, words) } }
+    }
       .scan<StoredRow<LoggedPage>, StoredRow<LoggedPage>?>(null) { shown, row ->
         if (row == StoredRow.Gone && shown is StoredValue.Found) shown else row
       }

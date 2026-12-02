@@ -40,6 +40,7 @@ class ContrastTest {
       assertContrast("$mode accent on $ground", colors.accent, background, GRAPHIC)
     }
     assertContrast("$mode danger-text on danger-soft", colors.dangerText, colors.dangerSoft, TEXT)
+    assertContrast("$mode text-muted on danger-soft", colors.textMuted, colors.dangerSoft, TEXT)
     assertContrast("$mode accent-fg on accent", colors.accentFg, colors.accent, TEXT)
     assertContrast("$mode accent-fg on accent-hover", colors.accentFg, colors.accentHover, TEXT)
     assertContrast("$mode on-danger on danger", colors.onDanger, colors.danger, TEXT)

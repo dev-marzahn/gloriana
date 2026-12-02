@@ -16,7 +16,7 @@ sealed interface MessageLook {
 
   data object Continuing : MessageLook
 
-  data class Failed(val failure: ReplyFailure?) : MessageLook
+  data class Failed(val failure: ReplyFailure?, val logId: Uuid?) : MessageLook
 
   data class Unfinished(val why: UnfinishedWhy?) : MessageLook
 
@@ -31,10 +31,11 @@ data class SwipePlace(val number: Int, val count: Int, val onLatest: Boolean) {
 
 sealed interface SideFailure {
   val failure: ReplyFailure?
+  val logId: Uuid?
 
-  data class NewSwipe(override val failure: ReplyFailure?) : SideFailure
+  data class NewSwipe(override val failure: ReplyFailure?, override val logId: Uuid?) : SideFailure
 
-  data class Continue(override val failure: ReplyFailure) : SideFailure
+  data class Continue(override val failure: ReplyFailure, override val logId: Uuid?) : SideFailure
 }
 
 data class ShownMessage(
@@ -81,10 +82,12 @@ sealed interface ChatNote {
   data class ImpersonateFailed(val failure: ReplyFailure) : ChatNote
 }
 
-sealed interface LogCount {
-  data class Known(val count: Int) : LogCount
+sealed interface KeptLogs {
+  data class Known(val ids: Set<Uuid>) : KeptLogs
 
-  data object Unknown : LogCount
+  data object Unknown : KeptLogs
+
+  fun keeps(id: Uuid?): Boolean = this is Known && id in ids
 }
 
 data class ChatPage(
@@ -95,7 +98,7 @@ data class ChatPage(
   val choices: ChoiceLists,
   val writing: Boolean,
   val backgroundRefused: Boolean,
-  val logCount: LogCount,
+  val logs: KeptLogs,
   val impersonation: LiveImpersonation?,
 ) {
   val canGoOn: Boolean get() = speaker is ChatSpeaker.Of

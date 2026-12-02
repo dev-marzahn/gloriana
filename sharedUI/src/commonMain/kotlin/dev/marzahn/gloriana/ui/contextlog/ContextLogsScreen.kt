@@ -68,7 +68,7 @@ fun ContextLogsScreen(route: ContextLogsRoute, modifier: Modifier = Modifier) {
   val state by viewModel.state.collectAsStateWithLifecycle()
   val actions = ContextLogsActions(
     onBack = { navigator.pop(Destination.Chats) },
-    onOpen = { navigator.openContextLog(ContextLogRoute(route.chatId, it)) },
+    onOpen = { navigator.openContextLog(ContextLogRoute(route.chatId, it, LogOpenedFrom.ContextLogs)) },
     onRetry = viewModel::retry,
   )
   ContextLogsContent(state, actions, rememberChatTimes(), modifier)

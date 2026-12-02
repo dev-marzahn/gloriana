@@ -22,7 +22,6 @@ import dev.marzahn.gloriana.ui.resources.error_json
 import dev.marzahn.gloriana.ui.resources.error_json_unplaced
 import dev.marzahn.gloriana.ui.resources.error_key_character
 import dev.marzahn.gloriana.ui.resources.error_name_taken
-import dev.marzahn.gloriana.ui.resources.host_said
 import dev.marzahn.gloriana.ui.resources.json_brace
 import dev.marzahn.gloriana.ui.resources.json_bracket
 import dev.marzahn.gloriana.ui.resources.json_character
@@ -156,7 +155,7 @@ fun HostFailure.details(use: StepFor): String {
   return if (said.isBlank()) {
     step
   } else {
-    stringResource(Res.string.two_sentences, stringResource(Res.string.host_said, said), step)
+    stringResource(Res.string.two_sentences, hostSaid(said), step)
   }
 }
 

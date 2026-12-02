@@ -90,10 +90,4 @@
     <string name="log_lorebook_entries">Lorebook entries</string>
     <string name="log_lorebook_entries_line">The entries that fired, and the keys that fired them.</string>
     <string name="log_dropped_line">These didn't fit the budget, so this request left them out. They're still in the chat.</string>
-
-    <string name="log_reason_timeout">the host didn't answer in time</string>
-    <string name="log_reason_key_rejected">the host rejected the key</string>
-    <string name="log_reason_refused">the host refused the request</string>
-    <string name="log_reason_not_sent">the request couldn't be sent as the Connection is set up</string>
-    <string name="log_reason_keys_not_ready">the keys weren't unlocked</string>
 </resources>

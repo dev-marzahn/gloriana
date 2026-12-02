@@ -11,9 +11,13 @@ import dev.marzahn.gloriana.logic.chat.ChatLibrary
 import dev.marzahn.gloriana.logic.chat.ChatWritePoint
 import dev.marzahn.gloriana.logic.chat.MessageRole
 import dev.marzahn.gloriana.logic.connection.ApiFormat
+import dev.marzahn.gloriana.logic.connection.Connection
 import dev.marzahn.gloriana.logic.connection.ConnectionFields
+import dev.marzahn.gloriana.logic.connection.ConnectionTemplate
 import dev.marzahn.gloriana.logic.connection.api.PromptSection
 import dev.marzahn.gloriana.logic.connection.api.SectionRole
+import dev.marzahn.gloriana.logic.generation.LoggedFailure
+import dev.marzahn.gloriana.logic.generation.ReplyFailure
 import dev.marzahn.gloriana.logic.personas.PersonaInPrompt
 import dev.marzahn.gloriana.logic.presets.PresetContent
 import dev.marzahn.gloriana.logic.presets.WrapperPrompts
@@ -30,6 +34,7 @@ import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Path
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Instant
 import kotlin.uuid.Uuid
@@ -122,6 +127,27 @@ class ContextLogsTest {
     assertEquals(1, kept.last())
     assertEquals(List(kept.count { it == 0 }) { 0 } + List(kept.count { it == 1 }) { 1 }, kept)
     assertEquals(emptyList(), problems)
+  }
+
+  @Test
+  fun aHeldFailureGoesWithItsLog() = withLogs(ContextLogLimits(perChat = 1)) { logs ->
+    val chat = Uuid.random()
+    val other = Uuid.random()
+    val connection = Connection(Uuid.random(), ConnectionTemplate.entries.first().fields(), null, emptyList())
+    val held = LoggedFailure(ReplyFailure.Refused, connection, hadText = false)
+    suspend fun failedIn(chatId: Uuid, at: Long) = logs.capture().also {
+      it.sent(sent(chatId, at))
+      it.failed(RequestFailure.Refused, held)
+    }
+    val replaced = failedIn(chat, 1)
+    val removed = failedIn(other, 2)
+    assertEquals(held, logs.failureOf(replaced.id).first())
+
+    logs.capture().sent(sent(chat, 3))
+    logs.removeOf(setOf(other))
+
+    assertNull(logs.failureOf(replaced.id).first())
+    assertNull(logs.failureOf(removed.id).first())
   }
 
   @Test

@@ -47,6 +47,9 @@ import dev.marzahn.gloriana.ui.connections.AfterSave
 import dev.marzahn.gloriana.ui.connections.ConnectionRoute
 import dev.marzahn.gloriana.ui.connections.NewConnectionStart
 import dev.marzahn.gloriana.ui.connections.openConnection
+import dev.marzahn.gloriana.ui.contextlog.ContextLogRoute
+import dev.marzahn.gloriana.ui.contextlog.LogOpenedFrom
+import dev.marzahn.gloriana.ui.contextlog.openContextLog
 import dev.marzahn.gloriana.ui.contextlog.openContextLogs
 import dev.marzahn.gloriana.ui.files.SavedFileType
 import dev.marzahn.gloriana.ui.files.proposedFileName
@@ -138,6 +141,7 @@ private class ChatNavigation(
   val onOpenCharacter: (Uuid) -> Unit,
   val onAddShortcuts: () -> Unit,
   val onOpenContextLogs: () -> Unit,
+  val onOpenLog: (Uuid) -> Unit,
   val leaving: (() -> Unit) -> Unit,
 )
 
@@ -176,6 +180,7 @@ fun ChatScreen(id: Uuid, modifier: Modifier = Modifier, viewModel: ChatViewModel
     onOpenCharacter = { characterId -> leaving { navigator.openCharacterFromChat(characterId) } },
     onAddShortcuts = { leaving { navigator.openShortcutButtons() } },
     onOpenContextLogs = { leaving { navigator.openContextLogs(id) } },
+    onOpenLog = { logId -> leaving { navigator.openContextLog(ContextLogRoute(id, logId, LogOpenedFrom.Chat)) } },
     leaving = leaving,
   )
   GuardOpenEdit(id, ui.work.editing) { viewModel.on(MessageIntent.DiscardEdit) }
@@ -230,7 +235,7 @@ private fun chatActions(on: (ChatIntent) -> Unit, panel: PanelControl, navigatio
       onBack = navigation.onBack,
       onTogglePanel = { standing, opens -> if (opens) panel.open(null, standing) else panel.close(standing) },
     ),
-    messages = BubbleActions({ on(ChatIntent.Retry) }, openSaved, on),
+    messages = BubbleActions({ on(ChatIntent.Retry) }, openSaved, on, navigation.onOpenLog),
     composer = ComposerActions(
       onSend = { on(ChatIntent.Send) },
       onStop = { on(ChatIntent.Stop) },

@@ -2,15 +2,18 @@ package dev.marzahn.gloriana.ui.chats
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.marzahn.gloriana.logic.generation.UnfinishedWhy
 import dev.marzahn.gloriana.ui.components.ButtonKind
@@ -20,9 +23,11 @@ import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.ic_arrow_forward_20
 import dev.marzahn.gloriana.ui.resources.ic_error_20
 import dev.marzahn.gloriana.ui.resources.ic_pending
+import dev.marzahn.gloriana.ui.resources.ic_receipt_long
 import dev.marzahn.gloriana.ui.resources.ic_refresh_20
 import dev.marzahn.gloriana.ui.resources.open_connection
 import dev.marzahn.gloriana.ui.resources.retry
+import dev.marzahn.gloriana.ui.resources.see_the_log
 import dev.marzahn.gloriana.ui.resources.unfinished_background
 import dev.marzahn.gloriana.ui.resources.unfinished_closed
 import dev.marzahn.gloriana.ui.resources.unfinished_stopped
@@ -31,6 +36,7 @@ import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
+import kotlin.uuid.Uuid
 
 private val UnfinishedIconSize = 16.dp
 private val FailedIconSize = 20.dp
@@ -45,15 +51,19 @@ internal fun MessageEnd(message: ShownMessage, context: BubbleContext) {
 }
 
 @Composable
-internal fun SideFailureBlock(message: ShownMessage, failure: SideFailure, context: BubbleContext) {
+internal fun SideFailureBlock(
+  message: ShownMessage,
+  failure: SideFailure,
+  context: BubbleContext,
+  modifier: Modifier = Modifier,
+) {
   val request = when (failure) {
     is SideFailure.NewSwipe -> FailedRequest.NewSwipe
     is SideFailure.Continue -> FailedRequest.Continue
   }
   val copy = failureCopy(failure.failure, hadText = false, context.page.connection, request)
-  FailureBlock(copy, context, retryable = context.page.canGoOn) {
-    context.actions.on(MessageIntent.RetrySide(message.id))
-  }
+  val retry = Retry(context.page.canGoOn) { context.actions.on(MessageIntent.RetrySide(message.id)) }
+  FailureBlock(copy, context, retry, failure.logId, modifier.widthIn(max = context.maxWidth))
 }
 
 @Composable
@@ -63,28 +73,36 @@ private fun FailedEnd(message: ShownMessage, look: MessageLook.Failed, context: 
     if (message.text.isNotEmpty()) {
       HorizontalDivider(Modifier.padding(vertical = GlorianaTheme.spacing.s8), 1.dp, GlorianaTheme.colors.dangerBorder)
     }
-    FailureBlock(copy, context, retryable = message.id == context.page.retryable, onRetry = context.actions.onRetry)
+    FailureBlock(copy, context, Retry(message.id == context.page.retryable, context.actions.onRetry), look.logId)
   }
 }
 
+private class Retry(val offered: Boolean, val onRetry: () -> Unit)
+
 @Composable
-private fun FailureBlock(copy: FailureCopy, context: BubbleContext, retryable: Boolean, onRetry: () -> Unit) {
+private fun FailureBlock(
+  copy: FailureCopy,
+  context: BubbleContext,
+  retry: Retry,
+  logId: Uuid?,
+  modifier: Modifier = Modifier,
+) {
   val colors = GlorianaTheme.colors
   val spacing = GlorianaTheme.spacing
-  val connection = context.page.connection
-  Column {
+  val connection = context.page.connection.takeIf { retry.offered && copy.opensConnection }
+  val log = logId?.takeIf { context.page.logs.keeps(it) }
+  Column(modifier, verticalArrangement = Arrangement.spacedBy(spacing.s8)) {
     Row(horizontalArrangement = Arrangement.spacedBy(spacing.s8)) {
       Icon(painterResource(Res.drawable.ic_error_20), null, Modifier.size(FailedIconSize), tint = colors.dangerText)
-      Text(
-        boldThenPlain(copy.headline, copy.detail),
-        style = GlorianaTheme.type.material.bodyMedium,
-        color = colors.dangerText,
-      )
+      FailureWords(copy)
     }
-    if (retryable) {
-      Row(Modifier.padding(top = spacing.s8), horizontalArrangement = Arrangement.spacedBy(spacing.s8)) {
-        RetryButton(onRetry, enabled = !context.page.generating)
-        if (copy.opensConnection && connection != null) {
+    if (retry.offered || log != null) {
+      FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(spacing.s8),
+        verticalArrangement = Arrangement.spacedBy(spacing.s8),
+      ) {
+        if (retry.offered) RetryButton(retry.onRetry, enabled = !context.page.generating)
+        if (connection != null) {
           GlorianaButton(
             stringResource(Res.string.open_connection, connection.fields.name),
             onClick = { context.actions.onOpenConnection(connection.id) },
@@ -92,8 +110,29 @@ private fun FailureBlock(copy: FailureCopy, context: BubbleContext, retryable: B
             icon = Res.drawable.ic_arrow_forward_20,
           )
         }
+        if (log != null) {
+          GlorianaButton(
+            stringResource(Res.string.see_the_log),
+            onClick = { context.actions.onOpenLog(log) },
+            kind = ButtonKind.Ghost,
+            icon = Res.drawable.ic_receipt_long,
+          )
+        }
       }
     }
+  }
+}
+
+@Composable
+internal fun FailureWords(copy: FailureCopy) {
+  val colors = GlorianaTheme.colors
+  val style = GlorianaTheme.type.material.bodyMedium
+  Column {
+    Text(boldThenPlain(copy.headline, null), style = style, color = colors.dangerText)
+    if (copy.said != null) {
+      Text(copy.said, style = style, color = colors.textMuted, maxLines = 2, overflow = TextOverflow.Ellipsis)
+    }
+    Text(copy.step, style = style, color = colors.textMuted)
   }
 }
 
