@@ -35,7 +35,7 @@ import dev.marzahn.gloriana.ui.chats.rememberChatTimes
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.back_to_chat
 import dev.marzahn.gloriana.ui.resources.context_logs
-import dev.marzahn.gloriana.ui.resources.host_said
+import dev.marzahn.gloriana.ui.resources.host_said_closed
 import dev.marzahn.gloriana.ui.resources.log_result_failed
 import dev.marzahn.gloriana.ui.resources.reason_host_error
 import dev.marzahn.gloriana.ui.resources.reply_failed
@@ -314,7 +314,7 @@ class ContextLogScreensTest {
     val result = listOf(
       text(Res.string.log_result_failed),
       text(Res.string.reply_failed_because, text(Res.string.reason_host_error, "500")),
-      text(Res.string.host_said, message),
+      text(Res.string.host_said_closed, message),
       text(Res.string.reply_step_host_error, "Home box"),
     ).joinToString(" ")
     onNodeWithText(result).performScrollTo().assertIsDisplayed()

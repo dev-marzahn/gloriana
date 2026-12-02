@@ -43,6 +43,7 @@ import dev.marzahn.gloriana.ui.resources.chat_settings
 import dev.marzahn.gloriana.ui.resources.composer_send
 import dev.marzahn.gloriana.ui.resources.composer_stop
 import dev.marzahn.gloriana.ui.resources.host_said
+import dev.marzahn.gloriana.ui.resources.host_said_closed
 import dev.marzahn.gloriana.ui.resources.jump_to_latest
 import dev.marzahn.gloriana.ui.resources.message_image
 import dev.marzahn.gloriana.ui.resources.no_connection_box
@@ -224,13 +225,15 @@ class ChatScreenTest {
 
   private fun said(message: String) = runBlocking { getString(Res.string.host_said, message) }
 
+  private fun saidClosed(message: String) = runBlocking { getString(Res.string.host_said_closed, message) }
+
   @Test
   fun `every error quoting a JSON reply says the host's message, masked key included, and never the body`() =
     quotingErrors.forEach { error ->
       runComposeUiTest {
         show(page(listOf(failedWith(error))))
 
-        onNodeWithText(said(QUOTED_MESSAGE)).assertExists()
+        onNodeWithText(saidClosed(QUOTED_MESSAGE)).assertExists()
         onNodeWithText("invalid_api_key", substring = true).assertDoesNotExist()
       }
     }
@@ -242,10 +245,20 @@ class ChatScreenTest {
   }
 
   @Test
+  fun `a message ending in its own punctuation gets no added full stop`() =
+    listOf("Not on this path.", "Slow down!", "Is the model loaded?", "Try later…").forEach { message ->
+      runComposeUiTest {
+        show(page(listOf(failedWith(ModelApiError.HostError(503, message)))))
+        onNodeWithText(saidClosed(message)).assertExists()
+        onNodeWithText(said(message)).assertDoesNotExist()
+      }
+    }
+
+  @Test
   fun `an HTML error page gives no It said line`() = runComposeUiTest {
     val page = "<html><body><h1>502 Bad Gateway</h1></body></html>"
     show(page(listOf(failedWith(ModelApiError.HostError(502, page)))))
-    onNodeWithText(said(""), substring = true).assertDoesNotExist()
+    onNodeWithText("It said", substring = true).assertDoesNotExist()
     onNodeWithText("Bad Gateway", substring = true).assertDoesNotExist()
   }
 

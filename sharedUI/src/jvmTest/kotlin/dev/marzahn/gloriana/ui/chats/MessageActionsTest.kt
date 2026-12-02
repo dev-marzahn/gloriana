@@ -66,6 +66,7 @@ import dev.marzahn.gloriana.ui.resources.delete
 import dev.marzahn.gloriana.ui.resources.edit
 import dev.marzahn.gloriana.ui.resources.edit_empty
 import dev.marzahn.gloriana.ui.resources.hidden_label
+import dev.marzahn.gloriana.ui.resources.host_said_closed
 import dev.marzahn.gloriana.ui.resources.leave_selection
 import dev.marzahn.gloriana.ui.resources.message_continue
 import dev.marzahn.gloriana.ui.resources.message_copy
@@ -293,6 +294,27 @@ class MessageActionsTest {
   fun `a failed Continue's error sits 8 dp under the action row`() = runComposeUiTest {
     val failure = SideFailure.Continue(ReplyFailure.Host(ModelApiError.Unreachable), logId = null)
     assertErrorSitsUnderTheActionRow(failure, Res.string.continue_failed_because)
+  }
+
+  private fun ComposeUiTest.assertErrorStaysInTheMessageColumn(failure: (ReplyFailure) -> SideFailure) {
+    val message = "The model is overloaded and every worker is busy right now. ".repeat(3).trim()
+    val hostError = ReplyFailure.Host(ModelApiError.HostError(503, message))
+    show(listOf(greeting, sent, reply.copy(sideFailure = failure(hostError))))
+    val gutter = 16.dp
+    val columnEnd = gutter + width * 0.85f
+    val saidEnd = onNodeWithText(text(Res.string.host_said_closed, message), useUnmergedTree = true)
+      .getBoundsInRoot().right
+    assertTrue(saidEnd <= columnEnd, "the error block ends at $saidEnd, past the message's column at $columnEnd")
+  }
+
+  @Test
+  fun `a failed new Swipe's error block stays within the message's column`() = runComposeUiTest {
+    assertErrorStaysInTheMessageColumn { SideFailure.NewSwipe(it, logId = null) }
+  }
+
+  @Test
+  fun `a failed Continue's error block stays within the message's column`() = runComposeUiTest {
+    assertErrorStaysInTheMessageColumn { SideFailure.Continue(it, logId = null) }
   }
 
   @Test

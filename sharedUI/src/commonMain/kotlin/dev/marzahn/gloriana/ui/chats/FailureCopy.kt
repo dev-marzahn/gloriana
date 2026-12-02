@@ -10,12 +10,12 @@ import dev.marzahn.gloriana.ui.connections.HostProblem
 import dev.marzahn.gloriana.ui.connections.KeyContext
 import dev.marzahn.gloriana.ui.connections.Probed
 import dev.marzahn.gloriana.ui.connections.Refusal
+import dev.marzahn.gloriana.ui.connections.hostSaid
 import dev.marzahn.gloriana.ui.connections.reason
 import dev.marzahn.gloriana.ui.connections.refusal
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.continue_failed
 import dev.marzahn.gloriana.ui.resources.continue_failed_because
-import dev.marzahn.gloriana.ui.resources.host_said
 import dev.marzahn.gloriana.ui.resources.impersonate_failed
 import dev.marzahn.gloriana.ui.resources.impersonate_failed_because
 import dev.marzahn.gloriana.ui.resources.new_swipe_failed
@@ -88,7 +88,7 @@ fun failureCopy(
     return FailureCopy(AnnotatedString(headline), said = null, step, opensConnection = false)
   }
   val because = if (stopped) Res.string.reply_stopped_because else request.failedBecause
-  val said = cause.said?.let { stringResource(Res.string.host_said, it) }
+  val said = cause.said?.let { hostSaid(it) }
   return FailureCopy(textWith(because, cause.reason), said, stringResource(cause.step, name), cause.opensConnection)
 }
 

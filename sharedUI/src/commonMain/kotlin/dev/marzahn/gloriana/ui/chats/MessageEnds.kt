@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -62,7 +63,7 @@ internal fun SideFailureBlock(
   }
   val copy = failureCopy(failure.failure, hadText = false, context.page.connection, request)
   val retry = Retry(context.page.canGoOn) { context.actions.on(MessageIntent.RetrySide(message.id)) }
-  FailureBlock(copy, context, retry, failure.logId, modifier)
+  FailureBlock(copy, context, retry, failure.logId, modifier.widthIn(max = context.maxWidth))
 }
 
 @Composable
