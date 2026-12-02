@@ -18,6 +18,6 @@ val quotingErrors: List<ModelApiError> = listOf(
 
 @OptIn(ExperimentalTestApi::class)
 fun ComposeUiTest.assertReadsWholeQuote() {
-  val read = onNodeWithText(QUOTED_BODY, substring = true).fetchSemanticsNode().config[SemanticsProperties.Text]
-  assertTrue(read.single().text.contains("\"$QUOTED_BODY\""), "Read as: $read")
+  val read = onNodeWithText(QUOTED_MESSAGE, substring = true).fetchSemanticsNode().config[SemanticsProperties.Text]
+  assertTrue(read.single().text.contains("\"$QUOTED_MESSAGE\""), "Read as: $read")
 }

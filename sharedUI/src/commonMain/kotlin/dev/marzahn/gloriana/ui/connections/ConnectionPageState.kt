@@ -14,19 +14,18 @@ import kotlin.time.Duration
 enum class KeyContext { SavedKey, TypedKey, HeadersOnly, NoKey }
 
 sealed interface HostProblem {
+  val said: String?
+    get() = null
+
   data object Unreachable : HostProblem
 
   data class Timeout(val seconds: Int) : HostProblem
 
-  sealed interface WithBody : HostProblem {
-    val body: String
-  }
+  data class KeyRejected(val status: Int, override val said: String?) : HostProblem
 
-  data class KeyRejected(val status: Int, override val body: String) : WithBody
+  data class RateLimited(override val said: String?) : HostProblem
 
-  data class RateLimited(override val body: String) : WithBody
-
-  data class HostError(val status: Int?, override val body: String) : WithBody
+  data class HostError(val status: Int?, override val said: String?) : HostProblem
 
   data object PlainHttpToPublicHost : HostProblem
 
@@ -78,9 +77,9 @@ fun ModelApiError.refusal(probed: Probed): Refusal {
   return when (this) {
     ModelApiError.Unreachable -> host(HostProblem.Unreachable)
     ModelApiError.Timeout -> host(HostProblem.Timeout(probed.timeoutSeconds))
-    is ModelApiError.KeyRejected -> host(HostProblem.KeyRejected(status, body))
-    is ModelApiError.RateLimited -> host(HostProblem.RateLimited(body))
-    is ModelApiError.HostError -> host(HostProblem.HostError(status, body))
+    is ModelApiError.KeyRejected -> host(HostProblem.KeyRejected(status, hostMessage()))
+    is ModelApiError.RateLimited -> host(HostProblem.RateLimited(hostMessage()))
+    is ModelApiError.HostError -> host(HostProblem.HostError(status, hostMessage()))
     ModelApiError.PlainHttpToPublicHost -> host(HostProblem.PlainHttpToPublicHost)
     ModelApiError.LocalNetworkDenied -> host(HostProblem.LocalNetworkDenied)
     ModelApiError.BadAddress -> host(HostProblem.BadAddress)

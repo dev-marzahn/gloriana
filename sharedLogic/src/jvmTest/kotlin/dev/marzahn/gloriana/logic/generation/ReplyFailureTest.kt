@@ -76,10 +76,10 @@ class ReplyFailureTest {
     ApiFormat.entries.forEach { format ->
       val error = failedWith(harness.chat("key-echo", format))
 
-      val body = assertIs<ModelApiError.KeyRejected>(error, "$format").body
-      assertContains(body, MASK, message = "$format")
-      assertFalse(TEST_KEY in body, "$format")
-      val said = ReplyFailure.Host(error).said.orEmpty()
+      val rejected = assertIs<ModelApiError.KeyRejected>(error, "$format")
+      assertContains(rejected.body, MASK, message = "$format")
+      assertFalse(TEST_KEY in rejected.body, "$format")
+      val said = rejected.hostMessage().orEmpty()
       assertContains(said, MASK, message = "$format")
       assertFalse(TEST_KEY in said, "$format")
     }

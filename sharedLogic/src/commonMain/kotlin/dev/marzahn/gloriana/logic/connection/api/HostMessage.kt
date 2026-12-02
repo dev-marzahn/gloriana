@@ -1,4 +1,4 @@
-package dev.marzahn.gloriana.logic.generation
+package dev.marzahn.gloriana.logic.connection.api
 
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
