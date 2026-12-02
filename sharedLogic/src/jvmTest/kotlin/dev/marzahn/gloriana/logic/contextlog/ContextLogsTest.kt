@@ -19,6 +19,7 @@ import dev.marzahn.gloriana.logic.connection.api.SectionRole
 import dev.marzahn.gloriana.logic.generation.LoggedFailure
 import dev.marzahn.gloriana.logic.generation.ReplyFailure
 import dev.marzahn.gloriana.logic.personas.PersonaInPrompt
+import dev.marzahn.gloriana.logic.presets.ContinuePostfix
 import dev.marzahn.gloriana.logic.presets.PresetContent
 import dev.marzahn.gloriana.logic.presets.WrapperPrompts
 import dev.marzahn.gloriana.logic.prompt.AssembledPrompt
@@ -58,7 +59,7 @@ private fun sent(chatId: Uuid, at: Long, text: String = "Hello"): SentRequest {
       CharacterFields("Mira"),
       Pronouns(),
       PersonaInPrompt("You", "", Pronouns()),
-      PresetContent(emptyList(), WrapperPrompts.Defaults),
+      PresetContent(emptyList(), WrapperPrompts.Defaults, ContinuePostfix.Default),
     ),
     greetingId = null,
     AssembledPrompt(listOf(section), emptyList(), section.count),

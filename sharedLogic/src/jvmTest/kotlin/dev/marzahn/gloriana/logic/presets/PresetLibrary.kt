@@ -9,6 +9,7 @@ import dev.marzahn.gloriana.logic.files.MemoryDestination
 import dev.marzahn.gloriana.logic.presets.file.PresetJsonReader
 import dev.marzahn.gloriana.logic.presets.storage.DefaultPreset
 import dev.marzahn.gloriana.logic.presets.storage.PresetWrites
+import dev.marzahn.gloriana.logic.presets.storage.SHIPPED_PRESET_JSON
 import dev.marzahn.gloriana.logic.storage.GlorianaDatabase
 import dev.marzahn.gloriana.logic.storage.Tombstones
 import dev.marzahn.gloriana.logic.storage.UpdatedAtClock
@@ -16,6 +17,7 @@ import dev.marzahn.gloriana.logic.storage.UuidV7IdFactory
 import dev.marzahn.gloriana.logic.storage.desktopGlorianaDatabase
 import kotlinx.coroutines.flow.first
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonObject
 import java.nio.file.Path
@@ -51,7 +53,15 @@ class PresetLibrary(
   suspend fun imported(corpusName: String): PresetImportResult.Imported =
     assertIs<PresetImportResult.Imported>(import.import(PresetCorpus.file(corpusName)))
 
-  suspend fun stored(id: Uuid): Preset = assertIs<StoredPreset.Readable>(repository.preset(id).first()).preset
+  suspend fun shippedWith(vararg keys: Pair<String, JsonElement>): Uuid {
+    val file = JsonObject(Json.parseToJsonElement(SHIPPED_PRESET_JSON).jsonObject + keys)
+    val imported = import.import(CorpusFile("Shipped.json", file.toString().toByteArray()))
+    return assertIs<PresetImportResult.Imported>(imported).id
+  }
+
+  suspend fun readable(id: Uuid): StoredPreset.Readable = assertIs<StoredPreset.Readable>(repository.preset(id).first())
+
+  suspend fun stored(id: Uuid): Preset = readable(id).preset
 
   suspend fun exported(id: Uuid): JsonObject {
     val destination = MemoryDestination()

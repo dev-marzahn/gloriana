@@ -27,7 +27,7 @@ class PresetExportTest {
       val main = entries.single { it.identifier == "main" }
       val jailbreak = entries.single { it.identifier == "jailbreak" }
       val edited = preset.copy(
-        content = PresetContent(
+        content = preset.content.copy(
           rows = listOf(library.repository.newGroup("Rules")) +
             (entries - main - jailbreak) +
             jailbreak.copy(placement = EntryPlacement.InChat(depth = 0)) +

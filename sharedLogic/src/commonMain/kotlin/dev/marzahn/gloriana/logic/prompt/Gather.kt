@@ -52,6 +52,7 @@ private class Gatherer(
 ) {
   private val character = source.character
   private val wrappers = source.preset.wrappers
+  private val continued = ask as? PromptAsk.Continuation
 
   fun gathering(): Gathering {
     val enabled = source.preset.entries.filter { it.enabled }
@@ -93,8 +94,11 @@ private class Gatherer(
     closing = ask.closingInstruction?.let { section(SectionRole.System, wrappers[it], SectionOrigin.Wrapper(it)) },
   )
 
-  private fun message(message: ChatMessage): AssembledSection? =
-    asStored(message.role.sectionRole, message.shown.text, SectionOrigin.Message(message.id, message.role))
+  private fun message(message: ChatMessage): AssembledSection? {
+    val text = message.shown.text
+    val sent = continued?.takeIf { it.messageId == message.id }?.postfix?.prefilled(text) ?: text
+    return asStored(message.role.sectionRole, sent, SectionOrigin.Message(message.id, message.role))
+  }
 
   private fun exampleMessages(): List<Gathered> = character.exampleMessages
     .split(exampleStart)

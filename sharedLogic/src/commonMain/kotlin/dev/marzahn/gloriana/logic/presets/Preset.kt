@@ -58,7 +58,11 @@ data class PresetEntry(
 
 data class PresetGroup(override val id: Uuid, val name: String) : PresetRow
 
-data class PresetContent(val rows: List<PresetRow>, val wrappers: WrapperPrompts) {
+data class PresetContent(
+  val rows: List<PresetRow>,
+  val wrappers: WrapperPrompts,
+  val continuePostfix: ContinuePostfix,
+) {
   val entries: List<PresetEntry> get() = rows.filterIsInstance<PresetEntry>()
 }
 

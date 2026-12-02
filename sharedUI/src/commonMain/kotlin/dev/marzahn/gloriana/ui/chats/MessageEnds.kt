@@ -1,6 +1,7 @@
 package dev.marzahn.gloriana.ui.chats
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
@@ -9,6 +10,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -26,6 +28,7 @@ import dev.marzahn.gloriana.ui.resources.ic_pending
 import dev.marzahn.gloriana.ui.resources.ic_receipt_long
 import dev.marzahn.gloriana.ui.resources.ic_refresh_20
 import dev.marzahn.gloriana.ui.resources.open_connection
+import dev.marzahn.gloriana.ui.resources.reply_to_message
 import dev.marzahn.gloriana.ui.resources.retry
 import dev.marzahn.gloriana.ui.resources.see_the_log
 import dev.marzahn.gloriana.ui.resources.unfinished_background
@@ -147,7 +150,7 @@ private fun UnfinishedEnd(message: ShownMessage, why: UnfinishedWhy?, context: B
       Text(stringResource(why.line), style = GlorianaTheme.type.material.bodyMedium, color = colors.textSubtle)
     }
     if (message.id == context.page.retryable) {
-      RetryButton(context.actions.onRetry, !context.page.generating, Modifier.padding(top = spacing.s8))
+      RetryButton(context.actions.onRetry, Modifier.padding(top = spacing.s8), enabled = !context.page.generating)
     }
   }
 }
@@ -160,13 +163,48 @@ private val UnfinishedWhy?.line: StringResource
     UnfinishedWhy.StreamEnded -> Res.string.unfinished_stream_ended
   }
 
+internal enum class UserEnd(val offersReply: Boolean, val moreUnderBubble: Boolean, val moreAfterReply: Boolean) {
+  Plain(offersReply = false, moreUnderBubble = false, moreAfterReply = false),
+  MoreUnderBubble(offersReply = false, moreUnderBubble = true, moreAfterReply = false),
+  Reply(offersReply = true, moreUnderBubble = false, moreAfterReply = false),
+  ReplyThenMore(offersReply = true, moreUnderBubble = false, moreAfterReply = true),
+  ;
+
+  companion object {
+    fun of(moreReached: Boolean, unanswered: Boolean): UserEnd = when {
+      unanswered && moreReached -> ReplyThenMore
+      unanswered -> Reply
+      moreReached -> MoreUnderBubble
+      else -> Plain
+    }
+  }
+}
+
+internal fun BubbleContext.leftUnanswered(message: ShownMessage): Boolean =
+  work.selection == null && message.id == page.answerable
+
 @Composable
-private fun RetryButton(onRetry: () -> Unit, enabled: Boolean, modifier: Modifier = Modifier) {
-  GlorianaButton(
-    stringResource(Res.string.retry),
-    onRetry,
-    modifier,
-    icon = Res.drawable.ic_refresh_20,
-    enabled = enabled,
-  )
+internal fun UnderMessage(message: ShownMessage, context: BubbleContext, menu: RowMenu, end: UserEnd) {
+  if (end.offersReply) ReplyRow(context, menu, withMore = end.moreAfterReply)
+  message.sideFailure?.let { SideFailureBlock(message, it, context) }
+}
+
+@Composable
+private fun ReplyRow(context: BubbleContext, menu: RowMenu, withMore: Boolean) {
+  Row(verticalAlignment = Alignment.CenterVertically) {
+    RetryButton(context.actions.onRetry, label = Res.string.reply_to_message)
+    if (keyboardAndPointerFirst) {
+      Box(Modifier.size(LocalMinimumInteractiveComponentSize.current)) { if (withMore) MoreButton(menu) }
+    }
+  }
+}
+
+@Composable
+internal fun RetryButton(
+  onRetry: () -> Unit,
+  modifier: Modifier = Modifier,
+  enabled: Boolean = true,
+  label: StringResource = Res.string.retry,
+) {
+  GlorianaButton(stringResource(label), onRetry, modifier, icon = Res.drawable.ic_refresh_20, enabled = enabled)
 }
