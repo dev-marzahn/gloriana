@@ -1,5 +1,6 @@
 package dev.marzahn.gloriana.logic.chat.storage
 
+import androidx.room.ColumnInfo
 import androidx.room.Embedded
 import androidx.room.Entity
 import androidx.room.ForeignKey
@@ -87,6 +88,7 @@ internal data class SwipeEntity(
   val state: SwipeState,
   val updatedAt: Long,
   val failedLogId: Uuid?,
+  @ColumnInfo(defaultValue = "0") val superseded: Boolean = false,
 )
 
 @Entity(

@@ -27,6 +27,7 @@ import dev.marzahn.gloriana.ui.components.GlorianaButton
 import dev.marzahn.gloriana.ui.components.InfoCard
 import dev.marzahn.gloriana.ui.components.NoteCard
 import dev.marzahn.gloriana.ui.components.NoteLine
+import dev.marzahn.gloriana.ui.components.PageBack
 import dev.marzahn.gloriana.ui.components.PageName
 import dev.marzahn.gloriana.ui.components.RetryNote
 import dev.marzahn.gloriana.ui.components.SaveButton
@@ -44,7 +45,6 @@ import dev.marzahn.gloriana.ui.itempages.leaveCopy
 import dev.marzahn.gloriana.ui.lists.DefaultAndDeleteMenu
 import dev.marzahn.gloriana.ui.lists.ItemWorkNotes
 import dev.marzahn.gloriana.ui.navigation.Destination
-import dev.marzahn.gloriana.ui.navigation.LocalPageBack
 import dev.marzahn.gloriana.ui.navigation.LocalShellNavigator
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.connection_error
@@ -86,6 +86,7 @@ fun ConnectionScreen(route: ConnectionRoute, modifier: Modifier = Modifier) {
   val sessions: ConnectionSessions = koinInject()
   val navigator = LocalShellNavigator.current
   val focus = remember { FocusRequesters() }
+  val stack = route.from.destination
   LaunchedEffect(viewModel, route) { viewModel.show(route) }
   CloseSessionOffScreen(route) {
     if (route is ConnectionRoute.Saved) sessions.storedWork.closed(route.id)
@@ -94,16 +95,16 @@ fun ConnectionScreen(route: ConnectionRoute, modifier: Modifier = Modifier) {
     viewModel.events.collect { event ->
       when (event) {
         is PageEvent.Focus -> focus.of(event.field).requestFocus()
-        is PageEvent.Saved -> navigator.replaceWithoutAsking(Destination.Settings, shown = route, with = event.route)
+        is PageEvent.Saved -> navigator.replaceWithoutAsking(stack, shown = route, with = event.route)
         PageEvent.UsedInChat -> {
-          navigator.closeWithoutAsking(Destination.Settings, route)
+          navigator.closeWithoutAsking(stack, route)
           navigator.select(Destination.Chats)
         }
       }
     }
   }
   val state by viewModel.state.collectAsStateWithLifecycle()
-  CloseWhenGone(Destination.Settings, route, gone = state == ConnectionPageState.Gone)
+  CloseWhenGone(stack, route, gone = state == ConnectionPageState.Gone)
   val shown = when (val current = state) {
     is ConnectionPageState.Shown -> current
     ConnectionPageState.Loading, ConnectionPageState.CouldNotLoad, ConnectionPageState.Gone -> null
@@ -116,8 +117,8 @@ fun ConnectionScreen(route: ConnectionRoute, modifier: Modifier = Modifier) {
       discard = { viewModel.on(PageIntent.Discard) },
     ),
   )
-  val actions = ConnectionPageActions(onBack = { navigator.pop(Destination.Settings) }, onIntent = viewModel::on)
-  ConnectionContent(state, actions, focus, modifier)
+  val actions = ConnectionPageActions(onBack = { navigator.pop(stack) }, onIntent = viewModel::on)
+  ConnectionContent(state, route.from.back(actions.onBack), actions, focus, modifier)
   shown?.let { PageSheets(it, viewModel::on) }
 }
 
@@ -136,11 +137,12 @@ private fun connectionLeaveCopy(page: ConnectionPageState.Shown): LeaveCopy {
 @Composable
 internal fun ConnectionContent(
   state: ConnectionPageState,
+  back: PageBack,
   actions: ConnectionPageActions,
   focus: FocusRequesters,
   modifier: Modifier = Modifier,
 ) {
-  DetailPage(LocalPageBack.current(actions.onBack), modifier) {
+  DetailPage(back, modifier) {
     when (state) {
       ConnectionPageState.Loading, ConnectionPageState.Gone -> DetailSkeleton(SkeletonHeader.Tile, buttons = 2)
       ConnectionPageState.CouldNotLoad ->

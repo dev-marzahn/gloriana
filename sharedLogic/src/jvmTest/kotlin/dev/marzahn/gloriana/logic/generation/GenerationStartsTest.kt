@@ -26,6 +26,7 @@ import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.milliseconds
@@ -211,6 +212,68 @@ class GenerationStartsTest {
     assertEquals(MessageActionResult.Done, harness.library.messageActions.showSwipe(replyId, 1))
 
     assertNull(messages(chat.id).last().failedNewSwipe)
+  }
+
+  @Test
+  fun aContinueThatFailsAfterAFailedSwipeLeavesNoFailedNewSwipeToReadBack() = runBlocking {
+    val chat = harness.chat()
+    val replyId = replied(chat)
+    hostFails.set(true)
+    writer.swipe(chat.id, replyId)
+    harness.settled(chat.id)
+
+    writer.continueMessage(chat.id, replyId)
+
+    assertEquals(ReplyKind.Continue, harness.settled(chat.id)?.kind)
+    val reply = messages(chat.id).last()
+    assertEquals(2, reply.swipeCount)
+    assertNull(reply.failedNewSwipe)
+  }
+
+  @Test
+  fun aContinueThatEndsAfterAFailedSwipeLeavesNoFailedNewSwipeToReadBack() = runBlocking {
+    val chat = harness.chat()
+    val replyId = replied(chat)
+    hostFails.set(true)
+    writer.swipe(chat.id, replyId)
+    harness.settled(chat.id)
+    hostFails.set(false)
+
+    writer.continueMessage(chat.id, replyId)
+
+    assertNull(harness.settled(chat.id))
+    val reply = messages(chat.id).last()
+    assertEquals(Swipe(0, "$PLAIN_REPLY $PLAIN_REPLY", "", SwipeEnd.Complete), reply.shown)
+    assertNull(reply.failedNewSwipe)
+  }
+
+  @Test
+  fun anImpersonationThatFailsAfterAFailedSwipeKeepsTheFailedNewSwipe() = runBlocking {
+    val chat = harness.chat()
+    val replyId = replied(chat)
+    hostFails.set(true)
+    writer.swipe(chat.id, replyId)
+    harness.settled(chat.id)
+
+    impersonations.impersonate(chat.id)
+
+    assertIs<LiveImpersonation.Failed>(harness.impersonated(chat.id))
+    assertNotNull(messages(chat.id).last().failedNewSwipe)
+  }
+
+  @Test
+  fun anImpersonationThatIsWrittenAfterAFailedSwipeKeepsTheFailedNewSwipe() = runBlocking {
+    val chat = harness.chat()
+    val replyId = replied(chat)
+    hostFails.set(true)
+    writer.swipe(chat.id, replyId)
+    harness.settled(chat.id)
+    hostFails.set(false)
+
+    impersonations.impersonate(chat.id)
+
+    assertIs<LiveImpersonation.Written>(harness.impersonated(chat.id))
+    assertNotNull(messages(chat.id).last().failedNewSwipe)
   }
 
   @Test

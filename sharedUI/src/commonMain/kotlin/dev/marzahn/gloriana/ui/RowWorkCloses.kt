@@ -31,7 +31,10 @@ internal fun RowWorkClosesWhenListsHide(navigator: ShellNavigator) {
     koinInject<ConnectionSessions>().storedWork,
     shown = { navigator.current == Destination.Settings },
     openPages = {
-      navigator.stack(Destination.Settings).filterIsInstance<ConnectionRoute.Saved>().map { it.id }.toSet()
+      Destination.entries.flatMap(navigator::stack)
+        .filterIsInstance<ConnectionRoute.Saved>()
+        .map { it.id }
+        .toSet()
     },
   )
 }
