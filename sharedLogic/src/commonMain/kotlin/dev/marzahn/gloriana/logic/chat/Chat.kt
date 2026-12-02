@@ -1,6 +1,8 @@
 package dev.marzahn.gloriana.logic.chat
 
 import dev.marzahn.gloriana.logic.generation.ReplyKind
+import dev.marzahn.gloriana.logic.presets.ContinuePostfix
+import dev.marzahn.gloriana.logic.prompt.PromptAsk
 import dev.marzahn.gloriana.logic.storage.createdAt
 import kotlin.time.Instant
 import kotlin.uuid.Uuid
@@ -100,8 +102,12 @@ data class ReplyText(val text: String, val reasoning: String) {
 internal sealed interface DraftKind {
   val replyKind: ReplyKind
 
+  fun ask(messageId: Uuid): PromptAsk
+
   sealed interface NewSwipe : DraftKind {
     fun shows(state: SwipeState): Boolean
+
+    override fun ask(messageId: Uuid): PromptAsk = PromptAsk.NextReply
   }
 
   data object Reply : NewSwipe {
@@ -116,12 +122,21 @@ internal sealed interface DraftKind {
     override fun shows(state: SwipeState) = state != SwipeState.Failed
   }
 
-  data class Continuation(val swipeIndex: Int) : DraftKind {
+  data class Continuation(val swipeIndex: Int, val postfix: ContinuePostfix) : DraftKind {
     override val replyKind = ReplyKind.Continue
+
+    override fun ask(messageId: Uuid): PromptAsk = PromptAsk.Continuation(messageId, postfix)
   }
 }
 
-internal class ReplyDraft(val id: Uuid, val messageId: Uuid, val kind: DraftKind, val startsFrom: ReplyText)
+internal class ReplyDraft(val id: Uuid, val messageId: Uuid, val kind: DraftKind, val startsFrom: ReplyText) {
+  val ask: PromptAsk get() = kind.ask(messageId)
+
+  fun withJoint(arrived: ReplyText): ReplyText = when (kind) {
+    is DraftKind.Continuation -> arrived.copy(text = kind.postfix.leading(startsFrom.text, arrived.text))
+    is DraftKind.NewSwipe -> arrived
+  }
+}
 
 data class NewChatDefaults(val personaId: Uuid?, val presetId: Uuid?, val connectionId: Uuid?)
 

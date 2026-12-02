@@ -3,6 +3,7 @@ package dev.marzahn.gloriana.logic.generation
 import dev.marzahn.gloriana.logic.chat.ChatDeleteResult
 import dev.marzahn.gloriana.logic.chat.ChatMessage
 import dev.marzahn.gloriana.logic.chat.ChatWritePoint
+import dev.marzahn.gloriana.logic.chat.MessageActionResult
 import dev.marzahn.gloriana.logic.chat.MessageRole
 import dev.marzahn.gloriana.logic.chat.Swipe
 import dev.marzahn.gloriana.logic.chat.SwipeEnd
@@ -174,6 +175,57 @@ class ReplyWriterTest {
 
     assertEquals(ReplyStartResult.NothingToRetry, writer.retry(chat.id))
     assertEquals(emptyList(), drafts())
+  }
+
+  @Test
+  fun aRetryAfterTheReplyWasDeletedWritesANewReplyToTheUsersMessage() = runBlocking {
+    val chat = harness.chat()
+    val deletedId = harness.sent(chat.id)
+    harness.settled(chat.id)
+    assertEquals(MessageActionResult.Done, harness.removals.deleteMessages(chat.id, setOf(deletedId)))
+
+    val started = assertIs<ReplyStartResult.Started>(writer.retry(chat.id))
+    harness.settled(chat.id)
+
+    val answered = messages(chat.id)
+    assertEquals(
+      listOf(MessageRole.Character to GREETING, MessageRole.User to SENT, MessageRole.Character to PLAIN_REPLY),
+      answered.shown(),
+    )
+    assertEquals(started.messageId, answered.last().id)
+    assertEquals(chat.characterIds.single(), answered.last().speakingCharacterId)
+    val sent = harness.stub.recordedRequests().last().toString()
+    assertTrue(SENT in sent && sent.indexOf(SENT) == sent.lastIndexOf(SENT), sent)
+  }
+
+  @Test
+  fun aRetryAfterAReplyStoppedBeforeAnyTextAnswersTheUsersMessage() = runBlocking {
+    val chat = harness.chat()
+    harness.gate.close()
+    harness.sent(chat.id)
+    writer.stop(chat.id)
+    harness.settled(chat.id)
+    assertEquals(listOf(MessageRole.Character to GREETING, MessageRole.User to SENT), messages(chat.id).shown())
+    harness.gate.open()
+
+    assertIs<ReplyStartResult.Started>(writer.retry(chat.id))
+    harness.settled(chat.id)
+
+    assertEquals(MessageRole.Character to PLAIN_REPLY, messages(chat.id).shown().last())
+    assertEquals(3, messages(chat.id).size)
+  }
+
+  @Test
+  fun aHiddenUserMessageLeftWithNoReplyHasNothingToRetry() = runBlocking {
+    val chat = harness.chat()
+    val replyId = harness.sent(chat.id)
+    harness.settled(chat.id)
+    assertEquals(MessageActionResult.Done, harness.removals.deleteMessages(chat.id, setOf(replyId)))
+    val unanswered = messages(chat.id).last().id
+    harness.library.messageActions.setHidden(chat.id, setOf(unanswered), hidden = true)
+
+    assertEquals(ReplyStartResult.NothingToRetry, writer.retry(chat.id))
+    assertEquals(2, messages(chat.id).size)
   }
 
   @Test

@@ -59,9 +59,11 @@ import dev.marzahn.gloriana.logic.chat.MessageRole
 import dev.marzahn.gloriana.logic.chat.Swipe
 import dev.marzahn.gloriana.logic.chat.SwipeEnd
 import dev.marzahn.gloriana.logic.connection.api.ModelApiError
+import dev.marzahn.gloriana.logic.generation.LiveImpersonation
 import dev.marzahn.gloriana.logic.generation.LiveReply
 import dev.marzahn.gloriana.logic.generation.ReplyFailure
 import dev.marzahn.gloriana.logic.generation.ReplyKind
+import dev.marzahn.gloriana.ui.components.ButtonSize
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.delete
 import dev.marzahn.gloriana.ui.resources.edit
@@ -84,6 +86,7 @@ import dev.marzahn.gloriana.ui.resources.new_swipe_failed_because
 import dev.marzahn.gloriana.ui.resources.reason_unreachable
 import dev.marzahn.gloriana.ui.resources.reply_failed
 import dev.marzahn.gloriana.ui.resources.reply_failed_because
+import dev.marzahn.gloriana.ui.resources.reply_to_message
 import dev.marzahn.gloriana.ui.resources.retry
 import dev.marzahn.gloriana.ui.resources.save
 import dev.marzahn.gloriana.ui.resources.selected_count
@@ -128,24 +131,31 @@ class MessageActionsTest {
     var messages by mutableStateOf(messages)
     var work by mutableStateOf(work)
     var writing by mutableStateOf(writing)
+    var impersonation by mutableStateOf<LiveImpersonation?>(null)
     val sent = mutableListOf<MessageIntent>()
+    var retried = 0
   }
 
-  private fun page(messages: List<ShownMessage>, writing: Boolean) = ChatPage(
+  private fun page(screen: Screen) = ChatPage(
     chat = Chat(Uuid.random(), "Ada", listOf(characterId), Uuid.random(), Uuid.random(), Uuid.random()),
     speaker = ChatSpeaker.Of(characterId, "Ada", avatarPath = null),
     connection = null,
-    messages = messages,
+    messages = screen.messages,
     choices = ChoiceLists(emptyList(), emptyList(), emptyList()),
-    writing = writing,
+    writing = screen.writing,
     backgroundRefused = false,
     logs = KeptLogs.Known(emptySet()),
-    impersonation = null,
+    impersonation = screen.impersonation,
   )
 
   private fun actions(screen: Screen) = ChatScreenActions(
     header = HeaderActions({}, { _, _ -> }),
-    messages = BubbleActions(onRetry = {}, onOpenConnection = {}, on = { screen.sent += it }, onOpenLog = {}),
+    messages = BubbleActions(
+      onRetry = { screen.retried++ },
+      onOpenConnection = {},
+      on = { screen.sent += it },
+      onOpenLog = {},
+    ),
     composer = ComposerActions({}, {}, {}, {}, { it() }),
     notes = NoteActions({}, {}, {}, {}, { screen.sent += it }),
     panel = { PanelActions({}, {}, {}, { _, _ -> }, {}, {}, {}, {}, {}) },
@@ -163,7 +173,7 @@ class MessageActionsTest {
     val closed = PanelPlace(standingOpen = false, modalOpen = false, picking = null)
     val input = ComposerInput(TextFieldState(), emptyList(), emptyFlow())
     setContent {
-      val ui = ChatUi(ChatPageState.Shown(page(screen.messages, screen.writing)), null, null, screen.work)
+      val ui = ChatUi(ChatPageState.Shown(page(screen)), null, null, screen.work)
       CompositionLocalProvider(LocalLayoutDirection provides direction) {
         Box(Modifier.size(width, 800.dp)) {
           GlorianaTheme(WidthClass.of(width)) {
@@ -218,6 +228,77 @@ class MessageActionsTest {
       )
       val tops = labelsTop(order)
       assertEquals(tops.sorted(), tops)
+    }
+
+  private fun ComposeUiTest.replyButton() = onNode(hasText(text(Res.string.reply_to_message)) and hasClickAction())
+
+  @Test
+  fun `a user message left with no reply offers Reply 8 dp under it, and Reply writes one`() = runComposeUiTest {
+    val screen = show(listOf(greeting, sent))
+    val bubble = onNode(bubble(sent)).getBoundsInRoot()
+    val button = replyButton().getBoundsInRoot()
+
+    val touchTop = button.top - (MinimumTouchTarget - ButtonSize.Regular.minHeight) / 2
+    assertEquals(8.dp, touchTop - bubble.bottom)
+    replyButton().performClick()
+    assertEquals(1, screen.retried)
+  }
+
+  @Test
+  fun `Reply goes while a reply is written and once a reply is under the message`() = runComposeUiTest {
+    val screen = show(listOf(greeting, sent))
+    screen.writing = true
+    waitForIdle()
+    replyButton().assertDoesNotExist()
+
+    screen.writing = false
+    screen.messages = listOf(greeting, sent, reply)
+    waitForIdle()
+    replyButton().assertDoesNotExist()
+  }
+
+  @Test
+  fun `Reply goes while the user's next message is written for them, and comes back after`() = runComposeUiTest {
+    val screen = show(listOf(greeting, sent))
+    screen.impersonation = LiveImpersonation.Writing("I")
+    waitForIdle()
+    replyButton().assertDoesNotExist()
+
+    screen.impersonation = LiveImpersonation.Written("I walk on.", cutOff = null)
+    waitForIdle()
+    replyButton().assertExists()
+  }
+
+  @Test
+  fun `a hidden user message is not sent, so it offers no Reply`() = runComposeUiTest {
+    show(listOf(greeting, sent.copy(hidden = true)))
+    replyButton().assertDoesNotExist()
+  }
+
+  @Test
+  fun `selection hides Reply as it hides the composer`() = runComposeUiTest {
+    show(listOf(greeting, sent), work = MessageWorkUi.Idle.copy(selection = Selection(setOf(sent.id), sent.id)))
+    replyButton().assertDoesNotExist()
+  }
+
+  @Test
+  fun `on desktop the reached message's More sits after Reply at the end edge, and Reply stays put`() =
+    runComposeUiTest {
+      show(listOf(greeting, sent))
+      val unreached = replyButton().fetchSemanticsNode().boundsInRoot
+      onNode(bubble(sent)).performSemanticsAction(SemanticsActions.RequestFocus)
+      waitForIdle()
+
+      val bubble = onNode(bubble(sent)).fetchSemanticsNode().boundsInRoot
+      val button = replyButton().fetchSemanticsNode().boundsInRoot
+      val more = onAllNodesWithContentDescription(text(Res.string.message_more)).fetchSemanticsNodes()
+        .map { it.boundsInRoot }
+        .single { it.top > bubble.bottom }
+      val touchInset = with(density) { ((MinimumTouchTarget - RowButtonSize) / 2).toPx() }
+      assertEquals(unreached, button)
+      assertEquals(button.right, more.left - touchInset)
+      assertEquals(bubble.right, more.right + touchInset)
+      assertEquals(button.center.y, more.center.y)
     }
 
   @Test

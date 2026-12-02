@@ -34,14 +34,14 @@ internal class RowMenu(val items: List<MenuItem>, val at: MenuPlace?, val moveTo
 internal fun showsMoreOnReach(reached: Boolean): Boolean = keyboardAndPointerFirst && reached
 
 @Composable
-internal fun BubbleWithMenu(menu: RowMenu, userMore: Boolean, bubble: @Composable () -> Unit) {
+internal fun BubbleWithMenu(menu: RowMenu, end: UserEnd, bubble: @Composable () -> Unit) {
   Box {
     bubble()
     val at = menu.at as? MenuPlace.At
     Box(Modifier.offset { at?.point ?: IntOffset.Zero }.size(0.dp)) {
       GlorianaMenu(at != null && menu.items.isNotEmpty(), { menu.moveTo(null) }, menu.items)
     }
-    if (userMore) {
+    if (end.moreUnderBubble) {
       Box(Modifier.align(Alignment.BottomEnd).hangBelow(UserMoreGap)) { MoreButton(menu) }
     }
   }
@@ -56,7 +56,7 @@ internal fun ReplyFooter(place: SwipePlace?, moves: SwipeMoves?, menu: RowMenu) 
 }
 
 @Composable
-private fun MoreButton(menu: RowMenu) {
+internal fun MoreButton(menu: RowMenu) {
   Box {
     GlorianaIconButton(
       Res.drawable.ic_more_horiz,

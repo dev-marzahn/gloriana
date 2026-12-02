@@ -42,7 +42,7 @@ internal class PresetJsonReader(private val ids: IdFactory) {
   private fun read(root: JsonObject): PresetFileRead.Read {
     val view = PresetFileView(root)
     return PresetFileRead.Read(
-      content = PresetContent(rows = rows(view), wrappers = WrapperPrompts.of(view.wrappers)),
+      content = PresetContent(rows(view), WrapperPrompts.of(view.wrappers), root.continuePostfix),
       source = JsonObject(root - keysNeverStored),
       samplers = samplers(root),
       credentialsSkipped = credentialKeys.any { root[it].isSet() },

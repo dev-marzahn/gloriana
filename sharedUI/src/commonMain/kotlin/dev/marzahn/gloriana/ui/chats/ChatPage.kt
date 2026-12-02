@@ -112,6 +112,8 @@ data class ChatPage(
   val characterNameUnderTitle: String?
     get() = (speaker as? ChatSpeaker.Of)?.name?.takeIf { it != chat.title }
   val retryable: Uuid? get() = messages.lastOrNull()?.takeIf { canGoOn && it.look.retryable }?.id
+  val answerable: Uuid?
+    get() = messages.lastOrNull()?.takeIf { canGoOn && !generating && it.byUser && !it.hidden }?.id
   val continuable: Uuid?
     get() = messages.lastOrNull()?.takeIf { canGoOn && !it.byUser && !it.hidden && it.text.isNotEmpty() }?.id
 }

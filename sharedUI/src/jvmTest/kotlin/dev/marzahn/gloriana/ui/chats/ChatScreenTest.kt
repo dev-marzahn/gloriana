@@ -48,6 +48,7 @@ import dev.marzahn.gloriana.ui.resources.jump_to_latest
 import dev.marzahn.gloriana.ui.resources.message_image
 import dev.marzahn.gloriana.ui.resources.no_connection_box
 import dev.marzahn.gloriana.ui.resources.reply_writing
+import dev.marzahn.gloriana.ui.resources.reply_to_message
 import dev.marzahn.gloriana.ui.resources.retry
 import dev.marzahn.gloriana.ui.resources.see_the_log
 import dev.marzahn.gloriana.ui.resources.unfinished_stopped
@@ -328,6 +329,12 @@ class ChatScreenTest {
     onNodeWithText(text(Res.string.character_deleted_box)).assertExists()
     onNodeWithContentDescription(text(Res.string.composer_send)).assertDoesNotExist()
     onNodeWithText(text(Res.string.retry)).assertDoesNotExist()
+  }
+
+  @Test
+  fun `a kept chat whose Character was deleted offers no Reply to the user's last message`() = runComposeUiTest {
+    show(page(characterReplies.dropLast(1), speaker = ChatSpeaker.Deleted))
+    onNodeWithText(text(Res.string.reply_to_message)).assertDoesNotExist()
   }
 
   private val characterReplies = listOf(

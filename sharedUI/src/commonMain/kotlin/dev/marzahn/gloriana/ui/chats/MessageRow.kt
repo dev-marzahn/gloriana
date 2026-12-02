@@ -160,11 +160,11 @@ private fun MessageColumn(
   val hovered by hover.collectIsHoveredAsState()
   var focusedWithin by remember { mutableStateOf(false) }
   val reached = hovered || focusedWithin || menu.moreOpen
-  val userMore = message.byUser && acting && showsMoreOnReach(reached)
+  val end = UserEnd.of(message.byUser && acting && showsMoreOnReach(reached), context.leftUnanswered(message))
   val side = if (message.byUser) Alignment.End else Alignment.Start
   Column(
     modifier
-      .zIndex(if (userMore) 1f else 0f)
+      .zIndex(if (end.moreUnderBubble) 1f else 0f)
       .hoverable(hover)
       .onFocusChanged { focusedWithin = it.hasFocus },
     horizontalAlignment = side,
@@ -175,10 +175,10 @@ private fun MessageColumn(
       verticalArrangement = Arrangement.spacedBy(GlorianaTheme.spacing.s6),
     ) {
       val gestures = if (acting) Modifier.swipeDrag(moves).bubbleGestures(message, context, menu, moves) else Modifier
-      BubbleWithMenu(menu, userMore) { MessageBubble(message, context, selected, editing, gestures) }
+      BubbleWithMenu(menu, end) { MessageBubble(message, context, selected, editing, gestures) }
       if (acting && !message.byUser) ReplyFooter(message.swipes, moves, menu)
     }
-    message.sideFailure?.let { SideFailureBlock(message, it, context) }
+    UnderMessage(message, context, menu, end)
   }
 }
 

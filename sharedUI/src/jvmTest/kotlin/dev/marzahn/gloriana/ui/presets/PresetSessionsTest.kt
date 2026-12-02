@@ -1,5 +1,6 @@
 package dev.marzahn.gloriana.ui.presets
 
+import dev.marzahn.gloriana.logic.presets.ContinuePostfix
 import dev.marzahn.gloriana.logic.presets.PresetContent
 import dev.marzahn.gloriana.logic.presets.WrapperPrompt
 import dev.marzahn.gloriana.logic.presets.WrapperPrompts
@@ -14,7 +15,7 @@ import kotlin.uuid.Uuid
 class PresetSessionsTest {
   private val sessions = PresetSessions()
   private val id = Uuid.random()
-  private val stored = PresetContent(emptyList(), WrapperPrompts.Defaults)
+  private val stored = PresetContent(emptyList(), WrapperPrompts.Defaults, ContinuePostfix.Space)
 
   private fun edit(text: String) = sessions.edit(id, stored, PresetIntent.SetWrapper(WrapperPrompt.Impersonation, text))
 

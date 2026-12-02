@@ -14,9 +14,11 @@ import dev.marzahn.gloriana.logic.connection.api.ModelApiError
 import dev.marzahn.gloriana.logic.connection.api.ModelEvent
 import dev.marzahn.gloriana.logic.contextlog.RequestKind
 import dev.marzahn.gloriana.stubhost.PLAIN_REPLY
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Path
@@ -27,6 +29,8 @@ import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.seconds
 import kotlin.uuid.Uuid
 
 private const val GREETING = "Hello, User. I am Ada."
@@ -124,7 +128,7 @@ class GenerationStartsTest {
     assertEquals(ReplyStartResult.Started(greeting.id), writer.continueMessage(chat.id, greeting.id))
 
     harness.settled(chat.id)
-    assertEquals(GREETING + PLAIN_REPLY, messages(chat.id).single().shown.text)
+    assertEquals("$GREETING $PLAIN_REPLY", messages(chat.id).single().shown.text)
   }
 
   @Test
@@ -280,10 +284,10 @@ class GenerationStartsTest {
     assertEquals(ReplyStartResult.Started(replyId), writer.continueMessage(chat.id, replyId))
 
     assertNull(harness.settled(chat.id))
-    assertEquals(Swipe(0, PLAIN_REPLY + PLAIN_REPLY, "", SwipeEnd.Complete), messages(chat.id).last().shown)
+    assertEquals(Swipe(0, "$PLAIN_REPLY $PLAIN_REPLY", "", SwipeEnd.Complete), messages(chat.id).last().shown)
     assertEquals(0, lastSwipeIndex(replyId))
     assertEquals(listOf(RequestKind.Reply, RequestKind.Continue), requestKinds(chat.id))
-    assertEquals("Ada" to PLAIN_REPLY, newestLog(chat.id).let { it.writesAs to it.latestMessage })
+    assertEquals("Ada" to "$PLAIN_REPLY ", newestLog(chat.id).let { it.writesAs to it.latestMessage })
     assertEquals(emptyList(), drafts())
   }
 
@@ -304,6 +308,26 @@ class GenerationStartsTest {
     assertTrue(arrived.length > PLAIN_REPLY.length && arrived.startsWith(PLAIN_REPLY))
     assertTrue(shown.text.startsWith(arrived))
     assertEquals(0, lastSwipeIndex(replyId))
+  }
+
+  @Test
+  fun aContinuesSavedDraftHoldsTheJoinSoAReplyCutOffByACrashKeepsIt() = runBlocking {
+    val chat = harness.chat()
+    val replyId = replied(chat)
+    harness.gate.close(textsLetThrough = 1)
+    writer.continueMessage(chat.id, replyId)
+
+    val saved = withTimeout(10.seconds) {
+      var text = ""
+      while (text.isEmpty()) {
+        delay(20.milliseconds)
+        text = drafts().singleOrNull()?.text.orEmpty()
+      }
+      text
+    }
+
+    assertTrue(saved.startsWith(" ") && !saved.startsWith("  "), saved)
+    writer.stop(chat.id)
   }
 
   @Test

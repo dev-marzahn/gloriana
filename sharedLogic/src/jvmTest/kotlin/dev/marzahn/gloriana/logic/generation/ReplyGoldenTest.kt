@@ -1,5 +1,7 @@
 package dev.marzahn.gloriana.logic.generation
 
+import dev.marzahn.gloriana.logic.chat.ChatChangeResult
+import dev.marzahn.gloriana.logic.chat.ChatSettingChange
 import dev.marzahn.gloriana.logic.connection.ApiFormat
 import dev.marzahn.gloriana.logic.connection.api.TEST_KEY
 import dev.marzahn.gloriana.logic.connection.api.json
@@ -7,6 +9,10 @@ import dev.marzahn.gloriana.logic.connection.api.recordedHeader
 import dev.marzahn.gloriana.stubhost.PLAIN_REPLY
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Path
@@ -112,7 +118,7 @@ class ReplyGoldenTest {
          "messages":[{"role":"user","content":"Let's get started."},
                      {"role":"assistant","content":"$GREETING"},
                      {"role":"user","content":"$SENT"},
-                     {"role":"assistant","content":"$PLAIN_REPLY"},
+                     {"role":"assistant","content":"$PLAIN_REPLY "},
                      {"role":"user","content":"$CONTINUE_NUDGE"}],
          "stream":true}
         """,
@@ -125,7 +131,7 @@ class ReplyGoldenTest {
         {"model":"model-1","messages":[{"role":"system","content":"$MAIN"},
            {"role":"system","content":"$DESCRIPTION"},{"role":"system","content":"$NEW_CHAT"},
            {"role":"assistant","content":"$GREETING"},{"role":"user","content":"$SENT"},
-           {"role":"assistant","content":"$PLAIN_REPLY"},{"role":"system","content":"$CONTINUE_NUDGE"}],
+           {"role":"assistant","content":"$PLAIN_REPLY "},{"role":"system","content":"$CONTINUE_NUDGE"}],
          "stream":true,"stream_options":{"include_usage":true}}
         """,
       ),
@@ -136,11 +142,37 @@ class ReplyGoldenTest {
         """
         {"model":"model-1","instructions":"$MAIN\n\n$DESCRIPTION\n\n$NEW_CHAT",
          "input":[{"role":"assistant","content":"$GREETING"},{"role":"user","content":"$SENT"},
-                  {"role":"assistant","content":"$PLAIN_REPLY"},{"role":"system","content":"$CONTINUE_NUDGE"}],
+                  {"role":"assistant","content":"$PLAIN_REPLY "},{"role":"system","content":"$CONTINUE_NUDGE"}],
          "store":false,"stream":true}
         """,
       ),
       continueRequest(ApiFormat.OpenAiResponses),
+    )
+  }
+
+  @Test
+  fun aContinueJoinsWithThePresetsPostfixInTheStoredTextAndThePrefill() = runBlocking {
+    val joins = listOf(null to " ", "" to "", " " to " ", "\n" to "\n", "\n\n" to "\n\n")
+
+    val joined = joins.map { (postfix, _) ->
+      val chat = harness.chat()
+      val presetId = harness.library.presets.shippedWith(
+        *listOfNotNull(postfix?.let { "continue_postfix" to JsonPrimitive(it) }).toTypedArray(),
+      )
+      val change = ChatSettingChange.Preset(presetId)
+      assertEquals(ChatChangeResult.Changed, harness.library.repository.change(chat.id, change))
+      val replyId = harness.sent(chat.id)
+      harness.settled(chat.id)
+      assertEquals(ReplyStartResult.Started(replyId), harness.writer.continueMessage(chat.id, replyId))
+      harness.settled(chat.id)
+      val sent = harness.stub.recordedRequests().last().getValue("body").jsonObject.getValue("messages").jsonArray
+      val prefill = sent[sent.size - 2].jsonObject.getValue("content").jsonPrimitive.content
+      prefill to harness.library.messages(chat.id).last().shown.text
+    }
+
+    assertEquals(
+      joins.map { (_, join) -> PLAIN_REPLY + join to PLAIN_REPLY + join + PLAIN_REPLY },
+      joined,
     )
   }
 
