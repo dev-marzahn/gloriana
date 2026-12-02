@@ -3,7 +3,6 @@ package dev.marzahn.gloriana.ui.chats
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -100,10 +99,7 @@ private fun FailureBlock(
       FailureWords(copy)
     }
     if (retry.offered || log != null) {
-      FlowRow(
-        horizontalArrangement = Arrangement.spacedBy(spacing.s8),
-        verticalArrangement = Arrangement.spacedBy(spacing.s8),
-      ) {
+      Column(verticalArrangement = Arrangement.spacedBy(spacing.s8)) {
         if (retry.offered) RetryButton(retry.onRetry, enabled = !context.page.generating)
         if (connection != null) {
           GlorianaButton(
