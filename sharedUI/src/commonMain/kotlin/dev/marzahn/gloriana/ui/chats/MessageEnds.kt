@@ -18,6 +18,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.marzahn.gloriana.logic.generation.UnfinishedWhy
 import dev.marzahn.gloriana.ui.components.ButtonKind
+import dev.marzahn.gloriana.ui.components.ButtonSize
 import dev.marzahn.gloriana.ui.components.GlorianaButton
 import dev.marzahn.gloriana.ui.components.boldThenPlain
 import dev.marzahn.gloriana.ui.resources.Res
@@ -35,6 +36,7 @@ import dev.marzahn.gloriana.ui.resources.unfinished_closed
 import dev.marzahn.gloriana.ui.resources.unfinished_stopped
 import dev.marzahn.gloriana.ui.resources.unfinished_stream_ended
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
+import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
@@ -99,23 +101,23 @@ private fun FailureBlock(
       FailureWords(copy)
     }
     if (retry.offered || log != null) {
-      Column(verticalArrangement = Arrangement.spacedBy(spacing.s8)) {
-        if (retry.offered) RetryButton(retry.onRetry, enabled = !context.page.generating)
-        if (connection != null) {
-          GlorianaButton(
-            stringResource(Res.string.open_connection, connection.fields.name),
-            onClick = { context.actions.onOpenConnection(connection.id) },
-            kind = ButtonKind.Ghost,
-            icon = Res.drawable.ic_arrow_forward_20,
+      Column {
+        if (retry.offered) {
+          FailureAction(
+            stringResource(Res.string.retry),
+            Res.drawable.ic_refresh_20,
+            enabled = !context.page.generating,
+            onClick = retry.onRetry,
           )
         }
+        if (connection != null) {
+          val label = stringResource(Res.string.open_connection, connection.fields.name)
+          FailureAction(label, Res.drawable.ic_arrow_forward_20) { context.actions.onOpenConnection(connection.id) }
+        }
         if (log != null) {
-          GlorianaButton(
-            stringResource(Res.string.see_the_log),
-            onClick = { context.actions.onOpenLog(log) },
-            kind = ButtonKind.Ghost,
-            icon = Res.drawable.ic_receipt_long,
-          )
+          FailureAction(stringResource(Res.string.see_the_log), Res.drawable.ic_receipt_long) {
+            context.actions.onOpenLog(log)
+          }
         }
       }
     }
@@ -123,15 +125,22 @@ private fun FailureBlock(
 }
 
 @Composable
+private fun FailureAction(label: String, icon: DrawableResource, enabled: Boolean = true, onClick: () -> Unit) {
+  GlorianaButton(label, onClick, kind = ButtonKind.Ghost, icon = icon, size = ButtonSize.Small, enabled = enabled)
+}
+
+@Composable
 internal fun FailureWords(copy: FailureCopy) {
   val colors = GlorianaTheme.colors
   val style = GlorianaTheme.type.material.bodyMedium
-  Column {
+  Column(verticalArrangement = Arrangement.spacedBy(GlorianaTheme.spacing.s6)) {
     Text(boldThenPlain(copy.headline, null), style = style, color = colors.dangerText)
-    if (copy.said != null) {
-      Text(copy.said, style = style, color = colors.textMuted, maxLines = 2, overflow = TextOverflow.Ellipsis)
+    Column {
+      if (copy.said != null) {
+        Text(copy.said, style = style, color = colors.textMuted, maxLines = 2, overflow = TextOverflow.Ellipsis)
+      }
+      Text(copy.step, style = style, color = colors.textMuted)
     }
-    Text(copy.step, style = style, color = colors.textMuted)
   }
 }
 
