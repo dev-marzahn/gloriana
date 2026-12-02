@@ -93,7 +93,7 @@ class ChatListTest {
         user("Tell me a story")
         character(TestSwipe("Once upon", state = SwipeState.Unfinished))
       }
-      checkNotNull(library.replyRows.startRetry(chat.id))
+      checkNotNull(library.replyRows.startRetry(chat.id, chat.characterIds.single()))
 
       val listed = library.repository.chats().first().single()
 

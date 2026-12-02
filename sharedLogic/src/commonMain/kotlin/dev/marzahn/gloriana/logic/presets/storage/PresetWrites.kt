@@ -61,6 +61,7 @@ internal class PresetWrites(
       previous.preset.copy(
         name = preset.name,
         wrappers = storedWrappers(preset.content.wrappers),
+        sourceJson = storedSource(previous.preset.sourceJson, preset.content),
         updatedAt = clock.updatedAt(previous.preset.updatedAt, now),
       ),
     )

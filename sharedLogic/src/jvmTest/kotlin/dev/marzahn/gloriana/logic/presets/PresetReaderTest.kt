@@ -3,6 +3,8 @@ package dev.marzahn.gloriana.logic.presets
 import dev.marzahn.gloriana.logic.connection.Samplers
 import dev.marzahn.gloriana.logic.files.CorpusFile
 import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonPrimitive
 import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Path
 import kotlin.test.Test
@@ -167,6 +169,60 @@ class PresetReaderTest {
         PresetSaveResult.Refused(setOf(PresetProblem.NegativeDepth(deep.id))),
         library.repository.save(preset.copy(content = preset.content.copy(rows = rows))),
       )
+    }
+  }
+
+  @Test
+  fun theContinuePostfixIsReadFromTheKeptFileAndASpaceStandsInForAnyOtherValue() = runTest {
+    PresetLibrary(directory).use { library ->
+      suspend fun postfixOf(vararg keys: Pair<String, JsonElement>) =
+        library.stored(library.shippedWith(*keys)).content.continuePostfix
+
+      assertEquals(ContinuePostfix.Space, postfixOf())
+      assertEquals(ContinuePostfix.Empty, postfixOf("continue_postfix" to JsonPrimitive("")))
+      assertEquals(ContinuePostfix.Space, postfixOf("continue_postfix" to JsonPrimitive(" ")))
+      assertEquals(ContinuePostfix.Newline, postfixOf("continue_postfix" to JsonPrimitive("\n")))
+      assertEquals(ContinuePostfix.TwoNewlines, postfixOf("continue_postfix" to JsonPrimitive("\n\n")))
+      assertEquals(ContinuePostfix.Space, postfixOf("continue_postfix" to JsonPrimitive(" -- ")))
+      assertEquals(ContinuePostfix.Space, postfixOf("continue_postfix" to JsonPrimitive(1)))
+    }
+  }
+
+  @Test
+  fun theContinuePostfixOutlivesASaveAndGoesBackOutOnExport() = runTest {
+    PresetLibrary(directory).use { library ->
+      val id = library.shippedWith("continue_postfix" to JsonPrimitive("\n"))
+      val preset = library.stored(id)
+
+      assertEquals(PresetSaveResult.Saved, library.repository.save(preset.copy(name = "Renamed")))
+
+      assertEquals(ContinuePostfix.Newline, library.stored(id).content.continuePostfix)
+      assertEquals(JsonPrimitive("\n"), library.exported(id)["continue_postfix"])
+    }
+  }
+
+  @Test
+  fun aSavedPostfixIsWhatReadsBackAndGoesOutOnExport() = runTest {
+    PresetLibrary(directory).use { library ->
+      val id = library.shippedWith("continue_postfix" to JsonPrimitive("\n"))
+      val preset = library.stored(id)
+      val edited = preset.copy(content = preset.content.copy(continuePostfix = ContinuePostfix.TwoNewlines))
+
+      assertEquals(PresetSaveResult.Saved, library.repository.save(edited))
+
+      assertEquals(ContinuePostfix.TwoNewlines, library.stored(id).content.continuePostfix)
+      assertEquals(JsonPrimitive("\n\n"), library.exported(id)["continue_postfix"])
+    }
+  }
+
+  @Test
+  fun aSaveLeavesAKeptPostfixItCannotNameAsItWas() = runTest {
+    PresetLibrary(directory).use { library ->
+      val id = library.shippedWith("continue_postfix" to JsonPrimitive(" -- "))
+
+      assertEquals(PresetSaveResult.Saved, library.repository.save(library.stored(id).copy(name = "Renamed")))
+
+      assertEquals(JsonPrimitive(" -- "), library.exported(id)["continue_postfix"])
     }
   }
 

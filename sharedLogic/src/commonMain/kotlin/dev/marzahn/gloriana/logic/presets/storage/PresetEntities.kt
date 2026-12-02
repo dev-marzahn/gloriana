@@ -17,6 +17,8 @@ import dev.marzahn.gloriana.logic.presets.PresetRow
 import dev.marzahn.gloriana.logic.presets.StoredPreset
 import dev.marzahn.gloriana.logic.presets.WrapperPrompt
 import dev.marzahn.gloriana.logic.presets.WrapperPrompts
+import dev.marzahn.gloriana.logic.presets.file.continuePostfix
+import dev.marzahn.gloriana.logic.presets.file.withContinuePostfix
 import dev.marzahn.gloriana.logic.storage.EntityType
 import dev.marzahn.gloriana.logic.storage.StoredJson
 import kotlinx.serialization.json.JsonObject
@@ -107,7 +109,8 @@ internal data class PresetRows(
       val rows = (entryRows + groups.map { it.position to PresetGroup(it.id, it.name) })
         .sortedBy { (position) -> position }
         .map { (_, row) -> row }
-      DecodedPreset.Readable(Preset(preset.id, preset.name, PresetContent(rows, wrappers)), source)
+      val content = PresetContent(rows, wrappers, source.continuePostfix)
+      DecodedPreset.Readable(Preset(preset.id, preset.name, content), source)
     }
   }
 
@@ -128,6 +131,12 @@ internal sealed interface DecodedPreset {
 }
 
 private fun decodedSource(stored: String): JsonObject? = StoredJson.decodedOrNull<JsonObject>(stored)
+
+internal fun storedSource(stored: String, content: PresetContent): String {
+  val source = decodedSource(stored) ?: return stored
+  val kept = source.withContinuePostfix(content.continuePostfix)
+  return if (kept === source) stored else StoredJson.encodeToString(kept)
+}
 
 internal data class PresetSummaryRow(val id: Uuid, val name: String, val entries: Int, val entriesOn: Int)
 

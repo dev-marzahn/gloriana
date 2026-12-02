@@ -244,7 +244,7 @@ class MessageActionsTest {
   @Test
   fun aMessageBeingWrittenCannotBeEditedSwitchedOrHiddenButAnEarlierOneCan() = story {
     replied("Reply")
-    checkNotNull(library.replyRows.startRetry(chatId))
+    checkNotNull(library.replyRows.startRetry(chatId, characterId))
     val before = rows()
 
     assertEquals(MessageActionResult.BeingWritten, actions.editMessage(message(2), "Edited"))
@@ -356,7 +356,7 @@ internal class StoryChat private constructor(val library: ChatLibrary, val chatI
   }
 
   suspend fun retried(reply: String) {
-    val draft = checkNotNull(library.replyRows.startRetry(chatId))
+    val draft = checkNotNull(library.replyRows.startRetry(chatId, characterId))
     library.replyRows.settle(draft, ReplyText(reply, ""), SwipeEnd.Complete)
   }
 

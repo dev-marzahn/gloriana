@@ -9,6 +9,7 @@ import dev.marzahn.gloriana.logic.chat.SwipeEnd
 import dev.marzahn.gloriana.logic.connection.ApiFormat
 import dev.marzahn.gloriana.logic.connection.api.SectionRole
 import dev.marzahn.gloriana.logic.personas.PersonaInPrompt
+import dev.marzahn.gloriana.logic.presets.ContinuePostfix
 import dev.marzahn.gloriana.logic.presets.EntryPlacement
 import dev.marzahn.gloriana.logic.presets.EntryRole
 import dev.marzahn.gloriana.logic.presets.PresetContent
@@ -52,7 +53,11 @@ private val source = PromptSource(
   CharacterFields(name = "Ada"),
   Pronouns.None,
   PersonaInPrompt("Sam", "", Pronouns.None),
-  PresetContent(listOf(entry("main", "System."), entry("chatHistory", filledByApp = true)), WrapperPrompts.Defaults),
+  PresetContent(
+    listOf(entry("main", "System."), entry("chatHistory", filledByApp = true)),
+    WrapperPrompts.Defaults,
+    ContinuePostfix.Default,
+  ),
 )
 
 private fun assembled(

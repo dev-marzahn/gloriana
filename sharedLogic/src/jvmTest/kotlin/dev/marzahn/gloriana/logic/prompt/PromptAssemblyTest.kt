@@ -13,6 +13,7 @@ import dev.marzahn.gloriana.logic.connection.api.SectionRole.Assistant
 import dev.marzahn.gloriana.logic.connection.api.SectionRole.System
 import dev.marzahn.gloriana.logic.connection.api.SectionRole.User
 import dev.marzahn.gloriana.logic.personas.PersonaInPrompt
+import dev.marzahn.gloriana.logic.presets.ContinuePostfix
 import dev.marzahn.gloriana.logic.presets.EntryPlacement
 import dev.marzahn.gloriana.logic.presets.EntryRole
 import dev.marzahn.gloriana.logic.presets.PresetContent
@@ -58,11 +59,12 @@ private fun assembled(
   entries: List<PresetEntry> = fullOrder,
   messages: List<ChatMessage> = emptyList(),
   wrappers: WrapperPrompts = WrapperPrompts.Defaults,
+  ask: PromptAsk = PromptAsk.NextReply,
 ): List<Pair<SectionRole, String>> = runBlocking {
   val prompt = PromptAssembly(lengthCounter()).assemble(
-    PromptSource(character, Pronouns.None, persona, PresetContent(entries, wrappers)),
+    PromptSource(character, Pronouns.None, persona, PresetContent(entries, wrappers, ContinuePostfix.Default)),
     messages,
-    PromptAsk.NextReply,
+    ask,
     fixedMoment,
     Uuid.random(),
     target(contextTokens = Int.MAX_VALUE),
@@ -196,6 +198,52 @@ class PromptAssemblyTest {
     val entries = listOf(entry("main", "Main"), entry("note", "Note", placement = EntryPlacement.InChat(0)))
 
     assertEquals(listOf(System to "Main"), assembled(CharacterFields(name = "Ada"), entries))
+  }
+
+  private fun continuing(last: String, ask: (earlier: ChatMessage, latest: ChatMessage) -> PromptAsk) = run {
+    val earlier = message(MessageRole.Character, "Earlier.")
+    val latest = message(MessageRole.Character, last)
+    assembled(
+      CharacterFields(name = "Ada"),
+      listOf(marker("chatHistory")),
+      listOf(earlier, latest),
+      WrapperPrompts.Defaults.with(WrapperPrompt.NewChat, "").with(WrapperPrompt.ContinueNudge, ""),
+      ask(earlier, latest),
+    )
+  }
+
+  private fun continuing(last: String, postfix: ContinuePostfix) =
+    continuing(last) { _, latest -> PromptAsk.Continuation(latest.id, postfix) }
+
+  @Test
+  fun theContinuedMessageIsSentWithThePresetsPostfix() {
+    assertEquals(
+      mapOf(
+        ContinuePostfix.Empty to "In parts.",
+        ContinuePostfix.Space to "In parts. ",
+        ContinuePostfix.Newline to "In parts.\n",
+        ContinuePostfix.TwoNewlines to "In parts.\n\n",
+      ),
+      ContinuePostfix.entries.associateWith { postfix -> continuing("In parts.", postfix).last().second },
+    )
+    assertEquals(Assistant to "Earlier.", continuing("In parts.", ContinuePostfix.Newline).first())
+  }
+
+  @Test
+  fun aContinuedMessageEndingInWhiteSpaceAndAnyOtherAskGetNoPostfix() {
+    assertEquals(Assistant to "In parts.\n", continuing("In parts.\n", ContinuePostfix.Space).last())
+    assertEquals(
+      Assistant to "In parts.",
+      continuing("In parts.") { _, _ -> PromptAsk.NextReply }.last(),
+    )
+  }
+
+  @Test
+  fun thePostfixGoesOnTheMessageTheAskNamesAndNoOther() {
+    assertEquals(
+      listOf(Assistant to "Earlier. ", Assistant to "In parts."),
+      continuing("In parts.") { earlier, _ -> PromptAsk.Continuation(earlier.id, ContinuePostfix.Space) },
+    )
   }
 
   @Test
