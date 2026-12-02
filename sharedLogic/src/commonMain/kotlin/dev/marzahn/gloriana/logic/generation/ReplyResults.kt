@@ -50,7 +50,9 @@ sealed interface ReplyStartResult {
 enum class UnfinishedWhy { Stopped, BackgroundTimeRanOut, StreamEnded }
 
 sealed interface ReplyFailure {
-  data class Host(val error: ModelApiError) : ReplyFailure
+  data class Host(val error: ModelApiError) : ReplyFailure {
+    val said: String? = (error as? ModelApiError.WithBody)?.body?.let(::hostMessageOf)
+  }
 
   data object Refused : ReplyFailure
 
@@ -80,7 +82,12 @@ sealed interface LiveReply {
 
   data class Writing(override val messageId: Uuid, override val kind: ReplyKind, val arrived: ReplyText) : LiveReply
 
-  data class Failed(override val messageId: Uuid, override val kind: ReplyKind, val failure: ReplyFailure) : LiveReply
+  data class Failed(
+    override val messageId: Uuid,
+    override val kind: ReplyKind,
+    val failure: ReplyFailure,
+    val logId: Uuid?,
+  ) : LiveReply
 
   data class Unfinished(override val messageId: Uuid, override val kind: ReplyKind, val why: UnfinishedWhy) :
     LiveReply

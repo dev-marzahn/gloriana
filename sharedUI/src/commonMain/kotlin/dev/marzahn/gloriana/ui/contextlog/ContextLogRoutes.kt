@@ -3,14 +3,23 @@ package dev.marzahn.gloriana.ui.contextlog
 import androidx.navigation3.runtime.NavKey
 import dev.marzahn.gloriana.ui.navigation.Destination
 import dev.marzahn.gloriana.ui.navigation.ShellNavigator
+import dev.marzahn.gloriana.ui.resources.Res
+import dev.marzahn.gloriana.ui.resources.back_to_chat
+import dev.marzahn.gloriana.ui.resources.context_logs
 import kotlinx.serialization.Serializable
+import org.jetbrains.compose.resources.StringResource
 import kotlin.uuid.Uuid
 
 @Serializable
 data class ContextLogsRoute(val chatId: Uuid) : NavKey
 
+enum class LogOpenedFrom(internal val backTo: StringResource) {
+  ContextLogs(Res.string.context_logs),
+  Chat(Res.string.back_to_chat),
+}
+
 @Serializable
-data class ContextLogRoute(val chatId: Uuid, val logId: Uuid) : NavKey
+data class ContextLogRoute(val chatId: Uuid, val logId: Uuid, val openedFrom: LogOpenedFrom) : NavKey
 
 fun ShellNavigator.openContextLogs(chatId: Uuid) {
   push(ContextLogsRoute(chatId), Destination.Chats)

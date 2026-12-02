@@ -64,6 +64,7 @@ class BubbleActions(
   val onRetry: () -> Unit,
   val onOpenConnection: (Uuid) -> Unit,
   val on: (MessageIntent) -> Unit,
+  val onOpenLog: (Uuid) -> Unit,
 )
 
 internal class BubbleContext(

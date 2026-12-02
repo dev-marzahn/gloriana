@@ -18,6 +18,11 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.v2.runComposeUiTest
 import dev.marzahn.gloriana.logic.chat.MessageRole
+import dev.marzahn.gloriana.logic.connection.ApiFormat
+import dev.marzahn.gloriana.logic.connection.Connection
+import dev.marzahn.gloriana.logic.connection.ConnectionFields
+import dev.marzahn.gloriana.logic.connection.api.ModelApiError
+import dev.marzahn.gloriana.logic.generation.ReplyFailure
 import dev.marzahn.gloriana.logic.connection.api.SectionRole
 import dev.marzahn.gloriana.logic.contextlog.CharacterPart
 import dev.marzahn.gloriana.logic.contextlog.ContextLog
@@ -28,6 +33,15 @@ import dev.marzahn.gloriana.logic.contextlog.RequestFailure
 import dev.marzahn.gloriana.logic.contextlog.RequestKind
 import dev.marzahn.gloriana.ui.chats.rememberChatTimes
 import dev.marzahn.gloriana.ui.resources.Res
+import dev.marzahn.gloriana.ui.resources.back_to_chat
+import dev.marzahn.gloriana.ui.resources.context_logs
+import dev.marzahn.gloriana.ui.resources.host_said
+import dev.marzahn.gloriana.ui.resources.log_result_failed
+import dev.marzahn.gloriana.ui.resources.reason_host_error
+import dev.marzahn.gloriana.ui.resources.reply_failed
+import dev.marzahn.gloriana.ui.resources.reply_failed_because
+import dev.marzahn.gloriana.ui.resources.reply_step_after_restart
+import dev.marzahn.gloriana.ui.resources.reply_step_host_error
 import dev.marzahn.gloriana.ui.resources.context_log_error
 import dev.marzahn.gloriana.ui.resources.context_log_gone
 import dev.marzahn.gloriana.ui.resources.context_log_see_kept
@@ -63,14 +77,18 @@ class ContextLogScreensTest {
     val opened = mutableListOf<Uuid>()
   }
 
-  private fun text(resource: StringResource) = runBlocking { getString(resource) }
+  private fun text(resource: StringResource, vararg args: Any) = runBlocking { getString(resource, *args) }
 
   private fun ComposeUiTest.showList(state: StoredValue<List<ContextLogSummary>>, recorded: Recorded = Recorded()) {
     val actions = ContextLogsActions(onBack = {}, onOpen = { recorded.opened += it }, onRetry = { recorded.retries++ })
     setContent { GlorianaTheme(WidthClass.of(400.dp)) { ContextLogsContent(state, actions, rememberChatTimes()) } }
   }
 
-  private fun ComposeUiTest.showPage(start: ContextLogPageState, recorded: Recorded = Recorded()) {
+  private fun ComposeUiTest.showPage(
+    start: ContextLogPageState,
+    recorded: Recorded = Recorded(),
+    openedFrom: LogOpenedFrom = LogOpenedFrom.ContextLogs,
+  ) {
     setContent {
       var state by remember { mutableStateOf(start) }
       val actions = ContextLogActions(
@@ -85,12 +103,12 @@ class ContextLogScreensTest {
           }
         },
       )
-      GlorianaTheme(WidthClass.of(400.dp)) { ContextLogContent(state, actions, rememberChatTimes()) }
+      GlorianaTheme(WidthClass.of(400.dp)) { ContextLogContent(state, actions, rememberChatTimes(), openedFrom) }
     }
   }
 
   private fun shown(log: ContextLog = contextLog()) =
-    ContextLogPageState.Shown(LoggedPage(log), folded = emptySet())
+    ContextLogPageState.Shown(LoggedPage(log, LogFailureWords.AfterRestart), folded = emptySet())
 
   private fun folding(state: String) = SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, state)
 
@@ -276,9 +294,47 @@ class ContextLogScreensTest {
     onNodeWithText("The tide is high.").performScrollTo().assertIsDisplayed()
   }
 
+  private val homeBox = Connection(
+    Uuid.random(),
+    ConnectionFields("Home box", ApiFormat.OpenAiChatCompletions, "https://example.com/v1", "small-7b"),
+    key = null,
+    headers = emptyList(),
+  )
+
+  private fun failedPage(words: LogFailureWords) = ContextLogPageState.Shown(
+    LoggedPage(contextLog(summary(failure = RequestFailure.HostError)), words),
+    folded = emptySet(),
+  )
+
   @Test
-  fun `a failed request names its reason without a status code`() = runComposeUiTest {
-    showPage(shown(contextLog(summary(failure = RequestFailure.Timeout))))
-    onNodeWithText("Failed: the host didn't answer in time").assertExists()
+  fun `a failed request's Result reads the chat's words with the host's whole message`() = runComposeUiTest {
+    val message = "The model small-7b is not loaded. ".repeat(8).trim()
+    val failure = ReplyFailure.Host(ModelApiError.HostError(500, """{"detail":"$message"}"""))
+    showPage(failedPage(LogFailureWords(failure, hadText = false, homeBox)))
+    val result = listOf(
+      text(Res.string.log_result_failed),
+      text(Res.string.reply_failed_because, text(Res.string.reason_host_error, "500")),
+      text(Res.string.host_said, message),
+      text(Res.string.reply_step_host_error, "Home box"),
+    ).joinToString(" ")
+    onNodeWithText(result).performScrollTo().assertIsDisplayed()
+  }
+
+  @Test
+  fun `after a restart a failed request's Result reads the restart words`() = runComposeUiTest {
+    showPage(failedPage(LogFailureWords.AfterRestart.copy(connection = homeBox)))
+    val result = listOf(
+      text(Res.string.log_result_failed),
+      text(Res.string.reply_failed),
+      text(Res.string.reply_step_after_restart, "Home box"),
+    ).joinToString(" ")
+    onNodeWithText(result).performScrollTo().assertIsDisplayed()
+  }
+
+  @Test
+  fun `a log opened from the chat goes back to Chat`() = runComposeUiTest {
+    showPage(shown(), openedFrom = LogOpenedFrom.Chat)
+    onNodeWithText(text(Res.string.back_to_chat), substring = true).assertExists()
+    onNodeWithText(text(Res.string.context_logs)).assertDoesNotExist()
   }
 }

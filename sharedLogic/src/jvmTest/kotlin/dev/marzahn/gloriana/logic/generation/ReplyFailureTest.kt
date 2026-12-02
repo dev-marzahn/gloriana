@@ -9,6 +9,8 @@ import dev.marzahn.gloriana.logic.connection.MASK
 import dev.marzahn.gloriana.logic.connection.api.ModelApiError
 import dev.marzahn.gloriana.logic.connection.api.TEST_KEY
 import dev.marzahn.gloriana.logic.keys.KeyFileResult
+import dev.marzahn.gloriana.logic.contextlog.RequestFailure
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.io.TempDir
@@ -19,6 +21,7 @@ import kotlin.test.assertContains
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
+import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
 private class SharedFailure(
@@ -76,7 +79,24 @@ class ReplyFailureTest {
       val body = assertIs<ModelApiError.KeyRejected>(error, "$format").body
       assertContains(body, MASK, message = "$format")
       assertFalse(TEST_KEY in body, "$format")
+      val said = ReplyFailure.Host(error).said.orEmpty()
+      assertContains(said, MASK, message = "$format")
+      assertFalse(TEST_KEY in said, "$format")
     }
+  }
+
+  @Test
+  fun aFailedReplyNamesItsLogAndItsFailureIsHeldInMemoryForIt() = runBlocking {
+    val chat = harness.chat("500")
+    harness.sent(chat.id)
+    val live = assertIs<LiveReply.Failed>(harness.settled(chat.id))
+
+    val logId = assertNotNull(live.logId)
+    val log = assertNotNull(harness.library.contextLogs.log(logId).first())
+    assertEquals(RequestFailure.HostError, log.summary.failure)
+    val held = assertNotNull(harness.library.contextLogs.failureOf(logId).first())
+    assertEquals(live.failure, held.failure)
+    assertEquals(chat.connectionId, held.connection.id)
   }
 
   @Test
@@ -84,7 +104,8 @@ class ReplyFailureTest {
     val chat = harness.chat("refusal")
     val messageId = harness.sent(chat.id)
 
-    assertEquals(LiveReply.Failed(messageId, ReplyKind.Reply, ReplyFailure.Refused), harness.settled(chat.id))
+    val failed = assertIs<LiveReply.Failed>(harness.settled(chat.id))
+    assertEquals(LiveReply.Failed(messageId, ReplyKind.Reply, ReplyFailure.Refused, failed.logId), failed)
     assertEquals(SwipeState.Failed, harness.library.messages(chat.id).last().shown.state)
   }
 

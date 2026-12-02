@@ -41,7 +41,7 @@ internal sealed interface GenerationEnd {
 
   sealed interface Kept : Saved
 
-  class Failed(val failure: ReplyFailure) : Kept {
+  class Failed(val failure: ReplyFailure, val logId: Uuid?) : Kept {
     override val state = SwipeState.Failed
   }
 
@@ -82,14 +82,25 @@ internal class GenerationRun(
     val capture = contextLogs.capture()
     val end = failingAs({ Result.failure(it) }) { Result.success(written(generation, capture)) }
       .getOrElse { cause -> failedUnlessChatRemoved(generation, cause) }
-    if (end is GenerationEnd.Failed) end.failure.logged()?.let { capture.failed(it) }
+    if (end is GenerationEnd.Failed) markedFailedIfSent(end, generation, capture)
     return end
+  }
+
+  private suspend fun markedFailedIfSent(
+    end: GenerationEnd.Failed,
+    generation: RunningGeneration,
+    capture: ContextLogs.RequestCapture,
+  ) {
+    if (end.logId == null) return
+    val logged = end.failure.logged() ?: return
+    val hadText = generation.arrived.value.text.isNotEmpty()
+    capture.failed(logged, LoggedFailure(end.failure, generation.material.connection, hadText))
   }
 
   private suspend fun failedUnlessChatRemoved(generation: RunningGeneration, cause: Throwable): GenerationEnd {
     if (chats.chat(generation.chatId).first() == null) return GenerationEnd.ChatRemoved
     log.record("The ${generation.requestKind.name} request could not be written", cause)
-    return GenerationEnd.Failed(ReplyFailure.GlorianaProblem)
+    return GenerationEnd.Failed(ReplyFailure.GlorianaProblem, generation.logId)
   }
 
   private suspend fun written(generation: RunningGeneration, capture: ContextLogs.RequestCapture): GenerationEnd {
@@ -98,6 +109,7 @@ internal class GenerationRun(
     val moment = moments.now()
     val prompt = assembly.assemble(material.prompt, history, generation.ask, moment, generation.chatId, material.target)
     capture.sent(generation.sent(moment, history.greetingId(), prompt))
+    generation.sentAs(capture.id)
     val sections = prompt.promptSections
     val streamed = when (generation) {
       is RunningReply -> stream.stream(sections, material.connection, generation.draft, generation.arrived)
@@ -105,8 +117,8 @@ internal class GenerationRun(
     }
     streamed.reportedPromptTokens?.let { calibrate(material, prompt.total, it) }
     return when (val end = streamed.end) {
-      is StreamEnd.Failed -> GenerationEnd.Failed(ReplyFailure.Host(end.error))
-      is StreamEnd.Finished -> finishedBy(end.reason)
+      is StreamEnd.Failed -> GenerationEnd.Failed(ReplyFailure.Host(end.error), capture.id)
+      is StreamEnd.Finished -> finishedBy(end.reason, capture.id)
     }
   }
 
@@ -115,9 +127,9 @@ internal class GenerationRun(
     if (update is TokenFactorUpdate.Failed) log.record("The token factor could not be calibrated", update.cause)
   }
 
-  private fun finishedBy(reason: FinishReason): GenerationEnd = when (reason) {
+  private fun finishedBy(reason: FinishReason, logId: Uuid): GenerationEnd = when (reason) {
     FinishReason.Completed, FinishReason.MaxTokens -> GenerationEnd.Completed
-    FinishReason.Refused -> GenerationEnd.Failed(ReplyFailure.Refused)
+    FinishReason.Refused -> GenerationEnd.Failed(ReplyFailure.Refused, logId)
     FinishReason.Unfinished -> GenerationEnd.Unfinished(UnfinishedWhy.StreamEnded)
   }
 }

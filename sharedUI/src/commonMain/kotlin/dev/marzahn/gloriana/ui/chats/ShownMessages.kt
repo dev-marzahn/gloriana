@@ -28,7 +28,8 @@ private fun ChatMessage.shownWith(reply: LiveReply?, latest: Boolean, swipeShown
     look = shown.state.look(),
     hidden = hidden,
     swipes = swipePlace(latest),
-    sideFailure = SideFailure.NewSwipe(null).takeIf { latest && newSwipeFailed && showsNewSwipeFailureBeside() },
+    sideFailure = SideFailure.NewSwipe(failure = null, logId = null)
+      .takeIf { latest && newSwipeFailed && showsNewSwipeFailureBeside() },
   )
   return when {
     reply == null -> asStored
@@ -52,10 +53,11 @@ private fun ChatMessage.failedShown(
   swipeShownWhenFailed: Int?,
 ): ShownMessage = when {
   reply.kind == ReplyKind.Swipe && showsTheSwipeThatFailed(swipeShownWhenFailed) ->
-    asStored.copy(look = MessageLook.Failed(reply.failure))
-  reply.kind == ReplyKind.Swipe ->
-    asStored.copy(sideFailure = SideFailure.NewSwipe(reply.failure).takeIf { showsNewSwipeFailureBeside() })
-  reply.kind == ReplyKind.Continue -> asStored.copy(sideFailure = SideFailure.Continue(reply.failure))
+    asStored.copy(look = MessageLook.Failed(reply.failure, reply.logId))
+  reply.kind == ReplyKind.Swipe -> asStored.copy(
+    sideFailure = SideFailure.NewSwipe(reply.failure, reply.logId).takeIf { showsNewSwipeFailureBeside() },
+  )
+  reply.kind == ReplyKind.Continue -> asStored.copy(sideFailure = SideFailure.Continue(reply.failure, reply.logId))
   else -> asStored.copy(look = reply.look())
 }
 
@@ -82,12 +84,12 @@ private fun LiveReply.shownAlone() = ShownMessage(
 
 private fun LiveReply.look(): MessageLook = when (this) {
   is LiveReply.Writing -> MessageLook.Writing
-  is LiveReply.Failed -> MessageLook.Failed(failure)
+  is LiveReply.Failed -> MessageLook.Failed(failure, logId)
   is LiveReply.Unfinished -> MessageLook.Unfinished(why)
 }
 
 private fun SwipeState.look(): MessageLook = when (this) {
   SwipeState.Complete -> MessageLook.Complete
-  SwipeState.Failed -> MessageLook.Failed(null)
+  SwipeState.Failed -> MessageLook.Failed(failure = null, logId = null)
   SwipeState.Unfinished -> MessageLook.Unfinished(null)
 }

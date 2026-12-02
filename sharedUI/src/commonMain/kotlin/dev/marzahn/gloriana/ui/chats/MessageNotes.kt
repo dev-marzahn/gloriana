@@ -115,7 +115,7 @@ internal fun ImpersonateFailedNote(
 ) {
   val copy = failureCopy(note.failure, hadText = false, connection, FailedRequest.Impersonate)
   NoteCard(onDismiss = onDismiss) {
-    NoteLine(boldThenPlain(copy.headline, copy.detail))
+    FailureWords(copy)
     RetryButton(onRetry)
   }
 }

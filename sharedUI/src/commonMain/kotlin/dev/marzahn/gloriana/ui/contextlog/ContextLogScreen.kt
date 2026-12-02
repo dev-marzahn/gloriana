@@ -34,7 +34,6 @@ import dev.marzahn.gloriana.ui.resources.context_log_error
 import dev.marzahn.gloriana.ui.resources.context_log_gone
 import dev.marzahn.gloriana.ui.resources.context_log_gone_text
 import dev.marzahn.gloriana.ui.resources.context_log_see_kept
-import dev.marzahn.gloriana.ui.resources.context_logs
 import dev.marzahn.gloriana.ui.resources.ic_arrow_forward_20
 import dev.marzahn.gloriana.ui.resources.ic_history
 import dev.marzahn.gloriana.ui.resources.ic_layers
@@ -60,7 +59,7 @@ fun ContextLogScreen(route: ContextLogRoute, modifier: Modifier = Modifier) {
     onShowLogs = { navigator.showLogsKept(route) },
     onIntent = viewModel::on,
   )
-  ContextLogContent(state, actions, rememberChatTimes(), modifier)
+  ContextLogContent(state, actions, rememberChatTimes(), route.openedFrom, modifier)
 }
 
 @Composable
@@ -68,9 +67,10 @@ internal fun ContextLogContent(
   state: ContextLogPageState,
   actions: ContextLogActions,
   times: ChatTimes,
+  openedFrom: LogOpenedFrom,
   modifier: Modifier = Modifier,
 ) {
-  val back = PageBack(stringResource(Res.string.context_logs), actions.onBack, BackButtonShown.OnEveryWidth)
+  val back = PageBack(stringResource(openedFrom.backTo), actions.onBack, BackButtonShown.OnEveryWidth)
   DetailPage(back, modifier) {
     when (state) {
       ContextLogPageState.Loading -> DetailSkeleton(SkeletonHeader.Tile, buttons = 0)
@@ -101,7 +101,7 @@ private fun LogParts(state: ContextLogPageState.Shown, times: ChatTimes, onInten
   Header(log, times)
   Panel(Res.drawable.ic_layers, stringResource(Res.string.log_used), usedRows(log))
   Column(verticalArrangement = Arrangement.spacedBy(GlorianaTheme.spacing.s8)) {
-    Panel(Res.drawable.ic_receipt_long, stringResource(Res.string.log_this_request), requestRows(log))
+    Panel(Res.drawable.ic_receipt_long, stringResource(Res.string.log_this_request), requestRows(state.page))
     if (state.page.hasEstimate) {
       Text(
         stringResource(Res.string.log_estimate_line),

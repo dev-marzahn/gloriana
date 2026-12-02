@@ -57,20 +57,20 @@ class ChatPageSource(
         MessagesNow(shownMessages(stored, reply, failure?.shownIndex), reply, impersonation, failure)
       }
       .filterNotNull()
-    val listsAndLogs = combine(choices.lists, logCountOf(chat.id), ::Pair)
+    val listsAndLogs = combine(choices.lists, keptLogsOf(chat.id), ::Pair)
     return combine(speakerOf(chat), connectionOf(chat.connectionId), messages, listsAndLogs, runner.processHold) {
-        speaker, connection, (shown, reply, impersonation), (lists, logCount), hold ->
+        speaker, connection, (shown, reply, impersonation), (lists, logs), hold ->
       val writing = reply is LiveReply.Writing
       val refused = (writing || impersonation is LiveImpersonation.Writing) && hold == ProcessHold.Refused
       ChatPageState.Shown(
-        ChatPage(chat, speaker, connection, shown, lists, writing, refused, logCount, impersonation),
+        ChatPage(chat, speaker, connection, shown, lists, writing, refused, logs, impersonation),
       )
     }
   }
 
-  private fun logCountOf(chatId: Uuid): Flow<LogCount> =
-    contextLogs.logs(chatId).map<List<ContextLogSummary>, LogCount> { LogCount.Known(it.size) }
-      .catch { emit(LogCount.Unknown) }
+  private fun keptLogsOf(chatId: Uuid): Flow<KeptLogs> =
+    contextLogs.logs(chatId).map<List<ContextLogSummary>, KeptLogs> { logs -> KeptLogs.Known(logs.ids()) }
+      .catch { emit(KeptLogs.Unknown) }
 
   private fun speakerOf(chat: Chat): Flow<ChatSpeaker> {
     val id = chat.characterIds.firstOrNull() ?: return flowOf(ChatSpeaker.Deleted)
@@ -87,6 +87,8 @@ class ChatPageSource(
 
   private fun connectionOf(id: Uuid?): Flow<Connection?> = id?.let(connections::connection) ?: flowOf(null)
 }
+
+private fun List<ContextLogSummary>.ids(): Set<Uuid> = mapTo(mutableSetOf()) { it.id }
 
 private class SwipeFailure(val reply: LiveReply.Failed, val shownIndex: Int?)
 

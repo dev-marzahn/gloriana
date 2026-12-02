@@ -245,7 +245,9 @@ class ReplyWriterTest {
       val chat = it.chat()
       val messageId = it.sent(chat.id)
 
-      assertEquals(LiveReply.Failed(messageId, ReplyKind.Reply, ReplyFailure.GlorianaProblem), it.settled(chat.id))
+      val settled = it.settled(chat.id)
+      val failed = LiveReply.Failed(messageId, ReplyKind.Reply, ReplyFailure.GlorianaProblem, it.newestLogId(chat.id))
+      assertEquals(failed, settled)
       assertEquals(listOf("The Reply request could not be written"), it.problems)
     }
   }
@@ -318,10 +320,10 @@ class ReplyWriterTest {
     harness.library.faults.failing = ChatWritePoint.DraftSwipeWritten
     val messageId = harness.sent(chat.id)
 
-    assertEquals(
-      LiveReply.Failed(messageId, ReplyKind.Reply, ReplyFailure.NotSavedStorageFull),
-      harness.settled(chat.id),
-    )
+    val settled = harness.settled(chat.id)
+
+    val logId = harness.newestLogId(chat.id)
+    assertEquals(LiveReply.Failed(messageId, ReplyKind.Reply, ReplyFailure.NotSavedStorageFull, logId), settled)
   }
 
   @Test
@@ -343,7 +345,9 @@ class ReplyWriterTest {
     savedDraft()
     harness.gate.open()
 
-    assertEquals(LiveReply.Failed(messageId, ReplyKind.Reply, ReplyFailure.NotSaved), harness.settled(chat.id))
+    val settled = harness.settled(chat.id)
+    val logId = harness.newestLogId(chat.id)
+    assertEquals(LiveReply.Failed(messageId, ReplyKind.Reply, ReplyFailure.NotSaved, logId), settled)
     assertEquals(listOf("A reply could not be saved"), harness.problems)
     val saved = drafts().single().text
 
