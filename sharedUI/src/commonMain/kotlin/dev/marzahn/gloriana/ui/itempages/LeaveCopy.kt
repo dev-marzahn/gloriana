@@ -24,15 +24,14 @@ class NewItemLeaveCopy(val title: StringResource, val message: NewItemMessage, v
 
 @Composable
 fun leaveCopy(savedName: String?, typedName: String, newItem: NewItemLeaveCopy): LeaveCopy =
-  if (savedName != null) {
-    LeaveCopy(
-      title = stringResource(Res.string.discard_title),
-      message = stringResource(Res.string.changes_not_saved, savedName),
-      quittingName = savedName,
-    )
-  } else {
-    newItemLeaveCopy(typedName.trim(), newItem)
-  }
+  savedName?.let { savedItemLeaveCopy(it) } ?: newItemLeaveCopy(typedName.trim(), newItem)
+
+@Composable
+fun savedItemLeaveCopy(name: String) = LeaveCopy(
+  title = stringResource(Res.string.discard_title),
+  message = stringResource(Res.string.changes_not_saved, name),
+  quittingName = name,
+)
 
 @Composable
 private fun newItemLeaveCopy(typedName: String, newItem: NewItemLeaveCopy) = LeaveCopy(

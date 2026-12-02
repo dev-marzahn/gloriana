@@ -22,24 +22,35 @@ fun ItemPageEffects(
   gone: Boolean = false,
 ) {
   val navigator = LocalShellNavigator.current
-  LaunchedEffect(gone) {
-    if (gone) navigator.closeWithoutAsking(destination, route)
-  }
+  CloseWhenGone(destination, route, gone)
   val savedRoute = shownRoute?.takeIf { it != route }
   LaunchedEffect(savedRoute) {
     savedRoute?.let { navigator.replaceWithoutAsking(destination, shown = route, with = it) }
   }
   CloseSessionOffScreen(route, onClose)
-  GuardUnsavedChanges(route) {
-    leaving.copy?.takeIf { leaving.losesEdits() }?.page(leaving.discard)
+  GuardLeaving(route, leaving)
+}
+
+@Composable
+fun CloseWhenGone(destination: Destination, route: NavKey, gone: Boolean) {
+  val navigator = LocalShellNavigator.current
+  LaunchedEffect(gone) {
+    if (gone) navigator.closeWithoutAsking(destination, route)
   }
 }
 
 @Composable
-private fun CloseSessionOffScreen(route: NavKey, onClose: () -> Unit) {
+fun CloseSessionOffScreen(route: NavKey, onClose: () -> Unit) {
   val navigator = LocalShellNavigator.current
   val close by rememberUpdatedState(onClose)
   DisposableEffect(route) {
     onDispose { if (!navigator.showsAnywhere { it.editsSameDraftAs(route) }) close() }
+  }
+}
+
+@Composable
+fun GuardLeaving(route: NavKey, leaving: PageLeaving) {
+  GuardUnsavedChanges(route) {
+    leaving.copy?.takeIf { leaving.losesEdits() }?.page(leaving.discard)
   }
 }
