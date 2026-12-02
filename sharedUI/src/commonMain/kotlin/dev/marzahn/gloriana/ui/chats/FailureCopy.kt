@@ -95,7 +95,7 @@ fun failureCopy(
 @Composable
 private fun causeOf(failure: ReplyFailure, connection: Connection?): Cause = when (failure) {
   is ReplyFailure.Host -> when (val refused = failure.error.refusal(connection.probed())) {
-    is Refusal.Host -> hostCause(refused.failure, failure.said, connection?.fields?.name.orEmpty())
+    is Refusal.Host -> hostCause(refused.failure, connection?.fields?.name.orEmpty())
     is Refusal.Keys, Refusal.Locked -> glorianaCause()
   }
   ReplyFailure.Refused -> plainCause(Res.string.reason_host_error_unknown, Res.string.reply_step_host_error)
@@ -113,14 +113,14 @@ private fun plainCause(reason: StringResource, step: StringResource) =
 private fun glorianaCause(): Cause = plainCause(Res.string.reason_unexpected, Res.string.reply_step_gloriana)
 
 @Composable
-private fun hostCause(failure: HostFailure, said: String?, connectionName: String): Cause {
+private fun hostCause(failure: HostFailure, connectionName: String): Cause {
   val problem = failure.problem
   val reason = if (problem is HostProblem.KeyRejected && failure.keys == KeyContext.SavedKey) {
     AnnotatedString(stringResource(Res.string.reply_reason_key_rejected, connectionName, problem.status))
   } else {
     failure.reason()
   }
-  return Cause(reason, failure.chatStep(), said, opensConnection = failure.keyToReplace)
+  return Cause(reason, failure.chatStep(), problem.said, opensConnection = failure.keyToReplace)
 }
 
 private val HostFailure.keyToReplace: Boolean

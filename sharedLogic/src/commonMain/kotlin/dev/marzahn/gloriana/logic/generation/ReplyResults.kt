@@ -50,9 +50,7 @@ sealed interface ReplyStartResult {
 enum class UnfinishedWhy { Stopped, BackgroundTimeRanOut, StreamEnded }
 
 sealed interface ReplyFailure {
-  data class Host(val error: ModelApiError) : ReplyFailure {
-    val said: String? = (error as? ModelApiError.WithBody)?.body?.let(::hostMessageOf)
-  }
+  data class Host(val error: ModelApiError) : ReplyFailure
 
   data object Refused : ReplyFailure
 

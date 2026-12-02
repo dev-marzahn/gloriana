@@ -11,6 +11,8 @@ sealed interface ModelApiError {
 
   sealed interface WithBody : ModelApiError {
     val body: String
+
+    fun hostMessage(): String? = hostMessageOf(body)
   }
 
   data class KeyRejected(val status: Int, override val body: String) : WithBody

@@ -1,6 +1,5 @@
-package dev.marzahn.gloriana.logic.generation
+package dev.marzahn.gloriana.logic.connection.api
 
-import dev.marzahn.gloriana.logic.connection.api.ModelApiError
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -52,12 +51,11 @@ class HostMessageTest {
   }
 
   @Test
-  fun onlyFailuresWithABodySayAnything() {
+  fun everyFailureWithABodySaysTheHostsMessage() {
     val body = """{"error":{"message":"no such model"}}"""
 
-    assertEquals("no such model", ReplyFailure.Host(ModelApiError.HostError(404, body)).said)
-    assertEquals("no such model", ReplyFailure.Host(ModelApiError.KeyRejected(401, body)).said)
-    assertEquals("no such model", ReplyFailure.Host(ModelApiError.RateLimited(body, null)).said)
-    assertNull(ReplyFailure.Host(ModelApiError.Timeout).said)
+    assertEquals("no such model", ModelApiError.HostError(404, body).hostMessage())
+    assertEquals("no such model", ModelApiError.KeyRejected(401, body).hostMessage())
+    assertEquals("no such model", ModelApiError.RateLimited(body, null).hostMessage())
   }
 }

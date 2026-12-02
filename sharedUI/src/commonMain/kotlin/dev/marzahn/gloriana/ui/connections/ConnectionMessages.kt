@@ -146,17 +146,7 @@ private fun KeyContext.rejectedReason(): StringResource =
 @Composable
 fun HostFailure.details(use: StepFor): String {
   val step = stringResource(step(use))
-  val said = when (val failed = problem) {
-    is HostProblem.WithBody -> failed.body
-    HostProblem.Unreachable, is HostProblem.Timeout, HostProblem.PlainHttpToPublicHost, HostProblem.LocalNetworkDenied,
-    HostProblem.BadAddress, HostProblem.BadHeader, HostProblem.StreamNotBoolean, HostProblem.Unexpected,
-    -> ""
-  }
-  return if (said.isBlank()) {
-    step
-  } else {
-    stringResource(Res.string.two_sentences, hostSaid(said), step)
-  }
+  return problem.said?.let { stringResource(Res.string.two_sentences, hostSaid(it), step) } ?: step
 }
 
 @Composable
