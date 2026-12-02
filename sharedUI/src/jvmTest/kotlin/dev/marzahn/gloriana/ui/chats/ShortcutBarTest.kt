@@ -1,5 +1,6 @@
 package dev.marzahn.gloriana.ui.chats
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.input.TextFieldState
@@ -9,15 +10,24 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.PixelMap
+import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.SoftwareKeyboardController
 import androidx.compose.ui.platform.WindowInfo
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.getBoundsInRoot
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollToNodeAction
@@ -26,13 +36,18 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isFocused
 import androidx.compose.ui.test.isNotFocused
 import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performMouseInput
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import dev.marzahn.gloriana.logic.shortcuts.ShortcutButton
 import dev.marzahn.gloriana.logic.shortcuts.ShortcutFields
@@ -49,6 +64,7 @@ import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.runBlocking
 import org.jetbrains.compose.resources.getPluralString
 import org.jetbrains.compose.resources.getString
+import kotlin.math.abs
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -56,6 +72,12 @@ import kotlin.uuid.Uuid
 
 private val Phone = 400.dp
 private val Desktop = 1200.dp
+private val Narrow = 200.dp
+private val FadedRim = 3.dp
+private const val FADED_INK = 0.15f
+private val SharpRim = 20.dp
+private const val SHARP_SHARE = 0.75f
+private const val SETTLED_MILLIS = 1_000L
 
 @OptIn(ExperimentalTestApi::class)
 class ShortcutBarTest {
@@ -72,12 +94,15 @@ class ShortcutBarTest {
     width: Dp = Phone,
     taps: Taps = Taps(),
     window: Window? = null,
+    direction: LayoutDirection = LayoutDirection.Ltr,
+    reducedMotion: Boolean = false,
   ) {
     setContent {
-      Box(Modifier.size(width, 800.dp)) {
-        GlorianaTheme(WidthClass.of(width)) {
+      Box(Modifier.size(width, 800.dp).background(Color.White)) {
+        GlorianaTheme(WidthClass.of(width), reducedMotion = reducedMotion) {
           WithoutSystemBars {
             CompositionLocalProvider(
+              LocalLayoutDirection provides direction,
               LocalWindowInfo provides (window ?: LocalWindowInfo.current),
               LocalSoftwareKeyboardController provides (window?.keyboard ?: LocalSoftwareKeyboardController.current),
             ) {
@@ -265,6 +290,188 @@ class ShortcutBarTest {
     waitForIdle()
 
     assertTrue(onNode(spoken(many.first())).getBoundsInRoot().left < before)
+  }
+
+  @Test
+  fun atItsStartTheBarFadesOnlyTheEndWhereMoreLies() = runComposeUiTest {
+    show(TextFieldState(), shortcuts = many())
+
+    assertFaded(Edge.End)
+    assertSharp(Edge.Start)
+  }
+
+  @Test
+  fun scrolledToItsEndTheBarFadesOnlyTheStart() = runComposeUiTest {
+    val shortcuts = many()
+    show(TextFieldState(), shortcuts = shortcuts)
+
+    bar().performScrollToNode(spoken(shortcuts.last()))
+    waitForIdle()
+
+    assertFaded(Edge.Start)
+    assertSharp(Edge.End)
+  }
+
+  @Test
+  fun inTheMiddleTheBarFadesBothEdges() = runComposeUiTest {
+    val shortcuts = many()
+    show(TextFieldState(), shortcuts = shortcuts)
+
+    bar().performMouseInput { scroll(1f) }
+    waitForIdle()
+
+    assertFaded(Edge.Start)
+    assertFaded(Edge.End)
+  }
+
+  @Test
+  fun rightToLeftScrolledToItsEndTheBarFadesOnlyItsRightEdge() = runComposeUiTest {
+    val shortcuts = many()
+    show(TextFieldState(), shortcuts = shortcuts, direction = LayoutDirection.Rtl)
+
+    bar().performScrollToNode(spoken(shortcuts.last()))
+    waitForIdle()
+
+    assertFaded(Edge.Start)
+    assertSharp(Edge.End)
+  }
+
+  @Test
+  fun aButtonReachedByKeyboardComesFullyClearOfTheFades() = runComposeUiTest {
+    val shortcuts = many()
+    show(TextFieldState(), shortcuts = shortcuts)
+    val target = onNode(spoken(shortcuts[shortcuts.size / 2]))
+
+    target.performSemanticsAction(SemanticsActions.RequestFocus)
+    waitForIdle()
+
+    target.assert(isFocused())
+    assertClearOfTheFades(target)
+  }
+
+  @Test
+  fun tabbingAlongTheBarKeepsEachButtonClearOfTheFades() = runComposeUiTest {
+    val shortcuts = many()
+    show(TextFieldState(), shortcuts = shortcuts)
+    onNode(spoken(shortcuts.first())).performSemanticsAction(SemanticsActions.RequestFocus)
+
+    shortcuts.drop(1).dropLast(1).forEach { next ->
+      bar().performKeyInput { pressKey(Key.Tab) }
+      waitForIdle()
+
+      onNode(spoken(next)).assert(isFocused())
+      assertClearOfTheFades(onNode(spoken(next)))
+    }
+  }
+
+  @Test
+  fun theLastButtonReachedByKeyboardSitsAtTheEndWithNoFade() = runComposeUiTest {
+    val shortcuts = many()
+    show(TextFieldState(), shortcuts = shortcuts)
+    val last = onNode(spoken(shortcuts.last()))
+
+    last.performSemanticsAction(SemanticsActions.RequestFocus)
+    waitForIdle()
+
+    assertEquals(bar().getBoundsInRoot().right, last.getBoundsInRoot().right)
+    assertSharp(Edge.End)
+  }
+
+  private fun ComposeUiTest.assertClearOfTheFades(button: SemanticsNodeInteraction) {
+    val barBounds = bar().getBoundsInRoot()
+    val buttonBounds = button.getBoundsInRoot()
+    assertTrue(buttonBounds.left >= barBounds.left + EdgeFadeWidth, "$buttonBounds under the start fade of $barBounds")
+    assertTrue(buttonBounds.right <= barBounds.right - EdgeFadeWidth, "$buttonBounds under the end fade of $barBounds")
+  }
+
+  @Test
+  fun aButtonWiderThanTheSpaceBetweenTheFadesLinesUpWithTheStartFade() = runComposeUiTest {
+    val wide = List(10) {
+      ShortcutButton(Uuid.random(), ShortcutFields("A long shortcut label number $it", "Text $it"))
+    }
+    show(TextFieldState(), shortcuts = wide, width = Narrow)
+    val target = onNode(spoken(wide[wide.size / 2]))
+
+    target.performSemanticsAction(SemanticsActions.RequestFocus)
+    waitForIdle()
+
+    assertEquals(bar().getBoundsInRoot().left + EdgeFadeWidth, target.getBoundsInRoot().left)
+  }
+
+  @Test
+  fun withReducedMotionAFadeShowsAtOnce() = runComposeUiTest {
+    show(TextFieldState(), shortcuts = many(), reducedMotion = true)
+    mainClock.autoAdvance = false
+
+    bar().performMouseInput { scroll(1f) }
+    repeat(2) { mainClock.advanceTimeByFrame() }
+    val atOnce = BarInk(bar()).strongestWithin(Edge.Start, SharpRim)
+    mainClock.advanceTimeBy(SETTLED_MILLIS)
+    val settled = BarInk(bar()).strongestWithin(Edge.Start, SharpRim)
+
+    assertEquals(settled, atOnce, "two frames after scrolling the start fade shows $atOnce, settled $settled")
+  }
+
+  private enum class Edge { Start, End }
+
+  private fun many() = List(30) { ShortcutButton(Uuid.random(), ShortcutFields("Shortcut $it", "Text $it")) }
+
+  private fun ComposeUiTest.bar() = onNodeWithTag(SHORTCUT_BAR_TAG)
+
+  private fun ComposeUiTest.assertFaded(edge: Edge) {
+    assertButtonCutAt(edge)
+    val rim = BarInk(bar()).strongestWithin(edge, FadedRim)
+    assertTrue(rim <= FADED_INK, "the $edge edge shows ink $rim at its rim, expected a fade")
+  }
+
+  private fun ComposeUiTest.assertButtonCutAt(edge: Edge) {
+    val barBounds = bar().getBoundsInRoot()
+    val atLeft = (edge == Edge.Start) == (bar().fetchSemanticsNode().layoutInfo.layoutDirection == LayoutDirection.Ltr)
+    val clickable = onAllNodes(hasClickAction())
+    val buttons = clickable.fetchSemanticsNodes().indices.map { clickable[it].getUnclippedBoundsInRoot() }
+    val cut = buttons.any { button ->
+      if (atLeft) {
+        button.left < barBounds.left && button.right > barBounds.left + FadedRim
+      } else {
+        button.right > barBounds.right && button.left < barBounds.right - FadedRim
+      }
+    }
+    assertTrue(cut, "no button is cut at the $edge edge, so a fade there shows nothing")
+  }
+
+  private fun ComposeUiTest.assertSharp(edge: Edge) {
+    val ink = BarInk(bar())
+    val rim = ink.strongestWithin(edge, SharpRim)
+    assertTrue(rim >= ink.full * SHARP_SHARE, "the $edge edge shows $rim of ${ink.full} at its rim, expected no fade")
+  }
+
+  private class BarInk(bar: SemanticsNodeInteraction) {
+    private val pixels = bar.captureToImage().toPixelMap()
+    private val node = bar.fetchSemanticsNode()
+    private val ltr = node.layoutInfo.layoutDirection == LayoutDirection.Ltr
+    private val density = node.layoutInfo.density
+    private val ground = pixels.commonest()
+    val full = columnInk(0 until pixels.width)
+
+    fun strongestWithin(edge: Edge, rim: Dp): Float {
+      val rimPx = with(density) { rim.roundToPx() }
+      val atLeft = (edge == Edge.Start) == ltr
+      return columnInk(if (atLeft) 0 until rimPx else pixels.width - rimPx until pixels.width)
+    }
+
+    private fun columnInk(columns: IntRange): Float =
+      columns.maxOf { x -> (0 until pixels.height).maxOf { y -> pixels[x, y].distanceTo(ground) } }
+
+    private fun PixelMap.commonest(): Color =
+      (0 until width).flatMap { x -> (0 until height).map { y -> this[x, y] } }.groupingBy { it }.eachCount()
+        .maxBy { it.value }.key
+
+    private fun Color.distanceTo(other: Color) = maxOf(
+      abs(red * alpha - other.red * other.alpha),
+      abs(green * alpha - other.green * other.alpha),
+      abs(blue * alpha - other.blue * other.alpha),
+      abs(alpha - other.alpha),
+    )
   }
 
   private fun ComposeUiTest.openMacros() {
