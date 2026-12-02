@@ -52,6 +52,7 @@ import androidx.compose.ui.test.withKeyDown
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.width
 import dev.marzahn.gloriana.logic.chat.Chat
 import dev.marzahn.gloriana.logic.chat.ChatMessage
 import dev.marzahn.gloriana.logic.chat.MessageRole
@@ -104,10 +105,13 @@ import kotlin.test.assertTrue
 import kotlin.uuid.Uuid
 
 private val MinimumTouchTarget = 48.dp
+private val PhoneGutter = 16.dp
+private val PixelRounding = 0.5.dp
 
 @OptIn(ExperimentalTestApi::class)
 class MessageActionsTest {
   private val width: Dp = 400.dp
+  private val widestBubble: Dp = (width - PhoneGutter * 2) * 0.85f
   private val characterId = Uuid.random()
   private val greeting =
     shownMessage(Uuid.random(), byUser = false, text = "Good evening.", look = MessageLook.Complete)
@@ -300,11 +304,21 @@ class MessageActionsTest {
     val message = "The model is overloaded and every worker is busy right now. ".repeat(3).trim()
     val hostError = ReplyFailure.Host(ModelApiError.HostError(503, message))
     show(listOf(greeting, sent, reply.copy(sideFailure = failure(hostError))))
-    val gutter = 16.dp
-    val columnEnd = gutter + width * 0.85f
+    val bubbleEnd = with(density) { (PhoneGutter + widestBubble).roundToPx() }
     val saidEnd = onNodeWithText(text(Res.string.host_said_closed, message), useUnmergedTree = true)
-      .getBoundsInRoot().right
-    assertTrue(saidEnd <= columnEnd, "the error block ends at $saidEnd, past the message's column at $columnEnd")
+      .fetchSemanticsNode().boundsInRoot.right
+    assertTrue(saidEnd <= bubbleEnd, "the error block ends at $saidEnd px, past the widest bubble at $bubbleEnd px")
+  }
+
+  @Test
+  fun `a long message's bubble is 85 percent of the column inside the gutters`() = runComposeUiTest {
+    val long = sent.copy(text = "I walk to the window and watch the rain run down the glass. ".repeat(4).trim())
+    show(listOf(greeting, long))
+
+    val bounds = onNode(bubble(long)).getBoundsInRoot()
+
+    assertEquals(widestBubble.value, bounds.width.value, PixelRounding.value)
+    assertEquals((width - PhoneGutter).value, bounds.right.value, PixelRounding.value)
   }
 
   @Test

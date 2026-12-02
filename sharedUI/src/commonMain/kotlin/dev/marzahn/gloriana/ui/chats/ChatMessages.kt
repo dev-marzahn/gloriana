@@ -60,6 +60,8 @@ private const val BUBBLE_WIDTH_SHARE = 0.85f
 private val PartGap = 4.dp
 private val SkeletonBubbleHeight = 56.dp
 
+private fun bubbleMaxWidth(listWidth: Dp, gutter: Dp): Dp = (listWidth - gutter * 2) * BUBBLE_WIDTH_SHARE
+
 class BubbleActions(
   val onRetry: () -> Unit,
   val onOpenConnection: (Uuid) -> Unit,
@@ -90,19 +92,20 @@ internal fun ChatMessages(
   val spacing = GlorianaTheme.spacing
   val copier = rememberMessageCopier { actions.on(MessageIntent.Copied(it)) }
   val motion = GlorianaTheme.motion.standard.takeUnless { GlorianaTheme.reducedMotion }
+  val gutter = GlorianaTheme.gutter
   BoxWithConstraints(modifier) {
     val context = BubbleContext(
       speakerName = page.speakerName(),
       page = page,
       work = work,
-      maxWidth = maxWidth * BUBBLE_WIDTH_SHARE,
+      maxWidth = bubbleMaxWidth(maxWidth, gutter),
       actions = actions,
       copy = { copier(listOf(it), CopiedText.OneMessage) },
     )
     LazyColumn(
       Modifier.fillMaxSize(),
       state = list,
-      contentPadding = PaddingValues(horizontal = GlorianaTheme.gutter, vertical = spacing.s16),
+      contentPadding = PaddingValues(horizontal = gutter, vertical = spacing.s16),
       reverseLayout = true,
       verticalArrangement = Arrangement.spacedBy(spacing.s16, Alignment.Top),
     ) {
@@ -173,9 +176,10 @@ private fun NoGreeting(name: String) {
 internal fun MessageSkeletons(modifier: Modifier = Modifier) {
   val spacing = GlorianaTheme.spacing
   Skeleton(modifier) {
-    BoxWithConstraints(Modifier.fillMaxWidth().padding(GlorianaTheme.gutter, spacing.s16)) {
-      val width = maxWidth * BUBBLE_WIDTH_SHARE
-      Column(verticalArrangement = Arrangement.spacedBy(spacing.s16)) {
+    val gutter = GlorianaTheme.gutter
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+      val width = bubbleMaxWidth(maxWidth, gutter)
+      Column(Modifier.padding(gutter, spacing.s16), verticalArrangement = Arrangement.spacedBy(spacing.s16)) {
         listOf(false, true, false, true).forEach { byUser ->
           Box(Modifier.fillMaxWidth(), contentAlignment = sideOf(byUser)) {
             SkeletonBlock(Modifier.width(width).height(SkeletonBubbleHeight))
