@@ -34,7 +34,7 @@ class LeftoverDraftsTest {
       assertTrue(library.leftoverDrafts.keepAsUnfinished())
 
       assertEquals(
-        Swipe(1, "Half a reply", "thinking", SwipeState.Unfinished),
+        Swipe(1, "Half a reply", "thinking", SwipeEnd.Unfinished),
         library.messages(chat.id).single().shown,
       )
       assertEquals(emptyList(), library.tombstones())
@@ -81,7 +81,7 @@ class LeftoverDraftsTest {
 
       assertTrue(library.leftoverDrafts.keepAsUnfinished())
 
-      assertEquals(Swipe(3, "Another take", "", SwipeState.Unfinished), library.messages(chat.id).single().shown)
+      assertEquals(Swipe(3, "Another take", "", SwipeEnd.Unfinished), library.messages(chat.id).single().shown)
     }
   }
 
@@ -95,7 +95,7 @@ class LeftoverDraftsTest {
 
       assertTrue(library.leftoverDrafts.keepAsUnfinished())
 
-      assertEquals(Swipe(0, "Hello. And more.", "", SwipeState.Unfinished), library.messages(chat.id).single().shown)
+      assertEquals(Swipe(0, "Hello. And more.", "", SwipeEnd.Unfinished), library.messages(chat.id).single().shown)
       assertEquals(1, library.database.swipeDraftDao().lastSwipeIndex(greeting.id))
       assertEquals(emptyList(), library.database.swipeDraftDao().all())
     }
@@ -146,7 +146,7 @@ class LeftoverDraftsTest {
 
   private suspend fun ChatLibrary.swipes(messageId: Uuid, vararg indexes: Int) = indexes.forEach { index ->
     database.chatDao().insert(
-      SwipeEntity(Uuid.random(), messageId, index, "Take $index", "", SwipeState.Complete, updatedAt = 1),
+      SwipeEntity(Uuid.random(), messageId, index, "Take $index", "", SwipeState.Complete, 1, failedLogId = null),
     )
   }
 

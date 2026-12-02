@@ -4,7 +4,7 @@ import dev.marzahn.gloriana.logic.app.ProblemLog
 import dev.marzahn.gloriana.logic.app.failingAs
 import dev.marzahn.gloriana.logic.chat.ChatMessage
 import dev.marzahn.gloriana.logic.chat.ChatRepository
-import dev.marzahn.gloriana.logic.chat.SwipeState
+import dev.marzahn.gloriana.logic.chat.SwipeEnd
 import dev.marzahn.gloriana.logic.connection.ConnectionTokenFactors
 import dev.marzahn.gloriana.logic.connection.TokenFactorUpdate
 import dev.marzahn.gloriana.logic.connection.api.FinishReason
@@ -32,21 +32,21 @@ internal sealed interface GenerationEnd {
   data object Discarded : GenerationEnd
 
   sealed interface Saved : GenerationEnd {
-    val state: SwipeState
+    val swipeEnd: SwipeEnd
   }
 
   data object Completed : Saved {
-    override val state = SwipeState.Complete
+    override val swipeEnd = SwipeEnd.Complete
   }
 
   sealed interface Kept : Saved
 
   class Failed(val failure: ReplyFailure, val logId: Uuid?) : Kept {
-    override val state = SwipeState.Failed
+    override val swipeEnd = SwipeEnd.Failed(logId)
   }
 
   class Unfinished(val why: UnfinishedWhy) : Kept {
-    override val state = SwipeState.Unfinished
+    override val swipeEnd = SwipeEnd.Unfinished
   }
 }
 

@@ -49,6 +49,7 @@ class ChatRowsForTests(private val library: ChatLibrary, private val chat: Chat)
         reasoning = swipe.reasoning,
         state = swipe.state,
         updatedAt = 1,
+        failedLogId = null,
       ),
     )
   }

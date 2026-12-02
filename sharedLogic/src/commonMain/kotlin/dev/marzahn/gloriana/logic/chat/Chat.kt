@@ -47,7 +47,30 @@ enum class MessageRole { User, Character }
 
 enum class SwipeState { Complete, Unfinished, Failed }
 
-data class Swipe(val index: Int, val text: String, val reasoning: String, val state: SwipeState)
+sealed interface SwipeEnd {
+  val state: SwipeState
+
+  data object Complete : SwipeEnd {
+    override val state = SwipeState.Complete
+  }
+
+  data object Unfinished : SwipeEnd {
+    override val state = SwipeState.Unfinished
+  }
+
+  data class Failed(val logId: Uuid?) : SwipeEnd {
+    override val state = SwipeState.Failed
+  }
+}
+
+data class Swipe(
+  val index: Int,
+  val text: String,
+  val reasoning: String,
+  val end: SwipeEnd,
+) {
+  val state: SwipeState get() = end.state
+}
 
 data class ChatMessage(
   val id: Uuid,
@@ -57,7 +80,7 @@ data class ChatMessage(
   val hidden: Boolean,
   val shown: Swipe,
   val swipeCount: Int,
-  val newSwipeFailed: Boolean,
+  val failedNewSwipe: SwipeEnd.Failed?,
 ) {
   val isGreeting: Boolean get() = role == MessageRole.Character && position == GREETING_POSITION
 }

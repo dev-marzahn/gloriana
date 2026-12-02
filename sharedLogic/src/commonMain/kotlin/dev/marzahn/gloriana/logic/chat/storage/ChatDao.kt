@@ -69,10 +69,12 @@ internal interface ChatDao {
 
   @Query(
     "SELECT m.*, s.text AS shown_text, s.reasoning AS shown_reasoning, s.state AS shown_state, " +
+      "s.failedLogId AS shown_failedLogId, " +
       "(SELECT COUNT(*) FROM $SWIPES_TABLE c WHERE c.messageId = m.id) AS swipeCount, " +
-      "(SELECT l.state = 'failed' AND l.swipeIndex != m.shownSwipe FROM $SWIPES_TABLE l " +
-      "WHERE l.messageId = m.id ORDER BY l.swipeIndex DESC LIMIT 1) AS newSwipeFailed " +
+      "l.id AS failedNew_swipeId, l.failedLogId AS failedNew_logId " +
       "FROM $MESSAGES_TABLE m JOIN $SWIPES_TABLE s ON s.messageId = m.id AND s.swipeIndex = m.shownSwipe " +
+      "LEFT JOIN $SWIPES_TABLE l ON l.messageId = m.id AND l.state = 'failed' AND l.swipeIndex != m.shownSwipe " +
+      "AND l.swipeIndex = (SELECT MAX(latest.swipeIndex) FROM $SWIPES_TABLE latest WHERE latest.messageId = m.id) " +
       "WHERE m.chatId = :chatId ORDER BY m.position",
   )
   fun observeShownMessages(chatId: Uuid): Flow<List<ShownMessageRow>>

@@ -7,7 +7,7 @@ import dev.marzahn.gloriana.logic.characters.Pronouns
 import dev.marzahn.gloriana.logic.chat.ChatMessage
 import dev.marzahn.gloriana.logic.chat.MessageRole
 import dev.marzahn.gloriana.logic.chat.Swipe
-import dev.marzahn.gloriana.logic.chat.SwipeState
+import dev.marzahn.gloriana.logic.chat.SwipeEnd
 import dev.marzahn.gloriana.logic.connection.api.SectionRole
 import dev.marzahn.gloriana.logic.connection.api.SectionRole.Assistant
 import dev.marzahn.gloriana.logic.connection.api.SectionRole.System
@@ -37,7 +37,7 @@ private fun entry(
 private fun marker(identifier: String) = entry(identifier, filledByApp = true)
 
 private fun message(role: MessageRole, text: String, hidden: Boolean = false) =
-  ChatMessage(Uuid.random(), 0, role, null, hidden, Swipe(0, text, "", SwipeState.Complete), 1, false)
+  ChatMessage(Uuid.random(), 0, role, null, hidden, Swipe(0, text, "", SwipeEnd.Complete), 1, failedNewSwipe = null)
 
 private val persona = PersonaInPrompt("Sam", "{{user}} is a sailor.", Pronouns.None)
 

@@ -56,7 +56,7 @@ import dev.marzahn.gloriana.logic.chat.Chat
 import dev.marzahn.gloriana.logic.chat.ChatMessage
 import dev.marzahn.gloriana.logic.chat.MessageRole
 import dev.marzahn.gloriana.logic.chat.Swipe
-import dev.marzahn.gloriana.logic.chat.SwipeState
+import dev.marzahn.gloriana.logic.chat.SwipeEnd
 import dev.marzahn.gloriana.logic.connection.api.ModelApiError
 import dev.marzahn.gloriana.logic.generation.LiveReply
 import dev.marzahn.gloriana.logic.generation.ReplyFailure
@@ -257,9 +257,9 @@ class MessageActionsTest {
       MessageRole.Character,
       null,
       hidden = false,
-      Swipe(shownSwipe, "", "", SwipeState.Failed),
+      Swipe(shownSwipe, "", "", SwipeEnd.Failed(logId = null)),
       swipeCount = 2,
-      newSwipeFailed = false,
+      failedNewSwipe = null,
     )
     val failure = ReplyFailure.Host(ModelApiError.Unreachable)
     val live = LiveReply.Failed(reply.id, ReplyKind.Swipe, failure, logId = null)
@@ -337,9 +337,9 @@ class MessageActionsTest {
         MessageRole.Character,
         null,
         hidden = false,
-        Swipe(2, "", "", SwipeState.Failed),
+        Swipe(2, "", "", SwipeEnd.Failed(logId = null)),
         swipeCount = 4,
-        newSwipeFailed = false,
+        failedNewSwipe = null,
       )
       val live = LiveReply.Failed(reply.id, ReplyKind.Swipe, ReplyFailure.Host(ModelApiError.Unreachable), logId = null)
       show(listOf(greeting, sent) + shownMessages(listOf(olderFailed), live, swipeShownWhenFailed = 1))

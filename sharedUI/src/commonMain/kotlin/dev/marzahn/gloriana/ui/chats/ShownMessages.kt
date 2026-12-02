@@ -2,6 +2,7 @@ package dev.marzahn.gloriana.ui.chats
 
 import dev.marzahn.gloriana.logic.chat.ChatMessage
 import dev.marzahn.gloriana.logic.chat.MessageRole
+import dev.marzahn.gloriana.logic.chat.SwipeEnd
 import dev.marzahn.gloriana.logic.chat.SwipeState
 import dev.marzahn.gloriana.logic.generation.LiveReply
 import dev.marzahn.gloriana.logic.generation.ReplyKind
@@ -25,11 +26,12 @@ private fun ChatMessage.shownWith(reply: LiveReply?, latest: Boolean, swipeShown
     id,
     byUser = role == MessageRole.User,
     text = shown.text,
-    look = shown.state.look(),
+    look = shown.end.look(),
     hidden = hidden,
     swipes = swipePlace(latest),
-    sideFailure = SideFailure.NewSwipe(failure = null, logId = null)
-      .takeIf { latest && newSwipeFailed && showsNewSwipeFailureBeside() },
+    sideFailure = failedNewSwipe
+      ?.takeIf { latest && showsNewSwipeFailureBeside() }
+      ?.let { SideFailure.NewSwipe(failure = null, logId = it.logId) },
   )
   return when {
     reply == null -> asStored
@@ -88,8 +90,8 @@ private fun LiveReply.look(): MessageLook = when (this) {
   is LiveReply.Unfinished -> MessageLook.Unfinished(why)
 }
 
-private fun SwipeState.look(): MessageLook = when (this) {
-  SwipeState.Complete -> MessageLook.Complete
-  SwipeState.Failed -> MessageLook.Failed(failure = null, logId = null)
-  SwipeState.Unfinished -> MessageLook.Unfinished(null)
+private fun SwipeEnd.look(): MessageLook = when (this) {
+  SwipeEnd.Complete -> MessageLook.Complete
+  is SwipeEnd.Failed -> MessageLook.Failed(failure = null, logId = logId)
+  SwipeEnd.Unfinished -> MessageLook.Unfinished(null)
 }

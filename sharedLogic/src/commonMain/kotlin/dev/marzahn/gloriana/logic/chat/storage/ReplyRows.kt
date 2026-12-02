@@ -4,6 +4,7 @@ import dev.marzahn.gloriana.logic.chat.DraftKind
 import dev.marzahn.gloriana.logic.chat.MessageRole
 import dev.marzahn.gloriana.logic.chat.ReplyDraft
 import dev.marzahn.gloriana.logic.chat.ReplyText
+import dev.marzahn.gloriana.logic.chat.SwipeEnd
 import dev.marzahn.gloriana.logic.chat.SwipeState
 import dev.marzahn.gloriana.logic.storage.GlorianaDatabase
 import dev.marzahn.gloriana.logic.storage.IdFactory
@@ -26,7 +27,9 @@ internal class ReplyRows(
       val now = clock.now()
       val userMessage = message(chatId, next, MessageRole.User, speakingCharacterId = null, now)
       chats.insert(userMessage)
-      chats.insert(SwipeEntity(ids.newId(), userMessage.id, 0, userText, reasoning = "", SwipeState.Complete, now))
+      chats.insert(
+        SwipeEntity(ids.newId(), userMessage.id, 0, userText, "", SwipeState.Complete, now, failedLogId = null),
+      )
       val reply = message(chatId, next + 1, MessageRole.Character, speakingCharacterId, now)
       chats.insert(reply)
       emptyDraft(reply.id, DraftKind.Reply, now)
@@ -65,9 +68,9 @@ internal class ReplyRows(
     if (drafts.message(draft.messageId) != null) drafts.upsert(draft.entity(text, clock.now()))
   }
 
-  suspend fun settle(draft: ReplyDraft, text: ReplyText, state: SwipeState): DraftSettled? =
+  suspend fun settle(draft: ReplyDraft, text: ReplyText, end: SwipeEnd): DraftSettled? =
     database.writeTransaction {
-      drafts.message(draft.messageId)?.let { settling.settle(draft.entity(text, clock.now()), state, draft.kind) }
+      drafts.message(draft.messageId)?.let { settling.settle(draft.entity(text, clock.now()), end, draft.kind) }
     }
 
   private suspend fun lastReply(chatId: Uuid): MessageEntity? = chats.lastMessage(chatId)

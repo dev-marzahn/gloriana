@@ -2,6 +2,7 @@ package dev.marzahn.gloriana.logic.generation
 
 import dev.marzahn.gloriana.logic.chat.Chat
 import dev.marzahn.gloriana.logic.chat.MessageRole
+import dev.marzahn.gloriana.logic.chat.SwipeEnd
 import dev.marzahn.gloriana.logic.chat.SwipeState
 import dev.marzahn.gloriana.logic.connection.ApiFormat
 import dev.marzahn.gloriana.logic.connection.HeldSecrets
@@ -97,6 +98,17 @@ class ReplyFailureTest {
     val held = assertNotNull(harness.library.contextLogs.failureOf(logId).first())
     assertEquals(live.failure, held.failure)
     assertEquals(chat.connectionId, held.connection.id)
+  }
+
+  @Test
+  fun aFailedReplyKeepsItsLogIdWithTheStoredSwipe() = runBlocking {
+    val chat = harness.chat("500")
+    harness.sent(chat.id)
+    val live = assertIs<LiveReply.Failed>(harness.settled(chat.id))
+
+    val stored = harness.library.messages(chat.id).last().shown
+
+    assertEquals(SwipeEnd.Failed(assertNotNull(live.logId)), stored.end)
   }
 
   @Test

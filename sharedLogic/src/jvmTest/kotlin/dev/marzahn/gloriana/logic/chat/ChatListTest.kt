@@ -33,7 +33,7 @@ class ChatListTest {
       assertEquals(MessageRole.User to "Hi Ada", listed.latestText?.said())
       assertEquals(SwipeState.Complete, listed.latest?.state)
 
-      library.replyRows.settle(draft, ReplyText("Hello", ""), SwipeState.Failed)
+      library.replyRows.settle(draft, ReplyText("Hello", ""), SwipeEnd.Failed(logId = null))
       val settled = library.repository.chats().first().single()
 
       assertEquals(MessageRole.Character to "Hello", settled.latestText?.said())
