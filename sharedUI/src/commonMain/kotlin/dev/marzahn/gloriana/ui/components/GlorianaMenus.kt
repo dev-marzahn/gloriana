@@ -31,7 +31,7 @@ import org.jetbrains.compose.resources.painterResource
 
 private val MenuIconSize = 20.dp
 private val MenuOutlineWidth = 1.dp
-private val MenuShadowElevation = 12.dp
+private val MenuShadowElevation = 6.dp
 
 @Composable
 private fun menuOutline() = BorderStroke(MenuOutlineWidth, GlorianaTheme.colors.borderStrong)
