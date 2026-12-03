@@ -126,4 +126,16 @@ class StartChatTest {
       assertEquals(ChatsOnDelete.None, library.presets.repository.chatsOnDelete(newChat.presetId))
     }
   }
+
+  @Test
+  fun aStartThatFailsPartWayKeepsNoneOfItsGreetingsVariables() = runTest {
+    ChatLibrary(directory).use { library ->
+      val newChat = library.newChat(library.character(firstMessage = "{{incglobalvar::visits}}Hello."))
+      library.faults.failing = ChatWritePoint.StartGreetingWritten
+
+      assertEquals(StartChatResult.Failed, library.repository.start(newChat))
+
+      assertEquals(emptyMap(), library.variables.global())
+    }
+  }
 }

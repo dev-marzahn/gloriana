@@ -18,7 +18,7 @@ internal fun GlorianaDatabase.attachmentRows(clock: UpdatedAtClock): AttachmentR
 internal fun GlorianaDatabase.chatVariableRemoval(clock: UpdatedAtClock): ChatVariableRemoval =
   ChatVariableRemovals(variableDao(), clock)
 
-private fun GlorianaDatabase.variableRowWrites(clock: UpdatedAtClock) =
+internal fun GlorianaDatabase.variableRowWrites(clock: UpdatedAtClock) =
   VariableRowWrites(this, variableDao(), ChatLookup(chatDao()), UuidV7IdFactory, clock, Tombstones(this, clock))
 
 internal fun GlorianaDatabase.variableRepository(clock: UpdatedAtClock): VariableRepository =

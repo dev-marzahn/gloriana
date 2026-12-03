@@ -32,6 +32,7 @@ import dev.marzahn.gloriana.logic.storage.chatVariableRemoval
 import dev.marzahn.gloriana.logic.storage.desktopGlorianaDatabase
 import dev.marzahn.gloriana.logic.storage.lorebookLinkRemoval
 import dev.marzahn.gloriana.logic.storage.variableRepository
+import dev.marzahn.gloriana.logic.storage.variableRowWrites
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.first
 import kotlinx.serialization.json.Json
@@ -86,7 +87,14 @@ class ChatLibrary(
   val messageActions = MessageActions(MessageWrites(database, database.chatDao(), updatedAt, faults))
   val repository = ChatRepository(
     database.chatDao(),
-    ChatWrites(database, database.chatDao(), UuidV7IdFactory, updatedAt, faults),
+    ChatWrites(
+      database,
+      database.chatDao(),
+      database.variableRowWrites(updatedAt),
+      UuidV7IdFactory,
+      updatedAt,
+      faults,
+    ),
     ChatRemovals(
       database,
       database.chatDao(),
@@ -102,6 +110,7 @@ class ChatLibrary(
       personas.prompts,
       presets.lookup,
       connections.lookup,
+      variables,
       fixedMoments,
     ),
     ChatSettingTargets(personas.lookup, presets.lookup, connections.lookup),

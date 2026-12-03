@@ -10,6 +10,7 @@ import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Path
 import kotlin.test.Test
+import kotlin.test.assertContains
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.time.Duration.Companion.seconds
@@ -46,6 +47,23 @@ class ReplyVariablesTest {
     assertEquals(mapOf("mood" to "calm"), variables.chat(first.id))
     assertEquals(emptyMap(), variables.chat(second.id))
     assertEquals(mapOf("visits" to "1"), variables.global())
+  }
+
+  @Test
+  fun aGreetingsVariablesAreSetWhenTheChatOpensAndItsNextPromptReadsThem() = runBlocking {
+    val earlier = harness.chat()
+    variables.write(earlier.id, VariableWrites(global = mapOf("visits" to VariableWrite.Set("5"))))
+
+    val chat = harness.chat(
+      greeting = "{{setvar::mood::calm}}Visit {{incglobalvar::visits}}, {{getvar::mood}}.",
+      description = "[{{getvar::mood}}|{{getglobalvar::visits}}]",
+    )
+
+    assertEquals("Visit 6, calm.", harness.library.messages(chat.id).single().shown.text)
+    assertEquals(mapOf("mood" to "calm"), variables.chat(chat.id))
+    assertEquals(mapOf("visits" to "6"), variables.global())
+    replied(chat.id, "Hi.")
+    assertContains(promptText(harness.stub.recordedRequests().last()), "[calm|6]")
   }
 
   @Test

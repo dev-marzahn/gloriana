@@ -25,8 +25,8 @@ val chatsModule = module {
   single { ChatReferences(get(), get()) } bind ChatsUsing::class
   single { ChatRemovals(get(), get(), get(), get(), get(), get(), get(), get()) }
   single { CharacterChats(get(), get(), get()) } bind ChatsWithCharacter::class
-  single { ChatWrites(get(), get(), get(), get(), get()) }
-  single { ChatOpenings(get(), get(), get(), get(), get()) }
+  single { ChatWrites(get(), get(), get(), get(), get(), get()) }
+  single { ChatOpenings(get(), get(), get(), get(), get(), get()) }
   single { ChatSettingTargets(get(), get(), get()) }
   single { MessageWrites(get(), get(), get(), get()) }
   single { MessageActions(get()) }
