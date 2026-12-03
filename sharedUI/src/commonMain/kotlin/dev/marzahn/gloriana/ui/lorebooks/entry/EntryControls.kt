@@ -9,7 +9,6 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.focusRequester
@@ -18,10 +17,12 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import dev.marzahn.gloriana.logic.lorebook.LorebookEntryFields
+import dev.marzahn.gloriana.ui.components.FocusWhenAsked
 import dev.marzahn.gloriana.ui.components.GlorianaCheckbox
 import dev.marzahn.gloriana.ui.components.GlorianaSwitch
 import dev.marzahn.gloriana.ui.components.GlorianaTextField
 import dev.marzahn.gloriana.ui.components.LabelledField
+import dev.marzahn.gloriana.ui.components.ReadNumber
 import dev.marzahn.gloriana.ui.components.Segment
 import dev.marzahn.gloriana.ui.components.SegmentWidth
 import dev.marzahn.gloriana.ui.components.SegmentedControl
@@ -53,9 +54,9 @@ internal class EntryInput(
     if (changed != fields) onEdit(LorebookEdit.SetEntry(entryId, changed))
   }
 
-  fun <V> type(entry: NumberEntry<V>, text: String) {
-    val read = entry.typed(text)
-    if (read is ReadNumber.Value) edit { entry.rule.field.set(this, read.value) }
+  fun <V> type(entry: EntryNumber<V>, text: String) {
+    val read = entry.number.typed(text)
+    if (read is ReadNumber.Value) edit { entry.field.set(this, read.value) }
   }
 }
 
@@ -109,22 +110,18 @@ internal class NumberFieldText(
 @Composable
 internal fun <V> NumberField(
   text: NumberFieldText,
-  entry: NumberEntry<V>,
+  entry: EntryNumber<V>,
   input: EntryInput,
   modifier: Modifier = Modifier,
 ) {
-  val error = if (entry.showsError) stringResource(Res.string.lorebook_entry_not_number) else null
-  LaunchedEffect(entry.wantsFocus) {
-    if (entry.wantsFocus) {
-      entry.focus.requestFocus()
-      entry.wantsFocus = false
-    }
-  }
+  val number = entry.number
+  val error = if (number.showsError) stringResource(Res.string.lorebook_entry_not_number) else null
+  FocusWhenAsked(number)
   LabelledField(text.label, modifier, hint = AnnotatedString(text.hint), error = error, optional = text.optional) {
     GlorianaTextField(
-      entry.text,
+      number.text,
       { input.type(entry, it) },
-      Modifier.width(if (text.suffix == null) NumberWidth else NumberWithSuffixWidth).focusRequester(entry.focus),
+      Modifier.width(if (text.suffix == null) NumberWidth else NumberWithSuffixWidth).focusRequester(number.focus),
       placeholder = text.placeholder,
       error = error,
       suffix = text.suffix,

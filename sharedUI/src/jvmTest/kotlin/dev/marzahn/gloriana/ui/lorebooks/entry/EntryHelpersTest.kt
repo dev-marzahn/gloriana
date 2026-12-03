@@ -2,6 +2,7 @@ package dev.marzahn.gloriana.ui.lorebooks.entry
 
 import dev.marzahn.gloriana.logic.lorebook.EntryPosition
 import dev.marzahn.gloriana.logic.lorebook.LorebookEntryFields
+import dev.marzahn.gloriana.ui.components.UnsavedEdits
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -45,34 +46,6 @@ class EntryHelpersTest {
   }
 
   @Test
-  fun aRequiredNumberIsBadWhenEmptyNegativeOrNotWhole() {
-    val rule = NumberRule.required(EntryNumberFields.Order)
-
-    assertEquals(ReadNumber.Value(12), rule.read(" 12 "))
-    assertEquals(ReadNumber.Bad, rule.read(""))
-    assertEquals(ReadNumber.Bad, rule.read("-1"))
-    assertEquals(ReadNumber.Bad, rule.read("1.5"))
-  }
-
-  @Test
-  fun anOptionalNumberLeftEmptyIsUnset() {
-    val rule = NumberRule.optional(EntryNumberFields.Sticky)
-
-    assertEquals(ReadNumber.Value(null), rule.read(""))
-    assertEquals("", rule.show(null))
-    assertEquals("3", rule.show(3))
-  }
-
-  @Test
-  fun anOffWhenEmptyNumberReadsEmptyAsZeroAndShowsZeroAsEmpty() {
-    val rule = NumberRule.offWhenEmpty(EntryNumberFields.DelayUntilRecursion)
-
-    assertEquals(ReadNumber.Value(0), rule.read(""))
-    assertEquals("", rule.show(0))
-    assertEquals("2", rule.show(2))
-  }
-
-  @Test
   fun groupsSplitAtCommasAndJoinBack() {
     val fields = LorebookEntryFields(group = "weather, tide,,")
 
@@ -81,38 +54,15 @@ class EntryHelpersTest {
   }
 
   @Test
-  fun aBadNumberGoesBackToTheSavedOneWhenTheDraftIsSavedAgain() {
-    val saved = LorebookEntryFields(order = 12)
+  fun eachNumberFollowsItsOwnField() {
+    val saved = LorebookEntryFields(order = 12, sticky = 3)
     val numbers = EntryNumbers(saved)
-    numbers.order.typed("12a")
+    numbers.order.number.typed("12a")
 
-    numbers.follow(saved, UnsavedEdits.Dropped)
+    numbers.follow(saved.copy(sticky = 5), UnsavedEdits.Held)
 
-    assertEquals("12", numbers.order.text)
-    assertFalse(numbers.order.isBad)
-  }
-
-  @Test
-  fun aBadNumberStaysWhileOtherFieldsAreEdited() {
-    val saved = LorebookEntryFields(order = 12)
-    val numbers = EntryNumbers(saved)
-    numbers.order.typed("12a")
-
-    numbers.follow(saved.copy(content = "Docks"), UnsavedEdits.Held)
-
-    assertEquals("12a", numbers.order.text)
-  }
-
-  @Test
-  fun aBadNumberStaysWhenAnEditBringsTheDraftBackToTheSavedOne() {
-    val saved = LorebookEntryFields(order = 12)
-    val numbers = EntryNumbers(saved)
-    numbers.order.typed("12a")
-
-    numbers.follow(saved.copy(content = "Docks"), UnsavedEdits.Held)
-    numbers.follow(saved, UnsavedEdits.Held)
-
-    assertEquals("12a", numbers.order.text)
+    assertEquals("12a", numbers.order.number.text)
+    assertEquals("5", numbers.sticky.number.text)
   }
 
   @Test
@@ -143,7 +93,7 @@ class EntryHelpersTest {
   fun aBadDepthCountsOnlyWhenTheEntryGoesAtADepth() {
     val atDepth = LorebookEntryFields(position = EntryPosition.AtDepth)
     val numbers = EntryNumbers(atDepth)
-    numbers.depth.typed("")
+    numbers.depth.number.typed("")
 
     assertTrue(numbers.anyBad(atDepth))
     assertFalse(numbers.anyBad(atDepth.copy(position = EntryPosition.Outlet)))
@@ -153,25 +103,25 @@ class EntryHelpersTest {
   fun aBadFoldedNumberAsksToUnfoldAndTakesFocus() {
     val fields = LorebookEntryFields(position = EntryPosition.Outlet)
     val numbers = EntryNumbers(fields)
-    numbers.weight.typed("x")
+    numbers.weight.number.typed("x")
 
     assertFalse(numbers.check(fields))
     assertTrue(numbers.unfoldAsked)
-    assertTrue(numbers.weight.wantsFocus)
-    assertTrue(numbers.weight.showsError)
+    assertTrue(numbers.weight.number.wantsFocus)
+    assertTrue(numbers.weight.number.showsError)
   }
 
   @Test
   fun aBadVisibleNumberTakesFocusFirstWithoutUnfolding() {
     val fields = LorebookEntryFields(position = EntryPosition.Outlet)
     val numbers = EntryNumbers(fields)
-    numbers.order.typed("")
-    numbers.weight.typed("x")
+    numbers.order.number.typed("")
+    numbers.weight.number.typed("x")
 
     assertFalse(numbers.check(fields))
     assertFalse(numbers.unfoldAsked)
-    assertTrue(numbers.order.wantsFocus)
-    assertFalse(numbers.weight.wantsFocus)
-    assertTrue(numbers.weight.showsError)
+    assertTrue(numbers.order.number.wantsFocus)
+    assertFalse(numbers.weight.number.wantsFocus)
+    assertTrue(numbers.weight.number.showsError)
   }
 }

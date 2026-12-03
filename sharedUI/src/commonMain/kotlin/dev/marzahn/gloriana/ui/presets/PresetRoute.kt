@@ -1,8 +1,9 @@
 package dev.marzahn.gloriana.ui.presets
 
-import androidx.navigation3.runtime.NavKey
 import dev.marzahn.gloriana.logic.presets.WrapperPrompt
 import dev.marzahn.gloriana.ui.navigation.Destination
+import dev.marzahn.gloriana.ui.navigation.EditedItem
+import dev.marzahn.gloriana.ui.navigation.ItemPageRoute
 import dev.marzahn.gloriana.ui.navigation.LibraryKind
 import dev.marzahn.gloriana.ui.navigation.ShellNavigator
 import dev.marzahn.gloriana.ui.navigation.detailPage
@@ -10,8 +11,11 @@ import dev.marzahn.gloriana.ui.navigation.replaceTop
 import kotlinx.serialization.Serializable
 import kotlin.uuid.Uuid
 
-sealed interface PresetPart : NavKey {
+data class EditedPreset(val id: Uuid) : EditedItem
+
+sealed interface PresetPart : ItemPageRoute {
   val presetId: Uuid
+  override val edited: EditedItem get() = EditedPreset(presetId)
 }
 
 @Serializable

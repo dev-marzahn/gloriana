@@ -37,13 +37,14 @@ import dev.marzahn.gloriana.ui.files.SavedFileType
 import dev.marzahn.gloriana.ui.files.exportNote
 import dev.marzahn.gloriana.ui.files.proposedFileName
 import dev.marzahn.gloriana.ui.files.rememberFileSaver
+import dev.marzahn.gloriana.ui.itempages.ItemPageEffects
+import dev.marzahn.gloriana.ui.itempages.LeaveCopy
+import dev.marzahn.gloriana.ui.itempages.PageLeaving
 import dev.marzahn.gloriana.ui.lists.ItemWorkNotes
 import dev.marzahn.gloriana.ui.lists.deleteMenuItem
 import dev.marzahn.gloriana.ui.lists.makeDefaultMenuItem
 import dev.marzahn.gloriana.ui.navigation.Destination
-import dev.marzahn.gloriana.ui.navigation.GuardUnsavedChanges
 import dev.marzahn.gloriana.ui.navigation.LocalShellNavigator
-import dev.marzahn.gloriana.ui.navigation.UnsavedPage
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.back_to_presets
 import dev.marzahn.gloriana.ui.resources.changes_not_saved
@@ -70,31 +71,30 @@ import org.koin.compose.viewmodel.koinViewModel
 @Composable
 internal fun rememberPresetPage(part: PresetPart): PresetViewModel {
   val viewModel: PresetViewModel = koinViewModel()
-  val navigator = LocalShellNavigator.current
   val sessions: PresetSessions = koinInject()
   LaunchedEffect(viewModel, part.presetId) { viewModel.show(part.presetId) }
   val state by viewModel.state.collectAsStateWithLifecycle()
-  LaunchedEffect(state) { if (state == PresetPageState.Gone) navigator.closeWithoutAsking(Destination.Library, part) }
-  if (part is PresetRoute) {
-    val name = (state as? PresetPageState.Shown)?.name
-    val leavingTitle = stringResource(Res.string.discard_title)
-    val leavingMessage = name?.let { stringResource(Res.string.changes_not_saved, it) }
-    GuardUnsavedChanges(part) {
-      val id = part.presetId
-      if (leavingMessage != null && (viewModel.state.value as? PresetPageState.Shown)?.losesEditsOnLeave == true) {
-        UnsavedPage(leavingTitle, leavingMessage, quittingName = name, discard = { sessions.discard(id) })
-      } else {
-        null
-      }
-    }
-    DisposableEffect(part) {
-      onDispose {
-        if (part !in navigator.stack(Destination.Library)) sessions.closed(part.presetId)
-      }
-    }
+  val shown = state as? PresetPageState.Shown
+  val leavingCopy = shown?.let {
+    LeaveCopy(stringResource(Res.string.discard_title), stringResource(Res.string.changes_not_saved, it.name), it.name)
   }
+  ItemPageEffects(
+    destination = Destination.Library,
+    route = part,
+    shownRoute = null,
+    leaving = PageLeaving(
+      copy = leavingCopy.takeIf { part is PresetRoute },
+      losesEdits = { (viewModel.state.value as? PresetPageState.Shown)?.losesEditsOnLeave == true },
+      discard = { sessions.discard(part.presetId) },
+    ),
+    onClose = { sessions.closed(part.presetId) },
+    gone = state == PresetPageState.Gone || shown?.lacksPartOf(part) == true,
+  )
   return viewModel
 }
+
+private fun PresetPageState.Shown.lacksPartOf(part: PresetPart): Boolean =
+  part is PresetEntryRoute && entry(part.entryId) == null
 
 @Composable
 fun PresetScreen(route: PresetRoute, modifier: Modifier = Modifier) {

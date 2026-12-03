@@ -38,7 +38,7 @@ internal fun TimingPanel(input: EntryInput) {
 }
 
 @Composable
-private fun MessagesField(label: StringResource, hint: StringResource, entry: NumberEntry<Int?>, input: EntryInput) {
+private fun MessagesField(label: StringResource, hint: StringResource, entry: EntryNumber<Int?>, input: EntryInput) {
   NumberField(
     NumberFieldText(
       stringResource(label),

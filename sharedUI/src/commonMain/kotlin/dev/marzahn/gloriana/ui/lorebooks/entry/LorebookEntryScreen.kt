@@ -25,6 +25,7 @@ import dev.marzahn.gloriana.ui.components.MenuItem
 import dev.marzahn.gloriana.ui.components.PageBack
 import dev.marzahn.gloriana.ui.components.PageName
 import dev.marzahn.gloriana.ui.components.SkeletonHeader
+import dev.marzahn.gloriana.ui.components.UnsavedEdits
 import dev.marzahn.gloriana.ui.lorebooks.LorebookEdit
 import dev.marzahn.gloriana.ui.lorebooks.LorebookEntryRoute
 import dev.marzahn.gloriana.ui.lorebooks.LorebookIntent

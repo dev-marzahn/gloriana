@@ -272,6 +272,23 @@ class LorebookEntryScreenTest {
   }
 
   @Test
+  fun savingPutsTheStoredNumberBackInPlaceOfABadOne() = runComposeUiTest {
+    LiveLibrary.use { library ->
+      val lorebook = library.storedLorebook()
+      showEntry(library, lorebook)
+
+      replace("4", "4a")
+      pick("In the chat, at a depth", "Outlet")
+      tapNth(hasText("Save") and hasClickAction())
+      waitUntil(timeoutMillis = WAIT_MILLIS) { library.storedEntry(lorebook).position == EntryPosition.Outlet }
+      pick("Outlet", "In the chat, at a depth")
+
+      waitFor(hasSetTextAction() and hasText("4"))
+      waitForNone(hasSetTextAction() and hasText("4a"))
+    }
+  }
+
+  @Test
   fun discardLeavesTheEntryAsItWas() = runComposeUiTest {
     LiveLibrary.use { library ->
       val lorebook = library.storedLorebook()
