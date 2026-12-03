@@ -4,6 +4,7 @@ import dev.marzahn.gloriana.logic.connection.api.SectionRole
 import dev.marzahn.gloriana.logic.contextlog.CharacterPart
 import dev.marzahn.gloriana.logic.contextlog.LogOrigin
 import dev.marzahn.gloriana.logic.contextlog.LoggedSection
+import dev.marzahn.gloriana.logic.template.ejs.EjsError
 import dev.marzahn.gloriana.logic.tokens.TokenCount
 import dev.marzahn.gloriana.logic.tokens.summed
 import org.jetbrains.compose.resources.DrawableResource
@@ -18,6 +19,7 @@ internal sealed interface PromptRow {
     val role: SectionRole,
     val text: String,
     override val count: TokenCount,
+    val ejsErrors: List<EjsError>,
   ) : PromptRow
 
   data class History(val messages: List<LoggedSection>) : PromptRow {
@@ -40,14 +42,17 @@ private fun List<PromptRow>.adding(section: LoggedSection): List<PromptRow> {
     is LogOrigin.Placed -> if (last is PromptRow.Section && last.joins(origin)) {
       dropLast(1) + last.joinedWith(section)
     } else {
-      this + PromptRow.Section(origin, section.role, section.text, section.count)
+      this + PromptRow.Section(origin, section.role, section.text, section.count, section.ejsErrors)
     }
   }
 }
 
 private fun PromptRow.Section.joins(next: LogOrigin.Placed) = origin == ExampleMessages && next == ExampleMessages
 
-private fun PromptRow.Section.joinedWith(next: LoggedSection) =
-  copy(text = text + BLOCK_GAP + next.text, count = listOf(count, next.count).summed())
+private fun PromptRow.Section.joinedWith(next: LoggedSection) = copy(
+  text = text + BLOCK_GAP + next.text,
+  count = listOf(count, next.count).summed(),
+  ejsErrors = ejsErrors + next.ejsErrors,
+)
 
 private val ExampleMessages = LogOrigin.Character(CharacterPart.ExampleMessages)

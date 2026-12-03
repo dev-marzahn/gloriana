@@ -32,8 +32,10 @@ private class QuickJsSession(private val quickJs: QuickJs, private val limits: S
   private val oneCallAtATime = Mutex()
   private var spent = Duration.ZERO
 
+  override val timeLeft: Duration get() = limits.perTask - spent
+
   override suspend fun evaluate(source: String): ScriptResult<String> = run(limits.perCall) {
-    quickJs.evaluate<String>("String((0, eval)(${jsString(source)}))")
+    quickJs.evaluate<String>("String(await (0, eval)(${jsString(source)}))")
   }
 
   override suspend fun regex(
@@ -50,7 +52,7 @@ private class QuickJsSession(private val quickJs: QuickJs, private val limits: S
   }
 
   private suspend fun <T> run(limit: Duration, call: suspend () -> T): ScriptResult<T> = oneCallAtATime.withLock {
-    val allowed = minOf(limit, limits.perTask - spent)
+    val allowed = minOf(limit, timeLeft)
     if (quickJs.isClosed) return@withLock ScriptResult.Failed(SESSION_CLOSED)
     if (!allowed.isPositive()) return@withLock ScriptResult.OutOfTime
     quickJs.evaluationTimeoutMillis = allowed.inWholeMilliseconds.coerceAtLeast(1)

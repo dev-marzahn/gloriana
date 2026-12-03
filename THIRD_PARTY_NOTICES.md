@@ -43,3 +43,4 @@ folder.
 | [QuickJS](https://github.com/bellard/quickjs) (inside quickjs-kt) | 2026-06-04, commit `2519774` | MIT | `QuickJS-LICENSE.txt` | Android, desktop |
 | [c-vector](https://github.com/eteran/c-vector) (inside quickjs-kt) | quickjs-kt 1.1.0's copy | MIT | `c-vector-LICENSE.txt` | Android, desktop |
 | [winpthreads](https://github.com/mingw-w64/mingw-w64) (inside quickjs-kt on Windows) | quickjs-kt 1.1.0's copy | MIT and BSD 3-Clause | `winpthreads-LICENSE.txt` | desktop |
+| [EJS](https://github.com/mde/ejs) | 3.1.10 | Apache License 2.0 | `Apache-2.0.txt` | Android, desktop |

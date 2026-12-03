@@ -95,10 +95,16 @@ internal fun coreMacros(): List<Macro> =
   listOf(
     coreMacro(CoreMacro.CharacterName) { Expanded(context.character.name) },
     coreMacro(CoreMacro.PersonaName) { Expanded(context.persona.name) },
-    coreMacro(CoreMacro.PersonaDescription) { Expanded(context.persona.description) },
+    coreMacro(CoreMacro.PersonaDescription) {
+      context.filledOr(CoreMacro.PersonaDescription, context.persona.description)
+    },
     coreMacro(CoreMacro.Description, aliases = listOf("charDescription")) { Expanded(context.character.description) },
-    coreMacro(CoreMacro.Personality, aliases = listOf("charPersonality")) { Expanded(context.character.personality) },
-    coreMacro(CoreMacro.Scenario, aliases = listOf("charScenario")) { Expanded(context.character.scenario) },
+    coreMacro(CoreMacro.Personality, aliases = listOf("charPersonality")) {
+      context.filledOr(CoreMacro.Personality, context.character.personality)
+    },
+    coreMacro(CoreMacro.Scenario, aliases = listOf("charScenario")) {
+      context.filledOr(CoreMacro.Scenario, context.character.scenario)
+    },
     coreMacro(CoreMacro.Time, arity = OptionalArgument) {
       val offset = arguments.firstOrNull()?.let(::utcOffsetSeconds)
       Expanded((offset?.let(context.clock::faceAt) ?: context.clock.face()).shortTime())

@@ -59,16 +59,17 @@ private class CountedOpeningTurn(private val target: PromptTarget, private val c
   suspend fun tokensWithout(window: VerbatimWindow, leftOut: Int): Int = without(window, leftOut)?.count?.tokens ?: 0
 
   private suspend fun counted(turn: PromptSection): CountedSection =
-    CountedSection.Single(turn, SectionOrigin.OpeningTurn, counter.count(turn.text, target)).also { counted = it }
+    CountedSection.Single(turn, SectionOrigin.OpeningTurn, counter.count(turn.text, target), emptyList())
+      .also { counted = it }
 }
 
 private suspend fun TokenCounter.counted(assembled: AssembledSection, target: PromptTarget): CountedSection {
   val sent = count(assembled.section.text, target)
   return when (assembled) {
-    is AssembledSection.Single -> CountedSection.Single(assembled.section, assembled.origin, sent)
+    is AssembledSection.Single -> CountedSection.Single(assembled.section, assembled.origin, sent, assembled.ejsErrors)
     is AssembledSection.Merged -> CountedSection.Merged(
       assembled.section,
-      assembled.parts.map { CountedPart(it.origin, it.text, count(it.text, target)) },
+      assembled.parts.map { CountedPart(it.origin, it.text, count(it.text, target), it.ejsErrors) },
       sent,
     )
   }

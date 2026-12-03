@@ -26,6 +26,7 @@ import dev.marzahn.gloriana.logic.presets.PresetEntry
 import dev.marzahn.gloriana.logic.presets.WrapperPrompt
 import dev.marzahn.gloriana.logic.presets.WrapperPrompts
 import dev.marzahn.gloriana.logic.prompt.macros.fixedMoment
+import dev.marzahn.gloriana.logic.template.ejs.ejsInTests
 import dev.marzahn.gloriana.logic.variables.Variables
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
@@ -68,7 +69,7 @@ private fun assembledPrompt(
   wrappers: WrapperPrompts = WrapperPrompts.Defaults,
   lorebooks: List<AppliedLorebook> = emptyList(),
 ): AssembledPrompt = runBlocking {
-  PromptAssembly(lengthCounter()).assemble(
+  PromptAssembly(lengthCounter(), ejsInTests).assemble(
     PromptSource(character, Pronouns.None, persona, PresetContent(entries, wrappers), lorebooks),
     messages,
     PromptAsk.NextReply,

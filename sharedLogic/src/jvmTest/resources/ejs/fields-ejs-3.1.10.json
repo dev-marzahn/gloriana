@@ -1,0 +1,110 @@
+[
+  {
+    "name": "a Preset entry loops over a list",
+    "field": "preset",
+    "template": "<% for (const n of [1, 2, 3]) { %>[<%= n %>]<% } %>",
+    "chat": {
+      "storms": "4"
+    },
+    "output": "[1][2][3]"
+  },
+  {
+    "name": "a Preset entry keeps a literal tag and drops a comment",
+    "field": "preset",
+    "template": "Use <%% here.<%# hidden %> Done.",
+    "chat": {
+      "storms": "4"
+    },
+    "output": "Use <% here. Done."
+  },
+  {
+    "name": "a Preset entry trims around whitespace-slurping tags",
+    "field": "preset",
+    "template": "Rules:\n  <%_ if (true) { _%>\n  one\n  <%_ } _%>\nend",
+    "chat": {
+      "storms": "4"
+    },
+    "output": "Rules:\n  one\nend"
+  },
+  {
+    "name": "a Preset entry trims the newline after -%>",
+    "field": "preset",
+    "template": "<% const x = 2 -%>\nTwo is <%= x %>.",
+    "chat": {
+      "storms": "4"
+    },
+    "output": "Two is 2."
+  },
+  {
+    "name": "a Preset entry prints with print",
+    "field": "preset",
+    "template": "<% print(user + \" sails\") %>.",
+    "chat": {
+      "storms": "4"
+    },
+    "output": "Sam sails."
+  },
+  {
+    "name": "a Character field branches on char",
+    "field": "description",
+    "template": "<% if (char === 'Ada') { %><%= char %> keeps the light.<% } else { %>Nobody.<% } %>",
+    "chat": {
+      "storms": "4"
+    },
+    "output": "Ada keeps the light."
+  },
+  {
+    "name": "a Character field writes raw markup without escaping",
+    "field": "description",
+    "template": "<%= \"<b>\" + char + \" & \" + user + \"</b>\" %>",
+    "chat": {
+      "storms": "4"
+    },
+    "output": "<b>Ada & Sam</b>"
+  },
+  {
+    "name": "a Character field reads a variable",
+    "field": "description",
+    "template": "<%= char %> has seen <%= getvar('storms') * 2 %> storms.",
+    "chat": {
+      "storms": "4"
+    },
+    "output": "Ada has seen 8 storms."
+  },
+  {
+    "name": "a Character field awaits a value",
+    "field": "description",
+    "template": "<%= await Promise.resolve(char.toUpperCase()) %>",
+    "chat": {
+      "storms": "4"
+    },
+    "output": "ADA"
+  },
+  {
+    "name": "a Lorebook entry joins a mapped list",
+    "field": "lore",
+    "template": "<%- ['north', 'south'].map(w => w + ' wind').join(', ') %> over <%= user %>.",
+    "chat": {
+      "storms": "4"
+    },
+    "output": "north wind, south wind over Sam."
+  },
+  {
+    "name": "a Lorebook entry counts with a variable it set",
+    "field": "lore",
+    "template": "<% setvar('tide', 3) %>Tide <%= getvar('tide') + 1 %>.",
+    "chat": {
+      "storms": "4"
+    },
+    "output": "Tide 4."
+  },
+  {
+    "name": "an EJS expression writing {{char}} gives the Character's name",
+    "field": "preset",
+    "template": "<%= '{{' + 'char}}' %> waits.",
+    "chat": {
+      "storms": "4"
+    },
+    "output": "{{char}} waits."
+  }
+]

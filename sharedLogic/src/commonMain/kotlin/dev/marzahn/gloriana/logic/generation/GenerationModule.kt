@@ -7,7 +7,7 @@ val generationModule = module {
   single { ReplyPreparation(get(), get(), get(), get(), get(), get(), get(), get()) }
   single { ReplyStream(get(), get(), get()) }
   single { LiveReplies() }
-  single { PromptAssembly(get()) }
+  single { PromptAssembly(get(), get()) }
   single { GenerationRun(get(), get(), get(), get(), get(), get(), get(), get()) }
   single { ReplyRun(get(), get(), get(), get()) }
   single { ImpersonationRun(get(), get(), get(), get()) }

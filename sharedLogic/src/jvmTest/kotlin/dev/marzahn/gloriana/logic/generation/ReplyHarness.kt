@@ -31,6 +31,7 @@ import dev.marzahn.gloriana.logic.tasks.BackgroundNotice
 import dev.marzahn.gloriana.logic.tasks.TaskRunner
 import dev.marzahn.gloriana.logic.testing.stopBeforeItsDatabaseCloses
 import dev.marzahn.gloriana.logic.tokens.CountCache
+import dev.marzahn.gloriana.logic.template.ejs.ejsInTests
 import dev.marzahn.gloriana.logic.tokens.JTokkitTokens
 import dev.marzahn.gloriana.logic.tokens.LocalTokenCounter
 import kotlinx.coroutines.flow.Flow
@@ -123,7 +124,7 @@ internal class ReplyHarness(
     gate.holding(modelApi(VaultModelApi(connections.vault, GlobalModelSettings(connections.settings), stub.replies)))
   private val live = LiveReplies()
   val tokenFactors = connections.tokenFactors
-  val assembly = PromptAssembly(LocalTokenCounter(JTokkitTokens(CountCache(capacity = 100))))
+  val assembly = PromptAssembly(LocalTokenCounter(JTokkitTokens(CountCache(capacity = 100))), ejsInTests)
   val preparation = ReplyPreparation(
     library.repository,
     CharacterLookup(library.database.characterDao()),

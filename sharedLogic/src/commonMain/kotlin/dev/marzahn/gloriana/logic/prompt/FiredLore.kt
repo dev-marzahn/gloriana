@@ -19,7 +19,7 @@ internal class LoreInChat(
 internal class FiredLore(fired: List<FiredEntry>) {
   private val placed = fired.filter { it.content.isNotEmpty() }.ascendingOrderLatestFiredFirst()
 
-  fun atMarker(marker: LoreMarker): String = at(marker.position).joinedLines()
+  fun atMarker(marker: LoreMarker): List<FiredEntry> = at(marker.position)
 
   fun examplesTop(): List<FiredEntry> = at(EntryPosition.ExamplesTop).asReversed()
 
@@ -49,7 +49,7 @@ internal class FiredLore(fired: List<FiredEntry>) {
 internal fun List<FiredEntry>.ascendingOrderLatestFiredFirst(): List<FiredEntry> =
   sortedByDescending { it.order }.asReversed()
 
-private fun List<FiredEntry>.joinedLines(): String = joinToString("\n") { it.content }
+internal fun List<FiredEntry>.joinedLines(): String = joinToString("\n") { it.content }
 
 private val LoreMarker.position: EntryPosition
   get() = when (this) {

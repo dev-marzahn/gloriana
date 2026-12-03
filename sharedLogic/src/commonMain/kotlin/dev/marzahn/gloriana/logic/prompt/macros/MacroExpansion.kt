@@ -13,6 +13,8 @@ private val leadingNewlines = Regex("""^(?:\r?\n)+""")
 internal sealed interface Expansion {
   data class Expanded(val text: String) : Expansion
 
+  data class Verbatim(val text: String) : Expansion
+
   data object AsWritten : Expansion
 
   data object Trim : Expansion
@@ -33,6 +35,8 @@ internal fun String.macroExpansion(context: MacroContext): MacroExpansion =
 
 private sealed interface Segment {
   class Text(val text: String, val site: String) : Segment
+
+  class Verbatim(val text: String) : Segment
 
   data object Trim : Segment
 }
@@ -58,10 +62,11 @@ private class Evaluated(
     get() = "{{${call.opening}${arguments.joinToString(call.form.separator) { it.raw }}}}" +
       block?.let { it.content + it.closing }.orEmpty()
 
-  val text: String get() = (expansion as? Expansion.Expanded)?.text ?: asWritten
+  val text: String get() = expansion.writtenText ?: asWritten
 
   fun segment(): Segment = when (expansion) {
     is Expansion.Expanded -> Segment.Text(expansion.text, site)
+    is Expansion.Verbatim -> Segment.Verbatim(expansion.text)
     Expansion.AsWritten -> Segment.Text(asWritten, site)
     Expansion.Trim -> Segment.Trim
   }
@@ -92,7 +97,7 @@ private class Expander(
   private fun pass(segments: List<Segment>): Pass {
     val next = segments.mapAll { segment ->
       when (segment) {
-        Segment.Trim -> listOf(segment)
+        Segment.Trim, is Segment.Verbatim -> listOf(segment)
         is Segment.Text -> expandedText(segment)
       }
     }?.flatten()
@@ -126,7 +131,7 @@ private class Expander(
     val expansion = macro?.takeIf { values.size in it.arity }
       ?.let { expansionOf(it.body, values, call, site) }
       ?: Expansion.AsWritten
-    writable -= (expansion as? Expansion.Expanded)?.text?.length ?: 0
+    writable -= expansion.writtenText?.length ?: 0
     return Evaluated(call, block, site, arguments, expansion).takeIf { writable >= 0 }
   }
 
@@ -174,15 +179,26 @@ private fun String.trimmedAtEdges(first: Boolean, last: Boolean): String = when 
   else -> this
 }
 
+private val Expansion.writtenText: String?
+  get() = when (this) {
+    is Expansion.Expanded -> text
+    is Expansion.Verbatim -> text
+    Expansion.AsWritten, Expansion.Trim -> null
+  }
+
+private val Segment.writtenText: String?
+  get() = when (this) {
+    is Segment.Text -> text
+    is Segment.Verbatim -> text
+    Segment.Trim -> null
+  }
+
 private fun List<Segment>.writesTheSameAs(other: List<Segment>): Boolean = writtenRuns() == other.writtenRuns()
 
 private fun List<Segment>.writtenRuns(): List<String> {
   val runs = mutableListOf(StringBuilder())
   forEach { segment ->
-    when (segment) {
-      is Segment.Text -> runs.last().append(segment.text)
-      Segment.Trim -> runs += StringBuilder()
-    }
+    segment.writtenText?.let { runs.last().append(it) } ?: runs.add(StringBuilder())
   }
   return runs.map(StringBuilder::toString)
 }
@@ -190,15 +206,13 @@ private fun List<Segment>.writtenRuns(): List<String> {
 private fun List<Segment>.joined(): String = buildString {
   var afterTrim = false
   this@joined.forEach { segment ->
-    when (segment) {
-      Segment.Trim -> {
-        dropTrailingNewlines()
-        afterTrim = true
-      }
-      is Segment.Text -> {
-        append(if (afterTrim) segment.text.replace(leadingNewlines, "") else segment.text)
-        afterTrim = afterTrim && segment.text.isEmpty()
-      }
+    val text = segment.writtenText
+    if (text == null) {
+      dropTrailingNewlines()
+      afterTrim = true
+    } else {
+      append(if (afterTrim) text.replace(leadingNewlines, "") else text)
+      afterTrim = afterTrim && text.isEmpty()
     }
   }
 }

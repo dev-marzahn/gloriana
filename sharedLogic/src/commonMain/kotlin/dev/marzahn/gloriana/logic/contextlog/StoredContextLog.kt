@@ -3,6 +3,7 @@ package dev.marzahn.gloriana.logic.contextlog
 import dev.marzahn.gloriana.logic.connection.api.SectionRole
 import dev.marzahn.gloriana.logic.presets.WrapperPrompt
 import dev.marzahn.gloriana.logic.storage.StoredJson
+import dev.marzahn.gloriana.logic.template.ejs.EjsError
 import dev.marzahn.gloriana.logic.tokens.CountKind
 import dev.marzahn.gloriana.logic.tokens.TokenCount
 import kotlinx.serialization.SerialName
@@ -49,12 +50,32 @@ private sealed interface StoredOrigin {
 }
 
 @Serializable
+private sealed interface StoredEjsError {
+  @Serializable
+  @SerialName("threw")
+  class Threw(val message: String, val line: Int?) : StoredEjsError
+
+  @Serializable
+  @SerialName("fieldOutOfTime")
+  data object FieldOutOfTime : StoredEjsError
+
+  @Serializable
+  @SerialName("generationOutOfTime")
+  data object GenerationOutOfTime : StoredEjsError
+
+  @Serializable
+  @SerialName("outOfMemory")
+  data object OutOfMemory : StoredEjsError
+}
+
+@Serializable
 private class StoredSection(
   val origin: StoredOrigin,
   val role: SectionRole,
   val text: String,
   val tokens: Int,
   val kind: CountKind,
+  val ejsErrors: List<StoredEjsError> = emptyList(),
 )
 
 @Serializable
@@ -122,9 +143,25 @@ internal fun ContextLogSummaryColumns.toSummary(): ContextLogSummary = ContextLo
   writesAs = writesAs,
 )
 
-private fun LoggedSection.stored() = StoredSection(origin.stored(), role, text, count.tokens, count.kind)
+private fun LoggedSection.stored() =
+  StoredSection(origin.stored(), role, text, count.tokens, count.kind, ejsErrors.map { it.stored() })
 
-private fun StoredSection.logged() = LoggedSection(origin.logged(), role, text, TokenCount(tokens, kind))
+private fun StoredSection.logged() =
+  LoggedSection(origin.logged(), role, text, TokenCount(tokens, kind), ejsErrors.map { it.logged() })
+
+private fun EjsError.stored(): StoredEjsError = when (this) {
+  is EjsError.Threw -> StoredEjsError.Threw(message, line)
+  EjsError.FieldOutOfTime -> StoredEjsError.FieldOutOfTime
+  EjsError.GenerationOutOfTime -> StoredEjsError.GenerationOutOfTime
+  EjsError.OutOfMemory -> StoredEjsError.OutOfMemory
+}
+
+private fun StoredEjsError.logged(): EjsError = when (this) {
+  is StoredEjsError.Threw -> EjsError.Threw(message, line)
+  StoredEjsError.FieldOutOfTime -> EjsError.FieldOutOfTime
+  StoredEjsError.GenerationOutOfTime -> EjsError.GenerationOutOfTime
+  StoredEjsError.OutOfMemory -> EjsError.OutOfMemory
+}
 
 private fun LogOrigin.stored(): StoredOrigin = when (this) {
   is LogOrigin.PresetEntry -> StoredOrigin.PresetEntry(name)

@@ -19,6 +19,9 @@ import dev.marzahn.gloriana.logic.presets.WrapperPrompt
 import dev.marzahn.gloriana.logic.prompt.macros.MacroContext
 import dev.marzahn.gloriana.logic.prompt.macros.MacroMoment
 import dev.marzahn.gloriana.logic.prompt.macros.expandMacros
+import dev.marzahn.gloriana.logic.template.ejs.EjsContext
+import dev.marzahn.gloriana.logic.template.ejs.EjsError
+import dev.marzahn.gloriana.logic.template.ejs.EjsRenderer
 import dev.marzahn.gloriana.logic.tokens.TokenCount
 import dev.marzahn.gloriana.logic.tokens.TokenCounter
 import dev.marzahn.gloriana.logic.tokens.TokenFactor
@@ -55,28 +58,32 @@ sealed interface SectionOrigin {
   data class Wrapper(val prompt: WrapperPrompt) : SectionOrigin
 }
 
-internal class SectionPart(val origin: SectionOrigin, val text: String)
+internal class SectionPart(val origin: SectionOrigin, val text: String, val ejsErrors: List<EjsError>)
 
 internal sealed interface AssembledSection {
   val section: PromptSection
 
-  class Single(override val section: PromptSection, val origin: SectionOrigin) : AssembledSection
+  class Single(
+    override val section: PromptSection,
+    val origin: SectionOrigin,
+    val ejsErrors: List<EjsError>,
+  ) : AssembledSection
 
   class Merged(override val section: PromptSection, val parts: List<SectionPart>) : AssembledSection
 
   val partsInIt: List<SectionPart>
     get() = when (this) {
-      is Single -> listOf(SectionPart(origin, section.text))
+      is Single -> listOf(SectionPart(origin, section.text, ejsErrors))
       is Merged -> parts
     }
 
   companion object {
     fun of(section: PromptSection, parts: List<SectionPart>): AssembledSection =
-      parts.singleOrNull()?.let { Single(section, it.origin) } ?: Merged(section, parts)
+      parts.singleOrNull()?.let { Single(section, it.origin, it.ejsErrors) } ?: Merged(section, parts)
   }
 }
 
-class CountedPart(val origin: SectionOrigin, val text: String, val count: TokenCount)
+class CountedPart(val origin: SectionOrigin, val text: String, val count: TokenCount, val ejsErrors: List<EjsError>)
 
 sealed interface CountedSection {
   val section: PromptSection
@@ -86,6 +93,7 @@ sealed interface CountedSection {
     override val section: PromptSection,
     val origin: SectionOrigin,
     override val count: TokenCount,
+    val ejsErrors: List<EjsError>,
   ) : CountedSection
 
   class Merged(
@@ -117,7 +125,7 @@ class AssembledPrompt(
 
 class PromptTarget(val connection: ConnectionFields, val factor: TokenFactor)
 
-class PromptAssembly(private val counter: TokenCounter) {
+class PromptAssembly(private val counter: TokenCounter, private val ejs: EjsRenderer) {
   suspend fun assemble(
     source: PromptSource,
     messages: List<ChatMessage>,
@@ -129,13 +137,24 @@ class PromptAssembly(private val counter: TokenCounter) {
   ): AssembledPrompt {
     val session = VariableSession(variables)
     val macros = source.macroContext(moment, chatId, session)
-    val expand: (String) -> String = { it.expandMacros(macros) }
+    val context = EjsContext(source.character, source.persona, chatId, messages, source.lorebooks, moment)
     val budget = LoreBudget.shareOf(target.connection.promptBudget) { text ->
       counter.count(text, target.connection.model, target.factor).tokens
     }
-    val scan = LoreScan.of(messages, source.character, source.persona, expand)
-    val activation = LorebookActivation.activate(scan, source.lorebooks, ask.generationType, budget, expand)
-    val sent = withinBudget(place(gather(source, messages, ask, macros, activation.fired)), target, counter)
+    val (activation, gathering) = ejs.forGeneration(context).use { generation ->
+      val rendering = FieldRendering(source, generation, session, macros)
+      val scan = LoreScan.of(messages, source.character, source.persona) { rendering.scanned(it).text }
+      val activation = LorebookActivation.activate(
+        scan,
+        source.lorebooks,
+        ask.generationType,
+        budget,
+        expandKey = { it.expandMacros(macros) },
+        render = rendering,
+      )
+      activation to gather(source, messages, ask, rendering, activation.fired)
+    }
+    val sent = withinBudget(place(gathering), target, counter)
     return AssembledPrompt(
       sections = sent.sections,
       dropped = sent.dropped,

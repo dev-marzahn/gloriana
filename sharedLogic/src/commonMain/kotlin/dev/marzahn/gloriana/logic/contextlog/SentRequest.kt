@@ -63,9 +63,17 @@ private val SentRequest.writesAs: String
 
 private fun SentRequest.logged(counted: CountedSection): List<LoggedSection> = when (counted) {
   is CountedSection.Single ->
-    listOf(LoggedSection(origin(counted.origin), counted.section.role, counted.section.text, counted.count))
+    listOf(
+      LoggedSection(
+        origin(counted.origin),
+        counted.section.role,
+        counted.section.text,
+        counted.count,
+        counted.ejsErrors,
+      ),
+    )
   is CountedSection.Merged -> counted.parts.map { part ->
-    LoggedSection(origin(part.origin), counted.section.role, part.text, part.count)
+    LoggedSection(origin(part.origin), counted.section.role, part.text, part.count, part.ejsErrors)
   }
 }
 

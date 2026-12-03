@@ -26,6 +26,9 @@ import dev.marzahn.gloriana.logic.presets.PresetEntry
 import dev.marzahn.gloriana.logic.presets.WrapperPrompts
 import dev.marzahn.gloriana.logic.prompt.macros.ClockReading
 import dev.marzahn.gloriana.logic.prompt.macros.MacroMoment
+import dev.marzahn.gloriana.logic.template.ejs.EjsRenderer
+import dev.marzahn.gloriana.logic.template.ejs.ResourceEjsLibrary
+import dev.marzahn.gloriana.logic.template.engine.QuickJsScriptEngine
 import dev.marzahn.gloriana.logic.tokens.CountCache
 import dev.marzahn.gloriana.logic.tokens.JTokkitTokens
 import dev.marzahn.gloriana.logic.tokens.LocalTokenCounter
@@ -40,6 +43,7 @@ import kotlinx.benchmark.OutputTimeUnit
 import kotlinx.benchmark.Scope
 import kotlinx.benchmark.State
 import kotlinx.benchmark.Warmup
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import kotlin.uuid.Uuid
 
@@ -129,7 +133,10 @@ private fun message(index: Int) = ChatMessage(
 @Warmup(iterations = 3, time = 1)
 @Measurement(iterations = 5, time = 1)
 class PromptAssemblyBenchmark {
-  private val assembly = PromptAssembly(LocalTokenCounter(JTokkitTokens(CountCache(NOTHING_CACHED))))
+  private val assembly = PromptAssembly(
+    LocalTokenCounter(JTokkitTokens(CountCache(NOTHING_CACHED))),
+    EjsRenderer(QuickJsScriptEngine(Dispatchers.Default), ResourceEjsLibrary),
+  )
   private val source = PromptSource(
     CharacterFields(
       name = "Ada",

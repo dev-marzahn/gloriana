@@ -40,7 +40,8 @@ private fun MutableMap<String, String>.replaceWith(values: Map<String, String>) 
 }
 
 private fun Map<String, String>.changedFrom(start: Map<String, String>): Map<String, VariableWrite> =
-  filter { (name, value) -> start[name] != value }.mapValues { (_, value) -> VariableWrite.Set(value) }
+  filter { (name, value) -> start[name] != value }.mapValues { (_, value) -> VariableWrite.Set(value) } +
+    (start.keys - keys).associateWith { VariableWrite.Removed }
 
 private sealed interface JavaScriptValue {
   val written: String
@@ -83,6 +84,7 @@ internal class ScopedVariables(
       is VariableChange.Add -> added(change.name, JavaScriptValue.Text(change.value))
       is VariableChange.Increment -> added(change.name, JavaScriptValue.Number(1.0))
       is VariableChange.Decrement -> added(change.name, JavaScriptValue.Number(-1.0))
+      is VariableChange.Remove -> "".also { values.remove(change.name) }
     }
   }
 

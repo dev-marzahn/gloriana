@@ -11,6 +11,7 @@ import dev.marzahn.gloriana.logic.contextlog.LoggedSection
 import dev.marzahn.gloriana.logic.contextlog.RequestFailure
 import dev.marzahn.gloriana.logic.contextlog.RequestKind
 import dev.marzahn.gloriana.logic.contextlog.UsedLibrary
+import dev.marzahn.gloriana.logic.template.ejs.EjsError
 import dev.marzahn.gloriana.logic.tokens.CountKind
 import dev.marzahn.gloriana.logic.tokens.TokenCount
 import kotlin.time.Clock
@@ -20,17 +21,22 @@ internal fun exact(tokens: Int) = TokenCount(tokens, CountKind.Exact)
 
 internal fun estimated(tokens: Int) = TokenCount(tokens, CountKind.Estimate)
 
-internal fun placed(origin: LogOrigin.Placed, text: String, tokens: Int = 10, role: SectionRole = SectionRole.System) =
-  LoggedSection(origin, role, text, exact(tokens))
+internal fun placed(
+  origin: LogOrigin.Placed,
+  text: String,
+  tokens: Int = 10,
+  role: SectionRole = SectionRole.System,
+  ejsErrors: List<EjsError> = emptyList(),
+) = LoggedSection(origin, role, text, exact(tokens), ejsErrors)
 
 internal fun fromYou(text: String, tokens: Int = 10) =
-  LoggedSection(LogOrigin.Message, SectionRole.User, text, exact(tokens))
+  LoggedSection(LogOrigin.Message, SectionRole.User, text, exact(tokens), ejsErrors = emptyList())
 
 internal fun fromAda(text: String, tokens: Int = 10) =
-  LoggedSection(LogOrigin.Message, SectionRole.Assistant, text, exact(tokens))
+  LoggedSection(LogOrigin.Message, SectionRole.Assistant, text, exact(tokens), ejsErrors = emptyList())
 
 internal fun greeting(text: String, tokens: Int = 10) =
-  LoggedSection(LogOrigin.Greeting, SectionRole.Assistant, text, exact(tokens))
+  LoggedSection(LogOrigin.Greeting, SectionRole.Assistant, text, exact(tokens), ejsErrors = emptyList())
 
 internal fun summary(
   total: TokenCount = exact(1_240),

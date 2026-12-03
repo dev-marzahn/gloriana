@@ -9,6 +9,7 @@ import dev.marzahn.gloriana.logic.lorebook.LorebookEntry
 import dev.marzahn.gloriana.logic.lorebook.LorebookEntryFields
 import dev.marzahn.gloriana.logic.lorebook.LorebookScope
 import dev.marzahn.gloriana.logic.lorebook.ScanSource
+import dev.marzahn.gloriana.logic.template.ejs.RenderedText
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -23,7 +24,7 @@ private fun book(name: String, vararg entries: LorebookEntry, scope: LorebookSco
   AppliedLorebook(Lorebook(Uuid.random(), name, scope == LorebookScope.Global, entries.toList()), scope)
 
 private fun scan(vararg newestFirst: String, sources: Map<ScanSource, String> = emptyMap()) =
-  LoreScan(newestFirst.toList(), sources.mapValues { lazyOf(it.value) })
+  LoreScan(newestFirst.toList()) { sources[it].orEmpty() }
 
 private fun fired(
   scan: LoreScan,
@@ -32,7 +33,14 @@ private fun fired(
   generationType: GenerationType = GenerationType.Normal,
   expand: (String) -> String = { it },
 ): List<FiredEntry> = runBlocking {
-  LorebookActivation.activate(scan, lorebooks.toList(), generationType, LoreBudget(budget) { it.length }, expand).fired
+  LorebookActivation.activate(
+    scan,
+    lorebooks.toList(),
+    generationType,
+    LoreBudget(budget) { it.length },
+    expandKey = expand,
+    render = { content, fits -> RenderedText(expand(content), emptyList()).takeIf { fits(it) } },
+  ).fired
 }
 
 private fun firedContents(scan: LoreScan, vararg entries: LorebookEntry): List<String> =
@@ -105,19 +113,16 @@ class LorebookActivationTest {
   }
 
   @Test
-  fun aSourceIsExpandedOnlyOnceAnEntryAsksForIt() {
-    val expanded = mutableListOf<String>()
-    val sources = mapOf(
-      ScanSource.PersonaDescription to lazy { expanded += "persona"; "Sam is a sailor." },
-      ScanSource.Scenario to lazy { expanded += "scenario"; "A harbor." },
-    )
+  fun onlyTheSourcesAnEntryAsksForAreRead() {
+    val read = mutableSetOf<ScanSource>()
+    val sources = mapOf(ScanSource.PersonaDescription to "Sam is a sailor.", ScanSource.Scenario to "A harbor.")
+    val scan = LoreScan(listOf("Sam: hi")) { source -> sources.getValue(source).also { read += source } }
     val asks = { name: String ->
       entry(name, LorebookEntryFields(keys = listOf("sailor"), alsoScans = setOf(ScanSource.PersonaDescription)))
     }
 
-    fired(LoreScan(listOf("Sam: hi"), sources), book("Book", asks("One"), asks("Two")))
-
-    assertEquals(listOf("persona"), expanded)
+    assertEquals(listOf("One", "Two"), fired(scan, book("Book", asks("One"), asks("Two"))).map { it.content })
+    assertEquals(setOf(ScanSource.PersonaDescription), read)
   }
 
   @Test

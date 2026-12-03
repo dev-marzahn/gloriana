@@ -6,11 +6,19 @@ import dev.marzahn.gloriana.logic.lorebook.EntryPosition
 import dev.marzahn.gloriana.logic.lorebook.LorebookEntry
 import dev.marzahn.gloriana.logic.lorebook.LorebookEntryFields
 import dev.marzahn.gloriana.logic.lorebook.sentOn
+import dev.marzahn.gloriana.logic.template.ejs.EjsError
+import dev.marzahn.gloriana.logic.template.ejs.RenderedText
 
 private const val BUDGET_PERCENT = 25
 private const val PERCENT = 100
 
-class FiredEntry(val entry: LorebookEntry, val lorebookName: String, val keys: List<String>, val content: String) {
+class FiredEntry(
+  val entry: LorebookEntry,
+  val lorebookName: String,
+  val keys: List<String>,
+  val content: String,
+  val ejsErrors: List<EjsError>,
+) {
   val position: EntryPosition get() = entry.fields.position
   val depth: Int get() = entry.fields.depth
   val role: DepthRole get() = entry.fields.role
@@ -18,6 +26,10 @@ class FiredEntry(val entry: LorebookEntry, val lorebookName: String, val keys: L
 
   val name: String
     get() = entry.fields.comment.ifBlank { entry.fields.keys.joinToString(", ") }.ifBlank { content.lines().first() }
+}
+
+fun interface EntryRendering {
+  suspend fun renderedIf(content: String, fits: suspend (RenderedText) -> Boolean): RenderedText?
 }
 
 class Activation(val scanned: List<AppliedLorebook>, val fired: List<FiredEntry>)
@@ -35,11 +47,12 @@ object LorebookActivation {
     lorebooks: List<AppliedLorebook>,
     generationType: GenerationType,
     budget: LoreBudget,
-    expand: (String) -> String,
+    expandKey: (String) -> String,
+    render: EntryRendering,
   ): Activation {
     val scanned = lorebooks.sortedBy { it.scope }
-    val triggered = candidatesOf(scanned).mapNotNull { it.triggered(scan, generationType, expand) }
-    return Activation(scanned, withinBudget(triggered, budget, expand))
+    val triggered = candidatesOf(scanned).mapNotNull { it.triggered(scan, generationType, expandKey) }
+    return Activation(scanned, withinBudget(triggered, budget, render))
   }
 }
 
@@ -47,7 +60,7 @@ private class Candidate(val entry: LorebookEntry, val lorebookName: String) {
   val fields: LorebookEntryFields get() = entry.fields
   val decorated: Decorated = decorated(fields.content)
 
-  fun triggered(scan: LoreScan, generationType: GenerationType, expand: (String) -> String): Triggered? = when {
+  suspend fun triggered(scan: LoreScan, generationType: GenerationType, expand: (String) -> String): Triggered? = when {
     !canFire(generationType) -> null
     ACTIVATE in decorated.decorators -> Triggered(this, emptyList())
     DONT_ACTIVATE in decorated.decorators -> null
@@ -66,7 +79,8 @@ private fun LorebookEntryFields.firesOn(generationType: GenerationType): Boolean
 private class Triggered(val candidate: Candidate, val keys: List<String>) {
   val ignoresBudget: Boolean get() = candidate.fields.ignoreBudget
 
-  fun fired(content: String) = FiredEntry(candidate.entry, candidate.lorebookName, keys, content)
+  fun fired(content: RenderedText) =
+    FiredEntry(candidate.entry, candidate.lorebookName, keys, content.text, content.ejsErrors)
 }
 
 private fun candidatesOf(scanned: List<AppliedLorebook>): List<Candidate> =
@@ -79,19 +93,21 @@ private fun candidatesOf(scanned: List<AppliedLorebook>): List<Candidate> =
 private suspend fun withinBudget(
   triggered: List<Triggered>,
   budget: LoreBudget,
-  expand: (String) -> String,
+  render: EntryRendering,
 ): List<FiredEntry> {
   val activatedText = StringBuilder()
   var overflowed = false
   val fired = mutableListOf<FiredEntry>()
   for (entry in triggered) {
     if (overflowed && !entry.ignoresBudget) continue
-    val content = expand(entry.candidate.decorated.content)
-    activatedText.append(content).append('\n')
-    if (entry.ignoresBudget || budget.count(activatedText.toString()) < budget.tokens) {
-      fired += entry.fired(content)
-    } else {
+    val content = render.renderedIf(entry.candidate.decorated.content) { rendered ->
+      entry.ignoresBudget || budget.count("$activatedText${rendered.text}\n") < budget.tokens
+    }
+    if (content == null) {
       overflowed = true
+    } else {
+      activatedText.append(content.text).append('\n')
+      fired += entry.fired(content)
     }
   }
   return fired

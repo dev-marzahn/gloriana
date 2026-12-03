@@ -25,6 +25,8 @@ sealed interface VariableChange {
   data class Increment(override val scope: VariableScope, override val name: String) : VariableChange
 
   data class Decrement(override val scope: VariableScope, override val name: String) : VariableChange
+
+  data class Remove(override val scope: VariableScope, override val name: String) : VariableChange
 }
 
 data class VariableWrites(

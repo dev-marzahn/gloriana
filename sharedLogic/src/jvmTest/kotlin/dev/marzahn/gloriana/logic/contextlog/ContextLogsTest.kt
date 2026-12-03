@@ -44,6 +44,7 @@ private fun sent(chatId: Uuid, at: Long, text: String = "Hello"): SentRequest {
     PromptSection(SectionRole.User, text),
     SectionOrigin.Message(Uuid.random(), MessageRole.User),
     TokenCount(1, CountKind.Exact),
+    ejsErrors = emptyList(),
   )
   return SentRequest(
     chatId,

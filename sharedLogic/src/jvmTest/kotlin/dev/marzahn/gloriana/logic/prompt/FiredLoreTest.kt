@@ -9,7 +9,7 @@ import kotlin.uuid.Uuid
 
 private fun fired(content: String, order: Int): FiredEntry {
   val entry = LorebookEntry(Uuid.random(), LorebookEntryFields(content = content, order = order))
-  return FiredEntry(entry, "Book", emptyList(), content)
+  return FiredEntry(entry, "Book", emptyList(), content, ejsErrors = emptyList())
 }
 
 class FiredLoreTest {

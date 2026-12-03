@@ -26,6 +26,7 @@ import dev.marzahn.gloriana.logic.contextlog.FiredLorebookEntry
 import dev.marzahn.gloriana.logic.contextlog.LogOrigin
 import dev.marzahn.gloriana.logic.contextlog.RequestFailure
 import dev.marzahn.gloriana.logic.contextlog.RequestKind
+import dev.marzahn.gloriana.logic.template.ejs.EjsError
 import dev.marzahn.gloriana.ui.chats.rememberChatTimes
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.context_log_error
@@ -216,6 +217,61 @@ class ContextLogScreensTest {
       "Sam, Persona, 10 tokens",
       "Character's note, Character · user, 10 tokens",
     ).forEach { onNode(hasContentDescription(it)).performScrollTo().assertIsDisplayed() }
+  }
+
+  @Test
+  fun `a section whose EJS failed shows the error under its origin and its label ends with it`() = runComposeUiTest {
+    val sections = listOf(
+      placed(
+        LogOrigin.PresetEntry("Main Prompt"),
+        "Before <% if ( %>",
+        ejsErrors = listOf(EjsError.Threw("Unexpected token", 2)),
+      ),
+      placed(LogOrigin.PresetEntry("Rules"), "Hi", ejsErrors = listOf(EjsError.Threw("x is not defined", null))),
+      placed(
+        LogOrigin.Character(CharacterPart.Description),
+        "<% for (;;) {} %>",
+        ejsErrors = listOf(EjsError.FieldOutOfTime),
+      ),
+      placed(
+        LogOrigin.Character(CharacterPart.Scenario),
+        "<% busy() %>",
+        ejsErrors = listOf(EjsError.GenerationOutOfTime),
+      ),
+      placed(LogOrigin.Lorebook("Coast"), "<% grow() %>", ejsErrors = listOf(EjsError.OutOfMemory)),
+    )
+    showPage(shown(contextLog(sections = sections)))
+    listOf(
+      "Main Prompt, Preset entry · system, 10 tokens, EJS failed: Unexpected token (line 2). Sent as written.",
+      "Rules, Preset entry · system, 10 tokens, EJS failed: x is not defined. Sent as written.",
+      "Description, Character, 10 tokens, EJS stopped: it ran longer than 50 ms. Sent as written.",
+      "Scenario, Character, 10 tokens, EJS stopped: this request's EJS ran longer than 500 ms. Sent as written.",
+      "Coast, Lorebook · system, 10 tokens, EJS stopped: it used more than 32 MB. Sent as written.",
+    ).forEach { onNode(hasContentDescription(it)).performScrollTo().assertIsDisplayed() }
+    onNodeWithText("EJS failed: Unexpected token (line 2). Sent as written.", useUnmergedTree = true).assertExists()
+    onNodeWithText("Before <% if ( %>").assertExists()
+  }
+
+  @Test
+  fun `a section with two failed fields shows both errors and its label names both`() = runComposeUiTest {
+    val errors = listOf(EjsError.Threw("a", null), EjsError.Threw("b", 1))
+    val section = placed(LogOrigin.PresetEntry("Main Prompt"), "A", ejsErrors = errors)
+    showPage(shown(contextLog(sections = listOf(section))))
+    onNode(
+      hasContentDescription(
+        "Main Prompt, Preset entry · system, 10 tokens, EJS failed: a. Sent as written., " +
+          "EJS failed: b (line 1). Sent as written.",
+      ),
+    ).assertExists()
+    onNodeWithText("EJS failed: a. Sent as written.", useUnmergedTree = true).assertExists()
+    onNodeWithText("EJS failed: b (line 1). Sent as written.", useUnmergedTree = true).assertExists()
+  }
+
+  @Test
+  fun `a section whose EJS rendered shows no error line`() = runComposeUiTest {
+    showPage(shown())
+    onNode(hasContentDescription("Description, Character, 10 tokens")).assertExists()
+    onNodeWithText("EJS", substring = true, useUnmergedTree = true).assertDoesNotExist()
   }
 
   @Test

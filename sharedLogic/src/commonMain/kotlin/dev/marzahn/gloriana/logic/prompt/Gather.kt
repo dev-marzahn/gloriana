@@ -6,6 +6,7 @@ import dev.marzahn.gloriana.logic.chat.MessageRole
 import dev.marzahn.gloriana.logic.connection.api.PromptSection
 import dev.marzahn.gloriana.logic.connection.api.SectionRole
 import dev.marzahn.gloriana.logic.lorebook.DepthRole
+import dev.marzahn.gloriana.logic.lorebook.ScanSource
 import dev.marzahn.gloriana.logic.lorebook.activation.FiredEntry
 import dev.marzahn.gloriana.logic.presets.EntryPlacement
 import dev.marzahn.gloriana.logic.presets.EntryRole
@@ -14,18 +15,11 @@ import dev.marzahn.gloriana.logic.presets.OverriddenByCharacter
 import dev.marzahn.gloriana.logic.presets.PresetEntry
 import dev.marzahn.gloriana.logic.presets.WrapperPrompt
 import dev.marzahn.gloriana.logic.presets.WrapperPrompts
-import dev.marzahn.gloriana.logic.prompt.macros.MacroContext
-import dev.marzahn.gloriana.logic.prompt.macros.expandMacros
+import dev.marzahn.gloriana.logic.template.ejs.EjsError
+import dev.marzahn.gloriana.logic.template.ejs.RenderedText
 
-private const val ORIGINAL = "{{original}}"
 private const val WORLD_INFO_PLACEHOLDER = "{0}"
 private val exampleStart = Regex("<START>", RegexOption.IGNORE_CASE)
-
-private enum class FieldWrapper(val wrapper: WrapperPrompt, val placeholder: String) {
-  Persona(WrapperPrompt.PersonaDescription, "{{persona}}"),
-  Personality(WrapperPrompt.PersonalityFormat, "{{personality}}"),
-  Scenario(WrapperPrompt.ScenarioFormat, "{{scenario}}"),
-}
 
 internal sealed interface Gathered {
   class Fixed(val section: AssembledSection) : Gathered
@@ -48,27 +42,27 @@ internal class InChatSection(val depth: Int, val injection: Injection, val secti
 
 internal class Gathering(val inOrder: List<Gathered>, val inChat: List<InChatSection>)
 
-internal fun gather(
+internal suspend fun gather(
   source: PromptSource,
   messages: List<ChatMessage>,
   ask: PromptAsk,
-  macros: MacroContext,
+  rendering: FieldRendering,
   fired: List<FiredEntry>,
-): Gathering = Gatherer(source, messages, ask, macros, FiredLore(fired)).gathering()
+): Gathering = Gatherer(source, messages, ask, rendering, FiredLore(fired)).gathering()
 
 private class Gatherer(
   private val source: PromptSource,
   private val messages: List<ChatMessage>,
   private val ask: PromptAsk,
-  private val macros: MacroContext,
+  private val rendering: FieldRendering,
   private val lore: FiredLore,
 ) {
   private val character = source.character
   private val wrappers = source.preset.wrappers
 
-  fun gathering(): Gathering {
+  suspend fun gathering(): Gathering {
     val enabled = source.preset.entries.filter { it.enabled }
-    val inOrder = enabled.filter { it.placement == EntryPlacement.Relative }.flatMap(::contents)
+    val inOrder = enabled.filter { it.placement == EntryPlacement.Relative }.flatMap { contents(it) }
     val inChat = enabled.flatMap { entry ->
       val placement = entry.placement as? EntryPlacement.InChat ?: return@flatMap emptyList()
       contents(entry).filterIsInstance<Gathered.Fixed>().map {
@@ -78,60 +72,59 @@ private class Gatherer(
     return Gathering(inOrder, inChat + listOfNotNull(characterNote()) + lore.inChat().map(::injected))
   }
 
-  private fun contents(entry: PresetEntry): List<Gathered> {
+  private suspend fun contents(entry: PresetEntry): List<Gathered> {
     val role = entry.role.sectionRole
     val origin = SectionOrigin.Entry(entry.name, entry.filledWith)
     return when (entry.filledWith) {
       FilledWith.ChatMessages -> listOf(history())
       FilledWith.ExampleMessages -> exampleMessages()
-      FilledWith.LorebookEntries -> stored(role, wrappers.worldInfoFormatted(lore.markedBy(entry)), origin)
-      FilledWith.PersonaDescription -> fixed(role, wrapped(FieldWrapper.Persona, source.persona.description), origin)
-      FilledWith.CharacterDescription -> fixed(role, character.description, origin)
-      FilledWith.CharacterPersonality -> fixed(role, wrapped(FieldWrapper.Personality, character.personality), origin)
-      FilledWith.Scenario -> fixed(role, wrapped(FieldWrapper.Scenario, character.scenario), origin)
-      null -> fixed(role, ownText(entry), origin)
+      FilledWith.LorebookEntries -> stored(role, loreMarkedBy(entry), origin)
+      FilledWith.PersonaDescription -> stored(role, rendering.wrapped(FieldWrapper.Persona), origin)
+      FilledWith.CharacterDescription -> stored(role, rendering.scanned(ScanSource.CharacterDescription), origin)
+      FilledWith.CharacterPersonality -> stored(role, rendering.wrapped(FieldWrapper.Personality), origin)
+      FilledWith.Scenario -> stored(role, rendering.wrapped(FieldWrapper.Scenario), origin)
+      null -> stored(role, ownText(entry), origin)
     }
   }
 
-  private fun wrapped(field: FieldWrapper, value: String): String =
-    if (value.isBlank()) "" else wrappers[field.wrapper].replace(field.placeholder, value)
-
-  private fun ownText(entry: PresetEntry): String = when (entry.overriddenByCharacter) {
-    OverriddenByCharacter.MainPrompt -> overridden(entry.text, character.systemPrompt)
-    OverriddenByCharacter.PostHistoryInstructions -> overridden(entry.text, character.postHistoryInstructions)
-    null -> entry.text
+  private fun loreMarkedBy(entry: PresetEntry): RenderedText {
+    val entries = entry.loreMarker?.let(lore::atMarker).orEmpty()
+    return RenderedText(wrappers.worldInfoFormatted(entries.joinedLines()), entries.flatMap { it.ejsErrors })
   }
 
-  private fun history() = Gathered.History(
+  private suspend fun ownText(entry: PresetEntry): RenderedText = when (entry.overriddenByCharacter) {
+    OverriddenByCharacter.MainPrompt -> rendering.overridden(entry.text, character.systemPrompt)
+    OverriddenByCharacter.PostHistoryInstructions ->
+      rendering.overridden(entry.text, character.postHistoryInstructions)
+    null -> rendering.render(entry.text)
+  }
+
+  private suspend fun history() = Gathered.History(
     opening = section(SectionRole.System, wrappers[WrapperPrompt.NewChat], SectionOrigin.NewChat),
     messages = messages.filterNot { it.hidden }.mapNotNull(::message),
     closing = ask.closingInstruction?.let { section(SectionRole.System, wrappers[it], SectionOrigin.Wrapper(it)) },
   )
 
-  private fun exampleMessages(): List<Gathered> =
-    lore.examplesTop().flatMap { loreExamples(it) } +
-      exampleBlocks(character.exampleMessages).flatMap { block ->
-        exampleHeading() + fixed(SectionRole.System, block, SectionOrigin.ExampleMessages)
-      } +
-      lore.examplesBottom().flatMap { loreExamples(it) }
-
-  private fun loreExamples(entry: FiredEntry): List<Gathered> = exampleBlocks(entry.content).flatMap { block ->
-    exampleHeading() + stored(SectionRole.System, block, SectionOrigin.Lorebook(entry.name))
+  private suspend fun exampleMessages(): List<Gathered> {
+    val cards = Examples(rendering.render(character.exampleMessages), SectionOrigin.ExampleMessages)
+    val all = lore.examplesTop().map { it.asExamples() } + cards + lore.examplesBottom().map { it.asExamples() }
+    val blocks = all.flatMap { it.blocks() }
+    if (blocks.isEmpty()) return emptyList()
+    val heading = rendering.render(wrappers[WrapperPrompt.NewExampleChat])
+    val headings = List(blocks.size) { heading.text }.firstCarrying(heading.ejsErrors)
+    return headings.zip(blocks).flatMap { (shownHeading, block) ->
+      stored(SectionRole.System, shownHeading, SectionOrigin.ExampleMessages) +
+        stored(SectionRole.System, block.field, block.origin)
+    }
   }
 
-  private fun exampleHeading(): List<Gathered> =
-    fixed(SectionRole.System, wrappers[WrapperPrompt.NewExampleChat], SectionOrigin.ExampleMessages)
-
-  private fun characterNote(): InChatSection? = character.characterNote?.let { note ->
-    section(note.role.sectionRole, note.text, SectionOrigin.CharacterNote)
+  private suspend fun characterNote(): InChatSection? = character.characterNote?.let { note ->
+    asStored(note.role.sectionRole, rendering.scanned(ScanSource.CharacterDepthPrompt), SectionOrigin.CharacterNote)
       ?.let { InChatSection(note.depth, Injection.CharacterNote, it) }
   }
 
-  private fun fixed(role: SectionRole, text: String, origin: SectionOrigin): List<Gathered> =
-    listOfNotNull(section(role, text, origin)?.let(Gathered::Fixed))
-
-  private fun section(role: SectionRole, text: String, origin: SectionOrigin): AssembledSection? =
-    asStored(role, text.expandMacros(macros), origin)
+  private suspend fun section(role: SectionRole, text: String, origin: SectionOrigin): AssembledSection? =
+    asStored(role, rendering.render(text), origin)
 }
 
 private fun WrapperPrompts.worldInfoFormatted(entries: String): String {
@@ -139,32 +132,38 @@ private fun WrapperPrompts.worldInfoFormatted(entries: String): String {
   return if (entries.isEmpty() || format.isBlank()) entries else format.replace(WORLD_INFO_PLACEHOLDER, entries)
 }
 
-private fun message(message: ChatMessage): AssembledSection? =
-  asStored(message.role.sectionRole, message.shown.text, SectionOrigin.Message(message.id, message.role))
-
-private fun FiredLore.markedBy(entry: PresetEntry): String = entry.loreMarker?.let(::atMarker).orEmpty()
+private fun message(message: ChatMessage): AssembledSection? = asStored(
+  message.role.sectionRole,
+  RenderedText(message.shown.text, emptyList()),
+  SectionOrigin.Message(message.id, message.role),
+)
 
 private fun injected(lore: LoreInChat): InChatSection = InChatSection(
   depth = lore.depth,
   injection = lore.injection,
-  section = AssembledSection.of(
-    PromptSection(lore.role.sectionRole, lore.text),
-    lore.entries.map { SectionPart(SectionOrigin.Lorebook(it.name), it.content) },
-  ),
+  section = AssembledSection.of(PromptSection(lore.role.sectionRole, lore.text), lore.entries.map { it.part() }),
 )
 
-private fun stored(role: SectionRole, text: String, origin: SectionOrigin): List<Gathered> =
-  listOfNotNull(asStored(role, text, origin)?.let(Gathered::Fixed))
+private fun FiredEntry.part() = SectionPart(SectionOrigin.Lorebook(name), content, ejsErrors)
 
-private fun asStored(role: SectionRole, text: String, origin: SectionOrigin): AssembledSection? = text
+private fun stored(role: SectionRole, rendered: RenderedText, origin: SectionOrigin): List<Gathered> =
+  listOfNotNull(asStored(role, rendered, origin)?.let(Gathered::Fixed))
+
+private fun asStored(role: SectionRole, rendered: RenderedText, origin: SectionOrigin): AssembledSection? = rendered
+  .text
   .takeIf(String::isNotBlank)
-  ?.let { AssembledSection.Single(PromptSection(role, it), origin) }
+  ?.let { AssembledSection.Single(PromptSection(role, it), origin, rendered.ejsErrors) }
 
-private fun overridden(original: String, override: String): String =
-  if (override.isBlank()) original else override.replace(ORIGINAL, original)
+private class Examples(val field: RenderedText, val origin: SectionOrigin) {
+  fun blocks(): List<Examples> = field.text.split(exampleStart).filter(String::isNotBlank).map(String::trim)
+    .firstCarrying(field.ejsErrors)
+    .map { Examples(it, origin) }
+}
 
-private fun exampleBlocks(examples: String): List<String> =
-  examples.split(exampleStart).filter(String::isNotBlank).map(String::trim)
+private fun List<String>.firstCarrying(errors: List<EjsError>): List<RenderedText> =
+  take(1).map { RenderedText(it, errors) } + drop(1).map { RenderedText(it, emptyList()) }
+
+private fun FiredEntry.asExamples() = Examples(RenderedText(content, ejsErrors), SectionOrigin.Lorebook(name))
 
 private val DepthRole.sectionRole: SectionRole
   get() = when (this) {

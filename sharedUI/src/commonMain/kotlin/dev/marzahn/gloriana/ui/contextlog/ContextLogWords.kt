@@ -7,6 +7,7 @@ import dev.marzahn.gloriana.logic.contextlog.LogOrigin
 import dev.marzahn.gloriana.logic.contextlog.LoggedSection
 import dev.marzahn.gloriana.logic.contextlog.RequestFailure
 import dev.marzahn.gloriana.logic.contextlog.RequestKind
+import dev.marzahn.gloriana.logic.template.ejs.EjsError
 import dev.marzahn.gloriana.logic.tokens.CountKind
 import dev.marzahn.gloriana.logic.tokens.TokenCount
 import dev.marzahn.gloriana.ui.presets.title
@@ -16,6 +17,11 @@ import dev.marzahn.gloriana.ui.resources.ic_forum
 import dev.marzahn.gloriana.ui.resources.ic_menu_book
 import dev.marzahn.gloriana.ui.resources.ic_person
 import dev.marzahn.gloriana.ui.resources.ic_view_list
+import dev.marzahn.gloriana.ui.resources.log_ejs_failed
+import dev.marzahn.gloriana.ui.resources.log_ejs_failed_at_line
+import dev.marzahn.gloriana.ui.resources.log_ejs_field_out_of_time
+import dev.marzahn.gloriana.ui.resources.log_ejs_out_of_memory
+import dev.marzahn.gloriana.ui.resources.log_ejs_request_out_of_time
 import dev.marzahn.gloriana.ui.resources.log_estimate
 import dev.marzahn.gloriana.ui.resources.log_history_messages
 import dev.marzahn.gloriana.ui.resources.log_kind_continue
@@ -109,6 +115,17 @@ internal fun rowName(row: PromptRow.Section): String = when (val origin = row.or
   is LogOrigin.Persona -> origin.name
   is LogOrigin.Wrapper -> stringResource(origin.prompt.title)
   is LogOrigin.Lorebook -> origin.name
+}
+
+@Composable
+internal fun ejsErrorLine(error: EjsError): String = when (error) {
+  is EjsError.Threw -> when (val line = error.line) {
+    null -> stringResource(Res.string.log_ejs_failed, error.message)
+    else -> stringResource(Res.string.log_ejs_failed_at_line, error.message, line)
+  }
+  EjsError.FieldOutOfTime -> stringResource(Res.string.log_ejs_field_out_of_time)
+  EjsError.GenerationOutOfTime -> stringResource(Res.string.log_ejs_request_out_of_time)
+  EjsError.OutOfMemory -> stringResource(Res.string.log_ejs_out_of_memory)
 }
 
 @Composable

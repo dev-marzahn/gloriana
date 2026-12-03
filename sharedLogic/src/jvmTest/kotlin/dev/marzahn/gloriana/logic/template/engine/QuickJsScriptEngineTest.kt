@@ -25,6 +25,25 @@ class QuickJsScriptEngineTest {
   }
 
   @Test
+  fun aPromiseComesBackAsTheValueItSettlesTo() = withSession { session ->
+    assertEquals(ScriptResult.Value("5"), session.evaluate("Promise.resolve(5)"))
+    assertEquals(ScriptResult.Value("6"), session.evaluate("(async () => { await null; return 6 })()"))
+  }
+
+  @Test
+  fun aRejectedPromiseFailsWithItsMessage() = withSession { session ->
+    val result = session.evaluate("Promise.reject(new Error('later'))")
+
+    assertIs<ScriptResult.Failed>(result)
+    assertTrue("later" in result.message, result.message)
+  }
+
+  @Test
+  fun aLoopInsideAnAwaitedJobStopsAtItsTimeLimit() = withSession(perCall = 50.milliseconds) { session ->
+    assertEquals(ScriptResult.OutOfTime, session.evaluate("(async () => { await null; for (;;) {} })()"))
+  }
+
+  @Test
   fun aThrowFailsWithItsMessage() = withSession { session ->
     val result = session.evaluate("throw new Error('no such Character')")
 

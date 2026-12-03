@@ -3,6 +3,7 @@ package dev.marzahn.gloriana.logic.contextlog
 import dev.marzahn.gloriana.logic.chat.MessageRole
 import dev.marzahn.gloriana.logic.connection.api.SectionRole
 import dev.marzahn.gloriana.logic.presets.WrapperPrompt
+import dev.marzahn.gloriana.logic.template.ejs.EjsError
 import dev.marzahn.gloriana.logic.tokens.TokenCount
 import kotlinx.serialization.Serializable
 import kotlin.time.Instant
@@ -64,7 +65,13 @@ sealed interface LogOrigin {
   data object Greeting : FromChat
 }
 
-data class LoggedSection(val origin: LogOrigin, val role: SectionRole, val text: String, val count: TokenCount)
+data class LoggedSection(
+  val origin: LogOrigin,
+  val role: SectionRole,
+  val text: String,
+  val count: TokenCount,
+  val ejsErrors: List<EjsError>,
+)
 
 @Serializable
 data class FiredLorebookEntry(val name: String, val lorebook: String, val keys: List<String>)

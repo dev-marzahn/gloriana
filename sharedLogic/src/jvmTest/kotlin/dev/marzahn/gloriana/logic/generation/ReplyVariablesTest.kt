@@ -18,6 +18,7 @@ import kotlin.uuid.Uuid
 
 private const val WRITTEN_BY_THE_PROMPT = "{{incvar::turns}}{{setglobalvar::weather::rain}}"
 private const val COUNTED_BY_THE_PROMPT = "{{incglobalvar::visits}}"
+private const val SET_BY_EJS = "<% setvar('mood', 'calm'); setvar('weather', 'rain', 'global') %>Ada"
 
 class ReplyVariablesTest {
   @TempDir
@@ -75,6 +76,32 @@ class ReplyVariablesTest {
 
     assertEquals(mapOf("turns" to "2"), variables.chat(chat.id))
     assertEquals(mapOf("weather" to "rain"), variables.global())
+  }
+
+  @Test
+  fun ejsSetvarCommitsWithTheReplyAndNotBefore() = runBlocking {
+    val chat = harness.chat(description = SET_BY_EJS)
+    harness.gate.close()
+    harness.sent(chat.id, "Hi.")
+    promptSent(chat.id)
+
+    assertEquals(emptyMap(), variables.chat(chat.id))
+    harness.gate.open()
+    harness.settled(chat.id)
+
+    assertEquals(mapOf("mood" to "calm"), variables.chat(chat.id))
+    assertEquals(mapOf("weather" to "rain"), variables.global())
+  }
+
+  @Test
+  fun aFailedReplyLeavesWhatEjsSetUnwritten() = runBlocking {
+    val chat = harness.chat("delay-3000", streaming = false, description = SET_BY_EJS)
+
+    harness.sent(chat.id, "Hi.")
+    assertIs<LiveReply.Failed>(harness.settled(chat.id))
+
+    assertEquals(emptyMap(), variables.chat(chat.id))
+    assertEquals(emptyMap(), variables.global())
   }
 
   @Test

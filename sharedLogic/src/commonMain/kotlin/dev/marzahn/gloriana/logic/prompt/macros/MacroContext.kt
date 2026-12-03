@@ -23,7 +23,14 @@ class MacroContext private constructor(
   val random: Random,
   val pickSeed: Long,
   val variables: VariableSession,
+  private val filled: Map<CoreMacro, String> = emptyMap(),
 ) {
+  fun filling(macro: CoreMacro, value: String): MacroContext =
+    MacroContext(character, characterPronouns, persona, clock, random, pickSeed, variables, filled + (macro to value))
+
+  internal fun filledOr(macro: CoreMacro, unfilled: String): Expansion =
+    filled[macro]?.let(Expansion::Verbatim) ?: Expansion.Expanded(unfilled)
+
   companion object {
     fun inChat(
       character: CharacterFields,
