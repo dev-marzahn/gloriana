@@ -72,7 +72,8 @@
     <string name="lorebook_entry_use_chance_hint">Off: always sent when it matches.</string>
     <string name="lorebook_entry_chance">Chance</string>
     <string name="lorebook_entry_chance_hint">How likely it is sent when it matches.</string>
-    <string name="lorebook_entry_chance_range">0 to 100%%</string>
+    <string name="lorebook_entry_chance_range">0 to 100%</string>
+    <string name="lorebook_entry_chance_value">%1$d%</string>
     <string name="lorebook_entry_ignore_budget">Ignore the budget</string>
     <string name="lorebook_entry_ignore_budget_hint">Sent even when the Lorebooks' token budget is used up.</string>
 

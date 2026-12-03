@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Icon
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -30,11 +31,14 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import dev.marzahn.gloriana.ui.components.FieldNote
 import dev.marzahn.gloriana.ui.components.GlorianaTextField
@@ -201,14 +205,22 @@ private fun Chip(chip: String, selected: Boolean, onRemove: () -> Unit) {
     Text(chip, style = GlorianaTheme.type.material.bodyMedium, color = colors.text)
     Box(
       Modifier
-        .size(ChipCloseTarget)
+        .reachingPast(ChipCloseTarget)
         .tappable(shape, onClick = onRemove)
-        .semantics { contentDescription = remove },
+        .semantics { contentDescription = remove }
+        .minimumInteractiveComponentSize()
+        .size(ChipCloseTarget),
       contentAlignment = Alignment.Center,
     ) {
       Icon(painterResource(Res.drawable.ic_close), null, Modifier.size(ChipCloseIcon), tint = colors.textMuted)
     }
   }
+}
+
+private fun Modifier.reachingPast(drawn: Dp): Modifier = layout { measurable, _ ->
+  val target = measurable.measure(Constraints())
+  val side = drawn.roundToPx()
+  layout(side, side) { target.place((side - target.width) / 2, (side - target.height) / 2) }
 }
 
 @Composable

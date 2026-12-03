@@ -90,7 +90,7 @@ fun GlorianaSlider(
   value: Double?,
   scale: SliderScale,
   rangeText: String,
-  shown: (Double) -> String,
+  shown: @Composable (Double) -> String,
   onChange: (Double?) -> Unit,
   modifier: Modifier = Modifier,
   trackModifier: Modifier = Modifier,
@@ -99,7 +99,7 @@ fun GlorianaSlider(
 ) {
   val state = SliderState.of(value, scale)
   val notSent = stringResource(Res.string.slider_not_sent)
-  val boxText = state.value?.let(shown) ?: notSent
+  val boxText = state.value?.let { shown(it) } ?: notSent
   val spoken = when (state) {
     is SliderState.OutOfRange -> stringResource(Res.string.slider_out_of_range, boxText)
     else -> boxText

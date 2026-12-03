@@ -54,7 +54,7 @@ fun SamplerRow(
         value = (sampler.entry(text) as? SamplerEntry.Set)?.value?.toDouble(),
         scale = scale,
         rangeText = rangeText(range),
-        shown = Double::signed,
+        shown = { it.signed() },
         onChange = { value -> onChange(value?.shown().orEmpty()) },
         trackModifier = controlModifier,
         error = errorText,

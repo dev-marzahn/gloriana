@@ -11,6 +11,7 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
@@ -62,6 +63,7 @@ import dev.marzahn.gloriana.ui.testing.WithoutSystemBars
 import dev.marzahn.gloriana.ui.testing.importedCharacter
 import dev.marzahn.gloriana.ui.testing.setProgress
 import dev.marzahn.gloriana.ui.testing.sliderNamed
+import dev.marzahn.gloriana.ui.testing.sliderShowing
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import dev.marzahn.gloriana.ui.theme.WidthClass
 import kotlinx.coroutines.flow.first
@@ -298,6 +300,21 @@ class LorebookEntryScreenTest {
       waitUntil(timeoutMillis = WAIT_MILLIS) { library.storedEntry(lorebook) != seeded }
       assertEquals(listOf(older), library.storedEntry(lorebook).characterFilter.characterIds)
       assertFalse(newer in library.storedEntry(lorebook).characterFilter.characterIds)
+    }
+  }
+
+  @Test
+  fun chanceReadsAsAPercentage() = runComposeUiTest {
+    LiveLibrary.use { library ->
+      val lorebook = library.storedLorebook()
+      showEntry(library, lorebook)
+      tapNth(hasText("More settings") and hasClickAction())
+      tapNth(toggle("Use the chance"))
+      onNode(sliderNamed("Chance")).performScrollTo().setProgress(CHANCE.toFloat())
+
+      waitFor(sliderShowing("Chance", "$CHANCE%"))
+      onNode(sliderNamed("Chance")).assert(hasContentDescription("Chance, 0 to 100%"))
+      onNode(hasText("$CHANCE%"), useUnmergedTree = true).assertExists()
     }
   }
 

@@ -4,7 +4,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -25,11 +24,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import dev.marzahn.gloriana.ui.theme.GlorianaIndication
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
@@ -43,7 +44,7 @@ private val SegmentMinHeight = 30.dp
 
 class Segment<T>(val value: T, val label: String)
 
-enum class SegmentWidth { Scrolling, Filling }
+enum class SegmentWidth { Scrolling, Filling, FillingWhereItFits }
 
 @Composable
 fun <T> SegmentedControl(
@@ -58,24 +59,62 @@ fun <T> SegmentedControl(
   val shapes = GlorianaTheme.shapes
   val track = Modifier.background(colors.surface2, shapes.control).padding(TrackInset).selectableGroup()
   var chosenSpan by remember { mutableStateOf<IntRange?>(null) }
-  val row = @Composable { rowModifier: Modifier ->
-    Row(rowModifier.then(track), verticalAlignment = Alignment.CenterVertically) {
-      segments.forEach { segment ->
-        val chosen = segment.value == selected
-        val placed = if (chosen) Modifier.onPlaced { chosenSpan = it.horizontalSpan() } else Modifier
-        SegmentView(segment, chosen, enabled, width, { onSelect(segment.value) }, placed)
-      }
+  val segmentViews = @Composable { each: Modifier ->
+    segments.forEach { segment ->
+      val chosen = segment.value == selected
+      val placed = if (chosen) Modifier.onPlaced { chosenSpan = it.horizontalSpan() } else Modifier
+      SegmentView(segment, chosen, enabled, { onSelect(segment.value) }, placed.then(each))
     }
   }
   when (width) {
-    SegmentWidth.Filling -> row(modifier.fillMaxWidth())
-    SegmentWidth.Scrolling -> {
-      val scroll = rememberScrollState()
-      var viewport by remember { mutableIntStateOf(0) }
-      LaunchedEffect(chosenSpan, viewport) { chosenSpan?.let { scroll.show(it, viewport) } }
-      Box(modifier.fillMaxWidth().onSizeChanged { viewport = it.width }.horizontalScroll(scroll)) { row(Modifier) }
+    SegmentWidth.Filling ->
+      Row(modifier.fillMaxWidth().then(track), verticalAlignment = Alignment.CenterVertically) {
+        segmentViews(Modifier.weight(1f))
+      }
+    SegmentWidth.Scrolling -> Box(modifier.then(rememberTrackScroll(chosenSpan))) {
+      Row(track, verticalAlignment = Alignment.CenterVertically) { segmentViews(Modifier) }
+    }
+    SegmentWidth.FillingWhereItFits ->
+      SpreadRow(modifier.then(rememberTrackScroll(chosenSpan)).then(track)) { segmentViews(Modifier) }
+  }
+}
+
+@Composable
+private fun rememberTrackScroll(chosenSpan: IntRange?): Modifier {
+  val scroll = rememberScrollState()
+  var viewport by remember { mutableIntStateOf(0) }
+  LaunchedEffect(chosenSpan, viewport) { chosenSpan?.let { scroll.show(it, viewport) } }
+  return Modifier.fillMaxWidth().onSizeChanged { viewport = it.width }.horizontalScroll(scroll)
+}
+
+@Composable
+private fun SpreadRow(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+  Layout(content, modifier) { measurables, constraints ->
+    val widths = spreadWidths(measurables.map { it.maxIntrinsicWidth(constraints.maxHeight) }, constraints.minWidth)
+    val placeables = measurables.zip(widths) { measurable, width ->
+      measurable.measure(Constraints(minWidth = width, maxWidth = width, maxHeight = constraints.maxHeight))
+    }
+    val height = placeables.maxOfOrNull { it.height } ?: 0
+    layout(maxOf(widths.sum(), constraints.minWidth), height) {
+      var x = 0
+      placeables.forEach { placeable ->
+        placeable.place(x, (height - placeable.height) / 2)
+        x += placeable.width
+      }
     }
   }
+}
+
+internal fun spreadWidths(naturals: List<Int>, least: Int): List<Int> {
+  val extra = least - naturals.sum()
+  if (naturals.isEmpty() || extra <= 0) return naturals
+  val equal = least / naturals.size
+  val widths = if (naturals.all { it <= equal }) {
+    naturals.map { equal }
+  } else {
+    naturals.map { it + extra / naturals.size }
+  }
+  return widths.dropLast(1) + (widths.last() + least - widths.sum())
 }
 
 private fun LayoutCoordinates.horizontalSpan(): IntRange {
@@ -94,21 +133,18 @@ private suspend fun ScrollState.show(span: IntRange, viewport: Int) {
 }
 
 @Composable
-private fun RowScope.SegmentView(
+private fun SegmentView(
   segment: Segment<*>,
   chosen: Boolean,
   enabled: Boolean,
-  width: SegmentWidth,
   onClick: () -> Unit,
   modifier: Modifier = Modifier,
 ) {
   val colors = GlorianaTheme.colors
   val shape = RoundedCornerShape(GlorianaTheme.shapes.controlRadius - TrackInset)
   val fill by animateLookColor(if (chosen) colors.raised else Color.Transparent)
-  val sized = if (width == SegmentWidth.Filling) Modifier.weight(1f) else Modifier
   Box(
     modifier
-      .then(sized)
       .selectable(
         chosen,
         enabled = enabled,

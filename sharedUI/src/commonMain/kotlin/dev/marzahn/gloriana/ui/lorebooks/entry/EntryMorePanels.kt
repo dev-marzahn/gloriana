@@ -50,6 +50,7 @@ import dev.marzahn.gloriana.ui.resources.lorebook_entry_chance
 import dev.marzahn.gloriana.ui.resources.lorebook_entry_chance_budget
 import dev.marzahn.gloriana.ui.resources.lorebook_entry_chance_hint
 import dev.marzahn.gloriana.ui.resources.lorebook_entry_chance_range
+import dev.marzahn.gloriana.ui.resources.lorebook_entry_chance_value
 import dev.marzahn.gloriana.ui.resources.lorebook_entry_character_tags
 import dev.marzahn.gloriana.ui.resources.lorebook_entry_character_tags_hint
 import dev.marzahn.gloriana.ui.resources.lorebook_entry_collapsed
@@ -316,7 +317,7 @@ private fun ChancePanel(input: EntryInput) {
           value = fields.probability.toDouble(),
           scale = ChanceScale,
           rangeText = stringResource(Res.string.lorebook_entry_chance_range),
-          shown = { it.roundToInt().toString() },
+          shown = { chance -> stringResource(Res.string.lorebook_entry_chance_value, chance.roundToInt()) },
           onChange = { chance -> chance?.let { input.edit { copy(probability = it.roundToInt()) } } },
           enabled = fields.useProbability,
         )
@@ -451,6 +452,7 @@ private fun FiltersPanel(input: EntryInput, characters: FilterCharacters) {
           fields.pickedTriggers,
           { picked -> input.edit { withTriggers(picked) } },
           hint = stringResource(Res.string.lorebook_entry_sent_on_hint),
+          optional = true,
         )
       },
     ),

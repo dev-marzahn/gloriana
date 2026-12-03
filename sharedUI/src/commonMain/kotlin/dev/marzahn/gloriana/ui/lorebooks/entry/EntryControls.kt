@@ -139,10 +139,11 @@ internal fun <T> CheckboxRows(
   checked: Set<T>,
   onChange: (Set<T>) -> Unit,
   hint: String? = null,
+  optional: Boolean = false,
 ) {
   val columns = if (GlorianaTheme.widthClass == WidthClass.Expanded) CHECKBOX_COLUMNS_EXPANDED else 1
   val rows = options.chunked((options.size + columns - 1) / columns)
-  LabelledField(label, hint = hint?.let(::AnnotatedString)) {
+  LabelledField(label, hint = hint?.let(::AnnotatedString), optional = optional) {
     Row(Modifier.fillMaxWidth()) {
       rows.forEach { column ->
         Column(Modifier.weight(1f)) {

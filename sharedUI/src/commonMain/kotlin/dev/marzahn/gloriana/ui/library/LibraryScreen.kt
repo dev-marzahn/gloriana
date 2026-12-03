@@ -32,6 +32,7 @@ import dev.marzahn.gloriana.ui.components.EmptyBlock
 import dev.marzahn.gloriana.ui.components.ErrorNote
 import dev.marzahn.gloriana.ui.components.InfoBox
 import dev.marzahn.gloriana.ui.components.Segment
+import dev.marzahn.gloriana.ui.components.SegmentWidth
 import dev.marzahn.gloriana.ui.components.SegmentedControl
 import dev.marzahn.gloriana.ui.files.FileChoice
 import dev.marzahn.gloriana.ui.files.rememberFilePicker
@@ -98,7 +99,7 @@ fun LibraryScreen(modifier: Modifier = Modifier) {
 @Composable
 private fun LibraryKindPicker(kind: LibraryKind, onPick: (LibraryKind) -> Unit) {
   val segments = LibraryKind.entries.map { Segment(it, stringResource(it.label)) }
-  SegmentedControl(segments, kind, onPick)
+  SegmentedControl(segments, kind, onPick, width = SegmentWidth.FillingWhereItFits)
 }
 
 private val LibraryKind.label: StringResource
