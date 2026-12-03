@@ -10,7 +10,6 @@ import dev.marzahn.gloriana.logic.lorebook.sentOn
 import dev.marzahn.gloriana.logic.prompt.TimedStateWrite
 import dev.marzahn.gloriana.logic.template.ejs.EjsError
 import dev.marzahn.gloriana.logic.template.ejs.RenderedText
-import kotlin.random.Random
 import kotlin.uuid.Uuid
 
 private const val BUDGET_PERCENT = 25
@@ -65,7 +64,7 @@ class LorebookActivation(
     val candidates = candidatesOf(scanned)
     val timed = TimedEffects(turn.timedState, candidates.associate { it.id to it.fields }, turn.chatLength)
     val reading = KeyReading(expandKey, regex)
-    val run = ActivationRun(scan, turn.generationType, candidates, budget, timed, reading, render, turn.draws())
+    val run = ActivationRun(scan, turn, candidates, budget, timed, reading, render)
     val fired = run.fired()
     return Activation(scanned, fired, timed.writesAfter(fired.map { it.entry }), run.failedKeys)
   }
@@ -77,7 +76,9 @@ internal class Candidate(val entry: LorebookEntry, val lorebookName: String) {
   val decorated: Decorated = decorated(fields.content)
   val name: String get() = fields.comment.ifBlank { fields.keys.joinToString(", ") }
 
-  fun canFire(generationType: GenerationType): Boolean = !fields.disabled && fields.sentOn(generationType.trigger)
+  fun canFire(turn: LoreTurn): Boolean = !fields.disabled &&
+    fields.sentOn(turn.generationType.trigger) &&
+    fields.characterFilter.admits(turn.chatCharacters)
 }
 
 internal class Triggered(val candidate: Candidate, val keys: List<String>) {
@@ -102,14 +103,14 @@ private data class ScanReach(val depth: Int?, val alsoScans: Set<ScanSource>)
 
 private class ActivationRun(
   private val scan: LoreScan,
-  private val generationType: GenerationType,
+  private val turn: LoreTurn,
   private val candidates: List<Candidate>,
   private val budget: LoreBudget,
   private val timed: TimedEffects,
   private val reading: KeyReading,
   private val render: EntryRendering,
-  private val draws: Random,
 ) {
+  private val draws = turn.draws()
   private val activated = LinkedHashMap<Uuid, FiredEntry>()
   private val failedProbability = mutableSetOf<Uuid>()
   private val failures = LinkedHashMap<Pair<Uuid, String>, FailedKey>()
@@ -151,7 +152,7 @@ private class ActivationRun(
 
   private fun considered(candidate: Candidate, step: ScanStep): Boolean = when {
     candidate.id in failedProbability || candidate.id in activated -> false
-    !candidate.canFire(generationType) || timed.isDelayed(candidate.id) -> false
+    !candidate.canFire(turn) || timed.isDelayed(candidate.id) -> false
     else -> timed.isSticky(candidate.id) || (!timed.onCooldown(candidate.id) && step.admits(candidate.fields))
   }
 

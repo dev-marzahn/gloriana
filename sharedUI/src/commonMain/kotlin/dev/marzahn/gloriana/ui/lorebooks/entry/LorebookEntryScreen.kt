@@ -51,11 +51,11 @@ import org.koin.compose.viewmodel.koinViewModel
 @Composable
 internal fun LorebookEntryScreen(route: LorebookEntryRoute, modifier: Modifier = Modifier) {
   val viewModel = rememberLorebookPage(route)
-  val characters: CharacterNamesViewModel = koinViewModel()
+  val characters: FilterCharactersViewModel = koinViewModel()
   val navigator = LocalShellNavigator.current
   LaunchedEffect(viewModel) { viewModel.focusName.collect { navigator.pop(Destination.Library) } }
   val state by viewModel.state.collectAsStateWithLifecycle()
-  val characterNames by characters.names.collectAsStateWithLifecycle()
+  val filterCharacters by characters.characters.collectAsStateWithLifecycle()
   val page = state as? LorebookPageState.Shown
   val entry = page?.draft?.entries?.firstOrNull { it.id == route.entryId }
   LorebookEntryContent(
@@ -63,7 +63,7 @@ internal fun LorebookEntryScreen(route: LorebookEntryRoute, modifier: Modifier =
     EntryPageActions(
       onLeave = { navigator.pop(Destination.Library) },
       onIntent = viewModel::on,
-      characterNames = characterNames,
+      filterCharacters = filterCharacters,
     ),
     modifier,
   )
@@ -85,7 +85,7 @@ internal class EntryPage(val lorebookPage: LorebookPageState.Shown, val entry: L
 internal class EntryPageActions(
   val onLeave: () -> Unit = {},
   val onIntent: (LorebookIntent) -> Unit = {},
-  val characterNames: CharacterNames = CharacterNames.Reading,
+  val filterCharacters: FilterCharacters = FilterCharacters.Reading,
 )
 
 @Composable
@@ -131,7 +131,7 @@ private fun EntryPageBody(page: EntryPage, numbers: EntryNumbers, actions: Entry
       verticalArrangement = Arrangement.spacedBy(GlorianaTheme.spacing.s24),
     ) {
       MoreSettingsFold(unfolded, { unfolded = !unfolded })
-      if (unfolded) OtherSettings(input, actions.characterNames)
+      if (unfolded) OtherSettings(input, actions.filterCharacters)
     }
   }
 }

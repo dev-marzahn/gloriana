@@ -1,6 +1,6 @@
 package dev.marzahn.gloriana.ui.lorebooks
 
-import dev.marzahn.gloriana.ui.lorebooks.entry.CharacterNamesViewModel
+import dev.marzahn.gloriana.ui.lorebooks.entry.FilterCharactersViewModel
 import dev.marzahn.gloriana.ui.lorebooks.entry.LorebookEntryScreen
 import org.koin.core.annotation.KoinExperimentalAPI
 import org.koin.dsl.module
@@ -17,6 +17,6 @@ val lorebooksUiModule = module {
   viewModel<LorebookViewModel>()
   navigation<LorebookRoute> { route -> LorebookScreen(route) }
   navigation<NewLorebookRoute> { route -> LorebookScreen(route) }
-  viewModel<CharacterNamesViewModel>()
+  viewModel<FilterCharactersViewModel>()
   navigation<LorebookEntryRoute> { route -> LorebookEntryScreen(route) }
 }

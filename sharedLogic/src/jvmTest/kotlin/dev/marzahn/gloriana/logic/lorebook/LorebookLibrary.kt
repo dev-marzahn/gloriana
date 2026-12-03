@@ -83,7 +83,7 @@ fun lorebook(name: String = "Harbor town", global: Boolean = false) = Lorebook(
         alsoScans = setOf(ScanSource.PersonaDescription),
         sticky = 2,
         caseSensitive = true,
-        characterFilter = CharacterFilter(names = listOf("Ada"), exclude = true),
+        characterFilter = CharacterFilter(listOf(UuidV7IdFactory.newId()), exclude = true),
         extra = buildJsonObject { put("someExtension", JsonPrimitive(7)) },
       ),
     ),

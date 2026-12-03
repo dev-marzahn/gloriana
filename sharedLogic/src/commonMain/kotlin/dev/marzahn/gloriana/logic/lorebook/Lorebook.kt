@@ -65,10 +65,15 @@ data class LorebookEntryFields(
 
 @Serializable
 data class CharacterFilter(
-  val names: List<String> = emptyList(),
+  val characterIds: List<Uuid> = emptyList(),
   val tags: List<String> = emptyList(),
   val exclude: Boolean = false,
-)
+) {
+  fun admits(chatCharacters: Set<Uuid>): Boolean =
+    characterIds.isEmpty() || characterIds.any { it in chatCharacters } != exclude
+
+  fun without(characterId: Uuid): CharacterFilter = copy(characterIds = characterIds - characterId)
+}
 
 @Serializable
 enum class KeyLogic {

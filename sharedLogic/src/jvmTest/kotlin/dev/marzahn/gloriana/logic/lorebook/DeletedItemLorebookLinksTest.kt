@@ -8,6 +8,7 @@ import dev.marzahn.gloriana.logic.lorebook.storage.LorebookTimedStatesEntityType
 import dev.marzahn.gloriana.logic.personas.wren
 import dev.marzahn.gloriana.logic.settings.DefaultedDeleteResult
 import dev.marzahn.gloriana.logic.storage.RowKey
+import dev.marzahn.gloriana.logic.storage.UuidV7IdFactory
 import dev.marzahn.gloriana.logic.variables.VariableWrite
 import dev.marzahn.gloriana.logic.variables.VariableWrites
 import dev.marzahn.gloriana.logic.variables.storage.ChatVariablesEntityType
@@ -37,6 +38,23 @@ class DeletedItemLorebookLinksTest {
       assertEquals(emptyList(), library.repository.attachedTo(AttachTarget.Character(ada.id)).first())
       assertEquals(listOf(harbor.id), library.attachedIds(AttachTarget.Character(bo.id)))
       assertEquals(listOf(RowKey.JoinRow(harbor.id, ada.id)), library.tombstoneKeys(LorebookAttachmentsEntityType))
+    }
+  }
+
+  @Test
+  fun deletingACharacterTakesItOutOfEveryEntrysFilter() = runTest {
+    LorebookLibrary(directory).use { library ->
+      val ada = library.chats.character()
+      val bo = library.chats.character(name = "Bo")
+      val filter = CharacterFilter(listOf(ada.id, bo.id), tags = listOf("sailor"), exclude = true)
+      val fields = LorebookEntryFields(keys = listOf("a"), characterFilter = filter)
+      val filtered = LorebookEntry(UuidV7IdFactory.newId(), fields)
+      val harbor = library.created(lorebook().copy(entries = listOf(filtered)))
+
+      library.chats.characters.deletes.delete(ada.id, ChatsOfDeletedCharacter.Keep)
+
+      val left = library.stored(harbor.id)?.entries?.single()?.fields?.characterFilter
+      assertEquals(CharacterFilter(listOf(bo.id), tags = listOf("sailor"), exclude = true), left)
     }
   }
 

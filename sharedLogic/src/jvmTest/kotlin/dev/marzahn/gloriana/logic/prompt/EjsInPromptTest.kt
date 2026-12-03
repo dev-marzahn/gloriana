@@ -62,6 +62,7 @@ private fun assembled(
       PersonaInPrompt("Sam", "", Pronouns.None),
       PresetContent(entries, wrappers),
       lorebooks,
+      chatCharacters = emptySet(),
     ),
     emptyList(),
     PromptAsk.NextReply,

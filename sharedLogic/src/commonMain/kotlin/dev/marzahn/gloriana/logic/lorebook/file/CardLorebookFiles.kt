@@ -2,6 +2,7 @@ package dev.marzahn.gloriana.logic.lorebook.file
 
 import dev.marzahn.gloriana.logic.characters.CardLorebookStore
 import dev.marzahn.gloriana.logic.characters.FileLorebook
+import dev.marzahn.gloriana.logic.characters.CharacterLookup
 import dev.marzahn.gloriana.logic.characters.LorebooksOnUpdate
 import dev.marzahn.gloriana.logic.characters.storage.matchKey
 import dev.marzahn.gloriana.logic.lorebook.Lorebook
@@ -23,6 +24,7 @@ internal class CardLorebookFiles(
   private val attachments: LorebookAttachmentDao,
   private val writes: LorebookWrites,
   private val attachmentWrites: AttachmentWrites,
+  private val characters: CharacterLookup,
   private val ids: IdFactory,
 ) : CardLorebookStore {
   override suspend fun onUpdate(characterId: Uuid, kept: FileLorebook?, fromFile: FileLorebook?): LorebooksOnUpdate =
@@ -38,7 +40,7 @@ internal class CardLorebookFiles(
     }
 
   override suspend fun attachFromFile(characterId: Uuid, fromFile: FileLorebook) {
-    val fresh = CharacterBook.read(fromFile.book, fromFile.characterName, ids)
+    val fresh = CharacterBook.read(fromFile.book, fromFile.characterName, ids, characters.fileNames())
     val match = matching(attachments.attachedNewestFirst(characterId), fromFile)
       ?.let { lorebooks.rows(it.id)?.toLorebook() }
     val written = match?.withEntriesOf(fresh) ?: fresh
@@ -50,7 +52,7 @@ internal class CardLorebookFiles(
   override suspend fun cardBook(characterId: Uuid): JsonObject? = database.readTransaction {
     attachments.cardLorebook(characterId)
       ?.let { lorebooks.rows(it)?.toLorebook() }
-      ?.let(CharacterBook::write)
+      ?.let { CharacterBook.write(it, characters.fileNames()) }
   }
 
   private fun matching(attached: List<AttachedLorebook>, fromFile: FileLorebook): AttachedLorebook? =

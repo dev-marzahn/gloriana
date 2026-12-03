@@ -43,6 +43,12 @@ internal interface LorebookDao {
   @Query("SELECT * FROM $LOREBOOK_ENTRIES_TABLE WHERE lorebookId = :lorebookId")
   suspend fun entriesOf(lorebookId: Uuid): List<LorebookEntryEntity>
 
+  @Query(
+    "SELECT * FROM $LOREBOOK_ENTRIES_TABLE WHERE EXISTS " +
+      "(SELECT 1 FROM json_each(fields, '$.characterFilter.characterIds') WHERE value = :characterId)",
+  )
+  suspend fun entriesFilteringOn(characterId: String): List<LorebookEntryEntity>
+
   @Query("SELECT id FROM $LOREBOOK_ENTRIES_TABLE WHERE id IN (:entryIds) AND lorebookId != :lorebookId")
   suspend fun entryIdsOfOtherLorebooks(lorebookId: Uuid, entryIds: List<Uuid>): List<Uuid>
 

@@ -51,16 +51,17 @@ class EmbeddedLorebookTest {
   fun close() = lorebooks.close()
 
   @Test
-  fun importExportAndImportAgainKeepsEveryEntryField() = runTest {
+  fun importExportAndImportAgainKeepsEveryEntryFieldWithTheFilterOnTheCardsCharacter() = runTest {
     val written = everyFieldLorebook()
-    val wren = characters.importedCharacter(cardWith(CharacterBook.write(written)))
+    val wren = characters.importedCharacter(cardWith(CharacterBook.write(written, everyFieldNamesCalling("Wren"))))
     val attached = characters.attachedLorebooks(wren.id).single()
 
     val (_, json) = characters.export(wren.id, CardFormat.Json)
     val again = characters.importedCharacter(CorpusFile("again.json", json))
 
-    assertEquals(written.entryFields(), attached.entryFields())
-    assertEquals(attached.entryFields(), characters.attachedLorebooks(again.id).single().entryFields())
+    assertEquals(written.filteredTo(wren.id).entryFields(), attached.entryFields())
+    val bothWrens = written.filteredTo(wren.id, again.id).entryFields()
+    assertEquals(bothWrens, characters.attachedLorebooks(again.id).single().entryFields())
     assertEquals(written.name, characters.attachedLorebooks(again.id).single().name)
   }
 
@@ -74,13 +75,14 @@ class EmbeddedLorebookTest {
 
   @Test
   fun aLibraryFromBeforeLorebooksGetsItsKeptLorebookAttachedOnce() = runTest {
-    val wren = keptFromBeforeLorebooks(CharacterBook.write(everyFieldLorebook("Harbor")))
+    val book = CharacterBook.write(everyFieldLorebook("Harbor"), everyFieldNamesCalling("Wren"))
+    val wren = keptFromBeforeLorebooks(book)
 
     repeat(2) { keptLorebooksAttachedAtStart() }
 
     val attached = characters.attachedLorebooks(wren)
     assertEquals(listOf("Harbor"), attached.map { it.name })
-    assertEquals(everyFieldLorebook().entryFields(), attached.single().entryFields())
+    assertEquals(everyFieldLorebook().filteredTo(wren).entryFields(), attached.single().entryFields())
     assertFalse(characters.character(wren).kept.hasEmbeddedLorebook)
     assertFalse("character_book" in storedCardJson(wren))
     assertEquals("Harbor", exportedBookName(wren))

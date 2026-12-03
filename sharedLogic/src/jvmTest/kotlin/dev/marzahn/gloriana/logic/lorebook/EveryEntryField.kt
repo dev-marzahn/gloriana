@@ -1,9 +1,26 @@
 package dev.marzahn.gloriana.logic.lorebook
 
+import dev.marzahn.gloriana.logic.characters.storage.CharacterNameRow
+import dev.marzahn.gloriana.logic.lorebook.file.CharacterFileNames
 import dev.marzahn.gloriana.logic.lorebook.file.FileExtras
 import dev.marzahn.gloriana.logic.storage.UuidV7IdFactory
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlin.uuid.Uuid
+
+internal val everyFieldCharacter = CharacterNameRow(Uuid.parse("0190a5c2-7b1e-7000-8000-00000000ada0"), "Ada")
+
+internal val everyFieldNames = CharacterFileNames(listOf(everyFieldCharacter))
+
+internal fun everyFieldNamesCalling(name: String) = CharacterFileNames(listOf(everyFieldCharacter.copy(name = name)))
+
+internal fun Lorebook.filteredTo(vararg characterIds: Uuid) = copy(
+  entries = entries.map { entry ->
+    val filter = entry.fields.characterFilter
+    val ids = filter.characterIds.flatMap { if (it == everyFieldCharacter.id) characterIds.toList() else listOf(it) }
+    entry.copy(fields = entry.fields.copy(characterFilter = filter.copy(characterIds = ids)))
+  },
+)
 
 fun everyEntryFieldSet() = LorebookEntryFields(
   keys = listOf("harbor", "/dock(s)?/i"),
@@ -39,7 +56,7 @@ fun everyEntryFieldSet() = LorebookEntryFields(
   sticky = 2,
   cooldown = 4,
   delay = 1,
-  characterFilter = CharacterFilter(names = listOf("Ada"), tags = listOf("sailor"), exclude = true),
+  characterFilter = CharacterFilter(listOf(everyFieldCharacter.id), tags = listOf("sailor"), exclude = true),
   triggers = listOf("normal", "continue"),
 )
 

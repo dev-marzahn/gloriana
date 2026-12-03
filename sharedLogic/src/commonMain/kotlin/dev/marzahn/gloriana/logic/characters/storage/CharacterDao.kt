@@ -10,8 +10,13 @@ import kotlin.uuid.Uuid
 
 private const val SUMMARY_COLUMNS = "id, name, avatarHash, creator, characterVersion"
 
+internal data class CharacterNameRow(val id: Uuid, val name: String)
+
 @Dao
 internal interface CharacterDao {
+  @Query("SELECT id, name FROM characters")
+  suspend fun names(): List<CharacterNameRow>
+
   @Query("SELECT $SUMMARY_COLUMNS FROM characters ORDER BY importedAt DESC")
   fun summaries(): Flow<List<CharacterSummaryRow>>
 

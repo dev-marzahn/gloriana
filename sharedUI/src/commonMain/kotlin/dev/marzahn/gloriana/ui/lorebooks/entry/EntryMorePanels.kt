@@ -39,7 +39,6 @@ import dev.marzahn.gloriana.ui.resources.ic_filter_alt
 import dev.marzahn.gloriana.ui.resources.ic_inventory_2
 import dev.marzahn.gloriana.ui.resources.ic_manage_search
 import dev.marzahn.gloriana.ui.resources.ic_workspaces
-import dev.marzahn.gloriana.ui.resources.lorebook_entry_add_character
 import dev.marzahn.gloriana.ui.resources.lorebook_entry_add_group
 import dev.marzahn.gloriana.ui.resources.lorebook_entry_add_key
 import dev.marzahn.gloriana.ui.resources.lorebook_entry_add_tag
@@ -52,9 +51,7 @@ import dev.marzahn.gloriana.ui.resources.lorebook_entry_chance_budget
 import dev.marzahn.gloriana.ui.resources.lorebook_entry_chance_hint
 import dev.marzahn.gloriana.ui.resources.lorebook_entry_chance_range
 import dev.marzahn.gloriana.ui.resources.lorebook_entry_character_tags
-import dev.marzahn.gloriana.ui.resources.lorebook_entry_characters
-import dev.marzahn.gloriana.ui.resources.lorebook_entry_characters_hint
-import dev.marzahn.gloriana.ui.resources.lorebook_entry_characters_not_suggested
+import dev.marzahn.gloriana.ui.resources.lorebook_entry_character_tags_hint
 import dev.marzahn.gloriana.ui.resources.lorebook_entry_collapsed
 import dev.marzahn.gloriana.ui.resources.lorebook_entry_default
 import dev.marzahn.gloriana.ui.resources.lorebook_entry_delay_recursion
@@ -126,18 +123,6 @@ private val FoldIcon = 20.dp
 private val FoldTarget = 48.dp
 private const val CHANCE_MOST = 100.0
 private val ChanceScale = SliderScale(0.0..CHANCE_MOST, SliderStep.Whole)
-
-private val CharacterNames.choices: List<String>
-  get() = when (this) {
-    is CharacterNames.Read -> names
-    CharacterNames.Reading, CharacterNames.CouldNotRead -> emptyList()
-  }
-
-private val CharacterNames.hint: StringResource
-  get() = when (this) {
-    CharacterNames.Reading, is CharacterNames.Read -> Res.string.lorebook_entry_characters_hint
-    CharacterNames.CouldNotRead -> Res.string.lorebook_entry_characters_not_suggested
-  }
 
 private val EntryTrigger.label: StringResource
   get() = when (this) {
@@ -224,14 +209,14 @@ internal fun MoreSettingsFold(unfolded: Boolean, onToggle: () -> Unit, modifier:
 }
 
 @Composable
-internal fun OtherSettings(input: EntryInput, characterNames: CharacterNames) {
+internal fun OtherSettings(input: EntryInput, characters: FilterCharacters) {
   Column(verticalArrangement = Arrangement.spacedBy(GlorianaTheme.spacing.s24)) {
     MatchingPanel(input)
     ChancePanel(input)
     RecursionPanel(input)
     InclusionGroupPanel(input)
     TimingPanel(input)
-    FiltersPanel(input, characterNames)
+    FiltersPanel(input, characters)
     FromSillyTavernPanel(input)
   }
 }
@@ -433,25 +418,13 @@ private fun InclusionGroupPanel(input: EntryInput) {
 }
 
 @Composable
-private fun FiltersPanel(input: EntryInput, characterNames: CharacterNames) {
+private fun FiltersPanel(input: EntryInput, characters: FilterCharacters) {
   val fields = input.fields
   Panel(
     Res.drawable.ic_filter_alt,
     stringResource(Res.string.lorebook_entry_filters),
     listOf(
-      {
-        ChipField(
-          ChipFieldText(
-            stringResource(Res.string.lorebook_entry_characters),
-            stringResource(Res.string.lorebook_entry_add_character),
-            stringResource(characterNames.hint),
-            optional = true,
-          ),
-          fields.characterFilter.names,
-          { names -> input.edit { copy(characterFilter = characterFilter.copy(names = names)) } },
-          choices = characterNames.choices,
-        )
-      },
+      { CharacterFilterField(input, characters) },
       {
         SwitchRow(
           stringResource(Res.string.lorebook_entry_leave_out),
@@ -464,7 +437,7 @@ private fun FiltersPanel(input: EntryInput, characterNames: CharacterNames) {
           ChipFieldText(
             stringResource(Res.string.lorebook_entry_character_tags),
             stringResource(Res.string.lorebook_entry_add_tag),
-            hint = null,
+            stringResource(Res.string.lorebook_entry_character_tags_hint),
             optional = true,
           ),
           fields.characterFilter.tags,

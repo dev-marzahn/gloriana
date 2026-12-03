@@ -27,6 +27,7 @@ internal fun GlorianaDatabase.cardLorebookStore(
     attachments,
     LorebookWrites(this, dao, attachments, lorebookTimedStateDao(), clock, faults),
     AttachmentWrites(this, attachmentRows(clock), targets),
+    CharacterLookup(characterDao()),
     UuidV7IdFactory,
   )
 }

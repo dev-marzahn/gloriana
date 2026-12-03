@@ -41,6 +41,7 @@ class LiveRepliesTest {
         PersonaInPrompt("Sam", "", Pronouns.None),
         PresetContent(emptyList(), WrapperPrompts.Defaults),
         lorebooks = emptyList(),
+        chatCharacters = emptySet(),
       ),
       "Default",
       Connection(

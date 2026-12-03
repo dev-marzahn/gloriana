@@ -63,6 +63,7 @@ private fun sent(
       PersonaInPrompt("You", "", Pronouns()),
       PresetContent(emptyList(), WrapperPrompts.Defaults),
       lorebooks = emptyList(),
+      chatCharacters = emptySet(),
     ),
     greetingId = null,
     AssembledPrompt(

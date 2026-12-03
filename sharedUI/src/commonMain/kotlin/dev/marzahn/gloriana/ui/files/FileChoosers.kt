@@ -3,6 +3,7 @@ package dev.marzahn.gloriana.ui.files
 import androidx.compose.runtime.Composable
 import dev.marzahn.gloriana.logic.files.ExportDestination
 import dev.marzahn.gloriana.logic.files.PickedFile
+import dev.marzahn.gloriana.logic.files.fileNameBase
 
 private val AnyMimeType = listOf("*/*")
 
@@ -49,9 +50,4 @@ expect fun rememberFilePicker(choice: FileChoice, onPick: (List<PickedFile>) -> 
 @Composable
 expect fun rememberFileSaver(onChoose: (SaveTarget) -> Unit): FileSaver
 
-private val UnsafeFileNameCharacters = Regex("""[/\\:*?"<>|\p{Cntrl}]""")
-
-fun proposedFileName(name: String, type: SavedFileType): String {
-  val base = UnsafeFileNameCharacters.replace(name, "_").trim().ifEmpty { "_" }
-  return "$base.${type.extension}"
-}
+fun proposedFileName(name: String, type: SavedFileType): String = "${fileNameBase(name)}.${type.extension}"

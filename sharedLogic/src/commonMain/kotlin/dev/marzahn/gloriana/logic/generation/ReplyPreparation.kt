@@ -74,6 +74,7 @@ internal class ReplyPreparation(
             preset.preset.content,
             lorebooks.lorebooksForChat(chat.id),
             timedStates.of(chat.id),
+            chat.characterIds.toSet(),
           ),
           preset.preset.name,
           connection.connection,

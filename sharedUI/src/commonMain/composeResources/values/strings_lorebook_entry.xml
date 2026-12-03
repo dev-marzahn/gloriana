@@ -105,12 +105,23 @@
 
     <string name="lorebook_entry_filters">Filters</string>
     <string name="lorebook_entry_characters">Characters</string>
-    <string name="lorebook_entry_add_character">Add a Character</string>
+    <string name="lorebook_entry_pick_character">Pick a Character</string>
     <string name="lorebook_entry_characters_hint">Sent only in chats with these Characters.</string>
-    <string name="lorebook_entry_characters_not_suggested">Sent only in chats with these Characters. Your Characters couldn’t be read, so type their names in full.</string>
+    <string name="lorebook_entry_characters_unread">Sent only in chats with these Characters. Your Characters couldn’t be read, so they can’t be shown or picked now.</string>
+    <string name="lorebook_entry_remove_character">Remove %1$s</string>
+    <string name="lorebook_entry_pick_for">For %1$s</string>
+    <string name="lorebook_entry_picked">picked</string>
+    <string name="lorebook_entry_picker_all">All Characters · %1$d</string>
+    <plurals name="lorebook_entry_picker_search">
+        <item quantity="one">Search %1$d Character</item>
+        <item quantity="other">Search %1$d Characters</item>
+    </plurals>
+    <string name="lorebook_entry_picker_no_match">No Characters match "%1$s".</string>
+    <string name="lorebook_entry_picker_empty">No Characters yet. Import one in Library.</string>
     <string name="lorebook_entry_leave_out">Leave them out instead</string>
     <string name="lorebook_entry_leave_out_hint">Sent in every chat but theirs.</string>
     <string name="lorebook_entry_character_tags">Character tags</string>
+    <string name="lorebook_entry_character_tags_hint">Not used yet: Gloriana keeps them for export until it has tags.</string>
     <string name="lorebook_entry_add_tag">Add a tag</string>
     <string name="lorebook_entry_sent_on">Sent on</string>
     <string name="lorebook_entry_sent_on_hint">None ticked: on every kind of request.</string>

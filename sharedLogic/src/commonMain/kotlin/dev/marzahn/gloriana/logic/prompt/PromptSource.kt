@@ -39,6 +39,7 @@ class PromptSource(
   val preset: PresetContent,
   val lorebooks: List<AppliedLorebook>,
   val timedStates: List<LorebookTimedState> = emptyList(),
+  val chatCharacters: Set<Uuid>,
 ) {
   fun macroContext(moment: MacroMoment, chatId: Uuid, variables: VariableSession): MacroContext =
     MacroContext.inChat(character, characterPronouns, persona, moment, chatId, variables)
@@ -152,7 +153,7 @@ class PromptAssembly(private val counter: TokenCounter, private val ejs: EjsRend
     val (activation, gathering) = ejs.forGeneration(context).use { generation ->
       val rendering = FieldRendering(source, generation, session, macros)
       val scan = LoreScan.of(messages, source.character, source.persona) { rendering.scanned(it).text }
-      val turn = LoreTurn.of(messages, ask.generationType, moment.seed, source.timedStates)
+      val turn = LoreTurn.of(messages, ask.generationType, moment.seed, source.timedStates, source.chatCharacters)
       val lore =
         LorebookActivation(expandKey = { it.expandMacros(macros) }, regex = generation::regex, render = rendering)
       val activation = lore.activate(scan, source.lorebooks, budget, turn)

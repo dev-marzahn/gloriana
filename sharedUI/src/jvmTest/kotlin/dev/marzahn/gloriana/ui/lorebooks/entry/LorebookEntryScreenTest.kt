@@ -11,10 +11,12 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isEnabled
 import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.performClick
@@ -48,12 +50,16 @@ import dev.marzahn.gloriana.ui.navigation.Destination
 import dev.marzahn.gloriana.ui.navigation.LocalShellNavigator
 import dev.marzahn.gloriana.ui.navigation.rememberShellNavigator
 import dev.marzahn.gloriana.ui.resources.Res
+import dev.marzahn.gloriana.ui.resources.close
 import dev.marzahn.gloriana.ui.resources.destination_library
 import dev.marzahn.gloriana.ui.resources.discard
 import dev.marzahn.gloriana.ui.resources.discard_title
 import dev.marzahn.gloriana.ui.resources.library_kind_lorebooks
 import dev.marzahn.gloriana.ui.resources.lorebook_add_entry
+import dev.marzahn.gloriana.ui.resources.picker_back
 import dev.marzahn.gloriana.ui.testing.LiveLibrary
+import dev.marzahn.gloriana.ui.testing.WithoutSystemBars
+import dev.marzahn.gloriana.ui.testing.importedCharacter
 import dev.marzahn.gloriana.ui.testing.setProgress
 import dev.marzahn.gloriana.ui.testing.sliderNamed
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
@@ -64,7 +70,9 @@ import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.getString
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertIs
+import kotlin.uuid.Uuid
 
 private const val WAIT_MILLIS = 10_000L
 private const val CHANCE = 40
@@ -86,7 +94,7 @@ private val seeded = LorebookEntryFields(
   automationId = "auto-1",
 )
 
-private val everyFieldEdited = seeded.copy(
+private fun everyFieldEdited(mara: Uuid) = seeded.copy(
   disabled = true,
   constant = true,
   keys = listOf("anchor", "pier"),
@@ -116,7 +124,7 @@ private val everyFieldEdited = seeded.copy(
   sticky = 13,
   cooldown = 15,
   delay = 16,
-  characterFilter = CharacterFilter(names = listOf("Mara"), tags = listOf("sailor"), exclude = true),
+  characterFilter = CharacterFilter(listOf(mara), tags = listOf("sailor"), exclude = true),
   triggers = listOf("swipe"),
   automationId = "auto-2",
   vectorized = true,
@@ -157,7 +165,9 @@ class LorebookEntryScreenTest {
         ) {
           Box(Modifier.size(400.dp, 700.dp)) {
             GlorianaTheme(WidthClass.of(400.dp)) {
-              LorebookEntryScreen(LorebookRoute(lorebook.id).entryRoute(lorebook.entries.single().id))
+              WithoutSystemBars {
+                LorebookEntryScreen(LorebookRoute(lorebook.id).entryRoute(lorebook.entries.single().id))
+              }
             }
           }
         }
@@ -194,6 +204,13 @@ class LorebookEntryScreenTest {
   private fun ComposeUiTest.pick(shown: String, option: String) {
     tapNth(hasText(shown) and SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.DropdownList))
     tapNth(hasText(option) and hasClickAction())
+  }
+
+  private fun ComposeUiTest.pickCharacter(name: String, index: Int = 0) {
+    tapNth(hasText("Pick a Character") and hasClickAction())
+    waitFor(hasText("For", substring = true))
+    tapNth(hasText(name) and hasClickAction(), index)
+    waitForNone(hasText("All Characters", substring = true))
   }
 
   private fun toggle(title: String) = hasText(title) and isToggleable()
@@ -235,7 +252,7 @@ class LorebookEntryScreenTest {
     replace("3", "13")
     replace("5", "15")
     replace("6", "16")
-    addChip("Add a Character", "Mara")
+    pickCharacter("Mara")
     tapNth(toggle("Leave them out instead"))
     addChip("Add a tag", "sailor")
     tapNth(toggle("Swipes"))
@@ -246,6 +263,7 @@ class LorebookEntryScreenTest {
   @Test
   fun everyFieldSavesAndReadsBack() = runComposeUiTest {
     LiveLibrary.use { library ->
+      val mara = runBlocking { library.importedCharacter("Mara") }
       val lorebook = library.storedLorebook()
       showEntry(library, lorebook)
 
@@ -253,7 +271,48 @@ class LorebookEntryScreenTest {
       tapNth(hasText("Save") and hasClickAction())
 
       waitUntil(timeoutMillis = WAIT_MILLIS) { library.storedEntry(lorebook) != seeded }
-      assertEquals(everyFieldEdited, library.storedEntry(lorebook))
+      assertEquals(everyFieldEdited(mara), library.storedEntry(lorebook))
+    }
+  }
+
+  @Test
+  fun aPickKeepsItsCharacterApartFromOneOfTheSameNameAndThroughARename() = runComposeUiTest {
+    LiveLibrary.use { library ->
+      val older = runBlocking { library.importedCharacter("Ada") }
+      val newer = runBlocking { library.importedCharacter("Ada") }
+      val lorebook = library.storedLorebook()
+      showEntry(library, lorebook)
+      tapNth(hasText("More settings") and hasClickAction())
+
+      pickCharacter("Ada", index = 1)
+      tapNth(hasText("Pick a Character") and hasClickAction())
+      waitFor(hasText("picked", substring = true))
+      onAllNodes(hasText("Ada") and hasClickAction() and isEnabled()).assertCountEquals(1)
+      val close = hasContentDescription(text(Res.string.close))
+      tapUnscrolled(close or hasContentDescription(text(Res.string.picker_back)))
+      waitForNone(hasText("All Characters", substring = true))
+      library.renameCharacter(older, "Wren")
+      waitFor(hasContentDescription("Remove Wren"))
+      tapNth(hasText("Save") and hasClickAction())
+
+      waitUntil(timeoutMillis = WAIT_MILLIS) { library.storedEntry(lorebook) != seeded }
+      assertEquals(listOf(older), library.storedEntry(lorebook).characterFilter.characterIds)
+      assertFalse(newer in library.storedEntry(lorebook).characterFilter.characterIds)
+    }
+  }
+
+  @Test
+  fun removeTakesThePickedCharacterOff() = runComposeUiTest {
+    LiveLibrary.use { library ->
+      runBlocking { library.importedCharacter("Mara") }
+      val lorebook = library.storedLorebook()
+      showEntry(library, lorebook)
+      tapNth(hasText("More settings") and hasClickAction())
+
+      pickCharacter("Mara")
+      tapNth(hasContentDescription("Remove Mara"))
+
+      waitForNone(hasContentDescription("Remove Mara"))
     }
   }
 
@@ -291,6 +350,7 @@ class LorebookEntryScreenTest {
   @Test
   fun discardLeavesTheEntryAsItWas() = runComposeUiTest {
     LiveLibrary.use { library ->
+      runBlocking { library.importedCharacter("Mara") }
       val lorebook = library.storedLorebook()
       openEntryInTheShell(library)
 

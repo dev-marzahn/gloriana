@@ -150,6 +150,7 @@ class PromptAssemblyBenchmark {
     PersonaInPrompt("Sam", "{{user}} is a sailor.", Pronouns.None),
     PresetContent((0 until PRESET_ENTRIES).map(::presetEntry), WrapperPrompts.Defaults),
     lorebooks(),
+    chatCharacters = emptySet(),
   )
   private val messages = (0 until MESSAGES).map(::message)
   private val moment = MacroMoment(ClockReading(epochMillis = 1_709_647_620_000, utcOffsetSeconds = 0), seed = 7)

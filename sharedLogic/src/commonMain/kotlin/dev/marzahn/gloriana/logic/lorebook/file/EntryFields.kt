@@ -12,7 +12,6 @@ import dev.marzahn.gloriana.logic.lorebook.ScanSource
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
-import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.intOrNull
@@ -25,7 +24,13 @@ internal sealed interface CardKey {
   data class InExtensions(override val name: String) : CardKey
 }
 
-internal class Codec<T>(val encode: (T) -> JsonElement, val decode: (JsonElement) -> T?)
+internal class Codec<T>(
+  val encode: (T, CharacterFileNames) -> JsonElement,
+  val decode: (JsonElement, CharacterFileNames) -> T?,
+)
+
+private fun <T> plain(encode: (T) -> JsonElement, decode: (JsonElement) -> T?) =
+  Codec<T>({ value, _ -> encode(value) }, { element, _ -> decode(element) })
 
 internal class EntryField<T>(
   val worldInfoKey: String,
@@ -35,62 +40,53 @@ internal class EntryField<T>(
   private val get: (LorebookEntryFields) -> T,
   private val set: LorebookEntryFields.(T) -> LorebookEntryFields,
 ) {
-  fun worldInfoValue(fields: LorebookEntryFields): JsonElement = codec.encode(get(fields))
+  fun worldInfoValue(fields: LorebookEntryFields, names: CharacterFileNames): JsonElement =
+    codec.encode(get(fields), names)
 
-  fun cardValue(fields: LorebookEntryFields): JsonElement = cardCodec.encode(get(fields))
+  fun cardValue(fields: LorebookEntryFields, names: CharacterFileNames): JsonElement =
+    cardCodec.encode(get(fields), names)
 
-  fun readWorldInfo(fields: LorebookEntryFields, value: JsonElement?) = read(fields, value, codec)
+  fun readWorldInfo(fields: LorebookEntryFields, value: JsonElement?, names: CharacterFileNames) =
+    read(fields, value, codec, names)
 
-  fun readCard(fields: LorebookEntryFields, value: JsonElement?) = read(fields, value, cardCodec)
+  fun readCard(fields: LorebookEntryFields, value: JsonElement?, names: CharacterFileNames) =
+    read(fields, value, cardCodec, names)
 
-  private fun read(fields: LorebookEntryFields, value: JsonElement?, codec: Codec<T>): LorebookEntryFields =
-    value?.let(codec.decode)?.let { fields.set(it) } ?: fields
+  private fun read(
+    fields: LorebookEntryFields,
+    value: JsonElement?,
+    codec: Codec<T>,
+    names: CharacterFileNames,
+  ): LorebookEntryFields = value?.let { codec.decode(it, names) }?.let { fields.set(it) } ?: fields
 }
 
-private val Text = Codec<String>(::JsonPrimitive) { it.asString() }
+private val Text = plain<String>(::JsonPrimitive) { it.asString() }
 
-private val Texts = Codec<List<String>>({ texts -> JsonArray(texts.map(::JsonPrimitive)) }) { element ->
+private val Texts = plain<List<String>>({ texts -> JsonArray(texts.map(::JsonPrimitive)) }) { element ->
   (element as? JsonArray)?.mapNotNull { it.asString() }
 }
 
-private val Flag = Codec<Boolean>(::JsonPrimitive) { it.asBoolean() }
+private val Flag = plain<Boolean>(::JsonPrimitive) { it.asBoolean() }
 
-private val InvertedFlag = Codec<Boolean>({ JsonPrimitive(!it) }) { element -> element.asBoolean()?.not() }
+private val InvertedFlag = plain<Boolean>({ JsonPrimitive(!it) }) { element -> element.asBoolean()?.not() }
 
-private val Number = Codec<Int>(::JsonPrimitive) { it.asLiteral()?.intOrNull }
+private val Number = plain<Int>(::JsonPrimitive) { it.asLiteral()?.intOrNull }
 
-private val NumberOrFlag = Codec<Int>(::JsonPrimitive) { element ->
+private val NumberOrFlag = plain<Int>(::JsonPrimitive) { element ->
   element.asLiteral()?.let { literal -> literal.intOrNull ?: literal.booleanOrNull?.let { if (it) 1 else 0 } }
 }
 
-private val OptionalNumber = Codec<Int?>({ it?.let(::JsonPrimitive) ?: JsonNull }) { it.asLiteral()?.intOrNull }
+private val OptionalNumber = plain<Int?>({ it?.let(::JsonPrimitive) ?: JsonNull }) { it.asLiteral()?.intOrNull }
 
-private val OptionalFlag = Codec<Boolean?>({ it?.let(::JsonPrimitive) ?: JsonNull }) { it.asBoolean() }
+private val OptionalFlag = plain<Boolean?>({ it?.let(::JsonPrimitive) ?: JsonNull }) { it.asBoolean() }
+
+private val PickedCharacters = Codec<CharacterFilter>(
+  { filter, names -> names.filterJson(filter) },
+  { element, names -> names.filterOf(element) },
+)
 
 private fun <E : Enum<E>> indexOf(values: List<E>) =
-  Codec<E>({ JsonPrimitive(it.ordinal) }) { element -> element.asLiteral()?.intOrNull?.let(values::getOrNull) }
-
-private val Filter = Codec<CharacterFilter>({ filter ->
-  JsonObject(
-    mapOf(
-      FILTER_EXCLUDE_KEY to JsonPrimitive(filter.exclude),
-      FILTER_NAMES_KEY to Texts.encode(filter.names),
-      FILTER_TAGS_KEY to Texts.encode(filter.tags),
-    ),
-  )
-}) { element ->
-  (element as? JsonObject)?.let { filter ->
-    CharacterFilter(
-      names = filter[FILTER_NAMES_KEY]?.let(Texts.decode).orEmpty(),
-      tags = filter[FILTER_TAGS_KEY]?.let(Texts.decode).orEmpty(),
-      exclude = filter[FILTER_EXCLUDE_KEY].asBoolean() ?: false,
-    )
-  }
-}
-
-private const val FILTER_EXCLUDE_KEY = "isExclude"
-private const val FILTER_NAMES_KEY = "names"
-private const val FILTER_TAGS_KEY = "tags"
+  plain<E>({ JsonPrimitive(it.ordinal) }) { element -> element.asLiteral()?.intOrNull?.let(values::getOrNull) }
 
 private fun scans(source: ScanSource, worldInfoKey: String, cardKey: String) = EntryField(
   worldInfoKey,
@@ -275,7 +271,7 @@ internal val ENTRY_FIELDS: List<EntryField<*>> = listOf(
   EntryField(
     "characterFilter",
     CardKey.InExtensions("character_filter"),
-    Filter,
+    PickedCharacters,
     get = { it.characterFilter },
     set = { copy(characterFilter = it) },
   ),

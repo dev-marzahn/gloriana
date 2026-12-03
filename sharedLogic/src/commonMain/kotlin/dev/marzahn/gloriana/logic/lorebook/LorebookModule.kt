@@ -22,13 +22,13 @@ val lorebookModule = module {
   single { AttachmentRows(get(), get(), get(), get()) }
   single { AttachmentWrites(get(), get(), get()) }
   single { TimedStateWrites(get(), get(), get(), get(), get()) }
-  single { LorebookLinkRemovals(get(), get(), get()) } bind LorebookLinkRemoval::class
+  single { LorebookLinkRemovals(get(), get(), get(), get()) } bind LorebookLinkRemoval::class
   single { LorebookLinkSaves(get()) }
   single { LorebookRepository(get(), get(), get(), get(), get(), get()) }
   single { LorebookLinks(get()) }
-  single { LorebookExport(get()) }
+  single { LorebookExport(get(), get()) }
   single { CardLorebooks(get(), get()) }
-  single { CardLorebookFiles(get(), get(), get(), get(), get(), get()) } bind CardLorebookStore::class
+  single { CardLorebookFiles(get(), get(), get(), get(), get(), get(), get()) } bind CardLorebookStore::class
   single { get<GlorianaDatabase>().lorebookPlacesDao() }
   single { LorebookPlacesReads(get()) }
   single { LorebookTimedStates(get(), get()) }

@@ -58,6 +58,7 @@ private val source = PromptSource(
   PersonaInPrompt("Sam", "", Pronouns.None),
   PresetContent(listOf(entry("main", "System."), entry("chatHistory", filledByApp = true)), WrapperPrompts.Defaults),
   lorebooks = emptyList(),
+  chatCharacters = emptySet(),
 )
 
 private fun assembled(

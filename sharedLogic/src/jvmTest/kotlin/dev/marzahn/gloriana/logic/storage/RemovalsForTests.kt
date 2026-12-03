@@ -10,7 +10,7 @@ import dev.marzahn.gloriana.logic.variables.storage.ChatVariableRemovals
 import dev.marzahn.gloriana.logic.variables.storage.VariableRowWrites
 
 internal fun GlorianaDatabase.lorebookLinkRemoval(clock: UpdatedAtClock): LorebookLinkRemoval =
-  LorebookLinkRemovals(lorebookAttachmentDao(), lorebookTimedStateDao(), clock)
+  LorebookLinkRemovals(lorebookDao(), lorebookAttachmentDao(), lorebookTimedStateDao(), clock)
 
 internal fun GlorianaDatabase.attachmentRows(clock: UpdatedAtClock): AttachmentRows =
   AttachmentRows(lorebookDao(), lorebookAttachmentDao(), clock, Tombstones(this, clock))

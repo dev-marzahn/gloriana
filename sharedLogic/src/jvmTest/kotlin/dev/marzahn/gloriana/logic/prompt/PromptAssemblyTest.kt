@@ -73,7 +73,14 @@ private fun assembledPrompt(
   lorebooks: List<AppliedLorebook> = emptyList(),
 ): AssembledPrompt = runBlocking {
   PromptAssembly(lengthCounter(), ejsInTests).assemble(
-    PromptSource(character, Pronouns.None, persona, PresetContent(entries, wrappers), lorebooks),
+    PromptSource(
+      character,
+      Pronouns.None,
+      persona,
+      PresetContent(entries, wrappers),
+      lorebooks,
+      chatCharacters = emptySet(),
+    ),
     messages,
     PromptAsk.NextReply,
     fixedMoment,

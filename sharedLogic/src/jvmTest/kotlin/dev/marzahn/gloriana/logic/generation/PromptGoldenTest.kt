@@ -1,12 +1,14 @@
 package dev.marzahn.gloriana.logic.generation
 
 import dev.marzahn.gloriana.logic.characters.Character
+import dev.marzahn.gloriana.logic.characters.storage.CharacterNameRow
 import dev.marzahn.gloriana.logic.chat.Chat
 import dev.marzahn.gloriana.logic.connection.ApiFormat
 import dev.marzahn.gloriana.logic.connection.ConnectionFields
 import dev.marzahn.gloriana.logic.connection.replyReserve
 import dev.marzahn.gloriana.logic.lorebook.AttachResult
 import dev.marzahn.gloriana.logic.lorebook.AttachTarget
+import dev.marzahn.gloriana.logic.lorebook.file.CharacterFileNames
 import dev.marzahn.gloriana.logic.lorebook.file.LorebookFileRead
 import dev.marzahn.gloriana.logic.lorebook.file.LorebookJson
 import dev.marzahn.gloriana.logic.presets.WrapperPrompt
@@ -130,7 +132,8 @@ private suspend fun ReplyHarness.world(case: GoldenCase): CaseWorld {
 }
 
 private suspend fun ReplyHarness.attached(lorebook: CaseLorebook, world: CaseWorld) {
-  val read = LorebookJson.read(lorebook.book.toString(), lorebook.name, UuidV7IdFactory)
+  val names = CharacterFileNames(world.characters.map { (name, character) -> CharacterNameRow(character.id, name) })
+  val read = LorebookJson.read(lorebook.book.toString(), lorebook.name, UuidV7IdFactory, names)
   val target = world.target(lorebook.attach)
   val created = lorebooks.created(assertIs<LorebookFileRead.Read>(read).lorebook.copy(global = target == null))
   if (target != null) assertEquals(AttachResult.Attached, lorebooks.repository.attach(created.id, target))
