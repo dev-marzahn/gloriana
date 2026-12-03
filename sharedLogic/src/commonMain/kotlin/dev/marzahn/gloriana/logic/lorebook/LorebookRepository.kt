@@ -32,7 +32,7 @@ class LorebookRepository internal constructor(
     val targetIds = targets.ofChat(chatId).map { it.id }
     eachOnce(
       dao.globalOrAttachedTo(targetIds).map { it.toLorebook() },
-      attachments.attachmentsTo(targetIds).map { Attachment(it.lorebookId, it.target) },
+      attachments.attachmentsInAttachOrder(targetIds).map { Attachment(it.lorebookId, it.target) },
     )
   }
 

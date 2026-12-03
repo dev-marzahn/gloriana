@@ -1,0 +1,410 @@
+[
+  {
+    "messages": [
+      {
+        "role": "system",
+        "content": "This is an ongoing story between Ada and User. Continue it with Ada's next reply, in character."
+      },
+      {
+        "role": "system",
+        "content": "Sticky then cooling\nSticky"
+      },
+      {
+        "role": "system",
+        "content": "[The story starts here.]"
+      },
+      {
+        "role": "assistant",
+        "content": "Hello, User. I am Ada."
+      },
+      {
+        "role": "user",
+        "content": "Is the lantern lit?"
+      }
+    ]
+  },
+  {
+    "messages": [
+      {
+        "role": "system",
+        "content": "This is an ongoing story between Ada and User. Continue it with Ada's next reply, in character."
+      },
+      {
+        "role": "system",
+        "content": "Sticky then cooling\nSticky"
+      },
+      {
+        "role": "system",
+        "content": "[The story starts here.]"
+      },
+      {
+        "role": "assistant",
+        "content": "Hello, User. I am Ada."
+      },
+      {
+        "role": "user",
+        "content": "Is the lantern lit?"
+      },
+      {
+        "role": "assistant",
+        "content": "Hello from the stub host. This reply arrives in parts."
+      },
+      {
+        "role": "user",
+        "content": "One."
+      }
+    ]
+  },
+  {
+    "messages": [
+      {
+        "role": "system",
+        "content": "This is an ongoing story between Ada and User. Continue it with Ada's next reply, in character."
+      },
+      {
+        "role": "system",
+        "content": "[The story starts here.]"
+      },
+      {
+        "role": "assistant",
+        "content": "Hello, User. I am Ada."
+      },
+      {
+        "role": "user",
+        "content": "Is the lantern lit?"
+      },
+      {
+        "role": "assistant",
+        "content": "Hello from the stub host. This reply arrives in parts."
+      },
+      {
+        "role": "user",
+        "content": "One."
+      },
+      {
+        "role": "assistant",
+        "content": "Hello from the stub host. This reply arrives in parts."
+      },
+      {
+        "role": "user",
+        "content": "Two."
+      }
+    ]
+  },
+  {
+    "messages": [
+      {
+        "role": "system",
+        "content": "This is an ongoing story between Ada and User. Continue it with Ada's next reply, in character."
+      },
+      {
+        "role": "system",
+        "content": "Sticky"
+      },
+      {
+        "role": "system",
+        "content": "[The story starts here.]"
+      },
+      {
+        "role": "assistant",
+        "content": "Hello, User. I am Ada."
+      },
+      {
+        "role": "user",
+        "content": "Is the lantern lit?"
+      },
+      {
+        "role": "assistant",
+        "content": "Hello from the stub host. This reply arrives in parts."
+      },
+      {
+        "role": "user",
+        "content": "One."
+      },
+      {
+        "role": "assistant",
+        "content": "Hello from the stub host. This reply arrives in parts."
+      },
+      {
+        "role": "user",
+        "content": "Two."
+      },
+      {
+        "role": "assistant",
+        "content": "Hello from the stub host. This reply arrives in parts."
+      },
+      {
+        "role": "user",
+        "content": "Three, the lantern."
+      }
+    ]
+  },
+  {
+    "messages": [
+      {
+        "role": "system",
+        "content": "This is an ongoing story between Ada and User. Continue it with Ada's next reply, in character."
+      },
+      {
+        "role": "system",
+        "content": "Sticky then cooling\nSticky"
+      },
+      {
+        "role": "system",
+        "content": "[The story starts here.]"
+      },
+      {
+        "role": "assistant",
+        "content": "Hello, User. I am Ada."
+      },
+      {
+        "role": "user",
+        "content": "Is the lantern lit?"
+      },
+      {
+        "role": "assistant",
+        "content": "Hello from the stub host. This reply arrives in parts."
+      },
+      {
+        "role": "user",
+        "content": "One."
+      },
+      {
+        "role": "assistant",
+        "content": "Hello from the stub host. This reply arrives in parts."
+      },
+      {
+        "role": "user",
+        "content": "Two."
+      },
+      {
+        "role": "assistant",
+        "content": "Hello from the stub host. This reply arrives in parts."
+      },
+      {
+        "role": "user",
+        "content": "Three, the lantern."
+      },
+      {
+        "role": "assistant",
+        "content": "Hello from the stub host. This reply arrives in parts."
+      },
+      {
+        "role": "user",
+        "content": "Four, the lantern."
+      }
+    ]
+  },
+  {
+    "messages": [
+      {
+        "role": "system",
+        "content": "This is an ongoing story between Ada and User. Continue it with Ada's next reply, in character."
+      },
+      {
+        "role": "system",
+        "content": "Sticky then cooling"
+      },
+      {
+        "role": "system",
+        "content": "[The story starts here.]"
+      },
+      {
+        "role": "assistant",
+        "content": "Hello, User. I am Ada."
+      },
+      {
+        "role": "user",
+        "content": "Is the lantern lit?"
+      },
+      {
+        "role": "assistant",
+        "content": "Hello from the stub host. This reply arrives in parts."
+      },
+      {
+        "role": "user",
+        "content": "One."
+      },
+      {
+        "role": "assistant",
+        "content": "Hello from the stub host. This reply arrives in parts."
+      },
+      {
+        "role": "user",
+        "content": "Two."
+      },
+      {
+        "role": "assistant",
+        "content": "Hello from the stub host. This reply arrives in parts."
+      },
+      {
+        "role": "user",
+        "content": "Three, the lantern."
+      },
+      {
+        "role": "assistant",
+        "content": "Hello from the stub host. This reply arrives in parts."
+      },
+      {
+        "role": "user",
+        "content": "Four, the lantern."
+      },
+      {
+        "role": "assistant",
+        "content": "Hello from the stub host. This reply arrives in parts."
+      },
+      {
+        "role": "user",
+        "content": "Five."
+      }
+    ]
+  },
+  {
+    "messages": [
+      {
+        "role": "system",
+        "content": "This is an ongoing story between Ada and User. Continue it with Ada's next reply, in character."
+      },
+      {
+        "role": "system",
+        "content": "[The story starts here.]"
+      },
+      {
+        "role": "assistant",
+        "content": "Hello, User. I am Ada."
+      },
+      {
+        "role": "user",
+        "content": "Is the lantern lit?"
+      },
+      {
+        "role": "assistant",
+        "content": "Hello from the stub host. This reply arrives in parts."
+      },
+      {
+        "role": "user",
+        "content": "One."
+      },
+      {
+        "role": "assistant",
+        "content": "Hello from the stub host. This reply arrives in parts."
+      },
+      {
+        "role": "user",
+        "content": "Two."
+      },
+      {
+        "role": "assistant",
+        "content": "Hello from the stub host. This reply arrives in parts."
+      },
+      {
+        "role": "user",
+        "content": "Three, the lantern."
+      },
+      {
+        "role": "assistant",
+        "content": "Hello from the stub host. This reply arrives in parts."
+      },
+      {
+        "role": "user",
+        "content": "Four, the lantern."
+      },
+      {
+        "role": "assistant",
+        "content": "Hello from the stub host. This reply arrives in parts."
+      },
+      {
+        "role": "user",
+        "content": "Five."
+      },
+      {
+        "role": "assistant",
+        "content": "Hello from the stub host. This reply arrives in parts."
+      },
+      {
+        "role": "user",
+        "content": "Six."
+      }
+    ]
+  },
+  {
+    "messages": [
+      {
+        "role": "system",
+        "content": "This is an ongoing story between Ada and User. Continue it with Ada's next reply, in character."
+      },
+      {
+        "role": "system",
+        "content": "Sticky"
+      },
+      {
+        "role": "system",
+        "content": "[The story starts here.]"
+      },
+      {
+        "role": "assistant",
+        "content": "Hello, User. I am Ada."
+      },
+      {
+        "role": "user",
+        "content": "Is the lantern lit?"
+      },
+      {
+        "role": "assistant",
+        "content": "Hello from the stub host. This reply arrives in parts."
+      },
+      {
+        "role": "user",
+        "content": "One."
+      },
+      {
+        "role": "assistant",
+        "content": "Hello from the stub host. This reply arrives in parts."
+      },
+      {
+        "role": "user",
+        "content": "Two."
+      },
+      {
+        "role": "assistant",
+        "content": "Hello from the stub host. This reply arrives in parts."
+      },
+      {
+        "role": "user",
+        "content": "Three, the lantern."
+      },
+      {
+        "role": "assistant",
+        "content": "Hello from the stub host. This reply arrives in parts."
+      },
+      {
+        "role": "user",
+        "content": "Four, the lantern."
+      },
+      {
+        "role": "assistant",
+        "content": "Hello from the stub host. This reply arrives in parts."
+      },
+      {
+        "role": "user",
+        "content": "Five."
+      },
+      {
+        "role": "assistant",
+        "content": "Hello from the stub host. This reply arrives in parts."
+      },
+      {
+        "role": "user",
+        "content": "Six."
+      },
+      {
+        "role": "assistant",
+        "content": "Hello from the stub host. This reply arrives in parts."
+      },
+      {
+        "role": "user",
+        "content": "Seven, the lantern."
+      }
+    ]
+  }
+]

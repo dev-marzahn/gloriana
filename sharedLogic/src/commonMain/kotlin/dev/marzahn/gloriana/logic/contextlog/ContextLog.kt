@@ -2,6 +2,7 @@ package dev.marzahn.gloriana.logic.contextlog
 
 import dev.marzahn.gloriana.logic.chat.MessageRole
 import dev.marzahn.gloriana.logic.connection.api.SectionRole
+import dev.marzahn.gloriana.logic.lorebook.activation.KeyFailure
 import dev.marzahn.gloriana.logic.presets.WrapperPrompt
 import dev.marzahn.gloriana.logic.template.ejs.EjsError
 import dev.marzahn.gloriana.logic.tokens.TokenCount
@@ -78,6 +79,9 @@ data class LoggedSection(
 @Serializable
 data class FiredLorebookEntry(val name: String, val lorebook: String, val keys: List<String>)
 
+@Serializable
+data class FailedLorebookKey(val name: String, val lorebook: String, val key: String, val failure: KeyFailure)
+
 data class ContextLog(
   val summary: ContextLogSummary,
   val host: String,
@@ -87,4 +91,6 @@ data class ContextLog(
   val sections: List<LoggedSection>,
   val dropped: List<LoggedSection>,
   val firedEntries: List<FiredLorebookEntry>,
+  val seed: Long? = null,
+  val failedLoreKeys: List<FailedLorebookKey> = emptyList(),
 )

@@ -8,9 +8,12 @@ import dev.marzahn.gloriana.logic.connection.ConnectionFields
 import dev.marzahn.gloriana.logic.connection.api.PromptSection
 import dev.marzahn.gloriana.logic.connection.promptBudget
 import dev.marzahn.gloriana.logic.lorebook.AppliedLorebook
+import dev.marzahn.gloriana.logic.lorebook.LorebookTimedState
+import dev.marzahn.gloriana.logic.lorebook.activation.FailedKey
 import dev.marzahn.gloriana.logic.lorebook.activation.FiredEntry
 import dev.marzahn.gloriana.logic.lorebook.activation.LoreBudget
 import dev.marzahn.gloriana.logic.lorebook.activation.LoreScan
+import dev.marzahn.gloriana.logic.lorebook.activation.LoreTurn
 import dev.marzahn.gloriana.logic.lorebook.activation.LorebookActivation
 import dev.marzahn.gloriana.logic.personas.PersonaInPrompt
 import dev.marzahn.gloriana.logic.presets.FilledWith
@@ -35,6 +38,7 @@ class PromptSource(
   val persona: PersonaInPrompt,
   val preset: PresetContent,
   val lorebooks: List<AppliedLorebook>,
+  val timedStates: List<LorebookTimedState> = emptyList(),
 ) {
   fun macroContext(moment: MacroMoment, chatId: Uuid, variables: VariableSession): MacroContext =
     MacroContext.inChat(character, characterPronouns, persona, moment, chatId, variables)
@@ -121,6 +125,8 @@ class AssembledPrompt(
   val writes: AssemblyWrites,
   val lorebooks: List<String>,
   val fired: List<FiredEntry>,
+  val seed: Long,
+  val failedKeys: List<FailedKey>,
 ) {
   val promptSections: List<PromptSection> get() = sections.map { it.section }
 }
@@ -146,14 +152,10 @@ class PromptAssembly(private val counter: TokenCounter, private val ejs: EjsRend
     val (activation, gathering) = ejs.forGeneration(context).use { generation ->
       val rendering = FieldRendering(source, generation, session, macros)
       val scan = LoreScan.of(messages, source.character, source.persona) { rendering.scanned(it).text }
-      val activation = LorebookActivation.activate(
-        scan,
-        source.lorebooks,
-        ask.generationType,
-        budget,
-        expandKey = { it.expandMacros(macros) },
-        render = rendering,
-      )
+      val turn = LoreTurn.of(messages, ask.generationType, moment.seed, source.timedStates)
+      val lore =
+        LorebookActivation(expandKey = { it.expandMacros(macros) }, regex = generation::regex, render = rendering)
+      val activation = lore.activate(scan, source.lorebooks, budget, turn)
       activation to gather(source, messages, ask, rendering, activation.fired)
     }
     val sent = withinBudget(place(gathering), target, counter)
@@ -161,9 +163,11 @@ class PromptAssembly(private val counter: TokenCounter, private val ejs: EjsRend
       sections = sent.sections,
       dropped = sent.dropped,
       total = sent.total,
-      writes = AssemblyWrites(session.changes()),
+      writes = AssemblyWrites(session.changes(), activation.timedWrites),
       lorebooks = activation.scanned.map { it.lorebook.name },
       fired = activation.fired,
+      seed = moment.seed,
+      failedKeys = activation.failedKeys,
     )
   }
 }

@@ -1,0 +1,10 @@
+{
+  "format": "openai",
+  "characters": [{ "name": "Ada", "greeting": "Hi." }],
+  "lorebooks": [
+    { "name": "Mid", "attach": "character:Ada", "book": { "entries": { "0": { "key": ["lantern"], "comment": "Mid entry", "content": "Mid lore." } } } },
+    { "name": "Zed", "attach": "character:Ada", "book": { "entries": { "0": { "key": ["lantern"], "comment": "Zed entry", "content": "Zed lore." } } } },
+    { "name": "Abe", "attach": "character:Ada", "book": { "entries": { "0": { "key": ["lantern"], "comment": "Abe entry", "content": "Abe lore." } } } }
+  ],
+  "steps": [{ "action": "send", "text": "Is the lantern lit?" }]
+}

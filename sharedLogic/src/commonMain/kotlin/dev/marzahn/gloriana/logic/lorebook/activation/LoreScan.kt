@@ -14,14 +14,14 @@ private const val JOINER = "\n" + MATCHER
 class LoreScan(newestFirst: List<String>, private val rendered: suspend (ScanSource) -> String) {
   private val messages = newestFirst.take(MAX_SCAN_DEPTH).map(String::trim)
 
-  internal suspend fun text(scanDepth: Int?, alsoScans: Set<ScanSource>): String {
+  internal suspend fun text(scanDepth: Int?, alsoScans: Set<ScanSource>, recursed: List<String>): String {
     val depth = (scanDepth ?: DEFAULT_SCAN_DEPTH).coerceAtMost(MAX_SCAN_DEPTH)
     if (depth <= 0) return ""
     val scanned = ScanSource.entries
       .filter { it in alsoScans }
       .map { rendered(it).trim() }
       .filter(String::isNotEmpty)
-    return MATCHER + messages.take(depth).joinToString(JOINER) + scanned.joinToString("") { JOINER + it }
+    return MATCHER + messages.take(depth).joinToString(JOINER) + (scanned + recursed).joinToString("") { JOINER + it }
   }
 
   companion object {
@@ -31,11 +31,13 @@ class LoreScan(newestFirst: List<String>, private val rendered: suspend (ScanSou
       persona: PersonaInPrompt,
       rendered: suspend (ScanSource) -> String,
     ): LoreScan = LoreScan(
-      messages.filterNot { it.hidden }.asReversed().map { "${it.speaker(character, persona)}: ${it.shown.text}" },
+      messages.visible().asReversed().map { "${it.speaker(character, persona)}: ${it.shown.text}" },
       rendered,
     )
   }
 }
+
+internal fun List<ChatMessage>.visible(): List<ChatMessage> = filterNot { it.hidden }
 
 private fun ChatMessage.speaker(character: CharacterFields, persona: PersonaInPrompt): String = when (role) {
   MessageRole.User -> persona.name

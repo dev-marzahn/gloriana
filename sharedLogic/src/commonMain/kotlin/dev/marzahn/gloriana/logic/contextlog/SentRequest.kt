@@ -46,6 +46,8 @@ internal fun SentRequest.logged(id: Uuid): ContextLog = ContextLog(
   sections = prompt.sections.flatMap { logged(it) },
   dropped = prompt.dropped.flatMap { logged(it) },
   firedEntries = prompt.fired.map { FiredLorebookEntry(it.name, it.lorebookName, it.keys) },
+  seed = prompt.seed,
+  failedLoreKeys = prompt.failedKeys.map { FailedLorebookKey(it.entryName, it.lorebookName, it.key, it.failure) },
 )
 
 private class LatestMessage(val text: String, val by: MessageRole)

@@ -90,6 +90,31 @@ class LorebookRepositoryTest {
   }
 
   @Test
+  fun lorebooksOfOneScopeComeInTheOrderTheyWereAttachedAndGlobalOnesByName() = runTest {
+    LorebookLibrary(directory).use { library ->
+      val ada = library.chats.character()
+      val chat = library.chats.started(library.chats.newChat(ada))
+      val zedWorld = library.created(lorebook(name = "Zed world", global = true))
+      val abeWorld = library.created(lorebook(name = "Abe world", global = true))
+      val mid = library.created(lorebook(name = "Mid"))
+      val zed = library.created(lorebook(name = "Zed"))
+      val abe = library.created(lorebook(name = "Abe"))
+      listOf(mid, zed, abe).forEach { library.repository.attach(it.id, AttachTarget.Character(ada.id)) }
+
+      assertEquals(
+        listOf(
+          AppliedLorebook(mid, LorebookScope.Character),
+          AppliedLorebook(zed, LorebookScope.Character),
+          AppliedLorebook(abe, LorebookScope.Character),
+          AppliedLorebook(abeWorld, LorebookScope.Global),
+          AppliedLorebook(zedWorld, LorebookScope.Global),
+        ),
+        library.repository.lorebooksForChat(chat.id),
+      )
+    }
+  }
+
+  @Test
   fun attachingToAMissingTargetOrLorebookIsGone() = runTest {
     LorebookLibrary(directory).use { library ->
       val harbor = library.created()

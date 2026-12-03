@@ -2,6 +2,7 @@ package dev.marzahn.gloriana.logic.generation
 
 import dev.marzahn.gloriana.logic.chat.Chat
 import dev.marzahn.gloriana.logic.contextlog.ContextLog
+import dev.marzahn.gloriana.logic.contextlog.FailedLorebookKey
 import dev.marzahn.gloriana.logic.contextlog.FiredLorebookEntry
 import dev.marzahn.gloriana.logic.contextlog.LogOrigin
 import dev.marzahn.gloriana.logic.lorebook.AttachResult
@@ -10,6 +11,8 @@ import dev.marzahn.gloriana.logic.lorebook.EntryPosition
 import dev.marzahn.gloriana.logic.lorebook.Lorebook
 import dev.marzahn.gloriana.logic.lorebook.LorebookEntry
 import dev.marzahn.gloriana.logic.lorebook.LorebookEntryFields
+import dev.marzahn.gloriana.logic.lorebook.activation.KeyFailure
+import dev.marzahn.gloriana.logic.prompt.macros.fixedMoment
 import dev.marzahn.gloriana.logic.storage.UuidV7IdFactory
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -19,6 +22,7 @@ import java.nio.file.Path
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
+import kotlin.test.assertTrue
 
 private fun lorebook(name: String, vararg entries: LorebookEntryFields, global: Boolean = false) =
   Lorebook(UuidV7IdFactory.newId(), name, global, entries.map { LorebookEntry(UuidV7IdFactory.newId(), it) })
@@ -126,7 +130,30 @@ class LorebookContextLogTest {
   }
 
   @Test
-  fun theContextLogListsEqualOrderEntriesByLorebookName() = runBlocking {
+  fun aRegexKeyOverItsTimeLimitDoesNotFireAndTheContextLogNamesIt() = runBlocking {
+    val chat = harness.chat()
+    val slow = LorebookEntryFields(keys = listOf("/(a+)+\$/"), comment = "Slow", content = "Slow lore.")
+    harness.lorebooks.created(lorebook("World", slow, lantern("Lantern", "Lantern lore."), global = true))
+
+    harness.sent(chat.id, "Is the lantern lit? ${"a".repeat(22)}!")
+    harness.settled(chat.id)
+
+    val log = newestLog(chat)
+    assertEquals(listOf("Lantern"), log.firedEntries.map { it.name })
+    assertEquals(listOf(FailedLorebookKey("Slow", "World", "/(a+)+\$/", KeyFailure.OutOfTime)), log.failedLoreKeys)
+  }
+
+  @Test
+  fun theContextLogRecordsTheSeedTheLorebookDrawsCameFrom() = runBlocking {
+    val chat = harness.chat()
+
+    asked(chat)
+
+    assertEquals(fixedMoment.seed, newestLog(chat).seed)
+  }
+
+  @Test
+  fun equalOrderEntriesFireInAttachOrderAndReachThePromptInReverse() = runBlocking {
     val chat = harness.chat()
     val ada = AttachTarget.Character(chat.characterIds.single())
     attached(lorebook("Zed", lantern("Zed entry", "Zed lore.")), ada)
@@ -134,7 +161,10 @@ class LorebookContextLogTest {
 
     asked(chat)
 
-    assertEquals(listOf("Abe entry", "Zed entry"), newestLog(chat).firedEntries.map { it.name })
+    val log = newestLog(chat)
+    assertEquals(listOf("Zed entry", "Abe entry"), log.firedEntries.map { it.name })
+    val prompt = log.sections.joinToString("\n") { it.text }
+    assertTrue(prompt.indexOf("Abe lore.") in 0..<prompt.indexOf("Zed lore."), prompt)
   }
 
   @Test

@@ -72,6 +72,8 @@ private fun sent(
       AssemblyWrites.None,
       lorebooks = emptyList(),
       fired = emptyList(),
+      seed = 7,
+      failedKeys = emptyList(),
     ),
   )
 }

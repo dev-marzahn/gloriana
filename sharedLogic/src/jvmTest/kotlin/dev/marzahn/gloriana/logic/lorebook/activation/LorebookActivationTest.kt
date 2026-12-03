@@ -1,5 +1,9 @@
 package dev.marzahn.gloriana.logic.lorebook.activation
 
+import dev.marzahn.gloriana.logic.chat.ChatMessage
+import dev.marzahn.gloriana.logic.chat.MessageRole
+import dev.marzahn.gloriana.logic.chat.Swipe
+import dev.marzahn.gloriana.logic.chat.SwipeState
 import dev.marzahn.gloriana.logic.lorebook.AppliedLorebook
 import dev.marzahn.gloriana.logic.lorebook.CharacterFilter
 import dev.marzahn.gloriana.logic.lorebook.EntryPosition
@@ -8,8 +12,15 @@ import dev.marzahn.gloriana.logic.lorebook.Lorebook
 import dev.marzahn.gloriana.logic.lorebook.LorebookEntry
 import dev.marzahn.gloriana.logic.lorebook.LorebookEntryFields
 import dev.marzahn.gloriana.logic.lorebook.LorebookScope
+import dev.marzahn.gloriana.logic.lorebook.LorebookTimedState
 import dev.marzahn.gloriana.logic.lorebook.ScanSource
+import dev.marzahn.gloriana.logic.lorebook.TimedEffect
+import dev.marzahn.gloriana.logic.prompt.TimedStateWrite
+import dev.marzahn.gloriana.logic.template.ejs.EjsRenderer
 import dev.marzahn.gloriana.logic.template.ejs.RenderedText
+import dev.marzahn.gloriana.logic.template.engine.QuickJsScriptEngine
+import dev.marzahn.gloriana.logic.template.engine.ScriptResult
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -26,21 +37,58 @@ private fun book(name: String, vararg entries: LorebookEntry, scope: LorebookSco
 private fun scan(vararg newestFirst: String, sources: Map<ScanSource, String> = emptyMap()) =
   LoreScan(newestFirst.toList()) { sources[it].orEmpty() }
 
+private fun message(role: MessageRole, hidden: Boolean = false) =
+  ChatMessage(Uuid.random(), 0, role, null, hidden, Swipe(0, "", "", SwipeState.Complete), 1, false)
+
+private val scripts = QuickJsScriptEngine(Dispatchers.Default)
+
+private class Lore(
+  val budget: Int = Int.MAX_VALUE,
+  val expand: (String) -> String = { it },
+  val seed: Long = 0,
+  val timedState: List<LorebookTimedState> = emptyList(),
+  val regex: KeyRegex? = null,
+  val chatLength: Int = 1,
+  val generationType: GenerationType = GenerationType.Normal,
+) {
+  val turn: LoreTurn get() = LoreTurn(generationType, chatLength, seed, timedState)
+}
+
+private fun activation(scan: LoreScan, vararg lorebooks: AppliedLorebook, lore: Lore = Lore()): Activation =
+  runBlocking {
+    scripts.open(EjsRenderer.limits).use { session ->
+      val regex = lore.regex ?: KeyRegex { pattern, flags, text, limit -> session.regex(pattern, flags, text, limit) }
+      val render = EntryRendering { content, fits ->
+        RenderedText(lore.expand(content), emptyList()).takeIf { fits(it) }
+      }
+      LorebookActivation(lore.expand, regex, render)
+        .activate(scan, lorebooks.toList(), LoreBudget(lore.budget) { it.length }, lore.turn)
+    }
+  }
+
 private fun fired(
   scan: LoreScan,
   vararg lorebooks: AppliedLorebook,
   budget: Int = Int.MAX_VALUE,
-  generationType: GenerationType = GenerationType.Normal,
   expand: (String) -> String = { it },
-): List<FiredEntry> = runBlocking {
-  LorebookActivation.activate(
-    scan,
-    lorebooks.toList(),
-    generationType,
-    LoreBudget(budget) { it.length },
-    expandKey = expand,
-    render = { content, fits -> RenderedText(expand(content), emptyList()).takeIf { fits(it) } },
-  ).fired
+): List<FiredEntry> = activation(scan, *lorebooks, lore = Lore(budget, expand)).fired
+
+private fun Activation.statesAfter(stored: List<LorebookTimedState>): List<LorebookTimedState> =
+  when (val writes = timedWrites) {
+    TimedStateWrite.Unchanged -> stored
+    is TimedStateWrite.Replaced -> writes.states
+  }
+
+private fun timedTurns(
+  lorebook: AppliedLorebook,
+  turns: List<Pair<Int, String>>,
+): List<Pair<List<String>, List<LorebookTimedState>>> {
+  var states = emptyList<LorebookTimedState>()
+  return turns.map { (length, latest) ->
+    val activation = activation(scan(latest), lorebook, lore = Lore(timedState = states, chatLength = length))
+    states = activation.statesAfter(states)
+    activation.fired.map { it.content } to states
+  }
 }
 
 private fun firedContents(scan: LoreScan, vararg entries: LorebookEntry): List<String> =
@@ -88,10 +136,251 @@ class LorebookActivationTest {
   }
 
   @Test
-  fun aRegexKeyNeverMatchesYetButASlashedWordWithAnInnerSlashIsPlainText() {
-    val chat = scan("Sam: either/or and /a/b/ here")
+  fun aRegexKeyMatchesAsJavaScriptWouldAndASlashedWordWithAnInnerSlashIsPlainText() {
+    val chat = scan("Sam: EITHER/or and /a/b/ here")
+    val entries = arrayOf(
+      keyed("Regex", "/eith(er|ar)/i"),
+      keyed("Cased", "/either/"),
+      keyed("Plain", "/a/b/"),
+      keyed("Escaped", "/or and \\/a/"),
+    )
 
-    assertEquals(listOf("Plain"), firedContents(chat, keyed("Regex", "/either/i"), keyed("Plain", "/a/b/")))
+    assertEquals(listOf("Regex", "Plain", "Escaped"), firedContents(chat, *entries))
+  }
+
+  @Test
+  fun aKeyThatIsNoValidRegexIsMatchedAsPlainText() {
+    assertEquals(listOf("Broken"), firedContents(scan("Sam: a /[a/ here"), keyed("Broken", "/[a/")))
+  }
+
+  @Test
+  fun aRegexKeyOverItsTimeLimitDoesNotFireAndIsReported() {
+    val chat = scan("Sam: " + "a".repeat(22) + "!")
+    val slow = entry("Slow", LorebookEntryFields(keys = listOf("/(a+)+\$/"), comment = "Slow one"))
+
+    val activation = activation(chat, book("Book", slow, keyed("Fast", "/a{3}/")))
+
+    assertEquals(listOf("Fast"), activation.fired.map { it.content })
+    assertEquals(listOf(FailedKey("Slow one", "Book", "/(a+)+\$/", KeyFailure.OutOfTime)), activation.failedKeys)
+  }
+
+  @Test
+  fun aRegexKeyThatThrowsIsReportedOncePerScan() {
+    val throwing = KeyRegex { _, _, _, _ -> ScriptResult.Failed("InternalError: stack overflow\n    at <eval>") }
+    val entries = book("Book", keyed("Thrown", "/x/", "/y/"))
+
+    val activation = activation(scan("Sam: x"), entries, lore = Lore(regex = throwing))
+
+    assertEquals(emptyList(), activation.fired)
+    assertEquals(
+      listOf("/x/", "/y/").map { FailedKey("/x/, /y/", "Book", it, KeyFailure.Threw("InternalError: stack overflow")) },
+      activation.failedKeys,
+    )
+  }
+
+  @Test
+  fun firedContentIsScannedAgainUntilNothingNewFires() {
+    val entries = arrayOf(
+      keyed("The lighthouse", "harbor"),
+      keyed("A keeper", "lighthouse"),
+      keyed("Asleep", "keeper"),
+      keyed("Unseen", "dragon"),
+    )
+
+    assertEquals(listOf("The lighthouse", "A keeper", "Asleep"), firedContents(scan("Sam: the harbor"), *entries))
+  }
+
+  @Test
+  fun recursionSkipsExcludedEntriesAndTheContentOfPreventingOnes() {
+    val excluded = entry("Excluded", LorebookEntryFields(keys = listOf("lighthouse"), excludeRecursion = true))
+    val preventing = entry("A keeper", LorebookEntryFields(keys = listOf("harbor"), preventRecursion = true))
+
+    assertEquals(
+      listOf("The lighthouse", "A keeper"),
+      firedContents(
+        scan("Sam: the harbor"),
+        keyed("The lighthouse", "harbor"),
+        excluded,
+        preventing,
+        keyed("No", "keeper"),
+      ),
+    )
+  }
+
+  @Test
+  fun aDelayedEntryWaitsForItsRecursionLevel() {
+    fun delayed(name: String, level: Int) =
+      entry(name, LorebookEntryFields(keys = listOf("harbor"), delayUntilRecursion = level, order = level))
+
+    assertEquals(
+      listOf("Now", "Later", "Last"),
+      firedContents(scan("Sam: harbor"), delayed("Last", 2), delayed("Later", 1), keyed("Now", "harbor")),
+    )
+  }
+
+  @Test
+  fun anOverridingEntryWinsItsGroupByOrder() {
+    fun member(name: String, order: Int, override: Boolean) =
+      entry(name, LorebookEntryFields(keys = listOf("harbor"), group = "Sea", groupOverride = override, order = order))
+
+    assertEquals(
+      listOf("High", "Other"),
+      firedContents(
+        scan("Sam: harbor"),
+        member("Plain", 300, override = false),
+        member("High", 200, override = true),
+        member("Low", 100, override = true),
+        keyed("Other", "harbor"),
+      ),
+    )
+  }
+
+  @Test
+  fun groupScoringKeepsOnlyTheMembersThatMatchedMostKeys() {
+    fun member(name: String, vararg keys: String) =
+      entry(name, LorebookEntryFields(keys = keys.toList(), group = "Sea", useGroupScoring = true))
+
+    assertEquals(
+      listOf("Both"),
+      firedContents(scan("Sam: harbor at night"), member("One", "harbor"), member("Both", "harbor", "night")),
+    )
+  }
+
+  @Test
+  fun aGroupDrawIsWeightedAndFollowsTheSeed() {
+    fun member(name: String, weight: Int) =
+      entry(name, LorebookEntryFields(keys = listOf("harbor"), group = "Sea", groupWeight = weight))
+    val even = book("Book", member("Left", 50), member("Right", 50))
+    val heavy = book("Book", member("Never", 0), member("Always", 100))
+    fun winners(lorebook: AppliedLorebook) =
+      (0L..40L).map { activation(scan("Sam: harbor"), lorebook, lore = Lore(seed = it)).fired.single().content }
+
+    assertEquals(winners(even), winners(even))
+    assertEquals(setOf("Left", "Right"), winners(even).toSet())
+    assertEquals(setOf("Always"), winners(heavy).toSet())
+  }
+
+  @Test
+  fun aGroupThatAlreadyFiredKeepsItsLaterMembersOut() {
+    val first = entry("The lighthouse", LorebookEntryFields(keys = listOf("harbor"), group = "Sea"))
+    val later = entry("Later", LorebookEntryFields(keys = listOf("lighthouse"), group = "Sea"))
+
+    assertEquals(listOf("The lighthouse"), firedContents(scan("Sam: harbor"), first, later))
+  }
+
+  @Test
+  fun probabilityIsDrawnFromTheSeed() {
+    fun chance(name: String, percent: Int) =
+      entry(name, LorebookEntryFields(keys = listOf("harbor"), probability = percent))
+    val lorebook = book("Book", chance("Never", 0), chance("Always", 100), chance("Half", 50))
+    fun firedWith(seed: Long) =
+      activation(scan("Sam: harbor"), lorebook, lore = Lore(seed = seed)).fired.map { it.content }
+    val draws = (0L..40L).map(::firedWith)
+
+    assertEquals(draws, (0L..40L).map(::firedWith))
+    assertEquals(setOf(listOf("Always"), listOf("Always", "Half")), draws.toSet())
+  }
+
+  @Test
+  fun anEntryThatIgnoresProbabilityAlwaysFires() {
+    val ignored = entry("Sure", LorebookEntryFields(keys = listOf("harbor"), probability = 0, useProbability = false))
+
+    assertEquals(listOf("Sure"), firedContents(scan("Sam: harbor"), ignored))
+  }
+
+  @Test
+  fun aStickyEntryStaysForItsTurnsThenCoolsDown() {
+    val sticky = entry("Sticky", LorebookEntryFields(keys = listOf("harbor"), sticky = 2, cooldown = 1))
+    val lorebook = book("Book", sticky)
+    fun state(effect: TimedEffect, start: Int, end: Int, protected: Boolean = false) =
+      LorebookTimedState(sticky.id, effect, start, end, protected)
+
+    val messages = listOf("Sam: harbor", "Sam: nothing", "Sam: harbor", "Sam: harbor")
+    val turns = timedTurns(lorebook, (3..6).zip(messages))
+
+    assertEquals(
+      listOf(listOf("Sticky"), listOf("Sticky"), emptyList(), listOf("Sticky")),
+      turns.map { it.first },
+    )
+    assertEquals(
+      listOf(
+        listOf(state(TimedEffect.Sticky, 3, 5), state(TimedEffect.Cooldown, 3, 4)),
+        listOf(state(TimedEffect.Sticky, 3, 5), state(TimedEffect.Cooldown, 4, 5)),
+        listOf(state(TimedEffect.Cooldown, 5, 6, protected = true)),
+        listOf(state(TimedEffect.Sticky, 6, 8), state(TimedEffect.Cooldown, 6, 7)),
+      ),
+      turns.map { it.second },
+    )
+  }
+
+  @Test
+  fun anEntryOnCooldownWaitsOutItsTurns() {
+    val cooled = entry("Cooled", LorebookEntryFields(keys = listOf("harbor"), cooldown = 2))
+    fun cooldown(start: Int) = LorebookTimedState(cooled.id, TimedEffect.Cooldown, start, start + 2, protected = false)
+
+    val turns = timedTurns(book("Book", cooled), listOf(3, 4, 5).map { it to "Sam: harbor" })
+
+    assertEquals(
+      listOf(
+        listOf("Cooled") to listOf(cooldown(3)),
+        emptyList<String>() to listOf(cooldown(3)),
+        listOf("Cooled") to listOf(cooldown(5)),
+      ),
+      turns,
+    )
+  }
+
+  @Test
+  fun aStateFromAMessageThatIsGoneAgainIsDropped() {
+    val sticky = entry("Sticky", LorebookEntryFields(keys = listOf("harbor"), sticky = 2))
+    val stored = listOf(LorebookTimedState(sticky.id, TimedEffect.Sticky, 3, 5, protected = false))
+
+    val rewound =
+      activation(scan("Sam: nothing"), book("Book", sticky), lore = Lore(timedState = stored, chatLength = 3))
+
+    assertEquals(emptyList(), rewound.fired)
+    assertEquals(TimedStateWrite.Replaced(emptyList()), rewound.timedWrites)
+  }
+
+  @Test
+  fun theChatLengthCountsTheVisibleHistoryTheTurnIsWrittenAfter() {
+    val history =
+      listOf(message(MessageRole.User), message(MessageRole.Character, hidden = true), message(MessageRole.User))
+
+    assertEquals(2, LoreTurn.of(history, GenerationType.Normal, seed = 0, timedState = emptyList()).chatLength)
+    assertEquals(2, LoreTurn.of(history, GenerationType.Swipe, seed = 0, timedState = emptyList()).chatLength)
+  }
+
+  @Test
+  fun swipingTheReplyThatStartedATimedEffectEndsIt() {
+    val timed = entry("Timed", LorebookEntryFields(keys = listOf("harbor"), sticky = 3, cooldown = 3))
+    val stored = TimedEffect.entries.map { LorebookTimedState(timed.id, it, 1, 4, protected = false) }
+    val asked = listOf(message(MessageRole.User))
+    fun turnAfter(history: List<ChatMessage>, type: GenerationType): Activation {
+      val lore = Lore(
+        timedState = stored,
+        chatLength = LoreTurn.of(history, type, 0, stored).chatLength,
+        generationType = type,
+      )
+      return activation(scan("Sam: nothing"), book("Book", timed), lore = lore)
+    }
+
+    val swiped = turnAfter(asked, GenerationType.Swipe)
+    val answered = turnAfter(asked + message(MessageRole.Character), GenerationType.Normal)
+
+    assertEquals(emptyList(), swiped.fired)
+    assertEquals(TimedStateWrite.Replaced(emptyList()), swiped.timedWrites)
+    assertEquals(listOf("Timed"), answered.fired.map { it.content })
+    assertEquals(TimedStateWrite.Unchanged, answered.timedWrites)
+  }
+
+  @Test
+  fun aDelayedEntryWaitsUntilTheChatIsLongEnough() {
+    val delayed = book("Book", entry("Delayed", LorebookEntryFields(keys = listOf("harbor"), delay = 3)))
+    fun firedAt(length: Int) = activation(scan("Sam: harbor"), delayed, lore = Lore(chatLength = length)).fired
+
+    assertEquals(emptyList(), firedAt(2))
+    assertEquals(listOf("Delayed"), firedAt(3).map { it.content })
   }
 
   @Test
@@ -191,11 +480,10 @@ class LorebookActivationTest {
   }
 
   @Test
-  fun disabledAndDelayedEntriesNeverFire() {
+  fun disabledEntriesNeverFire() {
     fun constant(name: String, fields: LorebookEntryFields) = entry(name, fields.copy(constant = true))
     val entries = arrayOf(
       constant("Disabled", LorebookEntryFields(disabled = true)),
-      constant("Delayed", LorebookEntryFields(delayUntilRecursion = 1)),
       constant("Sent", LorebookEntryFields(position = EntryPosition.AtDepth)),
     )
 
@@ -301,7 +589,8 @@ class LorebookActivationTest {
     val swipeOnly = LorebookEntryFields(constant = true, triggers = listOf("swipe"))
     val onSwipes = book("Book", entry("Lamp", swipeOnly))
 
-    fun firedOn(type: GenerationType) = fired(scan("Sam: hi"), onSwipes, generationType = type).map { it.content }
+    fun firedOn(type: GenerationType) =
+      activation(scan("Sam: hi"), onSwipes, lore = Lore(generationType = type)).fired.map { it.content }
 
     assertEquals(emptyList(), firedOn(GenerationType.Normal))
     assertEquals(listOf("Lamp"), firedOn(GenerationType.Swipe))

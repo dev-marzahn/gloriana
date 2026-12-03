@@ -1,5 +1,7 @@
 package dev.marzahn.gloriana.logic.template.engine
 
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
 import kotlin.time.Duration
 
 fun interface ScriptEngine {
@@ -11,7 +13,7 @@ interface ScriptSession : AutoCloseable {
 
   suspend fun evaluate(source: String): ScriptResult<String>
 
-  suspend fun regex(pattern: String, flags: String, text: String, limit: Duration): ScriptResult<RegexMatch?>
+  suspend fun regex(pattern: String, flags: String, text: String, limit: Duration): ScriptResult<RegexOutcome>
 }
 
 data class ScriptLimits(val perCall: Duration, val perTask: Duration, val memoryBytes: Long)
@@ -28,4 +30,17 @@ sealed interface ScriptResult<out T> {
   data object OutOfMemory : Stopped
 }
 
-data class RegexMatch(val index: Int, val groups: List<String?>)
+@Serializable
+sealed interface RegexOutcome {
+  @Serializable
+  @SerialName("match")
+  data class Match(val index: Int, val groups: List<String?>) : RegexOutcome
+
+  @Serializable
+  @SerialName("none")
+  data object NoMatch : RegexOutcome
+
+  @Serializable
+  @SerialName("invalid")
+  data class InvalidPattern(val message: String) : RegexOutcome
+}

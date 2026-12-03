@@ -5,9 +5,13 @@ import dev.marzahn.gloriana.logic.lorebook.DepthRole
 import dev.marzahn.gloriana.logic.lorebook.EntryPosition
 import dev.marzahn.gloriana.logic.lorebook.LorebookEntry
 import dev.marzahn.gloriana.logic.lorebook.LorebookEntryFields
+import dev.marzahn.gloriana.logic.lorebook.ScanSource
 import dev.marzahn.gloriana.logic.lorebook.sentOn
+import dev.marzahn.gloriana.logic.prompt.TimedStateWrite
 import dev.marzahn.gloriana.logic.template.ejs.EjsError
 import dev.marzahn.gloriana.logic.template.ejs.RenderedText
+import kotlin.random.Random
+import kotlin.uuid.Uuid
 
 private const val BUDGET_PERCENT = 25
 private const val PERCENT = 100
@@ -32,7 +36,12 @@ fun interface EntryRendering {
   suspend fun renderedIf(content: String, fits: suspend (RenderedText) -> Boolean): RenderedText?
 }
 
-class Activation(val scanned: List<AppliedLorebook>, val fired: List<FiredEntry>)
+class Activation(
+  val scanned: List<AppliedLorebook>,
+  val fired: List<FiredEntry>,
+  val timedWrites: TimedStateWrite,
+  val failedKeys: List<FailedKey>,
+)
 
 class LoreBudget(val tokens: Int, val count: suspend (String) -> Int) {
   companion object {
@@ -41,46 +50,159 @@ class LoreBudget(val tokens: Int, val count: suspend (String) -> Int) {
   }
 }
 
-object LorebookActivation {
+class LorebookActivation(
+  private val expandKey: (String) -> String,
+  private val regex: KeyRegex,
+  private val render: EntryRendering,
+) {
   suspend fun activate(
     scan: LoreScan,
     lorebooks: List<AppliedLorebook>,
-    generationType: GenerationType,
     budget: LoreBudget,
-    expandKey: (String) -> String,
-    render: EntryRendering,
+    turn: LoreTurn,
   ): Activation {
     val scanned = lorebooks.sortedBy { it.scope }
-    val triggered = candidatesOf(scanned).mapNotNull { it.triggered(scan, generationType, expandKey) }
-    return Activation(scanned, withinBudget(triggered, budget, render))
+    val candidates = candidatesOf(scanned)
+    val timed = TimedEffects(turn.timedState, candidates.associate { it.id to it.fields }, turn.chatLength)
+    val reading = KeyReading(expandKey, regex)
+    val run = ActivationRun(scan, turn.generationType, candidates, budget, timed, reading, render, turn.draws())
+    val fired = run.fired()
+    return Activation(scanned, fired, timed.writesAfter(fired.map { it.entry }), run.failedKeys)
   }
 }
 
-private class Candidate(val entry: LorebookEntry, val lorebookName: String) {
+internal class Candidate(val entry: LorebookEntry, val lorebookName: String) {
+  val id: Uuid get() = entry.id
   val fields: LorebookEntryFields get() = entry.fields
   val decorated: Decorated = decorated(fields.content)
+  val name: String get() = fields.comment.ifBlank { fields.keys.joinToString(", ") }
 
-  suspend fun triggered(scan: LoreScan, generationType: GenerationType, expand: (String) -> String): Triggered? = when {
-    !canFire(generationType) -> null
-    ACTIVATE in decorated.decorators -> Triggered(this, emptyList())
-    DONT_ACTIVATE in decorated.decorators -> null
-    fields.constant -> Triggered(this, emptyList())
-    else -> KeyMatcher(fields, scan.text(fields.scanDepth, fields.alsoScans), expand).matchedKeys()
-      ?.let { Triggered(this, it) }
-  }
-
-  private fun canFire(generationType: GenerationType): Boolean =
-    !fields.disabled && fields.delayUntilRecursion == 0 && fields.firesOn(generationType)
+  fun canFire(generationType: GenerationType): Boolean = !fields.disabled && fields.sentOn(generationType.trigger)
 }
 
-private fun LorebookEntryFields.firesOn(generationType: GenerationType): Boolean =
-  sentOn(generationType.trigger)
-
-private class Triggered(val candidate: Candidate, val keys: List<String>) {
-  val ignoresBudget: Boolean get() = candidate.fields.ignoreBudget
+internal class Triggered(val candidate: Candidate, val keys: List<String>) {
+  val id: Uuid get() = candidate.id
+  val fields: LorebookEntryFields get() = candidate.fields
+  val order: Int get() = fields.order
+  val ignoresBudget: Boolean get() = fields.ignoreBudget
 
   fun fired(content: RenderedText) =
     FiredEntry(candidate.entry, candidate.lorebookName, keys, content.text, content.ejsErrors)
+}
+
+private data class ScanStep(val recursion: Boolean, val level: Int) {
+  fun admits(fields: LorebookEntryFields): Boolean = if (recursion) {
+    fields.delayUntilRecursion <= level && !fields.excludeRecursion
+  } else {
+    fields.delayUntilRecursion == 0
+  }
+}
+
+private data class ScanReach(val depth: Int?, val alsoScans: Set<ScanSource>)
+
+private class ActivationRun(
+  private val scan: LoreScan,
+  private val generationType: GenerationType,
+  private val candidates: List<Candidate>,
+  private val budget: LoreBudget,
+  private val timed: TimedEffects,
+  private val reading: KeyReading,
+  private val render: EntryRendering,
+  private val draws: Random,
+) {
+  private val activated = LinkedHashMap<Uuid, FiredEntry>()
+  private val failedProbability = mutableSetOf<Uuid>()
+  private val failures = LinkedHashMap<Pair<Uuid, String>, FailedKey>()
+  private val recursed = mutableListOf<String>()
+  private val groups = InclusionGroups(timed, draws)
+  private val scanTexts = HashMap<ScanReach, String>()
+  private val matchers = HashMap<Uuid, KeyMatcher>()
+  private var recursionText = ""
+  private var overflowed = false
+
+  val failedKeys: List<FailedKey> get() = failures.values.toList()
+
+  suspend fun fired(): List<FiredEntry> {
+    val levels = ArrayDeque(candidates.map { it.fields.delayUntilRecursion }.filter { it != 0 }.distinct().sorted())
+    var step = ScanStep(recursion = false, level = levels.removeFirstOrNull() ?: 0)
+    while (true) {
+      val forRecursion = pass(step).filterNot { it.fields.preventRecursion }
+      step = when {
+        !overflowed && forRecursion.isNotEmpty() -> step.copy(recursion = true)
+        levels.isNotEmpty() -> ScanStep(recursion = true, level = levels.removeFirst())
+        else -> return activated.values.toList()
+      }
+      recursedAfter(forRecursion)
+    }
+  }
+
+  private suspend fun pass(step: ScanStep): List<Triggered> {
+    val triggered = candidates
+      .filter { considered(it, step) }
+      .mapNotNull { triggered(it) }
+      .sortedByDescending { timed.isSticky(it.id) }
+    val activatedGroups = activated.values.map { it.entry.fields.group }.toSet()
+    val chosen = groups.winners(triggered, activatedGroups) { matcherFor(it.candidate).score() }
+    val before = if (recursionText.isEmpty()) 0 else budget.count(recursionText)
+    val passText = StringBuilder()
+    chosen.forEach { if (!overflowed || it.ignoresBudget) tried(it, before, passText) }
+    return chosen.filterNot { it.id in failedProbability }
+  }
+
+  private fun considered(candidate: Candidate, step: ScanStep): Boolean = when {
+    candidate.id in failedProbability || candidate.id in activated -> false
+    !candidate.canFire(generationType) || timed.isDelayed(candidate.id) -> false
+    else -> timed.isSticky(candidate.id) || (!timed.onCooldown(candidate.id) && step.admits(candidate.fields))
+  }
+
+  private suspend fun triggered(candidate: Candidate): Triggered? = when {
+    ACTIVATE in candidate.decorated.decorators -> Triggered(candidate, emptyList())
+    DONT_ACTIVATE in candidate.decorated.decorators -> null
+    candidate.fields.constant || timed.isSticky(candidate.id) -> Triggered(candidate, emptyList())
+    else -> matcherFor(candidate).matchedKeys()?.let { Triggered(candidate, it) }
+  }
+
+  private suspend fun matcherFor(candidate: Candidate): KeyMatcher = matchers.getOrPut(candidate.id) {
+    KeyMatcher(candidate.fields, scanTextFor(candidate.fields), reading) { key, failure ->
+      failures.getOrPut(candidate.id to key) { FailedKey(candidate.name, candidate.lorebookName, key, failure) }
+    }
+  }
+
+  private suspend fun scanTextFor(fields: LorebookEntryFields): String {
+    val reach = ScanReach(fields.scanDepth, fields.alsoScans)
+    return scanTexts.getOrPut(reach) { scan.text(reach.depth, reach.alsoScans, recursed) }
+  }
+
+  private suspend fun tried(entry: Triggered, before: Int, passText: StringBuilder) {
+    if (!passesProbability(entry)) {
+      failedProbability += entry.id
+      return
+    }
+    val content = render.renderedIf(entry.candidate.decorated.content) { rendered ->
+      entry.ignoresBudget || before + budget.count("$passText${rendered.text}\n") < budget.tokens
+    }
+    if (content == null) {
+      overflowed = true
+    } else {
+      passText.append(content.text).append('\n')
+      activated[entry.id] = entry.fired(content)
+    }
+  }
+
+  private fun passesProbability(entry: Triggered): Boolean {
+    val fields = entry.fields
+    return !fields.useProbability || fields.probability == PERCENT || timed.isSticky(entry.id) ||
+      draws.nextDouble() * PERCENT <= fields.probability
+  }
+
+  private fun recursedAfter(forRecursion: List<Triggered>) {
+    val text = forRecursion.joinToString("\n") { activated[it.id]?.content ?: it.candidate.decorated.content }
+    if (text.isEmpty()) return
+    scanTexts.clear()
+    matchers.clear()
+    recursed += text
+    recursionText = "$text\n$recursionText"
+  }
 }
 
 private fun candidatesOf(scanned: List<AppliedLorebook>): List<Candidate> =
@@ -89,26 +211,3 @@ private fun candidatesOf(scanned: List<AppliedLorebook>): List<Candidate> =
       .flatMap { applied -> applied.lorebook.entries.map { Candidate(it, applied.lorebook.name) } }
       .sortedByDescending { it.fields.order }
   }
-
-private suspend fun withinBudget(
-  triggered: List<Triggered>,
-  budget: LoreBudget,
-  render: EntryRendering,
-): List<FiredEntry> {
-  val activatedText = StringBuilder()
-  var overflowed = false
-  val fired = mutableListOf<FiredEntry>()
-  for (entry in triggered) {
-    if (overflowed && !entry.ignoresBudget) continue
-    val content = render.renderedIf(entry.candidate.decorated.content) { rendered ->
-      entry.ignoresBudget || budget.count("$activatedText${rendered.text}\n") < budget.tokens
-    }
-    if (content == null) {
-      overflowed = true
-    } else {
-      activatedText.append(content.text).append('\n')
-      fired += entry.fired(content)
-    }
-  }
-  return fired
-}

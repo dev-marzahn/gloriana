@@ -21,7 +21,7 @@ class QuickJsScriptEngineDeviceTest {
   fun theNativeLibraryLoadsAndEvaluates() = withSession(limits) { session ->
     assertEquals(ScriptResult.Value("3"), session.evaluate("1 + 2"))
     assertEquals(
-      ScriptResult.Value(RegexMatch(index = 3, groups = listOf("Bob@", "Bob"))),
+      ScriptResult.Value(RegexOutcome.Match(index = 3, groups = listOf("Bob@", "Bob"))),
       session.regex("(\\w+)@", "i", "hi Bob@ y", limit = 20.milliseconds),
     )
   }

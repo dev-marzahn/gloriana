@@ -1,0 +1,25 @@
+{
+  "format": "openai",
+  "characters": [{ "name": "Ada", "greeting": "Hello, {{user}}. I am {{char}}." }],
+  "lorebooks": [
+    {
+      "name": "World",
+      "attach": "global",
+      "book": {
+        "entries": {
+          "0": { "key": ["/lan+tern/"], "content": "Plain regex", "position": 0, "order": 60 },
+          "1": { "key": ["/LANTERN/i"], "content": "Ignoring case", "position": 0, "order": 50 },
+          "2": { "key": ["/LANTERN/"], "content": "Keeping case", "position": 0, "order": 40, "caseSensitive": true },
+          "3": { "key": ["/\\blit\\b/"], "content": "Word boundary", "position": 0, "order": 30 },
+          "4": { "key": ["/^Is the/m"], "content": "Line start", "position": 0, "order": 20 },
+          "5": { "key": ["/[a/"], "content": "Broken regex", "position": 0, "order": 10 },
+          "6": { "key": ["lighthouse"], "keysecondary": ["/lit|dim/"], "selective": true, "selectiveLogic": 0, "content": "Regex secondary", "position": 0, "order": 5 }
+        }
+      }
+    }
+  ],
+  "steps": [
+    { "action": "send", "text": "Is the lantern lit, {{char}}? The lighthouse is dim. a /[a/ b" },
+    { "action": "send", "text": "Nothing here." }
+  ]
+}

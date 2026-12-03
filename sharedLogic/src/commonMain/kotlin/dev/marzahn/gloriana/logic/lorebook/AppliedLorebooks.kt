@@ -15,12 +15,14 @@ internal val AttachTarget.scope: LorebookScope
     is AttachTarget.Character -> LorebookScope.Character
   }
 
-internal fun eachOnce(lorebooks: List<Lorebook>, attachments: List<Attachment>): List<AppliedLorebook> {
-  val attachedScope = attachments
-    .groupBy({ it.lorebookId }, { it.target.scope })
-    .mapValues { (_, scopes) -> scopes.min() }
-  return lorebooks.mapNotNull { lorebook ->
-    val scope = if (lorebook.global) LorebookScope.Global else attachedScope[lorebook.id]
-    scope?.let { AppliedLorebook(lorebook, it) }
-  }
+internal fun eachOnce(
+  lorebooksByName: List<Lorebook>,
+  attachmentsInAttachOrder: List<Attachment>,
+): List<AppliedLorebook> {
+  val attached = lorebooksByName.filterNot { it.global }.associateBy { it.id }
+  val attachedInScopeOrder = attachmentsInAttachOrder
+    .sortedBy { it.target.scope }
+    .distinctBy { it.lorebookId }
+    .mapNotNull { attachment -> attached[attachment.lorebookId]?.let { AppliedLorebook(it, attachment.target.scope) } }
+  return attachedInScopeOrder + lorebooksByName.filter { it.global }.map { AppliedLorebook(it, LorebookScope.Global) }
 }

@@ -25,7 +25,6 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
-import org.junit.jupiter.api.Assumptions.assumeTrue
 import org.junit.jupiter.api.DynamicTest
 import org.junit.jupiter.api.TestFactory
 import org.junit.jupiter.api.io.TempDir
@@ -108,12 +107,6 @@ private class CaseWorld(val characters: Map<String, Character>, val chats: List<
 }
 
 private val Readable = Json { prettyPrint = true }
-
-private val knownGaps = mapOf(
-  "lorebook-name-order" to
-    "Entries of equal order from one scope still go in the order they were attached, " +
-    "where SillyTavern sorts them by Lorebook name",
-)
 
 private fun caseFolders(): List<Path> = goldens.listDirectoryEntries().filter { it.isDirectory() }.sortedBy { it.name }
 
@@ -203,7 +196,6 @@ class PromptGoldenTest {
   @TestFactory
   fun eachCaseSendsWhatSillyTavernSentForIt() = caseFolders().map { folder ->
     DynamicTest.dynamicTest(folder.name) {
-      assumeTrue(folder.name !in knownGaps, knownGaps[folder.name])
       val case = caseIn(folder)
       val harness = ReplyHarness(directory.resolve(folder.name).createDirectories())
       val sent = harness.use { runBlocking { it.requests(case) } }

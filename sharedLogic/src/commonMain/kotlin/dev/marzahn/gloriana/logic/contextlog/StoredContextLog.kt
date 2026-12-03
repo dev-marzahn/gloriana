@@ -91,6 +91,8 @@ private class StoredDetails(
   val sections: List<StoredSection>,
   val dropped: List<StoredSection>,
   val firedEntries: List<FiredLorebookEntry>,
+  val seed: Long? = null,
+  val failedLoreKeys: List<FailedLorebookKey> = emptyList(),
 )
 
 internal fun ContextLog.toEntity(): ContextLogEntity = ContextLogEntity(
@@ -116,6 +118,8 @@ internal fun ContextLog.toEntity(): ContextLogEntity = ContextLogEntity(
       sections = sections.map { it.stored() },
       dropped = dropped.map { it.stored() },
       firedEntries = firedEntries,
+      seed = seed,
+      failedLoreKeys = failedLoreKeys,
     ),
   ),
 )
@@ -131,6 +135,8 @@ internal fun ContextLogEntity.toLog(): ContextLog {
     sections = details.sections.map { it.logged() },
     dropped = details.dropped.map { it.logged() },
     firedEntries = details.firedEntries,
+    seed = details.seed,
+    failedLoreKeys = details.failedLoreKeys,
   )
 }
 

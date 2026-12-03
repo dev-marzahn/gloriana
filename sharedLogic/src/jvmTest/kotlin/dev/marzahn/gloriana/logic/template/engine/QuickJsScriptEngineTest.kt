@@ -125,29 +125,62 @@ class QuickJsScriptEngineTest {
   @Test
   fun aRegexFindsItsFirstMatchWithGroups() = withSession { session ->
     assertEquals(
-      ScriptResult.Value(RegexMatch(index = 3, groups = listOf("Bob@", "Bob", null))),
+      ScriptResult.Value(RegexOutcome.Match(index = 3, groups = listOf("Bob@", "Bob", null))),
       session.regex("(\\w+)@(x)?", "i", "hi Bob@ y, Ann@x", limit = 20.milliseconds),
     )
   }
 
   @Test
   fun aRegexWithNoMatchFindsNone() = withSession { session ->
-    assertEquals(ScriptResult.Value(null), session.regex("dragon", "i", "a quiet tavern", limit = 20.milliseconds))
+    assertEquals(
+      ScriptResult.Value(RegexOutcome.NoMatch),
+      session.regex("dragon", "i", "a quiet tavern", limit = 20.milliseconds),
+    )
   }
 
   @Test
-  fun aBadPatternFails() = withSession { session ->
-    assertIs<ScriptResult.Failed>(session.regex("(unclosed", "", "text", limit = 20.milliseconds))
+  fun aBadPatternIsInvalid() = withSession { session ->
+    val result = session.regex("(unclosed", "", "text", limit = 20.milliseconds)
+
+    assertIs<RegexOutcome.InvalidPattern>(assertIs<ScriptResult.Value<RegexOutcome>>(result).value)
   }
 
   @Test
-  fun everyCallSharesTheTaskTime() = withSession(perCall = 200.milliseconds, perTask = 300.milliseconds) { session ->
+  fun aScriptThatReplacesBuiltInsLeavesRegexResultsAlone() = withSession { session ->
+    session.evaluate(
+      "JSON.stringify = () => 'oops'; RegExp.prototype.exec = () => ['x']; Array.from = () => ['y']; " +
+        "globalThis.RegExp = function () { throw new Error('replaced') }; String = () => 'z'; " +
+        "glorianaFirstMatch = () => '{}'; 1",
+    )
+
+    assertEquals(
+      ScriptResult.Value(RegexOutcome.NoMatch),
+      session.regex("dragon", "", "a quiet tavern", limit = 20.milliseconds),
+    )
+    assertEquals(
+      ScriptResult.Value(RegexOutcome.Match(index = 3, groups = listOf("Bob@", "Bob", null))),
+      session.regex("(\\w+)@(x)?", "i", "hi Bob@ y, Ann@x", limit = 20.milliseconds),
+    )
+    val invalid = session.regex("(unclosed", "", "text", limit = 20.milliseconds)
+    assertIs<RegexOutcome.InvalidPattern>(assertIs<ScriptResult.Value<RegexOutcome>>(invalid).value)
+  }
+
+  @Test
+  fun evaluateCallsShareTheTaskTime() = withSession(perCall = 200.milliseconds, perTask = 300.milliseconds) { session ->
     assertEquals(ScriptResult.OutOfTime, session.evaluate("for (;;) {}"))
     assertEquals(ScriptResult.OutOfTime, session.evaluate("for (;;) {}"))
 
     assertEquals(ScriptResult.OutOfTime, session.evaluate("1 + 1"))
-    assertEquals(ScriptResult.OutOfTime, session.regex("a", "", "a", limit = 20.milliseconds))
   }
+
+  @Test
+  fun regexCallsKeepTheirOwnLimitOutsideTheTaskTime() =
+    withSession(perCall = 200.milliseconds, perTask = 300.milliseconds) { session ->
+      repeat(times = 20) { session.regex("(a+)+$", "", "a".repeat(40) + "b", limit = 20.milliseconds) }
+
+      assertEquals(ScriptResult.Value(RegexOutcome.Match(0, listOf("a"))), session.regex("a", "", "a", 20.milliseconds))
+      assertEquals(ScriptResult.Value("2"), session.evaluate("1 + 1"))
+    }
 
   @Test
   fun sessionsShareNoGlobals() = runBlocking {

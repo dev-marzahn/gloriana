@@ -1,0 +1,24 @@
+{
+  "format": "openai",
+  "characters": [{ "name": "Ada", "greeting": "Hello, {{user}}. I am {{char}}." }],
+  "lorebooks": [
+    {
+      "name": "World",
+      "attach": "global",
+      "book": {
+        "entries": {
+          "0": { "key": ["lantern"], "content": "Cooling", "position": 0, "order": 20, "cooldown": 3 },
+          "1": { "content": "Constant cooling", "constant": true, "position": 0, "order": 10, "cooldown": 5 }
+        }
+      }
+    }
+  ],
+  "steps": [
+    { "action": "send", "text": "Is the lantern lit?" },
+    { "action": "send", "text": "One, the lantern." },
+    { "action": "send", "text": "Two, the lantern." },
+    { "action": "send", "text": "Three, the lantern." },
+    { "action": "send", "text": "Four, the lantern." },
+    { "action": "send", "text": "Five, the lantern." }
+  ]
+}

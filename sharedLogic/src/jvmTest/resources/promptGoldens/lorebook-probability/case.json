@@ -1,0 +1,19 @@
+{
+  "format": "openai",
+  "characters": [{ "name": "Ada", "greeting": "Hello, {{user}}. I am {{char}}." }],
+  "lorebooks": [
+    {
+      "name": "World",
+      "attach": "global",
+      "book": {
+        "entries": {
+          "0": { "key": ["lantern"], "content": "Never drawn", "position": 0, "order": 30, "probability": 0, "useProbability": true },
+          "1": { "key": ["lantern"], "content": "Probability ignored", "position": 0, "order": 20, "probability": 0, "useProbability": false },
+          "2": { "key": ["lantern"], "content": "Always drawn", "position": 0, "order": 10, "probability": 100, "useProbability": true },
+          "3": { "content": "Constant never drawn", "constant": true, "position": 0, "order": 5, "probability": 0, "useProbability": true }
+        }
+      }
+    }
+  ],
+  "steps": [{ "action": "send", "text": "Is the lantern lit, {{char}}?" }]
+}

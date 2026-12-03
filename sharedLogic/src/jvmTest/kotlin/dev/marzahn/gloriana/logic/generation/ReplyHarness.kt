@@ -134,6 +134,7 @@ internal class ReplyHarness(
     tokenFactors,
     SecretsCheck(connections.vault),
     lorebooks.repository,
+    lorebooks.timedStates,
   )
   private val generations = GenerationRun(
     library.repository,
