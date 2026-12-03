@@ -31,6 +31,8 @@ import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isFocused
 import androidx.compose.ui.test.isToggleable
+import androidx.compose.ui.test.getBoundsInRoot
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -50,34 +52,42 @@ import androidx.compose.ui.test.withKeyDown
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.width
 import dev.marzahn.gloriana.logic.chat.Chat
 import dev.marzahn.gloriana.logic.chat.ChatMessage
 import dev.marzahn.gloriana.logic.chat.MessageRole
 import dev.marzahn.gloriana.logic.chat.Swipe
-import dev.marzahn.gloriana.logic.chat.SwipeState
+import dev.marzahn.gloriana.logic.chat.SwipeEnd
 import dev.marzahn.gloriana.logic.connection.api.ModelApiError
+import dev.marzahn.gloriana.logic.generation.LiveImpersonation
 import dev.marzahn.gloriana.logic.generation.LiveReply
 import dev.marzahn.gloriana.logic.generation.ReplyFailure
 import dev.marzahn.gloriana.logic.generation.ReplyKind
+import dev.marzahn.gloriana.ui.components.ButtonSize
 import dev.marzahn.gloriana.ui.lorebooks.attach.ChatLorebooks
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.delete
 import dev.marzahn.gloriana.ui.resources.edit
 import dev.marzahn.gloriana.ui.resources.edit_empty
 import dev.marzahn.gloriana.ui.resources.hidden_label
+import dev.marzahn.gloriana.ui.resources.host_said_closed
 import dev.marzahn.gloriana.ui.resources.leave_selection
 import dev.marzahn.gloriana.ui.resources.message_continue
 import dev.marzahn.gloriana.ui.resources.message_copy
 import dev.marzahn.gloriana.ui.resources.message_hide
+import dev.marzahn.gloriana.ui.resources.message_more
 import dev.marzahn.gloriana.ui.resources.message_not_while_reply
 import dev.marzahn.gloriana.ui.resources.message_not_while_written
 import dev.marzahn.gloriana.ui.resources.message_recall
 import dev.marzahn.gloriana.ui.resources.message_select
 import dev.marzahn.gloriana.ui.resources.message_unhide
+import dev.marzahn.gloriana.ui.resources.continue_failed_because
 import dev.marzahn.gloriana.ui.resources.new_swipe_failed
+import dev.marzahn.gloriana.ui.resources.new_swipe_failed_because
 import dev.marzahn.gloriana.ui.resources.reason_unreachable
 import dev.marzahn.gloriana.ui.resources.reply_failed
 import dev.marzahn.gloriana.ui.resources.reply_failed_because
+import dev.marzahn.gloriana.ui.resources.reply_to_message
 import dev.marzahn.gloriana.ui.resources.retry
 import dev.marzahn.gloriana.ui.resources.save
 import dev.marzahn.gloriana.ui.resources.selected_count
@@ -98,9 +108,14 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 import kotlin.uuid.Uuid
 
+private val MinimumTouchTarget = 48.dp
+private val PhoneGutter = 16.dp
+private val PixelRounding = 0.5.dp
+
 @OptIn(ExperimentalTestApi::class)
 class MessageActionsTest {
   private val width: Dp = 400.dp
+  private val widestBubble: Dp = (width - PhoneGutter * 2) * 0.85f
   private val characterId = Uuid.random()
   private val greeting =
     shownMessage(Uuid.random(), byUser = false, text = "Good evening.", look = MessageLook.Complete)
@@ -117,25 +132,32 @@ class MessageActionsTest {
     var messages by mutableStateOf(messages)
     var work by mutableStateOf(work)
     var writing by mutableStateOf(writing)
+    var impersonation by mutableStateOf<LiveImpersonation?>(null)
     val sent = mutableListOf<MessageIntent>()
+    var retried = 0
   }
 
-  private fun page(messages: List<ShownMessage>, writing: Boolean) = ChatPage(
+  private fun page(screen: Screen) = ChatPage(
     chat = Chat(Uuid.random(), "Ada", listOf(characterId), Uuid.random(), Uuid.random(), Uuid.random()),
     speaker = ChatSpeaker.Of(characterId, "Ada", avatarPath = null),
     connection = null,
-    messages = messages,
+    messages = screen.messages,
     choices = ChoiceLists(emptyList(), emptyList(), emptyList()),
-    writing = writing,
+    writing = screen.writing,
     backgroundRefused = false,
-    logCount = LogCount.Known(0),
-    impersonation = null,
+    logs = KeptLogs.Known(emptySet()),
+    impersonation = screen.impersonation,
     lorebooks = ChatLorebooks.None,
   )
 
   private fun actions(screen: Screen) = ChatScreenActions(
     header = HeaderActions({}, { _, _ -> }),
-    messages = BubbleActions(onRetry = {}, onOpenConnection = {}, on = { screen.sent += it }),
+    messages = BubbleActions(
+      onRetry = { screen.retried++ },
+      onOpenConnection = {},
+      on = { screen.sent += it },
+      onOpenLog = {},
+    ),
     composer = ComposerActions({}, {}, {}, {}, { it() }),
     notes = NoteActions({}, {}, {}, {}, { screen.sent += it }),
     panel = { PanelActions({}, {}, {}, { _, _ -> }, {}, {}, {}, {}, {}, {}, {}) },
@@ -153,7 +175,7 @@ class MessageActionsTest {
     val closed = PanelPlace(standingOpen = false, modalOpen = false, subpage = null)
     val input = ComposerInput(TextFieldState(), emptyList(), emptyFlow())
     setContent {
-      val ui = ChatUi(ChatPageState.Shown(page(screen.messages, screen.writing)), null, null, screen.work)
+      val ui = ChatUi(ChatPageState.Shown(page(screen)), null, null, screen.work)
       CompositionLocalProvider(LocalLayoutDirection provides direction) {
         Box(Modifier.size(width, 800.dp)) {
           GlorianaTheme(WidthClass.of(width)) {
@@ -210,6 +232,77 @@ class MessageActionsTest {
       assertEquals(tops.sorted(), tops)
     }
 
+  private fun ComposeUiTest.replyButton() = onNode(hasText(text(Res.string.reply_to_message)) and hasClickAction())
+
+  @Test
+  fun `a user message left with no reply offers Reply 8 dp under it, and Reply writes one`() = runComposeUiTest {
+    val screen = show(listOf(greeting, sent))
+    val bubble = onNode(bubble(sent)).getBoundsInRoot()
+    val button = replyButton().getBoundsInRoot()
+
+    val touchTop = button.top - (MinimumTouchTarget - ButtonSize.Regular.minHeight) / 2
+    assertEquals(8.dp, touchTop - bubble.bottom)
+    replyButton().performClick()
+    assertEquals(1, screen.retried)
+  }
+
+  @Test
+  fun `Reply goes while a reply is written and once a reply is under the message`() = runComposeUiTest {
+    val screen = show(listOf(greeting, sent))
+    screen.writing = true
+    waitForIdle()
+    replyButton().assertDoesNotExist()
+
+    screen.writing = false
+    screen.messages = listOf(greeting, sent, reply)
+    waitForIdle()
+    replyButton().assertDoesNotExist()
+  }
+
+  @Test
+  fun `Reply goes while the user's next message is written for them, and comes back after`() = runComposeUiTest {
+    val screen = show(listOf(greeting, sent))
+    screen.impersonation = LiveImpersonation.Writing("I")
+    waitForIdle()
+    replyButton().assertDoesNotExist()
+
+    screen.impersonation = LiveImpersonation.Written("I walk on.", cutOff = null)
+    waitForIdle()
+    replyButton().assertExists()
+  }
+
+  @Test
+  fun `a hidden user message is not sent, so it offers no Reply`() = runComposeUiTest {
+    show(listOf(greeting, sent.copy(hidden = true)))
+    replyButton().assertDoesNotExist()
+  }
+
+  @Test
+  fun `selection hides Reply as it hides the composer`() = runComposeUiTest {
+    show(listOf(greeting, sent), work = MessageWorkUi.Idle.copy(selection = Selection(setOf(sent.id), sent.id)))
+    replyButton().assertDoesNotExist()
+  }
+
+  @Test
+  fun `on desktop the reached message's More sits after Reply at the end edge, and Reply stays put`() =
+    runComposeUiTest {
+      show(listOf(greeting, sent))
+      val unreached = replyButton().fetchSemanticsNode().boundsInRoot
+      onNode(bubble(sent)).performSemanticsAction(SemanticsActions.RequestFocus)
+      waitForIdle()
+
+      val bubble = onNode(bubble(sent)).fetchSemanticsNode().boundsInRoot
+      val button = replyButton().fetchSemanticsNode().boundsInRoot
+      val more = onAllNodesWithContentDescription(text(Res.string.message_more)).fetchSemanticsNodes()
+        .map { it.boundsInRoot }
+        .single { it.top > bubble.bottom }
+      val touchInset = with(density) { ((MinimumTouchTarget - RowButtonSize) / 2).toPx() }
+      assertEquals(unreached, button)
+      assertEquals(button.right, more.left - touchInset)
+      assertEquals(bubble.right, more.right + touchInset)
+      assertEquals(button.center.y, more.center.y)
+    }
+
   @Test
   fun `only the latest Character message offers Continue`() = runComposeUiTest {
     show()
@@ -251,12 +344,12 @@ class MessageActionsTest {
       MessageRole.Character,
       null,
       hidden = false,
-      Swipe(shownSwipe, "", "", SwipeState.Failed),
+      Swipe(shownSwipe, "", "", SwipeEnd.Failed(logId = null)),
       swipeCount = 2,
-      newSwipeFailed = false,
+      failedNewSwipe = null,
     )
     val failure = ReplyFailure.Host(ModelApiError.Unreachable)
-    val live = LiveReply.Failed(reply.id, ReplyKind.Swipe, failure)
+    val live = LiveReply.Failed(reply.id, ReplyKind.Swipe, failure, logId = null)
     val shown = shownMessages(listOf(failedSwipe), live, swipeShownWhenFailed = shownSwipe)
     show(listOf(greeting, sent) + shown)
 
@@ -264,6 +357,61 @@ class MessageActionsTest {
     onAllNodesWithText(text(Res.string.new_swipe_failed), substring = true).assertCountEquals(0)
     val withReason = text(Res.string.reply_failed_because, text(Res.string.reason_unreachable))
     onAllNodesWithText(withReason, substring = true).assertCountEquals(1)
+  }
+
+  private fun ComposeUiTest.assertErrorSitsUnderTheActionRow(failure: SideFailure, failed: StringResource) {
+    show(listOf(greeting, sent, reply.copy(sideFailure = failure)))
+    val headline = text(failed, text(Res.string.reason_unreachable))
+    val errorTop = onNodeWithText(headline, useUnmergedTree = true).getBoundsInRoot().top
+    val moreBottom = onAllNodesWithContentDescription(text(Res.string.message_more)).fetchSemanticsNodes()
+      .map { with(density) { it.boundsInRoot.bottom.toDp() } }
+      .filter { it <= errorTop }
+      .max()
+    val rowBottom = moreBottom + (MinimumTouchTarget - RowButtonSize) / 2
+    assertEquals(8.dp, errorTop - rowBottom)
+  }
+
+  @Test
+  fun `a failed new Swipe's error sits 8 dp under the action row`() = runComposeUiTest {
+    val failure = SideFailure.NewSwipe(ReplyFailure.Host(ModelApiError.Unreachable), logId = null)
+    assertErrorSitsUnderTheActionRow(failure, Res.string.new_swipe_failed_because)
+  }
+
+  @Test
+  fun `a failed Continue's error sits 8 dp under the action row`() = runComposeUiTest {
+    val failure = SideFailure.Continue(ReplyFailure.Host(ModelApiError.Unreachable), logId = null)
+    assertErrorSitsUnderTheActionRow(failure, Res.string.continue_failed_because)
+  }
+
+  private fun ComposeUiTest.assertErrorStaysInTheMessageColumn(failure: (ReplyFailure) -> SideFailure) {
+    val message = "The model is overloaded and every worker is busy right now. ".repeat(3).trim()
+    val hostError = ReplyFailure.Host(ModelApiError.HostError(503, message))
+    show(listOf(greeting, sent, reply.copy(sideFailure = failure(hostError))))
+    val bubbleEnd = with(density) { (PhoneGutter + widestBubble).roundToPx() }
+    val saidEnd = onNodeWithText(text(Res.string.host_said_closed, message), useUnmergedTree = true)
+      .fetchSemanticsNode().boundsInRoot.right
+    assertTrue(saidEnd <= bubbleEnd, "the error block ends at $saidEnd px, past the widest bubble at $bubbleEnd px")
+  }
+
+  @Test
+  fun `a long message's bubble is 85 percent of the column inside the gutters`() = runComposeUiTest {
+    val long = sent.copy(text = "I walk to the window and watch the rain run down the glass. ".repeat(4).trim())
+    show(listOf(greeting, long))
+
+    val bounds = onNode(bubble(long)).getBoundsInRoot()
+
+    assertEquals(widestBubble.value, bounds.width.value, PixelRounding.value)
+    assertEquals((width - PhoneGutter).value, bounds.right.value, PixelRounding.value)
+  }
+
+  @Test
+  fun `a failed new Swipe's error block stays within the message's column`() = runComposeUiTest {
+    assertErrorStaysInTheMessageColumn { SideFailure.NewSwipe(it, logId = null) }
+  }
+
+  @Test
+  fun `a failed Continue's error block stays within the message's column`() = runComposeUiTest {
+    assertErrorStaysInTheMessageColumn { SideFailure.Continue(it, logId = null) }
   }
 
   @Test
@@ -286,11 +434,11 @@ class MessageActionsTest {
         MessageRole.Character,
         null,
         hidden = false,
-        Swipe(2, "", "", SwipeState.Failed),
+        Swipe(2, "", "", SwipeEnd.Failed(logId = null)),
         swipeCount = 4,
-        newSwipeFailed = false,
+        failedNewSwipe = null,
       )
-      val live = LiveReply.Failed(reply.id, ReplyKind.Swipe, ReplyFailure.Host(ModelApiError.Unreachable))
+      val live = LiveReply.Failed(reply.id, ReplyKind.Swipe, ReplyFailure.Host(ModelApiError.Unreachable), logId = null)
       show(listOf(greeting, sent) + shownMessages(listOf(olderFailed), live, swipeShownWhenFailed = 1))
 
       onAllNodes(hasText(text(Res.string.retry)) and hasClickAction()).assertCountEquals(1)

@@ -211,6 +211,7 @@
 
     <string name="test_failed">The test failed: %1$s.</string>
     <string name="host_said">It said: "%1$s".</string>
+    <string name="host_said_closed">It said: "%1$s"</string>
     <string name="reason_unreachable">the host couldn't be reached</string>
     <string name="reason_timeout">the host didn't answer within %1$d s</string>
     <string name="reason_key_rejected">the host rejected the key (%1$d)</string>

@@ -15,7 +15,7 @@ import org.jetbrains.compose.resources.getString
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
-private class ShownCopy(val headline: String, val detail: String)
+private class ShownCopy(val headline: String, val step: String)
 
 @OptIn(ExperimentalTestApi::class)
 class FailureCopyTest {
@@ -24,7 +24,7 @@ class FailureCopyTest {
     runComposeUiTest {
       setContent {
         val copy = failureCopy(failure, hadText = false, connection = null, FailedRequest.Reply)
-        shown = ShownCopy(copy.headline.text, copy.detail)
+        shown = ShownCopy(copy.headline.text, copy.step)
       }
       waitForIdle()
     }
@@ -37,7 +37,7 @@ class FailureCopyTest {
 
   private fun assertShows(expected: ShownCopy, actual: ShownCopy) {
     assertEquals(expected.headline, actual.headline)
-    assertEquals(expected.detail, actual.detail)
+    assertEquals(expected.step, actual.step)
   }
 
   @Test

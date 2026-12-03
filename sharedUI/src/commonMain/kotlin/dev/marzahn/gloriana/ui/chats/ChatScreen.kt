@@ -47,6 +47,10 @@ import dev.marzahn.gloriana.ui.connections.AfterSave
 import dev.marzahn.gloriana.ui.connections.ConnectionRoute
 import dev.marzahn.gloriana.ui.connections.NewConnectionStart
 import dev.marzahn.gloriana.ui.connections.openConnection
+import dev.marzahn.gloriana.ui.connections.openConnectionFromChat
+import dev.marzahn.gloriana.ui.contextlog.ContextLogRoute
+import dev.marzahn.gloriana.ui.contextlog.LogOpenedFrom
+import dev.marzahn.gloriana.ui.contextlog.openContextLog
 import dev.marzahn.gloriana.ui.contextlog.openContextLogs
 import dev.marzahn.gloriana.ui.files.SavedFileType
 import dev.marzahn.gloriana.ui.files.proposedFileName
@@ -137,12 +141,14 @@ class PanelControl(
 
 private class ChatNavigation(
   val onBack: () -> Unit,
-  val onOpen: (ConnectionRoute) -> Unit,
+  val onOpenNew: (ConnectionRoute.New) -> Unit,
+  val onOpenConnection: (Uuid) -> Unit,
   val newConnectionForm: () -> ConnectionRoute.New,
   val onExport: () -> Unit,
   val onOpenCharacter: (Uuid) -> Unit,
   val onAddShortcuts: () -> Unit,
   val onOpenContextLogs: () -> Unit,
+  val onOpenLog: (Uuid) -> Unit,
   val leaving: (() -> Unit) -> Unit,
 )
 
@@ -173,7 +179,8 @@ fun ChatScreen(id: Uuid, modifier: Modifier = Modifier, viewModel: ChatViewModel
   val leaving = viewModel::leaveEditThen
   val navigation = ChatNavigation(
     onBack = { navigator.pop(Destination.Chats) },
-    onOpen = { route -> leaving { navigator.openConnection(route) } },
+    onOpenNew = { route -> leaving { navigator.openConnection(route) } },
+    onOpenConnection = { connectionId -> leaving { navigator.openConnectionFromChat(connectionId) } },
     newConnectionForm = {
       ConnectionRoute.New(NewConnectionStart.FromNothing, Opening.fresh(ids), AfterSave.UseInChat(id))
     },
@@ -181,6 +188,7 @@ fun ChatScreen(id: Uuid, modifier: Modifier = Modifier, viewModel: ChatViewModel
     onOpenCharacter = { characterId -> leaving { navigator.openCharacterFromChat(characterId) } },
     onAddShortcuts = { leaving { navigator.openShortcutButtons() } },
     onOpenContextLogs = { leaving { navigator.openContextLogs(id) } },
+    onOpenLog = { logId -> leaving { navigator.openContextLog(ContextLogRoute(id, logId, LogOpenedFrom.Chat)) } },
     leaving = leaving,
   )
   GuardOpenEdit(id, ui.work.editing) { viewModel.on(MessageIntent.DiscardEdit) }
@@ -254,13 +262,12 @@ private fun panelActions(
 )
 
 private fun chatActions(on: (ChatIntent) -> Unit, panel: PanelControl, navigation: ChatNavigation): ChatScreenActions {
-  val openSaved = { connectionId: Uuid -> navigation.onOpen(ConnectionRoute.Saved(connectionId)) }
   return ChatScreenActions(
     header = HeaderActions(
       onBack = navigation.onBack,
       onTogglePanel = { standing, opens -> if (opens) panel.open(standing) else panel.close(standing) },
     ),
-    messages = BubbleActions({ on(ChatIntent.Retry) }, openSaved, on),
+    messages = BubbleActions({ on(ChatIntent.Retry) }, navigation.onOpenConnection, on, navigation.onOpenLog),
     composer = ComposerActions(
       onSend = { on(ChatIntent.Send) },
       onStop = { on(ChatIntent.Stop) },
@@ -270,7 +277,7 @@ private fun chatActions(on: (ChatIntent) -> Unit, panel: PanelControl, navigatio
     ),
     notes = NoteActions(
       onDismiss = { on(ChatIntent.DismissNote) },
-      onOpenConnection = openSaved,
+      onOpenConnection = navigation.onOpenConnection,
       onExportAgain = navigation.onExport,
       onRetryDelete = { on(ChatIntent.RetryDelete) },
       onMessage = on,
@@ -282,7 +289,7 @@ private fun chatActions(on: (ChatIntent) -> Unit, panel: PanelControl, navigatio
       onCreateConnection = {
         val form = navigation.newConnectionForm()
         on(ChatIntent.CreateConnection(form))
-        navigation.onOpen(form)
+        navigation.onOpenNew(form)
       },
       onConfirmDelete = { on(ChatIntent.ConfirmDelete) },
       onRename = { on(ChatIntent.Rename(it)) },

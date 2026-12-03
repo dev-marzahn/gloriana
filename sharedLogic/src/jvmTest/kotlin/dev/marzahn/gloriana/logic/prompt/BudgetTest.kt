@@ -5,10 +5,11 @@ import dev.marzahn.gloriana.logic.characters.Pronouns
 import dev.marzahn.gloriana.logic.chat.ChatMessage
 import dev.marzahn.gloriana.logic.chat.MessageRole
 import dev.marzahn.gloriana.logic.chat.Swipe
-import dev.marzahn.gloriana.logic.chat.SwipeState
+import dev.marzahn.gloriana.logic.chat.SwipeEnd
 import dev.marzahn.gloriana.logic.connection.ApiFormat
 import dev.marzahn.gloriana.logic.connection.api.SectionRole
 import dev.marzahn.gloriana.logic.personas.PersonaInPrompt
+import dev.marzahn.gloriana.logic.presets.ContinuePostfix
 import dev.marzahn.gloriana.logic.presets.EntryPlacement
 import dev.marzahn.gloriana.logic.presets.EntryRole
 import dev.marzahn.gloriana.logic.presets.PresetContent
@@ -47,16 +48,20 @@ private fun message(index: Int, role: MessageRole = MessageRole.User, hidden: Bo
     role,
     null,
     hidden,
-    Swipe(0, "message-%02d".format(index), "", SwipeState.Complete),
+    Swipe(0, "message-%02d".format(index), "", SwipeEnd.Complete),
     swipeCount = 1,
-    newSwipeFailed = false,
+    failedNewSwipe = null,
   )
 
 private val source = PromptSource(
   CharacterFields(name = "Ada"),
   Pronouns.None,
   PersonaInPrompt("Sam", "", Pronouns.None),
-  PresetContent(listOf(entry("main", "System."), entry("chatHistory", filledByApp = true)), WrapperPrompts.Defaults),
+  PresetContent(
+    listOf(entry("main", "System."), entry("chatHistory", filledByApp = true)),
+    WrapperPrompts.Defaults,
+    ContinuePostfix.Default,
+  ),
   lorebooks = emptyList(),
   chatCharacters = emptySet(),
 )

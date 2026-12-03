@@ -9,6 +9,7 @@ import dev.marzahn.gloriana.logic.connection.ApiFormat
 import dev.marzahn.gloriana.logic.connection.Connection
 import dev.marzahn.gloriana.logic.connection.ConnectionFields
 import dev.marzahn.gloriana.logic.personas.PersonaInPrompt
+import dev.marzahn.gloriana.logic.presets.ContinuePostfix
 import dev.marzahn.gloriana.logic.presets.PresetContent
 import dev.marzahn.gloriana.logic.presets.WrapperPrompts
 import dev.marzahn.gloriana.logic.prompt.PromptSource
@@ -39,7 +40,7 @@ class LiveRepliesTest {
         CharacterFields(name = "Ada"),
         Pronouns.None,
         PersonaInPrompt("Sam", "", Pronouns.None),
-        PresetContent(emptyList(), WrapperPrompts.Defaults),
+        PresetContent(emptyList(), WrapperPrompts.Defaults, ContinuePostfix.Default),
         lorebooks = emptyList(),
         chatCharacters = emptySet(),
       ),

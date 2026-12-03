@@ -43,13 +43,17 @@ class ReplyWriter internal constructor(
   }
 
   override suspend fun retry(chatId: Uuid): ReplyStartResult =
-    start(chatId, refusedWhenNoRow = ReplyStartResult.NothingToRetry) { retryRows(chatId) }
+    start(chatId, refusedWhenNoRow = ReplyStartResult.NothingToRetry) { material ->
+      retryRows(chatId, material.characterId)
+    }
 
   suspend fun swipe(chatId: Uuid, messageId: Uuid): ReplyStartResult =
     start(chatId, refusedWhenNoRow = ReplyStartResult.MessageNotLive) { rows.startSwipe(chatId, messageId) }
 
   suspend fun continueMessage(chatId: Uuid, messageId: Uuid): ReplyStartResult =
-    start(chatId, refusedWhenNoRow = ReplyStartResult.MessageNotLive) { rows.startContinue(chatId, messageId) }
+    start(chatId, refusedWhenNoRow = ReplyStartResult.MessageNotLive) { material ->
+      rows.startContinue(chatId, messageId, material.prompt.preset.continuePostfix)
+    }
 
   fun stop(chatId: Uuid) = live.stop(chatId)
 
@@ -89,8 +93,8 @@ class ReplyWriter internal constructor(
     }
   }
 
-  private suspend fun retryRows(chatId: Uuid): ReplyDraft? {
-    val draft = rows.startRetry(chatId)
+  private suspend fun retryRows(chatId: Uuid, speakingCharacterId: Uuid): ReplyDraft? {
+    val draft = rows.startRetry(chatId, speakingCharacterId)
     if (draft == null) live.changeSettled { it - chatId }
     return draft
   }

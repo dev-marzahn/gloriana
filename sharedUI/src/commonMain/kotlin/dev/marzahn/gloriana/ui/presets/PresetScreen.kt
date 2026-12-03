@@ -37,9 +37,11 @@ import dev.marzahn.gloriana.ui.files.SavedFileType
 import dev.marzahn.gloriana.ui.files.exportNote
 import dev.marzahn.gloriana.ui.files.proposedFileName
 import dev.marzahn.gloriana.ui.files.rememberFileSaver
-import dev.marzahn.gloriana.ui.itempages.ItemPageEffects
-import dev.marzahn.gloriana.ui.itempages.LeaveCopy
+import dev.marzahn.gloriana.ui.itempages.CloseSessionOffScreen
+import dev.marzahn.gloriana.ui.itempages.CloseWhenGone
+import dev.marzahn.gloriana.ui.itempages.GuardLeaving
 import dev.marzahn.gloriana.ui.itempages.PageLeaving
+import dev.marzahn.gloriana.ui.itempages.savedItemLeaveCopy
 import dev.marzahn.gloriana.ui.lists.ItemWorkNotes
 import dev.marzahn.gloriana.ui.lists.deleteMenuItem
 import dev.marzahn.gloriana.ui.lists.makeDefaultMenuItem
@@ -47,8 +49,6 @@ import dev.marzahn.gloriana.ui.navigation.Destination
 import dev.marzahn.gloriana.ui.navigation.LocalShellNavigator
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.back_to_presets
-import dev.marzahn.gloriana.ui.resources.changes_not_saved
-import dev.marzahn.gloriana.ui.resources.discard_title
 import dev.marzahn.gloriana.ui.resources.export
 import dev.marzahn.gloriana.ui.resources.export_again
 import dev.marzahn.gloriana.ui.resources.exporting
@@ -75,21 +75,19 @@ internal fun rememberPresetPage(part: PresetPart): PresetViewModel {
   LaunchedEffect(viewModel, part.presetId) { viewModel.show(part.presetId) }
   val state by viewModel.state.collectAsStateWithLifecycle()
   val shown = state as? PresetPageState.Shown
-  val leavingCopy = shown?.let {
-    LeaveCopy(stringResource(Res.string.discard_title), stringResource(Res.string.changes_not_saved, it.name), it.name)
+  CloseWhenGone(Destination.Library, part, gone = state == PresetPageState.Gone || shown?.lacksPartOf(part) == true)
+  if (part is PresetRoute) {
+    val id = part.presetId
+    CloseSessionOffScreen(part) { sessions.closed(id) }
+    GuardLeaving(
+      part,
+      PageLeaving(
+        copy = shown?.let { savedItemLeaveCopy(it.name) },
+        losesEdits = { (viewModel.state.value as? PresetPageState.Shown)?.losesEditsOnLeave == true },
+        discard = { sessions.discard(id) },
+      ),
+    )
   }
-  ItemPageEffects(
-    destination = Destination.Library,
-    route = part,
-    shownRoute = null,
-    leaving = PageLeaving(
-      copy = leavingCopy.takeIf { part is PresetRoute },
-      losesEdits = { (viewModel.state.value as? PresetPageState.Shown)?.losesEditsOnLeave == true },
-      discard = { sessions.discard(part.presetId) },
-    ),
-    onClose = { sessions.closed(part.presetId) },
-    gone = state == PresetPageState.Gone || shown?.lacksPartOf(part) == true,
-  )
   return viewModel
 }
 

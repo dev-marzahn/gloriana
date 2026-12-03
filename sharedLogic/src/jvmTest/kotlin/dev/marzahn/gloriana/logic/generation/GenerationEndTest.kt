@@ -12,7 +12,7 @@ class GenerationEndTest {
     val written = AssemblyWrites(listOf(VariableChange.Increment(VariableScope.Chat, "turns")))
 
     assertEquals(written, GenerationEnd.Completed(written).writes)
-    assertEquals(AssemblyWrites.None, GenerationEnd.Failed(ReplyFailure.GlorianaProblem).writes)
+    assertEquals(AssemblyWrites.None, GenerationEnd.Failed(ReplyFailure.GlorianaProblem, logId = null).writes)
     UnfinishedWhy.entries.forEach { why -> assertEquals(AssemblyWrites.None, GenerationEnd.Unfinished(why).writes) }
   }
 }

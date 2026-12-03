@@ -7,16 +7,19 @@ import dev.marzahn.gloriana.logic.chat.MessageActionResult
 import dev.marzahn.gloriana.logic.chat.MessageRole
 import dev.marzahn.gloriana.logic.chat.RecallResult
 import dev.marzahn.gloriana.logic.chat.Swipe
+import dev.marzahn.gloriana.logic.chat.SwipeEnd
 import dev.marzahn.gloriana.logic.chat.SwipeState
 import dev.marzahn.gloriana.logic.connection.api.ModelApi
 import dev.marzahn.gloriana.logic.connection.api.ModelApiError
 import dev.marzahn.gloriana.logic.connection.api.ModelEvent
 import dev.marzahn.gloriana.logic.contextlog.RequestKind
 import dev.marzahn.gloriana.stubhost.PLAIN_REPLY
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Path
@@ -24,8 +27,11 @@ import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.seconds
 import kotlin.uuid.Uuid
 
 private const val GREETING = "Hello, User. I am Ada."
@@ -83,7 +89,7 @@ class GenerationStartsTest {
     assertEquals(ReplyStartResult.Started(replyId), writer.swipe(chat.id, replyId))
 
     assertNull(harness.settled(chat.id))
-    assertEquals(Swipe(1, PLAIN_REPLY, "", SwipeState.Complete), messages(chat.id).last().shown)
+    assertEquals(Swipe(1, PLAIN_REPLY, "", SwipeEnd.Complete), messages(chat.id).last().shown)
     assertEquals(listOf(RequestKind.Reply, RequestKind.Swipe), requestKinds(chat.id))
     assertEquals(emptyList(), drafts())
   }
@@ -175,11 +181,11 @@ class GenerationStartsTest {
 
     writer.swipe(chat.id, replyId)
 
-    assertEquals(
-      LiveReply.Failed(replyId, ReplyKind.Swipe, ReplyFailure.Host(ModelApiError.Unreachable)),
-      harness.settled(chat.id),
-    )
-    val failedKept = before.last().copy(swipeCount = 2, newSwipeFailed = true)
+    val settled = harness.settled(chat.id)
+    val unreachable = ReplyFailure.Host(ModelApiError.Unreachable)
+    val logId = harness.newestLogId(chat.id)
+    assertEquals(LiveReply.Failed(replyId, ReplyKind.Swipe, unreachable, logId), settled)
+    val failedKept = before.last().copy(swipeCount = 2, failedNewSwipe = SwipeEnd.Failed(logId))
     assertEquals(before.dropLast(1) + failedKept, messages(chat.id))
     assertEquals(1, lastSwipeIndex(replyId))
     assertEquals(emptyList(), drafts())
@@ -199,7 +205,7 @@ class GenerationStartsTest {
     assertNull(harness.settled(chat.id))
     val reply = messages(chat.id).last()
     assertEquals(2, reply.shown.index)
-    assertEquals(false, reply.newSwipeFailed)
+    assertNull(reply.failedNewSwipe)
   }
 
   @Test
@@ -212,7 +218,69 @@ class GenerationStartsTest {
 
     assertEquals(MessageActionResult.Done, harness.library.messageActions.showSwipe(replyId, 1))
 
-    assertEquals(false, messages(chat.id).last().newSwipeFailed)
+    assertNull(messages(chat.id).last().failedNewSwipe)
+  }
+
+  @Test
+  fun aContinueThatFailsAfterAFailedSwipeLeavesNoFailedNewSwipeToReadBack() = runBlocking {
+    val chat = harness.chat()
+    val replyId = replied(chat)
+    hostFails.set(true)
+    writer.swipe(chat.id, replyId)
+    harness.settled(chat.id)
+
+    writer.continueMessage(chat.id, replyId)
+
+    assertEquals(ReplyKind.Continue, harness.settled(chat.id)?.kind)
+    val reply = messages(chat.id).last()
+    assertEquals(2, reply.swipeCount)
+    assertNull(reply.failedNewSwipe)
+  }
+
+  @Test
+  fun aContinueThatEndsAfterAFailedSwipeLeavesNoFailedNewSwipeToReadBack() = runBlocking {
+    val chat = harness.chat()
+    val replyId = replied(chat)
+    hostFails.set(true)
+    writer.swipe(chat.id, replyId)
+    harness.settled(chat.id)
+    hostFails.set(false)
+
+    writer.continueMessage(chat.id, replyId)
+
+    assertNull(harness.settled(chat.id))
+    val reply = messages(chat.id).last()
+    assertEquals(Swipe(0, "$PLAIN_REPLY $PLAIN_REPLY", "", SwipeEnd.Complete), reply.shown)
+    assertNull(reply.failedNewSwipe)
+  }
+
+  @Test
+  fun anImpersonationThatFailsAfterAFailedSwipeKeepsTheFailedNewSwipe() = runBlocking {
+    val chat = harness.chat()
+    val replyId = replied(chat)
+    hostFails.set(true)
+    writer.swipe(chat.id, replyId)
+    harness.settled(chat.id)
+
+    impersonations.impersonate(chat.id)
+
+    assertIs<LiveImpersonation.Failed>(harness.impersonated(chat.id))
+    assertNotNull(messages(chat.id).last().failedNewSwipe)
+  }
+
+  @Test
+  fun anImpersonationThatIsWrittenAfterAFailedSwipeKeepsTheFailedNewSwipe() = runBlocking {
+    val chat = harness.chat()
+    val replyId = replied(chat)
+    hostFails.set(true)
+    writer.swipe(chat.id, replyId)
+    harness.settled(chat.id)
+    hostFails.set(false)
+
+    impersonations.impersonate(chat.id)
+
+    assertIs<LiveImpersonation.Written>(harness.impersonated(chat.id))
+    assertNotNull(messages(chat.id).last().failedNewSwipe)
   }
 
   @Test
@@ -223,7 +291,7 @@ class GenerationStartsTest {
     assertEquals(ReplyStartResult.Started(replyId), writer.continueMessage(chat.id, replyId))
 
     assertNull(harness.settled(chat.id))
-    assertEquals(Swipe(0, "$PLAIN_REPLY $PLAIN_REPLY", "", SwipeState.Complete), messages(chat.id).last().shown)
+    assertEquals(Swipe(0, "$PLAIN_REPLY $PLAIN_REPLY", "", SwipeEnd.Complete), messages(chat.id).last().shown)
     assertEquals(0, lastSwipeIndex(replyId))
     assertEquals(listOf(RequestKind.Reply, RequestKind.Continue), requestKinds(chat.id))
     assertEquals("Ada" to PLAIN_REPLY, newestLog(chat.id).let { it.writesAs to it.latestMessage })
@@ -249,6 +317,26 @@ class GenerationStartsTest {
   }
 
   @Test
+  fun aContinuesSavedDraftHoldsTheJoinSoAReplyCutOffByACrashKeepsIt() = runBlocking {
+    val chat = harness.chat()
+    val replyId = replied(chat)
+    harness.gate.close(textsLetThrough = 1)
+    writer.continueMessage(chat.id, replyId)
+
+    val saved = withTimeout(10.seconds) {
+      var text = ""
+      while (text.isEmpty()) {
+        delay(20.milliseconds)
+        text = drafts().singleOrNull()?.text.orEmpty()
+      }
+      text
+    }
+
+    assertTrue(saved.startsWith(" ") && !saved.startsWith("  "), saved)
+    writer.stop(chat.id)
+  }
+
+  @Test
   fun aFailedContinueLeavesTheMessageAsItWas() = runBlocking {
     val chat = harness.chat()
     val replyId = replied(chat)
@@ -257,10 +345,9 @@ class GenerationStartsTest {
 
     writer.continueMessage(chat.id, replyId)
 
-    assertEquals(
-      LiveReply.Failed(replyId, ReplyKind.Continue, ReplyFailure.Host(ModelApiError.Unreachable)),
-      harness.settled(chat.id),
-    )
+    val settled = harness.settled(chat.id)
+    val unreachable = ReplyFailure.Host(ModelApiError.Unreachable)
+    assertEquals(LiveReply.Failed(replyId, ReplyKind.Continue, unreachable, harness.newestLogId(chat.id)), settled)
     assertEquals(before, messages(chat.id))
     assertEquals(0, lastSwipeIndex(replyId))
     assertEquals(emptyList(), drafts())
@@ -375,7 +462,7 @@ class GenerationStartsTest {
 
     harness.gate.open()
     assertNull(harness.settled(chat.id))
-    assertEquals(Swipe(0, PLAIN_REPLY, "", SwipeState.Complete), messages(chat.id).single { it.id == replyId }.shown)
+    assertEquals(Swipe(0, PLAIN_REPLY, "", SwipeEnd.Complete), messages(chat.id).single { it.id == replyId }.shown)
   }
 
   @Test
@@ -517,7 +604,7 @@ class GenerationStartsTest {
 
     harness.gate.open()
     assertNull(harness.settled(chat.id))
-    assertEquals(Swipe(0, PLAIN_REPLY, "", SwipeState.Complete), messages(chat.id).single { it.id == replyId }.shown)
+    assertEquals(Swipe(0, PLAIN_REPLY, "", SwipeEnd.Complete), messages(chat.id).single { it.id == replyId }.shown)
   }
 
   @Test

@@ -3,7 +3,7 @@ package dev.marzahn.gloriana.logic.lorebook.activation
 import dev.marzahn.gloriana.logic.chat.ChatMessage
 import dev.marzahn.gloriana.logic.chat.MessageRole
 import dev.marzahn.gloriana.logic.chat.Swipe
-import dev.marzahn.gloriana.logic.chat.SwipeState
+import dev.marzahn.gloriana.logic.chat.SwipeEnd
 import dev.marzahn.gloriana.logic.lorebook.AppliedLorebook
 import dev.marzahn.gloriana.logic.lorebook.CharacterFilter
 import dev.marzahn.gloriana.logic.lorebook.EntryPosition
@@ -38,7 +38,7 @@ private fun scan(vararg newestFirst: String, sources: Map<ScanSource, String> = 
   LoreScan(newestFirst.toList()) { sources[it].orEmpty() }
 
 private fun message(role: MessageRole, hidden: Boolean = false) =
-  ChatMessage(Uuid.random(), 0, role, null, hidden, Swipe(0, "", "", SwipeState.Complete), 1, false)
+  ChatMessage(Uuid.random(), 0, role, null, hidden, Swipe(0, "", "", SwipeEnd.Complete), 1, failedNewSwipe = null)
 
 private val scripts = QuickJsScriptEngine(Dispatchers.Default)
 

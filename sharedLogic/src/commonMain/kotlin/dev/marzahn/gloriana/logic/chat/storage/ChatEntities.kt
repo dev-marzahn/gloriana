@@ -1,5 +1,6 @@
 package dev.marzahn.gloriana.logic.chat.storage
 
+import androidx.room.ColumnInfo
 import androidx.room.Embedded
 import androidx.room.Entity
 import androidx.room.ForeignKey
@@ -15,6 +16,7 @@ import dev.marzahn.gloriana.logic.chat.LatestMessage
 import dev.marzahn.gloriana.logic.chat.LatestText
 import dev.marzahn.gloriana.logic.chat.MessageRole
 import dev.marzahn.gloriana.logic.chat.Swipe
+import dev.marzahn.gloriana.logic.chat.SwipeEnd
 import dev.marzahn.gloriana.logic.chat.SwipeState
 import dev.marzahn.gloriana.logic.storage.EntityType
 import kotlin.time.Instant
@@ -85,6 +87,8 @@ internal data class SwipeEntity(
   val reasoning: String,
   val state: SwipeState,
   val updatedAt: Long,
+  val failedLogId: Uuid?,
+  @ColumnInfo(defaultValue = "0") val superseded: Boolean = false,
 )
 
 @Entity(
@@ -142,7 +146,7 @@ internal data class ShownMessageRow(
   @Embedded val message: MessageEntity,
   @Embedded(prefix = "shown_") val shown: ShownSwipeColumns,
   val swipeCount: Int,
-  val newSwipeFailed: Boolean,
+  @Embedded(prefix = "failedNew_") val failedNew: FailedNewSwipeColumns?,
 ) {
   fun toMessage() = ChatMessage(
     id = message.id,
@@ -150,10 +154,20 @@ internal data class ShownMessageRow(
     role = message.role,
     speakingCharacterId = message.speakingCharacterId,
     hidden = message.hidden,
-    shown = Swipe(message.shownSwipe, shown.text, shown.reasoning, shown.state),
+    shown = Swipe(message.shownSwipe, shown.text, shown.reasoning, swipeEnd(shown.state, shown.failedLogId)),
     swipeCount = swipeCount,
-    newSwipeFailed = newSwipeFailed,
+    failedNewSwipe = failedNew?.let { SwipeEnd.Failed(it.logId) },
   )
+}
+
+internal data class FailedNewSwipeColumns(val swipeId: Uuid, val logId: Uuid?)
+
+internal val SwipeEnd.storedLogId: Uuid? get() = (this as? SwipeEnd.Failed)?.logId
+
+private fun swipeEnd(state: SwipeState, failedLogId: Uuid?): SwipeEnd = when (state) {
+  SwipeState.Complete -> SwipeEnd.Complete
+  SwipeState.Unfinished -> SwipeEnd.Unfinished
+  SwipeState.Failed -> SwipeEnd.Failed(failedLogId)
 }
 
 internal data class MessageWithSwipes(
@@ -163,7 +177,12 @@ internal data class MessageWithSwipes(
 )
 
 @TypeConverters(ChatConverters::class)
-internal data class ShownSwipeColumns(val text: String, val reasoning: String, val state: SwipeState)
+internal data class ShownSwipeColumns(
+  val text: String,
+  val reasoning: String,
+  val state: SwipeState,
+  val failedLogId: Uuid?,
+)
 
 internal object ChatConverters {
   @TypeConverter

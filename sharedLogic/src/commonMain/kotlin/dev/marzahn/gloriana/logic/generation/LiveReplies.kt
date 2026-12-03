@@ -26,6 +26,13 @@ internal sealed class RunningGeneration(val chatId: Uuid, val material: ReplyMat
   val arrived = MutableStateFlow(ReplyText.Empty)
   val interrupted = CompletableDeferred<Interruption>()
   private val ended = MutableStateFlow<GenerationEnd?>(null)
+  private val sentAs = MutableStateFlow<Uuid?>(null)
+
+  val logId: Uuid? get() = sentAs.value
+
+  fun sentAs(logId: Uuid) {
+    sentAs.value = logId
+  }
 
   abstract val ask: PromptAsk
   abstract val requestKind: RequestKind
@@ -43,13 +50,13 @@ internal class RunningReply(chatId: Uuid, val draft: ReplyDraft, material: Reply
   RunningGeneration(chatId, material) {
   val kind: ReplyKind = draft.kind.replyKind
 
-  override val ask = kind.ask
+  override val ask = draft.kind.ask
   override val requestKind = kind.requestKind
 
   override fun history(messages: List<ChatMessage>) = kind.history(messages, draft.messageId)
 
   val writing: Flow<Pair<Uuid, LiveReply>> =
-    arrived.map { chatId to LiveReply.Writing(draft.messageId, kind, draft.startsFrom continuedBy it) }
+    arrived.map { chatId to LiveReply.Writing(draft.messageId, kind, draft.startsFrom + draft.withJoint(it)) }
 }
 
 internal class RunningImpersonation(chatId: Uuid, material: ReplyMaterial) : RunningGeneration(chatId, material) {

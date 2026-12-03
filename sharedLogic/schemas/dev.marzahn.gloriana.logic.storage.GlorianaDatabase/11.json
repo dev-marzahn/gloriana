@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "database": {
     "version": 11,
-    "identityHash": "95db9883483a1d9690680d95919727db",
+    "identityHash": "a10b998919bfc5f04300b5b4a8724b93",
     "entities": [
       {
         "tableName": "tombstones",
@@ -43,7 +43,7 @@
       },
       {
         "tableName": "characters",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` BLOB NOT NULL, `name` TEXT NOT NULL, `nickname` TEXT NOT NULL, `description` TEXT NOT NULL, `personality` TEXT NOT NULL, `scenario` TEXT NOT NULL, `firstMessage` TEXT NOT NULL, `exampleMessages` TEXT NOT NULL, `creator` TEXT NOT NULL, `characterVersion` TEXT NOT NULL, `creatorNotes` TEXT NOT NULL, `systemPrompt` TEXT NOT NULL, `postHistoryInstructions` TEXT NOT NULL, `avatarHash` TEXT, `keptFields` TEXT NOT NULL, `cardJson` TEXT NOT NULL, `nameKey` TEXT NOT NULL, `creatorKey` TEXT NOT NULL, `importedAt` INTEGER NOT NULL, `updatedAt` INTEGER NOT NULL, `cardLorebookNone` INTEGER NOT NULL DEFAULT 0, `note_text` TEXT, `note_depth` INTEGER, `note_role` TEXT, `pronoun_subject` TEXT, `pronoun_objective` TEXT, `pronoun_possessive` TEXT, `pronoun_possessivePronoun` TEXT, `pronoun_reflexive` TEXT, PRIMARY KEY(`id`))",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` BLOB NOT NULL, `name` TEXT NOT NULL, `nickname` TEXT NOT NULL, `description` TEXT NOT NULL, `personality` TEXT NOT NULL, `scenario` TEXT NOT NULL, `firstMessage` TEXT NOT NULL, `exampleMessages` TEXT NOT NULL, `creator` TEXT NOT NULL, `characterVersion` TEXT NOT NULL, `creatorNotes` TEXT NOT NULL, `systemPrompt` TEXT NOT NULL, `postHistoryInstructions` TEXT NOT NULL, `avatarHash` TEXT, `keptFields` TEXT NOT NULL, `cardJson` TEXT NOT NULL, `nameKey` TEXT NOT NULL, `creatorKey` TEXT NOT NULL, `importedAt` INTEGER NOT NULL, `updatedAt` INTEGER NOT NULL, `note_text` TEXT, `note_depth` INTEGER, `note_role` TEXT, `pronoun_subject` TEXT, `pronoun_objective` TEXT, `pronoun_possessive` TEXT, `pronoun_possessivePronoun` TEXT, `pronoun_reflexive` TEXT, PRIMARY KEY(`id`))",
         "fields": [
           {
             "fieldPath": "id",
@@ -163,13 +163,6 @@
             "columnName": "updatedAt",
             "affinity": "INTEGER",
             "notNull": true
-          },
-          {
-            "fieldPath": "cardLorebookNone",
-            "columnName": "cardLorebookNone",
-            "affinity": "INTEGER",
-            "notNull": true,
-            "defaultValue": "0"
           },
           {
             "fieldPath": "characterNote.text",
@@ -1085,7 +1078,7 @@
       },
       {
         "tableName": "swipes",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` BLOB NOT NULL, `messageId` BLOB NOT NULL, `swipeIndex` INTEGER NOT NULL, `text` TEXT NOT NULL, `reasoning` TEXT NOT NULL, `state` TEXT NOT NULL, `updatedAt` INTEGER NOT NULL, PRIMARY KEY(`id`), FOREIGN KEY(`messageId`) REFERENCES `messages`(`id`) ON UPDATE NO ACTION ON DELETE NO ACTION )",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` BLOB NOT NULL, `messageId` BLOB NOT NULL, `swipeIndex` INTEGER NOT NULL, `text` TEXT NOT NULL, `reasoning` TEXT NOT NULL, `state` TEXT NOT NULL, `updatedAt` INTEGER NOT NULL, `failedLogId` BLOB, PRIMARY KEY(`id`), FOREIGN KEY(`messageId`) REFERENCES `messages`(`id`) ON UPDATE NO ACTION ON DELETE NO ACTION )",
         "fields": [
           {
             "fieldPath": "id",
@@ -1128,6 +1121,11 @@
             "columnName": "updatedAt",
             "affinity": "INTEGER",
             "notNull": true
+          },
+          {
+            "fieldPath": "failedLogId",
+            "columnName": "failedLogId",
+            "affinity": "BLOB"
           }
         ],
         "primaryKey": {
@@ -1232,411 +1230,11 @@
             ]
           }
         ]
-      },
-      {
-        "tableName": "lorebooks",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` BLOB NOT NULL, `name` TEXT NOT NULL, `global` INTEGER NOT NULL, `extra` TEXT NOT NULL, `createdAt` INTEGER NOT NULL, `updatedAt` INTEGER NOT NULL, PRIMARY KEY(`id`))",
-        "fields": [
-          {
-            "fieldPath": "id",
-            "columnName": "id",
-            "affinity": "BLOB",
-            "notNull": true
-          },
-          {
-            "fieldPath": "name",
-            "columnName": "name",
-            "affinity": "TEXT",
-            "notNull": true
-          },
-          {
-            "fieldPath": "global",
-            "columnName": "global",
-            "affinity": "INTEGER",
-            "notNull": true
-          },
-          {
-            "fieldPath": "extra",
-            "columnName": "extra",
-            "affinity": "TEXT",
-            "notNull": true
-          },
-          {
-            "fieldPath": "createdAt",
-            "columnName": "createdAt",
-            "affinity": "INTEGER",
-            "notNull": true
-          },
-          {
-            "fieldPath": "updatedAt",
-            "columnName": "updatedAt",
-            "affinity": "INTEGER",
-            "notNull": true
-          }
-        ],
-        "primaryKey": {
-          "autoGenerate": false,
-          "columnNames": [
-            "id"
-          ]
-        },
-        "indices": [
-          {
-            "name": "index_lorebooks_createdAt",
-            "unique": false,
-            "columnNames": [
-              "createdAt"
-            ],
-            "orders": [],
-            "createSql": "CREATE INDEX IF NOT EXISTS `index_lorebooks_createdAt` ON `${TABLE_NAME}` (`createdAt`)"
-          }
-        ]
-      },
-      {
-        "tableName": "lorebook_entries",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` BLOB NOT NULL, `lorebookId` BLOB NOT NULL, `indexInBook` INTEGER NOT NULL, `fields` TEXT NOT NULL, `updatedAt` INTEGER NOT NULL, PRIMARY KEY(`id`), FOREIGN KEY(`lorebookId`) REFERENCES `lorebooks`(`id`) ON UPDATE NO ACTION ON DELETE NO ACTION )",
-        "fields": [
-          {
-            "fieldPath": "id",
-            "columnName": "id",
-            "affinity": "BLOB",
-            "notNull": true
-          },
-          {
-            "fieldPath": "lorebookId",
-            "columnName": "lorebookId",
-            "affinity": "BLOB",
-            "notNull": true
-          },
-          {
-            "fieldPath": "indexInBook",
-            "columnName": "indexInBook",
-            "affinity": "INTEGER",
-            "notNull": true
-          },
-          {
-            "fieldPath": "fields",
-            "columnName": "fields",
-            "affinity": "TEXT",
-            "notNull": true
-          },
-          {
-            "fieldPath": "updatedAt",
-            "columnName": "updatedAt",
-            "affinity": "INTEGER",
-            "notNull": true
-          }
-        ],
-        "primaryKey": {
-          "autoGenerate": false,
-          "columnNames": [
-            "id"
-          ]
-        },
-        "indices": [
-          {
-            "name": "index_lorebook_entries_lorebookId",
-            "unique": false,
-            "columnNames": [
-              "lorebookId"
-            ],
-            "orders": [],
-            "createSql": "CREATE INDEX IF NOT EXISTS `index_lorebook_entries_lorebookId` ON `${TABLE_NAME}` (`lorebookId`)"
-          }
-        ],
-        "foreignKeys": [
-          {
-            "table": "lorebooks",
-            "onDelete": "NO ACTION",
-            "onUpdate": "NO ACTION",
-            "columns": [
-              "lorebookId"
-            ],
-            "referencedColumns": [
-              "id"
-            ]
-          }
-        ]
-      },
-      {
-        "tableName": "lorebook_attachments",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`lorebookId` BLOB NOT NULL, `targetKind` TEXT NOT NULL, `targetId` BLOB NOT NULL, `broughtByFile` INTEGER NOT NULL, `pickedForCard` INTEGER NOT NULL, `attachedAt` INTEGER NOT NULL, `updatedAt` INTEGER NOT NULL, PRIMARY KEY(`lorebookId`, `targetId`), FOREIGN KEY(`lorebookId`) REFERENCES `lorebooks`(`id`) ON UPDATE NO ACTION ON DELETE NO ACTION )",
-        "fields": [
-          {
-            "fieldPath": "lorebookId",
-            "columnName": "lorebookId",
-            "affinity": "BLOB",
-            "notNull": true
-          },
-          {
-            "fieldPath": "targetKind",
-            "columnName": "targetKind",
-            "affinity": "TEXT",
-            "notNull": true
-          },
-          {
-            "fieldPath": "targetId",
-            "columnName": "targetId",
-            "affinity": "BLOB",
-            "notNull": true
-          },
-          {
-            "fieldPath": "broughtByFile",
-            "columnName": "broughtByFile",
-            "affinity": "INTEGER",
-            "notNull": true
-          },
-          {
-            "fieldPath": "pickedForCard",
-            "columnName": "pickedForCard",
-            "affinity": "INTEGER",
-            "notNull": true
-          },
-          {
-            "fieldPath": "attachedAt",
-            "columnName": "attachedAt",
-            "affinity": "INTEGER",
-            "notNull": true
-          },
-          {
-            "fieldPath": "updatedAt",
-            "columnName": "updatedAt",
-            "affinity": "INTEGER",
-            "notNull": true
-          }
-        ],
-        "primaryKey": {
-          "autoGenerate": false,
-          "columnNames": [
-            "lorebookId",
-            "targetId"
-          ]
-        },
-        "indices": [
-          {
-            "name": "index_lorebook_attachments_targetId",
-            "unique": false,
-            "columnNames": [
-              "targetId"
-            ],
-            "orders": [],
-            "createSql": "CREATE INDEX IF NOT EXISTS `index_lorebook_attachments_targetId` ON `${TABLE_NAME}` (`targetId`)"
-          }
-        ],
-        "foreignKeys": [
-          {
-            "table": "lorebooks",
-            "onDelete": "NO ACTION",
-            "onUpdate": "NO ACTION",
-            "columns": [
-              "lorebookId"
-            ],
-            "referencedColumns": [
-              "id"
-            ]
-          }
-        ]
-      },
-      {
-        "tableName": "lorebook_timed_states",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` BLOB NOT NULL, `chatId` BLOB NOT NULL, `entryId` BLOB NOT NULL, `effect` TEXT NOT NULL, `start` INTEGER NOT NULL, `end` INTEGER NOT NULL, `protected` INTEGER NOT NULL, `updatedAt` INTEGER NOT NULL, PRIMARY KEY(`id`), FOREIGN KEY(`entryId`) REFERENCES `lorebook_entries`(`id`) ON UPDATE NO ACTION ON DELETE NO ACTION )",
-        "fields": [
-          {
-            "fieldPath": "id",
-            "columnName": "id",
-            "affinity": "BLOB",
-            "notNull": true
-          },
-          {
-            "fieldPath": "chatId",
-            "columnName": "chatId",
-            "affinity": "BLOB",
-            "notNull": true
-          },
-          {
-            "fieldPath": "entryId",
-            "columnName": "entryId",
-            "affinity": "BLOB",
-            "notNull": true
-          },
-          {
-            "fieldPath": "effect",
-            "columnName": "effect",
-            "affinity": "TEXT",
-            "notNull": true
-          },
-          {
-            "fieldPath": "start",
-            "columnName": "start",
-            "affinity": "INTEGER",
-            "notNull": true
-          },
-          {
-            "fieldPath": "end",
-            "columnName": "end",
-            "affinity": "INTEGER",
-            "notNull": true
-          },
-          {
-            "fieldPath": "protected",
-            "columnName": "protected",
-            "affinity": "INTEGER",
-            "notNull": true
-          },
-          {
-            "fieldPath": "updatedAt",
-            "columnName": "updatedAt",
-            "affinity": "INTEGER",
-            "notNull": true
-          }
-        ],
-        "primaryKey": {
-          "autoGenerate": false,
-          "columnNames": [
-            "id"
-          ]
-        },
-        "indices": [
-          {
-            "name": "index_lorebook_timed_states_chatId_entryId_effect",
-            "unique": true,
-            "columnNames": [
-              "chatId",
-              "entryId",
-              "effect"
-            ],
-            "orders": [],
-            "createSql": "CREATE UNIQUE INDEX IF NOT EXISTS `index_lorebook_timed_states_chatId_entryId_effect` ON `${TABLE_NAME}` (`chatId`, `entryId`, `effect`)"
-          },
-          {
-            "name": "index_lorebook_timed_states_entryId",
-            "unique": false,
-            "columnNames": [
-              "entryId"
-            ],
-            "orders": [],
-            "createSql": "CREATE INDEX IF NOT EXISTS `index_lorebook_timed_states_entryId` ON `${TABLE_NAME}` (`entryId`)"
-          }
-        ],
-        "foreignKeys": [
-          {
-            "table": "lorebook_entries",
-            "onDelete": "NO ACTION",
-            "onUpdate": "NO ACTION",
-            "columns": [
-              "entryId"
-            ],
-            "referencedColumns": [
-              "id"
-            ]
-          }
-        ]
-      },
-      {
-        "tableName": "chat_variables",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` BLOB NOT NULL, `chatId` BLOB NOT NULL, `name` TEXT NOT NULL, `value` TEXT NOT NULL, `updatedAt` INTEGER NOT NULL, PRIMARY KEY(`id`))",
-        "fields": [
-          {
-            "fieldPath": "id",
-            "columnName": "id",
-            "affinity": "BLOB",
-            "notNull": true
-          },
-          {
-            "fieldPath": "chatId",
-            "columnName": "chatId",
-            "affinity": "BLOB",
-            "notNull": true
-          },
-          {
-            "fieldPath": "name",
-            "columnName": "name",
-            "affinity": "TEXT",
-            "notNull": true
-          },
-          {
-            "fieldPath": "value",
-            "columnName": "value",
-            "affinity": "TEXT",
-            "notNull": true
-          },
-          {
-            "fieldPath": "updatedAt",
-            "columnName": "updatedAt",
-            "affinity": "INTEGER",
-            "notNull": true
-          }
-        ],
-        "primaryKey": {
-          "autoGenerate": false,
-          "columnNames": [
-            "id"
-          ]
-        },
-        "indices": [
-          {
-            "name": "index_chat_variables_chatId_name",
-            "unique": true,
-            "columnNames": [
-              "chatId",
-              "name"
-            ],
-            "orders": [],
-            "createSql": "CREATE UNIQUE INDEX IF NOT EXISTS `index_chat_variables_chatId_name` ON `${TABLE_NAME}` (`chatId`, `name`)"
-          }
-        ]
-      },
-      {
-        "tableName": "global_variables",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` BLOB NOT NULL, `name` TEXT NOT NULL, `value` TEXT NOT NULL, `updatedAt` INTEGER NOT NULL, PRIMARY KEY(`id`))",
-        "fields": [
-          {
-            "fieldPath": "id",
-            "columnName": "id",
-            "affinity": "BLOB",
-            "notNull": true
-          },
-          {
-            "fieldPath": "name",
-            "columnName": "name",
-            "affinity": "TEXT",
-            "notNull": true
-          },
-          {
-            "fieldPath": "value",
-            "columnName": "value",
-            "affinity": "TEXT",
-            "notNull": true
-          },
-          {
-            "fieldPath": "updatedAt",
-            "columnName": "updatedAt",
-            "affinity": "INTEGER",
-            "notNull": true
-          }
-        ],
-        "primaryKey": {
-          "autoGenerate": false,
-          "columnNames": [
-            "id"
-          ]
-        },
-        "indices": [
-          {
-            "name": "index_global_variables_name",
-            "unique": true,
-            "columnNames": [
-              "name"
-            ],
-            "orders": [],
-            "createSql": "CREATE UNIQUE INDEX IF NOT EXISTS `index_global_variables_name` ON `${TABLE_NAME}` (`name`)"
-          }
-        ]
       }
     ],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '95db9883483a1d9690680d95919727db')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, 'a10b998919bfc5f04300b5b4a8724b93')"
     ]
   }
 }

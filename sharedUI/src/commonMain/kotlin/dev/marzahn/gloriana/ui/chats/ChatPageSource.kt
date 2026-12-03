@@ -60,7 +60,7 @@ class ChatPageSource(
         MessagesNow(shownMessages(stored, reply, failure?.shownIndex), reply, impersonation, failure)
       }
       .filterNotNull()
-    val around = combine(choices.lists, logCountOf(chat.id), lorebooks.of(chat), ::AroundTheChat)
+    val around = combine(choices.lists, keptLogsOf(chat.id), lorebooks.of(chat), ::AroundTheChat)
     return combine(speakerOf(chat), connectionOf(chat.connectionId), messages, around, runner.processHold) {
         speaker, connection, (shown, reply, impersonation), around, hold ->
       val writing = reply is LiveReply.Writing
@@ -74,7 +74,7 @@ class ChatPageSource(
           around.lists,
           writing,
           refused,
-          around.logCount,
+          around.logs,
           impersonation,
           around.lorebooks,
         ),
@@ -82,9 +82,9 @@ class ChatPageSource(
     }
   }
 
-  private fun logCountOf(chatId: Uuid): Flow<LogCount> =
-    contextLogs.logs(chatId).map<List<ContextLogSummary>, LogCount> { LogCount.Known(it.size) }
-      .catch { emit(LogCount.Unknown) }
+  private fun keptLogsOf(chatId: Uuid): Flow<KeptLogs> =
+    contextLogs.logs(chatId).map<List<ContextLogSummary>, KeptLogs> { logs -> KeptLogs.Known(logs.ids()) }
+      .catch { emit(KeptLogs.Unknown) }
 
   private fun speakerOf(chat: Chat): Flow<ChatSpeaker> {
     val id = chat.characterIds.firstOrNull() ?: return flowOf(ChatSpeaker.Deleted)
@@ -102,7 +102,9 @@ class ChatPageSource(
   private fun connectionOf(id: Uuid?): Flow<Connection?> = id?.let(connections::connection) ?: flowOf(null)
 }
 
-private class AroundTheChat(val lists: ChoiceLists, val logCount: LogCount, val lorebooks: ChatLorebooks)
+private class AroundTheChat(val lists: ChoiceLists, val logs: KeptLogs, val lorebooks: ChatLorebooks)
+
+private fun List<ContextLogSummary>.ids(): Set<Uuid> = mapTo(mutableSetOf()) { it.id }
 
 private class SwipeFailure(val reply: LiveReply.Failed, val shownIndex: Int?)
 

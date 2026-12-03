@@ -7,7 +7,8 @@ import androidx.compose.ui.test.onNodeWithText
 import dev.marzahn.gloriana.logic.connection.api.ModelApiError
 import kotlin.test.assertTrue
 
-const val QUOTED_BODY = """{"error":{"message":"The key ••• is not valid.","code":"invalid_api_key"}}"""
+const val QUOTED_MESSAGE = "The key ••• is not valid."
+const val QUOTED_BODY = """{"error":{"message":"$QUOTED_MESSAGE","code":"invalid_api_key"}}"""
 
 val quotingErrors: List<ModelApiError> = listOf(
   ModelApiError.KeyRejected(401, QUOTED_BODY),
@@ -17,6 +18,6 @@ val quotingErrors: List<ModelApiError> = listOf(
 
 @OptIn(ExperimentalTestApi::class)
 fun ComposeUiTest.assertReadsWholeQuote() {
-  val read = onNodeWithText(QUOTED_BODY, substring = true).fetchSemanticsNode().config[SemanticsProperties.Text]
-  assertTrue(read.single().text.contains("\"$QUOTED_BODY\""), "Read as: $read")
+  val read = onNodeWithText(QUOTED_MESSAGE, substring = true).fetchSemanticsNode().config[SemanticsProperties.Text]
+  assertTrue(read.single().text.contains("\"$QUOTED_MESSAGE\""), "Read as: $read")
 }

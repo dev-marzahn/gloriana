@@ -19,9 +19,9 @@ class GreetingTest {
     role = role,
     speakingCharacterId = null,
     hidden = false,
-    shown = Swipe(0, "text", "", SwipeState.Complete),
+    shown = Swipe(0, "text", "", SwipeEnd.Complete),
     swipeCount = 1,
-    newSwipeFailed = false,
+    failedNewSwipe = null,
   )
 
   @Test

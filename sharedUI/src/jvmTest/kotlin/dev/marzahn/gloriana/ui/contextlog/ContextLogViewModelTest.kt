@@ -5,6 +5,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -24,7 +25,9 @@ private const val WAIT_MILLIS = 10_000L
 class ContextLogViewModelTest {
   private val chatId = Uuid.random()
   private val stored = mutableMapOf<Uuid, MutableStateFlow<ContextLog?>>()
-  private val model by lazy { ContextLogViewModel { id -> stored.getValue(id) } }
+  private val model by lazy {
+    ContextLogViewModel({ id -> stored.getValue(id) }, { flowOf(LogFailureWords.AfterRestart) })
+  }
 
   @BeforeTest
   fun main() = Dispatchers.setMain(UnconfinedTestDispatcher())
@@ -35,7 +38,7 @@ class ContextLogViewModelTest {
   private fun kept(log: ContextLog? = contextLog()): ContextLogRoute {
     val id = Uuid.random()
     stored[id] = MutableStateFlow(log)
-    return ContextLogRoute(chatId, id)
+    return ContextLogRoute(chatId, id, LogOpenedFrom.ContextLogs)
   }
 
   private fun watching(check: suspend () -> Unit) = runBlocking {

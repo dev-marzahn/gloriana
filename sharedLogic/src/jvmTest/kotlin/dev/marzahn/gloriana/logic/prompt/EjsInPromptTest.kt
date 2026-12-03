@@ -9,6 +9,7 @@ import dev.marzahn.gloriana.logic.lorebook.LorebookEntryFields
 import dev.marzahn.gloriana.logic.lorebook.LorebookScope
 import dev.marzahn.gloriana.logic.lorebook.ScanSource
 import dev.marzahn.gloriana.logic.personas.PersonaInPrompt
+import dev.marzahn.gloriana.logic.presets.ContinuePostfix
 import dev.marzahn.gloriana.logic.presets.EntryPlacement
 import dev.marzahn.gloriana.logic.presets.EntryRole
 import dev.marzahn.gloriana.logic.presets.FilledWith
@@ -60,7 +61,7 @@ private fun assembled(
       character,
       Pronouns.None,
       PersonaInPrompt("Sam", "", Pronouns.None),
-      PresetContent(entries, wrappers),
+      PresetContent(entries, wrappers, ContinuePostfix.Default),
       lorebooks,
       chatCharacters = emptySet(),
     ),

@@ -76,6 +76,9 @@ internal interface ContextLogDao {
   @Query("DELETE FROM $CONTEXT_LOGS_TABLE WHERE chatId IN (:chatIds)")
   suspend fun deleteOf(chatIds: Set<Uuid>)
 
+  @Query("SELECT id FROM $CONTEXT_LOGS_TABLE WHERE id IN (:ids)")
+  suspend fun existing(ids: Set<Uuid>): List<Uuid>
+
   @Query("SELECT DISTINCT chatId FROM $CONTEXT_LOGS_TABLE")
   suspend fun chatIds(): List<Uuid>
 }

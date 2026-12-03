@@ -1,5 +1,6 @@
 package dev.marzahn.gloriana.ui.components
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -29,6 +30,11 @@ import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.painterResource
 
 private val MenuIconSize = 20.dp
+private val MenuOutlineWidth = 1.dp
+private val MenuShadowElevation = 6.dp
+
+@Composable
+private fun menuOutline() = BorderStroke(MenuOutlineWidth, GlorianaTheme.colors.borderStrong)
 
 class MenuItem(
   val label: String,
@@ -50,7 +56,14 @@ fun GlorianaMoreMenu(contentDescription: String, items: List<MenuItem>, modifier
 @Composable
 fun GlorianaMenu(expanded: Boolean, onDismiss: () -> Unit, items: List<MenuItem>, offset: DpOffset = DpOffset.Zero) {
   val colors = GlorianaTheme.colors
-  DropdownMenu(expanded, onDismiss, offset = offset, containerColor = colors.raised) {
+  DropdownMenu(
+    expanded,
+    onDismiss,
+    offset = offset,
+    containerColor = colors.raised,
+    shadowElevation = MenuShadowElevation,
+    border = menuOutline(),
+  ) {
     items.forEach { item ->
       DropdownMenuItem(
         text = {
@@ -102,7 +115,13 @@ fun <T> GlorianaDropdownField(
       error = error,
       trailing = { Icon(painterResource(Res.drawable.ic_arrow_drop_down), null, tint = colors.textMuted) },
     )
-    ExposedDropdownMenu(expanded, { expanded = false }, containerColor = colors.raised) {
+    ExposedDropdownMenu(
+      expanded,
+      { expanded = false },
+      containerColor = colors.raised,
+      shadowElevation = MenuShadowElevation,
+      border = menuOutline(),
+    ) {
       options.forEach { option ->
         DropdownMenuItem(
           text = {

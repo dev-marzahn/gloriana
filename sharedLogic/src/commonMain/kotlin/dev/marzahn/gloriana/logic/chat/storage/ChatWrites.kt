@@ -79,7 +79,7 @@ internal class ChatWrites(
           updatedAt = now,
         ),
       )
-      dao.insert(SwipeEntity(ids.newId(), messageId, 0, greeting, reasoning = "", SwipeState.Complete, now))
+      dao.insert(SwipeEntity(ids.newId(), messageId, 0, greeting, "", SwipeState.Complete, now, failedLogId = null))
       faults.reached(ChatWritePoint.StartGreetingWritten)
     }
     return chatId

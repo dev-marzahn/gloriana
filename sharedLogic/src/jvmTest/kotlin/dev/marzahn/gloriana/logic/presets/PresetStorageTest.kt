@@ -28,7 +28,7 @@ class PresetStorageTest {
       val preset = library.stored(library.imported("gloriana-groups.json").id)
       val edited = preset.copy(
         name = "  Night shift ",
-        content = PresetContent(
+        content = preset.content.copy(
           rows = preset.content.rows.reversed() + library.repository.newGroup("Late"),
           wrappers = preset.content.wrappers.with(WrapperPrompt.Impersonation, "[As {{user}}.]"),
         ),

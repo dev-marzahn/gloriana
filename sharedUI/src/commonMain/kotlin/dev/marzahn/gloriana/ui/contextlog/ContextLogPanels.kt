@@ -2,6 +2,7 @@ package dev.marzahn.gloriana.ui.contextlog
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.text.SpanStyle
@@ -9,6 +10,7 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.withStyle
 import dev.marzahn.gloriana.logic.contextlog.ContextLog
 import dev.marzahn.gloriana.logic.tokens.summed
+import dev.marzahn.gloriana.ui.chats.failureCopy
 import dev.marzahn.gloriana.ui.components.PanelRow
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.log_dropped_messages
@@ -33,23 +35,31 @@ internal fun usedRows(log: ContextLog): List<PanelRow> = listOf<PanelRow>(
   { LabelledValue(stringResource(Res.string.log_used_regex)) { NamesOrNone(log.used.regexScripts) } },
 )
 
-internal fun requestRows(log: ContextLog): List<PanelRow> = listOfNotNull<PanelRow>(
-  log.summary.failure?.let { failure ->
-    { LabelledValue(stringResource(Res.string.log_result)) { FailedValue(reason(failure)) } }
+internal fun requestRows(page: LoggedPage): List<PanelRow> = listOfNotNull<PanelRow>(
+  page.log.summary.failure?.let {
+    { LabelledValue(stringResource(Res.string.log_result)) { FailedValue(page) } }
   },
-  { LabelledValue(stringResource(Res.string.log_total_sent)) { TotalValue(log) } },
-  { LabelledValue(stringResource(Res.string.log_dropped_to_fit)) { DroppedValue(log) } },
+  { LabelledValue(stringResource(Res.string.log_total_sent)) { TotalValue(page.log) } },
+  { LabelledValue(stringResource(Res.string.log_dropped_to_fit)) { DroppedValue(page.log) } },
 )
 
 @Composable
-private fun FailedValue(reason: String) {
+private fun FailedValue(page: LoggedPage) {
   val colors = GlorianaTheme.colors
+  val words = page.failureWords
+  val request = page.log.summary.kind.failedRequest
+  val copy = failureCopy(words.failure, words.hadText, words.connection, request)
   val failed = stringResource(Res.string.log_result_failed)
   val text = buildAnnotatedString {
     withStyle(SpanStyle(color = colors.dangerText)) { append(failed) }
-    append(" $reason")
+    append(" ")
+    append(copy.headline)
+    copy.said?.let { append(" $it") }
+    append(" ${copy.step}")
   }
-  Text(text, style = GlorianaTheme.type.material.bodyLarge, color = colors.text)
+  SelectionContainer {
+    Text(text, style = GlorianaTheme.type.material.bodyLarge, color = colors.text)
+  }
 }
 
 @Composable

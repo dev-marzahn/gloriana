@@ -118,7 +118,7 @@ class ChatPanelTest {
     choices = ChoiceLists(emptyList(), emptyList(), emptyList()),
     writing = false,
     backgroundRefused = false,
-    logCount = LogCount.Known(0),
+    logs = KeptLogs.Known(emptySet()),
     impersonation = null,
     lorebooks = ChatLorebooks.None,
   )
@@ -129,7 +129,7 @@ class ChatPanelTest {
   private fun ComposeUiTest.showModalPanel(panel: Panel, back: BackInput = BackInput()) {
     val actions = ChatScreenActions(
       header = HeaderActions({}, { _, _ -> }),
-      messages = BubbleActions({}, {}, {}),
+      messages = BubbleActions({}, {}, {}, {}),
       composer = ComposerActions({}, {}, {}, {}, { it() }),
       notes = NoteActions({}, {}, {}, {}, {}),
       panel = { PanelActions({}, { panel.dismissed++ }, {}, { _, _ -> }, {}, {}, {}, {}, {}, {}, {}) },
@@ -209,7 +209,7 @@ class ChatPanelTest {
       toggles.calls += standing to opens
       if (standing) toggles.standingOpen = opens
     },
-    messages = BubbleActions({}, {}, {}),
+    messages = BubbleActions({}, {}, {}, {}),
     composer = ComposerActions({}, {}, {}, {}, { it() }),
     notes = NoteActions({}, {}, {}, {}, {}),
     panel = { PanelActions({}, {}, {}, { _, _ -> }, {}, {}, {}, {}, {}, {}, {}) },

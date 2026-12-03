@@ -3,8 +3,10 @@ package dev.marzahn.gloriana.logic.generation
 import dev.marzahn.gloriana.logic.chat.ChatDeleteResult
 import dev.marzahn.gloriana.logic.chat.ChatMessage
 import dev.marzahn.gloriana.logic.chat.ChatWritePoint
+import dev.marzahn.gloriana.logic.chat.MessageActionResult
 import dev.marzahn.gloriana.logic.chat.MessageRole
 import dev.marzahn.gloriana.logic.chat.Swipe
+import dev.marzahn.gloriana.logic.chat.SwipeEnd
 import dev.marzahn.gloriana.logic.chat.SwipeState
 import dev.marzahn.gloriana.logic.connection.api.ModelApi
 import dev.marzahn.gloriana.stubhost.PLAIN_REPLY
@@ -71,7 +73,7 @@ class ReplyWriterTest {
         listOf(MessageRole.Character to GREETING, MessageRole.User to SENT, MessageRole.Character to PLAIN_REPLY),
         stored.shown(),
       )
-      assertEquals(Swipe(0, PLAIN_REPLY, "", SwipeState.Complete), stored.single { it.id == messageId }.shown)
+      assertEquals(Swipe(0, PLAIN_REPLY, "", SwipeEnd.Complete), stored.single { it.id == messageId }.shown)
     }
     assertEquals(emptyList(), drafts())
     assertEquals(emptyList(), harness.problems)
@@ -144,7 +146,7 @@ class ReplyWriterTest {
 
     assertEquals(ReplyStartResult.Started(replyId), writer.retry(chat.id))
     harness.settled(chat.id)
-    assertEquals(Swipe(1, PLAIN_REPLY, "", SwipeState.Complete), messages(chat.id).last().shown)
+    assertEquals(Swipe(1, PLAIN_REPLY, "", SwipeEnd.Complete), messages(chat.id).last().shown)
 
     harness.gate.close()
     writer.retry(chat.id)
@@ -174,6 +176,57 @@ class ReplyWriterTest {
 
     assertEquals(ReplyStartResult.NothingToRetry, writer.retry(chat.id))
     assertEquals(emptyList(), drafts())
+  }
+
+  @Test
+  fun aRetryAfterTheReplyWasDeletedWritesANewReplyToTheUsersMessage() = runBlocking {
+    val chat = harness.chat()
+    val deletedId = harness.sent(chat.id)
+    harness.settled(chat.id)
+    assertEquals(MessageActionResult.Done, harness.removals.deleteMessages(chat.id, setOf(deletedId)))
+
+    val started = assertIs<ReplyStartResult.Started>(writer.retry(chat.id))
+    harness.settled(chat.id)
+
+    val answered = messages(chat.id)
+    assertEquals(
+      listOf(MessageRole.Character to GREETING, MessageRole.User to SENT, MessageRole.Character to PLAIN_REPLY),
+      answered.shown(),
+    )
+    assertEquals(started.messageId, answered.last().id)
+    assertEquals(chat.characterIds.single(), answered.last().speakingCharacterId)
+    val sent = harness.stub.recordedRequests().last().toString()
+    assertTrue(SENT in sent && sent.indexOf(SENT) == sent.lastIndexOf(SENT), sent)
+  }
+
+  @Test
+  fun aRetryAfterAReplyStoppedBeforeAnyTextAnswersTheUsersMessage() = runBlocking {
+    val chat = harness.chat()
+    harness.gate.close()
+    harness.sent(chat.id)
+    writer.stop(chat.id)
+    harness.settled(chat.id)
+    assertEquals(listOf(MessageRole.Character to GREETING, MessageRole.User to SENT), messages(chat.id).shown())
+    harness.gate.open()
+
+    assertIs<ReplyStartResult.Started>(writer.retry(chat.id))
+    harness.settled(chat.id)
+
+    assertEquals(MessageRole.Character to PLAIN_REPLY, messages(chat.id).shown().last())
+    assertEquals(3, messages(chat.id).size)
+  }
+
+  @Test
+  fun aHiddenUserMessageLeftWithNoReplyHasNothingToRetry() = runBlocking {
+    val chat = harness.chat()
+    val replyId = harness.sent(chat.id)
+    harness.settled(chat.id)
+    assertEquals(MessageActionResult.Done, harness.removals.deleteMessages(chat.id, setOf(replyId)))
+    val unanswered = messages(chat.id).last().id
+    harness.library.messageActions.setHidden(chat.id, setOf(unanswered), hidden = true)
+
+    assertEquals(ReplyStartResult.NothingToRetry, writer.retry(chat.id))
+    assertEquals(2, messages(chat.id).size)
   }
 
   @Test
@@ -246,7 +299,9 @@ class ReplyWriterTest {
       val chat = it.chat()
       val messageId = it.sent(chat.id)
 
-      assertEquals(LiveReply.Failed(messageId, ReplyKind.Reply, ReplyFailure.GlorianaProblem), it.settled(chat.id))
+      val settled = it.settled(chat.id)
+      val failed = LiveReply.Failed(messageId, ReplyKind.Reply, ReplyFailure.GlorianaProblem, it.newestLogId(chat.id))
+      assertEquals(failed, settled)
       assertEquals(listOf("The Reply request could not be written"), it.problems)
     }
   }
@@ -319,10 +374,10 @@ class ReplyWriterTest {
     harness.library.faults.failing = ChatWritePoint.DraftSwipeWritten
     val messageId = harness.sent(chat.id)
 
-    assertEquals(
-      LiveReply.Failed(messageId, ReplyKind.Reply, ReplyFailure.NotSavedStorageFull),
-      harness.settled(chat.id),
-    )
+    val settled = harness.settled(chat.id)
+
+    val logId = harness.newestLogId(chat.id)
+    assertEquals(LiveReply.Failed(messageId, ReplyKind.Reply, ReplyFailure.NotSavedStorageFull, logId), settled)
   }
 
   @Test
@@ -344,7 +399,9 @@ class ReplyWriterTest {
     savedDraft()
     harness.gate.open()
 
-    assertEquals(LiveReply.Failed(messageId, ReplyKind.Reply, ReplyFailure.NotSaved), harness.settled(chat.id))
+    val settled = harness.settled(chat.id)
+    val logId = harness.newestLogId(chat.id)
+    assertEquals(LiveReply.Failed(messageId, ReplyKind.Reply, ReplyFailure.NotSaved, logId), settled)
     assertEquals(listOf("A reply could not be saved"), harness.problems)
     val saved = drafts().single().text
 
@@ -353,7 +410,7 @@ class ReplyWriterTest {
 
     val kept = messages(chat.id).last()
     assertEquals(messageId, kept.id)
-    assertEquals(Swipe(0, saved, "", SwipeState.Unfinished), kept.shown)
+    assertEquals(Swipe(0, saved, "", SwipeEnd.Unfinished), kept.shown)
     assertTrue(saved.isNotEmpty() && PLAIN_REPLY.startsWith(saved))
   }
 
@@ -371,7 +428,7 @@ class ReplyWriterTest {
     assertEquals(ReplyStartResult.Started(messageId), writer.retry(chat.id))
     harness.settled(chat.id)
 
-    assertEquals(Swipe(1, PLAIN_REPLY, "", SwipeState.Complete), messages(chat.id).last().shown)
+    assertEquals(Swipe(1, PLAIN_REPLY, "", SwipeEnd.Complete), messages(chat.id).last().shown)
     val reply = harness.library.database.chatDao().messagesWithSwipes(chat.id).single { it.message.id == messageId }
     assertEquals(listOf(0, 1), reply.swipes.map { it.swipeIndex }.sorted())
     assertEquals(emptyList(), drafts())

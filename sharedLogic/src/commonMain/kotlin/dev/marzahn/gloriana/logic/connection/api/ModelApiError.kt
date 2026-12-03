@@ -9,11 +9,17 @@ sealed interface ModelApiError {
 
   data object Timeout : ModelApiError
 
-  data class KeyRejected(val status: Int, val body: String) : ModelApiError
+  sealed interface WithBody : ModelApiError {
+    val body: String
 
-  data class RateLimited(val body: String, val retryAfterSeconds: Long?) : ModelApiError
+    fun hostMessage(): String? = hostMessageOf(body)
+  }
 
-  data class HostError(val status: Int?, val body: String) : ModelApiError
+  data class KeyRejected(val status: Int, override val body: String) : WithBody
+
+  data class RateLimited(override val body: String, val retryAfterSeconds: Long?) : WithBody
+
+  data class HostError(val status: Int?, override val body: String) : WithBody
 
   data object PlainHttpToPublicHost : ModelApiError
 

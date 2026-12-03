@@ -5,7 +5,6 @@ import dev.marzahn.gloriana.logic.connection.api.SectionRole
 import dev.marzahn.gloriana.logic.contextlog.CharacterPart
 import dev.marzahn.gloriana.logic.contextlog.LogOrigin
 import dev.marzahn.gloriana.logic.contextlog.LoggedSection
-import dev.marzahn.gloriana.logic.contextlog.RequestFailure
 import dev.marzahn.gloriana.logic.contextlog.RequestKind
 import dev.marzahn.gloriana.logic.template.ejs.EjsError
 import dev.marzahn.gloriana.logic.tokens.CountKind
@@ -42,11 +41,6 @@ import dev.marzahn.gloriana.ui.resources.log_origin_lorebook_at
 import dev.marzahn.gloriana.ui.resources.log_origin_persona
 import dev.marzahn.gloriana.ui.resources.log_origin_preset
 import dev.marzahn.gloriana.ui.resources.log_origin_preset_entry
-import dev.marzahn.gloriana.ui.resources.log_reason_key_rejected
-import dev.marzahn.gloriana.ui.resources.log_reason_keys_not_ready
-import dev.marzahn.gloriana.ui.resources.log_reason_not_sent
-import dev.marzahn.gloriana.ui.resources.log_reason_refused
-import dev.marzahn.gloriana.ui.resources.log_reason_timeout
 import dev.marzahn.gloriana.ui.resources.log_role_assistant
 import dev.marzahn.gloriana.ui.resources.log_role_system
 import dev.marzahn.gloriana.ui.resources.log_role_user
@@ -54,10 +48,6 @@ import dev.marzahn.gloriana.ui.resources.log_speaker_greeting
 import dev.marzahn.gloriana.ui.resources.log_speaker_you
 import dev.marzahn.gloriana.ui.resources.log_tokens
 import dev.marzahn.gloriana.ui.resources.log_tokens_spoken_estimate
-import dev.marzahn.gloriana.ui.resources.reason_host_error_unknown
-import dev.marzahn.gloriana.ui.resources.reason_rate_limited
-import dev.marzahn.gloriana.ui.resources.reason_unexpected
-import dev.marzahn.gloriana.ui.resources.reason_unreachable
 import dev.marzahn.gloriana.ui.text.grouped
 import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.StringResource
@@ -90,21 +80,6 @@ internal fun kindName(kind: RequestKind): String = stringResource(
     RequestKind.Swipe -> Res.string.log_kind_swipe
     RequestKind.Continue -> Res.string.log_kind_continue
     RequestKind.Impersonate -> Res.string.log_kind_impersonate
-  },
-)
-
-@Composable
-internal fun reason(failure: RequestFailure): String = stringResource(
-  when (failure) {
-    RequestFailure.Unreachable -> Res.string.reason_unreachable
-    RequestFailure.Timeout -> Res.string.log_reason_timeout
-    RequestFailure.KeyRejected -> Res.string.log_reason_key_rejected
-    RequestFailure.RateLimited -> Res.string.reason_rate_limited
-    RequestFailure.HostError -> Res.string.reason_host_error_unknown
-    RequestFailure.NotSent -> Res.string.log_reason_not_sent
-    RequestFailure.KeysNotReady -> Res.string.log_reason_keys_not_ready
-    RequestFailure.Refused -> Res.string.log_reason_refused
-    RequestFailure.GlorianaProblem -> Res.string.reason_unexpected
   },
 )
 

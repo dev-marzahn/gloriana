@@ -14,6 +14,8 @@ import dev.marzahn.gloriana.logic.characters.storage.CharacterEntity
 import dev.marzahn.gloriana.logic.characters.storage.CharacterGreetingEntity
 import dev.marzahn.gloriana.logic.chat.storage.AddChats
 import dev.marzahn.gloriana.logic.chat.storage.AddContinuedSwipe
+import dev.marzahn.gloriana.logic.chat.storage.AddSupersededSwipes
+import dev.marzahn.gloriana.logic.chat.storage.AddFailedLog
 import dev.marzahn.gloriana.logic.chat.storage.ChatRemovalDao
 import dev.marzahn.gloriana.logic.chat.storage.ChatCharacterEntity
 import dev.marzahn.gloriana.logic.chat.storage.ChatDao
@@ -54,7 +56,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 
 internal const val DATABASE_FILE_NAME = "library.db"
-internal const val DATABASE_VERSION = 11
+internal const val DATABASE_VERSION = 13
 
 @Database(
   entities = [
@@ -128,6 +130,8 @@ internal val migrations: List<Migration> =
     ContextSizeFromHost,
     AddTokenFactor,
     AddContinuedSwipe,
+    AddFailedLog,
+    AddSupersededSwipes,
     AddLorebooksAndVariables,
   )
 

@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -28,21 +27,26 @@ import dev.marzahn.gloriana.ui.components.GlorianaButton
 import dev.marzahn.gloriana.ui.components.InfoCard
 import dev.marzahn.gloriana.ui.components.NoteCard
 import dev.marzahn.gloriana.ui.components.NoteLine
+import dev.marzahn.gloriana.ui.components.PageBack
 import dev.marzahn.gloriana.ui.components.PageName
 import dev.marzahn.gloriana.ui.components.RetryNote
 import dev.marzahn.gloriana.ui.components.SaveButton
 import dev.marzahn.gloriana.ui.components.SkeletonHeader
 import dev.marzahn.gloriana.ui.components.boldThenPlain
 import dev.marzahn.gloriana.ui.components.textWith
+import dev.marzahn.gloriana.ui.itempages.CloseSessionOffScreen
+import dev.marzahn.gloriana.ui.itempages.CloseWhenGone
+import dev.marzahn.gloriana.ui.itempages.GuardLeaving
+import dev.marzahn.gloriana.ui.itempages.LeaveCopy
+import dev.marzahn.gloriana.ui.itempages.NewItemLeaveCopy
+import dev.marzahn.gloriana.ui.itempages.NewItemMessage
+import dev.marzahn.gloriana.ui.itempages.PageLeaving
+import dev.marzahn.gloriana.ui.itempages.leaveCopy
 import dev.marzahn.gloriana.ui.lists.DefaultAndDeleteMenu
 import dev.marzahn.gloriana.ui.lists.ItemWorkNotes
 import dev.marzahn.gloriana.ui.navigation.Destination
-import dev.marzahn.gloriana.ui.navigation.GuardUnsavedChanges
-import dev.marzahn.gloriana.ui.navigation.LocalPageBack
 import dev.marzahn.gloriana.ui.navigation.LocalShellNavigator
-import dev.marzahn.gloriana.ui.navigation.UnsavedPage
 import dev.marzahn.gloriana.ui.resources.Res
-import dev.marzahn.gloriana.ui.resources.changes_not_saved
 import dev.marzahn.gloriana.ui.resources.connection_error
 import dev.marzahn.gloriana.ui.resources.connection_error_detail
 import dev.marzahn.gloriana.ui.resources.discard_new_connection
@@ -82,66 +86,63 @@ fun ConnectionScreen(route: ConnectionRoute, modifier: Modifier = Modifier) {
   val sessions: ConnectionSessions = koinInject()
   val navigator = LocalShellNavigator.current
   val focus = remember { FocusRequesters() }
+  val stack = route.from.destination
   LaunchedEffect(viewModel, route) { viewModel.show(route) }
-  DisposableEffect(route) {
-    onDispose {
-      if (route is ConnectionRoute.Saved && route !in navigator.stack(Destination.Settings)) {
-        sessions.storedWork.closed(route.id)
-      }
-    }
+  CloseSessionOffScreen(route) {
+    if (route is ConnectionRoute.Saved) sessions.storedWork.closed(route.id)
   }
   LaunchedEffect(viewModel) {
     viewModel.events.collect { event ->
       when (event) {
         is PageEvent.Focus -> focus.of(event.field).requestFocus()
-        is PageEvent.Saved -> navigator.replaceWithoutAsking(Destination.Settings, shown = route, with = event.route)
+        is PageEvent.Saved -> navigator.replaceWithoutAsking(stack, shown = route, with = event.route)
         PageEvent.UsedInChat -> {
-          navigator.closeWithoutAsking(Destination.Settings, route)
+          navigator.closeWithoutAsking(stack, route)
           navigator.select(Destination.Chats)
         }
       }
     }
   }
   val state by viewModel.state.collectAsStateWithLifecycle()
-  LaunchedEffect(state) {
-    if (state == ConnectionPageState.Gone) navigator.closeWithoutAsking(Destination.Settings, route)
-  }
+  CloseWhenGone(stack, route, gone = state == ConnectionPageState.Gone)
   val shown = when (val current = state) {
     is ConnectionPageState.Shown -> current
     ConnectionPageState.Loading, ConnectionPageState.CouldNotLoad, ConnectionPageState.Gone -> null
   }
-  GuardUnsavedChanges(
+  GuardLeaving(
     route,
-    shown?.takeIf { it.unsaved.losesEditsOnLeave }?.let { unsavedPage(it) { viewModel.on(PageIntent.Discard) } },
+    PageLeaving(
+      copy = shown?.let { connectionLeaveCopy(it) },
+      losesEdits = { shown?.unsaved?.losesEditsOnLeave == true },
+      discard = { viewModel.on(PageIntent.Discard) },
+    ),
   )
-  val actions = ConnectionPageActions(onBack = { navigator.pop(Destination.Settings) }, onIntent = viewModel::on)
-  ConnectionContent(state, actions, focus, modifier)
+  val actions = ConnectionPageActions(onBack = { navigator.pop(stack) }, onIntent = viewModel::on)
+  ConnectionContent(state, route.from.back(actions.onBack), actions, focus, modifier)
   shown?.let { PageSheets(it, viewModel::on) }
 }
 
+private val NewConnectionLeaveCopy = NewItemLeaveCopy(
+  Res.string.discard_title,
+  NewItemMessage.Fixed(Res.string.discard_new_connection),
+  Res.string.quit_name_new_connection,
+)
+
 @Composable
-private fun unsavedPage(page: ConnectionPageState.Shown, discard: () -> Unit): UnsavedPage {
-  val name = page.form.name.trim().ifEmpty { page.saved?.fields?.name.orEmpty() }
-  return UnsavedPage(
-    leavingTitle = stringResource(Res.string.discard_title),
-    leavingMessage = if (name.isEmpty()) {
-      stringResource(Res.string.discard_new_connection)
-    } else {
-      stringResource(Res.string.changes_not_saved, name)
-    },
-    quittingName = name.ifEmpty { stringResource(Res.string.quit_name_new_connection) },
-    discard = discard,
-  )
+private fun connectionLeaveCopy(page: ConnectionPageState.Shown): LeaveCopy {
+  val shownName = page.form.name.trim().ifEmpty { page.saved?.fields?.name.orEmpty() }
+  return leaveCopy(savedName = shownName.ifEmpty { null }, typedName = "", NewConnectionLeaveCopy)
 }
 
 @Composable
 internal fun ConnectionContent(
   state: ConnectionPageState,
+  back: PageBack,
   actions: ConnectionPageActions,
   focus: FocusRequesters,
   modifier: Modifier = Modifier,
 ) {
-  DetailPage(LocalPageBack.current(actions.onBack), modifier) {
+  DetailPage(back, modifier) {
     when (state) {
       ConnectionPageState.Loading, ConnectionPageState.Gone -> DetailSkeleton(SkeletonHeader.Tile, buttons = 2)
       ConnectionPageState.CouldNotLoad ->

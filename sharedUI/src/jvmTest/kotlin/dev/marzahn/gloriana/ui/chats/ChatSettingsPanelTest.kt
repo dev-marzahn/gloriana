@@ -52,7 +52,7 @@ class ChatSettingsPanelTest {
     choices = ChoiceLists(emptyList(), emptyList(), emptyList()),
     writing = false,
     backgroundRefused = false,
-    logCount = LogCount.Known(0),
+    logs = KeptLogs.Known(emptySet()),
     impersonation = null,
     lorebooks = ChatLorebooks.None,
   )
@@ -181,7 +181,8 @@ class ChatSettingsPanelTest {
   fun `Context logs sits between Rename and Export, shows how many are kept and opens them while a reply runs`() =
     runComposeUiTest {
       val recorded = Recorded()
-      show(page(ChatSpeaker.Of(characterId, "Ada", null)).copy(writing = true, logCount = LogCount.Known(3)), recorded)
+      val threeLogs = KeptLogs.Known(List(3) { Uuid.random() }.toSet())
+      show(page(ChatSpeaker.Of(characterId, "Ada", null)).copy(writing = true, logs = threeLogs), recorded)
       val rename = onNode(hasText(text(Res.string.rename_chat)) and hasClickAction())
       val logs = onNode(hasText(text(Res.string.context_logs)) and hasText("3 logs") and hasClickAction())
       val export = onNode(hasText(text(Res.string.export_chat)) and hasClickAction())

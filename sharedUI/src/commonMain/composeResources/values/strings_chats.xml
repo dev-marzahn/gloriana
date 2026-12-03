@@ -119,6 +119,7 @@
     <string name="reply_step_gloriana">Retry, or restart Gloriana if it keeps happening.</string>
     <string name="reply_step_storage_full">Free some space, then retry.</string>
     <string name="open_connection">Open %1$s</string>
+    <string name="see_the_log">See the log</string>
     <string name="unfinished_closed">Unfinished: Gloriana closed before the reply ended.</string>
     <string name="unfinished_stream_ended">Unfinished: the host ended the reply early.</string>
     <string name="unfinished_background">Unfinished: background time ran out. Android limits how long Gloriana can work in the background.</string>

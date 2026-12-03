@@ -7,7 +7,7 @@ import dev.marzahn.gloriana.logic.characters.Pronouns
 import dev.marzahn.gloriana.logic.chat.ChatMessage
 import dev.marzahn.gloriana.logic.chat.MessageRole
 import dev.marzahn.gloriana.logic.chat.Swipe
-import dev.marzahn.gloriana.logic.chat.SwipeState
+import dev.marzahn.gloriana.logic.chat.SwipeEnd
 import dev.marzahn.gloriana.logic.connection.api.ExampleSide
 import dev.marzahn.gloriana.logic.connection.api.ExampleSpeaker
 import dev.marzahn.gloriana.logic.connection.api.ExampleTurnSection
@@ -22,6 +22,7 @@ import dev.marzahn.gloriana.logic.lorebook.LorebookEntry
 import dev.marzahn.gloriana.logic.lorebook.LorebookEntryFields
 import dev.marzahn.gloriana.logic.lorebook.LorebookScope
 import dev.marzahn.gloriana.logic.personas.PersonaInPrompt
+import dev.marzahn.gloriana.logic.presets.ContinuePostfix
 import dev.marzahn.gloriana.logic.presets.EntryPlacement
 import dev.marzahn.gloriana.logic.presets.EntryRole
 import dev.marzahn.gloriana.logic.presets.PresetContent
@@ -49,7 +50,7 @@ private fun entry(
 private fun marker(identifier: String) = entry(identifier, filledByApp = true)
 
 private fun message(role: MessageRole, text: String, hidden: Boolean = false) =
-  ChatMessage(Uuid.random(), 0, role, null, hidden, Swipe(0, text, "", SwipeState.Complete), 1, false)
+  ChatMessage(Uuid.random(), 0, role, null, hidden, Swipe(0, text, "", SwipeEnd.Complete), 1, failedNewSwipe = null)
 
 private val persona = PersonaInPrompt("Sam", "{{user}} is a sailor.", Pronouns.None)
 
@@ -71,18 +72,19 @@ private fun assembledPrompt(
   messages: List<ChatMessage> = emptyList(),
   wrappers: WrapperPrompts = WrapperPrompts.Defaults,
   lorebooks: List<AppliedLorebook> = emptyList(),
+  ask: PromptAsk = PromptAsk.NextReply,
 ): AssembledPrompt = runBlocking {
   PromptAssembly(lengthCounter(), ejsInTests).assemble(
     PromptSource(
       character,
       Pronouns.None,
       persona,
-      PresetContent(entries, wrappers),
+      PresetContent(entries, wrappers, ContinuePostfix.Default),
       lorebooks,
       chatCharacters = emptySet(),
     ),
     messages,
-    PromptAsk.NextReply,
+    ask,
     fixedMoment,
     Uuid.random(),
     target(contextTokens = Int.MAX_VALUE),
@@ -95,8 +97,9 @@ private fun assembled(
   entries: List<PresetEntry> = fullOrder,
   messages: List<ChatMessage> = emptyList(),
   wrappers: WrapperPrompts = WrapperPrompts.Defaults,
+  ask: PromptAsk = PromptAsk.NextReply,
 ): List<Pair<SectionRole, String>> =
-  assembledPrompt(character, entries, messages, wrappers).promptSections.map { it.role to it.text }
+  assembledPrompt(character, entries, messages, wrappers, ask = ask).promptSections.map { it.role to it.text }
 
 private fun constantLore(comment: String, position: EntryPosition) = LorebookEntry(
   Uuid.random(),
@@ -273,6 +276,26 @@ class PromptAssemblyTest {
     val entries = listOf(entry("main", "Main"), entry("note", "Note", placement = EntryPlacement.InChat(0)))
 
     assertEquals(listOf(System to "Main"), assembled(CharacterFields(name = "Ada"), entries))
+  }
+
+  @Test
+  fun theContinuedMessageIsSentAsStoredBeforeTheContinueNudge() {
+    val sections = assembled(
+      CharacterFields(name = "Ada"),
+      listOf(marker("chatHistory")),
+      listOf(message(MessageRole.Character, "Earlier."), message(MessageRole.Character, "In parts.")),
+      WrapperPrompts.Defaults.with(WrapperPrompt.NewChat, ""),
+      PromptAsk.Continuation,
+    )
+
+    assertEquals(
+      listOf(
+        Assistant to "Earlier.",
+        Assistant to "In parts.",
+        System to WrapperPrompt.ContinueNudge.default(),
+      ),
+      sections,
+    )
   }
 
   @Test

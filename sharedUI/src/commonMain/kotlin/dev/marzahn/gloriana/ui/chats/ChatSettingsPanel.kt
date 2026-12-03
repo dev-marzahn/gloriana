@@ -253,9 +253,9 @@ private fun ChatGroup(page: ChatPage, actions: PanelActions) {
     PanelRow(
       Res.drawable.ic_receipt_long,
       stringResource(Res.string.context_logs),
-      value = when (val logs = page.logCount) {
-        is LogCount.Known -> pluralStringResource(Res.plurals.context_logs_count, logs.count, logs.count)
-        LogCount.Unknown -> null
+      value = when (val logs = page.logs) {
+        is KeptLogs.Known -> pluralStringResource(Res.plurals.context_logs_count, logs.ids.size, logs.ids.size)
+        KeptLogs.Unknown -> null
       },
       onClick = actions.onOpenContextLogs,
     )

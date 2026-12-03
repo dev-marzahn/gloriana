@@ -4,10 +4,10 @@ import androidx.room.migration.Migration
 import androidx.sqlite.SQLiteConnection
 import androidx.sqlite.execSQL
 
-private const val WITH_CONTINUED_SWIPE = 10
-private const val WITH_LOREBOOKS_AND_VARIABLES = 11
+private const val WITH_SUPERSEDED_SWIPES = 12
+private const val WITH_LOREBOOKS_AND_VARIABLES = 13
 
-internal object AddLorebooksAndVariables : Migration(WITH_CONTINUED_SWIPE, WITH_LOREBOOKS_AND_VARIABLES) {
+internal object AddLorebooksAndVariables : Migration(WITH_SUPERSEDED_SWIPES, WITH_LOREBOOKS_AND_VARIABLES) {
   private val statements = listOf(
     "CREATE TABLE IF NOT EXISTS `lorebooks` (`id` BLOB NOT NULL, `name` TEXT NOT NULL, `global` INTEGER NOT NULL, " +
       "`extra` TEXT NOT NULL, `createdAt` INTEGER NOT NULL, `updatedAt` INTEGER NOT NULL, PRIMARY KEY(`id`))",

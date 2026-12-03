@@ -1,6 +1,8 @@
 package dev.marzahn.gloriana.logic.chat
 
 import dev.marzahn.gloriana.logic.generation.ReplyKind
+import dev.marzahn.gloriana.logic.presets.ContinuePostfix
+import dev.marzahn.gloriana.logic.prompt.PromptAsk
 import dev.marzahn.gloriana.logic.storage.createdAt
 import kotlin.time.Instant
 import kotlin.uuid.Uuid
@@ -47,7 +49,30 @@ enum class MessageRole { User, Character }
 
 enum class SwipeState { Complete, Unfinished, Failed }
 
-data class Swipe(val index: Int, val text: String, val reasoning: String, val state: SwipeState)
+sealed interface SwipeEnd {
+  val state: SwipeState
+
+  data object Complete : SwipeEnd {
+    override val state = SwipeState.Complete
+  }
+
+  data object Unfinished : SwipeEnd {
+    override val state = SwipeState.Unfinished
+  }
+
+  data class Failed(val logId: Uuid?) : SwipeEnd {
+    override val state = SwipeState.Failed
+  }
+}
+
+data class Swipe(
+  val index: Int,
+  val text: String,
+  val reasoning: String,
+  val end: SwipeEnd,
+) {
+  val state: SwipeState get() = end.state
+}
 
 data class ChatMessage(
   val id: Uuid,
@@ -57,7 +82,7 @@ data class ChatMessage(
   val hidden: Boolean,
   val shown: Swipe,
   val swipeCount: Int,
-  val newSwipeFailed: Boolean,
+  val failedNewSwipe: SwipeEnd.Failed?,
 ) {
   val isGreeting: Boolean get() = role == MessageRole.Character && position == GREETING_POSITION
 }
@@ -69,20 +94,15 @@ data class ReplyText(val text: String, val reasoning: String) {
 
   operator fun plus(delta: ReplyText) = ReplyText(text + delta.text, reasoning + delta.reasoning)
 
-  internal infix fun continuedBy(more: ReplyText) = ReplyText(text.continuedBy(more.text), reasoning + more.reasoning)
-
   companion object {
     val Empty = ReplyText("", "")
   }
 }
 
-private const val CONTINUE_POSTFIX = " "
-
-private fun String.continuedBy(more: String): String =
-  if (isEmpty() || more.isEmpty() || endsWith(CONTINUE_POSTFIX)) this + more else this + CONTINUE_POSTFIX + more
-
 internal sealed interface DraftKind {
   val replyKind: ReplyKind
+
+  val ask: PromptAsk
 
   sealed interface NewSwipe : DraftKind {
     fun shows(state: SwipeState): Boolean
@@ -91,21 +111,32 @@ internal sealed interface DraftKind {
   data object Reply : NewSwipe {
     override val replyKind = ReplyKind.Reply
 
+    override val ask = PromptAsk.NextReply
+
     override fun shows(state: SwipeState) = true
   }
 
   data object Swipe : NewSwipe {
     override val replyKind = ReplyKind.Swipe
 
+    override val ask = PromptAsk.NewSwipe
+
     override fun shows(state: SwipeState) = state != SwipeState.Failed
   }
 
-  data class Continuation(val swipeIndex: Int) : DraftKind {
+  data class Continuation(val swipeIndex: Int, val postfix: ContinuePostfix) : DraftKind {
     override val replyKind = ReplyKind.Continue
+
+    override val ask = PromptAsk.Continuation
   }
 }
 
-internal class ReplyDraft(val id: Uuid, val messageId: Uuid, val kind: DraftKind, val startsFrom: ReplyText)
+internal class ReplyDraft(val id: Uuid, val messageId: Uuid, val kind: DraftKind, val startsFrom: ReplyText) {
+  fun withJoint(arrived: ReplyText): ReplyText = when (kind) {
+    is DraftKind.Continuation -> arrived.copy(text = kind.postfix.leading(startsFrom.text, arrived.text))
+    is DraftKind.NewSwipe -> arrived
+  }
+}
 
 data class NewChatDefaults(val personaId: Uuid?, val presetId: Uuid?, val connectionId: Uuid?)
 

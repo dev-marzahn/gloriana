@@ -29,7 +29,7 @@ internal class ImpersonationRun(
       GenerationEnd.ChatRemoved, GenerationEnd.Discarded -> end
       is GenerationEnd.Saved -> failingAs({ cause ->
         log.record("An impersonation's prompt writes could not be saved", cause)
-        GenerationEnd.Failed(cause.notSavedFailure())
+        GenerationEnd.Failed(cause.notSavedFailure(), impersonation.logId)
       }) { end.also { assemblyWrites.commit(impersonation.chatId, it.writes) } }
     }
 

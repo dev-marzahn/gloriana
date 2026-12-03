@@ -10,12 +10,12 @@ import dev.marzahn.gloriana.ui.connections.HostProblem
 import dev.marzahn.gloriana.ui.connections.KeyContext
 import dev.marzahn.gloriana.ui.connections.Probed
 import dev.marzahn.gloriana.ui.connections.Refusal
+import dev.marzahn.gloriana.ui.connections.hostSaid
 import dev.marzahn.gloriana.ui.connections.reason
 import dev.marzahn.gloriana.ui.connections.refusal
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.continue_failed
 import dev.marzahn.gloriana.ui.resources.continue_failed_because
-import dev.marzahn.gloriana.ui.resources.host_said
 import dev.marzahn.gloriana.ui.resources.impersonate_failed
 import dev.marzahn.gloriana.ui.resources.impersonate_failed_because
 import dev.marzahn.gloriana.ui.resources.new_swipe_failed
@@ -44,11 +44,15 @@ import dev.marzahn.gloriana.ui.resources.reply_step_timeout
 import dev.marzahn.gloriana.ui.resources.reply_step_unreachable
 import dev.marzahn.gloriana.ui.resources.reply_stopped
 import dev.marzahn.gloriana.ui.resources.reply_stopped_because
-import dev.marzahn.gloriana.ui.resources.two_sentences
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 
-class FailureCopy(val headline: AnnotatedString, val detail: String, val opensConnection: Boolean)
+class FailureCopy(
+  val headline: AnnotatedString,
+  val said: String?,
+  val step: String,
+  val opensConnection: Boolean,
+)
 
 enum class FailedRequest(internal val failed: StringResource, internal val failedBecause: StringResource) {
   Reply(Res.string.reply_failed, Res.string.reply_failed_because),
@@ -60,7 +64,7 @@ enum class FailedRequest(internal val failed: StringResource, internal val faile
 private class Cause(
   val reason: AnnotatedString,
   val step: StringResource,
-  val said: String = "",
+  val said: String? = null,
   val opensConnection: Boolean = false,
 )
 
@@ -81,17 +85,11 @@ fun failureCopy(
     } else {
       stringResource(Res.string.reply_step_after_restart, name)
     }
-    return FailureCopy(AnnotatedString(headline), step, opensConnection = false)
+    return FailureCopy(AnnotatedString(headline), said = null, step, opensConnection = false)
   }
   val because = if (stopped) Res.string.reply_stopped_because else request.failedBecause
-  val headline = textWith(because, cause.reason)
-  val step = stringResource(cause.step, name)
-  val detail = if (cause.said.isBlank()) {
-    step
-  } else {
-    stringResource(Res.string.two_sentences, stringResource(Res.string.host_said, cause.said), step)
-  }
-  return FailureCopy(headline, detail, cause.opensConnection)
+  val said = cause.said?.let { hostSaid(it) }
+  return FailureCopy(textWith(because, cause.reason), said, stringResource(cause.step, name), cause.opensConnection)
 }
 
 @Composable
@@ -117,13 +115,12 @@ private fun glorianaCause(): Cause = plainCause(Res.string.reason_unexpected, Re
 @Composable
 private fun hostCause(failure: HostFailure, connectionName: String): Cause {
   val problem = failure.problem
-  val said = if (problem is HostProblem.WithBody) problem.body else ""
   val reason = if (problem is HostProblem.KeyRejected && failure.keys == KeyContext.SavedKey) {
     AnnotatedString(stringResource(Res.string.reply_reason_key_rejected, connectionName, problem.status))
   } else {
     failure.reason()
   }
-  return Cause(reason, failure.chatStep(), said, opensConnection = failure.keyToReplace)
+  return Cause(reason, failure.chatStep(), problem.said, opensConnection = failure.keyToReplace)
 }
 
 private val HostFailure.keyToReplace: Boolean

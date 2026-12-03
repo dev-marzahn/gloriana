@@ -7,7 +7,6 @@ import dev.marzahn.gloriana.logic.chat.ReplyText
 import dev.marzahn.gloriana.logic.connection.Connection
 import dev.marzahn.gloriana.logic.connection.api.ModelApiError
 import dev.marzahn.gloriana.logic.contextlog.RequestKind
-import dev.marzahn.gloriana.logic.prompt.PromptAsk
 import kotlin.uuid.Uuid
 
 sealed interface ReplyStartResult {
@@ -65,15 +64,15 @@ sealed interface ReplyFailure {
 internal fun Exception.notSavedFailure(): ReplyFailure =
   if (isStorageFull()) ReplyFailure.NotSavedStorageFull else ReplyFailure.NotSaved
 
-sealed class ReplyKind(internal val ask: PromptAsk, internal val requestKind: RequestKind) {
+sealed class ReplyKind(internal val requestKind: RequestKind) {
   internal open fun history(messages: List<ChatMessage>, messageId: Uuid): List<ChatMessage> =
     messages.filterNot { it.id == messageId }
 
-  data object Reply : ReplyKind(PromptAsk.NextReply, RequestKind.Reply)
+  data object Reply : ReplyKind(RequestKind.Reply)
 
-  data object Swipe : ReplyKind(PromptAsk.NewSwipe, RequestKind.Swipe)
+  data object Swipe : ReplyKind(RequestKind.Swipe)
 
-  data object Continue : ReplyKind(PromptAsk.Continuation, RequestKind.Continue) {
+  data object Continue : ReplyKind(RequestKind.Continue) {
     override fun history(messages: List<ChatMessage>, messageId: Uuid) = messages
   }
 }
@@ -84,7 +83,12 @@ sealed interface LiveReply {
 
   data class Writing(override val messageId: Uuid, override val kind: ReplyKind, val arrived: ReplyText) : LiveReply
 
-  data class Failed(override val messageId: Uuid, override val kind: ReplyKind, val failure: ReplyFailure) : LiveReply
+  data class Failed(
+    override val messageId: Uuid,
+    override val kind: ReplyKind,
+    val failure: ReplyFailure,
+    val logId: Uuid?,
+  ) : LiveReply
 
   data class Unfinished(override val messageId: Uuid, override val kind: ReplyKind, val why: UnfinishedWhy) :
     LiveReply

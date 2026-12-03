@@ -16,7 +16,6 @@ import dev.marzahn.gloriana.ui.components.boldThenPlain
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.edit_not_saved_detail
 import dev.marzahn.gloriana.ui.resources.edit_not_saved_full_detail
-import dev.marzahn.gloriana.ui.resources.ic_refresh_20
 import dev.marzahn.gloriana.ui.resources.ic_undo_20
 import dev.marzahn.gloriana.ui.resources.many_not_deleted
 import dev.marzahn.gloriana.ui.resources.many_not_deleted_full
@@ -41,7 +40,6 @@ import dev.marzahn.gloriana.ui.resources.not_unhidden
 import dev.marzahn.gloriana.ui.resources.not_unhidden_full
 import dev.marzahn.gloriana.ui.resources.recall_took_reply
 import dev.marzahn.gloriana.ui.resources.recall_undo_detail
-import dev.marzahn.gloriana.ui.resources.retry
 import dev.marzahn.gloriana.ui.resources.swipe_not_switched
 import dev.marzahn.gloriana.ui.resources.swipe_not_switched_full
 import dev.marzahn.gloriana.ui.resources.two_sentences
@@ -115,14 +113,9 @@ internal fun ImpersonateFailedNote(
 ) {
   val copy = failureCopy(note.failure, hadText = false, connection, FailedRequest.Impersonate)
   NoteCard(onDismiss = onDismiss) {
-    NoteLine(boldThenPlain(copy.headline, copy.detail))
+    FailureWords(copy)
     RetryButton(onRetry)
   }
-}
-
-@Composable
-private fun RetryButton(onRetry: () -> Unit) {
-  GlorianaButton(stringResource(Res.string.retry), onRetry, icon = Res.drawable.ic_refresh_20)
 }
 
 @Composable
