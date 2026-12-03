@@ -86,6 +86,7 @@ private fun SentRequest.origin(origin: SectionOrigin): LogOrigin = when (origin)
   SectionOrigin.CharacterNote -> LogOrigin.Character(CharacterPart.CharacterNote)
   is SectionOrigin.Wrapper -> LogOrigin.Wrapper(origin.prompt)
   is SectionOrigin.Lorebook -> LogOrigin.Lorebook(origin.name)
+  is SectionOrigin.MarkedLore -> LogOrigin.MarkedLore(origin.marker, origin.entry)
 }
 
 private fun SentRequest.entryOrigin(entry: SectionOrigin.Entry): LogOrigin = when (entry.filledWith) {

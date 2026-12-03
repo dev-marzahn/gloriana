@@ -18,7 +18,6 @@ import dev.marzahn.gloriana.logic.presets.WrapperPrompts
 import dev.marzahn.gloriana.logic.template.ejs.EjsError
 import dev.marzahn.gloriana.logic.template.ejs.RenderedText
 
-private const val WORLD_INFO_PLACEHOLDER = "{0}"
 private val exampleStart = Regex("<START>", RegexOption.IGNORE_CASE)
 
 internal sealed interface Gathered {
@@ -78,7 +77,7 @@ private class Gatherer(
     return when (entry.filledWith) {
       FilledWith.ChatMessages -> listOf(history())
       FilledWith.ExampleMessages -> exampleMessages()
-      FilledWith.LorebookEntries -> stored(role, loreMarkedBy(entry), origin)
+      FilledWith.LorebookEntries -> loreMarkedBy(entry, role, origin)
       FilledWith.PersonaDescription -> stored(role, rendering.wrapped(FieldWrapper.Persona), origin)
       FilledWith.CharacterDescription -> stored(role, rendering.scanned(ScanSource.CharacterDescription), origin)
       FilledWith.CharacterPersonality -> stored(role, rendering.wrapped(FieldWrapper.Personality), origin)
@@ -87,9 +86,13 @@ private class Gatherer(
     }
   }
 
-  private fun loreMarkedBy(entry: PresetEntry): RenderedText {
+  private fun loreMarkedBy(entry: PresetEntry, role: SectionRole, marker: SectionOrigin): List<Gathered> {
     val entries = entry.loreMarker?.let(lore::atMarker).orEmpty()
-    return RenderedText(wrappers.worldInfoFormatted(entries.joinedLines()), entries.flatMap { it.ejsErrors })
+    val worldInfo = entries.takeIf { it.isNotEmpty() }
+      ?.let { fired -> wrappers.worldInfoAround(fired.map { it.partAt(entry.name) }, marker) }
+      ?.takeIf { it.text.isNotBlank() }
+      ?: return emptyList()
+    return listOf(Gathered.Fixed(AssembledSection.of(PromptSection(role, worldInfo.text), worldInfo.parts)))
   }
 
   private suspend fun ownText(entry: PresetEntry): RenderedText = when (entry.overriddenByCharacter) {
@@ -127,11 +130,6 @@ private class Gatherer(
     asStored(role, rendering.render(text), origin)
 }
 
-private fun WrapperPrompts.worldInfoFormatted(entries: String): String {
-  val format = this[WrapperPrompt.WorldInfoFormat]
-  return if (entries.isEmpty() || format.isBlank()) entries else format.replace(WORLD_INFO_PLACEHOLDER, entries)
-}
-
 private fun message(message: ChatMessage): AssembledSection? = asStored(
   message.role.sectionRole,
   RenderedText(message.shown.text, emptyList()),
@@ -145,6 +143,8 @@ private fun injected(lore: LoreInChat): InChatSection = InChatSection(
 )
 
 private fun FiredEntry.part() = SectionPart(SectionOrigin.Lorebook(name), content, ejsErrors)
+
+private fun FiredEntry.partAt(marker: String) = SectionPart(SectionOrigin.MarkedLore(marker, name), content, ejsErrors)
 
 private fun stored(role: SectionRole, rendered: RenderedText, origin: SectionOrigin): List<Gathered> =
   listOfNotNull(asStored(role, rendered, origin)?.let(Gathered::Fixed))

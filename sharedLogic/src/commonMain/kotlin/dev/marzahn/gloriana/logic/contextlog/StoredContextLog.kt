@@ -41,6 +41,10 @@ private sealed interface StoredOrigin {
   class Lorebook(val name: String) : StoredOrigin
 
   @Serializable
+  @SerialName("markedLore")
+  class MarkedLore(val marker: String, val entry: String) : StoredOrigin
+
+  @Serializable
   @SerialName("message")
   data object Message : StoredOrigin
 
@@ -171,6 +175,7 @@ private fun LogOrigin.stored(): StoredOrigin = when (this) {
   is LogOrigin.Persona -> StoredOrigin.Persona(name)
   is LogOrigin.Wrapper -> StoredOrigin.Wrapper(prompt)
   is LogOrigin.Lorebook -> StoredOrigin.Lorebook(name)
+  is LogOrigin.MarkedLore -> StoredOrigin.MarkedLore(marker, entry)
   LogOrigin.Message -> StoredOrigin.Message
   LogOrigin.Greeting -> StoredOrigin.Greeting
 }
@@ -183,6 +188,7 @@ private fun StoredOrigin.logged(): LogOrigin = when (this) {
   is StoredOrigin.Persona -> LogOrigin.Persona(name)
   is StoredOrigin.Wrapper -> LogOrigin.Wrapper(prompt)
   is StoredOrigin.Lorebook -> LogOrigin.Lorebook(name)
+  is StoredOrigin.MarkedLore -> LogOrigin.MarkedLore(marker, entry)
   StoredOrigin.Message -> LogOrigin.Message
   StoredOrigin.Greeting -> LogOrigin.Greeting
 }

@@ -53,6 +53,8 @@ sealed interface SectionOrigin {
 
   data class Lorebook(val name: String) : SectionOrigin
 
+  data class MarkedLore(val marker: String, val entry: String) : SectionOrigin
+
   data object OpeningTurn : SectionOrigin
 
   data class Wrapper(val prompt: WrapperPrompt) : SectionOrigin

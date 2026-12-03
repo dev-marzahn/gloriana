@@ -38,6 +38,7 @@ import dev.marzahn.gloriana.ui.resources.log_name_scenario
 import dev.marzahn.gloriana.ui.resources.log_origin_and_role
 import dev.marzahn.gloriana.ui.resources.log_origin_character
 import dev.marzahn.gloriana.ui.resources.log_origin_lorebook
+import dev.marzahn.gloriana.ui.resources.log_origin_lorebook_at
 import dev.marzahn.gloriana.ui.resources.log_origin_persona
 import dev.marzahn.gloriana.ui.resources.log_origin_preset
 import dev.marzahn.gloriana.ui.resources.log_origin_preset_entry
@@ -58,6 +59,7 @@ import dev.marzahn.gloriana.ui.resources.reason_rate_limited
 import dev.marzahn.gloriana.ui.resources.reason_unexpected
 import dev.marzahn.gloriana.ui.resources.reason_unreachable
 import dev.marzahn.gloriana.ui.text.grouped
+import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
@@ -115,6 +117,7 @@ internal fun rowName(row: PromptRow.Section): String = when (val origin = row.or
   is LogOrigin.Persona -> origin.name
   is LogOrigin.Wrapper -> stringResource(origin.prompt.title)
   is LogOrigin.Lorebook -> origin.name
+  is LogOrigin.MarkedLore -> origin.entry
 }
 
 @Composable
@@ -135,27 +138,37 @@ internal fun originLine(row: PromptRow): OriginLine = when (row) {
     pluralStringResource(Res.plurals.log_history_messages, row.messages.size, row.messages.size),
   )
   is PromptRow.Section -> {
-    val (icon, label) = when (row.origin) {
-      is LogOrigin.PresetEntry -> Res.drawable.ic_view_list to Res.string.log_origin_preset_entry
-      LogOrigin.NewChat, LogOrigin.OpeningTurn, is LogOrigin.Wrapper ->
-        Res.drawable.ic_view_list to Res.string.log_origin_preset
-      is LogOrigin.Character -> Res.drawable.ic_face to Res.string.log_origin_character
-      is LogOrigin.Persona -> Res.drawable.ic_person to Res.string.log_origin_persona
-      is LogOrigin.Lorebook -> Res.drawable.ic_menu_book to Res.string.log_origin_lorebook
+    val origin = row.origin
+    val label = when (origin) {
+      is LogOrigin.PresetEntry -> stringResource(Res.string.log_origin_preset_entry)
+      LogOrigin.NewChat, LogOrigin.OpeningTurn, is LogOrigin.Wrapper -> stringResource(Res.string.log_origin_preset)
+      is LogOrigin.Character -> stringResource(Res.string.log_origin_character)
+      is LogOrigin.Persona -> stringResource(Res.string.log_origin_persona)
+      is LogOrigin.Lorebook -> stringResource(Res.string.log_origin_lorebook)
+      is LogOrigin.MarkedLore -> stringResource(Res.string.log_origin_lorebook_at, origin.marker)
     }
-    val text = if (row.origin.namesItsRole) {
-      stringResource(Res.string.log_origin_and_role, stringResource(label), roleName(row.role))
+    val withRole = if (origin.namesItsRole) {
+      stringResource(Res.string.log_origin_and_role, label, roleName(row.role))
     } else {
-      stringResource(label)
+      label
     }
-    OriginLine(icon, text)
+    OriginLine(origin.icon, withRole)
   }
 }
+
+private val LogOrigin.Placed.icon: DrawableResource
+  get() = when (this) {
+    is LogOrigin.PresetEntry, LogOrigin.NewChat, LogOrigin.OpeningTurn, is LogOrigin.Wrapper ->
+      Res.drawable.ic_view_list
+    is LogOrigin.Character -> Res.drawable.ic_face
+    is LogOrigin.Persona -> Res.drawable.ic_person
+    is LogOrigin.Lorebook, is LogOrigin.MarkedLore -> Res.drawable.ic_menu_book
+  }
 
 private val LogOrigin.Placed.namesItsRole: Boolean
   get() = when (this) {
     is LogOrigin.PresetEntry, LogOrigin.NewChat, LogOrigin.OpeningTurn, is LogOrigin.Wrapper,
-    is LogOrigin.Lorebook,
+    is LogOrigin.Lorebook, is LogOrigin.MarkedLore,
     -> true
     is LogOrigin.Character -> part == CharacterPart.CharacterNote
     is LogOrigin.Persona -> false

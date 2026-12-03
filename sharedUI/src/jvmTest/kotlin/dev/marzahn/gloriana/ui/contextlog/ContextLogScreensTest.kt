@@ -201,16 +201,18 @@ class ContextLogScreensTest {
   }
 
   @Test
-  fun `only Preset sections and the Character's note name the role they were sent as`() = runComposeUiTest {
+  fun `only Preset, Lorebook and Character's note sections name the role they were sent as`() = runComposeUiTest {
     val sections = listOf(
       placed(LogOrigin.PresetEntry("Main Prompt"), "Write the next reply."),
       placed(LogOrigin.NewChat, "[Start a new chat]"),
       placed(LogOrigin.Character(CharacterPart.Description), "Ada keeps the lighthouse."),
       placed(LogOrigin.Persona("Sam"), "Sam is lost at sea."),
       placed(LogOrigin.Character(CharacterPart.CharacterNote), "Stay in the lamp room.", role = SectionRole.User),
+      placed(LogOrigin.MarkedLore("World Info (before)", "Lighthouse"), "The lamp burns oil."),
     )
     showPage(shown(contextLog(sections = sections)))
     listOf(
+      "Lighthouse, Lorebook at World Info (before) · system, 10 tokens",
       "Main Prompt, Preset entry · system, 10 tokens",
       "New chat, Preset · system, 10 tokens",
       "Description, Character, 10 tokens",

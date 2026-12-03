@@ -39,10 +39,15 @@ import kotlin.uuid.Uuid
 private const val SECTION_CHARACTERS = 16 * 1024
 private const val CAP_BYTES = 128L * 1024L
 
-private fun sent(chatId: Uuid, at: Long, text: String = "Hello"): SentRequest {
+private fun sent(
+  chatId: Uuid,
+  at: Long,
+  text: String = "Hello",
+  origin: SectionOrigin = SectionOrigin.Message(Uuid.random(), MessageRole.User),
+): SentRequest {
   val section = CountedSection.Single(
     PromptSection(SectionRole.User, text),
-    SectionOrigin.Message(Uuid.random(), MessageRole.User),
+    origin,
     TokenCount(1, CountKind.Exact),
     ejsErrors = emptyList(),
   )
@@ -99,6 +104,15 @@ class ContextLogsTest {
 
     assertEquals(listOf(LogOrigin.Greeting, LogOrigin.Message), log.sections.map { it.origin })
     assertEquals(listOf("The lamp is lit.", "Hello"), log.sections.map { it.text })
+  }
+
+  @Test
+  fun aLorebookEntryPlacedByAMarkerReadsBackWithBothNames() {
+    val placed = sent(Uuid.random(), at = 0, origin = SectionOrigin.MarkedLore("World Info (before)", "Lighthouse"))
+
+    val log = placed.logged(Uuid.random()).toEntity().toLog()
+
+    assertEquals(listOf(LogOrigin.MarkedLore("World Info (before)", "Lighthouse")), log.sections.map { it.origin })
   }
 
   private fun legacyDetails(greetingId: Uuid, messageId: Uuid): String {

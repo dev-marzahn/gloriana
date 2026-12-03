@@ -198,22 +198,31 @@ class EjsInPromptTest {
   }
 
   @Test
-  fun lorebookEntriesAtAMarkerAreOneSectionOfTheMarkerWithTheWorldInfoFormat() {
+  fun lorebookEntriesAtAMarkerArePartsNamingTheMarkerAndEntryBetweenTheWorldInfoFormatsParts() {
     val prompt = assembled(
       entries = listOf(marker("worldInfoBefore")),
       lorebooks = listOf(
         lorebook(
-          LorebookEntryFields(content = "<% throw new Error('a') %>A", constant = true, order = 1),
-          LorebookEntryFields(content = "B", constant = true, order = 2),
+          LorebookEntryFields(comment = "Ash", content = "<% throw new Error('a') %>A", constant = true, order = 1),
+          LorebookEntryFields(comment = "Birch", content = "B", constant = true, order = 2),
         ),
       ),
       wrappers = WrapperPrompts.Defaults.with(WrapperPrompt.WorldInfoFormat, "[Lore]\n{0}\n[End]"),
     )
 
-    val section = assertIs<CountedSection.Single>(prompt.sections.single())
+    val section = assertIs<CountedSection.Merged>(prompt.sections.single())
     assertEquals("[Lore]\n<% throw new Error('a') %>A\nB\n[End]", section.section.text)
-    assertEquals(SectionOrigin.Entry("worldInfoBefore", FilledWith.LorebookEntries), section.origin)
-    assertEquals(1, section.ejsErrors.size)
+    val marker = SectionOrigin.Entry("worldInfoBefore", FilledWith.LorebookEntries)
+    assertEquals(
+      listOf(
+        marker to "[Lore]\n",
+        SectionOrigin.MarkedLore("worldInfoBefore", "Ash") to "<% throw new Error('a') %>A",
+        SectionOrigin.MarkedLore("worldInfoBefore", "Birch") to "B",
+        marker to "\n[End]",
+      ),
+      section.parts.map { it.origin to it.text },
+    )
+    assertEquals(listOf(0, 1, 0, 0), section.parts.map { it.ejsErrors.size })
   }
 
   @Test

@@ -60,6 +60,8 @@ sealed interface LogOrigin {
 
   data class Lorebook(val name: String) : Placed
 
+  data class MarkedLore(val marker: String, val entry: String) : Placed
+
   data object Message : FromChat
 
   data object Greeting : FromChat
