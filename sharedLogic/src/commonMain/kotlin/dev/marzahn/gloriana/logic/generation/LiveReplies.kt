@@ -50,7 +50,7 @@ internal class RunningReply(chatId: Uuid, val draft: ReplyDraft, material: Reply
   RunningGeneration(chatId, material) {
   val kind: ReplyKind = draft.kind.replyKind
 
-  override val ask = draft.ask
+  override val ask = draft.kind.ask
   override val requestKind = kind.requestKind
 
   override fun history(messages: List<ChatMessage>) = kind.history(messages, draft.messageId)

@@ -1,20 +1,28 @@
 package dev.marzahn.gloriana.logic.characters.storage
 
+import dev.marzahn.gloriana.logic.characters.CardLorebookStore
 import dev.marzahn.gloriana.logic.characters.Character
 import dev.marzahn.gloriana.logic.characters.CharacterAsset
 import dev.marzahn.gloriana.logic.characters.CharacterFields
 import dev.marzahn.gloriana.logic.characters.CharacterWritePoint
+import dev.marzahn.gloriana.logic.characters.FileLorebook
 import dev.marzahn.gloriana.logic.characters.StoredCard
 import dev.marzahn.gloriana.logic.characters.StoredCharacter
+import dev.marzahn.gloriana.logic.characters.card.CardJsonReader
+import dev.marzahn.gloriana.logic.characters.card.CardShape
 import dev.marzahn.gloriana.logic.debug.Faults
 import dev.marzahn.gloriana.logic.storage.ChatsWithCharacter
 import dev.marzahn.gloriana.logic.storage.GlorianaDatabase
 import dev.marzahn.gloriana.logic.storage.IdFactory
 import dev.marzahn.gloriana.logic.storage.LogsOfChats
+import dev.marzahn.gloriana.logic.storage.LorebookLinkRemoval
 import dev.marzahn.gloriana.logic.storage.RowKey
+import dev.marzahn.gloriana.logic.storage.SaveStep
+import dev.marzahn.gloriana.logic.storage.StoredJson
 import dev.marzahn.gloriana.logic.storage.Tombstones
 import dev.marzahn.gloriana.logic.storage.UpdatedAtClock
 import dev.marzahn.gloriana.logic.storage.writeTransaction
+import kotlinx.serialization.json.JsonObject
 import kotlin.uuid.Uuid
 
 internal sealed interface CharacterWrite {
@@ -33,21 +41,32 @@ internal class CharacterWrites(
   private val clock: UpdatedAtClock,
   private val tombstones: Tombstones,
   private val chats: ChatsWithCharacter,
+  private val lorebooks: LorebookLinkRemoval,
   private val faults: Faults,
   private val logs: LogsOfChats,
+  private val cardLorebooks: CardLorebookStore,
 ) {
   private val characters = database.characterDao()
   private val children = CharacterChildRows(database.characterChildDao(), ids, tombstones)
+  private val keptLorebooks = KeptLorebookRows(characters, clock, cardLorebooks)
 
   suspend fun insert(content: CharacterContent): Uuid = insertNew(ids.newId()) { content }
 
-  suspend fun insertNew(id: Uuid, content: (now: Long) -> CharacterContent): Uuid = database.writeTransaction {
-    insertAt(id, clock.now(), content)
+  suspend fun insertNew(
+    id: Uuid,
+    links: SaveStep = SaveStep.None,
+    content: (now: Long) -> CharacterContent,
+  ): Uuid = database.writeTransaction {
+    insertAt(id, clock.now(), content).also { links.inSaveOf(it) }
   }
 
-  suspend fun edit(id: Uuid, edited: (StoredCard, now: Long) -> CharacterRowContent): CharacterEdit =
+  suspend fun edit(
+    id: Uuid,
+    links: SaveStep = SaveStep.None,
+    edited: (StoredCard, now: Long) -> CharacterRowContent,
+  ): CharacterEdit =
     database.writeTransaction {
-      val previous = characters.rows(id)
+      val previous = characters.rows(id)?.let { keptLorebooks.attaching(it) }
       val stored = previous?.storedCard()
       when {
         previous == null -> CharacterEdit.Gone
@@ -55,6 +74,7 @@ internal class CharacterWrites(
         else -> {
           val now = clock.now()
           rewrite(previous, stored.character, edited(stored, now), now)
+          links.inSaveOf(id)
           CharacterEdit.Edited
         }
       }
@@ -66,7 +86,7 @@ internal class CharacterWrites(
     fresh: () -> CharacterContent,
   ): CharacterWrite = database.writeTransaction {
     val match = characters.lastImportedMatch(matchKey(fields.name), matchKey(fields.creator))
-    val previous = match?.let { characters.rows(it.id) }
+    val previous = match?.let { characters.rows(it.id) }?.let { keptLorebooks.attaching(it) }
     when (val stored = previous?.stored()) {
       is StoredCharacter.Readable -> replace(previous, replacement(stored.character))
       is StoredCharacter.Unreadable, null -> CharacterWrite.Inserted(insertAt(ids.newId(), clock.now()) { fresh() })
@@ -86,6 +106,7 @@ internal class CharacterWrites(
     val id = previous.character.id
     val deletedChats = chats.delete(chatsToDelete)
     chats.keepWithout(id)
+    lorebooks.inDeleteOfCharacter(id)
     children.removeAll(previous)
     faults.reached(CharacterWritePoint.DeleteChildrenRemoved)
     characters.delete(id)
@@ -101,27 +122,30 @@ internal class CharacterWrites(
     faults.reached(CharacterWritePoint.InsertRowWritten)
     children.insertGreetings(written.row.fields, id, now)
     children.insertAssets(written.assets, id, now)
+    written.lorebook?.let { cardLorebooks.attachFromFile(id, it) }
     return id
   }
 
   private suspend fun replace(previous: CharacterRows, content: CharacterContent): CharacterWrite {
     val id = previous.character.id
     val now = clock.now()
-    val stamp = RowStamp(id, previous.character.importedAt, clock.updatedAt(previous.character.updatedAt, now))
     children.removeAll(previous)
     faults.reached(CharacterWritePoint.UpdateChildrenRemoved)
-    characters.update(content.row.toEntity(stamp))
+    characters.update(content.row.toEntity(previous.character.restamped(now)))
     faults.reached(CharacterWritePoint.UpdateRowWritten)
     children.insertGreetings(content.row.fields, id, now)
     children.insertAssets(content.assets, id, now)
+    content.lorebook?.let { cardLorebooks.attachFromFile(id, it) }
     return CharacterWrite.Replaced(id)
+  }
+
+  suspend fun attachKeptLorebook(id: Uuid) {
+    database.writeTransaction { characters.rows(id)?.let { keptLorebooks.attaching(it) } }
   }
 
   private suspend fun rewrite(previous: CharacterRows, before: Character, row: CharacterRowContent, now: Long) {
     val id = previous.character.id
-    characters.update(
-      row.toEntity(RowStamp(id, previous.character.importedAt, clock.updatedAt(previous.character.updatedAt, now))),
-    )
+    characters.update(row.toEntity(previous.character.restamped(now)))
     faults.reached(CharacterWritePoint.EditRowWritten)
     if (greetingsDiffer(before.fields, row.fields)) {
       children.removeGreetings(previous)
@@ -129,6 +153,9 @@ internal class CharacterWrites(
       children.insertGreetings(row.fields, id, now)
     }
   }
+
+  private fun CharacterEntity.restamped(now: Long) =
+    RowStamp(id, importedAt, clock.updatedAt(updatedAt, now), cardLorebookNone)
 }
 
 private fun greetingsDiffer(before: CharacterFields, after: CharacterFields) =
@@ -154,5 +181,33 @@ private class CharacterChildRows(
   suspend fun removeGreetings(previous: CharacterRows) {
     dao.deleteGreetings(previous.character.id)
     tombstones.record(CharacterGreetingsEntityType, *previous.greetings.map { RowKey.Row(it.id) }.toTypedArray())
+  }
+}
+
+private class KeptLorebookRows(
+  private val characters: CharacterDao,
+  private val clock: UpdatedAtClock,
+  private val cardLorebooks: CardLorebookStore,
+) {
+  suspend fun attaching(previous: CharacterRows): CharacterRows {
+    val kept = previous.keptLorebook() ?: return previous
+    val character = previous.character.copy(
+      keptFields = StoredJson.encodeToString(CardJsonReader.keptFields(kept.cardWithout)),
+      cardJson = StoredJson.encodeToString(kept.cardWithout),
+      updatedAt = clock.updatedAt(previous.character.updatedAt, clock.now()),
+    )
+    characters.update(character)
+    cardLorebooks.attachFromFile(character.id, kept.lorebook)
+    return previous.copy(character = character)
+  }
+}
+
+internal class KeptLorebook(val lorebook: FileLorebook, val cardWithout: JsonObject)
+
+internal fun CharacterRows.keptLorebook(): KeptLorebook? {
+  val stored = storedCard() ?: return null
+  val card = CardShape.of(stored.verbatim)
+  return card.embeddedLorebook?.let { book ->
+    KeptLorebook(FileLorebook(book, stored.character.fields.name), card.rootWithoutEmbeddedLorebook)
   }
 }

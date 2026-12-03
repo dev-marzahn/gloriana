@@ -4,7 +4,11 @@ private const val OPEN = "{{"
 private const val CLOSE = "}}"
 private const val SINGLE_ARGUMENT_MARK = ":"
 private const val COMMENT_NAME = "//"
+private const val KEEPS_WHITESPACE_FLAG = '#'
+private const val CLOSES_FLAG = '/'
 private const val MAX_NESTING = 64
+private const val CONDITION_NAME = "if"
+private const val ELSE_NAME = "else"
 
 internal const val ARGUMENT_SEPARATOR = "::"
 
@@ -23,43 +27,93 @@ internal sealed interface MacroPiece {
     val opening: String,
     val form: ArgumentForm,
     val arguments: List<List<MacroPiece>>,
+    val writtenArguments: List<String>,
+    val keepsWhitespace: Boolean,
+    val closes: Boolean,
   ) : MacroPiece
+
+  class Block(val opener: Call, val content: String, val closing: String) : MacroPiece
 }
 
-internal fun macroPieces(text: String): List<MacroPiece> = MacroScanner(text).document()
+internal fun macroPieces(text: String, opensBlock: (MacroPiece.Call) -> Boolean): List<MacroPiece> =
+  MacroScanner(text, opensBlock).document()
 
-private class Scanned(val call: MacroPiece.Call, val end: Int)
+internal class ConditionBranches(val shown: String, val otherwise: String?)
 
-private class Inside(val arguments: List<List<MacroPiece>>, val end: Int)
+internal fun String.conditionBranches(): ConditionBranches {
+  var depth = 0
+  MacroScanner(this, opensBlock = { false }).topLevel().forEach { located ->
+    val call = located.piece as? MacroPiece.Call ?: return@forEach
+    when {
+      call.name == CONDITION_NAME && call.closes -> depth--
+      call.name == CONDITION_NAME && call.arguments.size == 1 -> depth++
+      call.name == ELSE_NAME && depth == 0 ->
+        return ConditionBranches(substring(0, located.start), substring(located.end))
+    }
+  }
+  return ConditionBranches(this, otherwise = null)
+}
 
-private class MacroScanner(private val text: String) {
-  fun document(): List<MacroPiece> {
-    val pieces = mutableListOf<MacroPiece>()
-    val plain = StringBuilder()
-    var at = 0
-    while (at < text.length) {
-      val scanned = callAt(at, depth = 0)
-      if (scanned == null) {
-        plain.append(text[at])
-        at++
-      } else {
-        pieces.flush(plain)
-        pieces += scanned.call
-        at = scanned.end
+private class Located(val piece: MacroPiece, val start: Int, val end: Int)
+
+private class Run(val pieces: List<Located>, val start: Int, val end: Int)
+
+private class Inside(val arguments: List<List<MacroPiece>>, val written: List<String>, val end: Int)
+
+private class Flags(val keepsWhitespace: Boolean, val closes: Boolean, val nameStart: Int)
+
+private class MacroScanner(private val text: String, private val opensBlock: (MacroPiece.Call) -> Boolean) {
+  private val blocks = BlockPairing(text, opensBlock)
+
+  fun document(): List<MacroPiece> = blocks.paired(topLevel())
+
+  fun topLevel(): List<Located> = checkNotNull(run(0, depth = 0, insideCall = false) { false }).pieces
+
+  private fun run(start: Int, depth: Int, insideCall: Boolean, endsAt: (Int) -> Boolean): Run? {
+    val pieces = mutableListOf<Located>()
+    var plainStart = start
+    var at = start
+    while (at < text.length && !endsAt(at)) {
+      val scanned = if (text.opensMacroAt(at)) callAt(at, depth) else null
+      when {
+        scanned != null -> {
+          pieces.addPlain(plainStart, at)
+          pieces += scanned
+          at = scanned.end
+          plainStart = at
+        }
+        insideCall && text.opensMacroAt(at) -> return null
+        else -> at++
       }
     }
-    pieces.flush(plain)
-    return pieces
+    pieces.addPlain(plainStart, at)
+    return Run(pieces, start, at)
   }
 
-  private fun callAt(at: Int, depth: Int): Scanned? {
-    if (depth > MAX_NESTING || !opensMacro(at)) return null
-    val nameStart = skipWhitespace(at + OPEN.length)
-    return nameAt(nameStart)?.let { name -> callNamed(at, nameStart + name.length, name, depth) }
+  private fun MutableList<Located>.addPlain(start: Int, end: Int) {
+    if (end > start) add(Located(MacroPiece.Text(text.substring(start, end)), start, end))
   }
 
-  private fun callNamed(at: Int, nameEnd: Int, name: String, depth: Int): Scanned? {
-    val markAt = skipWhitespace(nameEnd)
+  private fun callAt(at: Int, depth: Int): Located? {
+    if (depth > MAX_NESTING) return null
+    val flags = flagsFrom(text.whitespaceEnd(at + OPEN.length))
+    return nameAt(flags.nameStart)?.let { name -> callNamed(at, flags, name, depth) }
+  }
+
+  private fun flagsFrom(start: Int): Flags {
+    var keepsWhitespace = false
+    var closes = false
+    var at = start
+    while (!text.startsWith(COMMENT_NAME, at) && text.getOrNull(at) in listOf(KEEPS_WHITESPACE_FLAG, CLOSES_FLAG)) {
+      if (text[at] == KEEPS_WHITESPACE_FLAG) keepsWhitespace = true else closes = true
+      at = text.whitespaceEnd(at + 1)
+    }
+    return Flags(keepsWhitespace, closes, at)
+  }
+
+  private fun callNamed(at: Int, flags: Flags, name: String, depth: Int): Located? {
+    val nameEnd = flags.nameStart + name.length
+    val markAt = text.whitespaceEnd(nameEnd)
     val (form, argumentsStart) = when {
       text.startsWith(ARGUMENT_SEPARATOR, markAt) -> ArgumentForm.Separated to markAt + ARGUMENT_SEPARATOR.length
       text.startsWith(SINGLE_ARGUMENT_MARK, markAt) -> ArgumentForm.Single to markAt + SINGLE_ARGUMENT_MARK.length
@@ -73,8 +127,11 @@ private class MacroScanner(private val text: String) {
         opening = text.substring(at + OPEN.length, openingEnd),
         form = form,
         arguments = if (bare) emptyList() else inside.arguments,
+        writtenArguments = if (bare) emptyList() else inside.written,
+        keepsWhitespace = flags.keepsWhitespace,
+        closes = flags.closes,
       )
-      Scanned(call, inside.end)
+      Located(call, at, inside.end)
     }
   }
 
@@ -86,45 +143,73 @@ private class MacroScanner(private val text: String) {
   private fun endsName(at: Int): Boolean = at < text.length && text[at].let { it.isWhitespace() || it in ":|}" }
 
   private fun insideFrom(start: Int, depth: Int, form: ArgumentForm): Inside? {
-    val arguments = mutableListOf(mutableListOf<MacroPiece>())
-    val plain = StringBuilder()
-    var at = start
-    while (at < text.length && !text.startsWith(CLOSE, at)) {
-      when {
-        form == ArgumentForm.Separated && text.startsWith(ARGUMENT_SEPARATOR, at) -> {
-          arguments.last().flush(plain)
-          arguments += mutableListOf<MacroPiece>()
-          at += ARGUMENT_SEPARATOR.length
-        }
-        opensMacro(at) -> {
-          val nested = callAt(at, depth + 1) ?: return null
-          arguments.last().flush(plain)
-          arguments.last() += nested.call
-          at = nested.end
-        }
-        else -> {
-          plain.append(text[at])
-          at++
-        }
+    val arguments = mutableListOf<Run>()
+    var next = argumentFrom(start, depth, form)
+    while (next != null && text.startsWith(ARGUMENT_SEPARATOR, next.end)) {
+      arguments += next
+      next = argumentFrom(next.end + ARGUMENT_SEPARATOR.length, depth, form)
+    }
+    val last = next?.takeIf { text.startsWith(CLOSE, it.end) } ?: return null
+    arguments += last
+    return Inside(
+      arguments.map { blocks.paired(it.pieces) },
+      arguments.map { text.substring(it.start, it.end) },
+      last.end + CLOSE.length,
+    )
+  }
+
+  private fun argumentFrom(start: Int, depth: Int, form: ArgumentForm): Run? =
+    run(start, depth + 1, insideCall = true) { end ->
+      text.startsWith(CLOSE, end) || form == ArgumentForm.Separated && text.startsWith(ARGUMENT_SEPARATOR, end)
+    }
+}
+
+private class BlockPairing(private val text: String, private val opensBlock: (MacroPiece.Call) -> Boolean) {
+  fun paired(located: List<Located>): List<MacroPiece> = located.withBlocks()
+
+  private fun List<Located>.withBlocks(): List<MacroPiece> {
+    val pieces = mutableListOf<MacroPiece>()
+    var index = 0
+    while (index < size) {
+      val opener = this[index]
+      val call = (opener.piece as? MacroPiece.Call)?.takeIf(opensBlock)
+      val closingIndex = call?.let { closingIndexFor(index, it.name) }
+      if (call == null || closingIndex == null) {
+        pieces += opener.piece
+        index++
+      } else {
+        val closing = this[closingIndex]
+        pieces += MacroPiece.Block(
+          opener = call,
+          content = text.substring(opener.end, closing.start),
+          closing = text.substring(closing.start, closing.end),
+        )
+        index = closingIndex + 1
       }
     }
-    arguments.last().flush(plain)
-    return Inside(arguments, at + CLOSE.length).takeIf { at < text.length }
+    return pieces
   }
 
-  private fun opensMacro(at: Int): Boolean = text.startsWith(OPEN, at) && !text.startsWith("$OPEN{", at)
-
-  private fun skipWhitespace(from: Int): Int {
-    var at = from
-    while (at < text.length && text[at].isWhitespace()) at++
-    return at
+  private fun List<Located>.closingIndexFor(openerIndex: Int, name: String): Int? {
+    var depth = 0
+    for (index in openerIndex + 1 until size) {
+      val call = (this[index].piece as? MacroPiece.Call)?.takeIf { it.name.equals(name, ignoreCase = true) } ?: continue
+      when {
+        call.closes && depth == 0 -> return index
+        call.closes -> depth--
+        opensBlock(call) -> depth++
+      }
+    }
+    return null
   }
+}
+
+private fun String.opensMacroAt(at: Int): Boolean = startsWith(OPEN, at) && !startsWith("$OPEN{", at)
+
+private fun String.whitespaceEnd(from: Int): Int {
+  var at = from
+  while (at < length && this[at].isWhitespace()) at++
+  return at
 }
 
 private fun MacroPiece.isBlankText(): Boolean = this is MacroPiece.Text && text.isBlank()
-
-private fun MutableList<MacroPiece>.flush(plain: StringBuilder) {
-  if (plain.isEmpty()) return
-  add(MacroPiece.Text(plain.toString()))
-  plain.clear()
-}

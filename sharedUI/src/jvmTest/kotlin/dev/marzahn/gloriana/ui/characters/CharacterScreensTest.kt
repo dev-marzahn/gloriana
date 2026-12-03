@@ -393,6 +393,16 @@ class CharacterScreensTest {
   }
 
   @Test
+  fun `the delete confirmation of a Character whose card held a Lorebook names no Lorebook`() = runComposeUiTest {
+    val withLorebook = character(kept = KeptCardFields(hasEmbeddedLorebook = true))
+    show(phone) {
+      DeleteSheet(DeleteSubject.Read(withLorebook), DeleteState(DeleteProgress.Confirming), DeleteActions({}, {}, {}))
+    }
+    onNodeWithText(getString(Res.string.delete_title, "Tamsin")).assertExists()
+    onNodeWithText("Lorebook", substring = true).assertDoesNotExist()
+  }
+
+  @Test
   fun `a Character with chats asks to keep or delete them, keeping them first`() = runComposeUiTest {
     var picked = ChatsOfDeletedCharacter.Keep
     show(phone) {

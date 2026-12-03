@@ -18,16 +18,7 @@ data class Character(
   val leftOutOfJson: List<LeftOutOfJson>
     get() = listOfNotNull(avatar?.let { LeftOutOfJson.Avatar }) +
       assets.filter { it.source is AssetSource.Stored }.map(LeftOutOfJson::Asset)
-
-  val embeddedLorebook: EmbeddedLorebook
-    get() = when (keptFields) {
-      is StoredKeptFields.Readable ->
-        if (keptFields.fields.hasEmbeddedLorebook) EmbeddedLorebook.Held else EmbeddedLorebook.None
-      StoredKeptFields.Unreadable -> EmbeddedLorebook.Unknown
-    }
 }
-
-enum class EmbeddedLorebook { Held, None, Unknown }
 
 sealed interface StoredKeptFields {
   data class Readable(val fields: KeptCardFields) : StoredKeptFields

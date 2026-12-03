@@ -25,8 +25,6 @@ class ContinuePostfixTest {
     assertEquals(" Hello", postfix.leading("in parts.", " Hello"))
     assertEquals("\nHello", postfix.leading("in parts.", "\nHello"))
     assertEquals("", postfix.leading("in parts.", ""))
-    assertEquals("in parts.\n", postfix.prefilled("in parts.\n"))
-    assertEquals("in parts.\n\n", postfix.prefilled("in parts."))
   }
 
   @Test

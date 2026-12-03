@@ -2,7 +2,9 @@ package dev.marzahn.gloriana.logic.contextlog
 
 import dev.marzahn.gloriana.logic.chat.MessageRole
 import dev.marzahn.gloriana.logic.connection.api.SectionRole
+import dev.marzahn.gloriana.logic.lorebook.activation.KeyFailure
 import dev.marzahn.gloriana.logic.presets.WrapperPrompt
+import dev.marzahn.gloriana.logic.template.ejs.EjsError
 import dev.marzahn.gloriana.logic.tokens.TokenCount
 import kotlinx.serialization.Serializable
 import kotlin.time.Instant
@@ -57,15 +59,28 @@ sealed interface LogOrigin {
 
   data class Wrapper(val prompt: WrapperPrompt) : Placed
 
+  data class Lorebook(val name: String) : Placed
+
+  data class MarkedLore(val marker: String, val entry: String) : Placed
+
   data object Message : FromChat
 
   data object Greeting : FromChat
 }
 
-data class LoggedSection(val origin: LogOrigin, val role: SectionRole, val text: String, val count: TokenCount)
+data class LoggedSection(
+  val origin: LogOrigin,
+  val role: SectionRole,
+  val text: String,
+  val count: TokenCount,
+  val ejsErrors: List<EjsError>,
+)
 
 @Serializable
 data class FiredLorebookEntry(val name: String, val lorebook: String, val keys: List<String>)
+
+@Serializable
+data class FailedLorebookKey(val name: String, val lorebook: String, val key: String, val failure: KeyFailure)
 
 data class ContextLog(
   val summary: ContextLogSummary,
@@ -76,4 +91,6 @@ data class ContextLog(
   val sections: List<LoggedSection>,
   val dropped: List<LoggedSection>,
   val firedEntries: List<FiredLorebookEntry>,
+  val seed: Long? = null,
+  val failedLoreKeys: List<FailedLorebookKey> = emptyList(),
 )

@@ -25,6 +25,7 @@ import dev.marzahn.gloriana.ui.components.PanelRow
 import dev.marzahn.gloriana.ui.components.RetryNote
 import dev.marzahn.gloriana.ui.files.FileChoice
 import dev.marzahn.gloriana.ui.files.rememberFilePicker
+import dev.marzahn.gloriana.ui.lorebooks.attach.CardLorebookField
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.asset_kind
 import dev.marzahn.gloriana.ui.resources.avatar_cant_open
@@ -60,6 +61,11 @@ internal fun privateRows(input: PanelInput): List<PanelRow> = listOfNotNull(
   { ShortTextRow(input, CharacterText.Version, Res.string.field_version) },
   { LongTextRow(input, CharacterText.CreatorNotes, Res.string.field_creator_notes) },
   { TagsRow(input) },
+  {
+    CardLorebookField(input.page.attachments, input.page.copy.lorebooks.cardLorebook, input.enabled) {
+      input.edit(CharacterEdit.PickForCard(it))
+    }
+  },
   input.page.stored?.character?.assets?.takeIf { it.isNotEmpty() }?.let { assets -> { AssetsRow(assets) } },
 )
 

@@ -16,7 +16,6 @@ import dev.marzahn.gloriana.logic.chat.storage.MessageWrites
 import dev.marzahn.gloriana.logic.chat.storage.ReplyRows
 import dev.marzahn.gloriana.logic.contextlog.ContextLogs
 import dev.marzahn.gloriana.logic.contextlog.ContextLogsSweptAtStart
-import dev.marzahn.gloriana.logic.contextlog.desktopContextLogDatabase
 import dev.marzahn.gloriana.logic.debug.FaultSwitch
 import dev.marzahn.gloriana.logic.files.CorpusFile
 import dev.marzahn.gloriana.logic.personas.PersonaLibrary
@@ -27,8 +26,14 @@ import dev.marzahn.gloriana.logic.storage.GlorianaDatabase
 import dev.marzahn.gloriana.logic.storage.TestClock
 import dev.marzahn.gloriana.logic.storage.UpdatedAtClock
 import dev.marzahn.gloriana.logic.storage.UuidV7IdFactory
-import dev.marzahn.gloriana.logic.storage.desktopGlorianaDatabase
-import kotlinx.coroutines.cancel
+import dev.marzahn.gloriana.logic.storage.assemblyWritesCommit
+import dev.marzahn.gloriana.logic.storage.chatVariableRemoval
+import dev.marzahn.gloriana.logic.storage.lorebookLinkRemoval
+import dev.marzahn.gloriana.logic.storage.variableRepository
+import dev.marzahn.gloriana.logic.storage.variableRowWrites
+import dev.marzahn.gloriana.logic.testing.guardedContextLogDatabase
+import dev.marzahn.gloriana.logic.testing.guardedGlorianaDatabase
+import dev.marzahn.gloriana.logic.testing.stopBeforeItsDatabaseCloses
 import kotlinx.coroutines.flow.first
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -36,6 +41,8 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import java.nio.file.Path
+import java.util.concurrent.CopyOnWriteArrayList
+import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.uuid.Uuid
 
@@ -43,11 +50,12 @@ private val nothingLogged = ProblemLog { message, cause -> throw AssertionError(
 
 class ChatLibrary(
   directory: Path,
-  val database: GlorianaDatabase = desktopGlorianaDatabase(directory),
+  val database: GlorianaDatabase = guardedGlorianaDatabase(directory),
+  val faults: FaultSwitch = FaultSwitch(),
 ) : AutoCloseable {
-  val faults = FaultSwitch()
+  private val scopeFailures: MutableList<Throwable> = CopyOnWriteArrayList()
   val problems = mutableListOf<String>()
-  val contextLogDatabase = desktopContextLogDatabase(directory)
+  val contextLogDatabase = guardedContextLogDatabase(directory)
   val contextLogs = ContextLogs(contextLogDatabase, { message, _ -> problems += message }, UuidV7IdFactory)
   val characters = CharacterLibrary(directory, faults = faults, database = database, logs = contextLogs)
   val personas = PersonaLibrary(directory, database, faults)
@@ -55,7 +63,7 @@ class ChatLibrary(
   val connections = presets.connections
   val clock = TestClock(epochMillis = 1_000)
   private val updatedAt = UpdatedAtClock(clock)
-  private val scope = ApplicationScope { throw it }
+  private val scope = ApplicationScope { scopeFailures += it }
   private val shippedDefaults = ShippedDefaultsAtStart(
     personas.default,
     presets.default,
@@ -68,6 +76,7 @@ class ChatLibrary(
   internal val leftoverDrafts = LeftoverDrafts(database, database.swipeDraftDao(), settling) { message, _ ->
     problems += message
   }
+  internal val assemblyWrites = database.assemblyWritesCommit(updatedAt)
   internal val replyRows = ReplyRows(
     database,
     database.chatDao(),
@@ -75,17 +84,36 @@ class ChatLibrary(
     settling,
     UuidV7IdFactory,
     updatedAt,
+    assemblyWrites,
   )
+  val variables = database.variableRepository(updatedAt)
   val messageActions = MessageActions(MessageWrites(database, database.chatDao(), updatedAt, faults))
   val repository = ChatRepository(
     database.chatDao(),
-    ChatWrites(database, database.chatDao(), UuidV7IdFactory, updatedAt, faults),
-    ChatRemovals(database, database.chatDao(), database.chatRemovalDao(), updatedAt, faults, contextLogs),
+    ChatWrites(
+      database,
+      database.chatDao(),
+      database.variableRowWrites(updatedAt),
+      UuidV7IdFactory,
+      updatedAt,
+      faults,
+    ),
+    ChatRemovals(
+      database,
+      database.chatDao(),
+      database.chatRemovalDao(),
+      database.lorebookLinkRemoval(updatedAt),
+      database.chatVariableRemoval(updatedAt),
+      updatedAt,
+      faults,
+      contextLogs,
+    ),
     ChatOpenings(
       CharacterLookup(database.characterDao()),
       personas.prompts,
       presets.lookup,
       connections.lookup,
+      variables,
       fixedMoments,
     ),
     ChatSettingTargets(personas.lookup, presets.lookup, connections.lookup),
@@ -106,6 +134,7 @@ class ChatLibrary(
     firstMessage: String = "Hello, {{user}}. I am {{char}}.",
     alternateGreetings: List<String> = emptyList(),
     description: String = "",
+    exampleMessages: String = "",
   ): Character = characters.importedCharacter(
     CorpusFile(
       "$name.json",
@@ -119,6 +148,7 @@ class ChatLibrary(
               put("name", name)
               put("first_mes", firstMessage)
               put("description", description)
+              put("mes_example", exampleMessages)
               put("alternate_greetings", JsonArray(alternateGreetings.map(::JsonPrimitive)))
             },
           )
@@ -157,8 +187,9 @@ class ChatLibrary(
     ContextLogsSweptAtStart(contextLogs, repository, DatabaseOpenedAtStart(database, scope), scope).swept.await()
 
   override fun close() {
-    scope.cancel()
+    scope.stopBeforeItsDatabaseCloses()
     database.close()
     contextLogDatabase.close()
+    assertEquals(emptyList(), scopeFailures.toList(), "Application work failed")
   }
 }

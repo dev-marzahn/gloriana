@@ -9,6 +9,7 @@ private val NoArguments = 0..0
 private val OptionalArgument = 0..1
 private val OneArgument = 1..1
 private val AnyArguments = 0..Int.MAX_VALUE
+private val ConditionAndContent = 2..2
 private val integerArgument = Regex("""^-?\d+$""")
 private val unescapedComma = Regex("""(?<!\\),""")
 
@@ -18,18 +19,41 @@ internal class MacroCall(
   val stableRandom: () -> Random,
 )
 
+internal class BlockCall(
+  val arguments: List<String>,
+  val keepsWhitespace: Boolean,
+  val context: MacroContext,
+  val macros: MacroTable,
+  val resolve: (String) -> String,
+)
+
+internal sealed interface MacroBody {
+  fun accepts(call: MacroPiece.Call): Boolean
+
+  class Inline(val expand: MacroCall.() -> Expansion) : MacroBody {
+    override fun accepts(call: MacroPiece.Call): Boolean = !call.closes && !call.keepsWhitespace
+  }
+
+  class Block(val expand: BlockCall.() -> Expansion) : MacroBody {
+    override fun accepts(call: MacroPiece.Call): Boolean = !call.closes
+
+    fun opensWith(call: MacroPiece.Call, arity: IntRange): Boolean =
+      accepts(call) && call.arguments.size + 1 in arity
+  }
+}
+
 internal class Macro(
   val name: String,
   val meaning: MacroMeaning,
   val aliases: List<String> = emptyList(),
   val arity: IntRange = NoArguments,
   val matchesCase: Boolean = false,
-  private val exampleArguments: String = "",
-  val expand: MacroCall.() -> Expansion,
+  val written: String = "{{$name}}",
+  val body: MacroBody,
 ) {
   init {
-    require(needsArguments == exampleArguments.isNotEmpty()) {
-      "{{$name}} needs example arguments exactly when it takes them"
+    require(needsArguments == (written != "{{$name}}")) {
+      "{{$name}} is written with example arguments exactly when it takes them"
     }
   }
 
@@ -37,7 +61,9 @@ internal class Macro(
 
   val names: List<String> get() = listOf(name) + aliases
 
-  val written: String get() = "{{$name$exampleArguments}}"
+  fun accepts(call: MacroPiece.Call): Boolean = body.accepts(call)
+
+  fun opensBlockWith(call: MacroPiece.Call): Boolean = (body as? MacroBody.Block)?.opensWith(call, arity) == true
 }
 
 private fun coreMacro(
@@ -45,7 +71,7 @@ private fun coreMacro(
   aliases: List<String> = emptyList(),
   arity: IntRange = NoArguments,
   expand: MacroCall.() -> Expansion,
-) = Macro(macro.macroName, macro, aliases, arity, exampleArguments = macro.exampleArguments, expand = expand)
+) = Macro(macro.macroName, macro, aliases, arity, written = macro.written, body = MacroBody.Inline(expand))
 
 internal class MacroTable(val rows: List<Macro>) {
   private val byExactName = rows
@@ -59,18 +85,26 @@ internal class MacroTable(val rows: List<Macro>) {
     .toMap()
 
   operator fun get(name: String): Macro? = byExactName[name] ?: byAnyCaseName[name.lowercase()]
+
+  fun opensBlock(call: MacroPiece.Call): Boolean = get(call.name)?.opensBlockWith(call) == true
 }
 
-internal val v1Macros = MacroTable(coreMacros() + pronounMacros())
+internal val v1Macros = MacroTable(coreMacros() + variableMacros() + pronounMacros())
 
 internal fun coreMacros(): List<Macro> =
   listOf(
     coreMacro(CoreMacro.CharacterName) { Expanded(context.character.name) },
     coreMacro(CoreMacro.PersonaName) { Expanded(context.persona.name) },
-    coreMacro(CoreMacro.PersonaDescription) { Expanded(context.persona.description) },
+    coreMacro(CoreMacro.PersonaDescription) {
+      context.filledOr(CoreMacro.PersonaDescription, context.persona.description)
+    },
     coreMacro(CoreMacro.Description, aliases = listOf("charDescription")) { Expanded(context.character.description) },
-    coreMacro(CoreMacro.Personality, aliases = listOf("charPersonality")) { Expanded(context.character.personality) },
-    coreMacro(CoreMacro.Scenario, aliases = listOf("charScenario")) { Expanded(context.character.scenario) },
+    coreMacro(CoreMacro.Personality, aliases = listOf("charPersonality")) {
+      context.filledOr(CoreMacro.Personality, context.character.personality)
+    },
+    coreMacro(CoreMacro.Scenario, aliases = listOf("charScenario")) {
+      context.filledOr(CoreMacro.Scenario, context.character.scenario)
+    },
     coreMacro(CoreMacro.Time, arity = OptionalArgument) {
       val offset = arguments.firstOrNull()?.let(::utcOffsetSeconds)
       Expanded((offset?.let(context.clock::faceAt) ?: context.clock.face()).shortTime())
@@ -84,6 +118,14 @@ internal fun coreMacros(): List<Macro> =
     coreMacro(CoreMacro.Trim, arity = OptionalArgument) { Expansion.Trim },
     coreMacro(CoreMacro.Noop) { Expanded("") },
     coreMacro(CoreMacro.Comment, aliases = listOf("comment"), arity = OneArgument) { Expanded("") },
+    Macro(
+      CoreMacro.If.macroName,
+      CoreMacro.If,
+      arity = ConditionAndContent,
+      written = CoreMacro.If.written,
+      body = MacroBody.Block { conditional() },
+    ),
+    coreMacro(CoreMacro.Else) { Expanded("") },
   )
 
 private fun listItems(arguments: List<String>): List<String> {

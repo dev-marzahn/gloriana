@@ -3,6 +3,7 @@ package dev.marzahn.gloriana.logic.storage
 import androidx.room.testing.MigrationTestHelper
 import androidx.sqlite.SQLiteConnection
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
+import dev.marzahn.gloriana.logic.testing.guardedGlorianaDatabase
 import java.nio.file.Path
 import kotlin.io.path.Path
 
@@ -21,7 +22,7 @@ class MigrationHarness(private val dataDirectory: Path) {
 
   suspend fun <T> migrateToLatest(read: suspend (GlorianaDatabase) -> T): T {
     helper.runMigrationsAndValidate(DATABASE_VERSION, migrations).close()
-    val database = desktopGlorianaDatabase(dataDirectory)
+    val database = guardedGlorianaDatabase(dataDirectory)
     try {
       return read(database)
     } finally {

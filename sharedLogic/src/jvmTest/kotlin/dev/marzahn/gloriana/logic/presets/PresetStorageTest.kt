@@ -8,7 +8,7 @@ import dev.marzahn.gloriana.logic.presets.storage.PresetGroupsEntityType
 import dev.marzahn.gloriana.logic.presets.storage.PresetsEntityType
 import dev.marzahn.gloriana.logic.settings.DefaultedDeleteResult
 import dev.marzahn.gloriana.logic.storage.RowKey
-import dev.marzahn.gloriana.logic.storage.desktopGlorianaDatabase
+import dev.marzahn.gloriana.logic.testing.guardedGlorianaDatabase
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.io.TempDir
@@ -72,7 +72,7 @@ class PresetStorageTest {
 
   @Test
   fun aSaveThatFailsPartWayLeavesThePresetAsItWas() = runTest {
-    val database = desktopGlorianaDatabase(directory)
+    val database = guardedGlorianaDatabase(directory)
     PresetLibrary(directory, database, failingAt(PresetWritePoint.SaveRowWritten)).use { library ->
       val preset = library.stored(library.imported("gloriana-groups.json").id)
       val edited = preset.copy(
@@ -88,7 +88,7 @@ class PresetStorageTest {
 
   @Test
   fun anImportThatFailsPartWayAddsNoPreset() = runTest {
-    val database = desktopGlorianaDatabase(directory)
+    val database = guardedGlorianaDatabase(directory)
     PresetLibrary(directory, database, failingAt(PresetWritePoint.InsertRowWritten)).use { library ->
       assertEquals(
         PresetImportResult.Failed(PresetImportFailure.CouldNotSave),
@@ -100,7 +100,7 @@ class PresetStorageTest {
 
   @Test
   fun aDeleteRemovesEveryRowAndLeavesATombstoneForEach() = runTest {
-    val database = desktopGlorianaDatabase(directory)
+    val database = guardedGlorianaDatabase(directory)
     PresetLibrary(directory, database).use { library ->
       val preset = library.stored(library.imported("gloriana-groups.json").id)
 
@@ -118,7 +118,7 @@ class PresetStorageTest {
 
   @Test
   fun aSaveThatDropsAGroupLeavesItsTombstoneAndKeepsTheEntries() = runTest {
-    val database = desktopGlorianaDatabase(directory)
+    val database = guardedGlorianaDatabase(directory)
     PresetLibrary(directory, database).use { library ->
       val preset = library.stored(library.imported("gloriana-groups.json").id)
       val dropped = preset.content.rows.filterIsInstance<PresetGroup>().first()
@@ -136,7 +136,7 @@ class PresetStorageTest {
   @Test
   fun aDeleteThatFailsAtEitherFaultPointLeavesThePresetWhole() = runTest {
     listOf(PresetWritePoint.DeleteChildrenRemoved, PresetWritePoint.DeleteRowRemoved).forEach { point ->
-      val database = desktopGlorianaDatabase(directory.resolve(point.name))
+      val database = guardedGlorianaDatabase(directory.resolve(point.name))
       PresetLibrary(directory.resolve(point.name), database, failingAt(point)).use { library ->
         val preset = library.stored(library.imported("gloriana-groups.json").id)
 
@@ -186,7 +186,7 @@ class PresetStorageTest {
 
   @Test
   fun aRowThisVersionCantReadMakesThePresetUnreadable() = runTest {
-    val database = desktopGlorianaDatabase(directory)
+    val database = guardedGlorianaDatabase(directory)
     PresetLibrary(directory, database).use { library ->
       val id = library.imported("minimal.json").id
       val rows = checkNotNull(database.presetDao().rows(id))

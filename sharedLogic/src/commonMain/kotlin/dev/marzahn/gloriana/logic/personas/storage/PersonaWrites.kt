@@ -7,8 +7,10 @@ import dev.marzahn.gloriana.logic.personas.PersonaWritePoint
 import dev.marzahn.gloriana.logic.settings.ShippedRows
 import dev.marzahn.gloriana.logic.storage.GlorianaDatabase
 import dev.marzahn.gloriana.logic.storage.IdFactory
+import dev.marzahn.gloriana.logic.storage.LorebookLinkRemoval
 import dev.marzahn.gloriana.logic.storage.OrderColumn
 import dev.marzahn.gloriana.logic.storage.RowKey
+import dev.marzahn.gloriana.logic.storage.SaveStep
 import dev.marzahn.gloriana.logic.storage.Tombstones
 import dev.marzahn.gloriana.logic.storage.UpdatedAtClock
 import dev.marzahn.gloriana.logic.storage.UserOrder
@@ -21,32 +23,38 @@ internal class PersonaWrites(
   private val ids: IdFactory,
   private val clock: UpdatedAtClock,
   private val tombstones: Tombstones,
+  private val lorebooks: LorebookLinkRemoval,
   private val faults: Faults,
 ) : ShippedRows {
   val order =
     UserOrder(database, clock, faults, OrderColumn(dao::placedRows, dao::place, PersonaWritePoint.MoveRowsWritten))
 
-  suspend fun insert(id: Uuid, fields: PersonaFields): PersonaSaveResult =
-    refusedOr(fields) { PersonaSaveResult.Saved(inserted(id, it)) }
+  suspend fun insert(id: Uuid, fields: PersonaFields, links: SaveStep): PersonaSaveResult =
+    refusedOr(fields) { PersonaSaveResult.Saved(inserted(id, it, links)) }
 
-  override suspend fun insertShipped(): Uuid = inserted(ids.newId(), ShippedPersona)
+  override suspend fun insertShipped(): Uuid = inserted(ids.newId(), ShippedPersona, SaveStep.None)
 
-  private suspend fun inserted(id: Uuid, fields: PersonaFields): Uuid = database.writeTransaction {
-    dao.insert(fields.toEntity(id, dao.nextPosition(), clock.updatedAt(previous = null)))
-    faults.reached(PersonaWritePoint.InsertRowWritten)
-    id
-  }
-
-  suspend fun update(id: Uuid, fields: PersonaFields): PersonaSaveResult = refusedOr(fields) { named ->
+  private suspend fun inserted(id: Uuid, fields: PersonaFields, links: SaveStep): Uuid =
     database.writeTransaction {
-      val previous = dao.find(id) ?: return@writeTransaction PersonaSaveResult.Gone
-      dao.update(named.toEntity(id, previous.position, clock.updatedAt(previous.updatedAt)))
-      faults.reached(PersonaWritePoint.UpdateRowWritten)
-      PersonaSaveResult.Saved(id)
+      dao.insert(fields.toEntity(id, dao.nextPosition(), clock.updatedAt(previous = null)))
+      faults.reached(PersonaWritePoint.InsertRowWritten)
+      links.inSaveOf(id)
+      id
     }
-  }
+
+  suspend fun update(id: Uuid, fields: PersonaFields, links: SaveStep): PersonaSaveResult =
+    refusedOr(fields) { named ->
+      database.writeTransaction {
+        val previous = dao.find(id) ?: return@writeTransaction PersonaSaveResult.Gone
+        dao.update(named.toEntity(id, previous.position, clock.updatedAt(previous.updatedAt)))
+        faults.reached(PersonaWritePoint.UpdateRowWritten)
+        links.inSaveOf(id)
+        PersonaSaveResult.Saved(id)
+      }
+    }
 
   override suspend fun removeAfterChatsMoved(id: Uuid) {
+    lorebooks.inDeleteOfPersona(id)
     dao.delete(id)
     faults.reached(PersonaWritePoint.DeleteRowRemoved)
     tombstones.record(PersonasEntityType, RowKey.Row(id))

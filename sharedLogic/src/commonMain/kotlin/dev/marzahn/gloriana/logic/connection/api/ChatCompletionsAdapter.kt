@@ -32,7 +32,7 @@ internal object ChatCompletionsAdapter : FormatAdapter {
   override fun body(sections: List<PromptSection>, fields: ConnectionFields, samplers: SentSamplers): JsonObject =
     buildJsonObject {
       put("model", fields.model)
-      put("messages", roleMessages(sections))
+      put("messages", roleMessages(asSent(sections), ::exampleName))
       put(STREAM, fields.streaming)
       if (fields.streamValue == StreamValue.On && fields.includeUsage) {
         putJsonObject(STREAM_OPTIONS) { put("include_usage", true) }
@@ -41,6 +41,14 @@ internal object ChatCompletionsAdapter : FormatAdapter {
     }.mergedWith(fields.customBody)
 
   override fun streamReader(scrubber: Scrubber): StreamReader = ChatCompletionsStream(scrubber)
+
+  private fun exampleName(section: PromptSection): String? = when (section) {
+    is TextSection -> null
+    is ExampleTurnSection -> when (section.speaker.side) {
+      ExampleSide.User -> "example_user"
+      ExampleSide.Character -> "example_assistant"
+    }
+  }
 
   override fun whole(reply: JsonObject): List<ModelEvent> {
     val choice = reply.objects("choices").firstOrNull()

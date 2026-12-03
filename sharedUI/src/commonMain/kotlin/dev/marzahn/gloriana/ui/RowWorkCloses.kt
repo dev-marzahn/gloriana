@@ -4,6 +4,9 @@ import androidx.compose.runtime.Composable
 import dev.marzahn.gloriana.ui.connections.ConnectionRoute
 import dev.marzahn.gloriana.ui.connections.ConnectionSessions
 import dev.marzahn.gloriana.ui.lists.RowWorkClosesWhenHidden
+import dev.marzahn.gloriana.ui.lorebooks.EditedLorebook
+import dev.marzahn.gloriana.ui.lorebooks.LorebookPart
+import dev.marzahn.gloriana.ui.lorebooks.LorebookSessions
 import dev.marzahn.gloriana.ui.navigation.Destination
 import dev.marzahn.gloriana.ui.navigation.LibraryKind
 import dev.marzahn.gloriana.ui.navigation.ShellNavigator
@@ -25,6 +28,14 @@ internal fun RowWorkClosesWhenListsHide(navigator: ShellNavigator) {
     shown = { navigator.showsLibrary(LibraryKind.Personas) },
     openPages = {
       navigator.stack(Destination.Library).filterIsInstance<PersonaRoute.Saved>().map { it.id }.toSet()
+    },
+  )
+  RowWorkClosesWhenHidden(
+    koinInject<LorebookSessions>().storedWork,
+    shown = { navigator.showsLibrary(LibraryKind.Lorebooks) },
+    openPages = {
+      navigator.stack(Destination.Library).filterIsInstance<LorebookPart>()
+        .map { it.edited }.filterIsInstance<EditedLorebook.Stored>().map { it.id }.toSet()
     },
   )
   RowWorkClosesWhenHidden(

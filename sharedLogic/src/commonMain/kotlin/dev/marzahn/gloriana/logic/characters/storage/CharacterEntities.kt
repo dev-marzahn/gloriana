@@ -1,5 +1,6 @@
 package dev.marzahn.gloriana.logic.characters.storage
 
+import androidx.room.ColumnInfo
 import androidx.room.Embedded
 import androidx.room.Entity
 import androidx.room.ForeignKey
@@ -50,6 +51,7 @@ internal data class CharacterEntity(
   val creatorKey: String,
   val importedAt: Long,
   val updatedAt: Long,
+  @ColumnInfo(defaultValue = "0") val cardLorebookNone: Boolean,
 )
 
 internal enum class GreetingKind {

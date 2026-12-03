@@ -9,7 +9,26 @@ enum class SectionRole {
   Assistant,
 }
 
-class PromptSection(val role: SectionRole, val text: String)
+enum class ExampleSide { User, Character }
+
+data class ExampleSpeaker(val side: ExampleSide, val name: String)
+
+sealed interface PromptSection {
+  val role: SectionRole
+  val text: String
+  val spoken: String
+}
+
+class TextSection(override val role: SectionRole, override val text: String) : PromptSection {
+  override val spoken get() = text
+}
+
+class ExampleTurnSection(val speaker: ExampleSpeaker, override val text: String) : PromptSection {
+  override val role = SectionRole.System
+
+  override val spoken: String
+    get() = "${speaker.name}: ".let { label -> if (text.startsWith(label)) text else label + text }
+}
 
 enum class FinishReason {
   Completed,

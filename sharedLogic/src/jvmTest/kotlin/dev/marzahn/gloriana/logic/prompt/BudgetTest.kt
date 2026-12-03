@@ -17,10 +17,14 @@ import dev.marzahn.gloriana.logic.presets.PresetEntry
 import dev.marzahn.gloriana.logic.presets.WrapperPrompts
 import dev.marzahn.gloriana.logic.prompt.macros.fixedMoment
 import dev.marzahn.gloriana.logic.tokens.CountKind
+import dev.marzahn.gloriana.logic.template.ejs.ejsInTests
 import dev.marzahn.gloriana.logic.tokens.TokenCounter
+import dev.marzahn.gloriana.logic.variables.Variables
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertIs
+import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 import kotlin.uuid.Uuid
 
@@ -58,6 +62,8 @@ private val source = PromptSource(
     WrapperPrompts.Defaults,
     ContinuePostfix.Default,
   ),
+  lorebooks = emptyList(),
+  chatCharacters = emptySet(),
 )
 
 private fun assembled(
@@ -67,14 +73,19 @@ private fun assembled(
   counter: TokenCounter = lengthCounter(),
 ): AssembledPrompt = runBlocking {
   val target = target(contextTokens, format)
-  PromptAssembly(counter).assemble(source, messages, PromptAsk.NextReply, fixedMoment, Uuid.random(), target)
+  PromptAssembly(counter, ejsInTests).assemble(
+    source, messages, PromptAsk.NextReply, fixedMoment, Uuid.random(), target, Variables.None,
+  )
 }
 
 private val AssembledPrompt.messageIds: List<Uuid>
-  get() = sections.mapNotNull { (it.origin as? SectionOrigin.Message)?.id }
+  get() = sections.mapNotNull { it.message?.id }
 
 private val AssembledPrompt.droppedIds: List<Uuid>
-  get() = dropped.map { (it.origin as SectionOrigin.Message).id }
+  get() = dropped.map { assertNotNull(it.message).id }
+
+private val CountedSection.origin: SectionOrigin
+  get() = assertIs<CountedSection.Single>(this).origin
 
 class BudgetTest {
   private val messages = (1..5).map(::message)
@@ -135,28 +146,19 @@ class BudgetTest {
   }
 
   @Test
-  fun anOpeningTurnTheFormatAddsIsASectionOfItsOwnAndCounts() {
-    val fromTheCharacter = listOf(message(1, MessageRole.Character), message(2))
+  fun anOpeningTurnTheFormatAddsToAPromptOfOnlySystemTextIsASectionOfItsOwnAndCounts() {
+    val prompt = assembled(emptyList(), format = ApiFormat.AnthropicMessages)
 
-    val prompt = assembled(fromTheCharacter, format = ApiFormat.AnthropicMessages)
-
-    val opening = prompt.sections.single { it.origin == SectionOrigin.OpeningTurn }
+    val opening = prompt.sections.last()
+    assertEquals(SectionOrigin.OpeningTurn, opening.origin)
     assertEquals(SectionRole.User, opening.section.role)
-    assertEquals(2, prompt.sections.indexOf(opening))
     assertEquals(prompt.sections.sumOf { it.count.tokens }, prompt.total.tokens)
   }
 
   @Test
-  fun anOpeningTurnThatADropWouldAddCountsAgainstTheBudget() {
-    val thread = listOf(message(1), message(2, MessageRole.Character), message(3))
-    val full = assembled(thread, format = ApiFormat.AnthropicMessages)
-    val openedByTheCharacter = assembled(thread.drop(1), format = ApiFormat.AnthropicMessages)
-    assertTrue(openedByTheCharacter.total.tokens > full.total.tokens)
+  fun aPromptOpenedByTheCharacterGetsNoOpeningTurn() {
+    val prompt = assembled(listOf(message(1, MessageRole.Character), message(2)), format = ApiFormat.AnthropicMessages)
 
-    val prompt =
-      assembled(thread, contextTokens = contextFor(full.total.tokens - 1), format = ApiFormat.AnthropicMessages)
-
-    assertEquals(thread.take(2).map { it.id }, prompt.droppedIds)
     assertTrue(prompt.sections.none { it.origin == SectionOrigin.OpeningTurn })
   }
 }

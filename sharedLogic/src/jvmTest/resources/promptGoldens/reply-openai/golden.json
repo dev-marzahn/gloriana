@@ -1,0 +1,114 @@
+[
+  {
+    "messages": [
+      {
+        "role": "system",
+        "content": "This is an ongoing story between Ada and User. Continue it with Ada's next reply, in character."
+      },
+      {
+        "role": "system",
+        "content": "Ada keeps a lighthouse."
+      },
+      {
+        "role": "system",
+        "content": "[The story starts here.]"
+      },
+      {
+        "role": "assistant",
+        "content": "Hello, User. I am Ada."
+      },
+      {
+        "role": "user",
+        "content": "Hello, Ada."
+      }
+    ]
+  },
+  {
+    "messages": [
+      {
+        "role": "system",
+        "content": "This is an ongoing story between Ada and User. Continue it with Ada's next reply, in character."
+      },
+      {
+        "role": "system",
+        "content": "Ada keeps a lighthouse."
+      },
+      {
+        "role": "system",
+        "content": "[The story starts here.]"
+      },
+      {
+        "role": "assistant",
+        "content": "Hello, User. I am Ada."
+      },
+      {
+        "role": "user",
+        "content": "Hello, Ada."
+      }
+    ]
+  },
+  {
+    "messages": [
+      {
+        "role": "system",
+        "content": "This is an ongoing story between Ada and User. Continue it with Ada's next reply, in character."
+      },
+      {
+        "role": "system",
+        "content": "Ada keeps a lighthouse."
+      },
+      {
+        "role": "system",
+        "content": "[The story starts here.]"
+      },
+      {
+        "role": "assistant",
+        "content": "Hello, User. I am Ada."
+      },
+      {
+        "role": "user",
+        "content": "Hello, Ada."
+      },
+      {
+        "role": "assistant",
+        "content": "Hello from the stub host. This reply arrives in parts."
+      },
+      {
+        "role": "system",
+        "content": "[Carry on from exactly where your last message stopped. Don't restate what it already says.]"
+      }
+    ]
+  },
+  {
+    "messages": [
+      {
+        "role": "system",
+        "content": "This is an ongoing story between Ada and User. Continue it with Ada's next reply, in character."
+      },
+      {
+        "role": "system",
+        "content": "Ada keeps a lighthouse."
+      },
+      {
+        "role": "system",
+        "content": "[The story starts here.]"
+      },
+      {
+        "role": "assistant",
+        "content": "Hello, User. I am Ada."
+      },
+      {
+        "role": "user",
+        "content": "Hello, Ada."
+      },
+      {
+        "role": "assistant",
+        "content": "Hello from the stub host. This reply arrives in parts. Hello from the stub host. This reply arrives in parts."
+      },
+      {
+        "role": "system",
+        "content": "[Write User's next message, in the voice and style User has used in this chat so far. Write only what User says and does: no narrator, no system notes, and nothing for Ada.]"
+      }
+    ]
+  }
+]

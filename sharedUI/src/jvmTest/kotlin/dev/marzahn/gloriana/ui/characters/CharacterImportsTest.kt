@@ -12,6 +12,7 @@ import dev.marzahn.gloriana.logic.characters.FileImportResult
 import dev.marzahn.gloriana.logic.characters.FileImportStatus
 import dev.marzahn.gloriana.logic.characters.ImportFailure
 import dev.marzahn.gloriana.logic.characters.ImportStatusListener
+import dev.marzahn.gloriana.logic.characters.LorebooksOnUpdate
 import dev.marzahn.gloriana.logic.files.OpenedFile
 import dev.marzahn.gloriana.logic.files.PickedFile
 import dev.marzahn.gloriana.logic.tasks.KeepAlive
@@ -116,7 +117,7 @@ private class ScriptedImporter(
 
   private fun question(file: String, existing: String, left: Int): AlreadyInLibrary {
     val summary = CharacterSummary(Uuid.random(), existing, null, creator = "", characterVersion = "")
-    return AlreadyInLibrary(file, summary, left, false, false)
+    return AlreadyInLibrary(file, summary, left, LorebooksOnUpdate.NoneInvolved, fileHoldsNoFiles = false)
   }
 }
 

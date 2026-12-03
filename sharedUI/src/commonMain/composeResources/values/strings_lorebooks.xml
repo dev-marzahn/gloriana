@@ -1,0 +1,80 @@
+<resources>
+    <string name="library_kind_lorebooks">Lorebooks</string>
+    <string name="create_lorebook">Create a Lorebook</string>
+    <string name="lorebooks_empty">No Lorebooks yet</string>
+    <string name="lorebooks_empty_text">A Lorebook holds what the model should know about your story's world, sent only when it comes up. Create one, or import a Character Card that has one.</string>
+    <string name="lorebooks_error">Your Lorebooks couldn't be loaded.</string>
+    <string name="lorebooks_error_detail">Nothing was changed. Retry, or restart Gloriana if it keeps happening.</string>
+    <string name="lorebooks_nothing_picked">Pick a Lorebook</string>
+    <string name="lorebooks_nothing_picked_text">Or create one.</string>
+    <string name="everywhere_mark">Everywhere</string>
+
+    <plurals name="lorebook_entries">
+        <item quantity="one">%1$d entry</item>
+        <item quantity="other">%1$d entries</item>
+    </plurals>
+    <plurals name="lorebook_entries_on">
+        <item quantity="one">%1$d entry · %2$d on</item>
+        <item quantity="other">%1$d entries · %2$d on</item>
+    </plurals>
+    <string name="lorebook_entries_where">%1$s · %2$s</string>
+    <string name="lorebook_not_attached">not attached</string>
+    <plurals name="lorebook_where_characters">
+        <item quantity="one">%1$d Character</item>
+        <item quantity="other">%1$d Characters</item>
+    </plurals>
+    <plurals name="lorebook_where_personas">
+        <item quantity="one">%1$d Persona</item>
+        <item quantity="other">%1$d Personas</item>
+    </plurals>
+    <plurals name="lorebook_where_chats">
+        <item quantity="one">%1$d chat</item>
+        <item quantity="other">%1$d chats</item>
+    </plurals>
+
+    <string name="back_to_lorebooks">All Lorebooks</string>
+    <string name="new_lorebook">New Lorebook</string>
+    <string name="lorebook_error">This Lorebook couldn't be loaded.</string>
+    <string name="lorebook_error_detail">Nothing was changed. Retry, or go back to your Lorebooks.</string>
+    <string name="lorebook_panel">Lorebook</string>
+    <string name="lorebook_active_everywhere">Active everywhere</string>
+    <string name="lorebook_active_everywhere_hint">Used in every chat, as if attached to each. Off: only where it's attached.</string>
+    <string name="lorebook_attached_to">Attached to</string>
+    <string name="lorebook_attached_to_nothing">Nothing</string>
+    <string name="lorebook_attached_to_hint">Attach it from a Character's or Persona's page, or from a chat's settings.</string>
+    <string name="lorebook_no_name">Give this Lorebook a name.</string>
+
+    <string name="lorebook_entries_panel">Entries</string>
+    <string name="lorebook_entries_sorted">By where each goes, then by order: a higher order goes later.</string>
+    <string name="lorebook_no_entries">No entries yet. Add one, then give it a key.</string>
+    <string name="lorebook_add_entry">Add an entry</string>
+    <string name="lorebook_entry_unnamed">Unnamed entry</string>
+    <string name="lorebook_entry_always">Always sent</string>
+    <string name="lorebook_entry_place">%1$s · order %2$d</string>
+    <string name="lorebook_entry_at_depth">In the chat, depth %1$d</string>
+    <string name="lorebook_entry_on_for">Send %1$s</string>
+    <string name="lorebook_position_before_character">Before the Character</string>
+    <string name="lorebook_position_after_character">After the Character</string>
+    <string name="lorebook_position_authors_note_top">Top of the Author's Note</string>
+    <string name="lorebook_position_authors_note_bottom">Bottom of the Author's Note</string>
+    <string name="lorebook_position_at_depth">In the chat, at a depth</string>
+    <string name="lorebook_position_examples_top">Before the example messages</string>
+    <string name="lorebook_position_examples_bottom">After the example messages</string>
+    <string name="lorebook_position_outlet">Outlet</string>
+
+    <string name="discard_lorebook_title">Discard this Lorebook?</string>
+    <string name="discard_new_lorebook">%1$s isn't saved yet, so it won't be made.</string>
+    <string name="discard_new_lorebook_unnamed">This new Lorebook isn't saved yet, so it won't be made.</string>
+    <string name="quit_name_new_lorebook">a new Lorebook</string>
+
+    <plurals name="lorebook_delete_text">
+        <item quantity="one">%1$s and its %2$d entry are removed from Gloriana. Files you exported are kept. This can't be undone.</item>
+        <item quantity="other">%1$s and its %2$d entries are removed from Gloriana. Files you exported are kept. This can't be undone.</item>
+    </plurals>
+    <string name="lorebook_delete_attached">It's attached to %1$s, which lose it.</string>
+    <string name="lorebook_delete_exported_by_one">%1$s will export with no Lorebook.</string>
+    <plurals name="lorebook_delete_exported_by">
+        <item quantity="one">%1$d Character will export with no Lorebook.</item>
+        <item quantity="other">%1$d Characters will export with no Lorebook.</item>
+    </plurals>
+</resources>

@@ -56,13 +56,9 @@ fun ColumnScope.ChoicePicker(
 ) {
   val kind = choices.kind
   PickerHeader(title, exit, onExit, subtitle = subtitle)
-  val text = PickerText(
-    search = kind.search,
-    currentHeading = choices.currentHeading,
-    allHeading = kind.all,
-    noMatch = kind.noMatch,
-  )
-  SearchablePickerList(pickerOptions(choices.items, choices.currentId), text, modifier) { match, current ->
+  val text = PickerText(search = kind.search, allHeading = kind.all, noMatch = kind.noMatch)
+  val options = pickerOptions(choices.items, choices.currentId, choices.currentHeading)
+  SearchablePickerList(options, text, modifier) { match, current ->
     PickerRow(match, kind, current, onPick)
   }
 }

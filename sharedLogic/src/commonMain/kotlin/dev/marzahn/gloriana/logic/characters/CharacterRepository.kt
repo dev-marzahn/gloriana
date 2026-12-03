@@ -6,6 +6,7 @@ import dev.marzahn.gloriana.logic.assets.isStorageFull
 import dev.marzahn.gloriana.logic.characters.storage.CharacterDao
 import dev.marzahn.gloriana.logic.characters.storage.CharacterWrite
 import dev.marzahn.gloriana.logic.characters.storage.CharacterWrites
+import dev.marzahn.gloriana.logic.characters.storage.keptLorebook
 import dev.marzahn.gloriana.logic.characters.storage.matchKey
 import dev.marzahn.gloriana.logic.characters.storage.stored
 import dev.marzahn.gloriana.logic.characters.storage.storedCard
@@ -19,6 +20,7 @@ import kotlinx.coroutines.IO
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.JsonObject
 import kotlin.uuid.Uuid
 
 class CharacterRepository internal constructor(
@@ -28,6 +30,7 @@ class CharacterRepository internal constructor(
   private val writer: CardWriter,
   private val hold: ImportHold,
   private val assetLock: AssetWriteLock,
+  private val cardLorebooks: CardLorebookStore,
 ) {
   fun characters(): Flow<List<CharacterSummary>> = dao.summaries().map { rows -> rows.map { it.toSummary() } }
 
@@ -51,9 +54,12 @@ class CharacterRepository internal constructor(
   suspend fun export(id: Uuid, format: CardFormat, destination: ExportDestination): ExportResult {
     val rows = dao.rows(id) ?: return ExportResult.CharacterGone
     return rows.storedCard()
-      ?.let { card -> withContext(Dispatchers.IO) { writer.write(card, format, destination) } }
+      ?.let { card -> written(card, cardLorebooks.cardBook(id), format, destination) }
       ?: ExportResult.NotSaved(ExportProblem.StoredCardUnreadable)
   }
+
+  private suspend fun written(card: StoredCard, lorebook: JsonObject?, format: CardFormat, to: ExportDestination) =
+    withContext(Dispatchers.IO) { writer.write(card, lorebook, format, to) }
 
   internal suspend fun delete(id: Uuid, chatsToDelete: Set<Uuid>): DeleteResult = failingAs(DeleteResult.Failed) {
     if (writes.delete(id, chatsToDelete)) DeleteResult.Deleted else DeleteResult.Gone
@@ -74,13 +80,11 @@ class CharacterRepository internal constructor(
     answers: PickAnswers,
   ): ImportDecision {
     val match = readableMatch(card.parsed.fields) ?: return ImportDecision.New
-    val losesLorebook =
-      match.character.embeddedLorebook == EmbeddedLorebook.Held && !card.parsed.kept.hasEmbeddedLorebook
     val question = AlreadyInLibrary(
       fileName,
       match.summary,
       filesLeft,
-      losesEmbeddedLorebook = losesLorebook,
+      lorebooks = cardLorebooks.onUpdate(match.summary.id, kept = match.keptLorebook, fromFile = card.lorebook),
       fileHoldsNoFiles = card is ImportedCard.JsonOnly,
     )
     return when (answers.choiceFor(question)) {
@@ -92,8 +96,13 @@ class CharacterRepository internal constructor(
 
   private suspend fun readableMatch(fields: CharacterFields): ReadableMatch? {
     val summary = dao.lastImportedMatch(matchKey(fields.name), matchKey(fields.creator))?.toSummary()
-    val stored = summary?.let { dao.rows(it.id)?.stored() }
-    return if (summary != null && stored is StoredCharacter.Readable) ReadableMatch(summary, stored.character) else null
+    val rows = summary?.let { dao.rows(it.id) }
+    val stored = rows?.stored()
+    return if (summary != null && stored is StoredCharacter.Readable) {
+      ReadableMatch(summary, rows.keptLorebook()?.lorebook)
+    } else {
+      null
+    }
   }
 
   private suspend fun write(card: ImportedCard, decision: ImportDecision): FileImportResult = when (decision) {
@@ -126,7 +135,7 @@ private suspend fun CardReader.readClosingOnCancel(file: PickedFile): CardFileRe
   }
 }
 
-private class ReadableMatch(val summary: CharacterSummary, val character: Character)
+private class ReadableMatch(val summary: CharacterSummary, val keptLorebook: FileLorebook?)
 
 internal sealed interface ImportDecision {
   data object New : ImportDecision

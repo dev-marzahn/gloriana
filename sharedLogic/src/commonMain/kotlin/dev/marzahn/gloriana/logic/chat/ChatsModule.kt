@@ -10,6 +10,7 @@ import dev.marzahn.gloriana.logic.chat.storage.DraftSettling
 import dev.marzahn.gloriana.logic.chat.storage.LeftoverDrafts
 import dev.marzahn.gloriana.logic.chat.storage.MessageWrites
 import dev.marzahn.gloriana.logic.chat.storage.ReplyRows
+import dev.marzahn.gloriana.logic.prompt.AssemblyWritesCommit
 import dev.marzahn.gloriana.logic.storage.ChatsUsing
 import dev.marzahn.gloriana.logic.storage.ChatsWithCharacter
 import dev.marzahn.gloriana.logic.storage.GlorianaDatabase
@@ -22,18 +23,20 @@ val chatsModule = module {
   single { get<GlorianaDatabase>().chatReferenceDao() }
   single { get<GlorianaDatabase>().chatRemovalDao() }
   single { ChatReferences(get(), get()) } bind ChatsUsing::class
-  single { ChatRemovals(get(), get(), get(), get(), get(), get()) }
+  single { ChatRemovals(get(), get(), get(), get(), get(), get(), get(), get()) }
   single { CharacterChats(get(), get(), get()) } bind ChatsWithCharacter::class
-  single { ChatWrites(get(), get(), get(), get(), get()) }
-  single { ChatOpenings(get(), get(), get(), get(), get()) }
+  single { ChatWrites(get(), get(), get(), get(), get(), get()) }
+  single { ChatOpenings(get(), get(), get(), get(), get(), get()) }
   single { ChatSettingTargets(get(), get(), get()) }
   single { MessageWrites(get(), get(), get(), get()) }
   single { MessageActions(get()) }
   single { ChatRepository(get(), get(), get(), get(), get(), get()) }
+  single { ChatLookup(get()) }
   single { ChatFileReads(get(), get(), get(), get(), get()) }
   single { ChatExport(get()) }
   single { DraftSettling(get(), get(), get(), get()) }
   single { LeftoverDrafts(get(), get(), get(), get()) }
-  single { ReplyRows(get(), get(), get(), get(), get(), get()) }
+  single { AssemblyWritesCommit(get(), get(), get()) }
+  single { ReplyRows(get(), get(), get(), get(), get(), get(), get()) }
   single(createdAtStart = true) { LeftoverDraftsAtStart(get(), get(), get()) }
 }

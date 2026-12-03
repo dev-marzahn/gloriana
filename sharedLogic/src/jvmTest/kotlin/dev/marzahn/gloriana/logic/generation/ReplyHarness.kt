@@ -19,6 +19,7 @@ import dev.marzahn.gloriana.logic.connection.api.SecretsCheck
 import dev.marzahn.gloriana.logic.connection.api.StubHostReplies
 import dev.marzahn.gloriana.logic.connection.api.TEST_KEY
 import dev.marzahn.gloriana.logic.connection.api.VaultModelApi
+import dev.marzahn.gloriana.logic.lorebook.LorebookLibrary
 import dev.marzahn.gloriana.logic.prompt.PromptAssembly
 import dev.marzahn.gloriana.logic.prompt.macros.fixedMoments
 import dev.marzahn.gloriana.logic.storage.ChatsWithCharacter
@@ -28,10 +29,11 @@ import dev.marzahn.gloriana.logic.tasks.KeepAliveLosses
 import dev.marzahn.gloriana.logic.tasks.TaskHold
 import dev.marzahn.gloriana.logic.tasks.BackgroundNotice
 import dev.marzahn.gloriana.logic.tasks.TaskRunner
+import dev.marzahn.gloriana.logic.testing.stopBeforeItsDatabaseCloses
 import dev.marzahn.gloriana.logic.tokens.CountCache
+import dev.marzahn.gloriana.logic.template.ejs.ejsInTests
 import dev.marzahn.gloriana.logic.tokens.JTokkitTokens
 import dev.marzahn.gloriana.logic.tokens.LocalTokenCounter
-import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
@@ -111,6 +113,7 @@ internal class ReplyHarness(
 ) : AutoCloseable {
   val stub = StubHostReplies(directory, delay = 2.seconds)
   val library = ChatLibrary(directory.resolve("library"))
+  val lorebooks = LorebookLibrary(library)
   val problems: MutableList<String> = CopyOnWriteArrayList()
   val keepAlive = LosableKeepAlive()
   private val log = ProblemLog { message, _ -> problems += message }
@@ -121,7 +124,7 @@ internal class ReplyHarness(
     gate.holding(modelApi(VaultModelApi(connections.vault, GlobalModelSettings(connections.settings), stub.replies)))
   private val live = LiveReplies()
   val tokenFactors = connections.tokenFactors
-  val assembly = PromptAssembly(LocalTokenCounter(JTokkitTokens(CountCache(capacity = 100))))
+  val assembly = PromptAssembly(LocalTokenCounter(JTokkitTokens(CountCache(capacity = 100))), ejsInTests)
   val preparation = ReplyPreparation(
     library.repository,
     CharacterLookup(library.database.characterDao()),
@@ -130,6 +133,8 @@ internal class ReplyHarness(
     connections.repository,
     tokenFactors,
     SecretsCheck(connections.vault),
+    lorebooks.repository,
+    lorebooks.timedStates,
   )
   private val generations = GenerationRun(
     library.repository,
@@ -139,6 +144,7 @@ internal class ReplyHarness(
     log,
     fixedMoments,
     library.contextLogs,
+    library.variables,
   )
   private val starts = GenerationStarts(preparation, TaskRunner(scope, keepAlive), live)
   private val replyRun = ReplyRun(generations, library.replyRows, live, log)
@@ -150,8 +156,10 @@ internal class ReplyHarness(
     replyRun,
     live,
     fixedMoments,
+    library.variables,
   )
-  val impersonations = ImpersonationWriter(starts, ImpersonationRun(generations, live), live)
+  private val impersonationRun = ImpersonationRun(generations, live, library.assemblyWrites, log)
+  val impersonations = ImpersonationWriter(starts, impersonationRun, live)
   val removals = MessageRemovals(library.repository, library.messageActions, live, replyRun)
 
   fun characterDeletes(chats: ChatsWithCharacter = library.characters.chats) =
@@ -166,13 +174,27 @@ internal class ReplyHarness(
     description: String = "",
     headers: List<HeaderDraft> = emptyList(),
     greeting: String = "Hello, {{user}}. I am {{char}}.",
+    exampleMessages: String = "",
     fields: (ConnectionFields) -> ConnectionFields = { it },
   ): Chat {
+    val connectionId = connected(mode, format, streaming, key, baseUrl, headers, fields)
+    val character =
+      library.character(firstMessage = greeting, description = description, exampleMessages = exampleMessages)
+    return library.started(library.newChat(character).copy(connectionId = connectionId))
+  }
+
+  suspend fun connected(
+    mode: String = "normal",
+    format: ApiFormat = ApiFormat.OpenAiChatCompletions,
+    streaming: Boolean = true,
+    key: KeyInput = KeyInput.Entered(TEST_KEY),
+    baseUrl: String = stub.host.baseUrl(mode),
+    headers: List<HeaderDraft> = emptyList(),
+    fields: (ConnectionFields) -> ConnectionFields = { it },
+  ): Uuid {
     val made = draft(name = "Host ${Uuid.random()}", baseUrl = baseUrl, key = key, headers = headers, format = format)
     val fields = fields(made.fields.copy(streaming = streaming, timeoutSeconds = 1))
-    val connection = connections.created(made.copy(fields = fields))
-    val character = library.character(firstMessage = greeting, description = description)
-    return library.started(library.newChat(character).copy(connectionId = connection.id))
+    return connections.created(made.copy(fields = fields)).id
   }
 
   suspend fun sent(chatId: Uuid, text: String = "Hello, {{char}}."): Uuid =
@@ -194,7 +216,7 @@ internal class ReplyHarness(
   suspend fun newestLogId(chatId: Uuid): Uuid = library.contextLogs.logs(chatId).first().first().id
 
   override fun close() {
-    scope.cancel()
+    scope.stopBeforeItsDatabaseCloses()
     stub.close()
     library.close()
   }

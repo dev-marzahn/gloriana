@@ -1,0 +1,22 @@
+{
+  "format": "openai",
+  "contextTokens": 400,
+  "replyTokens": 100,
+  "characters": [{ "name": "Ada", "greeting": "Hello, {{user}}. I am {{char}}." }],
+  "lorebooks": [
+    {
+      "name": "World",
+      "attach": "global",
+      "book": {
+        "entries": {
+          "0": { "content": "First lore lore lore lore lore lore lore lore lore lore lore lore lore lore lore lore lore lore lore", "constant": true, "position": 0, "order": 50 },
+          "1": { "content": "Second lore lore lore lore lore lore lore lore lore lore lore lore lore lore lore lore lore lore lore", "constant": true, "position": 0, "order": 40 },
+          "2": { "content": "Third lore lore lore lore lore lore lore lore lore lore lore lore lore lore lore lore lore lore lore lore lore lore lore lore lore lore lore lore lore lore lore lore lore lore lore lore lore lore lore", "constant": true, "position": 0, "order": 30 },
+          "3": { "content": "Ignoring lore lore lore lore lore lore lore lore lore lore lore lore lore lore lore lore lore lore lore lore lore lore lore lore lore lore lore lore lore", "constant": true, "position": 0, "order": 20, "ignoreBudget": true },
+          "4": { "content": "Short", "constant": true, "position": 0, "order": 10 }
+        }
+      }
+    }
+  ],
+  "steps": [{ "action": "send", "text": "Is the lantern lit, {{char}}?" }]
+}

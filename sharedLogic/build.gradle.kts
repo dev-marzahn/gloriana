@@ -3,6 +3,7 @@ plugins {
   id("gloriana.detekt")
   id("gloriana.serialization")
   id("gloriana.room")
+  id("gloriana.benchmark")
 }
 
 val projectSources = isolated.rootProject.projectDirectory.asFileTree.matching {
@@ -36,6 +37,7 @@ kotlin {
       implementation(libs.ktor.client.core)
       implementation(libs.ktor.client.content.negotiation)
       implementation(libs.ktor.serialization.kotlinx.json)
+      implementation(libs.quickjs.kt)
     }
     getByName("jvmSharedMain").dependencies {
       implementation(libs.ktor.client.okhttp)
@@ -53,6 +55,7 @@ kotlin {
       implementation(libs.konsist)
       implementation(libs.androidx.room.testing)
       implementation(project(":stubHost"))
+      implementation(projects.logicTesting)
     }
     getByName("androidDeviceTest").dependencies {
       implementation(libs.kotlin.test)

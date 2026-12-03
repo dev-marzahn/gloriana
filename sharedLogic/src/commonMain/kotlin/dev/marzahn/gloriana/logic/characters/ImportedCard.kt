@@ -14,7 +14,7 @@ internal interface CardReader {
 }
 
 internal interface CardWriter {
-  fun write(card: StoredCard, format: CardFormat, destination: ExportDestination): ExportResult
+  fun write(card: StoredCard, lorebook: JsonObject?, format: CardFormat, destination: ExportDestination): ExportResult
 }
 
 internal sealed interface CardFileRead {
@@ -49,7 +49,11 @@ internal sealed class ImportedCard : AutoCloseable {
       cardJson = StoredJson.encodeToString(parsed.verbatim),
     ),
     assets,
+    lorebook,
   )
+
+  val lorebook: FileLorebook?
+    get() = parsed.embeddedLorebook?.let { FileLorebook(it, parsed.fields.name) }
 
   class WithFiles(
     override val parsed: ParsedCard,

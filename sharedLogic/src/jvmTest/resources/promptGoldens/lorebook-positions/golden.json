@@ -1,0 +1,100 @@
+[
+  {
+    "messages": [
+      {
+        "role": "system",
+        "content": "This is an ongoing story between Ada and User. Continue it with Ada's next reply, in character."
+      },
+      {
+        "role": "system",
+        "content": "Before low\nBefore high"
+      },
+      {
+        "role": "system",
+        "content": "After"
+      },
+      {
+        "role": "system",
+        "content": "[A sample exchange, to show the style:]"
+      },
+      {
+        "role": "system",
+        "content": "Top high",
+        "name": "example_user"
+      },
+      {
+        "role": "system",
+        "content": "Top high answer",
+        "name": "example_assistant"
+      },
+      {
+        "role": "system",
+        "content": "[A sample exchange, to show the style:]"
+      },
+      {
+        "role": "system",
+        "content": "Top high again",
+        "name": "example_assistant"
+      },
+      {
+        "role": "system",
+        "content": "[A sample exchange, to show the style:]"
+      },
+      {
+        "role": "system",
+        "content": "Top low",
+        "name": "example_assistant"
+      },
+      {
+        "role": "system",
+        "content": "[A sample exchange, to show the style:]"
+      },
+      {
+        "role": "system",
+        "content": "Bottom low",
+        "name": "example_assistant"
+      },
+      {
+        "role": "system",
+        "content": "[A sample exchange, to show the style:]"
+      },
+      {
+        "role": "system",
+        "content": "Bottom high",
+        "name": "example_assistant"
+      },
+      {
+        "role": "system",
+        "content": "[The story starts here.]"
+      },
+      {
+        "role": "system",
+        "content": "Deep"
+      },
+      {
+        "role": "system",
+        "content": "Note top low\nNote top high\n\nNote bottom"
+      },
+      {
+        "role": "assistant",
+        "content": "Hello, User. I am Ada."
+      },
+      {
+        "role": "assistant",
+        "content": "One assistant"
+      },
+      {
+        "role": "user",
+        "content": "One user first\nOne user"
+      },
+      {
+        "role": "user",
+        "content": "Is the lantern lit, Ada?"
+      },
+      {
+        "role": "system",
+        "content": "Zero system"
+      }
+    ]
+  }
+]

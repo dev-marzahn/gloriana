@@ -5,11 +5,20 @@ import dev.marzahn.gloriana.logic.characters.PronounForm
 import dev.marzahn.gloriana.logic.prompt.macros.CoreMacro
 import dev.marzahn.gloriana.logic.prompt.macros.MacroMeaning
 import dev.marzahn.gloriana.logic.prompt.macros.PronounOwner
+import dev.marzahn.gloriana.logic.prompt.macros.VariableOperation
+import dev.marzahn.gloriana.logic.variables.VariableScope
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.macro_meaning_char
 import dev.marzahn.gloriana.ui.resources.macro_meaning_comment
 import dev.marzahn.gloriana.ui.resources.macro_meaning_date
 import dev.marzahn.gloriana.ui.resources.macro_meaning_description
+import dev.marzahn.gloriana.ui.resources.macro_meaning_else
+import dev.marzahn.gloriana.ui.resources.macro_meaning_if
+import dev.marzahn.gloriana.ui.resources.macro_meaning_variable_add
+import dev.marzahn.gloriana.ui.resources.macro_meaning_variable_decrement
+import dev.marzahn.gloriana.ui.resources.macro_meaning_variable_get
+import dev.marzahn.gloriana.ui.resources.macro_meaning_variable_increment
+import dev.marzahn.gloriana.ui.resources.macro_meaning_variable_set
 import dev.marzahn.gloriana.ui.resources.macro_meaning_newline
 import dev.marzahn.gloriana.ui.resources.macro_meaning_noop
 import dev.marzahn.gloriana.ui.resources.macro_meaning_persona
@@ -30,6 +39,8 @@ import dev.marzahn.gloriana.ui.resources.macro_pronoun_possessive
 import dev.marzahn.gloriana.ui.resources.macro_pronoun_possessive_pronoun
 import dev.marzahn.gloriana.ui.resources.macro_pronoun_reflexive
 import dev.marzahn.gloriana.ui.resources.macro_pronoun_subjective
+import dev.marzahn.gloriana.ui.resources.macro_variable_chat
+import dev.marzahn.gloriana.ui.resources.macro_variable_global
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 
@@ -51,6 +62,23 @@ private val CoreMacro.meaning: StringResource
     CoreMacro.Trim -> Res.string.macro_meaning_trim
     CoreMacro.Noop -> Res.string.macro_meaning_noop
     CoreMacro.Comment -> Res.string.macro_meaning_comment
+    CoreMacro.If -> Res.string.macro_meaning_if
+    CoreMacro.Else -> Res.string.macro_meaning_else
+  }
+
+private val VariableOperation.meaning: StringResource
+  get() = when (this) {
+    VariableOperation.Set -> Res.string.macro_meaning_variable_set
+    VariableOperation.Get -> Res.string.macro_meaning_variable_get
+    VariableOperation.Add -> Res.string.macro_meaning_variable_add
+    VariableOperation.Increment -> Res.string.macro_meaning_variable_increment
+    VariableOperation.Decrement -> Res.string.macro_meaning_variable_decrement
+  }
+
+private val VariableScope.variable: StringResource
+  get() = when (this) {
+    VariableScope.Chat -> Res.string.macro_variable_chat
+    VariableScope.Global -> Res.string.macro_variable_global
   }
 
 private val PronounForm.spoken: StringResource
@@ -75,4 +103,5 @@ internal fun meaningOf(meaning: MacroMeaning): String = when (meaning) {
     val owned = stringResource(meaning.owner.whose, stringResource(meaning.form.spoken))
     if (meaning.capitalised) stringResource(Res.string.macro_meaning_pronoun_capitalised, owned) else owned
   }
+  is MacroMeaning.Variable -> stringResource(meaning.operation.meaning, stringResource(meaning.scope.variable))
 }

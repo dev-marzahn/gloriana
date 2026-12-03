@@ -18,6 +18,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
@@ -126,6 +128,7 @@ fun GlorianaSwitch(
   onCheckedChange: ((Boolean) -> Unit)?,
   modifier: Modifier = Modifier,
   enabled: Boolean = true,
+  label: String? = null,
 ) {
   val interactionSource = remember { MutableInteractionSource() }
   val state = interactionSource.interactionState()
@@ -136,6 +139,7 @@ fun GlorianaSwitch(
     Switch(
       checked = checked,
       onCheckedChange = onCheckedChange,
+      modifier = if (label == null) Modifier else Modifier.semantics { contentDescription = label },
       enabled = enabled,
       colors = SwitchDefaults.colors(
         checkedThumbColor = colors.accentFg,

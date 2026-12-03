@@ -16,11 +16,13 @@ import dev.marzahn.gloriana.logic.storage.GlorianaDatabase
 import dev.marzahn.gloriana.logic.storage.IdFactory
 import dev.marzahn.gloriana.logic.storage.UpdatedAtClock
 import dev.marzahn.gloriana.logic.storage.writeTransaction
+import dev.marzahn.gloriana.logic.variables.storage.VariableRowWrites
 import kotlin.uuid.Uuid
 
 internal class ChatWrites(
   private val database: GlorianaDatabase,
   private val dao: ChatDao,
+  private val variables: VariableRowWrites,
   private val ids: IdFactory,
   private val clock: UpdatedAtClock,
   private val faults: Faults,
@@ -30,7 +32,7 @@ internal class ChatWrites(
       val chatId = ids.newId()
       when (val opened = opening(chat, chatId)) {
         is ChatOpening.Refused -> opened.result
-        is ChatOpening.Ready -> StartChatResult.Started(insert(chat, chatId, opened.title, opened.greeting))
+        is ChatOpening.Ready -> StartChatResult.Started(insert(chat, chatId, opened))
       }
     }
 
@@ -56,11 +58,13 @@ internal class ChatWrites(
     if (changedRows == 0) ChatRenameResult.ChatGone else ChatRenameResult.Renamed
   }
 
-  private suspend fun insert(chat: NewChat, chatId: Uuid, title: String, greeting: String?): Uuid {
+  private suspend fun insert(chat: NewChat, chatId: Uuid, opened: ChatOpening.Ready): Uuid {
     val now = clock.now()
-    dao.insert(ChatEntity(chatId, title, chat.personaId, chat.presetId, chat.connectionId, updatedAt = now))
+    dao.insert(ChatEntity(chatId, opened.title, chat.personaId, chat.presetId, chat.connectionId, updatedAt = now))
     dao.insert(ChatCharacterEntity(chatId, chat.characterId, position = 0, updatedAt = now))
     faults.reached(ChatWritePoint.StartChatRowWritten)
+    check(variables.replay(chatId, opened.variableChanges)) { "The chat row written in this transaction is gone" }
+    val greeting = opened.greeting
     if (greeting != null) {
       val messageId = ids.newId()
       dao.insert(

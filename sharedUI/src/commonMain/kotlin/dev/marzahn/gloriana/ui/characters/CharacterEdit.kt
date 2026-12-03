@@ -3,7 +3,9 @@ package dev.marzahn.gloriana.ui.characters
 import dev.marzahn.gloriana.logic.assets.AssetHash
 import dev.marzahn.gloriana.logic.characters.NoteRole
 import dev.marzahn.gloriana.logic.characters.PronounForm
+import dev.marzahn.gloriana.ui.lorebooks.attach.AttachEdit
 import dev.marzahn.gloriana.ui.state.DraftEdit
+import kotlin.uuid.Uuid
 
 sealed interface CharacterEdit : DraftEdit<CharacterCopy> {
   override fun replaces(earlier: DraftEdit<CharacterCopy>): Boolean = false
@@ -54,6 +56,14 @@ sealed interface CharacterEdit : DraftEdit<CharacterCopy> {
 
     override fun answered(session: CharacterSession) =
       if (avatar != null) session.copy(avatarError = null) else session
+  }
+
+  data class Lorebooks(val edit: AttachEdit) : CharacterEdit {
+    override fun applied(to: CharacterCopy) = to.withLorebooks { it.copy(attached = edit.applied(it.attached)) }
+  }
+
+  data class PickForCard(val lorebookId: Uuid?) : CharacterEdit {
+    override fun applied(to: CharacterCopy) = to.withLorebooks { it.pickingForCard(lorebookId) }
   }
 
   data class AddGreeting(val list: GreetingList, val key: Int) : CharacterEdit {

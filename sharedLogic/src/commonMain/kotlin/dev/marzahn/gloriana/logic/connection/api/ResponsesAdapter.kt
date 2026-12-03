@@ -25,13 +25,16 @@ internal object ResponsesAdapter : FormatAdapter {
 
   override fun body(sections: List<PromptSection>, fields: ConnectionFields, samplers: SentSamplers) =
     buildJsonObject {
+      val sent = asSent(sections)
       put("model", fields.model)
-      leadingSystemText(sections)?.let { put("instructions", it) }
-      put("input", roleMessages(afterLeadingSystem(sections)))
+      leadingSystemText(sent)?.let { put("instructions", it) }
+      put("input", roleMessages(afterLeadingSystem(sent)))
       put("store", false)
       put(STREAM, fields.streaming)
       samplers.putInto(this)
     }.mergedWith(fields.customBody)
+
+  override fun sent(section: PromptSection) = TextSection(section.role, section.spoken)
 
   override fun streamReader(scrubber: Scrubber): StreamReader = ResponsesStream(scrubber)
 

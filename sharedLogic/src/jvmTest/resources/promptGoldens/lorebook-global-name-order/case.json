@@ -1,0 +1,9 @@
+{
+  "format": "openai",
+  "characters": [{ "name": "Ada", "greeting": "Hi." }],
+  "lorebooks": [
+    { "name": "Zed", "attach": "global", "book": { "entries": { "0": { "key": ["lantern"], "comment": "Zed entry", "content": "Zed lore." } } } },
+    { "name": "Abe", "attach": "global", "book": { "entries": { "0": { "key": ["lantern"], "comment": "Abe entry", "content": "Abe lore." } } } }
+  ],
+  "steps": [{ "action": "send", "text": "Is the lantern lit?" }]
+}

@@ -1,0 +1,32 @@
+{
+  "format": "openai",
+  "characters": [{ "name": "Ada", "greeting": "Hello, {{user}}. I am {{char}}." }],
+  "lorebooks": [
+    {
+      "name": "World",
+      "attach": "global",
+      "book": {
+        "entries": {
+          "0": { "content": "Before high", "constant": true, "position": 0, "order": 20 },
+          "1": { "content": "Before low", "constant": true, "position": 0, "order": 10 },
+          "2": { "content": "After", "constant": true, "position": 1, "order": 100 },
+          "3": { "content": "{{char}}: Top low", "constant": true, "position": 5, "order": 10 },
+          "4": { "content": "{{user}}: Top high\n{{char}}: Top high answer<START>{{char}}: Top high again", "constant": true, "position": 5, "order": 20 },
+          "5": { "content": "{{char}}: Bottom high", "constant": true, "position": 6, "order": 20 },
+          "6": { "content": "{{char}}: Bottom low", "constant": true, "position": 6, "order": 10 },
+          "7": { "content": "Deep", "constant": true, "position": 4, "depth": 10, "role": 0, "order": 100 },
+          "8": { "content": "One user", "constant": true, "position": 4, "depth": 1, "role": 1, "order": 100 },
+          "9": { "content": "One user first", "constant": true, "position": 4, "depth": 1, "role": 1, "order": 50 },
+          "10": { "content": "One assistant", "constant": true, "position": 4, "depth": 1, "role": 2, "order": 100 },
+          "11": { "content": "Zero system", "constant": true, "position": 4, "depth": 0, "role": 0, "order": 100 },
+          "12": { "content": "Never", "constant": true, "position": 4, "depth": -1, "role": 0, "order": 100 },
+          "13": { "content": "Note top low", "constant": true, "position": 2, "order": 10 },
+          "14": { "content": "Note top high", "constant": true, "position": 2, "order": 20 },
+          "15": { "content": "Note bottom", "constant": true, "position": 3, "order": 100 },
+          "16": { "content": "Outlet", "constant": true, "position": 7, "outletName": "out", "order": 100 }
+        }
+      }
+    }
+  ],
+  "steps": [{ "action": "send", "text": "Is the lantern lit, {{char}}?" }]
+}

@@ -13,12 +13,12 @@ import kotlin.test.assertNull
 
 class GoldenRequestTest {
   private val sections = listOf(
-    PromptSection(SectionRole.System, "You are Wren."),
-    PromptSection(SectionRole.System, "Scene: a library."),
-    PromptSection(SectionRole.User, "Hello"),
-    PromptSection(SectionRole.Assistant, "Hi."),
-    PromptSection(SectionRole.System, "Keep it short."),
-    PromptSection(SectionRole.User, "Tell me more"),
+    TextSection(SectionRole.System, "You are Wren."),
+    TextSection(SectionRole.System, "Scene: a library."),
+    TextSection(SectionRole.User, "Hello"),
+    TextSection(SectionRole.Assistant, "Hi."),
+    TextSection(SectionRole.System, "Keep it short."),
+    TextSection(SectionRole.User, "Tell me more"),
   )
   private val global = Samplers(temperature = 0.3, topP = 0.9)
 
@@ -146,24 +146,36 @@ class GoldenRequestTest {
   }
 
   @Test
-  fun anthropicOpensWithAUserTurnWhenTheCharacterSpeaksFirst() {
-    val greetingFirst = listOf(
-      PromptSection(SectionRole.System, "You are Wren."),
-      PromptSection(SectionRole.Assistant, "Welcome to the library."),
-      PromptSection(SectionRole.User, "Hello"),
+  fun anthropicSendsAUserTurnWhenThePromptHoldsOnlySystemText() {
+    val systemOnly = listOf(TextSection(SectionRole.System, "You are Wren."))
+
+    val body = request(ApiFormat.AnthropicMessages, sections = systemOnly).body
+
+    assertEquals(json("""{"m":[{"role":"user","content":"$OPENING_USER_TURN"}]}""")["m"], body?.get("messages"))
+  }
+
+  @Test
+  fun exampleTurnsGoNamedInChatCompletionsAndPrefixedWithTheSpeakerElsewhere() {
+    val examples = listOf(
+      ExampleTurnSection(ExampleSpeaker(ExampleSide.User, "Sam"), "Hi"),
+      ExampleTurnSection(ExampleSpeaker(ExampleSide.Character, "Ada"), "Ada: Hello"),
+      TextSection(SectionRole.User, "Go on"),
     )
 
-    val messages = request(ApiFormat.AnthropicMessages, sections = greetingFirst).body?.get("messages")
+    val sent = ApiFormat.entries.associateWith { request(it, sections = examples).body }
 
     assertEquals(
       json(
         """
-        {"m":[{"role":"user","content":"$OPENING_USER_TURN"},{"role":"assistant","content":"Welcome to the library."},
-              {"role":"user","content":"Hello"}]}
+        {"m":[{"role":"system","content":"Hi","name":"example_user"},
+              {"role":"system","content":"Ada: Hello","name":"example_assistant"},
+              {"role":"user","content":"Go on"}]}
         """,
       )["m"],
-      messages,
+      sent.getValue(ApiFormat.OpenAiChatCompletions)?.get("messages"),
     )
+    assertEquals(JsonPrimitive("Sam: Hi\n\nAda: Hello"), sent.getValue(ApiFormat.AnthropicMessages)?.get("system"))
+    assertEquals(JsonPrimitive("Sam: Hi\n\nAda: Hello"), sent.getValue(ApiFormat.OpenAiResponses)?.get("instructions"))
   }
 
   @Test

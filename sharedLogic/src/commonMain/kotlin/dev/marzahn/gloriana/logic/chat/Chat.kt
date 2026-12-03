@@ -102,16 +102,16 @@ data class ReplyText(val text: String, val reasoning: String) {
 internal sealed interface DraftKind {
   val replyKind: ReplyKind
 
-  fun ask(messageId: Uuid): PromptAsk
+  val ask: PromptAsk
 
   sealed interface NewSwipe : DraftKind {
     fun shows(state: SwipeState): Boolean
-
-    override fun ask(messageId: Uuid): PromptAsk = PromptAsk.NextReply
   }
 
   data object Reply : NewSwipe {
     override val replyKind = ReplyKind.Reply
+
+    override val ask = PromptAsk.NextReply
 
     override fun shows(state: SwipeState) = true
   }
@@ -119,19 +119,19 @@ internal sealed interface DraftKind {
   data object Swipe : NewSwipe {
     override val replyKind = ReplyKind.Swipe
 
+    override val ask = PromptAsk.NewSwipe
+
     override fun shows(state: SwipeState) = state != SwipeState.Failed
   }
 
   data class Continuation(val swipeIndex: Int, val postfix: ContinuePostfix) : DraftKind {
     override val replyKind = ReplyKind.Continue
 
-    override fun ask(messageId: Uuid): PromptAsk = PromptAsk.Continuation(messageId, postfix)
+    override val ask = PromptAsk.Continuation
   }
 }
 
 internal class ReplyDraft(val id: Uuid, val messageId: Uuid, val kind: DraftKind, val startsFrom: ReplyText) {
-  val ask: PromptAsk get() = kind.ask(messageId)
-
   fun withJoint(arrived: ReplyText): ReplyText = when (kind) {
     is DraftKind.Continuation -> arrived.copy(text = kind.postfix.leading(startsFrom.text, arrived.text))
     is DraftKind.NewSwipe -> arrived

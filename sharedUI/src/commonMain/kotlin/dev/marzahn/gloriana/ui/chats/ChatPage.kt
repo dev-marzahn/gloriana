@@ -7,6 +7,7 @@ import dev.marzahn.gloriana.logic.generation.ReplyFailure
 import dev.marzahn.gloriana.logic.generation.UnfinishedWhy
 import dev.marzahn.gloriana.logic.keys.KeysBlocked
 import dev.marzahn.gloriana.ui.files.ExportState
+import dev.marzahn.gloriana.ui.lorebooks.attach.ChatLorebooks
 import kotlin.uuid.Uuid
 
 sealed interface MessageLook {
@@ -100,6 +101,7 @@ data class ChatPage(
   val backgroundRefused: Boolean,
   val logs: KeptLogs,
   val impersonation: LiveImpersonation?,
+  val lorebooks: ChatLorebooks,
 ) {
   val canGoOn: Boolean get() = speaker is ChatSpeaker.Of
   val generating: Boolean get() = writing || impersonation is LiveImpersonation.Writing

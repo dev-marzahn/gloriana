@@ -12,12 +12,6 @@ internal fun <T> List<T>.splitAtLeadingSystem(role: (T) -> SectionRole): Pair<Li
   return leading to drop(leading.size)
 }
 
-internal fun <T> List<T>.openedWith(turn: T?, role: (T) -> SectionRole): List<T> {
-  if (turn == null) return this
-  val (leading, spoken) = splitAtLeadingSystem(role)
-  return leading + turn + spoken
-}
-
 internal fun leadingSystemText(sections: List<PromptSection>): String? = sections
   .splitAtLeadingSystem { it.role }
   .first
@@ -34,12 +28,16 @@ internal val SectionRole.wireName: String
     SectionRole.Assistant -> "assistant"
   }
 
-internal fun roleMessages(sections: List<PromptSection>): JsonArray = buildJsonArray {
+internal fun roleMessages(
+  sections: List<PromptSection>,
+  name: (PromptSection) -> String? = { null },
+): JsonArray = buildJsonArray {
   sections.forEach { section ->
     add(
       buildJsonObject {
         put("role", section.role.wireName)
         put("content", section.text)
+        name(section)?.let { put("name", it) }
       },
     )
   }

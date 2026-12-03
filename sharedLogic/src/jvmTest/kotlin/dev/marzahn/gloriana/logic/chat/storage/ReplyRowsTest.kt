@@ -5,6 +5,8 @@ import dev.marzahn.gloriana.logic.chat.GREETING_POSITION
 import dev.marzahn.gloriana.logic.chat.MessageRole
 import dev.marzahn.gloriana.logic.chat.ReplyText
 import dev.marzahn.gloriana.logic.chat.SwipeEnd
+import dev.marzahn.gloriana.logic.chat.SwipeState
+import dev.marzahn.gloriana.logic.prompt.AssemblyWrites
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Path
@@ -21,8 +23,8 @@ class ReplyRowsTest {
     ChatLibrary(directory).use { library ->
       val ada = library.character(firstMessage = "")
       val chat = library.started(library.newChat(ada))
-      val draft = checkNotNull(library.replyRows.startReply(chat.id, "Hi Ada", ada.id))
-      library.replyRows.settle(draft, ReplyText("Hello", ""), SwipeEnd.Complete)
+      val draft = checkNotNull(library.replyRows.startReply(chat.id, "Hi Ada", ada.id, AssemblyWrites.None))
+      library.replyRows.settle(draft, ReplyText("Hello", ""), SwipeEnd.Complete, AssemblyWrites.None)
 
       val messages = library.messages(chat.id)
 

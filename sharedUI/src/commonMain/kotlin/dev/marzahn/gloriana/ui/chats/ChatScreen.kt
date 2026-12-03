@@ -55,6 +55,7 @@ import dev.marzahn.gloriana.ui.contextlog.openContextLogs
 import dev.marzahn.gloriana.ui.files.SavedFileType
 import dev.marzahn.gloriana.ui.files.proposedFileName
 import dev.marzahn.gloriana.ui.files.rememberFileSaver
+import dev.marzahn.gloriana.ui.lorebooks.attach.LorebookChange
 import dev.marzahn.gloriana.ui.navigation.Destination
 import dev.marzahn.gloriana.ui.navigation.GuardUnsavedChanges
 import dev.marzahn.gloriana.ui.navigation.LocalScreenInsets
@@ -99,36 +100,40 @@ class ChatScreenActions(
   )
 }
 
-class PanelPlace(val standingOpen: Boolean, val modalOpen: Boolean, val picking: PickerKind?)
+class PanelPlace(val standingOpen: Boolean, val modalOpen: Boolean, val subpage: PanelSubpage?) {
+  val showsLorebooks: Boolean
+    get() = (standingOpen || modalOpen) &&
+      (subpage == PanelSubpage.Lorebooks || subpage == PanelSubpage.AttachingLorebook)
+}
 
 @Stable
 class PanelControl(
   private val keepStanding: (Boolean) -> Unit,
   modalOpen: Boolean = false,
-  picking: PickerKind? = null,
+  subpage: PanelSubpage? = null,
 ) {
   var modalOpen by mutableStateOf(modalOpen)
     private set
-  var picking by mutableStateOf(picking)
+  var subpage by mutableStateOf(subpage)
 
-  fun open(kind: PickerKind?, standing: Boolean) {
-    picking = kind
+  fun open(standing: Boolean) {
+    subpage = null
     if (standing) keepStanding(true) else modalOpen = true
   }
 
   fun close(standing: Boolean) {
-    picking = null
+    subpage = null
     if (standing) keepStanding(false) else modalOpen = false
   }
 
   companion object {
     private const val MODAL_OPEN = "modalOpen"
-    private const val PICKING = "picking"
+    private const val SUBPAGE = "subpage"
 
     fun saver(keepStanding: (Boolean) -> Unit): Saver<PanelControl, Any> = mapSaver(
-      save = { mapOf(MODAL_OPEN to it.modalOpen, PICKING to it.picking?.name) },
+      save = { mapOf(MODAL_OPEN to it.modalOpen, SUBPAGE to it.subpage?.key) },
       restore = { kept ->
-        PanelControl(keepStanding, kept[MODAL_OPEN] as Boolean, (kept[PICKING] as String?)?.let(PickerKind::valueOf))
+        PanelControl(keepStanding, kept[MODAL_OPEN] as Boolean, (kept[SUBPAGE] as String?)?.let(PanelSubpage::of))
       },
     )
   }
@@ -187,7 +192,8 @@ fun ChatScreen(id: Uuid, modifier: Modifier = Modifier, viewModel: ChatViewModel
     leaving = leaving,
   )
   GuardOpenEdit(id, ui.work.editing) { viewModel.on(MessageIntent.DiscardEdit) }
-  val place = PanelPlace(standingOpen, panel.modalOpen, panel.picking)
+  val place = PanelPlace(standingOpen, panel.modalOpen, panel.subpage)
+  LaunchedEffect(place.showsLorebooks) { viewModel.on(ChatIntent.ForgetLorebookFailure) }
   val input = ComposerInput(draft, shortcuts, viewModel.focusComposer)
   ChatContent(ui, input, place, chatActions(viewModel::on, panel, navigation), rememberChatTimes(), modifier)
 }
@@ -230,12 +236,36 @@ private fun rememberPanelControl(keepStanding: (Boolean) -> Unit): PanelControl 
   return rememberSaveable(saver = PanelControl.saver(stableKeep)) { PanelControl(stableKeep) }
 }
 
+private fun panelActions(
+  on: (ChatIntent) -> Unit,
+  panel: PanelControl,
+  navigation: ChatNavigation,
+  standing: Boolean,
+) = PanelActions(
+  onOpen = { panel.open(standing) },
+  onClose = { panel.close(standing) },
+  onShow = { subpage -> navigation.leaving { panel.subpage = subpage } },
+  onPick = { kind, id -> on(ChatIntent.Change(kind, id)) },
+  onAttachLorebook = { id -> on(ChatIntent.ChangeLorebook(id, LorebookChange.Attach)) },
+  onDetachLorebook = { id -> on(ChatIntent.ChangeLorebook(id, LorebookChange.Detach)) },
+  onRename = { on(ChatIntent.AskToRename) },
+  onOpenContextLogs = {
+    panel.close(standing)
+    navigation.onOpenContextLogs()
+  },
+  onExport = navigation.onExport,
+  onDelete = { on(ChatIntent.AskToDelete) },
+  onOpenCharacter = { characterId ->
+    panel.close(standing)
+    navigation.onOpenCharacter(characterId)
+  },
+)
+
 private fun chatActions(on: (ChatIntent) -> Unit, panel: PanelControl, navigation: ChatNavigation): ChatScreenActions {
-  val askToDelete = { on(ChatIntent.AskToDelete) }
   return ChatScreenActions(
     header = HeaderActions(
       onBack = navigation.onBack,
-      onTogglePanel = { standing, opens -> if (opens) panel.open(null, standing) else panel.close(standing) },
+      onTogglePanel = { standing, opens -> if (opens) panel.open(standing) else panel.close(standing) },
     ),
     messages = BubbleActions({ on(ChatIntent.Retry) }, navigation.onOpenConnection, on, navigation.onOpenLog),
     composer = ComposerActions(
@@ -252,25 +282,7 @@ private fun chatActions(on: (ChatIntent) -> Unit, panel: PanelControl, navigatio
       onRetryDelete = { on(ChatIntent.RetryDelete) },
       onMessage = on,
     ),
-    panel = { standing ->
-      PanelActions(
-        onOpen = { panel.open(null, standing) },
-        onClose = { panel.close(standing) },
-        onOpenPicker = { kind -> navigation.leaving { panel.picking = kind } },
-        onPick = { kind, id -> on(ChatIntent.Change(kind, id)) },
-        onRename = { on(ChatIntent.AskToRename) },
-        onOpenContextLogs = {
-          panel.close(standing)
-          navigation.onOpenContextLogs()
-        },
-        onExport = navigation.onExport,
-        onDelete = askToDelete,
-        onOpenCharacter = { characterId ->
-          panel.close(standing)
-          navigation.onOpenCharacter(characterId)
-        },
-      )
-    },
+    panel = { standing -> panelActions(on, panel, navigation, standing) },
     asks = AskActions(
       onDismiss = { on(ChatIntent.DismissAsk) },
       onSendWith = { on(ChatIntent.SendWith(it)) },
@@ -318,7 +330,7 @@ internal fun ChatContent(
     )
     ModalSidePanel(
       modal,
-      panel = { if (page != null) ChatSettingsPanel(page, place.picking, times, panel) },
+      panel = { if (page != null) ChatSettingsPanel(page, place.subpage, times, panel) },
       modifier = Modifier.fillMaxSize(),
     ) {
       Row(Modifier.fillMaxSize().windowInsetsPadding(LocalScreenInsets.current)) {
@@ -332,7 +344,7 @@ internal fun ChatContent(
           ChatBody(ui, input, showingSends, list, Modifier.weight(1f))
         }
         if (standing && page != null) {
-          StandingSidePanel(open) { ChatSettingsPanel(page, place.picking, times, panel) }
+          StandingSidePanel(open) { ChatSettingsPanel(page, place.subpage, times, panel) }
         }
       }
     }

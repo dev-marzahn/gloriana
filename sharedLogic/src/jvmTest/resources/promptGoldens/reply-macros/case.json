@@ -1,0 +1,11 @@
+{
+  "format": "openai",
+  "characters": [
+    {
+      "name": "Ada",
+      "description": "{{char}} keeps a lighthouse on {{weekday}}.{{// note}} {{roll::2d1+1}}",
+      "greeting": "Hello, {{user}}. I am {{char}}."
+    }
+  ],
+  "steps": [{ "action": "send", "text": "Hello, {{CHAR}}{{noop}}, at {{time}} on {{date}}." }]
+}

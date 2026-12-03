@@ -2,7 +2,6 @@ package dev.marzahn.gloriana.logic.generation
 
 import dev.marzahn.gloriana.logic.app.ProblemLog
 import dev.marzahn.gloriana.logic.app.failingAs
-import dev.marzahn.gloriana.logic.assets.isStorageFull
 import dev.marzahn.gloriana.logic.chat.storage.DraftSettled
 import dev.marzahn.gloriana.logic.chat.storage.ReplyRows
 import kotlinx.coroutines.NonCancellable
@@ -51,8 +50,10 @@ internal class ReplyRun(
 
   private suspend fun saved(reply: RunningReply, end: GenerationEnd.Saved): Saving = failingAs({ cause ->
     log.record("A reply could not be saved", cause)
-    Saving.NotSaved(if (cause.isStorageFull()) ReplyFailure.NotSavedStorageFull else ReplyFailure.NotSaved)
-  }) { rows.settle(reply.draft, reply.arrived.value, end.swipeEnd)?.let(Saving::Done) ?: Saving.MessageGone }
+    Saving.NotSaved(cause.notSavedFailure())
+  }) {
+    rows.settle(reply.draft, reply.arrived.value, end.swipeEnd, end.writes)?.let(Saving::Done) ?: Saving.MessageGone
+  }
 
   private fun shownAfter(
     shown: Map<Uuid, LiveReply>,

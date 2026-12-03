@@ -10,6 +10,8 @@ dependencies {
   implementation(pluginArtifact(libs.plugins.kotlin.multiplatform))
   implementation(pluginArtifact(libs.plugins.kotlin.compose))
   implementation(pluginArtifact(libs.plugins.kotlin.serialization))
+  implementation(pluginArtifact(libs.plugins.kotlin.allopen))
+  implementation(pluginArtifact(libs.plugins.kotlinx.benchmark))
   implementation(pluginArtifact(libs.plugins.android.application))
   implementation(pluginArtifact(libs.plugins.android.kotlin.multiplatform.library))
   implementation(pluginArtifact(libs.plugins.compose.multiplatform))

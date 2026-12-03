@@ -58,13 +58,4 @@ class CharacterRulesTest {
     assertEquals("a_b.json", proposedFileName("a/b", SavedFileType.Json))
     assertEquals("_.png", proposedFileName("  ", SavedFileType.Png))
   }
-
-  @Test
-  fun `lists join with the language's patterns`() {
-    val two = " and "
-    val more = ", "
-    assertEquals("a", joinedList(listOf("a"), two, more))
-    assertEquals("a and b", joinedList(listOf("a", "b"), two, more))
-    assertEquals("a, b and c", joinedList(listOf("a", "b", "c"), two, more))
-  }
 }

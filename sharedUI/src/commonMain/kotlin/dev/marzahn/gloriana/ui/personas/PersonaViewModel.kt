@@ -3,12 +3,17 @@ package dev.marzahn.gloriana.ui.personas
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dev.marzahn.gloriana.logic.characters.PronounForm
+import dev.marzahn.gloriana.logic.lorebook.AttachTarget
+import dev.marzahn.gloriana.logic.lorebook.LorebookItem
+import dev.marzahn.gloriana.logic.lorebook.LorebookRepository
 import dev.marzahn.gloriana.logic.personas.Persona
 import dev.marzahn.gloriana.logic.personas.PersonaFields
 import dev.marzahn.gloriana.logic.personas.PersonaLookup
 import dev.marzahn.gloriana.logic.personas.PersonaRepository
 import dev.marzahn.gloriana.ui.components.PronounEdit
 import dev.marzahn.gloriana.ui.itempages.newPageUntilSaved
+import dev.marzahn.gloriana.ui.lorebooks.attach.AttachEdit
+import dev.marzahn.gloriana.ui.lorebooks.attach.AttachedLorebooks
 import dev.marzahn.gloriana.ui.state.DefaultMarked
 import dev.marzahn.gloriana.ui.state.DraftEdit
 import dev.marzahn.gloriana.ui.state.StoredReads
@@ -24,41 +29,53 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
+import kotlin.uuid.Uuid
 
 sealed interface PersonaIntent {
   sealed interface OnPage : PersonaIntent
 
   sealed interface OnStored : OnPage
 
-  sealed interface Edit : OnPage, DraftEdit<PersonaFields> {
-    override fun replaces(earlier: DraftEdit<PersonaFields>) = earlier::class == this::class
+  sealed interface Edit : OnPage, DraftEdit<PersonaCopy>
+
+  sealed interface FieldEdit : Edit {
+    fun appliedTo(fields: PersonaFields): PersonaFields
+
+    override fun applied(to: PersonaCopy) = to.copy(fields = appliedTo(to.fields))
+
+    override fun replaces(earlier: DraftEdit<PersonaCopy>) = earlier::class == this::class
   }
 
-  data class SetName(val text: String) : Edit {
-    override fun applied(to: PersonaFields) = to.copy(name = text)
+  data class SetName(val text: String) : FieldEdit {
+    override fun appliedTo(fields: PersonaFields) = fields.copy(name = text)
   }
 
-  data class SetDescription(val text: String) : Edit {
-    override fun applied(to: PersonaFields) = to.copy(description = text)
+  data class SetDescription(val text: String) : FieldEdit {
+    override fun appliedTo(fields: PersonaFields) = fields.copy(description = text)
   }
 
-  data class SetLabel(val text: String) : Edit {
-    override fun applied(to: PersonaFields) = to.copy(personaLabel = text)
+  data class SetLabel(val text: String) : FieldEdit {
+    override fun appliedTo(fields: PersonaFields) = fields.copy(personaLabel = text)
   }
 
-  data class SetNote(val text: String) : Edit {
-    override fun applied(to: PersonaFields) = to.copy(personaNote = text)
+  data class SetNote(val text: String) : FieldEdit {
+    override fun appliedTo(fields: PersonaFields) = fields.copy(personaNote = text)
   }
 
-  data class SetPronoun(val form: PronounForm, val text: String) : Edit {
+  data class SetPronoun(val form: PronounForm, val text: String) : FieldEdit {
     private val edit = PronounEdit(form, text)
 
-    override fun applied(to: PersonaFields) = to.copy(pronouns = edit.applied(to.pronouns))
+    override fun appliedTo(fields: PersonaFields) = fields.copy(pronouns = edit.applied(fields.pronouns))
 
-    override fun replaces(earlier: DraftEdit<PersonaFields>) = earlier is SetPronoun && edit.replaces(earlier.edit)
+    override fun replaces(earlier: DraftEdit<PersonaCopy>) = earlier is SetPronoun && edit.replaces(earlier.edit)
+  }
+
+  data class Lorebooks(val edit: AttachEdit) : Edit {
+    override fun applied(to: PersonaCopy) = to.copy(lorebooks = edit.applied(to.lorebooks))
   }
 
   data object Save : OnPage
@@ -81,15 +98,23 @@ sealed interface PersonaPageState {
 
   data object Gone : PersonaPageState
 
+  data object LorebooksNotLoaded : PersonaPageState
+
   data class Shown(
     val route: PersonaRoute,
-    val stored: Persona?,
+    val stored: StoredPersona?,
     val session: PersonaSession,
     val isDefault: Boolean,
+    val lorebooks: List<LorebookItem>,
   ) : PersonaPageState {
-    val fields: PersonaFields = session.unsaved?.draft ?: stored?.fields ?: PersonaSession.BlankFields
+    val copy: PersonaCopy = session.unsaved?.draft ?: stored?.copy ?: PersonaCopy.Blank
 
-    val savedName: String get() = stored?.fields?.name.orEmpty()
+    val fields: PersonaFields get() = copy.fields
+
+    val attachments: AttachedLorebooks
+      get() = AttachedLorebooks(lorebooks, copy.lorebooks, fields.name)
+
+    val savedName: String get() = stored?.persona?.fields?.name.orEmpty()
 
     val losesEditsOnLeave: Boolean get() = session.losesEditsOnLeave
 
@@ -99,12 +124,14 @@ sealed interface PersonaPageState {
 
 class PersonaViewModel(
   private val repository: PersonaRepository,
+  private val lorebooks: LorebookRepository,
   private val lookup: PersonaLookup,
   private val sessions: PersonaSessions,
   private val commands: PersonaCommands,
 ) : ViewModel() {
   private val route = MutableStateFlow<PersonaRoute?>(null)
-  private val reads = StoredReads.rows<DefaultMarked<Persona>>()
+  private val reads = StoredReads.rows<PersonaRead>()
+  private val lorebookLists = StoredReads.values<List<LorebookItem>>()
   private val nameFocus = Channel<Unit>(Channel.CONFLATED)
 
   val focusName: Flow<Unit> = nameFocus.receiveAsFlow()
@@ -122,7 +149,10 @@ class PersonaViewModel(
 
   fun on(intent: PersonaIntent) {
     when (intent) {
-      PersonaIntent.Retry -> reads.retry()
+      PersonaIntent.Retry -> {
+        reads.retry()
+        lorebookLists.retry()
+      }
       is PersonaIntent.OnPage -> (state.value as? PersonaPageState.Shown)?.let { onPage(it, intent) }
     }
   }
@@ -130,9 +160,9 @@ class PersonaViewModel(
   private fun onPage(page: PersonaPageState.Shown, intent: PersonaIntent.OnPage) {
     val route = page.route
     when (intent) {
-      is PersonaIntent.Edit -> sessions.edit(route, page.stored?.fields, intent)
+      is PersonaIntent.Edit -> sessions.edit(route, page.stored?.copy, intent)
       PersonaIntent.Save -> commands.save(route)?.let { nameFocus.trySend(Unit) }
-      is PersonaIntent.OnStored -> page.stored?.let { onStored(page, it, intent) }
+      is PersonaIntent.OnStored -> page.stored?.let { onStored(page, it.persona, intent) }
     }
   }
 
@@ -146,22 +176,48 @@ class PersonaViewModel(
   }
 
   private fun pageState(route: PersonaRoute): Flow<PersonaPageState> = when (route) {
-    is PersonaRoute.New -> sessions.session(route).newPageUntilSaved(
-      savedAs = { session -> PersonaRoute.Saved(route.opening.id).takeIf { session.saved } },
-      savedPage = ::pageState,
-      newPage = { session -> PersonaPageState.Shown(route, null, session, isDefault = false) },
-    )
+    is PersonaRoute.New -> sessions.session(route)
+      .combine(lorebookLists.follow(route) { lorebooks.lorebooks() }, ::Pair)
+      .newPageUntilSaved(
+        savedAs = { (session) -> PersonaRoute.Saved(route.opening.id).takeIf { session.saved } },
+        savedPage = ::pageState,
+        newPage = { (session, all) -> newPage(route, session, all) },
+      )
     is PersonaRoute.Saved -> combine(follow(route), sessions.session(route)) { row, session ->
       when (row) {
         StoredValue.Loading -> PersonaPageState.Loading
         StoredValue.CouldNotLoad -> PersonaPageState.CouldNotLoad
         StoredRow.Gone -> PersonaPageState.Gone
-        is StoredValue.Found -> PersonaPageState.Shown(route, row.value.row, session, row.value.isDefault)
+        is StoredValue.Found -> row.value.let { read ->
+          PersonaPageState.Shown(route, read.stored, session, read.isDefault, read.all)
+        }
       }
     }
   }
 
-  private fun follow(route: PersonaRoute.Saved): Flow<StoredRow<DefaultMarked<Persona>>> =
-    reads.follow(route) { repository.persona(route.id).markedDefaultWhen(route.id, lookup.default()) }
-      .onEach { row -> if (row is StoredValue.Found) sessions.storedNow(route, row.value.row.fields) }
+  private fun newPage(
+    route: PersonaRoute.New,
+    session: PersonaSession,
+    all: StoredValue<List<LorebookItem>>,
+  ): PersonaPageState = when (all) {
+    StoredValue.Loading -> PersonaPageState.Loading
+    StoredValue.CouldNotLoad -> PersonaPageState.LorebooksNotLoaded
+    is StoredValue.Found -> PersonaPageState.Shown(route, null, session, isDefault = false, all.value)
+  }
+
+  private fun follow(route: PersonaRoute.Saved): Flow<StoredRow<PersonaRead>> =
+    reads.follow(route) { personaRead(route) }
+      .onEach { row -> if (row is StoredValue.Found) sessions.storedNow(route, row.value.stored.copy) }
+
+  private fun personaRead(route: PersonaRoute.Saved): Flow<PersonaRead?> = combine(
+    repository.persona(route.id).markedDefaultWhen(route.id, lookup.default()),
+    lorebooks.attachedTo(AttachTarget.Persona(route.id)).map { attached -> attached.mapTo(HashSet()) { it.id } },
+    lorebooks.lorebooks(),
+  ) { marked, links, all -> marked?.let { PersonaRead(StoredPersona(it.row, links), it.isDefault, all) } }
+}
+
+private class PersonaRead(val stored: StoredPersona, val isDefault: Boolean, val all: List<LorebookItem>)
+
+data class StoredPersona(val persona: Persona, val links: Set<Uuid>) {
+  val copy: PersonaCopy get() = PersonaCopy(persona.fields, links)
 }

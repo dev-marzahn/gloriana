@@ -4,6 +4,7 @@ import androidx.room.immediateTransaction
 import androidx.room.useWriterConnection
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import androidx.sqlite.execSQL
+import dev.marzahn.gloriana.logic.testing.guardedGlorianaDatabase
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
@@ -25,7 +26,7 @@ class TombstonesTest {
 
   @BeforeEach
   fun open() {
-    database = desktopGlorianaDatabase(dataDirectory)
+    database = guardedGlorianaDatabase(dataDirectory)
     tombstones = Tombstones(database, UpdatedAtClock(clock))
   }
 

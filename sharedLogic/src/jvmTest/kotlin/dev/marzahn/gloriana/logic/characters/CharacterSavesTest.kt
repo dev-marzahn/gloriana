@@ -255,7 +255,7 @@ class CharacterSavesTest {
       assertEquals("3", card.data.extension("other_app").getValue("mood").jsonPrimitive.content)
     }
     reimported.getValue(tamsin.id).map { library.character(it) }.forEach { again ->
-      assertEquals(EmbeddedLorebook.Held, again.embeddedLorebook)
+      assertEquals(listOf("River lore"), library.attachedLorebooks(again.id).map { it.name })
     }
   }
 

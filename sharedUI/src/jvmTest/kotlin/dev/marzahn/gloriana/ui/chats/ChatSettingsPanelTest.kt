@@ -19,6 +19,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.dp
 import dev.marzahn.gloriana.logic.chat.Chat
+import dev.marzahn.gloriana.ui.lorebooks.attach.ChatLorebooks
 import dev.marzahn.gloriana.ui.testing.opensCharacterPage
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.chat_character_deleted
@@ -53,6 +54,7 @@ class ChatSettingsPanelTest {
     backgroundRefused = false,
     logs = KeptLogs.Known(emptySet()),
     impersonation = null,
+    lorebooks = ChatLorebooks.None,
   )
 
   private class Recorded {
@@ -65,8 +67,10 @@ class ChatSettingsPanelTest {
     val actions = PanelActions(
       onOpen = {},
       onClose = {},
-      onOpenPicker = {},
+      onShow = {},
       onPick = { _, _ -> },
+      onAttachLorebook = {},
+      onDetachLorebook = {},
       onRename = { recorded.renames++ },
       onOpenContextLogs = { recorded.contextLogsOpened++ },
       onExport = {},

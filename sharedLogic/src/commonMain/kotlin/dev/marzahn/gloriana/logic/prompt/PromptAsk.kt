@@ -1,13 +1,11 @@
 package dev.marzahn.gloriana.logic.prompt
 
-import dev.marzahn.gloriana.logic.presets.ContinuePostfix
+import dev.marzahn.gloriana.logic.lorebook.activation.GenerationType
 import dev.marzahn.gloriana.logic.presets.WrapperPrompt
-import kotlin.uuid.Uuid
 
-sealed class PromptAsk(internal val closingInstruction: WrapperPrompt?) {
-  data object NextReply : PromptAsk(null)
-
-  data class Continuation(val messageId: Uuid, val postfix: ContinuePostfix) : PromptAsk(WrapperPrompt.ContinueNudge)
-
-  data object Impersonation : PromptAsk(WrapperPrompt.Impersonation)
+enum class PromptAsk(internal val closingInstruction: WrapperPrompt?, internal val generationType: GenerationType) {
+  NextReply(null, GenerationType.Normal),
+  NewSwipe(null, GenerationType.Swipe),
+  Continuation(WrapperPrompt.ContinueNudge, GenerationType.Continue),
+  Impersonation(WrapperPrompt.Impersonation, GenerationType.Impersonate),
 }

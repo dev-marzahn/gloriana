@@ -38,6 +38,7 @@ import dev.marzahn.gloriana.ui.components.tappable
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.ic_chevron_right
 import dev.marzahn.gloriana.ui.resources.ic_description
+import dev.marzahn.gloriana.ui.resources.ic_error
 import dev.marzahn.gloriana.ui.resources.ic_expand_more_20
 import dev.marzahn.gloriana.ui.resources.ic_unfold_less
 import dev.marzahn.gloriana.ui.resources.ic_unfold_more
@@ -48,6 +49,7 @@ import dev.marzahn.gloriana.ui.resources.log_origin_chat_history
 import dev.marzahn.gloriana.ui.resources.log_prompt
 import dev.marzahn.gloriana.ui.resources.log_prompt_order
 import dev.marzahn.gloriana.ui.resources.log_row_spoken
+import dev.marzahn.gloriana.ui.resources.log_row_spoken_with_ejs_error
 import dev.marzahn.gloriana.ui.resources.log_unfold_all
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import dev.marzahn.gloriana.ui.theme.withTabularFigures
@@ -57,6 +59,7 @@ import org.jetbrains.compose.resources.stringResource
 private const val FOLD_LINES = 8
 private val ChevronSize = 20.dp
 private val OriginIconSize = 14.dp
+private val ErrorIconSize = 16.dp
 private val FoldHeadHeight = 48.dp
 
 @Composable
@@ -99,7 +102,11 @@ private fun FoldRow(row: PromptRow, folded: Boolean, characterName: String, onTo
     is PromptRow.History -> stringResource(Res.string.log_origin_chat_history)
   }
   val origin = originLine(row)
-  val spoken = stringResource(Res.string.log_row_spoken, name, origin.text, spokenTokens(row.count))
+  val ejsErrors = (row as? PromptRow.Section)?.ejsErrors.orEmpty().map { ejsErrorLine(it) }
+  val head = stringResource(Res.string.log_row_spoken, name, origin.text, spokenTokens(row.count))
+  val spoken = ejsErrors.fold(head) { said, error ->
+    stringResource(Res.string.log_row_spoken_with_ejs_error, said, error)
+  }
   val state = stringResource(if (folded) Res.string.log_collapsed else Res.string.log_expanded)
   Column(Modifier.fillMaxWidth()) {
     Row(
@@ -132,6 +139,7 @@ private fun FoldRow(row: PromptRow, folded: Boolean, characterName: String, onTo
           Icon(painterResource(origin.icon), null, Modifier.size(OriginIconSize), tint = colors.textSubtle)
           Text(origin.text, style = type.labelSmall, color = colors.textSubtle)
         }
+        ejsErrors.forEach { EjsErrorLine(it) }
       }
       Count(row.count)
     }
@@ -143,6 +151,15 @@ private fun FoldRow(row: PromptRow, folded: Boolean, characterName: String, onTo
         }
       }
     }
+  }
+}
+
+@Composable
+private fun EjsErrorLine(text: String) {
+  val colors = GlorianaTheme.colors
+  Row(horizontalArrangement = Arrangement.spacedBy(GlorianaTheme.spacing.s6)) {
+    Icon(painterResource(Res.drawable.ic_error), null, Modifier.size(ErrorIconSize), tint = colors.dangerText)
+    Text(text, style = GlorianaTheme.type.material.labelSmall, color = colors.dangerText)
   }
 }
 

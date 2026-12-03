@@ -9,6 +9,8 @@ import dev.marzahn.gloriana.logic.connection.ConnectionRead
 import dev.marzahn.gloriana.logic.connection.ConnectionRepository
 import dev.marzahn.gloriana.logic.connection.ConnectionTokenFactors
 import dev.marzahn.gloriana.logic.connection.api.SecretsCheck
+import dev.marzahn.gloriana.logic.lorebook.LorebookRepository
+import dev.marzahn.gloriana.logic.lorebook.LorebookTimedStates
 import dev.marzahn.gloriana.logic.personas.PersonaPrompts
 import dev.marzahn.gloriana.logic.presets.PresetRepository
 import dev.marzahn.gloriana.logic.presets.StoredPreset
@@ -42,6 +44,8 @@ internal class ReplyPreparation(
   private val connections: ConnectionRepository,
   private val tokenFactors: ConnectionTokenFactors,
   private val secrets: SecretsCheck,
+  private val lorebooks: LorebookRepository,
+  private val timedStates: LorebookTimedStates,
 ) {
   suspend fun prepare(chatId: Uuid): Preparation =
     chats.chat(chatId).first()?.let { prepared(it) } ?: Preparation.Refused(ReplyStartResult.ChatGone)
@@ -68,6 +72,9 @@ internal class ReplyPreparation(
             character.character.pronouns,
             persona,
             preset.preset.content,
+            lorebooks.lorebooksForChat(chat.id),
+            timedStates.of(chat.id),
+            chat.characterIds.toSet(),
           ),
           preset.preset.name,
           connection.connection,

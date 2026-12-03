@@ -34,6 +34,7 @@ import dev.marzahn.gloriana.logic.connection.ConnectionFields
 import dev.marzahn.gloriana.logic.connection.api.ModelApiError
 import dev.marzahn.gloriana.logic.generation.ReplyFailure
 import dev.marzahn.gloriana.logic.generation.UnfinishedWhy
+import dev.marzahn.gloriana.ui.lorebooks.attach.ChatLorebooks
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.chat_character_deleted
 import dev.marzahn.gloriana.ui.resources.character_deleted_box
@@ -91,6 +92,7 @@ class ChatScreenTest {
     backgroundRefused = false,
     logs = logs,
     impersonation = null,
+    lorebooks = ChatLorebooks.None,
   )
 
   private class Recorded {
@@ -116,7 +118,7 @@ class ChatScreenTest {
       beforeInsert = { it() },
     ),
     notes = NoteActions({}, {}, {}, {}, {}),
-    panel = { PanelActions({}, {}, {}, { _, _ -> }, {}, {}, {}, {}, {}) },
+    panel = { PanelActions({}, {}, {}, { _, _ -> }, {}, {}, {}, {}, {}, {}, {}) },
     asks = AskActions({}, {}, {}, {}, {}, {}, {}, {}),
     onRetryLoading = {},
   )
@@ -138,7 +140,7 @@ class ChatScreenTest {
 
   @Composable
   private fun Content(ui: ChatUi, draft: TextFieldState, recorded: Recorded) {
-    val closed = PanelPlace(standingOpen = false, modalOpen = false, picking = null)
+    val closed = PanelPlace(standingOpen = false, modalOpen = false, subpage = null)
     ChatContent(ui, ComposerInput(draft, emptyList(), emptyFlow()), closed, actions(recorded), rememberChatTimes())
   }
 

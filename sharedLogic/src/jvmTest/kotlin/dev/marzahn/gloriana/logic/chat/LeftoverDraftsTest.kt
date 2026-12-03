@@ -102,6 +102,19 @@ class LeftoverDraftsTest {
   }
 
   @Test
+  fun aContinueDraftWithOnlyReasoningLeavesTheSwipeTextAsItWas() = runTest {
+    ChatLibrary(directory).use { library ->
+      val chat = library.started(library.newChat(library.character(firstMessage = "Hello.")))
+      val greeting = library.messages(chat.id).single()
+      library.draft(greeting.id, reasoning = "thinking", continuesSwipe = 0)
+
+      assertTrue(library.leftoverDrafts.keepAsUnfinished())
+
+      assertEquals(Swipe(0, "Hello.", "thinking", SwipeEnd.Unfinished), library.messages(chat.id).single().shown)
+    }
+  }
+
+  @Test
   fun anEmptyDraftOnAReplyWithNoSwipesLeavesNoReply() = runTest {
     ChatLibrary(directory).use { library ->
       val chat = library.started(library.newChat(library.character(firstMessage = "")))

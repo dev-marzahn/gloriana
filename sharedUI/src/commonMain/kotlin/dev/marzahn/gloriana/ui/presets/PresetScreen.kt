@@ -74,14 +74,15 @@ internal fun rememberPresetPage(part: PresetPart): PresetViewModel {
   val sessions: PresetSessions = koinInject()
   LaunchedEffect(viewModel, part.presetId) { viewModel.show(part.presetId) }
   val state by viewModel.state.collectAsStateWithLifecycle()
-  CloseWhenGone(Destination.Library, part, gone = state == PresetPageState.Gone)
+  val shown = state as? PresetPageState.Shown
+  CloseWhenGone(Destination.Library, part, gone = state == PresetPageState.Gone || shown?.lacksPartOf(part) == true)
   if (part is PresetRoute) {
     val id = part.presetId
     CloseSessionOffScreen(part) { sessions.closed(id) }
     GuardLeaving(
       part,
       PageLeaving(
-        copy = (state as? PresetPageState.Shown)?.let { savedItemLeaveCopy(it.name) },
+        copy = shown?.let { savedItemLeaveCopy(it.name) },
         losesEdits = { (viewModel.state.value as? PresetPageState.Shown)?.losesEditsOnLeave == true },
         discard = { sessions.discard(id) },
       ),
@@ -89,6 +90,9 @@ internal fun rememberPresetPage(part: PresetPart): PresetViewModel {
   }
   return viewModel
 }
+
+private fun PresetPageState.Shown.lacksPartOf(part: PresetPart): Boolean =
+  part is PresetEntryRoute && entry(part.entryId) == null
 
 @Composable
 fun PresetScreen(route: PresetRoute, modifier: Modifier = Modifier) {

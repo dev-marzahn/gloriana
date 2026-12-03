@@ -19,6 +19,7 @@ import java.nio.file.Path
 import java.util.zip.ZipEntry
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
 import kotlin.uuid.Uuid
@@ -147,7 +148,17 @@ class CardRoundTripTest {
       ),
       tamsin.assets,
     )
-    assertTrue(tamsin.kept.hasEmbeddedLorebook)
+  }
+
+  @Test
+  fun aCharxEmbeddedLorebookIsAttachedToItsCharacter() = runTest {
+    val tamsin = library.importedCharacter(ImporterCorpus.charx)
+
+    val lorebook = library.attachedLorebooks(tamsin.id).single()
+    assertEquals("River lore", lorebook.name)
+    assertEquals(listOf(listOf("ford")), lorebook.entries.map { it.fields.keys })
+    assertEquals(listOf("The ford floods in spring."), lorebook.entries.map { it.fields.content })
+    assertFalse(tamsin.kept.hasEmbeddedLorebook)
   }
 
   @Test

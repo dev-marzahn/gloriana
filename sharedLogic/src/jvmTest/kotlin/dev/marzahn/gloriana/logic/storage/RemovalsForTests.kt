@@ -1,0 +1,31 @@
+package dev.marzahn.gloriana.logic.storage
+
+import dev.marzahn.gloriana.logic.chat.ChatLookup
+import dev.marzahn.gloriana.logic.lorebook.storage.AttachmentRows
+import dev.marzahn.gloriana.logic.lorebook.storage.LorebookLinkRemovals
+import dev.marzahn.gloriana.logic.lorebook.storage.TimedStateWrites
+import dev.marzahn.gloriana.logic.prompt.AssemblyWritesCommit
+import dev.marzahn.gloriana.logic.variables.VariableRepository
+import dev.marzahn.gloriana.logic.variables.storage.ChatVariableRemovals
+import dev.marzahn.gloriana.logic.variables.storage.VariableRowWrites
+
+internal fun GlorianaDatabase.lorebookLinkRemoval(clock: UpdatedAtClock): LorebookLinkRemoval =
+  LorebookLinkRemovals(lorebookDao(), lorebookAttachmentDao(), lorebookTimedStateDao(), clock)
+
+internal fun GlorianaDatabase.attachmentRows(clock: UpdatedAtClock): AttachmentRows =
+  AttachmentRows(lorebookDao(), lorebookAttachmentDao(), clock, Tombstones(this, clock))
+
+internal fun GlorianaDatabase.chatVariableRemoval(clock: UpdatedAtClock): ChatVariableRemoval =
+  ChatVariableRemovals(variableDao(), clock)
+
+internal fun GlorianaDatabase.variableRowWrites(clock: UpdatedAtClock) =
+  VariableRowWrites(this, variableDao(), ChatLookup(chatDao()), UuidV7IdFactory, clock, Tombstones(this, clock))
+
+internal fun GlorianaDatabase.variableRepository(clock: UpdatedAtClock): VariableRepository =
+  VariableRepository(variableDao(), variableRowWrites(clock))
+
+internal fun GlorianaDatabase.assemblyWritesCommit(clock: UpdatedAtClock): AssemblyWritesCommit = AssemblyWritesCommit(
+  this,
+  variableRowWrites(clock),
+  TimedStateWrites(this, lorebookTimedStateDao(), ChatLookup(chatDao()), UuidV7IdFactory, clock),
+)

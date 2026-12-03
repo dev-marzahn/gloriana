@@ -36,25 +36,17 @@ private const val NOT_MOVED_KEY = "not-moved"
 class ReorderableList internal constructor(
   private val mode: ReorderMode,
   internal val moves: UserOrderMoves<*>,
-  val listState: LazyListState,
+  listState: LazyListState,
   internal val lift: RowLift<Uuid>,
   internal val keyOf: (Uuid) -> Any,
   notMoved: State<NotMoved?>,
   saved: State<SavedMove?>,
-) {
+) : KeyedList(listState) {
   val active: Boolean get() = mode.active
 
   internal val notMoved: NotMoved? by notMoved
 
   internal val saved: SavedMove? by saved
-
-  private var itemKeys: List<Any?> = emptyList()
-
-  internal fun indexOf(key: Any): Int = itemKeys.indexOf(key)
-
-  internal fun listed(keys: List<Any?>) {
-    itemKeys = keys
-  }
 
   fun control(kind: String, rowCount: Int): ReorderControl? =
     ReorderControl(kind, active, mode::start, mode::end)
@@ -115,10 +107,8 @@ fun <T> ReorderableColumn(
   FollowArrangedOrder(order)
   LaunchedEffect(list, rows.size) { list.rowsListed(rows.size) }
   Box(modifier) {
-    LazyColumn(Modifier.fillMaxSize(), state = list.listState, contentPadding = contentPadding) {
-      val keys = KeyRecordingScope(this)
-      ReorderableListScope(keys, order, rows, identity.id).content()
-      list.listed(keys.keys)
+    KeyedColumn(list, contentPadding, Modifier.fillMaxSize()) {
+      ReorderableListScope(this, order, rows, identity.id).content()
     }
     val saved = list.saved
     ReorderAnnouncement(order, saved?.let { ReorderNews(movedText(order, it.name, it.id), it.serial) })

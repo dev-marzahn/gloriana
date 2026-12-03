@@ -3,6 +3,7 @@ package dev.marzahn.gloriana.logic.chat
 import dev.marzahn.gloriana.logic.characters.ChatsOfDeletedCharacter
 import dev.marzahn.gloriana.logic.chat.file.ChatRowsForTests
 import dev.marzahn.gloriana.logic.chat.file.TestSwipe
+import dev.marzahn.gloriana.logic.prompt.AssemblyWrites
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.io.TempDir
@@ -23,7 +24,7 @@ class ChatListTest {
     ChatLibrary(directory).use { library ->
       val ada = library.character()
       val chat = library.started(library.newChat(ada))
-      val draft = checkNotNull(library.replyRows.startReply(chat.id, "Hi Ada", ada.id))
+      val draft = checkNotNull(library.replyRows.startReply(chat.id, "Hi Ada", ada.id, AssemblyWrites.None))
 
       val listed = library.repository.chats().first().single()
 
@@ -33,7 +34,7 @@ class ChatListTest {
       assertEquals(MessageRole.User to "Hi Ada", listed.latestText?.said())
       assertEquals(SwipeState.Complete, listed.latest?.state)
 
-      library.replyRows.settle(draft, ReplyText("Hello", ""), SwipeEnd.Failed(logId = null))
+      library.replyRows.settle(draft, ReplyText("Hello", ""), SwipeEnd.Failed(logId = null), AssemblyWrites.None)
       val settled = library.repository.chats().first().single()
 
       assertEquals(MessageRole.Character to "Hello", settled.latestText?.said())
@@ -147,7 +148,7 @@ class ChatListTest {
       assertEquals(listOf(newer.id, older.id), library.repository.chats().first().map { it.id })
 
       library.clock.epochMillis += 1.minutes.inWholeMilliseconds
-      library.replyRows.startReply(older.id, "Back again", ada.id)
+      library.replyRows.startReply(older.id, "Back again", ada.id, AssemblyWrites.None)
 
       assertEquals(listOf(older.id, newer.id), library.repository.chats().first().map { it.id })
     }

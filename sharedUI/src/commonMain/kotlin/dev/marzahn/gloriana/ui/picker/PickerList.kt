@@ -29,23 +29,31 @@ class PickerMatch<T>(val item: T, val inName: IntRange?, val inLine: IntRange?)
 sealed interface PickerList<T> {
   val total: Int
 
-  class Browsing<T>(val current: T?, val all: List<T>) : PickerList<T> {
+  class Browsing<T>(val current: CurrentSlot<T>?, val all: List<T>) : PickerList<T> {
     override val total: Int get() = all.size
   }
 
   class Searching<T>(val query: String, val matches: List<PickerMatch<T>>, override val total: Int) : PickerList<T>
 }
 
+class CurrentSlot<T>(val item: T, val heading: StringResource)
+
+class PickerCurrent<T>(private val heading: StringResource, val isCurrent: (T) -> Boolean) {
+  fun slotAmong(items: List<T>): CurrentSlot<T>? = items.firstOrNull(isCurrent)?.let { CurrentSlot(it, heading) }
+}
+
 class PickerOptions<T>(
   val items: List<T>,
   val key: (T) -> Any,
-  val isCurrent: (T) -> Boolean,
   private val name: (T) -> String?,
   private val line: (T) -> String?,
+  private val current: PickerCurrent<T>? = null,
 ) {
+  fun isCurrent(item: T): Boolean = current?.isCurrent(item) == true
+
   fun listFor(query: String): PickerList<T> {
     val needle = query.trim()
-    if (needle.isEmpty()) return PickerList.Browsing(items.firstOrNull(isCurrent), items)
+    if (needle.isEmpty()) return PickerList.Browsing(current?.slotAmong(items), items)
     val matches = items.mapNotNull { item ->
       val inName = name(item)?.rangeOf(needle)
       val inLine = line(item)?.rangeOf(needle)
@@ -55,12 +63,7 @@ class PickerOptions<T>(
   }
 }
 
-class PickerText(
-  val search: PluralStringResource,
-  val currentHeading: StringResource,
-  val allHeading: StringResource,
-  val noMatch: StringResource,
-)
+class PickerText(val search: PluralStringResource, val allHeading: StringResource, val noMatch: StringResource)
 
 @Composable
 fun <T> ColumnScope.SearchablePickerList(
@@ -90,10 +93,9 @@ private fun <T> LazyListScope.browsingRows(
   text: PickerText,
   row: @Composable (PickerMatch<T>, Boolean) -> Unit,
 ) {
-  val current = list.current
-  if (current != null) {
-    item(key = "current-heading") { GroupLabel(stringResource(text.currentHeading), topLevelListInset) }
-    item(key = "current") { row(PickerMatch(current, null, null), true) }
+  list.current?.let { current ->
+    item(key = "current-heading") { GroupLabel(stringResource(current.heading), topLevelListInset) }
+    item(key = "current") { row(PickerMatch(current.item, null, null), true) }
   }
   item(key = "all-heading") { GroupLabel(stringResource(text.allHeading, list.total), topLevelListInset) }
   items(list.all, key = { "all-${options.key(it)}" }) { item ->

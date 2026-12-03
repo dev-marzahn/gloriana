@@ -7,7 +7,17 @@ naming:
 
 complexity:
   TooManyFunctions:
-    ignoreAnnotated: ['Dao']
+    ignoreAnnotated: ['Dao', 'Database']
+    excludes:
+      - '**/test/**'
+      - '**/androidTest/**'
+      - '**/commonTest/**'
+      - '**/jvmTest/**'
+      - '**/androidUnitTest/**'
+      - '**/androidInstrumentedTest/**'
+      - '**/jsTest/**'
+      - '**/iosTest/**'
+      - '**/logicTesting/**'
 
 Compose:
   Material2:

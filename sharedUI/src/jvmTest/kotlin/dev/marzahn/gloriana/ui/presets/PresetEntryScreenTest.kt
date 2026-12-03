@@ -3,6 +3,7 @@ package dev.marzahn.gloriana.ui.presets
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.hasClickAction
@@ -23,6 +24,7 @@ import dev.marzahn.gloriana.logic.presets.PresetRepository
 import dev.marzahn.gloriana.logic.presets.StoredPreset
 import dev.marzahn.gloriana.ui.navigation.Destination
 import dev.marzahn.gloriana.ui.navigation.LocalShellNavigator
+import dev.marzahn.gloriana.ui.navigation.ShellNavigator
 import dev.marzahn.gloriana.ui.navigation.rememberShellNavigator
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.entry_in_chat_title
@@ -38,6 +40,7 @@ import kotlin.io.path.writeText
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
+import kotlin.uuid.Uuid
 
 private const val WAIT_MILLIS = 10_000L
 
@@ -91,6 +94,28 @@ class PresetEntryScreenTest {
 
       val shown = checkNotNull(sessions.current(stored.id).unsaved).draft.entries.last()
       assertEquals(EntryPlacement.InChat(4), shown.placement)
+    }
+  }
+
+  @Test
+  fun aPageOfAnEntryThePresetNoLongerHasCloses() = runComposeUiTest {
+    LiveLibrary.use { library ->
+      val stored = library.deepPreset()
+      val route = PresetEntryRoute(stored.id, Uuid.random())
+      lateinit var navigator: ShellNavigator
+
+      setContent {
+        library.Show {
+          navigator = rememberShellNavigator(Destination.Library)
+          remember(navigator) { navigator.push(route, Destination.Library) }
+          CompositionLocalProvider(LocalShellNavigator provides navigator) {
+            Box(Modifier.size(400.dp, 900.dp)) {
+              GlorianaTheme(WidthClass.of(400.dp)) { PresetEntryScreen(route) }
+            }
+          }
+        }
+      }
+      waitUntil(timeoutMillis = WAIT_MILLIS) { route !in navigator.stack(Destination.Library) }
     }
   }
 }

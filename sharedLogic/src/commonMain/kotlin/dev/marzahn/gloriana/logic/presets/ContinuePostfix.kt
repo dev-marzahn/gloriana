@@ -7,8 +7,6 @@ enum class ContinuePostfix(internal val text: String) {
   TwoNewlines("\n\n"),
   ;
 
-  internal fun prefilled(message: String): String = message + joint(message)
-
   internal fun leading(message: String, added: String): String =
     if (added.firstOrNull()?.isWhitespace() != false) added else joint(message) + added
 

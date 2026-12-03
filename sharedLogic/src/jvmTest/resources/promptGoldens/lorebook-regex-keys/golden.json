@@ -1,0 +1,54 @@
+[
+  {
+    "messages": [
+      {
+        "role": "system",
+        "content": "This is an ongoing story between Ada and User. Continue it with Ada's next reply, in character."
+      },
+      {
+        "role": "system",
+        "content": "Regex secondary\nBroken regex\nWord boundary\nIgnoring case\nPlain regex"
+      },
+      {
+        "role": "system",
+        "content": "[The story starts here.]"
+      },
+      {
+        "role": "assistant",
+        "content": "Hello, User. I am Ada."
+      },
+      {
+        "role": "user",
+        "content": "Is the lantern lit, Ada? The lighthouse is dim. a /[a/ b"
+      }
+    ]
+  },
+  {
+    "messages": [
+      {
+        "role": "system",
+        "content": "This is an ongoing story between Ada and User. Continue it with Ada's next reply, in character."
+      },
+      {
+        "role": "system",
+        "content": "[The story starts here.]"
+      },
+      {
+        "role": "assistant",
+        "content": "Hello, User. I am Ada."
+      },
+      {
+        "role": "user",
+        "content": "Is the lantern lit, Ada? The lighthouse is dim. a /[a/ b"
+      },
+      {
+        "role": "assistant",
+        "content": "Hello from the stub host. This reply arrives in parts."
+      },
+      {
+        "role": "user",
+        "content": "Nothing here."
+      }
+    ]
+  }
+]

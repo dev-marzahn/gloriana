@@ -17,7 +17,9 @@ import dev.marzahn.gloriana.ui.components.PanelRow
 import dev.marzahn.gloriana.ui.components.PronounFields
 import dev.marzahn.gloriana.ui.components.textWithCode
 import dev.marzahn.gloriana.ui.lists.ScrollViewport
+import dev.marzahn.gloriana.ui.lorebooks.attach.LorebookAttachments
 import dev.marzahn.gloriana.ui.resources.Res
+import dev.marzahn.gloriana.ui.resources.attach_hint_character
 import dev.marzahn.gloriana.ui.resources.character_name_hint
 import dev.marzahn.gloriana.ui.resources.character_no_name
 import dev.marzahn.gloriana.ui.resources.field_description
@@ -88,6 +90,14 @@ private fun sentRows(input: PanelInput): List<PanelRow> = listOf(
   { LongTextRow(input, CharacterText.MainPrompt, Res.string.field_main_prompt, overridesHint()) },
   { LongTextRow(input, CharacterText.PostHistoryInstructions, Res.string.field_post_history, overridesHint()) },
   { NoteRow(input) },
+  {
+    LorebookAttachments(
+      input.page.attachments,
+      stringResource(Res.string.attach_hint_character),
+      input.enabled,
+      onEdit = { input.edit(CharacterEdit.Lorebooks(it)) },
+    )
+  },
 )
 
 @Composable

@@ -4,6 +4,7 @@ import androidx.room.Database
 import androidx.room.RoomDatabase
 import androidx.room.TypeConverters
 import androidx.room.migration.Migration
+import androidx.sqlite.SQLiteDriver
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import dev.marzahn.gloriana.logic.characters.storage.AddCharacters
 import dev.marzahn.gloriana.logic.characters.storage.CharacterAssetEntity
@@ -29,6 +30,14 @@ import dev.marzahn.gloriana.logic.connection.storage.AddTokenFactor
 import dev.marzahn.gloriana.logic.connection.storage.ConnectionDao
 import dev.marzahn.gloriana.logic.connection.storage.ConnectionEntity
 import dev.marzahn.gloriana.logic.connection.storage.ContextSizeFromHost
+import dev.marzahn.gloriana.logic.lorebook.storage.LorebookAttachmentDao
+import dev.marzahn.gloriana.logic.lorebook.storage.LorebookAttachmentEntity
+import dev.marzahn.gloriana.logic.lorebook.storage.LorebookDao
+import dev.marzahn.gloriana.logic.lorebook.storage.LorebookEntity
+import dev.marzahn.gloriana.logic.lorebook.storage.LorebookEntryEntity
+import dev.marzahn.gloriana.logic.lorebook.storage.LorebookPlacesDao
+import dev.marzahn.gloriana.logic.lorebook.storage.LorebookTimedStateDao
+import dev.marzahn.gloriana.logic.lorebook.storage.LorebookTimedStateEntity
 import dev.marzahn.gloriana.logic.personas.storage.AddPersonas
 import dev.marzahn.gloriana.logic.personas.storage.PersonaDao
 import dev.marzahn.gloriana.logic.personas.storage.PersonaEntity
@@ -39,12 +48,15 @@ import dev.marzahn.gloriana.logic.presets.storage.PresetEntryEntity
 import dev.marzahn.gloriana.logic.presets.storage.PresetGroupEntity
 import dev.marzahn.gloriana.logic.settings.storage.LibrarySettingDao
 import dev.marzahn.gloriana.logic.settings.storage.LibrarySettingEntity
+import dev.marzahn.gloriana.logic.variables.storage.ChatVariableEntity
+import dev.marzahn.gloriana.logic.variables.storage.GlobalVariableEntity
+import dev.marzahn.gloriana.logic.variables.storage.VariableDao
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 
 internal const val DATABASE_FILE_NAME = "library.db"
-internal const val DATABASE_VERSION = 12
+internal const val DATABASE_VERSION = 13
 
 @Database(
   entities = [
@@ -63,6 +75,12 @@ internal const val DATABASE_VERSION = 12
     MessageEntity::class,
     SwipeEntity::class,
     SwipeDraftEntity::class,
+    LorebookEntity::class,
+    LorebookEntryEntity::class,
+    LorebookAttachmentEntity::class,
+    LorebookTimedStateEntity::class,
+    ChatVariableEntity::class,
+    GlobalVariableEntity::class,
   ],
   version = DATABASE_VERSION,
 )
@@ -89,6 +107,16 @@ abstract class GlorianaDatabase : RoomDatabase() {
   internal abstract fun chatRemovalDao(): ChatRemovalDao
 
   internal abstract fun swipeDraftDao(): SwipeDraftDao
+
+  internal abstract fun lorebookDao(): LorebookDao
+
+  internal abstract fun lorebookAttachmentDao(): LorebookAttachmentDao
+
+  internal abstract fun lorebookTimedStateDao(): LorebookTimedStateDao
+
+  internal abstract fun lorebookPlacesDao(): LorebookPlacesDao
+
+  internal abstract fun variableDao(): VariableDao
 }
 
 internal val migrations: List<Migration> =
@@ -104,15 +132,18 @@ internal val migrations: List<Migration> =
     AddContinuedSwipe,
     AddFailedLog,
     AddSupersededSwipes,
+    AddLorebooksAndVariables,
   )
 
 internal fun RoomDatabase.Builder<GlorianaDatabase>.buildGlorianaDatabase(
   queries: CoroutineDispatcher = Dispatchers.IO,
-): GlorianaDatabase = withBundledDriver(queries).addMigrations(*migrations.toTypedArray()).build()
+  driver: SQLiteDriver = BundledSQLiteDriver(),
+): GlorianaDatabase = withDriver(queries, driver).addMigrations(*migrations.toTypedArray()).build()
 
-internal fun <T : RoomDatabase> RoomDatabase.Builder<T>.withBundledDriver(
+internal fun <T : RoomDatabase> RoomDatabase.Builder<T>.withDriver(
   queries: CoroutineDispatcher,
+  driver: SQLiteDriver,
 ): RoomDatabase.Builder<T> =
-  setDriver(BundledSQLiteDriver())
+  setDriver(driver)
     .setQueryCoroutineContext(queries)
     .setJournalMode(RoomDatabase.JournalMode.WRITE_AHEAD_LOGGING)

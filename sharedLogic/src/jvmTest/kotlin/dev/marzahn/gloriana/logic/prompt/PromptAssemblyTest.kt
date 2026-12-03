@@ -8,10 +8,19 @@ import dev.marzahn.gloriana.logic.chat.ChatMessage
 import dev.marzahn.gloriana.logic.chat.MessageRole
 import dev.marzahn.gloriana.logic.chat.Swipe
 import dev.marzahn.gloriana.logic.chat.SwipeEnd
+import dev.marzahn.gloriana.logic.connection.api.ExampleSide
+import dev.marzahn.gloriana.logic.connection.api.ExampleSpeaker
+import dev.marzahn.gloriana.logic.connection.api.ExampleTurnSection
 import dev.marzahn.gloriana.logic.connection.api.SectionRole
 import dev.marzahn.gloriana.logic.connection.api.SectionRole.Assistant
 import dev.marzahn.gloriana.logic.connection.api.SectionRole.System
 import dev.marzahn.gloriana.logic.connection.api.SectionRole.User
+import dev.marzahn.gloriana.logic.lorebook.AppliedLorebook
+import dev.marzahn.gloriana.logic.lorebook.EntryPosition
+import dev.marzahn.gloriana.logic.lorebook.Lorebook
+import dev.marzahn.gloriana.logic.lorebook.LorebookEntry
+import dev.marzahn.gloriana.logic.lorebook.LorebookEntryFields
+import dev.marzahn.gloriana.logic.lorebook.LorebookScope
 import dev.marzahn.gloriana.logic.personas.PersonaInPrompt
 import dev.marzahn.gloriana.logic.presets.ContinuePostfix
 import dev.marzahn.gloriana.logic.presets.EntryPlacement
@@ -21,9 +30,12 @@ import dev.marzahn.gloriana.logic.presets.PresetEntry
 import dev.marzahn.gloriana.logic.presets.WrapperPrompt
 import dev.marzahn.gloriana.logic.presets.WrapperPrompts
 import dev.marzahn.gloriana.logic.prompt.macros.fixedMoment
+import dev.marzahn.gloriana.logic.template.ejs.ejsInTests
+import dev.marzahn.gloriana.logic.variables.Variables
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertIs
 import kotlin.uuid.Uuid
 
 private fun entry(
@@ -54,23 +66,45 @@ private val fullOrder = listOf(
   entry("jailbreak", "Stay in character."),
 )
 
+private fun assembledPrompt(
+  character: CharacterFields,
+  entries: List<PresetEntry> = fullOrder,
+  messages: List<ChatMessage> = emptyList(),
+  wrappers: WrapperPrompts = WrapperPrompts.Defaults,
+  lorebooks: List<AppliedLorebook> = emptyList(),
+  ask: PromptAsk = PromptAsk.NextReply,
+): AssembledPrompt = runBlocking {
+  PromptAssembly(lengthCounter(), ejsInTests).assemble(
+    PromptSource(
+      character,
+      Pronouns.None,
+      persona,
+      PresetContent(entries, wrappers, ContinuePostfix.Default),
+      lorebooks,
+      chatCharacters = emptySet(),
+    ),
+    messages,
+    ask,
+    fixedMoment,
+    Uuid.random(),
+    target(contextTokens = Int.MAX_VALUE),
+    Variables.None,
+  )
+}
+
 private fun assembled(
   character: CharacterFields,
   entries: List<PresetEntry> = fullOrder,
   messages: List<ChatMessage> = emptyList(),
   wrappers: WrapperPrompts = WrapperPrompts.Defaults,
   ask: PromptAsk = PromptAsk.NextReply,
-): List<Pair<SectionRole, String>> = runBlocking {
-  val prompt = PromptAssembly(lengthCounter()).assemble(
-    PromptSource(character, Pronouns.None, persona, PresetContent(entries, wrappers, ContinuePostfix.Default)),
-    messages,
-    ask,
-    fixedMoment,
-    Uuid.random(),
-    target(contextTokens = Int.MAX_VALUE),
-  )
-  prompt.promptSections.map { it.role to it.text }
-}
+): List<Pair<SectionRole, String>> =
+  assembledPrompt(character, entries, messages, wrappers, ask = ask).promptSections.map { it.role to it.text }
+
+private fun constantLore(comment: String, position: EntryPosition) = LorebookEntry(
+  Uuid.random(),
+  LorebookEntryFields(comment = comment, content = comment, constant = true, position = position, depth = 4),
+)
 
 class PromptAssemblyTest {
   @Test
@@ -96,7 +130,8 @@ class PromptAssemblyTest {
         System to "calm",
         System to "Sam arrives at night.",
         System to WrapperPrompt.NewExampleChat.default(),
-        System to "Sam: Hi\nAda: Hello",
+        System to "Hi",
+        System to "Hello",
         System to WrapperPrompt.NewChat.default(),
         Assistant to "Welcome, Sam.",
         User to "Thanks",
@@ -194,66 +229,99 @@ class PromptAssemblyTest {
   }
 
   @Test
+  fun everythingAtOneDepthAndRoleIsOneMessagePresetFirstThenAuthorsNoteCharacterNoteAndLoreEachLoggedApart() {
+    val note = CharacterNote("Note for {{char}}", 4, NoteRole.System)
+    val character = CharacterFields(name = "Ada", characterNote = note)
+    val entries = listOf(
+      marker("chatHistory"),
+      entry("first", "First preset", placement = EntryPlacement.InChat(4)),
+      entry("second", "Second preset", placement = EntryPlacement.InChat(4)),
+    )
+    val lore = listOf(
+      constantLore("Depth lore", EntryPosition.AtDepth),
+      constantLore("Note lore", EntryPosition.AuthorsNoteTop),
+    )
+    val world = Lorebook(Uuid.random(), "World", true, lore)
+
+    val prompt = assembledPrompt(
+      character,
+      entries,
+      listOf(message(MessageRole.User, "Hi")),
+      WrapperPrompts.Defaults.with(WrapperPrompt.NewChat, ""),
+      listOf(AppliedLorebook(world, LorebookScope.Global)),
+    )
+
+    val merged = assertIs<CountedSection.Merged>(prompt.sections.first())
+    assertEquals(
+      System to "First preset\nSecond preset\nNote lore\nNote for Ada\nDepth lore",
+      merged.section.role to merged.section.text,
+    )
+    assertEquals(
+      listOf(
+        SectionOrigin.Entry("first", null) to "First preset",
+        SectionOrigin.Entry("second", null) to "Second preset",
+        SectionOrigin.Lorebook("Note lore") to "Note lore",
+        SectionOrigin.CharacterNote to "Note for Ada",
+        SectionOrigin.Lorebook("Depth lore") to "Depth lore",
+      ),
+      merged.parts.map { it.origin to it.text },
+    )
+    assertEquals(merged.section.text.length, merged.count.tokens)
+    assertEquals(merged.parts.map { it.text.length }, merged.parts.map { it.count.tokens })
+    assertEquals(listOf(User to "Hi"), prompt.promptSections.drop(1).map { it.role to it.text })
+  }
+
+  @Test
   fun inChatSectionsAreDroppedWhenThePresetSendsNoHistory() {
     val entries = listOf(entry("main", "Main"), entry("note", "Note", placement = EntryPlacement.InChat(0)))
 
     assertEquals(listOf(System to "Main"), assembled(CharacterFields(name = "Ada"), entries))
   }
 
-  private fun continuing(last: String, ask: (earlier: ChatMessage, latest: ChatMessage) -> PromptAsk) = run {
-    val earlier = message(MessageRole.Character, "Earlier.")
-    val latest = message(MessageRole.Character, last)
-    assembled(
+  @Test
+  fun theContinuedMessageIsSentAsStoredBeforeTheContinueNudge() {
+    val sections = assembled(
       CharacterFields(name = "Ada"),
       listOf(marker("chatHistory")),
-      listOf(earlier, latest),
-      WrapperPrompts.Defaults.with(WrapperPrompt.NewChat, "").with(WrapperPrompt.ContinueNudge, ""),
-      ask(earlier, latest),
+      listOf(message(MessageRole.Character, "Earlier."), message(MessageRole.Character, "In parts.")),
+      WrapperPrompts.Defaults.with(WrapperPrompt.NewChat, ""),
+      PromptAsk.Continuation,
     )
-  }
 
-  private fun continuing(last: String, postfix: ContinuePostfix) =
-    continuing(last) { _, latest -> PromptAsk.Continuation(latest.id, postfix) }
-
-  @Test
-  fun theContinuedMessageIsSentWithThePresetsPostfix() {
     assertEquals(
-      mapOf(
-        ContinuePostfix.Empty to "In parts.",
-        ContinuePostfix.Space to "In parts. ",
-        ContinuePostfix.Newline to "In parts.\n",
-        ContinuePostfix.TwoNewlines to "In parts.\n\n",
+      listOf(
+        Assistant to "Earlier.",
+        Assistant to "In parts.",
+        System to WrapperPrompt.ContinueNudge.default(),
       ),
-      ContinuePostfix.entries.associateWith { postfix -> continuing("In parts.", postfix).last().second },
-    )
-    assertEquals(Assistant to "Earlier.", continuing("In parts.", ContinuePostfix.Newline).first())
-  }
-
-  @Test
-  fun aContinuedMessageEndingInWhiteSpaceAndAnyOtherAskGetNoPostfix() {
-    assertEquals(Assistant to "In parts.\n", continuing("In parts.\n", ContinuePostfix.Space).last())
-    assertEquals(
-      Assistant to "In parts.",
-      continuing("In parts.") { _, _ -> PromptAsk.NextReply }.last(),
+      sections,
     )
   }
 
   @Test
-  fun thePostfixGoesOnTheMessageTheAskNamesAndNoOther() {
-    assertEquals(
-      listOf(Assistant to "Earlier. ", Assistant to "In parts."),
-      continuing("In parts.") { earlier, _ -> PromptAsk.Continuation(earlier.id, ContinuePostfix.Space) },
+  fun eachExampleBlockGetsItsOwnHeadingAndASectionPerSpeakerTurn() {
+    val character = CharacterFields(
+      name = "Ada",
+      exampleMessages = "<start>\n{{user}}: One\n{{char}}: Two\nmore\n<START>\n\n" +
+        "<START>Notes only<START>{{char}}: Three",
     )
-  }
 
-  @Test
-  fun eachExampleBlockGetsItsOwnHeading() {
-    val character = CharacterFields(name = "Ada", exampleMessages = "<start>\nOne\n<START>\n\n<START>Two")
-
-    val sections = assembled(character, listOf(marker("dialogueExamples")))
+    val sections = assembledPrompt(character, listOf(marker("dialogueExamples"))).promptSections
 
     val heading = WrapperPrompt.NewExampleChat.default()
-    assertEquals(listOf(System to heading, System to "One", System to heading, System to "Two"), sections)
+    val sam = ExampleSpeaker(ExampleSide.User, "Sam")
+    val ada = ExampleSpeaker(ExampleSide.Character, "Ada")
+    assertEquals(
+      listOf(
+        Triple(System, heading, null),
+        Triple(System, "One", sam),
+        Triple(System, "Two\nmore", ada),
+        Triple(System, heading, null),
+        Triple(System, heading, null),
+        Triple(System, "Three", ada),
+      ),
+      sections.map { Triple(it.role, it.text, (it as? ExampleTurnSection)?.speaker) },
+    )
   }
 }
 

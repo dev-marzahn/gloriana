@@ -17,7 +17,9 @@ internal interface FormatAdapter {
 
   fun keyValue(key: String): String
 
-  fun openingTurn(firstSpoken: SectionRole?): PromptSection? = null
+  fun sent(section: PromptSection): PromptSection = section
+
+  fun openingTurn(sections: List<PromptSection>): PromptSection? = null
 
   fun body(sections: List<PromptSection>, fields: ConnectionFields, samplers: SentSamplers): JsonObject
 
@@ -39,7 +41,8 @@ internal val ApiFormat.adapter: FormatAdapter
 
 val ApiFormat.reportsUsageOnRequest: Boolean get() = adapter.reportsUsageOnRequest
 
-internal fun ApiFormat.openingTurn(firstSpoken: SectionRole?): PromptSection? = adapter.openingTurn(firstSpoken)
+internal fun FormatAdapter.asSent(sections: List<PromptSection>): List<PromptSection> =
+  sections.map(::sent).let { sent -> sent + listOfNotNull(openingTurn(sent)) }
 
 internal val AuthorizationHeader: HeaderName = HeaderName.of(HttpHeaders.Authorization)
 

@@ -6,15 +6,30 @@ import dev.marzahn.gloriana.logic.chat.ChatMessage
 import dev.marzahn.gloriana.logic.chat.MessageRole
 import dev.marzahn.gloriana.logic.connection.ConnectionFields
 import dev.marzahn.gloriana.logic.connection.api.PromptSection
+import dev.marzahn.gloriana.logic.connection.promptBudget
+import dev.marzahn.gloriana.logic.lorebook.AppliedLorebook
+import dev.marzahn.gloriana.logic.lorebook.LorebookTimedState
+import dev.marzahn.gloriana.logic.lorebook.activation.FailedKey
+import dev.marzahn.gloriana.logic.lorebook.activation.FiredEntry
+import dev.marzahn.gloriana.logic.lorebook.activation.LoreBudget
+import dev.marzahn.gloriana.logic.lorebook.activation.LoreScan
+import dev.marzahn.gloriana.logic.lorebook.activation.LoreTurn
+import dev.marzahn.gloriana.logic.lorebook.activation.LorebookActivation
 import dev.marzahn.gloriana.logic.personas.PersonaInPrompt
 import dev.marzahn.gloriana.logic.presets.FilledWith
 import dev.marzahn.gloriana.logic.presets.PresetContent
 import dev.marzahn.gloriana.logic.presets.WrapperPrompt
 import dev.marzahn.gloriana.logic.prompt.macros.MacroContext
 import dev.marzahn.gloriana.logic.prompt.macros.MacroMoment
+import dev.marzahn.gloriana.logic.prompt.macros.expandMacros
+import dev.marzahn.gloriana.logic.template.ejs.EjsContext
+import dev.marzahn.gloriana.logic.template.ejs.EjsError
+import dev.marzahn.gloriana.logic.template.ejs.EjsRenderer
 import dev.marzahn.gloriana.logic.tokens.TokenCount
 import dev.marzahn.gloriana.logic.tokens.TokenCounter
 import dev.marzahn.gloriana.logic.tokens.TokenFactor
+import dev.marzahn.gloriana.logic.variables.VariableSession
+import dev.marzahn.gloriana.logic.variables.Variables
 import kotlin.uuid.Uuid
 
 class PromptSource(
@@ -22,9 +37,12 @@ class PromptSource(
   val characterPronouns: Pronouns,
   val persona: PersonaInPrompt,
   val preset: PresetContent,
+  val lorebooks: List<AppliedLorebook>,
+  val timedStates: List<LorebookTimedState> = emptyList(),
+  val chatCharacters: Set<Uuid>,
 ) {
-  fun macroContext(moment: MacroMoment, chatId: Uuid): MacroContext =
-    MacroContext.inChat(character, characterPronouns, persona, moment, chatId)
+  fun macroContext(moment: MacroMoment, chatId: Uuid, variables: VariableSession): MacroContext =
+    MacroContext.inChat(character, characterPronouns, persona, moment, chatId, variables)
 }
 
 sealed interface SectionOrigin {
@@ -38,22 +56,85 @@ sealed interface SectionOrigin {
 
   data object CharacterNote : SectionOrigin
 
+  data class Lorebook(val name: String) : SectionOrigin
+
+  data class MarkedLore(val marker: String, val entry: String) : SectionOrigin
+
   data object OpeningTurn : SectionOrigin
 
   data class Wrapper(val prompt: WrapperPrompt) : SectionOrigin
 }
 
-internal class AssembledSection(val section: PromptSection, val origin: SectionOrigin)
+internal class SectionPart(val origin: SectionOrigin, val text: String, val ejsErrors: List<EjsError>)
 
-class CountedSection(val section: PromptSection, val origin: SectionOrigin, val count: TokenCount)
+internal sealed interface AssembledSection {
+  val section: PromptSection
 
-class AssembledPrompt(val sections: List<CountedSection>, val dropped: List<CountedSection>, val total: TokenCount) {
+  class Single(
+    override val section: PromptSection,
+    val origin: SectionOrigin,
+    val ejsErrors: List<EjsError>,
+  ) : AssembledSection
+
+  class Merged(override val section: PromptSection, val parts: List<SectionPart>) : AssembledSection
+
+  val partsInIt: List<SectionPart>
+    get() = when (this) {
+      is Single -> listOf(SectionPart(origin, section.text, ejsErrors))
+      is Merged -> parts
+    }
+
+  companion object {
+    fun of(section: PromptSection, parts: List<SectionPart>): AssembledSection =
+      parts.singleOrNull()?.let { Single(section, it.origin, it.ejsErrors) } ?: Merged(section, parts)
+  }
+}
+
+class CountedPart(val origin: SectionOrigin, val text: String, val count: TokenCount, val ejsErrors: List<EjsError>)
+
+sealed interface CountedSection {
+  val section: PromptSection
+  val count: TokenCount
+
+  class Single(
+    override val section: PromptSection,
+    val origin: SectionOrigin,
+    override val count: TokenCount,
+    val ejsErrors: List<EjsError>,
+  ) : CountedSection
+
+  class Merged(
+    override val section: PromptSection,
+    val parts: List<CountedPart>,
+    override val count: TokenCount,
+  ) : CountedSection
+}
+
+val CountedSection.message: SectionOrigin.Message?
+  get() = (this as? CountedSection.Single)?.origin as? SectionOrigin.Message
+
+internal class SentSections(
+  val sections: List<CountedSection>,
+  val dropped: List<CountedSection>,
+  val total: TokenCount,
+)
+
+class AssembledPrompt(
+  val sections: List<CountedSection>,
+  val dropped: List<CountedSection>,
+  val total: TokenCount,
+  val writes: AssemblyWrites,
+  val lorebooks: List<String>,
+  val fired: List<FiredEntry>,
+  val seed: Long,
+  val failedKeys: List<FailedKey>,
+) {
   val promptSections: List<PromptSection> get() = sections.map { it.section }
 }
 
 class PromptTarget(val connection: ConnectionFields, val factor: TokenFactor)
 
-class PromptAssembly(private val counter: TokenCounter) {
+class PromptAssembly(private val counter: TokenCounter, private val ejs: EjsRenderer) {
   suspend fun assemble(
     source: PromptSource,
     messages: List<ChatMessage>,
@@ -61,8 +142,33 @@ class PromptAssembly(private val counter: TokenCounter) {
     moment: MacroMoment,
     chatId: Uuid,
     target: PromptTarget,
+    variables: Variables,
   ): AssembledPrompt {
-    val placed = place(gather(source, messages, ask, source.macroContext(moment, chatId)))
-    return withinBudget(placed, target, counter)
+    val session = VariableSession(variables)
+    val macros = source.macroContext(moment, chatId, session)
+    val context = EjsContext(source.character, source.persona, chatId, messages, source.lorebooks, moment)
+    val budget = LoreBudget.shareOf(target.connection.promptBudget) { text ->
+      counter.count(text, target.connection.model, target.factor).tokens
+    }
+    val (activation, gathering) = ejs.forGeneration(context).use { generation ->
+      val rendering = FieldRendering(source, generation, session, macros)
+      val scan = LoreScan.of(messages, source.character, source.persona) { rendering.scanned(it).text }
+      val turn = LoreTurn.of(messages, ask.generationType, moment.seed, source.timedStates, source.chatCharacters)
+      val lore =
+        LorebookActivation(expandKey = { it.expandMacros(macros) }, regex = generation::regex, render = rendering)
+      val activation = lore.activate(scan, source.lorebooks, budget, turn)
+      activation to gather(source, messages, ask, rendering, activation.fired)
+    }
+    val sent = withinBudget(place(gathering), target, counter)
+    return AssembledPrompt(
+      sections = sent.sections,
+      dropped = sent.dropped,
+      total = sent.total,
+      writes = AssemblyWrites(session.changes(), activation.timedWrites),
+      lorebooks = activation.scanned.map { it.lorebook.name },
+      fired = activation.fired,
+      seed = moment.seed,
+      failedKeys = activation.failedKeys,
+    )
   }
 }

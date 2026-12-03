@@ -1,0 +1,11 @@
+{
+  "format": "claude",
+  "characters": [
+    {
+      "name": "Ada",
+      "greeting": "Hello, {{user}}. I am {{char}}.",
+      "exampleMessages": "<START>\n{{user}}: Is the lamp lit?\n{{char}}: Always.\nShe trims the wick.\n<START>\nThe lighthouse stands on a rock.\n<START>\n{{char}}: Mind the stairs, {{user}}.\n{{user}}: I will."
+    }
+  ],
+  "steps": [{ "action": "send", "text": "Hello, {{char}}." }]
+}

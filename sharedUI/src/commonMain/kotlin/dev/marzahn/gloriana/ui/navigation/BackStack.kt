@@ -12,6 +12,9 @@ import dev.marzahn.gloriana.ui.contextlog.ContextLogsRoute
 import dev.marzahn.gloriana.ui.connections.ModelSettingsRoute
 import dev.marzahn.gloriana.ui.connections.PassphraseRoute
 import dev.marzahn.gloriana.ui.library.LibraryRoute
+import dev.marzahn.gloriana.ui.lorebooks.LorebookEntryRoute
+import dev.marzahn.gloriana.ui.lorebooks.LorebookRoute
+import dev.marzahn.gloriana.ui.lorebooks.NewLorebookRoute
 import dev.marzahn.gloriana.ui.personas.PersonaRoute
 import dev.marzahn.gloriana.ui.presets.PresetEntryRoute
 import dev.marzahn.gloriana.ui.presets.PresetRoute
@@ -46,6 +49,9 @@ internal val backStackConfiguration = SavedStateConfiguration {
       subclass(ShortcutButtonRoute.New::class)
       subclass(ContextLogsRoute::class)
       subclass(ContextLogRoute::class)
+      subclass(LorebookRoute::class)
+      subclass(NewLorebookRoute::class)
+      subclass(LorebookEntryRoute::class)
     }
   }
 }

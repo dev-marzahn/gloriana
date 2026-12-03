@@ -3,6 +3,7 @@ package dev.marzahn.gloriana.logic.app
 import dev.marzahn.gloriana.logic.chat.chatsModule
 import dev.marzahn.gloriana.logic.debug.FaultInjected
 import dev.marzahn.gloriana.logic.debug.Faults
+import dev.marzahn.gloriana.logic.lorebook.lorebookModule
 import dev.marzahn.gloriana.logic.personas.PersonaLookup
 import dev.marzahn.gloriana.logic.personas.PersonaRepository
 import dev.marzahn.gloriana.logic.personas.PersonaWritePoint
@@ -13,8 +14,10 @@ import dev.marzahn.gloriana.logic.presets.presetsModule
 import dev.marzahn.gloriana.logic.settings.settingsModule
 import dev.marzahn.gloriana.logic.storage.DatabaseOpenedAtStart
 import dev.marzahn.gloriana.logic.storage.GlorianaDatabase
-import dev.marzahn.gloriana.logic.storage.desktopGlorianaDatabase
 import dev.marzahn.gloriana.logic.storage.storageModule
+import dev.marzahn.gloriana.logic.testing.guardedGlorianaDatabase
+import dev.marzahn.gloriana.logic.testing.stopBeforeItsDatabaseCloses
+import dev.marzahn.gloriana.logic.variables.variablesModule
 import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -119,8 +122,10 @@ class ShippedDefaultsAtStartTest {
         personasModule,
         shippedDefaultsModule,
         chatsModule,
+        lorebookModule,
+        variablesModule,
         module {
-          single { desktopGlorianaDatabase(directory) }
+          single { guardedGlorianaDatabase(directory) }
           single { faults }
           single { log }
         },
@@ -132,6 +137,7 @@ class ShippedDefaultsAtStartTest {
     try {
       block(this)
     } finally {
+      koin.get<ApplicationScope>().stopBeforeItsDatabaseCloses()
       koin.get<GlorianaDatabase>().close()
       close()
     }

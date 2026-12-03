@@ -32,11 +32,13 @@ import dev.marzahn.gloriana.ui.components.EmptyBlock
 import dev.marzahn.gloriana.ui.components.ErrorNote
 import dev.marzahn.gloriana.ui.components.InfoBox
 import dev.marzahn.gloriana.ui.components.Segment
+import dev.marzahn.gloriana.ui.components.SegmentWidth
 import dev.marzahn.gloriana.ui.components.SegmentedControl
 import dev.marzahn.gloriana.ui.files.FileChoice
 import dev.marzahn.gloriana.ui.files.rememberFilePicker
 import dev.marzahn.gloriana.ui.lists.KeyHints
 import dev.marzahn.gloriana.ui.navigation.Destination
+import dev.marzahn.gloriana.ui.lorebooks.LorebooksLibrary
 import dev.marzahn.gloriana.ui.navigation.LibraryKind
 import dev.marzahn.gloriana.ui.navigation.LocalShellNavigator
 import dev.marzahn.gloriana.ui.navigation.OpenPagesWhileShown
@@ -57,8 +59,10 @@ import dev.marzahn.gloriana.ui.resources.import_background_refused
 import dev.marzahn.gloriana.ui.resources.library_empty
 import dev.marzahn.gloriana.ui.resources.library_empty_text
 import dev.marzahn.gloriana.ui.resources.library_kind_characters
+import dev.marzahn.gloriana.ui.resources.library_kind_lorebooks
 import dev.marzahn.gloriana.ui.resources.library_kind_personas
 import dev.marzahn.gloriana.ui.resources.library_kind_presets
+import dev.marzahn.gloriana.ui.state.rememberSavedUuid
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import dev.marzahn.gloriana.ui.theme.Navigation
 import org.jetbrains.compose.resources.StringResource
@@ -87,6 +91,7 @@ fun LibraryScreen(modifier: Modifier = Modifier) {
   when (navigator.libraryKind) {
     LibraryKind.Characters -> CharactersLibrary(kindPicker, modifier)
     LibraryKind.Personas -> PersonasLibrary(kindPicker, modifier)
+    LibraryKind.Lorebooks -> LorebooksLibrary(kindPicker, modifier)
     LibraryKind.Presets -> PresetsLibrary(kindPicker, modifier)
   }
 }
@@ -94,13 +99,14 @@ fun LibraryScreen(modifier: Modifier = Modifier) {
 @Composable
 private fun LibraryKindPicker(kind: LibraryKind, onPick: (LibraryKind) -> Unit) {
   val segments = LibraryKind.entries.map { Segment(it, stringResource(it.label)) }
-  SegmentedControl(segments, kind, onPick)
+  SegmentedControl(segments, kind, onPick, width = SegmentWidth.FillingWhereItFits)
 }
 
 private val LibraryKind.label: StringResource
   get() = when (this) {
     LibraryKind.Characters -> Res.string.library_kind_characters
     LibraryKind.Personas -> Res.string.library_kind_personas
+    LibraryKind.Lorebooks -> Res.string.library_kind_lorebooks
     LibraryKind.Presets -> Res.string.library_kind_presets
   }
 
@@ -116,12 +122,12 @@ private fun CharactersLibrary(
   val picker = rememberFilePicker(CardFiles, viewModel::import)
   val ids: IdFactory = koinInject()
   var creating by rememberSaveable { mutableStateOf(false) }
-  var previewing by rememberSaveable { mutableStateOf<String?>(null) }
+  var previewing by rememberSavedUuid()
   var enlarged by rememberSaveable { mutableStateOf(false) }
   OpenPagesWhileShown(Destination.Library, viewModel::openPagesWhileShown) { navigator.pickCharacter(it) }
   val actions = LibraryActions(
     onCreate = { creating = true },
-    onTile = { id -> if (onWorkbench) navigator.pickCharacter(id) else previewing = id.toString() },
+    onTile = { id -> if (onWorkbench) navigator.pickCharacter(id) else previewing = id },
     onRetry = viewModel::retry,
     onChooseFiles = picker::pick,
     onDismissNote = viewModel::dismissNote,
@@ -140,8 +146,7 @@ private fun CharactersLibrary(
       onDismiss = { creating = false },
     )
   }
-  previewing?.let { previewed ->
-    val id = Uuid.parse(previewed)
+  previewing?.let { id ->
     val openPage = { previewing = null; navigator.pickCharacter(id) }
     val preview by remember(id) { viewModel.preview(id) }.collectAsState(null)
     when (val read = preview) {

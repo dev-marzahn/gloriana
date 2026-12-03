@@ -1,0 +1,19 @@
+{
+  "format": "openai",
+  "characters": [{ "name": "Ada", "greeting": "Hello, {{user}}. I am {{char}}." }],
+  "lorebooks": [
+    {
+      "name": "World",
+      "attach": "global",
+      "book": {
+        "entries": {
+          "0": { "key": ["lantern"], "content": "Weather weightless", "position": 0, "order": 90, "group": "weather", "groupWeight": 0 },
+          "1": { "key": ["lantern"], "content": "Weather heavy", "position": 0, "order": 10, "group": "weather", "groupWeight": 100 },
+          "2": { "key": ["lantern"], "content": "Mood heavy", "position": 0, "order": 80, "group": "mood", "groupWeight": 100 },
+          "3": { "key": ["lantern"], "content": "Mood weightless", "position": 0, "order": 20, "group": "mood", "groupWeight": 0 }
+        }
+      }
+    }
+  ],
+  "steps": [{ "action": "send", "text": "Is the lantern lit, {{char}}?" }]
+}

@@ -14,7 +14,7 @@ import dev.marzahn.gloriana.logic.storage.TestClock
 import dev.marzahn.gloriana.logic.storage.Tombstones
 import dev.marzahn.gloriana.logic.storage.UpdatedAtClock
 import dev.marzahn.gloriana.logic.storage.UuidV7IdFactory
-import dev.marzahn.gloriana.logic.storage.desktopGlorianaDatabase
+import dev.marzahn.gloriana.logic.testing.guardedGlorianaDatabase
 import kotlinx.coroutines.flow.first
 import java.nio.file.Files
 import java.nio.file.Path
@@ -23,7 +23,7 @@ import kotlin.uuid.Uuid
 
 class ConnectionLibrary(
   val directory: Path,
-  val database: GlorianaDatabase = desktopGlorianaDatabase(directory),
+  val database: GlorianaDatabase = guardedGlorianaDatabase(directory),
   vaults: Vaults = Vaults(directory),
   faults: Faults = Faults.None,
   keyFaults: Faults = Faults.None,

@@ -1,6 +1,7 @@
 package dev.marzahn.gloriana.ui.chats
 
 import dev.marzahn.gloriana.logic.chat.Chat
+import dev.marzahn.gloriana.ui.lorebooks.attach.ChatLorebooks
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.test.runTest
@@ -21,6 +22,7 @@ class PageStepsTest {
       backgroundRefused = false,
       logs = KeptLogs.Known(emptySet()),
       impersonation = null,
+      lorebooks = ChatLorebooks.None,
     ),
   )
 

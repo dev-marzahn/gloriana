@@ -9,12 +9,19 @@ import dev.marzahn.gloriana.logic.presets.PresetLookup
 import dev.marzahn.gloriana.logic.prompt.macros.MacroContext
 import dev.marzahn.gloriana.logic.prompt.macros.MacroMoments
 import dev.marzahn.gloriana.logic.prompt.macros.expandMacros
+import dev.marzahn.gloriana.logic.variables.VariableChange
+import dev.marzahn.gloriana.logic.variables.VariableRepository
+import dev.marzahn.gloriana.logic.variables.VariableSession
 import kotlin.uuid.Uuid
 
 internal sealed interface ChatOpening {
   data class Refused(val result: StartChatResult) : ChatOpening
 
-  data class Ready(val title: String, val greeting: String?) : ChatOpening
+  data class Ready(
+    val title: String,
+    val greeting: String?,
+    val variableChanges: List<VariableChange>,
+  ) : ChatOpening
 }
 
 internal class ChatOpenings(
@@ -22,6 +29,7 @@ internal class ChatOpenings(
   private val personas: PersonaPrompts,
   private val presets: PresetLookup,
   private val connections: ConnectionLookup,
+  private val storedVariables: VariableRepository,
   private val moments: MacroMoments,
 ) {
   suspend fun opening(chat: NewChat, chatId: Uuid): ChatOpening {
@@ -38,8 +46,14 @@ internal class ChatOpenings(
       chat.connectionId != null && !connections.exists(chat.connectionId) ->
         ChatOpening.Refused(StartChatResult.ConnectionGone)
       else -> {
-        val macros = MacroContext.inChat(character.fields, character.pronouns, persona, moments.now(), chatId)
-        ChatOpening.Ready(title = character.fields.name, greeting = greeting.expandMacros(macros).ifBlank { null })
+        val variables = VariableSession(storedVariables.inChat(chatId))
+        val macros =
+          MacroContext.inChat(character.fields, character.pronouns, persona, moments.now(), chatId, variables)
+        ChatOpening.Ready(
+          title = character.fields.name,
+          greeting = greeting.expandMacros(macros).ifBlank { null },
+          variableChanges = variables.changes(),
+        )
       }
     }
   }

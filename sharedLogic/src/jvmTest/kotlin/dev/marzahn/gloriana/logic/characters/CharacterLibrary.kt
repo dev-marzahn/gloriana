@@ -12,15 +12,22 @@ import dev.marzahn.gloriana.logic.chat.storage.CharacterChats
 import dev.marzahn.gloriana.logic.chat.storage.ChatRemovals
 import dev.marzahn.gloriana.logic.debug.Faults
 import dev.marzahn.gloriana.logic.files.MemoryDestination
-import dev.marzahn.gloriana.logic.generation.LiveReplies
 import dev.marzahn.gloriana.logic.files.PickedFile
+import dev.marzahn.gloriana.logic.generation.LiveReplies
+import dev.marzahn.gloriana.logic.lorebook.Lorebook
+import dev.marzahn.gloriana.logic.lorebook.cardLorebookStore
+import dev.marzahn.gloriana.logic.lorebook.storage.LorebookLinkSaves
+import dev.marzahn.gloriana.logic.personas.PersonaLibrary
 import dev.marzahn.gloriana.logic.storage.GlorianaDatabase
 import dev.marzahn.gloriana.logic.storage.LogsOfChats
 import dev.marzahn.gloriana.logic.storage.TestClock
 import dev.marzahn.gloriana.logic.storage.Tombstones
 import dev.marzahn.gloriana.logic.storage.UpdatedAtClock
 import dev.marzahn.gloriana.logic.storage.UuidV7IdFactory
-import dev.marzahn.gloriana.logic.storage.desktopGlorianaDatabase
+import dev.marzahn.gloriana.logic.storage.attachmentRows
+import dev.marzahn.gloriana.logic.storage.chatVariableRemoval
+import dev.marzahn.gloriana.logic.storage.lorebookLinkRemoval
+import dev.marzahn.gloriana.logic.testing.guardedGlorianaDatabase
 import kotlinx.coroutines.flow.first
 import java.nio.file.Path
 import kotlin.test.assertIs
@@ -33,7 +40,7 @@ class CharacterLibrary(
   transcoder: AvatarTranscoder = AvatarTranscoder { _, _ -> null },
   faults: Faults = Faults.None,
   hold: ImportHold = ImportHold.None,
-  val database: GlorianaDatabase = desktopGlorianaDatabase(directory),
+  val database: GlorianaDatabase = guardedGlorianaDatabase(directory),
   logs: LogsOfChats = LogsOfChats {},
 ) : AutoCloseable {
   val clock = TestClock(epochMillis = 1_000)
@@ -43,10 +50,31 @@ class CharacterLibrary(
   private val tombstones = Tombstones(database, updatedAt)
   internal val chats = CharacterChats(
     database.chatReferenceDao(),
-    ChatRemovals(database, database.chatDao(), database.chatRemovalDao(), updatedAt, faults, logs),
+    ChatRemovals(
+      database,
+      database.chatDao(),
+      database.chatRemovalDao(),
+      database.lorebookLinkRemoval(updatedAt),
+      database.chatVariableRemoval(updatedAt),
+      updatedAt,
+      faults,
+      logs,
+    ),
     updatedAt,
   )
-  private val writes = CharacterWrites(database, UuidV7IdFactory, updatedAt, tombstones, chats, faults, logs)
+  private val cardLorebooks =
+    database.cardLorebookStore(updatedAt, faults, PersonaLibrary(directory, database, faults).lookup)
+  internal val writes = CharacterWrites(
+    database,
+    UuidV7IdFactory,
+    updatedAt,
+    tombstones,
+    chats,
+    database.lorebookLinkRemoval(updatedAt),
+    faults,
+    logs,
+    cardLorebooks,
+  )
   val repository = CharacterRepository(
     dao = database.characterDao(),
     writes = writes,
@@ -54,8 +82,10 @@ class CharacterLibrary(
     writer = JvmCardWriter(assets, transcoder),
     hold = hold,
     assetLock = lock,
+    cardLorebooks = cardLorebooks,
   )
-  val saves = CharacterSaves(writes, JvmAvatarFiles(assets), lock)
+  private val lorebookLinks = LorebookLinkSaves(database.attachmentRows(updatedAt))
+  val saves = CharacterSaves(writes, JvmAvatarFiles(assets), lock, lorebookLinks)
   val deletes = CharacterDeletes(repository, chats, LiveReplies(), ApplicationScope { throw AssertionError(it) })
 
   suspend fun importOne(
@@ -78,6 +108,11 @@ class CharacterLibrary(
     val destination = MemoryDestination()
     return repository.export(id, format, destination) to destination.bytes
   }
+
+  suspend fun attachedLorebooks(id: Uuid): List<Lorebook> =
+    database.lorebookAttachmentDao().attachedNewestFirst(id).map { attached ->
+      checkNotNull(database.lorebookDao().rows(attached.id)).toLorebook()
+    }
 
   fun storedFiles(): Set<String> = directory.resolve("assets").toFile().walkTopDown()
     .filter { it.isFile && it.parentFile.name != "staging" }.map { it.name }.toSet()

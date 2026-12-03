@@ -16,6 +16,7 @@ import dev.marzahn.gloriana.logic.connection.ConnectionFields
 import dev.marzahn.gloriana.logic.connection.ConnectionTemplate
 import dev.marzahn.gloriana.logic.connection.api.PromptSection
 import dev.marzahn.gloriana.logic.connection.api.SectionRole
+import dev.marzahn.gloriana.logic.connection.api.TextSection
 import dev.marzahn.gloriana.logic.generation.LoggedFailure
 import dev.marzahn.gloriana.logic.generation.ReplyFailure
 import dev.marzahn.gloriana.logic.personas.PersonaInPrompt
@@ -23,10 +24,12 @@ import dev.marzahn.gloriana.logic.presets.ContinuePostfix
 import dev.marzahn.gloriana.logic.presets.PresetContent
 import dev.marzahn.gloriana.logic.presets.WrapperPrompts
 import dev.marzahn.gloriana.logic.prompt.AssembledPrompt
+import dev.marzahn.gloriana.logic.prompt.AssemblyWrites
 import dev.marzahn.gloriana.logic.prompt.CountedSection
 import dev.marzahn.gloriana.logic.prompt.PromptSource
 import dev.marzahn.gloriana.logic.prompt.SectionOrigin
 import dev.marzahn.gloriana.logic.storage.UuidV7IdFactory
+import dev.marzahn.gloriana.logic.testing.guardedContextLogDatabase
 import dev.marzahn.gloriana.logic.tokens.CountKind
 import dev.marzahn.gloriana.logic.tokens.TokenCount
 import kotlinx.coroutines.flow.first
@@ -43,11 +46,17 @@ import kotlin.uuid.Uuid
 private const val SECTION_CHARACTERS = 16 * 1024
 private const val CAP_BYTES = 128L * 1024L
 
-private fun sent(chatId: Uuid, at: Long, text: String = "Hello"): SentRequest {
-  val section = CountedSection(
-    PromptSection(SectionRole.User, text),
-    SectionOrigin.Message(Uuid.random(), MessageRole.User),
+private fun sent(
+  chatId: Uuid,
+  at: Long,
+  text: String = "Hello",
+  origin: SectionOrigin = SectionOrigin.Message(Uuid.random(), MessageRole.User),
+): SentRequest {
+  val section = CountedSection.Single(
+    TextSection(SectionRole.User, text),
+    origin,
     TokenCount(1, CountKind.Exact),
+    ejsErrors = emptyList(),
   )
   return SentRequest(
     chatId,
@@ -60,9 +69,20 @@ private fun sent(chatId: Uuid, at: Long, text: String = "Hello"): SentRequest {
       Pronouns(),
       PersonaInPrompt("You", "", Pronouns()),
       PresetContent(emptyList(), WrapperPrompts.Defaults, ContinuePostfix.Default),
+      lorebooks = emptyList(),
+      chatCharacters = emptySet(),
     ),
     greetingId = null,
-    AssembledPrompt(listOf(section), emptyList(), section.count),
+    AssembledPrompt(
+      listOf(section),
+      emptyList(),
+      section.count,
+      AssemblyWrites.None,
+      lorebooks = emptyList(),
+      fired = emptyList(),
+      seed = 7,
+      failedKeys = emptyList(),
+    ),
   )
 }
 
@@ -73,7 +93,7 @@ class ContextLogsTest {
   private val problems = mutableListOf<String>()
 
   private fun <T> withLogs(limits: ContextLogLimits = ContextLogLimits(), use: suspend (ContextLogs) -> T): T {
-    val database = desktopContextLogDatabase(directory)
+    val database = guardedContextLogDatabase(directory)
     return try {
       val problemLog = ProblemLog { message, _ -> problems += message }
       runBlocking { use(ContextLogs(database, problemLog, UuidV7IdFactory, limits)) }
@@ -94,6 +114,15 @@ class ContextLogsTest {
 
     assertEquals(listOf(LogOrigin.Greeting, LogOrigin.Message), log.sections.map { it.origin })
     assertEquals(listOf("The lamp is lit.", "Hello"), log.sections.map { it.text })
+  }
+
+  @Test
+  fun aLorebookEntryPlacedByAMarkerReadsBackWithBothNames() {
+    val placed = sent(Uuid.random(), at = 0, origin = SectionOrigin.MarkedLore("World Info (before)", "Lighthouse"))
+
+    val log = placed.logged(Uuid.random()).toEntity().toLog()
+
+    assertEquals(listOf(LogOrigin.MarkedLore("World Info (before)", "Lighthouse")), log.sections.map { it.origin })
   }
 
   private fun legacyDetails(greetingId: Uuid, messageId: Uuid): String {

@@ -23,6 +23,7 @@ import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.unit.dp
 import dev.marzahn.gloriana.logic.chat.Chat
+import dev.marzahn.gloriana.ui.lorebooks.attach.ChatLorebooks
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.rename
 import dev.marzahn.gloriana.ui.resources.rename_chat_empty
@@ -55,6 +56,7 @@ class RenameChatPromptTest {
     backgroundRefused = false,
     logs = KeptLogs.Known(emptySet()),
     impersonation = null,
+    lorebooks = ChatLorebooks.None,
   )
 
   private class Shown(page: ChatPage, prompt: ChatAsk.Rename) {

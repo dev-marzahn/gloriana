@@ -17,6 +17,7 @@ private val withoutLabelOrNote = setOf(
   "$PERSONAS.PersonaPrompts",
   "$PERSONAS.personasModule",
   "$PERSONAS.storage.DefaultPersona",
+  "$PERSONAS.storage.PERSONAS_TABLE",
 )
 
 private val personasReference = Regex("""\b${Regex.escape(PERSONAS)}(\.\w+)+""")

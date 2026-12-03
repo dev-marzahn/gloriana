@@ -19,7 +19,9 @@ import dev.marzahn.gloriana.ui.components.Panel
 import dev.marzahn.gloriana.ui.components.PanelRow
 import dev.marzahn.gloriana.ui.components.PronounFields
 import dev.marzahn.gloriana.ui.components.textWithCode
+import dev.marzahn.gloriana.ui.lorebooks.attach.LorebookAttachments
 import dev.marzahn.gloriana.ui.resources.Res
+import dev.marzahn.gloriana.ui.resources.attach_hint_persona
 import dev.marzahn.gloriana.ui.resources.field_description
 import dev.marzahn.gloriana.ui.resources.field_name
 import dev.marzahn.gloriana.ui.resources.ic_description
@@ -81,6 +83,14 @@ private fun SentPanel(page: PersonaPageState.Shown, editing: PersonaFieldEditing
           PronounOwner.Persona,
           { form, text -> onIntent(PersonaIntent.SetPronoun(form, text)) },
           enabled = enabled,
+        )
+      },
+      {
+        LorebookAttachments(
+          page.attachments,
+          stringResource(Res.string.attach_hint_persona),
+          enabled,
+          onEdit = { onIntent(PersonaIntent.Lorebooks(it)) },
         )
       },
     ),

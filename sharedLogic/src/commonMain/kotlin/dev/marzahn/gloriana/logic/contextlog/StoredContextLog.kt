@@ -3,6 +3,7 @@ package dev.marzahn.gloriana.logic.contextlog
 import dev.marzahn.gloriana.logic.connection.api.SectionRole
 import dev.marzahn.gloriana.logic.presets.WrapperPrompt
 import dev.marzahn.gloriana.logic.storage.StoredJson
+import dev.marzahn.gloriana.logic.template.ejs.EjsError
 import dev.marzahn.gloriana.logic.tokens.CountKind
 import dev.marzahn.gloriana.logic.tokens.TokenCount
 import kotlinx.serialization.SerialName
@@ -36,6 +37,14 @@ private sealed interface StoredOrigin {
   class Wrapper(val prompt: WrapperPrompt) : StoredOrigin
 
   @Serializable
+  @SerialName("lorebook")
+  class Lorebook(val name: String) : StoredOrigin
+
+  @Serializable
+  @SerialName("markedLore")
+  class MarkedLore(val marker: String, val entry: String) : StoredOrigin
+
+  @Serializable
   @SerialName("message")
   data object Message : StoredOrigin
 
@@ -45,12 +54,32 @@ private sealed interface StoredOrigin {
 }
 
 @Serializable
+private sealed interface StoredEjsError {
+  @Serializable
+  @SerialName("threw")
+  class Threw(val message: String, val line: Int?) : StoredEjsError
+
+  @Serializable
+  @SerialName("fieldOutOfTime")
+  data object FieldOutOfTime : StoredEjsError
+
+  @Serializable
+  @SerialName("generationOutOfTime")
+  data object GenerationOutOfTime : StoredEjsError
+
+  @Serializable
+  @SerialName("outOfMemory")
+  data object OutOfMemory : StoredEjsError
+}
+
+@Serializable
 private class StoredSection(
   val origin: StoredOrigin,
   val role: SectionRole,
   val text: String,
   val tokens: Int,
   val kind: CountKind,
+  val ejsErrors: List<StoredEjsError> = emptyList(),
 )
 
 @Serializable
@@ -62,6 +91,8 @@ private class StoredDetails(
   val sections: List<StoredSection>,
   val dropped: List<StoredSection>,
   val firedEntries: List<FiredLorebookEntry>,
+  val seed: Long? = null,
+  val failedLoreKeys: List<FailedLorebookKey> = emptyList(),
 )
 
 internal fun ContextLog.toEntity(): ContextLogEntity = ContextLogEntity(
@@ -87,6 +118,8 @@ internal fun ContextLog.toEntity(): ContextLogEntity = ContextLogEntity(
       sections = sections.map { it.stored() },
       dropped = dropped.map { it.stored() },
       firedEntries = firedEntries,
+      seed = seed,
+      failedLoreKeys = failedLoreKeys,
     ),
   ),
 )
@@ -102,6 +135,8 @@ internal fun ContextLogEntity.toLog(): ContextLog {
     sections = details.sections.map { it.logged() },
     dropped = details.dropped.map { it.logged() },
     firedEntries = details.firedEntries,
+    seed = details.seed,
+    failedLoreKeys = details.failedLoreKeys,
   )
 }
 
@@ -118,9 +153,25 @@ internal fun ContextLogSummaryColumns.toSummary(): ContextLogSummary = ContextLo
   writesAs = writesAs,
 )
 
-private fun LoggedSection.stored() = StoredSection(origin.stored(), role, text, count.tokens, count.kind)
+private fun LoggedSection.stored() =
+  StoredSection(origin.stored(), role, text, count.tokens, count.kind, ejsErrors.map { it.stored() })
 
-private fun StoredSection.logged() = LoggedSection(origin.logged(), role, text, TokenCount(tokens, kind))
+private fun StoredSection.logged() =
+  LoggedSection(origin.logged(), role, text, TokenCount(tokens, kind), ejsErrors.map { it.logged() })
+
+private fun EjsError.stored(): StoredEjsError = when (this) {
+  is EjsError.Threw -> StoredEjsError.Threw(message, line)
+  EjsError.FieldOutOfTime -> StoredEjsError.FieldOutOfTime
+  EjsError.GenerationOutOfTime -> StoredEjsError.GenerationOutOfTime
+  EjsError.OutOfMemory -> StoredEjsError.OutOfMemory
+}
+
+private fun StoredEjsError.logged(): EjsError = when (this) {
+  is StoredEjsError.Threw -> EjsError.Threw(message, line)
+  StoredEjsError.FieldOutOfTime -> EjsError.FieldOutOfTime
+  StoredEjsError.GenerationOutOfTime -> EjsError.GenerationOutOfTime
+  StoredEjsError.OutOfMemory -> EjsError.OutOfMemory
+}
 
 private fun LogOrigin.stored(): StoredOrigin = when (this) {
   is LogOrigin.PresetEntry -> StoredOrigin.PresetEntry(name)
@@ -129,6 +180,8 @@ private fun LogOrigin.stored(): StoredOrigin = when (this) {
   is LogOrigin.Character -> StoredOrigin.Character(part)
   is LogOrigin.Persona -> StoredOrigin.Persona(name)
   is LogOrigin.Wrapper -> StoredOrigin.Wrapper(prompt)
+  is LogOrigin.Lorebook -> StoredOrigin.Lorebook(name)
+  is LogOrigin.MarkedLore -> StoredOrigin.MarkedLore(marker, entry)
   LogOrigin.Message -> StoredOrigin.Message
   LogOrigin.Greeting -> StoredOrigin.Greeting
 }
@@ -140,6 +193,8 @@ private fun StoredOrigin.logged(): LogOrigin = when (this) {
   is StoredOrigin.Character -> LogOrigin.Character(part)
   is StoredOrigin.Persona -> LogOrigin.Persona(name)
   is StoredOrigin.Wrapper -> LogOrigin.Wrapper(prompt)
+  is StoredOrigin.Lorebook -> LogOrigin.Lorebook(name)
+  is StoredOrigin.MarkedLore -> LogOrigin.MarkedLore(marker, entry)
   StoredOrigin.Message -> LogOrigin.Message
   StoredOrigin.Greeting -> LogOrigin.Greeting
 }
