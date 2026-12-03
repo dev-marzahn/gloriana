@@ -23,6 +23,7 @@ import dev.marzahn.gloriana.logic.prompt.CountedSection
 import dev.marzahn.gloriana.logic.prompt.PromptSource
 import dev.marzahn.gloriana.logic.prompt.SectionOrigin
 import dev.marzahn.gloriana.logic.storage.UuidV7IdFactory
+import dev.marzahn.gloriana.logic.storage.guardedContextLogDatabase
 import dev.marzahn.gloriana.logic.tokens.CountKind
 import dev.marzahn.gloriana.logic.tokens.TokenCount
 import kotlinx.coroutines.flow.first
@@ -76,7 +77,7 @@ class ContextLogsTest {
   private val problems = mutableListOf<String>()
 
   private fun <T> withLogs(limits: ContextLogLimits = ContextLogLimits(), use: suspend (ContextLogs) -> T): T {
-    val database = desktopContextLogDatabase(directory)
+    val database = guardedContextLogDatabase(directory)
     return try {
       val problemLog = ProblemLog { message, _ -> problems += message }
       runBlocking { use(ContextLogs(database, problemLog, UuidV7IdFactory, limits)) }

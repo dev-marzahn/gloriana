@@ -8,7 +8,7 @@ import dev.marzahn.gloriana.logic.storage.Place
 import dev.marzahn.gloriana.logic.storage.TestClock
 import dev.marzahn.gloriana.logic.storage.UpdatedAtClock
 import dev.marzahn.gloriana.logic.storage.UuidV7IdFactory
-import dev.marzahn.gloriana.logic.storage.desktopGlorianaDatabase
+import dev.marzahn.gloriana.logic.storage.guardedGlorianaDatabase
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.io.TempDir
@@ -23,7 +23,7 @@ private val ooc = ShortcutFields("OOC", "(OOC: ")
 private val slower = ShortcutFields("Slower", "Take it slower. ")
 
 private class ShortcutLibrary(directory: Path) : AutoCloseable {
-  val database: GlorianaDatabase = desktopGlorianaDatabase(directory)
+  val database: GlorianaDatabase = guardedGlorianaDatabase(directory)
   val buttons = ShortcutButtons(LibrarySettings(database, UpdatedAtClock(TestClock(epochMillis = 1_000))))
 
   suspend fun created(vararg fields: ShortcutFields): List<Uuid> = fields.map { field ->

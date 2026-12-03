@@ -3,6 +3,7 @@ package dev.marzahn.gloriana.logic.chat
 import dev.marzahn.gloriana.logic.app.ApplicationScope
 import dev.marzahn.gloriana.logic.app.ProblemLog
 import dev.marzahn.gloriana.logic.app.ShippedDefaultsAtStart
+import dev.marzahn.gloriana.logic.app.stopBeforeItsDatabaseCloses
 import dev.marzahn.gloriana.logic.characters.Character
 import dev.marzahn.gloriana.logic.characters.CharacterLibrary
 import dev.marzahn.gloriana.logic.characters.CharacterLookup
@@ -16,7 +17,6 @@ import dev.marzahn.gloriana.logic.chat.storage.MessageWrites
 import dev.marzahn.gloriana.logic.chat.storage.ReplyRows
 import dev.marzahn.gloriana.logic.contextlog.ContextLogs
 import dev.marzahn.gloriana.logic.contextlog.ContextLogsSweptAtStart
-import dev.marzahn.gloriana.logic.contextlog.desktopContextLogDatabase
 import dev.marzahn.gloriana.logic.debug.FaultSwitch
 import dev.marzahn.gloriana.logic.files.CorpusFile
 import dev.marzahn.gloriana.logic.personas.PersonaLibrary
@@ -29,11 +29,11 @@ import dev.marzahn.gloriana.logic.storage.UpdatedAtClock
 import dev.marzahn.gloriana.logic.storage.UuidV7IdFactory
 import dev.marzahn.gloriana.logic.storage.assemblyWritesCommit
 import dev.marzahn.gloriana.logic.storage.chatVariableRemoval
-import dev.marzahn.gloriana.logic.storage.desktopGlorianaDatabase
+import dev.marzahn.gloriana.logic.storage.guardedContextLogDatabase
+import dev.marzahn.gloriana.logic.storage.guardedGlorianaDatabase
 import dev.marzahn.gloriana.logic.storage.lorebookLinkRemoval
 import dev.marzahn.gloriana.logic.storage.variableRepository
 import dev.marzahn.gloriana.logic.storage.variableRowWrites
-import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.first
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -41,6 +41,8 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import java.nio.file.Path
+import java.util.concurrent.CopyOnWriteArrayList
+import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.uuid.Uuid
 
@@ -48,11 +50,12 @@ private val nothingLogged = ProblemLog { message, cause -> throw AssertionError(
 
 class ChatLibrary(
   directory: Path,
-  val database: GlorianaDatabase = desktopGlorianaDatabase(directory),
+  val database: GlorianaDatabase = guardedGlorianaDatabase(directory),
+  val faults: FaultSwitch = FaultSwitch(),
 ) : AutoCloseable {
-  val faults = FaultSwitch()
+  private val scopeFailures: MutableList<Throwable> = CopyOnWriteArrayList()
   val problems = mutableListOf<String>()
-  val contextLogDatabase = desktopContextLogDatabase(directory)
+  val contextLogDatabase = guardedContextLogDatabase(directory)
   val contextLogs = ContextLogs(contextLogDatabase, { message, _ -> problems += message }, UuidV7IdFactory)
   val characters = CharacterLibrary(directory, faults = faults, database = database, logs = contextLogs)
   val personas = PersonaLibrary(directory, database, faults)
@@ -60,7 +63,7 @@ class ChatLibrary(
   val connections = presets.connections
   val clock = TestClock(epochMillis = 1_000)
   private val updatedAt = UpdatedAtClock(clock)
-  private val scope = ApplicationScope { throw it }
+  private val scope = ApplicationScope { scopeFailures += it }
   private val shippedDefaults = ShippedDefaultsAtStart(
     personas.default,
     presets.default,
@@ -182,8 +185,9 @@ class ChatLibrary(
     ContextLogsSweptAtStart(contextLogs, repository, DatabaseOpenedAtStart(database, scope), scope).swept.await()
 
   override fun close() {
-    scope.cancel()
+    scope.stopBeforeItsDatabaseCloses()
     database.close()
     contextLogDatabase.close()
+    assertEquals(emptyList(), scopeFailures.toList(), "Application work failed")
   }
 }

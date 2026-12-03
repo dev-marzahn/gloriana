@@ -25,7 +25,7 @@ class TombstonesTest {
 
   @BeforeEach
   fun open() {
-    database = desktopGlorianaDatabase(dataDirectory)
+    database = guardedGlorianaDatabase(dataDirectory)
     tombstones = Tombstones(database, UpdatedAtClock(clock))
   }
 

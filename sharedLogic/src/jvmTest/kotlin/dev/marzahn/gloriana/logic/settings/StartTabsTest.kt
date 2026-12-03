@@ -1,13 +1,13 @@
 package dev.marzahn.gloriana.logic.settings
 
 import dev.marzahn.gloriana.logic.app.ApplicationScope
+import dev.marzahn.gloriana.logic.app.stopBeforeItsDatabaseCloses
 import dev.marzahn.gloriana.logic.settings.storage.LibrarySettingEntity
 import dev.marzahn.gloriana.logic.storage.GlorianaDatabase
 import dev.marzahn.gloriana.logic.storage.TestClock
 import dev.marzahn.gloriana.logic.storage.UpdatedAtClock
-import dev.marzahn.gloriana.logic.storage.desktopGlorianaDatabase
+import dev.marzahn.gloriana.logic.storage.guardedGlorianaDatabase
 import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -127,7 +127,7 @@ class StartTabsTest {
   }
 
   private suspend fun withDatabase(use: suspend (GlorianaDatabase) -> Unit) {
-    val database = desktopGlorianaDatabase(directory)
+    val database = guardedGlorianaDatabase(directory)
     try {
       use(database)
     } finally {
@@ -139,9 +139,12 @@ class StartTabsTest {
     val failures = mutableListOf<Throwable>()
     val scope = ApplicationScope { failures += it }
     withDatabase { database ->
-      use(StartTabs(LibrarySettings(database, UpdatedAtClock(TestClock(epochMillis = 1_000))), store, scope))
+      try {
+        use(StartTabs(LibrarySettings(database, UpdatedAtClock(TestClock(epochMillis = 1_000))), store, scope))
+      } finally {
+        scope.stopBeforeItsDatabaseCloses()
+      }
     }
-    scope.cancel()
     assertEquals(emptyList(), failures)
   }
 

@@ -12,7 +12,7 @@ import dev.marzahn.gloriana.logic.storage.Tombstones
 import dev.marzahn.gloriana.logic.storage.UpdatedAtClock
 import dev.marzahn.gloriana.logic.storage.UuidV7IdFactory
 import dev.marzahn.gloriana.logic.storage.attachmentRows
-import dev.marzahn.gloriana.logic.storage.desktopGlorianaDatabase
+import dev.marzahn.gloriana.logic.storage.guardedGlorianaDatabase
 import dev.marzahn.gloriana.logic.storage.lorebookLinkRemoval
 import kotlinx.coroutines.flow.first
 import java.nio.file.Path
@@ -21,7 +21,7 @@ import kotlin.uuid.Uuid
 
 class PersonaLibrary(
   directory: Path,
-  val database: GlorianaDatabase = desktopGlorianaDatabase(directory),
+  val database: GlorianaDatabase = guardedGlorianaDatabase(directory),
   faults: Faults = Faults.None,
 ) : AutoCloseable {
   private val updatedAt = UpdatedAtClock(TestClock(epochMillis = 1_000))

@@ -8,17 +8,16 @@ import dev.marzahn.gloriana.logic.generation.ReplyStarts
 import dev.marzahn.gloriana.ui.connections.UnlockFlow
 import dev.marzahn.gloriana.ui.messages.AppMessages
 import dev.marzahn.gloriana.ui.testing.LiveLibrary
+import dev.marzahn.gloriana.ui.testing.stopBeforeItsDatabaseCloses
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.cancel
 import kotlinx.coroutines.cancelChildren
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
-import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
@@ -45,8 +44,13 @@ class ChatSenderTest {
   private val prompts = ChatPrompts(AppMessages())
   private val starts = ScriptedStarts()
 
-  @AfterTest
-  fun stop() = scope.cancel()
+  private inline fun <T> sending(block: (LiveLibrary) -> T): T = LiveLibrary.use { library ->
+    try {
+      block(library)
+    } finally {
+      job.stopBeforeItsDatabaseCloses()
+    }
+  }
 
   private fun LiveLibrary.sender() = ChatSender(koin.get(), starts, koin.get(), drafts, prompts, scope) { slot ->
     UnlockFlow(koin.get(), koin.get<KeysUnlock>()::holding, scope, slot)
@@ -76,7 +80,7 @@ class ChatSenderTest {
   }
 
   @Test
-  fun aDraftEmptiedToBlankWhileTheConnectionIsPickedIsNotSent() = LiveLibrary.use { library ->
+  fun aDraftEmptiedToBlankWhileTheConnectionIsPickedIsNotSent() = sending { library ->
     runBlocking {
       starts.answer.complete(ReplyStartResult.Started(Uuid.random()))
       library.sendAfterPickingAConnection(draftWhilePicking = "  ")
@@ -85,7 +89,7 @@ class ChatSenderTest {
   }
 
   @Test
-  fun aBlankDraftIsNotSentAndStaysInTheField() = LiveLibrary.use { library ->
+  fun aBlankDraftIsNotSentAndStaysInTheField() = sending { library ->
     runBlocking {
       starts.answer.complete(ReplyStartResult.Started(Uuid.random()))
       val id = library.startedChat()
@@ -98,7 +102,7 @@ class ChatSenderTest {
   }
 
   @Test
-  fun aBlankDraftOnAChatWithNoConnectionAsksForNone() = LiveLibrary.use { library ->
+  fun aBlankDraftOnAChatWithNoConnectionAsksForNone() = sending { library ->
     runBlocking {
       val id = library.startedChat(connected = false)
       typed(id, "  ")
@@ -110,7 +114,7 @@ class ChatSenderTest {
   }
 
   @Test
-  fun aBlankSendKeepsTheNoteThatIsShowing() = LiveLibrary.use { library ->
+  fun aBlankSendKeepsTheNoteThatIsShowing() = sending { library ->
     runBlocking {
       val id = library.startedChat()
       prompts.note.value = ChatNote.StorageFull
@@ -122,7 +126,7 @@ class ChatSenderTest {
   }
 
   @Test
-  fun aDraftChangedWhileTheConnectionIsPickedIsSentAsItIsThen() = LiveLibrary.use { library ->
+  fun aDraftChangedWhileTheConnectionIsPickedIsSentAsItIsThen() = sending { library ->
     runBlocking {
       starts.answer.complete(ReplyStartResult.Started(Uuid.random()))
       val id = library.sendAfterPickingAConnection(draftWhilePicking = "Hello")
@@ -132,7 +136,7 @@ class ChatSenderTest {
   }
 
   @Test
-  fun aStartedSendKeepsOnlyWhatWasTypedWhileItStarted() = LiveLibrary.use { library ->
+  fun aStartedSendKeepsOnlyWhatWasTypedWhileItStarted() = sending { library ->
     runBlocking {
       val id = library.startedChat()
       val sender = library.sender()
@@ -148,7 +152,7 @@ class ChatSenderTest {
   }
 
   @Test
-  fun aRefusedSendPutsItsTextBackBeforeWhatWasTypedWhileItStarted() = LiveLibrary.use { library ->
+  fun aRefusedSendPutsItsTextBackBeforeWhatWasTypedWhileItStarted() = sending { library ->
     runBlocking {
       val id = library.startedChat()
       val sender = library.sender()
@@ -163,7 +167,7 @@ class ChatSenderTest {
   }
 
   @Test
-  fun aSendCancelledWhileItStartsAndThenRefusedPutsItsTextBack() = LiveLibrary.use { library ->
+  fun aSendCancelledWhileItStartsAndThenRefusedPutsItsTextBack() = sending { library ->
     runBlocking {
       val id = library.sendCancelledWhileItStarts()
       starts.answer.complete(ReplyStartResult.Failed)
@@ -173,7 +177,7 @@ class ChatSenderTest {
   }
 
   @Test
-  fun aSendCancelledWhileItStartsAndThenStartedLeavesTheFieldEmpty() = LiveLibrary.use { library ->
+  fun aSendCancelledWhileItStartsAndThenStartedLeavesTheFieldEmpty() = sending { library ->
     runBlocking {
       val id = library.sendCancelledWhileItStarts()
       starts.answer.complete(ReplyStartResult.Started(Uuid.random()))
@@ -194,7 +198,7 @@ class ChatSenderTest {
   }
 
   @Test
-  fun aSendRefusedBecauseTheChatIsGonePutsNothingBack() = LiveLibrary.use { library ->
+  fun aSendRefusedBecauseTheChatIsGonePutsNothingBack() = sending { library ->
     runBlocking {
       val id = library.startedChat()
       val sender = library.sender()

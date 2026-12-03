@@ -14,7 +14,7 @@ import dev.marzahn.gloriana.logic.presets.presetsModule
 import dev.marzahn.gloriana.logic.settings.settingsModule
 import dev.marzahn.gloriana.logic.storage.DatabaseOpenedAtStart
 import dev.marzahn.gloriana.logic.storage.GlorianaDatabase
-import dev.marzahn.gloriana.logic.storage.desktopGlorianaDatabase
+import dev.marzahn.gloriana.logic.storage.guardedGlorianaDatabase
 import dev.marzahn.gloriana.logic.storage.storageModule
 import dev.marzahn.gloriana.logic.variables.variablesModule
 import kotlinx.coroutines.asCoroutineDispatcher
@@ -124,7 +124,7 @@ class ShippedDefaultsAtStartTest {
         lorebookModule,
         variablesModule,
         module {
-          single { desktopGlorianaDatabase(directory) }
+          single { guardedGlorianaDatabase(directory) }
           single { faults }
           single { log }
         },
@@ -136,6 +136,7 @@ class ShippedDefaultsAtStartTest {
     try {
       block(this)
     } finally {
+      koin.get<ApplicationScope>().stopBeforeItsDatabaseCloses()
       koin.get<GlorianaDatabase>().close()
       close()
     }

@@ -64,7 +64,6 @@ import dev.marzahn.gloriana.ui.di.uiModule
 import dev.marzahn.gloriana.ui.setup.FirstSetup
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.asCoroutineDispatcher
-import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
@@ -334,7 +333,7 @@ class LiveLibrary private constructor(
   }
 
   private fun stopApplication() {
-    runBlocking { application.koin.get<ApplicationScope>().coroutineContext.job.cancelAndJoin() }
+    application.koin.get<ApplicationScope>().coroutineContext.job.stopBeforeItsDatabaseCloses()
     queries.finishRunningQueries()
     application.koin.get<GlorianaDatabase>().close()
     application.koin.get<ContextLogDatabase>().close()

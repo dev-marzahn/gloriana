@@ -4,6 +4,7 @@ import androidx.room.Database
 import androidx.room.RoomDatabase
 import androidx.room.TypeConverters
 import androidx.room.migration.Migration
+import androidx.sqlite.SQLiteDriver
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import dev.marzahn.gloriana.logic.characters.storage.AddCharacters
 import dev.marzahn.gloriana.logic.characters.storage.CharacterAssetEntity
@@ -132,11 +133,13 @@ internal val migrations: List<Migration> =
 
 internal fun RoomDatabase.Builder<GlorianaDatabase>.buildGlorianaDatabase(
   queries: CoroutineDispatcher = Dispatchers.IO,
-): GlorianaDatabase = withBundledDriver(queries).addMigrations(*migrations.toTypedArray()).build()
+  driver: SQLiteDriver = BundledSQLiteDriver(),
+): GlorianaDatabase = withDriver(queries, driver).addMigrations(*migrations.toTypedArray()).build()
 
-internal fun <T : RoomDatabase> RoomDatabase.Builder<T>.withBundledDriver(
+internal fun <T : RoomDatabase> RoomDatabase.Builder<T>.withDriver(
   queries: CoroutineDispatcher,
+  driver: SQLiteDriver,
 ): RoomDatabase.Builder<T> =
-  setDriver(BundledSQLiteDriver())
+  setDriver(driver)
     .setQueryCoroutineContext(queries)
     .setJournalMode(RoomDatabase.JournalMode.WRITE_AHEAD_LOGGING)

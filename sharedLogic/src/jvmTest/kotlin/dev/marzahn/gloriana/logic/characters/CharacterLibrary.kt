@@ -26,7 +26,7 @@ import dev.marzahn.gloriana.logic.storage.UpdatedAtClock
 import dev.marzahn.gloriana.logic.storage.UuidV7IdFactory
 import dev.marzahn.gloriana.logic.storage.attachmentRows
 import dev.marzahn.gloriana.logic.storage.chatVariableRemoval
-import dev.marzahn.gloriana.logic.storage.desktopGlorianaDatabase
+import dev.marzahn.gloriana.logic.storage.guardedGlorianaDatabase
 import dev.marzahn.gloriana.logic.storage.lorebookLinkRemoval
 import kotlinx.coroutines.flow.first
 import java.nio.file.Path
@@ -40,7 +40,7 @@ class CharacterLibrary(
   transcoder: AvatarTranscoder = AvatarTranscoder { _, _ -> null },
   faults: Faults = Faults.None,
   hold: ImportHold = ImportHold.None,
-  val database: GlorianaDatabase = desktopGlorianaDatabase(directory),
+  val database: GlorianaDatabase = guardedGlorianaDatabase(directory),
   logs: LogsOfChats = LogsOfChats {},
 ) : AutoCloseable {
   val clock = TestClock(epochMillis = 1_000)

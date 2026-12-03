@@ -12,10 +12,12 @@ import androidx.room.RoomDatabase
 import androidx.room.TypeConverters
 import androidx.room.migration.Migration
 import androidx.sqlite.SQLiteConnection
+import androidx.sqlite.SQLiteDriver
+import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import androidx.sqlite.execSQL
 import dev.marzahn.gloriana.logic.chat.MessageRole
 import dev.marzahn.gloriana.logic.storage.StorageConverters
-import dev.marzahn.gloriana.logic.storage.withBundledDriver
+import dev.marzahn.gloriana.logic.storage.withDriver
 import dev.marzahn.gloriana.logic.tokens.CountKind
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.flow.Flow
@@ -98,4 +100,5 @@ abstract class ContextLogDatabase : RoomDatabase() {
 
 internal fun RoomDatabase.Builder<ContextLogDatabase>.buildContextLogDatabase(
   queries: CoroutineDispatcher,
-): ContextLogDatabase = withBundledDriver(queries).addMigrations(AddAuthors).build()
+  driver: SQLiteDriver = BundledSQLiteDriver(),
+): ContextLogDatabase = withDriver(queries, driver).addMigrations(AddAuthors).build()

@@ -2,6 +2,7 @@ package dev.marzahn.gloriana.logic.generation
 
 import dev.marzahn.gloriana.logic.app.ApplicationScope
 import dev.marzahn.gloriana.logic.app.ProblemLog
+import dev.marzahn.gloriana.logic.app.stopBeforeItsDatabaseCloses
 import dev.marzahn.gloriana.logic.characters.CharacterDeletes
 import dev.marzahn.gloriana.logic.characters.CharacterLookup
 import dev.marzahn.gloriana.logic.chat.Chat
@@ -32,7 +33,6 @@ import dev.marzahn.gloriana.logic.tasks.TaskRunner
 import dev.marzahn.gloriana.logic.tokens.CountCache
 import dev.marzahn.gloriana.logic.tokens.JTokkitTokens
 import dev.marzahn.gloriana.logic.tokens.LocalTokenCounter
-import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
@@ -198,7 +198,7 @@ internal class ReplyHarness(
   }
 
   override fun close() {
-    scope.cancel()
+    scope.stopBeforeItsDatabaseCloses()
     stub.close()
     library.close()
   }

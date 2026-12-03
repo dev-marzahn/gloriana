@@ -21,7 +21,7 @@ class MigrationHarness(private val dataDirectory: Path) {
 
   suspend fun <T> migrateToLatest(read: suspend (GlorianaDatabase) -> T): T {
     helper.runMigrationsAndValidate(DATABASE_VERSION, migrations).close()
-    val database = desktopGlorianaDatabase(dataDirectory)
+    val database = guardedGlorianaDatabase(dataDirectory)
     try {
       return read(database)
     } finally {
