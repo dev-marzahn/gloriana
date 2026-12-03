@@ -15,6 +15,7 @@ import dev.marzahn.gloriana.logic.contextlog.RequestKind
 import dev.marzahn.gloriana.stubhost.PLAIN_REPLY
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.io.TempDir
@@ -29,6 +30,8 @@ import kotlin.uuid.Uuid
 
 private const val GREETING = "Hello, User. I am Ada."
 private const val SENT = "Hello, Ada."
+
+private fun grewPastTheReply(text: String) = text.startsWith("$PLAIN_REPLY ") && text.length > PLAIN_REPLY.length + 1
 
 class GenerationStartsTest {
   @TempDir
@@ -65,6 +68,10 @@ class GenerationStartsTest {
     harness.settled(chat.id)
     return replyId
   }
+
+  private suspend fun continuationArrived(chatId: Uuid): String = writer.replies
+    .mapNotNull { (it[chatId] as? LiveReply.Writing)?.arrived?.text }
+    .first(::grewPastTheReply)
 
   private fun List<ChatMessage>.shown() = map { it.role to it.shown.text }
 
@@ -122,7 +129,7 @@ class GenerationStartsTest {
     assertEquals(ReplyStartResult.Started(greeting.id), writer.continueMessage(chat.id, greeting.id))
 
     harness.settled(chat.id)
-    assertEquals(GREETING + PLAIN_REPLY, messages(chat.id).single().shown.text)
+    assertEquals("$GREETING $PLAIN_REPLY", messages(chat.id).single().shown.text)
   }
 
   @Test
@@ -216,7 +223,7 @@ class GenerationStartsTest {
     assertEquals(ReplyStartResult.Started(replyId), writer.continueMessage(chat.id, replyId))
 
     assertNull(harness.settled(chat.id))
-    assertEquals(Swipe(0, PLAIN_REPLY + PLAIN_REPLY, "", SwipeState.Complete), messages(chat.id).last().shown)
+    assertEquals(Swipe(0, "$PLAIN_REPLY $PLAIN_REPLY", "", SwipeState.Complete), messages(chat.id).last().shown)
     assertEquals(0, lastSwipeIndex(replyId))
     assertEquals(listOf(RequestKind.Reply, RequestKind.Continue), requestKinds(chat.id))
     assertEquals("Ada" to PLAIN_REPLY, newestLog(chat.id).let { it.writesAs to it.latestMessage })
@@ -229,15 +236,14 @@ class GenerationStartsTest {
     val replyId = replied(chat)
     harness.gate.close(textsLetThrough = 1)
     writer.continueMessage(chat.id, replyId)
-    val writing = writer.replies.first { (it[chat.id] as? LiveReply.Writing)?.arrived?.text != PLAIN_REPLY }
-    val arrived = assertIs<LiveReply.Writing>(writing[chat.id]).arrived.text
+    val arrived = continuationArrived(chat.id)
 
     writer.stop(chat.id)
 
     assertEquals(LiveReply.Unfinished(replyId, ReplyKind.Continue, UnfinishedWhy.Stopped), harness.settled(chat.id))
     val shown = messages(chat.id).last().shown
     assertEquals(SwipeState.Unfinished, shown.state)
-    assertTrue(arrived.length > PLAIN_REPLY.length && arrived.startsWith(PLAIN_REPLY))
+    assertTrue(grewPastTheReply(arrived))
     assertTrue(shown.text.startsWith(arrived))
     assertEquals(0, lastSwipeIndex(replyId))
   }
@@ -430,9 +436,7 @@ class GenerationStartsTest {
     val replyId = replied(chat)
     harness.gate.close(textsLetThrough = 1)
     writer.continueMessage(chat.id, replyId)
-    writer.replies.first { replies ->
-      (replies[chat.id] as? LiveReply.Writing)?.arrived?.text?.let { it != PLAIN_REPLY } == true
-    }
+    continuationArrived(chat.id)
     harness.library.faults.failing = ChatWritePoint.MessageSwipesRemoved
 
     assertEquals(MessageActionResult.Failed, removals.deleteMessages(chat.id, setOf(replyId)))

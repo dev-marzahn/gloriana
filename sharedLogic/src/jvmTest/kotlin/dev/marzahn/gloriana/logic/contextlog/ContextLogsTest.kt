@@ -12,8 +12,8 @@ import dev.marzahn.gloriana.logic.chat.ChatWritePoint
 import dev.marzahn.gloriana.logic.chat.MessageRole
 import dev.marzahn.gloriana.logic.connection.ApiFormat
 import dev.marzahn.gloriana.logic.connection.ConnectionFields
-import dev.marzahn.gloriana.logic.connection.api.PromptSection
 import dev.marzahn.gloriana.logic.connection.api.SectionRole
+import dev.marzahn.gloriana.logic.connection.api.TextSection
 import dev.marzahn.gloriana.logic.personas.PersonaInPrompt
 import dev.marzahn.gloriana.logic.presets.PresetContent
 import dev.marzahn.gloriana.logic.presets.WrapperPrompts
@@ -46,7 +46,7 @@ private fun sent(
   origin: SectionOrigin = SectionOrigin.Message(Uuid.random(), MessageRole.User),
 ): SentRequest {
   val section = CountedSection.Single(
-    PromptSection(SectionRole.User, text),
+    TextSection(SectionRole.User, text),
     origin,
     TokenCount(1, CountKind.Exact),
     ejsErrors = emptyList(),

@@ -1,0 +1,11 @@
+dataRoot: ./data
+listen: true
+port: 8000
+whitelistMode: false
+securityOverride: true
+basicAuthMode: false
+enableUserAccounts: false
+disableCsrfProtection: true
+heartbeatInterval: 0
+browserLaunch:
+  enabled: false

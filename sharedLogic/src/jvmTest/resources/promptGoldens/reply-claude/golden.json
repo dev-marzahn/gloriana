@@ -1,0 +1,70 @@
+[
+  {
+    "system": "This is an ongoing story between Ada and User. Continue it with Ada's next reply, in character.\n\nAda keeps a lighthouse.\n\n[The story starts here.]",
+    "messages": [
+      {
+        "role": "assistant",
+        "content": "Hello, User. I am Ada."
+      },
+      {
+        "role": "user",
+        "content": "Hello, Ada."
+      }
+    ]
+  },
+  {
+    "system": "This is an ongoing story between Ada and User. Continue it with Ada's next reply, in character.\n\nAda keeps a lighthouse.\n\n[The story starts here.]",
+    "messages": [
+      {
+        "role": "assistant",
+        "content": "Hello, User. I am Ada."
+      },
+      {
+        "role": "user",
+        "content": "Hello, Ada."
+      }
+    ]
+  },
+  {
+    "system": "This is an ongoing story between Ada and User. Continue it with Ada's next reply, in character.\n\nAda keeps a lighthouse.\n\n[The story starts here.]",
+    "messages": [
+      {
+        "role": "assistant",
+        "content": "Hello, User. I am Ada."
+      },
+      {
+        "role": "user",
+        "content": "Hello, Ada."
+      },
+      {
+        "role": "assistant",
+        "content": "Hello from the stub host. This reply arrives in parts."
+      },
+      {
+        "role": "user",
+        "content": "[Carry on from exactly where your last message stopped. Don't restate what it already says.]"
+      }
+    ]
+  },
+  {
+    "system": "This is an ongoing story between Ada and User. Continue it with Ada's next reply, in character.\n\nAda keeps a lighthouse.\n\n[The story starts here.]",
+    "messages": [
+      {
+        "role": "assistant",
+        "content": "Hello, User. I am Ada."
+      },
+      {
+        "role": "user",
+        "content": "Hello, Ada."
+      },
+      {
+        "role": "assistant",
+        "content": "Hello from the stub host. This reply arrives in parts. Hello from the stub host. This reply arrives in parts."
+      },
+      {
+        "role": "user",
+        "content": "[Write User's next message, in the voice and style User has used in this chat so far. Write only what User says and does: no narrator, no system notes, and nothing for Ada.]"
+      }
+    ]
+  }
+]

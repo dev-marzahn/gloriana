@@ -3,8 +3,10 @@ package dev.marzahn.gloriana.logic.prompt
 import dev.marzahn.gloriana.logic.characters.NoteRole
 import dev.marzahn.gloriana.logic.chat.ChatMessage
 import dev.marzahn.gloriana.logic.chat.MessageRole
+import dev.marzahn.gloriana.logic.connection.api.ExampleTurnSection
 import dev.marzahn.gloriana.logic.connection.api.PromptSection
 import dev.marzahn.gloriana.logic.connection.api.SectionRole
+import dev.marzahn.gloriana.logic.connection.api.TextSection
 import dev.marzahn.gloriana.logic.lorebook.DepthRole
 import dev.marzahn.gloriana.logic.lorebook.ScanSource
 import dev.marzahn.gloriana.logic.lorebook.activation.FiredEntry
@@ -17,8 +19,6 @@ import dev.marzahn.gloriana.logic.presets.WrapperPrompt
 import dev.marzahn.gloriana.logic.presets.WrapperPrompts
 import dev.marzahn.gloriana.logic.template.ejs.EjsError
 import dev.marzahn.gloriana.logic.template.ejs.RenderedText
-
-private val exampleStart = Regex("<START>", RegexOption.IGNORE_CASE)
 
 internal sealed interface Gathered {
   class Fixed(val section: AssembledSection) : Gathered
@@ -58,6 +58,7 @@ private class Gatherer(
 ) {
   private val character = source.character
   private val wrappers = source.preset.wrappers
+  private val speakers = ExampleSpeakers(source.persona.name, character.name)
 
   suspend fun gathering(): Gathering {
     val enabled = source.preset.entries.filter { it.enabled }
@@ -92,7 +93,7 @@ private class Gatherer(
       ?.let { fired -> wrappers.worldInfoAround(fired.map { it.partAt(entry.name) }, marker) }
       ?.takeIf { it.text.isNotBlank() }
       ?: return emptyList()
-    return listOf(Gathered.Fixed(AssembledSection.of(PromptSection(role, worldInfo.text), worldInfo.parts)))
+    return listOf(Gathered.Fixed(AssembledSection.of(TextSection(role, worldInfo.text), worldInfo.parts)))
   }
 
   private suspend fun ownText(entry: PresetEntry): RenderedText = when (entry.overriddenByCharacter) {
@@ -116,10 +117,15 @@ private class Gatherer(
     val heading = rendering.render(wrappers[WrapperPrompt.NewExampleChat])
     val headings = List(blocks.size) { heading.text }.firstCarrying(heading.ejsErrors)
     return headings.zip(blocks).flatMap { (shownHeading, block) ->
-      stored(SectionRole.System, shownHeading, SectionOrigin.ExampleMessages) +
-        stored(SectionRole.System, block.field, block.origin)
+      stored(SectionRole.System, shownHeading, SectionOrigin.ExampleMessages) + turns(block)
     }
   }
+
+  private fun turns(block: Examples): List<Gathered> =
+    speakers.dialogue(block.field.text).mapIndexedNotNull { index, turn ->
+      val errors = if (index == 0) block.field.ejsErrors else emptyList()
+      asStored(ExampleTurnSection(turn.speaker, turn.text), block.origin, errors)?.let(Gathered::Fixed)
+    }
 
   private suspend fun characterNote(): InChatSection? = character.characterNote?.let { note ->
     asStored(note.role.sectionRole, rendering.scanned(ScanSource.CharacterDepthPrompt), SectionOrigin.CharacterNote)
@@ -139,7 +145,7 @@ private fun message(message: ChatMessage): AssembledSection? = asStored(
 private fun injected(lore: LoreInChat): InChatSection = InChatSection(
   depth = lore.depth,
   injection = lore.injection,
-  section = AssembledSection.of(PromptSection(lore.role.sectionRole, lore.text), lore.entries.map { it.part() }),
+  section = AssembledSection.of(TextSection(lore.role.sectionRole, lore.text), lore.entries.map { it.part() }),
 )
 
 private fun FiredEntry.part() = SectionPart(SectionOrigin.Lorebook(name), content, ejsErrors)
@@ -149,13 +155,14 @@ private fun FiredEntry.partAt(marker: String) = SectionPart(SectionOrigin.Marked
 private fun stored(role: SectionRole, rendered: RenderedText, origin: SectionOrigin): List<Gathered> =
   listOfNotNull(asStored(role, rendered, origin)?.let(Gathered::Fixed))
 
-private fun asStored(role: SectionRole, rendered: RenderedText, origin: SectionOrigin): AssembledSection? = rendered
-  .text
-  .takeIf(String::isNotBlank)
-  ?.let { AssembledSection.Single(PromptSection(role, it), origin, rendered.ejsErrors) }
+private fun asStored(role: SectionRole, rendered: RenderedText, origin: SectionOrigin): AssembledSection? =
+  asStored(TextSection(role, rendered.text), origin, rendered.ejsErrors)
+
+private fun asStored(section: PromptSection, origin: SectionOrigin, ejsErrors: List<EjsError>): AssembledSection? =
+  section.takeIf { it.text.isNotBlank() }?.let { AssembledSection.Single(it, origin, ejsErrors) }
 
 private class Examples(val field: RenderedText, val origin: SectionOrigin) {
-  fun blocks(): List<Examples> = field.text.split(exampleStart).filter(String::isNotBlank).map(String::trim)
+  fun blocks(): List<Examples> = exampleBlocks(field.text)
     .firstCarrying(field.ejsErrors)
     .map { Examples(it, origin) }
 }

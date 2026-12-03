@@ -1,0 +1,10 @@
+{
+  "format": "claude",
+  "characters": [{ "name": "Ada", "description": "{{char}} keeps a lighthouse.", "greeting": "Hello, {{user}}. I am {{char}}." }],
+  "steps": [
+    { "action": "send", "text": "Hello, {{char}}." },
+    { "action": "swipe" },
+    { "action": "continue" },
+    { "action": "impersonate" }
+  ]
+}

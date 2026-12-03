@@ -1,0 +1,15 @@
+{
+  "format": "openai",
+  "characters": [
+    { "name": "Ada", "greeting": "Hello, {{user}}. I am {{char}}." },
+    { "name": "Bo", "greeting": "Hello, {{user}}. I am {{char}}." }
+  ],
+  "lorebooks": [
+    { "name": "Tides", "attach": "chat:0", "book": { "entries": { "0": { "key": ["lantern"], "comment": "Tides entry", "content": "Chat lore." } } } },
+    { "name": "Sailor", "attach": "persona", "book": { "entries": { "0": { "key": ["lantern"], "comment": "Sailor entry", "content": "Persona lore." } } } },
+    { "name": "Ada's past", "attach": "character:Ada", "book": { "entries": { "0": { "key": ["lantern"], "comment": "Past entry", "content": "Character lore." } } } },
+    { "name": "Bo's past", "attach": "character:Bo", "book": { "entries": { "0": { "key": ["lantern"], "comment": "Bo entry", "content": "Other lore." } } } },
+    { "name": "World", "attach": "global", "book": { "entries": { "0": { "key": ["lantern"], "comment": "World entry", "content": "Global lore." } } } }
+  ],
+  "steps": [{ "action": "send", "text": "Is the lantern lit, {{char}}?" }]
+}

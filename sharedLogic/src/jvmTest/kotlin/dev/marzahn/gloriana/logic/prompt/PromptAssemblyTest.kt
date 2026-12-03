@@ -8,6 +8,9 @@ import dev.marzahn.gloriana.logic.chat.ChatMessage
 import dev.marzahn.gloriana.logic.chat.MessageRole
 import dev.marzahn.gloriana.logic.chat.Swipe
 import dev.marzahn.gloriana.logic.chat.SwipeState
+import dev.marzahn.gloriana.logic.connection.api.ExampleSide
+import dev.marzahn.gloriana.logic.connection.api.ExampleSpeaker
+import dev.marzahn.gloriana.logic.connection.api.ExampleTurnSection
 import dev.marzahn.gloriana.logic.connection.api.SectionRole
 import dev.marzahn.gloriana.logic.connection.api.SectionRole.Assistant
 import dev.marzahn.gloriana.logic.connection.api.SectionRole.System
@@ -117,7 +120,8 @@ class PromptAssemblyTest {
         System to "calm",
         System to "Sam arrives at night.",
         System to WrapperPrompt.NewExampleChat.default(),
-        System to "Sam: Hi\nAda: Hello",
+        System to "Hi",
+        System to "Hello",
         System to WrapperPrompt.NewChat.default(),
         Assistant to "Welcome, Sam.",
         User to "Thanks",
@@ -265,13 +269,29 @@ class PromptAssemblyTest {
   }
 
   @Test
-  fun eachExampleBlockGetsItsOwnHeading() {
-    val character = CharacterFields(name = "Ada", exampleMessages = "<start>\nOne\n<START>\n\n<START>Two")
+  fun eachExampleBlockGetsItsOwnHeadingAndASectionPerSpeakerTurn() {
+    val character = CharacterFields(
+      name = "Ada",
+      exampleMessages = "<start>\n{{user}}: One\n{{char}}: Two\nmore\n<START>\n\n" +
+        "<START>Notes only<START>{{char}}: Three",
+    )
 
-    val sections = assembled(character, listOf(marker("dialogueExamples")))
+    val sections = assembledPrompt(character, listOf(marker("dialogueExamples"))).promptSections
 
     val heading = WrapperPrompt.NewExampleChat.default()
-    assertEquals(listOf(System to heading, System to "One", System to heading, System to "Two"), sections)
+    val sam = ExampleSpeaker(ExampleSide.User, "Sam")
+    val ada = ExampleSpeaker(ExampleSide.Character, "Ada")
+    assertEquals(
+      listOf(
+        Triple(System, heading, null),
+        Triple(System, "One", sam),
+        Triple(System, "Two\nmore", ada),
+        Triple(System, heading, null),
+        Triple(System, heading, null),
+        Triple(System, "Three", ada),
+      ),
+      sections.map { Triple(it.role, it.text, (it as? ExampleTurnSection)?.speaker) },
+    )
   }
 }
 

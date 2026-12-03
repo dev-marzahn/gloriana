@@ -11,7 +11,7 @@ import dev.marzahn.gloriana.logic.keys.KeyVault
 import io.ktor.http.HttpMethod
 import kotlinx.coroutines.flow.toList
 
-internal val testPrompt = listOf(PromptSection(SectionRole.User, "Reply with one short sentence."))
+internal val testPrompt = listOf(TextSection(SectionRole.User, "Reply with one short sentence."))
 
 internal class VaultConnectionProbe(
   private val vault: KeyVault,

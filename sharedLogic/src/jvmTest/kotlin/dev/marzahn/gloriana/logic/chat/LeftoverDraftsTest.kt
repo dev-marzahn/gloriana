@@ -91,13 +91,26 @@ class LeftoverDraftsTest {
       val chat = library.started(library.newChat(library.character(firstMessage = "Hello.")))
       val greeting = library.messages(chat.id).single()
       library.swipes(greeting.id, 1)
-      library.draft(greeting.id, text = " And more.", continuesSwipe = 0)
+      library.draft(greeting.id, text = "And more.", continuesSwipe = 0)
 
       assertTrue(library.leftoverDrafts.keepAsUnfinished())
 
       assertEquals(Swipe(0, "Hello. And more.", "", SwipeState.Unfinished), library.messages(chat.id).single().shown)
       assertEquals(1, library.database.swipeDraftDao().lastSwipeIndex(greeting.id))
       assertEquals(emptyList(), library.database.swipeDraftDao().all())
+    }
+  }
+
+  @Test
+  fun aContinueDraftWithOnlyReasoningLeavesTheSwipeTextAsItWas() = runTest {
+    ChatLibrary(directory).use { library ->
+      val chat = library.started(library.newChat(library.character(firstMessage = "Hello.")))
+      val greeting = library.messages(chat.id).single()
+      library.draft(greeting.id, reasoning = "thinking", continuesSwipe = 0)
+
+      assertTrue(library.leftoverDrafts.keepAsUnfinished())
+
+      assertEquals(Swipe(0, "Hello.", "thinking", SwipeState.Unfinished), library.messages(chat.id).single().shown)
     }
   }
 

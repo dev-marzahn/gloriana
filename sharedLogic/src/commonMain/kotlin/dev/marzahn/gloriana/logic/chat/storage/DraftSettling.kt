@@ -2,6 +2,7 @@ package dev.marzahn.gloriana.logic.chat.storage
 
 import dev.marzahn.gloriana.logic.chat.ChatWritePoint
 import dev.marzahn.gloriana.logic.chat.DraftKind
+import dev.marzahn.gloriana.logic.chat.ReplyText
 import dev.marzahn.gloriana.logic.chat.SwipeState
 import dev.marzahn.gloriana.logic.debug.Faults
 import dev.marzahn.gloriana.logic.storage.UpdatedAtClock
@@ -55,10 +56,11 @@ internal class DraftSettling(
       !draft.hasText -> DraftSettled.PreviousSwipeKept
       else -> {
         val now = clock.now()
+        val grown = ReplyText(swipe.text, swipe.reasoning) continuedBy ReplyText(draft.text, draft.reasoning)
         drafts.update(
           swipe.copy(
-            text = swipe.text + draft.text,
-            reasoning = swipe.reasoning + draft.reasoning,
+            text = grown.text,
+            reasoning = grown.reasoning,
             state = state,
             updatedAt = clock.updatedAt(swipe.updatedAt, now),
           ),

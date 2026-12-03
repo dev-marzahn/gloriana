@@ -1,0 +1,12 @@
+{
+  "format": "openai",
+  "characters": [{ "name": "Ada", "greeting": "Hello, {{user}}. I am {{char}}." }],
+  "chats": 2,
+  "lorebooks": [
+    { "name": "Tides", "attach": "chat:0", "book": { "entries": { "0": { "key": ["lantern"], "comment": "Tides entry", "content": "Chat lore." } } } }
+  ],
+  "steps": [
+    { "action": "send", "chat": 1, "text": "Is the lantern lit, {{char}}?" },
+    { "action": "send", "chat": 0, "text": "Is the lantern lit, {{char}}?" }
+  ]
+}

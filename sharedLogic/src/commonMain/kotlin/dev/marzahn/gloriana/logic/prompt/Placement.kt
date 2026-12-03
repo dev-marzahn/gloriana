@@ -1,7 +1,7 @@
 package dev.marzahn.gloriana.logic.prompt
 
-import dev.marzahn.gloriana.logic.connection.api.PromptSection
 import dev.marzahn.gloriana.logic.connection.api.SectionRole
+import dev.marzahn.gloriana.logic.connection.api.TextSection
 
 internal fun place(gathering: Gathering): List<AssembledSection> = gathering.inOrder.flatMap { gathered ->
   when (gathered) {
@@ -37,7 +37,7 @@ private fun merged(role: SectionRole, sections: List<InChatSection>): AssembledS
   val extensionText = extensionPrompts.joinToString("\n") { it.section.section.text.trim() }
   val text = listOf(presetText, extensionText).filter(String::isNotEmpty).joinToString("\n", transform = String::trim)
   val parts = inOrder.flatMap { it.section.partsInIt }
-  return text.takeIf(String::isNotEmpty)?.let { AssembledSection.of(PromptSection(role, it), parts) }
+  return text.takeIf(String::isNotEmpty)?.let { AssembledSection.of(TextSection(role, it), parts) }
 }
 
 private val AssembledSection.roleRank: Int

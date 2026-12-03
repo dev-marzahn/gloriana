@@ -140,28 +140,19 @@ class BudgetTest {
   }
 
   @Test
-  fun anOpeningTurnTheFormatAddsIsASectionOfItsOwnAndCounts() {
-    val fromTheCharacter = listOf(message(1, MessageRole.Character), message(2))
+  fun anOpeningTurnTheFormatAddsToAPromptOfOnlySystemTextIsASectionOfItsOwnAndCounts() {
+    val prompt = assembled(emptyList(), format = ApiFormat.AnthropicMessages)
 
-    val prompt = assembled(fromTheCharacter, format = ApiFormat.AnthropicMessages)
-
-    val opening = prompt.sections.single { it.origin == SectionOrigin.OpeningTurn }
+    val opening = prompt.sections.last()
+    assertEquals(SectionOrigin.OpeningTurn, opening.origin)
     assertEquals(SectionRole.User, opening.section.role)
-    assertEquals(2, prompt.sections.indexOf(opening))
     assertEquals(prompt.sections.sumOf { it.count.tokens }, prompt.total.tokens)
   }
 
   @Test
-  fun anOpeningTurnThatADropWouldAddCountsAgainstTheBudget() {
-    val thread = listOf(message(1), message(2, MessageRole.Character), message(3))
-    val full = assembled(thread, format = ApiFormat.AnthropicMessages)
-    val openedByTheCharacter = assembled(thread.drop(1), format = ApiFormat.AnthropicMessages)
-    assertTrue(openedByTheCharacter.total.tokens > full.total.tokens)
+  fun aPromptOpenedByTheCharacterGetsNoOpeningTurn() {
+    val prompt = assembled(listOf(message(1, MessageRole.Character), message(2)), format = ApiFormat.AnthropicMessages)
 
-    val prompt =
-      assembled(thread, contextTokens = contextFor(full.total.tokens - 1), format = ApiFormat.AnthropicMessages)
-
-    assertEquals(thread.take(2).map { it.id }, prompt.droppedIds)
     assertTrue(prompt.sections.none { it.origin == SectionOrigin.OpeningTurn })
   }
 }

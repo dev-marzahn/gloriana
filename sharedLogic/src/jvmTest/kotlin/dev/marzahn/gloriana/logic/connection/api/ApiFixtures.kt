@@ -25,8 +25,8 @@ import kotlin.time.Duration.Companion.seconds
 internal const val TEST_KEY = "sk-stub/MARKER-1"
 
 internal val greeting = listOf(
-  PromptSection(SectionRole.System, "You are Wren."),
-  PromptSection(SectionRole.User, "Hello"),
+  TextSection(SectionRole.System, "You are Wren."),
+  TextSection(SectionRole.User, "Hello"),
 )
 
 internal fun header(name: String, value: String) = HostHeader(HeaderName.of(name), value)

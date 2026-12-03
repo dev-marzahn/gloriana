@@ -293,9 +293,10 @@ class EjsInPromptTest {
 
   @Test
   fun theNewExampleChatHeadingRendersOncePerGeneration() {
+    val threeBlocks = listOf("One", "Two", "Three").joinToString("") { "<START>\n{{char}}: $it\n" }
     val prompt = assembled(
       entries = listOf(marker("dialogueExamples")),
-      character = Ada.copy(exampleMessages = "<START>\nOne\n<START>\nTwo\n<START>\nThree"),
+      character = Ada.copy(exampleMessages = threeBlocks),
       wrappers = headingCounting,
     )
 

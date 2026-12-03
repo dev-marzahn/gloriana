@@ -69,10 +69,17 @@ data class ReplyText(val text: String, val reasoning: String) {
 
   operator fun plus(delta: ReplyText) = ReplyText(text + delta.text, reasoning + delta.reasoning)
 
+  internal infix fun continuedBy(more: ReplyText) = ReplyText(text.continuedBy(more.text), reasoning + more.reasoning)
+
   companion object {
     val Empty = ReplyText("", "")
   }
 }
+
+private const val CONTINUE_POSTFIX = " "
+
+private fun String.continuedBy(more: String): String =
+  if (isEmpty() || more.isEmpty() || endsWith(CONTINUE_POSTFIX)) this + more else this + CONTINUE_POSTFIX + more
 
 internal sealed interface DraftKind {
   val replyKind: ReplyKind

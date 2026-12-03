@@ -29,16 +29,19 @@ internal object AnthropicMessagesAdapter : FormatAdapter {
 
   override fun body(sections: List<PromptSection>, fields: ConnectionFields, samplers: SentSamplers) =
     buildJsonObject {
+      val sent = asSent(sections)
       put("model", fields.model)
       put("max_tokens", fields.replyReserve)
-      leadingSystemText(sections)?.let { put("system", it) }
-      put("messages", roleMessages(turns(sections)))
+      leadingSystemText(sent)?.let { put("system", it) }
+      put("messages", roleMessages(turns(sent)))
       put(STREAM, fields.streaming)
       samplers.putInto(this)
     }.mergedWith(fields.customBody)
 
-  override fun openingTurn(firstSpoken: SectionRole?): PromptSection? =
-    PromptSection(SectionRole.User, OPENING_USER_TURN).takeIf { firstSpoken != SectionRole.User }
+  override fun sent(section: PromptSection) = TextSection(section.role, section.spoken)
+
+  override fun openingTurn(sections: List<PromptSection>) =
+    TextSection(SectionRole.User, OPENING_USER_TURN).takeIf { sections.all { it.role == SectionRole.System } }
 
   override fun streamReader(scrubber: Scrubber): StreamReader = AnthropicStream(scrubber)
 
@@ -58,14 +61,13 @@ internal object AnthropicMessagesAdapter : FormatAdapter {
   }
 
   private fun turns(sections: List<PromptSection>): List<PromptSection> = buildList {
-    val spoken = afterLeadingSystem(sections)
-    spoken.openedWith(openingTurn(spoken.firstOrNull()?.role)) { it.role }.forEach { section ->
+    afterLeadingSystem(sections).forEach { section ->
       val role = if (section.role == SectionRole.Assistant) SectionRole.Assistant else SectionRole.User
       val last = lastOrNull()
       if (last?.role == role) {
-        set(lastIndex, PromptSection(role, last.text + SECTION_JOIN + section.text))
+        set(lastIndex, TextSection(role, last.text + SECTION_JOIN + section.text))
       } else {
-        add(PromptSection(role, section.text))
+        add(TextSection(role, section.text))
       }
     }
   }

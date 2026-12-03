@@ -67,7 +67,7 @@ private fun SentRequest.logged(counted: CountedSection): List<LoggedSection> = w
       LoggedSection(
         origin(counted.origin),
         counted.section.role,
-        counted.section.text,
+        counted.section.spoken,
         counted.count,
         counted.ejsErrors,
       ),

@@ -173,13 +173,27 @@ internal class ReplyHarness(
     description: String = "",
     headers: List<HeaderDraft> = emptyList(),
     greeting: String = "Hello, {{user}}. I am {{char}}.",
+    exampleMessages: String = "",
     fields: (ConnectionFields) -> ConnectionFields = { it },
   ): Chat {
+    val connectionId = connected(mode, format, streaming, key, baseUrl, headers, fields)
+    val character =
+      library.character(firstMessage = greeting, description = description, exampleMessages = exampleMessages)
+    return library.started(library.newChat(character).copy(connectionId = connectionId))
+  }
+
+  suspend fun connected(
+    mode: String = "normal",
+    format: ApiFormat = ApiFormat.OpenAiChatCompletions,
+    streaming: Boolean = true,
+    key: KeyInput = KeyInput.Entered(TEST_KEY),
+    baseUrl: String = stub.host.baseUrl(mode),
+    headers: List<HeaderDraft> = emptyList(),
+    fields: (ConnectionFields) -> ConnectionFields = { it },
+  ): Uuid {
     val made = draft(name = "Host ${Uuid.random()}", baseUrl = baseUrl, key = key, headers = headers, format = format)
     val fields = fields(made.fields.copy(streaming = streaming, timeoutSeconds = 1))
-    val connection = connections.created(made.copy(fields = fields))
-    val character = library.character(firstMessage = greeting, description = description)
-    return library.started(library.newChat(character).copy(connectionId = connection.id))
+    return connections.created(made.copy(fields = fields)).id
   }
 
   suspend fun sent(chatId: Uuid, text: String = "Hello, {{char}}."): Uuid =

@@ -49,7 +49,7 @@ internal class RunningReply(chatId: Uuid, val draft: ReplyDraft, material: Reply
   override fun history(messages: List<ChatMessage>) = kind.history(messages, draft.messageId)
 
   val writing: Flow<Pair<Uuid, LiveReply>> =
-    arrived.map { chatId to LiveReply.Writing(draft.messageId, kind, draft.startsFrom + it) }
+    arrived.map { chatId to LiveReply.Writing(draft.messageId, kind, draft.startsFrom continuedBy it) }
 }
 
 internal class RunningImpersonation(chatId: Uuid, material: ReplyMaterial) : RunningGeneration(chatId, material) {

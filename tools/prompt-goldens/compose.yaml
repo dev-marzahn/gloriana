@@ -1,0 +1,25 @@
+services:
+  sillytavern:
+    image: ghcr.io/sillytavern/sillytavern@sha256:660d1a23c70517fa6d5b9b76f4456ee11f002cd911007d838569e4a771a096bc
+    volumes:
+      - ./config.yaml:/home/node/app/config/config.yaml:ro
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8000/"]
+      interval: 2s
+      retries: 60
+  capture:
+    image: mcr.microsoft.com/playwright@sha256:b27e719ecbfef153e13fd24e8341736733bf2658b229677eb21ff57ff5d7fb29
+    working_dir: /opt/capture
+    environment:
+      CASE: ${CASE:?set CASE to a case folder name}
+    volumes:
+      - ./capture.mjs:/tool/capture.mjs:ro
+      - ./package.json:/tool/package.json:ro
+      - ../../sharedLogic/src/jvmTest/resources/promptGoldens:/cases
+    depends_on:
+      sillytavern:
+        condition: service_healthy
+    command:
+      - sh
+      - -c
+      - cp /tool/capture.mjs /tool/package.json . && npm install --no-audit --no-fund --loglevel=error && node capture.mjs

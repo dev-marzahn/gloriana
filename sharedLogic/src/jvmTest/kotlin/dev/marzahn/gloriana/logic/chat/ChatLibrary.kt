@@ -134,6 +134,7 @@ class ChatLibrary(
     firstMessage: String = "Hello, {{user}}. I am {{char}}.",
     alternateGreetings: List<String> = emptyList(),
     description: String = "",
+    exampleMessages: String = "",
   ): Character = characters.importedCharacter(
     CorpusFile(
       "$name.json",
@@ -147,6 +148,7 @@ class ChatLibrary(
               put("name", name)
               put("first_mes", firstMessage)
               put("description", description)
+              put("mes_example", exampleMessages)
               put("alternate_greetings", JsonArray(alternateGreetings.map(::JsonPrimitive)))
             },
           )
