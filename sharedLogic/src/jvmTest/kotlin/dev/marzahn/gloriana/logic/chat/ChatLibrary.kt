@@ -3,7 +3,6 @@ package dev.marzahn.gloriana.logic.chat
 import dev.marzahn.gloriana.logic.app.ApplicationScope
 import dev.marzahn.gloriana.logic.app.ProblemLog
 import dev.marzahn.gloriana.logic.app.ShippedDefaultsAtStart
-import dev.marzahn.gloriana.logic.app.stopBeforeItsDatabaseCloses
 import dev.marzahn.gloriana.logic.characters.Character
 import dev.marzahn.gloriana.logic.characters.CharacterLibrary
 import dev.marzahn.gloriana.logic.characters.CharacterLookup
@@ -29,11 +28,12 @@ import dev.marzahn.gloriana.logic.storage.UpdatedAtClock
 import dev.marzahn.gloriana.logic.storage.UuidV7IdFactory
 import dev.marzahn.gloriana.logic.storage.assemblyWritesCommit
 import dev.marzahn.gloriana.logic.storage.chatVariableRemoval
-import dev.marzahn.gloriana.logic.storage.guardedContextLogDatabase
-import dev.marzahn.gloriana.logic.storage.guardedGlorianaDatabase
 import dev.marzahn.gloriana.logic.storage.lorebookLinkRemoval
 import dev.marzahn.gloriana.logic.storage.variableRepository
 import dev.marzahn.gloriana.logic.storage.variableRowWrites
+import dev.marzahn.gloriana.logic.testing.guardedContextLogDatabase
+import dev.marzahn.gloriana.logic.testing.guardedGlorianaDatabase
+import dev.marzahn.gloriana.logic.testing.stopBeforeItsDatabaseCloses
 import kotlinx.coroutines.flow.first
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray

@@ -1,4 +1,4 @@
-package dev.marzahn.gloriana.logic.storage
+package dev.marzahn.gloriana.logic.testing
 
 import androidx.sqlite.SQLiteConnection
 import androidx.sqlite.SQLiteDriver
@@ -6,13 +6,17 @@ import androidx.sqlite.SQLiteStatement
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import dev.marzahn.gloriana.logic.contextlog.ContextLogDatabase
 import dev.marzahn.gloriana.logic.contextlog.desktopContextLogDatabase
+import dev.marzahn.gloriana.logic.storage.GlorianaDatabase
+import dev.marzahn.gloriana.logic.storage.desktopGlorianaDatabase
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
 import java.nio.file.Path
 
-fun guardedGlorianaDatabase(directory: Path): GlorianaDatabase =
-  desktopGlorianaDatabase(directory, driver = ClosingGuardDriver(BundledSQLiteDriver()))
+fun guardedGlorianaDatabase(directory: Path, queries: CoroutineDispatcher = Dispatchers.IO): GlorianaDatabase =
+  desktopGlorianaDatabase(directory, ClosingGuardDriver(BundledSQLiteDriver()), queries)
 
-fun guardedContextLogDatabase(directory: Path): ContextLogDatabase =
-  desktopContextLogDatabase(directory, driver = ClosingGuardDriver(BundledSQLiteDriver()))
+fun guardedContextLogDatabase(directory: Path, queries: CoroutineDispatcher = Dispatchers.IO): ContextLogDatabase =
+  desktopContextLogDatabase(directory, ClosingGuardDriver(BundledSQLiteDriver()), queries)
 
 class ClosingGuardDriver(private val driver: SQLiteDriver) : SQLiteDriver by driver {
   override fun open(fileName: String): SQLiteConnection = GuardedConnection(driver.open(fileName))

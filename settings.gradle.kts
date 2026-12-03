@@ -33,6 +33,7 @@ dependencyResolutionManagement {
 
 include(":sharedLogic")
 include(":sharedUI")
+include(":logicTesting")
 include(":androidApp")
 include(":desktopApp")
 include(":stubHost")

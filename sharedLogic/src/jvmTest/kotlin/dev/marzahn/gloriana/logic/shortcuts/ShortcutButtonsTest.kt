@@ -8,7 +8,7 @@ import dev.marzahn.gloriana.logic.storage.Place
 import dev.marzahn.gloriana.logic.storage.TestClock
 import dev.marzahn.gloriana.logic.storage.UpdatedAtClock
 import dev.marzahn.gloriana.logic.storage.UuidV7IdFactory
-import dev.marzahn.gloriana.logic.storage.guardedGlorianaDatabase
+import dev.marzahn.gloriana.logic.testing.guardedGlorianaDatabase
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.io.TempDir

@@ -8,7 +8,7 @@ import dev.marzahn.gloriana.logic.presets.storage.PresetGroupsEntityType
 import dev.marzahn.gloriana.logic.presets.storage.PresetsEntityType
 import dev.marzahn.gloriana.logic.settings.DefaultedDeleteResult
 import dev.marzahn.gloriana.logic.storage.RowKey
-import dev.marzahn.gloriana.logic.storage.guardedGlorianaDatabase
+import dev.marzahn.gloriana.logic.testing.guardedGlorianaDatabase
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.io.TempDir

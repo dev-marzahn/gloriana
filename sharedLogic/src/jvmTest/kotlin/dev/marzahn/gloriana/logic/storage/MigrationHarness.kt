@@ -3,6 +3,7 @@ package dev.marzahn.gloriana.logic.storage
 import androidx.room.testing.MigrationTestHelper
 import androidx.sqlite.SQLiteConnection
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
+import dev.marzahn.gloriana.logic.testing.guardedGlorianaDatabase
 import java.nio.file.Path
 import kotlin.io.path.Path
 

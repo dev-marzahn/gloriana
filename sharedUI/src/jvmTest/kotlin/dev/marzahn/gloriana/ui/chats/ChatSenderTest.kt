@@ -5,10 +5,10 @@ import dev.marzahn.gloriana.logic.chat.ChatRepository
 import dev.marzahn.gloriana.logic.connection.KeysUnlock
 import dev.marzahn.gloriana.logic.generation.ReplyStartResult
 import dev.marzahn.gloriana.logic.generation.ReplyStarts
+import dev.marzahn.gloriana.logic.testing.stopBeforeItsDatabaseCloses
 import dev.marzahn.gloriana.ui.connections.UnlockFlow
 import dev.marzahn.gloriana.ui.messages.AppMessages
 import dev.marzahn.gloriana.ui.testing.LiveLibrary
-import dev.marzahn.gloriana.ui.testing.stopBeforeItsDatabaseCloses
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers

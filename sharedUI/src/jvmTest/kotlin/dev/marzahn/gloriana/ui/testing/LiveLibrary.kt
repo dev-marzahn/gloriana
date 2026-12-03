@@ -25,7 +25,6 @@ import dev.marzahn.gloriana.logic.connection.Samplers
 import dev.marzahn.gloriana.logic.connection.api.LocalNetworkAccess
 import dev.marzahn.gloriana.logic.connection.api.OpenLocalNetwork
 import dev.marzahn.gloriana.logic.contextlog.ContextLogDatabase
-import dev.marzahn.gloriana.logic.contextlog.desktopContextLogDatabase
 import dev.marzahn.gloriana.logic.debug.DebuggableBuild
 import dev.marzahn.gloriana.logic.debug.FaultPoint
 import dev.marzahn.gloriana.logic.debug.Faults
@@ -55,11 +54,13 @@ import dev.marzahn.gloriana.logic.storage.ChatsUsing
 import dev.marzahn.gloriana.logic.storage.GlorianaDatabase
 import dev.marzahn.gloriana.logic.storage.UpdatedAtClock
 import dev.marzahn.gloriana.logic.storage.UuidV7IdFactory
-import dev.marzahn.gloriana.logic.storage.desktopGlorianaDatabase
 import dev.marzahn.gloriana.logic.tasks.BackgroundNotice
 import dev.marzahn.gloriana.logic.tasks.KeepAlive
 import dev.marzahn.gloriana.logic.tasks.KeepAliveLosses
 import dev.marzahn.gloriana.logic.tasks.TaskHold
+import dev.marzahn.gloriana.logic.testing.guardedContextLogDatabase
+import dev.marzahn.gloriana.logic.testing.guardedGlorianaDatabase
+import dev.marzahn.gloriana.logic.testing.stopBeforeItsDatabaseCloses
 import dev.marzahn.gloriana.ui.di.uiModule
 import dev.marzahn.gloriana.ui.setup.FirstSetup
 import kotlinx.coroutines.CoroutineDispatcher
@@ -67,7 +68,6 @@ import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.job
 import kotlinx.coroutines.runBlocking
 import org.koin.compose.KoinIsolatedContext
 import org.koin.core.Koin
@@ -333,7 +333,7 @@ class LiveLibrary private constructor(
   }
 
   private fun stopApplication() {
-    application.koin.get<ApplicationScope>().coroutineContext.job.stopBeforeItsDatabaseCloses()
+    application.koin.get<ApplicationScope>().stopBeforeItsDatabaseCloses()
     queries.finishRunningQueries()
     application.koin.get<GlorianaDatabase>().close()
     application.koin.get<ContextLogDatabase>().close()
@@ -344,8 +344,8 @@ class LiveLibrary private constructor(
     queries = QueryThreads()
     val platform = module {
       single<LibraryDirectory> { LibraryDirectory { directory } }
-      single { desktopGlorianaDatabase(directory, queries.dispatcher) }
-      single { desktopContextLogDatabase(directory, queries.dispatcher) }
+      single { guardedGlorianaDatabase(directory, queries.dispatcher) }
+      single { guardedContextLogDatabase(directory, queries.dispatcher) }
       single<DebuggableBuild> { DebuggableBuild { false } }
       single<AvatarTranscoder> { AvatarTranscoder { _, _ -> null } }
       single<DeviceKeyStore> { device }

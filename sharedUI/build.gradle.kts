@@ -44,6 +44,7 @@ kotlin {
       implementation(libs.androidx.activity.compose)
     }
     jvmTest.dependencies {
+      implementation(projects.logicTesting)
       implementation(libs.kotlinx.coroutines.test)
       implementation(compose.desktop.currentOs)
       implementation(libs.compose.ui.test)

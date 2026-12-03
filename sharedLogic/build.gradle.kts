@@ -55,6 +55,7 @@ kotlin {
       implementation(libs.konsist)
       implementation(libs.androidx.room.testing)
       implementation(project(":stubHost"))
+      implementation(projects.logicTesting)
     }
     getByName("androidDeviceTest").dependencies {
       implementation(libs.kotlin.test)

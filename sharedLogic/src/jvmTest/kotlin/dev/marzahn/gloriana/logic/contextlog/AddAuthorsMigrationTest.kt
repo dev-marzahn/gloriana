@@ -4,7 +4,7 @@ import androidx.room.testing.MigrationTestHelper
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import androidx.sqlite.execSQL
 import dev.marzahn.gloriana.logic.chat.MessageRole
-import dev.marzahn.gloriana.logic.storage.guardedContextLogDatabase
+import dev.marzahn.gloriana.logic.testing.guardedContextLogDatabase
 import dev.marzahn.gloriana.logic.tokens.CountKind
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest

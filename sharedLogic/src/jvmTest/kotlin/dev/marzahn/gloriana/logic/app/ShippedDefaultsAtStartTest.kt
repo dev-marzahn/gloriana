@@ -14,8 +14,9 @@ import dev.marzahn.gloriana.logic.presets.presetsModule
 import dev.marzahn.gloriana.logic.settings.settingsModule
 import dev.marzahn.gloriana.logic.storage.DatabaseOpenedAtStart
 import dev.marzahn.gloriana.logic.storage.GlorianaDatabase
-import dev.marzahn.gloriana.logic.storage.guardedGlorianaDatabase
 import dev.marzahn.gloriana.logic.storage.storageModule
+import dev.marzahn.gloriana.logic.testing.guardedGlorianaDatabase
+import dev.marzahn.gloriana.logic.testing.stopBeforeItsDatabaseCloses
 import dev.marzahn.gloriana.logic.variables.variablesModule
 import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.flow.first

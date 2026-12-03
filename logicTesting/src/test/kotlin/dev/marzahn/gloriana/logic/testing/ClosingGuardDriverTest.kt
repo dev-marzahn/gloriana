@@ -1,4 +1,4 @@
-package dev.marzahn.gloriana.logic.storage
+package dev.marzahn.gloriana.logic.testing
 
 import androidx.sqlite.SQLiteException
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
