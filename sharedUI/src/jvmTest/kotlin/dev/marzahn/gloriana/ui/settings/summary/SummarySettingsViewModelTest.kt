@@ -45,6 +45,10 @@ class SummarySettingsViewModelTest {
     withTimeout(WAIT_MILLIS) { state.first { it is SummarySettingsState.Shown && holds(it) } }
       .let { assertIs<SummarySettingsState.Shown>(it) }
 
+  private suspend fun SummarySettingsViewModel.savedAs(settings: SummarySettings) = shownWhen {
+    !it.unsaved.isSaving && !it.unsaved.hasChanges && it.unsaved.draft == SummarySettingsDraft.of(settings)
+  }
+
   @Test
   fun defaultsLoadWithCurrentChatAndDisableUseDefaultsAndSave() = LiveLibrary.use { library ->
     runBlocking {
@@ -82,7 +86,6 @@ class SummarySettingsViewModelTest {
       page.editText(SummaryField.Text.Layers, "4")
       page.save()
 
-      val saved = page.shownWhen { !it.unsaved.isSaving && !it.unsaved.hasChanges }
       val expected = SummarySettings(
         verbatimMessages = 20,
         verbatimTokens = 4_000,
@@ -93,6 +96,7 @@ class SummarySettingsViewModelTest {
         summaryPrompt = "Custom summary prompt for {{char}}.",
         summaryConnection = SummaryConnection.Chosen(connection.id),
       )
+      val saved = page.savedAs(expected)
       assertEquals(expected, library.koin.get<SummarySettingsStore>().current())
       assertTrue(saved.canUseDefaults)
       assertEquals(SummaryPreview(20, 24, listOf(4L, 16L, 64L, 256L)), saved.unsaved.draft.preview())
@@ -103,7 +107,7 @@ class SummarySettingsViewModelTest {
       assertTrue(resetDraft.canSave)
 
       page.save()
-      val restored = page.shownWhen { !it.unsaved.isSaving && !it.unsaved.hasChanges }
+      val restored = page.savedAs(SummarySettings())
       assertEquals(SummarySettings(), library.koin.get<SummarySettingsStore>().current())
       assertFalse(restored.canUseDefaults)
     }
