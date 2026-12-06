@@ -11,7 +11,8 @@ internal fun WrapperPrompts.worldInfoAround(entries: List<SectionPart>, marker: 
   val format = this[WrapperPrompt.WorldInfoFormat]
   return when {
     format.isBlank() -> WorldInfo(entries.joinedText(), entries)
-    WORLD_INFO_PLACEHOLDER !in format -> WorldInfo(format, listOf(SectionPart(marker, format, emptyList())))
+    WORLD_INFO_PLACEHOLDER !in format ->
+      WorldInfo(format, listOf(SectionPart(marker, format, emptyList(), placesSummary = false)))
     else -> entries.framedBy(format, marker)
   }
 }
@@ -27,4 +28,4 @@ private fun List<SectionPart>.framedBy(format: String, marker: SectionOrigin): W
 }
 
 private fun String.formatPart(marker: SectionOrigin): SectionPart? =
-  takeIf(String::isNotEmpty)?.let { SectionPart(marker, it, emptyList()) }
+  takeIf(String::isNotEmpty)?.let { SectionPart(marker, it, emptyList(), placesSummary = false) }

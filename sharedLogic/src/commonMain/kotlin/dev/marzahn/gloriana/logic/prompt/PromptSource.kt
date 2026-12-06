@@ -22,6 +22,9 @@ import dev.marzahn.gloriana.logic.presets.WrapperPrompt
 import dev.marzahn.gloriana.logic.prompt.macros.MacroContext
 import dev.marzahn.gloriana.logic.prompt.macros.MacroMoment
 import dev.marzahn.gloriana.logic.prompt.macros.expandMacros
+import dev.marzahn.gloriana.logic.summary.Snippet
+import dev.marzahn.gloriana.logic.summary.SummarySnapshot
+import dev.marzahn.gloriana.logic.summary.VerbatimWindow
 import dev.marzahn.gloriana.logic.template.ejs.EjsContext
 import dev.marzahn.gloriana.logic.template.ejs.EjsError
 import dev.marzahn.gloriana.logic.template.ejs.EjsRenderer
@@ -32,7 +35,22 @@ import dev.marzahn.gloriana.logic.variables.VariableSession
 import dev.marzahn.gloriana.logic.variables.Variables
 import kotlin.uuid.Uuid
 
-class PromptSource(
+class PromptSummary(
+  val snippets: List<Snippet> = emptyList(),
+  val lastCoveredPosition: Long? = null,
+) {
+  val text: String = snippets.map(Snippet::text).filter(String::isNotBlank).joinToString("\n\n")
+
+  val hasSummary: Boolean get() = text.isNotEmpty()
+
+  companion object {
+    val None = PromptSummary()
+
+    fun from(snapshot: SummarySnapshot): PromptSummary = PromptSummary(snapshot.snippets, snapshot.lastCoveredPosition)
+  }
+}
+
+data class PromptSource(
   val character: CharacterFields,
   val characterPronouns: Pronouns,
   val persona: PersonaInPrompt,
@@ -40,9 +58,10 @@ class PromptSource(
   val lorebooks: List<AppliedLorebook>,
   val timedStates: List<LorebookTimedState> = emptyList(),
   val chatCharacters: Set<Uuid>,
+  val summary: PromptSummary = PromptSummary.None,
 ) {
   fun macroContext(moment: MacroMoment, chatId: Uuid, variables: VariableSession): MacroContext =
-    MacroContext.inChat(character, characterPronouns, persona, moment, chatId, variables)
+    MacroContext.inChat(character, characterPronouns, persona, moment, chatId, variables, summary.text)
 }
 
 sealed interface SectionOrigin {
@@ -65,28 +84,37 @@ sealed interface SectionOrigin {
   data class Wrapper(val prompt: WrapperPrompt) : SectionOrigin
 }
 
-internal class SectionPart(val origin: SectionOrigin, val text: String, val ejsErrors: List<EjsError>)
+internal class SectionPart(
+  val origin: SectionOrigin,
+  val text: String,
+  val ejsErrors: List<EjsError>,
+  val placesSummary: Boolean,
+)
 
 internal sealed interface AssembledSection {
   val section: PromptSection
+  val placesSummary: Boolean
 
   class Single(
     override val section: PromptSection,
     val origin: SectionOrigin,
     val ejsErrors: List<EjsError>,
+    override val placesSummary: Boolean,
   ) : AssembledSection
 
-  class Merged(override val section: PromptSection, val parts: List<SectionPart>) : AssembledSection
+  class Merged(override val section: PromptSection, val parts: List<SectionPart>) : AssembledSection {
+    override val placesSummary: Boolean get() = parts.any { it.placesSummary }
+  }
 
   val partsInIt: List<SectionPart>
     get() = when (this) {
-      is Single -> listOf(SectionPart(origin, section.text, ejsErrors))
+      is Single -> listOf(SectionPart(origin, section.text, ejsErrors, placesSummary))
       is Merged -> parts
     }
 
   companion object {
     fun of(section: PromptSection, parts: List<SectionPart>): AssembledSection =
-      parts.singleOrNull()?.let { Single(section, it.origin, it.ejsErrors) } ?: Merged(section, parts)
+      parts.singleOrNull()?.let { Single(section, it.origin, it.ejsErrors, it.placesSummary) } ?: Merged(section, parts)
   }
 }
 
@@ -128,6 +156,7 @@ class AssembledPrompt(
   val fired: List<FiredEntry>,
   val seed: Long,
   val failedKeys: List<FailedKey>,
+  val summaryLeftOut: Boolean = false,
 ) {
   val promptSections: List<PromptSection> get() = sections.map { it.section }
 }
@@ -144,22 +173,24 @@ class PromptAssembly(private val counter: TokenCounter, private val ejs: EjsRend
     target: PromptTarget,
     variables: Variables,
   ): AssembledPrompt {
+    val verbatim = VerbatimWindow.of(messages, source.summary.lastCoveredPosition).messages
     val session = VariableSession(variables)
     val macros = source.macroContext(moment, chatId, session)
-    val context = EjsContext(source.character, source.persona, chatId, messages, source.lorebooks, moment)
+    val context = EjsContext(source.character, source.persona, chatId, verbatim, source.lorebooks, moment)
     val budget = LoreBudget.shareOf(target.connection.promptBudget) { text ->
       counter.count(text, target.connection.model, target.factor).tokens
     }
     val (activation, gathering) = ejs.forGeneration(context).use { generation ->
       val rendering = FieldRendering(source, generation, session, macros)
-      val scan = LoreScan.of(messages, source.character, source.persona) { rendering.scanned(it).text }
+      val scan = LoreScan.of(verbatim, source.character, source.persona) { rendering.scanned(it).text }
       val turn = LoreTurn.of(messages, ask.generationType, moment.seed, source.timedStates, source.chatCharacters)
       val lore =
         LorebookActivation(expandKey = { it.expandMacros(macros) }, regex = generation::regex, render = rendering)
       val activation = lore.activate(scan, source.lorebooks, budget, turn)
-      activation to gather(source, messages, ask, rendering, activation.fired)
+      activation to gather(source, verbatim, ask, rendering, activation.fired)
     }
-    val sent = withinBudget(place(gathering), target, counter)
+    val placed = place(gathering)
+    val sent = withinBudget(placed, target, counter)
     return AssembledPrompt(
       sections = sent.sections,
       dropped = sent.dropped,
@@ -169,6 +200,7 @@ class PromptAssembly(private val counter: TokenCounter, private val ejs: EjsRend
       fired = activation.fired,
       seed = moment.seed,
       failedKeys = activation.failedKeys,
+      summaryLeftOut = source.summary.hasSummary && placed.none { it.placesSummary },
     )
   }
 }

@@ -25,6 +25,10 @@ data class Snippet(
 
 data class SnippetLayer(val layer: Int, val snippets: List<Snippet>)
 
+data class SummarySnapshot(val snippets: List<Snippet>, val lastCoveredPosition: Long?)
+
+data class PromptHistorySnapshot(val messages: List<ChatMessage>, val summary: SummarySnapshot)
+
 data class VerbatimWindow(val lastCoveredPosition: Long?, val messages: List<ChatMessage>) {
   val countedMessages: List<ChatMessage> get() = messages.filterNot { it.hidden }
 
@@ -33,6 +37,14 @@ data class VerbatimWindow(val lastCoveredPosition: Long?, val messages: List<Cha
   val firstPosition: Long? get() = messages.firstOrNull()?.position
 
   val hasCoveredMessages: Boolean get() = lastCoveredPosition != null
+
+  companion object {
+    fun of(messages: List<ChatMessage>, lastCoveredPosition: Long?): VerbatimWindow =
+      VerbatimWindow(
+        lastCoveredPosition,
+        lastCoveredPosition?.let { covered -> messages.filter { it.position > covered } } ?: messages,
+      )
+  }
 }
 
 data class SummaryCountdown(

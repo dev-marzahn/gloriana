@@ -26,8 +26,9 @@ private fun context(
   character: CharacterFields = ada,
   seed: Long = fixedMoment.seed,
   clock: ClockReading = fixedMoment.clock,
+  summary: String = "",
 ) = MacroContext.inChat(
-  character, Pronouns.None, sam, MacroMoment(clock, seed), chatId, VariableSession(Variables.None),
+  character, Pronouns.None, sam, MacroMoment(clock, seed), chatId, VariableSession(Variables.None), summary,
 )
 
 private fun expanded(
@@ -35,7 +36,8 @@ private fun expanded(
   character: CharacterFields = ada,
   seed: Long = fixedMoment.seed,
   clock: ClockReading = fixedMoment.clock,
-) = text.expandMacros(context(character, seed, clock))
+  summary: String = "",
+) = text.expandMacros(context(character, seed, clock, summary))
 
 private fun expandedWithSeeds(text: String): Set<String> = (1L..200L).map { expanded(text, seed = it) }.toSet()
 
@@ -44,7 +46,7 @@ class MacroExpansionTest {
   fun everyV1MacroHasOneRowInTheTable() {
     assertEquals(
       listOf(
-        "char", "user", "persona", "description", "personality", "scenario", "time", "date", "weekday",
+        "char", "user", "persona", "description", "personality", "scenario", "summary", "time", "date", "weekday",
         "random", "pick", "roll", "newline", "trim", "noop", "//", "if", "else",
         "setvar", "getvar", "addvar", "incvar", "decvar",
         "setglobalvar", "getglobalvar", "addglobalvar", "incglobalvar", "decglobalvar",
@@ -89,6 +91,23 @@ class MacroExpansionTest {
   @Test
   fun namesMatchWhateverTheirCase() {
     assertEquals("Ada Sam calm", expanded("{{CHAR}} {{User}} {{CHARPERSONALITY}}"))
+  }
+
+  @Test
+  fun summaryAndSumExpandVerbatimAndReportPlacement() {
+    val summary = "Older events with {{char}} and {{summary}}."
+
+    val byName = "{{summary}}".macroExpansion(context(summary = summary))
+    val byAlias = "{{SUM}}".macroExpansion(context(summary = summary))
+    val literalMacro = "{{summary}}".macroExpansion(context(summary = "{{summary}}"))
+    val commented = "{{// {{summary}}}}".macroExpansion(context(summary = summary))
+    val skippedBranch = "{{if .missing}}{{summary}}{{/if}}".macroExpansion(context(summary = summary))
+
+    assertEquals(MacroExpansion.Complete(summary, placedSummary = true), byName)
+    assertEquals(MacroExpansion.Complete(summary, placedSummary = true), byAlias)
+    assertEquals(MacroExpansion.Complete("{{summary}}", placedSummary = true), literalMacro)
+    assertEquals(MacroExpansion.Complete("", placedSummary = false), commented)
+    assertEquals(MacroExpansion.Complete("", placedSummary = false), skippedBranch)
   }
 
   @Test
@@ -229,7 +248,7 @@ class MacroExpansionTest {
     val long = ada.copy(description = "x".repeat(MAX_WRITTEN_CHARS / 4))
 
     assertEquals(
-      MacroExpansion.Complete("x".repeat(MAX_WRITTEN_CHARS / 4 * 3)),
+      MacroExpansion.Complete("x".repeat(MAX_WRITTEN_CHARS / 4 * 3), placedSummary = false),
       "{{description}}".repeat(3).macroExpansion(context(long)),
     )
   }
@@ -239,7 +258,7 @@ class MacroExpansionTest {
     val long = ada.copy(description = "x".repeat(MAX_WRITTEN_CHARS / 4 + 1))
     val text = "{{description}}".repeat(4)
 
-    assertEquals(MacroExpansion.Bounded(text), text.macroExpansion(context(long)))
+    assertEquals(MacroExpansion.Bounded(text, placedSummary = false), text.macroExpansion(context(long)))
   }
 
   @Test

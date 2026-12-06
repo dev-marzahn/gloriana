@@ -1,7 +1,9 @@
 package dev.marzahn.gloriana.logic.summary
 
-import dev.marzahn.gloriana.logic.chat.ChatMessage
 import dev.marzahn.gloriana.logic.chat.ChatRepository
+import dev.marzahn.gloriana.logic.chat.chatMessagesSnapshot
+import dev.marzahn.gloriana.logic.storage.GlorianaDatabase
+import dev.marzahn.gloriana.logic.storage.readTransaction
 import dev.marzahn.gloriana.logic.summary.storage.SnippetDao
 import dev.marzahn.gloriana.logic.summary.storage.SnippetEntity
 import dev.marzahn.gloriana.logic.summary.storage.SnippetWrites
@@ -11,6 +13,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlin.uuid.Uuid
 
 class SnippetRepository internal constructor(
+  private val database: GlorianaDatabase,
   private val dao: SnippetDao,
   private val writes: SnippetWrites,
   private val chats: ChatRepository,
@@ -18,7 +21,7 @@ class SnippetRepository internal constructor(
 ) {
   fun observeVerbatimWindow(chatId: Uuid): Flow<VerbatimWindow> =
     combine(chats.messages(chatId), dao.observeLastCoveredPosition(chatId)) { messages, lastCovered ->
-      verbatimWindow(messages, lastCovered)
+      VerbatimWindow.of(messages, lastCovered)
     }.distinctUntilChanged()
 
   fun observeCountdown(chatId: Uuid): Flow<SummaryCountdown> =
@@ -33,6 +36,14 @@ class SnippetRepository internal constructor(
     }.distinctUntilChanged()
 
   suspend fun summary(chatId: Uuid): List<Snippet> = dao.summary(chatId).map(SnippetEntity::toSnippet)
+
+  suspend fun summarySnapshot(chatId: Uuid): SummarySnapshot = database.readTransaction {
+    dao.readSummarySnapshot(chatId)
+  }
+
+  suspend fun promptHistory(chatId: Uuid): PromptHistorySnapshot = database.readTransaction {
+    PromptHistorySnapshot(database.chatMessagesSnapshot(chatId), dao.readSummarySnapshot(chatId))
+  }
 
   suspend fun layers(chatId: Uuid): List<SnippetLayer> = groupByLayer(dao.all(chatId).map(SnippetEntity::toSnippet))
 
@@ -54,14 +65,8 @@ class SnippetRepository internal constructor(
   suspend fun markStale(snippetId: Uuid): SnippetWriteResult = writes.markStale(snippetId)
 }
 
-private fun verbatimWindow(messages: List<ChatMessage>, lastCoveredPosition: Long?): VerbatimWindow {
-  val windowMessages = if (lastCoveredPosition == null) {
-    messages
-  } else {
-    messages.filter { it.position > lastCoveredPosition }
-  }
-  return VerbatimWindow(lastCoveredPosition, windowMessages)
-}
+private suspend fun SnippetDao.readSummarySnapshot(chatId: Uuid): SummarySnapshot =
+  SummarySnapshot(summary(chatId).map(SnippetEntity::toSnippet), lastCoveredPosition(chatId))
 
 private fun groupByLayer(snippets: List<Snippet>): List<SnippetLayer> =
   snippets.groupBy { it.layer }.entries.sortedBy { it.key }.map { (layer, rows) -> SnippetLayer(layer, rows) }

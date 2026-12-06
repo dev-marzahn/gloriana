@@ -91,12 +91,17 @@ internal class LiveReplies {
   private val inUse = MutableStateFlow(ChatsInUse())
   private val settled = MutableStateFlow<Map<Uuid, LiveReply>>(emptyMap())
   private val settledImpersonations = MutableStateFlow<Map<Uuid, LiveImpersonation>>(emptyMap())
+  private val leftOutSummaries = MutableStateFlow<Set<Uuid>>(emptySet())
 
   val replies: Flow<Map<Uuid, LiveReply>> =
-    settled.withWriting { running -> running.filterIsInstance<RunningReply>().map { it.writing } }
+    settled.withWriting(inUse) { running -> running.filterIsInstance<RunningReply>().map { it.writing } }
 
   val impersonations: Flow<Map<Uuid, LiveImpersonation>> =
-    settledImpersonations.withWriting { running -> running.filterIsInstance<RunningImpersonation>().map { it.writing } }
+    settledImpersonations.withWriting(inUse) { running ->
+      running.filterIsInstance<RunningImpersonation>().map { it.writing }
+    }
+
+  val summaryLeftOut: Flow<Set<Uuid>> = leftOutSummaries
 
   fun claim(chatId: Uuid): Boolean = chatId !in inUse.getAndUpdate { it.claimed(chatId) }.busy
 
@@ -143,16 +148,20 @@ internal class LiveReplies {
   fun changeImpersonations(change: (Map<Uuid, LiveImpersonation>) -> Map<Uuid, LiveImpersonation>) =
     settledImpersonations.update(change)
 
-  fun forget(generation: RunningGeneration) = inUse.update { it.forgetting(generation) }
+  fun reportSummaryLeftOut(chatId: Uuid, leftOut: Boolean) =
+    leftOutSummaries.update { if (leftOut) it + chatId else it - chatId }
 
-  @OptIn(ExperimentalCoroutinesApi::class)
-  private fun <L> Flow<Map<Uuid, L>>.withWriting(
-    writing: (Collection<RunningGeneration>) -> List<Flow<Pair<Uuid, L>>>,
-  ): Flow<Map<Uuid, L>> = combine(
-    inUse.map { writing(it.running.values) }.distinctUntilChanged().flatMapLatest(::joined),
-    this,
-  ) { writingNow, settledNow -> settledNow + writingNow }
+  fun forget(generation: RunningGeneration) = inUse.update { it.forgetting(generation) }
 }
+
+@OptIn(ExperimentalCoroutinesApi::class)
+private fun <L> Flow<Map<Uuid, L>>.withWriting(
+  inUse: Flow<ChatsInUse>,
+  writing: (Collection<RunningGeneration>) -> List<Flow<Pair<Uuid, L>>>,
+): Flow<Map<Uuid, L>> = combine(
+  inUse.map { writing(it.running.values) }.distinctUntilChanged().flatMapLatest(::joined),
+  this,
+) { writingNow, settledNow -> settledNow + writingNow }
 
 private fun <L> joined(flows: List<Flow<Pair<Uuid, L>>>): Flow<Map<Uuid, L>> =
   if (flows.isEmpty()) flowOf(emptyMap()) else combine(flows) { pairs -> pairs.toMap() }

@@ -20,6 +20,7 @@ enum class CoreMacro(
   Description("description"),
   Personality("personality"),
   Scenario("scenario"),
+  Summary("summary"),
   Time("time"),
   Date("date"),
   Weekday("weekday"),

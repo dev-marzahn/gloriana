@@ -348,6 +348,7 @@ private fun ChatLibrary.snippets(): SnippetRepository {
   val updatedAt = UpdatedAtClock(clock)
   val settings = SummarySettingsStore(database, LibrarySettings(database, updatedAt), connections.lookup)
   return SnippetRepository(
+    database,
     database.snippetDao(),
     SnippetWrites(database, database.snippetDao(), UuidV7IdFactory, updatedAt),
     repository,

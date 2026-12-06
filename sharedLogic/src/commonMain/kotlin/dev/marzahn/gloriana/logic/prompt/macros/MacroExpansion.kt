@@ -15,6 +15,8 @@ internal sealed interface Expansion {
 
   data class Verbatim(val text: String) : Expansion
 
+  data class Summary(val text: String) : Expansion
+
   data object AsWritten : Expansion
 
   data object Trim : Expansion
@@ -22,10 +24,11 @@ internal sealed interface Expansion {
 
 internal sealed interface MacroExpansion {
   val text: String
+  val placedSummary: Boolean
 
-  data class Complete(override val text: String) : MacroExpansion
+  data class Complete(override val text: String, override val placedSummary: Boolean) : MacroExpansion
 
-  data class Bounded(override val text: String) : MacroExpansion
+  data class Bounded(override val text: String, override val placedSummary: Boolean) : MacroExpansion
 }
 
 fun String.expandMacros(context: MacroContext): String = macroExpansion(context).text
@@ -37,6 +40,8 @@ private sealed interface Segment {
   class Text(val text: String, val site: String) : Segment
 
   class Verbatim(val text: String) : Segment
+
+  class Summary(val text: String) : Segment
 
   data object Trim : Segment
 }
@@ -67,6 +72,7 @@ private class Evaluated(
   fun segment(): Segment = when (expansion) {
     is Expansion.Expanded -> Segment.Text(expansion.text, site)
     is Expansion.Verbatim -> Segment.Verbatim(expansion.text)
+    is Expansion.Summary -> Segment.Summary(expansion.text)
     Expansion.AsWritten -> Segment.Text(asWritten, site)
     Expansion.Trim -> Segment.Trim
   }
@@ -85,10 +91,10 @@ private class Expander(
     val variablesBefore = context.variables.checkpoint()
     val pass = if (passesLeft == 0) Pass.Unchanged else pass(segments)
     return when (pass) {
-      Pass.Unchanged -> MacroExpansion.Complete(segments.joined())
+      Pass.Unchanged -> MacroExpansion.Complete(segments.joined(), segments.placesSummary())
       Pass.Exceeded -> {
         context.variables.restore(variablesBefore)
-        MacroExpansion.Bounded(segments.joined())
+        MacroExpansion.Bounded(segments.joined(), segments.placesSummary())
       }
       is Pass.Changed -> expanded(pass.segments, passesLeft - 1)
     }
@@ -97,7 +103,7 @@ private class Expander(
   private fun pass(segments: List<Segment>): Pass {
     val next = segments.mapAll { segment ->
       when (segment) {
-        Segment.Trim, is Segment.Verbatim -> listOf(segment)
+        Segment.Trim, is Segment.Verbatim, is Segment.Summary -> listOf(segment)
         is Segment.Text -> expandedText(segment)
       }
     }?.flatten()
@@ -183,6 +189,7 @@ private val Expansion.writtenText: String?
   get() = when (this) {
     is Expansion.Expanded -> text
     is Expansion.Verbatim -> text
+    is Expansion.Summary -> text
     Expansion.AsWritten, Expansion.Trim -> null
   }
 
@@ -190,10 +197,14 @@ private val Segment.writtenText: String?
   get() = when (this) {
     is Segment.Text -> text
     is Segment.Verbatim -> text
+    is Segment.Summary -> text
     Segment.Trim -> null
   }
 
-private fun List<Segment>.writesTheSameAs(other: List<Segment>): Boolean = writtenRuns() == other.writtenRuns()
+private fun List<Segment>.placesSummary(): Boolean = any { it is Segment.Summary }
+
+private fun List<Segment>.writesTheSameAs(other: List<Segment>): Boolean =
+  writtenRuns() == other.writtenRuns() && placesSummary() == other.placesSummary()
 
 private fun List<Segment>.writtenRuns(): List<String> {
   val runs = mutableListOf(StringBuilder())

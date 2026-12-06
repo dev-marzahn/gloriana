@@ -46,6 +46,16 @@ class SnippetRepositoryTest {
       val l2a = snippets.savedPromotion(chat.id, layer = 2, sourceIds = listOf(l1a.id), text = "L2 A")
 
       assertEquals(listOf("L2 A", "L1 B", "L0 E"), snippets.summary(chat.id).map { it.text })
+      val snapshot = snippets.summarySnapshot(chat.id)
+      assertEquals(listOf("L2 A", "L1 B", "L0 E"), snapshot.snippets.map { it.text })
+      assertEquals(9L, snapshot.lastCoveredPosition)
+      val history = snippets.promptHistory(chat.id)
+      val expectedMessages = library.messages(chat.id)
+      assertEquals(snapshot, history.summary)
+      assertEquals(
+        expectedMessages.map { it.position to it.shown.text },
+        history.messages.map { it.position to it.shown.text },
+      )
       assertEquals(listOf(l0a.id, l0b.id), snippets.sourcesOf(l1a.id).map { it.id })
       assertNull(l1a.messageRange)
       assertEquals(MessageRange(8, 9), l0e.messageRange)
@@ -220,6 +230,7 @@ class SnippetRepositoryTest {
 
   private fun ChatLibrary.snippets(settings: SummarySettingsStore = summarySettings()): SnippetRepository =
     SnippetRepository(
+      database = database,
       dao = database.snippetDao(),
       writes = SnippetWrites(database, database.snippetDao(), UuidV7IdFactory, UpdatedAtClock(clock)),
       chats = repository,

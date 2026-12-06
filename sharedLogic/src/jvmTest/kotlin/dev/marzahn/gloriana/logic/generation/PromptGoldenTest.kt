@@ -3,6 +3,8 @@ package dev.marzahn.gloriana.logic.generation
 import dev.marzahn.gloriana.logic.characters.Character
 import dev.marzahn.gloriana.logic.characters.storage.CharacterNameRow
 import dev.marzahn.gloriana.logic.chat.Chat
+import dev.marzahn.gloriana.logic.chat.ChatChangeResult
+import dev.marzahn.gloriana.logic.chat.ChatSettingChange
 import dev.marzahn.gloriana.logic.connection.ApiFormat
 import dev.marzahn.gloriana.logic.connection.ConnectionFields
 import dev.marzahn.gloriana.logic.connection.replyReserve
@@ -16,6 +18,9 @@ import dev.marzahn.gloriana.logic.presets.file.WrapperHome
 import dev.marzahn.gloriana.logic.presets.file.home
 import dev.marzahn.gloriana.logic.presets.storage.SHIPPED_PRESET_JSON
 import dev.marzahn.gloriana.logic.storage.UuidV7IdFactory
+import dev.marzahn.gloriana.logic.summary.MessageRange
+import dev.marzahn.gloriana.logic.summary.SnippetSaveResult
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -80,13 +85,29 @@ private data class CaseCharacter(
 private data class CaseLorebook(val name: String, val attach: String, val book: JsonObject)
 
 @Serializable
-private data class CaseStep(val action: CaseAction, val text: String = "", val chat: Int = 0)
+private data class CaseSnippet(
+  val layer: Int = 0,
+  val text: String,
+  val stale: Boolean = false,
+  val firstPosition: Long? = null,
+  val lastPosition: Long? = null,
+  val sources: List<Int> = emptyList(),
+)
+
+@Serializable
+private data class CaseStep(
+  val action: CaseAction,
+  val text: String = "",
+  val chat: Int = 0,
+  val snippets: List<CaseSnippet> = emptyList(),
+)
 
 @Serializable
 private data class GoldenCase(
   val format: CaseFormat,
   val contextTokens: Int? = null,
   val replyTokens: Int? = null,
+  val summaryEntry: String? = null,
   val characters: List<CaseCharacter>,
   val chats: Int = 1,
   val lorebooks: List<CaseLorebook> = emptyList(),
@@ -118,6 +139,7 @@ private fun goldenOf(folder: Path): JsonElement = Json.parseToJsonElement(folder
 
 private suspend fun ReplyHarness.world(case: GoldenCase): CaseWorld {
   val connectionId = connected(format = case.format.api, fields = case::fields)
+  val presetId = case.summaryEntry?.let { presetWithSummaryEntry(it) }
   val characters = case.characters.associate {
     it.name to library.character(
       name = it.name,
@@ -127,8 +149,62 @@ private suspend fun ReplyHarness.world(case: GoldenCase): CaseWorld {
     )
   }
   val first = characters.getValue(case.characters.first().name)
-  val chats = List(case.chats) { library.started(library.newChat(first).copy(connectionId = connectionId)) }
+  val chats = List(case.chats) {
+    val draft = library.newChat(first).copy(connectionId = connectionId)
+    library.started(presetId?.let { draft.copy(presetId = it) } ?: draft)
+  }
   return CaseWorld(characters, chats)
+}
+
+private suspend fun ReplyHarness.presetWithSummaryEntry(text: String): Uuid {
+  val shipped = Json.parseToJsonElement(SHIPPED_PRESET_JSON).jsonObject
+  val summaryPrompt = JsonObject(
+    mapOf(
+      "identifier" to JsonPrimitive("summary"),
+      "name" to JsonPrimitive("Summary"),
+      "system_prompt" to JsonPrimitive(true),
+      "role" to JsonPrimitive("system"),
+      "content" to JsonPrimitive(text),
+    ),
+  )
+  val prompts = JsonArray(shipped.getValue("prompts").jsonArray + summaryPrompt)
+  val orderEntry = JsonObject(
+    mapOf("identifier" to JsonPrimitive("summary"), "enabled" to JsonPrimitive(true)),
+  )
+  val promptOrder = JsonArray(
+    shipped.getValue("prompt_order").jsonArray.map { group ->
+      val obj = group.jsonObject
+      val updated = obj.getValue("order").jsonArray.flatMap { item ->
+        if (item.jsonObject.getValue("identifier").jsonPrimitive.content == "chatHistory") {
+          listOf(orderEntry, item)
+        } else {
+          listOf(item)
+        }
+      }
+      JsonObject(obj + ("order" to JsonArray(updated)))
+    },
+  )
+  return library.presets.shippedWith("prompts" to prompts, "prompt_order" to promptOrder)
+}
+
+private suspend fun ReplyHarness.savedSnippets(
+  chatId: Uuid,
+  toSave: List<CaseSnippet>,
+  savedIds: MutableList<Uuid>,
+) {
+  toSave.forEach { snippet ->
+    val saved = if (snippet.layer == 0) {
+      snippets.saveLayer0(
+        chatId,
+        snippet.text,
+        MessageRange(checkNotNull(snippet.firstPosition), checkNotNull(snippet.lastPosition)),
+        snippet.stale,
+      )
+    } else {
+      snippets.savePromotion(chatId, snippet.layer, snippet.sources.map(savedIds::get), snippet.text, snippet.stale)
+    }
+    savedIds += assertIs<SnippetSaveResult.Saved>(saved).snippet.id
+  }
 }
 
 private suspend fun ReplyHarness.attached(lorebook: CaseLorebook, world: CaseWorld) {
@@ -157,10 +233,13 @@ private suspend fun ReplyHarness.requests(case: GoldenCase): JsonArray {
   val world = world(case)
   case.lorebooks.forEach { attached(it, world) }
   val replies = mutableMapOf<Uuid, Uuid>()
+  val savedSnippetIds = mutableListOf<Uuid>()
   return JsonArray(
     case.steps.map { step ->
+      val chatId = world.chats[step.chat].id
+      savedSnippets(chatId, step.snippets, savedSnippetIds)
       val before = stub.recordedRequests().size
-      performed(step, world.chats[step.chat].id, replies)
+      performed(step, chatId, replies)
       val recorded = stub.recordedRequests()
       assertEquals(before + 1, recorded.size, "requests after ${step.action}")
       case.format.projected(recorded.last().getValue("body").jsonObject)
@@ -223,5 +302,50 @@ class PromptGoldenTest {
       .associate { it.key to JsonPrimitive(it.shippedDefault) }
 
     assertEquals(JsonObject(shipped + wrappers), Json.parseToJsonElement(goldens.resolve("preset.json").readText()))
+  }
+
+  @Test
+  fun replyWriterReportsWhenSnippetsAreLeftOutOfThePromptAndClearsWhenPlaced() = runBlocking {
+    ReplyHarness(directory.resolve("summary-left-out").createDirectories()).use { harness ->
+      val chat = harness.chat()
+      assertIs<SnippetSaveResult.Saved>(
+        harness.snippets.saveLayer0(chat.id, "Opening.", MessageRange(0, 0)),
+      )
+
+      harness.sent(chat.id, "First.")
+      harness.settled(chat.id)
+      assertEquals(setOf(chat.id), harness.writer.summaryLeftOut.first())
+
+      val summaryPresetId = harness.presetWithSummaryEntry("{{summary}}")
+      assertEquals(
+        ChatChangeResult.Changed,
+        harness.library.repository.change(chat.id, ChatSettingChange.Preset(summaryPresetId)),
+      )
+      harness.sent(chat.id, "Second.")
+      harness.settled(chat.id)
+      assertEquals(emptySet(), harness.writer.summaryLeftOut.first())
+    }
+  }
+
+  @Test
+  fun generationRunAssemblesWithTheRuntimeSummarySnapshotRatherThanPrepareTime() = runBlocking {
+    ReplyHarness(directory.resolve("runtime-summary-snapshot").createDirectories()).use { harness ->
+      val chat = harness.chat(greeting = "Opening greeting.")
+      val summaryPresetId = harness.presetWithSummaryEntry("Summary: {{summary}}")
+      assertEquals(
+        ChatChangeResult.Changed,
+        harness.library.repository.change(chat.id, ChatSettingChange.Preset(summaryPresetId)),
+      )
+      val ready = assertIs<Preparation.Ready>(harness.preparation.prepare(chat.id))
+
+      assertIs<SnippetSaveResult.Saved>(
+        harness.snippets.saveLayer0(chat.id, "Saved after prepare.", MessageRange(0, 0)),
+      )
+      harness.generations.firstEnd(RunningImpersonation(chat.id, ready.material))
+
+      val sent = promptText(harness.stub.recordedRequests().last())
+      assertEquals(true, "Summary: Saved after prepare." in sent)
+      assertEquals(false, "Opening greeting." in sent)
+    }
   }
 }

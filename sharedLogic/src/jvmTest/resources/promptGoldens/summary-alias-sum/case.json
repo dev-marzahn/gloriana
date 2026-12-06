@@ -1,0 +1,20 @@
+{
+  "format": "claude",
+  "summaryEntry": "{{sum}}",
+  "characters": [
+    {
+      "name": "Ada",
+      "description": "Ada keeps a lighthouse.",
+      "greeting": "Hello, {{user}}. I am {{char}}."
+    }
+  ],
+  "steps": [
+    {
+      "action": "send",
+      "text": "After the summary.",
+      "snippets": [
+        { "layer": 0, "text": "Ada greeted User at the lighthouse.", "firstPosition": 0, "lastPosition": 0 }
+      ]
+    }
+  ]
+}

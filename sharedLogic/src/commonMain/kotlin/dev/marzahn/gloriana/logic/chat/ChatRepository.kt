@@ -6,6 +6,7 @@ import dev.marzahn.gloriana.logic.assets.isStorageFull
 import dev.marzahn.gloriana.logic.chat.storage.ChatDao
 import dev.marzahn.gloriana.logic.chat.storage.ChatRemovals
 import dev.marzahn.gloriana.logic.chat.storage.ChatWrites
+import dev.marzahn.gloriana.logic.storage.GlorianaDatabase
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
@@ -59,3 +60,6 @@ class ChatRepository internal constructor(
     if (removals.delete(chatId)) ChatDeleteResult.Deleted else ChatDeleteResult.Gone
   }
 }
+
+internal suspend fun GlorianaDatabase.chatMessagesSnapshot(chatId: Uuid): List<ChatMessage> =
+  chatDao().shownMessages(chatId).map { it.toMessage() }

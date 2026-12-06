@@ -16,5 +16,5 @@ val summaryModule = module {
   single { SnippetStaleness(get(), get(), get()) } bind MessageSnippetChanges::class
   single { SummarySettingsStore(get(), get(), get()) } bind SummaryConnectionOnDelete::class
   single { SnippetWrites(get(), get(), get(), get()) }
-  single { SnippetRepository(get(), get(), get(), get()) }
+  single { SnippetRepository(get(), get(), get(), get(), get()) }
 }

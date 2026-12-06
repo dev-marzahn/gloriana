@@ -1,0 +1,25 @@
+{
+  "format": "openai",
+  "summaryEntry": "Earlier:\n{{summary}}",
+  "characters": [
+    {
+      "name": "Ada",
+      "description": "Ada keeps a lighthouse.",
+      "greeting": "Hello, {{user}}. I am {{char}}."
+    }
+  ],
+  "steps": [
+    { "action": "send", "text": "First turn." },
+    { "action": "send", "text": "Second turn." },
+    {
+      "action": "send",
+      "text": "Third turn.",
+      "snippets": [
+        { "layer": 0, "text": "L0 covered greeting and first turn.", "firstPosition": 0, "lastPosition": 1 },
+        { "layer": 0, "text": "L0 covered first reply.", "firstPosition": 2, "lastPosition": 2 },
+        { "layer": 1, "text": "L1 deeper summary.", "sources": [0, 1] },
+        { "layer": 0, "text": "L0 stale recent.", "stale": true, "firstPosition": 3, "lastPosition": 3 }
+      ]
+    }
+  ]
+}

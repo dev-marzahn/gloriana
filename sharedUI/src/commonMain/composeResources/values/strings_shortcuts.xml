@@ -18,6 +18,7 @@
     <string name="macro_meaning_description">The Character's description</string>
     <string name="macro_meaning_personality">The Character's personality</string>
     <string name="macro_meaning_scenario">The Character's scenario</string>
+    <string name="macro_meaning_summary">The chat's Summary of earlier messages</string>
     <string name="macro_meaning_time">The time now; add a UTC offset for elsewhere</string>
     <string name="macro_meaning_date">Today's date</string>
     <string name="macro_meaning_weekday">Today's weekday</string>

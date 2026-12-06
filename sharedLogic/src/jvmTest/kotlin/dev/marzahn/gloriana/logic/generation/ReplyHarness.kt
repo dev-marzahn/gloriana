@@ -22,8 +22,14 @@ import dev.marzahn.gloriana.logic.connection.api.VaultModelApi
 import dev.marzahn.gloriana.logic.lorebook.LorebookLibrary
 import dev.marzahn.gloriana.logic.prompt.PromptAssembly
 import dev.marzahn.gloriana.logic.prompt.macros.fixedMoments
+import dev.marzahn.gloriana.logic.settings.LibrarySettings
 import dev.marzahn.gloriana.logic.storage.ChatsWithCharacter
 import dev.marzahn.gloriana.logic.storage.DatabaseOpenedAtStart
+import dev.marzahn.gloriana.logic.storage.UpdatedAtClock
+import dev.marzahn.gloriana.logic.storage.UuidV7IdFactory
+import dev.marzahn.gloriana.logic.summary.SnippetRepository
+import dev.marzahn.gloriana.logic.summary.SummarySettingsStore
+import dev.marzahn.gloriana.logic.summary.storage.SnippetWrites
 import dev.marzahn.gloriana.logic.tasks.KeepAlive
 import dev.marzahn.gloriana.logic.tasks.KeepAliveLosses
 import dev.marzahn.gloriana.logic.tasks.TaskHold
@@ -114,6 +120,18 @@ internal class ReplyHarness(
   val stub = StubHostReplies(directory, delay = 2.seconds)
   val library = ChatLibrary(directory.resolve("library"))
   val lorebooks = LorebookLibrary(library)
+  val summarySettings = SummarySettingsStore(
+    library.database,
+    LibrarySettings(library.database, UpdatedAtClock(library.clock)),
+    library.connections.lookup,
+  )
+  val snippets = SnippetRepository(
+    library.database,
+    library.database.snippetDao(),
+    SnippetWrites(library.database, library.database.snippetDao(), UuidV7IdFactory, UpdatedAtClock(library.clock)),
+    library.repository,
+    summarySettings,
+  )
   val problems: MutableList<String> = CopyOnWriteArrayList()
   val keepAlive = LosableKeepAlive()
   private val log = ProblemLog { message, _ -> problems += message }
@@ -136,7 +154,7 @@ internal class ReplyHarness(
     lorebooks.repository,
     lorebooks.timedStates,
   )
-  private val generations = GenerationRun(
+  val generations = GenerationRun(
     library.repository,
     assembly,
     ReplyStream(api, library.replyRows, log, saveInterval),
@@ -145,6 +163,8 @@ internal class ReplyHarness(
     fixedMoments,
     library.contextLogs,
     library.variables,
+    snippets,
+    live,
   )
   private val starts = GenerationStarts(preparation, TaskRunner(scope, keepAlive), live)
   private val replyRun = ReplyRun(generations, library.replyRows, live, log)
@@ -157,6 +177,7 @@ internal class ReplyHarness(
     live,
     fixedMoments,
     library.variables,
+    snippets,
   )
   private val impersonationRun = ImpersonationRun(generations, live, library.assemblyWrites, log)
   val impersonations = ImpersonationWriter(starts, impersonationRun, live)

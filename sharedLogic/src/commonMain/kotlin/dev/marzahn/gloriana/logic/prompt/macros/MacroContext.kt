@@ -23,10 +23,20 @@ class MacroContext private constructor(
   val random: Random,
   val pickSeed: Long,
   val variables: VariableSession,
+  val summary: String = "",
   private val filled: Map<CoreMacro, String> = emptyMap(),
 ) {
-  fun filling(macro: CoreMacro, value: String): MacroContext =
-    MacroContext(character, characterPronouns, persona, clock, random, pickSeed, variables, filled + (macro to value))
+  fun filling(macro: CoreMacro, value: String): MacroContext = MacroContext(
+    character,
+    characterPronouns,
+    persona,
+    clock,
+    random,
+    pickSeed,
+    variables,
+    summary,
+    filled + (macro to value),
+  )
 
   internal fun filledOr(macro: CoreMacro, unfilled: String): Expansion =
     filled[macro]?.let(Expansion::Verbatim) ?: Expansion.Expanded(unfilled)
@@ -39,6 +49,7 @@ class MacroContext private constructor(
       moment: MacroMoment,
       chatId: Uuid,
       variables: VariableSession,
+      summary: String = "",
     ): MacroContext = MacroContext(
       character,
       characterPronouns,
@@ -47,6 +58,7 @@ class MacroContext private constructor(
       Random(moment.seed),
       pickSeed = chatId.toLongs { mostSignificant, leastSignificant -> mostSignificant xor leastSignificant },
       variables,
+      summary,
     )
   }
 }

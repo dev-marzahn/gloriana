@@ -29,6 +29,17 @@ private const val SETTLED_TEXT_M2 = "trim(s2.text, char(9, 10, 11, 12, 13, 32)) 
 
 private const val LATEST_SHOWN_OF_C = "SELECT MAX(m2.position) $SHOWN_MESSAGES_M2 AND m2.chatId = c.id"
 
+private const val SHOWN_MESSAGES_QUERY =
+  "SELECT m.*, s.text AS shown_text, s.reasoning AS shown_reasoning, s.state AS shown_state, " +
+    "s.failedLogId AS shown_failedLogId, " +
+    "(SELECT COUNT(*) FROM $SWIPES_TABLE c WHERE c.messageId = m.id) AS swipeCount, " +
+    "l.id AS failedNew_swipeId, l.failedLogId AS failedNew_logId " +
+    "FROM $MESSAGES_TABLE m JOIN $SWIPES_TABLE s ON s.messageId = m.id AND s.swipeIndex = m.shownSwipe " +
+    "LEFT JOIN $SWIPES_TABLE l ON l.messageId = m.id AND l.state = 'failed' AND l.swipeIndex != m.shownSwipe " +
+    "AND l.superseded = 0 " +
+    "AND l.swipeIndex = (SELECT MAX(latest.swipeIndex) FROM $SWIPES_TABLE latest WHERE latest.messageId = m.id) " +
+    "WHERE m.chatId = :chatId ORDER BY m.position"
+
 @Dao
 internal interface ChatDao {
   @Transaction
@@ -67,18 +78,11 @@ internal interface ChatDao {
   @Query("UPDATE $CHATS_TABLE SET title = :title, $UPDATED_AT_BUMPED_TO_NOW WHERE id = :chatId")
   suspend fun setTitle(chatId: Uuid, title: String, now: Long): Int
 
-  @Query(
-    "SELECT m.*, s.text AS shown_text, s.reasoning AS shown_reasoning, s.state AS shown_state, " +
-      "s.failedLogId AS shown_failedLogId, " +
-      "(SELECT COUNT(*) FROM $SWIPES_TABLE c WHERE c.messageId = m.id) AS swipeCount, " +
-      "l.id AS failedNew_swipeId, l.failedLogId AS failedNew_logId " +
-      "FROM $MESSAGES_TABLE m JOIN $SWIPES_TABLE s ON s.messageId = m.id AND s.swipeIndex = m.shownSwipe " +
-      "LEFT JOIN $SWIPES_TABLE l ON l.messageId = m.id AND l.state = 'failed' AND l.swipeIndex != m.shownSwipe " +
-      "AND l.superseded = 0 " +
-      "AND l.swipeIndex = (SELECT MAX(latest.swipeIndex) FROM $SWIPES_TABLE latest WHERE latest.messageId = m.id) " +
-      "WHERE m.chatId = :chatId ORDER BY m.position",
-  )
+  @Query(SHOWN_MESSAGES_QUERY)
   fun observeShownMessages(chatId: Uuid): Flow<List<ShownMessageRow>>
+
+  @Query(SHOWN_MESSAGES_QUERY)
+  suspend fun shownMessages(chatId: Uuid): List<ShownMessageRow>
 
   @Transaction
   @Query("SELECT * FROM $CHATS_TABLE WHERE id = :id")
