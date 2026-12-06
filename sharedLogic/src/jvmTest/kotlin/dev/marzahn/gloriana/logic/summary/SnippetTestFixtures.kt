@@ -1,7 +1,16 @@
 package dev.marzahn.gloriana.logic.summary
 
+import dev.marzahn.gloriana.logic.chat.ChatLibrary
 import dev.marzahn.gloriana.logic.chat.storage.ChatSummaryMessages
+import dev.marzahn.gloriana.logic.tokens.CountCache
+import dev.marzahn.gloriana.logic.tokens.JTokkitTokens
+import dev.marzahn.gloriana.logic.tokens.LocalTokenCounter
+import dev.marzahn.gloriana.logic.tokens.TokenCounter
 import kotlin.uuid.Uuid
+
+internal fun ChatLibrary.windowTokenCounter(
+  tokens: TokenCounter = LocalTokenCounter(JTokkitTokens(CountCache(capacity = 100))),
+): WindowTokenCounter = WindowTokenCounter(connections.repository, connections.tokenFactors, tokens)
 
 internal suspend fun SnippetRepository.saveLayer0ForTest(
   chatId: Uuid,

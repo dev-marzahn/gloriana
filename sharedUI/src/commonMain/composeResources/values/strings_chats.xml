@@ -185,4 +185,16 @@
     <string name="rename_chat_storage_full_detail">Free some space, then rename again.</string>
     <string name="rename_chat_failed">The chat wasn't renamed.</string>
     <string name="rename_chat_failed_detail">Nothing was changed. Retry.</string>
+    <plurals name="chat_settings_summary_first_in">
+        <item quantity="one">First Snippet in %1$d message</item>
+        <item quantity="other">First Snippet in %1$d messages</item>
+    </plurals>
+    <string name="summary_divider_title">Older messages are summarised</string>
+    <string name="summary_divider_spoken">Older messages are summarised. %1$s.</string>
+    <string name="summary_open_click_label">Open the Summary</string>
+    <plurals name="summary_countdown_messages_or_tokens">
+        <item quantity="one">Next Snippet in %1$d message or %2$s tokens</item>
+        <item quantity="other">Next Snippet in %1$d messages or %2$s tokens</item>
+    </plurals>
+    <string name="summary_hide_warning">Hide this warning</string>
 </resources>

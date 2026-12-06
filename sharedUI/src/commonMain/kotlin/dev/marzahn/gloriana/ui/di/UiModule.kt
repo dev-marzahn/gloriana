@@ -25,6 +25,7 @@ import dev.marzahn.gloriana.ui.chats.ChatsViewModel
 import dev.marzahn.gloriana.ui.chats.LibraryChatList
 import dev.marzahn.gloriana.ui.chats.PersonaPickerItems
 import dev.marzahn.gloriana.ui.chats.StartChatViewModel
+import dev.marzahn.gloriana.ui.chats.SummaryWarningDismissals
 import dev.marzahn.gloriana.ui.connections.ConnectionCommands
 import dev.marzahn.gloriana.ui.connections.ConnectionRoute
 import dev.marzahn.gloriana.ui.connections.ConnectionScreen
@@ -97,6 +98,7 @@ val uiModule = module {
   single<ChatPanelChoice>()
   single<ChatLorebookEdits>()
   single<ChatLorebookSource>()
+  single<SummaryWarningDismissals>()
   single<ChatPageSource>()
   single<LibraryChatList>() bind ChatListSource::class
   viewModel<ChatsViewModel>()

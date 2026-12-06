@@ -44,7 +44,16 @@ class ShownMessagesTest {
 
     val shown = shownMessages(listOf(greeting, sent), live)
 
-    val expected = ShownMessage(replyId, false, "Mira looks", MessageLook.Writing, false, SwipePlace(1, 1, true), null)
+    val expected = ShownMessage(
+      replyId,
+      false,
+      "Mira looks",
+      MessageLook.Writing,
+      false,
+      SwipePlace(1, 1, true),
+      null,
+      position = null,
+    )
     assertEquals(expected, shown.last())
     assertEquals(3, shown.size)
   }

@@ -2,14 +2,19 @@ package dev.marzahn.gloriana.ui.chats
 
 import dev.marzahn.gloriana.logic.chat.MessageActionResult
 import dev.marzahn.gloriana.logic.chat.MessageActions
+import dev.marzahn.gloriana.logic.chat.fork.ChatFork
+import dev.marzahn.gloriana.logic.chat.fork.ForkResult
 import dev.marzahn.gloriana.logic.generation.ImpersonationWriter
 import dev.marzahn.gloriana.logic.generation.MessageRemovals
 import dev.marzahn.gloriana.logic.generation.ReplyWriter
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlin.uuid.Uuid
@@ -18,6 +23,7 @@ internal class MessageWork(
   private val actions: MessageActions,
   private val removals: MessageRemovals,
   private val replies: ReplyWriter,
+  private val chatFork: ChatFork,
   impersonations: ImpersonationWriter,
   drafts: ChatDrafts,
   private val prompts: ChatPrompts,
@@ -26,6 +32,7 @@ internal class MessageWork(
   private val scope: CoroutineScope,
 ) {
   private val state = MutableStateFlow(MessageWorkUi.Idle)
+  private val forkedChats = Channel<Uuid>(Channel.BUFFERED)
   private val composer = ShownComposer(shownChat)
   private val selecting = MessageSelecting(state)
   private val recalls = MessageRecalls(state, prompts, actions, removals, drafts, composer, scope)
@@ -34,6 +41,7 @@ internal class MessageWork(
   val edits = MessageEditing(state, prompts, actions, scope, onSave = ::actionRun)
   val ui: StateFlow<MessageWorkUi> = state.asStateFlow()
   val focusComposer: SharedFlow<Unit> = composer.focusRequests
+  val forked: Flow<Uuid> = forkedChats.receiveAsFlow()
 
   fun show(chatId: Uuid) {
     recalls.makeFinal()
@@ -78,10 +86,32 @@ internal class MessageWork(
       is MessageIntent.ShowSwipe -> write(chatId, MessageWrite.SwitchSwipe(intent.id, intent.index))
       is MessageIntent.SetHidden -> write(chatId, MessageWrite.Hide(setOf(intent.id), intent.hidden))
       is MessageIntent.Recall -> recalls.recall(page, intent.id)
+      is MessageIntent.Fork -> fork(page, intent.id)
       is MessageIntent.AskToDelete -> askToDelete(page, setOf(intent.id))
       MessageIntent.ConfirmDelete -> confirmDelete(chatId)
       MessageIntent.Impersonate -> impersonation.start(page)
       is MessageIntent.Selecting -> selecting.on(page, intent, { write(chatId, it) }, { askToDelete(page, it) })
+    }
+  }
+
+  private fun fork(page: ChatPage, messageId: Uuid) {
+    if (!page.canGoOn || state.value.forking) return
+    state.update { it.copy(forking = true) }
+    scope.launch {
+      val forkedTitle = forkTitle(page.chat.title)
+      val result = chatFork.fork(page.chat.id, messageId) { forkedTitle }
+      state.update { it.copy(forking = false) }
+      when (result) {
+        is ForkResult.Forked -> {
+          prompts.forked(page.chat.title, result.leftOutGenerating)
+          forkedChats.send(result.chatId)
+        }
+        ForkResult.StorageFull ->
+          prompts.note.value = ChatNote.NotDone(MessageWrite.Fork(messageId), storageFull = true)
+        ForkResult.Failed ->
+          prompts.note.value = ChatNote.NotDone(MessageWrite.Fork(messageId), storageFull = false)
+        ForkResult.ChatGone, ForkResult.CharacterGone, ForkResult.MessageGone -> Unit
+      }
     }
   }
 
@@ -111,6 +141,7 @@ internal class MessageWork(
     when (val write = note.write) {
       is MessageWrite.Edit -> edits.on(MessageIntent.SaveEdit)
       is MessageWrite.Recall -> edits.leaveEditThen { recalls.recall(page, write.id) }
+      is MessageWrite.Fork -> edits.leaveEditThen { fork(page, write.id) }
       is MessageWrite.PutBack -> recalls.undo()
       is MessageWrite.Stored -> write(page.chat.id, write)
     }

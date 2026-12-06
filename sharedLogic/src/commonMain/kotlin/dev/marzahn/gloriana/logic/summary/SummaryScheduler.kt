@@ -29,6 +29,9 @@ class SummaryScheduler internal constructor(
 
   fun observeFailure(chatId: Uuid): Flow<SummaryFailure?> = state.observeFailure(chatId)
 
+  fun observeFailureOccurrence(chatId: Uuid): Flow<SummaryFailureOccurrence?> =
+    state.observeFailureOccurrence(chatId)
+
   fun observeRunning(chatId: Uuid): Flow<Boolean> = state.activeChats.map { chatId in it }.distinctUntilChanged()
 
   fun observeRegeneratingSnippet(chatId: Uuid): Flow<Uuid?> =
@@ -48,7 +51,7 @@ class SummaryScheduler internal constructor(
     failingAs({ Result.failure(it) }) {
       if (!queue.markRecheckIfRunning(chatId)) {
         val due = runner.nextDueWork(chatId)
-        if (due != null) enqueue(chatId, regenerateId = null, initialWork = due)
+        if (due != null) queue.enqueue(chatId, regenerateId = null)?.let { launchChatTask(chatId, it, due) }
       }
       Result.success(Unit)
     }.onFailure { cause ->
@@ -62,12 +65,9 @@ class SummaryScheduler internal constructor(
       problems.record("Snippet could not be loaded for regeneration", cause)
       null
     }) { snippets.find(snippetId) } ?: return
-    enqueue(snippet.chatId, regenerateId = snippetId, initialWork = null)
-  }
-
-  private suspend fun enqueue(chatId: Uuid, regenerateId: Uuid?, initialWork: DueSummaryWork?) {
-    val token = queue.enqueue(chatId, regenerateId) ?: return
-    launchChatTask(chatId, token, initialWork)
+    queue.enqueue(snippet.chatId, regenerateId = snippetId)?.let { token ->
+      launchChatTask(snippet.chatId, token, initialWork = null)
+    }
   }
 
   private fun launchChatTask(chatId: Uuid, token: Long, initialWork: DueSummaryWork?) {
@@ -275,16 +275,26 @@ private class RegenerationFailures {
   fun clearChat(chatId: Uuid) = failures.update { it - chatId }
 }
 
+private data class LiveFailures(
+  val nextId: Long = 1L,
+  val byChat: Map<Uuid, SummaryFailureOccurrence> = emptyMap(),
+)
+
 private class SchedulerState(private val warnings: SummaryWarnings) {
   val activeChats = MutableStateFlow<Set<Uuid>>(emptySet())
   val regeneratingSnippets = MutableStateFlow<Map<Uuid, Uuid>>(emptyMap())
   val regenerationFailures = RegenerationFailures()
-  private val liveFailures = MutableStateFlow<Map<Uuid, SummaryFailure>>(emptyMap())
+  private val liveFailures = MutableStateFlow(LiveFailures())
+
+  fun observeFailureOccurrence(chatId: Uuid): Flow<SummaryFailureOccurrence?> =
+    combine(activeChats, liveFailures, warnings.observe()) { active, live, persisted ->
+      live.byChat[chatId] ?: persisted[chatId]
+        ?.takeUnless { chatId in active && it == SummaryFailure.Interrupted }
+        ?.let(SummaryFailureOccurrence::restored)
+    }.distinctUntilChanged()
 
   fun observeFailure(chatId: Uuid): Flow<SummaryFailure?> =
-    combine(activeChats, liveFailures, warnings.observe()) { active, live, persisted ->
-      live[chatId] ?: persisted[chatId]?.takeUnless { chatId in active && it == SummaryFailure.Interrupted }
-    }.distinctUntilChanged()
+    observeFailureOccurrence(chatId).map { it?.failure }.distinctUntilChanged()
 
   fun markActive(chatId: Uuid) = activeChats.update { it + chatId }
 
@@ -296,17 +306,20 @@ private class SchedulerState(private val warnings: SummaryWarnings) {
   suspend fun markInFlight(chatId: Uuid) = warnings.markInFlight(chatId)
 
   suspend fun recordChatFailure(chatId: Uuid, failure: SummaryFailure) {
-    liveFailures.update { it + (chatId to failure) }
+    liveFailures.update { current ->
+      val id = current.nextId
+      current.copy(nextId = id + 1, byChat = current.byChat + (chatId to SummaryFailureOccurrence(id, failure)))
+    }
     warnings.markFailed(chatId, failure)
   }
 
   suspend fun clearChatFailure(chatId: Uuid) {
-    liveFailures.update { it - chatId }
+    liveFailures.update { current -> current.copy(byChat = current.byChat - chatId) }
     warnings.clear(chatId)
   }
 
   suspend fun clearChat(chatId: Uuid) {
-    liveFailures.update { it - chatId }
+    liveFailures.update { current -> current.copy(byChat = current.byChat - chatId) }
     regenerationFailures.clearChat(chatId)
     warnings.clear(chatId)
   }

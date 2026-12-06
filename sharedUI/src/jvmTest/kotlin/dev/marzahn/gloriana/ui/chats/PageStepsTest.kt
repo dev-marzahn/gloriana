@@ -23,6 +23,7 @@ class PageStepsTest {
       logs = KeptLogs.Known(emptySet()),
       impersonation = null,
       lorebooks = ChatLorebooks.None,
+      summary = ChatSummaryUi.Empty,
     ),
   )
 

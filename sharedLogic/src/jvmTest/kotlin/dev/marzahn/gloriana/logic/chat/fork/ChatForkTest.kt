@@ -28,6 +28,7 @@ import dev.marzahn.gloriana.logic.summary.SnippetRepository
 import dev.marzahn.gloriana.logic.summary.SnippetSaveResult
 import dev.marzahn.gloriana.logic.summary.SnippetWriteResult
 import dev.marzahn.gloriana.logic.summary.SummarySettingsStore
+import dev.marzahn.gloriana.logic.summary.windowTokenCounter
 import dev.marzahn.gloriana.logic.summary.saveLayer0ForTest
 import dev.marzahn.gloriana.logic.summary.savePromotionForTest
 import dev.marzahn.gloriana.logic.summary.storage.SnippetWrites
@@ -356,6 +357,7 @@ private fun ChatLibrary.snippets(): SnippetRepository {
     SnippetWrites(database, database.snippetDao(), UuidV7IdFactory, updatedAt, ChatSummaryMessages(database.chatDao())),
     repository,
     settings,
+    windowTokenCounter(),
   )
 }
 

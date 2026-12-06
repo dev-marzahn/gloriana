@@ -16,8 +16,8 @@ import kotlin.uuid.Uuid
 
 internal const val SNIPPETS_TABLE = "snippets"
 
-private const val LAST_COVERED_POSITION_QUERY =
-  "SELECT MAX(lastPosition) FROM $SNIPPETS_TABLE WHERE chatId = :chatId AND layer = 0"
+internal fun List<SnippetEntity>.lastCoveredPosition(): Long? =
+  filter { it.layer == 0 }.maxOfOrNull { it.layer0Range().lastPosition }
 
 @Entity(
   tableName = SNIPPETS_TABLE,
@@ -86,12 +86,6 @@ internal interface SnippetDao {
       "AND firstPosition <= :maxPosition AND lastPosition >= :minPosition",
   )
   suspend fun layer0Overlapping(chatId: Uuid, minPosition: Long, maxPosition: Long): List<SnippetEntity>
-
-  @Query(LAST_COVERED_POSITION_QUERY)
-  fun observeLastCoveredPosition(chatId: Uuid): Flow<Long?>
-
-  @Query(LAST_COVERED_POSITION_QUERY)
-  suspend fun lastCoveredPosition(chatId: Uuid): Long?
 
   @Query("SELECT COALESCE(MAX(position), -1) + 1 FROM $SNIPPETS_TABLE WHERE chatId = :chatId AND layer = :layer")
   suspend fun nextPosition(chatId: Uuid, layer: Int): Long

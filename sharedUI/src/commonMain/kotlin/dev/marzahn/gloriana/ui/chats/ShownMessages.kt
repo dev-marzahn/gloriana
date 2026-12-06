@@ -32,6 +32,7 @@ private fun ChatMessage.shownWith(reply: LiveReply?, latest: Boolean, swipeShown
     sideFailure = failedNewSwipe
       ?.takeIf { latest && showsNewSwipeFailureBeside() }
       ?.let { SideFailure.NewSwipe(failure = null, logId = it.logId) },
+    position = position,
   )
   return when {
     reply == null -> asStored
@@ -82,6 +83,7 @@ private fun LiveReply.shownAlone() = ShownMessage(
   hidden = false,
   swipes = SwipePlace(1, 1, onLatest = true),
   sideFailure = null,
+  position = null,
 )
 
 private fun LiveReply.look(): MessageLook = when (this) {

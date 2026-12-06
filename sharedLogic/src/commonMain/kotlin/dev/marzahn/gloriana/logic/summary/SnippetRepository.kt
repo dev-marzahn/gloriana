@@ -7,34 +7,46 @@ import dev.marzahn.gloriana.logic.storage.readTransaction
 import dev.marzahn.gloriana.logic.summary.storage.SnippetDao
 import dev.marzahn.gloriana.logic.summary.storage.SnippetEntity
 import dev.marzahn.gloriana.logic.summary.storage.SnippetWrites
+import dev.marzahn.gloriana.logic.summary.storage.lastCoveredPosition
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import kotlin.uuid.Uuid
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class SnippetRepository internal constructor(
   internal val database: GlorianaDatabase,
   private val dao: SnippetDao,
   internal val writes: SnippetWrites,
   private val chats: ChatRepository,
   private val settings: SummarySettingsStore,
+  private val windowTokens: WindowTokenCounter,
 ) {
   fun observeVerbatimWindow(chatId: Uuid): Flow<VerbatimWindow> =
-    combine(chats.messages(chatId), dao.observeLastCoveredPosition(chatId)) { messages, lastCovered ->
-      VerbatimWindow.of(messages, lastCovered)
+    combine(chats.messages(chatId), dao.observeAll(chatId)) { messages, rows ->
+      VerbatimWindow.of(messages, rows.lastCoveredPosition())
     }.distinctUntilChanged()
 
-  fun observeCountdown(chatId: Uuid): Flow<SummaryCountdown> =
-    combine(observeVerbatimWindow(chatId), settings.observe()) { window, summarySettings ->
-      val threshold = summarySettings.cutThreshold
-      SummaryCountdown(
-        countedMessages = window.countedSize,
-        threshold = threshold,
-        messagesUntilCut = (threshold - window.countedSize).coerceAtLeast(0),
-        tokenLimit = summarySettings.verbatimTokens,
-      )
+  fun observeCountdown(chatId: Uuid): Flow<SummaryCountdown> {
+    val windowAndCount = combine(chats.messages(chatId), dao.observeAll(chatId)) { messages, rows ->
+      VerbatimWindow.of(messages, rows.lastCoveredPosition()) to rows.count { it.coveredBy == null }
     }.distinctUntilChanged()
+    val target = chats.chat(chatId)
+      .map { it?.connectionId }
+      .distinctUntilChanged()
+      .flatMapLatest(windowTokens::observeTarget)
+    return combine(windowAndCount, settings.observe(), target) { (window, snippetCount), summarySettings, tokenTarget ->
+      val countedTokens = if (summarySettings.verbatimTokens != null) {
+        windowTokens.count(tokenTarget, window.countedMessages)
+      } else {
+        null
+      }
+      summaryCountdown(window, summarySettings, snippetCount, countedTokens)
+    }.distinctUntilChanged()
+  }
 
   fun observeSnippets(chatId: Uuid): Flow<List<Snippet>> =
     dao.observeAll(chatId).map { rows -> rows.map(SnippetEntity::toSnippet) }.distinctUntilChanged()
@@ -60,8 +72,14 @@ class SnippetRepository internal constructor(
   suspend fun markStale(snippetId: Uuid): SnippetWriteResult = writes.markStale(snippetId)
 }
 
-private suspend fun SnippetDao.readSummarySnapshot(chatId: Uuid): SummarySnapshot =
-  SummarySnapshot(summary(chatId).map(SnippetEntity::toSnippet), lastCoveredPosition(chatId))
+private suspend fun SnippetDao.readSummarySnapshot(chatId: Uuid): SummarySnapshot {
+  val allRows = all(chatId)
+  val uncovered = allRows
+    .filter { it.coveredBy == null }
+    .sortedWith(compareByDescending<SnippetEntity> { it.layer }.thenBy { it.position })
+    .map(SnippetEntity::toSnippet)
+  return SummarySnapshot(uncovered, allRows.lastCoveredPosition())
+}
 
 private fun groupByLayer(snippets: List<Snippet>): List<SnippetLayer> =
   snippets.groupBy { it.layer }.entries.sortedBy { it.key }.map { (layer, rows) -> SnippetLayer(layer, rows) }

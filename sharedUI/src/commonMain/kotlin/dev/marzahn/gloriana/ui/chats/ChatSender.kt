@@ -17,6 +17,8 @@ import dev.marzahn.gloriana.ui.messages.AppMessage
 import dev.marzahn.gloriana.ui.messages.AppMessages
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.chat_settings_not_changed
+import dev.marzahn.gloriana.ui.resources.fork_done
+import dev.marzahn.gloriana.ui.resources.fork_done_without_reply
 import dev.marzahn.gloriana.ui.resources.message_copied
 import dev.marzahn.gloriana.ui.resources.messages_copied
 import kotlinx.coroutines.CoroutineScope
@@ -50,6 +52,11 @@ class ChatPrompts(private val messages: AppMessages) {
       is CopiedText.Selection -> getPluralString(Res.plurals.messages_copied, what.count, what.count)
     }
     messages.show(AppMessage(said))
+  }
+
+  suspend fun forked(title: String, leftOutGenerating: Boolean) {
+    val resource = if (leftOutGenerating) Res.string.fork_done_without_reply else Res.string.fork_done
+    messages.show(AppMessage(getString(resource, title)))
   }
 }
 

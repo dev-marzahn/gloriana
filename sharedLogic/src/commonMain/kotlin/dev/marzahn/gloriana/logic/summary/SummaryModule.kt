@@ -17,7 +17,8 @@ val summaryModule = module {
   single { SummarySettingsStore(get(), get(), get()) } bind SummaryConnectionOnDelete::class
   single { SummaryWarnings(get(), get()) }
   single { SnippetWrites(get(), get(), get(), get(), get()) }
-  single { SnippetRepository(get(), get(), get(), get(), get()) }
+  single { WindowTokenCounter(get(), get(), get()) }
+  single { SnippetRepository(get(), get(), get(), get(), get(), get()) }
   single<SummarySourceTransform> { SummarySourceTransform.Identity }
   single {
     SummaryRequester(
@@ -27,6 +28,7 @@ val summaryModule = module {
       tokenFactors = get(),
       api = get(),
       tokens = get(),
+      windowTokens = get(),
       contextLogs = get(),
       transform = get(),
       problems = get(),

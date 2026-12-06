@@ -2,6 +2,7 @@ package dev.marzahn.gloriana.logic.summary
 
 import dev.marzahn.gloriana.logic.chat.ChatMessage
 import dev.marzahn.gloriana.logic.storage.CoveredMessageSnapshot
+import dev.marzahn.gloriana.logic.tokens.TokenCount
 import kotlin.uuid.Uuid
 
 private const val TOKEN_CUT_FLOOR = 2
@@ -22,6 +23,43 @@ internal sealed interface DueSummaryWork {
     DueSummaryWork
 }
 
+internal suspend fun isCutDueByTokens(
+  countedSize: Int,
+  settings: SummarySettings,
+  windowTokens: suspend () -> Int,
+): Boolean {
+  val tokenLimit = settings.verbatimTokens ?: return false
+  return countedSize >= settings.snippetMessages + TOKEN_CUT_FLOOR && windowTokens() > tokenLimit
+}
+
+internal suspend fun summaryCountdown(
+  window: VerbatimWindow,
+  settings: SummarySettings,
+  snippetCount: Int,
+  windowTokens: TokenCount?,
+): SummaryCountdown {
+  val threshold = settings.cutThreshold
+  val dueByCount = window.countedSize >= threshold
+  val tokenLimit = settings.verbatimTokens
+  val dueByTokens = !dueByCount && windowTokens != null &&
+    isCutDueByTokens(window.countedSize, settings) { windowTokens.tokens }
+  val tokensUntilCut = if (tokenLimit != null && windowTokens != null) {
+    TokenCount((tokenLimit - windowTokens.tokens).coerceAtLeast(0), windowTokens.kind)
+  } else {
+    null
+  }
+  return SummaryCountdown(
+    countedMessages = window.countedSize,
+    threshold = threshold,
+    messagesUntilCut = (threshold - window.countedSize).coerceAtLeast(0),
+    tokenLimit = tokenLimit,
+    tokensUntilCut = tokensUntilCut,
+    cutDue = dueByCount || dueByTokens,
+    snippetCount = snippetCount,
+    lastCoveredPosition = window.lastCoveredPosition,
+  )
+}
+
 internal suspend fun dueCut(
   window: VerbatimWindow,
   settings: SummarySettings,
@@ -29,11 +67,7 @@ internal suspend fun dueCut(
 ): DueSummaryWork.Cut? {
   val counted = window.countedMessages
   val dueByCount = counted.size >= settings.cutThreshold
-  val tokenLimit = settings.verbatimTokens
-  val dueByTokens = !dueByCount &&
-    tokenLimit != null &&
-    counted.size >= settings.snippetMessages + TOKEN_CUT_FLOOR &&
-    windowTokens() > tokenLimit
+  val dueByTokens = !dueByCount && isCutDueByTokens(counted.size, settings, windowTokens)
   if (!dueByCount && !dueByTokens) return null
   val batch = counted.take(settings.snippetMessages)
   val firstPosition = window.messages.first().position

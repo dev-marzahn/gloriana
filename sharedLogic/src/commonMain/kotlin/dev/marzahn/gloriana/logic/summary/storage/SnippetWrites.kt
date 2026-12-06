@@ -90,7 +90,7 @@ internal class SnippetWrites(
     range: MessageRange,
     staleOrInvalid: suspend () -> Boolean?,
   ): SnippetSaveResult = runWrite(SnippetSaveResult.StorageFull, SnippetSaveResult.Failed) {
-    val lastCovered = dao.lastCoveredPosition(chatId)
+    val lastCovered = dao.all(chatId).lastCoveredPosition()
     if (lastCovered != null && range.firstPosition <= lastCovered) {
       return@runWrite SnippetSaveResult.InvalidSources
     }

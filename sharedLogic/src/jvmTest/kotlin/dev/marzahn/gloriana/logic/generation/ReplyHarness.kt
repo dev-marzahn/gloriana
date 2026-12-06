@@ -35,6 +35,7 @@ import dev.marzahn.gloriana.logic.summary.SummaryScheduler
 import dev.marzahn.gloriana.logic.summary.SummarySettingsStore
 import dev.marzahn.gloriana.logic.summary.SummarySourceTransform
 import dev.marzahn.gloriana.logic.summary.SummaryWarnings
+import dev.marzahn.gloriana.logic.summary.WindowTokenCounter
 import dev.marzahn.gloriana.logic.summary.storage.SnippetWrites
 import dev.marzahn.gloriana.logic.tasks.BackgroundNotice
 import dev.marzahn.gloriana.logic.tasks.KeepAlive
@@ -154,12 +155,14 @@ internal class ReplyHarness(
     UpdatedAtClock(library.clock),
     ChatSummaryMessages(library.database.chatDao()),
   )
+  val windowTokens = WindowTokenCounter(connections.repository, tokenFactors, summaryTokens ?: tokenCounter)
   val snippets = SnippetRepository(
     library.database,
     library.database.snippetDao(),
     snippetWrites,
     library.repository,
     summarySettings,
+    windowTokens,
   )
   val summaryScheduler = SummaryScheduler(
     SummaryJobRunner(
@@ -174,6 +177,7 @@ internal class ReplyHarness(
         tokenFactors = tokenFactors,
         api = api,
         tokens = summaryTokens ?: tokenCounter,
+        windowTokens = WindowTokenCounter(connections.repository, tokenFactors, summaryTokens ?: tokenCounter),
         contextLogs = library.contextLogs,
         transform = SummarySourceTransform.Identity,
         problems = log,

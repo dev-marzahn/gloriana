@@ -5,12 +5,14 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dev.marzahn.gloriana.logic.chat.ChatRepository
 import dev.marzahn.gloriana.logic.chat.MessageActions
+import dev.marzahn.gloriana.logic.chat.fork.ChatFork
 import dev.marzahn.gloriana.logic.connection.ConnectionRepository
 import dev.marzahn.gloriana.logic.connection.KeysUnlock
 import dev.marzahn.gloriana.logic.generation.ImpersonationWriter
 import dev.marzahn.gloriana.logic.generation.MessageRemovals
 import dev.marzahn.gloriana.logic.generation.ReplyWriter
 import dev.marzahn.gloriana.logic.keys.KeyVault
+import dev.marzahn.gloriana.logic.summary.SummaryScheduler
 import dev.marzahn.gloriana.ui.connections.ConnectionRoute
 import dev.marzahn.gloriana.ui.connections.PassphraseIntent
 import dev.marzahn.gloriana.ui.connections.UnlockFlow
@@ -120,6 +122,14 @@ sealed interface ChatIntent {
   data object RetryLoading : ChatIntent
 
   data class KeepStandingPanel(val open: Boolean) : ChatIntent
+
+  sealed interface Summary : OnPage
+
+  data object TrySummaryNow : Summary
+
+  data object DismissSummaryFailure : Summary
+
+  data object DismissPresetSummaryWarning : Summary
 }
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -131,7 +141,10 @@ class ChatViewModel(
   private val messages: AppMessages,
   private val panel: ChatPanelChoice,
   private val lorebooks: ChatLorebookEdits,
+  private val dismissals: SummaryWarningDismissals,
+  private val summaryScheduler: SummaryScheduler,
   pages: ChatPageSource,
+  chatFork: ChatFork,
   messageActions: MessageActions,
   removals: MessageRemovals,
   impersonations: ImpersonationWriter,
@@ -154,6 +167,7 @@ class ChatViewModel(
       messageActions,
       removals,
       replies,
+      chatFork,
       impersonations,
       drafts,
       prompts,
@@ -163,6 +177,8 @@ class ChatViewModel(
     )
 
   val focusComposer: SharedFlow<Unit> = work.focusComposer
+
+  val forked: Flow<Uuid> = work.forked
 
   val closed: StateFlow<Uuid?> = closedChat.asStateFlow()
 
@@ -216,6 +232,7 @@ class ChatViewModel(
       intent is ChatIntent.Change -> sender.change(id, intent.kind, intent.id)
       intent is ChatIntent.Lorebooks -> onLorebooks(page, intent)
       intent is ChatIntent.Renaming -> renamer.on(page, intent)
+      intent is ChatIntent.Summary -> onSummary(page, intent)
       page.writing -> Unit
       intent is ChatIntent.Export -> export(id, intent.target)
       intent == ChatIntent.AskToDelete -> deletion.ask()
@@ -229,6 +246,17 @@ class ChatViewModel(
       is ChatIntent.ChangeLorebook ->
         page.lorebooks.named(intent.id)?.let { lorebooks.make(page.chat.id, it, intent.change) }
       ChatIntent.ForgetLorebookFailure -> lorebooks.forgetFailure(page.chat.id)
+    }
+  }
+
+  private fun onSummary(page: ChatPage, intent: ChatIntent.Summary) {
+    val id = page.chat.id
+    when (intent) {
+      ChatIntent.TrySummaryNow -> viewModelScope.launch { summaryScheduler.onMessageSaved(id) }
+      ChatIntent.DismissSummaryFailure ->
+        page.summary.shownFailure?.let { dismissals.dismissFailure(id, it.id) }
+      ChatIntent.DismissPresetSummaryWarning ->
+        page.summary.presetLeftOut?.let { dismissals.dismissPreset(id, it.dismissKey) }
     }
   }
 

@@ -1,6 +1,7 @@
 package dev.marzahn.gloriana.logic.summary
 
 import dev.marzahn.gloriana.logic.chat.ChatMessage
+import dev.marzahn.gloriana.logic.tokens.TokenCount
 import kotlin.uuid.Uuid
 
 data class MessageRange(val firstPosition: Long, val lastPosition: Long) {
@@ -52,6 +53,10 @@ data class SummaryCountdown(
   val threshold: Int,
   val messagesUntilCut: Int,
   val tokenLimit: Int?,
+  val tokensUntilCut: TokenCount?,
+  val cutDue: Boolean,
+  val snippetCount: Int,
+  val lastCoveredPosition: Long?,
 ) {
   val cutDueByCount: Boolean get() = countedMessages >= threshold
 }

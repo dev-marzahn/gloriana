@@ -318,7 +318,7 @@ class ChatViewModelTest {
       val chat = shownChat(library, id)
 
       chat.act(ChatIntent.AskToRename)
-      assertEquals(ChatAsk.Rename(), chat.ui.value.ask)
+      chat.awaitUi { it.ask == ChatAsk.Rename() }
       chat.act(ChatIntent.Rename("  A walk\nwith Ada "))
 
       val renamed = chat.awaitUi { it.state.page?.chat?.title == "A walk with Ada" }

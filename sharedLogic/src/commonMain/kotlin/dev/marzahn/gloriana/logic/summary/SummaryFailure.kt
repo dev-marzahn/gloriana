@@ -21,3 +21,11 @@ sealed interface SummaryFailure {
 
   data class Host(val error: ModelApiError, val connection: Connection, val logId: Uuid?) : SummaryFailure
 }
+
+data class SummaryFailureOccurrence(val id: Long, val failure: SummaryFailure) {
+  companion object {
+    const val RESTORED_ID = 0L
+
+    fun restored(failure: SummaryFailure) = SummaryFailureOccurrence(RESTORED_ID, failure)
+  }
+}

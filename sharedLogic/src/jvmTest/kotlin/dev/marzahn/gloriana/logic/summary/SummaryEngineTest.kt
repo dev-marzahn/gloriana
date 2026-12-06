@@ -640,12 +640,14 @@ private class SummaryHarness(
     clock,
     ChatSummaryMessages(library.database.chatDao()),
   )
+  val windowTokens = WindowTokenCounter(connections.repository, connections.tokenFactors, tokens)
   val snippets = SnippetRepository(
     library.database,
     library.database.snippetDao(),
     snippetWrites,
     library.repository,
     settings,
+    windowTokens,
   )
   val scheduler = SummaryScheduler(
     SummaryJobRunner(
@@ -660,6 +662,7 @@ private class SummaryHarness(
         tokenFactors = connections.tokenFactors,
         api = api,
         tokens = tokens,
+        windowTokens = WindowTokenCounter(connections.repository, connections.tokenFactors, tokens),
         contextLogs = library.contextLogs,
         transform = transform,
         problems = log,

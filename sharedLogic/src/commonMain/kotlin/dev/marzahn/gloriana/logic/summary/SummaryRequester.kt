@@ -53,19 +53,14 @@ internal class SummaryRequester(
   private val tokenFactors: ConnectionTokenFactors,
   private val api: ModelApi,
   private val tokens: TokenCounter,
+  private val windowTokens: WindowTokenCounter,
   private val contextLogs: ContextLogs,
   private val transform: SummarySourceTransform,
   private val problems: ProblemLog,
   private val clock: UpdatedAtClock,
 ) {
-  suspend fun countWindowTokens(chat: Chat, counted: List<ChatMessage>): Int {
-    val (model, factor) = when (val read = chat.connectionId?.let { connections.read(it) }) {
-      is ConnectionRead.Readable ->
-        read.connection.fields.model to (tokenFactors.factor(read.connection.id) ?: TokenFactor.Neutral)
-      null, ConnectionRead.Gone, ConnectionRead.Unreadable -> "" to TokenFactor.Neutral
-    }
-    return counted.sumOf { tokens.count(it.shown.text, model, factor).tokens }
-  }
+  suspend fun countWindowTokens(chat: Chat, counted: List<ChatMessage>): Int =
+    windowTokens.count(chat, counted).tokens
 
   suspend fun formatMessages(chat: Chat, messages: List<ChatMessage>): String {
     val personaName = personas.persona(chat.personaId)?.name ?: DEFAULT_USER_SPEAKER

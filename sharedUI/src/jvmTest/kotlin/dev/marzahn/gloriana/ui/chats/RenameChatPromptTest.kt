@@ -57,6 +57,7 @@ class RenameChatPromptTest {
     logs = KeptLogs.Known(emptySet()),
     impersonation = null,
     lorebooks = ChatLorebooks.None,
+    summary = ChatSummaryUi.Empty,
   )
 
   private class Shown(page: ChatPage, prompt: ChatAsk.Rename) {

@@ -4,10 +4,14 @@ import dev.marzahn.gloriana.logic.chat.ChatMessage
 import dev.marzahn.gloriana.logic.chat.MessageRole
 import dev.marzahn.gloriana.logic.chat.Swipe
 import dev.marzahn.gloriana.logic.chat.SwipeEnd
+import dev.marzahn.gloriana.logic.tokens.CountKind
+import dev.marzahn.gloriana.logic.tokens.TokenCount
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 import kotlin.uuid.Uuid
 
 class SummaryWorkTest {
@@ -46,6 +50,30 @@ class SummaryWorkTest {
     val cut = dueCut(VerbatimWindow(null, aboveFloor), settings) { 500 }
     assertEquals(MessageRange(0, 1), cut?.range)
     assertEquals(listOf(0L, 1L), cut?.counted?.map { it.position })
+  }
+
+  @Test
+  fun summaryCountdownMatchesDueCutAtTokenBoundaryAndFloor() = runTest {
+    val settings = SummarySettings(verbatimMessages = 30, snippetMessages = 3, verbatimTokens = 1_000)
+    val belowFloor = VerbatimWindow(null, (0L..2L).map { message(it) })
+    val atFloor = VerbatimWindow(null, (0L..4L).map { message(it) })
+
+    val overLimitBelowFloor = summaryCountdown(
+      belowFloor,
+      settings,
+      snippetCount = 0,
+      TokenCount(1_200, CountKind.Exact),
+    )
+    assertFalse(overLimitBelowFloor.cutDue)
+    assertEquals(TokenCount(0, CountKind.Exact), overLimitBelowFloor.tokensUntilCut)
+
+    val exactlyAtLimit = summaryCountdown(atFloor, settings, snippetCount = 0, TokenCount(1_000, CountKind.Exact))
+    assertFalse(exactlyAtLimit.cutDue)
+    assertEquals(TokenCount(0, CountKind.Exact), exactlyAtLimit.tokensUntilCut)
+
+    val overLimitAtFloor = summaryCountdown(atFloor, settings, snippetCount = 0, TokenCount(1_001, CountKind.Estimate))
+    assertTrue(overLimitAtFloor.cutDue)
+    assertEquals(TokenCount(0, CountKind.Estimate), overLimitAtFloor.tokensUntilCut)
   }
 
   @Test

@@ -36,6 +36,8 @@ sealed interface MessageIntent : ChatIntent {
 
   data class Recall(val id: Uuid) : Acting
 
+  data class Fork(val id: Uuid) : Acting
+
   data class AskToDelete(val id: Uuid) : Acting
 
   data object ConfirmDelete : Acting
@@ -70,6 +72,8 @@ sealed interface MessageWrite {
 
   data class Recall(val id: Uuid) : MessageWrite
 
+  data class Fork(val id: Uuid) : MessageWrite
+
   class PutBack(val undo: RecallUndo) : MessageWrite
 
   sealed interface Stored : MessageWrite
@@ -99,8 +103,9 @@ data class MessageWorkUi(
   val editing: MessageEdit?,
   val selection: Selection?,
   val recalled: RecallBox?,
+  val forking: Boolean,
 ) {
   companion object {
-    val Idle = MessageWorkUi(editing = null, selection = null, recalled = null)
+    val Idle = MessageWorkUi(editing = null, selection = null, recalled = null, forking = false)
   }
 }

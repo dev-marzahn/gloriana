@@ -10,4 +10,5 @@ internal fun shownMessage(
   hidden: Boolean = false,
   swipes: SwipePlace? = null,
   sideFailure: SideFailure? = null,
-) = ShownMessage(id, byUser, text, look, hidden, swipes, sideFailure)
+  position: Long? = null,
+) = ShownMessage(id, byUser, text, look, hidden, swipes, sideFailure, position)

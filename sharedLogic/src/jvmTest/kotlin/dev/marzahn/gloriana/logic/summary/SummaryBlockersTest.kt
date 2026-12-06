@@ -122,7 +122,14 @@ class SummaryBlockersTest {
       val libSettings = LibrarySettings(library.database, clock)
       val settings = SummarySettingsStore(library.database, libSettings, library.connections.lookup)
       val writes = SnippetWrites(library.database, dao, UuidV7IdFactory, clock, chatMessages)
-      val snippets = SnippetRepository(library.database, dao, writes, library.repository, settings)
+      val snippets = SnippetRepository(
+        library.database,
+        dao,
+        writes,
+        library.repository,
+        settings,
+        library.windowTokenCounter(),
+      )
       val chat = library.started(library.newChat(library.character()))
       for (pos in 1L..5L) library.insertMessage(chat.id, pos, "Msg $pos", clock)
 

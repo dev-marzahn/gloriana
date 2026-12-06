@@ -121,6 +121,7 @@ class ChatPanelTest {
     logs = KeptLogs.Known(emptySet()),
     impersonation = null,
     lorebooks = ChatLorebooks.None,
+    summary = ChatSummaryUi.Empty,
   )
 
   @Composable
@@ -129,10 +130,10 @@ class ChatPanelTest {
   private fun ComposeUiTest.showModalPanel(panel: Panel, back: BackInput = BackInput()) {
     val actions = ChatScreenActions(
       header = HeaderActions({}, { _, _ -> }),
-      messages = BubbleActions({}, {}, {}, {}),
+      messages = BubbleActions({}, {}, {}, {}, {}),
       composer = ComposerActions({}, {}, {}, {}, { it() }),
-      notes = NoteActions({}, {}, {}, {}, {}),
-      panel = { PanelActions({}, { panel.dismissed++ }, {}, { _, _ -> }, {}, {}, {}, {}, {}, {}, {}) },
+      notes = NoteActions({}, {}, {}, {}, {}, SummaryNoteActions({}, {}, {}, {}, {}, {})),
+      panel = { PanelActions({}, { panel.dismissed++ }, {}, { _, _ -> }, {}, {}, {}, {}, {}, {}, {}, {}) },
       asks = AskActions({}, {}, {}, {}, {}, {}, {}, {}),
       onRetryLoading = {},
     )
@@ -209,10 +210,10 @@ class ChatPanelTest {
       toggles.calls += standing to opens
       if (standing) toggles.standingOpen = opens
     },
-    messages = BubbleActions({}, {}, {}, {}),
+    messages = BubbleActions({}, {}, {}, {}, {}),
     composer = ComposerActions({}, {}, {}, {}, { it() }),
-    notes = NoteActions({}, {}, {}, {}, {}),
-    panel = { PanelActions({}, {}, {}, { _, _ -> }, {}, {}, {}, {}, {}, {}, {}) },
+    notes = NoteActions({}, {}, {}, {}, {}, SummaryNoteActions({}, {}, {}, {}, {}, {})),
+    panel = { PanelActions({}, {}, {}, { _, _ -> }, {}, {}, {}, {}, {}, {}, {}, {}) },
     asks = AskActions({}, {}, {}, {}, {}, {}, {}, {}),
     onRetryLoading = {},
   )

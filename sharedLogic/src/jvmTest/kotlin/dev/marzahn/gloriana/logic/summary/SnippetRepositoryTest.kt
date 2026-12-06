@@ -98,18 +98,22 @@ class SnippetRepositoryTest {
       assertEquals(4, beforeSnippet.countedSize)
 
       val countdownBefore = snippets.observeCountdown(chat.id).first()
-      assertEquals(
-        SummaryCountdown(countedMessages = 4, threshold = 5, messagesUntilCut = 1, tokenLimit = 1_500),
-        countdownBefore,
-      )
+      assertEquals(4, countdownBefore.countedMessages)
+      assertEquals(5, countdownBefore.threshold)
+      assertEquals(1, countdownBefore.messagesUntilCut)
+      assertEquals(1_500, countdownBefore.tokenLimit)
+      assertEquals(0, countdownBefore.snippetCount)
+      assertNull(countdownBefore.lastCoveredPosition)
+      assertFalse(countdownBefore.cutDue)
       assertFalse(countdownBefore.cutDueByCount)
 
       assertEquals(MessageActionResult.Done, library.messageActions.setHidden(chat.id, setOf(m4), hidden = false))
       val countdownDue = snippets.observeCountdown(chat.id).first()
-      assertEquals(
-        SummaryCountdown(countedMessages = 5, threshold = 5, messagesUntilCut = 0, tokenLimit = 1_500),
-        countdownDue,
-      )
+      assertEquals(5, countdownDue.countedMessages)
+      assertEquals(5, countdownDue.threshold)
+      assertEquals(0, countdownDue.messagesUntilCut)
+      assertEquals(1_500, countdownDue.tokenLimit)
+      assertTrue(countdownDue.cutDue)
       assertTrue(countdownDue.cutDueByCount)
 
       val l0 = library.savedLayer0(writes, chat.id, "Covered greeting through m2", MessageRange(0, 2))
@@ -124,10 +128,13 @@ class SnippetRepositoryTest {
 
       assertEquals(MessageActionResult.Done, library.messageActions.setHidden(chat.id, setOf(m3), hidden = true))
       val afterHideInWindow = snippets.observeCountdown(chat.id).first()
-      assertEquals(
-        SummaryCountdown(countedMessages = 2, threshold = 5, messagesUntilCut = 3, tokenLimit = 1_500),
-        afterHideInWindow,
-      )
+      assertEquals(2, afterHideInWindow.countedMessages)
+      assertEquals(5, afterHideInWindow.threshold)
+      assertEquals(3, afterHideInWindow.messagesUntilCut)
+      assertEquals(1_500, afterHideInWindow.tokenLimit)
+      assertEquals(1, afterHideInWindow.snippetCount)
+      assertEquals(2L, afterHideInWindow.lastCoveredPosition)
+      assertFalse(afterHideInWindow.cutDue)
     }
   }
 
@@ -288,6 +295,7 @@ class SnippetRepositoryTest {
     writes = writes,
     chats = repository,
     settings = settings,
+    windowTokens = windowTokenCounter(),
   )
 
   private suspend fun ChatLibrary.addMessage(chatId: Uuid, position: Long, role: MessageRole, text: String): Uuid {

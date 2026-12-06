@@ -11,6 +11,7 @@ import dev.marzahn.gloriana.logic.summary.SnippetRepository
 import dev.marzahn.gloriana.logic.summary.SnippetSaveResult
 import dev.marzahn.gloriana.logic.summary.SnippetWriteResult
 import dev.marzahn.gloriana.logic.summary.SummarySettingsStore
+import dev.marzahn.gloriana.logic.summary.windowTokenCounter
 import dev.marzahn.gloriana.logic.summary.saveLayer0ForTest
 import dev.marzahn.gloriana.logic.summary.savePromotionForTest
 import dev.marzahn.gloriana.logic.summary.storage.SNIPPETS_TABLE
@@ -390,6 +391,7 @@ private class SnippetStory(val story: StoryChat, val snippets: SnippetRepository
         ),
         chats = library.repository,
         settings = settings,
+        windowTokens = library.windowTokenCounter(),
       )
       return SnippetStory(story, snippets)
     }
