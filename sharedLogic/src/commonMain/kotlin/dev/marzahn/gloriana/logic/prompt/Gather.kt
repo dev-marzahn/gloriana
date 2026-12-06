@@ -115,7 +115,7 @@ private class Gatherer(
     val blocks = all.flatMap { it.blocks() }
     if (blocks.isEmpty()) return emptyList()
     val heading = rendering.render(wrappers[WrapperPrompt.NewExampleChat])
-    val headings = List(blocks.size) { heading.text }.firstCarrying(heading.ejsErrors)
+    val headings = List(blocks.size) { heading.text }.firstCarrying(heading.ejsErrors, heading.placesSummary)
     return headings.zip(blocks).flatMap { (shownHeading, block) ->
       stored(SectionRole.System, shownHeading, SectionOrigin.ExampleMessages) + turns(block)
     }
@@ -124,7 +124,8 @@ private class Gatherer(
   private fun turns(block: Examples): List<Gathered> =
     speakers.dialogue(block.field.text).mapIndexedNotNull { index, turn ->
       val errors = if (index == 0) block.field.ejsErrors else emptyList()
-      asStored(ExampleTurnSection(turn.speaker, turn.text), block.origin, errors)?.let(Gathered::Fixed)
+      val placesSummary = index == 0 && block.field.placesSummary
+      asStored(ExampleTurnSection(turn.speaker, turn.text), block.origin, errors, placesSummary)?.let(Gathered::Fixed)
     }
 
   private suspend fun characterNote(): InChatSection? = character.characterNote?.let { note ->
@@ -136,41 +137,49 @@ private class Gatherer(
     asStored(role, rendering.render(text), origin)
 }
 
-private fun message(message: ChatMessage): AssembledSection? = asStored(
-  message.role.sectionRole,
-  RenderedText(message.shown.text, emptyList()),
-  SectionOrigin.Message(message.id, message.role),
-)
-
 private fun injected(lore: LoreInChat): InChatSection = InChatSection(
   depth = lore.depth,
   injection = lore.injection,
   section = AssembledSection.of(TextSection(lore.role.sectionRole, lore.text), lore.entries.map { it.part() }),
 )
 
-private fun FiredEntry.part() = SectionPart(SectionOrigin.Lorebook(name), content, ejsErrors)
+private fun FiredEntry.part() = SectionPart(SectionOrigin.Lorebook(name), content, ejsErrors, placesSummary)
 
-private fun FiredEntry.partAt(marker: String) = SectionPart(SectionOrigin.MarkedLore(marker, name), content, ejsErrors)
+private fun FiredEntry.partAt(marker: String) =
+  SectionPart(SectionOrigin.MarkedLore(marker, name), content, ejsErrors, placesSummary)
+
+private fun FiredEntry.asExamples() =
+  Examples(RenderedText(content, ejsErrors, placesSummary), SectionOrigin.Lorebook(name))
+
+private fun message(message: ChatMessage): AssembledSection? = asStored(
+  message.role.sectionRole,
+  RenderedText(message.shown.text, emptyList(), placesSummary = false),
+  SectionOrigin.Message(message.id, message.role),
+)
 
 private fun stored(role: SectionRole, rendered: RenderedText, origin: SectionOrigin): List<Gathered> =
   listOfNotNull(asStored(role, rendered, origin)?.let(Gathered::Fixed))
 
 private fun asStored(role: SectionRole, rendered: RenderedText, origin: SectionOrigin): AssembledSection? =
-  asStored(TextSection(role, rendered.text), origin, rendered.ejsErrors)
+  asStored(TextSection(role, rendered.text), origin, rendered.ejsErrors, rendered.placesSummary)
 
-private fun asStored(section: PromptSection, origin: SectionOrigin, ejsErrors: List<EjsError>): AssembledSection? =
-  section.takeIf { it.text.isNotBlank() }?.let { AssembledSection.Single(it, origin, ejsErrors) }
+private fun asStored(
+  section: PromptSection,
+  origin: SectionOrigin,
+  ejsErrors: List<EjsError>,
+  placesSummary: Boolean,
+): AssembledSection? =
+  section.takeIf { it.text.isNotBlank() }?.let { AssembledSection.Single(it, origin, ejsErrors, placesSummary) }
 
 private class Examples(val field: RenderedText, val origin: SectionOrigin) {
   fun blocks(): List<Examples> = exampleBlocks(field.text)
-    .firstCarrying(field.ejsErrors)
+    .firstCarrying(field.ejsErrors, field.placesSummary)
     .map { Examples(it, origin) }
 }
 
-private fun List<String>.firstCarrying(errors: List<EjsError>): List<RenderedText> =
-  take(1).map { RenderedText(it, errors) } + drop(1).map { RenderedText(it, emptyList()) }
-
-private fun FiredEntry.asExamples() = Examples(RenderedText(content, ejsErrors), SectionOrigin.Lorebook(name))
+private fun List<String>.firstCarrying(errors: List<EjsError>, placesSummary: Boolean): List<RenderedText> =
+  take(1).map { RenderedText(it, errors, placesSummary) } +
+    drop(1).map { RenderedText(it, emptyList(), placesSummary = false) }
 
 private val DepthRole.sectionRole: SectionRole
   get() = when (this) {

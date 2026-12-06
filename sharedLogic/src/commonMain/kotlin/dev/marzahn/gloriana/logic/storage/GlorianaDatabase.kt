@@ -48,6 +48,8 @@ import dev.marzahn.gloriana.logic.presets.storage.PresetEntryEntity
 import dev.marzahn.gloriana.logic.presets.storage.PresetGroupEntity
 import dev.marzahn.gloriana.logic.settings.storage.LibrarySettingDao
 import dev.marzahn.gloriana.logic.settings.storage.LibrarySettingEntity
+import dev.marzahn.gloriana.logic.summary.storage.SnippetDao
+import dev.marzahn.gloriana.logic.summary.storage.SnippetEntity
 import dev.marzahn.gloriana.logic.variables.storage.ChatVariableEntity
 import dev.marzahn.gloriana.logic.variables.storage.GlobalVariableEntity
 import dev.marzahn.gloriana.logic.variables.storage.VariableDao
@@ -56,7 +58,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 
 internal const val DATABASE_FILE_NAME = "library.db"
-internal const val DATABASE_VERSION = 13
+internal const val DATABASE_VERSION = 14
 
 @Database(
   entities = [
@@ -81,6 +83,7 @@ internal const val DATABASE_VERSION = 13
     LorebookTimedStateEntity::class,
     ChatVariableEntity::class,
     GlobalVariableEntity::class,
+    SnippetEntity::class,
   ],
   version = DATABASE_VERSION,
 )
@@ -117,6 +120,8 @@ abstract class GlorianaDatabase : RoomDatabase() {
   internal abstract fun lorebookPlacesDao(): LorebookPlacesDao
 
   internal abstract fun variableDao(): VariableDao
+
+  internal abstract fun snippetDao(): SnippetDao
 }
 
 internal val migrations: List<Migration> =
@@ -133,6 +138,7 @@ internal val migrations: List<Migration> =
     AddFailedLog,
     AddSupersededSwipes,
     AddLorebooksAndVariables,
+    AddSnippets,
   )
 
 internal fun RoomDatabase.Builder<GlorianaDatabase>.buildGlorianaDatabase(

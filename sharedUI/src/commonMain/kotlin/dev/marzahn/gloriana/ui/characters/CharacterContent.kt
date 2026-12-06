@@ -24,6 +24,7 @@ import dev.marzahn.gloriana.ui.chats.StartChatButton
 import dev.marzahn.gloriana.ui.components.BackButton
 import dev.marzahn.gloriana.ui.components.ButtonKind
 import dev.marzahn.gloriana.ui.components.DetailHeader
+import dev.marzahn.gloriana.ui.components.FieldInView
 import dev.marzahn.gloriana.ui.components.GlorianaButton
 import dev.marzahn.gloriana.ui.components.GlorianaMoreMenu
 import dev.marzahn.gloriana.ui.components.MenuItem

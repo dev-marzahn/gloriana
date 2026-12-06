@@ -8,8 +8,11 @@ import dev.marzahn.gloriana.logic.chat.LeftoverDraftsAtStart
 import dev.marzahn.gloriana.logic.chat.ReplyDraft
 import dev.marzahn.gloriana.logic.chat.storage.ReplyRows
 import dev.marzahn.gloriana.logic.prompt.AssemblyWrites
+import dev.marzahn.gloriana.logic.prompt.PromptSummary
 import dev.marzahn.gloriana.logic.prompt.macros.MacroMoments
 import dev.marzahn.gloriana.logic.prompt.macros.expandMacros
+import dev.marzahn.gloriana.logic.summary.SnippetRepository
+import dev.marzahn.gloriana.logic.summary.SummaryScheduler
 import dev.marzahn.gloriana.logic.variables.VariableRepository
 import dev.marzahn.gloriana.logic.variables.VariableSession
 import kotlinx.coroutines.flow.Flow
@@ -30,16 +33,22 @@ class ReplyWriter internal constructor(
   private val live: LiveReplies,
   private val moments: MacroMoments,
   private val variables: VariableRepository,
+  private val summary: SummaryScheduler,
+  private val snippets: SnippetRepository,
 ) : ReplyStarts {
   val replies: Flow<Map<Uuid, LiveReply>> = live.replies
+  val summaryLeftOut: Flow<Map<Uuid, SummaryLeftOutOccurrence>> = live.summaryLeftOut
 
   override suspend fun send(chatId: Uuid, text: String): ReplyStartResult {
     if (text.isBlank()) return ReplyStartResult.NothingToSend
-    return start(chatId, refusedWhenNoRow = ReplyStartResult.ChatGone) { material ->
+    val result = start(chatId, refusedWhenNoRow = ReplyStartResult.ChatGone) { material ->
       val session = VariableSession(variables.inChat(chatId))
-      val expanded = text.expandMacros(material.prompt.macroContext(moments.now(), chatId, session))
+      val source = material.prompt.copy(summary = PromptSummary.from(snippets.summarySnapshot(chatId)))
+      val expanded = text.expandMacros(source.macroContext(moments.now(), chatId, session))
       rows.startReply(chatId, expanded, material.characterId, AssemblyWrites(session.changes()))
     }
+    if (result is ReplyStartResult.Started) summary.onMessageSaved(chatId)
+    return result
   }
 
   override suspend fun retry(chatId: Uuid): ReplyStartResult =
@@ -64,6 +73,7 @@ class ReplyWriter internal constructor(
       if (deleted != ChatDeleteResult.Failed) {
         live.changeSettled { it - chatId }
         live.changeImpersonations { it - chatId }
+        live.leftOut.report(chatId, presetId = null)
       }
       ReplyDeleteResult.Done(deleted)
     } finally {

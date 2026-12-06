@@ -148,6 +148,7 @@ class MessageActionsTest {
     logs = KeptLogs.Known(emptySet()),
     impersonation = screen.impersonation,
     lorebooks = ChatLorebooks.None,
+    summary = ChatSummaryUi.Empty,
   )
 
   private fun actions(screen: Screen) = ChatScreenActions(
@@ -157,10 +158,11 @@ class MessageActionsTest {
       onOpenConnection = {},
       on = { screen.sent += it },
       onOpenLog = {},
+      onOpenSummary = {},
     ),
     composer = ComposerActions({}, {}, {}, {}, { it() }),
-    notes = NoteActions({}, {}, {}, {}, { screen.sent += it }),
-    panel = { PanelActions({}, {}, {}, { _, _ -> }, {}, {}, {}, {}, {}, {}, {}) },
+    notes = NoteActions({}, {}, {}, {}, { screen.sent += it }, SummaryNoteActions({}, {}, {}, {}, {}, {})),
+    panel = { PanelActions({}, {}, {}, { _, _ -> }, {}, {}, {}, {}, {}, {}, {}, {}) },
     asks = AskActions({}, {}, {}, {}, {}, {}, {}, {}),
     onRetryLoading = {},
   )

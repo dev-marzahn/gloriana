@@ -8,6 +8,7 @@ import dev.marzahn.gloriana.logic.debug.Faults
 import dev.marzahn.gloriana.logic.storage.EntityType
 import dev.marzahn.gloriana.logic.storage.GlorianaDatabase
 import dev.marzahn.gloriana.logic.storage.KEYS_PER_QUERY
+import dev.marzahn.gloriana.logic.storage.MessageSnippetChanges
 import dev.marzahn.gloriana.logic.storage.RowKey
 import dev.marzahn.gloriana.logic.storage.UpdatedAtClock
 import dev.marzahn.gloriana.logic.storage.writeTransaction
@@ -16,12 +17,15 @@ import kotlin.uuid.Uuid
 internal class MessageWrites(
   private val database: GlorianaDatabase,
   private val dao: ChatDao,
+  private val snippets: MessageSnippetChanges,
   private val clock: UpdatedAtClock,
   private val faults: Faults,
 ) {
   suspend fun edit(messageId: Uuid, text: String): MessageActionResult = database.writeTransaction {
     unlessBeingWritten(listOf(listOf(messageId))) {
+      val message = dao.messagePosition(messageId) ?: return@unlessBeingWritten MessageActionResult.Gone
       val changedRows = dao.setShownText(messageId, text, clock.now())
+      if (changedRows > 0) snippets.onMessagesChanged(message.chatId, listOf(message.position))
       faults.reached(ChatWritePoint.MessageEdited)
       doneIf(changedRows > 0)
     }
@@ -29,7 +33,11 @@ internal class MessageWrites(
 
   suspend fun showSwipe(messageId: Uuid, swipeIndex: Int): MessageActionResult = database.writeTransaction {
     unlessBeingWritten(listOf(listOf(messageId))) {
+      val message = dao.messagePosition(messageId) ?: return@unlessBeingWritten MessageActionResult.Gone
       val changedRows = dao.showSwipe(messageId, swipeIndex, clock.now())
+      if (changedRows > 0 && message.shownSwipe != swipeIndex) {
+        snippets.onMessagesChanged(message.chatId, listOf(message.position))
+      }
       faults.reached(ChatWritePoint.SwipeShown)
       doneIf(changedRows > 0)
     }
@@ -39,7 +47,9 @@ internal class MessageWrites(
     selection(chatId, messageIds) { chunks ->
       unlessBeingWritten(chunks) {
         val now = clock.now()
+        val changedPositions = chunks.flatMap { chunk -> dao.positionsWithHidden(chunk, !hidden) }
         chunks.forEach { chunk -> dao.setHidden(chunk, hidden, now) }
+        if (changedPositions.isNotEmpty()) snippets.onMessagesChanged(chatId, changedPositions)
         faults.reached(ChatWritePoint.HiddenWritten)
         MessageActionResult.Done
       }
@@ -47,6 +57,8 @@ internal class MessageWrites(
 
   suspend fun delete(chatId: Uuid, messageIds: Set<Uuid>): MessageActionResult =
     selection(chatId, messageIds) { chunks ->
+      val positions = chunks.flatMap { chunk -> dao.positionsOf(chunk) }
+      snippets.onMessagesChanged(chatId, positions)
       remove(chunks)
       MessageActionResult.Done
     }
@@ -54,15 +66,20 @@ internal class MessageWrites(
   suspend fun recall(chatId: Uuid, messageId: Uuid): RecallResult = database.writeTransaction {
     val recalled = dao.messageAndLater(messageId)
     if (recalled.firstOrNull()?.message?.chatId != chatId) return@writeTransaction RecallResult.Gone
+    val recalledFrom = recalled.first().message.position
+    val lastLeft = dao.lastMessageBefore(chatId, recalledFrom)
+    val recalledSnippets = snippets.onRecall(chatId, recalledFrom, lastLeft?.position)
     remove(recalled.map { it.message.id }.chunked(KEYS_PER_QUERY))
-    val lastLeft = dao.lastMessage(recalled.first().message.chatId)?.id
-    RecallResult.Recalled(RecallUndo(recalled, lastLeft))
+    RecallResult.Recalled(RecallUndo(recalled, lastLeft?.id, recalledSnippets))
   }
 
   suspend fun restore(undo: RecallUndo): MessageActionResult = database.writeTransaction {
     val chatId = undo.recalled.first().message.chatId
     val unchanged = dao.exists(chatId) && dao.lastMessage(chatId)?.id == undo.lastLeft
-    if (unchanged) putBack(undo.recalled.filter { it.swipes.isNotEmpty() }, dao.charactersOf(chatId).toSet())
+    if (unchanged) {
+      undo.recalledSnippets.restore()
+      putBack(undo.recalled.filter { it.swipes.isNotEmpty() }, dao.charactersOf(chatId).toSet())
+    }
     doneIf(unchanged)
   }
 

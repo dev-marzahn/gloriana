@@ -21,6 +21,7 @@ class FiredEntry(
   val keys: List<String>,
   val content: String,
   val ejsErrors: List<EjsError>,
+  val placesSummary: Boolean,
 ) {
   val position: EntryPosition get() = entry.fields.position
   val depth: Int get() = entry.fields.depth
@@ -87,8 +88,14 @@ internal class Triggered(val candidate: Candidate, val keys: List<String>) {
   val order: Int get() = fields.order
   val ignoresBudget: Boolean get() = fields.ignoreBudget
 
-  fun fired(content: RenderedText) =
-    FiredEntry(candidate.entry, candidate.lorebookName, keys, content.text, content.ejsErrors)
+  fun fired(content: RenderedText) = FiredEntry(
+    candidate.entry,
+    candidate.lorebookName,
+    keys,
+    content.text,
+    content.ejsErrors,
+    content.placesSummary,
+  )
 }
 
 private data class ScanStep(val recursion: Boolean, val level: Int) {

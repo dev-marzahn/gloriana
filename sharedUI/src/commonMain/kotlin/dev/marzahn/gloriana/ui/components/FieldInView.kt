@@ -1,4 +1,4 @@
-package dev.marzahn.gloriana.ui.characters
+package dev.marzahn.gloriana.ui.components
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
@@ -25,7 +25,7 @@ import kotlinx.coroutines.flow.collectLatest
 class FieldInView {
   val focus = FocusRequester()
 
-  internal val view = BringIntoViewRequester()
+  val view = BringIntoViewRequester()
 
   suspend fun show() {
     focus.requestFocus()

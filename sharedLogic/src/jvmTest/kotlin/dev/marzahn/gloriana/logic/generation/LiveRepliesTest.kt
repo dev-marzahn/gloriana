@@ -10,6 +10,7 @@ import dev.marzahn.gloriana.logic.connection.Connection
 import dev.marzahn.gloriana.logic.connection.ConnectionFields
 import dev.marzahn.gloriana.logic.personas.PersonaInPrompt
 import dev.marzahn.gloriana.logic.presets.ContinuePostfix
+import dev.marzahn.gloriana.logic.presets.Preset
 import dev.marzahn.gloriana.logic.presets.PresetContent
 import dev.marzahn.gloriana.logic.presets.WrapperPrompts
 import dev.marzahn.gloriana.logic.prompt.PromptSource
@@ -44,7 +45,7 @@ class LiveRepliesTest {
         lorebooks = emptyList(),
         chatCharacters = emptySet(),
       ),
-      "Default",
+      Preset(Uuid.random(), "Default", PresetContent(emptyList(), WrapperPrompts.Defaults, ContinuePostfix.Default)),
       Connection(
         Uuid.random(),
         ConnectionFields("Host", ApiFormat.OpenAiChatCompletions, "https://api.example.com/v1", "model-1"),

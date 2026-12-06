@@ -75,7 +75,6 @@ private fun EditedText(
         if (state.isFocused) focused = true else if (focused) onLeave()
       },
     singleLine = false,
-    minLines = LEAST_LINES,
     maxLines = Int.MAX_VALUE,
     textStyle = GlorianaTheme.type.reading,
   )

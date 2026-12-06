@@ -114,4 +114,12 @@
     </plurals>
     <string name="message_selected">Selected</string>
     <string name="message_not_selected">Not selected</string>
+    <string name="message_fork">Fork</string>
+    <string name="message_forking">Forking…</string>
+    <string name="fork_title">%1$s (fork)</string>
+    <string name="fork_done">Forked. %1$s is as you left it.</string>
+    <string name="fork_done_without_reply">Forked without the reply being written. %1$s is as you left it.</string>
+    <string name="not_forked">The chat wasn't forked.</string>
+    <string name="not_forked_full">The chat wasn't forked: there isn't enough storage.</string>
+    <string name="not_forked_full_detail">Free some space, then fork again.</string>
 </resources>

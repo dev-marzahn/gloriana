@@ -8,6 +8,7 @@ import androidx.room.TypeConverters
 import androidx.room.Update
 import androidx.room.Upsert
 import dev.marzahn.gloriana.logic.chat.MessageRole
+import dev.marzahn.gloriana.logic.storage.CoveredMessageSnapshot
 import dev.marzahn.gloriana.logic.storage.INSERT_TOMBSTONES
 import dev.marzahn.gloriana.logic.storage.OR_RENEW_TOMBSTONES
 import dev.marzahn.gloriana.logic.storage.UPDATED_AT_BUMPED_TO_NOW
@@ -28,6 +29,17 @@ private const val SETTLED_TEXT_M2 = "trim(s2.text, char(9, 10, 11, 12, 13, 32)) 
   "AND NOT EXISTS (SELECT 1 FROM $SWIPE_DRAFTS_TABLE d WHERE d.messageId = m2.id)"
 
 private const val LATEST_SHOWN_OF_C = "SELECT MAX(m2.position) $SHOWN_MESSAGES_M2 AND m2.chatId = c.id"
+
+private const val SHOWN_MESSAGES_QUERY =
+  "SELECT m.*, s.text AS shown_text, s.reasoning AS shown_reasoning, s.state AS shown_state, " +
+    "s.failedLogId AS shown_failedLogId, " +
+    "(SELECT COUNT(*) FROM $SWIPES_TABLE c WHERE c.messageId = m.id) AS swipeCount, " +
+    "l.id AS failedNew_swipeId, l.failedLogId AS failedNew_logId " +
+    "FROM $MESSAGES_TABLE m JOIN $SWIPES_TABLE s ON s.messageId = m.id AND s.swipeIndex = m.shownSwipe " +
+    "LEFT JOIN $SWIPES_TABLE l ON l.messageId = m.id AND l.state = 'failed' AND l.swipeIndex != m.shownSwipe " +
+    "AND l.superseded = 0 " +
+    "AND l.swipeIndex = (SELECT MAX(latest.swipeIndex) FROM $SWIPES_TABLE latest WHERE latest.messageId = m.id) " +
+    "WHERE m.chatId = :chatId ORDER BY m.position"
 
 @Dao
 internal interface ChatDao {
@@ -67,18 +79,11 @@ internal interface ChatDao {
   @Query("UPDATE $CHATS_TABLE SET title = :title, $UPDATED_AT_BUMPED_TO_NOW WHERE id = :chatId")
   suspend fun setTitle(chatId: Uuid, title: String, now: Long): Int
 
-  @Query(
-    "SELECT m.*, s.text AS shown_text, s.reasoning AS shown_reasoning, s.state AS shown_state, " +
-      "s.failedLogId AS shown_failedLogId, " +
-      "(SELECT COUNT(*) FROM $SWIPES_TABLE c WHERE c.messageId = m.id) AS swipeCount, " +
-      "l.id AS failedNew_swipeId, l.failedLogId AS failedNew_logId " +
-      "FROM $MESSAGES_TABLE m JOIN $SWIPES_TABLE s ON s.messageId = m.id AND s.swipeIndex = m.shownSwipe " +
-      "LEFT JOIN $SWIPES_TABLE l ON l.messageId = m.id AND l.state = 'failed' AND l.swipeIndex != m.shownSwipe " +
-      "AND l.superseded = 0 " +
-      "AND l.swipeIndex = (SELECT MAX(latest.swipeIndex) FROM $SWIPES_TABLE latest WHERE latest.messageId = m.id) " +
-      "WHERE m.chatId = :chatId ORDER BY m.position",
-  )
+  @Query(SHOWN_MESSAGES_QUERY)
   fun observeShownMessages(chatId: Uuid): Flow<List<ShownMessageRow>>
+
+  @Query(SHOWN_MESSAGES_QUERY)
+  suspend fun shownMessages(chatId: Uuid): List<ShownMessageRow>
 
   @Transaction
   @Query("SELECT * FROM $CHATS_TABLE WHERE id = :id")
@@ -88,6 +93,17 @@ internal interface ChatDao {
   @Query("SELECT * FROM $MESSAGES_TABLE WHERE chatId = :chatId ORDER BY position")
   suspend fun messagesWithSwipes(chatId: Uuid): List<MessageWithSwipes>
 
+  @Query(
+    "SELECT m.id, m.position, m.hidden, s.swipeIndex, s.text " +
+      "FROM $MESSAGES_TABLE m JOIN $SWIPES_TABLE s ON s.messageId = m.id AND s.swipeIndex = m.shownSwipe " +
+      "WHERE m.chatId = :chatId AND m.position BETWEEN :firstPosition AND :lastPosition ORDER BY m.position",
+  )
+  suspend fun coveredMessagesInRange(
+    chatId: Uuid,
+    firstPosition: Long,
+    lastPosition: Long,
+  ): List<CoveredMessageSnapshot>
+
   @Query("SELECT EXISTS(SELECT 1 FROM $CHATS_TABLE WHERE id = :chatId)")
   suspend fun exists(chatId: Uuid): Boolean
 
@@ -96,6 +112,18 @@ internal interface ChatDao {
 
   @Query("SELECT * FROM $MESSAGES_TABLE WHERE chatId = :chatId ORDER BY position DESC LIMIT 1")
   suspend fun lastMessage(chatId: Uuid): MessageEntity?
+
+  @Query("SELECT * FROM $MESSAGES_TABLE WHERE chatId = :chatId AND position < :position ORDER BY position DESC LIMIT 1")
+  suspend fun lastMessageBefore(chatId: Uuid, position: Long): MessageEntity?
+
+  @Query("SELECT chatId, position, shownSwipe FROM $MESSAGES_TABLE WHERE id = :id")
+  suspend fun messagePosition(id: Uuid): MessagePositionRow?
+
+  @Query("SELECT position FROM $MESSAGES_TABLE WHERE id IN (:ids)")
+  suspend fun positionsOf(ids: List<Uuid>): List<Long>
+
+  @Query("SELECT position FROM $MESSAGES_TABLE WHERE id IN (:ids) AND hidden = :hidden")
+  suspend fun positionsWithHidden(ids: List<Uuid>, hidden: Boolean): List<Long>
 
   @TypeConverters(ChatConverters::class)
   @Query(
@@ -264,6 +292,12 @@ internal interface SwipeDraftDao {
   @Query("SELECT * FROM $SWIPE_DRAFTS_TABLE WHERE messageId = :messageId")
   suspend fun forMessage(messageId: Uuid): SwipeDraftEntity?
 
+  @Query(
+    "SELECT d.messageId FROM $SWIPE_DRAFTS_TABLE d " +
+      "JOIN $MESSAGES_TABLE m ON m.id = d.messageId WHERE m.chatId = :chatId",
+  )
+  suspend fun messageIdsOfChat(chatId: Uuid): List<Uuid>
+
   @Query("SELECT MAX(swipeIndex) FROM $SWIPES_TABLE WHERE messageId = :messageId")
   suspend fun lastSwipeIndex(messageId: Uuid): Int?
 
@@ -300,3 +334,5 @@ internal interface SwipeDraftDao {
   @Query("DELETE FROM $MESSAGES_TABLE WHERE id = :id")
   suspend fun deleteMessage(id: Uuid)
 }
+
+internal data class MessagePositionRow(val chatId: Uuid, val position: Long, val shownSwipe: Int)

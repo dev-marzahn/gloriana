@@ -60,7 +60,7 @@ private fun activation(scan: LoreScan, vararg lorebooks: AppliedLorebook, lore: 
     scripts.open(EjsRenderer.limits).use { session ->
       val regex = lore.regex ?: KeyRegex { pattern, flags, text, limit -> session.regex(pattern, flags, text, limit) }
       val render = EntryRendering { content, fits ->
-        RenderedText(lore.expand(content), emptyList()).takeIf { fits(it) }
+        RenderedText(lore.expand(content), emptyList(), placesSummary = false).takeIf { fits(it) }
       }
       LorebookActivation(lore.expand, regex, render)
         .activate(scan, lorebooks.toList(), LoreBudget(lore.budget) { it.length }, lore.turn)

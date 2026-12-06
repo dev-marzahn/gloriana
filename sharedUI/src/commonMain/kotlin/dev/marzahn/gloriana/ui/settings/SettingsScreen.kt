@@ -77,6 +77,7 @@ import dev.marzahn.gloriana.ui.resources.ic_hub_20
 import dev.marzahn.gloriana.ui.resources.ic_image
 import dev.marzahn.gloriana.ui.resources.ic_password_20
 import dev.marzahn.gloriana.ui.resources.ic_settings
+import dev.marzahn.gloriana.ui.resources.ic_summarize_20
 import dev.marzahn.gloriana.ui.resources.ic_tune_20
 import dev.marzahn.gloriana.ui.resources.joined_by_dot
 import dev.marzahn.gloriana.ui.resources.load_images
@@ -91,7 +92,11 @@ import dev.marzahn.gloriana.ui.resources.passphrase_row_short
 import dev.marzahn.gloriana.ui.resources.settings_group_connections
 import dev.marzahn.gloriana.ui.resources.settings_nothing_picked
 import dev.marzahn.gloriana.ui.resources.settings_nothing_picked_text
+import dev.marzahn.gloriana.ui.resources.summary_settings
+import dev.marzahn.gloriana.ui.resources.summary_settings_row
+import dev.marzahn.gloriana.ui.resources.summary_settings_row_short
 import dev.marzahn.gloriana.ui.settings.shortcuts.ShortcutButtonsRoute
+import dev.marzahn.gloriana.ui.settings.summary.SummarySettingsRoute
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import dev.marzahn.gloriana.ui.theme.Navigation
 import org.jetbrains.compose.resources.stringResource
@@ -285,6 +290,13 @@ private fun LazyItemScope.Item(scope: ListScope, item: SettingsItem) = with(scop
       ShortcutButtonsRow(state.shortcutButtons, selected == ShortcutButtonsRoute, density) {
         actions.onOpen(ShortcutButtonsRoute)
       }
+    SettingsItem.SummarySettings -> DestinationRow(
+      stringResource(Res.string.summary_settings),
+      explanationFor(density, Res.string.summary_settings_row, Res.string.summary_settings_row_short),
+      Res.drawable.ic_summarize_20,
+      selected == SummarySettingsRoute,
+      density,
+    ) { actions.onOpen(SummarySettingsRoute) }
     SettingsItem.StartTabRow -> StartTabRow(
       state.startTab,
       density,

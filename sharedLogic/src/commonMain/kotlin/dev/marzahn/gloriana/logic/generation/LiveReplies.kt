@@ -5,6 +5,7 @@ import dev.marzahn.gloriana.logic.chat.ReplyDraft
 import dev.marzahn.gloriana.logic.chat.ReplyText
 import dev.marzahn.gloriana.logic.contextlog.RequestKind
 import dev.marzahn.gloriana.logic.prompt.PromptAsk
+import dev.marzahn.gloriana.logic.storage.SummaryLeftOutEvents
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -87,16 +88,51 @@ private data class ChatsInUse(
     released(generation.chatId).copy(running = running - generation.chatId)
 }
 
-internal class LiveReplies {
+data class SummaryLeftOutOccurrence(val id: Long, val presetId: Uuid)
+
+private data class LeftOutState(
+  val nextId: Long = 1L,
+  val byChat: Map<Uuid, SummaryLeftOutOccurrence> = emptyMap(),
+)
+
+internal class LeftOutSummaries : SummaryLeftOutEvents {
+  private val state = MutableStateFlow(LeftOutState())
+
+  val all: Flow<Map<Uuid, SummaryLeftOutOccurrence>> = state.map { it.byChat }.distinctUntilChanged()
+
+  fun report(chatId: Uuid, presetId: Uuid?) = state.update { current ->
+    when {
+      presetId == null -> current.copy(byChat = current.byChat - chatId)
+      current.byChat[chatId]?.presetId == presetId -> current
+      else -> {
+        val id = current.nextId
+        current.copy(nextId = id + 1, byChat = current.byChat + (chatId to SummaryLeftOutOccurrence(id, presetId)))
+      }
+    }
+  }
+
+  override fun onChatPresetChanged(chatId: Uuid) = report(chatId, presetId = null)
+
+  override fun onPresetSaved(presetId: Uuid) = state.update { current ->
+    val remaining = current.byChat.filterValues { it.presetId != presetId }
+    if (remaining.size == current.byChat.size) current else current.copy(byChat = remaining)
+  }
+}
+
+internal class LiveReplies(val leftOut: LeftOutSummaries = LeftOutSummaries()) : SummaryLeftOutEvents by leftOut {
   private val inUse = MutableStateFlow(ChatsInUse())
   private val settled = MutableStateFlow<Map<Uuid, LiveReply>>(emptyMap())
   private val settledImpersonations = MutableStateFlow<Map<Uuid, LiveImpersonation>>(emptyMap())
 
   val replies: Flow<Map<Uuid, LiveReply>> =
-    settled.withWriting { running -> running.filterIsInstance<RunningReply>().map { it.writing } }
+    settled.withWriting(inUse) { running -> running.filterIsInstance<RunningReply>().map { it.writing } }
 
   val impersonations: Flow<Map<Uuid, LiveImpersonation>> =
-    settledImpersonations.withWriting { running -> running.filterIsInstance<RunningImpersonation>().map { it.writing } }
+    settledImpersonations.withWriting(inUse) { running ->
+      running.filterIsInstance<RunningImpersonation>().map { it.writing }
+    }
+
+  val summaryLeftOut: Flow<Map<Uuid, SummaryLeftOutOccurrence>> = leftOut.all
 
   fun claim(chatId: Uuid): Boolean = chatId !in inUse.getAndUpdate { it.claimed(chatId) }.busy
 
@@ -144,15 +180,16 @@ internal class LiveReplies {
     settledImpersonations.update(change)
 
   fun forget(generation: RunningGeneration) = inUse.update { it.forgetting(generation) }
-
-  @OptIn(ExperimentalCoroutinesApi::class)
-  private fun <L> Flow<Map<Uuid, L>>.withWriting(
-    writing: (Collection<RunningGeneration>) -> List<Flow<Pair<Uuid, L>>>,
-  ): Flow<Map<Uuid, L>> = combine(
-    inUse.map { writing(it.running.values) }.distinctUntilChanged().flatMapLatest(::joined),
-    this,
-  ) { writingNow, settledNow -> settledNow + writingNow }
 }
+
+@OptIn(ExperimentalCoroutinesApi::class)
+private fun <L> Flow<Map<Uuid, L>>.withWriting(
+  inUse: Flow<ChatsInUse>,
+  writing: (Collection<RunningGeneration>) -> List<Flow<Pair<Uuid, L>>>,
+): Flow<Map<Uuid, L>> = combine(
+  inUse.map { writing(it.running.values) }.distinctUntilChanged().flatMapLatest(::joined),
+  this,
+) { writingNow, settledNow -> settledNow + writingNow }
 
 private fun <L> joined(flows: List<Flow<Pair<Uuid, L>>>): Flow<Map<Uuid, L>> =
   if (flows.isEmpty()) flowOf(emptyMap()) else combine(flows) { pairs -> pairs.toMap() }

@@ -30,7 +30,7 @@ import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 
 internal fun usedRows(log: ContextLog): List<PanelRow> = listOf<PanelRow>(
-  { LabelledValue(stringResource(Res.string.log_used_preset)) { ValueText(log.used.preset) } },
+  { LabelledValue(stringResource(Res.string.log_used_preset)) { NamesOrNone(listOfNotNull(log.used.preset)) } },
   { LabelledValue(stringResource(Res.string.log_used_lorebooks)) { NamesOrNone(log.used.lorebooks) } },
   { LabelledValue(stringResource(Res.string.log_used_regex)) { NamesOrNone(log.used.regexScripts) } },
 )

@@ -6,6 +6,7 @@ import dev.marzahn.gloriana.logic.characters.CharacterDeletes
 import dev.marzahn.gloriana.logic.characters.CharacterLookup
 import dev.marzahn.gloriana.logic.chat.Chat
 import dev.marzahn.gloriana.logic.chat.ChatLibrary
+import dev.marzahn.gloriana.logic.chat.storage.ChatSummaryMessages
 import dev.marzahn.gloriana.logic.chat.LeftoverDraftsAtStart
 import dev.marzahn.gloriana.logic.connection.ApiFormat
 import dev.marzahn.gloriana.logic.connection.ConnectionFields
@@ -22,18 +23,31 @@ import dev.marzahn.gloriana.logic.connection.api.VaultModelApi
 import dev.marzahn.gloriana.logic.lorebook.LorebookLibrary
 import dev.marzahn.gloriana.logic.prompt.PromptAssembly
 import dev.marzahn.gloriana.logic.prompt.macros.fixedMoments
+import dev.marzahn.gloriana.logic.settings.LibrarySettings
 import dev.marzahn.gloriana.logic.storage.ChatsWithCharacter
 import dev.marzahn.gloriana.logic.storage.DatabaseOpenedAtStart
+import dev.marzahn.gloriana.logic.storage.UpdatedAtClock
+import dev.marzahn.gloriana.logic.storage.UuidV7IdFactory
+import dev.marzahn.gloriana.logic.summary.SnippetRepository
+import dev.marzahn.gloriana.logic.summary.SummaryJobRunner
+import dev.marzahn.gloriana.logic.summary.SummaryRequester
+import dev.marzahn.gloriana.logic.summary.SummaryScheduler
+import dev.marzahn.gloriana.logic.summary.SummarySettingsStore
+import dev.marzahn.gloriana.logic.summary.SummarySourceTransform
+import dev.marzahn.gloriana.logic.summary.SummaryWarnings
+import dev.marzahn.gloriana.logic.summary.WindowTokenCounter
+import dev.marzahn.gloriana.logic.summary.storage.SnippetWrites
+import dev.marzahn.gloriana.logic.tasks.BackgroundNotice
 import dev.marzahn.gloriana.logic.tasks.KeepAlive
 import dev.marzahn.gloriana.logic.tasks.KeepAliveLosses
 import dev.marzahn.gloriana.logic.tasks.TaskHold
-import dev.marzahn.gloriana.logic.tasks.BackgroundNotice
 import dev.marzahn.gloriana.logic.tasks.TaskRunner
 import dev.marzahn.gloriana.logic.testing.stopBeforeItsDatabaseCloses
 import dev.marzahn.gloriana.logic.tokens.CountCache
 import dev.marzahn.gloriana.logic.template.ejs.ejsInTests
 import dev.marzahn.gloriana.logic.tokens.JTokkitTokens
 import dev.marzahn.gloriana.logic.tokens.LocalTokenCounter
+import dev.marzahn.gloriana.logic.tokens.TokenCounter
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
@@ -109,6 +123,7 @@ internal class ReplyGate {
 internal class ReplyHarness(
   directory: Path,
   saveInterval: Duration = 100.milliseconds,
+  summaryTokens: TokenCounter? = null,
   modelApi: ((ModelApi) -> ModelApi) = { it },
 ) : AutoCloseable {
   val stub = StubHostReplies(directory, delay = 2.seconds)
@@ -124,7 +139,58 @@ internal class ReplyHarness(
     gate.holding(modelApi(VaultModelApi(connections.vault, GlobalModelSettings(connections.settings), stub.replies)))
   private val live = LiveReplies()
   val tokenFactors = connections.tokenFactors
-  val assembly = PromptAssembly(LocalTokenCounter(JTokkitTokens(CountCache(capacity = 100))), ejsInTests)
+  val tokenCounter = LocalTokenCounter(JTokkitTokens(CountCache(capacity = 100)))
+  val assembly = PromptAssembly(tokenCounter, ejsInTests)
+  private val tasks = TaskRunner(scope, keepAlive)
+  private val summaryLibrarySettings = LibrarySettings(library.database, UpdatedAtClock(library.clock))
+  val summarySettings = SummarySettingsStore(
+    library.database,
+    summaryLibrarySettings,
+    connections.lookup,
+  )
+  private val snippetWrites = SnippetWrites(
+    library.database,
+    library.database.snippetDao(),
+    UuidV7IdFactory,
+    UpdatedAtClock(library.clock),
+    ChatSummaryMessages(library.database.chatDao()),
+  )
+  val windowTokens = WindowTokenCounter(connections.repository, tokenFactors, summaryTokens ?: tokenCounter)
+  val snippets = SnippetRepository(
+    library.database,
+    library.database.snippetDao(),
+    snippetWrites,
+    library.repository,
+    summarySettings,
+    windowTokens,
+  )
+  val summaryScheduler = SummaryScheduler(
+    SummaryJobRunner(
+      chats = library.repository,
+      snippets = snippets,
+      writes = snippetWrites,
+      settings = summarySettings,
+      requester = SummaryRequester(
+        characters = CharacterLookup(library.database.characterDao()),
+        personas = library.personas.prompts,
+        connections = connections.repository,
+        tokenFactors = tokenFactors,
+        api = api,
+        tokens = summaryTokens ?: tokenCounter,
+        windowTokens = WindowTokenCounter(connections.repository, tokenFactors, summaryTokens ?: tokenCounter),
+        contextLogs = library.contextLogs,
+        transform = SummarySourceTransform.Identity,
+        moments = fixedMoments,
+        variables = library.variables,
+        problems = log,
+        clock = UpdatedAtClock(),
+      ),
+    ),
+    snippets,
+    SummaryWarnings(summaryLibrarySettings, log),
+    tasks,
+    log,
+  )
   val preparation = ReplyPreparation(
     library.repository,
     CharacterLookup(library.database.characterDao()),
@@ -136,7 +202,7 @@ internal class ReplyHarness(
     lorebooks.repository,
     lorebooks.timedStates,
   )
-  private val generations = GenerationRun(
+  val generations = GenerationRun(
     library.repository,
     assembly,
     ReplyStream(api, library.replyRows, log, saveInterval),
@@ -145,9 +211,11 @@ internal class ReplyHarness(
     fixedMoments,
     library.contextLogs,
     library.variables,
+    snippets,
+    live,
   )
-  private val starts = GenerationStarts(preparation, TaskRunner(scope, keepAlive), live)
-  private val replyRun = ReplyRun(generations, library.replyRows, live, log)
+  private val starts = GenerationStarts(preparation, tasks, live)
+  private val replyRun = ReplyRun(generations, library.replyRows, live, log, summaryScheduler)
   val writer = ReplyWriter(
     library.repository,
     starts,
@@ -157,6 +225,8 @@ internal class ReplyHarness(
     live,
     fixedMoments,
     library.variables,
+    summaryScheduler,
+    snippets,
   )
   private val impersonationRun = ImpersonationRun(generations, live, library.assemblyWrites, log)
   val impersonations = ImpersonationWriter(starts, impersonationRun, live)

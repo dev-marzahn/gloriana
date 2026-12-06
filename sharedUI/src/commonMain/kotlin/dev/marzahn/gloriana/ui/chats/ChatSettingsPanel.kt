@@ -44,6 +44,7 @@ import dev.marzahn.gloriana.ui.resources.chat_settings_chat
 import dev.marzahn.gloriana.ui.resources.chat_settings_not_set
 import dev.marzahn.gloriana.ui.resources.chat_settings_started
 import dev.marzahn.gloriana.ui.resources.chat_settings_this_chat
+import dev.marzahn.gloriana.ui.resources.summary_title
 import dev.marzahn.gloriana.ui.resources.context_logs
 import dev.marzahn.gloriana.ui.resources.context_logs_count
 import dev.marzahn.gloriana.ui.resources.delete_chat
@@ -55,6 +56,7 @@ import dev.marzahn.gloriana.ui.resources.ic_edit
 import dev.marzahn.gloriana.ui.resources.ic_file_save_20
 import dev.marzahn.gloriana.ui.resources.ic_menu_book
 import dev.marzahn.gloriana.ui.resources.ic_receipt_long
+import dev.marzahn.gloriana.ui.resources.ic_summarize_20
 import dev.marzahn.gloriana.ui.resources.not_while_writing
 import dev.marzahn.gloriana.ui.resources.open_character_page
 import dev.marzahn.gloriana.ui.resources.picker_in_this_chat
@@ -86,6 +88,7 @@ class PanelActions(
   val onExport: () -> Unit,
   val onDelete: () -> Unit,
   val onOpenCharacter: (Uuid) -> Unit,
+  val onOpenSummary: () -> Unit,
 )
 
 @Composable
@@ -248,6 +251,13 @@ private fun ChatGroup(page: ChatPage, actions: PanelActions) {
       value = page.chat.title,
       onClick = actions.onRename,
       opens = false,
+    )
+    RowDivider()
+    PanelRow(
+      Res.drawable.ic_summarize_20,
+      stringResource(Res.string.summary_title),
+      value = summaryRowValue(page.summary),
+      onClick = actions.onOpenSummary,
     )
     RowDivider()
     PanelRow(

@@ -14,6 +14,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyItemScope
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Text
@@ -51,6 +53,7 @@ import dev.marzahn.gloriana.ui.resources.message_spoken
 import dev.marzahn.gloriana.ui.resources.reply_writing
 import dev.marzahn.gloriana.ui.theme.Bubble
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
+import dev.marzahn.gloriana.ui.theme.MotionToken
 import dev.marzahn.gloriana.ui.theme.lookShadow
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
@@ -67,6 +70,7 @@ class BubbleActions(
   val onOpenConnection: (Uuid) -> Unit,
   val on: (MessageIntent) -> Unit,
   val onOpenLog: (Uuid) -> Unit,
+  val onOpenSummary: () -> Unit,
 )
 
 internal class BubbleContext(
@@ -102,6 +106,7 @@ internal fun ChatMessages(
       actions = actions,
       copy = { copier(listOf(it), CopiedText.OneMessage) },
     )
+    val lastCovered = page.summary.lastCoveredPosition.takeIf { page.summary.hasDivider }
     LazyColumn(
       Modifier.fillMaxSize(),
       state = list,
@@ -109,22 +114,37 @@ internal fun ChatMessages(
       reverseLayout = true,
       verticalArrangement = Arrangement.spacedBy(spacing.s16, Alignment.Top),
     ) {
-      items(newestFirst, key = { it.id.toString() }) { message ->
-        MessageRow(
-          message,
-          context,
-          Modifier.animateItem(
-            fadeInSpec = motion?.tween<Float>(),
-            placementSpec = motion?.tween<IntOffset>(),
-            fadeOutSpec = motion?.tween<Float>(),
-          ),
-        )
+      if (lastCovered == null) {
+        messageRows(newestFirst, context, motion)
+      } else {
+        val (verbatim, covered) = newestFirst.partition { it.position == null || it.position > lastCovered }
+        messageRows(verbatim, context, motion)
+        item(key = "summary-divider") {
+          SummaryDivider(page.summary.countdown, actions.onOpenSummary, animatedItem(motion))
+        }
+        messageRows(covered, context, motion)
       }
       if (newestFirst.isEmpty()) item(key = "no-greeting") { NoGreeting(context.speakerName) }
     }
     if (!atLatest) JumpToLatest(list, Modifier.align(Alignment.BottomCenter).padding(bottom = spacing.s8))
   }
 }
+
+private fun LazyListScope.messageRows(
+  messages: List<ShownMessage>,
+  context: BubbleContext,
+  motion: MotionToken?,
+) {
+  items(messages, key = { it.id.toString() }) { message ->
+    MessageRow(message, context, animatedItem(motion))
+  }
+}
+
+private fun LazyItemScope.animatedItem(motion: MotionToken?): Modifier = Modifier.animateItem(
+  fadeInSpec = motion?.tween<Float>(),
+  placementSpec = motion?.tween<IntOffset>(),
+  fadeOutSpec = motion?.tween<Float>(),
+)
 
 @Composable
 private fun PinLatestBeforeNextMeasureWhenOneArrives(list: LazyListState, atLatest: Boolean, newestKey: Uuid?) {

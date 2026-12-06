@@ -13,6 +13,7 @@ import dev.marzahn.gloriana.ui.presets.title
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.ic_face
 import dev.marzahn.gloriana.ui.resources.ic_forum
+import dev.marzahn.gloriana.ui.resources.ic_layers
 import dev.marzahn.gloriana.ui.resources.ic_menu_book
 import dev.marzahn.gloriana.ui.resources.ic_person
 import dev.marzahn.gloriana.ui.resources.ic_view_list
@@ -26,6 +27,7 @@ import dev.marzahn.gloriana.ui.resources.log_history_messages
 import dev.marzahn.gloriana.ui.resources.log_kind_continue
 import dev.marzahn.gloriana.ui.resources.log_kind_impersonate
 import dev.marzahn.gloriana.ui.resources.log_kind_reply
+import dev.marzahn.gloriana.ui.resources.log_kind_summarisation
 import dev.marzahn.gloriana.ui.resources.log_kind_swipe
 import dev.marzahn.gloriana.ui.resources.log_name_character_note
 import dev.marzahn.gloriana.ui.resources.log_name_description
@@ -34,6 +36,8 @@ import dev.marzahn.gloriana.ui.resources.log_name_new_chat
 import dev.marzahn.gloriana.ui.resources.log_name_opening_turn
 import dev.marzahn.gloriana.ui.resources.log_name_personality
 import dev.marzahn.gloriana.ui.resources.log_name_scenario
+import dev.marzahn.gloriana.ui.resources.log_name_summary_prompt
+import dev.marzahn.gloriana.ui.resources.log_name_summary_sources
 import dev.marzahn.gloriana.ui.resources.log_origin_and_role
 import dev.marzahn.gloriana.ui.resources.log_origin_character
 import dev.marzahn.gloriana.ui.resources.log_origin_lorebook
@@ -41,6 +45,7 @@ import dev.marzahn.gloriana.ui.resources.log_origin_lorebook_at
 import dev.marzahn.gloriana.ui.resources.log_origin_persona
 import dev.marzahn.gloriana.ui.resources.log_origin_preset
 import dev.marzahn.gloriana.ui.resources.log_origin_preset_entry
+import dev.marzahn.gloriana.ui.resources.log_origin_summary
 import dev.marzahn.gloriana.ui.resources.log_role_assistant
 import dev.marzahn.gloriana.ui.resources.log_role_system
 import dev.marzahn.gloriana.ui.resources.log_role_user
@@ -80,6 +85,7 @@ internal fun kindName(kind: RequestKind): String = stringResource(
     RequestKind.Swipe -> Res.string.log_kind_swipe
     RequestKind.Continue -> Res.string.log_kind_continue
     RequestKind.Impersonate -> Res.string.log_kind_impersonate
+    RequestKind.Summarisation -> Res.string.log_kind_summarisation
   },
 )
 
@@ -93,6 +99,8 @@ internal fun rowName(row: PromptRow.Section): String = when (val origin = row.or
   is LogOrigin.Wrapper -> stringResource(origin.prompt.title)
   is LogOrigin.Lorebook -> origin.name
   is LogOrigin.MarkedLore -> origin.entry
+  LogOrigin.SummaryPrompt -> stringResource(Res.string.log_name_summary_prompt)
+  LogOrigin.SummarySources -> stringResource(Res.string.log_name_summary_sources)
 }
 
 @Composable
@@ -121,6 +129,7 @@ internal fun originLine(row: PromptRow): OriginLine = when (row) {
       is LogOrigin.Persona -> stringResource(Res.string.log_origin_persona)
       is LogOrigin.Lorebook -> stringResource(Res.string.log_origin_lorebook)
       is LogOrigin.MarkedLore -> stringResource(Res.string.log_origin_lorebook_at, origin.marker)
+      LogOrigin.SummaryPrompt, LogOrigin.SummarySources -> stringResource(Res.string.log_origin_summary)
     }
     val withRole = if (origin.namesItsRole) {
       stringResource(Res.string.log_origin_and_role, label, roleName(row.role))
@@ -138,12 +147,13 @@ private val LogOrigin.Placed.icon: DrawableResource
     is LogOrigin.Character -> Res.drawable.ic_face
     is LogOrigin.Persona -> Res.drawable.ic_person
     is LogOrigin.Lorebook, is LogOrigin.MarkedLore -> Res.drawable.ic_menu_book
+    LogOrigin.SummaryPrompt, LogOrigin.SummarySources -> Res.drawable.ic_layers
   }
 
 private val LogOrigin.Placed.namesItsRole: Boolean
   get() = when (this) {
     is LogOrigin.PresetEntry, LogOrigin.NewChat, LogOrigin.OpeningTurn, is LogOrigin.Wrapper,
-    is LogOrigin.Lorebook, is LogOrigin.MarkedLore,
+    is LogOrigin.Lorebook, is LogOrigin.MarkedLore, LogOrigin.SummaryPrompt, LogOrigin.SummarySources,
     -> true
     is LogOrigin.Character -> part == CharacterPart.CharacterNote
     is LogOrigin.Persona -> false

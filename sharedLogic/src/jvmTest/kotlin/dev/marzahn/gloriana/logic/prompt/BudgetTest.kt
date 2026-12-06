@@ -16,6 +16,8 @@ import dev.marzahn.gloriana.logic.presets.PresetContent
 import dev.marzahn.gloriana.logic.presets.PresetEntry
 import dev.marzahn.gloriana.logic.presets.WrapperPrompts
 import dev.marzahn.gloriana.logic.prompt.macros.fixedMoment
+import dev.marzahn.gloriana.logic.summary.MessageRange
+import dev.marzahn.gloriana.logic.summary.Snippet
 import dev.marzahn.gloriana.logic.tokens.CountKind
 import dev.marzahn.gloriana.logic.template.ejs.ejsInTests
 import dev.marzahn.gloriana.logic.tokens.TokenCounter
@@ -44,7 +46,7 @@ private fun entry(identifier: String, text: String = "", filledByApp: Boolean = 
 private fun message(index: Int, role: MessageRole = MessageRole.User, hidden: Boolean = false) =
   ChatMessage(
     Uuid.random(),
-    0,
+    index.toLong(),
     role,
     null,
     hidden,
@@ -71,10 +73,11 @@ private fun assembled(
   contextTokens: Int = Int.MAX_VALUE,
   format: ApiFormat = ApiFormat.OpenAiChatCompletions,
   counter: TokenCounter = lengthCounter(),
+  promptSource: PromptSource = source,
 ): AssembledPrompt = runBlocking {
   val target = target(contextTokens, format)
   PromptAssembly(counter, ejsInTests).assemble(
-    source, messages, PromptAsk.NextReply, fixedMoment, Uuid.random(), target, Variables.None,
+    promptSource, messages, PromptAsk.NextReply, fixedMoment, Uuid.random(), target, Variables.None,
   )
 }
 
@@ -160,5 +163,34 @@ class BudgetTest {
     val prompt = assembled(listOf(message(1, MessageRole.Character), message(2)), format = ApiFormat.AnthropicMessages)
 
     assertTrue(prompt.sections.none { it.origin == SectionOrigin.OpeningTurn })
+  }
+
+  @Test
+  fun budgetTrimsOnlyWithinTheVerbatimWindowAndKeepsTheSummary() {
+    val snippet = Snippet(Uuid.random(), Uuid.random(), 0, 0, "Summary of 1-2.", false, false, MessageRange(1, 2), null)
+    val summarySource = PromptSource(
+      source.character,
+      source.characterPronouns,
+      source.persona,
+      PresetContent(
+        listOf(entry("main", "System."), entry("summary", "{{summary}}"), entry("chatHistory", filledByApp = true)),
+        WrapperPrompts.Defaults,
+        ContinuePostfix.Default,
+      ),
+      lorebooks = emptyList(),
+      chatCharacters = emptySet(),
+      summary = PromptSummary(listOf(snippet), lastCoveredPosition = 2),
+    )
+    val fullWithSummary = assembled(messages, promptSource = summarySource)
+
+    val trimmed = assembled(
+      messages,
+      contextTokens = contextFor(fullWithSummary.total.tokens - MESSAGE_LENGTH),
+      promptSource = summarySource,
+    )
+
+    assertEquals(listOf(messages[2].id), trimmed.droppedIds)
+    assertEquals(listOf(messages[3].id, messages[4].id), trimmed.messageIds)
+    assertTrue(trimmed.sections.any { it.section.text == "Summary of 1-2." })
   }
 }

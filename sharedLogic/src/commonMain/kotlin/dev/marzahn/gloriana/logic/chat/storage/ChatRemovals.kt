@@ -2,6 +2,7 @@ package dev.marzahn.gloriana.logic.chat.storage
 
 import dev.marzahn.gloriana.logic.chat.ChatWritePoint
 import dev.marzahn.gloriana.logic.debug.Faults
+import dev.marzahn.gloriana.logic.storage.ChatSnippetRemoval
 import dev.marzahn.gloriana.logic.storage.ChatVariableRemoval
 import dev.marzahn.gloriana.logic.storage.GlorianaDatabase
 import dev.marzahn.gloriana.logic.storage.LogsOfChats
@@ -16,6 +17,7 @@ internal class ChatRemovals(
   private val dao: ChatRemovalDao,
   private val lorebooks: LorebookLinkRemoval,
   private val variables: ChatVariableRemoval,
+  private val snippets: ChatSnippetRemoval,
   private val clock: UpdatedAtClock,
   private val faults: Faults,
   private val logs: LogsOfChats,
@@ -34,6 +36,7 @@ internal class ChatRemovals(
   private suspend fun remove(chatId: Uuid) {
     lorebooks.inDeleteOfChat(chatId)
     variables.inDeleteOfChat(chatId)
+    snippets.inDeleteOfChat(chatId)
     val now = clock.now()
     dao.tombstoneSwipesOf(chatId, now)
     dao.tombstoneMessagesOf(chatId, now)

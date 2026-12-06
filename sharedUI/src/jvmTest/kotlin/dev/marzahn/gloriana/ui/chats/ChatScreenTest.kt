@@ -93,6 +93,7 @@ class ChatScreenTest {
     logs = logs,
     impersonation = null,
     lorebooks = ChatLorebooks.None,
+    summary = ChatSummaryUi.Empty,
   )
 
   private class Recorded {
@@ -109,6 +110,7 @@ class ChatScreenTest {
       onOpenConnection = {},
       on = {},
       onOpenLog = { recorded.openedLogs += it },
+      onOpenSummary = {},
     ),
     composer = ComposerActions(
       onSend = { recorded.sent++ },
@@ -117,8 +119,8 @@ class ChatScreenTest {
       onImpersonate = {},
       beforeInsert = { it() },
     ),
-    notes = NoteActions({}, {}, {}, {}, {}),
-    panel = { PanelActions({}, {}, {}, { _, _ -> }, {}, {}, {}, {}, {}, {}, {}) },
+    notes = NoteActions({}, {}, {}, {}, {}, SummaryNoteActions({}, {}, {}, {}, {}, {})),
+    panel = { PanelActions({}, {}, {}, { _, _ -> }, {}, {}, {}, {}, {}, {}, {}, {}) },
     asks = AskActions({}, {}, {}, {}, {}, {}, {}, {}),
     onRetryLoading = {},
   )

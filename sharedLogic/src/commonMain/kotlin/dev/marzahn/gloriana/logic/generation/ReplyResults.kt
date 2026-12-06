@@ -6,6 +6,7 @@ import dev.marzahn.gloriana.logic.chat.ChatMessage
 import dev.marzahn.gloriana.logic.chat.ReplyText
 import dev.marzahn.gloriana.logic.connection.Connection
 import dev.marzahn.gloriana.logic.connection.api.ModelApiError
+import dev.marzahn.gloriana.logic.contextlog.RequestFailure
 import dev.marzahn.gloriana.logic.contextlog.RequestKind
 import kotlin.uuid.Uuid
 
@@ -63,6 +64,25 @@ sealed interface ReplyFailure {
 
 internal fun Exception.notSavedFailure(): ReplyFailure =
   if (isStorageFull()) ReplyFailure.NotSavedStorageFull else ReplyFailure.NotSaved
+
+internal fun ReplyFailure.toRequestFailure(): RequestFailure? = when (this) {
+  is ReplyFailure.Host -> error.toRequestFailure()
+  ReplyFailure.Refused -> RequestFailure.Refused
+  ReplyFailure.GlorianaProblem -> RequestFailure.GlorianaProblem
+  ReplyFailure.NotSaved, ReplyFailure.NotSavedStorageFull -> null
+}
+
+internal fun ModelApiError.toRequestFailure(): RequestFailure = when (this) {
+  ModelApiError.Unreachable -> RequestFailure.Unreachable
+  ModelApiError.Timeout -> RequestFailure.Timeout
+  is ModelApiError.KeyRejected -> RequestFailure.KeyRejected
+  is ModelApiError.RateLimited -> RequestFailure.RateLimited
+  is ModelApiError.HostError -> RequestFailure.HostError
+  ModelApiError.PlainHttpToPublicHost, ModelApiError.LocalNetworkDenied, ModelApiError.BadAddress,
+  ModelApiError.BadHeader, ModelApiError.StreamNotBoolean -> RequestFailure.NotSent
+  is ModelApiError.KeysMissing, is ModelApiError.KeysNotOpened -> RequestFailure.KeysNotReady
+  ModelApiError.Unexpected -> RequestFailure.GlorianaProblem
+}
 
 sealed class ReplyKind(internal val requestKind: RequestKind) {
   internal open fun history(messages: List<ChatMessage>, messageId: Uuid): List<ChatMessage> =

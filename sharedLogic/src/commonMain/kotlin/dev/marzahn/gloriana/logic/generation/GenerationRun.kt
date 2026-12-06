@@ -8,15 +8,16 @@ import dev.marzahn.gloriana.logic.chat.SwipeEnd
 import dev.marzahn.gloriana.logic.connection.ConnectionTokenFactors
 import dev.marzahn.gloriana.logic.connection.TokenFactorUpdate
 import dev.marzahn.gloriana.logic.connection.api.FinishReason
-import dev.marzahn.gloriana.logic.connection.api.ModelApiError
 import dev.marzahn.gloriana.logic.contextlog.ContextLogs
-import dev.marzahn.gloriana.logic.contextlog.RequestFailure
 import dev.marzahn.gloriana.logic.contextlog.SentRequest
 import dev.marzahn.gloriana.logic.prompt.AssembledPrompt
 import dev.marzahn.gloriana.logic.prompt.AssemblyWrites
 import dev.marzahn.gloriana.logic.prompt.PromptAssembly
+import dev.marzahn.gloriana.logic.prompt.PromptSource
+import dev.marzahn.gloriana.logic.prompt.PromptSummary
 import dev.marzahn.gloriana.logic.prompt.macros.MacroMoment
 import dev.marzahn.gloriana.logic.prompt.macros.MacroMoments
+import dev.marzahn.gloriana.logic.summary.SnippetRepository
 import dev.marzahn.gloriana.logic.tokens.TokenCount
 import dev.marzahn.gloriana.logic.variables.VariableRepository
 import kotlinx.coroutines.Deferred
@@ -64,6 +65,8 @@ internal class GenerationRun(
   private val moments: MacroMoments,
   private val contextLogs: ContextLogs,
   private val variables: VariableRepository,
+  private val snippets: SnippetRepository,
+  private val live: LiveReplies,
 ) {
   suspend fun firstEnd(generation: RunningGeneration): GenerationEnd = coroutineScope {
     val ends: List<Deferred<GenerationEnd>> = listOf(
@@ -98,7 +101,7 @@ internal class GenerationRun(
     capture: ContextLogs.RequestCapture,
   ) {
     if (end.logId == null) return
-    val logged = end.failure.logged() ?: return
+    val logged = end.failure.toRequestFailure() ?: return
     val hadText = generation.arrived.value.text.isNotEmpty()
     capture.failed(logged, LoggedFailure(end.failure, generation.material.connection, hadText))
   }
@@ -111,10 +114,12 @@ internal class GenerationRun(
 
   private suspend fun written(generation: RunningGeneration, capture: ContextLogs.RequestCapture): GenerationEnd {
     val material = generation.material
-    val history = generation.history(chats.messages(generation.chatId).first())
+    val snapshot = snippets.promptHistory(generation.chatId)
+    val source = material.prompt.copy(summary = PromptSummary.from(snapshot.summary))
+    val history = generation.history(snapshot.messages)
     val moment = moments.now()
     val prompt = assembly.assemble(
-      material.prompt,
+      source,
       history,
       generation.ask,
       moment,
@@ -122,7 +127,8 @@ internal class GenerationRun(
       material.target,
       variables.inChat(generation.chatId),
     )
-    capture.sent(generation.sent(moment, history.greetingId(), prompt))
+    live.leftOut.report(generation.chatId, material.preset.id.takeIf { prompt.summaryLeftOut })
+    capture.sent(generation.sent(source, moment, history.greetingId(), prompt))
     generation.sentAs(capture.id)
     val sections = prompt.promptSections
     val streamed = when (generation) {
@@ -148,34 +154,20 @@ internal class GenerationRun(
   }
 }
 
-private fun RunningGeneration.sent(moment: MacroMoment, greetingId: Uuid?, assembled: AssembledPrompt) = SentRequest(
+private fun RunningGeneration.sent(
+  source: PromptSource,
+  moment: MacroMoment,
+  greetingId: Uuid?,
+  assembled: AssembledPrompt,
+) = SentRequest(
   chatId,
   requestKind,
   Instant.fromEpochMilliseconds(moment.clock.epochMillis),
   material.connection.fields,
-  material.presetName,
-  material.prompt,
+  material.preset.name,
+  source,
   greetingId,
   assembled,
 )
 
 private fun List<ChatMessage>.greetingId(): Uuid? = firstOrNull { it.isGreeting }?.id
-
-private fun ReplyFailure.logged(): RequestFailure? = when (this) {
-  is ReplyFailure.Host -> error.logged()
-  ReplyFailure.Refused -> RequestFailure.Refused
-  ReplyFailure.GlorianaProblem -> RequestFailure.GlorianaProblem
-  ReplyFailure.NotSaved, ReplyFailure.NotSavedStorageFull -> null
-}
-
-private fun ModelApiError.logged(): RequestFailure = when (this) {
-  ModelApiError.Unreachable -> RequestFailure.Unreachable
-  ModelApiError.Timeout -> RequestFailure.Timeout
-  is ModelApiError.KeyRejected -> RequestFailure.KeyRejected
-  is ModelApiError.RateLimited -> RequestFailure.RateLimited
-  is ModelApiError.HostError -> RequestFailure.HostError
-  ModelApiError.PlainHttpToPublicHost, ModelApiError.LocalNetworkDenied, ModelApiError.BadAddress,
-  ModelApiError.BadHeader, ModelApiError.StreamNotBoolean -> RequestFailure.NotSent
-  is ModelApiError.KeysMissing, is ModelApiError.KeysNotOpened -> RequestFailure.KeysNotReady
-  ModelApiError.Unexpected -> RequestFailure.GlorianaProblem
-}

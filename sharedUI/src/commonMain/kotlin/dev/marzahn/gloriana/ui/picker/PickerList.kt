@@ -29,7 +29,7 @@ class PickerMatch<T>(val item: T, val inName: IntRange?, val inLine: IntRange?)
 sealed interface PickerList<T> {
   val total: Int
 
-  class Browsing<T>(val current: CurrentSlot<T>?, val all: List<T>) : PickerList<T> {
+  class Browsing<T>(val current: CurrentSlot<T>?, val all: List<T>, val leading: T? = null) : PickerList<T> {
     override val total: Int get() = all.size
   }
 
@@ -38,8 +38,9 @@ sealed interface PickerList<T> {
 
 class CurrentSlot<T>(val item: T, val heading: StringResource)
 
-class PickerCurrent<T>(private val heading: StringResource, val isCurrent: (T) -> Boolean) {
-  fun slotAmong(items: List<T>): CurrentSlot<T>? = items.firstOrNull(isCurrent)?.let { CurrentSlot(it, heading) }
+class PickerCurrent<T>(private val heading: StringResource?, val isCurrent: (T) -> Boolean) {
+  fun slotAmong(items: List<T>): CurrentSlot<T>? =
+    heading?.let { h -> items.firstOrNull(isCurrent)?.let { CurrentSlot(it, h) } }
 }
 
 class PickerOptions<T>(
@@ -48,18 +49,20 @@ class PickerOptions<T>(
   private val name: (T) -> String?,
   private val line: (T) -> String?,
   private val current: PickerCurrent<T>? = null,
+  private val leading: T? = null,
 ) {
   fun isCurrent(item: T): Boolean = current?.isCurrent(item) == true
 
   fun listFor(query: String): PickerList<T> {
     val needle = query.trim()
-    if (needle.isEmpty()) return PickerList.Browsing(current?.slotAmong(items), items)
-    val matches = items.mapNotNull { item ->
+    if (needle.isEmpty()) return PickerList.Browsing(current?.slotAmong(items), items, leading)
+    val searchable = if (leading != null) listOf(leading) + items else items
+    val matches = searchable.mapNotNull { item ->
       val inName = name(item)?.rangeOf(needle)
       val inLine = line(item)?.rangeOf(needle)
       if (inName == null && inLine == null) null else PickerMatch(item, inName, inLine)
     }
-    return PickerList.Searching(needle, matches, items.size)
+    return PickerList.Searching(needle, matches, searchable.size)
   }
 }
 
@@ -93,6 +96,9 @@ private fun <T> LazyListScope.browsingRows(
   text: PickerText,
   row: @Composable (PickerMatch<T>, Boolean) -> Unit,
 ) {
+  list.leading?.let { leading ->
+    item(key = "leading") { row(PickerMatch(leading, null, null), options.isCurrent(leading)) }
+  }
   list.current?.let { current ->
     item(key = "current-heading") { GroupLabel(stringResource(current.heading), topLevelListInset) }
     item(key = "current") { row(PickerMatch(current.item, null, null), true) }

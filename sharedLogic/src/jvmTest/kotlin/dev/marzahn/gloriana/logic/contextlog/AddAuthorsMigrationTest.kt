@@ -35,7 +35,7 @@ class AddAuthorsMigrationTest {
           "VALUES (x'$LOG_ID', x'$CHAT_ID', 42, 'Reply', NULL, 'model-1', 12, 'Exact', 'Hello', '{}')",
       )
     }
-    helper.runMigrationsAndValidate(CONTEXT_LOG_VERSION, listOf(AddAuthors)).close()
+    helper.runMigrationsAndValidate(CONTEXT_LOG_VERSION, listOf(AddAuthors, NullableReplyMetadata)).close()
 
     val database = guardedContextLogDatabase(dataDirectory)
     val summary = try {

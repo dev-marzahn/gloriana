@@ -15,6 +15,7 @@ enum class ChatWritePoint : FaultPoint {
   HiddenWritten,
   MessageSwipesRemoved,
   RecalledMessagesWritten,
+  ForkMessagesWritten,
   ;
 
   override val key: String

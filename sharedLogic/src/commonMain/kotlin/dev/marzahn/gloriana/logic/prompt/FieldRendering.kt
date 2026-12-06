@@ -5,7 +5,7 @@ import dev.marzahn.gloriana.logic.lorebook.activation.EntryRendering
 import dev.marzahn.gloriana.logic.presets.WrapperPrompt
 import dev.marzahn.gloriana.logic.prompt.macros.CoreMacro
 import dev.marzahn.gloriana.logic.prompt.macros.MacroContext
-import dev.marzahn.gloriana.logic.prompt.macros.expandMacros
+import dev.marzahn.gloriana.logic.prompt.macros.macroExpansion
 import dev.marzahn.gloriana.logic.template.ejs.EjsGeneration
 import dev.marzahn.gloriana.logic.template.ejs.EjsResult
 import dev.marzahn.gloriana.logic.template.ejs.RenderedText
@@ -37,7 +37,7 @@ internal class FieldRendering(
     if (value.text.isBlank()) return value
     val frame = render(source.preset.wrappers[field.wrapper], macros.filling(field.macro, value.text))
     val text = if (frame.ejsErrors.isEmpty()) frame.text else frame.text.replace(field.macro.written, value.text)
-    return RenderedText(text, frame.ejsErrors + value.ejsErrors)
+    return RenderedText(text, frame.ejsErrors + value.ejsErrors, frame.placesSummary || value.placesSummary)
   }
 
   suspend fun overridden(original: String, override: String): RenderedText =
@@ -46,7 +46,11 @@ internal class FieldRendering(
   private suspend fun filled(frame: RenderedText, original: String): RenderedText {
     if (ORIGINAL !in frame.text) return frame
     val filling = render(original)
-    return RenderedText(frame.text.replace(ORIGINAL, filling.text), frame.ejsErrors + filling.ejsErrors)
+    return RenderedText(
+      frame.text.replace(ORIGINAL, filling.text),
+      frame.ejsErrors + filling.ejsErrors,
+      frame.placesSummary || filling.placesSummary,
+    )
   }
 
   override suspend fun renderedIf(content: String, fits: suspend (RenderedText) -> Boolean): RenderedText? {
@@ -61,9 +65,10 @@ internal class FieldRendering(
     when (val result = ejs.render(text, variables.current())) {
       is EjsResult.Rendered -> {
         result.writes.forEach { variables[it.scope].applied(it) }
-        RenderedText(result.text.expandMacros(shown), emptyList())
+        val expansion = result.text.macroExpansion(shown)
+        RenderedText(expansion.text, emptyList(), expansion.placedSummary)
       }
-      is EjsResult.Failed -> RenderedText(result.text, listOf(result.error))
+      is EjsResult.Failed -> RenderedText(result.text, listOf(result.error), placesSummary = false)
     }
 }
 

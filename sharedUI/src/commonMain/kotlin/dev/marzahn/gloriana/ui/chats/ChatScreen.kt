@@ -63,6 +63,7 @@ import dev.marzahn.gloriana.ui.navigation.LocalShellNavigator
 import dev.marzahn.gloriana.ui.navigation.Opening
 import dev.marzahn.gloriana.ui.navigation.ShellNavigator
 import dev.marzahn.gloriana.ui.navigation.UnsavedPage
+import dev.marzahn.gloriana.ui.presets.openPreset
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.chat_not_loaded
 import dev.marzahn.gloriana.ui.resources.chat_not_loaded_detail
@@ -70,6 +71,8 @@ import dev.marzahn.gloriana.ui.resources.discard_edit_quitting_name
 import dev.marzahn.gloriana.ui.resources.discard_edit_text
 import dev.marzahn.gloriana.ui.resources.discard_edit_title
 import dev.marzahn.gloriana.ui.settings.shortcuts.openShortcutButtons
+import dev.marzahn.gloriana.ui.settings.summary.openSummarySettings
+import dev.marzahn.gloriana.ui.summary.openSummary
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.first
@@ -149,6 +152,9 @@ private class ChatNavigation(
   val onAddShortcuts: () -> Unit,
   val onOpenContextLogs: () -> Unit,
   val onOpenLog: (Uuid) -> Unit,
+  val onOpenSummary: () -> Unit,
+  val onOpenSummarySettings: () -> Unit,
+  val onOpenPreset: (Uuid) -> Unit,
   val leaving: (() -> Unit) -> Unit,
 )
 
@@ -166,6 +172,9 @@ fun ChatScreen(id: Uuid, modifier: Modifier = Modifier, viewModel: ChatViewModel
   LaunchedEffect(viewModel, id) {
     viewModel.closed.first { it == id }
     navigator.closeWithoutAsking(Destination.Chats, ChatRoute(id))
+  }
+  LaunchedEffect(viewModel, id) {
+    viewModel.forked.collect { forkedId -> navigator.pickChat(forkedId) }
   }
   val awaitedForm by viewModel.awaitedConnectionForm.collectAsStateWithLifecycle()
   AwaitedConnectionFormWatch(awaitedForm, navigator) { viewModel.on(ChatIntent.ConnectionFormClosed(it)) }
@@ -189,6 +198,9 @@ fun ChatScreen(id: Uuid, modifier: Modifier = Modifier, viewModel: ChatViewModel
     onAddShortcuts = { leaving { navigator.openShortcutButtons() } },
     onOpenContextLogs = { leaving { navigator.openContextLogs(id) } },
     onOpenLog = { logId -> leaving { navigator.openContextLog(ContextLogRoute(id, logId, LogOpenedFrom.Chat)) } },
+    onOpenSummary = { leaving { navigator.openSummary(id) } },
+    onOpenSummarySettings = { leaving { navigator.openSummarySettings() } },
+    onOpenPreset = { presetId -> leaving { navigator.openPreset(presetId) } },
     leaving = leaving,
   )
   GuardOpenEdit(id, ui.work.editing) { viewModel.on(MessageIntent.DiscardEdit) }
@@ -249,6 +261,10 @@ private fun panelActions(
   onAttachLorebook = { id -> on(ChatIntent.ChangeLorebook(id, LorebookChange.Attach)) },
   onDetachLorebook = { id -> on(ChatIntent.ChangeLorebook(id, LorebookChange.Detach)) },
   onRename = { on(ChatIntent.AskToRename) },
+  onOpenSummary = {
+    panel.close(standing)
+    navigation.onOpenSummary()
+  },
   onOpenContextLogs = {
     panel.close(standing)
     navigation.onOpenContextLogs()
@@ -267,7 +283,13 @@ private fun chatActions(on: (ChatIntent) -> Unit, panel: PanelControl, navigatio
       onBack = navigation.onBack,
       onTogglePanel = { standing, opens -> if (opens) panel.open(standing) else panel.close(standing) },
     ),
-    messages = BubbleActions({ on(ChatIntent.Retry) }, navigation.onOpenConnection, on, navigation.onOpenLog),
+    messages = BubbleActions(
+      { on(ChatIntent.Retry) },
+      navigation.onOpenConnection,
+      on,
+      navigation.onOpenLog,
+      navigation.onOpenSummary,
+    ),
     composer = ComposerActions(
       onSend = { on(ChatIntent.Send) },
       onStop = { on(ChatIntent.Stop) },
@@ -281,6 +303,14 @@ private fun chatActions(on: (ChatIntent) -> Unit, panel: PanelControl, navigatio
       onExportAgain = navigation.onExport,
       onRetryDelete = { on(ChatIntent.RetryDelete) },
       onMessage = on,
+      summary = SummaryNoteActions(
+        onTryNow = { on(ChatIntent.TrySummaryNow) },
+        onOpenSummarySettings = navigation.onOpenSummarySettings,
+        onOpenLog = navigation.onOpenLog,
+        onOpenPreset = navigation.onOpenPreset,
+        onDismissFailure = { on(ChatIntent.DismissSummaryFailure) },
+        onDismissPresetWarning = { on(ChatIntent.DismissPresetSummaryWarning) },
+      ),
     ),
     panel = { standing -> panelActions(on, panel, navigation, standing) },
     asks = AskActions(

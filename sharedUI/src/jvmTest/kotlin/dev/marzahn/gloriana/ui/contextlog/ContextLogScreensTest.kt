@@ -162,6 +162,13 @@ class ContextLogScreensTest {
   }
 
   @Test
+  fun `a Summarisation log shows its kind and summary sections`() = runComposeUiTest {
+    val summarised = summary(kind = RequestKind.Summarisation, writesAs = "")
+    showList(StoredValue.Found(listOf(summarised)))
+    onNode(hasContentDescription("Summarisation, Writing a Snippet, ", substring = true)).assertIsDisplayed()
+  }
+
+  @Test
   fun `the page offers a retry when the log can't be read`() = runComposeUiTest {
     val recorded = Recorded()
     showPage(ContextLogPageState.CouldNotLoad, recorded)

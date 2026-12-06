@@ -61,7 +61,7 @@ class ContextLogCaptureTest {
     assertEquals("127.0.0.1", log.host)
     assertEquals("model-1", log.summary.model)
     assertEquals(log.sections.sumOf { it.count.tokens }, log.summary.total.tokens)
-    assertTrue(log.used.preset.isNotBlank())
+    assertTrue(!log.used.preset.isNullOrBlank())
   }
 
   @Test
@@ -126,7 +126,7 @@ class ContextLogCaptureTest {
 
     assertEquals(20, kept.size)
     assertFalse(first.summary.id in kept.map { it.id })
-    assertEquals("Reply 21", kept.first().latestMessage)
+    assertEquals("Reply 21", kept.first { it.kind == RequestKind.Reply }.latestMessage)
   }
 
   @Test

@@ -55,6 +55,7 @@ class ChatSettingsPanelTest {
     logs = KeptLogs.Known(emptySet()),
     impersonation = null,
     lorebooks = ChatLorebooks.None,
+    summary = ChatSummaryUi.Empty,
   )
 
   private class Recorded {
@@ -76,6 +77,7 @@ class ChatSettingsPanelTest {
       onExport = {},
       onDelete = {},
       onOpenCharacter = { recorded.opened += it },
+      onOpenSummary = {},
     )
     setContent {
       GlorianaTheme(WidthClass.of(400.dp)) {

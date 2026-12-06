@@ -30,12 +30,16 @@ import dev.marzahn.gloriana.logic.presets.PresetEntry
 import dev.marzahn.gloriana.logic.presets.WrapperPrompt
 import dev.marzahn.gloriana.logic.presets.WrapperPrompts
 import dev.marzahn.gloriana.logic.prompt.macros.fixedMoment
+import dev.marzahn.gloriana.logic.summary.MessageRange
+import dev.marzahn.gloriana.logic.summary.Snippet
 import dev.marzahn.gloriana.logic.template.ejs.ejsInTests
 import dev.marzahn.gloriana.logic.variables.Variables
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertIs
+import kotlin.test.assertTrue
 import kotlin.uuid.Uuid
 
 private fun entry(
@@ -49,8 +53,25 @@ private fun entry(
 
 private fun marker(identifier: String) = entry(identifier, filledByApp = true)
 
-private fun message(role: MessageRole, text: String, hidden: Boolean = false) =
-  ChatMessage(Uuid.random(), 0, role, null, hidden, Swipe(0, text, "", SwipeEnd.Complete), 1, failedNewSwipe = null)
+private fun message(role: MessageRole, text: String, hidden: Boolean = false, position: Long = 0) = ChatMessage(
+  Uuid.random(),
+  position,
+  role,
+  null,
+  hidden,
+  Swipe(0, text, "", SwipeEnd.Complete),
+  1,
+  failedNewSwipe = null,
+)
+
+private fun snippet(
+  layer: Int,
+  position: Long,
+  text: String,
+  stale: Boolean = false,
+  range: MessageRange? = null,
+  coveredBy: Uuid? = null,
+) = Snippet(Uuid.random(), Uuid.random(), layer, position, text, stale, edited = false, range, coveredBy)
 
 private val persona = PersonaInPrompt("Sam", "{{user}} is a sailor.", Pronouns.None)
 
@@ -73,6 +94,7 @@ private fun assembledPrompt(
   wrappers: WrapperPrompts = WrapperPrompts.Defaults,
   lorebooks: List<AppliedLorebook> = emptyList(),
   ask: PromptAsk = PromptAsk.NextReply,
+  summary: PromptSummary = PromptSummary.None,
 ): AssembledPrompt = runBlocking {
   PromptAssembly(lengthCounter(), ejsInTests).assemble(
     PromptSource(
@@ -82,6 +104,7 @@ private fun assembledPrompt(
       PresetContent(entries, wrappers, ContinuePostfix.Default),
       lorebooks,
       chatCharacters = emptySet(),
+      summary = summary,
     ),
     messages,
     ask,
@@ -321,6 +344,214 @@ class PromptAssemblyTest {
         Triple(System, "Three", ada),
       ),
       sections.map { Triple(it.role, it.text, (it as? ExampleTurnSection)?.speaker) },
+    )
+  }
+
+  @Test
+  fun summaryAndSumPlaceSnippetsInOrderIncludingStaleAndExcludeCoveredMessages() {
+    val deeper = snippet(layer = 2, position = 0, text = "Layer 2 oldest.")
+    val middle = snippet(layer = 1, position = 1, text = "Layer 1 stale.", stale = true)
+    val recentFirst = snippet(layer = 0, position = 2, text = "Layer 0 older.", range = MessageRange(0, 1))
+    val recentSecond = snippet(layer = 0, position = 3, text = "Layer 0 newer.", range = MessageRange(2, 3))
+    val summary = PromptSummary(listOf(deeper, middle, recentFirst, recentSecond), lastCoveredPosition = 3)
+    val messages = listOf(
+      message(MessageRole.Character, "Covered 0", position = 0),
+      message(MessageRole.User, "Covered 1", position = 1),
+      message(MessageRole.Character, "Covered 3", position = 3),
+      message(MessageRole.User, "Verbatim 4", position = 4),
+      message(MessageRole.Character, "Verbatim 5", position = 5),
+    )
+    val expectedSummary = "Layer 2 oldest.\n\nLayer 1 stale.\n\nLayer 0 older.\n\nLayer 0 newer."
+
+    val withSummary = assembledPrompt(
+      CharacterFields(name = "Ada"),
+      entries = listOf(entry("summary", "Story so far:\n{{summary}}"), marker("chatHistory")),
+      messages = messages,
+      wrappers = WrapperPrompts.Defaults.with(WrapperPrompt.NewChat, ""),
+      summary = summary,
+    )
+    val withAlias = assembledPrompt(
+      CharacterFields(name = "Ada"),
+      entries = listOf(entry("summary", "Story so far:\n{{sum}}"), marker("chatHistory")),
+      messages = messages,
+      wrappers = WrapperPrompts.Defaults.with(WrapperPrompt.NewChat, ""),
+      summary = summary,
+    )
+
+    val expectedSections = listOf(
+      System to "Story so far:\n$expectedSummary",
+      User to "Verbatim 4",
+      Assistant to "Verbatim 5",
+    )
+    assertEquals(expectedSections, withSummary.promptSections.map { it.role to it.text })
+    assertEquals(expectedSections, withAlias.promptSections.map { it.role to it.text })
+    assertFalse(withSummary.summaryLeftOut)
+    assertFalse(withAlias.summaryLeftOut)
+  }
+
+  @Test
+  fun summaryLeftOutIsReportedOnlyWhenSnippetsExistAndNoPlacedMacroExpandsThem() {
+    val summary = PromptSummary(listOf(snippet(layer = 0, position = 0, text = "Earlier.")), lastCoveredPosition = 1)
+    val messages = listOf(message(MessageRole.User, "Now", position = 2))
+
+    val withoutMacro = assembledPrompt(
+      CharacterFields(name = "Ada"),
+      entries = listOf(entry("main", "Write a reply."), marker("chatHistory")),
+      messages = messages,
+      summary = summary,
+    )
+    val disabledEntry = assembledPrompt(
+      CharacterFields(name = "Ada"),
+      entries = listOf(entry("summary", "{{summary}}", enabled = false), marker("chatHistory")),
+      messages = messages,
+      summary = summary,
+    )
+    val droppedInChat = assembledPrompt(
+      CharacterFields(name = "Ada"),
+      entries = listOf(entry("main", "Main"), entry("summary", "{{summary}}", placement = EntryPlacement.InChat(0))),
+      messages = messages,
+      summary = summary,
+    )
+    val noSnippets = assembledPrompt(
+      CharacterFields(name = "Ada"),
+      entries = listOf(entry("main", "Write a reply."), marker("chatHistory")),
+      messages = messages,
+      summary = PromptSummary.None,
+    )
+
+    assertTrue(withoutMacro.summaryLeftOut)
+    assertTrue(disabledEntry.summaryLeftOut)
+    assertTrue(droppedInChat.summaryLeftOut)
+    assertFalse(noSnippets.summaryLeftOut)
+  }
+
+  @Test
+  fun anUnplacedOutletExpandingSummaryDoesNotSatisfySummaryPlacementForAnotherEntryWithTheSameText() {
+    val summary = PromptSummary(listOf(snippet(layer = 0, position = 0, text = "Same text.")), lastCoveredPosition = 0)
+    val outletWithSummary = LorebookEntry(
+      Uuid.random(),
+      LorebookEntryFields(
+        comment = "Outlet",
+        content = "{{summary}}",
+        constant = true,
+        position = EntryPosition.Outlet,
+      ),
+    )
+    val placedLiteral = LorebookEntry(
+      Uuid.random(),
+      LorebookEntryFields(
+        comment = "Literal",
+        content = "Same text.",
+        constant = true,
+        position = EntryPosition.BeforeCharacter,
+      ),
+    )
+    val placedSummary = LorebookEntry(
+      Uuid.random(),
+      LorebookEntryFields(
+        comment = "Summary lore",
+        content = "{{summary}}",
+        constant = true,
+        position = EntryPosition.BeforeCharacter,
+      ),
+    )
+    val entries = listOf(marker("worldInfoBefore"), marker("chatHistory"))
+
+    val onlyOutletExpanded = assembledPrompt(
+      CharacterFields(name = "Ada"),
+      entries = entries,
+      lorebooks = listOf(
+        AppliedLorebook(
+          Lorebook(Uuid.random(), "World", true, listOf(outletWithSummary, placedLiteral)),
+          LorebookScope.Global,
+        ),
+      ),
+      summary = summary,
+    )
+    val placedExpanded = assembledPrompt(
+      CharacterFields(name = "Ada"),
+      entries = entries,
+      lorebooks = listOf(
+        AppliedLorebook(Lorebook(Uuid.random(), "World", true, listOf(placedSummary)), LorebookScope.Global),
+      ),
+      summary = summary,
+    )
+
+    assertTrue(onlyOutletExpanded.summaryLeftOut)
+    assertFalse(placedExpanded.summaryLeftOut)
+  }
+
+  @Test
+  fun blankOnlySnippetsReportNeitherSummaryTextNorSummaryLeftOut() {
+    val blankSummary = PromptSummary(listOf(snippet(layer = 0, position = 0, text = "   ")), lastCoveredPosition = 0)
+
+    val withMacro = assembledPrompt(
+      CharacterFields(name = "Ada"),
+      entries = listOf(entry("summary", "{{summary}}"), marker("chatHistory")),
+      summary = blankSummary,
+    )
+    val withoutMacro = assembledPrompt(
+      CharacterFields(name = "Ada"),
+      entries = listOf(entry("main", "Write a reply."), marker("chatHistory")),
+      summary = blankSummary,
+    )
+
+    assertFalse(withMacro.summaryLeftOut)
+    assertFalse(withoutMacro.summaryLeftOut)
+  }
+
+  @Test
+  fun loreScanAndEjsReadOnlyTheVerbatimWindow() {
+    val summary = PromptSummary(listOf(snippet(layer = 0, position = 0, text = "Covered.")), lastCoveredPosition = 1)
+    val messages = listOf(
+      message(MessageRole.User, "Secret lighthouse keyword", position = 0),
+      message(MessageRole.Character, "Old reply", position = 1),
+      message(MessageRole.User, "Recent harbor message", position = 2),
+    )
+    val coveredKeyEntry = LorebookEntry(
+      Uuid.random(),
+      LorebookEntryFields(
+        comment = "Covered lore",
+        keys = listOf("lighthouse"),
+        content = "From covered",
+        position = EntryPosition.BeforeCharacter,
+      ),
+    )
+    val windowKeyEntry = LorebookEntry(
+      Uuid.random(),
+      LorebookEntryFields(
+        comment = "Window lore",
+        keys = listOf("harbor"),
+        content = "From window",
+        position = EntryPosition.BeforeCharacter,
+      ),
+    )
+    val book = AppliedLorebook(
+      Lorebook(Uuid.random(), "World", true, listOf(coveredKeyEntry, windowKeyEntry)),
+      LorebookScope.Global,
+    )
+
+    val prompt = assembledPrompt(
+      CharacterFields(name = "Ada"),
+      entries = listOf(
+        marker("worldInfoBefore"),
+        entry("ejs", "count=<%= getChatMessages().length %>;last=<%= lastUserMessage %>"),
+        marker("chatHistory"),
+      ),
+      messages = messages,
+      wrappers = WrapperPrompts.Defaults.with(WrapperPrompt.NewChat, ""),
+      lorebooks = listOf(book),
+      summary = summary,
+    )
+
+    assertEquals(listOf("Window lore"), prompt.fired.map { it.name })
+    assertEquals(
+      listOf(
+        System to "From window",
+        System to "count=1;last=Recent harbor message",
+        User to "Recent harbor message",
+      ),
+      prompt.promptSections.map { it.role to it.text },
     )
   }
 }

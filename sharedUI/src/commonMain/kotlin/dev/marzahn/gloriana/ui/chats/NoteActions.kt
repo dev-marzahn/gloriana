@@ -49,6 +49,7 @@ class NoteActions(
   val onExportAgain: () -> Unit,
   val onRetryDelete: () -> Unit,
   val onMessage: (MessageIntent) -> Unit,
+  val summary: SummaryNoteActions,
 )
 
 @Composable
@@ -62,6 +63,7 @@ internal fun ChatNotes(
   val spacing = GlorianaTheme.spacing
   Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(spacing.s8)) {
     if (note != null) ChatNoteCard(page, note, actions, canAct = !page.writing)
+    SummaryWarnings(page, actions.summary)
     if (recalled != null) RecallUndoBox(recalled, onUndo = { actions.onMessage(MessageIntent.Undo) })
     if (page.backgroundRefused) InfoBox(Res.drawable.ic_warning, Res.string.background_refused)
     if (page.canGoOn && page.chat.connectionId == null) InfoBox(Res.drawable.ic_hub_20, Res.string.no_connection_box)

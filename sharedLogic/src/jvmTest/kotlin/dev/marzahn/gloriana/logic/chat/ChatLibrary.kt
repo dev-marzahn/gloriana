@@ -8,6 +8,8 @@ import dev.marzahn.gloriana.logic.characters.CharacterLibrary
 import dev.marzahn.gloriana.logic.characters.CharacterLookup
 import dev.marzahn.gloriana.logic.chat.file.ChatExport
 import dev.marzahn.gloriana.logic.chat.file.ChatFileReads
+import dev.marzahn.gloriana.logic.chat.fork.ChatFork
+import dev.marzahn.gloriana.logic.chat.fork.ChatForkWrites
 import dev.marzahn.gloriana.logic.chat.storage.ChatRemovals
 import dev.marzahn.gloriana.logic.chat.storage.ChatWrites
 import dev.marzahn.gloriana.logic.chat.storage.DraftSettling
@@ -27,8 +29,12 @@ import dev.marzahn.gloriana.logic.storage.TestClock
 import dev.marzahn.gloriana.logic.storage.UpdatedAtClock
 import dev.marzahn.gloriana.logic.storage.UuidV7IdFactory
 import dev.marzahn.gloriana.logic.storage.assemblyWritesCommit
+import dev.marzahn.gloriana.logic.storage.chatLorebookFork
+import dev.marzahn.gloriana.logic.storage.chatSnippetFork
+import dev.marzahn.gloriana.logic.storage.chatSnippetRemoval
 import dev.marzahn.gloriana.logic.storage.chatVariableRemoval
 import dev.marzahn.gloriana.logic.storage.lorebookLinkRemoval
+import dev.marzahn.gloriana.logic.storage.messageSnippetChanges
 import dev.marzahn.gloriana.logic.storage.variableRepository
 import dev.marzahn.gloriana.logic.storage.variableRowWrites
 import dev.marzahn.gloriana.logic.testing.guardedContextLogDatabase
@@ -87,7 +93,9 @@ class ChatLibrary(
     assemblyWrites,
   )
   val variables = database.variableRepository(updatedAt)
-  val messageActions = MessageActions(MessageWrites(database, database.chatDao(), updatedAt, faults))
+  val messageActions = MessageActions(
+    MessageWrites(database, database.chatDao(), database.messageSnippetChanges(updatedAt), updatedAt, faults),
+  )
   val repository = ChatRepository(
     database.chatDao(),
     ChatWrites(
@@ -104,6 +112,7 @@ class ChatLibrary(
       database.chatRemovalDao(),
       database.lorebookLinkRemoval(updatedAt),
       database.chatVariableRemoval(updatedAt),
+      database.chatSnippetRemoval(updatedAt),
       updatedAt,
       faults,
       contextLogs,
@@ -121,6 +130,18 @@ class ChatLibrary(
   )
   val export = ChatExport(
     ChatFileReads(database, database.chatDao(), CharacterLookup(database.characterDao()), personas.prompts, faults),
+  )
+  val fork = ChatFork(
+    ChatForkWrites(
+      database,
+      database.chatDao(),
+      database.swipeDraftDao(),
+      database.chatSnippetFork(),
+      database.chatLorebookFork(),
+      UuidV7IdFactory,
+      updatedAt,
+      faults,
+    ),
   )
 
   suspend fun shippedDefaultsWritten() {

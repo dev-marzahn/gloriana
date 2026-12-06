@@ -30,6 +30,7 @@ import dev.marzahn.gloriana.ui.resources.macro_meaning_pronoun_persona
 import dev.marzahn.gloriana.ui.resources.macro_meaning_random
 import dev.marzahn.gloriana.ui.resources.macro_meaning_roll
 import dev.marzahn.gloriana.ui.resources.macro_meaning_scenario
+import dev.marzahn.gloriana.ui.resources.macro_meaning_summary
 import dev.marzahn.gloriana.ui.resources.macro_meaning_time
 import dev.marzahn.gloriana.ui.resources.macro_meaning_trim
 import dev.marzahn.gloriana.ui.resources.macro_meaning_user
@@ -52,6 +53,7 @@ private val CoreMacro.meaning: StringResource
     CoreMacro.Description -> Res.string.macro_meaning_description
     CoreMacro.Personality -> Res.string.macro_meaning_personality
     CoreMacro.Scenario -> Res.string.macro_meaning_scenario
+    CoreMacro.Summary -> Res.string.macro_meaning_summary
     CoreMacro.Time -> Res.string.macro_meaning_time
     CoreMacro.Date -> Res.string.macro_meaning_date
     CoreMacro.Weekday -> Res.string.macro_meaning_weekday

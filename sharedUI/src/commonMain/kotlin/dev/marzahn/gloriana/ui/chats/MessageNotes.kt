@@ -30,6 +30,9 @@ import dev.marzahn.gloriana.ui.resources.not_done_detail
 import dev.marzahn.gloriana.ui.resources.not_done_full_detail
 import dev.marzahn.gloriana.ui.resources.not_edited
 import dev.marzahn.gloriana.ui.resources.not_edited_full
+import dev.marzahn.gloriana.ui.resources.not_forked
+import dev.marzahn.gloriana.ui.resources.not_forked_full
+import dev.marzahn.gloriana.ui.resources.not_forked_full_detail
 import dev.marzahn.gloriana.ui.resources.not_hidden
 import dev.marzahn.gloriana.ui.resources.not_hidden_full
 import dev.marzahn.gloriana.ui.resources.not_put_back
@@ -85,6 +88,7 @@ private fun MessageWrite.subject(full: Boolean): String = when (this) {
   is MessageWrite.Hide -> (if (hidden) Hidden else Unhidden).text(ids.size, full)
   is MessageWrite.Delete -> Deleted.text(ids.size, full)
   is MessageWrite.Recall -> Subject(Res.string.not_recalled, Res.string.not_recalled_full).text(full)
+  is MessageWrite.Fork -> Subject(Res.string.not_forked, Res.string.not_forked_full).text(full)
   is MessageWrite.PutBack -> Subject(Res.string.not_put_back, Res.string.not_put_back_full).text(full)
   is MessageWrite.SwitchSwipe -> Subject(Res.string.swipe_not_switched, Res.string.swipe_not_switched_full).text(full)
 }
@@ -92,6 +96,7 @@ private fun MessageWrite.subject(full: Boolean): String = when (this) {
 private fun MessageWrite.detail(full: Boolean): StringResource = when {
   this is MessageWrite.Edit && full -> Res.string.edit_not_saved_full_detail
   this is MessageWrite.Edit -> Res.string.edit_not_saved_detail
+  this is MessageWrite.Fork && full -> Res.string.not_forked_full_detail
   full -> Res.string.not_done_full_detail
   else -> Res.string.not_done_detail
 }

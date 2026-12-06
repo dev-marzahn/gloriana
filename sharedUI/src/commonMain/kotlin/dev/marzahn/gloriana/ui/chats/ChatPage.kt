@@ -47,6 +47,7 @@ data class ShownMessage(
   val hidden: Boolean,
   val swipes: SwipePlace?,
   val sideFailure: SideFailure?,
+  val position: Long?,
 ) {
   val beingWritten: Boolean get() = look.streaming
   val copyable: Boolean get() = !beingWritten || text.isNotEmpty()
@@ -102,6 +103,7 @@ data class ChatPage(
   val logs: KeptLogs,
   val impersonation: LiveImpersonation?,
   val lorebooks: ChatLorebooks,
+  val summary: ChatSummaryUi,
 ) {
   val canGoOn: Boolean get() = speaker is ChatSpeaker.Of
   val generating: Boolean get() = writing || impersonation is LiveImpersonation.Writing

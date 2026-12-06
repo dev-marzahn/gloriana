@@ -39,7 +39,9 @@ class ContextLogs internal constructor(
   internal fun capture() = RequestCapture(ids.newId())
 
   internal inner class RequestCapture(val id: Uuid) {
-    suspend fun sent(request: SentRequest) = record(id, request)
+    suspend fun sent(request: SentRequest) = record(request.logged(id))
+
+    suspend fun sent(request: SentSummaryRequest) = record(request.logged(id))
 
     suspend fun failed(failure: RequestFailure, held: LoggedFailure) =
       writing("A context log could not be marked failed") {
@@ -49,8 +51,8 @@ class ContextLogs internal constructor(
       }
   }
 
-  private suspend fun record(id: Uuid, request: SentRequest) = writing("A context log could not be written") {
-    val entity = request.logged(id).toEntity()
+  private suspend fun record(log: ContextLog) = writing("A context log could not be written") {
+    val entity = log.toEntity()
     database.useWriterConnection { connection ->
       connection.immediateTransaction {
         dao.insert(entity)

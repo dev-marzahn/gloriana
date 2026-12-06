@@ -6,6 +6,7 @@ import dev.marzahn.gloriana.ui.components.MenuItem
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.delete
 import dev.marzahn.gloriana.ui.resources.edit
+import dev.marzahn.gloriana.ui.resources.ic_call_split_20
 import dev.marzahn.gloriana.ui.resources.ic_check_circle_20
 import dev.marzahn.gloriana.ui.resources.ic_content_copy_20
 import dev.marzahn.gloriana.ui.resources.ic_delete
@@ -16,6 +17,8 @@ import dev.marzahn.gloriana.ui.resources.ic_visibility
 import dev.marzahn.gloriana.ui.resources.ic_visibility_off
 import dev.marzahn.gloriana.ui.resources.message_continue
 import dev.marzahn.gloriana.ui.resources.message_copy
+import dev.marzahn.gloriana.ui.resources.message_fork
+import dev.marzahn.gloriana.ui.resources.message_forking
 import dev.marzahn.gloriana.ui.resources.message_hide
 import dev.marzahn.gloriana.ui.resources.message_not_while_reply
 import dev.marzahn.gloriana.ui.resources.message_not_while_written
@@ -55,6 +58,15 @@ internal fun messageMenu(message: ShownMessage, context: BubbleContext): List<Me
       }
     },
     menuItem(Res.string.message_select, Res.drawable.ic_check_circle_20) { on(MessageIntent.Select(id)) },
+    if (context.page.canGoOn) {
+      if (context.work.forking) {
+        MenuItem(stringResource(Res.string.message_forking), Res.drawable.ic_call_split_20, {}, enabled = false)
+      } else {
+        menuItem(Res.string.message_fork, Res.drawable.ic_call_split_20) { on(MessageIntent.Fork(id)) }
+      }
+    } else {
+      null
+    },
     menuItem(Res.string.message_recall, Res.drawable.ic_keyboard_return_20) { on(MessageIntent.Recall(id)) },
     menuItem(Res.string.delete, Res.drawable.ic_delete) { on(MessageIntent.AskToDelete(id)) },
   )

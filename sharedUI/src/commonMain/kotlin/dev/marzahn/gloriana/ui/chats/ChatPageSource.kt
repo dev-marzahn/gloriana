@@ -1,5 +1,6 @@
 package dev.marzahn.gloriana.ui.chats
 
+import dev.marzahn.gloriana.logic.app.ProblemLog
 import dev.marzahn.gloriana.logic.assets.AssetFiles
 import dev.marzahn.gloriana.logic.characters.CharacterRepository
 import dev.marzahn.gloriana.logic.characters.StoredCharacter
@@ -15,6 +16,13 @@ import dev.marzahn.gloriana.logic.generation.LiveImpersonation
 import dev.marzahn.gloriana.logic.generation.LiveReply
 import dev.marzahn.gloriana.logic.generation.ReplyKind
 import dev.marzahn.gloriana.logic.generation.ReplyWriter
+import dev.marzahn.gloriana.logic.generation.SummaryLeftOutOccurrence
+import dev.marzahn.gloriana.logic.presets.PresetRepository
+import dev.marzahn.gloriana.logic.presets.StoredPreset
+import dev.marzahn.gloriana.logic.summary.SnippetRepository
+import dev.marzahn.gloriana.logic.summary.SummaryCountdown
+import dev.marzahn.gloriana.logic.summary.SummaryFailureOccurrence
+import dev.marzahn.gloriana.logic.summary.SummaryScheduler
 import dev.marzahn.gloriana.logic.tasks.ProcessHold
 import dev.marzahn.gloriana.logic.tasks.TaskRunner
 import dev.marzahn.gloriana.ui.lorebooks.attach.ChatLorebookSource
@@ -23,10 +31,12 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.scan
 import kotlin.uuid.Uuid
@@ -43,6 +53,11 @@ class ChatPageSource(
   private val assets: AssetFiles,
   private val contextLogs: ContextLogs,
   private val lorebooks: ChatLorebookSource,
+  private val snippets: SnippetRepository,
+  private val summaryScheduler: SummaryScheduler,
+  private val presets: PresetRepository,
+  private val dismissals: SummaryWarningDismissals,
+  private val problems: ProblemLog,
 ) {
   fun of(id: Uuid): Flow<ChatPageState> = chats.chat(id)
     .flatMapLatest { chat -> if (chat == null) flowOf(ChatPageState.Gone) else shownOf(chat) }
@@ -60,25 +75,92 @@ class ChatPageSource(
         MessagesNow(shownMessages(stored, reply, failure?.shownIndex), reply, impersonation, failure)
       }
       .filterNotNull()
-    val around = combine(choices.lists, keptLogsOf(chat.id), lorebooks.of(chat), ::AroundTheChat)
+    val around = combine(
+      choices.lists,
+      keptLogsOf(chat.id),
+      lorebooks.of(chat),
+      summaryOf(chat),
+      ::AroundTheChat,
+    )
     return combine(speakerOf(chat), connectionOf(chat.connectionId), messages, around, runner.processHold) {
-        speaker, connection, (shown, reply, impersonation), around, hold ->
+        speaker, connectionNow, (shown, reply, impersonation), aroundNow, hold ->
       val writing = reply is LiveReply.Writing
       val refused = (writing || impersonation is LiveImpersonation.Writing) && hold == ProcessHold.Refused
       ChatPageState.Shown(
         ChatPage(
           chat,
           speaker,
-          connection,
+          connectionNow,
           shown,
-          around.lists,
+          aroundNow.lists,
           writing,
           refused,
-          around.logs,
+          aroundNow.logs,
           impersonation,
-          around.lorebooks,
+          aroundNow.lorebooks,
+          aroundNow.summary,
         ),
       )
+    }
+  }
+
+  private fun summaryOf(chat: Chat): Flow<ChatSummaryUi> {
+    val chatId = chat.id
+    val progress = combine(
+      snippets.observeCountdown(chatId),
+      summaryScheduler.observeRunning(chatId),
+      summaryScheduler.observeFailureOccurrence(chatId),
+      ::SummaryProgress,
+    )
+    val leftOut = replies.summaryLeftOut.map { it[chatId] }.distinctUntilChanged()
+    val warnings = combine(leftOut, presets.preset(chat.presetId), dismissals.observe(chatId), ::WarningContext)
+    var lastKnown = ChatSummaryUi.Empty
+    return combine(progress, warnings) { progressNow, warningNow ->
+      buildSummaryUi(chat.presetId, progressNow, warningNow)
+    }
+      .onEach { lastKnown = it }
+      .catch { cause ->
+        problems.record("Summary status for chat could not be loaded", cause)
+        emit(lastKnown)
+      }
+  }
+
+  private fun buildSummaryUi(
+    presetId: Uuid,
+    progress: SummaryProgress,
+    warnings: WarningContext,
+  ): ChatSummaryUi {
+    val state = progress.countdown
+    val countdown = when {
+      progress.writing -> SummaryCountdownState.Writing
+      progress.failure != null -> SummaryCountdownState.Overdue
+      state.cutDue -> SummaryCountdownState.Due
+      else -> SummaryCountdownState.Counting(state.messagesUntilCut, state.tokensUntilCut)
+    }
+    val shownFailure = progress.failure?.takeUnless { it.id == warnings.dismissals.failureOccurrenceId }
+    val presetLeftOut = presetLeftOutWarning(presetId, state.snippetCount, warnings)
+    return ChatSummaryUi(
+      snippetCount = state.snippetCount,
+      lastCoveredPosition = state.lastCoveredPosition,
+      countdown = countdown,
+      shownFailure = shownFailure,
+      presetLeftOut = presetLeftOut,
+    )
+  }
+
+  private fun presetLeftOutWarning(
+    presetId: Uuid,
+    snippetCount: Int,
+    warnings: WarningContext,
+  ): PresetLeftOutWarning? {
+    val leftOut = warnings.leftOut ?: return null
+    val currentPreset = (warnings.preset as? StoredPreset.Readable)?.preset
+    val active = snippetCount > 0 && currentPreset != null && leftOut.presetId == presetId &&
+      leftOut.id != warnings.dismissals.presetOccurrenceId
+    return if (active) {
+      PresetLeftOutWarning(leftOut.id, presetId, currentPreset.name, snippetCount)
+    } else {
+      null
     }
   }
 
@@ -102,7 +184,24 @@ class ChatPageSource(
   private fun connectionOf(id: Uuid?): Flow<Connection?> = id?.let(connections::connection) ?: flowOf(null)
 }
 
-private class AroundTheChat(val lists: ChoiceLists, val logs: KeptLogs, val lorebooks: ChatLorebooks)
+private class SummaryProgress(
+  val countdown: SummaryCountdown,
+  val writing: Boolean,
+  val failure: SummaryFailureOccurrence?,
+)
+
+private class WarningContext(
+  val leftOut: SummaryLeftOutOccurrence?,
+  val preset: StoredPreset?,
+  val dismissals: ChatSummaryDismissals,
+)
+
+private class AroundTheChat(
+  val lists: ChoiceLists,
+  val logs: KeptLogs,
+  val lorebooks: ChatLorebooks,
+  val summary: ChatSummaryUi,
+)
 
 private fun List<ContextLogSummary>.ids(): Set<Uuid> = mapTo(mutableSetOf()) { it.id }
 

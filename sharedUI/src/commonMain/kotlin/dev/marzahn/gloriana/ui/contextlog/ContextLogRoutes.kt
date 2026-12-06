@@ -6,6 +6,7 @@ import dev.marzahn.gloriana.ui.navigation.ShellNavigator
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.back_to_chat
 import dev.marzahn.gloriana.ui.resources.context_logs
+import dev.marzahn.gloriana.ui.resources.summary_title
 import kotlinx.serialization.Serializable
 import org.jetbrains.compose.resources.StringResource
 import kotlin.uuid.Uuid
@@ -16,6 +17,7 @@ data class ContextLogsRoute(val chatId: Uuid) : NavKey
 enum class LogOpenedFrom(internal val backTo: StringResource) {
   ContextLogs(Res.string.context_logs),
   Chat(Res.string.back_to_chat),
+  Summary(Res.string.summary_title),
 }
 
 @Serializable

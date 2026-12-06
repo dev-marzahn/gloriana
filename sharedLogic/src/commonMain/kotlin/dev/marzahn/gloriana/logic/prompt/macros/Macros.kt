@@ -105,6 +105,7 @@ internal fun coreMacros(): List<Macro> =
     coreMacro(CoreMacro.Scenario, aliases = listOf("charScenario")) {
       context.filledOr(CoreMacro.Scenario, context.character.scenario)
     },
+    coreMacro(CoreMacro.Summary, aliases = listOf("sum")) { Expansion.Summary(context.summary) },
     coreMacro(CoreMacro.Time, arity = OptionalArgument) {
       val offset = arguments.firstOrNull()?.let(::utcOffsetSeconds)
       Expanded((offset?.let(context.clock::faceAt) ?: context.clock.face()).shortTime())

@@ -37,4 +37,17 @@ class BackgroundNoticeTest {
   fun `nothing with a row of its own is the starting row`() {
     assertEquals(BackgroundNotice.Starting, BackgroundNotice.of(emptyList()))
   }
+
+  @Test
+  fun `one summary names its chat and several count the chats`() {
+    assertEquals(BackgroundNotice.OneSummary(oren), BackgroundNotice.of(listOf(TaskNotice.Summary(oren))))
+    val running = listOf(TaskNotice.Summary(oren), TaskNotice.Summary(wren), TaskNotice.Summary(oren))
+    assertEquals(BackgroundNotice.Summaries(chats = 2), BackgroundNotice.of(running))
+  }
+
+  @Test
+  fun `replies lead over summaries`() {
+    val running = listOf(TaskNotice.Summary(oren), TaskNotice.Reply(wren))
+    assertEquals(BackgroundNotice.OneReply(wren), BackgroundNotice.of(running))
+  }
 }

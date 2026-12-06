@@ -18,6 +18,7 @@ import dev.marzahn.gloriana.logic.prompt.macros.macrosModule
 import dev.marzahn.gloriana.logic.settings.settingsModule
 import dev.marzahn.gloriana.logic.shortcuts.shortcutsModule
 import dev.marzahn.gloriana.logic.storage.storageModule
+import dev.marzahn.gloriana.logic.summary.summaryModule
 import dev.marzahn.gloriana.logic.tasks.tasksModule
 import dev.marzahn.gloriana.logic.template.ejs.ejsModule
 import dev.marzahn.gloriana.logic.template.engine.scriptEngineModule
@@ -50,5 +51,6 @@ val logicModule = module {
     ejsModule,
     lorebookModule,
     variablesModule,
+    summaryModule,
   )
 }

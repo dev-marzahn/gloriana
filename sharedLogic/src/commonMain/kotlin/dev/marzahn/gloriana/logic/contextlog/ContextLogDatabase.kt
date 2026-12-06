@@ -39,9 +39,9 @@ internal data class ContextLogSummaryColumns(
   val model: String,
   val totalTokens: Int,
   val totalKind: CountKind,
-  val latestMessage: String,
-  @ColumnInfo(defaultValue = "User") val latestMessageBy: MessageRole,
-  @ColumnInfo(defaultValue = "") val writesAs: String,
+  val latestMessage: String?,
+  val latestMessageBy: MessageRole?,
+  val writesAs: String?,
 )
 
 @Dao
@@ -83,15 +83,40 @@ internal interface ContextLogDao {
   suspend fun chatIds(): List<Uuid>
 }
 
-internal const val CONTEXT_LOG_VERSION = 2
+internal const val CONTEXT_LOG_VERSION = 3
 private const val FIRST_CONTEXT_LOG_VERSION = 1
+private const val SECOND_CONTEXT_LOG_VERSION = 2
 
-internal object AddAuthors : Migration(FIRST_CONTEXT_LOG_VERSION, CONTEXT_LOG_VERSION) {
+internal object AddAuthors : Migration(FIRST_CONTEXT_LOG_VERSION, SECOND_CONTEXT_LOG_VERSION) {
   override fun migrate(connection: SQLiteConnection) {
     connection.execSQL(
       "ALTER TABLE `$CONTEXT_LOGS_TABLE` ADD COLUMN `latestMessageBy` TEXT NOT NULL DEFAULT 'User'",
     )
     connection.execSQL("ALTER TABLE `$CONTEXT_LOGS_TABLE` ADD COLUMN `writesAs` TEXT NOT NULL DEFAULT ''")
+  }
+}
+
+internal object NullableReplyMetadata : Migration(SECOND_CONTEXT_LOG_VERSION, CONTEXT_LOG_VERSION) {
+  override fun migrate(connection: SQLiteConnection) {
+    connection.execSQL(
+      "CREATE TABLE `${CONTEXT_LOGS_TABLE}_new` (" +
+        "`details` TEXT NOT NULL, `id` BLOB NOT NULL, `chatId` BLOB NOT NULL, `sentAt` INTEGER NOT NULL, " +
+        "`kind` TEXT NOT NULL, `failure` TEXT, `model` TEXT NOT NULL, `totalTokens` INTEGER NOT NULL, " +
+        "`totalKind` TEXT NOT NULL, `latestMessage` TEXT, `latestMessageBy` TEXT, `writesAs` TEXT, " +
+        "PRIMARY KEY(`id`))",
+    )
+    connection.execSQL(
+      "INSERT INTO `${CONTEXT_LOGS_TABLE}_new` " +
+        "(details, id, chatId, sentAt, kind, failure, model, totalTokens, totalKind, latestMessage, " +
+        "latestMessageBy, writesAs) " +
+        "SELECT details, id, chatId, sentAt, kind, failure, model, totalTokens, totalKind, latestMessage, " +
+        "latestMessageBy, writesAs FROM `$CONTEXT_LOGS_TABLE`",
+    )
+    connection.execSQL("DROP TABLE `$CONTEXT_LOGS_TABLE`")
+    connection.execSQL("ALTER TABLE `${CONTEXT_LOGS_TABLE}_new` RENAME TO `$CONTEXT_LOGS_TABLE`")
+    connection.execSQL(
+      "CREATE INDEX IF NOT EXISTS `index_${CONTEXT_LOGS_TABLE}_chatId` ON `$CONTEXT_LOGS_TABLE` (`chatId`)",
+    )
   }
 }
 
@@ -104,4 +129,4 @@ abstract class ContextLogDatabase : RoomDatabase() {
 internal fun RoomDatabase.Builder<ContextLogDatabase>.buildContextLogDatabase(
   queries: CoroutineDispatcher,
   driver: SQLiteDriver = BundledSQLiteDriver(),
-): ContextLogDatabase = withDriver(queries, driver).addMigrations(AddAuthors).build()
+): ContextLogDatabase = withDriver(queries, driver).addMigrations(AddAuthors, NullableReplyMetadata).build()

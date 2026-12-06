@@ -4,6 +4,10 @@
         <item quantity="one">Writing a reply</item>
         <item quantity="other">Writing replies in %1$d chats</item>
     </plurals>
+    <plurals name="task_summaries_title">
+        <item quantity="one">Updating a Summary</item>
+        <item quantity="other">Updating Summaries in %1$d chats</item>
+    </plurals>
     <string name="task_import_title">Importing Character Cards</string>
     <string name="task_import_progress">%1$d of %2$d</string>
     <plurals name="task_import_progress_and_replies">

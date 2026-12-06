@@ -103,11 +103,12 @@ fun NoteLine(text: AnnotatedString, modifier: Modifier = Modifier) {
 fun NoteCard(
   modifier: Modifier = Modifier,
   onDismiss: (() -> Unit)? = null,
+  dismissLabel: StringResource = Res.string.dismiss,
   content: @Composable ColumnScope.() -> Unit,
 ) {
   val colors = GlorianaTheme.colors
-  CardFrame(colors.dangerSoft, colors.dangerBorder, onDismiss, modifier) {
-    Icon(painterResource(Res.drawable.ic_error), null, tint = colors.dangerText)
+  CardFrame(colors.dangerSoft, colors.dangerBorder, onDismiss, dismissLabel, modifier) {
+    Icon(painterResource(Res.drawable.ic_error), null, Modifier.size(InfoIconSize), tint = colors.dangerText)
     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(GlorianaTheme.spacing.s8), content = content)
   }
 }
@@ -117,10 +118,11 @@ fun InfoCard(
   icon: DrawableResource,
   modifier: Modifier = Modifier,
   onDismiss: (() -> Unit)? = null,
+  dismissLabel: StringResource = Res.string.dismiss,
   content: @Composable ColumnScope.() -> Unit,
 ) {
   val colors = GlorianaTheme.colors
-  CardFrame(colors.surface2, colors.borderSubtle, onDismiss, modifier) {
+  CardFrame(colors.surface2, colors.borderSubtle, onDismiss, dismissLabel, modifier) {
     Icon(painterResource(icon), null, Modifier.size(InfoIconSize), tint = colors.textMuted)
     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(GlorianaTheme.spacing.s8), content = content)
   }
@@ -131,6 +133,7 @@ private fun CardFrame(
   fill: Color,
   border: Color,
   onDismiss: (() -> Unit)?,
+  dismissLabel: StringResource,
   modifier: Modifier = Modifier,
   content: @Composable RowScope.() -> Unit,
 ) {
@@ -147,7 +150,7 @@ private fun CardFrame(
   ) {
     content()
     if (onDismiss != null) {
-      val dismiss = stringResource(Res.string.dismiss)
+      val dismiss = stringResource(dismissLabel)
       GlorianaIconButton(Res.drawable.ic_close, dismiss, onDismiss, Modifier.align(Alignment.Top))
     }
   }

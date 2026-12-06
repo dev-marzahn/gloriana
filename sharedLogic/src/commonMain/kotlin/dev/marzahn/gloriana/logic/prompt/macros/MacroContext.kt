@@ -23,30 +23,45 @@ class MacroContext private constructor(
   val random: Random,
   val pickSeed: Long,
   val variables: VariableSession,
+  val summary: String = "",
   private val filled: Map<CoreMacro, String> = emptyMap(),
 ) {
-  fun filling(macro: CoreMacro, value: String): MacroContext =
-    MacroContext(character, characterPronouns, persona, clock, random, pickSeed, variables, filled + (macro to value))
+  fun filling(macro: CoreMacro, value: String): MacroContext = MacroContext(
+    character,
+    characterPronouns,
+    persona,
+    clock,
+    random,
+    pickSeed,
+    variables,
+    summary,
+    filled + (macro to value),
+  )
 
   internal fun filledOr(macro: CoreMacro, unfilled: String): Expansion =
     filled[macro]?.let(Expansion::Verbatim) ?: Expansion.Expanded(unfilled)
 
   companion object {
+    val DefaultCharacter = CharacterFields("Character")
+    val DefaultPersona = PersonaInPrompt("User", description = "", Pronouns.None)
+
     fun inChat(
-      character: CharacterFields,
-      characterPronouns: Pronouns,
-      persona: PersonaInPrompt,
+      character: CharacterFields?,
+      characterPronouns: Pronouns?,
+      persona: PersonaInPrompt?,
       moment: MacroMoment,
       chatId: Uuid,
       variables: VariableSession,
+      summary: String = "",
     ): MacroContext = MacroContext(
-      character,
-      characterPronouns,
-      persona,
+      character ?: DefaultCharacter,
+      characterPronouns ?: Pronouns.None,
+      persona ?: DefaultPersona,
       moment.clock,
       Random(moment.seed),
       pickSeed = chatId.toLongs { mostSignificant, leastSignificant -> mostSignificant xor leastSignificant },
       variables,
+      summary,
     )
   }
 }

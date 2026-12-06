@@ -25,6 +25,7 @@ import dev.marzahn.gloriana.ui.chats.ChatsViewModel
 import dev.marzahn.gloriana.ui.chats.LibraryChatList
 import dev.marzahn.gloriana.ui.chats.PersonaPickerItems
 import dev.marzahn.gloriana.ui.chats.StartChatViewModel
+import dev.marzahn.gloriana.ui.chats.SummaryWarningDismissals
 import dev.marzahn.gloriana.ui.connections.ConnectionCommands
 import dev.marzahn.gloriana.ui.connections.ConnectionRoute
 import dev.marzahn.gloriana.ui.connections.ConnectionScreen
@@ -51,11 +52,13 @@ import dev.marzahn.gloriana.ui.navigation.QuitRequests
 import dev.marzahn.gloriana.ui.personas.PersonaChoices
 import dev.marzahn.gloriana.ui.personas.personasUiModule
 import dev.marzahn.gloriana.ui.settings.shortcuts.shortcutsUiModule
+import dev.marzahn.gloriana.ui.settings.summary.summarySettingsUiModule
 import dev.marzahn.gloriana.ui.presets.presetsUiModule
 import dev.marzahn.gloriana.ui.settings.SettingsRoute
 import dev.marzahn.gloriana.ui.settings.SettingsScreen
 import dev.marzahn.gloriana.ui.settings.SettingsViewModel
 import dev.marzahn.gloriana.ui.setup.setupUiModule
+import dev.marzahn.gloriana.ui.summary.summaryUiModule
 import dev.marzahn.gloriana.ui.tasks.NoticeTaps
 import org.koin.core.annotation.KoinExperimentalAPI
 import org.koin.dsl.bind
@@ -71,6 +74,8 @@ val uiModule = module {
     personasUiModule,
     lorebooksUiModule,
     shortcutsUiModule,
+    summarySettingsUiModule,
+    summaryUiModule,
     setupUiModule,
     contextLogUiModule,
     writtenImagesModule,
@@ -93,6 +98,7 @@ val uiModule = module {
   single<ChatPanelChoice>()
   single<ChatLorebookEdits>()
   single<ChatLorebookSource>()
+  single<SummaryWarningDismissals>()
   single<ChatPageSource>()
   single<LibraryChatList>() bind ChatListSource::class
   viewModel<ChatsViewModel>()
