@@ -27,6 +27,7 @@ import dev.marzahn.gloriana.logic.storage.TestClock
 import dev.marzahn.gloriana.logic.storage.UpdatedAtClock
 import dev.marzahn.gloriana.logic.storage.UuidV7IdFactory
 import dev.marzahn.gloriana.logic.storage.assemblyWritesCommit
+import dev.marzahn.gloriana.logic.storage.chatSnippetRemoval
 import dev.marzahn.gloriana.logic.storage.chatVariableRemoval
 import dev.marzahn.gloriana.logic.storage.lorebookLinkRemoval
 import dev.marzahn.gloriana.logic.storage.variableRepository
@@ -104,6 +105,7 @@ class ChatLibrary(
       database.chatRemovalDao(),
       database.lorebookLinkRemoval(updatedAt),
       database.chatVariableRemoval(updatedAt),
+      database.chatSnippetRemoval(updatedAt),
       updatedAt,
       faults,
       contextLogs,

@@ -14,6 +14,7 @@ import dev.marzahn.gloriana.logic.storage.TestClock
 import dev.marzahn.gloriana.logic.storage.Tombstones
 import dev.marzahn.gloriana.logic.storage.UpdatedAtClock
 import dev.marzahn.gloriana.logic.storage.UuidV7IdFactory
+import dev.marzahn.gloriana.logic.storage.chatSnippetRemoval
 import dev.marzahn.gloriana.logic.storage.chatVariableRemoval
 import dev.marzahn.gloriana.logic.storage.lorebookLinkRemoval
 import kotlinx.coroutines.test.runTest
@@ -52,6 +53,7 @@ class AddCharactersMigrationTest {
         database.chatRemovalDao(),
         lorebooks,
         database.chatVariableRemoval(clock),
+        database.chatSnippetRemoval(clock),
         clock,
         Faults.None,
       ) {}

@@ -1,0 +1,108 @@
+package dev.marzahn.gloriana.logic.summary.storage
+
+import dev.marzahn.gloriana.logic.app.failingAs
+import dev.marzahn.gloriana.logic.assets.isStorageFull
+import dev.marzahn.gloriana.logic.storage.GlorianaDatabase
+import dev.marzahn.gloriana.logic.storage.IdFactory
+import dev.marzahn.gloriana.logic.storage.UpdatedAtClock
+import dev.marzahn.gloriana.logic.storage.writeTransaction
+import dev.marzahn.gloriana.logic.summary.MessageRange
+import dev.marzahn.gloriana.logic.summary.SnippetSaveResult
+import dev.marzahn.gloriana.logic.summary.SnippetWriteResult
+import kotlin.uuid.Uuid
+
+internal class SnippetWrites(
+  private val database: GlorianaDatabase,
+  private val dao: SnippetDao,
+  private val ids: IdFactory,
+  private val clock: UpdatedAtClock,
+) {
+  suspend fun saveLayer0(chatId: Uuid, text: String, range: MessageRange, stale: Boolean): SnippetSaveResult =
+    runWrite(SnippetSaveResult.StorageFull, SnippetSaveResult.Failed) {
+      val position = dao.nextPosition(chatId, layer = 0)
+      val entity = SnippetEntity(
+        id = ids.newId(),
+        chatId = chatId,
+        layer = 0,
+        position = position,
+        text = text,
+        stale = stale,
+        edited = false,
+        firstPosition = range.firstPosition,
+        lastPosition = range.lastPosition,
+        coveredBy = null,
+        updatedAt = clock.updatedAt(previous = null),
+      )
+      dao.insert(entity)
+      SnippetSaveResult.Saved(entity.toSnippet())
+    }
+
+  suspend fun savePromotion(
+    chatId: Uuid,
+    layer: Int,
+    sourceIds: List<Uuid>,
+    text: String,
+    stale: Boolean,
+  ): SnippetSaveResult {
+    if (layer <= 0 || sourceIds.isEmpty() || sourceIds.toSet().size != sourceIds.size) {
+      return SnippetSaveResult.InvalidSources
+    }
+    return runWrite(SnippetSaveResult.StorageFull, SnippetSaveResult.Failed) {
+      val sources = dao.findAll(sourceIds)
+      val valid = sources.size == sourceIds.size &&
+        sources.all { it.chatId == chatId && it.layer == layer - 1 && it.coveredBy == null }
+      if (!valid) return@runWrite SnippetSaveResult.InvalidSources
+      val now = clock.now()
+      val entity = SnippetEntity(
+        id = ids.newId(),
+        chatId = chatId,
+        layer = layer,
+        position = dao.nextPosition(chatId, layer),
+        text = text,
+        stale = stale,
+        edited = false,
+        firstPosition = null,
+        lastPosition = null,
+        coveredBy = null,
+        updatedAt = clock.updatedAt(previous = null, now = now),
+      )
+      dao.insert(entity)
+      dao.setCoveredBy(sourceIds, coveredBy = entity.id, now = now)
+      SnippetSaveResult.Saved(entity.toSnippet())
+    }
+  }
+
+  suspend fun updateText(snippetId: Uuid, text: String): SnippetWriteResult =
+    runWrite(SnippetWriteResult.StorageFull, SnippetWriteResult.Failed) {
+      val snippet = dao.find(snippetId) ?: return@runWrite SnippetWriteResult.Gone
+      val now = clock.now()
+      dao.editText(snippetId, text, now)
+      val ancestors = coveringChain(snippet.coveredBy)
+      if (ancestors.isNotEmpty()) dao.markStale(ancestors, now)
+      SnippetWriteResult.Saved
+    }
+
+  suspend fun markStale(snippetId: Uuid): SnippetWriteResult =
+    runWrite(SnippetWriteResult.StorageFull, SnippetWriteResult.Failed) {
+      val snippet = dao.find(snippetId) ?: return@runWrite SnippetWriteResult.Gone
+      val ids = listOf(snippetId) + coveringChain(snippet.coveredBy)
+      dao.markStale(ids, clock.now())
+      SnippetWriteResult.Saved
+    }
+
+  private suspend fun <T> runWrite(storageFull: T, failed: T, block: suspend () -> T): T =
+    failingAs({ if (it.isStorageFull()) storageFull else failed }) {
+      database.writeTransaction(block)
+    }
+
+  private suspend fun coveringChain(start: Uuid?): List<Uuid> {
+    val ids = mutableListOf<Uuid>()
+    var next = start
+    while (next != null) {
+      val row = dao.find(next) ?: break
+      ids.add(row.id)
+      next = row.coveredBy
+    }
+    return ids
+  }
+}
