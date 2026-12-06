@@ -2,9 +2,11 @@ package dev.marzahn.gloriana.logic.storage
 
 import dev.marzahn.gloriana.logic.chat.ChatLookup
 import dev.marzahn.gloriana.logic.lorebook.storage.AttachmentRows
+import dev.marzahn.gloriana.logic.lorebook.storage.ChatLorebookForks
 import dev.marzahn.gloriana.logic.lorebook.storage.LorebookLinkRemovals
 import dev.marzahn.gloriana.logic.lorebook.storage.TimedStateWrites
 import dev.marzahn.gloriana.logic.prompt.AssemblyWritesCommit
+import dev.marzahn.gloriana.logic.summary.storage.ChatSnippetForks
 import dev.marzahn.gloriana.logic.summary.storage.ChatSnippetRemovals
 import dev.marzahn.gloriana.logic.variables.VariableRepository
 import dev.marzahn.gloriana.logic.variables.storage.ChatVariableRemovals
@@ -21,6 +23,12 @@ internal fun GlorianaDatabase.chatVariableRemoval(clock: UpdatedAtClock): ChatVa
 
 internal fun GlorianaDatabase.chatSnippetRemoval(clock: UpdatedAtClock): ChatSnippetRemoval =
   ChatSnippetRemovals(snippetDao(), clock)
+
+internal fun GlorianaDatabase.chatSnippetFork(): ChatSnippetFork =
+  ChatSnippetForks(snippetDao(), UuidV7IdFactory)
+
+internal fun GlorianaDatabase.chatLorebookFork(): ChatLorebookFork =
+  ChatLorebookForks(lorebookAttachmentDao())
 
 internal fun GlorianaDatabase.variableRowWrites(clock: UpdatedAtClock) =
   VariableRowWrites(this, variableDao(), ChatLookup(chatDao()), UuidV7IdFactory, clock, Tombstones(this, clock))

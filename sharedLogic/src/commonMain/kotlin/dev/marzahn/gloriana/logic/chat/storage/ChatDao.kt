@@ -264,6 +264,12 @@ internal interface SwipeDraftDao {
   @Query("SELECT * FROM $SWIPE_DRAFTS_TABLE WHERE messageId = :messageId")
   suspend fun forMessage(messageId: Uuid): SwipeDraftEntity?
 
+  @Query(
+    "SELECT d.messageId FROM $SWIPE_DRAFTS_TABLE d " +
+      "JOIN $MESSAGES_TABLE m ON m.id = d.messageId WHERE m.chatId = :chatId",
+  )
+  suspend fun messageIdsOfChat(chatId: Uuid): List<Uuid>
+
   @Query("SELECT MAX(swipeIndex) FROM $SWIPES_TABLE WHERE messageId = :messageId")
   suspend fun lastSwipeIndex(messageId: Uuid): Int?
 

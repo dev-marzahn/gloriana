@@ -4,10 +4,12 @@ import dev.marzahn.gloriana.logic.characters.CardLorebookStore
 import dev.marzahn.gloriana.logic.lorebook.file.CardLorebookFiles
 import dev.marzahn.gloriana.logic.lorebook.storage.AttachmentRows
 import dev.marzahn.gloriana.logic.lorebook.storage.AttachmentWrites
+import dev.marzahn.gloriana.logic.lorebook.storage.ChatLorebookForks
 import dev.marzahn.gloriana.logic.lorebook.storage.LorebookLinkRemovals
 import dev.marzahn.gloriana.logic.lorebook.storage.LorebookLinkSaves
 import dev.marzahn.gloriana.logic.lorebook.storage.LorebookWrites
 import dev.marzahn.gloriana.logic.lorebook.storage.TimedStateWrites
+import dev.marzahn.gloriana.logic.storage.ChatLorebookFork
 import dev.marzahn.gloriana.logic.storage.GlorianaDatabase
 import dev.marzahn.gloriana.logic.storage.LorebookLinkRemoval
 import org.koin.dsl.bind
@@ -23,6 +25,7 @@ val lorebookModule = module {
   single { AttachmentWrites(get(), get(), get()) }
   single { TimedStateWrites(get(), get(), get(), get(), get()) }
   single { LorebookLinkRemovals(get(), get(), get(), get()) } bind LorebookLinkRemoval::class
+  single { ChatLorebookForks(get()) } bind ChatLorebookFork::class
   single { LorebookLinkSaves(get()) }
   single { LorebookRepository(get(), get(), get(), get(), get(), get()) }
   single { LorebookLinks(get()) }
