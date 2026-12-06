@@ -47,7 +47,6 @@ import dev.marzahn.gloriana.ui.library.LibraryViewModel
 import dev.marzahn.gloriana.ui.lorebooks.attach.ChatLorebookEdits
 import dev.marzahn.gloriana.ui.lorebooks.attach.ChatLorebookSource
 import dev.marzahn.gloriana.ui.lorebooks.lorebooksUiModule
-import dev.marzahn.gloriana.ui.memory.memoryUiModule
 import dev.marzahn.gloriana.ui.messages.AppMessages
 import dev.marzahn.gloriana.ui.navigation.QuitRequests
 import dev.marzahn.gloriana.ui.personas.PersonaChoices
@@ -59,6 +58,7 @@ import dev.marzahn.gloriana.ui.settings.SettingsRoute
 import dev.marzahn.gloriana.ui.settings.SettingsScreen
 import dev.marzahn.gloriana.ui.settings.SettingsViewModel
 import dev.marzahn.gloriana.ui.setup.setupUiModule
+import dev.marzahn.gloriana.ui.summary.summaryUiModule
 import dev.marzahn.gloriana.ui.tasks.NoticeTaps
 import org.koin.core.annotation.KoinExperimentalAPI
 import org.koin.dsl.bind
@@ -75,7 +75,7 @@ val uiModule = module {
     lorebooksUiModule,
     shortcutsUiModule,
     summarySettingsUiModule,
-    memoryUiModule,
+    summaryUiModule,
     setupUiModule,
     contextLogUiModule,
     writtenImagesModule,

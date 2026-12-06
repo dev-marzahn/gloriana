@@ -1,4 +1,4 @@
-package dev.marzahn.gloriana.ui.memory
+package dev.marzahn.gloriana.ui.summary
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -46,28 +46,29 @@ import dev.marzahn.gloriana.ui.resources.summary_regenerate_confirm_body_no_rang
 import dev.marzahn.gloriana.ui.resources.summary_regenerate_confirm_body_single
 import dev.marzahn.gloriana.ui.resources.summary_regenerate_confirm_title
 import dev.marzahn.gloriana.ui.resources.summary_title
+import dev.marzahn.gloriana.ui.settings.summary.openSummarySettings
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
 
 @Composable
-fun MemoryScreen(route: MemoryRoute, modifier: Modifier = Modifier) {
-  val viewModel: MemoryViewModel = koinViewModel()
+fun SummaryScreen(route: SummaryRoute, modifier: Modifier = Modifier) {
+  val viewModel: SummaryViewModel = koinViewModel()
   val navigator = LocalShellNavigator.current
   LaunchedEffect(viewModel, route) { viewModel.show(route.chatId) }
   val state by viewModel.state.collectAsStateWithLifecycle()
 
   LaunchedEffect(state) {
-    if (state is MemoryUiState.Gone) navigator.closeWithoutAsking(Destination.Chats, route)
+    if (state is SummaryUiState.Gone) navigator.closeWithoutAsking(Destination.Chats, route)
   }
 
-  val unsaved = unsavedSnippetPage(state) { viewModel.on(MemoryIntent.DiscardForLeave) }
+  val unsaved = unsavedSnippetPage(state) { viewModel.on(SummaryIntent.DiscardForLeave) }
   GuardUnsavedChanges(route, unsaved)
 
   val leaving: (() -> Unit) -> Unit = { move ->
     navigator.leaving(Destination.Chats, dropping = listOf(route), leave = move)
   }
-  val actions = MemoryActions(
+  val actions = SummaryActions(
     onBack = { navigator.pop(Destination.Chats) },
     onOpenSettings = { leaving { navigator.openSummarySettings() } },
     onOpenPreset = { presetId -> leaving { navigator.openPreset(presetId) } },
@@ -76,12 +77,12 @@ fun MemoryScreen(route: MemoryRoute, modifier: Modifier = Modifier) {
     },
     onIntent = viewModel::on,
   )
-  MemoryContent(state, actions, modifier)
+  SummaryContent(state, actions, modifier)
 }
 
 @Composable
-private fun unsavedSnippetPage(state: MemoryUiState, onDiscard: () -> Unit): UnsavedPage? {
-  val edit = (state as? MemoryUiState.Shown)?.page?.edit?.takeIf { it.changed }
+private fun unsavedSnippetPage(state: SummaryUiState, onDiscard: () -> Unit): UnsavedPage? {
+  val edit = (state as? SummaryUiState.Shown)?.page?.edit?.takeIf { it.changed }
   return edit?.let {
     UnsavedPage(
       leavingTitle = stringResource(Res.string.summary_discard_title),
@@ -93,7 +94,7 @@ private fun unsavedSnippetPage(state: MemoryUiState, onDiscard: () -> Unit): Uns
 }
 
 @Composable
-internal fun MemoryContent(state: MemoryUiState, actions: MemoryActions, modifier: Modifier = Modifier) {
+internal fun SummaryContent(state: SummaryUiState, actions: SummaryActions, modifier: Modifier = Modifier) {
   val spacing = GlorianaTheme.spacing
   val gutter = GlorianaTheme.gutter
 
@@ -107,23 +108,23 @@ internal fun MemoryContent(state: MemoryUiState, actions: MemoryActions, modifie
       PageTitle(stringResource(Res.string.summary_title), intro = stringResource(Res.string.summary_intro))
     }
     when (state) {
-      MemoryUiState.Loading, MemoryUiState.Gone -> item(key = "loading") { SummarySkeleton() }
-      MemoryUiState.CouldNotLoad -> item(key = "error") {
+      SummaryUiState.Loading, SummaryUiState.Gone -> item(key = "loading") { SummarySkeleton() }
+      SummaryUiState.CouldNotLoad -> item(key = "error") {
         RetryNote(
           stringResource(Res.string.summary_load_error),
           Res.string.summary_load_error_detail,
-          onRetry = { actions.onIntent(MemoryIntent.RetryLoad) },
+          onRetry = { actions.onIntent(SummaryIntent.RetryLoad) },
         )
       }
-      is MemoryUiState.Shown -> shownMemoryItems(state.page, actions)
+      is SummaryUiState.Shown -> shownSummaryItems(state.page, actions)
     }
   }
 
-  val confirm = (state as? MemoryUiState.Shown)?.page?.confirm ?: return
-  MemoryConfirmDialog(confirm, actions.onIntent)
+  val confirm = (state as? SummaryUiState.Shown)?.page?.confirm ?: return
+  SummaryConfirmDialog(confirm, actions.onIntent)
 }
 
-private fun LazyListScope.shownMemoryItems(page: MemoryPage, actions: MemoryActions) {
+private fun LazyListScope.shownSummaryItems(page: SummaryPage, actions: SummaryActions) {
   item(key = "status") { SummaryStatusPanel(page, actions.onOpenSettings) }
   page.chatFailure?.let { failure ->
     item(key = "warning-failure") {
@@ -131,7 +132,7 @@ private fun LazyListScope.shownMemoryItems(page: MemoryPage, actions: MemoryActi
         failure = failure,
         running = page.running,
         keptLogs = page.keptLogs,
-        onTryNow = { actions.onIntent(MemoryIntent.TryNow) },
+        onTryNow = { actions.onIntent(SummaryIntent.TryNow) },
         onOpenSettings = actions.onOpenSettings,
         onOpenLog = actions.onOpenLog,
       )
@@ -164,17 +165,17 @@ private fun LazyListScope.shownMemoryItems(page: MemoryPage, actions: MemoryActi
 }
 
 @Composable
-private fun MemoryConfirmDialog(confirm: MemoryConfirm, onIntent: (MemoryIntent) -> Unit) {
+private fun SummaryConfirmDialog(confirm: SummaryConfirm, onIntent: (SummaryIntent) -> Unit) {
   when (confirm) {
-    is MemoryConfirm.DiscardEdit -> GlorianaConfirmation(
+    is SummaryConfirm.DiscardEdit -> GlorianaConfirmation(
       discardConfirmation(
         stringResource(Res.string.summary_discard_title),
         stringResource(Res.string.summary_discard_message),
       ),
-      onConfirm = { onIntent(MemoryIntent.ConfirmDiscard) },
-      onDismiss = { onIntent(MemoryIntent.DismissConfirm) },
+      onConfirm = { onIntent(SummaryIntent.ConfirmDiscard) },
+      onDismiss = { onIntent(SummaryIntent.DismissConfirm) },
     )
-    is MemoryConfirm.RegenerateEdited -> {
+    is SummaryConfirm.RegenerateEdited -> {
       val range = confirm.range
       val body = when {
         range == null -> stringResource(Res.string.summary_regenerate_confirm_body_no_range)
@@ -188,8 +189,8 @@ private fun MemoryConfirmDialog(confirm: MemoryConfirm, onIntent: (MemoryIntent)
           confirmLabel = stringResource(Res.string.summary_regenerate),
           cancelLabel = stringResource(Res.string.cancel),
         ),
-        onConfirm = { onIntent(MemoryIntent.ConfirmRegenerate) },
-        onDismiss = { onIntent(MemoryIntent.DismissConfirm) },
+        onConfirm = { onIntent(SummaryIntent.ConfirmRegenerate) },
+        onDismiss = { onIntent(SummaryIntent.DismissConfirm) },
       )
     }
   }

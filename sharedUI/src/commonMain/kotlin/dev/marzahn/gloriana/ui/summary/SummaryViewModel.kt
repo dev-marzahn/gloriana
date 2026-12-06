@@ -1,4 +1,4 @@
-package dev.marzahn.gloriana.ui.memory
+package dev.marzahn.gloriana.ui.summary
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -18,52 +18,52 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlin.uuid.Uuid
 
-sealed interface MemoryIntent {
-  data object RetryLoad : MemoryIntent
+sealed interface SummaryIntent {
+  data object RetryLoad : SummaryIntent
 
-  data object TryNow : MemoryIntent
+  data object TryNow : SummaryIntent
 
-  data class StartEdit(val snippetId: Uuid) : MemoryIntent
+  data class StartEdit(val snippetId: Uuid) : SummaryIntent
 
-  data class TypeEdit(val text: String) : MemoryIntent
+  data class TypeEdit(val text: String) : SummaryIntent
 
-  data object CancelEdit : MemoryIntent
+  data object CancelEdit : SummaryIntent
 
-  data object SaveEdit : MemoryIntent
+  data object SaveEdit : SummaryIntent
 
-  data class RequestRegenerate(val snippetId: Uuid) : MemoryIntent
+  data class RequestRegenerate(val snippetId: Uuid) : SummaryIntent
 
-  data object ConfirmDiscard : MemoryIntent
+  data object ConfirmDiscard : SummaryIntent
 
-  data object ConfirmRegenerate : MemoryIntent
+  data object ConfirmRegenerate : SummaryIntent
 
-  data object DismissConfirm : MemoryIntent
+  data object DismissConfirm : SummaryIntent
 
-  data object DiscardForLeave : MemoryIntent
+  data object DiscardForLeave : SummaryIntent
 }
 
 private class LoadKey(val chatId: Uuid, val attempt: Int)
 
-private data class LocalUi(val edit: SnippetEdit? = null, val confirm: MemoryConfirm? = null)
+private data class LocalUi(val edit: SnippetEdit? = null, val confirm: SummaryConfirm? = null)
 
 @OptIn(ExperimentalCoroutinesApi::class)
-class MemoryViewModel(
-  private val source: MemoryPageSource,
+class SummaryViewModel(
+  private val source: SummaryPageSource,
   private val snippets: SnippetRepository,
   private val scheduler: SummaryScheduler,
 ) : ViewModel() {
   private val loadKey = MutableStateFlow<LoadKey?>(null)
   private val local = MutableStateFlow(LocalUi())
 
-  val state: StateFlow<MemoryUiState> = loadKey
+  val state: StateFlow<SummaryUiState> = loadKey
     .flatMapLatest { key ->
       if (key == null) {
-        flowOf(MemoryUiState.Loading)
+        flowOf(SummaryUiState.Loading)
       } else {
         combine(source.observe(key.chatId), local, ::toUiState)
       }
     }
-    .stateIn(viewModelScope, SharingStarted.Eagerly, MemoryUiState.Loading)
+    .stateIn(viewModelScope, SharingStarted.Eagerly, SummaryUiState.Loading)
 
   fun show(chatId: Uuid) {
     if (loadKey.value?.chatId == chatId) return
@@ -71,19 +71,19 @@ class MemoryViewModel(
     loadKey.value = LoadKey(chatId, attempt = 0)
   }
 
-  fun on(intent: MemoryIntent) {
+  fun on(intent: SummaryIntent) {
     when (intent) {
-      MemoryIntent.RetryLoad -> loadKey.value?.let { loadKey.value = LoadKey(it.chatId, it.attempt + 1) }
-      MemoryIntent.TryNow -> tryNow()
-      is MemoryIntent.StartEdit -> startEdit(intent.snippetId)
-      is MemoryIntent.TypeEdit -> local.update { it.withTyped(intent.text) }
-      MemoryIntent.CancelEdit -> local.update { it.afterCancel(currentPage()?.edit) }
-      MemoryIntent.SaveEdit -> saveEdit()
-      is MemoryIntent.RequestRegenerate -> requestRegenerate(intent.snippetId)
-      MemoryIntent.ConfirmDiscard -> confirmDiscard()
-      MemoryIntent.ConfirmRegenerate -> confirmRegenerate()
-      MemoryIntent.DismissConfirm -> local.update { it.copy(confirm = null) }
-      MemoryIntent.DiscardForLeave -> local.value = LocalUi()
+      SummaryIntent.RetryLoad -> loadKey.value?.let { loadKey.value = LoadKey(it.chatId, it.attempt + 1) }
+      SummaryIntent.TryNow -> tryNow()
+      is SummaryIntent.StartEdit -> startEdit(intent.snippetId)
+      is SummaryIntent.TypeEdit -> local.update { it.withTyped(intent.text) }
+      SummaryIntent.CancelEdit -> local.update { it.afterCancel(currentPage()?.edit) }
+      SummaryIntent.SaveEdit -> saveEdit()
+      is SummaryIntent.RequestRegenerate -> requestRegenerate(intent.snippetId)
+      SummaryIntent.ConfirmDiscard -> confirmDiscard()
+      SummaryIntent.ConfirmRegenerate -> confirmRegenerate()
+      SummaryIntent.DismissConfirm -> local.update { it.copy(confirm = null) }
+      SummaryIntent.DiscardForLeave -> local.value = LocalUi()
     }
   }
 
@@ -100,7 +100,7 @@ class MemoryViewModel(
     when {
       open != null && (open.snippetId == snippetId || open.saving) -> Unit
       open != null && open.changed ->
-        local.update { it.copy(confirm = MemoryConfirm.DiscardEdit(AfterDiscard.StartEdit(snippetId))) }
+        local.update { it.copy(confirm = SummaryConfirm.DiscardEdit(AfterDiscard.StartEdit(snippetId))) }
       else -> page.findSnippet(snippetId)?.let { snippet ->
         local.value = LocalUi(edit = SnippetEdit(snippetId, savedText = snippet.text, typed = snippet.text))
       }
@@ -129,7 +129,7 @@ class MemoryViewModel(
     when {
       open != null && open.saving -> Unit
       open != null && open.changed ->
-        local.update { it.copy(confirm = MemoryConfirm.DiscardEdit(AfterDiscard.Regenerate(snippetId))) }
+        local.update { it.copy(confirm = SummaryConfirm.DiscardEdit(AfterDiscard.Regenerate(snippetId))) }
       else -> {
         if (open != null) local.update { it.copy(edit = null) }
         proceedToRegenerate(page, snippetId)
@@ -137,17 +137,17 @@ class MemoryViewModel(
     }
   }
 
-  private fun proceedToRegenerate(page: MemoryPage, snippetId: Uuid) {
+  private fun proceedToRegenerate(page: SummaryPage, snippetId: Uuid) {
     val snippet = page.findSnippet(snippetId) ?: return
     if (snippet.edited) {
-      local.update { it.copy(confirm = MemoryConfirm.RegenerateEdited(snippetId, snippet.range)) }
+      local.update { it.copy(confirm = SummaryConfirm.RegenerateEdited(snippetId, snippet.range)) }
     } else {
       viewModelScope.launch { scheduler.regenerate(snippetId) }
     }
   }
 
   private fun confirmDiscard() {
-    val discard = local.value.confirm as? MemoryConfirm.DiscardEdit ?: return
+    val discard = local.value.confirm as? SummaryConfirm.DiscardEdit ?: return
     local.value = LocalUi()
     val page = currentPage() ?: return
     when (val after = discard.after) {
@@ -160,12 +160,12 @@ class MemoryViewModel(
   }
 
   private fun confirmRegenerate() {
-    val regen = local.value.confirm as? MemoryConfirm.RegenerateEdited ?: return
+    val regen = local.value.confirm as? SummaryConfirm.RegenerateEdited ?: return
     local.update { it.copy(confirm = null) }
     viewModelScope.launch { scheduler.regenerate(regen.snippetId) }
   }
 
-  private fun currentPage(): MemoryPage? = (state.value as? MemoryUiState.Shown)?.page
+  private fun currentPage(): SummaryPage? = (state.value as? SummaryUiState.Shown)?.page
 }
 
 private fun LocalUi.withTyped(text: String): LocalUi {
@@ -177,7 +177,7 @@ private fun LocalUi.withTyped(text: String): LocalUi {
 private fun LocalUi.afterCancel(shownEdit: SnippetEdit?): LocalUi {
   val current = shownEdit?.takeUnless { it.saving } ?: return this
   return if (current.changed && !current.gone) {
-    copy(confirm = MemoryConfirm.DiscardEdit(AfterDiscard.CloseEdit))
+    copy(confirm = SummaryConfirm.DiscardEdit(AfterDiscard.CloseEdit))
   } else {
     LocalUi()
   }
@@ -193,15 +193,15 @@ private fun LocalUi.afterSave(snippetId: Uuid, result: SnippetWriteResult): Loca
   }
 }
 
-private fun toUiState(load: MemoryLoad, ui: LocalUi): MemoryUiState = when (load) {
-  MemoryLoad.Loading -> MemoryUiState.Loading
-  MemoryLoad.Gone -> MemoryUiState.Gone
-  MemoryLoad.CouldNotLoad -> MemoryUiState.CouldNotLoad
-  is MemoryLoad.Ready -> MemoryUiState.Shown(buildPage(load.chatId, load.stored, load.live, ui))
+private fun toUiState(load: SummaryLoad, ui: LocalUi): SummaryUiState = when (load) {
+  SummaryLoad.Loading -> SummaryUiState.Loading
+  SummaryLoad.Gone -> SummaryUiState.Gone
+  SummaryLoad.CouldNotLoad -> SummaryUiState.CouldNotLoad
+  is SummaryLoad.Ready -> SummaryUiState.Shown(buildPage(load.chatId, load.stored, load.live, ui))
 }
 
-private fun buildPage(chatId: Uuid, data: ChatAndStored, runtime: SchedulerSnapshot, ui: LocalUi): MemoryPage {
-  val layers = buildMemoryLayers(data.snippets, data.messages)
+private fun buildPage(chatId: Uuid, data: ChatAndStored, runtime: SchedulerSnapshot, ui: LocalUi): SummaryPage {
+  val layers = buildSummaryLayers(data.snippets, data.messages)
   val allIds = data.snippets.mapTo(mutableSetOf()) { it.id }
   val activeEdit = ui.edit?.takeUnless { data.readOnly }?.let { open ->
     if (open.snippetId in allIds) open else open.copy(saving = false, gone = true)
@@ -210,7 +210,7 @@ private fun buildPage(chatId: Uuid, data: ChatAndStored, runtime: SchedulerSnaps
   val presetLeftOut = data.preset?.takeIf { !data.readOnly && runtime.summaryLeftOut && topCount > 0 }?.let {
     PresetLeftOut(it.id, it.name, topCount)
   }
-  return MemoryPage(
+  return SummaryPage(
     chatId = chatId,
     readOnly = data.readOnly,
     snippetMessages = data.settings.snippetMessages,

@@ -1,4 +1,4 @@
-package dev.marzahn.gloriana.ui.memory
+package dev.marzahn.gloriana.ui.summary
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
@@ -58,22 +58,22 @@ private val SCREEN_WIDTH = 420.dp
 private val SCREEN_HEIGHT = 900.dp
 
 @OptIn(ExperimentalTestApi::class)
-class MemoryScreenTest {
+class SummaryScreenTest {
   @Test
   fun rendersLayersStaleMarksBuiltFromSourcesAndWarnings() = runComposeUiTest {
     val logId = UuidV7IdFactory.newId()
     val presetId = UuidV7IdFactory.newId()
     val page = layeredPageWithWarnings(logId, presetId)
-    val intents = mutableListOf<MemoryIntent>()
+    val intents = mutableListOf<SummaryIntent>()
     var openedPreset: Uuid? = null
     var openedLog: Uuid? = null
 
     setContent {
       GlorianaTheme(dark = false, widthClass = WidthClass.Compact) {
         Box(Modifier.size(SCREEN_WIDTH, SCREEN_HEIGHT)) {
-          MemoryContent(
-            MemoryUiState.Shown(page),
-            MemoryActions({}, {}, { openedPreset = it }, { openedLog = it }, { intents += it }),
+          SummaryContent(
+            SummaryUiState.Shown(page),
+            SummaryActions({}, {}, { openedPreset = it }, { openedLog = it }, { intents += it }),
           )
         }
       }
@@ -89,7 +89,7 @@ class MemoryScreenTest {
     onNodeWithText("Merged overview of the early scenes.").assertIsDisplayed()
 
     onNodeWithText(runBlocking { getString(Res.string.summary_try_now) }).performClick()
-    assertEquals<List<MemoryIntent>>(listOf(MemoryIntent.TryNow), intents)
+    assertEquals<List<SummaryIntent>>(listOf(SummaryIntent.TryNow), intents)
     onNodeWithText(runBlocking { getString(Res.string.see_the_log) }).performClick()
     assertEquals(logId, openedLog)
     onNodeWithText("Open Storyteller").performClick()
@@ -104,7 +104,7 @@ class MemoryScreenTest {
   fun inlineEditorRefusesEmptyEnablesSaveOnChangeAndConfirmsRegenerate() = runComposeUiTest {
     val chatId = UuidV7IdFactory.newId()
     val snippetId = UuidV7IdFactory.newId()
-    val snippet = MemorySnippet(
+    val snippet = SummarySnippet(
       id = snippetId,
       layer = 0,
       position = 0,
@@ -118,7 +118,7 @@ class MemoryScreenTest {
     var current by mutableStateOf(
       samplePage(
         chatId = chatId,
-        layers = listOf(MemoryLayer(0, listOf(snippet))),
+        layers = listOf(SummaryLayer(0, listOf(snippet))),
         edit = SnippetEdit(snippetId, savedText = "Original summary", typed = "Original summary"),
       ),
     )
@@ -126,19 +126,19 @@ class MemoryScreenTest {
     setContent {
       GlorianaTheme(dark = true, widthClass = WidthClass.Compact) {
         Box(Modifier.size(SCREEN_WIDTH, SCREEN_HEIGHT)) {
-          MemoryContent(
-            MemoryUiState.Shown(current),
-            MemoryActions(
+          SummaryContent(
+            SummaryUiState.Shown(current),
+            SummaryActions(
               onBack = {},
               onOpenSettings = {},
               onOpenPreset = {},
               onOpenLog = {},
               onIntent = { intent ->
                 when (intent) {
-                  is MemoryIntent.TypeEdit -> current = current.copy(
+                  is SummaryIntent.TypeEdit -> current = current.copy(
                     edit = current.edit?.copy(typed = intent.text, emptyError = false),
                   )
-                  MemoryIntent.SaveEdit -> if (current.edit?.typed?.isBlank() == true) {
+                  SummaryIntent.SaveEdit -> if (current.edit?.typed?.isBlank() == true) {
                     current = current.copy(edit = current.edit?.copy(emptyError = true))
                   }
                   else -> Unit
@@ -160,7 +160,7 @@ class MemoryScreenTest {
 
     current = current.copy(
       edit = null,
-      confirm = MemoryConfirm.RegenerateEdited(snippetId, DisplayRange(1, 3)),
+      confirm = SummaryConfirm.RegenerateEdited(snippetId, DisplayRange(1, 3)),
     )
     onNodeWithText(runBlocking { getString(Res.string.summary_regenerate_confirm_title) }).assertIsDisplayed()
   }
@@ -168,7 +168,7 @@ class MemoryScreenTest {
   @Test
   fun readOnlyAndEmptyStatesRenderExpectedCopyWithoutEditButtons() = runComposeUiTest {
     val chatId = UuidV7IdFactory.newId()
-    val snippet = MemorySnippet(
+    val snippet = SummarySnippet(
       id = UuidV7IdFactory.newId(),
       layer = 0,
       position = 0,
@@ -183,16 +183,16 @@ class MemoryScreenTest {
       samplePage(
         chatId = chatId,
         readOnly = true,
-        layers = listOf(MemoryLayer(0, listOf(snippet))),
+        layers = listOf(SummaryLayer(0, listOf(snippet))),
       ),
     )
 
     setContent {
       GlorianaTheme(dark = false, widthClass = WidthClass.Compact) {
         Box(Modifier.size(SCREEN_WIDTH, SCREEN_HEIGHT)) {
-          MemoryContent(
-            MemoryUiState.Shown(current),
-            MemoryActions({}, {}, {}, {}, {}),
+          SummaryContent(
+            SummaryUiState.Shown(current),
+            SummaryActions({}, {}, {}, {}, {}),
           )
         }
       }
@@ -218,7 +218,7 @@ class MemoryScreenTest {
   fun regenerationRetryButtonIsDisabledWhileSummaryRuns() = runComposeUiTest {
     val chatId = UuidV7IdFactory.newId()
     val snippetId = UuidV7IdFactory.newId()
-    val snippet = MemorySnippet(
+    val snippet = SummarySnippet(
       id = snippetId,
       layer = 0,
       position = 0,
@@ -231,7 +231,7 @@ class MemoryScreenTest {
     )
     val page = samplePage(
       chatId = chatId,
-      layers = listOf(MemoryLayer(0, listOf(snippet))),
+      layers = listOf(SummaryLayer(0, listOf(snippet))),
       running = true,
       regenerationFailures = mapOf(snippetId to SummaryFailure.Failed),
     )
@@ -239,7 +239,7 @@ class MemoryScreenTest {
     setContent {
       GlorianaTheme(dark = false, widthClass = WidthClass.Compact) {
         Box(Modifier.size(SCREEN_WIDTH, SCREEN_HEIGHT)) {
-          MemoryContent(MemoryUiState.Shown(page), MemoryActions({}, {}, {}, {}, {}))
+          SummaryContent(SummaryUiState.Shown(page), SummaryActions({}, {}, {}, {}, {}))
         }
       }
     }
@@ -248,14 +248,14 @@ class MemoryScreenTest {
   }
 }
 
-private fun layeredPageWithWarnings(logId: Uuid, presetId: Uuid): MemoryPage {
+private fun layeredPageWithWarnings(logId: Uuid, presetId: Uuid): SummaryPage {
   val conn = Connection(
     id = UuidV7IdFactory.newId(),
     fields = ConnectionFields("Main", ApiFormat.OpenAiChatCompletions, "https://example.test", "gpt-4o"),
     key = null,
     headers = emptyList(),
   )
-  val source = MemorySnippet(
+  val source = SummarySnippet(
     id = UuidV7IdFactory.newId(),
     layer = 0,
     position = 0,
@@ -266,7 +266,7 @@ private fun layeredPageWithWarnings(logId: Uuid, presetId: Uuid): MemoryPage {
     hiddenCount = 1,
     sources = emptyList(),
   )
-  val parent = MemorySnippet(
+  val parent = SummarySnippet(
     id = UuidV7IdFactory.newId(),
     layer = 1,
     position = 0,
@@ -279,7 +279,7 @@ private fun layeredPageWithWarnings(logId: Uuid, presetId: Uuid): MemoryPage {
   )
   return samplePage(
     chatId = UuidV7IdFactory.newId(),
-    layers = listOf(MemoryLayer(1, listOf(parent))),
+    layers = listOf(SummaryLayer(1, listOf(parent))),
     chatFailure = SummaryFailure.Host(ModelApiError.Unreachable, conn, logId),
     presetLeftOut = PresetLeftOut(presetId, "Storyteller", snippetCount = 1),
     keptLogs = setOf(logId),
@@ -289,14 +289,14 @@ private fun layeredPageWithWarnings(logId: Uuid, presetId: Uuid): MemoryPage {
 private fun samplePage(
   chatId: Uuid,
   readOnly: Boolean = false,
-  layers: List<MemoryLayer> = emptyList(),
+  layers: List<SummaryLayer> = emptyList(),
   running: Boolean = false,
   chatFailure: SummaryFailure? = null,
   presetLeftOut: PresetLeftOut? = null,
   keptLogs: Set<Uuid> = emptySet(),
   edit: SnippetEdit? = null,
   regenerationFailures: Map<Uuid, SummaryFailure> = emptyMap(),
-): MemoryPage = MemoryPage(
+): SummaryPage = SummaryPage(
   chatId = chatId,
   readOnly = readOnly,
   snippetMessages = 3,

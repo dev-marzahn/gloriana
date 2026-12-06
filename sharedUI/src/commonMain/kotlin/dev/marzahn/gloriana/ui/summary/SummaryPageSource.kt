@@ -1,4 +1,4 @@
-package dev.marzahn.gloriana.ui.memory
+package dev.marzahn.gloriana.ui.summary
 
 import dev.marzahn.gloriana.logic.characters.CharacterRepository
 import dev.marzahn.gloriana.logic.chat.Chat
@@ -26,14 +26,14 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onStart
 import kotlin.uuid.Uuid
 
-internal sealed interface MemoryLoad {
-  data object Loading : MemoryLoad
+internal sealed interface SummaryLoad {
+  data object Loading : SummaryLoad
 
-  data object Gone : MemoryLoad
+  data object Gone : SummaryLoad
 
-  data object CouldNotLoad : MemoryLoad
+  data object CouldNotLoad : SummaryLoad
 
-  class Ready(val chatId: Uuid, val stored: ChatAndStored, val live: SchedulerSnapshot) : MemoryLoad
+  class Ready(val chatId: Uuid, val stored: ChatAndStored, val live: SchedulerSnapshot) : SummaryLoad
 }
 
 internal class NamedPreset(val id: Uuid, val name: String)
@@ -73,7 +73,7 @@ private class FailureAndLogs(
 )
 
 @OptIn(ExperimentalCoroutinesApi::class)
-class MemoryPageSource(
+class SummaryPageSource(
   private val chats: ChatRepository,
   private val characters: CharacterRepository,
   private val presets: PresetRepository,
@@ -83,12 +83,12 @@ class MemoryPageSource(
   private val replies: ReplyWriter,
   private val contextLogs: ContextLogs,
 ) {
-  internal fun observe(chatId: Uuid): Flow<MemoryLoad> = chats.chat(chatId)
-    .flatMapLatest { chat -> if (chat == null) flowOf(MemoryLoad.Gone) else observeReady(chat) }
-    .onStart { emit(MemoryLoad.Loading) }
-    .catch { emit(MemoryLoad.CouldNotLoad) }
+  internal fun observe(chatId: Uuid): Flow<SummaryLoad> = chats.chat(chatId)
+    .flatMapLatest { chat -> if (chat == null) flowOf(SummaryLoad.Gone) else observeReady(chat) }
+    .onStart { emit(SummaryLoad.Loading) }
+    .catch { emit(SummaryLoad.CouldNotLoad) }
 
-  private fun observeReady(chat: Chat): Flow<MemoryLoad> {
+  private fun observeReady(chat: Chat): Flow<SummaryLoad> {
     val meta = combine(readOnlyOf(chat), presetOf(chat), settings.observe(), ::ChatMeta)
     val history = combine(
       snippets.observeSnippets(chat.id),
@@ -121,7 +121,7 @@ class MemoryPageSource(
         f.keptLogs,
       )
     }
-    return combine(stored, live) { data, runtime -> MemoryLoad.Ready(chat.id, data, runtime) }
+    return combine(stored, live) { data, runtime -> SummaryLoad.Ready(chat.id, data, runtime) }
   }
 
   private fun readOnlyOf(chat: Chat): Flow<Boolean> {

@@ -1,4 +1,4 @@
-package dev.marzahn.gloriana.ui.memory
+package dev.marzahn.gloriana.ui.summary
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
@@ -99,9 +99,9 @@ internal fun LayerHeading(layer: Int, count: Int, modifier: Modifier = Modifier)
 
 @Composable
 internal fun SnippetCard(
-  snippet: MemorySnippet,
-  page: MemoryPage,
-  actions: MemoryActions,
+  snippet: SummarySnippet,
+  page: SummaryPage,
+  actions: SummaryActions,
   modifier: Modifier = Modifier,
   nested: Boolean = false,
 ) {
@@ -140,10 +140,10 @@ internal fun SnippetCard(
 
 @Composable
 private fun SnippetCardBody(
-  snippet: MemorySnippet,
-  page: MemoryPage,
+  snippet: SummarySnippet,
+  page: SummaryPage,
   panelColor: Color,
-  actions: MemoryActions,
+  actions: SummaryActions,
 ) {
   val isRegenerating = page.regeneratingId == snippet.id
   val edit = page.edit?.takeIf { it.snippetId == snippet.id }
@@ -173,7 +173,7 @@ private fun SnippetCardBody(
         label = stringResource(Res.string.retry),
         enabled = !page.running,
         running = isRegenerating,
-        onClick = { actions.onIntent(MemoryIntent.RequestRegenerate(snippet.id)) },
+        onClick = { actions.onIntent(SummaryIntent.RequestRegenerate(snippet.id)) },
       ),
       keptLogs = page.keptLogs,
       onOpenLog = actions.onOpenLog,
@@ -184,15 +184,15 @@ private fun SnippetCardBody(
       snippet = snippet,
       isRegenerating = isRegenerating,
       anyRunning = page.running,
-      onEdit = { actions.onIntent(MemoryIntent.StartEdit(snippet.id)) },
-      onRegenerate = { actions.onIntent(MemoryIntent.RequestRegenerate(snippet.id)) },
+      onEdit = { actions.onIntent(SummaryIntent.StartEdit(snippet.id)) },
+      onRegenerate = { actions.onIntent(SummaryIntent.RequestRegenerate(snippet.id)) },
     )
   }
 }
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun SnippetTopRow(snippet: MemorySnippet, isRegenerating: Boolean) {
+private fun SnippetTopRow(snippet: SummarySnippet, isRegenerating: Boolean) {
   val colors = GlorianaTheme.colors
   val spacing = GlorianaTheme.spacing
   val rangeText = snippet.range?.let { range ->
@@ -256,7 +256,7 @@ private fun StaleReasonLine(layer: Int) {
 }
 
 @Composable
-private fun BuiltFromSection(snippet: MemorySnippet, page: MemoryPage, actions: MemoryActions) {
+private fun BuiltFromSection(snippet: SummarySnippet, page: SummaryPage, actions: SummaryActions) {
   var expanded by rememberSaveable(snippet.id.toString()) { mutableStateOf(false) }
   val count = snippet.sources.size
   Column(verticalArrangement = Arrangement.spacedBy(GlorianaTheme.spacing.s8)) {
@@ -277,7 +277,7 @@ private fun BuiltFromSection(snippet: MemorySnippet, page: MemoryPage, actions: 
 
 @Composable
 private fun SnippetActions(
-  snippet: MemorySnippet,
+  snippet: SummarySnippet,
   isRegenerating: Boolean,
   anyRunning: Boolean,
   onEdit: () -> Unit,
@@ -316,7 +316,7 @@ private fun SnippetActions(
 }
 
 @Composable
-private fun spokenSnippetGroup(snippet: MemorySnippet): String {
+private fun spokenSnippetGroup(snippet: SummarySnippet): String {
   val range = snippet.range
   val base = when {
     range == null -> stringResource(Res.string.summary_spoken_group_no_range, snippet.layer)

@@ -56,7 +56,6 @@ import dev.marzahn.gloriana.ui.files.SavedFileType
 import dev.marzahn.gloriana.ui.files.proposedFileName
 import dev.marzahn.gloriana.ui.files.rememberFileSaver
 import dev.marzahn.gloriana.ui.lorebooks.attach.LorebookChange
-import dev.marzahn.gloriana.ui.memory.openMemory
 import dev.marzahn.gloriana.ui.navigation.Destination
 import dev.marzahn.gloriana.ui.navigation.GuardUnsavedChanges
 import dev.marzahn.gloriana.ui.navigation.LocalScreenInsets
@@ -73,6 +72,7 @@ import dev.marzahn.gloriana.ui.resources.discard_edit_text
 import dev.marzahn.gloriana.ui.resources.discard_edit_title
 import dev.marzahn.gloriana.ui.settings.shortcuts.openShortcutButtons
 import dev.marzahn.gloriana.ui.settings.summary.openSummarySettings
+import dev.marzahn.gloriana.ui.summary.openSummary
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.first
@@ -198,7 +198,7 @@ fun ChatScreen(id: Uuid, modifier: Modifier = Modifier, viewModel: ChatViewModel
     onAddShortcuts = { leaving { navigator.openShortcutButtons() } },
     onOpenContextLogs = { leaving { navigator.openContextLogs(id) } },
     onOpenLog = { logId -> leaving { navigator.openContextLog(ContextLogRoute(id, logId, LogOpenedFrom.Chat)) } },
-    onOpenSummary = { leaving { navigator.openMemory(id) } },
+    onOpenSummary = { leaving { navigator.openSummary(id) } },
     onOpenSummarySettings = { leaving { navigator.openSummarySettings() } },
     onOpenPreset = { presetId -> leaving { navigator.openPreset(presetId) } },
     leaving = leaving,

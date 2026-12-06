@@ -1,4 +1,4 @@
-package dev.marzahn.gloriana.ui.memory
+package dev.marzahn.gloriana.ui.summary
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -81,7 +81,7 @@ private const val SUMMARY_MACRO = "{{summary}}"
 
 @Composable
 internal fun SummaryStatusPanel(
-  page: MemoryPage,
+  page: SummaryPage,
   onOpenSettings: () -> Unit,
   modifier: Modifier = Modifier,
 ) {
@@ -119,7 +119,7 @@ internal fun SummaryStatusPanel(
 }
 
 @Composable
-private fun StatusSubtitle(page: MemoryPage) {
+private fun StatusSubtitle(page: SummaryPage) {
   val colors = GlorianaTheme.colors
   val bodyMedium = GlorianaTheme.type.material.bodyMedium
   when {

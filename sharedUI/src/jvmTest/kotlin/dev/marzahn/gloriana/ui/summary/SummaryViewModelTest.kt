@@ -1,4 +1,4 @@
-package dev.marzahn.gloriana.ui.memory
+package dev.marzahn.gloriana.ui.summary
 
 import com.sun.net.httpserver.HttpServer
 import dev.marzahn.gloriana.logic.characters.CharacterDeletes
@@ -50,19 +50,19 @@ private const val WAIT_MILLIS = 15_000L
 private const val HTTP_OK = 200
 
 @OptIn(ExperimentalCoroutinesApi::class)
-class MemoryViewModelTest {
+class SummaryViewModelTest {
   @BeforeTest
   fun main() = Dispatchers.setMain(UnconfinedTestDispatcher())
 
   @AfterTest
   fun reset() = Dispatchers.resetMain()
 
-  private suspend fun MemoryViewModel.shownWhen(holds: (MemoryPage) -> Boolean): MemoryPage =
-    withTimeout(WAIT_MILLIS) { state.first { it is MemoryUiState.Shown && holds(it.page) } }
-      .let { assertIs<MemoryUiState.Shown>(it).page }
+  private suspend fun SummaryViewModel.shownWhen(holds: (SummaryPage) -> Boolean): SummaryPage =
+    withTimeout(WAIT_MILLIS) { state.first { it is SummaryUiState.Shown && holds(it.page) } }
+      .let { assertIs<SummaryUiState.Shown>(it).page }
 
   @Test
-  fun buildMemoryLayersOrdersDeepestFirstComputesOneBasedRangesAndHiddenCounts() {
+  fun buildSummaryLayersOrdersDeepestFirstComputesOneBasedRangesAndHiddenCounts() {
     val chatId = UuidV7IdFactory.newId()
     val l0a = UuidV7IdFactory.newId()
     val l0b = UuidV7IdFactory.newId()
@@ -76,7 +76,7 @@ class MemoryViewModelTest {
     )
     val messages = (0L..7L).map { pos -> sampleMessage(pos, hidden = pos == 1L || pos == 4L) }
 
-    val layers = buildMemoryLayers(snippets, messages)
+    val layers = buildSummaryLayers(snippets, messages)
     assertEquals(listOf(1, 0), layers.map { it.layer })
     val top1 = layers[0].snippets.single()
     assertEquals(DisplayRange(1, 6), top1.range)
@@ -94,7 +94,7 @@ class MemoryViewModelTest {
   }
 
   @Test
-  fun buildMemoryLayersNumbersRangesByChatOrderAcrossDeletedMessageGaps() {
+  fun buildSummaryLayersNumbersRangesByChatOrderAcrossDeletedMessageGaps() {
     val chatId = UuidV7IdFactory.newId()
     val keptId = UuidV7IdFactory.newId()
     val emptiedId = UuidV7IdFactory.newId()
@@ -104,7 +104,7 @@ class MemoryViewModelTest {
     )
     val messages = (0L..9L).filter { it != 2L }.map { pos -> sampleMessage(pos) }
 
-    val layer0 = buildMemoryLayers(snippets, messages).single().snippets
+    val layer0 = buildSummaryLayers(snippets, messages).single().snippets
     assertEquals(DisplayRange(6, 8), layer0.single { it.id == keptId }.range)
     assertNull(layer0.single { it.id == emptiedId }.range)
   }
@@ -113,7 +113,7 @@ class MemoryViewModelTest {
   fun emptyChatShowsCountdownAndNoSnippets() = LiveLibrary.use { library ->
     runBlocking {
       val (_, chatId) = seedChat(library)
-      val vm = library.koin.get<MemoryViewModel>()
+      val vm = library.koin.get<SummaryViewModel>()
       vm.show(chatId)
       val page = vm.shownWhen { true }
 
@@ -129,27 +129,27 @@ class MemoryViewModelTest {
     LocalSummaryHost().use { host ->
       runBlocking {
         val (_, chatId) = seedTwoLayerChat(library, host)
-        val vm = library.koin.get<MemoryViewModel>()
+        val vm = library.koin.get<SummaryViewModel>()
         vm.show(chatId)
         val initial = vm.shownWhen { it.layers.any { layer -> layer.layer == 1 } }
         val parent = initial.layers.first { it.layer == 1 }.snippets.first()
         val l0 = parent.sources.first()
         assertFalse(parent.stale)
 
-        vm.on(MemoryIntent.StartEdit(l0.id))
+        vm.on(SummaryIntent.StartEdit(l0.id))
         val editing = vm.shownWhen { it.edit?.snippetId == l0.id }
         assertEquals(l0.text, editing.edit?.typed)
 
-        vm.on(MemoryIntent.TypeEdit("   "))
-        vm.on(MemoryIntent.SaveEdit)
+        vm.on(SummaryIntent.TypeEdit("   "))
+        vm.on(SummaryIntent.SaveEdit)
         assertTrue(vm.shownWhen { it.edit?.emptyError == true }.edit?.emptyError == true)
 
-        vm.on(MemoryIntent.CancelEdit)
-        assertIs<MemoryConfirm.DiscardEdit>(vm.shownWhen { it.confirm is MemoryConfirm.DiscardEdit }.confirm)
-        vm.on(MemoryIntent.DismissConfirm)
+        vm.on(SummaryIntent.CancelEdit)
+        assertIs<SummaryConfirm.DiscardEdit>(vm.shownWhen { it.confirm is SummaryConfirm.DiscardEdit }.confirm)
+        vm.on(SummaryIntent.DismissConfirm)
 
-        vm.on(MemoryIntent.TypeEdit("Edited source text"))
-        vm.on(MemoryIntent.SaveEdit)
+        vm.on(SummaryIntent.TypeEdit("Edited source text"))
+        vm.on(SummaryIntent.SaveEdit)
         val afterSave = vm.shownWhen {
           it.edit == null && it.layers.first { l -> l.layer == 1 }.snippets.first().stale
         }
@@ -169,13 +169,13 @@ class MemoryViewModelTest {
     LocalSummaryHost().use { host ->
       runBlocking {
         val (_, chatId) = seedSingleSnippetChat(library, host)
-        val vm = library.koin.get<MemoryViewModel>()
+        val vm = library.koin.get<SummaryViewModel>()
         vm.show(chatId)
         val initial = vm.shownWhen { it.hasSnippets }
         val snippetId = initial.layers.single().snippets.single().id
 
-        vm.on(MemoryIntent.StartEdit(snippetId))
-        vm.on(MemoryIntent.TypeEdit("Work in progress edit"))
+        vm.on(SummaryIntent.StartEdit(snippetId))
+        vm.on(SummaryIntent.TypeEdit("Work in progress edit"))
         vm.shownWhen { it.edit?.typed == "Work in progress edit" }
 
         sendTurns(library, chatId, count = 2)
@@ -195,12 +195,12 @@ class MemoryViewModelTest {
     LocalSummaryHost().use { host ->
       runBlocking {
         val (_, chatId) = seedSingleSnippetChat(library, host)
-        val vm = library.koin.get<MemoryViewModel>()
+        val vm = library.koin.get<SummaryViewModel>()
         vm.show(chatId)
         val snippetId = vm.shownWhen { it.hasSnippets }.layers.single().snippets.single().id
 
-        vm.on(MemoryIntent.StartEdit(snippetId))
-        vm.on(MemoryIntent.TypeEdit("Draft that must not vanish"))
+        vm.on(SummaryIntent.StartEdit(snippetId))
+        vm.on(SummaryIntent.TypeEdit("Draft that must not vanish"))
         vm.shownWhen { it.edit?.typed == "Draft that must not vanish" }
 
         val firstMsgId = library.koin.get<ChatRepository>().messages(chatId).first().first().id
@@ -210,11 +210,11 @@ class MemoryViewModelTest {
         assertEquals("Draft that must not vanish", afterRecall.edit?.typed)
         assertTrue(afterRecall.edit?.gone == true)
 
-        vm.on(MemoryIntent.SaveEdit)
+        vm.on(SummaryIntent.SaveEdit)
         val afterBlockedSave = vm.shownWhen { it.edit?.gone == true && !it.edit.saving }
         assertEquals("Draft that must not vanish", afterBlockedSave.edit?.typed)
 
-        vm.on(MemoryIntent.CancelEdit)
+        vm.on(SummaryIntent.CancelEdit)
         assertNull(vm.shownWhen { it.edit == null }.edit)
       }
     }
@@ -225,12 +225,12 @@ class MemoryViewModelTest {
     LocalSummaryHost().use { host ->
       runBlocking {
         val (_, chatId) = seedSingleSnippetChat(library, host)
-        val vm = library.koin.get<MemoryViewModel>()
+        val vm = library.koin.get<SummaryViewModel>()
         vm.show(chatId)
         val snippetId = vm.shownWhen { it.hasSnippets }.layers.single().snippets.single().id
 
-        vm.on(MemoryIntent.StartEdit(snippetId))
-        vm.on(MemoryIntent.TypeEdit("Edit racing with recall"))
+        vm.on(SummaryIntent.StartEdit(snippetId))
+        vm.on(SummaryIntent.TypeEdit("Edit racing with recall"))
         vm.shownWhen { it.edit?.typed == "Edit racing with recall" }
 
         val firstMsgId = library.koin.get<ChatRepository>().messages(chatId).first().first().id
@@ -262,16 +262,16 @@ class MemoryViewModelTest {
           settings.save(settings.current().copy(summaryConnection = SummaryConnection.Chosen(broken.id))),
         )
 
-        val vm = library.koin.get<MemoryViewModel>()
+        val vm = library.koin.get<SummaryViewModel>()
         vm.show(chatId)
         vm.shownWhen { it.layers.singleOrNull()?.snippets?.singleOrNull()?.edited == true }
 
-        vm.on(MemoryIntent.RequestRegenerate(snippetId))
-        val confirm = vm.shownWhen { it.confirm is MemoryConfirm.RegenerateEdited }.confirm
-        assertIs<MemoryConfirm.RegenerateEdited>(confirm)
+        vm.on(SummaryIntent.RequestRegenerate(snippetId))
+        val confirm = vm.shownWhen { it.confirm is SummaryConfirm.RegenerateEdited }.confirm
+        assertIs<SummaryConfirm.RegenerateEdited>(confirm)
         assertEquals(snippetId, confirm.snippetId)
 
-        vm.on(MemoryIntent.ConfirmRegenerate)
+        vm.on(SummaryIntent.ConfirmRegenerate)
         val failed = vm.shownWhen { !it.running && snippetId in it.regenerationFailures }
         assertIs<SummaryFailure.Host>(failed.regenerationFailures[snippetId])
         assertNull(failed.chatFailure)
@@ -287,7 +287,7 @@ class MemoryViewModelTest {
         val snippetId = library.koin.get<SnippetRepository>().summary(chatId).single().id
         library.koin.get<CharacterDeletes>().delete(characterId, ChatsOfDeletedCharacter.Keep)
 
-        val vm = library.koin.get<MemoryViewModel>()
+        val vm = library.koin.get<SummaryViewModel>()
         vm.show(chatId)
         val page = vm.shownWhen { it.readOnly && it.hasSnippets }
 
@@ -295,7 +295,7 @@ class MemoryViewModelTest {
         assertNull(page.chatFailure)
         assertNull(page.presetLeftOut)
 
-        vm.on(MemoryIntent.StartEdit(snippetId))
+        vm.on(SummaryIntent.StartEdit(snippetId))
         assertNull(vm.shownWhen { true }.edit)
       }
     }

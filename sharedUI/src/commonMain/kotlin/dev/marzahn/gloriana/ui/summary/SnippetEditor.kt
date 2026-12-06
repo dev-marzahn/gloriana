@@ -1,4 +1,4 @@
-package dev.marzahn.gloriana.ui.memory
+package dev.marzahn.gloriana.ui.summary
 
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
@@ -49,7 +49,7 @@ import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import org.jetbrains.compose.resources.stringResource
 
 @Composable
-internal fun SnippetEditor(edit: SnippetEdit, onIntent: (MemoryIntent) -> Unit) {
+internal fun SnippetEditor(edit: SnippetEdit, onIntent: (SummaryIntent) -> Unit) {
   val spacing = GlorianaTheme.spacing
   val field = remember(edit.snippetId) { FocusRequester() }
   val outside = remember(edit.snippetId) { FocusRequester() }
@@ -57,14 +57,14 @@ internal fun SnippetEditor(edit: SnippetEdit, onIntent: (MemoryIntent) -> Unit) 
   NavigationBackHandler(
     state = rememberNavigationEventState(NavigationEventInfo.None),
     isBackEnabled = !edit.saving,
-    onBackCompleted = { onIntent(MemoryIntent.CancelEdit) },
+    onBackCompleted = { onIntent(SummaryIntent.CancelEdit) },
   )
   Column(
     Modifier
       .fillMaxWidth()
       .focusRequester(outside)
       .focusable()
-      .onKeyEvent { event -> event.isPress(Key.Escape).also { if (it) onIntent(MemoryIntent.CancelEdit) } },
+      .onKeyEvent { event -> event.isPress(Key.Escape).also { if (it) onIntent(SummaryIntent.CancelEdit) } },
     verticalArrangement = Arrangement.spacedBy(spacing.s8),
     horizontalAlignment = Alignment.End,
   ) {
@@ -101,18 +101,18 @@ private fun SnippetEditField(
   emptyError: String?,
   field: FocusRequester,
   outside: FocusRequester,
-  onIntent: (MemoryIntent) -> Unit,
+  onIntent: (SummaryIntent) -> Unit,
 ) {
   val bodySize = GlorianaTheme.type.material.bodyMedium.fontSize
   GlorianaTextField(
     value = edit.typed,
-    onValueChange = { onIntent(MemoryIntent.TypeEdit(it)) },
+    onValueChange = { onIntent(SummaryIntent.TypeEdit(it)) },
     modifier = Modifier
       .fillMaxWidth()
       .focusRequester(field)
       .onPreviewKeyEvent { event ->
         when {
-          event.isPress(Key.Enter) && event.isCommandPressed -> true.also { onIntent(MemoryIntent.SaveEdit) }
+          event.isPress(Key.Enter) && event.isCommandPressed -> true.also { onIntent(SummaryIntent.SaveEdit) }
           event.isPress(Key.Escape) -> true.also { outside.requestFocus() }
           else -> false
         }
@@ -126,17 +126,17 @@ private fun SnippetEditField(
 }
 
 @Composable
-private fun SnippetEditButtons(saving: Boolean, canSave: Boolean, onIntent: (MemoryIntent) -> Unit) {
+private fun SnippetEditButtons(saving: Boolean, canSave: Boolean, onIntent: (SummaryIntent) -> Unit) {
   Row(horizontalArrangement = Arrangement.spacedBy(GlorianaTheme.spacing.s8)) {
     GlorianaButton(
       stringResource(Res.string.cancel),
-      { onIntent(MemoryIntent.CancelEdit) },
+      { onIntent(SummaryIntent.CancelEdit) },
       kind = ButtonKind.Ghost,
       enabled = !saving,
     )
     GlorianaButton(
       stringResource(if (saving) Res.string.saving else Res.string.save),
-      { onIntent(MemoryIntent.SaveEdit) },
+      { onIntent(SummaryIntent.SaveEdit) },
       kind = ButtonKind.Primary,
       icon = Res.drawable.ic_check_20,
       enabled = canSave && !saving,
