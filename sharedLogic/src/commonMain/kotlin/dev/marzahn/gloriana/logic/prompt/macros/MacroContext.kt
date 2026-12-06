@@ -42,18 +42,21 @@ class MacroContext private constructor(
     filled[macro]?.let(Expansion::Verbatim) ?: Expansion.Expanded(unfilled)
 
   companion object {
+    val DefaultCharacter = CharacterFields("Character")
+    val DefaultPersona = PersonaInPrompt("User", description = "", Pronouns.None)
+
     fun inChat(
-      character: CharacterFields,
-      characterPronouns: Pronouns,
-      persona: PersonaInPrompt,
+      character: CharacterFields?,
+      characterPronouns: Pronouns?,
+      persona: PersonaInPrompt?,
       moment: MacroMoment,
       chatId: Uuid,
       variables: VariableSession,
       summary: String = "",
     ): MacroContext = MacroContext(
-      character,
-      characterPronouns,
-      persona,
+      character ?: DefaultCharacter,
+      characterPronouns ?: Pronouns.None,
+      persona ?: DefaultPersona,
       moment.clock,
       Random(moment.seed),
       pickSeed = chatId.toLongs { mostSignificant, leastSignificant -> mostSignificant xor leastSignificant },

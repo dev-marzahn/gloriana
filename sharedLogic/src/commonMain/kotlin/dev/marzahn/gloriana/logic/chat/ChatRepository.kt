@@ -7,6 +7,7 @@ import dev.marzahn.gloriana.logic.chat.storage.ChatDao
 import dev.marzahn.gloriana.logic.chat.storage.ChatRemovals
 import dev.marzahn.gloriana.logic.chat.storage.ChatWrites
 import dev.marzahn.gloriana.logic.storage.GlorianaDatabase
+import dev.marzahn.gloriana.logic.storage.SummaryLeftOutEvents
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
@@ -19,6 +20,7 @@ class ChatRepository internal constructor(
   private val openings: ChatOpenings,
   private val targets: ChatSettingTargets,
   private val shippedDefaults: ShippedDefaultsAtStart,
+  private val summaryLeftOut: SummaryLeftOutEvents = SummaryLeftOutEvents.None,
 ) {
   fun chats(): Flow<List<ChatSummary>> =
     dao.observeList()
@@ -33,7 +35,13 @@ class ChatRepository internal constructor(
   fun chat(id: Uuid): Flow<Chat?> = dao.observeRows(id).map { it?.toChat() }
 
   suspend fun change(chatId: Uuid, change: ChatSettingChange): ChatChangeResult =
-    failingAs(ChatChangeResult.Failed) { writes.change(chatId, change, targets::exists) }
+    failingAs(ChatChangeResult.Failed) {
+      val result = writes.change(chatId, change, targets::exists)
+      if (result == ChatChangeResult.Changed && change is ChatSettingChange.Preset) {
+        summaryLeftOut.onChatPresetChanged(chatId)
+      }
+      result
+    }
 
   suspend fun rename(chatId: Uuid, title: ChatTitle): ChatRenameResult =
     failingAs({ if (it.isStorageFull()) ChatRenameResult.StorageFull else ChatRenameResult.Failed }) {

@@ -43,7 +43,7 @@ internal class SnippetWrites(
     text: String,
     expectedSources: List<SnippetSnapshot>,
   ): SnippetSaveResult = insertPromotion(chatId, layer, sourceIds, text) { sources ->
-    snapshotSnippets(sources.map(SnippetEntity::toSnippet)) != expectedSources
+    sources.any(SnippetEntity::stale) || snapshotSnippets(sources.map(SnippetEntity::toSnippet)) != expectedSources
   }
 
   suspend fun updateText(snippetId: Uuid, text: String): SnippetWriteResult =

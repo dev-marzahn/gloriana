@@ -27,6 +27,7 @@ import dev.marzahn.gloriana.ui.components.ButtonKind
 import dev.marzahn.gloriana.ui.components.FieldNote
 import dev.marzahn.gloriana.ui.components.GlorianaButton
 import dev.marzahn.gloriana.ui.components.GlorianaTextField
+import dev.marzahn.gloriana.ui.components.KeptInViewWhileFocused
 import dev.marzahn.gloriana.ui.components.NoteCard
 import dev.marzahn.gloriana.ui.components.NoteLine
 import dev.marzahn.gloriana.ui.components.boldThenPlain
@@ -59,38 +60,40 @@ internal fun SnippetEditor(edit: SnippetEdit, onIntent: (SummaryIntent) -> Unit)
     isBackEnabled = !edit.saving,
     onBackCompleted = { onIntent(SummaryIntent.CancelEdit) },
   )
-  Column(
-    Modifier
-      .fillMaxWidth()
-      .focusRequester(outside)
-      .focusable()
-      .onKeyEvent { event -> event.isPress(Key.Escape).also { if (it) onIntent(SummaryIntent.CancelEdit) } },
-    verticalArrangement = Arrangement.spacedBy(spacing.s8),
-    horizontalAlignment = Alignment.End,
-  ) {
-    val emptyError = stringResource(Res.string.summary_edit_empty).takeIf { edit.emptyError && edit.typed.isBlank() }
-    SnippetEditField(edit, emptyError, field, outside, onIntent)
-    if (emptyError != null) FieldNote(hint = null, error = emptyError, modifier = Modifier.fillMaxWidth())
-    if (edit.gone) {
-      NoteCard {
-        NoteLine(
-          boldThenPlain(
-            stringResource(Res.string.summary_not_saved_gone),
-            stringResource(Res.string.summary_not_saved_gone_detail),
-          ),
+  KeptInViewWhileFocused(Modifier.fillMaxWidth()) {
+    Column(
+      Modifier
+        .fillMaxWidth()
+        .focusRequester(outside)
+        .focusable()
+        .onKeyEvent { event -> event.isPress(Key.Escape).also { if (it) onIntent(SummaryIntent.CancelEdit) } },
+      verticalArrangement = Arrangement.spacedBy(spacing.s8),
+      horizontalAlignment = Alignment.End,
+    ) {
+      val emptyError = stringResource(Res.string.summary_edit_empty).takeIf { edit.emptyError && edit.typed.isBlank() }
+      SnippetEditField(edit, emptyError, field, outside, onIntent)
+      if (emptyError != null) FieldNote(hint = null, error = emptyError, modifier = Modifier.fillMaxWidth())
+      if (edit.gone) {
+        NoteCard {
+          NoteLine(
+            boldThenPlain(
+              stringResource(Res.string.summary_not_saved_gone),
+              stringResource(Res.string.summary_not_saved_gone_detail),
+            ),
+          )
+        }
+      } else {
+        edit.saveError?.let { SnippetNotSavedNote(it) }
+      }
+      SnippetEditButtons(edit.saving, canSave = edit.changed && !edit.gone, onIntent)
+      if (keyboardAndPointerFirst) {
+        val hintRes = if (commandKeyIsMeta) Res.string.edit_hint_save_meta else Res.string.edit_hint_save_ctrl
+        Text(
+          stringResource(hintRes),
+          style = GlorianaTheme.type.material.labelSmall,
+          color = GlorianaTheme.colors.textSubtle,
         )
       }
-    } else {
-      edit.saveError?.let { SnippetNotSavedNote(it) }
-    }
-    SnippetEditButtons(edit.saving, canSave = edit.changed && !edit.gone, onIntent)
-    if (keyboardAndPointerFirst) {
-      val hintRes = if (commandKeyIsMeta) Res.string.edit_hint_save_meta else Res.string.edit_hint_save_ctrl
-      Text(
-        stringResource(hintRes),
-        style = GlorianaTheme.type.material.labelSmall,
-        color = GlorianaTheme.colors.textSubtle,
-      )
     }
   }
 }

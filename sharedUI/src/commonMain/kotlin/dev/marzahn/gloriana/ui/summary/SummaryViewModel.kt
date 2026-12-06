@@ -207,9 +207,9 @@ private fun buildPage(chatId: Uuid, data: ChatAndStored, runtime: SchedulerSnaps
     if (open.snippetId in allIds) open else open.copy(saving = false, gone = true)
   }
   val topCount = layers.sumOf { it.snippets.size }
-  val presetLeftOut = data.preset?.takeIf { !data.readOnly && runtime.summaryLeftOut && topCount > 0 }?.let {
-    PresetLeftOut(it.id, it.name, topCount)
-  }
+  val presetLeftOut = data.preset
+    ?.takeIf { !data.readOnly && runtime.summaryLeftOut?.presetId == it.id && topCount > 0 }
+    ?.let { PresetLeftOut(it.id, it.name, topCount) }
   return SummaryPage(
     chatId = chatId,
     readOnly = data.readOnly,

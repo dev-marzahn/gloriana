@@ -322,7 +322,8 @@ class PromptGoldenTest {
 
       harness.sent(chat.id, "First.")
       harness.settled(chat.id)
-      assertEquals(setOf(chat.id), harness.writer.summaryLeftOut.first())
+      assertEquals(setOf(chat.id), harness.writer.summaryLeftOut.first().keys)
+      assertEquals(chat.presetId, harness.writer.summaryLeftOut.first()[chat.id]?.presetId)
 
       val summaryPresetId = harness.presetWithSummaryEntry("{{summary}}")
       assertEquals(
@@ -331,7 +332,7 @@ class PromptGoldenTest {
       )
       harness.sent(chat.id, "Second.")
       harness.settled(chat.id)
-      assertEquals(emptySet(), harness.writer.summaryLeftOut.first())
+      assertEquals(emptyMap(), harness.writer.summaryLeftOut.first())
     }
   }
 

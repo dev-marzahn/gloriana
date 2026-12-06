@@ -3,7 +3,9 @@ package dev.marzahn.gloriana.logic.summary
 import dev.marzahn.gloriana.logic.app.ApplicationScope
 import dev.marzahn.gloriana.logic.app.ProblemLog
 import dev.marzahn.gloriana.logic.characters.CharacterLookup
+import dev.marzahn.gloriana.logic.chat.ChatChangeResult
 import dev.marzahn.gloriana.logic.chat.ChatLibrary
+import dev.marzahn.gloriana.logic.chat.ChatSettingChange
 import dev.marzahn.gloriana.logic.chat.MessageActionResult
 import dev.marzahn.gloriana.logic.chat.MessageRole
 import dev.marzahn.gloriana.logic.chat.SwipeState
@@ -21,6 +23,12 @@ import dev.marzahn.gloriana.logic.connection.api.VaultModelApi
 import dev.marzahn.gloriana.logic.contextlog.LogOrigin
 import dev.marzahn.gloriana.logic.contextlog.RequestFailure
 import dev.marzahn.gloriana.logic.contextlog.RequestKind
+import dev.marzahn.gloriana.logic.personas.PersonaFields
+import dev.marzahn.gloriana.logic.personas.PersonaSaveResult
+import dev.marzahn.gloriana.logic.prompt.AssemblyWrites
+import dev.marzahn.gloriana.logic.prompt.macros.ClockReading
+import dev.marzahn.gloriana.logic.prompt.macros.MacroMoment
+import dev.marzahn.gloriana.logic.prompt.macros.MacroMoments
 import dev.marzahn.gloriana.logic.settings.LibrarySettings
 import dev.marzahn.gloriana.logic.storage.UpdatedAtClock
 import dev.marzahn.gloriana.logic.storage.UuidV7IdFactory
@@ -37,6 +45,8 @@ import dev.marzahn.gloriana.logic.tokens.LocalTokenCounter
 import dev.marzahn.gloriana.logic.tokens.TokenCount
 import dev.marzahn.gloriana.logic.tokens.TokenCounter
 import dev.marzahn.gloriana.logic.tokens.TokenFactor
+import dev.marzahn.gloriana.logic.variables.VariableChange
+import dev.marzahn.gloriana.logic.variables.VariableScope
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
@@ -595,6 +605,139 @@ class SummaryEngineTest {
       assertTrue(harness.problems.isEmpty())
     }
   }
+
+  @Test
+  fun summarisationPromptExpandsMacrosForCutAndRegenerateAfterPersonaSwitch() = runBlocking {
+    SummaryHarness(directory).use { harness ->
+      val connId = harness.saveConnection("Summariser", "normal")
+      val prompt = "SUMPROMPT-MARK Summarise {{char}} and {{user}}. Persona: {{persona}}"
+      assertEquals(
+        SummarySettingsSave.Saved,
+        harness.settings.save(
+          SummarySettings(
+            verbatimMessages = 2,
+            snippetMessages = 1,
+            summaryPrompt = prompt,
+            summaryConnection = SummaryConnection.Chosen(connId),
+          ),
+        ),
+      )
+      val firstPersonaId = assertIs<PersonaSaveResult.Saved>(
+        harness.library.personas.repository.create(
+          UuidV7IdFactory.newId(),
+          PersonaFields(name = "Rowan", description = "A quiet cartographer."),
+        ),
+      ).id
+      val secondPersonaId = assertIs<PersonaSaveResult.Saved>(
+        harness.library.personas.repository.create(
+          UuidV7IdFactory.newId(),
+          PersonaFields(name = "Kestrel", description = "A lighthouse keeper."),
+        ),
+      ).id
+      val character = harness.library.character(name = "Ada")
+      val chat = harness.library.started(
+        harness.library.newChat(character).copy(personaId = firstPersonaId, connectionId = connId),
+      )
+      for (pos in 1L..2L) {
+        harness.addMessage(chat.id, pos, if (pos % 2 == 1L) MessageRole.User else MessageRole.Character, "Turn $pos")
+      }
+      harness.scheduler.onMessageSaved(chat.id)
+      harness.awaitIdle(chat.id)
+
+      val cutLogs = harness.library.contextLogs.logs(chat.id).first()
+      val cutDetail = requireNotNull(harness.library.contextLogs.log(cutLogs.first().id).first())
+      val cutPrompt = cutDetail.sections.first { it.origin == LogOrigin.SummaryPrompt }.text
+      assertEquals("SUMPROMPT-MARK Summarise Ada and Rowan. Persona: A quiet cartographer.", cutPrompt)
+      assertFalse("{{" in cutPrompt)
+
+      val snippet = harness.snippets.summary(chat.id).single()
+      assertEquals(
+        ChatChangeResult.Changed,
+        harness.library.repository.change(chat.id, ChatSettingChange.Persona(secondPersonaId)),
+      )
+      harness.scheduler.regenerate(snippet.id)
+      harness.awaitIdle(chat.id)
+
+      val regenLogs = harness.library.contextLogs.logs(chat.id).first()
+      val regenDetail = requireNotNull(harness.library.contextLogs.log(regenLogs.first().id).first())
+      val regenPrompt = regenDetail.sections.first { it.origin == LogOrigin.SummaryPrompt }.text
+      assertEquals("SUMPROMPT-MARK Summarise Ada and Kestrel. Persona: A lighthouse keeper.", regenPrompt)
+      assertFalse("{{" in regenPrompt)
+    }
+  }
+
+  @Test
+  fun summarisationPromptReadsChatVariablesWithoutPersistingWrites() = runBlocking {
+    SummaryHarness(directory).use { harness ->
+      val connId = harness.saveConnection("Summariser", "normal")
+      assertEquals(
+        SummarySettingsSave.Saved,
+        harness.settings.save(
+          SummarySettings(
+            verbatimMessages = 2,
+            snippetMessages = 1,
+            summaryPrompt = "Mood: {{getvar::mood}}{{setvar::mood::stormy}}",
+            summaryConnection = SummaryConnection.Chosen(connId),
+          ),
+        ),
+      )
+      val chat = harness.library.started(
+        harness.library.newChat(harness.library.character()).copy(connectionId = connId),
+      )
+      harness.library.assemblyWrites.commit(
+        chat.id,
+        AssemblyWrites(listOf(VariableChange.Set(VariableScope.Chat, "mood", "calm"))),
+      )
+      assertEquals("calm", harness.library.variables.inChat(chat.id).chat["mood"])
+      for (pos in 1L..2L) {
+        harness.addMessage(chat.id, pos, MessageRole.User, "Turn $pos")
+      }
+      harness.scheduler.onMessageSaved(chat.id)
+      harness.awaitIdle(chat.id)
+
+      val log = harness.library.contextLogs.logs(chat.id).first().first()
+      val detail = requireNotNull(harness.library.contextLogs.log(log.id).first())
+      assertEquals("Mood: calm", detail.sections.first { it.origin == LogOrigin.SummaryPrompt }.text)
+      assertEquals("calm", harness.library.variables.inChat(chat.id).chat["mood"])
+    }
+  }
+
+  @Test
+  fun snippetPromotedFromStaleSourcesIsSavedStale() = runBlocking {
+    SummaryHarness(directory).use { harness ->
+      val connId = harness.saveConnection("Summariser", "normal")
+      assertEquals(
+        SummarySettingsSave.Saved,
+        harness.settings.save(
+          SummarySettings(
+            verbatimMessages = 2,
+            snippetMessages = 1,
+            layerSize = 2,
+            promoted = 2,
+            layers = 2,
+            summaryConnection = SummaryConnection.Chosen(connId),
+          ),
+        ),
+      )
+      val chat = harness.library.started(
+        harness.library.newChat(harness.library.character()).copy(connectionId = connId),
+      )
+      for (pos in 1L..3L) {
+        harness.addMessage(chat.id, pos, MessageRole.User, "Turn $pos")
+      }
+      harness.scheduler.onMessageSaved(chat.id)
+      harness.awaitIdle(chat.id)
+      val firstSnippet = harness.snippets.summary(chat.id).single()
+      assertEquals(SnippetWriteResult.Saved, harness.snippets.markStale(firstSnippet.id))
+
+      harness.addMessage(chat.id, position = 4L, MessageRole.Character, "Turn 4")
+      harness.scheduler.onMessageSaved(chat.id)
+      harness.awaitIdle(chat.id)
+
+      val layer1 = harness.snippets.layers(chat.id).first { it.layer == 1 }.snippets.single()
+      assertTrue(layer1.stale)
+    }
+  }
 }
 
 private class RecordingKeepAlive : KeepAlive {
@@ -665,6 +808,8 @@ private class SummaryHarness(
         windowTokens = WindowTokenCounter(connections.repository, connections.tokenFactors, tokens),
         contextLogs = library.contextLogs,
         transform = transform,
+        moments = MacroMoments { MacroMoment(ClockReading(clock.now(), 0), 0L) },
+        variables = library.variables,
         problems = log,
         clock = clock,
       ),

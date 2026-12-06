@@ -10,6 +10,7 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
@@ -21,6 +22,7 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.height
 import dev.marzahn.gloriana.logic.connection.ApiFormat
 import dev.marzahn.gloriana.logic.connection.Connection
 import dev.marzahn.gloriana.logic.connection.ConnectionFields
@@ -151,6 +153,7 @@ class SummaryScreenTest {
     }
 
     onNode(hasText(runBlocking { getString(Res.string.save) }) and hasClickAction()).assertIsNotEnabled()
+    assertTrue(onNode(hasSetTextAction()).getBoundsInRoot().height >= 72.dp)
     onNode(hasSetTextAction()).performTextReplacement("Updated summary")
     onNode(hasText(runBlocking { getString(Res.string.save) }) and hasClickAction()).assertIsEnabled()
 

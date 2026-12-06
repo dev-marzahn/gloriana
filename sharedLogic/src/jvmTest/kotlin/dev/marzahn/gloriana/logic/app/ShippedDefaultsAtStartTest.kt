@@ -14,6 +14,7 @@ import dev.marzahn.gloriana.logic.presets.presetsModule
 import dev.marzahn.gloriana.logic.settings.settingsModule
 import dev.marzahn.gloriana.logic.storage.DatabaseOpenedAtStart
 import dev.marzahn.gloriana.logic.storage.GlorianaDatabase
+import dev.marzahn.gloriana.logic.storage.SummaryLeftOutEvents
 import dev.marzahn.gloriana.logic.storage.storageModule
 import dev.marzahn.gloriana.logic.testing.guardedGlorianaDatabase
 import dev.marzahn.gloriana.logic.testing.stopBeforeItsDatabaseCloses
@@ -128,6 +129,7 @@ class ShippedDefaultsAtStartTest {
           single { guardedGlorianaDatabase(directory) }
           single { faults }
           single { log }
+          single<SummaryLeftOutEvents> { SummaryLeftOutEvents.None }
         },
         extra,
       )

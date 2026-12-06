@@ -1,20 +1,24 @@
 package dev.marzahn.gloriana.ui.chats
 
 import androidx.lifecycle.SavedStateHandle
-import com.sun.net.httpserver.HttpServer
 import dev.marzahn.gloriana.logic.chat.ChatRepository
 import dev.marzahn.gloriana.logic.chat.ChatWritePoint
 import dev.marzahn.gloriana.logic.connection.ConnectionRepository
 import dev.marzahn.gloriana.logic.generation.LiveReply
 import dev.marzahn.gloriana.logic.generation.ReplyWriter
+import dev.marzahn.gloriana.logic.presets.PresetEntry
 import dev.marzahn.gloriana.logic.presets.PresetRepository
+import dev.marzahn.gloriana.logic.presets.PresetSaveResult
 import dev.marzahn.gloriana.logic.presets.StoredPreset
 import dev.marzahn.gloriana.logic.summary.SummaryFailure
 import dev.marzahn.gloriana.logic.summary.SummaryScheduler
 import dev.marzahn.gloriana.logic.summary.SummarySettings
 import dev.marzahn.gloriana.logic.summary.SummarySettingsStore
 import dev.marzahn.gloriana.ui.messages.AppMessages
+import dev.marzahn.gloriana.ui.summary.SummaryUiState
+import dev.marzahn.gloriana.ui.summary.SummaryViewModel
 import dev.marzahn.gloriana.ui.testing.LiveLibrary
+import dev.marzahn.gloriana.ui.testing.StubModelServer
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
@@ -27,7 +31,6 @@ import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
 import kotlinx.coroutines.withTimeout
 import org.koin.core.parameter.parametersOf
-import java.net.InetSocketAddress
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
@@ -38,6 +41,7 @@ import kotlin.test.assertNotEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlin.uuid.Uuid
 
 private const val WAIT_MILLIS = 15_000L
 
@@ -54,28 +58,6 @@ class ChatSummaryAndForkViewModelTest {
 
   private suspend fun ChatViewModel.awaitUi(predicate: (ChatUi) -> Boolean): ChatUi =
     withTimeout(WAIT_MILLIS) { ui.first(predicate) }
-
-  private fun startStubModelServer(status: AtomicInteger = AtomicInteger(200)): HttpServer {
-    val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
-    server.createContext("/v1/chat/completions") { exchange ->
-      val body = exchange.requestBody.readBytes().decodeToString()
-      val code = status.get()
-      val response = if (code != 200) {
-        """{"error":{"message":"stub failure"}}"""
-      } else if ("\"stream\":true" in body) {
-        "data: {\"choices\":[{\"delta\":{\"content\":\"Hello back.\"},\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n"
-      } else {
-        """{"choices":[{"message":{"role":"assistant","content":"A brief summary."},"finish_reason":"stop"}]}"""
-      }
-      val bytes = response.encodeToByteArray()
-      val contentType = if (code == 200 && "\"stream\":true" in body) "text/event-stream" else "application/json"
-      exchange.responseHeaders.add("Content-Type", contentType)
-      exchange.sendResponseHeaders(code, bytes.size.toLong())
-      exchange.responseBody.use { it.write(bytes) }
-    }
-    server.start()
-    return server
-  }
 
   @Test
   fun forkCreatesNewChatEmitsItsIdAndShowsSnackbar() = LiveLibrary.use { library ->
@@ -135,11 +117,9 @@ class ChatSummaryAndForkViewModelTest {
   @Test
   fun dividerCountdownAndWarningsUpdateEndToEndAsSnippetsFailAndSucceed() = LiveLibrary.use { library ->
     val status = AtomicInteger(500)
-    val server = startStubModelServer(status)
-    try {
+    StubModelServer.start(status).use { server ->
       runBlocking {
-        val baseUrl = "http://127.0.0.1:${server.address.port}/v1"
-        library.created("Stub", baseUrl = baseUrl)
+        library.created("Stub", baseUrl = server.baseUrl)
         val settings = library.koin.get<SummarySettingsStore>()
         settings.save(SummarySettings(verbatimMessages = 2, snippetMessages = 1))
         val id = library.startedChat()
@@ -181,19 +161,93 @@ class ChatSummaryAndForkViewModelTest {
         collector.cancel()
         coroutineContext.cancelChildren()
       }
-    } finally {
-      server.stop(0)
+    }
+  }
+
+  private suspend fun savePresetWithSummary(library: LiveLibrary, presets: PresetRepository, name: String) =
+    assertIs<StoredPreset.Readable>(presets.preset(library.createdPreset(name).id).first()).preset.let { created ->
+      val updated = created.copy(
+        content = created.content.copy(
+          rows = created.content.rows.map { row ->
+            if (row is PresetEntry && !row.filledByApp) {
+              row.copy(text = "${row.text}\n{{summary}}", enabled = true)
+            } else {
+              row
+            }
+          },
+        ),
+      )
+      assertIs<PresetSaveResult.Saved>(presets.save(updated))
+      updated
+    }
+
+  private suspend fun sendAndSettle(replies: ReplyWriter, id: Uuid, text: String) {
+    replies.send(id, text)
+    withTimeout(WAIT_MILLIS) { replies.replies.first { it[id] !is LiveReply.Writing } }
+  }
+
+  @Test
+  fun presetLeftOutWarningHidesOnSwitchOrSaveAndShowsOnlyForSentPreset() = LiveLibrary.use { library ->
+    StubModelServer.start().use { server ->
+      runBlocking {
+        library.created("Stub", baseUrl = server.baseUrl)
+        library.koin.get<SummarySettingsStore>().save(SummarySettings(verbatimMessages = 2, snippetMessages = 1))
+        val id = library.startedChat()
+        val chats = library.koin.get<ChatRepository>()
+        val presets = library.koin.get<PresetRepository>()
+        val replies = library.koin.get<ReplyWriter>()
+        val vm = createViewModel(library)
+        val summaryVm = library.koin.get<SummaryViewModel>()
+        val collector = launch(Dispatchers.Main) { vm.ui.collect {} }
+        vm.show(id)
+        summaryVm.show(id)
+
+        sendAndSettle(replies, id, "First message")
+        vm.awaitUi { it.state.page?.summary?.snippetCount == 1 }
+        sendAndSettle(replies, id, "Second message")
+        val warned = vm.awaitUi { it.state.page?.summary?.presetLeftOut != null }
+        val firstWarning = assertNotNull(warned.state.page?.summary?.presetLeftOut)
+        val summaryWarned = withTimeout(WAIT_MILLIS) {
+          summaryVm.state.first { (it as? SummaryUiState.Shown)?.page?.presetLeftOut != null }
+        }
+        assertEquals(firstWarning.presetName, (summaryWarned as SummaryUiState.Shown).page.presetLeftOut?.presetName)
+
+        val chatPresetId = checkNotNull(chats.chat(id).first()).presetId
+        val storedPreset = assertIs<StoredPreset.Readable>(presets.preset(chatPresetId).first())
+        val sumPreset = savePresetWithSummary(library, presets, "SumPreset")
+
+        vm.on(ChatIntent.Change(PickerKind.Preset, sumPreset.id))
+        vm.awaitUi { it.state.page?.chat?.presetId == sumPreset.id && it.state.page?.summary?.presetLeftOut == null }
+        val summaryAfterSwitch = withTimeout(WAIT_MILLIS) {
+          summaryVm.state.first { (it as? SummaryUiState.Shown)?.page?.presetLeftOut == null }
+        }
+        assertNull((summaryAfterSwitch as SummaryUiState.Shown).page.presetLeftOut)
+
+        vm.on(ChatIntent.Change(PickerKind.Preset, storedPreset.preset.id))
+        val backUi = vm.awaitUi { it.state.page?.chat?.presetId == storedPreset.preset.id }
+        assertNull(backUi.state.page?.summary?.presetLeftOut)
+
+        sendAndSettle(replies, id, "Third message")
+        val rewarned = vm.awaitUi { it.state.page?.summary?.presetLeftOut?.presetId == storedPreset.preset.id }
+        assertEquals(storedPreset.preset.name, rewarned.state.page?.summary?.presetLeftOut?.presetName)
+
+        presets.save(storedPreset.preset.copy(name = "Edited Preset"))
+        vm.awaitUi { it.state.page?.summary?.presetLeftOut == null }
+        presets.save(storedPreset.preset)
+        assertNull(vm.awaitUi { it.state.page?.summary?.presetLeftOut == null }.state.page?.summary?.presetLeftOut)
+
+        collector.cancel()
+        coroutineContext.cancelChildren()
+      }
     }
   }
 
   @Test
-  fun presetLeftOutWarningHidesUntilPresetIsSaved() = LiveLibrary.use { library ->
-    val server = startStubModelServer()
-    try {
+  fun dismissedPresetWarningStaysHiddenUntilPresetIsSavedAndSentAgain() = LiveLibrary.use { library ->
+    StubModelServer.start().use { server ->
       runBlocking {
-        library.created("Stub", baseUrl = "http://127.0.0.1:${server.address.port}/v1")
-        val settings = library.koin.get<SummarySettingsStore>()
-        settings.save(SummarySettings(verbatimMessages = 2, snippetMessages = 1))
+        library.created("Stub", baseUrl = server.baseUrl)
+        library.koin.get<SummarySettingsStore>().save(SummarySettings(verbatimMessages = 2, snippetMessages = 1))
         val id = library.startedChat()
         val chats = library.koin.get<ChatRepository>()
         val presets = library.koin.get<PresetRepository>()
@@ -202,38 +256,37 @@ class ChatSummaryAndForkViewModelTest {
         val collector = launch(Dispatchers.Main) { vm.ui.collect {} }
         vm.show(id)
 
-        replies.send(id, "First message")
-        withTimeout(WAIT_MILLIS) { replies.replies.first { it[id] !is LiveReply.Writing } }
+        sendAndSettle(replies, id, "First message")
         vm.awaitUi { it.state.page?.summary?.snippetCount == 1 }
-
-        replies.send(id, "Second message")
-        withTimeout(WAIT_MILLIS) { replies.replies.first { it[id] !is LiveReply.Writing } }
-        val warned = vm.awaitUi { it.state.page?.summary?.presetLeftOut != null }
-        assertNotNull(warned.state.page?.summary?.presetLeftOut)
+        sendAndSettle(replies, id, "Second message")
+        vm.awaitUi { it.state.page?.summary?.presetLeftOut != null }
 
         vm.on(ChatIntent.DismissPresetSummaryWarning)
         vm.awaitUi { it.state.page?.summary?.presetLeftOut == null }
 
-        val chat = checkNotNull(chats.chat(id).first())
-        val storedPreset = assertIs<StoredPreset.Readable>(presets.preset(chat.presetId).first())
+        sendAndSettle(replies, id, "Still dismissed on same Preset")
+        assertNull(vm.awaitUi { it.state.page?.messages?.size == 7 }.state.page?.summary?.presetLeftOut)
+
+        val chatPresetId = checkNotNull(chats.chat(id).first()).presetId
+        val storedPreset = assertIs<StoredPreset.Readable>(presets.preset(chatPresetId).first())
         presets.save(storedPreset.preset.copy(name = "Edited Preset"))
+        assertNull(vm.awaitUi { it.state.page?.summary?.presetLeftOut == null }.state.page?.summary?.presetLeftOut)
+
+        sendAndSettle(replies, id, "After save")
         val returned = vm.awaitUi { it.state.page?.summary?.presetLeftOut?.presetName == "Edited Preset" }
         assertEquals("Edited Preset", returned.state.page?.summary?.presetLeftOut?.presetName)
 
         collector.cancel()
         coroutineContext.cancelChildren()
       }
-    } finally {
-      server.stop(0)
     }
   }
 
   @Test
   fun windowOverTokenLimitWithFewerThanBPlusTwoMessagesIsNotDue() = LiveLibrary.use { library ->
-    val server = startStubModelServer()
-    try {
+    StubModelServer.start().use { server ->
       runBlocking {
-        library.created("Stub", baseUrl = "http://127.0.0.1:${server.address.port}/v1")
+        library.created("Stub", baseUrl = server.baseUrl)
         val settings = library.koin.get<SummarySettingsStore>()
         settings.save(SummarySettings(verbatimMessages = 30, snippetMessages = 3, verbatimTokens = 500))
         val id = library.startedChat()
@@ -252,18 +305,15 @@ class ChatSummaryAndForkViewModelTest {
         collector.cancel()
         coroutineContext.cancelChildren()
       }
-    } finally {
-      server.stop(0)
     }
   }
 
   @Test
   fun dismissedFailureReappearsWhenSameFailureOccursWhileNoCollectorRuns() = LiveLibrary.use { library ->
     val status = AtomicInteger(500)
-    val server = startStubModelServer(status)
-    try {
+    StubModelServer.start(status).use { server ->
       runBlocking {
-        val connection = library.created("Stub", baseUrl = "http://127.0.0.1:${server.address.port}/v1")
+        val connection = library.created("Stub", baseUrl = server.baseUrl)
         val settings = library.koin.get<SummarySettingsStore>()
         val id = library.startedChat()
         val replies = library.koin.get<ReplyWriter>()
@@ -302,8 +352,6 @@ class ChatSummaryAndForkViewModelTest {
         assertEquals(SummaryFailure.NoConnection, reopened.page?.summary?.shownFailure?.failure)
         coroutineContext.cancelChildren()
       }
-    } finally {
-      server.stop(0)
     }
   }
 }

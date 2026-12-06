@@ -12,6 +12,7 @@ import dev.marzahn.gloriana.logic.connection.api.SecretsCheck
 import dev.marzahn.gloriana.logic.lorebook.LorebookRepository
 import dev.marzahn.gloriana.logic.lorebook.LorebookTimedStates
 import dev.marzahn.gloriana.logic.personas.PersonaPrompts
+import dev.marzahn.gloriana.logic.presets.Preset
 import dev.marzahn.gloriana.logic.presets.PresetRepository
 import dev.marzahn.gloriana.logic.presets.StoredPreset
 import dev.marzahn.gloriana.logic.prompt.PromptSource
@@ -23,7 +24,7 @@ import kotlin.uuid.Uuid
 internal class ReplyMaterial(
   val characterId: Uuid,
   val prompt: PromptSource,
-  val presetName: String,
+  val preset: Preset,
   val connection: Connection,
   tokenFactor: TokenFactor,
 ) {
@@ -76,7 +77,7 @@ internal class ReplyPreparation(
             timedStates.of(chat.id),
             chat.characterIds.toSet(),
           ),
-          preset.preset.name,
+          preset.preset,
           connection.connection,
           tokenFactors.factor(connection.connection.id) ?: TokenFactor.Neutral,
         ),

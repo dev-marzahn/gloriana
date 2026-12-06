@@ -1,6 +1,5 @@
 package dev.marzahn.gloriana.ui.chats
 
-import dev.marzahn.gloriana.logic.presets.StoredPreset
 import dev.marzahn.gloriana.logic.summary.SummaryFailureOccurrence
 import dev.marzahn.gloriana.logic.tokens.TokenCount
 import kotlinx.coroutines.flow.Flow
@@ -20,13 +19,11 @@ sealed interface SummaryCountdownState {
   data object Overdue : SummaryCountdownState
 }
 
-data class DismissedPresetKey(val presetId: Uuid, val preset: StoredPreset?)
-
 data class PresetLeftOutWarning(
+  val occurrenceId: Long,
   val presetId: Uuid,
   val presetName: String,
   val snippetCount: Int,
-  val dismissKey: DismissedPresetKey,
 )
 
 data class ChatSummaryUi(
@@ -52,7 +49,7 @@ data class ChatSummaryUi(
 
 internal data class ChatSummaryDismissals(
   val failureOccurrenceId: Long? = null,
-  val preset: DismissedPresetKey? = null,
+  val presetOccurrenceId: Long? = null,
 )
 
 class SummaryWarningDismissals {
@@ -64,8 +61,8 @@ class SummaryWarningDismissals {
   fun dismissFailure(chatId: Uuid, occurrenceId: Long) =
     update(chatId) { it.copy(failureOccurrenceId = occurrenceId) }
 
-  fun dismissPreset(chatId: Uuid, key: DismissedPresetKey) =
-    update(chatId) { it.copy(preset = key) }
+  fun dismissPreset(chatId: Uuid, occurrenceId: Long) =
+    update(chatId) { it.copy(presetOccurrenceId = occurrenceId) }
 
   private fun update(chatId: Uuid, change: (ChatSummaryDismissals) -> ChatSummaryDismissals) {
     byChat.update { current ->

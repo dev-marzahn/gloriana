@@ -256,7 +256,7 @@ class ChatViewModel(
       ChatIntent.DismissSummaryFailure ->
         page.summary.shownFailure?.let { dismissals.dismissFailure(id, it.id) }
       ChatIntent.DismissPresetSummaryWarning ->
-        page.summary.presetLeftOut?.let { dismissals.dismissPreset(id, it.dismissKey) }
+        page.summary.presetLeftOut?.let { dismissals.dismissPreset(id, it.occurrenceId) }
     }
   }
 

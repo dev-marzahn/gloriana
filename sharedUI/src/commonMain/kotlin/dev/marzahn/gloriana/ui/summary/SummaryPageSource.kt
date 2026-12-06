@@ -7,6 +7,8 @@ import dev.marzahn.gloriana.logic.chat.ChatRepository
 import dev.marzahn.gloriana.logic.contextlog.ContextLogSummary
 import dev.marzahn.gloriana.logic.contextlog.ContextLogs
 import dev.marzahn.gloriana.logic.generation.ReplyWriter
+import dev.marzahn.gloriana.logic.generation.SummaryLeftOutOccurrence
+import dev.marzahn.gloriana.logic.presets.Preset
 import dev.marzahn.gloriana.logic.presets.PresetRepository
 import dev.marzahn.gloriana.logic.presets.StoredPreset
 import dev.marzahn.gloriana.logic.summary.Snippet
@@ -36,11 +38,9 @@ internal sealed interface SummaryLoad {
   class Ready(val chatId: Uuid, val stored: ChatAndStored, val live: SchedulerSnapshot) : SummaryLoad
 }
 
-internal class NamedPreset(val id: Uuid, val name: String)
-
 internal class ChatAndStored(
   val readOnly: Boolean,
-  val preset: NamedPreset?,
+  val preset: Preset?,
   val snippets: List<Snippet>,
   val messages: List<ChatMessage>,
   val countdown: SummaryCountdown,
@@ -52,11 +52,11 @@ internal class SchedulerSnapshot(
   val regeneratingId: Uuid?,
   val chatFailure: SummaryFailure?,
   val regenerationFailures: Map<Uuid, SummaryFailure>,
-  val summaryLeftOut: Boolean,
+  val summaryLeftOut: SummaryLeftOutOccurrence?,
   val keptLogs: Set<Uuid>,
 )
 
-private class ChatMeta(val readOnly: Boolean, val preset: NamedPreset?, val settings: SummarySettings)
+private class ChatMeta(val readOnly: Boolean, val preset: Preset?, val settings: SummarySettings)
 
 private class ChatHistory(
   val snippets: List<Snippet>,
@@ -68,7 +68,7 @@ private class RunState(val running: Boolean, val regeneratingId: Uuid?, val chat
 
 private class FailureAndLogs(
   val regenerationFailures: Map<Uuid, SummaryFailure>,
-  val summaryLeftOut: Boolean,
+  val summaryLeftOut: SummaryLeftOutOccurrence?,
   val keptLogs: Set<Uuid>,
 )
 
@@ -107,7 +107,7 @@ class SummaryPageSource(
     )
     val failureAndLogs = combine(
       scheduler.observeRegenerationFailures(chat.id),
-      replies.summaryLeftOut.map { chat.id in it },
+      replies.summaryLeftOut.map { it[chat.id] },
       keptLogsOf(chat.id),
       ::FailureAndLogs,
     )
@@ -129,8 +129,8 @@ class SummaryPageSource(
     return characters.storedCharacter(id).map { it == null }
   }
 
-  private fun presetOf(chat: Chat): Flow<NamedPreset?> = presets.preset(chat.presetId).map { stored ->
-    (stored as? StoredPreset.Readable)?.preset?.let { NamedPreset(it.id, it.name) }
+  private fun presetOf(chat: Chat): Flow<Preset?> = presets.preset(chat.presetId).map { stored ->
+    (stored as? StoredPreset.Readable)?.preset
   }
 
   private fun keptLogsOf(chatId: Uuid): Flow<Set<Uuid>> =

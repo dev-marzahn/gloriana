@@ -31,6 +31,8 @@ val summaryModule = module {
       windowTokens = get(),
       contextLogs = get(),
       transform = get(),
+      moments = get(),
+      variables = get(),
       problems = get(),
       clock = get(),
     )

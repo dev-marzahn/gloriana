@@ -17,6 +17,7 @@ import dev.marzahn.gloriana.logic.settings.LibraryWithShippedDefault
 import dev.marzahn.gloriana.logic.settings.MakeDefaultResult
 import dev.marzahn.gloriana.logic.storage.IdFactory
 import dev.marzahn.gloriana.logic.storage.Reordering
+import dev.marzahn.gloriana.logic.storage.SummaryLeftOutEvents
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
@@ -27,6 +28,7 @@ class PresetRepository internal constructor(
   private val writes: PresetWrites,
   private val ids: IdFactory,
   preset: DefaultPreset,
+  private val summaryLeftOut: SummaryLeftOutEvents = SummaryLeftOutEvents.None,
 ) : LibraryWithShippedDefault {
   private val default = preset.shipped
 
@@ -43,7 +45,9 @@ class PresetRepository internal constructor(
 
   suspend fun save(preset: Preset): PresetSaveResult =
     failingAs({ if (it.isStorageFull()) PresetSaveResult.StorageFull else PresetSaveResult.Failed }) {
-      writes.save(preset)
+      val result = writes.save(preset)
+      if (result == PresetSaveResult.Saved) summaryLeftOut.onPresetSaved(preset.id)
+      result
     }
 
   val order: Reordering get() = writes.order

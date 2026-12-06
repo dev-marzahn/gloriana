@@ -88,25 +88,30 @@ internal fun SummaryStatusPanel(
   val colors = GlorianaTheme.colors
   val spacing = GlorianaTheme.spacing
   PanelFrame(modifier) {
-    Row(
+    Column(
       Modifier.fillMaxWidth().padding(horizontal = spacing.s16, vertical = spacing.s14),
-      verticalAlignment = Alignment.CenterVertically,
-      horizontalArrangement = Arrangement.spacedBy(spacing.s12),
+      verticalArrangement = Arrangement.spacedBy(spacing.s10),
     ) {
-      Icon(
-        painterResource(Res.drawable.ic_summarize_20),
-        contentDescription = null,
-        modifier = Modifier.size(StatusIconSize),
-        tint = colors.textMuted,
-      )
-      Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(spacing.s6)) {
-        val count = page.countdown.countedMessages
-        Text(
-          pluralStringResource(Res.plurals.summary_verbatim_count, count, count),
-          style = GlorianaTheme.type.material.bodyLarge,
-          color = colors.text,
+      Row(
+        Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(spacing.s12),
+      ) {
+        Icon(
+          painterResource(Res.drawable.ic_summarize_20),
+          contentDescription = null,
+          modifier = Modifier.size(StatusIconSize),
+          tint = colors.textMuted,
         )
-        StatusSubtitle(page)
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(spacing.s6)) {
+          val count = page.countdown.countedMessages
+          Text(
+            pluralStringResource(Res.plurals.summary_verbatim_count, count, count),
+            style = GlorianaTheme.type.material.bodyLarge,
+            color = colors.text,
+          )
+          StatusSubtitle(page)
+        }
       }
       GlorianaButton(
         stringResource(Res.string.destination_settings),

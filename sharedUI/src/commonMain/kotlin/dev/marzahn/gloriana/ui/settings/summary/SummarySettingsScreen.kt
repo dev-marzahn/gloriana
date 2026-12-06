@@ -96,8 +96,7 @@ import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
 
 private const val PROMPT_MIN_LINES = 4
-private val NumberFieldWidth = 96.dp
-private val TokensFieldWidth = 148.dp
+private val NumberFieldWidth = 148.dp
 
 class SummarySettingsActions(
   val onBack: () -> Unit,
@@ -359,7 +358,7 @@ private fun NumberSettingRow(
     GlorianaTextField(
       value = value,
       onValueChange = onChange,
-      modifier = modifier.width(if (suffix == null) NumberFieldWidth else TokensFieldWidth),
+      modifier = modifier.width(NumberFieldWidth),
       error = errorText,
       suffix = suffix,
       keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),

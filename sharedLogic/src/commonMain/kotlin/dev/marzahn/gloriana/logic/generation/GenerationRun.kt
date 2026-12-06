@@ -127,7 +127,7 @@ internal class GenerationRun(
       material.target,
       variables.inChat(generation.chatId),
     )
-    live.reportSummaryLeftOut(generation.chatId, prompt.summaryLeftOut)
+    live.leftOut.report(generation.chatId, material.preset.id.takeIf { prompt.summaryLeftOut })
     capture.sent(generation.sent(source, moment, history.greetingId(), prompt))
     generation.sentAs(capture.id)
     val sections = prompt.promptSections
@@ -164,7 +164,7 @@ private fun RunningGeneration.sent(
   requestKind,
   Instant.fromEpochMilliseconds(moment.clock.epochMillis),
   material.connection.fields,
-  material.presetName,
+  material.preset.name,
   source,
   greetingId,
   assembled,

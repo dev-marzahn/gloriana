@@ -2,6 +2,7 @@ package dev.marzahn.gloriana.logic.summary
 
 import dev.marzahn.gloriana.logic.app.ProblemLog
 import dev.marzahn.gloriana.logic.app.failingAs
+import dev.marzahn.gloriana.logic.characters.Character
 import dev.marzahn.gloriana.logic.characters.CharacterLookup
 import dev.marzahn.gloriana.logic.characters.StoredCharacter
 import dev.marzahn.gloriana.logic.chat.Chat
@@ -25,18 +26,27 @@ import dev.marzahn.gloriana.logic.contextlog.SentSummaryRequest
 import dev.marzahn.gloriana.logic.generation.LoggedFailure
 import dev.marzahn.gloriana.logic.generation.ReplyFailure
 import dev.marzahn.gloriana.logic.generation.toRequestFailure
+import dev.marzahn.gloriana.logic.personas.PersonaInPrompt
 import dev.marzahn.gloriana.logic.personas.PersonaPrompts
+import dev.marzahn.gloriana.logic.prompt.macros.MacroContext
+import dev.marzahn.gloriana.logic.prompt.macros.MacroMoments
+import dev.marzahn.gloriana.logic.prompt.macros.expandMacros
 import dev.marzahn.gloriana.logic.storage.UpdatedAtClock
 import dev.marzahn.gloriana.logic.tokens.TokenCount
 import dev.marzahn.gloriana.logic.tokens.TokenCounter
 import dev.marzahn.gloriana.logic.tokens.TokenFactor
 import dev.marzahn.gloriana.logic.tokens.summed
+import dev.marzahn.gloriana.logic.variables.VariableRepository
+import dev.marzahn.gloriana.logic.variables.VariableSession
 import kotlin.time.Instant
 import kotlin.uuid.Uuid
 
-private const val DEFAULT_USER_SPEAKER = "User"
-private const val DEFAULT_CHARACTER_SPEAKER = "Character"
 internal const val SOURCE_JOIN = "\n\n"
+
+internal class SummarySpeakers(val persona: PersonaInPrompt?, val character: Character?) {
+  val personaName: String get() = persona?.name ?: MacroContext.DefaultPersona.name
+  val characterName: String get() = character?.fields?.name ?: MacroContext.DefaultCharacter.name
+}
 
 internal sealed interface SummaryReply {
   class Text(val text: String) : SummaryReply
@@ -56,28 +66,39 @@ internal class SummaryRequester(
   private val windowTokens: WindowTokenCounter,
   private val contextLogs: ContextLogs,
   private val transform: SummarySourceTransform,
+  private val moments: MacroMoments,
+  private val variables: VariableRepository,
   private val problems: ProblemLog,
   private val clock: UpdatedAtClock,
 ) {
   suspend fun countWindowTokens(chat: Chat, counted: List<ChatMessage>): Int =
     windowTokens.count(chat, counted).tokens
 
-  suspend fun formatMessages(chat: Chat, messages: List<ChatMessage>): String {
-    val personaName = personas.persona(chat.personaId)?.name ?: DEFAULT_USER_SPEAKER
+  suspend fun speakers(chat: Chat): SummarySpeakers = SummarySpeakers(
+    persona = personas.persona(chat.personaId),
+    character = chat.characterIds.firstOrNull()?.let { readableCharacter(it) },
+  )
+
+  suspend fun formatMessages(speakers: SummarySpeakers, messages: List<ChatMessage>): String {
     val characterNames = mutableMapOf<Uuid, String>()
-    val primaryName = primaryCharacterName(chat)
+    speakers.character?.let { characterNames[it.id] = it.fields.name }
     return messages.map { message ->
       val speaker = when (message.role) {
-        MessageRole.User -> personaName
+        MessageRole.User -> speakers.personaName
         MessageRole.Character -> message.speakingCharacterId?.let { id ->
-          characterNames.getOrPut(id) { characterName(id) ?: primaryName }
-        } ?: primaryName
+          characterNames.getOrPut(id) { readableCharacter(id)?.fields?.name ?: speakers.characterName }
+        } ?: speakers.characterName
       }
       "$speaker: ${message.shown.text}"
     }.joinToString(SOURCE_JOIN)
   }
 
-  suspend fun request(chat: Chat, settings: SummarySettings, rawSource: String): SummaryReply {
+  suspend fun request(
+    chat: Chat,
+    speakers: SummarySpeakers,
+    settings: SummarySettings,
+    rawSource: String,
+  ): SummaryReply {
     val connectionId = when (val pick = settings.summaryConnection) {
       SummaryConnection.CurrentChat -> chat.connectionId
       is SummaryConnection.Chosen -> pick.id
@@ -88,6 +109,7 @@ internal class SummaryRequester(
       ConnectionRead.Unreadable -> SummaryReply.Failed(SummaryFailure.ConnectionUnreadable)
       is ConnectionRead.Readable -> send(
         chat,
+        speakers,
         settings.summaryPrompt,
         rawSource,
         ResolvedConnection(
@@ -100,13 +122,15 @@ internal class SummaryRequester(
 
   private suspend fun send(
     chat: Chat,
-    promptText: String,
+    speakers: SummarySpeakers,
+    rawPrompt: String,
     rawSource: String,
     chosen: ResolvedConnection,
   ): SummaryReply {
     val capture = contextLogs.capture()
     var sent = false
     val result = failingAs({ Result.failure(it) }) {
+      val promptText = expandPrompt(chat.id, speakers, rawPrompt)
       val sourceText = transform.transform(rawSource, chat.id)
       val model = chosen.connection.fields.model
       val promptTokens = tokens.count(promptText, model, chosen.factor)
@@ -116,7 +140,7 @@ internal class SummaryRequester(
           chatId = chat.id,
           sentAt = Instant.fromEpochMilliseconds(clock.now()),
           connection = chosen.connection.fields,
-          characterName = primaryCharacterName(chat),
+          characterName = speakers.characterName,
           promptText = promptText,
           promptTokens = promptTokens,
           sourceText = sourceText,
@@ -180,11 +204,20 @@ internal class SummaryRequester(
     if (update is TokenFactorUpdate.Failed) problems.record("The token factor could not be calibrated", update.cause)
   }
 
-  private suspend fun primaryCharacterName(chat: Chat): String =
-    chat.characterIds.firstOrNull()?.let { characterName(it) } ?: DEFAULT_CHARACTER_SPEAKER
+  private suspend fun expandPrompt(chatId: Uuid, speakers: SummarySpeakers, rawPrompt: String): String {
+    val context = MacroContext.inChat(
+      character = speakers.character?.fields,
+      characterPronouns = speakers.character?.pronouns,
+      persona = speakers.persona,
+      moment = moments.now(),
+      chatId = chatId,
+      variables = VariableSession(variables.inChat(chatId)),
+    )
+    return rawPrompt.expandMacros(context)
+  }
 
-  private suspend fun characterName(id: Uuid): String? =
-    (characters.character(id) as? StoredCharacter.Readable)?.character?.fields?.name
+  private suspend fun readableCharacter(id: Uuid): Character? =
+    (characters.character(id) as? StoredCharacter.Readable)?.character
 }
 
 private sealed interface RequestOutcomeFailure {

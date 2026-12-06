@@ -37,7 +37,7 @@ class ReplyWriter internal constructor(
   private val snippets: SnippetRepository,
 ) : ReplyStarts {
   val replies: Flow<Map<Uuid, LiveReply>> = live.replies
-  val summaryLeftOut: Flow<Set<Uuid>> = live.summaryLeftOut
+  val summaryLeftOut: Flow<Map<Uuid, SummaryLeftOutOccurrence>> = live.summaryLeftOut
 
   override suspend fun send(chatId: Uuid, text: String): ReplyStartResult {
     if (text.isBlank()) return ReplyStartResult.NothingToSend
@@ -73,7 +73,7 @@ class ReplyWriter internal constructor(
       if (deleted != ChatDeleteResult.Failed) {
         live.changeSettled { it - chatId }
         live.changeImpersonations { it - chatId }
-        live.reportSummaryLeftOut(chatId, leftOut = false)
+        live.leftOut.report(chatId, presetId = null)
       }
       ReplyDeleteResult.Done(deleted)
     } finally {

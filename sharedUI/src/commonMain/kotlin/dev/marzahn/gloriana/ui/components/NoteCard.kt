@@ -108,7 +108,7 @@ fun NoteCard(
 ) {
   val colors = GlorianaTheme.colors
   CardFrame(colors.dangerSoft, colors.dangerBorder, onDismiss, dismissLabel, modifier) {
-    Icon(painterResource(Res.drawable.ic_error), null, tint = colors.dangerText)
+    Icon(painterResource(Res.drawable.ic_error), null, Modifier.size(InfoIconSize), tint = colors.dangerText)
     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(GlorianaTheme.spacing.s8), content = content)
   }
 }

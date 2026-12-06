@@ -16,6 +16,7 @@ import dev.marzahn.gloriana.logic.generation.LiveImpersonation
 import dev.marzahn.gloriana.logic.generation.LiveReply
 import dev.marzahn.gloriana.logic.generation.ReplyKind
 import dev.marzahn.gloriana.logic.generation.ReplyWriter
+import dev.marzahn.gloriana.logic.generation.SummaryLeftOutOccurrence
 import dev.marzahn.gloriana.logic.presets.PresetRepository
 import dev.marzahn.gloriana.logic.presets.StoredPreset
 import dev.marzahn.gloriana.logic.summary.SnippetRepository
@@ -111,7 +112,7 @@ class ChatPageSource(
       summaryScheduler.observeFailureOccurrence(chatId),
       ::SummaryProgress,
     )
-    val leftOut = replies.summaryLeftOut.map { chatId in it }.distinctUntilChanged()
+    val leftOut = replies.summaryLeftOut.map { it[chatId] }.distinctUntilChanged()
     val warnings = combine(leftOut, presets.preset(chat.presetId), dismissals.observe(chatId), ::WarningContext)
     var lastKnown = ChatSummaryUi.Empty
     return combine(progress, warnings) { progressNow, warningNow ->
@@ -137,8 +138,7 @@ class ChatPageSource(
       else -> SummaryCountdownState.Counting(state.messagesUntilCut, state.tokensUntilCut)
     }
     val shownFailure = progress.failure?.takeUnless { it.id == warnings.dismissals.failureOccurrenceId }
-    val presetKey = DismissedPresetKey(presetId, warnings.preset)
-    val presetLeftOut = presetLeftOutWarning(state.snippetCount, warnings, presetKey)
+    val presetLeftOut = presetLeftOutWarning(presetId, state.snippetCount, warnings)
     return ChatSummaryUi(
       snippetCount = state.snippetCount,
       lastCoveredPosition = state.lastCoveredPosition,
@@ -149,14 +149,16 @@ class ChatPageSource(
   }
 
   private fun presetLeftOutWarning(
+    presetId: Uuid,
     snippetCount: Int,
     warnings: WarningContext,
-    presetKey: DismissedPresetKey,
   ): PresetLeftOutWarning? {
-    val active = snippetCount > 0 && warnings.leftOut && warnings.dismissals.preset != presetKey
-    val presetName = (warnings.preset as? StoredPreset.Readable)?.preset?.name
-    return if (active && presetName != null) {
-      PresetLeftOutWarning(presetKey.presetId, presetName, snippetCount, presetKey)
+    val leftOut = warnings.leftOut ?: return null
+    val currentPreset = (warnings.preset as? StoredPreset.Readable)?.preset
+    val active = snippetCount > 0 && currentPreset != null && leftOut.presetId == presetId &&
+      leftOut.id != warnings.dismissals.presetOccurrenceId
+    return if (active) {
+      PresetLeftOutWarning(leftOut.id, presetId, currentPreset.name, snippetCount)
     } else {
       null
     }
@@ -189,7 +191,7 @@ private class SummaryProgress(
 )
 
 private class WarningContext(
-  val leftOut: Boolean,
+  val leftOut: SummaryLeftOutOccurrence?,
   val preset: StoredPreset?,
   val dismissals: ChatSummaryDismissals,
 )

@@ -18,8 +18,7 @@ import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.onClick
-import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import dev.marzahn.gloriana.logic.tokens.CountKind
@@ -72,37 +71,36 @@ internal fun SummaryDivider(
       Modifier
         .heightIn(min = DividerMinHeight)
         .pointerHoverIcon(PointerIcon.Hand)
-        .tappable(GlorianaTheme.shapes.panel, onClick = onOpenSummary)
-        .clearAndSetSemantics {
-          role = Role.Button
-          contentDescription = spoken
-          onClick(clickLabel) {
-            onOpenSummary()
-            true
-          }
-        }
+        .tappable(GlorianaTheme.shapes.panel, role = Role.Button, onClickLabel = clickLabel, onClick = onOpenSummary)
+        .semantics { contentDescription = spoken }
         .padding(horizontal = spacing.s12, vertical = spacing.s8),
       horizontalAlignment = Alignment.CenterHorizontally,
       verticalArrangement = Arrangement.spacedBy(spacing.s6, Alignment.CenterVertically),
     ) {
-      Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(spacing.s6),
+      Column(
+        Modifier.clearAndSetSemantics {},
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(spacing.s6, Alignment.CenterVertically),
       ) {
-        Icon(
-          painterResource(Res.drawable.ic_summarize_20),
-          null,
-          Modifier.size(DividerIconSize),
-          tint = colors.textSubtle,
-        )
-        Text(
-          stringResource(Res.string.summary_divider_title),
-          style = type.labelMedium,
-          color = colors.textMuted,
-          textAlign = TextAlign.Center,
-        )
+        Row(
+          verticalAlignment = Alignment.CenterVertically,
+          horizontalArrangement = Arrangement.spacedBy(spacing.s6),
+        ) {
+          Icon(
+            painterResource(Res.drawable.ic_summarize_20),
+            null,
+            Modifier.size(DividerIconSize),
+            tint = colors.textSubtle,
+          )
+          Text(
+            stringResource(Res.string.summary_divider_title),
+            style = type.labelMedium,
+            color = colors.textMuted,
+            textAlign = TextAlign.Center,
+          )
+        }
+        CountdownRow(countdown, countdownText)
       }
-      CountdownRow(countdown, countdownText)
     }
     HorizontalDivider(Modifier.weight(1f), thickness = 1.dp, color = colors.border)
   }

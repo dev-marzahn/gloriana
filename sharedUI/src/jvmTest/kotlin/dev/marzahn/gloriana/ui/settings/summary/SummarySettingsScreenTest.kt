@@ -8,6 +8,7 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
@@ -17,11 +18,13 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.width
 import dev.marzahn.gloriana.logic.summary.SummaryConnection
 import dev.marzahn.gloriana.logic.summary.SummarySettings
 import dev.marzahn.gloriana.logic.summary.SummarySettingsStore
@@ -52,6 +55,7 @@ private val WINDOW_HEIGHT = 900.dp
 private const val PROMPT_FIELD = 0
 private const val MESSAGES_FIELD = 1
 private const val TOKENS_FIELD = 2
+private const val LAYERS_FIELD = 6
 
 @OptIn(ExperimentalTestApi::class)
 class SummarySettingsScreenTest {
@@ -97,10 +101,17 @@ class SummarySettingsScreenTest {
       waitForIdle()
 
       onAllNodes(hasSetTextAction())[PROMPT_FIELD].performTextReplacement("Short summary prompt.")
-      onAllNodes(hasSetTextAction())[MESSAGES_FIELD].performTextReplacement("24")
-      onAllNodes(hasSetTextAction())[TOKENS_FIELD].performTextReplacement("3000")
+      val numberFieldWidths = (MESSAGES_FIELD..LAYERS_FIELD).map { index ->
+        onAllNodes(hasSetTextAction())[index].performScrollTo().getBoundsInRoot().width
+      }
+      assertEquals(1, numberFieldWidths.toSet().size, "Expected equal number field widths, got $numberFieldWidths")
+      onAllNodes(hasSetTextAction())[MESSAGES_FIELD].performScrollTo().performTextReplacement("24")
+      onAllNodes(hasSetTextAction())[TOKENS_FIELD].performScrollTo().performTextReplacement("3000")
 
-      onNode(hasText(getString(Res.string.save)) and hasClickAction()).assertIsEnabled().performClick()
+      onNode(hasText(getString(Res.string.save)) and hasClickAction())
+        .performScrollTo()
+        .assertIsEnabled()
+        .performClick()
       waitFor(hasText(getString(Res.string.snack_summary_settings_saved)))
 
       val stored = runBlocking { library.koin.get<SummarySettingsStore>().current() }

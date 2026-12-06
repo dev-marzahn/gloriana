@@ -56,6 +56,7 @@ private val ErrorOutline = 2.dp
 private val RestOutline = 1.dp
 private val NoteIcon = 16.dp
 private val SuffixGap = 8.dp
+private const val MULTI_LINE_LEAST = 3
 private const val MULTI_LINE_MOST = 10
 private const val SELECTION_ALPHA = 0.4f
 
@@ -69,7 +70,7 @@ fun GlorianaTextField(
   placeholder: String? = null,
   error: String? = null,
   singleLine: Boolean = true,
-  minLines: Int = 1,
+  minLines: Int = if (singleLine) 1 else MULTI_LINE_LEAST,
   maxLines: Int = if (singleLine) 1 else MULTI_LINE_MOST,
   textStyle: TextStyle = GlorianaTheme.type.material.bodyLarge,
   visualTransformation: VisualTransformation = VisualTransformation.None,
@@ -111,7 +112,7 @@ fun GlorianaTextField(
   readOnly: Boolean = false,
   error: String? = null,
   singleLine: Boolean = true,
-  minLines: Int = 1,
+  minLines: Int = if (singleLine) 1 else MULTI_LINE_LEAST,
   maxLines: Int = if (singleLine) 1 else MULTI_LINE_MOST,
   textStyle: TextStyle = GlorianaTheme.type.material.bodyLarge,
   visualTransformation: VisualTransformation = VisualTransformation.None,

@@ -4,33 +4,50 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.getBoundsInRoot
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.height
 import dev.marzahn.gloriana.logic.chat.Chat
 import dev.marzahn.gloriana.logic.connection.ApiFormat
 import dev.marzahn.gloriana.logic.connection.Connection
 import dev.marzahn.gloriana.logic.connection.ConnectionFields
 import dev.marzahn.gloriana.logic.connection.api.ModelApiError
+import dev.marzahn.gloriana.logic.generation.LiveReply
+import dev.marzahn.gloriana.logic.generation.ReplyWriter
+import dev.marzahn.gloriana.logic.summary.SnippetRepository
 import dev.marzahn.gloriana.logic.summary.SummaryFailure
 import dev.marzahn.gloriana.logic.summary.SummaryFailureOccurrence
+import dev.marzahn.gloriana.logic.summary.SummarySettings
+import dev.marzahn.gloriana.logic.summary.SummarySettingsStore
 import dev.marzahn.gloriana.logic.tokens.CountKind
 import dev.marzahn.gloriana.logic.tokens.TokenCount
+import dev.marzahn.gloriana.ui.App
 import dev.marzahn.gloriana.ui.lorebooks.attach.ChatLorebooks
+import dev.marzahn.gloriana.ui.testing.LiveLibrary
+import dev.marzahn.gloriana.ui.testing.StubModelServer
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import dev.marzahn.gloriana.ui.theme.WidthClass
 import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -210,8 +227,49 @@ class ChatSummaryUiTest {
     assertTrue(coveredBounds.bottom <= dividerBounds.top)
     assertTrue(dividerBounds.bottom <= verbatimBounds.top)
 
+    val dividerNode = divider.fetchSemanticsNode()
+    assertEquals(Role.Button, dividerNode.config.getOrNull(SemanticsProperties.Role))
+    assertEquals("Open the Summary", dividerNode.config.getOrNull(SemanticsActions.OnClick)?.label)
+    assertTrue(dividerBounds.height >= 48.dp)
+
     divider.performClick()
     assertEquals(1, recorded.openedSummary)
+  }
+
+  @Test
+  fun tappingDividerInRunningAppOpensSummaryPage() = LiveLibrary.use { library ->
+    StubModelServer.start(summaryText = "Earlier events in the harbour.").use { server ->
+      runBlocking {
+        library.created("Stub", baseUrl = server.baseUrl)
+        library.koin.get<SummarySettingsStore>().save(SummarySettings(verbatimMessages = 2, snippetMessages = 1))
+        val chatId = library.startedChat()
+        val replies = library.koin.get<ReplyWriter>()
+        replies.send(chatId, "First message")
+        withTimeout(15_000L) { replies.replies.first { it[chatId] !is LiveReply.Writing } }
+        withTimeout(15_000L) { library.koin.get<SnippetRepository>().observeSnippets(chatId).first { it.isNotEmpty() } }
+      }
+      runComposeUiTest {
+        setContent {
+          library.Show {
+            Box(Modifier.size(400.dp, 800.dp)) { App() }
+          }
+        }
+        waitUntil(timeoutMillis = 10_000L) {
+          onAllNodes(hasText("Ada") and hasClickAction()).fetchSemanticsNodes().isNotEmpty()
+        }
+        onAllNodes(hasText("Ada") and hasClickAction()).onFirst().performClick()
+
+        val dividerMatcher = hasContentDescription("Older messages are summarised", substring = true)
+        waitUntil(timeoutMillis = 10_000L) { onAllNodes(dividerMatcher).fetchSemanticsNodes().isNotEmpty() }
+        onNode(dividerMatcher).performClick()
+
+        waitUntil(timeoutMillis = 10_000L) {
+          onAllNodes(hasText("Earlier events in the harbour.")).fetchSemanticsNodes().isNotEmpty()
+        }
+        onNodeWithText("Summary").assertIsDisplayed()
+        onNodeWithText("Earlier events in the harbour.").assertIsDisplayed()
+      }
+    }
   }
 
   @Test
@@ -272,10 +330,10 @@ class ChatSummaryUiTest {
           countdown = SummaryCountdownState.Overdue,
           shownFailure = SummaryFailureOccurrence(1L, SummaryFailure.Host(ModelApiError.Timeout, connection(), logId)),
           presetLeftOut = PresetLeftOutWarning(
-            presetId,
-            "Storyteller",
+            occurrenceId = 1L,
+            presetId = presetId,
+            presetName = "Storyteller",
             snippetCount = 2,
-            DismissedPresetKey(presetId, null),
           ),
         ),
       ),
@@ -285,6 +343,7 @@ class ChatSummaryUiTest {
     val failureBounds = onNodeWithText("Try now").getBoundsInRoot()
     val presetBounds = onNodeWithText("Open Storyteller").getBoundsInRoot()
     assertTrue(failureBounds.bottom <= presetBounds.top)
+    assertEquals(failureBounds.left, presetBounds.left)
 
     onNodeWithText("Try now").performClick()
     onNodeWithText("See the log").performClick()

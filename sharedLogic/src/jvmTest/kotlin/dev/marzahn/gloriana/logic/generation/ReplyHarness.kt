@@ -180,6 +180,8 @@ internal class ReplyHarness(
         windowTokens = WindowTokenCounter(connections.repository, tokenFactors, summaryTokens ?: tokenCounter),
         contextLogs = library.contextLogs,
         transform = SummarySourceTransform.Identity,
+        moments = fixedMoments,
+        variables = library.variables,
         problems = log,
         clock = UpdatedAtClock(),
       ),
