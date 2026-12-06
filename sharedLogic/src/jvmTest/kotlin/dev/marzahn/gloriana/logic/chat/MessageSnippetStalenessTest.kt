@@ -376,6 +376,7 @@ private class SnippetStory(val story: StoryChat, val snippets: SnippetRepository
         library.connections.lookup,
       )
       val snippets = SnippetRepository(
+        database = library.database,
         dao = library.database.snippetDao(),
         writes = SnippetWrites(library.database, library.database.snippetDao(), UuidV7IdFactory, clock),
         chats = library.repository,
