@@ -34,6 +34,9 @@ import dev.marzahn.gloriana.logic.testing.stopBeforeItsDatabaseCloses
 import dev.marzahn.gloriana.logic.tokens.CountCache
 import dev.marzahn.gloriana.logic.tokens.JTokkitTokens
 import dev.marzahn.gloriana.logic.tokens.LocalTokenCounter
+import dev.marzahn.gloriana.logic.tokens.TokenCount
+import dev.marzahn.gloriana.logic.tokens.TokenCounter
+import dev.marzahn.gloriana.logic.tokens.TokenFactor
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
@@ -331,14 +334,279 @@ class SummaryEngineTest {
       assertTrue(BackgroundNotice.OneSummary(chat.id) in notices)
     }
   }
+
+  @Test
+  fun regenerationTracksActiveSnippetAndPerSnippetFailureWithoutClobberingChatFailure() = runBlocking {
+    val entered = CompletableDeferred<Unit>()
+    val proceed = CompletableDeferred<Unit>()
+    var gateRegen = false
+    SummaryHarness(
+      directory,
+      wrapApi = { real ->
+        ModelApi { sections, connection ->
+          flow {
+            if (gateRegen) {
+              gateRegen = false
+              entered.complete(Unit)
+              proceed.await()
+            }
+            real.reply(sections, connection).collect { emit(it) }
+          }
+        }
+      },
+    ).use { harness ->
+      val workingConn = harness.saveConnection("Working", "normal")
+      val failingConn = harness.saveConnection("Failing", "http-500")
+      assertEquals(
+        SummarySettingsSave.Saved,
+        harness.settings.save(CUJ9_QA_SETTINGS.copy(summaryConnection = SummaryConnection.Chosen(workingConn))),
+      )
+      val chat = harness.library.started(
+        harness.library.newChat(harness.library.character()).copy(connectionId = workingConn),
+      )
+      for (pos in 1L..7L) {
+        harness.addMessage(chat.id, position = pos, role = MessageRole.User, text = "Line $pos")
+      }
+      harness.scheduler.onMessageSaved(chat.id)
+      harness.awaitIdle(chat.id)
+
+      val snippet = harness.snippets.observeSnippets(chat.id).first().single()
+
+      assertEquals(
+        SummarySettingsSave.Saved,
+        harness.settings.save(CUJ9_QA_SETTINGS.copy(summaryConnection = SummaryConnection.Chosen(failingConn))),
+      )
+      gateRegen = true
+      harness.scheduler.regenerate(snippet.id)
+      withTimeout(TEST_TIMEOUT) { entered.await() }
+      assertEquals(snippet.id, harness.scheduler.observeRegeneratingSnippet(chat.id).first())
+      proceed.complete(Unit)
+      harness.awaitIdle(chat.id)
+
+      assertNull(harness.scheduler.observeRegeneratingSnippet(chat.id).first())
+      assertNull(harness.scheduler.observeFailure(chat.id).first())
+      val regenFailures = harness.scheduler.observeRegenerationFailures(chat.id).first()
+      assertIs<SummaryFailure.Host>(regenFailures[snippet.id])
+
+      assertEquals(
+        SummarySettingsSave.Saved,
+        harness.settings.save(CUJ9_QA_SETTINGS.copy(summaryConnection = SummaryConnection.Chosen(workingConn))),
+      )
+      harness.scheduler.regenerate(snippet.id)
+      harness.awaitIdle(chat.id)
+
+      assertTrue(harness.scheduler.observeRegenerationFailures(chat.id).first().isEmpty())
+    }
+  }
+
+  @Test
+  fun regenerationFailureClearsWhenSnippetIsRemovedByRecall() = runBlocking {
+    SummaryHarness(directory).use { harness ->
+      val workingConn = harness.saveConnection("Working", "normal")
+      val failingConn = harness.saveConnection("Failing", "http-500")
+      assertEquals(
+        SummarySettingsSave.Saved,
+        harness.settings.save(CUJ9_QA_SETTINGS.copy(summaryConnection = SummaryConnection.Chosen(workingConn))),
+      )
+      val chat = harness.library.started(
+        harness.library.newChat(harness.library.character()).copy(connectionId = workingConn),
+      )
+      val firstMsgId = harness.library.repository.messages(chat.id).first().first().id
+      for (pos in 1L..7L) {
+        harness.addMessage(chat.id, position = pos, role = MessageRole.User, text = "Line $pos")
+      }
+      harness.scheduler.onMessageSaved(chat.id)
+      harness.awaitIdle(chat.id)
+      val snippet = harness.snippets.observeSnippets(chat.id).first().single()
+
+      assertEquals(
+        SummarySettingsSave.Saved,
+        harness.settings.save(CUJ9_QA_SETTINGS.copy(summaryConnection = SummaryConnection.Chosen(failingConn))),
+      )
+      harness.scheduler.regenerate(snippet.id)
+      harness.awaitIdle(chat.id)
+      assertTrue(snippet.id in harness.scheduler.observeRegenerationFailures(chat.id).first())
+
+      harness.library.messageActions.recall(chat.id, firstMsgId)
+      assertTrue(harness.scheduler.observeRegenerationFailures(chat.id).first().isEmpty())
+    }
+  }
+
+  @Test
+  fun regenerationTimeoutRecordsBackgroundTimeRanOutOnSnippetNotChat() = runBlocking {
+    val entered = CompletableDeferred<Unit>()
+    val hold = CompletableDeferred<Unit>()
+    var gateRegen = false
+    SummaryHarness(
+      directory,
+      wrapApi = { real ->
+        ModelApi { sections, connection ->
+          flow {
+            if (gateRegen) {
+              gateRegen = false
+              entered.complete(Unit)
+              hold.await()
+            }
+            real.reply(sections, connection).collect { emit(it) }
+          }
+        }
+      },
+    ).use { harness ->
+      val conn = harness.saveConnection("Working", "normal")
+      assertEquals(
+        SummarySettingsSave.Saved,
+        harness.settings.save(CUJ9_QA_SETTINGS.copy(summaryConnection = SummaryConnection.Chosen(conn))),
+      )
+      val chat = harness.library.started(
+        harness.library.newChat(harness.library.character()).copy(connectionId = conn),
+      )
+      for (pos in 1L..7L) {
+        harness.addMessage(chat.id, position = pos, role = MessageRole.User, text = "Line $pos")
+      }
+      harness.scheduler.onMessageSaved(chat.id)
+      harness.awaitIdle(chat.id)
+      val snippet = harness.snippets.observeSnippets(chat.id).first().single()
+
+      gateRegen = true
+      harness.scheduler.regenerate(snippet.id)
+      withTimeout(TEST_TIMEOUT) { entered.await() }
+      harness.keepAlive.losses?.backgroundTimeRanOut()
+      harness.awaitIdle(chat.id)
+
+      assertNull(harness.scheduler.observeFailure(chat.id).first())
+      assertEquals(
+        SummaryFailure.BackgroundTimeRanOut,
+        harness.scheduler.observeRegenerationFailures(chat.id).first()[snippet.id],
+      )
+    }
+  }
+
+  @Test
+  fun timeoutBetweenStepsAfterSuccessfulRegenerationRecordsChatFailureNotSnippet() = runBlocking {
+    val enteredNextDue = CompletableDeferred<Unit>()
+    val holdNextDue = CompletableDeferred<Unit>()
+    var armOnNextReply = false
+    var gateNextDue = false
+    val realTokens = LocalTokenCounter(JTokkitTokens(CountCache(capacity = 100)))
+    val gatedTokens = object : TokenCounter {
+      override suspend fun count(text: String, model: String, factor: TokenFactor): TokenCount {
+        if (gateNextDue) {
+          gateNextDue = false
+          enteredNextDue.complete(Unit)
+          holdNextDue.await()
+        }
+        return realTokens.count(text, model, factor)
+      }
+    }
+    SummaryHarness(
+      directory,
+      wrapApi = { real ->
+        ModelApi { sections, connection ->
+          flow {
+            real.reply(sections, connection).collect { emit(it) }
+            if (armOnNextReply) {
+              armOnNextReply = false
+              gateNextDue = true
+            }
+          }
+        }
+      },
+      tokenCounter = gatedTokens,
+    ).use { harness ->
+      val conn = harness.saveConnection("Working", "normal")
+      assertEquals(
+        SummarySettingsSave.Saved,
+        harness.settings.save(
+          CUJ9_QA_SETTINGS.copy(verbatimTokens = 500, summaryConnection = SummaryConnection.Chosen(conn)),
+        ),
+      )
+      val chat = harness.library.started(
+        harness.library.newChat(harness.library.character()).copy(connectionId = conn),
+      )
+      for (pos in 1L..7L) {
+        harness.addMessage(chat.id, position = pos, role = MessageRole.User, text = "Line $pos")
+      }
+      harness.scheduler.onMessageSaved(chat.id)
+      harness.awaitIdle(chat.id)
+      val snippet = harness.snippets.observeSnippets(chat.id).first().single()
+
+      armOnNextReply = true
+      harness.scheduler.regenerate(snippet.id)
+      withTimeout(TEST_TIMEOUT) { enteredNextDue.await() }
+      harness.keepAlive.losses?.backgroundTimeRanOut()
+      harness.awaitIdle(chat.id)
+
+      assertTrue(harness.scheduler.observeRegenerationFailures(chat.id).first().isEmpty())
+      assertEquals(SummaryFailure.BackgroundTimeRanOut, harness.scheduler.observeFailure(chat.id).first())
+    }
+  }
+
+  @Test
+  fun twoChatsSummariseConcurrentlyWithoutDataRace() = runBlocking {
+    val enteredA = CompletableDeferred<Unit>()
+    val enteredB = CompletableDeferred<Unit>()
+    val releaseBoth = CompletableDeferred<Unit>()
+    SummaryHarness(
+      directory,
+      wrapApi = { real ->
+        ModelApi { sections, connection ->
+          flow {
+            val text = sections.joinToString("\n") { it.text }
+            when {
+              "Chat A line" in text -> enteredA.complete(Unit)
+              "Chat B line" in text -> enteredB.complete(Unit)
+            }
+            releaseBoth.await()
+            real.reply(sections, connection).collect { emit(it) }
+          }
+        }
+      },
+    ).use { harness ->
+      val conn = harness.saveConnection("Working", "normal")
+      assertEquals(
+        SummarySettingsSave.Saved,
+        harness.settings.save(CUJ9_QA_SETTINGS.copy(summaryConnection = SummaryConnection.Chosen(conn))),
+      )
+      val chatA = harness.library.started(
+        harness.library.newChat(harness.library.character()).copy(connectionId = conn),
+      )
+      val chatB = harness.library.started(
+        harness.library.newChat(harness.library.character()).copy(connectionId = conn),
+      )
+      for (pos in 1L..7L) {
+        harness.addMessage(chatA.id, position = pos, role = MessageRole.User, text = "Chat A line $pos")
+        harness.addMessage(chatB.id, position = pos, role = MessageRole.User, text = "Chat B line $pos")
+      }
+
+      harness.scheduler.onMessageSaved(chatA.id)
+      harness.scheduler.onMessageSaved(chatB.id)
+      withTimeout(TEST_TIMEOUT) {
+        enteredA.await()
+        enteredB.await()
+      }
+      releaseBoth.complete(Unit)
+      harness.awaitIdle(chatA.id)
+      harness.awaitIdle(chatB.id)
+
+      assertEquals(1, harness.snippets.summary(chatA.id).size)
+      assertEquals(1, harness.snippets.summary(chatB.id).size)
+      assertNull(harness.scheduler.observeFailure(chatA.id).first())
+      assertNull(harness.scheduler.observeFailure(chatB.id).first())
+      assertTrue(harness.problems.isEmpty())
+    }
+  }
 }
 
 private class RecordingKeepAlive : KeepAlive {
   @Volatile
   var shown: Flow<BackgroundNotice?>? = null
 
+  @Volatile
+  var losses: KeepAliveLosses? = null
+
   override suspend fun start(shown: Flow<BackgroundNotice?>, losses: KeepAliveLosses) {
     this.shown = shown
+    this.losses = losses
   }
 
   override fun stop() = Unit
@@ -350,6 +618,7 @@ private class SummaryHarness(
   directory: Path,
   wrapApi: (ModelApi) -> ModelApi = { it },
   transform: SummarySourceTransform = SummarySourceTransform.Identity,
+  tokenCounter: TokenCounter = LocalTokenCounter(JTokkitTokens(CountCache(capacity = 100))),
 ) : AutoCloseable {
   val stub = StubHostReplies(directory, delay = 2.seconds)
   val library = ChatLibrary(directory.resolve("library"))
@@ -360,7 +629,7 @@ private class SummaryHarness(
   private val tasks = TaskRunner(scope, keepAlive)
   private val connections = library.connections
   private val api = wrapApi(VaultModelApi(connections.vault, GlobalModelSettings(connections.settings), stub.replies))
-  private val tokens = LocalTokenCounter(JTokkitTokens(CountCache(capacity = 100)))
+  private val tokens = tokenCounter
   private val clock = UpdatedAtClock()
   private val librarySettings = LibrarySettings(library.database, clock)
   val settings = SummarySettingsStore(library.database, librarySettings, connections.lookup)

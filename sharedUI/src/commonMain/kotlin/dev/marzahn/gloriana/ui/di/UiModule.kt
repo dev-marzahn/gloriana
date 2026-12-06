@@ -46,6 +46,7 @@ import dev.marzahn.gloriana.ui.library.LibraryViewModel
 import dev.marzahn.gloriana.ui.lorebooks.attach.ChatLorebookEdits
 import dev.marzahn.gloriana.ui.lorebooks.attach.ChatLorebookSource
 import dev.marzahn.gloriana.ui.lorebooks.lorebooksUiModule
+import dev.marzahn.gloriana.ui.memory.memoryUiModule
 import dev.marzahn.gloriana.ui.messages.AppMessages
 import dev.marzahn.gloriana.ui.navigation.QuitRequests
 import dev.marzahn.gloriana.ui.personas.PersonaChoices
@@ -73,6 +74,7 @@ val uiModule = module {
     lorebooksUiModule,
     shortcutsUiModule,
     summarySettingsUiModule,
+    memoryUiModule,
     setupUiModule,
     contextLogUiModule,
     writtenImagesModule,

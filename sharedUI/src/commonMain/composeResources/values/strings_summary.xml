@@ -49,4 +49,85 @@
     </plurals>
     <string name="summary_preview_layer_deeper">a Layer %1$d Snippet %2$s</string>
     <string name="summary_preview_clause_join">%1$s, %2$s</string>
+
+    <string name="summary_title">Summary</string>
+    <string name="summary_intro">What the model is told about this chat's older messages, deepest Layer first, as the prompt sends them.</string>
+    <plurals name="summary_verbatim_count">
+        <item quantity="one">%1$d message word for word</item>
+        <item quantity="other">%1$d messages word for word</item>
+    </plurals>
+    <plurals name="summary_countdown_messages">
+        <item quantity="one">Next Snippet in %1$d message</item>
+        <item quantity="other">Next Snippet in %1$d messages</item>
+    </plurals>
+    <string name="summary_countdown_writing">Writing a Snippet…</string>
+    <string name="summary_countdown_due">Next Snippet after your next message</string>
+    <string name="summary_countdown_overdue">Snippet overdue: tries again after your next message</string>
+    <string name="summary_chat_read_only">This chat can't go on, so no Snippets are written.</string>
+
+    <string name="summary_warning_failed_because">A Snippet wasn't written: %1$s.</string>
+    <string name="summary_warning_failed">A Snippet wasn't written.</string>
+    <string name="summary_warning_failed_detail">Your messages stay word for word. Gloriana tries again after your next message.</string>
+    <string name="summary_warning_no_connection">A Snippet wasn't written: there's no Connection to summarise with.</string>
+    <string name="summary_warning_no_connection_detail">Pick one in Summary settings.</string>
+    <string name="summary_open_settings">Open Summary settings</string>
+    <string name="summary_try_now">Try now</string>
+    <string name="summary_trying">Trying…</string>
+    <string name="summary_warning_preset_left_out">%1$s leaves out the Summary.</string>
+    <plurals name="summary_warning_preset_left_out_detail">
+        <item quantity="one">It has no %1$s, so the model doesn't see this chat's %2$d Snippet.</item>
+        <item quantity="other">It has no %1$s, so the model doesn't see this chat's %2$d Snippets.</item>
+    </plurals>
+    <string name="summary_open_preset">Open %1$s</string>
+
+    <string name="summary_layer_heading">Layer %1$d</string>
+    <plurals name="summary_layer_count">
+        <item quantity="one">%1$d Snippet</item>
+        <item quantity="other">%1$d Snippets</item>
+    </plurals>
+    <string name="summary_range_single">Message %1$d</string>
+    <string name="summary_range">Messages %1$d–%2$d</string>
+    <string name="summary_hidden_left_out">· %1$d hidden left out</string>
+    <string name="summary_tag_stale">Stale</string>
+    <string name="summary_tag_edited">Edited</string>
+    <string name="summary_stale_message">A message it covers changed after it was written.</string>
+    <string name="summary_stale_snippet">A Snippet it was built from changed after it was written.</string>
+    <plurals name="summary_built_from">
+        <item quantity="one">Built from %1$d Snippet</item>
+        <item quantity="other">Built from %1$d Snippets</item>
+    </plurals>
+    <string name="summary_regenerate">Regenerate</string>
+    <string name="summary_regenerate_busy">Not while a Snippet is being written</string>
+    <string name="summary_regenerating">Writing it again…</string>
+    <string name="summary_regenerate_failed_because">The Snippet wasn't written again: %1$s.</string>
+    <string name="summary_regenerate_failed">The Snippet wasn't written again.</string>
+    <string name="summary_regenerate_failed_detail">The old text stays.</string>
+    <string name="summary_regenerate_confirm_title">Regenerate this Snippet?</string>
+    <string name="summary_regenerate_confirm_body">Your edit is replaced by a new summary of messages %1$d–%2$d.</string>
+    <string name="summary_regenerate_confirm_body_single">Your edit is replaced by a new summary of message %1$d.</string>
+    <string name="summary_regenerate_confirm_body_no_range">Your edit is replaced by a new summary.</string>
+    <string name="summary_spoken_group">Layer %1$d, messages %2$d to %3$d</string>
+    <string name="summary_spoken_group_single">Layer %1$d, message %2$d</string>
+    <string name="summary_spoken_group_no_range">Layer %1$d</string>
+
+    <string name="summary_empty_heading">No Snippets yet</string>
+    <plurals name="summary_empty_text">
+        <item quantity="one">When %1$d more message comes in, the oldest %2$d are summarised here. Until then every message is sent word for word.</item>
+        <item quantity="other">When %1$d more messages come in, the oldest %2$d are summarised here. Until then every message is sent word for word.</item>
+    </plurals>
+    <string name="summary_empty_text_due">When your next message comes in, the oldest %1$d are summarised here. Until then every message is sent word for word.</string>
+    <string name="summary_load_error">The Summary couldn't be loaded.</string>
+    <string name="summary_load_error_detail">Nothing was changed. Retry, or go back to the chat.</string>
+
+    <string name="summary_edit_empty">A Snippet can't be empty. Regenerate it instead.</string>
+    <string name="summary_discard_title">Discard your edit?</string>
+    <string name="summary_discard_message">Your changes to this Snippet aren't saved.</string>
+    <string name="summary_quitting_name">a Snippet</string>
+    <string name="summary_not_saved">The Snippet wasn't saved.</string>
+    <string name="summary_not_saved_storage">The Snippet wasn't saved: there isn't enough storage.</string>
+    <string name="summary_not_saved_gone">This Snippet is no longer in the Summary.</string>
+    <string name="summary_not_saved_gone_detail">Your text is still here if you want to copy it before closing.</string>
+    <string name="summary_reason_connection_unreadable">the Connection's key couldn't be read</string>
+    <string name="summary_reason_background_timeout">background time ran out</string>
+    <string name="summary_reason_refused">the host refused the request</string>
 </resources>

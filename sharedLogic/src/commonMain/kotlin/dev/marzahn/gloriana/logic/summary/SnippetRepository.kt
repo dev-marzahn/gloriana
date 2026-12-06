@@ -10,6 +10,7 @@ import dev.marzahn.gloriana.logic.summary.storage.SnippetWrites
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlin.uuid.Uuid
 
 class SnippetRepository internal constructor(
@@ -34,6 +35,9 @@ class SnippetRepository internal constructor(
         tokenLimit = summarySettings.verbatimTokens,
       )
     }.distinctUntilChanged()
+
+  fun observeSnippets(chatId: Uuid): Flow<List<Snippet>> =
+    dao.observeAll(chatId).map { rows -> rows.map(SnippetEntity::toSnippet) }.distinctUntilChanged()
 
   suspend fun find(snippetId: Uuid): Snippet? = dao.find(snippetId)?.toSnippet()
 

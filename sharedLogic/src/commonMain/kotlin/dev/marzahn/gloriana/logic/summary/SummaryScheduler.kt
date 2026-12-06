@@ -20,44 +20,40 @@ import kotlin.uuid.Uuid
 class SummaryScheduler internal constructor(
   private val runner: SummaryJobRunner,
   private val snippets: SnippetRepository,
-  private val warnings: SummaryWarnings,
+  warnings: SummaryWarnings,
   private val tasks: TaskRunner,
   private val problems: ProblemLog,
 ) {
-  private val gate = Mutex()
-  private var nextToken = 0L
-  private val running = mutableMapOf<Uuid, Long>()
-  private val activeChats = MutableStateFlow<Set<Uuid>>(emptySet())
-  private val pendingRecheck = mutableSetOf<Uuid>()
-  private val pendingRegenerations = mutableMapOf<Uuid, ArrayDeque<Uuid>>()
-  private val liveFailures = MutableStateFlow<Map<Uuid, SummaryFailure>>(emptyMap())
+  private val state = SchedulerState(warnings)
+  private val queue = ChatStepQueue(state)
 
-  fun observeFailure(chatId: Uuid): Flow<SummaryFailure?> =
-    combine(activeChats, liveFailures, warnings.observe()) { active, live, persisted ->
-      live[chatId] ?: persisted[chatId]?.takeUnless { chatId in active && it == SummaryFailure.Interrupted }
+  fun observeFailure(chatId: Uuid): Flow<SummaryFailure?> = state.observeFailure(chatId)
+
+  fun observeRunning(chatId: Uuid): Flow<Boolean> = state.activeChats.map { chatId in it }.distinctUntilChanged()
+
+  fun observeRegeneratingSnippet(chatId: Uuid): Flow<Uuid?> =
+    state.regeneratingSnippets.map { it[chatId] }.distinctUntilChanged()
+
+  fun observeRegenerationFailures(chatId: Uuid): Flow<Map<Uuid, SummaryFailure>> =
+    combine(state.regenerationFailures.observe(chatId), snippets.observeSnippets(chatId)) { failures, live ->
+      if (failures.isEmpty()) {
+        emptyMap()
+      } else {
+        val liveIds = live.mapTo(mutableSetOf()) { it.id }
+        failures.filterKeys { it in liveIds }
+      }
     }.distinctUntilChanged()
-
-  fun observeRunning(chatId: Uuid): Flow<Boolean> = activeChats.map { chatId in it }.distinctUntilChanged()
 
   suspend fun onMessageSaved(chatId: Uuid) {
     failingAs({ Result.failure(it) }) {
-      val marked = gate.withLock {
-        if (chatId in running) {
-          pendingRecheck.add(chatId)
-          true
-        } else {
-          false
-        }
-      }
-      if (!marked) {
+      if (!queue.markRecheckIfRunning(chatId)) {
         val due = runner.nextDueWork(chatId)
         if (due != null) enqueue(chatId, regenerateId = null, initialWork = due)
       }
       Result.success(Unit)
     }.onFailure { cause ->
       problems.record("Summary check after saved message failed", cause)
-      liveFailures.update { it + (chatId to SummaryFailure.Failed) }
-      warnings.markFailed(chatId, SummaryFailure.Failed)
+      state.recordChatFailure(chatId, SummaryFailure.Failed)
     }
   }
 
@@ -70,94 +66,137 @@ class SummaryScheduler internal constructor(
   }
 
   private suspend fun enqueue(chatId: Uuid, regenerateId: Uuid?, initialWork: DueSummaryWork?) {
-    gate.withLock {
-      if (regenerateId != null) {
-        val queue = pendingRegenerations.getOrPut(chatId) { ArrayDeque() }
-        if (regenerateId !in queue) queue.addLast(regenerateId)
-      } else if (chatId in running) {
-        pendingRecheck.add(chatId)
-        return
-      }
-      if (chatId !in running) {
-        val token = ++nextToken
-        running[chatId] = token
-        activeChats.update { it + chatId }
-        launchChatTask(chatId, token, initialWork)
-      }
-    }
+    val token = queue.enqueue(chatId, regenerateId) ?: return
+    launchChatTask(chatId, token, initialWork)
   }
 
   private fun launchChatTask(chatId: Uuid, token: Long, initialWork: DueSummaryWork?) {
     val notice = MutableStateFlow<TaskNotice>(TaskNotice.Summary(chatId))
+    var currentStep: SummaryStep? = null
     tasks.launch(
       notice = notice,
       onBackgroundTimeOut = {
-        liveFailures.update { it + (chatId to SummaryFailure.BackgroundTimeRanOut) }
-        warnings.markFailed(chatId, SummaryFailure.BackgroundTimeRanOut)
+        val timedOut = currentStep
+        if (timedOut != null) {
+          timedOut.onFailed(state, SummaryFailure.BackgroundTimeRanOut)
+        } else {
+          state.recordChatFailure(chatId, SummaryFailure.BackgroundTimeRanOut)
+        }
       },
     ) {
       try {
-        drainChat(chatId, token, initialWork)
+        drainChat(chatId, token, initialWork) { currentStep = it }
       } catch (ended: CancellationException) {
-        withContext(NonCancellable) { releaseIfCurrent(chatId, token) }
+        withContext(NonCancellable) { queue.releaseIfCurrent(chatId, token) }
         throw ended
       }
     }
   }
 
-  private suspend fun drainChat(chatId: Uuid, token: Long, initialWork: DueSummaryWork?) {
+  private suspend fun drainChat(
+    chatId: Uuid,
+    token: Long,
+    initialWork: DueSummaryWork?,
+    onStep: (SummaryStep?) -> Unit,
+  ) {
     var carriedWork = initialWork
     var keepGoing = true
     while (keepGoing) {
-      val nextRegen = nextRegeneration(chatId)
-      val result = runStep(chatId, nextRegen, carriedWork)
+      val step = nextStep(chatId, carriedWork)
       carriedWork = null
-      keepGoing = when (result) {
-        null -> !finishIfNoPending(chatId, token)
-        SummaryJobResult.Saved -> {
-          liveFailures.update { it - chatId }
-          warnings.clear(chatId)
-          true
-        }
-        SummaryJobResult.Skipped -> true
-        SummaryJobResult.ChatGone -> {
-          liveFailures.update { it - chatId }
-          warnings.clear(chatId)
-          releaseIfCurrent(chatId, token)
-          false
-        }
-        is SummaryJobResult.Failed -> {
-          liveFailures.update { it + (chatId to result.failure) }
-          warnings.markFailed(chatId, result.failure)
-          !finishIfNoPending(chatId, token)
+      if (step == null) {
+        keepGoing = !queue.finishIfNoPending(chatId, token)
+      } else {
+        onStep(step)
+        val result = runStep(step)
+        onStep(null)
+        keepGoing = when (result) {
+          SummaryJobResult.Saved -> {
+            step.onSaved(state)
+            true
+          }
+          SummaryJobResult.Skipped -> true
+          SummaryJobResult.ChatGone -> {
+            state.clearChat(chatId)
+            queue.releaseIfCurrent(chatId, token)
+            false
+          }
+          is SummaryJobResult.Failed -> {
+            step.onFailed(state, result.failure)
+            !queue.finishIfNoPending(chatId, token)
+          }
         }
       }
     }
   }
 
-  private suspend fun runStep(chatId: Uuid, nextRegen: Uuid?, carriedWork: DueSummaryWork?): SummaryJobResult? =
-    failingAs({ cause ->
+  private suspend fun nextStep(chatId: Uuid, carriedWork: DueSummaryWork?): SummaryStep? {
+    val regenId = queue.pollRegeneration(chatId)
+    if (regenId != null) return SummaryStep.Regenerate(chatId, regenId)
+    val work = carriedWork ?: failingAs({ Result.failure(it) }) {
+      Result.success(runner.nextDueWork(chatId))
+    }.onFailure { cause ->
       problems.record("A summarisation job failed", cause)
-      SummaryJobResult.Failed(SummaryFailure.Failed)
-    }) {
-      if (nextRegen != null) {
-        warnings.markInFlight(chatId)
-        runner.runRegenerate(nextRegen)
-      } else {
-        val work = carriedWork ?: runner.nextDueWork(chatId) ?: return@failingAs null
-        warnings.markInFlight(chatId)
-        runner.runWork(chatId, work)
-      }
-    }
+      state.recordChatFailure(chatId, SummaryFailure.Failed)
+    }.getOrNull()
+    return work?.let { SummaryStep.Work(chatId, it) }
+  }
 
-  private suspend fun nextRegeneration(chatId: Uuid): Uuid? = gate.withLock {
+  private suspend fun runStep(step: SummaryStep): SummaryJobResult {
+    step.onStart(state)
+    return try {
+      failingAs({ cause ->
+        problems.record("A summarisation job failed", cause)
+        SummaryJobResult.Failed(SummaryFailure.Failed)
+      }) { step.run(runner) }
+    } finally {
+      step.onFinish(state)
+    }
+  }
+}
+
+private class ChatStepQueue(private val state: SchedulerState) {
+  private val gate = Mutex()
+  private var nextToken = 0L
+  private val running = mutableMapOf<Uuid, Long>()
+  private val pendingRecheck = mutableSetOf<Uuid>()
+  private val pendingRegenerations = mutableMapOf<Uuid, ArrayDeque<Uuid>>()
+
+  suspend fun markRecheckIfRunning(chatId: Uuid): Boolean = gate.withLock {
+    if (chatId in running) {
+      pendingRecheck.add(chatId)
+      true
+    } else {
+      false
+    }
+  }
+
+  suspend fun enqueue(chatId: Uuid, regenerateId: Uuid?): Long? = gate.withLock {
+    if (regenerateId != null) {
+      val queue = pendingRegenerations.getOrPut(chatId) { ArrayDeque() }
+      if (regenerateId !in queue) queue.addLast(regenerateId)
+    } else if (chatId in running) {
+      pendingRecheck.add(chatId)
+      return@withLock null
+    }
+    if (chatId !in running) {
+      val token = ++nextToken
+      running[chatId] = token
+      state.markActive(chatId)
+      token
+    } else {
+      null
+    }
+  }
+
+  suspend fun pollRegeneration(chatId: Uuid): Uuid? = gate.withLock {
     val queue = pendingRegenerations[chatId] ?: return@withLock null
     val next = queue.removeFirstOrNull()
     if (queue.isEmpty()) pendingRegenerations.remove(chatId)
     next
   }
 
-  private suspend fun finishIfNoPending(chatId: Uuid, token: Long): Boolean = gate.withLock {
+  suspend fun finishIfNoPending(chatId: Uuid, token: Long): Boolean = gate.withLock {
     val hasRegen = pendingRegenerations[chatId]?.isNotEmpty() == true
     val hasRecheck = pendingRecheck.remove(chatId)
     if (hasRegen || hasRecheck) {
@@ -165,17 +204,117 @@ class SummaryScheduler internal constructor(
     } else {
       if (running[chatId] == token) {
         running.remove(chatId)
-        activeChats.update { it - chatId }
+        state.markIdle(chatId)
       }
       true
     }
   }
 
-  private suspend fun releaseIfCurrent(chatId: Uuid, token: Long) = gate.withLock {
+  suspend fun releaseIfCurrent(chatId: Uuid, token: Long) = gate.withLock {
     if (running[chatId] != token) return@withLock
     running.remove(chatId)
-    activeChats.update { it - chatId }
+    state.markIdle(chatId)
     pendingRecheck.remove(chatId)
     pendingRegenerations.remove(chatId)
   }
+}
+
+private sealed class SummaryStep(val chatId: Uuid) {
+  open suspend fun onStart(state: SchedulerState) = Unit
+
+  open fun onFinish(state: SchedulerState) = Unit
+
+  abstract suspend fun run(runner: SummaryJobRunner): SummaryJobResult
+
+  abstract suspend fun onSaved(state: SchedulerState)
+
+  abstract suspend fun onFailed(state: SchedulerState, failure: SummaryFailure)
+
+  class Work(chatId: Uuid, private val work: DueSummaryWork) : SummaryStep(chatId) {
+    override suspend fun onStart(state: SchedulerState) = state.markInFlight(chatId)
+
+    override suspend fun run(runner: SummaryJobRunner): SummaryJobResult = runner.runWork(chatId, work)
+
+    override suspend fun onSaved(state: SchedulerState) = state.clearChatFailure(chatId)
+
+    override suspend fun onFailed(state: SchedulerState, failure: SummaryFailure) =
+      state.recordChatFailure(chatId, failure)
+  }
+
+  class Regenerate(chatId: Uuid, private val snippetId: Uuid) : SummaryStep(chatId) {
+    override suspend fun onStart(state: SchedulerState) = state.beginRegenerating(chatId, snippetId)
+
+    override fun onFinish(state: SchedulerState) = state.endRegenerating(chatId)
+
+    override suspend fun run(runner: SummaryJobRunner): SummaryJobResult = runner.runRegenerate(snippetId)
+
+    override suspend fun onSaved(state: SchedulerState) = state.regenerationFailures.remove(chatId, snippetId)
+
+    override suspend fun onFailed(state: SchedulerState, failure: SummaryFailure) =
+      state.regenerationFailures.record(chatId, snippetId, failure)
+  }
+}
+
+private class RegenerationFailures {
+  private val failures = MutableStateFlow<Map<Uuid, Map<Uuid, SummaryFailure>>>(emptyMap())
+
+  fun observe(chatId: Uuid): Flow<Map<Uuid, SummaryFailure>> =
+    failures.map { it[chatId].orEmpty() }.distinctUntilChanged()
+
+  fun record(chatId: Uuid, snippetId: Uuid, failure: SummaryFailure) {
+    failures.update { all -> all + (chatId to (all[chatId].orEmpty() + (snippetId to failure))) }
+  }
+
+  fun remove(chatId: Uuid, snippetId: Uuid) {
+    failures.update { all ->
+      val remaining = all[chatId].orEmpty() - snippetId
+      if (remaining.isEmpty()) all - chatId else all + (chatId to remaining)
+    }
+  }
+
+  fun clearChat(chatId: Uuid) = failures.update { it - chatId }
+}
+
+private class SchedulerState(private val warnings: SummaryWarnings) {
+  val activeChats = MutableStateFlow<Set<Uuid>>(emptySet())
+  val regeneratingSnippets = MutableStateFlow<Map<Uuid, Uuid>>(emptyMap())
+  val regenerationFailures = RegenerationFailures()
+  private val liveFailures = MutableStateFlow<Map<Uuid, SummaryFailure>>(emptyMap())
+
+  fun observeFailure(chatId: Uuid): Flow<SummaryFailure?> =
+    combine(activeChats, liveFailures, warnings.observe()) { active, live, persisted ->
+      live[chatId] ?: persisted[chatId]?.takeUnless { chatId in active && it == SummaryFailure.Interrupted }
+    }.distinctUntilChanged()
+
+  fun markActive(chatId: Uuid) = activeChats.update { it + chatId }
+
+  fun markIdle(chatId: Uuid) {
+    activeChats.update { it - chatId }
+    regeneratingSnippets.update { it - chatId }
+  }
+
+  suspend fun markInFlight(chatId: Uuid) = warnings.markInFlight(chatId)
+
+  suspend fun recordChatFailure(chatId: Uuid, failure: SummaryFailure) {
+    liveFailures.update { it + (chatId to failure) }
+    warnings.markFailed(chatId, failure)
+  }
+
+  suspend fun clearChatFailure(chatId: Uuid) {
+    liveFailures.update { it - chatId }
+    warnings.clear(chatId)
+  }
+
+  suspend fun clearChat(chatId: Uuid) {
+    liveFailures.update { it - chatId }
+    regenerationFailures.clearChat(chatId)
+    warnings.clear(chatId)
+  }
+
+  fun beginRegenerating(chatId: Uuid, snippetId: Uuid) {
+    regeneratingSnippets.update { it + (chatId to snippetId) }
+    regenerationFailures.remove(chatId, snippetId)
+  }
+
+  fun endRegenerating(chatId: Uuid) = regeneratingSnippets.update { it - chatId }
 }

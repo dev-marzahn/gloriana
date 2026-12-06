@@ -69,6 +69,9 @@ internal interface SnippetDao {
   @Query("SELECT * FROM $SNIPPETS_TABLE WHERE chatId = :chatId ORDER BY layer ASC, position ASC")
   suspend fun all(chatId: Uuid): List<SnippetEntity>
 
+  @Query("SELECT * FROM $SNIPPETS_TABLE WHERE chatId = :chatId ORDER BY layer ASC, position ASC")
+  fun observeAll(chatId: Uuid): Flow<List<SnippetEntity>>
+
   @Query(
     "SELECT * FROM $SNIPPETS_TABLE WHERE chatId = :chatId AND coveredBy IS NULL " +
       "ORDER BY layer DESC, position ASC",
