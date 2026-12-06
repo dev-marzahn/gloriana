@@ -41,12 +41,12 @@ data class SummarySettings(
   val cutThreshold: Int get() = verbatimMessages + snippetMessages
 
   fun problems(): Set<SummarySettingsProblem> = buildSet {
-    if (verbatimMessages < 1) add(SummarySettingsProblem.VerbatimMessages)
-    if (verbatimTokens != null && verbatimTokens < 1) add(SummarySettingsProblem.VerbatimTokens)
-    if (snippetMessages < 1) add(SummarySettingsProblem.SnippetMessages)
-    if (layerSize < 2) add(SummarySettingsProblem.LayerSize)
-    if (promoted < 2 || promoted > layerSize) add(SummarySettingsProblem.Promoted)
-    if (layers < 1) add(SummarySettingsProblem.Layers)
+    if (verbatimMessages !in VERBATIM_MESSAGES_RANGE) add(SummarySettingsProblem.VerbatimMessages)
+    if (verbatimTokens != null && verbatimTokens !in VERBATIM_TOKENS_RANGE) add(SummarySettingsProblem.VerbatimTokens)
+    if (snippetMessages !in SNIPPET_MESSAGES_RANGE) add(SummarySettingsProblem.SnippetMessages)
+    if (layerSize !in LAYER_SIZE_RANGE) add(SummarySettingsProblem.LayerSize)
+    if (promoted < MIN_PROMOTED || promoted > layerSize) add(SummarySettingsProblem.Promoted)
+    if (layers !in LAYERS_RANGE) add(SummarySettingsProblem.Layers)
     if (summaryPrompt.isBlank()) add(SummarySettingsProblem.SummaryPrompt)
   }
 
@@ -56,9 +56,15 @@ data class SummarySettings(
     const val DEFAULT_LAYER_SIZE = 5
     const val DEFAULT_PROMOTED = 3
     const val DEFAULT_LAYERS = 3
+    val VERBATIM_MESSAGES_RANGE = 2..1_000
+    val VERBATIM_TOKENS_RANGE = 500..1_000_000
+    val SNIPPET_MESSAGES_RANGE = 1..50
+    val LAYER_SIZE_RANGE = 2..50
+    const val MIN_PROMOTED = 2
+    val LAYERS_RANGE = 1..10
     const val DEFAULT_SUMMARY_PROMPT =
-      "Summarise the events, decisions, relationships and lasting facts from the messages or earlier summaries " +
-        "below. Keep it concise, factual and in chronological order, and write only the summary."
+      "Summarise these messages from the story between {{char}} and {{user}} in under 150 words, in the past tense " +
+        "and the third person. Keep names, places, promises and anything left unresolved. Write only the summary."
   }
 }
 

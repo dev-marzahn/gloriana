@@ -1,0 +1,154 @@
+package dev.marzahn.gloriana.ui.settings.summary
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import dev.marzahn.gloriana.logic.summary.SummaryConnection
+import dev.marzahn.gloriana.ui.chats.PickerItem
+import dev.marzahn.gloriana.ui.chats.PickerKind
+import dev.marzahn.gloriana.ui.chats.PickerRow
+import dev.marzahn.gloriana.ui.chats.PickerRowDisplay
+import dev.marzahn.gloriana.ui.components.LabelledField
+import dev.marzahn.gloriana.ui.components.ListDensity
+import dev.marzahn.gloriana.ui.components.RowTile
+import dev.marzahn.gloriana.ui.components.tappable
+import dev.marzahn.gloriana.ui.picker.PickerCurrent
+import dev.marzahn.gloriana.ui.picker.PickerDialog
+import dev.marzahn.gloriana.ui.picker.PickerHeader
+import dev.marzahn.gloriana.ui.picker.PickerOptions
+import dev.marzahn.gloriana.ui.picker.PickerText
+import dev.marzahn.gloriana.ui.picker.SearchablePickerList
+import dev.marzahn.gloriana.ui.resources.Res
+import dev.marzahn.gloriana.ui.resources.ic_chevron_right
+import dev.marzahn.gloriana.ui.resources.ic_forum
+import dev.marzahn.gloriana.ui.resources.ic_hub
+import dev.marzahn.gloriana.ui.resources.summary_connection_current_chat
+import dev.marzahn.gloriana.ui.resources.summary_connection_current_chat_line
+import dev.marzahn.gloriana.ui.resources.summary_connection_deleted_label
+import dev.marzahn.gloriana.ui.resources.summary_connection_label
+import dev.marzahn.gloriana.ui.resources.summary_connection_picker_title
+import dev.marzahn.gloriana.ui.theme.GlorianaTheme
+import org.jetbrains.compose.resources.DrawableResource
+import org.jetbrains.compose.resources.painterResource
+import org.jetbrains.compose.resources.stringResource
+
+private val ChevronSize = 24.dp
+
+private class SummaryConnectionOption(
+  val key: String,
+  val connection: SummaryConnection,
+  val icon: DrawableResource,
+  val display: PickerRowDisplay,
+)
+
+@Composable
+internal fun SummaryConnectionField(
+  selected: SummaryConnection,
+  connections: List<PickerItem>,
+  errorText: String?,
+  onOpen: () -> Unit,
+  modifier: Modifier = Modifier,
+) {
+  val colors = GlorianaTheme.colors
+  val spacing = GlorianaTheme.spacing
+  val type = GlorianaTheme.type.material
+  val shape = GlorianaTheme.shapes.control
+  val (icon, title, subtitle) = when (selected) {
+    SummaryConnection.CurrentChat -> Triple(
+      Res.drawable.ic_forum,
+      stringResource(Res.string.summary_connection_current_chat),
+      stringResource(Res.string.summary_connection_current_chat_line),
+    )
+    is SummaryConnection.Chosen -> {
+      val item = connections.firstOrNull { it.id == selected.id }
+      Triple(
+        Res.drawable.ic_hub,
+        item?.name ?: stringResource(Res.string.summary_connection_deleted_label),
+        item?.line,
+      )
+    }
+  }
+  LabelledField(stringResource(Res.string.summary_connection_label), error = errorText) {
+    Row(
+      modifier
+        .fillMaxWidth()
+        .tappable(shape, onClick = onOpen)
+        .padding(vertical = spacing.s6),
+      verticalAlignment = Alignment.CenterVertically,
+      horizontalArrangement = Arrangement.spacedBy(spacing.s12),
+    ) {
+      RowTile(icon, ListDensity.Screen)
+      Column(Modifier.weight(1f)) {
+        Text(title, style = type.bodyLarge, color = colors.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        if (!subtitle.isNullOrEmpty()) {
+          Text(
+            subtitle,
+            style = type.bodyMedium,
+            color = colors.textMuted,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+          )
+        }
+      }
+      Icon(
+        painterResource(Res.drawable.ic_chevron_right),
+        null,
+        Modifier.size(ChevronSize),
+        tint = colors.textMuted,
+      )
+    }
+  }
+}
+
+@Composable
+internal fun SummaryConnectionPickerDialog(
+  selected: SummaryConnection,
+  connections: List<PickerItem>,
+  onPick: (SummaryConnection) -> Unit,
+  onDismiss: () -> Unit,
+) {
+  val kind = PickerKind.Connection
+  val currentChat = SummaryConnectionOption(
+    key = "current-chat",
+    connection = SummaryConnection.CurrentChat,
+    icon = Res.drawable.ic_forum,
+    display = PickerRowDisplay(
+      name = stringResource(Res.string.summary_connection_current_chat),
+      line = stringResource(Res.string.summary_connection_current_chat_line),
+    ),
+  )
+  val items = connections.map { item ->
+    SummaryConnectionOption(
+      key = item.id.toString(),
+      connection = SummaryConnection.Chosen(item.id),
+      icon = kind.icon,
+      display = PickerRowDisplay(item.name, item.line, item.isDefault),
+    )
+  }
+  val options = PickerOptions(
+    items = items,
+    key = SummaryConnectionOption::key,
+    name = { it.display.name },
+    line = { it.display.line },
+    current = PickerCurrent(heading = null) { it.connection == selected },
+    leading = currentChat,
+  )
+  val text = PickerText(search = kind.search, allHeading = kind.all, noMatch = kind.noMatch)
+  PickerDialog(onDismiss) { frame ->
+    PickerHeader(stringResource(Res.string.summary_connection_picker_title), frame.exit, onDismiss)
+    SearchablePickerList(options, text) { match, current ->
+      val choice = match.item
+      PickerRow(choice.display, match.inName, match.inLine, choice.icon, current) { onPick(choice.connection) }
+    }
+  }
+}

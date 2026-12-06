@@ -1,0 +1,52 @@
+<resources>
+    <string name="summary_settings">Summary settings</string>
+    <string name="summary_settings_row">How older messages are summarised in every chat</string>
+    <string name="summary_settings_row_short">Summarising in every chat</string>
+    <string name="summary_settings_intro">For every chat. A change applies from the next Snippet; Snippets already written stay as they are.</string>
+    <string name="summary_use_defaults">Use the defaults</string>
+    <string name="discard_summary_settings">Your changes to Summary settings aren't saved.</string>
+    <string name="snack_summary_settings_saved">Summary settings were saved.</string>
+    <string name="summary_settings_error">Summary settings couldn't be loaded.</string>
+    <string name="summary_settings_error_detail">Nothing was changed. Retry, or restart Gloriana if it keeps happening.</string>
+    <string name="summary_settings_not_saved_storage">Summary settings weren't saved: there isn't enough storage.</string>
+    <string name="summary_settings_not_saved">Summary settings weren't saved.</string>
+
+    <string name="summary_section_summarising">Summarising</string>
+    <string name="summary_connection_label">Connection</string>
+    <string name="summary_connection_current_chat">Current chat</string>
+    <string name="summary_connection_current_chat_line">Each chat's own Connection</string>
+    <string name="summary_connection_picker_title">Connection for summarising</string>
+    <string name="summary_connection_missing_error">That Connection was deleted. Pick another or Current chat.</string>
+    <string name="summary_connection_deleted_label">Deleted Connection</string>
+    <string name="summary_prompt_label">Prompt</string>
+    <string name="summary_prompt_hint">Sent as the instruction with the messages to summarise. Macros work as in a Preset.</string>
+    <string name="summary_prompt_empty_error">Give the summary a prompt.</string>
+
+    <string name="summary_section_word_for_word">Word for word</string>
+    <string name="summary_messages_label">Messages</string>
+    <string name="summary_messages_hint">How many of the latest messages are sent as written. Hidden Messages don't count.</string>
+    <string name="summary_tokens_label">Tokens</string>
+    <string name="summary_tokens_suffix">tokens</string>
+    <string name="summary_tokens_hint">Also keeps them under this many tokens. Empty sets no token limit.</string>
+
+    <string name="summary_section_snippets_and_layers">Snippets and Layers</string>
+    <string name="summary_snippet_messages_label">Messages per Snippet</string>
+    <string name="summary_snippet_messages_hint">How many of the oldest messages one Snippet summarises.</string>
+    <string name="summary_layer_size_label">Snippets per Layer</string>
+    <string name="summary_layer_size_hint">When a Layer holds this many, its oldest merge into the next Layer. The deepest grows past it.</string>
+    <string name="summary_promoted_label">Merged at a time</string>
+    <string name="summary_promoted_hint">How many Snippets become one in the next Layer.</string>
+    <string name="summary_layers_label">Layers</string>
+    <string name="summary_layers_hint">How deep the Summary goes.</string>
+
+    <string name="summary_range_error">Use a whole number from %1$s to %2$s.</string>
+    <string name="summary_promoted_range_error">Use a whole number from %1$s to %2$s, the Snippets per Layer.</string>
+
+    <string name="summary_preview">A chat sends its latest %1$s to %2$s messages as written. %3$s.</string>
+    <plurals name="summary_preview_layer_zero">
+        <item quantity="one">A Layer 0 Snippet covers %1$s message</item>
+        <item quantity="other">A Layer 0 Snippet covers %1$s messages</item>
+    </plurals>
+    <string name="summary_preview_layer_deeper">a Layer %1$d Snippet %2$s</string>
+    <string name="summary_preview_clause_join">%1$s, %2$s</string>
+</resources>

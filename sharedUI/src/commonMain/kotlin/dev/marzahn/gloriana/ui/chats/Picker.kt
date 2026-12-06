@@ -30,6 +30,7 @@ import dev.marzahn.gloriana.ui.picker.SearchablePickerList
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.ic_check_20
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
+import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
@@ -59,21 +60,36 @@ fun ColumnScope.ChoicePicker(
   val text = PickerText(search = kind.search, allHeading = kind.all, noMatch = kind.noMatch)
   val options = pickerOptions(choices.items, choices.currentId, choices.currentHeading)
   SearchablePickerList(options, text, modifier) { match, current ->
-    PickerRow(match, kind, current, onPick)
+    val item = match.item
+    PickerRow(
+      PickerRowDisplay(item.name, item.line, item.isDefault),
+      match.inName,
+      match.inLine,
+      kind.icon,
+      current,
+    ) { onPick(item.id) }
   }
 }
 
+internal class PickerRowDisplay(val name: String, val line: String?, val isDefault: Boolean = false)
+
 @Composable
-private fun PickerRow(match: PickerMatch<PickerItem>, kind: PickerKind, current: Boolean, onPick: (Uuid) -> Unit) {
+internal fun PickerRow(
+  item: PickerRowDisplay,
+  inName: IntRange?,
+  inLine: IntRange?,
+  icon: DrawableResource,
+  current: Boolean,
+  onClick: () -> Unit,
+) {
   val colors = GlorianaTheme.colors
   val spacing = GlorianaTheme.spacing
   val type = GlorianaTheme.type.material
   val shape = GlorianaTheme.shapes.control
-  val item = match.item
   Row(
     Modifier
       .fillMaxWidth()
-      .tappable(shape) { onPick(item.id) }
+      .tappable(shape, onClick = onClick)
       .background(if (current) colors.accentSoft else Color.Transparent, shape)
       .border(1.dp, if (current) colors.accentRing else Color.Transparent, shape)
       .heightIn(min = PickerRowHeight)
@@ -81,11 +97,11 @@ private fun PickerRow(match: PickerMatch<PickerItem>, kind: PickerKind, current:
     verticalAlignment = Alignment.CenterVertically,
     horizontalArrangement = Arrangement.spacedBy(spacing.s12),
   ) {
-    RowTile(kind.icon, ListDensity.Screen)
+    RowTile(icon, ListDensity.Screen)
     Column(Modifier.weight(1f)) {
       Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(spacing.s6)) {
         Text(
-          highlighted(item.name, match.inName),
+          highlighted(item.name, inName),
           Modifier.weight(1f, fill = false),
           style = type.titleMedium,
           color = colors.text,
@@ -97,7 +113,7 @@ private fun PickerRow(match: PickerMatch<PickerItem>, kind: PickerKind, current:
       val line = item.line
       if (!line.isNullOrEmpty()) {
         Text(
-          highlighted(line, match.inLine),
+          highlighted(line, inLine),
           style = type.bodyMedium,
           color = colors.textMuted,
           maxLines = 1,

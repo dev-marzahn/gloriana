@@ -60,19 +60,27 @@ class SummarySettingsTest {
   }
 
   @Test
-  fun invalidSettingsAreRefusedWithoutChangingStoredValues() = runTest {
+  fun outOfRangeSettingsAreRefusedWithoutChangingStoredValues() = runTest {
     ConnectionLibrary(directory).use { library ->
-      val invalid = SummarySettings(
-        verbatimMessages = 0,
-        verbatimTokens = 0,
+      val below = SummarySettings(
+        verbatimMessages = 1,
+        verbatimTokens = 499,
         snippetMessages = 0,
         layerSize = 1,
-        promoted = 2,
+        promoted = 1,
         layers = 0,
         summaryPrompt = "   ",
       )
+      val above = SummarySettings(
+        verbatimMessages = 1_001,
+        verbatimTokens = 1_000_001,
+        snippetMessages = 51,
+        layerSize = 51,
+        promoted = 52,
+        layers = 11,
+      )
 
-      val expectedProblems = setOf(
+      val expectedBelow = setOf(
         SummarySettingsProblem.VerbatimMessages,
         SummarySettingsProblem.VerbatimTokens,
         SummarySettingsProblem.SnippetMessages,
@@ -81,9 +89,10 @@ class SummarySettingsTest {
         SummarySettingsProblem.Layers,
         SummarySettingsProblem.SummaryPrompt,
       )
+      assertEquals(SummarySettingsSave.Refused(expectedBelow), library.summarySettings.save(below))
       assertEquals(
-        SummarySettingsSave.Refused(expectedProblems),
-        library.summarySettings.save(invalid),
+        SummarySettingsSave.Refused(expectedBelow - SummarySettingsProblem.SummaryPrompt),
+        library.summarySettings.save(above),
       )
       assertEquals(SummarySettings(), library.summarySettings.current())
     }

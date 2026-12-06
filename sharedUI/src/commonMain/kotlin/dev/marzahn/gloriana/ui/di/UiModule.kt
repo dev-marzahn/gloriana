@@ -51,6 +51,7 @@ import dev.marzahn.gloriana.ui.navigation.QuitRequests
 import dev.marzahn.gloriana.ui.personas.PersonaChoices
 import dev.marzahn.gloriana.ui.personas.personasUiModule
 import dev.marzahn.gloriana.ui.settings.shortcuts.shortcutsUiModule
+import dev.marzahn.gloriana.ui.settings.summary.summarySettingsUiModule
 import dev.marzahn.gloriana.ui.presets.presetsUiModule
 import dev.marzahn.gloriana.ui.settings.SettingsRoute
 import dev.marzahn.gloriana.ui.settings.SettingsScreen
@@ -71,6 +72,7 @@ val uiModule = module {
     personasUiModule,
     lorebooksUiModule,
     shortcutsUiModule,
+    summarySettingsUiModule,
     setupUiModule,
     contextLogUiModule,
     writtenImagesModule,
