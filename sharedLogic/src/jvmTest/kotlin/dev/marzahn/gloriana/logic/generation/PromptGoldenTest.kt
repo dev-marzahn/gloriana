@@ -20,6 +20,8 @@ import dev.marzahn.gloriana.logic.presets.storage.SHIPPED_PRESET_JSON
 import dev.marzahn.gloriana.logic.storage.UuidV7IdFactory
 import dev.marzahn.gloriana.logic.summary.MessageRange
 import dev.marzahn.gloriana.logic.summary.SnippetSaveResult
+import dev.marzahn.gloriana.logic.summary.saveLayer0ForTest
+import dev.marzahn.gloriana.logic.summary.savePromotionForTest
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.SerialName
@@ -194,14 +196,20 @@ private suspend fun ReplyHarness.savedSnippets(
 ) {
   toSave.forEach { snippet ->
     val saved = if (snippet.layer == 0) {
-      snippets.saveLayer0(
+      snippets.saveLayer0ForTest(
         chatId,
         snippet.text,
         MessageRange(checkNotNull(snippet.firstPosition), checkNotNull(snippet.lastPosition)),
         snippet.stale,
       )
     } else {
-      snippets.savePromotion(chatId, snippet.layer, snippet.sources.map(savedIds::get), snippet.text, snippet.stale)
+      snippets.savePromotionForTest(
+        chatId,
+        snippet.layer,
+        snippet.sources.map(savedIds::get),
+        snippet.text,
+        snippet.stale,
+      )
     }
     savedIds += assertIs<SnippetSaveResult.Saved>(saved).snippet.id
   }
@@ -309,7 +317,7 @@ class PromptGoldenTest {
     ReplyHarness(directory.resolve("summary-left-out").createDirectories()).use { harness ->
       val chat = harness.chat()
       assertIs<SnippetSaveResult.Saved>(
-        harness.snippets.saveLayer0(chat.id, "Opening.", MessageRange(0, 0)),
+        harness.snippets.saveLayer0ForTest(chat.id, "Opening.", MessageRange(0, 0)),
       )
 
       harness.sent(chat.id, "First.")
@@ -339,7 +347,7 @@ class PromptGoldenTest {
       val ready = assertIs<Preparation.Ready>(harness.preparation.prepare(chat.id))
 
       assertIs<SnippetSaveResult.Saved>(
-        harness.snippets.saveLayer0(chat.id, "Saved after prepare.", MessageRange(0, 0)),
+        harness.snippets.saveLayer0ForTest(chat.id, "Saved after prepare.", MessageRange(0, 0)),
       )
       harness.generations.firstEnd(RunningImpersonation(chat.id, ready.material))
 

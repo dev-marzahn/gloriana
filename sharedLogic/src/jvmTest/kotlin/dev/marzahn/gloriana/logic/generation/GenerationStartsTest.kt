@@ -108,7 +108,7 @@ class GenerationStartsTest {
     assertEquals(ReplyStartResult.Started(replyId), writer.swipe(chat.id, replyId))
     harness.settled(chat.id)
 
-    val answered = newestLog(chat.id).let { it.latestMessage to it.latestMessageBy }
+    val answered = newestLog(chat.id).let { requireNotNull(it.latestMessage) to it.latestMessageBy }
     assertEquals(PLAIN_REPLY.take(answered.first.length) to MessageRole.Character, answered)
   }
 

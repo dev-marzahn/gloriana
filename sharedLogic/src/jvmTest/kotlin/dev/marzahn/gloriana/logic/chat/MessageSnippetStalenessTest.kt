@@ -1,6 +1,7 @@
 package dev.marzahn.gloriana.logic.chat
 
 import dev.marzahn.gloriana.logic.settings.LibrarySettings
+import dev.marzahn.gloriana.logic.chat.storage.ChatSummaryMessages
 import dev.marzahn.gloriana.logic.storage.RowKey
 import dev.marzahn.gloriana.logic.storage.UpdatedAtClock
 import dev.marzahn.gloriana.logic.storage.UuidV7IdFactory
@@ -10,6 +11,8 @@ import dev.marzahn.gloriana.logic.summary.SnippetRepository
 import dev.marzahn.gloriana.logic.summary.SnippetSaveResult
 import dev.marzahn.gloriana.logic.summary.SnippetWriteResult
 import dev.marzahn.gloriana.logic.summary.SummarySettingsStore
+import dev.marzahn.gloriana.logic.summary.saveLayer0ForTest
+import dev.marzahn.gloriana.logic.summary.savePromotionForTest
 import dev.marzahn.gloriana.logic.summary.storage.SNIPPETS_TABLE
 import dev.marzahn.gloriana.logic.summary.storage.SnippetWrites
 import kotlinx.coroutines.flow.first
@@ -343,10 +346,10 @@ private class SnippetStory(val story: StoryChat, val snippets: SnippetRepository
   }
 
   suspend fun saveLayer0(text: String, range: MessageRange): Snippet =
-    assertIs<SnippetSaveResult.Saved>(snippets.saveLayer0(story.chatId, text, range)).snippet
+    assertIs<SnippetSaveResult.Saved>(snippets.saveLayer0ForTest(story.chatId, text, range)).snippet
 
   suspend fun savePromotion(layer: Int, sourceIds: List<Uuid>, text: String): Snippet =
-    assertIs<SnippetSaveResult.Saved>(snippets.savePromotion(story.chatId, layer, sourceIds, text)).snippet
+    assertIs<SnippetSaveResult.Saved>(snippets.savePromotionForTest(story.chatId, layer, sourceIds, text)).snippet
 
   suspend fun allSnippets(): List<Snippet> = snippets.layers(story.chatId).flatMap { it.snippets }
 
@@ -378,7 +381,13 @@ private class SnippetStory(val story: StoryChat, val snippets: SnippetRepository
       val snippets = SnippetRepository(
         database = library.database,
         dao = library.database.snippetDao(),
-        writes = SnippetWrites(library.database, library.database.snippetDao(), UuidV7IdFactory, clock),
+        writes = SnippetWrites(
+          library.database,
+          library.database.snippetDao(),
+          UuidV7IdFactory,
+          clock,
+          ChatSummaryMessages(library.database.chatDao()),
+        ),
         chats = library.repository,
         settings = settings,
       )

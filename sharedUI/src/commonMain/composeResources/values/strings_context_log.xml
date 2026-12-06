@@ -17,6 +17,7 @@
     <string name="log_kind_swipe">Swipe</string>
     <string name="log_kind_continue">Continue</string>
     <string name="log_kind_impersonate">Impersonate</string>
+    <string name="log_kind_summarisation">Summarisation</string>
     <string name="log_failed">Failed</string>
     <string name="log_mark_after">· %1$s</string>
     <string name="log_failed_spoken">failed</string>
@@ -24,6 +25,9 @@
     <string name="log_answering_character">Answering %1$s: %2$s</string>
     <string name="log_continuing">Continuing %1$s: %2$s</string>
     <string name="log_writing_as">Writing your next message as %1$s</string>
+    <string name="log_summarising">Writing a Snippet</string>
+    <string name="summary_failed">The Snippet failed.</string>
+    <string name="summary_failed_because">The Snippet failed: %1$s.</string>
     <string name="log_tokens_and_model">%1$s · %2$s</string>
     <plurals name="log_tokens">
         <item quantity="one">%1$s token</item>
@@ -78,6 +82,7 @@
     <string name="log_origin_lorebook">Lorebook</string>
     <string name="log_origin_lorebook_at">Lorebook at %1$s</string>
     <string name="log_origin_chat_history">Chat history</string>
+    <string name="log_origin_summary">Summary</string>
     <plurals name="log_history_messages">
         <item quantity="one">%1$d message</item>
         <item quantity="other">%1$d messages</item>
@@ -89,6 +94,8 @@
     <string name="log_name_scenario">Scenario</string>
     <string name="log_name_example_messages">Example messages</string>
     <string name="log_name_character_note">Character's note</string>
+    <string name="log_name_summary_prompt">Summarisation prompt</string>
+    <string name="log_name_summary_sources">Source text</string>
     <string name="log_role_system">system</string>
     <string name="log_role_user">user</string>
     <string name="log_role_assistant">assistant</string>

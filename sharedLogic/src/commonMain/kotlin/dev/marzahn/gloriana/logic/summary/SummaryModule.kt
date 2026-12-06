@@ -12,9 +12,27 @@ import org.koin.dsl.module
 
 val summaryModule = module {
   single { get<GlorianaDatabase>().snippetDao() }
-  single { ChatSnippetRemovals(get(), get()) } bind ChatSnippetRemoval::class
+  single { ChatSnippetRemovals(get(), get(), get()) } bind ChatSnippetRemoval::class
   single { SnippetStaleness(get(), get(), get()) } bind MessageSnippetChanges::class
   single { SummarySettingsStore(get(), get(), get()) } bind SummaryConnectionOnDelete::class
-  single { SnippetWrites(get(), get(), get(), get()) }
+  single { SummaryWarnings(get(), get()) }
+  single { SnippetWrites(get(), get(), get(), get(), get()) }
   single { SnippetRepository(get(), get(), get(), get(), get()) }
+  single<SummarySourceTransform> { SummarySourceTransform.Identity }
+  single {
+    SummaryRequester(
+      characters = get(),
+      personas = get(),
+      connections = get(),
+      tokenFactors = get(),
+      api = get(),
+      tokens = get(),
+      contextLogs = get(),
+      transform = get(),
+      problems = get(),
+      clock = get(),
+    )
+  }
+  single { SummaryJobRunner(get(), get(), get(), get(), get()) }
+  single { SummaryScheduler(get(), get(), get(), get(), get()) }
 }

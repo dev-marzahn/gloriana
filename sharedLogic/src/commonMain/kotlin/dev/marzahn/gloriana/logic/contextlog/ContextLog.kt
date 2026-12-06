@@ -10,7 +10,7 @@ import kotlinx.serialization.Serializable
 import kotlin.time.Instant
 import kotlin.uuid.Uuid
 
-enum class RequestKind { Reply, Swipe, Continue, Impersonate }
+enum class RequestKind { Reply, Swipe, Continue, Impersonate, Summarisation }
 
 enum class RequestFailure {
   Unreachable,
@@ -32,13 +32,13 @@ data class ContextLogSummary(
   val failure: RequestFailure?,
   val model: String,
   val total: TokenCount,
-  val latestMessage: String,
-  val latestMessageBy: MessageRole,
-  val writesAs: String,
+  val latestMessage: String?,
+  val latestMessageBy: MessageRole?,
+  val writesAs: String?,
 )
 
 @Serializable
-data class UsedLibrary(val preset: String, val lorebooks: List<String>, val regexScripts: List<String>)
+data class UsedLibrary(val preset: String?, val lorebooks: List<String>, val regexScripts: List<String>)
 
 enum class CharacterPart { Description, Personality, Scenario, ExampleMessages, CharacterNote }
 
@@ -62,6 +62,10 @@ sealed interface LogOrigin {
   data class Lorebook(val name: String) : Placed
 
   data class MarkedLore(val marker: String, val entry: String) : Placed
+
+  data object SummaryPrompt : Placed
+
+  data object SummarySources : Placed
 
   data object Message : FromChat
 

@@ -9,6 +9,7 @@ import dev.marzahn.gloriana.ui.resources.task_import_progress_and_replies
 import dev.marzahn.gloriana.ui.resources.task_import_title
 import dev.marzahn.gloriana.ui.resources.task_replies_title
 import dev.marzahn.gloriana.ui.resources.task_starting_title
+import dev.marzahn.gloriana.ui.resources.task_summaries_title
 import org.jetbrains.compose.resources.getPluralString
 import org.jetbrains.compose.resources.getString
 
@@ -18,6 +19,8 @@ suspend fun BackgroundNotice.drawn(): DrawnNotice = when (this) {
   BackgroundNotice.Starting -> titleOnly(getString(Res.string.task_starting_title))
   is BackgroundNotice.OneReply -> titleOnly(getPluralString(Res.plurals.task_replies_title, 1, 1))
   is BackgroundNotice.Replies -> titleOnly(getPluralString(Res.plurals.task_replies_title, chats, chats))
+  is BackgroundNotice.OneSummary -> titleOnly(getPluralString(Res.plurals.task_summaries_title, 1, 1))
+  is BackgroundNotice.Summaries -> titleOnly(getPluralString(Res.plurals.task_summaries_title, chats, chats))
   is BackgroundNotice.Import -> DrawnNotice(getString(Res.string.task_import_title), importText(), progress, tap)
   BackgroundNotice.ImportNeedsAnswer -> titleOnly(getString(Res.string.task_import_needs_answer_title))
 }

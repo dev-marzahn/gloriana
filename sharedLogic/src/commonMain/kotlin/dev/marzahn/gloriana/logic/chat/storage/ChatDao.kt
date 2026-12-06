@@ -8,6 +8,7 @@ import androidx.room.TypeConverters
 import androidx.room.Update
 import androidx.room.Upsert
 import dev.marzahn.gloriana.logic.chat.MessageRole
+import dev.marzahn.gloriana.logic.storage.CoveredMessageSnapshot
 import dev.marzahn.gloriana.logic.storage.INSERT_TOMBSTONES
 import dev.marzahn.gloriana.logic.storage.OR_RENEW_TOMBSTONES
 import dev.marzahn.gloriana.logic.storage.UPDATED_AT_BUMPED_TO_NOW
@@ -91,6 +92,17 @@ internal interface ChatDao {
   @Transaction
   @Query("SELECT * FROM $MESSAGES_TABLE WHERE chatId = :chatId ORDER BY position")
   suspend fun messagesWithSwipes(chatId: Uuid): List<MessageWithSwipes>
+
+  @Query(
+    "SELECT m.id, m.position, m.hidden, s.swipeIndex, s.text " +
+      "FROM $MESSAGES_TABLE m JOIN $SWIPES_TABLE s ON s.messageId = m.id AND s.swipeIndex = m.shownSwipe " +
+      "WHERE m.chatId = :chatId AND m.position BETWEEN :firstPosition AND :lastPosition ORDER BY m.position",
+  )
+  suspend fun coveredMessagesInRange(
+    chatId: Uuid,
+    firstPosition: Long,
+    lastPosition: Long,
+  ): List<CoveredMessageSnapshot>
 
   @Query("SELECT EXISTS(SELECT 1 FROM $CHATS_TABLE WHERE id = :chatId)")
   suspend fun exists(chatId: Uuid): Boolean

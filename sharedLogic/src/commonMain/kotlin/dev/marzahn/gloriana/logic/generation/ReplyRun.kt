@@ -4,6 +4,7 @@ import dev.marzahn.gloriana.logic.app.ProblemLog
 import dev.marzahn.gloriana.logic.app.failingAs
 import dev.marzahn.gloriana.logic.chat.storage.DraftSettled
 import dev.marzahn.gloriana.logic.chat.storage.ReplyRows
+import dev.marzahn.gloriana.logic.summary.SummaryScheduler
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
 import kotlin.uuid.Uuid
@@ -21,6 +22,7 @@ internal class ReplyRun(
   private val rows: ReplyRows,
   private val live: LiveReplies,
   private val log: ProblemLog,
+  private val summary: SummaryScheduler,
 ) {
   suspend fun writeAndSettle(reply: RunningReply) {
     val end = generations.firstEnd(reply)
@@ -46,6 +48,11 @@ internal class ReplyRun(
   private suspend fun saveAndShow(reply: RunningReply, end: GenerationEnd.Saved) {
     val saving = saved(reply, end)
     live.changeSettled { shown -> shownAfter(shown, reply, end, saving) }
+    val savedMessage = saving is Saving.Done &&
+      (saving.settled == DraftSettled.SwipeAdded || saving.settled == DraftSettled.SwipeExtended)
+    val canSchedule = end is GenerationEnd.Completed ||
+      (end is GenerationEnd.Unfinished && end.why != UnfinishedWhy.BackgroundTimeRanOut)
+    if (savedMessage && canSchedule) summary.onMessageSaved(reply.chatId)
   }
 
   private suspend fun saved(reply: RunningReply, end: GenerationEnd.Saved): Saving = failingAs({ cause ->

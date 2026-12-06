@@ -7,6 +7,7 @@ import dev.marzahn.gloriana.logic.chat.fork.ChatForkWrites
 import dev.marzahn.gloriana.logic.chat.storage.CharacterChats
 import dev.marzahn.gloriana.logic.chat.storage.ChatReferences
 import dev.marzahn.gloriana.logic.chat.storage.ChatRemovals
+import dev.marzahn.gloriana.logic.chat.storage.ChatSummaryMessages
 import dev.marzahn.gloriana.logic.chat.storage.ChatWrites
 import dev.marzahn.gloriana.logic.chat.storage.DraftSettling
 import dev.marzahn.gloriana.logic.chat.storage.LeftoverDrafts
@@ -17,6 +18,7 @@ import dev.marzahn.gloriana.logic.storage.ChatSnippetFork
 import dev.marzahn.gloriana.logic.storage.ChatsUsing
 import dev.marzahn.gloriana.logic.storage.ChatsWithCharacter
 import dev.marzahn.gloriana.logic.storage.GlorianaDatabase
+import dev.marzahn.gloriana.logic.storage.SummaryChatMessages
 import dev.marzahn.gloriana.logic.summary.storage.ChatSnippetForks
 import org.koin.dsl.bind
 import org.koin.dsl.module
@@ -29,6 +31,7 @@ val chatsModule = module {
   single { ChatReferences(get(), get()) } bind ChatsUsing::class
   single { ChatRemovals(get(), get(), get(), get(), get(), get(), get(), get(), get()) }
   single { CharacterChats(get(), get(), get()) } bind ChatsWithCharacter::class
+  single { ChatSummaryMessages(get()) } bind SummaryChatMessages::class
   single { ChatWrites(get(), get(), get(), get(), get(), get()) }
   single { ChatOpenings(get(), get(), get(), get(), get(), get()) }
   single { ChatSettingTargets(get(), get(), get()) }

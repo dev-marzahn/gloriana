@@ -8,6 +8,7 @@ import dev.marzahn.gloriana.logic.chat.ChatWritePoint
 import dev.marzahn.gloriana.logic.chat.MessageActionResult
 import dev.marzahn.gloriana.logic.chat.MessageRole
 import dev.marzahn.gloriana.logic.chat.SwipeState
+import dev.marzahn.gloriana.logic.chat.storage.ChatSummaryMessages
 import dev.marzahn.gloriana.logic.chat.storage.MessageEntity
 import dev.marzahn.gloriana.logic.chat.storage.SwipeEntity
 import dev.marzahn.gloriana.logic.lorebook.AttachTarget
@@ -27,6 +28,8 @@ import dev.marzahn.gloriana.logic.summary.SnippetRepository
 import dev.marzahn.gloriana.logic.summary.SnippetSaveResult
 import dev.marzahn.gloriana.logic.summary.SnippetWriteResult
 import dev.marzahn.gloriana.logic.summary.SummarySettingsStore
+import dev.marzahn.gloriana.logic.summary.saveLayer0ForTest
+import dev.marzahn.gloriana.logic.summary.savePromotionForTest
 import dev.marzahn.gloriana.logic.summary.storage.SnippetWrites
 import dev.marzahn.gloriana.logic.variables.VariableWrite
 import dev.marzahn.gloriana.logic.variables.VariableWriteResult
@@ -350,21 +353,21 @@ private fun ChatLibrary.snippets(): SnippetRepository {
   return SnippetRepository(
     database,
     database.snippetDao(),
-    SnippetWrites(database, database.snippetDao(), UuidV7IdFactory, updatedAt),
+    SnippetWrites(database, database.snippetDao(), UuidV7IdFactory, updatedAt, ChatSummaryMessages(database.chatDao())),
     repository,
     settings,
   )
 }
 
 private suspend fun SnippetRepository.savedLayer0(chatId: Uuid, text: String, range: MessageRange): Snippet =
-  assertIs<SnippetSaveResult.Saved>(saveLayer0(chatId, text, range)).snippet
+  assertIs<SnippetSaveResult.Saved>(saveLayer0ForTest(chatId, text, range)).snippet
 
 private suspend fun SnippetRepository.savedPromotion(
   chatId: Uuid,
   layer: Int,
   sourceIds: List<Uuid>,
   text: String,
-): Snippet = assertIs<SnippetSaveResult.Saved>(savePromotion(chatId, layer, sourceIds, text)).snippet
+): Snippet = assertIs<SnippetSaveResult.Saved>(savePromotionForTest(chatId, layer, sourceIds, text)).snippet
 
 private suspend fun ChatLibrary.addMessage(
   chatId: Uuid,

@@ -1,11 +1,14 @@
 package dev.marzahn.gloriana.logic.storage
 
+import dev.marzahn.gloriana.logic.app.ProblemLog
 import dev.marzahn.gloriana.logic.chat.ChatLookup
 import dev.marzahn.gloriana.logic.lorebook.storage.AttachmentRows
 import dev.marzahn.gloriana.logic.lorebook.storage.ChatLorebookForks
 import dev.marzahn.gloriana.logic.lorebook.storage.LorebookLinkRemovals
 import dev.marzahn.gloriana.logic.lorebook.storage.TimedStateWrites
 import dev.marzahn.gloriana.logic.prompt.AssemblyWritesCommit
+import dev.marzahn.gloriana.logic.settings.LibrarySettings
+import dev.marzahn.gloriana.logic.summary.SummaryWarnings
 import dev.marzahn.gloriana.logic.summary.storage.ChatSnippetForks
 import dev.marzahn.gloriana.logic.summary.storage.ChatSnippetRemovals
 import dev.marzahn.gloriana.logic.summary.storage.SnippetStaleness
@@ -23,7 +26,7 @@ internal fun GlorianaDatabase.chatVariableRemoval(clock: UpdatedAtClock): ChatVa
   ChatVariableRemovals(variableDao(), clock)
 
 internal fun GlorianaDatabase.chatSnippetRemoval(clock: UpdatedAtClock): ChatSnippetRemoval =
-  ChatSnippetRemovals(snippetDao(), clock)
+  ChatSnippetRemovals(snippetDao(), clock, SummaryWarnings(LibrarySettings(this, clock), ProblemLog { _, _ -> }))
 
 internal fun GlorianaDatabase.chatSnippetFork(): ChatSnippetFork =
   ChatSnippetForks(snippetDao(), UuidV7IdFactory)

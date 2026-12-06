@@ -105,6 +105,11 @@ internal interface SnippetDao {
   @Query("UPDATE $SNIPPETS_TABLE SET text = :text, edited = 1, $UPDATED_AT_BUMPED_TO_NOW WHERE id = :id")
   suspend fun editText(id: Uuid, text: String, now: Long): Int
 
+  @Query(
+    "UPDATE $SNIPPETS_TABLE SET text = :text, stale = :stale, edited = 0, $UPDATED_AT_BUMPED_TO_NOW WHERE id = :id",
+  )
+  suspend fun replaceRegenerated(id: Uuid, text: String, stale: Boolean, now: Long): Int
+
   @Query("UPDATE $SNIPPETS_TABLE SET stale = 1, $UPDATED_AT_BUMPED_TO_NOW WHERE id IN (:ids)")
   suspend fun markStale(ids: List<Uuid>, now: Long)
 

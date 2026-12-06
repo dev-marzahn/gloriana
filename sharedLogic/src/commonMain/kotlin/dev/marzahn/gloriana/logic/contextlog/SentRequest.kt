@@ -2,6 +2,7 @@ package dev.marzahn.gloriana.logic.contextlog
 
 import dev.marzahn.gloriana.logic.chat.MessageRole
 import dev.marzahn.gloriana.logic.connection.ConnectionFields
+import dev.marzahn.gloriana.logic.connection.api.SectionRole
 import dev.marzahn.gloriana.logic.connection.promptBudget
 import dev.marzahn.gloriana.logic.presets.FilledWith
 import dev.marzahn.gloriana.logic.prompt.AssembledPrompt
@@ -9,6 +10,8 @@ import dev.marzahn.gloriana.logic.prompt.CountedSection
 import dev.marzahn.gloriana.logic.prompt.PromptSource
 import dev.marzahn.gloriana.logic.prompt.SectionOrigin
 import dev.marzahn.gloriana.logic.prompt.message
+import dev.marzahn.gloriana.logic.tokens.TokenCount
+import dev.marzahn.gloriana.logic.tokens.summed
 import io.ktor.http.Url
 import kotlin.time.Instant
 import kotlin.uuid.Uuid
@@ -39,7 +42,7 @@ internal fun SentRequest.logged(id: Uuid): ContextLog = ContextLog(
     latestMessageBy = latestMessage?.by ?: MessageRole.User,
     writesAs = writesAs,
   ),
-  host = Url(connection.baseUrl).host,
+  host = hostOf(connection.baseUrl),
   budget = connection.promptBudget,
   characterName = source.character.name,
   used = UsedLibrary(presetName, lorebooks = prompt.lorebooks, regexScripts = emptyList()),
@@ -49,6 +52,48 @@ internal fun SentRequest.logged(id: Uuid): ContextLog = ContextLog(
   seed = prompt.seed,
   failedLoreKeys = prompt.failedKeys.map { FailedLorebookKey(it.entryName, it.lorebookName, it.key, it.failure) },
 )
+
+internal class SentSummaryRequest(
+  val chatId: Uuid,
+  val sentAt: Instant,
+  val connection: ConnectionFields,
+  val characterName: String,
+  val promptText: String,
+  val promptTokens: TokenCount,
+  val sourceText: String,
+  val sourceTokens: TokenCount,
+)
+
+internal fun SentSummaryRequest.logged(id: Uuid): ContextLog = ContextLog(
+  summary = ContextLogSummary(
+    id = id,
+    chatId = chatId,
+    sentAt = sentAt,
+    kind = RequestKind.Summarisation,
+    failure = null,
+    model = connection.model,
+    total = listOf(promptTokens, sourceTokens).summed(),
+    latestMessage = null,
+    latestMessageBy = null,
+    writesAs = null,
+  ),
+  host = hostOf(connection.baseUrl),
+  budget = connection.promptBudget,
+  characterName = characterName,
+  used = UsedLibrary(preset = null, lorebooks = emptyList(), regexScripts = emptyList()),
+  sections = listOf(
+    LoggedSection(LogOrigin.SummaryPrompt, SectionRole.System, promptText, promptTokens, ejsErrors = emptyList()),
+    LoggedSection(LogOrigin.SummarySources, SectionRole.User, sourceText, sourceTokens, ejsErrors = emptyList()),
+  ),
+  dropped = emptyList(),
+  firedEntries = emptyList(),
+)
+
+private fun hostOf(baseUrl: String): String = try {
+  Url(baseUrl).host
+} catch (_: IllegalArgumentException) {
+  baseUrl
+}
 
 private class LatestMessage(val text: String, val by: MessageRole)
 
@@ -61,6 +106,7 @@ private val SentRequest.writesAs: String
   get() = when (kind) {
     RequestKind.Impersonate -> source.persona.name
     RequestKind.Reply, RequestKind.Swipe, RequestKind.Continue -> source.character.name
+    RequestKind.Summarisation -> ""
   }
 
 private fun SentRequest.logged(counted: CountedSection): List<LoggedSection> = when (counted) {

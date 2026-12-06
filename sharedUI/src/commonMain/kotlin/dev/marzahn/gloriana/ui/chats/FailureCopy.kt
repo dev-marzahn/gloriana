@@ -44,6 +44,8 @@ import dev.marzahn.gloriana.ui.resources.reply_step_timeout
 import dev.marzahn.gloriana.ui.resources.reply_step_unreachable
 import dev.marzahn.gloriana.ui.resources.reply_stopped
 import dev.marzahn.gloriana.ui.resources.reply_stopped_because
+import dev.marzahn.gloriana.ui.resources.summary_failed
+import dev.marzahn.gloriana.ui.resources.summary_failed_because
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 
@@ -59,6 +61,7 @@ enum class FailedRequest(internal val failed: StringResource, internal val faile
   NewSwipe(Res.string.new_swipe_failed, Res.string.new_swipe_failed_because),
   Continue(Res.string.continue_failed, Res.string.continue_failed_because),
   Impersonate(Res.string.impersonate_failed, Res.string.impersonate_failed_because),
+  Summarisation(Res.string.summary_failed, Res.string.summary_failed_because),
 }
 
 private class Cause(

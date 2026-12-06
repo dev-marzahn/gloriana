@@ -8,9 +8,7 @@ import dev.marzahn.gloriana.logic.chat.SwipeEnd
 import dev.marzahn.gloriana.logic.connection.ConnectionTokenFactors
 import dev.marzahn.gloriana.logic.connection.TokenFactorUpdate
 import dev.marzahn.gloriana.logic.connection.api.FinishReason
-import dev.marzahn.gloriana.logic.connection.api.ModelApiError
 import dev.marzahn.gloriana.logic.contextlog.ContextLogs
-import dev.marzahn.gloriana.logic.contextlog.RequestFailure
 import dev.marzahn.gloriana.logic.contextlog.SentRequest
 import dev.marzahn.gloriana.logic.prompt.AssembledPrompt
 import dev.marzahn.gloriana.logic.prompt.AssemblyWrites
@@ -103,7 +101,7 @@ internal class GenerationRun(
     capture: ContextLogs.RequestCapture,
   ) {
     if (end.logId == null) return
-    val logged = end.failure.logged() ?: return
+    val logged = end.failure.toRequestFailure() ?: return
     val hadText = generation.arrived.value.text.isNotEmpty()
     capture.failed(logged, LoggedFailure(end.failure, generation.material.connection, hadText))
   }
@@ -173,22 +171,3 @@ private fun RunningGeneration.sent(
 )
 
 private fun List<ChatMessage>.greetingId(): Uuid? = firstOrNull { it.isGreeting }?.id
-
-private fun ReplyFailure.logged(): RequestFailure? = when (this) {
-  is ReplyFailure.Host -> error.logged()
-  ReplyFailure.Refused -> RequestFailure.Refused
-  ReplyFailure.GlorianaProblem -> RequestFailure.GlorianaProblem
-  ReplyFailure.NotSaved, ReplyFailure.NotSavedStorageFull -> null
-}
-
-private fun ModelApiError.logged(): RequestFailure = when (this) {
-  ModelApiError.Unreachable -> RequestFailure.Unreachable
-  ModelApiError.Timeout -> RequestFailure.Timeout
-  is ModelApiError.KeyRejected -> RequestFailure.KeyRejected
-  is ModelApiError.RateLimited -> RequestFailure.RateLimited
-  is ModelApiError.HostError -> RequestFailure.HostError
-  ModelApiError.PlainHttpToPublicHost, ModelApiError.LocalNetworkDenied, ModelApiError.BadAddress,
-  ModelApiError.BadHeader, ModelApiError.StreamNotBoolean -> RequestFailure.NotSent
-  is ModelApiError.KeysMissing, is ModelApiError.KeysNotOpened -> RequestFailure.KeysNotReady
-  ModelApiError.Unexpected -> RequestFailure.GlorianaProblem
-}

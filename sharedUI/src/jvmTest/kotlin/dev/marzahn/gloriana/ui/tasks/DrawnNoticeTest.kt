@@ -68,4 +68,20 @@ class DrawnNoticeTest {
       BackgroundNotice.ImportNeedsAnswer.drawn(),
     )
   }
+
+  @Test
+  fun `one summary says a Summary is updating and opens its chat`() = runTest {
+    assertEquals(
+      DrawnNotice("Updating a Summary", text = null, progress = null, NoticeTap.Chat(oren)),
+      BackgroundNotice.OneSummary(oren).drawn(),
+    )
+  }
+
+  @Test
+  fun `summaries in several chats count the chats and open Chats`() = runTest {
+    assertEquals(
+      DrawnNotice("Updating Summaries in 3 chats", text = null, progress = null, NoticeTap.Chats),
+      BackgroundNotice.Summaries(chats = 3).drawn(),
+    )
+  }
 }
