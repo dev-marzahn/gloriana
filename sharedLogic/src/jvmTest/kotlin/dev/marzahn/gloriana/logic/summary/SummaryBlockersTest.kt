@@ -170,7 +170,7 @@ class SummaryBlockersTest {
     }
     ReplyHarness(directory, summaryTokens = throwingTokens).use { harness ->
       val chat = harness.chat(mode = "normal")
-      assertEquals(SummarySettingsSave.Saved, harness.summarySettings.save(QA_SETTINGS.copy(verbatimTokens = 1)))
+      assertEquals(SummarySettingsSave.Saved, harness.summarySettings.save(QA_SETTINGS.copy(verbatimTokens = 500)))
       for (pos in 1L..3L) {
         harness.insertMessage(chat.id, pos, "Turn $pos")
       }
