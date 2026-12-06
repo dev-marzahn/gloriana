@@ -32,7 +32,7 @@ val chatsModule = module {
   single { ChatWrites(get(), get(), get(), get(), get(), get()) }
   single { ChatOpenings(get(), get(), get(), get(), get(), get()) }
   single { ChatSettingTargets(get(), get(), get()) }
-  single { MessageWrites(get(), get(), get(), get()) }
+  single { MessageWrites(get(), get(), get(), get(), get()) }
   single { MessageActions(get()) }
   single { ChatRepository(get(), get(), get(), get(), get(), get()) }
   single { ChatLookup(get()) }

@@ -37,6 +37,11 @@ internal data class SnippetEntity(
   val coveredBy: Uuid?,
   val updatedAt: Long,
 ) {
+  fun layer0Range(): MessageRange {
+    check(layer == 0) { "Only Layer 0 Snippets cover a message range" }
+    return MessageRange(checkNotNull(firstPosition), checkNotNull(lastPosition))
+  }
+
   fun toSnippet(): Snippet = Snippet(
     id = id,
     chatId = chatId,
@@ -45,11 +50,7 @@ internal data class SnippetEntity(
     text = text,
     stale = stale,
     edited = edited,
-    messageRange = if (firstPosition != null && lastPosition != null) {
-      MessageRange(firstPosition, lastPosition)
-    } else {
-      null
-    },
+    messageRange = if (layer == 0) layer0Range() else null,
     coveredBy = coveredBy,
   )
 }
@@ -74,6 +75,12 @@ internal interface SnippetDao {
   @Query("SELECT * FROM $SNIPPETS_TABLE WHERE coveredBy = :snippetId ORDER BY position ASC")
   suspend fun sourcesOf(snippetId: Uuid): List<SnippetEntity>
 
+  @Query(
+    "SELECT * FROM $SNIPPETS_TABLE WHERE chatId = :chatId AND layer = 0 " +
+      "AND firstPosition <= :maxPosition AND lastPosition >= :minPosition",
+  )
+  suspend fun layer0Overlapping(chatId: Uuid, minPosition: Long, maxPosition: Long): List<SnippetEntity>
+
   @Query("SELECT MAX(lastPosition) FROM $SNIPPETS_TABLE WHERE chatId = :chatId AND layer = 0")
   fun observeLastCoveredPosition(chatId: Uuid): Flow<Long?>
 
@@ -83,6 +90,9 @@ internal interface SnippetDao {
   @Insert
   suspend fun insert(snippet: SnippetEntity)
 
+  @Insert
+  suspend fun insertAll(snippets: List<SnippetEntity>)
+
   @Query("UPDATE $SNIPPETS_TABLE SET coveredBy = :coveredBy, $UPDATED_AT_BUMPED_TO_NOW WHERE id IN (:ids)")
   suspend fun setCoveredBy(ids: List<Uuid>, coveredBy: Uuid, now: Long)
 
@@ -91,6 +101,34 @@ internal interface SnippetDao {
 
   @Query("UPDATE $SNIPPETS_TABLE SET stale = 1, $UPDATED_AT_BUMPED_TO_NOW WHERE id IN (:ids)")
   suspend fun markStale(ids: List<Uuid>, now: Long)
+
+  @Query(
+    "UPDATE $SNIPPETS_TABLE SET stale = 1, lastPosition = :lastPosition, $UPDATED_AT_BUMPED_TO_NOW " +
+      "WHERE id = :id",
+  )
+  suspend fun markStaleAndClamp(id: Uuid, lastPosition: Long, now: Long)
+
+  @Query(
+    "UPDATE $SNIPPETS_TABLE SET " +
+      "stale = CASE WHEN updatedAt > :changedAfter THEN (stale OR :stale) ELSE :stale END, " +
+      "lastPosition = :lastPosition, $UPDATED_AT_BUMPED_TO_NOW WHERE id = :id",
+  )
+  suspend fun restoreKeepingLaterStaleness(
+    id: Uuid,
+    stale: Boolean,
+    lastPosition: Long?,
+    changedAfter: Long,
+    now: Long,
+  )
+
+  @Query(
+    "$INSERT_TOMBSTONES SELECT '$SNIPPETS_TABLE', id, :now, :now FROM $SNIPPETS_TABLE " +
+      "WHERE id IN (:ids) $OR_RENEW_TOMBSTONES",
+  )
+  suspend fun tombstone(ids: List<Uuid>, now: Long)
+
+  @Query("DELETE FROM $SNIPPETS_TABLE WHERE id IN (:ids)")
+  suspend fun delete(ids: List<Uuid>)
 
   @Query(
     "$INSERT_TOMBSTONES SELECT '$SNIPPETS_TABLE', id, :now, :now FROM $SNIPPETS_TABLE " +

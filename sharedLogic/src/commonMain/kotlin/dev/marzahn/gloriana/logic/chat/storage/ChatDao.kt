@@ -97,6 +97,18 @@ internal interface ChatDao {
   @Query("SELECT * FROM $MESSAGES_TABLE WHERE chatId = :chatId ORDER BY position DESC LIMIT 1")
   suspend fun lastMessage(chatId: Uuid): MessageEntity?
 
+  @Query("SELECT * FROM $MESSAGES_TABLE WHERE chatId = :chatId AND position < :position ORDER BY position DESC LIMIT 1")
+  suspend fun lastMessageBefore(chatId: Uuid, position: Long): MessageEntity?
+
+  @Query("SELECT chatId, position, shownSwipe FROM $MESSAGES_TABLE WHERE id = :id")
+  suspend fun messagePosition(id: Uuid): MessagePositionRow?
+
+  @Query("SELECT position FROM $MESSAGES_TABLE WHERE id IN (:ids)")
+  suspend fun positionsOf(ids: List<Uuid>): List<Long>
+
+  @Query("SELECT position FROM $MESSAGES_TABLE WHERE id IN (:ids) AND hidden = :hidden")
+  suspend fun positionsWithHidden(ids: List<Uuid>, hidden: Boolean): List<Long>
+
   @TypeConverters(ChatConverters::class)
   @Query(
     "SELECT EXISTS(SELECT 1 FROM $MESSAGES_TABLE WHERE chatId = :chatId AND role = :role AND position < :position)",
@@ -306,3 +318,5 @@ internal interface SwipeDraftDao {
   @Query("DELETE FROM $MESSAGES_TABLE WHERE id = :id")
   suspend fun deleteMessage(id: Uuid)
 }
+
+internal data class MessagePositionRow(val chatId: Uuid, val position: Long, val shownSwipe: Int)
