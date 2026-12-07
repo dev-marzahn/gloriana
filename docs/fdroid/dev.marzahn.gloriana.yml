@@ -1,0 +1,104 @@
+Categories:
+  - Internet
+  - Writing
+License: GPL-3.0-only
+AuthorName: Leon Marzahn
+SourceCode: https://github.com/dev-marzahn/gloriana
+IssueTracker: https://github.com/dev-marzahn/gloriana/issues
+Changelog: https://github.com/dev-marzahn/gloriana/releases
+
+RepoType: git
+Repo: https://github.com/dev-marzahn/gloriana.git
+
+Builds:
+  - versionName: 0.1.0
+    versionCode: 1001
+    commit: v0.1.0
+    subdir: androidApp
+    sudo:
+      - apt-get update
+      - apt-get install -y --no-install-recommends curl ca-certificates
+      - curl -fsSL https://github.com/adoptium/temurin25-binaries/releases/download/jdk-25.0.5%2B8/OpenJDK25U-jdk_x64_linux_hotspot_25.0.5_8.tar.gz
+        -o /tmp/jdk25.tar.gz
+      - echo "68982529869257d0ee6b824ec5aa270ff8b118bb438670da0b97ebdab178d7fb  /tmp/jdk25.tar.gz"
+        | sha256sum -c -
+      - mkdir -p /opt/temurin-25
+      - tar -xzf /tmp/jdk25.tar.gz -C /opt/temurin-25 --strip-components=1
+      - rm -f /tmp/jdk25.tar.gz
+      - update-alternatives --install /usr/bin/java java /opt/temurin-25/bin/java
+        2500
+      - update-alternatives --set java /opt/temurin-25/bin/java
+      - update-alternatives --install /usr/bin/javac javac /opt/temurin-25/bin/javac
+        2500
+      - update-alternatives --set javac /opt/temurin-25/bin/javac
+      - ln -sfn /opt/temurin-25 /usr/lib/jvm/default-java
+    gradle:
+      - yes
+    output: build/outputs/apk/release/androidApp-armeabi-v7a-release-unsigned.apk
+    rm:
+      - tools
+    scandelete:
+      - build-logic/build
+
+  - versionName: 0.1.0
+    versionCode: 1002
+    commit: v0.1.0
+    subdir: androidApp
+    sudo:
+      - apt-get update
+      - apt-get install -y --no-install-recommends curl ca-certificates
+      - curl -fsSL https://github.com/adoptium/temurin25-binaries/releases/download/jdk-25.0.5%2B8/OpenJDK25U-jdk_x64_linux_hotspot_25.0.5_8.tar.gz
+        -o /tmp/jdk25.tar.gz
+      - echo "68982529869257d0ee6b824ec5aa270ff8b118bb438670da0b97ebdab178d7fb  /tmp/jdk25.tar.gz"
+        | sha256sum -c -
+      - mkdir -p /opt/temurin-25
+      - tar -xzf /tmp/jdk25.tar.gz -C /opt/temurin-25 --strip-components=1
+      - rm -f /tmp/jdk25.tar.gz
+      - update-alternatives --install /usr/bin/java java /opt/temurin-25/bin/java
+        2500
+      - update-alternatives --set java /opt/temurin-25/bin/java
+      - update-alternatives --install /usr/bin/javac javac /opt/temurin-25/bin/javac
+        2500
+      - update-alternatives --set javac /opt/temurin-25/bin/javac
+      - ln -sfn /opt/temurin-25 /usr/lib/jvm/default-java
+    gradle:
+      - yes
+    output: build/outputs/apk/release/androidApp-arm64-v8a-release-unsigned.apk
+    rm:
+      - tools
+    scandelete:
+      - build-logic/build
+
+  - versionName: 0.1.0
+    versionCode: 1003
+    commit: v0.1.0
+    subdir: androidApp
+    sudo:
+      - apt-get update
+      - apt-get install -y --no-install-recommends curl ca-certificates
+      - curl -fsSL https://github.com/adoptium/temurin25-binaries/releases/download/jdk-25.0.5%2B8/OpenJDK25U-jdk_x64_linux_hotspot_25.0.5_8.tar.gz
+        -o /tmp/jdk25.tar.gz
+      - echo "68982529869257d0ee6b824ec5aa270ff8b118bb438670da0b97ebdab178d7fb  /tmp/jdk25.tar.gz"
+        | sha256sum -c -
+      - mkdir -p /opt/temurin-25
+      - tar -xzf /tmp/jdk25.tar.gz -C /opt/temurin-25 --strip-components=1
+      - rm -f /tmp/jdk25.tar.gz
+      - update-alternatives --install /usr/bin/java java /opt/temurin-25/bin/java
+        2500
+      - update-alternatives --set java /opt/temurin-25/bin/java
+      - update-alternatives --install /usr/bin/javac javac /opt/temurin-25/bin/javac
+        2500
+      - update-alternatives --set javac /opt/temurin-25/bin/javac
+      - ln -sfn /opt/temurin-25 /usr/lib/jvm/default-java
+    gradle:
+      - yes
+    output: build/outputs/apk/release/androidApp-x86_64-release-unsigned.apk
+    rm:
+      - tools
+    scandelete:
+      - build-logic/build
+
+AutoUpdateMode: None
+UpdateCheckMode: None
+CurrentVersion: 0.1.0
+CurrentVersionCode: 1003
