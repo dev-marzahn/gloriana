@@ -14,14 +14,28 @@ android {
     testInstrumentationRunner = ANDROID_TEST_RUNNER
     testInstrumentationRunnerArguments["clearPackageData"] = "true"
   }
+  dependenciesInfo {
+    includeInApk = false
+    includeInBundle = false
+  }
   testOptions {
     execution = "ANDROIDX_TEST_ORCHESTRATOR"
+  }
+  val releaseSigningConfig = ReleaseSigning.from(providers, isolated.rootProject.projectDirectory.asFile)?.let {
+    signingConfigs.create("release") {
+      storeFile = it.storeFile
+      storePassword = it.storePassword
+      keyAlias = it.keyAlias
+      keyPassword = it.keyPassword
+    }
   }
   buildTypes {
     release {
       isMinifyEnabled = true
       isShrinkResources = true
+      vcsInfo.include = false
       proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
+      signingConfig = releaseSigningConfig
     }
   }
   compileOptions {

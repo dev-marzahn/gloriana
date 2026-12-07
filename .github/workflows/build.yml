@@ -29,7 +29,34 @@ jobs:
           count=$(printf '%s' "$skipped" | grep -c . || true)
           { echo "### $count skipped tests"; echo "$skipped"; } >> "$GITHUB_STEP_SUMMARY"
           if [ "$count" -gt 0 ]; then echo "::warning title=Skipped tests::$count tests were skipped"; fi
-      - name: Build the Android app
-        run: ./gradlew :androidApp:assembleDebug :androidApp:assembleRelease
+      - name: Build the Android debug app
+        run: ./gradlew :androidApp:assembleDebug
       - name: Build the desktop app
         run: ./gradlew :desktopApp:createDistributable
+      - name: Verify reproducible Android release APKs
+        run: |
+          set -euo pipefail
+          work=$(mktemp -d)
+          trap 'rm -rf "$work"' EXIT
+          sums="$work/run1.sha256"
+          src2="$work/second-checkout"
+          mkdir -p "$src2"
+
+          ./gradlew --no-daemon --no-build-cache --no-configuration-cache clean
+          tar --exclude='.git' --exclude='.gradle' --exclude='build-logic/build' -cf - . | tar -xf - -C "$src2"
+
+          ./gradlew --no-daemon --no-build-cache --no-configuration-cache :androidApp:assembleRelease
+          (cd androidApp/build/outputs/apk/release && sha256sum -- *.apk) | LC_ALL=C sort -k2 > "$sums"
+          test -s "$sums"
+
+          (cd "$src2" && ./gradlew --no-daemon --no-build-cache --no-configuration-cache :androidApp:assembleRelease)
+          (cd "$src2/androidApp/build/outputs/apk/release" && sha256sum -c "$sums")
+          diff -u <(awk '{print $2}' "$sums") <(cd "$src2/androidApp/build/outputs/apk/release" && ls -1 -- *.apk | LC_ALL=C sort)
+
+          {
+            echo "### Reproducible Android release APKs"
+            echo '```'
+            awk '{print $1 "  run1/" $2}' "$sums"
+            (cd "$src2/androidApp/build/outputs/apk/release" && sha256sum -- *.apk) | LC_ALL=C sort -k2 | awk '{print $1 "  run2/" $2}'
+            echo '```'
+          } | tee -a "$GITHUB_STEP_SUMMARY"
