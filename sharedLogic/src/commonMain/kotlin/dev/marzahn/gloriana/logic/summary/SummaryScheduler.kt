@@ -228,7 +228,7 @@ private sealed class SummaryStep(val chatId: Uuid) {
 
   abstract suspend fun onSaved(state: SchedulerState)
 
-  abstract suspend fun onFailed(state: SchedulerState, failure: SummaryFailure)
+  abstract suspend fun onFailed(state: SchedulerState, failure: SummaryFailure.Live)
 
   class Work(chatId: Uuid, private val work: DueSummaryWork) : SummaryStep(chatId) {
     override suspend fun onStart(state: SchedulerState) = state.markInFlight(chatId)
@@ -237,7 +237,7 @@ private sealed class SummaryStep(val chatId: Uuid) {
 
     override suspend fun onSaved(state: SchedulerState) = state.clearChatFailure(chatId)
 
-    override suspend fun onFailed(state: SchedulerState, failure: SummaryFailure) =
+    override suspend fun onFailed(state: SchedulerState, failure: SummaryFailure.Live) =
       state.recordChatFailure(chatId, failure)
   }
 
@@ -250,7 +250,7 @@ private sealed class SummaryStep(val chatId: Uuid) {
 
     override suspend fun onSaved(state: SchedulerState) = state.regenerationFailures.remove(chatId, snippetId)
 
-    override suspend fun onFailed(state: SchedulerState, failure: SummaryFailure) =
+    override suspend fun onFailed(state: SchedulerState, failure: SummaryFailure.Live) =
       state.regenerationFailures.record(chatId, snippetId, failure)
   }
 }
@@ -305,7 +305,7 @@ private class SchedulerState(private val warnings: SummaryWarnings) {
 
   suspend fun markInFlight(chatId: Uuid) = warnings.markInFlight(chatId)
 
-  suspend fun recordChatFailure(chatId: Uuid, failure: SummaryFailure) {
+  suspend fun recordChatFailure(chatId: Uuid, failure: SummaryFailure.Live) {
     liveFailures.update { current ->
       val id = current.nextId
       current.copy(nextId = id + 1, byChat = current.byChat + (chatId to SummaryFailureOccurrence(id, failure)))

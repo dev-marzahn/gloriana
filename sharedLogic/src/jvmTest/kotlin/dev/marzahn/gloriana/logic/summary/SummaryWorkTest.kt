@@ -113,7 +113,7 @@ class SummaryWorkTest {
     layer = layer,
     position = position,
     text = "S-$layer-$position",
-    stale = false,
+    staleCause = null,
     edited = false,
     messageRange = if (layer == 0) MessageRange(position * 2, position * 2 + 1) else null,
     coveredBy = null,

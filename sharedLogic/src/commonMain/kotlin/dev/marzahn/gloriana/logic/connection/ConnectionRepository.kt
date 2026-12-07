@@ -16,7 +16,14 @@ import dev.marzahn.gloriana.logic.storage.ChatSetting
 import dev.marzahn.gloriana.logic.storage.ChatsUsing
 import dev.marzahn.gloriana.logic.storage.IdFactory
 import dev.marzahn.gloriana.logic.storage.Reordering
+import dev.marzahn.gloriana.logic.storage.SummaryConnectionChoice
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -50,6 +57,7 @@ class ConnectionRepository internal constructor(
   vault: KeyVault,
   private val ids: IdFactory,
   private val chats: ChatsUsing,
+  private val summaries: SummaryConnectionChoice,
 ) {
   private val secrets = ConnectionSecrets(vault)
   private val erasure = DataKeyErasure(vault, dao)
@@ -58,6 +66,16 @@ class ConnectionRepository internal constructor(
   fun connections(): Flow<List<Connection>> = dao.observeAll().map { rows -> rows.mapNotNull { it.readableOrNull() } }
 
   fun connection(id: Uuid): Flow<Connection?> = dao.observe(id).map { it?.readableOrNull() }
+
+  @OptIn(ExperimentalCoroutinesApi::class)
+  fun summaryConnectionUse(): Flow<SummaryConnectionUse> {
+    val namedDefault = default.observe().flatMapLatest { id ->
+      if (id == null) flowOf(null) else dao.observe(id).map { row -> row?.let { NamedConnection(it.id, it.name) } }
+    }
+    return combine(summaries.observeChosen(), namedDefault) { chosen, named ->
+      SummaryConnectionUse.Known(chosen, named) as SummaryConnectionUse
+    }.catch { emit(SummaryConnectionUse.Unknown) }.distinctUntilChanged()
+  }
 
   suspend fun chatsOnDelete(id: Uuid): ChatsOnDelete =
     default.chatsOnDelete(id) { chats.count(ChatSetting.Connection, id) }

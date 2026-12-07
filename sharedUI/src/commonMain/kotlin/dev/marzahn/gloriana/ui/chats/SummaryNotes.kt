@@ -1,27 +1,23 @@
 package dev.marzahn.gloriana.ui.chats
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.withStyle
 import dev.marzahn.gloriana.logic.summary.SummaryFailure
 import dev.marzahn.gloriana.ui.components.ButtonKind
 import dev.marzahn.gloriana.ui.components.GlorianaButton
 import dev.marzahn.gloriana.ui.components.InfoCard
-import dev.marzahn.gloriana.ui.components.NoteCard
-import dev.marzahn.gloriana.ui.components.NoteLine
-import dev.marzahn.gloriana.ui.components.boldThenPlain
+import dev.marzahn.gloriana.ui.components.InfoLine
+import dev.marzahn.gloriana.ui.components.InfoTone
 import dev.marzahn.gloriana.ui.components.code
 import dev.marzahn.gloriana.ui.components.slot
 import dev.marzahn.gloriana.ui.components.spliced
 import dev.marzahn.gloriana.ui.components.textWith
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.ic_arrow_forward_20
+import dev.marzahn.gloriana.ui.resources.ic_error
 import dev.marzahn.gloriana.ui.resources.ic_receipt_long
 import dev.marzahn.gloriana.ui.resources.ic_refresh_20
 import dev.marzahn.gloriana.ui.resources.ic_warning
@@ -66,6 +62,17 @@ internal fun SummaryWarnings(page: ChatPage, actions: SummaryNoteActions) {
 }
 
 @Composable
+private fun FailedCard(actions: SummaryNoteActions, content: @Composable ColumnScope.() -> Unit) {
+  InfoCard(
+    Res.drawable.ic_error,
+    tone = InfoTone.Failed,
+    onDismiss = actions.onDismissFailure,
+    dismissLabel = Res.string.summary_hide_warning,
+    content = content,
+  )
+}
+
+@Composable
 private fun SummaryFailedNote(
   failure: SummaryFailure,
   writing: Boolean,
@@ -73,12 +80,10 @@ private fun SummaryFailedNote(
   actions: SummaryNoteActions,
 ) {
   if (failure == SummaryFailure.NoConnection) {
-    NoteCard(onDismiss = actions.onDismissFailure, dismissLabel = Res.string.summary_hide_warning) {
-      NoteLine(
-        boldThenPlain(
-          stringResource(Res.string.summary_warning_no_connection),
-          stringResource(Res.string.summary_warning_no_connection_detail),
-        ),
+    FailedCard(actions) {
+      InfoLine(
+        AnnotatedString(stringResource(Res.string.summary_warning_no_connection)),
+        AnnotatedString(stringResource(Res.string.summary_warning_no_connection_detail)),
       )
       GlorianaButton(
         stringResource(Res.string.summary_open_settings),
@@ -96,8 +101,8 @@ private fun SummaryFailedNote(
     AnnotatedString(stringResource(Res.string.summary_warning_failed))
   }
   val logId = failure.logId?.takeIf { logs.keeps(it) }
-  NoteCard(onDismiss = actions.onDismissFailure, dismissLabel = Res.string.summary_hide_warning) {
-    NoteLine(boldThenPlain(headline, stringResource(Res.string.summary_warning_failed_detail)))
+  FailedCard(actions) {
+    InfoLine(headline, AnnotatedString(stringResource(Res.string.summary_warning_failed_detail)))
     FlowRow(
       horizontalArrangement = Arrangement.spacedBy(GlorianaTheme.spacing.s8),
       verticalArrangement = Arrangement.spacedBy(GlorianaTheme.spacing.s8),
@@ -122,28 +127,27 @@ private fun SummaryFailedNote(
 }
 
 @Composable
-private fun PresetLeftOutNote(warning: PresetLeftOutWarning, actions: SummaryNoteActions) {
-  val headline = stringResource(Res.string.summary_warning_preset_left_out, warning.presetName)
-  val detail = spliced(
-    pluralStringResource(
-      Res.plurals.summary_warning_preset_left_out_detail,
-      warning.snippetCount,
-      slot(0).toString(),
-      warning.snippetCount,
-    ),
-    listOf(code(SUMMARY_MACRO)),
+internal fun PresetLeftOutLine(presetName: String, snippetCount: Int) {
+  val detail = pluralStringResource(
+    Res.plurals.summary_warning_preset_left_out_detail,
+    snippetCount,
+    slot(0).toString(),
+    snippetCount,
   )
-  val combined = buildAnnotatedString {
-    withStyle(SpanStyle(fontWeight = FontWeight.Medium)) { append(headline) }
-    append(" ")
-    append(detail)
-  }
+  InfoLine(
+    AnnotatedString(stringResource(Res.string.summary_warning_preset_left_out, presetName)),
+    spliced(detail, listOf(code(SUMMARY_MACRO))),
+  )
+}
+
+@Composable
+private fun PresetLeftOutNote(warning: PresetLeftOutWarning, actions: SummaryNoteActions) {
   InfoCard(
     Res.drawable.ic_warning,
     onDismiss = actions.onDismissPresetWarning,
     dismissLabel = Res.string.summary_hide_warning,
   ) {
-    Text(combined, style = GlorianaTheme.type.material.bodyMedium, color = GlorianaTheme.colors.textMuted)
+    PresetLeftOutLine(warning.presetName, warning.snippetCount)
     GlorianaButton(
       stringResource(Res.string.summary_open_preset, warning.presetName),
       { actions.onOpenPreset(warning.presetId) },

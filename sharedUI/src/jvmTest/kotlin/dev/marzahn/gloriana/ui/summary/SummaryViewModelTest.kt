@@ -17,6 +17,7 @@ import dev.marzahn.gloriana.logic.storage.UuidV7IdFactory
 import dev.marzahn.gloriana.logic.summary.MessageRange
 import dev.marzahn.gloriana.logic.summary.Snippet
 import dev.marzahn.gloriana.logic.summary.SnippetRepository
+import dev.marzahn.gloriana.logic.summary.StaleCause
 import dev.marzahn.gloriana.logic.summary.SummaryConnection
 import dev.marzahn.gloriana.logic.summary.SummaryFailure
 import dev.marzahn.gloriana.logic.summary.SummaryScheduler
@@ -69,10 +70,10 @@ class SummaryViewModelTest {
     val l0c = UuidV7IdFactory.newId()
     val l1 = UuidV7IdFactory.newId()
     val snippets = listOf(
-      Snippet(l0a, chatId, 0, 0, "First", stale = false, edited = false, MessageRange(0, 2), l1),
-      Snippet(l0b, chatId, 0, 1, "Second", stale = false, edited = false, MessageRange(3, 5), l1),
-      Snippet(l0c, chatId, 0, 2, "Third", stale = true, edited = false, MessageRange(6, 7), null),
-      Snippet(l1, chatId, 1, 0, "Merged", stale = false, edited = true, null, null),
+      Snippet(l0a, chatId, 0, 0, "First", staleCause = null, edited = false, MessageRange(0, 2), l1),
+      Snippet(l0b, chatId, 0, 1, "Second", staleCause = null, edited = false, MessageRange(3, 5), l1),
+      Snippet(l0c, chatId, 0, 2, "Third", staleCause = StaleCause.Changed, edited = false, MessageRange(6, 7), null),
+      Snippet(l1, chatId, 1, 0, "Merged", staleCause = null, edited = true, null, null),
     )
     val messages = (0L..7L).map { pos -> sampleMessage(pos, hidden = pos == 1L || pos == 4L) }
 
@@ -99,8 +100,11 @@ class SummaryViewModelTest {
     val keptId = UuidV7IdFactory.newId()
     val emptiedId = UuidV7IdFactory.newId()
     val snippets = listOf(
-      Snippet(keptId, chatId, 0, 0, "Later batch", stale = false, edited = false, MessageRange(6, 8), null),
-      Snippet(emptiedId, chatId, 0, 1, "All deleted", stale = true, edited = false, MessageRange(2, 2), null),
+      Snippet(keptId, chatId, 0, 0, "Later batch", staleCause = null, edited = false, MessageRange(6, 8), null),
+      Snippet(
+        emptiedId, chatId, 0, 1, "All deleted",
+        staleCause = StaleCause.Changed, edited = false, MessageRange(2, 2), null,
+      ),
     )
     val messages = (0L..9L).filter { it != 2L }.map { pos -> sampleMessage(pos) }
 
@@ -134,7 +138,7 @@ class SummaryViewModelTest {
         val initial = vm.shownWhen { it.layers.any { layer -> layer.layer == 1 } }
         val parent = initial.layers.first { it.layer == 1 }.snippets.first()
         val l0 = parent.sources.first()
-        assertFalse(parent.stale)
+        assertNull(parent.staleCause)
 
         vm.on(SummaryIntent.StartEdit(l0.id))
         val editing = vm.shownWhen { it.edit?.snippetId == l0.id }
@@ -151,12 +155,12 @@ class SummaryViewModelTest {
         vm.on(SummaryIntent.TypeEdit("Edited source text"))
         vm.on(SummaryIntent.SaveEdit)
         val afterSave = vm.shownWhen {
-          it.edit == null && it.layers.first { l -> l.layer == 1 }.snippets.first().stale
+          it.edit == null && it.layers.first { l -> l.layer == 1 }.snippets.first().staleCause != null
         }
 
         val updatedParent = afterSave.layers.first { it.layer == 1 }.snippets.first()
         assertEquals(parent.id, updatedParent.id)
-        assertTrue(updatedParent.stale)
+        assertEquals(StaleCause.Changed, updatedParent.staleCause)
         val source = updatedParent.sources.single { it.id == l0.id }
         assertEquals("Edited source text", source.text)
         assertTrue(source.edited)

@@ -58,6 +58,7 @@ class ConnectionLibrary(
     vault = vaultAround(vault),
     ids = ids,
     chats = chats,
+    summaries = summarySettings,
   )
 
   suspend fun created(draft: ConnectionDraft): Connection =

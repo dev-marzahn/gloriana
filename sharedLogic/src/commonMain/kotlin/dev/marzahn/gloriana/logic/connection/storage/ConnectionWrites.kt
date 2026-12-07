@@ -16,7 +16,7 @@ import dev.marzahn.gloriana.logic.storage.GlorianaDatabase
 import dev.marzahn.gloriana.logic.storage.OrderColumn
 import dev.marzahn.gloriana.logic.storage.RowKey
 import dev.marzahn.gloriana.logic.storage.StoredJson
-import dev.marzahn.gloriana.logic.storage.SummaryConnectionOnDelete
+import dev.marzahn.gloriana.logic.storage.SummaryConnectionChoice
 import dev.marzahn.gloriana.logic.storage.Tombstones
 import dev.marzahn.gloriana.logic.storage.UpdatedAtClock
 import dev.marzahn.gloriana.logic.storage.UserOrder
@@ -34,7 +34,7 @@ internal class ConnectionWrites(
   private val default: DefaultConnection,
   private val tombstones: Tombstones,
   private val chats: ChatsUsing,
-  private val summaryConnection: SummaryConnectionOnDelete,
+  private val summaryConnection: SummaryConnectionChoice,
   private val clock: UpdatedAtClock,
   private val faults: Faults,
 ) {

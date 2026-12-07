@@ -6,7 +6,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -29,15 +32,20 @@ import dev.marzahn.gloriana.logic.connection.Connection
 import dev.marzahn.gloriana.logic.connection.ConnectionFields
 import dev.marzahn.gloriana.logic.connection.api.ModelApiError
 import dev.marzahn.gloriana.logic.storage.UuidV7IdFactory
+import dev.marzahn.gloriana.logic.summary.StaleCause
 import dev.marzahn.gloriana.logic.summary.SummaryCountdown
 import dev.marzahn.gloriana.logic.summary.SummaryFailure
 import dev.marzahn.gloriana.ui.components.ButtonSize
 import dev.marzahn.gloriana.ui.resources.Res
+import dev.marzahn.gloriana.ui.resources.destination_settings
 import dev.marzahn.gloriana.ui.resources.edit
+import dev.marzahn.gloriana.ui.resources.reason_unexpected
 import dev.marzahn.gloriana.ui.resources.retry
 import dev.marzahn.gloriana.ui.resources.save
 import dev.marzahn.gloriana.ui.resources.see_the_log
 import dev.marzahn.gloriana.ui.resources.summary_chat_read_only
+import dev.marzahn.gloriana.ui.resources.summary_countdown_overdue
+import dev.marzahn.gloriana.ui.resources.summary_status_overdue
 import dev.marzahn.gloriana.ui.resources.summary_edit_empty
 import dev.marzahn.gloriana.ui.resources.summary_empty_heading
 import dev.marzahn.gloriana.ui.resources.summary_open_settings
@@ -45,14 +53,23 @@ import dev.marzahn.gloriana.ui.resources.summary_regenerate
 import dev.marzahn.gloriana.ui.resources.summary_regenerate_confirm_title
 import dev.marzahn.gloriana.ui.resources.summary_spoken_group
 import dev.marzahn.gloriana.ui.resources.summary_stale_message
+import dev.marzahn.gloriana.ui.resources.summary_stale_recalled
 import dev.marzahn.gloriana.ui.resources.summary_stale_snippet
 import dev.marzahn.gloriana.ui.resources.summary_tag_edited
 import dev.marzahn.gloriana.ui.resources.summary_tag_stale
 import dev.marzahn.gloriana.ui.resources.summary_title
 import dev.marzahn.gloriana.ui.resources.summary_try_now
+import dev.marzahn.gloriana.ui.resources.summary_verbatim_count
+import dev.marzahn.gloriana.ui.resources.summary_warning_failed
+import dev.marzahn.gloriana.ui.resources.summary_warning_failed_detail
+import dev.marzahn.gloriana.ui.resources.summary_warning_no_connection_detail
+import dev.marzahn.gloriana.ui.testing.assertWarningBox
+import dev.marzahn.gloriana.ui.theme.DarkLookColors
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
+import dev.marzahn.gloriana.ui.theme.LightLookColors
 import dev.marzahn.gloriana.ui.theme.WidthClass
 import kotlinx.coroutines.runBlocking
+import org.jetbrains.compose.resources.getPluralString
 import org.jetbrains.compose.resources.getString
 import kotlin.math.abs
 import kotlin.test.Test
@@ -115,7 +132,7 @@ class SummaryScreenTest {
       layer = 0,
       position = 0,
       text = "Original summary",
-      stale = false,
+      staleCause = null,
       edited = true,
       range = DisplayRange(1, 3),
       hiddenCount = 0,
@@ -180,7 +197,7 @@ class SummaryScreenTest {
       layer = 0,
       position = 0,
       text = "Frozen summary",
-      stale = false,
+      staleCause = null,
       edited = false,
       range = DisplayRange(1, 2),
       hiddenCount = 0,
@@ -230,7 +247,7 @@ class SummaryScreenTest {
       layer = 0,
       position = 0,
       text = "Older text",
-      stale = true,
+      staleCause = StaleCause.Changed,
       edited = false,
       range = DisplayRange(1, 3),
       hiddenCount = 0,
@@ -252,6 +269,61 @@ class SummaryScreenTest {
     }
 
     onNode(hasText(runBlocking { getString(Res.string.retry) }) and hasClickAction()).assertIsNotEnabled()
+  }
+
+  @Test
+  fun everyFormOfTheFailedSnippetWarningSitsInTheWarningBox() {
+    val conn = Connection(
+      id = UuidV7IdFactory.newId(),
+      fields = ConnectionFields("Main", ApiFormat.OpenAiChatCompletions, "https://example.test", "gpt-4o"),
+      key = null,
+      headers = emptyList(),
+    )
+    val failed = runBlocking { getString(Res.string.summary_warning_failed_detail) }
+    val noConnection = runBlocking { getString(Res.string.summary_warning_no_connection_detail) }
+    val forms = listOf(
+      SummaryFailure.Host(ModelApiError.Unreachable, conn, null) to failed,
+      SummaryFailure.NoConnection to noConnection,
+      SummaryFailure.Restored to failed,
+      SummaryFailure.Failed to failed,
+    )
+    listOf(false, true).forEach { dark ->
+      runComposeUiTest {
+        var current by mutableStateOf(samplePage(chatId = UuidV7IdFactory.newId()))
+        setContent {
+          GlorianaTheme(dark = dark, widthClass = WidthClass.Compact) {
+            Box(Modifier.size(SCREEN_WIDTH, SCREEN_HEIGHT)) {
+              SummaryContent(SummaryUiState.Shown(current), SummaryActions({}, {}, {}, {}, {}))
+            }
+          }
+        }
+        forms.forEach { (failure, detail) ->
+          current = samplePage(chatId = current.chatId, chatFailure = failure)
+          waitForIdle()
+          assertWarningBox(detail, if (dark) DarkLookColors else LightLookColors)
+        }
+      }
+    }
+  }
+
+  @Test
+  fun anOverdueSnippetReadsSnippetOverdueAloneOnTheStatusPanel() = runComposeUiTest {
+    setContent {
+      GlorianaTheme(dark = false, widthClass = WidthClass.Compact) {
+        Box(Modifier.size(SCREEN_WIDTH, SCREEN_HEIGHT)) {
+          SummaryContent(
+            SummaryUiState.Shown(
+              samplePage(chatId = UuidV7IdFactory.newId(), chatFailure = SummaryFailure.Failed, countedMessages = 33),
+            ),
+            SummaryActions({}, {}, {}, {}, {}),
+          )
+        }
+      }
+    }
+
+    onNodeWithText(runBlocking { getString(Res.string.summary_status_overdue) }).assertIsDisplayed()
+    val fullLine = runBlocking { getString(Res.string.summary_countdown_overdue) }
+    assertTrue(onAllNodesWithText(fullLine, substring = true).fetchSemanticsNodes().isEmpty())
   }
 
   @Test
@@ -299,13 +371,40 @@ class SummaryScreenTest {
   }
 
   @Test
+  fun aSnippetStaleFromARecallNamesTheRecallInsteadOfAChangedMessage() = runComposeUiTest {
+    val snippet = SummarySnippet(
+      id = UuidV7IdFactory.newId(),
+      layer = 0,
+      position = 0,
+      text = "Partly recalled summary",
+      staleCause = StaleCause.Recalled,
+      edited = false,
+      range = DisplayRange(1, 2),
+      hiddenCount = 0,
+      sources = emptyList(),
+    )
+    val page = samplePage(UuidV7IdFactory.newId(), layers = listOf(SummaryLayer(0, listOf(snippet))))
+    setContent {
+      GlorianaTheme(dark = false, widthClass = WidthClass.Compact) {
+        Box(Modifier.size(SCREEN_WIDTH, SCREEN_HEIGHT)) {
+          SummaryContent(SummaryUiState.Shown(page), SummaryActions({}, {}, {}, {}, {}))
+        }
+      }
+    }
+
+    onNodeWithText(runBlocking { getString(Res.string.summary_tag_stale) }).assertIsDisplayed()
+    onNodeWithText(runBlocking { getString(Res.string.summary_stale_recalled) }).assertIsDisplayed()
+    onNodeWithText(runBlocking { getString(Res.string.summary_stale_message) }).assertDoesNotExist()
+  }
+
+  @Test
   fun snippetWithoutSourcesOrActionsEndsAtItsText() = runComposeUiTest {
     val snippet = SummarySnippet(
       id = UuidV7IdFactory.newId(),
       layer = 0,
       position = 0,
       text = "Frozen summary",
-      stale = false,
+      staleCause = null,
       edited = false,
       range = DisplayRange(1, 2),
       hiddenCount = 0,
@@ -335,6 +434,68 @@ class SummaryScreenTest {
       "card ends $bottomInset under its text, starts $topInset above",
     )
   }
+
+  @Test
+  fun restoredFailureShowsPlainHeadlineWithoutReason() = runComposeUiTest {
+    setContent {
+      GlorianaTheme(dark = false, widthClass = WidthClass.Compact) {
+        Box(Modifier.size(SCREEN_WIDTH, SCREEN_HEIGHT)) {
+          SummaryContent(
+            SummaryUiState.Shown(
+              samplePage(chatId = UuidV7IdFactory.newId(), chatFailure = SummaryFailure.Restored, countedMessages = 33),
+            ),
+            SummaryActions({}, {}, {}, {}, {}),
+          )
+        }
+      }
+    }
+
+    val headline = runBlocking { getString(Res.string.summary_warning_failed) }
+    val detail = runBlocking { getString(Res.string.summary_warning_failed_detail) }
+    val unexpected = runBlocking { getString(Res.string.reason_unexpected) }
+    onNodeWithText(headline, substring = true).assertIsDisplayed()
+    onNodeWithText(detail, substring = true).assertIsDisplayed()
+    assertTrue(onAllNodesWithText(unexpected, substring = true).fetchSemanticsNodes().isEmpty())
+  }
+
+  @Test
+  fun settingsButtonSitsAtTheEndOfTheStatusPanelRowAtCompactWidth() = runComposeUiTest {
+    setContent {
+      GlorianaTheme(dark = false, widthClass = WidthClass.Compact) {
+        Box(Modifier.size(360.dp, SCREEN_HEIGHT)) {
+          SummaryContent(
+            SummaryUiState.Shown(
+              samplePage(chatId = UuidV7IdFactory.newId(), readOnly = true, countedMessages = 8),
+            ),
+            SummaryActions({}, {}, {}, {}, {}),
+          )
+        }
+      }
+    }
+
+    val settingsLabel = runBlocking { getString(Res.string.destination_settings) }
+    val countText = runBlocking { getPluralString(Res.plurals.summary_verbatim_count, 8, 8) }
+    val subtitleText = runBlocking { getString(Res.string.summary_chat_read_only) }
+    val settingsBounds = onNode(hasText(settingsLabel) and hasClickAction()).getBoundsInRoot()
+    val countBounds = onNodeWithText(countText).getBoundsInRoot()
+    val subtitleNode = onNodeWithText(subtitleText)
+    val subtitleBounds = subtitleNode.getBoundsInRoot()
+    val layouts = mutableListOf<TextLayoutResult>()
+    subtitleNode.fetchSemanticsNode().config.getOrNull(SemanticsActions.GetTextLayoutResult)?.action?.invoke(layouts)
+
+    assertTrue(
+      layouts.single().lineCount > 1,
+      "Expected subtitle to wrap beside Settings at 360 dp, got ${layouts.single().lineCount} line(s)",
+    )
+    assertTrue(
+      settingsBounds.left >= countBounds.right && settingsBounds.left >= subtitleBounds.right,
+      "Settings ($settingsBounds) should sit to the right of count ($countBounds) and subtitle ($subtitleBounds)",
+    )
+    assertTrue(
+      settingsBounds.top < subtitleBounds.bottom && settingsBounds.bottom > countBounds.top,
+      "Settings ($settingsBounds) should share the row with count ($countBounds) and subtitle ($subtitleBounds)",
+    )
+  }
 }
 
 private fun layeredPageWithWarnings(logId: Uuid, presetId: Uuid): SummaryPage {
@@ -349,7 +510,7 @@ private fun layeredPageWithWarnings(logId: Uuid, presetId: Uuid): SummaryPage {
     layer = 0,
     position = 0,
     text = "First chapter summary text.",
-    stale = true,
+    staleCause = StaleCause.Changed,
     edited = false,
     range = DisplayRange(1, 3),
     hiddenCount = 1,
@@ -360,7 +521,7 @@ private fun layeredPageWithWarnings(logId: Uuid, presetId: Uuid): SummaryPage {
     layer = 1,
     position = 0,
     text = "Merged overview of the early scenes.",
-    stale = true,
+    staleCause = StaleCause.Changed,
     edited = true,
     range = DisplayRange(1, 6),
     hiddenCount = 1,
@@ -385,14 +546,15 @@ private fun samplePage(
   keptLogs: Set<Uuid> = emptySet(),
   edit: SnippetEdit? = null,
   regenerationFailures: Map<Uuid, SummaryFailure> = emptyMap(),
+  countedMessages: Int = 8,
 ): SummaryPage = SummaryPage(
   chatId = chatId,
   readOnly = readOnly,
   snippetMessages = 3,
   countdown = SummaryCountdown(
-    countedMessages = 8,
+    countedMessages = countedMessages,
     threshold = 33,
-    messagesUntilCut = 25,
+    messagesUntilCut = 33 - countedMessages,
     tokenLimit = null,
     tokensUntilCut = null,
     cutDue = false,

@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -107,35 +106,54 @@ fun NoteCard(
   content: @Composable ColumnScope.() -> Unit,
 ) {
   val colors = GlorianaTheme.colors
-  CardFrame(colors.dangerSoft, colors.dangerBorder, onDismiss, dismissLabel, modifier) {
-    Icon(painterResource(Res.drawable.ic_error), null, Modifier.size(InfoIconSize), tint = colors.dangerText)
-    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(GlorianaTheme.spacing.s8), content = content)
+  val tone = CardTone(colors.dangerSoft, colors.dangerBorder, Res.drawable.ic_error, colors.dangerText)
+  CardFrame(tone, onDismiss, dismissLabel, modifier, content)
+}
+
+@Composable
+fun InfoLine(headline: AnnotatedString, detail: AnnotatedString, modifier: Modifier = Modifier) {
+  val colors = GlorianaTheme.colors
+  val line = buildAnnotatedString {
+    withStyle(SpanStyle(color = colors.text, fontWeight = FontWeight.Medium)) { append(headline) }
+    withStyle(SpanStyle(color = colors.textMuted)) {
+      append(" ")
+      append(detail)
+    }
   }
+  Text(line, modifier, style = GlorianaTheme.type.material.bodyMedium)
+}
+
+enum class InfoTone {
+  Plain,
+  Failed,
 }
 
 @Composable
 fun InfoCard(
   icon: DrawableResource,
   modifier: Modifier = Modifier,
+  tone: InfoTone = InfoTone.Plain,
   onDismiss: (() -> Unit)? = null,
   dismissLabel: StringResource = Res.string.dismiss,
   content: @Composable ColumnScope.() -> Unit,
 ) {
   val colors = GlorianaTheme.colors
-  CardFrame(colors.surface2, colors.borderSubtle, onDismiss, dismissLabel, modifier) {
-    Icon(painterResource(icon), null, Modifier.size(InfoIconSize), tint = colors.textMuted)
-    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(GlorianaTheme.spacing.s8), content = content)
+  val cardTone = when (tone) {
+    InfoTone.Plain -> CardTone(colors.surface2, colors.borderSubtle, icon, colors.textMuted)
+    InfoTone.Failed -> CardTone(colors.surface2, colors.dangerBorder, icon, colors.dangerText)
   }
+  CardFrame(cardTone, onDismiss, dismissLabel, modifier, content)
 }
+
+private class CardTone(val fill: Color, val border: Color, val icon: DrawableResource, val iconTint: Color)
 
 @Composable
 private fun CardFrame(
-  fill: Color,
-  border: Color,
+  tone: CardTone,
   onDismiss: (() -> Unit)?,
   dismissLabel: StringResource,
   modifier: Modifier = Modifier,
-  content: @Composable RowScope.() -> Unit,
+  content: @Composable ColumnScope.() -> Unit,
 ) {
   val spacing = GlorianaTheme.spacing
   val shape = GlorianaTheme.shapes.control
@@ -143,12 +161,13 @@ private fun CardFrame(
   Row(
     modifier
       .fillMaxWidth()
-      .background(fill, shape)
-      .border(1.dp, border, shape)
+      .background(tone.fill, shape)
+      .border(1.dp, tone.border, shape)
       .padding(start = spacing.s12, top = spacing.s12, bottom = spacing.s12, end = endPadding),
     horizontalArrangement = Arrangement.spacedBy(spacing.s10),
   ) {
-    content()
+    Icon(painterResource(tone.icon), null, Modifier.size(InfoIconSize), tint = tone.iconTint)
+    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(spacing.s8), content = content)
     if (onDismiss != null) {
       val dismiss = stringResource(dismissLabel)
       GlorianaIconButton(Res.drawable.ic_close, dismiss, onDismiss, Modifier.align(Alignment.Top))

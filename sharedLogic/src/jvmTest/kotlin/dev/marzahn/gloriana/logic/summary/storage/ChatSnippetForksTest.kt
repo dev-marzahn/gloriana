@@ -51,7 +51,7 @@ class ChatSnippetForksTest {
     layer = layer,
     position = position,
     text = "L$layer-$position",
-    stale = false,
+    staleMark = null,
     edited = false,
     firstPosition = range?.first,
     lastPosition = range?.last,

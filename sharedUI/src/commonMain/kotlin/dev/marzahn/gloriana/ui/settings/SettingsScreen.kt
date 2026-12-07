@@ -108,7 +108,7 @@ internal val StoredConnections = StoredRows(
   RowIdentity<ConnectionRowState>(ConnectionRowState::id) { it.connection.fields.name },
   DefaultDeletion.Allowed,
 ) { row, work, onConfirm, onDismiss ->
-  DeleteConnectionQuestion(row.connection, row.isDefault, work, onConfirm, onDismiss)
+  DeleteConnectionQuestion(row.connection, row.isDefault, row.summaries, work, onConfirm, onDismiss)
 }
 
 class SettingsActions(

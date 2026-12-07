@@ -1,5 +1,6 @@
 package dev.marzahn.gloriana.ui.connections
 
+import dev.marzahn.gloriana.logic.connection.SummariesOnDelete
 import dev.marzahn.gloriana.ui.lists.DeleteImpact
 import dev.marzahn.gloriana.ui.lists.ItemActivity
 import dev.marzahn.gloriana.ui.lists.ItemWork
@@ -38,7 +39,7 @@ class ConnectionSessionsTest {
   ): UnsavedSaves<ConnectionSession, ConnectionForm> {
     val stored = ConnectionForm.fromNothing.copy(name = "Work")
     cell(on, of).update {
-      val found = StoredValue.Found(ShownConnection(null, false))
+      val found = StoredValue.Found(ShownConnection(null, false, SummariesOnDelete.Unaffected))
       it.copy(page = PageSession(stored = found, unsaved = unsavedForm(stored)))
     }
     cell(on, of).update { current ->

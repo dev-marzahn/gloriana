@@ -22,7 +22,7 @@ internal suspend fun SnippetRepository.saveLayer0ForTest(
   val saved = writes.saveLayer0Checked(chatId, text, range, expected)
   if (stale && saved is SnippetSaveResult.Saved) {
     markStale(saved.snippet.id)
-    return SnippetSaveResult.Saved(saved.snippet.copy(stale = true))
+    return SnippetSaveResult.Saved(saved.snippet.copy(staleCause = StaleCause.Changed))
   }
   return saved
 }
@@ -38,7 +38,7 @@ internal suspend fun SnippetRepository.savePromotionForTest(
   val saved = writes.savePromotionChecked(chatId, layer, sourceIds, text, expected)
   if (stale && saved is SnippetSaveResult.Saved) {
     markStale(saved.snippet.id)
-    return SnippetSaveResult.Saved(saved.snippet.copy(stale = true))
+    return SnippetSaveResult.Saved(saved.snippet.copy(staleCause = StaleCause.Changed))
   }
   return saved
 }

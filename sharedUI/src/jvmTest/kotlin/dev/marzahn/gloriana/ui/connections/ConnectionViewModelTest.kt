@@ -11,6 +11,10 @@ import dev.marzahn.gloriana.logic.connection.HeaderValueInput
 import dev.marzahn.gloriana.logic.connection.KeyInput
 import dev.marzahn.gloriana.logic.connection.Sampler
 import dev.marzahn.gloriana.logic.connection.Samplers
+import dev.marzahn.gloriana.logic.connection.SummariesOnDelete
+import dev.marzahn.gloriana.logic.summary.SummaryConnection
+import dev.marzahn.gloriana.logic.summary.SummarySettingsSave
+import dev.marzahn.gloriana.logic.summary.SummarySettingsStore
 import dev.marzahn.gloriana.logic.keys.KeyVault
 import dev.marzahn.gloriana.logic.keys.SealedSecret
 import dev.marzahn.gloriana.logic.keys.SecretSlot
@@ -52,6 +56,7 @@ import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlin.uuid.Uuid
 
 private const val WAIT_MILLIS = 10_000L
 private const val QUIET_MILLIS = 500L
@@ -126,6 +131,41 @@ class ConnectionViewModelTest {
       library.chatsUsing[ChatSetting.Connection to work.id] = 5
 
       assertEquals(DeleteImpact.LeavesChats(chats = 5), page.asked())
+      coroutineContext.cancelChildren()
+    }
+  }
+
+  private suspend fun CoroutineScope.summariesShownFor(library: LiveLibrary, id: Uuid): SummariesOnDelete {
+    val page = library.koin.get<ConnectionViewModel>()
+    launch(Dispatchers.Main) { page.state.collect {} }
+    page.show(ConnectionRoute.Saved(id))
+    val shown = withTimeout(WAIT_MILLIS) { page.state.first { it is ConnectionPageState.Shown } }
+    return assertIs<ConnectionPageState.Shown>(shown).summaries
+  }
+
+  @Test
+  fun theDeleteQuestionSaysTheSummaryConnectionMovesToTheDefault() = LiveLibrary.use { library ->
+    runBlocking {
+      library.created("Home")
+      val work = library.created("Work")
+      val settings = library.koin.get<SummarySettingsStore>()
+      assertEquals(
+        SummarySettingsSave.Saved,
+        settings.save(settings.current().copy(summaryConnection = SummaryConnection.Chosen(work.id))),
+      )
+
+      assertEquals(SummariesOnDelete.MoveToDefault("Home"), summariesShownFor(library, work.id))
+      coroutineContext.cancelChildren()
+    }
+  }
+
+  @Test
+  fun anUnreadableSummarySettingLeavesTheDeleteQuestionWithoutASummaryLine() = LiveLibrary.use { library ->
+    runBlocking {
+      val work = library.created("Work")
+      library.summaryChoiceUnreadable = true
+
+      assertEquals(SummariesOnDelete.Unaffected, summariesShownFor(library, work.id))
       coroutineContext.cancelChildren()
     }
   }

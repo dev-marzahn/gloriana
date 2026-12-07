@@ -280,6 +280,12 @@
         <item quantity="one">%1$d chat uses it and will have no Connection until you pick one for it.</item>
         <item quantity="other">%1$d chats use it and will have no Connection until you pick one for them.</item>
     </plurals>
+    <string name="connection_delete_summary_to_default">Summaries use it and move to the default Connection, %1$s.</string>
+    <string name="connection_delete_summary_to_current_chat">Summaries use it and move to each chat's own Connection.</string>
+    <plurals name="connection_delete_summary_paused">
+        <item quantity="one">No Snippets are written in it until then.</item>
+        <item quantity="other">No Snippets are written in them until then.</item>
+    </plurals>
 
     <string name="connection_error">This Connection couldn't be loaded.</string>
     <string name="connection_error_detail">Nothing was changed. Retry, or go back to Settings.</string>
