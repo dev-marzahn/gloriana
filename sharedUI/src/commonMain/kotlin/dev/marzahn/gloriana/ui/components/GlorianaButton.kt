@@ -20,12 +20,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.offset
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import dev.marzahn.gloriana.ui.theme.InteractionState
 import dev.marzahn.gloriana.ui.theme.LookShadow
@@ -43,8 +45,19 @@ enum class ButtonKind { Primary, Secondary, Ghost, Danger }
 
 enum class ButtonSize(val minHeight: Dp) { Regular(40.dp), Medium(36.dp), Small(32.dp) }
 
+enum class LabelEdge { Padded, FlushStart }
+
 private val ChipSize = 28.dp
 private val IconSize = 18.dp
+
+private fun Modifier.pulledInBy(start: Dp, edge: LabelEdge): Modifier = when (edge) {
+  LabelEdge.Padded -> this
+  LabelEdge.FlushStart -> layout { measurable, constraints ->
+    val pull = start.roundToPx()
+    val placeable = measurable.measure(constraints.offset(horizontal = pull))
+    layout((placeable.width - pull).coerceAtLeast(0), placeable.height) { placeable.placeRelative(-pull, 0) }
+  }
+}
 
 private class ButtonLook(
   val container: Color,
@@ -99,6 +112,7 @@ fun GlorianaButton(
   running: Boolean = false,
   spokenLabel: String? = null,
   labelLines: Int = Int.MAX_VALUE,
+  labelEdge: LabelEdge = LabelEdge.Padded,
 ) {
   val interactionSource = remember { MutableInteractionSource() }
   val look = buttonLook(kind, interactionSource.interactionState())
@@ -106,12 +120,10 @@ fun GlorianaButton(
   val spacing = GlorianaTheme.spacing
   val shadow = if (enabled) look.shadow else null
   val border = look.border?.let { BorderStroke(1.dp, it.disabledUnless(enabled)) }
-  val padding = if (kind == ButtonKind.Primary && icon != null) {
-    PaddingValues(start = spacing.s20, end = spacing.s6)
-  } else {
-    PaddingValues(horizontal = spacing.s14)
-  }
-  ControlFrame(interactionSource, look.shape, modifier) {
+  val chipEnded = kind == ButtonKind.Primary && icon != null
+  val start = if (chipEnded) spacing.s20 else spacing.s14
+  val padding = PaddingValues(start = start, end = if (chipEnded) spacing.s6 else spacing.s14)
+  ControlFrame(interactionSource, look.shape, modifier.pulledInBy(start, labelEdge)) {
     Button(
       onClick = onClick,
       modifier = Modifier

@@ -12,6 +12,7 @@ import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onAllNodesWithText
@@ -30,6 +31,7 @@ import dev.marzahn.gloriana.logic.connection.api.ModelApiError
 import dev.marzahn.gloriana.logic.storage.UuidV7IdFactory
 import dev.marzahn.gloriana.logic.summary.SummaryCountdown
 import dev.marzahn.gloriana.logic.summary.SummaryFailure
+import dev.marzahn.gloriana.ui.components.ButtonSize
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.edit
 import dev.marzahn.gloriana.ui.resources.retry
@@ -41,6 +43,7 @@ import dev.marzahn.gloriana.ui.resources.summary_empty_heading
 import dev.marzahn.gloriana.ui.resources.summary_open_settings
 import dev.marzahn.gloriana.ui.resources.summary_regenerate
 import dev.marzahn.gloriana.ui.resources.summary_regenerate_confirm_title
+import dev.marzahn.gloriana.ui.resources.summary_spoken_group
 import dev.marzahn.gloriana.ui.resources.summary_stale_message
 import dev.marzahn.gloriana.ui.resources.summary_stale_snippet
 import dev.marzahn.gloriana.ui.resources.summary_tag_edited
@@ -51,6 +54,7 @@ import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import dev.marzahn.gloriana.ui.theme.WidthClass
 import kotlinx.coroutines.runBlocking
 import org.jetbrains.compose.resources.getString
+import kotlin.math.abs
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -248,6 +252,88 @@ class SummaryScreenTest {
     }
 
     onNode(hasText(runBlocking { getString(Res.string.retry) }) and hasClickAction()).assertIsNotEnabled()
+  }
+
+  @Test
+  fun snippetFootStacksBuiltFromOnTheActionsWithLabelsFlushToTheText() = runComposeUiTest {
+    val page = layeredPageWithWarnings(UuidV7IdFactory.newId(), UuidV7IdFactory.newId())
+    setContent {
+      GlorianaTheme(dark = false, widthClass = WidthClass.Compact) {
+        Box(Modifier.size(SCREEN_WIDTH, SCREEN_HEIGHT)) {
+          SummaryContent(SummaryUiState.Shown(page), SummaryActions({}, {}, {}, {}, {}))
+        }
+      }
+    }
+    val editLabel = runBlocking { getString(Res.string.edit) }
+    onNode(hasText(editLabel) and hasClickAction()).performScrollTo()
+    val builtFrom = onNode(hasText("Built from 1 Snippet") and hasClickAction()).getBoundsInRoot()
+    val edit = onNode(hasText(editLabel) and hasClickAction()).getBoundsInRoot()
+    val textLeft = onNodeWithText("Merged overview of the early scenes.", useUnmergedTree = true).getBoundsInRoot().left
+    val builtFromLabelLeft = onNodeWithText("Built from 1 Snippet", useUnmergedTree = true).getBoundsInRoot().left
+    val editLabelLeft = onNodeWithText(editLabel, useUnmergedTree = true).getBoundsInRoot().left
+    val touchTargetSlack = (48.dp - ButtonSize.Small.minHeight) / 2 + (48.dp - ButtonSize.Regular.minHeight) / 2
+
+    val gap = edit.top - builtFrom.bottom
+    assertTrue(abs((gap - touchTargetSlack).value) <= 1f, "gap $gap, touch-target slack $touchTargetSlack")
+    assertTrue(abs((editLabelLeft - textLeft).value) <= 1f, "Edit label at $editLabelLeft, text at $textLeft")
+    assertTrue(abs((builtFromLabelLeft - textLeft).value) <= 1f, "Built from at $builtFromLabelLeft, text at $textLeft")
+  }
+
+  @Test
+  fun nestedSourceActionsStayClearOfTheSourceBorderLine() = runComposeUiTest {
+    val page = layeredPageWithWarnings(UuidV7IdFactory.newId(), UuidV7IdFactory.newId())
+    setContent {
+      GlorianaTheme(dark = false, widthClass = WidthClass.Compact) {
+        Box(Modifier.size(SCREEN_WIDTH, SCREEN_HEIGHT)) {
+          SummaryContent(SummaryUiState.Shown(page), SummaryActions({}, {}, {}, {}, {}))
+        }
+      }
+    }
+    onNodeWithText("Built from 1 Snippet").performScrollTo().performClick()
+    val editLabel = runBlocking { getString(Res.string.edit) }
+    val nestedEdit = onAllNodes(hasText(editLabel) and hasClickAction())[0].performScrollTo()
+    val sourceTextLeft = onNodeWithText("First chapter summary text.", useUnmergedTree = true).getBoundsInRoot().left
+
+    val buttonLeft = nestedEdit.getBoundsInRoot().left
+    assertTrue(buttonLeft >= sourceTextLeft - 1.dp, "nested Edit starts at $buttonLeft, source text at $sourceTextLeft")
+  }
+
+  @Test
+  fun snippetWithoutSourcesOrActionsEndsAtItsText() = runComposeUiTest {
+    val snippet = SummarySnippet(
+      id = UuidV7IdFactory.newId(),
+      layer = 0,
+      position = 0,
+      text = "Frozen summary",
+      stale = false,
+      edited = false,
+      range = DisplayRange(1, 2),
+      hiddenCount = 0,
+      sources = emptyList(),
+    )
+    val page = samplePage(
+      UuidV7IdFactory.newId(),
+      readOnly = true,
+      layers = listOf(SummaryLayer(0, listOf(snippet))),
+    )
+    setContent {
+      GlorianaTheme(dark = false, widthClass = WidthClass.Compact) {
+        Box(Modifier.size(SCREEN_WIDTH, SCREEN_HEIGHT)) {
+          SummaryContent(SummaryUiState.Shown(page), SummaryActions({}, {}, {}, {}, {}))
+        }
+      }
+    }
+    val spoken = runBlocking { getString(Res.string.summary_spoken_group, 0, 1, 2) }
+    val card = onNode(hasContentDescription(spoken)).getBoundsInRoot()
+    val range = onNodeWithText("Messages 1–2", useUnmergedTree = true).getBoundsInRoot()
+    val text = onNodeWithText("Frozen summary", useUnmergedTree = true).getBoundsInRoot()
+
+    val topInset = range.top - card.top
+    val bottomInset = card.bottom - text.bottom
+    assertTrue(
+      abs((bottomInset - topInset).value) <= 1f,
+      "card ends $bottomInset under its text, starts $topInset above",
+    )
   }
 }
 
