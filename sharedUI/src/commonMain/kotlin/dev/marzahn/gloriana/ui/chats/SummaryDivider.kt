@@ -15,6 +15,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
+import androidx.compose.ui.layout.HorizontalAlignmentLine
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -44,10 +46,19 @@ import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
+import kotlin.math.min
 
 private val DividerIconSize = 16.dp
 private val StatusIconSize = 14.dp
 private val DividerMinHeight = 48.dp
+private val LabelCentre = HorizontalAlignmentLine(::min)
+
+private fun Modifier.marksLabelCentre(): Modifier = layout { measurable, constraints ->
+  val placeable = measurable.measure(constraints)
+  layout(placeable.width, placeable.height, mapOf(LabelCentre to placeable.height / 2)) {
+    placeable.place(0, 0)
+  }
+}
 
 @Composable
 internal fun SummaryDivider(
@@ -63,12 +74,13 @@ internal fun SummaryDivider(
   val clickLabel = stringResource(Res.string.summary_open_click_label)
   Row(
     modifier.fillMaxWidth(),
-    verticalAlignment = Alignment.CenterVertically,
     horizontalArrangement = Arrangement.spacedBy(spacing.s12),
   ) {
-    HorizontalDivider(Modifier.weight(1f), thickness = 1.dp, color = colors.border)
+    val rule = Modifier.weight(1f).alignBy { it.measuredHeight / 2 }
+    HorizontalDivider(rule, thickness = 1.dp, color = colors.border)
     Column(
       Modifier
+        .alignBy(LabelCentre)
         .heightIn(min = DividerMinHeight)
         .pointerHoverIcon(PointerIcon.Hand)
         .tappable(GlorianaTheme.shapes.panel, role = Role.Button, onClickLabel = clickLabel, onClick = onOpenSummary)
@@ -83,6 +95,7 @@ internal fun SummaryDivider(
         verticalArrangement = Arrangement.spacedBy(spacing.s6, Alignment.CenterVertically),
       ) {
         Row(
+          Modifier.marksLabelCentre(),
           verticalAlignment = Alignment.CenterVertically,
           horizontalArrangement = Arrangement.spacedBy(spacing.s6),
         ) {
@@ -102,7 +115,7 @@ internal fun SummaryDivider(
         CountdownRow(countdown, countdownText)
       }
     }
-    HorizontalDivider(Modifier.weight(1f), thickness = 1.dp, color = colors.border)
+    HorizontalDivider(rule, thickness = 1.dp, color = colors.border)
   }
 }
 
