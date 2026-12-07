@@ -26,6 +26,26 @@ compose.desktop {
       targetFormats(TargetFormat.Dmg, TargetFormat.Msi, TargetFormat.Deb)
       packageName = "Gloriana"
       packageVersion = appVersion.toString()
+      description = "Local-first roleplay chats with AI characters"
+      vendor = "Leon Marzahn"
+      copyright = "Copyright (C) 2026 Leon Marzahn"
+      macOS {
+        bundleID = "dev.marzahn.gloriana"
+        appCategory = "public.app-category.utilities"
+        packageVersion = appVersion.macPackageVersion
+        iconFile.set(layout.projectDirectory.file("packaging/icon.icns"))
+      }
+      windows {
+        upgradeUuid = "b53d3227-85f3-4b4a-9c02-0b12566fb86b"
+        menuGroup = "Gloriana"
+        iconFile.set(layout.projectDirectory.file("packaging/icon.ico"))
+      }
+      linux {
+        debMaintainer = "leon@marzahn.co.uk"
+        menuGroup = "Utility"
+        appCategory = "Utility"
+        iconFile.set(layout.projectDirectory.file("packaging/icon.png"))
+      }
     }
   }
 }

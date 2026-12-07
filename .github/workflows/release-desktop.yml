@@ -1,0 +1,173 @@
+name: release-desktop
+
+on:
+  workflow_call:
+    inputs:
+      version:
+        description: Release version (X.Y.Z)
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+env:
+  APPIMAGETOOL_VERSION: "1.9.1"
+  APPIMAGETOOL_SHA256: "ed4ce84f0d9caff66f50bcca6ff6f35aae54ce8135408b3fa33abfc3cb384eb0"
+  APPIMAGE_RUNTIME_VERSION: "20251108"
+  APPIMAGE_RUNTIME_SHA256: "2fca8b443c92510f1483a883f60061ad09b46b978b2631c807cd873a47ec260d"
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Validate version input
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          if [[ ! "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::Invalid version input '${VERSION}'; expected X.Y.Z"
+            exit 1
+          fi
+
+  package:
+    needs: [validate]
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos
+            arch: arm64
+            runner: macos-15
+            ext: dmg
+            gradle_tasks: ":desktopApp:packageReleaseDmg"
+          - os: macos
+            arch: x64
+            runner: macos-15-intel
+            ext: dmg
+            gradle_tasks: ":desktopApp:packageReleaseDmg"
+          - os: windows
+            arch: x64
+            runner: windows-latest
+            ext: msi
+            gradle_tasks: ":desktopApp:packageReleaseMsi"
+          - os: linux
+            arch: x64
+            runner: ubuntu-latest
+            ext: deb
+            gradle_tasks: ":desktopApp:packageReleaseDeb :desktopApp:createReleaseDistributable"
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: ./.github/actions/setup
+        with:
+          distribution: zulu
+          java-version: "25.0.5"
+      - name: Build release installer
+        shell: bash
+        env:
+          VERSION: ${{ inputs.version }}
+          GRADLE_TASKS: ${{ matrix.gradle_tasks }}
+        run: |
+          set -euo pipefail
+          read -r -a tasks <<< "$GRADLE_TASKS"
+          ./gradlew "${tasks[@]}" "-Pgloriana.version=${VERSION}"
+      - name: Stage installer
+        shell: bash
+        env:
+          VERSION: ${{ inputs.version }}
+          TARGET_OS: ${{ matrix.os }}
+          TARGET_ARCH: ${{ matrix.arch }}
+          TARGET_EXT: ${{ matrix.ext }}
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          case "$TARGET_OS" in
+            macos)
+              IFS=. read -r maj min pat <<< "$VERSION"
+              if [ "$((10#$maj))" -eq 0 ]; then
+                pkg_version="1.$((100 + 10#$min)).$((10#$pat))"
+              else
+                pkg_version="$VERSION"
+              fi
+              src="desktopApp/build/compose/binaries/main-release/dmg/Gloriana-${pkg_version}.dmg"
+              ;;
+            windows)
+              src="desktopApp/build/compose/binaries/main-release/msi/Gloriana-${VERSION}.msi"
+              ;;
+            linux)
+              src="desktopApp/build/compose/binaries/main-release/deb/gloriana_${VERSION}_amd64.deb"
+              ;;
+            *)
+              echo "::error::Unsupported OS: ${TARGET_OS}"
+              exit 1
+              ;;
+          esac
+          if [ ! -f "$src" ]; then
+            echo "::error::Expected installer not found: ${src}"
+            exit 1
+          fi
+          cp "$src" "dist/gloriana-${VERSION}-${TARGET_OS}-${TARGET_ARCH}.${TARGET_EXT}"
+          ls -lh dist/
+      - name: Build AppImage
+        if: matrix.os == 'linux'
+        shell: bash
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          tool="$RUNNER_TEMP/appimagetool-x86_64.AppImage"
+          curl -fsSL -o "$tool" "https://github.com/AppImage/appimagetool/releases/download/${APPIMAGETOOL_VERSION}/appimagetool-x86_64.AppImage"
+          echo "${APPIMAGETOOL_SHA256}  $tool" | sha256sum -c -
+          chmod +x "$tool"
+
+          runtime="$RUNNER_TEMP/runtime-x86_64"
+          curl -fsSL -o "$runtime" "https://github.com/AppImage/type2-runtime/releases/download/${APPIMAGE_RUNTIME_VERSION}/runtime-x86_64"
+          echo "${APPIMAGE_RUNTIME_SHA256}  $runtime" | sha256sum -c -
+
+          appdir="$RUNNER_TEMP/Gloriana.AppDir"
+          rm -rf "$appdir"
+          mkdir -p "$appdir/usr"
+          cp -a desktopApp/build/compose/binaries/main-release/app/Gloriana/. "$appdir/usr/"
+          install -m 755 desktopApp/packaging/AppRun "$appdir/AppRun"
+          install -m 644 desktopApp/packaging/gloriana.desktop "$appdir/gloriana.desktop"
+          install -m 644 desktopApp/packaging/icon.png "$appdir/gloriana.png"
+          ln -sf gloriana.png "$appdir/.DirIcon"
+
+          appimage="dist/gloriana-${VERSION}-linux-x64.AppImage"
+          ARCH=x86_64 VERSION="$VERSION" "$tool" --appimage-extract-and-run --runtime-file "$runtime" "$appdir" "$appimage"
+          chmod +x "$appimage"
+          ls -lh dist/
+      - name: Smoke test AppImage
+        if: matrix.os == 'linux'
+        shell: bash
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          appimage="$PWD/dist/gloriana-${VERSION}-linux-x64.AppImage"
+          home_dir="$(mktemp -d)"
+          log_file="$RUNNER_TEMP/appimage-smoke.log"
+          HOME="$home_dir" XDG_CONFIG_HOME="$home_dir/.config" XDG_DATA_HOME="$home_dir/.local/share" \
+            xvfb-run --auto-servernum "$appimage" --appimage-extract-and-run >"$log_file" 2>&1 &
+          pid=$!
+          for _ in $(seq 1 10); do
+            sleep 1
+            if ! kill -0 "$pid" 2>/dev/null; then
+              cat "$log_file"
+              wait "$pid" || true
+              echo "AppImage exited before 10 s" >&2
+              exit 1
+            fi
+          done
+          pkill -P "$pid" 2>/dev/null || true
+          kill "$pid" 2>/dev/null || true
+          wait "$pid" 2>/dev/null || true
+          rm -rf "$home_dir"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: desktop-${{ matrix.os }}-${{ matrix.arch }}
+          path: dist/
+          if-no-files-found: error

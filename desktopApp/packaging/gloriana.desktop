@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Gloriana
+Comment=Local-first roleplay chats with AI characters
+Exec=Gloriana
+Icon=gloriana
+Categories=Utility;
+Terminal=false
+StartupWMClass=dev-marzahn-gloriana-desktop-MainKt

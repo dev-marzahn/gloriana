@@ -61,4 +61,23 @@ class AppVersionTest {
     val error = assertFailsWith<IllegalArgumentException> { Abi.of("mips") }
     assertTrue("arm64-v8a" in error.message.orEmpty())
   }
+
+  @Test
+  fun macPackageVersionKeepsRealVersionsUnchanged() {
+    assertEquals("1.0.0", AppVersion(1, 0, 0).macPackageVersion)
+    assertEquals("1.2.3", AppVersion(1, 2, 3).macPackageVersion)
+    assertEquals("2.0.0", AppVersion(2, 0, 0).macPackageVersion)
+  }
+
+  @Test
+  fun macPackageVersionMapsZeroMajorWithoutCollidingWithRealVersions() {
+    val dev = AppVersion(0, 1, 0).macPackageVersion
+    assertEquals("1.101.0", dev)
+    assertTrue(dev != AppVersion(1, 1, 0).macPackageVersion)
+    assertEquals("1.100.0", AppVersion(0, 0, 0).macPackageVersion)
+    assertTrue(AppVersion(0, 0, 0).macPackageVersion != AppVersion(1, 0, 0).macPackageVersion)
+    val parts = dev.split('.').map(String::toInt)
+    assertTrue(parts[0] >= 1)
+    assertTrue(parts[1] >= AppVersion.PART_SLOTS)
+  }
 }
