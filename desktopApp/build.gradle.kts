@@ -1,4 +1,11 @@
 import org.jetbrains.compose.desktop.application.dsl.TargetFormat
+import org.jetbrains.compose.desktop.application.tasks.AbstractProguardTask
+import java.io.File
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
+import java.util.zip.ZipEntry
+import java.util.zip.ZipFile
+import java.util.zip.ZipOutputStream
 
 plugins {
   id("gloriana.kotlin-jvm")
@@ -64,4 +71,45 @@ compose.resources {
 
 tasks.withType<JavaExec>().named { it == "run" }.configureEach {
   systemProperty("gloriana.debuggable", "true")
+}
+
+class StripJarSignatures(private val outputDir: DirectoryProperty) : Action<Task> {
+  override fun execute(task: Task) {
+    outputDir.get().asFile.walkTopDown()
+      .filter { it.isFile && it.extension == "jar" }
+      .forEach(::strip)
+  }
+
+  private fun isSignatureEntry(name: String): Boolean {
+    if (!name.startsWith("META-INF/")) return false
+    val leaf = name.removePrefix("META-INF/")
+    return '/' !in leaf && signatureExtensions.any { leaf.endsWith(it, ignoreCase = true) }
+  }
+
+  private fun strip(jar: File) {
+    val hasSignature = ZipFile(jar).use { zip ->
+      zip.entries().asSequence().any { isSignatureEntry(it.name) }
+    }
+    if (!hasSignature) return
+    val rewritten = File(jar.parentFile, "${jar.name}.unsigned")
+    ZipFile(jar).use { input ->
+      ZipOutputStream(rewritten.outputStream().buffered()).use { output ->
+        for (entry in input.entries()) {
+          if (isSignatureEntry(entry.name)) continue
+          output.putNextEntry(ZipEntry(entry.name).apply { time = entry.time })
+          if (!entry.isDirectory) input.getInputStream(entry).use { it.copyTo(output) }
+          output.closeEntry()
+        }
+      }
+    }
+    Files.move(rewritten.toPath(), jar.toPath(), StandardCopyOption.REPLACE_EXISTING)
+  }
+
+  private companion object {
+    val signatureExtensions = listOf(".SF", ".DSA", ".RSA", ".EC")
+  }
+}
+
+tasks.withType<AbstractProguardTask>().configureEach {
+  doLast(StripJarSignatures(destinationDir))
 }
