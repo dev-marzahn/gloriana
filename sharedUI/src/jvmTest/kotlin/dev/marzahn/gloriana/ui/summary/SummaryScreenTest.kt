@@ -36,6 +36,13 @@ import dev.marzahn.gloriana.ui.resources.retry
 import dev.marzahn.gloriana.ui.resources.save
 import dev.marzahn.gloriana.ui.resources.see_the_log
 import dev.marzahn.gloriana.ui.resources.summary_chat_read_only
+import dev.marzahn.gloriana.ui.resources.summary_countdown_overdue
+import dev.marzahn.gloriana.ui.resources.summary_status_overdue
+import dev.marzahn.gloriana.ui.resources.summary_warning_failed_detail
+import dev.marzahn.gloriana.ui.resources.summary_warning_no_connection_detail
+import dev.marzahn.gloriana.ui.testing.assertWarningBox
+import dev.marzahn.gloriana.ui.theme.DarkLookColors
+import dev.marzahn.gloriana.ui.theme.LightLookColors
 import dev.marzahn.gloriana.ui.resources.summary_edit_empty
 import dev.marzahn.gloriana.ui.resources.summary_empty_heading
 import dev.marzahn.gloriana.ui.resources.summary_open_settings
@@ -249,6 +256,60 @@ class SummaryScreenTest {
 
     onNode(hasText(runBlocking { getString(Res.string.retry) }) and hasClickAction()).assertIsNotEnabled()
   }
+
+  @Test
+  fun everyFormOfTheFailedSnippetWarningSitsInTheWarningBox() {
+    val conn = Connection(
+      id = UuidV7IdFactory.newId(),
+      fields = ConnectionFields("Main", ApiFormat.OpenAiChatCompletions, "https://example.test", "gpt-4o"),
+      key = null,
+      headers = emptyList(),
+    )
+    val failed = runBlocking { getString(Res.string.summary_warning_failed_detail) }
+    val noConnection = runBlocking { getString(Res.string.summary_warning_no_connection_detail) }
+    val forms = listOf(
+      SummaryFailure.Host(ModelApiError.Unreachable, conn, null) to failed,
+      SummaryFailure.NoConnection to noConnection,
+      SummaryFailure.Failed to failed,
+    )
+    listOf(false, true).forEach { dark ->
+      runComposeUiTest {
+        var current by mutableStateOf(samplePage(chatId = UuidV7IdFactory.newId()))
+        setContent {
+          GlorianaTheme(dark = dark, widthClass = WidthClass.Compact) {
+            Box(Modifier.size(SCREEN_WIDTH, SCREEN_HEIGHT)) {
+              SummaryContent(SummaryUiState.Shown(current), SummaryActions({}, {}, {}, {}, {}))
+            }
+          }
+        }
+        forms.forEach { (failure, detail) ->
+          current = samplePage(chatId = current.chatId, chatFailure = failure)
+          waitForIdle()
+          assertWarningBox(detail, if (dark) DarkLookColors else LightLookColors)
+        }
+      }
+    }
+  }
+
+  @Test
+  fun anOverdueSnippetReadsSnippetOverdueAloneOnTheStatusPanel() = runComposeUiTest {
+    setContent {
+      GlorianaTheme(dark = false, widthClass = WidthClass.Compact) {
+        Box(Modifier.size(SCREEN_WIDTH, SCREEN_HEIGHT)) {
+          SummaryContent(
+            SummaryUiState.Shown(
+              samplePage(chatId = UuidV7IdFactory.newId(), chatFailure = SummaryFailure.Failed, countedMessages = 33),
+            ),
+            SummaryActions({}, {}, {}, {}, {}),
+          )
+        }
+      }
+    }
+
+    onNodeWithText(runBlocking { getString(Res.string.summary_status_overdue) }).assertIsDisplayed()
+    val fullLine = runBlocking { getString(Res.string.summary_countdown_overdue) }
+    assertTrue(onAllNodesWithText(fullLine, substring = true).fetchSemanticsNodes().isEmpty())
+  }
 }
 
 private fun layeredPageWithWarnings(logId: Uuid, presetId: Uuid): SummaryPage {
@@ -299,14 +360,15 @@ private fun samplePage(
   keptLogs: Set<Uuid> = emptySet(),
   edit: SnippetEdit? = null,
   regenerationFailures: Map<Uuid, SummaryFailure> = emptyMap(),
+  countedMessages: Int = 8,
 ): SummaryPage = SummaryPage(
   chatId = chatId,
   readOnly = readOnly,
   snippetMessages = 3,
   countdown = SummaryCountdown(
-    countedMessages = 8,
+    countedMessages = countedMessages,
     threshold = 33,
-    messagesUntilCut = 25,
+    messagesUntilCut = 33 - countedMessages,
     tokenLimit = null,
     tokensUntilCut = null,
     cutDue = false,

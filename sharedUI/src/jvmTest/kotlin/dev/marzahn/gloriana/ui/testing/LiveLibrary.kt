@@ -52,6 +52,8 @@ import dev.marzahn.gloriana.logic.presets.PresetSummary
 import dev.marzahn.gloriana.logic.storage.ChatSetting
 import dev.marzahn.gloriana.logic.storage.ChatsUsing
 import dev.marzahn.gloriana.logic.storage.GlorianaDatabase
+import dev.marzahn.gloriana.logic.storage.SummaryConnectionChoice
+import dev.marzahn.gloriana.logic.summary.SummarySettingsStore
 import dev.marzahn.gloriana.logic.storage.UpdatedAtClock
 import dev.marzahn.gloriana.logic.storage.UuidV7IdFactory
 import dev.marzahn.gloriana.logic.tasks.BackgroundNotice
@@ -67,7 +69,9 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.runBlocking
 import org.koin.compose.KoinIsolatedContext
 import org.koin.core.Koin
@@ -181,6 +185,16 @@ private class QueryThreads {
   }
 }
 
+private class ReadFailingSummaryChoice(
+  private val stored: SummaryConnectionChoice,
+  private val unreadable: () -> Boolean,
+) : SummaryConnectionChoice by stored {
+  override fun observeChosen(): Flow<Uuid?> = flow {
+    if (unreadable()) throw IOException("summary setting unreadable")
+    emitAll(stored.observeChosen())
+  }
+}
+
 class LiveLibrary private constructor(
   private val directory: Path,
   private val device: DeviceKeyStore,
@@ -195,6 +209,9 @@ class LiveLibrary private constructor(
 
   @Volatile
   var storageFullAt: FaultPoint? = null
+
+  @Volatile
+  var summaryChoiceUnreadable = false
 
   val chatsUsing = CountedChats()
 
@@ -354,6 +371,9 @@ class LiveLibrary private constructor(
       single { UpdatedAtClock(writes) }
       single<KeepAlive> { HeldInProcess }
       single<LocalNetworkAccess> { OpenLocalNetwork }
+      single<SummaryConnectionChoice> {
+        ReadFailingSummaryChoice(get<SummarySettingsStore>()) { summaryChoiceUnreadable }
+      }
     }
     return koinApplication { modules(logicModule, uiModule, platform) }
       .also { started -> runBlocking { started.koin.get<ShippedDefaultsAtStart>().written.await() } }

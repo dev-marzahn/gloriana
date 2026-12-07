@@ -9,6 +9,7 @@ import dev.marzahn.gloriana.logic.connection.ConnectionLookup
 import dev.marzahn.gloriana.logic.connection.ConnectionRepository
 import dev.marzahn.gloriana.logic.connection.KeysUnlock
 import dev.marzahn.gloriana.logic.connection.SecretsState
+import dev.marzahn.gloriana.logic.connection.SummariesOnDelete
 import dev.marzahn.gloriana.logic.connection.api.ConnectionProbe
 import dev.marzahn.gloriana.logic.connection.api.HostModel
 import dev.marzahn.gloriana.logic.connection.secretChecks
@@ -102,7 +103,7 @@ sealed interface PageEvent {
   data object UsedInChat : PageEvent
 }
 
-internal class ShownConnection(val connection: Connection?, val isDefault: Boolean)
+internal class ShownConnection(val connection: Connection?, val isDefault: Boolean, val summaries: SummariesOnDelete)
 
 class ConnectionViewModel(
   private val repository: ConnectionRepository,
@@ -154,6 +155,7 @@ class ConnectionViewModel(
       ConnectionPageState.Shown(
         saved = found.connection,
         isDefault = found.isDefault,
+        summaries = found.summaries,
         unsaved = current.unsaved ?: return@combine ConnectionPageState.Loading,
         errors = current.errors,
         secrets = found.connection?.secretsState(vaultState, findings) ?: SecretsState.Usable,
@@ -206,8 +208,9 @@ class ConnectionViewModel(
 
   private fun followed(route: ConnectionRoute.Saved, page: OpenPage): Flow<StoredRow<ShownConnection>> =
     reads.follow(route.id) {
-      combine(repository.connection(route.id), lookup.default()) { saved, default ->
-        saved?.let { ShownConnection(it, default == it.id) }
+      val summaries = repository.summaryConnectionUse()
+      combine(repository.connection(route.id), lookup.default(), summaries) { saved, default, use ->
+        saved?.let { ShownConnection(it, default == it.id, use.onDelete(it.id)) }
       }
     }.onEach { side ->
       if (opened.value == page) {
@@ -226,7 +229,7 @@ private fun ConnectionSession.startedFrom(route: ConnectionRoute.New): Connectio
   } else {
     copy(
       page = PageSession(
-        stored = StoredValue.Found(ShownConnection(null, isDefault = false)),
+        stored = StoredValue.Found(ShownConnection(null, isDefault = false, SummariesOnDelete.Unaffected)),
         unsaved = unsavedForm(route.start.form()),
       ),
     )

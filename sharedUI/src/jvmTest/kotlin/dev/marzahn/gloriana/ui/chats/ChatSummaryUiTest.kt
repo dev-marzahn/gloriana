@@ -42,6 +42,9 @@ import dev.marzahn.gloriana.ui.App
 import dev.marzahn.gloriana.ui.lorebooks.attach.ChatLorebooks
 import dev.marzahn.gloriana.ui.testing.LiveLibrary
 import dev.marzahn.gloriana.ui.testing.StubModelServer
+import dev.marzahn.gloriana.ui.testing.assertWarningBox
+import dev.marzahn.gloriana.ui.theme.DarkLookColors
+import dev.marzahn.gloriana.ui.theme.LightLookColors
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import dev.marzahn.gloriana.ui.theme.WidthClass
 import kotlinx.coroutines.flow.emptyFlow
@@ -151,13 +154,14 @@ class ChatSummaryUiTest {
     work: MessageWorkUi = MessageWorkUi.Idle,
     recorded: Recorded = Recorded(),
     standingOpen: Boolean = false,
+    dark: Boolean = false,
   ) {
     val ui = ChatUi(ChatPageState.Shown(page), note = null, ask = null, work = work)
     val actions = screenActions(recorded)
     val width = if (standingOpen) 1000.dp else 400.dp
     val widthClass = if (standingOpen) WidthClass.Expanded else WidthClass.Compact
     setContent {
-      GlorianaTheme(widthClass = widthClass) {
+      GlorianaTheme(widthClass = widthClass, dark = dark) {
         Box(Modifier.size(width, 800.dp)) {
           ChatContent(
             ui = ui,
@@ -388,6 +392,35 @@ class ChatSummaryUiTest {
     )
 
     onNodeWithText("Trying…").assertIsDisplayed().assertIsNotEnabled()
+  }
+
+  @Test
+  fun everyFormOfTheFailedSnippetWarningSitsInTheWarningBox() {
+    val failed = "Your messages stay word for word. Gloriana tries again after your next message."
+    val forms = listOf(
+      SummaryFailure.Host(ModelApiError.Timeout, connection(), null) to failed,
+      SummaryFailure.NoConnection to "Pick one in Summary settings.",
+      SummaryFailure.Failed to failed,
+    )
+    listOf(false, true).forEach { dark ->
+      forms.forEach { (failure, detail) ->
+        runComposeUiTest {
+          show(
+            page(
+              summary = ChatSummaryUi(
+                snippetCount = 0,
+                lastCoveredPosition = null,
+                countdown = SummaryCountdownState.Overdue,
+                shownFailure = SummaryFailureOccurrence(1L, failure),
+                presetLeftOut = null,
+              ),
+            ),
+            dark = dark,
+          )
+          assertWarningBox(detail, if (dark) DarkLookColors else LightLookColors)
+        }
+      }
+    }
   }
 
   @Test

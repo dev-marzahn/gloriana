@@ -3,6 +3,7 @@ package dev.marzahn.gloriana.ui.connections
 import dev.marzahn.gloriana.logic.connection.Connection
 import dev.marzahn.gloriana.logic.connection.HeldSecrets
 import dev.marzahn.gloriana.logic.connection.SecretsState
+import dev.marzahn.gloriana.logic.connection.SummariesOnDelete
 import dev.marzahn.gloriana.logic.connection.api.HostModel
 import dev.marzahn.gloriana.logic.connection.api.ModelApiError
 import dev.marzahn.gloriana.logic.keys.KeysBlocked
@@ -155,6 +156,7 @@ sealed interface ConnectionPageState {
   data class Shown(
     val saved: Connection?,
     val isDefault: Boolean,
+    val summaries: SummariesOnDelete,
     val unsaved: UnsavedCopy<ConnectionForm>,
     val errors: FormErrors,
     val secrets: SecretsState,

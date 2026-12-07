@@ -6,6 +6,7 @@ import dev.marzahn.gloriana.logic.connection.Connection
 import dev.marzahn.gloriana.logic.connection.ConnectionLookup
 import dev.marzahn.gloriana.logic.connection.ConnectionRepository
 import dev.marzahn.gloriana.logic.connection.SecretsState
+import dev.marzahn.gloriana.logic.connection.SummariesOnDelete
 import dev.marzahn.gloriana.logic.connection.countHolding
 import dev.marzahn.gloriana.logic.connection.secretChecks
 import dev.marzahn.gloriana.logic.connection.secretsState
@@ -52,7 +53,12 @@ import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.getString
 import kotlin.uuid.Uuid
 
-data class ConnectionRowState(val connection: Connection, val isDefault: Boolean, val secrets: SecretsState) {
+data class ConnectionRowState(
+  val connection: Connection,
+  val isDefault: Boolean,
+  val secrets: SecretsState,
+  val summaries: SummariesOnDelete,
+) {
   val id: Uuid get() = connection.id
 
   val name: String get() = connection.fields.name
@@ -156,17 +162,20 @@ class SettingsViewModel(
 
   private val source = DefaultedListing(moves, lookup.default(), sessions.storedWork.rowWork)
 
+  private val listed = combine(source.listing, repository.summaryConnectionUse(), ::Pair)
+
   val state: StateFlow<SettingsState> =
-    combine(source.listing, vault.state, vault.findings, session, commands.deletions.latest) { loaded, vaultState,
-                                                                                             findings, current,
-                                                                                             deleted ->
+    combine(listed, vault.state, vault.findings, session, commands.deletions.latest) { (loaded, summaryUse),
+                                                                                      vaultState, findings,
+                                                                                      current, deleted ->
       val list = when (loaded) {
         Listing.Loading -> ConnectionsList.Loading
         Listing.CouldNotLoad -> ConnectionsList.CouldNotLoad
         is Listing.Loaded -> ConnectionsList.Loaded(
           loaded.items.map { connection ->
             val secrets = connection.secretsState(vaultState, findings)
-            ConnectionRowState(connection, connection.id == loaded.defaultId, secrets)
+            val summaries = summaryUse.onDelete(connection.id)
+            ConnectionRowState(connection, connection.id == loaded.defaultId, secrets, summaries)
           },
         )
       }

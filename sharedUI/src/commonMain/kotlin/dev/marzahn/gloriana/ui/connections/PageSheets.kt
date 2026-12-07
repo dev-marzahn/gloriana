@@ -18,6 +18,7 @@ internal fun PageSheets(page: ConnectionPageState.Shown, onIntent: (PageIntent) 
     DeleteConnectionQuestion(
       saved,
       page.isDefault,
+      page.summaries,
       page.work,
       onConfirm = { onIntent(PageIntent.ConfirmDelete) },
       onDismiss = { onIntent(PageIntent.CancelDelete) },

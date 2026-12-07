@@ -63,6 +63,7 @@
     <string name="summary_countdown_writing">Writing a Snippet…</string>
     <string name="summary_countdown_due">Next Snippet after your next message</string>
     <string name="summary_countdown_overdue">Snippet overdue: tries again after your next message</string>
+    <string name="summary_status_overdue">Snippet overdue</string>
     <string name="summary_chat_read_only">This chat can't go on, so no Snippets are written.</string>
 
     <string name="summary_warning_failed_because">A Snippet wasn't written: %1$s.</string>

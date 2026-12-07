@@ -6,7 +6,7 @@ import dev.marzahn.gloriana.logic.connection.ConnectionLookup
 import dev.marzahn.gloriana.logic.settings.LibrarySettings
 import dev.marzahn.gloriana.logic.settings.SettingChange
 import dev.marzahn.gloriana.logic.storage.GlorianaDatabase
-import dev.marzahn.gloriana.logic.storage.SummaryConnectionOnDelete
+import dev.marzahn.gloriana.logic.storage.SummaryConnectionChoice
 import dev.marzahn.gloriana.logic.storage.readTransaction
 import dev.marzahn.gloriana.logic.storage.writeTransaction
 import dev.marzahn.gloriana.logic.summary.storage.SummaryConnectionSetting
@@ -93,7 +93,7 @@ class SummarySettingsStore(
   private val database: GlorianaDatabase,
   private val settings: LibrarySettings,
   private val connections: ConnectionLookup,
-) : SummaryConnectionOnDelete {
+) : SummaryConnectionChoice {
   fun observe(): Flow<SummarySettings> {
     val window = combine(
       settings.observe(SummaryVerbatimMessagesSetting),
@@ -154,6 +154,8 @@ class SummarySettingsStore(
       }
     }
   }
+
+  override fun observeChosen(): Flow<Uuid?> = settings.observe(SummaryConnectionSetting)
 
   override suspend fun onConnectionDeleted(deletedId: Uuid, fallback: Uuid?) {
     settings.update(SummaryConnectionSetting) { current ->

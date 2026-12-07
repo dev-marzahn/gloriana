@@ -13,6 +13,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import dev.marzahn.gloriana.logic.connection.Connection
 import dev.marzahn.gloriana.logic.connection.HeldSecrets
+import dev.marzahn.gloriana.logic.connection.SummariesOnDelete
 import dev.marzahn.gloriana.logic.connection.heldSecrets
 import dev.marzahn.gloriana.ui.components.ButtonKind
 import dev.marzahn.gloriana.ui.components.GlorianaButton
@@ -26,6 +27,9 @@ import dev.marzahn.gloriana.ui.lists.ItemDeleteQuestion
 import dev.marzahn.gloriana.ui.lists.ItemWork
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.cancel
+import dev.marzahn.gloriana.ui.resources.connection_delete_summary_paused
+import dev.marzahn.gloriana.ui.resources.connection_delete_summary_to_current_chat
+import dev.marzahn.gloriana.ui.resources.connection_delete_summary_to_default
 import dev.marzahn.gloriana.ui.resources.create_connection
 import dev.marzahn.gloriana.ui.resources.create_connection_text
 import dev.marzahn.gloriana.ui.resources.delete_connection_both
@@ -50,6 +54,7 @@ private val TemplateRowHeight = 56.dp
 fun DeleteConnectionQuestion(
   connection: Connection,
   isDefault: Boolean,
+  summaries: SummariesOnDelete,
   work: ItemWork,
   onConfirm: () -> Unit,
   onDismiss: () -> Unit,
@@ -69,12 +74,30 @@ fun DeleteConnectionQuestion(
         held?.let { stringResource(it) },
         if (isDefault) stringResource(Res.string.delete_connection_default, name) else null,
         chatsLine(impact),
+        summariesLine(summaries),
+        pausedLine(summaries, impact),
       )
     },
     onConfirm = onConfirm,
     onDismiss = onDismiss,
   )
 }
+
+@Composable
+private fun summariesLine(summaries: SummariesOnDelete): String? = when (summaries) {
+  is SummariesOnDelete.MoveToDefault ->
+    stringResource(Res.string.connection_delete_summary_to_default, summaries.default)
+  SummariesOnDelete.MoveToCurrentChat -> stringResource(Res.string.connection_delete_summary_to_current_chat)
+  SummariesOnDelete.Unaffected, SummariesOnDelete.StayOnCurrentChat -> null
+}
+
+@Composable
+private fun pausedLine(summaries: SummariesOnDelete, impact: DeleteImpact): String? =
+  if (summaries is SummariesOnDelete.EndOnCurrentChat && impact is DeleteImpact.LeavesChats) {
+    pluralStringResource(Res.plurals.connection_delete_summary_paused, impact.chats)
+  } else {
+    null
+  }
 
 @Composable
 private fun chatsLine(impact: DeleteImpact): String? = when (impact) {
