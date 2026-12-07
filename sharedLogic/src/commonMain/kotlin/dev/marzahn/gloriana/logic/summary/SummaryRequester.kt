@@ -51,7 +51,7 @@ internal class SummarySpeakers(val persona: PersonaInPrompt?, val character: Cha
 internal sealed interface SummaryReply {
   class Text(val text: String) : SummaryReply
 
-  class Failed(val failure: SummaryFailure) : SummaryReply
+  class Failed(val failure: SummaryFailure.Live) : SummaryReply
 }
 
 private class ResolvedConnection(val connection: Connection, val factor: TokenFactor)
@@ -221,24 +221,24 @@ internal class SummaryRequester(
 }
 
 private sealed interface RequestOutcomeFailure {
-  val summaryFailure: SummaryFailure
+  val summaryFailure: SummaryFailure.Live
   val requestFailure: RequestFailure
   val replyFailure: ReplyFailure
 
   class Host(val error: ModelApiError, val connection: Connection, val logId: Uuid) : RequestOutcomeFailure {
-    override val summaryFailure: SummaryFailure get() = SummaryFailure.Host(error, connection, logId)
+    override val summaryFailure: SummaryFailure.Live get() = SummaryFailure.Host(error, connection, logId)
     override val requestFailure: RequestFailure get() = error.toRequestFailure()
     override val replyFailure: ReplyFailure get() = ReplyFailure.Host(error)
   }
 
   data object Refused : RequestOutcomeFailure {
-    override val summaryFailure: SummaryFailure = SummaryFailure.Refused
+    override val summaryFailure: SummaryFailure.Live = SummaryFailure.Refused
     override val requestFailure: RequestFailure = RequestFailure.Refused
     override val replyFailure: ReplyFailure = ReplyFailure.Refused
   }
 
   data object Failed : RequestOutcomeFailure {
-    override val summaryFailure: SummaryFailure = SummaryFailure.Failed
+    override val summaryFailure: SummaryFailure.Live = SummaryFailure.Failed
     override val requestFailure: RequestFailure = RequestFailure.GlorianaProblem
     override val replyFailure: ReplyFailure = ReplyFailure.GlorianaProblem
   }

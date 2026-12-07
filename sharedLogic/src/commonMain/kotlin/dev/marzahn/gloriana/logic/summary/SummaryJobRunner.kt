@@ -13,7 +13,7 @@ internal sealed interface SummaryJobResult {
 
   data object ChatGone : SummaryJobResult
 
-  data class Failed(val failure: SummaryFailure) : SummaryJobResult
+  data class Failed(val failure: SummaryFailure.Live) : SummaryJobResult
 }
 
 private class SummaryPlan(val rawSource: String, val commit: suspend (String) -> SummaryJobResult)

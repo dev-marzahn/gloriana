@@ -6,7 +6,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -34,7 +37,9 @@ import dev.marzahn.gloriana.logic.summary.SummaryCountdown
 import dev.marzahn.gloriana.logic.summary.SummaryFailure
 import dev.marzahn.gloriana.ui.components.ButtonSize
 import dev.marzahn.gloriana.ui.resources.Res
+import dev.marzahn.gloriana.ui.resources.destination_settings
 import dev.marzahn.gloriana.ui.resources.edit
+import dev.marzahn.gloriana.ui.resources.reason_unexpected
 import dev.marzahn.gloriana.ui.resources.retry
 import dev.marzahn.gloriana.ui.resources.save
 import dev.marzahn.gloriana.ui.resources.see_the_log
@@ -54,6 +59,8 @@ import dev.marzahn.gloriana.ui.resources.summary_tag_edited
 import dev.marzahn.gloriana.ui.resources.summary_tag_stale
 import dev.marzahn.gloriana.ui.resources.summary_title
 import dev.marzahn.gloriana.ui.resources.summary_try_now
+import dev.marzahn.gloriana.ui.resources.summary_verbatim_count
+import dev.marzahn.gloriana.ui.resources.summary_warning_failed
 import dev.marzahn.gloriana.ui.resources.summary_warning_failed_detail
 import dev.marzahn.gloriana.ui.resources.summary_warning_no_connection_detail
 import dev.marzahn.gloriana.ui.testing.assertWarningBox
@@ -62,6 +69,7 @@ import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import dev.marzahn.gloriana.ui.theme.LightLookColors
 import dev.marzahn.gloriana.ui.theme.WidthClass
 import kotlinx.coroutines.runBlocking
+import org.jetbrains.compose.resources.getPluralString
 import org.jetbrains.compose.resources.getString
 import kotlin.math.abs
 import kotlin.test.Test
@@ -276,6 +284,7 @@ class SummaryScreenTest {
     val forms = listOf(
       SummaryFailure.Host(ModelApiError.Unreachable, conn, null) to failed,
       SummaryFailure.NoConnection to noConnection,
+      SummaryFailure.Restored to failed,
       SummaryFailure.Failed to failed,
     )
     listOf(false, true).forEach { dark ->
@@ -423,6 +432,68 @@ class SummaryScreenTest {
     assertTrue(
       abs((bottomInset - topInset).value) <= 1f,
       "card ends $bottomInset under its text, starts $topInset above",
+    )
+  }
+
+  @Test
+  fun restoredFailureShowsPlainHeadlineWithoutReason() = runComposeUiTest {
+    setContent {
+      GlorianaTheme(dark = false, widthClass = WidthClass.Compact) {
+        Box(Modifier.size(SCREEN_WIDTH, SCREEN_HEIGHT)) {
+          SummaryContent(
+            SummaryUiState.Shown(
+              samplePage(chatId = UuidV7IdFactory.newId(), chatFailure = SummaryFailure.Restored, countedMessages = 33),
+            ),
+            SummaryActions({}, {}, {}, {}, {}),
+          )
+        }
+      }
+    }
+
+    val headline = runBlocking { getString(Res.string.summary_warning_failed) }
+    val detail = runBlocking { getString(Res.string.summary_warning_failed_detail) }
+    val unexpected = runBlocking { getString(Res.string.reason_unexpected) }
+    onNodeWithText(headline, substring = true).assertIsDisplayed()
+    onNodeWithText(detail, substring = true).assertIsDisplayed()
+    assertTrue(onAllNodesWithText(unexpected, substring = true).fetchSemanticsNodes().isEmpty())
+  }
+
+  @Test
+  fun settingsButtonSitsAtTheEndOfTheStatusPanelRowAtCompactWidth() = runComposeUiTest {
+    setContent {
+      GlorianaTheme(dark = false, widthClass = WidthClass.Compact) {
+        Box(Modifier.size(360.dp, SCREEN_HEIGHT)) {
+          SummaryContent(
+            SummaryUiState.Shown(
+              samplePage(chatId = UuidV7IdFactory.newId(), readOnly = true, countedMessages = 8),
+            ),
+            SummaryActions({}, {}, {}, {}, {}),
+          )
+        }
+      }
+    }
+
+    val settingsLabel = runBlocking { getString(Res.string.destination_settings) }
+    val countText = runBlocking { getPluralString(Res.plurals.summary_verbatim_count, 8, 8) }
+    val subtitleText = runBlocking { getString(Res.string.summary_chat_read_only) }
+    val settingsBounds = onNode(hasText(settingsLabel) and hasClickAction()).getBoundsInRoot()
+    val countBounds = onNodeWithText(countText).getBoundsInRoot()
+    val subtitleNode = onNodeWithText(subtitleText)
+    val subtitleBounds = subtitleNode.getBoundsInRoot()
+    val layouts = mutableListOf<TextLayoutResult>()
+    subtitleNode.fetchSemanticsNode().config.getOrNull(SemanticsActions.GetTextLayoutResult)?.action?.invoke(layouts)
+
+    assertTrue(
+      layouts.single().lineCount > 1,
+      "Expected subtitle to wrap beside Settings at 360 dp, got ${layouts.single().lineCount} line(s)",
+    )
+    assertTrue(
+      settingsBounds.left >= countBounds.right && settingsBounds.left >= subtitleBounds.right,
+      "Settings ($settingsBounds) should sit to the right of count ($countBounds) and subtitle ($subtitleBounds)",
+    )
+    assertTrue(
+      settingsBounds.top < subtitleBounds.bottom && settingsBounds.bottom > countBounds.top,
+      "Settings ($settingsBounds) should share the row with count ($countBounds) and subtitle ($subtitleBounds)",
     )
   }
 }

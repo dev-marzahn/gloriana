@@ -196,7 +196,7 @@ class SummaryBlockersTest {
         LibrarySettings(harness.library.database, UpdatedAtClock()),
         ProblemLog { _, _ -> },
       ).observe().first()[chat.id]
-      assertEquals(SummaryFailure.Failed, persisted)
+      assertEquals(SummaryFailure.Restored, persisted)
     }
   }
 

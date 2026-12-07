@@ -162,7 +162,7 @@ internal val SummaryFailure.logId: Uuid?
 
 @Composable
 internal fun summaryFailureReason(failure: SummaryFailure): AnnotatedString? = when (failure) {
-  SummaryFailure.NoConnection, SummaryFailure.Interrupted -> null
+  SummaryFailure.NoConnection, SummaryFailure.Interrupted, SummaryFailure.Restored -> null
   SummaryFailure.ConnectionUnreadable ->
     AnnotatedString(stringResource(Res.string.summary_reason_connection_unreadable))
   SummaryFailure.BackgroundTimeRanOut -> AnnotatedString(stringResource(Res.string.summary_reason_background_timeout))

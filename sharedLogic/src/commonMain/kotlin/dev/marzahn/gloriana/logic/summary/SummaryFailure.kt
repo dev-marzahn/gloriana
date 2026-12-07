@@ -5,21 +5,25 @@ import dev.marzahn.gloriana.logic.connection.api.ModelApiError
 import kotlin.uuid.Uuid
 
 sealed interface SummaryFailure {
-  data object NoConnection : SummaryFailure
+  sealed interface Live : SummaryFailure
 
-  data object ConnectionUnreadable : SummaryFailure
+  data object NoConnection : Live
 
-  data object BackgroundTimeRanOut : SummaryFailure
+  data object ConnectionUnreadable : Live
 
-  data object Interrupted : SummaryFailure
+  data object BackgroundTimeRanOut : Live
 
-  data object Refused : SummaryFailure
+  data object Interrupted : Live
 
-  data object StorageFull : SummaryFailure
+  data object Refused : Live
 
-  data object Failed : SummaryFailure
+  data object StorageFull : Live
 
-  data class Host(val error: ModelApiError, val connection: Connection, val logId: Uuid?) : SummaryFailure
+  data object Failed : Live
+
+  data class Host(val error: ModelApiError, val connection: Connection, val logId: Uuid?) : Live
+
+  data object Restored : SummaryFailure
 }
 
 data class SummaryFailureOccurrence(val id: Long, val failure: SummaryFailure) {

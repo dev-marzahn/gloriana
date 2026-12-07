@@ -8,20 +8,31 @@ import dev.marzahn.gloriana.logic.settings.SettingChange
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.MapSerializer
 import kotlinx.serialization.builtins.serializer
 import kotlin.uuid.Uuid
 
+private enum class WrittenSummaryWarning(val persisted: PersistedSummaryWarning) {
+  NoConnection(PersistedSummaryWarning.NoConnection),
+  Interrupted(PersistedSummaryWarning.Interrupted),
+  Failed(PersistedSummaryWarning.Failed),
+}
+
 @Serializable
 internal enum class PersistedSummaryWarning {
   NoConnection,
-  ConnectionUnreadable,
-  BackgroundTimeRanOut,
   Interrupted,
-  Refused,
-  StorageFull,
   Failed,
+  @SerialName("ConnectionUnreadable")
+  LegacyConnectionUnreadable,
+  @SerialName("BackgroundTimeRanOut")
+  LegacyBackgroundTimeRanOut,
+  @SerialName("Refused")
+  LegacyRefused,
+  @SerialName("StorageFull")
+  LegacyStorageFull,
 }
 
 internal val SummaryWarningsSetting = LibrarySetting(
@@ -38,18 +49,18 @@ internal class SummaryWarnings(private val settings: LibrarySettings, private va
     }
     .distinctUntilChanged()
 
-  suspend fun markInFlight(chatId: Uuid) = update(chatId, PersistedSummaryWarning.Interrupted)
+  suspend fun markInFlight(chatId: Uuid) = update(chatId, WrittenSummaryWarning.Interrupted)
 
-  suspend fun markFailed(chatId: Uuid, failure: SummaryFailure) = update(chatId, failure.persisted())
+  suspend fun markFailed(chatId: Uuid, failure: SummaryFailure.Live) = update(chatId, failure.persisted())
 
   suspend fun clear(chatId: Uuid) = update(chatId, null)
 
-  private suspend fun update(chatId: Uuid, warning: PersistedSummaryWarning?) {
+  private suspend fun update(chatId: Uuid, warning: WrittenSummaryWarning?) {
     failingAs({ problems.record("Summary warning could not be updated", it) }) {
       val key = chatId.toString()
       settings.update(SummaryWarningsSetting) { current ->
         val map = current.orEmpty()
-        val next = if (warning == null) map - key else map + (key to warning)
+        val next = if (warning == null) map - key else map + (key to warning.persisted)
         if (next == map) {
           SettingChange.Keep(Unit)
         } else {
@@ -66,22 +77,25 @@ private fun parseUuid(raw: String): Uuid? = try {
   null
 }
 
-private fun SummaryFailure.persisted(): PersistedSummaryWarning = when (this) {
-  SummaryFailure.NoConnection -> PersistedSummaryWarning.NoConnection
-  SummaryFailure.ConnectionUnreadable -> PersistedSummaryWarning.ConnectionUnreadable
-  SummaryFailure.BackgroundTimeRanOut -> PersistedSummaryWarning.BackgroundTimeRanOut
-  SummaryFailure.Interrupted -> PersistedSummaryWarning.Interrupted
-  SummaryFailure.Refused -> PersistedSummaryWarning.Refused
-  SummaryFailure.StorageFull -> PersistedSummaryWarning.StorageFull
-  SummaryFailure.Failed, is SummaryFailure.Host -> PersistedSummaryWarning.Failed
+private fun SummaryFailure.Live.persisted(): WrittenSummaryWarning = when (this) {
+  SummaryFailure.NoConnection -> WrittenSummaryWarning.NoConnection
+  SummaryFailure.Interrupted -> WrittenSummaryWarning.Interrupted
+  SummaryFailure.ConnectionUnreadable,
+  SummaryFailure.BackgroundTimeRanOut,
+  SummaryFailure.Refused,
+  SummaryFailure.StorageFull,
+  SummaryFailure.Failed,
+  is SummaryFailure.Host,
+  -> WrittenSummaryWarning.Failed
 }
 
 private fun PersistedSummaryWarning.toFailure(): SummaryFailure = when (this) {
   PersistedSummaryWarning.NoConnection -> SummaryFailure.NoConnection
-  PersistedSummaryWarning.ConnectionUnreadable -> SummaryFailure.ConnectionUnreadable
-  PersistedSummaryWarning.BackgroundTimeRanOut -> SummaryFailure.BackgroundTimeRanOut
   PersistedSummaryWarning.Interrupted -> SummaryFailure.Interrupted
-  PersistedSummaryWarning.Refused -> SummaryFailure.Refused
-  PersistedSummaryWarning.StorageFull -> SummaryFailure.StorageFull
-  PersistedSummaryWarning.Failed -> SummaryFailure.Failed
+  PersistedSummaryWarning.Failed,
+  PersistedSummaryWarning.LegacyConnectionUnreadable,
+  PersistedSummaryWarning.LegacyBackgroundTimeRanOut,
+  PersistedSummaryWarning.LegacyRefused,
+  PersistedSummaryWarning.LegacyStorageFull,
+  -> SummaryFailure.Restored
 }

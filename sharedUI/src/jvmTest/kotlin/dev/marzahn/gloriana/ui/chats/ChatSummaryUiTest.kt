@@ -32,14 +32,23 @@ import dev.marzahn.gloriana.logic.connection.api.ModelApiError
 import dev.marzahn.gloriana.logic.generation.LiveReply
 import dev.marzahn.gloriana.logic.generation.ReplyWriter
 import dev.marzahn.gloriana.logic.summary.SnippetRepository
+import dev.marzahn.gloriana.logic.summary.SummaryConnection
 import dev.marzahn.gloriana.logic.summary.SummaryFailure
 import dev.marzahn.gloriana.logic.summary.SummaryFailureOccurrence
+import dev.marzahn.gloriana.logic.summary.SummaryScheduler
 import dev.marzahn.gloriana.logic.summary.SummarySettings
 import dev.marzahn.gloriana.logic.summary.SummarySettingsStore
 import dev.marzahn.gloriana.logic.tokens.CountKind
 import dev.marzahn.gloriana.logic.tokens.TokenCount
 import dev.marzahn.gloriana.ui.App
 import dev.marzahn.gloriana.ui.lorebooks.attach.ChatLorebooks
+import dev.marzahn.gloriana.ui.resources.Res
+import dev.marzahn.gloriana.ui.resources.chat_settings
+import dev.marzahn.gloriana.ui.resources.reason_unexpected
+import dev.marzahn.gloriana.ui.resources.summary_empty_heading
+import dev.marzahn.gloriana.ui.resources.summary_title
+import dev.marzahn.gloriana.ui.resources.summary_warning_failed
+import dev.marzahn.gloriana.ui.resources.summary_warning_failed_detail
 import dev.marzahn.gloriana.ui.testing.LiveLibrary
 import dev.marzahn.gloriana.ui.testing.StubModelServer
 import dev.marzahn.gloriana.ui.testing.assertWarningBox
@@ -51,6 +60,7 @@ import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
+import org.jetbrains.compose.resources.getString
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -395,11 +405,77 @@ class ChatSummaryUiTest {
   }
 
   @Test
+  fun restoredFailureAfterRestartShowsPlainHeadlineInChatAndOnSummaryPage() = LiveLibrary.use { library ->
+    StubModelServer.start().use { server ->
+      runBlocking {
+        library.created("Stub", baseUrl = server.baseUrl)
+        val brokenConn = library.created("Broken", baseUrl = "http://127.0.0.1:1/v1")
+        library.koin.get<SummarySettingsStore>().save(
+          SummarySettings(
+            summaryConnection = SummaryConnection.Chosen(brokenConn.id),
+            verbatimMessages = 2,
+            snippetMessages = 1,
+          ),
+        )
+        val chatId = library.startedChat()
+        val replies = library.koin.get<ReplyWriter>()
+        replies.send(chatId, "First message")
+        withTimeout(15_000L) { replies.replies.first { it[chatId] !is LiveReply.Writing } }
+        withTimeout(15_000L) {
+          library.koin.get<SummaryScheduler>().observeFailure(chatId).first { it is SummaryFailure.Host }
+        }
+      }
+      library.restart()
+      runComposeUiTest {
+        setContent {
+          library.Show {
+            Box(Modifier.size(400.dp, 800.dp)) { App() }
+          }
+        }
+        waitUntil(timeoutMillis = 10_000L) {
+          onAllNodes(hasText("Ada") and hasClickAction()).fetchSemanticsNodes().isNotEmpty()
+        }
+        onAllNodes(hasText("Ada") and hasClickAction()).onFirst().performClick()
+
+        val summaryTitle = runBlocking { getString(Res.string.summary_title) }
+        val chatSettings = runBlocking { getString(Res.string.chat_settings) }
+        val emptyHeading = runBlocking { getString(Res.string.summary_empty_heading) }
+
+        assertPlainFailedSnippetWarning()
+
+        onNodeWithContentDescription(chatSettings).performClick()
+        waitUntil(timeoutMillis = 10_000L) {
+          onAllNodes(hasText(summaryTitle) and hasClickAction()).fetchSemanticsNodes().isNotEmpty()
+        }
+        onAllNodes(hasText(summaryTitle) and hasClickAction()).onFirst().performClick()
+
+        waitUntil(timeoutMillis = 10_000L) {
+          onAllNodesWithText(emptyHeading).fetchSemanticsNodes().isNotEmpty()
+        }
+        assertPlainFailedSnippetWarning()
+      }
+    }
+  }
+
+  private fun ComposeUiTest.assertPlainFailedSnippetWarning() {
+    val headline = runBlocking { getString(Res.string.summary_warning_failed) }
+    val detail = runBlocking { getString(Res.string.summary_warning_failed_detail) }
+    val unexpected = runBlocking { getString(Res.string.reason_unexpected) }
+    waitUntil(timeoutMillis = 10_000L) {
+      onAllNodesWithText(headline, substring = true).fetchSemanticsNodes().isNotEmpty()
+    }
+    onNodeWithText(headline, substring = true).assertIsDisplayed()
+    onNodeWithText(detail, substring = true).assertIsDisplayed()
+    assertTrue(onAllNodesWithText(unexpected, substring = true).fetchSemanticsNodes().isEmpty())
+  }
+
+  @Test
   fun everyFormOfTheFailedSnippetWarningSitsInTheWarningBox() {
     val failed = "Your messages stay word for word. Gloriana tries again after your next message."
     val forms = listOf(
       SummaryFailure.Host(ModelApiError.Timeout, connection(), null) to failed,
       SummaryFailure.NoConnection to "Pick one in Summary settings.",
+      SummaryFailure.Restored to failed,
       SummaryFailure.Failed to failed,
     )
     listOf(false, true).forEach { dark ->
