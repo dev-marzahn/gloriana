@@ -31,6 +31,7 @@ import dev.marzahn.gloriana.ui.components.ButtonSize
 import dev.marzahn.gloriana.ui.components.Folding
 import dev.marzahn.gloriana.ui.components.GlorianaButton
 import dev.marzahn.gloriana.ui.components.GlorianaTooltip
+import dev.marzahn.gloriana.ui.components.LabelEdge
 import dev.marzahn.gloriana.ui.components.PanelFrame
 import dev.marzahn.gloriana.ui.components.RunningLine
 import dev.marzahn.gloriana.ui.resources.Res
@@ -124,7 +125,7 @@ internal fun SnippetCard(
         .padding(start = spacing.s12, top = spacing.s10, bottom = spacing.s10),
       verticalArrangement = Arrangement.spacedBy(spacing.s8),
     ) {
-      SnippetCardBody(snippet, page, panelColor, actions)
+      SnippetCardBody(snippet, page, panelColor, actions, LabelEdge.Padded)
     }
   } else {
     PanelFrame(cardModifier) {
@@ -132,7 +133,7 @@ internal fun SnippetCard(
         Modifier.fillMaxWidth().padding(horizontal = spacing.s16, vertical = spacing.s14),
         verticalArrangement = Arrangement.spacedBy(spacing.s10),
       ) {
-        SnippetCardBody(snippet, page, panelColor, actions)
+        SnippetCardBody(snippet, page, panelColor, actions, LabelEdge.FlushStart)
       }
     }
   }
@@ -144,6 +145,7 @@ private fun SnippetCardBody(
   page: SummaryPage,
   panelColor: Color,
   actions: SummaryActions,
+  labelEdge: LabelEdge,
 ) {
   val isRegenerating = page.regeneratingId == snippet.id
   val edit = page.edit?.takeIf { it.snippetId == snippet.id }
@@ -162,7 +164,6 @@ private fun SnippetCardBody(
       }
     }
   }
-  if (snippet.sources.isNotEmpty()) BuiltFromSection(snippet, page, actions)
   if (regenFailure != null) {
     SummaryFailureNote(
       failure = regenFailure,
@@ -179,14 +180,27 @@ private fun SnippetCardBody(
       onOpenLog = actions.onOpenLog,
     )
   }
-  if (!page.readOnly && edit == null) {
-    SnippetActions(
-      snippet = snippet,
-      isRegenerating = isRegenerating,
-      anyRunning = page.running,
-      onEdit = { actions.onIntent(SummaryIntent.StartEdit(snippet.id)) },
-      onRegenerate = { actions.onIntent(SummaryIntent.RequestRegenerate(snippet.id)) },
-    )
+  SnippetFoot(snippet, page, actions, labelEdge)
+}
+
+@Composable
+private fun SnippetFoot(snippet: SummarySnippet, page: SummaryPage, actions: SummaryActions, labelEdge: LabelEdge) {
+  val showsSources = snippet.sources.isNotEmpty()
+  val showsActions = !page.readOnly && page.edit?.snippetId != snippet.id
+  if (showsSources || showsActions) {
+    Column {
+      if (showsSources) BuiltFromSection(snippet, page, actions, labelEdge)
+      if (showsActions) {
+        SnippetActions(
+          snippet = snippet,
+          isRegenerating = page.regeneratingId == snippet.id,
+          anyRunning = page.running,
+          labelEdge = labelEdge,
+          onEdit = { actions.onIntent(SummaryIntent.StartEdit(snippet.id)) },
+          onRegenerate = { actions.onIntent(SummaryIntent.RequestRegenerate(snippet.id)) },
+        )
+      }
+    }
   }
 }
 
@@ -256,19 +270,28 @@ private fun StaleReasonLine(layer: Int) {
 }
 
 @Composable
-private fun BuiltFromSection(snippet: SummarySnippet, page: SummaryPage, actions: SummaryActions) {
+private fun BuiltFromSection(
+  snippet: SummarySnippet,
+  page: SummaryPage,
+  actions: SummaryActions,
+  labelEdge: LabelEdge,
+) {
   var expanded by rememberSaveable(snippet.id.toString()) { mutableStateOf(false) }
   val count = snippet.sources.size
-  Column(verticalArrangement = Arrangement.spacedBy(GlorianaTheme.spacing.s8)) {
+  Column {
     GlorianaButton(
       pluralStringResource(Res.plurals.summary_built_from, count, count),
       { expanded = !expanded },
       kind = ButtonKind.Ghost,
       icon = if (expanded) Res.drawable.ic_expand_less_20 else Res.drawable.ic_expand_more_20,
       size = ButtonSize.Small,
+      labelEdge = labelEdge,
     )
     AnimatedVisibility(expanded) {
-      Column(verticalArrangement = Arrangement.spacedBy(GlorianaTheme.spacing.s8)) {
+      Column(
+        Modifier.padding(vertical = GlorianaTheme.spacing.s8),
+        verticalArrangement = Arrangement.spacedBy(GlorianaTheme.spacing.s8),
+      ) {
         snippet.sources.forEach { source -> SnippetCard(source, page, actions, nested = true) }
       }
     }
@@ -280,6 +303,7 @@ private fun SnippetActions(
   snippet: SummarySnippet,
   isRegenerating: Boolean,
   anyRunning: Boolean,
+  labelEdge: LabelEdge,
   onEdit: () -> Unit,
   onRegenerate: () -> Unit,
 ) {
@@ -292,6 +316,7 @@ private fun SnippetActions(
       kind = ButtonKind.Ghost,
       icon = Res.drawable.ic_edit,
       enabled = !isRegenerating,
+      labelEdge = labelEdge,
     )
     if (busyElsewhere) {
       GlorianaTooltip(stringResource(Res.string.summary_regenerate_busy)) {
