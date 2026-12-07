@@ -13,6 +13,7 @@ import dev.marzahn.gloriana.logic.summary.RegenerationSources
 import dev.marzahn.gloriana.logic.summary.SnippetSaveResult
 import dev.marzahn.gloriana.logic.summary.SnippetSnapshot
 import dev.marzahn.gloriana.logic.summary.SnippetWriteResult
+import dev.marzahn.gloriana.logic.summary.StaleCause
 import dev.marzahn.gloriana.logic.summary.snapshotSnippets
 import kotlin.uuid.Uuid
 
@@ -43,7 +44,7 @@ internal class SnippetWrites(
     text: String,
     expectedSources: List<SnippetSnapshot>,
   ): SnippetSaveResult = insertPromotion(chatId, layer, sourceIds, text) { sources ->
-    sources.any(SnippetEntity::stale) || snapshotSnippets(sources.map(SnippetEntity::toSnippet)) != expectedSources
+    sources.any { it.staleMark != null } || snapshotSnippets(sources.map(SnippetEntity::toSnippet)) != expectedSources
   }
 
   suspend fun updateText(snippetId: Uuid, text: String): SnippetWriteResult =
@@ -52,7 +53,7 @@ internal class SnippetWrites(
       val now = clock.now()
       dao.editText(snippetId, text, now)
       val ancestors = coveringChain(snippet.coveredBy)
-      if (ancestors.isNotEmpty()) dao.markStale(ancestors, now)
+      if (ancestors.isNotEmpty()) dao.markStale(ancestors, StaleCause.Changed, now)
       SnippetWriteResult.Saved
     }
 
@@ -70,9 +71,9 @@ internal class SnippetWrites(
         snapshotSnippets(dao.sourcesOf(snippetId).map(SnippetEntity::toSnippet)) != sources.expected
     }
     val now = clock.now()
-    dao.replaceRegenerated(snippetId, text, stale, now)
-    val ancestors = coveringChain(snippet.coveredBy)
-    if (ancestors.isNotEmpty()) dao.markStale(ancestors, now)
+    dao.replaceRegenerated(snippetId, text, now)
+    val staleIds = listOfNotNull(snippetId.takeIf { stale }) + coveringChain(snippet.coveredBy)
+    if (staleIds.isNotEmpty()) dao.markStale(staleIds, StaleCause.Changed, now)
     SnippetWriteResult.Saved
   }
 
@@ -80,7 +81,7 @@ internal class SnippetWrites(
     runWrite(SnippetWriteResult.StorageFull, SnippetWriteResult.Failed) {
       val snippet = dao.find(snippetId) ?: return@runWrite SnippetWriteResult.Gone
       val ids = listOf(snippetId) + coveringChain(snippet.coveredBy)
-      dao.markStale(ids, clock.now())
+      dao.markStale(ids, StaleCause.Changed, clock.now())
       SnippetWriteResult.Saved
     }
 
@@ -95,18 +96,19 @@ internal class SnippetWrites(
       return@runWrite SnippetSaveResult.InvalidSources
     }
     val effectiveStale = staleOrInvalid() ?: return@runWrite SnippetSaveResult.InvalidSources
+    val updatedAt = clock.updatedAt(previous = null)
     val entity = SnippetEntity(
       id = ids.newId(),
       chatId = chatId,
       layer = 0,
       position = dao.nextPosition(chatId, layer = 0),
       text = text,
-      stale = effectiveStale,
+      staleMark = changedAt(updatedAt).takeIf { effectiveStale },
       edited = false,
       firstPosition = range.firstPosition,
       lastPosition = range.lastPosition,
       coveredBy = null,
-      updatedAt = clock.updatedAt(previous = null),
+      updatedAt = updatedAt,
     )
     dao.insert(entity)
     SnippetSaveResult.Saved(entity.toSnippet())
@@ -128,18 +130,19 @@ internal class SnippetWrites(
         sources.all { it.chatId == chatId && it.layer == layer - 1 && it.coveredBy == null }
       if (!valid) return@runWrite SnippetSaveResult.InvalidSources
       val now = clock.now()
+      val updatedAt = clock.updatedAt(previous = null, now = now)
       val entity = SnippetEntity(
         id = ids.newId(),
         chatId = chatId,
         layer = layer,
         position = dao.nextPosition(chatId, layer),
         text = text,
-        stale = isStale(sources),
+        staleMark = changedAt(updatedAt).takeIf { isStale(sources) },
         edited = false,
         firstPosition = null,
         lastPosition = null,
         coveredBy = null,
-        updatedAt = clock.updatedAt(previous = null, now = now),
+        updatedAt = updatedAt,
       )
       dao.insert(entity)
       dao.setCoveredBy(sourceIds, coveredBy = entity.id, now = now)
@@ -163,3 +166,5 @@ internal class SnippetWrites(
     return ids
   }
 }
+
+private fun changedAt(markedAt: Long) = StaleMark(StaleCause.Changed, markedAt)

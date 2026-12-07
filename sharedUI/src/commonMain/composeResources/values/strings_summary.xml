@@ -93,6 +93,7 @@
     <string name="summary_tag_edited">Edited</string>
     <string name="summary_stale_message">A message it covers changed after it was written.</string>
     <string name="summary_stale_snippet">A Snippet it was built from changed after it was written.</string>
+    <string name="summary_stale_recalled">Some messages it covered were recalled after it was written.</string>
     <plurals name="summary_built_from">
         <item quantity="one">Built from %1$d Snippet</item>
         <item quantity="other">Built from %1$d Snippets</item>

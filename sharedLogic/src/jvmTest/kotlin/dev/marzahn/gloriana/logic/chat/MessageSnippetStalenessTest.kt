@@ -6,6 +6,8 @@ import dev.marzahn.gloriana.logic.storage.RowKey
 import dev.marzahn.gloriana.logic.storage.UpdatedAtClock
 import dev.marzahn.gloriana.logic.storage.UuidV7IdFactory
 import dev.marzahn.gloriana.logic.summary.MessageRange
+import dev.marzahn.gloriana.logic.summary.RegenerationSources
+import dev.marzahn.gloriana.logic.summary.StaleCause
 import dev.marzahn.gloriana.logic.summary.Snippet
 import dev.marzahn.gloriana.logic.summary.SnippetRepository
 import dev.marzahn.gloriana.logic.summary.SnippetSaveResult
@@ -280,6 +282,106 @@ class MessageSnippetStalenessTest {
   }
 
   @Test
+  fun aMessageChangeStoresChangedAsTheCause() = fixture {
+    val tree = buildLayeredTree()
+
+    assertEquals(MessageActionResult.Done, story.actions.editMessage(story.message(1), "Edited user message"))
+
+    assertStaleCauses(
+      mapOf(tree.l0a.id to StaleCause.Changed, tree.l1a.id to StaleCause.Changed, tree.l2.id to StaleCause.Changed),
+    )
+  }
+
+  @Test
+  fun recallStoresRecalledOnThePartlyCoveredSnippetAndChangedOnTheSnippetsBuiltFromIt() = fixture {
+    val tree = buildLayeredTree()
+
+    assertIs<RecallResult.Recalled>(story.actions.recall(story.chatId, story.message(3)))
+
+    assertStaleCauses(
+      mapOf(tree.l0b.id to StaleCause.Recalled, tree.l1a.id to StaleCause.Changed, tree.l2.id to StaleCause.Changed),
+    )
+  }
+
+  @Test
+  fun recallReplacesAnEarlierCauseAndUndoPutsItBack() = fixture {
+    val tree = buildLayeredTree()
+    assertEquals(SnippetWriteResult.Saved, snippets.markStale(tree.l0b.id))
+
+    val recalled = assertIs<RecallResult.Recalled>(story.actions.recall(story.chatId, story.message(3)))
+    assertEquals(StaleCause.Recalled, snippet(tree.l0b.id).staleCause)
+
+    assertEquals(MessageActionResult.Done, story.actions.undoRecall(recalled.undo))
+    assertStaleCauses(
+      mapOf(tree.l0b.id to StaleCause.Changed, tree.l1a.id to StaleCause.Changed, tree.l2.id to StaleCause.Changed),
+    )
+  }
+
+  @Test
+  fun undoOfARecallOnAFreshSnippetLeavesItWithoutACause() = fixture {
+    buildLayeredTree()
+
+    val recalled = assertIs<RecallResult.Recalled>(story.actions.recall(story.chatId, story.message(3)))
+    assertEquals(MessageActionResult.Done, story.actions.undoRecall(recalled.undo))
+
+    assertStaleCauses(emptyMap())
+  }
+
+  @Test
+  fun editingThePartlyCoveredSnippetAfterARecallLetsUndoLeaveAFreshOneWithoutACause() = fixture {
+    val tree = buildLayeredTree()
+    val recalled = assertIs<RecallResult.Recalled>(story.actions.recall(story.chatId, story.message(3)))
+
+    assertEquals(SnippetWriteResult.Saved, writes.updateText(tree.l0b.id, "Edited while recall open"))
+    assertEquals(MessageActionResult.Done, story.actions.undoRecall(recalled.undo))
+
+    assertStaleCauses(mapOf(tree.l1a.id to StaleCause.Changed, tree.l2.id to StaleCause.Changed))
+  }
+
+  @Test
+  fun editingThePartlyCoveredSnippetAfterARecallLetsUndoPutItsEarlierCauseBack() = fixture {
+    val tree = buildLayeredTree()
+    assertEquals(SnippetWriteResult.Saved, snippets.markStale(tree.l0b.id))
+    val recalled = assertIs<RecallResult.Recalled>(story.actions.recall(story.chatId, story.message(3)))
+
+    assertEquals(SnippetWriteResult.Saved, writes.updateText(tree.l0b.id, "Edited while recall open"))
+    assertEquals(MessageActionResult.Done, story.actions.undoRecall(recalled.undo))
+
+    assertEquals(StaleCause.Changed, snippet(tree.l0b.id).staleCause)
+  }
+
+  @Test
+  fun aMessageChangeAfterARecallReplacesItsCauseAndUndoKeepsTheLaterOne() = fixture {
+    val tree = buildLayeredTree()
+    val recalled = assertIs<RecallResult.Recalled>(story.actions.recall(story.chatId, story.message(3)))
+
+    assertEquals(MessageActionResult.Done, story.actions.editMessage(story.message(2), "Edited while recall open"))
+    assertEquals(StaleCause.Changed, snippet(tree.l0b.id).staleCause)
+
+    assertEquals(MessageActionResult.Done, story.actions.undoRecall(recalled.undo))
+    assertStaleCauses(
+      mapOf(tree.l0b.id to StaleCause.Changed, tree.l1a.id to StaleCause.Changed, tree.l2.id to StaleCause.Changed),
+    )
+  }
+
+  @Test
+  fun regeneratingARecalledSnippetClearsItsCause() = fixture {
+    val tree = buildLayeredTree()
+    assertIs<RecallResult.Recalled>(story.actions.recall(story.chatId, story.message(3)))
+    val clamped = MessageRange(2, 2)
+    val expected = ChatSummaryMessages(story.library.database.chatDao())
+      .inRange(story.chatId, clamped.firstPosition, clamped.lastPosition)
+
+    assertEquals(
+      SnippetWriteResult.Saved,
+      writes.saveRegenerated(tree.l0b.id, "Regenerated L0 B", RegenerationSources.Messages(clamped, expected)),
+    )
+
+    assertEquals(null, snippet(tree.l0b.id).staleCause)
+    assertStaleCauses(mapOf(tree.l1a.id to StaleCause.Changed, tree.l2.id to StaleCause.Changed))
+  }
+
+  @Test
   fun aFaultInTheTransactionRollsBackSnippetChangesToo() = fixture {
     story.replied("First reply")
     story.retried("Second reply")
@@ -332,7 +434,7 @@ private data class LayeredTree(
   val allIds: Set<Uuid> = setOf(l0a.id, l0b.id, l0c.id, l0d.id, l0e.id, l1a.id, l1b.id, l2.id)
 }
 
-private class SnippetStory(val story: StoryChat, val snippets: SnippetRepository) {
+private class SnippetStory(val story: StoryChat, val snippets: SnippetRepository, val writes: SnippetWrites) {
   suspend fun buildLayeredTree(): LayeredTree {
     repeat(5) { index -> story.replied("Reply $index", question = "Question $index") }
     val l0a = saveLayer0("L0 A", MessageRange(0, 1))
@@ -360,6 +462,11 @@ private class SnippetStory(val story: StoryChat, val snippets: SnippetRepository
     assertEquals(expected, allSnippets().filter { it.stale }.map { it.id }.toSet())
   }
 
+  suspend fun assertStaleCauses(expected: Map<Uuid, StaleCause>) {
+    val stored = allSnippets().mapNotNull { snippet -> snippet.staleCause?.let { snippet.id to it } }.toMap()
+    assertEquals(expected, stored)
+  }
+
   suspend fun assertSummaryContains(id: Uuid, stale: Boolean) {
     val inSummary = snippets.summary(story.chatId).single { it.id == id }
     assertEquals(stale, inSummary.stale)
@@ -379,21 +486,22 @@ private class SnippetStory(val story: StoryChat, val snippets: SnippetRepository
         LibrarySettings(library.database, clock),
         library.connections.lookup,
       )
+      val writes = SnippetWrites(
+        library.database,
+        library.database.snippetDao(),
+        UuidV7IdFactory,
+        clock,
+        ChatSummaryMessages(library.database.chatDao()),
+      )
       val snippets = SnippetRepository(
         database = library.database,
         dao = library.database.snippetDao(),
-        writes = SnippetWrites(
-          library.database,
-          library.database.snippetDao(),
-          UuidV7IdFactory,
-          clock,
-          ChatSummaryMessages(library.database.chatDao()),
-        ),
+        writes = writes,
         chats = library.repository,
         settings = settings,
         windowTokens = library.windowTokenCounter(),
       )
-      return SnippetStory(story, snippets)
+      return SnippetStory(story, snippets, writes)
     }
   }
 }

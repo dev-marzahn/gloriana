@@ -50,6 +50,7 @@ import dev.marzahn.gloriana.logic.settings.storage.LibrarySettingDao
 import dev.marzahn.gloriana.logic.settings.storage.LibrarySettingEntity
 import dev.marzahn.gloriana.logic.summary.storage.SnippetDao
 import dev.marzahn.gloriana.logic.summary.storage.SnippetEntity
+import dev.marzahn.gloriana.logic.summary.storage.StoreSnippetStaleMark
 import dev.marzahn.gloriana.logic.variables.storage.ChatVariableEntity
 import dev.marzahn.gloriana.logic.variables.storage.GlobalVariableEntity
 import dev.marzahn.gloriana.logic.variables.storage.VariableDao
@@ -58,7 +59,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 
 internal const val DATABASE_FILE_NAME = "library.db"
-internal const val DATABASE_VERSION = 14
+internal const val DATABASE_VERSION = 15
 
 @Database(
   entities = [
@@ -139,6 +140,7 @@ internal val migrations: List<Migration> =
     AddSupersededSwipes,
     AddLorebooksAndVariables,
     AddSnippets,
+    StoreSnippetStaleMark,
   )
 
 internal fun RoomDatabase.Builder<GlorianaDatabase>.buildGlorianaDatabase(

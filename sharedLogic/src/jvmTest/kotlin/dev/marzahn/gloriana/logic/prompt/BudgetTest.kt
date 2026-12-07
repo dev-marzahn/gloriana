@@ -167,7 +167,7 @@ class BudgetTest {
 
   @Test
   fun budgetTrimsOnlyWithinTheVerbatimWindowAndKeepsTheSummary() {
-    val snippet = Snippet(Uuid.random(), Uuid.random(), 0, 0, "Summary of 1-2.", false, false, MessageRange(1, 2), null)
+    val snippet = Snippet(Uuid.random(), Uuid.random(), 0, 0, "Summary of 1-2.", null, false, MessageRange(1, 2), null)
     val summarySource = PromptSource(
       source.character,
       source.characterPronouns,

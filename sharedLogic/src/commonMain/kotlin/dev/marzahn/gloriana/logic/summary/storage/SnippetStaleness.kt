@@ -6,6 +6,7 @@ import dev.marzahn.gloriana.logic.storage.MessageSnippetChanges
 import dev.marzahn.gloriana.logic.storage.RecalledSnippetsUndo
 import dev.marzahn.gloriana.logic.storage.RowKey
 import dev.marzahn.gloriana.logic.storage.UpdatedAtClock
+import dev.marzahn.gloriana.logic.summary.StaleCause
 import kotlin.uuid.Uuid
 
 internal class SnippetStaleness(
@@ -23,7 +24,7 @@ internal class SnippetStaleness(
     val affected = collectWithAncestors(covering)
     if (affected.isNotEmpty()) {
       val now = clock.now()
-      affected.chunked(KEYS_PER_QUERY).forEach { chunk -> dao.markStale(chunk, now) }
+      affected.chunked(KEYS_PER_QUERY).forEach { chunk -> dao.markStale(chunk, StaleCause.Changed, now) }
     }
   }
 
@@ -36,8 +37,8 @@ internal class SnippetStaleness(
     return if (plan.removed.isEmpty() && plan.staled.isEmpty()) {
       RecalledSnippetsUndo {}
     } else {
-      val recallUpdatedAt = applyRecall(plan, lastLeftPosition)
-      RecalledSnippetsUndo { restoreRecall(plan, recallUpdatedAt) }
+      val recallMarks = applyRecall(plan, lastLeftPosition)
+      RecalledSnippetsUndo { restoreRecall(plan, recallMarks) }
     }
   }
 
@@ -52,26 +53,26 @@ internal class SnippetStaleness(
     return affected
   }
 
-  private suspend fun applyRecall(plan: RecallPlan, lastLeftPosition: Long?): Map<Uuid, Long> {
+  private suspend fun applyRecall(plan: RecallPlan, lastLeftPosition: Long?): Map<Uuid, StaleMark?> {
     val now = clock.now()
     plan.removed.map { it.id }.chunked(KEYS_PER_QUERY).forEach { chunk ->
       dao.tombstone(chunk, now)
       dao.delete(chunk)
     }
-    val clamped = lastLeftPosition?.let { limit ->
-      plan.staled.filter { it.layer == 0 && limit < it.layer0Range().lastPosition }.map { it.id to limit }
-    }.orEmpty()
-    val clampedIds = clamped.map { it.first }.toSet()
-    plan.staled.filterNot { it.id in clampedIds }.map { it.id }.chunked(KEYS_PER_QUERY).forEach { chunk ->
-      dao.markStale(chunk, now)
+    val (partlyCovered, builtFromThem) = plan.staled.partition { it.layer == 0 }
+    partlyCovered.forEach { dao.markStaleAndClamp(it.id, checkNotNull(lastLeftPosition), StaleCause.Recalled, now) }
+    builtFromThem.map { it.id }.chunked(KEYS_PER_QUERY).forEach { chunk ->
+      dao.markStale(chunk, StaleCause.Changed, now)
     }
-    clamped.forEach { (id, limit) -> dao.markStaleAndClamp(id, limit, now) }
-    return plan.staled.map { it.id }.chunked(KEYS_PER_QUERY)
-      .flatMap { chunk -> dao.findAll(chunk) }
-      .associate { it.id to it.updatedAt }
+    return currentStaleMarks(plan.staled)
   }
 
-  private suspend fun restoreRecall(plan: RecallPlan, recallUpdatedAt: Map<Uuid, Long>) {
+  private suspend fun currentStaleMarks(snippets: List<SnippetEntity>): Map<Uuid, StaleMark?> =
+    snippets.map { it.id }.chunked(KEYS_PER_QUERY)
+      .flatMap { chunk -> dao.findAll(chunk) }
+      .associate { it.id to it.staleMark }
+
+  private suspend fun restoreRecall(plan: RecallPlan, recallMarks: Map<Uuid, StaleMark?>) {
     val now = clock.now()
     if (plan.removed.isNotEmpty()) {
       dao.insertAll(plan.removed.map { it.copy(updatedAt = clock.updatedAt(previous = it.updatedAt, now = now)) })
@@ -80,14 +81,11 @@ internal class SnippetStaleness(
         tombstones.drop(SNIPPETS_TABLE, chunk)
       }
     }
-    plan.staled.forEach { original ->
-      dao.restoreKeepingLaterStaleness(
-        id = original.id,
-        stale = original.stale,
-        lastPosition = original.lastPosition,
-        changedAfter = recallUpdatedAt.getValue(original.id),
-        now = now,
-      )
+    val currentMarks = currentStaleMarks(plan.staled)
+    plan.staled.filter { it.id in currentMarks }.forEach { original ->
+      val current = currentMarks[original.id]
+      val restored = current.takeIf { it != recallMarks[original.id] } ?: original.staleMark
+      dao.restore(original.id, restored?.cause, restored?.markedAt, original.lastPosition, now)
     }
   }
 }

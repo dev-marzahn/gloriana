@@ -1,20 +1,31 @@
 package dev.marzahn.gloriana.logic.summary.storage
 
+import androidx.room.ColumnInfo
 import androidx.room.Dao
+import androidx.room.Embedded
 import androidx.room.Entity
 import androidx.room.Index
 import androidx.room.Insert
 import androidx.room.PrimaryKey
 import androidx.room.Query
+import dev.marzahn.gloriana.logic.storage.BUMPED_UPDATED_AT
 import dev.marzahn.gloriana.logic.storage.INSERT_TOMBSTONES
 import dev.marzahn.gloriana.logic.storage.OR_RENEW_TOMBSTONES
 import dev.marzahn.gloriana.logic.storage.UPDATED_AT_BUMPED_TO_NOW
 import dev.marzahn.gloriana.logic.summary.MessageRange
 import dev.marzahn.gloriana.logic.summary.Snippet
+import dev.marzahn.gloriana.logic.summary.StaleCause
 import kotlinx.coroutines.flow.Flow
 import kotlin.uuid.Uuid
 
 internal const val SNIPPETS_TABLE = "snippets"
+
+private const val MARK_STALE = "staleCause = :cause, staleMarkedAt = $BUMPED_UPDATED_AT"
+
+internal data class StaleMark(
+  @ColumnInfo(name = "staleCause") val cause: StaleCause,
+  @ColumnInfo(name = "staleMarkedAt") val markedAt: Long,
+)
 
 internal fun List<SnippetEntity>.lastCoveredPosition(): Long? =
   filter { it.layer == 0 }.maxOfOrNull { it.layer0Range().lastPosition }
@@ -33,7 +44,7 @@ internal data class SnippetEntity(
   val layer: Int,
   val position: Long,
   val text: String,
-  val stale: Boolean,
+  @Embedded val staleMark: StaleMark?,
   val edited: Boolean,
   val firstPosition: Long?,
   val lastPosition: Long?,
@@ -51,7 +62,7 @@ internal data class SnippetEntity(
     layer = layer,
     position = position,
     text = text,
-    stale = stale,
+    staleCause = staleMark?.cause,
     edited = edited,
     messageRange = if (layer == 0) layer0Range() else null,
     coveredBy = coveredBy,
@@ -103,31 +114,24 @@ internal interface SnippetDao {
   suspend fun editText(id: Uuid, text: String, now: Long): Int
 
   @Query(
-    "UPDATE $SNIPPETS_TABLE SET text = :text, stale = :stale, edited = 0, $UPDATED_AT_BUMPED_TO_NOW WHERE id = :id",
+    "UPDATE $SNIPPETS_TABLE SET text = :text, staleCause = NULL, staleMarkedAt = NULL, " +
+      "edited = 0, $UPDATED_AT_BUMPED_TO_NOW WHERE id = :id",
   )
-  suspend fun replaceRegenerated(id: Uuid, text: String, stale: Boolean, now: Long): Int
+  suspend fun replaceRegenerated(id: Uuid, text: String, now: Long): Int
 
-  @Query("UPDATE $SNIPPETS_TABLE SET stale = 1, $UPDATED_AT_BUMPED_TO_NOW WHERE id IN (:ids)")
-  suspend fun markStale(ids: List<Uuid>, now: Long)
+  @Query("UPDATE $SNIPPETS_TABLE SET $MARK_STALE, $UPDATED_AT_BUMPED_TO_NOW WHERE id IN (:ids)")
+  suspend fun markStale(ids: List<Uuid>, cause: StaleCause, now: Long)
 
   @Query(
-    "UPDATE $SNIPPETS_TABLE SET stale = 1, lastPosition = :lastPosition, $UPDATED_AT_BUMPED_TO_NOW " +
-      "WHERE id = :id",
+    "UPDATE $SNIPPETS_TABLE SET $MARK_STALE, lastPosition = :lastPosition, $UPDATED_AT_BUMPED_TO_NOW WHERE id = :id",
   )
-  suspend fun markStaleAndClamp(id: Uuid, lastPosition: Long, now: Long)
+  suspend fun markStaleAndClamp(id: Uuid, lastPosition: Long, cause: StaleCause, now: Long)
 
   @Query(
-    "UPDATE $SNIPPETS_TABLE SET " +
-      "stale = CASE WHEN updatedAt > :changedAfter THEN (stale OR :stale) ELSE :stale END, " +
+    "UPDATE $SNIPPETS_TABLE SET staleCause = :cause, staleMarkedAt = :markedAt, " +
       "lastPosition = :lastPosition, $UPDATED_AT_BUMPED_TO_NOW WHERE id = :id",
   )
-  suspend fun restoreKeepingLaterStaleness(
-    id: Uuid,
-    stale: Boolean,
-    lastPosition: Long?,
-    changedAfter: Long,
-    now: Long,
-  )
+  suspend fun restore(id: Uuid, cause: StaleCause?, markedAt: Long?, lastPosition: Long?, now: Long)
 
   @Query(
     "$INSERT_TOMBSTONES SELECT '$SNIPPETS_TABLE', id, :now, :now FROM $SNIPPETS_TABLE " +

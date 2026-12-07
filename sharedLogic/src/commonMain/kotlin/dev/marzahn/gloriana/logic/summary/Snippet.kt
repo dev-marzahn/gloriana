@@ -12,17 +12,24 @@ data class MessageRange(val firstPosition: Long, val lastPosition: Long) {
   }
 }
 
+enum class StaleCause {
+  Changed,
+  Recalled,
+}
+
 data class Snippet(
   val id: Uuid,
   val chatId: Uuid,
   val layer: Int,
   val position: Long,
   val text: String,
-  val stale: Boolean,
+  val staleCause: StaleCause?,
   val edited: Boolean,
   val messageRange: MessageRange?,
   val coveredBy: Uuid?,
-)
+) {
+  val stale: Boolean get() = staleCause != null
+}
 
 data class SnippetLayer(val layer: Int, val snippets: List<Snippet>)
 

@@ -32,6 +32,7 @@ import dev.marzahn.gloriana.logic.presets.WrapperPrompts
 import dev.marzahn.gloriana.logic.prompt.macros.fixedMoment
 import dev.marzahn.gloriana.logic.summary.MessageRange
 import dev.marzahn.gloriana.logic.summary.Snippet
+import dev.marzahn.gloriana.logic.summary.StaleCause
 import dev.marzahn.gloriana.logic.template.ejs.ejsInTests
 import dev.marzahn.gloriana.logic.variables.Variables
 import kotlinx.coroutines.runBlocking
@@ -68,10 +69,10 @@ private fun snippet(
   layer: Int,
   position: Long,
   text: String,
-  stale: Boolean = false,
+  staleCause: StaleCause? = null,
   range: MessageRange? = null,
   coveredBy: Uuid? = null,
-) = Snippet(Uuid.random(), Uuid.random(), layer, position, text, stale, edited = false, range, coveredBy)
+) = Snippet(Uuid.random(), Uuid.random(), layer, position, text, staleCause, edited = false, range, coveredBy)
 
 private val persona = PersonaInPrompt("Sam", "{{user}} is a sailor.", Pronouns.None)
 
@@ -350,7 +351,7 @@ class PromptAssemblyTest {
   @Test
   fun summaryAndSumPlaceSnippetsInOrderIncludingStaleAndExcludeCoveredMessages() {
     val deeper = snippet(layer = 2, position = 0, text = "Layer 2 oldest.")
-    val middle = snippet(layer = 1, position = 1, text = "Layer 1 stale.", stale = true)
+    val middle = snippet(layer = 1, position = 1, text = "Layer 1 stale.", staleCause = StaleCause.Changed)
     val recentFirst = snippet(layer = 0, position = 2, text = "Layer 0 older.", range = MessageRange(0, 1))
     val recentSecond = snippet(layer = 0, position = 3, text = "Layer 0 newer.", range = MessageRange(2, 3))
     val summary = PromptSummary(listOf(deeper, middle, recentFirst, recentSecond), lastCoveredPosition = 3)

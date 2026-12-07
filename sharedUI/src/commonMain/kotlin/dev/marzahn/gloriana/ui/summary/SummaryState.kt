@@ -3,6 +3,7 @@ package dev.marzahn.gloriana.ui.summary
 import dev.marzahn.gloriana.logic.chat.ChatMessage
 import dev.marzahn.gloriana.logic.summary.MessageRange
 import dev.marzahn.gloriana.logic.summary.Snippet
+import dev.marzahn.gloriana.logic.summary.StaleCause
 import dev.marzahn.gloriana.logic.summary.SummaryCountdown
 import dev.marzahn.gloriana.logic.summary.SummaryFailure
 import dev.marzahn.gloriana.ui.state.SaveFailure
@@ -27,7 +28,7 @@ data class SummarySnippet(
   val layer: Int,
   val position: Long,
   val text: String,
-  val stale: Boolean,
+  val staleCause: StaleCause?,
   val edited: Boolean,
   val range: DisplayRange?,
   val hiddenCount: Int,
@@ -118,7 +119,7 @@ internal fun buildSummaryLayers(snippets: List<Snippet>, messages: List<ChatMess
         layer = snippet.layer,
         position = snippet.position,
         text = snippet.text,
-        stale = snippet.stale,
+        staleCause = snippet.staleCause,
         edited = snippet.edited,
         range = displayRange,
         hiddenCount = hiddenCount,

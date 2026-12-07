@@ -26,6 +26,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import dev.marzahn.gloriana.logic.summary.StaleCause
 import dev.marzahn.gloriana.ui.components.ButtonKind
 import dev.marzahn.gloriana.ui.components.ButtonSize
 import dev.marzahn.gloriana.ui.components.Folding
@@ -59,11 +60,13 @@ import dev.marzahn.gloriana.ui.resources.summary_spoken_group
 import dev.marzahn.gloriana.ui.resources.summary_spoken_group_no_range
 import dev.marzahn.gloriana.ui.resources.summary_spoken_group_single
 import dev.marzahn.gloriana.ui.resources.summary_stale_message
+import dev.marzahn.gloriana.ui.resources.summary_stale_recalled
 import dev.marzahn.gloriana.ui.resources.summary_stale_snippet
 import dev.marzahn.gloriana.ui.resources.summary_tag_edited
 import dev.marzahn.gloriana.ui.resources.summary_tag_stale
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import org.jetbrains.compose.resources.DrawableResource
+import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
@@ -152,7 +155,8 @@ private fun SnippetCardBody(
   val regenFailure = page.regenerationFailures[snippet.id]
 
   SnippetTopRow(snippet, isRegenerating)
-  if (snippet.stale && !isRegenerating) StaleReasonLine(snippet.layer)
+  val staleCause = snippet.staleCause
+  if (staleCause != null && !isRegenerating) StaleReasonLine(staleReason(staleCause, snippet.layer))
   if (edit != null) {
     SnippetEditor(edit, actions.onIntent)
   } else {
@@ -235,7 +239,7 @@ private fun SnippetTopRow(snippet: SummarySnippet, isRegenerating: Boolean) {
     if (isRegenerating) {
       RunningLine(stringResource(Res.string.summary_regenerating))
     } else {
-      if (snippet.stale) SnippetTag(Res.drawable.ic_update, stringResource(Res.string.summary_tag_stale))
+      if (snippet.staleCause != null) SnippetTag(Res.drawable.ic_update, stringResource(Res.string.summary_tag_stale))
       if (snippet.edited) SnippetTag(Res.drawable.ic_edit, stringResource(Res.string.summary_tag_edited))
     }
   }
@@ -256,10 +260,14 @@ private fun SnippetTag(icon: DrawableResource, label: String) {
   }
 }
 
+private fun staleReason(cause: StaleCause, layer: Int): StringResource = when (cause) {
+  StaleCause.Recalled -> Res.string.summary_stale_recalled
+  StaleCause.Changed -> if (layer == 0) Res.string.summary_stale_message else Res.string.summary_stale_snippet
+}
+
 @Composable
-private fun StaleReasonLine(layer: Int) {
+private fun StaleReasonLine(textRes: StringResource) {
   val colors = GlorianaTheme.colors
-  val textRes = if (layer == 0) Res.string.summary_stale_message else Res.string.summary_stale_snippet
   Row(
     verticalAlignment = Alignment.CenterVertically,
     horizontalArrangement = Arrangement.spacedBy(GlorianaTheme.spacing.s6),
@@ -307,7 +315,7 @@ private fun SnippetActions(
   onEdit: () -> Unit,
   onRegenerate: () -> Unit,
 ) {
-  val regenKind = if (snippet.stale) ButtonKind.Secondary else ButtonKind.Ghost
+  val regenKind = if (snippet.staleCause != null) ButtonKind.Secondary else ButtonKind.Ghost
   val busyElsewhere = anyRunning && !isRegenerating
   Row(horizontalArrangement = Arrangement.spacedBy(GlorianaTheme.spacing.s8)) {
     GlorianaButton(
@@ -350,7 +358,7 @@ private fun spokenSnippetGroup(snippet: SummarySnippet): String {
   }
   return listOfNotNull(
     base,
-    stringResource(Res.string.summary_tag_stale).takeIf { snippet.stale },
+    stringResource(Res.string.summary_tag_stale).takeIf { snippet.staleCause != null },
     stringResource(Res.string.summary_tag_edited).takeIf { snippet.edited },
   ).joinToString(", ")
 }

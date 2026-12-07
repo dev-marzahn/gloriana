@@ -29,6 +29,7 @@ import dev.marzahn.gloriana.logic.connection.Connection
 import dev.marzahn.gloriana.logic.connection.ConnectionFields
 import dev.marzahn.gloriana.logic.connection.api.ModelApiError
 import dev.marzahn.gloriana.logic.storage.UuidV7IdFactory
+import dev.marzahn.gloriana.logic.summary.StaleCause
 import dev.marzahn.gloriana.logic.summary.SummaryCountdown
 import dev.marzahn.gloriana.logic.summary.SummaryFailure
 import dev.marzahn.gloriana.ui.components.ButtonSize
@@ -47,6 +48,7 @@ import dev.marzahn.gloriana.ui.resources.summary_regenerate
 import dev.marzahn.gloriana.ui.resources.summary_regenerate_confirm_title
 import dev.marzahn.gloriana.ui.resources.summary_spoken_group
 import dev.marzahn.gloriana.ui.resources.summary_stale_message
+import dev.marzahn.gloriana.ui.resources.summary_stale_recalled
 import dev.marzahn.gloriana.ui.resources.summary_stale_snippet
 import dev.marzahn.gloriana.ui.resources.summary_tag_edited
 import dev.marzahn.gloriana.ui.resources.summary_tag_stale
@@ -122,7 +124,7 @@ class SummaryScreenTest {
       layer = 0,
       position = 0,
       text = "Original summary",
-      stale = false,
+      staleCause = null,
       edited = true,
       range = DisplayRange(1, 3),
       hiddenCount = 0,
@@ -187,7 +189,7 @@ class SummaryScreenTest {
       layer = 0,
       position = 0,
       text = "Frozen summary",
-      stale = false,
+      staleCause = null,
       edited = false,
       range = DisplayRange(1, 2),
       hiddenCount = 0,
@@ -237,7 +239,7 @@ class SummaryScreenTest {
       layer = 0,
       position = 0,
       text = "Older text",
-      stale = true,
+      staleCause = StaleCause.Changed,
       edited = false,
       range = DisplayRange(1, 3),
       hiddenCount = 0,
@@ -360,13 +362,40 @@ class SummaryScreenTest {
   }
 
   @Test
+  fun aSnippetStaleFromARecallNamesTheRecallInsteadOfAChangedMessage() = runComposeUiTest {
+    val snippet = SummarySnippet(
+      id = UuidV7IdFactory.newId(),
+      layer = 0,
+      position = 0,
+      text = "Partly recalled summary",
+      staleCause = StaleCause.Recalled,
+      edited = false,
+      range = DisplayRange(1, 2),
+      hiddenCount = 0,
+      sources = emptyList(),
+    )
+    val page = samplePage(UuidV7IdFactory.newId(), layers = listOf(SummaryLayer(0, listOf(snippet))))
+    setContent {
+      GlorianaTheme(dark = false, widthClass = WidthClass.Compact) {
+        Box(Modifier.size(SCREEN_WIDTH, SCREEN_HEIGHT)) {
+          SummaryContent(SummaryUiState.Shown(page), SummaryActions({}, {}, {}, {}, {}))
+        }
+      }
+    }
+
+    onNodeWithText(runBlocking { getString(Res.string.summary_tag_stale) }).assertIsDisplayed()
+    onNodeWithText(runBlocking { getString(Res.string.summary_stale_recalled) }).assertIsDisplayed()
+    onNodeWithText(runBlocking { getString(Res.string.summary_stale_message) }).assertDoesNotExist()
+  }
+
+  @Test
   fun snippetWithoutSourcesOrActionsEndsAtItsText() = runComposeUiTest {
     val snippet = SummarySnippet(
       id = UuidV7IdFactory.newId(),
       layer = 0,
       position = 0,
       text = "Frozen summary",
-      stale = false,
+      staleCause = null,
       edited = false,
       range = DisplayRange(1, 2),
       hiddenCount = 0,
@@ -410,7 +439,7 @@ private fun layeredPageWithWarnings(logId: Uuid, presetId: Uuid): SummaryPage {
     layer = 0,
     position = 0,
     text = "First chapter summary text.",
-    stale = true,
+    staleCause = StaleCause.Changed,
     edited = false,
     range = DisplayRange(1, 3),
     hiddenCount = 1,
@@ -421,7 +450,7 @@ private fun layeredPageWithWarnings(logId: Uuid, presetId: Uuid): SummaryPage {
     layer = 1,
     position = 0,
     text = "Merged overview of the early scenes.",
-    stale = true,
+    staleCause = StaleCause.Changed,
     edited = true,
     range = DisplayRange(1, 6),
     hiddenCount = 1,

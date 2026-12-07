@@ -54,7 +54,7 @@ class AddSnippetsMigrationTest {
         layer = 0,
         position = 0,
         text = "Ada greeted Wren.",
-        stale = false,
+        staleMark = null,
         edited = false,
         firstPosition = 0,
         lastPosition = 1,
