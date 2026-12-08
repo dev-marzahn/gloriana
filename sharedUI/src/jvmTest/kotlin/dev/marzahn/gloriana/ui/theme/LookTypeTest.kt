@@ -94,4 +94,15 @@ class LookTypeTest {
     assertEquals(8.dp, WidthClass.Expanded.gapPast(32.dp, 8.dp))
     assertEquals(12.dp, WidthClass.Expanded.gapPast(32.dp, 12.dp))
   }
+
+  @Test
+  fun gapPastAccountsForBoxMinimumWhenLargerThanControlAndTouchTarget() {
+    listOf(WidthClass.Compact, WidthClass.Medium).forEach { widthClass ->
+      assertEquals(0.dp, widthClass.gapPast(32.dp, 8.dp, minBoxSize = 40.dp), widthClass.name)
+      assertEquals(4.dp, widthClass.gapPast(32.dp, 12.dp, minBoxSize = 40.dp), widthClass.name)
+    }
+    assertEquals(4.dp, WidthClass.Expanded.gapPast(32.dp, 8.dp, minBoxSize = 40.dp))
+    assertEquals(0.dp, WidthClass.Expanded.gapPast(32.dp, 4.dp, minBoxSize = 40.dp))
+    assertEquals(8.dp, WidthClass.Expanded.gapPast(32.dp, 8.dp, minBoxSize = 24.dp))
+  }
 }

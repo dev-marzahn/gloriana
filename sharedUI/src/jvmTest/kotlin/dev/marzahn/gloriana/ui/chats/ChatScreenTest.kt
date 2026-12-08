@@ -534,13 +534,13 @@ class ChatScreenTest {
   }
 
   @Test
-  fun `on a phone, the shortcut bar and composer sit close to the last message with full touch targets`() =
+  fun `on a phone, the composer field sits below the last message and the shortcut bar sits flush at the bottom`() =
     runComposeUiTest {
       val chat = ResizableChat(longChat).apply { height = 600.dp }
       showResizable(chat)
       val list = onNode(hasScrollToIndexAction()).getBoundsInRoot()
+      val field = onNodeWithTag(COMPOSER_FIELD_TAG).getBoundsInRoot()
       val shortcutBar = onNodeWithTag(SHORTCUT_BAR_TAG).getBoundsInRoot()
-      val send = onNodeWithContentDescription(text(Res.string.composer_send)).getBoundsInRoot()
       val macro = onNodeWithContentDescription(text(Res.string.shortcut_insert_macro)).getBoundsInRoot()
       val lastText = onNodeWithText(longChat.last().text.trim(), substring = true, useUnmergedTree = true)
         .getBoundsInRoot()
@@ -551,10 +551,11 @@ class ChatScreenTest {
         .map { moreButtons[it].getBoundsInRoot() }
         .maxBy { it.bottom }
       val keyHint = onNodeWithText(text(Res.string.composer_hint_send)).getBoundsInRoot()
-      assertEquals(list.bottom, shortcutBar.top)
+      assertEquals(list.bottom, field.top)
       assertEquals(14.dp, list.bottom - lastMore.bottom)
-      assertEquals(8.dp, send.top - shortcutBar.bottom)
-      assertEquals(8.dp, 600.dp - keyHint.bottom)
+      assertEquals(4.dp, keyHint.top - field.bottom)
+      assertEquals(4.dp, shortcutBar.top - keyHint.bottom)
+      assertEquals(0.dp, 600.dp - shortcutBar.bottom)
       assertEquals(26.dp, lastMore.top - lastText.bottom)
       assertTrue(shortcutBar.height >= 48.dp, "shortcutBar $shortcutBar shrunk below touch target")
       assertTrue(macro.height >= 32.dp, "macro $macro cut off")
@@ -562,7 +563,7 @@ class ChatScreenTest {
     }
 
   @Test
-  fun `on expanded widths, the list-to-bar gap is 6 dp and the bar-to-field gap keeps its full 8 dp`() =
+  fun `on expanded widths, the field sits 6 dp below the list with the hint row between field and bar`() =
     runComposeUiTest {
       val ui = ChatUi(ChatPageState.Shown(page(longChat)), note = null, ask = null, work = MessageWorkUi.Idle)
       setContent {
@@ -572,8 +573,8 @@ class ChatScreenTest {
       }
       waitForIdle()
       val list = onNode(hasScrollToIndexAction()).getBoundsInRoot()
+      val field = onNodeWithTag(COMPOSER_FIELD_TAG).getBoundsInRoot()
       val shortcutBar = onNodeWithTag(SHORTCUT_BAR_TAG).getBoundsInRoot()
-      val send = onNodeWithContentDescription(text(Res.string.composer_send)).getBoundsInRoot()
       val moreButtons = onAllNodes(
         SemanticsMatcher.expectValue(SemanticsProperties.ContentDescription, listOf(text(Res.string.message_more))),
       )
@@ -581,10 +582,12 @@ class ChatScreenTest {
         .map { moreButtons[it].getBoundsInRoot() }
         .maxBy { it.bottom }
       val keyHint = onNodeWithText(text(Res.string.composer_hint_send)).getBoundsInRoot()
-      assertEquals(list.bottom, shortcutBar.top)
+      assertEquals(list.bottom, field.top)
       assertEquals(6.dp, list.bottom - lastMore.bottom)
-      assertEquals(16.dp, send.top - shortcutBar.bottom)
-      assertEquals(8.dp, 600.dp - keyHint.bottom)
+      assertEquals(4.dp, keyHint.top - field.bottom)
+      assertEquals(4.dp, shortcutBar.top - keyHint.bottom)
+      assertEquals(4.dp, 600.dp - shortcutBar.bottom)
+      assertEquals(40.dp, shortcutBar.height)
     }
 
   @Test
