@@ -1,5 +1,6 @@
 package dev.marzahn.gloriana.ui.presets
 
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListScope
@@ -27,6 +28,8 @@ import dev.marzahn.gloriana.ui.components.Skeleton
 import dev.marzahn.gloriana.ui.components.boldThenPlain
 import dev.marzahn.gloriana.ui.components.listMotion
 import dev.marzahn.gloriana.ui.files.FileChoice
+import dev.marzahn.gloriana.ui.files.GatedImportButton
+import dev.marzahn.gloriana.ui.files.ImportDisabledHint
 import dev.marzahn.gloriana.ui.files.rememberFilePicker
 import dev.marzahn.gloriana.ui.lists.ADD_ROW_KEY
 import dev.marzahn.gloriana.ui.lists.DeleteFocus
@@ -66,6 +69,7 @@ import dev.marzahn.gloriana.ui.resources.ic_draft
 import dev.marzahn.gloriana.ui.resources.ic_file_open
 import dev.marzahn.gloriana.ui.resources.ic_view_list
 import dev.marzahn.gloriana.ui.resources.import_importing
+import dev.marzahn.gloriana.ui.resources.import_not_while_another_runs
 import dev.marzahn.gloriana.ui.resources.import_waiting
 import dev.marzahn.gloriana.ui.resources.library_kind_presets
 import dev.marzahn.gloriana.ui.resources.preset_entries_on
@@ -145,7 +149,13 @@ internal fun PresetsContent(
         icon = Res.drawable.ic_view_list,
         heading = stringResource(Res.string.presets_empty),
         text = stringResource(Res.string.presets_empty_text),
-        action = EmptyAction(stringResource(Res.string.create), Res.drawable.ic_add_20, actions.onCreate),
+        action = EmptyAction(
+          stringResource(Res.string.create),
+          Res.drawable.ic_add_20,
+          actions.onCreate,
+          enabled = !state.otherImportRunning,
+          disabledHint = stringResource(Res.string.import_not_while_another_runs),
+        ),
       ),
     )
   } else {
@@ -159,7 +169,7 @@ internal fun PresetsContent(
     TopLevelContent.Items(
       nothingPicked,
       topLevelListInset,
-      onCreate = actions.onCreate,
+      onCreate = actions.onCreate.takeUnless { state.otherImportRunning },
       reorder = reorder,
       keyHints = list.keyHints(hasItems = presets.isNotEmpty()),
     ) { header ->
@@ -175,9 +185,14 @@ private val StoredPresets = StoredRows(
 ) { preset, work, onConfirm, onDismiss -> PresetDeleteQuestion(work, preset.name, onConfirm, onDismiss) }
 
 
-private fun LazyListScope.importRows(imports: PresetImportState, actions: PresetsActions, density: ListDensity) {
+private fun LazyListScope.importRows(
+  imports: PresetImportState,
+  otherImportRunning: Boolean,
+  actions: PresetsActions,
+  density: ListDensity,
+) {
   items(imports.failures, key = { "failure-${it.importId}" }) { failure ->
-    FailureNote(failure, actions, listMotion())
+    FailureNote(failure, otherImportRunning, actions, listMotion())
   }
   items(listOfNotNull(imports.running) + imports.waiting, key = { "import-${it.id}" }) { queued ->
     val line = if (queued == imports.running) {
@@ -218,7 +233,7 @@ private fun PresetRows(
     Modifier.fillMaxSize(),
   ) {
     item(key = "header", contentType = "header") { header() }
-    importRows(state.imports, actions, density)
+    importRows(state.imports, state.otherImportRunning, actions, density)
     when (val listing = state.listing) {
       Listing.Loading -> item(key = "loading") { Skeleton { RowSkeletons() } }
       Listing.CouldNotLoad -> item(key = "error") {
@@ -242,15 +257,22 @@ private fun PresetRows(
         }
         if (presets.isNotEmpty() && !reordering) {
           item(key = ADD_ROW_KEY) {
-            AddRow(
-              stringResource(Res.string.create_preset),
-              actions.onCreate,
+            Column(
               listMotion()
                 .padding(top = spacing.s8)
-                .padding(horizontal = drawnBoxInset(density))
-                .then(focusModifier(ADD_ROW_KEY)),
-              density,
-            )
+                .padding(horizontal = drawnBoxInset(density)),
+            ) {
+              AddRow(
+                stringResource(Res.string.create_preset),
+                actions.onCreate,
+                focusModifier(ADD_ROW_KEY),
+                density,
+                enabled = !state.otherImportRunning,
+              )
+              if (state.otherImportRunning) {
+                ImportDisabledHint(Modifier.padding(top = spacing.s6))
+              }
+            }
           }
         }
       }
@@ -286,11 +308,21 @@ fun entriesLine(entries: Int, on: Int): String =
   pluralStringResource(Res.plurals.preset_entries_on, entries, entries, on)
 
 @Composable
-private fun FailureNote(failure: ImportFailureNote, actions: PresetsActions, modifier: Modifier = Modifier) {
+private fun FailureNote(
+  failure: ImportFailureNote,
+  otherImportRunning: Boolean,
+  actions: PresetsActions,
+  modifier: Modifier = Modifier,
+) {
   val dismiss = { actions.onDismissFailure(failure) }
   NoteCard(modifier.padding(bottom = GlorianaTheme.spacing.s8), onDismiss = dismiss) {
     NoteLine(failure.text())
-    GlorianaButton(stringResource(Res.string.choose_another_file), actions.onCreate, icon = Res.drawable.ic_file_open)
+    GatedImportButton(
+      stringResource(Res.string.choose_another_file),
+      actions.onCreate,
+      disabled = otherImportRunning,
+      icon = Res.drawable.ic_file_open,
+    )
   }
 }
 

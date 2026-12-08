@@ -8,6 +8,7 @@ import androidx.compose.foundation.lazy.LazyItemScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -40,6 +41,7 @@ import dev.marzahn.gloriana.ui.connections.PassphraseRoute
 import dev.marzahn.gloriana.ui.connections.hostOf
 import dev.marzahn.gloriana.ui.connections.label
 import dev.marzahn.gloriana.ui.connections.secretsLine
+import dev.marzahn.gloriana.ui.files.FilePickerFactory
 import dev.marzahn.gloriana.ui.lists.ReorderRow
 import dev.marzahn.gloriana.ui.lists.ReorderableColumn
 import dev.marzahn.gloriana.ui.lists.ReorderableList
@@ -98,6 +100,8 @@ import dev.marzahn.gloriana.ui.resources.summary_settings_row
 import dev.marzahn.gloriana.ui.resources.summary_settings_row_short
 import dev.marzahn.gloriana.ui.settings.shortcuts.ShortcutButtonsRoute
 import dev.marzahn.gloriana.ui.settings.summary.SummarySettingsRoute
+import dev.marzahn.gloriana.ui.settings.tavo.TavoBackupFileChoice
+import dev.marzahn.gloriana.ui.settings.tavo.TavoImportRoute
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import dev.marzahn.gloriana.ui.theme.Navigation
 import org.jetbrains.compose.resources.stringResource
@@ -116,6 +120,7 @@ class SettingsActions(
   val onOpen: (NavKey) -> Unit,
   val onCreate: () -> Unit,
   val onIntent: (SettingsIntent) -> Unit,
+  val onPickTavoBackup: () -> Unit,
 )
 
 internal fun SettingsState.rowsAtWork(pageInDetail: Uuid?): List<RowAtWork<ConnectionRowState>> =
@@ -127,11 +132,23 @@ fun SettingsScreen(modifier: Modifier = Modifier) {
   val state by viewModel.state.collectAsStateWithLifecycle()
   val navigator = LocalShellNavigator.current
   val ids: IdFactory = koinInject()
+  val pickerFactory: FilePickerFactory = koinInject()
   var creating by rememberSaveable { mutableStateOf(false) }
+  val tavoPicker = pickerFactory.rememberPicker(TavoBackupFileChoice) { files ->
+    files.firstOrNull()?.let { file ->
+      viewModel.on(SettingsIntent.StartTavoImport(file))
+      navigator.replaceTop(Destination.Settings, TavoImportRoute)
+    }
+  }
+  DisposableEffect(viewModel) {
+    viewModel.onSettingsShown(true)
+    onDispose { viewModel.onSettingsShown(false) }
+  }
   val actions = SettingsActions(
     onOpen = { navigator.replaceTop(Destination.Settings, it) },
     onCreate = { creating = true },
     onIntent = viewModel::on,
+    onPickTavoBackup = tavoPicker::pick,
   )
   val onWorkbench = GlorianaTheme.widthClass.navigation == Navigation.Workbench
   val selected = navigator.pushedPages(Destination.Settings).firstOrNull()?.takeIf { onWorkbench }
@@ -191,7 +208,7 @@ private fun connectionsEmptyBlock(onCreate: () -> Unit) = EmptyBlock(
   Res.drawable.ic_hub,
   stringResource(Res.string.connections_empty),
   stringResource(Res.string.connections_empty_text),
-  EmptyAction(stringResource(Res.string.create), Res.drawable.ic_add_20, onCreate),
+  EmptyAction(stringResource(Res.string.create), Res.drawable.ic_add_20, onCreate, enabled = true),
 )
 
 private class ListScope(
@@ -270,38 +287,52 @@ private fun LazyItemScope.Item(scope: ListScope, item: SettingsItem) = with(scop
       Modifier.fillMaxWidth().padding(vertical = spacing.s24),
       actionModifier = focusModifier(item),
     )
-    SettingsItem.ModelSettings -> DestinationRow(
+    is SettingsItem.Row -> SettingRowItem(item)
+  }
+}
+
+@Composable
+private fun ListScope.SettingRowItem(item: SettingsItem.Row) {
+  when (item) {
+    SettingsItem.Row.ModelSettings -> DestinationRow(
       stringResource(Res.string.model_settings),
       explanationFor(density, Res.string.model_settings_row, Res.string.model_settings_row_short),
       Res.drawable.ic_tune_20,
       selected == ModelSettingsRoute,
       density,
     ) { actions.onOpen(ModelSettingsRoute) }
-    SettingsItem.Passphrase -> DestinationRow(
+    SettingsItem.Row.Passphrase -> DestinationRow(
       stringResource(Res.string.passphrase),
       explanationFor(density, Res.string.passphrase_row, Res.string.passphrase_row_short),
       Res.drawable.ic_password_20,
       selected == PassphraseRoute,
       density,
     ) { actions.onOpen(PassphraseRoute) }
-    SettingsItem.LoadImages -> LoadImagesRow(state.loadsImages, density) {
+    SettingsItem.Row.LoadImages -> LoadImagesRow(state.loadsImages, density) {
       actions.onIntent(SettingsIntent.LoadImages(it))
     }
-    SettingsItem.ShortcutButtons ->
+    SettingsItem.Row.ShortcutButtons ->
       ShortcutButtonsRow(state.shortcutButtons, selected == ShortcutButtonsRoute, density) {
         actions.onOpen(ShortcutButtonsRoute)
       }
-    SettingsItem.SummarySettings -> DestinationRow(
+    SettingsItem.Row.SummarySettings -> DestinationRow(
       stringResource(Res.string.summary_settings),
       explanationFor(density, Res.string.summary_settings_row, Res.string.summary_settings_row_short),
       Res.drawable.ic_summarize_20,
       selected == SummarySettingsRoute,
       density,
     ) { actions.onOpen(SummarySettingsRoute) }
-    SettingsItem.StartTabRow -> StartTabRow(
+    SettingsItem.Row.StartTabRow -> StartTabRow(
       state.startTab,
       density,
       onOpen = { actions.onIntent(SettingsIntent.StartTabSheet(StartTabIntent.Open)) },
+    )
+    SettingsItem.Row.TavoImport -> TavoImportRow(
+      status = state.tavoImport,
+      selected = selected == TavoImportRoute,
+      density = density,
+      onPick = actions.onPickTavoBackup,
+      onOpen = { actions.onOpen(TavoImportRoute) },
     )
   }
 }

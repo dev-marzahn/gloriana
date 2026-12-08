@@ -8,6 +8,7 @@ import dev.marzahn.gloriana.ui.characters.showLibrary
 import dev.marzahn.gloriana.ui.chats.openChat
 import dev.marzahn.gloriana.ui.chats.showChats
 import dev.marzahn.gloriana.ui.navigation.ShellNavigator
+import dev.marzahn.gloriana.ui.settings.tavo.openTavoImport
 import kotlinx.coroutines.channels.Channel
 
 @Composable
@@ -32,5 +33,6 @@ class NoticeTaps(private val imports: CharacterImports) {
     NoticeTap.Chats -> navigator.showChats()
     NoticeTap.Characters -> navigator.showLibrary()
     NoticeTap.ImportQuestion -> imports.openQuestion(navigator)
+    NoticeTap.TavoImport -> navigator.openTavoImport()
   }
 }

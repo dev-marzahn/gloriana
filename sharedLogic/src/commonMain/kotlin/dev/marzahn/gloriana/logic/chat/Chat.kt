@@ -175,3 +175,36 @@ sealed interface StartChatResult {
 
   data object Failed : StartChatResult
 }
+
+internal data class ImportedSwipe(val text: String, val reasoning: String)
+
+internal data class ImportedMessage(
+  val role: MessageRole,
+  val speakingCharacterId: Uuid?,
+  val hidden: Boolean,
+  val swipes: List<ImportedSwipe>,
+  val shownSwipe: Int,
+) {
+  init {
+    require(swipes.isNotEmpty() && shownSwipe in swipes.indices) {
+      "Invalid shownSwipe $shownSwipe for ${swipes.size} swipes"
+    }
+  }
+}
+
+internal data class ImportedChat(
+  val title: String,
+  val characterIds: List<Uuid>,
+  val personaId: Uuid,
+  val presetId: Uuid,
+  val messages: List<ImportedMessage>,
+  val lorebookIds: List<Uuid> = emptyList(),
+)
+
+internal sealed interface ImportChatResult {
+  data class Imported(val chatId: Uuid) : ImportChatResult
+
+  data object StorageFull : ImportChatResult
+
+  data object Failed : ImportChatResult
+}

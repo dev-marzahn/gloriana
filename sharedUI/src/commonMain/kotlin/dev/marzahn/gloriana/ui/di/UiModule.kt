@@ -40,6 +40,9 @@ import dev.marzahn.gloriana.ui.connections.PassphraseRoute
 import dev.marzahn.gloriana.ui.connections.PassphraseScreen
 import dev.marzahn.gloriana.ui.connections.PassphraseViewModel
 import dev.marzahn.gloriana.ui.contextlog.contextLogUiModule
+import dev.marzahn.gloriana.ui.files.ActiveImports
+import dev.marzahn.gloriana.ui.files.FilePickerFactory
+import dev.marzahn.gloriana.ui.files.PlatformFilePickerFactory
 import dev.marzahn.gloriana.ui.images.writtenImagesModule
 import dev.marzahn.gloriana.ui.library.LibraryRoute
 import dev.marzahn.gloriana.ui.library.LibraryScreen
@@ -53,6 +56,7 @@ import dev.marzahn.gloriana.ui.personas.PersonaChoices
 import dev.marzahn.gloriana.ui.personas.personasUiModule
 import dev.marzahn.gloriana.ui.settings.shortcuts.shortcutsUiModule
 import dev.marzahn.gloriana.ui.settings.summary.summarySettingsUiModule
+import dev.marzahn.gloriana.ui.settings.tavo.tavoImportUiModule
 import dev.marzahn.gloriana.ui.presets.presetsUiModule
 import dev.marzahn.gloriana.ui.settings.SettingsRoute
 import dev.marzahn.gloriana.ui.settings.SettingsScreen
@@ -75,12 +79,15 @@ val uiModule = module {
     lorebooksUiModule,
     shortcutsUiModule,
     summarySettingsUiModule,
+    tavoImportUiModule,
     summaryUiModule,
     setupUiModule,
     contextLogUiModule,
     writtenImagesModule,
   )
   single<AppMessages>()
+  single<ActiveImports>()
+  single<FilePickerFactory> { PlatformFilePickerFactory }
   single<QuitRequests>()
   single<ConnectionCommands>()
   single<ConnectionSessions>()

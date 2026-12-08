@@ -10,13 +10,18 @@ import dev.marzahn.gloriana.logic.files.ExportFailure
 import dev.marzahn.gloriana.logic.files.ExportProblem
 import dev.marzahn.gloriana.logic.files.ExportWrite
 import dev.marzahn.gloriana.logic.files.OpenedFile
-import dev.marzahn.gloriana.logic.files.PickedFile
+import dev.marzahn.gloriana.logic.files.OpenedSeekableFile
+import dev.marzahn.gloriana.logic.files.SeekableByteSource
+import dev.marzahn.gloriana.logic.files.SeekablePickedFile
 import dev.marzahn.gloriana.logic.storage.writeAtomically
 import java.io.IOException
+import java.nio.ByteBuffer
+import java.nio.channels.FileChannel
 import java.nio.file.Files
 import java.nio.file.Path
+import java.nio.file.StandardOpenOption
 
-class DesktopPickedFile(private val path: Path) : PickedFile {
+class DesktopPickedFile(private val path: Path) : SeekablePickedFile {
   override val name: String = path.fileName.toString()
 
   override fun open(): OpenedFile = try {
@@ -24,6 +29,29 @@ class DesktopPickedFile(private val path: Path) : PickedFile {
   } catch (_: IOException) {
     OpenedFile.Unavailable
   }
+
+  override fun openSeekable(): OpenedSeekableFile = try {
+    val channel = FileChannel.open(path, StandardOpenOption.READ)
+    try {
+      OpenedSeekableFile.Opened(FileChannelByteSource(channel, channel.size()))
+    } catch (error: IOException) {
+      runCatching { channel.close() }
+      throw error
+    }
+  } catch (_: IOException) {
+    OpenedSeekableFile.Unavailable
+  }
+}
+
+private class FileChannelByteSource(
+  private val channel: FileChannel,
+  override val size: Long,
+) : SeekableByteSource {
+
+  override fun readAt(position: Long, into: ByteArray, offset: Int, length: Int): Int =
+    channel.read(ByteBuffer.wrap(into, offset, length), position)
+
+  override fun close() = channel.close()
 }
 
 class DesktopExportDestination(private val path: Path) : ExportDestination {

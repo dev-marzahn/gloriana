@@ -30,7 +30,7 @@ class BackgroundNoticeTest {
   @Test
   fun `an import waiting for an answer says so over everything else`() {
     val running = listOf(TaskNotice.Reply(oren), import.copy(needsAnswer = true))
-    assertEquals(BackgroundNotice.ImportNeedsAnswer, BackgroundNotice.of(running))
+    assertEquals(BackgroundNotice.ImportNeedsAnswer(), BackgroundNotice.of(running))
   }
 
   @Test

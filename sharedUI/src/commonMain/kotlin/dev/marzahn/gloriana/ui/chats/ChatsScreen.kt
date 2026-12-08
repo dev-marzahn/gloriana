@@ -102,6 +102,7 @@ internal fun ChatsContent(
           stringResource(Res.string.chats_pick_character),
           Res.drawable.ic_arrow_forward_20,
           actions.onPickCharacter,
+          enabled = true,
         ),
       ),
     )

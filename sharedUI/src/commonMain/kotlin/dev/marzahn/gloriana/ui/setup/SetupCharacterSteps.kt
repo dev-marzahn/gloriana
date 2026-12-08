@@ -88,7 +88,9 @@ internal fun CharacterStep(
   }
   SetupFrame(SetupStep.Character, actions, primary) {
     SetupHeading(stringResource(Res.string.setup_bring_character), stringResource(Res.string.setup_character_text))
-    state.imports.note?.let { ImportNoteCard(it, importing.picker::pick, importing.onDismissNote) }
+    state.imports.note?.let {
+      ImportNoteCard(it, importing.picker::pick, importing.onDismissNote, importDisabled = false)
+    }
     if (state.importRefused) {
       InfoBox(Res.drawable.ic_warning, Res.string.import_background_refused, liveRegion = LiveRegionMode.Polite)
     }

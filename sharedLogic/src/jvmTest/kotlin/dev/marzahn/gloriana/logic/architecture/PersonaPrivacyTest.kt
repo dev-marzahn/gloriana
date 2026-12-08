@@ -12,6 +12,8 @@ private const val PERSONA_PAGES = "$GLORIANA.ui.personas"
 private const val DATABASE_DECLARATION = "$GLORIANA.logic.storage/GlorianaDatabase.kt"
 
 private val withoutLabelOrNote = setOf(
+  "$PERSONAS.PersonaImport",
+  "$PERSONAS.PersonaImportResult",
   "$PERSONAS.PersonaInPrompt",
   "$PERSONAS.PersonaLookup",
   "$PERSONAS.PersonaPrompts",

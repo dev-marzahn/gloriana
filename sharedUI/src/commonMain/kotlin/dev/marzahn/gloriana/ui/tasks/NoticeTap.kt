@@ -1,6 +1,7 @@
 package dev.marzahn.gloriana.ui.tasks
 
 import dev.marzahn.gloriana.logic.tasks.BackgroundNotice
+import dev.marzahn.gloriana.logic.tasks.ImportSource
 import kotlinx.serialization.Serializable
 import kotlin.uuid.Uuid
 
@@ -20,6 +21,9 @@ sealed interface NoticeTap {
 
   @Serializable
   data object ImportQuestion : NoticeTap
+
+  @Serializable
+  data object TavoImport : NoticeTap
 }
 
 val BackgroundNotice.tap: NoticeTap
@@ -29,6 +33,12 @@ val BackgroundNotice.tap: NoticeTap
     is BackgroundNotice.Replies -> NoticeTap.Chats
     is BackgroundNotice.OneSummary -> NoticeTap.Chat(chatId)
     is BackgroundNotice.Summaries -> NoticeTap.Chats
-    is BackgroundNotice.Import -> NoticeTap.Characters
-    BackgroundNotice.ImportNeedsAnswer -> NoticeTap.ImportQuestion
+    is BackgroundNotice.Import -> when (source) {
+      ImportSource.Characters -> NoticeTap.Characters
+      ImportSource.TavoBackup -> NoticeTap.TavoImport
+    }
+    is BackgroundNotice.ImportNeedsAnswer -> when (source) {
+      ImportSource.Characters -> NoticeTap.ImportQuestion
+      ImportSource.TavoBackup -> NoticeTap.TavoImport
+    }
   }

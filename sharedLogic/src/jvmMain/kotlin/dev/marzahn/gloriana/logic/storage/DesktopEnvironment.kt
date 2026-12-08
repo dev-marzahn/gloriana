@@ -24,6 +24,9 @@ class DesktopEnvironment(
   val dataDirectory: Path
     get() = applicationDataRoot().resolve(build.directoryName)
 
+  val cacheDirectory: Path
+    get() = cacheRoot().resolve(build.directoryName)
+
   private fun applicationDataRoot(): Path {
     val os = osName.lowercase()
     val home = Path(userHome)
@@ -32,6 +35,17 @@ class DesktopEnvironment(
       os.startsWith("windows") -> pathVariable("APPDATA") { WINDOWS_ABSOLUTE.matches(it) }
         ?: home.resolve("AppData").resolve("Roaming")
       else -> pathVariable("XDG_DATA_HOME") { it.startsWith('/') } ?: home.resolve(".local").resolve("share")
+    }
+  }
+
+  private fun cacheRoot(): Path {
+    val os = osName.lowercase()
+    val home = Path(userHome)
+    return when {
+      os.startsWith("mac") -> home.resolve("Library").resolve("Caches")
+      os.startsWith("windows") -> pathVariable("LOCALAPPDATA") { WINDOWS_ABSOLUTE.matches(it) }
+        ?: home.resolve("AppData").resolve("Local")
+      else -> pathVariable("XDG_CACHE_HOME") { it.startsWith('/') } ?: home.resolve(".cache")
     }
   }
 

@@ -34,6 +34,7 @@ import dev.marzahn.gloriana.ui.components.ButtonKind
 import dev.marzahn.gloriana.ui.components.GlorianaButton
 import dev.marzahn.gloriana.ui.components.GlorianaCheckbox
 import dev.marzahn.gloriana.ui.components.GlorianaSheet
+import dev.marzahn.gloriana.ui.files.ImportDisabledHint
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.already_copy
 import dev.marzahn.gloriana.ui.resources.already_rest
@@ -60,6 +61,7 @@ import dev.marzahn.gloriana.ui.resources.ic_edit
 import dev.marzahn.gloriana.ui.resources.ic_file_open
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import dev.marzahn.gloriana.ui.theme.SheetStyle
+import dev.marzahn.gloriana.ui.theme.disabledUnless
 import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.painterResource
@@ -68,12 +70,24 @@ import org.jetbrains.compose.resources.stringResource
 private val RowTileSize = 40.dp
 
 @Composable
-fun CreateSheet(onImport: () -> Unit, onWrite: () -> Unit, onDismiss: () -> Unit, modifier: Modifier = Modifier) {
+fun CreateSheet(
+  onImport: () -> Unit,
+  onWrite: () -> Unit,
+  onDismiss: () -> Unit,
+  importDisabled: Boolean,
+  modifier: Modifier = Modifier,
+) {
   GlorianaSheet(onDismiss, modifier) {
     SheetTitle(stringResource(Res.string.create_title))
     Column(verticalArrangement = Arrangement.spacedBy(GlorianaTheme.spacing.s8)) {
-      CreateRow(Res.drawable.ic_file_open, Res.string.create_import, Res.string.create_import_text, onImport)
-      CreateRow(Res.drawable.ic_edit, Res.string.create_write, Res.string.create_write_text, onWrite)
+      CreateRow(
+        Res.drawable.ic_file_open,
+        Res.string.create_import,
+        Res.string.create_import_text,
+        onImport,
+        enabled = !importDisabled,
+      )
+      CreateRow(Res.drawable.ic_edit, Res.string.create_write, Res.string.create_write_text, onWrite, enabled = true)
     }
   }
 }
@@ -94,24 +108,26 @@ private fun CreateRow(
   title: StringResource,
   line: StringResource,
   onClick: () -> Unit,
+  enabled: Boolean,
 ) {
   val colors = GlorianaTheme.colors
   val shape = GlorianaTheme.shapes.control
   Row(
     Modifier
       .fillMaxWidth()
-      .tappable(shape, onClick = onClick)
+      .tappable(shape, enabled = enabled, onClick = onClick)
       .padding(GlorianaTheme.spacing.s8),
     verticalAlignment = Alignment.CenterVertically,
     horizontalArrangement = Arrangement.spacedBy(GlorianaTheme.spacing.s12),
   ) {
     Box(Modifier.size(RowTileSize).background(colors.surface2, shape), contentAlignment = Alignment.Center) {
-      Icon(painterResource(icon), null, tint = colors.textMuted)
+      Icon(painterResource(icon), null, tint = colors.textMuted.disabledUnless(enabled))
     }
     Column(Modifier.weight(1f)) {
       val type = GlorianaTheme.type.material
-      Text(stringResource(title), style = type.titleMedium, color = colors.text)
-      Text(stringResource(line), style = type.bodyMedium, color = colors.textMuted)
+      Text(stringResource(title), style = type.titleMedium, color = colors.text.disabledUnless(enabled))
+      Text(stringResource(line), style = type.bodyMedium, color = colors.textMuted.disabledUnless(enabled))
+      if (!enabled) ImportDisabledHint()
     }
   }
 }

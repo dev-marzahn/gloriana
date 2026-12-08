@@ -10,6 +10,7 @@ import dev.marzahn.gloriana.logic.connection.SummariesOnDelete
 import dev.marzahn.gloriana.logic.connection.countHolding
 import dev.marzahn.gloriana.logic.connection.secretChecks
 import dev.marzahn.gloriana.logic.connection.secretsState
+import dev.marzahn.gloriana.logic.files.PickedFile
 import dev.marzahn.gloriana.logic.images.ImageLoading
 import dev.marzahn.gloriana.logic.keys.KeyFindings
 import dev.marzahn.gloriana.logic.keys.KeyVault
@@ -19,6 +20,8 @@ import dev.marzahn.gloriana.logic.settings.StartTab
 import dev.marzahn.gloriana.logic.settings.StartTabs
 import dev.marzahn.gloriana.logic.shortcuts.ShortcutButton
 import dev.marzahn.gloriana.logic.shortcuts.ShortcutButtons
+import dev.marzahn.gloriana.logic.tavo.TavoBackupImportOutcome
+import dev.marzahn.gloriana.logic.tavo.TavoBackupImportState
 import dev.marzahn.gloriana.ui.connections.ConnectionCommands
 import dev.marzahn.gloriana.ui.connections.ConnectionSessions
 import dev.marzahn.gloriana.ui.connections.PassphraseIntent
@@ -37,6 +40,7 @@ import dev.marzahn.gloriana.ui.messages.AppMessage
 import dev.marzahn.gloriana.ui.messages.AppMessages
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.snack_keys_erased
+import dev.marzahn.gloriana.ui.settings.tavo.TavoImportCoordinator
 import dev.marzahn.gloriana.ui.state.WhileCollected
 import dev.marzahn.gloriana.ui.state.updateAndClaim
 import kotlinx.coroutines.flow.Flow
@@ -94,6 +98,20 @@ sealed interface KeysNote {
 
 data class StartOverSheet(val holding: Int?, val erasing: Boolean)
 
+sealed interface TavoImportRowState {
+  data object Idle : TavoImportRowState
+
+  data object Disabled : TavoImportRowState
+
+  data object Reading : TavoImportRowState
+
+  data class Running(val done: Int, val of: Int) : TavoImportRowState
+
+  data class Finished(val imported: Int, val skipped: Int, val failed: Int) : TavoImportRowState
+
+  data object FinishedFailed : TavoImportRowState
+}
+
 data class SettingsState(
   val connections: ConnectionsList = ConnectionsList.Loading,
   val showsPassphrase: Boolean = false,
@@ -108,6 +126,7 @@ data class SettingsState(
   val shortcutButtons: Int? = null,
   val startTab: StartTab = StartTab.Default,
   val startTabChoice: StartTabChoice? = null,
+  val tavoImport: TavoImportRowState = TavoImportRowState.Idle,
 )
 
 sealed interface ListFocus {
@@ -136,6 +155,8 @@ sealed interface SettingsIntent {
   data class LoadImages(val allowed: Boolean) : SettingsIntent
 
   data class StartTabSheet(val intent: StartTabIntent) : SettingsIntent
+
+  data class StartTavoImport(val file: PickedFile) : SettingsIntent
 }
 
 private data class SettingsSession(
@@ -155,6 +176,7 @@ class SettingsViewModel(
   private val images: ImageLoading,
   private val startTabs: StartTabs,
   shortcuts: ShortcutButtons,
+  private val tavoImport: TavoImportCoordinator,
 ) : ViewModel() {
   private val session = MutableStateFlow(SettingsSession())
 
@@ -195,6 +217,7 @@ class SettingsViewModel(
     }.combine(images.allowed) { shown, allowed -> shown.copy(loadsImages = allowed) }
       .combine(shortcuts.count()) { shown, count -> shown.copy(shortcutButtons = count) }
       .combine(startTabs.choice.catch { emit(StartTab.Default) }) { shown, choice -> shown.copy(startTab = choice) }
+      .combine(tavoImport.rowState()) { shown, row -> shown.copy(tavoImport = row) }
       .stateIn(viewModelScope, WhileCollected, SettingsState())
 
   private val unlocking = UnlockFlow(
@@ -233,7 +256,12 @@ class SettingsViewModel(
       }
       is SettingsIntent.LoadImages -> viewModelScope.launch { images.allow(intent.allowed) }
       is SettingsIntent.StartTabSheet -> onStartTab(intent.intent)
+      is SettingsIntent.StartTavoImport -> tavoImport.start(intent.file)
     }
+  }
+
+  fun onSettingsShown(shown: Boolean) {
+    tavoImport.onSettingsShown(shown)
   }
 
   private fun onStartTab(intent: StartTabIntent) = when (intent) {
@@ -296,6 +324,28 @@ class SettingsViewModel(
 
 private fun ShortcutButtons.count(): Flow<Int?> =
   buttons.map<List<ShortcutButton>, Int?> { it.size }.onStart { emit(null) }.catch { emit(null) }
+
+private fun TavoImportCoordinator.rowState(): Flow<TavoImportRowState> =
+  combine(state, otherImportRunning) { current, otherRunning ->
+    when (current) {
+      TavoBackupImportState.Idle -> if (otherRunning) TavoImportRowState.Disabled else TavoImportRowState.Idle
+      is TavoBackupImportState.Running -> if (current.reading || current.progress.of == 0) {
+        TavoImportRowState.Reading
+      } else {
+        TavoImportRowState.Running(current.progress.done, current.progress.of)
+      }
+      is TavoBackupImportState.Finished -> when (val report = current.outcome.reportOrNull()) {
+        null -> TavoImportRowState.FinishedFailed
+        else -> TavoImportRowState.Finished(report.imported.size, report.skipped.size, report.failed.size)
+      }
+    }
+  }
+
+private fun TavoBackupImportOutcome.reportOrNull() = when (this) {
+  is TavoBackupImportOutcome.Completed -> report
+  is TavoBackupImportOutcome.Cut -> report
+  is TavoBackupImportOutcome.Failed -> null
+}
 
 private fun ConnectionsList.holding(findings: KeyFindings): Int? = when (this) {
   is ConnectionsList.Loaded -> findings.countHolding(rows.map { it.connection })

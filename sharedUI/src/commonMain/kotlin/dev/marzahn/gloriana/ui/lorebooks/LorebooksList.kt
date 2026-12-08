@@ -123,7 +123,12 @@ internal fun LorebooksContent(
         icon = Res.drawable.ic_menu_book,
         heading = stringResource(Res.string.lorebooks_empty),
         text = stringResource(Res.string.lorebooks_empty_text),
-        action = EmptyAction(stringResource(Res.string.create), Res.drawable.ic_add_20, actions.onCreate),
+        action = EmptyAction(
+          stringResource(Res.string.create),
+          Res.drawable.ic_add_20,
+          actions.onCreate,
+          enabled = true,
+        ),
       ),
     )
   } else {

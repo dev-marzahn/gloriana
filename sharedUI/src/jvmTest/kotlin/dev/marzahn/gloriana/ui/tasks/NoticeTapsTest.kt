@@ -26,6 +26,7 @@ import dev.marzahn.gloriana.ui.characters.CharacterImports
 import dev.marzahn.gloriana.ui.characters.CharacterRoute
 import dev.marzahn.gloriana.ui.chats.ChatRoute
 import dev.marzahn.gloriana.ui.chats.openChat
+import dev.marzahn.gloriana.ui.files.ActiveImports
 import dev.marzahn.gloriana.ui.messages.AppMessages
 import dev.marzahn.gloriana.ui.navigation.Destination
 import dev.marzahn.gloriana.ui.navigation.LibraryKind
@@ -83,7 +84,8 @@ class NoticeTapsTest {
   private val scope = ApplicationScope(dispatcher) { throw it }
   private val failsOnProblem = ProblemLog { message, cause -> throw AssertionError(message, cause) }
   private val runner = TaskRunner(scope, Unheld)
-  private val imports = CharacterImports(AskingImporter(), runner, scope, AppMessages(), failsOnProblem)
+  private val imports =
+    CharacterImports(AskingImporter(), runner, scope, AppMessages(), failsOnProblem, ActiveImports())
   private val taps = NoticeTaps(imports)
   private val oren = Uuid.random()
   private val navigator = ShellNavigator(

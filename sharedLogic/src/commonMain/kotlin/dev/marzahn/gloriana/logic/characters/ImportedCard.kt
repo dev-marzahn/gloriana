@@ -11,7 +11,15 @@ import kotlinx.serialization.json.JsonObject
 
 internal interface CardReader {
   fun read(file: PickedFile): CardFileRead
+
+  fun readWithCardJson(cardJson: ByteArray, avatarFile: PickedFile?): CardFileRead
 }
+
+internal class CardJsonWithAvatar(
+  val name: String,
+  val cardJson: ByteArray,
+  val avatarFile: PickedFile?,
+)
 
 internal interface CardWriter {
   fun write(card: StoredCard, lorebook: JsonObject?, format: CardFormat, destination: ExportDestination): ExportResult
@@ -71,6 +79,17 @@ internal sealed class ImportedCard : AutoCloseable {
     override fun newCharacter() = content(avatar, assets, parsed.pronouns)
 
     override fun replacing(previous: Character) = content(avatar, assets, previous.pronouns)
+
+    fun withOverlay(override: ParsedCard): WithFiles = WithFiles(
+      parsed = parsed.copy(
+        fields = override.fields,
+        kept = override.kept.copy(hasEmbeddedLorebook = parsed.embeddedLorebook != null),
+        verbatim = override.verbatim,
+      ),
+      avatar = avatar,
+      assets = assets,
+      staged = staged,
+    )
 
     override fun close() {
       if (!committed) staged.discard()

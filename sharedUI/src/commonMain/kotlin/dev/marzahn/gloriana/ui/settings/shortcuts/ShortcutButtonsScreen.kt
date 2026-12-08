@@ -192,7 +192,7 @@ private fun LazyItemScope.AddOrEmpty(empty: Boolean, onCreate: () -> Unit, modif
         Res.drawable.ic_smart_button,
         stringResource(Res.string.shortcut_buttons_empty),
         stringResource(Res.string.shortcut_buttons_empty_text),
-        EmptyAction(stringResource(Res.string.create), Res.drawable.ic_add_20, onCreate),
+        EmptyAction(stringResource(Res.string.create), Res.drawable.ic_add_20, onCreate, enabled = true),
       ),
       Modifier.fillMaxWidth().padding(vertical = spacing.s24),
       actionModifier = modifier,

@@ -10,7 +10,9 @@ import dev.marzahn.gloriana.logic.files.readWithin
 import dev.marzahn.gloriana.logic.files.utf8Text
 import dev.marzahn.gloriana.logic.presets.file.PresetFileRead
 import dev.marzahn.gloriana.logic.presets.file.PresetJsonReader
+import dev.marzahn.gloriana.logic.presets.file.withContinuePostfix
 import dev.marzahn.gloriana.logic.presets.storage.PresetWrites
+import kotlinx.serialization.json.JsonObject
 
 private const val JSON_EXTENSION = ".json"
 
@@ -32,6 +34,16 @@ class PresetImport internal constructor(private val writes: PresetWrites, privat
       is PresetFileRead.Read -> stored(presetName(file.name), read)
     }
   }
+
+  internal suspend fun importContent(name: String, content: PresetContent): PresetImportResult = stored(
+    name = name,
+    read = PresetFileRead.Read(
+      content = content,
+      source = JsonObject(emptyMap()).withContinuePostfix(content.continuePostfix),
+      samplers = PresetSamplers.of(),
+      credentialsSkipped = false,
+    ),
+  )
 
   private suspend fun readFile(file: PickedFile): FileBytes = failingAs(FileBytes.Unreadable) {
     when (val opened = file.open()) {
