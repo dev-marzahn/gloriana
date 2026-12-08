@@ -77,6 +77,9 @@ private val TagVerticalPadding = 2.dp
 private val TagGap = 4.dp
 private val StaleIconSize = 16.dp
 private val SourceBorderWidth = 2.dp
+private val FlushStartRingOverhang = 18.dp
+private val SourceLineRingGap = 2.dp
+private val NestedContentInset = FlushStartRingOverhang + SourceLineRingGap
 private const val FOLD_LINES = 8
 
 @Composable
@@ -120,15 +123,16 @@ internal fun SnippetCard(
       cardModifier
         .fillMaxWidth()
         .padding(start = spacing.s16)
+        .background(colors.canvas)
         .drawBehind {
           val stroke = SourceBorderWidth.toPx()
           drawLine(borderColor, Offset(stroke / 2f, 0f), Offset(stroke / 2f, size.height), strokeWidth = stroke)
         }
-        .background(colors.canvas)
-        .padding(start = spacing.s12, top = spacing.s10, bottom = spacing.s10),
+        .padding(start = SourceBorderWidth)
+        .padding(horizontal = NestedContentInset, vertical = spacing.s10),
       verticalArrangement = Arrangement.spacedBy(spacing.s8),
     ) {
-      SnippetCardBody(snippet, page, panelColor, actions, LabelEdge.Padded)
+      SnippetCardBody(snippet, page, panelColor, actions)
     }
   } else {
     PanelFrame(cardModifier) {
@@ -136,7 +140,7 @@ internal fun SnippetCard(
         Modifier.fillMaxWidth().padding(horizontal = spacing.s16, vertical = spacing.s14),
         verticalArrangement = Arrangement.spacedBy(spacing.s10),
       ) {
-        SnippetCardBody(snippet, page, panelColor, actions, LabelEdge.FlushStart)
+        SnippetCardBody(snippet, page, panelColor, actions)
       }
     }
   }
@@ -148,7 +152,6 @@ private fun SnippetCardBody(
   page: SummaryPage,
   panelColor: Color,
   actions: SummaryActions,
-  labelEdge: LabelEdge,
 ) {
   val isRegenerating = page.regeneratingId == snippet.id
   val edit = page.edit?.takeIf { it.snippetId == snippet.id }
@@ -184,22 +187,21 @@ private fun SnippetCardBody(
       onOpenLog = actions.onOpenLog,
     )
   }
-  SnippetFoot(snippet, page, actions, labelEdge)
+  SnippetFoot(snippet, page, actions)
 }
 
 @Composable
-private fun SnippetFoot(snippet: SummarySnippet, page: SummaryPage, actions: SummaryActions, labelEdge: LabelEdge) {
+private fun SnippetFoot(snippet: SummarySnippet, page: SummaryPage, actions: SummaryActions) {
   val showsSources = snippet.sources.isNotEmpty()
   val showsActions = !page.readOnly && page.edit?.snippetId != snippet.id
   if (showsSources || showsActions) {
     Column {
-      if (showsSources) BuiltFromSection(snippet, page, actions, labelEdge)
+      if (showsSources) BuiltFromSection(snippet, page, actions)
       if (showsActions) {
         SnippetActions(
           snippet = snippet,
           isRegenerating = page.regeneratingId == snippet.id,
           anyRunning = page.running,
-          labelEdge = labelEdge,
           onEdit = { actions.onIntent(SummaryIntent.StartEdit(snippet.id)) },
           onRegenerate = { actions.onIntent(SummaryIntent.RequestRegenerate(snippet.id)) },
         )
@@ -282,7 +284,6 @@ private fun BuiltFromSection(
   snippet: SummarySnippet,
   page: SummaryPage,
   actions: SummaryActions,
-  labelEdge: LabelEdge,
 ) {
   var expanded by rememberSaveable(snippet.id.toString()) { mutableStateOf(false) }
   val count = snippet.sources.size
@@ -293,7 +294,7 @@ private fun BuiltFromSection(
       kind = ButtonKind.Ghost,
       icon = if (expanded) Res.drawable.ic_expand_less_20 else Res.drawable.ic_expand_more_20,
       size = ButtonSize.Small,
-      labelEdge = labelEdge,
+      labelEdge = LabelEdge.FlushStart,
     )
     AnimatedVisibility(expanded) {
       Column(
@@ -311,7 +312,6 @@ private fun SnippetActions(
   snippet: SummarySnippet,
   isRegenerating: Boolean,
   anyRunning: Boolean,
-  labelEdge: LabelEdge,
   onEdit: () -> Unit,
   onRegenerate: () -> Unit,
 ) {
@@ -324,7 +324,7 @@ private fun SnippetActions(
       kind = ButtonKind.Ghost,
       icon = Res.drawable.ic_edit,
       enabled = !isRegenerating,
-      labelEdge = labelEdge,
+      labelEdge = LabelEdge.FlushStart,
     )
     if (busyElsewhere) {
       GlorianaTooltip(stringResource(Res.string.summary_regenerate_busy)) {
