@@ -2,6 +2,7 @@ package dev.marzahn.gloriana.ui.settings.shortcuts
 
 import dev.marzahn.gloriana.logic.shortcuts.ShortcutFields
 import dev.marzahn.gloriana.logic.shortcuts.ShortcutRefusal
+import dev.marzahn.gloriana.logic.shortcuts.storedCaretOffset
 import dev.marzahn.gloriana.ui.lists.HoldsItemWork
 import dev.marzahn.gloriana.ui.lists.ItemWork
 import dev.marzahn.gloriana.ui.lists.ItemWorkSessions
@@ -18,6 +19,8 @@ import kotlinx.coroutines.flow.Flow
 sealed interface ShortcutEdit : DraftEdit<ShortcutFields> {
   val clears: Set<ShortcutRefusal>
 
+  val clearsNotSaved: Boolean get() = true
+
   override fun replaces(earlier: DraftEdit<ShortcutFields>) = earlier::class == this::class
 
   data class SetLabel(val text: String) : ShortcutEdit {
@@ -26,10 +29,20 @@ sealed interface ShortcutEdit : DraftEdit<ShortcutFields> {
     override fun applied(to: ShortcutFields) = to.copy(label = text)
   }
 
-  data class SetText(val text: String) : ShortcutEdit {
+  data class SetText(val text: String, val caretOffset: Int?) : ShortcutEdit {
     override val clears = setOf(ShortcutRefusal.EmptyText)
 
-    override fun applied(to: ShortcutFields) = to.copy(text = text)
+    override fun applied(to: ShortcutFields) =
+      to.copy(text = text, caretOffset = text.storedCaretOffset(caretOffset))
+  }
+
+  data class SetCaret(val caretOffset: Int?) : ShortcutEdit {
+    override val clears = emptySet<ShortcutRefusal>()
+
+    override val clearsNotSaved = false
+
+    override fun applied(to: ShortcutFields) =
+      to.copy(caretOffset = to.text.storedCaretOffset(caretOffset))
   }
 }
 
@@ -91,7 +104,11 @@ class ShortcutSessions {
     sessions.update(route) { session ->
       val unsaved = (session.unsaved ?: latestStored?.let(::unsavedCopyOf))
         ?.takeUnless { it.isSaving } ?: return@update session
-      session.copy(unsaved = unsaved.edited(edit), notSaved = null, refusals = session.refusals - edit.clears)
+      session.copy(
+        unsaved = unsaved.edited(edit),
+        notSaved = if (edit.clearsNotSaved) null else session.notSaved,
+        refusals = session.refusals - edit.clears,
+      )
     }
 
   fun discard(route: ShortcutButtonRoute) = when (route) {

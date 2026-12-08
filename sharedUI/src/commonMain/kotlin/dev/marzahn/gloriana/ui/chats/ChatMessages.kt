@@ -117,10 +117,16 @@ internal fun ChatMessages(
       verticalArrangement = Arrangement.spacedBy(spacing.s16, Alignment.Top),
     ) {
       if (lastCovered == null) {
-        messageRows(newestFirst, context, motion)
+        if (newestFirst.isNotEmpty()) {
+          latestMessageRow(newestFirst.first(), context, motion, list)
+          messageRows(newestFirst.drop(1), context, motion)
+        }
       } else {
         val (verbatim, covered) = newestFirst.partition { it.position == null || it.position > lastCovered }
-        messageRows(verbatim, context, motion)
+        if (verbatim.isNotEmpty()) {
+          latestMessageRow(verbatim.first(), context, motion, list)
+          messageRows(verbatim.drop(1), context, motion)
+        }
         item(key = "summary-divider") {
           SummaryDivider(page.summary.countdown, actions.onOpenSummary, animatedItem(motion))
         }
@@ -142,7 +148,7 @@ private fun LazyListScope.messageRows(
   }
 }
 
-private fun LazyItemScope.animatedItem(motion: MotionToken?): Modifier = Modifier.animateItem(
+internal fun LazyItemScope.animatedItem(motion: MotionToken?): Modifier = Modifier.animateItem(
   fadeInSpec = motion?.tween<Float>(),
   placementSpec = motion?.tween<IntOffset>(),
   fadeOutSpec = motion?.tween<Float>(),

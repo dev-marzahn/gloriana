@@ -1,0 +1,158 @@
+package dev.marzahn.gloriana.ui.settings.shortcuts
+
+import dev.marzahn.gloriana.logic.app.ApplicationScope
+import dev.marzahn.gloriana.logic.settings.LibrarySettings
+import dev.marzahn.gloriana.logic.shortcuts.ShortcutButtons
+import dev.marzahn.gloriana.logic.shortcuts.ShortcutFields
+import dev.marzahn.gloriana.logic.storage.UpdatedAtClock
+import dev.marzahn.gloriana.logic.storage.UuidV7IdFactory
+import dev.marzahn.gloriana.logic.testing.guardedGlorianaDatabase
+import dev.marzahn.gloriana.ui.messages.AppMessages
+import dev.marzahn.gloriana.ui.navigation.Opening
+import dev.marzahn.gloriana.ui.state.SaveFailure
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.setMain
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.io.TempDir
+import java.nio.file.Path
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertIs
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+private class ViewModelFixture(directory: Path) : AutoCloseable {
+  private val database = guardedGlorianaDatabase(directory)
+  private val scope = ApplicationScope(Dispatchers.Unconfined) { throw it }
+  val buttons = ShortcutButtons(LibrarySettings(database, UpdatedAtClock()))
+  val sessions = ShortcutSessions()
+  val commands = ShortcutCommands(buttons, sessions, scope, AppMessages())
+  val viewModel = ShortcutButtonViewModel(buttons, sessions, commands)
+  private val collector = scope.launch { viewModel.state.collect {} }
+
+  suspend fun openNew(): ShortcutButtonRoute.New {
+    val route = ShortcutButtonRoute.New(Opening.fresh(UuidV7IdFactory))
+    viewModel.show(route)
+    viewModel.state.first { it is ShortcutPageState.Shown }
+    return route
+  }
+
+  suspend fun openSaved(fields: ShortcutFields): ShortcutButtonRoute.Saved {
+    val id = UuidV7IdFactory.newId()
+    buttons.create(id, fields)
+    val route = ShortcutButtonRoute.Saved(id)
+    viewModel.show(route)
+    viewModel.state.first { it is ShortcutPageState.Shown }
+    return route
+  }
+
+  fun shown(): ShortcutPageState.Shown = assertIs(viewModel.state.value)
+
+  override fun close() {
+    collector.cancel()
+    scope.cancel()
+    database.close()
+  }
+}
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class ShortcutButtonViewModelTest {
+  @TempDir
+  lateinit var directory: Path
+
+  @BeforeEach
+  fun main() = Dispatchers.setMain(UnconfinedTestDispatcher())
+
+  @AfterEach
+  fun reset() = Dispatchers.resetMain()
+
+  @Test
+  fun savingKeepsTheCaretOffset() = runBlocking {
+    ViewModelFixture(directory).use { fixture ->
+      val route = fixture.openNew()
+
+      fixture.viewModel.on(ShortcutIntent.Edit(ShortcutEdit.SetLabel("OOC")))
+      fixture.viewModel.on(ShortcutIntent.Edit(ShortcutEdit.SetText("(OOC: )", caretOffset = 6)))
+      fixture.viewModel.on(ShortcutIntent.Save)
+
+      val stored = fixture.buttons.button(route.opening.id).first { it != null }
+      assertEquals(6, stored?.fields?.caretOffset)
+    }
+  }
+
+  @Test
+  fun caretAtEndOrUnsetStoresNoneAndDoesNotEnableSave() = runBlocking {
+    ViewModelFixture(directory).use { fixture ->
+      fixture.openSaved(ShortcutFields("OOC", "(OOC: )", caretOffset = null))
+      assertFalse(fixture.shown().canSave)
+
+      fixture.viewModel.on(ShortcutIntent.Edit(ShortcutEdit.SetCaret(7)))
+      assertNull(fixture.shown().fields.caretOffset)
+      assertFalse(fixture.shown().canSave)
+      assertFalse(fixture.shown().losesEditsOnLeave)
+
+      fixture.viewModel.on(ShortcutIntent.Edit(ShortcutEdit.SetCaret(6)))
+      assertTrue(fixture.shown().canSave)
+      assertTrue(fixture.shown().losesEditsOnLeave)
+
+      fixture.viewModel.on(ShortcutIntent.Edit(ShortcutEdit.SetCaret(7)))
+      assertFalse(fixture.shown().canSave)
+      assertFalse(fixture.shown().losesEditsOnLeave)
+    }
+  }
+
+  @Test
+  fun shorteningTextClampsCaretPastTheEndToUnset() = runBlocking {
+    ViewModelFixture(directory).use { fixture ->
+      val route = fixture.openSaved(ShortcutFields("OOC", "(OOC: note)", caretOffset = 8))
+
+      fixture.viewModel.on(ShortcutIntent.Edit(ShortcutEdit.SetText("short", caretOffset = 8)))
+      assertNull(fixture.shown().fields.caretOffset)
+
+      fixture.viewModel.on(ShortcutIntent.Save)
+      val stored = fixture.buttons.button(route.id).first { it?.fields?.text == "short" }
+      assertNull(stored?.fields?.caretOffset)
+    }
+  }
+
+  @Test
+  fun shorteningTextKeepsCaretStillInsideTheText() = runBlocking {
+    ViewModelFixture(directory).use { fixture ->
+      val route = fixture.openSaved(ShortcutFields("OOC", "(OOC: note)", caretOffset = 3))
+
+      fixture.viewModel.on(ShortcutIntent.Edit(ShortcutEdit.SetText("(OOC)", caretOffset = 3)))
+      assertEquals(3, fixture.shown().fields.caretOffset)
+
+      fixture.viewModel.on(ShortcutIntent.Save)
+      val stored = fixture.buttons.button(route.id).first { it?.fields?.text == "(OOC)" }
+      assertEquals(3, stored?.fields?.caretOffset)
+    }
+  }
+
+  @Test
+  fun aCaretOnlyEditLeavesNotSavedFailureVisibleWhileATextEditClearsIt() = runBlocking {
+    ViewModelFixture(directory).use { fixture ->
+      val route = fixture.openSaved(ShortcutFields("OOC", "(OOC: )", caretOffset = null))
+      fixture.viewModel.on(ShortcutIntent.Edit(ShortcutEdit.SetCaret(6)))
+      val saves = fixture.sessions.saves(route)
+      saves.startUnless(ready = { _, _ -> true }, refusal = { null }, refused = { session, _ -> session })
+      saves.notSaved { it.copy(notSaved = SaveFailure.Storage) }
+      assertEquals(SaveFailure.Storage, fixture.shown().session.notSaved)
+
+      fixture.viewModel.on(ShortcutIntent.Edit(ShortcutEdit.SetCaret(3)))
+      assertEquals(SaveFailure.Storage, fixture.shown().session.notSaved)
+
+      fixture.viewModel.on(ShortcutIntent.Edit(ShortcutEdit.SetText("(OOC: !)", caretOffset = 6)))
+      assertNull(fixture.shown().session.notSaved)
+    }
+  }
+}

@@ -7,15 +7,22 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.marzahn.gloriana.logic.shortcuts.SHORTCUT_LABEL_MAX_CHARACTERS
+import dev.marzahn.gloriana.logic.shortcuts.ShortcutFields
 import dev.marzahn.gloriana.logic.shortcuts.ShortcutRefusal
 import dev.marzahn.gloriana.logic.shortcuts.characterCount
+import dev.marzahn.gloriana.logic.shortcuts.characterOffsetAt
+import dev.marzahn.gloriana.logic.shortcuts.storedCaretOffset
 import dev.marzahn.gloriana.ui.components.DefaultDeletion
 import dev.marzahn.gloriana.ui.components.DetailHeader
 import dev.marzahn.gloriana.ui.components.DetailPage
@@ -233,25 +240,52 @@ private fun ButtonPanel(page: ShortcutPageState.Shown, focus: ShortcutFieldFocus
       {
         val textRefusal =
           stringResource(Res.string.shortcut_refused_empty_text).takeIf { ShortcutRefusal.EmptyText in refusals }
-        LabelledField(
-          stringResource(Res.string.shortcut_field_text),
-          hint = AnnotatedString(stringResource(Res.string.shortcut_text_hint)),
-          error = textRefusal,
-        ) {
-          GlorianaTextField(
-            fields.text,
-            { onEdit(ShortcutEdit.SetText(it)) },
-            Modifier.fillMaxWidth().focusRequester(focus.text),
-            enabled = enabled,
-            error = textRefusal,
-            singleLine = false,
-            minLines = 3,
-          )
-        }
+        ShortcutTextField(page.route, fields, enabled, textRefusal, focus.text, onEdit)
       },
     ),
   )
 }
+
+@Composable
+private fun ShortcutTextField(
+  route: ShortcutButtonRoute,
+  fields: ShortcutFields,
+  enabled: Boolean,
+  error: String?,
+  focusRequester: FocusRequester,
+  onEdit: (ShortcutEdit) -> Unit,
+) {
+  var edited by remember(route) { mutableStateOf(TextFieldValue(fields.text, TextRange(fields.caretIndex))) }
+  val shown = if (edited.text == fields.text && edited.caretOffset() == fields.caretOffset) {
+    edited
+  } else {
+    TextFieldValue(fields.text, TextRange(fields.caretIndex))
+  }
+  LabelledField(
+    stringResource(Res.string.shortcut_field_text),
+    hint = AnnotatedString(stringResource(Res.string.shortcut_text_hint)),
+    error = error,
+  ) {
+    GlorianaTextField(
+      shown,
+      { changed ->
+        edited = changed
+        val caretOffset = changed.caretOffset()
+        when {
+          changed.text != fields.text -> onEdit(ShortcutEdit.SetText(changed.text, caretOffset))
+          caretOffset != fields.caretOffset -> onEdit(ShortcutEdit.SetCaret(caretOffset))
+        }
+      },
+      Modifier.fillMaxWidth().focusRequester(focusRequester),
+      enabled = enabled,
+      error = error,
+      singleLine = false,
+      minLines = 3,
+    )
+  }
+}
+
+private fun TextFieldValue.caretOffset(): Int? = text.storedCaretOffset(text.characterOffsetAt(selection.max))
 
 @Composable
 private fun labelRefusal(refusals: Set<ShortcutRefusal>): String? = when {

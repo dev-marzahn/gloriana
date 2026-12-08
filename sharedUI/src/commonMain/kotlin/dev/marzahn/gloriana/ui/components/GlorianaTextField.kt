@@ -122,63 +122,107 @@ fun GlorianaTextField(
   trailing: (@Composable () -> Unit)? = null,
   selectAll: Boolean = false,
 ) {
-  val colors = GlorianaTheme.colors
-  val interactionSource = remember { MutableInteractionSource() }
-  val fieldColors = glorianaFieldColors()
-  val isError = error != null
-  val shape = GlorianaTheme.shapes.control
   var edited by remember { mutableStateOf(TextFieldValue(value, TextRange(value.length))) }
   val shown = if (edited.text == value) edited else TextFieldValue(value, TextRange(value.length))
   LaunchedEffect(selectAll) { if (selectAll) edited = TextFieldValue(value, TextRange(0, value.length)) }
-  val selection = TextSelectionColors(colors.accent, colors.accent.copy(alpha = SELECTION_ALPHA))
-  val metrics = FieldMetrics.of(GlorianaTheme.widthClass)
-  CompositionLocalProvider(LocalTextSelectionColors provides selection) {
-  BasicTextField(
+  GlorianaTextField(
     value = shown,
     onValueChange = { changed ->
       edited = changed
       if (changed.text != value) onValueChange(changed.text)
     },
-    modifier = modifier
-      .defaultMinSize(minHeight = metrics.minHeight)
-      .semantics { if (error != null) error(error) },
+    modifier = modifier,
     enabled = enabled,
     readOnly = readOnly,
-    textStyle = textStyle.copy(color = colors.text.disabledUnless(enabled)),
-    cursorBrush = SolidColor(if (isError) colors.dangerText else colors.accent),
-    visualTransformation = visualTransformation,
-    keyboardOptions = keyboardOptions,
-    keyboardActions = keyboardActions,
-    interactionSource = interactionSource,
+    placeholderSlot = placeholderSlot,
+    error = error,
     singleLine = singleLine,
     minLines = minLines,
     maxLines = maxLines,
-  ) { innerTextField ->
-    OutlinedTextFieldDefaults.DecorationBox(
+    textStyle = textStyle,
+    visualTransformation = visualTransformation,
+    keyboardOptions = keyboardOptions,
+    keyboardActions = keyboardActions,
+    suffix = suffix,
+    trailing = trailing,
+  )
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun GlorianaTextField(
+  value: TextFieldValue,
+  onValueChange: (TextFieldValue) -> Unit,
+  modifier: Modifier = Modifier,
+  enabled: Boolean = true,
+  readOnly: Boolean = false,
+  placeholderSlot: (@Composable () -> Unit)? = null,
+  error: String? = null,
+  singleLine: Boolean = true,
+  minLines: Int = if (singleLine) 1 else MULTI_LINE_LEAST,
+  maxLines: Int = if (singleLine) 1 else MULTI_LINE_MOST,
+  textStyle: TextStyle = GlorianaTheme.type.material.bodyLarge,
+  visualTransformation: VisualTransformation = VisualTransformation.None,
+  keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
+  keyboardActions: KeyboardActions = KeyboardActions.Default,
+  suffix: String? = null,
+  trailing: (@Composable () -> Unit)? = null,
+) {
+  val colors = GlorianaTheme.colors
+  val interactionSource = remember { MutableInteractionSource() }
+  val fieldColors = glorianaFieldColors()
+  val isError = error != null
+  val shape = GlorianaTheme.shapes.control
+  val selection = TextSelectionColors(colors.accent, colors.accent.copy(alpha = SELECTION_ALPHA))
+  val metrics = FieldMetrics.of(GlorianaTheme.widthClass)
+  CompositionLocalProvider(LocalTextSelectionColors provides selection) {
+    BasicTextField(
       value = value,
-      innerTextField = innerTextField,
+      onValueChange = onValueChange,
+      modifier = modifier
+        .defaultMinSize(minHeight = metrics.minHeight)
+        .semantics { if (error != null) error(error) },
       enabled = enabled,
-      singleLine = singleLine,
+      readOnly = readOnly,
+      textStyle = textStyle.copy(color = colors.text.disabledUnless(enabled)),
+      cursorBrush = SolidColor(if (isError) colors.dangerText else colors.accent),
       visualTransformation = visualTransformation,
+      keyboardOptions = keyboardOptions,
+      keyboardActions = keyboardActions,
       interactionSource = interactionSource,
-      isError = isError,
-      placeholder = placeholderSlot?.let { slot -> { ProvideTextStyle(textStyle, slot) } },
-      suffix = if (suffix == null && trailing == null) null else { { FieldEnd(suffix, textStyle, trailing, metrics) } },
-      colors = fieldColors,
-      contentPadding = metrics.padding(singleLine, endsInButton = trailing != null),
-      container = {
-        OutlinedTextFieldDefaults.Container(
-          enabled = enabled,
-          isError = isError,
-          interactionSource = interactionSource,
-          colors = fieldColors,
-          shape = shape,
-          focusedBorderThickness = ErrorOutline,
-          unfocusedBorderThickness = if (isError) ErrorOutline else RestOutline,
-        )
-      },
-    )
-  }
+      singleLine = singleLine,
+      minLines = minLines,
+      maxLines = maxLines,
+    ) { innerTextField ->
+      OutlinedTextFieldDefaults.DecorationBox(
+        value = value.text,
+        innerTextField = innerTextField,
+        enabled = enabled,
+        singleLine = singleLine,
+        visualTransformation = visualTransformation,
+        interactionSource = interactionSource,
+        isError = isError,
+        placeholder = placeholderSlot?.let { slot -> { ProvideTextStyle(textStyle, slot) } },
+        suffix = if (suffix == null && trailing == null) {
+          null
+        } else {
+          { FieldEnd(suffix, textStyle, trailing, metrics) }
+        },
+        colors = fieldColors,
+        contentPadding = metrics.padding(singleLine, endsInButton = trailing != null),
+        container = {
+          OutlinedTextFieldDefaults.Container(
+            enabled = enabled,
+            isError = isError,
+            interactionSource = interactionSource,
+            colors = fieldColors,
+            shape = shape,
+            focusedBorderThickness = ErrorOutline,
+            unfocusedBorderThickness = if (isError) ErrorOutline else RestOutline,
+          )
+        },
+      )
+    }
   }
 }
 

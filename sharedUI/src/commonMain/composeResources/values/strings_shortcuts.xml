@@ -70,7 +70,7 @@
     <string name="shortcut_label_hint">On the button. Keep it short.</string>
     <string name="shortcut_label_count">%1$d of %2$d</string>
     <string name="shortcut_field_text">Text</string>
-    <string name="shortcut_text_hint">Goes in at the cursor as written.</string>
+    <string name="shortcut_text_hint">Goes in as written. The cursor lands where you leave it.</string>
     <string name="shortcut_refused_empty_label">Give the button a label.</string>
     <string name="shortcut_refused_long_label">Keep it to 40 characters.</string>
     <string name="shortcut_refused_empty_text">Give the button some text to insert.</string>
