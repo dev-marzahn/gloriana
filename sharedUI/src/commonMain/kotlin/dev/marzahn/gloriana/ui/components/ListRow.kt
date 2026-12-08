@@ -54,7 +54,7 @@ sealed interface RowLine {
 
   data class Styled(val text: AnnotatedString) : RowLine
 
-  data class Explanation(val text: String) : RowLine
+  data class Explanation(val text: String, val tone: LineTone? = null) : RowLine
 
   data class Running(val text: String) : RowLine
 
@@ -104,15 +104,27 @@ private val DotSlot = 14.dp
 private val Dot = 8.dp
 private val DotHalo = 3.dp
 
-private fun Modifier.rowClick(selection: RowSelection, shape: Shape, onClick: (() -> Unit)?): Modifier {
+private fun Modifier.rowClick(
+  selection: RowSelection,
+  shape: Shape,
+  enabled: Boolean,
+  onClick: (() -> Unit)?,
+): Modifier {
   val indication = GlorianaIndication(shape)
   return if (onClick == null) {
     this
   } else if (selection == RowSelection.NotSelectable) {
-    clickable(interactionSource = null, indication = indication, role = Role.Button, onClick = onClick)
+    clickable(
+      enabled = enabled,
+      interactionSource = null,
+      indication = indication,
+      role = Role.Button,
+      onClick = onClick,
+    )
   } else {
     selectable(
       selected = selection == RowSelection.Selected,
+      enabled = enabled,
       interactionSource = null,
       indication = indication,
       onClick = onClick,
@@ -133,6 +145,7 @@ fun ListRow(
   nameMark: (@Composable () -> Unit)? = null,
   thirdLine: RowLine? = null,
   trailing: (@Composable () -> Unit)? = null,
+  enabled: Boolean = true,
 ) {
   val colors = GlorianaTheme.colors
   val spacing = GlorianaTheme.spacing
@@ -144,7 +157,7 @@ fun ListRow(
   Row(
     modifier
       .fillMaxWidth()
-      .rowClick(selection, shape, onClick)
+      .rowClick(selection, shape, enabled, onClick)
       .background(fill, shape)
       .border(1.dp, ring, shape)
       .heightIn(min = density.rowHeight)
@@ -159,16 +172,16 @@ fun ListRow(
           name,
           Modifier.weight(1f, fill = false),
           style = type.titleMedium,
-          color = colors.text,
+          color = colors.text.disabledUnless(enabled),
           maxLines = 1,
           overflow = TextOverflow.Ellipsis,
         )
         nameMark?.invoke()
       }
-      line?.let { RowLineText(it, type.bodyMedium, plainTone = LineTone.Muted) }
-      thirdLine?.let { RowLineText(it, type.bodySmall, plainTone = LineTone.Subtle) }
+      line?.let { RowLineText(it, type.bodyMedium, plainTone = LineTone.Muted, enabled = enabled) }
+      thirdLine?.let { RowLineText(it, type.bodySmall, plainTone = LineTone.Subtle, enabled = enabled) }
     }
-    if (time != null) Text(time, style = type.labelSmall, color = colors.textSubtle)
+    if (time != null) Text(time, style = type.labelSmall, color = colors.textSubtle.disabledUnless(enabled))
     trailing?.invoke()
   }
 }
@@ -204,13 +217,18 @@ private val ListDensity.tileIconSize: Dp
   }
 
 @Composable
-fun RowTile(icon: DrawableResource, density: ListDensity, modifier: Modifier = Modifier) {
+fun RowTile(icon: DrawableResource, density: ListDensity, modifier: Modifier = Modifier, enabled: Boolean = true) {
   val colors = GlorianaTheme.colors
   Box(
     modifier.size(density.tileSize).background(colors.surface2, GlorianaTheme.shapes.control),
     contentAlignment = Alignment.Center,
   ) {
-    Icon(painterResource(icon), null, Modifier.size(density.tileIconSize), tint = colors.textMuted)
+    Icon(
+      painterResource(icon),
+      null,
+      Modifier.size(density.tileIconSize),
+      tint = colors.textMuted.disabledUnless(enabled),
+    )
   }
 }
 
@@ -234,26 +252,38 @@ private fun LineTone.color(): Color {
 }
 
 @Composable
-private fun RowLineText(line: RowLine, style: TextStyle, plainTone: LineTone) {
+private fun RowLineText(line: RowLine, style: TextStyle, plainTone: LineTone, enabled: Boolean) {
   val colors = GlorianaTheme.colors
   when (line) {
     is RowLine.Plain -> {
-      val color = (line.tone ?: plainTone).color()
+      val color = (line.tone ?: plainTone).color().disabledUnless(enabled)
       Text(line.text, style = style, color = color, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
-    is RowLine.Styled ->
-      Text(line.text, style = style, color = plainTone.color(), maxLines = 1, overflow = TextOverflow.Ellipsis)
-    is RowLine.Explanation -> Text(line.text, style = style, color = plainTone.color())
+    is RowLine.Styled -> Text(
+      line.text,
+      style = style,
+      color = plainTone.color().disabledUnless(enabled),
+      maxLines = 1,
+      overflow = TextOverflow.Ellipsis,
+    )
+    is RowLine.Explanation ->
+      Text(line.text, style = style, color = (line.tone ?: plainTone).color().disabledUnless(enabled))
     is RowLine.Running -> Row(verticalAlignment = Alignment.CenterVertically) {
       RunningDot()
       Spacer(Modifier.width(GlorianaTheme.spacing.s6))
-      Text(line.text, style = style, color = colors.accentText, maxLines = 1, overflow = TextOverflow.Ellipsis)
+      Text(
+        line.text,
+        style = style,
+        color = colors.accentText.disabledUnless(enabled),
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+      )
     }
     is RowLine.Flagged -> Row(
       verticalAlignment = Alignment.CenterVertically,
       horizontalArrangement = Arrangement.spacedBy(GlorianaTheme.spacing.s6),
     ) {
-      val tint = line.tone.color()
+      val tint = line.tone.color().disabledUnless(enabled)
       Icon(painterResource(line.icon), null, Modifier.size(FlagIconSize), tint = tint)
       Text(line.text, style = style, color = tint, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }

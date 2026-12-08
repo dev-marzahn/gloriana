@@ -6,12 +6,21 @@ data class TaskProgress(val done: Int, val of: Int) {
   val current: Int get() = minOf(done + 1, of)
 }
 
+enum class ImportSource {
+  Characters,
+  TavoBackup,
+}
+
 sealed interface TaskNotice {
   data class Reply(val chatId: Uuid) : TaskNotice
 
   data class Summary(val chatId: Uuid) : TaskNotice
 
-  data class Import(val progress: TaskProgress, val needsAnswer: Boolean) : TaskNotice
+  data class Import(
+    val progress: TaskProgress,
+    val needsAnswer: Boolean,
+    val source: ImportSource = ImportSource.Characters,
+  ) : TaskNotice
 }
 
 sealed interface BackgroundNotice {
@@ -25,9 +34,13 @@ sealed interface BackgroundNotice {
 
   data class Summaries(val chats: Int) : BackgroundNotice
 
-  data class Import(val progress: TaskProgress, val replyChats: Int) : BackgroundNotice
+  data class Import(
+    val progress: TaskProgress,
+    val replyChats: Int,
+    val source: ImportSource = ImportSource.Characters,
+  ) : BackgroundNotice
 
-  data object ImportNeedsAnswer : BackgroundNotice
+  data class ImportNeedsAnswer(val source: ImportSource = ImportSource.Characters) : BackgroundNotice
 
   companion object {
     fun of(running: List<TaskNotice>): BackgroundNotice {
@@ -35,8 +48,8 @@ sealed interface BackgroundNotice {
       val summaryChats = running.filterIsInstance<TaskNotice.Summary>().map { it.chatId }.distinct()
       val import = running.firstNotNullOfOrNull { it as? TaskNotice.Import }
       return when {
-        import?.needsAnswer == true -> ImportNeedsAnswer
-        import != null -> Import(import.progress, replyChats.size)
+        import?.needsAnswer == true -> ImportNeedsAnswer(import.source)
+        import != null -> Import(import.progress, replyChats.size, import.source)
         replyChats.size == 1 -> OneReply(replyChats.single())
         replyChats.isNotEmpty() -> Replies(replyChats.size)
         summaryChats.size == 1 -> OneSummary(summaryChats.single())

@@ -103,7 +103,7 @@ class ShellTest {
     settings: @Composable () -> Unit = {
       SettingsContent(
         SettingsState(ConnectionsList.Loaded(emptyList())),
-        SettingsActions(onOpen = {}, onCreate = {}, onIntent = {}),
+        SettingsActions(onOpen = {}, onCreate = {}, onIntent = {}, onPickTavoBackup = {}),
         selected = null,
         rows = RowsShown.None,
         moves = rememberUnstoredMoves(),

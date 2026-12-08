@@ -11,6 +11,8 @@ import dev.marzahn.gloriana.logic.characters.ImportFailure
 import dev.marzahn.gloriana.logic.characters.ImportedCard
 import dev.marzahn.gloriana.logic.characters.SizeLimit
 import dev.marzahn.gloriana.logic.characters.card.CardJsonRead
+import dev.marzahn.gloriana.logic.characters.card.ParsedCard
+import dev.marzahn.gloriana.logic.files.EntryLargerThanDeclared
 import dev.marzahn.gloriana.logic.files.JSON_FILE_LIMIT_BYTES
 import dev.marzahn.gloriana.logic.files.LimitedRead
 import dev.marzahn.gloriana.logic.files.OpenedFile
@@ -33,17 +35,13 @@ private val ZIP_MAGIC = listOf(byteArrayOf(0x50, 0x4B, 0x03, 0x04), byteArrayOf(
 internal class JvmCardReader(private val store: AssetStore) : CardReader {
   override fun read(file: PickedFile): CardFileRead = when (val opened = file.open()) {
     OpenedFile.Unavailable -> CardFileRead.Failed(ImportFailure.CantBeOpened)
-    is OpenedFile.Opened -> {
-      val staging = Staging(store)
-      var result: CardFileRead? = null
-      try {
-        result = opened.source.asSourceStream().buffered().use { input -> readGuarded(file.name, input, staging) }
-        result
-      } finally {
-        if (result !is CardFileRead.Card) staging.discardAll()
-      }
+    is OpenedFile.Opened -> withStaging(store) { staging ->
+      opened.source.asSourceStream().buffered().use { input -> readGuarded(file.name, input, staging) }
     }
   }
+
+  override fun readWithCardJson(cardJson: ByteArray, avatarFile: PickedFile?): CardFileRead =
+    CardJsonAvatarReader(store, ::sniff).read(cardJson, avatarFile)
 
   private fun readGuarded(name: String, input: BufferedInputStream, staging: Staging): CardFileRead =
     guarded(unreadable = ImportFailure.NotACharacterCard) {
@@ -51,22 +49,8 @@ internal class JvmCardReader(private val store: AssetStore) : CardReader {
       guarded(kind.unreadable) { readKind(kind, name, input, staging) }
     }
 
-  @Suppress("TooGenericExceptionCaught")
-  private fun guarded(unreadable: ImportFailure, read: () -> CardFileRead): CardFileRead = try {
-    read()
-  } catch (_: SourceReadException) {
-    CardFileRead.Failed(ImportFailure.CantBeOpened)
-  } catch (_: StorageFullException) {
-    CardFileRead.Failed(ImportFailure.StorageFull)
-  } catch (_: StoreIoException) {
-    CardFileRead.Failed(ImportFailure.CouldNotSave)
-  } catch (_: EntryLargerThanDeclared) {
-    CardFileRead.Failed(ImportFailure.Unsafe)
-  } catch (_: IOException) {
-    CardFileRead.Failed(unreadable)
-  } catch (_: RuntimeException) {
-    CardFileRead.Failed(unreadable)
-  }
+  private fun guarded(unreadable: ImportFailure, read: () -> CardFileRead): CardFileRead =
+    guardedCardRead(unreadable, CardFileRead::Failed, read)
 
   private fun sniff(input: BufferedInputStream): FileKind {
     input.mark(SNIFF_LENGTH)
@@ -107,3 +91,121 @@ internal class JvmCardReader(private val store: AssetStore) : CardReader {
 
 internal fun ByteArray.startsWith(prefix: ByteArray) =
   size >= prefix.size && prefix.indices.all { this[it] == prefix[it] }
+
+private fun withStaging(store: AssetStore, read: (Staging) -> CardFileRead): CardFileRead {
+  val staging = Staging(store)
+  var result: CardFileRead? = null
+  return try {
+    read(staging).also { result = it }
+  } finally {
+    if (result !is CardFileRead.Card) staging.discardAll()
+  }
+}
+
+@Suppress("TooGenericExceptionCaught")
+private fun <T> guardedCardRead(unreadable: ImportFailure, onFailure: (ImportFailure) -> T, read: () -> T): T = try {
+  read()
+} catch (_: SourceReadException) {
+  onFailure(ImportFailure.CantBeOpened)
+} catch (_: StorageFullException) {
+  onFailure(ImportFailure.StorageFull)
+} catch (_: StoreIoException) {
+  onFailure(ImportFailure.CouldNotSave)
+} catch (_: EntryLargerThanDeclared) {
+  onFailure(ImportFailure.Unsafe)
+} catch (_: IOException) {
+  onFailure(unreadable)
+} catch (_: RuntimeException) {
+  onFailure(unreadable)
+}
+
+private class CardJsonAvatarReader(
+  private val store: AssetStore,
+  private val sniff: (BufferedInputStream) -> FileKind,
+) {
+  fun read(cardJson: ByteArray, avatarFile: PickedFile?): CardFileRead = when (val card = CardJson.read(cardJson)) {
+    is CardJsonRead.Card -> if (avatarFile == null) {
+      jsonOnly(card.card)
+    } else {
+      readWithAvatarFile(card.card, avatarFile)
+    }
+    CardJsonRead.Damaged -> CardFileRead.Failed(ImportFailure.Damaged(DamagedAs.Json))
+    CardJsonRead.NotACard -> CardFileRead.Failed(ImportFailure.NotACharacterCard)
+  }
+
+  private fun jsonOnly(base: ParsedCard): CardFileRead =
+    CardFileRead.Card(ImportedCard.JsonOnly(base, base.assets.map { it.toAsset(stored = null) }))
+
+  private fun readWithAvatarFile(base: ParsedCard, avatarFile: PickedFile): CardFileRead =
+    when (val opened = avatarFile.open()) {
+      OpenedFile.Unavailable -> jsonOnly(base)
+      is OpenedFile.Opened -> withStaging(store) { staging ->
+        opened.source.asSourceStream().buffered().use { input ->
+          readAvatarStream(base, avatarFile, input, staging)
+        }
+      }
+    }
+
+  private fun readAvatarStream(
+    base: ParsedCard,
+    avatarFile: PickedFile,
+    input: BufferedInputStream,
+    staging: Staging,
+  ): CardFileRead = when (val kind = sniff(input)) {
+    FileKind.Png -> mergePngAvatar(base, avatarFile, input, staging, kind)
+    else -> guardedCardRead(ImportFailure.CouldNotSave, CardFileRead::Failed) {
+      stageStreamAvatar(base, input, staging)
+    }
+  }
+
+  private fun mergePngAvatar(
+    base: ParsedCard,
+    avatarFile: PickedFile,
+    input: BufferedInputStream,
+    staging: Staging,
+    kind: FileKind,
+  ): CardFileRead {
+    val png = guardedCardRead(kind.unreadable, PngCardRead::Failed) { PngCardReader(staging).readPng(input) }
+    return when (png) {
+      is PngCardRead.Card -> CardFileRead.Card(png.card.withOverlay(base))
+      is PngCardRead.Failed -> when {
+        png.reason == ImportFailure.NotACharacterCard -> {
+          staging.discardAll()
+          stagePlainAvatar(base, avatarFile)
+        }
+        png.reason.isStorageError() -> CardFileRead.Failed(png.reason)
+        else -> {
+          staging.discardAll()
+          jsonOnly(base)
+        }
+      }
+    }
+  }
+
+  private fun stagePlainAvatar(base: ParsedCard, avatarFile: PickedFile): CardFileRead =
+    when (val reopened = avatarFile.open()) {
+      OpenedFile.Unavailable -> jsonOnly(base)
+      is OpenedFile.Opened -> withStaging(store) { staging ->
+        reopened.source.asSourceStream().buffered().use { input ->
+          guardedCardRead(ImportFailure.CouldNotSave, CardFileRead::Failed) {
+            stageStreamAvatar(base, input, staging)
+          }
+        }
+      }
+    }
+
+  private fun stageStreamAvatar(base: ParsedCard, input: BufferedInputStream, staging: Staging): CardFileRead {
+    val avatar = staging.file { out -> input.copyTo(out) }
+    return CardFileRead.Card(
+      ImportedCard.WithFiles(
+        parsed = base,
+        avatar = avatar.hash,
+        assets = base.assets.map { it.toAsset(stored = null) },
+        staged = staging.keep(listOf(avatar)),
+      ),
+    )
+  }
+}
+
+private fun ImportFailure.isStorageError(): Boolean =
+  this == ImportFailure.StorageFull || this == ImportFailure.CouldNotSave

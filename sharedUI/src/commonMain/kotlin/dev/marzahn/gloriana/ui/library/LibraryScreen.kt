@@ -117,6 +117,7 @@ private fun CharactersLibrary(
   viewModel: LibraryViewModel = koinViewModel(),
 ) {
   val state by viewModel.state.collectAsStateWithLifecycle()
+  val otherImportRunning by viewModel.otherImportRunning.collectAsStateWithLifecycle()
   val navigator = LocalShellNavigator.current
   val onWorkbench = GlorianaTheme.widthClass.navigation == Navigation.Workbench
   val picker = rememberFilePicker(CardFiles, viewModel::import)
@@ -144,6 +145,7 @@ private fun CharactersLibrary(
       onImport = { creating = false; picker.pick() },
       onWrite = { creating = false; navigator.writeCharacter(ids) },
       onDismiss = { creating = false },
+      importDisabled = otherImportRunning,
     )
   }
   previewing?.let { id ->
@@ -184,7 +186,12 @@ internal fun LibraryContent(
         icon = Res.drawable.ic_person_add,
         heading = stringResource(Res.string.library_empty),
         text = stringResource(Res.string.library_empty_text),
-        action = EmptyAction(stringResource(Res.string.create), Res.drawable.ic_add_20, actions.onCreate),
+        action = EmptyAction(
+          stringResource(Res.string.create),
+          Res.drawable.ic_add_20,
+          actions.onCreate,
+          enabled = true,
+        ),
       ),
     )
     LibraryState.Loading -> TopLevelContent.Items(nothingPicked, gridMargin(), onCreate = actions.onCreate) { header ->
@@ -248,7 +255,9 @@ private fun LazyGridScope.shown(
   selected: Uuid?,
 ) {
   state.imports.note?.let { note ->
-    wide("note") { ImportNoteCard(note, actions.onChooseFiles, actions.onDismissNote) }
+    wide("note") {
+      ImportNoteCard(note, actions.onChooseFiles, actions.onDismissNote, importDisabled = state.otherImportRunning)
+    }
   }
   if (state.importRefused) {
     wide("refused") {

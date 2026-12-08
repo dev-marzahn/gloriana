@@ -11,7 +11,7 @@ import dev.marzahn.gloriana.ui.characters.ImportNote
 import dev.marzahn.gloriana.ui.components.NoteCard
 import dev.marzahn.gloriana.ui.components.NoteLine
 import dev.marzahn.gloriana.ui.components.boldThenPlain
-import dev.marzahn.gloriana.ui.components.GlorianaButton
+import dev.marzahn.gloriana.ui.files.GatedImportButton
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.import_choose_again
 import dev.marzahn.gloriana.ui.resources.import_choose_another
@@ -75,7 +75,13 @@ fun failureMessage(failed: FailedFile, headlineBold: Boolean): AnnotatedString {
 }
 
 @Composable
-fun ImportNoteCard(note: ImportNote, onChoose: () -> Unit, onDismiss: () -> Unit, modifier: Modifier = Modifier) {
+fun ImportNoteCard(
+  note: ImportNote,
+  onChoose: () -> Unit,
+  onDismiss: () -> Unit,
+  importDisabled: Boolean,
+  modifier: Modifier = Modifier,
+) {
   when (note) {
     is ImportNote.Failed -> {
       val single = note.picked == 1
@@ -89,7 +95,7 @@ fun ImportNoteCard(note: ImportNote, onChoose: () -> Unit, onDismiss: () -> Unit
       NoteCard(modifier, onDismiss) {
         headline?.let { NoteLine(boldThenPlain(it, null)) }
         note.failures.forEach { NoteLine(failureMessage(it, headlineBold = single)) }
-        GlorianaButton(stringResource(button), onChoose)
+        GatedImportButton(stringResource(button), onChoose, disabled = importDisabled)
       }
     }
     is ImportNote.TimedOut -> NoteCard(modifier, onDismiss) {
@@ -97,7 +103,7 @@ fun ImportNoteCard(note: ImportNote, onChoose: () -> Unit, onDismiss: () -> Unit
       NoteLine(boldThenPlain(headline, stringResource(Res.string.import_timed_out_text)))
       note.cutOff.forEach { NoteLine(AnnotatedString(it)) }
       note.failures.forEach { NoteLine(failureMessage(it, headlineBold = false)) }
-      GlorianaButton(stringResource(Res.string.import_choose_again), onChoose)
+      GatedImportButton(stringResource(Res.string.import_choose_again), onChoose, disabled = importDisabled)
     }
   }
 }

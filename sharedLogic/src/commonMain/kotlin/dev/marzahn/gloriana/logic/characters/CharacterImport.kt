@@ -3,7 +3,7 @@ package dev.marzahn.gloriana.logic.characters
 import kotlin.uuid.Uuid
 
 sealed interface FileImportResult {
-  data class Imported(val id: Uuid) : FileImportResult
+  data class Imported(val id: Uuid, val copied: Boolean) : FileImportResult
 
   data class Updated(val id: Uuid) : FileImportResult
 

@@ -10,6 +10,7 @@ import dev.marzahn.gloriana.android.tasks.AndroidKeepAlive
 import dev.marzahn.gloriana.android.tasks.NoticeDrawing
 import dev.marzahn.gloriana.android.tasks.TaskServiceStart
 import dev.marzahn.gloriana.android.tasks.WakeLocks
+import dev.marzahn.gloriana.logic.assets.CacheDirectory
 import dev.marzahn.gloriana.logic.assets.LibraryDirectory
 import dev.marzahn.gloriana.logic.characters.AvatarTranscoder
 import dev.marzahn.gloriana.logic.connection.api.LocalNetworkAccess
@@ -28,6 +29,7 @@ private val androidPlatformModule = module {
   single { androidGlorianaDatabase(androidContext()) }
   single { androidContextLogDatabase(androidContext()) }
   single<LibraryDirectory> { LibraryDirectory { androidContext().filesDir.toPath() } }
+  single<CacheDirectory> { CacheDirectory { androidContext().cacheDir.toPath() } }
   single<DebuggableBuild> {
     DebuggableBuild { androidContext().applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0 }
   }

@@ -13,6 +13,9 @@ import dev.marzahn.gloriana.logic.tasks.ProcessHold
 import dev.marzahn.gloriana.logic.tasks.TaskNotice
 import dev.marzahn.gloriana.logic.tasks.TaskProgress
 import dev.marzahn.gloriana.logic.tasks.TaskRunner
+import dev.marzahn.gloriana.ui.files.ActiveImports
+import dev.marzahn.gloriana.ui.files.ImportLease
+import dev.marzahn.gloriana.ui.files.RunningImport
 import dev.marzahn.gloriana.ui.messages.AppMessage
 import dev.marzahn.gloriana.ui.messages.AppMessages
 import dev.marzahn.gloriana.ui.messages.MessageAction
@@ -46,7 +49,7 @@ import org.jetbrains.compose.resources.getString
 import kotlin.concurrent.Volatile
 import kotlin.uuid.Uuid
 
-private class Pick(val files: List<PickedFile>, val keys: List<Long>) {
+private class Pick(val files: List<PickedFile>, val keys: List<Long>, val lease: ImportLease) {
   val results = arrayOfNulls<FileImportResult>(files.size)
 
   val names: List<String> get() = files.map { it.name }
@@ -109,6 +112,7 @@ class CharacterImports(
   private val scope: ApplicationScope,
   messages: AppMessages,
   private val log: ProblemLog,
+  private val activeImports: ActiveImports,
 ) {
   private val mutableState = MutableStateFlow(ImportState())
   private val announcer = ImportAnnouncer(messages, importer)
@@ -125,18 +129,22 @@ class CharacterImports(
     imports.running.isNotEmpty() && hold == ProcessHold.Refused
   }.distinctUntilChanged()
 
+  val otherImportRunning: Flow<Boolean> = activeImports.otherRunning(RunningImport.Characters)
+
   private val inLibrary: Boolean get() = pages.shown
 
   suspend fun openPagesWhileShown(open: (Uuid) -> Unit): Nothing = pages.openWhileShown(open)
 
-  fun start(files: List<PickedFile>) {
-    if (files.isEmpty()) return
+  fun start(files: List<PickedFile>): Boolean {
+    val lease = if (files.isEmpty()) null else activeImports.claim(RunningImport.Characters, reentrant = true)
+    if (lease == null) return false
     val keys = files.map { nextKey++ }
     val tiles = files.mapIndexed { index, file ->
       RunningFile(keys[index], file.name, RunningStatus.Waiting, position = index + 1, of = files.size)
     }
     mutableState.update { it.copy(running = it.running + tiles, note = null) }
-    queues.enqueue(Pick(files, keys))
+    queues.enqueue(Pick(files, keys, lease))
+    return true
   }
 
   fun answer(answer: AlreadyInLibraryAnswer) {
@@ -155,14 +163,18 @@ class CharacterImports(
     var pick = queue.head ?: return
     while (true) {
       val importing = pick
-      val finished = failingAs({ cause ->
-        log.record("A Character Card import failed; its unfinished files are reported as not saved", cause)
-        false
-      }) {
-        importer.import(importing.files, { question -> ask(question, importing.keys, queue) }) { index, status ->
-          onStatus(importing, queue, index, status)
+      val finished = try {
+        failingAs({ cause ->
+          log.record("A Character Card import failed; its unfinished files are reported as not saved", cause)
+          false
+        }) {
+          importer.import(importing.files, { question -> ask(question, importing.keys, queue) }) { index, status ->
+            onStatus(importing, queue, index, status)
+          }
+          true
         }
-        true
+      } finally {
+        importing.lease.release()
       }
       if (!finished) importing.failUnfinished()
       pick = withContext(NonCancellable) {
@@ -174,6 +186,7 @@ class CharacterImports(
 
   private suspend fun reportCutOff(queue: ImportQueue) {
     val cutOff = queue.close()
+    cutOff.forEach { it.lease.release() }
     val outcome = importOutcome(cutOff.flatMap { it.names }, cutOff.flatMap { it.results.toList() }, timedOut = true)
     report(cutOff.flatMap { it.keys }, outcome)
   }

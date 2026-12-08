@@ -76,6 +76,26 @@ class DesktopEnvironmentTest {
     assertEquals(DesktopBuild.Release, withDebuggableProperty("false") { DesktopBuild.current() })
   }
 
+  @Test
+  fun cacheDirectoryFollowsEachPlatform() {
+    assertEquals(
+      Path("/Users/ada/Library/Caches/Gloriana"),
+      environment("Mac OS X", "/Users/ada").cacheDirectory,
+    )
+    assertEquals(
+      Path("C:\\Users\\ada\\AppData\\Local", "Gloriana"),
+      environment("Windows 11", "C:\\Users\\ada", "LOCALAPPDATA" to "C:\\Users\\ada\\AppData\\Local").cacheDirectory,
+    )
+    assertEquals(
+      Path("/cache/ada/Gloriana"),
+      environment("Linux", "/home/ada", "XDG_CACHE_HOME" to "/cache/ada").cacheDirectory,
+    )
+    assertEquals(
+      Path("/home/ada/.cache/Gloriana"),
+      environment("Linux", "/home/ada").cacheDirectory,
+    )
+  }
+
   private fun <T> withDebuggableProperty(value: String?, read: () -> T): T {
     val before = System.getProperty("gloriana.debuggable")
     try {

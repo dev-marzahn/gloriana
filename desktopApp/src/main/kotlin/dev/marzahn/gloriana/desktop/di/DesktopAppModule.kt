@@ -4,6 +4,7 @@ import dev.marzahn.gloriana.desktop.SkiaAvatarTranscoder
 import dev.marzahn.gloriana.desktop.keys.JavaKeyringKeychain
 import dev.marzahn.gloriana.desktop.tasks.DesktopKeepAlive
 import dev.marzahn.gloriana.desktop.tasks.ProcessActivities
+import dev.marzahn.gloriana.logic.assets.CacheDirectory
 import dev.marzahn.gloriana.logic.assets.LibraryDirectory
 import dev.marzahn.gloriana.logic.characters.AvatarTranscoder
 import dev.marzahn.gloriana.logic.connection.api.LocalNetworkAccess
@@ -23,6 +24,7 @@ import org.koin.dsl.module
 
 private val desktopPlatformModule = module {
   single<LibraryDirectory> { LibraryDirectory { DesktopEnvironment.current().dataDirectory } }
+  single<CacheDirectory> { CacheDirectory { DesktopEnvironment.current().cacheDirectory } }
   single { desktopGlorianaDatabase(get<LibraryDirectory>().path()) }
   single { desktopContextLogDatabase(get<LibraryDirectory>().path()) }
   single<DebuggableBuild> { DebuggableBuild { DesktopBuild.current() == DesktopBuild.Debuggable } }

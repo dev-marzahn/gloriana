@@ -12,4 +12,5 @@ val personasModule = module {
   single { PersonaRepository(get(), get(), get(), get()) }
   single { PersonaPrompts(get()) }
   single { PersonaLookup(get(), get()) }
+  single { PersonaImport(get(), get(), get(), get()) }
 }

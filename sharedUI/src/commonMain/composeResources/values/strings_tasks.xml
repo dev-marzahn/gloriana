@@ -9,6 +9,7 @@
         <item quantity="other">Updating Summaries in %1$d chats</item>
     </plurals>
     <string name="task_import_title">Importing Character Cards</string>
+    <string name="task_tavo_import_title">Importing a Tavo backup</string>
     <string name="task_import_progress">%1$d of %2$d</string>
     <plurals name="task_import_progress_and_replies">
         <item quantity="one">%1$d of %2$d, and a reply is being written</item>

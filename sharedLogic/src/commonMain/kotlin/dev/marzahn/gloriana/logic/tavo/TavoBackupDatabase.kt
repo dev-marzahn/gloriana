@@ -1,0 +1,124 @@
+package dev.marzahn.gloriana.logic.tavo
+
+internal class CorruptObjectBoxException(message: String, cause: Throwable? = null) : RuntimeException(message, cause)
+
+internal data class TavoCharacterRow(
+  val id: Long,
+  val name: String,
+  val personality: String,
+  val scenario: String,
+  val firstMessage: String,
+  val exampleMessages: String,
+  val avatar: String,
+  val description: String,
+  val creatorNotes: String,
+  val systemPrompt: String,
+  val postHistoryInstructions: String,
+  val alternateGreetings: List<String>,
+  val tags: List<String>,
+  val creator: String,
+  val characterVersion: String,
+  val extensionsJson: String,
+  val nickname: String,
+  val source: List<String>,
+  val groupOnlyGreetings: List<String>,
+  val creationDate: Long?,
+  val modificationDate: Long?,
+  val creatorNotesMultilingualJson: String,
+)
+
+internal data class TavoPersonaRow(
+  val id: Long,
+  val name: String,
+  val description: String,
+)
+
+internal data class TavoLorebookRow(
+  val id: Long,
+  val name: String,
+  val entriesJson: String,
+)
+
+internal data class TavoPresetRow(
+  val id: Long,
+  val name: String,
+  val basicPromptsJson: String,
+  val entriesJson: String,
+)
+
+internal data class TavoConversationRow(
+  val id: Long,
+  val title: String,
+  val personaId: Long,
+  val overridePresetId: Long,
+  val characterIds: List<Long>,
+  val overrideLorebookIds: List<Long>,
+)
+
+internal data class TavoMessageRow(
+  val id: Long,
+  val conversationId: Long,
+  val characterId: Long,
+  val content: String,
+  val reasoning: String,
+  val hidden: Boolean,
+)
+
+internal data class TavoMessageVariantRow(
+  val id: Long,
+  val conversationId: Long,
+  val floorMessageId: Long,
+  val position: Long,
+  val selected: Boolean,
+  val content: String,
+  val reasoning: String,
+)
+
+internal data class TavoSkippedCounts(val regexCount: Int, val endpointCount: Int)
+
+internal interface TavoDatabase : AutoCloseable {
+  fun characters(): List<TavoCharacterRow>
+
+  fun personas(): List<TavoPersonaRow>
+
+  fun lorebooks(): List<TavoLorebookRow>
+
+  fun presets(): List<TavoPresetRow>
+
+  fun skippedCounts(): TavoSkippedCounts
+
+  fun conversations(): List<TavoConversationRow>
+
+  fun messageIdsByConversation(activeConversationIds: Set<Long>): Map<Long, List<Long>>
+
+  fun variantIdsByConversation(activeConversationIds: Set<Long>): Map<Long, Map<Long, List<Long>>>
+
+  fun readMessage(id: Long): TavoMessageRow?
+
+  fun readMessageVariant(id: Long): TavoMessageVariantRow?
+}
+
+internal sealed interface TavoDatabaseOpenResult {
+  class Opened(val database: TavoDatabase) : TavoDatabaseOpenResult
+
+  data object Absent : TavoDatabaseOpenResult
+
+  data class Failed(val problem: TavoBackupProblem) : TavoDatabaseOpenResult
+}
+
+internal interface TavoDatabaseOpener {
+  fun open(archive: TavoBackupArchive): TavoDatabaseOpenResult
+}
+
+internal fun TavoCharacterRow.label(): String = name.trim()
+
+internal fun TavoPersonaRow.label(): String = name.trim()
+
+internal fun TavoLorebookRow.label(): String = name.trim()
+
+internal fun TavoPresetRow.label(): String = name.trim()
+
+internal fun TavoConversationRow.label(characterNames: Map<Long, String>): String =
+  title.trim().ifEmpty {
+    characterIds.firstNotNullOfOrNull { characterNames[it]?.trim()?.takeIf(String::isNotEmpty) }.orEmpty()
+  }
