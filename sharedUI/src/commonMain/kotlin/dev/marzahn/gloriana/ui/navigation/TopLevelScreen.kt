@@ -131,7 +131,7 @@ private fun DetailPane(detailStack: List<NavEntry<NavKey>>, idle: EmptyBlock, mo
   val transitions = rememberDetailPaneTransitions()
   AnimatedContent(
     targetState = detailStack,
-    modifier = modifier.clipToBounds().background(GlorianaTheme.colors.canvas).testTag(WORKBENCH_DETAIL_PANE_TAG),
+    modifier = modifier.clipToBounds().testTag(WORKBENCH_DETAIL_PANE_TAG),
     transitionSpec = { transitions.between(initialState, targetState) },
     contentAlignment = Alignment.TopCenter,
     contentKey = { it.lastOrNull()?.contentKey },
@@ -143,7 +143,10 @@ private fun DetailPane(detailStack: List<NavEntry<NavKey>>, idle: EmptyBlock, mo
         if (shown != null) {
           shown.Content()
         } else {
-          val aboveBottomBar = Modifier.fillMaxSize().windowInsetsPadding(ShellInsets.workbenchDetailPaneBottom)
+          val aboveBottomBar = Modifier
+            .fillMaxSize()
+            .background(GlorianaTheme.colors.canvas)
+            .windowInsetsPadding(ShellInsets.workbenchDetailPaneBottom)
           EmptyState(idle, aboveBottomBar.padding(GlorianaTheme.gutter))
         }
       }

@@ -1,11 +1,8 @@
 package dev.marzahn.gloriana.ui.navigation
 
 import androidx.compose.animation.BoundsTransform
-import androidx.compose.animation.EnterTransition
-import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionScope
-import androidx.compose.animation.core.snap
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.runtime.Composable
@@ -122,16 +119,13 @@ internal fun Modifier.sharedName(item: SharedItem?): Modifier {
   if (scope == null || item == null) return this
   val animatedVisibilityScope = LocalNavAnimatedContentScope.current
   val motion = GlorianaTheme.motion
-  val reducedMotion = GlorianaTheme.reducedMotion
   val boundsTransform = rememberSharedBoundsTransform()
-  val enter = if (reducedMotion) EnterTransition.None else fadeIn(motion.navigate.tween())
-  val exit = if (reducedMotion) ExitTransition.None else fadeOut(motion.navigate.tween())
   return with(scope) {
     sharedBounds(
       sharedContentState = rememberSharedContentState(key = item.nameKey),
       animatedVisibilityScope = animatedVisibilityScope,
-      enter = enter,
-      exit = exit,
+      enter = fadeIn(motion.navigate.tween()),
+      exit = fadeOut(motion.navigate.tween()),
       boundsTransform = boundsTransform,
       resizeMode = SharedTransitionScope.ResizeMode.scaleToBounds(),
     )
@@ -142,8 +136,5 @@ internal fun Modifier.sharedName(item: SharedItem?): Modifier {
 @Composable
 private fun rememberSharedBoundsTransform(): BoundsTransform {
   val motion = GlorianaTheme.motion
-  val reducedMotion = GlorianaTheme.reducedMotion
-  return remember(motion, reducedMotion) {
-    BoundsTransform { _, _ -> if (reducedMotion) snap() else motion.navigate.tween() }
-  }
+  return remember(motion) { BoundsTransform { _, _ -> motion.navigate.tween() } }
 }

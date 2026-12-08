@@ -1,5 +1,6 @@
 package dev.marzahn.gloriana.ui.navigation
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
@@ -15,6 +16,7 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.navigation3.runtime.NavEntry
 import androidx.navigation3.runtime.NavKey
+import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 
 private val TopLevelSides = WindowInsetsSides.Top + WindowInsetsSides.Horizontal
 private val SidesBesideRail = WindowInsetsSides.End + WindowInsetsSides.Vertical
@@ -70,7 +72,7 @@ private fun NavEntry<NavKey>.within(insets: WindowInsets): NavEntry<NavKey> {
   return NavEntry(entry) { key: NavKey ->
     CompositionLocalProvider(LocalScreenInsets provides insets) {
       val padding = if (key is DrawsBehindSystemBars) Modifier else Modifier.windowInsetsPadding(insets)
-      Box(Modifier.fillMaxSize().then(padding)) { entry.Content() }
+      Box(Modifier.fillMaxSize().background(GlorianaTheme.colors.canvas).then(padding)) { entry.Content() }
     }
   }
 }

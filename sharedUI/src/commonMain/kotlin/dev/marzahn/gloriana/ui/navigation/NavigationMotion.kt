@@ -5,6 +5,7 @@ import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.FiniteAnimationSpec
 import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -29,7 +30,17 @@ private val PushDistance = 30.dp
 private val DetailRiseDistance = 16.dp
 private const val FADE_THROUGH_SCALE = 0.96f
 
-internal fun noMotion(): ContentTransform = EnterTransition.None togetherWith ExitTransition.None
+internal fun noMotion(): ContentTransform = ContentTransform(
+  targetContentEnter = EnterTransition.None,
+  initialContentExit = fadeOut(snap()),
+  targetContentZIndex = 1f,
+)
+
+internal fun stillUnderGesture(): ContentTransform = ContentTransform(
+  targetContentEnter = EnterTransition.None,
+  initialContentExit = ExitTransition.None,
+  targetContentZIndex = -1f,
+)
 
 internal fun fadeThrough(motion: LookMotion, reducedMotion: Boolean): ContentTransform =
   if (reducedMotion) {
@@ -70,12 +81,16 @@ internal class PushTransitions(
     fadeOutSpec = motion.fadeThroughOut.tween(),
   )
 
-  fun scrubbedBackward(): ContentTransform = axisX(
-    directionSign = -1,
-    slideSpec = linearSlide,
-    fadeInSpec = linearFadeIn,
-    fadeOutSpec = linearFadeOut,
-  )
+  fun scrubbedBackward(): ContentTransform = if (reducedMotion) {
+    stillUnderGesture()
+  } else {
+    axisX(
+      directionSign = -1,
+      slideSpec = linearSlide,
+      fadeInSpec = linearFadeIn,
+      fadeOutSpec = linearFadeOut,
+    )
+  }
 
   private fun axisX(
     directionSign: Int,

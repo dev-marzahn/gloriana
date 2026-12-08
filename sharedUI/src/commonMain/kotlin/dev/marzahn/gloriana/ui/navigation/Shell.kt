@@ -151,7 +151,7 @@ private fun DestinationContent(
       val stack = entries.getValue(destination)
       val decorated = remember(stack, insets.screen) { insets.screen.around(stack) }
       SharedTransitionLayout {
-        val sharedScope = takeUnless { onWorkbench }
+        val sharedScope = takeUnless { onWorkbench || reducedMotion }
         CompositionLocalProvider(LocalSharedTransitionScope provides sharedScope) {
           NavDisplay(
             entries = decorated,
