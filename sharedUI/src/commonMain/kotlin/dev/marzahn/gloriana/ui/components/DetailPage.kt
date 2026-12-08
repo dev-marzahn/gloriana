@@ -23,8 +23,11 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.marzahn.gloriana.ui.navigation.SharedItem
 import dev.marzahn.gloriana.ui.navigation.sharedName
@@ -115,6 +118,7 @@ internal fun DetailHeader(
   meta: @Composable FlowRowScope.() -> Unit,
   modifier: Modifier = Modifier,
   shared: SharedItem? = null,
+  metaModifier: Modifier = Modifier,
   actions: @Composable RowScope.() -> Unit = {},
 ) {
   DetailHeader(
@@ -135,6 +139,7 @@ internal fun DetailHeader(
     meta = meta,
     modifier = modifier,
     shared = shared,
+    metaModifier = metaModifier,
     actions = actions,
   )
 }
@@ -146,6 +151,7 @@ internal fun DetailHeader(
   meta: @Composable FlowRowScope.() -> Unit,
   modifier: Modifier = Modifier,
   shared: SharedItem? = null,
+  metaModifier: Modifier = Modifier,
   actions: @Composable RowScope.() -> Unit = {},
 ) {
   val colors = GlorianaTheme.colors
@@ -161,6 +167,7 @@ internal fun DetailHeader(
           Text(name.placeholder, nameModifier, style = type.headlineLarge, color = colors.textSubtle)
       }
       FlowRow(
+        metaModifier,
         horizontalArrangement = Arrangement.spacedBy(spacing.s6),
         verticalArrangement = Arrangement.spacedBy(spacing.s6),
         content = meta,
@@ -168,6 +175,24 @@ internal fun DetailHeader(
     }
     actions()
   }
+}
+
+@Composable
+fun MetaText(
+  text: String,
+  modifier: Modifier = Modifier,
+  style: TextStyle = GlorianaTheme.type.material.bodyMedium,
+  color: Color = GlorianaTheme.colors.textMuted,
+) {
+  Text(
+    text = text,
+    modifier = modifier,
+    style = style,
+    color = color,
+    maxLines = 1,
+    softWrap = false,
+    overflow = TextOverflow.Ellipsis,
+  )
 }
 
 @Composable

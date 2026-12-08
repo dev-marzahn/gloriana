@@ -23,7 +23,7 @@ import androidx.compose.ui.unit.dp
 import dev.marzahn.gloriana.ui.characters.CharacterPicture
 import dev.marzahn.gloriana.ui.characters.ImportStatusLine
 import dev.marzahn.gloriana.ui.characters.RunningFile
-import dev.marzahn.gloriana.ui.characters.metaLine
+import dev.marzahn.gloriana.ui.characters.characterMetaLine
 import dev.marzahn.gloriana.ui.chats.StartChatButton
 import dev.marzahn.gloriana.ui.components.ButtonKind
 import dev.marzahn.gloriana.ui.components.GlorianaButton
@@ -203,7 +203,7 @@ private class CharacterPick(val selected: Boolean, val onPick: () -> Unit)
 private fun CharacterRow(character: SetupCharacter, tile: DpSize = RowTileSize, pick: CharacterPick? = null) {
   ListRow(
     name = character.name,
-    line = metaLine(character.creator, character.version)?.let(RowLine::Plain),
+    line = characterMetaLine(character.creator, character.version),
     onClick = pick?.onPick,
     modifier = pick?.let { choice -> Modifier.semantics { selected = choice.selected } } ?: Modifier,
     avatar = {

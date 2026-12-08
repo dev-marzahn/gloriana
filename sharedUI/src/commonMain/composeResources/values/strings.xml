@@ -243,6 +243,7 @@
     <string name="library_kind_presets">Presets</string>
     <string name="more_for">More for %1$s</string>
     <string name="followed_by_dot">%1$s ·</string>
+    <string name="meta_dot_suffix"> ·</string>
     <string name="joined_by_dot">%1$s · %2$s</string>
     <string name="save">Save</string>
     <string name="saving">Saving…</string>
