@@ -10,15 +10,16 @@ import dev.marzahn.gloriana.logic.characters.card.CardAssetEntry
 import dev.marzahn.gloriana.logic.characters.card.CardJsonRead
 import dev.marzahn.gloriana.logic.characters.card.ParsedCard
 import dev.marzahn.gloriana.logic.files.JSON_FILE_LIMIT_BYTES
-import java.io.InputStream
+import dev.marzahn.gloriana.logic.files.ZipArchive
+import dev.marzahn.gloriana.logic.files.ZipEntryInfo
+import dev.marzahn.gloriana.logic.files.ZipPath
+import dev.marzahn.gloriana.logic.files.expandsTooMuch
 import java.nio.file.Path
 
 private const val CARD_ENTRY = "card.json"
 private const val CHARX_EXTENSION = ".charx"
 private const val EMBEDDED_URI_PREFIX = "embeded://"
 private const val MAIN_ICON_NAME = "main"
-
-internal class EntryLargerThanDeclared : RuntimeException("a zip entry unpacks past its declared size")
 
 internal class CharxReader(private val staging: Staging) {
   fun read(fileName: String, zipFile: Path): CardFileRead = ZipArchive.open(zipFile).use { zip ->
@@ -89,52 +90,10 @@ internal object ZipCheck {
       SizeLimit.ZipEntrySize.takeIf { all.any { it.size > CardLimits.ZIP_ENTRY_BYTES } },
     )
     return when {
-      paths.any { (entry, path) -> path == null || expandsTooMuch(entry) } -> Refused(ImportFailure.Unsafe)
+      paths.any { (entry, path) -> path == null || expandsTooMuch(entry.size, entry.compressedSize) } ->
+        Refused(ImportFailure.Unsafe)
       tooLarge.isNotEmpty() -> Refused(ImportFailure.TooLarge(tooLarge.first()))
       else -> Safe(paths.mapNotNull { (entry, path) -> path?.let { it to entry } }.toMap())
-    }
-  }
-
-  private fun expandsTooMuch(entry: ZipEntryInfo) = entry.size > entry.compressedSize * CardLimits.ZIP_EXPANSION_RATIO
-}
-
-internal object ZipPath {
-  private val DRIVE = Regex("^[A-Za-z]:")
-
-  fun of(name: String): String? {
-    val slashed = name.replace('\\', '/')
-    val absolute = slashed.startsWith("/") || DRIVE.containsMatchIn(slashed)
-    return if (absolute) null else withinRoot(slashed.split('/'))
-  }
-
-  private fun withinRoot(segments: List<String>): String? {
-    val kept = ArrayDeque<String>()
-    var escapes = false
-    for (segment in segments) {
-      when (segment) {
-        "", "." -> Unit
-        ".." -> escapes = escapes || kept.removeLastOrNull() == null
-        else -> kept.addLast(segment)
-      }
-    }
-    return if (escapes) null else kept.joinToString("/")
-  }
-}
-
-private fun ZipArchive.declaredContent(entry: ZipEntryInfo): InputStream {
-  val content = open(entry)
-  return object : InputStream() {
-    private val limited = LimitedInputStream(content, entry.size)
-
-    override fun read(): Int = limited.read().also { if (it == -1) checkNothingLeft() }
-
-    override fun read(b: ByteArray, off: Int, len: Int): Int =
-      limited.read(b, off, len).also { if (it == -1) checkNothingLeft() }
-
-    override fun close() = content.close()
-
-    private fun checkNothingLeft() {
-      if (limited.reachedLimit && content.read() != -1) throw EntryLargerThanDeclared()
     }
   }
 }

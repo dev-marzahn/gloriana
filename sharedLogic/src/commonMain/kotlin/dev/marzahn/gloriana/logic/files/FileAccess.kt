@@ -4,6 +4,12 @@ interface ByteSource : AutoCloseable {
   fun read(into: ByteArray, offset: Int, length: Int): Int
 }
 
+interface SeekableByteSource : AutoCloseable {
+  val size: Long
+
+  fun readAt(position: Long, into: ByteArray, offset: Int, length: Int): Int
+}
+
 fun interface ByteSink {
   fun write(bytes: ByteArray, offset: Int, length: Int)
 }
@@ -14,10 +20,22 @@ sealed interface OpenedFile {
   data object Unavailable : OpenedFile
 }
 
+sealed interface OpenedSeekableFile {
+  class Opened(val source: SeekableByteSource) : OpenedSeekableFile
+
+  data object Unsupported : OpenedSeekableFile
+
+  data object Unavailable : OpenedSeekableFile
+}
+
 interface PickedFile {
   val name: String
 
   fun open(): OpenedFile
+}
+
+interface SeekablePickedFile : PickedFile {
+  fun openSeekable(): OpenedSeekableFile
 }
 
 interface ExportDestination {

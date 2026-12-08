@@ -11,6 +11,7 @@ import dev.marzahn.gloriana.logic.characters.ImportFailure
 import dev.marzahn.gloriana.logic.characters.ImportedCard
 import dev.marzahn.gloriana.logic.characters.SizeLimit
 import dev.marzahn.gloriana.logic.characters.card.CardJsonRead
+import dev.marzahn.gloriana.logic.files.EntryLargerThanDeclared
 import dev.marzahn.gloriana.logic.files.JSON_FILE_LIMIT_BYTES
 import dev.marzahn.gloriana.logic.files.LimitedRead
 import dev.marzahn.gloriana.logic.files.OpenedFile
