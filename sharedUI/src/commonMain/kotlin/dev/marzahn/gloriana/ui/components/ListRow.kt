@@ -59,6 +59,8 @@ sealed interface RowLine {
   data class Running(val text: String) : RowLine
 
   data class Flagged(val icon: DrawableResource, val text: String, val tone: LineTone) : RowLine
+
+  class Formatted(val content: @Composable (TextStyle, Color) -> Unit) : RowLine
 }
 
 enum class LineTone { Muted, Subtle, Danger }
@@ -285,6 +287,7 @@ private fun RowLineText(line: RowLine, style: TextStyle, plainTone: LineTone, en
       Icon(painterResource(line.icon), null, Modifier.size(FlagIconSize), tint = tint)
       Text(line.text, style = style, color = tint, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
+    is RowLine.Formatted -> line.content(style, plainTone.color())
   }
 }
 

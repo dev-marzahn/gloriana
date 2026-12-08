@@ -23,8 +23,11 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.delete_failed
@@ -110,6 +113,7 @@ fun DetailHeader(
   name: PageName,
   meta: @Composable FlowRowScope.() -> Unit,
   modifier: Modifier = Modifier,
+  metaModifier: Modifier = Modifier,
   actions: @Composable RowScope.() -> Unit = {},
 ) {
   DetailHeader(
@@ -124,6 +128,7 @@ fun DetailHeader(
     name = name,
     meta = meta,
     modifier = modifier,
+    metaModifier = metaModifier,
     actions = actions,
   )
 }
@@ -134,6 +139,7 @@ fun DetailHeader(
   name: PageName,
   meta: @Composable FlowRowScope.() -> Unit,
   modifier: Modifier = Modifier,
+  metaModifier: Modifier = Modifier,
   actions: @Composable RowScope.() -> Unit = {},
 ) {
   val colors = GlorianaTheme.colors
@@ -147,6 +153,7 @@ fun DetailHeader(
         is PageName.Unnamed -> Text(name.placeholder, style = type.headlineLarge, color = colors.textSubtle)
       }
       FlowRow(
+        metaModifier,
         horizontalArrangement = Arrangement.spacedBy(spacing.s6),
         verticalArrangement = Arrangement.spacedBy(spacing.s6),
         content = meta,
@@ -154,6 +161,24 @@ fun DetailHeader(
     }
     actions()
   }
+}
+
+@Composable
+fun MetaText(
+  text: String,
+  modifier: Modifier = Modifier,
+  style: TextStyle = GlorianaTheme.type.material.bodyMedium,
+  color: Color = GlorianaTheme.colors.textMuted,
+) {
+  Text(
+    text = text,
+    modifier = modifier,
+    style = style,
+    color = color,
+    maxLines = 1,
+    softWrap = false,
+    overflow = TextOverflow.Ellipsis,
+  )
 }
 
 @Composable
