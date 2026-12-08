@@ -1,0 +1,17 @@
+{
+  "sillyTavernVersion": "1.19.1",
+  "fixture": "regex-to-html",
+  "expectedTier": "native",
+  "greetingHtml": "<p>The ridge is quiet.</p>\n<div style=\"background-color: #14532d; color: #f0fdf4; padding: 8px; border-radius: 6px;\"><b>Status</b> · HP: <span>85</span> · MP: <span>40</span> · <i>Harbor </i></div>",
+  "greetingText": "The ridge is quiet.\n\nStatus · HP: 85 · MP: 40 · Harbor",
+  "regexOutputs": [
+    {
+      "scriptName": "Status tag to HTML panel",
+      "scope": "character",
+      "valid": true,
+      "input": "The ridge is quiet.\n\n[STATUS|HP=85|MP=40|LOC=Harbor Gate]",
+      "output": "The ridge is quiet.\n\n<div style=\"background-color: #14532d; color: #f0fdf4; padding: 8px; border-radius: 6px;\"><b>Status</b> &middot; HP: <span>85</span> &middot; MP: <span>40</span> &middot; <i>Harbor </i></div>"
+    }
+  ],
+  "pageErrors": []
+}

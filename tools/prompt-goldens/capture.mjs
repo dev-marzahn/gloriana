@@ -2,7 +2,7 @@ import { chromium } from 'playwright';
 import http from 'node:http';
 import { readFile, writeFile } from 'node:fs/promises';
 
-const CASES = '/cases';
+const CASES = '/data';
 const SILLYTAVERN = 'http://sillytavern:8000/';
 const PROXY = 'http://capture:9000/v1';
 const STUB_PORT = 9000;
@@ -12,7 +12,7 @@ const FIXED_MOMENT = new Date('2024-03-05T14:07:00Z');
 const PRESET_NAME = 'Gloriana';
 const STAGE_TIMEOUT_MS = 150_000;
 
-const caseName = process.env.CASE;
+const caseName = process.env.ITEM;
 const fixture = JSON.parse(await readFile(`${CASES}/${caseName}/case.json`, 'utf8'));
 const presetFile = await readFile(`${CASES}/preset.json`);
 

@@ -1,0 +1,64 @@
+{
+  "name": "regex-to-html",
+  "expectedTier": "native",
+  "card": {
+    "spec": "chara_card_v3",
+    "spec_version": "3.0",
+    "data": {
+      "name": "Regex to HTML",
+      "creator": "gloriana-fixtures",
+      "character_version": "1.0",
+      "description": "A scout whose tagged status lines turn into a styled HTML panel via a Character-scoped regex script.",
+      "personality": "Terse.",
+      "scenario": "A watchtower overlooking the pass.",
+      "first_mes": "The ridge is quiet.\n\n[STATUS|HP=85|MP=40|LOC=Harbor Gate]",
+      "mes_example": "",
+      "creator_notes": "Rendering fixture: regex-to-HTML display script.",
+      "system_prompt": "",
+      "post_history_instructions": "",
+      "alternate_greetings": [],
+      "group_only_greetings": [],
+      "tags": ["rendering-fixture", "regex-to-html"],
+      "extensions": {
+        "regex_scripts": [
+          {
+            "id": "11111111-2222-4333-8444-555555555501",
+            "scriptName": "Status tag to HTML panel",
+            "findRegex": "/\\[STATUS\\|HP=(\\d+)\\|MP=(\\d+)\\|LOC=([^\\]]+)\\]/g",
+            "replaceString": "<div style=\"background-color: #14532d; color: #f0fdf4; padding: 8px; border-radius: 6px;\"><b>Status</b> &middot; HP: <span>$1</span> &middot; MP: <span>$2</span> &middot; <i>$3</i></div>",
+            "trimStrings": ["Gate"],
+            "placement": [2],
+            "disabled": false,
+            "markdownOnly": true,
+            "promptOnly": false,
+            "runOnEdit": true,
+            "substituteRegex": 0,
+            "minDepth": null,
+            "maxDepth": null
+          }
+        ]
+      }
+    }
+  },
+  "regexScripts": [
+    {
+      "scope": "character",
+      "valid": true,
+      "script": {
+        "id": "11111111-2222-4333-8444-555555555501",
+        "scriptName": "Status tag to HTML panel",
+        "findRegex": "/\\[STATUS\\|HP=(\\d+)\\|MP=(\\d+)\\|LOC=([^\\]]+)\\]/g",
+        "replaceString": "<div style=\"background-color: #14532d; color: #f0fdf4; padding: 8px; border-radius: 6px;\"><b>Status</b> &middot; HP: <span>$1</span> &middot; MP: <span>$2</span> &middot; <i>$3</i></div>",
+        "trimStrings": ["Gate"],
+        "placement": [2],
+        "disabled": false,
+        "markdownOnly": true,
+        "promptOnly": false,
+        "runOnEdit": true,
+        "substituteRegex": 0,
+        "minDepth": null,
+        "maxDepth": null
+      }
+    }
+  ]
+}

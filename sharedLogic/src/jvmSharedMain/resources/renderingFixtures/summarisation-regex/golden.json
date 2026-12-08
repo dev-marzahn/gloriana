@@ -1,0 +1,17 @@
+{
+  "sillyTavernVersion": "1.19.1",
+  "fixture": "summarisation-regex",
+  "expectedTier": "native",
+  "greetingHtml": "<p>We log every lantern watch. [SUMMARISE-NOTE]</p>",
+  "greetingText": "We log every lantern watch. [SUMMARISE-NOTE]",
+  "regexOutputs": [
+    {
+      "scriptName": "Mark summarisation prompt",
+      "scope": "summarisation",
+      "valid": true,
+      "input": "We log every lantern watch. [SUMMARISE-NOTE]",
+      "output": "We log every lantern watch. MARKER-SUMMARY-REGEX"
+    }
+  ],
+  "pageErrors": []
+}

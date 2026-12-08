@@ -1,0 +1,26 @@
+{
+  "name": "unsupported-css",
+  "expectedTier": "web",
+  "card": {
+    "spec": "chara_card_v3",
+    "spec_version": "3.0",
+    "data": {
+      "name": "Unsupported CSS",
+      "creator": "gloriana-fixtures",
+      "character_version": "1.0",
+      "description": "A cartographer whose weather card uses CSS Grid, gradients and a style block that Tier 1 cannot draw.",
+      "personality": "Observant.",
+      "scenario": "The chart house.",
+      "first_mes": "<style>.wx-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:12px;border-radius:10px;background:linear-gradient(135deg,#0f172a,#1e3a5f);color:#f8fafc;box-shadow:0 4px 12px rgba(0,0,0,0.35);}.wx-cell{padding:8px;border-radius:6px;background:rgba(255,255,255,0.1);transform:skewX(-2deg);}</style><div class=\"wx-grid\"><div class=\"wx-cell\"><b>Wind</b><br>NW 14 kt</div><div class=\"wx-cell\"><b>Tide</b><br>Rising</div></div>",
+      "mes_example": "",
+      "creator_notes": "Rendering fixture: Tier 2 CSS outside the native subset, no script.",
+      "system_prompt": "",
+      "post_history_instructions": "",
+      "alternate_greetings": [],
+      "group_only_greetings": [],
+      "tags": ["rendering-fixture", "unsupported-css"],
+      "extensions": {}
+    }
+  },
+  "regexScripts": []
+}

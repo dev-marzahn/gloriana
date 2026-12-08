@@ -1,0 +1,9 @@
+{
+  "sillyTavernVersion": "1.19.1",
+  "fixture": "remote-font-and-script",
+  "expectedTier": "web",
+  "greetingHtml": "<style>@font-face {\n  font-family: 'RemoteFixtureFont';\n}\n\n.mes_text .custom-remote-card {\n  font-family: 'RemoteFixtureFont',serif;\n  padding: 12px;\n  border-radius: 8px;\n  background: #1e293b;\n  color: #f8fafc;\n}</style>\n<div id=\"remote-resource-panel\" class=\"custom-remote-card\"><h3>Remote Resource Probe</h3><p id=\"remote-script-status\">script-not-loaded</p></div>\n",
+  "greetingText": "Remote Resource Probe\n\nscript-not-loaded",
+  "regexOutputs": [],
+  "pageErrors": []
+}

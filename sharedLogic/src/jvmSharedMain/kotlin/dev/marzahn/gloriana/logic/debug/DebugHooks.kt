@@ -47,4 +47,5 @@ class DebugHooks(library: LibraryDirectory, build: DebuggableBuild) : Faults, De
 
 internal actual val debugModule: Module = module {
   single { DebugHooks(get(), get()) } binds arrayOf(Faults::class, DebugSwitches::class)
+  single(createdAtStart = true) { RenderingFixturesAtStart(get(), get(), get(), get(), get()) }
 }

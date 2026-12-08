@@ -1,0 +1,26 @@
+{
+  "name": "ejs-with-macros",
+  "expectedTier": "native",
+  "card": {
+    "spec": "chara_card_v3",
+    "spec_version": "3.0",
+    "data": {
+      "name": "EJS with Macros",
+      "creator": "gloriana-fixtures",
+      "character_version": "1.0",
+      "description": "Speaker: <%= '{{' + 'char}}' %>.{{setvar::mood::alert}}{{setglobalvar::world_phase::dawn}} Mood: {{if .mood}}{{getvar::mood}}{{else}}calm{{/if}}. Phase: {{getglobalvar::world_phase}}.",
+      "personality": "Analytical.",
+      "scenario": "The observatory.",
+      "first_mes": "<% const watchLabel = 'first'; %>{{setvar::watch::<%= watchLabel %>}}{{setglobalvar::beacon::lit}}Welcome, {{user}}. <%= '{{' + 'char}}' %> stands watch ({{if .watch}}{{getvar::watch}}{{else}}off{{/if}}, beacon: {{getglobalvar::beacon}}).",
+      "mes_example": "",
+      "creator_notes": "Rendering fixture: EJS rendered before macros, plus chat/global variables and conditional macros.",
+      "system_prompt": "",
+      "post_history_instructions": "",
+      "alternate_greetings": [],
+      "group_only_greetings": [],
+      "tags": ["rendering-fixture", "ejs-with-macros"],
+      "extensions": {}
+    }
+  },
+  "regexScripts": []
+}

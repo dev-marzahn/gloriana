@@ -1,0 +1,47 @@
+{
+  "name": "summarisation-regex",
+  "expectedTier": "native",
+  "marker": "MARKER-SUMMARY-REGEX",
+  "card": {
+    "spec": "chara_card_v3",
+    "spec_version": "3.0",
+    "data": {
+      "name": "Summarisation Regex",
+      "creator": "gloriana-fixtures",
+      "character_version": "1.0",
+      "description": "An archivist used to verify that a summarisation-scoped regex script changes only the summarisation prompt.",
+      "personality": "Careful.",
+      "scenario": "The archive vault.",
+      "first_mes": "We log every lantern watch. [SUMMARISE-NOTE]",
+      "mes_example": "",
+      "creator_notes": "Rendering fixture: summarisation-scoped regex script with marker.",
+      "system_prompt": "",
+      "post_history_instructions": "",
+      "alternate_greetings": [],
+      "group_only_greetings": [],
+      "tags": ["rendering-fixture", "summarisation-regex"],
+      "extensions": {}
+    }
+  },
+  "regexScripts": [
+    {
+      "scope": "summarisation",
+      "valid": true,
+      "script": {
+        "id": "11111111-2222-4333-8444-555555555502",
+        "scriptName": "Mark summarisation prompt",
+        "findRegex": "/\\[SUMMARISE-NOTE\\]/g",
+        "replaceString": "MARKER-SUMMARY-REGEX",
+        "trimStrings": [],
+        "placement": [2],
+        "disabled": false,
+        "markdownOnly": false,
+        "promptOnly": true,
+        "runOnEdit": false,
+        "substituteRegex": 0,
+        "minDepth": null,
+        "maxDepth": null
+      }
+    }
+  ]
+}
