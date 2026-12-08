@@ -8,7 +8,7 @@ import dev.marzahn.gloriana.logic.characters.NoteRole
 import dev.marzahn.gloriana.logic.characters.PronounForm
 import dev.marzahn.gloriana.logic.characters.Pronouns
 import dev.marzahn.gloriana.logic.lorebook.CharacterLorebooks
-import dev.marzahn.gloriana.ui.components.NumberRule
+import dev.marzahn.gloriana.ui.components.FieldRule
 import dev.marzahn.gloriana.ui.state.SameValue
 
 enum class CharacterText(val of: (CharacterFields) -> String, val setIn: (CharacterFields, String) -> CharacterFields) {
@@ -34,7 +34,7 @@ enum class GreetingList { Alternate, Group }
 data class Greeting(val key: Int, val text: String)
 
 data class NoteForm(val text: String, val depthText: String, val role: NoteRole) {
-  val depth: Int? get() = NumberRule.Required.valueOf(depthText)
+  val depth: Int? get() = FieldRule.RequiredNumber.valueOf(depthText)
 
   fun toNote(): CharacterNote? = depth?.let { CharacterNote(text, it, role) }
 

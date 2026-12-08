@@ -48,10 +48,12 @@ internal fun BubbleWithMenu(menu: RowMenu, end: UserEnd, bubble: @Composable () 
 }
 
 @Composable
-internal fun ReplyFooter(place: SwipePlace?, moves: SwipeMoves?, menu: RowMenu) {
+internal fun ReplyFooter(place: SwipePlace?, moves: SwipeMoves?, menu: RowMenu, showMore: Boolean) {
+  val showSwipes = place != null && moves != null
+  if (!showSwipes && !showMore) return
   Row(verticalAlignment = Alignment.CenterVertically) {
-    if (place != null && moves != null) SwipeControl(place, moves)
-    MoreButton(menu)
+    if (showSwipes) SwipeControl(place, moves)
+    if (showMore) MoreButton(menu)
   }
 }
 

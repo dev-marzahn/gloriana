@@ -118,6 +118,8 @@
     <string name="depth_hint">0 goes after the last message; 4 goes four messages up.</string>
     <string name="depth_error">Use a whole number of 0 or more.</string>
     <string name="entry_filled_hint">Gloriana sets the role and place of an entry it fills in.</string>
+    <string name="entry_name">Name</string>
+    <string name="entry_name_error">Give this entry a name.</string>
     <string name="entry_text">Text</string>
     <string name="entry_macros_hint">Macros show as written; they're filled in when it's sent.</string>
     <string name="entry_filled_text">Gloriana fills this in with %1$s when it builds the prompt. It has no text of its own.</string>

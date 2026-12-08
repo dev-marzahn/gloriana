@@ -6,6 +6,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.v2.runComposeUiTest
+import dev.marzahn.gloriana.ui.components.FieldRule
+import dev.marzahn.gloriana.ui.components.TypedField
+import dev.marzahn.gloriana.ui.components.UnsavedEdits
+import dev.marzahn.gloriana.ui.components.rememberTypedField
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.uuid.Uuid
@@ -45,5 +49,23 @@ class DraftSyncTest {
   @Test
   fun aDiscardedDraftResyncsTheFieldToTheShownValue() {
     assertEquals("4", fieldAfter(listOf("4" to "4", "9" to "9", "4" to null)))
+  }
+
+  @Test
+  fun aLaggingShownEmissionDoesNotOverwriteFasterEntryNameTyping() = runComposeUiTest {
+    var shown by mutableStateOf("Main Prompt")
+    var draft by mutableStateOf<String?>("Main Prompt")
+    lateinit var field: TypedField<String>
+    setContent {
+      field = rememberTypedField(route, FieldRule.RequiredName, shown, UnsavedEdits.Held) { draft }
+    }
+    waitForIdle()
+
+    field.typed("Main Prompt Edited")
+    draft = "Main Prompt Edited"
+    shown = "Main Prompt E"
+    waitForIdle()
+
+    assertEquals("Main Prompt Edited", field.text)
   }
 }

@@ -5,11 +5,22 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModelStore
@@ -17,6 +28,7 @@ import androidx.lifecycle.ViewModelStoreOwner
 import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import dev.marzahn.gloriana.logic.characters.DesktopPickedFile
 import dev.marzahn.gloriana.logic.presets.EntryPlacement
+import dev.marzahn.gloriana.logic.presets.EntryRole
 import dev.marzahn.gloriana.logic.presets.Preset
 import dev.marzahn.gloriana.logic.presets.PresetImport
 import dev.marzahn.gloriana.logic.presets.PresetImportResult
@@ -28,30 +40,42 @@ import dev.marzahn.gloriana.ui.navigation.ShellNavigator
 import dev.marzahn.gloriana.ui.navigation.rememberShellNavigator
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.entry_in_chat_title
+import dev.marzahn.gloriana.ui.resources.entry_in_order_title
+import dev.marzahn.gloriana.ui.resources.move_down
+import dev.marzahn.gloriana.ui.resources.role_user
+import dev.marzahn.gloriana.ui.resources.save
 import dev.marzahn.gloriana.ui.testing.LiveLibrary
+import dev.marzahn.gloriana.ui.testing.WithoutSystemBars
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import dev.marzahn.gloriana.ui.theme.WidthClass
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.getString
 import java.nio.file.Files
 import kotlin.io.path.deleteIfExists
 import kotlin.io.path.writeText
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertIs
+import kotlin.test.assertTrue
 import kotlin.uuid.Uuid
 
 private const val WAIT_MILLIS = 10_000L
+private const val EDITED_DEPTH = 7
 
 private const val DEEP_PRESET =
   """{"prompts": [
     {"identifier": "main", "name": "Main Prompt", "role": "system", "content": "Be vivid."},
+    {"identifier": "charDescription", "name": "Char Description", "marker": true},
     {"identifier": "nsfw", "name": "Auxiliary Prompt", "role": "system", "content": "Stay in character.",
      "injection_position": 1, "injection_depth": 4}
   ],
   "prompt_order": [{"character_id": 100001, "order": [
-    {"identifier": "main", "enabled": true}, {"identifier": "nsfw", "enabled": true}
+    {"identifier": "main", "enabled": true},
+    {"identifier": "charDescription", "enabled": true},
+    {"identifier": "nsfw", "enabled": true}
   ]}]}"""
 
 @OptIn(ExperimentalTestApi::class)
@@ -61,7 +85,160 @@ class PresetEntryScreenTest {
     val result = koin.get<PresetImport>().import(DesktopPickedFile(file))
     file.deleteIfExists()
     val id = assertIs<PresetImportResult.Imported>(result).id
+    storedPreset(id)
+  }
+
+  private fun LiveLibrary.storedPreset(id: Uuid): Preset = runBlocking {
     assertIs<StoredPreset.Readable>(koin.get<PresetRepository>().preset(id).first()).preset
+  }
+
+  private fun ComposeUiTest.showEntry(library: LiveLibrary, route: PresetEntryRoute): ShellNavigator {
+    val freshPageStore = object : ViewModelStoreOwner {
+      override val viewModelStore = ViewModelStore()
+    }
+    lateinit var navigator: ShellNavigator
+    setContent {
+      library.Show {
+        navigator = rememberShellNavigator(Destination.Library)
+        remember(navigator) { navigator.push(route, Destination.Library) }
+        CompositionLocalProvider(
+          LocalShellNavigator provides navigator,
+          LocalViewModelStoreOwner provides freshPageStore,
+        ) {
+          Box(Modifier.size(400.dp, 900.dp)) {
+            GlorianaTheme(WidthClass.of(400.dp)) {
+              WithoutSystemBars { PresetEntryScreen(route) }
+            }
+          }
+        }
+      }
+    }
+    return navigator
+  }
+
+  private fun ComposeUiTest.waitFor(matcher: SemanticsMatcher) {
+    waitUntil(timeoutMillis = WAIT_MILLIS) { onAllNodes(matcher).fetchSemanticsNodes().isNotEmpty() }
+  }
+
+  private fun ComposeUiTest.waitForNone(matcher: SemanticsMatcher) {
+    waitUntil(timeoutMillis = WAIT_MILLIS) { onAllNodes(matcher).fetchSemanticsNodes().isEmpty() }
+  }
+
+  private fun ComposeUiTest.tap(matcher: SemanticsMatcher) {
+    waitFor(matcher)
+    onAllNodes(matcher).onFirst().performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
+    waitForIdle()
+  }
+
+  private fun ComposeUiTest.replace(shown: String, typed: String) {
+    val field = hasSetTextAction() and hasText(shown)
+    waitFor(field)
+    onAllNodes(field).onFirst().performScrollTo().performTextReplacement(typed)
+    waitForIdle()
+  }
+
+  private fun text(key: StringResource) = runBlocking { getString(key) }
+
+  @Test
+  fun everyFieldSavesAndReadsBack() = runComposeUiTest {
+    LiveLibrary.use { library ->
+      val stored = library.deepPreset()
+      val entry = stored.content.entries.first()
+      val route = PresetEntryRoute(stored.id, entry.id)
+      showEntry(library, route)
+
+      tap(isToggleable())
+      tap(hasText(text(Res.string.role_user)) and SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Tab))
+      tap(hasText(text(Res.string.entry_in_chat_title)) and hasClickAction())
+      replace("0", "$EDITED_DEPTH")
+      tap(hasText(text(Res.string.move_down)) and hasClickAction())
+      replace("Main Prompt", "Roleplay Rules")
+      replace("Be vivid.", "Write slowly and stay in character.")
+      tap(hasText(text(Res.string.save)) and hasClickAction())
+
+      waitUntil(timeoutMillis = WAIT_MILLIS) {
+        library.storedPreset(stored.id).content.entries.first { it.id == entry.id }.name == "Roleplay Rules"
+      }
+      val reloaded = library.storedPreset(stored.id)
+      val saved = reloaded.content.entries.first { it.id == entry.id }
+      assertFalse(saved.enabled)
+      assertEquals(EntryRole.User, saved.role)
+      assertEquals(EntryPlacement.InChat(EDITED_DEPTH), saved.placement)
+      assertEquals("Roleplay Rules", saved.name)
+      assertEquals("Write slowly and stay in character.", saved.text)
+      assertEquals(1, reloaded.content.entries.indexOfFirst { it.id == entry.id })
+
+      showEntry(library, route)
+      waitFor(hasSetTextAction() and hasText("Roleplay Rules"))
+      waitFor(hasSetTextAction() and hasText("Write slowly and stay in character."))
+      waitFor(hasSetTextAction() and hasText("$EDITED_DEPTH"))
+    }
+  }
+
+  @Test
+  fun blankNameBlocksSaveAndLeavingWithAnError() = runComposeUiTest {
+    LiveLibrary.use { library ->
+      val stored = library.deepPreset()
+      val entry = stored.content.entries.first()
+      val route = PresetEntryRoute(stored.id, entry.id)
+      val navigator = showEntry(library, route)
+
+      replace("Be vivid.", "Updated text.")
+      replace("Main Prompt", "   ")
+      tap(hasText(text(Res.string.save)) and hasClickAction())
+
+      waitFor(hasText("Give this entry a name."))
+      assertEquals("Be vivid.", library.storedPreset(stored.id).content.entries.first { it.id == entry.id }.text)
+
+      tap(hasContentDescription(stored.name) and hasClickAction())
+      assertTrue(route in navigator.stack(Destination.Library))
+      waitFor(hasText("Give this entry a name."))
+
+      replace("   ", "Updated Role")
+      waitForNone(hasText("Give this entry a name."))
+      tap(hasText(text(Res.string.save)) and hasClickAction())
+      waitUntil(timeoutMillis = WAIT_MILLIS) {
+        library.storedPreset(stored.id).content.entries.first { it.id == entry.id }.name == "Updated Role"
+      }
+    }
+  }
+
+  @Test
+  fun savingPutsTheStoredDepthBackInPlaceOfABadOne() = runComposeUiTest {
+    LiveLibrary.use { library ->
+      val stored = library.deepPreset()
+      val entry = stored.content.entries.last()
+      showEntry(library, PresetEntryRoute(stored.id, entry.id))
+
+      replace("4", "4a")
+      tap(hasText(text(Res.string.entry_in_order_title)) and hasClickAction())
+      tap(hasText(text(Res.string.save)) and hasClickAction())
+      waitUntil(timeoutMillis = WAIT_MILLIS) {
+        library.storedPreset(stored.id).content.entries.last().placement == EntryPlacement.Relative
+      }
+      tap(hasText(text(Res.string.entry_in_chat_title)) and hasClickAction())
+
+      waitFor(hasSetTextAction() and hasText("0"))
+      waitForNone(hasSetTextAction() and hasText("4a"))
+    }
+  }
+
+  @Test
+  fun filledByAppEntryKeepsTextReadOnlyWhileOnToggleSaves() = runComposeUiTest {
+    LiveLibrary.use { library ->
+      val stored = library.deepPreset()
+      val filled = stored.content.entries.first { it.filledByApp }
+      showEntry(library, PresetEntryRoute(stored.id, filled.id))
+
+      waitFor(hasText("Gloriana fills this in with", substring = true))
+      assertEquals(0, onAllNodes(hasSetTextAction()).fetchSemanticsNodes().size)
+      tap(isToggleable())
+      tap(hasText(text(Res.string.save)) and hasClickAction())
+
+      waitUntil(timeoutMillis = WAIT_MILLIS) {
+        !library.storedPreset(stored.id).content.entries.first { it.id == filled.id }.enabled
+      }
+    }
   }
 
   @Test
@@ -71,29 +248,45 @@ class PresetEntryScreenTest {
       val entry = stored.content.entries.last()
       val sessions = library.koin.get<PresetSessions>()
       sessions.edit(stored.id, stored.content, PresetIntent.SetPlacement(entry.id, EntryPlacement.Relative))
-      val freshPageStore = object : ViewModelStoreOwner {
-        override val viewModelStore = ViewModelStore()
-      }
+      showEntry(library, PresetEntryRoute(stored.id, entry.id))
 
-      setContent {
-        library.Show {
-          CompositionLocalProvider(
-            LocalShellNavigator provides rememberShellNavigator(Destination.Library),
-            LocalViewModelStoreOwner provides freshPageStore,
-          ) {
-            Box(Modifier.size(400.dp, 900.dp)) {
-              GlorianaTheme(WidthClass.of(400.dp)) { PresetEntryScreen(PresetEntryRoute(stored.id, entry.id)) }
-            }
-          }
-        }
-      }
-      val inChat = hasText(runBlocking { getString(Res.string.entry_in_chat_title) }) and hasClickAction()
-      waitUntil(timeoutMillis = WAIT_MILLIS) { onAllNodes(inChat).fetchSemanticsNodes().isNotEmpty() }
-      onAllNodes(inChat).onFirst().performClick()
-      waitForIdle()
+      tap(hasText(text(Res.string.entry_in_chat_title)) and hasClickAction())
 
       val shown = checkNotNull(sessions.current(stored.id).unsaved).draft.entries.last()
       assertEquals(EntryPlacement.InChat(4), shown.placement)
+    }
+  }
+
+  @Test
+  fun entryTextResyncsWhenTheDraftIsDiscarded() = runComposeUiTest {
+    LiveLibrary.use { library ->
+      val stored = library.deepPreset()
+      val entry = stored.content.entries.first()
+      val sessions = library.koin.get<PresetSessions>()
+      showEntry(library, PresetEntryRoute(stored.id, entry.id))
+
+      replace("Be vivid.", "Unsaved draft text.")
+      waitFor(hasSetTextAction() and hasText("Unsaved draft text."))
+
+      sessions.discard(stored.id)
+      waitFor(hasSetTextAction() and hasText("Be vivid."))
+      waitForNone(hasSetTextAction() and hasText("Unsaved draft text."))
+    }
+  }
+
+  @Test
+  fun pageTitleShowsTrimmedDraftNameAndFallsBackToStoredNameWhenBlank() = runComposeUiTest {
+    LiveLibrary.use { library ->
+      val stored = library.deepPreset()
+      val entry = stored.content.entries.first()
+      showEntry(library, PresetEntryRoute(stored.id, entry.id))
+
+      replace("Main Prompt", "  Roleplay Rules  ")
+      waitFor(hasText("Roleplay Rules") and !hasSetTextAction())
+
+      replace("  Roleplay Rules  ", "   ")
+      waitFor(hasText("Main Prompt") and !hasSetTextAction())
+      waitForNone(hasText("Roleplay Rules"))
     }
   }
 
@@ -102,19 +295,7 @@ class PresetEntryScreenTest {
     LiveLibrary.use { library ->
       val stored = library.deepPreset()
       val route = PresetEntryRoute(stored.id, Uuid.random())
-      lateinit var navigator: ShellNavigator
-
-      setContent {
-        library.Show {
-          navigator = rememberShellNavigator(Destination.Library)
-          remember(navigator) { navigator.push(route, Destination.Library) }
-          CompositionLocalProvider(LocalShellNavigator provides navigator) {
-            Box(Modifier.size(400.dp, 900.dp)) {
-              GlorianaTheme(WidthClass.of(400.dp)) { PresetEntryScreen(route) }
-            }
-          }
-        }
-      }
+      val navigator = showEntry(library, route)
       waitUntil(timeoutMillis = WAIT_MILLIS) { route !in navigator.stack(Destination.Library) }
     }
   }

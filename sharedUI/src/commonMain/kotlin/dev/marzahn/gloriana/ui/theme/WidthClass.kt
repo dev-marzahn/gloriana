@@ -19,6 +19,13 @@ enum class WidthClass(
 
   val minimumTouchTarget: Dp get() = if (pointerDense) Dp.Unspecified else TouchTarget
 
+  fun gapPast(drawnControlSize: Dp, desiredVisualGap: Dp): Dp {
+    val target = minimumTouchTarget
+    if (target == Dp.Unspecified) return desiredVisualGap
+    val targetSlack = ((target - drawnControlSize) / 2).coerceAtLeast(0.dp)
+    return (desiredVisualGap - targetSlack).coerceAtLeast(0.dp)
+  }
+
   companion object {
     private val MediumFrom = 600.dp
     private val ExpandedFrom = 840.dp

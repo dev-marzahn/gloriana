@@ -9,31 +9,31 @@ import androidx.compose.runtime.setValue
 import dev.marzahn.gloriana.logic.lorebook.EntryPosition
 import dev.marzahn.gloriana.logic.lorebook.LorebookEntryFields
 import dev.marzahn.gloriana.ui.components.AskToFix
-import dev.marzahn.gloriana.ui.components.NumberRule
-import dev.marzahn.gloriana.ui.components.TypedNumber
+import dev.marzahn.gloriana.ui.components.FieldRule
+import dev.marzahn.gloriana.ui.components.TypedField
 import dev.marzahn.gloriana.ui.components.UnsavedEdits
 
 internal class EntryNumber<V>(
   val field: EntryField<V>,
-  rule: NumberRule<V>,
+  rule: FieldRule<V>,
   fields: LorebookEntryFields,
   val folded: Boolean = false,
 ) {
-  val number = TypedNumber(rule, field.of(fields))
+  val number = TypedField(rule, field.of(fields))
 
   fun follow(fields: LorebookEntryFields, edits: UnsavedEdits) = number.follow(field.of(fields), edits)
 }
 
 internal class EntryNumbers(fields: LorebookEntryFields) {
-  val depth = EntryNumber(EntryNumberFields.Depth, NumberRule.Required, fields)
-  val order = EntryNumber(EntryNumberFields.Order, NumberRule.Required, fields)
-  val weight = EntryNumber(EntryNumberFields.Weight, NumberRule.Required, fields, folded = true)
-  val scanDepth = EntryNumber(EntryNumberFields.ScanDepth, NumberRule.Optional, fields, folded = true)
-  val sticky = EntryNumber(EntryNumberFields.Sticky, NumberRule.Optional, fields, folded = true)
-  val cooldown = EntryNumber(EntryNumberFields.Cooldown, NumberRule.Optional, fields, folded = true)
-  val delay = EntryNumber(EntryNumberFields.Delay, NumberRule.Optional, fields, folded = true)
+  val depth = EntryNumber(EntryNumberFields.Depth, FieldRule.RequiredNumber, fields)
+  val order = EntryNumber(EntryNumberFields.Order, FieldRule.RequiredNumber, fields)
+  val weight = EntryNumber(EntryNumberFields.Weight, FieldRule.RequiredNumber, fields, folded = true)
+  val scanDepth = EntryNumber(EntryNumberFields.ScanDepth, FieldRule.OptionalNumber, fields, folded = true)
+  val sticky = EntryNumber(EntryNumberFields.Sticky, FieldRule.OptionalNumber, fields, folded = true)
+  val cooldown = EntryNumber(EntryNumberFields.Cooldown, FieldRule.OptionalNumber, fields, folded = true)
+  val delay = EntryNumber(EntryNumberFields.Delay, FieldRule.OptionalNumber, fields, folded = true)
   val delayUntilRecursion =
-    EntryNumber(EntryNumberFields.DelayUntilRecursion, NumberRule.OffWhenEmpty, fields, folded = true)
+    EntryNumber(EntryNumberFields.DelayUntilRecursion, FieldRule.OffWhenEmpty, fields, folded = true)
 
   private val all = listOf(depth, order, weight, scanDepth, sticky, cooldown, delay, delayUntilRecursion)
 

@@ -100,7 +100,8 @@ internal fun ChatComposer(
   LaunchedEffect(insertion, window, keyboard) { insertion.focusFieldWhenAsked(window, keyboard) }
   LaunchedEffect(insertion) { insertion.keepSelectionWhileFocused() }
   LaunchedEffect(insertion, input.focusAsks) { input.focusAsks.collect { insertion.askFocus() } }
-  Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(spacing.s8)) {
+  val barGap = GlorianaTheme.widthClass.gapPast(ShortcutControlSize, spacing.s8)
+  Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(barGap)) {
     ShortcutBar(input.shortcuts, insertion, impersonate, actions)
     Column(verticalArrangement = Arrangement.spacedBy(spacing.s6)) {
       ComposerBox(draft, button, actions, interaction, insertion, impersonate)

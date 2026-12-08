@@ -6,13 +6,14 @@ import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.focus.FocusRequester
 
 internal enum class AskToFix { KeepFocus, TakeFocus }
 
 @Stable
-internal class TypedNumber<V>(private val rule: NumberRule<V>, stored: V) {
+internal class TypedField<V>(private val rule: FieldRule<V>, stored: V) {
   private var followed = stored
   var text by mutableStateOf(rule.show(stored))
     private set
@@ -21,15 +22,15 @@ internal class TypedNumber<V>(private val rule: NumberRule<V>, stored: V) {
     private set
   val focus = FocusRequester()
 
-  val read: ReadNumber<V> get() = rule.read(text)
+  val read: ReadField<V> get() = rule.read(text)
 
-  val value: V? get() = (read as? ReadNumber.Value)?.value
+  val value: V? get() = (read as? ReadField.Value)?.value
 
-  val isBad: Boolean get() = read == ReadNumber.Bad
+  val isBad: Boolean get() = read == ReadField.Bad
 
   val showsError: Boolean get() = errorAsked && isBad
 
-  fun typed(value: String): ReadNumber<V> {
+  fun typed(value: String): ReadField<V> {
     text = value
     errorAsked = false
     return read
@@ -38,7 +39,7 @@ internal class TypedNumber<V>(private val rule: NumberRule<V>, stored: V) {
   fun follow(stored: V, edits: UnsavedEdits) {
     val storedMoved = stored != followed
     followed = stored
-    if ((storedMoved || edits == UnsavedEdits.Dropped) && read != ReadNumber.Value(stored)) {
+    if ((storedMoved || edits == UnsavedEdits.Dropped) && read != ReadField.Value(stored)) {
       text = rule.show(stored)
       errorAsked = false
     }
@@ -57,13 +58,20 @@ internal class TypedNumber<V>(private val rule: NumberRule<V>, stored: V) {
 }
 
 @Composable
-internal fun <V> rememberTypedNumber(key: Any, rule: NumberRule<V>, stored: V, edits: UnsavedEdits): TypedNumber<V> {
-  val number = remember(key) { TypedNumber(rule, stored) }
-  LaunchedEffect(number, stored, edits) { number.follow(stored, edits) }
-  return number
+internal fun <V> rememberTypedField(
+  key: Any,
+  rule: FieldRule<V>,
+  stored: V,
+  edits: UnsavedEdits,
+  draftNow: () -> V? = { null },
+): TypedField<V> {
+  val field = remember(key) { TypedField(rule, stored) }
+  val currentDraft by rememberUpdatedState(draftNow)
+  LaunchedEffect(field, stored, edits) { field.follow(currentDraft() ?: stored, edits) }
+  return field
 }
 
 @Composable
-internal fun FocusWhenAsked(number: TypedNumber<*>) {
-  LaunchedEffect(number.wantsFocus) { number.takeAskedFocus() }
+internal fun FocusWhenAsked(field: TypedField<*>) {
+  LaunchedEffect(field.wantsFocus) { field.takeAskedFocus() }
 }
