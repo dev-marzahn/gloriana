@@ -152,4 +152,58 @@ class ShortcutButtonsTest {
       assertEquals(unreadable, dao.find(ShortcutButtonsSetting.key))
     }
   }
+
+  @Test
+  fun aCaretOffsetSurvivesARestartAndAnEndOffsetIsOmittedFromJson() = runTest {
+    val (mid, atEnd) = library().use { library ->
+      val (midId, endId) = library.created(
+        ShortcutFields("OOC", "(OOC: )", caretOffset = 6),
+        ShortcutFields("End", "hello", caretOffset = 5),
+      )
+      val raw = library.database.librarySettingDao().find(ShortcutButtonsSetting.key)?.value.orEmpty()
+      assertEquals(true, "\"caretOffset\":6" in raw)
+      assertEquals(false, "\"caretOffset\":5" in raw)
+      assertEquals(false, "\"caretOffset\":null" in raw)
+      midId to endId
+    }
+
+    library().use { reopened ->
+      assertEquals(6, reopened.buttons.button(mid).first()?.fields?.caretOffset)
+      assertNull(reopened.buttons.button(atEnd).first()?.fields?.caretOffset)
+    }
+  }
+
+  @Test
+  fun anOldRowWithoutCaretOffsetLoadsUnchanged() = runTest {
+    library().use { library ->
+      val id = UuidV7IdFactory.newId()
+      val oldJson = """[{"id":"$id","label":"Scene break","text":"\n* * *\n"}]"""
+      library.database.librarySettingDao().upsert(LibrarySettingEntity(ShortcutButtonsSetting.key, oldJson, 1))
+
+      val loaded = library.buttons.buttons.first()
+
+      assertEquals(listOf(ShortcutButton(id, ShortcutFields("Scene break", "\n* * *\n", null))), loaded)
+    }
+  }
+
+  @Test
+  fun caretOffsetsCountSurrogatePairsAsOneCharacter() {
+    val text = "🌙🌟!"
+    assertEquals(0, text.characterOffsetAt(0))
+    assertEquals(1, text.characterOffsetAt(2))
+    assertEquals(2, text.characterOffsetAt(4))
+    assertEquals(3, text.characterOffsetAt(5))
+    assertEquals(0, text.storedCaretOffset(0))
+    assertEquals(2, text.storedCaretOffset(2))
+    assertNull(text.storedCaretOffset(3))
+    assertNull(text.storedCaretOffset(-1))
+    assertEquals(0, text.codeUnitIndexAt(0))
+    assertEquals(2, text.codeUnitIndexAt(1))
+    assertEquals(4, text.codeUnitIndexAt(2))
+    assertEquals(5, text.codeUnitIndexAt(3))
+    assertEquals(5, text.codeUnitIndexAt(99))
+    assertEquals(2, ShortcutFields("Stars", text, caretOffset = 1).caretIndex)
+    assertEquals(5, ShortcutFields("Stars", text, caretOffset = -1).caretIndex)
+    assertEquals(5, ShortcutFields("Stars", text, caretOffset = 99).caretIndex)
+  }
 }
