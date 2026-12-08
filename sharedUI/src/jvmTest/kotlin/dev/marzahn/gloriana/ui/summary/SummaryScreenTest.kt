@@ -1,11 +1,14 @@
 package dev.marzahn.gloriana.ui.summary
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.ExperimentalTestApi
@@ -13,6 +16,7 @@ import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
@@ -21,9 +25,12 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performMouseInput
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.test.requestFocus
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.height
@@ -66,12 +73,15 @@ import dev.marzahn.gloriana.ui.resources.summary_warning_no_connection_detail
 import dev.marzahn.gloriana.ui.testing.assertWarningBox
 import dev.marzahn.gloriana.ui.theme.DarkLookColors
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
+import dev.marzahn.gloriana.ui.theme.InteractionState
 import dev.marzahn.gloriana.ui.theme.LightLookColors
 import dev.marzahn.gloriana.ui.theme.WidthClass
+import dev.marzahn.gloriana.ui.theme.fillFor
 import kotlinx.coroutines.runBlocking
 import org.jetbrains.compose.resources.getPluralString
 import org.jetbrains.compose.resources.getString
 import kotlin.math.abs
+import kotlin.math.roundToInt
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -352,22 +362,81 @@ class SummaryScreenTest {
   }
 
   @Test
-  fun nestedSourceActionsStayClearOfTheSourceBorderLine() = runComposeUiTest {
-    val page = layeredPageWithWarnings(UuidV7IdFactory.newId(), UuidV7IdFactory.newId())
+  fun nestedSourceShowsItsBorderLineUnobscuredByHoverOrFocusAndAlignsItsActionsAndPadding() {
+    val nestedText = "First chapter summary text long enough to wrap across two lines inside the nested card."
+    val nested = nestedSnippetWithChild(nestedText)
+    val editLabel = runBlocking { getString(Res.string.edit) }
+    val spoken = runBlocking { getString(Res.string.summary_spoken_group, 1, 1, 6) }
+    listOf(false, true).forEach { dark ->
+      assertNestedSourceCard(nested, nestedText, spoken, editLabel, dark)
+    }
+  }
+
+  private fun assertNestedSourceCard(
+    nested: SummarySnippet,
+    nestedText: String,
+    spoken: String,
+    editLabel: String,
+    dark: Boolean,
+  ) = runComposeUiTest {
+    val page = samplePage(UuidV7IdFactory.newId(), layers = listOf(SummaryLayer(1, listOf(nested))))
+    val colors = if (dark) DarkLookColors else LightLookColors
     setContent {
-      GlorianaTheme(dark = false, widthClass = WidthClass.Compact) {
-        Box(Modifier.size(SCREEN_WIDTH, SCREEN_HEIGHT)) {
-          SummaryContent(SummaryUiState.Shown(page), SummaryActions({}, {}, {}, {}, {}))
+      GlorianaTheme(dark = dark, widthClass = WidthClass.Compact) {
+        Box(Modifier.width(SCREEN_WIDTH).background(colors.raised)) {
+          SnippetCard(nested, page, SummaryActions({}, {}, {}, {}, {}), nested = true)
         }
       }
     }
-    onNodeWithText("Built from 1 Snippet").performScrollTo().performClick()
-    val editLabel = runBlocking { getString(Res.string.edit) }
-    val nestedEdit = onAllNodes(hasText(editLabel) and hasClickAction())[0].performScrollTo()
-    val sourceTextLeft = onNodeWithText("First chapter summary text.", useUnmergedTree = true).getBoundsInRoot().left
 
-    val buttonLeft = nestedEdit.getBoundsInRoot().left
-    assertTrue(buttonLeft >= sourceTextLeft - 1.dp, "nested Edit starts at $buttonLeft, source text at $sourceTextLeft")
+    val card = onNode(hasContentDescription(spoken)).getBoundsInRoot()
+    val textBounds = onNodeWithText(nestedText, useUnmergedTree = true).getBoundsInRoot()
+    val builtFromLeft = onNodeWithText("Built from 1 Snippet", useUnmergedTree = true).getBoundsInRoot().left
+    val editLeft = onNodeWithText(editLabel, useUnmergedTree = true).getBoundsInRoot().left
+    val textLeft = textBounds.left
+    assertTrue(abs((builtFromLeft - textLeft).value) <= 1f, "dark=$dark: Built from $builtFromLeft, text $textLeft")
+    assertTrue(abs((editLeft - textLeft).value) <= 1f, "dark=$dark: Edit $editLeft, text $textLeft")
+
+    val cardLeftPx = with(density) { card.left.toPx().roundToInt() }
+    val cardTop = with(density) { card.top.toPx().roundToInt() }
+    val cardBottom = with(density) { card.bottom.toPx().roundToInt() }
+    val textLeftPx = with(density) { textLeft.toPx().roundToInt() }
+    val resting = onRoot().captureToImage().toPixelMap()
+    val midCardY = (cardTop + cardBottom) / 2
+    val borderXs = (cardLeftPx until textLeftPx).filter { x -> resting[x, midCardY] == colors.border }
+    assertTrue(borderXs.isNotEmpty(), "dark=$dark: no border line pixels found")
+    val lineCols = borderXs.first()..borderXs.last()
+    val lineInnerEdge = with(density) { (lineCols.last + 1).toDp() }
+    val startPadding = textLeft - lineInnerEdge
+    val endPadding = card.right - textBounds.right
+    assertTrue(abs((startPadding - endPadding).value) <= 1f, "dark=$dark: start $startPadding, end $endPadding")
+
+    val cardRows = cardTop until cardBottom
+    fun assertBorderIntact(stage: String) {
+      val pixels = onRoot().captureToImage().toPixelMap()
+      val broken = cardRows.flatMap { y ->
+        lineCols.mapNotNull { x -> if (pixels[x, y] == colors.border) null else Triple(x, y, pixels[x, y]) }
+      }
+      assertTrue(broken.isEmpty(), "dark=$dark $stage: border pixels altered: ${broken.take(5)}")
+    }
+
+    assertBorderIntact("resting")
+    val hoverColor = colors.fillFor(InteractionState.Hovered)
+    listOf("Built from 1 Snippet", editLabel).forEach { label ->
+      val button = onNode(hasText(label) and hasClickAction())
+      button.performMouseInput { enter(center) }
+      button.requestFocus()
+      mainClock.advanceTimeBy(500)
+      waitForIdle()
+      val pixels = onRoot().captureToImage().toPixelMap()
+      val bounds = button.fetchSemanticsNode().boundsInRoot
+      val midY = ((bounds.top + bounds.bottom) / 2f).roundToInt()
+      val gap = (lineCols.last + 1) until textLeftPx
+      assertTrue(gap.any { x -> pixels[x, midY] == colors.accent }, "dark=$dark $label: no focus ring")
+      assertEquals(hoverColor, pixels[textLeftPx - 2, midY], "dark=$dark $label: expected Ghost hover fill")
+      assertBorderIntact("hovered+focused $label")
+      button.performMouseInput { exit() }
+    }
   }
 
   @Test
@@ -497,6 +566,30 @@ class SummaryScreenTest {
     )
   }
 }
+
+private fun nestedSnippetWithChild(nestedText: String): SummarySnippet = SummarySnippet(
+  id = UuidV7IdFactory.newId(),
+  layer = 1,
+  position = 0,
+  text = nestedText,
+  staleCause = null,
+  edited = false,
+  range = DisplayRange(1, 6),
+  hiddenCount = 0,
+  sources = listOf(
+    SummarySnippet(
+      id = UuidV7IdFactory.newId(),
+      layer = 0,
+      position = 0,
+      text = "Innermost source summary.",
+      staleCause = null,
+      edited = false,
+      range = DisplayRange(1, 3),
+      hiddenCount = 0,
+      sources = emptyList(),
+    ),
+  ),
+)
 
 private fun layeredPageWithWarnings(logId: Uuid, presetId: Uuid): SummaryPage {
   val conn = Connection(
