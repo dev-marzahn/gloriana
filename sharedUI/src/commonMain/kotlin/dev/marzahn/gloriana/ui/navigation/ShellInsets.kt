@@ -1,5 +1,6 @@
 package dev.marzahn.gloriana.ui.navigation
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
@@ -13,8 +14,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.navigation3.runtime.NavEntry
 import androidx.navigation3.runtime.NavKey
+import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 
 private val TopLevelSides = WindowInsetsSides.Top + WindowInsetsSides.Horizontal
 private val SidesBesideRail = WindowInsetsSides.End + WindowInsetsSides.Vertical
@@ -58,19 +61,53 @@ interface DrawsBehindSystemBars : NavKey
 
 val LocalScreenInsets = staticCompositionLocalOf { WindowInsets(0) }
 
+internal data class KeyedEntry(val key: NavKey, val entry: NavEntry<NavKey>)
+
 internal data class ScreenInsets(val root: WindowInsets, val pushed: WindowInsets) {
   fun forDepth(depth: Int): WindowInsets = if (depth == 0) root else pushed
 
-  fun around(stack: List<NavEntry<NavKey>>): List<NavEntry<NavKey>> =
-    stack.mapIndexed { depth, entry -> entry.within(forDepth(depth)) }
+  fun around(stack: List<KeyedEntry>, containerTransitions: Boolean): List<NavEntry<NavKey>> =
+    stack.mapIndexed { depth, item ->
+      item.entry.within(item.key, forDepth(depth), containerTransitions && item.key is SharedContainerRoute)
+    }
 }
 
-private fun NavEntry<NavKey>.within(insets: WindowInsets): NavEntry<NavKey> {
+private fun NavEntry<NavKey>.within(
+  key: NavKey,
+  insets: WindowInsets,
+  containerTransition: Boolean,
+): NavEntry<NavKey> {
   val entry = this
-  return NavEntry(entry) { key: NavKey ->
+  val content: @Composable (NavKey) -> Unit = { resolvedKey ->
     CompositionLocalProvider(LocalScreenInsets provides insets) {
-      val padding = if (key is DrawsBehindSystemBars) Modifier else Modifier.windowInsetsPadding(insets)
-      Box(Modifier.fillMaxSize().then(padding)) { entry.Content() }
+      val padding = if (resolvedKey is DrawsBehindSystemBars) Modifier else Modifier.windowInsetsPadding(insets)
+      val containerKey = (resolvedKey as? SharedContainerRoute)?.sharedContainerKey
+      Box(
+        Modifier
+          .fillMaxSize()
+          .sharedContainerPage(containerKey)
+          .background(GlorianaTheme.colors.canvas)
+          .clipToBounds(),
+      ) {
+        Box(
+          Modifier
+            .fillMaxSize()
+            .sharedContainerPageContent(containerKey)
+            .then(padding),
+        ) {
+          entry.Content()
+        }
+      }
     }
+  }
+  return if (containerTransition) {
+    NavEntry(
+      key = key,
+      contentKey = entry.contentKey,
+      metadata = entry.metadata + ContainerEntryMetadata,
+      content = content,
+    )
+  } else {
+    NavEntry(entry, content)
   }
 }

@@ -4,6 +4,8 @@ import androidx.navigation3.runtime.NavKey
 import dev.marzahn.gloriana.logic.storage.IdFactory
 import dev.marzahn.gloriana.ui.navigation.Destination
 import dev.marzahn.gloriana.ui.navigation.Opening
+import dev.marzahn.gloriana.ui.navigation.SharedContainerRoute
+import dev.marzahn.gloriana.ui.navigation.SharedItem
 import dev.marzahn.gloriana.ui.navigation.ShellNavigator
 import dev.marzahn.gloriana.ui.navigation.detailPage
 import dev.marzahn.gloriana.ui.navigation.replaceTop
@@ -15,8 +17,9 @@ sealed interface PersonaRoute : NavKey {
   val avatarId: Uuid
 
   @Serializable
-  data class Saved(val id: Uuid) : PersonaRoute {
+  data class Saved(val id: Uuid) : PersonaRoute, SharedContainerRoute {
     override val avatarId: Uuid get() = id
+    override val sharedContainerKey: String get() = SharedItem.persona(id).containerKey
   }
 
   @Serializable

@@ -38,6 +38,7 @@ import dev.marzahn.gloriana.ui.lists.ItemWorkNotes
 import dev.marzahn.gloriana.ui.lorebooks.attach.LorebooksNotLoadedNote
 import dev.marzahn.gloriana.ui.navigation.Destination
 import dev.marzahn.gloriana.ui.navigation.LocalShellNavigator
+import dev.marzahn.gloriana.ui.navigation.SharedItem
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.back_to_personas
 import dev.marzahn.gloriana.ui.resources.delete_persona_chats
@@ -151,6 +152,7 @@ private fun Header(page: PersonaPageState.Shown, onIntent: (PersonaIntent) -> Un
       }
       DefaultMark(page.isDefault)
     },
+    shared = page.stored?.persona?.id?.let(SharedItem::persona),
     actions = {
       if (page.stored != null) PersonaMoreMenu(page, onIntent)
     },

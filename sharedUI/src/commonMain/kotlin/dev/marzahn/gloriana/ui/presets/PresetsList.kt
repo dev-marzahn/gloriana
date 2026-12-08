@@ -57,6 +57,7 @@ import dev.marzahn.gloriana.ui.lists.topLevelListPadding
 import dev.marzahn.gloriana.ui.navigation.Destination
 import dev.marzahn.gloriana.ui.navigation.LocalShellNavigator
 import dev.marzahn.gloriana.ui.navigation.OpenPagesWhileShown
+import dev.marzahn.gloriana.ui.navigation.SharedItem
 import dev.marzahn.gloriana.ui.navigation.TopLevelContent
 import dev.marzahn.gloriana.ui.navigation.TopLevelScreen
 import dev.marzahn.gloriana.ui.resources.Res
@@ -298,6 +299,7 @@ private fun PresetRow(
     nameMark = { DefaultMark(state.isDefault) },
     trailing = row.trailing { StoredRowMenu(preset, state, StoredPresets, actions.onRow) },
     avatar = row.avatar { RowTile(Res.drawable.ic_view_list, density) },
+    shared = SharedItem.preset(preset.id),
   )
 }
 

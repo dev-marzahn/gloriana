@@ -36,6 +36,7 @@ import dev.marzahn.gloriana.ui.lists.topLevelListInset
 import dev.marzahn.gloriana.ui.lists.topLevelListPadding
 import dev.marzahn.gloriana.ui.navigation.Destination
 import dev.marzahn.gloriana.ui.navigation.LocalShellNavigator
+import dev.marzahn.gloriana.ui.navigation.SharedItem
 import dev.marzahn.gloriana.ui.navigation.TopLevelContent
 import dev.marzahn.gloriana.ui.navigation.TopLevelScreen
 import dev.marzahn.gloriana.ui.resources.Res
@@ -184,12 +185,13 @@ private fun LazyItemScope.ChatListRow(
     name = row.title,
     line = row.excerpt.rowLine(),
     thirdLine = row.status?.rowLine(),
-    onClick = { actions.onOpen(row.id) },
+    onClick = { actions.onOpen(row) },
     avatar = { ChatAvatar(row.picture, avatar.side) },
     modifier = listMotion(),
     selection = if (selected) RowSelection.Selected else RowSelection.Unselected,
     density = density,
     time = times.rowTime(row.activeAt),
+    shared = SharedItem.chat(row.id),
   )
 }
 

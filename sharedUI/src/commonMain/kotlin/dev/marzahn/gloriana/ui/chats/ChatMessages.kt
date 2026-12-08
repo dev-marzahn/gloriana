@@ -197,14 +197,16 @@ private fun NoGreeting(name: String) {
 @Composable
 internal fun MessageSkeletons(modifier: Modifier = Modifier) {
   val spacing = GlorianaTheme.spacing
-  Skeleton(modifier) {
-    val gutter = GlorianaTheme.gutter
-    BoxWithConstraints(Modifier.fillMaxWidth()) {
-      val width = bubbleMaxWidth(maxWidth, gutter)
-      Column(Modifier.padding(gutter, spacing.s16), verticalArrangement = Arrangement.spacedBy(spacing.s16)) {
-        listOf(false, true, false, true).forEach { byUser ->
-          Box(Modifier.fillMaxWidth(), contentAlignment = sideOf(byUser)) {
-            SkeletonBlock(Modifier.width(width).height(SkeletonBubbleHeight))
+  Box(modifier) {
+    Skeleton(Modifier.fillMaxSize()) {
+      val gutter = GlorianaTheme.gutter
+      BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val width = bubbleMaxWidth(maxWidth, gutter)
+        Column(Modifier.padding(gutter, spacing.s16), verticalArrangement = Arrangement.spacedBy(spacing.s16)) {
+          listOf(false, true, false, true).forEach { byUser ->
+            Box(Modifier.fillMaxWidth(), contentAlignment = sideOf(byUser)) {
+              SkeletonBlock(Modifier.width(width).height(SkeletonBubbleHeight))
+            }
           }
         }
       }

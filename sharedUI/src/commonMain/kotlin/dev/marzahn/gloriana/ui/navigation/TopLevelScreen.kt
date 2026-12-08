@@ -1,9 +1,6 @@
 package dev.marzahn.gloriana.ui.navigation
 
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -22,6 +19,7 @@ import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -123,28 +121,32 @@ private fun Workbench(
         }
       }
       VerticalDivider(color = colors.border)
-      DetailPane(panes.detail, content.idle, Modifier.weight(1f).fillMaxHeight())
+      DetailPane(panes.detailStack, content.idle, Modifier.weight(1f).fillMaxHeight())
     }
   }
 }
 
 @Composable
-private fun DetailPane(detail: NavEntry<NavKey>?, idle: EmptyBlock, modifier: Modifier = Modifier) {
-  val motion = GlorianaTheme.motion
+private fun DetailPane(detailStack: List<NavEntry<NavKey>>, idle: EmptyBlock, modifier: Modifier = Modifier) {
+  val transitions = rememberDetailPaneTransitions()
   AnimatedContent(
-    targetState = detail,
-    modifier = modifier.background(GlorianaTheme.colors.canvas).testTag(WORKBENCH_DETAIL_PANE_TAG),
-    transitionSpec = { fadeIn(motion.paneIn.tween()) togetherWith fadeOut(motion.paneOut.tween()) },
+    targetState = detailStack,
+    modifier = modifier.clipToBounds().testTag(WORKBENCH_DETAIL_PANE_TAG),
+    transitionSpec = { transitions.between(initialState, targetState) },
     contentAlignment = Alignment.TopCenter,
-    contentKey = { it?.contentKey },
-  ) { shown ->
+    contentKey = { it.lastOrNull()?.contentKey },
+  ) { stack ->
+    val shown = stack.lastOrNull()
     val besideEndCutout = Modifier.fillMaxSize().windowInsetsPadding(ShellInsets.workbenchDetailPaneEnd)
     Box(besideEndCutout, contentAlignment = Alignment.TopCenter) {
       Box(Modifier.widthIn(max = DetailMaxWidth).fillMaxSize()) {
         if (shown != null) {
           shown.Content()
         } else {
-          val aboveBottomBar = Modifier.fillMaxSize().windowInsetsPadding(ShellInsets.workbenchDetailPaneBottom)
+          val aboveBottomBar = Modifier
+            .fillMaxSize()
+            .background(GlorianaTheme.colors.canvas)
+            .windowInsetsPadding(ShellInsets.workbenchDetailPaneBottom)
           EmptyState(idle, aboveBottomBar.padding(GlorianaTheme.gutter))
         }
       }

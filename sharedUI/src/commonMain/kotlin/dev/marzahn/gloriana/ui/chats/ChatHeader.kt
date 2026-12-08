@@ -17,6 +17,9 @@ import dev.marzahn.gloriana.ui.components.Edge
 import dev.marzahn.gloriana.ui.components.EdgeIcon
 import dev.marzahn.gloriana.ui.components.EdgeIconButton
 import dev.marzahn.gloriana.ui.components.EdgeIconToggle
+import dev.marzahn.gloriana.ui.navigation.SharedItem
+import dev.marzahn.gloriana.ui.navigation.sharedName
+import dev.marzahn.gloriana.ui.navigation.sharedPicture
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.chat_back
 import dev.marzahn.gloriana.ui.resources.chat_character_deleted
@@ -25,6 +28,7 @@ import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import dev.marzahn.gloriana.ui.theme.Navigation
 import dev.marzahn.gloriana.ui.theme.WidthClass
 import org.jetbrains.compose.resources.stringResource
+import kotlin.uuid.Uuid
 
 private val HeaderHeight = 64.dp
 private val HeaderHeightExpanded = 56.dp
@@ -39,6 +43,29 @@ class HeaderActions(
 )
 
 class HeaderPanel(val standing: Boolean, val standingOpen: Boolean)
+
+private class ShownHeader(
+  val id: Uuid,
+  val picture: ChatRowPicture,
+  val title: String,
+  val subtitle: String?,
+  val showPanelToggle: Boolean,
+)
+
+@Composable
+private fun ChatPageState.shownHeader(): ShownHeader? = when (this) {
+  is ChatPageState.Shown -> ShownHeader(
+    id = page.chat.id,
+    picture = page.speaker.picture,
+    title = page.chat.title,
+    subtitle = if (page.canGoOn) page.characterNameUnderTitle else stringResource(Res.string.chat_character_deleted),
+    showPanelToggle = true,
+  )
+  is ChatPageState.Loading -> header?.let {
+    ShownHeader(it.id, it.picture, it.title, subtitle = null, showPanelToggle = false)
+  }
+  ChatPageState.CouldNotLoad, ChatPageState.Gone -> null
+}
 
 @Composable
 internal fun ChatHeader(
@@ -67,32 +94,39 @@ internal fun ChatHeader(
         GlorianaTheme.gutter,
       )
     }
-    val page = state.page
-    if (page == null) {
+    val shown = state.shownHeader()
+    if (shown == null) {
       Spacer(Modifier.weight(1f))
       return@Row
     }
-    ChatAvatar(page.speaker.picture, if (expanded) AvatarSideExpanded else AvatarSide)
-    HeaderTitle(page, expanded, Modifier.weight(1f))
-    PanelToggle(panel, actions)
+    val shared = SharedItem.chat(shown.id)
+    ChatAvatar(shown.picture, if (expanded) AvatarSideExpanded else AvatarSide, Modifier.sharedPicture(shared))
+    HeaderTitle(shown.title, shown.subtitle, expanded, shared, Modifier.weight(1f))
+    if (shown.showPanelToggle) PanelToggle(panel, actions)
   }
 }
 
 @Composable
-private fun HeaderTitle(page: ChatPage, expanded: Boolean, modifier: Modifier = Modifier) {
+private fun HeaderTitle(
+  title: String,
+  subtitle: String?,
+  expanded: Boolean,
+  shared: SharedItem,
+  modifier: Modifier = Modifier,
+) {
   val colors = GlorianaTheme.colors
   val type = GlorianaTheme.type.material
   Column(modifier) {
     Text(
-      page.chat.title,
+      title,
+      Modifier.sharedName(shared),
       style = if (expanded) type.titleLarge else type.titleMedium,
       color = colors.text,
       maxLines = 1,
       overflow = TextOverflow.Ellipsis,
     )
-    val below = if (page.canGoOn) page.characterNameUnderTitle else stringResource(Res.string.chat_character_deleted)
-    if (below != null) {
-      Text(below, style = type.labelSmall, color = colors.textSubtle, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    if (subtitle != null) {
+      Text(subtitle, style = type.labelSmall, color = colors.textSubtle, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
   }
 }

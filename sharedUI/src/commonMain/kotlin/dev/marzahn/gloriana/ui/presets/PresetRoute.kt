@@ -5,6 +5,8 @@ import dev.marzahn.gloriana.ui.navigation.Destination
 import dev.marzahn.gloriana.ui.navigation.EditedItem
 import dev.marzahn.gloriana.ui.navigation.ItemPageRoute
 import dev.marzahn.gloriana.ui.navigation.LibraryKind
+import dev.marzahn.gloriana.ui.navigation.SharedContainerRoute
+import dev.marzahn.gloriana.ui.navigation.SharedItem
 import dev.marzahn.gloriana.ui.navigation.ShellNavigator
 import dev.marzahn.gloriana.ui.navigation.detailPage
 import dev.marzahn.gloriana.ui.navigation.replaceTop
@@ -19,7 +21,9 @@ sealed interface PresetPart : ItemPageRoute {
 }
 
 @Serializable
-data class PresetRoute(override val presetId: Uuid) : PresetPart
+data class PresetRoute(override val presetId: Uuid) : PresetPart, SharedContainerRoute {
+  override val sharedContainerKey: String get() = SharedItem.preset(presetId).containerKey
+}
 
 @Serializable
 data class PresetEntryRoute(override val presetId: Uuid, val entryId: Uuid) : PresetPart

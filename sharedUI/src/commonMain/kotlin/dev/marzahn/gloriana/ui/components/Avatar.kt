@@ -14,6 +14,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.TextStyle
@@ -26,6 +27,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.marzahn.gloriana.logic.brand.AvatarGradientColors
 import dev.marzahn.gloriana.logic.brand.avatarGradientColors
+import dev.marzahn.gloriana.ui.navigation.personaMorphShape
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.ic_person
 import dev.marzahn.gloriana.ui.resources.ic_person_20
@@ -65,28 +67,42 @@ internal fun AvatarGradient.brushFromTopStart(direction: LayoutDirection): Brush
   return Brush.linearGradient(listOf(start, end), topStart, bottomEnd)
 }
 
-@Composable
-fun Avatar(id: Uuid, name: String, size: AvatarSize, modifier: Modifier = Modifier) {
-  val shape = if (size.shape == AvatarShape.Tile) GlorianaTheme.shapes.panel else GlorianaTheme.shapes.pill
-  val brush = avatarGradient(id).brushFromTopStart(LocalLayoutDirection.current)
-  val initial = avatarInitial(name, Locale.current)
-  Box(modifier.size(size.side).clip(shape).background(brush), contentAlignment = Alignment.Center) {
-    if (initial == null) NoNameIcon(size.side / 2) else AvatarLetter(initial, size.side)
+internal fun Modifier.scaleWithContainer(baseSide: Dp): Modifier = layout { measurable, constraints ->
+  val currentSide = minOf(constraints.maxWidth, constraints.maxHeight)
+  val basePx = baseSide.roundToPx().coerceAtLeast(1)
+  val placeable = measurable.measure(constraints.copy(minWidth = 0, minHeight = 0))
+  val scale = currentSide.toFloat() / basePx
+  layout(placeable.width, placeable.height) {
+    placeable.placeWithLayer(0, 0) {
+      scaleX = scale
+      scaleY = scale
+    }
   }
 }
 
 @Composable
-private fun NoNameIcon(side: Dp) {
-  val icon = if (side <= SmallIconMax) Res.drawable.ic_person_20 else Res.drawable.ic_person
-  Icon(painterResource(icon), null, Modifier.size(side), tint = GlorianaTheme.colors.onAvatar)
+fun Avatar(id: Uuid, name: String, size: AvatarSize, modifier: Modifier = Modifier) {
+  val shape = personaMorphShape()
+  val brush = avatarGradient(id).brushFromTopStart(LocalLayoutDirection.current)
+  val initial = avatarInitial(name, Locale.current)
+  Box(modifier.size(size.side).clip(shape).background(brush), contentAlignment = Alignment.Center) {
+    val scaled = Modifier.scaleWithContainer(size.side)
+    if (initial == null) NoNameIcon(size.side / 2, scaled) else AvatarLetter(initial, size.side, scaled)
+  }
 }
 
 @Composable
-private fun AvatarLetter(initial: String, side: Dp) {
+private fun NoNameIcon(side: Dp, modifier: Modifier = Modifier) {
+  val icon = if (side <= SmallIconMax) Res.drawable.ic_person_20 else Res.drawable.ic_person
+  Icon(painterResource(icon), null, modifier.size(side), tint = GlorianaTheme.colors.onAvatar)
+}
+
+@Composable
+private fun AvatarLetter(initial: String, side: Dp, modifier: Modifier = Modifier) {
   val letterSize = (side.value * LETTER_SHARE).sp
   val style = TextStyle(fontFamily = GlorianaTheme.fonts.display, fontSize = letterSize, lineHeight = letterSize)
   val withoutFontScale = Density(LocalDensity.current.density, fontScale = 1f)
   CompositionLocalProvider(LocalDensity provides withoutFontScale) {
-    Text(initial, style = style, color = GlorianaTheme.colors.onAvatar)
+    Text(initial, modifier, style = style, color = GlorianaTheme.colors.onAvatar)
   }
 }

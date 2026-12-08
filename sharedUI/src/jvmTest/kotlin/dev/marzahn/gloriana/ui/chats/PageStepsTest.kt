@@ -33,19 +33,19 @@ class PageStepsTest {
   fun aChatThatWasShownAndThenIsGoneWentAwayOnce() = runTest {
     assertEquals(
       listOf(false, false, true, false),
-      wentAway(ChatPageState.Loading, shown, ChatPageState.Gone, ChatPageState.Gone),
+      wentAway(ChatPageState.Loading(), shown, ChatPageState.Gone, ChatPageState.Gone),
     )
   }
 
   @Test
   fun aChatAlreadyGoneWhenItFirstLoadsWentAway() = runTest {
-    assertEquals(listOf(false, true), wentAway(ChatPageState.Loading, ChatPageState.Gone))
+    assertEquals(listOf(false, true), wentAway(ChatPageState.Loading(), ChatPageState.Gone))
   }
 
   @Test
   fun eachStepCarriesTheStateItShows() = runTest {
-    val shownStates = flowOf(ChatPageState.Loading, shown).steps().toList().map(PageStep::now)
+    val shownStates = flowOf(ChatPageState.Loading(), shown).steps().toList().map(PageStep::now)
 
-    assertEquals(listOf(ChatPageState.Loading, shown), shownStates)
+    assertEquals(listOf(ChatPageState.Loading(), shown), shownStates)
   }
 }

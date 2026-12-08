@@ -125,8 +125,11 @@ data class ChatPage(
 private val MessageLook.retryable: Boolean
   get() = this is MessageLook.Failed || this is MessageLook.Unfinished
 
+internal data class ChatHeaderPreview(val id: Uuid, val title: String, val picture: ChatRowPicture)
+
 sealed interface ChatPageState {
-  data object Loading : ChatPageState
+  @ConsistentCopyVisibility
+  data class Loading internal constructor(internal val header: ChatHeaderPreview? = null) : ChatPageState
 
   data object CouldNotLoad : ChatPageState
 

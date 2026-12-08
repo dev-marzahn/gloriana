@@ -48,6 +48,7 @@ import dev.marzahn.gloriana.ui.lists.topLevelListInset
 import dev.marzahn.gloriana.ui.lists.topLevelListPadding
 import dev.marzahn.gloriana.ui.navigation.Destination
 import dev.marzahn.gloriana.ui.navigation.LocalShellNavigator
+import dev.marzahn.gloriana.ui.navigation.SharedItem
 import dev.marzahn.gloriana.ui.navigation.TopLevelContent
 import dev.marzahn.gloriana.ui.navigation.TopLevelScreen
 import dev.marzahn.gloriana.ui.resources.Res
@@ -241,5 +242,6 @@ private fun LorebookRow(
       )
     },
     avatar = { RowTile(Res.drawable.ic_menu_book, density) },
+    shared = SharedItem.lorebook(lorebook.id),
   )
 }

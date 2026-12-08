@@ -119,7 +119,7 @@ val uiModule = module {
   viewModel<PassphraseViewModel>()
   viewModel<KeysGateViewModel>()
   navigation<ChatsRoute> { ChatsScreen() }
-  navigation<ChatRoute> { route -> ChatScreen(route.chatId) }
+  navigation<ChatRoute> { route -> ChatScreen(route) }
   navigation<LibraryRoute> { LibraryScreen() }
   navigation<CharacterRoute> { route -> CharacterScreen(route) }
   navigation<NewCharacterRoute> { route -> CharacterScreen(route) }
