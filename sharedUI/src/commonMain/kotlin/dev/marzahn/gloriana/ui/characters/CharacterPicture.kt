@@ -9,9 +9,13 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.produceState
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.Modifier
@@ -22,6 +26,7 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.intl.Locale
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.sp
 import dev.marzahn.gloriana.ui.components.avatarGradient
 import dev.marzahn.gloriana.ui.components.avatarInitial
@@ -40,10 +45,20 @@ private const val FACES_ALIGNMENT = -1f / 3f
 private val TopThird = BiasAlignment(horizontalBias = 0f, verticalBias = FACES_ALIGNMENT)
 
 @Composable
-fun rememberImageFile(path: String?, maxSidePx: Int): State<ImageBitmap?> =
-  produceState<ImageBitmap?>(null, path, maxSidePx) {
-    value = path?.let { withContext(Dispatchers.IO) { decodeImageFile(it, maxSidePx) } }
+fun rememberImageFile(path: String?, maxSidePx: Int): State<ImageBitmap?> {
+  val state = remember(path) { mutableStateOf<ImageBitmap?>(null) }
+  var decodedPx by remember(path) { mutableIntStateOf(0) }
+  LaunchedEffect(path, maxSidePx) {
+    if (path == null) {
+      state.value = null
+      decodedPx = 0
+    } else if (state.value == null || maxSidePx > decodedPx) {
+      state.value = withContext(Dispatchers.IO) { decodeImageFile(path, maxSidePx) }
+      decodedPx = maxSidePx
+    }
   }
+  return state
+}
 
 @Composable
 fun CharacterPicture(
@@ -52,16 +67,33 @@ fun CharacterPicture(
   avatarPath: String?,
   modifier: Modifier = Modifier,
   contentScale: ContentScale = ContentScale.Crop,
+  decodeSide: Dp? = null,
 ) {
-  BoxWithConstraints(modifier) {
-    val maxSidePx = with(LocalDensity.current) { maxOf(maxWidth, maxHeight).roundToPx() }
-    val image by rememberImageFile(avatarPath, maxSidePx)
-    val loaded = image
-    if (loaded == null) {
-      LetterPicture(id, name, Modifier.fillMaxSize())
-    } else {
-      Image(loaded, null, Modifier.fillMaxSize(), alignment = TopThird, contentScale = contentScale)
+  if (decodeSide != null) {
+    val maxSidePx = with(LocalDensity.current) { decodeSide.roundToPx() }
+    Box(modifier) { DecodedCharacterPicture(id, name, avatarPath, maxSidePx, contentScale) }
+  } else {
+    BoxWithConstraints(modifier) {
+      val maxSidePx = with(LocalDensity.current) { maxOf(maxWidth, maxHeight).roundToPx() }
+      DecodedCharacterPicture(id, name, avatarPath, maxSidePx, contentScale)
     }
+  }
+}
+
+@Composable
+private fun DecodedCharacterPicture(
+  id: Uuid,
+  name: String,
+  avatarPath: String?,
+  maxSidePx: Int,
+  contentScale: ContentScale,
+) {
+  val image by rememberImageFile(avatarPath, maxSidePx)
+  val loaded = image
+  if (loaded == null) {
+    LetterPicture(id, name, Modifier.fillMaxSize())
+  } else {
+    Image(loaded, null, Modifier.fillMaxSize(), alignment = TopThird, contentScale = contentScale)
   }
 }
 

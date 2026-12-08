@@ -34,6 +34,10 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import dev.marzahn.gloriana.ui.navigation.SharedItem
+import dev.marzahn.gloriana.ui.navigation.sharedName
+import dev.marzahn.gloriana.ui.navigation.sharedPicture
+import dev.marzahn.gloriana.ui.navigation.tileMorphShape
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.ic_add
 import dev.marzahn.gloriana.ui.resources.ic_chevron_right
@@ -119,7 +123,7 @@ private fun Modifier.rowClick(selection: RowSelection, shape: Shape, onClick: ((
 }
 
 @Composable
-fun ListRow(
+internal fun ListRow(
   name: String,
   line: RowLine?,
   onClick: (() -> Unit)?,
@@ -131,6 +135,7 @@ fun ListRow(
   nameMark: (@Composable () -> Unit)? = null,
   thirdLine: RowLine? = null,
   trailing: (@Composable () -> Unit)? = null,
+  shared: SharedItem? = null,
 ) {
   val colors = GlorianaTheme.colors
   val spacing = GlorianaTheme.spacing
@@ -150,12 +155,12 @@ fun ListRow(
     verticalAlignment = Alignment.CenterVertically,
     horizontalArrangement = Arrangement.spacedBy(spacing.s12),
   ) {
-    avatar()
+    Box(Modifier.sharedPicture(shared)) { avatar() }
     Column(Modifier.weight(1f)) {
       Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(spacing.s6)) {
         Text(
           name,
-          Modifier.weight(1f, fill = false),
+          Modifier.weight(1f, fill = false).sharedName(shared),
           style = type.titleMedium,
           color = colors.text,
           maxLines = 1,
@@ -189,26 +194,28 @@ fun Mark(text: String, modifier: Modifier = Modifier) {
   }
 }
 
-private val ListDensity.tileSize: Dp
+internal val ListDensity.tileSize: Dp
   get() = when (this) {
     ListDensity.Screen -> 40.dp
     ListDensity.Pane -> 36.dp
   }
 
-private val ListDensity.tileIconSize: Dp
-  get() = when (this) {
-    ListDensity.Screen -> 20.dp
-    ListDensity.Pane -> 18.dp
-  }
+private const val TILE_ICON_SHARE = 0.5f
 
 @Composable
 fun RowTile(icon: DrawableResource, density: ListDensity, modifier: Modifier = Modifier) {
   val colors = GlorianaTheme.colors
+  val side = density.tileSize
   Box(
-    modifier.size(density.tileSize).background(colors.surface2, GlorianaTheme.shapes.control),
+    modifier.size(side).background(colors.surface2, tileMorphShape()),
     contentAlignment = Alignment.Center,
   ) {
-    Icon(painterResource(icon), null, Modifier.size(density.tileIconSize), tint = colors.textMuted)
+    Icon(
+      painterResource(icon),
+      null,
+      Modifier.scaleWithContainer(side).size(side * TILE_ICON_SHARE),
+      tint = colors.textMuted,
+    )
   }
 }
 

@@ -1,9 +1,6 @@
 package dev.marzahn.gloriana.ui.connections
 
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -33,6 +30,7 @@ import dev.marzahn.gloriana.ui.components.GlorianaButton
 import dev.marzahn.gloriana.ui.components.LabelledField
 import dev.marzahn.gloriana.ui.components.RetryNote
 import dev.marzahn.gloriana.ui.navigation.ShellInsets
+import dev.marzahn.gloriana.ui.navigation.fadeThrough
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.checking
 import dev.marzahn.gloriana.ui.resources.damaged_no_keys
@@ -76,11 +74,12 @@ fun KeysGateBeforeShell(modifier: Modifier = Modifier, shell: @Composable () -> 
   val viewModel: KeysGateViewModel = koinViewModel()
   val gate by viewModel.gate.collectAsStateWithLifecycle()
   val motion = GlorianaTheme.motion
+  val reducedMotion = GlorianaTheme.reducedMotion
   AnimatedContent(
     targetState = gate,
     modifier = modifier,
     contentKey = { it == KeysGate.Open },
-    transitionSpec = { fadeIn(motion.fadeThroughIn.tween()) togetherWith fadeOut(motion.fadeThroughOut.tween()) },
+    transitionSpec = { fadeThrough(motion, reducedMotion) },
   ) { shown ->
     when (shown) {
       KeysGate.Open -> shell()

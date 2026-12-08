@@ -28,5 +28,6 @@ Compose:
       - LocalPageBack
       - LocalSafeArea
       - LocalScreenInsets
+      - LocalSharedTransitionScope
       - LocalShellNavigator
       - LocalWorkbenchPanes

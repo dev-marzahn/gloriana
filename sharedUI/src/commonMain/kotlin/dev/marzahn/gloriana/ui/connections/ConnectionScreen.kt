@@ -46,6 +46,7 @@ import dev.marzahn.gloriana.ui.lists.DefaultAndDeleteMenu
 import dev.marzahn.gloriana.ui.lists.ItemWorkNotes
 import dev.marzahn.gloriana.ui.navigation.Destination
 import dev.marzahn.gloriana.ui.navigation.LocalShellNavigator
+import dev.marzahn.gloriana.ui.navigation.SharedItem
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.connection_error
 import dev.marzahn.gloriana.ui.resources.connection_error_detail
@@ -183,6 +184,7 @@ private fun Header(page: ConnectionPageState.Shown, onIntent: (PageIntent) -> Un
       page.form.name.ifBlank { saved?.fields?.name.orEmpty() },
       placeholder = stringResource(Res.string.new_connection),
     ),
+    shared = saved?.id?.let(SharedItem::connection),
     meta = {
       val pieces = saved?.let {
         listOf(

@@ -26,6 +26,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.dp
+import dev.marzahn.gloriana.ui.navigation.SharedItem
+import dev.marzahn.gloriana.ui.navigation.sharedName
+import dev.marzahn.gloriana.ui.navigation.sharedPicture
+import dev.marzahn.gloriana.ui.navigation.tileMorphShape
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.delete_failed
 import dev.marzahn.gloriana.ui.resources.delete_failed_detail
@@ -46,8 +50,8 @@ import org.jetbrains.compose.resources.stringResource
 
 const val DETAIL_HEADER_TAG = "detail-header"
 
-private val HeaderTile = 56.dp
-private val HeaderIcon = 28.dp
+internal val HeaderTile = 56.dp
+private const val HEADER_ICON_SHARE = 0.5f
 private val SkeletonName = 180.dp
 private val SkeletonMeta = 120.dp
 private val SkeletonButtonHeight = 40.dp
@@ -105,46 +109,56 @@ private fun BackRow(back: PageBack, showsBack: Boolean) {
 }
 
 @Composable
-fun DetailHeader(
+internal fun DetailHeader(
   icon: DrawableResource,
   name: PageName,
   meta: @Composable FlowRowScope.() -> Unit,
   modifier: Modifier = Modifier,
+  shared: SharedItem? = null,
   actions: @Composable RowScope.() -> Unit = {},
 ) {
   DetailHeader(
     tile = {
       Box(
-        Modifier.size(HeaderTile).background(GlorianaTheme.colors.surface2, GlorianaTheme.shapes.panel),
+        Modifier.size(HeaderTile).background(GlorianaTheme.colors.surface2, tileMorphShape()),
         contentAlignment = Alignment.Center,
       ) {
-        Icon(painterResource(icon), null, Modifier.size(HeaderIcon), tint = GlorianaTheme.colors.textMuted)
+        Icon(
+          painterResource(icon),
+          null,
+          Modifier.scaleWithContainer(HeaderTile).size(HeaderTile * HEADER_ICON_SHARE),
+          tint = GlorianaTheme.colors.textMuted,
+        )
       }
     },
     name = name,
     meta = meta,
     modifier = modifier,
+    shared = shared,
     actions = actions,
   )
 }
 
 @Composable
-fun DetailHeader(
+internal fun DetailHeader(
   tile: @Composable () -> Unit,
   name: PageName,
   meta: @Composable FlowRowScope.() -> Unit,
   modifier: Modifier = Modifier,
+  shared: SharedItem? = null,
   actions: @Composable RowScope.() -> Unit = {},
 ) {
   val colors = GlorianaTheme.colors
   val type = GlorianaTheme.type.material
   val spacing = GlorianaTheme.spacing
   Row(modifier.testTag(DETAIL_HEADER_TAG), horizontalArrangement = Arrangement.spacedBy(spacing.s14)) {
-    tile()
+    Box(Modifier.sharedPicture(shared)) { tile() }
     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(spacing.s6)) {
+      val nameModifier = Modifier.sharedName(shared)
       when (name) {
-        is PageName.Named -> Text(name.name, style = type.headlineLarge, color = colors.text)
-        is PageName.Unnamed -> Text(name.placeholder, style = type.headlineLarge, color = colors.textSubtle)
+        is PageName.Named -> Text(name.name, nameModifier, style = type.headlineLarge, color = colors.text)
+        is PageName.Unnamed ->
+          Text(name.placeholder, nameModifier, style = type.headlineLarge, color = colors.textSubtle)
       }
       FlowRow(
         horizontalArrangement = Arrangement.spacedBy(spacing.s6),

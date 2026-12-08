@@ -11,7 +11,9 @@ import androidx.navigation3.scene.SceneStrategy
 import androidx.navigation3.scene.SceneStrategyScope
 
 @Immutable
-internal class WorkbenchPanes(val detail: NavEntry<NavKey>?)
+internal class WorkbenchPanes(val detailStack: List<NavEntry<NavKey>>) {
+  val detail: NavEntry<NavKey>? get() = detailStack.lastOrNull()
+}
 
 internal val LocalWorkbenchPanes = staticCompositionLocalOf<WorkbenchPanes?> { null }
 
@@ -22,7 +24,7 @@ internal object ListDetailSceneStrategy : SceneStrategy<NavKey> {
 
 private class ListDetailScene(override val entries: List<NavEntry<NavKey>>) : Scene<NavKey> {
   private val list = entries.first()
-  private val panes = WorkbenchPanes(detail = entries.drop(1).lastOrNull())
+  private val panes = WorkbenchPanes(detailStack = entries.drop(1))
 
   override val key: Any = list.contentKey
   override val previousEntries: List<NavEntry<NavKey>> = entries.dropLast(1)

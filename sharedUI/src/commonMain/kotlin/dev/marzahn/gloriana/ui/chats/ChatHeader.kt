@@ -17,6 +17,9 @@ import dev.marzahn.gloriana.ui.components.Edge
 import dev.marzahn.gloriana.ui.components.EdgeIcon
 import dev.marzahn.gloriana.ui.components.EdgeIconButton
 import dev.marzahn.gloriana.ui.components.EdgeIconToggle
+import dev.marzahn.gloriana.ui.navigation.SharedItem
+import dev.marzahn.gloriana.ui.navigation.sharedName
+import dev.marzahn.gloriana.ui.navigation.sharedPicture
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.chat_back
 import dev.marzahn.gloriana.ui.resources.chat_character_deleted
@@ -72,19 +75,21 @@ internal fun ChatHeader(
       Spacer(Modifier.weight(1f))
       return@Row
     }
-    ChatAvatar(page.speaker.picture, if (expanded) AvatarSideExpanded else AvatarSide)
-    HeaderTitle(page, expanded, Modifier.weight(1f))
+    val shared = SharedItem.chat(page.chat.id)
+    ChatAvatar(page.speaker.picture, if (expanded) AvatarSideExpanded else AvatarSide, Modifier.sharedPicture(shared))
+    HeaderTitle(page, expanded, shared, Modifier.weight(1f))
     PanelToggle(panel, actions)
   }
 }
 
 @Composable
-private fun HeaderTitle(page: ChatPage, expanded: Boolean, modifier: Modifier = Modifier) {
+private fun HeaderTitle(page: ChatPage, expanded: Boolean, shared: SharedItem, modifier: Modifier = Modifier) {
   val colors = GlorianaTheme.colors
   val type = GlorianaTheme.type.material
   Column(modifier) {
     Text(
       page.chat.title,
+      Modifier.sharedName(shared),
       style = if (expanded) type.titleLarge else type.titleMedium,
       color = colors.text,
       maxLines = 1,

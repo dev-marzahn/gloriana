@@ -119,8 +119,11 @@ fun ShellNavigator.closePushedPagesWithoutAsking(destination: Destination) {
   pushedPages(destination).firstOrNull()?.let { closeWithoutAsking(destination, it) }
 }
 
-fun ShellNavigator.replaceTop(destination: Destination, key: NavKey) =
+fun ShellNavigator.replaceTop(destination: Destination, key: NavKey) {
+  val currentStack = stack(destination)
+  if (currentStack.size == 2 && currentStack.last() == key) return
   returnToRoot(destination) { push(key, destination) }
+}
 
 private fun MutableList<NavKey>.popToRoot() {
   while (size > 1) removeAt(lastIndex)

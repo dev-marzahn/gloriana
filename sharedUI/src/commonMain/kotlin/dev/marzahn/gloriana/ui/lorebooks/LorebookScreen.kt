@@ -37,6 +37,7 @@ import dev.marzahn.gloriana.ui.lists.ItemNotDeletedNote
 import dev.marzahn.gloriana.ui.lists.ItemWork
 import dev.marzahn.gloriana.ui.navigation.Destination
 import dev.marzahn.gloriana.ui.navigation.LocalShellNavigator
+import dev.marzahn.gloriana.ui.navigation.SharedItem
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.back_to_lorebooks
 import dev.marzahn.gloriana.ui.resources.delete
@@ -191,6 +192,7 @@ private fun Header(page: LorebookPageState.Shown, actions: LorebookPageActions) 
   DetailHeader(
     icon = Res.drawable.ic_menu_book,
     name = PageName.of(page.shownName, stringResource(Res.string.new_lorebook)),
+    shared = page.stored?.id?.let(SharedItem::lorebook),
     meta = {
       val muted = GlorianaTheme.colors.textMuted
       val style = GlorianaTheme.type.material.bodyMedium

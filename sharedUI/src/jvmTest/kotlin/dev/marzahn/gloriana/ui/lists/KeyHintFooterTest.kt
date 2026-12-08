@@ -126,7 +126,7 @@ class KeyHintFooterTest {
     val freshPageStore = object : ViewModelStoreOwner {
       override val viewModelStore = ViewModelStore()
     }
-    val open = WorkbenchPanes(NavEntry<NavKey>(PersonaRoute.Saved(Uuid.random())) { Text("open") })
+    val open = WorkbenchPanes(listOf(NavEntry<NavKey>(PersonaRoute.Saved(Uuid.random())) { Text("open") }))
     setContent {
       library.Show {
         CompositionLocalProvider(

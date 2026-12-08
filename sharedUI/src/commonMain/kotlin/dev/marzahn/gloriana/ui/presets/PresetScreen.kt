@@ -47,6 +47,7 @@ import dev.marzahn.gloriana.ui.lists.deleteMenuItem
 import dev.marzahn.gloriana.ui.lists.makeDefaultMenuItem
 import dev.marzahn.gloriana.ui.navigation.Destination
 import dev.marzahn.gloriana.ui.navigation.LocalShellNavigator
+import dev.marzahn.gloriana.ui.navigation.SharedItem
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.back_to_presets
 import dev.marzahn.gloriana.ui.resources.export
@@ -185,6 +186,7 @@ private fun Header(page: PresetPageState.Shown, actions: PresetPageActions) {
     Res.drawable.ic_view_list,
     name = PageName.Named(page.name),
     modifier = Modifier.padding(bottom = GlorianaTheme.spacing.s16),
+    shared = SharedItem.preset(page.stored.id),
     meta = {
       Text(
         entriesLine(entries.size, entries.count { it.enabled }),

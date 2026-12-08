@@ -18,8 +18,7 @@ data class LookMotion(
   val enter: MotionToken,
   val exit: MotionToken,
   val emphasized: MotionToken,
+  val navigate: MotionToken,
   val fadeThroughOut: MotionToken,
   val fadeThroughIn: MotionToken,
-  val paneOut: MotionToken,
-  val paneIn: MotionToken,
 )

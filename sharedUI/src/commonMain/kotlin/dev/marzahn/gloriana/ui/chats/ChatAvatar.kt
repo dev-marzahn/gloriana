@@ -10,6 +10,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.Dp
 import dev.marzahn.gloriana.ui.characters.CharacterPicture
+import dev.marzahn.gloriana.ui.components.AvatarSize
+import dev.marzahn.gloriana.ui.components.scaleWithContainer
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.chat_character_deleted
 import dev.marzahn.gloriana.ui.resources.ic_person_off
@@ -24,12 +26,18 @@ fun ChatAvatar(picture: ChatRowPicture, side: Dp, modifier: Modifier = Modifier)
   val colors = GlorianaTheme.colors
   val circle = modifier.size(side).clip(GlorianaTheme.shapes.pill)
   when (picture) {
-    is ChatRowPicture.Of -> CharacterPicture(picture.characterId, picture.name, picture.avatarPath, circle)
+    is ChatRowPicture.Of -> CharacterPicture(
+      picture.characterId,
+      picture.name,
+      picture.avatarPath,
+      circle,
+      decodeSide = maxOf(side, AvatarSize.List.side),
+    )
     ChatRowPicture.CharacterDeleted -> Box(circle.background(colors.surface2), contentAlignment = Alignment.Center) {
       Icon(
         painterResource(Res.drawable.ic_person_off),
         stringResource(Res.string.chat_character_deleted),
-        Modifier.size(side * ICON_SHARE),
+        Modifier.scaleWithContainer(side).size(side * ICON_SHARE),
         tint = colors.textMuted,
       )
     }
