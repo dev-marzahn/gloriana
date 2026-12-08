@@ -6,6 +6,7 @@ import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontListFontFamily
 import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -71,5 +72,26 @@ class LookTypeTest {
     assertEquals(12.sp, expanded.bodyMedium.fontSize)
     assertEquals(11.sp, expanded.bodySmall.fontSize)
     assertEquals(30.sp, expanded.headlineLarge.fontSize)
+  }
+
+  @Test
+  fun messageTextIs15SpWith24SpLineHeightAtEveryWidth() {
+    val fonts = bundledFonts()
+    WidthClass.entries.forEach { widthClass ->
+      val message = lookType(fonts, widthClass).message
+      assertEquals(fonts.display, message.fontFamily, widthClass.name)
+      assertEquals(15.sp, message.fontSize, widthClass.name)
+      assertEquals(24.sp, message.lineHeight, widthClass.name)
+    }
+  }
+
+  @Test
+  fun gapPastAccountsForTouchTargetSlackOnTouchWidths() {
+    listOf(WidthClass.Compact, WidthClass.Medium).forEach { widthClass ->
+      assertEquals(0.dp, widthClass.gapPast(32.dp, 8.dp), widthClass.name)
+      assertEquals(4.dp, widthClass.gapPast(32.dp, 12.dp), widthClass.name)
+    }
+    assertEquals(8.dp, WidthClass.Expanded.gapPast(32.dp, 8.dp))
+    assertEquals(12.dp, WidthClass.Expanded.gapPast(32.dp, 12.dp))
   }
 }

@@ -110,7 +110,7 @@ internal fun ChatMessages(
     LazyColumn(
       Modifier.fillMaxSize(),
       state = list,
-      contentPadding = PaddingValues(horizontal = gutter, vertical = spacing.s16),
+      contentPadding = PaddingValues(start = gutter, end = gutter, top = spacing.s16, bottom = spacing.s6),
       reverseLayout = true,
       verticalArrangement = Arrangement.spacedBy(spacing.s16, Alignment.Top),
     ) {

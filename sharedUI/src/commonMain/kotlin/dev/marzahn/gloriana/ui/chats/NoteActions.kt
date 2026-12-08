@@ -3,7 +3,6 @@ package dev.marzahn.gloriana.ui.chats
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.AnnotatedString
@@ -60,13 +59,19 @@ internal fun ChatNotes(
   actions: NoteActions,
   modifier: Modifier = Modifier,
 ) {
+  val items = buildList<@Composable () -> Unit> {
+    if (note != null) add { ChatNoteCard(page, note, actions, canAct = !page.writing) }
+    addAll(summaryWarningItems(page, actions.summary))
+    if (recalled != null) add { RecallUndoBox(recalled, onUndo = { actions.onMessage(MessageIntent.Undo) }) }
+    if (page.backgroundRefused) add { InfoBox(Res.drawable.ic_warning, Res.string.background_refused) }
+    if (page.canGoOn && page.chat.connectionId == null) {
+      add { InfoBox(Res.drawable.ic_hub_20, Res.string.no_connection_box) }
+    }
+  }
+  if (items.isEmpty()) return
   val spacing = GlorianaTheme.spacing
   Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(spacing.s8)) {
-    if (note != null) ChatNoteCard(page, note, actions, canAct = !page.writing)
-    SummaryWarnings(page, actions.summary)
-    if (recalled != null) RecallUndoBox(recalled, onUndo = { actions.onMessage(MessageIntent.Undo) })
-    if (page.backgroundRefused) InfoBox(Res.drawable.ic_warning, Res.string.background_refused)
-    if (page.canGoOn && page.chat.connectionId == null) InfoBox(Res.drawable.ic_hub_20, Res.string.no_connection_box)
+    items.forEach { it() }
   }
 }
 

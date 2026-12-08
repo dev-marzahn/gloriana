@@ -19,6 +19,7 @@ import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToIndex
@@ -27,6 +28,7 @@ import androidx.compose.ui.test.swipeDown
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.height
 import dev.marzahn.gloriana.logic.chat.Chat
 import dev.marzahn.gloriana.logic.connection.ApiFormat
 import dev.marzahn.gloriana.logic.connection.Connection
@@ -41,17 +43,20 @@ import dev.marzahn.gloriana.ui.resources.character_deleted_box
 import dev.marzahn.gloriana.ui.resources.chat_back
 import dev.marzahn.gloriana.ui.resources.chat_deleted_character_name
 import dev.marzahn.gloriana.ui.resources.chat_settings
+import dev.marzahn.gloriana.ui.resources.composer_hint_send
 import dev.marzahn.gloriana.ui.resources.composer_send
 import dev.marzahn.gloriana.ui.resources.composer_stop
 import dev.marzahn.gloriana.ui.resources.host_said
 import dev.marzahn.gloriana.ui.resources.host_said_closed
 import dev.marzahn.gloriana.ui.resources.jump_to_latest
 import dev.marzahn.gloriana.ui.resources.message_image
+import dev.marzahn.gloriana.ui.resources.message_more
 import dev.marzahn.gloriana.ui.resources.no_connection_box
 import dev.marzahn.gloriana.ui.resources.reply_writing
 import dev.marzahn.gloriana.ui.resources.reply_to_message
 import dev.marzahn.gloriana.ui.resources.retry
 import dev.marzahn.gloriana.ui.resources.see_the_log
+import dev.marzahn.gloriana.ui.resources.shortcut_insert_macro
 import dev.marzahn.gloriana.ui.resources.unfinished_stopped
 import dev.marzahn.gloriana.ui.testing.LiveLibrary
 import dev.marzahn.gloriana.ui.testing.assertOn
@@ -523,4 +528,58 @@ class ChatScreenTest {
     val shown = onNodeWithText(greeting.text, useUnmergedTree = true).getBoundsInRoot()
     assertTrue(shown.top - list.top < (list.bottom - list.top) / 4, "greeting at $shown, messages at $list")
   }
+
+  @Test
+  fun `on a phone, the shortcut bar and composer sit close to the last message with full touch targets`() =
+    runComposeUiTest {
+      val chat = ResizableChat(longChat).apply { height = 600.dp }
+      showResizable(chat)
+      val list = onNode(hasScrollToIndexAction()).getBoundsInRoot()
+      val shortcutBar = onNodeWithTag(SHORTCUT_BAR_TAG).getBoundsInRoot()
+      val send = onNodeWithContentDescription(text(Res.string.composer_send)).getBoundsInRoot()
+      val macro = onNodeWithContentDescription(text(Res.string.shortcut_insert_macro)).getBoundsInRoot()
+      val lastText = onNodeWithText(longChat.last().text.trim(), substring = true, useUnmergedTree = true)
+        .getBoundsInRoot()
+      val moreButtons = onAllNodes(
+        SemanticsMatcher.expectValue(SemanticsProperties.ContentDescription, listOf(text(Res.string.message_more))),
+      )
+      val lastMore = (0 until moreButtons.fetchSemanticsNodes().size)
+        .map { moreButtons[it].getBoundsInRoot() }
+        .maxBy { it.bottom }
+      val keyHint = onNodeWithText(text(Res.string.composer_hint_send)).getBoundsInRoot()
+      assertEquals(list.bottom, shortcutBar.top)
+      assertEquals(14.dp, list.bottom - lastMore.bottom)
+      assertEquals(8.dp, send.top - shortcutBar.bottom)
+      assertEquals(8.dp, 600.dp - keyHint.bottom)
+      assertEquals(26.dp, lastMore.top - lastText.bottom)
+      assertTrue(shortcutBar.height >= 48.dp, "shortcutBar $shortcutBar shrunk below touch target")
+      assertTrue(macro.height >= 32.dp, "macro $macro cut off")
+      assertTrue(lastMore.bottom <= list.bottom, "lastMore $lastMore clipped by list $list")
+    }
+
+  @Test
+  fun `on expanded widths, the list-to-bar gap is 6 dp and the bar-to-field gap keeps its full 8 dp`() =
+    runComposeUiTest {
+      val ui = ChatUi(ChatPageState.Shown(page(longChat)), note = null, ask = null, work = MessageWorkUi.Idle)
+      setContent {
+        Box(Modifier.size(1000.dp, 600.dp)) {
+          GlorianaTheme(WidthClass.Expanded) { Content(ui, TextFieldState(), Recorded()) }
+        }
+      }
+      waitForIdle()
+      val list = onNode(hasScrollToIndexAction()).getBoundsInRoot()
+      val shortcutBar = onNodeWithTag(SHORTCUT_BAR_TAG).getBoundsInRoot()
+      val send = onNodeWithContentDescription(text(Res.string.composer_send)).getBoundsInRoot()
+      val moreButtons = onAllNodes(
+        SemanticsMatcher.expectValue(SemanticsProperties.ContentDescription, listOf(text(Res.string.message_more))),
+      )
+      val lastMore = (0 until moreButtons.fetchSemanticsNodes().size)
+        .map { moreButtons[it].getBoundsInRoot() }
+        .maxBy { it.bottom }
+      val keyHint = onNodeWithText(text(Res.string.composer_hint_send)).getBoundsInRoot()
+      assertEquals(list.bottom, shortcutBar.top)
+      assertEquals(6.dp, list.bottom - lastMore.bottom)
+      assertEquals(16.dp, send.top - shortcutBar.bottom)
+      assertEquals(8.dp, 600.dp - keyHint.bottom)
+    }
 }

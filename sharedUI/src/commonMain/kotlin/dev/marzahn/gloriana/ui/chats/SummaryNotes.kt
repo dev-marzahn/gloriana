@@ -50,14 +50,15 @@ class SummaryNoteActions(
   val onDismissPresetWarning: () -> Unit,
 )
 
-@Composable
-internal fun SummaryWarnings(page: ChatPage, actions: SummaryNoteActions) {
-  if (!page.canGoOn) return
-  page.summary.shownFailure?.let { occurrence ->
-    SummaryFailedNote(occurrence.failure, page.summary.writing, page.logs, actions)
-  }
-  page.summary.presetLeftOut?.let { warning ->
-    PresetLeftOutNote(warning, actions)
+internal fun summaryWarningItems(page: ChatPage, actions: SummaryNoteActions): List<@Composable () -> Unit> {
+  if (!page.canGoOn) return emptyList()
+  return buildList {
+    page.summary.shownFailure?.let { occurrence ->
+      add { SummaryFailedNote(occurrence.failure, page.summary.writing, page.logs, actions) }
+    }
+    page.summary.presetLeftOut?.let { warning ->
+      add { PresetLeftOutNote(warning, actions) }
+    }
   }
 }
 
