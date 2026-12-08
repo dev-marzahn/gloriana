@@ -111,9 +111,9 @@ internal class Insertion(private val draft: TextFieldState, private val beforeIn
     snapshotFlow { draft.selection }.collect { if (fieldFocused) selectionWhenLastFocused = it }
   }
 
-  fun insert(text: String) = beforeInsert {
+  fun insert(text: String, caretIndex: Int = text.length) = beforeInsert {
     val at = if (fieldFocused) draft.selection else selectionWhenLastFocused
-    selectionWhenLastFocused = draft.insert(text, at)
+    selectionWhenLastFocused = draft.insert(text, at, caretIndex)
     askFocus()
   }
 
@@ -131,12 +131,15 @@ internal class Insertion(private val draft: TextFieldState, private val beforeIn
   }
 }
 
-internal fun TextFieldState.insert(text: String, at: TextRange?): TextRange {
+internal fun TextFieldState.insert(text: String, at: TextRange?, caretIndex: Int = text.length): TextRange {
   edit {
     val start = at?.min?.coerceAtMost(length) ?: length
     val end = at?.max?.coerceAtMost(length) ?: length
     replace(start, end, text)
-    selection = TextRange(start + text.length)
+    val clamped = caretIndex.coerceIn(0, text.length)
+    val splitsSurrogate =
+      clamped in 1 until text.length && text[clamped - 1].isHighSurrogate() && text[clamped].isLowSurrogate()
+    selection = TextRange(start + if (splitsSurrogate) clamped + 1 else clamped)
   }
   return selection
 }
@@ -273,12 +276,12 @@ private fun BarDivider() {
 }
 
 @Composable
-private fun ShortcutChip(fields: ShortcutFields, onInsert: (String) -> Unit) {
+private fun ShortcutChip(fields: ShortcutFields, onInsert: (String, Int) -> Unit) {
   val start = fields.textOnOneLine
   GlorianaTooltip(start) {
     GlorianaButton(
       fields.label,
-      { onInsert(fields.text) },
+      { onInsert(fields.text, fields.caretIndex) },
       Modifier.widthIn(max = ShortcutMaxWidth),
       kind = ButtonKind.Secondary,
       size = ButtonSize.Small,
