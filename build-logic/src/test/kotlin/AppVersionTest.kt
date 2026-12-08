@@ -38,17 +38,26 @@ class AppVersionTest {
 
   @Test
   fun abiCodeAppendsTheAbiSlot() {
-    val version = AppVersion(0, 1, 0)
-    assertEquals(1001, version.codeFor(Abi.ArmeabiV7a))
-    assertEquals(1002, version.codeFor(Abi.Arm64V8a))
-    assertEquals(1003, version.codeFor(Abi.X8664))
+    val firstRelease = AppVersion.parse("100.1.0")
+    assertEquals(10001001, firstRelease.codeFor(Abi.ArmeabiV7a))
+    assertEquals(10001002, firstRelease.codeFor(Abi.Arm64V8a))
+    assertEquals(10001003, firstRelease.codeFor(Abi.X8664))
   }
 
   @Test
   fun everyAbiOfANewerVersionOutranksEveryAbiOfAnOlderOne() {
-    val older = Abi.entries.maxOf { AppVersion(0, 1, 0).codeFor(it) }
-    val newer = Abi.entries.minOf { AppVersion(0, 1, 1).codeFor(it) }
-    assertTrue(newer > older)
+    assertOutranks(newer = AppVersion(100, 1, 1), older = AppVersion(100, 1, 0))
+  }
+
+  @Test
+  fun aNewEpochOutranksTheLastVersionOfTheOldOne() {
+    assertOutranks(newer = AppVersion(101, 0, 0), older = AppVersion(100, 99, 99))
+  }
+
+  private fun assertOutranks(newer: AppVersion, older: AppVersion) {
+    val highestOlderCode = Abi.entries.maxOf { older.codeFor(it) }
+    val lowestNewerCode = Abi.entries.minOf { newer.codeFor(it) }
+    assertTrue(lowestNewerCode > highestOlderCode, "$newer's codes must all exceed $older's")
   }
 
   @Test
@@ -60,24 +69,5 @@ class AppVersionTest {
   fun namesTheKnownAbisForAnUnknownOne() {
     val error = assertFailsWith<IllegalArgumentException> { Abi.of("mips") }
     assertTrue("arm64-v8a" in error.message.orEmpty())
-  }
-
-  @Test
-  fun macPackageVersionKeepsRealVersionsUnchanged() {
-    assertEquals("1.0.0", AppVersion(1, 0, 0).macPackageVersion)
-    assertEquals("1.2.3", AppVersion(1, 2, 3).macPackageVersion)
-    assertEquals("2.0.0", AppVersion(2, 0, 0).macPackageVersion)
-  }
-
-  @Test
-  fun macPackageVersionMapsZeroMajorWithoutCollidingWithRealVersions() {
-    val dev = AppVersion(0, 1, 0).macPackageVersion
-    assertEquals("1.101.0", dev)
-    assertTrue(dev != AppVersion(1, 1, 0).macPackageVersion)
-    assertEquals("1.100.0", AppVersion(0, 0, 0).macPackageVersion)
-    assertTrue(AppVersion(0, 0, 0).macPackageVersion != AppVersion(1, 0, 0).macPackageVersion)
-    val parts = dev.split('.').map(String::toInt)
-    assertTrue(parts[0] >= 1)
-    assertTrue(parts[1] >= AppVersion.PART_SLOTS)
   }
 }

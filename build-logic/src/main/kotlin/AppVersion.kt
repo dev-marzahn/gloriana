@@ -37,9 +37,6 @@ data class AppVersion(val major: Int, val minor: Int, val patch: Int) {
 
   fun codeFor(abi: Abi): Int = code * ABI_SLOTS + abi.slot
 
-  val macPackageVersion: String
-    get() = if (major == 0) "1.${PART_SLOTS + minor}.$patch" else toString()
-
   override fun toString() = "$major.$minor.$patch"
 
   companion object {

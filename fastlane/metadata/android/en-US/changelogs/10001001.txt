@@ -1,4 +1,4 @@
-Initial 0.1.0 release of Gloriana.
+Initial 100.1.0 release of Gloriana.
 
 - Local-first roleplay chats with OpenAI-compatible, Anthropic, and Google Gemini Connections
 - Characters, Personas, Lorebooks, and Presets with SillyTavern format import and export

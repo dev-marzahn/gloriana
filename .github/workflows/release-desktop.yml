@@ -86,13 +86,7 @@ jobs:
           mkdir -p dist
           case "$TARGET_OS" in
             macos)
-              IFS=. read -r maj min pat <<< "$VERSION"
-              if [ "$((10#$maj))" -eq 0 ]; then
-                pkg_version="1.$((100 + 10#$min)).$((10#$pat))"
-              else
-                pkg_version="$VERSION"
-              fi
-              src="desktopApp/build/compose/binaries/main-release/dmg/Gloriana-${pkg_version}.dmg"
+              src="desktopApp/build/compose/binaries/main-release/dmg/Gloriana-${VERSION}.dmg"
               ;;
             windows)
               src="desktopApp/build/compose/binaries/main-release/msi/Gloriana-${VERSION}.msi"

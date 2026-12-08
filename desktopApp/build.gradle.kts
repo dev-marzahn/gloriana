@@ -32,7 +32,6 @@ compose.desktop {
       macOS {
         bundleID = "dev.marzahn.gloriana"
         appCategory = "public.app-category.utilities"
-        packageVersion = appVersion.macPackageVersion
         iconFile.set(layout.projectDirectory.file("packaging/icon.icns"))
       }
       windows {

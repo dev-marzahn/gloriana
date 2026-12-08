@@ -8,19 +8,25 @@
 ## Running
 
 - Desktop: `./gradlew :desktopApp:run`. The run is the desktop's debuggable build: it sets the system property
-  `gloriana.debuggable=true`; a packaged app never sets it. macOS packages (dmg) need a version of 1.0.0 or later,
-  so they can't be built before the 1.0 release.
+  `gloriana.debuggable=true`; a packaged app never sets it.
 - Android: `./gradlew :androidApp:installDebug` with a device or emulator attached, then open Gloriana. The debug
   build installs as `dev.marzahn.gloriana.debug`, beside a release install of `dev.marzahn.gloriana`.
 
-Android builds one APK per ABI (`arm64-v8a`, `armeabi-v7a`, `x86_64`). Each APK's version code is the app's version
-code times 10 plus its ABI's number (`armeabi-v7a` 1, `arm64-v8a` 2, `x86_64` 3), so every ABI of one release can be
-published side by side and a device gets its best match. The app version is `gloriana.version` in
-`gradle.properties`, read only through `appVersion` in `build-logic`; `AppVersion` and `Abi` there turn it into the
-version codes, refuse a version whose codes would pass Google Play's limit, and are tested there.
-
 The Android app keeps its data out of Android's cloud backup and device-to-device transfer (`allowBackup`, the
 backup and data extraction rules): chats and keys stay on the device unless the user exports them.
+
+## Releases
+
+The version is `gloriana.version` in `gradle.properties`, used by every app. It follows epoch semantic versioning: the
+first number is EPOCH × 100 + MAJOR, then MINOR and PATCH. The first release is `100.1.0` (epoch 1, major 0). The
+version code is first × 10000 + MINOR × 100 + PATCH, so MINOR and PATCH stay below 100. A release is tagged
+`v<version>`; the tag starts `release.yml`, which checks it against `gloriana.version`.
+
+Android builds one APK per ABI (`arm64-v8a`, `armeabi-v7a`, `x86_64`). Each APK's version code is the version code
+times 10 plus its ABI's number (`armeabi-v7a` 1, `arm64-v8a` 2, `x86_64` 3), so every ABI of one release can be
+published side by side and a device gets its best match: `100.1.0` gives 10001001, 10001002 and 10001003. The version
+is read only through `appVersion` in `build-logic`; `AppVersion` and `Abi` there turn it into the version codes,
+refuse a version whose codes would pass Google Play's limit, and are tested there.
 
 ## Modules
 
