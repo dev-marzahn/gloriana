@@ -16,7 +16,7 @@ import androidx.compose.ui.unit.dp
 import dev.marzahn.gloriana.ui.characters.CharacterPicture
 import dev.marzahn.gloriana.ui.characters.fields.FieldContent
 import dev.marzahn.gloriana.ui.characters.fields.rememberFieldBlocks
-import dev.marzahn.gloriana.ui.characters.metaLine
+import dev.marzahn.gloriana.ui.characters.CharacterMetaRow
 import dev.marzahn.gloriana.ui.chats.StartChatButton
 import dev.marzahn.gloriana.ui.components.Folding
 import dev.marzahn.gloriana.ui.components.GlorianaButton
@@ -71,9 +71,7 @@ fun PreviewSheet(
       )
       Column(Modifier.weight(1f)) {
         Text(preview.name, style = GlorianaTheme.type.material.headlineSmall, color = colors.text)
-        metaLine(preview.creator, preview.version)?.let {
-          Text(it, style = GlorianaTheme.type.material.bodyMedium, color = colors.textMuted)
-        }
+        CharacterMetaRow(preview.creator, preview.version)
       }
     }
     if (preview.description.isNotBlank()) {

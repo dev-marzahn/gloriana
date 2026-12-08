@@ -25,6 +25,7 @@ import dev.marzahn.gloriana.ui.components.DetailPage
 import dev.marzahn.gloriana.ui.components.DetailSkeleton
 import dev.marzahn.gloriana.ui.components.GlorianaButton
 import dev.marzahn.gloriana.ui.components.InfoCard
+import dev.marzahn.gloriana.ui.components.MetaText
 import dev.marzahn.gloriana.ui.components.NoteCard
 import dev.marzahn.gloriana.ui.components.NoteLine
 import dev.marzahn.gloriana.ui.components.PageBack
@@ -175,7 +176,6 @@ private fun OutcomeSlot(page: ConnectionPageState.Shown, onIntent: (PageIntent) 
 
 @Composable
 private fun Header(page: ConnectionPageState.Shown, onIntent: (PageIntent) -> Unit) {
-  val colors = GlorianaTheme.colors
   val saved = page.saved
   DetailHeader(
     Res.drawable.ic_hub,
@@ -190,16 +190,7 @@ private fun Header(page: ConnectionPageState.Shown, onIntent: (PageIntent) -> Un
           hostOf(it.fields.baseUrl),
         )
       } ?: listOf(stringResource(Res.string.not_saved_yet))
-      pieces.forEach { piece ->
-        Text(
-          piece,
-          style = GlorianaTheme.type.material.bodyMedium,
-          color = colors.textMuted,
-          maxLines = 1,
-          softWrap = false,
-          overflow = TextOverflow.Ellipsis,
-        )
-      }
+      pieces.forEach { piece -> MetaText(piece) }
       DefaultMark(page.isDefault)
     },
     actions = {
