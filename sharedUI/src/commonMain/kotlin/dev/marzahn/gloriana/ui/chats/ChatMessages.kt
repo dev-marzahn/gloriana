@@ -78,6 +78,7 @@ internal class BubbleContext(
   val page: ChatPage,
   val work: MessageWorkUi,
   val maxWidth: Dp,
+  val latestCharacterMessageId: Uuid?,
   val actions: BubbleActions,
   val copy: (ShownMessage) -> Unit,
 )
@@ -103,6 +104,7 @@ internal fun ChatMessages(
       page = page,
       work = work,
       maxWidth = bubbleMaxWidth(maxWidth, gutter),
+      latestCharacterMessageId = newestFirst.firstOrNull { !it.byUser }?.id,
       actions = actions,
       copy = { copier(listOf(it), CopiedText.OneMessage) },
     )
@@ -110,7 +112,7 @@ internal fun ChatMessages(
     LazyColumn(
       Modifier.fillMaxSize(),
       state = list,
-      contentPadding = PaddingValues(horizontal = gutter, vertical = spacing.s16),
+      contentPadding = PaddingValues(start = gutter, end = gutter, top = spacing.s16, bottom = spacing.s6),
       reverseLayout = true,
       verticalArrangement = Arrangement.spacedBy(spacing.s16, Alignment.Top),
     ) {

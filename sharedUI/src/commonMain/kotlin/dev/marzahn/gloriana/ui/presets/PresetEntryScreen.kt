@@ -13,6 +13,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.focusRequester
@@ -30,7 +32,6 @@ import dev.marzahn.gloriana.logic.presets.PresetContent
 import dev.marzahn.gloriana.logic.presets.PresetEntry
 import dev.marzahn.gloriana.logic.presets.canMove
 import dev.marzahn.gloriana.logic.presets.placeOf
-import dev.marzahn.gloriana.ui.components.AskToFix
 import dev.marzahn.gloriana.ui.components.BackButtonShown
 import dev.marzahn.gloriana.ui.components.DetailPage
 import dev.marzahn.gloriana.ui.components.FieldNote
@@ -39,20 +40,21 @@ import dev.marzahn.gloriana.ui.components.GlorianaButton
 import dev.marzahn.gloriana.ui.components.GlorianaRadioButton
 import dev.marzahn.gloriana.ui.components.GlorianaSwitch
 import dev.marzahn.gloriana.ui.components.GlorianaTextField
-import dev.marzahn.gloriana.ui.components.NumberRule
+import dev.marzahn.gloriana.ui.components.FieldRule
+import dev.marzahn.gloriana.ui.components.LabelledField
 import dev.marzahn.gloriana.ui.components.PageBack
 import dev.marzahn.gloriana.ui.components.PageTitle
 import dev.marzahn.gloriana.ui.components.Panel
-import dev.marzahn.gloriana.ui.components.ReadNumber
+import dev.marzahn.gloriana.ui.components.ReadField
 import dev.marzahn.gloriana.ui.components.Segment
 import dev.marzahn.gloriana.ui.components.SegmentWidth
 import dev.marzahn.gloriana.ui.components.SegmentedControl
 import dev.marzahn.gloriana.ui.components.SettingRow
 import dev.marzahn.gloriana.ui.components.Skeleton
 import dev.marzahn.gloriana.ui.components.SkeletonBlock
-import dev.marzahn.gloriana.ui.components.TypedNumber
+import dev.marzahn.gloriana.ui.components.TypedField
 import dev.marzahn.gloriana.ui.components.UnsavedEdits
-import dev.marzahn.gloriana.ui.components.rememberTypedNumber
+import dev.marzahn.gloriana.ui.components.rememberTypedField
 import dev.marzahn.gloriana.ui.components.tappable
 import dev.marzahn.gloriana.ui.navigation.Destination
 import dev.marzahn.gloriana.ui.navigation.LocalShellNavigator
@@ -68,6 +70,8 @@ import dev.marzahn.gloriana.ui.resources.entry_in_chat_title
 import dev.marzahn.gloriana.ui.resources.entry_in_order_hint
 import dev.marzahn.gloriana.ui.resources.entry_in_order_title
 import dev.marzahn.gloriana.ui.resources.entry_macros_hint
+import dev.marzahn.gloriana.ui.resources.entry_name
+import dev.marzahn.gloriana.ui.resources.entry_name_error
 import dev.marzahn.gloriana.ui.resources.entry_of
 import dev.marzahn.gloriana.ui.resources.entry_on
 import dev.marzahn.gloriana.ui.resources.entry_on_hint
@@ -86,6 +90,7 @@ import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 import kotlin.uuid.Uuid
 
+private const val TEXT_MIN_LINES = 5
 private val DepthFieldWidth = 120.dp
 private val RadioIndent = 56.dp
 private val FilledIconSize = 20.dp
@@ -97,6 +102,9 @@ private fun PresetContent.inChatDepth(entryId: Uuid): Int? =
     is EntryPlacement.InChat -> placement.depth
   }
 
+private fun PresetPageState.Shown.lastInChatDepth(entryId: Uuid): Int =
+  content.inChatDepth(entryId) ?: unsaved.baseline.inChatDepth(entryId) ?: 0
+
 @Composable
 fun PresetEntryScreen(route: PresetEntryRoute, modifier: Modifier = Modifier) {
   val viewModel = rememberPresetPage(route)
@@ -104,22 +112,24 @@ fun PresetEntryScreen(route: PresetEntryRoute, modifier: Modifier = Modifier) {
   val state by viewModel.state.collectAsStateWithLifecycle()
   val page = state as? PresetPageState.Shown
   val entry = page?.entry(route.entryId)
-  val lastInChatDepth = page?.content?.inChatDepth(route.entryId)
-    ?: page?.unsaved?.baseline?.inChatDepth(route.entryId)
-    ?: 0
-  val edits = if (page?.unsaved == null) UnsavedEdits.Dropped else UnsavedEdits.Held
-  val depth = rememberTypedNumber(route, NumberRule.Required, lastInChatDepth, edits)
-  val inChat = entry?.placement is EntryPlacement.InChat
-  val depthBad = inChat && depth.isBad
-  val checkDepth = {
-    if (depthBad) depth.askToFix(AskToFix.TakeFocus)
-    !depthBad
+  val lastInChatDepth = page?.lastInChatDepth(route.entryId) ?: 0
+  val edits = if (page?.session?.unsaved == null) UnsavedEdits.Dropped else UnsavedEdits.Held
+  val depth = rememberTypedField(route, FieldRule.RequiredNumber, lastInChatDepth, edits)
+  val name = rememberTypedField(route, FieldRule.RequiredName, entry?.name.orEmpty(), edits) {
+    viewModel.entryNow(route.entryId)?.name
   }
-  val leave = { if (checkDepth()) navigator.pop(Destination.Library) }
+  var entryText by rememberDraftText(
+    route,
+    entry?.text.orEmpty(),
+    draftNow = { viewModel.entryNow(route.entryId)?.text },
+  )
+  val fields = remember(depth, name) { PresetEntryFields(depth, name) }
+  val checkFields = { entry?.let(fields::check) ?: true }
+  val leave = { if (checkFields()) navigator.pop(Destination.Library) }
   NavigationBackHandler(
     state = rememberNavigationEventState(NavigationEventInfo.None),
-    isBackEnabled = depthBad,
-    onBackCompleted = { checkDepth() },
+    isBackEnabled = entry?.let(fields::anyBad) == true,
+    onBackCompleted = { checkFields() },
   )
   DetailPage(PageBack(page?.name.orEmpty(), leave, BackButtonShown.OnEveryWidth), modifier) {
     if (page == null || entry == null) {
@@ -128,15 +138,13 @@ fun PresetEntryScreen(route: PresetEntryRoute, modifier: Modifier = Modifier) {
       EntryPage(
         page,
         entry,
-        depth,
-        onDepth = { text ->
-          val read = depth.typed(text)
-          if (read is ReadNumber.Value) {
-            viewModel.on(PresetIntent.SetPlacement(entry.id, EntryPlacement.InChat(read.value)))
-          }
+        fields,
+        lastInChatDepth,
+        entryText,
+        onText = {
+          entryText = it
+          viewModel.on(PresetIntent.SetEntryText(entry.id, it))
         },
-        inChatDepth = { depth.value ?: lastInChatDepth },
-        checkDepth = checkDepth,
         onIntent = viewModel::on,
       )
     }
@@ -147,21 +155,44 @@ fun PresetEntryScreen(route: PresetEntryRoute, modifier: Modifier = Modifier) {
 private fun EntryPage(
   page: PresetPageState.Shown,
   entry: PresetEntry,
-  depth: TypedNumber<Int>,
-  onDepth: (String) -> Unit,
-  inChatDepth: () -> Int,
-  checkDepth: () -> Boolean,
+  fields: PresetEntryFields,
+  lastInChatDepth: Int,
+  entryText: String,
+  onText: (String) -> Unit,
   onIntent: (PresetIntent) -> Unit,
   modifier: Modifier = Modifier,
 ) {
   val spacing = GlorianaTheme.spacing
   val place = page.content.rows.placeOf(entry.id)
+  val storedName = page.storedEntry(entry.id)?.name.orEmpty()
+  val title = if (entry.filledByApp) entry.name else fields.name.text.trim().ifEmpty { storedName }
   Column(modifier) {
-    PageTitle(entry.name, intro = place?.let { stringResource(Res.string.entry_of, it.position, it.of, page.name) })
-    EntryActions(page, entry, checkDepth, onIntent)
+    PageTitle(title, intro = place?.let { stringResource(Res.string.entry_of, it.position, it.of, page.name) })
+    EntryActions(page, entry, { fields.check(entry) }, onIntent)
     SaveNote(page)
-    HowItsSent(entry, depth, onDepth, inChatDepth, onIntent)
-    TextPanel(entry, Modifier.padding(top = spacing.s24))
+    HowItsSent(
+      entry,
+      fields.depth,
+      onDepth = { text ->
+        val read = fields.depth.typed(text)
+        if (read is ReadField.Value) {
+          onIntent(PresetIntent.SetPlacement(entry.id, EntryPlacement.InChat(read.value)))
+        }
+      },
+      inChatDepth = { fields.depth.value ?: lastInChatDepth },
+      onIntent = onIntent,
+    )
+    TextPanel(
+      entry,
+      fields.name,
+      onName = { text ->
+        val read = fields.name.typed(text)
+        if (read is ReadField.Value) onIntent(PresetIntent.SetEntryName(entry.id, read.value))
+      },
+      entryText,
+      onText,
+      Modifier.padding(top = spacing.s24),
+    )
   }
 }
 
@@ -169,7 +200,7 @@ private fun EntryPage(
 private fun EntryActions(
   page: PresetPageState.Shown,
   entry: PresetEntry,
-  checkDepth: () -> Boolean,
+  checkFields: () -> Boolean,
   onIntent: (PresetIntent) -> Unit,
 ) {
   val rows = page.content.rows
@@ -178,7 +209,7 @@ private fun EntryActions(
     Modifier.padding(top = spacing.s16, bottom = spacing.s8),
     horizontalArrangement = Arrangement.spacedBy(spacing.s8),
   ) {
-    PresetSaveButton(page, onIntent, beforeSave = checkDepth)
+    PresetSaveButton(page, onIntent, beforeSave = checkFields)
     GlorianaButton(
       stringResource(Res.string.move_up),
       { onIntent(PresetIntent.Move(entry.id, MoveDirection.Up)) },
@@ -197,7 +228,7 @@ private fun EntryActions(
 @Composable
 private fun HowItsSent(
   entry: PresetEntry,
-  depth: TypedNumber<Int>,
+  depth: TypedField<Int>,
   onDepth: (String) -> Unit,
   inChatDepth: () -> Int,
   onIntent: (PresetIntent) -> Unit,
@@ -269,7 +300,7 @@ private fun PlacementChoice(title: String, hint: String, selected: Boolean, enab
 }
 
 @Composable
-private fun DepthField(depth: TypedNumber<Int>, onDepth: (String) -> Unit, enabled: Boolean) {
+private fun DepthField(depth: TypedField<Int>, onDepth: (String) -> Unit, enabled: Boolean) {
   val spacing = GlorianaTheme.spacing
   val error = if (depth.showsError) stringResource(Res.string.depth_error) else null
   FocusWhenAsked(depth)
@@ -295,37 +326,71 @@ private fun DepthField(depth: TypedNumber<Int>, onDepth: (String) -> Unit, enabl
 }
 
 @Composable
-private fun TextPanel(entry: PresetEntry, modifier: Modifier = Modifier) {
+private fun TextPanel(
+  entry: PresetEntry,
+  name: TypedField<String>,
+  onName: (String) -> Unit,
+  entryText: String,
+  onText: (String) -> Unit,
+  modifier: Modifier = Modifier,
+) {
   val colors = GlorianaTheme.colors
   val type = GlorianaTheme.type
   val spacing = GlorianaTheme.spacing
-  Panel(
-    Res.drawable.ic_notes,
-    stringResource(Res.string.entry_text),
+  val rows: List<@Composable () -> Unit> = if (entry.filledByApp) {
     listOf(
       {
-        if (entry.filledByApp) {
-          Row(horizontalArrangement = Arrangement.spacedBy(spacing.s10)) {
-            Icon(
-              painterResource(Res.drawable.ic_auto_awesome),
-              null,
-              Modifier.size(FilledIconSize),
-              tint = colors.textMuted,
-            )
-            Text(
-              stringResource(Res.string.entry_filled_text, entry.filledWithText()),
-              style = type.material.bodyMedium,
-              color = colors.textMuted,
-            )
-          }
-        } else {
-          Column(verticalArrangement = Arrangement.spacedBy(spacing.s8)) {
-            Text(entry.text, style = type.reading, color = colors.text)
-            FieldNote(AnnotatedString(stringResource(Res.string.entry_macros_hint)), null)
-          }
+        Row(horizontalArrangement = Arrangement.spacedBy(spacing.s10)) {
+          Icon(
+            painterResource(Res.drawable.ic_auto_awesome),
+            null,
+            Modifier.size(FilledIconSize),
+            tint = colors.textMuted,
+          )
+          Text(
+            stringResource(Res.string.entry_filled_text, entry.filledWithText()),
+            style = type.material.bodyMedium,
+            color = colors.textMuted,
+          )
         }
       },
-    ),
-    modifier,
-  )
+    )
+  } else {
+    listOf(
+      { EntryNameField(name, onName) },
+      { EntryTextField(entryText, onText) },
+    )
+  }
+  Panel(Res.drawable.ic_notes, stringResource(Res.string.entry_text), rows, modifier)
+}
+
+@Composable
+private fun EntryNameField(name: TypedField<String>, onName: (String) -> Unit) {
+  val error = if (name.showsError) stringResource(Res.string.entry_name_error) else null
+  FocusWhenAsked(name)
+  LabelledField(stringResource(Res.string.entry_name), error = error) {
+    GlorianaTextField(
+      name.text,
+      onName,
+      Modifier.fillMaxWidth().focusRequester(name.focus),
+      error = error,
+    )
+  }
+}
+
+@Composable
+private fun EntryTextField(text: String, onText: (String) -> Unit) {
+  LabelledField(
+    stringResource(Res.string.entry_text),
+    hint = AnnotatedString(stringResource(Res.string.entry_macros_hint)),
+  ) {
+    GlorianaTextField(
+      text,
+      onText,
+      Modifier.fillMaxWidth(),
+      singleLine = false,
+      minLines = TEXT_MIN_LINES,
+      textStyle = GlorianaTheme.type.reading,
+    )
+  }
 }

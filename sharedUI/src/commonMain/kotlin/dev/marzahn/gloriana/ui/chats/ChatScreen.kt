@@ -403,7 +403,7 @@ private fun ChatBody(
           ComposerButton.Disabled,
           Impersonate("", ImpersonateState.Blocked),
           actions.composer,
-          column.padding(gutter, spacing.s16),
+          column.padding(start = gutter, end = gutter, bottom = spacing.s8),
         )
       }
       ChatPageState.CouldNotLoad -> RetryNote(
@@ -431,7 +431,7 @@ private fun ComposerArea(
 ) {
   val spacing = GlorianaTheme.spacing
   Column(
-    modifier.padding(start = GlorianaTheme.gutter, end = GlorianaTheme.gutter, bottom = spacing.s16),
+    modifier.padding(start = GlorianaTheme.gutter, end = GlorianaTheme.gutter, bottom = spacing.s8),
     verticalArrangement = Arrangement.spacedBy(spacing.s8),
   ) {
     ChatNotes(page, ui.note, ui.work.recalled, actions.notes)
