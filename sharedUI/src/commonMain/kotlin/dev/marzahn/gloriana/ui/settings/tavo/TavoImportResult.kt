@@ -1,6 +1,7 @@
 package dev.marzahn.gloriana.ui.settings.tavo
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.lazy.LazyColumn
@@ -20,7 +21,6 @@ import androidx.compose.ui.unit.dp
 import dev.marzahn.gloriana.logic.tavo.TavoBackupImportReport
 import dev.marzahn.gloriana.logic.tavo.TavoFailedItem
 import dev.marzahn.gloriana.logic.tavo.TavoImportedItem
-import dev.marzahn.gloriana.logic.tavo.TavoItemFailure
 import dev.marzahn.gloriana.logic.tavo.TavoItemKind
 import dev.marzahn.gloriana.logic.tavo.TavoSkippedItem
 import dev.marzahn.gloriana.ui.components.BackButton
@@ -67,26 +67,25 @@ private enum class ResultSegment { Imported, Skipped, Failed }
 
 private sealed interface ResultRow {
   val key: String
-  val kind: TavoItemKind
 
-  data class Header(override val kind: TavoItemKind, val count: Int) : ResultRow {
+  data class Header(val kind: TavoItemKind, val count: Int) : ResultRow {
     override val key: String = "group-${kind.name}"
   }
 
-  data class Imported(val index: Int, val item: TavoImportedItem) : ResultRow {
-    override val key: String = "imported-${item.kind.name}-$index"
-    override val kind: TavoItemKind get() = item.kind
-  }
+  data class Item(
+    override val key: String,
+    val kind: TavoItemKind,
+    val name: String,
+    val source: RowSource,
+  ) : ResultRow
+}
 
-  data class Skipped(val index: Int, val item: TavoSkippedItem) : ResultRow {
-    override val key: String = "skipped-${item.kind.name}-$index"
-    override val kind: TavoItemKind get() = item.kind
-  }
+private sealed interface RowSource {
+  data class Imported(val item: TavoImportedItem) : RowSource
 
-  data class Failed(val index: Int, val item: TavoFailedItem) : ResultRow {
-    override val key: String = "failed-${item.kind.name}-$index"
-    override val kind: TavoItemKind get() = item.kind
-  }
+  data class Skipped(val item: TavoSkippedItem) : RowSource
+
+  data class Failed(val item: TavoFailedItem) : RowSource
 }
 
 internal sealed interface ImportInterruption {
@@ -120,59 +119,51 @@ internal fun TavoImportResultContent(
   LazyColumn(
     modifier.fillMaxSize(),
     contentPadding = PaddingValues(gutter),
-    verticalArrangement = Arrangement.spacedBy(spacing.s12),
   ) {
-    if (!onWorkbench) {
-      item(key = "back", contentType = "back") {
-        BackButton(stringResource(Res.string.destination_settings), onBack)
-      }
-    }
     item(key = "header", contentType = "header") {
-      PageTitle(heading, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, intro = meta)
-    }
-    interruptedBanner(interruption, otherImportRunning, onPickAnother)
-    item(key = "segments", contentType = "segments") {
-      ResultSegments(report, selected) { selected = it }
-    }
-    item(key = "pick-another", contentType = "action") {
-      GatedImportButton(
-        stringResource(Res.string.tavo_import_another),
-        onPickAnother,
-        disabled = otherImportRunning,
-        icon = Res.drawable.ic_move_to_inbox_20,
-      )
+      Column(verticalArrangement = Arrangement.spacedBy(spacing.s12)) {
+        if (!onWorkbench) {
+          BackButton(stringResource(Res.string.destination_settings), onBack)
+        }
+        PageTitle(heading, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, intro = meta)
+        InterruptedBanner(interruption, otherImportRunning, onPickAnother)
+        ResultSegments(report, selected) { selected = it }
+        GatedImportButton(
+          stringResource(Res.string.tavo_import_another),
+          onPickAnother,
+          disabled = otherImportRunning,
+          icon = Res.drawable.ic_move_to_inbox_20,
+        )
+      }
     }
     resultRows(rows)
   }
 }
 
-private fun LazyListScope.interruptedBanner(
+@Composable
+private fun InterruptedBanner(
   interruption: ImportInterruption,
   otherImportRunning: Boolean,
   onPickAnother: () -> Unit,
 ) {
   when (interruption) {
     ImportInterruption.None -> Unit
-    is ImportInterruption.BackgroundTimedOut -> item(key = "timeout-note", contentType = "note") {
-      ImportInterruptedNote(
-        headline = pluralStringResource(Res.plurals.tavo_timeout_headline, interruption.count, interruption.count),
-        detail = stringResource(Res.string.tavo_timeout_detail),
-        enabled = !otherImportRunning,
-        onImportAgain = onPickAnother,
-      )
-    }
-    is ImportInterruption.StorageRanOut -> item(key = "storage-note", contentType = "note") {
-      ImportInterruptedNote(
-        headline = pluralStringResource(
-          Res.plurals.tavo_storage_ran_out_headline,
-          interruption.count,
-          interruption.count,
-        ),
-        detail = stringResource(Res.string.tavo_storage_ran_out_detail),
-        enabled = !otherImportRunning,
-        onImportAgain = onPickAnother,
-      )
-    }
+    is ImportInterruption.BackgroundTimedOut -> ImportInterruptedNote(
+      headline = pluralStringResource(Res.plurals.tavo_timeout_headline, interruption.count, interruption.count),
+      detail = stringResource(Res.string.tavo_timeout_detail),
+      enabled = !otherImportRunning,
+      onImportAgain = onPickAnother,
+    )
+    is ImportInterruption.StorageRanOut -> ImportInterruptedNote(
+      headline = pluralStringResource(
+        Res.plurals.tavo_storage_ran_out_headline,
+        interruption.count,
+        interruption.count,
+      ),
+      detail = stringResource(Res.string.tavo_storage_ran_out_detail),
+      enabled = !otherImportRunning,
+      onImportAgain = onPickAnother,
+    )
   }
 }
 
@@ -222,26 +213,22 @@ private fun LazyListScope.resultRows(rows: List<ResultRow>) {
         stringResource(Res.string.tavo_kind_group_header, stringResource(row.kind.label), row.count),
         inset = 0.dp,
       )
-      is ResultRow.Imported -> ListRow(
-        name = itemTitle(row.item.kind, row.item.name),
-        line = importedLine(row.item)?.let { RowLine.Plain(it) },
+      is ResultRow.Item -> ListRow(
+        name = itemTitle(row.kind, row.name),
+        line = resultLine(row),
         onClick = null,
-        avatar = { RowTile(row.item.kind.icon, ListDensity.Screen) },
-      )
-      is ResultRow.Skipped -> ListRow(
-        name = itemTitle(row.item.kind, row.item.name),
-        line = RowLine.Explanation(skippedLine(row.item)),
-        onClick = null,
-        avatar = { RowTile(row.item.kind.icon, ListDensity.Screen) },
-      )
-      is ResultRow.Failed -> ListRow(
-        name = itemTitle(row.item.kind, row.item.name),
-        line = RowLine.Explanation(failedLine(row.item), LineTone.Danger),
-        onClick = null,
-        avatar = { RowTile(row.item.kind.icon, ListDensity.Screen) },
+        density = ListDensity.Pane,
+        avatar = { RowTile(row.kind.icon, ListDensity.Pane) },
       )
     }
   }
+}
+
+@Composable
+private fun resultLine(row: ResultRow.Item): RowLine? = when (val source = row.source) {
+  is RowSource.Imported -> importedLine(source.item)?.let { RowLine.Plain(it) }
+  is RowSource.Skipped -> RowLine.Explanation(skippedLine(source.item))
+  is RowSource.Failed -> RowLine.Explanation(failedLine(source.item), LineTone.Danger)
 }
 
 @Composable
@@ -270,13 +257,13 @@ private fun initialSegmentOf(report: TavoBackupImportReport): ResultSegment = wh
 
 private fun rowsFor(segment: ResultSegment, report: TavoBackupImportReport): List<ResultRow> = when (segment) {
   ResultSegment.Imported -> groupedRows(report.imported, TavoImportedItem::kind) { index, item ->
-    ResultRow.Imported(index, item)
+    ResultRow.Item("imported-${item.kind.name}-$index", item.kind, item.name, RowSource.Imported(item))
   }
   ResultSegment.Skipped -> groupedRows(report.skipped, TavoSkippedItem::kind) { index, item ->
-    ResultRow.Skipped(index, item)
+    ResultRow.Item("skipped-${item.kind.name}-$index", item.kind, item.name, RowSource.Skipped(item))
   }
   ResultSegment.Failed -> groupedRows(report.failed, TavoFailedItem::kind) { index, item ->
-    ResultRow.Failed(index, item)
+    ResultRow.Item("failed-${item.kind.name}-$index", item.kind, item.name, RowSource.Failed(item))
   }
 }
 
