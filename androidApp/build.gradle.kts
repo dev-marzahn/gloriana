@@ -22,10 +22,6 @@ android {
       isUniversalApk = false
     }
   }
-  dependenciesInfo {
-    includeInApk = false
-    includeInBundle = false
-  }
   lint {
     disable += setOf("ChromeOsAbiSupport", "MissingApplicationIcon")
   }

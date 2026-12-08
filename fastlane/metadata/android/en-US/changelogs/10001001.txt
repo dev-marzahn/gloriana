@@ -1,0 +1,6 @@
+Initial 100.1.0 release of Gloriana.
+
+- Local-first roleplay chats with OpenAI-compatible, Anthropic, and Google Gemini Connections
+- Characters, Personas, Lorebooks, and Presets with SillyTavern format import and export
+- Layered Summary with Snippets, Swipes, Fork, Hidden Messages, and context log
+- On-device encrypted key storage

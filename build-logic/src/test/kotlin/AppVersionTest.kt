@@ -38,17 +38,26 @@ class AppVersionTest {
 
   @Test
   fun abiCodeAppendsTheAbiSlot() {
-    val version = AppVersion(0, 1, 0)
-    assertEquals(1001, version.codeFor(Abi.ArmeabiV7a))
-    assertEquals(1002, version.codeFor(Abi.Arm64V8a))
-    assertEquals(1003, version.codeFor(Abi.X8664))
+    val firstRelease = AppVersion.parse("100.1.0")
+    assertEquals(10001001, firstRelease.codeFor(Abi.ArmeabiV7a))
+    assertEquals(10001002, firstRelease.codeFor(Abi.Arm64V8a))
+    assertEquals(10001003, firstRelease.codeFor(Abi.X8664))
   }
 
   @Test
   fun everyAbiOfANewerVersionOutranksEveryAbiOfAnOlderOne() {
-    val older = Abi.entries.maxOf { AppVersion(0, 1, 0).codeFor(it) }
-    val newer = Abi.entries.minOf { AppVersion(0, 1, 1).codeFor(it) }
-    assertTrue(newer > older)
+    assertOutranks(newer = AppVersion(100, 1, 1), older = AppVersion(100, 1, 0))
+  }
+
+  @Test
+  fun aNewEpochOutranksTheLastVersionOfTheOldOne() {
+    assertOutranks(newer = AppVersion(101, 0, 0), older = AppVersion(100, 99, 99))
+  }
+
+  private fun assertOutranks(newer: AppVersion, older: AppVersion) {
+    val highestOlderCode = Abi.entries.maxOf { older.codeFor(it) }
+    val lowestNewerCode = Abi.entries.minOf { newer.codeFor(it) }
+    assertTrue(lowestNewerCode > highestOlderCode, "$newer's codes must all exceed $older's")
   }
 
   @Test

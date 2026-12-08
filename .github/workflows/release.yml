@@ -1,0 +1,215 @@
+name: release
+
+on:
+  push:
+    tags:
+      - "v[0-9]*.[0-9]*.[0-9]*"
+  pull_request:
+    paths:
+      - ".github/workflows/release*.yml"
+      - "cliff.toml"
+      - "androidApp/build.gradle.kts"
+      - "desktopApp/build.gradle.kts"
+      - ".github/actions/setup/**"
+
+permissions:
+  contents: read
+
+env:
+  ANDROID_ABIS: "arm64-v8a armeabi-v7a x86_64"
+
+concurrency:
+  group: release-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  version:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      version: ${{ steps.check.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - name: Check version against tag
+        id: check
+        run: |
+          version=$(sed -n 's/^gloriana\.version=//p' gradle.properties | head -n 1 | tr -d '[:space:]')
+          if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::Invalid or missing gloriana.version in gradle.properties: '${version}'"
+            exit 1
+          fi
+          if [ "${GITHUB_EVENT_NAME}" = "push" ]; then
+            expected="v${version}"
+            if [ "${GITHUB_REF_NAME}" != "${expected}" ]; then
+              echo "::error::Tag '${GITHUB_REF_NAME}' differs from gloriana.version '${version}' in gradle.properties (expected '${expected}')"
+              exit 1
+            fi
+          fi
+          echo "version=${version}" >> "$GITHUB_OUTPUT"
+
+  android:
+    needs: [version]
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: ./.github/actions/setup
+      - name: Build Android release APKs
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+          ANDROID_RELEASE_KEYSTORE_BASE64: ${{ github.event_name == 'push' && secrets.ANDROID_RELEASE_KEYSTORE_BASE64 || '' }}
+          GLORIANA_SIGNING_STORE_PASSWORD: ${{ github.event_name == 'push' && secrets.ANDROID_RELEASE_KEYSTORE_PASSWORD || '' }}
+          GLORIANA_SIGNING_KEY_ALIAS: ${{ github.event_name == 'push' && secrets.ANDROID_RELEASE_KEY_ALIAS || '' }}
+          GLORIANA_SIGNING_KEY_PASSWORD: ${{ github.event_name == 'push' && secrets.ANDROID_RELEASE_KEY_PASSWORD || '' }}
+        run: |
+          set -euo pipefail
+          keystore_file=""
+          cleanup() {
+            if [ -n "$keystore_file" ]; then
+              rm -f "$keystore_file"
+            fi
+          }
+          trap cleanup EXIT
+
+          if [ "${GITHUB_EVENT_NAME}" = "push" ]; then
+            if [ -z "${ANDROID_RELEASE_KEYSTORE_BASE64}" ] \
+              || [ -z "${GLORIANA_SIGNING_STORE_PASSWORD}" ] \
+              || [ -z "${GLORIANA_SIGNING_KEY_ALIAS}" ] \
+              || [ -z "${GLORIANA_SIGNING_KEY_PASSWORD}" ]; then
+              echo "::error::Missing one or more Android release signing secrets"
+              exit 1
+            fi
+            keystore_file="${RUNNER_TEMP}/android-release.keystore"
+            umask 077
+            printf '%s' "${ANDROID_RELEASE_KEYSTORE_BASE64}" | tr -d '[:space:]' | base64 --decode > "$keystore_file"
+            export GLORIANA_SIGNING_STORE_FILE="$keystore_file"
+            apk_suffix="release.apk"
+          else
+            unset GLORIANA_SIGNING_STORE_FILE GLORIANA_SIGNING_STORE_PASSWORD GLORIANA_SIGNING_KEY_ALIAS GLORIANA_SIGNING_KEY_PASSWORD
+            apk_suffix="release-unsigned.apk"
+          fi
+          unset ANDROID_RELEASE_KEYSTORE_BASE64
+
+          ./gradlew :androidApp:assembleRelease
+
+          apksigner=""
+          if [ "${GITHUB_EVENT_NAME}" = "push" ]; then
+            apksigner=$(find "${ANDROID_HOME}/build-tools" -maxdepth 2 -name apksigner -type f | sort -V | tail -n 1)
+            if [ -z "$apksigner" ]; then
+              echo "::error::apksigner not found under ${ANDROID_HOME}/build-tools"
+              exit 1
+            fi
+          fi
+
+          out_dir="${RUNNER_TEMP}/android-apks"
+          mkdir -p "$out_dir"
+          for abi in ${ANDROID_ABIS}; do
+            src="androidApp/build/outputs/apk/release/androidApp-${abi}-${apk_suffix}"
+            if [ ! -f "$src" ]; then
+              echo "::error::Expected APK not found: ${src}"
+              exit 1
+            fi
+            if [ -n "$apksigner" ]; then
+              "$apksigner" verify "$src"
+            fi
+            cp "$src" "${out_dir}/gloriana-${VERSION}-${abi}.apk"
+          done
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: android-apks
+          path: ${{ runner.temp }}/android-apks/
+          if-no-files-found: error
+
+  desktop:
+    needs: [version]
+    uses: ./.github/workflows/release-desktop.yml
+    with:
+      version: ${{ needs.version.outputs.version }}
+
+  changelog:
+    needs: [version]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+      - name: Generate changelog for tag
+        if: github.event_name == 'push'
+        uses: orhun/git-cliff-action@a9a95522b26fe6403f7bb24031f21fb573d0f5ff
+        env:
+          OUTPUT: ${{ runner.temp }}/changelog/CHANGELOG.md
+        with:
+          config: cliff.toml
+          args: --latest --strip all
+      - name: Generate unreleased changelog
+        if: github.event_name != 'push'
+        uses: orhun/git-cliff-action@a9a95522b26fe6403f7bb24031f21fb573d0f5ff
+        env:
+          OUTPUT: ${{ runner.temp }}/changelog/CHANGELOG.md
+        with:
+          config: cliff.toml
+          args: --unreleased --tag v${{ needs.version.outputs.version }} --strip all
+      - name: Add changelog to job summary
+        run: cat "${RUNNER_TEMP}/changelog/CHANGELOG.md" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: changelog
+          path: ${{ runner.temp }}/changelog/CHANGELOG.md
+          if-no-files-found: error
+
+  publish:
+    needs: [version, android, desktop, changelog]
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: android-apks
+          path: ${{ runner.temp }}/release
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          pattern: desktop-*
+          merge-multiple: true
+          path: ${{ runner.temp }}/release
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: changelog
+          path: ${{ runner.temp }}/changelog
+      - name: Verify assets, write SHA256SUMS and create GitHub Release
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          files=()
+          for abi in ${ANDROID_ABIS}; do
+            files+=("gloriana-${VERSION}-${abi}.apk")
+          done
+          files+=(
+            "gloriana-${VERSION}-linux-x64.AppImage"
+            "gloriana-${VERSION}-linux-x64.deb"
+            "gloriana-${VERSION}-macos-arm64.dmg"
+            "gloriana-${VERSION}-macos-x64.dmg"
+            "gloriana-${VERSION}-windows-x64.msi"
+          )
+          IFS=$'\n' read -r -d '' -a files < <(printf '%s\n' "${files[@]}" | LC_ALL=C sort && printf '\0')
+
+          cd "${RUNNER_TEMP}/release"
+          for file in "${files[@]}"; do
+            if [ ! -f "$file" ]; then
+              echo "::error::Expected release asset not found: ${file}"
+              exit 1
+            fi
+          done
+          LC_ALL=C sha256sum "${files[@]}" > SHA256SUMS
+
+          gh release create "${GITHUB_REF_NAME}" \
+            --repo "${GITHUB_REPOSITORY}" \
+            --title "Gloriana ${GITHUB_REF_NAME}" \
+            --notes-file "${RUNNER_TEMP}/changelog/CHANGELOG.md" \
+            --verify-tag \
+            "${files[@]}" SHA256SUMS

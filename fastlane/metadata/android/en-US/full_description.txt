@@ -1,0 +1,8 @@
+Gloriana is a local-first app for roleplay chats with AI models, using your own keys. Pick a Character and a Persona and play out an ongoing story with no account required. Your library and chats stay on your device; chat messages are sent only to the Connections you configure.
+
+Features:
+- Bring your own Connections: connect to OpenAI-compatible, Anthropic, and Google Gemini hosts with per-Connection keys, models, and sampler settings.
+- Characters, Personas, Lorebooks, and Presets: build your library and import or export in SillyTavern formats (Character Cards v1 to v3 as PNG, JSON, or CHARX, Lorebooks, Presets, and chats as JSONL).
+- Long stories: keep recent messages in the Verbatim Window while a layered Summary condenses older messages into Snippets.
+- Chat tools: Swipes, Fork, Hidden Messages, message editing, Continue, Impersonate, and a full context log of every prompt sent.
+- Private by default: keys are encrypted on-device, chats go only to the Connections you configure, and remote images in messages and greetings load from their hosts only after you allow image loading in Settings.
