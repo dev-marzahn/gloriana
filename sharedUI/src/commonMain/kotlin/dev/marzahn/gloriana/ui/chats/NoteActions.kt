@@ -51,6 +51,18 @@ class NoteActions(
   val summary: SummaryNoteActions,
 )
 
+private sealed interface ChatNoteItem {
+  data class Note(val note: ChatNote) : ChatNoteItem
+
+  data class Summary(val item: SummaryWarningItem) : ChatNoteItem
+
+  data class Recalled(val box: RecallBox) : ChatNoteItem
+
+  data object BackgroundRefused : ChatNoteItem
+
+  data object NoConnection : ChatNoteItem
+}
+
 @Composable
 internal fun ChatNotes(
   page: ChatPage,
@@ -59,19 +71,30 @@ internal fun ChatNotes(
   actions: NoteActions,
   modifier: Modifier = Modifier,
 ) {
-  val items = buildList<@Composable () -> Unit> {
-    if (note != null) add { ChatNoteCard(page, note, actions, canAct = !page.writing) }
-    addAll(summaryWarningItems(page, actions.summary))
-    if (recalled != null) add { RecallUndoBox(recalled, onUndo = { actions.onMessage(MessageIntent.Undo) }) }
-    if (page.backgroundRefused) add { InfoBox(Res.drawable.ic_warning, Res.string.background_refused) }
-    if (page.canGoOn && page.chat.connectionId == null) {
-      add { InfoBox(Res.drawable.ic_hub_20, Res.string.no_connection_box) }
-    }
-  }
+  val items = chatNoteItems(page, note, recalled)
   if (items.isEmpty()) return
   val spacing = GlorianaTheme.spacing
   Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(spacing.s8)) {
-    items.forEach { it() }
+    items.forEach { item -> ChatNoteItemCard(item, page, actions) }
+  }
+}
+
+private fun chatNoteItems(page: ChatPage, note: ChatNote?, recalled: RecallBox?): List<ChatNoteItem> = buildList {
+  if (note != null) add(ChatNoteItem.Note(note))
+  summaryWarnings(page).forEach { add(ChatNoteItem.Summary(it)) }
+  if (recalled != null) add(ChatNoteItem.Recalled(recalled))
+  if (page.backgroundRefused) add(ChatNoteItem.BackgroundRefused)
+  if (page.canGoOn && page.chat.connectionId == null) add(ChatNoteItem.NoConnection)
+}
+
+@Composable
+private fun ChatNoteItemCard(item: ChatNoteItem, page: ChatPage, actions: NoteActions) {
+  when (item) {
+    is ChatNoteItem.Note -> ChatNoteCard(page, item.note, actions, canAct = !page.writing)
+    is ChatNoteItem.Summary -> SummaryWarningCard(item.item, page, actions.summary)
+    is ChatNoteItem.Recalled -> RecallUndoBox(item.box, onUndo = { actions.onMessage(MessageIntent.Undo) })
+    ChatNoteItem.BackgroundRefused -> InfoBox(Res.drawable.ic_warning, Res.string.background_refused)
+    ChatNoteItem.NoConnection -> InfoBox(Res.drawable.ic_hub_20, Res.string.no_connection_box)
   }
 }
 

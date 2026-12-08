@@ -17,6 +17,7 @@ import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasScrollToIndexAction
+import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
@@ -49,6 +50,7 @@ import dev.marzahn.gloriana.ui.resources.composer_stop
 import dev.marzahn.gloriana.ui.resources.host_said
 import dev.marzahn.gloriana.ui.resources.host_said_closed
 import dev.marzahn.gloriana.ui.resources.jump_to_latest
+import dev.marzahn.gloriana.ui.resources.message_copy
 import dev.marzahn.gloriana.ui.resources.message_image
 import dev.marzahn.gloriana.ui.resources.message_more
 import dev.marzahn.gloriana.ui.resources.no_connection_box
@@ -57,6 +59,7 @@ import dev.marzahn.gloriana.ui.resources.reply_to_message
 import dev.marzahn.gloriana.ui.resources.retry
 import dev.marzahn.gloriana.ui.resources.see_the_log
 import dev.marzahn.gloriana.ui.resources.shortcut_insert_macro
+import dev.marzahn.gloriana.ui.resources.swipe_count_spoken
 import dev.marzahn.gloriana.ui.resources.unfinished_stopped
 import dev.marzahn.gloriana.ui.testing.LiveLibrary
 import dev.marzahn.gloriana.ui.testing.assertOn
@@ -582,4 +585,70 @@ class ChatScreenTest {
       assertEquals(16.dp, send.top - shortcutBar.bottom)
       assertEquals(8.dp, 600.dp - keyHint.bottom)
     }
+
+  @Test
+  fun `only the latest Character message shows More while older ones keep Swipes and long-press menu`() =
+    runComposeUiTest {
+      val olderPlain = shownMessage(Uuid.random(), byUser = false, text = "Older plain.", look = MessageLook.Complete)
+      val olderSwiped = shownMessage(
+        Uuid.random(),
+        byUser = false,
+        text = "Older swiped.",
+        look = MessageLook.Complete,
+        swipes = SwipePlace(1, 2, onLatest = false),
+      )
+      val user = shownMessage(Uuid.random(), byUser = true, text = "User reply.", look = MessageLook.Complete)
+      val latest = shownMessage(Uuid.random(), byUser = false, text = "Latest reply.", look = MessageLook.Complete)
+      val ui = ChatUi(
+        ChatPageState.Shown(page(listOf(olderPlain, olderSwiped, user, latest))),
+        note = null,
+        ask = null,
+        work = MessageWorkUi.Idle,
+      )
+      var expectedBubbleToBubbleGap = 0.dp
+      setContent {
+        Box(Modifier.size(phone, 800.dp)) {
+          GlorianaTheme(WidthClass.of(phone)) {
+            val padding = GlorianaTheme.chat.characterBubble.padding
+            expectedBubbleToBubbleGap =
+              padding.calculateBottomPadding() + GlorianaTheme.spacing.s16 + padding.calculateTopPadding()
+            Content(ui, TextFieldState(), Recorded())
+          }
+        }
+      }
+      waitForIdle()
+
+      val moreNodes = onAllNodes(
+        SemanticsMatcher.expectValue(SemanticsProperties.ContentDescription, listOf(text(Res.string.message_more))),
+      )
+      moreNodes.assertCountEquals(1)
+      val latestBottom = onNodeWithText(latest.text, useUnmergedTree = true).getBoundsInRoot().bottom
+      assertTrue(moreNodes[0].getBoundsInRoot().top > latestBottom, "More should sit under latest Character message")
+      onNodeWithContentDescription(runBlocking { getString(Res.string.swipe_count_spoken, 1, 2) }).assertExists()
+
+      val olderPlainBottom = onNodeWithText(olderPlain.text, useUnmergedTree = true).getBoundsInRoot().bottom
+      val olderSwipedTop = onNodeWithText(olderSwiped.text, useUnmergedTree = true).getBoundsInRoot().top
+      assertEquals(expectedBubbleToBubbleGap, olderSwipedTop - olderPlainBottom)
+
+      onNodeWithText(olderPlain.text, useUnmergedTree = true).performTouchInput { longClick() }
+      waitForIdle()
+      onNodeWithText(text(Res.string.message_copy)).assertExists()
+    }
+
+  @Test
+  fun `a trailing user message still leaves More on the latest Character message only`() = runComposeUiTest {
+    val older = shownMessage(Uuid.random(), byUser = false, text = "Earlier reply.", look = MessageLook.Complete)
+    val latest = shownMessage(Uuid.random(), byUser = false, text = "Latest character.", look = MessageLook.Complete)
+    val trailing = shownMessage(Uuid.random(), byUser = true, text = "User last.", look = MessageLook.Complete)
+    show(page(listOf(older, latest, trailing)))
+
+    val moreNodes = onAllNodes(
+      SemanticsMatcher.expectValue(SemanticsProperties.ContentDescription, listOf(text(Res.string.message_more))),
+    )
+    moreNodes.assertCountEquals(1)
+    val latestBottom = onNodeWithText(latest.text, useUnmergedTree = true).getBoundsInRoot().bottom
+    val trailingTop = onNodeWithText(trailing.text, useUnmergedTree = true).getBoundsInRoot().top
+    val moreTop = moreNodes[0].getBoundsInRoot().top
+    assertTrue(moreTop in latestBottom..trailingTop, "More $moreTop should sit under latest Character message")
+  }
 }

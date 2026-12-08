@@ -176,7 +176,9 @@ private fun MessageColumn(
     ) {
       val gestures = if (acting) Modifier.swipeDrag(moves).bubbleGestures(message, context, menu, moves) else Modifier
       BubbleWithMenu(menu, end) { MessageBubble(message, context, selected, editing, gestures) }
-      if (acting && !message.byUser) ReplyFooter(message.swipes, moves, menu)
+      if (acting && !message.byUser) {
+        ReplyFooter(message.swipes, moves, menu, showMore = message.id == context.latestCharacterMessageId)
+      }
     }
     UnderMessage(message, context, menu, end)
   }

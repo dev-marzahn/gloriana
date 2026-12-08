@@ -50,15 +50,25 @@ class SummaryNoteActions(
   val onDismissPresetWarning: () -> Unit,
 )
 
-internal fun summaryWarningItems(page: ChatPage, actions: SummaryNoteActions): List<@Composable () -> Unit> {
+internal sealed interface SummaryWarningItem {
+  data class Failed(val failure: SummaryFailure) : SummaryWarningItem
+
+  data class PresetLeftOut(val warning: PresetLeftOutWarning) : SummaryWarningItem
+}
+
+internal fun summaryWarnings(page: ChatPage): List<SummaryWarningItem> {
   if (!page.canGoOn) return emptyList()
   return buildList {
-    page.summary.shownFailure?.let { occurrence ->
-      add { SummaryFailedNote(occurrence.failure, page.summary.writing, page.logs, actions) }
-    }
-    page.summary.presetLeftOut?.let { warning ->
-      add { PresetLeftOutNote(warning, actions) }
-    }
+    page.summary.shownFailure?.let { add(SummaryWarningItem.Failed(it.failure)) }
+    page.summary.presetLeftOut?.let { add(SummaryWarningItem.PresetLeftOut(it)) }
+  }
+}
+
+@Composable
+internal fun SummaryWarningCard(item: SummaryWarningItem, page: ChatPage, actions: SummaryNoteActions) {
+  when (item) {
+    is SummaryWarningItem.Failed -> SummaryFailedNote(item.failure, page.summary.writing, page.logs, actions)
+    is SummaryWarningItem.PresetLeftOut -> PresetLeftOutNote(item.warning, actions)
   }
 }
 

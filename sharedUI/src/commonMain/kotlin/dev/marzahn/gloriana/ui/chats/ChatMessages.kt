@@ -78,6 +78,7 @@ internal class BubbleContext(
   val page: ChatPage,
   val work: MessageWorkUi,
   val maxWidth: Dp,
+  val latestCharacterMessageId: Uuid?,
   val actions: BubbleActions,
   val copy: (ShownMessage) -> Unit,
 )
@@ -103,6 +104,7 @@ internal fun ChatMessages(
       page = page,
       work = work,
       maxWidth = bubbleMaxWidth(maxWidth, gutter),
+      latestCharacterMessageId = newestFirst.firstOrNull { !it.byUser }?.id,
       actions = actions,
       copy = { copier(listOf(it), CopiedText.OneMessage) },
     )
