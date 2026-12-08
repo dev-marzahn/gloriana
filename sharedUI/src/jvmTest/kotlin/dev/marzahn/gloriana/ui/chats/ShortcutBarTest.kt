@@ -2,6 +2,7 @@ package dev.marzahn.gloriana.ui.chats
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.runtime.Composable
@@ -9,6 +10,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PixelMap
@@ -49,10 +51,12 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.height
 import dev.marzahn.gloriana.logic.shortcuts.ShortcutButton
 import dev.marzahn.gloriana.logic.shortcuts.ShortcutFields
 import dev.marzahn.gloriana.logic.shortcuts.insertableMacros
 import dev.marzahn.gloriana.ui.resources.Res
+import dev.marzahn.gloriana.ui.resources.composer_hint_send
 import dev.marzahn.gloriana.ui.resources.macro_picker_search
 import dev.marzahn.gloriana.ui.resources.shortcut_add
 import dev.marzahn.gloriana.ui.resources.shortcut_insert_macro
@@ -73,6 +77,7 @@ import kotlin.uuid.Uuid
 private val Phone = 400.dp
 private val Desktop = 1200.dp
 private val Narrow = 200.dp
+private val ViewportHeight = 600.dp
 private val FadedRim = 3.dp
 private const val FADED_INK = 0.15f
 private val SharpRim = 20.dp
@@ -96,9 +101,14 @@ class ShortcutBarTest {
     window: Window? = null,
     direction: LayoutDirection = LayoutDirection.Ltr,
     reducedMotion: Boolean = false,
+    sendOnEnter: Boolean = enterSends,
+    bottomInset: Dp = 0.dp,
   ) {
     setContent {
-      Box(Modifier.size(width, 800.dp).background(Color.White)) {
+      Box(
+        Modifier.size(width, ViewportHeight).background(Color.White).padding(bottom = bottomInset),
+        contentAlignment = Alignment.BottomStart,
+      ) {
         GlorianaTheme(WidthClass.of(width), reducedMotion = reducedMotion) {
           WithoutSystemBars {
             CompositionLocalProvider(
@@ -106,7 +116,7 @@ class ShortcutBarTest {
               LocalWindowInfo provides (window ?: LocalWindowInfo.current),
               LocalSoftwareKeyboardController provides (window?.keyboard ?: LocalSoftwareKeyboardController.current),
             ) {
-              Composer(draft, shortcuts, taps)
+              Composer(draft, shortcuts, taps, sendOnEnter)
             }
           }
         }
@@ -132,7 +142,7 @@ class ShortcutBarTest {
   }
 
   @Composable
-  private fun Composer(draft: TextFieldState, shortcuts: List<ShortcutButton>, taps: Taps) {
+  private fun Composer(draft: TextFieldState, shortcuts: List<ShortcutButton>, taps: Taps, sendOnEnter: Boolean) {
     ChatComposer(
       ComposerInput(draft, shortcuts, emptyFlow()),
       ComposerButton.Send,
@@ -144,7 +154,61 @@ class ShortcutBarTest {
         onImpersonate = {},
         beforeInsert = { it() },
       ),
+      sendOnEnter,
     )
+  }
+
+  @Test
+  fun onTouchWithoutKeyHintsTheBarSitsFlushBelowTheFieldAndAboveTheBottomInset() = runComposeUiTest {
+    val keyboard = 240.dp
+    show(TextFieldState(), width = Phone, sendOnEnter = false, bottomInset = keyboard)
+    val field = onNodeWithTag(COMPOSER_FIELD_TAG).getBoundsInRoot()
+    val barBounds = bar().getBoundsInRoot()
+
+    assertEquals(field.bottom, barBounds.top)
+    assertEquals(ViewportHeight - keyboard, barBounds.bottom)
+    assertEquals(48.dp, barBounds.height)
+  }
+
+  @Test
+  fun onTouchWithKeyHintsTheHintRowSitsFourDpBelowTheFieldAndFourDpAboveTheBar() = runComposeUiTest {
+    show(TextFieldState(), width = Phone, sendOnEnter = true)
+    val field = onNodeWithTag(COMPOSER_FIELD_TAG).getBoundsInRoot()
+    val hint = onNode(hasText(runBlocking { getString(Res.string.composer_hint_send) })).getBoundsInRoot()
+    val barBounds = bar().getBoundsInRoot()
+
+    assertEquals(4.dp, hint.top - field.bottom)
+    assertEquals(4.dp, barBounds.top - hint.bottom)
+    assertEquals(0.dp, ViewportHeight - barBounds.bottom)
+    assertEquals(48.dp, barBounds.height)
+  }
+
+  @Test
+  fun onExpandedWithoutKeyHintsTheBarSitsFourDpBelowTheFieldAndAboveTheBottomInset() = runComposeUiTest {
+    val inset = 24.dp
+    show(TextFieldState(), width = Desktop, sendOnEnter = false, bottomInset = inset)
+    val field = onNodeWithTag(COMPOSER_FIELD_TAG).getBoundsInRoot()
+    val barBounds = bar().getBoundsInRoot()
+    val macro = onNode(hasContentDescription(runBlocking { getString(Res.string.shortcut_insert_macro) }))
+      .getBoundsInRoot()
+
+    assertEquals(4.dp, barBounds.top - field.bottom)
+    assertEquals(4.dp, ViewportHeight - inset - barBounds.bottom)
+    assertEquals(40.dp, barBounds.height)
+    assertEquals(8.dp, macro.top - field.bottom)
+    assertEquals(8.dp, ViewportHeight - inset - macro.bottom)
+  }
+
+  @Test
+  fun withKeyHintsTheHintRowSitsFourDpBelowTheFieldAndFourDpAboveTheBar() = runComposeUiTest {
+    show(TextFieldState(), width = Desktop, sendOnEnter = true)
+    val field = onNodeWithTag(COMPOSER_FIELD_TAG).getBoundsInRoot()
+    val hint = onNode(hasText(runBlocking { getString(Res.string.composer_hint_send) })).getBoundsInRoot()
+    val barBounds = bar().getBoundsInRoot()
+
+    assertEquals(4.dp, hint.top - field.bottom)
+    assertEquals(4.dp, barBounds.top - hint.bottom)
+    assertEquals(4.dp, ViewportHeight - barBounds.bottom)
   }
 
   @Test
@@ -286,7 +350,10 @@ class ShortcutBarTest {
     show(TextFieldState(), shortcuts = many, width = Desktop)
     val before = onNode(spoken(many.first())).getBoundsInRoot().left
 
-    onNode(spoken(many.first())).performMouseInput { scroll(3f) }
+    onNode(spoken(many.first())).performMouseInput {
+      moveTo(center)
+      scroll(3f)
+    }
     waitForIdle()
 
     assertTrue(onNode(spoken(many.first())).getBoundsInRoot().left < before)
@@ -317,7 +384,10 @@ class ShortcutBarTest {
     val shortcuts = many()
     show(TextFieldState(), shortcuts = shortcuts)
 
-    bar().performMouseInput { scroll(1f) }
+    bar().performMouseInput {
+      moveTo(center)
+      scroll(1f)
+    }
     waitForIdle()
 
     assertFaded(Edge.Start)
@@ -403,7 +473,10 @@ class ShortcutBarTest {
     show(TextFieldState(), shortcuts = many(), reducedMotion = true)
     mainClock.autoAdvance = false
 
-    bar().performMouseInput { scroll(1f) }
+    bar().performMouseInput {
+      moveTo(center)
+      scroll(1f)
+    }
     repeat(2) { mainClock.advanceTimeByFrame() }
     val atOnce = BarInk(bar()).strongestWithin(Edge.Start, SharpRim)
     mainClock.advanceTimeBy(SETTLED_MILLIS)

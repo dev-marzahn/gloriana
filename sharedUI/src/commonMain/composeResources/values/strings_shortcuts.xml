@@ -54,8 +54,8 @@
         <item quantity="other">%1$d buttons</item>
     </plurals>
     <string name="shortcut_buttons_none">None yet</string>
-    <string name="shortcut_buttons_row">Buttons above the composer that insert your text</string>
-    <string name="shortcut_buttons_intro">They show above the composer in every chat. A tap puts the text at the cursor; nothing is sent.</string>
+    <string name="shortcut_buttons_row">Buttons under the message field that insert your text</string>
+    <string name="shortcut_buttons_intro">They show under the message field in every chat. A tap puts the text at the cursor; nothing is sent.</string>
     <string name="create_shortcut_button">Create a shortcut button</string>
     <string name="shortcut_buttons_empty">No shortcut buttons yet</string>
     <string name="shortcut_buttons_empty_text">Make one for text you type often, such as a scene break or an instruction.</string>

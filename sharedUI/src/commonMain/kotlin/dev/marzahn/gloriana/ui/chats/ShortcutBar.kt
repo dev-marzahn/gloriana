@@ -77,7 +77,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.receiveAsFlow
 import org.jetbrains.compose.resources.stringResource
 
-private val BarMinHeight = 40.dp
+internal val ShortcutBarMinHeight = 40.dp
 internal val ShortcutControlSize = 32.dp
 private val ShortcutMaxWidth = 160.dp
 private val DividerHeight = 20.dp
@@ -161,7 +161,7 @@ internal fun ShortcutBar(
     Row(
       modifier
         .fillMaxWidth()
-        .heightIn(min = BarMinHeight)
+        .heightIn(min = ShortcutBarMinHeight)
         .testTag(SHORTCUT_BAR_TAG)
         .fadingEdges(EdgeFadeWidth, { startFade }, { endFade })
         .wheelScrollsSideways(scroll)
