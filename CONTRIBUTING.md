@@ -344,7 +344,7 @@ Android module, and detekt on every module. Warnings are errors in the Kotlin co
   out of its scope.
 - Lint ignores the checks that compare dependencies with the newest releases (`lint.xml`): a release elsewhere must
   not fail a build that passed. The app also skips `ChromeOsAbiSupport`, which can't read the ABI list from
-  `Abi` (the list holds `x86_64`), and `MissingApplicationIcon` until the app has its icon.
+  `Abi` (the list holds `x86_64`).
 
 Locally, run the narrowest tasks that cover your change first, for example `./gradlew :sharedUI:jvmTest` or
 `./gradlew :desktopApp:detekt`, and `./gradlew check` before you push.
