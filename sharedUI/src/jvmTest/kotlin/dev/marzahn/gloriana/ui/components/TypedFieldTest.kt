@@ -5,40 +5,50 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
-class TypedNumberTest {
+class TypedFieldTest {
   @Test
   fun aRequiredNumberIsBadWhenEmptyNegativeOrNotWhole() {
-    val rule = NumberRule.Required
+    val rule = FieldRule.RequiredNumber
 
-    assertEquals(ReadNumber.Value(12), rule.read(" 12 "))
-    assertEquals(ReadNumber.Bad, rule.read(""))
-    assertEquals(ReadNumber.Bad, rule.read("-1"))
-    assertEquals(ReadNumber.Bad, rule.read("+1"))
-    assertEquals(ReadNumber.Bad, rule.read("1.5"))
-    assertEquals(ReadNumber.Bad, rule.read("99999999999"))
+    assertEquals(ReadField.Value(12), rule.read(" 12 "))
+    assertEquals(ReadField.Bad, rule.read(""))
+    assertEquals(ReadField.Bad, rule.read("-1"))
+    assertEquals(ReadField.Bad, rule.read("+1"))
+    assertEquals(ReadField.Bad, rule.read("1.5"))
+    assertEquals(ReadField.Bad, rule.read("99999999999"))
   }
 
   @Test
   fun anOptionalNumberLeftEmptyIsUnset() {
-    val rule = NumberRule.Optional
+    val rule = FieldRule.OptionalNumber
 
-    assertEquals(ReadNumber.Value(null), rule.read(""))
+    assertEquals(ReadField.Value(null), rule.read(""))
     assertEquals("", rule.show(null))
     assertEquals("3", rule.show(3))
   }
 
   @Test
   fun anOffWhenEmptyNumberReadsEmptyAsZeroAndShowsZeroAsEmpty() {
-    val rule = NumberRule.OffWhenEmpty
+    val rule = FieldRule.OffWhenEmpty
 
-    assertEquals(ReadNumber.Value(0), rule.read(""))
+    assertEquals(ReadField.Value(0), rule.read(""))
     assertEquals("", rule.show(0))
     assertEquals("2", rule.show(2))
   }
 
   @Test
+  fun aRequiredNameTrimsAndRefusesBlankText() {
+    val rule = FieldRule.RequiredName
+
+    assertEquals(ReadField.Value("Main Prompt"), rule.read(" Main Prompt "))
+    assertEquals(ReadField.Bad, rule.read(""))
+    assertEquals(ReadField.Bad, rule.read("   "))
+    assertEquals("Main Prompt", rule.show("Main Prompt"))
+  }
+
+  @Test
   fun aBadTextStaysWhileOtherFieldsAreEdited() {
-    val number = TypedNumber(NumberRule.Required, 12)
+    val number = TypedField(FieldRule.RequiredNumber, 12)
     number.typed("12a")
 
     number.follow(12, UnsavedEdits.Held)
@@ -49,7 +59,7 @@ class TypedNumberTest {
 
   @Test
   fun aBadTextStaysWhenAnEditBringsTheDraftBackToTheSavedOne() {
-    val number = TypedNumber(NumberRule.Required, 12)
+    val number = TypedField(FieldRule.RequiredNumber, 12)
     number.typed("12a")
 
     number.follow(12, UnsavedEdits.Held)
@@ -60,7 +70,7 @@ class TypedNumberTest {
 
   @Test
   fun discardingTheEditsResetsABadText() {
-    val number = TypedNumber(NumberRule.Required, 12)
+    val number = TypedField(FieldRule.RequiredNumber, 12)
     number.typed("12a")
     number.askToFix(AskToFix.KeepFocus)
 
@@ -73,7 +83,7 @@ class TypedNumberTest {
 
   @Test
   fun theValueIsWhatTheTextReadsAs() {
-    val number = TypedNumber(NumberRule.Required, 12)
+    val number = TypedField(FieldRule.RequiredNumber, 12)
 
     number.typed("7")
     assertEquals(7, number.value)
@@ -84,7 +94,7 @@ class TypedNumberTest {
 
   @Test
   fun askingToFixWithFocusAlsoAsksForFocus() {
-    val number = TypedNumber(NumberRule.Required, 12)
+    val number = TypedField(FieldRule.RequiredNumber, 12)
     number.typed("x")
 
     number.askToFix(AskToFix.KeepFocus)
@@ -97,7 +107,7 @@ class TypedNumberTest {
 
   @Test
   fun aStoredValueThatMovesReplacesTheText() {
-    val number = TypedNumber(NumberRule.Required, 12)
+    val number = TypedField(FieldRule.RequiredNumber, 12)
     number.typed("12a")
 
     number.follow(4, UnsavedEdits.Held)
@@ -107,7 +117,7 @@ class TypedNumberTest {
 
   @Test
   fun aGoodTextThatReadsAsTheStoredValueIsKeptAsTyped() {
-    val number = TypedNumber(NumberRule.Required, 12)
+    val number = TypedField(FieldRule.RequiredNumber, 12)
     number.typed(" 12")
 
     number.follow(12, UnsavedEdits.Dropped)
@@ -117,7 +127,7 @@ class TypedNumberTest {
 
   @Test
   fun theErrorShowsOnlyOnceAskedAndTypingClearsIt() {
-    val number = TypedNumber(NumberRule.Required, 12)
+    val number = TypedField(FieldRule.RequiredNumber, 12)
     number.typed("x")
     assertFalse(number.showsError)
 

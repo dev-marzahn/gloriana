@@ -22,7 +22,7 @@ import dev.marzahn.gloriana.ui.components.GlorianaCheckbox
 import dev.marzahn.gloriana.ui.components.GlorianaSwitch
 import dev.marzahn.gloriana.ui.components.GlorianaTextField
 import dev.marzahn.gloriana.ui.components.LabelledField
-import dev.marzahn.gloriana.ui.components.ReadNumber
+import dev.marzahn.gloriana.ui.components.ReadField
 import dev.marzahn.gloriana.ui.components.Segment
 import dev.marzahn.gloriana.ui.components.SegmentWidth
 import dev.marzahn.gloriana.ui.components.SegmentedControl
@@ -56,7 +56,7 @@ internal class EntryInput(
 
   fun <V> type(entry: EntryNumber<V>, text: String) {
     val read = entry.number.typed(text)
-    if (read is ReadNumber.Value) edit { entry.field.set(this, read.value) }
+    if (read is ReadField.Value) edit { entry.field.set(this, read.value) }
   }
 }
 

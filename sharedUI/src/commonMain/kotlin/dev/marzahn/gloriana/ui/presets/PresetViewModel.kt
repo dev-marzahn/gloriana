@@ -59,6 +59,18 @@ sealed interface PresetIntent {
     override fun replaces(earlier: DraftEdit<PresetContent>) = earlier is SetPlacement && earlier.entryId == entryId
   }
 
+  data class SetEntryName(val entryId: Uuid, val name: String) : Edit {
+    override fun applied(to: PresetContent) = to.rows { withEntry(entryId) { it.copy(name = name) } }
+
+    override fun replaces(earlier: DraftEdit<PresetContent>) = earlier is SetEntryName && earlier.entryId == entryId
+  }
+
+  data class SetEntryText(val entryId: Uuid, val text: String) : Edit {
+    override fun applied(to: PresetContent) = to.rows { withEntry(entryId) { it.copy(text = text) } }
+
+    override fun replaces(earlier: DraftEdit<PresetContent>) = earlier is SetEntryText && earlier.entryId == entryId
+  }
+
   data class Move(val rowId: Uuid, val direction: MoveDirection) : Edit {
     override fun applied(to: PresetContent) = to.rows { moved(rowId, direction) }
   }
@@ -133,7 +145,9 @@ sealed interface PresetPageState {
 
     val canSave: Boolean get() = session.canSave
 
-    fun entry(id: Uuid): PresetEntry? = content.entries.firstOrNull { it.id == id }
+    fun entry(id: Uuid): PresetEntry? = content.entry(id)
+
+    fun storedEntry(id: Uuid): PresetEntry? = stored.content.entry(id)
   }
 }
 
@@ -160,6 +174,8 @@ class PresetViewModel(
     val page = state.value as? PresetPageState.Shown ?: return null
     return sessions.current(page.stored.id).unsaved?.draft ?: page.stored.content
   }
+
+  fun entryNow(entryId: Uuid): PresetEntry? = contentNow()?.entry(entryId)
 
   fun on(intent: PresetIntent) {
     val id = id.value ?: return
@@ -217,6 +233,8 @@ class PresetViewModel(
       }
     }
 }
+
+private fun PresetContent.entry(id: Uuid): PresetEntry? = entries.firstOrNull { it.id == id }
 
 private fun StoredRow<DefaultMarked<StoredPreset>>.readableContent(): PresetContent? =
   ((this as? StoredValue.Found)?.value?.row as? StoredPreset.Readable)?.preset?.content
