@@ -60,19 +60,11 @@ internal fun fadeAndScale(motion: LookMotion, reducedMotion: Boolean): ContentTr
       .togetherWith(fadeOut(motion.effectsFast()))
   }
 
-internal fun barEnter(motion: LookMotion, reducedMotion: Boolean): EnterTransition =
-  if (reducedMotion) {
-    EnterTransition.None
-  } else {
-    slideInVertically(motion.screen()) { it } + expandVertically(motion.screen())
-  }
+internal fun barEnter(motion: LookMotion): EnterTransition =
+  slideInVertically(motion.screen()) { it } + expandVertically(motion.screen())
 
-internal fun barExit(motion: LookMotion, reducedMotion: Boolean): ExitTransition =
-  if (reducedMotion) {
-    ExitTransition.None
-  } else {
-    slideOutVertically(motion.screen()) { it } + shrinkVertically(motion.screen())
-  }
+internal fun barExit(motion: LookMotion): ExitTransition =
+  slideOutVertically(motion.screen()) { it } + shrinkVertically(motion.screen())
 
 internal class PushTransitions(
   direction: LayoutDirection,

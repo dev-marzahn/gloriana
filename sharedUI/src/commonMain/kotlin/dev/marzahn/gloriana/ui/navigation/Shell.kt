@@ -4,6 +4,8 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionLayout
+import androidx.compose.animation.core.SeekableTransitionState
+import androidx.compose.animation.core.rememberTransition
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -32,6 +34,7 @@ import dev.marzahn.gloriana.ui.messages.AppMessages
 import dev.marzahn.gloriana.ui.setup.FirstSetupScreen
 import dev.marzahn.gloriana.ui.setup.SetupGate
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
+import dev.marzahn.gloriana.ui.theme.LookMotion
 import dev.marzahn.gloriana.ui.theme.Navigation
 
 @Composable
@@ -91,13 +94,7 @@ private fun Destinations(
   when (navigation) {
     Navigation.Bar -> Column(shellModifier) {
       Box(Modifier.weight(1f).clipToBounds()) { content(navigator, entries, navigation, messages) }
-      AnimatedVisibility(
-        visible = navigator.atRoot,
-        enter = barEnter(motion, reducedMotion),
-        exit = barExit(motion, reducedMotion),
-      ) {
-        GlorianaNavigationBar(navigator.current, navigator::select)
-      }
+      ShellNavigationBar(navigator, motion, reducedMotion)
     }
     Navigation.LabelledRail -> Row(shellModifier) {
       LabelledNavigationRail(navigator.current, navigator::select)
@@ -117,6 +114,27 @@ private fun Destinations(
 
 private fun ShellNavigator.leaveToHomeUnlessEscape(escapeKey: EscapeKey) {
   if (!escapeKey.isEscapeBack) leaveToHome()
+}
+
+private val SeekableTransitionState<Boolean>.shownInReducedMotion: Boolean
+  get() = targetState && (currentState || fraction >= 1f)
+
+@Composable
+private fun ShellNavigationBar(navigator: ShellNavigator, motion: LookMotion, reducedMotion: Boolean) {
+  val barState = remember { SeekableTransitionState(navigator.atRoot) }
+  LaunchedEffect(navigator.atRoot) { barState.animateTo(navigator.atRoot) }
+  val barTransition = rememberTransition(barState)
+  if (reducedMotion) {
+    if (barState.shownInReducedMotion) GlorianaNavigationBar(navigator.current, navigator::select)
+  } else {
+    barTransition.AnimatedVisibility(
+      visible = { it },
+      enter = barEnter(motion),
+      exit = barExit(motion),
+    ) {
+      GlorianaNavigationBar(navigator.current, navigator::select)
+    }
+  }
 }
 
 private class DestinationInsets(val screen: ScreenInsets, val messages: WindowInsets)
