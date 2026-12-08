@@ -3,8 +3,8 @@ package dev.marzahn.gloriana.ui.settings.summary
 import dev.marzahn.gloriana.logic.summary.SummaryConnection
 import dev.marzahn.gloriana.logic.summary.SummarySettings
 import dev.marzahn.gloriana.logic.summary.SummarySettingsProblem
-import dev.marzahn.gloriana.ui.components.NumberRule
-import dev.marzahn.gloriana.ui.components.ReadNumber
+import dev.marzahn.gloriana.ui.components.FieldRule
+import dev.marzahn.gloriana.ui.components.ReadField
 import dev.marzahn.gloriana.ui.state.DraftEdit
 
 sealed interface SummaryField {
@@ -74,12 +74,12 @@ data class SummarySettingsDraft(
   fun sameAs(other: SummarySettingsDraft): Boolean =
     connection == other.connection &&
       prompt == other.prompt &&
-      sameNumber(NumberRule.Required, verbatimMessages, other.verbatimMessages) &&
-      sameNumber(NumberRule.Optional, verbatimTokens, other.verbatimTokens) &&
-      sameNumber(NumberRule.Required, snippetMessages, other.snippetMessages) &&
-      sameNumber(NumberRule.Required, layerSize, other.layerSize) &&
-      sameNumber(NumberRule.Required, promoted, other.promoted) &&
-      sameNumber(NumberRule.Required, layers, other.layers)
+      sameNumber(FieldRule.RequiredNumber, verbatimMessages, other.verbatimMessages) &&
+      sameNumber(FieldRule.OptionalNumber, verbatimTokens, other.verbatimTokens) &&
+      sameNumber(FieldRule.RequiredNumber, snippetMessages, other.snippetMessages) &&
+      sameNumber(FieldRule.RequiredNumber, layerSize, other.layerSize) &&
+      sameNumber(FieldRule.RequiredNumber, promoted, other.promoted) &&
+      sameNumber(FieldRule.RequiredNumber, layers, other.layers)
 
   internal fun parse(): ParsedSummary {
     val parsed = readNumbers()
@@ -117,12 +117,12 @@ data class SummarySettingsDraft(
   }
 
   private fun readNumbers(): ReadSummaryNumbers = ReadSummaryNumbers(
-    k = NumberRule.Required.valueOf(verbatimMessages),
-    t = NumberRule.Optional.read(verbatimTokens),
-    b = NumberRule.Required.valueOf(snippetMessages),
-    s = NumberRule.Required.valueOf(layerSize),
-    p = NumberRule.Required.valueOf(promoted),
-    l = NumberRule.Required.valueOf(layers),
+    k = FieldRule.RequiredNumber.valueOf(verbatimMessages),
+    t = FieldRule.OptionalNumber.read(verbatimTokens),
+    b = FieldRule.RequiredNumber.valueOf(snippetMessages),
+    s = FieldRule.RequiredNumber.valueOf(layerSize),
+    p = FieldRule.RequiredNumber.valueOf(promoted),
+    l = FieldRule.RequiredNumber.valueOf(layers),
   )
 
   companion object {
@@ -131,12 +131,12 @@ data class SummarySettingsDraft(
     fun of(settings: SummarySettings): SummarySettingsDraft = SummarySettingsDraft(
       connection = settings.summaryConnection,
       prompt = settings.summaryPrompt,
-      verbatimMessages = NumberRule.Required.show(settings.verbatimMessages),
-      verbatimTokens = NumberRule.Optional.show(settings.verbatimTokens),
-      snippetMessages = NumberRule.Required.show(settings.snippetMessages),
-      layerSize = NumberRule.Required.show(settings.layerSize),
-      promoted = NumberRule.Required.show(settings.promoted),
-      layers = NumberRule.Required.show(settings.layers),
+      verbatimMessages = FieldRule.RequiredNumber.show(settings.verbatimMessages),
+      verbatimTokens = FieldRule.OptionalNumber.show(settings.verbatimTokens),
+      snippetMessages = FieldRule.RequiredNumber.show(settings.snippetMessages),
+      layerSize = FieldRule.RequiredNumber.show(settings.layerSize),
+      promoted = FieldRule.RequiredNumber.show(settings.promoted),
+      layers = FieldRule.RequiredNumber.show(settings.layers),
     )
   }
 }
@@ -187,7 +187,7 @@ private fun SummarySettingsProblem.toFieldError(validLayerSize: Int?): Pair<Summ
 
 private class ReadSummaryNumbers(
   val k: Int?,
-  val t: ReadNumber<Int?>,
+  val t: ReadField<Int?>,
   val b: Int?,
   val s: Int?,
   val p: Int?,
@@ -195,7 +195,7 @@ private class ReadSummaryNumbers(
 ) {
   fun asSettings(prompt: String, connection: SummaryConnection): SummarySettings? {
     val first = if (k != null && b != null && s != null) Triple(k, b, s) else null
-    val rest = if (p != null && l != null && t is ReadNumber.Value) Triple(p, l, t.value) else null
+    val rest = if (p != null && l != null && t is ReadField.Value) Triple(p, l, t.value) else null
     return if (first != null && rest != null) {
       SummarySettings(
         verbatimMessages = first.first,
@@ -224,15 +224,15 @@ private class ReadSummaryNumbers(
   }
 
   private fun tokensValid(): Boolean = when (t) {
-    ReadNumber.Bad -> false
-    is ReadNumber.Value -> t.value == null || t.value in SummarySettings.VERBATIM_TOKENS_RANGE
+    ReadField.Bad -> false
+    is ReadField.Value -> t.value == null || t.value in SummarySettings.VERBATIM_TOKENS_RANGE
   }
 }
 
-private fun <V> sameNumber(rule: NumberRule<V>, first: String, second: String): Boolean {
+private fun <V> sameNumber(rule: FieldRule<V>, first: String, second: String): Boolean {
   val left = rule.read(first)
   val right = rule.read(second)
-  return if (left is ReadNumber.Value && right is ReadNumber.Value) {
+  return if (left is ReadField.Value && right is ReadField.Value) {
     left.value == right.value
   } else {
     first.trim() == second.trim()
