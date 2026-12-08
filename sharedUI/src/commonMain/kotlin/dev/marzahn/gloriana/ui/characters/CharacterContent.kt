@@ -11,13 +11,15 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.text
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.dp
 import dev.marzahn.gloriana.logic.files.PickedFile
 import dev.marzahn.gloriana.ui.chats.StartChatButton
@@ -28,6 +30,7 @@ import dev.marzahn.gloriana.ui.components.FieldInView
 import dev.marzahn.gloriana.ui.components.GlorianaButton
 import dev.marzahn.gloriana.ui.components.GlorianaMoreMenu
 import dev.marzahn.gloriana.ui.components.MenuItem
+import dev.marzahn.gloriana.ui.components.MetaText
 import dev.marzahn.gloriana.ui.components.NotDeletedNote
 import dev.marzahn.gloriana.ui.components.NotSavedCopy
 import dev.marzahn.gloriana.ui.components.NotSavedNote
@@ -189,6 +192,11 @@ private fun StoredNotes(stored: StoredPage, name: String, actions: PageActions) 
 private fun Header(page: CharacterPageState.Shown, actions: PageActions) {
   val shape = GlorianaTheme.shapes.panel
   val name = page.copy.name
+  val meta = if (page.stored == null) {
+    null
+  } else {
+    characterMeta(page.copy.text(CharacterText.Creator), page.copy.text(CharacterText.Version))
+  }
   DetailHeader(
     tile = {
       val avatarLabel = stringResource(Res.string.avatar_full_screen, name)
@@ -202,13 +210,15 @@ private fun Header(page: CharacterPageState.Shown, actions: PageActions) {
     },
     name = PageName.of(name, stringResource(Res.string.new_character)),
     meta = {
-      val line = if (page.stored == null) {
-        stringResource(Res.string.not_saved_yet)
+      if (page.stored == null) {
+        MetaText(stringResource(Res.string.not_saved_yet))
       } else {
-        metaLine(page.copy.text(CharacterText.Creator), page.copy.text(CharacterText.Version))
+        CharacterHeaderMeta(meta)
       }
-      line?.let { Text(it, style = GlorianaTheme.type.material.bodyMedium, color = GlorianaTheme.colors.textMuted) }
     },
+    metaModifier = meta?.spoken?.let { spoken ->
+      Modifier.clearAndSetSemantics { text = AnnotatedString(spoken) }
+    } ?: Modifier,
     actions = { page.stored?.let { CharacterMoreMenu(page, it, actions) } },
   )
 }
