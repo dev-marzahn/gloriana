@@ -1,0 +1,64 @@
+package dev.marzahn.gloriana.ui.rendering.tree
+
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertIs
+import kotlin.test.assertTrue
+
+private const val EXCESSIVE_DEPTH = MAX_NESTING + 5
+
+class RenderTreeTest {
+  @Test
+  fun `markdown renders gfm tables, strikethrough, alerts and code`() {
+    val markdown = """
+      |Name|Score|
+      |:---|---:|
+      |Aria|10|
+
+      ~~old~~ **new**
+
+      > [!NOTE]
+      > Remember this
+    """.trimIndent()
+
+    val result = RenderTree.parseMarkdown(markdown)
+    val parsed = assertIs<RenderTreeResult.Parsed>(result)
+    val body = parsed.tree.body
+
+    assertEquals(1, body.select("table").size)
+    assertEquals("right", body.select("td")[1].attr("align"))
+    assertEquals("old", body.select("del").text())
+    assertEquals("new", body.select("strong").text())
+    assertTrue(body.select("blockquote").text().contains("[!NOTE]"))
+  }
+
+  @Test
+  fun `leading style and script stay in body for classification`() {
+    val html = "<style>.a { color: red; }</style><script>alert(1)</script><p>hi</p>"
+    val parsed = assertIs<RenderTreeResult.Parsed>(RenderTree.parseHtml(html))
+    val tagNames = parsed.tree.body.children().map { it.normalName() }
+    assertEquals(listOf("style", "script", "p"), tagNames)
+  }
+
+  @Test
+  fun `textNodesOutsideCode collects prose in order and skips code and pre`() {
+    val html = "<p>Hello <em>world</em> <code>skip()</code>!</p><pre>block()</pre><p>Done</p>"
+    val parsed = assertIs<RenderTreeResult.Parsed>(RenderTree.parseHtml(html))
+    val texts = parsed.tree.textNodesOutsideCode().map { it.getWholeText() }
+    assertEquals(listOf("Hello ", "world", " ", "!", "Done"), texts)
+  }
+
+  @Test
+  fun `excessive markdown nesting fails with NestingTooDeep`() {
+    val deepQuotes = "> ".repeat(EXCESSIVE_DEPTH) + "text"
+    val result = RenderTree.parseMarkdown(deepQuotes)
+    assertEquals(RenderTreeResult.Failed(ParseFailureReason.NestingTooDeep), result)
+  }
+
+  @Test
+  fun `excessive html nesting fails with NestingTooDeep`() {
+    val deepDivs = "<div>".repeat(EXCESSIVE_DEPTH) + "text" + "</div>".repeat(EXCESSIVE_DEPTH)
+    val result = RenderTree.parseHtml(deepDivs)
+    assertEquals(RenderTreeResult.Failed(ParseFailureReason.NestingTooDeep), result)
+  }
+}

@@ -1,0 +1,120 @@
+package dev.marzahn.gloriana.ui.rendering.pipeline
+
+import dev.marzahn.gloriana.logic.chat.Chat
+import dev.marzahn.gloriana.logic.chat.ChatMessage
+import dev.marzahn.gloriana.ui.rendering.tree.ParseFailureReason
+import dev.marzahn.gloriana.ui.rendering.tree.RenderTree
+import dev.marzahn.gloriana.ui.rendering.tree.RenderTreeResult
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlin.uuid.Uuid
+
+data class MessageSwipe(
+  val messageId: Uuid,
+  val swipeIndex: Int,
+  val text: String,
+) {
+  val key: SwipeKey get() = SwipeKey(messageId = messageId, swipeIndex = swipeIndex)
+
+  companion object {
+    fun from(message: ChatMessage): MessageSwipe = MessageSwipe(
+      messageId = message.id,
+      swipeIndex = message.shown.index,
+      text = message.shown.text,
+    )
+  }
+}
+
+sealed interface RenderFailure {
+  data class RegexFailed(val message: String) : RenderFailure
+
+  data class ParseFailed(val reason: ParseFailureReason) : RenderFailure
+}
+
+sealed interface RenderedMessage {
+  val rawText: String
+
+  data class Rendered(
+    val tier: Tier,
+    val classifiedTier: Tier,
+    val html: String,
+    val htmlHash: String,
+    val tree: RenderTree,
+    override val rawText: String,
+  ) : RenderedMessage
+
+  data class Failed(
+    val failure: RenderFailure,
+    override val rawText: String,
+  ) : RenderedMessage
+}
+
+class MessagePipeline(
+  private val displayRegex: DisplayRegex = DisplayRegex.Identity,
+  private val overrides: TierOverrides = TierOverrides.None,
+  private val cache: TierCache = TierCache(),
+  private val dispatcher: CoroutineDispatcher = Dispatchers.Default,
+) {
+  suspend fun render(swipe: MessageSwipe, chat: Chat): RenderedMessage =
+    when (val regexResult = runDisplayRegex(swipe, chat)) {
+      is DisplayRegexResult.Failed -> RenderedMessage.Failed(
+        failure = RenderFailure.RegexFailed(regexResult.message),
+        rawText = swipe.text,
+      )
+      is DisplayRegexResult.Applied -> renderParsed(swipe, chat, regexResult.text)
+    }
+
+  private suspend fun renderParsed(
+    swipe: MessageSwipe,
+    chat: Chat,
+    transformed: String,
+  ): RenderedMessage {
+    val classified = withContext(dispatcher) { parseAndClassify(swipe.key, transformed) }
+    return when (classified) {
+      is ClassifiedHtml.Failed -> RenderedMessage.Failed(
+        failure = RenderFailure.ParseFailed(classified.reason),
+        rawText = swipe.text,
+      )
+      is ClassifiedHtml.Ready -> {
+        val effectiveTier = overrides.messageOverride(swipe.messageId)
+          ?: overrides.chatOverride(chat.id)
+          ?: classified.tier
+        RenderedMessage.Rendered(
+          tier = effectiveTier,
+          classifiedTier = classified.tier,
+          html = classified.tree.html,
+          htmlHash = classified.htmlHash,
+          tree = classified.tree,
+          rawText = swipe.text,
+        )
+      }
+    }
+  }
+
+  private suspend fun parseAndClassify(key: SwipeKey, markdown: String): ClassifiedHtml =
+    when (val result = RenderTree.parseMarkdown(markdown)) {
+      is RenderTreeResult.Failed -> ClassifiedHtml.Failed(result.reason)
+      is RenderTreeResult.Parsed -> {
+        val htmlHash = sha256Hex(result.tree.html)
+        val lookup = cache.getOrClassify(key, htmlHash) { TierClassifier.classify(result.tree) }
+        ClassifiedHtml.Ready(result.tree, htmlHash, lookup.tier)
+      }
+    }
+
+  @Suppress("TooGenericExceptionCaught")
+  private suspend fun runDisplayRegex(swipe: MessageSwipe, chat: Chat): DisplayRegexResult = try {
+    displayRegex.apply(swipe, chat)
+  } catch (cancelled: CancellationException) {
+    throw cancelled
+  } catch (error: Exception) {
+    DisplayRegexResult.Failed(error.message ?: error::class.simpleName.orEmpty())
+  }
+}
+
+private sealed interface ClassifiedHtml {
+  data class Ready(val tree: RenderTree, val htmlHash: String, val tier: Tier) : ClassifiedHtml
+
+  data class Failed(val reason: ParseFailureReason) : ClassifiedHtml
+}

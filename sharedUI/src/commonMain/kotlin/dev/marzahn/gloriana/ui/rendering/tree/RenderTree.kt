@@ -1,0 +1,93 @@
+package dev.marzahn.gloriana.ui.rendering.tree
+
+import com.fleeksoft.ksoup.nodes.Document
+import com.fleeksoft.ksoup.nodes.Element
+import com.fleeksoft.ksoup.nodes.Node
+import com.fleeksoft.ksoup.nodes.TextNode
+import com.fleeksoft.ksoup.parser.Parser
+
+private val HighlightExcludedElements = setOf("code", "pre", "script", "style")
+
+enum class ParseFailureReason {
+  NestingTooDeep,
+  Malformed,
+}
+
+sealed interface RenderTreeResult {
+  data class Parsed(val tree: RenderTree) : RenderTreeResult
+
+  data class Failed(val reason: ParseFailureReason) : RenderTreeResult
+}
+
+data class RenderTree(
+  val html: String,
+  val document: Document,
+) {
+  val body: Element get() = document.body()
+
+  fun textNodesOutsideCode(): List<TextNode> {
+    val collected = mutableListOf<TextNode>()
+    val stack = ArrayDeque<Node>()
+    pushChildrenReversed(body, stack)
+    while (stack.isNotEmpty()) {
+      when (val current = stack.removeLast()) {
+        is TextNode -> collected += current
+        is Element -> if (current.normalName() !in HighlightExcludedElements) {
+          pushChildrenReversed(current, stack)
+        }
+      }
+    }
+    return collected
+  }
+
+  companion object {
+    @Suppress("TooGenericExceptionCaught")
+    fun parseMarkdown(source: String): RenderTreeResult = when {
+      markdownNesting(source) > MAX_NESTING -> RenderTreeResult.Failed(ParseFailureReason.NestingTooDeep)
+      else -> try {
+        parseHtml(MessageMarkdown.toHtml(source))
+      } catch (_: Exception) {
+        RenderTreeResult.Failed(ParseFailureReason.Malformed)
+      }
+    }
+
+    @Suppress("TooGenericExceptionCaught")
+    fun parseHtml(html: String): RenderTreeResult {
+      val document = try {
+        parseBodyFragment(html)
+      } catch (_: Exception) {
+        return RenderTreeResult.Failed(ParseFailureReason.Malformed)
+      }
+      return if (exceedsElementDepth(document.body(), MAX_NESTING)) {
+        RenderTreeResult.Failed(ParseFailureReason.NestingTooDeep)
+      } else {
+        RenderTreeResult.Parsed(RenderTree(html = html, document = document))
+      }
+    }
+  }
+}
+
+private fun parseBodyFragment(html: String): Document {
+  val document = Document.createShell("")
+  val nodes = Parser.htmlParser().parseFragmentInput(html, document.body(), "")
+  nodes.forEach { document.body().appendChild(it) }
+  return document
+}
+
+private fun exceedsElementDepth(root: Element, limit: Int): Boolean {
+  val stack = ArrayDeque<Pair<Element, Int>>()
+  root.children().forEach { child -> stack.addLast(child to 1) }
+  while (stack.isNotEmpty()) {
+    val (element, depth) = stack.removeLast()
+    if (depth > limit) return true
+    element.children().forEach { child -> stack.addLast(child to depth + 1) }
+  }
+  return false
+}
+
+private fun pushChildrenReversed(parent: Node, stack: ArrayDeque<Node>) {
+  val children = parent.childNodes()
+  for (index in children.lastIndex downTo 0) {
+    stack.addLast(children[index])
+  }
+}

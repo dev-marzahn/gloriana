@@ -4,6 +4,7 @@ import dev.marzahn.gloriana.ui.characters.fields.FieldBlock.Paragraph
 import dev.marzahn.gloriana.ui.characters.fields.Inline.AsWritten
 import dev.marzahn.gloriana.ui.characters.fields.Inline.Styled
 import dev.marzahn.gloriana.ui.characters.fields.Inline.Text
+import dev.marzahn.gloriana.ui.rendering.tree.MAX_NESTING
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue

@@ -1,4 +1,6 @@
-package dev.marzahn.gloriana.ui.characters.fields
+package dev.marzahn.gloriana.ui.rendering.tree
+
+internal const val MAX_NESTING = 64
 
 private val Fence = Regex("""^ {0,3}(`{3,}|~{3,})""")
 private val QuoteMarker = Regex("""^[ \t]*>[ \t]?""")

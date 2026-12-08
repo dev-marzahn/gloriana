@@ -8,6 +8,7 @@ import com.fleeksoft.ksoup.nodes.Node
 import com.fleeksoft.ksoup.nodes.TextNode
 import com.fleeksoft.ksoup.parser.ParseSettings
 import com.fleeksoft.ksoup.parser.Parser
+import dev.marzahn.gloriana.ui.rendering.tree.MAX_NESTING
 
 internal val VoidTags = setOf("br", "hr", "img", "input", "wbr", "meta", "link", "source", "area", "col", "embed")
 

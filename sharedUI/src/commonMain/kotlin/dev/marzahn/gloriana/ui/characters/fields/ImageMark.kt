@@ -1,5 +1,6 @@
 package dev.marzahn.gloriana.ui.characters.fields
 
+import dev.marzahn.gloriana.ui.rendering.tree.MessageMarkdown
 import org.intellij.markdown.IElementType
 import org.intellij.markdown.MarkdownElementTypes
 import org.intellij.markdown.MarkdownTokenTypes
@@ -18,7 +19,7 @@ fun imageMarks(source: String): List<ImageMark> = buildList {
       else -> node.children.forEach(::visit)
     }
   }
-  visit(markdownTree(source))
+  visit(MessageMarkdown.parseTree(source))
 }
 
 private fun markdownImage(image: ASTNode, source: String): ImageMark? {

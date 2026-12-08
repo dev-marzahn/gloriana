@@ -1,8 +1,8 @@
 package dev.marzahn.gloriana.ui.characters.fields
 
+import dev.marzahn.gloriana.ui.rendering.tree.MAX_NESTING
+import dev.marzahn.gloriana.ui.rendering.tree.markdownNesting
 import kotlin.random.Random
-
-internal const val MAX_NESTING = 64
 
 fun parseFieldMarkup(source: String): List<FieldBlock> {
   if (markdownNesting(source) > MAX_NESTING) return listOf(FieldBlock.AsWritten(source))
