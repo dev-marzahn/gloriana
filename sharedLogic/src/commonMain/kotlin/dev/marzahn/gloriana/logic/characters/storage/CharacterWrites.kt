@@ -16,6 +16,7 @@ import dev.marzahn.gloriana.logic.storage.GlorianaDatabase
 import dev.marzahn.gloriana.logic.storage.IdFactory
 import dev.marzahn.gloriana.logic.storage.LogsOfChats
 import dev.marzahn.gloriana.logic.storage.LorebookLinkRemoval
+import dev.marzahn.gloriana.logic.storage.RegexScriptLinkRemoval
 import dev.marzahn.gloriana.logic.storage.RowKey
 import dev.marzahn.gloriana.logic.storage.SaveStep
 import dev.marzahn.gloriana.logic.storage.StoredJson
@@ -42,6 +43,7 @@ internal class CharacterWrites(
   private val tombstones: Tombstones,
   private val chats: ChatsWithCharacter,
   private val lorebooks: LorebookLinkRemoval,
+  private val regexScripts: RegexScriptLinkRemoval,
   private val faults: Faults,
   private val logs: LogsOfChats,
   private val cardLorebooks: CardLorebookStore,
@@ -107,6 +109,7 @@ internal class CharacterWrites(
     val deletedChats = chats.delete(chatsToDelete)
     chats.keepWithout(id)
     lorebooks.inDeleteOfCharacter(id)
+    regexScripts.inDeleteOfCharacter(id)
     children.removeAll(previous)
     faults.reached(CharacterWritePoint.DeleteChildrenRemoved)
     characters.delete(id)

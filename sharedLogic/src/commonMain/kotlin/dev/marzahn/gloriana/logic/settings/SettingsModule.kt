@@ -9,4 +9,5 @@ val settingsModule = module {
   includes(lastTabModule)
   single { LibrarySettings(get(), get()) }
   single { StartTabs(get(), get(), get()) }
+  single { JavaScriptLevels(get()) }
 }

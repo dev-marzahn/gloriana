@@ -3,10 +3,13 @@ package dev.marzahn.gloriana.logic.chat.fork
 import dev.marzahn.gloriana.logic.chat.ChatWritePoint
 import dev.marzahn.gloriana.logic.chat.storage.ChatDao
 import dev.marzahn.gloriana.logic.chat.storage.ChatRows
+import dev.marzahn.gloriana.logic.chat.storage.MessageEntity
 import dev.marzahn.gloriana.logic.chat.storage.MessageWithSwipes
 import dev.marzahn.gloriana.logic.chat.storage.SwipeDraftDao
+import dev.marzahn.gloriana.logic.chat.storage.SwipeEntity
 import dev.marzahn.gloriana.logic.debug.Faults
 import dev.marzahn.gloriana.logic.storage.ChatLorebookFork
+import dev.marzahn.gloriana.logic.storage.ChatRenderingFork
 import dev.marzahn.gloriana.logic.storage.ChatSnippetFork
 import dev.marzahn.gloriana.logic.storage.GlorianaDatabase
 import dev.marzahn.gloriana.logic.storage.IdFactory
@@ -20,6 +23,7 @@ internal class ChatForkWrites(
   private val drafts: SwipeDraftDao,
   private val snippets: ChatSnippetFork,
   private val lorebooks: ChatLorebookFork,
+  private val rendering: ChatRenderingFork,
   private val ids: IdFactory,
   private val clock: UpdatedAtClock,
   private val faults: Faults,
@@ -50,25 +54,35 @@ internal class ChatForkWrites(
     source.characters.forEach { character ->
       chats.insert(character.copy(chatId = newChatId, updatedAt = now))
     }
-    insertMessages(newChatId, messages, now)
+    val copiedMessageIds = insertMessages(newChatId, messages, now)
     faults.reached(ChatWritePoint.ForkMessagesWritten)
     lorebooks.inForkOfChat(source.chat.id, newChatId, now)
+    rendering.inForkOfChat(source.chat.id, newChatId, copiedMessageIds, now)
     messages.lastOrNull()?.message?.position?.let { cutoff ->
       snippets.inForkOfChat(source.chat.id, newChatId, cutoff, now)
     }
     return newChatId
   }
 
-  private suspend fun insertMessages(newChatId: Uuid, messages: List<MessageWithSwipes>, now: Long) {
+  private suspend fun insertMessages(newChatId: Uuid, messages: List<MessageWithSwipes>, now: Long): Map<Uuid, Uuid> {
     val copied = messages.map { row ->
       val newMessageId = ids.newId()
-      val message = row.message.copy(id = newMessageId, chatId = newChatId, updatedAt = now)
-      val swipes = row.swipes.map { swipe ->
-        swipe.copy(id = ids.newId(), messageId = newMessageId, failedLogId = null, updatedAt = now)
-      }
-      message to swipes
+      CopiedMessage(
+        sourceId = row.message.id,
+        message = row.message.copy(id = newMessageId, chatId = newChatId, updatedAt = now),
+        swipes = row.swipes.map { swipe ->
+          swipe.copy(id = ids.newId(), messageId = newMessageId, failedLogId = null, updatedAt = now)
+        },
+      )
     }
-    chats.insertMessages(copied.map { it.first })
-    chats.insertSwipes(copied.flatMap { it.second })
+    chats.insertMessages(copied.map(CopiedMessage::message))
+    chats.insertSwipes(copied.flatMap(CopiedMessage::swipes))
+    return copied.associate { it.sourceId to it.message.id }
   }
 }
+
+private data class CopiedMessage(
+  val sourceId: Uuid,
+  val message: MessageEntity,
+  val swipes: List<SwipeEntity>,
+)

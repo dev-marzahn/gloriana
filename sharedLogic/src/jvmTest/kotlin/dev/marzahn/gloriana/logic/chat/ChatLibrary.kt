@@ -30,11 +30,13 @@ import dev.marzahn.gloriana.logic.storage.UpdatedAtClock
 import dev.marzahn.gloriana.logic.storage.UuidV7IdFactory
 import dev.marzahn.gloriana.logic.storage.assemblyWritesCommit
 import dev.marzahn.gloriana.logic.storage.chatLorebookFork
+import dev.marzahn.gloriana.logic.storage.chatRenderingFork
 import dev.marzahn.gloriana.logic.storage.chatSnippetFork
 import dev.marzahn.gloriana.logic.storage.chatSnippetRemoval
 import dev.marzahn.gloriana.logic.storage.chatVariableRemoval
 import dev.marzahn.gloriana.logic.storage.lorebookLinkRemoval
 import dev.marzahn.gloriana.logic.storage.messageSnippetChanges
+import dev.marzahn.gloriana.logic.storage.renderingStateRemoval
 import dev.marzahn.gloriana.logic.storage.variableRepository
 import dev.marzahn.gloriana.logic.storage.variableRowWrites
 import dev.marzahn.gloriana.logic.testing.guardedContextLogDatabase
@@ -94,7 +96,14 @@ class ChatLibrary(
   )
   val variables = database.variableRepository(updatedAt)
   val messageActions = MessageActions(
-    MessageWrites(database, database.chatDao(), database.messageSnippetChanges(updatedAt), updatedAt, faults),
+    MessageWrites(
+      database,
+      database.chatDao(),
+      database.messageSnippetChanges(updatedAt),
+      database.renderingStateRemoval(updatedAt),
+      updatedAt,
+      faults,
+    ),
   )
   val repository = ChatRepository(
     database.chatDao(),
@@ -113,6 +122,7 @@ class ChatLibrary(
       database.lorebookLinkRemoval(updatedAt),
       database.chatVariableRemoval(updatedAt),
       database.chatSnippetRemoval(updatedAt),
+      database.renderingStateRemoval(updatedAt),
       updatedAt,
       faults,
       contextLogs,
@@ -138,6 +148,7 @@ class ChatLibrary(
       database.swipeDraftDao(),
       database.chatSnippetFork(),
       database.chatLorebookFork(),
+      database.chatRenderingFork(),
       UuidV7IdFactory,
       updatedAt,
       faults,

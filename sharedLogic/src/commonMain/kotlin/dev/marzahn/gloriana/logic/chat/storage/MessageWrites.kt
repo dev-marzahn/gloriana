@@ -9,6 +9,7 @@ import dev.marzahn.gloriana.logic.storage.EntityType
 import dev.marzahn.gloriana.logic.storage.GlorianaDatabase
 import dev.marzahn.gloriana.logic.storage.KEYS_PER_QUERY
 import dev.marzahn.gloriana.logic.storage.MessageSnippetChanges
+import dev.marzahn.gloriana.logic.storage.RenderingStateRemoval
 import dev.marzahn.gloriana.logic.storage.RowKey
 import dev.marzahn.gloriana.logic.storage.UpdatedAtClock
 import dev.marzahn.gloriana.logic.storage.writeTransaction
@@ -18,6 +19,7 @@ internal class MessageWrites(
   private val database: GlorianaDatabase,
   private val dao: ChatDao,
   private val snippets: MessageSnippetChanges,
+  private val rendering: RenderingStateRemoval,
   private val clock: UpdatedAtClock,
   private val faults: Faults,
 ) {
@@ -59,6 +61,7 @@ internal class MessageWrites(
     selection(chatId, messageIds) { chunks ->
       val positions = chunks.flatMap { chunk -> dao.positionsOf(chunk) }
       snippets.onMessagesChanged(chatId, positions)
+      rendering.inDeleteOfMessages(messageIds.toList())
       remove(chunks)
       MessageActionResult.Done
     }
@@ -69,8 +72,10 @@ internal class MessageWrites(
     val recalledFrom = recalled.first().message.position
     val lastLeft = dao.lastMessageBefore(chatId, recalledFrom)
     val recalledSnippets = snippets.onRecall(chatId, recalledFrom, lastLeft?.position)
-    remove(recalled.map { it.message.id }.chunked(KEYS_PER_QUERY))
-    RecallResult.Recalled(RecallUndo(recalled, lastLeft?.id, recalledSnippets))
+    val recalledIds = recalled.map { it.message.id }
+    val recalledRendering = rendering.inRecallOfMessages(recalledIds)
+    remove(recalledIds.chunked(KEYS_PER_QUERY))
+    RecallResult.Recalled(RecallUndo(recalled, lastLeft?.id, recalledSnippets, recalledRendering))
   }
 
   suspend fun restore(undo: RecallUndo): MessageActionResult = database.writeTransaction {
@@ -79,6 +84,7 @@ internal class MessageWrites(
     if (unchanged) {
       undo.recalledSnippets.restore()
       putBack(undo.recalled.filter { it.swipes.isNotEmpty() }, dao.charactersOf(chatId).toSet())
+      undo.recalledRendering.restore()
     }
     doneIf(unchanged)
   }

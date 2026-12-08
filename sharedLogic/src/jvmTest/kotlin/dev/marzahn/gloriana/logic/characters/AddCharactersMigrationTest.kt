@@ -17,6 +17,8 @@ import dev.marzahn.gloriana.logic.storage.UuidV7IdFactory
 import dev.marzahn.gloriana.logic.storage.chatSnippetRemoval
 import dev.marzahn.gloriana.logic.storage.chatVariableRemoval
 import dev.marzahn.gloriana.logic.storage.lorebookLinkRemoval
+import dev.marzahn.gloriana.logic.storage.regexScriptLinkRemoval
+import dev.marzahn.gloriana.logic.storage.renderingStateRemoval
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Path
@@ -54,6 +56,7 @@ class AddCharactersMigrationTest {
         lorebooks,
         database.chatVariableRemoval(clock),
         database.chatSnippetRemoval(clock),
+        database.renderingStateRemoval(clock),
         clock,
         Faults.None,
       ) {}
@@ -67,6 +70,7 @@ class AddCharactersMigrationTest {
         tombstones,
         chats,
         lorebooks,
+        database.regexScriptLinkRemoval(clock),
         Faults.None,
         {},
         cardLorebooks,

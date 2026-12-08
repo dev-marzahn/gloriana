@@ -28,6 +28,8 @@ import dev.marzahn.gloriana.logic.storage.attachmentRows
 import dev.marzahn.gloriana.logic.storage.chatSnippetRemoval
 import dev.marzahn.gloriana.logic.storage.chatVariableRemoval
 import dev.marzahn.gloriana.logic.storage.lorebookLinkRemoval
+import dev.marzahn.gloriana.logic.storage.regexScriptLinkRemoval
+import dev.marzahn.gloriana.logic.storage.renderingStateRemoval
 import dev.marzahn.gloriana.logic.testing.guardedGlorianaDatabase
 import kotlinx.coroutines.flow.first
 import java.nio.file.Path
@@ -58,6 +60,7 @@ class CharacterLibrary(
       database.lorebookLinkRemoval(updatedAt),
       database.chatVariableRemoval(updatedAt),
       database.chatSnippetRemoval(updatedAt),
+      database.renderingStateRemoval(updatedAt),
       updatedAt,
       faults,
       logs,
@@ -73,6 +76,7 @@ class CharacterLibrary(
     tombstones,
     chats,
     database.lorebookLinkRemoval(updatedAt),
+    database.regexScriptLinkRemoval(updatedAt),
     faults,
     logs,
     cardLorebooks,
