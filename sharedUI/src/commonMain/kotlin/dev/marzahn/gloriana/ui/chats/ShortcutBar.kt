@@ -78,7 +78,7 @@ import kotlinx.coroutines.flow.receiveAsFlow
 import org.jetbrains.compose.resources.stringResource
 
 private val BarMinHeight = 40.dp
-private val MacroButtonSize = 32.dp
+internal val ShortcutControlSize = 32.dp
 private val ShortcutMaxWidth = 160.dp
 private val DividerHeight = 20.dp
 private val WheelStep = 64.dp
@@ -254,7 +254,7 @@ private fun ImpersonateButton(impersonate: Impersonate, onClick: () -> Unit) {
       label,
       onClick,
       enabled = impersonate.state == ImpersonateState.Ready,
-      size = MacroButtonSize,
+      size = ShortcutControlSize,
     )
   }
 }
@@ -262,7 +262,9 @@ private fun ImpersonateButton(impersonate: Impersonate, onClick: () -> Unit) {
 @Composable
 private fun MacroButton(onClick: () -> Unit) {
   val label = stringResource(Res.string.shortcut_insert_macro)
-  GlorianaTooltip(label) { GlorianaIconButton(Res.drawable.ic_data_object_20, label, onClick, size = MacroButtonSize) }
+  GlorianaTooltip(label) {
+    GlorianaIconButton(Res.drawable.ic_data_object_20, label, onClick, size = ShortcutControlSize)
+  }
 }
 
 @Composable

@@ -67,7 +67,7 @@ private val BodySmall = ui(FontWeight.Normal, touch = Size12, dense = Dense11)
 private val LabelLarge = ui(FontWeight.Medium, touch = Touch14, dense = Dense13)
 private val LabelMedium = ui(FontWeight.Medium, touch = Size12)
 private val LabelSmall = ui(FontWeight.Normal, touch = Size12, dense = Dense11)
-private val Message = literata(size = 17, line = 27)
+private val Message = literata(size = 15, line = 24)
 private val Reading = literata(size = 16, line = 25)
 private val ReadingSmall = literata(size = 15, line = 25)
 
