@@ -26,6 +26,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeDown
+import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -650,5 +651,105 @@ class ChatScreenTest {
     val trailingTop = onNodeWithText(trailing.text, useUnmergedTree = true).getBoundsInRoot().top
     val moreTop = moreNodes[0].getBoundsInRoot().top
     assertTrue(moreTop in latestBottom..trailingTop, "More $moreTop should sit under latest Character message")
+  }
+
+  private fun streamingParagraphs(count: Int) =
+    (1..count).joinToString("\n\n") { "Paragraph $it. " + "Streaming words keep arriving here. ".repeat(4) }
+
+  @Test
+  fun `at the bottom, a streaming reply that grows past the screen stays pinned to the bottom`() = runComposeUiTest {
+    val reply = shownMessage(Uuid.random(), byUser = false, text = streamingParagraphs(6), look = MessageLook.Writing)
+    val chat = ResizableChat(longChat + reply)
+    showResizable(chat)
+    val listBounds = onNode(hasScrollToIndexAction()).getBoundsInRoot()
+    val bottomBefore = onNodeWithText("Paragraph 1.", substring = true, useUnmergedTree = true)
+      .getUnclippedBoundsInRoot()
+      .bottom
+    assertTrue(bottomBefore <= listBounds.bottom, "initial bottom $bottomBefore outside list $listBounds")
+
+    listOf(10, 14, 18).forEach { count ->
+      chat.messages = longChat + reply.copy(text = streamingParagraphs(count))
+      waitForIdle()
+      val bottomAfter = onNodeWithText("Paragraph 1.", substring = true, useUnmergedTree = true)
+        .getUnclippedBoundsInRoot()
+        .bottom
+      assertEquals(bottomBefore, bottomAfter)
+      onNodeWithText(text(Res.string.jump_to_latest)).assertDoesNotExist()
+    }
+  }
+
+  @Test
+  fun `scrolled up inside a streaming reply, streamed growth keeps the top of the reply in place`() =
+    runComposeUiTest {
+      val reply = shownMessage(
+        Uuid.random(),
+        byUser = false,
+        text = streamingParagraphs(12),
+        look = MessageLook.Writing,
+      )
+      val chat = ResizableChat(longChat + reply)
+      showResizable(chat)
+      val list = onNode(hasScrollToIndexAction())
+      list.performTouchInput { swipeDown() }
+      waitForIdle()
+      onNodeWithText(text(Res.string.jump_to_latest)).assertExists()
+      val topBefore = onNodeWithText("Paragraph 1.", substring = true, useUnmergedTree = true)
+        .getUnclippedBoundsInRoot()
+        .top
+
+      listOf(15, 18, 22).forEach { count ->
+        chat.messages = longChat + reply.copy(text = streamingParagraphs(count))
+        waitForIdle()
+        val topAfter = onNodeWithText("Paragraph 1.", substring = true, useUnmergedTree = true)
+          .getUnclippedBoundsInRoot()
+          .top
+        assertEquals(topBefore, topAfter)
+        onNodeWithText(text(Res.string.jump_to_latest)).assertExists()
+      }
+
+      mainClock.autoAdvance = false
+      chat.messages = longChat + reply.copy(text = streamingParagraphs(26))
+      mainClock.advanceTimeByFrame()
+      val topOnFirstFrame = onNodeWithText("Paragraph 1.", substring = true, useUnmergedTree = true)
+        .getUnclippedBoundsInRoot()
+        .top
+      assertEquals(topBefore, topOnFirstFrame)
+    }
+
+  @Test
+  fun `returning to the bottom after reading a streaming reply resumes following`() = runComposeUiTest {
+    val reply = shownMessage(Uuid.random(), byUser = false, text = streamingParagraphs(12), look = MessageLook.Writing)
+    val chat = ResizableChat(longChat + reply)
+    showResizable(chat)
+    val list = onNode(hasScrollToIndexAction())
+    val pinnedBottom = onNodeWithText("Paragraph 1.", substring = true, useUnmergedTree = true)
+      .getUnclippedBoundsInRoot()
+      .bottom
+
+    list.performTouchInput { swipeDown() }
+    waitForIdle()
+    val topWhileReading = onNodeWithText("Paragraph 1.", substring = true, useUnmergedTree = true)
+      .getUnclippedBoundsInRoot()
+      .top
+    chat.messages = longChat + reply.copy(text = streamingParagraphs(15))
+    waitForIdle()
+    assertEquals(
+      topWhileReading,
+      onNodeWithText("Paragraph 1.", substring = true, useUnmergedTree = true).getUnclippedBoundsInRoot().top,
+    )
+
+    repeat(8) { list.performTouchInput { swipeUp() } }
+    waitForIdle()
+    onNodeWithText(text(Res.string.jump_to_latest)).assertDoesNotExist()
+
+    listOf(18, 22).forEach { count ->
+      chat.messages = longChat + reply.copy(text = streamingParagraphs(count))
+      waitForIdle()
+      val bottomAfter = onNodeWithText("Paragraph 1.", substring = true, useUnmergedTree = true)
+        .getUnclippedBoundsInRoot()
+        .bottom
+      assertEquals(pinnedBottom, bottomAfter)
+      onNodeWithText(text(Res.string.jump_to_latest)).assertDoesNotExist()
+    }
   }
 }

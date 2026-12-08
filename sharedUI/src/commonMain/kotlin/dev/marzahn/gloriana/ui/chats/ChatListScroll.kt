@@ -1,0 +1,29 @@
+package dev.marzahn.gloriana.ui.chats
+
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.layout.onGloballyPositioned
+import dev.marzahn.gloriana.ui.theme.MotionToken
+
+internal fun LazyListScope.latestMessageRow(
+  message: ShownMessage,
+  context: BubbleContext,
+  motion: MotionToken?,
+  list: LazyListState,
+) {
+  item(key = message.id.toString()) {
+    var height by remember(message.id) { mutableIntStateOf(0) }
+    val anchor = animatedItem(motion).onGloballyPositioned { coordinates ->
+      val previous = height
+      height = coordinates.size.height
+      val growth = height - previous
+      val scrolledUp = list.firstVisibleItemIndex == 0 && list.firstVisibleItemScrollOffset > 0
+      if (previous > 0 && growth > 0 && scrolledUp) list.dispatchRawDelta(growth.toFloat())
+    }
+    MessageRow(message, context, anchor)
+  }
+}
