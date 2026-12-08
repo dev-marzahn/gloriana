@@ -55,22 +55,25 @@ class TavoBackupImporterTest {
   @TempDir
   lateinit var directory: Path
 
-  private lateinit var library: CharacterLibrary
-  private val opener = JvmTavoBackupOpener()
+  private lateinit var harness: TavoTestHarness
+  private val library get() = harness.chats.characters
 
   @BeforeEach
   fun open() {
-    library = CharacterLibrary(directory)
+    harness = TavoTestHarness(directory)
   }
 
   @AfterEach
-  fun close() = library.close()
+  fun close() = harness.close()
+
+  private fun importer(characters: dev.marzahn.gloriana.logic.characters.CharacterRepository = library.repository) =
+    harness.importer(characters = characters)
 
   @Test
   fun importsCharacterCardsFromSeekableAndSequentialBackups() = runTest {
     val tbkBytes = fixtureTbk()
     val seekableFile = writeBackup("tavo.tbk", tbkBytes)
-    val importer = TavoBackupImporter(opener, library.repository)
+    val importer = importer()
     val progress = mutableListOf<TaskProgress>()
 
     val outcome = importer.import(seekableFile, { error("unexpected duplicate") }) { progress += it.progress }
@@ -98,7 +101,7 @@ class TavoBackupImporterTest {
 
     val sequentialDir = Files.createTempDirectory(directory, "sequential")
     CharacterLibrary(sequentialDir).use { sequentialLibrary ->
-      val sequentialImporter = TavoBackupImporter(opener, sequentialLibrary.repository)
+      val sequentialImporter = importer(sequentialLibrary.repository)
       val seqProgress = mutableListOf<TaskProgress>()
       val sequentialOutcome = sequentialImporter.import(CorpusFile("tavo.tbk", tbkBytes), { error("duplicate") }) {
         seqProgress += it.progress
@@ -112,7 +115,7 @@ class TavoBackupImporterTest {
 
   @Test
   fun refusesNewerDatabaseFormatOrRestoreVersionAndStoresNothing() = runTest {
-    val importer = TavoBackupImporter(opener, library.repository)
+    val importer = importer()
     val newerDb = writeBackup(
       "newer-db.tbk",
       CardFixtures.zip(
@@ -146,7 +149,7 @@ class TavoBackupImporterTest {
 
   @Test
   fun refusesMissingBackupInfoCorruptZipAndUnopenableFile() = runTest {
-    val importer = TavoBackupImporter(opener, library.repository)
+    val importer = importer()
     val noInfo = writeBackup("no-info.tbk", CardFixtures.zip("CharacterCards/alice.png" to cardPng("Alice", "Maker")))
     val corrupt = writeBackup("corrupt.tbk", "not a zip".toByteArray())
     val unsafeInfo = writeBackup(
@@ -176,7 +179,7 @@ class TavoBackupImporterTest {
   @Test
   fun handlesDuplicatesWithCopyUpdateAndCancel() = runTest {
     val existing = library.importedCharacter(CorpusFile("alice.png", cardPng("Alice", "Maker", description = "Old")))
-    val importer = TavoBackupImporter(opener, library.repository)
+    val importer = importer()
     val tbk = writeBackup(
       "dups.tbk",
       CardFixtures.zip(
@@ -219,33 +222,34 @@ class TavoBackupImporterTest {
   fun cancelledMidImportLeavesEarlierCharactersIntact() = runTest {
     val secondCardReached = CompletableDeferred<Unit>()
     val releaseSecondCard = CompletableDeferred<Unit>()
-    library.close()
-    library = CharacterLibrary(
-      directory,
+    val holdDir = Files.createTempDirectory(directory, "cancel-mid")
+    CharacterLibrary(
+      holdDir,
       hold = ImportHold { name ->
         if (name == "second.png") {
           secondCardReached.complete(Unit)
           releaseSecondCard.await()
         }
       },
-    )
-    val importer = TavoBackupImporter(opener, library.repository)
-    val tbk = writeBackup(
-      "cancel.tbk",
-      CardFixtures.zip(
-        "CharacterCards/first.png" to cardPng("First", "Maker"),
-        "CharacterCards/second.png" to cardPng("Second", "Maker"),
-        "CharacterCards/third.png" to cardPng("Third", "Maker"),
-        "backup_info.txt" to backupInfo(),
-      ),
-    )
+    ).use { holdLibrary ->
+      val importer = importer(holdLibrary.repository)
+      val tbk = writeBackup(
+        "cancel.tbk",
+        CardFixtures.zip(
+          "CharacterCards/first.png" to cardPng("First", "Maker"),
+          "CharacterCards/second.png" to cardPng("Second", "Maker"),
+          "CharacterCards/third.png" to cardPng("Third", "Maker"),
+          "backup_info.txt" to backupInfo(),
+        ),
+      )
 
-    val job = async { importer.import(tbk, { error("asked") }) }
-    withContext(Dispatchers.Default) { secondCardReached.await() }
-    job.cancelAndJoin()
+      val job = async { importer.import(tbk, { error("asked") }) }
+      withContext(Dispatchers.Default) { secondCardReached.await() }
+      job.cancelAndJoin()
 
-    assertEquals(listOf("First"), library.list().map { it.name })
-    assertEquals(emptyList(), library.stagingFiles())
+      assertEquals(listOf("First"), holdLibrary.list().map { it.name })
+      assertEquals(emptyList(), holdLibrary.stagingFiles())
+    }
   }
 
   @Test
@@ -255,7 +259,7 @@ class TavoBackupImporterTest {
     val runner = TaskRunner(ApplicationScope(Dispatchers.Default) { throw AssertionError(it) }, keepAlive)
     val logged = mutableListOf<String>()
     val imports = TavoBackupImports(
-      importer = TavoBackupImporter(opener, library.repository),
+      importer = importer(),
       runner = runner,
       log = ProblemLog { message, _ -> logged += message },
     )
@@ -300,7 +304,7 @@ class TavoBackupImporterTest {
       val timeoutScope = ApplicationScope(Dispatchers.Default) { throw AssertionError(it) }
       val timeoutRunner = TaskRunner(timeoutScope, timeoutKeepAlive)
       val timeoutImports = TavoBackupImports(
-        importer = TavoBackupImporter(opener, holdLibrary.repository),
+        importer = importer(holdLibrary.repository),
         runner = timeoutRunner,
         log = ProblemLog { _, _ -> },
       )
@@ -343,7 +347,7 @@ class TavoBackupImporterTest {
     ).use { holdLibrary ->
       val runner = TaskRunner(ApplicationScope(Dispatchers.Default) { throw AssertionError(it) }, RecordingKeepAlive())
       val imports = TavoBackupImports(
-        importer = TavoBackupImporter(opener, holdLibrary.repository),
+        importer = importer(holdLibrary.repository),
         runner = runner,
         log = ProblemLog { _, _ -> },
       )
@@ -382,7 +386,7 @@ class TavoBackupImporterTest {
       "CharacterCards/./alice.png" to cardPng("AliceSecond", "Maker"),
       "backup_info.txt" to backupInfo(),
     )
-    val importer = TavoBackupImporter(opener, library.repository)
+    val importer = importer()
 
     val seekableOutcome = importer.import(writeBackup("dup-path.tbk", tbkBytes), { error("asked") })
     val seekableReport = assertIs<TavoBackupImportOutcome.Completed>(seekableOutcome).report
@@ -394,7 +398,7 @@ class TavoBackupImporterTest {
 
     val seqDir = Files.createTempDirectory(directory, "seq-dup-path")
     CharacterLibrary(seqDir).use { seqLibrary ->
-      val seqImporter = TavoBackupImporter(opener, seqLibrary.repository)
+      val seqImporter = importer(seqLibrary.repository)
       val seqOutcome = seqImporter.import(CorpusFile("dup-path.tbk", tbkBytes), { error("asked") })
       val seqReport = assertIs<TavoBackupImportOutcome.Completed>(seqOutcome).report
       assertEquals(seekableReport.imported.map { it.name }, seqReport.imported.map { it.name })
@@ -431,7 +435,7 @@ class TavoBackupImporterTest {
       val runner = TaskRunner(ApplicationScope(Dispatchers.Default) { throw AssertionError(it) }, RecordingKeepAlive())
       val problemLogs = mutableListOf<String>()
       val imports = TavoBackupImports(
-        importer = TavoBackupImporter(opener, library.repository),
+        importer = importer(),
         runner = runner,
         log = ProblemLog { message, cause -> problemLogs += "$message ${cause.message.orEmpty()}" },
       )
@@ -452,7 +456,7 @@ class TavoBackupImporterTest {
       "backup_info.txt" to backupInfo(),
     )
     val file = writeBackup("zip64.tbk", zip64Bytes)
-    val importer = TavoBackupImporter(opener, library.repository)
+    val importer = importer()
 
     val outcome = importer.import(file, { error("asked") })
 
@@ -481,7 +485,7 @@ class TavoBackupImporterTest {
       "CharacterCards/../../escape.png" to cardPng("Escaped", "Maker"),
       "backup_info.txt" to backupInfo(),
     )
-    val importer = TavoBackupImporter(opener, library.repository)
+    val importer = importer()
 
     val seekableOutcome = importer.import(writeBackup("mixed-unsafe.tbk", tbkBytes), { error("asked") })
     val seekableReport = assertIs<TavoBackupImportOutcome.Completed>(seekableOutcome).report
@@ -500,7 +504,7 @@ class TavoBackupImporterTest {
 
     val seqDir = Files.createTempDirectory(directory, "seq-unsafe")
     CharacterLibrary(seqDir).use { seqLibrary ->
-      val seqImporter = TavoBackupImporter(opener, seqLibrary.repository)
+      val seqImporter = importer(seqLibrary.repository)
       val seqOutcome = seqImporter.import(CorpusFile("mixed-unsafe.tbk", tbkBytes), { error("asked") })
       val seqReport = assertIs<TavoBackupImportOutcome.Completed>(seqOutcome).report
       assertEquals(seekableReport.imported.map { it.name }, seqReport.imported.map { it.name })
@@ -510,7 +514,6 @@ class TavoBackupImporterTest {
 
   private fun fixtureTbk(): ByteArray = CardFixtures.zip(
     "vectors.sqlite" to ByteArray(28_672),
-    "objectbox/data.mdb" to "placeholder".toByteArray(),
     "objectbox/lock.mdb" to ByteArray(8_192),
     "CharacterCards/alice.png" to cardPng("Alice", "Maker"),
     "CharacterCards/imported/u1/bob.png" to cardPng("Bob", "Maker"),

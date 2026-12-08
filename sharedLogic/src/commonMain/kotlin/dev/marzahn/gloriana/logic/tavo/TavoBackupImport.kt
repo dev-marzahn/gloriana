@@ -7,6 +7,12 @@ import kotlin.uuid.Uuid
 
 enum class TavoItemKind {
   Character,
+  Persona,
+  Lorebook,
+  Preset,
+  RegexScript,
+  Chat,
+  ApiKey,
 }
 
 data class TavoImportedItem(
@@ -19,16 +25,30 @@ data class TavoImportedItem(
 enum class TavoSkipReason {
   DuplicateLeftOut,
   DuplicateArchiveEntry,
+  AlreadyInLibrary,
+  NotSupportedYet,
+  ApiKeysNotImported,
 }
 
 data class TavoSkippedItem(
   val name: String,
   val kind: TavoItemKind,
   val reason: TavoSkipReason,
+  val count: Int = 1,
 )
 
 sealed interface TavoItemFailure {
   data class Card(val reason: ImportFailure) : TavoItemFailure
+
+  data class UnknownEnumValue(val field: String, val value: String) : TavoItemFailure
+
+  data class MissingCharacter(val characterName: String?) : TavoItemFailure
+
+  data object Damaged : TavoItemFailure
+
+  data object StorageFull : TavoItemFailure
+
+  data object CouldNotSave : TavoItemFailure
 
   data object BackgroundTimeRanOut : TavoItemFailure
 }

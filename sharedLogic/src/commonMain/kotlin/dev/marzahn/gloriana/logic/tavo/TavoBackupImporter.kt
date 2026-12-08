@@ -13,9 +13,11 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 import kotlinx.coroutines.withContext
 
-class TavoBackupImporter(
+class TavoBackupImporter internal constructor(
   private val opener: TavoBackupOpener,
+  private val databaseOpener: TavoDatabaseOpener,
   private val characters: CharacterRepository,
+  private val databaseImporter: TavoDatabaseImporter,
 ) {
   suspend fun import(
     file: PickedFile,
@@ -28,7 +30,20 @@ class TavoBackupImporter(
   ) {
     is TavoBackupOpenResult.Failed -> TavoBackupImportOutcome.Failed(opened.problem)
     is TavoBackupOpenResult.Opened -> opened.archive.use { archive ->
+      importOpenedArchive(archive, alreadyInLibrary, onProgress)
+    }
+  }
+
+  private suspend fun importOpenedArchive(
+    archive: TavoBackupArchive,
+    alreadyInLibrary: AlreadyInLibraryQuestion,
+    onProgress: (TavoImportProgress) -> Unit,
+  ): TavoBackupImportOutcome = when (val dbOpen = databaseOpener.openClosingOnCancel(archive)) {
+    is TavoDatabaseOpenResult.Failed -> TavoBackupImportOutcome.Failed(dbOpen.problem)
+    TavoDatabaseOpenResult.Absent ->
       TavoBackupImportOutcome.Completed(importCards(archive, alreadyInLibrary, onProgress))
+    is TavoDatabaseOpenResult.Opened -> dbOpen.database.use { database ->
+      databaseImporter.import(archive, database, alreadyInLibrary, onProgress)
     }
   }
 
@@ -102,7 +117,7 @@ private class CardImportPlan(
   val totalCount: Int get() = importable.size + preSkipped.size + preFailed.size
 }
 
-private class ArchivePickedFile(
+internal class ArchivePickedFile(
   override val name: String,
   private val entry: TavoArchiveEntry,
   private val archive: TavoBackupArchive,
@@ -119,6 +134,16 @@ private suspend fun TavoBackupOpener.openClosingOnCancel(
     return withContext(Dispatchers.IO) { open(file, onEntriesScanned).also { opened = it } }
   } catch (cancelled: CancellationException) {
     (opened as? TavoBackupOpenResult.Opened)?.archive?.close()
+    throw cancelled
+  }
+}
+
+private suspend fun TavoDatabaseOpener.openClosingOnCancel(archive: TavoBackupArchive): TavoDatabaseOpenResult {
+  var opened: TavoDatabaseOpenResult? = null
+  try {
+    return withContext(Dispatchers.IO) { open(archive).also { opened = it } }
+  } catch (cancelled: CancellationException) {
+    (opened as? TavoDatabaseOpenResult.Opened)?.database?.close()
     throw cancelled
   }
 }

@@ -34,6 +34,10 @@ sealed interface TavoBackupProblem {
     val databaseFormat: Int,
     val minimumRestoreVersion: TavoVersion,
   ) : TavoBackupProblem
+
+  data class NotEnoughStorage(val neededBytes: Long) : TavoBackupProblem
+
+  data class UnsupportedPageSize(val pageSize: Int) : TavoBackupProblem
 }
 
 sealed interface TavoBackupOpenResult {

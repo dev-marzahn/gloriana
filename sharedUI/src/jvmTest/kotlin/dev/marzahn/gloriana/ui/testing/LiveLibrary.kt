@@ -7,6 +7,7 @@ import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import androidx.sqlite.execSQL
 import dev.marzahn.gloriana.logic.app.ApplicationScope
 import dev.marzahn.gloriana.logic.app.ShippedDefaultsAtStart
+import dev.marzahn.gloriana.logic.assets.CacheDirectory
 import dev.marzahn.gloriana.logic.assets.LibraryDirectory
 import dev.marzahn.gloriana.logic.assets.StorageFullException
 import dev.marzahn.gloriana.logic.characters.AvatarTranscoder
@@ -361,6 +362,7 @@ class LiveLibrary private constructor(
     queries = QueryThreads()
     val platform = module {
       single<LibraryDirectory> { LibraryDirectory { directory } }
+      single<CacheDirectory> { CacheDirectory { directory.resolve("cache") } }
       single { guardedGlorianaDatabase(directory, queries.dispatcher) }
       single { guardedContextLogDatabase(directory, queries.dispatcher) }
       single<DebuggableBuild> { DebuggableBuild { false } }

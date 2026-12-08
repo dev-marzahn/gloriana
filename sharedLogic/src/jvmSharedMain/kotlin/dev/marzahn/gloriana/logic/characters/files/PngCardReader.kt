@@ -28,11 +28,22 @@ private sealed interface ChunkScan {
   data object CardTooLarge : ChunkScan
 }
 
+internal sealed interface PngCardRead {
+  class Card(val card: ImportedCard.WithFiles) : PngCardRead
+
+  data class Failed(val reason: ImportFailure) : PngCardRead
+}
+
 internal class PngCardReader(private val staging: Staging) {
   private val cardTexts = mutableMapOf<String, ByteArray>()
   private val assetFiles = mutableMapOf<String, StagedAsset>()
 
-  fun read(input: InputStream): CardFileRead {
+  fun read(input: InputStream): CardFileRead = when (val result = readPng(input)) {
+    is PngCardRead.Card -> CardFileRead.Card(result.card)
+    is PngCardRead.Failed -> CardFileRead.Failed(result.reason)
+  }
+
+  fun readPng(input: InputStream): PngCardRead {
     var scan: ChunkScan = ChunkScan.Complete
     val avatar = staging.file { avatarFile ->
       val chunks = PngChunkReader(input)
@@ -42,11 +53,13 @@ internal class PngCardReader(private val staging: Staging) {
     val decoded = listOf(CCV3_KEYWORD, CHARA_KEYWORD).filter { it in cardTexts }
       .map { keyword -> decodeCardText(cardTexts.getValue(keyword)) }
     val tooLarge = scan == ChunkScan.CardTooLarge || decoded.any { (it?.size ?: 0) > JSON_FILE_LIMIT_BYTES }
-    if (tooLarge) return CardFileRead.Failed(ImportFailure.TooLarge(SizeLimit.CardJson))
-    return when (val card = chooseCard(decoded)) {
-      is CardJsonRead.Card -> CardFileRead.Card(imported(card.card, avatar))
-      CardJsonRead.Damaged -> CardFileRead.Failed(ImportFailure.Damaged(DamagedAs.Png))
-      CardJsonRead.NotACard -> CardFileRead.Failed(ImportFailure.NotACharacterCard)
+    return when {
+      tooLarge -> PngCardRead.Failed(ImportFailure.TooLarge(SizeLimit.CardJson))
+      else -> when (val card = chooseCard(decoded)) {
+        is CardJsonRead.Card -> PngCardRead.Card(imported(card.card, avatar))
+        CardJsonRead.Damaged -> PngCardRead.Failed(ImportFailure.Damaged(DamagedAs.Png))
+        CardJsonRead.NotACard -> PngCardRead.Failed(ImportFailure.NotACharacterCard)
+      }
     }
   }
 
@@ -90,7 +103,7 @@ internal class PngCardReader(private val staging: Staging) {
 
   private fun decodeCardText(base64: ByteArray): ByteArray? = parsedOrNull { Base64.getMimeDecoder().decode(base64) }
 
-  private fun imported(card: ParsedCard, avatar: StagedAsset): ImportedCard {
+  private fun imported(card: ParsedCard, avatar: StagedAsset): ImportedCard.WithFiles {
     val assets = card.assets.mapNotNull(::resolve)
     return ImportedCard.WithFiles(
       parsed = card,

@@ -23,6 +23,7 @@ import java.util.zip.ZipEntry
 import java.util.zip.ZipInputStream
 
 private const val BACKUP_INFO_ENTRY = "backup_info.txt"
+internal const val OBJECTBOX_DATA_ENTRY = "objectbox/data.mdb"
 private const val CHARACTER_CARDS_PREFIX = "CharacterCards/"
 private const val BACKUP_INFO_LIMIT_BYTES = 64L * 1024L
 
@@ -81,7 +82,7 @@ internal class JvmTavoBackupOpener : TavoBackupOpener {
         characterCardName = characterCardName(entry.name, normalized, entry.isDirectory),
         size = entry.size,
         isDirectory = entry.isDirectory,
-        unsafe = normalized == null || expandsTooMuch(entry.size, entry.compressedSize),
+        unsafe = isUnsafeEntry(normalized, entry.size, entry.compressedSize),
         duplicate = duplicate,
       )
     }
@@ -140,7 +141,7 @@ internal class JvmTavoBackupOpener : TavoBackupOpener {
     characterCardName = characterCardName(entry.name, normalized, entry.isDirectory),
     size = entry.size.coerceAtLeast(0L),
     isDirectory = entry.isDirectory,
-    unsafe = normalized == null || expandsTooMuch(entry.size, entry.compressedSize),
+    unsafe = isUnsafeEntry(normalized, entry.size, entry.compressedSize),
     duplicate = normalized != null && !entry.isDirectory && !seen.add(normalized),
   )
 
@@ -174,6 +175,12 @@ private sealed interface SequentialScan {
   class Scanned(val entries: List<TavoArchiveEntry>, val infoText: String) : SequentialScan
 
   class Failed(val problem: TavoBackupProblem) : SequentialScan
+}
+
+private fun isUnsafeEntry(normalized: String?, size: Long, compressedSize: Long): Boolean = when {
+  normalized == null -> true
+  normalized == OBJECTBOX_DATA_ENTRY -> false
+  else -> expandsTooMuch(size, compressedSize)
 }
 
 private fun characterCardName(rawName: String, normalized: String?, isDirectory: Boolean): String? {
