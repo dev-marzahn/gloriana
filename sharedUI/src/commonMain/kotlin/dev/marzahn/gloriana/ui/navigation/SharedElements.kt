@@ -11,6 +11,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.RoundRect
@@ -18,10 +19,14 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.geometry.toRect
 import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.layout.approachLayout
 import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.constrainHeight
+import androidx.compose.ui.unit.constrainWidth
 import androidx.compose.ui.unit.lerp
 import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.ui.LocalNavAnimatedContentScope
@@ -157,6 +162,24 @@ internal fun Modifier.sharedContainerPage(containerKey: String?): Modifier {
     exit = fadeOut(motion.effects()),
     zIndex = CONTAINER_PAGE_Z_INDEX,
   )
+}
+
+@OptIn(ExperimentalComposeUiApi::class, ExperimentalSharedTransitionApi::class)
+@Composable
+internal fun Modifier.sharedContainerPageContent(containerKey: String?): Modifier {
+  val scope = LocalSharedTransitionScope.current
+  if (scope == null || containerKey == null) return this
+  return approachLayout(
+    isMeasurementApproachInProgress = { scope.isTransitionActive },
+  ) { measurable, constraints ->
+    val placeable = measurable.measure(Constraints.fixed(lookaheadSize.width, lookaheadSize.height))
+    layout(
+      constraints.constrainWidth(lookaheadSize.width),
+      constraints.constrainHeight(lookaheadSize.height),
+    ) {
+      placeable.place(0, 0)
+    }
+  }
 }
 
 @OptIn(ExperimentalSharedTransitionApi::class)

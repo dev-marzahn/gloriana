@@ -61,7 +61,7 @@ class ChatPageSource(
 ) {
   fun of(id: Uuid): Flow<ChatPageState> = chats.chat(id)
     .flatMapLatest { chat -> if (chat == null) flowOf(ChatPageState.Gone) else shownOf(chat) }
-    .onStart { emit(ChatPageState.Loading) }
+    .onStart { emit(ChatPageState.Loading()) }
     .catch { emit(ChatPageState.CouldNotLoad) }
 
   private fun shownOf(chat: Chat): Flow<ChatPageState> {

@@ -14,6 +14,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.navigation3.runtime.NavEntry
 import androidx.navigation3.runtime.NavKey
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
@@ -86,9 +87,16 @@ private fun NavEntry<NavKey>.within(
           .fillMaxSize()
           .sharedContainerPage(containerKey)
           .background(GlorianaTheme.colors.canvas)
-          .then(padding),
+          .clipToBounds(),
       ) {
-        entry.Content()
+        Box(
+          Modifier
+            .fillMaxSize()
+            .sharedContainerPageContent(containerKey)
+            .then(padding),
+        ) {
+          entry.Content()
+        }
       }
     }
   }

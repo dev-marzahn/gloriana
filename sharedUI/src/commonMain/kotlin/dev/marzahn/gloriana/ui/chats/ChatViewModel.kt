@@ -74,7 +74,10 @@ data class ChatUi(
   val note: ChatNote?,
   val ask: ChatAsk?,
   val work: MessageWorkUi,
-)
+) {
+  internal fun withOpeningHeader(header: ChatHeaderPreview?): ChatUi =
+    if (state is ChatPageState.Loading && header != null) copy(state = ChatPageState.Loading(header)) else this
+}
 
 sealed interface ChatIntent {
   sealed interface OnPage : ChatIntent
@@ -192,7 +195,7 @@ class ChatViewModel(
     combine(page, prompts.note, prompts.ask, exports.runs.state(id), work.ui) { state, note, ask, export, work ->
       ChatUi(state, note ?: export.asNote(), ask, work)
     }
-  }.stateIn(viewModelScope, WhileCollected, ChatUi(ChatPageState.Loading, null, null, MessageWorkUi.Idle))
+  }.stateIn(viewModelScope, WhileCollected, ChatUi(ChatPageState.Loading(), null, null, MessageWorkUi.Idle))
 
   fun show(id: Uuid) {
     if (showing.value?.id == id) return
@@ -300,7 +303,8 @@ internal data class PageStep(val before: ChatPageState, val now: ChatPageState) 
 }
 
 internal fun Flow<ChatPageState>.steps(): Flow<PageStep> =
-  runningFold(PageStep(ChatPageState.Loading, ChatPageState.Loading)) { step, now -> PageStep(step.now, now) }.drop(1)
+  runningFold(PageStep(ChatPageState.Loading(), ChatPageState.Loading())) { step, now -> PageStep(step.now, now) }
+    .drop(1)
 
 private fun ExportState?.asNote(): ChatNote? = when (this) {
   is ExportState.NotSaved -> ChatNote.NotExported(this)

@@ -159,7 +159,8 @@ private class ChatNavigation(
 )
 
 @Composable
-fun ChatScreen(id: Uuid, modifier: Modifier = Modifier, viewModel: ChatViewModel = koinViewModel()) {
+fun ChatScreen(route: ChatRoute, modifier: Modifier = Modifier, viewModel: ChatViewModel = koinViewModel()) {
+  val id = route.chatId
   val navigator = LocalShellNavigator.current
   val exports: ChatExports = koinInject()
   val ids: IdFactory = koinInject()
@@ -207,7 +208,14 @@ fun ChatScreen(id: Uuid, modifier: Modifier = Modifier, viewModel: ChatViewModel
   val place = PanelPlace(standingOpen, panel.modalOpen, panel.subpage)
   LaunchedEffect(place.showsLorebooks) { viewModel.on(ChatIntent.ForgetLorebookFailure) }
   val input = ComposerInput(draft, shortcuts, viewModel.focusComposer)
-  ChatContent(ui, input, place, chatActions(viewModel::on, panel, navigation), rememberChatTimes(), modifier)
+  ChatContent(
+    ui.withOpeningHeader(route.openingHeader),
+    input,
+    place,
+    chatActions(viewModel::on, panel, navigation),
+    rememberChatTimes(),
+    modifier,
+  )
 }
 
 @Composable
@@ -396,7 +404,7 @@ private fun ChatBody(
   val gutter = GlorianaTheme.gutter
   Column(modifier.fillMaxWidth().imePadding(), horizontalAlignment = Alignment.CenterHorizontally) {
     when (val state = ui.state) {
-      ChatPageState.Loading -> {
+      is ChatPageState.Loading -> {
         MessageSkeletons(column.weight(1f))
         ChatComposer(
           input,
