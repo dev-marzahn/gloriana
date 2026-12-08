@@ -1,6 +1,7 @@
 package dev.marzahn.gloriana.logic.tavo
 
 import dev.marzahn.gloriana.logic.app.ApplicationScope
+import dev.marzahn.gloriana.logic.assets.CacheDirectory
 import dev.marzahn.gloriana.logic.characters.AlreadyInLibraryAnswer
 import dev.marzahn.gloriana.logic.characters.AlreadyInLibraryChoice
 import dev.marzahn.gloriana.logic.characters.CardFixtures
@@ -228,7 +229,7 @@ class TavoObjectBoxImportTest {
       "low-space.tbk",
       CardFixtures.zip("backup_info.txt" to backupInfo(), "objectbox/data.mdb" to validDb),
     )
-    val lowSpaceOpener = JvmTavoDatabaseOpener(harness.extracts) { 1024L }
+    val lowSpaceOpener = JvmTavoDatabaseOpener(harness.extracts) { UsableSpace.Known(1024L) }
     val lowSpaceOutcome = harness.importer(dbOpener = lowSpaceOpener).import(
       validTbk,
       { error("unexpected duplicate") },
@@ -250,6 +251,74 @@ class TavoObjectBoxImportTest {
     assertEquals(emptyList(), harness.chats.characters.list())
     assertEquals(emptyList(), harness.chats.repository.chats().first())
     assertTrue(harness.chats.personas.repository.personas().first().none { it.fields.name == "ShouldNotImport" })
+    assertNoExtractLeftovers()
+  }
+
+  @Test
+  fun throwingFreeSpaceReaderDoesNotReportNotEnoughStorage() = runTest {
+    assertUnknownSpaceStillImports("AriaPersona", "space-check-throws.tbk") {
+      throw SecurityException("getFileStore")
+    }
+  }
+
+  @Test
+  fun zeroFreeSpaceReadingDoesNotReportNotEnoughStorage() = runTest {
+    assertUnknownSpaceStillImports("ZeroSpacePersona", "space-check-zero.tbk") { 0L }
+  }
+
+  @Test
+  fun negativeFreeSpaceReadingDoesNotReportNotEnoughStorage() = runTest {
+    assertUnknownSpaceStillImports("NegativeSpacePersona", "space-check-negative.tbk") { -1L }
+  }
+
+  @Test
+  fun usableSpaceFromMapsPositiveToKnownAndZeroNegativeOrThrowToUnknown() {
+    assertEquals(UsableSpace.Known(4096L), usableSpaceFrom { 4096L }(directory))
+    assertEquals(UsableSpace.Unknown, usableSpaceFrom { 0L }(directory))
+    assertEquals(UsableSpace.Unknown, usableSpaceFrom { -1L }(directory))
+    assertEquals(UsableSpace.Unknown, usableSpaceFrom { throw SecurityException("getFileStore") }(directory))
+  }
+
+  @Test
+  fun uncreatableExtractDirectoryFailsAsDamaged() = runTest {
+    val db = SyntheticObjectBoxBuilder().apply {
+      addPersona(TavoPersonaRow(1L, "BlockedDirPersona", "desc"))
+    }.build()
+    val tbk = writeBackup(
+      "blocked-dir.tbk",
+      CardFixtures.zip("backup_info.txt" to backupInfo(), "objectbox/data.mdb" to db),
+    )
+    val blockingFile = Files.writeString(directory.resolve("blocked-cache"), "not a directory")
+    val blockedExtracts = TavoExtractStore(CacheDirectory { blockingFile })
+    val blockedOpener = JvmTavoDatabaseOpener(blockedExtracts)
+    val outcome = harness.importer(dbOpener = blockedOpener).import(
+      tbk,
+      { error("unexpected duplicate") },
+    )
+    assertEquals(TavoBackupImportOutcome.Failed(TavoBackupProblem.Damaged), outcome)
+  }
+
+  private suspend fun assertUnknownSpaceStillImports(
+    personaName: String,
+    backupName: String,
+    readBytes: (Path) -> Long,
+  ) {
+    val db = SyntheticObjectBoxBuilder().apply {
+      addPersona(TavoPersonaRow(1L, personaName, "desc"))
+    }.build()
+    val tbk = writeBackup(
+      backupName,
+      CardFixtures.zip("backup_info.txt" to backupInfo(), "objectbox/data.mdb" to db),
+    )
+    val opener = JvmTavoDatabaseOpener(harness.extracts, usableSpaceFrom(readBytes))
+    val outcome = harness.importer(dbOpener = opener).import(
+      tbk,
+      { error("unexpected duplicate") },
+    )
+    val report = assertIs<TavoBackupImportOutcome.Completed>(outcome).report
+    assertEquals(1, report.imported.size)
+    assertEquals(personaName, report.imported.single().name)
+    assertTrue(harness.chats.personas.repository.personas().first().any { it.fields.name == personaName })
     assertNoExtractLeftovers()
   }
 

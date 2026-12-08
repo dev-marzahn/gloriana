@@ -23,13 +23,12 @@ import java.nio.file.Path
 internal class TavoTestHarness(
   val directory: Path,
   val cacheDir: Path = Files.createDirectories(directory.resolve("cache")),
-  usableSpace: (Path) -> Long = { Files.getFileStore(it).usableSpace },
 ) : AutoCloseable {
   val chats = ChatLibrary(directory)
   val lorebooks = LorebookLibrary(chats)
   val opener = JvmTavoBackupOpener()
   val extracts = TavoExtractStore(CacheDirectory { cacheDir })
-  val databaseOpener = JvmTavoDatabaseOpener(extracts, usableSpace)
+  val databaseOpener = JvmTavoDatabaseOpener(extracts)
 
   private val updatedAt = UpdatedAtClock(chats.clock)
   private val tombstones = Tombstones(chats.database, updatedAt)

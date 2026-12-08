@@ -53,9 +53,20 @@ internal class TavoExtractsSweptAtStart(extracts: TavoExtractStore, scope: Appli
   }
 }
 
+internal sealed interface UsableSpace {
+  data class Known(val bytes: Long) : UsableSpace
+
+  data object Unknown : UsableSpace
+}
+
+internal fun usableSpaceFrom(readBytes: (Path) -> Long): (Path) -> UsableSpace = { directory ->
+  val bytes = runCatching { readBytes(directory) }.getOrNull()
+  if (bytes != null && bytes > 0L) UsableSpace.Known(bytes) else UsableSpace.Unknown
+}
+
 internal class JvmTavoDatabaseOpener(
   private val extracts: TavoExtractStore,
-  private val usableSpace: (Path) -> Long = ::fileStoreUsableSpace,
+  private val usableSpace: (Path) -> UsableSpace = usableSpaceFrom { it.toFile().usableSpace },
 ) : TavoDatabaseOpener {
   override fun open(archive: TavoBackupArchive): TavoDatabaseOpenResult {
     val entry = archive.entries.firstOrNull {
@@ -71,15 +82,21 @@ internal class JvmTavoDatabaseOpener(
   private fun openEntry(archive: TavoBackupArchive, entry: TavoArchiveEntry): TavoDatabaseOpenResult {
     extracts.sweepStale()
     val needed = requiredBytes(entry.size)
-    val available = runCatching {
-      Files.createDirectories(extracts.directory)
-      usableSpace(extracts.directory)
-    }.getOrNull()
-    return if (available == null || available < needed) {
+    val createProblem = ensureExtractDirectory(needed)
+    if (createProblem != null) return TavoDatabaseOpenResult.Failed(createProblem)
+    val available = usableSpace(extracts.directory)
+    return if (available is UsableSpace.Known && available.bytes < needed) {
       TavoDatabaseOpenResult.Failed(TavoBackupProblem.NotEnoughStorage(needed))
     } else {
       extractAndOpen(archive, entry, needed)
     }
+  }
+
+  private fun ensureExtractDirectory(neededBytes: Long): TavoBackupProblem? = try {
+    Files.createDirectories(extracts.directory)
+    null
+  } catch (error: IOException) {
+    if (error.isStorageFull()) TavoBackupProblem.NotEnoughStorage(neededBytes) else TavoBackupProblem.Damaged
   }
 
   private fun extractAndOpen(
@@ -162,5 +179,3 @@ internal fun requiredBytes(uncompressedSize: Long): Long {
   val headroom = maxOf(size / HEADROOM_DIVISOR, MIN_HEADROOM_BYTES)
   return size + headroom
 }
-
-private fun fileStoreUsableSpace(directory: Path): Long = Files.getFileStore(directory).usableSpace
