@@ -1,6 +1,8 @@
 package dev.marzahn.gloriana.ui.navigation
 
 import androidx.compose.animation.BoundsTransform
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.animation.fadeIn
@@ -16,17 +18,24 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.geometry.toRect
 import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.lerp
+import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.ui.LocalNavAnimatedContentScope
 import dev.marzahn.gloriana.ui.components.AvatarSize
 import dev.marzahn.gloriana.ui.components.HeaderTile
 import dev.marzahn.gloriana.ui.components.ListDensity
+import dev.marzahn.gloriana.ui.components.rowHeight
 import dev.marzahn.gloriana.ui.components.tileSize
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import kotlin.uuid.Uuid
+
+private const val CONTAINER_ROW_Z_INDEX = 0f
+private const val CONTAINER_PAGE_Z_INDEX = 1f
+private const val SHARED_ELEMENT_Z_INDEX = 2f
 
 @OptIn(ExperimentalSharedTransitionApi::class)
 internal val LocalSharedTransitionScope = staticCompositionLocalOf<SharedTransitionScope?> { null }
@@ -41,6 +50,7 @@ internal enum class SharedItemKind(val prefix: String) {
 
 @Immutable
 internal data class SharedItem(val kind: SharedItemKind, val id: Uuid) {
+  val containerKey: String get() = "${kind.prefix}/$id/container"
   val pictureKey: String get() = "${kind.prefix}/$id/picture"
   val nameKey: String get() = "${kind.prefix}/$id/name"
 
@@ -50,6 +60,32 @@ internal data class SharedItem(val kind: SharedItemKind, val id: Uuid) {
     fun preset(id: Uuid) = SharedItem(SharedItemKind.Preset, id)
     fun lorebook(id: Uuid) = SharedItem(SharedItemKind.Lorebook, id)
     fun connection(id: Uuid) = SharedItem(SharedItemKind.Connection, id)
+  }
+}
+
+interface SharedContainerRoute : NavKey {
+  val sharedContainerKey: String
+}
+
+@Immutable
+internal data class ContainerCornerShape(
+  val rowHeight: Dp,
+  val pageHeightPx: Float,
+  val rowRadius: Dp,
+) : Shape {
+  override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline {
+    val rowHeightPx = with(density) { rowHeight.toPx() }
+    val fraction = if (pageHeightPx <= rowHeightPx) {
+      1f
+    } else {
+      ((size.height - rowHeightPx) / (pageHeightPx - rowHeightPx)).coerceIn(0f, 1f)
+    }
+    val radiusPx = with(density) { rowRadius.toPx() } * (1f - fraction)
+    return if (radiusPx <= 0f) {
+      Outline.Rectangle(size.toRect())
+    } else {
+      Outline.Rounded(RoundRect(size.toRect(), CornerRadius(radiusPx)))
+    }
   }
 }
 
@@ -96,17 +132,79 @@ private fun SharedItemKind.clipShape(): Shape = when (this) {
 
 @OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
+internal fun Modifier.sharedContainerRow(item: SharedItem?): Modifier {
+  val scope = LocalSharedTransitionScope.current
+  if (scope == null || item == null) return this
+  return containerBounds(
+    scope = scope,
+    containerKey = item.containerKey,
+    enter = EnterTransition.None,
+    exit = ExitTransition.None,
+    zIndex = CONTAINER_ROW_Z_INDEX,
+  )
+}
+
+@OptIn(ExperimentalSharedTransitionApi::class)
+@Composable
+internal fun Modifier.sharedContainerPage(containerKey: String?): Modifier {
+  val scope = LocalSharedTransitionScope.current
+  if (scope == null || containerKey == null) return this
+  val motion = GlorianaTheme.motion
+  return containerBounds(
+    scope = scope,
+    containerKey = containerKey,
+    enter = fadeIn(motion.effects()),
+    exit = fadeOut(motion.effects()),
+    zIndex = CONTAINER_PAGE_Z_INDEX,
+  )
+}
+
+@OptIn(ExperimentalSharedTransitionApi::class)
+@Composable
+private fun Modifier.containerBounds(
+  scope: SharedTransitionScope,
+  containerKey: String,
+  enter: EnterTransition,
+  exit: ExitTransition,
+  zIndex: Float,
+): Modifier {
+  val animatedVisibilityScope = LocalNavAnimatedContentScope.current
+  val motion = GlorianaTheme.motion
+  val pageHeightPx = LocalWindowInfo.current.containerSize.height.toFloat()
+  val rowRadius = GlorianaTheme.shapes.controlRadius
+  val boundsTransform = remember(motion) { BoundsTransform { _, _ -> motion.screen() } }
+  val clipShape = remember(pageHeightPx, rowRadius) {
+    ContainerCornerShape(ListDensity.Screen.rowHeight, pageHeightPx, rowRadius)
+  }
+  return with(scope) {
+    sharedBounds(
+      sharedContentState = rememberSharedContentState(key = containerKey),
+      animatedVisibilityScope = animatedVisibilityScope,
+      enter = enter,
+      exit = exit,
+      boundsTransform = boundsTransform,
+      resizeMode = SharedTransitionScope.ResizeMode.RemeasureToBounds,
+      zIndexInOverlay = zIndex,
+      clipInOverlayDuringTransition = OverlayClip(clipShape),
+    )
+  }
+}
+
+@OptIn(ExperimentalSharedTransitionApi::class)
+@Composable
 internal fun Modifier.sharedPicture(item: SharedItem?): Modifier {
   val scope = LocalSharedTransitionScope.current
   if (scope == null || item == null) return this
   val animatedVisibilityScope = LocalNavAnimatedContentScope.current
-  val boundsTransform = rememberSharedBoundsTransform()
+  val motion = GlorianaTheme.motion
+  val boundsTransform = remember(motion) { BoundsTransform { _, _ -> motion.spatialFast() } }
   val clipShape = item.kind.clipShape()
   return with(scope) {
     sharedElement(
       sharedContentState = rememberSharedContentState(key = item.pictureKey),
       animatedVisibilityScope = animatedVisibilityScope,
       boundsTransform = boundsTransform,
+      zIndexInOverlay = SHARED_ELEMENT_Z_INDEX,
       clipInOverlayDuringTransition = OverlayClip(clipShape),
     )
   }
@@ -119,22 +217,16 @@ internal fun Modifier.sharedName(item: SharedItem?): Modifier {
   if (scope == null || item == null) return this
   val animatedVisibilityScope = LocalNavAnimatedContentScope.current
   val motion = GlorianaTheme.motion
-  val boundsTransform = rememberSharedBoundsTransform()
+  val boundsTransform = remember(motion) { BoundsTransform { _, _ -> motion.spatial() } }
   return with(scope) {
     sharedBounds(
       sharedContentState = rememberSharedContentState(key = item.nameKey),
       animatedVisibilityScope = animatedVisibilityScope,
-      enter = fadeIn(motion.navigate.tween()),
-      exit = fadeOut(motion.navigate.tween()),
+      enter = fadeIn(motion.effectsFast()),
+      exit = fadeOut(motion.effectsFast()),
       boundsTransform = boundsTransform,
       resizeMode = SharedTransitionScope.ResizeMode.scaleToBounds(),
+      zIndexInOverlay = SHARED_ELEMENT_Z_INDEX,
     )
   }
-}
-
-@OptIn(ExperimentalSharedTransitionApi::class)
-@Composable
-private fun rememberSharedBoundsTransform(): BoundsTransform {
-  val motion = GlorianaTheme.motion
-  return remember(motion) { BoundsTransform { _, _ -> motion.navigate.tween() } }
 }

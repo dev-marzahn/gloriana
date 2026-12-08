@@ -35,6 +35,7 @@ fun GlorianaTheme(
   val look = remember(tokens, dark, widthClass, reducedMotion) { Look(tokens, dark, widthClass, reducedMotion) }
   MaterialTheme(
     colorScheme = remember(look.set.colors) { look.set.colors.toColorScheme() },
+    motionScheme = look.tokens.motion.scheme,
     typography = look.type.material,
     shapes = look.shapes.material,
   ) {

@@ -10,6 +10,8 @@ import dev.marzahn.gloriana.ui.navigation.EditedItem
 import dev.marzahn.gloriana.ui.navigation.ItemPageRoute
 import dev.marzahn.gloriana.ui.navigation.LocalPageBack
 import dev.marzahn.gloriana.ui.navigation.Opening
+import dev.marzahn.gloriana.ui.navigation.SharedContainerRoute
+import dev.marzahn.gloriana.ui.navigation.SharedItem
 import dev.marzahn.gloriana.ui.navigation.ShellNavigator
 import dev.marzahn.gloriana.ui.navigation.replaceTop
 import dev.marzahn.gloriana.ui.resources.Res
@@ -57,8 +59,9 @@ sealed interface ConnectionRoute : NavKey {
 
   @Serializable
   data class Saved(val id: Uuid, override val from: ConnectionPageFrom = ConnectionPageFrom.Settings) :
-    ConnectionRoute, ItemPageRoute {
+    ConnectionRoute, ItemPageRoute, SharedContainerRoute {
     override val edited: EditedItem get() = StoredConnection(id)
+    override val sharedContainerKey: String get() = SharedItem.connection(id).containerKey
 
     internal constructor(id: Uuid, editsDuringItsFirstSave: List<DraftEdit<ConnectionForm>>) : this(id) {
       this.editsDuringItsFirstSave = editsDuringItsFirstSave

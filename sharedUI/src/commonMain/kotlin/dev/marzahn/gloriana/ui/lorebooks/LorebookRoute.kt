@@ -6,6 +6,8 @@ import dev.marzahn.gloriana.ui.navigation.EditedItem
 import dev.marzahn.gloriana.ui.navigation.ItemPageRoute
 import dev.marzahn.gloriana.ui.navigation.LibraryKind
 import dev.marzahn.gloriana.ui.navigation.Opening
+import dev.marzahn.gloriana.ui.navigation.SharedContainerRoute
+import dev.marzahn.gloriana.ui.navigation.SharedItem
 import dev.marzahn.gloriana.ui.navigation.ShellNavigator
 import dev.marzahn.gloriana.ui.navigation.detailPage
 import dev.marzahn.gloriana.ui.navigation.replaceTop
@@ -30,8 +32,9 @@ sealed interface LorebookPart : ItemPageRoute {
 sealed interface LorebookPageRoute : LorebookPart
 
 @Serializable
-data class LorebookRoute(val id: Uuid) : LorebookPageRoute {
+data class LorebookRoute(val id: Uuid) : LorebookPageRoute, SharedContainerRoute {
   override val edited: EditedLorebook get() = EditedLorebook.Stored(id)
+  override val sharedContainerKey: String get() = SharedItem.lorebook(id).containerKey
 }
 
 @Serializable

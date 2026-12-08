@@ -2,8 +2,10 @@ package dev.marzahn.gloriana.ui.theme
 
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.PathEasing
+import androidx.compose.animation.core.Spring
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MotionScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
@@ -40,7 +42,6 @@ private val DefaultSpacing = Spacing(
 private val StandardEasing = CubicBezierEasing(0.2f, 0f, 0f, 1f)
 private val EmphasizedDecelerate = CubicBezierEasing(0.05f, 0.7f, 0.1f, 1f)
 private val EmphasizedAccelerate = CubicBezierEasing(0.3f, 0f, 0.8f, 0.15f)
-private val FadeThroughOut = MotionToken(durationMillis = 75, easing = EmphasizedAccelerate)
 private val EmphasizedEasing = PathEasing(
   PathParser().parsePathString("M 0,0 C 0.05,0 0.133333,0.06 0.166666,0.4 C 0.208333,0.82 0.25,1 1,1").toPath(),
 )
@@ -50,9 +51,8 @@ private val DefaultMotion = LookMotion(
   enter = MotionToken(durationMillis = 300, easing = EmphasizedDecelerate),
   exit = MotionToken(durationMillis = 200, easing = EmphasizedAccelerate),
   emphasized = MotionToken(durationMillis = 300, easing = EmphasizedEasing),
-  navigate = MotionToken(durationMillis = 250, easing = EmphasizedEasing),
-  fadeThroughOut = FadeThroughOut,
-  fadeThroughIn = MotionToken(durationMillis = 175, easing = EmphasizedDecelerate).after(FadeThroughOut),
+  scheme = MotionScheme.expressive(),
+  screen = SpringToken(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = 550f),
 )
 
 @Composable

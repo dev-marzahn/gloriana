@@ -30,7 +30,7 @@ import dev.marzahn.gloriana.ui.components.GlorianaButton
 import dev.marzahn.gloriana.ui.components.LabelledField
 import dev.marzahn.gloriana.ui.components.RetryNote
 import dev.marzahn.gloriana.ui.navigation.ShellInsets
-import dev.marzahn.gloriana.ui.navigation.fadeThrough
+import dev.marzahn.gloriana.ui.navigation.fadeAndScale
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.checking
 import dev.marzahn.gloriana.ui.resources.damaged_no_keys
@@ -79,7 +79,7 @@ fun KeysGateBeforeShell(modifier: Modifier = Modifier, shell: @Composable () -> 
     targetState = gate,
     modifier = modifier,
     contentKey = { it == KeysGate.Open },
-    transitionSpec = { fadeThrough(motion, reducedMotion) },
+    transitionSpec = { fadeAndScale(motion, reducedMotion) },
   ) { shown ->
     when (shown) {
       KeysGate.Open -> shell()

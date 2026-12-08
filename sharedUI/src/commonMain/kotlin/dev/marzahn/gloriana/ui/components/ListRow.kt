@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -35,6 +36,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import dev.marzahn.gloriana.ui.navigation.SharedItem
+import dev.marzahn.gloriana.ui.navigation.sharedContainerRow
 import dev.marzahn.gloriana.ui.navigation.sharedName
 import dev.marzahn.gloriana.ui.navigation.sharedPicture
 import dev.marzahn.gloriana.ui.navigation.tileMorphShape
@@ -85,7 +87,7 @@ fun ListDensity.chevron(): (@Composable () -> Unit)? = when (this) {
 
 private val FlagIconSize = 16.dp
 
-private val ListDensity.rowHeight: Dp
+internal val ListDensity.rowHeight: Dp
   get() = when (this) {
     ListDensity.Screen -> 72.dp
     ListDensity.Pane -> 56.dp
@@ -142,37 +144,47 @@ internal fun ListRow(
   val shape = GlorianaTheme.shapes.control
   val type = GlorianaTheme.type.material
   val selected = selection == RowSelection.Selected
+  val containerFill = if (density == ListDensity.Screen) colors.canvas else Color.Transparent
   val fill by animateLookColor(if (selected) colors.accentSoft else Color.Transparent)
   val ring by animateLookColor(if (selected) colors.accentRing else Color.Transparent)
-  Row(
+  Box(
     modifier
       .fillMaxWidth()
-      .rowClick(selection, shape, onClick)
-      .background(fill, shape)
-      .border(1.dp, ring, shape)
-      .heightIn(min = density.rowHeight)
-      .padding(horizontal = density.rowSidePadding(spacing), vertical = spacing.s10),
-    verticalAlignment = Alignment.CenterVertically,
-    horizontalArrangement = Arrangement.spacedBy(spacing.s12),
+      .sharedContainerRow(shared)
+      .background(containerFill)
+      .rowClick(selection, shape, onClick),
+    contentAlignment = Alignment.TopStart,
   ) {
-    Box(Modifier.sharedPicture(shared)) { avatar() }
-    Column(Modifier.weight(1f)) {
-      Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(spacing.s6)) {
-        Text(
-          name,
-          Modifier.weight(1f, fill = false).sharedName(shared),
-          style = type.titleMedium,
-          color = colors.text,
-          maxLines = 1,
-          overflow = TextOverflow.Ellipsis,
-        )
-        nameMark?.invoke()
+    Row(
+      Modifier
+        .fillMaxWidth()
+        .wrapContentHeight(Alignment.Top)
+        .background(fill, shape)
+        .border(1.dp, ring, shape)
+        .heightIn(min = density.rowHeight)
+        .padding(horizontal = density.rowSidePadding(spacing), vertical = spacing.s10),
+      verticalAlignment = Alignment.CenterVertically,
+      horizontalArrangement = Arrangement.spacedBy(spacing.s12),
+    ) {
+      Box(Modifier.sharedPicture(shared)) { avatar() }
+      Column(Modifier.weight(1f)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(spacing.s6)) {
+          Text(
+            name,
+            Modifier.weight(1f, fill = false).sharedName(shared),
+            style = type.titleMedium,
+            color = colors.text,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+          )
+          nameMark?.invoke()
+        }
+        line?.let { RowLineText(it, type.bodyMedium, plainTone = LineTone.Muted) }
+        thirdLine?.let { RowLineText(it, type.bodySmall, plainTone = LineTone.Subtle) }
       }
-      line?.let { RowLineText(it, type.bodyMedium, plainTone = LineTone.Muted) }
-      thirdLine?.let { RowLineText(it, type.bodySmall, plainTone = LineTone.Subtle) }
+      if (time != null) Text(time, style = type.labelSmall, color = colors.textSubtle)
+      trailing?.invoke()
     }
-    if (time != null) Text(time, style = type.labelSmall, color = colors.textSubtle)
-    trailing?.invoke()
   }
 }
 

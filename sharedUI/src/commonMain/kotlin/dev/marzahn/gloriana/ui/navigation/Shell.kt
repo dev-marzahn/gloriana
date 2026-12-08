@@ -1,6 +1,7 @@
 package dev.marzahn.gloriana.ui.navigation
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.foundation.background
@@ -19,6 +20,7 @@ import androidx.compose.runtime.movableContentOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.navigation3.runtime.NavEntry
 import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.ui.NavDisplay
@@ -49,7 +51,7 @@ internal fun Shell(
     AnimatedContent(
       targetState = setupGate,
       modifier = modifier.fillMaxSize().background(GlorianaTheme.colors.canvas),
-      transitionSpec = { fadeThrough(motion, reducedMotion) },
+      transitionSpec = { fadeAndScale(motion, reducedMotion) },
     ) { gate ->
       when (gate) {
         SetupGate.Checking -> Unit
@@ -82,16 +84,24 @@ private fun Destinations(
   messages: AppMessages,
 ) {
   val navigation = GlorianaTheme.widthClass.navigation
+  val motion = GlorianaTheme.motion
+  val reducedMotion = GlorianaTheme.reducedMotion
   val shellModifier = Modifier.fillMaxSize()
   val content = rememberDestinationContent()
   when (navigation) {
     Navigation.Bar -> Column(shellModifier) {
-      Box(Modifier.weight(1f)) { content(navigator, entries, navigation, messages) }
-      if (navigator.atRoot) GlorianaNavigationBar(navigator.current, navigator::select)
+      Box(Modifier.weight(1f).clipToBounds()) { content(navigator, entries, navigation, messages) }
+      AnimatedVisibility(
+        visible = navigator.atRoot,
+        enter = barEnter(motion, reducedMotion),
+        exit = barExit(motion, reducedMotion),
+      ) {
+        GlorianaNavigationBar(navigator.current, navigator::select)
+      }
     }
     Navigation.LabelledRail -> Row(shellModifier) {
       LabelledNavigationRail(navigator.current, navigator::select)
-      Box(Modifier.weight(1f)) { content(navigator, entries, navigation, messages) }
+      Box(Modifier.weight(1f).clipToBounds()) { content(navigator, entries, navigation, messages) }
     }
     Navigation.Workbench -> Row(shellModifier) {
       WorkbenchRail(navigator.current, navigator::select)
@@ -146,12 +156,17 @@ private fun DestinationContent(
     AnimatedContent(
       targetState = navigator.current,
       modifier = Modifier.fillMaxSize(),
-      transitionSpec = { fadeThrough(motion, reducedMotion) },
+      transitionSpec = { fadeAndScale(motion, reducedMotion) },
     ) { destination ->
       val stack = entries.getValue(destination)
-      val decorated = remember(stack, insets.screen) { insets.screen.around(stack) }
+      val keys = navigator.stack(destination)
+      require(keys.size == stack.size) { "Entries (${stack.size}) and keys (${keys.size}) differ for $destination" }
+      val sharedTransitions = !onWorkbench && !reducedMotion
+      val decorated = remember(stack, keys, insets.screen, sharedTransitions) {
+        insets.screen.around(keys.zip(stack, ::KeyedEntry), sharedTransitions)
+      }
       SharedTransitionLayout {
-        val sharedScope = takeUnless { onWorkbench || reducedMotion }
+        val sharedScope = takeIf { sharedTransitions }
         CompositionLocalProvider(LocalSharedTransitionScope provides sharedScope) {
           NavDisplay(
             entries = decorated,

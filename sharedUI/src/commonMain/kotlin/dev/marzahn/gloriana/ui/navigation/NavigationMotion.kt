@@ -7,12 +7,15 @@ import androidx.compose.animation.core.FiniteAnimationSpec
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -23,12 +26,14 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.navigation3.runtime.NavEntry
 import androidx.navigation3.runtime.NavKey
+import androidx.navigation3.ui.NavDisplay
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import dev.marzahn.gloriana.ui.theme.LookMotion
 
-private val PushDistance = 30.dp
-private val DetailRiseDistance = 16.dp
-private const val FADE_THROUGH_SCALE = 0.96f
+private val DetailRiseDistance = 24.dp
+private const val FADE_AND_SCALE_INITIAL = 0.92f
+private const val SCRUB_DURATION_MILLIS = 400
+private const val PARALLAX_DIVISOR = 4
 
 internal fun noMotion(): ContentTransform = ContentTransform(
   targetContentEnter = EnterTransition.None,
@@ -42,68 +47,69 @@ internal fun stillUnderGesture(): ContentTransform = ContentTransform(
   targetContentZIndex = -1f,
 )
 
-internal fun fadeThrough(motion: LookMotion, reducedMotion: Boolean): ContentTransform =
+internal val ContainerEntryMetadata: Map<String, Any> =
+  NavDisplay.transitionSpec { EnterTransition.None togetherWith ExitTransition.None } +
+    NavDisplay.popTransitionSpec { EnterTransition.None togetherWith ExitTransition.None } +
+    NavDisplay.predictivePopTransitionSpec { EnterTransition.None togetherWith ExitTransition.None }
+
+internal fun fadeAndScale(motion: LookMotion, reducedMotion: Boolean): ContentTransform =
   if (reducedMotion) {
     noMotion()
   } else {
-    (fadeIn(motion.fadeThroughIn.tween()) + scaleIn(motion.fadeThroughIn.tween(), initialScale = FADE_THROUGH_SCALE))
-      .togetherWith(fadeOut(motion.fadeThroughOut.tween()))
+    (fadeIn(motion.effects()) + scaleIn(motion.spatial(), initialScale = FADE_AND_SCALE_INITIAL))
+      .togetherWith(fadeOut(motion.effectsFast()))
+  }
+
+internal fun barEnter(motion: LookMotion, reducedMotion: Boolean): EnterTransition =
+  if (reducedMotion) {
+    EnterTransition.None
+  } else {
+    slideInVertically(motion.screen()) { it } + expandVertically(motion.screen())
+  }
+
+internal fun barExit(motion: LookMotion, reducedMotion: Boolean): ExitTransition =
+  if (reducedMotion) {
+    ExitTransition.None
+  } else {
+    slideOutVertically(motion.screen()) { it } + shrinkVertically(motion.screen())
   }
 
 internal class PushTransitions(
-  distancePx: Int,
   direction: LayoutDirection,
   private val motion: LookMotion,
   private val reducedMotion: Boolean,
 ) {
-  private val towardEnd = if (direction == LayoutDirection.Ltr) distancePx else -distancePx
-  private val linearSlide: FiniteAnimationSpec<IntOffset> =
-    tween(motion.navigate.durationMillis, easing = LinearEasing)
-  private val linearFadeOut: FiniteAnimationSpec<Float> =
-    tween(motion.fadeThroughOut.durationMillis, easing = LinearEasing)
-  private val linearFadeIn: FiniteAnimationSpec<Float> = tween(
-    durationMillis = motion.fadeThroughIn.durationMillis,
-    delayMillis = motion.fadeThroughIn.delayMillis,
-    easing = LinearEasing,
-  )
+  private val ltr = direction == LayoutDirection.Ltr
+  private val linearSlide: FiniteAnimationSpec<IntOffset> = tween(SCRUB_DURATION_MILLIS, easing = LinearEasing)
 
-  fun forward(): ContentTransform = axisX(
-    directionSign = 1,
-    slideSpec = motion.navigate.tween(),
-    fadeInSpec = motion.fadeThroughIn.tween(),
-    fadeOutSpec = motion.fadeThroughOut.tween(),
-  )
+  fun forward(): ContentTransform = if (reducedMotion) {
+    noMotion()
+  } else {
+    slideInHorizontally(motion.screen()) { full(it) } togetherWith
+      slideOutHorizontally(motion.screen()) { -quarter(it) }
+  }
 
-  fun backward(): ContentTransform = axisX(
-    directionSign = -1,
-    slideSpec = motion.navigate.tween(),
-    fadeInSpec = motion.fadeThroughIn.tween(),
-    fadeOutSpec = motion.fadeThroughOut.tween(),
-  )
+  fun backward(): ContentTransform = backwardSlide(motion.screen())
 
   fun scrubbedBackward(): ContentTransform = if (reducedMotion) {
     stillUnderGesture()
   } else {
-    axisX(
-      directionSign = -1,
-      slideSpec = linearSlide,
-      fadeInSpec = linearFadeIn,
-      fadeOutSpec = linearFadeOut,
+    backwardSlide(linearSlide)
+  }
+
+  private fun backwardSlide(spec: FiniteAnimationSpec<IntOffset>): ContentTransform = if (reducedMotion) {
+    noMotion()
+  } else {
+    ContentTransform(
+      targetContentEnter = slideInHorizontally(spec) { -quarter(it) },
+      initialContentExit = slideOutHorizontally(spec) { full(it) },
+      targetContentZIndex = -1f,
     )
   }
 
-  private fun axisX(
-    directionSign: Int,
-    slideSpec: FiniteAnimationSpec<IntOffset>,
-    fadeInSpec: FiniteAnimationSpec<Float>,
-    fadeOutSpec: FiniteAnimationSpec<Float>,
-  ): ContentTransform = if (reducedMotion) {
-    noMotion()
-  } else {
-    val shift = towardEnd * directionSign
-    (slideInHorizontally(slideSpec) { shift } + fadeIn(fadeInSpec)) togetherWith
-      (slideOutHorizontally(slideSpec) { -shift } + fadeOut(fadeOutSpec))
-  }
+  private fun full(width: Int): Int = if (ltr) width else -width
+
+  private fun quarter(width: Int): Int = full(width) / PARALLAX_DIVISOR
 }
 
 internal enum class DetailPaneMove { Switch, Push, Back }
@@ -128,8 +134,8 @@ internal class DetailPaneTransitions(
         DetailPaneMove.Push -> push.forward()
         DetailPaneMove.Back -> push.backward()
         DetailPaneMove.Switch ->
-          (fadeIn(motion.fadeThroughIn.tween()) + slideInVertically(motion.fadeThroughIn.tween()) { risePx })
-            .togetherWith(fadeOut(motion.fadeThroughOut.tween()))
+          (fadeIn(motion.effects()) + slideInVertically(motion.spatial()) { risePx })
+            .togetherWith(fadeOut(motion.effectsFast()))
       }
     }
 
@@ -139,12 +145,11 @@ internal class DetailPaneTransitions(
 
 @Composable
 internal fun rememberPushTransitions(): PushTransitions {
-  val distancePx = with(LocalDensity.current) { PushDistance.roundToPx() }
   val direction = LocalLayoutDirection.current
   val motion = GlorianaTheme.motion
   val reducedMotion = GlorianaTheme.reducedMotion
-  return remember(distancePx, direction, motion, reducedMotion) {
-    PushTransitions(distancePx, direction, motion, reducedMotion)
+  return remember(direction, motion, reducedMotion) {
+    PushTransitions(direction, motion, reducedMotion)
   }
 }
 
