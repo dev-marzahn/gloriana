@@ -117,8 +117,8 @@ internal fun DetailHeader(
   name: PageName,
   meta: @Composable FlowRowScope.() -> Unit,
   modifier: Modifier = Modifier,
-  shared: SharedItem? = null,
   metaModifier: Modifier = Modifier,
+  shared: SharedItem? = null,
   actions: @Composable RowScope.() -> Unit = {},
 ) {
   DetailHeader(
@@ -150,8 +150,8 @@ internal fun DetailHeader(
   name: PageName,
   meta: @Composable FlowRowScope.() -> Unit,
   modifier: Modifier = Modifier,
-  shared: SharedItem? = null,
   metaModifier: Modifier = Modifier,
+  shared: SharedItem? = null,
   actions: @Composable RowScope.() -> Unit = {},
 ) {
   val colors = GlorianaTheme.colors
