@@ -18,11 +18,16 @@ import kotlinx.serialization.builtins.ListSerializer
 import kotlin.uuid.Uuid
 
 @Serializable
-internal data class StoredShortcutButton(val id: Uuid, val label: String, val text: String) {
-  val button: ShortcutButton get() = ShortcutButton(id, ShortcutFields(label, text))
+internal data class StoredShortcutButton(
+  val id: Uuid,
+  val label: String,
+  val text: String,
+  val caretOffset: Int? = null,
+) {
+  val button: ShortcutButton get() = ShortcutButton(id, ShortcutFields(label, text, caretOffset))
 
   companion object {
-    fun of(id: Uuid, fields: ShortcutFields) = StoredShortcutButton(id, fields.label, fields.text)
+    fun of(id: Uuid, fields: ShortcutFields) = StoredShortcutButton(id, fields.label, fields.text, fields.caretOffset)
   }
 }
 

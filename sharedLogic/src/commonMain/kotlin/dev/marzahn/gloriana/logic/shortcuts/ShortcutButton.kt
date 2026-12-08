@@ -6,8 +6,11 @@ const val SHORTCUT_LABEL_MAX_CHARACTERS = 40
 
 private val lineBreaks = Regex("\\s*\\R\\s*")
 
-data class ShortcutFields(val label: String, val text: String) {
+data class ShortcutFields(val label: String, val text: String, val caretOffset: Int? = null) {
   val textOnOneLine: String get() = text.trim().replace(lineBreaks, " ")
+
+  val caretIndex: Int
+    get() = text.storedCaretOffset(caretOffset)?.let(text::codeUnitIndexAt) ?: text.length
 
   val refusals: Set<ShortcutRefusal>
     get() = buildSet {
@@ -17,7 +20,10 @@ data class ShortcutFields(val label: String, val text: String) {
       if (text.isEmpty()) add(ShortcutRefusal.EmptyText)
     }
 
-  fun normalised(): ShortcutFields = copy(label = label.trim())
+  fun normalised(): ShortcutFields = copy(
+    label = label.trim(),
+    caretOffset = text.storedCaretOffset(caretOffset),
+  )
 
   companion object {
     val Blank = ShortcutFields(label = "", text = "")
@@ -25,6 +31,29 @@ data class ShortcutFields(val label: String, val text: String) {
 }
 
 fun String.characterCount(): Int = count { !it.isLowSurrogate() }
+
+fun String.storedCaretOffset(characterOffset: Int?): Int? = characterOffset?.takeIf { it in 0 until characterCount() }
+
+fun String.characterOffsetAt(codeUnitIndex: Int): Int {
+  val end = codeUnitIndex.coerceIn(0, length)
+  var characters = 0
+  for (index in 0 until end) {
+    if (!this[index].isLowSurrogate()) characters++
+  }
+  return characters
+}
+
+fun String.codeUnitIndexAt(characterOffset: Int): Int {
+  if (characterOffset <= 0) return 0
+  var seen = 0
+  var index = 0
+  while (index < length && seen < characterOffset) {
+    val pair = this[index].isHighSurrogate() && index + 1 < length && this[index + 1].isLowSurrogate()
+    index += if (pair) 2 else 1
+    seen++
+  }
+  return index
+}
 
 data class ShortcutButton(val id: Uuid, val fields: ShortcutFields)
 

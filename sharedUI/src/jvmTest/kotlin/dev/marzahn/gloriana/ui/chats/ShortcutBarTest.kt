@@ -270,6 +270,49 @@ class ShortcutBarTest {
   }
 
   @Test
+  fun insertPlacesCaretInTheMiddleAtZeroPastEndOverSelectionAndKeepsSurrogatePairsWhole() {
+    val middle = TextFieldState("Hi there")
+    assertEquals(TextRange(9), middle.insert("(OOC: )", TextRange(3), caretIndex = 6))
+    assertEquals("Hi (OOC: )there", middle.text.toString())
+
+    val atZero = TextFieldState("Hi there")
+    assertEquals(TextRange(3), atZero.insert("(OOC: )", TextRange(3), caretIndex = 0))
+    assertEquals("Hi (OOC: )there", atZero.text.toString())
+
+    val pastEnd = TextFieldState("Hi there")
+    assertEquals(TextRange(10), pastEnd.insert("(OOC: )", TextRange(3), caretIndex = 99))
+    assertEquals("Hi (OOC: )there", pastEnd.text.toString())
+
+    val overSelection = TextFieldState("Keep drop keep")
+    assertEquals(TextRange(11), overSelection.insert("(OOC: )", TextRange(5, 9), caretIndex = 6))
+    assertEquals("Keep (OOC: ) keep", overSelection.text.toString())
+
+    val surrogateFields = ShortcutFields("Stars", "🌙🌟!", caretOffset = 1)
+    val surrogate = TextFieldState("a b")
+    assertEquals(TextRange(4), surrogate.insert(surrogateFields.text, TextRange(2), surrogateFields.caretIndex))
+    assertEquals("a 🌙🌟!b", surrogate.text.toString())
+
+    val midSurrogate = TextFieldState("a b")
+    assertEquals(TextRange(4), midSurrogate.insert("🌙🌟!", TextRange(2), caretIndex = 1))
+  }
+
+  @Test
+  fun aTapWithACaretOffsetLeavesTheComposerCaretThere() = runComposeUiTest {
+    val ooc = ShortcutButton(Uuid.random(), ShortcutFields("OOC", "(OOC: )", caretOffset = 6))
+    val draft = TextFieldState("Before after")
+    show(draft, shortcuts = listOf(ooc))
+    focusField()
+    draft.select(TextRange(6))
+
+    onNode(spoken(ooc)).performClick()
+    waitForIdle()
+
+    assertEquals("Before(OOC: ) after", draft.text.toString())
+    assertEquals(TextRange(12), draft.selection)
+    onNode(hasSetTextAction()).assert(isFocused())
+  }
+
+  @Test
   fun aFieldNeverFocusedTakesTheTextAtItsEnd() = runComposeUiTest {
     val draft = TextFieldState("Kept draft", initialSelection = TextRange(0))
     show(draft)

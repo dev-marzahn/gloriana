@@ -3,6 +3,8 @@ package dev.marzahn.gloriana.ui.settings.shortcuts
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
@@ -16,8 +18,10 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.v2.runComposeUiTest
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import dev.marzahn.gloriana.logic.shortcuts.ShortcutButton
@@ -68,11 +72,13 @@ class ShortcutScreensTest {
 
   private fun LiveLibrary.stored(): List<ShortcutButton> = runBlocking { shortcuts.buttons.first() }
 
-  private fun LiveLibrary.created(label: String, text: String): ShortcutButton = runBlocking {
-    val id = UuidV7IdFactory.newId()
-    shortcuts.create(id, ShortcutFields(label, text))
-    ShortcutButton(id, ShortcutFields(label, text))
-  }
+  private fun LiveLibrary.created(label: String, text: String, caretOffset: Int? = null): ShortcutButton =
+    runBlocking {
+      val id = UuidV7IdFactory.newId()
+      val fields = ShortcutFields(label, text, caretOffset)
+      shortcuts.create(id, fields)
+      ShortcutButton(id, fields)
+    }
 
   private suspend fun ComposeUiTest.openShortcutButtons(library: LiveLibrary, width: Dp = EXPANDED_WIDTH) {
     setContent { library.Show { Box(Modifier.size(width, WINDOW_HEIGHT)) { App() } } }
@@ -239,6 +245,42 @@ class ShortcutScreensTest {
       library.restart()
 
       assertEquals(listOf(button), library.stored())
+    }
+  }
+
+  @Test
+  fun savingStoresTheTextFieldCaretAndReopeningPlacesItThere() = runComposeUiTest {
+    LiveLibrary.use { library ->
+      openShortcutButtons(library)
+      tap(Res.string.create)
+      type(LABEL_FIELD, "OOC")
+      type(TEXT_FIELD, "(OOC: )")
+      onAllNodes(hasSetTextAction())[TEXT_FIELD].performSemanticsAction(SemanticsActions.SetSelection) {
+        it(6, 6, false)
+      }
+      waitForIdle()
+      tap(Res.string.save)
+
+      waitFor(hasText(getString(Res.string.snack_saved, "OOC")))
+      waitUntil(timeoutMillis = WAIT_MILLIS) { library.stored().singleOrNull()?.fields?.caretOffset == 6 }
+      assertEquals(6, library.stored().single().fields.caretOffset)
+      val selection = onAllNodes(hasSetTextAction())[TEXT_FIELD].fetchSemanticsNode()
+        .config[SemanticsProperties.TextSelectionRange]
+      assertEquals(TextRange(6), selection)
+    }
+  }
+
+  @Test
+  fun openingAStoredButtonPlacesTheTextCaretAtItsStoredOffset() = runComposeUiTest {
+    LiveLibrary.use { library ->
+      library.created("Stars", "🌙🌟!", caretOffset = 1)
+      openShortcutButtons(library)
+      tap(hasText("Stars") and hasClickAction())
+      waitFor(hasContentDescription(getString(Res.string.more_for, "Stars")).inDetailHeader())
+
+      val selection = onAllNodes(hasSetTextAction())[TEXT_FIELD].fetchSemanticsNode()
+        .config[SemanticsProperties.TextSelectionRange]
+      assertEquals(TextRange(2), selection)
     }
   }
 }
