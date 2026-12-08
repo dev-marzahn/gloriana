@@ -6,6 +6,7 @@ import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.settings_group_chats
 import dev.marzahn.gloriana.ui.resources.settings_group_connections
 import dev.marzahn.gloriana.ui.resources.settings_group_every_connection
+import dev.marzahn.gloriana.ui.resources.settings_group_import
 import dev.marzahn.gloriana.ui.resources.settings_group_keys
 import dev.marzahn.gloriana.ui.resources.settings_group_opening
 import org.jetbrains.compose.resources.StringResource
@@ -37,28 +38,34 @@ internal sealed interface SettingsItem {
     override val key = "empty"
   }
 
-  data object ModelSettings : SettingsItem {
-    override val key = "model-settings"
-  }
+  sealed interface Row : SettingsItem {
+    data object ModelSettings : Row {
+      override val key = "model-settings"
+    }
 
-  data object Passphrase : SettingsItem {
-    override val key = "passphrase"
-  }
+    data object Passphrase : Row {
+      override val key = "passphrase"
+    }
 
-  data object LoadImages : SettingsItem {
-    override val key = "load-images"
-  }
+    data object LoadImages : Row {
+      override val key = "load-images"
+    }
 
-  data object ShortcutButtons : SettingsItem {
-    override val key = "shortcut-buttons"
-  }
+    data object ShortcutButtons : Row {
+      override val key = "shortcut-buttons"
+    }
 
-  data object SummarySettings : SettingsItem {
-    override val key = "summary-settings"
-  }
+    data object SummarySettings : Row {
+      override val key = "summary-settings"
+    }
 
-  data object StartTabRow : SettingsItem {
-    override val key = "start-tab"
+    data object StartTabRow : Row {
+      override val key = "start-tab"
+    }
+
+    data object TavoImport : Row {
+      override val key = "tavo-import"
+    }
   }
 }
 
@@ -81,17 +88,19 @@ internal class SettingsRows(state: SettingsState, inPane: Boolean, reordering: B
       add(if (list.rows.isNotEmpty() || inPane) SettingsItem.Add else SettingsItem.Empty)
     }
     add(SettingsItem.Group(Res.string.settings_group_every_connection))
-    add(SettingsItem.ModelSettings)
+    add(SettingsItem.Row.ModelSettings)
     if (state.showsPassphrase) {
       add(SettingsItem.Group(Res.string.settings_group_keys))
-      add(SettingsItem.Passphrase)
+      add(SettingsItem.Row.Passphrase)
     }
     add(SettingsItem.Group(Res.string.settings_group_chats))
-    add(SettingsItem.LoadImages)
-    add(SettingsItem.ShortcutButtons)
-    add(SettingsItem.SummarySettings)
+    add(SettingsItem.Row.LoadImages)
+    add(SettingsItem.Row.ShortcutButtons)
+    add(SettingsItem.Row.SummarySettings)
     add(SettingsItem.Group(Res.string.settings_group_opening))
-    add(SettingsItem.StartTabRow)
+    add(SettingsItem.Row.StartTabRow)
+    add(SettingsItem.Group(Res.string.settings_group_import))
+    add(SettingsItem.Row.TavoImport)
   }
 
   val focusAfterDelete: String? = (state.focus as? ListFocus.Row)?.let { focused ->

@@ -120,7 +120,7 @@ class TaskRunnerTest {
     advanceUntilIdle()
     assertEquals(BackgroundNotice.Import(TaskProgress(0, 3), replyChats = 2), shown.first())
     import.value = TaskNotice.Import(TaskProgress(1, 3), needsAnswer = true)
-    assertEquals(BackgroundNotice.ImportNeedsAnswer, shown.first())
+    assertEquals(BackgroundNotice.ImportNeedsAnswer(), shown.first())
     third.complete(Unit)
     first.complete(Unit)
     advanceUntilIdle()

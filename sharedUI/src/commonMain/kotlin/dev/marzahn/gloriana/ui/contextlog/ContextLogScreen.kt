@@ -90,7 +90,12 @@ private fun GoneLog(onShowLogs: () -> Unit) {
     Res.drawable.ic_history,
     stringResource(Res.string.context_log_gone),
     stringResource(Res.string.context_log_gone_text),
-    EmptyAction(stringResource(Res.string.context_log_see_kept), Res.drawable.ic_arrow_forward_20, onShowLogs),
+    EmptyAction(
+      stringResource(Res.string.context_log_see_kept),
+      Res.drawable.ic_arrow_forward_20,
+      onShowLogs,
+      enabled = true,
+    ),
   )
   EmptyState(block, Modifier.fillMaxWidth().padding(top = GlorianaTheme.spacing.s24))
 }

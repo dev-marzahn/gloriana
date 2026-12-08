@@ -1,6 +1,7 @@
 package dev.marzahn.gloriana.ui.tasks
 
 import dev.marzahn.gloriana.logic.tasks.BackgroundNotice
+import dev.marzahn.gloriana.logic.tasks.ImportSource
 import dev.marzahn.gloriana.logic.tasks.TaskProgress
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
@@ -65,7 +66,7 @@ class DrawnNoticeTest {
   fun `an import waiting for an answer asks for it and opens the question`() = runTest {
     assertEquals(
       DrawnNotice("An import needs your answer", text = null, progress = null, NoticeTap.ImportQuestion),
-      BackgroundNotice.ImportNeedsAnswer.drawn(),
+      BackgroundNotice.ImportNeedsAnswer().drawn(),
     )
   }
 
@@ -82,6 +83,30 @@ class DrawnNoticeTest {
     assertEquals(
       DrawnNotice("Updating Summaries in 3 chats", text = null, progress = null, NoticeTap.Chats),
       BackgroundNotice.Summaries(chats = 3).drawn(),
+    )
+  }
+
+  @Test
+  fun `a Tavo backup import shows its title, progress and opens the Tavo import page`() = runTest {
+    assertEquals(
+      DrawnNotice("Importing a Tavo backup", "2 of 5", progress, NoticeTap.TavoImport),
+      BackgroundNotice.Import(progress, replyChats = 0, source = ImportSource.TavoBackup).drawn(),
+    )
+  }
+
+  @Test
+  fun `a Tavo backup reading before counts are known says Reading the backup with no bar`() = runTest {
+    assertEquals(
+      DrawnNotice("Importing a Tavo backup", "Reading the backup…", progress = null, NoticeTap.TavoImport),
+      BackgroundNotice.Import(TaskProgress(done = 0, of = 0), replyChats = 0, source = ImportSource.TavoBackup).drawn(),
+    )
+  }
+
+  @Test
+  fun `a Tavo backup waiting for an answer asks for it and opens the Tavo import page`() = runTest {
+    assertEquals(
+      DrawnNotice("An import needs your answer", text = null, progress = null, NoticeTap.TavoImport),
+      BackgroundNotice.ImportNeedsAnswer(ImportSource.TavoBackup).drawn(),
     )
   }
 }

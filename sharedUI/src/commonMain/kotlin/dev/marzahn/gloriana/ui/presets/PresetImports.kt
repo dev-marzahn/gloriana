@@ -16,6 +16,9 @@ import dev.marzahn.gloriana.logic.presets.PresetSamplers
 import dev.marzahn.gloriana.logic.presets.SamplerDifference
 import dev.marzahn.gloriana.logic.presets.SamplerOffer
 import dev.marzahn.gloriana.logic.presets.presetName
+import dev.marzahn.gloriana.ui.files.ActiveImports
+import dev.marzahn.gloriana.ui.files.ImportLease
+import dev.marzahn.gloriana.ui.files.RunningImport
 import dev.marzahn.gloriana.ui.messages.AppMessage
 import dev.marzahn.gloriana.ui.messages.AppMessages
 import dev.marzahn.gloriana.ui.messages.MessageAction
@@ -26,6 +29,7 @@ import dev.marzahn.gloriana.ui.resources.preset_imported
 import dev.marzahn.gloriana.ui.resources.preset_not_imported
 import dev.marzahn.gloriana.ui.resources.samplers_copied
 import dev.marzahn.gloriana.ui.state.updateAndClaim
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -52,7 +56,7 @@ data class SamplerOfferState(
   val copying: Boolean = false,
 )
 
-data class QueuedImport(val id: Long, val file: PickedFile) {
+data class QueuedImport(val id: Long, val file: PickedFile, internal val lease: ImportLease? = null) {
   val fileName: String get() = file.name
 }
 
@@ -82,6 +86,7 @@ class PresetImports(
   private val sessions: PresetSessions,
   private val scope: ApplicationScope,
   private val messages: AppMessages,
+  private val activeImports: ActiveImports,
 ) {
   private val choices = OfferChoiceReads(connections, connectionLookup)
   private val mutableState = MutableStateFlow(PresetImportState())
@@ -89,33 +94,42 @@ class PresetImports(
 
   val state: StateFlow<PresetImportState> = mutableState.asStateFlow()
 
+  val otherImportRunning: Flow<Boolean> = activeImports.otherRunning(RunningImport.Presets)
+
   suspend fun openPagesWhileShown(open: (Uuid) -> Unit): Nothing = pages.openWhileShown { open(it.id) }
 
-  fun start(file: PickedFile) {
+  fun start(file: PickedFile): Boolean {
+    val lease = activeImports.claim(RunningImport.Presets, reentrant = true) ?: return false
     mutableState.update { state ->
       state.copy(
-        waiting = state.waiting + QueuedImport(state.nextImportId, file),
+        waiting = state.waiting + QueuedImport(state.nextImportId, file, lease),
         failures = if (state.busy) state.failures else emptyList(),
         nextImportId = state.nextImportId + 1,
       )
     }
     next()
+    return true
   }
 
   private fun next() {
     val queued = mutableState.claimNext() ?: return
     scope.launch {
-      when (val result = import.import(queued.file)) {
-        is PresetImportResult.Failed -> {
-          val note = ImportFailureNote(queued.id, queued.fileName, result.reason)
-          mutableState.update { it.copy(running = null, failures = it.failures + note) }
-          next()
-          if (!pages.shown) {
-            val open = MessageAction(getString(Res.string.open)) { it.showPresets() }
-            messages.show(AppMessage(getString(Res.string.preset_not_imported, note.fileName), open))
+      try {
+        when (val result = import.import(queued.file)) {
+          is PresetImportResult.Failed -> {
+            val note = ImportFailureNote(queued.id, queued.fileName, result.reason)
+            mutableState.update { it.copy(running = null, failures = it.failures + note) }
+            queued.lease?.release()
+            next()
+            if (!pages.shown) {
+              val open = MessageAction(getString(Res.string.open)) { it.showPresets() }
+              messages.show(AppMessage(getString(Res.string.preset_not_imported, note.fileName), open))
+            }
           }
+          is PresetImportResult.Imported -> imported(queued.fileName, result, queued.lease)
         }
-        is PresetImportResult.Imported -> imported(queued.fileName, result)
+      } finally {
+        if (mutableState.value.offer == null) queued.lease?.release()
       }
     }
   }
@@ -157,13 +171,16 @@ class PresetImports(
     }
   }
 
-  private suspend fun imported(fileName: String, result: PresetImportResult.Imported) {
+  private var offerLease: ImportLease? = null
+
+  private suspend fun imported(fileName: String, result: PresetImportResult.Imported, lease: ImportLease?) {
     val name = presetName(fileName)
     val notes = ImportNotes(fileName, result.credentialsSkipped, samplersDroppedNoConnection = false)
     val read = if (result.samplers.isEmpty) null else choices.read()
     val offer = (read as? OfferChoices.Read)?.let { offerOf(result, name, fileName, it.choices) }
     when {
       offer != null -> {
+        offerLease = lease
         mutableState.update { it.copy(running = null, offer = offer) }
         if (!pages.shown) {
           val open = MessageAction(getString(Res.string.open)) { it.showPresets() }
@@ -171,10 +188,18 @@ class PresetImports(
         }
         findDifference(offer.picked)
       }
-      read == null -> opened(result.id, name, notes)
-      read == OfferChoices.Unreadable ->
+      read == null -> {
+        lease?.release()
+        opened(result.id, name, notes)
+      }
+      read == OfferChoices.Unreadable -> {
+        lease?.release()
         opened(result.id, name, notes.copy(copyFailed = CopyFailed.ConnectionsUnreadable))
-      else -> opened(result.id, name, notes.copy(samplersDroppedNoConnection = true))
+      }
+      else -> {
+        lease?.release()
+        opened(result.id, name, notes.copy(samplersDroppedNoConnection = true))
+      }
     }
   }
 
@@ -215,6 +240,8 @@ class PresetImports(
   }
 
   private suspend fun opened(id: Uuid, name: String, notes: ImportNotes) {
+    offerLease?.release()
+    offerLease = null
     sessions.importNotes(id, notes)
     mutableState.update { it.copy(running = null) }
     next()

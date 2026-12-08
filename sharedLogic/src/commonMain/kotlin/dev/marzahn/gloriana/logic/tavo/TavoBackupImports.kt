@@ -5,6 +5,7 @@ import dev.marzahn.gloriana.logic.app.failingAs
 import dev.marzahn.gloriana.logic.characters.AlreadyInLibrary
 import dev.marzahn.gloriana.logic.characters.AlreadyInLibraryAnswer
 import dev.marzahn.gloriana.logic.files.PickedFile
+import dev.marzahn.gloriana.logic.tasks.ImportSource
 import dev.marzahn.gloriana.logic.tasks.ProcessHold
 import dev.marzahn.gloriana.logic.tasks.TaskNotice
 import dev.marzahn.gloriana.logic.tasks.TaskProgress
@@ -36,13 +37,20 @@ class TavoBackupImports(
   }.distinctUntilChanged()
 
   fun start(file: PickedFile): Job? {
-    val initial = TavoBackupImportState.Running(file.name, TaskProgress(done = 0, of = 0))
+    val initial = TavoBackupImportState.Running(
+      file.name,
+      TaskProgress(done = 0, of = 0),
+      reading = true,
+      kinds = emptyList(),
+    )
     while (true) {
       val current = mutableState.value
       if (current is TavoBackupImportState.Running) return null
       if (mutableState.compareAndSet(current, initial)) break
     }
-    val notice = MutableStateFlow(TaskNotice.Import(TaskProgress(done = 0, of = 0), needsAnswer = false))
+    val notice = MutableStateFlow(
+      TaskNotice.Import(TaskProgress(done = 0, of = 0), needsAnswer = false, source = ImportSource.TavoBackup),
+    )
     val latest = LatestProgress()
     return runner.launch(
       notice = notice,
@@ -74,9 +82,14 @@ class TavoBackupImports(
       }) {
         importer.import(file, { question -> ask(question, notice) }) { update ->
           latest.value = update
-          notice.update { it.copy(progress = update.progress) }
+          val noticeProgress = if (update.reading) TaskProgress(done = 0, of = 0) else update.progress
+          notice.update { it.copy(progress = noticeProgress) }
           mutableState.update { current ->
-            if (current is TavoBackupImportState.Running) current.copy(progress = update.progress) else current
+            if (current is TavoBackupImportState.Running) {
+              current.copy(progress = update.progress, reading = update.reading, kinds = update.kinds)
+            } else {
+              current
+            }
           }
         }
       }
@@ -123,5 +136,9 @@ class TavoBackupImports(
 
 private class LatestProgress {
   @Volatile
-  var value: TavoImportProgress = TavoImportProgress(TaskProgress(done = 0, of = 0))
+  var value: TavoImportProgress = TavoImportProgress(
+    TaskProgress(done = 0, of = 0),
+    reading = true,
+    kinds = emptyList(),
+  )
 }

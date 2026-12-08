@@ -44,7 +44,13 @@ internal const val SKELETON_WAIT_MILLIS = 300L
 
 internal val IsSkeleton = SemanticsPropertyKey<Unit>("IsSkeleton")
 
-data class EmptyAction(val label: String, val icon: DrawableResource?, val onClick: () -> Unit)
+data class EmptyAction(
+  val label: String,
+  val icon: DrawableResource?,
+  val onClick: () -> Unit,
+  val enabled: Boolean,
+  val disabledHint: String? = null,
+)
 
 @Immutable
 data class EmptyBlock(
@@ -69,7 +75,23 @@ fun EmptyState(block: EmptyBlock, modifier: Modifier = Modifier, actionModifier:
       Text(block.text, style = type.bodyMedium, color = colors.textMuted, textAlign = TextAlign.Center)
       if (action != null) {
         Spacer(Modifier.height(spacing.s24))
-        GlorianaButton(action.label, action.onClick, actionModifier, kind = ButtonKind.Primary, icon = action.icon)
+        GlorianaButton(
+          action.label,
+          action.onClick,
+          actionModifier,
+          kind = ButtonKind.Primary,
+          icon = action.icon,
+          enabled = action.enabled,
+        )
+        if (!action.enabled && action.disabledHint != null) {
+          Spacer(Modifier.height(spacing.s6))
+          Text(
+            action.disabledHint,
+            style = type.bodySmall,
+            color = colors.textSubtle,
+            textAlign = TextAlign.Center,
+          )
+        }
       }
     }
   }

@@ -20,7 +20,7 @@ class CharacterRulesTest {
   @Test
   fun `one file imported opens its page`() {
     val id = CharacterIds[1]
-    val imported = listOf(FileImportResult.Imported(id))
+    val imported = listOf(FileImportResult.Imported(id, copied = false))
     assertEquals(ImportOutcome.OneImported(id), importOutcome(listOf("a"), imported, false))
     assertEquals(ImportOutcome.OneImported(id), importOutcome(listOf("a"), listOf(FileImportResult.Updated(id)), false))
   }
@@ -28,7 +28,7 @@ class CharacterRulesTest {
   @Test
   fun `several imported counts new characters, copies and updates but not files left out`() {
     val results = listOf(
-      FileImportResult.Imported(CharacterIds[1]),
+      FileImportResult.Imported(CharacterIds[1], copied = false),
       FileImportResult.Updated(CharacterIds[2]),
       FileImportResult.LeftOut,
     )
@@ -37,7 +37,7 @@ class CharacterRulesTest {
 
   @Test
   fun `any failure lists the failures instead of a count`() {
-    val results = listOf(FileImportResult.Imported(CharacterIds[1]), damaged)
+    val results = listOf(FileImportResult.Imported(CharacterIds[1], copied = false), damaged)
     val outcome = importOutcome(listOf("a", "broken.png"), results, false)
     val failure = FailedFile("broken.png", ImportFailure.Damaged(DamagedAs.Png))
     assertEquals(ImportOutcome.Failed(ImportNote.Failed(2, listOf(failure))), outcome)
@@ -45,7 +45,7 @@ class CharacterRulesTest {
 
   @Test
   fun `time running out lists the files cut off and the failures together`() {
-    val results = listOf(FileImportResult.Imported(CharacterIds[1]), damaged, null, null)
+    val results = listOf(FileImportResult.Imported(CharacterIds[1], copied = false), damaged, null, null)
     val outcome = importOutcome(listOf("a", "b", "c", "d"), results, timedOut = true)
     val note = (outcome as ImportOutcome.TimedOut).note
     assertEquals(listOf("c", "d"), note.cutOff)

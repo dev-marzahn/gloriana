@@ -152,7 +152,9 @@ class CharacterScreensTest {
   fun `the grid shows three tiles to a row on a phone and in the desktop list pane`() {
     listOf(phone, desktop).forEach { width ->
       runComposeUiTest {
-        show(width) { LibraryContent(LibraryState.Shown(tiles("Ada", "Bo", "Cy", "Di"), ImportState())) }
+        show(width) {
+          LibraryContent(LibraryState.Shown(tiles("Ada", "Bo", "Cy", "Di"), ImportState(), otherImportRunning = false))
+        }
         val first = onNodeWithText("Ada").getBoundsInRoot()
         val third = onNodeWithText("Cy").getBoundsInRoot()
         val fourth = onNodeWithText("Di").getBoundsInRoot()
@@ -167,7 +169,7 @@ class CharacterScreensTest {
     var tapped: kotlin.uuid.Uuid? = null
     show(phone) {
       val actions = LibraryActions(onTile = { tapped = it })
-      LibraryContent(LibraryState.Shown(tiles("Ada"), ImportState()), actions = actions)
+      LibraryContent(LibraryState.Shown(tiles("Ada"), ImportState(), otherImportRunning = false), actions = actions)
     }
     onNodeWithText("Ada").performClick()
     assertEquals(CharacterIds[0], tapped)
@@ -179,7 +181,9 @@ class CharacterScreensTest {
       RunningFile(1, "one.png", RunningStatus.Importing, 1, 2),
       RunningFile(2, "two.json", RunningStatus.Waiting, 2, 2),
     )
-    show(phone) { LibraryContent(LibraryState.Shown(emptyList(), ImportState(running = running))) }
+    show(phone) {
+      LibraryContent(LibraryState.Shown(emptyList(), ImportState(running = running), otherImportRunning = false))
+    }
     onNodeWithText("one.png").assertIsDisplayed()
     onNodeWithText(getString(Res.string.import_importing)).assertIsDisplayed()
     onNodeWithText(getString(Res.string.import_waiting)).assertIsDisplayed()
@@ -189,7 +193,11 @@ class CharacterScreensTest {
   @Test
   fun `a refused background start shows its note above the running tiles`() = runComposeUiTest {
     val running = listOf(RunningFile(1, "one.png", RunningStatus.Importing, 1, 1))
-    show(phone) { LibraryContent(LibraryState.Shown(emptyList(), ImportState(running), importRefused = true)) }
+    show(phone) {
+      LibraryContent(
+        LibraryState.Shown(emptyList(), ImportState(running), importRefused = true, otherImportRunning = false),
+      )
+    }
     onNodeWithText(getString(Res.string.import_background_refused)).assertIsDisplayed()
   }
 
@@ -220,7 +228,9 @@ class CharacterScreensTest {
         FailedFile("notes.txt", ImportFailure.NotACharacterCard),
       ),
     )
-    show(phone) { LibraryContent(LibraryState.Shown(tiles("Ada"), ImportState(note = note))) }
+    show(phone) {
+      LibraryContent(LibraryState.Shown(tiles("Ada"), ImportState(note = note), otherImportRunning = false))
+    }
     onNodeWithText(getPluralString(Res.plurals.import_failed_some, 2, 2, 3)).assertIsDisplayed()
     onNodeWithText(getString(Res.string.reason_damaged_png, "broken.png")).assertIsDisplayed()
     onNodeWithText(getString(Res.string.reason_not_a_card, "notes.txt"), substring = true).assertIsDisplayed()

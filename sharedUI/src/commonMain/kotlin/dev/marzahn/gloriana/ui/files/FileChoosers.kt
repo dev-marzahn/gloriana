@@ -44,6 +44,17 @@ fun interface FileSaver {
   fun choose(proposedName: String, type: SavedFileType)
 }
 
+fun interface FilePickerFactory {
+  @Composable
+  fun rememberPicker(choice: FileChoice, onPick: (List<PickedFile>) -> Unit): FilePicker
+}
+
+object PlatformFilePickerFactory : FilePickerFactory {
+  @Composable
+  override fun rememberPicker(choice: FileChoice, onPick: (List<PickedFile>) -> Unit): FilePicker =
+    rememberFilePicker(choice, onPick)
+}
+
 @Composable
 expect fun rememberFilePicker(choice: FileChoice, onPick: (List<PickedFile>) -> Unit): FilePicker
 

@@ -42,7 +42,7 @@ import kotlin.math.roundToInt
 private val TrackInset = 3.dp
 private val SegmentMinHeight = 30.dp
 
-class Segment<T>(val value: T, val label: String)
+class Segment<T>(val value: T, val label: String, val enabled: Boolean = true)
 
 enum class SegmentWidth { Scrolling, Filling, FillingWhereItFits }
 
@@ -63,7 +63,7 @@ fun <T> SegmentedControl(
     segments.forEach { segment ->
       val chosen = segment.value == selected
       val placed = if (chosen) Modifier.onPlaced { chosenSpan = it.horizontalSpan() } else Modifier
-      SegmentView(segment, chosen, enabled, { onSelect(segment.value) }, placed.then(each))
+      SegmentView(segment, chosen, enabled && segment.enabled, { onSelect(segment.value) }, placed.then(each))
     }
   }
   when (width) {

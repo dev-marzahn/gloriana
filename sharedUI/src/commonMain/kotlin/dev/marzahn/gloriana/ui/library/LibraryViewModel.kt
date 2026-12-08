@@ -37,6 +37,7 @@ sealed interface LibraryState {
     val tiles: List<CharacterTile>,
     val imports: ImportState,
     val importRefused: Boolean = false,
+    val otherImportRunning: Boolean,
   ) : LibraryState
 }
 
@@ -69,8 +70,12 @@ class LibraryViewModel(
       .catch { emit(Listing.Failed) }
   }
 
-  val state: StateFlow<LibraryState> = combine(listing, imports.state, imports.backgroundRefused, ::libraryState)
-    .stateIn(viewModelScope, WhileCollected, LibraryState.Loading)
+  val state: StateFlow<LibraryState> =
+    combine(listing, imports.state, imports.backgroundRefused, imports.otherImportRunning, ::libraryState)
+      .stateIn(viewModelScope, WhileCollected, LibraryState.Loading)
+
+  val otherImportRunning: StateFlow<Boolean> = imports.otherImportRunning
+    .stateIn(viewModelScope, WhileCollected, false)
 
   suspend fun openPagesWhileShown(open: (Uuid) -> Unit): Nothing = imports.openPagesWhileShown(open)
 
@@ -103,7 +108,12 @@ class LibraryViewModel(
     avatarPath = character.avatar?.let(assets::pathOf),
   )
 
-  private fun libraryState(listing: Listing, imports: ImportState, importRefused: Boolean): LibraryState =
+  private fun libraryState(
+    listing: Listing,
+    imports: ImportState,
+    importRefused: Boolean,
+    otherImportRunning: Boolean,
+  ): LibraryState =
     when (listing) {
       Listing.Loading -> LibraryState.Loading
       Listing.Failed -> LibraryState.CouldNotLoad
@@ -112,7 +122,7 @@ class LibraryViewModel(
         if (tiles.isEmpty() && imports == ImportState()) {
           LibraryState.Empty
         } else {
-          LibraryState.Shown(tiles, imports, importRefused)
+          LibraryState.Shown(tiles, imports, importRefused, otherImportRunning)
         }
       }
     }

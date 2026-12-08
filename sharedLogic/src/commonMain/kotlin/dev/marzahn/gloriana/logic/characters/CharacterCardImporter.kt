@@ -84,7 +84,7 @@ internal class CharacterCardImporter(
       fileHoldsNoFiles = card is ImportedCard.JsonOnly,
     )
     return when (answers.choiceFor(question)) {
-      AlreadyInLibraryChoice.Copy -> ImportDecision.New
+      AlreadyInLibraryChoice.Copy -> ImportDecision.Copy
       AlreadyInLibraryChoice.Update -> ImportDecision.UpdateMatch
       AlreadyInLibraryChoice.Cancel -> ImportDecision.LeaveOut
     }
@@ -103,10 +103,11 @@ internal class CharacterCardImporter(
 
   private suspend fun write(card: ImportedCard, decision: ImportDecision): FileImportResult = when (decision) {
     ImportDecision.LeaveOut -> FileImportResult.LeftOut
-    ImportDecision.New -> saving(card) { FileImportResult.Imported(writes.insert(card.newCharacter())) }
+    ImportDecision.New -> saving(card) { FileImportResult.Imported(writes.insert(card.newCharacter()), copied = false) }
+    ImportDecision.Copy -> saving(card) { FileImportResult.Imported(writes.insert(card.newCharacter()), copied = true) }
     ImportDecision.UpdateMatch -> saving(card) {
       when (val written = writes.replaceMatchOrInsert(card.parsed.fields, card::replacing, card::newCharacter)) {
-        is CharacterWrite.Inserted -> FileImportResult.Imported(written.id)
+        is CharacterWrite.Inserted -> FileImportResult.Imported(written.id, copied = false)
         is CharacterWrite.Replaced -> FileImportResult.Updated(written.id)
       }
     }
@@ -137,6 +138,8 @@ private class ReadableMatch(val summary: CharacterSummary, val keptLorebook: Fil
 
 internal sealed interface ImportDecision {
   data object New : ImportDecision
+
+  data object Copy : ImportDecision
 
   data object UpdateMatch : ImportDecision
 

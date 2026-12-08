@@ -1,0 +1,113 @@
+<resources>
+    <string name="settings_group_import">Import</string>
+    <string name="import_not_while_another_runs">Not while another import runs</string>
+    <string name="tavo_import_title">Import a Tavo backup</string>
+    <string name="tavo_import_row">Brings Characters, chats, Personas, Lorebooks, Presets and regex scripts over from a Tavo backup file. API keys stay behind.</string>
+    <string name="tavo_import_row_short">From a Tavo backup file</string>
+    <string name="tavo_import_row_reading">Reading the backup…</string>
+    <string name="tavo_import_row_running">Importing %1$d of %2$d…</string>
+    <string name="tavo_import_row_last">Last import: %1$d imported, %2$d skipped, %3$d failed</string>
+    <string name="tavo_import_row_last_failed">Last import: not imported</string>
+
+    <string name="tavo_import_page_running">Importing a Tavo backup</string>
+    <string name="tavo_import_reading">Reading the backup…</string>
+    <string name="tavo_import_progress_label">Import progress</string>
+    <string name="tavo_import_items_progress">%1$d of %2$d items</string>
+    <string name="tavo_import_panel_title">In this backup</string>
+    <string name="tavo_import_kind_count">%1$d of %2$d</string>
+    <string name="tavo_import_waiting_answer">Waiting for your answer</string>
+    <string name="tavo_import_announce_kind">Importing %1$s, %2$d</string>
+    <string name="tavo_import_background_refused">Android didn't let this import run in the background, so it may stop if you leave Gloriana. Items already imported are kept.</string>
+
+    <string name="tavo_kind_characters">Characters</string>
+    <string name="tavo_kind_personas">Personas</string>
+    <string name="tavo_kind_lorebooks">Lorebooks</string>
+    <string name="tavo_kind_presets">Presets</string>
+    <string name="tavo_kind_regex_scripts">Regex scripts</string>
+    <string name="tavo_kind_chats">Chats</string>
+    <string name="tavo_kind_api_keys">API keys</string>
+    <string name="tavo_kind_group_header">%1$s · %2$d</string>
+
+    <string name="tavo_import_done">Tavo backup imported</string>
+    <string name="tavo_import_done_with_failures">Tavo backup imported, with failures</string>
+    <string name="tavo_import_done_none">None of the backup's items were imported</string>
+    <string name="tavo_import_not_imported">Tavo backup not imported</string>
+    <plurals name="tavo_count_imported">
+        <item quantity="one">%1$d imported</item>
+        <item quantity="other">%1$d imported</item>
+    </plurals>
+    <plurals name="tavo_count_skipped">
+        <item quantity="one">%1$d skipped</item>
+        <item quantity="other">%1$d skipped</item>
+    </plurals>
+    <plurals name="tavo_count_failed">
+        <item quantity="one">%1$d failed</item>
+        <item quantity="other">%1$d failed</item>
+    </plurals>
+    <string name="tavo_import_meta">%1$s · %2$s · %3$s · %4$s</string>
+    <string name="tavo_segment_imported">Imported %1$d</string>
+    <string name="tavo_segment_skipped">Skipped %1$d</string>
+    <string name="tavo_segment_failed">Failed %1$d</string>
+    <string name="tavo_import_another">Import another backup</string>
+    <string name="tavo_import_again">Import again</string>
+
+    <string name="tavo_chat_row_title">Chat with %1$s</string>
+    <plurals name="tavo_chat_messages">
+        <item quantity="one">%1$d message</item>
+        <item quantity="other">%1$d messages</item>
+    </plurals>
+    <string name="tavo_imported_copy">Imported as a copy</string>
+    <string name="tavo_imported_updated">Updated the one in your library</string>
+
+    <string name="tavo_skip_duplicate_left_out">Already in your library: you kept the one you have.</string>
+    <string name="tavo_skip_already_in_library">Already in your library.</string>
+    <string name="tavo_skip_api_keys">API keys aren't imported.</string>
+    <plurals name="tavo_skip_regex_scripts">
+        <item quantity="one">%1$d item · Gloriana can't import these yet.</item>
+        <item quantity="other">%1$d items · Gloriana can't import these yet.</item>
+    </plurals>
+
+    <string name="tavo_fail_damaged">Couldn't be read: this part of the backup is damaged.</string>
+    <string name="tavo_fail_missing_character">Its Character, %1$s, isn't in your library.</string>
+    <string name="tavo_fail_missing_character_unnamed">Its Character isn't in your library.</string>
+    <string name="tavo_fail_storage_full">There isn't enough storage.</string>
+    <string name="tavo_fail_could_not_save">Gloriana couldn't save it. Nothing was changed.</string>
+    <string name="tavo_fail_background_timeout">Background time ran out.</string>
+
+    <plurals name="tavo_storage_ran_out_headline">
+        <item quantity="one">Storage ran out, so %1$d item wasn't imported.</item>
+        <item quantity="other">Storage ran out, so %1$d items weren't imported.</item>
+    </plurals>
+    <string name="tavo_storage_ran_out_detail">Free some space, then import the backup again: it skips what's already there and asks about each Character already in.</string>
+    <plurals name="tavo_timeout_headline">
+        <item quantity="one">Background time ran out, so %1$d item wasn't imported.</item>
+        <item quantity="other">Background time ran out, so %1$d items weren't imported.</item>
+    </plurals>
+    <string name="tavo_timeout_detail">Android limits how long Gloriana works in the background. Import the backup again: it skips what's already there and asks about each Character already in.</string>
+
+    <string name="tavo_whole_cant_open_headline">%1$s couldn't be opened.</string>
+    <string name="tavo_whole_cant_open_detail">It may have been moved or deleted, or Gloriana may no longer have access to it.</string>
+    <string name="tavo_whole_not_tavo_headline">%1$s isn't a Tavo backup.</string>
+    <string name="tavo_whole_damaged_headline">%1$s is damaged and can't be read.</string>
+    <string name="tavo_whole_damaged_detail">Nothing was imported.</string>
+    <string name="tavo_whole_newer_headline">%1$s is from a newer Tavo (%2$s).</string>
+    <string name="tavo_whole_newer_detail">Gloriana reads backups up to Tavo %1$s. Nothing was imported.</string>
+    <string name="tavo_whole_storage_headline">There isn't enough storage to read %1$s.</string>
+    <string name="tavo_whole_storage_detail">It needs about %1$s free. Free some space, then import it again. Nothing was imported.</string>
+    <string name="tavo_size_mb">%1$s MB</string>
+    <string name="tavo_size_gb">%1$s GB</string>
+
+    <plurals name="snack_tavo_imported">
+        <item quantity="one">Tavo backup imported: %1$d item.</item>
+        <item quantity="other">Tavo backup imported: %1$d items.</item>
+    </plurals>
+    <plurals name="snack_tavo_imported_failed">
+        <item quantity="one">Tavo backup imported: %1$d item failed.</item>
+        <item quantity="other">Tavo backup imported: %1$d items failed.</item>
+    </plurals>
+    <string name="snack_tavo_not_imported">The Tavo backup wasn't imported.</string>
+    <plurals name="snack_tavo_timeout">
+        <item quantity="one">Background time ran out: %1$d item wasn't imported.</item>
+        <item quantity="other">Background time ran out: %1$d items weren't imported.</item>
+    </plurals>
+</resources>

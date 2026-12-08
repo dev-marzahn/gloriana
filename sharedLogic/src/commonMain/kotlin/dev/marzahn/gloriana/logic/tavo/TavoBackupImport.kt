@@ -15,11 +15,30 @@ enum class TavoItemKind {
   ApiKey,
 }
 
+sealed interface TavoImportedDetail {
+  data object New : TavoImportedDetail
+
+  data object Copied : TavoImportedDetail
+
+  data object Updated : TavoImportedDetail
+
+  data class ChatMessages(val count: Int) : TavoImportedDetail
+}
+
 data class TavoImportedItem(
   val name: String,
   val kind: TavoItemKind,
   val id: Uuid,
-  val updated: Boolean,
+  val detail: TavoImportedDetail,
+) {
+  val updated: Boolean get() = detail == TavoImportedDetail.Updated
+}
+
+data class TavoKindProgress(
+  val kind: TavoItemKind,
+  val done: Int,
+  val total: Int,
+  val active: Boolean,
 )
 
 enum class TavoSkipReason {
@@ -71,6 +90,8 @@ data class TavoBackupImportReport(
 
 class TavoImportProgress(
   val progress: TaskProgress,
+  val reading: Boolean,
+  val kinds: List<TavoKindProgress>,
   private val buildCutReport: () -> TavoBackupImportReport = { TavoBackupImportReport.Empty },
 ) {
   fun cutReport(): TavoBackupImportReport = buildCutReport()
@@ -90,6 +111,8 @@ sealed interface TavoBackupImportState {
   data class Running(
     val fileName: String,
     val progress: TaskProgress,
+    val reading: Boolean,
+    val kinds: List<TavoKindProgress>,
     val question: AlreadyInLibrary? = null,
   ) : TavoBackupImportState
 

@@ -19,7 +19,11 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlin.uuid.Uuid
 
-data class PresetsState(val listing: Listing<PresetSummary>, val imports: PresetImportState) {
+data class PresetsState(
+  val listing: Listing<PresetSummary>,
+  val imports: PresetImportState,
+  val otherImportRunning: Boolean,
+) {
   val isEmpty: Boolean
     get() = listing.loaded?.isEmpty() == true && imports.running == null &&
       imports.failures.isEmpty() && imports.waiting.isEmpty()
@@ -44,8 +48,16 @@ class PresetsViewModel(
 
   fun focused(delete: Deleted) = commands.deletions.handled(delete)
 
-  val state: StateFlow<PresetsState> = combine(source.listing, imports.state, ::PresetsState)
-    .stateIn(viewModelScope, WhileCollected, PresetsState(Listing.Loading, PresetImportState()))
+  val state: StateFlow<PresetsState> = combine(
+    source.listing,
+    imports.state,
+    imports.otherImportRunning,
+    ::PresetsState,
+  ).stateIn(
+    viewModelScope,
+    WhileCollected,
+    PresetsState(Listing.Loading, PresetImportState(), otherImportRunning = false),
+  )
 
   suspend fun openPagesWhileShown(open: (Uuid) -> Unit): Nothing = imports.openPagesWhileShown(open)
 

@@ -25,7 +25,7 @@ class TavoBackupImporter internal constructor(
     onProgress: (TavoImportProgress) -> Unit = {},
   ): TavoBackupImportOutcome = when (
     val opened = opener.openClosingOnCancel(file) { scanned ->
-      onProgress(TavoImportProgress(TaskProgress(done = 0, of = scanned)))
+      onProgress(TavoImportProgress(TaskProgress(done = 0, of = scanned), reading = true, kinds = emptyList()))
     }
   ) {
     is TavoBackupOpenResult.Failed -> TavoBackupImportOutcome.Failed(opened.problem)
@@ -57,13 +57,21 @@ class TavoBackupImporter internal constructor(
     val recorded = arrayOfNulls<FileImportResult>(plan.importable.size)
     val buildCut = { buildReport(plan, recorded.asList()) }
     var done = plan.preSkipped.size + plan.preFailed.size
-    onProgress(TavoImportProgress(TaskProgress(done = done, of = total), buildCut))
+    val cardProgress = {
+      val kinds = if (total > 0) {
+        listOf(TavoKindProgress(TavoItemKind.Character, done, total, active = done < total))
+      } else {
+        emptyList()
+      }
+      TavoImportProgress(TaskProgress(done = done, of = total), reading = false, kinds = kinds, buildCut)
+    }
+    onProgress(cardProgress())
     if (plan.importable.isEmpty()) return buildReport(plan, emptyList())
     val results = characters.import(plan.importable, alreadyInLibrary) { index, status ->
       if (status is FileImportStatus.Done) {
         recorded[index] = status.result
         done++
-        onProgress(TavoImportProgress(TaskProgress(done = done, of = total), buildCut))
+        onProgress(cardProgress())
       }
     }
     return buildReport(plan, results)
@@ -76,10 +84,12 @@ class TavoBackupImporter internal constructor(
     for (index in plan.importable.indices) {
       val name = plan.importable[index].name
       when (val result = results.getOrNull(index)) {
-        is FileImportResult.Imported ->
-          imported += TavoImportedItem(name, TavoItemKind.Character, result.id, updated = false)
+        is FileImportResult.Imported -> {
+          val detail = if (result.copied) TavoImportedDetail.Copied else TavoImportedDetail.New
+          imported += TavoImportedItem(name, TavoItemKind.Character, result.id, detail)
+        }
         is FileImportResult.Updated ->
-          imported += TavoImportedItem(name, TavoItemKind.Character, result.id, updated = true)
+          imported += TavoImportedItem(name, TavoItemKind.Character, result.id, TavoImportedDetail.Updated)
         FileImportResult.LeftOut ->
           skipped += TavoSkippedItem(name, TavoItemKind.Character, TavoSkipReason.DuplicateLeftOut)
         is FileImportResult.Failed ->

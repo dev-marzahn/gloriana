@@ -25,6 +25,7 @@ internal class TavoChatImporter(
     state: TavoRunState,
   ) {
     if (snapshot.conversations.isEmpty()) return
+    state.startKind(TavoItemKind.Chat)
     val defaults = chats.newChatDefaults()
     val context = ChatImportContext(
       database = database,
@@ -80,7 +81,12 @@ internal class TavoChatImporter(
     when (val saved = chatImport.import(imported)) {
       is ImportChatResult.Imported -> {
         context.existingFingerprints += fingerprint
-        state.imported += TavoImportedItem(work.label, TavoItemKind.Chat, saved.chatId, updated = false)
+        state.imported += TavoImportedItem(
+          work.label,
+          TavoItemKind.Chat,
+          saved.chatId,
+          TavoImportedDetail.ChatMessages(messages.size),
+        )
       }
       ImportChatResult.StorageFull -> {
         state.storageFull = true

@@ -80,6 +80,7 @@ internal class TavoDatabaseImporter(
     state: TavoRunState,
   ) {
     if (rows.isEmpty()) return
+    state.startKind(TavoItemKind.Character)
     val entriesByPath = archive.entries
       .filter { !it.isDirectory && !it.unsafe && !it.duplicate && it.path != null }
       .associateBy { it.path!! }
@@ -102,6 +103,8 @@ internal class TavoDatabaseImporter(
   }
 
   private suspend fun importPersonas(rows: List<TavoPersonaRow>, state: TavoRunState) {
+    if (rows.isEmpty()) return
+    state.startKind(TavoItemKind.Persona)
     for (row in rows) {
       importOnePersona(row, state)
       state.advance()
@@ -117,7 +120,7 @@ internal class TavoDatabaseImporter(
     when (val result = stores.personaImport.importOrFind(row.name, row.description)) {
       is PersonaImportResult.Imported -> {
         state.personaIds[row.id] = result.id
-        state.imported += TavoImportedItem(label, TavoItemKind.Persona, result.id, updated = false)
+        state.imported += TavoImportedItem(label, TavoItemKind.Persona, result.id, TavoImportedDetail.New)
       }
       is PersonaImportResult.AlreadyInLibrary -> {
         state.personaIds[row.id] = result.id
@@ -140,6 +143,7 @@ internal class TavoDatabaseImporter(
     state: TavoRunState,
   ) {
     if (rows.isNotEmpty()) {
+      state.startKind(TavoItemKind.Lorebook)
       val existing = existingLorebooks(stores.lorebooks)
       for (row in rows) {
         importOneLorebook(row, existing, state)
@@ -190,7 +194,7 @@ internal class TavoDatabaseImporter(
         existing[key] = saved.id
         state.lorebookIds[tavoId] = saved.id
         state.lorebookIdsByName.putIfAbsent(mapped.name, saved.id)
-        state.imported += TavoImportedItem(mapped.name, TavoItemKind.Lorebook, saved.id, updated = false)
+        state.imported += TavoImportedItem(mapped.name, TavoItemKind.Lorebook, saved.id, TavoImportedDetail.New)
       }
       LorebookSaveResult.StorageFull -> {
         state.storageFull = true
@@ -202,6 +206,7 @@ internal class TavoDatabaseImporter(
 
   private suspend fun importPresets(rows: List<TavoPresetRow>, state: TavoRunState) {
     if (rows.isEmpty()) return
+    state.startKind(TavoItemKind.Preset)
     val existing = existingPresets(stores.presets)
     for (row in rows) {
       importOnePreset(row, existing, state)
@@ -243,7 +248,7 @@ internal class TavoDatabaseImporter(
       is PresetImportResult.Imported -> {
         existing[key] = saved.id
         state.presetIds[tavoId] = saved.id
-        state.imported += TavoImportedItem(name, TavoItemKind.Preset, saved.id, updated = false)
+        state.imported += TavoImportedItem(name, TavoItemKind.Preset, saved.id, TavoImportedDetail.New)
       }
       is PresetImportResult.Failed -> {
         val reason = if (saved.reason == PresetImportFailure.StorageFull) {
@@ -285,12 +290,13 @@ private fun recordCharacterResult(
     is FileImportResult.Imported -> {
       state.characterIds[row.id] = result.id
       state.importedOrUpdatedCharacterIds += row.id
-      state.imported += TavoImportedItem(displayName, TavoItemKind.Character, result.id, updated = false)
+      val detail = if (result.copied) TavoImportedDetail.Copied else TavoImportedDetail.New
+      state.imported += TavoImportedItem(displayName, TavoItemKind.Character, result.id, detail)
     }
     is FileImportResult.Updated -> {
       state.characterIds[row.id] = result.id
       state.importedOrUpdatedCharacterIds += row.id
-      state.imported += TavoImportedItem(displayName, TavoItemKind.Character, result.id, updated = true)
+      state.imported += TavoImportedItem(displayName, TavoItemKind.Character, result.id, TavoImportedDetail.Updated)
     }
     FileImportResult.LeftOut -> {
       state.leftOutCharacterIds += row.id
@@ -409,9 +415,24 @@ internal class TavoRunState(
   val presetIds = mutableMapOf<Long, Uuid>()
   var storageFull = false
   private var done = 0
+  private var activeKind: TavoItemKind? = null
+  private val doneByKind = mutableMapOf<TavoItemKind, Int>()
+  private val totalsByKind = listOf(
+    TavoItemKind.Character to snapshot.characters.size,
+    TavoItemKind.Persona to snapshot.personas.size,
+    TavoItemKind.Lorebook to snapshot.lorebooks.size,
+    TavoItemKind.Preset to snapshot.presets.size,
+    TavoItemKind.Chat to snapshot.conversations.size,
+  ).filter { it.second > 0 }
+
+  fun startKind(kind: TavoItemKind) {
+    activeKind = kind
+    emitProgress()
+  }
 
   fun advance() {
     done++
+    activeKind?.let { kind -> doneByKind[kind] = (doneByKind[kind] ?: 0) + 1 }
     emitProgress()
   }
 
@@ -421,8 +442,12 @@ internal class TavoRunState(
     val snapshotImported = imported.toList()
     val snapshotSkipped = skipped.toList()
     val snapshotFailed = failed.toList()
+    val kindRows = totalsByKind.map { (kind, kindTotal) ->
+      val kindDone = doneByKind[kind] ?: 0
+      TavoKindProgress(kind, kindDone, kindTotal, active = kind == activeKind && kindDone < kindTotal)
+    }
     onProgress(
-      TavoImportProgress(TaskProgress(done = currentDone, of = total)) {
+      TavoImportProgress(TaskProgress(done = currentDone, of = total), reading = false, kinds = kindRows) {
         val remaining = snapshot.plannedItems.drop(currentDone).map { (name, kind) ->
           TavoFailedItem(name, kind, TavoItemFailure.BackgroundTimeRanOut)
         }

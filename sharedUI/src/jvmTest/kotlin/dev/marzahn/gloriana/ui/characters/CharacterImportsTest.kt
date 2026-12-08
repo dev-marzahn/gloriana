@@ -22,6 +22,7 @@ import dev.marzahn.gloriana.logic.tasks.TaskHold
 import dev.marzahn.gloriana.logic.tasks.BackgroundNotice
 import dev.marzahn.gloriana.logic.tasks.TaskProgress
 import dev.marzahn.gloriana.logic.tasks.TaskRunner
+import dev.marzahn.gloriana.ui.files.ActiveImports
 import dev.marzahn.gloriana.ui.messages.AppMessages
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.import_failed_some
@@ -160,10 +161,10 @@ class CharacterImportsTest {
 
   private fun imports(vararg steps: Pair<String, Step>): CharacterImports {
     val importer = ScriptedImporter(steps.toMap(), mapOf(oren to "Oren", wren to "Wren"))
-    return CharacterImports(importer, runner, scope, messages, log)
+    return CharacterImports(importer, runner, scope, messages, log, ActiveImports())
   }
 
-  private fun imported(id: Uuid) = Step.Result(FileImportResult.Imported(id))
+  private fun imported(id: Uuid) = Step.Result(FileImportResult.Imported(id, copied = false))
 
   private fun showLibrary(imports: CharacterImports): Job =
     scope.launch(start = CoroutineStart.UNDISPATCHED) { imports.openPagesWhileShown { opened += it } }
@@ -238,7 +239,7 @@ class CharacterImportsTest {
   @Test
   fun `a refused keep-alive shows the refused note while the import runs`() = runImportTest {
     val importer = ScriptedImporter(mapOf("slow.png" to Step.Hang), emptyMap())
-    val imports = CharacterImports(importer, runner, scope, messages, log)
+    val imports = CharacterImports(importer, runner, scope, messages, log, ActiveImports())
     assertEquals(false, imports.backgroundRefused.first())
     imports.start(listOf(NamedFile("slow.png")))
     importer.hanging.await()
@@ -254,7 +255,7 @@ class CharacterImportsTest {
     var answered: AlreadyInLibraryChoice? = null
     val ask = Step.Ask("Oren") { answer ->
       answered = answer.choice
-      FileImportResult.Imported(oren)
+      FileImportResult.Imported(oren, copied = false)
     }
     val imports = imports("oren.png" to ask)
     imports.start(listOf(NamedFile("oren.png")))
@@ -272,7 +273,7 @@ class CharacterImportsTest {
   fun `background time running out reports the files cut off`() = runImportTest {
     val steps = mapOf("oren.png" to imported(oren), "slow.png" to Step.Hang, "wren.json" to imported(wren))
     val importer = ScriptedImporter(steps, emptyMap())
-    val imports = CharacterImports(importer, runner, scope, messages, log)
+    val imports = CharacterImports(importer, runner, scope, messages, log, ActiveImports())
     imports.start(listOf(NamedFile("oren.png"), NamedFile("slow.png"), NamedFile("wren.json")))
     importer.hanging.await()
     keepAlive.losses().backgroundTimeRanOut()
@@ -286,7 +287,7 @@ class CharacterImportsTest {
   fun `background time running out cuts off a pick still waiting for the one before`() = runImportTest {
     val steps = mapOf("slow.png" to Step.Hang, "oren.png" to imported(oren))
     val importer = ScriptedImporter(steps, emptyMap())
-    val imports = CharacterImports(importer, runner, scope, messages, log)
+    val imports = CharacterImports(importer, runner, scope, messages, log, ActiveImports())
     imports.start(listOf(NamedFile("slow.png")))
     imports.start(listOf(NamedFile("oren.png")))
     importer.hanging.await()
@@ -306,7 +307,7 @@ class CharacterImportsTest {
   fun `a pick started while a cut-off import winds down is imported, not reported cut off`() = runImportTest {
     val steps = mapOf("slow.png" to Step.HangThenWindDownSlowly, "oren.png" to imported(oren))
     val importer = ScriptedImporter(steps, mapOf(oren to "Oren"))
-    val imports = CharacterImports(importer, runner, scope, messages, log)
+    val imports = CharacterImports(importer, runner, scope, messages, log, ActiveImports())
     imports.start(listOf(NamedFile("slow.png")))
     importer.hanging.await()
     keepAlive.losses().backgroundTimeRanOut()
@@ -347,11 +348,11 @@ class CharacterImportsTest {
 
   @Test
   fun `the import holds the process while it runs and says which file it is on and when it asks`() = runImportTest {
-    val ask = Step.Ask("Wren") { FileImportResult.Imported(wren) }
+    val ask = Step.Ask("Wren") { FileImportResult.Imported(wren, copied = false) }
     val imports = imports("oren.png" to imported(oren), "wren.json" to ask)
     imports.start(listOf(NamedFile("oren.png"), NamedFile("wren.json")))
     imports.state.first { it.question != null }
-    assertEquals(BackgroundNotice.ImportNeedsAnswer, keepAlive.shown().first())
+    assertEquals(BackgroundNotice.ImportNeedsAnswer(), keepAlive.shown().first())
     assertEquals(1, keepAlive.started)
     assertEquals(ProcessHold.Held, runner.processHold.value)
     imports.answer(AlreadyInLibraryAnswer(AlreadyInLibraryChoice.Copy))
@@ -362,7 +363,7 @@ class CharacterImportsTest {
   @Test
   fun `the import's notice moves on to the next file once one is done`() = runImportTest {
     val importer = ScriptedImporter(mapOf("oren.png" to imported(oren), "wren.json" to Step.Hang), emptyMap())
-    val imports = CharacterImports(importer, runner, scope, messages, log)
+    val imports = CharacterImports(importer, runner, scope, messages, log, ActiveImports())
     imports.start(listOf(NamedFile("oren.png"), NamedFile("wren.json")))
     importer.hanging.await()
     assertEquals(BackgroundNotice.Import(TaskProgress(done = 1, of = 2), replyChats = 0), keepAlive.shown().first())
