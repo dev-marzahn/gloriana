@@ -97,14 +97,24 @@ class MessagePipeline(
   }
 
   private suspend fun parseAndClassify(key: SwipeKey, markdown: String): ClassifiedHtml =
-    when (val result = RenderTree.parseMarkdown(markdown)) {
-      is RenderTreeResult.Failed -> ClassifiedHtml.Failed(result.reason)
-      is RenderTreeResult.Parsed -> {
-        val htmlHash = sha256Hex(result.tree.html)
-        val lookup = cache.getOrClassify(key, htmlHash) { TierClassifier.classify(result.tree) }
-        ClassifiedHtml.Ready(result.tree, htmlHash, lookup.tier)
-      }
+    parseAndClassifyWith(markdown) { tree, htmlHash ->
+      cache.getOrClassify(key, htmlHash) { TierClassifier.classify(tree) }.tier
     }
+
+  companion object {
+    fun renderStandalone(text: String): RenderedMessage =
+      when (val classified = parseAndClassifyWith(text) { tree, _ -> TierClassifier.classify(tree) }) {
+        is ClassifiedHtml.Failed -> RenderedMessage.Failed(RenderFailure.ParseFailed(classified.reason), rawText = text)
+        is ClassifiedHtml.Ready -> RenderedMessage.Rendered(
+          tier = classified.tier,
+          classifiedTier = classified.tier,
+          html = classified.tree.html,
+          htmlHash = classified.htmlHash,
+          tree = classified.tree,
+          rawText = text,
+        )
+      }
+  }
 
   @Suppress("TooGenericExceptionCaught")
   private suspend fun runDisplayRegex(swipe: MessageSwipe, chat: Chat): DisplayRegexResult = try {
@@ -120,4 +130,15 @@ private sealed interface ClassifiedHtml {
   data class Ready(val tree: RenderTree, val htmlHash: String, val tier: Tier) : ClassifiedHtml
 
   data class Failed(val reason: ParseFailureReason) : ClassifiedHtml
+}
+
+private inline fun parseAndClassifyWith(
+  markdown: String,
+  resolveTier: (RenderTree, String) -> Tier,
+): ClassifiedHtml = when (val result = RenderTree.parseMarkdown(markdown)) {
+  is RenderTreeResult.Failed -> ClassifiedHtml.Failed(result.reason)
+  is RenderTreeResult.Parsed -> {
+    val htmlHash = sha256Hex(result.tree.html)
+    ClassifiedHtml.Ready(result.tree, htmlHash, resolveTier(result.tree, htmlHash))
+  }
 }

@@ -41,6 +41,7 @@ import dev.marzahn.gloriana.ui.components.ButtonSize
 import dev.marzahn.gloriana.ui.components.GlorianaButton
 import dev.marzahn.gloriana.ui.components.Skeleton
 import dev.marzahn.gloriana.ui.components.SkeletonBlock
+import dev.marzahn.gloriana.ui.rendering.pipeline.MessagePipeline
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.chat_deleted_character_name
 import dev.marzahn.gloriana.ui.resources.chat_no_greeting
@@ -55,6 +56,7 @@ import dev.marzahn.gloriana.ui.theme.Bubble
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import dev.marzahn.gloriana.ui.theme.MotionToken
 import dev.marzahn.gloriana.ui.theme.lookShadow
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 import kotlin.uuid.Uuid
@@ -73,6 +75,11 @@ class BubbleActions(
   val onOpenSummary: () -> Unit,
 )
 
+internal class MessageRendering(
+  val pipeline: MessagePipeline = MessagePipeline(dispatcher = Dispatchers.Unconfined),
+  val debuggable: Boolean = false,
+)
+
 internal class BubbleContext(
   val speakerName: String,
   val page: ChatPage,
@@ -81,6 +88,7 @@ internal class BubbleContext(
   val latestCharacterMessageId: Uuid?,
   val actions: BubbleActions,
   val copy: (ShownMessage) -> Unit,
+  val rendering: MessageRendering = MessageRendering(),
 )
 
 @Composable
@@ -90,6 +98,7 @@ internal fun ChatMessages(
   actions: BubbleActions,
   list: LazyListState,
   modifier: Modifier = Modifier,
+  rendering: MessageRendering = MessageRendering(),
 ) {
   val atLatest by remember(list) { derivedStateOf { !list.canScrollBackward } }
   val newestFirst = page.messages.asReversed()
@@ -107,6 +116,7 @@ internal fun ChatMessages(
       latestCharacterMessageId = newestFirst.firstOrNull { !it.byUser }?.id,
       actions = actions,
       copy = { copier(listOf(it), CopiedText.OneMessage) },
+      rendering = rendering,
     )
     val lastCovered = page.summary.lastCoveredPosition.takeIf { page.summary.hasDivider }
     LazyColumn(

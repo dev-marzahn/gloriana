@@ -165,6 +165,7 @@ fun ChatScreen(route: ChatRoute, modifier: Modifier = Modifier, viewModel: ChatV
   val exports: ChatExports = koinInject()
   val ids: IdFactory = koinInject()
   val drafts: ChatDrafts = koinInject()
+  val rendering = rememberMessageRendering()
   DisposableEffect(viewModel, id) {
     viewModel.show(id)
     exports.runs.pageShown(id)
@@ -215,6 +216,7 @@ fun ChatScreen(route: ChatRoute, modifier: Modifier = Modifier, viewModel: ChatV
     chatActions(viewModel::on, panel, navigation),
     rememberChatTimes(),
     modifier,
+    rendering = rendering,
   )
 }
 
@@ -347,6 +349,7 @@ internal fun ChatContent(
   actions: ChatScreenActions,
   times: ChatTimes,
   modifier: Modifier = Modifier,
+  rendering: MessageRendering = MessageRendering(),
 ) {
   val list = rememberLazyListState()
   val showingSends = remember(actions, list) { actions.beforeEverySend(list::showLatestMessage) }
@@ -379,7 +382,7 @@ internal fun ChatContent(
             ChatHeader(ui.state, HeaderPanel(standing, standing && open), actions.header)
           }
           HorizontalDivider(thickness = 1.dp, color = GlorianaTheme.colors.borderSubtle)
-          ChatBody(ui, input, showingSends, list, Modifier.weight(1f))
+          ChatBody(ui, input, showingSends, list, rendering, Modifier.weight(1f))
         }
         if (standing && page != null) {
           StandingSidePanel(open) { ChatSettingsPanel(page, place.subpage, times, panel) }
@@ -397,6 +400,7 @@ private fun ChatBody(
   input: ComposerInput,
   actions: ChatScreenActions,
   list: LazyListState,
+  rendering: MessageRendering,
   modifier: Modifier = Modifier,
 ) {
   val spacing = GlorianaTheme.spacing
@@ -422,7 +426,7 @@ private fun ChatBody(
       )
       ChatPageState.Gone -> Spacer(Modifier.weight(1f))
       is ChatPageState.Shown -> {
-        ChatMessages(state.page, ui.work, actions.messages, list, column.weight(1f))
+        ChatMessages(state.page, ui.work, actions.messages, list, column.weight(1f), rendering)
         ComposerArea(state.page, ui, input, actions, column)
       }
     }

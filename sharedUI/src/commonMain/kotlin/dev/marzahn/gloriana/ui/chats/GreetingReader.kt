@@ -39,6 +39,7 @@ import dev.marzahn.gloriana.ui.components.GlorianaButton
 import dev.marzahn.gloriana.ui.components.tappable
 import dev.marzahn.gloriana.ui.picker.PickerExit
 import dev.marzahn.gloriana.ui.picker.PickerHeader
+import dev.marzahn.gloriana.ui.rendering.pipeline.MessagePipeline
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.greeting_next
 import dev.marzahn.gloriana.ui.resources.greeting_previous
@@ -103,7 +104,8 @@ fun ColumnScope.GreetingReader(
   ) { page ->
     val gutter = GlorianaTheme.gutter
     Box(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(gutter, spacing.s12)) {
-      MessageBody(greetings[page], GlorianaTheme.type.reading, colors.text)
+      val rendered = remember(greetings[page]) { MessagePipeline.renderStandalone(greetings[page]) }
+      MessageBody(rendered, GlorianaTheme.type.reading, colors.text, onLinkClick = DeferredLinkTap)
     }
   }
   ReaderFoot(position, greetings.lastIndex, step) { onUse(position) }

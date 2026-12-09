@@ -18,6 +18,7 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
@@ -28,6 +29,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -45,6 +47,11 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import dev.marzahn.gloriana.ui.rendering.native.NativeSpokenLabels
+import dev.marzahn.gloriana.ui.rendering.native.spokenNativeText
+import dev.marzahn.gloriana.ui.rendering.native.walkNativeTree
+import dev.marzahn.gloriana.ui.rendering.pipeline.MessageSwipe
+import dev.marzahn.gloriana.ui.rendering.pipeline.RenderedMessage
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.continuing
 import dev.marzahn.gloriana.ui.resources.hidden_label
@@ -54,6 +61,8 @@ import dev.marzahn.gloriana.ui.resources.message_image
 import dev.marzahn.gloriana.ui.resources.message_speaker_you
 import dev.marzahn.gloriana.ui.resources.message_spoken
 import dev.marzahn.gloriana.ui.resources.reply_writing
+import dev.marzahn.gloriana.ui.resources.task_done
+import dev.marzahn.gloriana.ui.resources.task_not_done
 import dev.marzahn.gloriana.ui.theme.Bubble
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import dev.marzahn.gloriana.ui.theme.Highlights
@@ -70,6 +79,11 @@ private val HiddenOutline = 1.dp
 private val RestOutline = 1.dp
 private val SelectedOutline = 2.dp
 private val SwipeShift = 30.dp
+
+private class RenderedForMessage(val messageId: kotlin.uuid.Uuid, val rendered: RenderedMessage) {
+  fun forMessage(message: ShownMessage): RenderedMessage? =
+    rendered.takeIf { messageId == message.id && (message.look.streaming || rendered.rawText == message.text) }
+}
 
 @Composable
 internal fun MessageBubble(
@@ -99,7 +113,7 @@ internal fun MessageBubble(
     ) {
       HiddenLabel()
     }
-    SwipeTransition(message) { shown -> MessageText(shown, frame.content, context.speakerName) }
+    SwipeTransition(message) { shown -> MessageText(shown, frame, context) }
     MessageEnd(message, context)
   }
 }
@@ -190,27 +204,58 @@ private fun sharedAxisX(motion: LookMotion, leavingBy: Int): ContentTransform =
     (slideOutHorizontally(motion.exit.tween()) { leavingBy } + fadeOut(motion.exit.tween()))
 
 @Composable
-private fun MessageText(message: ShownMessage, color: Color, speakerName: String) {
+private fun MessageText(message: ShownMessage, frame: Bubble, context: BubbleContext) {
   val streaming = message.look.streaming
   if (message.text.isEmpty() && !streaming) return
-  val speaker = if (message.byUser) stringResource(Res.string.message_speaker_you) else speakerName
-  val imageWithoutAlt = stringResource(Res.string.message_image)
-  val split = remember(message.text) { splitMessage(message.text) }
-  val words = remember(split, imageWithoutAlt) { split.spokenText(imageWithoutAlt) }
+  val speaker = if (message.byUser) stringResource(Res.string.message_speaker_you) else context.speakerName
+  val labels = NativeSpokenLabels(
+    imageWithoutAlt = stringResource(Res.string.message_image),
+    taskDone = stringResource(Res.string.task_done),
+    taskNotDone = stringResource(Res.string.task_not_done),
+  )
+  val swipe = remember(message.id, message.swipes?.index, message.text) {
+    MessageSwipe(messageId = message.id, swipeIndex = message.swipes?.index ?: 0, text = message.text)
+  }
+  val rendered by produceState<RenderedForMessage?>(
+    initialValue = null,
+    key1 = swipe,
+    key2 = context.page.chat,
+    key3 = context.rendering.pipeline,
+  ) {
+    value = RenderedForMessage(message.id, context.rendering.pipeline.render(swipe, context.page.chat))
+  }
+  val current = rendered?.forMessage(message)
+  val words = remember(current, message.text, labels) {
+    when (current) {
+      is RenderedMessage.Rendered -> spokenNativeText(walkNativeTree(current.tree), labels)
+      is RenderedMessage.Failed -> current.rawText
+      null -> message.text
+    }
+  }
   val spokenAs = if (message.hidden) Res.string.hidden_spoken else Res.string.message_spoken
   val spoken = if (words.isEmpty()) speaker else stringResource(spokenAs, speaker, words)
   val progress = streamingState(message.look)
-  MessageBody(
-    split,
-    GlorianaTheme.type.message,
-    color,
-    Modifier.clearAndSetSemantics {
-      contentDescription = spoken
-      if (progress != null) stateDescription = progress
-    },
-    writing = streaming,
-    highlights = if (message.hidden) Highlights(color, color) else GlorianaTheme.chat.highlights,
-  )
+  val semanticsModifier = Modifier.clearAndSetSemantics {
+    contentDescription = spoken
+    if (progress != null) stateDescription = progress
+  }
+  if (current == null) {
+    Box(semanticsModifier) {
+      Text(message.text, style = GlorianaTheme.type.message, color = frame.content)
+    }
+  } else {
+    MessageBody(
+      rendered = current,
+      style = GlorianaTheme.type.message,
+      color = frame.content,
+      onLinkClick = DeferredLinkTap,
+      modifier = semanticsModifier,
+      writing = streaming,
+      highlights = if (message.hidden) Highlights(frame.content, frame.content) else GlorianaTheme.chat.highlights,
+      panel = frame.container,
+      debuggable = context.rendering.debuggable,
+    )
+  }
 }
 
 @Composable

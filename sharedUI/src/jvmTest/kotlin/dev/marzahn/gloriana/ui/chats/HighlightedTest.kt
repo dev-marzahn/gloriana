@@ -3,9 +3,17 @@ package dev.marzahn.gloriana.ui.chats
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontStyle
+import dev.marzahn.gloriana.ui.rendering.native.NativeBlock
+import dev.marzahn.gloriana.ui.rendering.native.NativeTextConfig
+import dev.marzahn.gloriana.ui.rendering.native.buildNativeText
+import dev.marzahn.gloriana.ui.rendering.native.walkNativeTree
+import dev.marzahn.gloriana.ui.rendering.tree.RenderTree
+import dev.marzahn.gloriana.ui.rendering.tree.RenderTreeResult
 import dev.marzahn.gloriana.ui.theme.Highlights
+import dev.marzahn.gloriana.ui.theme.LightLookColors
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertIs
 
 private val Dialogue = Color(0xFF0000FF)
 private val Narration = Color(0xFF808080)
@@ -13,6 +21,24 @@ private val Colours = Highlights(dialogue = Dialogue, narration = Narration)
 
 class HighlightedTest {
   private class Look(val text: String, val color: Color?, val italic: Boolean)
+
+  private fun highlightedTree(markdown: String): AnnotatedString {
+    val tree = assertIs<RenderTreeResult.Parsed>(RenderTree.parseMarkdown(markdown)).tree
+    val block = assertIs<NativeBlock.TextBlock>(walkNativeTree(tree).first())
+    return buildNativeText(
+      inlines = block.inlines,
+      config = NativeTextConfig(
+        colors = LightLookColors,
+        surface = LightLookColors.raised,
+        baseColor = LightLookColors.text,
+        highlights = Colours,
+        opensInBrowser = "Opens in browser",
+        taskDone = "Done",
+        taskNotDone = "Not done",
+        onLinkClick = {},
+      ),
+    ).text
+  }
 
   private fun AnnotatedString.lookOf(part: String): Look {
     val start = text.indexOf(part)
@@ -28,7 +54,7 @@ class HighlightedTest {
 
   @Test
   fun dialogueKeepsItsStraightOrCurlyQuotesAndTakesTheDialogueColour() {
-    val shown = highlighted("She said \"Stay.\" Then “Go.”", Colours)
+    val shown = highlightedTree("She said \"Stay.\" Then “Go.”")
 
     assertEquals("She said \"Stay.\" Then “Go.”", shown.text)
     assertLook(shown, "\"Stay.\"", Dialogue, italic = false)
@@ -37,8 +63,17 @@ class HighlightedTest {
   }
 
   @Test
+  fun qElementTakesTheDialogueColourWithCurlyQuotes() {
+    val shown = highlightedTree("She said <q>Stay.</q> Then left.")
+
+    assertEquals("She said “Stay.” Then left.", shown.text)
+    assertLook(shown, "“Stay.”", Dialogue, italic = false)
+    assertLook(shown, "She said", null, italic = false)
+  }
+
+  @Test
   fun narrationDropsItsAsterisksAndIsItalicInTheNarrationColour() {
-    val shown = highlighted("*She waits.* Then nothing.", Colours)
+    val shown = highlightedTree("*She waits.* Then nothing.")
 
     assertEquals("She waits. Then nothing.", shown.text)
     assertLook(shown, "She waits.", Narration, italic = true)
@@ -47,7 +82,7 @@ class HighlightedTest {
 
   @Test
   fun aQuoteInsideNarrationTakesTheDialogueColourAndKeepsTheItalics() {
-    val shown = highlighted("*She whispers \"now\" and goes.*", Colours)
+    val shown = highlightedTree("*She whispers \"now\" and goes.*")
 
     assertEquals("She whispers \"now\" and goes.", shown.text)
     assertLook(shown, "\"now\"", Dialogue, italic = true)
@@ -57,7 +92,7 @@ class HighlightedTest {
   @Test
   fun anUnclosedMarkShowsAsWrittenAndPlain() {
     listOf("*She starts to", "\"Wait, I", "“Wait").forEach { written ->
-      val shown = highlighted(written, Colours)
+      val shown = highlightedTree(written)
 
       assertEquals(written, shown.text)
       assertEquals(emptyList(), shown.spanStyles)
@@ -65,52 +100,11 @@ class HighlightedTest {
   }
 
   @Test
-  fun aMarkClosedOnlyAfterABlankLineStaysAsWritten() {
-    listOf("*one\n\ntwo*", "*one\r\n\r\ntwo*", "*one\n \ntwo*", "\"one\n\t\ntwo\"").forEach { written ->
-      val shown = highlighted(written, Colours)
-
-      assertEquals(written, shown.text)
-      assertEquals(emptyList(), shown.spanStyles, "spans in ${written.replace("\n", "\\n")}")
-    }
-  }
-
-  @Test
-  fun aHighlightAcrossAnImageKeepsItsLookOnEitherSide() {
-    val message = splitMessage("*She holds up ![a map](map.png) and smiles.*")
-    val parts = message.parts.filterIsInstance<MessagePart.Words>()
-
-    val before = message.highlightedWords(parts.first().range, Colours)
-    val after = message.highlightedWords(parts.last().range, Colours)
-
-    assertEquals("She holds up", before.text)
-    assertLook(before, "She holds up", Narration, italic = true)
-    assertEquals("and smiles.", after.text)
-    assertLook(after, "and smiles.", Narration, italic = true)
-  }
-
-  @Test
-  fun marksInsideImageMarkupPairWithNothing() {
-    val text = "*waves* ![](https://h/a*b.png) She *smiles* softly. <img src=\"u.png\" alt='a \"b'> \"Hi,\" she says."
-    val message = splitMessage(text)
-    val parts = message.parts.filterIsInstance<MessagePart.Words>()
-
-    val between = message.highlightedWords(parts[1].range, Colours)
-    val last = message.highlightedWords(parts.last().range, Colours)
-
-    assertEquals("She smiles softly.", between.text)
-    assertLook(between, "She", null, italic = false)
-    assertLook(between, "smiles", Narration, italic = true)
-    assertEquals("\"Hi,\" she says.", last.text)
-    assertLook(last, "\"Hi,\"", Dialogue, italic = false)
-    assertLook(last, "she says.", null, italic = false)
-  }
-
-  @Test
   fun doubleAsterisksAreNotNarration() {
-    val shown = highlighted("**loud** and *soft*", Colours)
+    val shown = highlightedTree("**loud** and *soft*")
 
-    assertEquals("**loud** and soft", shown.text)
-    assertLook(shown, "**loud**", null, italic = false)
+    assertEquals("loud and soft", shown.text)
+    assertLook(shown, "loud", null, italic = false)
     assertLook(shown, "soft", Narration, italic = true)
   }
 }

@@ -1,9 +1,7 @@
 package dev.marzahn.gloriana.ui.chats
 
-import androidx.compose.ui.text.AnnotatedString
 import dev.marzahn.gloriana.ui.characters.fields.ImageMark
 import dev.marzahn.gloriana.ui.characters.fields.imageMarks
-import dev.marzahn.gloriana.ui.theme.Highlights
 
 private const val OBJECT_REPLACEMENT_CODE = 0xFFFC
 private val ObjectReplacement = Char(OBJECT_REPLACEMENT_CODE)
@@ -17,18 +15,12 @@ sealed interface MessagePart {
 class SplitMessage internal constructor(val parts: List<MessagePart>, imagesAsObjects: String) {
   private val marked = MarkedText(imagesAsObjects)
 
-  fun highlightedWords(words: IntRange, highlights: Highlights): AnnotatedString =
-    marked.highlighted(highlights, words)
-
   fun <T> read(words: (String) -> T, image: (MessagePart.Image) -> T): List<T> = parts.map { part ->
     when (part) {
       is MessagePart.Words -> words(marked.unstyled(part.range))
       is MessagePart.Image -> image(part)
     }
   }
-
-  fun spokenText(imageWithoutAlt: String): String =
-    read(words = { it }, image = { it.alt.ifBlank { imageWithoutAlt } }).joinToString(" ")
 }
 
 fun splitMessage(text: String): SplitMessage {
@@ -56,6 +48,6 @@ private fun MutableList<MessagePart>.addWords(text: String, from: Int, to: Int, 
 
 private fun imagesAsObjects(text: String, images: List<ImageMark>): String {
   val scanned = text.toCharArray()
-  images.forEach { scanned.fill(ObjectReplacement,it.range.first, it.range.last + 1) }
+  images.forEach { scanned.fill(ObjectReplacement, it.range.first, it.range.last + 1) }
   return scanned.concatToString()
 }

@@ -14,10 +14,6 @@ private const val FAULT_PREFIX = "fault."
 private const val ON = "on"
 private const val KILLED_BY_FAULT_POINT = 1
 
-fun interface DebuggableBuild {
-  fun isDebuggable(): Boolean
-}
-
 enum class FaultAction(val key: String) {
   Fail("fail"),
   Kill("kill"),
