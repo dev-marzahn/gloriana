@@ -171,19 +171,20 @@ class ReorderListsTest {
     }
   }
 
-  private fun ComposeUiTest.dragRowDown(first: String, second: String) {
+  private fun ComposeUiTest.longPressDragRowDown(first: String, second: String) {
     val firstRow = onAllNodes(hasText(first)).onFirst()
     val pitch = onAllNodes(hasText(second)).onFirst().fetchSemanticsNode().boundsInRoot.top -
       firstRow.fetchSemanticsNode().boundsInRoot.top
     firstRow.performTouchInput {
       down(center)
+      advanceEventTime(viewConfiguration.longPressTimeoutMillis + 100L)
       repeat(10) { moveBy(Offset(0f, pitch * 1.4f / 10f)) }
       up()
     }
   }
 
   @Test
-  fun draggingAnywhereOnAPresetRowInReorderModeMovesItAndOpensNothing() = runComposeUiTest {
+  fun longPressingAPresetRowInReorderModeMovesItAndOpensNothing() = runComposeUiTest {
     LiveLibrary.use { library ->
       val shipped = library.defaultPreset().name
       val added = library.importedPreset("Vivid")
@@ -195,14 +196,14 @@ class ReorderListsTest {
       tap(reorderButton(Res.string.library_kind_presets))
       waitFor(doneButton())
       assertTrue(onAllNodes(hasText(shipped) and hasClickAction()).fetchSemanticsNodes().isEmpty())
-      dragRowDown(shipped, added)
+      longPressDragRowDown(shipped, added)
 
       waitUntil(timeoutMillis = WAIT_MILLIS) { library.presetNames() == listOf(added, shipped) }
     }
   }
 
   @Test
-  fun draggingAnywhereOnAConnectionRowInReorderModeMovesItAndOpensNothing() = runComposeUiTest {
+  fun longPressingAConnectionRowInReorderModeMovesItAndOpensNothing() = runComposeUiTest {
     LiveLibrary.use { library ->
       library.created("Alpha")
       library.created("Beta")
@@ -213,7 +214,7 @@ class ReorderListsTest {
       tap(reorderButton(Res.string.settings_group_connections))
       waitFor(doneButton())
       assertTrue(onAllNodes(hasText("Alpha") and hasClickAction()).fetchSemanticsNodes().isEmpty())
-      dragRowDown("Alpha", "Beta")
+      longPressDragRowDown("Alpha", "Beta")
 
       waitUntil(timeoutMillis = WAIT_MILLIS) { library.connectionNames() == listOf("Beta", "Alpha") }
     }
