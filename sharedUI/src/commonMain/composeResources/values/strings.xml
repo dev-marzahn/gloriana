@@ -301,6 +301,8 @@
     <string name="task_not_done">Not done</string>
     <string name="details_expanded">Expanded</string>
     <string name="details_collapsed">Collapsed</string>
+    <string name="reasoning_title">Reasoning</string>
+    <string name="reasoning_streaming">Reasoning…</string>
     <string name="debug_tier_native">Tier 1 · Native</string>
     <string name="debug_tier_web">Tier 2 · Web</string>
     <string name="debug_tier_failed">Tier 1 · Fallback</string>

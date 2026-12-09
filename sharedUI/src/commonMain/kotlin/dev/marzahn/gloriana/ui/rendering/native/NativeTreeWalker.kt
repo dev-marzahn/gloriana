@@ -64,9 +64,14 @@ internal fun textBlockWithImages(
   return blocks
 }
 
+internal fun detailsSummaryInlines(element: Element): List<NativeInline> =
+  element.children().firstOrNull { it.normalName() == "summary" }
+    ?.let { collectInlinesOnly(it.childNodes()) }
+    .orEmpty()
+
 private fun detailsBlock(element: Element, css: BlockCss): NativeBlock.Details {
   val summaryElement = element.children().firstOrNull { it.normalName() == "summary" }
-  val summaryInlines = summaryElement?.let { collectInlinesOnly(it.childNodes()) }.orEmpty()
+  val summaryInlines = detailsSummaryInlines(element)
   val bodyNodes = element.childNodes().filter { it !== summaryElement }
   return NativeBlock.Details(
     summary = summaryInlines,

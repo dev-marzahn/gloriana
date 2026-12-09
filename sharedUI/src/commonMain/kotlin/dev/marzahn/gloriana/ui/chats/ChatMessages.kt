@@ -36,6 +36,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import dev.marzahn.gloriana.logic.rendering.storage.BlockKind
 import dev.marzahn.gloriana.ui.components.ButtonKind
 import dev.marzahn.gloriana.ui.components.ButtonSize
 import dev.marzahn.gloriana.ui.components.GlorianaButton
@@ -74,6 +75,7 @@ class BubbleActions(
   val onOpenLog: (Uuid) -> Unit,
   val onOpenSummary: () -> Unit,
   val onRunChatScripts: () -> Unit,
+  val onSetBlockOpen: (BlockKind, Boolean) -> Unit,
 )
 
 internal class MessageRendering(

@@ -3,6 +3,8 @@ package dev.marzahn.gloriana.ui.chats
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import dev.marzahn.gloriana.logic.app.ProblemLog
+import dev.marzahn.gloriana.logic.app.failingAs
 import dev.marzahn.gloriana.logic.chat.ChatRepository
 import dev.marzahn.gloriana.logic.chat.MessageActions
 import dev.marzahn.gloriana.logic.chat.fork.ChatFork
@@ -12,6 +14,8 @@ import dev.marzahn.gloriana.logic.generation.ImpersonationWriter
 import dev.marzahn.gloriana.logic.generation.MessageRemovals
 import dev.marzahn.gloriana.logic.generation.ReplyWriter
 import dev.marzahn.gloriana.logic.keys.KeyVault
+import dev.marzahn.gloriana.logic.rendering.storage.BlockKind
+import dev.marzahn.gloriana.logic.rendering.storage.BlockStateRepository
 import dev.marzahn.gloriana.logic.rendering.storage.ChatScriptsAllowed
 import dev.marzahn.gloriana.logic.rendering.storage.RenderingTier
 import dev.marzahn.gloriana.logic.rendering.storage.TierOverrideRepository
@@ -141,11 +145,15 @@ sealed interface ChatIntent {
 
   sealed interface Display : OnPage
 
-  data class SetChatTierOverride(val tier: RenderingTier?) : Display
+  sealed interface DrawWrite : Display
 
-  data class SetChatScriptsAllowed(val allowed: Boolean) : Display
+  data class SetChatTierOverride(val tier: RenderingTier?) : DrawWrite
 
-  data object RunChatScripts : Display
+  data class SetChatScriptsAllowed(val allowed: Boolean) : DrawWrite
+
+  data object RunChatScripts : DrawWrite
+
+  data class SetBlockOpen(val kind: BlockKind, val open: Boolean) : Display
 }
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -161,6 +169,8 @@ class ChatViewModel(
   private val summaryScheduler: SummaryScheduler,
   private val tierOverrides: TierOverrideRepository,
   private val chatScriptsAllowed: ChatScriptsAllowed,
+  private val blockStates: BlockStateRepository,
+  private val problems: ProblemLog,
   pages: ChatPageSource,
   chatFork: ChatFork,
   messageActions: MessageActions,
@@ -253,7 +263,7 @@ class ChatViewModel(
       intent is ChatIntent.Lorebooks -> onLorebooks(page, intent)
       intent is ChatIntent.Renaming -> renamer.on(page, intent)
       intent is ChatIntent.Summary -> onSummary(page, intent)
-      intent is ChatIntent.Display -> work.drawOverrides.onDisplay(page, intent)
+      intent is ChatIntent.Display -> onDisplay(page, intent)
       page.writing -> Unit
       intent is ChatIntent.Export -> export(id, intent.target)
       intent == ChatIntent.AskToDelete -> deletion.ask()
@@ -278,6 +288,17 @@ class ChatViewModel(
         page.summary.shownFailure?.let { dismissals.dismissFailure(id, it.id) }
       ChatIntent.DismissPresetSummaryWarning ->
         page.summary.presetLeftOut?.let { dismissals.dismissPreset(id, it.occurrenceId) }
+    }
+  }
+
+  private fun onDisplay(page: ChatPage, intent: ChatIntent.Display) {
+    when (intent) {
+      is ChatIntent.DrawWrite -> work.drawOverrides.onDisplay(page, intent)
+      is ChatIntent.SetBlockOpen -> viewModelScope.launch {
+        failingAs({ problems.record("Block state could not be saved", it) }) {
+          blockStates.setOpen(page.chat.id, intent.kind, intent.open)
+        }
+      }
     }
   }
 

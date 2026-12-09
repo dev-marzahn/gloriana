@@ -273,7 +273,7 @@ class ChatContainerTransformTest {
 
   private fun chatActions(navigator: ShellNavigator) = ChatScreenActions(
     header = HeaderActions({ navigator.pop(Destination.Chats) }, { _, _ -> }),
-    messages = BubbleActions({}, {}, {}, {}, {}, {}),
+    messages = BubbleActions({}, {}, {}, {}, {}, {}, { _, _ -> }),
     composer = ComposerActions({}, {}, {}, {}, { it() }),
     notes = NoteActions({}, {}, {}, {}, {}, SummaryNoteActions({}, {}, {}, {}, {}, {})),
     panel = { PanelActions({}, {}, {}, { _, _ -> }, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}) },

@@ -122,6 +122,7 @@ class ChatScreenTest {
       onOpenLog = { recorded.openedLogs += it },
       onOpenSummary = {},
       onRunChatScripts = {},
+      onSetBlockOpen = { _, _ -> },
     ),
     composer = ComposerActions(
       onSend = { recorded.sent++ },

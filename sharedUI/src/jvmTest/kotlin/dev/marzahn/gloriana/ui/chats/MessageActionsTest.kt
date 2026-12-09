@@ -161,6 +161,7 @@ class MessageActionsTest {
       onOpenLog = {},
       onOpenSummary = {},
       onRunChatScripts = {},
+      onSetBlockOpen = { _, _ -> },
     ),
     composer = ComposerActions({}, {}, {}, {}, { it() }),
     notes = NoteActions({}, {}, {}, {}, { screen.sent += it }, SummaryNoteActions({}, {}, {}, {}, {}, {})),

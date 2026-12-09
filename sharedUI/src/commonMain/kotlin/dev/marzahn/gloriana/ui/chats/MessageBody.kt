@@ -22,6 +22,8 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
 import dev.marzahn.gloriana.logic.debug.DebuggableBuild
 import dev.marzahn.gloriana.ui.navigation.noMotion
+import dev.marzahn.gloriana.ui.rendering.blocks.BlockStates
+import dev.marzahn.gloriana.ui.rendering.blocks.rememberLocalBlockStates
 import dev.marzahn.gloriana.ui.rendering.native.NativeMessage
 import dev.marzahn.gloriana.ui.rendering.pipeline.MessagePipeline
 import dev.marzahn.gloriana.ui.rendering.pipeline.MessageSwipe
@@ -95,6 +97,7 @@ internal fun MessageBody(
   panel: Color = GlorianaTheme.chat.characterBubble.container,
   debuggable: Boolean = false,
   overrideSource: TierOverrideSource = TierOverrideSource.None,
+  blockStates: BlockStates = rememberLocalBlockStates(),
   webTier: @Composable (RenderedMessage.Rendered) -> Unit = {
     Tier2SnapshotMessage(it, style, color, contentModifier = contentModifier)
   },
@@ -126,6 +129,7 @@ internal fun MessageBody(
                 panel = panel,
                 highlights = highlights,
                 writing = writing,
+                blockStates = blockStates,
               )
               if (!writing && overrideSource != TierOverrideSource.None) {
                 NativeOverrideFooter(overrideSource)

@@ -315,6 +315,7 @@ private fun chatActions(on: (ChatIntent) -> Unit, panel: PanelControl, navigatio
       navigation.onOpenLog,
       navigation.onOpenSummary,
       onRunChatScripts = { on(ChatIntent.RunChatScripts) },
+      onSetBlockOpen = { kind, open -> on(ChatIntent.SetBlockOpen(kind, open)) },
     ),
     composer = ComposerActions(
       onSend = { on(ChatIntent.Send) },

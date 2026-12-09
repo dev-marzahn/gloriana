@@ -25,6 +25,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import dev.marzahn.gloriana.ui.chats.StreamingCursor
 import dev.marzahn.gloriana.ui.images.WrittenImage
+import dev.marzahn.gloriana.ui.rendering.blocks.BlockStates
+import dev.marzahn.gloriana.ui.rendering.blocks.rememberLocalBlockStates
 import dev.marzahn.gloriana.ui.rendering.tree.RenderTree
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import dev.marzahn.gloriana.ui.theme.Highlights
@@ -40,6 +42,7 @@ internal data class NativeRenderContext(
   val highlights: Highlights,
   val onLinkClick: (String) -> Unit,
   val defaultAlign: TextAlign? = null,
+  val blockStates: BlockStates,
 )
 
 @Composable
@@ -52,6 +55,7 @@ fun NativeMessage(
   panel: Color = GlorianaTheme.chat.characterBubble.container,
   highlights: Highlights = GlorianaTheme.chat.highlights,
   writing: Boolean = false,
+  blockStates: BlockStates = rememberLocalBlockStates(),
 ) {
   val blocks = remember(tree) { walkNativeTree(tree) }
   val context = NativeRenderContext(
@@ -60,6 +64,7 @@ fun NativeMessage(
     surface = panel,
     highlights = highlights,
     onLinkClick = onLinkClick,
+    blockStates = blockStates,
   )
   if (blocks.isEmpty()) {
     if (writing) Box(modifier) { StreamingCursor() }

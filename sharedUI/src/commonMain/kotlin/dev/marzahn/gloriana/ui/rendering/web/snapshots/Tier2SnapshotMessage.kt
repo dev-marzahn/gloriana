@@ -45,8 +45,11 @@ import androidx.compose.ui.unit.sp
 import dev.marzahn.gloriana.ui.components.ButtonKind
 import dev.marzahn.gloriana.ui.components.ButtonSize
 import dev.marzahn.gloriana.ui.components.GlorianaButton
+import dev.marzahn.gloriana.ui.rendering.blocks.applyBlockStates
+import dev.marzahn.gloriana.ui.rendering.blocks.rememberLocalBlockStates
 import dev.marzahn.gloriana.ui.rendering.pipeline.RenderedMessage
 import dev.marzahn.gloriana.ui.rendering.pipeline.TierOverrideSource
+import dev.marzahn.gloriana.ui.rendering.pipeline.sha256Hex
 import dev.marzahn.gloriana.ui.rendering.web.document.WebDocument
 import dev.marzahn.gloriana.ui.rendering.web.document.WebPage
 import dev.marzahn.gloriana.ui.rendering.web.live.LiveWebCoordinator
@@ -108,7 +111,7 @@ fun Tier2SnapshotMessage(
   color: Color,
   modifier: Modifier = Modifier,
   contentModifier: Modifier = Modifier,
-  display: WebTierDisplay = WebTierDisplay(onRunScripts = {}),
+  display: WebTierDisplay = WebTierDisplay(onRunScripts = {}, blockStates = rememberLocalBlockStates()),
   renderer: SnapshotRenderer = koinInject(),
   cache: SnapshotCache = koinInject(),
   liveCoordinator: LiveWebCoordinator = koinInject(),
@@ -212,16 +215,22 @@ private fun SnapshotContent(
   contentModifier: Modifier = Modifier,
 ) {
   val scriptStatus = display.javaScript.scriptStatus(hasScript)
+  val effectiveTree = remember(rendered.tree, display.blockStates) {
+    applyBlockStates(rendered.tree, display.blockStates)
+  }
+  val effectiveHtmlHash = remember(rendered.htmlHash, effectiveTree) {
+    if (effectiveTree === rendered.tree) rendered.htmlHash else sha256Hex(effectiveTree.html)
+  }
   val javaScriptRequested = display.javaScript.requestsJavaScript(hasScript)
   val key = SnapshotKey(
-    htmlHash = rendered.htmlHash,
+    htmlHash = effectiveHtmlHash,
     textColorArgb = textColorArgb,
     javaScriptRequested = javaScriptRequested,
   )
-  val buildPage = remember(rendered.htmlHash, environment, textColorArgb) {
+  val buildPage = remember(effectiveHtmlHash, environment, textColorArgb) {
     suspend {
       val headStyle = SnapshotDocument.baseStylesheet(environment, textColorArgb)
-      withContext(Dispatchers.Default) { WebDocument.build(rendered.tree, headStyle) }
+      withContext(Dispatchers.Default) { WebDocument.build(effectiveTree, headStyle) }
     }
   }
   val state = rememberSnapshotUiState(

@@ -53,6 +53,7 @@ class ShownMessagesTest {
       SwipePlace(1, 1, true),
       null,
       position = null,
+      reasoning = "",
     )
     assertEquals(expected, shown.last())
     assertEquals(3, shown.size)

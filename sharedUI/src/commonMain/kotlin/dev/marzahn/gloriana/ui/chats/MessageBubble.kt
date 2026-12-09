@@ -47,6 +47,9 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import dev.marzahn.gloriana.ui.navigation.noMotion
+import dev.marzahn.gloriana.ui.rendering.blocks.BlockStates
+import dev.marzahn.gloriana.ui.rendering.blocks.ReasoningBlock
+import dev.marzahn.gloriana.ui.rendering.blocks.rememberBlockStates
 import dev.marzahn.gloriana.ui.rendering.native.NativeSpokenLabels
 import dev.marzahn.gloriana.ui.rendering.native.spokenNativeText
 import dev.marzahn.gloriana.ui.rendering.native.walkNativeTree
@@ -110,13 +113,23 @@ internal fun MessageBubble(
     ) {
       HiddenLabel()
     }
+    val blockStates = rememberBlockStates(context.page.display.blockStates, context.actions.onSetBlockOpen)
     SwipeTransition(message) { shown ->
       val shownRendered = if (shown.id == message.id && shown.swipes?.index == message.swipes?.index) {
         rendered
       } else {
         rememberRenderedMessage(shown, context)
       }
-      MessageText(shown, shownRendered, frame, context)
+      Column(verticalArrangement = Arrangement.spacedBy(GlorianaTheme.spacing.s8)) {
+        if (shown.reasoning.isNotEmpty()) {
+          ReasoningBlock(
+            reasoning = shown.reasoning,
+            streaming = shown.look.streaming && shown.text.isEmpty(),
+            blockStates = blockStates,
+          )
+        }
+        MessageText(shown, shownRendered, frame, context, blockStates)
+      }
     }
     MessageEnd(message, context)
   }
@@ -215,6 +228,7 @@ private fun MessageText(
   current: RenderedMessage?,
   frame: Bubble,
   context: BubbleContext,
+  blockStates: BlockStates,
 ) {
   val streaming = message.look.streaming
   if (message.text.isEmpty() && !streaming) return
@@ -225,6 +239,7 @@ private fun MessageText(
     javaScript = display.javaScript,
     overrideSource = overrideSource,
     onRunScripts = context.actions.onRunChatScripts,
+    blockStates = blockStates,
   )
   if (current == null) {
     Box(semanticsModifier) {
@@ -242,6 +257,7 @@ private fun MessageText(
       panel = frame.container,
       debuggable = context.rendering.debuggable,
       overrideSource = overrideSource,
+      blockStates = blockStates,
       webTier = {
         Tier2SnapshotMessage(
           rendered = it,

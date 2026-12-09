@@ -19,6 +19,7 @@ import dev.marzahn.gloriana.logic.generation.ReplyWriter
 import dev.marzahn.gloriana.logic.generation.SummaryLeftOutOccurrence
 import dev.marzahn.gloriana.logic.presets.PresetRepository
 import dev.marzahn.gloriana.logic.presets.StoredPreset
+import dev.marzahn.gloriana.logic.rendering.storage.BlockStateRepository
 import dev.marzahn.gloriana.logic.rendering.storage.ChatScriptsAllowed
 import dev.marzahn.gloriana.logic.rendering.storage.TierOverrideRepository
 import dev.marzahn.gloriana.logic.settings.JavaScriptLevel
@@ -67,6 +68,7 @@ class ChatPageSource(
   private val dismissals: SummaryWarningDismissals,
   private val tierOverrides: TierOverrideRepository,
   private val chatScriptsAllowed: ChatScriptsAllowed,
+  private val blockStates: BlockStateRepository,
   private val javaScriptLevels: JavaScriptLevels,
   private val javaScriptGate: JavaScriptGate,
   private val problems: ProblemLog,
@@ -133,6 +135,7 @@ class ChatPageSource(
       tierOverrides.observeChatOverride(chatId).catch { emit(null) },
       tierOverrides.observeMessageOverrides(chatId).catch { emit(emptyMap()) },
       policy,
+      blockStates.observeForChat(chatId).catch { emit(emptyMap()) },
       ::ChatDisplayState,
     )
   }

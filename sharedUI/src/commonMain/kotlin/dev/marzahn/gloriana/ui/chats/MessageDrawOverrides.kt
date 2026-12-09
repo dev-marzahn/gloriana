@@ -25,7 +25,7 @@ internal class MessageDrawOverrides(
     }
   }
 
-  fun onDisplay(page: ChatPage, intent: ChatIntent.Display) {
+  fun onDisplay(page: ChatPage, intent: ChatIntent.DrawWrite) {
     val write = when (intent) {
       is ChatIntent.SetChatTierOverride -> MessageWrite.ChatTierOverride(intent.tier)
       is ChatIntent.SetChatScriptsAllowed -> MessageWrite.ChatScriptsAllowed(intent.allowed)

@@ -123,6 +123,7 @@ class ChatSummaryUiTest {
       onOpenLog = { recorded.openedLogs += it },
       onOpenSummary = { recorded.openedSummary++ },
       onRunChatScripts = {},
+      onSetBlockOpen = { _, _ -> },
     ),
     composer = ComposerActions({}, {}, {}, {}, { it() }),
     notes = NoteActions(

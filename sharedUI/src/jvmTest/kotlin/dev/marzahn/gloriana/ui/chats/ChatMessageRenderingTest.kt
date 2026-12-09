@@ -59,7 +59,7 @@ class ChatMessageRenderingTest {
 
   private fun idleActions() = ChatScreenActions(
     header = HeaderActions({}, { _, _ -> }),
-    messages = BubbleActions({}, {}, {}, {}, {}, {}),
+    messages = BubbleActions({}, {}, {}, {}, {}, {}, { _, _ -> }),
     composer = ComposerActions({}, {}, {}, {}, {}),
     notes = NoteActions({}, {}, {}, {}, {}, SummaryNoteActions({}, {}, {}, {}, {}, {})),
     panel = { PanelActions({}, {}, {}, { _, _ -> }, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}) },
