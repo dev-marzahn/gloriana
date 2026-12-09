@@ -3,14 +3,22 @@ package dev.marzahn.gloriana.ui.rendering.web
 import dev.marzahn.gloriana.logic.images.ImageFetcher
 import dev.marzahn.gloriana.ui.rendering.web.document.WebDocument
 import kotlinx.coroutines.test.runTest
+import org.cef.CefApp
 import java.nio.ByteBuffer
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicReference
+import kotlin.concurrent.thread
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.seconds
 
 class DesktopJcefPolicyTest {
   @Test
@@ -198,6 +206,53 @@ class DesktopJcefPolicyTest {
     }
     assertNull(frame)
     assertTrue(requests >= 2)
+  }
+
+  @Test
+  fun awaitInitializedBlocksUntilInitializationCallbackFires() {
+    val listenerRegistered = CountDownLatch(1)
+    val releaseInit = CountDownLatch(1)
+    val returned = AtomicBoolean(false)
+    val state = AtomicReference(CefApp.CefAppState.INITIALIZING)
+    val worker = thread(name = "test-jcef-await") {
+      DesktopJcefStartupWait.awaitInitialized(
+        registerListener = { onState ->
+          listenerRegistered.countDown()
+          thread(name = "test-jcef-init") {
+            releaseInit.await(5, TimeUnit.SECONDS)
+            state.set(CefApp.CefAppState.INITIALIZED)
+            onState(CefApp.CefAppState.INITIALIZED)
+          }
+        },
+        currentState = state::get,
+        timeout = 5.seconds,
+      )
+      returned.set(true)
+    }
+    assertTrue(listenerRegistered.await(5, TimeUnit.SECONDS))
+    Thread.sleep(40L)
+    assertFalse(returned.get())
+    releaseInit.countDown()
+    worker.join(5_000L)
+    assertTrue(returned.get())
+  }
+
+  @Test
+  fun awaitInitializedFailsFastWhenTerminatedOrTimedOut() {
+    assertFailsWith<IllegalStateException> {
+      DesktopJcefStartupWait.awaitInitialized(
+        registerListener = { onState -> onState(CefApp.CefAppState.TERMINATED) },
+        currentState = { CefApp.CefAppState.INITIALIZING },
+        timeout = 1.seconds,
+      )
+    }
+    assertFailsWith<IllegalStateException> {
+      DesktopJcefStartupWait.awaitInitialized(
+        registerListener = {},
+        currentState = { CefApp.CefAppState.INITIALIZING },
+        timeout = 40.milliseconds,
+      )
+    }
   }
 
   private fun solidBgraBuffer(width: Int, height: Int): ByteBuffer =

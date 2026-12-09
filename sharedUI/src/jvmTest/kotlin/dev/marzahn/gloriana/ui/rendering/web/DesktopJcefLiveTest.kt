@@ -46,6 +46,7 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
+import org.cef.CefApp
 import org.cef.browser.CefBrowser
 import org.cef.browser.CefDevToolsClient
 import org.cef.browser.CefFrame
@@ -151,6 +152,12 @@ class DesktopJcefLiveTest {
   fun closePools() = runBlocking {
     jsAllowedPool.close()
     productionGatePool.close()
+  }
+
+  @Test
+  fun startBlocksUntilCefAppIsInitialized() {
+    DesktopJcefApp.start(DesktopSandboxPolicy.resolveForInProcessApp())
+    assertEquals(CefApp.CefAppState.INITIALIZED, CefApp.getState())
   }
 
   @Test

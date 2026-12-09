@@ -8,6 +8,7 @@ import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
 import dev.marzahn.gloriana.desktop.di.DesktopJcefLifecycle
 import dev.marzahn.gloriana.desktop.di.desktopAppModule
+import dev.marzahn.gloriana.logic.app.ProblemLog
 import dev.marzahn.gloriana.ui.App
 import dev.marzahn.gloriana.ui.navigation.QuitRequests
 import dev.marzahn.gloriana.ui.resources.Res
@@ -33,25 +34,51 @@ private fun askBeforeSystemQuit(quits: QuitRequests) {
   desktop.setQuitHandler { _, response -> quits.request(quit = response::performQuit, stay = response::cancelQuit) }
 }
 
+private fun startJcefOrLog(jcefLifecycle: DesktopJcefLifecycle, problemLog: ProblemLog) {
+  try {
+    jcefLifecycle.start()
+  } catch (failure: IllegalStateException) {
+    problemLog.record("Desktop web renderer failed to start", failure)
+  } catch (failure: LinkageError) {
+    problemLog.record("Desktop web renderer failed to start", failure)
+  }
+}
+
+internal fun launchDesktopApp(
+  jcefLifecycle: DesktopJcefLifecycle,
+  problemLog: ProblemLog,
+  registerQuitHandler: () -> Unit,
+  runUi: () -> Unit,
+) {
+  try {
+    startJcefOrLog(jcefLifecycle, problemLog)
+    registerQuitHandler()
+    runUi()
+  } finally {
+    runBlocking { jcefLifecycle.closeIfInitialized() }
+  }
+}
+
 fun main() {
   System.setProperty(SLF4J_VERBOSITY, ONLY_ERRORS)
   System.setProperty(USE_SYSTEM_PROXIES, true.toString())
   val koin = startKoin { modules(desktopAppModule) }.koin
   val quits = koin.get<QuitRequests>()
-  val jcefLifecycle = koin.get<DesktopJcefLifecycle>()
-  askBeforeSystemQuit(quits)
-  try {
-    application {
-      Window(
-        onCloseRequest = { quits.request(quit = ::exitApplication) },
-        state = rememberWindowState(size = OpeningSize),
-        title = stringResource(Res.string.app_name),
-      ) {
-        LaunchedEffect(window) { window.minimumSize = MinimumSize.inAwtUnits() }
-        App()
+  launchDesktopApp(
+    jcefLifecycle = koin.get<DesktopJcefLifecycle>(),
+    problemLog = koin.get<ProblemLog>(),
+    registerQuitHandler = { askBeforeSystemQuit(quits) },
+    runUi = {
+      application {
+        Window(
+          onCloseRequest = { quits.request(quit = ::exitApplication) },
+          state = rememberWindowState(size = OpeningSize),
+          title = stringResource(Res.string.app_name),
+        ) {
+          LaunchedEffect(window) { window.minimumSize = MinimumSize.inAwtUnits() }
+          App()
+        }
       }
-    }
-  } finally {
-    runBlocking { jcefLifecycle.closeIfInitialized() }
-  }
+    },
+  )
 }
