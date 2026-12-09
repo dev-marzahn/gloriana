@@ -22,6 +22,8 @@ import dev.marzahn.gloriana.ui.rendering.tree.RenderTree
 import dev.marzahn.gloriana.ui.rendering.tree.RenderTreeResult
 import dev.marzahn.gloriana.ui.rendering.web.document.WebDocument
 import dev.marzahn.gloriana.ui.rendering.web.document.WebPage
+import dev.marzahn.gloriana.ui.rendering.web.live.LiveWebCoordinator
+import dev.marzahn.gloriana.ui.rendering.web.live.UnsupportedLiveWebViewHost
 import dev.marzahn.gloriana.ui.rendering.web.snapshots.SnapshotCache
 import dev.marzahn.gloriana.ui.rendering.web.snapshots.SnapshotCacheBudget
 import dev.marzahn.gloriana.ui.rendering.web.snapshots.SnapshotConstants
@@ -408,6 +410,8 @@ class DesktopJcefLiveTest {
                 color = GlorianaTheme.colors.text,
                 renderer = trackingRenderer,
                 cache = cache,
+                liveCoordinator = LiveWebCoordinator(),
+                liveHost = UnsupportedLiveWebViewHost,
               )
             }
           }

@@ -12,9 +12,11 @@ import org.cef.browser.CefBrowser
 import org.cef.browser.CefDevToolsClient
 import java.util.concurrent.TimeUnit
 import kotlin.time.Duration
+import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 
 private val RESET_TIMEOUT: Duration = 2.seconds
+private val PAINT_RETRY_INTERVAL: Duration = 500.milliseconds
 private const val DEVTOOLS_TIMEOUT_MS: Long = 5_000L
 
 class DesktopWebRenderer internal constructor(
@@ -74,15 +76,15 @@ class DesktopWebRenderer internal constructor(
     expectedWidthPx: Int,
     expectedHeightPx: Int,
     timeout: Duration,
-  ): PaintedFrame? {
-    val paintWait = renderHandler.armPaintWait(expectedWidthPx, expectedHeightPx)
-    return try {
-      configureViewport(logicalWidth, logicalHeight, density)
-      browser.invalidate()
-      withTimeoutOrNull(timeout) { paintWait.await() }
-    } finally {
-      renderHandler.clearPaintWait()
-    }
+  ): PaintedFrame? = awaitTargetPaint(
+    renderHandler = renderHandler,
+    expectedWidthPx = expectedWidthPx,
+    expectedHeightPx = expectedHeightPx,
+    timeout = timeout,
+    retryInterval = PAINT_RETRY_INTERVAL,
+  ) {
+    configureViewport(logicalWidth, logicalHeight, density)
+    browser.invalidate()
   }
 
   override suspend fun reset() {
@@ -132,5 +134,28 @@ class DesktopWebRenderer internal constructor(
     }
   } catch (_: Exception) {
     null
+  }
+}
+
+internal suspend fun awaitTargetPaint(
+  renderHandler: DesktopOsrRenderHandler,
+  expectedWidthPx: Int,
+  expectedHeightPx: Int,
+  timeout: Duration,
+  retryInterval: Duration = PAINT_RETRY_INTERVAL,
+  requestPaint: () -> Unit,
+): PaintedFrame? {
+  val paintWait = renderHandler.armPaintWait(expectedWidthPx, expectedHeightPx)
+  return try {
+    withTimeoutOrNull(timeout) {
+      var frame: PaintedFrame? = null
+      while (frame == null) {
+        requestPaint()
+        frame = withTimeoutOrNull(retryInterval) { paintWait.await() }
+      }
+      frame
+    }
+  } finally {
+    renderHandler.clearPaintWait()
   }
 }

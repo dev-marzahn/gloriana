@@ -3,10 +3,14 @@ package dev.marzahn.gloriana.ui.rendering.web
 import dev.marzahn.gloriana.logic.images.ImageFetcher
 import dev.marzahn.gloriana.ui.rendering.web.document.WebDocument
 import kotlinx.coroutines.test.runTest
+import java.nio.ByteBuffer
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.milliseconds
 
 class DesktopJcefPolicyTest {
   @Test
@@ -153,4 +157,49 @@ class DesktopJcefPolicyTest {
     assertEquals(0, DesktopJcefConfig.parseLayoutMetricsHeightCss("not-json"))
     assertEquals(0, DesktopJcefConfig.parseLayoutMetricsHeightCss(null))
   }
+
+  @Test
+  fun awaitTargetPaintRetriesAfterUndersizedFirstPaint() = runTest {
+    val handler = DesktopOsrRenderHandler()
+    var requests = 0
+    val frame = awaitTargetPaint(
+      renderHandler = handler,
+      expectedWidthPx = 200,
+      expectedHeightPx = 100,
+      timeout = 200.milliseconds,
+      retryInterval = 20.milliseconds,
+    ) {
+      requests++
+      if (requests == 1) {
+        handler.onPaint(null, false, null, solidBgraBuffer(100, 50), 100, 50)
+      } else {
+        handler.onPaint(null, false, null, solidBgraBuffer(200, 100), 200, 100)
+      }
+    }
+    val ready = assertNotNull(frame)
+    assertEquals(2, requests)
+    assertEquals(200, ready.widthPx)
+    assertEquals(100, ready.heightPx)
+  }
+
+  @Test
+  fun awaitTargetPaintReturnsNullWhenOnlyUndersizedFramesArrive() = runTest {
+    val handler = DesktopOsrRenderHandler()
+    var requests = 0
+    val frame = awaitTargetPaint(
+      renderHandler = handler,
+      expectedWidthPx = 200,
+      expectedHeightPx = 100,
+      timeout = 60.milliseconds,
+      retryInterval = 20.milliseconds,
+    ) {
+      requests++
+      handler.onPaint(null, false, null, solidBgraBuffer(100, 50), 100, 50)
+    }
+    assertNull(frame)
+    assertTrue(requests >= 2)
+  }
+
+  private fun solidBgraBuffer(width: Int, height: Int): ByteBuffer =
+    ByteBuffer.allocate(width * height * 4)
 }
