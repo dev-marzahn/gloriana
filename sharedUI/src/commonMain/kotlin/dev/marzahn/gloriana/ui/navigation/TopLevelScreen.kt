@@ -52,15 +52,12 @@ sealed interface TopLevelContent {
 
   class Items(
     override val idle: EmptyBlock,
-    val listInset: Dp,
     override val onCreate: (() -> Unit)? = null,
     override val reorder: ReorderControl? = null,
     val keyHints: KeyHints? = null,
-    val list: @Composable (header: @Composable () -> Unit) -> Unit,
+    val list: @Composable () -> Unit,
   ) : TopLevelContent
 }
-
-private val TopLevelContent.reordering: Boolean get() = reorder?.active == true
 
 @Composable
 fun TopLevelScreen(
@@ -73,25 +70,36 @@ fun TopLevelScreen(
   if (panes != null) {
     Workbench(destination, content, panes, modifier, kindPicker)
   } else {
-    when (content) {
-      is TopLevelContent.Empty -> Column(modifier.fillMaxSize()) {
-        val gutter = GlorianaTheme.gutter
-        TitleRow(destination, content, gutter)
-        kindPicker?.let { KindPickerRow(it, gutter) }
-        EmptyState(content.idle, Modifier.weight(1f).fillMaxWidth().padding(gutter))
-      }
-      is TopLevelContent.Items -> Box(modifier.fillMaxSize()) {
-        val inset = GlorianaTheme.gutter - content.listInset
-        content.list {
-          Column {
-            TitleRow(destination, content, inset)
-            kindPicker?.let { KindPickerRow(it, inset) }
-            if (content.reordering) ReorderHint(withKeys = false, inset)
-          }
+    Column(modifier.fillMaxSize()) {
+      val gutter = GlorianaTheme.gutter
+      val activeReorder = content.reorder?.takeIf { it.active }
+      if (activeReorder != null) {
+        PinnedReorderHeader(activeReorder.scroll) {
+          CompactHeader(destination, content, gutter, kindPicker)
+          ReorderHint(withKeys = false, gutter)
         }
+      } else {
+        Column(Modifier.fillMaxWidth()) {
+          CompactHeader(destination, content, gutter, kindPicker)
+        }
+      }
+      when (content) {
+        is TopLevelContent.Empty -> EmptyState(content.idle, Modifier.weight(1f).fillMaxWidth().padding(gutter))
+        is TopLevelContent.Items -> Box(Modifier.weight(1f).fillMaxWidth()) { content.list() }
       }
     }
   }
+}
+
+@Composable
+private fun CompactHeader(
+  destination: Destination,
+  content: TopLevelContent,
+  gutter: Dp,
+  kindPicker: (@Composable () -> Unit)?,
+) {
+  TitleRow(destination, content, gutter)
+  kindPicker?.let { KindPickerRow(it, gutter) }
 }
 
 @Composable
@@ -113,10 +121,17 @@ private fun Workbench(
     Row(Modifier.weight(1f).fillMaxWidth()) {
       val listPane = Modifier.width(ListPaneWidth).fillMaxHeight().background(colors.pane)
       Column(listPane.windowInsetsPadding(ShellInsets.workbenchListPane)) {
-        kindPicker?.let { Box(Modifier.fillMaxWidth().padding(GlorianaTheme.spacing.s8)) { it() } }
-        if (content.reordering) ReorderHint(withKeys = true, GlorianaTheme.spacing.s16)
+        val activeReorder = content.reorder?.takeIf { it.active }
+        if (activeReorder != null) {
+          PinnedReorderHeader(activeReorder.scroll) {
+            kindPicker?.let { Box(Modifier.fillMaxWidth().padding(GlorianaTheme.spacing.s8)) { it() } }
+            ReorderHint(withKeys = true, GlorianaTheme.spacing.s16)
+          }
+        } else {
+          kindPicker?.let { Box(Modifier.fillMaxWidth().padding(GlorianaTheme.spacing.s8)) { it() } }
+        }
         if (content is TopLevelContent.Items) {
-          Box(Modifier.weight(1f)) { content.list {} }
+          Box(Modifier.weight(1f)) { content.list() }
           content.keyHints?.takeIf { it.work(somethingOpen = panes.detail != null) }?.let { KeyHintFooter(it) }
         }
       }

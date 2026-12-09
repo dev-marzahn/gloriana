@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -29,6 +28,8 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import dev.marzahn.gloriana.ui.lists.ScrollViewport
+import dev.marzahn.gloriana.ui.lists.rememberScrollViewport
 import dev.marzahn.gloriana.ui.navigation.SharedItem
 import dev.marzahn.gloriana.ui.navigation.sharedName
 import dev.marzahn.gloriana.ui.navigation.sharedPicture
@@ -87,11 +88,21 @@ sealed interface PageName {
 }
 
 @Composable
-fun DetailPage(back: PageBack, modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
+fun DetailPage(
+  back: PageBack,
+  modifier: Modifier = Modifier,
+  viewport: ScrollViewport = rememberScrollViewport(),
+  content: @Composable ColumnScope.() -> Unit,
+) {
   val spacing = GlorianaTheme.spacing
   val onWorkbench = GlorianaTheme.widthClass.navigation == Navigation.Workbench
   Column(
-    modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState()).padding(GlorianaTheme.gutter),
+    modifier
+      .fillMaxSize()
+      .imePadding()
+      .then(viewport.modifier)
+      .verticalScroll(viewport.scroll)
+      .padding(GlorianaTheme.gutter),
     verticalArrangement = Arrangement.spacedBy(spacing.s16),
   ) {
     BackRow(back, showsBack = !onWorkbench || back.shown == BackButtonShown.OnEveryWidth)

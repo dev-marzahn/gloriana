@@ -402,6 +402,7 @@ private fun ChatBody(
   val spacing = GlorianaTheme.spacing
   val column = Modifier.widthIn(max = ColumnMaxWidth).fillMaxWidth()
   val gutter = GlorianaTheme.gutter
+  val sendOnEnter = enterSends
   Column(modifier.fillMaxWidth().imePadding(), horizontalAlignment = Alignment.CenterHorizontally) {
     when (val state = ui.state) {
       is ChatPageState.Loading -> {
@@ -411,7 +412,8 @@ private fun ChatBody(
           ComposerButton.Disabled,
           Impersonate("", ImpersonateState.Blocked),
           actions.composer,
-          column.padding(start = gutter, end = gutter, bottom = spacing.s8),
+          sendOnEnter,
+          column.padding(horizontal = gutter),
         )
       }
       ChatPageState.CouldNotLoad -> RetryNote(
@@ -423,7 +425,7 @@ private fun ChatBody(
       ChatPageState.Gone -> Spacer(Modifier.weight(1f))
       is ChatPageState.Shown -> {
         ChatMessages(state.page, ui.work, actions.messages, list, column.weight(1f))
-        ComposerArea(state.page, ui, input, actions, column)
+        ComposerArea(state.page, ui, input, actions, sendOnEnter, column)
       }
     }
   }
@@ -435,21 +437,24 @@ private fun ComposerArea(
   ui: ChatUi,
   input: ComposerInput,
   actions: ChatScreenActions,
+  sendOnEnter: Boolean,
   modifier: Modifier = Modifier,
 ) {
   val spacing = GlorianaTheme.spacing
+  val (bottomPadding, foot) = when {
+    !page.canGoOn -> spacing.s8 to @Composable { CharacterDeletedBox() }
+    ui.work.selection == null -> 0.dp to @Composable {
+      val button = if (page.generating) ComposerButton.Stop else ComposerButton.Send
+      ChatComposer(input, button, page.impersonate(), actions.composer, sendOnEnter)
+    }
+    else -> spacing.s8 to null
+  }
   Column(
-    modifier.padding(start = GlorianaTheme.gutter, end = GlorianaTheme.gutter, bottom = spacing.s8),
+    modifier.padding(start = GlorianaTheme.gutter, end = GlorianaTheme.gutter, bottom = bottomPadding),
     verticalArrangement = Arrangement.spacedBy(spacing.s8),
   ) {
     ChatNotes(page, ui.note, ui.work.recalled, actions.notes)
-    when {
-      !page.canGoOn -> CharacterDeletedBox()
-      ui.work.selection == null -> {
-        val button = if (page.generating) ComposerButton.Stop else ComposerButton.Send
-        ChatComposer(input, button, page.impersonate(), actions.composer)
-      }
-    }
+    foot?.invoke()
   }
 }
 

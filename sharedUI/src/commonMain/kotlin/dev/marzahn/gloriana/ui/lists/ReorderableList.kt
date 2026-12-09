@@ -19,6 +19,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigationevent.NavigationEventInfo
 import androidx.navigationevent.compose.NavigationBackHandler
@@ -37,6 +38,7 @@ class ReorderableList internal constructor(
   private val mode: ReorderMode,
   internal val moves: UserOrderMoves<*>,
   listState: LazyListState,
+  internal val places: LazyRowPlaces,
   internal val lift: RowLift<Uuid>,
   internal val keyOf: (Uuid) -> Any,
   notMoved: State<NotMoved?>,
@@ -49,7 +51,7 @@ class ReorderableList internal constructor(
   internal val saved: SavedMove? by saved
 
   fun control(kind: String, rowCount: Int): ReorderControl? =
-    ReorderControl(kind, active, mode::start, mode::end)
+    ReorderControl(kind, active, mode::start, mode::end, listState)
       .takeIf { rowCount >= if (active) 1 else FEWEST_ROWS_TO_REORDER }
 
   fun keyHints(hasItems: Boolean): KeyHints? = when {
@@ -78,8 +80,9 @@ fun rememberReorderableList(moves: UserOrderMoves<*>, keyOf: (Uuid) -> Any): Reo
   DisposableEffect(moves) { onDispose { moves.dismiss() } }
   val list = remember(mode, moves, listState, scope, notMoved, saved) {
     val keyOfRow: (Uuid) -> Any = { currentKeyOf(it) }
-    val lift = RowLift(LazyRowPlaces(listState, keyOfRow), scope)
-    ReorderableList(mode, moves, listState, lift, keyOfRow, notMoved, saved)
+    val places = LazyRowPlaces(listState, keyOfRow)
+    val lift = RowLift(places, scope)
+    ReorderableList(mode, moves, listState, places, lift, keyOfRow, notMoved, saved)
   }
   NavigationBackHandler(
     state = rememberNavigationEventState(NavigationEventInfo.None),
@@ -106,7 +109,16 @@ fun <T> ReorderableColumn(
   )
   FollowArrangedOrder(order)
   LaunchedEffect(list, rows.size) { list.rowsListed(rows.size) }
-  Box(modifier) {
+  LaunchedEffect(list, list.active) { if (!list.active) list.lift.putBack() }
+  val currentOrder by rememberUpdatedState(order)
+  val dragModifier = if (list.active) {
+    Modifier.pointerInput(list) {
+      dragRowInList({ currentOrder }) { y -> list.places.keyAt(y, currentOrder.shown) }
+    }
+  } else {
+    Modifier
+  }
+  Box(modifier.then(dragModifier)) {
     KeyedColumn(list, contentPadding, Modifier.fillMaxSize()) {
       ReorderableListScope(this, order, rows, identity.id).content()
     }

@@ -628,17 +628,16 @@ class MessageActionsTest {
   }
 
   @Test
-  fun `dragging the bubble sideways steps the Swipe`() = runComposeUiTest {
+  fun `dragging the bubble sideways leaves the shown Swipe unchanged`() = runComposeUiTest {
     val screen = show()
     val bubble = onNode(bubble(reply))
 
     bubble.performTouchInput { swipeRight(startX = left + 4f, endX = right - 4f, durationMillis = 200) }
     waitForIdle()
-    assertEquals(MessageIntent.ShowSwipe(reply.id, 0), screen.sent.last())
-
     bubble.performTouchInput { swipeLeft(startX = right - 4f, endX = left + 4f, durationMillis = 200) }
     waitForIdle()
-    assertEquals(MessageIntent.ShowSwipe(reply.id, 2), screen.sent.last())
+
+    assertTrue(screen.sent.isEmpty(), "sideways drag over a multi-Swipe reply sent ${screen.sent}")
   }
 
   @Test

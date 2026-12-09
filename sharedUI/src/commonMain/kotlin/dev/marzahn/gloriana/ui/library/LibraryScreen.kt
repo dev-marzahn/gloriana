@@ -97,7 +97,7 @@ fun LibraryScreen(modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun LibraryKindPicker(kind: LibraryKind, onPick: (LibraryKind) -> Unit) {
+internal fun LibraryKindPicker(kind: LibraryKind, onPick: (LibraryKind) -> Unit) {
   val segments = LibraryKind.entries.map { Segment(it, stringResource(it.label)) }
   SegmentedControl(segments, kind, onPick, width = SegmentWidth.FillingWhereItFits)
 }
@@ -194,24 +194,19 @@ internal fun LibraryContent(
         ),
       ),
     )
-    LibraryState.Loading -> TopLevelContent.Items(nothingPicked, gridMargin(), onCreate = actions.onCreate) { header ->
-      Grid(header) { skeletons() }
+    LibraryState.Loading -> TopLevelContent.Items(nothingPicked, onCreate = actions.onCreate) {
+      Grid { skeletons() }
     }
-    LibraryState.CouldNotLoad -> TopLevelContent.Items(
-      nothingPicked,
-      gridMargin(),
-      onCreate = actions.onCreate,
-    ) { header ->
+    LibraryState.CouldNotLoad -> TopLevelContent.Items(nothingPicked, onCreate = actions.onCreate) {
       val error = stringResource(Res.string.characters_error)
-      Grid(header) { wide("error") { ErrorNote(error, onRetry = actions.onRetry) } }
+      Grid { wide("error") { ErrorNote(error, onRetry = actions.onRetry) } }
     }
     is LibraryState.Shown -> TopLevelContent.Items(
       nothingPicked,
-      gridMargin(),
       onCreate = actions.onCreate,
       keyHints = KeyHints.Browse.takeIf { state.tiles.isNotEmpty() },
-    ) { header ->
-      Grid(header) { metrics -> shown(state, metrics, actions, selected) }
+    ) {
+      Grid { metrics -> shown(state, metrics, actions, selected) }
     }
   }
   TopLevelScreen(Destination.Library, content, modifier, kindPicker)
@@ -223,7 +218,7 @@ private fun gridMargin(): Dp =
   if (GlorianaTheme.widthClass.navigation == Navigation.Workbench) GlorianaTheme.spacing.s8 else GlorianaTheme.gutter
 
 @Composable
-private fun Grid(header: @Composable () -> Unit, content: LazyGridScope.(TileMetrics) -> Unit) {
+private fun Grid(content: LazyGridScope.(TileMetrics) -> Unit) {
   val inPane = GlorianaTheme.widthClass.navigation == Navigation.Workbench
   val spacing = GlorianaTheme.spacing
   val metrics = if (inPane) PaneTile else PhoneTile
@@ -231,11 +226,15 @@ private fun Grid(header: @Composable () -> Unit, content: LazyGridScope.(TileMet
   LazyVerticalGrid(
     columns = GridCells.Fixed(COLUMNS),
     modifier = Modifier.fillMaxSize(),
-    contentPadding = PaddingValues(start = margin, end = margin, bottom = margin, top = if (inPane) margin else 0.dp),
+    contentPadding = PaddingValues(
+      start = margin,
+      end = margin,
+      bottom = margin,
+      top = if (inPane) margin + spacing.s8 else spacing.s8,
+    ),
     horizontalArrangement = Arrangement.spacedBy(spacing.s8),
     verticalArrangement = Arrangement.spacedBy(spacing.s8),
   ) {
-    item(span = { GridItemSpan(maxLineSpan) }, contentType = "header") { header() }
     content(metrics)
   }
 }

@@ -22,6 +22,8 @@ enum class ProcessHold { Released, Held, Refused }
 
 private class BackgroundTimeRanOut : CancellationException("Background time ran out")
 
+internal val CancellationException.ranOutOfBackgroundTime: Boolean get() = this is BackgroundTimeRanOut
+
 private class RunningTask(val notice: StateFlow<TaskNotice>, val job: Job)
 
 class TaskRunner(private val scope: ApplicationScope, private val keepAlive: KeepAlive) {

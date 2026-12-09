@@ -505,7 +505,6 @@ class NavigationMotionTest {
                 Destination.Library,
                 TopLevelContent.Items(
                   idle = EmptyBlock(Res.drawable.ic_person, "Nothing picked", "Pick one"),
-                  listInset = 0.dp,
                 ) {
                   ListRow(
                     name = "Aria",

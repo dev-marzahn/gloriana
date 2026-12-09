@@ -3,10 +3,13 @@ package dev.marzahn.gloriana.ui.lists
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -25,6 +28,8 @@ interface RowPlaces<K> {
 
   fun place(key: K): RowPlace?
 
+  fun keepScrollPosition()
+
   suspend fun scrollBy(distance: Float)
 }
 
@@ -41,6 +46,18 @@ internal class LazyRowPlaces(
     return listState.layoutInfo.visibleItemsInfo
       .firstOrNull { it.key == wanted }
       ?.let { RowPlace(it.index, it.offset, it.size) }
+  }
+
+  override fun keepScrollPosition() {
+    listState.requestScrollToItem(listState.firstVisibleItemIndex, listState.firstVisibleItemScrollOffset)
+  }
+
+  fun keyAt(viewportY: Float, keys: List<Uuid>): Uuid? {
+    val contentY = viewportY + listState.layoutInfo.viewportStartOffset
+    val hit = listState.layoutInfo.visibleItemsInfo
+      .firstOrNull { contentY >= it.offset && contentY < it.offset + it.size }
+      ?.key ?: return null
+    return keys.firstOrNull { keyOf(it) == hit }
   }
 
   override suspend fun scrollBy(distance: Float) {
@@ -64,6 +81,12 @@ class ScrollViewport(val scroll: ScrollState) {
     coordinates?.takeIf { it.isAttached }?.localPositionOf(row, Offset.Zero)?.y?.roundToInt()
 }
 
+@Composable
+fun rememberScrollViewport(): ScrollViewport {
+  val scroll = rememberScrollState()
+  return remember(scroll) { ScrollViewport(scroll) }
+}
+
 @Stable
 class ColumnRowPlaces<K>(private val viewport: ScrollViewport) : RowPlaces<K> {
   private class Placed(val top: Int, val size: Int)
@@ -77,6 +100,8 @@ class ColumnRowPlaces<K>(private val viewport: ScrollViewport) : RowPlaces<K> {
   override fun place(key: K): RowPlace? = rows[key]?.let { row ->
     RowPlace(rows.values.count { it.top < row.top }, row.top, row.size)
   }
+
+  override fun keepScrollPosition() = Unit
 
   override suspend fun scrollBy(distance: Float) {
     viewport.scroll.scrollBy(distance)

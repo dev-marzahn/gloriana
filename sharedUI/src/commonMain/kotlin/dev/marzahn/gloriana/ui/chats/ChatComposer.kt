@@ -8,7 +8,9 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.BasicTextField
@@ -34,6 +36,7 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -60,6 +63,8 @@ private const val MAX_LINES = 6
 private val SendSize = 40.dp
 private val SendSizeExpanded = 36.dp
 private val SendIconSize = 20.dp
+private val KeyHintGap = 4.dp
+internal const val COMPOSER_FIELD_TAG = "composerField"
 
 class ComposerActions(
   val onSend: () -> Unit,
@@ -88,6 +93,7 @@ internal fun ChatComposer(
   button: ComposerButton,
   impersonate: Impersonate,
   actions: ComposerActions,
+  sendOnEnter: Boolean,
   modifier: Modifier = Modifier,
 ) {
   val spacing = GlorianaTheme.spacing
@@ -100,13 +106,15 @@ internal fun ChatComposer(
   LaunchedEffect(insertion, window, keyboard) { insertion.focusFieldWhenAsked(window, keyboard) }
   LaunchedEffect(insertion) { insertion.keepSelectionWhileFocused() }
   LaunchedEffect(insertion, input.focusAsks) { input.focusAsks.collect { insertion.askFocus() } }
-  val barGap = GlorianaTheme.widthClass.gapPast(ShortcutControlSize, spacing.s8)
-  Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(barGap)) {
-    ShortcutBar(input.shortcuts, insertion, impersonate, actions)
-    Column(verticalArrangement = Arrangement.spacedBy(spacing.s6)) {
-      ComposerBox(draft, button, actions, interaction, insertion, impersonate)
-      if (enterSends) KeyHints(Modifier.padding(horizontal = spacing.s16))
+  val barEdgeGap = GlorianaTheme.widthClass.gapPast(ShortcutControlSize, spacing.s8, ShortcutBarMinHeight)
+  Column(modifier.fillMaxWidth().padding(bottom = barEdgeGap)) {
+    ComposerBox(draft, button, actions, interaction, insertion, impersonate, sendOnEnter)
+    if (sendOnEnter) {
+      KeyHints(Modifier.padding(horizontal = spacing.s16, vertical = KeyHintGap))
+    } else {
+      Spacer(Modifier.height(barEdgeGap))
     }
+    ShortcutBar(input.shortcuts, insertion, impersonate, actions)
   }
 }
 
@@ -118,6 +126,7 @@ private fun ComposerBox(
   interaction: MutableInteractionSource,
   insertion: Insertion,
   impersonate: Impersonate,
+  sendOnEnter: Boolean,
 ) {
   val colors = GlorianaTheme.colors
   val spacing = GlorianaTheme.spacing
@@ -132,6 +141,7 @@ private fun ComposerBox(
   Row(
     Modifier
       .fillMaxWidth()
+      .testTag(COMPOSER_FIELD_TAG)
       .lookShadow(GlorianaTheme.shadows.soft, shape)
       .background(colors.raised, shape)
       .border(if (focused) 2.dp else 1.dp, if (focused) colors.accent else colors.borderStrong, shape)
@@ -141,7 +151,7 @@ private fun ComposerBox(
   ) {
     ComposerField(
       draft,
-      ComposerFieldLook(placeholder, readOnly = impersonate.state == ImpersonateState.Writing),
+      ComposerFieldLook(placeholder, readOnly = impersonate.state == ImpersonateState.Writing, sendOnEnter),
       actions,
       canSend,
       interaction,
@@ -158,7 +168,7 @@ private fun ComposerBox(
   }
 }
 
-private class ComposerFieldLook(val placeholder: String, val readOnly: Boolean)
+private class ComposerFieldLook(val placeholder: String, val readOnly: Boolean, val sendOnEnter: Boolean)
 
 @Composable
 private fun ComposerField(
@@ -174,7 +184,7 @@ private fun ComposerField(
   BasicTextField(
     draft,
     modifier.onPreviewKeyEvent { event ->
-      val sends = enterSends && event.key == Key.Enter && !event.isShiftPressed
+      val sends = look.sendOnEnter && event.key == Key.Enter && !event.isShiftPressed
       if (!sends || event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent sends
       if (canSend) actions.onSend()
       true

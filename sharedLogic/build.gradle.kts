@@ -19,6 +19,8 @@ tasks.named<Test>("jvmTest") {
   systemProperty("gloriana.roomSchemas", roomSchemas.relativeTo(workingDir).path)
   inputs.files(projectSources)
     .withPropertyName("projectSources").withPathSensitivity(PathSensitivity.RELATIVE)
+    .ignoreEmptyDirectories()
+  maxParallelForks = 4
 }
 
 kotlin {

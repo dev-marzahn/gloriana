@@ -323,9 +323,7 @@ class ShellTest {
 
   private val creatingLibrary: @Composable () -> Unit = {
     val navigator = LocalShellNavigator.current
-    val content = TopLevelContent.Items(nothingPicked, 0.dp, onCreate = { navigator.push(Pushed) }) { header ->
-      Column { header() }
-    }
+    val content = TopLevelContent.Items(nothingPicked, onCreate = { navigator.push(Pushed) }) {}
     TopLevelScreen(Destination.Library, content)
   }
 

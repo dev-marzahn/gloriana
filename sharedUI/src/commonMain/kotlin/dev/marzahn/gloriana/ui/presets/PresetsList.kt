@@ -52,7 +52,6 @@ import dev.marzahn.gloriana.ui.lists.rememberFocusAfterDelete
 import dev.marzahn.gloriana.ui.lists.rememberReorderableList
 import dev.marzahn.gloriana.ui.lists.rowWorkNotes
 import dev.marzahn.gloriana.ui.lists.rowsAtWork
-import dev.marzahn.gloriana.ui.lists.topLevelListInset
 import dev.marzahn.gloriana.ui.lists.topLevelListPadding
 import dev.marzahn.gloriana.ui.navigation.Destination
 import dev.marzahn.gloriana.ui.navigation.LocalShellNavigator
@@ -168,12 +167,11 @@ internal fun PresetsContent(
     val reorder = list.control(stringResource(Res.string.library_kind_presets), presets.size)
     TopLevelContent.Items(
       nothingPicked,
-      topLevelListInset,
       onCreate = actions.onCreate.takeUnless { state.otherImportRunning },
       reorder = reorder,
       keyHints = list.keyHints(hasItems = presets.isNotEmpty()),
-    ) { header ->
-      PresetRows(state, actions, shown, header, focus, list)
+    ) {
+      PresetRows(state, actions, shown, focus, list)
     }
   }
   TopLevelScreen(Destination.Library, content, modifier, kindPicker)
@@ -216,7 +214,6 @@ private fun PresetRows(
   state: PresetsState,
   actions: PresetsActions,
   shown: RowsShown,
-  header: @Composable () -> Unit,
   focus: DeleteFocus,
   list: ReorderableList,
 ) {
@@ -232,7 +229,6 @@ private fun PresetRows(
     topLevelListPadding(inPane),
     Modifier.fillMaxSize(),
   ) {
-    item(key = "header", contentType = "header") { header() }
     importRows(state.imports, state.otherImportRunning, actions, density)
     when (val listing = state.listing) {
       Listing.Loading -> item(key = "loading") { Skeleton { RowSkeletons() } }

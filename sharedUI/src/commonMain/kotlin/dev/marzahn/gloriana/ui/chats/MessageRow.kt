@@ -174,7 +174,7 @@ private fun MessageColumn(
       horizontalAlignment = side,
       verticalArrangement = Arrangement.spacedBy(GlorianaTheme.spacing.s6),
     ) {
-      val gestures = if (acting) Modifier.swipeDrag(moves).bubbleGestures(message, context, menu, moves) else Modifier
+      val gestures = if (acting) Modifier.bubbleGestures(message, context, menu, moves) else Modifier
       BubbleWithMenu(menu, end) { MessageBubble(message, context, selected, editing, gestures) }
       if (acting && !message.byUser) {
         ReplyFooter(message.swipes, moves, menu, showMore = message.id == context.latestCharacterMessageId)
