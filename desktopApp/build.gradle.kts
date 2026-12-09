@@ -1,11 +1,16 @@
 import org.jetbrains.compose.desktop.application.dsl.TargetFormat
+import org.jetbrains.compose.desktop.application.tasks.AbstractJLinkTask
+import org.jetbrains.compose.desktop.application.tasks.AbstractJPackageTask
 
 plugins {
   id("gloriana.kotlin-jvm")
   id("gloriana.compose")
   id("gloriana.detekt")
   id("gloriana.no-http-logging")
+  id("gloriana.jcef")
 }
+
+private val jbr = extensions.getByType<JbrLayout>()
 
 dependencies {
   implementation(projects.sharedUI)
@@ -21,6 +26,8 @@ dependencies {
 compose.desktop {
   application {
     mainClass = "dev.marzahn.gloriana.desktop.MainKt"
+    javaHome = jbr.javaHome.absolutePath
+    jvmArgs.addAll(JbrProvisioner.JcefJvmArgs)
     buildTypes.release.proguard.configurationFiles.from(layout.projectDirectory.file("proguard-rules.pro"))
     nativeDistributions {
       targetFormats(TargetFormat.Dmg, TargetFormat.Msi, TargetFormat.Deb)
@@ -29,6 +36,19 @@ compose.desktop {
       description = "Local-first roleplay chats with AI characters"
       vendor = "Leon Marzahn"
       copyright = "Copyright (C) 2026 Leon Marzahn"
+      modules(
+        "java.instrument",
+        "java.logging",
+        "java.management",
+        "java.naming",
+        "java.net.http",
+        "java.prefs",
+        "java.sql",
+        "java.xml",
+        "jdk.crypto.ec",
+        "jdk.unsupported",
+        "jcef",
+      )
       macOS {
         bundleID = "dev.marzahn.gloriana"
         appCategory = "public.app-category.utilities"
@@ -52,6 +72,20 @@ compose.desktop {
 compose.resources {
   generateResClass = never
 }
+
+tasks.withType<AbstractJLinkTask>().configureEach {
+  dependsOn("provisionJbr")
+  doLast(CopyJcefRuntimeFilesAction(jbr.rootDir, destinationDir, jbr.platform))
+}
+
+tasks.withType<AbstractJPackageTask>()
+  .named { it == "createDistributable" || it == "createReleaseDistributable" }
+  .configureEach {
+    dependsOn("provisionJbr")
+    if (jbr.platform.isMac) {
+      doLast(CopyMacJcefFrameworksAction(jbr.rootDir, destinationDir, "Gloriana"))
+    }
+  }
 
 tasks.withType<JavaExec>().named { it == "run" }.configureEach {
   systemProperty("gloriana.debuggable", "true")

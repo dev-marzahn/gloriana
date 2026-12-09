@@ -1,0 +1,156 @@
+package dev.marzahn.gloriana.ui.rendering.web
+
+import dev.marzahn.gloriana.logic.images.ImageFetcher
+import dev.marzahn.gloriana.ui.rendering.web.document.WebDocument
+import kotlinx.coroutines.test.runTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
+
+class DesktopJcefPolicyTest {
+  @Test
+  fun sandboxPolicyAllowsJavaScriptOnlyOnMacArm64PackagedAppInProcess() {
+    val allowedByAppPath = DesktopSandboxPolicy.evaluate(
+      osName = "Mac OS X",
+      osArch = "aarch64",
+      jpackageAppPath = "/Applications/Gloriana.app/Contents/MacOS/Gloriana",
+      javaHome = "/Users/dev/jbr/Contents/Home",
+      remoteEnabled = false,
+    )
+    assertTrue(allowedByAppPath.useOsSandbox)
+    assertEquals(JavaScriptGateStatus.Allowed, allowedByAppPath.gateDecision.status)
+
+    val allowedByJavaHome = DesktopSandboxPolicy.evaluate(
+      osName = "Mac OS X",
+      osArch = "arm64",
+      jpackageAppPath = null,
+      javaHome = "/Applications/Gloriana.app/Contents/runtime/Contents/Home",
+      remoteEnabled = false,
+    )
+    assertTrue(allowedByJavaHome.useOsSandbox)
+    assertEquals(JavaScriptGateStatus.Allowed, allowedByJavaHome.gateDecision.status)
+  }
+
+  @Test
+  fun sandboxPolicyDisablesJavaScriptOnEveryNonSandboxedConfiguration() {
+    val deniedCases = listOf(
+      DesktopSandboxPolicy.evaluate(
+        osName = "Mac OS X",
+        osArch = "aarch64",
+        jpackageAppPath = "/Applications/Gloriana.app/Contents/MacOS/Gloriana",
+        javaHome = "/Applications/Gloriana.app/Contents/runtime/Contents/Home",
+        remoteEnabled = true,
+      ),
+      DesktopSandboxPolicy.evaluate(
+        osName = "Mac OS X",
+        osArch = "aarch64",
+        jpackageAppPath = null,
+        javaHome = "/Users/dev/.gradle/gloriana-jbr/jbr/Contents/Home",
+        remoteEnabled = false,
+      ),
+      DesktopSandboxPolicy.evaluate(
+        osName = "Mac OS X",
+        osArch = "x86_64",
+        jpackageAppPath = "/Applications/Gloriana.app/Contents/MacOS/Gloriana",
+        javaHome = "/Applications/Gloriana.app/Contents/runtime/Contents/Home",
+        remoteEnabled = false,
+      ),
+      DesktopSandboxPolicy.evaluate(
+        osName = "Windows 11",
+        osArch = "amd64",
+        jpackageAppPath = "C:\\Program Files\\Gloriana\\Gloriana.exe",
+        javaHome = "C:\\Program Files\\Gloriana\\runtime",
+        remoteEnabled = false,
+      ),
+      DesktopSandboxPolicy.evaluate(
+        osName = "Linux",
+        osArch = "amd64",
+        jpackageAppPath = "/opt/gloriana/bin/Gloriana",
+        javaHome = "/opt/gloriana/lib/runtime",
+        remoteEnabled = false,
+      ),
+    )
+    deniedCases.forEach { decision ->
+      assertFalse(decision.useOsSandbox)
+      assertEquals(JavaScriptGateStatus.UnsupportedFeatures, decision.gateDecision.status)
+      assertFalse(decision.gateDecision.allowsJavaScript(requested = true))
+    }
+  }
+
+  @Test
+  fun desktopJavaScriptGateDelegatesToPolicyDecision() = runTest {
+    val decision = DesktopSandboxPolicy.evaluate(
+      osName = "Linux",
+      osArch = "amd64",
+      jpackageAppPath = null,
+      javaHome = "/usr/lib/jbr",
+      remoteEnabled = false,
+    )
+    val gate = DesktopJavaScriptGate(decision)
+    assertEquals(JavaScriptGateStatus.UnsupportedFeatures, gate.evaluate().status)
+  }
+
+  @Test
+  fun chromiumArgsIncludeDeadProxyWebRtcAndNoBackgroundFlags() {
+    assertEquals(3, DesktopJcefConfig.DESKTOP_POOL_CAPACITY)
+    val args = DesktopJcefConfig.ChromiumArgs
+    assertTrue(args.contains("--proxy-server=http://${DesktopJcefConfig.DEAD_LOCAL_PROXY}"))
+    assertTrue(args.contains("--force-webrtc-ip-handling-policy=disable_non_proxied_udp"))
+    assertTrue(args.contains("--disable-background-networking"))
+    assertTrue(args.contains("--disable-component-update"))
+  }
+
+  @Test
+  fun documentHeadersCarryNosniffAndToggleScriptPolicy() {
+    val jsOffHeaders = DesktopDocumentPolicy.documentHeaders(allowJavaScript = false)
+    assertEquals(ImageFetcher.ResponseHeaders["X-Content-Type-Options"], jsOffHeaders["X-Content-Type-Options"])
+    assertEquals("off", jsOffHeaders["X-DNS-Prefetch-Control"])
+    val jsOffCsp = requireNotNull(jsOffHeaders["Content-Security-Policy"])
+    assertTrue(jsOffCsp.contains("script-src 'none'"))
+    assertTrue(jsOffCsp.contains("sandbox;"))
+    assertFalse(jsOffCsp.contains("allow-scripts"))
+
+    val jsOnHeaders = DesktopDocumentPolicy.documentHeaders(allowJavaScript = true)
+    assertEquals(ImageFetcher.ResponseHeaders["X-Content-Type-Options"], jsOnHeaders["X-Content-Type-Options"])
+    val jsOnCsp = requireNotNull(jsOnHeaders["Content-Security-Policy"])
+    assertTrue(jsOnCsp.contains("sandbox allow-scripts"))
+    assertTrue(jsOnCsp.contains("script-src 'unsafe-inline'"))
+  }
+
+  @Test
+  fun prepareDocumentHtmlInjectsStartScriptOnlyWhenJavaScriptIsAllowed() {
+    val raw = "<!DOCTYPE html><html><head><style>body{}</style></head><body><script>1</script></body></html>"
+    assertEquals(raw, DesktopDocumentPolicy.prepareDocumentHtml(raw, allowJavaScript = false))
+
+    val prepared = DesktopDocumentPolicy.prepareDocumentHtml(raw, allowJavaScript = true)
+    val startIndex = prepared.indexOf(WebDocument.StartScript)
+    val bodyScriptIndex = prepared.indexOf("<script>1</script>")
+    assertTrue(startIndex > 0)
+    assertTrue(startIndex < bodyScriptIndex)
+  }
+
+  @Test
+  fun navigationPolicyAllowsOnlyProgrammaticDocumentAndAboutBlank() {
+    assertTrue(DesktopJcefConfig.isAllowedNavigation(WebDocument.DOCUMENT_URL, isUserGesture = false))
+    assertTrue(DesktopJcefConfig.isAllowedNavigation(DesktopJcefConfig.ABOUT_BLANK, isUserGesture = false))
+    assertFalse(DesktopJcefConfig.isAllowedNavigation(WebDocument.DOCUMENT_URL, isUserGesture = true))
+    assertFalse(DesktopJcefConfig.isAllowedNavigation("https://example.invalid/", isUserGesture = false))
+    assertFalse(DesktopJcefConfig.isAllowedNavigation("https://example.invalid/", isUserGesture = true))
+    assertFalse(DesktopJcefConfig.isAllowedNavigation("file:///etc/passwd", isUserGesture = false))
+  }
+
+  @Test
+  fun parseLayoutMetricsHeightCssReadsCssContentSizeAndHandlesInvalidInput() {
+    assertEquals(
+      245,
+      DesktopJcefConfig.parseLayoutMetricsHeightCss("""{"cssContentSize":{"width":400,"height":244.2}}"""),
+    )
+    assertEquals(
+      180,
+      DesktopJcefConfig.parseLayoutMetricsHeightCss("""{"contentSize":{"width":400,"height":180}}"""),
+    )
+    assertEquals(0, DesktopJcefConfig.parseLayoutMetricsHeightCss("not-json"))
+    assertEquals(0, DesktopJcefConfig.parseLayoutMetricsHeightCss(null))
+  }
+}

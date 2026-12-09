@@ -1,0 +1,78 @@
+package dev.marzahn.gloriana.ui.rendering.web
+
+import dev.marzahn.gloriana.ui.rendering.web.snapshots.SnapshotBitmap
+import dev.marzahn.gloriana.ui.rendering.web.snapshots.SnapshotHeightSettler
+import dev.marzahn.gloriana.ui.rendering.web.snapshots.SnapshotRenderer
+import dev.marzahn.gloriana.ui.rendering.web.snapshots.SnapshotRequest
+import dev.marzahn.gloriana.ui.rendering.web.snapshots.SnapshotResult
+import kotlinx.coroutines.CancellationException
+import kotlin.math.ceil
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.seconds
+
+private const val INITIAL_LAYOUT_HEIGHT_CSS = 1
+private val SNAPSHOT_LOAD_TIMEOUT: Duration = 10.seconds
+private val SNAPSHOT_PAINT_TIMEOUT: Duration = 5.seconds
+
+class DesktopSnapshotRenderer(
+  private val pool: WebRendererPool<DesktopWebRenderer>,
+) : SnapshotRenderer {
+  @Suppress("TooGenericExceptionCaught")
+  override suspend fun render(request: SnapshotRequest): SnapshotResult = try {
+    pool.useRenderer { renderer ->
+      renderOnRenderer(renderer, request)
+    }
+  } catch (cancelled: CancellationException) {
+    throw cancelled
+  } catch (_: Throwable) {
+    SnapshotResult.Failed
+  }
+
+  private suspend fun renderOnRenderer(
+    renderer: DesktopWebRenderer,
+    request: SnapshotRequest,
+  ): SnapshotResult {
+    val env = request.environment
+    val logicalWidth = ceil(env.widthPx / env.density).toInt().coerceAtLeast(1)
+    renderer.configureViewport(logicalWidth, INITIAL_LAYOUT_HEIGHT_CSS, env.density)
+
+    val loaded = renderer.loadAndAwaitFinished(
+      page = request.page,
+      javaScriptRequested = request.javaScriptRequested,
+      timeout = SNAPSHOT_LOAD_TIMEOUT,
+    )
+    if (!loaded) return SnapshotResult.Failed
+
+    val contentHeightCss = renderer.measureContentHeightCss()
+    val fallbackHeightPx = ceil(env.fontSizeCssPx * env.density).toInt()
+    val contentHeightPx = SnapshotHeightSettler.resolveContentHeightPx(
+      contentHeightCss = contentHeightCss,
+      density = env.density,
+      fallbackHeightPx = fallbackHeightPx,
+    )
+    val snapshotHeightPx = contentHeightPx.coerceIn(1, request.maxHeightPx)
+    val logicalHeight = ceil(snapshotHeightPx / env.density).toInt().coerceAtLeast(1)
+
+    val painted = renderer.capturePaint(
+      logicalWidth = logicalWidth,
+      logicalHeight = logicalHeight,
+      density = env.density,
+      expectedWidthPx = env.widthPx,
+      expectedHeightPx = snapshotHeightPx,
+      timeout = SNAPSHOT_PAINT_TIMEOUT,
+    )
+    return if (painted == null) {
+      SnapshotResult.Failed
+    } else {
+      val finalContentHeightPx = maxOf(contentHeightPx, painted.heightPx)
+      SnapshotResult.Ready(
+        SnapshotBitmap(
+          image = painted.bitmap,
+          widthPx = painted.widthPx,
+          heightPx = painted.heightPx,
+          contentHeightPx = finalContentHeightPx,
+        ),
+      )
+    }
+  }
+}

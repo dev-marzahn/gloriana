@@ -4,6 +4,7 @@ plugins {
   id("gloriana.koin")
   id("gloriana.detekt")
   id("gloriana.serialization")
+  id("gloriana.jcef")
 }
 
 compose.resources {
@@ -43,6 +44,9 @@ kotlin {
     androidMain.dependencies {
       implementation(libs.androidx.activity.compose)
       implementation(libs.androidx.webkit)
+    }
+    jvmMain.dependencies {
+      implementation(libs.kotlinx.serialization.json)
     }
     jvmTest.dependencies {
       implementation(projects.logicTesting)

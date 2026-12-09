@@ -34,3 +34,8 @@
 -dontwarn com.oracle.svm.core.annotate.**
 -dontwarn org.bouncycastle.jsse.**
 -dontwarn org.openjsse.**
+
+-dontwarn org.cef.**
+-dontwarn com.jetbrains.cef.**
+-keep class dev.marzahn.gloriana.ui.rendering.web.** extends org.cef.handler.** { *; }
+-keep class dev.marzahn.gloriana.ui.rendering.web.** implements org.cef.handler.** { *; }

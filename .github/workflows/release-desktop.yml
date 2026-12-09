@@ -16,6 +16,7 @@ env:
   APPIMAGETOOL_SHA256: "ed4ce84f0d9caff66f50bcca6ff6f35aae54ce8135408b3fa33abfc3cb384eb0"
   APPIMAGE_RUNTIME_VERSION: "20251108"
   APPIMAGE_RUNTIME_SHA256: "2fca8b443c92510f1483a883f60061ad09b46b978b2631c807cd873a47ec260d"
+  MAX_INSTALLER_BYTES: "300000000"
 
 jobs:
   validate:
@@ -41,12 +42,12 @@ jobs:
             arch: arm64
             runner: macos-15
             ext: dmg
-            gradle_tasks: ":desktopApp:packageReleaseDmg"
+            gradle_tasks: ":desktopApp:createReleaseDistributable"
           - os: macos
             arch: x64
             runner: macos-15-intel
             ext: dmg
-            gradle_tasks: ":desktopApp:packageReleaseDmg"
+            gradle_tasks: ":desktopApp:createReleaseDistributable"
           - os: windows
             arch: x64
             runner: windows-latest
@@ -86,24 +87,52 @@ jobs:
           mkdir -p dist
           case "$TARGET_OS" in
             macos)
-              src="desktopApp/build/compose/binaries/main-release/dmg/Gloriana-${VERSION}.dmg"
+              app_dir="desktopApp/build/compose/binaries/main-release/app/Gloriana.app"
+              if [ ! -d "$app_dir" ]; then
+                echo "::error::Expected macOS app bundle not found: ${app_dir}"
+                exit 1
+              fi
+              if [ ! -d "${app_dir}/Contents/runtime/Contents/Frameworks/cef_server.app" ]; then
+                echo "::error::Expected JCEF frameworks missing from ${app_dir}"
+                exit 1
+              fi
+              dmg_stage="$RUNNER_TEMP/dmg-stage"
+              rm -rf "$dmg_stage"
+              mkdir -p "$dmg_stage"
+              cp -a "$app_dir" "$dmg_stage/Gloriana.app"
+              ln -s /Applications "$dmg_stage/Applications"
+              hdiutil create -volname "Gloriana" -srcfolder "$dmg_stage" -ov -format UDZO \
+                "dist/gloriana-${VERSION}-${TARGET_OS}-${TARGET_ARCH}.${TARGET_EXT}"
               ;;
             windows)
+              if ! find desktopApp/build/compose -path '*/main-release/*' -name "libcef.dll" | grep -q .; then
+                echo "::error::Expected JCEF native library libcef.dll missing from Windows release build"
+                exit 1
+              fi
               src="desktopApp/build/compose/binaries/main-release/msi/Gloriana-${VERSION}.msi"
+              if [ ! -f "$src" ]; then
+                echo "::error::Expected installer not found: ${src}"
+                exit 1
+              fi
+              cp "$src" "dist/gloriana-${VERSION}-${TARGET_OS}-${TARGET_ARCH}.${TARGET_EXT}"
               ;;
             linux)
+              if ! find desktopApp/build/compose -path '*/main-release/*' -name "libcef.so" | grep -q .; then
+                echo "::error::Expected JCEF native library libcef.so missing from Linux release build"
+                exit 1
+              fi
               src="desktopApp/build/compose/binaries/main-release/deb/gloriana_${VERSION}_amd64.deb"
+              if [ ! -f "$src" ]; then
+                echo "::error::Expected installer not found: ${src}"
+                exit 1
+              fi
+              cp "$src" "dist/gloriana-${VERSION}-${TARGET_OS}-${TARGET_ARCH}.${TARGET_EXT}"
               ;;
             *)
               echo "::error::Unsupported OS: ${TARGET_OS}"
               exit 1
               ;;
           esac
-          if [ ! -f "$src" ]; then
-            echo "::error::Expected installer not found: ${src}"
-            exit 1
-          fi
-          cp "$src" "dist/gloriana-${VERSION}-${TARGET_OS}-${TARGET_ARCH}.${TARGET_EXT}"
           ls -lh dist/
       - name: Build AppImage
         if: matrix.os == 'linux'
@@ -160,6 +189,24 @@ jobs:
           kill "$pid" 2>/dev/null || true
           wait "$pid" 2>/dev/null || true
           rm -rf "$home_dir"
+      - name: Check installer size limit
+        shell: bash
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          files=(dist/*)
+          if [ "${#files[@]}" -eq 0 ]; then
+            echo "::error::No staged installers found in dist/"
+            exit 1
+          fi
+          for file in "${files[@]}"; do
+            size=$(wc -c < "$file")
+            echo "${file}: ${size} bytes (limit ${MAX_INSTALLER_BYTES})"
+            if [ "$size" -gt "$MAX_INSTALLER_BYTES" ]; then
+              echo "::error::Installer ${file} is ${size} bytes, exceeding ${MAX_INSTALLER_BYTES} bytes (300 MB)"
+              exit 1
+            fi
+          done
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: desktop-${{ matrix.os }}-${{ matrix.arch }}

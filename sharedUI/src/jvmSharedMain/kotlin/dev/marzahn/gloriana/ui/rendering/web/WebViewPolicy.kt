@@ -167,9 +167,13 @@ interface WebViewHardeningTarget {
   fun installDocumentStartScript(script: String, allowedOrigins: Set<String>)
 }
 
+object WebViewDefaults {
+  const val DEAD_LOCAL_PROXY: String = "127.0.0.1:1"
+}
+
 object AndroidWebViewHardening {
   const val ANDROID_POOL_CAPACITY: Int = 2
-  const val DEAD_LOCAL_PROXY: String = "127.0.0.1:1"
+  const val DEAD_LOCAL_PROXY: String = WebViewDefaults.DEAD_LOCAL_PROXY
   val ALL_ORIGINS: Set<String> = setOf("*")
   val MINIMUM_ANDROID_WEBVIEW_VERSION: WebViewVersion = WebViewVersion(listOf(83, 0, 0, 0))
   val HardenedSettings: HardenedWebViewSettings = HardenedWebViewSettings()

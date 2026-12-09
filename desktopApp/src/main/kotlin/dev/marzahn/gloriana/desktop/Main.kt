@@ -6,11 +6,13 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
+import dev.marzahn.gloriana.desktop.di.DesktopJcefLifecycle
 import dev.marzahn.gloriana.desktop.di.desktopAppModule
 import dev.marzahn.gloriana.ui.App
 import dev.marzahn.gloriana.ui.navigation.QuitRequests
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.app_name
+import kotlinx.coroutines.runBlocking
 import org.jetbrains.compose.resources.stringResource
 import org.koin.core.context.startKoin
 import java.awt.Desktop
@@ -34,16 +36,22 @@ private fun askBeforeSystemQuit(quits: QuitRequests) {
 fun main() {
   System.setProperty(SLF4J_VERBOSITY, ONLY_ERRORS)
   System.setProperty(USE_SYSTEM_PROXIES, true.toString())
-  val quits = startKoin { modules(desktopAppModule) }.koin.get<QuitRequests>()
+  val koin = startKoin { modules(desktopAppModule) }.koin
+  val quits = koin.get<QuitRequests>()
+  val jcefLifecycle = koin.get<DesktopJcefLifecycle>()
   askBeforeSystemQuit(quits)
-  application {
-    Window(
-      onCloseRequest = { quits.request(quit = ::exitApplication) },
-      state = rememberWindowState(size = OpeningSize),
-      title = stringResource(Res.string.app_name),
-    ) {
-      LaunchedEffect(window) { window.minimumSize = MinimumSize.inAwtUnits() }
-      App()
+  try {
+    application {
+      Window(
+        onCloseRequest = { quits.request(quit = ::exitApplication) },
+        state = rememberWindowState(size = OpeningSize),
+        title = stringResource(Res.string.app_name),
+      ) {
+        LaunchedEffect(window) { window.minimumSize = MinimumSize.inAwtUnits() }
+        App()
+      }
     }
+  } finally {
+    runBlocking { jcefLifecycle.closeIfInitialized() }
   }
 }

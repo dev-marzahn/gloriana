@@ -51,9 +51,10 @@ Each module's code lives under its own package root, so a test can tell the modu
 
 Every module's build is a few lines on top of the convention plugins in `build-logic`: `gloriana.kmp-library`,
 `gloriana.android-app`, `gloriana.kotlin-jvm`, `gloriana.compose`, `gloriana.koin`, `gloriana.serialization`,
-`gloriana.room` (Room, its compiler and the bundled SQLite driver), `gloriana.detekt` and `gloriana.detekt-core` (detekt
-without the project's own rules, for `detektRules` itself). They hold the shared settings once: the SDK levels, the JVM
-level, warnings as errors, JUnit Platform for every JVM test, lint and detekt.
+`gloriana.room` (Room, its compiler and the bundled SQLite driver), `gloriana.jcef` (the pinned JetBrains Runtime
+`jbr` from `gradle/libs.versions.toml` that desktop runs and packages on, with JCEF), `gloriana.detekt` and
+`gloriana.detekt-core` (detekt without the project's own rules, for `detektRules` itself). They hold the shared settings
+once: the SDK levels, the JVM level, warnings as errors, JUnit Platform for every JVM test, lint and detekt.
 
 Every target compiles to Java 11 and, off Android, against Java 11's class library (`-Xjdk-release`, `release`), so
 desktop and shared code can't use a JDK method newer than Java 11. That alone doesn't keep shared code within what
