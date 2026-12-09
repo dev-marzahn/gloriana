@@ -14,6 +14,7 @@ import dev.marzahn.gloriana.logic.lorebook.LorebookScope
 import dev.marzahn.gloriana.logic.personas.PersonaInPrompt
 import dev.marzahn.gloriana.logic.prompt.macros.ClockReading
 import dev.marzahn.gloriana.logic.prompt.macros.MacroMoment
+import dev.marzahn.gloriana.logic.template.engine.generousPerTask
 import dev.marzahn.gloriana.logic.variables.VariableChange
 import dev.marzahn.gloriana.logic.variables.VariableScope
 import dev.marzahn.gloriana.logic.variables.Variables
@@ -22,6 +23,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.milliseconds
 import kotlin.uuid.Uuid
 
 private val chatId = Uuid.parse("6f1c2a3b-0000-4000-8000-000000000001")
@@ -63,9 +65,11 @@ private val context = EjsContext(
   moment = MacroMoment(ClockReading(MARCH_5_2024_14_07_UTC, utcOffsetSeconds = 3600), seed = 7),
 )
 
-private fun rendering(variables: Variables = Variables.None, vararg fields: String): List<EjsResult> = runBlocking {
-  ejsInTests.forGeneration(context).use { generation -> fields.map { generation.render(it, variables) } }
-}
+private fun EjsRenderer.rendering(variables: Variables = Variables.None, vararg fields: String): List<EjsResult> =
+  runBlocking { forGeneration(context).use { generation -> fields.map { generation.render(it, variables) } } }
+
+private fun rendering(variables: Variables = Variables.None, vararg fields: String): List<EjsResult> =
+  ejsInTests.rendering(variables, *fields)
 
 private fun rendered(field: String, variables: Variables = Variables.None): EjsResult.Rendered =
   assertIs<EjsResult.Rendered>(rendering(variables, field).single())
@@ -222,7 +226,8 @@ class EjsRendererTest {
 
   @Test
   fun anEndlessLoopStopsAtTheFieldLimitAndLaterFieldsStillRender() {
-    val (looped, after) = rendering(Variables.None, "<% for (;;) {} %>", "<%= 1 + 1 %>")
+    val (looped, after) = timedEjs(perCall = 250.milliseconds, perTask = generousPerTask)
+      .rendering(Variables.None, "<% for (;;) {} %>", "<%= 1 + 1 %>")
 
     assertEquals(EjsResult.Failed("<% for (;;) {} %>", EjsError.FieldOutOfTime), looped)
     assertEquals(EjsResult.Rendered("2", emptyList()), after)
@@ -231,7 +236,8 @@ class EjsRendererTest {
   @Test
   fun fieldsPastTheGenerationLimitStopWithThatError() {
     val looping = "<% for (;;) {} %>"
-    val results = rendering(Variables.None, *Array(14) { looping })
+    val results = timedEjs(perCall = 250.milliseconds, perTask = 600.milliseconds)
+      .rendering(Variables.None, *Array(4) { looping })
 
     assertEquals(EjsResult.Failed(looping, EjsError.GenerationOutOfTime), results.last())
   }
