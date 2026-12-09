@@ -42,6 +42,7 @@ kotlin {
     }
     androidMain.dependencies {
       implementation(libs.androidx.activity.compose)
+      implementation(libs.androidx.webkit)
     }
     jvmTest.dependencies {
       implementation(projects.logicTesting)
