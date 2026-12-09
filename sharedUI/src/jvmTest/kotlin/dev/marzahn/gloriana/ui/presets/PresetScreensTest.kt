@@ -447,6 +447,43 @@ class PresetScreensTest {
       assertEquals(listOf("Chat History", "Main Prompt", "Auxiliary Prompt"), draftNames(library, id))
     }
   }
+
+  @Test
+  fun draggingAnEntryTowardTheBottomEdgeScrollsThePresetPage() = runComposeUiTest {
+    LiveLibrary.use { library ->
+      val entries = (1..14).joinToString(",") { index ->
+        """{"identifier": "e$index", "name": "Entry $index", "role": "system", "content": "Text $index"}"""
+      }
+      val order = (1..14).joinToString(",") { index ->
+        """{"identifier": "e$index", "enabled": true}"""
+      }
+      val json = """{"prompts": [$entries], "prompt_order": [{"character_id": 100001, "order": [$order]}]}"""
+      val file = directory.resolve("LongPreset.json").apply { writeText(json) }
+      openPresets(library)
+      library.imported(DesktopPickedFile(file))
+      val id = waitForPreset(library)
+      waitForPage("LongPreset")
+
+      val row = onAllNodes(hasText("Entry 1") and hasClickAction()).onFirst()
+      val bounds = row.fetchSemanticsNode().boundsInRoot
+      val targetY = 870f * density.density
+      val stepY = (targetY - bounds.center.y) / DRAG_STEPS
+
+      mainClock.autoAdvance = false
+      row.performTouchInput {
+        down(Offset(HANDLE_X, bounds.height / 2f))
+        moveBy(Offset(0f, viewConfiguration.touchSlop))
+        repeat(DRAG_STEPS) { moveBy(Offset(0f, stepY)) }
+      }
+      repeat(30) { mainClock.advanceTimeByFrame() }
+      row.performTouchInput { up() }
+      mainClock.autoAdvance = true
+      waitForIdle()
+
+      val movedTo = draftNames(library, id).indexOf("Entry 1")
+      assertTrue(movedTo >= 5, "edge scroll should carry Entry 1 past at least 5 entries, was $movedTo")
+    }
+  }
 }
 
 private const val HANDLE_X = 24f

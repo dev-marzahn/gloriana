@@ -55,6 +55,7 @@ import dev.marzahn.gloriana.ui.lists.rowsAtWork
 import dev.marzahn.gloriana.ui.lists.topLevelListInset
 import dev.marzahn.gloriana.ui.navigation.Destination
 import dev.marzahn.gloriana.ui.navigation.LocalShellNavigator
+import dev.marzahn.gloriana.ui.navigation.PinnedReorderHeader
 import dev.marzahn.gloriana.ui.navigation.ReorderControl
 import dev.marzahn.gloriana.ui.navigation.ReorderHint
 import dev.marzahn.gloriana.ui.navigation.TitleActions
@@ -123,34 +124,44 @@ internal fun ShortcutButtonsContent(
   val reorder = list.control(stringResource(Res.string.shortcut_buttons), buttons.size)
   val focusModifier = rememberFocusAfterDelete(listing, StoredShortcuts.identity, focus, list)
   val spacing = GlorianaTheme.spacing
-  val headerInset = GlorianaTheme.gutter - topLevelListInset
-  ReorderableColumn(
-    list,
-    buttons,
-    StoredShortcuts.identity,
-    PaddingValues(start = topLevelListInset, end = topLevelListInset, top = GlorianaTheme.gutter, bottom = spacing.s16),
-    modifier.fillMaxSize(),
-  ) {
-    item(key = "header", contentType = "header") {
-      ListHeader(actions, reorder.takeIf { buttons.isNotEmpty() }, headerInset)
-    }
-    when (listing) {
-      Listing.Loading -> item(key = "loading") { Skeleton { RowSkeletons() } }
-      Listing.CouldNotLoad -> item(key = "error") {
-        RetryNote(
-          stringResource(Res.string.shortcut_buttons_error),
-          Res.string.shortcut_buttons_error_detail,
-          Modifier.padding(horizontal = headerInset),
-          onRetry = actions.onRetry,
-        )
+  val gutter = GlorianaTheme.gutter
+  val headerInset = gutter - topLevelListInset
+  val activeReorder = reorder.takeIf { buttons.isNotEmpty() }
+  val pinned = list.active
+  val listPadding = PaddingValues(
+    start = topLevelListInset,
+    end = topLevelListInset,
+    top = if (pinned) 0.dp else gutter,
+    bottom = spacing.s16,
+  )
+  Column(modifier.fillMaxSize()) {
+    if (pinned) {
+      PinnedReorderHeader(list.listState, Modifier.padding(top = gutter)) {
+        ListHeader(actions, activeReorder, gutter)
       }
-      is Listing.Loaded -> {
-        rowDeleteNotes(listing.rowsAtWork(StoredShortcuts, pageInDetail = null), StoredShortcuts, actions.onRow)
-        reorderableRows { button, row ->
-          ShortcutRow(button, row, actions, row.modifier.then(focusModifier(button.id.toString())))
+    }
+    ReorderableColumn(list, buttons, StoredShortcuts.identity, listPadding, Modifier.weight(1f).fillMaxWidth()) {
+      if (!pinned) {
+        item(key = "header", contentType = "header") { ListHeader(actions, activeReorder, headerInset) }
+      }
+      when (listing) {
+        Listing.Loading -> item(key = "loading") { Skeleton { RowSkeletons() } }
+        Listing.CouldNotLoad -> item(key = "error") {
+          RetryNote(
+            stringResource(Res.string.shortcut_buttons_error),
+            Res.string.shortcut_buttons_error_detail,
+            Modifier.padding(horizontal = headerInset),
+            onRetry = actions.onRetry,
+          )
         }
-        if (!reordering) {
-          item(key = ADD_ROW_KEY) { AddOrEmpty(buttons.isEmpty(), actions.onCreate, focusModifier(ADD_ROW_KEY)) }
+        is Listing.Loaded -> {
+          rowDeleteNotes(listing.rowsAtWork(StoredShortcuts, pageInDetail = null), StoredShortcuts, actions.onRow)
+          reorderableRows { button, row ->
+            ShortcutRow(button, row, actions, row.modifier.then(focusModifier(button.id.toString())))
+          }
+          if (!reordering) {
+            item(key = ADD_ROW_KEY) { AddOrEmpty(buttons.isEmpty(), actions.onCreate, focusModifier(ADD_ROW_KEY)) }
+          }
         }
       }
     }
@@ -158,15 +169,21 @@ internal fun ShortcutButtonsContent(
 }
 
 @Composable
-private fun ListHeader(actions: ShortcutButtonsActions, reorder: ReorderControl?, inset: Dp) {
+private fun ListHeader(
+  actions: ShortcutButtonsActions,
+  reorder: ReorderControl?,
+  inset: Dp,
+  modifier: Modifier = Modifier,
+) {
   val colors = GlorianaTheme.colors
   val type = GlorianaTheme.type.material
   val spacing = GlorianaTheme.spacing
+  val onWorkbench = GlorianaTheme.widthClass.navigation == Navigation.Workbench
   Column(
-    Modifier.fillMaxWidth().padding(start = inset, end = inset, bottom = spacing.s16),
+    modifier.fillMaxWidth().padding(start = inset, end = inset, bottom = spacing.s16),
     verticalArrangement = Arrangement.spacedBy(spacing.s8),
   ) {
-    if (GlorianaTheme.widthClass.navigation != Navigation.Workbench) {
+    if (!onWorkbench) {
       BackButton(stringResource(Res.string.back_to_settings), actions.onBack)
     }
     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -179,7 +196,7 @@ private fun ListHeader(actions: ShortcutButtonsActions, reorder: ReorderControl?
       TitleActions(actions.onCreate, reorder, ButtonSize.Regular)
     }
     Text(stringResource(Res.string.shortcut_buttons_intro), style = type.bodyMedium, color = colors.textMuted)
-    if (reorder?.active == true) ReorderHint(withKeys = false, inset = 0.dp)
+    if (reorder?.active == true) ReorderHint(withKeys = onWorkbench, inset = 0.dp)
   }
 }
 

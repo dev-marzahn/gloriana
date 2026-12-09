@@ -1,6 +1,11 @@
 package dev.marzahn.gloriana.ui.navigation
 
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.ScrollableState
+import androidx.compose.foundation.gestures.scrollable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -32,7 +37,13 @@ import org.jetbrains.compose.resources.stringResource
 
 private val HintIconSize = 16.dp
 
-class ReorderControl(val kind: String, val active: Boolean, val onStart: () -> Unit, val onDone: () -> Unit)
+class ReorderControl(
+  val kind: String,
+  val active: Boolean,
+  val onStart: () -> Unit,
+  val onDone: () -> Unit,
+  val scroll: ScrollableState,
+)
 
 @Composable
 internal fun TitleActions(onCreate: (() -> Unit)?, reorder: ReorderControl?, size: ButtonSize) {
@@ -54,6 +65,18 @@ internal fun TitleActions(onCreate: (() -> Unit)?, reorder: ReorderControl?, siz
 private fun ReorderButton(reorder: ReorderControl) {
   val label = stringResource(Res.string.reorder_kind, reorder.kind)
   GlorianaTooltip(label) { GlorianaIconButton(Res.drawable.ic_swap_vert, label, reorder.onStart) }
+}
+
+@Composable
+internal fun PinnedReorderHeader(
+  scrollState: ScrollableState,
+  modifier: Modifier = Modifier,
+  content: @Composable ColumnScope.() -> Unit,
+) {
+  Column(
+    modifier.fillMaxWidth().scrollable(scrollState, Orientation.Vertical, reverseDirection = true),
+    content = content,
+  )
 }
 
 @Composable

@@ -16,6 +16,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.PointerIcon
+import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.zIndex
@@ -80,8 +82,10 @@ internal fun LazyItemScope.reorderRow(rows: RowOrder, id: Uuid): Modifier {
   val lift = rows.lift
   val actions = moveActions(rows, id)
   val placement = if (lift.followsFinger(id)) lift.fingerPlacement(id) else listMotion()
+  val pointer = if (rows.active) Modifier.pointerHoverIcon(PointerIcon.Hand) else Modifier
   return placement
     .then(liftedLook(lift, id))
+    .then(pointer)
     .semantics { customActions = actions }
 }
 
@@ -93,7 +97,7 @@ internal fun HandleThenAvatar(rows: RowOrder, id: Uuid, modifier: Modifier = Mod
       rows.active,
       enter = fadeIn(motion.standard.tween()) + expandHorizontally(motion.standard.tween()),
       exit = fadeOut(motion.standard.tween()) + shrinkHorizontally(motion.standard.tween()),
-    ) { ReorderHandle(rows, id) }
+    ) { ReorderCue(rows, id) }
     avatar()
   }
 }

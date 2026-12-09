@@ -348,6 +348,26 @@ class PersonaReorderTest {
   }
 
   @Test
+  fun draggingAnywhereOnAPersonaRowMovesItWithNoLongPress() = runComposeUiTest {
+    LiveLibrary.use { library ->
+      library.createdPersona("Wren")
+      val shipped = library.defaultPersona().fields.name
+      openPersonas(library, COMPACT_WIDTH)
+      startReordering()
+      val pitch = onAllNodes(hasText("Wren")).onFirst().fetchSemanticsNode().boundsInRoot.top -
+        onAllNodes(hasText(shipped)).onFirst().fetchSemanticsNode().boundsInRoot.top
+
+      onAllNodes(hasText(shipped)).onFirst().performTouchInput {
+        down(center)
+        repeat(DRAG_STEPS) { moveBy(Offset(0f, pitch * ROWS_DRAGGED / DRAG_STEPS)) }
+        up()
+      }
+
+      waitForOrder(library, listOf("Wren", shipped))
+    }
+  }
+
+  @Test
   fun aMoveThatFailsPutsTheSavedOrderBackAndSaysSo() = runComposeUiTest {
     LiveLibrary.use { library ->
       library.createdPersona("Wren")
