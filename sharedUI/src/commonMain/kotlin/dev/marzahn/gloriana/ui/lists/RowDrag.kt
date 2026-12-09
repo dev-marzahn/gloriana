@@ -7,8 +7,36 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
+
+private const val NANOS_PER_SECOND = 1_000_000_000f
+private const val MAX_FRAME_SECONDS = 0.05f
+
+internal class ScrollSpan(val start: Int, val end: Int)
+
+internal class EdgeBand(val edge: Float, val fastestPerSecond: Float)
+
+internal fun edgeScrollSpeed(top: Float, size: Int, span: ScrollSpan, band: EdgeBand): Float {
+  val pastEnd = top + size - (span.end - band.edge)
+  val pastStart = span.start + band.edge - top
+  return when {
+    pastEnd > 0 -> band.fastestPerSecond * (pastEnd / band.edge).coerceAtMost(1f)
+    pastStart > 0 -> -band.fastestPerSecond * (pastStart / band.edge).coerceAtMost(1f)
+    else -> 0f
+  }
+}
+
+internal suspend fun runEdgeScrollLoop(active: () -> Boolean, step: suspend (Float) -> Unit) {
+  var lastFrame = withFrameNanos { it }
+  while (active()) {
+    val now = withFrameNanos { it }
+    val dt = ((now - lastFrame) / NANOS_PER_SECOND).coerceIn(0f, MAX_FRAME_SECONDS)
+    lastFrame = now
+    if (dt > 0f) step(dt)
+  }
+}
 
 @Stable
 internal class FingerPlace<K>(private val places: RowPlaces<K>) {
@@ -26,15 +54,9 @@ internal class FingerPlace<K>(private val places: RowPlaces<K>) {
 
   fun offsetOf(key: K): Float = places.place(key)?.let { anchor - it.offset } ?: 0f
 
-  fun edgeSpeed(key: K, edge: Float, fastest: Float): Float {
+  fun edgeSpeed(key: K, band: EdgeBand): Float {
     val row = places.place(key) ?: return 0f
-    val pastEnd = anchor + row.size - (places.viewportEnd - edge)
-    val pastStart = places.viewportStart + edge - anchor
-    return when {
-      pastEnd > 0 -> fastest * (pastEnd / edge).coerceAtMost(1f)
-      pastStart > 0 -> -fastest * (pastStart / edge).coerceAtMost(1f)
-      else -> 0f
-    }
+    return edgeScrollSpeed(anchor, row.size, ScrollSpan(places.viewportStart, places.viewportEnd), band)
   }
 
   fun nextStep(order: List<K>, key: K): Step? {

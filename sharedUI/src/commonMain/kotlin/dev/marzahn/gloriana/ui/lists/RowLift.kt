@@ -5,7 +5,6 @@ import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.withFrameNanos
 import kotlinx.coroutines.CoroutineScope
 
 enum class Step(val by: Int) { Up(-1), Down(1) }
@@ -66,6 +65,7 @@ class RowLift<K>(private val places: RowPlaces<K>, scope: CoroutineScope) {
     val key = lifted ?: return
     working?.stepped(key, step)?.let {
       working = it
+      places.keepScrollPosition()
       spoken = Spoken.Stepped(key)
     }
   }
@@ -87,12 +87,12 @@ class RowLift<K>(private val places: RowPlaces<K>, scope: CoroutineScope) {
     working = null
   }
 
-  suspend fun scrollWhileDragging(edge: Float, fastest: Float) {
-    while (dragging) {
-      withFrameNanos { }
-      val speed = lifted?.let { finger.edgeSpeed(it, edge, fastest) } ?: 0f
+  suspend fun scrollWhileDragging(edge: Float, fastestPerSecond: Float) {
+    val band = EdgeBand(edge, fastestPerSecond)
+    runEdgeScrollLoop({ dragging }) { dt ->
+      val speed = lifted?.let { finger.edgeSpeed(it, band) } ?: 0f
       if (speed != 0f) {
-        places.scrollBy(speed)
+        places.scrollBy(speed * dt)
         followFinger()
       }
     }
@@ -101,6 +101,9 @@ class RowLift<K>(private val places: RowPlaces<K>, scope: CoroutineScope) {
   private fun followFinger() {
     val key = lifted ?: return
     val order = working ?: return
-    finger.nextStep(order, key)?.let { working = order.stepped(key, it) }
+    finger.nextStep(order, key)?.let {
+      working = order.stepped(key, it)
+      places.keepScrollPosition()
+    }
   }
 }

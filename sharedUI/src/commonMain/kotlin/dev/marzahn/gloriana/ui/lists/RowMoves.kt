@@ -1,6 +1,8 @@
 package dev.marzahn.gloriana.ui.lists
 
 import androidx.compose.foundation.focusable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
@@ -20,8 +22,15 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.pointer.AwaitPointerEventScope
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.PointerIcon
+import androidx.compose.ui.input.pointer.PointerId
 import androidx.compose.ui.input.pointer.PointerInputScope
+import androidx.compose.ui.input.pointer.changedToUpIgnoreConsumed
+import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
@@ -39,12 +48,13 @@ import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import dev.marzahn.gloriana.ui.theme.focusRing
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
+import kotlin.math.hypot
 
 private val TouchHandle = 48.dp
 private val PointerHandleWidth = 32.dp
 private val HandleIcon = 20.dp
-private val ScrollEdge = 64.dp
-private val FastestScroll = 24.dp
+internal val ScrollEdge = 56.dp
+internal val FastestScrollPerSecond = 1200.dp
 
 internal class ReorderNews(val text: String, val serial: Int)
 
@@ -83,7 +93,7 @@ internal fun <K> RowMoves<K>.handleKey(key: K, pressed: Key): Boolean {
 internal fun <K> ScrollWhileDragging(lift: RowLift<K>) {
   val density = LocalDensity.current
   LaunchedEffect(lift, lift.dragging) {
-    if (lift.dragging) with(density) { lift.scrollWhileDragging(ScrollEdge.toPx(), FastestScroll.toPx()) }
+    if (lift.dragging) with(density) { lift.scrollWhileDragging(ScrollEdge.toPx(), FastestScrollPerSecond.toPx()) }
   }
 }
 
@@ -101,6 +111,18 @@ internal fun <K> moveActions(rows: RowMoves<K>, key: K): List<CustomAccessibilit
 @Composable
 internal fun <K> ReorderHandle(rows: RowMoves<K>, key: K, modifier: Modifier = Modifier) {
   val current by rememberUpdatedState(rows)
+  ReorderCue(
+    rows,
+    key,
+    modifier
+      .pointerHoverIcon(PointerIcon.Hand)
+      .pointerInput(key, rows.enabled) { if (current.enabled) dragRow({ current }, key) },
+  )
+}
+
+@Composable
+internal fun <K> ReorderCue(rows: RowMoves<K>, key: K, modifier: Modifier = Modifier) {
+  val current by rememberUpdatedState(rows)
   val interaction = remember { MutableInteractionSource() }
   val bringIntoView = remember { BringIntoViewRequester() }
   val liftedByKeys = rows.lift.lifted == key && rows.lift.byKeys
@@ -115,7 +137,6 @@ internal fun <K> ReorderHandle(rows: RowMoves<K>, key: K, modifier: Modifier = M
       .focusRing(interaction, GlorianaTheme.shapes.control)
       .onPreviewKeyEvent { event -> event.type == KeyEventType.KeyDown && current.handleKey(key, event.key) }
       .focusable(rows.enabled, interaction)
-      .pointerInput(key, rows.enabled) { if (current.enabled) dragRow({ current }, key) }
       .semantics {
         contentDescription = label
         role = Role.Button
@@ -129,6 +150,76 @@ internal fun <K> ReorderHandle(rows: RowMoves<K>, key: K, modifier: Modifier = M
       Modifier.size(HandleIcon),
       tint = GlorianaTheme.colors.textSubtle,
     )
+  }
+}
+
+internal suspend fun <K> PointerInputScope.dragRowInList(rows: () -> RowMoves<K>, keyAt: (Float) -> K?) =
+  awaitEachGesture {
+    val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+    val current = rows()
+    val key = if (current.enabled) keyAt(down.position.y) else null
+    if (key != null) {
+      val initialY = awaitPastSlop(down.id, viewConfiguration.touchSlop)
+      if (initialY != null) {
+        val now = rows()
+        now.lift.lift(key, now.arranged, withKeys = false)
+        now.lift.drag(initialY)
+        followDraggedPointer(down.id, key, rows)
+      }
+    }
+  }
+
+private suspend fun AwaitPointerEventScope.awaitPastSlop(pointerId: PointerId, slop: Float): Float? {
+  var overX = 0f
+  var overY = 0f
+  var result: Float? = null
+  var waiting = true
+  while (waiting) {
+    val change = awaitPointerEvent(PointerEventPass.Initial).changes.firstOrNull { it.id == pointerId }
+    if (change == null || !change.pressed || change.changedToUpIgnoreConsumed()) {
+      waiting = false
+    } else {
+      val delta = change.positionChange()
+      overX += delta.x
+      overY += delta.y
+      if (hypot(overX, overY) >= slop) {
+        change.consume()
+        result = overY
+        waiting = false
+      }
+    }
+  }
+  return result
+}
+
+private suspend fun <K> AwaitPointerEventScope.followDraggedPointer(
+  pointerId: PointerId,
+  key: K,
+  rows: () -> RowMoves<K>,
+) {
+  var tracking = true
+  while (tracking) {
+    val change = awaitPointerEvent(PointerEventPass.Initial).changes.firstOrNull { it.id == pointerId }
+    val delta = change?.positionChange()
+    when {
+      change == null -> {
+        rows().lift.putBack()
+        tracking = false
+      }
+      change.changedToUpIgnoreConsumed() -> {
+        if (delta != null && delta.y != 0f && rows().lift.lifted == key) rows().lift.drag(delta.y)
+        rows().drop()
+        tracking = false
+      }
+      !change.pressed -> {
+        rows().lift.putBack()
+        tracking = false
+      }
+      else -> {
+        change.consume()
+        if (delta != null && delta.y != 0f && rows().lift.lifted == key) rows().lift.drag(delta.y)
+      }
+    }
   }
 }
 

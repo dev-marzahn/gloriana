@@ -43,6 +43,8 @@ import dev.marzahn.gloriana.ui.itempages.GuardLeaving
 import dev.marzahn.gloriana.ui.itempages.PageLeaving
 import dev.marzahn.gloriana.ui.itempages.savedItemLeaveCopy
 import dev.marzahn.gloriana.ui.lists.ItemWorkNotes
+import dev.marzahn.gloriana.ui.lists.ScrollViewport
+import dev.marzahn.gloriana.ui.lists.rememberScrollViewport
 import dev.marzahn.gloriana.ui.lists.deleteMenuItem
 import dev.marzahn.gloriana.ui.lists.makeDefaultMenuItem
 import dev.marzahn.gloriana.ui.navigation.Destination
@@ -138,14 +140,15 @@ internal fun PresetPageContent(
   onAskGroup: (GroupPrompt) -> Unit,
   modifier: Modifier = Modifier,
 ) {
-  DetailPage(PageBack(stringResource(Res.string.back_to_presets), actions.onBack), modifier) {
+  val viewport = rememberScrollViewport()
+  DetailPage(PageBack(stringResource(Res.string.back_to_presets), actions.onBack), modifier, viewport) {
     when (state) {
       PresetPageState.Loading, PresetPageState.Gone -> DetailSkeleton(SkeletonHeader.Tile, buttons = 1)
       PresetPageState.CouldNotLoad ->
         RetryNote(stringResource(Res.string.preset_error), Res.string.preset_error_detail) {
           actions.onIntent(PresetIntent.Retry)
         }
-      is PresetPageState.Shown -> ShownPage(state, actions, onAskGroup)
+      is PresetPageState.Shown -> ShownPage(state, actions, onAskGroup, viewport)
     }
   }
 }
@@ -155,6 +158,7 @@ private fun ShownPage(
   page: PresetPageState.Shown,
   actions: PresetPageActions,
   onAskGroup: (GroupPrompt) -> Unit,
+  viewport: ScrollViewport,
   modifier: Modifier = Modifier,
 ) {
   val spacing = GlorianaTheme.spacing
@@ -173,6 +177,7 @@ private fun ShownPage(
         onOpenEntry = { actions.onOpen(PresetEntryRoute(id, it)) },
         onAskGroup = onAskGroup,
       ),
+      viewport,
       Modifier.padding(top = spacing.s8),
     )
     WrappersPanel(page, { actions.onOpen(PresetWrapperRoute(id, it)) }, Modifier.padding(top = spacing.s24))

@@ -13,6 +13,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -39,7 +40,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.LookaheadScope
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
@@ -62,6 +65,13 @@ import dev.marzahn.gloriana.ui.components.AddRow
 import dev.marzahn.gloriana.ui.components.ListDensity
 import dev.marzahn.gloriana.ui.components.PanelFrame
 import dev.marzahn.gloriana.ui.components.PanelHeading
+import dev.marzahn.gloriana.ui.lists.EdgeBand
+import dev.marzahn.gloriana.ui.lists.FastestScrollPerSecond
+import dev.marzahn.gloriana.ui.lists.ScrollEdge
+import dev.marzahn.gloriana.ui.lists.ScrollSpan
+import dev.marzahn.gloriana.ui.lists.ScrollViewport
+import dev.marzahn.gloriana.ui.lists.edgeScrollSpeed
+import dev.marzahn.gloriana.ui.lists.runEdgeScrollLoop
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.add_group
 import dev.marzahn.gloriana.ui.resources.entries_panel
@@ -107,6 +117,8 @@ private class RowDrag(private val scope: CoroutineScope) {
     movedFrom = null
   }
 
+  fun draggedTop(): Float = startTop + total
+
   fun offset(id: Uuid, layout: PanelLayout): Float = when (id) {
     dragging -> startTop + total - (layout.tops[id] ?: startTop)
     settling -> drop.value
@@ -149,9 +161,15 @@ private class PanelState(
 )
 
 @Composable
-fun EntriesPanel(rows: List<PresetRow>, actions: EntriesActions, modifier: Modifier = Modifier) {
+fun EntriesPanel(
+  rows: List<PresetRow>,
+  actions: EntriesActions,
+  viewport: ScrollViewport,
+  modifier: Modifier = Modifier,
+) {
   var folded by rememberSaveable { mutableStateOf(emptyList<String>()) }
   var announced by remember { mutableStateOf<Uuid?>(null) }
+  var rowsTop by remember { mutableFloatStateOf(0f) }
   val scope = rememberCoroutineScope()
   val drag = remember(scope) { RowDrag(scope) }
   LaunchedEffect(drag, rows) { drag.keepHeightsOf(rows) }
@@ -177,10 +195,39 @@ fun EntriesPanel(rows: List<PresetRow>, actions: EntriesActions, modifier: Modif
       folded = if (key in folded) folded - key else folded + key
     },
   )
+  ScrollPanelWhileDragging(viewport, drag, rowsTop, state)
   Column(modifier, verticalArrangement = Arrangement.spacedBy(GlorianaTheme.spacing.s8)) {
     PanelHeading(Res.drawable.ic_format_list_numbered, stringResource(Res.string.entries_panel))
-    PanelBody(rows, state, actions)
+    PanelBody(rows, state, actions, viewport) { rowsTop = it }
     Announcement(rows, announced)
+  }
+}
+
+@Composable
+private fun ScrollPanelWhileDragging(
+  viewport: ScrollViewport,
+  drag: RowDrag,
+  rowsTop: Float,
+  state: PanelState,
+) {
+  val density = LocalDensity.current
+  val currentRowsTop by rememberUpdatedState(rowsTop)
+  val currentState by rememberUpdatedState(state)
+  val draggedId = drag.dragging
+  LaunchedEffect(viewport, drag, draggedId) {
+    if (draggedId == null) return@LaunchedEffect
+    val band = with(density) { EdgeBand(ScrollEdge.toPx(), FastestScrollPerSecond.toPx()) }
+    runEdgeScrollLoop({ drag.dragging == draggedId }) { dt ->
+      val height = drag.heights[draggedId] ?: 0
+      val topInViewport = currentRowsTop + drag.draggedTop()
+      val speed = edgeScrollSpeed(topInViewport, height, ScrollSpan(0, viewport.height), band)
+      if (speed != 0f) {
+        val scrolled = viewport.scroll.scrollBy(speed * dt)
+        if (scrolled != 0f) {
+          drag.step(draggedId, scrolled, currentState.layout()) { currentState.onMove(draggedId, it) }
+        }
+      }
+    }
   }
 }
 
@@ -188,17 +235,29 @@ private fun hiddenRows(rows: List<PresetRow>, hiddenGroups: Set<Uuid>): Set<Uuid
   hiddenGroups.flatMap { group -> rows.entriesUnder(group).map { it.id } }.toSet()
 
 @Composable
-private fun PanelBody(rows: List<PresetRow>, state: PanelState, actions: EntriesActions) {
+private fun PanelBody(
+  rows: List<PresetRow>,
+  state: PanelState,
+  actions: EntriesActions,
+  viewport: ScrollViewport,
+  onRowsTop: (Float) -> Unit,
+) {
   val colors = GlorianaTheme.colors
   LookaheadScope {
     PanelFrame {
       PanelHint()
-      var group: PresetGroup? = null
-      rows.forEach { row ->
-        if (row is PresetGroup) group = row
-        val owner = group
-        key(row.id) {
-          AnimatedRow(hidden = row.id in state.layout().hidden) { PanelRow(row, owner, state, actions) }
+      Column(
+        Modifier.onGloballyPositioned { coordinates ->
+          viewport.topOf(coordinates)?.toFloat()?.let(onRowsTop)
+        },
+      ) {
+        var group: PresetGroup? = null
+        rows.forEach { row ->
+          if (row is PresetGroup) group = row
+          val owner = group
+          key(row.id) {
+            AnimatedRow(hidden = row.id in state.layout().hidden) { PanelRow(row, owner, state, actions) }
+          }
         }
       }
       HorizontalDivider(thickness = 1.dp, color = colors.borderSubtle)

@@ -80,13 +80,25 @@ fun TopLevelScreen(
         kindPicker?.let { KindPickerRow(it, gutter) }
         EmptyState(content.idle, Modifier.weight(1f).fillMaxWidth().padding(gutter))
       }
-      is TopLevelContent.Items -> Box(modifier.fillMaxSize()) {
-        val inset = GlorianaTheme.gutter - content.listInset
-        content.list {
-          Column {
-            TitleRow(destination, content, inset)
-            kindPicker?.let { KindPickerRow(it, inset) }
-            if (content.reordering) ReorderHint(withKeys = false, inset)
+      is TopLevelContent.Items -> Column(modifier.fillMaxSize()) {
+        val gutter = GlorianaTheme.gutter
+        val activeReorder = content.reorder?.takeIf { it.active }
+        if (activeReorder != null) {
+          PinnedReorderHeader(activeReorder.scroll) {
+            TitleRow(destination, content, gutter)
+            kindPicker?.let { KindPickerRow(it, gutter) }
+            ReorderHint(withKeys = false, gutter)
+          }
+        }
+        val inset = gutter - content.listInset
+        Box(Modifier.weight(1f).fillMaxWidth()) {
+          content.list {
+            if (activeReorder == null) {
+              Column {
+                TitleRow(destination, content, inset)
+                kindPicker?.let { KindPickerRow(it, inset) }
+              }
+            }
           }
         }
       }
@@ -113,8 +125,15 @@ private fun Workbench(
     Row(Modifier.weight(1f).fillMaxWidth()) {
       val listPane = Modifier.width(ListPaneWidth).fillMaxHeight().background(colors.pane)
       Column(listPane.windowInsetsPadding(ShellInsets.workbenchListPane)) {
-        kindPicker?.let { Box(Modifier.fillMaxWidth().padding(GlorianaTheme.spacing.s8)) { it() } }
-        if (content.reordering) ReorderHint(withKeys = true, GlorianaTheme.spacing.s16)
+        val activeReorder = content.reorder?.takeIf { it.active }
+        if (activeReorder != null) {
+          PinnedReorderHeader(activeReorder.scroll) {
+            kindPicker?.let { Box(Modifier.fillMaxWidth().padding(GlorianaTheme.spacing.s8)) { it() } }
+            ReorderHint(withKeys = true, GlorianaTheme.spacing.s16)
+          }
+        } else {
+          kindPicker?.let { Box(Modifier.fillMaxWidth().padding(GlorianaTheme.spacing.s8)) { it() } }
+        }
         if (content is TopLevelContent.Items) {
           Box(Modifier.weight(1f)) { content.list {} }
           content.keyHints?.takeIf { it.work(somethingOpen = panes.detail != null) }?.let { KeyHintFooter(it) }
