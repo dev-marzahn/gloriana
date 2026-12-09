@@ -55,7 +55,7 @@ fun PreviewSheet(
   val colors = GlorianaTheme.colors
   val spacing = GlorianaTheme.spacing
   val shape = GlorianaTheme.shapes.panel
-  GlorianaSheet(onDismiss, modifier) {
+  GlorianaSheet(onDismiss, modifier, partiallyExpanded = true) {
     Column(
       Modifier
         .fillMaxWidth()
