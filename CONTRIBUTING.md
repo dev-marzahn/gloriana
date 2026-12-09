@@ -346,6 +346,9 @@ Android module, and detekt on every module. Warnings are errors in the Kotlin co
 - Lint ignores the checks that compare dependencies with the newest releases (`lint.xml`): a release elsewhere must
   not fail a build that passed. The app also skips `ChromeOsAbiSupport`, which can't read the ABI list from
   `Abi` (the list holds `x86_64`).
+- Lint checks shipped Android code only: the Android target of `sharedLogic` and `sharedUI`, with the common code
+  they share with desktop, and the app. It skips the desktop target and test sources, which have no Android API or
+  `minSdk` to check and which detekt already covers; on them lint cost more than half its time and found nothing.
 
 Locally, run the narrowest tasks that cover your change first, for example `./gradlew :sharedUI:jvmTest` or
 `./gradlew :desktopApp:detekt`, and `./gradlew check` before you push.

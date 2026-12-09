@@ -3,6 +3,7 @@ package dev.marzahn.gloriana.ui.settings.shortcuts
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ComposeUiTest
@@ -17,9 +18,11 @@ import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performCustomAccessibilityActionWithLabel
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.unit.Dp
@@ -35,8 +38,12 @@ import dev.marzahn.gloriana.ui.resources.changes_not_saved
 import dev.marzahn.gloriana.ui.resources.create
 import dev.marzahn.gloriana.ui.resources.delete
 import dev.marzahn.gloriana.ui.resources.destination_settings
+import dev.marzahn.gloriana.ui.resources.done
 import dev.marzahn.gloriana.ui.resources.more_for
+import dev.marzahn.gloriana.ui.resources.move_down
 import dev.marzahn.gloriana.ui.resources.quit_name_new_shortcut_button
+import dev.marzahn.gloriana.ui.resources.reorder_kind
+import dev.marzahn.gloriana.ui.resources.reorder_move_row
 import dev.marzahn.gloriana.ui.resources.save
 import dev.marzahn.gloriana.ui.resources.shortcut_buttons
 import dev.marzahn.gloriana.ui.resources.shortcut_buttons_count
@@ -57,6 +64,7 @@ import org.jetbrains.compose.resources.getPluralString
 import org.jetbrains.compose.resources.getString
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 private const val WAIT_MILLIS = 10_000L
 private val EXPANDED_WIDTH = 1200.dp
@@ -281,6 +289,37 @@ class ShortcutScreensTest {
       val selection = onAllNodes(hasSetTextAction())[TEXT_FIELD].fetchSemanticsNode()
         .config[SemanticsProperties.TextSelectionRange]
       assertEquals(TextRange(2), selection)
+    }
+  }
+
+  @Test
+  fun draggingAnywhereOnAShortcutRowInReorderModeMovesItAndOpensNothing() = runComposeUiTest {
+    LiveLibrary.use { library ->
+      library.created("First", "One")
+      library.created("Second", "Two")
+      openShortcutButtons(library, COMPACT_WIDTH)
+      waitFor(hasText("First"))
+
+      tap(hasContentDescription(getString(Res.string.reorder_kind, getString(Res.string.shortcut_buttons))))
+      waitFor(hasText(getString(Res.string.done)) and hasClickAction())
+      waitFor(hasContentDescription(getString(Res.string.reorder_move_row, "First")))
+      assertTrue(onAllNodes(hasText("First") and hasClickAction()).fetchSemanticsNodes().isEmpty())
+
+      val firstRow = onAllNodes(hasText("First")).onFirst()
+      val pitch = onAllNodes(hasText("Second")).onFirst().fetchSemanticsNode().boundsInRoot.top -
+        firstRow.fetchSemanticsNode().boundsInRoot.top
+      firstRow.performTouchInput {
+        down(center)
+        repeat(10) { moveBy(Offset(0f, pitch * 1.4f / 10f)) }
+        up()
+      }
+
+      waitUntil(timeoutMillis = WAIT_MILLIS) { library.stored().map { it.fields.label } == listOf("Second", "First") }
+
+      val movable = hasContentDescription(getString(Res.string.reorder_move_row, "Second")) and
+        SemanticsMatcher.keyIsDefined(SemanticsActions.CustomActions)
+      onAllNodes(movable).onFirst().performCustomAccessibilityActionWithLabel(getString(Res.string.move_down))
+      waitUntil(timeoutMillis = WAIT_MILLIS) { library.stored().map { it.fields.label } == listOf("First", "Second") }
     }
   }
 }

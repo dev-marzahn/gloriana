@@ -10,7 +10,11 @@ plugins {
 private val sdk = androidSdk
 
 lint {
-  failOnWarnings()
+  failOnWarningsInShippedCode()
+}
+
+tasks.named { it.startsWith("lint") && "Jvm" in it }.configureEach {
+  enabled = false
 }
 
 kotlin {

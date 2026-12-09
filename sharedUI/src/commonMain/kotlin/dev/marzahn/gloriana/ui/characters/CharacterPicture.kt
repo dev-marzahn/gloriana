@@ -19,10 +19,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.intl.Locale
 import androidx.compose.ui.unit.Density
@@ -31,13 +34,16 @@ import androidx.compose.ui.unit.sp
 import dev.marzahn.gloriana.ui.components.avatarGradient
 import dev.marzahn.gloriana.ui.components.avatarInitial
 import dev.marzahn.gloriana.ui.components.brushFromTopStart
+import dev.marzahn.gloriana.ui.components.tappable
 import dev.marzahn.gloriana.ui.resources.Res
+import dev.marzahn.gloriana.ui.resources.avatar_full_screen
 import dev.marzahn.gloriana.ui.resources.ic_person
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.painterResource
+import org.jetbrains.compose.resources.stringResource
 import kotlin.uuid.Uuid
 
 private const val LETTER_SHARE = 0.4f
@@ -58,6 +64,18 @@ fun rememberImageFile(path: String?, maxSidePx: Int): State<ImageBitmap?> {
     }
   }
   return state
+}
+
+@Composable
+fun Modifier.opensFullScreenAvatar(
+  avatarPath: String?,
+  name: String,
+  shape: Shape,
+  onAvatar: () -> Unit,
+): Modifier {
+  val label = stringResource(Res.string.avatar_full_screen, name)
+  val opens = if (avatarPath != null) Modifier.tappable(shape, Role.Image, label, onClick = onAvatar) else Modifier
+  return then(opens).clip(shape)
 }
 
 @Composable

@@ -193,12 +193,11 @@ internal fun SettingsContent(
   val reorder = list.control(stringResource(Res.string.settings_group_connections), connections.orEmpty().size)
   val content = TopLevelContent.Items(
     nothingPicked,
-    topLevelListInset,
     onCreate = actions.onCreate.takeUnless { empty },
     reorder = reorder,
     keyHints = list.keyHints(hasItems = !list.active || connections.orEmpty().isNotEmpty()),
-  ) { header ->
-    SettingsList(state, actions, selected, rows, header, list)
+  ) {
+    SettingsList(state, actions, selected, rows, list)
   }
   TopLevelScreen(Destination.Settings, content, modifier)
 }
@@ -226,7 +225,6 @@ private fun SettingsList(
   actions: SettingsActions,
   selected: NavKey?,
   shown: RowsShown,
-  header: @Composable () -> Unit,
   list: ReorderableList,
 ) {
   val inPane = GlorianaTheme.widthClass.navigation == Navigation.Workbench
@@ -242,7 +240,6 @@ private fun SettingsList(
     topLevelListPadding(inPane),
     Modifier.fillMaxSize(),
   ) {
-    item(key = "header", contentType = "header") { header() }
     items(rows.before, key = { it.key }) { item -> Item(scope, item) }
     reorderableRows { connection, row ->
       ConnectionRow(

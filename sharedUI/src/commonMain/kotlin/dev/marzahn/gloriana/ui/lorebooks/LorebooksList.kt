@@ -44,7 +44,6 @@ import dev.marzahn.gloriana.ui.lists.rememberFocusAfterDelete
 import dev.marzahn.gloriana.ui.lists.rememberKeyedList
 import dev.marzahn.gloriana.ui.lists.rowDeleteNotes
 import dev.marzahn.gloriana.ui.lists.rowsAtWork
-import dev.marzahn.gloriana.ui.lists.topLevelListInset
 import dev.marzahn.gloriana.ui.lists.topLevelListPadding
 import dev.marzahn.gloriana.ui.navigation.Destination
 import dev.marzahn.gloriana.ui.navigation.LocalShellNavigator
@@ -139,11 +138,10 @@ internal fun LorebooksContent(
     )
     TopLevelContent.Items(
       nothingPicked,
-      topLevelListInset,
       onCreate = actions.onCreate,
       keyHints = KeyHints.Browse.takeIf { listing is Listing.Loaded },
-    ) { header ->
-      LorebookRows(listing, actions, shown, header, focus, exports)
+    ) {
+      LorebookRows(listing, actions, shown, focus, exports)
     }
   }
   TopLevelScreen(Destination.Library, content, modifier, kindPicker)
@@ -154,7 +152,6 @@ private fun LorebookRows(
   listing: Listing<ListedLorebook>,
   actions: LorebooksActions,
   shown: RowsShown,
-  header: @Composable () -> Unit,
   focus: DeleteFocus,
   exports: Map<Uuid, ExportState>,
 ) {
@@ -166,7 +163,6 @@ private fun LorebookRows(
   val exported = listing.loaded.orEmpty().mapNotNull { listed -> exports[listed.item.id]?.let { listed to it } }
   val focusModifier = rememberFocusAfterDelete(listing, StoredLorebookRows.identity, focus, list)
   KeyedColumn(list, topLevelListPadding(inPane), Modifier.fillMaxSize()) {
-    item(key = "header", contentType = "header") { header() }
     when (listing) {
       Listing.Loading -> item(key = "loading") { Skeleton { RowSkeletons() } }
       Listing.CouldNotLoad -> item(key = "error") {

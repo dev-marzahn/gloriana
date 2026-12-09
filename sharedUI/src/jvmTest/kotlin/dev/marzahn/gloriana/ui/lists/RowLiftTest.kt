@@ -4,6 +4,7 @@ import androidx.compose.animation.core.snap
 import androidx.compose.runtime.MonotonicFrameClock
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -20,9 +21,14 @@ class RowLiftTest {
   private class StackedRows(var order: List<Int>) : RowPlaces<Int> {
     override val viewportStart: Int = 0
     override val viewportEnd: Int = ROW * 10
+    var keptScroll: Int = 0
 
     override fun place(key: Int): RowPlace? =
       order.indexOf(key).takeIf { it >= 0 }?.let { RowPlace(it, it * ROW, ROW) }
+
+    override fun keepScrollPosition() {
+      keptScroll++
+    }
 
     override suspend fun scrollBy(distance: Float) = Unit
   }
@@ -79,10 +85,36 @@ class RowLiftTest {
     lift.drag(2f)
     val swapped = listOf(2, 1, 3)
     assertEquals(swapped, lift.shown(arranged))
+    assertEquals(1, rows.keptScroll)
     rows.order = swapped
     assertEquals(ROW / 2f + 1 - ROW, lift.translation(1))
     assertEquals(swapped, lift.drop(snap())?.order)
     assertNull(lift.settling)
     assertEquals(0f, lift.translation(1))
+  }
+
+  @Test
+  fun edgeScrollSpeedScalesWithinTheEdgeZoneAndClampsAtFastest() {
+    val span = ScrollSpan(0, 600)
+    val band = EdgeBand(edge = 50f, fastestPerSecond = 1000f)
+    fun speedAt(top: Float) = edgeScrollSpeed(top, size = 100, span = span, band = band)
+    assertEquals(0f, speedAt(200f))
+    assertEquals(500f, speedAt(475f))
+    assertEquals(1000f, speedAt(560f))
+    assertEquals(-500f, speedAt(25f))
+    assertEquals(-1000f, speedAt(-20f))
+  }
+
+  @Test
+  fun edgeScrollLoopCapsLongFrameDeltas() {
+    val timestamps = ArrayDeque(listOf(0L, 16_000_000L, 216_000_000L))
+    val clock = object : MonotonicFrameClock {
+      override suspend fun <R> withFrameNanos(onFrame: (Long) -> R): R = onFrame(timestamps.removeFirst())
+    }
+    val dts = mutableListOf<Float>()
+    runBlocking(clock) {
+      runEdgeScrollLoop({ timestamps.isNotEmpty() }) { dts += it }
+    }
+    assertEquals(listOf(0.016f, 0.05f), dts)
   }
 }
