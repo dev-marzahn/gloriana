@@ -206,4 +206,203 @@ class WebDocumentTest {
     assertTrue(page.remoteImages.remoteUrls().contains("https://cdn.example.com/hero2.webp"))
     assertTrue(page.remoteImages.remoteUrls().contains("https://cdn.example.com/escaped.png"))
   }
+
+  @Test
+  fun unquotedCssUrlsWithEscapesAreRewritten() {
+    val css =
+      ".a { background-image: url(\\68ttps://cdn.example.com/a.png); }\n" +
+        ".b { background-image: url(\\68 ttps://cdn.example.com/space.png); }\n" +
+        ".c { background-image: url(\\000068\r\nttps://cdn.example.com/crlf.png); }\n" +
+        ".d { background-image: url(https\\://cdn.example.com/paren\\)img.png); }\n" +
+        ".bad { background-image: url(ht\\\ntps://example.invalid/bad.png); }"
+    val html = "<style>$css</style>"
+
+    val page = WebDocument.build(treeOf(html))
+    val styleCss = Ksoup.parse(page.html).selectFirst("style")!!.data()
+
+    assertFalse(styleCss.contains("cdn.example.com"))
+    assertTrue(styleCss.contains("${WebDocument.ASSET_ORIGIN}/remote-images/"))
+    assertTrue(styleCss.contains("example.invalid/bad.png"))
+    assertEquals(
+      setOf(
+        "https://cdn.example.com/a.png",
+        "https://cdn.example.com/space.png",
+        "https://cdn.example.com/crlf.png",
+        "https://cdn.example.com/paren)img.png",
+      ),
+      page.remoteImages.remoteUrls().toSet(),
+    )
+  }
+
+  @Test
+  fun quotedCssUrlsWithLineContinuationsAreRewritten() {
+    val css =
+      ".lf { background-image: url('ht\\\ntps://cdn.example.com/lf.png'); }\n" +
+        ".crlf { background-image: url(\"ht\\\r\ntps://cdn.example.com/crlf.png\"); }\n" +
+        ".cr { background-image: url('ht\\\rtps://cdn.example.com/cr.png'); }\n" +
+        ".ff { background-image: url('ht\\\u000Ctps://cdn.example.com/ff.png'); }\n" +
+        ".set { background-image: image-set('ht\\\ntps://cdn.example.com/set.png' 1x); }"
+    val html = "<style>$css</style>"
+
+    val page = WebDocument.build(treeOf(html))
+    val styleCss = Ksoup.parse(page.html).selectFirst("style")!!.data()
+
+    assertFalse(styleCss.contains("cdn.example.com"))
+    assertTrue(styleCss.contains("${WebDocument.ASSET_ORIGIN}/remote-images/"))
+    assertEquals(
+      setOf(
+        "https://cdn.example.com/lf.png",
+        "https://cdn.example.com/crlf.png",
+        "https://cdn.example.com/cr.png",
+        "https://cdn.example.com/ff.png",
+        "https://cdn.example.com/set.png",
+      ),
+      page.remoteImages.remoteUrls().toSet(),
+    )
+  }
+
+  @Test
+  fun escapedCssFunctionNamesAreRewrittenAndEscapedAtRulesStayUntouched() {
+    val html = """
+      <style>
+        @\66ont-face {
+          font-family: 'EscapedFont';
+          src: url('https://example.invalid/escaped-font.woff2');
+        }
+        @\69mport url('https://example.invalid/escaped-import.css');
+        .not-url { background-image: \61 url(https://example.invalid/aurl.png); }
+        .fn1 { background-image: \75rl(https://cdn.example.com/fn-unquoted.png); }
+        .fn2 { background-image: \75 rl('https://cdn.example.com/fn-space.png'); }
+        .fn3 { background-image: u\72\6c("https://cdn.example.com/fn-mixed.png"); }
+        .fn4 { background-image: \55RL(\68ttps://cdn.example.com/fn-upper-and-arg.png); }
+        .fn5 { background-image: \69mage-set('https://cdn.example.com/fn-set.png' 1x); }
+        .fn6 { background-image: image-set(\75rl(https://cdn.example.com/fn-nested.png) 1x); }
+      </style>
+    """.trimIndent()
+
+    val page = WebDocument.build(treeOf(html))
+    val styleCss = Ksoup.parse(page.html).selectFirst("style")!!.data()
+
+    assertFalse(styleCss.contains("cdn.example.com"))
+    assertTrue(styleCss.contains("${WebDocument.ASSET_ORIGIN}/remote-images/"))
+    assertTrue(styleCss.contains("https://example.invalid/escaped-font.woff2"))
+    assertTrue(styleCss.contains("https://example.invalid/escaped-import.css"))
+    assertTrue(styleCss.contains("https://example.invalid/aurl.png"))
+    assertEquals(
+      setOf(
+        "https://cdn.example.com/fn-unquoted.png",
+        "https://cdn.example.com/fn-space.png",
+        "https://cdn.example.com/fn-mixed.png",
+        "https://cdn.example.com/fn-upper-and-arg.png",
+        "https://cdn.example.com/fn-set.png",
+        "https://cdn.example.com/fn-nested.png",
+      ),
+      page.remoteImages.remoteUrls().toSet(),
+    )
+  }
+
+  @Test
+  fun invalidCssHexEscapesDecodeToReplacementCharacter() {
+    val html = """
+      <style>
+        .zero { background-image: url('https://cdn.example.com/\0 zero.png'); }
+        .high { background-image: url('https://cdn.example.com/\d800 high.png'); }
+        .low { background-image: url('https://cdn.example.com/\dfff low.png'); }
+        .over { background-image: url('https://cdn.example.com/\110000 over.png'); }
+        .maxhex { background-image: url('https://cdn.example.com/\ffffff maxhex.png'); }
+        .unquoted { background-image: url(\68ttps://cdn.example.com/\0 unquoted.png); }
+        .valid-supp { background-image: url('https://cdn.example.com/\1f600 ok.png'); }
+      </style>
+    """.trimIndent()
+
+    val page = WebDocument.build(treeOf(html))
+    val styleCss = Ksoup.parse(page.html).selectFirst("style")!!.data()
+
+    assertFalse(styleCss.contains("cdn.example.com"))
+    assertTrue(styleCss.contains("${WebDocument.ASSET_ORIGIN}/remote-images/"))
+    assertEquals(
+      setOf(
+        "https://cdn.example.com/\uFFFDzero.png",
+        "https://cdn.example.com/\uFFFDhigh.png",
+        "https://cdn.example.com/\uFFFDlow.png",
+        "https://cdn.example.com/\uFFFDover.png",
+        "https://cdn.example.com/\uFFFDmaxhex.png",
+        "https://cdn.example.com/\uFFFDunquoted.png",
+        "https://cdn.example.com/\uD83D\uDE00ok.png",
+      ),
+      page.remoteImages.remoteUrls().toSet(),
+    )
+  }
+
+  @Test
+  fun badUnquotedUrlConsumesRemnantsThroughClosingParen() {
+    val html = """
+      <style>
+        .a { background: url(https://cdn.example.com/it's.png); }
+        .b { background-image: url(https://cdn.example.com/b.png); }
+        .c::after { content: 'x'; }
+        .d { background: url(https://cdn.example.com/bad'\)still'bad); }
+        .e { background-image: url(https://cdn.example.com/e.png); }
+      </style>
+    """.trimIndent()
+
+    val page = WebDocument.build(treeOf(html))
+    val styleCss = Ksoup.parse(page.html).selectFirst("style")!!.data()
+
+    assertTrue(styleCss.contains("https://cdn.example.com/it's.png"))
+    assertFalse(styleCss.contains("https://cdn.example.com/b.png"))
+    assertFalse(styleCss.contains("https://cdn.example.com/e.png"))
+    assertEquals(
+      setOf(
+        "https://cdn.example.com/b.png",
+        "https://cdn.example.com/e.png",
+      ),
+      page.remoteImages.remoteUrls().toSet(),
+    )
+  }
+
+  @Test
+  fun inlineStyleEscapesAreRewrittenAndNonAsciiCaseFoldingDoesNotMatch() {
+    val html = """
+      <div id="inline" style="background: \75rl(\68ttps://cdn.example.com/inline-escaped.png)"></div>
+      <style>
+        .dotless { background-image: ımage-set('https://example.invalid/dotless.png' 1x); }
+      </style>
+    """.trimIndent()
+
+    val page = WebDocument.build(treeOf(html))
+    val parsed = Ksoup.parse(page.html)
+    val inlineStyle = parsed.selectFirst("#inline")!!.attr("style")
+    val styleCss = parsed.selectFirst("style")!!.data()
+
+    assertFalse(inlineStyle.contains("cdn.example.com"))
+    assertTrue(inlineStyle.contains("${WebDocument.ASSET_ORIGIN}/remote-images/"))
+    assertTrue(styleCss.contains("https://example.invalid/dotless.png"))
+    assertEquals(
+      setOf("https://cdn.example.com/inline-escaped.png"),
+      page.remoteImages.remoteUrls().toSet(),
+    )
+  }
+
+  @Test
+  fun quotedUrlFunctionWithTrailingTokensRescansAsOrdinaryCss() {
+    val html = """
+      <style>
+        .fn { background: url('https://example.invalid/mod.png' cross-origin(anonymous)); }
+        .after { background-image: url(https://cdn.example.com/after-fn.png); }
+        .eof { background: url('https://example.invalid/unclosed.png
+      </style>
+    """.trimIndent()
+
+    val page = WebDocument.build(treeOf(html))
+    val styleCss = Ksoup.parse(page.html).selectFirst("style")!!.data()
+
+    assertTrue(styleCss.contains("https://example.invalid/mod.png"))
+    assertTrue(styleCss.contains("https://example.invalid/unclosed.png"))
+    assertFalse(styleCss.contains("https://cdn.example.com/after-fn.png"))
+    assertEquals(
+      setOf("https://cdn.example.com/after-fn.png"),
+      page.remoteImages.remoteUrls().toSet(),
+    )
+  }
 }

@@ -1,18 +1,30 @@
 package dev.marzahn.gloriana.ui.rendering.web.document
 
-private const val URL_TOKEN = "url("
-private const val IMAGE_SET_TOKEN = "image-set("
-private const val WEBKIT_IMAGE_SET_TOKEN = "-webkit-image-set("
-private const val FONT_FACE_RULE = "@font-face"
-private const val IMPORT_RULE = "@import"
-private const val MAX_CSS_HEX_DIGITS = 6
-private const val HEX_RADIX = 16
-private const val MAX_BMP_CODEPOINT = 0xFFFF
-private const val SURROGATE_BASE = 0x10000
-private const val HIGH_SURROGATE_BASE = 0xD800
-private const val LOW_SURROGATE_BASE = 0xDC00
-private const val SURROGATE_SHIFT = 10
-private const val LOW_SURROGATE_MASK = 0x3FF
+private const val URL_FUNCTION = "url"
+private const val IMAGE_SET_FUNCTION = "image-set"
+private const val WEBKIT_IMAGE_SET_FUNCTION = "-webkit-image-set"
+private const val FONT_FACE_AT_RULE = "font-face"
+private const val IMPORT_AT_RULE = "import"
+
+private enum class CssFunction {
+  Url,
+  ImageSet,
+  Other,
+}
+
+private enum class CssAtRule {
+  FontFace,
+  Import,
+  Other,
+}
+
+private sealed interface UrlArgument {
+  val afterEnd: Int
+
+  data class Valid(val url: String, override val afterEnd: Int) : UrlArgument
+
+  data class Bad(override val afterEnd: Int) : UrlArgument
+}
 
 internal fun rewriteCssUrls(css: String, skipAtRules: Boolean, registry: RemoteImageRegistry): String =
   CssUrlScanner(css, skipAtRules, registry).rewrite()
@@ -30,12 +42,8 @@ private class CssUrlScanner(
       index = when {
         css.startsWith("/*", index) -> copyComment(index)
         css[index] == '"' || css[index] == '\'' -> copyQuoted(index)
-        skipAtRules && matchesToken(index, FONT_FACE_RULE, checkAfter = true) -> copyAtRuleBlock(index)
-        skipAtRules && matchesToken(index, IMPORT_RULE, checkAfter = true) -> copyAtRuleStatement(index)
-        matchesToken(index, URL_TOKEN, checkBefore = true) -> copyUrlCall(index)
-        matchesToken(index, IMAGE_SET_TOKEN, checkBefore = true) -> copyImageSetCall(index, IMAGE_SET_TOKEN.length)
-        matchesToken(index, WEBKIT_IMAGE_SET_TOKEN, checkBefore = true) ->
-          copyImageSetCall(index, WEBKIT_IMAGE_SET_TOKEN.length)
+        skipAtRules && css[index] == '@' -> copyAtKeyword(index)
+        CssTokens.isIdentStart(css, index) -> copyIdentOrFunction(index, allowImageSet = true)
         else -> {
           out.append(css[index])
           index + 1
@@ -45,17 +53,38 @@ private class CssUrlScanner(
     return out.toString()
   }
 
-  private fun matchesToken(
-    index: Int,
-    token: String,
-    checkBefore: Boolean = false,
-    checkAfter: Boolean = false,
-  ): Boolean {
-    val matched = css.regionMatches(index, token, 0, token.length, ignoreCase = true)
-    val beforeOk = !checkBefore || index == 0 || !isCssIdentChar(css[index - 1])
-    val after = index + token.length
-    val afterOk = !checkAfter || after >= css.length || !isCssIdentChar(css[after])
-    return matched && beforeOk && afterOk
+  private fun copyAtKeyword(start: Int): Int {
+    val identStart = start + 1
+    if (identStart >= css.length || !CssTokens.isIdentStart(css, identStart)) {
+      out.append(css[start])
+      return identStart
+    }
+    val ident = CssTokens.readIdent(css, identStart)
+    return when (classifyAtRule(ident.value)) {
+      CssAtRule.FontFace -> copyAtRuleBlock(start)
+      CssAtRule.Import -> copyAtRuleStatement(start)
+      CssAtRule.Other -> {
+        out.append(css, start, ident.end)
+        ident.end
+      }
+    }
+  }
+
+  private fun copyIdentOrFunction(start: Int, allowImageSet: Boolean): Int {
+    val ident = CssTokens.readIdent(css, start)
+    val function = if (ident.end < css.length && css[ident.end] == '(') {
+      classifyFunction(ident.value)
+    } else {
+      CssFunction.Other
+    }
+    return when {
+      function == CssFunction.Url -> copyUrlCall(start, ident.end)
+      function == CssFunction.ImageSet && allowImageSet -> copyImageSetCall(start, ident.end)
+      else -> {
+        out.append(css, start, ident.end)
+        ident.end
+      }
+    }
   }
 
   private fun copyComment(start: Int): Int {
@@ -119,14 +148,14 @@ private class CssUrlScanner(
     return index
   }
 
-  private fun copyImageSetCall(start: Int, tokenLength: Int): Int {
-    out.append(css, start, start + tokenLength)
-    var index = start + tokenLength
+  private fun copyImageSetCall(start: Int, openParenIndex: Int): Int {
+    out.append(css, start, openParenIndex + 1)
+    var index = openParenIndex + 1
     var depth = 1
     while (index < css.length && depth > 0) {
       index = when {
         css.startsWith("/*", index) -> copyComment(index)
-        matchesToken(index, URL_TOKEN, checkBefore = true) -> copyUrlCall(index)
+        CssTokens.isIdentStart(css, index) -> copyIdentOrFunction(index, allowImageSet = false)
         (css[index] == '"' || css[index] == '\'') && depth == 1 -> copyImageSetString(index)
         css[index] == '"' || css[index] == '\'' -> copyQuoted(index)
         else -> {
@@ -143,7 +172,7 @@ private class CssUrlScanner(
   private fun copyImageSetString(start: Int): Int {
     val end = quotedStringEnd(css, start)
     val rawValue = if (end > start + 1 && css[end - 1] == css[start]) {
-      unescapeCssString(css.substring(start + 1, end - 1))
+      CssTokens.unescapeString(css.substring(start + 1, end - 1))
     } else {
       null
     }
@@ -156,33 +185,49 @@ private class CssUrlScanner(
     return end
   }
 
-  private fun copyUrlCall(start: Int): Int {
-    var index = start + URL_TOKEN.length
+  private fun copyUrlCall(start: Int, openParenIndex: Int): Int {
+    var index = openParenIndex + 1
     while (index < css.length && css[index].isAsciiWhitespace()) index++
-    val extracted = when {
+    val argument = when {
       index >= css.length -> null
       css[index] == '"' || css[index] == '\'' -> extractQuotedUrl(css, index)
-      else -> css.indexOf(')', index).takeIf { it != -1 }?.let { close ->
-        ExtractedUrl(url = css.substring(index, close).trim(), afterCloseParen = close + 1)
-      }
+      else -> extractUnquotedUrl(css, index)
     }
-    return if (extracted == null) {
-      val fallbackEnd = minOf(css.length, start + URL_TOKEN.length)
-      out.append(css, start, fallbackEnd)
-      fallbackEnd
-    } else {
-      val rewritten = registry.register(extracted.url)
-      if (rewritten != null) {
-        out.append("url(\"").append(rewritten).append("\")")
-      } else {
-        out.append(css, start, extracted.afterCloseParen)
+    return when (argument) {
+      null -> {
+        val fallbackEnd = openParenIndex + 1
+        out.append(css, start, fallbackEnd)
+        fallbackEnd
       }
-      extracted.afterCloseParen
+      is UrlArgument.Bad -> {
+        out.append(css, start, argument.afterEnd)
+        argument.afterEnd
+      }
+      is UrlArgument.Valid -> {
+        val rewritten = registry.register(argument.url)
+        if (rewritten != null) {
+          out.append("url(\"").append(rewritten).append("\")")
+        } else {
+          out.append(css, start, argument.afterEnd)
+        }
+        argument.afterEnd
+      }
     }
   }
 }
 
-private data class ExtractedUrl(val url: String, val afterCloseParen: Int)
+private fun classifyFunction(name: String): CssFunction = when {
+  CssTokens.equalsAsciiIgnoreCase(name, URL_FUNCTION) -> CssFunction.Url
+  CssTokens.equalsAsciiIgnoreCase(name, IMAGE_SET_FUNCTION) ||
+    CssTokens.equalsAsciiIgnoreCase(name, WEBKIT_IMAGE_SET_FUNCTION) -> CssFunction.ImageSet
+  else -> CssFunction.Other
+}
+
+private fun classifyAtRule(name: String): CssAtRule = when {
+  CssTokens.equalsAsciiIgnoreCase(name, FONT_FACE_AT_RULE) -> CssAtRule.FontFace
+  CssTokens.equalsAsciiIgnoreCase(name, IMPORT_AT_RULE) -> CssAtRule.Import
+  else -> CssAtRule.Other
+}
 
 private fun quotedStringEnd(css: String, start: Int): Int {
   val quote = css[start]
@@ -190,7 +235,7 @@ private fun quotedStringEnd(css: String, start: Int): Int {
   while (index < css.length) {
     val ch = css[index]
     if (ch == '\\' && index + 1 < css.length) {
-      index += 2
+      index = if (CssTokens.isNewline(css[index + 1])) CssTokens.afterNewline(css, index + 1) else index + 2
     } else if (ch == quote) {
       return index + 1
     } else {
@@ -200,59 +245,58 @@ private fun quotedStringEnd(css: String, start: Int): Int {
   return index
 }
 
-private fun extractQuotedUrl(css: String, quoteStart: Int): ExtractedUrl? {
+private fun extractQuotedUrl(css: String, quoteStart: Int): UrlArgument.Valid? {
   val end = quotedStringEnd(css, quoteStart)
   val closed = end > quoteStart + 1 && css[end - 1] == css[quoteStart]
-  var index = end
-  while (index < css.length && css[index].isAsciiWhitespace()) index++
-  return if (closed && index < css.length && css[index] == ')') {
-    ExtractedUrl(url = unescapeCssString(css.substring(quoteStart + 1, end - 1)), afterCloseParen = index + 1)
-  } else {
-    null
+  val afterCloseParen = if (closed) closingParenAfterWhitespace(css, end) else null
+  return afterCloseParen?.let { after ->
+    UrlArgument.Valid(
+      url = CssTokens.unescapeString(css.substring(quoteStart + 1, end - 1)),
+      afterEnd = after,
+    )
   }
 }
 
-private fun unescapeCssString(raw: String): String {
-  if ('\\' !in raw) return raw
-  val out = StringBuilder(raw.length)
-  var index = 0
-  while (index < raw.length) {
-    if (raw[index] == '\\' && index + 1 < raw.length) {
-      index = appendCssEscape(raw, index + 1, out)
+private fun extractUnquotedUrl(css: String, start: Int): UrlArgument {
+  val out = StringBuilder()
+  var index = start
+  while (index < css.length) {
+    val ch = css[index]
+    val terminal = when {
+      ch == ')' -> UrlArgument.Valid(url = out.toString(), afterEnd = index + 1)
+      ch.isAsciiWhitespace() -> closingParenAfterWhitespace(css, index)?.let { after ->
+        UrlArgument.Valid(url = out.toString(), afterEnd = after)
+      } ?: UrlArgument.Bad(afterEnd = consumeBadUrlRemnants(css, index))
+      ch in "\"'(" -> UrlArgument.Bad(afterEnd = consumeBadUrlRemnants(css, index + 1))
+      ch == '\\' && !CssTokens.isValidEscape(css, index) ->
+        UrlArgument.Bad(afterEnd = consumeBadUrlRemnants(css, index + 1))
+      else -> null
+    }
+    if (terminal != null) return terminal
+    index = if (ch == '\\') {
+      CssTokens.appendEscape(css, index + 1, out)
     } else {
-      out.append(raw[index])
-      index++
+      out.append(ch)
+      index + 1
     }
   }
-  return out.toString()
+  return UrlArgument.Bad(afterEnd = css.length)
 }
 
-private fun appendCssEscape(raw: String, start: Int, out: StringBuilder): Int {
-  var hexEnd = start
-  val limit = minOf(raw.length, start + MAX_CSS_HEX_DIGITS)
-  while (hexEnd < limit && isHexDigit(raw[hexEnd])) hexEnd++
-  return if (hexEnd == start) {
-    out.append(raw[start])
-    start + 1
-  } else {
-    val codePoint = raw.substring(start, hexEnd).toInt(HEX_RADIX)
-    appendCodePoint(codePoint, out)
-    if (hexEnd < raw.length && raw[hexEnd].isAsciiWhitespace()) hexEnd + 1 else hexEnd
+private fun consumeBadUrlRemnants(css: String, start: Int): Int {
+  var index = start
+  while (index < css.length) {
+    when {
+      css[index] == ')' -> return index + 1
+      CssTokens.isValidEscape(css, index) -> index = CssTokens.appendEscape(css, index + 1, out = null)
+      else -> index++
+    }
   }
+  return css.length
 }
 
-private fun appendCodePoint(codePoint: Int, out: StringBuilder) {
-  if (codePoint <= MAX_BMP_CODEPOINT) {
-    out.append(codePoint.toChar())
-  } else {
-    val offset = codePoint - SURROGATE_BASE
-    out.append((HIGH_SURROGATE_BASE + (offset ushr SURROGATE_SHIFT)).toChar())
-    out.append((LOW_SURROGATE_BASE + (offset and LOW_SURROGATE_MASK)).toChar())
-  }
+private fun closingParenAfterWhitespace(css: String, start: Int): Int? {
+  var index = start
+  while (index < css.length && css[index].isAsciiWhitespace()) index++
+  return if (index < css.length && css[index] == ')') index + 1 else null
 }
-
-private fun isCssIdentChar(ch: Char): Boolean =
-  ch in 'a'..'z' || ch in 'A'..'Z' || ch in '0'..'9' || ch == '-' || ch == '_'
-
-private fun isHexDigit(ch: Char): Boolean =
-  ch in '0'..'9' || ch in 'a'..'f' || ch in 'A'..'F'
