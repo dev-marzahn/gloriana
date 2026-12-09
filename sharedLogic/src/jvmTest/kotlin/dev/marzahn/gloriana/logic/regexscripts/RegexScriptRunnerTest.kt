@@ -232,21 +232,67 @@ class RegexScriptRunnerTest {
 
   @Test
   fun modesAndDisabledFilterCorrectly() = withMatcher { matcher ->
-    val displayOnly = script(findRegex = "/a/g", replaceString = "D", markdownOnly = true)
-    val promptOnly = script(findRegex = "/a/g", replaceString = "P", promptOnly = true)
-    val bothFlags = script(findRegex = "/b/g", replaceString = "B", markdownOnly = true, promptOnly = true)
-    val neitherFlag = script(findRegex = "/c/g", replaceString = "N", markdownOnly = false, promptOnly = false)
-    val disabled = script(findRegex = "/a/g", replaceString = "X", disabled = true, markdownOnly = true)
-    val scripts = listOf(displayOnly, promptOnly, bothFlags, neitherFlag, disabled)
+    val displayOnly = script(name = "Display", findRegex = "/a/g", replaceString = "D", markdownOnly = true)
+    val promptOnly = script(name = "Send", findRegex = "/a/g", replaceString = "P", promptOnly = true)
+    val bothFlags = script(
+      name = "Both",
+      findRegex = "/b/g",
+      replaceString = "B",
+      markdownOnly = true,
+      promptOnly = true,
+    )
+    val receiveOnly = script(name = "Receive", findRegex = "/c/g", replaceString = "R")
+    val receiveAndEdit = script(name = "ReceiveEdit", findRegex = "/d/g", replaceString = "E", runOnEdit = true)
+    val disabled = script(
+      name = "Disabled",
+      findRegex = "/a/g",
+      replaceString = "X",
+      disabled = true,
+      markdownOnly = true,
+    )
+    val scripts = listOf(displayOnly, promptOnly, bothFlags, receiveOnly, receiveAndEdit, disabled)
 
-    assertEquals(
-      "DBN",
-      RegexScriptRunner.runAll(scripts, "abc", RegexPlacement.AiOutput, RegexRunMode.Display, macros(), matcher).text,
+    val displayRun =
+      RegexScriptRunner.runAll(scripts, "abcd", RegexPlacement.AiOutput, RegexRunMode.Display, macros(), matcher)
+    assertEquals("DBcd", displayRun.text)
+    assertEquals(listOf("Display", "Both"), displayRun.rewrittenBy)
+
+    val promptRun =
+      RegexScriptRunner.runAll(scripts, "abcd", RegexPlacement.AiOutput, RegexRunMode.Prompt, macros(), matcher)
+    assertEquals("PBcd", promptRun.text)
+    assertEquals(listOf("Send", "Both"), promptRun.rewrittenBy)
+
+    val receiveRun =
+      RegexScriptRunner.runAll(scripts, "abcd", RegexPlacement.AiOutput, RegexRunMode.Receive, macros(), matcher)
+    assertEquals("abRE", receiveRun.text)
+    assertEquals(listOf("Receive", "ReceiveEdit"), receiveRun.rewrittenBy)
+
+    val editRun =
+      RegexScriptRunner.runAll(scripts, "abcd", RegexPlacement.AiOutput, RegexRunMode.Edit, macros(), matcher)
+    assertEquals("abcE", editRun.text)
+    assertEquals(listOf("ReceiveEdit"), editRun.rewrittenBy)
+  }
+
+  @Test
+  fun tavoTimingValuesAndSillyTavernFlagsMapToAllFiveTimings() {
+    val expected = listOf(
+      Triple("display", RegexTiming.Display, Triple(true, false, false)),
+      Triple("send", RegexTiming.Send, Triple(false, true, false)),
+      Triple("sendAndDisplay", RegexTiming.SendAndDisplay, Triple(true, true, false)),
+      Triple("receive", RegexTiming.Receive, Triple(false, false, false)),
+      Triple("editAndReceive", RegexTiming.ReceiveAndEdit, Triple(false, false, true)),
     )
-    assertEquals(
-      "PBN",
-      RegexScriptRunner.runAll(scripts, "abc", RegexPlacement.AiOutput, RegexRunMode.Prompt, macros(), matcher).text,
-    )
+    for ((tavo, timing, flags) in expected) {
+      assertEquals(timing, RegexTiming.fromTavo(tavo))
+      assertEquals(tavo, timing.tavoValue)
+      assertEquals(flags.first, timing.markdownOnly)
+      assertEquals(flags.second, timing.promptOnly)
+      assertEquals(flags.third, timing.runOnEdit)
+      assertEquals(timing, RegexTiming.fromFlags(flags.first, flags.second, flags.third))
+    }
+    assertEquals(RegexTiming.Receive, RegexTiming.fromTavo(null))
+    assertEquals(RegexTiming.Receive, RegexTiming.fromTavo(""))
+    assertEquals(null, RegexTiming.fromTavo("unknown"))
   }
 
   @Test

@@ -274,7 +274,9 @@ class ChatForkTest {
       val character = library.character()
       val chat = library.started(library.newChat(character))
       val greetingId = library.messages(chat.id).single().id
-      val draft = checkNotNull(library.replyRows.startReply(chat.id, "Hello there", character.id, AssemblyWrites.None))
+      val draft = checkNotNull(
+        library.replyRows.startReply(chat.id, "Hello there", character.id, AssemblyWrites.None, emptyList()),
+      )
 
       val forkedFromDraft = assertIs<ForkResult.Forked>(library.fork.fork(chat.id, draft.messageId, ::forkTitle))
       assertTrue(forkedFromDraft.leftOutGenerating)

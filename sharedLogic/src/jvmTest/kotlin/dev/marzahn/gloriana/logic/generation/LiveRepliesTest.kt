@@ -8,6 +8,7 @@ import dev.marzahn.gloriana.logic.chat.ReplyText
 import dev.marzahn.gloriana.logic.connection.ApiFormat
 import dev.marzahn.gloriana.logic.connection.Connection
 import dev.marzahn.gloriana.logic.connection.ConnectionFields
+import dev.marzahn.gloriana.logic.contextlog.RegexRewriteLog
 import dev.marzahn.gloriana.logic.personas.PersonaInPrompt
 import dev.marzahn.gloriana.logic.presets.ContinuePostfix
 import dev.marzahn.gloriana.logic.presets.Preset
@@ -54,6 +55,7 @@ class LiveRepliesTest {
       ),
       TokenFactor.Neutral,
     ),
+    RegexRewriteLog.None,
   )
 
   @Test

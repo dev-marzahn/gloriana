@@ -24,7 +24,9 @@ class ChatListTest {
     ChatLibrary(directory).use { library ->
       val ada = library.character()
       val chat = library.started(library.newChat(ada))
-      val draft = checkNotNull(library.replyRows.startReply(chat.id, "Hi Ada", ada.id, AssemblyWrites.None))
+      val draft = checkNotNull(
+        library.replyRows.startReply(chat.id, "Hi Ada", ada.id, AssemblyWrites.None, emptyList()),
+      )
 
       val listed = library.repository.chats().first().single()
 
@@ -148,7 +150,7 @@ class ChatListTest {
       assertEquals(listOf(newer.id, older.id), library.repository.chats().first().map { it.id })
 
       library.clock.epochMillis += 1.minutes.inWholeMilliseconds
-      library.replyRows.startReply(older.id, "Back again", ada.id, AssemblyWrites.None)
+      library.replyRows.startReply(older.id, "Back again", ada.id, AssemblyWrites.None, emptyList())
 
       assertEquals(listOf(older.id, newer.id), library.repository.chats().first().map { it.id })
     }

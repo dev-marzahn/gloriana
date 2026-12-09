@@ -1,5 +1,6 @@
 package dev.marzahn.gloriana.logic.regexscripts.storage
 
+import dev.marzahn.gloriana.logic.regexscripts.RegexTiming
 import kotlinx.serialization.json.JsonObject
 import kotlin.uuid.Uuid
 
@@ -26,4 +27,7 @@ data class RegexScript(
   val maxDepth: Int? = null,
   val summarisationOnly: Boolean = false,
   val extra: JsonObject = JsonObject(emptyMap()),
-)
+) {
+  val timing: RegexTiming
+    get() = RegexTiming.fromFlags(markdownOnly, promptOnly, runOnEdit)
+}

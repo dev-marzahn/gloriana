@@ -9,6 +9,7 @@ import dev.marzahn.gloriana.logic.characters.files.JvmCardReader
 import dev.marzahn.gloriana.logic.characters.files.JvmCardWriter
 import dev.marzahn.gloriana.logic.characters.storage.CharacterWrites
 import dev.marzahn.gloriana.logic.chat.ChatLookup
+import dev.marzahn.gloriana.logic.chat.MessageRegexErrors
 import dev.marzahn.gloriana.logic.chat.storage.CharacterChats
 import dev.marzahn.gloriana.logic.chat.storage.ChatRemovals
 import dev.marzahn.gloriana.logic.debug.Faults
@@ -67,6 +68,7 @@ class CharacterLibrary(
       updatedAt,
       faults,
       logs,
+      MessageRegexErrors(),
     ),
     updatedAt,
   )

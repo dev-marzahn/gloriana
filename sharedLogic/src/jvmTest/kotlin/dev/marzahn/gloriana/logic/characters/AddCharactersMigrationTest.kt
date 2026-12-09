@@ -3,6 +3,7 @@ package dev.marzahn.gloriana.logic.characters
 import androidx.sqlite.execSQL
 import dev.marzahn.gloriana.logic.characters.storage.CharacterWrites
 import dev.marzahn.gloriana.logic.characters.storage.stored
+import dev.marzahn.gloriana.logic.chat.MessageRegexErrors
 import dev.marzahn.gloriana.logic.chat.storage.CharacterChats
 import dev.marzahn.gloriana.logic.chat.storage.ChatRemovals
 import dev.marzahn.gloriana.logic.debug.Faults
@@ -60,7 +61,9 @@ class AddCharactersMigrationTest {
         database.renderingStateRemoval(clock),
         clock,
         Faults.None,
-      ) {}
+        { },
+        MessageRegexErrors(),
+      )
       val chats = CharacterChats(database.chatReferenceDao(), removals, clock)
       val personas = PersonaLibrary(dataDirectory, database).lookup
       val cardLorebooks = database.cardLorebookStore(clock, Faults.None, personas)

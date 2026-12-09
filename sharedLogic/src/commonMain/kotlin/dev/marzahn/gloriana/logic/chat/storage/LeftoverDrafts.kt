@@ -17,7 +17,9 @@ internal class LeftoverDrafts(
     log.record("A leftover draft could not be kept as unfinished", cause)
     false
   }) {
-    database.writeTransaction { settling.settleUnfinished(draft) }
+    val prepared = settling.prepareUnfinished(draft)
+    database.writeTransaction { settling.settleUnfinished(draft, prepared) }
+    settling.recordErrors(prepared)
     true
   }
 }

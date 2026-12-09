@@ -81,8 +81,17 @@ class ChatLibrary(
     DatabaseOpenedAtStart(database, scope),
     scope,
   )
-  private val settling =
-    DraftSettling(database.chatDao(), database.swipeDraftDao(), updatedAt, faults)
+  val regexErrors = MessageRegexErrors()
+  var editTransform: MessageEditTransform = MessageEditTransform.Identity
+  var receiveTransform: MessageReceiveTransform = MessageReceiveTransform.Identity
+  private val settling = DraftSettling(
+    database.chatDao(),
+    database.swipeDraftDao(),
+    updatedAt,
+    faults,
+    MessageReceiveTransform { chatId, prefix, added -> receiveTransform.transformReply(chatId, prefix, added) },
+    regexErrors,
+  )
   internal val leftoverDrafts = LeftoverDrafts(database, database.swipeDraftDao(), settling) { message, _ ->
     problems += message
   }
@@ -95,6 +104,7 @@ class ChatLibrary(
     UuidV7IdFactory,
     updatedAt,
     assemblyWrites,
+    regexErrors,
   )
   val variables = database.variableRepository(updatedAt)
   val messageActions = MessageActions(
@@ -105,6 +115,8 @@ class ChatLibrary(
       database.renderingStateRemoval(updatedAt),
       updatedAt,
       faults,
+      MessageEditTransform { chatId, role, depth, text -> editTransform.transform(chatId, role, depth, text) },
+      regexErrors,
     ),
   )
   val repository = ChatRepository(
@@ -129,6 +141,7 @@ class ChatLibrary(
       updatedAt,
       faults,
       contextLogs,
+      regexErrors,
     ),
     ChatOpenings(
       CharacterLookup(database.characterDao()),

@@ -3,6 +3,7 @@ package dev.marzahn.gloriana.logic.tavo
 import dev.marzahn.gloriana.logic.json.parsedElement
 import dev.marzahn.gloriana.logic.regexscripts.RegexPlacement
 import dev.marzahn.gloriana.logic.regexscripts.RegexSubstituteMode
+import dev.marzahn.gloriana.logic.regexscripts.RegexTiming
 import dev.marzahn.gloriana.logic.regexscripts.storage.RegexScript
 import dev.marzahn.gloriana.logic.regexscripts.storage.RegexSet
 import dev.marzahn.gloriana.logic.storage.IdFactory
@@ -27,7 +28,9 @@ private fun parseEntriesArray(entriesJson: String): JsonArray? =
   if (entriesJson.isBlank()) JsonArray(emptyList()) else parsedElement(entriesJson) as? JsonArray
 
 private fun mapRegexScript(obj: JsonObject, ids: IdFactory): RegexScript {
-  val timing = parseTiming(obj.stringOrNull("timing"))
+  val rawTiming = obj.stringOrNull("timing")
+  val timing = RegexTiming.fromTavo(rawTiming)
+    ?: throw TavoMappingException(TavoItemFailure.UnknownEnumValue("timing", rawTiming.orEmpty()))
   return RegexScript(
     id = ids.newId(),
     sourceId = obj.stringOrNull("identifier")?.takeIf { it.isNotBlank() },
@@ -60,21 +63,6 @@ private fun parsePlacements(element: JsonElement?): List<Int> = when (element) {
     }
   }
   else -> throw TavoMappingException(TavoItemFailure.Damaged)
-}
-
-private data class TavoRegexTiming(
-  val markdownOnly: Boolean,
-  val promptOnly: Boolean,
-  val runOnEdit: Boolean,
-)
-
-private fun parseTiming(raw: String?): TavoRegexTiming = when (raw) {
-  null, "", "receive" -> TavoRegexTiming(markdownOnly = false, promptOnly = false, runOnEdit = false)
-  "display" -> TavoRegexTiming(markdownOnly = true, promptOnly = false, runOnEdit = false)
-  "send" -> TavoRegexTiming(markdownOnly = false, promptOnly = true, runOnEdit = false)
-  "sendAndDisplay" -> TavoRegexTiming(markdownOnly = true, promptOnly = true, runOnEdit = false)
-  "editAndReceive" -> TavoRegexTiming(markdownOnly = false, promptOnly = false, runOnEdit = true)
-  else -> throw TavoMappingException(TavoItemFailure.UnknownEnumValue("timing", raw))
 }
 
 private fun parseSubstitution(raw: String?): Int = when (raw) {

@@ -109,7 +109,9 @@ class MessageActionsTest {
 
   @Test
   fun deletingAMessageWhoseReplyIsWrittenRemovesItsDraftToo() = story {
-    val draft = checkNotNull(library.replyRows.startReply(chatId, "Question", characterId, AssemblyWrites.None))
+    val draft = checkNotNull(
+      library.replyRows.startReply(chatId, "Question", characterId, AssemblyWrites.None, emptyList()),
+    )
 
     assertEquals(MessageActionResult.Done, actions.deleteMessages(chatId, setOf(draft.messageId)))
 
@@ -192,7 +194,9 @@ class MessageActionsTest {
   @Test
   fun undoingARecallLeavesOutTheReplyItDiscarded() = story {
     replied("Reply")
-    val draft = checkNotNull(library.replyRows.startReply(chatId, "Next question", characterId, AssemblyWrites.None))
+    val draft = checkNotNull(
+      library.replyRows.startReply(chatId, "Next question", characterId, AssemblyWrites.None, emptyList()),
+    )
     val beforeTheDiscardedReply = rows().dropLast(1)
     val recalled = assertIs<RecallResult.Recalled>(actions.recall(chatId, message(1)))
 
@@ -352,7 +356,9 @@ internal class StoryChat private constructor(val library: ChatLibrary, val chatI
   val actions get() = library.messageActions
 
   suspend fun replied(reply: String, question: String = "Question") {
-    val draft = checkNotNull(library.replyRows.startReply(chatId, question, characterId, AssemblyWrites.None))
+    val draft = checkNotNull(
+      library.replyRows.startReply(chatId, question, characterId, AssemblyWrites.None, emptyList()),
+    )
     library.replyRows.settle(draft, ReplyText(reply, ""), SwipeEnd.Complete, AssemblyWrites.None)
   }
 

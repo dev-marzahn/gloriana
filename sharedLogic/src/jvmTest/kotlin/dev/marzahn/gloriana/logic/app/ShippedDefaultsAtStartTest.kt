@@ -1,5 +1,6 @@
 package dev.marzahn.gloriana.logic.app
 
+import dev.marzahn.gloriana.logic.chat.MessageReceiveTransform
 import dev.marzahn.gloriana.logic.chat.chatsModule
 import dev.marzahn.gloriana.logic.debug.FaultInjected
 import dev.marzahn.gloriana.logic.debug.Faults
@@ -130,6 +131,7 @@ class ShippedDefaultsAtStartTest {
           single { faults }
           single { log }
           single<SummaryLeftOutEvents> { SummaryLeftOutEvents.None }
+          single<MessageReceiveTransform> { MessageReceiveTransform.Identity }
         },
         extra,
       )
