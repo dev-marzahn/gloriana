@@ -43,7 +43,7 @@ android {
     targetCompatibility = JvmLevel.java
   }
   lint {
-    failOnWarnings()
+    failOnWarningsInShippedCode()
   }
 }
 

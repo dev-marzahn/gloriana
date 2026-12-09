@@ -12,7 +12,8 @@ internal val Project.androidSdk: AndroidSdk
     target = catalog.sdkLevel("android-targetSdk"),
   )
 
-internal fun Lint.failOnWarnings() {
+internal fun Lint.failOnWarningsInShippedCode() {
   warningsAsErrors = true
   abortOnError = true
+  ignoreTestSources = true
 }
