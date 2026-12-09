@@ -2,10 +2,10 @@ package dev.marzahn.gloriana.logic.storage
 
 import androidx.sqlite.SQLiteConnection
 import androidx.sqlite.execSQL
-import dev.marzahn.gloriana.logic.regexscripts.storage.RegexScope
+import dev.marzahn.gloriana.logic.chat.ChatLookup
 import dev.marzahn.gloriana.logic.regexscripts.storage.RegexScript
-import dev.marzahn.gloriana.logic.regexscripts.storage.RegexScriptRepository
-import dev.marzahn.gloriana.logic.regexscripts.storage.RegexScriptTarget
+import dev.marzahn.gloriana.logic.regexscripts.storage.RegexSet
+import dev.marzahn.gloriana.logic.regexscripts.storage.RegexSetRepository
 import dev.marzahn.gloriana.logic.rendering.storage.BlockKind
 import dev.marzahn.gloriana.logic.rendering.storage.BlockStateRepository
 import dev.marzahn.gloriana.logic.rendering.storage.ChatScriptsAllowed
@@ -34,9 +34,9 @@ class AddAdvancedRenderingMigrationTest {
   fun aVersionFifteenLibraryKeepsItsRowsAndStoresAdvancedRenderingRowsAfterTheMigration() = runTest {
     val harness = MigrationHarness(dataDirectory)
     harness.createAt(version = 15, ::storeVersionFifteenLibrary)
-    val script = sampleScript()
+    val set = sampleSet()
 
-    val migrated = harness.migrateToLatest { database -> writeAndReadMigrated(database, script) }
+    val migrated = harness.migrateToLatest { database -> writeAndReadMigrated(database, set) }
 
     assertEquals(listOf(id(WREN)), migrated.personas)
     assertEquals(listOf("Ada"), migrated.characters)
@@ -44,8 +44,8 @@ class AddAdvancedRenderingMigrationTest {
     assertEquals(1, migrated.snippets)
     assertEquals(JavaScriptLevel.Off, migrated.defaultJsLevel)
     assertEquals(JavaScriptLevel.ChatAfterFirstScript, migrated.savedJsLevel)
-    assertEquals(script, migrated.savedScript)
-    assertEquals(listOf(script), migrated.characterScripts)
+    assertEquals(set, migrated.savedSet)
+    assertEquals(listOf(set), migrated.chatSets)
     assertEquals(RenderingTier.Web, migrated.chatTier)
     assertEquals(RenderingTier.Native, migrated.messageTier)
     assertTrue(migrated.scriptsAllowed)
@@ -55,16 +55,22 @@ class AddAdvancedRenderingMigrationTest {
     )
   }
 
-  private suspend fun writeAndReadMigrated(database: GlorianaDatabase, script: RegexScript): Migrated {
+  private suspend fun writeAndReadMigrated(database: GlorianaDatabase, set: RegexSet): Migrated {
     val clock = UpdatedAtClock(TestClock(epochMillis = 2_000))
     val tombstones = Tombstones(database, clock)
     val settings = JavaScriptLevels(LibrarySettings(database, clock))
     val defaultJsLevel = settings.current()
     assertNull(settings.choose(JavaScriptLevel.ChatAfterFirstScript))
 
-    val regexRepo = RegexScriptRepository(database, database.regexScriptDao(), clock, tombstones)
-    regexRepo.save(script)
-    regexRepo.setTargets(script.id, setOf(RegexScriptTarget.Character(id(ADA))))
+    val regexRepo = RegexSetRepository(
+      database,
+      database.regexSetDao(),
+      ChatLookup(database.chatDao()),
+      clock,
+      tombstones,
+    )
+    regexRepo.save(set)
+    regexRepo.attachToChat(id(CHAT), set.id)
 
     val renderingDao = database.renderingStorageDao()
     val tiers = TierOverrideRepository(database, renderingDao, UuidV7IdFactory, clock, tombstones)
@@ -85,8 +91,8 @@ class AddAdvancedRenderingMigrationTest {
       snippets = database.snippetDao().summary(id(CHAT)).size,
       defaultJsLevel = defaultJsLevel,
       savedJsLevel = settings.current(),
-      savedScript = regexRepo.find(script.id),
-      characterScripts = regexRepo.forTarget(RegexScriptTarget.Character(id(ADA))),
+      savedSet = regexRepo.find(set.id),
+      chatSets = regexRepo.forChat(id(CHAT)),
       chatTier = tiers.chatOverride(id(CHAT)),
       messageTier = tiers.messageOverride(id(FIRST_REPLY)),
       scriptsAllowed = scriptsAllowed.isAllowed(id(CHAT)),
@@ -94,23 +100,29 @@ class AddAdvancedRenderingMigrationTest {
     )
   }
 
-  private fun sampleScript() = RegexScript(
+  private fun sampleSet() = RegexSet(
     id = UuidV7IdFactory.newId(),
-    sourceId = "st-script-1",
-    scriptName = "Colour dialogue",
-    findRegex = "/\"([^\"]+)\"/g",
-    replaceString = "<span style=\"color:gold\">\"$1\"</span>",
-    trimStrings = listOf("trim-me"),
-    placement = listOf(2, 6),
-    disabled = false,
-    markdownOnly = true,
-    promptOnly = false,
-    runOnEdit = true,
-    substituteRegex = 1,
-    minDepth = 0,
-    maxDepth = 10,
-    scopes = setOf(RegexScope.Character, RegexScope.Summarisation),
-    extra = JsonObject(mapOf("preserved" to JsonPrimitive("yes"))),
+    name = "Colouring",
+    scripts = listOf(
+      RegexScript(
+        id = UuidV7IdFactory.newId(),
+        sourceId = "st-script-1",
+        scriptName = "Colour dialogue",
+        findRegex = "/\"([^\"]+)\"/g",
+        replaceString = "<span style=\"color:gold\">\"$1\"</span>",
+        trimStrings = listOf("trim-me"),
+        placement = listOf(2, 6),
+        disabled = false,
+        markdownOnly = true,
+        promptOnly = false,
+        runOnEdit = true,
+        substituteRegex = 1,
+        minDepth = 0,
+        maxDepth = 10,
+        summarisationOnly = true,
+        extra = JsonObject(mapOf("preserved" to JsonPrimitive("yes"))),
+      ),
+    ),
   )
 
   private fun storeVersionFifteenLibrary(connection: SQLiteConnection) {
@@ -155,8 +167,8 @@ class AddAdvancedRenderingMigrationTest {
     val snippets: Int,
     val defaultJsLevel: JavaScriptLevel,
     val savedJsLevel: JavaScriptLevel,
-    val savedScript: RegexScript?,
-    val characterScripts: List<RegexScript>,
+    val savedSet: RegexSet?,
+    val chatSets: List<RegexSet>,
     val chatTier: RenderingTier?,
     val messageTier: RenderingTier?,
     val scriptsAllowed: Boolean,

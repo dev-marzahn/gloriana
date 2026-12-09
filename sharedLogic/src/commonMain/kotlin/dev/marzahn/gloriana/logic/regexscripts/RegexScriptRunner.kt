@@ -2,7 +2,6 @@ package dev.marzahn.gloriana.logic.regexscripts
 
 import dev.marzahn.gloriana.logic.prompt.macros.MacroContext
 import dev.marzahn.gloriana.logic.prompt.macros.expandMacros
-import dev.marzahn.gloriana.logic.regexscripts.storage.RegexScope
 import dev.marzahn.gloriana.logic.regexscripts.storage.RegexScript
 import dev.marzahn.gloriana.logic.template.engine.RegexMatch
 import dev.marzahn.gloriana.logic.template.engine.RegexMatchesOutcome
@@ -20,8 +19,14 @@ fun interface RegexMatcher {
   ): ScriptResult<RegexMatchesOutcome>
 }
 
+internal val RegexScript.runsInChat: Boolean
+  get() = !disabled && !summarisationOnly
+
+internal val RegexScript.runsOnSummarisation: Boolean
+  get() = !disabled && summarisationOnly
+
 internal val RegexScript.isRunnable: Boolean
-  get() = !disabled && findRegex.isNotEmpty()
+  get() = (runsInChat || runsOnSummarisation) && findRegex.isNotEmpty()
 
 object RegexScriptRunner {
   val perScriptTimeout: Duration = 20.milliseconds
@@ -37,7 +42,7 @@ object RegexScriptRunner {
     mode: RegexRunMode,
     depth: Int? = null,
   ): Boolean =
-    script.isRunnable &&
+    script.findRegex.isNotEmpty() &&
       matchesMode(script, mode, placement) &&
       (depth == null || matchesDepth(script, depth))
 
@@ -85,9 +90,13 @@ object RegexScriptRunner {
   }
 
   private fun matchesMode(script: RegexScript, mode: RegexRunMode, placement: RegexPlacement): Boolean = when (mode) {
-    RegexRunMode.Display -> placement.code in script.placement && (script.markdownOnly || !script.promptOnly)
-    RegexRunMode.Prompt -> placement.code in script.placement && (script.promptOnly || !script.markdownOnly)
-    RegexRunMode.Summarisation -> RegexScope.Summarisation in script.scopes
+    RegexRunMode.Display ->
+      script.runsInChat && placement.code in script.placement &&
+        (script.markdownOnly || !script.promptOnly)
+    RegexRunMode.Prompt ->
+      script.runsInChat && placement.code in script.placement &&
+        (script.promptOnly || !script.markdownOnly)
+    RegexRunMode.Summarisation -> script.runsOnSummarisation
   }
 
   private fun matchesDepth(script: RegexScript, depth: Int): Boolean {

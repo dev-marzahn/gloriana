@@ -26,7 +26,6 @@ class CharacterRepository internal constructor(
   hold: ImportHold,
   assetLock: AssetWriteLock,
   private val cardLorebooks: CardLorebookStore,
-  private val cardRegexScripts: CardRegexScriptStore,
 ) {
   private val importer = CharacterCardImporter(dao, writes, reader, hold, assetLock, cardLorebooks)
 
@@ -49,17 +48,12 @@ class CharacterRepository internal constructor(
   suspend fun export(id: Uuid, format: CardFormat, destination: ExportDestination): ExportResult {
     val rows = dao.rows(id) ?: return ExportResult.CharacterGone
     return rows.storedCard()
-      ?.let { card -> written(card, cardLorebooks.cardBook(id), cardRegexScripts.cardScripts(id), format, destination) }
+      ?.let { card -> written(card, cardLorebooks.cardBook(id), format, destination) }
       ?: ExportResult.NotSaved(ExportProblem.StoredCardUnreadable)
   }
 
-  private suspend fun written(
-    card: StoredCard,
-    lorebook: JsonObject?,
-    regexScripts: List<JsonObject>,
-    format: CardFormat,
-    to: ExportDestination,
-  ) = withContext(Dispatchers.IO) { writer.write(card, lorebook, regexScripts, format, to) }
+  private suspend fun written(card: StoredCard, lorebook: JsonObject?, format: CardFormat, to: ExportDestination) =
+    withContext(Dispatchers.IO) { writer.write(card, lorebook, format, to) }
 
   internal suspend fun delete(id: Uuid, chatsToDelete: Set<Uuid>): DeleteResult = failingAs(DeleteResult.Failed) {
     if (writes.delete(id, chatsToDelete)) DeleteResult.Deleted else DeleteResult.Gone

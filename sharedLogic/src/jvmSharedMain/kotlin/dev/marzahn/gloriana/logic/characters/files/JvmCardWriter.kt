@@ -30,11 +30,10 @@ internal class JvmCardWriter(private val store: AssetStore, transcoder: AvatarTr
   override fun write(
     card: StoredCard,
     lorebook: JsonObject?,
-    regexScripts: List<JsonObject>,
     format: CardFormat,
     destination: ExportDestination,
   ): ExportResult = try {
-    writeChecked(card, lorebook, regexScripts, format, destination)
+    writeChecked(card, lorebook, format, destination)
   } catch (_: StoreIoException) {
     UNREADABLE
   } catch (_: StorageFullException) {
@@ -46,7 +45,6 @@ internal class JvmCardWriter(private val store: AssetStore, transcoder: AvatarTr
   private fun writeChecked(
     card: StoredCard,
     lorebook: JsonObject?,
-    regexScripts: List<JsonObject>,
     format: CardFormat,
     destination: ExportDestination,
   ): ExportResult {
@@ -54,34 +52,31 @@ internal class JvmCardWriter(private val store: AssetStore, transcoder: AvatarTr
     val needed = if (format == CardFormat.Png) listOfNotNull(card.character.avatar) + stored else emptyList()
     if (needed.any { !store.exists(it) }) return UNREADABLE
     return when (format) {
-      CardFormat.Json -> writeJson(card, lorebook, regexScripts, destination)
-      CardFormat.Png -> writePng(card, lorebook, regexScripts, stored.toSet(), destination)
+      CardFormat.Json -> writeJson(card, lorebook, destination)
+      CardFormat.Png -> writePng(card, lorebook, stored.toSet(), destination)
     }
   }
 
   private fun writeJson(
     card: StoredCard,
     lorebook: JsonObject?,
-    regexScripts: List<JsonObject>,
     destination: ExportDestination,
   ): ExportResult {
     val assets = card.character.assets.filterNot { it.source is AssetSource.Stored }
       .map { it.entry(uri = it.uriOrNull()) }
-    val json = cardJson(card, lorebook, regexScripts, CardSpec.V3, assets).toByteArray(Charsets.UTF_8)
+    val json = cardJson(card, lorebook, CardSpec.V3, assets).toByteArray(Charsets.UTF_8)
     return destination.write { sink -> sink.write(json, 0, json.size) }.toResult(avatarChange = null)
   }
 
   private fun writePng(
     card: StoredCard,
     lorebook: JsonObject?,
-    regexScripts: List<JsonObject>,
     embedded: Set<AssetHash>,
     destination: ExportDestination,
   ): ExportResult {
     val avatar = avatars.of(card.character)
     val assets = listOf(PNG_AVATAR_ENTRY) + card.character.assets.mapNotNull(::pngEntry)
-    val cards = cardJson(card, lorebook, regexScripts, CardSpec.V2, assets) to
-      cardJson(card, lorebook, regexScripts, CardSpec.V3, assets)
+    val cards = cardJson(card, lorebook, CardSpec.V2, assets) to cardJson(card, lorebook, CardSpec.V3, assets)
     return destination.write { sink ->
       storedFilesRead {
         sink.asOutputStream().buffered().use { out ->
@@ -98,15 +93,9 @@ internal class JvmCardWriter(private val store: AssetStore, transcoder: AvatarTr
     AssetSource.Unnamed -> asset.entry(uri = null)
   }
 
-  private fun cardJson(
-    card: StoredCard,
-    lorebook: JsonObject?,
-    regexScripts: List<JsonObject>,
-    spec: CardSpec,
-    assets: List<CardAssetEntry>,
-  ): String {
+  private fun cardJson(card: StoredCard, lorebook: JsonObject?, spec: CardSpec, assets: List<CardAssetEntry>): String {
     val character = card.character
-    val toWrite = CardToWrite(character.fields, character.pronouns, card.verbatim, assets, lorebook, regexScripts)
+    val toWrite = CardToWrite(character.fields, character.pronouns, card.verbatim, assets, lorebook)
     return Json.encodeToString(CardJsonWriter.write(toWrite, spec))
   }
 

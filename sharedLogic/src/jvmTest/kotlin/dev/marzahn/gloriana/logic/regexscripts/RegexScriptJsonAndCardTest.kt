@@ -5,8 +5,6 @@ import dev.marzahn.gloriana.logic.characters.CharacterLibrary
 import dev.marzahn.gloriana.logic.characters.DesktopPickedFile
 import dev.marzahn.gloriana.logic.characters.ExportResult
 import dev.marzahn.gloriana.logic.debug.RenderingFixtures
-import dev.marzahn.gloriana.logic.regexscripts.storage.RegexScope
-import dev.marzahn.gloriana.logic.regexscripts.storage.RegexScriptTarget
 import dev.marzahn.gloriana.logic.storage.UuidV7IdFactory
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
@@ -67,7 +65,7 @@ class RegexScriptJsonAndCardTest {
   }
 
   @Test
-  fun characterCardEmbeddedScriptsImportAttachedAndEmbedAgainOnExport(@TempDir dir: Path) = runBlocking {
+  fun importingACardWithRegexScriptsStoresNoneOfThem(@TempDir dir: Path) = runBlocking {
     val fixture = RenderingFixtures.byName("regex-to-html")
     val expectedScript = fixture.regexScripts.single().script
     CharacterLibrary(dir).use { library ->
@@ -75,17 +73,13 @@ class RegexScriptJsonAndCardTest {
       Files.write(path, fixture.cardBytes())
       val imported = library.importedCharacter(DesktopPickedFile(path))
 
-      val attached = library.regexScripts.forTarget(RegexScriptTarget.Character(imported.id))
-      assertEquals(1, attached.size)
-      assertEquals(setOf(RegexScope.Character), attached.single().scopes)
-      assertEquals(expectedScript, RegexScriptJson.toJsonObject(attached.single()))
+      assertEquals(emptyList(), library.regexSets.all())
 
       val (exportResult, bytes) = library.export(imported.id, CardFormat.Json)
       assertIs<ExportResult.Saved>(exportResult)
       val exportedCard = Json.parseToJsonElement(bytes.decodeToString()).jsonObject
       val exportedScripts = exportedCard["data"]!!.jsonObject["extensions"]!!.jsonObject["regex_scripts"] as JsonArray
-      assertEquals(1, exportedScripts.size)
-      assertEquals(expectedScript, exportedScripts.single() as JsonObject)
+      assertEquals(listOf(expectedScript), exportedScripts.map { it as JsonObject })
     }
   }
 

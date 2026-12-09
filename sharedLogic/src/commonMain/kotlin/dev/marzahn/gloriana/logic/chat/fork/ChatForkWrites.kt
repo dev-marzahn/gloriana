@@ -9,6 +9,7 @@ import dev.marzahn.gloriana.logic.chat.storage.SwipeDraftDao
 import dev.marzahn.gloriana.logic.chat.storage.SwipeEntity
 import dev.marzahn.gloriana.logic.debug.Faults
 import dev.marzahn.gloriana.logic.storage.ChatLorebookFork
+import dev.marzahn.gloriana.logic.storage.ChatRegexSetFork
 import dev.marzahn.gloriana.logic.storage.ChatRenderingFork
 import dev.marzahn.gloriana.logic.storage.ChatSnippetFork
 import dev.marzahn.gloriana.logic.storage.GlorianaDatabase
@@ -23,6 +24,7 @@ internal class ChatForkWrites(
   private val drafts: SwipeDraftDao,
   private val snippets: ChatSnippetFork,
   private val lorebooks: ChatLorebookFork,
+  private val regexSets: ChatRegexSetFork,
   private val rendering: ChatRenderingFork,
   private val ids: IdFactory,
   private val clock: UpdatedAtClock,
@@ -57,6 +59,7 @@ internal class ChatForkWrites(
     val copiedMessageIds = insertMessages(newChatId, messages, now)
     faults.reached(ChatWritePoint.ForkMessagesWritten)
     lorebooks.inForkOfChat(source.chat.id, newChatId, now)
+    regexSets.inForkOfChat(source.chat.id, newChatId, now)
     rendering.inForkOfChat(source.chat.id, newChatId, copiedMessageIds, now)
     messages.lastOrNull()?.message?.position?.let { cutoff ->
       snippets.inForkOfChat(source.chat.id, newChatId, cutoff, now)

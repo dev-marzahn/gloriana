@@ -32,7 +32,7 @@ class DisplayRegexRunner internal constructor(
   suspend fun prepareChat(chat: Chat): DisplayChatSnapshot {
     val messages = chats.messages(chat.id).first()
     return DisplayChatSnapshot(
-      scripts = scripts.forChat(chat),
+      scripts = scripts.forChat(chat.id),
       placements = messages.associate { it.id to it.role.regexPlacement() },
       depths = visibleMessageDepths(messages),
       macros = macroContexts.snapshot(chat.id, chat),

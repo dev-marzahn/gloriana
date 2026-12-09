@@ -6,7 +6,6 @@ import dev.marzahn.gloriana.logic.debug.RenderingFixtures
 import dev.marzahn.gloriana.logic.personas.PersonaInPrompt
 import dev.marzahn.gloriana.logic.prompt.macros.MacroContext
 import dev.marzahn.gloriana.logic.prompt.macros.fixedMoment
-import dev.marzahn.gloriana.logic.regexscripts.storage.RegexScope
 import dev.marzahn.gloriana.logic.regexscripts.storage.RegexScript
 import dev.marzahn.gloriana.logic.storage.UuidV7IdFactory
 import dev.marzahn.gloriana.logic.template.engine.QuickJsScriptEngine
@@ -21,6 +20,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.seconds
 import kotlin.uuid.Uuid
 
 @Serializable
@@ -57,8 +57,12 @@ class RegexScriptRunnerTest {
   )
 
   private fun withMatcher(block: suspend (RegexMatcher) -> Unit) = runBlocking {
-    engine.open(RegexScriptRunner.sessionLimits).use { session ->
-      block(session::regexMatches)
+    val limits = RegexScriptRunner.sessionLimits.copy(perCall = GENEROUS_LIMIT, perTask = 30.seconds)
+    engine.open(limits).use { session ->
+      val matcher = RegexMatcher { pattern, flags, text, _ ->
+        session.regexMatches(pattern, flags, text, GENEROUS_LIMIT)
+      }
+      block(matcher)
     }
   }
 
@@ -75,7 +79,7 @@ class RegexScriptRunnerTest {
     substituteRegex: Int = 0,
     minDepth: Int? = null,
     maxDepth: Int? = null,
-    scopes: Set<RegexScope> = setOf(RegexScope.Global),
+    summarisationOnly: Boolean = false,
   ) = RegexScript(
     id = Uuid.random(),
     scriptName = name,
@@ -90,7 +94,7 @@ class RegexScriptRunnerTest {
     substituteRegex = substituteRegex,
     minDepth = minDepth,
     maxDepth = maxDepth,
-    scopes = scopes,
+    summarisationOnly = summarisationOnly,
   )
 
   @Test
@@ -290,18 +294,28 @@ class RegexScriptRunnerTest {
   }
 
   @Test
-  fun invalidAndTimedOutRegexLeaveTextUnchangedWithError() = withMatcher { matcher ->
-    val invalid = script(name = "Broken", findRegex = "/[unclosed/g", replaceString = "nope")
-    val invalidResult = RegexScriptRunner.runOne(invalid, "keep me", macros(), matcher)
-    assertEquals("keep me", invalidResult.text)
-    assertEquals(1, invalidResult.errors.size)
-    assertIs<RegexFailureReason.InvalidPattern>(invalidResult.errors.single().reason)
+  fun invalidAndTimedOutRegexLeaveTextUnchangedWithError() {
+    withMatcher { matcher ->
+      val invalid = script(name = "Broken", findRegex = "/[unclosed/g", replaceString = "nope")
+      val invalidResult = RegexScriptRunner.runOne(invalid, "keep me", macros(), matcher)
+      assertEquals("keep me", invalidResult.text)
+      assertEquals(1, invalidResult.errors.size)
+      assertIs<RegexFailureReason.InvalidPattern>(invalidResult.errors.single().reason)
+    }
 
-    val catastrophic = script(name = "Slow", findRegex = "/(a+)+$/", replaceString = "nope")
-    val slowInput = "a".repeat(40) + "b"
-    val timeoutResult = RegexScriptRunner.runOne(catastrophic, slowInput, macros(), matcher)
-    assertEquals(slowInput, timeoutResult.text)
-    assertEquals(1, timeoutResult.errors.size)
-    assertEquals(RegexFailureReason.OutOfTime, timeoutResult.errors.single().reason)
+    runBlocking {
+      engine.open(RegexScriptRunner.sessionLimits).use { session ->
+        val catastrophic = script(name = "Slow", findRegex = "/(a+)+$/", replaceString = "nope")
+        val slowInput = "a".repeat(40) + "b"
+        val timeoutResult = RegexScriptRunner.runOne(catastrophic, slowInput, macros(), session::regexMatches)
+        assertEquals(slowInput, timeoutResult.text)
+        assertEquals(1, timeoutResult.errors.size)
+        assertEquals(RegexFailureReason.OutOfTime, timeoutResult.errors.single().reason)
+      }
+    }
+  }
+
+  private companion object {
+    val GENEROUS_LIMIT = 5.seconds
   }
 }

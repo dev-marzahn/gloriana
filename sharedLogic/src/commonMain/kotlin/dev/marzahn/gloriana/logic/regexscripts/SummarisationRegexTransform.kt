@@ -14,7 +14,7 @@ internal class SummarisationRegexTransform(
   private val problems: ProblemLog,
 ) : SummarySourceTransform {
   override suspend fun transform(text: String, chatId: Uuid): SummarySourceResult {
-    val summaryScripts = if (text.isEmpty()) emptyList() else scripts.forSummarisation().filter { it.isRunnable }
+    val summaryScripts = if (text.isEmpty()) emptyList() else scripts.forSummarisation(chatId).filter { it.isRunnable }
     return if (summaryScripts.isEmpty()) {
       SummarySourceResult(text)
     } else {

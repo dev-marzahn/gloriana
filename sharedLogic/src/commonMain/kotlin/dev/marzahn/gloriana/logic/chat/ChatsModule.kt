@@ -29,7 +29,7 @@ val chatsModule = module {
   single { get<GlorianaDatabase>().chatReferenceDao() }
   single { get<GlorianaDatabase>().chatRemovalDao() }
   single { ChatReferences(get(), get()) } bind ChatsUsing::class
-  single { ChatRemovals(get(), get(), get(), get(), get(), get(), get(), get(), get(), get()) }
+  single { ChatRemovals(get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get()) }
   single { CharacterChats(get(), get(), get()) } bind ChatsWithCharacter::class
   single { ChatSummaryMessages(get()) } bind SummaryChatMessages::class
   single { ChatWrites(get(), get(), get(), get(), get(), get()) }
@@ -43,7 +43,7 @@ val chatsModule = module {
   single { ChatFileReads(get(), get(), get(), get(), get()) }
   single { ChatExport(get()) }
   single { ChatSnippetForks(get(), get()) } bind ChatSnippetFork::class
-  single { ChatForkWrites(get(), get(), get(), get(), get(), get(), get(), get(), get()) }
+  single { ChatForkWrites(get(), get(), get(), get(), get(), get(), get(), get(), get(), get()) }
   single { ChatFork(get()) }
   single { DraftSettling(get(), get(), get(), get()) }
   single { LeftoverDrafts(get(), get(), get(), get()) }

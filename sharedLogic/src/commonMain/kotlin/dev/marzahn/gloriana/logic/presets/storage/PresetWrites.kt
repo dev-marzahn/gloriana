@@ -13,7 +13,6 @@ import dev.marzahn.gloriana.logic.settings.ShippedRows
 import dev.marzahn.gloriana.logic.storage.GlorianaDatabase
 import dev.marzahn.gloriana.logic.storage.IdFactory
 import dev.marzahn.gloriana.logic.storage.OrderColumn
-import dev.marzahn.gloriana.logic.storage.RegexScriptLinkRemoval
 import dev.marzahn.gloriana.logic.storage.RowKey
 import dev.marzahn.gloriana.logic.storage.StoredJson
 import dev.marzahn.gloriana.logic.storage.Tombstones
@@ -29,7 +28,6 @@ internal class PresetWrites(
   private val ids: IdFactory,
   private val clock: UpdatedAtClock,
   private val tombstones: Tombstones,
-  private val regexScripts: RegexScriptLinkRemoval,
   private val faults: Faults,
 ) : ShippedRows {
   val order =
@@ -79,7 +77,6 @@ internal class PresetWrites(
   }
 
   override suspend fun removeAfterChatsMoved(id: Uuid) {
-    regexScripts.inDeleteOfPreset(id)
     remove(checkNotNull(dao.rows(id)) { "Preset $id was removed before its chats moved" }.children)
     faults.reached(PresetWritePoint.DeleteChildrenRemoved)
     dao.delete(id)

@@ -9,7 +9,6 @@ import dev.marzahn.gloriana.logic.characters.FileLorebook
 import dev.marzahn.gloriana.logic.characters.KeptCardFields
 import dev.marzahn.gloriana.logic.characters.Pronouns
 import dev.marzahn.gloriana.logic.storage.StoredJson
-import kotlinx.serialization.json.JsonObject
 import kotlin.uuid.Uuid
 
 private val UNICODE_WHITE_SPACE = setOf(
@@ -30,7 +29,6 @@ internal data class CharacterContent(
   val row: CharacterRowContent,
   val assets: List<CharacterAsset>,
   val lorebook: FileLorebook?,
-  val regexScripts: List<JsonObject>,
 )
 
 internal data class RowStamp(

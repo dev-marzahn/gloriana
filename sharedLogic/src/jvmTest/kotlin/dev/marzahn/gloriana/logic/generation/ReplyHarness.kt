@@ -6,6 +6,7 @@ import dev.marzahn.gloriana.logic.characters.CharacterDeletes
 import dev.marzahn.gloriana.logic.characters.CharacterLookup
 import dev.marzahn.gloriana.logic.chat.Chat
 import dev.marzahn.gloriana.logic.chat.ChatLibrary
+import dev.marzahn.gloriana.logic.chat.ChatLookup
 import dev.marzahn.gloriana.logic.chat.storage.ChatSummaryMessages
 import dev.marzahn.gloriana.logic.chat.LeftoverDraftsAtStart
 import dev.marzahn.gloriana.logic.connection.ApiFormat
@@ -23,8 +24,7 @@ import dev.marzahn.gloriana.logic.connection.api.VaultModelApi
 import dev.marzahn.gloriana.logic.lorebook.LorebookLibrary
 import dev.marzahn.gloriana.logic.prompt.PromptAssembly
 import dev.marzahn.gloriana.logic.regexscripts.ChatRegexScripts
-import dev.marzahn.gloriana.logic.regexscripts.storage.RegexScriptRepository
-import dev.marzahn.gloriana.logic.regexscripts.storage.RegexTargetConsent
+import dev.marzahn.gloriana.logic.regexscripts.storage.RegexSetRepository
 import dev.marzahn.gloriana.logic.prompt.macros.fixedMoments
 import dev.marzahn.gloriana.logic.settings.LibrarySettings
 import dev.marzahn.gloriana.logic.storage.ChatsWithCharacter
@@ -195,9 +195,10 @@ internal class ReplyHarness(
     tasks,
     log,
   )
-  val regexScriptRepository = RegexScriptRepository(
+  val regexSetRepository = RegexSetRepository(
     library.database,
-    library.database.regexScriptDao(),
+    library.database.regexSetDao(),
+    ChatLookup(library.database.chatDao()),
     UpdatedAtClock(),
     Tombstones(library.database, UpdatedAtClock()),
   )
@@ -211,10 +212,7 @@ internal class ReplyHarness(
     SecretsCheck(connections.vault),
     lorebooks.repository,
     lorebooks.timedStates,
-    ChatRegexScripts(
-      regexScriptRepository,
-      RegexTargetConsent(library.database, library.database.regexScriptDao(), UpdatedAtClock()),
-    ),
+    ChatRegexScripts(regexSetRepository),
   )
   val generations = GenerationRun(
     library.repository,

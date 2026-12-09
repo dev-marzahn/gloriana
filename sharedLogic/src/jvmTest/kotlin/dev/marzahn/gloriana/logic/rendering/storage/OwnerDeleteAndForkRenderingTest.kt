@@ -1,15 +1,15 @@
 package dev.marzahn.gloriana.logic.rendering.storage
 
 import dev.marzahn.gloriana.logic.chat.ChatLibrary
+import dev.marzahn.gloriana.logic.chat.ChatLookup
 import dev.marzahn.gloriana.logic.chat.MessageActionResult
 import dev.marzahn.gloriana.logic.chat.RecallResult
 import dev.marzahn.gloriana.logic.chat.StoryChat
 import dev.marzahn.gloriana.logic.chat.fork.ForkResult
-import dev.marzahn.gloriana.logic.regexscripts.storage.REGEX_SCRIPT_LINKS_TABLE
-import dev.marzahn.gloriana.logic.regexscripts.storage.RegexScope
+import dev.marzahn.gloriana.logic.regexscripts.storage.CHAT_REGEX_SETS_TABLE
 import dev.marzahn.gloriana.logic.regexscripts.storage.RegexScript
-import dev.marzahn.gloriana.logic.regexscripts.storage.RegexScriptRepository
-import dev.marzahn.gloriana.logic.regexscripts.storage.RegexScriptTarget
+import dev.marzahn.gloriana.logic.regexscripts.storage.RegexSet
+import dev.marzahn.gloriana.logic.regexscripts.storage.RegexSetRepository
 import dev.marzahn.gloriana.logic.storage.RowKey
 import dev.marzahn.gloriana.logic.storage.Tombstones
 import dev.marzahn.gloriana.logic.storage.UpdatedAtClock
@@ -97,51 +97,47 @@ class OwnerDeleteAndForkRenderingTest {
   }
 
   @Test
-  fun deletingACharacterOrPresetRemovesAndTombstonesItsRegexScriptLinks() = runTest {
+  fun deletingAChatRemovesAndTombstonesItsAttachedRegexSets() = runTest {
     ChatLibrary(directory).use { library ->
-      library.shippedDefaultsWritten()
-      val character = library.character()
-      val presetId = library.presets.shippedWith()
+      val story = StoryChat.started(library)
       val clock = UpdatedAtClock(library.clock)
       val tombstones = Tombstones(library.database, clock)
-      val regexRepo = RegexScriptRepository(
+      val regexRepo = RegexSetRepository(
         library.database,
-        library.database.regexScriptDao(),
+        library.database.regexSetDao(),
+        ChatLookup(library.database.chatDao()),
         clock,
         tombstones,
       )
-      val script = RegexScript(
+      val set = RegexSet(
         id = UuidV7IdFactory.newId(),
-        scriptName = "Scoped",
-        findRegex = "/a/g",
-        replaceString = "b",
-        scopes = setOf(RegexScope.Character, RegexScope.Preset),
+        name = "Dialogue",
+        scripts = listOf(
+          RegexScript(
+            id = UuidV7IdFactory.newId(),
+            scriptName = "Swap",
+            findRegex = "/a/g",
+            replaceString = "b",
+          ),
+        ),
       )
-      regexRepo.save(script)
-      val characterTarget = RegexScriptTarget.Character(character.id)
-      val presetTarget = RegexScriptTarget.Preset(presetId)
-      assertTrue(regexRepo.setTargets(script.id, setOf(characterTarget, presetTarget)))
+      regexRepo.save(set)
+      assertTrue(regexRepo.attachToChat(story.chatId, set.id))
 
-      library.characters.repository.delete(character.id, emptySet())
-      assertEquals(listOf(presetTarget), regexRepo.targetsOf(script.id))
+      library.repository.delete(story.chatId)
+
+      assertEquals(emptyList(), regexRepo.forChat(story.chatId))
+      assertEquals(set, regexRepo.find(set.id))
       assertTrue(
         library.database.tombstoneDao().all().any {
-          it.entityType == REGEX_SCRIPT_LINKS_TABLE && it.rowKey == RowKey.JoinRow(script.id, character.id)
-        },
-      )
-
-      library.presets.repository.delete(presetId)
-      assertEquals(emptyList(), regexRepo.targetsOf(script.id))
-      assertTrue(
-        library.database.tombstoneDao().all().any {
-          it.entityType == REGEX_SCRIPT_LINKS_TABLE && it.rowKey == RowKey.JoinRow(script.id, presetId)
+          it.entityType == CHAT_REGEX_SETS_TABLE && it.rowKey == RowKey.JoinRow(story.chatId, set.id)
         },
       )
     }
   }
 
   @Test
-  fun forkingAChatCopiesItsRenderingStateToTheNewChat() = runTest {
+  fun forkingAChatCopiesItsRenderingStateAndAttachedRegexSetsToTheNewChat() = runTest {
     ChatLibrary(directory).use { library ->
       val story = StoryChat.started(library)
       story.replied("Later")
@@ -153,6 +149,19 @@ class OwnerDeleteAndForkRenderingTest {
       val tiers = TierOverrideRepository(library.database, dao, UuidV7IdFactory, clock, tombstones)
       val blocks = BlockStateRepository(library.database, dao, UuidV7IdFactory, clock)
       val scriptsAllowed = ChatScriptsAllowed(library.database, dao, UuidV7IdFactory, clock)
+      val regexRepo = RegexSetRepository(
+        library.database,
+        library.database.regexSetDao(),
+        ChatLookup(library.database.chatDao()),
+        clock,
+        tombstones,
+      )
+      val firstSet = RegexSet(id = UuidV7IdFactory.newId(), name = "First set")
+      val secondSet = RegexSet(id = UuidV7IdFactory.newId(), name = "Second set")
+      regexRepo.save(firstSet)
+      regexRepo.save(secondSet)
+      assertTrue(regexRepo.attachToChat(story.chatId, firstSet.id))
+      assertTrue(regexRepo.attachToChat(story.chatId, secondSet.id))
 
       tiers.setChatOverride(story.chatId, RenderingTier.Web)
       tiers.setMessageOverride(story.chatId, first, RenderingTier.Native)
@@ -171,6 +180,7 @@ class OwnerDeleteAndForkRenderingTest {
         blocks.statesForChat(forked.chatId),
       )
       assertTrue(scriptsAllowed.isAllowed(forked.chatId))
+      assertEquals(listOf(firstSet, secondSet), regexRepo.forChat(forked.chatId))
     }
   }
 }

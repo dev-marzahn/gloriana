@@ -1,7 +1,6 @@
 package dev.marzahn.gloriana.logic.characters.storage
 
 import dev.marzahn.gloriana.logic.characters.CardLorebookStore
-import dev.marzahn.gloriana.logic.characters.CardRegexScriptStore
 import dev.marzahn.gloriana.logic.characters.Character
 import dev.marzahn.gloriana.logic.characters.CharacterAsset
 import dev.marzahn.gloriana.logic.characters.CharacterFields
@@ -17,7 +16,6 @@ import dev.marzahn.gloriana.logic.storage.GlorianaDatabase
 import dev.marzahn.gloriana.logic.storage.IdFactory
 import dev.marzahn.gloriana.logic.storage.LogsOfChats
 import dev.marzahn.gloriana.logic.storage.LorebookLinkRemoval
-import dev.marzahn.gloriana.logic.storage.RegexScriptLinkRemoval
 import dev.marzahn.gloriana.logic.storage.RowKey
 import dev.marzahn.gloriana.logic.storage.SaveStep
 import dev.marzahn.gloriana.logic.storage.StoredJson
@@ -44,11 +42,9 @@ internal class CharacterWrites(
   private val tombstones: Tombstones,
   private val chats: ChatsWithCharacter,
   private val lorebooks: LorebookLinkRemoval,
-  private val regexScripts: RegexScriptLinkRemoval,
   private val faults: Faults,
   private val logs: LogsOfChats,
   private val cardLorebooks: CardLorebookStore,
-  private val cardRegexScripts: CardRegexScriptStore,
 ) {
   private val characters = database.characterDao()
   private val children = CharacterChildRows(database.characterChildDao(), ids, tombstones)
@@ -111,7 +107,6 @@ internal class CharacterWrites(
     val deletedChats = chats.delete(chatsToDelete)
     chats.keepWithout(id)
     lorebooks.inDeleteOfCharacter(id)
-    regexScripts.inDeleteOfCharacter(id)
     children.removeAll(previous)
     faults.reached(CharacterWritePoint.DeleteChildrenRemoved)
     characters.delete(id)
@@ -128,7 +123,6 @@ internal class CharacterWrites(
     children.insertGreetings(written.row.fields, id, now)
     children.insertAssets(written.assets, id, now)
     written.lorebook?.let { cardLorebooks.attachFromFile(id, it) }
-    if (written.regexScripts.isNotEmpty()) cardRegexScripts.attachFromFile(id, written.regexScripts)
     return id
   }
 
@@ -142,7 +136,6 @@ internal class CharacterWrites(
     children.insertGreetings(content.row.fields, id, now)
     children.insertAssets(content.assets, id, now)
     content.lorebook?.let { cardLorebooks.attachFromFile(id, it) }
-    cardRegexScripts.attachFromFile(id, content.regexScripts)
     return CharacterWrite.Replaced(id)
   }
 

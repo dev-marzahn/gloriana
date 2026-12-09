@@ -4,7 +4,9 @@ import dev.marzahn.gloriana.logic.app.ProblemLog
 import dev.marzahn.gloriana.logic.characters.CharacterFields
 import dev.marzahn.gloriana.logic.characters.CharacterLookup
 import dev.marzahn.gloriana.logic.characters.Pronouns
+import dev.marzahn.gloriana.logic.chat.Chat
 import dev.marzahn.gloriana.logic.chat.ChatLibrary
+import dev.marzahn.gloriana.logic.chat.ChatLookup
 import dev.marzahn.gloriana.logic.chat.ChatMessage
 import dev.marzahn.gloriana.logic.chat.MessageRole
 import dev.marzahn.gloriana.logic.chat.Swipe
@@ -38,11 +40,9 @@ import dev.marzahn.gloriana.logic.prompt.lengthCounter
 import dev.marzahn.gloriana.logic.prompt.macros.MacroMoments
 import dev.marzahn.gloriana.logic.prompt.macros.fixedMoment
 import dev.marzahn.gloriana.logic.prompt.target
-import dev.marzahn.gloriana.logic.regexscripts.storage.RegexScope
 import dev.marzahn.gloriana.logic.regexscripts.storage.RegexScript
-import dev.marzahn.gloriana.logic.regexscripts.storage.RegexScriptRepository
-import dev.marzahn.gloriana.logic.regexscripts.storage.RegexScriptTarget
-import dev.marzahn.gloriana.logic.regexscripts.storage.RegexTargetConsent
+import dev.marzahn.gloriana.logic.regexscripts.storage.RegexSet
+import dev.marzahn.gloriana.logic.regexscripts.storage.RegexSetRepository
 import dev.marzahn.gloriana.logic.storage.Tombstones
 import dev.marzahn.gloriana.logic.storage.UpdatedAtClock
 import dev.marzahn.gloriana.logic.storage.UuidV7IdFactory
@@ -51,8 +51,11 @@ import dev.marzahn.gloriana.logic.summary.SummaryReply
 import dev.marzahn.gloriana.logic.summary.SummaryRequester
 import dev.marzahn.gloriana.logic.summary.SummarySettings
 import dev.marzahn.gloriana.logic.summary.WindowTokenCounter
-import dev.marzahn.gloriana.logic.template.ejs.ejsInTests
+import dev.marzahn.gloriana.logic.template.ejs.EjsRenderer
+import dev.marzahn.gloriana.logic.template.ejs.ResourceEjsLibrary
 import dev.marzahn.gloriana.logic.template.engine.QuickJsScriptEngine
+import dev.marzahn.gloriana.logic.template.engine.ScriptEngine
+import dev.marzahn.gloriana.logic.template.engine.ScriptSession
 import dev.marzahn.gloriana.logic.variables.Variables
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
@@ -65,10 +68,27 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
 import kotlin.uuid.Uuid
 
 class RegexScriptIntegrationTest {
+  private val generousEngine = ScriptEngine { limits ->
+    val session = QuickJsScriptEngine(Dispatchers.Default).open(
+      limits.copy(perCall = maxOf(limits.perCall, GENEROUS_LIMIT), perTask = maxOf(limits.perTask, 30.seconds)),
+    )
+    object : ScriptSession by session {
+      override suspend fun regex(pattern: String, flags: String, text: String, limit: Duration) =
+        session.regex(pattern, flags, text, maxOf(limit, GENEROUS_LIMIT))
+
+      override suspend fun regexMatches(pattern: String, flags: String, text: String, limit: Duration) =
+        session.regexMatches(pattern, flags, text, maxOf(limit, GENEROUS_LIMIT))
+    }
+  }
+
+  private val generousEjs = EjsRenderer(generousEngine, ResourceEjsLibrary)
+
   private fun basicPreset() = PresetContent(
     rows = listOf(
       PresetEntry(
@@ -113,12 +133,14 @@ class RegexScriptIntegrationTest {
     replace: String,
     placement: RegexPlacement,
     markdownOnly: Boolean = false,
+    disabled: Boolean = false,
   ) = RegexScript(
     id = UuidV7IdFactory.newId(),
     scriptName = name,
     findRegex = find,
     replaceString = replace,
     placement = listOf(placement.code),
+    disabled = disabled,
     markdownOnly = markdownOnly,
     promptOnly = !markdownOnly,
   )
@@ -173,7 +195,7 @@ class RegexScriptIntegrationTest {
       message(MessageRole.User, "Hi [U]", position = 1),
     )
     val target = target(contextTokens = Int.MAX_VALUE)
-    val assembled = PromptAssembly(lengthCounter(), ejsInTests).assemble(
+    val assembled = PromptAssembly(lengthCounter(), generousEjs).assemble(
       source,
       messages,
       PromptAsk.NextReply,
@@ -208,7 +230,7 @@ class RegexScriptIntegrationTest {
     chats: ChatLibrary,
     connections: ConnectionLibrary,
     chatScripts: ChatRegexScripts,
-    engine: QuickJsScriptEngine,
+    engine: ScriptEngine,
     macroContexts: ChatMacroContexts,
     clock: UpdatedAtClock,
     captured: MutableList<PromptSection>,
@@ -235,9 +257,10 @@ class RegexScriptIntegrationTest {
     )
   }
 
-  private fun regexRepo(chats: ChatLibrary, clock: UpdatedAtClock) = RegexScriptRepository(
+  private fun regexRepo(chats: ChatLibrary, clock: UpdatedAtClock) = RegexSetRepository(
     chats.database,
-    chats.database.regexScriptDao(),
+    chats.database.regexSetDao(),
+    ChatLookup(chats.database.chatDao()),
     clock,
     Tombstones(chats.database, clock),
   )
@@ -251,14 +274,85 @@ class RegexScriptIntegrationTest {
   )
 
   @Test
-  fun summarisationScopedScriptChangesSummarisationRequestAndNothingElse(@TempDir dir: Path) = runBlocking {
-    val fixture = RenderingFixtures.byName("summarisation-regex")
-    val fixtureScript = checkNotNull(
-      RegexScriptJson.fromJsonObject(
-        fixture.regexScripts.single().script,
-        UuidV7IdFactory.newId(),
-        setOf(RegexScope.Summarisation),
+  fun onlyEnabledReplacementsOfAttachedSetsRunOnDisplayAndPrompt(@TempDir dir: Path) = runBlocking {
+    val attachedSet = RegexSet(
+      id = UuidV7IdFactory.newId(),
+      name = "Display and prompt",
+      scripts = listOf(
+        promptScript("Display on", "/\\[D\\]/g", "DISPLAY_ON", RegexPlacement.AiOutput, markdownOnly = true),
+        promptScript("Display off", "/\\[D_OFF\\]/g", "SHOULD_NOT_RUN", RegexPlacement.AiOutput, true, disabled = true),
+        promptScript("Prompt on", "/\\[P\\]/g", "PROMPT_ON", RegexPlacement.AiOutput, markdownOnly = false),
+        promptScript("Prompt off", "/\\[P_OFF\\]/g", "SHOULD_NOT_RUN", RegexPlacement.AiOutput, false, disabled = true),
+        RegexScript(
+          id = UuidV7IdFactory.newId(),
+          scriptName = "Summary only",
+          findRegex = "/\\[S\\]/g",
+          replaceString = "SUMMARY_ONLY",
+          summarisationOnly = true,
+        ),
       ),
+    )
+    val unattachedSet = RegexSet(
+      id = UuidV7IdFactory.newId(),
+      name = "Not attached",
+      scripts = listOf(promptScript("Unattached", "/\\[U\\]/g", "UNATTACHED", RegexPlacement.AiOutput, true)),
+    )
+
+    ChatLibrary(dir).use { chats ->
+      val repo = regexRepo(chats, UpdatedAtClock())
+      repo.save(attachedSet)
+      repo.save(unattachedSet)
+      val chatScripts = ChatRegexScripts(repo)
+      val character = chats.character()
+      val attachedChat = chats.started(chats.newChat(character))
+      val freshChat = chats.started(chats.newChat(character))
+      assertTrue(chatScripts.forChat(freshChat.id).isEmpty())
+      assertTrue(repo.attachToChat(attachedChat.id, attachedSet.id))
+
+      val sample = "Line [D] [D_OFF] [P] [P_OFF] [U] [S]"
+      val assembled = PromptAssembly(lengthCounter(), generousEjs).assemble(
+        promptSource(chatScripts.forChat(attachedChat.id), chatCharacters = attachedChat.characterIds.toSet()),
+        listOf(message(MessageRole.Character, sample, position = 0)),
+        PromptAsk.NextReply,
+        fixedMoment,
+        attachedChat.id,
+        target(contextTokens = Int.MAX_VALUE),
+        Variables.None,
+      )
+      val promptTexts = assembled.promptSections.map { it.text }
+      assertTrue(promptTexts.any { "PROMPT_ON" in it })
+      assertTrue(promptTexts.none { "DISPLAY_ON" in it || "SHOULD_NOT_RUN" in it })
+      assertTrue(promptTexts.none { "UNATTACHED" in it || "SUMMARY_ONLY" in it })
+
+      DisplayRegexRunner(chatScripts, generousEngine, chats.repository, macroContexts(chats)).use { runner ->
+        val displayed = runner.apply(UuidV7IdFactory.newId(), 0, sample, runner.prepareChat(attachedChat))
+        assertTrue("DISPLAY_ON" in displayed.text)
+        assertFalse("PROMPT_ON" in displayed.text || "SHOULD_NOT_RUN" in displayed.text)
+        assertFalse("UNATTACHED" in displayed.text || "SUMMARY_ONLY" in displayed.text)
+        assertEquals(sample, runner.apply(UuidV7IdFactory.newId(), 0, sample, runner.prepareChat(freshChat)).text)
+      }
+    }
+  }
+
+  @Test
+  fun onlyEnabledSummarisationReplacementsOfAttachedSetsRunOnSummarisation(@TempDir dir: Path) = runBlocking {
+    val fixture = RenderingFixtures.byName("summarisation-regex")
+    val summaryEnabled = checkNotNull(
+      RegexScriptJson.fromJsonObject(fixture.regexScripts.single().script, UuidV7IdFactory.newId()),
+    ).copy(summarisationOnly = true)
+    val summaryDisabled = summaryEnabled.copy(
+      id = UuidV7IdFactory.newId(),
+      scriptName = "Disabled summary",
+      findRegex = "/lantern/g",
+      replaceString = "DISABLED-SUMMARY",
+      disabled = true,
+    )
+    val unattachedSummary = RegexScript(
+      id = UuidV7IdFactory.newId(),
+      scriptName = "Unattached summary",
+      findRegex = "/watch/g",
+      replaceString = "UNATTACHED_SUMMARY",
+      summarisationOnly = true,
     )
     val marker = checkNotNull(fixture.marker)
 
@@ -266,132 +360,61 @@ class RegexScriptIntegrationTest {
       ConnectionLibrary(dir, database = chats.database).use { connections ->
         val clock = UpdatedAtClock()
         val repo = regexRepo(chats, clock)
-        val consent = RegexTargetConsent(chats.database, chats.database.regexScriptDao(), clock)
-        repo.save(fixtureScript)
-        val chatScripts = ChatRegexScripts(repo, consent)
-        val chat = chats.started(chats.newChat(chats.character()))
+        val summarySet = RegexSet(UuidV7IdFactory.newId(), "Summary", listOf(summaryEnabled, summaryDisabled))
+        val unattachedSet = RegexSet(UuidV7IdFactory.newId(), "Unattached", listOf(unattachedSummary))
+        repo.save(summarySet)
+        repo.save(unattachedSet)
+
+        val chatScripts = ChatRegexScripts(repo)
+        val character = chats.character()
+        val attachedChat = chats.started(chats.newChat(character))
+        val freshChat = chats.started(chats.newChat(character))
         val connection = connections.created(draft())
-        val engine = QuickJsScriptEngine(Dispatchers.Default)
-        val contexts = macroContexts(chats)
+        assertTrue(chatScripts.forSummarisation(freshChat.id).isEmpty())
+        assertTrue(repo.attachToChat(attachedChat.id, summarySet.id))
+
         val sample = "We log every lantern watch. [SUMMARISE-NOTE]"
-        assertTrue(chatScripts.forChat(chat).isEmpty())
-
-        val assembled = PromptAssembly(lengthCounter(), ejsInTests).assemble(
-          promptSource(chatScripts.forChat(chat), chatCharacters = chat.characterIds.toSet()),
-          listOf(message(MessageRole.Character, sample, position = 0)),
-          PromptAsk.NextReply,
-          fixedMoment,
-          chat.id,
-          target(contextTokens = Int.MAX_VALUE),
-          Variables.None,
-        )
-        assertTrue(assembled.promptSections.none { marker in it.text })
-
-        DisplayRegexRunner(chatScripts, engine, chats.repository, contexts).use { runner ->
-          val snapshot = runner.prepareChat(chat)
-          val displayed = runner.apply(UuidV7IdFactory.newId(), 0, sample, snapshot)
-          assertEquals(sample, displayed.text)
-          assertFalse(marker in displayed.text)
-        }
-
-        val captured = mutableListOf<PromptSection>()
-        val requester = summaryRequester(chats, connections, chatScripts, engine, contexts, clock, captured)
-        val reply = requester.request(
-          chat,
-          requester.speakers(chat),
-          SummarySettings(summaryConnection = SummaryConnection.Chosen(connection.id)),
-          sample,
-        )
-        assertIs<SummaryReply.Text>(reply)
-        assertTrue(captured.any { marker in it.text } && captured.none { "[SUMMARISE-NOTE]" in it.text })
-        val summaryLogId = chats.contextLogs.logs(chat.id).first().first().id
+        val attachedCaptured =
+          captureSummarySections(chats, connections, chatScripts, clock, connection.id, attachedChat, sample)
+        assertTrue(attachedCaptured.any { marker in it.text })
+        assertTrue(attachedCaptured.none { "[SUMMARISE-NOTE]" in it.text })
+        assertTrue(attachedCaptured.none { "DISABLED-SUMMARY" in it.text || "UNATTACHED_SUMMARY" in it.text })
+        val summaryLogId = chats.contextLogs.logs(attachedChat.id).first().first().id
         assertEquals(
-          listOf(fixtureScript.scriptName),
+          listOf(summaryEnabled.scriptName),
           checkNotNull(chats.contextLogs.log(summaryLogId).first()).used.regexScripts,
         )
+
+        val freshCaptured =
+          captureSummarySections(chats, connections, chatScripts, clock, connection.id, freshChat, sample)
+        assertTrue(freshCaptured.none { marker in it.text } && freshCaptured.any { "[SUMMARISE-NOTE]" in it.text })
       }
     }
   }
 
-  @Test
-  fun chatRegexScriptsOrdersGlobalThenPresetThenCharacter(@TempDir dir: Path) = runBlocking {
-    ChatLibrary(dir).use { chats ->
-      val clock = UpdatedAtClock()
-      val repo = RegexScriptRepository(
-        chats.database,
-        chats.database.regexScriptDao(),
-        clock,
-        Tombstones(chats.database, clock),
-      )
-      val chat = chats.started(chats.newChat(chats.character()))
-      val characterId = chat.characterIds.first()
-      val characterScript = RegexScript(
-        id = UuidV7IdFactory.newId(),
-        scriptName = "Character",
-        findRegex = "/a/g",
-        replaceString = "c",
-        scopes = setOf(RegexScope.Character),
-      )
-      val presetScript = RegexScript(
-        id = UuidV7IdFactory.newId(),
-        scriptName = "Preset",
-        findRegex = "/a/g",
-        replaceString = "p",
-        scopes = setOf(RegexScope.Preset),
-      )
-      val globalScript = RegexScript(
-        id = UuidV7IdFactory.newId(),
-        scriptName = "Global",
-        findRegex = "/a/g",
-        replaceString = "g",
-        scopes = setOf(RegexScope.Global),
-      )
-      repo.save(characterScript)
-      repo.setTargets(characterScript.id, setOf(RegexScriptTarget.Character(characterId)))
-      repo.save(presetScript)
-      repo.setTargets(presetScript.id, setOf(RegexScriptTarget.Preset(chat.presetId)))
-      repo.save(globalScript)
-
-      val consent = RegexTargetConsent(chats.database, chats.database.regexScriptDao(), clock)
-      val chatScripts = ChatRegexScripts(repo, consent)
-      val presetTarget = RegexScriptTarget.Preset(chat.presetId)
-      val characterTarget = RegexScriptTarget.Character(characterId)
-
-      assertEquals(listOf("Global"), chatScripts.forChat(chat).map { it.scriptName })
-
-      consent.setAllowed(presetTarget, allowed = true)
-      assertEquals(listOf("Global", "Preset"), chatScripts.forChat(chat).map { it.scriptName })
-
-      consent.setAllowed(characterTarget, allowed = true)
-      assertEquals(listOf("Global", "Preset", "Character"), chatScripts.forChat(chat).map { it.scriptName })
-
-      consent.setAllowed(presetTarget, allowed = false)
-      assertEquals(listOf("Global", "Character"), chatScripts.forChat(chat).map { it.scriptName })
-    }
+  private suspend fun captureSummarySections(
+    chats: ChatLibrary,
+    connections: ConnectionLibrary,
+    chatScripts: ChatRegexScripts,
+    clock: UpdatedAtClock,
+    connectionId: Uuid,
+    chat: Chat,
+    sample: String,
+  ): List<PromptSection> {
+    val captured = mutableListOf<PromptSection>()
+    val requester =
+      summaryRequester(chats, connections, chatScripts, generousEngine, macroContexts(chats), clock, captured)
+    val reply = requester.request(
+      chat,
+      requester.speakers(chat),
+      SummarySettings(summaryConnection = SummaryConnection.Chosen(connectionId)),
+      sample,
+    )
+    assertIs<SummaryReply.Text>(reply)
+    return captured
   }
 
-  @Test
-  fun summarisationScopedCharacterScriptWaitsForConsent(@TempDir dir: Path) = runBlocking {
-    ChatLibrary(dir).use { chats ->
-      val clock = UpdatedAtClock()
-      val repo = regexRepo(chats, clock)
-      val consent = RegexTargetConsent(chats.database, chats.database.regexScriptDao(), clock)
-      val chat = chats.started(chats.newChat(chats.character()))
-      val characterTarget = RegexScriptTarget.Character(chat.characterIds.first())
-      val script = RegexScript(
-        id = UuidV7IdFactory.newId(),
-        scriptName = "Character Summary",
-        findRegex = "/a/g",
-        replaceString = "b",
-        scopes = setOf(RegexScope.Character, RegexScope.Summarisation),
-      )
-      repo.save(script)
-      repo.setTargets(script.id, setOf(characterTarget))
-      val chatScripts = ChatRegexScripts(repo, consent)
-
-      assertEquals(emptyList(), chatScripts.forSummarisation())
-      consent.setAllowed(characterTarget, allowed = true)
-      assertEquals(listOf("Character Summary"), chatScripts.forSummarisation().map { it.scriptName })
-    }
+  private companion object {
+    val GENEROUS_LIMIT = 5.seconds
   }
 }

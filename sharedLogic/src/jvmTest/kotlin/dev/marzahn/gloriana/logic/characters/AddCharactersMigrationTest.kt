@@ -17,7 +17,7 @@ import dev.marzahn.gloriana.logic.storage.UuidV7IdFactory
 import dev.marzahn.gloriana.logic.storage.chatSnippetRemoval
 import dev.marzahn.gloriana.logic.storage.chatVariableRemoval
 import dev.marzahn.gloriana.logic.storage.lorebookLinkRemoval
-import dev.marzahn.gloriana.logic.storage.regexScriptLinkRemoval
+import dev.marzahn.gloriana.logic.storage.chatRegexSetRemoval
 import dev.marzahn.gloriana.logic.storage.renderingStateRemoval
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.io.TempDir
@@ -54,6 +54,7 @@ class AddCharactersMigrationTest {
         database.chatDao(),
         database.chatRemovalDao(),
         lorebooks,
+        database.chatRegexSetRemoval(clock),
         database.chatVariableRemoval(clock),
         database.chatSnippetRemoval(clock),
         database.renderingStateRemoval(clock),
@@ -70,11 +71,9 @@ class AddCharactersMigrationTest {
         tombstones,
         chats,
         lorebooks,
-        database.regexScriptLinkRemoval(clock),
         Faults.None,
         {},
         cardLorebooks,
-        CardRegexScriptStore.None,
       )
       val id = writes.insert(content)
       database.tombstoneDao().all().map { it.rowKey } to database.characterDao().rows(id)?.stored()

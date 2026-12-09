@@ -22,13 +22,7 @@ internal class CardJsonWithAvatar(
 )
 
 internal interface CardWriter {
-  fun write(
-    card: StoredCard,
-    lorebook: JsonObject?,
-    regexScripts: List<JsonObject>,
-    format: CardFormat,
-    destination: ExportDestination,
-  ): ExportResult
+  fun write(card: StoredCard, lorebook: JsonObject?, format: CardFormat, destination: ExportDestination): ExportResult
 }
 
 internal sealed interface CardFileRead {
@@ -64,7 +58,6 @@ internal sealed class ImportedCard : AutoCloseable {
     ),
     assets,
     lorebook,
-    parsed.embeddedRegexScripts,
   )
 
   val lorebook: FileLorebook?

@@ -78,7 +78,7 @@ internal class ReplyPreparation(
             lorebooks.lorebooksForChat(chat.id),
             timedStates.of(chat.id),
             chat.characterIds.toSet(),
-            regexScripts = regexScripts.forChat(chat),
+            regexScripts = regexScripts.forChat(chat.id),
           ),
           preset.preset,
           connection.connection,

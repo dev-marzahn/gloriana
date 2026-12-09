@@ -28,7 +28,6 @@ internal data class CardToWrite(
   val verbatim: JsonObject,
   val assets: List<CardAssetEntry>,
   val embeddedLorebook: JsonObject?,
-  val embeddedRegexScripts: List<JsonObject>,
 )
 
 internal data class CardToKeep(
@@ -42,7 +41,7 @@ internal object CardJsonWriter {
   fun write(card: CardToWrite, spec: CardSpec): JsonObject {
     val shape = CardShape.of(card.verbatim)
     val keptData = (shape as? CardShape.WithData)?.fields.orNone()
-    val data = keptData + modelled(card.fields, card.pronouns, keptData, card.embeddedRegexScripts) + mapOf(
+    val data = keptData + modelled(card.fields, card.pronouns, keptData) + mapOf(
       TAGS_KEY to (shape.fields[TAGS_KEY] as? JsonArray ?: JsonArray(emptyList())),
       ASSETS_KEY to JsonArray(card.assets.map(CardAssetEntry::toJson)),
     ) + listOfNotNull(card.embeddedLorebook?.let { EMBEDDED_LOREBOOK_KEY to it })
@@ -64,25 +63,12 @@ internal object CardJsonWriter {
       ),
     )
 
-  private fun modelled(
-    fields: CharacterFields,
-    pronouns: Pronouns,
-    keptData: JsonObject,
-    embeddedRegexScripts: List<JsonObject> = emptyList(),
-  ): Map<String, JsonElement> =
+  private fun modelled(fields: CharacterFields, pronouns: Pronouns, keptData: JsonObject): Map<String, JsonElement> =
     CardTextField.entries.associate { it.key to text(it.of(fields)) } +
       CardListField.entries.associate { field -> field.key to JsonArray(field.of(fields).map(::text)) } +
-      (
-        EXTENSIONS_KEY to
-          extensions(keptData.objectAt(EXTENSIONS_KEY).orNone(), fields.characterNote, pronouns, embeddedRegexScripts)
-        )
+      (EXTENSIONS_KEY to extensions(keptData.objectAt(EXTENSIONS_KEY).orNone(), fields.characterNote, pronouns))
 
-  private fun extensions(
-    kept: JsonObject,
-    note: CharacterNote?,
-    pronouns: Pronouns,
-    embeddedRegexScripts: List<JsonObject>,
-  ): JsonObject {
+  private fun extensions(kept: JsonObject, note: CharacterNote?, pronouns: Pronouns): JsonObject {
     val extensions = kept.toMutableMap()
     if (note == null) {
       extensions.remove(DEPTH_PROMPT_KEY)
@@ -92,11 +78,6 @@ internal object CardJsonWriter {
     val gloriana = kept.objectAt(GLORIANA_KEY).orEmpty().toMutableMap()
     if (pronouns.isEmpty) gloriana.remove(PRONOUNS_KEY) else gloriana[PRONOUNS_KEY] = pronounsJson(pronouns)
     if (gloriana.isEmpty()) extensions.remove(GLORIANA_KEY) else extensions[GLORIANA_KEY] = JsonObject(gloriana)
-    val keptRawScripts = (kept[REGEX_SCRIPTS_KEY] as? JsonArray).orEmpty()
-    val combinedScripts = embeddedRegexScripts + keptRawScripts
-    if (combinedScripts.isNotEmpty()) {
-      extensions[REGEX_SCRIPTS_KEY] = JsonArray(combinedScripts)
-    }
     return JsonObject(extensions)
   }
 

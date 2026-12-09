@@ -30,6 +30,8 @@ import dev.marzahn.gloriana.logic.storage.UpdatedAtClock
 import dev.marzahn.gloriana.logic.storage.UuidV7IdFactory
 import dev.marzahn.gloriana.logic.storage.assemblyWritesCommit
 import dev.marzahn.gloriana.logic.storage.chatLorebookFork
+import dev.marzahn.gloriana.logic.storage.chatRegexSetFork
+import dev.marzahn.gloriana.logic.storage.chatRegexSetRemoval
 import dev.marzahn.gloriana.logic.storage.chatRenderingFork
 import dev.marzahn.gloriana.logic.storage.chatSnippetFork
 import dev.marzahn.gloriana.logic.storage.chatSnippetRemoval
@@ -120,6 +122,7 @@ class ChatLibrary(
       database.chatDao(),
       database.chatRemovalDao(),
       database.lorebookLinkRemoval(updatedAt),
+      database.chatRegexSetRemoval(updatedAt),
       database.chatVariableRemoval(updatedAt),
       database.chatSnippetRemoval(updatedAt),
       database.renderingStateRemoval(updatedAt),
@@ -148,6 +151,7 @@ class ChatLibrary(
       database.swipeDraftDao(),
       database.chatSnippetFork(),
       database.chatLorebookFork(),
+      database.chatRegexSetFork(),
       database.chatRenderingFork(),
       UuidV7IdFactory,
       updatedAt,

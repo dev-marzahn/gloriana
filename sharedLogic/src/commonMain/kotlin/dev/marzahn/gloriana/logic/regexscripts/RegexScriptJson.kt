@@ -4,7 +4,6 @@ import dev.marzahn.gloriana.logic.json.asString
 import dev.marzahn.gloriana.logic.json.parsedElement
 import dev.marzahn.gloriana.logic.json.quotedOrBareInt
 import dev.marzahn.gloriana.logic.json.string
-import dev.marzahn.gloriana.logic.regexscripts.storage.RegexScope
 import dev.marzahn.gloriana.logic.regexscripts.storage.RegexScript
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -24,22 +23,14 @@ sealed interface RegexScriptJsonRead {
 object RegexScriptJson {
   private val json = Json { prettyPrint = true }
 
-  fun parse(
-    text: String,
-    newId: () -> Uuid,
-    scopes: Set<RegexScope> = setOf(RegexScope.Global),
-  ): RegexScriptJsonRead = when (val root = parsedElement(text)) {
-    is JsonObject -> fromJsonObject(root, newId(), scopes)?.let { RegexScriptJsonRead.Parsed(listOf(it)) }
+  fun parse(text: String, newId: () -> Uuid): RegexScriptJsonRead = when (val root = parsedElement(text)) {
+    is JsonObject -> fromJsonObject(root, newId())?.let { RegexScriptJsonRead.Parsed(listOf(it)) }
       ?: RegexScriptJsonRead.NotRegexScripts
-    is JsonArray -> parseArray(root, newId, scopes)
+    is JsonArray -> parseArray(root, newId)
     else -> RegexScriptJsonRead.NotRegexScripts
   }
 
-  fun fromJsonObject(
-    obj: JsonObject,
-    id: Uuid,
-    scopes: Set<RegexScope> = setOf(RegexScope.Global),
-  ): RegexScript? {
+  fun fromJsonObject(obj: JsonObject, id: Uuid): RegexScript? {
     val scriptName = obj.string(KEY_SCRIPT_NAME)
     val findRegex = obj.string(KEY_FIND_REGEX)
     val replaceString = obj.string(KEY_REPLACE_STRING)
@@ -61,7 +52,6 @@ object RegexScriptJson {
         substituteRegex = obj.substituteRegexInt(),
         minDepth = obj.nullableInt(KEY_MIN_DEPTH),
         maxDepth = obj.nullableInt(KEY_MAX_DEPTH),
-        scopes = scopes,
         extra = extraFields(obj),
       )
     }
@@ -91,13 +81,9 @@ object RegexScriptJson {
   fun toJson(scripts: List<RegexScript>): String =
     json.encodeToString(JsonArray.serializer(), JsonArray(scripts.map(::toJsonObject)))
 
-  private fun parseArray(
-    array: JsonArray,
-    newId: () -> Uuid,
-    scopes: Set<RegexScope>,
-  ): RegexScriptJsonRead {
+  private fun parseArray(array: JsonArray, newId: () -> Uuid): RegexScriptJsonRead {
     val parsed = array.mapNotNull { element ->
-      (element as? JsonObject)?.let { fromJsonObject(it, newId(), scopes) }
+      (element as? JsonObject)?.let { fromJsonObject(it, newId()) }
     }
     return if (array.isEmpty() || parsed.size != array.size) {
       RegexScriptJsonRead.NotRegexScripts
