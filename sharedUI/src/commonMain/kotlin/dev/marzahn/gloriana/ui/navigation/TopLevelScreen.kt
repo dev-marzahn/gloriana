@@ -52,11 +52,10 @@ sealed interface TopLevelContent {
 
   class Items(
     override val idle: EmptyBlock,
-    val listInset: Dp,
     override val onCreate: (() -> Unit)? = null,
     override val reorder: ReorderControl? = null,
     val keyHints: KeyHints? = null,
-    val list: @Composable (header: @Composable () -> Unit) -> Unit,
+    val list: @Composable () -> Unit,
   ) : TopLevelContent
 }
 
@@ -73,21 +72,15 @@ fun TopLevelScreen(
   if (panes != null) {
     Workbench(destination, content, panes, modifier, kindPicker)
   } else {
-    when (content) {
-      is TopLevelContent.Empty -> Column(modifier.fillMaxSize()) {
-        val gutter = GlorianaTheme.gutter
-        TitleRow(destination, content, gutter)
-        kindPicker?.let { KindPickerRow(it, gutter) }
-        EmptyState(content.idle, Modifier.weight(1f).fillMaxWidth().padding(gutter))
-      }
-      is TopLevelContent.Items -> Box(modifier.fillMaxSize()) {
-        val inset = GlorianaTheme.gutter - content.listInset
-        content.list {
-          Column {
-            TitleRow(destination, content, inset)
-            kindPicker?.let { KindPickerRow(it, inset) }
-            if (content.reordering) ReorderHint(withKeys = false, inset)
-          }
+    Column(modifier.fillMaxSize()) {
+      val gutter = GlorianaTheme.gutter
+      TitleRow(destination, content, gutter)
+      kindPicker?.let { KindPickerRow(it, gutter) }
+      when (content) {
+        is TopLevelContent.Empty -> EmptyState(content.idle, Modifier.weight(1f).fillMaxWidth().padding(gutter))
+        is TopLevelContent.Items -> {
+          if (content.reordering) ReorderHint(withKeys = false, gutter)
+          Box(Modifier.weight(1f).fillMaxWidth()) { content.list() }
         }
       }
     }
@@ -116,7 +109,7 @@ private fun Workbench(
         kindPicker?.let { Box(Modifier.fillMaxWidth().padding(GlorianaTheme.spacing.s8)) { it() } }
         if (content.reordering) ReorderHint(withKeys = true, GlorianaTheme.spacing.s16)
         if (content is TopLevelContent.Items) {
-          Box(Modifier.weight(1f)) { content.list {} }
+          Box(Modifier.weight(1f)) { content.list() }
           content.keyHints?.takeIf { it.work(somethingOpen = panes.detail != null) }?.let { KeyHintFooter(it) }
         }
       }
