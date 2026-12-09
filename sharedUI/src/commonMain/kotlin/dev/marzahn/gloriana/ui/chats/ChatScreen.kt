@@ -64,6 +64,7 @@ import dev.marzahn.gloriana.ui.navigation.Opening
 import dev.marzahn.gloriana.ui.navigation.ShellNavigator
 import dev.marzahn.gloriana.ui.navigation.UnsavedPage
 import dev.marzahn.gloriana.ui.presets.openPreset
+import dev.marzahn.gloriana.ui.rendering.links.MessageLinkHost
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.chat_not_loaded
 import dev.marzahn.gloriana.ui.resources.chat_not_loaded_detail
@@ -378,38 +379,40 @@ internal fun ChatContent(
   val selecting = selected != null
   val copier = rememberMessageCopier { on(MessageIntent.Copied(it)) }
   LeaveSelectionOnBack(selecting, on)
-  BoxWithConstraints(modifier.fillMaxSize().selectionKeys(selecting, on)) {
-    val standing = sidePanelStands(GlorianaTheme.widthClass, maxWidth)
-    val open = if (standing) place.standingOpen else place.modalOpen
-    val panel = actions.panel(standing)
-    val modalAvailable = !standing && page != null
-    val modal = ModalPanel(
-      open = modalAvailable && open,
-      swipeable = modalAvailable,
-      onOpenChange = { opens -> if (opens) panel.onOpen() else panel.onClose() },
-    )
-    ModalSidePanel(
-      modal,
-      panel = { if (page != null) ChatSettingsPanel(page, place.subpage, times, panel, regexSlot) },
-      modifier = Modifier.fillMaxSize(),
-    ) {
-      Row(Modifier.fillMaxSize().windowInsetsPadding(LocalScreenInsets.current)) {
-        Column(Modifier.weight(1f).fillMaxHeight()) {
-          if (selected != null) {
-            SelectionBar(selected, on, copy = { copier(it, CopiedText.Selection(it.size)) })
-          } else {
-            ChatHeader(ui.state, HeaderPanel(standing, standing && open), actions.header)
+  MessageLinkHost(onCopyLink = { on(MessageIntent.Copied(CopiedText.Link)) }) {
+    BoxWithConstraints(modifier.fillMaxSize().selectionKeys(selecting, on)) {
+      val standing = sidePanelStands(GlorianaTheme.widthClass, maxWidth)
+      val open = if (standing) place.standingOpen else place.modalOpen
+      val panel = actions.panel(standing)
+      val modalAvailable = !standing && page != null
+      val modal = ModalPanel(
+        open = modalAvailable && open,
+        swipeable = modalAvailable,
+        onOpenChange = { opens -> if (opens) panel.onOpen() else panel.onClose() },
+      )
+      ModalSidePanel(
+        modal,
+        panel = { if (page != null) ChatSettingsPanel(page, place.subpage, times, panel, regexSlot) },
+        modifier = Modifier.fillMaxSize(),
+      ) {
+        Row(Modifier.fillMaxSize().windowInsetsPadding(LocalScreenInsets.current)) {
+          Column(Modifier.weight(1f).fillMaxHeight()) {
+            if (selected != null) {
+              SelectionBar(selected, on, copy = { copier(it, CopiedText.Selection(it.size)) })
+            } else {
+              ChatHeader(ui.state, HeaderPanel(standing, standing && open), actions.header)
+            }
+            HorizontalDivider(thickness = 1.dp, color = GlorianaTheme.colors.borderSubtle)
+            ChatBody(ui, input, showingSends, list, rendering, Modifier.weight(1f))
           }
-          HorizontalDivider(thickness = 1.dp, color = GlorianaTheme.colors.borderSubtle)
-          ChatBody(ui, input, showingSends, list, rendering, Modifier.weight(1f))
-        }
-        if (standing && page != null) {
-          StandingSidePanel(open) { ChatSettingsPanel(page, place.subpage, times, panel, regexSlot) }
+          if (standing && page != null) {
+            StandingSidePanel(open) { ChatSettingsPanel(page, place.subpage, times, panel, regexSlot) }
+          }
         }
       }
+      val ask = ui.ask
+      if (ask != null && page != null) ChatAskShown(ask, page, showingSends.asks)
     }
-    val ask = ui.ask
-    if (ask != null && page != null) ChatAskShown(ask, page, showingSends.asks)
   }
 }
 

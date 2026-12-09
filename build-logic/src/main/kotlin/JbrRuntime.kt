@@ -130,7 +130,7 @@ object JbrProvisioner {
     )
   }
 
-  fun provision(cacheBaseDir: File, layout: JbrLayout, apiJarOutput: File): JbrLayout {
+  fun provision(cacheBaseDir: File, layout: JbrLayout, apiJarOutput: File): JbrLayout = synchronized(this) {
     cacheBaseDir.mkdirs()
     val lockFile = File(cacheBaseDir, "${layout.artifact.directoryName}.lock")
     RandomAccessFile(lockFile, "rw").use { raf ->
@@ -143,7 +143,7 @@ object JbrProvisioner {
           "Provisioned JBR is missing java executable at ${layout.javaExecutable.absolutePath}"
         }
         extractJcefApiJar(File(layout.javaHome, JCEF_JMOD_PATH), apiJarOutput)
-        return layout
+        layout
       }
     }
   }

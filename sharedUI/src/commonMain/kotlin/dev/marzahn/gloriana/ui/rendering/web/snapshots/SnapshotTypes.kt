@@ -52,12 +52,24 @@ data class SnapshotKey(
   }
 }
 
+data class SnapshotLinkRect(
+  val url: String,
+  val leftPx: Float,
+  val topPx: Float,
+  val rightPx: Float,
+  val bottomPx: Float,
+) {
+  fun contains(xPx: Float, yPx: Float): Boolean =
+    xPx in leftPx..rightPx && yPx in topPx..bottomPx
+}
+
 class SnapshotBitmap(
   val image: ImageBitmap,
   val widthPx: Int,
   val heightPx: Int,
   val contentHeightPx: Int,
   val offsetYPx: Int = 0,
+  val links: List<SnapshotLinkRect> = emptyList(),
 ) {
   init {
     require(widthPx > 0) { "widthPx must be positive" }
@@ -69,6 +81,9 @@ class SnapshotBitmap(
   }
 
   val byteSize: Long get() = widthPx.toLong() * heightPx.toLong() * SnapshotConstants.BYTES_PER_PIXEL
+
+  fun linkAt(xPx: Float, yPx: Float): String? =
+    links.firstOrNull { it.contains(xPx, yPx) }?.url
 }
 
 data class SnapshotRequest(

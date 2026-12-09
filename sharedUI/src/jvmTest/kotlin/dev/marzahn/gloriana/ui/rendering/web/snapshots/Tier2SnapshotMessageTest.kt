@@ -18,7 +18,6 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
-import dev.marzahn.gloriana.ui.chats.DeferredLinkTap
 import dev.marzahn.gloriana.ui.chats.MessageBody
 import dev.marzahn.gloriana.ui.rendering.pipeline.MessagePipeline
 import dev.marzahn.gloriana.ui.rendering.pipeline.RenderedMessage
@@ -307,7 +306,6 @@ class Tier2SnapshotMessageTest {
                 rendered = renderWeb(webFixture),
                 style = GlorianaTheme.type.message,
                 color = GlorianaTheme.colors.text,
-                onLinkClick = DeferredLinkTap,
               )
             }
           }

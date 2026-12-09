@@ -34,8 +34,6 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
-import androidx.compose.ui.input.pointer.PointerIcon
-import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
@@ -47,6 +45,7 @@ import dev.marzahn.gloriana.ui.components.ButtonSize
 import dev.marzahn.gloriana.ui.components.GlorianaButton
 import dev.marzahn.gloriana.ui.rendering.blocks.applyBlockStates
 import dev.marzahn.gloriana.ui.rendering.blocks.rememberLocalBlockStates
+import dev.marzahn.gloriana.ui.rendering.links.LocalMessageLinkTap
 import dev.marzahn.gloriana.ui.rendering.pipeline.RenderedMessage
 import dev.marzahn.gloriana.ui.rendering.pipeline.TierOverrideSource
 import dev.marzahn.gloriana.ui.rendering.pipeline.sha256Hex
@@ -59,7 +58,6 @@ import dev.marzahn.gloriana.ui.rendering.web.live.LiveWebRequest
 import dev.marzahn.gloriana.ui.rendering.web.live.LiveWebState
 import dev.marzahn.gloriana.ui.rendering.web.live.LiveWebToken
 import dev.marzahn.gloriana.ui.rendering.web.live.LiveWebViewHost
-import dev.marzahn.gloriana.ui.rendering.web.live.tapWithoutStealingLongPress
 import dev.marzahn.gloriana.ui.rendering.web.snapshots.tiles.TileLayout
 import dev.marzahn.gloriana.ui.rendering.web.snapshots.tiles.TiledSnapshotColumn
 import dev.marzahn.gloriana.ui.resources.Res
@@ -294,11 +292,13 @@ private fun ReadyWebMessage(
   val reduced = GlorianaTheme.reducedMotion
   val standard = GlorianaTheme.motion.standard
   val snapshotAlpha = if (isLive && liveState is LiveWebState.Active) 0f else 1f
-  val tapModifier = if (liveHost.isSupported && !isLive) {
-    Modifier.pointerHoverIcon(PointerIcon.Hand).tapWithoutStealingLongPress { liveCoordinator.activate(token) }
-  } else {
-    Modifier
-  }
+  val tapModifier = snapshotTapModifier(
+    bitmap = bitmap,
+    isLive = isLive,
+    liveSupported = liveHost.isSupported,
+    onLinkTap = LocalMessageLinkTap.current,
+    onGoLive = { liveCoordinator.activate(token) },
+  )
 
   Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(GlorianaTheme.spacing.s6)) {
     Box(Modifier.fillMaxWidth()) {

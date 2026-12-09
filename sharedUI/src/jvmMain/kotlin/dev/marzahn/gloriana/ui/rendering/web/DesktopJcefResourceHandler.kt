@@ -26,6 +26,7 @@ private const val REFUSED_MIME_TYPE = "text/plain"
 internal class DesktopRequestState {
   @Volatile var activePage: WebPage? = null
   @Volatile var allowJavaScript: Boolean = false
+  @Volatile var onLinkTap: ((String) -> Unit)? = null
 }
 
 private object DenyAllCookiesFilter : CefCookieAccessFilter {

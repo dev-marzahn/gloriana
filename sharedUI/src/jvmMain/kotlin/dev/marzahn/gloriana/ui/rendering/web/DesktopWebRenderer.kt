@@ -38,20 +38,20 @@ class DesktopWebRenderer internal constructor(
     javaScriptRequested: Boolean,
     onLinkTap: ((String) -> Unit)?,
   ) {
-    require(onLinkTap == null) { "Desktop snapshot renderer does not support live link taps" }
     val allowJs = resolveAllowJs(javaScriptRequested)
-    applyLoad(page, allowJs)
+    applyLoad(page, allowJs, onLinkTap)
   }
 
   internal suspend fun loadAndAwaitFinished(
     page: WebPage,
     javaScriptRequested: Boolean,
     timeout: Duration,
+    onLinkTap: ((String) -> Unit)?,
   ): Boolean {
     val allowJs = resolveAllowJs(javaScriptRequested)
     val done = loadSignals.armLoadWait(WebDocument.DOCUMENT_URL)
     return try {
-      applyLoad(page, allowJs)
+      applyLoad(page, allowJs, onLinkTap)
       withTimeoutOrNull(timeout) { done.await() } == true
     } finally {
       loadSignals.clearLoadWait()
@@ -90,6 +90,7 @@ class DesktopWebRenderer internal constructor(
   override suspend fun reset() {
     requestState.activePage = null
     requestState.allowJavaScript = false
+    requestState.onLinkTap = null
     jsEnabled = false
     renderHandler.clearPaintWait()
     val done = loadSignals.armLoadWait(DesktopJcefConfig.ABOUT_BLANK)
@@ -105,6 +106,7 @@ class DesktopWebRenderer internal constructor(
   override suspend fun destroy() {
     requestState.activePage = null
     requestState.allowJavaScript = false
+    requestState.onLinkTap = null
     jsEnabled = false
     renderHandler.clearPaintWait()
     loadSignals.clearLoadWait()
@@ -120,10 +122,11 @@ class DesktopWebRenderer internal constructor(
       false
     }
 
-  private fun applyLoad(page: WebPage, allowJs: Boolean) {
+  private fun applyLoad(page: WebPage, allowJs: Boolean, onLinkTap: ((String) -> Unit)?) {
     jsEnabled = allowJs
     requestState.allowJavaScript = allowJs
     requestState.activePage = page
+    requestState.onLinkTap = onLinkTap
     browser.loadURL(WebDocument.DOCUMENT_URL)
   }
 

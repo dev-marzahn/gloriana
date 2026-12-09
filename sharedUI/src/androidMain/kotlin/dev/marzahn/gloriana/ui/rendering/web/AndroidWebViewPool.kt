@@ -11,6 +11,7 @@ import android.webkit.WebViewClient
 import dev.marzahn.gloriana.logic.images.AllowedWebImages
 import dev.marzahn.gloriana.logic.images.ImageFetchResult
 import dev.marzahn.gloriana.logic.images.ImageFetcher
+import dev.marzahn.gloriana.ui.rendering.links.MessageLinkUrl
 import dev.marzahn.gloriana.ui.rendering.web.document.WebDocument
 import dev.marzahn.gloriana.ui.rendering.web.document.WebPage
 import kotlinx.coroutines.CoroutineDispatcher
@@ -135,7 +136,7 @@ internal class PoolWebViewClient(
 
   override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
     if (request.isForMainFrame && request.hasGesture()) {
-      onLinkTap?.invoke(request.url.toString())
+      MessageLinkUrl.parse(request.url.toString())?.let { onLinkTap?.invoke(it.raw) }
     }
     return true
   }

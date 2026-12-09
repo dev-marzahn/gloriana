@@ -39,7 +39,6 @@ import dev.marzahn.gloriana.ui.chats.ChatViewModel
 import dev.marzahn.gloriana.ui.chats.ChoiceLists
 import dev.marzahn.gloriana.ui.chats.ComposerActions
 import dev.marzahn.gloriana.ui.chats.ComposerInput
-import dev.marzahn.gloriana.ui.chats.DeferredLinkTap
 import dev.marzahn.gloriana.ui.chats.HeaderActions
 import dev.marzahn.gloriana.ui.chats.KeptLogs
 import dev.marzahn.gloriana.ui.chats.MessageBody
@@ -283,7 +282,6 @@ class CollapsibleBlocksUiTest {
               rendered = rendered,
               style = GlorianaTheme.type.message,
               color = GlorianaTheme.colors.text,
-              onLinkClick = DeferredLinkTap,
               debuggable = false,
             )
           }

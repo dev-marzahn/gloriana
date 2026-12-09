@@ -250,7 +250,6 @@ private fun MessageText(
       rendered = current,
       style = GlorianaTheme.type.message,
       color = frame.content,
-      onLinkClick = DeferredLinkTap,
       contentModifier = semanticsModifier,
       writing = streaming,
       highlights = if (message.hidden) Highlights(frame.content, frame.content) else GlorianaTheme.chat.highlights,

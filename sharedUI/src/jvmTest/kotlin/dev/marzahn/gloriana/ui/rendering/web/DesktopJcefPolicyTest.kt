@@ -153,6 +153,96 @@ class DesktopJcefPolicyTest {
   }
 
   @Test
+  fun beforeBrowsePassesOnlyMainFrameUserGestureHttpLinksOutWithoutNavigating() {
+    val tapped = mutableListOf<String>()
+
+    assertFalse(
+      DesktopJcefConfig.handleBeforeBrowse(
+        url = WebDocument.DOCUMENT_URL,
+        isMainFrame = true,
+        isUserGesture = false,
+        onLinkTap = tapped::add,
+      ),
+    )
+    assertEquals(emptyList(), tapped)
+
+    assertTrue(
+      DesktopJcefConfig.handleBeforeBrowse(
+        url = "https://example.com/path?a=1",
+        isMainFrame = true,
+        isUserGesture = true,
+        onLinkTap = tapped::add,
+      ),
+    )
+    assertEquals(listOf("https://example.com/path?a=1"), tapped)
+
+    assertTrue(
+      DesktopJcefConfig.handleBeforeBrowse(
+        url = "https://example.com/script-nav",
+        isMainFrame = true,
+        isUserGesture = false,
+        onLinkTap = tapped::add,
+      ),
+    )
+    assertTrue(
+      DesktopJcefConfig.handleBeforeBrowse(
+        url = "https://example.com/subframe",
+        isMainFrame = false,
+        isUserGesture = true,
+        onLinkTap = tapped::add,
+      ),
+    )
+    assertTrue(
+      DesktopJcefConfig.handleBeforeBrowse(
+        url = "file:///etc/passwd",
+        isMainFrame = true,
+        isUserGesture = true,
+        onLinkTap = tapped::add,
+      ),
+    )
+    assertTrue(
+      DesktopJcefConfig.handleBeforeBrowse(
+        url = "javascript:alert(1)",
+        isMainFrame = true,
+        isUserGesture = true,
+        onLinkTap = tapped::add,
+      ),
+    )
+    assertEquals(listOf("https://example.com/path?a=1"), tapped)
+  }
+
+  @Test
+  fun openUrlFromTabAlwaysBlocksAndForwardsOnlyMainFrameUserGestureHttpLinks() {
+    val tapped = mutableListOf<String>()
+
+    assertTrue(
+      DesktopJcefConfig.handleOpenUrlFromTab(
+        targetUrl = "http://example.org/new-tab",
+        isMainFrame = true,
+        isUserGesture = true,
+        onLinkTap = tapped::add,
+      ),
+    )
+    assertTrue(
+      DesktopJcefConfig.handleOpenUrlFromTab(
+        targetUrl = "mailto:test@example.org",
+        isMainFrame = true,
+        isUserGesture = true,
+        onLinkTap = tapped::add,
+      ),
+    )
+    assertTrue(
+      DesktopJcefConfig.handleOpenUrlFromTab(
+        targetUrl = "https://example.org/no-gesture",
+        isMainFrame = true,
+        isUserGesture = false,
+        onLinkTap = tapped::add,
+      ),
+    )
+    assertEquals(listOf("http://example.org/new-tab"), tapped)
+  }
+
+  @Test
   fun parseLayoutMetricsHeightCssReadsCssContentSizeAndHandlesInvalidInput() {
     assertEquals(
       245,

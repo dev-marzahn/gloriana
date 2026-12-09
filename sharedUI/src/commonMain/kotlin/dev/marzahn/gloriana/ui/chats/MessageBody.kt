@@ -24,6 +24,7 @@ import dev.marzahn.gloriana.logic.debug.DebuggableBuild
 import dev.marzahn.gloriana.ui.navigation.noMotion
 import dev.marzahn.gloriana.ui.rendering.blocks.BlockStates
 import dev.marzahn.gloriana.ui.rendering.blocks.rememberLocalBlockStates
+import dev.marzahn.gloriana.ui.rendering.links.LocalMessageLinkTap
 import dev.marzahn.gloriana.ui.rendering.native.NativeMessage
 import dev.marzahn.gloriana.ui.rendering.pipeline.MessagePipeline
 import dev.marzahn.gloriana.ui.rendering.pipeline.MessageSwipe
@@ -50,8 +51,6 @@ import org.koin.compose.koinInject
 
 private val ErrorIconSize = 16.dp
 private val FooterIconSize = 14.dp
-
-internal val DeferredLinkTap: (String) -> Unit = {}
 
 @Composable
 internal fun rememberMessageRendering(): MessageRendering {
@@ -89,7 +88,6 @@ internal fun MessageBody(
   rendered: RenderedMessage,
   style: TextStyle,
   color: Color,
-  onLinkClick: (String) -> Unit,
   modifier: Modifier = Modifier,
   contentModifier: Modifier = Modifier,
   writing: Boolean = false,
@@ -104,6 +102,7 @@ internal fun MessageBody(
 ) {
   val reduced = GlorianaTheme.reducedMotion
   val standard = GlorianaTheme.motion.standard
+  val onLinkClick = LocalMessageLinkTap.current
   Column(modifier, verticalArrangement = Arrangement.spacedBy(GlorianaTheme.spacing.s6)) {
     when (rendered) {
       is RenderedMessage.Rendered -> {

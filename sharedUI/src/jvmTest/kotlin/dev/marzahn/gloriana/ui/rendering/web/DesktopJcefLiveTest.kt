@@ -41,6 +41,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonObject
@@ -172,7 +173,9 @@ class DesktopJcefLiveTest {
     interceptedRequests.clear()
 
     jsAllowedPool.useRenderer { renderer ->
-      assertTrue(renderer.loadAndAwaitFinished(page, javaScriptRequested = true, timeout = LOAD_TIMEOUT))
+      assertTrue(
+        renderer.loadAndAwaitFinished(page, javaScriptRequested = true, timeout = LOAD_TIMEOUT, onLinkTap = null),
+      )
       assertTrue(renderer.javaScriptEnabled)
 
       val results = awaitProbeJson(renderer, "probe-results")
@@ -202,7 +205,9 @@ class DesktopJcefLiveTest {
   fun hostileWebScriptDoesNotExecuteWhenDesktopGateRefusesJavaScript() = runBlocking {
     val page = buildWebPageFromMarkdown(fixtureGreeting(HOSTILE_WEB_SCRIPT_FIXTURE))
     productionGatePool.useRenderer { renderer ->
-      assertTrue(renderer.loadAndAwaitFinished(page, javaScriptRequested = true, timeout = LOAD_TIMEOUT))
+      assertTrue(
+        renderer.loadAndAwaitFinished(page, javaScriptRequested = true, timeout = LOAD_TIMEOUT, onLinkTap = null),
+      )
       assertFalse(renderer.javaScriptEnabled)
       delay(300.milliseconds)
       val text = evalString(renderer, "document.getElementById('probe-results')?.textContent ?? ''")
@@ -217,7 +222,9 @@ class DesktopJcefLiveTest {
     interceptedRequests.clear()
 
     jsAllowedPool.useRenderer { renderer ->
-      assertTrue(renderer.loadAndAwaitFinished(page, javaScriptRequested = true, timeout = LOAD_TIMEOUT))
+      assertTrue(
+        renderer.loadAndAwaitFinished(page, javaScriptRequested = true, timeout = LOAD_TIMEOUT, onLinkTap = null),
+      )
       delay(300.milliseconds)
       val served = interceptedRequests.filter { it.statusCode == WebAssetResponder.STATUS_OK }.map { it.url }
       assertEquals(listOf(WebDocument.DOCUMENT_URL), served)
@@ -251,7 +258,9 @@ class DesktopJcefLiveTest {
       val page = buildWebPageFromMarkdown(html)
 
       jsAllowedPool.useRenderer { renderer ->
-        assertTrue(renderer.loadAndAwaitFinished(page, javaScriptRequested = true, timeout = LOAD_TIMEOUT))
+        assertTrue(
+        renderer.loadAndAwaitFinished(page, javaScriptRequested = true, timeout = LOAD_TIMEOUT, onLinkTap = null),
+      )
         val results = awaitProbeJson(renderer, "trap-results")
         assertEquals(
           mapOf(
@@ -351,7 +360,7 @@ class DesktopJcefLiveTest {
 
       val slowJob = async {
         slowPool.useRenderer { renderer ->
-          renderer.loadAndAwaitFinished(slowPage, javaScriptRequested = false, timeout = LOAD_TIMEOUT)
+          renderer.loadAndAwaitFinished(slowPage, javaScriptRequested = false, timeout = LOAD_TIMEOUT, onLinkTap = null)
         }
       }
       fetchStarted.await()
@@ -440,6 +449,89 @@ class DesktopJcefLiveTest {
       }
     }
   }
+
+  @Test
+  fun clickingLinkInDesktopWebViewInvokesLinkTapWithoutNavigating() = runBlocking {
+    val targetUrl = "https://tickets.harbour-ferries.example/night/crossing"
+    val page = buildWebPageFromMarkdown(
+      """<a href="$targetUrl" style="display:block;width:320px;height:120px;">Buy ticket</a>""",
+    )
+    val tapped = CompletableDeferred<String>()
+    productionGatePool.useRenderer { renderer ->
+      renderer.configureViewport(logicalWidth = 400, logicalHeight = 200, density = 1f)
+      assertTrue(
+        renderer.loadAndAwaitFinished(
+          page = page,
+          javaScriptRequested = false,
+          timeout = LOAD_TIMEOUT,
+          onLinkTap = { tapped.complete(it) },
+        ),
+        "Expected link document to finish loading",
+      )
+      assertTrue(
+        renderer.capturePaint(
+          logicalWidth = 400,
+          logicalHeight = 200,
+          density = 1f,
+          expectedWidthPx = 400,
+          expectedHeightPx = 200,
+          timeout = LOAD_TIMEOUT,
+        ) != null,
+        "Expected link document to paint before clicking",
+      )
+      dispatchMouseClick(renderer, x = 40, y = 40)
+      val received = withTimeoutOrNull(LOAD_TIMEOUT) { tapped.await() }
+      assertEquals(targetUrl, received)
+      assertEquals(WebDocument.DOCUMENT_URL, renderer.browser.url)
+    }
+  }
+
+  @Test
+  fun desktopSnapshotRendererCollectsLinkRectsWithJavaScriptOff() = runBlocking {
+    val targetUrl = "https://tickets.harbour-ferries.example/night/crossing"
+    val page = buildWebPageFromMarkdown(
+      """<a href="$targetUrl" style="display:block;width:200px;height:60px;">Buy ticket</a>""" +
+        """<div style="height:120px;">Plain area</div>""",
+    )
+    val env = SnapshotEnvironment(
+      theme = SnapshotTheme(dark = false, linkColorArgb = 0xFF0000EE.toInt()),
+      fontSizeCssPx = 16f,
+      density = 1f,
+      widthPx = 360,
+    )
+    val snapshotRenderer = DesktopSnapshotRenderer(productionGatePool)
+    val result = assertIs<SnapshotResult.Ready>(
+      snapshotRenderer.render(SnapshotRequest(page = page, environment = env, javaScriptRequested = false)),
+    )
+    val rect = result.bitmap.links.firstOrNull { it.url == targetUrl }
+    assertTrue(rect != null, "Expected snapshot to capture link rect for $targetUrl")
+    assertEquals(targetUrl, result.bitmap.linkAt((rect.leftPx + rect.rightPx) / 2f, (rect.topPx + rect.bottomPx) / 2f))
+    assertEquals(null, result.bitmap.linkAt(350f, result.bitmap.heightPx - 5f))
+  }
+
+  private suspend fun dispatchMouseClick(renderer: DesktopWebRenderer, x: Int, y: Int) =
+    withContext(Dispatchers.IO) {
+      CefDevToolsClient(renderer.browser).use { devTools ->
+        val press = buildJsonObject {
+          put("type", "mousePressed")
+          put("x", x)
+          put("y", y)
+          put("button", "left")
+          put("clickCount", 1)
+        }.toString()
+        val release = buildJsonObject {
+          put("type", "mouseReleased")
+          put("x", x)
+          put("y", y)
+          put("button", "left")
+          put("clickCount", 1)
+        }.toString()
+        devTools.executeDevToolsMethod("Input.dispatchMouseEvent", press)
+          .get(DEVTOOLS_TIMEOUT_MS, TimeUnit.MILLISECONDS)
+        devTools.executeDevToolsMethod("Input.dispatchMouseEvent", release)
+          .get(DEVTOOLS_TIMEOUT_MS, TimeUnit.MILLISECONDS)
+      }
+    }
 
   private fun fixtureGreeting(name: String): String =
     RenderingFixtures.byName(name).card["data"]!!.jsonObject["first_mes"]!!.jsonPrimitive.content

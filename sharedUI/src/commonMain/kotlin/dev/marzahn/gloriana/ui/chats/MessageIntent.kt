@@ -71,6 +71,8 @@ sealed interface MessageIntent : ChatIntent {
 sealed interface CopiedText {
   data object OneMessage : CopiedText
 
+  data object Link : CopiedText
+
   data class Selection(val count: Int) : CopiedText
 }
 

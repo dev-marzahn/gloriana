@@ -8,13 +8,13 @@ import com.fleeksoft.ksoup.nodes.Element
 import com.fleeksoft.ksoup.nodes.Node
 import com.fleeksoft.ksoup.nodes.TextNode
 import com.fleeksoft.ksoup.nodes.XmlDeclaration
+import dev.marzahn.gloriana.ui.rendering.links.MessageLinkUrl
 import dev.marzahn.gloriana.ui.rendering.pipeline.Tier1Subset
 
 private const val SMALL_FACTOR = 0.85f
 private const val SCRIPT_FACTOR = 0.75f
 private const val SCRIPT_SHIFT = 0.33f
 
-private val LinkSchemes = setOf("http", "https")
 private val InlineTagStyles: Map<String, NativeInlineStyle> = mapOf(
   "b" to NativeInlineStyle(fontWeight = FontWeight.Bold),
   "strong" to NativeInlineStyle(fontWeight = FontWeight.Bold),
@@ -103,9 +103,7 @@ private fun collectInlineElement(
 }
 
 private fun linkStyle(element: Element): NativeInlineStyle {
-  val href = element.attr("href").trim()
-  val scheme = href.substringBefore(':', missingDelimiterValue = "").lowercase()
-  val safeUrl = href.takeIf { scheme in LinkSchemes }
+  val safeUrl = MessageLinkUrl.parse(element.attr("href"))?.raw
   return NativeInlineStyle(linkUrl = safeUrl).withCss(parseInlineCss(element.attr("style")))
 }
 

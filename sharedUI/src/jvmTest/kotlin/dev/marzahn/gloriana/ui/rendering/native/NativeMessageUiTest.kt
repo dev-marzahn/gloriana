@@ -25,7 +25,7 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.dp
-import dev.marzahn.gloriana.ui.chats.DeferredLinkTap
+import dev.marzahn.gloriana.ui.rendering.links.LocalMessageLinkTap
 import dev.marzahn.gloriana.ui.chats.MessageBody
 import dev.marzahn.gloriana.ui.rendering.pipeline.MessagePipeline
 import dev.marzahn.gloriana.ui.rendering.pipeline.RenderFailure
@@ -63,7 +63,6 @@ class NativeMessageUiTest {
             rendered = MessagePipeline.renderStandalone("- [x] Stamp the pass\n- [ ] Pay the ferryman"),
             style = GlorianaTheme.type.message,
             color = GlorianaTheme.colors.text,
-            onLinkClick = DeferredLinkTap,
             debuggable = false,
           )
         }
@@ -91,7 +90,6 @@ class NativeMessageUiTest {
             ),
             style = GlorianaTheme.type.message,
             color = GlorianaTheme.colors.text,
-            onLinkClick = DeferredLinkTap,
             debuggable = false,
           )
         }
@@ -120,7 +118,6 @@ class NativeMessageUiTest {
             rendered = MessagePipeline.renderStandalone(webMessage),
             style = GlorianaTheme.type.message,
             color = GlorianaTheme.colors.text,
-            onLinkClick = DeferredLinkTap,
             debuggable = false,
             webTier = { rendered ->
               seenTier = rendered.tier
@@ -146,7 +143,6 @@ class NativeMessageUiTest {
             rendered = MessagePipeline.renderStandalone("Hello **world**"),
             style = GlorianaTheme.type.message,
             color = GlorianaTheme.colors.text,
-            onLinkClick = DeferredLinkTap,
             debuggable = true,
           )
         }
@@ -166,15 +162,14 @@ class NativeMessageUiTest {
       }
     }
     setContent {
-      CompositionLocalProvider(LocalUriHandler provides spy) {
+      CompositionLocalProvider(LocalUriHandler provides spy, LocalMessageLinkTap provides {}) {
         GlorianaTheme(WidthClass.of(400.dp)) {
           Box(Modifier.size(360.dp, 200.dp)) {
             MessageBody(
               rendered = MessagePipeline.renderStandalone("""<a href="https://example.org">Visit harbour</a>"""),
               style = GlorianaTheme.type.message,
               color = GlorianaTheme.colors.text,
-              onLinkClick = DeferredLinkTap,
-              debuggable = false,
+                debuggable = false,
             )
           }
         }
@@ -203,7 +198,6 @@ class NativeMessageUiTest {
             rendered = RenderedMessage.Failed(RenderFailure.ParseFailed(ParseFailureReason.Malformed), "<div>bad"),
             style = GlorianaTheme.type.message,
             color = GlorianaTheme.colors.text,
-            onLinkClick = DeferredLinkTap,
             debuggable = false,
           )
         }
@@ -225,7 +219,6 @@ class NativeMessageUiTest {
             rendered = MessagePipeline.renderStandalone("Intro paragraph.\n\n- First item\n- Second item"),
             style = GlorianaTheme.type.message,
             color = GlorianaTheme.colors.text,
-            onLinkClick = DeferredLinkTap,
             writing = true,
             debuggable = false,
           )

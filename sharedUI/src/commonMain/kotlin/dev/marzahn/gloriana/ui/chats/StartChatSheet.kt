@@ -15,6 +15,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -34,6 +35,8 @@ import dev.marzahn.gloriana.ui.components.RowTile
 import dev.marzahn.gloriana.ui.components.SheetButtons
 import dev.marzahn.gloriana.ui.components.boldThenPlain
 import dev.marzahn.gloriana.ui.components.tappable
+import dev.marzahn.gloriana.ui.messages.AppMessage
+import dev.marzahn.gloriana.ui.messages.AppMessages
 import dev.marzahn.gloriana.ui.navigation.LocalShellNavigator
 import dev.marzahn.gloriana.ui.picker.PickerDialog
 import dev.marzahn.gloriana.ui.resources.Res
@@ -41,6 +44,7 @@ import dev.marzahn.gloriana.ui.resources.cancel
 import dev.marzahn.gloriana.ui.resources.ic_add_comment_20
 import dev.marzahn.gloriana.ui.resources.ic_chevron_right
 import dev.marzahn.gloriana.ui.resources.ic_waving_hand
+import dev.marzahn.gloriana.ui.resources.message_copied
 import dev.marzahn.gloriana.ui.resources.picker_picked
 import dev.marzahn.gloriana.ui.resources.start_chat_alternate
 import dev.marzahn.gloriana.ui.resources.start_chat_first_greeting
@@ -61,7 +65,9 @@ import dev.marzahn.gloriana.ui.resources.start_note_picked_gone
 import dev.marzahn.gloriana.ui.resources.start_note_storage_full
 import dev.marzahn.gloriana.ui.resources.start_note_storage_full_detail
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
+import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.DrawableResource
+import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
@@ -106,6 +112,7 @@ fun StartChatSheet(characterId: Uuid, onDismiss: () -> Unit, onChatOpen: () -> U
     StartChatState.Loading -> return
   }
   var picker by remember { mutableStateOf<StartPicker?>(null) }
+  val onCopyLink = rememberLinkCopyNotice()
   val actions = StartChatActions(onPickerOpen = { picker = it }, onStart = viewModel::start, onCancel = onDismiss)
   GlorianaSheet(onDismiss, dismissible = !ready.starting) { StartChatContent(ready, actions) }
   when (val open = picker) {
@@ -118,6 +125,7 @@ fun StartChatSheet(characterId: Uuid, onDismiss: () -> Unit, onChatOpen: () -> U
         picker = null
       },
       onDismiss = { picker = null },
+      onCopyLink = onCopyLink,
     )
     is StartPicker.Of -> PickerDialog({ picker = null }) { frame ->
       val choices = PickerChoices(
@@ -135,6 +143,17 @@ fun StartChatSheet(characterId: Uuid, onDismiss: () -> Unit, onChatOpen: () -> U
         },
         onExit = { picker = null },
       )
+    }
+  }
+}
+
+@Composable
+private fun rememberLinkCopyNotice(): () -> Unit {
+  val messages: AppMessages = org.koin.compose.koinInject()
+  val scope = rememberCoroutineScope()
+  return {
+    if (!copyShowsItsOwnConfirmation) {
+      scope.launch { messages.show(AppMessage(getString(Res.string.message_copied))) }
     }
   }
 }

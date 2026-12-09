@@ -1,5 +1,6 @@
 package dev.marzahn.gloriana.ui.rendering.web.snapshots
 
+import android.annotation.SuppressLint
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
@@ -16,6 +17,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
+import org.json.JSONException
+import org.json.JSONTokener
 import java.util.concurrent.atomic.AtomicLong
 import kotlin.coroutines.resume
 import kotlin.math.ceil
@@ -84,6 +87,7 @@ class AndroidSnapshotRenderer(
     val canvas = Canvas(bitmap)
     canvas.translate(0f, -webView.scrollY.toFloat())
     webView.draw(canvas)
+    val links = collectLinkRects(webView, request.environment.density)
 
     SnapshotResult.Ready(
       SnapshotBitmap(
@@ -92,6 +96,7 @@ class AndroidSnapshotRenderer(
         heightPx = snapshotHeightPx,
         contentHeightPx = contentHeightPx,
         offsetYPx = request.offsetYPx,
+        links = links,
       ),
     )
   }
@@ -109,6 +114,39 @@ class AndroidSnapshotRenderer(
     val heightSpec = View.MeasureSpec.makeMeasureSpec(heightPx, View.MeasureSpec.EXACTLY)
     webView.measure(widthSpec, heightSpec)
     webView.layout(0, 0, widthPx, heightPx)
+  }
+
+  private suspend fun collectLinkRects(webView: WebView, density: Float): List<SnapshotLinkRect> {
+    val raw = evaluateWithTemporaryJs(webView, SnapshotLinkRects.EXTRACT_LINKS_SCRIPT)
+    val decoded = decodeAndroidJsString(raw)
+    return SnapshotLinkRects.parseLines(decoded, density)
+  }
+
+  @SuppressLint("SetJavaScriptEnabled")
+  private suspend fun evaluateWithTemporaryJs(webView: WebView, script: String): String? {
+    val previousJs = webView.settings.javaScriptEnabled
+    return try {
+      if (!previousJs) webView.settings.javaScriptEnabled = true
+      withTimeoutOrNull(VISUAL_STATE_TIMEOUT) {
+        suspendCancellableCoroutine<String?> { continuation ->
+          webView.evaluateJavascript(script) { value ->
+            if (continuation.isActive) continuation.resume(value)
+          }
+        }
+      }
+    } finally {
+      if (!previousJs) webView.settings.javaScriptEnabled = false
+    }
+  }
+
+  private fun decodeAndroidJsString(raw: String?): String? = if (raw.isNullOrBlank() || raw == "null") {
+    null
+  } else {
+    try {
+      JSONTokener(raw).nextValue() as? String
+    } catch (_: JSONException) {
+      null
+    }
   }
 
   private suspend fun awaitVisualState(webView: WebView) {

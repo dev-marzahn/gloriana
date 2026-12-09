@@ -3,10 +3,13 @@ package dev.marzahn.gloriana.ui.chats
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.platform.UriHandler
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
@@ -14,6 +17,7 @@ import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.dp
 import dev.marzahn.gloriana.logic.chat.Chat
@@ -25,15 +29,20 @@ import dev.marzahn.gloriana.ui.rendering.pipeline.MessagePipeline
 import dev.marzahn.gloriana.ui.rendering.pipeline.MessageSwipe
 import dev.marzahn.gloriana.ui.rendering.pipeline.RenderedMessage
 import dev.marzahn.gloriana.ui.rendering.pipeline.TierOverrides
+import dev.marzahn.gloriana.ui.resources.Res
+import dev.marzahn.gloriana.ui.resources.link_prompt_open
+import dev.marzahn.gloriana.ui.resources.link_prompt_title
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import dev.marzahn.gloriana.ui.theme.WidthClass
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.runBlocking
+import org.jetbrains.compose.resources.getString
 import org.koin.dsl.koinApplication
 import org.koin.dsl.module
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
 import kotlin.uuid.Uuid
@@ -235,5 +244,63 @@ class ChatMessageRenderingTest {
     } finally {
       app.close()
     }
+  }
+
+  @Test
+  fun `tapping a link inside a chat bubble opens the URL prompt and opens the browser on confirm`() = runComposeUiTest {
+    val targetUrl = "https://tickets.harbour-ferries.example/night/crossing"
+    val opened = mutableListOf<String>()
+    val spy = object : UriHandler {
+      override fun openUri(uri: String) {
+        opened += uri
+      }
+    }
+    val linkMessage = shownMessage(
+      Uuid.random(),
+      byUser = false,
+      text = """<a href="$targetUrl">the ferry page</a>""",
+      look = MessageLook.Complete,
+    )
+    val ui = ChatUi(
+      ChatPageState.Shown(chatPage(listOf(linkMessage))),
+      note = null,
+      ask = null,
+      work = MessageWorkUi.Idle,
+    )
+    val closed = PanelPlace(standingOpen = false, modalOpen = false, subpage = null)
+    val title = runBlocking { getString(Res.string.link_prompt_title) }
+    val open = runBlocking { getString(Res.string.link_prompt_open) }
+
+    setContent {
+      CompositionLocalProvider(LocalUriHandler provides spy) {
+        Box(Modifier.size(900.dp, 800.dp)) {
+          GlorianaTheme(WidthClass.of(900.dp)) {
+            ChatContent(
+              ui,
+              ComposerInput(TextFieldState(), emptyList(), emptyFlow()),
+              closed,
+              idleActions(),
+              rememberChatTimes(),
+            )
+          }
+        }
+      }
+    }
+
+    waitUntil(timeoutMillis = 5_000L) {
+      onAllNodes(hasText("the ferry page", substring = true), useUnmergedTree = true)
+        .fetchSemanticsNodes()
+        .isNotEmpty()
+    }
+    onNodeWithText("the ferry page", substring = true, useUnmergedTree = true).performClick()
+    waitForIdle()
+
+    assertEquals(emptyList(), opened)
+    onNodeWithText(title).assertExists()
+    onNodeWithText(targetUrl).assertExists()
+
+    onNodeWithText(open).performClick()
+    waitForIdle()
+    assertEquals(listOf(targetUrl), opened)
   }
 }

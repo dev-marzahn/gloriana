@@ -25,7 +25,6 @@ import dev.marzahn.gloriana.ui.characters.CharacterContent
 import dev.marzahn.gloriana.ui.characters.PageActions
 import dev.marzahn.gloriana.ui.characters.character
 import dev.marzahn.gloriana.ui.characters.shownPage
-import dev.marzahn.gloriana.ui.chats.DeferredLinkTap
 import dev.marzahn.gloriana.ui.chats.MessageBody
 import dev.marzahn.gloriana.ui.rendering.pipeline.MessagePipeline
 import dev.marzahn.gloriana.ui.resources.Res
@@ -62,7 +61,6 @@ class LoadImagesTest {
             MessagePipeline.renderStandalone(text),
             GlorianaTheme.type.message,
             GlorianaTheme.colors.text,
-            onLinkClick = DeferredLinkTap,
           )
         }
       }

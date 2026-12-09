@@ -70,7 +70,7 @@ internal suspend fun createDesktopWebRenderer(
       ),
     )
 
-    attachHardenedHandlers(client, resourceHandler, loadSignals, created)
+    attachHardenedHandlers(client, requestState, resourceHandler, loadSignals, created)
 
     val createdBrowser = client.createBrowser(
       DesktopJcefConfig.ABOUT_BLANK,
@@ -100,6 +100,7 @@ internal suspend fun createDesktopWebRenderer(
 
 private fun attachHardenedHandlers(
   client: CefClient,
+  requestState: DesktopRequestState,
   resourceHandler: CefResourceRequestHandler,
   loadSignals: DesktopLoadSignals,
   created: CompletableDeferred<Unit>,
@@ -112,14 +113,24 @@ private fun attachHardenedHandlers(
         request: CefRequest?,
         userGesture: Boolean,
         isRedirect: Boolean,
-      ): Boolean = !DesktopJcefConfig.isAllowedNavigation(request?.url, userGesture)
+      ): Boolean = DesktopJcefConfig.handleBeforeBrowse(
+        url = request?.url,
+        isMainFrame = frame?.isMain == true,
+        isUserGesture = userGesture,
+        onLinkTap = requestState.onLinkTap,
+      )
 
       override fun onOpenURLFromTab(
         browser: CefBrowser?,
         frame: CefFrame?,
         targetUrl: String?,
         userGesture: Boolean,
-      ): Boolean = true
+      ): Boolean = DesktopJcefConfig.handleOpenUrlFromTab(
+        targetUrl = targetUrl,
+        isMainFrame = frame?.isMain == true,
+        isUserGesture = userGesture,
+        onLinkTap = requestState.onLinkTap,
+      )
 
       override fun getResourceRequestHandler(
         browser: CefBrowser?,

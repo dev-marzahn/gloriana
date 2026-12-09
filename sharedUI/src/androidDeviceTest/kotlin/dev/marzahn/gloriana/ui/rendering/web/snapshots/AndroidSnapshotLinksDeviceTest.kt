@@ -1,0 +1,55 @@
+package dev.marzahn.gloriana.ui.rendering.web.snapshots
+
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import dev.marzahn.gloriana.ui.rendering.pipeline.MessagePipeline
+import dev.marzahn.gloriana.ui.rendering.pipeline.RenderedMessage
+import dev.marzahn.gloriana.ui.rendering.web.document.WebDocument
+import dev.marzahn.gloriana.ui.rendering.web.withLiveWebViewEnvironment
+import kotlinx.coroutines.runBlocking
+import org.junit.Test
+import org.junit.runner.RunWith
+import kotlin.test.assertEquals
+import kotlin.test.assertIs
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+
+private const val TEST_WIDTH_PX = 720
+private const val TEST_FONT_SIZE_CSS_PX = 16f
+private const val LINK_COLOR_ARGB = 0xFF1A73E8.toInt()
+private const val TEXT_COLOR_ARGB = 0xFF111111.toInt()
+private const val EDGE_INSET_PX = 5f
+
+@RunWith(AndroidJUnit4::class)
+class AndroidSnapshotLinksDeviceTest {
+  @Test
+  fun androidSnapshotRendererCollectsLinkRectsWithJavaScriptOff() = runBlocking {
+    val targetUrl = "https://tickets.harbour-ferries.example/night/crossing"
+    val markup = """<style>.b{display:grid;}</style><div class="b">""" +
+      """<a href="$targetUrl" style="display:block;width:200px;height:60px;">Buy ticket</a>""" +
+      """<div style="height:120px;">Plain area</div></div>"""
+    val density = InstrumentationRegistry.getInstrumentation().targetContext.resources.displayMetrics.density
+    val rendered = assertIs<RenderedMessage.Rendered>(MessagePipeline.renderStandalone(markup))
+    val environment = SnapshotEnvironment(
+      theme = SnapshotTheme(dark = false, linkColorArgb = LINK_COLOR_ARGB),
+      fontSizeCssPx = TEST_FONT_SIZE_CSS_PX,
+      density = density,
+      widthPx = TEST_WIDTH_PX,
+    )
+    val page = WebDocument.build(rendered.tree, SnapshotDocument.baseStylesheet(environment, TEXT_COLOR_ARGB))
+
+    withLiveWebViewEnvironment { env ->
+      val snapshotRenderer = AndroidSnapshotRenderer(env.pool)
+      val bitmap = assertIs<SnapshotResult.Ready>(
+        snapshotRenderer.render(SnapshotRequest(page = page, environment = environment, javaScriptRequested = false)),
+      ).bitmap
+
+      val rect = assertNotNull(bitmap.links.firstOrNull { it.url == targetUrl })
+      assertEquals(
+        targetUrl,
+        bitmap.linkAt((rect.leftPx + rect.rightPx) / 2f, (rect.topPx + rect.bottomPx) / 2f),
+      )
+      assertNull(bitmap.linkAt(bitmap.widthPx - EDGE_INSET_PX, bitmap.heightPx - EDGE_INSET_PX))
+    }
+  }
+}

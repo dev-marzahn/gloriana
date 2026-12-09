@@ -48,7 +48,7 @@ class ChatPrompts(private val messages: AppMessages) {
 
   suspend fun copied(what: CopiedText) {
     val said = when (what) {
-      CopiedText.OneMessage -> getString(Res.string.message_copied)
+      CopiedText.OneMessage, CopiedText.Link -> getString(Res.string.message_copied)
       is CopiedText.Selection -> getPluralString(Res.plurals.messages_copied, what.count, what.count)
     }
     messages.show(AppMessage(said))

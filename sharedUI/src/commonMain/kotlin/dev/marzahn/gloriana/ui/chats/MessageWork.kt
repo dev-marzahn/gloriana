@@ -61,7 +61,7 @@ internal class MessageWork(
       MessageIntent.Undo -> recalls.undo()
       MessageIntent.RetryWrite -> retryWrite(page)
       is MessageIntent.Copied -> {
-        actionRun()
+        if (intent.what != CopiedText.Link) actionRun()
         if (!copyShowsItsOwnConfirmation) scope.launch { prompts.copied(intent.what) }
       }
       is MessageIntent.Acting -> edits.leaveEditThen {

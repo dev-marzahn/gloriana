@@ -16,7 +16,6 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import dev.marzahn.gloriana.ui.chats.DeferredLinkTap
 import dev.marzahn.gloriana.ui.chats.MessageBody
 import dev.marzahn.gloriana.ui.rendering.pipeline.MessagePipeline
 import dev.marzahn.gloriana.ui.testing.LiveLibrary
@@ -139,7 +138,6 @@ class NativeMessageScreenshotTest {
                   rendered = MessagePipeline.renderStandalone(text),
                   style = GlorianaTheme.type.message,
                   color = bubble.content,
-                  onLinkClick = DeferredLinkTap,
                   panel = bubble.container,
                   debuggable = true,
                 )
