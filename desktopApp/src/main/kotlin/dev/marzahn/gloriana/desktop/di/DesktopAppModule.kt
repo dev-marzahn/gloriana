@@ -19,6 +19,10 @@ import dev.marzahn.gloriana.logic.storage.DesktopEnvironment
 import dev.marzahn.gloriana.logic.storage.desktopGlorianaDatabase
 import dev.marzahn.gloriana.logic.tasks.KeepAlive
 import dev.marzahn.gloriana.ui.di.uiModule
+import dev.marzahn.gloriana.ui.rendering.web.snapshots.SnapshotCacheBudget
+import dev.marzahn.gloriana.ui.rendering.web.snapshots.SnapshotConstants
+import dev.marzahn.gloriana.ui.rendering.web.snapshots.SnapshotRenderer
+import dev.marzahn.gloriana.ui.rendering.web.snapshots.UnsupportedSnapshotRenderer
 import org.koin.dsl.bind
 import org.koin.dsl.module
 
@@ -32,6 +36,8 @@ private val desktopPlatformModule = module {
   single<DeviceKeyStore> { KeychainKeyStore(JavaKeyringKeychain(service = DesktopBuild.current().directoryName)) }
   single<KeepAlive> { DesktopKeepAlive(ProcessActivities.forOs(System.getProperty("os.name"))) }
   single<LocalNetworkAccess> { OpenLocalNetwork }
+  single<SnapshotCacheBudget> { SnapshotCacheBudget { SnapshotConstants.DESKTOP_CACHE_BUDGET_BYTES } }
+  single<SnapshotRenderer> { UnsupportedSnapshotRenderer }
 }
 
 val desktopAppModule = module {

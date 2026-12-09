@@ -35,16 +35,18 @@ object WebDocument {
 
   val StartScript: String = WEB_START_SCRIPT
 
-  fun build(tree: RenderTree): WebPage {
+  fun build(tree: RenderTree, headStyle: String = ""): WebPage {
     val copy = tree.document.clone()
     stripForbiddenElements(copy)
     val remoteImages = rewriteRemoteImages(copy, ASSET_ORIGIN)
     return WebPage(
-      html = wrapDocument(copy.body().html()),
+      html = wrapDocument(copy.body().html(), headStyle),
       remoteImages = remoteImages,
     )
   }
 }
 
-private fun wrapDocument(bodyHtml: String): String =
-  "<!DOCTYPE html><html><head></head><body>$bodyHtml</body></html>"
+private fun wrapDocument(bodyHtml: String, headStyle: String): String {
+  val headContent = if (headStyle.isEmpty()) "" else "<style>$headStyle</style>"
+  return "<!DOCTYPE html><html><head>$headContent</head><body>$bodyHtml</body></html>"
+}

@@ -61,6 +61,7 @@ import dev.marzahn.gloriana.ui.presets.presetsUiModule
 import dev.marzahn.gloriana.ui.rendering.pipeline.DisplayRegex
 import dev.marzahn.gloriana.ui.rendering.pipeline.LibraryDisplayRegex
 import dev.marzahn.gloriana.ui.rendering.pipeline.MessagePipeline
+import dev.marzahn.gloriana.ui.rendering.web.snapshots.snapshotsUiModule
 import dev.marzahn.gloriana.ui.settings.SettingsRoute
 import dev.marzahn.gloriana.ui.settings.SettingsScreen
 import dev.marzahn.gloriana.ui.settings.SettingsViewModel
@@ -87,6 +88,7 @@ val uiModule = module {
     setupUiModule,
     contextLogUiModule,
     writtenImagesModule,
+    snapshotsUiModule,
   )
   single<AppMessages>()
   single<ActiveImports>()

@@ -123,7 +123,7 @@ class NativeMessageUiTest {
             onLinkClick = DeferredLinkTap,
             debuggable = false,
             webTier = { rendered ->
-              seenTier = (rendered as? dev.marzahn.gloriana.ui.rendering.pipeline.RenderedMessage.Rendered)?.tier
+              seenTier = rendered.tier
               Text("Custom web slot")
             },
           )

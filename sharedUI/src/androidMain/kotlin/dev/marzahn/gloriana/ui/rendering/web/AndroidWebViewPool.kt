@@ -2,6 +2,8 @@ package dev.marzahn.gloriana.ui.rendering.web
 
 import android.annotation.SuppressLint
 import android.content.Context
+import android.graphics.Color
+import android.view.View
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import android.webkit.WebView
@@ -14,7 +16,14 @@ import dev.marzahn.gloriana.ui.rendering.web.document.WebPage
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
+import java.util.concurrent.atomic.AtomicBoolean
+import kotlin.coroutines.resume
+import kotlin.time.Duration
+
+private val slowWholeDocumentDrawEnabled = AtomicBoolean(false)
 
 class AndroidWebRenderer internal constructor(
   val webView: WebView,
@@ -27,23 +36,41 @@ class AndroidWebRenderer internal constructor(
   override val javaScriptEnabled: Boolean
     get() = jsEnabled
 
-  @SuppressLint("SetJavaScriptEnabled")
   override suspend fun load(
     page: WebPage,
     javaScriptRequested: Boolean,
     onLinkTap: ((String) -> Unit)?,
   ) {
-    val allowJs = if (javaScriptRequested) {
-      evaluateJavaScript().allowsJavaScript(requested = true)
-    } else {
-      false
-    }
+    val allowJs = resolveAllowJs(javaScriptRequested)
     withContext(mainDispatcher) {
-      jsEnabled = allowJs
-      webView.settings.javaScriptEnabled = allowJs
-      client.activePage = page
-      client.onLinkTap = onLinkTap
-      webView.loadUrl(WebDocument.DOCUMENT_URL)
+      applyLoad(page, allowJs, onLinkTap)
+    }
+  }
+
+  internal suspend fun loadAndAwaitFinished(
+    page: WebPage,
+    javaScriptRequested: Boolean,
+    timeout: Duration,
+    onLinkTap: ((String) -> Unit)? = null,
+  ): Boolean {
+    val allowJs = resolveAllowJs(javaScriptRequested)
+    return withContext(mainDispatcher) {
+      try {
+        withTimeoutOrNull(timeout) {
+          suspendCancellableCoroutine { continuation ->
+            client.onPageFinished = { url ->
+              if (url == WebDocument.DOCUMENT_URL && continuation.isActive) {
+                client.onPageFinished = null
+                continuation.resume(Unit)
+              }
+            }
+            continuation.invokeOnCancellation { client.onPageFinished = null }
+            applyLoad(page, allowJs, onLinkTap)
+          }
+        } != null
+      } finally {
+        client.onPageFinished = null
+      }
     }
   }
 
@@ -51,8 +78,13 @@ class AndroidWebRenderer internal constructor(
     withContext(mainDispatcher) {
       client.activePage = null
       client.onLinkTap = null
+      client.onPageFinished = null
       jsEnabled = false
       webView.settings.javaScriptEnabled = false
+      webView.setBackgroundColor(Color.TRANSPARENT)
+      webView.setLayerType(View.LAYER_TYPE_NONE, null)
+      webView.isVerticalScrollBarEnabled = true
+      webView.isHorizontalScrollBarEnabled = true
       webView.stopLoading()
       webView.loadUrl("about:blank")
     }
@@ -62,10 +94,31 @@ class AndroidWebRenderer internal constructor(
     withContext(mainDispatcher) {
       client.activePage = null
       client.onLinkTap = null
+      client.onPageFinished = null
       jsEnabled = false
       webView.stopLoading()
       webView.destroy()
     }
+  }
+
+  private suspend fun resolveAllowJs(javaScriptRequested: Boolean): Boolean =
+    if (javaScriptRequested) {
+      evaluateJavaScript().allowsJavaScript(requested = true)
+    } else {
+      false
+    }
+
+  @SuppressLint("SetJavaScriptEnabled")
+  private fun applyLoad(
+    page: WebPage,
+    allowJs: Boolean,
+    onLinkTap: ((String) -> Unit)?,
+  ) {
+    jsEnabled = allowJs
+    webView.settings.javaScriptEnabled = allowJs
+    client.activePage = page
+    client.onLinkTap = onLinkTap
+    webView.loadUrl(WebDocument.DOCUMENT_URL)
   }
 }
 
@@ -74,6 +127,11 @@ internal class PoolWebViewClient(
 ) : WebViewClient() {
   @Volatile var activePage: WebPage? = null
   @Volatile var onLinkTap: ((String) -> Unit)? = null
+  @Volatile var onPageFinished: ((String?) -> Unit)? = null
+
+  override fun onPageFinished(view: WebView, url: String?) {
+    onPageFinished?.invoke(url)
+  }
 
   override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
     if (request.isForMainFrame && request.hasGesture()) {
@@ -108,6 +166,9 @@ fun androidWebViewPool(
     deadProxy = deadProxy,
   ) { evaluateJavaScript ->
     withContext(mainDispatcher) {
+      if (slowWholeDocumentDrawEnabled.compareAndSet(false, true)) {
+        WebView.enableSlowWholeDocumentDraw()
+      }
       val webView = WebView(appContext)
       val client = PoolWebViewClient(imageFetcher::fetch)
       AndroidWebViewHardening.applyTo(AndroidWebViewHardeningTarget(webView))

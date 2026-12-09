@@ -306,4 +306,7 @@
     <string name="debug_tier_failed">Tier 1 · Fallback</string>
     <string name="render_error_html">This message's HTML couldn't be read, so it shows as written.</string>
     <string name="render_error_regex">A regex script failed, so it was skipped.</string>
+    <string name="render_error_web_view">This message couldn't be drawn as a web page, so it shows as written.</string>
+    <string name="web_view_footer">Web view</string>
+    <string name="web_view_footer_scripts_off">Web view · scripts off</string>
 </resources>

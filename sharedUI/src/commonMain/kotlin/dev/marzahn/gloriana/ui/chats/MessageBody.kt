@@ -20,6 +20,7 @@ import dev.marzahn.gloriana.ui.rendering.pipeline.MessagePipeline
 import dev.marzahn.gloriana.ui.rendering.pipeline.RenderFailure
 import dev.marzahn.gloriana.ui.rendering.pipeline.RenderedMessage
 import dev.marzahn.gloriana.ui.rendering.pipeline.Tier
+import dev.marzahn.gloriana.ui.rendering.web.snapshots.Tier2SnapshotMessage
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.debug_tier_failed
 import dev.marzahn.gloriana.ui.resources.debug_tier_native
@@ -55,7 +56,7 @@ internal fun MessageBody(
   highlights: Highlights = GlorianaTheme.chat.highlights,
   panel: Color = GlorianaTheme.chat.characterBubble.container,
   debuggable: Boolean = false,
-  webTier: @Composable (RenderedMessage) -> Unit = { AsWrittenBody(it.rawText, style, color) },
+  webTier: @Composable (RenderedMessage.Rendered) -> Unit = { Tier2SnapshotMessage(it, style, color) },
 ) {
   Column(modifier, verticalArrangement = Arrangement.spacedBy(GlorianaTheme.spacing.s6)) {
     when (rendered) {
