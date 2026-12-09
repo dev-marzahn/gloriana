@@ -311,6 +311,11 @@ private fun ListScope.SettingRowItem(item: SettingsItem.Row) {
     SettingsItem.Row.LoadImages -> LoadImagesRow(state.loadsImages, density) {
       actions.onIntent(SettingsIntent.LoadImages(it))
     }
+    SettingsItem.Row.JavaScriptLevel -> JavaScriptLevelRow(
+      state.javaScriptLevel,
+      density,
+      onOpen = { actions.onIntent(SettingsIntent.JavaScriptSheet(ChoiceSheetIntent.Open)) },
+    )
     SettingsItem.Row.ShortcutButtons ->
       ShortcutButtonsRow(state.shortcutButtons, selected == ShortcutButtonsRoute, density) {
         actions.onOpen(ShortcutButtonsRoute)
@@ -325,7 +330,7 @@ private fun ListScope.SettingRowItem(item: SettingsItem.Row) {
     SettingsItem.Row.StartTabRow -> StartTabRow(
       state.startTab,
       density,
-      onOpen = { actions.onIntent(SettingsIntent.StartTabSheet(StartTabIntent.Open)) },
+      onOpen = { actions.onIntent(SettingsIntent.StartTabSheet(ChoiceSheetIntent.Open)) },
     )
     SettingsItem.Row.TavoImport -> TavoImportRow(
       status = state.tavoImport,

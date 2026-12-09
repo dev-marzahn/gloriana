@@ -1,6 +1,7 @@
 package dev.marzahn.gloriana.ui.chats
 
 import dev.marzahn.gloriana.logic.chat.RecallUndo
+import dev.marzahn.gloriana.logic.rendering.storage.RenderingTier
 import kotlin.uuid.Uuid
 
 sealed interface MessageIntent : ChatIntent {
@@ -39,6 +40,12 @@ sealed interface MessageIntent : ChatIntent {
   data class Fork(val id: Uuid) : Acting
 
   data class AskToDelete(val id: Uuid) : Acting
+
+  sealed interface Drawing : Acting
+
+  data class AskToDrawAs(val id: Uuid) : Drawing
+
+  data class SetDrawAs(val id: Uuid, val tier: RenderingTier?) : Drawing
 
   data object ConfirmDelete : Acting
 
@@ -83,6 +90,12 @@ sealed interface MessageWrite {
   data class Delete(val ids: Set<Uuid>) : Stored
 
   data class SwitchSwipe(val id: Uuid, val index: Int) : Stored
+
+  data class DrawAs(val id: Uuid, val tier: RenderingTier?) : Stored
+
+  data class ChatTierOverride(val tier: RenderingTier?) : Stored
+
+  data class ChatScriptsAllowed(val allowed: Boolean) : Stored
 }
 
 data class MessageEdit(

@@ -156,7 +156,33 @@ private class ChatNavigation(
   val onOpenSummarySettings: () -> Unit,
   val onOpenPreset: (Uuid) -> Unit,
   val leaving: (() -> Unit) -> Unit,
-)
+) {
+  companion object {
+    fun of(
+      id: Uuid,
+      navigator: ShellNavigator,
+      ids: IdFactory,
+      leaving: (() -> Unit) -> Unit,
+      onExport: () -> Unit,
+    ) = ChatNavigation(
+      onBack = { navigator.pop(Destination.Chats) },
+      onOpenNew = { route -> leaving { navigator.openConnection(route) } },
+      onOpenConnection = { connectionId -> leaving { navigator.openConnectionFromChat(connectionId) } },
+      newConnectionForm = {
+        ConnectionRoute.New(NewConnectionStart.FromNothing, Opening.fresh(ids), AfterSave.UseInChat(id))
+      },
+      onExport = onExport,
+      onOpenCharacter = { characterId -> leaving { navigator.openCharacterFromChat(characterId) } },
+      onAddShortcuts = { leaving { navigator.openShortcutButtons() } },
+      onOpenContextLogs = { leaving { navigator.openContextLogs(id) } },
+      onOpenLog = { logId -> leaving { navigator.openContextLog(ContextLogRoute(id, logId, LogOpenedFrom.Chat)) } },
+      onOpenSummary = { leaving { navigator.openSummary(id) } },
+      onOpenSummarySettings = { leaving { navigator.openSummarySettings() } },
+      onOpenPreset = { presetId -> leaving { navigator.openPreset(presetId) } },
+      leaving = leaving,
+    )
+  }
+}
 
 @Composable
 fun ChatScreen(route: ChatRoute, modifier: Modifier = Modifier, viewModel: ChatViewModel = koinViewModel()) {
@@ -165,6 +191,7 @@ fun ChatScreen(route: ChatRoute, modifier: Modifier = Modifier, viewModel: ChatV
   val exports: ChatExports = koinInject()
   val ids: IdFactory = koinInject()
   val drafts: ChatDrafts = koinInject()
+  val regexSlot: ChatRegexPanelSlot = koinInject()
   val rendering = rememberMessageRendering()
   DisposableEffect(viewModel, id) {
     viewModel.show(id)
@@ -187,24 +214,9 @@ fun ChatScreen(route: ChatRoute, modifier: Modifier = Modifier, viewModel: ChatV
   val panel = rememberPanelControl { viewModel.on(ChatIntent.KeepStandingPanel(it)) }
   val saver = rememberFileSaver { viewModel.on(ChatIntent.Export(it)) }
   val title = ui.state.page?.chat?.title.orEmpty()
-  val leaving = viewModel::leaveEditThen
-  val navigation = ChatNavigation(
-    onBack = { navigator.pop(Destination.Chats) },
-    onOpenNew = { route -> leaving { navigator.openConnection(route) } },
-    onOpenConnection = { connectionId -> leaving { navigator.openConnectionFromChat(connectionId) } },
-    newConnectionForm = {
-      ConnectionRoute.New(NewConnectionStart.FromNothing, Opening.fresh(ids), AfterSave.UseInChat(id))
-    },
-    onExport = { saver.choose(proposedFileName(title, SavedFileType.Jsonl), SavedFileType.Jsonl) },
-    onOpenCharacter = { characterId -> leaving { navigator.openCharacterFromChat(characterId) } },
-    onAddShortcuts = { leaving { navigator.openShortcutButtons() } },
-    onOpenContextLogs = { leaving { navigator.openContextLogs(id) } },
-    onOpenLog = { logId -> leaving { navigator.openContextLog(ContextLogRoute(id, logId, LogOpenedFrom.Chat)) } },
-    onOpenSummary = { leaving { navigator.openSummary(id) } },
-    onOpenSummarySettings = { leaving { navigator.openSummarySettings() } },
-    onOpenPreset = { presetId -> leaving { navigator.openPreset(presetId) } },
-    leaving = leaving,
-  )
+  val navigation = ChatNavigation.of(id, navigator, ids, viewModel::leaveEditThen) {
+    saver.choose(proposedFileName(title, SavedFileType.Jsonl), SavedFileType.Jsonl)
+  }
   GuardOpenEdit(id, ui.work.editing) { viewModel.on(MessageIntent.DiscardEdit) }
   val place = PanelPlace(standingOpen, panel.modalOpen, panel.subpage)
   LaunchedEffect(place.showsLorebooks) { viewModel.on(ChatIntent.ForgetLorebookFailure) }
@@ -217,6 +229,7 @@ fun ChatScreen(route: ChatRoute, modifier: Modifier = Modifier, viewModel: ChatV
     rememberChatTimes(),
     modifier,
     rendering = rendering,
+    regexSlot = regexSlot,
   )
 }
 
@@ -285,6 +298,8 @@ private fun panelActions(
     panel.close(standing)
     navigation.onOpenCharacter(characterId)
   },
+  onSetChatTierOverride = { tier -> on(ChatIntent.SetChatTierOverride(tier)) },
+  onSetChatScriptsAllowed = { allowed -> on(ChatIntent.SetChatScriptsAllowed(allowed)) },
 )
 
 private fun chatActions(on: (ChatIntent) -> Unit, panel: PanelControl, navigation: ChatNavigation): ChatScreenActions {
@@ -299,6 +314,7 @@ private fun chatActions(on: (ChatIntent) -> Unit, panel: PanelControl, navigatio
       on,
       navigation.onOpenLog,
       navigation.onOpenSummary,
+      onRunChatScripts = { on(ChatIntent.RunChatScripts) },
     ),
     composer = ComposerActions(
       onSend = { on(ChatIntent.Send) },
@@ -336,6 +352,7 @@ private fun chatActions(on: (ChatIntent) -> Unit, panel: PanelControl, navigatio
       onPassphrase = { on(ChatIntent.Passphrase(it)) },
       onConfirmDeleteMessages = { on(MessageIntent.ConfirmDelete) },
       onDiscardEdit = { on(MessageIntent.DiscardEdit) },
+      onSetMessageTierOverride = { messageId, tier -> on(MessageIntent.SetDrawAs(messageId, tier)) },
     ),
     onRetryLoading = { on(ChatIntent.RetryLoading) },
   )
@@ -350,6 +367,7 @@ internal fun ChatContent(
   times: ChatTimes,
   modifier: Modifier = Modifier,
   rendering: MessageRendering = MessageRendering(),
+  regexSlot: ChatRegexPanelSlot = ChatRegexPanelSlot.None,
 ) {
   val list = rememberLazyListState()
   val showingSends = remember(actions, list) { actions.beforeEverySend(list::showLatestMessage) }
@@ -371,7 +389,7 @@ internal fun ChatContent(
     )
     ModalSidePanel(
       modal,
-      panel = { if (page != null) ChatSettingsPanel(page, place.subpage, times, panel) },
+      panel = { if (page != null) ChatSettingsPanel(page, place.subpage, times, panel, regexSlot) },
       modifier = Modifier.fillMaxSize(),
     ) {
       Row(Modifier.fillMaxSize().windowInsetsPadding(LocalScreenInsets.current)) {
@@ -385,7 +403,7 @@ internal fun ChatContent(
           ChatBody(ui, input, showingSends, list, rendering, Modifier.weight(1f))
         }
         if (standing && page != null) {
-          StandingSidePanel(open) { ChatSettingsPanel(page, place.subpage, times, panel) }
+          StandingSidePanel(open) { ChatSettingsPanel(page, place.subpage, times, panel, regexSlot) }
         }
       }
     }

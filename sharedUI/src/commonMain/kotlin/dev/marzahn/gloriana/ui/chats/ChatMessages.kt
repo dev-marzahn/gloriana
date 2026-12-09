@@ -73,6 +73,7 @@ class BubbleActions(
   val on: (MessageIntent) -> Unit,
   val onOpenLog: (Uuid) -> Unit,
   val onOpenSummary: () -> Unit,
+  val onRunChatScripts: () -> Unit,
 )
 
 internal class MessageRendering(

@@ -61,6 +61,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.round
 import androidx.compose.ui.zIndex
+import dev.marzahn.gloriana.ui.rendering.pipeline.RenderedMessage
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.ic_check_circle_filled_20
 import dev.marzahn.gloriana.ui.resources.ic_radio_button_unchecked_20
@@ -155,7 +156,9 @@ private fun MessageColumn(
   val acting = context.work.selection == null && editing == null
   val moves = message.swipes?.let { SwipeMoves(message, it, context, switchable = acting) }
   var menuAt by remember { mutableStateOf<MenuPlace?>(null) }
-  val menu = RowMenu(if (acting) messageMenu(message, context) else emptyList(), menuAt) { menuAt = it }
+  val rendered = rememberRenderedMessage(message, context)
+  val drawnTier = (rendered as? RenderedMessage.Rendered)?.tier
+  val menu = RowMenu(if (acting) messageMenu(message, context, drawnTier) else emptyList(), menuAt) { menuAt = it }
   val hover = remember { MutableInteractionSource() }
   val hovered by hover.collectIsHoveredAsState()
   var focusedWithin by remember { mutableStateOf(false) }
@@ -175,7 +178,9 @@ private fun MessageColumn(
       verticalArrangement = Arrangement.spacedBy(GlorianaTheme.spacing.s6),
     ) {
       val gestures = if (acting) Modifier.swipeDrag(moves).bubbleGestures(message, context, menu, moves) else Modifier
-      BubbleWithMenu(menu, end) { MessageBubble(message, context, selected, editing, gestures) }
+      BubbleWithMenu(menu, end) {
+        MessageBubble(message, rendered, context, selected, editing, gestures)
+      }
       if (acting && !message.byUser) {
         ReplyFooter(message.swipes, moves, menu, showMore = message.id == context.latestCharacterMessageId)
       }

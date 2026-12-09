@@ -121,6 +121,7 @@ class ChatScreenTest {
       on = {},
       onOpenLog = { recorded.openedLogs += it },
       onOpenSummary = {},
+      onRunChatScripts = {},
     ),
     composer = ComposerActions(
       onSend = { recorded.sent++ },
@@ -130,8 +131,8 @@ class ChatScreenTest {
       beforeInsert = { it() },
     ),
     notes = NoteActions({}, {}, {}, {}, {}, SummaryNoteActions({}, {}, {}, {}, {}, {})),
-    panel = { PanelActions({}, {}, {}, { _, _ -> }, {}, {}, {}, {}, {}, {}, {}, {}) },
-    asks = AskActions({}, {}, {}, {}, {}, {}, {}, {}),
+    panel = { PanelActions({}, {}, {}, { _, _ -> }, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}) },
+    asks = AskActions({}, {}, {}, {}, {}, {}, {}, {}, { _, _ -> }),
     onRetryLoading = {},
   )
 

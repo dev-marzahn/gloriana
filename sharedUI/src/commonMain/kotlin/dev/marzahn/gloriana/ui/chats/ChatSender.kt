@@ -158,6 +158,7 @@ internal class ChatSender(
           is ChatAsk.ConfirmDelete,
           is ChatAsk.Rename,
           is ChatAsk.DeleteMessages,
+          is ChatAsk.DrawMessage,
           ChatAsk.DiscardEdit,
           null,
           -> null

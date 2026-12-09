@@ -24,6 +24,7 @@ import dev.marzahn.gloriana.ui.rendering.pipeline.DisplayRegexResult
 import dev.marzahn.gloriana.ui.rendering.pipeline.MessagePipeline
 import dev.marzahn.gloriana.ui.rendering.pipeline.MessageSwipe
 import dev.marzahn.gloriana.ui.rendering.pipeline.RenderedMessage
+import dev.marzahn.gloriana.ui.rendering.pipeline.TierOverrides
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import dev.marzahn.gloriana.ui.theme.WidthClass
 import kotlinx.coroutines.CompletableDeferred
@@ -58,11 +59,11 @@ class ChatMessageRenderingTest {
 
   private fun idleActions() = ChatScreenActions(
     header = HeaderActions({}, { _, _ -> }),
-    messages = BubbleActions({}, {}, {}, {}, {}),
+    messages = BubbleActions({}, {}, {}, {}, {}, {}),
     composer = ComposerActions({}, {}, {}, {}, {}),
     notes = NoteActions({}, {}, {}, {}, {}, SummaryNoteActions({}, {}, {}, {}, {}, {})),
-    panel = { PanelActions({}, {}, {}, { _, _ -> }, {}, {}, {}, {}, {}, {}, {}, {}) },
-    asks = AskActions({}, {}, {}, {}, {}, {}, {}, {}),
+    panel = { PanelActions({}, {}, {}, { _, _ -> }, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}) },
+    asks = AskActions({}, {}, {}, {}, {}, {}, {}, {}, { _, _ -> }),
     onRetryLoading = {},
   )
 
@@ -221,6 +222,7 @@ class ChatMessageRenderingTest {
           single<DisplayRegex> {
             DisplayRegex { swipe, _ -> DisplayRegexResult.Applied(swipe.text.replace("BEFORE", "AFTER")) }
           }
+          single<TierOverrides> { TierOverrides.None }
         },
       )
     }

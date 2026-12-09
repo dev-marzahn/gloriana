@@ -7,6 +7,8 @@ import dev.marzahn.gloriana.logic.chat.fork.ForkResult
 import dev.marzahn.gloriana.logic.generation.ImpersonationWriter
 import dev.marzahn.gloriana.logic.generation.MessageRemovals
 import dev.marzahn.gloriana.logic.generation.ReplyWriter
+import dev.marzahn.gloriana.logic.rendering.storage.ChatScriptsAllowed
+import dev.marzahn.gloriana.logic.rendering.storage.TierOverrideRepository
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
@@ -24,6 +26,8 @@ internal class MessageWork(
   private val removals: MessageRemovals,
   private val replies: ReplyWriter,
   private val chatFork: ChatFork,
+  private val tierOverrides: TierOverrideRepository,
+  private val chatScriptsAllowed: ChatScriptsAllowed,
   impersonations: ImpersonationWriter,
   drafts: ChatDrafts,
   private val prompts: ChatPrompts,
@@ -37,6 +41,7 @@ internal class MessageWork(
   private val selecting = MessageSelecting(state)
   private val recalls = MessageRecalls(state, prompts, actions, removals, drafts, composer, scope)
   private val impersonation = ComposerImpersonation(impersonations, drafts, prompts, sender, composer, scope)
+  val drawOverrides = MessageDrawOverrides(tierOverrides, chatScriptsAllowed, prompts, scope, ::write)
 
   val edits = MessageEditing(state, prompts, actions, scope, onSave = ::actionRun)
   val ui: StateFlow<MessageWorkUi> = state.asStateFlow()
@@ -88,6 +93,7 @@ internal class MessageWork(
       is MessageIntent.Recall -> recalls.recall(page, intent.id)
       is MessageIntent.Fork -> fork(page, intent.id)
       is MessageIntent.AskToDelete -> askToDelete(page, setOf(intent.id))
+      is MessageIntent.Drawing -> drawOverrides.on(page, intent)
       MessageIntent.ConfirmDelete -> confirmDelete(chatId)
       MessageIntent.Impersonate -> impersonation.start(page)
       is MessageIntent.Selecting -> selecting.on(page, intent, { write(chatId, it) }, { askToDelete(page, it) })
@@ -130,6 +136,9 @@ internal class MessageWork(
         is MessageWrite.Hide -> actions.setHidden(chatId, write.ids, write.hidden)
         is MessageWrite.Delete -> removals.deleteMessages(chatId, write.ids)
         is MessageWrite.SwitchSwipe -> actions.showSwipe(write.id, write.index)
+        is MessageWrite.DrawAs -> drawOverrides.save(chatId, write.id, write.tier)
+        is MessageWrite.ChatTierOverride -> drawOverrides.saveChatOverride(chatId, write.tier)
+        is MessageWrite.ChatScriptsAllowed -> drawOverrides.saveChatScriptsAllowed(chatId, write.allowed)
       }
       if (result.failed) prompts.note.value = ChatNote.NotDone(write, result.storageFull)
     }

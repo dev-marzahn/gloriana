@@ -28,17 +28,35 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.isSpecified
 import androidx.compose.ui.unit.sp
+import dev.marzahn.gloriana.ui.components.ButtonKind
+import dev.marzahn.gloriana.ui.components.ButtonSize
+import dev.marzahn.gloriana.ui.components.GlorianaButton
 import dev.marzahn.gloriana.ui.rendering.pipeline.RenderedMessage
+import dev.marzahn.gloriana.ui.rendering.pipeline.TierOverrideSource
 import dev.marzahn.gloriana.ui.rendering.web.document.WebDocument
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.ic_error
 import dev.marzahn.gloriana.ui.resources.ic_language
+import dev.marzahn.gloriana.ui.resources.ic_play_arrow_20
+import dev.marzahn.gloriana.ui.resources.ic_wysiwyg_20
 import dev.marzahn.gloriana.ui.resources.render_error_web_view
+import dev.marzahn.gloriana.ui.resources.run_scripts_in_chat
 import dev.marzahn.gloriana.ui.resources.web_view_footer
+import dev.marzahn.gloriana.ui.resources.web_view_footer_chat_override
+import dev.marzahn.gloriana.ui.resources.web_view_footer_chat_override_gate_blocked
+import dev.marzahn.gloriana.ui.resources.web_view_footer_chat_override_script_waiting
+import dev.marzahn.gloriana.ui.resources.web_view_footer_chat_override_scripts_off
+import dev.marzahn.gloriana.ui.resources.web_view_footer_gate_blocked
+import dev.marzahn.gloriana.ui.resources.web_view_footer_message_override
+import dev.marzahn.gloriana.ui.resources.web_view_footer_message_override_gate_blocked
+import dev.marzahn.gloriana.ui.resources.web_view_footer_message_override_script_waiting
+import dev.marzahn.gloriana.ui.resources.web_view_footer_message_override_scripts_off
+import dev.marzahn.gloriana.ui.resources.web_view_footer_script_waiting
 import dev.marzahn.gloriana.ui.resources.web_view_footer_scripts_off
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
@@ -64,6 +82,8 @@ fun Tier2SnapshotMessage(
   style: TextStyle,
   color: Color,
   modifier: Modifier = Modifier,
+  contentModifier: Modifier = Modifier,
+  display: WebTierDisplay = WebTierDisplay(onRunScripts = {}),
   renderer: SnapshotRenderer = koinInject(),
   cache: SnapshotCache = koinInject(),
 ) {
@@ -96,27 +116,30 @@ fun Tier2SnapshotMessage(
       environment = environment,
       textColorArgb = textColorArgb,
       hasScript = hasScript,
+      display = display,
       style = style,
       color = color,
       renderer = renderer,
       cache = cache,
+      contentModifier = contentModifier,
     )
   }
 }
 
 @Composable
-private fun SnapshotContent(
+private fun rememberSnapshotUiState(
   rendered: RenderedMessage.Rendered,
   environment: SnapshotEnvironment,
   textColorArgb: Int,
-  hasScript: Boolean,
-  style: TextStyle,
-  color: Color,
+  javaScriptRequested: Boolean,
   renderer: SnapshotRenderer,
   cache: SnapshotCache,
-) {
-  val density = LocalDensity.current
-  val key = SnapshotKey(htmlHash = rendered.htmlHash, textColorArgb = textColorArgb)
+): SnapshotUiState {
+  val key = SnapshotKey(
+    htmlHash = rendered.htmlHash,
+    textColorArgb = textColorArgb,
+    javaScriptRequested = javaScriptRequested,
+  )
   val state by produceState<SnapshotUiState>(
     SnapshotUiState.Loading(null),
     key,
@@ -132,49 +155,79 @@ private fun SnapshotContent(
     value = SnapshotUiState.Loading(cache.lastKnownHeightPx(key.htmlHash, environment))
     val headStyle = SnapshotDocument.baseStylesheet(environment, textColorArgb)
     val page = withContext(Dispatchers.Default) { WebDocument.build(rendered.tree, headStyle) }
-    when (val result = renderer.render(SnapshotRequest(page = page, environment = environment))) {
+    val request = SnapshotRequest(page = page, environment = environment, javaScriptRequested = javaScriptRequested)
+    value = when (val result = renderer.render(request)) {
       is SnapshotResult.Ready -> {
         cache.put(key, environment, result.bitmap)
-        value = SnapshotUiState.Ready(result.bitmap)
+        SnapshotUiState.Ready(result.bitmap)
       }
-      SnapshotResult.Failed -> {
-        value = SnapshotUiState.Failed
-      }
-      SnapshotResult.Unavailable -> {
-        value = SnapshotUiState.Unavailable
-      }
+      SnapshotResult.Failed -> SnapshotUiState.Failed
+      SnapshotResult.Unavailable -> SnapshotUiState.Unavailable
     }
   }
+  return state
+}
 
-  when (val current = state) {
-    is SnapshotUiState.Loading -> Column(verticalArrangement = Arrangement.spacedBy(GlorianaTheme.spacing.s6)) {
-      SnapshotPlaceholder(heightPx = current.lastKnownHeightPx)
-      WebViewFooter(hasScript = hasScript)
+@Composable
+private fun SnapshotContent(
+  rendered: RenderedMessage.Rendered,
+  environment: SnapshotEnvironment,
+  textColorArgb: Int,
+  hasScript: Boolean,
+  display: WebTierDisplay,
+  style: TextStyle,
+  color: Color,
+  renderer: SnapshotRenderer,
+  cache: SnapshotCache,
+  modifier: Modifier = Modifier,
+  contentModifier: Modifier = Modifier,
+) {
+  val density = LocalDensity.current
+  val scriptStatus = display.javaScript.scriptStatus(hasScript)
+  val state = rememberSnapshotUiState(
+    rendered = rendered,
+    environment = environment,
+    textColorArgb = textColorArgb,
+    javaScriptRequested = display.javaScript.requestsJavaScript(hasScript),
+    renderer = renderer,
+    cache = cache,
+  )
+  when (state) {
+    is SnapshotUiState.Loading -> Column(
+      modifier = modifier,
+      verticalArrangement = Arrangement.spacedBy(GlorianaTheme.spacing.s6),
+    ) {
+      SnapshotPlaceholder(heightPx = state.lastKnownHeightPx, modifier = contentModifier)
+      WebViewFooter(scriptStatus, display.overrideSource, display.onRunScripts)
     }
-    is SnapshotUiState.Ready -> Column(verticalArrangement = Arrangement.spacedBy(GlorianaTheme.spacing.s6)) {
-      val heightDp = with(density) { current.bitmap.heightPx.toDp() }
+    is SnapshotUiState.Ready -> Column(
+      modifier = modifier,
+      verticalArrangement = Arrangement.spacedBy(GlorianaTheme.spacing.s6),
+    ) {
+      val heightDp = with(density) { state.bitmap.heightPx.toDp() }
       Image(
-        bitmap = current.bitmap.image,
+        bitmap = state.bitmap.image,
         contentDescription = null,
         contentScale = ContentScale.FillWidth,
-        modifier = Modifier
+        modifier = contentModifier
           .fillMaxWidth()
           .height(heightDp)
           .clip(GlorianaTheme.shapes.control),
       )
-      WebViewFooter(hasScript = hasScript)
+      WebViewFooter(scriptStatus, display.overrideSource, display.onRunScripts)
     }
-    SnapshotUiState.Failed -> SnapshotFallback(rendered.rawText, style, color)
-    SnapshotUiState.Unavailable -> Text(text = rendered.rawText, style = style, color = color)
+    SnapshotUiState.Failed -> SnapshotFallback(rendered.rawText, style, color, modifier.then(contentModifier))
+    SnapshotUiState.Unavailable ->
+      Text(text = rendered.rawText, style = style, color = color, modifier = modifier.then(contentModifier))
   }
 }
 
 @Composable
-private fun SnapshotPlaceholder(heightPx: Int?) {
+private fun SnapshotPlaceholder(heightPx: Int?, modifier: Modifier = Modifier) {
   val density = LocalDensity.current
   val heightDp = if (heightPx != null && heightPx > 0) with(density) { heightPx.toDp() } else DefaultPlaceholderHeight
   Box(
-    Modifier
+    modifier
       .fillMaxWidth()
       .height(heightDp)
       .clip(GlorianaTheme.shapes.control)
@@ -183,13 +236,14 @@ private fun SnapshotPlaceholder(heightPx: Int?) {
 }
 
 @Composable
-private fun WebViewFooter(hasScript: Boolean) {
+private fun WebViewFooter(
+  scriptStatus: WebScriptStatus,
+  overrideSource: TierOverrideSource,
+  onRunScripts: () -> Unit,
+) {
   val colors = GlorianaTheme.colors
-  val label = if (hasScript) {
-    stringResource(Res.string.web_view_footer_scripts_off)
-  } else {
-    stringResource(Res.string.web_view_footer)
-  }
+  val icon = if (overrideSource == TierOverrideSource.None) Res.drawable.ic_language else Res.drawable.ic_wysiwyg_20
+  val label = stringResource(webViewFooterLabel(overrideSource, scriptStatus))
   Column(verticalArrangement = Arrangement.spacedBy(GlorianaTheme.spacing.s6)) {
     HorizontalDivider(thickness = 1.dp, color = colors.borderSubtle)
     Row(
@@ -197,7 +251,7 @@ private fun WebViewFooter(hasScript: Boolean) {
       verticalAlignment = Alignment.CenterVertically,
     ) {
       Icon(
-        painter = painterResource(Res.drawable.ic_language),
+        painter = painterResource(icon),
         contentDescription = null,
         modifier = Modifier.size(FooterIconSize),
         tint = colors.textSubtle,
@@ -208,8 +262,37 @@ private fun WebViewFooter(hasScript: Boolean) {
         color = colors.textSubtle,
       )
     }
+    if (scriptStatus == WebScriptStatus.AskToRun) {
+      GlorianaButton(
+        label = stringResource(Res.string.run_scripts_in_chat),
+        onClick = onRunScripts,
+        kind = ButtonKind.Secondary,
+        icon = Res.drawable.ic_play_arrow_20,
+        size = ButtonSize.Small,
+      )
+    }
   }
 }
+
+private val WebViewFooterLabels: Map<Pair<TierOverrideSource, WebScriptStatus>, StringResource> = mapOf(
+  (TierOverrideSource.None to WebScriptStatus.AllowedOrNone) to Res.string.web_view_footer,
+  (TierOverrideSource.None to WebScriptStatus.ScriptsOff) to Res.string.web_view_footer_scripts_off,
+  (TierOverrideSource.None to WebScriptStatus.GateBlocked) to Res.string.web_view_footer_gate_blocked,
+  (TierOverrideSource.None to WebScriptStatus.AskToRun) to Res.string.web_view_footer_script_waiting,
+  (TierOverrideSource.Message to WebScriptStatus.AllowedOrNone) to Res.string.web_view_footer_message_override,
+  (TierOverrideSource.Message to WebScriptStatus.ScriptsOff) to Res.string.web_view_footer_message_override_scripts_off,
+  (TierOverrideSource.Message to WebScriptStatus.GateBlocked) to
+    Res.string.web_view_footer_message_override_gate_blocked,
+  (TierOverrideSource.Message to WebScriptStatus.AskToRun) to
+    Res.string.web_view_footer_message_override_script_waiting,
+  (TierOverrideSource.Chat to WebScriptStatus.AllowedOrNone) to Res.string.web_view_footer_chat_override,
+  (TierOverrideSource.Chat to WebScriptStatus.ScriptsOff) to Res.string.web_view_footer_chat_override_scripts_off,
+  (TierOverrideSource.Chat to WebScriptStatus.GateBlocked) to Res.string.web_view_footer_chat_override_gate_blocked,
+  (TierOverrideSource.Chat to WebScriptStatus.AskToRun) to Res.string.web_view_footer_chat_override_script_waiting,
+)
+
+private fun webViewFooterLabel(overrideSource: TierOverrideSource, status: WebScriptStatus): StringResource =
+  WebViewFooterLabels.getValue(overrideSource to status)
 
 @Composable
 private fun SnapshotFallback(

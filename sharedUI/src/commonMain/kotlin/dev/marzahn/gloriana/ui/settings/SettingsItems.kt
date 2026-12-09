@@ -51,6 +51,10 @@ internal sealed interface SettingsItem {
       override val key = "load-images"
     }
 
+    data object JavaScriptLevel : Row {
+      override val key = "javascript-level"
+    }
+
     data object ShortcutButtons : Row {
       override val key = "shortcut-buttons"
     }
@@ -95,6 +99,7 @@ internal class SettingsRows(state: SettingsState, inPane: Boolean, reordering: B
     }
     add(SettingsItem.Group(Res.string.settings_group_chats))
     add(SettingsItem.Row.LoadImages)
+    add(SettingsItem.Row.JavaScriptLevel)
     add(SettingsItem.Row.ShortcutButtons)
     add(SettingsItem.Row.SummarySettings)
     add(SettingsItem.Group(Res.string.settings_group_opening))

@@ -16,6 +16,7 @@ import dev.marzahn.gloriana.ui.chats.ChatExports
 import dev.marzahn.gloriana.ui.chats.ChatListSource
 import dev.marzahn.gloriana.ui.chats.ChatPageSource
 import dev.marzahn.gloriana.ui.chats.ChatPanelChoice
+import dev.marzahn.gloriana.ui.chats.ChatRegexPanelSlot
 import dev.marzahn.gloriana.ui.chats.ChatRoute
 import dev.marzahn.gloriana.ui.chats.ChatScreen
 import dev.marzahn.gloriana.ui.chats.ChatViewModel
@@ -61,6 +62,8 @@ import dev.marzahn.gloriana.ui.presets.presetsUiModule
 import dev.marzahn.gloriana.ui.rendering.pipeline.DisplayRegex
 import dev.marzahn.gloriana.ui.rendering.pipeline.LibraryDisplayRegex
 import dev.marzahn.gloriana.ui.rendering.pipeline.MessagePipeline
+import dev.marzahn.gloriana.ui.rendering.pipeline.RepositoryTierOverrides
+import dev.marzahn.gloriana.ui.rendering.pipeline.TierOverrides
 import dev.marzahn.gloriana.ui.rendering.web.snapshots.snapshotsUiModule
 import dev.marzahn.gloriana.ui.settings.SettingsRoute
 import dev.marzahn.gloriana.ui.settings.SettingsScreen
@@ -108,11 +111,13 @@ val uiModule = module {
   single<ChatDrafts>()
   single<ChatExports>()
   single<ChatPanelChoice>()
+  single<ChatRegexPanelSlot> { ChatRegexPanelSlot.None }
   single<ChatLorebookEdits>()
   single<ChatLorebookSource>()
   single<SummaryWarningDismissals>()
   single<ChatPageSource>()
-  single { MessagePipeline(displayRegex = get()) }
+  single<TierOverrides> { RepositoryTierOverrides(get()) }
+  single { MessagePipeline(displayRegex = get(), overrides = get()) }
   single<LibraryChatList>() bind ChatListSource::class
   single<LibraryDisplayRegex>() bind DisplayRegex::class
   viewModel<ChatsViewModel>()

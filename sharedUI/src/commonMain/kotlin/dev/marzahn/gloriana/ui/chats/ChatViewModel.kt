@@ -12,6 +12,9 @@ import dev.marzahn.gloriana.logic.generation.ImpersonationWriter
 import dev.marzahn.gloriana.logic.generation.MessageRemovals
 import dev.marzahn.gloriana.logic.generation.ReplyWriter
 import dev.marzahn.gloriana.logic.keys.KeyVault
+import dev.marzahn.gloriana.logic.rendering.storage.ChatScriptsAllowed
+import dev.marzahn.gloriana.logic.rendering.storage.RenderingTier
+import dev.marzahn.gloriana.logic.rendering.storage.TierOverrideRepository
 import dev.marzahn.gloriana.logic.summary.SummaryScheduler
 import dev.marzahn.gloriana.ui.connections.ConnectionRoute
 import dev.marzahn.gloriana.ui.connections.PassphraseIntent
@@ -65,6 +68,8 @@ sealed interface ChatAsk {
   ) : ChatAsk
 
   data object DiscardEdit : ChatAsk
+
+  data class DrawMessage(val messageId: Uuid, val saving: Boolean = false) : ChatAsk
 }
 
 enum class RenameFailure { StorageFull, Failed }
@@ -133,6 +138,14 @@ sealed interface ChatIntent {
   data object DismissSummaryFailure : Summary
 
   data object DismissPresetSummaryWarning : Summary
+
+  sealed interface Display : OnPage
+
+  data class SetChatTierOverride(val tier: RenderingTier?) : Display
+
+  data class SetChatScriptsAllowed(val allowed: Boolean) : Display
+
+  data object RunChatScripts : Display
 }
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -146,6 +159,8 @@ class ChatViewModel(
   private val lorebooks: ChatLorebookEdits,
   private val dismissals: SummaryWarningDismissals,
   private val summaryScheduler: SummaryScheduler,
+  private val tierOverrides: TierOverrideRepository,
+  private val chatScriptsAllowed: ChatScriptsAllowed,
   pages: ChatPageSource,
   chatFork: ChatFork,
   messageActions: MessageActions,
@@ -171,6 +186,8 @@ class ChatViewModel(
       removals,
       replies,
       chatFork,
+      tierOverrides,
+      chatScriptsAllowed,
       impersonations,
       drafts,
       prompts,
@@ -236,6 +253,7 @@ class ChatViewModel(
       intent is ChatIntent.Lorebooks -> onLorebooks(page, intent)
       intent is ChatIntent.Renaming -> renamer.on(page, intent)
       intent is ChatIntent.Summary -> onSummary(page, intent)
+      intent is ChatIntent.Display -> work.drawOverrides.onDisplay(page, intent)
       page.writing -> Unit
       intent is ChatIntent.Export -> export(id, intent.target)
       intent == ChatIntent.AskToDelete -> deletion.ask()
@@ -279,6 +297,7 @@ class ChatViewModel(
       is ChatAsk.ConfirmDelete -> if (!open.busy) prompts.ask.value = null
       is ChatAsk.Rename -> if (!open.saving) prompts.ask.value = null
       is ChatAsk.DeleteMessages -> if (!open.busy) prompts.ask.value = null
+      is ChatAsk.DrawMessage -> if (!open.saving) prompts.ask.value = null
       ChatAsk.DiscardEdit -> work.edits.keepEditing()
       is ChatAsk.Unlock -> sender.passphrase(PassphraseIntent.Cancel)
       ChatAsk.NoConnectionYet, ChatAsk.PickConnectionToSend -> {

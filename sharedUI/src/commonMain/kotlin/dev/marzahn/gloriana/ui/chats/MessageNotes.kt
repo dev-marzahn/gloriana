@@ -14,6 +14,10 @@ import dev.marzahn.gloriana.ui.components.NoteCard
 import dev.marzahn.gloriana.ui.components.NoteLine
 import dev.marzahn.gloriana.ui.components.boldThenPlain
 import dev.marzahn.gloriana.ui.resources.Res
+import dev.marzahn.gloriana.ui.resources.chat_override_not_saved
+import dev.marzahn.gloriana.ui.resources.chat_override_not_saved_full
+import dev.marzahn.gloriana.ui.resources.chat_scripts_not_saved
+import dev.marzahn.gloriana.ui.resources.chat_scripts_not_saved_full
 import dev.marzahn.gloriana.ui.resources.edit_not_saved_detail
 import dev.marzahn.gloriana.ui.resources.edit_not_saved_full_detail
 import dev.marzahn.gloriana.ui.resources.ic_undo_20
@@ -39,6 +43,8 @@ import dev.marzahn.gloriana.ui.resources.not_put_back
 import dev.marzahn.gloriana.ui.resources.not_put_back_full
 import dev.marzahn.gloriana.ui.resources.not_recalled
 import dev.marzahn.gloriana.ui.resources.not_recalled_full
+import dev.marzahn.gloriana.ui.resources.not_redrawn
+import dev.marzahn.gloriana.ui.resources.not_redrawn_full
 import dev.marzahn.gloriana.ui.resources.not_unhidden
 import dev.marzahn.gloriana.ui.resources.not_unhidden_full
 import dev.marzahn.gloriana.ui.resources.recall_took_reply
@@ -91,6 +97,11 @@ private fun MessageWrite.subject(full: Boolean): String = when (this) {
   is MessageWrite.Fork -> Subject(Res.string.not_forked, Res.string.not_forked_full).text(full)
   is MessageWrite.PutBack -> Subject(Res.string.not_put_back, Res.string.not_put_back_full).text(full)
   is MessageWrite.SwitchSwipe -> Subject(Res.string.swipe_not_switched, Res.string.swipe_not_switched_full).text(full)
+  is MessageWrite.DrawAs -> Subject(Res.string.not_redrawn, Res.string.not_redrawn_full).text(full)
+  is MessageWrite.ChatTierOverride ->
+    Subject(Res.string.chat_override_not_saved, Res.string.chat_override_not_saved_full).text(full)
+  is MessageWrite.ChatScriptsAllowed ->
+    Subject(Res.string.chat_scripts_not_saved, Res.string.chat_scripts_not_saved_full).text(full)
 }
 
 private fun MessageWrite.detail(full: Boolean): StringResource = when {

@@ -122,6 +122,7 @@ class ChatSummaryUiTest {
       on = { recorded.intents += it },
       onOpenLog = { recorded.openedLogs += it },
       onOpenSummary = { recorded.openedSummary++ },
+      onRunChatScripts = {},
     ),
     composer = ComposerActions({}, {}, {}, {}, { it() }),
     notes = NoteActions(
@@ -153,9 +154,11 @@ class ChatSummaryUiTest {
         onDelete = {},
         onOpenCharacter = {},
         onOpenSummary = { recorded.openedSummary++ },
+        onSetChatTierOverride = {},
+        onSetChatScriptsAllowed = {},
       )
     },
-    asks = AskActions({}, {}, {}, {}, {}, {}, {}, {}),
+    asks = AskActions({}, {}, {}, {}, {}, {}, {}, {}, { _, _ -> }),
     onRetryLoading = {},
   )
 

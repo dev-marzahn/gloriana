@@ -1,6 +1,8 @@
 package dev.marzahn.gloriana.ui.rendering.web.snapshots
 
 import androidx.compose.ui.graphics.ImageBitmap
+import dev.marzahn.gloriana.logic.settings.JavaScriptLevel
+import dev.marzahn.gloriana.ui.rendering.pipeline.TierOverrideSource
 import dev.marzahn.gloriana.ui.rendering.web.document.WebPage
 
 object SnapshotConstants {
@@ -39,6 +41,7 @@ data class SnapshotEnvironment(
 data class SnapshotKey(
   val htmlHash: String,
   val textColorArgb: Int,
+  val javaScriptRequested: Boolean = false,
 ) {
   init {
     require(htmlHash.isNotEmpty()) { "htmlHash must not be empty" }
@@ -86,3 +89,33 @@ interface SnapshotRenderer {
 object UnsupportedSnapshotRenderer : SnapshotRenderer {
   override suspend fun render(request: SnapshotRequest): SnapshotResult = SnapshotResult.Unavailable
 }
+
+enum class WebScriptStatus {
+  AllowedOrNone,
+  ScriptsOff,
+  GateBlocked,
+  AskToRun,
+}
+
+data class JavaScriptPolicy(
+  val level: JavaScriptLevel = JavaScriptLevel.Off,
+  val chatScriptsAllowed: Boolean = false,
+  val gateAllowed: Boolean = false,
+) {
+  fun scriptStatus(hasScript: Boolean): WebScriptStatus = when {
+    !hasScript -> WebScriptStatus.AllowedOrNone
+    level == JavaScriptLevel.Off -> WebScriptStatus.ScriptsOff
+    !gateAllowed -> WebScriptStatus.GateBlocked
+    level == JavaScriptLevel.ChatAfterFirstScript && !chatScriptsAllowed -> WebScriptStatus.AskToRun
+    else -> WebScriptStatus.AllowedOrNone
+  }
+
+  fun requestsJavaScript(hasScript: Boolean): Boolean =
+    hasScript && scriptStatus(hasScript) == WebScriptStatus.AllowedOrNone
+}
+
+data class WebTierDisplay(
+  val javaScript: JavaScriptPolicy = JavaScriptPolicy(),
+  val overrideSource: TierOverrideSource = TierOverrideSource.None,
+  val onRunScripts: () -> Unit,
+)
