@@ -11,6 +11,7 @@ import dev.marzahn.gloriana.logic.lorebook.LorebookLibrary
 import dev.marzahn.gloriana.logic.lorebook.storage.LorebookLinkSaves
 import dev.marzahn.gloriana.logic.personas.PersonaImport
 import dev.marzahn.gloriana.logic.personas.storage.PersonaWrites
+import dev.marzahn.gloriana.logic.regexscripts.storage.RegexSetLinkSaves
 import dev.marzahn.gloriana.logic.storage.Tombstones
 import dev.marzahn.gloriana.logic.storage.UpdatedAtClock
 import dev.marzahn.gloriana.logic.storage.UuidV7IdFactory
@@ -58,6 +59,7 @@ internal class TavoTestHarness(
       faults = chats.faults,
     ),
     lorebookLinks = linkSaves,
+    regexSetLinks = RegexSetLinkSaves(chats.database.regexSetDao(), updatedAt),
   )
 
   fun importer(
@@ -71,8 +73,10 @@ internal class TavoTestHarness(
       lorebooks = lorebooks.repository,
       presets = chats.presets.repository,
       presetImport = chats.presets.import,
+      regexSets = chats.characters.regexSets,
     )
-    val dbImporter = TavoDatabaseImporter(stores, TavoChatImporter(chats.repository, chatImport), UuidV7IdFactory)
+    val chatImporter = TavoChatImporter(chats.repository, chatImport)
+    val dbImporter = TavoDatabaseImporter(stores, chatImporter, UuidV7IdFactory)
     return TavoBackupImporter(opener, dbOpener, characters, dbImporter)
   }
 

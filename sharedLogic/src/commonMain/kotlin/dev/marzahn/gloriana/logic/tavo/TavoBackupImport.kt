@@ -10,7 +10,7 @@ enum class TavoItemKind {
   Persona,
   Lorebook,
   Preset,
-  RegexScript,
+  RegexSet,
   Chat,
   ApiKey,
 }
@@ -45,7 +45,6 @@ enum class TavoSkipReason {
   DuplicateLeftOut,
   DuplicateArchiveEntry,
   AlreadyInLibrary,
-  NotSupportedYet,
   ApiKeysNotImported,
 }
 

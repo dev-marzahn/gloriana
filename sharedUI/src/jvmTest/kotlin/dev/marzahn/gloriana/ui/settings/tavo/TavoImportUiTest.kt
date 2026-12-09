@@ -174,7 +174,6 @@ class TavoImportUiTest {
     )
     val skipped = listOf(
       TavoSkippedItem("Existing", TavoItemKind.Character, TavoSkipReason.DuplicateLeftOut),
-      TavoSkippedItem("", TavoItemKind.RegexScript, TavoSkipReason.NotSupportedYet, count = 4),
       TavoSkippedItem("", TavoItemKind.ApiKey, TavoSkipReason.ApiKeysNotImported, count = 2),
     )
     val failed = listOf(
@@ -190,9 +189,8 @@ class TavoImportUiTest {
       onNodeWithText("Couldn't be read: this part of the backup is damaged.").assertIsDisplayed()
       onNodeWithText("Its Character, Ghost, isn't in your library.").assertIsDisplayed()
 
-      onNodeWithText("Skipped 3").performClick()
+      onNodeWithText("Skipped 2").performClick()
       onNodeWithText("Already in your library: you kept the one you have.").assertIsDisplayed()
-      onNodeWithText("4 items · Gloriana can't import these yet.").assertIsDisplayed()
       onNodeWithText("API keys aren't imported.").assertIsDisplayed()
 
       onNodeWithText("Imported ${MANY_ROWS + 1}").performClick()

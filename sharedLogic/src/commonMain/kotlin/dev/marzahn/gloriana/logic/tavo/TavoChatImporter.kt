@@ -70,6 +70,7 @@ internal class TavoChatImporter(
       return
     }
     val lorebookIds = work.conv.overrideLorebookIds.mapNotNull { state.lorebookIds[it] }
+    val regexSetIds = work.conv.regexIds.mapNotNull { state.regexSetIds[it] }
     val imported = ImportedChat(
       title = work.label,
       characterIds = inputs.characterIds,
@@ -77,6 +78,7 @@ internal class TavoChatImporter(
       presetId = inputs.presetId,
       messages = messages,
       lorebookIds = lorebookIds,
+      regexSetIds = regexSetIds,
     )
     when (val saved = chatImport.import(imported)) {
       is ImportChatResult.Imported -> {

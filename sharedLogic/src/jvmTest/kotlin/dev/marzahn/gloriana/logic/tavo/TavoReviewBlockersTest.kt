@@ -45,8 +45,8 @@ class TavoReviewBlockersTest {
     val sentinel = "UNIQUE_SENTINEL_CHAT_BODY_987654"
     val dbBytes = SyntheticObjectBoxBuilder().apply {
       addCharacter(testCharacterRow(1L, "Aria"))
-      addConversation(TavoConversationRow(10L, "First Story", 0L, 0L, listOf(1L), emptyList()))
-      addConversation(TavoConversationRow(11L, "Second Story", 0L, 0L, listOf(1L), emptyList()))
+      addConversation(TavoConversationRow(10L, "First Story", 0L, 0L, listOf(1L), emptyList(), emptyList()))
+      addConversation(TavoConversationRow(11L, "Second Story", 0L, 0L, listOf(1L), emptyList(), emptyList()))
       addMessage(TavoMessageRow(101L, 10L, 1L, sentinel, "", hidden = false))
       addMessage(TavoMessageRow(102L, 11L, 1L, sentinel, "", hidden = false))
     }.build()
@@ -69,7 +69,7 @@ class TavoReviewBlockersTest {
   fun r1B2CorruptMessageIndexFailsBeforeAnyWriteAndStoresNothing() = runTest {
     val dbBytes = SyntheticObjectBoxBuilder().apply {
       addCharacter(testCharacterRow(1L, "Aria"))
-      addConversation(TavoConversationRow(10L, "Story", 0L, 0L, listOf(1L), emptyList()))
+      addConversation(TavoConversationRow(10L, "Story", 0L, 0L, listOf(1L), emptyList(), emptyList()))
       addRawEntity(entityId = 14, objectId = 101L, rawValue = byteArrayOf(1, 2, 3))
     }.build()
     val tbk = writeBackup(
@@ -87,8 +87,8 @@ class TavoReviewBlockersTest {
     val corruptContentMessage = buildMessageWithCorruptContentOffset(id = 201L, conversationId = 11L)
     val dbBytes = SyntheticObjectBoxBuilder().apply {
       addCharacter(testCharacterRow(1L, "Aria"))
-      addConversation(TavoConversationRow(10L, "Good Story", 0L, 0L, listOf(1L), emptyList()))
-      addConversation(TavoConversationRow(11L, "Broken Story", 0L, 0L, listOf(1L), emptyList()))
+      addConversation(TavoConversationRow(10L, "Good Story", 0L, 0L, listOf(1L), emptyList(), emptyList()))
+      addConversation(TavoConversationRow(11L, "Broken Story", 0L, 0L, listOf(1L), emptyList(), emptyList()))
       addMessage(TavoMessageRow(101L, 10L, 1L, "Valid message", "", hidden = false))
       addRawEntity(entityId = 14, objectId = 201L, rawValue = corruptContentMessage)
     }.build()
@@ -109,7 +109,7 @@ class TavoReviewBlockersTest {
     val dbBytes = SyntheticObjectBoxBuilder().apply {
       addCharacter(testCharacterRow(1L, "Aria"))
       addLorebook(TavoLorebookRow(20L, "Quest Lore", """[{"name":"E","keywords":["k"]}]"""))
-      addConversation(TavoConversationRow(10L, "Quest", 0L, 0L, listOf(1L), listOf(20L)))
+      addConversation(TavoConversationRow(10L, "Quest", 0L, 0L, listOf(1L), listOf(20L), emptyList()))
       addMessage(TavoMessageRow(101L, 10L, 1L, "Hello", "", hidden = false))
     }.build()
     val tbk = writeBackup(
@@ -177,7 +177,7 @@ class TavoReviewBlockersTest {
       addCharacter(testCharacterRow(1L, "Aria", extensionsJson = """{"world":"Realm"}"""))
       addCharacter(testCharacterRow(2L, "Bram"))
       addLorebook(TavoLorebookRow(20L, "Realm", """[{"name":"E","keywords":["k"]}]"""))
-      addConversation(TavoConversationRow(10L, "Solo Aria", 0L, 0L, listOf(1L), emptyList()))
+      addConversation(TavoConversationRow(10L, "Solo Aria", 0L, 0L, listOf(1L), emptyList(), emptyList()))
       addMessage(TavoMessageRow(101L, 10L, 2L, "Foreign speaker line", "", hidden = false))
     }.build()
     val secondTbk = writeBackup(
@@ -223,8 +223,8 @@ class TavoReviewBlockersTest {
     val dbBytes = SyntheticObjectBoxBuilder().apply {
       addCharacter(testCharacterRow(1L, "Aria"))
       addLorebook(TavoLorebookRow(20L, "Book", """[{"name":"E","keywords":["k"]}]"""))
-      addConversation(TavoConversationRow(10L, "Chat One", 0L, 0L, listOf(1L), listOf(20L)))
-      addConversation(TavoConversationRow(11L, "Chat Two", 0L, 0L, listOf(1L), listOf(20L)))
+      addConversation(TavoConversationRow(10L, "Chat One", 0L, 0L, listOf(1L), listOf(20L), emptyList()))
+      addConversation(TavoConversationRow(11L, "Chat Two", 0L, 0L, listOf(1L), listOf(20L), emptyList()))
       addMessage(TavoMessageRow(101L, 10L, 1L, "First", "", hidden = false))
       addMessage(TavoMessageRow(102L, 11L, 1L, "Second", "", hidden = false))
     }.build()
