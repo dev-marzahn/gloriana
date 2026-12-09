@@ -49,7 +49,6 @@ import dev.marzahn.gloriana.ui.lists.rememberFocusAfterDelete
 import dev.marzahn.gloriana.ui.lists.rememberKeyedList
 import dev.marzahn.gloriana.ui.lists.rowDeleteNotes
 import dev.marzahn.gloriana.ui.lists.rowsAtWork
-import dev.marzahn.gloriana.ui.lists.topLevelListInset
 import dev.marzahn.gloriana.ui.lists.topLevelListPadding
 import dev.marzahn.gloriana.ui.navigation.Destination
 import dev.marzahn.gloriana.ui.navigation.LocalShellNavigator
@@ -173,11 +172,10 @@ internal fun RegexSetsContent(
     )
     TopLevelContent.Items(
       nothingPicked,
-      topLevelListInset,
       onCreate = actions.onCreate,
       keyHints = KeyHints.Browse.takeIf { listing is Listing.Loaded && listing.items.isNotEmpty() },
-    ) { header ->
-      RegexSetRows(listing, importState, actions, shown, header, focus, exports)
+    ) {
+      RegexSetRows(listing, importState, actions, shown, focus, exports)
     }
   }
   TopLevelScreen(Destination.Library, content, modifier, kindPicker)
@@ -189,7 +187,6 @@ private fun RegexSetRows(
   importState: RegexSetImportState,
   actions: RegexSetsActions,
   shown: RowsShown,
-  header: @Composable () -> Unit,
   focus: DeleteFocus,
   exports: Map<Uuid, ExportState>,
 ) {
@@ -200,7 +197,6 @@ private fun RegexSetRows(
   val exported = listing.loaded.orEmpty().mapNotNull { listed -> exports[listed.set.id]?.let { listed to it } }
   val focusModifier = rememberFocusAfterDelete(listing, StoredRegexSetRows.identity, focus, list)
   KeyedColumn(list, topLevelListPadding(inPane), Modifier.fillMaxSize()) {
-    item(key = "header", contentType = "header") { header() }
     importStatusItems(importState, density, actions.onDismissImportFailure)
     when (listing) {
       Listing.Loading -> item(key = "loading") { Skeleton { RowSkeletons() } }

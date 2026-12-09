@@ -27,6 +27,8 @@ import androidx.compose.ui.unit.dp
 import dev.marzahn.gloriana.logic.personas.Persona
 import dev.marzahn.gloriana.logic.personas.PersonaFields
 import dev.marzahn.gloriana.logic.presets.PresetSummary
+import dev.marzahn.gloriana.logic.regexscripts.storage.ListedRegexSet
+import dev.marzahn.gloriana.logic.regexscripts.storage.RegexSet
 import dev.marzahn.gloriana.logic.storage.UuidV7IdFactory
 import dev.marzahn.gloriana.ui.characters.ImportState
 import dev.marzahn.gloriana.ui.chats.ChatRow
@@ -52,6 +54,9 @@ import dev.marzahn.gloriana.ui.presets.PresetImportState
 import dev.marzahn.gloriana.ui.presets.PresetsActions
 import dev.marzahn.gloriana.ui.presets.PresetsContent
 import dev.marzahn.gloriana.ui.presets.PresetsState
+import dev.marzahn.gloriana.ui.regexscripts.RegexSetImportState
+import dev.marzahn.gloriana.ui.regexscripts.RegexSetsActions
+import dev.marzahn.gloriana.ui.regexscripts.RegexSetsContent
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.create
 import dev.marzahn.gloriana.ui.resources.destination_chats
@@ -94,6 +99,13 @@ class TopLevelScreenTest {
 
   private fun personaRows(count: Int): List<Persona> =
     List(count) { index -> Persona(UuidV7IdFactory.newId(), PersonaFields("Persona ${index + 1}")) }
+
+  private fun regexSetRows(count: Int): List<ListedRegexSet> = List(count) { index ->
+    ListedRegexSet(
+      set = RegexSet(id = UuidV7IdFactory.newId(), name = "Regex set ${index + 1}", scripts = emptyList()),
+      chatCount = 0,
+    )
+  }
 
   private fun chatRows(count: Int): List<ChatRow> = List(count) { index ->
     val id = UuidV7IdFactory.newId()
@@ -292,6 +304,46 @@ class TopLevelScreenTest {
     assertEquals(initialTitle, onNodeWithText(titleText).assertIsDisplayed().getBoundsInRoot())
     assertEquals(initialCreate, onNodeWithText(createText).assertIsDisplayed().getBoundsInRoot())
     assertEquals(initialReorder, onNodeWithContentDescription(reorderLabel).assertIsDisplayed().getBoundsInRoot())
+    assertEquals(initialPicker, onNodeWithTag(KIND_PICKER_TAG).assertIsDisplayed().getBoundsInRoot())
+  }
+
+  @Test
+  fun compactKeepsTitleActionsAndKindTabsPinnedWhileRegexSetsListScrolls() = runComposeUiTest {
+    val sets = regexSetRows(ITEM_COUNT)
+    show(WidthClass.Compact, PHONE_WIDTH) {
+      RegexSetsContent(
+        listing = Listing.Loaded(sets, defaultId = null),
+        importState = RegexSetImportState(),
+        actions = RegexSetsActions(),
+        shown = RowsShown.None,
+        kindPicker = { TaggedKindPicker(LibraryKind.RegexSets) },
+      )
+    }
+
+    val titleText = string(Res.string.destination_library)
+    val createText = string(Res.string.create)
+    val initialTitle = onNodeWithText(titleText).getBoundsInRoot()
+    val initialCreate = onNodeWithText(createText).getBoundsInRoot()
+    val initialPicker = onNodeWithTag(KIND_PICKER_TAG).getBoundsInRoot()
+    val firstRow = onNodeWithText("Regex set 1").getBoundsInRoot()
+
+    assertEquals(KIND_PICKER_BOTTOM_GAP, firstRow.top - initialPicker.bottom, "first regex set below kind picker")
+
+    onNode(verticalScrollable).performScrollToNode(hasText("Regex set $ITEM_COUNT"))
+    waitForIdle()
+
+    onNodeWithText("Regex set $ITEM_COUNT").assertIsDisplayed()
+    assertEquals(initialTitle, onNodeWithText(titleText).assertIsDisplayed().getBoundsInRoot())
+    assertEquals(initialCreate, onNodeWithText(createText).assertIsDisplayed().getBoundsInRoot())
+    assertEquals(initialPicker, onNodeWithTag(KIND_PICKER_TAG).assertIsDisplayed().getBoundsInRoot())
+
+    onNode(verticalScrollable).performScrollToNode(hasText("Regex set 1"))
+    waitForIdle()
+
+    val firstRowBack = onNodeWithText("Regex set 1").assertIsDisplayed().getBoundsInRoot()
+    assertEquals(KIND_PICKER_BOTTOM_GAP, firstRowBack.top - initialPicker.bottom, "first regex set back below picker")
+    assertEquals(initialTitle, onNodeWithText(titleText).assertIsDisplayed().getBoundsInRoot())
+    assertEquals(initialCreate, onNodeWithText(createText).assertIsDisplayed().getBoundsInRoot())
     assertEquals(initialPicker, onNodeWithTag(KIND_PICKER_TAG).assertIsDisplayed().getBoundsInRoot())
   }
 
