@@ -6,7 +6,7 @@ import org.koin.dsl.bind
 import org.koin.dsl.module
 
 val generationModule = module {
-  single { ReplyPreparation(get(), get(), get(), get(), get(), get(), get(), get(), get()) }
+  single { ReplyPreparation(get(), get(), get(), get(), get(), get(), get(), get(), get(), get()) }
   single { ReplyStream(get(), get(), get()) }
   single { LiveReplies() } bind SummaryLeftOutEvents::class
   single { PromptAssembly(get(), get()) }

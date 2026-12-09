@@ -49,6 +49,7 @@ internal data class ParsedCard(
   val kept: KeptCardFields,
   val verbatim: JsonObject,
   val embeddedLorebook: JsonObject?,
+  val embeddedRegexScripts: List<JsonObject>,
 )
 
 internal sealed interface CardJsonRead {
@@ -86,7 +87,13 @@ internal object CardJsonReader {
     val readsCcv3Keys = shape is CardShape.WithData
     val extensions = fields.objectAt(EXTENSIONS_KEY).takeIf { readsCcv3Keys }
     val embeddedLorebook = shape.embeddedLorebook
-    val stored = if (embeddedLorebook == null) shape else CardShape.of(shape.rootWithoutEmbeddedLorebook)
+    val embeddedRegexScripts = if (readsCcv3Keys) shape.embeddedRegexScripts else emptyList()
+    val withoutLorebook = if (embeddedLorebook == null) shape else CardShape.of(shape.rootWithoutEmbeddedLorebook)
+    val stored = if (embeddedRegexScripts.isEmpty()) {
+      withoutLorebook
+    } else {
+      CardShape.of(withoutLorebook.rootWithoutEmbeddedRegexScripts)
+    }
     return ParsedCard(
       fields = characterFields(
         text = { field -> if (field.inCcv1 || readsCcv3Keys) fields.string(field.key).orEmpty() else "" },
@@ -100,6 +107,7 @@ internal object CardJsonReader {
       kept = keptFields(stored),
       verbatim = stored.root,
       embeddedLorebook = embeddedLorebook,
+      embeddedRegexScripts = embeddedRegexScripts,
     )
   }
 

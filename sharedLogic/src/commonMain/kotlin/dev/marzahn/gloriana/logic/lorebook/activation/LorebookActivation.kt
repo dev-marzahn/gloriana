@@ -30,6 +30,8 @@ class FiredEntry(
 
   val name: String
     get() = entry.fields.comment.ifBlank { entry.fields.keys.joinToString(", ") }.ifBlank { content.lines().first() }
+
+  fun withContent(content: String) = FiredEntry(entry, lorebookName, keys, content, ejsErrors, placesSummary)
 }
 
 fun interface EntryRendering {

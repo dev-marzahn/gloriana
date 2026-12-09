@@ -52,7 +52,12 @@ class CharacterSaves internal constructor(
   ): CharacterSaveResult = saving(draft) {
     val values = SavedValues.of(draft)
     writes.insertNew(id, lorebookLinks.ofCharacter(lorebooks)) { now ->
-      CharacterContent(values.row(SaveKind.New, NoFields, now), assets = emptyList(), lorebook = null)
+      CharacterContent(
+        values.row(SaveKind.New, NoFields, now),
+        assets = emptyList(),
+        lorebook = null,
+        regexScripts = emptyList(),
+      )
     }
     CharacterSaveResult.Saved(id)
   }

@@ -43,6 +43,7 @@ sealed interface RenderedMessage {
     val htmlHash: String,
     val tree: RenderTree,
     override val rawText: String,
+    val regexErrors: List<String> = emptyList(),
   ) : RenderedMessage
 
   data class Failed(
@@ -63,13 +64,14 @@ class MessagePipeline(
         failure = RenderFailure.RegexFailed(regexResult.message),
         rawText = swipe.text,
       )
-      is DisplayRegexResult.Applied -> renderParsed(swipe, chat, regexResult.text)
+      is DisplayRegexResult.Applied -> renderParsed(swipe, chat, regexResult.text, regexResult.errors)
     }
 
   private suspend fun renderParsed(
     swipe: MessageSwipe,
     chat: Chat,
     transformed: String,
+    regexErrors: List<String>,
   ): RenderedMessage {
     val classified = withContext(dispatcher) { parseAndClassify(swipe.key, transformed) }
     return when (classified) {
@@ -88,6 +90,7 @@ class MessagePipeline(
           htmlHash = classified.htmlHash,
           tree = classified.tree,
           rawText = swipe.text,
+          regexErrors = regexErrors,
         )
       }
     }

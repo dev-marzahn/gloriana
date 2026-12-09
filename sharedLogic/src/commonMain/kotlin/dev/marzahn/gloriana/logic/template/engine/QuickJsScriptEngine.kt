@@ -51,7 +51,16 @@ private class QuickJsSession(private val quickJs: QuickJs, private val limits: S
     limit: Duration,
   ): ScriptResult<RegexOutcome> = call(CallBudget.OwnLimit(limit)) {
     quickJs.evaluate<String>("$FIRST_MATCH(${jsString(pattern)}, ${jsString(flags)}, ${jsString(text)})")
-  }.decoded()
+  }.decodedOutcome()
+
+  override suspend fun regexMatches(
+    pattern: String,
+    flags: String,
+    text: String,
+    limit: Duration,
+  ): ScriptResult<RegexMatchesOutcome> = call(CallBudget.OwnLimit(limit)) {
+    quickJs.evaluate<String>("$ALL_MATCHES(${jsString(pattern)}, ${jsString(flags)}, ${jsString(text)})")
+  }.decodedOutcome()
 
   override fun close() {
     quickJs.close()
@@ -118,6 +127,8 @@ private const val SESSION_CLOSED = "The script session is closed."
 private const val QUICKJS_OUT_OF_MEMORY = "InternalError: out of memory"
 
 private const val FIRST_MATCH = "glorianaFirstMatch"
+private const val ALL_MATCHES = "glorianaAllMatches"
+private const val REGEX_CACHE_LIMIT = 1000
 
 private val FIRST_MATCH_DEFINITION = """
   (() => {
@@ -125,32 +136,104 @@ private val FIRST_MATCH_DEFINITION = """
     const exec = Function.prototype.call.bind(RegExp.prototype.exec);
     const quote = JSON.stringify;
     const asText = String;
+    const objectKeys = Object.keys;
+    const cache = new Map();
+    const mapHas = Function.prototype.call.bind(Map.prototype.has);
+    const mapGet = Function.prototype.call.bind(Map.prototype.get);
+    const mapSet = Function.prototype.call.bind(Map.prototype.set);
+    const mapDelete = Function.prototype.call.bind(Map.prototype.delete);
+    const mapKeys = Function.prototype.call.bind(Map.prototype.keys);
+    const codePointAt = Function.prototype.call.bind(String.prototype.codePointAt);
+    const compile = (pattern, flags) => {
+      const key = flags + '\u0000' + pattern;
+      if (mapHas(cache, key)) {
+        const cached = mapGet(cache, key);
+        mapDelete(cache, key);
+        mapSet(cache, key, cached);
+        cached.lastIndex = 0;
+        return cached;
+      }
+      const compiled = new NewRegExp(pattern, flags);
+      if (cache.size >= $REGEX_CACHE_LIMIT) {
+        const oldest = mapKeys(cache).next().value;
+        mapDelete(cache, oldest);
+      }
+      mapSet(cache, key, compiled);
+      return compiled;
+    };
+    const formatGroups = (found) => {
+      let groups = '';
+      for (let i = 0; i < found.length; i++) {
+        groups += (i === 0 ? '' : ',') + (found[i] === undefined ? 'null' : quote(found[i]));
+      }
+      return groups;
+    };
+    const formatNamed = (found) => {
+      const named = found.groups;
+      if (!named) return '{}';
+      const keys = objectKeys(named);
+      let out = '';
+      for (let i = 0; i < keys.length; i++) {
+        const k = keys[i];
+        const v = named[k];
+        out += (i === 0 ? '' : ',') + quote(k) + ':' + (v === undefined ? 'null' : quote(v));
+      }
+      return '{' + out + '}';
+    };
     const firstMatch = (pattern, flags, input) => {
       let regex;
       try {
-        regex = new NewRegExp(pattern, flags);
+        regex = compile(pattern, flags);
       } catch (e) {
         return '{"kind":"invalid","message":' + quote(asText(e)) + '}';
       }
       const found = exec(regex, input);
       if (found === null) return '{"kind":"none"}';
-      let groups = '';
-      for (let i = 0; i < found.length; i++) {
-        groups += (i === 0 ? '' : ',') + (found[i] === undefined ? 'null' : quote(found[i]));
+      return '{"kind":"match","index":' + found.index + ',"groups":[' + formatGroups(found) + ']}';
+    };
+    const allMatches = (pattern, flags, input) => {
+      let regex;
+      try {
+        regex = compile(pattern, flags);
+      } catch (e) {
+        return '{"kind":"invalid","message":' + quote(asText(e)) + '}';
       }
-      return '{"kind":"match","index":' + found.index + ',"groups":[' + groups + ']}';
+      let out = '';
+      let count = 0;
+      const push = (found) => {
+        out += (count++ === 0 ? '' : ',') + '{"index":' + found.index + ',"groups":[' + formatGroups(found) + '],"namedGroups":' + formatNamed(found) + '}';
+      };
+      if (!regex.global) {
+        const found = exec(regex, input);
+        if (found !== null) push(found);
+      } else {
+        let found;
+        while ((found = exec(regex, input)) !== null) {
+          push(found);
+          if (found[0].length === 0) {
+            const next = regex.lastIndex;
+            if (next >= input.length) break;
+            const step = regex.unicode && codePointAt(input, next) > 0xFFFF ? 2 : 1;
+            regex.lastIndex = next + step;
+          }
+        }
+      }
+      return '{"kind":"matches","matches":[' + out + ']}';
     };
     Object.defineProperty(globalThis, '$FIRST_MATCH', { value: firstMatch });
+    Object.defineProperty(globalThis, '$ALL_MATCHES', { value: allMatches });
   })()
 """.trimIndent()
 
+private const val UNEXPECTED_SCRIPT_OUTPUT = "Unexpected script output."
+
 private val outcomes = Json { classDiscriminator = "kind" }
 
-private fun ScriptResult<String>.decoded(): ScriptResult<RegexOutcome> = when (this) {
+private inline fun <reified T> ScriptResult<String>.decodedOutcome(): ScriptResult<T> = when (this) {
   is ScriptResult.Value -> try {
-    ScriptResult.Value(outcomes.decodeFromString<RegexOutcome>(value))
-  } catch (unreadable: SerializationException) {
-    ScriptResult.Failed(unreadable.message.orEmpty())
+    ScriptResult.Value(outcomes.decodeFromString<T>(value))
+  } catch (_: SerializationException) {
+    ScriptResult.Failed(UNEXPECTED_SCRIPT_OUTPUT)
   }
   is ScriptResult.Stopped -> this
 }

@@ -17,6 +17,7 @@ import dev.marzahn.gloriana.logic.presets.PresetRepository
 import dev.marzahn.gloriana.logic.presets.StoredPreset
 import dev.marzahn.gloriana.logic.prompt.PromptSource
 import dev.marzahn.gloriana.logic.prompt.PromptTarget
+import dev.marzahn.gloriana.logic.regexscripts.ChatRegexScripts
 import dev.marzahn.gloriana.logic.tokens.TokenFactor
 import kotlinx.coroutines.flow.first
 import kotlin.uuid.Uuid
@@ -47,6 +48,7 @@ internal class ReplyPreparation(
   private val secrets: SecretsCheck,
   private val lorebooks: LorebookRepository,
   private val timedStates: LorebookTimedStates,
+  private val regexScripts: ChatRegexScripts,
 ) {
   suspend fun prepare(chatId: Uuid): Preparation =
     chats.chat(chatId).first()?.let { prepared(it) } ?: Preparation.Refused(ReplyStartResult.ChatGone)
@@ -76,6 +78,7 @@ internal class ReplyPreparation(
             lorebooks.lorebooksForChat(chat.id),
             timedStates.of(chat.id),
             chat.characterIds.toSet(),
+            regexScripts = regexScripts.forChat(chat),
           ),
           preset.preset,
           connection.connection,

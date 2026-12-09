@@ -265,7 +265,7 @@ class SummaryEngineTest {
           }
         }
       },
-      transform = SummarySourceTransform { text, _ -> "[transformed]\n$text" },
+      transform = SummarySourceTransform { text, _ -> SummarySourceResult("[transformed]\n$text") },
     ).use { harness ->
       val conn = harness.saveConnection("Chat", "normal")
       assertEquals(SummarySettingsSave.Saved, harness.settings.save(CUJ9_QA_SETTINGS))

@@ -13,9 +13,11 @@ import kotlin.uuid.Uuid
 
 internal const val REGEX_SCRIPTS_TABLE = "regex_scripts"
 internal const val REGEX_SCRIPT_LINKS_TABLE = "regex_script_links"
+internal const val REGEX_TARGET_CONSENT_TABLE = "regex_target_consent"
 
 internal val RegexScriptsEntityType = EntityType(REGEX_SCRIPTS_TABLE)
 internal val RegexScriptLinksEntityType = EntityType(REGEX_SCRIPT_LINKS_TABLE)
+internal val RegexTargetConsentEntityType = EntityType(REGEX_TARGET_CONSENT_TABLE)
 
 internal enum class RegexTargetKind {
   Character,
@@ -66,6 +68,18 @@ internal data class RegexScriptLinkEntity(
     )
   }
 }
+
+@Entity(
+  tableName = REGEX_TARGET_CONSENT_TABLE,
+  primaryKeys = ["targetKind", "targetId"],
+)
+@TypeConverters(RegexScriptConverters::class)
+internal data class RegexTargetConsentEntity(
+  val targetKind: RegexTargetKind,
+  val targetId: Uuid,
+  val allowed: Boolean,
+  val updatedAt: Long,
+)
 
 internal object RegexScriptConverters {
   @TypeConverter

@@ -101,6 +101,7 @@ private class StoredDetails(
   val firedEntries: List<FiredLorebookEntry>,
   val seed: Long? = null,
   val failedLoreKeys: List<FailedLorebookKey> = emptyList(),
+  val failedRegexScripts: List<FailedRegexScript> = emptyList(),
 )
 
 internal fun ContextLog.toEntity(): ContextLogEntity = ContextLogEntity(
@@ -128,6 +129,7 @@ internal fun ContextLog.toEntity(): ContextLogEntity = ContextLogEntity(
       firedEntries = firedEntries,
       seed = seed,
       failedLoreKeys = failedLoreKeys,
+      failedRegexScripts = failedRegexScripts,
     ),
   ),
 )
@@ -145,6 +147,7 @@ internal fun ContextLogEntity.toLog(): ContextLog {
     firedEntries = details.firedEntries,
     seed = details.seed,
     failedLoreKeys = details.failedLoreKeys,
+    failedRegexScripts = details.failedRegexScripts,
   )
 }
 

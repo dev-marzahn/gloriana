@@ -1,5 +1,6 @@
 package dev.marzahn.gloriana.logic.template.ejs
 
+import dev.marzahn.gloriana.logic.template.engine.RegexMatchesOutcome
 import dev.marzahn.gloriana.logic.template.engine.RegexOutcome
 import dev.marzahn.gloriana.logic.template.engine.ScriptEngine
 import dev.marzahn.gloriana.logic.template.engine.ScriptLimits
@@ -44,6 +45,13 @@ class EjsGeneration internal constructor(
 
   suspend fun regex(pattern: String, flags: String, text: String, limit: Duration): ScriptResult<RegexOutcome> =
     sessionForKeys().regex(pattern, flags, text, limit)
+
+  suspend fun regexMatches(
+    pattern: String,
+    flags: String,
+    text: String,
+    limit: Duration,
+  ): ScriptResult<RegexMatchesOutcome> = sessionForKeys().regexMatches(pattern, flags, text, limit)
 
   suspend fun render(field: String, variables: Variables): EjsResult =
     if (EJS_TAG in field) renderTags(field, variables) else EjsResult.Rendered(field, emptyList())

@@ -63,4 +63,23 @@ internal interface RegexScriptDao {
 
   @Query("DELETE FROM $REGEX_SCRIPT_LINKS_TABLE WHERE targetKind = :targetKind AND targetId = :targetId")
   suspend fun deleteLinksTo(targetKind: RegexTargetKind, targetId: Uuid)
+
+  @Query(
+    "SELECT allowed FROM $REGEX_TARGET_CONSENT_TABLE WHERE targetKind = :targetKind AND targetId = :targetId",
+  )
+  fun observeTargetAllowed(targetKind: RegexTargetKind, targetId: Uuid): Flow<Boolean?>
+
+  @Query(
+    "SELECT allowed FROM $REGEX_TARGET_CONSENT_TABLE WHERE targetKind = :targetKind AND targetId = :targetId",
+  )
+  suspend fun isTargetAllowed(targetKind: RegexTargetKind, targetId: Uuid): Boolean?
+
+  @Query("SELECT * FROM $REGEX_TARGET_CONSENT_TABLE WHERE targetKind = :targetKind AND targetId = :targetId")
+  suspend fun findTargetConsent(targetKind: RegexTargetKind, targetId: Uuid): RegexTargetConsentEntity?
+
+  @Upsert
+  suspend fun upsertTargetConsent(consent: RegexTargetConsentEntity)
+
+  @Query("DELETE FROM $REGEX_TARGET_CONSENT_TABLE WHERE targetKind = :targetKind AND targetId = :targetId")
+  suspend fun deleteTargetConsent(targetKind: RegexTargetKind, targetId: Uuid)
 }

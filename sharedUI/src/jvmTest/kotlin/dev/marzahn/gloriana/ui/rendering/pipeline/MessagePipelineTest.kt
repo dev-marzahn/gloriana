@@ -217,6 +217,24 @@ class MessagePipelineTest {
   }
 
   @Test
+  fun `good and broken display scripts keep good output and report broken error`() = runTest {
+    val regex = DisplayRegex { swipe, _ ->
+      DisplayRegexResult.Applied(
+        text = swipe.text.replace("[card]", "<b>card</b>"),
+        errors = listOf("Broken: SyntaxError"),
+      )
+    }
+    val pipeline = MessagePipeline(displayRegex = regex, dispatcher = StandardTestDispatcher(testScheduler))
+    val swipe = MessageSwipe(messageId = MessageA, swipeIndex = 0, text = "Here is [card]")
+
+    val rendered = assertIs<RenderedMessage.Rendered>(pipeline.render(swipe, TestChat))
+    assertEquals(Tier.Native, rendered.tier)
+    assertTrue("<b>card</b>" in rendered.html, rendered.html)
+    assertEquals(listOf("Broken: SyntaxError"), rendered.regexErrors)
+    assertEquals("Here is [card]", rendered.rawText)
+  }
+
+  @Test
   fun `empty message renders as native without failure`() = runTest {
     val pipeline = MessagePipeline(dispatcher = StandardTestDispatcher(testScheduler))
     val swipe = MessageSwipe(messageId = MessageA, swipeIndex = 0, text = "")

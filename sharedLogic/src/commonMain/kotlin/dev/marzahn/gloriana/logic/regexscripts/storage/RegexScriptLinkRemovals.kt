@@ -15,11 +15,16 @@ internal class RegexScriptLinkRemovals(
 
   private suspend fun removeLinksTo(kind: RegexTargetKind, targetId: Uuid) {
     val links = dao.linksTo(kind, targetId)
-    if (links.isEmpty()) return
-    dao.deleteLinksTo(kind, targetId)
-    tombstones.record(
-      RegexScriptLinksEntityType,
-      *links.map { RowKey.JoinRow(it.scriptId, it.targetId) }.toTypedArray(),
-    )
+    if (links.isNotEmpty()) {
+      dao.deleteLinksTo(kind, targetId)
+      tombstones.record(
+        RegexScriptLinksEntityType,
+        *links.map { RowKey.JoinRow(it.scriptId, it.targetId) }.toTypedArray(),
+      )
+    }
+    if (dao.findTargetConsent(kind, targetId) != null) {
+      dao.deleteTargetConsent(kind, targetId)
+      tombstones.record(RegexTargetConsentEntityType, RowKey.Row(targetId))
+    }
   }
 }

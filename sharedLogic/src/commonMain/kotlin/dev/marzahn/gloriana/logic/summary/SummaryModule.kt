@@ -19,7 +19,6 @@ val summaryModule = module {
   single { SnippetWrites(get(), get(), get(), get(), get()) }
   single { WindowTokenCounter(get(), get(), get()) }
   single { SnippetRepository(get(), get(), get(), get(), get(), get()) }
-  single<SummarySourceTransform> { SummarySourceTransform.Identity }
   single {
     SummaryRequester(
       characters = get(),

@@ -46,9 +46,11 @@ import dev.marzahn.gloriana.logic.presets.storage.PresetDao
 import dev.marzahn.gloriana.logic.presets.storage.PresetEntity
 import dev.marzahn.gloriana.logic.presets.storage.PresetEntryEntity
 import dev.marzahn.gloriana.logic.presets.storage.PresetGroupEntity
+import dev.marzahn.gloriana.logic.regexscripts.storage.AddRegexTargetConsent
 import dev.marzahn.gloriana.logic.regexscripts.storage.RegexScriptDao
 import dev.marzahn.gloriana.logic.regexscripts.storage.RegexScriptEntity
 import dev.marzahn.gloriana.logic.regexscripts.storage.RegexScriptLinkEntity
+import dev.marzahn.gloriana.logic.regexscripts.storage.RegexTargetConsentEntity
 import dev.marzahn.gloriana.logic.rendering.storage.ChatBlockStateEntity
 import dev.marzahn.gloriana.logic.rendering.storage.ChatScriptsAllowedEntity
 import dev.marzahn.gloriana.logic.rendering.storage.ChatTierOverrideEntity
@@ -67,7 +69,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 
 internal const val DATABASE_FILE_NAME = "library.db"
-internal const val DATABASE_VERSION = 16
+internal const val DATABASE_VERSION = 17
 
 @Database(
   entities = [
@@ -95,6 +97,7 @@ internal const val DATABASE_VERSION = 16
     SnippetEntity::class,
     RegexScriptEntity::class,
     RegexScriptLinkEntity::class,
+    RegexTargetConsentEntity::class,
     MessageTierOverrideEntity::class,
     ChatTierOverrideEntity::class,
     ChatScriptsAllowedEntity::class,
@@ -160,6 +163,7 @@ internal val migrations: List<Migration> =
     AddSnippets,
     StoreSnippetStaleMark,
     AddAdvancedRendering,
+    AddRegexTargetConsent,
   )
 
 internal fun RoomDatabase.Builder<GlorianaDatabase>.buildGlorianaDatabase(

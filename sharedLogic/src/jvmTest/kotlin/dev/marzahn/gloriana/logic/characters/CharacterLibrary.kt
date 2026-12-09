@@ -18,6 +18,8 @@ import dev.marzahn.gloriana.logic.lorebook.Lorebook
 import dev.marzahn.gloriana.logic.lorebook.cardLorebookStore
 import dev.marzahn.gloriana.logic.lorebook.storage.LorebookLinkSaves
 import dev.marzahn.gloriana.logic.personas.PersonaLibrary
+import dev.marzahn.gloriana.logic.regexscripts.CardRegexScripts
+import dev.marzahn.gloriana.logic.regexscripts.storage.RegexScriptRepository
 import dev.marzahn.gloriana.logic.storage.GlorianaDatabase
 import dev.marzahn.gloriana.logic.storage.LogsOfChats
 import dev.marzahn.gloriana.logic.storage.TestClock
@@ -69,6 +71,8 @@ class CharacterLibrary(
   )
   private val cardLorebooks =
     database.cardLorebookStore(updatedAt, faults, PersonaLibrary(directory, database, faults).lookup)
+  val regexScripts = RegexScriptRepository(database, database.regexScriptDao(), updatedAt, tombstones)
+  private val cardRegexScripts = CardRegexScripts(regexScripts, UuidV7IdFactory)
   internal val writes = CharacterWrites(
     database,
     UuidV7IdFactory,
@@ -80,6 +84,7 @@ class CharacterLibrary(
     faults,
     logs,
     cardLorebooks,
+    cardRegexScripts,
   )
   val repository = CharacterRepository(
     dao = database.characterDao(),
@@ -89,6 +94,7 @@ class CharacterLibrary(
     hold = hold,
     assetLock = lock,
     cardLorebooks = cardLorebooks,
+    cardRegexScripts = cardRegexScripts,
   )
   private val lorebookLinks = LorebookLinkSaves(database.attachmentRows(updatedAt))
   val saves = CharacterSaves(writes, JvmAvatarFiles(assets), lock, lorebookLinks)

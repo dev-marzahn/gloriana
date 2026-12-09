@@ -183,6 +183,49 @@ class QuickJsScriptEngineTest {
     }
 
   @Test
+  fun regexMatchesFindsGlobalAndNamedGroupsAndStopsOnTimeout() = withSession { session ->
+    assertEquals(
+      ScriptResult.Value(
+        RegexMatchesOutcome.Matches(
+          listOf(
+            RegexMatch(index = 0, groups = listOf("a=1", "a", "1"), namedGroups = mapOf("k" to "a", "v" to "1")),
+            RegexMatch(index = 4, groups = listOf("b=2", "b", "2"), namedGroups = mapOf("k" to "b", "v" to "2")),
+          ),
+        ),
+      ),
+      session.regexMatches("(?<k>\\w+)=(?<v>\\d+)", "g", "a=1 b=2", limit = 20.milliseconds),
+    )
+    assertEquals(
+      ScriptResult.Value(
+        RegexMatchesOutcome.Matches(
+          listOf(
+            RegexMatch(index = 0, groups = listOf("a=1", "a", "1"), namedGroups = mapOf("k" to "a", "v" to "1")),
+          ),
+        ),
+      ),
+      session.regexMatches("(?<k>\\w+)=(?<v>\\d+)", "", "a=1 b=2", limit = 20.milliseconds),
+    )
+    assertEquals(
+      ScriptResult.Value(
+        RegexMatchesOutcome.Matches(
+          listOf(
+            RegexMatch(index = 0, groups = listOf("")),
+            RegexMatch(index = 1, groups = listOf("")),
+            RegexMatch(index = 2, groups = listOf("")),
+          ),
+        ),
+      ),
+      session.regexMatches("", "g", "ab", limit = 20.milliseconds),
+    )
+    assertEquals(
+      ScriptResult.OutOfTime,
+      session.regexMatches("(a+)+$", "g", "a".repeat(40) + "b", limit = 20.milliseconds),
+    )
+    val invalid = session.regexMatches("[unclosed", "g", "text", limit = 20.milliseconds)
+    assertIs<RegexMatchesOutcome.InvalidPattern>(assertIs<ScriptResult.Value<RegexMatchesOutcome>>(invalid).value)
+  }
+
+  @Test
   fun sessionsShareNoGlobals() = runBlocking {
     engine.open(limits()).use { first ->
       engine.open(limits()).use { second ->

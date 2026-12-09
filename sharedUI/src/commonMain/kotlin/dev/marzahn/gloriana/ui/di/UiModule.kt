@@ -58,6 +58,8 @@ import dev.marzahn.gloriana.ui.settings.shortcuts.shortcutsUiModule
 import dev.marzahn.gloriana.ui.settings.summary.summarySettingsUiModule
 import dev.marzahn.gloriana.ui.settings.tavo.tavoImportUiModule
 import dev.marzahn.gloriana.ui.presets.presetsUiModule
+import dev.marzahn.gloriana.ui.rendering.pipeline.DisplayRegex
+import dev.marzahn.gloriana.ui.rendering.pipeline.LibraryDisplayRegex
 import dev.marzahn.gloriana.ui.settings.SettingsRoute
 import dev.marzahn.gloriana.ui.settings.SettingsScreen
 import dev.marzahn.gloriana.ui.settings.SettingsViewModel
@@ -108,6 +110,7 @@ val uiModule = module {
   single<SummaryWarningDismissals>()
   single<ChatPageSource>()
   single<LibraryChatList>() bind ChatListSource::class
+  single<LibraryDisplayRegex>() bind DisplayRegex::class
   viewModel<ChatsViewModel>()
   viewModel<ChatViewModel>()
   viewModel<StartChatViewModel>()

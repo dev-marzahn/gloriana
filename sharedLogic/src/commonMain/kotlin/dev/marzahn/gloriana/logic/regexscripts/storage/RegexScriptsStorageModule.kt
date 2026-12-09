@@ -8,5 +8,6 @@ import org.koin.dsl.module
 internal val regexScriptsStorageModule = module {
   single { get<GlorianaDatabase>().regexScriptDao() }
   single { RegexScriptRepository(get(), get(), get(), get()) }
+  single { RegexTargetConsent(get(), get(), get()) }
   single { RegexScriptLinkRemovals(get(), get()) } bind RegexScriptLinkRemoval::class
 }

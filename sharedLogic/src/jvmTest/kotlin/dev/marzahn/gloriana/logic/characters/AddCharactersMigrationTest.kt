@@ -74,6 +74,7 @@ class AddCharactersMigrationTest {
         Faults.None,
         {},
         cardLorebooks,
+        CardRegexScriptStore.None,
       )
       val id = writes.insert(content)
       database.tombstoneDao().all().map { it.rowKey } to database.characterDao().rows(id)?.stored()
