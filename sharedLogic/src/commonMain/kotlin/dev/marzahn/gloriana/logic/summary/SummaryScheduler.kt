@@ -4,6 +4,7 @@ import dev.marzahn.gloriana.logic.app.ProblemLog
 import dev.marzahn.gloriana.logic.app.failingAs
 import dev.marzahn.gloriana.logic.tasks.TaskNotice
 import dev.marzahn.gloriana.logic.tasks.TaskRunner
+import dev.marzahn.gloriana.logic.tasks.ranOutOfBackgroundTime
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.Flow
@@ -82,12 +83,13 @@ class SummaryScheduler internal constructor(
         } else {
           state.recordChatFailure(chatId, SummaryFailure.BackgroundTimeRanOut)
         }
+        queue.releaseIfCurrent(chatId, token)
       },
     ) {
       try {
         drainChat(chatId, token, initialWork) { currentStep = it }
       } catch (ended: CancellationException) {
-        withContext(NonCancellable) { queue.releaseIfCurrent(chatId, token) }
+        if (!ended.ranOutOfBackgroundTime) withContext(NonCancellable) { queue.releaseIfCurrent(chatId, token) }
         throw ended
       }
     }
