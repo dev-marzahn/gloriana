@@ -11,28 +11,26 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
+import dev.marzahn.gloriana.ui.characters.CharacterMetaRow
 import dev.marzahn.gloriana.ui.characters.CharacterPicture
 import dev.marzahn.gloriana.ui.characters.fields.FieldContent
 import dev.marzahn.gloriana.ui.characters.fields.rememberFieldBlocks
-import dev.marzahn.gloriana.ui.characters.CharacterMetaRow
+import dev.marzahn.gloriana.ui.characters.opensFullScreenAvatar
 import dev.marzahn.gloriana.ui.chats.StartChatButton
 import dev.marzahn.gloriana.ui.components.GlorianaButton
 import dev.marzahn.gloriana.ui.components.GlorianaSheet
-import dev.marzahn.gloriana.ui.components.tappable
 import dev.marzahn.gloriana.ui.resources.Res
-import dev.marzahn.gloriana.ui.resources.avatar_full_screen
 import dev.marzahn.gloriana.ui.resources.ic_arrow_forward_20
 import dev.marzahn.gloriana.ui.resources.open
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import org.jetbrains.compose.resources.stringResource
 import kotlin.uuid.Uuid
 
-private val PreviewAvatarWidth = 120.dp
-private val PreviewAvatarHeight = 160.dp
+private val PreviewAvatarWidth = 72.dp
+private val PreviewAvatarHeight = 96.dp
 private val ButtonHeight = 48.dp
 
 data class CharacterPreview(
@@ -62,19 +60,14 @@ fun PreviewSheet(
         .weight(1f, fill = false)
         .verticalScroll(rememberScrollState()),
     ) {
-      Row(horizontalArrangement = Arrangement.spacedBy(spacing.s16)) {
-        val avatarLabel = stringResource(Res.string.avatar_full_screen, preview.name)
-        val opens = if (preview.avatarPath != null) {
-          Modifier.tappable(shape, Role.Image, avatarLabel, onClick = onAvatar)
-        } else {
-          Modifier
-        }
-        CharacterPicture(
-          preview.id,
-          preview.name,
-          preview.avatarPath,
-          Modifier.size(PreviewAvatarWidth, PreviewAvatarHeight).clip(shape).then(opens),
-        )
+      Row(
+        horizontalArrangement = Arrangement.spacedBy(spacing.s16),
+        verticalAlignment = Alignment.CenterVertically,
+      ) {
+        val avatar = Modifier
+          .size(PreviewAvatarWidth, PreviewAvatarHeight)
+          .opensFullScreenAvatar(preview.avatarPath, preview.name, shape, onAvatar)
+        CharacterPicture(preview.id, preview.name, preview.avatarPath, avatar)
         Column(Modifier.weight(1f)) {
           Text(preview.name, style = GlorianaTheme.type.material.headlineSmall, color = colors.text)
           CharacterMetaRow(preview.creator, preview.version)

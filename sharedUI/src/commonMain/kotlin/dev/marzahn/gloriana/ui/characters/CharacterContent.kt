@@ -15,8 +15,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.text
 import androidx.compose.ui.text.AnnotatedString
@@ -45,13 +43,11 @@ import dev.marzahn.gloriana.ui.components.Skeleton
 import dev.marzahn.gloriana.ui.components.SkeletonBlock
 import dev.marzahn.gloriana.ui.components.SkeletonSurface
 import dev.marzahn.gloriana.ui.components.boldThenPlain
-import dev.marzahn.gloriana.ui.components.tappable
 import dev.marzahn.gloriana.ui.files.ExportState
 import dev.marzahn.gloriana.ui.files.exportNote
 import dev.marzahn.gloriana.ui.lists.ScrollViewport
 import dev.marzahn.gloriana.ui.lorebooks.attach.LorebooksNotLoadedNote
 import dev.marzahn.gloriana.ui.resources.Res
-import dev.marzahn.gloriana.ui.resources.avatar_full_screen
 import dev.marzahn.gloriana.ui.resources.delete
 import dev.marzahn.gloriana.ui.resources.delete_this_character
 import dev.marzahn.gloriana.ui.resources.delete_unread_failed
@@ -199,13 +195,7 @@ private fun Header(page: CharacterPageState.Shown, actions: PageActions) {
   }
   DetailHeader(
     tile = {
-      val avatarLabel = stringResource(Res.string.avatar_full_screen, name)
-      val opens = if (page.avatarPath != null) {
-        Modifier.tappable(shape, Role.Image, avatarLabel, onClick = actions.onAvatar)
-      } else {
-        Modifier
-      }
-      val framed = Modifier.size(HeaderAvatar).clip(shape).then(opens)
+      val framed = Modifier.size(HeaderAvatar).opensFullScreenAvatar(page.avatarPath, name, shape, actions.onAvatar)
       CharacterPicture(page.edited.pictureId, name, page.avatarPath, framed)
     },
     name = PageName.of(name, stringResource(Res.string.new_character)),

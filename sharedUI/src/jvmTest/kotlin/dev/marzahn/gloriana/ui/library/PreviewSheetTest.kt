@@ -3,8 +3,11 @@ package dev.marzahn.gloriana.ui.library
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.getBoundsInRoot
@@ -18,6 +21,7 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.height
+import androidx.compose.ui.unit.width
 import dev.marzahn.gloriana.ui.characters.waitFor
 import dev.marzahn.gloriana.ui.components.SheetPhoneViewportHeight
 import dev.marzahn.gloriana.ui.components.SheetPhoneWidth
@@ -32,6 +36,7 @@ import dev.marzahn.gloriana.ui.resources.start_chat
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import dev.marzahn.gloriana.ui.theme.WidthClass
 import org.jetbrains.compose.resources.getString
+import kotlin.math.abs
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -39,8 +44,13 @@ import kotlin.test.assertTrue
 import kotlin.uuid.Uuid
 
 private const val NAME = "Tamsin"
+private const val LONG_NAME =
+  "Tamsin of the Outer Breakwater and the Northern Lighthouse Guild"
 private const val CREATOR = "Wren"
+private const val LONG_CREATOR = "Wren of the Harbour Cartographers Collective"
 private const val VERSION = "2.1"
+private const val LONG_VERSION = "2026.12-extended-harbour-edition"
+private const val AVATAR_PATH = "missing-preview-avatar.png"
 private const val SHORT_DESCRIPTION = "Harbour pilot."
 private const val OPENING_LINE = "Opening line of the long harbour chronicle."
 private const val CLOSING_LINE = "Final line at the very end of the chronicle."
@@ -53,8 +63,10 @@ private val ShortViewportHeight = 640.dp
 private val TallViewportHeight = 900.dp
 private val GapTolerance = 2.dp
 private val SectionGap = 16.dp
-private val ExpectedAvatarHeight = 160.dp
+private val ExpectedAvatarWidth = 72.dp
+private val ExpectedAvatarHeight = 96.dp
 private val ExpectedButtonHeight = 48.dp
+private val AvatarMatcher = SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Image)
 
 @OptIn(ExperimentalTestApi::class)
 class PreviewSheetTest {
@@ -66,27 +78,34 @@ class PreviewSheetTest {
     add(CLOSING_LINE)
   }.joinToString("\n\n")
 
-  private fun preview(description: String): CharacterPreview = CharacterPreview(
+  private fun preview(
+    description: String,
+    name: String = NAME,
+    creator: String = CREATOR,
+    version: String = VERSION,
+    avatarPath: String? = null,
+  ): CharacterPreview = CharacterPreview(
     id = Uuid.random(),
-    name = NAME,
-    creator = CREATOR,
-    version = VERSION,
+    name = name,
+    creator = creator,
+    version = version,
     description = description,
-    avatarPath = null,
+    avatarPath = avatarPath,
   )
 
   private fun ComposeUiTest.showPreview(
     width: Dp,
-    description: String,
+    preview: CharacterPreview,
     modifier: Modifier = Modifier,
+    onAvatar: () -> Unit = {},
     onDismiss: () -> Unit = {},
   ) {
     setContent {
       GlorianaTheme(widthClass = WidthClass.of(width)) {
         PreviewSheet(
-          preview = preview(description),
+          preview = preview,
           onOpen = {},
-          onAvatar = {},
+          onAvatar = onAvatar,
           onDismiss = onDismiss,
           modifier = modifier,
         )
@@ -94,15 +113,45 @@ class PreviewSheetTest {
     }
   }
 
+  private fun ComposeUiTest.assertHeaderCentred(name: String, creator: String, expectTextTaller: Boolean) {
+    val avatarBounds = onNode(AvatarMatcher).assertIsDisplayed().getBoundsInRoot()
+    val nameBounds = onNodeWithText(name).assertIsDisplayed().getBoundsInRoot()
+    val metaBounds = onNodeWithText(creator, substring = true).assertIsDisplayed().getBoundsInRoot()
+    val descriptionBounds = onNodeWithText(SHORT_DESCRIPTION).assertIsDisplayed().getBoundsInRoot()
+
+    val textHeight = metaBounds.bottom - nameBounds.top
+    if (expectTextTaller) {
+      assertTrue(
+        textHeight > avatarBounds.height,
+        "Expected long name and meta ($textHeight) taller than avatar (${avatarBounds.height})",
+      )
+    } else {
+      assertTrue(textHeight < avatarBounds.height, "Expected short text ($textHeight) shorter than avatar")
+    }
+    val avatarCenterY = (avatarBounds.top + avatarBounds.bottom) / 2
+    val textCenterY = (nameBounds.top + metaBounds.bottom) / 2
+    val centerDelta = abs((avatarCenterY - textCenterY).value).dp
+    assertTrue(
+      centerDelta <= GapTolerance,
+      "Avatar ($avatarCenterY) and text ($textCenterY) should be vertically centred, delta $centerDelta",
+    )
+    val rowBottom = if (expectTextTaller) metaBounds.bottom else avatarBounds.bottom
+    val descriptionGap = descriptionBounds.top - rowBottom
+    assertTrue(
+      descriptionGap in (SectionGap - GapTolerance)..(SectionGap + GapTolerance),
+      "Description should start 16 dp below header row, got $descriptionGap",
+    )
+  }
+
   private fun assertShortDescriptionKeepsCompactLayout(width: Dp) =
     runSkikoComposeUiTest(Size(width.value, TallViewportHeight.value), Density(1f)) {
       val startChat = getString(Res.string.start_chat)
       val open = getString(Res.string.open)
       var dismissed = false
-      showPreview(width, SHORT_DESCRIPTION, onDismiss = { dismissed = true })
+      showPreview(width, preview(SHORT_DESCRIPTION, avatarPath = AVATAR_PATH), onDismiss = { dismissed = true })
       waitFor(hasText(SHORT_DESCRIPTION))
 
-      val nameBounds = onNodeWithText(NAME).assertIsDisplayed().getBoundsInRoot()
+      val avatarBounds = onNode(AvatarMatcher).assertIsDisplayed().getBoundsInRoot()
       val descriptionBounds = onNodeWithText(SHORT_DESCRIPTION).assertIsDisplayed().getBoundsInRoot()
       val startBounds = onNodeWithText(startChat).assertIsDisplayed().getBoundsInRoot()
       val openBounds = onNodeWithText(open).assertIsDisplayed().getBoundsInRoot()
@@ -115,7 +164,7 @@ class PreviewSheetTest {
       assertEquals(startBounds.top, openBounds.top, "Action buttons must share one row")
       val expectedHeight =
         ExpectedAvatarHeight + SectionGap + descriptionBounds.height + SectionGap + ExpectedButtonHeight
-      val totalHeight = startBounds.bottom - nameBounds.top
+      val totalHeight = startBounds.bottom - avatarBounds.top
       assertTrue(
         totalHeight in (expectedHeight - GapTolerance)..(expectedHeight + GapTolerance),
         "Short description sheet should match compact height $expectedHeight, got $totalHeight",
@@ -127,11 +176,67 @@ class PreviewSheetTest {
     }
 
   @Test
+  fun previewAvatarIs72By96AndTappable() =
+    runSkikoComposeUiTest(Size(SheetPhoneWidth.value, TallViewportHeight.value), Density(1f)) {
+      var opened = false
+      showPreview(SheetPhoneWidth, preview(SHORT_DESCRIPTION, avatarPath = AVATAR_PATH), onAvatar = { opened = true })
+      waitFor(hasText(SHORT_DESCRIPTION))
+
+      val avatarNode = onNode(AvatarMatcher).assertIsDisplayed()
+      val bounds = avatarNode.getBoundsInRoot()
+      assertTrue(
+        bounds.width in (ExpectedAvatarWidth - GapTolerance)..(ExpectedAvatarWidth + GapTolerance),
+        "Preview avatar width should be $ExpectedAvatarWidth, got ${bounds.width}",
+      )
+      assertTrue(
+        bounds.height in (ExpectedAvatarHeight - GapTolerance)..(ExpectedAvatarHeight + GapTolerance),
+        "Preview avatar height should be $ExpectedAvatarHeight, got ${bounds.height}",
+      )
+
+      avatarNode.performClick()
+      assertTrue(opened, "Tapping the preview avatar should open full screen")
+    }
+
+  @Test
+  fun letterAvatarIsNotTappable() =
+    runSkikoComposeUiTest(Size(SheetPhoneWidth.value, TallViewportHeight.value), Density(1f)) {
+      showPreview(SheetPhoneWidth, preview(SHORT_DESCRIPTION, avatarPath = null))
+      waitFor(hasText(SHORT_DESCRIPTION))
+
+      onNode(AvatarMatcher).assertDoesNotExist()
+    }
+
+  @Test
+  fun avatarAndTextCenterVerticallyWhenAvatarIsTaller() =
+    runSkikoComposeUiTest(Size(SheetPhoneWidth.value, TallViewportHeight.value), Density(1f)) {
+      showPreview(SheetPhoneWidth, preview(SHORT_DESCRIPTION, avatarPath = AVATAR_PATH))
+      waitFor(hasText(SHORT_DESCRIPTION))
+
+      assertHeaderCentred(NAME, CREATOR, expectTextTaller = false)
+    }
+
+  @Test
+  fun avatarAndTextCenterVerticallyWhenTextBlockIsTaller() =
+    runSkikoComposeUiTest(Size(SheetPhoneWidth.value, TallViewportHeight.value), Density(1f)) {
+      val item = preview(
+        SHORT_DESCRIPTION,
+        name = LONG_NAME,
+        creator = LONG_CREATOR,
+        version = LONG_VERSION,
+        avatarPath = AVATAR_PATH,
+      )
+      showPreview(SheetPhoneWidth, item)
+      waitFor(hasText(SHORT_DESCRIPTION))
+
+      assertHeaderCentred(LONG_NAME, LONG_CREATOR, expectTextTaller = true)
+    }
+
+  @Test
   fun longDescriptionOpensPartiallyExpandedAndExpandsOnDragUp() =
     runSkikoComposeUiTest(Size(SheetPhoneWidth.value, SheetPhoneViewportHeight.value), Density(1f)) {
       val startChat = getString(Res.string.start_chat)
       val open = getString(Res.string.open)
-      showPreview(SheetPhoneWidth, longDescription())
+      showPreview(SheetPhoneWidth, preview(longDescription()))
       waitFor(hasText(OPENING_LINE))
 
       onNodeWithText(NAME).assertPartialIn(SheetPhoneViewportHeight)
@@ -167,7 +272,7 @@ class PreviewSheetTest {
   fun longDescriptionExpandsOnScrollingDescription() =
     runSkikoComposeUiTest(Size(SheetPhoneWidth.value, SheetPhoneViewportHeight.value), Density(1f)) {
       val startChat = getString(Res.string.start_chat)
-      showPreview(SheetPhoneWidth, longDescription())
+      showPreview(SheetPhoneWidth, preview(longDescription()))
       waitFor(hasText(OPENING_LINE))
 
       onNodeWithText(NAME).assertPartialIn(SheetPhoneViewportHeight)
@@ -184,7 +289,7 @@ class PreviewSheetTest {
   fun longDescriptionCollapsesThenDismissesOnDragDown() =
     runSkikoComposeUiTest(Size(SheetPhoneWidth.value, SheetPhoneViewportHeight.value), Density(1f)) {
       var dismissed = false
-      showPreview(SheetPhoneWidth, longDescription(), onDismiss = { dismissed = true })
+      showPreview(SheetPhoneWidth, preview(longDescription()), onDismiss = { dismissed = true })
       waitFor(hasText(OPENING_LINE))
 
       expandByDrag(onNodeWithText(NAME), SheetPhoneViewportHeight)
@@ -219,7 +324,7 @@ class PreviewSheetTest {
           append("Note ${index + 1}: Tamsin guides vessels past the breakwater in every tide.\n\n")
         }
       }
-      showPreview(SheetPhoneWidth, description, modifier = Modifier.testTag(SHEET_BODY_TAG))
+      showPreview(SheetPhoneWidth, preview(description), modifier = Modifier.testTag(SHEET_BODY_TAG))
       waitFor(hasText(DETAILS_SUMMARY))
 
       onNodeWithText(NAME).assertPartialIn(SheetPhoneViewportHeight)
@@ -262,7 +367,7 @@ class PreviewSheetTest {
     runSkikoComposeUiTest(Size(TabletWidth.value, ShortViewportHeight.value), Density(1f)) {
       val startChat = getString(Res.string.start_chat)
       val open = getString(Res.string.open)
-      showPreview(TabletWidth, longDescription())
+      showPreview(TabletWidth, preview(longDescription()))
       waitFor(hasText(OPENING_LINE))
 
       val nameBefore = onNodeWithText(NAME).assertIsDisplayed().getBoundsInRoot()
