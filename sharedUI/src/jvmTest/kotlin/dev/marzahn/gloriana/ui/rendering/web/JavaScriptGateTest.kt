@@ -122,7 +122,7 @@ class JavaScriptGateTest {
     val first = failingGate.evaluate()
     assertEquals(JavaScriptGateStatus.ProbeFailed, first.status)
     assertFalse(first.allowsJavaScript(requested = true))
-    assertEquals(false, store.readCachedResult("131.0.6778.200"))
+    assertEquals(false, store.readCachedResult(probeCacheKey("131.0.6778.200", AndroidWebViewSelfProbe.PROBE_REVISION)))
 
     val second = failingGate.evaluate()
     assertEquals(JavaScriptGateStatus.ProbeFailed, second.status)
@@ -148,14 +148,15 @@ class JavaScriptGateTest {
       },
     )
 
+    val key = probeCacheKey("131.0.6778.200", AndroidWebViewSelfProbe.PROBE_REVISION)
     assertEquals(JavaScriptGateStatus.ProbeFailed, gate.evaluate().status)
-    assertNull(store.readCachedResult("131.0.6778.200"))
+    assertNull(store.readCachedResult(key))
 
     assertEquals(JavaScriptGateStatus.ProbeFailed, gate.evaluate().status)
-    assertNull(store.readCachedResult("131.0.6778.200"))
+    assertNull(store.readCachedResult(key))
 
     assertEquals(JavaScriptGateStatus.Allowed, gate.evaluate().status)
-    assertEquals(true, store.readCachedResult("131.0.6778.200"))
+    assertEquals(true, store.readCachedResult(key))
     assertEquals(3, attempts)
   }
 
@@ -287,20 +288,78 @@ class JavaScriptGateTest {
   }
 
   @Test
+  fun probeRerunsWhenProbeRevisionChanges() = runTest {
+    val store = InMemoryProbeResultStore()
+    var probeCalls = 0
+    val rev1 = VersionedJavaScriptGate(
+      supportsRequiredFeatures = { true },
+      currentVersion = { "133.0.6943.137" },
+      minimumVersion = AndroidWebViewHardening.MINIMUM_ANDROID_WEBVIEW_VERSION,
+      probeResultStore = store,
+      runSelfProbe = {
+        probeCalls += 1
+        SelfProbeOutcome.Failed
+      },
+      probeRevision = 1,
+    )
+    assertEquals(JavaScriptGateStatus.ProbeFailed, rev1.evaluate().status)
+    assertEquals(1, probeCalls)
+
+    val rev2 = VersionedJavaScriptGate(
+      supportsRequiredFeatures = { true },
+      currentVersion = { "133.0.6943.137" },
+      minimumVersion = AndroidWebViewHardening.MINIMUM_ANDROID_WEBVIEW_VERSION,
+      probeResultStore = store,
+      runSelfProbe = {
+        probeCalls += 1
+        SelfProbeOutcome.Passed
+      },
+      probeRevision = 2,
+    )
+    assertEquals(JavaScriptGateStatus.Allowed, rev2.evaluate().status)
+    assertEquals(2, probeCalls)
+  }
+
+  @Test
+  fun probeHeadersDeriveFromDocumentCspOverridingOnlyFrameDirectives() {
+    val probeCsp = AndroidWebViewSelfProbe.ProbeHeaders["Content-Security-Policy"]
+    assertEquals(AndroidWebViewSelfProbe.ProbeContentSecurityPolicy, probeCsp)
+    assertTrue(probeCsp!!.contains("sandbox allow-scripts;"))
+    assertTrue(probeCsp.contains("frame-src about:;"))
+    assertTrue(probeCsp.contains("child-src about:;"))
+    assertFalse(probeCsp.contains("frame-src 'none'"))
+    assertFalse(probeCsp.contains("child-src 'none'"))
+  }
+
+  @Test
   fun selfProbeDetectsLeakedApisInMainAndAboutBlankChildFrame() = runBlocking {
     val app = koinApplication { modules(scriptEngineModule) }
     try {
       app.koin.get<ScriptEngine>().open(ProbeScriptLimits).use { session ->
         val passing = assertIs<ScriptResult.Value<String>>(
-          session.evaluate(probeHarness(applyStartScriptToChild = true)),
+          session.evaluate(probeHarness(ChildFrameMode.Hardened)),
         )
         assertTrue(AndroidWebViewSelfProbe.isPassedResult(passing.value), "Unexpected probe output: ${passing.value}")
 
         val leakingChild = assertIs<ScriptResult.Value<String>>(
-          session.evaluate(probeHarness(applyStartScriptToChild = false)),
+          session.evaluate(probeHarness(ChildFrameMode.Leaking)),
         )
         assertFalse(AndroidWebViewSelfProbe.isPassedResult(leakingChild.value))
         assertTrue(leakingChild.value.contains("child:RTCPeerConnection"))
+
+        val crossOriginIsolatedChild = assertIs<ScriptResult.Value<String>>(
+          session.evaluate(probeHarness(ChildFrameMode.CrossOrigin)),
+        )
+        assertTrue(
+          AndroidWebViewSelfProbe.isPassedResult(crossOriginIsolatedChild.value),
+          "Unexpected probe output: ${crossOriginIsolatedChild.value}",
+        )
+
+        val unexpectedChildError = assertIs<ScriptResult.Value<String>>(
+          session.evaluate(probeHarness(ChildFrameMode.UnexpectedError)),
+        )
+        assertFalse(AndroidWebViewSelfProbe.isPassedResult(unexpectedChildError.value))
+        assertTrue(unexpectedChildError.value.contains("child:ERR:TypeError"))
       }
     } finally {
       app.close()
@@ -317,7 +376,14 @@ class JavaScriptGateTest {
   }
 }
 
-private fun probeHarness(applyStartScriptToChild: Boolean): String = """
+private enum class ChildFrameMode {
+  Hardened,
+  Leaking,
+  CrossOrigin,
+  UnexpectedError,
+}
+
+private fun probeHarness(mode: ChildFrameMode): String = """
   function makeEnv() {
     var env = {
       RTCPeerConnection: function() {},
@@ -336,16 +402,29 @@ private fun probeHarness(applyStartScriptToChild: Boolean): String = """
     };
     return env;
   }
+  function makeThrowingChild(errorName) {
+    return new Proxy({}, {
+      get: function() {
+        var err = new Error('blocked');
+        err.name = errorName;
+        throw err;
+      }
+    });
+  }
   function runStartOn(env) {
     var fn = new Function('globalThis', 'window', 'navigator', ${jsStringLiteral(WebDocument.StartScript)});
     fn(env, env, env.navigator);
   }
   var mainEnv = makeEnv();
   runStartOn(mainEnv);
-  var childEnv = makeEnv();
-  if ($applyStartScriptToChild) {
-    runStartOn(childEnv);
+  var childEnv = ${
+  when (mode) {
+    ChildFrameMode.Hardened -> "(function(){ var c = makeEnv(); runStartOn(c); return c; })()"
+    ChildFrameMode.Leaking -> "makeEnv()"
+    ChildFrameMode.CrossOrigin -> "makeThrowingChild('SecurityError')"
+    ChildFrameMode.UnexpectedError -> "makeThrowingChild('TypeError')"
   }
+};
   var fakeDocument = {
     body: { appendChild: function() {} },
     createElement: function() {

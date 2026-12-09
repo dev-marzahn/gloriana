@@ -16,6 +16,7 @@ object WebDocument {
 
   val ContentSecurityPolicy: String =
     "default-src 'none'; " +
+      "sandbox allow-scripts; " +
       "script-src 'unsafe-inline'; " +
       "style-src 'unsafe-inline' $ASSET_ORIGIN; " +
       "img-src $ASSET_ORIGIN data:; " +

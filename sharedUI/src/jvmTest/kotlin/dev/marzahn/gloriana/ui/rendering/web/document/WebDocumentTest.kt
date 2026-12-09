@@ -18,6 +18,7 @@ class WebDocumentTest {
     val origin = WebDocument.ASSET_ORIGIN
     val expectedCsp =
       "default-src 'none'; " +
+        "sandbox allow-scripts; " +
         "script-src 'unsafe-inline'; " +
         "style-src 'unsafe-inline' $origin; " +
         "img-src $origin data:; " +

@@ -53,6 +53,7 @@ class VersionedJavaScriptGate(
   private val minimumVersion: WebViewVersion,
   private val probeResultStore: ProbeResultStore,
   private val runSelfProbe: suspend () -> SelfProbeOutcome,
+  private val probeRevision: Int = AndroidWebViewSelfProbe.PROBE_REVISION,
 ) : JavaScriptGate {
   private val lock = Mutex()
 
@@ -63,18 +64,18 @@ class VersionedJavaScriptGate(
       !supportsRequiredFeatures() -> JavaScriptGateDecision(JavaScriptGateStatus.UnsupportedFeatures)
       rawVersion == null || parsed == null || parsed < minimumVersion ->
         JavaScriptGateDecision(JavaScriptGateStatus.VersionTooOld)
-      else -> evaluateProbe(rawVersion)
+      else -> evaluateProbe(probeCacheKey(rawVersion, probeRevision))
     }
   }
 
-  private suspend fun evaluateProbe(rawVersion: String): JavaScriptGateDecision {
-    val cached = probeResultStore.readCachedResult(rawVersion)
-    val passed = cached ?: runAndStoreProbe(rawVersion)
+  private suspend fun evaluateProbe(cacheKey: String): JavaScriptGateDecision {
+    val cached = probeResultStore.readCachedResult(cacheKey)
+    val passed = cached ?: runAndStoreProbe(cacheKey)
     val status = if (passed) JavaScriptGateStatus.Allowed else JavaScriptGateStatus.ProbeFailed
     return JavaScriptGateDecision(status)
   }
 
-  private suspend fun runAndStoreProbe(rawVersion: String): Boolean {
+  private suspend fun runAndStoreProbe(cacheKey: String): Boolean {
     val outcome = try {
       runSelfProbe()
     } catch (cancelled: CancellationException) {
@@ -84,17 +85,19 @@ class VersionedJavaScriptGate(
     }
     return when (outcome) {
       SelfProbeOutcome.Passed -> {
-        probeResultStore.writeResult(rawVersion, passed = true)
+        probeResultStore.writeResult(cacheKey, passed = true)
         true
       }
       SelfProbeOutcome.Failed -> {
-        probeResultStore.writeResult(rawVersion, passed = false)
+        probeResultStore.writeResult(cacheKey, passed = false)
         false
       }
       SelfProbeOutcome.Incomplete -> false
     }
   }
 }
+
+internal fun probeCacheKey(version: String, revision: Int): String = "$version#r$revision"
 
 fun interface DeadProxyInstaller {
   suspend fun install(proxyRule: String): Boolean
@@ -182,21 +185,16 @@ object AndroidWebViewHardening {
 object AndroidWebViewSelfProbe {
   const val PROBE_URL: String = "${WebDocument.ASSET_ORIGIN}/probe.html"
   const val PROBE_HTML: String = "<!DOCTYPE html><html><head></head><body></body></html>"
+  const val PROBE_REVISION: Int = 2
   private const val PASS_TOKEN: String = "PASS"
 
-  val ProbeHeaders: Map<String, String> = mapOf(
-    "Content-Security-Policy" to (
-      "default-src 'none'; " +
-        "script-src 'unsafe-inline'; " +
-        "frame-src about:; " +
-        "child-src about:; " +
-        "connect-src 'none'; " +
-        "object-src 'none'; " +
-        "base-uri 'none'; " +
-        "form-action 'none'"
-      ),
-    "X-DNS-Prefetch-Control" to "off",
-  ) + ImageFetcher.ResponseHeaders
+  val ProbeContentSecurityPolicy: String = WebDocument.ContentSecurityPolicy
+    .replace("frame-src 'none'", "frame-src about:")
+    .replace("child-src 'none'", "child-src about:")
+
+  val ProbeHeaders: Map<String, String> = WebDocument.Headers +
+    ("Content-Security-Policy" to ProbeContentSecurityPolicy) +
+    ImageFetcher.ResponseHeaders
 
   val ProbeScript: String = """
     (function() {
@@ -215,23 +213,45 @@ object AndroidWebViewSelfProbe {
         'Worker',
         'SharedWorker'
       ];
-      function check(win, prefix) {
+      function checkMain(win) {
         var found = [];
         for (var i = 0; i < names.length; i++) {
-          if (typeof win[names[i]] !== 'undefined') found.push(prefix + names[i]);
+          if (typeof win[names[i]] !== 'undefined') found.push('main:' + names[i]);
         }
         if (win.navigator && typeof win.navigator.sendBeacon !== 'undefined') {
-          found.push(prefix + 'navigator.sendBeacon');
+          found.push('main:navigator.sendBeacon');
         }
         return found;
       }
-      var remaining = check(window, 'main:');
+      function checkChild(win) {
+        var found = [];
+        for (var i = 0; i < names.length; i++) {
+          try {
+            if (typeof win[names[i]] !== 'undefined') found.push('child:' + names[i]);
+          } catch (e) {
+            if (!e || e.name !== 'SecurityError') {
+              found.push('child:ERR:' + (e && e.name ? e.name : 'unknown'));
+            }
+          }
+        }
+        try {
+          if (win.navigator && typeof win.navigator.sendBeacon !== 'undefined') {
+            found.push('child:navigator.sendBeacon');
+          }
+        } catch (e) {
+          if (!e || e.name !== 'SecurityError') {
+            found.push('child:ERR:' + (e && e.name ? e.name : 'unknown'));
+          }
+        }
+        return found;
+      }
+      var remaining = checkMain(window);
       var frame = document.createElement('iframe');
       frame.src = 'about:blank';
       document.body.appendChild(frame);
       var child = frame.contentWindow;
       if (!child) return 'NO_CHILD_FRAME';
-      remaining = remaining.concat(check(child, 'child:'));
+      remaining = remaining.concat(checkChild(child));
       frame.remove();
       return remaining.length === 0 ? '$PASS_TOKEN' : remaining.join(',');
     })();

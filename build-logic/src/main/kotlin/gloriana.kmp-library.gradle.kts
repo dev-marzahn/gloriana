@@ -33,6 +33,11 @@ kotlin {
   android {
     compileSdk = sdk.compile
     minSdk = sdk.min
+    if (project.file("src/androidDeviceTest").exists()) {
+      withDeviceTest {
+        instrumentationRunner = ANDROID_TEST_RUNNER
+      }
+    }
     compilerOptions {
       targetJvmLevel()
     }

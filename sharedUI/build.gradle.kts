@@ -51,5 +51,11 @@ kotlin {
       implementation(libs.compose.ui.test)
       implementation(libs.kotlinx.coroutines.swing)
     }
+    getByName("androidDeviceTest").dependencies {
+      implementation(libs.kotlin.test)
+      implementation(libs.androidx.test.runner)
+      implementation(libs.androidx.test.ext.junit)
+      implementation(libs.kotlinx.serialization.json)
+    }
   }
 }
