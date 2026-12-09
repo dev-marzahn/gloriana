@@ -1,0 +1,435 @@
+package dev.marzahn.gloriana.ui.navigation
+
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.ComposeUiTest
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.getBoundsInRoot
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.v2.runComposeUiTest
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import dev.marzahn.gloriana.logic.personas.Persona
+import dev.marzahn.gloriana.logic.personas.PersonaFields
+import dev.marzahn.gloriana.logic.presets.PresetSummary
+import dev.marzahn.gloriana.logic.storage.UuidV7IdFactory
+import dev.marzahn.gloriana.ui.characters.ImportState
+import dev.marzahn.gloriana.ui.chats.ChatRow
+import dev.marzahn.gloriana.ui.chats.ChatRowExcerpt
+import dev.marzahn.gloriana.ui.chats.ChatRowPicture
+import dev.marzahn.gloriana.ui.chats.ChatsActions
+import dev.marzahn.gloriana.ui.chats.ChatsContent
+import dev.marzahn.gloriana.ui.chats.ChatsState
+import dev.marzahn.gloriana.ui.chats.rememberChatTimes
+import dev.marzahn.gloriana.ui.components.IsSkeleton
+import dev.marzahn.gloriana.ui.components.SKELETON_WAIT_MILLIS
+import dev.marzahn.gloriana.ui.library.CharacterTile
+import dev.marzahn.gloriana.ui.library.LibraryContent
+import dev.marzahn.gloriana.ui.library.LibraryKindPicker
+import dev.marzahn.gloriana.ui.library.LibraryState
+import dev.marzahn.gloriana.ui.lists.Listing
+import dev.marzahn.gloriana.ui.lists.RowsShown
+import dev.marzahn.gloriana.ui.lorebooks.LorebooksActions
+import dev.marzahn.gloriana.ui.lorebooks.LorebooksContent
+import dev.marzahn.gloriana.ui.personas.PersonasActions
+import dev.marzahn.gloriana.ui.personas.PersonasContent
+import dev.marzahn.gloriana.ui.presets.PresetImportState
+import dev.marzahn.gloriana.ui.presets.PresetsActions
+import dev.marzahn.gloriana.ui.presets.PresetsContent
+import dev.marzahn.gloriana.ui.presets.PresetsState
+import dev.marzahn.gloriana.ui.resources.Res
+import dev.marzahn.gloriana.ui.resources.create
+import dev.marzahn.gloriana.ui.resources.destination_chats
+import dev.marzahn.gloriana.ui.resources.destination_library
+import dev.marzahn.gloriana.ui.resources.destination_settings
+import dev.marzahn.gloriana.ui.resources.done
+import dev.marzahn.gloriana.ui.resources.library_kind_characters
+import dev.marzahn.gloriana.ui.resources.library_kind_lorebooks
+import dev.marzahn.gloriana.ui.resources.library_kind_personas
+import dev.marzahn.gloriana.ui.resources.library_kind_presets
+import dev.marzahn.gloriana.ui.resources.lorebooks_empty
+import dev.marzahn.gloriana.ui.resources.reorder_hint
+import dev.marzahn.gloriana.ui.resources.reorder_kind
+import dev.marzahn.gloriana.ui.resources.tavo_import_row
+import dev.marzahn.gloriana.ui.settings.ConnectionsList
+import dev.marzahn.gloriana.ui.settings.SettingsActions
+import dev.marzahn.gloriana.ui.settings.SettingsContent
+import dev.marzahn.gloriana.ui.settings.SettingsState
+import dev.marzahn.gloriana.ui.testing.WithoutSystemBars
+import dev.marzahn.gloriana.ui.testing.rememberUnstoredMoves
+import dev.marzahn.gloriana.ui.theme.GlorianaTheme
+import dev.marzahn.gloriana.ui.theme.WidthClass
+import kotlinx.coroutines.runBlocking
+import org.jetbrains.compose.resources.StringResource
+import org.jetbrains.compose.resources.getString
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+import kotlin.time.Instant
+
+@OptIn(ExperimentalTestApi::class)
+class TopLevelScreenTest {
+  private fun string(resource: StringResource, vararg args: Any): String = runBlocking { getString(resource, *args) }
+
+  private fun presetRows(count: Int): List<PresetSummary> =
+    List(count) { index -> PresetSummary(UuidV7IdFactory.newId(), "Preset ${index + 1}", entries = 4, entriesOn = 2) }
+
+  private fun characterTiles(count: Int): List<CharacterTile> =
+    List(count) { index -> CharacterTile(UuidV7IdFactory.newId(), "Character ${index + 1}", avatarPath = null) }
+
+  private fun personaRows(count: Int): List<Persona> =
+    List(count) { index -> Persona(UuidV7IdFactory.newId(), PersonaFields("Persona ${index + 1}")) }
+
+  private fun chatRows(count: Int): List<ChatRow> = List(count) { index ->
+    val id = UuidV7IdFactory.newId()
+    ChatRow(
+      id = id,
+      title = "Chat ${index + 1}",
+      picture = ChatRowPicture.Of(id, "Chat ${index + 1}", avatarPath = null),
+      excerpt = ChatRowExcerpt.NoMessages,
+      status = null,
+      activeAt = Instant.fromEpochMilliseconds(CHAT_EPOCH_MILLIS - index * 1000L),
+    )
+  }
+
+  private fun loadedPresetsState(presets: List<PresetSummary>) = PresetsState(
+    listing = Listing.Loaded(presets, defaultId = presets.first().id),
+    imports = PresetImportState(),
+    otherImportRunning = false,
+  )
+
+  @Composable
+  private fun TaggedKindPicker(selected: LibraryKind) {
+    Box(Modifier.testTag(KIND_PICKER_TAG)) { LibraryKindPicker(selected) {} }
+  }
+
+  private fun ComposeUiTest.show(
+    widthClass: WidthClass,
+    width: Dp,
+    height: Dp = PHONE_HEIGHT,
+    panes: WorkbenchPanes? = null,
+    content: @Composable () -> Unit,
+  ) {
+    val navigator = ShellNavigator(
+      Destination.entries.associateWith { mutableListOf(it.root) },
+      mutableStateOf(Destination.Library),
+      mutableStateOf(LibraryKind.Presets),
+    )
+    setContent {
+      CompositionLocalProvider(
+        LocalShellNavigator provides navigator,
+        LocalWorkbenchPanes provides panes,
+      ) {
+        GlorianaTheme(widthClass) {
+          WithoutSystemBars {
+            Box(Modifier.size(width, height)) { content() }
+          }
+        }
+      }
+    }
+  }
+
+  @Test
+  fun compactKeepsTitleActionsAndKindTabsPinnedWhileListScrollsToEndAndBack() = runComposeUiTest {
+    val presets = presetRows(ITEM_COUNT)
+    show(WidthClass.Compact, PHONE_WIDTH) {
+      PresetsContent(
+        state = loadedPresetsState(presets),
+        actions = PresetsActions(),
+        shown = RowsShown.None,
+        kindPicker = { TaggedKindPicker(LibraryKind.Presets) },
+        moves = rememberUnstoredMoves(),
+      )
+    }
+
+    val titleText = string(Res.string.destination_library)
+    val createText = string(Res.string.create)
+    val reorderLabel = string(Res.string.reorder_kind, string(Res.string.library_kind_presets))
+    val lorebooksTab = string(Res.string.library_kind_lorebooks)
+
+    val initialTitle = onNodeWithText(titleText).getBoundsInRoot()
+    val initialCreate = onNodeWithText(createText).getBoundsInRoot()
+    val initialReorder = onNodeWithContentDescription(reorderLabel).getBoundsInRoot()
+    val initialPicker = onNodeWithTag(KIND_PICKER_TAG).getBoundsInRoot()
+    val initialTab = onNodeWithText(lorebooksTab).getBoundsInRoot()
+    val firstRow = onNodeWithText("Preset 1").getBoundsInRoot()
+
+    assertEquals(KIND_PICKER_BOTTOM_GAP, firstRow.top - initialPicker.bottom, "first row gap below kind picker")
+
+    onNode(verticalScrollable).performScrollToNode(hasText("Preset $ITEM_COUNT"))
+    waitForIdle()
+
+    onNodeWithText("Preset $ITEM_COUNT").assertIsDisplayed()
+    assertEquals(initialTitle, onNodeWithText(titleText).assertIsDisplayed().getBoundsInRoot())
+    assertEquals(initialCreate, onNodeWithText(createText).assertIsDisplayed().getBoundsInRoot())
+    assertEquals(initialReorder, onNodeWithContentDescription(reorderLabel).assertIsDisplayed().getBoundsInRoot())
+    assertEquals(initialTab, onNodeWithText(lorebooksTab).assertIsDisplayed().getBoundsInRoot())
+
+    onNode(verticalScrollable).performScrollToNode(hasText("Preset 1"))
+    waitForIdle()
+
+    val firstRowBack = onNodeWithText("Preset 1").assertIsDisplayed().getBoundsInRoot()
+    assertEquals(KIND_PICKER_BOTTOM_GAP, firstRowBack.top - initialPicker.bottom, "first row back below kind picker")
+    assertEquals(initialTitle, onNodeWithText(titleText).assertIsDisplayed().getBoundsInRoot())
+    assertEquals(initialCreate, onNodeWithText(createText).assertIsDisplayed().getBoundsInRoot())
+    assertEquals(initialReorder, onNodeWithContentDescription(reorderLabel).assertIsDisplayed().getBoundsInRoot())
+    assertEquals(initialTab, onNodeWithText(lorebooksTab).assertIsDisplayed().getBoundsInRoot())
+  }
+
+  @Test
+  fun compactKeepsReorderHintAndDonePinnedWhileListScrolls() = runComposeUiTest {
+    val presets = presetRows(ITEM_COUNT)
+    show(WidthClass.Compact, PHONE_WIDTH) {
+      PresetsContent(
+        state = loadedPresetsState(presets),
+        actions = PresetsActions(),
+        shown = RowsShown.None,
+        kindPicker = { TaggedKindPicker(LibraryKind.Presets) },
+        moves = rememberUnstoredMoves(),
+      )
+    }
+
+    val reorderLabel = string(Res.string.reorder_kind, string(Res.string.library_kind_presets))
+    onNodeWithContentDescription(reorderLabel).performClick()
+    waitForIdle()
+
+    val doneText = string(Res.string.done)
+    val hintText = string(Res.string.reorder_hint)
+    val initialDone = onNodeWithText(doneText).assertIsDisplayed().getBoundsInRoot()
+    val initialHint = onNodeWithText(hintText).assertIsDisplayed().getBoundsInRoot()
+    val listTop = onNode(verticalScrollable).getBoundsInRoot().top
+    val firstRow = onNodeWithText("Preset 1").getBoundsInRoot()
+
+    assertEquals(REORDER_HINT_BOTTOM_GAP, listTop - initialHint.bottom, "list top gap below reorder hint")
+    assertTrue(firstRow.top >= listTop, "first row sits inside list below reorder hint: $firstRow vs $listTop")
+
+    onNode(verticalScrollable).performScrollToNode(hasText("Preset $ITEM_COUNT"))
+    waitForIdle()
+
+    onNodeWithText("Preset $ITEM_COUNT").assertIsDisplayed()
+    assertEquals(initialDone, onNodeWithText(doneText).assertIsDisplayed().getBoundsInRoot())
+    assertEquals(initialHint, onNodeWithText(hintText).assertIsDisplayed().getBoundsInRoot())
+  }
+
+  @Test
+  fun compactKeepsHeaderPinnedWhileCharacterGridScrolls() = runComposeUiTest {
+    val tiles = characterTiles(ITEM_COUNT)
+    show(WidthClass.Compact, PHONE_WIDTH) {
+      LibraryContent(
+        state = LibraryState.Shown(tiles, ImportState(), otherImportRunning = false),
+        kindPicker = { TaggedKindPicker(LibraryKind.Characters) },
+      )
+    }
+
+    val titleText = string(Res.string.destination_library)
+    val createText = string(Res.string.create)
+    val tabText = string(Res.string.library_kind_characters)
+
+    val initialTitle = onNodeWithText(titleText).getBoundsInRoot()
+    val initialCreate = onNodeWithText(createText).getBoundsInRoot()
+    val initialPicker = onNodeWithTag(KIND_PICKER_TAG).getBoundsInRoot()
+    val initialTab = onNodeWithText(tabText).getBoundsInRoot()
+    val firstTile = onNodeWithText("Character 1").getBoundsInRoot()
+
+    assertEquals(
+      KIND_PICKER_BOTTOM_GAP + GRID_TOP_GAP,
+      firstTile.top - initialPicker.bottom,
+      "first tile gap below kind picker",
+    )
+
+    onNode(verticalScrollable).performScrollToNode(hasText("Character $ITEM_COUNT"))
+    waitForIdle()
+
+    onNodeWithText("Character $ITEM_COUNT").assertIsDisplayed()
+    assertEquals(initialTitle, onNodeWithText(titleText).assertIsDisplayed().getBoundsInRoot())
+    assertEquals(initialCreate, onAllNodesWithText(createText).onFirst().assertIsDisplayed().getBoundsInRoot())
+    assertEquals(initialTab, onNodeWithText(tabText).assertIsDisplayed().getBoundsInRoot())
+  }
+
+  @Test
+  fun compactKeepsTitleActionsAndKindTabsPinnedWhilePersonasListScrolls() = runComposeUiTest {
+    val personas = personaRows(ITEM_COUNT)
+    show(WidthClass.Compact, PHONE_WIDTH) {
+      PersonasContent(
+        listing = Listing.Loaded(personas, defaultId = personas.first().id),
+        actions = PersonasActions(),
+        shown = RowsShown.None,
+        kindPicker = { TaggedKindPicker(LibraryKind.Personas) },
+        moves = rememberUnstoredMoves(),
+      )
+    }
+
+    val titleText = string(Res.string.destination_library)
+    val createText = string(Res.string.create)
+    val reorderLabel = string(Res.string.reorder_kind, string(Res.string.library_kind_personas))
+    val initialTitle = onNodeWithText(titleText).getBoundsInRoot()
+    val initialCreate = onNodeWithText(createText).getBoundsInRoot()
+    val initialReorder = onNodeWithContentDescription(reorderLabel).getBoundsInRoot()
+    val initialPicker = onNodeWithTag(KIND_PICKER_TAG).getBoundsInRoot()
+    val firstRow = onNodeWithText("Persona 1").getBoundsInRoot()
+
+    assertEquals(KIND_PICKER_BOTTOM_GAP, firstRow.top - initialPicker.bottom, "first persona below kind picker")
+
+    onNode(verticalScrollable).performScrollToNode(hasText("Persona $ITEM_COUNT"))
+    waitForIdle()
+
+    onNodeWithText("Persona $ITEM_COUNT").assertIsDisplayed()
+    assertEquals(initialTitle, onNodeWithText(titleText).assertIsDisplayed().getBoundsInRoot())
+    assertEquals(initialCreate, onNodeWithText(createText).assertIsDisplayed().getBoundsInRoot())
+    assertEquals(initialReorder, onNodeWithContentDescription(reorderLabel).assertIsDisplayed().getBoundsInRoot())
+    assertEquals(initialPicker, onNodeWithTag(KIND_PICKER_TAG).assertIsDisplayed().getBoundsInRoot())
+  }
+
+  @Test
+  fun compactKeepsTitleAndCreatePinnedWhileChatsListScrolls() = runComposeUiTest {
+    val chats = chatRows(ITEM_COUNT)
+    show(WidthClass.Compact, PHONE_WIDTH) {
+      ChatsContent(
+        state = ChatsState.Loaded(chats),
+        actions = ChatsActions({}, {}, {}),
+        selected = null,
+        times = rememberChatTimes(),
+      )
+    }
+
+    val titleText = string(Res.string.destination_chats)
+    val createText = string(Res.string.create)
+    val initialTitle = onNodeWithText(titleText).getBoundsInRoot()
+    val initialCreate = onNodeWithText(createText).getBoundsInRoot()
+
+    onNode(verticalScrollable).performScrollToNode(hasText("Chat $ITEM_COUNT"))
+    waitForIdle()
+
+    onNodeWithText("Chat $ITEM_COUNT").assertIsDisplayed()
+    assertEquals(initialTitle, onNodeWithText(titleText).assertIsDisplayed().getBoundsInRoot())
+    assertEquals(initialCreate, onNodeWithText(createText).assertIsDisplayed().getBoundsInRoot())
+  }
+
+  @Test
+  fun compactKeepsTitlePinnedWhileSettingsListScrolls() = runComposeUiTest {
+    show(WidthClass.Compact, PHONE_WIDTH, height = SHORT_PHONE_HEIGHT) {
+      SettingsContent(
+        state = SettingsState(ConnectionsList.Loaded(emptyList())),
+        actions = SettingsActions(onOpen = {}, onCreate = {}, onIntent = {}, onPickTavoBackup = {}),
+        selected = null,
+        rows = RowsShown.None,
+        moves = rememberUnstoredMoves(),
+      )
+    }
+
+    val titleText = string(Res.string.destination_settings)
+    val bottomRowText = string(Res.string.tavo_import_row)
+    val initialTitle = onNodeWithText(titleText).getBoundsInRoot()
+
+    onNode(verticalScrollable).performScrollToNode(hasText(bottomRowText))
+    waitForIdle()
+
+    onNodeWithText(bottomRowText).assertIsDisplayed()
+    assertEquals(initialTitle, onNodeWithText(titleText).assertIsDisplayed().getBoundsInRoot())
+  }
+
+  @Test
+  fun compactLoadingStateSitsBelowPinnedHeader() = runComposeUiTest {
+    show(WidthClass.Compact, PHONE_WIDTH) {
+      LorebooksContent(
+        listing = Listing.Loading,
+        actions = LorebooksActions(),
+        shown = RowsShown.None,
+        kindPicker = { TaggedKindPicker(LibraryKind.Lorebooks) },
+      )
+    }
+    mainClock.advanceTimeBy(SKELETON_WAIT_MILLIS + 1)
+    waitForIdle()
+
+    val picker = onNodeWithTag(KIND_PICKER_TAG).assertIsDisplayed().getBoundsInRoot()
+    val skeleton = onNode(SemanticsMatcher.keyIsDefined(IsSkeleton)).assertIsDisplayed().getBoundsInRoot()
+    assertEquals(KIND_PICKER_BOTTOM_GAP, skeleton.top - picker.bottom, "skeleton gap below kind picker")
+  }
+
+  @Test
+  fun compactEmptyStateSitsBelowPinnedHeader() = runComposeUiTest {
+    val emptyHeading = string(Res.string.lorebooks_empty)
+    show(WidthClass.Compact, PHONE_WIDTH) {
+      LorebooksContent(
+        listing = Listing.Loaded(emptyList(), defaultId = null),
+        actions = LorebooksActions(),
+        shown = RowsShown.None,
+        kindPicker = { TaggedKindPicker(LibraryKind.Lorebooks) },
+      )
+    }
+
+    val picker = onNodeWithTag(KIND_PICKER_TAG).assertIsDisplayed().getBoundsInRoot()
+    val empty = onNodeWithText(emptyHeading).assertIsDisplayed().getBoundsInRoot()
+    assertTrue(empty.top > picker.bottom, "empty state sits below kind picker: $empty vs $picker")
+  }
+
+  @Test
+  fun workbenchKeepsTopBarAndPaneLayoutUnchangedWhileListScrolls() = runComposeUiTest {
+    val presets = presetRows(ITEM_COUNT)
+    show(
+      widthClass = WidthClass.Expanded,
+      width = WORKBENCH_WIDTH,
+      panes = WorkbenchPanes(detailStack = emptyList()),
+    ) {
+      PresetsContent(
+        state = loadedPresetsState(presets),
+        actions = PresetsActions(),
+        shown = RowsShown.None,
+        kindPicker = { TaggedKindPicker(LibraryKind.Presets) },
+        moves = rememberUnstoredMoves(),
+      )
+    }
+
+    val titleText = string(Res.string.destination_library)
+    val createText = string(Res.string.create)
+    val tabText = string(Res.string.library_kind_presets)
+
+    val initialTitle = onNodeWithText(titleText).getBoundsInRoot()
+    val initialCreate = onNodeWithText(createText).getBoundsInRoot()
+    val initialTab = onNodeWithText(tabText).getBoundsInRoot()
+    val firstRow = onNodeWithText("Preset 1").getBoundsInRoot()
+
+    assertTrue(initialTitle.bottom <= WORKBENCH_TOP_BAR_MAX, "title sits in top bar: $initialTitle")
+    assertTrue(initialCreate.bottom <= WORKBENCH_TOP_BAR_MAX, "create sits in top bar: $initialCreate")
+    assertTrue(initialTab.top >= initialTitle.bottom, "kind tabs sit below top bar: $initialTab")
+    assertTrue(firstRow.top >= initialTab.bottom, "first row sits below kind tabs: $firstRow vs $initialTab")
+
+    onNode(verticalScrollable).performScrollToNode(hasText("Preset $ITEM_COUNT"))
+    waitForIdle()
+
+    onNodeWithText("Preset $ITEM_COUNT").assertIsDisplayed()
+    assertEquals(initialTitle, onNodeWithText(titleText).assertIsDisplayed().getBoundsInRoot())
+    assertEquals(initialCreate, onNodeWithText(createText).assertIsDisplayed().getBoundsInRoot())
+    assertEquals(initialTab, onNodeWithText(tabText).assertIsDisplayed().getBoundsInRoot())
+  }
+
+  private companion object {
+    val verticalScrollable = SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange)
+    const val KIND_PICKER_TAG = "kind-picker"
+    val PHONE_WIDTH = 400.dp
+    val PHONE_HEIGHT = 700.dp
+    val SHORT_PHONE_HEIGHT = 500.dp
+    val WORKBENCH_WIDTH = 1000.dp
+    val WORKBENCH_TOP_BAR_MAX = 48.dp
+    val KIND_PICKER_BOTTOM_GAP = 8.dp
+    val REORDER_HINT_BOTTOM_GAP = 8.dp
+    val GRID_TOP_GAP = 8.dp
+    const val ITEM_COUNT = 30
+    const val CHAT_EPOCH_MILLIS = 1_700_000_000_000L
+  }
+}

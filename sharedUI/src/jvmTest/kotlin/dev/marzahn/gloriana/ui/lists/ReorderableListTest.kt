@@ -293,12 +293,10 @@ class ReorderableListTest {
           control = reorder
           val content = TopLevelContent.Items(
             EmptyBlock(Res.drawable.ic_person, "Empty", "None"),
-            topLevelListInset,
             reorder = reorder,
-          ) { header ->
+          ) {
             DisposableEffect(Unit) { onDispose { disposes++ } }
             ReorderableColumn(list, ids, identity, PaddingValues()) {
-              item(key = "header") { header() }
               reorderableRows { row, reorderRow ->
                 Row(reorderRow.modifier.fillMaxWidth().height(72.dp), verticalAlignment = Alignment.CenterVertically) {
                   reorderRow.avatar {}()

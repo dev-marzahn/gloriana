@@ -39,7 +39,6 @@ import dev.marzahn.gloriana.ui.lists.rememberFocusAfterDelete
 import dev.marzahn.gloriana.ui.lists.rememberReorderableList
 import dev.marzahn.gloriana.ui.lists.rowWorkNotes
 import dev.marzahn.gloriana.ui.lists.rowsAtWork
-import dev.marzahn.gloriana.ui.lists.topLevelListInset
 import dev.marzahn.gloriana.ui.lists.topLevelListPadding
 import dev.marzahn.gloriana.ui.navigation.Destination
 import dev.marzahn.gloriana.ui.navigation.LocalShellNavigator
@@ -106,12 +105,11 @@ internal fun PersonasContent(
   val reorder = list.control(stringResource(Res.string.library_kind_personas), personas.size)
   val content = TopLevelContent.Items(
     nothingPicked,
-    topLevelListInset,
     onCreate = actions.onCreate,
     reorder = reorder,
     keyHints = list.keyHints(hasItems = personas.isNotEmpty()),
-  ) { header ->
-    PersonaRows(listing, actions, shown, header, focus, list)
+  ) {
+    PersonaRows(listing, actions, shown, focus, list)
   }
   TopLevelScreen(Destination.Library, content, modifier, kindPicker)
 }
@@ -121,7 +119,6 @@ private fun PersonaRows(
   listing: Listing<Persona>,
   actions: PersonasActions,
   shown: RowsShown,
-  header: @Composable () -> Unit,
   focus: DeleteFocus,
   list: ReorderableList,
 ) {
@@ -137,7 +134,6 @@ private fun PersonaRows(
     topLevelListPadding(inPane),
     Modifier.fillMaxSize(),
   ) {
-    item(key = "header", contentType = "header") { header() }
     when (listing) {
       Listing.Loading -> item(key = "loading") { Skeleton { RowSkeletons() } }
       Listing.CouldNotLoad -> item(key = "error") {

@@ -114,11 +114,10 @@ internal fun ChatsContent(
     )
     TopLevelContent.Items(
       nothingPicked,
-      topLevelListInset,
       onCreate = actions.onPickCharacter,
       keyHints = KeyHints.Browse.takeIf { state is ChatsState.Loaded },
-    ) { header ->
-      ChatRows(state, actions, selected, times, header)
+    ) {
+      ChatRows(state, actions, selected, times)
     }
   }
   TopLevelScreen(Destination.Chats, content, modifier)
@@ -130,7 +129,6 @@ private fun ChatRows(
   actions: ChatsActions,
   selected: Uuid?,
   times: ChatTimes,
-  header: @Composable () -> Unit,
 ) {
   val inPane = GlorianaTheme.widthClass.navigation == Navigation.Workbench
   val density = if (inPane) ListDensity.Pane else ListDensity.Screen
@@ -139,7 +137,6 @@ private fun ChatRows(
     Modifier.fillMaxSize(),
     contentPadding = topLevelListPadding(inPane),
   ) {
-    item(key = "header", contentType = "header") { header() }
     when (state) {
       ChatsState.Loading -> item(key = "loading") { Skeleton { RowSkeletons() } }
       ChatsState.CouldNotLoad -> item(key = "error") {
