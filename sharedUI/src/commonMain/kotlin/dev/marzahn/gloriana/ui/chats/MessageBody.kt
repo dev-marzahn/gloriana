@@ -32,6 +32,7 @@ import dev.marzahn.gloriana.ui.rendering.pipeline.RenderFailure
 import dev.marzahn.gloriana.ui.rendering.pipeline.RenderedMessage
 import dev.marzahn.gloriana.ui.rendering.pipeline.Tier
 import dev.marzahn.gloriana.ui.rendering.pipeline.TierOverrideSource
+import dev.marzahn.gloriana.ui.rendering.web.live.LiveWebCoordinator
 import dev.marzahn.gloriana.ui.rendering.web.snapshots.Tier2SnapshotMessage
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.debug_tier_failed
@@ -56,7 +57,10 @@ private val FooterIconSize = 14.dp
 internal fun rememberMessageRendering(): MessageRendering {
   val pipeline: MessagePipeline = koinInject()
   val debuggable: DebuggableBuild = koinInject()
-  return remember(pipeline, debuggable) { MessageRendering(pipeline, debuggable.isDebuggable()) }
+  val liveCoordinator: LiveWebCoordinator = koinInject()
+  return remember(pipeline, debuggable, liveCoordinator) {
+    MessageRendering(pipeline, debuggable.isDebuggable(), liveCoordinator)
+  }
 }
 
 private class RenderedForMessage(val messageId: kotlin.uuid.Uuid, val rendered: RenderedMessage) {

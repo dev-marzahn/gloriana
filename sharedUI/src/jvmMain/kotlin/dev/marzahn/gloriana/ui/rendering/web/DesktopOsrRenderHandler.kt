@@ -26,6 +26,18 @@ internal data class PaintedFrame(
   val heightPx: Int,
 )
 
+internal class RawPaintFrame(
+  private val bytes: ByteArray,
+  val widthPx: Int,
+  val heightPx: Int,
+) {
+  fun toImageBitmap(): ImageBitmap = Image.makeRaster(
+    imageInfo = ImageInfo(widthPx, heightPx, ColorType.BGRA_8888, ColorAlphaType.PREMUL),
+    bytes = bytes,
+    rowBytes = widthPx * BYTES_PER_PIXEL,
+  ).use { it.toComposeImageBitmap() }
+}
+
 internal class DesktopOsrRenderHandler : CefRenderHandlerAdapter() {
   @Volatile private var viewWidth: Int = DEFAULT_VIEWPORT_WIDTH
   @Volatile private var viewHeight: Int = DEFAULT_VIEWPORT_HEIGHT
@@ -33,6 +45,7 @@ internal class DesktopOsrRenderHandler : CefRenderHandlerAdapter() {
   @Volatile private var targetMinWidthPx: Int = 1
   @Volatile private var targetMinHeightPx: Int = 1
   @Volatile private var paintDeferred: CompletableDeferred<PaintedFrame>? = null
+  @Volatile private var liveFrameSink: ((RawPaintFrame) -> Unit)? = null
 
   fun configureViewport(logicalWidth: Int, logicalHeight: Int, density: Float) {
     viewWidth = logicalWidth.coerceAtLeast(1)
@@ -50,6 +63,10 @@ internal class DesktopOsrRenderHandler : CefRenderHandlerAdapter() {
 
   fun clearPaintWait() {
     paintDeferred = null
+  }
+
+  fun setLiveFrameSink(sink: ((RawPaintFrame) -> Unit)?) {
+    liveFrameSink = sink
   }
 
   override fun getViewRect(browser: CefBrowser?): Rectangle =
@@ -75,32 +92,28 @@ internal class DesktopOsrRenderHandler : CefRenderHandlerAdapter() {
     width: Int,
     height: Int,
   ) {
-    val pending = paintDeferred
-    if (pending == null || !isPaintCandidate(popup, buffer, width, height)) return
-    val frame = copyPaintFrame(requireNotNull(buffer), width, height) ?: return
-    if (pending.complete(frame)) {
-      paintDeferred = null
+    val pending = pendingCaptureIfMatched(width, height)
+    val sink = liveFrameSink
+    val wantsFrame = pending != null || sink != null
+    val raw = if (!popup && buffer != null && wantsFrame) copyRawFrame(buffer, width, height) else null
+    if (raw != null) {
+      if (pending != null && pending.complete(PaintedFrame(raw.toImageBitmap(), raw.widthPx, raw.heightPx))) {
+        paintDeferred = null
+      }
+      sink?.invoke(raw)
     }
   }
 
-  private fun isPaintCandidate(popup: Boolean, buffer: ByteBuffer?, width: Int, height: Int): Boolean {
-    val hasValidBuffer = !popup && buffer != null && width > 0
-    val matchesTarget = width >= targetMinWidthPx && height >= targetMinHeightPx
-    return hasValidBuffer && matchesTarget
-  }
+  private fun pendingCaptureIfMatched(width: Int, height: Int): CompletableDeferred<PaintedFrame>? =
+    paintDeferred?.takeIf { width >= targetMinWidthPx && height >= targetMinHeightPx }
+}
 
-  private fun copyPaintFrame(buffer: ByteBuffer, width: Int, height: Int): PaintedFrame? {
-    val byteCount = width * height * BYTES_PER_PIXEL
-    if (buffer.capacity() < byteCount) return null
-    val bytes = ByteArray(byteCount)
-    val view = buffer.duplicate()
-    view.clear()
-    view.get(bytes, 0, byteCount)
-    val image = Image.makeRaster(
-      imageInfo = ImageInfo(width, height, ColorType.BGRA_8888, ColorAlphaType.PREMUL),
-      bytes = bytes,
-      rowBytes = width * BYTES_PER_PIXEL,
-    ).use { it.toComposeImageBitmap() }
-    return PaintedFrame(image, width, height)
-  }
+private fun copyRawFrame(buffer: ByteBuffer, width: Int, height: Int): RawPaintFrame? {
+  val byteCount = width.toLong() * height.toLong() * BYTES_PER_PIXEL
+  if (width <= 0 || height <= 0 || buffer.capacity().toLong() < byteCount) return null
+  val bytes = ByteArray(byteCount.toInt())
+  val view = buffer.duplicate()
+  view.clear()
+  view.get(bytes, 0, bytes.size)
+  return RawPaintFrame(bytes, width, height)
 }

@@ -14,6 +14,7 @@ import kotlinx.coroutines.withContext
 data class LiveWebRequest(
   val page: WebPage,
   val environment: SnapshotEnvironment,
+  val javaScriptRequested: Boolean,
 )
 
 sealed interface LiveWebState {
@@ -32,6 +33,7 @@ interface LiveWebViewHost {
     request: LiveWebRequest,
     heightPx: Int,
     onStateChange: (LiveWebState) -> Unit,
+    onLinkTap: (String) -> Unit,
     modifier: Modifier,
   )
 }
@@ -44,6 +46,7 @@ object UnsupportedLiveWebViewHost : LiveWebViewHost {
     request: LiveWebRequest,
     heightPx: Int,
     onStateChange: (LiveWebState) -> Unit,
+    onLinkTap: (String) -> Unit,
     modifier: Modifier,
   ) = Unit
 }

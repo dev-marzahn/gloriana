@@ -1,0 +1,537 @@
+package dev.marzahn.gloriana.ui.rendering.web.live
+
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material3.Button
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.click
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performKeyInput
+import androidx.compose.ui.test.performMouseInput
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.pressKey
+import androidx.compose.ui.test.v2.runComposeUiTest
+import androidx.compose.ui.unit.dp
+import dev.marzahn.gloriana.logic.debug.RenderingFixtures
+import dev.marzahn.gloriana.logic.images.AllowedWebImages
+import dev.marzahn.gloriana.logic.images.ImageFetchResult
+import dev.marzahn.gloriana.logic.images.ImageRefusalReason
+import dev.marzahn.gloriana.logic.settings.JavaScriptLevel
+import dev.marzahn.gloriana.ui.rendering.blocks.rememberLocalBlockStates
+import dev.marzahn.gloriana.ui.rendering.links.MessageLinkHost
+import dev.marzahn.gloriana.ui.rendering.pipeline.MessagePipeline
+import dev.marzahn.gloriana.ui.rendering.pipeline.RenderedMessage
+import dev.marzahn.gloriana.ui.rendering.web.BlockedJavaScriptGate
+import dev.marzahn.gloriana.ui.rendering.web.BoundedWebRendererPool
+import dev.marzahn.gloriana.ui.rendering.web.DesktopJcefConfig
+import dev.marzahn.gloriana.ui.rendering.web.DesktopSnapshotRenderer
+import dev.marzahn.gloriana.ui.rendering.web.DesktopWebRenderer
+import dev.marzahn.gloriana.ui.rendering.web.JavaScriptGate
+import dev.marzahn.gloriana.ui.rendering.web.JavaScriptGateDecision
+import dev.marzahn.gloriana.ui.rendering.web.JavaScriptGateStatus
+import dev.marzahn.gloriana.ui.rendering.web.WebRendererPool
+import dev.marzahn.gloriana.ui.rendering.web.createDesktopWebRenderer
+import dev.marzahn.gloriana.ui.rendering.web.snapshots.JavaScriptPolicy
+import dev.marzahn.gloriana.ui.rendering.web.snapshots.SnapshotCache
+import dev.marzahn.gloriana.ui.rendering.web.snapshots.SnapshotCacheBudget
+import dev.marzahn.gloriana.ui.rendering.web.snapshots.SnapshotConstants
+import dev.marzahn.gloriana.ui.rendering.web.snapshots.Tier2SnapshotMessage
+import dev.marzahn.gloriana.ui.rendering.web.snapshots.WebTierDisplay
+import dev.marzahn.gloriana.ui.resources.Res
+import dev.marzahn.gloriana.ui.resources.link_prompt_title
+import dev.marzahn.gloriana.ui.resources.web_view_footer
+import dev.marzahn.gloriana.ui.resources.web_view_footer_live_scripts_off
+import dev.marzahn.gloriana.ui.resources.web_view_footer_live_scripts_running
+import dev.marzahn.gloriana.ui.theme.GlorianaTheme
+import dev.marzahn.gloriana.ui.theme.WidthClass
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.put
+import org.cef.browser.CefDevToolsClient
+import org.jetbrains.compose.resources.getString
+import org.junit.jupiter.api.AfterAll
+import org.junit.jupiter.api.Tag
+import org.junit.jupiter.api.TestInstance
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertIs
+import kotlin.test.assertTrue
+
+private const val DEVTOOLS_TIMEOUT_MS = 5_000L
+private const val WAIT_TIMEOUT_MS = 15_000L
+
+@OptIn(ExperimentalTestApi::class)
+@Tag("jcef-live")
+@TestInstance(TestInstance.Lifecycle.PER_CLASS)
+class DesktopLiveWebViewHostJcefTest {
+  private val refusingFetcher: suspend (String, AllowedWebImages) -> ImageFetchResult = { _, _ ->
+    ImageFetchResult.Refused(ImageRefusalReason.NotAllowed)
+  }
+  private val allowJsGate = object : JavaScriptGate {
+    override suspend fun evaluate(): JavaScriptGateDecision =
+      JavaScriptGateDecision(JavaScriptGateStatus.Allowed)
+  }
+  private val inUseCount = AtomicInteger(0)
+  private var lastAcquiredRenderer: DesktopWebRenderer? = null
+  private val jsAllowedPool = trackingPool(allowJsGate)
+  private val blockedGatePool = trackingPool(BlockedJavaScriptGate)
+
+  private fun trackingPool(gate: JavaScriptGate): WebRendererPool<DesktopWebRenderer> {
+    val delegate = BoundedWebRendererPool(DesktopJcefConfig.DESKTOP_POOL_CAPACITY) {
+      withContext(Dispatchers.IO) {
+        createDesktopWebRenderer(fetchImage = refusingFetcher, gate = gate)
+      }
+    }
+    return object : WebRendererPool<DesktopWebRenderer> by delegate {
+      override suspend fun acquire(): DesktopWebRenderer =
+        delegate.acquire().also {
+          inUseCount.incrementAndGet()
+          lastAcquiredRenderer = it
+        }
+
+      override suspend fun release(renderer: DesktopWebRenderer) {
+        try {
+          delegate.release(renderer)
+        } finally {
+          inUseCount.decrementAndGet()
+        }
+      }
+    }
+  }
+
+  private fun trackingLiveHost(
+    pool: WebRendererPool<DesktopWebRenderer>,
+    onState: (LiveWebState) -> Unit,
+  ): LiveWebViewHost {
+    val delegate = DesktopLiveWebViewHost(pool)
+    return object : LiveWebViewHost {
+      override val isSupported: Boolean = delegate.isSupported
+
+      @Composable
+      override fun Content(
+        request: LiveWebRequest,
+        heightPx: Int,
+        onStateChange: (LiveWebState) -> Unit,
+        onLinkTap: (String) -> Unit,
+        modifier: Modifier,
+      ) {
+        delegate.Content(
+          request = request,
+          heightPx = heightPx,
+          onStateChange = { state ->
+            onState(state)
+            onStateChange(state)
+          },
+          onLinkTap = onLinkTap,
+          modifier = modifier,
+        )
+      }
+    }
+  }
+
+  @AfterAll
+  fun tearDown() = runBlocking {
+    jsAllowedPool.close()
+    blockedGatePool.close()
+  }
+
+  @Test
+  fun `message goes live on desktop on tap and runs scripted fixture when level and gate allow it`() =
+    runComposeUiTest {
+      val scriptMarkup = RenderingFixtures.byName("javascript")
+        .card["data"]!!.jsonObject["first_mes"]!!.jsonPrimitive.content
+      val rendered: RenderedMessage.Rendered = assertIs(MessagePipeline.renderStandalone(scriptMarkup))
+      val snapshotRenderer = DesktopSnapshotRenderer(jsAllowedPool)
+      val cache = SnapshotCache(SnapshotCacheBudget { SnapshotConstants.DESKTOP_CACHE_BUDGET_BYTES })
+      val coordinator = LiveWebCoordinator()
+      var liveState: LiveWebState? = null
+      val liveHost = trackingLiveHost(jsAllowedPool) { liveState = it }
+      val snapshotFooter = runBlocking { getString(Res.string.web_view_footer) }
+      val liveRunningFooter = runBlocking { getString(Res.string.web_view_footer_live_scripts_running) }
+
+      setContent {
+        GlorianaTheme(WidthClass.Expanded) {
+          MessageLinkHost {
+            Box(Modifier.size(360.dp, 320.dp)) {
+              Tier2SnapshotMessage(
+                rendered = rendered,
+                style = GlorianaTheme.type.message,
+                color = GlorianaTheme.colors.text,
+                modifier = Modifier.testTag("desktop-live-scripted"),
+                display = WebTierDisplay(
+                  javaScript = JavaScriptPolicy(level = JavaScriptLevel.Everywhere, gateAllowed = true),
+                  onRunScripts = {},
+                  blockStates = rememberLocalBlockStates(),
+                ),
+                renderer = snapshotRenderer,
+                cache = cache,
+                liveCoordinator = coordinator,
+                liveHost = liveHost,
+              )
+            }
+          }
+        }
+      }
+
+      try {
+        waitUntil(timeoutMillis = WAIT_TIMEOUT_MS) { runBlocking { cache.entryCount() } == 1 }
+        onNodeWithText(snapshotFooter).assertExists()
+
+        onNodeWithTag("desktop-live-scripted").performClick()
+        waitUntil(timeoutMillis = WAIT_TIMEOUT_MS) { liveState is LiveWebState.Active }
+        assertEquals(LiveWebState.Active(javaScriptRunning = true), liveState)
+        waitUntil(timeoutMillis = WAIT_TIMEOUT_MS) {
+          onAllNodes(hasText(liveRunningFooter)).fetchSemanticsNodes().isNotEmpty()
+        }
+        val active = requireNotNull(lastAcquiredRenderer)
+        assertEquals("1", runBlocking { evalString(active, "document.getElementById('bell-count')?.textContent") })
+      } finally {
+        coordinator.clear()
+        waitUntil(timeoutMillis = WAIT_TIMEOUT_MS) { inUseCount.get() == 0 }
+      }
+    }
+
+  @Test
+  fun `scripted fixture does not run in desktop live view when level is off`() =
+    assertScriptedFixtureBlocked(
+      tag = "level-off",
+      pool = jsAllowedPool,
+      policy = JavaScriptPolicy(level = JavaScriptLevel.Off, gateAllowed = true),
+    )
+
+  @Test
+  fun `scripted fixture does not run in desktop live view when gate blocks it`() =
+    assertScriptedFixtureBlocked(
+      tag = "gate-blocked",
+      pool = blockedGatePool,
+      policy = JavaScriptPolicy(level = JavaScriptLevel.Everywhere, gateAllowed = true),
+    )
+
+  private fun assertScriptedFixtureBlocked(
+    tag: String,
+    pool: WebRendererPool<DesktopWebRenderer>,
+    policy: JavaScriptPolicy,
+  ) = runComposeUiTest {
+    val scriptMarkup = RenderingFixtures.byName("javascript")
+      .card["data"]!!.jsonObject["first_mes"]!!.jsonPrimitive.content
+    val rendered: RenderedMessage.Rendered = assertIs(MessagePipeline.renderStandalone(scriptMarkup))
+    val liveOffFooter = runBlocking { getString(Res.string.web_view_footer_live_scripts_off) }
+    val snapshotRenderer = DesktopSnapshotRenderer(pool)
+    val cache = SnapshotCache(SnapshotCacheBudget { SnapshotConstants.DESKTOP_CACHE_BUDGET_BYTES })
+    val coordinator = LiveWebCoordinator()
+    var liveState: LiveWebState? = null
+    val liveHost = trackingLiveHost(pool) { liveState = it }
+
+    setContent {
+      GlorianaTheme(WidthClass.Expanded) {
+        MessageLinkHost {
+          Box(Modifier.size(360.dp, 320.dp)) {
+            Tier2SnapshotMessage(
+              rendered = rendered,
+              style = GlorianaTheme.type.message,
+              color = GlorianaTheme.colors.text,
+              modifier = Modifier.testTag(tag),
+              display = WebTierDisplay(
+                javaScript = policy,
+                onRunScripts = {},
+                blockStates = rememberLocalBlockStates(),
+              ),
+              renderer = snapshotRenderer,
+              cache = cache,
+              liveCoordinator = coordinator,
+              liveHost = liveHost,
+            )
+          }
+        }
+      }
+    }
+
+    try {
+      waitUntil(timeoutMillis = WAIT_TIMEOUT_MS) { runBlocking { cache.entryCount() } == 1 }
+      onNodeWithTag(tag).performClick()
+      waitUntil(timeoutMillis = WAIT_TIMEOUT_MS) { liveState is LiveWebState.Active }
+      assertEquals(LiveWebState.Active(javaScriptRunning = false), liveState)
+      waitUntil(timeoutMillis = WAIT_TIMEOUT_MS) {
+        onAllNodes(hasText(liveOffFooter)).fetchSemanticsNodes().isNotEmpty()
+      }
+      val active = requireNotNull(lastAcquiredRenderer)
+      assertEquals("0", runBlocking { evalString(active, "document.getElementById('bell-count')?.textContent") })
+    } finally {
+      coordinator.clear()
+      waitUntil(timeoutMillis = WAIT_TIMEOUT_MS) { inUseCount.get() == 0 }
+    }
+  }
+
+  @Test
+  fun `link tap inside a desktop live message opens the URL prompt`() = runComposeUiTest {
+    val targetUrl = "https://tickets.harbour-ferries.example/live/crossing"
+    val markup = """
+      <style>.wrap{display:grid;gap:8px;}</style>
+      <div class="wrap">
+        <div style="height:40px;">Top non-link area</div>
+        <a href="$targetUrl" style="display:block;width:300px;height:80px;">Buy live ticket</a>
+      </div>
+    """.trimIndent()
+    val rendered: RenderedMessage.Rendered = assertIs(MessagePipeline.renderStandalone(markup))
+    val snapshotRenderer = DesktopSnapshotRenderer(blockedGatePool)
+    val cache = SnapshotCache(SnapshotCacheBudget { SnapshotConstants.DESKTOP_CACHE_BUDGET_BYTES })
+    val coordinator = LiveWebCoordinator()
+    var liveState: LiveWebState? = null
+    val liveHost = trackingLiveHost(blockedGatePool) { liveState = it }
+    val promptTitle = runBlocking { getString(Res.string.link_prompt_title) }
+    val liveOffFooter = runBlocking { getString(Res.string.web_view_footer_live_scripts_off) }
+
+    setContent {
+      GlorianaTheme(WidthClass.Expanded) {
+        MessageLinkHost {
+          Box(Modifier.size(360.dp, 320.dp)) {
+            Tier2SnapshotMessage(
+              rendered = rendered,
+              style = GlorianaTheme.type.message,
+              color = GlorianaTheme.colors.text,
+              modifier = Modifier.testTag("desktop-live-link"),
+              renderer = snapshotRenderer,
+              cache = cache,
+              liveCoordinator = coordinator,
+              liveHost = liveHost,
+            )
+          }
+        }
+      }
+    }
+
+    try {
+      waitUntil(timeoutMillis = WAIT_TIMEOUT_MS) { runBlocking { cache.entryCount() } == 1 }
+      onNodeWithTag("desktop-live-link").performTouchInput { click(Offset(20f, 10f)) }
+      waitUntil(timeoutMillis = WAIT_TIMEOUT_MS) { liveState is LiveWebState.Active }
+      waitUntil(timeoutMillis = WAIT_TIMEOUT_MS) {
+        onAllNodes(hasText(liveOffFooter)).fetchSemanticsNodes().isNotEmpty()
+      }
+
+      onNodeWithTag("desktop-live-link").performTouchInput { click(Offset(80f, 80f)) }
+      waitUntil(timeoutMillis = WAIT_TIMEOUT_MS) {
+        onAllNodes(hasText(promptTitle)).fetchSemanticsNodes().isNotEmpty()
+      }
+      onNodeWithText(targetUrl, substring = true).assertExists()
+    } finally {
+      coordinator.clear()
+      waitUntil(timeoutMillis = WAIT_TIMEOUT_MS) { inUseCount.get() == 0 }
+    }
+  }
+
+  @Test
+  fun `key events reach focused desktop live view and Tab moves focus out`() = runComposeUiTest {
+    val markup = """
+      <style>.wrap{display:grid;}</style>
+      <div class="wrap">
+        <input id="live-input" type="text" style="width:260px;height:40px;" />
+      </div>
+    """.trimIndent()
+    val rendered: RenderedMessage.Rendered = assertIs(MessagePipeline.renderStandalone(markup))
+    val snapshotRenderer = DesktopSnapshotRenderer(blockedGatePool)
+    val cache = SnapshotCache(SnapshotCacheBudget { SnapshotConstants.DESKTOP_CACHE_BUDGET_BYTES })
+    val coordinator = LiveWebCoordinator()
+    var liveState: LiveWebState? = null
+    val liveHost = trackingLiveHost(blockedGatePool) { liveState = it }
+
+    setContent {
+      GlorianaTheme(WidthClass.Expanded) {
+        MessageLinkHost {
+          Column(Modifier.size(360.dp, 320.dp)) {
+            Tier2SnapshotMessage(
+              rendered = rendered,
+              style = GlorianaTheme.type.message,
+              color = GlorianaTheme.colors.text,
+              modifier = Modifier.testTag("desktop-live-keys"),
+              renderer = snapshotRenderer,
+              cache = cache,
+              liveCoordinator = coordinator,
+              liveHost = liveHost,
+            )
+            Button(onClick = {}, modifier = Modifier.testTag("after-live")) {
+              Text("After")
+            }
+          }
+        }
+      }
+    }
+
+    try {
+      waitUntil(timeoutMillis = WAIT_TIMEOUT_MS) { runBlocking { cache.entryCount() } == 1 }
+      onNodeWithTag("desktop-live-keys").performClick()
+      waitUntil(timeoutMillis = WAIT_TIMEOUT_MS) { liveState is LiveWebState.Active }
+
+      onNodeWithTag("desktop-live-keys").performTouchInput { click(Offset(80f, 20f)) }
+      onNodeWithTag("desktop-live-keys").performKeyInput {
+        pressKey(Key.A)
+        pressKey(Key.Tab)
+      }
+      waitForIdle()
+      onNodeWithTag("after-live").assertIsFocused()
+    } finally {
+      coordinator.clear()
+      waitUntil(timeoutMillis = WAIT_TIMEOUT_MS) { inUseCount.get() == 0 }
+    }
+  }
+
+  @Test
+  fun `wheel scroll reaches scrollable desktop live content`() = runComposeUiTest {
+    val markup = """
+      <style>.wrap{display:grid;}</style>
+      <div class="wrap">
+        <div id="scroller" style="height:100px;overflow-y:auto;">
+          <div style="height:600px;">Tall scrollable body</div>
+        </div>
+      </div>
+    """.trimIndent()
+    val rendered: RenderedMessage.Rendered = assertIs(MessagePipeline.renderStandalone(markup))
+    val snapshotRenderer = DesktopSnapshotRenderer(blockedGatePool)
+    val cache = SnapshotCache(SnapshotCacheBudget { SnapshotConstants.DESKTOP_CACHE_BUDGET_BYTES })
+    val coordinator = LiveWebCoordinator()
+    var liveState: LiveWebState? = null
+    val liveHost = trackingLiveHost(blockedGatePool) { liveState = it }
+
+    setContent {
+      GlorianaTheme(WidthClass.Expanded) {
+        MessageLinkHost {
+          Box(Modifier.size(360.dp, 240.dp)) {
+            Tier2SnapshotMessage(
+              rendered = rendered,
+              style = GlorianaTheme.type.message,
+              color = GlorianaTheme.colors.text,
+              modifier = Modifier.testTag("desktop-live-scroll"),
+              renderer = snapshotRenderer,
+              cache = cache,
+              liveCoordinator = coordinator,
+              liveHost = liveHost,
+            )
+          }
+        }
+      }
+    }
+
+    try {
+      waitUntil(timeoutMillis = WAIT_TIMEOUT_MS) { runBlocking { cache.entryCount() } == 1 }
+      onNodeWithTag("desktop-live-scroll").performClick()
+      waitUntil(timeoutMillis = WAIT_TIMEOUT_MS) { liveState is LiveWebState.Active }
+
+      val active = requireNotNull(lastAcquiredRenderer)
+      onNodeWithTag("desktop-live-scroll").performTouchInput { click(Offset(80f, 50f)) }
+      onNodeWithTag("desktop-live-scroll").performMouseInput {
+        moveTo(Offset(80f, 50f))
+        scroll(3f)
+      }
+      val scrolled = runBlocking {
+        withTimeoutOrNull(WAIT_TIMEOUT_MS) {
+          while (true) {
+            val top = evalString(active, "String(document.getElementById('scroller')?.scrollTop ?? 0)")
+            if ((top?.toDoubleOrNull() ?: 0.0) > 0.0) return@withTimeoutOrNull true
+            delay(50)
+          }
+        }
+      } == true
+      assertTrue(scrolled, "Expected live view wheel scroll to advance #scroller.scrollTop")
+    } finally {
+      coordinator.clear()
+      waitUntil(timeoutMillis = WAIT_TIMEOUT_MS) { inUseCount.get() == 0 }
+    }
+  }
+
+  @Test
+  fun `chat list still scrolls on wheel over a live message with no inner scroller`() = runComposeUiTest {
+    val markup = """<style>.card{display:grid;}</style><div class="card" style="height:120px;">Static live card</div>"""
+    val rendered: RenderedMessage.Rendered = assertIs(MessagePipeline.renderStandalone(markup))
+    val snapshotRenderer = DesktopSnapshotRenderer(blockedGatePool)
+    val cache = SnapshotCache(SnapshotCacheBudget { SnapshotConstants.DESKTOP_CACHE_BUDGET_BYTES })
+    val coordinator = LiveWebCoordinator()
+    var liveState: LiveWebState? = null
+    val liveHost = trackingLiveHost(blockedGatePool) { liveState = it }
+    lateinit var listState: LazyListState
+
+    setContent {
+      listState = rememberLazyListState()
+      GlorianaTheme(WidthClass.Expanded) {
+        MessageLinkHost {
+          LazyColumn(
+            state = listState,
+            modifier = Modifier.size(360.dp, 240.dp).testTag("live-chat-list"),
+          ) {
+            item(key = "live-card") {
+              Tier2SnapshotMessage(
+                rendered = rendered,
+                style = GlorianaTheme.type.message,
+                color = GlorianaTheme.colors.text,
+                modifier = Modifier.testTag("desktop-live-static"),
+                renderer = snapshotRenderer,
+                cache = cache,
+                liveCoordinator = coordinator,
+                liveHost = liveHost,
+              )
+            }
+            items(12) { index ->
+              Spacer(Modifier.fillMaxWidth().height(80.dp))
+              Text("Message $index")
+            }
+          }
+        }
+      }
+    }
+
+    try {
+      waitUntil(timeoutMillis = WAIT_TIMEOUT_MS) { runBlocking { cache.entryCount() } == 1 }
+      onNodeWithTag("desktop-live-static").performClick()
+      waitUntil(timeoutMillis = WAIT_TIMEOUT_MS) { liveState is LiveWebState.Active }
+
+      onNodeWithTag("desktop-live-static").performMouseInput {
+        moveTo(Offset(80f, 50f))
+        scroll(3f)
+      }
+      waitUntil(timeoutMillis = WAIT_TIMEOUT_MS) {
+        listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 0
+      }
+    } finally {
+      coordinator.clear()
+      waitUntil(timeoutMillis = WAIT_TIMEOUT_MS) { inUseCount.get() == 0 }
+    }
+  }
+
+  private suspend fun evalString(renderer: DesktopWebRenderer, expression: String): String? =
+    withContext(Dispatchers.IO) {
+      val params = buildJsonObject {
+        put("expression", expression)
+        put("returnByValue", true)
+        put("awaitPromise", true)
+      }.toString()
+      val raw = CefDevToolsClient(renderer.browser).use { devTools ->
+        devTools.executeDevToolsMethod("Runtime.evaluate", params).get(DEVTOOLS_TIMEOUT_MS, TimeUnit.MILLISECONDS)
+      } ?: return@withContext null
+      val root = Json.parseToJsonElement(raw).jsonObject
+      root["result"]?.jsonObject?.get("value")?.jsonPrimitive?.content
+    }
+}

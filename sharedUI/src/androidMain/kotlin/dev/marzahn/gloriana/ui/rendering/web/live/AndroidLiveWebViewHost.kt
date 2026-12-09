@@ -35,9 +35,11 @@ class AndroidLiveWebViewHost(
     request: LiveWebRequest,
     heightPx: Int,
     onStateChange: (LiveWebState) -> Unit,
+    onLinkTap: (String) -> Unit,
     modifier: Modifier,
   ) {
     val latestCallback by rememberUpdatedState(onStateChange)
+    val latestLinkTap by rememberUpdatedState(onLinkTap)
     var activeRenderer by remember { mutableStateOf<AndroidWebRenderer?>(null) }
 
     LaunchedEffect(request) {
@@ -47,8 +49,9 @@ class AndroidLiveWebViewHost(
         loadAndAwait = { renderer ->
           renderer.loadAndAwaitFinished(
             page = request.page,
-            javaScriptRequested = false,
+            javaScriptRequested = request.javaScriptRequested,
             timeout = LIVE_LOAD_TIMEOUT,
+            onLinkTap = { url -> latestLinkTap(url) },
           )
         },
         onReady = { activeRenderer = it },

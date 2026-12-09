@@ -209,6 +209,7 @@ private class RecordingLiveWebViewHost : LiveWebViewHost {
     request: LiveWebRequest,
     heightPx: Int,
     onStateChange: (LiveWebState) -> Unit,
+    onLinkTap: (String) -> Unit,
     modifier: Modifier,
   ) {
     val notify by rememberUpdatedState(onStateChange)

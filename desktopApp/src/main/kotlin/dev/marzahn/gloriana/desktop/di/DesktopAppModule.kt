@@ -27,6 +27,8 @@ import dev.marzahn.gloriana.ui.rendering.web.DesktopSandboxPolicy
 import dev.marzahn.gloriana.ui.rendering.web.DesktopSnapshotRenderer
 import dev.marzahn.gloriana.ui.rendering.web.JavaScriptGate
 import dev.marzahn.gloriana.ui.rendering.web.desktopJcefPool
+import dev.marzahn.gloriana.ui.rendering.web.live.DesktopLiveWebViewHost
+import dev.marzahn.gloriana.ui.rendering.web.live.LiveWebViewHost
 import dev.marzahn.gloriana.ui.rendering.web.snapshots.SnapshotCacheBudget
 import dev.marzahn.gloriana.ui.rendering.web.snapshots.SnapshotConstants
 import dev.marzahn.gloriana.ui.rendering.web.snapshots.SnapshotRenderer
@@ -61,6 +63,7 @@ private val desktopPlatformModule = module {
     get<DesktopJcefLifecycle>().track(desktopJcefPool(get(), get(), get<DesktopSandbox>().decision()))
   }
   single<SnapshotRenderer> { DesktopSnapshotRenderer(get()) }
+  single<LiveWebViewHost> { DesktopLiveWebViewHost(get()) }
 }
 
 val desktopAppModule = module {

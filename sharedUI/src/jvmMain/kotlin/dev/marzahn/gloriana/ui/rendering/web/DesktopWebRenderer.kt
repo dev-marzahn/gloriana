@@ -87,12 +87,17 @@ class DesktopWebRenderer internal constructor(
     browser.invalidate()
   }
 
+  internal fun setLiveFrameSink(sink: ((RawPaintFrame) -> Unit)?) {
+    renderHandler.setLiveFrameSink(sink)
+  }
+
   override suspend fun reset() {
     requestState.activePage = null
     requestState.allowJavaScript = false
     requestState.onLinkTap = null
     jsEnabled = false
     renderHandler.clearPaintWait()
+    renderHandler.setLiveFrameSink(null)
     val done = loadSignals.armLoadWait(DesktopJcefConfig.ABOUT_BLANK)
     try {
       browser.stopLoad()
@@ -109,6 +114,7 @@ class DesktopWebRenderer internal constructor(
     requestState.onLinkTap = null
     jsEnabled = false
     renderHandler.clearPaintWait()
+    renderHandler.setLiveFrameSink(null)
     loadSignals.clearLoadWait()
     fetchScope.cancel()
     browser.close(true)

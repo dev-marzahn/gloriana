@@ -16,7 +16,10 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.input.pointer.pointerInput
@@ -33,52 +36,78 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
+import dev.marzahn.gloriana.logic.debug.RenderingFixtures
+import dev.marzahn.gloriana.logic.settings.JavaScriptLevel
+import dev.marzahn.gloriana.ui.rendering.blocks.rememberLocalBlockStates
+import dev.marzahn.gloriana.ui.rendering.links.MessageLinkHost
 import dev.marzahn.gloriana.ui.rendering.pipeline.MessagePipeline
 import dev.marzahn.gloriana.ui.rendering.pipeline.RenderedMessage
+import dev.marzahn.gloriana.ui.rendering.pipeline.TierOverrideSource
 import dev.marzahn.gloriana.ui.rendering.web.BoundedWebRendererPool
 import dev.marzahn.gloriana.ui.rendering.web.WebRenderer
 import dev.marzahn.gloriana.ui.rendering.web.document.WebPage
+import dev.marzahn.gloriana.ui.rendering.web.snapshots.JavaScriptPolicy
 import dev.marzahn.gloriana.ui.rendering.web.snapshots.SnapshotBitmap
 import dev.marzahn.gloriana.ui.rendering.web.snapshots.SnapshotCache
 import dev.marzahn.gloriana.ui.rendering.web.snapshots.SnapshotRenderer
 import dev.marzahn.gloriana.ui.rendering.web.snapshots.SnapshotRequest
 import dev.marzahn.gloriana.ui.rendering.web.snapshots.SnapshotResult
 import dev.marzahn.gloriana.ui.rendering.web.snapshots.Tier2SnapshotMessage
+import dev.marzahn.gloriana.ui.rendering.web.snapshots.WebTierDisplay
 import dev.marzahn.gloriana.ui.resources.Res
+import dev.marzahn.gloriana.ui.resources.link_prompt_title
+import dev.marzahn.gloriana.ui.resources.run_scripts_in_chat
 import dev.marzahn.gloriana.ui.resources.web_view_footer
+import dev.marzahn.gloriana.ui.resources.web_view_footer_live_chat_override_scripts_off
+import dev.marzahn.gloriana.ui.resources.web_view_footer_live_chat_override_scripts_running
+import dev.marzahn.gloriana.ui.resources.web_view_footer_live_message_override_scripts_off
+import dev.marzahn.gloriana.ui.resources.web_view_footer_live_message_override_scripts_running
 import dev.marzahn.gloriana.ui.resources.web_view_footer_live_scripts_off
+import dev.marzahn.gloriana.ui.resources.web_view_footer_live_scripts_running
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import dev.marzahn.gloriana.ui.theme.WidthClass
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import org.jetbrains.compose.resources.getString
+import java.util.concurrent.atomic.AtomicInteger
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertIs
 import kotlin.test.assertNull
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
-import kotlin.test.assertIs
+import kotlin.uuid.Uuid
 
 private class FakeLiveWebViewHost(
-  private val javaScriptRunning: Boolean = false,
+  private val gateAllowed: Boolean = true,
 ) : LiveWebViewHost {
   override val isSupported: Boolean = true
   var activeMounts: Int = 0
   var totalMounts: Int = 0
   var maxConcurrentMounts: Int = 0
+  var lastRequest: LiveWebRequest? = null
+  var lastOnLinkTap: ((String) -> Unit)? = null
 
   @Composable
   override fun Content(
     request: LiveWebRequest,
     heightPx: Int,
     onStateChange: (LiveWebState) -> Unit,
+    onLinkTap: (String) -> Unit,
     modifier: Modifier,
   ) {
     val latestCallback by rememberUpdatedState(onStateChange)
+    val latestLinkTap by rememberUpdatedState(onLinkTap)
+    lastRequest = request
+    lastOnLinkTap = { url -> latestLinkTap(url) }
     LaunchedEffect(request) {
-      latestCallback(LiveWebState.Active(javaScriptRunning = javaScriptRunning))
+      latestCallback(LiveWebState.Active(javaScriptRunning = request.javaScriptRequested && gateAllowed))
     }
     DisposableEffect(request) {
       activeMounts++
@@ -105,8 +134,8 @@ class LiveWebMessageTest {
   @Test
   fun `coordinator keeps at most one active token and ignores stale deactivate`() {
     val coordinator = LiveWebCoordinator()
-    val first = LiveWebToken()
-    val second = LiveWebToken()
+    val first = LiveWebToken(LiveOwnerKey.Message(Uuid.random(), 0))
+    val second = LiveWebToken(LiveOwnerKey.Message(Uuid.random(), 1))
 
     assertNull(coordinator.activeToken.value)
     coordinator.activate(first)
@@ -206,6 +235,7 @@ class LiveWebMessageTest {
         request: LiveWebRequest,
         heightPx: Int,
         onStateChange: (LiveWebState) -> Unit,
+        onLinkTap: (String) -> Unit,
         modifier: Modifier,
       ) {
         val latest by rememberUpdatedState(onStateChange)
@@ -260,7 +290,7 @@ class LiveWebMessageTest {
     }
     val cache = SnapshotCache(maxBytes = 10L * 1_024L * 1_024L)
     val coordinator = LiveWebCoordinator()
-    val liveHost = FakeLiveWebViewHost(javaScriptRunning = false)
+    val liveHost = FakeLiveWebViewHost(gateAllowed = false)
     val liveFooterLabel = runBlocking { getString(Res.string.web_view_footer_live_scripts_off) }
     val snapshotFooter = runBlocking { getString(Res.string.web_view_footer) }
 
@@ -324,7 +354,7 @@ class LiveWebMessageTest {
     }
     val cache = SnapshotCache(maxBytes = 10L * 1_024L * 1_024L)
     val coordinator = LiveWebCoordinator()
-    val liveHost = FakeLiveWebViewHost(javaScriptRunning = false)
+    val liveHost = FakeLiveWebViewHost(gateAllowed = false)
 
     setContent {
       GlorianaTheme(WidthClass.of(400.dp)) {
@@ -369,7 +399,7 @@ class LiveWebMessageTest {
     }
     val cache = SnapshotCache(maxBytes = 10L * 1_024L * 1_024L)
     val coordinator = LiveWebCoordinator()
-    val liveHost = FakeLiveWebViewHost(javaScriptRunning = false)
+    val liveHost = FakeLiveWebViewHost(gateAllowed = false)
     val liveScriptsOffLabel = runBlocking { getString(Res.string.web_view_footer_live_scripts_off) }
     val snapshotFooter = runBlocking { getString(Res.string.web_view_footer) }
     lateinit var listState: LazyListState
@@ -421,5 +451,245 @@ class LiveWebMessageTest {
     }
     assertEquals(0, liveHost.activeMounts)
     assertNull(coordinator.activeToken.value)
+  }
+
+  @Test
+  fun `live footer label covers every override and script combination`() {
+    assertEquals(
+      Res.string.web_view_footer_live_scripts_off,
+      liveWebFooterLabel(TierOverrideSource.None, javaScriptRunning = false),
+    )
+    assertEquals(
+      Res.string.web_view_footer_live_scripts_running,
+      liveWebFooterLabel(TierOverrideSource.None, javaScriptRunning = true),
+    )
+    assertEquals(
+      Res.string.web_view_footer_live_message_override_scripts_off,
+      liveWebFooterLabel(TierOverrideSource.Message, javaScriptRunning = false),
+    )
+    assertEquals(
+      Res.string.web_view_footer_live_message_override_scripts_running,
+      liveWebFooterLabel(TierOverrideSource.Message, javaScriptRunning = true),
+    )
+    assertEquals(
+      Res.string.web_view_footer_live_chat_override_scripts_off,
+      liveWebFooterLabel(TierOverrideSource.Chat, javaScriptRunning = false),
+    )
+    assertEquals(
+      Res.string.web_view_footer_live_chat_override_scripts_running,
+      liveWebFooterLabel(TierOverrideSource.Chat, javaScriptRunning = true),
+    )
+  }
+
+  private fun constantSnapshotRenderer(heightPx: Int = 120): SnapshotRenderer = object : SnapshotRenderer {
+    override suspend fun render(request: SnapshotRequest): SnapshotResult {
+      val width = request.environment.widthPx
+      return SnapshotResult.Ready(SnapshotBitmap(ImageBitmap(width, heightPx), width, heightPx, heightPx))
+    }
+  }
+
+  private fun scriptedFixtureRendered(): RenderedMessage.Rendered =
+    renderWeb(RenderingFixtures.byName("javascript").card["data"]!!.jsonObject["first_mes"]!!.jsonPrimitive.content)
+
+  @Test
+  fun `scripted fixture requests JS in live view only when level and gate allow it`() = runComposeUiTest {
+    val rendered = scriptedFixtureRendered()
+    val renderer = constantSnapshotRenderer()
+    val cache = SnapshotCache(maxBytes = 10L * 1_024L * 1_024L)
+    val coordinator = LiveWebCoordinator()
+    val allowedHost = FakeLiveWebViewHost(gateAllowed = true)
+    val blockedHost = FakeLiveWebViewHost(gateAllowed = false)
+    val runningLabel = runBlocking { getString(Res.string.web_view_footer_live_scripts_running) }
+    val offLabel = runBlocking { getString(Res.string.web_view_footer_live_scripts_off) }
+    val allowedKey = LiveOwnerKey.Message(Uuid.random(), 0)
+    val levelOffKey = LiveOwnerKey.Message(Uuid.random(), 1)
+    val gateOffKey = LiveOwnerKey.Message(Uuid.random(), 2)
+    val cases = listOf(
+      Triple("js-allowed", JavaScriptPolicy(JavaScriptLevel.Everywhere, gateAllowed = true), allowedHost to allowedKey),
+      Triple("js-level-off", JavaScriptPolicy(JavaScriptLevel.Off, gateAllowed = true), allowedHost to levelOffKey),
+      Triple(
+        "js-gate-off",
+        JavaScriptPolicy(JavaScriptLevel.Everywhere, gateAllowed = false),
+        blockedHost to gateOffKey,
+      ),
+    )
+
+    setContent {
+      GlorianaTheme(WidthClass.of(400.dp)) {
+        Column(Modifier.size(320.dp, 600.dp)) {
+          cases.forEach { (tag, policy, hostAndKey) ->
+            Tier2SnapshotMessage(
+              rendered = rendered,
+              style = GlorianaTheme.type.message,
+              color = GlorianaTheme.colors.text,
+              modifier = Modifier.testTag(tag),
+              display = WebTierDisplay(policy, onRunScripts = {}, blockStates = rememberLocalBlockStates()),
+              renderer = renderer,
+              cache = cache,
+              liveCoordinator = coordinator,
+              liveHost = hostAndKey.first,
+              liveOwnerKey = hostAndKey.second,
+            )
+          }
+        }
+      }
+    }
+
+    waitUntil(timeoutMillis = 5_000L) { runBlocking { cache.entryCount() } >= 2 }
+
+    onNodeWithTag("js-allowed").performClick()
+    waitUntil(timeoutMillis = 5_000L) { allowedHost.activeMounts == 1 }
+    assertEquals(true, allowedHost.lastRequest?.javaScriptRequested)
+    onNodeWithText(runningLabel).assertExists()
+    assertEquals(allowedKey, coordinator.activeToken.value?.ownerKey)
+
+    onNodeWithTag("js-level-off").performClick()
+    waitUntil(timeoutMillis = 5_000L) { allowedHost.totalMounts == 2 && allowedHost.activeMounts == 1 }
+    assertEquals(false, allowedHost.lastRequest?.javaScriptRequested)
+    onNodeWithText(offLabel).assertExists()
+    assertEquals(levelOffKey, coordinator.activeToken.value?.ownerKey)
+
+    onNodeWithTag("js-gate-off").performClick()
+    waitUntil(timeoutMillis = 5_000L) { blockedHost.activeMounts == 1 }
+    assertEquals(false, blockedHost.lastRequest?.javaScriptRequested)
+    onNodeWithText(offLabel).assertExists()
+    assertEquals(gateOffKey, coordinator.activeToken.value?.ownerKey)
+  }
+
+  @Test
+  fun `run scripts button activates live mode and invokes callback`() = runComposeUiTest {
+    val rendered = scriptedFixtureRendered()
+    val jsSnapshotStarted = CompletableDeferred<Unit>()
+    val jsSnapshotGate = CompletableDeferred<Unit>()
+    val renderer = object : SnapshotRenderer {
+      override suspend fun render(request: SnapshotRequest): SnapshotResult {
+        if (request.javaScriptRequested) {
+          jsSnapshotStarted.complete(Unit)
+          jsSnapshotGate.await()
+        }
+        val width = request.environment.widthPx
+        return SnapshotResult.Ready(SnapshotBitmap(ImageBitmap(width, 120), width, 120, 120))
+      }
+    }
+    val cache = SnapshotCache(maxBytes = 10L * 1_024L * 1_024L)
+    val coordinator = LiveWebCoordinator()
+    val liveHost = FakeLiveWebViewHost(gateAllowed = true)
+    var runScriptsClicks = 0
+    val runScriptsLabel = runBlocking { getString(Res.string.run_scripts_in_chat) }
+    val runningLabel = runBlocking { getString(Res.string.web_view_footer_live_scripts_running) }
+
+    setContent {
+      var chatScriptsAllowed by remember { mutableStateOf(false) }
+      GlorianaTheme(WidthClass.of(400.dp)) {
+        Box(Modifier.size(320.dp, 300.dp)) {
+          Tier2SnapshotMessage(
+            rendered = rendered,
+            style = GlorianaTheme.type.message,
+            color = GlorianaTheme.colors.text,
+            display = WebTierDisplay(
+              javaScript = JavaScriptPolicy(
+                level = JavaScriptLevel.ChatAfterFirstScript,
+                chatScriptsAllowed = chatScriptsAllowed,
+                gateAllowed = true,
+              ),
+              onRunScripts = {
+                runScriptsClicks++
+                chatScriptsAllowed = true
+              },
+              blockStates = rememberLocalBlockStates(),
+            ),
+            renderer = renderer,
+            cache = cache,
+            liveCoordinator = coordinator,
+            liveHost = liveHost,
+          )
+        }
+      }
+    }
+
+    waitUntil(timeoutMillis = 5_000L) { runBlocking { cache.entryCount() } == 1 }
+    onNodeWithText(runScriptsLabel).performClick()
+    waitUntil(timeoutMillis = 5_000L) { jsSnapshotStarted.isCompleted }
+    waitForIdle()
+    jsSnapshotGate.complete(Unit)
+    waitUntil(timeoutMillis = 5_000L) { runBlocking { cache.entryCount() } == 2 }
+    waitForIdle()
+    assertEquals(1, runScriptsClicks)
+    assertEquals(1, liveHost.activeMounts)
+    assertEquals(true, liveHost.lastRequest?.javaScriptRequested)
+    onNodeWithText(runningLabel).assertExists()
+  }
+
+  @Test
+  fun `link tap inside a live message opens the URL prompt`() = runComposeUiTest {
+    val targetUrl = "https://example.com/live-path"
+    val rendered = renderWeb(firstMarkup)
+    val renderer = object : SnapshotRenderer {
+      override suspend fun render(request: SnapshotRequest): SnapshotResult {
+        val width = request.environment.widthPx
+        return SnapshotResult.Ready(SnapshotBitmap(ImageBitmap(width, 120), width, 120, 120))
+      }
+    }
+    val cache = SnapshotCache(maxBytes = 10L * 1_024L * 1_024L)
+    val coordinator = LiveWebCoordinator()
+    val liveHost = FakeLiveWebViewHost(gateAllowed = true)
+    val promptTitle = runBlocking { getString(Res.string.link_prompt_title) }
+
+    setContent {
+      GlorianaTheme(WidthClass.of(400.dp)) {
+        MessageLinkHost {
+          Box(Modifier.size(320.dp, 300.dp)) {
+            Tier2SnapshotMessage(
+              rendered = rendered,
+              style = GlorianaTheme.type.message,
+              color = GlorianaTheme.colors.text,
+              modifier = Modifier.testTag("live-link-msg"),
+              renderer = renderer,
+              cache = cache,
+              liveCoordinator = coordinator,
+              liveHost = liveHost,
+            )
+          }
+        }
+      }
+    }
+
+    waitUntil(timeoutMillis = 5_000L) { runBlocking { cache.entryCount() } == 1 }
+    onNodeWithTag("live-link-msg").performClick()
+    waitUntil(timeoutMillis = 5_000L) { liveHost.activeMounts == 1 }
+
+    runOnUiThread { liveHost.lastOnLinkTap?.invoke(targetUrl) }
+    waitForIdle()
+    onNodeWithText(promptTitle).assertExists()
+    onNodeWithText(targetUrl, substring = true).assertExists()
+  }
+
+  @Test
+  fun `AsyncLazy runs loader once across concurrent callers`() = runBlocking {
+    val calls = AtomicInteger(0)
+    val gate = CompletableDeferred<Unit>()
+    val lazy = AsyncLazy {
+      calls.incrementAndGet()
+      gate.await()
+      "built-once"
+    }
+
+    val jobs = List(4) { async { lazy.get() } }
+    gate.complete(Unit)
+    assertEquals(List(4) { "built-once" }, jobs.awaitAll())
+    assertEquals(1, calls.get())
+  }
+
+  @Test
+  fun `wheel delta accumulator scales small trackpad deltas without blowing up`() {
+    val accumulator = WheelDeltaAccumulator(pixelsPerUnit = 40f)
+    val smallStepsTotal = (1..20).sumOf { accumulator.accumulatePixels(0.15f) }
+    assertEquals(120, smallStepsTotal)
+
+    val tinyStepsTotal = (1..100).sumOf { accumulator.accumulatePixels(0.01f) }
+    assertTrue(tinyStepsTotal in 39..40, "Expected ~40 px from 100 * 0.01 steps, got $tinyStepsTotal")
+
+    val upwardTotal = (1..10).sumOf { accumulator.accumulatePixels(-0.1f) }
+    assertEquals(-40, upwardTotal)
   }
 }

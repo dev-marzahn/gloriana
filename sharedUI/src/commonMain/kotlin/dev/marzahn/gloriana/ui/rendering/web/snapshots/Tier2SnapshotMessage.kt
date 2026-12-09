@@ -1,12 +1,7 @@
 package dev.marzahn.gloriana.ui.rendering.web.snapshots
 
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
-import androidx.compose.animation.EnterTransition
-import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.snap
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -21,6 +16,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -51,13 +47,18 @@ import dev.marzahn.gloriana.ui.rendering.pipeline.TierOverrideSource
 import dev.marzahn.gloriana.ui.rendering.pipeline.sha256Hex
 import dev.marzahn.gloriana.ui.rendering.web.document.WebDocument
 import dev.marzahn.gloriana.ui.rendering.web.document.WebPage
+import dev.marzahn.gloriana.ui.rendering.web.live.AsyncLazy
+import dev.marzahn.gloriana.ui.rendering.web.live.LiveActivationStage
+import dev.marzahn.gloriana.ui.rendering.web.live.LiveOverlaySlot
+import dev.marzahn.gloriana.ui.rendering.web.live.LiveOwnerKey
 import dev.marzahn.gloriana.ui.rendering.web.live.LiveWebCoordinator
 import dev.marzahn.gloriana.ui.rendering.web.live.LiveWebFooter
-import dev.marzahn.gloriana.ui.rendering.web.live.LiveWebOverlay
-import dev.marzahn.gloriana.ui.rendering.web.live.LiveWebRequest
+import dev.marzahn.gloriana.ui.rendering.web.live.LiveWebSessionWiring
 import dev.marzahn.gloriana.ui.rendering.web.live.LiveWebState
 import dev.marzahn.gloriana.ui.rendering.web.live.LiveWebToken
 import dev.marzahn.gloriana.ui.rendering.web.live.LiveWebViewHost
+import dev.marzahn.gloriana.ui.rendering.web.live.rememberLiveWebRequest
+import dev.marzahn.gloriana.ui.rendering.web.live.rememberRunScriptsAndGoLive
 import dev.marzahn.gloriana.ui.rendering.web.snapshots.tiles.TileLayout
 import dev.marzahn.gloriana.ui.rendering.web.snapshots.tiles.TiledSnapshotColumn
 import dev.marzahn.gloriana.ui.resources.Res
@@ -114,6 +115,7 @@ fun Tier2SnapshotMessage(
   cache: SnapshotCache = koinInject(),
   liveCoordinator: LiveWebCoordinator = koinInject(),
   liveHost: LiveWebViewHost = koinInject(),
+  liveOwnerKey: LiveOwnerKey = LiveOwnerKey.Standalone,
 ) {
   val density = LocalDensity.current
   val colors = GlorianaTheme.colors
@@ -151,6 +153,7 @@ fun Tier2SnapshotMessage(
       cache = cache,
       liveCoordinator = liveCoordinator,
       liveHost = liveHost,
+      liveOwnerKey = liveOwnerKey,
       contentModifier = contentModifier,
     )
   }
@@ -209,9 +212,11 @@ private fun SnapshotContent(
   cache: SnapshotCache,
   liveCoordinator: LiveWebCoordinator,
   liveHost: LiveWebViewHost,
+  liveOwnerKey: LiveOwnerKey,
   modifier: Modifier = Modifier,
   contentModifier: Modifier = Modifier,
 ) {
+  val token = remember(liveOwnerKey) { LiveWebToken(liveOwnerKey) }
   val scriptStatus = display.javaScript.scriptStatus(hasScript)
   val effectiveTree = remember(rendered.tree, display.blockStates) {
     applyBlockStates(rendered.tree, display.blockStates)
@@ -219,32 +224,38 @@ private fun SnapshotContent(
   val effectiveHtmlHash = remember(rendered.htmlHash, effectiveTree) {
     if (effectiveTree === rendered.tree) rendered.htmlHash else sha256Hex(effectiveTree.html)
   }
-  val javaScriptRequested = display.javaScript.requestsJavaScript(hasScript)
-  val key = SnapshotKey(
-    htmlHash = effectiveHtmlHash,
-    textColorArgb = textColorArgb,
-    javaScriptRequested = javaScriptRequested,
-  )
-  val buildPage = remember(effectiveHtmlHash, environment, textColorArgb) {
-    suspend {
-      val headStyle = SnapshotDocument.baseStylesheet(environment, textColorArgb)
-      withContext(Dispatchers.Default) { WebDocument.build(effectiveTree, headStyle) }
+  val jsRequested = display.javaScript.requestsJavaScript(hasScript)
+  val key = SnapshotKey(effectiveHtmlHash, textColorArgb, javaScriptRequested = jsRequested)
+  val memoizedPage = remember(effectiveHtmlHash, environment, textColorArgb) {
+    AsyncLazy {
+      withContext(Dispatchers.Default) {
+        WebDocument.build(effectiveTree, SnapshotDocument.baseStylesheet(environment, textColorArgb))
+      }
     }
   }
-  val state = rememberSnapshotUiState(
-    key = key,
-    environment = environment,
-    buildPage = buildPage,
-    renderer = renderer,
-    cache = cache,
+  val state = rememberSnapshotUiState(key, environment, memoizedPage::get, renderer, cache)
+  val activationStage = when {
+    state is SnapshotUiState.Loading -> LiveActivationStage.Loading
+    state is SnapshotUiState.Ready && key.javaScriptRequested -> LiveActivationStage.ReadyWithScripts
+    state is SnapshotUiState.Ready && scriptStatus == WebScriptStatus.AskToRun ->
+      LiveActivationStage.WaitingForAllowance
+    else -> LiveActivationStage.BlockedOrFailed
+  }
+  val onRunScripts = rememberRunScriptsAndGoLive(
+    token = token,
+    stage = activationStage,
+    liveCoordinator = liveCoordinator,
+    liveHost = liveHost,
+    onRunScripts = display.onRunScripts,
   )
+  val liveWiring = LiveWebSessionWiring(token, liveCoordinator, liveHost, onRunScripts)
   when (state) {
     is SnapshotUiState.Loading -> Column(
       modifier = modifier,
       verticalArrangement = Arrangement.spacedBy(GlorianaTheme.spacing.s6),
     ) {
       SnapshotPlaceholder(heightPx = state.lastKnownHeightPx, modifier = contentModifier)
-      WebViewFooter(scriptStatus, display.overrideSource, display.onRunScripts)
+      WebViewFooter(scriptStatus, display.overrideSource, onRunScripts)
     }
     is SnapshotUiState.Ready -> ReadyWebMessage(
       key = key,
@@ -252,11 +263,10 @@ private fun SnapshotContent(
       environment = environment,
       scriptStatus = scriptStatus,
       display = display,
-      buildPage = buildPage,
+      buildPage = memoizedPage::get,
       renderer = renderer,
       cache = cache,
-      liveCoordinator = liveCoordinator,
-      liveHost = liveHost,
+      live = liveWiring,
       modifier = modifier,
       contentModifier = contentModifier,
     )
@@ -276,28 +286,29 @@ private fun ReadyWebMessage(
   buildPage: suspend () -> WebPage,
   renderer: SnapshotRenderer,
   cache: SnapshotCache,
-  liveCoordinator: LiveWebCoordinator,
-  liveHost: LiveWebViewHost,
+  live: LiveWebSessionWiring,
   modifier: Modifier = Modifier,
   contentModifier: Modifier = Modifier,
 ) {
-  val token = remember { LiveWebToken() }
-  val latestBuildPage by rememberUpdatedState(buildPage)
-  val activeToken by liveCoordinator.activeToken.collectAsState()
-  val isLive = activeToken === token && liveHost.isSupported
+  val onLinkTap = LocalMessageLinkTap.current
+  val activeToken by live.coordinator.activeToken.collectAsState()
+  val isLive = activeToken === live.token && live.host.isSupported
   var liveState by remember(key, environment, isLive) { mutableStateOf<LiveWebState>(LiveWebState.Loading) }
-  val liveRequest by produceState<LiveWebRequest?>(null, isLive, key, environment) {
-    value = if (isLive) LiveWebRequest(page = latestBuildPage(), environment = environment) else null
+  LaunchedEffect(isLive, key.javaScriptRequested, liveState) {
+    if (isLive && !key.javaScriptRequested && (liveState as? LiveWebState.Active)?.javaScriptRunning == true) {
+      live.coordinator.deactivate(live.token)
+    }
   }
+  val liveRequest = rememberLiveWebRequest(isLive, key, environment, buildPage)
   val reduced = GlorianaTheme.reducedMotion
-  val standard = GlorianaTheme.motion.standard
   val snapshotAlpha = if (isLive && liveState is LiveWebState.Active) 0f else 1f
+  val javaScriptRunning = (liveState as? LiveWebState.Active)?.javaScriptRunning == true
   val tapModifier = snapshotTapModifier(
     bitmap = bitmap,
     isLive = isLive,
-    liveSupported = liveHost.isSupported,
-    onLinkTap = LocalMessageLinkTap.current,
-    onGoLive = { liveCoordinator.activate(token) },
+    liveSupported = live.host.isSupported,
+    onLinkTap = onLinkTap,
+    onGoLive = { live.coordinator.activate(live.token) },
   )
 
   Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(GlorianaTheme.spacing.s6)) {
@@ -314,55 +325,46 @@ private fun ReadyWebMessage(
       LiveOverlaySlot(
         visible = isLive && liveRequest != null,
         reducedMotion = reduced,
-        token = token,
+        token = live.token,
         isActive = isLive,
-        coordinator = liveCoordinator,
-        host = liveHost,
+        coordinator = live.coordinator,
+        host = live.host,
         request = liveRequest,
         heightPx = bitmap.contentHeightPx,
         onStateChange = { liveState = it },
+        onLinkTap = onLinkTap,
         liveState = liveState,
       )
     }
-    Crossfade(
-      targetState = isLive,
-      animationSpec = if (reduced) snap() else standard.tween(),
-    ) { live ->
-      if (live) LiveWebFooter() else WebViewFooter(scriptStatus, display.overrideSource, display.onRunScripts)
-    }
+    ReadyWebFooter(
+      isLive = isLive,
+      reduced = reduced,
+      javaScriptRunning = javaScriptRunning,
+      scriptStatus = scriptStatus,
+      overrideSource = display.overrideSource,
+      onRunScripts = live.onRunScripts,
+    )
   }
 }
 
 @Composable
-private fun LiveOverlaySlot(
-  visible: Boolean,
-  reducedMotion: Boolean,
-  token: LiveWebToken,
-  isActive: Boolean,
-  coordinator: LiveWebCoordinator,
-  host: LiveWebViewHost,
-  request: LiveWebRequest?,
-  heightPx: Int,
-  onStateChange: (LiveWebState) -> Unit,
-  liveState: LiveWebState,
+private fun ReadyWebFooter(
+  isLive: Boolean,
+  reduced: Boolean,
+  javaScriptRunning: Boolean,
+  scriptStatus: WebScriptStatus,
+  overrideSource: TierOverrideSource,
+  onRunScripts: () -> Unit,
 ) {
   val standard = GlorianaTheme.motion.standard
-  AnimatedVisibility(
-    visible = visible,
-    enter = if (reducedMotion) EnterTransition.None else fadeIn(standard.tween()),
-    exit = if (reducedMotion) ExitTransition.None else fadeOut(standard.tween()),
-  ) {
-    request?.let { current ->
-      LiveWebOverlay(
-        token = token,
-        isActive = isActive,
-        coordinator = coordinator,
-        host = host,
-        request = current,
-        heightPx = heightPx,
-        liveState = liveState,
-        onStateChange = onStateChange,
-      )
+  Crossfade(
+    targetState = isLive,
+    animationSpec = if (reduced) snap() else standard.tween(),
+  ) { live ->
+    if (live) {
+      LiveWebFooter(javaScriptRunning = javaScriptRunning, overrideSource = overrideSource)
+    } else {
+      WebViewFooter(scriptStatus = scriptStatus, overrideSource = overrideSource, onRunScripts = onRunScripts)
     }
   }
 }

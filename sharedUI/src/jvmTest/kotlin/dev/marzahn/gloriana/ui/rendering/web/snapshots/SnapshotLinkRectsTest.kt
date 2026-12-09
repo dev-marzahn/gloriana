@@ -165,6 +165,7 @@ class SnapshotLinkRectsTest {
       request: LiveWebRequest,
       heightPx: Int,
       onStateChange: (LiveWebState) -> Unit,
+      onLinkTap: (String) -> Unit,
       modifier: Modifier,
     ) {
       val latest by rememberUpdatedState(onStateChange)

@@ -4,8 +4,15 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlin.uuid.Uuid
 
-class LiveWebToken
+sealed interface LiveOwnerKey {
+  data class Message(val messageId: Uuid, val swipeIndex: Int) : LiveOwnerKey
+
+  data object Standalone : LiveOwnerKey
+}
+
+class LiveWebToken(val ownerKey: LiveOwnerKey)
 
 class LiveWebCoordinator {
   private val _activeToken = MutableStateFlow<LiveWebToken?>(null)

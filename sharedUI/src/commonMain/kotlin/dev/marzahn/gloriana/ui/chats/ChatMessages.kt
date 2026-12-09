@@ -43,6 +43,7 @@ import dev.marzahn.gloriana.ui.components.GlorianaButton
 import dev.marzahn.gloriana.ui.components.Skeleton
 import dev.marzahn.gloriana.ui.components.SkeletonBlock
 import dev.marzahn.gloriana.ui.rendering.pipeline.MessagePipeline
+import dev.marzahn.gloriana.ui.rendering.web.live.LiveWebCoordinator
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.chat_deleted_character_name
 import dev.marzahn.gloriana.ui.resources.chat_no_greeting
@@ -81,6 +82,7 @@ class BubbleActions(
 internal class MessageRendering(
   val pipeline: MessagePipeline = MessagePipeline(dispatcher = Dispatchers.Unconfined),
   val debuggable: Boolean = false,
+  val liveCoordinator: LiveWebCoordinator = LiveWebCoordinator(),
 )
 
 internal class BubbleContext(

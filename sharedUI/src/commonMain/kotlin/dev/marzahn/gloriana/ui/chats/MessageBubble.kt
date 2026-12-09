@@ -28,6 +28,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -54,6 +55,7 @@ import dev.marzahn.gloriana.ui.rendering.native.NativeSpokenLabels
 import dev.marzahn.gloriana.ui.rendering.native.spokenNativeText
 import dev.marzahn.gloriana.ui.rendering.native.walkNativeTree
 import dev.marzahn.gloriana.ui.rendering.pipeline.RenderedMessage
+import dev.marzahn.gloriana.ui.rendering.web.live.LiveOwnerKey
 import dev.marzahn.gloriana.ui.rendering.web.snapshots.Tier2SnapshotMessage
 import dev.marzahn.gloriana.ui.rendering.web.snapshots.WebTierDisplay
 import dev.marzahn.gloriana.ui.resources.Res
@@ -81,7 +83,7 @@ private val HiddenIconSize = 14.dp
 private val HiddenDash = 4.dp
 private val HiddenOutline = 1.dp
 private val RestOutline = 1.dp
-private val SelectedOutline = 2.dp
+private val AccentOutline = 2.dp
 private val SwipeShift = 30.dp
 
 @Composable
@@ -94,10 +96,13 @@ internal fun MessageBubble(
   modifier: Modifier = Modifier,
 ) {
   val frame = movingTo(bubbleFrame(message))
+  val activeLiveToken by context.rendering.liveCoordinator.activeToken.collectAsState()
+  val liveKey = message.liveOwnerKey
+  val live = editing == null && activeLiveToken?.ownerKey == liveKey
   Column(
     modifier
       .then(if (editing != null) Modifier.width(context.maxWidth) else Modifier.widthIn(max = context.maxWidth))
-      .bubbleLook(frame, message, selected)
+      .bubbleLook(frame, message, selected, live = live)
       .padding(frame.padding),
     verticalArrangement = Arrangement.spacedBy(PartGap),
   ) {
@@ -128,7 +133,7 @@ internal fun MessageBubble(
             blockStates = blockStates,
           )
         }
-        MessageText(shown, shownRendered, frame, context, blockStates)
+        MessageText(shown, shownRendered, frame, context, blockStates, shown.liveOwnerKey)
       }
     }
     MessageEnd(message, context)
@@ -159,7 +164,12 @@ private fun movingTo(target: Bubble): Bubble {
 }
 
 @Composable
-private fun Modifier.bubbleLook(frame: Bubble, message: ShownMessage, selected: Boolean): Modifier {
+private fun Modifier.bubbleLook(
+  frame: Bubble,
+  message: ShownMessage,
+  selected: Boolean,
+  live: Boolean,
+): Modifier {
   val colors = GlorianaTheme.colors
   val chat = GlorianaTheme.chat
   val fill = frame.container.copy(alpha = frame.container.alpha * chat.containerAlpha)
@@ -169,7 +179,7 @@ private fun Modifier.bubbleLook(frame: Bubble, message: ShownMessage, selected: 
     else -> lookShadow(GlorianaTheme.shadows.soft, frame.shape).background(fill, frame.shape)
   }
   return when {
-    selected -> filled.border(SelectedOutline, colors.accent, frame.shape)
+    selected || live -> filled.border(AccentOutline, colors.accent, frame.shape)
     message.hidden -> filled.dashedOutline(frame.border, frame.shape)
     else -> filled.border(RestOutline, frame.border, frame.shape)
   }
@@ -229,6 +239,7 @@ private fun MessageText(
   frame: Bubble,
   context: BubbleContext,
   blockStates: BlockStates,
+  liveKey: LiveOwnerKey,
 ) {
   val streaming = message.look.streaming
   if (message.text.isEmpty() && !streaming) return
@@ -264,6 +275,8 @@ private fun MessageText(
           color = frame.content,
           contentModifier = semanticsModifier,
           display = webTierDisplay,
+          liveCoordinator = context.rendering.liveCoordinator,
+          liveOwnerKey = liveKey,
         )
       },
     )
@@ -304,3 +317,6 @@ private fun streamingState(look: MessageLook): String? = when (look) {
   MessageLook.Continuing -> stringResource(Res.string.continuing)
   else -> null
 }
+
+private val ShownMessage.liveOwnerKey: LiveOwnerKey.Message
+  get() = LiveOwnerKey.Message(id, swipes?.index ?: 0)
