@@ -293,7 +293,7 @@ class ShortcutScreensTest {
   }
 
   @Test
-  fun draggingAnywhereOnAShortcutRowInReorderModeMovesItAndOpensNothing() = runComposeUiTest {
+  fun longPressingAShortcutRowInReorderModeMovesItAndOpensNothing() = runComposeUiTest {
     LiveLibrary.use { library ->
       library.created("First", "One")
       library.created("Second", "Two")
@@ -310,6 +310,7 @@ class ShortcutScreensTest {
         firstRow.fetchSemanticsNode().boundsInRoot.top
       firstRow.performTouchInput {
         down(center)
+        advanceEventTime(viewConfiguration.longPressTimeoutMillis + 100L)
         repeat(10) { moveBy(Offset(0f, pitch * 1.4f / 10f)) }
         up()
       }

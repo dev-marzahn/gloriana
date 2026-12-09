@@ -348,7 +348,7 @@ class PersonaReorderTest {
   }
 
   @Test
-  fun draggingAnywhereOnAPersonaRowMovesItWithNoLongPress() = runComposeUiTest {
+  fun longPressingAPersonaRowAndDraggingMovesIt() = runComposeUiTest {
     LiveLibrary.use { library ->
       library.createdPersona("Wren")
       val shipped = library.defaultPersona().fields.name
@@ -359,11 +359,36 @@ class PersonaReorderTest {
 
       onAllNodes(hasText(shipped)).onFirst().performTouchInput {
         down(center)
+        advanceEventTime(viewConfiguration.longPressTimeoutMillis + 100L)
         repeat(DRAG_STEPS) { moveBy(Offset(0f, pitch * ROWS_DRAGGED / DRAG_STEPS)) }
         up()
       }
 
       waitForOrder(library, listOf("Wren", shipped))
+    }
+  }
+
+  @Test
+  fun swipingAPersonaRowInReorderModeScrollsALongList() = runComposeUiTest {
+    LiveLibrary.use { library ->
+      repeat(14) { index -> library.createdPersona("Persona ${index + 1}") }
+      val expectedOrder = library.names()
+      openPersonas(library, COMPACT_WIDTH)
+      startReordering()
+      assertTrue(onAllNodes(hasText("Persona 14")).fetchSemanticsNodes().isEmpty(), "Persona 14 starts off-screen")
+
+      onAllNodes(hasText("Persona 5")).onFirst().performTouchInput {
+        down(center)
+        repeat(DRAG_STEPS) { moveBy(Offset(0f, -32f)) }
+        up()
+      }
+      waitForIdle()
+
+      assertTrue(
+        onAllNodes(hasText("Persona 14")).fetchSemanticsNodes().isNotEmpty(),
+        "swiping a row's body should scroll Persona 14 into view",
+      )
+      assertEquals(expectedOrder, library.names())
     }
   }
 
