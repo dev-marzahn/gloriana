@@ -3,6 +3,7 @@ package dev.marzahn.gloriana.ui.lists
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
@@ -12,6 +13,7 @@ import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.performCustomAccessibilityActionWithLabel
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.dp
 import dev.marzahn.gloriana.logic.characters.DesktopPickedFile
@@ -166,6 +168,54 @@ class ReorderListsTest {
       assertTrue(top(header) < top(note), "the note sits below the group's header")
       assertTrue(top(note) < top(hasText("Alpha")), "the note sits above the first Connection")
       assertEquals(listOf("Alpha", "Beta"), library.connectionNames())
+    }
+  }
+
+  private fun ComposeUiTest.dragRowDown(first: String, second: String) {
+    val firstRow = onAllNodes(hasText(first)).onFirst()
+    val pitch = onAllNodes(hasText(second)).onFirst().fetchSemanticsNode().boundsInRoot.top -
+      firstRow.fetchSemanticsNode().boundsInRoot.top
+    firstRow.performTouchInput {
+      down(center)
+      repeat(10) { moveBy(Offset(0f, pitch * 1.4f / 10f)) }
+      up()
+    }
+  }
+
+  @Test
+  fun draggingAnywhereOnAPresetRowInReorderModeMovesItAndOpensNothing() = runComposeUiTest {
+    LiveLibrary.use { library ->
+      val shipped = library.defaultPreset().name
+      val added = library.importedPreset("Vivid")
+      waitUntil(timeoutMillis = WAIT_MILLIS) { library.presetNames().size == 2 }
+      show(library)
+      tapDestination(Res.string.destination_library)
+      tap(hasText(getString(Res.string.library_kind_presets)) and hasClickAction())
+
+      tap(reorderButton(Res.string.library_kind_presets))
+      waitFor(doneButton())
+      assertTrue(onAllNodes(hasText(shipped) and hasClickAction()).fetchSemanticsNodes().isEmpty())
+      dragRowDown(shipped, added)
+
+      waitUntil(timeoutMillis = WAIT_MILLIS) { library.presetNames() == listOf(added, shipped) }
+    }
+  }
+
+  @Test
+  fun draggingAnywhereOnAConnectionRowInReorderModeMovesItAndOpensNothing() = runComposeUiTest {
+    LiveLibrary.use { library ->
+      library.created("Alpha")
+      library.created("Beta")
+      show(library)
+      tapDestination(Res.string.destination_settings)
+      waitFor(hasText("Alpha"))
+
+      tap(reorderButton(Res.string.settings_group_connections))
+      waitFor(doneButton())
+      assertTrue(onAllNodes(hasText("Alpha") and hasClickAction()).fetchSemanticsNodes().isEmpty())
+      dragRowDown("Alpha", "Beta")
+
+      waitUntil(timeoutMillis = WAIT_MILLIS) { library.connectionNames() == listOf("Beta", "Alpha") }
     }
   }
 }

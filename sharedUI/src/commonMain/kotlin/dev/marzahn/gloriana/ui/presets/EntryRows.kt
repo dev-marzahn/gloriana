@@ -18,6 +18,8 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.PointerIcon
+import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -49,19 +51,26 @@ import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 
-private val HandleWidth = 32.dp
+private val TouchHandleWidth = 48.dp
+private val PointerHandleWidth = 32.dp
 private val HandleHeight = 48.dp
 private val HandleIcon = 20.dp
 private val FilledIcon = 16.dp
 private val GroupIndent = 16.dp
 private val GroupRowHeight = 52.dp
 
+private val handleWidth: Dp
+  @Composable get() = if (GlorianaTheme.widthClass.pointerDense) PointerHandleWidth else TouchHandleWidth
+
 private val entryRowHeight: Dp
   @Composable get() = if (GlorianaTheme.widthClass.pointerDense) 48.dp else 60.dp
 
 @Composable
 private fun DragHandle(modifier: Modifier = Modifier) {
-  Box(modifier.size(HandleWidth, HandleHeight), contentAlignment = Alignment.Center) {
+  Box(
+    modifier.size(handleWidth, HandleHeight).pointerHoverIcon(PointerIcon.Hand),
+    contentAlignment = Alignment.Center,
+  ) {
     Icon(
       painterResource(Res.drawable.ic_drag_indicator),
       null,
@@ -184,7 +193,7 @@ internal fun GroupRow(
     if (entries.isEmpty()) {
       Text(
         stringResource(Res.string.group_empty_hint),
-        Modifier.padding(start = spacing.s16 + HandleWidth, end = spacing.s16, bottom = spacing.s12),
+        Modifier.padding(start = spacing.s16 + handleWidth, end = spacing.s16, bottom = spacing.s12),
         style = type.bodyMedium,
         color = colors.textSubtle,
       )
