@@ -5,6 +5,8 @@ import dev.marzahn.gloriana.ui.characters.fields.Inline.AsWritten
 import dev.marzahn.gloriana.ui.characters.fields.Inline.Styled
 import dev.marzahn.gloriana.ui.characters.fields.Inline.Text
 import dev.marzahn.gloriana.ui.rendering.tree.MAX_NESTING
+import dev.marzahn.gloriana.ui.rendering.tree.MessageMarkdown
+import org.intellij.markdown.ast.ASTNode
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -250,5 +252,128 @@ class WrittenMarkupTest {
     assertEquals(paragraph(Text("1 < 2 & 3")), parseFieldMarkup("1 < 2 & 3"))
     assertEquals(paragraph(Text("ok "), AsWritten("<sigh>"), Text(" fine")), parseFieldMarkup("ok <sigh> fine"))
     assertEquals(paragraph(Text("<"), AsWritten("<name>"), Text(">")), parseFieldMarkup("<<name>>"))
+  }
+
+  @Test
+  fun `a written body tag shows as written and keeps its formatted content`() {
+    assertEquals(
+      paragraph(AsWritten("<body>"), bold(Text("hi")), AsWritten("</body>")),
+      parseFieldMarkup("<body><b>hi</b></body>"),
+    )
+  }
+
+  @Test
+  fun `unclosed cdata shows as written without leaking generated tags`() {
+    assertEquals(paragraph(AsWritten("<![CDATA[raw")), parseFieldMarkup("<![CDATA[raw"))
+    assertEquals(paragraph(Text("a <![CDATA[raw")), parseFieldMarkup("a <![CDATA[raw"))
+  }
+
+  @Test
+  fun `a closing block tag matched across a blank line stays a real tag`() {
+    assertEquals(paragraph(Text("text")), parseFieldMarkup("<div>\n\ntext</div>"))
+    assertEquals(paragraph(Text("text")), parseFieldMarkup("<center>\n\ntext</center>"))
+    assertEquals(
+      listOf(FieldBlock.Details(emptyList(), paragraph(Text("body")))),
+      parseFieldMarkup("<details>\n\nbody</details>"),
+    )
+    assertEquals(
+      listOf(Paragraph(listOf(Text("foo"))), Paragraph(listOf(Text("bar"))), Paragraph(listOf(Text("baz")))),
+      parseFieldMarkup("<div>\nfoo\n\nbar</div> baz"),
+    )
+    assertEquals(
+      listOf(
+        FieldBlock.Quote(listOf(Paragraph(listOf(Text("q"))), Paragraph(listOf(Text("r"))))),
+        Paragraph(listOf(Text("tail"))),
+      ),
+      parseFieldMarkup("<blockquote>\nq\n\nr</blockquote> tail"),
+    )
+  }
+
+  @Test
+  fun `the deterministic marker skips collisions already present in the source`() {
+    val source = "<pre data-written-0>hi</pre>\n\n| a | b |\n|---|---|\n| 1 | 2 |"
+    val expected = listOf(FieldBlock.Preformatted("hi"), table("| a | b |", "|---|---|", "| 1 | 2 |"))
+    assertEquals(expected, parseFieldMarkup(source))
+    assertEquals(expected, parseFieldMarkup(source))
+  }
+
+  @Test
+  fun `a second checkbox in one list item stays as written`() {
+    val html = "<ul><li><input type=\"checkbox\">a <input type=\"checkbox\" checked>b</li></ul>"
+    val expected = listOf(
+      FieldBlock.ItemList(
+        ordered = false,
+        start = 1,
+        items = listOf(
+          ListItem(
+            TaskMark.Open,
+            paragraph(Text("a "), AsWritten("<input type=\"checkbox\" checked>"), Text("b")),
+          ),
+        ),
+      ),
+    )
+    assertEquals(expected, parseFieldMarkup(html))
+  }
+
+  @Test
+  fun `implicit end tags keep all following siblings in written order`() {
+    assertEquals(
+      listOf(Paragraph(listOf(Text("one"))), Paragraph(listOf(Text("two")))),
+      parseFieldMarkup("<div><p>one<p>two</div>"),
+    )
+  }
+
+  @Test
+  fun `paragraph edge trimming trims only Text, never AsWritten`() {
+    assertEquals(listOf(AsWritten("  <tag>  ")), listOf(AsWritten("  <tag>  ")).trimmedText())
+    assertEquals(listOf(Text("hi")), listOf(Text("  hi  ")).trimmedText())
+  }
+
+  @Test
+  fun `parseHtmlTag parses start, end, and self-closing tags without magic indices`() {
+    assertEquals(HtmlTag("div", isEnd = false, isSelfClosing = false), parseHtmlTag("<DIV class=\"x\">"))
+    assertEquals(HtmlTag("div", isEnd = true, isSelfClosing = false), parseHtmlTag("</div>"))
+    assertEquals(HtmlTag("br", isEnd = false, isSelfClosing = true), parseHtmlTag("<br/>"))
+    assertEquals(null, parseHtmlTag("not a tag"))
+  }
+
+  @Test
+  fun `shared tag sets derive from the single structural and inline dispatch enums`() {
+    assertTrue(StructuralBlock.entries.all { it.tag in BlockTags && it.tag in ListedTags })
+    assertTrue(TaggedInline.entries.all { it.tag in ListedTags })
+  }
+
+  @Test
+  fun `thousands of split block tags parse linearly`() {
+    val count = 3_000
+    val source = (1..count).joinToString("\n\n") { "<div>\n\nt$it</div>" }
+    val tree = MessageMarkdown.parseTree(source)
+    val scanner = BlockEndTagScanner(source)
+    val roles = scanner.scan(tree)
+    assertEquals(count, roles.values.count { it == BlockEndTagRole.ClosesOuterBlock })
+    assertTrue(scanner.visitedNodes <= countAstNodes(tree))
+    val blocks = parseFieldMarkup(source)
+    assertEquals(count, blocks.size)
+    assertEquals(Paragraph(listOf(Text("t1"))), blocks.first())
+    assertEquals(Paragraph(listOf(Text("t$count"))), blocks.last())
+  }
+
+  @Test
+  fun `an end tag nested inside emphasis is not marked as closing an outer block`() {
+    val source = "<div>\n\n**</div>**"
+    val roles = BlockEndTagScanner(source).scan(MessageMarkdown.parseTree(source))
+    assertTrue(roles.values.none { it == BlockEndTagRole.ClosesOuterBlock })
+  }
+
+  private fun countAstNodes(root: ASTNode): Int {
+    val stack = ArrayDeque<ASTNode>()
+    stack.addLast(root)
+    var total = 0
+    while (stack.isNotEmpty()) {
+      val node = stack.removeLast()
+      total++
+      node.children.forEach(stack::addLast)
+    }
+    return total
   }
 }

@@ -1,6 +1,7 @@
 package dev.marzahn.gloriana.ui.characters.fields
 
 import dev.marzahn.gloriana.ui.rendering.tree.MessageMarkdown
+import dev.marzahn.gloriana.ui.rendering.tree.RenderTree
 import org.intellij.markdown.IElementType
 import org.intellij.markdown.MarkdownElementTypes
 import org.intellij.markdown.MarkdownTokenTypes
@@ -31,7 +32,7 @@ private fun markdownImage(image: ASTNode, source: String): ImageMark? {
 }
 
 private fun htmlImages(node: ASTNode, source: String): List<ImageMark> =
-  positionedHtml(node.getTextInNode(source).toString()).getElementsByTag("img").map { img ->
+  RenderTree.parsePositionedHtml(node.getTextInNode(source).toString()).body.getElementsByTag("img").map { img ->
     val tag = img.sourceRange()
     ImageMark(node.startOffset + tag.startPos() until node.startOffset + tag.endPos(), img.attr("src"), img.attr("alt"))
   }

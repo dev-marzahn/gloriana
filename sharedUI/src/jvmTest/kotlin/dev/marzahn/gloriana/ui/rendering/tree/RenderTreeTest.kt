@@ -61,4 +61,14 @@ class RenderTreeTest {
     val result = RenderTree.parseHtml(deepDivs)
     assertEquals(RenderTreeResult.Failed(ParseFailureReason.NestingTooDeep), result)
   }
+
+  @Test
+  fun `positioned html keeps user body inside generated body with tracked source ranges`() {
+    val html = "<body><b>hi</b></body>"
+    val tree = RenderTree.parsePositionedHtml(html)
+    val userBody = tree.body.children().single()
+    assertEquals("body", userBody.normalName())
+    assertEquals(0, userBody.sourceRange().startPos())
+    assertEquals(html.length, userBody.endSourceRange().endPos())
+  }
 }

@@ -1,16 +1,11 @@
 package dev.marzahn.gloriana.ui.characters.fields
 
-import com.fleeksoft.ksoup.Ksoup
 import com.fleeksoft.ksoup.nodes.CDataNode
-import com.fleeksoft.ksoup.nodes.Document
 import com.fleeksoft.ksoup.nodes.Element
 import com.fleeksoft.ksoup.nodes.Node
 import com.fleeksoft.ksoup.nodes.TextNode
-import com.fleeksoft.ksoup.parser.ParseSettings
-import com.fleeksoft.ksoup.parser.Parser
 import dev.marzahn.gloriana.ui.rendering.tree.MAX_NESTING
-
-internal val VoidTags = setOf("br", "hr", "img", "input", "wbr", "meta", "link", "source", "area", "col", "embed")
+import dev.marzahn.gloriana.ui.rendering.tree.PositionedRenderTree
 
 private val UncountedTags = setOf("li", "p")
 private const val ELEMENTS_PER_LEVEL = 4
@@ -22,14 +17,16 @@ private data class Depth(val levels: Int, val elements: Int) {
   val tooDeep: Boolean get() = levels > MAX_NESTING || elements > MAX_NESTING * ELEMENTS_PER_LEVEL
 }
 
-internal fun writtenTree(html: String, rawText: Map<String, RawTextElement>): List<Part> {
-  return WrittenTreeBuilder(html, rawText).children(positionedHtml(html), 0, html.length, Depth(0, 0))
-}
+internal fun writtenTree(tree: PositionedRenderTree, rawText: Map<String, RawTextElement>): List<Part> =
+  WrittenTreeBuilder(tree.html, tree.body, rawText).children(tree.body, 0, tree.html.length, Depth(0, 0))
 
-internal fun positionedHtml(html: String): Document =
-  Ksoup.parse(html, Parser.xmlParser().settings(ParseSettings.htmlDefault).setTrackPosition(true))
+private class WrittenTreeBuilder(
+  private val html: String,
+  root: Node,
+  private val rawText: Map<String, RawTextElement>,
+) {
+  private val furthestOffsets = computeFurthestWrittenOffsets(root)
 
-private class WrittenTreeBuilder(private val html: String, private val rawText: Map<String, RawTextElement>) {
   fun children(parent: Node, from: Int, to: Int, depth: Depth): List<Part> {
     val parts = mutableListOf<Part>()
     var cursor = from
@@ -37,7 +34,7 @@ private class WrittenTreeBuilder(private val html: String, private val rawText: 
       val start = node.sourceRange().startPos()
       if (start > cursor) parts += Part.Written(source(cursor, start))
       parts += parts(node, depth)
-      cursor = maxOf(cursor, end(node))
+      cursor = maxOf(cursor, furthestWrittenOffset(node))
     }
     if (to > cursor) parts += Part.Written(source(cursor, to))
     return parts
@@ -69,7 +66,7 @@ private class WrittenTreeBuilder(private val html: String, private val rawText: 
     val markerOnly = !writtenEnd && name !in ListedTags && name !in VoidTags
     val depth = parentDepth.into(name, nests = !markerOnly)
     return if (depth.tooDeep) {
-      listOf(Part.Written(source(element.sourceRange().startPos(), end(element))))
+      listOf(Part.Written(source(element.sourceRange().startPos(), furthestWrittenOffset(element))))
     } else {
       shaped(element, writtenEnd, markerOnly, depth)
     }
@@ -79,7 +76,7 @@ private class WrittenTreeBuilder(private val html: String, private val rawText: 
     val name = element.normalName()
     val startRange = element.sourceRange()
     val endRange = element.endSourceRange()
-    val contentEnd = if (writtenEnd) endRange.startPos() else end(element)
+    val contentEnd = if (writtenEnd) endRange.startPos() else furthestWrittenOffset(element)
     val inner = children(element, startRange.endPos(), contentEnd, depth)
     val start = source(startRange.startPos(), startRange.endPos())
     if (markerOnly) return listOf(Part.Written(start)) + inner
@@ -99,17 +96,31 @@ private class WrittenTreeBuilder(private val html: String, private val rawText: 
 
   private fun slice(node: Node): String = source(node.sourceRange().startPos(), node.sourceRange().endPos())
 
-  private fun end(node: Node): Int {
-    var furthest = node.sourceRange().endPos()
-    val pending = ArrayDeque(listOf(node))
-    while (pending.isNotEmpty()) {
-      val next = pending.removeLast()
-      val ownEnd = (next as? Element)?.endSourceRange()?.takeIf { it.isTracked() }?.endPos() ?: 0
-      furthest = maxOf(furthest, next.sourceRange().endPos(), ownEnd)
-      pending.addAll(next.childNodes())
-    }
-    return furthest
+  private fun furthestWrittenOffset(node: Node): Int = furthestOffsets.getValue(node)
+}
+
+private fun computeFurthestWrittenOffsets(root: Node): Map<Node, Int> {
+  val order = ArrayDeque<Node>()
+  val stack = ArrayDeque<Node>()
+  stack.addLast(root)
+  while (stack.isNotEmpty()) {
+    val node = stack.removeLast()
+    order.addFirst(node)
+    node.childNodes().forEach(stack::addLast)
   }
+  val offsets = mutableMapOf<Node, Int>()
+  for (node in order) {
+    val ownEnd = when (node) {
+      is Element -> node.endSourceRange().takeIf { it.isTracked() }?.endPos() ?: 0
+      else -> 0
+    }
+    var furthest = maxOf(node.sourceRange().endPos(), ownEnd)
+    for (child in node.childNodes()) {
+      furthest = maxOf(furthest, offsets.getValue(child))
+    }
+    offsets[node] = furthest
+  }
+  return offsets
 }
 
 private fun splitAtNestedItems(item: Part.Tag): List<Part> {

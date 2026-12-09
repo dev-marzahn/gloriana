@@ -4,6 +4,7 @@ import com.fleeksoft.ksoup.nodes.Document
 import com.fleeksoft.ksoup.nodes.Element
 import com.fleeksoft.ksoup.nodes.Node
 import com.fleeksoft.ksoup.nodes.TextNode
+import com.fleeksoft.ksoup.parser.ParseSettings
 import com.fleeksoft.ksoup.parser.Parser
 
 private val HighlightExcludedElements = setOf("code", "pre", "script", "style")
@@ -17,6 +18,13 @@ sealed interface RenderTreeResult {
   data class Parsed(val tree: RenderTree) : RenderTreeResult
 
   data class Failed(val reason: ParseFailureReason) : RenderTreeResult
+}
+
+data class PositionedRenderTree(
+  val html: String,
+  val document: Document,
+) {
+  val body: Element get() = document.body()
 }
 
 data class RenderTree(
@@ -54,7 +62,7 @@ data class RenderTree(
     @Suppress("TooGenericExceptionCaught")
     fun parseHtml(html: String): RenderTreeResult {
       val document = try {
-        parseBodyFragment(html)
+        parseFragment(html, Parser.htmlParser())
       } catch (_: Exception) {
         return RenderTreeResult.Failed(ParseFailureReason.Malformed)
       }
@@ -64,12 +72,17 @@ data class RenderTree(
         RenderTreeResult.Parsed(RenderTree(html = html, document = document))
       }
     }
+
+    fun parsePositionedHtml(html: String): PositionedRenderTree {
+      val parser = Parser.xmlParser().settings(ParseSettings.htmlDefault).setTrackPosition(true)
+      return PositionedRenderTree(html = html, document = parseFragment(html, parser))
+    }
   }
 }
 
-private fun parseBodyFragment(html: String): Document {
+private fun parseFragment(html: String, parser: Parser): Document {
   val document = Document.createShell("")
-  val nodes = Parser.htmlParser().parseFragmentInput(html, document.body(), "")
+  val nodes = parser.parseFragmentInput(html, document.body(), "")
   nodes.forEach { document.body().appendChild(it) }
   return document
 }
