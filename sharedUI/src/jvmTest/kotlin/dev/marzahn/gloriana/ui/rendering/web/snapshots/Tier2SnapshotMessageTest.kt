@@ -22,6 +22,8 @@ import dev.marzahn.gloriana.ui.chats.DeferredLinkTap
 import dev.marzahn.gloriana.ui.chats.MessageBody
 import dev.marzahn.gloriana.ui.rendering.pipeline.MessagePipeline
 import dev.marzahn.gloriana.ui.rendering.pipeline.RenderedMessage
+import dev.marzahn.gloriana.ui.rendering.web.live.LiveWebCoordinator
+import dev.marzahn.gloriana.ui.rendering.web.live.UnsupportedLiveWebViewHost
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.render_error_web_view
 import dev.marzahn.gloriana.ui.resources.web_view_footer
@@ -70,6 +72,8 @@ class Tier2SnapshotMessageTest {
             color = GlorianaTheme.colors.text,
             renderer = renderer,
             cache = cache,
+            liveCoordinator = LiveWebCoordinator(),
+            liveHost = UnsupportedLiveWebViewHost,
           )
         }
       }
@@ -104,6 +108,8 @@ class Tier2SnapshotMessageTest {
             color = GlorianaTheme.colors.text,
             renderer = renderer,
             cache = cache,
+            liveCoordinator = LiveWebCoordinator(),
+            liveHost = UnsupportedLiveWebViewHost,
           )
         }
       }
@@ -139,6 +145,8 @@ class Tier2SnapshotMessageTest {
               color = GlorianaTheme.colors.text,
               renderer = renderer,
               cache = cache,
+              liveCoordinator = LiveWebCoordinator(),
+              liveHost = UnsupportedLiveWebViewHost,
             )
           }
         }
@@ -187,6 +195,8 @@ class Tier2SnapshotMessageTest {
             color = chat.characterBubble.content,
             renderer = renderer,
             cache = cache,
+            liveCoordinator = LiveWebCoordinator(),
+            liveHost = UnsupportedLiveWebViewHost,
           )
           Tier2SnapshotMessage(
             rendered = userRendered,
@@ -194,6 +204,8 @@ class Tier2SnapshotMessageTest {
             color = chat.userBubble.content,
             renderer = renderer,
             cache = cache,
+            liveCoordinator = LiveWebCoordinator(),
+            liveHost = UnsupportedLiveWebViewHost,
           )
         }
       }
@@ -222,6 +234,8 @@ class Tier2SnapshotMessageTest {
             color = GlorianaTheme.colors.text,
             renderer = failingRenderer,
             cache = cache,
+            liveCoordinator = LiveWebCoordinator(),
+            liveHost = UnsupportedLiveWebViewHost,
           )
         }
       }
@@ -248,6 +262,8 @@ class Tier2SnapshotMessageTest {
             color = GlorianaTheme.colors.text,
             renderer = UnsupportedSnapshotRenderer,
             cache = cache,
+            liveCoordinator = LiveWebCoordinator(),
+            liveHost = UnsupportedLiveWebViewHost,
           )
         }
       }

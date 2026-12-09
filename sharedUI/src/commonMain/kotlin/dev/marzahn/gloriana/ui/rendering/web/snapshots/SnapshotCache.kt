@@ -67,7 +67,7 @@ class SnapshotCache(budget: SnapshotCacheBudget) {
   }
 
   private fun putForActiveEnvironmentLocked(key: SnapshotKey, bitmap: SnapshotBitmap): Boolean {
-    recordHeightLocked(key.htmlHash, bitmap.heightPx)
+    recordHeightLocked(key.htmlHash, bitmap.contentHeightPx)
     if (bitmap.byteSize > maxBytes) {
       removeLocked(key)
       return false

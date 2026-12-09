@@ -24,6 +24,8 @@ import dev.marzahn.gloriana.ui.di.uiModule
 import dev.marzahn.gloriana.ui.rendering.web.AndroidJavaScriptGate
 import dev.marzahn.gloriana.ui.rendering.web.JavaScriptGate
 import dev.marzahn.gloriana.ui.rendering.web.androidWebViewPool
+import dev.marzahn.gloriana.ui.rendering.web.live.AndroidLiveWebViewHost
+import dev.marzahn.gloriana.ui.rendering.web.live.LiveWebViewHost
 import dev.marzahn.gloriana.ui.rendering.web.snapshots.AndroidSnapshotBudget
 import dev.marzahn.gloriana.ui.rendering.web.snapshots.AndroidSnapshotRenderer
 import dev.marzahn.gloriana.ui.rendering.web.snapshots.SnapshotCacheBudget
@@ -51,6 +53,7 @@ private val androidPlatformModule = module {
   single<JavaScriptGate> { AndroidJavaScriptGate(androidContext()) }
   single { androidWebViewPool(androidContext(), get(), get()) }
   single<SnapshotRenderer> { AndroidSnapshotRenderer(get()) }
+  single<LiveWebViewHost> { AndroidLiveWebViewHost(get()) }
 }
 
 val androidAppModule = module {

@@ -8,6 +8,7 @@ import android.webkit.WebView
 import androidx.compose.ui.graphics.asImageBitmap
 import dev.marzahn.gloriana.ui.rendering.web.AndroidWebRenderer
 import dev.marzahn.gloriana.ui.rendering.web.WebRendererPool
+import dev.marzahn.gloriana.ui.rendering.web.snapshots.tiles.TileLayout
 import dev.marzahn.gloriana.ui.rendering.web.useRenderer
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
@@ -64,13 +65,24 @@ class AndroidSnapshotRenderer(
       density = request.environment.density,
       fallbackHeightPx = fallbackHeightPx,
     )
-    val snapshotHeightPx = contentHeightPx.coerceIn(1, request.maxHeightPx)
+    if (request.offsetYPx >= contentHeightPx) {
+      return@withContext SnapshotResult.Failed
+    }
+    val remainingHeightPx = contentHeightPx - request.offsetYPx
+    val maxForOffsetPx = if (request.offsetYPx == 0) {
+      minOf(request.maxHeightPx, TileLayout.slicesFor(contentHeightPx).first().heightPx)
+    } else {
+      request.maxHeightPx
+    }
+    val snapshotHeightPx = minOf(maxForOffsetPx, remainingHeightPx)
     layoutWebView(webView, widthPx, snapshotHeightPx)
+    webView.scrollTo(0, request.offsetYPx)
     webView.invalidate()
     awaitVisualState(webView)
 
     val bitmap = Bitmap.createBitmap(widthPx, snapshotHeightPx, Bitmap.Config.ARGB_8888)
     val canvas = Canvas(bitmap)
+    canvas.translate(0f, -webView.scrollY.toFloat())
     webView.draw(canvas)
 
     SnapshotResult.Ready(
@@ -79,6 +91,7 @@ class AndroidSnapshotRenderer(
         widthPx = widthPx,
         heightPx = snapshotHeightPx,
         contentHeightPx = contentHeightPx,
+        offsetYPx = request.offsetYPx,
       ),
     )
   }

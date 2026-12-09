@@ -309,6 +309,7 @@
     <string name="render_error_web_view">This message couldn't be drawn as a web page, so it shows as written.</string>
     <string name="web_view_footer">Web view</string>
     <string name="web_view_footer_scripts_off">Web view · scripts off</string>
+    <string name="web_view_footer_live_scripts_off">Live · scripts off</string>
     <string name="web_view_footer_gate_blocked">Web view · this device can't run scripts safely</string>
     <string name="web_view_footer_script_waiting">Web view · it has a script that hasn't run</string>
     <string name="web_view_footer_message_override">Web view · set for this message</string>

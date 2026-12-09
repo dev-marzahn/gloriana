@@ -7,6 +7,7 @@ import dev.marzahn.gloriana.ui.rendering.web.document.WebPage
 
 object SnapshotConstants {
   const val MAX_SNAPSHOT_HEIGHT_PX: Int = 4_096
+  const val MAX_TILE_HEIGHT_PX: Int = 2_048
   const val BYTES_PER_MIB: Long = 1_024L * 1_024L
   const val DESKTOP_CACHE_BUDGET_BYTES: Long = 256L * BYTES_PER_MIB
   const val ANDROID_MEMORY_CLASS_DIVISOR: Long = 4L
@@ -41,10 +42,12 @@ data class SnapshotEnvironment(
 data class SnapshotKey(
   val htmlHash: String,
   val textColorArgb: Int,
+  val tileIndex: Int = 0,
   val javaScriptRequested: Boolean = false,
 ) {
   init {
     require(htmlHash.isNotEmpty()) { "htmlHash must not be empty" }
+    require(tileIndex >= 0) { "tileIndex must be non-negative" }
   }
 }
 
@@ -53,11 +56,15 @@ class SnapshotBitmap(
   val widthPx: Int,
   val heightPx: Int,
   val contentHeightPx: Int,
+  val offsetYPx: Int = 0,
 ) {
   init {
     require(widthPx > 0) { "widthPx must be positive" }
     require(heightPx > 0) { "heightPx must be positive" }
-    require(contentHeightPx >= heightPx) { "contentHeightPx must be at least heightPx" }
+    require(offsetYPx >= 0) { "offsetYPx must be non-negative" }
+    require(contentHeightPx >= offsetYPx + heightPx) {
+      "contentHeightPx must be at least offsetYPx + heightPx"
+    }
   }
 
   val byteSize: Long get() = widthPx.toLong() * heightPx.toLong() * SnapshotConstants.BYTES_PER_PIXEL
@@ -68,9 +75,11 @@ data class SnapshotRequest(
   val environment: SnapshotEnvironment,
   val javaScriptRequested: Boolean = false,
   val maxHeightPx: Int = SnapshotConstants.MAX_SNAPSHOT_HEIGHT_PX,
+  val offsetYPx: Int = 0,
 ) {
   init {
     require(maxHeightPx > 0) { "maxHeightPx must be positive" }
+    require(offsetYPx >= 0) { "offsetYPx must be non-negative" }
   }
 }
 
