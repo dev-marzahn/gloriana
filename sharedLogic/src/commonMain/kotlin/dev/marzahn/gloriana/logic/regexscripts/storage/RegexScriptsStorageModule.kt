@@ -9,6 +9,7 @@ import org.koin.dsl.module
 internal val regexScriptsStorageModule = module {
   single { get<GlorianaDatabase>().regexSetDao() }
   single { RegexSetRepository(get(), get(), get(), get(), get()) }
+  single { RegexSetReads(get()) }
   single { RegexSetLinkSaves(get(), get()) }
   single { ChatRegexSetRemovals(get(), get()) } bind ChatRegexSetRemoval::class
   single { ChatRegexSetForks(get()) } bind ChatRegexSetFork::class

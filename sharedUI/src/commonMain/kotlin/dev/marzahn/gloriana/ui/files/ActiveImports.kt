@@ -21,6 +21,7 @@ import kotlin.concurrent.Volatile
 enum class RunningImport {
   Characters,
   Presets,
+  RegexSets,
   TavoBackup,
 }
 

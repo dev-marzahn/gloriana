@@ -19,6 +19,9 @@ import dev.marzahn.gloriana.ui.personas.PersonaRoute
 import dev.marzahn.gloriana.ui.presets.PresetEntryRoute
 import dev.marzahn.gloriana.ui.presets.PresetRoute
 import dev.marzahn.gloriana.ui.presets.PresetWrapperRoute
+import dev.marzahn.gloriana.ui.regexscripts.NewRegexSetRoute
+import dev.marzahn.gloriana.ui.regexscripts.RegexReplacementRoute
+import dev.marzahn.gloriana.ui.regexscripts.RegexSetRoute
 import dev.marzahn.gloriana.ui.settings.SettingsRoute
 import dev.marzahn.gloriana.ui.settings.shortcuts.ShortcutButtonRoute
 import dev.marzahn.gloriana.ui.settings.shortcuts.ShortcutButtonsRoute
@@ -58,6 +61,9 @@ internal val backStackConfiguration = SavedStateConfiguration {
       subclass(LorebookRoute::class)
       subclass(NewLorebookRoute::class)
       subclass(LorebookEntryRoute::class)
+      subclass(RegexSetRoute::class)
+      subclass(NewRegexSetRoute::class)
+      subclass(RegexReplacementRoute::class)
     }
   }
 }

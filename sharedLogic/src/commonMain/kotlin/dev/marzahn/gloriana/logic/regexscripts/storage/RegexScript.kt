@@ -10,6 +10,11 @@ data class RegexSet(
   val scripts: List<RegexScript> = emptyList(),
 )
 
+data class ListedRegexSet(
+  val set: RegexSet,
+  val chatCount: Int,
+)
+
 data class RegexScript(
   val id: Uuid,
   val sourceId: String? = null,

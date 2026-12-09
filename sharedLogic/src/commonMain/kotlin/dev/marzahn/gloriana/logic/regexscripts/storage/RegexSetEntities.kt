@@ -70,6 +70,11 @@ internal data class RegexSetRows(
   )
 }
 
+internal data class SetChatCount(
+  val setId: Uuid,
+  val chatCount: Int,
+)
+
 internal object RegexScriptConverters {
   @TypeConverter
   fun stringListToText(values: List<String>): String = StoredJson.encodeToString(values)

@@ -22,12 +22,32 @@ internal interface RegexSetDao {
   fun observeAll(): Flow<List<RegexSetRows>>
 
   @Transaction
+  @Query("SELECT * FROM $REGEX_SETS_TABLE ORDER BY position DESC")
+  fun observeAllNewestFirst(): Flow<List<RegexSetRows>>
+
+  @Query("SELECT id FROM $REGEX_SETS_TABLE ORDER BY position DESC")
+  suspend fun idsNewestFirst(): List<Uuid>
+
+  @Transaction
   @Query("SELECT * FROM $REGEX_SETS_TABLE ORDER BY position")
   suspend fun all(): List<RegexSetRows>
 
   @Transaction
   @Query("SELECT * FROM $REGEX_SETS_TABLE WHERE id = :id")
+  fun observe(id: Uuid): Flow<RegexSetRows?>
+
+  @Transaction
+  @Query("SELECT * FROM $REGEX_SETS_TABLE WHERE id = :id")
   suspend fun find(id: Uuid): RegexSetRows?
+
+  @Query("SELECT setId, COUNT(*) AS chatCount FROM $CHAT_REGEX_SETS_TABLE GROUP BY setId")
+  fun observeChatCounts(): Flow<List<SetChatCount>>
+
+  @Query("SELECT COUNT(*) FROM $CHAT_REGEX_SETS_TABLE WHERE setId = :setId")
+  fun observeChatCount(setId: Uuid): Flow<Int>
+
+  @Query("SELECT COUNT(*) FROM $CHAT_REGEX_SETS_TABLE WHERE setId = :setId")
+  suspend fun chatCount(setId: Uuid): Int
 
   @Query("SELECT * FROM $REGEX_SETS_TABLE WHERE id = :id")
   suspend fun findSet(id: Uuid): RegexSetEntity?

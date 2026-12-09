@@ -50,6 +50,7 @@ internal enum class SharedItemKind(val prefix: String) {
   Persona("persona"),
   Preset("preset"),
   Lorebook("lorebook"),
+  RegexSet("regex-set"),
   Connection("connection"),
 }
 
@@ -64,6 +65,7 @@ internal data class SharedItem(val kind: SharedItemKind, val id: Uuid) {
     fun persona(id: Uuid) = SharedItem(SharedItemKind.Persona, id)
     fun preset(id: Uuid) = SharedItem(SharedItemKind.Preset, id)
     fun lorebook(id: Uuid) = SharedItem(SharedItemKind.Lorebook, id)
+    fun regexSet(id: Uuid) = SharedItem(SharedItemKind.RegexSet, id)
     fun connection(id: Uuid) = SharedItem(SharedItemKind.Connection, id)
   }
 }
@@ -132,7 +134,7 @@ internal fun tileMorphShape(): Shape {
 private fun SharedItemKind.clipShape(): Shape = when (this) {
   SharedItemKind.Chat -> GlorianaTheme.shapes.pill
   SharedItemKind.Persona -> personaMorphShape()
-  SharedItemKind.Preset, SharedItemKind.Lorebook, SharedItemKind.Connection -> tileMorphShape()
+  SharedItemKind.Preset, SharedItemKind.Lorebook, SharedItemKind.RegexSet, SharedItemKind.Connection -> tileMorphShape()
 }
 
 @OptIn(ExperimentalSharedTransitionApi::class)

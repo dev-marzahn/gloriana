@@ -315,6 +315,7 @@ fun AddRow(
   modifier: Modifier = Modifier,
   density: ListDensity = ListDensity.Screen,
   enabled: Boolean = true,
+  icon: DrawableResource = Res.drawable.ic_add,
 ) {
   val colors = GlorianaTheme.colors
   val spacing = GlorianaTheme.spacing
@@ -340,7 +341,7 @@ fun AddRow(
     verticalAlignment = Alignment.CenterVertically,
     horizontalArrangement = Arrangement.spacedBy(spacing.s10),
   ) {
-    Icon(painterResource(Res.drawable.ic_add), null, tint = content)
+    Icon(painterResource(icon), null, tint = content)
     Text(label, style = GlorianaTheme.type.material.labelLarge, color = content)
   }
 }

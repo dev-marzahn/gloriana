@@ -64,6 +64,7 @@ import dev.marzahn.gloriana.ui.navigation.Opening
 import dev.marzahn.gloriana.ui.navigation.ShellNavigator
 import dev.marzahn.gloriana.ui.navigation.UnsavedPage
 import dev.marzahn.gloriana.ui.presets.openPreset
+import dev.marzahn.gloriana.ui.regexscripts.openRegexSetFromChat
 import dev.marzahn.gloriana.ui.rendering.links.MessageLinkHost
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.chat_not_loaded
@@ -92,6 +93,7 @@ class ChatScreenActions(
   val panel: (standing: Boolean) -> PanelActions,
   val asks: AskActions,
   val onRetryLoading: () -> Unit,
+  val onOpenRegexSet: (Uuid) -> Unit = {},
 ) {
   fun beforeEverySend(first: () -> Unit) = ChatScreenActions(
     header,
@@ -101,6 +103,7 @@ class ChatScreenActions(
     panel,
     asks.beforeSendWith(first),
     onRetryLoading,
+    onOpenRegexSet,
   )
 }
 
@@ -156,6 +159,7 @@ private class ChatNavigation(
   val onOpenSummary: () -> Unit,
   val onOpenSummarySettings: () -> Unit,
   val onOpenPreset: (Uuid) -> Unit,
+  val onOpenRegexSet: (Uuid) -> Unit,
   val leaving: (() -> Unit) -> Unit,
 ) {
   companion object {
@@ -180,6 +184,7 @@ private class ChatNavigation(
       onOpenSummary = { leaving { navigator.openSummary(id) } },
       onOpenSummarySettings = { leaving { navigator.openSummarySettings() } },
       onOpenPreset = { presetId -> leaving { navigator.openPreset(presetId) } },
+      onOpenRegexSet = { setId -> leaving { navigator.openRegexSetFromChat(setId) } },
       leaving = leaving,
     )
   }
@@ -357,6 +362,7 @@ private fun chatActions(on: (ChatIntent) -> Unit, panel: PanelControl, navigatio
       onSetMessageTierOverride = { messageId, tier -> on(MessageIntent.SetDrawAs(messageId, tier)) },
     ),
     onRetryLoading = { on(ChatIntent.RetryLoading) },
+    onOpenRegexSet = navigation.onOpenRegexSet,
   )
 }
 
@@ -390,9 +396,15 @@ internal fun ChatContent(
         swipeable = modalAvailable,
         onOpenChange = { opens -> if (opens) panel.onOpen() else panel.onClose() },
       )
+      val boundRegexSlot = remember(regexSlot, panel, actions.onOpenRegexSet) {
+        regexSlot.withOpenSet { setId ->
+          panel.onClose()
+          actions.onOpenRegexSet(setId)
+        }
+      }
       ModalSidePanel(
         modal,
-        panel = { if (page != null) ChatSettingsPanel(page, place.subpage, times, panel, regexSlot) },
+        panel = { if (page != null) ChatSettingsPanel(page, place.subpage, times, panel, boundRegexSlot) },
         modifier = Modifier.fillMaxSize(),
       ) {
         Row(Modifier.fillMaxSize().windowInsetsPadding(LocalScreenInsets.current)) {
@@ -406,7 +418,7 @@ internal fun ChatContent(
             ChatBody(ui, input, showingSends, list, rendering, Modifier.weight(1f))
           }
           if (standing && page != null) {
-            StandingSidePanel(open) { ChatSettingsPanel(page, place.subpage, times, panel, regexSlot) }
+            StandingSidePanel(open) { ChatSettingsPanel(page, place.subpage, times, panel, boundRegexSlot) }
           }
         }
       }

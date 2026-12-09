@@ -6,6 +6,7 @@ import dev.marzahn.gloriana.logic.generation.LiveImpersonation
 import dev.marzahn.gloriana.logic.generation.ReplyFailure
 import dev.marzahn.gloriana.logic.generation.UnfinishedWhy
 import dev.marzahn.gloriana.logic.keys.KeysBlocked
+import dev.marzahn.gloriana.logic.regexscripts.storage.RegexSet
 import dev.marzahn.gloriana.logic.rendering.storage.BlockKind
 import dev.marzahn.gloriana.logic.rendering.storage.RenderingTier
 import dev.marzahn.gloriana.ui.files.ExportState
@@ -102,6 +103,7 @@ data class ChatDisplayState(
   val messageOverrides: Map<Uuid, RenderingTier> = emptyMap(),
   val javaScript: JavaScriptPolicy = JavaScriptPolicy(),
   val blockStates: Map<BlockKind, Boolean> = emptyMap(),
+  val attachedRegexSets: List<RegexSet> = emptyList(),
 ) {
   fun overrideSourceFor(messageId: Uuid): TierOverrideSource = when {
     messageId in messageOverrides -> TierOverrideSource.Message

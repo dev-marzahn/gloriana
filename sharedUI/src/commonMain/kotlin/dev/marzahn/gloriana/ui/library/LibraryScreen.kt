@@ -46,6 +46,7 @@ import dev.marzahn.gloriana.ui.navigation.TopLevelContent
 import dev.marzahn.gloriana.ui.navigation.TopLevelScreen
 import dev.marzahn.gloriana.ui.personas.PersonasLibrary
 import dev.marzahn.gloriana.ui.presets.PresetsLibrary
+import dev.marzahn.gloriana.ui.regexscripts.RegexSetsLibrary
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.characters_error
 import dev.marzahn.gloriana.ui.resources.characters_nothing_picked
@@ -62,6 +63,7 @@ import dev.marzahn.gloriana.ui.resources.library_kind_characters
 import dev.marzahn.gloriana.ui.resources.library_kind_lorebooks
 import dev.marzahn.gloriana.ui.resources.library_kind_personas
 import dev.marzahn.gloriana.ui.resources.library_kind_presets
+import dev.marzahn.gloriana.ui.resources.library_kind_regex
 import dev.marzahn.gloriana.ui.state.rememberSavedUuid
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import dev.marzahn.gloriana.ui.theme.Navigation
@@ -93,6 +95,7 @@ fun LibraryScreen(modifier: Modifier = Modifier) {
     LibraryKind.Personas -> PersonasLibrary(kindPicker, modifier)
     LibraryKind.Lorebooks -> LorebooksLibrary(kindPicker, modifier)
     LibraryKind.Presets -> PresetsLibrary(kindPicker, modifier)
+    LibraryKind.RegexSets -> RegexSetsLibrary(kindPicker, modifier)
   }
 }
 
@@ -108,6 +111,7 @@ private val LibraryKind.label: StringResource
     LibraryKind.Personas -> Res.string.library_kind_personas
     LibraryKind.Lorebooks -> Res.string.library_kind_lorebooks
     LibraryKind.Presets -> Res.string.library_kind_presets
+    LibraryKind.RegexSets -> Res.string.library_kind_regex
   }
 
 @Composable

@@ -4,12 +4,14 @@ import kotlin.uuid.Uuid
 
 private const val PLACEMENT_USER_INPUT = 1
 private const val PLACEMENT_AI_OUTPUT = 2
+private const val PLACEMENT_SLASH_COMMAND = 3
 private const val PLACEMENT_WORLD_INFO = 5
 private const val PLACEMENT_REASONING = 6
 
 enum class RegexPlacement(val code: Int) {
   UserInput(PLACEMENT_USER_INPUT),
   AiOutput(PLACEMENT_AI_OUTPUT),
+  SlashCommand(PLACEMENT_SLASH_COMMAND),
   WorldInfo(PLACEMENT_WORLD_INFO),
   Reasoning(PLACEMENT_REASONING),
 }

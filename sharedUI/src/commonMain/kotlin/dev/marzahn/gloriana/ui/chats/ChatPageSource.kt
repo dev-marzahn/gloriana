@@ -19,6 +19,7 @@ import dev.marzahn.gloriana.logic.generation.ReplyWriter
 import dev.marzahn.gloriana.logic.generation.SummaryLeftOutOccurrence
 import dev.marzahn.gloriana.logic.presets.PresetRepository
 import dev.marzahn.gloriana.logic.presets.StoredPreset
+import dev.marzahn.gloriana.logic.regexscripts.storage.RegexSetRepository
 import dev.marzahn.gloriana.logic.rendering.storage.BlockStateRepository
 import dev.marzahn.gloriana.logic.rendering.storage.ChatScriptsAllowed
 import dev.marzahn.gloriana.logic.rendering.storage.TierOverrideRepository
@@ -71,6 +72,7 @@ class ChatPageSource(
   private val blockStates: BlockStateRepository,
   private val javaScriptLevels: JavaScriptLevels,
   private val javaScriptGate: JavaScriptGate,
+  private val regexSets: RegexSetRepository,
   private val problems: ProblemLog,
 ) {
   fun of(id: Uuid): Flow<ChatPageState> = chats.chat(id)
@@ -131,11 +133,15 @@ class ChatPageSource(
       gate,
       ::JavaScriptPolicy,
     )
+    val attachedRegexSets = regexSets.observeForChat(chatId)
+      .catch { emit(emptyList()) }
+      .distinctUntilChanged()
     return combine(
       tierOverrides.observeChatOverride(chatId).catch { emit(null) },
       tierOverrides.observeMessageOverrides(chatId).catch { emit(emptyMap()) },
       policy,
       blockStates.observeForChat(chatId).catch { emit(emptyMap()) },
+      attachedRegexSets,
       ::ChatDisplayState,
     )
   }

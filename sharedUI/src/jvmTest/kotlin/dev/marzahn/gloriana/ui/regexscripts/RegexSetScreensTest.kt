@@ -1,0 +1,279 @@
+package dev.marzahn.gloriana.ui.regexscripts
+
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.size
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.v2.runComposeUiTest
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import dev.marzahn.gloriana.logic.regexscripts.FindRegexValidation
+import dev.marzahn.gloriana.logic.regexscripts.RegexPlacement
+import dev.marzahn.gloriana.logic.regexscripts.RegexTiming
+import dev.marzahn.gloriana.logic.regexscripts.storage.ListedRegexSet
+import dev.marzahn.gloriana.logic.regexscripts.storage.RegexScript
+import dev.marzahn.gloriana.logic.regexscripts.storage.RegexSet
+import dev.marzahn.gloriana.logic.storage.UuidV7IdFactory
+import dev.marzahn.gloriana.ui.lists.Listing
+import dev.marzahn.gloriana.ui.lists.RowsShown
+import dev.marzahn.gloriana.ui.navigation.Destination
+import dev.marzahn.gloriana.ui.navigation.LocalShellNavigator
+import dev.marzahn.gloriana.ui.navigation.Opening
+import dev.marzahn.gloriana.ui.navigation.rememberShellNavigator
+import dev.marzahn.gloriana.ui.theme.GlorianaTheme
+import dev.marzahn.gloriana.ui.theme.WidthClass
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+
+private val PHONE = 400.dp
+
+@OptIn(ExperimentalTestApi::class)
+class RegexSetScreensTest {
+  @Test
+  fun listShowsEmptyErrorAndPopulatedStatesAndCreateSheet() = runComposeUiTest {
+    val setA = RegexSet(
+      id = UuidV7IdFactory.newId(),
+      name = "Status panels",
+      scripts = listOf(
+        RegexScript(
+          id = UuidV7IdFactory.newId(),
+          scriptName = "Panel",
+          findRegex = "/<p>(.*)<\\/p>/g",
+          replaceString = "<div>$1</div>",
+          placement = listOf(RegexPlacement.AiOutput.code),
+          markdownOnly = true,
+        ),
+      ),
+    )
+    var listing by mutableStateOf<Listing<ListedRegexSet>>(Listing.Loaded(emptyList(), null, emptyMap()))
+    var importState by mutableStateOf(RegexSetImportState())
+    var showCreate by mutableStateOf(false)
+    var startedEmpty = false
+    var importedZip = false
+
+    setContent {
+      TestShell(PHONE) {
+        RegexSetsContent(
+          listing = listing,
+          importState = importState,
+          actions = RegexSetsActions(onCreate = { showCreate = true }),
+          shown = RowsShown(null, null),
+          kindPicker = {},
+        )
+        if (showCreate) {
+          CreateRegexSetSheet(
+            onStartEmpty = { startedEmpty = true; showCreate = false },
+            onImportZip = { importedZip = true; showCreate = false },
+            onDismiss = { showCreate = false },
+            importDisabled = false,
+          )
+        }
+      }
+    }
+
+    onNodeWithText("No Regex sets yet").assertIsDisplayed()
+    onAllNodesWithText("Create").onFirst().performClick()
+    onNodeWithText("Start empty").assertIsDisplayed()
+    onNodeWithText("Import a zip").assertIsDisplayed()
+    onNodeWithText("Start empty").performClick()
+    assertTrue(startedEmpty)
+
+    showCreate = true
+    onNodeWithText("Import a zip").performClick()
+    assertTrue(importedZip)
+
+    listing = Listing.CouldNotLoad
+    onNode(hasText("Your Regex sets couldn't be loaded.", substring = true)).assertIsDisplayed()
+
+    listing = Listing.Loaded(listOf(ListedRegexSet(setA, chatCount = 2)), null, emptyMap())
+    importState = RegexSetImportState(
+      failure = RegexImportFailureNote(1, "empty.zip", RegexImportFailureKind.NoValidScripts),
+    )
+    onNodeWithText("Status panels").assertIsDisplayed()
+    onNodeWithText("1 replacement · in 2 chats").assertIsDisplayed()
+    onNode(hasText("empty.zip wasn't imported: it holds no SillyTavern regex script.", substring = true))
+      .assertIsDisplayed()
+  }
+
+  @Test
+  fun setPageShowsInvalidFindIndicatorAndSkippedImportNote() = runComposeUiTest {
+    val good = RegexScript(
+      id = UuidV7IdFactory.newId(),
+      scriptName = "Summary tag",
+      findRegex = "/tag/g",
+      replaceString = "",
+      summarisationOnly = true,
+    )
+    val bad = RegexScript(
+      id = UuidV7IdFactory.newId(),
+      scriptName = "Broken regex",
+      findRegex = "/[unclosed/g",
+      replaceString = "",
+      placement = listOf(RegexPlacement.AiOutput.code),
+      markdownOnly = true,
+    )
+    val set = RegexSet(id = UuidV7IdFactory.newId(), name = "My set", scripts = listOf(good, bad))
+    val state = RegexSetPageState.Shown(
+      route = RegexSetRoute(set.id),
+      stored = set,
+      chatCount = 3,
+      session = RegexSetSession(skippedImportFiles = listOf("readme.txt")),
+      invalidScriptIds = setOf(bad.id),
+    )
+
+    setContent {
+      TestShell(PHONE) {
+        RegexSetPageContent(state = state, actions = RegexSetPageActions())
+      }
+    }
+
+    onAllNodesWithText("My set").onFirst().assertIsDisplayed()
+    onNodeWithText("3 chats").performScrollTo().assertIsDisplayed()
+    onNodeWithText("Summaries only").performScrollTo().assertIsDisplayed()
+    onNodeWithText("Its Find can't run").performScrollTo().assertIsDisplayed()
+    onNode(hasText("readme.txt", substring = true)).performScrollTo().assertIsDisplayed()
+  }
+
+  @Test
+  fun timingPickerWarnsBeforePermanentTimingAndKeepLeavesCurrent() = runComposeUiTest {
+    var chosen by mutableStateOf(RegexTiming.Display)
+    var pickerOpen by mutableStateOf(true)
+
+    setContent {
+      TestShell(PHONE) {
+        if (pickerOpen) {
+          TimingPickerDialog(
+            current = chosen,
+            replacementName = "Strip OOC",
+            onSelect = { chosen = it },
+            onDismiss = { pickerOpen = false },
+          )
+        }
+      }
+    }
+
+    onNodeWithText("Keeps the saved chat").assertIsDisplayed()
+    onNodeWithText("Rewrites the saved chat").assertIsDisplayed()
+    onNodeWithText("Receive").performClick()
+
+    onNodeWithText("Rewrite saved messages?").assertIsDisplayed()
+    onNodeWithText("Keep Display").performClick()
+    assertEquals(RegexTiming.Display, chosen)
+    assertTrue(pickerOpen)
+
+    onNodeWithText("Receive and edit").performClick()
+    onNodeWithText("Rewrite messages").performClick()
+    assertEquals(RegexTiming.ReceiveAndEdit, chosen)
+  }
+
+  @Test
+  fun replacementPageValidatesFieldsBeforeSave() = runComposeUiTest {
+    val scriptId = UuidV7IdFactory.newId()
+    val opening = Opening.fresh(UuidV7IdFactory)
+    val set = RegexSet(
+      id = opening.id,
+      name = "Formatting",
+      scripts = listOf(blankRegexScript(scriptId)),
+    )
+    val session = RegexSetSession(unsaved = dev.marzahn.gloriana.ui.state.UnsavedCopy.of(set))
+    val page = ReplacementPage(
+      setPage = RegexSetPageState.Shown(NewRegexSetRoute(opening), null, 0, session),
+      script = set.scripts.single(),
+    )
+    var saved = false
+
+    setContent {
+      TestShell(PHONE) {
+        RegexReplacementContent(
+          page = page,
+          onLeave = {},
+          onIntent = { if (it == RegexSetIntent.Save) saved = true },
+          validateFind = { FindRegexValidation.Valid },
+          onExport = {},
+        )
+      }
+    }
+
+    onNodeWithText("Save").performClick()
+    onNodeWithText("Give the replacement a name.").performScrollTo().assertIsDisplayed()
+    onNodeWithText("Give it something to find.").performScrollTo().assertIsDisplayed()
+    assertEquals(false, saved)
+  }
+
+  @Test
+  fun chatRegexPanelListsAttachedSetsAndMarksAlreadyAttachedInPicker() = runComposeUiTest {
+    val setA = RegexSet(
+      id = UuidV7IdFactory.newId(),
+      name = "Status UI",
+      scripts = listOf(blankRegexScript(UuidV7IdFactory.newId())),
+    )
+    val setB = RegexSet(id = UuidV7IdFactory.newId(), name = "Clean OOC", scripts = emptyList())
+    var showPicker by mutableStateOf(false)
+    var detached: RegexSet? = null
+    var attachedPick: RegexSet? = null
+
+    setContent {
+      TestShell(PHONE) {
+        Column {
+          if (!showPicker) {
+            ChatRegexSetsListContent(
+              attached = listOf(setA),
+              failure = ChatRegexChangeFailure(ChatRegexChange.Attach, "Broken set"),
+              onBack = {},
+              onAttach = { showPicker = true },
+              onEdit = {},
+              onDetach = { detached = it },
+              onReorder = {},
+            )
+          } else {
+            AttachRegexSetPickerContent(
+              allSets = listOf(setA, setB),
+              attachedIds = setOf(setA.id),
+              chatTitle = "Tavern",
+              onAttach = { attachedPick = it },
+              onBack = { showPicker = false },
+            )
+          }
+        }
+      }
+    }
+
+    onNodeWithText("Status UI").assertIsDisplayed()
+    onNode(hasText("Broken set wasn't attached.", substring = true)).assertIsDisplayed()
+    onNodeWithContentDescription("Detach Status UI").performClick()
+    assertEquals(setA, detached)
+
+    onNodeWithText("Attach a Regex set").performClick()
+    onNodeWithText("1 replacement · attached").assertIsDisplayed()
+    onNodeWithText("Status UI").assertIsNotEnabled()
+    onNodeWithText("Clean OOC").performClick()
+    assertEquals(setB, attachedPick)
+  }
+
+  @Composable
+  private fun TestShell(width: Dp, content: @Composable () -> Unit) {
+    val navigator = rememberShellNavigator(Destination.Library)
+    GlorianaTheme(widthClass = WidthClass.of(width)) {
+      CompositionLocalProvider(LocalShellNavigator provides navigator) {
+        Box(Modifier.size(width, 840.dp)) { content() }
+      }
+    }
+  }
+}

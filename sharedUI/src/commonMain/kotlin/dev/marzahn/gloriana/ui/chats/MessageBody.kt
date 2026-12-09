@@ -80,6 +80,7 @@ internal fun rememberRenderedMessage(message: ShownMessage, context: BubbleConte
     swipe,
     context.page.chat,
     effectiveOverride,
+    context.page.display.attachedRegexSets,
     context.rendering.pipeline,
   ) {
     value = RenderedForMessage(message.id, context.rendering.pipeline.render(swipe, context.page.chat))

@@ -13,7 +13,7 @@ import dev.marzahn.gloriana.logic.tavo.TavoSkipReason
 import dev.marzahn.gloriana.logic.tavo.TavoSkippedItem
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.ic_badge_20
-import dev.marzahn.gloriana.ui.resources.ic_code_20
+import dev.marzahn.gloriana.ui.resources.ic_find_replace
 import dev.marzahn.gloriana.ui.resources.ic_forum
 import dev.marzahn.gloriana.ui.resources.ic_key
 import dev.marzahn.gloriana.ui.resources.ic_menu_book
@@ -65,7 +65,7 @@ internal val TavoItemKind.icon: DrawableResource
     TavoItemKind.Persona -> Res.drawable.ic_badge_20
     TavoItemKind.Lorebook -> Res.drawable.ic_menu_book
     TavoItemKind.Preset -> Res.drawable.ic_tune_20
-    TavoItemKind.RegexSet -> Res.drawable.ic_code_20
+    TavoItemKind.RegexSet -> Res.drawable.ic_find_replace
     TavoItemKind.Chat -> Res.drawable.ic_forum
     TavoItemKind.ApiKey -> Res.drawable.ic_key
   }

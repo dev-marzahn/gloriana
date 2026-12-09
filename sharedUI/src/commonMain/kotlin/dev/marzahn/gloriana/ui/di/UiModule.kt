@@ -16,7 +16,6 @@ import dev.marzahn.gloriana.ui.chats.ChatExports
 import dev.marzahn.gloriana.ui.chats.ChatListSource
 import dev.marzahn.gloriana.ui.chats.ChatPageSource
 import dev.marzahn.gloriana.ui.chats.ChatPanelChoice
-import dev.marzahn.gloriana.ui.chats.ChatRegexPanelSlot
 import dev.marzahn.gloriana.ui.chats.ChatRoute
 import dev.marzahn.gloriana.ui.chats.ChatScreen
 import dev.marzahn.gloriana.ui.chats.ChatViewModel
@@ -59,6 +58,7 @@ import dev.marzahn.gloriana.ui.settings.shortcuts.shortcutsUiModule
 import dev.marzahn.gloriana.ui.settings.summary.summarySettingsUiModule
 import dev.marzahn.gloriana.ui.settings.tavo.tavoImportUiModule
 import dev.marzahn.gloriana.ui.presets.presetsUiModule
+import dev.marzahn.gloriana.ui.regexscripts.regexSetsUiModule
 import dev.marzahn.gloriana.ui.rendering.pipeline.DisplayRegex
 import dev.marzahn.gloriana.ui.rendering.pipeline.LibraryDisplayRegex
 import dev.marzahn.gloriana.ui.rendering.pipeline.MessagePipeline
@@ -84,6 +84,7 @@ val uiModule = module {
     presetsUiModule,
     personasUiModule,
     lorebooksUiModule,
+    regexSetsUiModule,
     shortcutsUiModule,
     summarySettingsUiModule,
     tavoImportUiModule,
@@ -111,7 +112,6 @@ val uiModule = module {
   single<ChatDrafts>()
   single<ChatExports>()
   single<ChatPanelChoice>()
-  single<ChatRegexPanelSlot> { ChatRegexPanelSlot.None }
   single<ChatLorebookEdits>()
   single<ChatLorebookSource>()
   single<SummaryWarningDismissals>()
