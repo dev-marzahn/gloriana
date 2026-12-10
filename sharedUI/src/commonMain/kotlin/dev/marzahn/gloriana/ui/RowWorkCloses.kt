@@ -10,6 +10,7 @@ import dev.marzahn.gloriana.ui.lorebooks.LorebookSessions
 import dev.marzahn.gloriana.ui.navigation.Destination
 import dev.marzahn.gloriana.ui.navigation.LibraryKind
 import dev.marzahn.gloriana.ui.navigation.ShellNavigator
+import dev.marzahn.gloriana.ui.navigation.allPages
 import dev.marzahn.gloriana.ui.personas.PersonaRoute
 import dev.marzahn.gloriana.ui.personas.PersonaSessions
 import dev.marzahn.gloriana.ui.presets.PresetPart
@@ -21,32 +22,25 @@ internal fun RowWorkClosesWhenListsHide(navigator: ShellNavigator) {
   RowWorkClosesWhenHidden(
     koinInject<PresetSessions>().storedWork,
     shown = { navigator.showsLibrary(LibraryKind.Presets) },
-    openPages = { navigator.stack(Destination.Library).filterIsInstance<PresetPart>().map { it.presetId }.toSet() },
+    openPages = { navigator.allPages().filterIsInstance<PresetPart>().map { it.presetId }.toSet() },
   )
   RowWorkClosesWhenHidden(
     koinInject<PersonaSessions>().storedWork,
     shown = { navigator.showsLibrary(LibraryKind.Personas) },
-    openPages = {
-      navigator.stack(Destination.Library).filterIsInstance<PersonaRoute.Saved>().map { it.id }.toSet()
-    },
+    openPages = { navigator.allPages().filterIsInstance<PersonaRoute.Saved>().map { it.id }.toSet() },
   )
   RowWorkClosesWhenHidden(
     koinInject<LorebookSessions>().storedWork,
     shown = { navigator.showsLibrary(LibraryKind.Lorebooks) },
     openPages = {
-      navigator.stack(Destination.Library).filterIsInstance<LorebookPart>()
+      navigator.allPages().filterIsInstance<LorebookPart>()
         .map { it.edited }.filterIsInstance<EditedLorebook.Stored>().map { it.id }.toSet()
     },
   )
   RowWorkClosesWhenHidden(
     koinInject<ConnectionSessions>().storedWork,
     shown = { navigator.current == Destination.Settings },
-    openPages = {
-      Destination.entries.flatMap(navigator::stack)
-        .filterIsInstance<ConnectionRoute.Saved>()
-        .map { it.id }
-        .toSet()
-    },
+    openPages = { navigator.allPages().filterIsInstance<ConnectionRoute.Saved>().map { it.id }.toSet() },
   )
 }
 

@@ -35,6 +35,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipe
 import androidx.compose.ui.test.v2.runComposeUiTest
@@ -43,24 +44,45 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
+import androidx.navigation3.runtime.NavKey
 import androidx.navigationevent.NavigationEvent
 import androidx.navigationevent.NavigationEventInput
 import androidx.navigationevent.compose.LocalNavigationEventDispatcherOwner
+import dev.marzahn.gloriana.logic.chat.ChatRepository
+import dev.marzahn.gloriana.logic.chat.NewChat
+import dev.marzahn.gloriana.logic.chat.StartChatResult
+import dev.marzahn.gloriana.logic.lorebook.AttachResult
+import dev.marzahn.gloriana.logic.lorebook.AttachTarget
+import dev.marzahn.gloriana.logic.lorebook.Lorebook
+import dev.marzahn.gloriana.logic.lorebook.LorebookRepository
+import dev.marzahn.gloriana.logic.lorebook.LorebookSaveResult
 import dev.marzahn.gloriana.ui.GlorianaApp
-import dev.marzahn.gloriana.ui.characters.CharacterPageFrom
 import dev.marzahn.gloriana.ui.characters.CharacterRoute
+import dev.marzahn.gloriana.ui.connections.ConnectionPageFrom
+import dev.marzahn.gloriana.ui.connections.ConnectionRoute
+import dev.marzahn.gloriana.ui.contextlog.ContextLogsRoute
+import dev.marzahn.gloriana.ui.lorebooks.LorebookRoute
 import dev.marzahn.gloriana.ui.navigation.DetailMaxWidth
 import dev.marzahn.gloriana.ui.navigation.Destination
 import dev.marzahn.gloriana.ui.navigation.EscapeKey
+import dev.marzahn.gloriana.ui.navigation.LibraryPageFrom
 import dev.marzahn.gloriana.ui.navigation.ShellNavigator
 import dev.marzahn.gloriana.ui.navigation.WORKBENCH_DETAIL_PANE_TAG
 import dev.marzahn.gloriana.ui.navigation.rememberShellNavigator
+import dev.marzahn.gloriana.ui.personas.PersonaRoute
+import dev.marzahn.gloriana.ui.presets.PresetRoute
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.back_to_chat
+import dev.marzahn.gloriana.ui.resources.chat_lorebooks
 import dev.marzahn.gloriana.ui.resources.chat_settings
 import dev.marzahn.gloriana.ui.resources.chat_settings_this_chat
+import dev.marzahn.gloriana.ui.resources.context_logs
+import dev.marzahn.gloriana.ui.resources.edit_item
+import dev.marzahn.gloriana.ui.resources.summary_title
+import dev.marzahn.gloriana.ui.summary.SummaryRoute
 import dev.marzahn.gloriana.ui.testing.HideCountingKeyboard
 import dev.marzahn.gloriana.ui.testing.LiveLibrary
+import dev.marzahn.gloriana.ui.testing.importedCharacter
 import dev.marzahn.gloriana.ui.testing.opensCharacterPage
 import dev.marzahn.gloriana.ui.testing.withDesktopWindow
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
@@ -78,6 +100,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
+import kotlin.uuid.Uuid
 
 private const val WAIT_MILLIS = 10_000L
 private const val FRAME_MILLIS = 16L
@@ -447,13 +470,7 @@ class ChatPanelTest {
         val detailPane = onNodeWithTag(WORKBENCH_DETAIL_PANE_TAG).getUnclippedBoundsInRoot()
         val detailPaneWidth = detailPane.right - detailPane.left
         assertTrue(detailPaneWidth > DetailMaxWidth + endCutout, "the detail pane is wide enough to centre its column")
-        runOnIdle {
-          navigator.select(Destination.Chats)
-          navigator.push(ChatRoute(chatId), Destination.Chats)
-        }
-        val settings = text(Res.string.chat_settings)
-        waitForNode(settings)
-        onAllNodes(hasContentDescription(settings) and hasClickAction()).onFirst().performClick()
+        openChatSettings(navigator, chatId)
         waitUntil(timeoutMillis = WAIT_MILLIS) { panelExists() }
         waitForIdle()
         val besideCutout = onAllNodes(openCharacter()).onFirst().getUnclippedBoundsInRoot().right
@@ -472,9 +489,7 @@ class ChatPanelTest {
     onAllNodes(hasText(label) or hasContentDescription(label)).fetchSemanticsNodes().isNotEmpty()
   }
 
-  private fun ComposeUiTest.characterPageOpensOverTheChat(width: Dp) = LiveLibrary.use { library ->
-    val chatId = runBlocking { library.startedChat() }
-    val navigator = showApp(library, width)
+  private fun ComposeUiTest.openChatSettings(navigator: ShellNavigator, chatId: Uuid) {
     runOnIdle {
       navigator.select(Destination.Chats)
       navigator.push(ChatRoute(chatId), Destination.Chats)
@@ -482,13 +497,19 @@ class ChatPanelTest {
     val settings = text(Res.string.chat_settings)
     waitForNode(settings)
     onAllNodes(hasContentDescription(settings) and hasClickAction()).onFirst().performClick()
+  }
+
+  private fun ComposeUiTest.characterPageOpensOverTheChat(width: Dp) = LiveLibrary.use { library ->
+    val chatId = runBlocking { library.startedChat() }
+    val navigator = showApp(library, width)
+    openChatSettings(navigator, chatId)
     waitUntil(timeoutMillis = WAIT_MILLIS) { onAllNodes(openCharacter()).fetchSemanticsNodes().isNotEmpty() }
 
     onAllNodes(openCharacter()).onFirst().performClick()
 
     waitUntil(timeoutMillis = WAIT_MILLIS) { navigator.stack(Destination.Chats).last() is CharacterRoute }
     val pushed = assertIs<CharacterRoute>(navigator.stack(Destination.Chats).last())
-    assertEquals(CharacterPageFrom.Chat, pushed.from)
+    assertEquals(LibraryPageFrom.Chat, pushed.from)
     assertEquals(ChatRoute(chatId), navigator.stack(Destination.Chats).dropLast(1).last())
     val backToChat = text(Res.string.back_to_chat)
     waitForNode(backToChat)
@@ -507,6 +528,170 @@ class ChatPanelTest {
 
   @Test
   fun `Character page pushes the Character over the chat on the workbench`() = runComposeUiTest {
-    characterPageOpensOverTheChat(1400.dp)
+    characterPageOpensOverTheChat(Expanded)
   }
+
+  private sealed interface BackMethod {
+    fun trigger(test: ComposeUiTest)
+
+    data object Button : BackMethod {
+      override fun trigger(test: ComposeUiTest) {
+        val backToChat = runBlocking { getString(Res.string.back_to_chat) }
+        test.onAllNodes(hasContentDescription(backToChat) and hasClickAction()).onFirst().performClick()
+      }
+    }
+
+    class System(private val input: BackInput) : BackMethod {
+      override fun trigger(test: ComposeUiTest) {
+        test.runOnIdle {
+          input.start()
+          input.complete()
+        }
+      }
+    }
+  }
+
+  private fun ComposeUiTest.showAppWithBack(library: LiveLibrary, width: Dp, back: BackInput): ShellNavigator {
+    lateinit var navigator: ShellNavigator
+    setContent {
+      val dispatcher = LocalNavigationEventDispatcherOwner.current!!.navigationEventDispatcher
+      remember { dispatcher.addInput(back) }
+      library.Show {
+        navigator = rememberShellNavigator(Destination.Library)
+        Box(Modifier.size(width, Tall)) {
+          GlorianaApp(koinEntryProvider(), navigator, EscapeKey(), messages = koinInject())
+        }
+      }
+    }
+    waitForIdle()
+    return navigator
+  }
+
+  private fun ComposeUiTest.followAndReturn(
+    navigator: ShellNavigator,
+    chatId: Uuid,
+    target: SemanticsMatcher,
+    expectedRoute: NavKey,
+    back: BackMethod,
+  ) {
+    waitUntil(timeoutMillis = WAIT_MILLIS) { onAllNodes(target).fetchSemanticsNodes().isNotEmpty() }
+    onAllNodes(target).onFirst().performScrollTo().performClick()
+    waitUntil(timeoutMillis = WAIT_MILLIS) { navigator.stack(Destination.Chats).last() == expectedRoute }
+    waitForNode(text(Res.string.back_to_chat))
+    back.trigger(this)
+    waitUntil(timeoutMillis = WAIT_MILLIS) { navigator.stack(Destination.Chats).last() == ChatRoute(chatId) }
+    waitForIdle()
+  }
+
+  private fun ComposeUiTest.followPencilAndReturn(
+    navigator: ShellNavigator,
+    chatId: Uuid,
+    itemName: String,
+    expectedRoute: NavKey,
+    back: BackMethod,
+  ) {
+    val label = runBlocking { getString(Res.string.edit_item, itemName) }
+    followAndReturn(navigator, chatId, hasContentDescription(label) and hasClickAction(), expectedRoute, back)
+  }
+
+  private fun ComposeUiTest.assertMainPanelOpen() {
+    assertTrue(panelExists(), "the panel stays open after Back")
+    assertTrue(shows(text(Res.string.chat_settings_this_chat)), "the panel stays on its main page")
+  }
+
+  private fun ComposeUiTest.assertLorebooksSubpageOpen(lorebookName: String) {
+    val editLorebook = runBlocking { getString(Res.string.edit_item, lorebookName) }
+    assertTrue(shows(text(Res.string.chat_lorebooks)), "the Lorebooks subpage stays open after Back")
+    assertTrue(
+      onAllNodes(hasContentDescription(editLorebook) and hasClickAction()).fetchSemanticsNodes().isNotEmpty(),
+      "the lorebook pencil is shown on the Lorebooks subpage",
+    )
+    assertFalse(shows(text(Res.string.chat_settings_this_chat)), "the panel stays on the Lorebooks subpage")
+  }
+
+  private fun ComposeUiTest.pencilsKeepPanelOpen(width: Dp) = LiveLibrary.use { library ->
+    val connection = library.created("Home box")
+    val lorebookId = Uuid.random()
+    val (chatId, personaId, presetId) = runBlocking {
+      val lorebooks = library.koin.get<LorebookRepository>()
+      assertEquals(
+        LorebookSaveResult.Saved(lorebookId),
+        lorebooks.create(Lorebook(lorebookId, "Tavern", global = false, entries = emptyList())),
+      )
+      val chats = library.koin.get<ChatRepository>()
+      val defaults = chats.newChatDefaults()
+      val pId = checkNotNull(defaults.personaId)
+      val prId = checkNotNull(defaults.presetId)
+      val started = assertIs<StartChatResult.Started>(
+        chats.start(NewChat(library.importedCharacter("Ada"), pId, prId, connection.id)),
+      )
+      assertEquals(AttachResult.Attached, lorebooks.attach(lorebookId, AttachTarget.Chat(started.chatId)))
+      Triple(started.chatId, pId, prId)
+    }
+    val backInput = BackInput()
+    val backMethods = listOf(BackMethod.Button, BackMethod.System(backInput))
+    val navigator = showAppWithBack(library, width, backInput)
+    openChatSettings(navigator, chatId)
+
+    val mainPencils = listOf(
+      "User" to PersonaRoute.Saved(personaId, LibraryPageFrom.Chat),
+      "Default" to PresetRoute(presetId, LibraryPageFrom.Chat),
+      "Home box" to ConnectionRoute.Saved(connection.id, ConnectionPageFrom.Chat),
+    )
+    mainPencils.forEach { (name, route) ->
+      backMethods.forEach { back ->
+        followPencilAndReturn(navigator, chatId, name, route, back)
+        assertMainPanelOpen()
+      }
+    }
+
+    val lorebooksRow = text(Res.string.chat_lorebooks)
+    waitForNode(lorebooksRow)
+    onAllNodes(hasText(lorebooksRow) and hasClickAction()).onFirst().performClick()
+    backMethods.forEach { back ->
+      followPencilAndReturn(navigator, chatId, "Tavern", LorebookRoute(lorebookId, LibraryPageFrom.Chat), back)
+      assertLorebooksSubpageOpen("Tavern")
+    }
+  }
+
+  @Test
+  fun `pencils in chat settings keep the modal panel open on the same page after back`() = runComposeUiTest {
+    pencilsKeepPanelOpen(Phone)
+  }
+
+  @Test
+  fun `pencils in chat settings keep the standing panel open on the same page after back`() = runComposeUiTest {
+    pencilsKeepPanelOpen(Expanded)
+  }
+
+  private fun ComposeUiTest.summaryAndContextLogsKeepPanelOpen(width: Dp) = LiveLibrary.use { library ->
+    val chatId = runBlocking { library.startedChat() }
+    val backInput = BackInput()
+    val backMethods = listOf(BackMethod.Button, BackMethod.System(backInput))
+    val navigator = showAppWithBack(library, width, backInput)
+    openChatSettings(navigator, chatId)
+
+    val rows = listOf(
+      text(Res.string.summary_title) to SummaryRoute(chatId),
+      text(Res.string.context_logs) to ContextLogsRoute(chatId),
+    )
+    rows.forEach { (label, route) ->
+      backMethods.forEach { back ->
+        followAndReturn(navigator, chatId, hasText(label) and hasClickAction(), route, back)
+        assertMainPanelOpen()
+      }
+    }
+  }
+
+  @Test
+  fun `Summary and Context logs in chat settings keep the modal panel open on the same page after back`() =
+    runComposeUiTest {
+      summaryAndContextLogsKeepPanelOpen(Phone)
+    }
+
+  @Test
+  fun `Summary and Context logs in chat settings keep the standing panel open on the same page after back`() =
+    runComposeUiTest {
+      summaryAndContextLogsKeepPanelOpen(Expanded)
+    }
 }

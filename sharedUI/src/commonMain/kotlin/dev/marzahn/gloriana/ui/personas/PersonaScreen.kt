@@ -24,7 +24,6 @@ import dev.marzahn.gloriana.ui.components.DetailSkeleton
 import dev.marzahn.gloriana.ui.components.FullScreenAvatar
 import dev.marzahn.gloriana.ui.components.NotSavedCopy
 import dev.marzahn.gloriana.ui.components.NotSavedNote
-import dev.marzahn.gloriana.ui.components.PageBack
 import dev.marzahn.gloriana.ui.components.PageName
 import dev.marzahn.gloriana.ui.components.RefusedAsDefaultCopy
 import dev.marzahn.gloriana.ui.components.RetryNote
@@ -42,7 +41,7 @@ import dev.marzahn.gloriana.ui.lists.ItemDeleteQuestion
 import dev.marzahn.gloriana.ui.lists.ItemWork
 import dev.marzahn.gloriana.ui.lists.ItemWorkNotes
 import dev.marzahn.gloriana.ui.lorebooks.attach.LorebooksNotLoadedNote
-import dev.marzahn.gloriana.ui.navigation.Destination
+import dev.marzahn.gloriana.ui.navigation.LibraryPageFrom
 import dev.marzahn.gloriana.ui.navigation.LocalShellNavigator
 import dev.marzahn.gloriana.ui.navigation.SharedItem
 import dev.marzahn.gloriana.ui.resources.Res
@@ -99,24 +98,24 @@ fun PersonaScreen(route: PersonaRoute, modifier: Modifier = Modifier) {
   val state by viewModel.state.collectAsStateWithLifecycle()
   val shown = state as? PersonaPageState.Shown
   ItemPageEffects(
-    destination = Destination.Library,
+    destination = route.from.destination,
     route = route,
     shownRoute = shown?.route,
     leaving = PageLeaving(
       copy = shown?.let { leaveCopy(it.stored?.persona?.fields?.name, it.fields.name, NewPersonaLeaveCopy) },
       losesEdits = viewModel::losesEditsOnLeave,
-      discard = { sessions.discard(route) },
+      discard = { sessions.discard(route.edited) },
     ),
-    onClose = { sessions.closed(route) },
+    onClose = { sessions.closed(route.edited) },
     gone = state == PersonaPageState.Gone,
   )
   val actions = PersonaPageActions(
-    onBack = { navigator.pop(Destination.Library) },
+    onBack = { navigator.pop(route.from.destination) },
     onIntent = viewModel::on,
     onAvatar = { enlarged = true },
     onChooseAvatar = avatarPicker::pick,
   )
-  PersonaPageContent(state, actions, nameFocus, modifier)
+  PersonaPageContent(state, actions, nameFocus, modifier, route.from)
   shown?.let { page ->
     PersonaDeleteQuestion(
       page.session.work,
@@ -136,8 +135,9 @@ internal fun PersonaPageContent(
   actions: PersonaPageActions,
   nameFocus: FocusRequester,
   modifier: Modifier = Modifier,
+  from: LibraryPageFrom = LibraryPageFrom.Library,
 ) {
-  DetailPage(PageBack(stringResource(Res.string.back_to_personas), actions.onBack), modifier) {
+  DetailPage(from.back(Res.string.back_to_personas, actions.onBack), modifier) {
     when (state) {
       PersonaPageState.Loading, PersonaPageState.Gone -> DetailSkeleton(SkeletonHeader.Tile, buttons = 0)
       PersonaPageState.CouldNotLoad ->

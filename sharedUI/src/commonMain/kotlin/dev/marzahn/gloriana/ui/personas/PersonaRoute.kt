@@ -1,8 +1,10 @@
 package dev.marzahn.gloriana.ui.personas
 
-import androidx.navigation3.runtime.NavKey
 import dev.marzahn.gloriana.logic.storage.IdFactory
 import dev.marzahn.gloriana.ui.navigation.Destination
+import dev.marzahn.gloriana.ui.navigation.EditedItem
+import dev.marzahn.gloriana.ui.navigation.ItemPageRoute
+import dev.marzahn.gloriana.ui.navigation.LibraryPageFrom
 import dev.marzahn.gloriana.ui.navigation.Opening
 import dev.marzahn.gloriana.ui.navigation.SharedContainerRoute
 import dev.marzahn.gloriana.ui.navigation.SharedItem
@@ -12,20 +14,42 @@ import dev.marzahn.gloriana.ui.navigation.replaceTop
 import kotlinx.serialization.Serializable
 import kotlin.uuid.Uuid
 
+sealed interface EditedPersona : EditedItem {
+  val id: Uuid
+
+  data class Stored(override val id: Uuid) : EditedPersona
+
+  data class New(val opening: Opening) : EditedPersona {
+    override val id: Uuid get() = opening.id
+  }
+}
+
 @Serializable
-sealed interface PersonaRoute : NavKey {
+sealed interface PersonaRoute : ItemPageRoute {
   val avatarId: Uuid
+  val from: LibraryPageFrom
+  override val edited: EditedPersona
 
   @Serializable
-  data class Saved(val id: Uuid) : PersonaRoute, SharedContainerRoute {
+  data class Saved(
+    val id: Uuid,
+    override val from: LibraryPageFrom = LibraryPageFrom.Library,
+  ) : PersonaRoute, SharedContainerRoute {
     override val avatarId: Uuid get() = id
+    override val edited: EditedPersona get() = EditedPersona.Stored(id)
     override val sharedContainerKey: String get() = SharedItem.persona(id).containerKey
   }
 
   @Serializable
   data class New(val opening: Opening) : PersonaRoute {
     override val avatarId: Uuid get() = opening.id
+    override val edited: EditedPersona get() = EditedPersona.New(opening)
+    override val from: LibraryPageFrom get() = LibraryPageFrom.Library
   }
+}
+
+fun ShellNavigator.openPersonaFromChat(id: Uuid) {
+  push(PersonaRoute.Saved(id, LibraryPageFrom.Chat), Destination.Chats)
 }
 
 fun ShellNavigator.pickPersona(id: Uuid) {

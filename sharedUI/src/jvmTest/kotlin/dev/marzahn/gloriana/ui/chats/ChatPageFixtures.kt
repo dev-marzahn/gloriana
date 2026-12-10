@@ -142,6 +142,8 @@ internal fun testPanelActions(
   onOpenSummary: () -> Unit = {},
   onSetChatTierOverride: (RenderingTier?) -> Unit = {},
   onSetChatScriptsAllowed: (Boolean) -> Unit = {},
+  onOpenItem: (PickerKind, Uuid) -> Unit = { _, _ -> },
+  onOpenLorebook: (Uuid) -> Unit = {},
 ) = PanelActions(
   onOpen = onOpen,
   onClose = onClose,
@@ -157,6 +159,8 @@ internal fun testPanelActions(
   onOpenSummary = onOpenSummary,
   onSetChatTierOverride = onSetChatTierOverride,
   onSetChatScriptsAllowed = onSetChatScriptsAllowed,
+  onOpenItem = onOpenItem,
+  onOpenLorebook = onOpenLorebook,
 )
 
 internal fun testAskActions(

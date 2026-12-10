@@ -42,26 +42,26 @@ class PersonaCommands(
     Res.string.snack_made_default_persona,
   )
 
-  fun pickAvatar(route: PersonaRoute, latestStored: PersonaCopy?, file: PickedFile) {
-    val token = sessions.beginAvatarPick(route) ?: return
+  fun pickAvatar(edited: EditedPersona, latestStored: PersonaCopy?, file: PickedFile) {
+    val token = sessions.beginAvatarPick(edited) ?: return
     scope.launch {
       when (val pick = repository.pickAvatar(file)) {
         is AvatarPick.Picked ->
-          sessions.finishAvatarPick(route, token, latestStored, PersonaIntent.SetAvatar(pick.avatar), null)
+          sessions.finishAvatarPick(edited, token, latestStored, PersonaIntent.SetAvatar(pick.avatar), null)
         is AvatarPick.Failure ->
-          sessions.finishAvatarPick(route, token, latestStored, null, pick.toAvatarError(file.name))
+          sessions.finishAvatarPick(edited, token, latestStored, null, pick.toAvatarError(file.name))
       }
     }
   }
 
-  fun save(route: PersonaRoute): PersonaSaveRefusal? {
-    val saves = sessions.saves(route)
+  fun save(edited: EditedPersona): PersonaSaveRefusal? {
+    val saves = sessions.saves(edited)
     return saves.startPrepared(
-      ready = { session, _ -> session.canSave(route) },
+      ready = { session, _ -> session.canSave(edited) },
       prepare = ::writeOrRefused,
       refused = { session, _ -> session.copy(nameMissing = true) },
       started = { it.copy(notSaved = null, nameMissing = false) },
-    ).refusalOrWrite { startWriting(route, saves, it) }
+    ).refusalOrWrite { startWriting(edited, saves, it) }
   }
 
   private fun writeOrRefused(unsaved: UnsavedCopy<PersonaCopy>): SaveStart<PersonaWrite, PersonaSaveRefusal> =
@@ -74,14 +74,14 @@ class PersonaCommands(
     }
 
   private fun startWriting(
-    route: PersonaRoute,
+    edited: EditedPersona,
     saves: UnsavedSaves<PersonaSession, PersonaCopy>,
     write: PersonaWrite,
   ) {
     scope.launch {
-      when (write(route, write)) {
+      when (write(edited, write)) {
         is PersonaSaveResult.Saved -> {
-          saves.saved(write.copy) { it.copy(unsaved = null, saved = route is PersonaRoute.New) }
+          saves.saved(write.copy) { it.copy(unsaved = null, saved = edited is EditedPersona.New) }
           messages.show(AppMessage(getString(Res.string.snack_saved, write.copy.fields.name.trim())))
         }
         PersonaSaveResult.StorageFull -> saves.notSaved { it.copy(notSaved = SaveFailure.Storage) }
@@ -91,10 +91,10 @@ class PersonaCommands(
     }
   }
 
-  private suspend fun write(route: PersonaRoute, write: PersonaWrite): PersonaSaveResult {
-    return when (route) {
-      is PersonaRoute.New -> repository.create(route.opening.id, write.copy.fields, write.links)
-      is PersonaRoute.Saved -> repository.update(route.id, write.copy.fields, write.links)
+  private suspend fun write(edited: EditedPersona, write: PersonaWrite): PersonaSaveResult {
+    return when (edited) {
+      is EditedPersona.New -> repository.create(edited.opening.id, write.copy.fields, write.links)
+      is EditedPersona.Stored -> repository.update(edited.id, write.copy.fields, write.links)
     }
   }
 }

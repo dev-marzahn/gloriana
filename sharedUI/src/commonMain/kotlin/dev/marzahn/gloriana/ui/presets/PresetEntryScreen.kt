@@ -56,7 +56,6 @@ import dev.marzahn.gloriana.ui.components.TypedField
 import dev.marzahn.gloriana.ui.components.UnsavedEdits
 import dev.marzahn.gloriana.ui.components.rememberTypedField
 import dev.marzahn.gloriana.ui.components.tappable
-import dev.marzahn.gloriana.ui.navigation.Destination
 import dev.marzahn.gloriana.ui.navigation.LocalShellNavigator
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.depth
@@ -125,7 +124,7 @@ fun PresetEntryScreen(route: PresetEntryRoute, modifier: Modifier = Modifier) {
   )
   val fields = remember(depth, name) { PresetEntryFields(depth, name) }
   val checkFields = { entry?.let(fields::check) ?: true }
-  val leave = { if (checkFields()) navigator.pop(Destination.Library) }
+  val leave = { if (checkFields()) navigator.pop(route.from.destination) }
   NavigationBackHandler(
     state = rememberNavigationEventState(NavigationEventInfo.None),
     isBackEnabled = entry?.let(fields::anyBad) == true,

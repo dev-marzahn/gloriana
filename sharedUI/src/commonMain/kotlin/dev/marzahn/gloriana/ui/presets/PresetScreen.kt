@@ -24,7 +24,6 @@ import dev.marzahn.gloriana.ui.components.NotSavedCopy
 import dev.marzahn.gloriana.ui.components.NotSavedNote
 import dev.marzahn.gloriana.ui.components.NoteCard
 import dev.marzahn.gloriana.ui.components.NoteLine
-import dev.marzahn.gloriana.ui.components.PageBack
 import dev.marzahn.gloriana.ui.components.PageName
 import dev.marzahn.gloriana.ui.components.RefusedAsDefaultCopy
 import dev.marzahn.gloriana.ui.components.RetryNote
@@ -47,7 +46,7 @@ import dev.marzahn.gloriana.ui.lists.ScrollViewport
 import dev.marzahn.gloriana.ui.lists.rememberScrollViewport
 import dev.marzahn.gloriana.ui.lists.deleteMenuItem
 import dev.marzahn.gloriana.ui.lists.makeDefaultMenuItem
-import dev.marzahn.gloriana.ui.navigation.Destination
+import dev.marzahn.gloriana.ui.navigation.LibraryPageFrom
 import dev.marzahn.gloriana.ui.navigation.LocalShellNavigator
 import dev.marzahn.gloriana.ui.navigation.SharedItem
 import dev.marzahn.gloriana.ui.resources.Res
@@ -78,7 +77,7 @@ internal fun rememberPresetPage(part: PresetPart): PresetViewModel {
   LaunchedEffect(viewModel, part.presetId) { viewModel.show(part.presetId) }
   val state by viewModel.state.collectAsStateWithLifecycle()
   val shown = state as? PresetPageState.Shown
-  CloseWhenGone(Destination.Library, part, gone = state == PresetPageState.Gone || shown?.lacksPartOf(part) == true)
+  CloseWhenGone(part.from.destination, part, gone = state == PresetPageState.Gone || shown?.lacksPartOf(part) == true)
   if (part is PresetRoute) {
     val id = part.presetId
     CloseSessionOffScreen(part) { sessions.closed(id) }
@@ -111,12 +110,12 @@ fun PresetScreen(route: PresetRoute, modifier: Modifier = Modifier) {
   val saver = rememberFileSaver { target -> viewModel.on(PresetIntent.Export(target)) }
   val shown = state as? PresetPageState.Shown
   val actions = PresetPageActions(
-    onBack = { navigator.pop(Destination.Library) },
+    onBack = { navigator.pop(route.from.destination) },
     onIntent = viewModel::on,
-    onOpen = navigator::push,
+    onOpen = { navigator.push(it, route.from.destination) },
     onExport = { shown?.let { saver.choose(proposedFileName(it.name, SavedFileType.Json), SavedFileType.Json) } },
   )
-  PresetPageContent(state, actions, onAskGroup = { asking = it }, modifier)
+  PresetPageContent(state, actions, onAskGroup = { asking = it }, modifier, route.from)
   shown?.let { page ->
     PresetDeleteQuestion(
       page.session.work,
@@ -139,16 +138,17 @@ internal fun PresetPageContent(
   actions: PresetPageActions,
   onAskGroup: (GroupPrompt) -> Unit,
   modifier: Modifier = Modifier,
+  from: LibraryPageFrom = LibraryPageFrom.Library,
 ) {
   val viewport = rememberScrollViewport()
-  DetailPage(PageBack(stringResource(Res.string.back_to_presets), actions.onBack), modifier, viewport) {
+  DetailPage(from.back(Res.string.back_to_presets, actions.onBack), modifier, viewport) {
     when (state) {
       PresetPageState.Loading, PresetPageState.Gone -> DetailSkeleton(SkeletonHeader.Tile, buttons = 1)
       PresetPageState.CouldNotLoad ->
         RetryNote(stringResource(Res.string.preset_error), Res.string.preset_error_detail) {
           actions.onIntent(PresetIntent.Retry)
         }
-      is PresetPageState.Shown -> ShownPage(state, actions, onAskGroup, viewport)
+      is PresetPageState.Shown -> ShownPage(state, actions, onAskGroup, viewport, from)
     }
   }
 }
@@ -159,6 +159,7 @@ private fun ShownPage(
   actions: PresetPageActions,
   onAskGroup: (GroupPrompt) -> Unit,
   viewport: ScrollViewport,
+  from: LibraryPageFrom,
   modifier: Modifier = Modifier,
 ) {
   val spacing = GlorianaTheme.spacing
@@ -174,13 +175,13 @@ private fun ShownPage(
       page.content.rows,
       EntriesActions(
         onIntent = actions.onIntent,
-        onOpenEntry = { actions.onOpen(PresetEntryRoute(id, it)) },
+        onOpenEntry = { actions.onOpen(PresetEntryRoute(id, it, from)) },
         onAskGroup = onAskGroup,
       ),
       viewport,
       Modifier.padding(top = spacing.s8),
     )
-    WrappersPanel(page, { actions.onOpen(PresetWrapperRoute(id, it)) }, Modifier.padding(top = spacing.s24))
+    WrappersPanel(page, { actions.onOpen(PresetWrapperRoute(id, it, from)) }, Modifier.padding(top = spacing.s24))
   }
 }
 
