@@ -307,14 +307,8 @@ private fun panelActions(
   onDetachLorebook = { id -> on(ChatIntent.ChangeLorebook(id, LorebookChange.Detach)) },
   onOpenLorebook = navigation.onOpenLorebook,
   onRename = { on(ChatIntent.AskToRename) },
-  onOpenSummary = {
-    panel.close(standing)
-    navigation.onOpenSummary()
-  },
-  onOpenContextLogs = {
-    panel.close(standing)
-    navigation.onOpenContextLogs()
-  },
+  onOpenSummary = navigation.onOpenSummary,
+  onOpenContextLogs = navigation.onOpenContextLogs,
   onExport = navigation.onExport,
   onDelete = { on(ChatIntent.AskToDelete) },
   onOpenCharacter = { characterId ->

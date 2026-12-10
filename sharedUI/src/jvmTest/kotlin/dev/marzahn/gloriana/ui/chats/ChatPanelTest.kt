@@ -35,6 +35,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipe
 import androidx.compose.ui.test.v2.runComposeUiTest
@@ -60,6 +61,7 @@ import dev.marzahn.gloriana.ui.GlorianaApp
 import dev.marzahn.gloriana.ui.characters.CharacterRoute
 import dev.marzahn.gloriana.ui.connections.ConnectionPageFrom
 import dev.marzahn.gloriana.ui.connections.ConnectionRoute
+import dev.marzahn.gloriana.ui.contextlog.ContextLogsRoute
 import dev.marzahn.gloriana.ui.lorebooks.LorebookRoute
 import dev.marzahn.gloriana.ui.lorebooks.attach.ChatLorebooks
 import dev.marzahn.gloriana.ui.navigation.DetailMaxWidth
@@ -76,7 +78,10 @@ import dev.marzahn.gloriana.ui.resources.back_to_chat
 import dev.marzahn.gloriana.ui.resources.chat_lorebooks
 import dev.marzahn.gloriana.ui.resources.chat_settings
 import dev.marzahn.gloriana.ui.resources.chat_settings_this_chat
+import dev.marzahn.gloriana.ui.resources.context_logs
 import dev.marzahn.gloriana.ui.resources.edit_item
+import dev.marzahn.gloriana.ui.resources.summary_title
+import dev.marzahn.gloriana.ui.summary.SummaryRoute
 import dev.marzahn.gloriana.ui.testing.HideCountingKeyboard
 import dev.marzahn.gloriana.ui.testing.LiveLibrary
 import dev.marzahn.gloriana.ui.testing.importedCharacter
@@ -493,13 +498,7 @@ class ChatPanelTest {
         val detailPane = onNodeWithTag(WORKBENCH_DETAIL_PANE_TAG).getUnclippedBoundsInRoot()
         val detailPaneWidth = detailPane.right - detailPane.left
         assertTrue(detailPaneWidth > DetailMaxWidth + endCutout, "the detail pane is wide enough to centre its column")
-        runOnIdle {
-          navigator.select(Destination.Chats)
-          navigator.push(ChatRoute(chatId), Destination.Chats)
-        }
-        val settings = text(Res.string.chat_settings)
-        waitForNode(settings)
-        onAllNodes(hasContentDescription(settings) and hasClickAction()).onFirst().performClick()
+        openChatSettings(navigator, chatId)
         waitUntil(timeoutMillis = WAIT_MILLIS) { panelExists() }
         waitForIdle()
         val besideCutout = onAllNodes(openCharacter()).onFirst().getUnclippedBoundsInRoot().right
@@ -518,9 +517,7 @@ class ChatPanelTest {
     onAllNodes(hasText(label) or hasContentDescription(label)).fetchSemanticsNodes().isNotEmpty()
   }
 
-  private fun ComposeUiTest.characterPageOpensOverTheChat(width: Dp) = LiveLibrary.use { library ->
-    val chatId = runBlocking { library.startedChat() }
-    val navigator = showApp(library, width)
+  private fun ComposeUiTest.openChatSettings(navigator: ShellNavigator, chatId: Uuid) {
     runOnIdle {
       navigator.select(Destination.Chats)
       navigator.push(ChatRoute(chatId), Destination.Chats)
@@ -528,6 +525,12 @@ class ChatPanelTest {
     val settings = text(Res.string.chat_settings)
     waitForNode(settings)
     onAllNodes(hasContentDescription(settings) and hasClickAction()).onFirst().performClick()
+  }
+
+  private fun ComposeUiTest.characterPageOpensOverTheChat(width: Dp) = LiveLibrary.use { library ->
+    val chatId = runBlocking { library.startedChat() }
+    val navigator = showApp(library, width)
+    openChatSettings(navigator, chatId)
     waitUntil(timeoutMillis = WAIT_MILLIS) { onAllNodes(openCharacter()).fetchSemanticsNodes().isNotEmpty() }
 
     onAllNodes(openCharacter()).onFirst().performClick()
@@ -553,11 +556,7 @@ class ChatPanelTest {
 
   @Test
   fun `Character page pushes the Character over the chat on the workbench`() = runComposeUiTest {
-    characterPageOpensOverTheChat(1400.dp)
-  }
-
-  private fun ComposeUiTest.waitForAction(label: String) = waitUntil(timeoutMillis = WAIT_MILLIS) {
-    onAllNodes(hasContentDescription(label) and hasClickAction()).fetchSemanticsNodes().isNotEmpty()
+    characterPageOpensOverTheChat(Expanded)
   }
 
   private sealed interface BackMethod {
@@ -596,6 +595,22 @@ class ChatPanelTest {
     return navigator
   }
 
+  private fun ComposeUiTest.followAndReturn(
+    navigator: ShellNavigator,
+    chatId: Uuid,
+    target: SemanticsMatcher,
+    expectedRoute: NavKey,
+    back: BackMethod,
+  ) {
+    waitUntil(timeoutMillis = WAIT_MILLIS) { onAllNodes(target).fetchSemanticsNodes().isNotEmpty() }
+    onAllNodes(target).onFirst().performScrollTo().performClick()
+    waitUntil(timeoutMillis = WAIT_MILLIS) { navigator.stack(Destination.Chats).last() == expectedRoute }
+    waitForNode(text(Res.string.back_to_chat))
+    back.trigger(this)
+    waitUntil(timeoutMillis = WAIT_MILLIS) { navigator.stack(Destination.Chats).last() == ChatRoute(chatId) }
+    waitForIdle()
+  }
+
   private fun ComposeUiTest.followPencilAndReturn(
     navigator: ShellNavigator,
     chatId: Uuid,
@@ -604,13 +619,7 @@ class ChatPanelTest {
     back: BackMethod,
   ) {
     val label = runBlocking { getString(Res.string.edit_item, itemName) }
-    waitForAction(label)
-    onAllNodes(hasContentDescription(label) and hasClickAction()).onFirst().performClick()
-    waitUntil(timeoutMillis = WAIT_MILLIS) { navigator.stack(Destination.Chats).last() == expectedRoute }
-    waitForNode(text(Res.string.back_to_chat))
-    back.trigger(this)
-    waitUntil(timeoutMillis = WAIT_MILLIS) { navigator.stack(Destination.Chats).last() == ChatRoute(chatId) }
-    waitForIdle()
+    followAndReturn(navigator, chatId, hasContentDescription(label) and hasClickAction(), expectedRoute, back)
   }
 
   private fun ComposeUiTest.assertMainPanelOpen() {
@@ -650,14 +659,7 @@ class ChatPanelTest {
     val backInput = BackInput()
     val backMethods = listOf(BackMethod.Button, BackMethod.System(backInput))
     val navigator = showAppWithBack(library, width, backInput)
-    runOnIdle {
-      navigator.select(Destination.Chats)
-      navigator.push(ChatRoute(chatId), Destination.Chats)
-    }
-
-    val settings = text(Res.string.chat_settings)
-    waitForNode(settings)
-    onAllNodes(hasContentDescription(settings) and hasClickAction()).onFirst().performClick()
+    openChatSettings(navigator, chatId)
 
     val mainPencils = listOf(
       "User" to PersonaRoute.Saved(personaId, LibraryPageFrom.Chat),
@@ -689,4 +691,35 @@ class ChatPanelTest {
   fun `pencils in chat settings keep the standing panel open on the same page after back`() = runComposeUiTest {
     pencilsKeepPanelOpen(Expanded)
   }
+
+  private fun ComposeUiTest.summaryAndContextLogsKeepPanelOpen(width: Dp) = LiveLibrary.use { library ->
+    val chatId = runBlocking { library.startedChat() }
+    val backInput = BackInput()
+    val backMethods = listOf(BackMethod.Button, BackMethod.System(backInput))
+    val navigator = showAppWithBack(library, width, backInput)
+    openChatSettings(navigator, chatId)
+
+    val rows = listOf(
+      text(Res.string.summary_title) to SummaryRoute(chatId),
+      text(Res.string.context_logs) to ContextLogsRoute(chatId),
+    )
+    rows.forEach { (label, route) ->
+      backMethods.forEach { back ->
+        followAndReturn(navigator, chatId, hasText(label) and hasClickAction(), route, back)
+        assertMainPanelOpen()
+      }
+    }
+  }
+
+  @Test
+  fun `Summary and Context logs in chat settings keep the modal panel open on the same page after back`() =
+    runComposeUiTest {
+      summaryAndContextLogsKeepPanelOpen(Phone)
+    }
+
+  @Test
+  fun `Summary and Context logs in chat settings keep the standing panel open on the same page after back`() =
+    runComposeUiTest {
+      summaryAndContextLogsKeepPanelOpen(Expanded)
+    }
 }
