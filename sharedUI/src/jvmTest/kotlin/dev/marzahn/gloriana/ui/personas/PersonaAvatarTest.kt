@@ -50,7 +50,7 @@ import dev.marzahn.gloriana.ui.resources.library_kind_personas
 import dev.marzahn.gloriana.ui.resources.more_for
 import dev.marzahn.gloriana.ui.resources.not_saved_yet
 import dev.marzahn.gloriana.ui.resources.persona_avatar_hint
-import dev.marzahn.gloriana.ui.resources.remove
+import dev.marzahn.gloriana.ui.resources.remove_avatar
 import dev.marzahn.gloriana.ui.resources.save
 import dev.marzahn.gloriana.ui.resources.snack_saved
 import dev.marzahn.gloriana.ui.testing.LiveLibrary
@@ -161,7 +161,7 @@ class PersonaAvatarTest {
       val wren = library.createdPersona("Wren")
       openPersona(library, "Wren")
 
-      val remove = hasText(getString(Res.string.remove)) and hasClickAction()
+      val remove = hasContentDescription(getString(Res.string.remove_avatar)) and hasClickAction()
       val fullScreen = hasClickLabel(getString(Res.string.avatar_full_screen, "Wren"))
       val headerInitial = hasText("W").inDetailHeader()
       waitFor(hasText(getString(Res.string.persona_avatar_hint)))
@@ -252,7 +252,7 @@ class PersonaAvatarTest {
       )
       library.createdPersona("Wren")
       openPersona(library, "Wren")
-      val remove = hasText(getString(Res.string.remove)) and hasClickAction()
+      val remove = hasContentDescription(getString(Res.string.remove_avatar)) and hasClickAction()
 
       tapOnPage(Res.string.choose_image)
       val notAnImage = hasText(getString(Res.string.avatar_not_image, "notes.txt"))
@@ -296,7 +296,7 @@ class PersonaAvatarTest {
       tap(Res.string.create_persona)
       waitFor(hasText(getString(Res.string.not_saved_yet)))
 
-      val remove = hasText(getString(Res.string.remove)) and hasClickAction()
+      val remove = hasContentDescription(getString(Res.string.remove_avatar)) and hasClickAction()
       tapOnPage(Res.string.choose_image)
       waitFor(remove)
       tapOnPage(remove)
@@ -319,7 +319,7 @@ class PersonaAvatarTest {
       openPersona(library, "Wren", width = 360.dp)
 
       val choose = hasText(getString(Res.string.choose_image)) and hasClickAction()
-      val remove = hasText(getString(Res.string.remove)) and hasClickAction()
+      val remove = hasContentDescription(getString(Res.string.remove_avatar)) and hasClickAction()
       tapOnPage(choose)
       waitFor(remove)
 

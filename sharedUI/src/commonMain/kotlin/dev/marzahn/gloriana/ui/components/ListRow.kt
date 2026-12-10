@@ -307,6 +307,15 @@ private fun RowLineText(line: RowLine, style: TextStyle, plainTone: LineTone, en
 
 private val DashOn = 4.dp
 private val DashOff = 3.dp
+private val AddRowIconSize = 24.dp
+
+private class AddRowMetrics(spacing: Spacing) {
+  val padding = spacing.s12
+  val gap = spacing.s10
+  val horizontalChrome = padding * 2 + AddRowIconSize + gap
+}
+
+internal fun addRowWidth(labelWidth: Dp, spacing: Spacing): Dp = labelWidth + AddRowMetrics(spacing).horizontalChrome
 
 @Composable
 fun AddRow(
@@ -318,7 +327,7 @@ fun AddRow(
   icon: DrawableResource = Res.drawable.ic_add,
 ) {
   val colors = GlorianaTheme.colors
-  val spacing = GlorianaTheme.spacing
+  val metrics = AddRowMetrics(GlorianaTheme.spacing)
   val shape = GlorianaTheme.shapes.control
   val radius = GlorianaTheme.shapes.controlRadius
   val content = colors.textMuted.disabledUnless(enabled)
@@ -337,11 +346,11 @@ fun AddRow(
         )
       }
       .heightIn(min = density.addRowHeight)
-      .padding(spacing.s12),
+      .padding(metrics.padding),
     verticalAlignment = Alignment.CenterVertically,
-    horizontalArrangement = Arrangement.spacedBy(spacing.s10),
+    horizontalArrangement = Arrangement.spacedBy(metrics.gap),
   ) {
-    Icon(painterResource(icon), null, tint = content)
+    Icon(painterResource(icon), null, Modifier.size(AddRowIconSize), tint = content)
     Text(label, style = GlorianaTheme.type.material.labelLarge, color = content)
   }
 }

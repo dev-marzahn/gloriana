@@ -32,7 +32,7 @@ import dev.marzahn.gloriana.ui.resources.depth_invalid
 import dev.marzahn.gloriana.ui.resources.field_alternate_greeting
 import dev.marzahn.gloriana.ui.resources.field_tags_unreadable
 import dev.marzahn.gloriana.ui.resources.not_saved_gone
-import dev.marzahn.gloriana.ui.resources.remove
+import dev.marzahn.gloriana.ui.resources.remove_avatar
 import dev.marzahn.gloriana.ui.resources.reorder_move_row
 import dev.marzahn.gloriana.ui.resources.retry
 import dev.marzahn.gloriana.ui.testing.LiveLibrary
@@ -123,7 +123,7 @@ class CharacterPageRefusalsTest {
     LiveLibrary.use { library ->
       val ada = library.importedCharacter("Ada")
       openCharacter(library, "Ada")
-      val remove = hasText(getString(Res.string.remove)) and hasClickAction()
+      val remove = hasContentDescription(getString(Res.string.remove_avatar)) and hasClickAction()
 
       library.pickAvatar(ada, unopenable("gone.png"))
       val cantOpen = hasText(getString(Res.string.avatar_cant_open, "gone.png"))

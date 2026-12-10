@@ -132,6 +132,8 @@
     <string name="field_role">Role</string>
     <string name="field_avatar">Avatar</string>
     <string name="choose_image">Choose an image</string>
+    <string name="remove_avatar">Remove the avatar</string>
+    <string name="avatar_removed">Avatar removed.</string>
     <string name="avatar_hint">Shown on its tile and this page. Never sent.</string>
     <string name="avatar_cant_open">%1$s couldn't be opened. Choose another image.</string>
     <string name="avatar_not_image">%1$s isn't an image Gloriana can read. Choose a PNG, JPEG, WebP or GIF.</string>
