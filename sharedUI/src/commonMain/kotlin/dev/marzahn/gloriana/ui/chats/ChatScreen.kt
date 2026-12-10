@@ -157,7 +157,7 @@ private class ChatNavigation(
   fun newConnectionForm() =
     ConnectionRoute.New(NewConnectionStart.FromNothing, Opening.fresh(ids), AfterSave.UseInChat(id))
 
-  fun openChatItem(kind: PickerKind, itemId: Uuid) = leaveTo {
+  fun openChatItem(kind: PickerKind, itemId: Uuid): ShellNavigator.() -> Unit = {
     when (kind) {
       PickerKind.Persona -> openPersonaFromChat(itemId)
       PickerKind.Connection -> openConnectionFromChat(itemId)
@@ -258,37 +258,28 @@ private fun panelActions(
   panel: PanelControl,
   navigation: ChatNavigation,
   standing: Boolean,
-) = PanelActions(
-  onOpen = { panel.open(standing) },
-  onClose = { panel.close(standing) },
-  onShow = { subpage -> navigation.leaving { panel.subpage = subpage } },
-  onPick = { kind, id -> on(ChatIntent.Change(kind, id)) },
-  onOpenItem = { kind, itemId ->
-    panel.close(standing)
-    navigation.openChatItem(kind, itemId)
-  },
-  onAttachLorebook = { id -> on(ChatIntent.ChangeLorebook(id, LorebookChange.Attach)) },
-  onDetachLorebook = { id -> on(ChatIntent.ChangeLorebook(id, LorebookChange.Detach)) },
-  onOpenLorebook = { lorebookId ->
-    panel.close(standing)
-    navigation.leaveTo { openLorebookFromChat(lorebookId) }
-  },
-  onRename = { on(ChatIntent.AskToRename) },
-  onOpenSummary = {
-    panel.close(standing)
-    navigation.leaveTo { openSummary(navigation.id) }
-  },
-  onOpenContextLogs = {
-    panel.close(standing)
-    navigation.leaveTo { openContextLogs(navigation.id) }
-  },
-  onExport = navigation.onExport,
-  onDelete = { on(ChatIntent.AskToDelete) },
-  onOpenCharacter = { characterId ->
-    panel.close(standing)
-    navigation.leaveTo { openCharacterFromChat(characterId) }
-  },
-)
+): PanelActions {
+  fun leave(keepPanel: Boolean, go: ShellNavigator.() -> Unit) {
+    if (!keepPanel) panel.close(standing)
+    navigation.leaveTo(go)
+  }
+  return PanelActions(
+    onOpen = { panel.open(standing) },
+    onClose = { panel.close(standing) },
+    onShow = { subpage -> navigation.leaving { panel.subpage = subpage } },
+    onPick = { kind, id -> on(ChatIntent.Change(kind, id)) },
+    onOpenItem = { kind, itemId -> leave(keepPanel = true, navigation.openChatItem(kind, itemId)) },
+    onAttachLorebook = { id -> on(ChatIntent.ChangeLorebook(id, LorebookChange.Attach)) },
+    onDetachLorebook = { id -> on(ChatIntent.ChangeLorebook(id, LorebookChange.Detach)) },
+    onOpenLorebook = { lorebookId -> leave(keepPanel = true) { openLorebookFromChat(lorebookId) } },
+    onRename = { on(ChatIntent.AskToRename) },
+    onOpenSummary = { leave(keepPanel = false) { openSummary(navigation.id) } },
+    onOpenContextLogs = { leave(keepPanel = false) { openContextLogs(navigation.id) } },
+    onExport = navigation.onExport,
+    onDelete = { on(ChatIntent.AskToDelete) },
+    onOpenCharacter = { characterId -> leave(keepPanel = false) { openCharacterFromChat(characterId) } },
+  )
+}
 
 private fun chatActions(on: (ChatIntent) -> Unit, panel: PanelControl, navigation: ChatNavigation): ChatScreenActions {
   val openConnection: (Uuid) -> Unit = { connectionId -> navigation.leaveTo { openConnectionFromChat(connectionId) } }

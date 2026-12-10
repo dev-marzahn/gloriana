@@ -43,6 +43,7 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
+import androidx.navigation3.runtime.NavKey
 import androidx.navigationevent.NavigationEvent
 import androidx.navigationevent.NavigationEventInput
 import androidx.navigationevent.compose.LocalNavigationEventDispatcherOwner
@@ -555,87 +556,137 @@ class ChatPanelTest {
     characterPageOpensOverTheChat(1400.dp)
   }
 
-  private fun ComposeUiTest.openPanelAndWaitFor(label: String) {
+  private fun ComposeUiTest.waitForAction(label: String) = waitUntil(timeoutMillis = WAIT_MILLIS) {
+    onAllNodes(hasContentDescription(label) and hasClickAction()).fetchSemanticsNodes().isNotEmpty()
+  }
+
+  private sealed interface BackMethod {
+    fun trigger(test: ComposeUiTest)
+
+    data object Button : BackMethod {
+      override fun trigger(test: ComposeUiTest) {
+        val backToChat = runBlocking { getString(Res.string.back_to_chat) }
+        test.onAllNodes(hasContentDescription(backToChat) and hasClickAction()).onFirst().performClick()
+      }
+    }
+
+    class System(private val input: BackInput) : BackMethod {
+      override fun trigger(test: ComposeUiTest) {
+        test.runOnIdle {
+          input.start()
+          input.complete()
+        }
+      }
+    }
+  }
+
+  private fun ComposeUiTest.showAppWithBack(library: LiveLibrary, width: Dp, back: BackInput): ShellNavigator {
+    lateinit var navigator: ShellNavigator
+    setContent {
+      val dispatcher = LocalNavigationEventDispatcherOwner.current!!.navigationEventDispatcher
+      remember { dispatcher.addInput(back) }
+      library.Show {
+        navigator = rememberShellNavigator(Destination.Library)
+        Box(Modifier.size(width, Tall)) {
+          GlorianaApp(koinEntryProvider(), navigator, EscapeKey(), messages = koinInject())
+        }
+      }
+    }
+    waitForIdle()
+    return navigator
+  }
+
+  private fun ComposeUiTest.followPencilAndReturn(
+    navigator: ShellNavigator,
+    chatId: Uuid,
+    itemName: String,
+    expectedRoute: NavKey,
+    back: BackMethod,
+  ) {
+    val label = runBlocking { getString(Res.string.edit_item, itemName) }
+    waitForAction(label)
+    onAllNodes(hasContentDescription(label) and hasClickAction()).onFirst().performClick()
+    waitUntil(timeoutMillis = WAIT_MILLIS) { navigator.stack(Destination.Chats).last() == expectedRoute }
+    waitForNode(text(Res.string.back_to_chat))
+    back.trigger(this)
+    waitUntil(timeoutMillis = WAIT_MILLIS) { navigator.stack(Destination.Chats).last() == ChatRoute(chatId) }
+    waitForIdle()
+  }
+
+  private fun ComposeUiTest.assertMainPanelOpen() {
+    assertTrue(panelExists(), "the panel stays open after Back")
+    assertTrue(shows(text(Res.string.chat_settings_this_chat)), "the panel stays on its main page")
+  }
+
+  private fun ComposeUiTest.assertLorebooksSubpageOpen(lorebookName: String) {
+    val editLorebook = runBlocking { getString(Res.string.edit_item, lorebookName) }
+    assertTrue(shows(text(Res.string.chat_lorebooks)), "the Lorebooks subpage stays open after Back")
+    assertTrue(
+      onAllNodes(hasContentDescription(editLorebook) and hasClickAction()).fetchSemanticsNodes().isNotEmpty(),
+      "the lorebook pencil is shown on the Lorebooks subpage",
+    )
+    assertFalse(shows(text(Res.string.chat_settings_this_chat)), "the panel stays on the Lorebooks subpage")
+  }
+
+  private fun ComposeUiTest.pencilsKeepPanelOpen(width: Dp) = LiveLibrary.use { library ->
+    val connection = library.created("Home box")
+    val lorebookId = Uuid.random()
+    val (chatId, personaId, presetId) = runBlocking {
+      val lorebooks = library.koin.get<LorebookRepository>()
+      assertEquals(
+        LorebookSaveResult.Saved(lorebookId),
+        lorebooks.create(Lorebook(lorebookId, "Tavern", global = false, entries = emptyList())),
+      )
+      val chats = library.koin.get<ChatRepository>()
+      val defaults = chats.newChatDefaults()
+      val pId = checkNotNull(defaults.personaId)
+      val prId = checkNotNull(defaults.presetId)
+      val started = assertIs<StartChatResult.Started>(
+        chats.start(NewChat(library.importedCharacter("Ada"), pId, prId, connection.id)),
+      )
+      assertEquals(AttachResult.Attached, lorebooks.attach(lorebookId, AttachTarget.Chat(started.chatId)))
+      Triple(started.chatId, pId, prId)
+    }
+    val backInput = BackInput()
+    val backMethods = listOf(BackMethod.Button, BackMethod.System(backInput))
+    val navigator = showAppWithBack(library, width, backInput)
+    runOnIdle {
+      navigator.select(Destination.Chats)
+      navigator.push(ChatRoute(chatId), Destination.Chats)
+    }
+
     val settings = text(Res.string.chat_settings)
     waitForNode(settings)
     onAllNodes(hasContentDescription(settings) and hasClickAction()).onFirst().performClick()
-    waitUntil(timeoutMillis = WAIT_MILLIS) {
-      onAllNodes(hasContentDescription(label) and hasClickAction()).fetchSemanticsNodes().isNotEmpty()
-    }
-  }
 
-  private fun ComposeUiTest.goBackToChat(navigator: ShellNavigator, chatId: Uuid) {
-    val backToChat = text(Res.string.back_to_chat)
-    waitForNode(backToChat)
-    onAllNodes(hasContentDescription(backToChat) and hasClickAction()).onFirst().performClick()
-    waitUntil(timeoutMillis = WAIT_MILLIS) { navigator.stack(Destination.Chats).last() == ChatRoute(chatId) }
-    waitForIdle()
-    assertFalse(panelExists(), "the panel closed first")
+    val mainPencils = listOf(
+      "User" to PersonaRoute.Saved(personaId, LibraryPageFrom.Chat),
+      "Default" to PresetRoute(presetId, LibraryPageFrom.Chat),
+      "Home box" to ConnectionRoute.Saved(connection.id, ConnectionPageFrom.Chat),
+    )
+    mainPencils.forEach { (name, route) ->
+      backMethods.forEach { back ->
+        followPencilAndReturn(navigator, chatId, name, route, back)
+        assertMainPanelOpen()
+      }
+    }
+
+    val lorebooksRow = text(Res.string.chat_lorebooks)
+    waitForNode(lorebooksRow)
+    onAllNodes(hasText(lorebooksRow) and hasClickAction()).onFirst().performClick()
+    backMethods.forEach { back ->
+      followPencilAndReturn(navigator, chatId, "Tavern", LorebookRoute(lorebookId, LibraryPageFrom.Chat), back)
+      assertLorebooksSubpageOpen("Tavern")
+    }
   }
 
   @Test
-  fun `pencils in chat settings push persona, preset, connection and lorebook over the chat and back returns`() =
-    runComposeUiTest {
-      LiveLibrary.use { library ->
-        val connection = library.created("Home box")
-        val lorebookId = Uuid.random()
-        val (chatId, personaId, presetId) = runBlocking {
-          val lorebooks = library.koin.get<LorebookRepository>()
-          assertEquals(
-            LorebookSaveResult.Saved(lorebookId),
-            lorebooks.create(Lorebook(lorebookId, "Tavern", global = false, entries = emptyList())),
-          )
-          val chats = library.koin.get<ChatRepository>()
-          val defaults = chats.newChatDefaults()
-          val pId = checkNotNull(defaults.personaId)
-          val prId = checkNotNull(defaults.presetId)
-          val started = assertIs<StartChatResult.Started>(
-            chats.start(NewChat(library.importedCharacter("Ada"), pId, prId, connection.id)),
-          )
-          assertEquals(AttachResult.Attached, lorebooks.attach(lorebookId, AttachTarget.Chat(started.chatId)))
-          Triple(started.chatId, pId, prId)
-        }
-        val navigator = showApp(library, Phone)
-        runOnIdle {
-          navigator.select(Destination.Chats)
-          navigator.push(ChatRoute(chatId), Destination.Chats)
-        }
+  fun `pencils in chat settings keep the modal panel open on the same page after back`() = runComposeUiTest {
+    pencilsKeepPanelOpen(Phone)
+  }
 
-        val editPersona = runBlocking { getString(Res.string.edit_item, "User") }
-        openPanelAndWaitFor(editPersona)
-        onAllNodes(hasContentDescription(editPersona) and hasClickAction()).onFirst().performClick()
-        waitUntil(timeoutMillis = WAIT_MILLIS) {
-          navigator.stack(Destination.Chats).last() == PersonaRoute.Saved(personaId, LibraryPageFrom.Chat)
-        }
-        goBackToChat(navigator, chatId)
-
-        val editPreset = runBlocking { getString(Res.string.edit_item, "Default") }
-        openPanelAndWaitFor(editPreset)
-        onAllNodes(hasContentDescription(editPreset) and hasClickAction()).onFirst().performClick()
-        waitUntil(timeoutMillis = WAIT_MILLIS) {
-          navigator.stack(Destination.Chats).last() == PresetRoute(presetId, LibraryPageFrom.Chat)
-        }
-        goBackToChat(navigator, chatId)
-
-        val editConnection = runBlocking { getString(Res.string.edit_item, "Home box") }
-        openPanelAndWaitFor(editConnection)
-        onAllNodes(hasContentDescription(editConnection) and hasClickAction()).onFirst().performClick()
-        waitUntil(timeoutMillis = WAIT_MILLIS) {
-          navigator.stack(Destination.Chats).last() == ConnectionRoute.Saved(connection.id, ConnectionPageFrom.Chat)
-        }
-        goBackToChat(navigator, chatId)
-
-        openPanelAndWaitFor(editPersona)
-        onAllNodes(hasText(text(Res.string.chat_lorebooks)) and hasClickAction()).onFirst().performClick()
-        val editLorebook = runBlocking { getString(Res.string.edit_item, "Tavern") }
-        waitUntil(timeoutMillis = WAIT_MILLIS) {
-          onAllNodes(hasContentDescription(editLorebook) and hasClickAction()).fetchSemanticsNodes().isNotEmpty()
-        }
-        onAllNodes(hasContentDescription(editLorebook) and hasClickAction()).onFirst().performClick()
-        waitUntil(timeoutMillis = WAIT_MILLIS) {
-          navigator.stack(Destination.Chats).last() == LorebookRoute(lorebookId, LibraryPageFrom.Chat)
-        }
-        goBackToChat(navigator, chatId)
-      }
-    }
+  @Test
+  fun `pencils in chat settings keep the standing panel open on the same page after back`() = runComposeUiTest {
+    pencilsKeepPanelOpen(Expanded)
+  }
 }
