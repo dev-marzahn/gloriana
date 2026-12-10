@@ -15,7 +15,7 @@ private val RootTagError = Regex("""\b(?:html|head|body|frameset)\b""", RegexOpt
 
 object TierClassifier {
   fun classify(tree: RenderTree): Tier =
-    if (hasDocumentRootTag(tree.html) || !allElementsTier1(tree.body)) Tier.Web else Tier.Native
+    if (hasDocumentRootTag(tree.html) || !allElementsTier1(tree.freshBody())) Tier.Web else Tier.Native
 }
 
 private fun allElementsTier1(root: Element): Boolean {

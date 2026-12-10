@@ -35,7 +35,7 @@ private val BlockDispatch: Map<String, (Element, BlockCss) -> List<NativeBlock>>
     "img" to { el, css -> listOf(imageBlock(el, css)) },
   )
 
-fun walkNativeTree(tree: RenderTree): List<NativeBlock> = collectBlocks(tree.body.childNodes())
+fun walkNativeTree(tree: RenderTree): List<NativeBlock> = collectBlocks(tree.freshBody().childNodes())
 
 internal fun collectBlocks(nodes: List<Node>): List<NativeBlock> =
   textBlockWithImages(nodes, TextBlockRole.Paragraph, BlockCss.Empty)

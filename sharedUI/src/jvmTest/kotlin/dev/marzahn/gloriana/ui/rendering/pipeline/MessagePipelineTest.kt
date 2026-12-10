@@ -241,4 +241,22 @@ class MessagePipelineTest {
     val rendered = assertIs<RenderedMessage.Rendered>(pipeline.render(swipe, TestChat))
     assertEquals(Tier.Native, rendered.tier)
   }
+
+  @Test
+  fun `broken EJS greeting fails on a fresh pipeline while non-greeting renders normally`() = runTest {
+    val raw = "<% if (true { %>Unclosed EJS condition in greeting."
+    val pipeline = MessagePipeline(
+      dispatcher = StandardTestDispatcher(testScheduler),
+      greetingEjs = { text, _ -> "<%" in text },
+    )
+    val greeting = MessageSwipe(messageId = MessageA, swipeIndex = 0, text = raw, isGreeting = true)
+    val nonGreeting = MessageSwipe(messageId = MessageB, swipeIndex = 0, text = raw, isGreeting = false)
+
+    val failed = assertIs<RenderedMessage.Failed>(pipeline.render(greeting, TestChat))
+    assertEquals(RenderFailure.EjsFailed, failed.failure)
+    assertEquals(raw, failed.rawText)
+
+    val normal = assertIs<RenderedMessage.Rendered>(pipeline.render(nonGreeting, TestChat))
+    assertEquals(Tier.Native, normal.tier)
+  }
 }

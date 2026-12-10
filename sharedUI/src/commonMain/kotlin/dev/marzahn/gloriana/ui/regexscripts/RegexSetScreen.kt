@@ -105,7 +105,7 @@ internal fun rememberRegexSetPage(route: RegexSetPart): RegexSetViewModel {
 }
 
 private fun RegexSetPageState.Shown.lacksPartOf(route: RegexSetPart): Boolean =
-  route is RegexReplacementRoute && draft.scripts.none { it.id == route.scriptId }
+  route is RegexReplacementRoute && !route.isNew && draft.scripts.none { it.id == route.scriptId }
 
 @Composable
 internal fun RegexSetSaveButton(page: RegexSetPageState.Shown, onSave: () -> Unit) {

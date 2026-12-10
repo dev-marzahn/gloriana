@@ -37,7 +37,7 @@ object WebDocument {
   val StartScript: String = WEB_START_SCRIPT
 
   fun build(tree: RenderTree, headStyle: String = ""): WebPage {
-    val copy = tree.document.clone()
+    val copy = tree.freshDocument()
     stripForbiddenElements(copy)
     val remoteImages = rewriteRemoteImages(copy, ASSET_ORIGIN)
     return WebPage(

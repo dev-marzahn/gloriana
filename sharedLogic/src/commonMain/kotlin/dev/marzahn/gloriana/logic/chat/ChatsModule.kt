@@ -33,7 +33,8 @@ val chatsModule = module {
   single { CharacterChats(get(), get(), get()) } bind ChatsWithCharacter::class
   single { ChatSummaryMessages(get()) } bind SummaryChatMessages::class
   single { ChatWrites(get(), get(), get(), get(), get(), get()) }
-  single { ChatOpenings(get(), get(), get(), get(), get(), get()) }
+  single { ChatOpenings(get(), get(), get(), get(), get(), get(), get()) }
+  single { GreetingEjsChecker(get(), get(), get(), get(), get()) }
   single { ChatSettingTargets(get(), get(), get()) }
   single { MessageRegexErrors() }
   single { MessageWrites(get(), get(), get(), get(), get(), get(), get(), get()) }

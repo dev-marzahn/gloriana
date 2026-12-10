@@ -57,7 +57,7 @@ class RegexSetBehaviorIntegrationTest {
         replaceString = "HP=$1",
         placement = listOf(RegexPlacement.AiOutput.code),
       ).withTiming(RegexTiming.Display)
-      viewModel.on(RegexSetIntent.Edit(RegexSetEdit.SetScript(script.id, script)))
+      viewModel.on(RegexSetIntent.Edit(RegexSetEdit.InsertScript(script)))
       viewModel.on(RegexSetIntent.Save)
 
       val savedSet = reads.observe(opening.id).first { it != null }!!
@@ -125,7 +125,7 @@ class RegexSetBehaviorIntegrationTest {
         replaceString = "",
         placement = listOf(RegexPlacement.AiOutput.code),
       ).withTiming(RegexTiming.Receive)
-      viewModel.on(RegexSetIntent.Edit(RegexSetEdit.SetScript(initialScript.id, initialScript)))
+      viewModel.on(RegexSetIntent.Edit(RegexSetEdit.InsertScript(initialScript)))
       viewModel.on(RegexSetIntent.Save)
 
       val savedSet = reads.observe(opening.id).first { it != null }!!
@@ -160,6 +160,61 @@ class RegexSetBehaviorIntegrationTest {
             .singleOrNull()?.scripts?.singleOrNull()?.replaceString == "[trimmed]"
         }
       assertEquals(savedSet.id, shownPage.page.display.attachedRegexSets.single().id)
+    } finally {
+      library.close()
+    }
+  }
+
+  @Test
+  fun backFromUntouchedNewReplacementLeavesSetUnchangedAndSaveWorks() = runBlocking {
+    val library = LiveLibrary.start(MemoryKeychain(), firstSetupShown = true)
+    try {
+      val koin = library.koin
+      val ids: IdFactory = koin.get()
+      val reads: RegexSetReads = koin.get()
+      val viewModel: RegexSetViewModel = koin.get()
+
+      val opening = Opening.fresh(ids)
+      viewModel.show(NewRegexSetRoute(opening))
+      viewModel.state.filterIsInstance<RegexSetPageState.Shown>().first()
+
+      viewModel.on(RegexSetIntent.Edit(RegexSetEdit.SetName("Clean set")))
+      val untouched = viewModel.addReplacement()!!
+      assertTrue(untouched.isNew)
+
+      val afterAdd = viewModel.state.filterIsInstance<RegexSetPageState.Shown>().first()
+      assertEquals(emptyList(), afterAdd.draft.scripts)
+
+      viewModel.on(RegexSetIntent.Save)
+      val saved = reads.observe(opening.id).first { it != null }!!
+      assertEquals("Clean set", saved.name)
+      assertEquals(emptyList(), saved.scripts)
+
+      viewModel.show(RegexSetRoute(saved.id))
+      val loaded = viewModel.state.filterIsInstance<RegexSetPageState.Shown>().first { it.stored?.id == saved.id }
+      assertFalse(loaded.hasChanges)
+
+      val secondUntouched = viewModel.addReplacement()!!
+      assertTrue(secondUntouched.isNew)
+      val afterSecondAdd = viewModel.state.filterIsInstance<RegexSetPageState.Shown>().first()
+      assertEquals(emptyList(), afterSecondAdd.draft.scripts)
+      assertFalse(afterSecondAdd.hasChanges)
+
+      val stray = blankRegexScript(secondUntouched.scriptId).copy(scriptName = "Ignored", findRegex = "/a/g")
+      viewModel.on(RegexSetIntent.Edit(RegexSetEdit.SetScript(stray.id, stray)))
+      assertEquals(emptyList(), viewModel.state.filterIsInstance<RegexSetPageState.Shown>().first().draft.scripts)
+
+      val inserted = blankRegexScript(secondUntouched.scriptId).copy(scriptName = "First", findRegex = "/a/g")
+      viewModel.on(RegexSetIntent.UpdateScript(inserted))
+      val afterInsert = viewModel.state
+        .filterIsInstance<RegexSetPageState.Shown>()
+        .first { it.draft.scripts.isNotEmpty() }
+      assertEquals(listOf("First"), afterInsert.draft.scripts.map { it.scriptName })
+      viewModel.on(RegexSetIntent.UpdateScript(inserted.copy(scriptName = "Updated")))
+      val afterUpdate = viewModel.state
+        .filterIsInstance<RegexSetPageState.Shown>()
+        .first { it.draft.scripts.firstOrNull()?.scriptName == "Updated" }
+      assertEquals(listOf("Updated"), afterUpdate.draft.scripts.map { it.scriptName })
     } finally {
       library.close()
     }

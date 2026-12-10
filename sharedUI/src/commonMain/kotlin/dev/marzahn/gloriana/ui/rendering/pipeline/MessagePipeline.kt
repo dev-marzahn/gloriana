@@ -15,6 +15,7 @@ data class MessageSwipe(
   val messageId: Uuid,
   val swipeIndex: Int,
   val text: String,
+  val isGreeting: Boolean = false,
 ) {
   val key: SwipeKey get() = SwipeKey(messageId = messageId, swipeIndex = swipeIndex)
 
@@ -23,11 +24,22 @@ data class MessageSwipe(
       messageId = message.id,
       swipeIndex = message.shown.index,
       text = message.shown.text,
+      isGreeting = message.isGreeting,
     )
   }
 }
 
+fun interface GreetingEjsCheck {
+  suspend fun hasError(text: String, chat: Chat): Boolean
+
+  companion object {
+    val None = GreetingEjsCheck { _, _ -> false }
+  }
+}
+
 sealed interface RenderFailure {
+  data object EjsFailed : RenderFailure
+
   data class RegexFailed(val message: String) : RenderFailure
 
   data class ParseFailed(val reason: ParseFailureReason) : RenderFailure
@@ -57,15 +69,23 @@ class MessagePipeline(
   private val overrides: TierOverrides = TierOverrides.None,
   private val cache: TierCache = TierCache(),
   private val dispatcher: CoroutineDispatcher = Dispatchers.Default,
+  private val greetingEjs: GreetingEjsCheck = GreetingEjsCheck.None,
 ) {
-  suspend fun render(swipe: MessageSwipe, chat: Chat): RenderedMessage =
-    when (val regexResult = runDisplayRegex(swipe, chat)) {
+  suspend fun render(swipe: MessageSwipe, chat: Chat): RenderedMessage {
+    if (swipe.isGreeting && greetingEjs.hasError(swipe.text, chat)) {
+      return RenderedMessage.Failed(
+        failure = RenderFailure.EjsFailed,
+        rawText = swipe.text,
+      )
+    }
+    return when (val regexResult = runDisplayRegex(swipe, chat)) {
       is DisplayRegexResult.Failed -> RenderedMessage.Failed(
         failure = RenderFailure.RegexFailed(regexResult.message),
         rawText = swipe.text,
       )
       is DisplayRegexResult.Applied -> renderParsed(swipe, chat, regexResult.text, regexResult.errors)
     }
+  }
 
   private suspend fun renderParsed(
     swipe: MessageSwipe,

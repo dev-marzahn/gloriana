@@ -29,14 +29,15 @@ data class PositionedRenderTree(
 
 data class RenderTree(
   val html: String,
-  val document: Document,
 ) {
-  val body: Element get() = document.body()
+  fun freshBody(): Element = freshDocument().body()
+
+  fun freshDocument(): Document = parseFragment(html, Parser.htmlParser())
 
   fun textNodesOutsideCode(): List<TextNode> {
     val collected = mutableListOf<TextNode>()
     val stack = ArrayDeque<Node>()
-    pushChildrenReversed(body, stack)
+    pushChildrenReversed(freshBody(), stack)
     while (stack.isNotEmpty()) {
       when (val current = stack.removeLast()) {
         is TextNode -> collected += current
@@ -69,7 +70,7 @@ data class RenderTree(
       return if (exceedsElementDepth(document.body(), MAX_NESTING)) {
         RenderTreeResult.Failed(ParseFailureReason.NestingTooDeep)
       } else {
-        RenderTreeResult.Parsed(RenderTree(html = html, document = document))
+        RenderTreeResult.Parsed(RenderTree(html = html))
       }
     }
 

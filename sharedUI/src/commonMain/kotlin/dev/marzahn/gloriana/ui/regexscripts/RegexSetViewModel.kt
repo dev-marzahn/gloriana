@@ -7,6 +7,7 @@ import dev.marzahn.gloriana.logic.regexscripts.FindRegexValidation
 import dev.marzahn.gloriana.logic.regexscripts.FindRegexValidator
 import dev.marzahn.gloriana.logic.regexscripts.import.RegexScriptFileRead
 import dev.marzahn.gloriana.logic.regexscripts.import.RegexScriptFileReader
+import dev.marzahn.gloriana.logic.regexscripts.storage.RegexScript
 import dev.marzahn.gloriana.logic.regexscripts.storage.RegexSet
 import dev.marzahn.gloriana.logic.regexscripts.storage.RegexSetReads
 import dev.marzahn.gloriana.logic.storage.IdFactory
@@ -51,6 +52,8 @@ sealed interface RegexSetIntent {
   sealed interface OnStored : OnPage
 
   data class Edit(val edit: DraftEdit<RegexSet>) : OnPage
+
+  data class UpdateScript(val script: RegexScript) : OnPage
 
   data class SetDepthValidity(val scriptId: Uuid, val bound: DepthBound, val valid: Boolean) : OnPage
 
@@ -138,13 +141,10 @@ class RegexSetViewModel(
 
   suspend fun validateFind(findRegex: String): FindRegexValidation = validator.validate(findRegex)
 
-  fun addReplacement(): RegexReplacementRoute? {
-    val page = state.value as? RegexSetPageState.Shown ?: return null
-    val scriptId = ids.newId()
-    val stored = (reads.latest(page.route) as? StoredValue.Found)?.value ?: page.stored
-    val applied = sessions.edit(page.route.edited, stored, RegexSetEdit.AddScript(scriptId))
-    return if (applied) page.route.replacementRoute(scriptId) else null
-  }
+  fun addReplacement(): RegexReplacementRoute? = (state.value as? RegexSetPageState.Shown)
+    ?.takeUnless { it.session.isSaving }
+    ?.route
+    ?.replacementRoute(ids.newId(), isNew = true)
 
   fun on(intent: RegexSetIntent) {
     when (intent) {
@@ -161,6 +161,14 @@ class RegexSetViewModel(
     val stored = (reads.latest(page.route) as? StoredValue.Found)?.value ?: page.stored
     when (intent) {
       is RegexSetIntent.Edit -> sessions.edit(edited, stored, intent.edit)
+      is RegexSetIntent.UpdateScript -> {
+        val edit = if (page.draft.scripts.any { it.id == intent.script.id }) {
+          RegexSetEdit.SetScript(intent.script.id, intent.script)
+        } else {
+          RegexSetEdit.InsertScript(intent.script)
+        }
+        sessions.edit(edited, stored, edit)
+      }
       is RegexSetIntent.SetDepthValidity ->
         sessions.setDepthValidity(edited, intent.scriptId, intent.bound, intent.valid)
       RegexSetIntent.Save -> commands.save(edited, page.session.invalidDepthScriptIds, refusals::trySend)

@@ -23,7 +23,7 @@ class RenderTreeTest {
 
     val result = RenderTree.parseMarkdown(markdown)
     val parsed = assertIs<RenderTreeResult.Parsed>(result)
-    val body = parsed.tree.body
+    val body = parsed.tree.freshBody()
 
     assertEquals(1, body.select("table").size)
     assertEquals("right", body.select("td")[1].attr("align"))
@@ -36,7 +36,7 @@ class RenderTreeTest {
   fun `leading style and script stay in body for classification`() {
     val html = "<style>.a { color: red; }</style><script>alert(1)</script><p>hi</p>"
     val parsed = assertIs<RenderTreeResult.Parsed>(RenderTree.parseHtml(html))
-    val tagNames = parsed.tree.body.children().map { it.normalName() }
+    val tagNames = parsed.tree.freshBody().children().map { it.normalName() }
     assertEquals(listOf("style", "script", "p"), tagNames)
   }
 

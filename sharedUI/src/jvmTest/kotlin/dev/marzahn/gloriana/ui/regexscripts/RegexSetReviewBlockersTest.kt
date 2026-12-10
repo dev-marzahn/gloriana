@@ -277,7 +277,7 @@ class RegexSetReviewBlockersTest {
 
         val rep = viewModel.addReplacement()!!
         val initial = blankRegexScript(rep.scriptId).copy(scriptName = "A", findRegex = "/foo/g", replaceString = "bar")
-        viewModel.on(RegexSetIntent.Edit(RegexSetEdit.SetScript(rep.scriptId, initial)))
+        viewModel.on(RegexSetIntent.Edit(RegexSetEdit.InsertScript(initial)))
         withTimeout(5_000) { firstCompile.await() }
         val callsAfterFind = compileCalls
         assertEquals(1, callsAfterFind)

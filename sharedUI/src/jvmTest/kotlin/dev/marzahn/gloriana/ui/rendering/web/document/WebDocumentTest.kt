@@ -63,7 +63,7 @@ class WebDocumentTest {
       assertTrue(parsed.select(tag).isEmpty(), "Expected <$tag> to be removed")
     }
     assertEquals("Visible", parsed.selectFirst("#keep")?.text())
-    assertTrue(tree.document.select("iframe").isNotEmpty())
+    assertTrue(tree.freshBody().select("iframe").isNotEmpty())
   }
 
   @Test

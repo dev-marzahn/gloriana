@@ -73,7 +73,7 @@ class WebDetailsStateTest {
     ) { _, _ -> }
     val updated = applyBlockStates(sourceTree, states)
 
-    val sourceDetails = sourceTree.body.select("details")
+    val sourceDetails = sourceTree.freshBody().select("details")
     assertFalse(sourceDetails[0].hasAttr("open"))
     assertTrue(sourceDetails[1].hasAttr("open"))
 
@@ -90,7 +90,7 @@ class WebDetailsStateTest {
       "<details><p>Two</p></details>"
     val parsed = assertIs<RenderTreeResult.Parsed>(RenderTree.parseHtml(markup))
     val nativeBlocks = walkNativeTree(parsed.tree).filterIsInstance<NativeBlock.Details>()
-    val webElements = parsed.tree.body.select("details")
+    val webElements = parsed.tree.freshBody().select("details")
 
     assertEquals(2, nativeBlocks.size)
     assertEquals(2, webElements.size)
@@ -109,7 +109,7 @@ class WebDetailsStateTest {
         BlockKind.Html(secondNativeKey) to true,
       ),
     ) { _, _ -> }
-    val updated = applyBlockStates(parsed.tree, states).body.select("details")
+    val updated = applyBlockStates(parsed.tree, states).freshBody().select("details")
     assertTrue(updated[0].hasAttr("open"))
     assertTrue(updated[1].hasAttr("open"))
   }

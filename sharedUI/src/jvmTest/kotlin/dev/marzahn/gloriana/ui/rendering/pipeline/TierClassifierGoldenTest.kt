@@ -50,7 +50,8 @@ class TierClassifierGoldenTest {
     val seen = mutableSetOf<String>()
     inlineSnippets.forEach { snippet ->
       val parsed = assertIs<RenderTreeResult.Parsed>(RenderTree.parseHtml(snippet), snippet)
-      parsed.tree.body.getAllElements().filter { it !== parsed.tree.body }.forEach { seen += it.normalName() }
+      val body = parsed.tree.freshBody()
+      body.getAllElements().filter { it !== body }.forEach { seen += it.normalName() }
       assertEquals(Tier.Native, TierClassifier.classify(parsed.tree), snippet)
     }
     assertEquals(Tier1Subset.InlineElements, seen - "p")
@@ -81,7 +82,8 @@ class TierClassifierGoldenTest {
     val seen = mutableSetOf<String>()
     blockSnippets.forEach { snippet ->
       val parsed = assertIs<RenderTreeResult.Parsed>(RenderTree.parseHtml(snippet), snippet)
-      parsed.tree.body.getAllElements().filter { it !== parsed.tree.body }.forEach { seen += it.normalName() }
+      val body = parsed.tree.freshBody()
+      body.getAllElements().filter { it !== body }.forEach { seen += it.normalName() }
       assertEquals(Tier.Native, TierClassifier.classify(parsed.tree), snippet)
     }
     assertEquals(Tier1Subset.BlockElements, seen)

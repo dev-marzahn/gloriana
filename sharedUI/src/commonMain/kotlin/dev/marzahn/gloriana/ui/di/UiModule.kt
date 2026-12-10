@@ -61,6 +61,8 @@ import dev.marzahn.gloriana.ui.presets.presetsUiModule
 import dev.marzahn.gloriana.ui.regexscripts.regexSetsUiModule
 import dev.marzahn.gloriana.ui.rendering.pipeline.DisplayRegex
 import dev.marzahn.gloriana.ui.rendering.pipeline.LibraryDisplayRegex
+import dev.marzahn.gloriana.logic.chat.GreetingEjsChecker
+import dev.marzahn.gloriana.ui.rendering.pipeline.GreetingEjsCheck
 import dev.marzahn.gloriana.ui.rendering.pipeline.MessagePipeline
 import dev.marzahn.gloriana.ui.rendering.pipeline.RepositoryTierOverrides
 import dev.marzahn.gloriana.ui.rendering.pipeline.TierOverrides
@@ -117,7 +119,11 @@ val uiModule = module {
   single<SummaryWarningDismissals>()
   single<ChatPageSource>()
   single<TierOverrides> { RepositoryTierOverrides(get()) }
-  single { MessagePipeline(displayRegex = get(), overrides = get()) }
+  single<GreetingEjsCheck> {
+    val checker: GreetingEjsChecker = get()
+    GreetingEjsCheck(checker::hasError)
+  }
+  single { MessagePipeline(displayRegex = get(), overrides = get(), greetingEjs = get()) }
   single<LibraryChatList>() bind ChatListSource::class
   single<LibraryDisplayRegex>() bind DisplayRegex::class
   viewModel<ChatsViewModel>()

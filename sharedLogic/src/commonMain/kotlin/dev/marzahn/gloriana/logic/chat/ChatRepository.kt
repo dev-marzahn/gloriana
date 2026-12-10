@@ -61,7 +61,7 @@ class ChatRepository internal constructor(
 
   suspend fun start(chat: NewChat): StartChatResult =
     failingAs({ if (it.isStorageFull()) StartChatResult.StorageFull else StartChatResult.Failed }) {
-      writes.start(chat, openings::opening)
+      writes.start(chat, openings::opening, openings::refusal)
     }
 
   suspend fun delete(chatId: Uuid): ChatDeleteResult = failingAs(ChatDeleteResult.Failed) {

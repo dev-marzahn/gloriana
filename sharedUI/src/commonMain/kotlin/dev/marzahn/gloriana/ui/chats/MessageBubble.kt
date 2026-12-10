@@ -17,6 +17,7 @@ import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -28,7 +29,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -55,6 +55,7 @@ import dev.marzahn.gloriana.ui.rendering.native.NativeSpokenLabels
 import dev.marzahn.gloriana.ui.rendering.native.spokenNativeText
 import dev.marzahn.gloriana.ui.rendering.native.walkNativeTree
 import dev.marzahn.gloriana.ui.rendering.pipeline.RenderedMessage
+import dev.marzahn.gloriana.ui.rendering.pipeline.Tier
 import dev.marzahn.gloriana.ui.rendering.web.live.LiveOwnerKey
 import dev.marzahn.gloriana.ui.rendering.web.snapshots.Tier2SnapshotMessage
 import dev.marzahn.gloriana.ui.rendering.web.snapshots.WebTierDisplay
@@ -96,9 +97,7 @@ internal fun MessageBubble(
   modifier: Modifier = Modifier,
 ) {
   val frame = movingTo(bubbleFrame(message))
-  val activeLiveToken by context.rendering.liveCoordinator.activeToken.collectAsState()
-  val liveKey = message.liveOwnerKey
-  val live = editing == null && activeLiveToken?.ownerKey == liveKey
+  val live = isBubbleLive(message.liveOwnerKey, editing != null, context)
   Column(
     modifier
       .then(if (editing != null) Modifier.width(context.maxWidth) else Modifier.widthIn(max = context.maxWidth))
@@ -252,34 +251,45 @@ private fun MessageText(
     onRunScripts = context.actions.onRunChatScripts,
     blockStates = blockStates,
   )
+  val selecting = context.work.selection != null
   if (current == null) {
     Box(semanticsModifier) {
       Text(message.text, style = GlorianaTheme.type.message, color = frame.content)
     }
   } else {
-    MessageBody(
-      rendered = current,
-      style = GlorianaTheme.type.message,
-      color = frame.content,
-      contentModifier = semanticsModifier,
-      writing = streaming,
-      highlights = if (message.hidden) Highlights(frame.content, frame.content) else GlorianaTheme.chat.highlights,
-      panel = frame.container,
-      debuggable = context.rendering.debuggable,
-      overrideSource = overrideSource,
-      blockStates = blockStates,
-      webTier = {
-        Tier2SnapshotMessage(
-          rendered = it,
-          style = GlorianaTheme.type.message,
-          color = frame.content,
-          contentModifier = semanticsModifier,
-          display = webTierDisplay,
-          liveCoordinator = context.rendering.liveCoordinator,
-          liveOwnerKey = liveKey,
+    Box {
+      MessageBody(
+        rendered = current,
+        style = GlorianaTheme.type.message,
+        color = frame.content,
+        contentModifier = semanticsModifier,
+        writing = streaming,
+        highlights = if (message.hidden) Highlights(frame.content, frame.content) else GlorianaTheme.chat.highlights,
+        panel = frame.container,
+        debuggable = context.rendering.debuggable,
+        overrideSource = overrideSource,
+        blockStates = blockStates,
+        webTier = {
+          Tier2SnapshotMessage(
+            rendered = it,
+            style = GlorianaTheme.type.message,
+            color = frame.content,
+            contentModifier = semanticsModifier,
+            display = webTierDisplay,
+            liveCoordinator = context.rendering.liveCoordinator,
+            liveOwnerKey = liveKey,
+          )
+        },
+      )
+      if (selecting && current is RenderedMessage.Rendered && current.tier == Tier.Web) {
+        val toggle = { context.actions.on(MessageIntent.Toggle(message.id)) }
+        Box(
+          Modifier
+            .matchParentSize()
+            .combinedClickable(interactionSource = null, indication = null, onLongClick = toggle, onClick = toggle),
         )
-      },
-    )
+      }
+    }
   }
 }
 

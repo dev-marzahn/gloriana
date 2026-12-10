@@ -86,7 +86,12 @@ internal fun RegexReplacementScreen(route: RegexReplacementRoute, modifier: Modi
   }
   val state by viewModel.state.collectAsStateWithLifecycle()
   val shown = state as? RegexSetPageState.Shown
+  val inDraft = shown?.draft?.scripts?.any { it.id == route.scriptId } == true
+  LaunchedEffect(route, inDraft) {
+    if (route.isNew && inDraft) navigator.replaceWithoutAsking(destination, route, route.copy(isNew = false))
+  }
   val script = shown?.draft?.scripts?.firstOrNull { it.id == route.scriptId }
+    ?: if (route.isNew && shown != null) blankRegexScript(route.scriptId) else null
   val saver = rememberFileSaver { target ->
     viewModel.on(RegexSetIntent.ExportScript(route.scriptId, target))
   }
@@ -144,7 +149,7 @@ private fun ReplacementPageBody(
   var trimText by rememberSaveable(script.id) { mutableStateOf(script.trimStrings.joinToString("\n")) }
   var errors by remember(script.id) { mutableStateOf(ReplacementErrors()) }
   var showTimingPicker by rememberSaveable(script.id) { mutableStateOf(false) }
-  val update = { changed: RegexScript -> onIntent(RegexSetIntent.Edit(RegexSetEdit.SetScript(script.id, changed))) }
+  val update = { changed: RegexScript -> onIntent(RegexSetIntent.UpdateScript(changed)) }
   Column(verticalArrangement = Arrangement.spacedBy(spacing.s16)) {
     ReplacementHeader(page, setTitle, enabled, onLeave, onIntent, onExport)
     RegexSetSaveButton(page.setPage) {

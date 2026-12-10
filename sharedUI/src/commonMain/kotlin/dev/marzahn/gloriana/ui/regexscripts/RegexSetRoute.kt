@@ -57,13 +57,17 @@ data class NewRegexSetRoute(val opening: Opening) : RegexSetPageRoute {
 }
 
 @Serializable
-data class RegexReplacementRoute(val set: RegexSetPageRoute, val scriptId: Uuid) : RegexSetPart {
+data class RegexReplacementRoute(
+  val set: RegexSetPageRoute,
+  val scriptId: Uuid,
+  val isNew: Boolean = false,
+) : RegexSetPart {
   override val edited: EditedRegexSet get() = set.edited
   override val from: RegexSetPageFrom get() = set.from
 }
 
-fun RegexSetPageRoute.replacementRoute(scriptId: Uuid): RegexReplacementRoute =
-  RegexReplacementRoute(this, scriptId)
+fun RegexSetPageRoute.replacementRoute(scriptId: Uuid, isNew: Boolean = false): RegexReplacementRoute =
+  RegexReplacementRoute(this, scriptId, isNew)
 
 val RegexSetPart.page: RegexSetPageRoute
   get() = when (this) {
@@ -72,7 +76,7 @@ val RegexSetPart.page: RegexSetPageRoute
   }
 
 internal fun RegexSetPart.onPage(page: RegexSetPageRoute): RegexSetPart = when (this) {
-  is RegexReplacementRoute -> page.replacementRoute(scriptId)
+  is RegexReplacementRoute -> page.replacementRoute(scriptId, isNew)
   is RegexSetPageRoute -> page
 }
 

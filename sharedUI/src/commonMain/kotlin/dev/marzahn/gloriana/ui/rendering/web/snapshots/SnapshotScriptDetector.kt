@@ -79,7 +79,7 @@ internal object SnapshotScriptDetector {
   )
 
   fun containsScript(tree: RenderTree): Boolean =
-    tree.body.getAllElements().any { element ->
+    tree.freshBody().getAllElements().any { element ->
       element.normalName() == "script" ||
         element.attributes().any { attr -> isEventHandlerAttribute(attr.key) }
     }

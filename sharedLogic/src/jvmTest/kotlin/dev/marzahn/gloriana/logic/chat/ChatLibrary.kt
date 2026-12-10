@@ -27,6 +27,7 @@ import dev.marzahn.gloriana.logic.storage.DatabaseOpenedAtStart
 import dev.marzahn.gloriana.logic.storage.GlorianaDatabase
 import dev.marzahn.gloriana.logic.storage.TestClock
 import dev.marzahn.gloriana.logic.storage.UpdatedAtClock
+import dev.marzahn.gloriana.logic.template.ejs.ejsInTests
 import dev.marzahn.gloriana.logic.storage.UuidV7IdFactory
 import dev.marzahn.gloriana.logic.storage.assemblyWritesCommit
 import dev.marzahn.gloriana.logic.storage.chatLorebookFork
@@ -119,16 +120,33 @@ class ChatLibrary(
       regexErrors,
     ),
   )
+  val greetingEjsChecker = GreetingEjsChecker(
+    CharacterLookup(database.characterDao()),
+    personas.prompts,
+    variables,
+    fixedMoments,
+    ejsInTests,
+  )
+  internal val chatWrites = ChatWrites(
+    database,
+    database.chatDao(),
+    database.variableRowWrites(updatedAt),
+    UuidV7IdFactory,
+    updatedAt,
+    faults,
+  )
+  internal val chatOpenings = ChatOpenings(
+    CharacterLookup(database.characterDao()),
+    personas.prompts,
+    presets.lookup,
+    connections.lookup,
+    variables,
+    fixedMoments,
+    ejsInTests,
+  )
   val repository = ChatRepository(
     database.chatDao(),
-    ChatWrites(
-      database,
-      database.chatDao(),
-      database.variableRowWrites(updatedAt),
-      UuidV7IdFactory,
-      updatedAt,
-      faults,
-    ),
+    chatWrites,
     ChatRemovals(
       database,
       database.chatDao(),
@@ -143,14 +161,7 @@ class ChatLibrary(
       contextLogs,
       regexErrors,
     ),
-    ChatOpenings(
-      CharacterLookup(database.characterDao()),
-      personas.prompts,
-      presets.lookup,
-      connections.lookup,
-      variables,
-      fixedMoments,
-    ),
+    chatOpenings,
     ChatSettingTargets(personas.lookup, presets.lookup, connections.lookup),
     shippedDefaults,
   )

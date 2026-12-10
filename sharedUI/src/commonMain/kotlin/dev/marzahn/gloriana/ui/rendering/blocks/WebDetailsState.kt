@@ -17,8 +17,8 @@ fun applyBlockStates(tree: RenderTree, states: BlockStates): RenderTree {
   val htmlStates = states.remembered.entries.mapNotNull { (kind, open) ->
     (kind as? BlockKind.Html)?.let { it.summary to open }
   }.toMap()
-  if (htmlStates.isEmpty() || tree.body.select("details").isEmpty()) return tree
-  val copy = tree.document.clone()
+  if (htmlStates.isEmpty() || tree.freshBody().select("details").isEmpty()) return tree
+  val copy = tree.freshDocument()
   var changed = false
   copy.body().select("details").forEach { element ->
     val remembered = htmlStates[detailsSummaryKey(element)] ?: return@forEach
@@ -31,5 +31,5 @@ fun applyBlockStates(tree: RenderTree, states: BlockStates): RenderTree {
       changed = true
     }
   }
-  return if (changed) RenderTree(html = copy.body().html(), document = copy) else tree
+  return if (changed) RenderTree(html = copy.body().html()) else tree
 }

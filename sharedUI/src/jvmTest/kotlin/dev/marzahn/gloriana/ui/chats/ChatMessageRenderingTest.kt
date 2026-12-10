@@ -3,11 +3,13 @@ package dev.marzahn.gloriana.ui.chats
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.UriHandler
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -25,13 +27,25 @@ import dev.marzahn.gloriana.ui.di.uiModule
 import dev.marzahn.gloriana.ui.lorebooks.attach.ChatLorebooks
 import dev.marzahn.gloriana.ui.rendering.pipeline.DisplayRegex
 import dev.marzahn.gloriana.ui.rendering.pipeline.DisplayRegexResult
+import dev.marzahn.gloriana.ui.rendering.pipeline.GreetingEjsCheck
 import dev.marzahn.gloriana.ui.rendering.pipeline.MessagePipeline
 import dev.marzahn.gloriana.ui.rendering.pipeline.MessageSwipe
 import dev.marzahn.gloriana.ui.rendering.pipeline.RenderedMessage
 import dev.marzahn.gloriana.ui.rendering.pipeline.TierOverrides
+import dev.marzahn.gloriana.ui.rendering.web.live.LiveWebCoordinator
+import dev.marzahn.gloriana.ui.rendering.web.live.LiveWebRequest
+import dev.marzahn.gloriana.ui.rendering.web.live.LiveWebState
+import dev.marzahn.gloriana.ui.rendering.web.live.LiveWebViewHost
+import dev.marzahn.gloriana.ui.rendering.web.snapshots.SnapshotBitmap
+import dev.marzahn.gloriana.ui.rendering.web.snapshots.SnapshotCache
+import dev.marzahn.gloriana.ui.rendering.web.snapshots.SnapshotRenderer
+import dev.marzahn.gloriana.ui.rendering.web.snapshots.SnapshotRequest
+import dev.marzahn.gloriana.ui.rendering.web.snapshots.SnapshotResult
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.link_prompt_open
 import dev.marzahn.gloriana.ui.resources.link_prompt_title
+import dev.marzahn.gloriana.ui.resources.render_error_ejs
+import dev.marzahn.gloriana.ui.resources.web_view_footer
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import dev.marzahn.gloriana.ui.theme.WidthClass
 import kotlinx.coroutines.CompletableDeferred
@@ -39,11 +53,13 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.runBlocking
 import org.jetbrains.compose.resources.getString
+import org.koin.compose.KoinIsolatedContext
 import org.koin.dsl.koinApplication
 import org.koin.dsl.module
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.uuid.Uuid
 
@@ -66,9 +82,9 @@ class ChatMessageRenderingTest {
     summary = ChatSummaryUi.Empty,
   )
 
-  private fun idleActions() = ChatScreenActions(
+  private fun idleActions(onMessage: (MessageIntent) -> Unit = {}) = ChatScreenActions(
     header = HeaderActions({}, { _, _ -> }),
-    messages = BubbleActions({}, {}, {}, {}, {}, {}, { _, _ -> }),
+    messages = BubbleActions({}, {}, onMessage, {}, {}, {}, { _, _ -> }),
     composer = ComposerActions({}, {}, {}, {}, {}),
     notes = NoteActions({}, {}, {}, {}, {}, SummaryNoteActions({}, {}, {}, {}, {}, {})),
     panel = { PanelActions({}, {}, {}, { _, _ -> }, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}) },
@@ -232,6 +248,7 @@ class ChatMessageRenderingTest {
             DisplayRegex { swipe, _ -> DisplayRegexResult.Applied(swipe.text.replace("BEFORE", "AFTER")) }
           }
           single<TierOverrides> { TierOverrides.None }
+          single<GreetingEjsCheck> { GreetingEjsCheck.None }
         },
       )
     }
@@ -302,5 +319,113 @@ class ChatMessageRenderingTest {
     onNodeWithText(open).performClick()
     waitForIdle()
     assertEquals(listOf(targetUrl), opened)
+  }
+
+  @Test
+  fun `broken EJS greeting shows the EJS error line and leaves its text as written`() = runComposeUiTest {
+    val messageId = Uuid.random()
+    val rawGreeting = "<% if (true { %>Unclosed EJS condition in greeting."
+    val pipeline = MessagePipeline(
+      dispatcher = Dispatchers.Unconfined,
+      greetingEjs = { text, _ -> "<%" in text },
+    )
+    val errorLine = runBlocking { getString(Res.string.render_error_ejs) }
+
+    showChat(
+      messages = listOf(
+        shownMessage(messageId, byUser = false, text = rawGreeting, look = MessageLook.Complete).copy(position = 0L),
+      ),
+      rendering = MessageRendering(pipeline = pipeline),
+    )
+
+    onNode(hasContentDescription(rawGreeting, substring = true)).assertExists()
+    onNodeWithText(errorLine, useUnmergedTree = true).assertExists()
+  }
+
+  @Test
+  fun `entering select mode deactivates a live web-tier message and tapping it toggles selection`() = runComposeUiTest {
+    val firstId = Uuid.random()
+    val secondId = Uuid.random()
+    val webMarkup = "<style>.card{display:grid;}</style><div class=\"card\">Harbour</div>"
+    val coordinator = LiveWebCoordinator()
+    val intents = mutableListOf<MessageIntent>()
+    val koinApp = fakeWebTierKoinApp()
+    val messages = listOf(
+      shownMessage(firstId, byUser = false, text = "First message", look = MessageLook.Complete),
+      shownMessage(secondId, byUser = false, text = webMarkup, look = MessageLook.Complete),
+    )
+    var selection by mutableStateOf<Selection?>(null)
+    val actions = idleActions(onMessage = { intents += it })
+    val footerLabel = runBlocking { getString(Res.string.web_view_footer) }
+
+    try {
+      setContent {
+        val ui = ChatUi(
+          ChatPageState.Shown(chatPage(messages)),
+          note = null,
+          ask = null,
+          work = MessageWorkUi.Idle.copy(selection = selection),
+        )
+        KoinIsolatedContext(koinApp) {
+          Box(Modifier.size(400.dp, 800.dp)) {
+            GlorianaTheme(WidthClass.of(400.dp)) {
+              ChatContent(
+                ui,
+                ComposerInput(TextFieldState(), emptyList(), emptyFlow()),
+                PanelPlace(standingOpen = false, modalOpen = false, subpage = null),
+                actions,
+                rememberChatTimes(),
+                rendering = MessageRendering(liveCoordinator = coordinator),
+              )
+            }
+          }
+        }
+      }
+
+      waitUntil(timeoutMillis = 5_000L) {
+        onAllNodes(hasText(footerLabel), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
+      }
+      onNode(hasContentDescription("Harbour", substring = true), useUnmergedTree = true).performClick()
+      waitUntil(timeoutMillis = 5_000L) { coordinator.activeToken.value != null }
+
+      selection = Selection(setOf(firstId), firstId)
+      waitUntil(timeoutMillis = 5_000L) { coordinator.activeToken.value == null }
+
+      onNode(hasContentDescription("Harbour", substring = true), useUnmergedTree = true).performClick()
+      waitForIdle()
+
+      assertEquals<List<MessageIntent>>(listOf(MessageIntent.Toggle(secondId)), intents)
+      assertNull(coordinator.activeToken.value)
+    } finally {
+      koinApp.close()
+    }
+  }
+
+  private fun fakeWebTierKoinApp() = koinApplication {
+    val host = object : LiveWebViewHost {
+      override val isSupported: Boolean = true
+
+      @Composable
+      override fun Content(
+        request: LiveWebRequest,
+        heightPx: Int,
+        onStateChange: (LiveWebState) -> Unit,
+        onLinkTap: (String) -> Unit,
+        modifier: Modifier,
+      ) = Unit
+    }
+    val renderer = object : SnapshotRenderer {
+      override suspend fun render(request: SnapshotRequest): SnapshotResult {
+        val width = request.environment.widthPx
+        return SnapshotResult.Ready(SnapshotBitmap(ImageBitmap(width, 96), width, 96, 96))
+      }
+    }
+    modules(
+      module {
+        single<SnapshotRenderer> { renderer }
+        single { SnapshotCache(maxBytes = 10L * 1_024L * 1_024L) }
+        single<LiveWebViewHost> { host }
+      },
+    )
   }
 }

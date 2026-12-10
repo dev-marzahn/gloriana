@@ -12,6 +12,8 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -32,6 +34,7 @@ import dev.marzahn.gloriana.ui.rendering.pipeline.RenderFailure
 import dev.marzahn.gloriana.ui.rendering.pipeline.RenderedMessage
 import dev.marzahn.gloriana.ui.rendering.pipeline.Tier
 import dev.marzahn.gloriana.ui.rendering.pipeline.TierOverrideSource
+import dev.marzahn.gloriana.ui.rendering.web.live.LiveOwnerKey
 import dev.marzahn.gloriana.ui.rendering.web.live.LiveWebCoordinator
 import dev.marzahn.gloriana.ui.rendering.web.snapshots.Tier2SnapshotMessage
 import dev.marzahn.gloriana.ui.resources.Res
@@ -42,6 +45,7 @@ import dev.marzahn.gloriana.ui.resources.ic_error
 import dev.marzahn.gloriana.ui.resources.ic_wysiwyg_20
 import dev.marzahn.gloriana.ui.resources.override_footer_native_chat
 import dev.marzahn.gloriana.ui.resources.override_footer_native_message
+import dev.marzahn.gloriana.ui.resources.render_error_ejs
 import dev.marzahn.gloriana.ui.resources.render_error_html
 import dev.marzahn.gloriana.ui.resources.render_error_regex
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
@@ -71,8 +75,13 @@ private class RenderedForMessage(val messageId: kotlin.uuid.Uuid, val rendered: 
 @Composable
 internal fun rememberRenderedMessage(message: ShownMessage, context: BubbleContext): RenderedMessage? {
   if (message.text.isEmpty() && !message.look.streaming) return null
-  val swipe = remember(message.id, message.swipes?.index, message.text) {
-    MessageSwipe(messageId = message.id, swipeIndex = message.swipes?.index ?: 0, text = message.text)
+  val swipe = remember(message.id, message.swipes?.index, message.text, message.byUser, message.position) {
+    MessageSwipe(
+      messageId = message.id,
+      swipeIndex = message.swipes?.index ?: 0,
+      text = message.text,
+      isGreeting = !message.byUser && message.position == 0L,
+    )
   }
   val effectiveOverride = context.page.display.effectiveOverrideFor(message.id)
   val rendered by produceState<RenderedForMessage?>(
@@ -86,6 +95,18 @@ internal fun rememberRenderedMessage(message: ShownMessage, context: BubbleConte
     value = RenderedForMessage(message.id, context.rendering.pipeline.render(swipe, context.page.chat))
   }
   return rendered?.forMessage(message)
+}
+
+@Composable
+internal fun isBubbleLive(liveKey: LiveOwnerKey, editing: Boolean, context: BubbleContext): Boolean {
+  val activeToken by context.rendering.liveCoordinator.activeToken.collectAsState()
+  val selecting = context.work.selection != null
+  LaunchedEffect(selecting, activeToken, liveKey) {
+    if (selecting && activeToken?.ownerKey == liveKey) {
+      activeToken?.let(context.rendering.liveCoordinator::deactivate)
+    }
+  }
+  return !editing && !selecting && activeToken?.ownerKey == liveKey
 }
 
 @Composable
@@ -190,6 +211,7 @@ private fun AsWrittenBody(text: String, style: TextStyle, color: Color, modifier
 private fun RenderFailureLine(failure: RenderFailure) {
   val colors = GlorianaTheme.colors
   val message = when (failure) {
+    RenderFailure.EjsFailed -> stringResource(Res.string.render_error_ejs)
     is RenderFailure.ParseFailed -> stringResource(Res.string.render_error_html)
     is RenderFailure.RegexFailed -> stringResource(Res.string.render_error_regex)
   }

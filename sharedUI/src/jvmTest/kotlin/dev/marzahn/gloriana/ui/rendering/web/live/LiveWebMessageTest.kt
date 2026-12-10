@@ -74,6 +74,7 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import org.jetbrains.compose.resources.getString
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -277,13 +278,13 @@ class LiveWebMessageTest {
 
   @Test
   fun `only one message is live at a time and replacing it snapshots the first again`() = runComposeUiTest {
-    val renderCounts = mutableMapOf<String, Int>()
+    val renderCounts = ConcurrentHashMap<String, Int>()
     val firstRendered = renderWeb(firstMarkup)
     val secondRendered = renderWeb(secondMarkup)
     val renderer = object : SnapshotRenderer {
       override suspend fun render(request: SnapshotRequest): SnapshotResult {
         val key = if (request.page.html.contains("First")) "first" else "second"
-        renderCounts[key] = (renderCounts[key] ?: 0) + 1
+        renderCounts.compute(key) { _, count -> (count ?: 0) + 1 }
         val width = request.environment.widthPx
         return SnapshotResult.Ready(SnapshotBitmap(ImageBitmap(width, 100), width, 100, 100))
       }

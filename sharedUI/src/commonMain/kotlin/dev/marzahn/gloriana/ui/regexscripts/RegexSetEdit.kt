@@ -73,12 +73,14 @@ sealed interface RegexSetEdit : DraftEdit<RegexSet> {
     override fun replaces(earlier: DraftEdit<RegexSet>) = earlier is SetScript && earlier.scriptId == scriptId
   }
 
-  data class AddScript(val scriptId: Uuid) : RegexSetEdit {
-    override fun applied(to: RegexSet) = if (to.scripts.any { it.id == scriptId }) {
-      to
+  data class InsertScript(val script: RegexScript) : RegexSetEdit {
+    override fun applied(to: RegexSet): RegexSet = if (to.scripts.any { it.id == script.id }) {
+      to.withScript(script.id) { script }
     } else {
-      to.copy(scripts = to.scripts + blankRegexScript(scriptId))
+      to.copy(scripts = to.scripts + script)
     }
+
+    override fun replaces(earlier: DraftEdit<RegexSet>) = earlier is InsertScript && earlier.script.id == script.id
   }
 
   data class AppendScripts(val scripts: List<RegexScript>) : RegexSetEdit {

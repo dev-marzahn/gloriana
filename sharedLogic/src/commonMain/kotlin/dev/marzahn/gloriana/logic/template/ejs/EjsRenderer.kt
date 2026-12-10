@@ -19,6 +19,9 @@ import kotlin.time.Duration.Companion.milliseconds
 class EjsRenderer internal constructor(private val engine: ScriptEngine, private val library: EjsLibrary) {
   fun forGeneration(context: EjsContext): EjsGeneration = EjsGeneration(engine, library, context)
 
+  suspend fun hasError(template: String, context: EjsContext, variables: Variables): Boolean =
+    EJS_TAG in template && forGeneration(context).use { it.render(template, variables) } is EjsResult.Failed
+
   companion object {
     val limits = ScriptLimits(perCall = 50.milliseconds, perTask = 500.milliseconds, memoryBytes = 32L * 1024 * 1024)
   }
