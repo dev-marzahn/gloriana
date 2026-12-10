@@ -20,6 +20,7 @@ dependencies {
   implementation(pluginArtifact(libs.plugins.room))
   implementation(pluginArtifact(libs.plugins.detekt))
 
+  testImplementation(gradleTestKit())
   testImplementation(libs.kotlin.test)
   testImplementation(platform(libs.junit.bom))
   testRuntimeOnly(libs.junit.platform.launcher)

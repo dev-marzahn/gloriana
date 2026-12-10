@@ -102,4 +102,51 @@ class JbrRuntimeTest {
     assertTrue(File(windowsRuntime, "bin/jcef_helper.exe").isFile)
     assertTrue(File(windowsRuntime, "bin/icudtl.dat").isFile)
   }
+
+  @Test
+  fun ensureInstalledExtractsVerifiedArchive(@TempDir tempDir: File) {
+    val (layout, _) = createWindowsStubArchive(tempDir)
+
+    val installed = JbrProvisioner.ensureInstalled(tempDir, layout)
+
+    assertEquals(layout, installed)
+    assertTrue(installed.javaExecutable.isFile)
+  }
+
+  @Test
+  fun ensureInstalledDeletesArchiveAfterExtraction(@TempDir tempDir: File) {
+    val (layout, archive) = createWindowsStubArchive(tempDir)
+
+    JbrProvisioner.ensureInstalled(tempDir, layout)
+
+    assertFalse(archive.exists())
+  }
+
+  @Test
+  fun ensureInstalledSkipsExtractionWhenExecutableExists(@TempDir tempDir: File) {
+    val layout = JbrProvisioner.layout(tempDir, "25.0.5.1-b635.117", sampleSha512, JbrPlatform.WindowsX64)
+    layout.javaExecutable.parentFile.mkdirs()
+    layout.javaExecutable.writeText("existing")
+    val corruptArchive = File(tempDir, layout.artifact.archiveName).apply { writeText("corrupt") }
+
+    val installed = JbrProvisioner.ensureInstalled(tempDir, layout)
+
+    assertEquals(layout, installed)
+    assertEquals("existing", installed.javaExecutable.readText())
+    assertTrue(corruptArchive.exists())
+  }
+
+  private fun createWindowsStubArchive(cacheDir: File): Pair<JbrLayout, File> {
+    val versionSpec = "25.0.5.1-b635.117"
+    val placeholder = JbrArtifact.fromCatalog(versionSpec, JbrPlatform.WindowsX64, sampleSha512)
+    val archiveFile = File(cacheDir, placeholder.archiveName)
+    ZipOutputStream(archiveFile.outputStream()).use { zip ->
+      zip.putNextEntry(ZipEntry("${placeholder.directoryName}/bin/java.exe"))
+      zip.write(byteArrayOf(1, 2, 3))
+      zip.closeEntry()
+    }
+    val sha512 = JbrProvisioner.sha512Hex(archiveFile)
+    val layout = JbrProvisioner.layout(cacheDir, versionSpec, sha512, JbrPlatform.WindowsX64)
+    return layout to archiveFile
+  }
 }

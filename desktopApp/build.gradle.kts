@@ -10,7 +10,7 @@ plugins {
   id("gloriana.jcef")
 }
 
-private val jbr = extensions.getByType<JbrLayout>()
+private val jbr = extensions.getByType(typeOf<Provider<JbrLayout>>()).get()
 
 dependencies {
   implementation(projects.sharedUI)
@@ -74,14 +74,12 @@ compose.resources {
 }
 
 tasks.withType<AbstractJLinkTask>().configureEach {
-  dependsOn("provisionJbr")
   doLast(CopyJcefRuntimeFilesAction(jbr.rootDir, destinationDir, jbr.platform))
 }
 
 tasks.withType<AbstractJPackageTask>()
   .named { it == "createDistributable" || it == "createReleaseDistributable" }
   .configureEach {
-    dependsOn("provisionJbr")
     if (jbr.platform.isMac) {
       doLast(CopyMacJcefFrameworksAction(jbr.rootDir, destinationDir, "Gloriana"))
     }

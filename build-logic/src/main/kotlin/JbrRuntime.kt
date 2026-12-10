@@ -4,12 +4,16 @@ import org.gradle.api.Task
 import org.gradle.api.file.DirectoryProperty
 import org.gradle.api.file.RegularFileProperty
 import org.gradle.api.provider.Property
-import org.gradle.api.tasks.Input
-import org.gradle.api.tasks.Internal
+import org.gradle.api.provider.ValueSource
+import org.gradle.api.provider.ValueSourceParameters
+import org.gradle.api.tasks.InputFile
 import org.gradle.api.tasks.OutputFile
+import org.gradle.api.tasks.PathSensitive
+import org.gradle.api.tasks.PathSensitivity
 import org.gradle.api.tasks.TaskAction
 import java.io.File
 import java.io.RandomAccessFile
+import java.io.Serializable
 import java.net.URI
 import java.net.http.HttpClient
 import java.net.http.HttpRequest
@@ -69,7 +73,7 @@ data class JbrArtifact(
   val version: String,
   val build: String,
   val sha512: String,
-) {
+) : Serializable {
   val directoryName: String
     get() = "jbrsdk_jcef-$version-${platform.archivePlatform}-$build"
 
@@ -102,7 +106,10 @@ data class JbrLayout(
   val rootDir: File,
   val javaHome: File,
   val javaExecutable: File,
-)
+) : Serializable {
+  val jcefJmod: File
+    get() = File(javaHome, JCEF_JMOD_PATH)
+}
 
 object JbrProvisioner {
   val JcefJvmArgs: List<String> = listOf(
@@ -130,20 +137,24 @@ object JbrProvisioner {
     )
   }
 
-  fun provision(cacheBaseDir: File, layout: JbrLayout, apiJarOutput: File): JbrLayout = synchronized(this) {
-    cacheBaseDir.mkdirs()
-    val lockFile = File(cacheBaseDir, "${layout.artifact.directoryName}.lock")
-    RandomAccessFile(lockFile, "rw").use { raf ->
-      raf.channel.lock().use {
-        if (!layout.javaExecutable.isFile) {
-          val archive = ensureArchive(cacheBaseDir, layout.artifact)
-          extractArchive(archive, layout.rootDir, layout.platform)
+  fun ensureInstalled(cacheBaseDir: File, layout: JbrLayout): JbrLayout {
+    if (layout.javaExecutable.isFile) return layout
+    return synchronized(this) {
+      if (layout.javaExecutable.isFile) return@synchronized layout
+      cacheBaseDir.mkdirs()
+      val lockFile = File(cacheBaseDir, "${layout.artifact.directoryName}.lock")
+      RandomAccessFile(lockFile, "rw").use { raf ->
+        raf.channel.lock().use {
+          if (!layout.javaExecutable.isFile) {
+            val archive = ensureArchive(cacheBaseDir, layout.artifact)
+            extractArchive(archive, layout.rootDir, layout.platform)
+            archive.delete()
+          }
+          check(layout.javaExecutable.isFile) {
+            "Provisioned JBR is missing java executable at ${layout.javaExecutable.absolutePath}"
+          }
+          layout
         }
-        check(layout.javaExecutable.isFile) {
-          "Provisioned JBR is missing java executable at ${layout.javaExecutable.absolutePath}"
-        }
-        extractJcefApiJar(File(layout.javaHome, JCEF_JMOD_PATH), apiJarOutput)
-        layout
       }
     }
   }
@@ -272,32 +283,37 @@ object JbrProvisioner {
   }
 }
 
-abstract class ProvisionJbrTask : DefaultTask() {
-  @get:Internal
-  abstract val cacheBaseDir: DirectoryProperty
+abstract class EnsureJbrInstalled : ValueSource<JbrLayout, EnsureJbrInstalled.Parameters> {
+  interface Parameters : ValueSourceParameters {
+    val cacheBaseDir: DirectoryProperty
+    val versionSpec: Property<String>
+    val sha512: Property<String>
+    val platformName: Property<String>
+  }
 
-  @get:Input
-  abstract val versionSpec: Property<String>
+  override fun obtain(): JbrLayout {
+    val cacheDir = parameters.cacheBaseDir.get().asFile
+    val layout = JbrProvisioner.layout(
+      cacheBaseDir = cacheDir,
+      versionSpec = parameters.versionSpec.get(),
+      sha512 = parameters.sha512.get(),
+      platform = JbrPlatform.valueOf(parameters.platformName.get()),
+    )
+    return JbrProvisioner.ensureInstalled(cacheDir, layout)
+  }
+}
 
-  @get:Input
-  abstract val sha512: Property<String>
-
-  @get:Input
-  abstract val platformName: Property<String>
+abstract class ExtractJcefApiJarTask : DefaultTask() {
+  @get:InputFile
+  @get:PathSensitive(PathSensitivity.NONE)
+  abstract val jcefJmod: RegularFileProperty
 
   @get:OutputFile
   abstract val jcefApiJar: RegularFileProperty
 
   @TaskAction
   fun run() {
-    val platform = JbrPlatform.valueOf(platformName.get())
-    val layout = JbrProvisioner.layout(
-      cacheBaseDir = cacheBaseDir.get().asFile,
-      versionSpec = versionSpec.get(),
-      sha512 = sha512.get(),
-      platform = platform,
-    )
-    JbrProvisioner.provision(cacheBaseDir.get().asFile, layout, jcefApiJar.get().asFile)
+    JbrProvisioner.extractJcefApiJar(jcefJmod.get().asFile, jcefApiJar.get().asFile)
   }
 }
 
