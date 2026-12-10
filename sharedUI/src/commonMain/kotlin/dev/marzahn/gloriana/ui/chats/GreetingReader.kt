@@ -1,6 +1,5 @@
 package dev.marzahn.gloriana.ui.chats
 
-import androidx.compose.foundation.border
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -10,12 +9,10 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
@@ -24,19 +21,18 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import dev.marzahn.gloriana.ui.components.ButtonKind
 import dev.marzahn.gloriana.ui.components.GlorianaButton
-import dev.marzahn.gloriana.ui.components.tappable
+import dev.marzahn.gloriana.ui.components.GlorianaIconButton
+import dev.marzahn.gloriana.ui.components.IconButtonKind
 import dev.marzahn.gloriana.ui.picker.PickerExit
 import dev.marzahn.gloriana.ui.picker.PickerHeader
 import dev.marzahn.gloriana.ui.rendering.links.MessageLinkHost
@@ -52,8 +48,6 @@ import dev.marzahn.gloriana.ui.resources.picker_count
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import dev.marzahn.gloriana.ui.theme.WidthClass
 import kotlinx.coroutines.launch
-import org.jetbrains.compose.resources.DrawableResource
-import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 
 private val StepButtonSize = 48.dp
@@ -119,12 +113,20 @@ fun ColumnScope.GreetingReader(
 @Composable
 private fun ReaderFoot(position: Int, last: Int, step: (Int) -> Unit, onUse: () -> Unit) {
   val spacing = GlorianaTheme.spacing
+  val stepSize = if (GlorianaTheme.widthClass == WidthClass.Expanded) StepButtonSizeDense else StepButtonSize
   Row(
     Modifier.fillMaxWidth().padding(start = GlorianaTheme.gutter, end = GlorianaTheme.gutter, bottom = spacing.s16),
     verticalAlignment = Alignment.CenterVertically,
     horizontalArrangement = Arrangement.spacedBy(spacing.s12),
   ) {
-    StepButton(Res.drawable.ic_chevron_left, stringResource(Res.string.greeting_previous), position > 0) { step(-1) }
+    GlorianaIconButton(
+      Res.drawable.ic_chevron_left,
+      stringResource(Res.string.greeting_previous),
+      { step(-1) },
+      enabled = position > 0,
+      size = stepSize,
+      kind = IconButtonKind.Outlined,
+    )
     GlorianaButton(
       stringResource(Res.string.greeting_use),
       onUse,
@@ -132,28 +134,13 @@ private fun ReaderFoot(position: Int, last: Int, step: (Int) -> Unit, onUse: () 
       kind = ButtonKind.Primary,
       icon = Res.drawable.ic_check_20,
     )
-    StepButton(Res.drawable.ic_chevron_right, stringResource(Res.string.greeting_next), position < last) { step(1) }
-  }
-}
-
-@Composable
-private fun StepButton(icon: DrawableResource, label: String, enabled: Boolean, onClick: () -> Unit) {
-  val colors = GlorianaTheme.colors
-  val shape = GlorianaTheme.shapes.pill
-  val side: Dp = if (GlorianaTheme.widthClass == WidthClass.Expanded) StepButtonSizeDense else StepButtonSize
-  val mirrored = LocalLayoutDirection.current == LayoutDirection.Rtl
-  Box(
-    Modifier
-      .size(side)
-      .tappable(shape, onClickLabel = label, enabled = enabled, onClick = onClick)
-      .border(1.dp, if (enabled) colors.borderStrong else colors.borderSubtle, shape),
-    contentAlignment = Alignment.Center,
-  ) {
-    Icon(
-      painterResource(icon),
-      label,
-      Modifier.graphicsLayer { scaleX = if (mirrored) -1f else 1f },
-      tint = if (enabled) colors.textMuted else colors.textSubtle,
+    GlorianaIconButton(
+      Res.drawable.ic_chevron_right,
+      stringResource(Res.string.greeting_next),
+      { step(1) },
+      enabled = position < last,
+      size = stepSize,
+      kind = IconButtonKind.Outlined,
     )
   }
 }
