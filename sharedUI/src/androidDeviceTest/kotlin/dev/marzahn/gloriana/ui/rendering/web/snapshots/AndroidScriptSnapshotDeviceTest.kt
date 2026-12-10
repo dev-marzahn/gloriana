@@ -41,6 +41,7 @@ class AndroidScriptSnapshotDeviceTest {
       fontSizeCssPx = TEST_FONT_SIZE_CSS_PX,
       density = density,
       widthPx = TEST_WIDTH_PX,
+      loadImages = false,
     )
     val stylesheet = SnapshotDocument.baseStylesheet(environment, TEXT_COLOR_ARGB)
     val redPage = buildWebPageFromMarkdown(

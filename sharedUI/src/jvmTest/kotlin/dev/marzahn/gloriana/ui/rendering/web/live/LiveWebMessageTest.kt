@@ -52,7 +52,7 @@ import dev.marzahn.gloriana.ui.rendering.web.snapshots.SnapshotCache
 import dev.marzahn.gloriana.ui.rendering.web.snapshots.SnapshotRenderer
 import dev.marzahn.gloriana.ui.rendering.web.snapshots.SnapshotRequest
 import dev.marzahn.gloriana.ui.rendering.web.snapshots.SnapshotResult
-import dev.marzahn.gloriana.ui.rendering.web.snapshots.Tier2SnapshotMessage
+import dev.marzahn.gloriana.ui.rendering.web.snapshots.TestTier2SnapshotMessage
 import dev.marzahn.gloriana.ui.rendering.web.snapshots.WebTierDisplay
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.link_prompt_title
@@ -285,7 +285,7 @@ class LiveWebMessageTest {
     setContent {
       GlorianaTheme(WidthClass.of(400.dp)) {
         Box(Modifier.size(320.dp, 300.dp)) {
-          Tier2SnapshotMessage(
+          TestTier2SnapshotMessage(
             rendered = rendered,
             style = GlorianaTheme.type.message,
             color = GlorianaTheme.colors.text,
@@ -330,7 +330,7 @@ class LiveWebMessageTest {
     setContent {
       GlorianaTheme(WidthClass.of(400.dp)) {
         Column(Modifier.size(320.dp, 500.dp)) {
-          Tier2SnapshotMessage(
+          TestTier2SnapshotMessage(
             rendered = firstRendered,
             style = GlorianaTheme.type.message,
             color = GlorianaTheme.colors.text,
@@ -340,7 +340,7 @@ class LiveWebMessageTest {
             liveCoordinator = coordinator,
             liveHost = liveHost,
           )
-          Tier2SnapshotMessage(
+          TestTier2SnapshotMessage(
             rendered = secondRendered,
             style = GlorianaTheme.type.message,
             color = GlorianaTheme.colors.text,
@@ -398,7 +398,7 @@ class LiveWebMessageTest {
               detectTapGestures(onLongPress = { longPressed = true })
             },
         ) {
-          Tier2SnapshotMessage(
+          TestTier2SnapshotMessage(
             rendered = rendered,
             style = GlorianaTheme.type.message,
             color = GlorianaTheme.colors.text,
@@ -446,7 +446,7 @@ class LiveWebMessageTest {
             modifier = Modifier.size(320.dp, 400.dp),
           ) {
             item(key = "web-msg") {
-              Tier2SnapshotMessage(
+              TestTier2SnapshotMessage(
                 rendered = rendered,
                 style = GlorianaTheme.type.message,
                 color = GlorianaTheme.colors.text,
@@ -551,7 +551,7 @@ class LiveWebMessageTest {
       GlorianaTheme(WidthClass.of(400.dp)) {
         Column(Modifier.size(320.dp, 600.dp)) {
           cases.forEach { (tag, policy, hostAndKey) ->
-            Tier2SnapshotMessage(
+            TestTier2SnapshotMessage(
               rendered = rendered,
               style = GlorianaTheme.type.message,
               color = GlorianaTheme.colors.text,
@@ -615,7 +615,7 @@ class LiveWebMessageTest {
       var chatScriptsAllowed by remember { mutableStateOf(false) }
       GlorianaTheme(WidthClass.of(400.dp)) {
         Box(Modifier.size(320.dp, 300.dp)) {
-          Tier2SnapshotMessage(
+          TestTier2SnapshotMessage(
             rendered = rendered,
             style = GlorianaTheme.type.message,
             color = GlorianaTheme.colors.text,
@@ -672,7 +672,7 @@ class LiveWebMessageTest {
       GlorianaTheme(WidthClass.of(400.dp)) {
         MessageLinkHost {
           Box(Modifier.size(320.dp, 300.dp)) {
-            Tier2SnapshotMessage(
+            TestTier2SnapshotMessage(
               rendered = rendered,
               style = GlorianaTheme.type.message,
               color = GlorianaTheme.colors.text,

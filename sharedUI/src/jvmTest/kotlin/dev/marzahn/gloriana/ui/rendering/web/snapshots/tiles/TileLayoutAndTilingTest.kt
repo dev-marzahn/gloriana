@@ -27,7 +27,7 @@ import dev.marzahn.gloriana.ui.rendering.web.snapshots.SnapshotRenderer
 import dev.marzahn.gloriana.ui.rendering.web.snapshots.SnapshotRequest
 import dev.marzahn.gloriana.ui.rendering.web.snapshots.SnapshotResult
 import dev.marzahn.gloriana.ui.rendering.web.snapshots.SnapshotTheme
-import dev.marzahn.gloriana.ui.rendering.web.snapshots.Tier2SnapshotMessage
+import dev.marzahn.gloriana.ui.rendering.web.snapshots.TestTier2SnapshotMessage
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import dev.marzahn.gloriana.ui.theme.WidthClass
 import kotlinx.coroutines.runBlocking
@@ -48,6 +48,7 @@ class TileLayoutAndTilingTest {
     fontSizeCssPx = 16f,
     density = 1f,
     widthPx = widthPx,
+    loadImages = false,
   )
 
   @Test
@@ -181,7 +182,7 @@ class TileLayoutAndTilingTest {
       CompositionLocalProvider(LocalDensity provides Density(density = 1f, fontScale = 1f)) {
         GlorianaTheme(WidthClass.of(400.dp)) {
           Box(Modifier.size(320.dp, 600.dp).verticalScroll(scrollState)) {
-            Tier2SnapshotMessage(
+            TestTier2SnapshotMessage(
               rendered = rendered,
               style = GlorianaTheme.type.message,
               color = GlorianaTheme.colors.text,

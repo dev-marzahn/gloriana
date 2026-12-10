@@ -18,6 +18,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
+import dev.marzahn.gloriana.logic.images.ImageLoading
 import dev.marzahn.gloriana.ui.chats.MessageBody
 import dev.marzahn.gloriana.ui.rendering.pipeline.MessagePipeline
 import dev.marzahn.gloriana.ui.rendering.pipeline.RenderedMessage
@@ -27,14 +28,12 @@ import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.render_error_web_view
 import dev.marzahn.gloriana.ui.resources.web_view_footer
 import dev.marzahn.gloriana.ui.resources.web_view_footer_scripts_off
+import dev.marzahn.gloriana.ui.testing.LiveLibrary
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import dev.marzahn.gloriana.ui.theme.WidthClass
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.runBlocking
 import org.jetbrains.compose.resources.getString
-import org.koin.compose.KoinIsolatedContext
-import org.koin.dsl.koinApplication
-import org.koin.dsl.module
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
@@ -65,7 +64,7 @@ class Tier2SnapshotMessageTest {
     setContent {
       GlorianaTheme(WidthClass.of(400.dp)) {
         Box(Modifier.size(320.dp, 400.dp)) {
-          Tier2SnapshotMessage(
+          TestTier2SnapshotMessage(
             rendered = renderWeb(webFixture),
             style = GlorianaTheme.type.message,
             color = GlorianaTheme.colors.text,
@@ -101,7 +100,7 @@ class Tier2SnapshotMessageTest {
     setContent {
       GlorianaTheme(WidthClass.of(400.dp)) {
         Box(Modifier.size(320.dp, 400.dp)) {
-          Tier2SnapshotMessage(
+          TestTier2SnapshotMessage(
             rendered = renderWeb(scriptFixture),
             style = GlorianaTheme.type.message,
             color = GlorianaTheme.colors.text,
@@ -138,7 +137,7 @@ class Tier2SnapshotMessageTest {
       CompositionLocalProvider(LocalDensity provides Density(density = 1f, fontScale = fontScale)) {
         GlorianaTheme(WidthClass.of(400.dp), dark = dark) {
           Box(Modifier.size(widthDp, 400.dp)) {
-            Tier2SnapshotMessage(
+            TestTier2SnapshotMessage(
               rendered = rendered,
               style = GlorianaTheme.type.message,
               color = GlorianaTheme.colors.text,
@@ -188,7 +187,7 @@ class Tier2SnapshotMessageTest {
       GlorianaTheme(WidthClass.of(400.dp)) {
         val chat = GlorianaTheme.chat
         Column(Modifier.size(320.dp, 400.dp)) {
-          Tier2SnapshotMessage(
+          TestTier2SnapshotMessage(
             rendered = charRendered,
             style = GlorianaTheme.type.message,
             color = chat.characterBubble.content,
@@ -197,7 +196,7 @@ class Tier2SnapshotMessageTest {
             liveCoordinator = LiveWebCoordinator(),
             liveHost = UnsupportedLiveWebViewHost,
           )
-          Tier2SnapshotMessage(
+          TestTier2SnapshotMessage(
             rendered = userRendered,
             style = GlorianaTheme.type.message,
             color = chat.userBubble.content,
@@ -227,7 +226,7 @@ class Tier2SnapshotMessageTest {
     setContent {
       GlorianaTheme(WidthClass.of(400.dp)) {
         Box(Modifier.size(320.dp, 400.dp)) {
-          Tier2SnapshotMessage(
+          TestTier2SnapshotMessage(
             rendered = renderWeb(webFixture),
             style = GlorianaTheme.type.message,
             color = GlorianaTheme.colors.text,
@@ -255,7 +254,7 @@ class Tier2SnapshotMessageTest {
     setContent {
       GlorianaTheme(WidthClass.of(400.dp)) {
         Box(Modifier.size(320.dp, 400.dp)) {
-          Tier2SnapshotMessage(
+          TestTier2SnapshotMessage(
             rendered = renderWeb(webFixture),
             style = GlorianaTheme.type.message,
             color = GlorianaTheme.colors.text,
@@ -277,29 +276,19 @@ class Tier2SnapshotMessageTest {
 
   @Test
   fun `MessageBody default webTier plugs into Koin SnapshotRenderer and SnapshotCache`() = runComposeUiTest {
-    var renderCalls = 0
-    val footerLabel = runBlocking { getString(Res.string.web_view_footer) }
-    val app = koinApplication {
-      modules(
-        snapshotsUiModule,
-        module {
-          single<SnapshotCacheBudget> { SnapshotCacheBudget { 10L * 1_024L * 1_024L } }
-          single<SnapshotRenderer> {
-            object : SnapshotRenderer {
-              override suspend fun render(request: SnapshotRequest): SnapshotResult {
-                renderCalls++
-                val width = request.environment.widthPx
-                return SnapshotResult.Ready(SnapshotBitmap(ImageBitmap(width, 96), width, 96, 96))
-              }
-            }
-          }
-        },
-      )
-    }
+    LiveLibrary.use { library ->
+      var renderCalls = 0
+      val footerLabel = runBlocking { getString(Res.string.web_view_footer) }
+      library.snapshotRenderer = object : SnapshotRenderer {
+        override suspend fun render(request: SnapshotRequest): SnapshotResult {
+          renderCalls++
+          val width = request.environment.widthPx
+          return SnapshotResult.Ready(SnapshotBitmap(ImageBitmap(width, 96), width, 96, 96))
+        }
+      }
 
-    try {
       setContent {
-        KoinIsolatedContext(app) {
+        library.Show {
           GlorianaTheme(WidthClass.of(400.dp)) {
             Box(Modifier.size(320.dp, 400.dp)) {
               MessageBody(
@@ -314,8 +303,78 @@ class Tier2SnapshotMessageTest {
 
       waitUntil(timeoutMillis = 5_000L) { renderCalls == 1 }
       onNodeWithText(footerLabel).assertExists()
-    } finally {
-      app.close()
+    }
+  }
+
+  @Test
+  fun `toggling ImageLoading re-renders web tier message both ways without restart`() = runComposeUiTest {
+    LiveLibrary.use { library ->
+      val seenLoadImages = mutableListOf<Boolean>()
+      library.snapshotRenderer = object : SnapshotRenderer {
+        override suspend fun render(request: SnapshotRequest): SnapshotResult {
+          seenLoadImages += request.environment.loadImages
+          val width = request.environment.widthPx
+          return SnapshotResult.Ready(SnapshotBitmap(ImageBitmap(width, 96), width, 96, 96))
+        }
+      }
+
+      setContent {
+        library.Show {
+          GlorianaTheme(WidthClass.of(400.dp)) {
+            Box(Modifier.size(320.dp, 400.dp)) {
+              MessageBody(
+                rendered = renderWeb(webFixture),
+                style = GlorianaTheme.type.message,
+                color = GlorianaTheme.colors.text,
+              )
+            }
+          }
+        }
+      }
+
+      waitUntil(timeoutMillis = 5_000L) { seenLoadImages.size == 1 }
+      assertEquals(listOf(false), seenLoadImages)
+
+      runBlocking { library.koin.get<ImageLoading>().allow(true) }
+      waitUntil(timeoutMillis = 5_000L) { seenLoadImages.size == 2 }
+      assertEquals(listOf(false, true), seenLoadImages)
+
+      runBlocking { library.koin.get<ImageLoading>().allow(false) }
+      waitUntil(timeoutMillis = 5_000L) { seenLoadImages.size == 3 }
+      assertEquals(listOf(false, true, false), seenLoadImages)
+    }
+  }
+
+  @Test
+  fun `opening web tier message with ImageLoading already on renders once without cache churn`() = runComposeUiTest {
+    LiveLibrary.use { library ->
+      runBlocking { library.koin.get<ImageLoading>().allow(true) }
+      val seenLoadImages = mutableListOf<Boolean>()
+      library.snapshotRenderer = object : SnapshotRenderer {
+        override suspend fun render(request: SnapshotRequest): SnapshotResult {
+          seenLoadImages += request.environment.loadImages
+          val width = request.environment.widthPx
+          return SnapshotResult.Ready(SnapshotBitmap(ImageBitmap(width, 96), width, 96, 96))
+        }
+      }
+
+      setContent {
+        library.Show {
+          GlorianaTheme(WidthClass.of(400.dp)) {
+            Box(Modifier.size(320.dp, 400.dp)) {
+              MessageBody(
+                rendered = renderWeb(webFixture),
+                style = GlorianaTheme.type.message,
+                color = GlorianaTheme.colors.text,
+              )
+            }
+          }
+        }
+      }
+
+      waitUntil(timeoutMillis = 5_000L) { seenLoadImages.size == 1 }
+      waitForIdle()
+      assertEquals(listOf(true), seenLoadImages)
     }
   }
 }

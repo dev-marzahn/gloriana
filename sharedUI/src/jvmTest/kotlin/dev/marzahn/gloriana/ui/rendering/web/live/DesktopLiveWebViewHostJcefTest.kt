@@ -52,7 +52,7 @@ import dev.marzahn.gloriana.ui.rendering.web.snapshots.JavaScriptPolicy
 import dev.marzahn.gloriana.ui.rendering.web.snapshots.SnapshotCache
 import dev.marzahn.gloriana.ui.rendering.web.snapshots.SnapshotCacheBudget
 import dev.marzahn.gloriana.ui.rendering.web.snapshots.SnapshotConstants
-import dev.marzahn.gloriana.ui.rendering.web.snapshots.Tier2SnapshotMessage
+import dev.marzahn.gloriana.ui.rendering.web.snapshots.TestTier2SnapshotMessage
 import dev.marzahn.gloriana.ui.rendering.web.snapshots.WebTierDisplay
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.link_prompt_title
@@ -179,7 +179,7 @@ class DesktopLiveWebViewHostJcefTest {
         GlorianaTheme(WidthClass.Expanded) {
           MessageLinkHost {
             Box(Modifier.size(360.dp, 320.dp)) {
-              Tier2SnapshotMessage(
+              TestTier2SnapshotMessage(
                 rendered = rendered,
                 style = GlorianaTheme.type.message,
                 color = GlorianaTheme.colors.text,
@@ -252,7 +252,7 @@ class DesktopLiveWebViewHostJcefTest {
       GlorianaTheme(WidthClass.Expanded) {
         MessageLinkHost {
           Box(Modifier.size(360.dp, 320.dp)) {
-            Tier2SnapshotMessage(
+            TestTier2SnapshotMessage(
               rendered = rendered,
               style = GlorianaTheme.type.message,
               color = GlorianaTheme.colors.text,
@@ -311,7 +311,7 @@ class DesktopLiveWebViewHostJcefTest {
       GlorianaTheme(WidthClass.Expanded) {
         MessageLinkHost {
           Box(Modifier.size(360.dp, 320.dp)) {
-            Tier2SnapshotMessage(
+            TestTier2SnapshotMessage(
               rendered = rendered,
               style = GlorianaTheme.type.message,
               color = GlorianaTheme.colors.text,
@@ -364,7 +364,7 @@ class DesktopLiveWebViewHostJcefTest {
       GlorianaTheme(WidthClass.Expanded) {
         MessageLinkHost {
           Column(Modifier.size(360.dp, 320.dp)) {
-            Tier2SnapshotMessage(
+            TestTier2SnapshotMessage(
               rendered = rendered,
               style = GlorianaTheme.type.message,
               color = GlorianaTheme.colors.text,
@@ -421,7 +421,7 @@ class DesktopLiveWebViewHostJcefTest {
       GlorianaTheme(WidthClass.Expanded) {
         MessageLinkHost {
           Box(Modifier.size(360.dp, 240.dp)) {
-            Tier2SnapshotMessage(
+            TestTier2SnapshotMessage(
               rendered = rendered,
               style = GlorianaTheme.type.message,
               color = GlorianaTheme.colors.text,
@@ -483,7 +483,7 @@ class DesktopLiveWebViewHostJcefTest {
             modifier = Modifier.size(360.dp, 240.dp).testTag("live-chat-list"),
           ) {
             item(key = "live-card") {
-              Tier2SnapshotMessage(
+              TestTier2SnapshotMessage(
                 rendered = rendered,
                 style = GlorianaTheme.type.message,
                 color = GlorianaTheme.colors.text,

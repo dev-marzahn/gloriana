@@ -22,7 +22,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.marzahn.gloriana.logic.debug.DebuggableBuild
+import dev.marzahn.gloriana.logic.images.ImageLoading
 import dev.marzahn.gloriana.ui.navigation.noMotion
 import dev.marzahn.gloriana.ui.rendering.blocks.BlockStates
 import dev.marzahn.gloriana.ui.rendering.blocks.rememberLocalBlockStates
@@ -36,6 +38,7 @@ import dev.marzahn.gloriana.ui.rendering.pipeline.Tier
 import dev.marzahn.gloriana.ui.rendering.pipeline.TierOverrideSource
 import dev.marzahn.gloriana.ui.rendering.web.live.LiveOwnerKey
 import dev.marzahn.gloriana.ui.rendering.web.live.LiveWebCoordinator
+import dev.marzahn.gloriana.ui.rendering.web.snapshots.SnapshotPlaceholder
 import dev.marzahn.gloriana.ui.rendering.web.snapshots.Tier2SnapshotMessage
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.debug_tier_failed
@@ -123,7 +126,13 @@ internal fun MessageBody(
   overrideSource: TierOverrideSource = TierOverrideSource.None,
   blockStates: BlockStates = rememberLocalBlockStates(),
   webTier: @Composable (RenderedMessage.Rendered) -> Unit = {
-    Tier2SnapshotMessage(it, style, color, contentModifier = contentModifier)
+    val loading: ImageLoading = koinInject()
+    val allowed = loading.allowed.collectAsStateWithLifecycle(null).value
+    if (allowed == null) {
+      SnapshotPlaceholder(heightPx = null)
+    } else {
+      Tier2SnapshotMessage(it, style, color, contentModifier = contentModifier, loadImages = allowed)
+    }
   },
 ) {
   val reduced = GlorianaTheme.reducedMotion

@@ -23,7 +23,9 @@ object WebAssetResponder {
   const val STATUS_FORBIDDEN: Int = 403
   const val REASON_FORBIDDEN: String = "Forbidden"
 
-  val StandardHeaders: Map<String, String> = WebDocument.Headers + ImageFetcher.ResponseHeaders
+  private val NoCacheHeaders: Map<String, String> = mapOf("Cache-Control" to "no-store")
+
+  val StandardHeaders: Map<String, String> = WebDocument.Headers + ImageFetcher.ResponseHeaders + NoCacheHeaders
 
   suspend fun respond(
     url: String,

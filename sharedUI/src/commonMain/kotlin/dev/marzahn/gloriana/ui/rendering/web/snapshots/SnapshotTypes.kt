@@ -32,6 +32,7 @@ data class SnapshotEnvironment(
   val fontSizeCssPx: Float,
   val density: Float,
   val widthPx: Int,
+  val loadImages: Boolean,
 ) {
   init {
     require(fontSizeCssPx > 0f && fontSizeCssPx.isFinite()) { "fontSizeCssPx must be positive and finite" }

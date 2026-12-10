@@ -35,7 +35,11 @@ class WebAssetResponderTest {
     assertEquals(WebDocument.ContentSecurityPolicy, served.headers["Content-Security-Policy"])
     assertEquals("off", served.headers["X-DNS-Prefetch-Control"])
     assertEquals("nosniff", served.headers["X-Content-Type-Options"])
-    assertEquals(WebDocument.Headers + ImageFetcher.ResponseHeaders, served.headers)
+    assertEquals("no-store", served.headers["Cache-Control"])
+    assertEquals(
+      WebDocument.Headers + ImageFetcher.ResponseHeaders + ("Cache-Control" to "no-store"),
+      served.headers,
+    )
   }
 
   @Test
@@ -54,6 +58,7 @@ class WebAssetResponderTest {
     assertEquals(WebDocument.ContentSecurityPolicy, served.headers["Content-Security-Policy"])
     assertEquals("off", served.headers["X-DNS-Prefetch-Control"])
     assertEquals("nosniff", served.headers["X-Content-Type-Options"])
+    assertEquals("no-store", served.headers["Cache-Control"])
   }
 
   @Test

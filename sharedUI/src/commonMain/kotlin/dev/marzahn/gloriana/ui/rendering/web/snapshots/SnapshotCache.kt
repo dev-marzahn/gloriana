@@ -53,7 +53,7 @@ class SnapshotCache(budget: SnapshotCacheBudget) {
     if (previous != null) {
       entries.clear()
       usedBytesCount = 0L
-      if (layoutChanged(previous, environment)) {
+      if (heightsInvalidated(previous, environment)) {
         lastKnownHeights.clear()
       }
     }
@@ -97,7 +97,8 @@ class SnapshotCache(budget: SnapshotCacheBudget) {
   }
 }
 
-private fun layoutChanged(previous: SnapshotEnvironment, current: SnapshotEnvironment): Boolean =
+private fun heightsInvalidated(previous: SnapshotEnvironment, current: SnapshotEnvironment): Boolean =
   previous.widthPx != current.widthPx ||
     previous.fontSizeCssPx != current.fontSizeCssPx ||
-    previous.density != current.density
+    previous.density != current.density ||
+    previous.loadImages != current.loadImages

@@ -7,6 +7,7 @@ import dev.marzahn.gloriana.logic.characters.StoredCharacter
 import dev.marzahn.gloriana.logic.chat.Chat
 import dev.marzahn.gloriana.logic.chat.ChatMessage
 import dev.marzahn.gloriana.logic.chat.ChatRepository
+import dev.marzahn.gloriana.logic.images.ImageLoading
 import dev.marzahn.gloriana.logic.connection.Connection
 import dev.marzahn.gloriana.logic.connection.ConnectionRepository
 import dev.marzahn.gloriana.logic.contextlog.ContextLogSummary
@@ -73,6 +74,7 @@ class ChatPageSource(
   private val javaScriptLevels: JavaScriptLevels,
   private val javaScriptGate: JavaScriptGate,
   private val regexSets: RegexSetRepository,
+  private val imageLoading: ImageLoading,
   private val problems: ProblemLog,
 ) {
   fun of(id: Uuid): Flow<ChatPageState> = chats.chat(id)
@@ -136,14 +138,20 @@ class ChatPageSource(
     val attachedRegexSets = regexSets.observeForChat(chatId)
       .catch { emit(emptyList()) }
       .distinctUntilChanged()
-    return combine(
+    val overrides = combine(
       tierOverrides.observeChatOverride(chatId).catch { emit(null) },
       tierOverrides.observeMessageOverrides(chatId).catch { emit(emptyMap()) },
+      ::Pair,
+    )
+    return combine(
+      overrides,
       policy,
       blockStates.observeForChat(chatId).catch { emit(emptyMap()) },
       attachedRegexSets,
-      ::ChatDisplayState,
-    )
+      imageLoading.allowed.catch { emit(false) },
+    ) { (chatOverride, messageOverrides), jsPolicy, blocks, sets, loadsImages ->
+      ChatDisplayState(chatOverride, messageOverrides, jsPolicy, blocks, sets, loadsImages)
+    }
   }
 
   private fun summaryOf(chat: Chat): Flow<ChatSummaryUi> {

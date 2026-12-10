@@ -25,6 +25,7 @@ class SnapshotCacheTest {
     fontSizeCssPx = 16f,
     density = 2f,
     widthPx = 600,
+    loadImages = false,
   )
 
   private fun fakeBitmap(widthPx: Int = 10, heightPx: Int = 10): SnapshotBitmap =
@@ -152,6 +153,32 @@ class SnapshotCacheTest {
     assertEquals(0, cache.entryCount())
     assertEquals(0L, cache.usedBytes())
     assertNull(cache.lastKnownHeightPx("hash-width", widerEnv))
+  }
+
+  @Test
+  fun `loadImages change drops the cache and remembered heights both ways`() = runTest {
+    val cache = SnapshotCache(maxBytes = 10_000L)
+    val key = SnapshotKey("hash-images", charTextColor)
+    val brokenBitmap = fakeBitmap(widthPx = 10, heightPx = 20)
+    val loadedBitmap = fakeBitmap(widthPx = 10, heightPx = 60)
+
+    assertTrue(cache.put(key, baseEnv, brokenBitmap))
+    assertEquals(20, cache.lastKnownHeightPx("hash-images", baseEnv))
+
+    val imagesOnEnv = baseEnv.copy(loadImages = true)
+    assertNull(cache.get(key, imagesOnEnv))
+    assertEquals(0, cache.entryCount())
+    assertEquals(0L, cache.usedBytes())
+    assertNull(cache.lastKnownHeightPx("hash-images", imagesOnEnv))
+
+    assertTrue(cache.put(key, imagesOnEnv, loadedBitmap))
+    assertFalse(cache.put(key, baseEnv, brokenBitmap))
+    assertSame(loadedBitmap, cache.get(key, imagesOnEnv))
+
+    assertNull(cache.get(key, baseEnv))
+    assertEquals(0, cache.entryCount())
+    assertEquals(0L, cache.usedBytes())
+    assertNull(cache.lastKnownHeightPx("hash-images", baseEnv))
   }
 
   @Test

@@ -36,7 +36,7 @@ import dev.marzahn.gloriana.ui.rendering.web.snapshots.SnapshotCache
 import dev.marzahn.gloriana.ui.rendering.web.snapshots.SnapshotRenderer
 import dev.marzahn.gloriana.ui.rendering.web.snapshots.SnapshotRequest
 import dev.marzahn.gloriana.ui.rendering.web.snapshots.SnapshotResult
-import dev.marzahn.gloriana.ui.rendering.web.snapshots.Tier2SnapshotMessage
+import dev.marzahn.gloriana.ui.rendering.web.snapshots.TestTier2SnapshotMessage
 import dev.marzahn.gloriana.ui.rendering.web.snapshots.WebTierDisplay
 import dev.marzahn.gloriana.ui.testing.LiveLibrary
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
@@ -146,7 +146,7 @@ class WebDetailsStateTest {
         setContent {
           GlorianaTheme(WidthClass.of(400.dp)) {
             Box(Modifier.size(320.dp, 400.dp)) {
-              Tier2SnapshotMessage(
+              TestTier2SnapshotMessage(
                 rendered = rendered,
                 style = GlorianaTheme.type.message,
                 color = GlorianaTheme.colors.text,

@@ -91,7 +91,7 @@ class SnapshotLinkRectsTest {
         GlorianaTheme(WidthClass.of(900.dp)) {
           MessageLinkHost {
             Box(Modifier.size(320.dp, 300.dp)) {
-              Tier2SnapshotMessage(
+              TestTier2SnapshotMessage(
                 rendered = rendered,
                 style = GlorianaTheme.type.message,
                 color = GlorianaTheme.colors.text,

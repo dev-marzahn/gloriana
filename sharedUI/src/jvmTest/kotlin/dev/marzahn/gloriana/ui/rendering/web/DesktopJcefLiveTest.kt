@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asSkiaBitmap
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.captureToImage
@@ -15,7 +16,9 @@ import dev.marzahn.gloriana.logic.debug.RenderingFixtures
 import dev.marzahn.gloriana.logic.images.AllowedWebImages
 import dev.marzahn.gloriana.logic.images.ImageFetchResult
 import dev.marzahn.gloriana.logic.images.ImageFetcher
+import dev.marzahn.gloriana.logic.images.ImageLoading
 import dev.marzahn.gloriana.logic.images.ImageRefusalReason
+import dev.marzahn.gloriana.ui.chats.MessageBody
 import dev.marzahn.gloriana.ui.rendering.pipeline.RenderedMessage
 import dev.marzahn.gloriana.ui.rendering.pipeline.Tier
 import dev.marzahn.gloriana.ui.rendering.tree.RenderTree
@@ -32,13 +35,15 @@ import dev.marzahn.gloriana.ui.rendering.web.snapshots.SnapshotRenderer
 import dev.marzahn.gloriana.ui.rendering.web.snapshots.SnapshotRequest
 import dev.marzahn.gloriana.ui.rendering.web.snapshots.SnapshotResult
 import dev.marzahn.gloriana.ui.rendering.web.snapshots.SnapshotTheme
-import dev.marzahn.gloriana.ui.rendering.web.snapshots.Tier2SnapshotMessage
+import dev.marzahn.gloriana.ui.rendering.web.snapshots.TestTier2SnapshotMessage
+import dev.marzahn.gloriana.ui.testing.LiveLibrary
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import dev.marzahn.gloriana.ui.theme.WidthClass
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
@@ -54,6 +59,7 @@ import org.cef.browser.CefFrame
 import org.cef.handler.CefResourceRequestHandler
 import org.cef.network.CefRequest
 import org.cef.network.CefResponse
+import org.jetbrains.skia.Bitmap as SkiaBitmap
 import org.jetbrains.skia.EncodedImageFormat
 import org.jetbrains.skia.Image
 import org.junit.jupiter.api.AfterAll
@@ -86,6 +92,18 @@ private val PROBE_POLL_INTERVAL = 100.milliseconds
 private val LOAD_TIMEOUT = 15.seconds
 private const val DEVTOOLS_TIMEOUT_MS = 5_000L
 private const val COLOR_PROBE_ARGB = (0xFF shl 24) or (18 shl 16) or (52 shl 8) or 86
+private const val REMOTE_IMAGE_SIDE_PX = 64
+private const val REMOTE_IMAGE_RED = 18
+private const val REMOTE_IMAGE_GREEN = 180
+private const val REMOTE_IMAGE_BLUE = 90
+private const val REMOTE_IMAGE_ARGB =
+  (0xFF shl 24) or (REMOTE_IMAGE_RED shl 16) or (REMOTE_IMAGE_GREEN shl 8) or REMOTE_IMAGE_BLUE
+private const val MIN_OPAQUE_ALPHA = 200
+private const val CHANNEL_TOLERANCE = 6
+private const val BYTE_MASK = 0xFF
+private const val ALPHA_SHIFT = 24
+private const val RED_SHIFT = 16
+private const val GREEN_SHIFT = 8
 
 @Tag("jcef-live")
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
@@ -307,6 +325,7 @@ class DesktopJcefLiveTest {
           fontSizeCssPx = 16f,
           density = 1f,
           widthPx = 200,
+          loadImages = false,
         ),
       ),
     )
@@ -337,6 +356,7 @@ class DesktopJcefLiveTest {
           fontSizeCssPx = 16f,
           density = 1f,
           widthPx = 360,
+          loadImages = false,
         ),
       ),
     )
@@ -382,6 +402,7 @@ class DesktopJcefLiveTest {
               fontSizeCssPx = 16f,
               density = 1f,
               widthPx = 200,
+              loadImages = false,
             ),
           ),
         )
@@ -429,7 +450,7 @@ class DesktopJcefLiveTest {
                 .background(GlorianaTheme.colors.canvas)
                 .padding(16.dp),
             ) {
-              Tier2SnapshotMessage(
+              TestTier2SnapshotMessage(
                 rendered = rendered,
                 style = GlorianaTheme.type.material.bodyLarge,
                 color = GlorianaTheme.colors.text,
@@ -457,6 +478,115 @@ class DesktopJcefLiveTest {
         }
       }
     }
+  }
+
+  @OptIn(ExperimentalTestApi::class)
+  @Test
+  fun switchingLoadImagesDrawsAndStopsRemoteImageOnDesktopWithoutRestart() {
+    LiveLibrary.use { library ->
+      val imageLoading = library.koin.get<ImageLoading>()
+      val greenPng = solidPngBytes(REMOTE_IMAGE_SIDE_PX, REMOTE_IMAGE_SIDE_PX, REMOTE_IMAGE_ARGB)
+      val imagePool = testJcefPool(
+        fetchImage = { _, _ ->
+          if (imageLoading.allowed.first()) {
+            ImageFetchResult.Loaded(greenPng, "image/png")
+          } else {
+            ImageFetchResult.Refused(ImageRefusalReason.ImagesDisabled)
+          }
+        },
+        gate = DesktopJavaScriptGate(),
+      )
+      val snapshots = CopyOnWriteArrayList<ImageBitmap>()
+      library.snapshotRenderer = recordingSnapshotRenderer(DesktopSnapshotRenderer(imagePool), snapshots)
+      val rendered = remoteImageRenderedMessage()
+
+      try {
+        runComposeUiTest {
+          setContent {
+            library.Show {
+              GlorianaTheme(dark = false, widthClass = WidthClass.Expanded) {
+                Box(Modifier.width(320.dp)) {
+                  MessageBody(
+                    rendered = rendered,
+                    style = GlorianaTheme.type.material.bodyLarge,
+                    color = GlorianaTheme.colors.text,
+                  )
+                }
+              }
+            }
+          }
+
+          waitUntil(timeoutMillis = 15_000L) { snapshots.size == 1 }
+          assertFalse(containsPixelColor(snapshots[0], REMOTE_IMAGE_ARGB))
+
+          runBlocking { imageLoading.allow(true) }
+          waitUntil(timeoutMillis = 15_000L) { snapshots.size == 2 }
+          assertTrue(containsPixelColor(snapshots[1], REMOTE_IMAGE_ARGB))
+
+          runBlocking { imageLoading.allow(false) }
+          waitUntil(timeoutMillis = 15_000L) { snapshots.size == 3 }
+          assertFalse(containsPixelColor(snapshots[2], REMOTE_IMAGE_ARGB))
+        }
+      } finally {
+        runBlocking { imagePool.close() }
+      }
+    }
+  }
+
+  private fun recordingSnapshotRenderer(
+    delegate: SnapshotRenderer,
+    snapshots: CopyOnWriteArrayList<ImageBitmap>,
+  ): SnapshotRenderer = object : SnapshotRenderer {
+    override suspend fun render(request: SnapshotRequest): SnapshotResult {
+      val result = delegate.render(request)
+      if (result is SnapshotResult.Ready) snapshots += result.bitmap.image
+      return result
+    }
+  }
+
+  private fun remoteImageRenderedMessage(): RenderedMessage.Rendered {
+    val markup = """<p>Image test</p><img src="https://example.com/solid.png" alt="solid" width="64" height="64">"""
+    val parsed = assertIs<RenderTreeResult.Parsed>(RenderTree.parseHtml(markup))
+    return RenderedMessage.Rendered(
+      rawText = markup,
+      html = parsed.tree.html,
+      tree = parsed.tree,
+      htmlHash = "remote-image-toggle-desktop",
+      classifiedTier = Tier.Web,
+      tier = Tier.Web,
+    )
+  }
+
+  private fun solidPngBytes(width: Int, height: Int, argb: Int): ByteArray {
+    val bitmap = SkiaBitmap().apply {
+      allocN32Pixels(width, height)
+      erase(argb)
+    }
+    return Image.makeFromBitmap(bitmap).encodeToData(EncodedImageFormat.PNG)?.bytes
+      ?: error("Failed to encode solid test PNG")
+  }
+
+  private fun containsPixelColor(image: ImageBitmap, expectedArgb: Int): Boolean {
+    val skia = image.asSkiaBitmap()
+    for (y in 0 until skia.height step 2) {
+      for (x in 0 until skia.width step 2) {
+        if (skiaPixelMatches(skia.getColor(x, y), expectedArgb)) return true
+      }
+    }
+    return false
+  }
+
+  private fun skiaPixelMatches(pixel: Int, expectedArgb: Int): Boolean {
+    if (((pixel ushr ALPHA_SHIFT) and BYTE_MASK) <= MIN_OPAQUE_ALPHA) return false
+    val r = (pixel shr RED_SHIFT) and BYTE_MASK
+    val g = (pixel shr GREEN_SHIFT) and BYTE_MASK
+    val b = pixel and BYTE_MASK
+    val expectedR = (expectedArgb shr RED_SHIFT) and BYTE_MASK
+    val expectedG = (expectedArgb shr GREEN_SHIFT) and BYTE_MASK
+    val expectedB = expectedArgb and BYTE_MASK
+    return kotlin.math.abs(r - expectedR) <= CHANNEL_TOLERANCE &&
+      kotlin.math.abs(g - expectedG) <= CHANNEL_TOLERANCE &&
+      kotlin.math.abs(b - expectedB) <= CHANNEL_TOLERANCE
   }
 
   @Test
@@ -507,6 +637,7 @@ class DesktopJcefLiveTest {
       fontSizeCssPx = 16f,
       density = 1f,
       widthPx = 360,
+      loadImages = false,
     )
     val snapshotRenderer = DesktopSnapshotRenderer(productionGatePool)
     val result = assertIs<SnapshotResult.Ready>(

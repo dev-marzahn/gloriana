@@ -35,6 +35,7 @@ class AndroidSnapshotLinksDeviceTest {
       fontSizeCssPx = TEST_FONT_SIZE_CSS_PX,
       density = density,
       widthPx = TEST_WIDTH_PX,
+      loadImages = false,
     )
     val page = WebDocument.build(rendered.tree, SnapshotDocument.baseStylesheet(environment, TEXT_COLOR_ARGB))
 

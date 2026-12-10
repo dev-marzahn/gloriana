@@ -104,6 +104,7 @@ data class ChatDisplayState(
   val javaScript: JavaScriptPolicy = JavaScriptPolicy(),
   val blockStates: Map<BlockKind, Boolean> = emptyMap(),
   val attachedRegexSets: List<RegexSet> = emptyList(),
+  val loadImages: Boolean = false,
 ) {
   fun overrideSourceFor(messageId: Uuid): TierOverrideSource = when {
     messageId in messageOverrides -> TierOverrideSource.Message

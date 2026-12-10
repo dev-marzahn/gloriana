@@ -278,6 +278,7 @@ private fun MessageText(
             display = webTierDisplay,
             liveCoordinator = context.rendering.liveCoordinator,
             liveOwnerKey = liveKey,
+            loadImages = display.loadImages,
           )
         },
       )

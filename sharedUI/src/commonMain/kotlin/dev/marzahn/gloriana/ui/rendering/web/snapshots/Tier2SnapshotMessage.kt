@@ -108,6 +108,7 @@ fun Tier2SnapshotMessage(
   rendered: RenderedMessage.Rendered,
   style: TextStyle,
   color: Color,
+  loadImages: Boolean,
   modifier: Modifier = Modifier,
   contentModifier: Modifier = Modifier,
   display: WebTierDisplay = WebTierDisplay(onRunScripts = {}, blockStates = rememberLocalBlockStates()),
@@ -140,6 +141,7 @@ fun Tier2SnapshotMessage(
       fontSizeCssPx = fontSizeCssPx,
       density = density.density,
       widthPx = widthPx,
+      loadImages = loadImages,
     )
     SnapshotContent(
       rendered = rendered,
@@ -408,7 +410,7 @@ private fun SnapshotPicture(
 }
 
 @Composable
-private fun SnapshotPlaceholder(heightPx: Int?, modifier: Modifier = Modifier) {
+internal fun SnapshotPlaceholder(heightPx: Int?, modifier: Modifier = Modifier) {
   val density = LocalDensity.current
   val heightDp = if (heightPx != null && heightPx > 0) with(density) { heightPx.toDp() } else DefaultPlaceholderHeight
   Box(
