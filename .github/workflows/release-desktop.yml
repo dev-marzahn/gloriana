@@ -105,15 +105,20 @@ jobs:
                 "dist/gloriana-${VERSION}-${TARGET_OS}-${TARGET_ARCH}.${TARGET_EXT}"
               ;;
             windows)
-              if ! find desktopApp/build/compose -name "libcef.dll" | grep -q .; then
-                echo "::error::Expected JCEF native library libcef.dll missing from Windows release build"
-                exit 1
-              fi
               src="desktopApp/build/compose/binaries/main-release/msi/Gloriana-${VERSION}.msi"
               if [ ! -f "$src" ]; then
                 echo "::error::Expected installer not found: ${src}"
                 exit 1
               fi
+              msi_inspect="$RUNNER_TEMP/msi-inspect"
+              rm -rf "$msi_inspect"
+              mkdir -p "$msi_inspect"
+              MSYS_NO_PATHCONV=1 msiexec /a "$(cygpath -w "$PWD/$src")" /qn "TARGETDIR=$(cygpath -w "$msi_inspect")"
+              if ! find "$msi_inspect" -iname "libcef.dll" | grep -q .; then
+                echo "::error::Expected JCEF native library libcef.dll missing from Windows MSI ${src}"
+                exit 1
+              fi
+              rm -rf "$msi_inspect"
               cp "$src" "dist/gloriana-${VERSION}-${TARGET_OS}-${TARGET_ARCH}.${TARGET_EXT}"
               ;;
             linux)
