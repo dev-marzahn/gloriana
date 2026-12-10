@@ -1,6 +1,7 @@
 import org.gradle.api.provider.Provider
 import org.gradle.api.tasks.JavaExec
 import org.gradle.api.tasks.testing.Test
+import org.gradle.api.tasks.testing.logging.TestExceptionFormat
 import org.gradle.process.JavaForkOptions
 import org.jetbrains.kotlin.gradle.dsl.KotlinMultiplatformExtension
 import java.time.Duration
@@ -61,6 +62,9 @@ pluginManager.withPlugin("org.jetbrains.kotlin.multiplatform") {
     systemProperty("junit.jupiter.execution.timeout.default", "60 s")
     systemProperty("junit.jupiter.extensions.autodetection.enabled", "true")
     systemProperty("gloriana.jcef.lockFile", jcefTestLockFile.absolutePath)
+    testLogging {
+      exceptionFormat = TestExceptionFormat.FULL
+    }
   }
 
   tasks.named("check") {

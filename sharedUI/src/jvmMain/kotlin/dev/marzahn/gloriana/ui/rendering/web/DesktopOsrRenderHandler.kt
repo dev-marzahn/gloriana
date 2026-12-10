@@ -19,6 +19,7 @@ private const val DEFAULT_VIEWPORT_HEIGHT = 120
 private const val COLOR_DEPTH = 32
 private const val COLOR_DEPTH_PER_COMPONENT = 8
 private const val BYTES_PER_PIXEL = 4
+private const val ALPHA_BYTE_OFFSET = 3
 
 internal data class PaintedFrame(
   val bitmap: ImageBitmap,
@@ -31,6 +32,15 @@ internal class RawPaintFrame(
   val widthPx: Int,
   val heightPx: Int,
 ) {
+  fun hasOpaquePixel(): Boolean {
+    var alphaIndex = ALPHA_BYTE_OFFSET
+    while (alphaIndex < bytes.size) {
+      if (bytes[alphaIndex].toInt() != 0) return true
+      alphaIndex += BYTES_PER_PIXEL
+    }
+    return false
+  }
+
   fun toImageBitmap(): ImageBitmap = Image.makeRaster(
     imageInfo = ImageInfo(widthPx, heightPx, ColorType.BGRA_8888, ColorAlphaType.PREMUL),
     bytes = bytes,
@@ -106,7 +116,11 @@ internal class DesktopOsrRenderHandler : CefRenderHandlerAdapter() {
     val wantsFrame = pending != null || sink != null
     val raw = if (!popup && buffer != null && wantsFrame) copyRawFrame(buffer, width, height) else null
     if (raw != null) {
-      if (pending != null && pending.complete(PaintedFrame(raw.toImageBitmap(), raw.widthPx, raw.heightPx))) {
+      if (
+        pending != null &&
+        raw.hasOpaquePixel() &&
+        pending.complete(PaintedFrame(raw.toImageBitmap(), raw.widthPx, raw.heightPx))
+      ) {
         paintDeferred = null
       }
       sink?.invoke(raw)

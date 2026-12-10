@@ -323,6 +323,30 @@ class DesktopJcefPolicyTest {
   }
 
   @Test
+  fun awaitTargetPaintRetriesAfterFullyTransparentFirstPaint() = runTest {
+    val handler = DesktopOsrRenderHandler()
+    var requests = 0
+    val frame = awaitTargetPaint(
+      renderHandler = handler,
+      expectedWidthPx = 200,
+      expectedHeightPx = 100,
+      timeout = 200.milliseconds,
+      retryInterval = 20.milliseconds,
+    ) {
+      requests++
+      if (requests == 1) {
+        handler.onPaint(null, false, null, ByteBuffer.allocate(200 * 100 * 4), 200, 100)
+      } else {
+        handler.onPaint(null, false, null, solidBgraBuffer(200, 100), 200, 100)
+      }
+    }
+    val ready = assertNotNull(frame)
+    assertEquals(2, requests)
+    assertEquals(200, ready.widthPx)
+    assertEquals(100, ready.heightPx)
+  }
+
+  @Test
   fun awaitInitializedBlocksUntilInitializationCallbackFires() {
     val listenerRegistered = CountDownLatch(1)
     val releaseInit = CountDownLatch(1)
@@ -370,5 +394,5 @@ class DesktopJcefPolicyTest {
   }
 
   private fun solidBgraBuffer(width: Int, height: Int): ByteBuffer =
-    ByteBuffer.allocate(width * height * 4)
+    ByteBuffer.wrap(ByteArray(width * height * 4) { index -> if (index % 4 == 3) 0xFF.toByte() else 0x40.toByte() })
 }

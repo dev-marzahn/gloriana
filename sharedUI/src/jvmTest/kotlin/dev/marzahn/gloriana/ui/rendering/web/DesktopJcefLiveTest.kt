@@ -310,14 +310,23 @@ class DesktopJcefLiveTest {
         ),
       ),
     )
-    val colorReady = assertIs<SnapshotResult.Ready>(colorResult)
-    assertEquals(200, colorReady.bitmap.widthPx)
-    assertTrue(colorReady.bitmap.heightPx >= 100)
+    val colorReady = assertIs<SnapshotResult.Ready>(colorResult, "Expected color probe snapshot to succeed")
+    assertEquals(200, colorReady.bitmap.widthPx, "Unexpected color probe width")
+    assertTrue(
+      colorReady.bitmap.heightPx >= 100,
+      "Expected color probe height >= 100, got ${colorReady.bitmap.heightPx}",
+    )
     val pixels = IntArray(colorReady.bitmap.widthPx * colorReady.bitmap.heightPx)
     colorReady.bitmap.image.readPixels(pixels)
     val centerRow = (colorReady.bitmap.heightPx / 2) * colorReady.bitmap.widthPx
     val centerPixel = pixels[centerRow + (colorReady.bitmap.widthPx / 2)]
-    assertEquals(COLOR_PROBE_ARGB, centerPixel)
+    assertEquals(
+      COLOR_PROBE_ARGB,
+      centerPixel,
+      "Frame ${colorReady.bitmap.widthPx}x${colorReady.bitmap.heightPx} center pixel " +
+        "expected=0x${COLOR_PROBE_ARGB.toUInt().toString(16)} " +
+        "actual=0x${centerPixel.toUInt().toString(16)}",
+    )
 
     val cardPage = buildWebPageFromMarkdown(fixtureGreeting(UNSUPPORTED_CSS_FIXTURE))
     val cardResult = renderer.render(
