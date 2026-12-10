@@ -1,6 +1,7 @@
 package dev.marzahn.gloriana.ui.rendering.native
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Text
 import androidx.compose.runtime.CompositionLocalProvider
@@ -33,13 +34,12 @@ import dev.marzahn.gloriana.ui.rendering.pipeline.RenderedMessage
 import dev.marzahn.gloriana.ui.rendering.pipeline.Tier
 import dev.marzahn.gloriana.ui.rendering.tree.ParseFailureReason
 import dev.marzahn.gloriana.ui.resources.Res
-import dev.marzahn.gloriana.ui.resources.debug_tier_native
-import dev.marzahn.gloriana.ui.resources.debug_tier_web
 import dev.marzahn.gloriana.ui.resources.details_collapsed
 import dev.marzahn.gloriana.ui.resources.details_expanded
 import dev.marzahn.gloriana.ui.resources.render_error_html
 import dev.marzahn.gloriana.ui.resources.task_done
 import dev.marzahn.gloriana.ui.resources.task_not_done
+import dev.marzahn.gloriana.ui.testing.allRenderedTexts
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import dev.marzahn.gloriana.ui.theme.WidthClass
 import kotlinx.coroutines.runBlocking
@@ -63,7 +63,6 @@ class NativeMessageUiTest {
             rendered = MessagePipeline.renderStandalone("- [x] Stamp the pass\n- [ ] Pay the ferryman"),
             style = GlorianaTheme.type.message,
             color = GlorianaTheme.colors.text,
-            debuggable = false,
           )
         }
       }
@@ -90,7 +89,6 @@ class NativeMessageUiTest {
             ),
             style = GlorianaTheme.type.message,
             color = GlorianaTheme.colors.text,
-            debuggable = false,
           )
         }
       }
@@ -118,7 +116,6 @@ class NativeMessageUiTest {
             rendered = MessagePipeline.renderStandalone(webMessage),
             style = GlorianaTheme.type.message,
             color = GlorianaTheme.colors.text,
-            debuggable = false,
             webTier = { rendered ->
               seenTier = rendered.tier
               Text("Custom web slot")
@@ -133,24 +130,33 @@ class NativeMessageUiTest {
   }
 
   @Test
-  fun debuggableBuildLabelsEachMessageWithItsTier() = runComposeUiTest {
-    val nativeLabel = runBlocking { getString(Res.string.debug_tier_native) }
-    val webLabel = runBlocking { getString(Res.string.debug_tier_web) }
+  fun messageBodyShowsOnlyMessageContentWithNoDebugTierLabel() = runComposeUiTest {
+    val nativeRendered = assertIs<RenderedMessage.Rendered>(MessagePipeline.renderStandalone("Hello **world**"))
+    val webRendered = assertIs<RenderedMessage.Rendered>(
+      MessagePipeline.renderStandalone("<div style=\"display: grid;\">Grid panel</div>"),
+    )
+    assertEquals(Tier.Native, nativeRendered.tier)
+    assertEquals(Tier.Web, webRendered.tier)
+
     setContent {
       GlorianaTheme(WidthClass.of(400.dp)) {
-        Box(Modifier.size(360.dp, 400.dp)) {
+        Column(Modifier.size(360.dp, 400.dp)) {
           MessageBody(
-            rendered = MessagePipeline.renderStandalone("Hello **world**"),
+            rendered = nativeRendered,
             style = GlorianaTheme.type.message,
             color = GlorianaTheme.colors.text,
-            debuggable = true,
+          )
+          MessageBody(
+            rendered = webRendered,
+            style = GlorianaTheme.type.message,
+            color = GlorianaTheme.colors.text,
+            webTier = { Text("Grid panel") },
           )
         }
       }
     }
 
-    onNodeWithText(nativeLabel).assertExists()
-    onAllNodes(hasText(webLabel)).assertCountEquals(0)
+    assertEquals(listOf("Hello world", "Grid panel"), allRenderedTexts())
   }
 
   @Test
@@ -169,7 +175,6 @@ class NativeMessageUiTest {
               rendered = MessagePipeline.renderStandalone("""<a href="https://example.org">Visit harbour</a>"""),
               style = GlorianaTheme.type.message,
               color = GlorianaTheme.colors.text,
-                debuggable = false,
             )
           }
         }
@@ -198,7 +203,6 @@ class NativeMessageUiTest {
             rendered = RenderedMessage.Failed(RenderFailure.ParseFailed(ParseFailureReason.Malformed), "<div>bad"),
             style = GlorianaTheme.type.message,
             color = GlorianaTheme.colors.text,
-            debuggable = false,
           )
         }
       }
@@ -220,7 +224,6 @@ class NativeMessageUiTest {
             style = GlorianaTheme.type.message,
             color = GlorianaTheme.colors.text,
             writing = true,
-            debuggable = false,
           )
         }
       }

@@ -18,6 +18,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import dev.marzahn.gloriana.ui.chats.MessageBody
 import dev.marzahn.gloriana.ui.rendering.pipeline.MessagePipeline
+import dev.marzahn.gloriana.ui.rendering.pipeline.RenderedMessage
+import dev.marzahn.gloriana.ui.rendering.pipeline.Tier
 import dev.marzahn.gloriana.ui.testing.LiveLibrary
 import dev.marzahn.gloriana.ui.theme.DarkLookColors
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
@@ -30,6 +32,8 @@ import java.nio.file.Files
 import java.nio.file.Path
 import kotlin.math.abs
 import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertIs
 import kotlin.test.assertNotEquals
 import kotlin.test.assertTrue
 
@@ -67,9 +71,11 @@ private val NativeFixtureHtml = """
 class NativeMessageScreenshotTest {
   @Test
   fun fullSubsetMessageDrawsInLightAndDarkOnDesktop() {
+    val rendered = assertIs<RenderedMessage.Rendered>(MessagePipeline.renderStandalone(FullSubsetMarkdown))
+    assertEquals(Tier.Native, rendered.tier)
     LiveLibrary.use { library ->
-      val light = captureMessage(library, FullSubsetMarkdown, dark = false, width = 420.dp, name = "subset-light")
-      val dark = captureMessage(library, FullSubsetMarkdown, dark = true, width = 420.dp, name = "subset-dark")
+      val light = captureMessage(library, rendered, dark = false, width = 420.dp, name = "subset-light")
+      val dark = captureMessage(library, rendered, dark = true, width = 420.dp, name = "subset-dark")
 
       assertNotBlank(light)
       assertNotBlank(dark)
@@ -90,17 +96,19 @@ class NativeMessageScreenshotTest {
 
   @Test
   fun nativeFixtureMessageDrawsInLightAndDarkOnDesktop() {
+    val rendered = assertIs<RenderedMessage.Rendered>(MessagePipeline.renderStandalone(NativeFixtureHtml))
+    assertEquals(Tier.Native, rendered.tier)
     LiveLibrary.use { library ->
       val light = captureMessage(
         library,
-        NativeFixtureHtml,
+        rendered,
         dark = false,
         width = 560.dp,
         name = "desktop-fixture-light",
       )
       val dark = captureMessage(
         library,
-        NativeFixtureHtml,
+        rendered,
         dark = true,
         width = 560.dp,
         name = "desktop-fixture-dark",
@@ -116,7 +124,7 @@ class NativeMessageScreenshotTest {
 
   private fun captureMessage(
     library: LiveLibrary,
-    text: String,
+    rendered: RenderedMessage,
     dark: Boolean,
     width: Dp,
     name: String,
@@ -135,11 +143,10 @@ class NativeMessageScreenshotTest {
                   .padding(bubble.padding),
               ) {
                 MessageBody(
-                  rendered = MessagePipeline.renderStandalone(text),
+                  rendered = rendered,
                   style = GlorianaTheme.type.message,
                   color = bubble.content,
                   panel = bubble.container,
-                  debuggable = true,
                 )
               }
             }

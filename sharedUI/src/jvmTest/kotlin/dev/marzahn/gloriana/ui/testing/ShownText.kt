@@ -1,7 +1,9 @@
 package dev.marzahn.gloriana.ui.testing
 
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasText
 import kotlinx.coroutines.runBlocking
 import org.jetbrains.compose.resources.StringResource
@@ -14,3 +16,9 @@ fun text(resource: StringResource, vararg args: Any): String = runBlocking { get
 @OptIn(ExperimentalTestApi::class)
 fun ComposeUiTest.awaitText(text: String) =
   waitUntil(timeoutMillis = TEXT_PATIENCE_MILLIS) { onAllNodes(hasText(text)).fetchSemanticsNodes().isNotEmpty() }
+
+@OptIn(ExperimentalTestApi::class)
+fun ComposeUiTest.allRenderedTexts(): List<String> =
+  onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.Text), useUnmergedTree = true)
+    .fetchSemanticsNodes()
+    .flatMap { node -> node.config[SemanticsProperties.Text].map { it.text } }
