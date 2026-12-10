@@ -2,6 +2,7 @@ package dev.marzahn.gloriana.ui.chats
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -31,6 +32,7 @@ import dev.marzahn.gloriana.ui.rendering.pipeline.GreetingEjsCheck
 import dev.marzahn.gloriana.ui.rendering.pipeline.MessagePipeline
 import dev.marzahn.gloriana.ui.rendering.pipeline.MessageSwipe
 import dev.marzahn.gloriana.ui.rendering.pipeline.RenderedMessage
+import dev.marzahn.gloriana.ui.rendering.pipeline.Tier
 import dev.marzahn.gloriana.ui.rendering.pipeline.TierOverrides
 import dev.marzahn.gloriana.ui.rendering.web.live.LiveWebCoordinator
 import dev.marzahn.gloriana.ui.rendering.web.live.LiveWebRequest
@@ -45,6 +47,8 @@ import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.link_prompt_open
 import dev.marzahn.gloriana.ui.resources.link_prompt_title
 import dev.marzahn.gloriana.ui.resources.render_error_ejs
+import dev.marzahn.gloriana.ui.resources.web_view_footer
+import dev.marzahn.gloriana.ui.testing.allRenderedTexts
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import dev.marzahn.gloriana.ui.theme.WidthClass
 import kotlinx.coroutines.CompletableDeferred
@@ -137,7 +141,7 @@ class ChatMessageRenderingTest {
       displayRegex = DisplayRegex { swipe, _ -> DisplayRegexResult.Applied(swipe.text.replace("OLD", "NEW")) },
     )
     val msg = shownMessage(Uuid.random(), byUser = false, text = "Marker OLD here", look = MessageLook.Complete)
-    showChat(listOf(msg), rendering = MessageRendering(pipeline = pipeline, debuggable = false))
+    showChat(listOf(msg), rendering = MessageRendering(pipeline = pipeline))
     waitUntil(timeoutMillis = 5_000L) {
       onAllNodes(hasText("Marker NEW here"), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
     }
@@ -170,7 +174,7 @@ class ChatMessageRenderingTest {
               closed,
               idleActions(),
               rememberChatTimes(),
-              rendering = MessageRendering(pipeline = pipeline, debuggable = false),
+              rendering = MessageRendering(pipeline = pipeline),
             )
           }
         }
@@ -215,7 +219,7 @@ class ChatMessageRenderingTest {
               closed,
               idleActions(),
               rememberChatTimes(),
-              rendering = MessageRendering(pipeline = pipeline, debuggable = false),
+              rendering = MessageRendering(pipeline = pipeline),
             )
           }
         }
@@ -397,6 +401,57 @@ class ChatMessageRenderingTest {
 
       assertEquals<List<MessageIntent>>(listOf(MessageIntent.Toggle(secondId)), intents)
       assertNull(coordinator.activeToken.value)
+    } finally {
+      koinApp.close()
+    }
+  }
+
+  @Test
+  fun `chat messages draw native and real web-tier messages with no debug tier label`() = runComposeUiTest {
+    val nativeId = Uuid.random()
+    val webId = Uuid.random()
+    val nativeText = "Hello **world**"
+    val webMarkup = "<style>.card{display:grid;}</style><div class=\"card\">Harbour</div>"
+    val cache = SnapshotCache(maxBytes = 10L * 1_024L * 1_024L)
+    val pipeline = MessagePipeline(dispatcher = Dispatchers.Unconfined)
+    val koinApp = fakeWebTierKoinApp(cache)
+    val messages = listOf(
+      shownMessage(nativeId, byUser = false, text = nativeText, look = MessageLook.Complete),
+      shownMessage(webId, byUser = false, text = webMarkup, look = MessageLook.Complete),
+    )
+    val page = chatPage(messages)
+    val nativeRendered = assertIs<RenderedMessage.Rendered>(
+      runBlocking { pipeline.render(MessageSwipe(nativeId, 0, nativeText), page.chat) },
+    )
+    val webRendered = assertIs<RenderedMessage.Rendered>(
+      runBlocking { pipeline.render(MessageSwipe(webId, 0, webMarkup), page.chat) },
+    )
+    assertEquals(Tier.Native, nativeRendered.tier)
+    assertEquals(Tier.Web, webRendered.tier)
+    val webViewFooter = runBlocking { getString(Res.string.web_view_footer) }
+
+    try {
+      setContent {
+        KoinIsolatedContext(koinApp) {
+          Box(Modifier.size(400.dp, 800.dp)) {
+            GlorianaTheme(WidthClass.of(400.dp)) {
+              ChatMessages(
+                page = page,
+                work = MessageWorkUi.Idle,
+                actions = idleActions().messages,
+                list = rememberLazyListState(),
+                rendering = MessageRendering(pipeline = pipeline),
+              )
+            }
+          }
+        }
+      }
+
+      waitUntil(timeoutMillis = 10_000L) { runBlocking { cache.entryCount() } == 1 }
+      waitForIdle()
+
+      onNode(hasContentDescription("Harbour", substring = true), useUnmergedTree = true).assertExists()
+      assertEquals(listOf(webViewFooter, "Hello world"), allRenderedTexts())
     } finally {
       koinApp.close()
     }

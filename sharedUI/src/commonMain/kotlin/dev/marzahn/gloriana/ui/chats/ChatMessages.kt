@@ -83,7 +83,6 @@ class BubbleActions(
 
 internal class MessageRendering(
   val pipeline: MessagePipeline = MessagePipeline(dispatcher = Dispatchers.Unconfined),
-  val debuggable: Boolean = false,
   val liveCoordinator: LiveWebCoordinator = LiveWebCoordinator(),
 )
 

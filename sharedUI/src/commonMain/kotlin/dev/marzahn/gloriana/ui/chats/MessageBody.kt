@@ -23,7 +23,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import dev.marzahn.gloriana.logic.debug.DebuggableBuild
 import dev.marzahn.gloriana.logic.images.ImageLoading
 import dev.marzahn.gloriana.ui.navigation.noMotion
 import dev.marzahn.gloriana.ui.rendering.blocks.BlockStates
@@ -41,9 +40,6 @@ import dev.marzahn.gloriana.ui.rendering.web.live.LiveWebCoordinator
 import dev.marzahn.gloriana.ui.rendering.web.snapshots.SnapshotPlaceholder
 import dev.marzahn.gloriana.ui.rendering.web.snapshots.Tier2SnapshotMessage
 import dev.marzahn.gloriana.ui.resources.Res
-import dev.marzahn.gloriana.ui.resources.debug_tier_failed
-import dev.marzahn.gloriana.ui.resources.debug_tier_native
-import dev.marzahn.gloriana.ui.resources.debug_tier_web
 import dev.marzahn.gloriana.ui.resources.ic_error
 import dev.marzahn.gloriana.ui.resources.ic_wysiwyg_20
 import dev.marzahn.gloriana.ui.resources.override_footer_native_chat
@@ -63,10 +59,9 @@ private val FooterIconSize = 14.dp
 @Composable
 internal fun rememberMessageRendering(): MessageRendering {
   val pipeline: MessagePipeline = koinInject()
-  val debuggable: DebuggableBuild = koinInject()
   val liveCoordinator: LiveWebCoordinator = koinInject()
-  return remember(pipeline, debuggable, liveCoordinator) {
-    MessageRendering(pipeline, debuggable.isDebuggable(), liveCoordinator)
+  return remember(pipeline, liveCoordinator) {
+    MessageRendering(pipeline, liveCoordinator)
   }
 }
 
@@ -122,7 +117,6 @@ internal fun MessageBody(
   writing: Boolean = false,
   highlights: Highlights = GlorianaTheme.chat.highlights,
   panel: Color = GlorianaTheme.chat.characterBubble.container,
-  debuggable: Boolean = false,
   overrideSource: TierOverrideSource = TierOverrideSource.None,
   blockStates: BlockStates = rememberLocalBlockStates(),
   webTier: @Composable (RenderedMessage.Rendered) -> Unit = {
@@ -178,7 +172,6 @@ internal fun MessageBody(
         RenderFailureLine(rendered.failure)
       }
     }
-    if (debuggable) DebugTierLabel(rendered, writing)
   }
 }
 
@@ -234,19 +227,4 @@ private fun RenderFailureLine(failure: RenderFailure) {
       Text(text = message, style = GlorianaTheme.type.material.bodySmall, color = colors.dangerText)
     }
   }
-}
-
-@Composable
-private fun DebugTierLabel(rendered: RenderedMessage, writing: Boolean) {
-  val label = when {
-    rendered is RenderedMessage.Failed -> stringResource(Res.string.debug_tier_failed)
-    writing -> stringResource(Res.string.debug_tier_native)
-    rendered is RenderedMessage.Rendered && rendered.tier == Tier.Web -> stringResource(Res.string.debug_tier_web)
-    else -> stringResource(Res.string.debug_tier_native)
-  }
-  Text(
-    text = label,
-    style = GlorianaTheme.type.material.labelSmall,
-    color = GlorianaTheme.colors.textSubtle,
-  )
 }
