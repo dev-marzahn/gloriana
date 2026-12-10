@@ -24,7 +24,14 @@ internal fun testChatPage(
   impersonation: LiveImpersonation? = null,
   summary: ChatSummaryUi = ChatSummaryUi.Empty,
 ) = ChatPage(
-  chat = Chat(chatId, title, listOf(characterId), Uuid.random(), presetId, connectionId),
+  chat = Chat(
+    chatId,
+    title,
+    if (speaker is ChatSpeaker.Deleted) emptyList() else listOf(characterId),
+    Uuid.random(),
+    presetId,
+    connectionId,
+  ),
   speaker = speaker,
   connection = connection,
   messages = messages,

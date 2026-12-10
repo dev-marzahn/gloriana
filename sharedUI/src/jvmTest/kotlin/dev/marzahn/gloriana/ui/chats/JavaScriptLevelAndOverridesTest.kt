@@ -30,7 +30,6 @@ import dev.marzahn.gloriana.logic.characters.AlreadyInLibraryQuestion
 import dev.marzahn.gloriana.logic.characters.CharacterRepository
 import dev.marzahn.gloriana.logic.characters.DesktopPickedFile
 import dev.marzahn.gloriana.logic.characters.FileImportResult
-import dev.marzahn.gloriana.logic.chat.Chat
 import dev.marzahn.gloriana.logic.chat.ChatRepository
 import dev.marzahn.gloriana.logic.chat.NewChat
 import dev.marzahn.gloriana.logic.chat.StartChatResult
@@ -41,9 +40,7 @@ import dev.marzahn.gloriana.logic.rendering.storage.RenderingTier
 import dev.marzahn.gloriana.logic.rendering.storage.TierOverrideRepository
 import dev.marzahn.gloriana.logic.settings.JavaScriptLevel
 import dev.marzahn.gloriana.logic.settings.JavaScriptLevels
-import dev.marzahn.gloriana.logic.storage.UuidV7IdFactory
 import dev.marzahn.gloriana.ui.App
-import dev.marzahn.gloriana.ui.lorebooks.attach.ChatLorebooks
 import dev.marzahn.gloriana.ui.rendering.web.BlockedJavaScriptGate
 import dev.marzahn.gloriana.ui.rendering.web.JavaScriptGate
 import dev.marzahn.gloriana.ui.rendering.web.JavaScriptGateDecision
@@ -342,26 +339,11 @@ class JavaScriptLevelAndOverridesTest {
 
   @Test
   fun chatSettingsPanelLeavesARegexSlotAndShowsDisplayOnDeletedCharacterChats() = runComposeUiTest {
-    val chat = Chat(
-      id = UuidV7IdFactory.newId(),
+    val activePage = testChatPage(
       title = "Kept Chat",
-      characterIds = emptyList(),
-      personaId = UuidV7IdFactory.newId(),
-      presetId = UuidV7IdFactory.newId(),
+      characterName = "Mira",
       connectionId = null,
-    )
-    val activePage = ChatPage(
-      chat = chat,
-      speaker = ChatSpeaker.Of(UuidV7IdFactory.newId(), "Mira", null),
-      connection = null,
-      messages = emptyList(),
-      choices = ChoiceLists(emptyList(), emptyList(), emptyList()),
-      writing = false,
-      backgroundRefused = false,
       logs = KeptLogs.Unknown,
-      impersonation = null,
-      lorebooks = ChatLorebooks.None,
-      summary = ChatSummaryUi.Empty,
     )
     var subpage by mutableStateOf<PanelSubpage?>(null)
     val slot = object : ChatRegexPanelSlot.Attached {
@@ -397,7 +379,13 @@ class JavaScriptLevelAndOverridesTest {
     onNodeWithText("Regex list page").assertExists()
 
     subpage = null
-    page = activePage.copy(speaker = ChatSpeaker.Deleted)
+    page = testChatPage(
+      chatId = activePage.chat.id,
+      title = "Kept Chat",
+      connectionId = null,
+      speaker = ChatSpeaker.Deleted,
+      logs = KeptLogs.Unknown,
+    )
     onNodeWithText(text(Res.string.chat_settings_display)).assertExists()
     onAllNodes(hasText("Regex sets")).fetchSemanticsNodes().let { assertEquals(0, it.size) }
   }

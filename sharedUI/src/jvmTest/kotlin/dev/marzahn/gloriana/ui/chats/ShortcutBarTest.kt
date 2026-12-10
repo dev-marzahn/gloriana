@@ -147,12 +147,9 @@ class ShortcutBarTest {
       ComposerInput(draft, shortcuts, emptyFlow()),
       ComposerButton.Send,
       Impersonate("Ash", ImpersonateState.Ready),
-      ComposerActions(
+      testComposerActions(
         onSend = { taps.sent++ },
-        onStop = {},
         onAddShortcuts = { taps.addShortcuts++ },
-        onImpersonate = {},
-        beforeInsert = { it() },
       ),
       sendOnEnter,
     )
