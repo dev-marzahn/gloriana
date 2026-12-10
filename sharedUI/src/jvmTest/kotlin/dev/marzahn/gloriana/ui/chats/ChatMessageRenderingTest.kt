@@ -23,9 +23,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.dp
-import dev.marzahn.gloriana.logic.chat.Chat
 import dev.marzahn.gloriana.ui.di.uiModule
-import dev.marzahn.gloriana.ui.lorebooks.attach.ChatLorebooks
 import dev.marzahn.gloriana.ui.rendering.pipeline.DisplayRegex
 import dev.marzahn.gloriana.ui.rendering.pipeline.DisplayRegexResult
 import dev.marzahn.gloriana.ui.rendering.pipeline.GreetingEjsCheck
@@ -68,38 +66,11 @@ import kotlin.uuid.Uuid
 
 @OptIn(ExperimentalTestApi::class)
 class ChatMessageRenderingTest {
-  private val characterId = Uuid.random()
-  private val connectionId = Uuid.random()
-
-  private fun chatPage(messages: List<ShownMessage>) = ChatPage(
-    chat = Chat(Uuid.random(), "Ada", listOf(characterId), Uuid.random(), Uuid.random(), connectionId),
-    speaker = ChatSpeaker.Of(characterId, "Ada", avatarPath = null),
-    connection = null,
-    messages = messages,
-    choices = ChoiceLists(emptyList(), emptyList(), emptyList()),
-    writing = false,
-    backgroundRefused = false,
-    logs = KeptLogs.Known(emptySet()),
-    impersonation = null,
-    lorebooks = ChatLorebooks.None,
-    summary = ChatSummaryUi.Empty,
-  )
-
-  private fun idleActions(onMessage: (MessageIntent) -> Unit = {}) = ChatScreenActions(
-    header = HeaderActions({}, { _, _ -> }),
-    messages = BubbleActions({}, {}, onMessage, {}, {}, {}, { _, _ -> }),
-    composer = ComposerActions({}, {}, {}, {}, {}),
-    notes = NoteActions({}, {}, {}, {}, {}, SummaryNoteActions({}, {}, {}, {}, {}, {})),
-    panel = { testPanelActions() },
-    asks = AskActions({}, {}, {}, {}, {}, {}, {}, {}, { _, _ -> }),
-    onRetryLoading = {},
-  )
-
   private fun ComposeUiTest.showChat(
     messages: List<ShownMessage>,
     rendering: MessageRendering = MessageRendering(),
   ) {
-    val ui = ChatUi(ChatPageState.Shown(chatPage(messages)), note = null, ask = null, work = MessageWorkUi.Idle)
+    val ui = ChatUi(ChatPageState.Shown(testChatPage(messages)), note = null, ask = null, work = MessageWorkUi.Idle)
     val closed = PanelPlace(standingOpen = false, modalOpen = false, subpage = null)
     setContent {
       Box(Modifier.size(400.dp, 800.dp)) {
@@ -108,7 +79,7 @@ class ChatMessageRenderingTest {
             ui,
             ComposerInput(TextFieldState(), emptyList(), emptyFlow()),
             closed,
-            idleActions(),
+            testChatScreenActions(),
             rememberChatTimes(),
             rendering = rendering,
           )
@@ -164,7 +135,7 @@ class ChatMessageRenderingTest {
         shownMessage(id, byUser = false, text = "**Bold** first", look = MessageLook.Writing),
       )
       setContent {
-        val ui = ChatUi(ChatPageState.Shown(chatPage(listOf(currentMessage))), null, null, MessageWorkUi.Idle)
+        val ui = ChatUi(ChatPageState.Shown(testChatPage(listOf(currentMessage))), null, null, MessageWorkUi.Idle)
         val closed = PanelPlace(standingOpen = false, modalOpen = false, subpage = null)
         Box(Modifier.size(400.dp, 800.dp)) {
           GlorianaTheme(WidthClass.of(400.dp)) {
@@ -172,7 +143,7 @@ class ChatMessageRenderingTest {
               ui,
               ComposerInput(TextFieldState(), emptyList(), emptyFlow()),
               closed,
-              idleActions(),
+              testChatScreenActions(),
               rememberChatTimes(),
               rendering = MessageRendering(pipeline = pipeline),
             )
@@ -209,7 +180,7 @@ class ChatMessageRenderingTest {
         shownMessage(id, byUser = false, text = "**Old** text", look = MessageLook.Complete),
       )
       setContent {
-        val ui = ChatUi(ChatPageState.Shown(chatPage(listOf(currentMessage))), null, null, MessageWorkUi.Idle)
+        val ui = ChatUi(ChatPageState.Shown(testChatPage(listOf(currentMessage))), null, null, MessageWorkUi.Idle)
         val closed = PanelPlace(standingOpen = false, modalOpen = false, subpage = null)
         Box(Modifier.size(400.dp, 800.dp)) {
           GlorianaTheme(WidthClass.of(400.dp)) {
@@ -217,7 +188,7 @@ class ChatMessageRenderingTest {
               ui,
               ComposerInput(TextFieldState(), emptyList(), emptyFlow()),
               closed,
-              idleActions(),
+              testChatScreenActions(),
               rememberChatTimes(),
               rendering = MessageRendering(pipeline = pipeline),
             )
@@ -257,7 +228,7 @@ class ChatMessageRenderingTest {
     }
     try {
       val pipeline = app.koin.get<MessagePipeline>()
-      val chat = chatPage(emptyList()).chat
+      val chat = testChatPage().chat
       val swipe = MessageSwipe(messageId = Uuid.random(), swipeIndex = 0, text = "Hello BEFORE")
       val rendered = assertIs<RenderedMessage.Rendered>(runBlocking { pipeline.render(swipe, chat) })
       assertTrue("Hello AFTER" in rendered.html, "expected bound DisplayRegex to run, got: ${rendered.html}")
@@ -282,7 +253,7 @@ class ChatMessageRenderingTest {
       look = MessageLook.Complete,
     )
     val ui = ChatUi(
-      ChatPageState.Shown(chatPage(listOf(linkMessage))),
+      ChatPageState.Shown(testChatPage(listOf(linkMessage))),
       note = null,
       ask = null,
       work = MessageWorkUi.Idle,
@@ -299,7 +270,7 @@ class ChatMessageRenderingTest {
               ui,
               ComposerInput(TextFieldState(), emptyList(), emptyFlow()),
               closed,
-              idleActions(),
+              testChatScreenActions(),
               rememberChatTimes(),
             )
           }
@@ -360,12 +331,12 @@ class ChatMessageRenderingTest {
       shownMessage(secondId, byUser = false, text = webMarkup, look = MessageLook.Complete),
     )
     var selection by mutableStateOf<Selection?>(null)
-    val actions = idleActions(onMessage = { intents += it })
+    val actions = testChatScreenActions(messages = testBubbleActions(on = { intents += it }))
 
     try {
       setContent {
         val ui = ChatUi(
-          ChatPageState.Shown(chatPage(messages)),
+          ChatPageState.Shown(testChatPage(messages)),
           note = null,
           ask = null,
           work = MessageWorkUi.Idle.copy(selection = selection),
@@ -419,7 +390,7 @@ class ChatMessageRenderingTest {
       shownMessage(nativeId, byUser = false, text = nativeText, look = MessageLook.Complete),
       shownMessage(webId, byUser = false, text = webMarkup, look = MessageLook.Complete),
     )
-    val page = chatPage(messages)
+    val page = testChatPage(messages)
     val nativeRendered = assertIs<RenderedMessage.Rendered>(
       runBlocking { pipeline.render(MessageSwipe(nativeId, 0, nativeText), page.chat) },
     )
@@ -438,7 +409,7 @@ class ChatMessageRenderingTest {
               ChatMessages(
                 page = page,
                 work = MessageWorkUi.Idle,
-                actions = idleActions().messages,
+                actions = testBubbleActions(),
                 list = rememberLazyListState(),
                 rendering = MessageRendering(pipeline = pipeline),
               )

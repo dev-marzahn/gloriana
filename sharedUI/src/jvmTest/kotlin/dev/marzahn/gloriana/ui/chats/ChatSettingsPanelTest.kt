@@ -21,7 +21,6 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.dp
-import dev.marzahn.gloriana.logic.chat.Chat
 import dev.marzahn.gloriana.logic.lorebook.LorebookItem
 import dev.marzahn.gloriana.ui.lorebooks.attach.CharacterLorebookGroup
 import dev.marzahn.gloriana.ui.lorebooks.attach.ChatLorebooks
@@ -52,18 +51,17 @@ class ChatSettingsPanelTest {
   private val characterId = Uuid.random()
   private val panelWidth = 360.dp
 
-  private fun page(speaker: ChatSpeaker) = ChatPage(
-    chat = Chat(Uuid.random(), "Tea with Ada", listOf(characterId), Uuid.random(), Uuid.random(), null),
-    speaker = speaker,
-    connection = null,
-    messages = emptyList(),
-    choices = ChoiceLists(emptyList(), emptyList(), emptyList()),
-    writing = false,
-    backgroundRefused = false,
-    logs = KeptLogs.Known(emptySet()),
-    impersonation = null,
-    lorebooks = ChatLorebooks.None,
-    summary = ChatSummaryUi.Empty,
+  private val ada = testChatPage(
+    characterId = characterId,
+    connectionId = null,
+    title = "Tea with Ada",
+    characterName = "Ada",
+  )
+
+  private val deleted = testChatPage(
+    connectionId = null,
+    title = "Tea with Ada",
+    speaker = ChatSpeaker.Deleted,
   )
 
   private class Recorded {
@@ -109,13 +107,13 @@ class ChatSettingsPanelTest {
 
   @Test
   fun `the panel of a living chat has no title and no close button`() = runComposeUiTest {
-    show(page(ChatSpeaker.Of(characterId, "Ada", null)))
+    show(ada)
     assertNoTitleAndNoClose()
   }
 
   @Test
   fun `the panel of a kept chat has no title and no close button`() = runComposeUiTest {
-    show(page(ChatSpeaker.Deleted))
+    show(deleted)
     assertNoTitleAndNoClose()
   }
 
@@ -132,19 +130,19 @@ class ChatSettingsPanelTest {
   @Test
   fun `a living chat's panel starts with a screen-reader heading over the 16 dp above the first block`() =
     runComposeUiTest {
-      show(page(ChatSpeaker.Of(characterId, "Ada", null)))
+      show(ada)
       assertHeadingOverTheTopGap()
     }
 
   @Test
   fun `the panel of a kept chat starts with the same screen-reader heading`() = runComposeUiTest {
-    show(page(ChatSpeaker.Deleted))
+    show(deleted)
     assertHeadingOverTheTopGap()
   }
 
   @Test
   fun `the Character block starts 16 dp below the top, on the panel's 16 dp gutters`() = runComposeUiTest {
-    show(page(ChatSpeaker.Of(characterId, "Ada", null)))
+    show(ada)
     val block = onNode(openCharacter()).getUnclippedBoundsInRoot()
     assertEquals(16.dp, block.top, "the block's top")
     assertEquals(16.dp, block.left, "the block's start")
@@ -153,7 +151,7 @@ class ChatSettingsPanelTest {
 
   @Test
   fun `the rows below the Character block keep the panel's 16 dp gutters`() = runComposeUiTest {
-    show(page(ChatSpeaker.Of(characterId, "Ada", null)))
+    show(ada)
     val export = onNode(hasText(text(Res.string.export_chat)) and hasClickAction()).getUnclippedBoundsInRoot()
     assertEquals(16.dp, export.left, "the group's start")
     assertEquals(panelWidth - 16.dp, export.right, "the group's end")
@@ -163,7 +161,7 @@ class ChatSettingsPanelTest {
   fun `the avatar and name are one button, read with the Started line, that opens the chat's Character`() =
     runComposeUiTest {
       val recorded = Recorded()
-      show(page(ChatSpeaker.Of(characterId, "Ada", null)), recorded)
+      show(ada, recorded)
       onNode(openCharacter() and hasContentDescription("0 messages", substring = true)).performClick()
       assertEquals(listOf(characterId), recorded.opened)
       onNodeWithText("Character page").assertDoesNotExist()
@@ -171,7 +169,7 @@ class ChatSettingsPanelTest {
 
   @Test
   fun `a deleted Character shows the chat's title, opens nothing and has no This chat group`() = runComposeUiTest {
-    show(page(ChatSpeaker.Deleted))
+    show(deleted)
     onNode(hasText("Tea with Ada") and !hasText(text(Res.string.rename_chat))).assertHasNoClickAction()
     onNodeWithText(text(Res.string.chat_character_deleted)).assertExists()
     onAllNodes(openCharacter()).assertCountEquals(0)
@@ -183,7 +181,7 @@ class ChatSettingsPanelTest {
   fun `Rename chat leads the Chat group with the title as its value and opens its prompt while a reply runs`() =
     runComposeUiTest {
       val recorded = Recorded()
-      show(page(ChatSpeaker.Of(characterId, "Ada", null)).copy(writing = true), recorded)
+      show(ada.copy(writing = true), recorded)
       val rename = onNode(hasText(text(Res.string.rename_chat)) and hasText("Tea with Ada") and hasClickAction())
       val export = onNode(hasText(text(Res.string.export_chat)) and hasClickAction())
       val above = rename.getUnclippedBoundsInRoot().bottom <= export.getUnclippedBoundsInRoot().top
@@ -198,7 +196,7 @@ class ChatSettingsPanelTest {
     runComposeUiTest {
       val recorded = Recorded()
       val threeLogs = KeptLogs.Known(List(3) { Uuid.random() }.toSet())
-      show(page(ChatSpeaker.Of(characterId, "Ada", null)).copy(writing = true, logs = threeLogs), recorded)
+      show(ada.copy(writing = true, logs = threeLogs), recorded)
       val rename = onNode(hasText(text(Res.string.rename_chat)) and hasClickAction())
       val logs = onNode(hasText(text(Res.string.context_logs)) and hasText("3 logs") and hasClickAction())
       val export = onNode(hasText(text(Res.string.export_chat)) and hasClickAction())
@@ -219,10 +217,9 @@ class ChatSettingsPanelTest {
         presets = listOf(PickerItem(presetId, "Storyteller", line = null, isDefault = true)),
         connections = listOf(PickerItem(connectionId, "Home box", line = null, isDefault = true)),
       )
-      val base = page(ChatSpeaker.Of(characterId, "Ada", null))
-      val chat = base.chat.copy(personaId = personaId, presetId = presetId, connectionId = connectionId)
+      val chat = ada.chat.copy(personaId = personaId, presetId = presetId, connectionId = connectionId)
       val recorded = Recorded()
-      show(base.copy(chat = chat, choices = choices, writing = true), recorded)
+      show(ada.copy(chat = chat, choices = choices, writing = true), recorded)
 
       val expected = listOf(
         Triple(PickerKind.Persona, personaId, "Wren"),
@@ -252,9 +249,8 @@ class ChatSettingsPanelTest {
       presets = emptyList(),
       connections = emptyList(),
     )
-    val base = page(ChatSpeaker.Of(characterId, "Ada", null))
-    val chat = base.chat.copy(personaId = personaId, connectionId = null)
-    show(base.copy(chat = chat, choices = choices))
+    val chat = ada.chat.copy(personaId = personaId, connectionId = null)
+    show(ada.copy(chat = chat, choices = choices))
 
     onNode(hasContentDescription(text(Res.string.edit_item, "Wren")) and hasClickAction()).assertExists()
     onAllNodes(hasContentDescription(text(Res.string.edit_item, text(Res.string.chat_settings_not_set))))
@@ -278,7 +274,7 @@ class ChatSettingsPanelTest {
     )
     val recorded = Recorded()
     show(
-      page(ChatSpeaker.Of(characterId, "Ada", null)).copy(lorebooks = lorebooks),
+      ada.copy(lorebooks = lorebooks),
       recorded,
       subpage = PanelSubpage.Lorebooks,
     )
@@ -306,7 +302,7 @@ class ChatSettingsPanelTest {
       @Composable
       override fun ColumnScope.AttachPage(page: ChatPage, onBack: () -> Unit) = Unit
     }
-    show(page(ChatSpeaker.Of(characterId, "Ada", null)), regexSlot = regexSlot)
+    show(ada, regexSlot = regexSlot)
     val regexRow = onNodeWithText("Regex sets")
     val changeLine = onNodeWithText("A change applies from the next reply. Regex sets redraw what you see at once.")
     assertTrue(

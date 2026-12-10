@@ -22,8 +22,6 @@ import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.unit.dp
-import dev.marzahn.gloriana.logic.chat.Chat
-import dev.marzahn.gloriana.ui.lorebooks.attach.ChatLorebooks
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.rename
 import dev.marzahn.gloriana.ui.resources.rename_chat_empty
@@ -39,26 +37,11 @@ import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.getString
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.uuid.Uuid
 
 @OptIn(ExperimentalTestApi::class)
 class RenameChatPromptTest {
-  private val characterId = Uuid.random()
   private val phone = 400.dp
-
-  private val living = ChatPage(
-    chat = Chat(Uuid.random(), "Ada", listOf(characterId), Uuid.random(), Uuid.random(), null),
-    speaker = ChatSpeaker.Of(characterId, "Ada", avatarPath = null),
-    connection = null,
-    messages = emptyList(),
-    choices = ChoiceLists(emptyList(), emptyList(), emptyList()),
-    writing = false,
-    backgroundRefused = false,
-    logs = KeptLogs.Known(emptySet()),
-    impersonation = null,
-    lorebooks = ChatLorebooks.None,
-    summary = ChatSummaryUi.Empty,
-  )
+  private val living = testChatPage(connectionId = null)
 
   private class Shown(page: ChatPage, prompt: ChatAsk.Rename) {
     var page by mutableStateOf(page)
@@ -161,7 +144,7 @@ class RenameChatPromptTest {
   @Test
   fun `the Character deleted while the prompt is open turns its line to the kept chat's`() = runComposeUiTest {
     val shown = show()
-    shown.page = living.copy(speaker = ChatSpeaker.Deleted)
+    shown.page = testChatPage(chatId = living.chat.id, connectionId = null, speaker = ChatSpeaker.Deleted)
     onNodeWithText(text(Res.string.rename_chat_line_kept)).assertExists()
     field().performTextReplacement("Ada's last walk")
     renameButton().performClick()

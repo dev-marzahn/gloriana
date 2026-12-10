@@ -68,12 +68,10 @@ class DesktopSnapshotRenderer(
     val snapshotHeightPx = contentHeightPx.coerceIn(1, request.maxHeightPx)
     val logicalHeight = ceil(snapshotHeightPx / env.density).toInt().coerceAtLeast(1)
 
-    val painted = renderer.capturePaint(
+    val painted = renderer.captureSnapshot(
       logicalWidth = logicalWidth,
       logicalHeight = logicalHeight,
       density = env.density,
-      expectedWidthPx = env.widthPx,
-      expectedHeightPx = snapshotHeightPx,
       timeout = SNAPSHOT_PAINT_TIMEOUT,
     )
     return if (painted == null) {

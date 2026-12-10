@@ -6,6 +6,7 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.doubleOrNull
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import java.util.Base64
 import kotlin.math.ceil
 
 object DesktopJcefConfig {
@@ -67,6 +68,16 @@ object DesktopJcefConfig {
       if (height != null && height.isFinite() && height > 0.0) ceil(height).toInt() else 0
     } catch (_: IllegalArgumentException) {
       0
+    }
+  }
+
+  fun parseScreenshotPng(rawJson: String?): ByteArray? {
+    if (rawJson.isNullOrBlank()) return null
+    return try {
+      val data = Json.parseToJsonElement(rawJson).jsonObject["data"]?.jsonPrimitive?.content
+      if (data.isNullOrEmpty()) null else Base64.getDecoder().decode(data)
+    } catch (_: IllegalArgumentException) {
+      null
     }
   }
 }
