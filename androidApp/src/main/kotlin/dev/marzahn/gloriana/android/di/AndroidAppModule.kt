@@ -21,6 +21,15 @@ import dev.marzahn.gloriana.logic.keys.DeviceKeyStore
 import dev.marzahn.gloriana.logic.storage.androidGlorianaDatabase
 import dev.marzahn.gloriana.logic.tasks.KeepAlive
 import dev.marzahn.gloriana.ui.di.uiModule
+import dev.marzahn.gloriana.ui.rendering.web.AndroidJavaScriptGate
+import dev.marzahn.gloriana.ui.rendering.web.JavaScriptGate
+import dev.marzahn.gloriana.ui.rendering.web.androidWebViewPool
+import dev.marzahn.gloriana.ui.rendering.web.live.AndroidLiveWebViewHost
+import dev.marzahn.gloriana.ui.rendering.web.live.LiveWebViewHost
+import dev.marzahn.gloriana.ui.rendering.web.snapshots.AndroidSnapshotBudget
+import dev.marzahn.gloriana.ui.rendering.web.snapshots.AndroidSnapshotRenderer
+import dev.marzahn.gloriana.ui.rendering.web.snapshots.SnapshotCacheBudget
+import dev.marzahn.gloriana.ui.rendering.web.snapshots.SnapshotRenderer
 import org.koin.android.ext.koin.androidContext
 import org.koin.dsl.bind
 import org.koin.dsl.module
@@ -40,6 +49,11 @@ private val androidPlatformModule = module {
   single { NoticeDrawing.Strings }
   single { AndroidKeepAlive(get(), get(), get()) } bind KeepAlive::class
   single { LocalNetworkPermission.of(androidContext()) } bind LocalNetworkAccess::class
+  single<SnapshotCacheBudget> { AndroidSnapshotBudget(androidContext()) }
+  single<JavaScriptGate> { AndroidJavaScriptGate(androidContext()) }
+  single { androidWebViewPool(androidContext(), get(), get()) }
+  single<SnapshotRenderer> { AndroidSnapshotRenderer(get()) }
+  single<LiveWebViewHost> { AndroidLiveWebViewHost(get()) }
 }
 
 val androidAppModule = module {

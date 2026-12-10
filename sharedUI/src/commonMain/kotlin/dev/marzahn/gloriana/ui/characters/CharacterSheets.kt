@@ -3,10 +3,8 @@ package dev.marzahn.gloriana.ui.characters
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -15,11 +13,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.semantics.Role
 import dev.marzahn.gloriana.logic.characters.AssetSource
 import dev.marzahn.gloriana.logic.characters.CardFormat
 import dev.marzahn.gloriana.logic.characters.Character
@@ -28,7 +24,7 @@ import dev.marzahn.gloriana.logic.characters.LeftOutOfJson
 import dev.marzahn.gloriana.ui.components.ButtonKind
 import dev.marzahn.gloriana.ui.lists.DeleteImpact
 import dev.marzahn.gloriana.ui.components.GlorianaButton
-import dev.marzahn.gloriana.ui.components.GlorianaRadioButton
+import dev.marzahn.gloriana.ui.components.GlorianaRadioRow
 import dev.marzahn.gloriana.ui.components.GlorianaSheet
 import dev.marzahn.gloriana.ui.components.joinedAsList
 import dev.marzahn.gloriana.ui.library.SheetButtons
@@ -84,13 +80,19 @@ fun ExportSheet(
     SheetText(stringResource(Res.string.export_text))
     Column(Modifier.selectableGroup().padding(bottom = GlorianaTheme.spacing.s16)) {
       val pngText = if (character.avatar == null) Res.string.export_png_no_avatar else Res.string.export_png_text
-      FormatRow(stringResource(Res.string.export_png), stringResource(pngText), format == CardFormat.Png) {
-        format = CardFormat.Png
-      }
+      GlorianaRadioRow(
+        stringResource(Res.string.export_png),
+        stringResource(pngText),
+        format == CardFormat.Png,
+        onSelect = { format = CardFormat.Png },
+      )
       val jsonText = stringResource(Res.string.export_json_text)
-      FormatRow(stringResource(Res.string.export_json), jsonText, format == CardFormat.Json) {
-        format = CardFormat.Json
-      }
+      GlorianaRadioRow(
+        stringResource(Res.string.export_json),
+        jsonText,
+        format == CardFormat.Json,
+        onSelect = { format = CardFormat.Json },
+      )
       val leftOut = character.leftOutOfJson
       if (format == CardFormat.Json && leftOut.isNotEmpty()) LeftOutBox(leftOut)
     }
@@ -120,25 +122,6 @@ private fun SheetText(text: String) {
     style = GlorianaTheme.type.material.bodyMedium,
     color = GlorianaTheme.colors.textMuted,
   )
-}
-
-@Composable
-private fun FormatRow(title: String, line: String, selected: Boolean, onSelect: () -> Unit) {
-  val colors = GlorianaTheme.colors
-  Row(
-    Modifier
-      .fillMaxWidth()
-      .selectable(selected, role = Role.RadioButton, onClick = onSelect)
-      .padding(vertical = GlorianaTheme.spacing.s8),
-    verticalAlignment = Alignment.CenterVertically,
-    horizontalArrangement = Arrangement.spacedBy(GlorianaTheme.spacing.s8),
-  ) {
-    GlorianaRadioButton(selected, onClick = null)
-    Column(Modifier.weight(1f)) {
-      Text(title, style = GlorianaTheme.type.material.titleMedium, color = colors.text)
-      Text(line, style = GlorianaTheme.type.material.bodyMedium, color = colors.textMuted)
-    }
-  }
 }
 
 @Composable
@@ -234,16 +217,18 @@ private fun ChatsChoice(
       style = GlorianaTheme.type.material.labelMedium,
       color = GlorianaTheme.colors.textSubtle,
     )
-    FormatRow(
+    GlorianaRadioRow(
       pluralStringResource(Res.plurals.delete_keep_chats, count, count),
       stringResource(Res.string.delete_keep_chats_line),
       picked == ChatsOfDeletedCharacter.Keep,
-    ) { onPick(ChatsOfDeletedCharacter.Keep) }
-    FormatRow(
+      onSelect = { onPick(ChatsOfDeletedCharacter.Keep) },
+    )
+    GlorianaRadioRow(
       pluralStringResource(Res.plurals.delete_chats_too, count, count),
       stringResource(Res.string.delete_chats_too_line),
       picked == ChatsOfDeletedCharacter.Delete,
-    ) { onPick(ChatsOfDeletedCharacter.Delete) }
+      onSelect = { onPick(ChatsOfDeletedCharacter.Delete) },
+    )
   }
 }
 

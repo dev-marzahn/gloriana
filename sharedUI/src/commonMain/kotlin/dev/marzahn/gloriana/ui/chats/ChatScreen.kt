@@ -67,6 +67,8 @@ import dev.marzahn.gloriana.ui.navigation.UnsavedPage
 import dev.marzahn.gloriana.ui.personas.openPersonaFromChat
 import dev.marzahn.gloriana.ui.presets.openPreset
 import dev.marzahn.gloriana.ui.presets.openPresetFromChat
+import dev.marzahn.gloriana.ui.regexscripts.openRegexSetFromChat
+import dev.marzahn.gloriana.ui.rendering.links.MessageLinkHost
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.chat_not_loaded
 import dev.marzahn.gloriana.ui.resources.chat_not_loaded_detail
@@ -94,6 +96,7 @@ class ChatScreenActions(
   val panel: (standing: Boolean) -> PanelActions,
   val asks: AskActions,
   val onRetryLoading: () -> Unit,
+  val onOpenRegexSet: (Uuid) -> Unit = {},
 ) {
   fun beforeEverySend(first: () -> Unit) = ChatScreenActions(
     header,
@@ -103,6 +106,7 @@ class ChatScreenActions(
     panel,
     asks.beforeSendWith(first),
     onRetryLoading,
+    onOpenRegexSet,
   )
 }
 
@@ -146,23 +150,58 @@ class PanelControl(
 }
 
 private class ChatNavigation(
-  val id: Uuid,
-  val navigator: ShellNavigator,
-  val ids: IdFactory,
+  val onBack: () -> Unit,
+  val onOpenNew: (ConnectionRoute.New) -> Unit,
+  val onOpenConnection: (Uuid) -> Unit,
+  val newConnectionForm: () -> ConnectionRoute.New,
   val onExport: () -> Unit,
+  val onOpenCharacter: (Uuid) -> Unit,
+  val onAddShortcuts: () -> Unit,
+  val onOpenContextLogs: () -> Unit,
+  val onOpenLog: (Uuid) -> Unit,
+  val onOpenSummary: () -> Unit,
+  val onOpenSummarySettings: () -> Unit,
+  val onOpenPreset: (Uuid) -> Unit,
+  val onOpenRegexSet: (Uuid) -> Unit,
+  val onOpenItem: (PickerKind, Uuid) -> Unit,
+  val onOpenLorebook: (Uuid) -> Unit,
   val leaving: (() -> Unit) -> Unit,
 ) {
-  fun leaveTo(go: ShellNavigator.() -> Unit) = leaving { navigator.go() }
-
-  fun newConnectionForm() =
-    ConnectionRoute.New(NewConnectionStart.FromNothing, Opening.fresh(ids), AfterSave.UseInChat(id))
-
-  fun openChatItem(kind: PickerKind, itemId: Uuid): ShellNavigator.() -> Unit = {
-    when (kind) {
-      PickerKind.Persona -> openPersonaFromChat(itemId)
-      PickerKind.Connection -> openConnectionFromChat(itemId)
-      PickerKind.Preset -> openPresetFromChat(itemId)
-    }
+  companion object {
+    fun of(
+      id: Uuid,
+      navigator: ShellNavigator,
+      ids: IdFactory,
+      leaving: (() -> Unit) -> Unit,
+      onExport: () -> Unit,
+    ) = ChatNavigation(
+      onBack = { navigator.pop(Destination.Chats) },
+      onOpenNew = { route -> leaving { navigator.openConnection(route) } },
+      onOpenConnection = { connectionId -> leaving { navigator.openConnectionFromChat(connectionId) } },
+      newConnectionForm = {
+        ConnectionRoute.New(NewConnectionStart.FromNothing, Opening.fresh(ids), AfterSave.UseInChat(id))
+      },
+      onExport = onExport,
+      onOpenCharacter = { characterId -> leaving { navigator.openCharacterFromChat(characterId) } },
+      onAddShortcuts = { leaving { navigator.openShortcutButtons() } },
+      onOpenContextLogs = { leaving { navigator.openContextLogs(id) } },
+      onOpenLog = { logId -> leaving { navigator.openContextLog(ContextLogRoute(id, logId, LogOpenedFrom.Chat)) } },
+      onOpenSummary = { leaving { navigator.openSummary(id) } },
+      onOpenSummarySettings = { leaving { navigator.openSummarySettings() } },
+      onOpenPreset = { presetId -> leaving { navigator.openPreset(presetId) } },
+      onOpenRegexSet = { setId -> leaving { navigator.openRegexSetFromChat(setId) } },
+      onOpenItem = { kind, itemId ->
+        leaving {
+          when (kind) {
+            PickerKind.Persona -> navigator.openPersonaFromChat(itemId)
+            PickerKind.Connection -> navigator.openConnectionFromChat(itemId)
+            PickerKind.Preset -> navigator.openPresetFromChat(itemId)
+          }
+        }
+      },
+      onOpenLorebook = { lorebookId -> leaving { navigator.openLorebookFromChat(lorebookId) } },
+      leaving = leaving,
+    )
   }
 }
 
@@ -173,6 +212,8 @@ fun ChatScreen(route: ChatRoute, modifier: Modifier = Modifier, viewModel: ChatV
   val exports: ChatExports = koinInject()
   val ids: IdFactory = koinInject()
   val drafts: ChatDrafts = koinInject()
+  val regexSlot: ChatRegexPanelSlot = koinInject()
+  val rendering = rememberMessageRendering()
   DisposableEffect(viewModel, id) {
     viewModel.show(id)
     exports.runs.pageShown(id)
@@ -194,13 +235,9 @@ fun ChatScreen(route: ChatRoute, modifier: Modifier = Modifier, viewModel: ChatV
   val panel = rememberPanelControl { viewModel.on(ChatIntent.KeepStandingPanel(it)) }
   val saver = rememberFileSaver { viewModel.on(ChatIntent.Export(it)) }
   val title = ui.state.page?.chat?.title.orEmpty()
-  val navigation = ChatNavigation(
-    id,
-    navigator,
-    ids,
-    onExport = { saver.choose(proposedFileName(title, SavedFileType.Jsonl), SavedFileType.Jsonl) },
-    leaving = viewModel::leaveEditThen,
-  )
+  val navigation = ChatNavigation.of(id, navigator, ids, viewModel::leaveEditThen) {
+    saver.choose(proposedFileName(title, SavedFileType.Jsonl), SavedFileType.Jsonl)
+  }
   GuardOpenEdit(id, ui.work.editing) { viewModel.on(MessageIntent.DiscardEdit) }
   val place = PanelPlace(standingOpen, panel.modalOpen, panel.subpage)
   LaunchedEffect(place.showsLorebooks) { viewModel.on(ChatIntent.ForgetLorebookFailure) }
@@ -212,6 +249,8 @@ fun ChatScreen(route: ChatRoute, modifier: Modifier = Modifier, viewModel: ChatV
     chatActions(viewModel::on, panel, navigation),
     rememberChatTimes(),
     modifier,
+    rendering = rendering,
+    regexSlot = regexSlot,
   )
 }
 
@@ -258,64 +297,67 @@ private fun panelActions(
   panel: PanelControl,
   navigation: ChatNavigation,
   standing: Boolean,
-): PanelActions {
-  fun leave(keepPanel: Boolean, go: ShellNavigator.() -> Unit) {
-    if (!keepPanel) panel.close(standing)
-    navigation.leaveTo(go)
-  }
-  return PanelActions(
-    onOpen = { panel.open(standing) },
-    onClose = { panel.close(standing) },
-    onShow = { subpage -> navigation.leaving { panel.subpage = subpage } },
-    onPick = { kind, id -> on(ChatIntent.Change(kind, id)) },
-    onOpenItem = { kind, itemId -> leave(keepPanel = true, navigation.openChatItem(kind, itemId)) },
-    onAttachLorebook = { id -> on(ChatIntent.ChangeLorebook(id, LorebookChange.Attach)) },
-    onDetachLorebook = { id -> on(ChatIntent.ChangeLorebook(id, LorebookChange.Detach)) },
-    onOpenLorebook = { lorebookId -> leave(keepPanel = true) { openLorebookFromChat(lorebookId) } },
-    onRename = { on(ChatIntent.AskToRename) },
-    onOpenSummary = { leave(keepPanel = false) { openSummary(navigation.id) } },
-    onOpenContextLogs = { leave(keepPanel = false) { openContextLogs(navigation.id) } },
-    onExport = navigation.onExport,
-    onDelete = { on(ChatIntent.AskToDelete) },
-    onOpenCharacter = { characterId -> leave(keepPanel = false) { openCharacterFromChat(characterId) } },
-  )
-}
+) = PanelActions(
+  onOpen = { panel.open(standing) },
+  onClose = { panel.close(standing) },
+  onShow = { subpage -> navigation.leaving { panel.subpage = subpage } },
+  onPick = { kind, id -> on(ChatIntent.Change(kind, id)) },
+  onOpenItem = navigation.onOpenItem,
+  onAttachLorebook = { id -> on(ChatIntent.ChangeLorebook(id, LorebookChange.Attach)) },
+  onDetachLorebook = { id -> on(ChatIntent.ChangeLorebook(id, LorebookChange.Detach)) },
+  onOpenLorebook = navigation.onOpenLorebook,
+  onRename = { on(ChatIntent.AskToRename) },
+  onOpenSummary = {
+    panel.close(standing)
+    navigation.onOpenSummary()
+  },
+  onOpenContextLogs = {
+    panel.close(standing)
+    navigation.onOpenContextLogs()
+  },
+  onExport = navigation.onExport,
+  onDelete = { on(ChatIntent.AskToDelete) },
+  onOpenCharacter = { characterId ->
+    panel.close(standing)
+    navigation.onOpenCharacter(characterId)
+  },
+  onSetChatTierOverride = { tier -> on(ChatIntent.SetChatTierOverride(tier)) },
+  onSetChatScriptsAllowed = { allowed -> on(ChatIntent.SetChatScriptsAllowed(allowed)) },
+)
 
 private fun chatActions(on: (ChatIntent) -> Unit, panel: PanelControl, navigation: ChatNavigation): ChatScreenActions {
-  val openConnection: (Uuid) -> Unit = { connectionId -> navigation.leaveTo { openConnectionFromChat(connectionId) } }
-  val openLog: (Uuid) -> Unit = { logId ->
-    navigation.leaveTo { openContextLog(ContextLogRoute(navigation.id, logId, LogOpenedFrom.Chat)) }
-  }
   return ChatScreenActions(
     header = HeaderActions(
-      onBack = { navigation.navigator.pop(Destination.Chats) },
+      onBack = navigation.onBack,
       onTogglePanel = { standing, opens -> if (opens) panel.open(standing) else panel.close(standing) },
     ),
     messages = BubbleActions(
       { on(ChatIntent.Retry) },
-      openConnection,
+      navigation.onOpenConnection,
       on,
-      openLog,
-      { navigation.leaveTo { openSummary(navigation.id) } },
+      navigation.onOpenLog,
+      navigation.onOpenSummary,
+      onRunChatScripts = { on(ChatIntent.RunChatScripts) },
+      onSetBlockOpen = { kind, open -> on(ChatIntent.SetBlockOpen(kind, open)) },
     ),
     composer = ComposerActions(
       onSend = { on(ChatIntent.Send) },
       onStop = { on(ChatIntent.Stop) },
-      onAddShortcuts = { navigation.leaveTo { openShortcutButtons() } },
+      onAddShortcuts = navigation.onAddShortcuts,
       onImpersonate = { on(MessageIntent.Impersonate) },
       beforeInsert = navigation.leaving,
     ),
     notes = NoteActions(
       onDismiss = { on(ChatIntent.DismissNote) },
-      onOpenConnection = openConnection,
+      onOpenConnection = navigation.onOpenConnection,
       onExportAgain = navigation.onExport,
       onRetryDelete = { on(ChatIntent.RetryDelete) },
       onMessage = on,
       summary = SummaryNoteActions(
         onTryNow = { on(ChatIntent.TrySummaryNow) },
-        onOpenSummarySettings = { navigation.leaveTo { openSummarySettings() } },
-        onOpenLog = openLog,
-        onOpenPreset = { presetId -> navigation.leaveTo { openPreset(presetId) } },
+        onOpenSummarySettings = navigation.onOpenSummarySettings,
+        onOpenLog = navigation.onOpenLog,
+        onOpenPreset = navigation.onOpenPreset,
         onDismissFailure = { on(ChatIntent.DismissSummaryFailure) },
         onDismissPresetWarning = { on(ChatIntent.DismissPresetSummaryWarning) },
       ),
@@ -327,15 +369,17 @@ private fun chatActions(on: (ChatIntent) -> Unit, panel: PanelControl, navigatio
       onCreateConnection = {
         val form = navigation.newConnectionForm()
         on(ChatIntent.CreateConnection(form))
-        navigation.leaveTo { openConnection(form) }
+        navigation.onOpenNew(form)
       },
       onConfirmDelete = { on(ChatIntent.ConfirmDelete) },
       onRename = { on(ChatIntent.Rename(it)) },
       onPassphrase = { on(ChatIntent.Passphrase(it)) },
       onConfirmDeleteMessages = { on(MessageIntent.ConfirmDelete) },
       onDiscardEdit = { on(MessageIntent.DiscardEdit) },
+      onSetMessageTierOverride = { messageId, tier -> on(MessageIntent.SetDrawAs(messageId, tier)) },
     ),
     onRetryLoading = { on(ChatIntent.RetryLoading) },
+    onOpenRegexSet = navigation.onOpenRegexSet,
   )
 }
 
@@ -347,6 +391,8 @@ internal fun ChatContent(
   actions: ChatScreenActions,
   times: ChatTimes,
   modifier: Modifier = Modifier,
+  rendering: MessageRendering = MessageRendering(),
+  regexSlot: ChatRegexPanelSlot = ChatRegexPanelSlot.None,
 ) {
   val list = rememberLazyListState()
   val showingSends = remember(actions, list) { actions.beforeEverySend(list::showLatestMessage) }
@@ -356,38 +402,46 @@ internal fun ChatContent(
   val selecting = selected != null
   val copier = rememberMessageCopier { on(MessageIntent.Copied(it)) }
   LeaveSelectionOnBack(selecting, on)
-  BoxWithConstraints(modifier.fillMaxSize().selectionKeys(selecting, on)) {
-    val standing = sidePanelStands(GlorianaTheme.widthClass, maxWidth)
-    val open = if (standing) place.standingOpen else place.modalOpen
-    val panel = actions.panel(standing)
-    val modalAvailable = !standing && page != null
-    val modal = ModalPanel(
-      open = modalAvailable && open,
-      swipeable = modalAvailable,
-      onOpenChange = { opens -> if (opens) panel.onOpen() else panel.onClose() },
-    )
-    ModalSidePanel(
-      modal,
-      panel = { if (page != null) ChatSettingsPanel(page, place.subpage, times, panel) },
-      modifier = Modifier.fillMaxSize(),
-    ) {
-      Row(Modifier.fillMaxSize().windowInsetsPadding(LocalScreenInsets.current)) {
-        Column(Modifier.weight(1f).fillMaxHeight()) {
-          if (selected != null) {
-            SelectionBar(selected, on, copy = { copier(it, CopiedText.Selection(it.size)) })
-          } else {
-            ChatHeader(ui.state, HeaderPanel(standing, standing && open), actions.header)
-          }
-          HorizontalDivider(thickness = 1.dp, color = GlorianaTheme.colors.borderSubtle)
-          ChatBody(ui, input, showingSends, list, Modifier.weight(1f))
-        }
-        if (standing && page != null) {
-          StandingSidePanel(open) { ChatSettingsPanel(page, place.subpage, times, panel) }
+  MessageLinkHost(onCopyLink = { on(MessageIntent.Copied(CopiedText.Link)) }) {
+    BoxWithConstraints(modifier.fillMaxSize().selectionKeys(selecting, on)) {
+      val standing = sidePanelStands(GlorianaTheme.widthClass, maxWidth)
+      val open = if (standing) place.standingOpen else place.modalOpen
+      val panel = actions.panel(standing)
+      val modalAvailable = !standing && page != null
+      val modal = ModalPanel(
+        open = modalAvailable && open,
+        swipeable = modalAvailable,
+        onOpenChange = { opens -> if (opens) panel.onOpen() else panel.onClose() },
+      )
+      val boundRegexSlot = remember(regexSlot, panel, actions.onOpenRegexSet) {
+        regexSlot.withOpenSet { setId ->
+          panel.onClose()
+          actions.onOpenRegexSet(setId)
         }
       }
+      ModalSidePanel(
+        modal,
+        panel = { if (page != null) ChatSettingsPanel(page, place.subpage, times, panel, boundRegexSlot) },
+        modifier = Modifier.fillMaxSize(),
+      ) {
+        Row(Modifier.fillMaxSize().windowInsetsPadding(LocalScreenInsets.current)) {
+          Column(Modifier.weight(1f).fillMaxHeight()) {
+            if (selected != null) {
+              SelectionBar(selected, on, copy = { copier(it, CopiedText.Selection(it.size)) })
+            } else {
+              ChatHeader(ui.state, HeaderPanel(standing, standing && open), actions.header)
+            }
+            HorizontalDivider(thickness = 1.dp, color = GlorianaTheme.colors.borderSubtle)
+            ChatBody(ui, input, showingSends, list, rendering, Modifier.weight(1f))
+          }
+          if (standing && page != null) {
+            StandingSidePanel(open) { ChatSettingsPanel(page, place.subpage, times, panel, boundRegexSlot) }
+          }
+        }
+      }
+      val ask = ui.ask
+      if (ask != null && page != null) ChatAskShown(ask, page, showingSends.asks)
     }
-    val ask = ui.ask
-    if (ask != null && page != null) ChatAskShown(ask, page, showingSends.asks)
   }
 }
 
@@ -397,6 +451,7 @@ private fun ChatBody(
   input: ComposerInput,
   actions: ChatScreenActions,
   list: LazyListState,
+  rendering: MessageRendering,
   modifier: Modifier = Modifier,
 ) {
   val spacing = GlorianaTheme.spacing
@@ -424,7 +479,7 @@ private fun ChatBody(
       )
       ChatPageState.Gone -> Spacer(Modifier.weight(1f))
       is ChatPageState.Shown -> {
-        ChatMessages(state.page, ui.work, actions.messages, list, column.weight(1f))
+        ChatMessages(state.page, ui.work, actions.messages, list, column.weight(1f), rendering)
         ComposerArea(state.page, ui, input, actions, sendOnEnter, column)
       }
     }

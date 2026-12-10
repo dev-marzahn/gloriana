@@ -1,31 +1,20 @@
 package dev.marzahn.gloriana.ui.characters.fields
 
-import kotlin.random.Random
-
-internal const val MAX_NESTING = 64
+import dev.marzahn.gloriana.ui.rendering.tree.MAX_NESTING
+import dev.marzahn.gloriana.ui.rendering.tree.RenderTree
+import dev.marzahn.gloriana.ui.rendering.tree.markdownNesting
 
 fun parseFieldMarkup(source: String): List<FieldBlock> {
   if (markdownNesting(source) > MAX_NESTING) return listOf(FieldBlock.AsWritten(source))
-  val writtenMarker = "data-written-${Random.nextLong().toULong().toString(radix = 16)}"
+  val writtenMarker = deterministicMarker(source)
   val rawText = liftRawTextElements(source, writtenMarker)
   val html = markdownToHtml(rawText.source, writtenMarker)
-  return FieldBlocks(writtenMarker).blocks(writtenTree(html, rawText.elements))
+  val tree = RenderTree.parsePositionedHtml(html)
+  return FieldBlocks(writtenMarker).blocks(writtenTree(tree, rawText.elements))
 }
 
-
-private val HeadingLevels = (1..6).associateBy { "h$it" }
-private val PassThroughBlocks = setOf("p", "div", "center", "li", "summary")
-
-private val StructuralBlocks: Map<String, FieldBlocks.(Part.Tag) -> List<FieldBlock>> = mapOf(
-  "hr" to { listOf(FieldBlock.Rule) },
-  "ul" to { listOf(itemList(it, ordered = false)) },
-  "ol" to { listOf(itemList(it, ordered = true)) },
-  "blockquote" to { listOf(FieldBlock.Quote(blocks(it.children))) },
-  "pre" to { listOf(preformatted(it)) },
-  "details" to { details(it) },
-)
-
-internal val BlockTags = HeadingLevels.keys + PassThroughBlocks + StructuralBlocks.keys
+private fun deterministicMarker(source: String): String =
+  generateSequence(0) { it + 1 }.map { "data-written-$it" }.first { it !in source }
 
 internal class FieldBlocks(private val writtenMarker: String) {
   private val inlines = FieldInlines(writtenMarker)
@@ -66,35 +55,45 @@ internal class FieldBlocks(private val writtenMarker: String) {
 
   private fun block(tag: Part.Tag): List<FieldBlock> {
     val level = HeadingLevels[tag.name]
-    val structural = StructuralBlocks[tag.name]
+    val structural = StructuralBlocksByTag[tag.name]
     return when {
       level != null -> inlines.of(tag.children).liftedImages().blocks { FieldBlock.Heading(level, it) }
-      structural != null -> structural(tag)
+      structural != null -> structuralBlock(structural, tag)
       else -> blocks(tag.children)
     }
   }
 
-  fun preformatted(tag: Part.Tag): FieldBlock {
+  private fun structuralBlock(kind: StructuralBlock, tag: Part.Tag): List<FieldBlock> = when (kind) {
+    StructuralBlock.Rule -> listOf(FieldBlock.Rule)
+    StructuralBlock.UnorderedList -> listOf(itemList(tag, ordered = false))
+    StructuralBlock.OrderedList -> listOf(itemList(tag, ordered = true))
+    StructuralBlock.Quote -> listOf(FieldBlock.Quote(blocks(tag.children)))
+    StructuralBlock.Preformatted -> listOf(preformatted(tag))
+    StructuralBlock.Details -> details(tag)
+  }
+
+  private fun preformatted(tag: Part.Tag): FieldBlock {
     val text = plainText(tag.children).removeSuffix("\n")
     return if (writtenMarker in tag.attributes) FieldBlock.AsWritten(text) else FieldBlock.Preformatted(text)
   }
 
-  fun itemList(tag: Part.Tag, ordered: Boolean): FieldBlock.ItemList = FieldBlock.ItemList(
+  private fun itemList(tag: Part.Tag, ordered: Boolean): FieldBlock.ItemList = FieldBlock.ItemList(
     ordered = ordered,
     start = tag.attribute("start").toIntOrNull() ?: 1,
     items = tag.children.filterIsInstance<Part.Tag>().filter { it.name == "li" }.map(::listItem),
   )
 
   private fun listItem(item: Part.Tag): ListItem {
-    val (boxes, content) = item.children.partition { it is Part.Tag && it.isCheckbox() }
-    val box = boxes.filterIsInstance<Part.Tag>().firstOrNull()
+    val box = item.children.filterIsInstance<Part.Tag>().firstOrNull(Part.Tag::isCheckbox)
+    val content = if (box == null) item.children else item.children.filterNot { it === box }
     val mark = box?.let { if ("checked" in it.attributes) TaskMark.Done else TaskMark.Open }
     return ListItem(mark, blocks(content))
   }
 
-  fun details(tag: Part.Tag): List<FieldBlock> {
-    val (summaries, body) = tag.children.partition { it is Part.Tag && it.name == "summary" }
-    val summary = summaries.filterIsInstance<Part.Tag>().firstOrNull()?.let { inlines.of(it.children).liftedImages() }
+  private fun details(tag: Part.Tag): List<FieldBlock> {
+    val summaryTag = tag.children.filterIsInstance<Part.Tag>().firstOrNull { it.name == "summary" }
+    val body = if (summaryTag == null) tag.children else tag.children.filterNot { it === summaryTag }
+    val summary = summaryTag?.let { inlines.of(it.children).liftedImages() }
     return summary?.pictures.orEmpty() + FieldBlock.Details(summary?.words.orEmpty(), blocks(body))
   }
 }
@@ -103,4 +102,3 @@ private fun Part.Tag.isCheckbox(): Boolean = name == "input" && attribute("type"
 
 private fun Part.Tag.holdsBlocks(): Boolean =
   children.any { it is Part.Tag && (it.name in BlockTags || it.holdsBlocks()) }
-

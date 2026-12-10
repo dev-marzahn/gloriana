@@ -1,0 +1,9 @@
+{
+  "sillyTavernVersion": "1.19.1",
+  "fixture": "native-html-css",
+  "expectedTier": "native",
+  "greetingHtml": "<div id=\"status-card\" class=\"custom-panel\" data-fixture=\"native\" style=\"background-color: #1f2937; color: #f9fafb; padding: 12px; margin: 4px; border: 1px solid #4b5563; border-radius: 8px;\"><h3 style=\"color: #93c5fd; text-align: center;\">Harbour Ledger</h3><p style=\"font-size: 0.95em;\"><b>Vessel:</b> <i>Northwind</i> · <span style=\"color: #86efac; font-weight: bold;\">Ready</span> · <mark>Berth 4</mark></p><hr><table><thead><tr><th align=\"left\">Store</th><th align=\"right\">Count</th></tr></thead><tbody><tr><td>Lantern oil</td><td align=\"right\"><code>14</code></td></tr><tr><td>Salt rations</td><td align=\"right\"><code>28</code></td></tr></tbody></table><details><summary>Status</summary><p style=\"font-style: italic; text-decoration: underline;\">Hull checked at dawn; <s>two</s> zero leaks.</p></details></div>",
+  "greetingText": "Harbour Ledger\n\nVessel: Northwind · Ready · Berth 4\n\nStore\tCount\nLantern oil\t14\nSalt rations\t28\nStatus",
+  "regexOutputs": [],
+  "pageErrors": []
+}

@@ -1,0 +1,349 @@
+package dev.marzahn.gloriana.ui.regexscripts
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.marzahn.gloriana.logic.regexscripts.FindRegexProblem
+import dev.marzahn.gloriana.logic.regexscripts.FindRegexValidation
+import dev.marzahn.gloriana.logic.regexscripts.export.regexScriptExportName
+import dev.marzahn.gloriana.logic.regexscripts.storage.RegexScript
+import dev.marzahn.gloriana.ui.components.BackButtonShown
+import dev.marzahn.gloriana.ui.components.DetailHeader
+import dev.marzahn.gloriana.ui.components.DetailPage
+import dev.marzahn.gloriana.ui.components.DetailSkeleton
+import dev.marzahn.gloriana.ui.components.GlorianaMoreMenu
+import dev.marzahn.gloriana.ui.components.MenuItem
+import dev.marzahn.gloriana.ui.components.PageBack
+import dev.marzahn.gloriana.ui.components.PageName
+import dev.marzahn.gloriana.ui.components.SkeletonHeader
+import dev.marzahn.gloriana.ui.files.SavedFileType
+import dev.marzahn.gloriana.ui.files.proposedFileName
+import dev.marzahn.gloriana.ui.files.rememberFileSaver
+import dev.marzahn.gloriana.ui.navigation.LocalShellNavigator
+import dev.marzahn.gloriana.ui.resources.Res
+import dev.marzahn.gloriana.ui.resources.delete
+import dev.marzahn.gloriana.ui.resources.ic_delete
+import dev.marzahn.gloriana.ui.resources.new_regex_set
+import dev.marzahn.gloriana.ui.resources.regex_replacement_more
+import dev.marzahn.gloriana.ui.resources.regex_replacement_new
+import dev.marzahn.gloriana.ui.resources.regex_replacement_not_saved_in
+import dev.marzahn.gloriana.ui.resources.regex_replacement_place_of
+import dev.marzahn.gloriana.ui.theme.GlorianaTheme
+import kotlinx.coroutines.launch
+import org.jetbrains.compose.resources.stringResource
+
+internal enum class ReplacementField { Name, Find, MinDepth, MaxDepth }
+
+internal data class ReplacementErrors(
+  val nameMissing: Boolean = false,
+  val findMissing: Boolean = false,
+  val badFindProblem: FindRegexProblem? = null,
+  val minDepthInvalid: Boolean = false,
+  val maxDepthInvalid: Boolean = false,
+  val maxUnderMin: Boolean = false,
+) {
+  val firstBadField: ReplacementField?
+    get() = when {
+      nameMissing -> ReplacementField.Name
+      findMissing || badFindProblem != null -> ReplacementField.Find
+      minDepthInvalid -> ReplacementField.MinDepth
+      maxDepthInvalid || maxUnderMin -> ReplacementField.MaxDepth
+      else -> null
+    }
+}
+
+internal class ReplacementPage(
+  val setPage: RegexSetPageState.Shown,
+  val script: RegexScript,
+) {
+  val isNew: Boolean get() = script.id !in setPage.storedScriptIds
+
+  val place: Int get() = setPage.draft.scripts.indexOfFirst { it.id == script.id } + 1
+
+  val total: Int get() = setPage.draft.scripts.size
+}
+
+@Composable
+internal fun RegexReplacementScreen(route: RegexReplacementRoute, modifier: Modifier = Modifier) {
+  val viewModel = rememberRegexSetPage(route)
+  val navigator = LocalShellNavigator.current
+  val destination = route.from.destination
+  LaunchedEffect(viewModel, destination) {
+    viewModel.saveRefused.collect { refusal ->
+      if (refusal is RegexSetSaveRefusal.NoSetName) navigator.pop(destination)
+    }
+  }
+  val state by viewModel.state.collectAsStateWithLifecycle()
+  val shown = state as? RegexSetPageState.Shown
+  val inDraft = shown?.draft?.scripts?.any { it.id == route.scriptId } == true
+  LaunchedEffect(route, inDraft) {
+    if (route.isNew && inDraft) navigator.replaceWithoutAsking(destination, route, route.copy(isNew = false))
+  }
+  val script = shown?.draft?.scripts?.firstOrNull { it.id == route.scriptId }
+    ?: if (route.isNew && shown != null) blankRegexScript(route.scriptId) else null
+  val saver = rememberFileSaver { target ->
+    viewModel.on(RegexSetIntent.ExportScript(route.scriptId, target))
+  }
+  val page = shown?.let { s -> script?.let { ReplacementPage(s, it) } }
+  RegexReplacementContent(
+    page = page,
+    onLeave = { navigator.pop(destination) },
+    onIntent = viewModel::on,
+    validateFind = viewModel::validateFind,
+    onExport = {
+      script?.let {
+        val fileName = proposedFileName(regexScriptExportName(it.scriptName), SavedFileType.Json)
+        saver.choose(fileName, SavedFileType.Json)
+      }
+    },
+    modifier = modifier,
+  )
+}
+
+@Composable
+internal fun RegexReplacementContent(
+  page: ReplacementPage?,
+  onLeave: () -> Unit,
+  onIntent: (RegexSetIntent) -> Unit,
+  validateFind: suspend (String) -> FindRegexValidation,
+  onExport: () -> Unit,
+  modifier: Modifier = Modifier,
+) {
+  val setTitle = page?.setPage?.shownName?.ifEmpty { stringResource(Res.string.new_regex_set) }.orEmpty()
+  DetailPage(PageBack(setTitle, onLeave, BackButtonShown.OnEveryWidth), modifier) {
+    if (page == null) {
+      DetailSkeleton(SkeletonHeader.None, buttons = 1)
+    } else {
+      ReplacementPageBody(page, setTitle, onLeave, onIntent, validateFind, onExport)
+    }
+  }
+}
+
+@Composable
+private fun ReplacementPageBody(
+  page: ReplacementPage,
+  setTitle: String,
+  onLeave: () -> Unit,
+  onIntent: (RegexSetIntent) -> Unit,
+  validateFind: suspend (String) -> FindRegexValidation,
+  onExport: () -> Unit,
+) {
+  val script = page.script
+  val enabled = !page.setPage.session.isSaving
+  val spacing = GlorianaTheme.spacing
+  val scope = rememberCoroutineScope()
+  val focusRequesters = remember { ReplacementField.entries.associateWith { FocusRequester() } }
+  var minDepthText by rememberSaveable(script.id) { mutableStateOf(script.minDepth?.toString().orEmpty()) }
+  var maxDepthText by rememberSaveable(script.id) { mutableStateOf(script.maxDepth?.toString().orEmpty()) }
+  var trimText by rememberSaveable(script.id) { mutableStateOf(script.trimStrings.joinToString("\n")) }
+  var errors by remember(script.id) { mutableStateOf(ReplacementErrors()) }
+  var showTimingPicker by rememberSaveable(script.id) { mutableStateOf(false) }
+  val update = { changed: RegexScript -> onIntent(RegexSetIntent.UpdateScript(changed)) }
+  Column(verticalArrangement = Arrangement.spacedBy(spacing.s16)) {
+    ReplacementHeader(page, setTitle, enabled, onLeave, onIntent, onExport)
+    RegexSetSaveButton(page.setPage) {
+      scope.launch {
+        val checked = validateReplacement(script, minDepthText, maxDepthText, validateFind)
+        errors = checked
+        checked.firstBadField?.let { focusRequesters[it]?.requestFocus() } ?: onIntent(RegexSetIntent.Save)
+      }
+    }
+    RegexSetSaveNote(page.setPage)
+    RegexSetExportNote(page.setPage.export, onExport, { onIntent(RegexSetIntent.DismissExportNote) })
+    ReplacementFormPanels(
+      script = script,
+      trimText = trimText,
+      minDepthText = minDepthText,
+      maxDepthText = maxDepthText,
+      errors = errors,
+      enabled = enabled,
+      focusRequesters = focusRequesters,
+      onUpdate = update,
+      onErrorsChange = { errors = it },
+      onTrimChange = { text ->
+        trimText = text
+        update(script.copy(trimStrings = text.lines().filter(String::isNotEmpty)))
+      },
+      onMinChange = { minDepthText = it; applyDepthEdit(script, DepthBound.Min, it, onIntent, update) },
+      onMaxChange = { maxDepthText = it; applyDepthEdit(script, DepthBound.Max, it, onIntent, update) },
+      onOpenTiming = { showTimingPicker = true },
+    )
+  }
+  if (showTimingPicker) {
+    TimingPickerDialog(
+      current = script.timing,
+      replacementName = script.scriptName,
+      onSelect = { timing -> update(script.withTiming(timing)) },
+      onDismiss = { showTimingPicker = false },
+    )
+  }
+}
+
+private fun applyDepthEdit(
+  script: RegexScript,
+  bound: DepthBound,
+  text: String,
+  onIntent: (RegexSetIntent) -> Unit,
+  onUpdate: (RegexScript) -> Unit,
+) {
+  val parsed = parseWholeNumberOrNull(text)
+  onIntent(RegexSetIntent.SetDepthValidity(script.id, bound, parsed != null))
+  if (parsed != null) {
+    val updated = when (bound) {
+      DepthBound.Min -> script.copy(minDepth = parsed.value)
+      DepthBound.Max -> script.copy(maxDepth = parsed.value)
+    }
+    onUpdate(updated)
+  }
+}
+
+@Composable
+private fun ReplacementFormPanels(
+  script: RegexScript,
+  trimText: String,
+  minDepthText: String,
+  maxDepthText: String,
+  errors: ReplacementErrors,
+  enabled: Boolean,
+  focusRequesters: Map<ReplacementField, FocusRequester>,
+  onUpdate: (RegexScript) -> Unit,
+  onErrorsChange: (ReplacementErrors) -> Unit,
+  onTrimChange: (String) -> Unit,
+  onMinChange: (String) -> Unit,
+  onMaxChange: (String) -> Unit,
+  onOpenTiming: () -> Unit,
+) {
+  Column(verticalArrangement = Arrangement.spacedBy(GlorianaTheme.spacing.s24)) {
+    FindAndReplacePanel(
+      script = script,
+      trimText = trimText,
+      errors = errors,
+      enabled = enabled,
+      nameFocus = focusRequesters.getValue(ReplacementField.Name),
+      findFocus = focusRequesters.getValue(ReplacementField.Find),
+      onUpdate = { changed ->
+        onErrorsChange(
+          errors.copy(
+            nameMissing = errors.nameMissing && changed.scriptName == script.scriptName,
+            findMissing = errors.findMissing && changed.findRegex == script.findRegex,
+            badFindProblem = if (changed.findRegex == script.findRegex) errors.badFindProblem else null,
+          ),
+        )
+        onUpdate(changed)
+      },
+      onTrimChange = onTrimChange,
+    )
+    WhereItRunsPanel(script, enabled, onUpdate, onOpenTiming)
+    DepthAndMacrosPanel(
+      script = script,
+      minDepthText = minDepthText,
+      maxDepthText = maxDepthText,
+      errors = errors,
+      enabled = enabled,
+      minFocus = focusRequesters.getValue(ReplacementField.MinDepth),
+      maxFocus = focusRequesters.getValue(ReplacementField.MaxDepth),
+      onMinChange = { text ->
+        onMinChange(text)
+        onErrorsChange(errors.copy(minDepthInvalid = false, maxUnderMin = false))
+      },
+      onMaxChange = { text ->
+        onMaxChange(text)
+        onErrorsChange(errors.copy(maxDepthInvalid = false, maxUnderMin = false))
+      },
+      onSubstituteChange = { mode -> onUpdate(script.copy(substituteRegex = mode.code)) },
+    )
+  }
+}
+
+@Composable
+private fun ReplacementHeader(
+  page: ReplacementPage,
+  setTitle: String,
+  enabled: Boolean,
+  onLeave: () -> Unit,
+  onIntent: (RegexSetIntent) -> Unit,
+  onExport: () -> Unit,
+) {
+  val script = page.script
+  DetailHeader(
+    tile = {},
+    name = PageName.of(script.scriptName.trim(), stringResource(Res.string.regex_replacement_new)),
+    meta = {
+      val metaText = if (page.isNew) {
+        stringResource(Res.string.regex_replacement_not_saved_in, setTitle)
+      } else {
+        stringResource(Res.string.regex_replacement_place_of, page.place, page.total, setTitle)
+      }
+      Text(metaText, style = GlorianaTheme.type.material.bodyMedium, color = GlorianaTheme.colors.textMuted)
+    },
+    actions = {
+      val items = buildList {
+        if (!page.isNew) {
+          add(regexExportMenuItem(page.setPage.export, hasChanges = page.setPage.hasChanges, onExport = onExport))
+        }
+        add(
+          MenuItem(
+            stringResource(Res.string.delete),
+            Res.drawable.ic_delete,
+            onClick = {
+              onIntent(RegexSetIntent.Edit(RegexSetEdit.DeleteScript(script.id)))
+              onLeave()
+            },
+            enabled = enabled,
+          ),
+        )
+      }
+      GlorianaMoreMenu(stringResource(Res.string.regex_replacement_more), items)
+    },
+  )
+}
+
+internal data class ParsedOptionalInt(val value: Int?)
+
+internal fun parseWholeNumberOrNull(text: String): ParsedOptionalInt? {
+  val trimmed = text.trim()
+  return when {
+    trimmed.isEmpty() -> ParsedOptionalInt(null)
+    else -> trimmed.toIntOrNull()?.takeIf { it >= 0 }?.let(::ParsedOptionalInt)
+  }
+}
+
+internal suspend fun validateReplacement(
+  script: RegexScript,
+  minDepthText: String,
+  maxDepthText: String,
+  validateFind: suspend (String) -> FindRegexValidation,
+): ReplacementErrors {
+  val nameMissing = script.scriptName.isBlank()
+  val findMissing = script.findRegex.isBlank()
+  val badFindProblem = if (findMissing) {
+    null
+  } else {
+    when (val validation = validateFind(script.findRegex)) {
+      FindRegexValidation.Valid -> null
+      is FindRegexValidation.Invalid -> validation.problem
+    }
+  }
+  val parsedMin = parseWholeNumberOrNull(minDepthText)
+  val parsedMax = parseWholeNumberOrNull(maxDepthText)
+  val maxUnderMin = parsedMin?.value != null && parsedMax?.value != null && parsedMax.value < parsedMin.value
+  return ReplacementErrors(
+    nameMissing = nameMissing,
+    findMissing = findMissing,
+    badFindProblem = badFindProblem,
+    minDepthInvalid = parsedMin == null,
+    maxDepthInvalid = parsedMax == null,
+    maxUnderMin = maxUnderMin,
+  )
+}

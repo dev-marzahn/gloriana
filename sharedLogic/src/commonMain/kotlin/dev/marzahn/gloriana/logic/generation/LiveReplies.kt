@@ -3,6 +3,7 @@ package dev.marzahn.gloriana.logic.generation
 import dev.marzahn.gloriana.logic.chat.ChatMessage
 import dev.marzahn.gloriana.logic.chat.ReplyDraft
 import dev.marzahn.gloriana.logic.chat.ReplyText
+import dev.marzahn.gloriana.logic.contextlog.RegexRewriteLog
 import dev.marzahn.gloriana.logic.contextlog.RequestKind
 import dev.marzahn.gloriana.logic.prompt.PromptAsk
 import dev.marzahn.gloriana.logic.storage.SummaryLeftOutEvents
@@ -47,8 +48,12 @@ internal sealed class RunningGeneration(val chatId: Uuid, val material: ReplyMat
 
 internal class RemovalClaim(val discarded: RunningReply?)
 
-internal class RunningReply(chatId: Uuid, val draft: ReplyDraft, material: ReplyMaterial) :
-  RunningGeneration(chatId, material) {
+internal class RunningReply(
+  chatId: Uuid,
+  val draft: ReplyDraft,
+  material: ReplyMaterial,
+  val sentRewrites: RegexRewriteLog,
+) : RunningGeneration(chatId, material) {
   val kind: ReplyKind = draft.kind.replyKind
 
   override val ask = draft.kind.ask

@@ -129,6 +129,7 @@ internal class GenerationRun(
     )
     live.leftOut.report(generation.chatId, material.preset.id.takeIf { prompt.summaryLeftOut })
     capture.sent(generation.sent(source, moment, history.greetingId(), prompt))
+    if (generation is RunningReply) contextLogs.recordRegexRewrite(capture.id, generation.sentRewrites)
     generation.sentAs(capture.id)
     val sections = prompt.promptSections
     val streamed = when (generation) {

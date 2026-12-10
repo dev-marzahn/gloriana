@@ -47,6 +47,17 @@ import dev.marzahn.gloriana.logic.presets.storage.PresetDao
 import dev.marzahn.gloriana.logic.presets.storage.PresetEntity
 import dev.marzahn.gloriana.logic.presets.storage.PresetEntryEntity
 import dev.marzahn.gloriana.logic.presets.storage.PresetGroupEntity
+import dev.marzahn.gloriana.logic.regexscripts.storage.AddRegexTargetConsent
+import dev.marzahn.gloriana.logic.regexscripts.storage.ChatRegexSetEntity
+import dev.marzahn.gloriana.logic.regexscripts.storage.RegexScriptEntity
+import dev.marzahn.gloriana.logic.regexscripts.storage.RegexSetDao
+import dev.marzahn.gloriana.logic.regexscripts.storage.RegexSetEntity
+import dev.marzahn.gloriana.logic.regexscripts.storage.ReplaceRegexScriptsWithSets
+import dev.marzahn.gloriana.logic.rendering.storage.ChatBlockStateEntity
+import dev.marzahn.gloriana.logic.rendering.storage.ChatScriptsAllowedEntity
+import dev.marzahn.gloriana.logic.rendering.storage.ChatTierOverrideEntity
+import dev.marzahn.gloriana.logic.rendering.storage.MessageTierOverrideEntity
+import dev.marzahn.gloriana.logic.rendering.storage.RenderingStorageDao
 import dev.marzahn.gloriana.logic.settings.storage.LibrarySettingDao
 import dev.marzahn.gloriana.logic.settings.storage.LibrarySettingEntity
 import dev.marzahn.gloriana.logic.summary.storage.SnippetDao
@@ -60,7 +71,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 
 internal const val DATABASE_FILE_NAME = "library.db"
-internal const val DATABASE_VERSION = 16
+internal const val DATABASE_VERSION = 19
 
 @Database(
   entities = [
@@ -86,6 +97,13 @@ internal const val DATABASE_VERSION = 16
     ChatVariableEntity::class,
     GlobalVariableEntity::class,
     SnippetEntity::class,
+    RegexSetEntity::class,
+    RegexScriptEntity::class,
+    ChatRegexSetEntity::class,
+    MessageTierOverrideEntity::class,
+    ChatTierOverrideEntity::class,
+    ChatScriptsAllowedEntity::class,
+    ChatBlockStateEntity::class,
   ],
   version = DATABASE_VERSION,
 )
@@ -124,6 +142,10 @@ abstract class GlorianaDatabase : RoomDatabase() {
   internal abstract fun variableDao(): VariableDao
 
   internal abstract fun snippetDao(): SnippetDao
+
+  internal abstract fun regexSetDao(): RegexSetDao
+
+  internal abstract fun renderingStorageDao(): RenderingStorageDao
 }
 
 internal val migrations: List<Migration> =
@@ -143,6 +165,9 @@ internal val migrations: List<Migration> =
     AddSnippets,
     StoreSnippetStaleMark,
     AddPersonaAvatar,
+    AddAdvancedRendering,
+    AddRegexTargetConsent,
+    ReplaceRegexScriptsWithSets,
   )
 
 internal fun RoomDatabase.Builder<GlorianaDatabase>.buildGlorianaDatabase(

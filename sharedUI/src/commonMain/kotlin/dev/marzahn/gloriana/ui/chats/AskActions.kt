@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import dev.marzahn.gloriana.logic.rendering.storage.RenderingTier
 import dev.marzahn.gloriana.ui.components.ButtonKind
 import dev.marzahn.gloriana.ui.components.Confirmation
 import dev.marzahn.gloriana.ui.components.GlorianaButton
@@ -50,6 +51,7 @@ class AskActions(
   val onPassphrase: (PassphraseIntent) -> Unit,
   val onConfirmDeleteMessages: () -> Unit,
   val onDiscardEdit: () -> Unit,
+  val onSetMessageTierOverride: (Uuid, RenderingTier?) -> Unit,
 ) {
   fun beforeSendWith(first: () -> Unit) = AskActions(
     onDismiss = onDismiss,
@@ -63,6 +65,7 @@ class AskActions(
     onPassphrase = onPassphrase,
     onConfirmDeleteMessages = onConfirmDeleteMessages,
     onDiscardEdit = onDiscardEdit,
+    onSetMessageTierOverride = onSetMessageTierOverride,
   )
 }
 
@@ -105,6 +108,12 @@ internal fun ChatAskShown(ask: ChatAsk, page: ChatPage, actions: AskActions) {
     ChatAsk.DiscardEdit -> GlorianaConfirmation(
       discardConfirmation(stringResource(Res.string.discard_edit_title), stringResource(Res.string.discard_edit_text)),
       onConfirm = actions.onDiscardEdit,
+      onDismiss = actions.onDismiss,
+    )
+    is ChatAsk.DrawMessage -> DrawMessageSheet(
+      current = page.display.messageOverrides[ask.messageId],
+      chatOverride = page.display.chatOverride,
+      onPick = { tier -> actions.onSetMessageTierOverride(ask.messageId, tier) },
       onDismiss = actions.onDismiss,
     )
   }

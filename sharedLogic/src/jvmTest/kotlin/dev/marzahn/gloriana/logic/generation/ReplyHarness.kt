@@ -6,6 +6,7 @@ import dev.marzahn.gloriana.logic.characters.CharacterDeletes
 import dev.marzahn.gloriana.logic.characters.CharacterLookup
 import dev.marzahn.gloriana.logic.chat.Chat
 import dev.marzahn.gloriana.logic.chat.ChatLibrary
+import dev.marzahn.gloriana.logic.chat.ChatLookup
 import dev.marzahn.gloriana.logic.chat.storage.ChatSummaryMessages
 import dev.marzahn.gloriana.logic.chat.LeftoverDraftsAtStart
 import dev.marzahn.gloriana.logic.connection.ApiFormat
@@ -22,10 +23,19 @@ import dev.marzahn.gloriana.logic.connection.api.TEST_KEY
 import dev.marzahn.gloriana.logic.connection.api.VaultModelApi
 import dev.marzahn.gloriana.logic.lorebook.LorebookLibrary
 import dev.marzahn.gloriana.logic.prompt.PromptAssembly
+import dev.marzahn.gloriana.logic.regexscripts.ChatMacroContexts
+import dev.marzahn.gloriana.logic.regexscripts.ChatRegexScripts
+import dev.marzahn.gloriana.logic.regexscripts.MessageRegexRewriter
+import dev.marzahn.gloriana.logic.regexscripts.storage.RegexSetRepository
+import dev.marzahn.gloriana.logic.template.engine.QuickJsScriptEngine
+import dev.marzahn.gloriana.logic.template.engine.ScriptEngine
+import dev.marzahn.gloriana.logic.template.engine.ScriptSession
+import kotlinx.coroutines.Dispatchers
 import dev.marzahn.gloriana.logic.prompt.macros.fixedMoments
 import dev.marzahn.gloriana.logic.settings.LibrarySettings
 import dev.marzahn.gloriana.logic.storage.ChatsWithCharacter
 import dev.marzahn.gloriana.logic.storage.DatabaseOpenedAtStart
+import dev.marzahn.gloriana.logic.storage.Tombstones
 import dev.marzahn.gloriana.logic.storage.UpdatedAtClock
 import dev.marzahn.gloriana.logic.storage.UuidV7IdFactory
 import dev.marzahn.gloriana.logic.summary.SnippetRepository
@@ -191,6 +201,42 @@ internal class ReplyHarness(
     tasks,
     log,
   )
+  val regexSetRepository = RegexSetRepository(
+    library.database,
+    library.database.regexSetDao(),
+    ChatLookup(library.database.chatDao()),
+    UpdatedAtClock(),
+    Tombstones(library.database, UpdatedAtClock()),
+  )
+  private val chatRegexScripts = ChatRegexScripts(regexSetRepository)
+  private val regexEngine = ScriptEngine { limits ->
+    val generous = 5.seconds
+    val session = QuickJsScriptEngine(Dispatchers.Default).open(
+      limits.copy(perCall = maxOf(limits.perCall, generous), perTask = maxOf(limits.perTask, 30.seconds)),
+    )
+    object : ScriptSession by session {
+      override suspend fun regex(pattern: String, flags: String, text: String, limit: Duration) =
+        session.regex(pattern, flags, text, maxOf(limit, generous))
+
+      override suspend fun regexMatches(pattern: String, flags: String, text: String, limit: Duration) =
+        session.regexMatches(pattern, flags, text, maxOf(limit, generous))
+    }
+  }
+  internal val regexRewriter = MessageRegexRewriter(
+    engine = regexEngine,
+    scripts = chatRegexScripts,
+    macroContexts = ChatMacroContexts(
+      chats = library.repository,
+      characters = CharacterLookup(library.database.characterDao()),
+      personas = library.personas.prompts,
+      moments = fixedMoments,
+      variables = library.variables,
+    ),
+    log = log,
+  ).also { rewriter ->
+    library.editTransform = rewriter
+    library.receiveTransform = rewriter
+  }
   val preparation = ReplyPreparation(
     library.repository,
     CharacterLookup(library.database.characterDao()),
@@ -201,6 +247,7 @@ internal class ReplyHarness(
     SecretsCheck(connections.vault),
     lorebooks.repository,
     lorebooks.timedStates,
+    chatRegexScripts,
   )
   val generations = GenerationRun(
     library.repository,
@@ -215,7 +262,14 @@ internal class ReplyHarness(
     live,
   )
   private val starts = GenerationStarts(preparation, tasks, live)
-  private val replyRun = ReplyRun(generations, library.replyRows, live, log, summaryScheduler)
+  private val replyRun = ReplyRun(
+    generations,
+    library.replyRows,
+    live,
+    log,
+    summaryScheduler,
+    library.contextLogs,
+  )
   val writer = ReplyWriter(
     library.repository,
     starts,
@@ -227,6 +281,7 @@ internal class ReplyHarness(
     library.variables,
     summaryScheduler,
     snippets,
+    regexRewriter,
   )
   private val impersonationRun = ImpersonationRun(generations, live, library.assemblyWrites, log)
   val impersonations = ImpersonationWriter(starts, impersonationRun, live)

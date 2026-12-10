@@ -3,6 +3,8 @@ package dev.marzahn.gloriana.ui.chats
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import dev.marzahn.gloriana.logic.app.ProblemLog
+import dev.marzahn.gloriana.logic.app.failingAs
 import dev.marzahn.gloriana.logic.chat.ChatRepository
 import dev.marzahn.gloriana.logic.chat.MessageActions
 import dev.marzahn.gloriana.logic.chat.fork.ChatFork
@@ -12,6 +14,11 @@ import dev.marzahn.gloriana.logic.generation.ImpersonationWriter
 import dev.marzahn.gloriana.logic.generation.MessageRemovals
 import dev.marzahn.gloriana.logic.generation.ReplyWriter
 import dev.marzahn.gloriana.logic.keys.KeyVault
+import dev.marzahn.gloriana.logic.rendering.storage.BlockKind
+import dev.marzahn.gloriana.logic.rendering.storage.BlockStateRepository
+import dev.marzahn.gloriana.logic.rendering.storage.ChatScriptsAllowed
+import dev.marzahn.gloriana.logic.rendering.storage.RenderingTier
+import dev.marzahn.gloriana.logic.rendering.storage.TierOverrideRepository
 import dev.marzahn.gloriana.logic.summary.SummaryScheduler
 import dev.marzahn.gloriana.ui.connections.ConnectionRoute
 import dev.marzahn.gloriana.ui.connections.PassphraseIntent
@@ -65,6 +72,8 @@ sealed interface ChatAsk {
   ) : ChatAsk
 
   data object DiscardEdit : ChatAsk
+
+  data class DrawMessage(val messageId: Uuid, val saving: Boolean = false) : ChatAsk
 }
 
 enum class RenameFailure { StorageFull, Failed }
@@ -133,6 +142,18 @@ sealed interface ChatIntent {
   data object DismissSummaryFailure : Summary
 
   data object DismissPresetSummaryWarning : Summary
+
+  sealed interface Display : OnPage
+
+  sealed interface DrawWrite : Display
+
+  data class SetChatTierOverride(val tier: RenderingTier?) : DrawWrite
+
+  data class SetChatScriptsAllowed(val allowed: Boolean) : DrawWrite
+
+  data object RunChatScripts : DrawWrite
+
+  data class SetBlockOpen(val kind: BlockKind, val open: Boolean) : Display
 }
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -146,6 +167,10 @@ class ChatViewModel(
   private val lorebooks: ChatLorebookEdits,
   private val dismissals: SummaryWarningDismissals,
   private val summaryScheduler: SummaryScheduler,
+  private val tierOverrides: TierOverrideRepository,
+  private val chatScriptsAllowed: ChatScriptsAllowed,
+  private val blockStates: BlockStateRepository,
+  private val problems: ProblemLog,
   pages: ChatPageSource,
   chatFork: ChatFork,
   messageActions: MessageActions,
@@ -171,6 +196,8 @@ class ChatViewModel(
       removals,
       replies,
       chatFork,
+      tierOverrides,
+      chatScriptsAllowed,
       impersonations,
       drafts,
       prompts,
@@ -236,6 +263,7 @@ class ChatViewModel(
       intent is ChatIntent.Lorebooks -> onLorebooks(page, intent)
       intent is ChatIntent.Renaming -> renamer.on(page, intent)
       intent is ChatIntent.Summary -> onSummary(page, intent)
+      intent is ChatIntent.Display -> onDisplay(page, intent)
       page.writing -> Unit
       intent is ChatIntent.Export -> export(id, intent.target)
       intent == ChatIntent.AskToDelete -> deletion.ask()
@@ -263,6 +291,17 @@ class ChatViewModel(
     }
   }
 
+  private fun onDisplay(page: ChatPage, intent: ChatIntent.Display) {
+    when (intent) {
+      is ChatIntent.DrawWrite -> work.drawOverrides.onDisplay(page, intent)
+      is ChatIntent.SetBlockOpen -> viewModelScope.launch {
+        failingAs({ problems.record("Block state could not be saved", it) }) {
+          blockStates.setOpen(page.chat.id, intent.kind, intent.open)
+        }
+      }
+    }
+  }
+
   private fun export(id: Uuid, target: SaveTarget) {
     prompts.note.value = null
     exports.runs.dismiss(id)
@@ -279,6 +318,7 @@ class ChatViewModel(
       is ChatAsk.ConfirmDelete -> if (!open.busy) prompts.ask.value = null
       is ChatAsk.Rename -> if (!open.saving) prompts.ask.value = null
       is ChatAsk.DeleteMessages -> if (!open.busy) prompts.ask.value = null
+      is ChatAsk.DrawMessage -> if (!open.saving) prompts.ask.value = null
       ChatAsk.DiscardEdit -> work.edits.keepEditing()
       is ChatAsk.Unlock -> sender.passphrase(PassphraseIntent.Cancel)
       ChatAsk.NoConnectionYet, ChatAsk.PickConnectionToSend -> {

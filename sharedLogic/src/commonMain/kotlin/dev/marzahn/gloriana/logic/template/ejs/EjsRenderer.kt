@@ -1,5 +1,6 @@
 package dev.marzahn.gloriana.logic.template.ejs
 
+import dev.marzahn.gloriana.logic.template.engine.RegexMatchesOutcome
 import dev.marzahn.gloriana.logic.template.engine.RegexOutcome
 import dev.marzahn.gloriana.logic.template.engine.ScriptEngine
 import dev.marzahn.gloriana.logic.template.engine.ScriptLimits
@@ -17,6 +18,9 @@ import kotlin.time.Duration.Companion.milliseconds
 
 class EjsRenderer internal constructor(private val engine: ScriptEngine, private val library: EjsLibrary) {
   fun forGeneration(context: EjsContext): EjsGeneration = EjsGeneration(engine, library, context)
+
+  suspend fun hasError(template: String, context: EjsContext, variables: Variables): Boolean =
+    EJS_TAG in template && forGeneration(context).use { it.render(template, variables) } is EjsResult.Failed
 
   companion object {
     val limits = ScriptLimits(perCall = 50.milliseconds, perTask = 500.milliseconds, memoryBytes = 32L * 1024 * 1024)
@@ -44,6 +48,13 @@ class EjsGeneration internal constructor(
 
   suspend fun regex(pattern: String, flags: String, text: String, limit: Duration): ScriptResult<RegexOutcome> =
     sessionForKeys().regex(pattern, flags, text, limit)
+
+  suspend fun regexMatches(
+    pattern: String,
+    flags: String,
+    text: String,
+    limit: Duration,
+  ): ScriptResult<RegexMatchesOutcome> = sessionForKeys().regexMatches(pattern, flags, text, limit)
 
   suspend fun render(field: String, variables: Variables): EjsResult =
     if (EJS_TAG in field) renderTags(field, variables) else EjsResult.Rendered(field, emptyList())

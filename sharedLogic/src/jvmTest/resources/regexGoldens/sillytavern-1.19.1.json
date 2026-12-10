@@ -1,0 +1,612 @@
+{
+  "sillyTavernVersion": "1.19.1",
+  "macros": {
+    "char": "Dr. A+B",
+    "user": "Ada"
+  },
+  "cases": [
+    {
+      "name": "placement-user-input",
+      "placement": 1,
+      "mode": "display",
+      "depth": null,
+      "input": "Hi [U]",
+      "script": {
+        "id": "golden-id",
+        "scriptName": "Golden",
+        "findRegex": "/\\[U\\]/g",
+        "replaceString": "<user>",
+        "trimStrings": [],
+        "placement": [
+          1
+        ],
+        "disabled": false,
+        "markdownOnly": true,
+        "promptOnly": false,
+        "runOnEdit": false,
+        "substituteRegex": 0,
+        "minDepth": null,
+        "maxDepth": null
+      },
+      "output": "Hi <user>"
+    },
+    {
+      "name": "placement-ai-output",
+      "placement": 2,
+      "mode": "display",
+      "depth": null,
+      "input": "Hi [A]",
+      "script": {
+        "id": "golden-id",
+        "scriptName": "Golden",
+        "findRegex": "/\\[A\\]/g",
+        "replaceString": "<ai>",
+        "trimStrings": [],
+        "placement": [
+          2
+        ],
+        "disabled": false,
+        "markdownOnly": true,
+        "promptOnly": false,
+        "runOnEdit": false,
+        "substituteRegex": 0,
+        "minDepth": null,
+        "maxDepth": null
+      },
+      "output": "Hi <ai>"
+    },
+    {
+      "name": "placement-world-info",
+      "placement": 5,
+      "mode": "prompt",
+      "depth": null,
+      "input": "Lore [W]",
+      "script": {
+        "id": "golden-id",
+        "scriptName": "Golden",
+        "findRegex": "/\\[W\\]/g",
+        "replaceString": "<lore>",
+        "trimStrings": [],
+        "placement": [
+          5
+        ],
+        "disabled": false,
+        "markdownOnly": false,
+        "promptOnly": true,
+        "runOnEdit": false,
+        "substituteRegex": 0,
+        "minDepth": null,
+        "maxDepth": null
+      },
+      "output": "Lore <lore>"
+    },
+    {
+      "name": "placement-reasoning",
+      "placement": 6,
+      "mode": "display",
+      "depth": null,
+      "input": "Think [R]",
+      "script": {
+        "id": "golden-id",
+        "scriptName": "Golden",
+        "findRegex": "/\\[R\\]/g",
+        "replaceString": "<thought>",
+        "trimStrings": [],
+        "placement": [
+          6
+        ],
+        "disabled": false,
+        "markdownOnly": true,
+        "promptOnly": false,
+        "runOnEdit": false,
+        "substituteRegex": 0,
+        "minDepth": null,
+        "maxDepth": null
+      },
+      "output": "Think <thought>"
+    },
+    {
+      "name": "flag-global",
+      "placement": 2,
+      "mode": "display",
+      "depth": null,
+      "input": "cat and cat",
+      "script": {
+        "id": "golden-id",
+        "scriptName": "Golden",
+        "findRegex": "/cat/g",
+        "replaceString": "dog",
+        "trimStrings": [],
+        "placement": [
+          2
+        ],
+        "disabled": false,
+        "markdownOnly": true,
+        "promptOnly": false,
+        "runOnEdit": false,
+        "substituteRegex": 0,
+        "minDepth": null,
+        "maxDepth": null
+      },
+      "output": "dog and dog"
+    },
+    {
+      "name": "flag-none",
+      "placement": 2,
+      "mode": "display",
+      "depth": null,
+      "input": "cat and cat",
+      "script": {
+        "id": "golden-id",
+        "scriptName": "Golden",
+        "findRegex": "/cat/",
+        "replaceString": "dog",
+        "trimStrings": [],
+        "placement": [
+          2
+        ],
+        "disabled": false,
+        "markdownOnly": true,
+        "promptOnly": false,
+        "runOnEdit": false,
+        "substituteRegex": 0,
+        "minDepth": null,
+        "maxDepth": null
+      },
+      "output": "dog and cat"
+    },
+    {
+      "name": "flag-case-insensitive",
+      "placement": 2,
+      "mode": "display",
+      "depth": null,
+      "input": "Cat and CAT",
+      "script": {
+        "id": "golden-id",
+        "scriptName": "Golden",
+        "findRegex": "/cat/gi",
+        "replaceString": "dog",
+        "trimStrings": [],
+        "placement": [
+          2
+        ],
+        "disabled": false,
+        "markdownOnly": true,
+        "promptOnly": false,
+        "runOnEdit": false,
+        "substituteRegex": 0,
+        "minDepth": null,
+        "maxDepth": null
+      },
+      "output": "dog and dog"
+    },
+    {
+      "name": "flag-multiline",
+      "placement": 2,
+      "mode": "display",
+      "depth": null,
+      "input": "line 1\nline 2",
+      "script": {
+        "id": "golden-id",
+        "scriptName": "Golden",
+        "findRegex": "/^line/gm",
+        "replaceString": "row",
+        "trimStrings": [],
+        "placement": [
+          2
+        ],
+        "disabled": false,
+        "markdownOnly": true,
+        "promptOnly": false,
+        "runOnEdit": false,
+        "substituteRegex": 0,
+        "minDepth": null,
+        "maxDepth": null
+      },
+      "output": "row 1\nrow 2"
+    },
+    {
+      "name": "flag-dotall",
+      "placement": 2,
+      "mode": "display",
+      "depth": null,
+      "input": "<tag>a\nb</tag>",
+      "script": {
+        "id": "golden-id",
+        "scriptName": "Golden",
+        "findRegex": "/<tag>(.*?)<\\/tag>/gs",
+        "replaceString": "[$1]",
+        "trimStrings": [],
+        "placement": [
+          2
+        ],
+        "disabled": false,
+        "markdownOnly": true,
+        "promptOnly": false,
+        "runOnEdit": false,
+        "substituteRegex": 0,
+        "minDepth": null,
+        "maxDepth": null
+      },
+      "output": "[a\nb]"
+    },
+    {
+      "name": "flag-unicode",
+      "placement": 2,
+      "mode": "display",
+      "depth": null,
+      "input": "hi 😀!",
+      "script": {
+        "id": "golden-id",
+        "scriptName": "Golden",
+        "findRegex": "/\\p{Emoji_Presentation}/gu",
+        "replaceString": "*",
+        "trimStrings": [],
+        "placement": [
+          2
+        ],
+        "disabled": false,
+        "markdownOnly": true,
+        "promptOnly": false,
+        "runOnEdit": false,
+        "substituteRegex": 0,
+        "minDepth": null,
+        "maxDepth": null
+      },
+      "output": "hi *!"
+    },
+    {
+      "name": "plain-no-delimiters",
+      "placement": 2,
+      "mode": "display",
+      "depth": null,
+      "input": "hello there",
+      "script": {
+        "id": "golden-id",
+        "scriptName": "Golden",
+        "findRegex": "hello",
+        "replaceString": "world",
+        "trimStrings": [],
+        "placement": [
+          2
+        ],
+        "disabled": false,
+        "markdownOnly": true,
+        "promptOnly": false,
+        "runOnEdit": false,
+        "substituteRegex": 0,
+        "minDepth": null,
+        "maxDepth": null
+      },
+      "output": "world there"
+    },
+    {
+      "name": "invalid-flags-fallback",
+      "placement": 2,
+      "mode": "display",
+      "depth": null,
+      "input": "path /foo/zz end",
+      "script": {
+        "id": "golden-id",
+        "scriptName": "Golden",
+        "findRegex": "/foo/zz",
+        "replaceString": "bar",
+        "trimStrings": [],
+        "placement": [
+          2
+        ],
+        "disabled": false,
+        "markdownOnly": true,
+        "promptOnly": false,
+        "runOnEdit": false,
+        "substituteRegex": 0,
+        "minDepth": null,
+        "maxDepth": null
+      },
+      "output": "path bar end"
+    },
+    {
+      "name": "groups-match-trim-macros",
+      "placement": 2,
+      "mode": "display",
+      "depth": null,
+      "input": "[HP:extra 50 Dr. A+B]",
+      "script": {
+        "id": "golden-id",
+        "scriptName": "Golden",
+        "findRegex": "/\\[(\\w+):([^\\]]+)\\]/g",
+        "replaceString": "{{user}} sees $1={{MATCH}} ($2)",
+        "trimStrings": [
+          "extra ",
+          "{{char}}"
+        ],
+        "placement": [
+          2
+        ],
+        "disabled": false,
+        "markdownOnly": true,
+        "promptOnly": false,
+        "runOnEdit": false,
+        "substituteRegex": 0,
+        "minDepth": null,
+        "maxDepth": null
+      },
+      "output": "Ada sees HP=[HP:50 ] (50 )"
+    },
+    {
+      "name": "named-groups",
+      "placement": 2,
+      "mode": "display",
+      "depth": null,
+      "input": "hp=42",
+      "script": {
+        "id": "golden-id",
+        "scriptName": "Golden",
+        "findRegex": "/(?<who>\\w+)=(?<val>\\d+)/g",
+        "replaceString": "$<who>->$<val>",
+        "trimStrings": [],
+        "placement": [
+          2
+        ],
+        "disabled": false,
+        "markdownOnly": true,
+        "promptOnly": false,
+        "runOnEdit": false,
+        "substituteRegex": 0,
+        "minDepth": null,
+        "maxDepth": null
+      },
+      "output": "hp->42"
+    },
+    {
+      "name": "substitute-none",
+      "placement": 2,
+      "mode": "display",
+      "depth": null,
+      "input": "Dr. A+B",
+      "script": {
+        "id": "golden-id",
+        "scriptName": "Golden",
+        "findRegex": "/{{char}}/g",
+        "replaceString": "X",
+        "trimStrings": [],
+        "placement": [
+          2
+        ],
+        "disabled": false,
+        "markdownOnly": true,
+        "promptOnly": false,
+        "runOnEdit": false,
+        "substituteRegex": 0,
+        "minDepth": null,
+        "maxDepth": null
+      },
+      "output": "Dr. A+B"
+    },
+    {
+      "name": "substitute-raw",
+      "placement": 2,
+      "mode": "display",
+      "depth": null,
+      "input": "Dr! AAAB",
+      "script": {
+        "id": "golden-id",
+        "scriptName": "Golden",
+        "findRegex": "/{{char}}/g",
+        "replaceString": "X",
+        "trimStrings": [],
+        "placement": [
+          2
+        ],
+        "disabled": false,
+        "markdownOnly": true,
+        "promptOnly": false,
+        "runOnEdit": false,
+        "substituteRegex": 1,
+        "minDepth": null,
+        "maxDepth": null
+      },
+      "output": "X"
+    },
+    {
+      "name": "substitute-escaped-match",
+      "placement": 2,
+      "mode": "display",
+      "depth": null,
+      "input": "Dr. A+B here",
+      "script": {
+        "id": "golden-id",
+        "scriptName": "Golden",
+        "findRegex": "/{{char}} (\\w+)/g",
+        "replaceString": "[$1]",
+        "trimStrings": [],
+        "placement": [
+          2
+        ],
+        "disabled": false,
+        "markdownOnly": true,
+        "promptOnly": false,
+        "runOnEdit": false,
+        "substituteRegex": 2,
+        "minDepth": null,
+        "maxDepth": null
+      },
+      "output": "[here]"
+    },
+    {
+      "name": "substitute-escaped-nomatch",
+      "placement": 2,
+      "mode": "display",
+      "depth": null,
+      "input": "Dr! AAAB here",
+      "script": {
+        "id": "golden-id",
+        "scriptName": "Golden",
+        "findRegex": "/{{char}} (\\w+)/g",
+        "replaceString": "[$1]",
+        "trimStrings": [],
+        "placement": [
+          2
+        ],
+        "disabled": false,
+        "markdownOnly": true,
+        "promptOnly": false,
+        "runOnEdit": false,
+        "substituteRegex": 2,
+        "minDepth": null,
+        "maxDepth": null
+      },
+      "output": "Dr! AAAB here"
+    },
+    {
+      "name": "disabled-script",
+      "placement": 2,
+      "mode": "display",
+      "depth": null,
+      "input": "cat",
+      "script": {
+        "id": "golden-id",
+        "scriptName": "Golden",
+        "findRegex": "/cat/g",
+        "replaceString": "dog",
+        "trimStrings": [],
+        "placement": [
+          2
+        ],
+        "disabled": true,
+        "markdownOnly": true,
+        "promptOnly": false,
+        "runOnEdit": false,
+        "substituteRegex": 0,
+        "minDepth": null,
+        "maxDepth": null
+      },
+      "output": "cat"
+    },
+    {
+      "name": "markdown-only-in-prompt-skipped",
+      "placement": 2,
+      "mode": "prompt",
+      "depth": null,
+      "input": "cat",
+      "script": {
+        "id": "golden-id",
+        "scriptName": "Golden",
+        "findRegex": "/cat/g",
+        "replaceString": "dog",
+        "trimStrings": [],
+        "placement": [
+          2
+        ],
+        "disabled": false,
+        "markdownOnly": true,
+        "promptOnly": false,
+        "runOnEdit": false,
+        "substituteRegex": 0,
+        "minDepth": null,
+        "maxDepth": null
+      },
+      "output": "cat"
+    },
+    {
+      "name": "prompt-only-in-display-skipped",
+      "placement": 2,
+      "mode": "display",
+      "depth": null,
+      "input": "cat",
+      "script": {
+        "id": "golden-id",
+        "scriptName": "Golden",
+        "findRegex": "/cat/g",
+        "replaceString": "dog",
+        "trimStrings": [],
+        "placement": [
+          2
+        ],
+        "disabled": false,
+        "markdownOnly": false,
+        "promptOnly": true,
+        "runOnEdit": false,
+        "substituteRegex": 0,
+        "minDepth": null,
+        "maxDepth": null
+      },
+      "output": "cat"
+    },
+    {
+      "name": "depth-in-range",
+      "placement": 2,
+      "mode": "display",
+      "depth": 2,
+      "input": "cat",
+      "script": {
+        "id": "golden-id",
+        "scriptName": "Golden",
+        "findRegex": "/cat/g",
+        "replaceString": "dog",
+        "trimStrings": [],
+        "placement": [
+          2
+        ],
+        "disabled": false,
+        "markdownOnly": true,
+        "promptOnly": false,
+        "runOnEdit": false,
+        "substituteRegex": 0,
+        "minDepth": 1,
+        "maxDepth": 3
+      },
+      "output": "dog"
+    },
+    {
+      "name": "depth-below-min-skipped",
+      "placement": 2,
+      "mode": "display",
+      "depth": 0,
+      "input": "cat",
+      "script": {
+        "id": "golden-id",
+        "scriptName": "Golden",
+        "findRegex": "/cat/g",
+        "replaceString": "dog",
+        "trimStrings": [],
+        "placement": [
+          2
+        ],
+        "disabled": false,
+        "markdownOnly": true,
+        "promptOnly": false,
+        "runOnEdit": false,
+        "substituteRegex": 0,
+        "minDepth": 1,
+        "maxDepth": 3
+      },
+      "output": "cat"
+    },
+    {
+      "name": "depth-above-max-skipped",
+      "placement": 2,
+      "mode": "display",
+      "depth": 4,
+      "input": "cat",
+      "script": {
+        "id": "golden-id",
+        "scriptName": "Golden",
+        "findRegex": "/cat/g",
+        "replaceString": "dog",
+        "trimStrings": [],
+        "placement": [
+          2
+        ],
+        "disabled": false,
+        "markdownOnly": true,
+        "promptOnly": false,
+        "runOnEdit": false,
+        "substituteRegex": 0,
+        "minDepth": 1,
+        "maxDepth": 3
+      },
+      "output": "cat"
+    }
+  ]
+}

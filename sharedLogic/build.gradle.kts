@@ -26,9 +26,6 @@ tasks.named<Test>("jvmTest") {
 kotlin {
   android {
     namespace = "dev.marzahn.gloriana.logic"
-    withDeviceTest {
-      instrumentationRunner = ANDROID_TEST_RUNNER
-    }
   }
 
   sourceSets {

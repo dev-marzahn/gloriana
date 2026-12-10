@@ -20,6 +20,17 @@ private const val LOG_FILE_CAP_BYTES = 100L * 1024L * 1024L
 
 data class ContextLogLimits(val perChat: Int = LOGS_PER_CHAT, val fileBytes: Long = LOG_FILE_CAP_BYTES)
 
+internal data class RegexRewriteLog(
+  val rewrittenBy: List<RewrittenByRegex>,
+  val failed: List<FailedRegexScript>,
+) {
+  val isEmpty: Boolean get() = rewrittenBy.isEmpty() && failed.isEmpty()
+
+  companion object {
+    val None = RegexRewriteLog(emptyList(), emptyList())
+  }
+}
+
 class ContextLogs internal constructor(
   private val database: ContextLogDatabase,
   private val problems: ProblemLog,
@@ -49,6 +60,23 @@ class ContextLogs internal constructor(
         heldFailures.update { it + (id to held) }
         keepHeldOfKeptLogs()
       }
+  }
+
+  internal suspend fun recordRegexRewrite(id: Uuid, record: RegexRewriteLog) {
+    if (record.isEmpty) return
+    writing("A context log could not record regex rewrites") {
+      database.useWriterConnection { connection ->
+        connection.immediateTransaction {
+          val existing = dao.find(id) ?: return@immediateTransaction
+          val current = existing.toLog()
+          val updated = current.copy(
+            rewrittenByRegexScripts = (current.rewrittenByRegexScripts + record.rewrittenBy).distinct(),
+            failedRegexScripts = current.failedRegexScripts + record.failed,
+          )
+          dao.updateDetails(id, updated.toEntity().details)
+        }
+      }
+    }
   }
 
   private suspend fun record(log: ContextLog) = writing("A context log could not be written") {

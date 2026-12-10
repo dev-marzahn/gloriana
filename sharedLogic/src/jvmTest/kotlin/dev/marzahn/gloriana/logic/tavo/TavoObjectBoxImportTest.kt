@@ -231,7 +231,9 @@ class TavoObjectBoxImportTest {
       addLorebook(TavoLorebookRow(2L, "GoodBook", """[{"name":"E","keywords":["hi"]}]"""))
       addPreset(TavoPresetRow(3L, "BadPreset", "{}", badPreset))
       addPreset(TavoPresetRow(4L, "GoodPreset", "{}", """[{"identifier":"x","role":"user"}]"""))
-      addConversation(TavoConversationRow(5L, "Orphan Chat", 0L, 0L, characterIds = listOf(999L), emptyList()))
+      addConversation(
+        TavoConversationRow(5L, "Orphan Chat", 0L, 0L, characterIds = listOf(999L), emptyList(), emptyList()),
+      )
     }.build()
     val tbk = writeBackup(
       "unknown-enum.tbk",
@@ -478,6 +480,9 @@ class TavoObjectBoxImportTest {
     assertMappedPreset(presetId)
 
     val charId = report.imported.first { it.kind == TavoItemKind.Character }.id
+    val regexIds = report.imported.filter { it.kind == TavoItemKind.RegexSet }.map { it.id }
+    assertEquals(2, regexIds.size)
+    assertEquals(listOf("Strip tags", "Format quotes"), harness.chats.characters.regexSets.all().map { it.name })
     val chatId = report.imported.first { it.kind == TavoItemKind.Chat }.id
     val chat = assertNotNull(harness.chats.repository.chat(chatId).first())
     assertEquals(personaId, chat.personaId)
@@ -486,10 +491,10 @@ class TavoObjectBoxImportTest {
     val charLore = harness.lorebooks.repository.attachedTo(AttachTarget.Character(charId)).first().map { it.id }
     assertEquals(listOf(lorebookId), chatLore)
     assertEquals(listOf(lorebookId), charLore)
+    assertEquals(regexIds, harness.chats.characters.regexSets.forChat(chatId).map { it.id })
 
     assertEquals(
       listOf(
-        TavoSkippedItem("", TavoItemKind.RegexScript, TavoSkipReason.NotSupportedYet, count = 2),
         TavoSkippedItem("", TavoItemKind.ApiKey, TavoSkipReason.ApiKeysNotImported, count = 1),
       ),
       report.skipped,
@@ -549,6 +554,7 @@ class TavoObjectBoxImportTest {
     assertEquals(TavoSkipReason.AlreadyInLibrary, skippedKinds[TavoItemKind.Persona])
     assertEquals(TavoSkipReason.AlreadyInLibrary, skippedKinds[TavoItemKind.Lorebook])
     assertEquals(TavoSkipReason.AlreadyInLibrary, skippedKinds[TavoItemKind.Preset])
+    assertEquals(TavoSkipReason.AlreadyInLibrary, skippedKinds[TavoItemKind.RegexSet])
     assertEquals(TavoSkipReason.AlreadyInLibrary, skippedKinds[TavoItemKind.Chat])
   }
 
@@ -574,8 +580,11 @@ private fun buildRoundTripDb(longOverflowText: String): ByteArray =
     addCharacter(characterRow(2L, "Bram", "Plain PNG avatar", "charaCard/imported/u1/bram.png"))
     addCharacter(characterRow(3L, "Cora", "No avatar", ""))
     addCharacter(characterRow(4L, "DeletedChar"), recycledAt = 12345L)
-    addConversation(TavoConversationRow(10L, "Aria Story", 0L, 0L, listOf(1L), emptyList()))
-    addConversation(TavoConversationRow(11L, "Recycled Chat", 0L, 0L, listOf(1L), emptyList()), recycledAt = 999L)
+    addConversation(TavoConversationRow(10L, "Aria Story", 0L, 0L, listOf(1L), emptyList(), emptyList()))
+    addConversation(
+      TavoConversationRow(11L, "Recycled Chat", 0L, 0L, listOf(1L), emptyList(), emptyList()),
+      recycledAt = 999L,
+    )
     addMessage(TavoMessageRow(103L, 10L, 1L, longOverflowText, "thought", hidden = false))
     addMessage(TavoMessageRow(101L, 10L, 1L, "Hello!", "", hidden = false))
     addMessage(TavoMessageRow(102L, 10L, 0L, "Hi Aria", "", hidden = true))
@@ -659,16 +668,35 @@ private val FULL_PRESET_ENTRIES = """
   ]
 """.trimIndent()
 
+private val FULL_REGEX_ENTRIES = """
+  [
+    {
+      "identifier": "strip-1",
+      "name": "Strip thinking",
+      "enabled": true,
+      "findRegex": "/<think>.*?<\\/think>/gs",
+      "replaceString": "",
+      "placements": ["char", "reasoning"],
+      "timing": "display",
+      "substitution": "none",
+      "minDepth": 0,
+      "maxDepth": 10,
+      "trimStrings": ["<think>"]
+    }
+  ]
+""".trimIndent()
+
 private fun buildFullKindsDb(): ByteArray = SyntheticObjectBoxBuilder().apply {
   addCharacter(characterRow(1L, "Aria", extensionsJson = """{"world":"Realm Book"}"""))
   addPersona(TavoPersonaRow(10L, "Hero", "Brave soul", avatar = ""), active = true)
   addLorebook(TavoLorebookRow(20L, "Realm Book", FULL_LOREBOOK_ENTRIES))
   addPreset(TavoPresetRow(30L, "Story Preset", FULL_BASIC_PROMPTS, FULL_PRESET_ENTRIES), active = true)
-  addRegex(40L, "Strip tags", recycledAt = 0L)
-  addRegex(41L, "Format quotes", recycledAt = 0L)
+  addRegex(40L, "Strip tags", FULL_REGEX_ENTRIES, recycledAt = 0L)
+  addRegex(41L, "Format quotes", "[]", recycledAt = 0L)
   addRegex(42L, "Deleted regex", recycledAt = 123L)
+  addRegexConversationRef(70L, conversationId = 60L, regexIds = listOf(40L, 41L, 42L))
   addEndpoint(50L, "OpenAI", recycledAt = 0L)
-  addConversation(TavoConversationRow(60L, "Quest", 10L, 30L, listOf(1L), listOf(20L)))
+  addConversation(TavoConversationRow(60L, "Quest", 10L, 30L, listOf(1L), listOf(20L), emptyList()))
   addMessage(TavoMessageRow(601L, 60L, 1L, "Welcome!", "", hidden = false))
 }.build()
 

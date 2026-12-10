@@ -1,0 +1,9 @@
+{
+  "sillyTavernVersion": "1.19.1",
+  "fixture": "javascript",
+  "expectedTier": "web",
+  "greetingHtml": "<div id=\"js-panel\" style=\"background-color: #1e1b4b; color: #e0e7ff; padding: 12px; border-radius: 8px;\"><h3>Signal Counter</h3><p>Bells rung: <span id=\"bell-count\">0</span></p><button id=\"ring-bell\" type=\"button\">Ring bell</button></div>\n",
+  "greetingText": "Signal Counter\n\nBells rung: 0\n\nRing bell",
+  "regexOutputs": [],
+  "pageErrors": []
+}

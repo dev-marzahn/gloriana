@@ -1,0 +1,64 @@
+{
+  "name": "invalid-regex",
+  "expectedTier": "native",
+  "card": {
+    "spec": "chara_card_v3",
+    "spec_version": "3.0",
+    "data": {
+      "name": "Invalid Regex",
+      "creator": "gloriana-fixtures",
+      "character_version": "1.0",
+      "description": "A Character carrying an invalid regex script that must fail without altering message text.",
+      "personality": "Calm.",
+      "scenario": "The dockyard.",
+      "first_mes": "Original text must stay unchanged when the regex fails.",
+      "mes_example": "",
+      "creator_notes": "Rendering fixture: invalid regex script.",
+      "system_prompt": "",
+      "post_history_instructions": "",
+      "alternate_greetings": [],
+      "group_only_greetings": [],
+      "tags": ["rendering-fixture", "invalid-regex"],
+      "extensions": {
+        "regex_scripts": [
+          {
+            "id": "11111111-2222-4333-8444-555555555503",
+            "scriptName": "Invalid unclosed bracket",
+            "findRegex": "/[unclosed/g",
+            "replaceString": "REPLACED",
+            "trimStrings": [],
+            "placement": [2],
+            "disabled": false,
+            "markdownOnly": true,
+            "promptOnly": false,
+            "runOnEdit": false,
+            "substituteRegex": 0,
+            "minDepth": null,
+            "maxDepth": null
+          }
+        ]
+      }
+    }
+  },
+  "regexScripts": [
+    {
+      "scope": "character",
+      "valid": false,
+      "script": {
+        "id": "11111111-2222-4333-8444-555555555503",
+        "scriptName": "Invalid unclosed bracket",
+        "findRegex": "/[unclosed/g",
+        "replaceString": "REPLACED",
+        "trimStrings": [],
+        "placement": [2],
+        "disabled": false,
+        "markdownOnly": true,
+        "promptOnly": false,
+        "runOnEdit": false,
+        "substituteRegex": 0,
+        "minDepth": null,
+        "maxDepth": null
+      }
+    }
+  ]
+}

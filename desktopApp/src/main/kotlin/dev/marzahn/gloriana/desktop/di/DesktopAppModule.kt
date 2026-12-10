@@ -19,6 +19,19 @@ import dev.marzahn.gloriana.logic.storage.DesktopEnvironment
 import dev.marzahn.gloriana.logic.storage.desktopGlorianaDatabase
 import dev.marzahn.gloriana.logic.tasks.KeepAlive
 import dev.marzahn.gloriana.ui.di.uiModule
+import dev.marzahn.gloriana.ui.rendering.web.DesktopJavaScriptGate
+import dev.marzahn.gloriana.ui.rendering.web.DesktopJcefApp
+import dev.marzahn.gloriana.ui.rendering.web.DesktopJcefRuntime
+import dev.marzahn.gloriana.ui.rendering.web.DesktopSandbox
+import dev.marzahn.gloriana.ui.rendering.web.DesktopSandboxPolicy
+import dev.marzahn.gloriana.ui.rendering.web.DesktopSnapshotRenderer
+import dev.marzahn.gloriana.ui.rendering.web.JavaScriptGate
+import dev.marzahn.gloriana.ui.rendering.web.desktopJcefPool
+import dev.marzahn.gloriana.ui.rendering.web.live.DesktopLiveWebViewHost
+import dev.marzahn.gloriana.ui.rendering.web.live.LiveWebViewHost
+import dev.marzahn.gloriana.ui.rendering.web.snapshots.SnapshotCacheBudget
+import dev.marzahn.gloriana.ui.rendering.web.snapshots.SnapshotConstants
+import dev.marzahn.gloriana.ui.rendering.web.snapshots.SnapshotRenderer
 import org.koin.dsl.bind
 import org.koin.dsl.module
 
@@ -32,6 +45,25 @@ private val desktopPlatformModule = module {
   single<DeviceKeyStore> { KeychainKeyStore(JavaKeyringKeychain(service = DesktopBuild.current().directoryName)) }
   single<KeepAlive> { DesktopKeepAlive(ProcessActivities.forOs(System.getProperty("os.name"))) }
   single<LocalNetworkAccess> { OpenLocalNetwork }
+  single<SnapshotCacheBudget> { SnapshotCacheBudget { SnapshotConstants.DESKTOP_CACHE_BUDGET_BYTES } }
+  single<DesktopSandbox> {
+    val resolved = DesktopSandboxPolicy.resolveForInProcessApp()
+    DesktopSandbox { resolved }
+  }
+  single<DesktopJcefRuntime> {
+    val decision = get<DesktopSandbox>().decision()
+    object : DesktopJcefRuntime {
+      override fun start() = DesktopJcefApp.start(decision)
+      override fun disposeIfInitialized() = DesktopJcefApp.disposeIfInitialized()
+    }
+  }
+  single { DesktopJcefLifecycle(get()) }
+  single<JavaScriptGate> { DesktopJavaScriptGate(get<DesktopSandbox>().decision()) }
+  single {
+    get<DesktopJcefLifecycle>().track(desktopJcefPool(get(), get(), get<DesktopSandbox>().decision()))
+  }
+  single<SnapshotRenderer> { DesktopSnapshotRenderer(get()) }
+  single<LiveWebViewHost> { DesktopLiveWebViewHost(get()) }
 }
 
 val desktopAppModule = module {

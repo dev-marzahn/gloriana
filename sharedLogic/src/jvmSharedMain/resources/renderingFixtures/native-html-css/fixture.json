@@ -1,0 +1,26 @@
+{
+  "name": "native-html-css",
+  "expectedTier": "native",
+  "card": {
+    "spec": "chara_card_v3",
+    "spec_version": "3.0",
+    "data": {
+      "name": "Native HTML and CSS",
+      "creator": "gloriana-fixtures",
+      "character_version": "1.0",
+      "description": "A harbour quartermaster who reports ship supplies in a styled native status panel.",
+      "personality": "Methodical and concise.",
+      "scenario": "Morning inspection on the pier.",
+      "first_mes": "<div id=\"status-card\" class=\"panel\" data-fixture=\"native\" style=\"background-color: #1f2937; color: #f9fafb; padding: 12px; margin: 4px; border: 1px solid #4b5563; border-radius: 8px;\"><h3 style=\"color: #93c5fd; text-align: center;\">Harbour Ledger</h3><p style=\"font-size: 0.95em;\"><b>Vessel:</b> <i>Northwind</i> &middot; <span style=\"color: #86efac; font-weight: bold;\">Ready</span> &middot; <mark>Berth 4</mark></p><hr><table><thead><tr><th align=\"left\">Store</th><th align=\"right\">Count</th></tr></thead><tbody><tr><td>Lantern oil</td><td align=\"right\"><code>14</code></td></tr><tr><td>Salt rations</td><td align=\"right\"><code>28</code></td></tr></tbody></table><details><summary>Status</summary><p style=\"font-style: italic; text-decoration: underline;\">Hull checked at dawn; <s>two</s> zero leaks.</p></details></div>",
+      "mes_example": "",
+      "creator_notes": "Rendering fixture: Tier 1 native HTML and CSS.",
+      "system_prompt": "",
+      "post_history_instructions": "",
+      "alternate_greetings": [],
+      "group_only_greetings": [],
+      "tags": ["rendering-fixture", "native"],
+      "extensions": {}
+    }
+  },
+  "regexScripts": []
+}

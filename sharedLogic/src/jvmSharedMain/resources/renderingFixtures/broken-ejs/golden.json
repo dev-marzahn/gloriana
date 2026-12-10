@@ -1,0 +1,11 @@
+{
+  "sillyTavernVersion": "1.19.1",
+  "promptTemplateVersion": "1.16",
+  "fixture": "broken-ejs",
+  "expectedTier": "native",
+  "greetingHtml": "<p>&lt;% if (true { %&gt;Unclosed EJS condition in greeting.</p>",
+  "greetingText": "<% if (true { %>Unclosed EJS condition in greeting.",
+  "ejsError": "Unexpected token '{' in character/Broken EJS while compiling ejs\n\n\n<% if (true { %>Unclosed EJS condition in Character description.\n            ^\n---\nThe workshop.\n\nat line: 0, column: 13",
+  "regexOutputs": [],
+  "pageErrors": []
+}

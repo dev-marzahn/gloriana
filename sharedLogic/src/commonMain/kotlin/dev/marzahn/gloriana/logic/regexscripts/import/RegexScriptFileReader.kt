@@ -1,0 +1,44 @@
+package dev.marzahn.gloriana.logic.regexscripts.import
+
+import dev.marzahn.gloriana.logic.files.JSON_FILE_LIMIT_BYTES
+import dev.marzahn.gloriana.logic.files.LimitedRead
+import dev.marzahn.gloriana.logic.files.OpenedFile
+import dev.marzahn.gloriana.logic.files.PickedFile
+import dev.marzahn.gloriana.logic.files.readWithin
+import dev.marzahn.gloriana.logic.files.utf8Text
+import dev.marzahn.gloriana.logic.regexscripts.RegexScriptJson
+import dev.marzahn.gloriana.logic.regexscripts.RegexScriptJsonRead
+import dev.marzahn.gloriana.logic.regexscripts.storage.RegexScript
+import dev.marzahn.gloriana.logic.storage.IdFactory
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.IO
+import kotlinx.coroutines.withContext
+
+sealed interface RegexScriptFileRead {
+  data class Parsed(val scripts: List<RegexScript>) : RegexScriptFileRead
+
+  data object NotRegexScripts : RegexScriptFileRead
+}
+
+class RegexScriptFileReader internal constructor(
+  private val ids: IdFactory,
+) {
+  suspend fun read(file: PickedFile): RegexScriptFileRead = withContext(Dispatchers.IO) {
+    val opened = runCatching { file.open() }.getOrElse { OpenedFile.Unavailable }
+    when (opened) {
+      OpenedFile.Unavailable -> RegexScriptFileRead.NotRegexScripts
+      is OpenedFile.Opened -> opened.source.use { source ->
+        when (val bytes = readWithin(JSON_FILE_LIMIT_BYTES, source::read)) {
+          LimitedRead.TooLarge -> RegexScriptFileRead.NotRegexScripts
+          is LimitedRead.Read -> {
+            val text = utf8Text(bytes.bytes) ?: return@withContext RegexScriptFileRead.NotRegexScripts
+            when (val parsed = RegexScriptJson.parse(text, ids::newId)) {
+              is RegexScriptJsonRead.Parsed -> RegexScriptFileRead.Parsed(parsed.scripts)
+              RegexScriptJsonRead.NotRegexScripts -> RegexScriptFileRead.NotRegexScripts
+            }
+          }
+        }
+      }
+    }
+  }
+}

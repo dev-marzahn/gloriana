@@ -27,14 +27,19 @@ import dev.marzahn.gloriana.logic.storage.DatabaseOpenedAtStart
 import dev.marzahn.gloriana.logic.storage.GlorianaDatabase
 import dev.marzahn.gloriana.logic.storage.TestClock
 import dev.marzahn.gloriana.logic.storage.UpdatedAtClock
+import dev.marzahn.gloriana.logic.template.ejs.ejsInTests
 import dev.marzahn.gloriana.logic.storage.UuidV7IdFactory
 import dev.marzahn.gloriana.logic.storage.assemblyWritesCommit
 import dev.marzahn.gloriana.logic.storage.chatLorebookFork
+import dev.marzahn.gloriana.logic.storage.chatRegexSetFork
+import dev.marzahn.gloriana.logic.storage.chatRegexSetRemoval
+import dev.marzahn.gloriana.logic.storage.chatRenderingFork
 import dev.marzahn.gloriana.logic.storage.chatSnippetFork
 import dev.marzahn.gloriana.logic.storage.chatSnippetRemoval
 import dev.marzahn.gloriana.logic.storage.chatVariableRemoval
 import dev.marzahn.gloriana.logic.storage.lorebookLinkRemoval
 import dev.marzahn.gloriana.logic.storage.messageSnippetChanges
+import dev.marzahn.gloriana.logic.storage.renderingStateRemoval
 import dev.marzahn.gloriana.logic.storage.variableRepository
 import dev.marzahn.gloriana.logic.storage.variableRowWrites
 import dev.marzahn.gloriana.logic.testing.guardedContextLogDatabase
@@ -77,8 +82,17 @@ class ChatLibrary(
     DatabaseOpenedAtStart(database, scope),
     scope,
   )
-  private val settling =
-    DraftSettling(database.chatDao(), database.swipeDraftDao(), updatedAt, faults)
+  val regexErrors = MessageRegexErrors()
+  var editTransform: MessageEditTransform = MessageEditTransform.Identity
+  var receiveTransform: MessageReceiveTransform = MessageReceiveTransform.Identity
+  private val settling = DraftSettling(
+    database.chatDao(),
+    database.swipeDraftDao(),
+    updatedAt,
+    faults,
+    MessageReceiveTransform { chatId, prefix, added -> receiveTransform.transformReply(chatId, prefix, added) },
+    regexErrors,
+  )
   internal val leftoverDrafts = LeftoverDrafts(database, database.swipeDraftDao(), settling) { message, _ ->
     problems += message
   }
@@ -91,40 +105,63 @@ class ChatLibrary(
     UuidV7IdFactory,
     updatedAt,
     assemblyWrites,
+    regexErrors,
   )
   val variables = database.variableRepository(updatedAt)
   val messageActions = MessageActions(
-    MessageWrites(database, database.chatDao(), database.messageSnippetChanges(updatedAt), updatedAt, faults),
+    MessageWrites(
+      database,
+      database.chatDao(),
+      database.messageSnippetChanges(updatedAt),
+      database.renderingStateRemoval(updatedAt),
+      updatedAt,
+      faults,
+      MessageEditTransform { chatId, role, depth, text -> editTransform.transform(chatId, role, depth, text) },
+      regexErrors,
+    ),
+  )
+  val greetingEjsChecker = GreetingEjsChecker(
+    CharacterLookup(database.characterDao()),
+    personas.prompts,
+    variables,
+    fixedMoments,
+    ejsInTests,
+  )
+  internal val chatWrites = ChatWrites(
+    database,
+    database.chatDao(),
+    database.variableRowWrites(updatedAt),
+    UuidV7IdFactory,
+    updatedAt,
+    faults,
+  )
+  internal val chatOpenings = ChatOpenings(
+    CharacterLookup(database.characterDao()),
+    personas.prompts,
+    presets.lookup,
+    connections.lookup,
+    variables,
+    fixedMoments,
+    ejsInTests,
   )
   val repository = ChatRepository(
     database.chatDao(),
-    ChatWrites(
-      database,
-      database.chatDao(),
-      database.variableRowWrites(updatedAt),
-      UuidV7IdFactory,
-      updatedAt,
-      faults,
-    ),
+    chatWrites,
     ChatRemovals(
       database,
       database.chatDao(),
       database.chatRemovalDao(),
       database.lorebookLinkRemoval(updatedAt),
+      database.chatRegexSetRemoval(updatedAt),
       database.chatVariableRemoval(updatedAt),
       database.chatSnippetRemoval(updatedAt),
+      database.renderingStateRemoval(updatedAt),
       updatedAt,
       faults,
       contextLogs,
+      regexErrors,
     ),
-    ChatOpenings(
-      CharacterLookup(database.characterDao()),
-      personas.prompts,
-      presets.lookup,
-      connections.lookup,
-      variables,
-      fixedMoments,
-    ),
+    chatOpenings,
     ChatSettingTargets(personas.lookup, presets.lookup, connections.lookup),
     shippedDefaults,
   )
@@ -138,6 +175,8 @@ class ChatLibrary(
       database.swipeDraftDao(),
       database.chatSnippetFork(),
       database.chatLorebookFork(),
+      database.chatRegexSetFork(),
+      database.chatRenderingFork(),
       UuidV7IdFactory,
       updatedAt,
       faults,

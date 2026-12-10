@@ -23,7 +23,9 @@ class ReplyRowsTest {
     ChatLibrary(directory).use { library ->
       val ada = library.character(firstMessage = "")
       val chat = library.started(library.newChat(ada))
-      val draft = checkNotNull(library.replyRows.startReply(chat.id, "Hi Ada", ada.id, AssemblyWrites.None))
+      val draft = checkNotNull(
+        library.replyRows.startReply(chat.id, "Hi Ada", ada.id, AssemblyWrites.None, emptyList()),
+      )
       library.replyRows.settle(draft, ReplyText("Hello", ""), SwipeEnd.Complete, AssemblyWrites.None)
 
       val messages = library.messages(chat.id)

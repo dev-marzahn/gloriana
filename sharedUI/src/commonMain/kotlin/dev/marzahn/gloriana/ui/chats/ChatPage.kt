@@ -6,8 +6,13 @@ import dev.marzahn.gloriana.logic.generation.LiveImpersonation
 import dev.marzahn.gloriana.logic.generation.ReplyFailure
 import dev.marzahn.gloriana.logic.generation.UnfinishedWhy
 import dev.marzahn.gloriana.logic.keys.KeysBlocked
+import dev.marzahn.gloriana.logic.regexscripts.storage.RegexSet
+import dev.marzahn.gloriana.logic.rendering.storage.BlockKind
+import dev.marzahn.gloriana.logic.rendering.storage.RenderingTier
 import dev.marzahn.gloriana.ui.files.ExportState
 import dev.marzahn.gloriana.ui.lorebooks.attach.ChatLorebooks
+import dev.marzahn.gloriana.ui.rendering.pipeline.TierOverrideSource
+import dev.marzahn.gloriana.ui.rendering.web.snapshots.JavaScriptPolicy
 import kotlin.uuid.Uuid
 
 sealed interface MessageLook {
@@ -48,6 +53,7 @@ data class ShownMessage(
   val swipes: SwipePlace?,
   val sideFailure: SideFailure?,
   val position: Long?,
+  val reasoning: String,
 ) {
   val beingWritten: Boolean get() = look.streaming
   val copyable: Boolean get() = !beingWritten || text.isNotEmpty()
@@ -92,6 +98,24 @@ sealed interface KeptLogs {
   fun keeps(id: Uuid?): Boolean = this is Known && id in ids
 }
 
+data class ChatDisplayState(
+  val chatOverride: RenderingTier? = null,
+  val messageOverrides: Map<Uuid, RenderingTier> = emptyMap(),
+  val javaScript: JavaScriptPolicy = JavaScriptPolicy(),
+  val blockStates: Map<BlockKind, Boolean> = emptyMap(),
+  val attachedRegexSets: List<RegexSet> = emptyList(),
+  val loadImages: Boolean = false,
+) {
+  fun overrideSourceFor(messageId: Uuid): TierOverrideSource = when {
+    messageId in messageOverrides -> TierOverrideSource.Message
+    chatOverride != null -> TierOverrideSource.Chat
+    else -> TierOverrideSource.None
+  }
+
+  fun effectiveOverrideFor(messageId: Uuid): RenderingTier? =
+    messageOverrides[messageId] ?: chatOverride
+}
+
 data class ChatPage(
   val chat: Chat,
   val speaker: ChatSpeaker,
@@ -104,6 +128,7 @@ data class ChatPage(
   val impersonation: LiveImpersonation?,
   val lorebooks: ChatLorebooks,
   val summary: ChatSummaryUi,
+  val display: ChatDisplayState = ChatDisplayState(),
 ) {
   val canGoOn: Boolean get() = speaker is ChatSpeaker.Of
   val generating: Boolean get() = writing || impersonation is LiveImpersonation.Writing

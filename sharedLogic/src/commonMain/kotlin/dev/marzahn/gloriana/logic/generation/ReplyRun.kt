@@ -4,6 +4,7 @@ import dev.marzahn.gloriana.logic.app.ProblemLog
 import dev.marzahn.gloriana.logic.app.failingAs
 import dev.marzahn.gloriana.logic.chat.storage.DraftSettled
 import dev.marzahn.gloriana.logic.chat.storage.ReplyRows
+import dev.marzahn.gloriana.logic.contextlog.ContextLogs
 import dev.marzahn.gloriana.logic.summary.SummaryScheduler
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
@@ -23,6 +24,7 @@ internal class ReplyRun(
   private val live: LiveReplies,
   private val log: ProblemLog,
   private val summary: SummaryScheduler,
+  private val contextLogs: ContextLogs,
 ) {
   suspend fun writeAndSettle(reply: RunningReply) {
     val end = generations.firstEnd(reply)
@@ -59,7 +61,11 @@ internal class ReplyRun(
     log.record("A reply could not be saved", cause)
     Saving.NotSaved(cause.notSavedFailure())
   }) {
-    rows.settle(reply.draft, reply.arrived.value, end.swipeEnd, end.writes)?.let(Saving::Done) ?: Saving.MessageGone
+    val settled = rows.settle(reply.draft, reply.arrived.value, end.swipeEnd, end.writes)
+    if (settled != null && !settled.rewrites.isEmpty) {
+      reply.logId?.let { logId -> contextLogs.recordRegexRewrite(logId, settled.rewrites) }
+    }
+    settled?.let { Saving.Done(it.settled) } ?: Saving.MessageGone
   }
 
   private fun shownAfter(

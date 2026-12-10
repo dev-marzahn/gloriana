@@ -14,6 +14,13 @@ interface ScriptSession : AutoCloseable {
   suspend fun evaluate(source: String): ScriptResult<String>
 
   suspend fun regex(pattern: String, flags: String, text: String, limit: Duration): ScriptResult<RegexOutcome>
+
+  suspend fun regexMatches(
+    pattern: String,
+    flags: String,
+    text: String,
+    limit: Duration,
+  ): ScriptResult<RegexMatchesOutcome>
 }
 
 data class ScriptLimits(val perCall: Duration, val perTask: Duration, val memoryBytes: Long)
@@ -43,4 +50,22 @@ sealed interface RegexOutcome {
   @Serializable
   @SerialName("invalid")
   data class InvalidPattern(val message: String) : RegexOutcome
+}
+
+@Serializable
+data class RegexMatch(
+  val index: Int,
+  val groups: List<String?>,
+  val namedGroups: Map<String, String?> = emptyMap(),
+)
+
+@Serializable
+sealed interface RegexMatchesOutcome {
+  @Serializable
+  @SerialName("matches")
+  data class Matches(val matches: List<RegexMatch>) : RegexMatchesOutcome
+
+  @Serializable
+  @SerialName("invalid")
+  data class InvalidPattern(val message: String) : RegexMatchesOutcome
 }

@@ -64,6 +64,7 @@ fun GreetingPickerDialog(
   onPick: (Greeting) -> Unit,
   onDismiss: () -> Unit,
   safeArea: WindowInsets = ShellInsets.safeArea,
+  onCopyLink: () -> Unit = {},
 ) {
   var reading by rememberSaveable { mutableStateOf<Int?>(null) }
   PickerDialog(onDismiss, safeArea) { frame ->
@@ -74,6 +75,7 @@ fun GreetingPickerDialog(
         position,
         onUse = { onPick(greetingAt(it)) },
         onBack = { reading = null },
+        onCopyLink = onCopyLink,
       )
     }
   }

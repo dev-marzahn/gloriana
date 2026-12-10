@@ -65,6 +65,13 @@ import dev.marzahn.gloriana.logic.testing.guardedContextLogDatabase
 import dev.marzahn.gloriana.logic.testing.guardedGlorianaDatabase
 import dev.marzahn.gloriana.logic.testing.stopBeforeItsDatabaseCloses
 import dev.marzahn.gloriana.ui.di.uiModule
+import dev.marzahn.gloriana.ui.rendering.web.JavaScriptGate
+import dev.marzahn.gloriana.ui.rendering.web.JavaScriptGateDecision
+import dev.marzahn.gloriana.ui.rendering.web.JavaScriptGateStatus
+import dev.marzahn.gloriana.ui.rendering.web.snapshots.SnapshotCacheBudget
+import dev.marzahn.gloriana.ui.rendering.web.snapshots.SnapshotConstants
+import dev.marzahn.gloriana.ui.rendering.web.snapshots.SnapshotRenderer
+import dev.marzahn.gloriana.ui.rendering.web.snapshots.UnsupportedSnapshotRenderer
 import dev.marzahn.gloriana.ui.setup.FirstSetup
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.asCoroutineDispatcher
@@ -213,6 +220,12 @@ class LiveLibrary private constructor(
 
   @Volatile
   var summaryChoiceUnreadable = false
+
+  @Volatile
+  var javaScriptGateStatus: JavaScriptGateStatus = JavaScriptGateStatus.Allowed
+
+  @Volatile
+  var snapshotRenderer: SnapshotRenderer = UnsupportedSnapshotRenderer
 
   val chatsUsing = CountedChats()
 
@@ -375,6 +388,18 @@ class LiveLibrary private constructor(
       single<LocalNetworkAccess> { OpenLocalNetwork }
       single<SummaryConnectionChoice> {
         ReadFailingSummaryChoice(get<SummarySettingsStore>()) { summaryChoiceUnreadable }
+      }
+      single<SnapshotCacheBudget> { SnapshotCacheBudget { SnapshotConstants.DESKTOP_CACHE_BUDGET_BYTES } }
+      single<JavaScriptGate> {
+        object : JavaScriptGate {
+          override suspend fun evaluate(): JavaScriptGateDecision = JavaScriptGateDecision(javaScriptGateStatus)
+        }
+      }
+      single<SnapshotRenderer> {
+        object : SnapshotRenderer {
+          override suspend fun render(request: dev.marzahn.gloriana.ui.rendering.web.snapshots.SnapshotRequest) =
+            snapshotRenderer.render(request)
+        }
       }
     }
     return koinApplication { modules(logicModule, uiModule, platform) }

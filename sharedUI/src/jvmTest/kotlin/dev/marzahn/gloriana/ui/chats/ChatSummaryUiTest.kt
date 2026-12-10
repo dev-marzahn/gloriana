@@ -122,6 +122,8 @@ class ChatSummaryUiTest {
       on = { recorded.intents += it },
       onOpenLog = { recorded.openedLogs += it },
       onOpenSummary = { recorded.openedSummary++ },
+      onRunChatScripts = {},
+      onSetBlockOpen = { _, _ -> },
     ),
     composer = ComposerActions({}, {}, {}, {}, { it() }),
     notes = NoteActions(
@@ -140,7 +142,7 @@ class ChatSummaryUiTest {
       ),
     ),
     panel = { testPanelActions(onOpenSummary = { recorded.openedSummary++ }) },
-    asks = AskActions({}, {}, {}, {}, {}, {}, {}, {}),
+    asks = AskActions({}, {}, {}, {}, {}, {}, {}, {}, { _, _ -> }),
     onRetryLoading = {},
   )
 

@@ -100,14 +100,31 @@ internal class SyntheticObjectBoxBuilder(
     entries += entityKey(entity.id, row.id) to fb
   }
 
-  fun addRegex(id: Long, name: String, recycledAt: Long = 0L) {
+  fun addRegex(id: Long, name: String, entriesJson: String = "", recycledAt: Long = 0L) {
     val entity = schemas.getValue("Regex")
     val fb = buildFlatBuffer(entity.maxVoff) {
       i64(entity.voff("id"), id)
       str(entity.voff("name"), name)
+      str(entity.voff("dbEntries"), entriesJson)
       i64(entity.voff("recycledAt"), recycledAt)
     }
     entries += entityKey(entity.id, id) to fb
+  }
+
+  fun addRegexConversationRef(
+    id: Long,
+    conversationId: Long,
+    regexIds: List<Long>,
+  ) {
+    val entity = schemas.getValue("RegexConversationRef")
+    val fb = buildFlatBuffer(entity.maxVoff) {
+      i64(entity.voff("id"), id)
+      i64(entity.voff("conversationId"), conversationId)
+      i64(entity.voff("regexId"), 0L)
+    }
+    entries += entityKey(entity.id, id) to fb
+    val relId = entity.relations.getValue("regexes")
+    regexIds.forEach { regexId -> entries += relationKey(relId, id, regexId) to ByteArray(0) }
   }
 
   fun addEndpoint(id: Long, name: String, recycledAt: Long = 0L) {
@@ -417,6 +434,14 @@ internal class SyntheticObjectBoxBuilder(
     )
     register(
       SchemaDef(
+        id = 26,
+        name = "RegexConversationRef",
+        properties = mapOf("id" to 4, "conversationId" to 6, "regexId" to 8),
+        relations = mapOf("regexes" to 3),
+      ),
+    )
+    register(
+      SchemaDef(
         id = 73,
         name = "MessageVariant",
         properties = mapOf(
@@ -448,7 +473,7 @@ internal class SyntheticObjectBoxBuilder(
         emptyMap(),
       ),
     )
-    register(SchemaDef(25, "Regex", mapOf("id" to 4, "name" to 6, "recycledAt" to 18), emptyMap()))
+    register(SchemaDef(25, "Regex", mapOf("id" to 4, "name" to 6, "dbEntries" to 12, "recycledAt" to 18), emptyMap()))
     register(
       SchemaDef(32, "Lorebook", mapOf("id" to 4, "name" to 6, "dbEntries" to 12, "recycledAt" to 18), emptyMap()),
     )

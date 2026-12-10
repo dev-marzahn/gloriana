@@ -33,19 +33,29 @@ private fun ChatMessage.shownWith(reply: LiveReply?, latest: Boolean, swipeShown
       ?.takeIf { latest && showsNewSwipeFailureBeside() }
       ?.let { SideFailure.NewSwipe(failure = null, logId = it.logId) },
     position = position,
+    reasoning = shown.reasoning,
   )
   return when {
     reply == null -> asStored
     reply is LiveReply.Writing && reply.kind == ReplyKind.Swipe -> asStored.copy(
       text = reply.arrived.text,
+      reasoning = reply.arrived.reasoning,
       look = MessageLook.Writing,
       swipes = SwipePlace(swipeCount + 1, swipeCount + 1, onLatest = latest),
       sideFailure = null,
     )
-    reply is LiveReply.Writing && reply.kind == ReplyKind.Continue ->
-      asStored.copy(text = reply.arrived.text, look = MessageLook.Continuing, sideFailure = null)
+    reply is LiveReply.Writing && reply.kind == ReplyKind.Continue -> asStored.copy(
+      text = reply.arrived.text,
+      reasoning = reply.arrived.reasoning,
+      look = MessageLook.Continuing,
+      sideFailure = null,
+    )
     reply is LiveReply.Failed -> failedShown(asStored, reply, swipeShownWhenFailed)
-    reply is LiveReply.Writing -> asStored.copy(text = reply.arrived.text, look = reply.look())
+    reply is LiveReply.Writing -> asStored.copy(
+      text = reply.arrived.text,
+      reasoning = reply.arrived.reasoning,
+      look = reply.look(),
+    )
     else -> asStored.copy(look = reply.look())
   }
 }
@@ -84,6 +94,7 @@ private fun LiveReply.shownAlone() = ShownMessage(
   swipes = SwipePlace(1, 1, onLatest = true),
   sideFailure = null,
   position = null,
+  reasoning = if (this is LiveReply.Writing) arrived.reasoning else "",
 )
 
 private fun LiveReply.look(): MessageLook = when (this) {

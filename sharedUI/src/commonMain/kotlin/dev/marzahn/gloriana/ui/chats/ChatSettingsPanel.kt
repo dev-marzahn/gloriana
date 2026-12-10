@@ -28,6 +28,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import dev.marzahn.gloriana.logic.rendering.storage.RenderingTier
 import dev.marzahn.gloriana.ui.components.EditPencil
 import dev.marzahn.gloriana.ui.components.GroupLabel
 import dev.marzahn.gloriana.ui.components.PanelFrame
@@ -78,9 +79,9 @@ private val PencilSize = 32.dp
 private val RowMinHeight = 52.dp
 private val PanelAvatarSize = 72.dp
 
-private enum class RowTone { Normal, Danger }
+internal enum class RowTone { Normal, Danger }
 
-private class RowEdit(val name: String, val onClick: () -> Unit)
+internal class RowEdit(val name: String, val onClick: () -> Unit)
 
 class PanelActions(
   val onOpen: () -> Unit,
@@ -95,6 +96,8 @@ class PanelActions(
   val onDelete: () -> Unit,
   val onOpenCharacter: (Uuid) -> Unit,
   val onOpenSummary: () -> Unit,
+  val onSetChatTierOverride: (RenderingTier?) -> Unit,
+  val onSetChatScriptsAllowed: (Boolean) -> Unit,
   val onOpenItem: (PickerKind, Uuid) -> Unit,
   val onOpenLorebook: (Uuid) -> Unit,
 )
@@ -105,6 +108,7 @@ internal fun ColumnScope.ChatSettingsPanel(
   subpage: PanelSubpage?,
   times: ChatTimes,
   actions: PanelActions,
+  regexSlot: ChatRegexPanelSlot = ChatRegexPanelSlot.None,
 ) {
   when (subpage) {
     is PanelSubpage.Picking -> PanelPicker(page, subpage.kind, actions)
@@ -126,7 +130,31 @@ internal fun ColumnScope.ChatSettingsPanel(
       },
       onExit = { actions.onShow(PanelSubpage.Lorebooks) },
     )
-    null -> PanelMain(page, times, actions)
+    PanelSubpage.DrawMessages -> DrawMessagesPicker(
+      current = page.display.chatOverride,
+      onPick = { tier ->
+        actions.onSetChatTierOverride(tier)
+        actions.onShow(null)
+      },
+      onExit = { actions.onShow(null) },
+    )
+    PanelSubpage.RegexSets -> when (regexSlot) {
+      is ChatRegexPanelSlot.Attached -> with(regexSlot) {
+        ListPage(
+          page = page,
+          onBack = { actions.onShow(null) },
+          onAttach = { actions.onShow(PanelSubpage.AttachingRegexSet) },
+        )
+      }
+      ChatRegexPanelSlot.None -> PanelMain(page, times, actions, regexSlot)
+    }
+    PanelSubpage.AttachingRegexSet -> when (regexSlot) {
+      is ChatRegexPanelSlot.Attached -> with(regexSlot) {
+        AttachPage(page = page, onBack = { actions.onShow(PanelSubpage.RegexSets) })
+      }
+      ChatRegexPanelSlot.None -> PanelMain(page, times, actions, regexSlot)
+    }
+    null -> PanelMain(page, times, actions, regexSlot)
   }
 }
 
@@ -145,7 +173,12 @@ private fun ColumnScope.PanelPicker(page: ChatPage, kind: PickerKind, actions: P
 }
 
 @Composable
-private fun ColumnScope.PanelMain(page: ChatPage, times: ChatTimes, actions: PanelActions) {
+private fun ColumnScope.PanelMain(
+  page: ChatPage,
+  times: ChatTimes,
+  actions: PanelActions,
+  regexSlot: ChatRegexPanelSlot,
+) {
   val spacing = GlorianaTheme.spacing
   Column(
     Modifier
@@ -157,7 +190,8 @@ private fun ColumnScope.PanelMain(page: ChatPage, times: ChatTimes, actions: Pan
     PanelHeading(stringResource(Res.string.chat_settings), Modifier.fillMaxWidth().height(spacing.s16))
     Column(verticalArrangement = Arrangement.spacedBy(spacing.s8)) {
       CharacterBlock(page, times, actions.onOpenCharacter)
-      if (page.canGoOn) ThisChatGroup(page, actions)
+      if (page.canGoOn) ThisChatGroup(page, actions, regexSlot)
+      DisplayGroup(page, actions)
       ChatGroup(page, actions)
     }
   }
@@ -223,7 +257,7 @@ private fun characterLine(page: ChatPage, times: ChatTimes): String = when (page
 }
 
 @Composable
-private fun ThisChatGroup(page: ChatPage, actions: PanelActions) {
+private fun ThisChatGroup(page: ChatPage, actions: PanelActions, regexSlot: ChatRegexPanelSlot) {
   GroupLabel(stringResource(Res.string.chat_settings_this_chat), GlorianaTheme.spacing.s12)
   PanelFrame {
     PickerKind.entries.forEachIndexed { index, kind ->
@@ -244,6 +278,10 @@ private fun ThisChatGroup(page: ChatPage, actions: PanelActions) {
       value = page.lorebooks.count.toString(),
       onClick = { actions.onShow(PanelSubpage.Lorebooks) },
     )
+    if (regexSlot is ChatRegexPanelSlot.Attached) {
+      RowDivider()
+      regexSlot.Row(page) { actions.onShow(PanelSubpage.RegexSets) }
+    }
   }
   PanelLine(stringResource(Res.string.chat_settings_change_line))
 }
@@ -311,7 +349,7 @@ private fun PanelLine(text: String) {
 }
 
 @Composable
-private fun PanelRow(
+internal fun PanelRow(
   icon: DrawableResource,
   label: String,
   value: String?,

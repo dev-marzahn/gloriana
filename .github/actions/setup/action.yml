@@ -19,3 +19,18 @@ runs:
         distribution: ${{ inputs.distribution }}
         java-version: ${{ inputs.java-version }}
     - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c
+    - name: Read JBR version
+      id: jbr
+      shell: bash
+      run: |
+        version=$(sed -nE 's/^jbr[[:space:]]*=[[:space:]]*"([^"]+)".*/\1/p' gradle/libs.versions.toml | head -n 1)
+        if [ -z "$version" ]; then
+          echo "::error::Missing jbr version in gradle/libs.versions.toml"
+          exit 1
+        fi
+        echo "version=${version}" >> "$GITHUB_OUTPUT"
+    - name: Cache JBR
+      uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25
+      with:
+        path: ~/.gradle/gloriana-jbr
+        key: jbr-${{ runner.os }}-${{ runner.arch }}-${{ steps.jbr.outputs.version }}

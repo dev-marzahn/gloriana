@@ -6,6 +6,7 @@ import io.ktor.client.statement.HttpResponse
 import io.ktor.client.statement.bodyAsChannel
 import io.ktor.http.URLProtocol
 import io.ktor.http.contentLength
+import io.ktor.http.contentType
 import io.ktor.http.isSuccess
 import io.ktor.http.parseUrl
 import io.ktor.utils.io.readBuffer
@@ -26,25 +27,65 @@ private val FetchedProtocols = setOf(URLProtocol.HTTP, URLProtocol.HTTPS)
 
 class RemoteImages internal constructor(private val client: HttpClient, private val allowed: Flow<Boolean>) {
   suspend fun bytesOf(url: String): ByteArray? = when {
-    !allowed.first() -> null
-    url.startsWith(DATA_SCHEME, ignoreCase = true) -> dataUriBytes(url)
-    else -> fetched(url)
+    url.startsWith(DATA_SCHEME, ignoreCase = true) -> if (allowed.first()) dataUriBytes(url) else null
+    else -> (fetchRaw(url) as? RawFetch.Ok)?.bytes
   }
 
-  private suspend fun fetched(url: String): ByteArray? {
-    val target = parseUrl(url)?.takeIf { it.protocol in FetchedProtocols } ?: return null
-    return try {
-      client.prepareGet(target.toString()).execute { boundedBody(it) }
-    } catch (_: IOException) {
-      null
+  internal suspend fun fetchDocumentImage(url: String): ImageFetchResult = when (val raw = fetchRaw(url)) {
+    is RawFetch.Refused -> ImageFetchResult.Refused(raw.reason)
+    RawFetch.Failed -> ImageFetchResult.Failed
+    is RawFetch.Ok -> validatedImage(raw)
+  }
+
+  private fun validatedImage(raw: RawFetch.Ok): ImageFetchResult {
+    val isImageHeader = raw.contentType?.startsWith(IMAGE_TYPE, ignoreCase = true) == true
+    val sniffedType = if (isImageHeader) sniffImageContentType(raw.bytes) else null
+    return if (sniffedType != null) {
+      ImageFetchResult.Loaded(bytes = raw.bytes, contentType = sniffedType)
+    } else {
+      ImageFetchResult.Refused(ImageRefusalReason.NotAnImage)
     }
   }
 
-  private suspend fun boundedBody(response: HttpResponse): ByteArray? {
-    if (!response.status.isSuccess() || (response.contentLength() ?: 0) > MAX_IMAGE_BYTES) return null
-    return response.bodyAsChannel().readBuffer(MAX_IMAGE_BYTES + 1).readByteArray()
-      .takeIf { it.size <= MAX_IMAGE_BYTES }
+  private suspend fun fetchRaw(url: String): RawFetch = when {
+    !allowed.first() -> RawFetch.Refused(ImageRefusalReason.ImagesDisabled)
+    else -> fetchParsed(url)
   }
+
+  private suspend fun fetchParsed(url: String): RawFetch {
+    val target = parseUrl(url)?.takeIf { it.protocol in FetchedProtocols }
+      ?: return RawFetch.Refused(ImageRefusalReason.NotHttps)
+    return try {
+      client.prepareGet(target.toString()).execute { boundedImage(it) }
+    } catch (refused: ImageHostRefused) {
+      RawFetch.Refused(refused.reason)
+    } catch (_: IOException) {
+      RawFetch.Failed
+    }
+  }
+
+  private suspend fun boundedImage(response: HttpResponse): RawFetch = when {
+    !response.status.isSuccess() -> RawFetch.Failed
+    (response.contentLength() ?: 0) > MAX_IMAGE_BYTES -> RawFetch.Refused(ImageRefusalReason.TooLarge)
+    else -> readBoundedBody(response)
+  }
+
+  private suspend fun readBoundedBody(response: HttpResponse): RawFetch {
+    val bytes = response.bodyAsChannel().readBuffer(MAX_IMAGE_BYTES + 1).readByteArray()
+    return if (bytes.size > MAX_IMAGE_BYTES) {
+      RawFetch.Refused(ImageRefusalReason.TooLarge)
+    } else {
+      RawFetch.Ok(bytes = bytes, contentType = response.contentType()?.withoutParameters()?.toString())
+    }
+  }
+}
+
+private sealed interface RawFetch {
+  class Ok(val bytes: ByteArray, val contentType: String?) : RawFetch
+
+  data class Refused(val reason: ImageRefusalReason) : RawFetch
+
+  data object Failed : RawFetch
 }
 
 internal fun dataUriBytes(uri: String): ByteArray? {

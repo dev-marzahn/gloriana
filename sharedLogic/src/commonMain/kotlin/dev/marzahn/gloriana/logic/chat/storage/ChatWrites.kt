@@ -29,14 +29,19 @@ internal class ChatWrites(
   private val clock: UpdatedAtClock,
   private val faults: Faults,
 ) {
-  suspend fun start(chat: NewChat, opening: suspend (chat: NewChat, chatId: Uuid) -> ChatOpening): StartChatResult =
-    database.writeTransaction {
-      val chatId = ids.newId()
-      when (val opened = opening(chat, chatId)) {
-        is ChatOpening.Refused -> opened.result
-        is ChatOpening.Ready -> StartChatResult.Started(insert(chat, chatId, opened))
+  suspend fun start(
+    chat: NewChat,
+    opening: suspend (chat: NewChat, chatId: Uuid) -> ChatOpening,
+    refusal: suspend (chat: NewChat) -> StartChatResult?,
+  ): StartChatResult {
+    val chatId = ids.newId()
+    return when (val opened = opening(chat, chatId)) {
+      is ChatOpening.Refused -> opened.result
+      is ChatOpening.Ready -> database.writeTransaction {
+        refusal(chat) ?: StartChatResult.Started(insert(chat, chatId, opened))
       }
     }
+  }
 
   suspend fun change(
     chatId: Uuid,

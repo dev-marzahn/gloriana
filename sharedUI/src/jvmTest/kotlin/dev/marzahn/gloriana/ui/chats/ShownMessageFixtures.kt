@@ -11,4 +11,5 @@ internal fun shownMessage(
   swipes: SwipePlace? = null,
   sideFailure: SideFailure? = null,
   position: Long? = null,
-) = ShownMessage(id, byUser, text, look, hidden, swipes, sideFailure, position)
+  reasoning: String = "",
+) = ShownMessage(id, byUser, text, look, hidden, swipes, sideFailure, position, reasoning)

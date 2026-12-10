@@ -147,11 +147,11 @@ class ChatPanelTest {
   private fun ComposeUiTest.showModalPanel(panel: Panel, back: BackInput = BackInput()) {
     val actions = ChatScreenActions(
       header = HeaderActions({}, { _, _ -> }),
-      messages = BubbleActions({}, {}, {}, {}, {}),
+      messages = BubbleActions({}, {}, {}, {}, {}, {}, { _, _ -> }),
       composer = ComposerActions({}, {}, {}, {}, { it() }),
       notes = NoteActions({}, {}, {}, {}, {}, SummaryNoteActions({}, {}, {}, {}, {}, {})),
       panel = { testPanelActions(onClose = { panel.dismissed++ }) },
-      asks = AskActions({}, {}, {}, {}, {}, {}, {}, {}),
+      asks = AskActions({}, {}, {}, {}, {}, {}, {}, {}, { _, _ -> }),
       onRetryLoading = {},
     )
     setContent {
@@ -227,11 +227,11 @@ class ChatPanelTest {
       toggles.calls += standing to opens
       if (standing) toggles.standingOpen = opens
     },
-    messages = BubbleActions({}, {}, {}, {}, {}),
+    messages = BubbleActions({}, {}, {}, {}, {}, {}, { _, _ -> }),
     composer = ComposerActions({}, {}, {}, {}, { it() }),
     notes = NoteActions({}, {}, {}, {}, {}, SummaryNoteActions({}, {}, {}, {}, {}, {})),
     panel = { testPanelActions() },
-    asks = AskActions({}, {}, {}, {}, {}, {}, {}, {}),
+    asks = AskActions({}, {}, {}, {}, {}, {}, {}, {}, { _, _ -> }),
     onRetryLoading = {},
   )
 

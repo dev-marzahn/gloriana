@@ -26,6 +26,7 @@ import dev.marzahn.gloriana.ui.characters.PageActions
 import dev.marzahn.gloriana.ui.characters.character
 import dev.marzahn.gloriana.ui.characters.shownPage
 import dev.marzahn.gloriana.ui.chats.MessageBody
+import dev.marzahn.gloriana.ui.rendering.pipeline.MessagePipeline
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.destination_settings
 import dev.marzahn.gloriana.ui.resources.image_not_loaded_alt
@@ -55,7 +56,13 @@ class LoadImagesTest {
   private fun ComposeUiTest.showMessage(library: LiveLibrary, text: String) = setContent {
     library.Show {
       GlorianaTheme(WidthClass.of(400.dp)) {
-        Box(Modifier.size(400.dp, 600.dp)) { MessageBody(text, GlorianaTheme.type.message, GlorianaTheme.colors.text) }
+        Box(Modifier.size(400.dp, 600.dp)) {
+          MessageBody(
+            MessagePipeline.renderStandalone(text),
+            GlorianaTheme.type.message,
+            GlorianaTheme.colors.text,
+          )
+        }
       }
     }
   }

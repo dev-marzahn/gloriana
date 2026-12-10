@@ -3,6 +3,7 @@ package dev.marzahn.gloriana.logic.characters
 import androidx.sqlite.execSQL
 import dev.marzahn.gloriana.logic.characters.storage.CharacterWrites
 import dev.marzahn.gloriana.logic.characters.storage.stored
+import dev.marzahn.gloriana.logic.chat.MessageRegexErrors
 import dev.marzahn.gloriana.logic.chat.storage.CharacterChats
 import dev.marzahn.gloriana.logic.chat.storage.ChatRemovals
 import dev.marzahn.gloriana.logic.debug.Faults
@@ -17,6 +18,8 @@ import dev.marzahn.gloriana.logic.storage.UuidV7IdFactory
 import dev.marzahn.gloriana.logic.storage.chatSnippetRemoval
 import dev.marzahn.gloriana.logic.storage.chatVariableRemoval
 import dev.marzahn.gloriana.logic.storage.lorebookLinkRemoval
+import dev.marzahn.gloriana.logic.storage.chatRegexSetRemoval
+import dev.marzahn.gloriana.logic.storage.renderingStateRemoval
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Path
@@ -52,11 +55,15 @@ class AddCharactersMigrationTest {
         database.chatDao(),
         database.chatRemovalDao(),
         lorebooks,
+        database.chatRegexSetRemoval(clock),
         database.chatVariableRemoval(clock),
         database.chatSnippetRemoval(clock),
+        database.renderingStateRemoval(clock),
         clock,
         Faults.None,
-      ) {}
+        { },
+        MessageRegexErrors(),
+      )
       val chats = CharacterChats(database.chatReferenceDao(), removals, clock)
       val personas = PersonaLibrary(dataDirectory, database).lookup
       val cardLorebooks = database.cardLorebookStore(clock, Faults.None, personas)

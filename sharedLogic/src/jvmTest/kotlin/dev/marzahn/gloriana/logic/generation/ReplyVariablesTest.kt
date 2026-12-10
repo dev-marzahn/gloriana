@@ -1,17 +1,21 @@
 package dev.marzahn.gloriana.logic.generation
 
 import dev.marzahn.gloriana.logic.chat.MessageRole
+import dev.marzahn.gloriana.logic.debug.RenderingFixtures
 import dev.marzahn.gloriana.logic.variables.VariableWrite
 import dev.marzahn.gloriana.logic.variables.VariableWrites
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Path
 import kotlin.test.Test
 import kotlin.test.assertContains
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.time.Duration.Companion.seconds
 import kotlin.uuid.Uuid
@@ -65,6 +69,28 @@ class ReplyVariablesTest {
     assertEquals(mapOf("visits" to "6"), variables.global())
     replied(chat.id, "Hi.")
     assertContains(promptText(harness.stub.recordedRequests().last()), "[calm|6]")
+  }
+
+  @Test
+  fun ejsWithMacrosFixtureGreetingRendersAndIsSentRenderedToStubHost() = runBlocking {
+    val fixture = RenderingFixtures.byName("ejs-with-macros")
+    val golden = RenderingFixtures.golden("ejs-with-macros")
+    val data = fixture.card.getValue("data").jsonObject
+    val connectionId = harness.connected()
+    val character = harness.library.character(
+      name = data.getValue("name").jsonPrimitive.content,
+      firstMessage = data.getValue("first_mes").jsonPrimitive.content,
+      description = data.getValue("description").jsonPrimitive.content,
+    )
+    val chat = harness.library.started(harness.library.newChat(character).copy(connectionId = connectionId))
+
+    assertEquals(golden.greetingText, harness.library.messages(chat.id).single().shown.text)
+    replied(chat.id, "Status check.")
+
+    val sent = promptText(harness.stub.recordedRequests().last())
+    assertContains(sent, golden.greetingText)
+    assertFalse("<%" in sent, "raw EJS leaked into stub host request: $sent")
+    assertFalse("{{" in sent, "unexpanded macro leaked into stub host request: $sent")
   }
 
   @Test

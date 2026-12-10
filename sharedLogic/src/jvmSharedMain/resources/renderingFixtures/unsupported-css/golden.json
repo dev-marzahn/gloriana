@@ -1,0 +1,9 @@
+{
+  "sillyTavernVersion": "1.19.1",
+  "fixture": "unsupported-css",
+  "expectedTier": "web",
+  "greetingHtml": "<style>.mes_text .custom-wx-grid {\n  display: grid;\n  grid-template-columns: 1fr 1fr;\n  gap: 8px;\n  padding: 12px;\n  border-radius: 10px;\n  background: linear-gradient(135deg,#0f172a,#1e3a5f);\n  color: #f8fafc;\n  box-shadow: 0 4px 12px rgba(0,0,0,0.35);\n}\n\n.mes_text .custom-wx-cell {\n  padding: 8px;\n  border-radius: 6px;\n  background: rgba(255,255,255,0.1);\n  transform: skewX(-2deg);\n}</style>\n<div class=\"custom-wx-grid\"><div class=\"custom-wx-cell\"><b>Wind</b><br>NW 14 kt</div><div class=\"custom-wx-cell\"><b>Tide</b><br>Rising</div></div>",
+  "greetingText": "Wind\nNW 14 kt\nTide\nRising",
+  "regexOutputs": [],
+  "pageErrors": []
+}

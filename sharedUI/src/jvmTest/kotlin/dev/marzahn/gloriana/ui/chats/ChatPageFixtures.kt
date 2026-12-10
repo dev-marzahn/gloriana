@@ -1,6 +1,7 @@
 package dev.marzahn.gloriana.ui.chats
 
 import dev.marzahn.gloriana.logic.chat.Chat
+import dev.marzahn.gloriana.logic.rendering.storage.RenderingTier
 import dev.marzahn.gloriana.ui.lorebooks.attach.ChatLorebooks
 import kotlin.uuid.Uuid
 
@@ -39,6 +40,8 @@ internal fun testPanelActions(
   onDelete: () -> Unit = {},
   onOpenCharacter: (Uuid) -> Unit = {},
   onOpenSummary: () -> Unit = {},
+  onSetChatTierOverride: (RenderingTier?) -> Unit = {},
+  onSetChatScriptsAllowed: (Boolean) -> Unit = {},
   onOpenItem: (PickerKind, Uuid) -> Unit = { _, _ -> },
   onOpenLorebook: (Uuid) -> Unit = {},
 ) = PanelActions(
@@ -54,16 +57,18 @@ internal fun testPanelActions(
   onDelete = onDelete,
   onOpenCharacter = onOpenCharacter,
   onOpenSummary = onOpenSummary,
+  onSetChatTierOverride = onSetChatTierOverride,
+  onSetChatScriptsAllowed = onSetChatScriptsAllowed,
   onOpenItem = onOpenItem,
   onOpenLorebook = onOpenLorebook,
 )
 
 internal fun noOpChatScreenActions() = ChatScreenActions(
   header = HeaderActions({}, { _, _ -> }),
-  messages = BubbleActions({}, {}, {}, {}, {}),
+  messages = BubbleActions({}, {}, {}, {}, {}, {}, { _, _ -> }),
   composer = ComposerActions({}, {}, {}, {}, { it() }),
   notes = NoteActions({}, {}, {}, {}, {}, SummaryNoteActions({}, {}, {}, {}, {}, {})),
   panel = { testPanelActions() },
-  asks = AskActions({}, {}, {}, {}, {}, {}, {}, {}),
+  asks = AskActions({}, {}, {}, {}, {}, {}, {}, {}, { _, _ -> }),
   onRetryLoading = {},
 )

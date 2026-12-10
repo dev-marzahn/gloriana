@@ -131,7 +131,8 @@ internal class SummaryRequester(
     var sent = false
     val result = failingAs({ Result.failure(it) }) {
       val promptText = expandPrompt(chat.id, speakers, rawPrompt)
-      val sourceText = transform.transform(rawSource, chat.id)
+      val transformed = transform.transform(rawSource, chat.id)
+      val sourceText = transformed.text
       val model = chosen.connection.fields.model
       val promptTokens = tokens.count(promptText, model, chosen.factor)
       val sourceTokens = tokens.count(sourceText, model, chosen.factor)
@@ -145,6 +146,8 @@ internal class SummaryRequester(
           promptTokens = promptTokens,
           sourceText = sourceText,
           sourceTokens = sourceTokens,
+          regexScripts = transformed.regexScripts,
+          failedRegexScripts = transformed.failedRegexScripts,
         ),
       )
       sent = true

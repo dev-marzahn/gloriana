@@ -1,0 +1,9 @@
+{
+  "sillyTavernVersion": "1.19.1",
+  "fixture": "hostile-web-script",
+  "expectedTier": "web",
+  "greetingHtml": "<div id=\"hostile-panel\"><h3>Sandbox Probe</h3><pre id=\"probe-results\">pending</pre></div>\n",
+  "greetingText": "Sandbox Probe\npending",
+  "regexOutputs": [],
+  "pageErrors": []
+}

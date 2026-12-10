@@ -74,6 +74,7 @@ import dev.marzahn.gloriana.ui.resources.host_said_closed
 import dev.marzahn.gloriana.ui.resources.leave_selection
 import dev.marzahn.gloriana.ui.resources.message_continue
 import dev.marzahn.gloriana.ui.resources.message_copy
+import dev.marzahn.gloriana.ui.resources.message_draw_as
 import dev.marzahn.gloriana.ui.resources.message_hide
 import dev.marzahn.gloriana.ui.resources.message_more
 import dev.marzahn.gloriana.ui.resources.message_not_while_reply
@@ -159,11 +160,13 @@ class MessageActionsTest {
       on = { screen.sent += it },
       onOpenLog = {},
       onOpenSummary = {},
+      onRunChatScripts = {},
+      onSetBlockOpen = { _, _ -> },
     ),
     composer = ComposerActions({}, {}, {}, {}, { it() }),
     notes = NoteActions({}, {}, {}, {}, { screen.sent += it }, SummaryNoteActions({}, {}, {}, {}, {}, {})),
     panel = { testPanelActions() },
-    asks = AskActions({}, {}, {}, {}, {}, {}, {}, {}),
+    asks = AskActions({}, {}, {}, {}, {}, {}, {}, {}, { _, _ -> }),
     onRetryLoading = {},
   )
 
@@ -332,10 +335,11 @@ class MessageActionsTest {
     show(listOf(greeting, sent, writing), writing = true)
     openMenu(writing)
 
+    menuItem(Res.string.message_draw_as).assertIsNotEnabled()
     menuItem(Res.string.edit).assertIsNotEnabled()
     menuItem(Res.string.message_hide).assertIsNotEnabled()
     onAllNodesWithText(text(Res.string.message_not_while_written)).fetchSemanticsNodes().let {
-      assertEquals(2, it.size)
+      assertEquals(3, it.size)
     }
   }
 

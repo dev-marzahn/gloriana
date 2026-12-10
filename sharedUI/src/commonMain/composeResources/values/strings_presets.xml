@@ -121,7 +121,7 @@
     <string name="entry_name">Name</string>
     <string name="entry_name_error">Give this entry a name.</string>
     <string name="entry_text">Text</string>
-    <string name="entry_macros_hint">Macros show as written; they're filled in when it's sent.</string>
+    <string name="entry_macros_hint">Macros and EJS show as written; they're filled in when it's sent.</string>
     <string name="entry_filled_text">Gloriana fills this in with %1$s when it builds the prompt. It has no text of its own.</string>
 
     <string name="wrappers_panel">Wrapper prompts</string>

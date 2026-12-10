@@ -16,6 +16,7 @@ import dev.marzahn.gloriana.logic.lorebook.lorebookModule
 import dev.marzahn.gloriana.logic.personas.personasModule
 import dev.marzahn.gloriana.logic.presets.presetsModule
 import dev.marzahn.gloriana.logic.prompt.macros.macrosModule
+import dev.marzahn.gloriana.logic.regexscripts.regexScriptsModule
 import dev.marzahn.gloriana.logic.settings.settingsModule
 import dev.marzahn.gloriana.logic.shortcuts.shortcutsModule
 import dev.marzahn.gloriana.logic.storage.storageModule
@@ -55,6 +56,7 @@ val logicModule = module {
     lorebookModule,
     variablesModule,
     summaryModule,
+    regexScriptsModule,
     tavoImportModule,
   )
 }

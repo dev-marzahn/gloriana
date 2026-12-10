@@ -25,6 +25,7 @@ Compose:
   CompositionLocalAllowlist:
     allowedCompositionLocals:
       - LocalLook
+      - LocalMessageLinkTap
       - LocalPageBack
       - LocalSafeArea
       - LocalScreenInsets
