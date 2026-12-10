@@ -180,6 +180,51 @@ class DesktopJcefLifecycleTest {
     assertEquals(listOf("jcef-dispose"), events)
   }
 
+  @Test
+  fun launchDesktopAppShutdownHookReturnsWhenCloseNeverFinishes() {
+    var registeredHook: Thread? = null
+    val disposeEntered = CountDownLatch(1)
+    val releaseDispose = CountDownLatch(1)
+    var blockDispose = false
+    val lifecycle = DesktopJcefLifecycle(
+      runtime = fakeRuntime(
+        onDispose = {
+          if (blockDispose) {
+            disposeEntered.countDown()
+            try {
+              releaseDispose.await(30, TimeUnit.SECONDS)
+            } catch (_: InterruptedException) {
+              Thread.currentThread().interrupt()
+            }
+          }
+        },
+      ),
+    )
+
+    launchDesktopApp(
+      jcefLifecycle = lifecycle,
+      problemLog = ProblemLog { _, _ -> error("unexpected problem log") },
+      registerQuitHandler = {},
+      registerShutdownHook = { hook ->
+        registeredHook = hook
+        {}
+      },
+      shutdownCloseTimeoutMs = 100L,
+      runUi = {},
+    )
+
+    blockDispose = true
+    val hook = registeredHook!!
+    try {
+      hook.start()
+      assertTrue(disposeEntered.await(2, TimeUnit.SECONDS))
+      hook.join(2_000L)
+      assertFalse(hook.isAlive, "Expected shutdown hook to return after timeout even when close hangs")
+    } finally {
+      releaseDispose.countDown()
+    }
+  }
+
   private fun fakeRuntime(
     onStart: () -> Unit = {},
     onDispose: () -> Unit = {},

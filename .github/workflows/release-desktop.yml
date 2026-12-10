@@ -191,13 +191,21 @@ jobs:
             fi
           done
           kill -TERM -- "-$pid" 2>/dev/null || true
+          exited_on_term=false
           for _ in $(seq 1 20); do
             if ! kill -0 -- "-$pid" 2>/dev/null; then
+              exited_on_term=true
               break
             fi
             sleep 0.5
           done
-          kill -KILL -- "-$pid" 2>/dev/null || true
+          if [ "$exited_on_term" = "true" ]; then
+            echo "AppImage process group exited cleanly on SIGTERM"
+          else
+            echo "::error::AppImage process group did not exit on SIGTERM within 10 s; sending SIGKILL"
+            cat "$log_file"
+            kill -KILL -- "-$pid" 2>/dev/null || true
+          fi
           wait "$pid" 2>/dev/null || true
           for _ in $(seq 1 10); do
             if ! kill -0 -- "-$pid" 2>/dev/null; then
@@ -206,6 +214,9 @@ jobs:
             sleep 0.2
           done
           rm -rf "$home_dir"
+          if [ "$exited_on_term" != "true" ]; then
+            exit 1
+          fi
       - name: Check installer size limit
         shell: bash
         run: |

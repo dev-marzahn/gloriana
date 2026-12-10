@@ -22,6 +22,7 @@ import java.awt.Dimension
 private const val SLF4J_VERBOSITY = "slf4j.internal.verbosity"
 private const val ONLY_ERRORS = "ERROR"
 private const val USE_SYSTEM_PROXIES = "java.net.useSystemProxies"
+private const val SHUTDOWN_CLOSE_TIMEOUT_MS = 3_000L
 private val OpeningSize = DpSize(1280.dp, 800.dp)
 private val MinimumSize = DpSize(400.dp, 600.dp)
 
@@ -50,14 +51,37 @@ private fun registerRuntimeShutdownHook(hook: Thread): () -> Unit {
   return { runCatching { runtime.removeShutdownHook(hook) } }
 }
 
+private fun closeWithTimeout(jcefLifecycle: DesktopJcefLifecycle, timeoutMs: Long) {
+  val worker = Thread(
+    { runCatching { runBlocking { jcefLifecycle.closeIfInitialized() } } },
+    "gloriana-jcef-shutdown-worker",
+  ).apply {
+    isDaemon = true
+    start()
+  }
+  try {
+    worker.join(timeoutMs)
+  } catch (_: InterruptedException) {
+    Thread.currentThread().interrupt()
+  } finally {
+    if (worker.isAlive) {
+      worker.interrupt()
+    }
+  }
+}
+
 internal fun launchDesktopApp(
   jcefLifecycle: DesktopJcefLifecycle,
   problemLog: ProblemLog,
   registerQuitHandler: () -> Unit,
   registerShutdownHook: (Thread) -> () -> Unit = ::registerRuntimeShutdownHook,
+  shutdownCloseTimeoutMs: Long = SHUTDOWN_CLOSE_TIMEOUT_MS,
   runUi: () -> Unit,
 ) {
-  val shutdownHook = Thread({ runBlocking { jcefLifecycle.closeIfInitialized() } }, "gloriana-jcef-shutdown")
+  val shutdownHook = Thread(
+    { closeWithTimeout(jcefLifecycle, shutdownCloseTimeoutMs) },
+    "gloriana-jcef-shutdown",
+  )
   val unregisterShutdownHook = registerShutdownHook(shutdownHook)
   try {
     startJcefOrLog(jcefLifecycle, problemLog)
