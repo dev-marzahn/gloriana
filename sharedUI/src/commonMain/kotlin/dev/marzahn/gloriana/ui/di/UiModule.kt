@@ -58,6 +58,15 @@ import dev.marzahn.gloriana.ui.settings.shortcuts.shortcutsUiModule
 import dev.marzahn.gloriana.ui.settings.summary.summarySettingsUiModule
 import dev.marzahn.gloriana.ui.settings.tavo.tavoImportUiModule
 import dev.marzahn.gloriana.ui.presets.presetsUiModule
+import dev.marzahn.gloriana.ui.regexscripts.regexSetsUiModule
+import dev.marzahn.gloriana.ui.rendering.pipeline.DisplayRegex
+import dev.marzahn.gloriana.ui.rendering.pipeline.LibraryDisplayRegex
+import dev.marzahn.gloriana.logic.chat.GreetingEjsChecker
+import dev.marzahn.gloriana.ui.rendering.pipeline.GreetingEjsCheck
+import dev.marzahn.gloriana.ui.rendering.pipeline.MessagePipeline
+import dev.marzahn.gloriana.ui.rendering.pipeline.RepositoryTierOverrides
+import dev.marzahn.gloriana.ui.rendering.pipeline.TierOverrides
+import dev.marzahn.gloriana.ui.rendering.web.snapshots.snapshotsUiModule
 import dev.marzahn.gloriana.ui.settings.SettingsRoute
 import dev.marzahn.gloriana.ui.settings.SettingsScreen
 import dev.marzahn.gloriana.ui.settings.SettingsViewModel
@@ -77,6 +86,7 @@ val uiModule = module {
     presetsUiModule,
     personasUiModule,
     lorebooksUiModule,
+    regexSetsUiModule,
     shortcutsUiModule,
     summarySettingsUiModule,
     tavoImportUiModule,
@@ -84,6 +94,7 @@ val uiModule = module {
     setupUiModule,
     contextLogUiModule,
     writtenImagesModule,
+    snapshotsUiModule,
   )
   single<AppMessages>()
   single<ActiveImports>()
@@ -107,7 +118,14 @@ val uiModule = module {
   single<ChatLorebookSource>()
   single<SummaryWarningDismissals>()
   single<ChatPageSource>()
+  single<TierOverrides> { RepositoryTierOverrides(get()) }
+  single<GreetingEjsCheck> {
+    val checker: GreetingEjsChecker = get()
+    GreetingEjsCheck(checker::hasError)
+  }
+  single { MessagePipeline(displayRegex = get(), overrides = get(), greetingEjs = get()) }
   single<LibraryChatList>() bind ChatListSource::class
+  single<LibraryDisplayRegex>() bind DisplayRegex::class
   viewModel<ChatsViewModel>()
   viewModel<ChatViewModel>()
   viewModel<StartChatViewModel>()

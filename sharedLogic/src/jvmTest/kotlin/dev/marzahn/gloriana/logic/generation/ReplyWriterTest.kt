@@ -383,7 +383,7 @@ class ReplyWriterTest {
   @Test
   fun aRetryOfAReplyWhoseEmptyDraftWasNotSavedRemovesItAndHasNothingToRetry() = runBlocking {
     val chat = harness.chat()
-    harness.library.replyRows.startReply(chat.id, SENT, chat.characterIds.single(), AssemblyWrites.None)
+    harness.library.replyRows.startReply(chat.id, SENT, chat.characterIds.single(), AssemblyWrites.None, emptyList())
 
     assertEquals(ReplyStartResult.NothingToRetry, writer.retry(chat.id))
     assertEquals(listOf(MessageRole.Character to GREETING, MessageRole.User to SENT), messages(chat.id).shown())

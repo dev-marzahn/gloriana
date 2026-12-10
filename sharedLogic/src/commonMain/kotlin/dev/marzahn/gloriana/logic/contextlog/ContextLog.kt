@@ -86,6 +86,15 @@ data class FiredLorebookEntry(val name: String, val lorebook: String, val keys: 
 @Serializable
 data class FailedLorebookKey(val name: String, val lorebook: String, val key: String, val failure: KeyFailure)
 
+@Serializable
+data class FailedRegexScript(val scriptName: String, val message: String)
+
+@Serializable
+enum class RewriteTarget { UserMessage, Reply, Reasoning }
+
+@Serializable
+data class RewrittenByRegex(val target: RewriteTarget, val scriptName: String)
+
 data class ContextLog(
   val summary: ContextLogSummary,
   val host: String,
@@ -97,4 +106,6 @@ data class ContextLog(
   val firedEntries: List<FiredLorebookEntry>,
   val seed: Long? = null,
   val failedLoreKeys: List<FailedLorebookKey> = emptyList(),
+  val failedRegexScripts: List<FailedRegexScript> = emptyList(),
+  val rewrittenByRegexScripts: List<RewrittenByRegex> = emptyList(),
 )

@@ -4,6 +4,7 @@ import dev.marzahn.gloriana.logic.app.failingAs
 import dev.marzahn.gloriana.logic.assets.isStorageFull
 import dev.marzahn.gloriana.logic.chat.storage.MessageWithSwipes
 import dev.marzahn.gloriana.logic.chat.storage.MessageWrites
+import dev.marzahn.gloriana.logic.storage.RecalledRenderingUndo
 import dev.marzahn.gloriana.logic.storage.RecalledSnippetsUndo
 import kotlin.uuid.Uuid
 
@@ -46,6 +47,7 @@ class RecallUndo internal constructor(
   internal val recalled: List<MessageWithSwipes>,
   internal val lastLeft: Uuid?,
   internal val recalledSnippets: RecalledSnippetsUndo,
+  internal val recalledRendering: RecalledRenderingUndo,
 ) {
   val composerText: String? = recalled.first().let { first ->
     first.swipes.singleOrNull { it.swipeIndex == first.message.shownSwipe }?.text

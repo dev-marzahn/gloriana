@@ -199,6 +199,7 @@ internal data class ImportedChat(
   val presetId: Uuid,
   val messages: List<ImportedMessage>,
   val lorebookIds: List<Uuid> = emptyList(),
+  val regexSetIds: List<Uuid> = emptyList(),
 )
 
 internal sealed interface ImportChatResult {

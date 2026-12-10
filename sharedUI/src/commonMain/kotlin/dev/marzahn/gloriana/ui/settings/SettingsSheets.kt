@@ -22,8 +22,17 @@ internal fun SettingsSheets(state: SettingsState, pageInDetail: Uuid?, onIntent:
     StartTabChoiceSheet(
       current = state.startTab,
       choice = choice,
-      onPick = { onIntent(SettingsIntent.StartTabSheet(StartTabIntent.Pick(it))) },
-      onDismiss = { onIntent(SettingsIntent.StartTabSheet(StartTabIntent.Close)) },
+      onPick = { onIntent(SettingsIntent.StartTabSheet(ChoiceSheetIntent.Pick(it))) },
+      onDismiss = { onIntent(SettingsIntent.StartTabSheet(ChoiceSheetIntent.Close)) },
+    )
+  }
+  state.javaScriptChoice?.let { choice ->
+    JavaScriptLevelChoiceSheet(
+      current = state.javaScriptLevel,
+      choice = choice,
+      gateBlocked = state.javaScriptGateBlocked,
+      onPick = { onIntent(SettingsIntent.JavaScriptSheet(ChoiceSheetIntent.Pick(it))) },
+      onDismiss = { onIntent(SettingsIntent.JavaScriptSheet(ChoiceSheetIntent.Close)) },
     )
   }
 }

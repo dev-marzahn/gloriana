@@ -13,7 +13,7 @@ import dev.marzahn.gloriana.logic.tavo.TavoSkipReason
 import dev.marzahn.gloriana.logic.tavo.TavoSkippedItem
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.ic_badge_20
-import dev.marzahn.gloriana.ui.resources.ic_code_20
+import dev.marzahn.gloriana.ui.resources.ic_find_replace
 import dev.marzahn.gloriana.ui.resources.ic_forum
 import dev.marzahn.gloriana.ui.resources.ic_key
 import dev.marzahn.gloriana.ui.resources.ic_menu_book
@@ -35,13 +35,12 @@ import dev.marzahn.gloriana.ui.resources.tavo_kind_chats
 import dev.marzahn.gloriana.ui.resources.tavo_kind_lorebooks
 import dev.marzahn.gloriana.ui.resources.tavo_kind_personas
 import dev.marzahn.gloriana.ui.resources.tavo_kind_presets
-import dev.marzahn.gloriana.ui.resources.tavo_kind_regex_scripts
+import dev.marzahn.gloriana.ui.resources.tavo_kind_regex_sets
 import dev.marzahn.gloriana.ui.resources.tavo_size_gb
 import dev.marzahn.gloriana.ui.resources.tavo_size_mb
 import dev.marzahn.gloriana.ui.resources.tavo_skip_already_in_library
 import dev.marzahn.gloriana.ui.resources.tavo_skip_api_keys
 import dev.marzahn.gloriana.ui.resources.tavo_skip_duplicate_left_out
-import dev.marzahn.gloriana.ui.resources.tavo_skip_regex_scripts
 import dev.marzahn.gloriana.ui.resources.tavo_whole_cant_open_detail
 import dev.marzahn.gloriana.ui.resources.tavo_whole_cant_open_headline
 import dev.marzahn.gloriana.ui.resources.tavo_whole_damaged_detail
@@ -66,7 +65,7 @@ internal val TavoItemKind.icon: DrawableResource
     TavoItemKind.Persona -> Res.drawable.ic_badge_20
     TavoItemKind.Lorebook -> Res.drawable.ic_menu_book
     TavoItemKind.Preset -> Res.drawable.ic_tune_20
-    TavoItemKind.RegexScript -> Res.drawable.ic_code_20
+    TavoItemKind.RegexSet -> Res.drawable.ic_find_replace
     TavoItemKind.Chat -> Res.drawable.ic_forum
     TavoItemKind.ApiKey -> Res.drawable.ic_key
   }
@@ -77,7 +76,7 @@ internal val TavoItemKind.label: StringResource
     TavoItemKind.Persona -> Res.string.tavo_kind_personas
     TavoItemKind.Lorebook -> Res.string.tavo_kind_lorebooks
     TavoItemKind.Preset -> Res.string.tavo_kind_presets
-    TavoItemKind.RegexScript -> Res.string.tavo_kind_regex_scripts
+    TavoItemKind.RegexSet -> Res.string.tavo_kind_regex_sets
     TavoItemKind.Chat -> Res.string.tavo_kind_chats
     TavoItemKind.ApiKey -> Res.string.tavo_kind_api_keys
   }
@@ -104,8 +103,6 @@ internal fun skippedLine(item: TavoSkippedItem): String = when (item.reason) {
   TavoSkipReason.DuplicateArchiveEntry,
   TavoSkipReason.AlreadyInLibrary,
   -> stringResource(Res.string.tavo_skip_already_in_library)
-  TavoSkipReason.NotSupportedYet ->
-    pluralStringResource(Res.plurals.tavo_skip_regex_scripts, item.count, item.count)
   TavoSkipReason.ApiKeysNotImported -> stringResource(Res.string.tavo_skip_api_keys)
 }
 

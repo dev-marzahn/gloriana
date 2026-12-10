@@ -8,7 +8,7 @@ import dev.marzahn.gloriana.logic.tavo.TavoMessageRow
 import dev.marzahn.gloriana.logic.tavo.TavoMessageVariantRow
 import dev.marzahn.gloriana.logic.tavo.TavoPersonaRow
 import dev.marzahn.gloriana.logic.tavo.TavoPresetRow
-import dev.marzahn.gloriana.logic.tavo.TavoSkippedCounts
+import dev.marzahn.gloriana.logic.tavo.TavoRegexRow
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 
@@ -50,6 +50,9 @@ internal class ObjectBoxDatabase(
   private val schema: ObjectBoxSchema,
   private val onClose: () -> Unit = {},
 ) : TavoDatabase {
+  override val skippedEndpointCount: Int
+    get() = countActiveEntities(lmdb, schema, "Endpoint")
+
   override fun characters(): List<TavoCharacterRow> =
     readActiveEntities(lmdb, schema, "Character", ::decodeCharacter)
 
@@ -62,17 +65,29 @@ internal class ObjectBoxDatabase(
   override fun presets(): List<TavoPresetRow> =
     readActiveEntities(lmdb, schema, "Preset", ::decodePreset)
 
-  override fun skippedCounts(): TavoSkippedCounts = TavoSkippedCounts(
-    regexCount = countActiveEntities(lmdb, schema, "Regex"),
-    endpointCount = countActiveEntities(lmdb, schema, "Endpoint"),
-  )
+  override fun regexSets(): List<TavoRegexRow> =
+    readActiveEntities(lmdb, schema, "Regex") { id, table, entity ->
+      if (table.longField(entity, "recycledAt") != 0L) {
+        null
+      } else {
+        TavoRegexRow(id, table.stringField(entity, "name"), table.stringField(entity, "dbEntries"))
+      }
+    }
 
   override fun conversations(): List<TavoConversationRow> {
     val entity = schema.entities["Conversation"] ?: return emptyList()
     val charactersByConv = readToMany(lmdb, entity, "characters")
     val lorebooksByConv = readToMany(lmdb, entity, "overrideLorebooks")
+    val regexIdsByConv = readRegexIdsByConversation(lmdb, schema)
     return readActiveEntities(lmdb, schema, "Conversation") { id, table, schemaDef ->
-      decodeConversation(id, table, schemaDef, charactersByConv[id].orEmpty(), lorebooksByConv[id].orEmpty())
+      decodeConversation(
+        id = id,
+        table = table,
+        entity = schemaDef,
+        characterIds = charactersByConv[id].orEmpty(),
+        overrideLorebookIds = lorebooksByConv[id].orEmpty(),
+        regexIds = regexIdsByConv[id].orEmpty(),
+      )
     }
   }
 
@@ -142,6 +157,20 @@ internal fun readObjectBoxSchema(lmdb: LmdbReader): ObjectBoxSchema {
     entities[name] = EntitySchema(entityId.toInt(), properties, relations)
   }
   return ObjectBoxSchema(entities)
+}
+
+private fun readRegexIdsByConversation(lmdb: LmdbReader, schema: ObjectBoxSchema): Map<Long, List<Long>> {
+  val entity = schema.entities["RegexConversationRef"] ?: return emptyMap()
+  val regexesByRef = readToMany(lmdb, entity, "regexes")
+  val byConversation = HashMap<Long, MutableList<Long>>()
+  scanEntities(lmdb, entity) { id, table ->
+    val conversationId = table.longField(entity, "conversationId")
+    val linked = regexesByRef[id].orEmpty()
+    if (conversationId > 0L && linked.isNotEmpty()) {
+      byConversation.getOrPut(conversationId) { mutableListOf() } += linked
+    }
+  }
+  return byConversation.mapValues { (_, ids) -> ids.distinct() }
 }
 
 private fun countActiveEntities(lmdb: LmdbReader, schema: ObjectBoxSchema, name: String): Int {

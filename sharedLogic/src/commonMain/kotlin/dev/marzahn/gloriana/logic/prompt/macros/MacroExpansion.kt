@@ -33,6 +33,9 @@ internal sealed interface MacroExpansion {
 
 fun String.expandMacros(context: MacroContext): String = macroExpansion(context).text
 
+fun String.expandMacros(context: MacroContext, transformExpanded: (String) -> String): String =
+  Expander(v1Macros, context, this, transformExpanded).expansion().text
+
 internal fun String.macroExpansion(context: MacroContext): MacroExpansion =
   Expander(v1Macros, context, this).expansion()
 
@@ -69,10 +72,11 @@ private class Evaluated(
 
   val text: String get() = expansion.writtenText ?: asWritten
 
-  fun segment(): Segment = when (expansion) {
-    is Expansion.Expanded -> Segment.Text(expansion.text, site)
-    is Expansion.Verbatim -> Segment.Verbatim(expansion.text)
-    is Expansion.Summary -> Segment.Summary(expansion.text)
+  fun segment(transform: ((String) -> String)? = null): Segment = when (expansion) {
+    is Expansion.Expanded ->
+      if (transform != null) Segment.Verbatim(transform(expansion.text)) else Segment.Text(expansion.text, site)
+    is Expansion.Verbatim -> Segment.Verbatim(transform?.invoke(expansion.text) ?: expansion.text)
+    is Expansion.Summary -> Segment.Summary(transform?.invoke(expansion.text) ?: expansion.text)
     Expansion.AsWritten -> Segment.Text(asWritten, site)
     Expansion.Trim -> Segment.Trim
   }
@@ -82,6 +86,7 @@ private class Expander(
   private val table: MacroTable,
   private val context: MacroContext,
   private val original: String,
+  private val transformExpanded: ((String) -> String)? = null,
 ) {
   private var writable = MAX_WRITTEN_CHARS
 
@@ -119,8 +124,8 @@ private class Expander(
       .withIndex().toList().mapAll { (index, piece) ->
         when (piece) {
           is MacroPiece.Text -> Segment.Text(piece.text, segment.site)
-          is MacroPiece.Call -> evaluated(piece, null, "${segment.site}/$index")?.segment()
-          is MacroPiece.Block -> evaluated(piece.opener, piece, "${segment.site}/$index")?.segment()
+          is MacroPiece.Call -> evaluated(piece, null, "${segment.site}/$index")?.segment(transformExpanded)
+          is MacroPiece.Block -> evaluated(piece.opener, piece, "${segment.site}/$index")?.segment(transformExpanded)
         }
       }
 

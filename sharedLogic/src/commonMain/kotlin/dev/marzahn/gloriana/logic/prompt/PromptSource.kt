@@ -22,6 +22,9 @@ import dev.marzahn.gloriana.logic.presets.WrapperPrompt
 import dev.marzahn.gloriana.logic.prompt.macros.MacroContext
 import dev.marzahn.gloriana.logic.prompt.macros.MacroMoment
 import dev.marzahn.gloriana.logic.prompt.macros.expandMacros
+import dev.marzahn.gloriana.logic.regexscripts.RegexScriptError
+import dev.marzahn.gloriana.logic.regexscripts.runPromptRegex
+import dev.marzahn.gloriana.logic.regexscripts.storage.RegexScript
 import dev.marzahn.gloriana.logic.summary.Snippet
 import dev.marzahn.gloriana.logic.summary.SummarySnapshot
 import dev.marzahn.gloriana.logic.summary.VerbatimWindow
@@ -59,6 +62,7 @@ data class PromptSource(
   val timedStates: List<LorebookTimedState> = emptyList(),
   val chatCharacters: Set<Uuid>,
   val summary: PromptSummary = PromptSummary.None,
+  val regexScripts: List<RegexScript> = emptyList(),
 ) {
   fun macroContext(moment: MacroMoment, chatId: Uuid, variables: VariableSession): MacroContext =
     MacroContext.inChat(character, characterPronouns, persona, moment, chatId, variables, summary.text)
@@ -157,6 +161,7 @@ class AssembledPrompt(
   val seed: Long,
   val failedKeys: List<FailedKey>,
   val summaryLeftOut: Boolean = false,
+  val regexErrors: List<RegexScriptError> = emptyList(),
 ) {
   val promptSections: List<PromptSection> get() = sections.map { it.section }
 }
@@ -180,14 +185,15 @@ class PromptAssembly(private val counter: TokenCounter, private val ejs: EjsRend
     val budget = LoreBudget.shareOf(target.connection.promptBudget) { text ->
       counter.count(text, target.connection.model, target.factor).tokens
     }
-    val (activation, gathering) = ejs.forGeneration(context).use { generation ->
+    val (activation, gathering, regexErrors) = ejs.forGeneration(context).use { generation ->
       val rendering = FieldRendering(source, generation, session, macros)
       val scan = LoreScan.of(verbatim, source.character, source.persona) { rendering.scanned(it).text }
       val turn = LoreTurn.of(messages, ask.generationType, moment.seed, source.timedStates, source.chatCharacters)
       val lore =
         LorebookActivation(expandKey = { it.expandMacros(macros) }, regex = generation::regex, render = rendering)
       val activation = lore.activate(scan, source.lorebooks, budget, turn)
-      activation to gather(source, verbatim, ask, rendering, activation.fired)
+      val regexed = runPromptRegex(source.regexScripts, verbatim, activation.fired, macros, generation::regexMatches)
+      Triple(activation, gather(source, regexed.messages, ask, rendering, regexed.fired), regexed.errors)
     }
     val placed = place(gathering)
     val sent = withinBudget(placed, target, counter)
@@ -201,6 +207,7 @@ class PromptAssembly(private val counter: TokenCounter, private val ejs: EjsRend
       seed = moment.seed,
       failedKeys = activation.failedKeys,
       summaryLeftOut = source.summary.hasSummary && placed.none { it.placesSummary },
+      regexErrors = regexErrors,
     )
   }
 }

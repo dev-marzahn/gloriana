@@ -1,39 +1,5 @@
 package dev.marzahn.gloriana.ui.characters.fields
 
-private val StyleTags = mapOf(
-  "b" to InlineStyle.Bold,
-  "strong" to InlineStyle.Bold,
-  "i" to InlineStyle.Italic,
-  "em" to InlineStyle.Italic,
-  "cite" to InlineStyle.Italic,
-  "u" to InlineStyle.Underline,
-  "ins" to InlineStyle.Underline,
-  "s" to InlineStyle.Strike,
-  "del" to InlineStyle.Strike,
-  "strike" to InlineStyle.Strike,
-  "mark" to InlineStyle.Mark,
-  "small" to InlineStyle.Small,
-  "big" to InlineStyle.Big,
-  "sub" to InlineStyle.Subscript,
-  "sup" to InlineStyle.Superscript,
-)
-
-private val TaggedInlines: Map<String, FieldInlines.(Part.Tag) -> List<Inline>> = mapOf(
-  "code" to { listOf(Inline.Code(plainText(it.children))) },
-  "kbd" to { listOf(Inline.Keyboard(plainText(it.children))) },
-  "q" to { listOf(Inline.Quoted(of(it.children))) },
-  "font" to { colored(it.attribute("color"), of(it.children)) },
-  "span" to { span(it) },
-  "a" to { linked(it.attribute("href"), of(it.children)) },
-  "ruby" to { listOf(ruby(it)) },
-  "rb" to { of(it.children) },
-  "rt" to { of(it.children) },
-  "img" to { listOf(Inline.Image(it.attribute("src"), it.attribute("alt"))) },
-  "br" to { listOf(Inline.LineBreak) },
-)
-
-internal val ListedTags = StyleTags.keys + TaggedInlines.keys + BlockTags
-
 private val StyleColor = Regex("""(?:^|;)\s*color\s*:\s*([^;]+)""", RegexOption.IGNORE_CASE)
 private val LinkSchemes = setOf("http", "https", "mailto")
 private val RubyAnnotations = setOf("rt", "rp")
@@ -49,16 +15,29 @@ internal class FieldInlines(private val writtenMarker: String) {
 
   private fun tag(tag: Part.Tag): List<Inline> {
     val style = StyleTags[tag.name]
-    val tagged = TaggedInlines[tag.name]
+    val tagged = TaggedInlinesByTag[tag.name]
     return when {
       style != null -> listOf(Inline.Styled(style, of(tag.children)))
-      tagged != null -> tagged(tag)
+      tagged != null -> taggedInline(tagged, tag)
       tag.name in BlockTags -> of(tag.children) + Inline.LineBreak
       else -> asWritten(tag)
     }
   }
 
-  fun span(tag: Part.Tag): List<Inline> =
+  private fun taggedInline(kind: TaggedInline, tag: Part.Tag): List<Inline> = when (kind) {
+    TaggedInline.Code -> listOf(Inline.Code(plainText(tag.children)))
+    TaggedInline.Keyboard -> listOf(Inline.Keyboard(plainText(tag.children)))
+    TaggedInline.Quote -> listOf(Inline.Quoted(of(tag.children)))
+    TaggedInline.Font -> colored(tag.attribute("color"), of(tag.children))
+    TaggedInline.Span -> span(tag)
+    TaggedInline.Link -> linked(tag.attribute("href"), of(tag.children))
+    TaggedInline.Ruby -> listOf(ruby(tag))
+    TaggedInline.RubyBase, TaggedInline.RubyText -> of(tag.children)
+    TaggedInline.Image -> listOf(Inline.Image(tag.attribute("src"), tag.attribute("alt")))
+    TaggedInline.LineBreak -> listOf(Inline.LineBreak)
+  }
+
+  private fun span(tag: Part.Tag): List<Inline> =
     if (writtenMarker in tag.attributes) {
       listOf(Inline.AsWritten(plainText(tag.children)))
     } else {
@@ -112,7 +91,6 @@ private fun List<Inline>.trimmedAt(edge: (List<Inline>) -> Int, trim: (String) -
 
 private fun Inline.trimmed(edge: (List<Inline>) -> Int, trim: (String) -> String): Inline = when (this) {
   is Inline.Text -> Inline.Text(trim(text))
-  is Inline.AsWritten -> Inline.AsWritten(trim(text))
   else -> nested?.let { rewrapped(it.trimmedAt(edge, trim)) } ?: this
 }
 

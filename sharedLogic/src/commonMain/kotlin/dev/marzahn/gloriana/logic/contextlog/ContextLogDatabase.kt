@@ -58,6 +58,12 @@ internal interface ContextLogDao {
   @Query("SELECT * FROM $CONTEXT_LOGS_TABLE WHERE id = :id")
   fun log(id: Uuid): Flow<ContextLogEntity?>
 
+  @Query("SELECT * FROM $CONTEXT_LOGS_TABLE WHERE id = :id")
+  suspend fun find(id: Uuid): ContextLogEntity?
+
+  @Query("UPDATE $CONTEXT_LOGS_TABLE SET details = :details WHERE id = :id")
+  suspend fun updateDetails(id: Uuid, details: String)
+
   @Query("UPDATE $CONTEXT_LOGS_TABLE SET failure = :failure WHERE id = :id")
   suspend fun markFailed(id: Uuid, failure: RequestFailure)
 

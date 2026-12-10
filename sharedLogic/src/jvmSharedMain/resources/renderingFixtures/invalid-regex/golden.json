@@ -1,0 +1,17 @@
+{
+  "sillyTavernVersion": "1.19.1",
+  "fixture": "invalid-regex",
+  "expectedTier": "native",
+  "greetingHtml": "<p>Original text must stay unchanged when the regex fails.</p>",
+  "greetingText": "Original text must stay unchanged when the regex fails.",
+  "regexOutputs": [
+    {
+      "scriptName": "Invalid unclosed bracket",
+      "scope": "character",
+      "valid": false,
+      "input": "Original text must stay unchanged when the regex fails.",
+      "output": "Original text must stay unchanged when the regex fails."
+    }
+  ],
+  "pageErrors": []
+}

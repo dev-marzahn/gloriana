@@ -5,15 +5,22 @@ import dev.marzahn.gloriana.logic.assets.isStorageFull
 import dev.marzahn.gloriana.logic.chat.storage.ChatDao
 import dev.marzahn.gloriana.logic.chat.storage.ChatWrites
 import dev.marzahn.gloriana.logic.lorebook.storage.LorebookLinkSaves
+import dev.marzahn.gloriana.logic.regexscripts.storage.RegexSetLinkSaves
+import dev.marzahn.gloriana.logic.storage.SaveStep
 
 internal class ChatImport(
   private val dao: ChatDao,
   private val writes: ChatWrites,
   private val lorebookLinks: LorebookLinkSaves,
+  private val regexSetLinks: RegexSetLinkSaves,
 ) {
   suspend fun import(chat: ImportedChat): ImportChatResult =
     failingAs({ if (it.isStorageFull()) ImportChatResult.StorageFull else ImportChatResult.Failed }) {
-      ImportChatResult.Imported(writes.import(chat, lorebookLinks.ofChat(chat.lorebookIds)))
+      val afterInsert = SaveStep { chatId ->
+        lorebookLinks.ofChat(chat.lorebookIds).inSaveOf(chatId)
+        regexSetLinks.ofChat(chat.regexSetIds).inSaveOf(chatId)
+      }
+      ImportChatResult.Imported(writes.import(chat, afterInsert))
     }
 
   suspend fun existingFingerprints(): Set<ChatImportFingerprint> = dao.ids().mapNotNull { id ->

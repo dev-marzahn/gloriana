@@ -1,0 +1,26 @@
+{
+  "name": "broken-ejs",
+  "expectedTier": "native",
+  "card": {
+    "spec": "chara_card_v3",
+    "spec_version": "3.0",
+    "data": {
+      "name": "Broken EJS",
+      "creator": "gloriana-fixtures",
+      "character_version": "1.0",
+      "description": "<% if (true { %>Unclosed EJS condition in Character description.",
+      "personality": "Steady.",
+      "scenario": "The workshop.",
+      "first_mes": "<% if (true { %>Unclosed EJS condition in greeting.",
+      "mes_example": "",
+      "creator_notes": "Rendering fixture: broken EJS syntax in a Character field and greeting.",
+      "system_prompt": "",
+      "post_history_instructions": "",
+      "alternate_greetings": [],
+      "group_only_greetings": [],
+      "tags": ["rendering-fixture", "broken-ejs"],
+      "extensions": {}
+    }
+  },
+  "regexScripts": []
+}

@@ -1,0 +1,190 @@
+<resources>
+    <string name="library_kind_regex">Regex</string>
+    <string name="create_regex_set">Create a Regex set</string>
+    <string name="create_regex_set_empty">Start empty</string>
+    <string name="create_regex_set_empty_text">Then add its replacements one by one</string>
+    <string name="create_regex_set_import">Import a zip</string>
+    <string name="create_regex_set_import_text">SillyTavern regex JSON files, one set per zip</string>
+    <string name="regex_sets_empty">No Regex sets yet</string>
+    <string name="regex_sets_empty_text">A Regex set finds and replaces text in messages and prompts, as SillyTavern's regex scripts do. Attach it to a chat to use it.</string>
+    <string name="regex_sets_error">Your Regex sets couldn't be loaded.</string>
+    <string name="regex_sets_error_detail">Nothing was changed. Retry, or restart Gloriana if it keeps happening.</string>
+    <string name="regex_sets_nothing_picked">Pick a Regex set</string>
+    <string name="regex_sets_nothing_picked_text">Or create one.</string>
+
+    <plurals name="regex_set_replacements">
+        <item quantity="one">%1$d replacement</item>
+        <item quantity="other">%1$d replacements</item>
+    </plurals>
+    <plurals name="regex_set_replacements_on">
+        <item quantity="one">%1$d replacement · %2$d on</item>
+        <item quantity="other">%1$d replacements · %2$d on</item>
+    </plurals>
+    <string name="regex_set_replacements_where">%1$s · %2$s</string>
+    <string name="regex_set_not_attached">not attached</string>
+    <plurals name="regex_set_in_chats">
+        <item quantity="one">in %1$d chat</item>
+        <item quantity="other">in %1$d chats</item>
+    </plurals>
+    <plurals name="regex_set_chats_count">
+        <item quantity="one">%1$d chat</item>
+        <item quantity="other">%1$d chats</item>
+    </plurals>
+
+    <string name="back_to_regex_sets">All Regex sets</string>
+    <string name="new_regex_set">New Regex set</string>
+    <string name="regex_set_error">This Regex set couldn't be loaded.</string>
+    <string name="regex_set_error_detail">Nothing was changed. Retry, or go back to your Regex sets.</string>
+    <string name="regex_set_panel">Regex set</string>
+    <string name="regex_set_attached_to">Attached to</string>
+    <string name="regex_set_attached_to_nothing">Nothing</string>
+    <string name="regex_set_attached_to_hint">Attach it from a chat's settings.</string>
+    <string name="regex_set_no_name">Give this Regex set a name.</string>
+    <string name="discard_regex_set_title">Discard this Regex set?</string>
+    <string name="discard_new_regex_set">%1$s isn't saved yet, so it won't be made.</string>
+    <string name="discard_new_regex_set_unnamed">This new Regex set isn't saved yet, so it won't be made.</string>
+    <string name="quit_name_new_regex_set">a new Regex set</string>
+
+    <string name="regex_replacements_panel">Replacements</string>
+    <string name="regex_replacements_hint">They run top to bottom.</string>
+    <string name="regex_replacements_empty">No replacements yet. Add one, or add them from a JSON file.</string>
+    <string name="regex_add_replacement">Add a replacement</string>
+    <string name="regex_add_from_json">Add from a JSON file</string>
+    <plurals name="regex_added_from_json">
+        <item quantity="one">Added %1$d replacement. Save to keep it.</item>
+        <item quantity="other">Added %1$d replacements. Save to keep them.</item>
+    </plurals>
+    <string name="regex_json_not_added">%1$s wasn't added: it isn't a SillyTavern regex script.</string>
+    <string name="regex_json_not_added_detail">Nothing was changed. Pick another file.</string>
+    <string name="regex_find_cant_run">Its Find can't run</string>
+    <string name="regex_summaries_only_line">Summaries only</string>
+    <string name="regex_line_with_timing">%1$s · %2$s</string>
+    <string name="regex_moved_replacement">Moved %1$s to %2$d of %3$d</string>
+
+    <string name="regex_importing_file">Importing %1$s…</string>
+    <plurals name="regex_set_imported_snack">
+        <item quantity="one">Imported %1$s with %2$d replacement.</item>
+        <item quantity="other">Imported %1$s with %2$d replacements.</item>
+    </plurals>
+    <plurals name="regex_zip_skipped_headline">
+        <item quantity="one">%1$d file wasn't imported:</item>
+        <item quantity="other">%1$d files weren't imported:</item>
+    </plurals>
+    <plurals name="regex_zip_skipped_detail">
+        <item quantity="one">%1$s isn't a SillyTavern regex script. The rest were.</item>
+        <item quantity="other">%1$s aren't SillyTavern regex scripts. The rest were.</item>
+    </plurals>
+    <string name="regex_zip_no_scripts_headline">%1$s wasn't imported: it holds no SillyTavern regex script.</string>
+    <string name="regex_zip_no_scripts_detail">Pick another file.</string>
+    <string name="regex_zip_unsafe_headline">%1$s wasn't imported: Gloriana can't open it safely.</string>
+    <string name="regex_zip_storage_headline">%1$s wasn't imported: there isn't enough storage.</string>
+    <string name="regex_zip_storage_detail">Free some space, then try again.</string>
+    <string name="regex_zip_failed_headline">%1$s wasn't imported.</string>
+    <string name="regex_zip_failed_detail">Nothing was changed. Pick another file, or try again.</string>
+
+    <plurals name="regex_set_delete_text">
+        <item quantity="one">%1$s and its %2$d replacement are removed from Gloriana. Files you exported are kept. This can't be undone.</item>
+        <item quantity="other">%1$s and its %2$d replacements are removed from Gloriana. Files you exported are kept. This can't be undone.</item>
+    </plurals>
+    <plurals name="regex_set_delete_attached">
+        <item quantity="one">It's attached to %1$d chat, which loses it.</item>
+        <item quantity="other">It's attached to %1$d chats, which lose it.</item>
+    </plurals>
+
+    <string name="regex_replacement_new">New replacement</string>
+    <string name="regex_replacement_place_of">Replacement %1$d of %2$d in %3$s</string>
+    <string name="regex_replacement_not_saved_in">Not saved yet · in %1$s</string>
+    <string name="regex_replacement_more">More for this replacement</string>
+    <string name="regex_panel_find_and_replace">Find and replace</string>
+    <string name="regex_field_on">On</string>
+    <string name="regex_field_on_hint">Off, it never runs.</string>
+    <string name="regex_field_find">Find</string>
+    <string name="regex_field_find_hint">A JavaScript regular expression, as /pattern/flags.</string>
+    <string name="regex_field_replace">Replace with · optional</string>
+    <string name="regex_field_replace_hint">$1 is the first group, {{match}} the whole match. HTML here draws in the message.</string>
+    <string name="regex_field_trim">Trim out · optional</string>
+    <string name="regex_field_trim_hint">One per line, taken out of each match before it's replaced.</string>
+
+    <string name="regex_panel_where">Where it runs</string>
+    <string name="regex_runs_in">Runs in</string>
+    <string name="regex_runs_in_chat">The chat</string>
+    <string name="regex_runs_in_summaries">Summaries only</string>
+    <string name="regex_summaries_only_hint">It runs only on the summarisation request, once it's built, in chats the set is attached to. The settings below are kept for SillyTavern.</string>
+    <string name="regex_timing">Timing</string>
+    <string name="regex_timing_picker_subtitle">When %1$s runs, and whether it changes the saved chat.</string>
+    <string name="regex_timing_group_safe">Keeps the saved chat</string>
+    <string name="regex_timing_group_permanent">Rewrites the saved chat</string>
+    <string name="regex_timing_permanent_warning_lead">Permanent.</string>
+    <string name="regex_timing_permanent_warning_body">The saved text is replaced; there's no undo. Messages already saved stay as they are.</string>
+    <string name="regex_timing_hint_safe">Never changes the saved chat.</string>
+    <string name="regex_timing_hint_permanent">Permanent: matched text in new messages is replaced when they're saved.</string>
+    <string name="regex_timing_display">Display</string>
+    <string name="regex_timing_display_short">Only what you see</string>
+    <string name="regex_timing_display_line">Changes only what you see. The saved message and what's sent stay as they are.</string>
+    <string name="regex_timing_send">Send</string>
+    <string name="regex_timing_send_short">Only what's sent</string>
+    <string name="regex_timing_send_line">Changes only what's sent to the model. You still see the message as written.</string>
+    <string name="regex_timing_send_and_display">Send and display</string>
+    <string name="regex_timing_send_and_display_short">What you see and what's sent</string>
+    <string name="regex_timing_send_and_display_line">Changes what you see and what's sent. The saved message stays as it is.</string>
+    <string name="regex_timing_receive">Receive</string>
+    <string name="regex_timing_receive_short">Rewrites the saved message</string>
+    <string name="regex_timing_receive_line">Rewrites each new message as it's saved.</string>
+    <string name="regex_timing_receive_and_edit">Receive and edit</string>
+    <string name="regex_timing_receive_and_edit_line">Rewrites each new message as it's saved, and again when you save an edit.</string>
+    <string name="regex_timing_confirm_title">Rewrite saved messages?</string>
+    <string name="regex_timing_confirm_receive">With %1$s, %2$s replaces what it matches in each new message as it's saved. There's no undo. Messages already saved stay as they are.</string>
+    <string name="regex_timing_confirm_receive_edit">With %1$s, %2$s replaces what it matches in each new message as it's saved, and again when you save an edit. There's no undo. Messages already saved stay as they are.</string>
+    <string name="regex_timing_confirm_keep">Keep %1$s</string>
+    <string name="regex_timing_confirm_rewrite">Rewrite messages</string>
+
+    <string name="regex_runs_on">Runs on</string>
+    <string name="regex_placement_user">Your messages</string>
+    <string name="regex_placement_replies">Replies</string>
+    <string name="regex_placement_reasoning">Reasoning</string>
+    <string name="regex_placement_lorebooks">Lorebook entries</string>
+    <string name="regex_placement_slash">Slash commands</string>
+    <string name="regex_placement_slash_hint">Gloriana has none; kept for SillyTavern.</string>
+
+    <string name="regex_panel_depth_and_macros">Depth and macros</string>
+    <string name="regex_min_depth">Min depth · optional</string>
+    <string name="regex_max_depth">Max depth · optional</string>
+    <string name="regex_depth_hint">0 is the latest message. Empty: no limit.</string>
+    <string name="regex_macros_in_find">Macros in Find</string>
+    <string name="regex_macros_in_find_hint">Filled in, {{char}} in Find matches the Character's name.</string>
+    <string name="regex_macros_none">Not filled in</string>
+    <string name="regex_macros_raw">Filled in as written</string>
+    <string name="regex_macros_escaped">Filled in, escaped</string>
+
+    <string name="regex_error_no_name">Give the replacement a name.</string>
+    <string name="regex_error_no_find">Give it something to find.</string>
+    <string name="regex_error_bad_find">Gloriana can't run this: %1$s.</string>
+    <string name="regex_error_find_syntax">invalid regular expression</string>
+    <string name="regex_error_find_timed_out">timed out</string>
+    <string name="regex_error_find_out_of_memory">ran out of memory</string>
+    <string name="regex_error_depth_whole">Use a whole number of 0 or more.</string>
+    <string name="regex_error_depth_order">Max depth can't be under Min depth.</string>
+    <string name="regex_set_fix_replacement">Finish or fix every replacement before saving.</string>
+    <string name="chat_regex_load_error">This chat's Regex sets couldn't be loaded.</string>
+
+    <string name="chat_regex_sets">Regex sets</string>
+    <string name="chat_regex_sets_none">None</string>
+    <string name="chat_regex_sets_line">They run in this chat, top to bottom. Display redraws at once; the rest apply from the next reply.</string>
+    <string name="chat_regex_sets_footer">Each chat attaches its own. A new chat starts with none.</string>
+    <string name="attach_a_regex_set">Attach a Regex set</string>
+    <string name="edit_regex_set">Edit %1$s</string>
+    <string name="detach_regex_set">Detach %1$s</string>
+    <string name="regex_attach_picker_all">All Regex sets · %1$d</string>
+    <string name="regex_attach_picker_empty">No Regex sets yet. Create one in Library.</string>
+    <plurals name="regex_attach_picker_search">
+        <item quantity="one">Search %1$d Regex set</item>
+        <item quantity="other">Search %1$d Regex sets</item>
+    </plurals>
+    <string name="regex_attach_picker_no_match">No Regex set matches "%1$s".</string>
+    <string name="regex_attach_replacements_attached">%1$s · attached</string>
+    <string name="chat_regex_not_attached">%1$s wasn't attached.</string>
+    <string name="chat_regex_not_detached">%1$s wasn't detached.</string>
+    <string name="chat_regex_not_reordered">The sets weren't reordered.</string>
+    <string name="chat_regex_nothing_changed">Nothing was changed. Try again.</string>
+    <string name="regex_moved_chat_set">Moved %1$s to %2$d of %3$d</string>
+</resources>

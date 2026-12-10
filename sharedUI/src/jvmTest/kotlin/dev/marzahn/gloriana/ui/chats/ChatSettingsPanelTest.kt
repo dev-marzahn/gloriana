@@ -78,6 +78,8 @@ class ChatSettingsPanelTest {
       onDelete = {},
       onOpenCharacter = { recorded.opened += it },
       onOpenSummary = {},
+      onSetChatTierOverride = {},
+      onSetChatScriptsAllowed = {},
     )
     setContent {
       GlorianaTheme(WidthClass.of(400.dp)) {

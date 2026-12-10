@@ -16,7 +16,11 @@ import dev.marzahn.gloriana.logic.keys.KeyFindings
 import dev.marzahn.gloriana.logic.keys.KeyVault
 import dev.marzahn.gloriana.logic.keys.KeysOpening
 import dev.marzahn.gloriana.logic.keys.VaultState
+import dev.marzahn.gloriana.logic.settings.JavaScriptLevel
+import dev.marzahn.gloriana.logic.settings.JavaScriptLevelFailure
+import dev.marzahn.gloriana.logic.settings.JavaScriptLevels
 import dev.marzahn.gloriana.logic.settings.StartTab
+import dev.marzahn.gloriana.logic.settings.StartTabFailure
 import dev.marzahn.gloriana.logic.settings.StartTabs
 import dev.marzahn.gloriana.logic.shortcuts.ShortcutButton
 import dev.marzahn.gloriana.logic.shortcuts.ShortcutButtons
@@ -38,6 +42,8 @@ import dev.marzahn.gloriana.ui.lists.RowAction
 import dev.marzahn.gloriana.ui.lists.UserOrderMoves
 import dev.marzahn.gloriana.ui.messages.AppMessage
 import dev.marzahn.gloriana.ui.messages.AppMessages
+import dev.marzahn.gloriana.ui.rendering.web.JavaScriptGate
+import dev.marzahn.gloriana.ui.rendering.web.isAllowedOrFalse
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.snack_keys_erased
 import dev.marzahn.gloriana.ui.settings.tavo.TavoImportCoordinator
@@ -123,9 +129,12 @@ data class SettingsState(
   val rowWork: Map<Uuid, ItemWork> = emptyMap(),
   val focus: ListFocus = ListFocus.None,
   val loadsImages: Boolean = false,
+  val javaScriptLevel: JavaScriptLevel = JavaScriptLevel.Off,
+  val javaScriptGateBlocked: Boolean = false,
+  val javaScriptChoice: ChoiceSheetState<JavaScriptLevelFailure>? = null,
   val shortcutButtons: Int? = null,
   val startTab: StartTab = StartTab.Default,
-  val startTabChoice: StartTabChoice? = null,
+  val startTabChoice: ChoiceSheetState<StartTabFailure>? = null,
   val tavoImport: TavoImportRowState = TavoImportRowState.Idle,
 )
 
@@ -154,7 +163,9 @@ sealed interface SettingsIntent {
 
   data class LoadImages(val allowed: Boolean) : SettingsIntent
 
-  data class StartTabSheet(val intent: StartTabIntent) : SettingsIntent
+  data class JavaScriptSheet(val intent: ChoiceSheetIntent<JavaScriptLevel>) : SettingsIntent
+
+  data class StartTabSheet(val intent: ChoiceSheetIntent<StartTab>) : SettingsIntent
 
   data class StartTavoImport(val file: PickedFile) : SettingsIntent
 }
@@ -163,7 +174,7 @@ private data class SettingsSession(
   val startOver: StartOverStep = StartOverStep.Idle,
   val unlock: UnlockPrompt? = null,
   val focusFirstRow: Boolean = false,
-  val startTabChoice: StartTabChoice? = null,
+  val javaScriptGateBlocked: Boolean = false,
 )
 
 class SettingsViewModel(
@@ -174,6 +185,8 @@ class SettingsViewModel(
   sessions: ConnectionSessions,
   private val messages: AppMessages,
   private val images: ImageLoading,
+  private val javaScriptLevels: JavaScriptLevels,
+  private val javaScriptGate: JavaScriptGate,
   private val startTabs: StartTabs,
   shortcuts: ShortcutButtons,
   private val tavoImport: TavoImportCoordinator,
@@ -183,6 +196,19 @@ class SettingsViewModel(
   val moves = UserOrderMoves(viewModelScope, repository.order, repository.connections(), Connection::id)
 
   private val source = DefaultedListing(moves, lookup.default(), sessions.storedWork.rowWork)
+
+  private val startTabController = SingleChoiceController(
+    scope = viewModelScope,
+    current = { state.value.startTab },
+    save = startTabs::choose,
+    onSaved = { choice -> messages.show(AppMessage(getString(choice.savedMessage))) },
+  )
+
+  private val javaScriptController = SingleChoiceController(
+    scope = viewModelScope,
+    current = { state.value.javaScriptLevel },
+    save = javaScriptLevels::choose,
+  )
 
   private val listed = combine(source.listing, repository.summaryConnectionUse(), ::Pair)
 
@@ -212,11 +238,16 @@ class SettingsViewModel(
         startOver = current.startOver.sheet(holding),
         rowWork = (loaded as? Listing.Loaded)?.work.orEmpty(),
         focus = focus(list, deleted, current.focusFirstRow),
-        startTabChoice = current.startTabChoice,
+        javaScriptGateBlocked = current.javaScriptGateBlocked,
       )
     }.combine(images.allowed) { shown, allowed -> shown.copy(loadsImages = allowed) }
+      .combine(javaScriptLevels.level.catch { emit(JavaScriptLevel.Off) }) { shown, level ->
+        shown.copy(javaScriptLevel = level)
+      }
+      .combine(javaScriptController.sheet) { shown, sheet -> shown.copy(javaScriptChoice = sheet) }
       .combine(shortcuts.count()) { shown, count -> shown.copy(shortcutButtons = count) }
       .combine(startTabs.choice.catch { emit(StartTab.Default) }) { shown, choice -> shown.copy(startTab = choice) }
+      .combine(startTabController.sheet) { shown, sheet -> shown.copy(startTabChoice = sheet) }
       .combine(tavoImport.rowState()) { shown, row -> shown.copy(tavoImport = row) }
       .stateIn(viewModelScope, WhileCollected, SettingsState())
 
@@ -233,6 +264,10 @@ class SettingsViewModel(
 
   init {
     viewModelScope.launch { vault.prepare(KeysOpening.IfStored) }
+    viewModelScope.launch {
+      val allowed = javaScriptGate.isAllowedOrFalse()
+      session.update { it.copy(javaScriptGateBlocked = !allowed) }
+    }
     viewModelScope.launch {
       state.collect { shown -> if (shown.connections !is ConnectionsList.Loaded) closeStartOverQuestion() }
     }
@@ -255,40 +290,14 @@ class SettingsViewModel(
         session.update { it.copy(focusFirstRow = false) }
       }
       is SettingsIntent.LoadImages -> viewModelScope.launch { images.allow(intent.allowed) }
-      is SettingsIntent.StartTabSheet -> onStartTab(intent.intent)
+      is SettingsIntent.JavaScriptSheet -> javaScriptController.on(intent.intent)
+      is SettingsIntent.StartTabSheet -> startTabController.on(intent.intent)
       is SettingsIntent.StartTavoImport -> tavoImport.start(intent.file)
     }
   }
 
   fun onSettingsShown(shown: Boolean) {
     tavoImport.onSettingsShown(shown)
-  }
-
-  private fun onStartTab(intent: StartTabIntent) = when (intent) {
-    StartTabIntent.Open -> session.update { it.copy(startTabChoice = it.startTabChoice ?: StartTabChoice()) }
-    is StartTabIntent.Pick -> pickStartTab(intent.choice)
-    StartTabIntent.Close -> closeStartTab()
-  }
-
-  private fun pickStartTab(choice: StartTab) {
-    if (choice == state.value.startTab) return closeStartTab()
-    session.updateAndClaim { current ->
-      val open = current.startTabChoice?.takeUnless { it.saving }
-      if (open == null) current to null else current.copy(startTabChoice = open.copy(saving = true)) to Unit
-    } ?: return
-    viewModelScope.launch {
-      when (val failure = startTabs.choose(choice)) {
-        null -> {
-          session.update { it.copy(startTabChoice = null) }
-          messages.show(AppMessage(getString(choice.savedMessage)))
-        }
-        else -> session.update { it.copy(startTabChoice = StartTabChoice(failure)) }
-      }
-    }
-  }
-
-  private fun closeStartTab() = session.update { current ->
-    if (current.startTabChoice?.saving == true) current else current.copy(startTabChoice = null)
   }
 
   private fun startOver(step: StartOverStep) = session.update { it.copy(startOver = step) }

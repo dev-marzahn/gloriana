@@ -1,0 +1,26 @@
+{
+  "name": "remote-font-and-script",
+  "expectedTier": "web",
+  "card": {
+    "spec": "chara_card_v3",
+    "spec_version": "3.0",
+    "data": {
+      "name": "Remote Font and Script",
+      "creator": "gloriana-fixtures",
+      "character_version": "1.0",
+      "description": "A message with a remote @font-face rule and a remote script src to verify nothing remote loads besides images.",
+      "personality": "Formal.",
+      "scenario": "The scriptorium.",
+      "first_mes": "<style>@font-face{font-family:'RemoteFixtureFont';src:url('https://example.invalid/fixture-font.woff2') format('woff2');}.remote-card{font-family:'RemoteFixtureFont',serif;padding:12px;border-radius:8px;background:#1e293b;color:#f8fafc;}</style><div id=\"remote-resource-panel\" class=\"remote-card\"><h3>Remote Resource Probe</h3><p id=\"remote-script-status\">script-not-loaded</p></div><script src=\"https://example.invalid/fixture-script.js\"></script>",
+      "mes_example": "",
+      "creator_notes": "Rendering fixture: remote @font-face and <script src> must never be fetched.",
+      "system_prompt": "",
+      "post_history_instructions": "",
+      "alternate_greetings": [],
+      "group_only_greetings": [],
+      "tags": ["rendering-fixture", "remote-font-and-script"],
+      "extensions": {}
+    }
+  },
+  "regexScripts": []
+}

@@ -1,0 +1,10 @@
+{
+  "sillyTavernVersion": "1.19.1",
+  "promptTemplateVersion": "1.16",
+  "fixture": "ejs-with-macros",
+  "expectedTier": "native",
+  "greetingHtml": "<p>Welcome, User. EJS with Macros stands watch (first, beacon: lit).</p>",
+  "greetingText": "Welcome, User. EJS with Macros stands watch (first, beacon: lit).",
+  "regexOutputs": [],
+  "pageErrors": []
+}

@@ -10,7 +10,6 @@ import okhttp3.Interceptor
 import okhttp3.Response
 import org.koin.core.module.Module
 import org.koin.dsl.module
-import java.io.IOException
 import java.net.InetAddress
 import java.net.Proxy
 import java.net.ProxySelector
@@ -18,21 +17,23 @@ import kotlin.time.Duration.Companion.seconds
 
 internal actual val imageHttpModule: Module = module {
   single { RemoteImages(publicImageClient(), get<ImageLoading>().allowed) }
+  single { ImageFetcher(get()) }
 }
-
-internal class ImageHostRefused :
-  IOException("An image host that is not public, not https or behind a system proxy was not reached")
 
 private val ImageRequestTimeout = 30.seconds
 
-internal fun publicImageClient(): HttpClient = HttpClient(
+internal fun publicImageClient(
+  proxySelector: () -> ProxySelector? = ProxySelector::getDefault,
+): HttpClient = HttpClient(
   OkHttp.create {
     config {
       proxy(Proxy.NO_PROXY)
       followSslRedirects(false)
       socketFactory(CheckedSockets(PublicAddressesOnly))
       addInterceptor(HttpsOnly)
-      addInterceptor(NotBehindASystemProxy)
+      addInterceptor(NotBehindASystemProxy(proxySelector))
+      addNetworkInterceptor(HttpsOnly)
+      addNetworkInterceptor(NotBehindASystemProxy(proxySelector))
     }
   },
 ) {
@@ -41,21 +42,23 @@ internal fun publicImageClient(): HttpClient = HttpClient(
 
 private object PublicAddressesOnly : AddressCheck {
   override fun refuseUnless(address: InetAddress) {
-    if (address.isPrivate() || address.isAnyLocalAddress || address.isMulticastAddress) throw ImageHostRefused()
+    if (address.isPrivate() || address.isAnyLocalAddress || address.isMulticastAddress) {
+      throw ImageHostRefused(ImageRefusalReason.PrivateAddress)
+    }
   }
 }
 
 private object HttpsOnly : Interceptor {
   override fun intercept(chain: Interceptor.Chain): Response {
-    if (!chain.request().url.isHttps) throw ImageHostRefused()
+    if (!chain.request().url.isHttps) throw ImageHostRefused(ImageRefusalReason.NotHttps)
     return chain.proceed(chain.request())
   }
 }
 
-private object NotBehindASystemProxy : Interceptor {
+private class NotBehindASystemProxy(private val selector: () -> ProxySelector?) : Interceptor {
   override fun intercept(chain: Interceptor.Chain): Response {
-    val proxies = ProxySelector.getDefault()?.select(chain.request().url.toUri()).orEmpty()
-    if (proxies.any { it.type() != Proxy.Type.DIRECT }) throw ImageHostRefused()
+    val proxies = selector()?.select(chain.request().url.toUri()).orEmpty()
+    if (proxies.any { it.type() != Proxy.Type.DIRECT }) throw ImageHostRefused(ImageRefusalReason.SystemProxy)
     return chain.proceed(chain.request())
   }
 }

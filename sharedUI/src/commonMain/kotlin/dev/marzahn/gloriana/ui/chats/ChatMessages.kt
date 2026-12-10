@@ -37,12 +37,15 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import dev.marzahn.gloriana.logic.rendering.storage.BlockKind
 import dev.marzahn.gloriana.ui.components.GlorianaIconButton
 import dev.marzahn.gloriana.ui.components.GlorianaTooltip
 import dev.marzahn.gloriana.ui.components.IconButtonKind
 import dev.marzahn.gloriana.ui.components.Skeleton
 import dev.marzahn.gloriana.ui.components.SkeletonBlock
 import dev.marzahn.gloriana.ui.components.iconButtonInset
+import dev.marzahn.gloriana.ui.rendering.pipeline.MessagePipeline
+import dev.marzahn.gloriana.ui.rendering.web.live.LiveWebCoordinator
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.chat_deleted_character_name
 import dev.marzahn.gloriana.ui.resources.chat_no_greeting
@@ -57,6 +60,7 @@ import dev.marzahn.gloriana.ui.theme.Bubble
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import dev.marzahn.gloriana.ui.theme.MotionToken
 import dev.marzahn.gloriana.ui.theme.lookShadow
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 import kotlin.uuid.Uuid
@@ -73,6 +77,14 @@ class BubbleActions(
   val on: (MessageIntent) -> Unit,
   val onOpenLog: (Uuid) -> Unit,
   val onOpenSummary: () -> Unit,
+  val onRunChatScripts: () -> Unit,
+  val onSetBlockOpen: (BlockKind, Boolean) -> Unit,
+)
+
+internal class MessageRendering(
+  val pipeline: MessagePipeline = MessagePipeline(dispatcher = Dispatchers.Unconfined),
+  val debuggable: Boolean = false,
+  val liveCoordinator: LiveWebCoordinator = LiveWebCoordinator(),
 )
 
 internal class BubbleContext(
@@ -83,6 +95,7 @@ internal class BubbleContext(
   val latestCharacterMessageId: Uuid?,
   val actions: BubbleActions,
   val copy: (ShownMessage) -> Unit,
+  val rendering: MessageRendering = MessageRendering(),
 )
 
 @Composable
@@ -92,6 +105,7 @@ internal fun ChatMessages(
   actions: BubbleActions,
   list: LazyListState,
   modifier: Modifier = Modifier,
+  rendering: MessageRendering = MessageRendering(),
 ) {
   val atLatest by remember(list) { derivedStateOf { !list.canScrollBackward } }
   val newestFirst = page.messages.asReversed()
@@ -109,6 +123,7 @@ internal fun ChatMessages(
       latestCharacterMessageId = newestFirst.firstOrNull { !it.byUser }?.id,
       actions = actions,
       copy = { copier(listOf(it), CopiedText.OneMessage) },
+      rendering = rendering,
     )
     val lastCovered = page.summary.lastCoveredPosition.takeIf { page.summary.hasDivider }
     LazyColumn(

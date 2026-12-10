@@ -47,6 +47,12 @@ internal data class TavoPresetRow(
   val entriesJson: String,
 )
 
+internal data class TavoRegexRow(
+  val id: Long,
+  val name: String,
+  val entriesJson: String,
+)
+
 internal data class TavoConversationRow(
   val id: Long,
   val title: String,
@@ -54,6 +60,7 @@ internal data class TavoConversationRow(
   val overridePresetId: Long,
   val characterIds: List<Long>,
   val overrideLorebookIds: List<Long>,
+  val regexIds: List<Long>,
 )
 
 internal data class TavoMessageRow(
@@ -75,9 +82,9 @@ internal data class TavoMessageVariantRow(
   val reasoning: String,
 )
 
-internal data class TavoSkippedCounts(val regexCount: Int, val endpointCount: Int)
-
 internal interface TavoDatabase : AutoCloseable {
+  val skippedEndpointCount: Int
+
   fun characters(): List<TavoCharacterRow>
 
   fun personas(): List<TavoPersonaRow>
@@ -86,7 +93,7 @@ internal interface TavoDatabase : AutoCloseable {
 
   fun presets(): List<TavoPresetRow>
 
-  fun skippedCounts(): TavoSkippedCounts
+  fun regexSets(): List<TavoRegexRow>
 
   fun conversations(): List<TavoConversationRow>
 
@@ -118,6 +125,8 @@ internal fun TavoPersonaRow.label(): String = name.trim()
 internal fun TavoLorebookRow.label(): String = name.trim()
 
 internal fun TavoPresetRow.label(): String = name.trim()
+
+internal fun TavoRegexRow.label(): String = name.trim()
 
 internal fun TavoConversationRow.label(characterNames: Map<Long, String>): String =
   title.trim().ifEmpty {

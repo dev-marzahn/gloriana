@@ -60,7 +60,7 @@ private data class ClipDetailKey(val id: Uuid, val label: String, val kind: Shar
 
 private fun SharedItemKind.destination(): Destination = when (this) {
   SharedItemKind.Chat -> Destination.Chats
-  SharedItemKind.Persona, SharedItemKind.Preset, SharedItemKind.Lorebook -> Destination.Library
+  SharedItemKind.Persona, SharedItemKind.Preset, SharedItemKind.Lorebook, SharedItemKind.RegexSet -> Destination.Library
   SharedItemKind.Connection -> Destination.Settings
 }
 

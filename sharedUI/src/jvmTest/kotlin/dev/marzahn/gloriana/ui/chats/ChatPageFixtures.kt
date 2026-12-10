@@ -28,10 +28,10 @@ internal fun testChatPage(
 
 internal fun noOpChatScreenActions() = ChatScreenActions(
   header = HeaderActions({}, { _, _ -> }),
-  messages = BubbleActions({}, {}, {}, {}, {}),
+  messages = BubbleActions({}, {}, {}, {}, {}, {}, { _, _ -> }),
   composer = ComposerActions({}, {}, {}, {}, { it() }),
   notes = NoteActions({}, {}, {}, {}, {}, SummaryNoteActions({}, {}, {}, {}, {}, {})),
-  panel = { PanelActions({}, {}, {}, { _, _ -> }, {}, {}, {}, {}, {}, {}, {}, {}) },
-  asks = AskActions({}, {}, {}, {}, {}, {}, {}, {}),
+  panel = { PanelActions({}, {}, {}, { _, _ -> }, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}) },
+  asks = AskActions({}, {}, {}, {}, {}, {}, {}, {}, { _, _ -> }),
   onRetryLoading = {},
 )

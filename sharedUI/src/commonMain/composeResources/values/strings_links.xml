@@ -1,0 +1,7 @@
+<resources>
+    <string name="link_prompt_title">Open this link?</string>
+    <string name="link_prompt_body">It opens in your browser, outside Gloriana.</string>
+    <string name="link_prompt_copy">Copy link</string>
+    <string name="link_prompt_open">Open</string>
+    <string name="link_prompt_open_failed">Couldn't open this link. Copy it and open it in your browser.</string>
+</resources>

@@ -7,6 +7,10 @@ import dev.marzahn.gloriana.logic.lorebook.storage.ChatLorebookForks
 import dev.marzahn.gloriana.logic.lorebook.storage.LorebookLinkRemovals
 import dev.marzahn.gloriana.logic.lorebook.storage.TimedStateWrites
 import dev.marzahn.gloriana.logic.prompt.AssemblyWritesCommit
+import dev.marzahn.gloriana.logic.regexscripts.storage.ChatRegexSetForks
+import dev.marzahn.gloriana.logic.regexscripts.storage.ChatRegexSetRemovals
+import dev.marzahn.gloriana.logic.rendering.storage.ChatRenderingForks
+import dev.marzahn.gloriana.logic.rendering.storage.RenderingStateRemovals
 import dev.marzahn.gloriana.logic.settings.LibrarySettings
 import dev.marzahn.gloriana.logic.summary.SummaryWarnings
 import dev.marzahn.gloriana.logic.summary.storage.ChatSnippetForks
@@ -33,6 +37,18 @@ internal fun GlorianaDatabase.chatSnippetFork(): ChatSnippetFork =
 
 internal fun GlorianaDatabase.chatLorebookFork(): ChatLorebookFork =
   ChatLorebookForks(lorebookAttachmentDao())
+
+internal fun GlorianaDatabase.renderingStateRemoval(clock: UpdatedAtClock): RenderingStateRemoval =
+  RenderingStateRemovals(this, renderingStorageDao(), clock, Tombstones(this, clock))
+
+internal fun GlorianaDatabase.chatRenderingFork(): ChatRenderingFork =
+  ChatRenderingForks(renderingStorageDao(), UuidV7IdFactory)
+
+internal fun GlorianaDatabase.chatRegexSetRemoval(clock: UpdatedAtClock): ChatRegexSetRemoval =
+  ChatRegexSetRemovals(regexSetDao(), Tombstones(this, clock))
+
+internal fun GlorianaDatabase.chatRegexSetFork(): ChatRegexSetFork =
+  ChatRegexSetForks(regexSetDao())
 
 internal fun GlorianaDatabase.messageSnippetChanges(clock: UpdatedAtClock): MessageSnippetChanges =
   SnippetStaleness(this, snippetDao(), clock)

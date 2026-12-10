@@ -89,4 +89,28 @@ class ChatExcerptTest {
 
     assertEquals(almostFull + accented, excerpt(almostFull + accented + "x"))
   }
+
+  @Test
+  fun htmlStyledScriptedAndEjsMessagesShowOnlyTheirText() {
+    val htmlAndScript =
+      """<div id="js-panel" style="color:red"><p>Status: <b>Online</b></p><script>alert('x')</script></div>"""
+    val styled =
+      """<style>@font-face { font-family: X; }</style><div class="card"><h3>Harbour</h3><p>Fog lifts.</p></div>"""
+    val ejs =
+      "<% const watchLabel = 'first'; %>Welcome, User. <%= '{{' + 'char}}' %> stands watch."
+    val brokenEjs = "<% if (true { %>Unclosed EJS condition in greeting."
+
+    assertEquals("Status: Online", excerpt(htmlAndScript))
+    assertEquals("Harbour Fog lifts.", excerpt(styled))
+    assertEquals("Welcome, User. stands watch.", excerpt(ejs))
+    assertEquals("Unclosed EJS condition in greeting.", excerpt(brokenEjs))
+  }
+
+  @Test
+  fun deeplyNestedHtmlStillStripsAllTags() {
+    val depth = 50
+    val nested = "<div>".repeat(depth) + "Deep <b>harbour</b> text" + "</div>".repeat(depth)
+
+    assertEquals("Deep harbour text", excerpt(nested))
+  }
 }

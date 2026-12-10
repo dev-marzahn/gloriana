@@ -23,7 +23,7 @@
     <string name="tavo_kind_personas">Personas</string>
     <string name="tavo_kind_lorebooks">Lorebooks</string>
     <string name="tavo_kind_presets">Presets</string>
-    <string name="tavo_kind_regex_scripts">Regex scripts</string>
+    <string name="tavo_kind_regex_sets">Regex sets</string>
     <string name="tavo_kind_chats">Chats</string>
     <string name="tavo_kind_api_keys">API keys</string>
     <string name="tavo_kind_group_header">%1$s · %2$d</string>
@@ -62,10 +62,6 @@
     <string name="tavo_skip_duplicate_left_out">Already in your library: you kept the one you have.</string>
     <string name="tavo_skip_already_in_library">Already in your library.</string>
     <string name="tavo_skip_api_keys">API keys aren't imported.</string>
-    <plurals name="tavo_skip_regex_scripts">
-        <item quantity="one">%1$d item · Gloriana can't import these yet.</item>
-        <item quantity="other">%1$d items · Gloriana can't import these yet.</item>
-    </plurals>
 
     <string name="tavo_fail_damaged">Couldn't be read: this part of the backup is damaged.</string>
     <string name="tavo_fail_missing_character">Its Character, %1$s, isn't in your library.</string>

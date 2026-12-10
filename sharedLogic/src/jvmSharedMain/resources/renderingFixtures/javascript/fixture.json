@@ -1,0 +1,26 @@
+{
+  "name": "javascript",
+  "expectedTier": "web",
+  "card": {
+    "spec": "chara_card_v3",
+    "spec_version": "3.0",
+    "data": {
+      "name": "JavaScript Panel",
+      "creator": "gloriana-fixtures",
+      "character_version": "1.0",
+      "description": "A signal keeper with an interactive counter panel driven by inline JavaScript.",
+      "personality": "Alert and precise.",
+      "scenario": "The lighthouse watch room.",
+      "first_mes": "<div id=\"js-panel\" style=\"background-color: #1e1b4b; color: #e0e7ff; padding: 12px; border-radius: 8px;\"><h3>Signal Counter</h3><p>Bells rung: <span id=\"bell-count\">0</span></p><button id=\"ring-bell\" type=\"button\">Ring bell</button></div><script>(function(){var n=1;var el=document.getElementById('bell-count');var btn=document.getElementById('ring-bell');if(el){el.textContent=String(n);}if(btn){btn.addEventListener('click',function(){n+=1;if(el){el.textContent=String(n);}});}})();</script>",
+      "mes_example": "",
+      "creator_notes": "Rendering fixture: Tier 2 inline JavaScript.",
+      "system_prompt": "",
+      "post_history_instructions": "",
+      "alternate_greetings": [],
+      "group_only_greetings": [],
+      "tags": ["rendering-fixture", "javascript"],
+      "extensions": {}
+    }
+  },
+  "regexScripts": []
+}

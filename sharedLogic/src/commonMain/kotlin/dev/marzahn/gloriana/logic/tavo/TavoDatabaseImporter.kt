@@ -1,5 +1,7 @@
 package dev.marzahn.gloriana.logic.tavo
 
+import dev.marzahn.gloriana.logic.app.failingAs
+import dev.marzahn.gloriana.logic.assets.isStorageFull
 import dev.marzahn.gloriana.logic.characters.AlreadyInLibraryQuestion
 import dev.marzahn.gloriana.logic.characters.CardJsonWithAvatar
 import dev.marzahn.gloriana.logic.characters.CharacterLookup
@@ -26,6 +28,9 @@ import dev.marzahn.gloriana.logic.presets.PresetImportResult
 import dev.marzahn.gloriana.logic.presets.PresetRepository
 import dev.marzahn.gloriana.logic.presets.StoredPreset
 import dev.marzahn.gloriana.logic.presets.WrapperPrompts
+import dev.marzahn.gloriana.logic.regexscripts.storage.RegexScript
+import dev.marzahn.gloriana.logic.regexscripts.storage.RegexSet
+import dev.marzahn.gloriana.logic.regexscripts.storage.RegexSetRepository
 import dev.marzahn.gloriana.logic.storage.IdFactory
 import dev.marzahn.gloriana.logic.tasks.TaskProgress
 import kotlinx.coroutines.Dispatchers
@@ -44,6 +49,7 @@ internal class TavoLibraryStores(
   val lorebooks: LorebookRepository,
   val presets: PresetRepository,
   val presetImport: PresetImport,
+  val regexSets: RegexSetRepository,
 )
 
 internal class TavoDatabaseImporter(
@@ -69,6 +75,7 @@ internal class TavoDatabaseImporter(
     importPersonas(archive, entriesByPath, snapshot.personas, state)
     importLorebooks(snapshot.lorebooks, snapshot.characters, state)
     importPresets(snapshot.presets, state)
+    importRegexSets(snapshot.regexSets, state)
     recordSkippedKinds(snapshot, state)
     chatImporter.importAll(database, snapshot, state)
     return TavoBackupImportOutcome.Completed(state.report())
@@ -155,14 +162,7 @@ internal class TavoDatabaseImporter(
     characterRows: List<TavoCharacterRow>,
     state: TavoRunState,
   ) {
-    if (rows.isNotEmpty()) {
-      state.startKind(TavoItemKind.Lorebook)
-      val existing = existingLorebooks(stores.lorebooks)
-      for (row in rows) {
-        importOneLorebook(row, existing, state)
-        state.advance()
-      }
-    }
+    importKeyedItems(rows, state, lorebookImportKind(state))
     for (row in characterRows) {
       if (row.id !in state.importedOrUpdatedCharacterIds) continue
       val glorianaCharId = state.characterIds[row.id]
@@ -173,123 +173,129 @@ internal class TavoDatabaseImporter(
     }
   }
 
-  private suspend fun importOneLorebook(
-    row: TavoLorebookRow,
-    existing: MutableMap<LorebookKey, Uuid>,
-    state: TavoRunState,
-  ) {
-    val label = row.label()
-    when {
-      state.storageFull -> state.failed += TavoFailedItem(label, TavoItemKind.Lorebook, TavoItemFailure.StorageFull)
-      else -> when (val result = row.toLorebook(ids)) {
-        is TavoMapResult.Failed -> state.failed += TavoFailedItem(label, TavoItemKind.Lorebook, result.reason)
-        is TavoMapResult.Mapped -> saveLorebook(row.id, result.value, existing, state)
-      }
-    }
-  }
-
-  private suspend fun saveLorebook(
-    tavoId: Long,
-    mapped: Lorebook,
-    existing: MutableMap<LorebookKey, Uuid>,
-    state: TavoRunState,
-  ) {
-    val key = LorebookKey(mapped.name, mapped.global, mapped.entries.map { it.fields })
-    val matched = existing[key]
-    if (matched != null) {
-      state.lorebookIds[tavoId] = matched
-      state.lorebookIdsByName.putIfAbsent(mapped.name, matched)
-      state.skipped += TavoSkippedItem(mapped.name, TavoItemKind.Lorebook, TavoSkipReason.AlreadyInLibrary)
-      return
-    }
-    when (val saved = stores.lorebooks.create(mapped)) {
-      is LorebookSaveResult.Saved -> {
-        existing[key] = saved.id
-        state.lorebookIds[tavoId] = saved.id
-        state.lorebookIdsByName.putIfAbsent(mapped.name, saved.id)
-        state.imported += TavoImportedItem(mapped.name, TavoItemKind.Lorebook, saved.id, TavoImportedDetail.New)
-      }
-      LorebookSaveResult.StorageFull -> {
-        state.storageFull = true
-        state.failed += TavoFailedItem(mapped.name, TavoItemKind.Lorebook, TavoItemFailure.StorageFull)
-      }
-      else -> state.failed += TavoFailedItem(mapped.name, TavoItemKind.Lorebook, TavoItemFailure.CouldNotSave)
-    }
-  }
-
   private suspend fun importPresets(rows: List<TavoPresetRow>, state: TavoRunState) {
-    if (rows.isEmpty()) return
-    state.startKind(TavoItemKind.Preset)
-    val existing = existingPresets(stores.presets)
-    for (row in rows) {
-      importOnePreset(row, existing, state)
-      state.advance()
+    importKeyedItems(rows, state, presetImportKind(state))
+  }
+
+  private suspend fun importRegexSets(rows: List<TavoRegexRow>, state: TavoRunState) {
+    importKeyedItems(rows, state, regexSetImportKind(state))
+  }
+
+  private fun lorebookImportKind(state: TavoRunState) = object : TavoKeyedKind<TavoLorebookRow, Lorebook, LorebookKey> {
+    override val kind = TavoItemKind.Lorebook
+
+    override suspend fun loadExisting() = existingLorebooks(stores.lorebooks)
+
+    override fun rowId(row: TavoLorebookRow) = row.id
+
+    override fun label(row: TavoLorebookRow) = row.label()
+
+    override fun map(row: TavoLorebookRow) = row.toLorebook(ids)
+
+    override fun key(mapped: Lorebook) = LorebookKey(mapped.name, mapped.global, mapped.entries.map { it.fields })
+
+    override fun name(mapped: Lorebook) = mapped.name
+
+    override suspend fun save(mapped: Lorebook): KeyedSaveOutcome = when (val saved = stores.lorebooks.create(mapped)) {
+      is LorebookSaveResult.Saved -> KeyedSaveOutcome.Saved(saved.id)
+      LorebookSaveResult.StorageFull -> KeyedSaveOutcome.StorageFull
+      else -> KeyedSaveOutcome.CouldNotSave
+    }
+
+    override fun onResolved(tavoId: Long, mapped: Lorebook, id: Uuid) {
+      state.lorebookIds[tavoId] = id
+      state.lorebookIdsByName.putIfAbsent(mapped.name, id)
     }
   }
 
-  private suspend fun importOnePreset(
-    row: TavoPresetRow,
-    existing: MutableMap<PresetKey, Uuid>,
-    state: TavoRunState,
-  ) {
-    val label = row.label()
-    when {
-      state.storageFull -> state.failed += TavoFailedItem(label, TavoItemKind.Preset, TavoItemFailure.StorageFull)
-      label.isEmpty() -> state.failed += TavoFailedItem(label, TavoItemKind.Preset, TavoItemFailure.Damaged)
-      else -> when (val result = row.toPresetContent(ids)) {
-        is TavoMapResult.Failed -> state.failed += TavoFailedItem(label, TavoItemKind.Preset, result.reason)
-        is TavoMapResult.Mapped -> savePreset(row.id, label, result.value, existing, state)
-      }
-    }
-  }
+  private fun presetImportKind(state: TavoRunState) =
+    object : TavoKeyedKind<TavoPresetRow, NamedPresetContent, PresetKey> {
+      override val kind = TavoItemKind.Preset
 
-  private suspend fun savePreset(
-    tavoId: Long,
-    name: String,
-    content: PresetContent,
-    existing: MutableMap<PresetKey, Uuid>,
-    state: TavoRunState,
-  ) {
-    val key = presetKey(name, content)
-    val matched = existing[key]
-    if (matched != null) {
-      state.presetIds[tavoId] = matched
-      state.skipped += TavoSkippedItem(name, TavoItemKind.Preset, TavoSkipReason.AlreadyInLibrary)
-      return
-    }
-    when (val saved = stores.presetImport.importContent(name, content)) {
-      is PresetImportResult.Imported -> {
-        existing[key] = saved.id
-        state.presetIds[tavoId] = saved.id
-        state.imported += TavoImportedItem(name, TavoItemKind.Preset, saved.id, TavoImportedDetail.New)
-      }
-      is PresetImportResult.Failed -> {
-        val reason = if (saved.reason == PresetImportFailure.StorageFull) {
-          state.storageFull = true
-          TavoItemFailure.StorageFull
-        } else {
-          TavoItemFailure.CouldNotSave
+      override suspend fun loadExisting() = existingPresets(stores.presets)
+
+      override fun rowId(row: TavoPresetRow) = row.id
+
+      override fun label(row: TavoPresetRow) = row.label()
+
+      override fun map(row: TavoPresetRow): TavoMapResult<NamedPresetContent> {
+        val label = row.label()
+        if (label.isEmpty()) return TavoMapResult.Failed(TavoItemFailure.Damaged)
+        return when (val mapped = row.toPresetContent(ids)) {
+          is TavoMapResult.Failed -> mapped
+          is TavoMapResult.Mapped -> TavoMapResult.Mapped(NamedPresetContent(label, mapped.value))
         }
-        state.failed += TavoFailedItem(name, TavoItemKind.Preset, reason)
+      }
+
+      override fun key(mapped: NamedPresetContent) = presetKey(mapped.name, mapped.content)
+
+      override fun name(mapped: NamedPresetContent) = mapped.name
+
+      override suspend fun save(mapped: NamedPresetContent): KeyedSaveOutcome =
+        when (val saved = stores.presetImport.importContent(mapped.name, mapped.content)) {
+          is PresetImportResult.Imported -> KeyedSaveOutcome.Saved(saved.id)
+          is PresetImportResult.Failed -> if (saved.reason == PresetImportFailure.StorageFull) {
+            KeyedSaveOutcome.StorageFull
+          } else {
+            KeyedSaveOutcome.CouldNotSave
+          }
+        }
+
+      override fun onResolved(tavoId: Long, mapped: NamedPresetContent, id: Uuid) {
+        state.presetIds[tavoId] = id
       }
     }
-  }
+
+  private fun regexSetImportKind(state: TavoRunState) =
+    object : TavoKeyedKind<TavoRegexRow, RegexSet, RegexSetKey> {
+      override val kind = TavoItemKind.RegexSet
+
+      override suspend fun loadExisting() =
+        stores.regexSets.all().associateTo(mutableMapOf()) { set -> regexSetKey(set) to set.id }
+
+      override fun rowId(row: TavoRegexRow) = row.id
+
+      override fun label(row: TavoRegexRow) = row.label()
+
+      override fun map(row: TavoRegexRow) = row.toRegexSet(ids)
+
+      override fun key(mapped: RegexSet) = regexSetKey(mapped)
+
+      override fun name(mapped: RegexSet) = mapped.name
+
+      override suspend fun save(mapped: RegexSet): KeyedSaveOutcome = failingAs({ error ->
+        if (error.isStorageFull()) KeyedSaveOutcome.StorageFull else KeyedSaveOutcome.CouldNotSave
+      }) {
+        stores.regexSets.save(mapped)
+        KeyedSaveOutcome.Saved(mapped.id)
+      }
+
+      override fun onResolved(tavoId: Long, mapped: RegexSet, id: Uuid) {
+        state.regexSetIds[tavoId] = id
+      }
+    }
 }
+
+private typealias RegexSetKey = Pair<String, List<RegexScript>>
+
+private fun regexSetKey(set: RegexSet): RegexSetKey =
+  set.name to set.scripts.map { it.copy(id = Uuid.NIL) }
+
+private class NamedPresetContent(val name: String, val content: PresetContent)
 
 private fun readSnapshot(database: TavoDatabase): DatabaseSnapshot {
   val conversations = database.conversations()
   val activeConvIds = conversations.map { it.id }.toSet()
-  val skipped = database.skippedCounts()
   return DatabaseSnapshot(
     characters = database.characters(),
     personas = database.personas(),
     lorebooks = database.lorebooks(),
     presets = database.presets(),
+    regexSets = database.regexSets(),
     conversations = conversations,
     messageIdsByConversation = database.messageIdsByConversation(activeConvIds),
     variantIdsByConversation = database.variantIdsByConversation(activeConvIds),
-    activeRegexCount = skipped.regexCount,
-    activeEndpointCount = skipped.endpointCount,
+    activeEndpointCount = database.skippedEndpointCount,
   )
 }
 
@@ -323,14 +329,6 @@ private fun recordCharacterResult(
 }
 
 private fun recordSkippedKinds(snapshot: DatabaseSnapshot, state: TavoRunState) {
-  if (snapshot.activeRegexCount > 0) {
-    state.skipped += TavoSkippedItem(
-      name = "",
-      kind = TavoItemKind.RegexScript,
-      reason = TavoSkipReason.NotSupportedYet,
-      count = snapshot.activeRegexCount,
-    )
-  }
   if (snapshot.activeEndpointCount > 0) {
     state.skipped += TavoSkippedItem(
       name = "",
@@ -406,14 +404,14 @@ internal class DatabaseSnapshot(
   val personas: List<TavoPersonaRow>,
   val lorebooks: List<TavoLorebookRow>,
   val presets: List<TavoPresetRow>,
+  val regexSets: List<TavoRegexRow>,
   val conversations: List<TavoConversationRow>,
   val messageIdsByConversation: Map<Long, List<Long>>,
   val variantIdsByConversation: Map<Long, Map<Long, List<Long>>>,
-  val activeRegexCount: Int,
   val activeEndpointCount: Int,
 ) {
   val totalItems: Int
-    get() = characters.size + personas.size + lorebooks.size + presets.size + conversations.size
+    get() = characters.size + personas.size + lorebooks.size + presets.size + regexSets.size + conversations.size
 
   val plannedItems: List<Pair<String, TavoItemKind>> by lazy {
     val charNames = characters.associate { it.id to it.name }
@@ -421,6 +419,7 @@ internal class DatabaseSnapshot(
       personas.map { it.label() to TavoItemKind.Persona } +
       lorebooks.map { it.label() to TavoItemKind.Lorebook } +
       presets.map { it.label() to TavoItemKind.Preset } +
+      regexSets.map { it.label() to TavoItemKind.RegexSet } +
       conversations.map { it.label(charNames) to TavoItemKind.Chat }
   }
 }
@@ -440,6 +439,7 @@ internal class TavoRunState(
   val lorebookIds = mutableMapOf<Long, Uuid>()
   val lorebookIdsByName = mutableMapOf<String, Uuid>()
   val presetIds = mutableMapOf<Long, Uuid>()
+  val regexSetIds = mutableMapOf<Long, Uuid>()
   var storageFull = false
   private var done = 0
   private var activeKind: TavoItemKind? = null
@@ -449,6 +449,7 @@ internal class TavoRunState(
     TavoItemKind.Persona to snapshot.personas.size,
     TavoItemKind.Lorebook to snapshot.lorebooks.size,
     TavoItemKind.Preset to snapshot.presets.size,
+    TavoItemKind.RegexSet to snapshot.regexSets.size,
     TavoItemKind.Chat to snapshot.conversations.size,
   ).filter { it.second > 0 }
 

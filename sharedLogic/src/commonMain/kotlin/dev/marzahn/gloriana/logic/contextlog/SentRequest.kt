@@ -45,12 +45,17 @@ internal fun SentRequest.logged(id: Uuid): ContextLog = ContextLog(
   host = hostOf(connection.baseUrl),
   budget = connection.promptBudget,
   characterName = source.character.name,
-  used = UsedLibrary(presetName, lorebooks = prompt.lorebooks, regexScripts = emptyList()),
+  used = UsedLibrary(
+    presetName,
+    lorebooks = prompt.lorebooks,
+    regexScripts = source.regexScripts.filterNot { it.disabled }.map { it.scriptName },
+  ),
   sections = prompt.sections.flatMap { logged(it) },
   dropped = prompt.dropped.flatMap { logged(it) },
   firedEntries = prompt.fired.map { FiredLorebookEntry(it.name, it.lorebookName, it.keys) },
   seed = prompt.seed,
   failedLoreKeys = prompt.failedKeys.map { FailedLorebookKey(it.entryName, it.lorebookName, it.key, it.failure) },
+  failedRegexScripts = prompt.regexErrors.map { FailedRegexScript(it.scriptName, it.describe()) },
 )
 
 internal class SentSummaryRequest(
@@ -62,6 +67,8 @@ internal class SentSummaryRequest(
   val promptTokens: TokenCount,
   val sourceText: String,
   val sourceTokens: TokenCount,
+  val regexScripts: List<String> = emptyList(),
+  val failedRegexScripts: List<FailedRegexScript> = emptyList(),
 )
 
 internal fun SentSummaryRequest.logged(id: Uuid): ContextLog = ContextLog(
@@ -80,13 +87,14 @@ internal fun SentSummaryRequest.logged(id: Uuid): ContextLog = ContextLog(
   host = hostOf(connection.baseUrl),
   budget = connection.promptBudget,
   characterName = characterName,
-  used = UsedLibrary(preset = null, lorebooks = emptyList(), regexScripts = emptyList()),
+  used = UsedLibrary(preset = null, lorebooks = emptyList(), regexScripts = regexScripts),
   sections = listOf(
     LoggedSection(LogOrigin.SummaryPrompt, SectionRole.System, promptText, promptTokens, ejsErrors = emptyList()),
     LoggedSection(LogOrigin.SummarySources, SectionRole.User, sourceText, sourceTokens, ejsErrors = emptyList()),
   ),
   dropped = emptyList(),
   firedEntries = emptyList(),
+  failedRegexScripts = failedRegexScripts,
 )
 
 private fun hostOf(baseUrl: String): String = try {

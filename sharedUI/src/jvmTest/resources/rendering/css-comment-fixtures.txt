@@ -1,0 +1,2 @@
+COLOR: red !important; /* note */ font-weight: 700;
+<span style="color: red /* unclosed">unclosed comment</span>

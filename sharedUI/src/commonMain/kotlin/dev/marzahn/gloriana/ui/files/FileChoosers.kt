@@ -36,6 +36,7 @@ enum class SavedFileType(val extension: String, val mimeType: String) {
   Png("png", "image/png"),
   Json("json", "application/json"),
   Jsonl("jsonl", "application/octet-stream"),
+  Zip("zip", "application/zip"),
 }
 
 class SaveTarget(val destination: ExportDestination, val fileName: String)

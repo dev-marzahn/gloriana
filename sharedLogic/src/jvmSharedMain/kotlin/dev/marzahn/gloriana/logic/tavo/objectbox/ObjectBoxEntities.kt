@@ -71,6 +71,7 @@ internal fun decodeConversation(
   entity: EntitySchema,
   characterIds: List<Long>,
   overrideLorebookIds: List<Long>,
+  regexIds: List<Long>,
 ): TavoConversationRow? {
   if (table.longField(entity, "recycledAt") != 0L) return null
   return TavoConversationRow(
@@ -80,6 +81,7 @@ internal fun decodeConversation(
     overridePresetId = table.longField(entity, "overridePresetId"),
     characterIds = characterIds,
     overrideLorebookIds = overrideLorebookIds,
+    regexIds = regexIds,
   )
 }
 

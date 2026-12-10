@@ -7,6 +7,7 @@ import dev.marzahn.gloriana.logic.characters.StoredCharacter
 import dev.marzahn.gloriana.logic.chat.Chat
 import dev.marzahn.gloriana.logic.chat.ChatMessage
 import dev.marzahn.gloriana.logic.chat.ChatRepository
+import dev.marzahn.gloriana.logic.images.ImageLoading
 import dev.marzahn.gloriana.logic.connection.Connection
 import dev.marzahn.gloriana.logic.connection.ConnectionRepository
 import dev.marzahn.gloriana.logic.contextlog.ContextLogSummary
@@ -19,6 +20,12 @@ import dev.marzahn.gloriana.logic.generation.ReplyWriter
 import dev.marzahn.gloriana.logic.generation.SummaryLeftOutOccurrence
 import dev.marzahn.gloriana.logic.presets.PresetRepository
 import dev.marzahn.gloriana.logic.presets.StoredPreset
+import dev.marzahn.gloriana.logic.regexscripts.storage.RegexSetRepository
+import dev.marzahn.gloriana.logic.rendering.storage.BlockStateRepository
+import dev.marzahn.gloriana.logic.rendering.storage.ChatScriptsAllowed
+import dev.marzahn.gloriana.logic.rendering.storage.TierOverrideRepository
+import dev.marzahn.gloriana.logic.settings.JavaScriptLevel
+import dev.marzahn.gloriana.logic.settings.JavaScriptLevels
 import dev.marzahn.gloriana.logic.summary.SnippetRepository
 import dev.marzahn.gloriana.logic.summary.SummaryCountdown
 import dev.marzahn.gloriana.logic.summary.SummaryFailureOccurrence
@@ -27,6 +34,9 @@ import dev.marzahn.gloriana.logic.tasks.ProcessHold
 import dev.marzahn.gloriana.logic.tasks.TaskRunner
 import dev.marzahn.gloriana.ui.lorebooks.attach.ChatLorebookSource
 import dev.marzahn.gloriana.ui.lorebooks.attach.ChatLorebooks
+import dev.marzahn.gloriana.ui.rendering.web.JavaScriptGate
+import dev.marzahn.gloriana.ui.rendering.web.isAllowedOrFalse
+import dev.marzahn.gloriana.ui.rendering.web.snapshots.JavaScriptPolicy
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
@@ -34,6 +44,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
@@ -57,6 +68,13 @@ class ChatPageSource(
   private val summaryScheduler: SummaryScheduler,
   private val presets: PresetRepository,
   private val dismissals: SummaryWarningDismissals,
+  private val tierOverrides: TierOverrideRepository,
+  private val chatScriptsAllowed: ChatScriptsAllowed,
+  private val blockStates: BlockStateRepository,
+  private val javaScriptLevels: JavaScriptLevels,
+  private val javaScriptGate: JavaScriptGate,
+  private val regexSets: RegexSetRepository,
+  private val imageLoading: ImageLoading,
   private val problems: ProblemLog,
 ) {
   fun of(id: Uuid): Flow<ChatPageState> = chats.chat(id)
@@ -80,6 +98,7 @@ class ChatPageSource(
       keptLogsOf(chat.id),
       lorebooks.of(chat),
       summaryOf(chat),
+      displayOf(chat.id),
       ::AroundTheChat,
     )
     return combine(speakerOf(chat), connectionOf(chat.connectionId), messages, around, runner.processHold) {
@@ -99,8 +118,39 @@ class ChatPageSource(
           impersonation,
           aroundNow.lorebooks,
           aroundNow.summary,
+          aroundNow.display,
         ),
       )
+    }
+  }
+
+  private fun displayOf(chatId: Uuid): Flow<ChatDisplayState> {
+    val gate = flow {
+      emit(false)
+      emit(javaScriptGate.isAllowedOrFalse())
+    }
+    val policy = combine(
+      javaScriptLevels.level.catch { emit(JavaScriptLevel.Off) },
+      chatScriptsAllowed.observe(chatId).catch { emit(false) },
+      gate,
+      ::JavaScriptPolicy,
+    )
+    val attachedRegexSets = regexSets.observeForChat(chatId)
+      .catch { emit(emptyList()) }
+      .distinctUntilChanged()
+    val overrides = combine(
+      tierOverrides.observeChatOverride(chatId).catch { emit(null) },
+      tierOverrides.observeMessageOverrides(chatId).catch { emit(emptyMap()) },
+      ::Pair,
+    )
+    return combine(
+      overrides,
+      policy,
+      blockStates.observeForChat(chatId).catch { emit(emptyMap()) },
+      attachedRegexSets,
+      imageLoading.allowed.catch { emit(false) },
+    ) { (chatOverride, messageOverrides), jsPolicy, blocks, sets, loadsImages ->
+      ChatDisplayState(chatOverride, messageOverrides, jsPolicy, blocks, sets, loadsImages)
     }
   }
 
@@ -201,6 +251,7 @@ private class AroundTheChat(
   val logs: KeptLogs,
   val lorebooks: ChatLorebooks,
   val summary: ChatSummaryUi,
+  val display: ChatDisplayState,
 )
 
 private fun List<ContextLogSummary>.ids(): Set<Uuid> = mapTo(mutableSetOf()) { it.id }

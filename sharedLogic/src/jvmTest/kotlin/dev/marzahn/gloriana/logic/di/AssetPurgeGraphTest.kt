@@ -13,7 +13,7 @@ import dev.marzahn.gloriana.logic.characters.CardFixtures
 import dev.marzahn.gloriana.logic.characters.CharacterLibrary
 import dev.marzahn.gloriana.logic.characters.ImporterCorpus
 import dev.marzahn.gloriana.logic.characters.charactersModule
-import dev.marzahn.gloriana.logic.chat.chatsModule
+import dev.marzahn.gloriana.logic.chat.chatsTestModule
 import dev.marzahn.gloriana.logic.debug.DebugSignal
 import dev.marzahn.gloriana.logic.debug.DebugSwitch
 import dev.marzahn.gloriana.logic.debug.DebugSwitches
@@ -26,7 +26,6 @@ import dev.marzahn.gloriana.logic.personas.personasModule
 import dev.marzahn.gloriana.logic.settings.settingsModule
 import dev.marzahn.gloriana.logic.storage.GlorianaDatabase
 import dev.marzahn.gloriana.logic.storage.LogsOfChats
-import dev.marzahn.gloriana.logic.storage.SummaryLeftOutEvents
 import dev.marzahn.gloriana.logic.storage.storageModule
 import dev.marzahn.gloriana.logic.summary.summaryModule
 import dev.marzahn.gloriana.logic.variables.variablesModule
@@ -71,7 +70,7 @@ class AssetPurgeGraphTest {
           settingsModule,
           charactersModule,
           personasModule,
-          chatsModule,
+          chatsTestModule,
           lorebookModule,
           variablesModule,
           summaryModule,
@@ -82,7 +81,6 @@ class AssetPurgeGraphTest {
             single<DebugSwitches> { noDebugSwitches }
             single<Faults> { Faults.None }
             single<LogsOfChats> { LogsOfChats { } }
-            single<SummaryLeftOutEvents> { SummaryLeftOutEvents.None }
             single { ExtraAssetReferences(extraAsset) } bind AssetReferences::class
           },
         )

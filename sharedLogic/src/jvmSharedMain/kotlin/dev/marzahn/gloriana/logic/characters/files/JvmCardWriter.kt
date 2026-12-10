@@ -57,7 +57,11 @@ internal class JvmCardWriter(private val store: AssetStore, transcoder: AvatarTr
     }
   }
 
-  private fun writeJson(card: StoredCard, lorebook: JsonObject?, destination: ExportDestination): ExportResult {
+  private fun writeJson(
+    card: StoredCard,
+    lorebook: JsonObject?,
+    destination: ExportDestination,
+  ): ExportResult {
     val assets = card.character.assets.filterNot { it.source is AssetSource.Stored }
       .map { it.entry(uri = it.uriOrNull()) }
     val json = cardJson(card, lorebook, CardSpec.V3, assets).toByteArray(Charsets.UTF_8)
