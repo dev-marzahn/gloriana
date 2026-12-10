@@ -57,6 +57,7 @@ internal class DesktopOsrRenderHandler : CefRenderHandlerAdapter() {
   @Volatile private var targetMinHeightPx: Int = 1
   @Volatile private var targetMaxHeightPx: Int = Int.MAX_VALUE
   @Volatile private var paintDeferred: CompletableDeferred<PaintedFrame>? = null
+  @Volatile private var transparentFallback: RawPaintFrame? = null
   @Volatile private var liveFrameSink: ((RawPaintFrame) -> Unit)? = null
 
   fun configureViewport(logicalWidth: Int, logicalHeight: Int, density: Float) {
@@ -75,6 +76,7 @@ internal class DesktopOsrRenderHandler : CefRenderHandlerAdapter() {
     targetMaxWidthPx = maxWidthPx.coerceAtLeast(targetMinWidthPx)
     targetMinHeightPx = expectedHeightPx.coerceAtLeast(1)
     targetMaxHeightPx = maxHeightPx.coerceAtLeast(targetMinHeightPx)
+    transparentFallback = null
     val deferred = CompletableDeferred<PaintedFrame>()
     paintDeferred = deferred
     return deferred
@@ -82,6 +84,16 @@ internal class DesktopOsrRenderHandler : CefRenderHandlerAdapter() {
 
   fun clearPaintWait() {
     paintDeferred = null
+    transparentFallback = null
+  }
+
+  val hasTransparentFallback: Boolean
+    get() = transparentFallback != null
+
+  fun takeTransparentFallback(): PaintedFrame? {
+    val fallback = transparentFallback ?: return null
+    transparentFallback = null
+    return PaintedFrame(fallback.toImageBitmap(), fallback.widthPx, fallback.heightPx)
   }
 
   fun setLiveFrameSink(sink: ((RawPaintFrame) -> Unit)?) {
@@ -116,12 +128,15 @@ internal class DesktopOsrRenderHandler : CefRenderHandlerAdapter() {
     val wantsFrame = pending != null || sink != null
     val raw = if (!popup && buffer != null && wantsFrame) copyRawFrame(buffer, width, height) else null
     if (raw != null) {
-      if (
-        pending != null &&
-        raw.hasOpaquePixel() &&
-        pending.complete(PaintedFrame(raw.toImageBitmap(), raw.widthPx, raw.heightPx))
-      ) {
-        paintDeferred = null
+      if (pending != null) {
+        if (raw.hasOpaquePixel()) {
+          if (pending.complete(PaintedFrame(raw.toImageBitmap(), raw.widthPx, raw.heightPx))) {
+            paintDeferred = null
+            transparentFallback = null
+          }
+        } else {
+          transparentFallback = raw
+        }
       }
       sink?.invoke(raw)
     }

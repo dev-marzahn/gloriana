@@ -163,12 +163,20 @@ internal suspend fun awaitTargetPaint(
   return try {
     withTimeoutOrNull(timeout) {
       var frame: PaintedFrame? = null
+      var transparentSettled = false
       while (frame == null) {
         requestPaint()
         frame = withTimeoutOrNull(retryInterval) { paintWait.await() }
+        if (frame == null && renderHandler.hasTransparentFallback) {
+          if (transparentSettled) {
+            frame = renderHandler.takeTransparentFallback()
+          } else {
+            transparentSettled = true
+          }
+        }
       }
       frame
-    }
+    } ?: renderHandler.takeTransparentFallback()
   } finally {
     renderHandler.clearPaintWait()
   }
