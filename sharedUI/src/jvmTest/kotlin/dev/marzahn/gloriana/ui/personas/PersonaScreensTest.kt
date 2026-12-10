@@ -427,7 +427,11 @@ class PersonaScreensTest {
     LiveLibrary.use { library ->
       mainClock.autoAdvance = false
       showAlone(library) {
-        PersonaPageContent(PersonaPageState.Loading, PersonaPageActions(), remember { FocusRequester() })
+        PersonaPageContent(
+          PersonaPageState.Loading,
+          PersonaPageActions(onBack = {}, onIntent = {}, onAvatar = {}, onChooseAvatar = {}),
+          remember { FocusRequester() },
+        )
       }
 
       onNode(SemanticsMatcher.keyIsDefined(IsSkeleton)).assertDoesNotExist()

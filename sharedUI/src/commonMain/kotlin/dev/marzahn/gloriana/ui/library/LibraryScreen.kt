@@ -24,7 +24,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.marzahn.gloriana.logic.storage.IdFactory
 import dev.marzahn.gloriana.ui.characters.CharacterRoute
-import dev.marzahn.gloriana.ui.characters.FullScreenAvatar
+import dev.marzahn.gloriana.ui.components.FullScreenAvatar
 import dev.marzahn.gloriana.ui.characters.pickCharacter
 import dev.marzahn.gloriana.ui.characters.writeCharacter
 import dev.marzahn.gloriana.ui.components.EmptyAction

@@ -1,7 +1,10 @@
 package dev.marzahn.gloriana.logic.personas
 
 import dev.marzahn.gloriana.logic.app.failingAs
+import dev.marzahn.gloriana.logic.assets.AvatarPick
+import dev.marzahn.gloriana.logic.assets.AvatarPicker
 import dev.marzahn.gloriana.logic.assets.isStorageFull
+import dev.marzahn.gloriana.logic.files.PickedFile
 import dev.marzahn.gloriana.logic.lorebook.AttachChanges
 import dev.marzahn.gloriana.logic.lorebook.storage.LorebookLinkSaves
 import dev.marzahn.gloriana.logic.personas.storage.DefaultPersona
@@ -22,6 +25,7 @@ class PersonaRepository internal constructor(
   private val writes: PersonaWrites,
   persona: DefaultPersona,
   private val lorebookLinks: LorebookLinkSaves,
+  private val avatars: AvatarPicker,
 ) : LibraryWithShippedDefault {
   private val default = persona.shipped
 
@@ -44,6 +48,8 @@ class PersonaRepository internal constructor(
     fields: PersonaFields,
     lorebooks: AttachChanges = AttachChanges.None,
   ): PersonaSaveResult = saving { writes.update(id, fields, lorebookLinks.ofPersona(lorebooks)) }
+
+  suspend fun pickAvatar(file: PickedFile): AvatarPick = avatars.pick(file)
 
   override suspend fun delete(id: Uuid): DefaultedDeleteResult = failingAs(DefaultedDeleteResult.Failed) {
     default.deleteUnlessDefault(id)

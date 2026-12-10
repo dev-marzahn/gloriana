@@ -13,15 +13,19 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import dev.marzahn.gloriana.ui.characters.CharacterMetaRow
 import dev.marzahn.gloriana.ui.characters.CharacterPicture
 import dev.marzahn.gloriana.ui.characters.fields.FieldContent
 import dev.marzahn.gloriana.ui.characters.fields.rememberFieldBlocks
-import dev.marzahn.gloriana.ui.characters.opensFullScreenAvatar
 import dev.marzahn.gloriana.ui.chats.StartChatButton
 import dev.marzahn.gloriana.ui.components.GlorianaButton
 import dev.marzahn.gloriana.ui.components.GlorianaSheet
+import dev.marzahn.gloriana.ui.components.ImageLoad
+import dev.marzahn.gloriana.ui.components.opensFullScreenAvatar
+import dev.marzahn.gloriana.ui.components.rememberImageFile
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.ic_arrow_forward_20
 import dev.marzahn.gloriana.ui.resources.open
@@ -64,9 +68,11 @@ fun PreviewSheet(
         horizontalArrangement = Arrangement.spacedBy(spacing.s16),
         verticalAlignment = Alignment.CenterVertically,
       ) {
-        val avatar = Modifier
-          .size(PreviewAvatarWidth, PreviewAvatarHeight)
-          .opensFullScreenAvatar(preview.avatarPath, preview.name, shape, onAvatar)
+        val maxSidePx = with(LocalDensity.current) { maxOf(PreviewAvatarWidth, PreviewAvatarHeight).roundToPx() }
+        val hasImage = rememberImageFile(preview.avatarPath, maxSidePx).value is ImageLoad.Ready
+        val avatar = Modifier.size(PreviewAvatarWidth, PreviewAvatarHeight).let {
+          if (hasImage) it.opensFullScreenAvatar(preview.name, shape, onAvatar) else it.clip(shape)
+        }
         CharacterPicture(preview.id, preview.name, preview.avatarPath, avatar)
         Column(Modifier.weight(1f)) {
           Text(preview.name, style = GlorianaTheme.type.material.headlineSmall, color = colors.text)

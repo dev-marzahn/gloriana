@@ -36,7 +36,11 @@ import dev.marzahn.gloriana.ui.resources.start_chat
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import dev.marzahn.gloriana.ui.theme.WidthClass
 import org.jetbrains.compose.resources.getString
+import java.awt.image.BufferedImage
+import java.nio.file.Files
+import javax.imageio.ImageIO
 import kotlin.math.abs
+import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -50,7 +54,6 @@ private const val CREATOR = "Wren"
 private const val LONG_CREATOR = "Wren of the Harbour Cartographers Collective"
 private const val VERSION = "2.1"
 private const val LONG_VERSION = "2026.12-extended-harbour-edition"
-private const val AVATAR_PATH = "missing-preview-avatar.png"
 private const val SHORT_DESCRIPTION = "Harbour pilot."
 private const val OPENING_LINE = "Opening line of the long harbour chronicle."
 private const val CLOSING_LINE = "Final line at the very end of the chronicle."
@@ -70,6 +73,15 @@ private val AvatarMatcher = SemanticsMatcher.expectValue(SemanticsProperties.Rol
 
 @OptIn(ExperimentalTestApi::class)
 class PreviewSheetTest {
+  private val tempDir = Files.createTempDirectory("preview-sheet-avatar")
+  private val avatarPath = tempDir.resolve("preview.png").also {
+    ImageIO.write(BufferedImage(4, 4, BufferedImage.TYPE_INT_RGB), "png", it.toFile())
+  }.toString()
+
+  @AfterTest
+  fun cleanUp() {
+    tempDir.toFile().deleteRecursively()
+  }
   private fun longDescription(): String = buildList {
     add(OPENING_LINE)
     repeat(MIDDLE_PARAGRAPHS) { index ->
@@ -114,6 +126,7 @@ class PreviewSheetTest {
   }
 
   private fun ComposeUiTest.assertHeaderCentred(name: String, creator: String, expectTextTaller: Boolean) {
+    waitFor(AvatarMatcher)
     val avatarBounds = onNode(AvatarMatcher).assertIsDisplayed().getBoundsInRoot()
     val nameBounds = onNodeWithText(name).assertIsDisplayed().getBoundsInRoot()
     val metaBounds = onNodeWithText(creator, substring = true).assertIsDisplayed().getBoundsInRoot()
@@ -148,8 +161,9 @@ class PreviewSheetTest {
       val startChat = getString(Res.string.start_chat)
       val open = getString(Res.string.open)
       var dismissed = false
-      showPreview(width, preview(SHORT_DESCRIPTION, avatarPath = AVATAR_PATH), onDismiss = { dismissed = true })
+      showPreview(width, preview(SHORT_DESCRIPTION, avatarPath = avatarPath), onDismiss = { dismissed = true })
       waitFor(hasText(SHORT_DESCRIPTION))
+      waitFor(AvatarMatcher)
 
       val avatarBounds = onNode(AvatarMatcher).assertIsDisplayed().getBoundsInRoot()
       val descriptionBounds = onNodeWithText(SHORT_DESCRIPTION).assertIsDisplayed().getBoundsInRoot()
@@ -179,8 +193,9 @@ class PreviewSheetTest {
   fun previewAvatarIs72By96AndTappable() =
     runSkikoComposeUiTest(Size(SheetPhoneWidth.value, TallViewportHeight.value), Density(1f)) {
       var opened = false
-      showPreview(SheetPhoneWidth, preview(SHORT_DESCRIPTION, avatarPath = AVATAR_PATH), onAvatar = { opened = true })
+      showPreview(SheetPhoneWidth, preview(SHORT_DESCRIPTION, avatarPath = avatarPath), onAvatar = { opened = true })
       waitFor(hasText(SHORT_DESCRIPTION))
+      waitFor(AvatarMatcher)
 
       val avatarNode = onNode(AvatarMatcher).assertIsDisplayed()
       val bounds = avatarNode.getBoundsInRoot()
@@ -209,7 +224,7 @@ class PreviewSheetTest {
   @Test
   fun avatarAndTextCenterVerticallyWhenAvatarIsTaller() =
     runSkikoComposeUiTest(Size(SheetPhoneWidth.value, TallViewportHeight.value), Density(1f)) {
-      showPreview(SheetPhoneWidth, preview(SHORT_DESCRIPTION, avatarPath = AVATAR_PATH))
+      showPreview(SheetPhoneWidth, preview(SHORT_DESCRIPTION, avatarPath = avatarPath))
       waitFor(hasText(SHORT_DESCRIPTION))
 
       assertHeaderCentred(NAME, CREATOR, expectTextTaller = false)
@@ -223,7 +238,7 @@ class PreviewSheetTest {
         name = LONG_NAME,
         creator = LONG_CREATOR,
         version = LONG_VERSION,
-        avatarPath = AVATAR_PATH,
+        avatarPath = avatarPath,
       )
       showPreview(SheetPhoneWidth, item)
       waitFor(hasText(SHORT_DESCRIPTION))

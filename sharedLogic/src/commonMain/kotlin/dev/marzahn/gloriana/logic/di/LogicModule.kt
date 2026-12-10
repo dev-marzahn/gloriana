@@ -2,6 +2,7 @@ package dev.marzahn.gloriana.logic.di
 
 import dev.marzahn.gloriana.logic.app.problemLogModule
 import dev.marzahn.gloriana.logic.app.shippedDefaultsModule
+import dev.marzahn.gloriana.logic.assets.assetsModule
 import dev.marzahn.gloriana.logic.characters.charactersModule
 import dev.marzahn.gloriana.logic.chat.chatsModule
 import dev.marzahn.gloriana.logic.connection.api.modelApiModule
@@ -31,6 +32,7 @@ val logicModule = module {
   includes(
     problemLogModule,
     storageModule,
+    assetsModule,
     settingsModule,
     debugModule,
     charactersModule,

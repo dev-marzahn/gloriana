@@ -1,12 +1,13 @@
 package dev.marzahn.gloriana.ui.characters
 
 import dev.marzahn.gloriana.logic.app.ApplicationScope
-import dev.marzahn.gloriana.logic.characters.AvatarPick
+import dev.marzahn.gloriana.logic.assets.AvatarPick
 import dev.marzahn.gloriana.logic.characters.CharacterDraft
 import dev.marzahn.gloriana.logic.characters.CharacterSaveResult
 import dev.marzahn.gloriana.logic.characters.CharacterSaves
 import dev.marzahn.gloriana.logic.files.PickedFile
 import dev.marzahn.gloriana.logic.lorebook.CharacterLorebookChanges
+import dev.marzahn.gloriana.ui.components.toAvatarError
 import dev.marzahn.gloriana.ui.messages.AppMessage
 import dev.marzahn.gloriana.ui.messages.AppMessages
 import dev.marzahn.gloriana.ui.resources.Res
@@ -49,18 +50,16 @@ class CharacterEditing(
   }
 
   fun pickAvatar(edited: EditedCharacter, latestStored: CharacterCopy?, file: PickedFile) {
+    val token = sessions.beginAvatarPick(edited) ?: return
     scope.launch {
       when (val pick = saves.pickAvatar(file)) {
-        is AvatarPick.Picked -> sessions.edit(edited, latestStored, CharacterEdit.SetAvatar(pick.avatar))
-        AvatarPick.CantBeOpened, AvatarPick.Failed -> avatarNotPicked(edited, file, AvatarProblem.CantBeOpened)
-        AvatarPick.NotAnImage -> avatarNotPicked(edited, file, AvatarProblem.NotAnImage)
-        AvatarPick.StorageFull -> avatarNotPicked(edited, file, AvatarProblem.Storage)
+        is AvatarPick.Picked ->
+          sessions.finishAvatarPick(edited, token, latestStored, CharacterEdit.SetAvatar(pick.avatar), null)
+        is AvatarPick.Failure ->
+          sessions.finishAvatarPick(edited, token, latestStored, null, pick.toAvatarError(file.name))
       }
     }
   }
-
-  private fun avatarNotPicked(edited: EditedCharacter, file: PickedFile, problem: AvatarProblem) =
-    sessions.update(edited) { it.copy(avatarError = AvatarError(file.name, problem)) }
 
   private fun readyOrRefused(unsaved: UnsavedCopy<CharacterCopy>): SaveStart<Ready, CharacterSaveRefusal> {
     val copy = unsaved.draft

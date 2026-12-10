@@ -2,8 +2,8 @@ package dev.marzahn.gloriana.logic.characters.files
 
 import dev.marzahn.gloriana.logic.assets.AssetStaging
 import dev.marzahn.gloriana.logic.assets.AssetStore
-import dev.marzahn.gloriana.logic.characters.AvatarFiles
-import dev.marzahn.gloriana.logic.characters.AvatarPick
+import dev.marzahn.gloriana.logic.assets.AvatarFiles
+import dev.marzahn.gloriana.logic.assets.AvatarPick
 import dev.marzahn.gloriana.logic.files.OpenedFile
 import dev.marzahn.gloriana.logic.files.PickedFile
 import java.io.BufferedInputStream

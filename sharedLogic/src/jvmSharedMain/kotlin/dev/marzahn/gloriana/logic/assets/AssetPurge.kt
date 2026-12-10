@@ -18,7 +18,7 @@ internal enum class PurgeRule { Scheduled, Now }
 internal class AssetPurge(
   private val store: AssetStore,
   private val library: LibraryDirectory,
-  private val references: AssetReferences,
+  private val references: List<AssetReferences>,
   private val lock: AssetWriteLock,
   private val clock: UpdatedAtClock,
 ) {
@@ -26,7 +26,7 @@ internal class AssetPurge(
     if (KEPT_COPIES.any { Files.exists(library.path().resolve(it)) }) return@unlessImporting 0
     val now = clock.now()
     val cutoff = if (rule == PurgeRule.Now) Long.MAX_VALUE else now - UNUSED_FOR.inWholeMilliseconds
-    val referenced = references.referencedHashes()
+    val referenced = references.flatMapTo(mutableSetOf()) { it.referencedHashes() }
     store.stagingFiles().filter { it.modifiedAt < now - UNUSED_FOR.inWholeMilliseconds }
       .forEach { storeIo { Files.deleteIfExists(it.file) } }
     val unused = store.storedFiles().filter { it.hash !in referenced && it.modifiedAt <= cutoff }

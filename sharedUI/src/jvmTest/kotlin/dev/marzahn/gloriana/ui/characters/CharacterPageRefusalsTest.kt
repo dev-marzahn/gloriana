@@ -37,6 +37,10 @@ import dev.marzahn.gloriana.ui.resources.reorder_move_row
 import dev.marzahn.gloriana.ui.resources.retry
 import dev.marzahn.gloriana.ui.testing.LiveLibrary
 import dev.marzahn.gloriana.ui.testing.importedCharacter
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import org.jetbrains.compose.resources.getString
 import java.awt.image.BufferedImage
 import java.nio.file.Files
@@ -44,6 +48,8 @@ import javax.imageio.ImageIO
 import kotlin.io.path.writeText
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
 import kotlin.uuid.Uuid
 
 private const val SHOWN_DEPTH = "4"
@@ -184,5 +190,38 @@ class CharacterPageRefusalsTest {
       waitFor(saveButton() and isNotEnabled())
       assertEquals(listOf("Hello", "Ahoy"), library.stored(ada).fields.alternateGreetings)
     }
+  }
+
+  @Test
+  fun aLateAvatarPickAfterClosingDoesNotRecreateASession() = LiveLibrary.use { library ->
+    val real = image("late.png")
+    val opened = CompletableDeferred<Unit>()
+    val release = CompletableDeferred<Unit>()
+    val finished = CompletableDeferred<Unit>()
+    val slow = object : PickedFile {
+      override val name = real.name
+
+      override fun open(): OpenedFile {
+        opened.complete(Unit)
+        runBlocking { release.await() }
+        return real.open().also { finished.complete(Unit) }
+      }
+    }
+    val sessions = library.koin.get<CharacterSessions>()
+    val edited = runBlocking {
+      val ada = library.importedCharacter("Ada")
+      val key = EditedCharacter.Stored(ada)
+      library.koin.get<CharacterEditing>()
+        .pickAvatar(key, copyOf(library.stored(ada), CharacterLorebooks.None), slow)
+      withTimeout(10_000L) { opened.await() }
+      sessions.closed(key)
+      release.complete(Unit)
+      withTimeout(10_000L) { finished.await() }
+      delay(200)
+      key
+    }
+
+    assertTrue(sessions.current(edited).holdsNothing)
+    assertNull(sessions.current(edited).unsaved)
   }
 }

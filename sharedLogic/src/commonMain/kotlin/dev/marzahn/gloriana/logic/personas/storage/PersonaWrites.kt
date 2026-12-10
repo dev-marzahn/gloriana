@@ -1,5 +1,6 @@
 package dev.marzahn.gloriana.logic.personas.storage
 
+import dev.marzahn.gloriana.logic.assets.AssetHash
 import dev.marzahn.gloriana.logic.debug.Faults
 import dev.marzahn.gloriana.logic.personas.PersonaFields
 import dev.marzahn.gloriana.logic.personas.PersonaSaveResult
@@ -16,6 +17,8 @@ import dev.marzahn.gloriana.logic.storage.UpdatedAtClock
 import dev.marzahn.gloriana.logic.storage.UserOrder
 import dev.marzahn.gloriana.logic.storage.writeTransaction
 import kotlin.uuid.Uuid
+
+internal enum class AvatarAttachResult { Attached, AlreadyHasAvatar, Gone }
 
 internal class PersonaWrites(
   private val database: GlorianaDatabase,
@@ -50,6 +53,20 @@ internal class PersonaWrites(
         faults.reached(PersonaWritePoint.UpdateRowWritten)
         links.inSaveOf(id)
         PersonaSaveResult.Saved(id)
+      }
+    }
+
+  suspend fun attachAvatarIfMissing(id: Uuid, avatar: AssetHash): AvatarAttachResult =
+    database.writeTransaction {
+      val previous = dao.find(id)
+      when {
+        previous == null -> AvatarAttachResult.Gone
+        previous.avatarHash != null -> AvatarAttachResult.AlreadyHasAvatar
+        else -> {
+          dao.update(previous.copy(avatarHash = avatar.hex, updatedAt = clock.updatedAt(previous.updatedAt)))
+          faults.reached(PersonaWritePoint.UpdateRowWritten)
+          AvatarAttachResult.Attached
+        }
       }
     }
 

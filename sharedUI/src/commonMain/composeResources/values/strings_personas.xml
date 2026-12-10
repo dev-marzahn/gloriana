@@ -18,6 +18,7 @@
     <string name="persona_field_note">Persona Note</string>
     <string name="persona_name_hint">What %1$s stands for in prompts.</string>
     <string name="persona_description_hint">Sent with the prompt in every chat with this Persona.</string>
+    <string name="persona_avatar_hint">Shown in your Personas and on this page. Never sent.</string>
     <string name="persona_label_hint">Tells your Personas apart, for example two of one name. Never sent.</string>
     <string name="persona_note_hint">Anything you want to remember about this Persona. Never sent.</string>
 

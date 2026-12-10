@@ -1,14 +1,18 @@
 package dev.marzahn.gloriana.ui.personas
 
+import dev.marzahn.gloriana.logic.files.OpenedFile
+import dev.marzahn.gloriana.logic.files.PickedFile
 import dev.marzahn.gloriana.logic.personas.Persona
 import dev.marzahn.gloriana.logic.storage.UuidV7IdFactory
 import dev.marzahn.gloriana.ui.lists.ItemActivity
 import dev.marzahn.gloriana.ui.messages.AppMessages
 import dev.marzahn.gloriana.ui.navigation.Opening
 import dev.marzahn.gloriana.ui.testing.LiveLibrary
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
+import java.awt.Color
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -126,5 +130,69 @@ class PersonaCommandsTest {
 
     assertEquals(PersonaSaveRefusal.NoName, commands.save(route))
     assertTrue(sessions.current(route).nameMissing)
+  }
+
+  @Test
+  fun aLateAvatarPickAfterClosingANewPageDoesNotRecreateItsSession() = withNewPersona {
+    TempAvatarFiles().use { files ->
+      val real = files.png("late.png", Color.RED)
+      val opened = CompletableDeferred<Unit>()
+      val release = CompletableDeferred<Unit>()
+      val finished = CompletableDeferred<Unit>()
+      val slow = object : PickedFile {
+        override val name = real.name
+
+        override fun open(): OpenedFile {
+          opened.complete(Unit)
+          runBlocking { release.await() }
+          return real.open().also { finished.complete(Unit) }
+        }
+      }
+
+      commands.pickAvatar(route, null, slow)
+      runBlocking { withTimeout(WAIT_MILLIS) { opened.await() } }
+      sessions.closed(route)
+      release.complete(Unit)
+      runBlocking {
+        withTimeout(WAIT_MILLIS) { finished.await() }
+        kotlinx.coroutines.delay(200)
+      }
+
+      assertTrue(sessions.current(route).holdsNothing)
+      assertNull(sessions.current(route).unsaved?.draft?.fields?.avatar)
+    }
+  }
+
+  @Test
+  fun aLateAvatarPickAfterDiscardingASavedPageDoesNotApplyItsAvatar() = withNewPersona {
+    TempAvatarFiles().use { files ->
+      val wren = library.createdPersona("Wren")
+      val saved = PersonaRoute.Saved(wren.id)
+      val real = files.png("late.png", Color.BLUE)
+      val opened = CompletableDeferred<Unit>()
+      val release = CompletableDeferred<Unit>()
+      val finished = CompletableDeferred<Unit>()
+      val slow = object : PickedFile {
+        override val name = real.name
+
+        override fun open(): OpenedFile {
+          opened.complete(Unit)
+          runBlocking { release.await() }
+          return real.open().also { finished.complete(Unit) }
+        }
+      }
+
+      commands.pickAvatar(saved, wren.copy, slow)
+      runBlocking { withTimeout(WAIT_MILLIS) { opened.await() } }
+      sessions.discard(saved)
+      release.complete(Unit)
+      runBlocking {
+        withTimeout(WAIT_MILLIS) { finished.await() }
+        kotlinx.coroutines.delay(200)
+      }
+
+      assertTrue(sessions.current(saved).holdsNothing)
+      assertNull(sessions.current(saved).unsaved)
+    }
   }
 }
