@@ -24,7 +24,6 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.height
-import dev.marzahn.gloriana.logic.chat.Chat
 import dev.marzahn.gloriana.logic.connection.ApiFormat
 import dev.marzahn.gloriana.logic.connection.Connection
 import dev.marzahn.gloriana.logic.connection.ConnectionFields
@@ -41,7 +40,6 @@ import dev.marzahn.gloriana.logic.summary.SummarySettingsStore
 import dev.marzahn.gloriana.logic.tokens.CountKind
 import dev.marzahn.gloriana.logic.tokens.TokenCount
 import dev.marzahn.gloriana.ui.App
-import dev.marzahn.gloriana.ui.lorebooks.attach.ChatLorebooks
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.chat_settings
 import dev.marzahn.gloriana.ui.resources.reason_unexpected
@@ -87,19 +85,12 @@ class ChatSummaryUiTest {
   private fun page(
     messages: List<ShownMessage> = emptyList(),
     summary: ChatSummaryUi = ChatSummaryUi.Empty,
-    speaker: ChatSpeaker = ChatSpeaker.Of(characterId, "Ada", avatarPath = null),
-    logs: KeptLogs = KeptLogs.Known(emptySet()),
-  ) = ChatPage(
-    chat = Chat(Uuid.random(), "Ada", listOf(characterId), Uuid.random(), presetId, connectionId),
-    speaker = speaker,
-    connection = connection(),
+  ) = testChatPage(
     messages = messages,
-    choices = ChoiceLists(emptyList(), emptyList(), emptyList()),
-    writing = false,
-    backgroundRefused = false,
-    logs = logs,
-    impersonation = null,
-    lorebooks = ChatLorebooks.None,
+    characterId = characterId,
+    presetId = presetId,
+    connectionId = connectionId,
+    connection = connection(),
     summary = summary,
   )
 
@@ -114,25 +105,15 @@ class ChatSummaryUiTest {
     val intents = mutableListOf<MessageIntent>()
   }
 
-  private fun screenActions(recorded: Recorded) = ChatScreenActions(
-    header = HeaderActions({}, { _, _ -> }),
-    messages = BubbleActions(
-      onRetry = {},
-      onOpenConnection = {},
+  private fun screenActions(recorded: Recorded) = testChatScreenActions(
+    messages = testBubbleActions(
       on = { recorded.intents += it },
       onOpenLog = { recorded.openedLogs += it },
       onOpenSummary = { recorded.openedSummary++ },
-      onRunChatScripts = {},
-      onSetBlockOpen = { _, _ -> },
     ),
-    composer = ComposerActions({}, {}, {}, {}, { it() }),
-    notes = NoteActions(
-      onDismiss = {},
-      onOpenConnection = {},
-      onExportAgain = {},
-      onRetryDelete = {},
+    notes = testNoteActions(
       onMessage = { recorded.intents += it },
-      summary = SummaryNoteActions(
+      summary = testSummaryNoteActions(
         onTryNow = { recorded.triedNow++ },
         onOpenSummarySettings = { recorded.openedSummarySettings++ },
         onOpenLog = { recorded.openedLogs += it },
@@ -141,26 +122,7 @@ class ChatSummaryUiTest {
         onDismissPresetWarning = { recorded.dismissedPresetWarning++ },
       ),
     ),
-    panel = {
-      PanelActions(
-        onOpen = {},
-        onClose = {},
-        onShow = {},
-        onPick = { _, _ -> },
-        onAttachLorebook = {},
-        onDetachLorebook = {},
-        onRename = {},
-        onOpenContextLogs = {},
-        onExport = {},
-        onDelete = {},
-        onOpenCharacter = {},
-        onOpenSummary = { recorded.openedSummary++ },
-        onSetChatTierOverride = {},
-        onSetChatScriptsAllowed = {},
-      )
-    },
-    asks = AskActions({}, {}, {}, {}, {}, {}, {}, {}, { _, _ -> }),
-    onRetryLoading = {},
+    panel = { testPanelActions(onOpenSummary = { recorded.openedSummary++ }) },
   )
 
   private fun ComposeUiTest.show(
@@ -340,7 +302,11 @@ class ChatSummaryUiTest {
     val logId = Uuid.random()
     val recorded = Recorded()
     show(
-      page(
+      testChatPage(
+        characterId = characterId,
+        presetId = presetId,
+        connectionId = connectionId,
+        connection = connection(),
         logs = KeptLogs.Known(setOf(logId)),
         summary = ChatSummaryUi(
           snippetCount = 2,
@@ -520,7 +486,16 @@ class ChatSummaryUiTest {
   @Test
   fun forkHidesWhenCharacterWasDeleted() = runComposeUiTest {
     val msg = message("Hello", byUser = false, position = 1L)
-    show(page(messages = listOf(msg), speaker = ChatSpeaker.Deleted))
+    show(
+      testChatPage(
+        messages = listOf(msg),
+        characterId = characterId,
+        presetId = presetId,
+        connectionId = connectionId,
+        connection = connection(),
+        speaker = ChatSpeaker.Deleted,
+      ),
+    )
 
     val actions = onNodeWithContentDescription("Deleted Character: Hello")
       .fetchSemanticsNode().config.getOrNull(SemanticsActions.CustomActions)

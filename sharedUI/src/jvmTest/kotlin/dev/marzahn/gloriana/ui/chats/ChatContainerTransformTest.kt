@@ -25,8 +25,6 @@ import androidx.navigation3.runtime.NavEntry
 import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.rememberDecoratedNavEntries
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
-import dev.marzahn.gloriana.logic.chat.Chat
-import dev.marzahn.gloriana.ui.lorebooks.attach.ChatLorebooks
 import dev.marzahn.gloriana.ui.messages.AppMessages
 import dev.marzahn.gloriana.ui.navigation.Destination
 import dev.marzahn.gloriana.ui.navigation.EscapeKey
@@ -245,22 +243,12 @@ class ChatContainerTransformTest {
     }
   }
 
-  private fun samplePage(chatId: Uuid): ChatPage {
-    val characterId = Uuid.random()
-    return ChatPage(
-      chat = Chat(chatId, "Wren", listOf(characterId), Uuid.random(), Uuid.random(), null),
-      speaker = ChatSpeaker.Of(characterId, "Wren", avatarPath = null),
-      connection = null,
-      messages = listOf(shownMessage(Uuid.random(), byUser = false, "Hello there.", MessageLook.Complete)),
-      choices = ChoiceLists(emptyList(), emptyList(), emptyList()),
-      writing = false,
-      backgroundRefused = false,
-      logs = KeptLogs.Known(emptySet()),
-      impersonation = null,
-      lorebooks = ChatLorebooks.None,
-      summary = ChatSummaryUi.Empty,
-    )
-  }
+  private fun samplePage(chatId: Uuid) = testChatPage(
+    messages = listOf(shownMessage(Uuid.random(), byUser = false, "Hello there.", MessageLook.Complete)),
+    chatId = chatId,
+    connectionId = null,
+    title = "Wren",
+  )
 
   private fun sampleRow(chatId: Uuid) = ChatRow(
     id = chatId,
@@ -271,14 +259,8 @@ class ChatContainerTransformTest {
     activeAt = Instant.fromEpochMilliseconds(1_700_000_000_000),
   )
 
-  private fun chatActions(navigator: ShellNavigator) = ChatScreenActions(
-    header = HeaderActions({ navigator.pop(Destination.Chats) }, { _, _ -> }),
-    messages = BubbleActions({}, {}, {}, {}, {}, {}, { _, _ -> }),
-    composer = ComposerActions({}, {}, {}, {}, { it() }),
-    notes = NoteActions({}, {}, {}, {}, {}, SummaryNoteActions({}, {}, {}, {}, {}, {})),
-    panel = { PanelActions({}, {}, {}, { _, _ -> }, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}) },
-    asks = AskActions({}, {}, {}, {}, {}, {}, {}, {}, { _, _ -> }),
-    onRetryLoading = {},
+  private fun chatActions(navigator: ShellNavigator) = testChatScreenActions(
+    header = testHeaderActions(onBack = { navigator.pop(Destination.Chats) }),
   )
 
   @Composable

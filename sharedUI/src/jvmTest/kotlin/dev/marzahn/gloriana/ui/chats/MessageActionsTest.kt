@@ -53,7 +53,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.width
-import dev.marzahn.gloriana.logic.chat.Chat
 import dev.marzahn.gloriana.logic.chat.ChatMessage
 import dev.marzahn.gloriana.logic.chat.MessageRole
 import dev.marzahn.gloriana.logic.chat.Swipe
@@ -64,7 +63,6 @@ import dev.marzahn.gloriana.logic.generation.LiveReply
 import dev.marzahn.gloriana.logic.generation.ReplyFailure
 import dev.marzahn.gloriana.logic.generation.ReplyKind
 import dev.marzahn.gloriana.ui.components.ButtonSize
-import dev.marzahn.gloriana.ui.lorebooks.attach.ChatLorebooks
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.delete
 import dev.marzahn.gloriana.ui.resources.edit
@@ -117,7 +115,6 @@ private val PixelRounding = 0.5.dp
 class MessageActionsTest {
   private val width: Dp = 400.dp
   private val widestBubble: Dp = (width - PhoneGutter * 2) * 0.85f
-  private val characterId = Uuid.random()
   private val greeting =
     shownMessage(Uuid.random(), byUser = false, text = "Good evening.", look = MessageLook.Complete)
   private val sent = shownMessage(Uuid.random(), byUser = true, text = "Hello.", look = MessageLook.Complete)
@@ -138,36 +135,18 @@ class MessageActionsTest {
     var retried = 0
   }
 
-  private fun page(screen: Screen) = ChatPage(
-    chat = Chat(Uuid.random(), "Ada", listOf(characterId), Uuid.random(), Uuid.random(), Uuid.random()),
-    speaker = ChatSpeaker.Of(characterId, "Ada", avatarPath = null),
-    connection = null,
+  private fun page(screen: Screen) = testChatPage(
     messages = screen.messages,
-    choices = ChoiceLists(emptyList(), emptyList(), emptyList()),
     writing = screen.writing,
-    backgroundRefused = false,
-    logs = KeptLogs.Known(emptySet()),
     impersonation = screen.impersonation,
-    lorebooks = ChatLorebooks.None,
-    summary = ChatSummaryUi.Empty,
   )
 
-  private fun actions(screen: Screen) = ChatScreenActions(
-    header = HeaderActions({}, { _, _ -> }),
-    messages = BubbleActions(
+  private fun actions(screen: Screen) = testChatScreenActions(
+    messages = testBubbleActions(
       onRetry = { screen.retried++ },
-      onOpenConnection = {},
       on = { screen.sent += it },
-      onOpenLog = {},
-      onOpenSummary = {},
-      onRunChatScripts = {},
-      onSetBlockOpen = { _, _ -> },
     ),
-    composer = ComposerActions({}, {}, {}, {}, { it() }),
-    notes = NoteActions({}, {}, {}, {}, { screen.sent += it }, SummaryNoteActions({}, {}, {}, {}, {}, {})),
-    panel = { PanelActions({}, {}, {}, { _, _ -> }, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}) },
-    asks = AskActions({}, {}, {}, {}, {}, {}, {}, {}, { _, _ -> }),
-    onRetryLoading = {},
+    notes = testNoteActions(onMessage = { screen.sent += it }),
   )
 
   private fun ComposeUiTest.show(
