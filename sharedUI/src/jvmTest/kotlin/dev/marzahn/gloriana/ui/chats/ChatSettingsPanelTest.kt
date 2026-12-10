@@ -1,7 +1,10 @@
 package dev.marzahn.gloriana.ui.chats
 
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.size
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
@@ -64,7 +67,11 @@ class ChatSettingsPanelTest {
     val opened = mutableListOf<Uuid>()
   }
 
-  private fun ComposeUiTest.show(page: ChatPage, recorded: Recorded = Recorded()) {
+  private fun ComposeUiTest.show(
+    page: ChatPage,
+    recorded: Recorded = Recorded(),
+    regexSlot: ChatRegexPanelSlot = ChatRegexPanelSlot.None,
+  ) {
     val actions = PanelActions(
       onOpen = {},
       onClose = {},
@@ -83,7 +90,9 @@ class ChatSettingsPanelTest {
     )
     setContent {
       GlorianaTheme(WidthClass.of(400.dp)) {
-        Column(Modifier.size(panelWidth, 800.dp)) { ChatSettingsPanel(page, null, rememberChatTimes(), actions) }
+        Column(Modifier.size(panelWidth, 800.dp)) {
+          ChatSettingsPanel(page, null, rememberChatTimes(), actions, regexSlot = regexSlot)
+        }
       }
     }
   }
@@ -195,4 +204,28 @@ class ChatSettingsPanelTest {
       logs.assertIsEnabled().performClick()
       assertEquals(1, recorded.contextLogsOpened)
     }
+
+  @Test
+  fun `This chat's change line says Regex sets redraw what you see at once`() = runComposeUiTest {
+    val regexSlot = object : ChatRegexPanelSlot.Attached {
+      @Composable
+      override fun Row(page: ChatPage, onOpen: () -> Unit) {
+        Text("Regex sets")
+      }
+
+      @Composable
+      override fun ColumnScope.ListPage(page: ChatPage, onBack: () -> Unit, onAttach: () -> Unit) = Unit
+
+      @Composable
+      override fun ColumnScope.AttachPage(page: ChatPage, onBack: () -> Unit) = Unit
+    }
+    show(page(ChatSpeaker.Of(characterId, "Ada", null)), regexSlot = regexSlot)
+    val regexRow = onNodeWithText("Regex sets")
+    val changeLine = onNodeWithText("A change applies from the next reply. Regex sets redraw what you see at once.")
+    assertTrue(
+      regexRow.getUnclippedBoundsInRoot().bottom <= changeLine.getUnclippedBoundsInRoot().top,
+      "the change line sits below the Regex sets row",
+    )
+    onNodeWithText("Messages already written", substring = true).assertDoesNotExist()
+  }
 }
