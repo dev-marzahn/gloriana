@@ -48,7 +48,6 @@ import androidx.navigation3.runtime.NavKey
 import androidx.navigationevent.NavigationEvent
 import androidx.navigationevent.NavigationEventInput
 import androidx.navigationevent.compose.LocalNavigationEventDispatcherOwner
-import dev.marzahn.gloriana.logic.chat.Chat
 import dev.marzahn.gloriana.logic.chat.ChatRepository
 import dev.marzahn.gloriana.logic.chat.NewChat
 import dev.marzahn.gloriana.logic.chat.StartChatResult
@@ -63,7 +62,6 @@ import dev.marzahn.gloriana.ui.connections.ConnectionPageFrom
 import dev.marzahn.gloriana.ui.connections.ConnectionRoute
 import dev.marzahn.gloriana.ui.contextlog.ContextLogsRoute
 import dev.marzahn.gloriana.ui.lorebooks.LorebookRoute
-import dev.marzahn.gloriana.ui.lorebooks.attach.ChatLorebooks
 import dev.marzahn.gloriana.ui.navigation.DetailMaxWidth
 import dev.marzahn.gloriana.ui.navigation.Destination
 import dev.marzahn.gloriana.ui.navigation.EscapeKey
@@ -116,8 +114,6 @@ private val Tall = 800.dp
 
 @OptIn(ExperimentalTestApi::class, KoinExperimentalAPI::class)
 class ChatPanelTest {
-  private val characterId = Uuid.random()
-
   private fun text(resource: StringResource) = runBlocking { getString(resource) }
 
   private class BackInput : NavigationEventInput() {
@@ -132,33 +128,13 @@ class ChatPanelTest {
     var dismissed = 0
   }
 
-  private val page = ChatPage(
-    chat = Chat(Uuid.random(), "Ada", listOf(characterId), Uuid.random(), Uuid.random(), null),
-    speaker = ChatSpeaker.Of(characterId, "Ada", avatarPath = null),
-    connection = null,
-    messages = emptyList(),
-    choices = ChoiceLists(emptyList(), emptyList(), emptyList()),
-    writing = false,
-    backgroundRefused = false,
-    logs = KeptLogs.Known(emptySet()),
-    impersonation = null,
-    lorebooks = ChatLorebooks.None,
-    summary = ChatSummaryUi.Empty,
-  )
+  private val page = testChatPage(connectionId = null)
 
   @Composable
   private fun rememberBlankInput() = ComposerInput(remember { TextFieldState() }, emptyList(), emptyFlow())
 
   private fun ComposeUiTest.showModalPanel(panel: Panel, back: BackInput = BackInput()) {
-    val actions = ChatScreenActions(
-      header = HeaderActions({}, { _, _ -> }),
-      messages = BubbleActions({}, {}, {}, {}, {}, {}, { _, _ -> }),
-      composer = ComposerActions({}, {}, {}, {}, { it() }),
-      notes = NoteActions({}, {}, {}, {}, {}, SummaryNoteActions({}, {}, {}, {}, {}, {})),
-      panel = { testPanelActions(onClose = { panel.dismissed++ }) },
-      asks = AskActions({}, {}, {}, {}, {}, {}, {}, {}, { _, _ -> }),
-      onRetryLoading = {},
-    )
+    val actions = testChatScreenActions(panel = { testPanelActions(onClose = { panel.dismissed++ }) })
     setContent {
       val dispatcher = LocalNavigationEventDispatcherOwner.current!!.navigationEventDispatcher
       remember { dispatcher.addInput(back) }
@@ -227,17 +203,13 @@ class ChatPanelTest {
     val calls = mutableListOf<Pair<Boolean, Boolean>>()
   }
 
-  private fun chatActions(toggles: Toggles) = ChatScreenActions(
-    header = HeaderActions({}) { standing, opens ->
-      toggles.calls += standing to opens
-      if (standing) toggles.standingOpen = opens
-    },
-    messages = BubbleActions({}, {}, {}, {}, {}, {}, { _, _ -> }),
-    composer = ComposerActions({}, {}, {}, {}, { it() }),
-    notes = NoteActions({}, {}, {}, {}, {}, SummaryNoteActions({}, {}, {}, {}, {}, {})),
-    panel = { testPanelActions() },
-    asks = AskActions({}, {}, {}, {}, {}, {}, {}, {}, { _, _ -> }),
-    onRetryLoading = {},
+  private fun chatActions(toggles: Toggles) = testChatScreenActions(
+    header = testHeaderActions(
+      onTogglePanel = { standing, opens ->
+        toggles.calls += standing to opens
+        if (standing) toggles.standingOpen = opens
+      },
+    ),
   )
 
   private fun ComposeUiTest.showChat(width: Dp, toggles: Toggles) {

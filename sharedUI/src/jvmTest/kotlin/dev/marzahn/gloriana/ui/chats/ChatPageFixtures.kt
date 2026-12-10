@@ -1,30 +1,130 @@
 package dev.marzahn.gloriana.ui.chats
 
 import dev.marzahn.gloriana.logic.chat.Chat
+import dev.marzahn.gloriana.logic.connection.Connection
+import dev.marzahn.gloriana.logic.generation.LiveImpersonation
+import dev.marzahn.gloriana.logic.rendering.storage.BlockKind
 import dev.marzahn.gloriana.logic.rendering.storage.RenderingTier
+import dev.marzahn.gloriana.ui.connections.PassphraseIntent
 import dev.marzahn.gloriana.ui.lorebooks.attach.ChatLorebooks
 import kotlin.uuid.Uuid
 
 internal fun testChatPage(
   messages: List<ShownMessage> = emptyList(),
+  chatId: Uuid = Uuid.random(),
   characterId: Uuid = Uuid.random(),
+  presetId: Uuid = Uuid.random(),
   connectionId: Uuid? = Uuid.random(),
-  speaker: ChatSpeaker = ChatSpeaker.Of(characterId, "Ada", avatarPath = null),
-  writing: Boolean = false,
+  connection: Connection? = null,
   title: String = "Ada",
+  characterName: String = title,
+  speaker: ChatSpeaker = ChatSpeaker.Of(characterId, characterName, avatarPath = null),
+  writing: Boolean = false,
   logs: KeptLogs = KeptLogs.Known(emptySet()),
+  impersonation: LiveImpersonation? = null,
+  summary: ChatSummaryUi = ChatSummaryUi.Empty,
 ) = ChatPage(
-  chat = Chat(Uuid.random(), title, listOf(characterId), Uuid.random(), Uuid.random(), connectionId),
+  chat = Chat(chatId, title, listOf(characterId), Uuid.random(), presetId, connectionId),
   speaker = speaker,
-  connection = null,
+  connection = connection,
   messages = messages,
   choices = ChoiceLists(emptyList(), emptyList(), emptyList()),
   writing = writing,
   backgroundRefused = false,
   logs = logs,
-  impersonation = null,
+  impersonation = impersonation,
   lorebooks = ChatLorebooks.None,
-  summary = ChatSummaryUi.Empty,
+  summary = summary,
+)
+
+internal fun testChatScreenActions(
+  header: HeaderActions = testHeaderActions(),
+  messages: BubbleActions = testBubbleActions(),
+  composer: ComposerActions = testComposerActions(),
+  notes: NoteActions = testNoteActions(),
+  panel: (standing: Boolean) -> PanelActions = { testPanelActions() },
+  asks: AskActions = testAskActions(),
+  onRetryLoading: () -> Unit = {},
+) = ChatScreenActions(
+  header = header,
+  messages = messages,
+  composer = composer,
+  notes = notes,
+  panel = panel,
+  asks = asks,
+  onRetryLoading = onRetryLoading,
+)
+
+internal fun testHeaderActions(
+  onBack: () -> Unit = {},
+  onTogglePanel: (standing: Boolean, opens: Boolean) -> Unit = { _, _ -> },
+) = HeaderActions(
+  onBack = onBack,
+  onTogglePanel = onTogglePanel,
+)
+
+internal fun testBubbleActions(
+  onRetry: () -> Unit = {},
+  onOpenConnection: (Uuid) -> Unit = {},
+  on: (MessageIntent) -> Unit = {},
+  onOpenLog: (Uuid) -> Unit = {},
+  onOpenSummary: () -> Unit = {},
+  onRunChatScripts: () -> Unit = {},
+  onSetBlockOpen: (BlockKind, Boolean) -> Unit = { _, _ -> },
+) = BubbleActions(
+  onRetry = onRetry,
+  onOpenConnection = onOpenConnection,
+  on = on,
+  onOpenLog = onOpenLog,
+  onOpenSummary = onOpenSummary,
+  onRunChatScripts = onRunChatScripts,
+  onSetBlockOpen = onSetBlockOpen,
+)
+
+internal fun testComposerActions(
+  onSend: () -> Unit = {},
+  onStop: () -> Unit = {},
+  onAddShortcuts: () -> Unit = {},
+  onImpersonate: () -> Unit = {},
+  beforeInsert: (() -> Unit) -> Unit = { it() },
+) = ComposerActions(
+  onSend = onSend,
+  onStop = onStop,
+  onAddShortcuts = onAddShortcuts,
+  onImpersonate = onImpersonate,
+  beforeInsert = beforeInsert,
+)
+
+internal fun testNoteActions(
+  onDismiss: () -> Unit = {},
+  onOpenConnection: (Uuid) -> Unit = {},
+  onExportAgain: () -> Unit = {},
+  onRetryDelete: () -> Unit = {},
+  onMessage: (MessageIntent) -> Unit = {},
+  summary: SummaryNoteActions = testSummaryNoteActions(),
+) = NoteActions(
+  onDismiss = onDismiss,
+  onOpenConnection = onOpenConnection,
+  onExportAgain = onExportAgain,
+  onRetryDelete = onRetryDelete,
+  onMessage = onMessage,
+  summary = summary,
+)
+
+internal fun testSummaryNoteActions(
+  onTryNow: () -> Unit = {},
+  onOpenSummarySettings: () -> Unit = {},
+  onOpenLog: (Uuid) -> Unit = {},
+  onOpenPreset: (Uuid) -> Unit = {},
+  onDismissFailure: () -> Unit = {},
+  onDismissPresetWarning: () -> Unit = {},
+) = SummaryNoteActions(
+  onTryNow = onTryNow,
+  onOpenSummarySettings = onOpenSummarySettings,
+  onOpenLog = onOpenLog,
+  onOpenPreset = onOpenPreset,
+  onDismissFailure = onDismissFailure,
+  onDismissPresetWarning = onDismissPresetWarning,
 )
 
 internal fun testPanelActions(
@@ -63,12 +163,24 @@ internal fun testPanelActions(
   onOpenLorebook = onOpenLorebook,
 )
 
-internal fun noOpChatScreenActions() = ChatScreenActions(
-  header = HeaderActions({}, { _, _ -> }),
-  messages = BubbleActions({}, {}, {}, {}, {}, {}, { _, _ -> }),
-  composer = ComposerActions({}, {}, {}, {}, { it() }),
-  notes = NoteActions({}, {}, {}, {}, {}, SummaryNoteActions({}, {}, {}, {}, {}, {})),
-  panel = { testPanelActions() },
-  asks = AskActions({}, {}, {}, {}, {}, {}, {}, {}, { _, _ -> }),
-  onRetryLoading = {},
+internal fun testAskActions(
+  onDismiss: () -> Unit = {},
+  onSendWith: (Uuid) -> Unit = {},
+  onCreateConnection: () -> Unit = {},
+  onConfirmDelete: () -> Unit = {},
+  onRename: (String) -> Unit = {},
+  onPassphrase: (PassphraseIntent) -> Unit = {},
+  onConfirmDeleteMessages: () -> Unit = {},
+  onDiscardEdit: () -> Unit = {},
+  onSetMessageTierOverride: (Uuid, RenderingTier?) -> Unit = { _, _ -> },
+) = AskActions(
+  onDismiss = onDismiss,
+  onSendWith = onSendWith,
+  onCreateConnection = onCreateConnection,
+  onConfirmDelete = onConfirmDelete,
+  onRename = onRename,
+  onPassphrase = onPassphrase,
+  onConfirmDeleteMessages = onConfirmDeleteMessages,
+  onDiscardEdit = onDiscardEdit,
+  onSetMessageTierOverride = onSetMessageTierOverride,
 )
