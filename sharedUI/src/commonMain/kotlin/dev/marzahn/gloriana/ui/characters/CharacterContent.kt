@@ -15,6 +15,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.text
 import androidx.compose.ui.text.AnnotatedString
@@ -27,6 +29,7 @@ import dev.marzahn.gloriana.ui.components.DetailHeader
 import dev.marzahn.gloriana.ui.components.FieldInView
 import dev.marzahn.gloriana.ui.components.GlorianaButton
 import dev.marzahn.gloriana.ui.components.GlorianaMoreMenu
+import dev.marzahn.gloriana.ui.components.ImageLoad
 import dev.marzahn.gloriana.ui.components.MenuItem
 import dev.marzahn.gloriana.ui.components.MetaText
 import dev.marzahn.gloriana.ui.components.NotDeletedNote
@@ -35,6 +38,8 @@ import dev.marzahn.gloriana.ui.components.NotSavedNote
 import dev.marzahn.gloriana.ui.components.NoteAction
 import dev.marzahn.gloriana.ui.components.NoteCard
 import dev.marzahn.gloriana.ui.components.NoteLine
+import dev.marzahn.gloriana.ui.components.opensFullScreenAvatar
+import dev.marzahn.gloriana.ui.components.rememberImageFile
 import dev.marzahn.gloriana.ui.components.PageName
 import dev.marzahn.gloriana.ui.components.RetryNote
 import dev.marzahn.gloriana.ui.components.RunningLine
@@ -195,7 +200,11 @@ private fun Header(page: CharacterPageState.Shown, actions: PageActions) {
   }
   DetailHeader(
     tile = {
-      val framed = Modifier.size(HeaderAvatar).opensFullScreenAvatar(page.avatarPath, name, shape, actions.onAvatar)
+      val maxSidePx = with(LocalDensity.current) { HeaderAvatar.roundToPx() }
+      val hasImage = rememberImageFile(page.avatarPath, maxSidePx).value is ImageLoad.Ready
+      val framed = Modifier.size(HeaderAvatar).let {
+        if (hasImage) it.opensFullScreenAvatar(name, shape, actions.onAvatar) else it.clip(shape)
+      }
       CharacterPicture(page.edited.pictureId, name, page.avatarPath, framed)
     },
     name = PageName.of(name, stringResource(Res.string.new_character)),

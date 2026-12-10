@@ -64,8 +64,9 @@ internal class TavoDatabaseImporter(
     }
     val state = TavoRunState(snapshot, onProgress)
     state.emitProgress()
-    importCharacters(archive, snapshot.characters, alreadyInLibrary, state)
-    importPersonas(snapshot.personas, state)
+    val entriesByPath = archiveEntriesByPath(archive)
+    importCharacters(archive, entriesByPath, snapshot.characters, alreadyInLibrary, state)
+    importPersonas(archive, entriesByPath, snapshot.personas, state)
     importLorebooks(snapshot.lorebooks, snapshot.characters, state)
     importPresets(snapshot.presets, state)
     recordSkippedKinds(snapshot, state)
@@ -75,18 +76,15 @@ internal class TavoDatabaseImporter(
 
   private suspend fun importCharacters(
     archive: TavoBackupArchive,
+    entriesByPath: Map<String, TavoArchiveEntry>,
     rows: List<TavoCharacterRow>,
     alreadyInLibrary: AlreadyInLibraryQuestion,
     state: TavoRunState,
   ) {
     if (rows.isEmpty()) return
     state.startKind(TavoItemKind.Character)
-    val entriesByPath = archive.entries
-      .filter { !it.isDirectory && !it.unsafe && !it.duplicate && it.path != null }
-      .associateBy { it.path!! }
     val cards = rows.map { row ->
-      val avatarEntry = avatarArchiveEntry(row.avatar, entriesByPath)
-      val avatarFile = avatarEntry?.let { ArchivePickedFile(it.characterCardName ?: row.label(), it, archive) }
+      val avatarFile = avatarPickedFile(row.avatar, row.label(), entriesByPath, archive)
       CardJsonWithAvatar(name = row.label(), cardJson = row.toCardJsonBytes(), avatarFile = avatarFile)
     }
     stores.characters.importCards(cards, alreadyInLibrary) { index, status ->
@@ -102,25 +100,40 @@ internal class TavoDatabaseImporter(
     }
   }
 
-  private suspend fun importPersonas(rows: List<TavoPersonaRow>, state: TavoRunState) {
+  private suspend fun importPersonas(
+    archive: TavoBackupArchive,
+    entriesByPath: Map<String, TavoArchiveEntry>,
+    rows: List<TavoPersonaRow>,
+    state: TavoRunState,
+  ) {
     if (rows.isEmpty()) return
     state.startKind(TavoItemKind.Persona)
     for (row in rows) {
-      importOnePersona(row, state)
+      importOnePersona(archive, entriesByPath, row, state)
       state.advance()
     }
   }
 
-  private suspend fun importOnePersona(row: TavoPersonaRow, state: TavoRunState) {
+  private suspend fun importOnePersona(
+    archive: TavoBackupArchive,
+    entriesByPath: Map<String, TavoArchiveEntry>,
+    row: TavoPersonaRow,
+    state: TavoRunState,
+  ) {
     val label = row.label()
     if (state.storageFull) {
       state.failed += TavoFailedItem(label, TavoItemKind.Persona, TavoItemFailure.StorageFull)
       return
     }
-    when (val result = stores.personaImport.importOrFind(row.name, row.description)) {
+    val avatarFile = avatarPickedFile(row.avatar, label, entriesByPath, archive)
+    when (val result = stores.personaImport.importOrFind(row.name, row.description, avatarFile)) {
       is PersonaImportResult.Imported -> {
         state.personaIds[row.id] = result.id
         state.imported += TavoImportedItem(label, TavoItemKind.Persona, result.id, TavoImportedDetail.New)
+      }
+      is PersonaImportResult.Updated -> {
+        state.personaIds[row.id] = result.id
+        state.imported += TavoImportedItem(label, TavoItemKind.Persona, result.id, TavoImportedDetail.Updated)
       }
       is PersonaImportResult.AlreadyInLibrary -> {
         state.personaIds[row.id] = result.id
@@ -344,6 +357,20 @@ private suspend fun existingPresets(presets: PresetRepository): MutableMap<Prese
     map[presetKey(stored.preset.name, stored.preset.content)] = stored.preset.id
   }
   return map
+}
+
+private fun archiveEntriesByPath(archive: TavoBackupArchive): Map<String, TavoArchiveEntry> =
+  archive.entries
+    .filter { !it.isDirectory && !it.unsafe && !it.duplicate && it.path != null }
+    .associateBy { it.path!! }
+
+private fun avatarPickedFile(
+  avatar: String,
+  fallbackName: String,
+  entriesByPath: Map<String, TavoArchiveEntry>,
+  archive: TavoBackupArchive,
+): ArchivePickedFile? = avatarArchiveEntry(avatar, entriesByPath)?.let { entry ->
+  ArchivePickedFile(entry.characterCardName ?: fallbackName, entry, archive)
 }
 
 private fun avatarArchiveEntry(

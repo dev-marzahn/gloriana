@@ -38,7 +38,7 @@ import dev.marzahn.gloriana.ui.theme.pick
 import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.painterResource
 
-private val IconButtonSize = 40.dp
+internal val IconButtonSize = 40.dp
 
 @Composable
 internal fun iconButtonInset(desired: Dp): Dp = GlorianaTheme.widthClass.gapPast(IconButtonSize, desired)

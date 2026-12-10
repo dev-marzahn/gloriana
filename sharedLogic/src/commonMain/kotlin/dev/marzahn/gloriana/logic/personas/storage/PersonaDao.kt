@@ -46,4 +46,7 @@ internal interface PersonaDao : LibraryRows {
 
   @Query("DELETE FROM $PERSONAS_TABLE WHERE id = :id")
   suspend fun delete(id: Uuid): Int
+
+  @Query("SELECT avatarHash FROM $PERSONAS_TABLE WHERE avatarHash IS NOT NULL")
+  suspend fun storedAvatarHashes(): List<String>
 }

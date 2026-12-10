@@ -3,6 +3,7 @@ package dev.marzahn.gloriana.logic.personas.storage
 import androidx.room.Embedded
 import androidx.room.Entity
 import androidx.room.PrimaryKey
+import dev.marzahn.gloriana.logic.assets.AssetHash
 import dev.marzahn.gloriana.logic.characters.Pronouns
 import dev.marzahn.gloriana.logic.personas.Persona
 import dev.marzahn.gloriana.logic.personas.PersonaFields
@@ -21,11 +22,22 @@ internal data class PersonaEntity(
   val personaLabel: String,
   val personaNote: String,
   @Embedded(prefix = "pronoun_") val pronouns: Pronouns,
+  val avatarHash: String?,
   val position: Long,
   val updatedAt: Long,
 ) {
   val persona: Persona
-    get() = Persona(id, PersonaFields(name, description, personaLabel, personaNote, pronouns))
+    get() = Persona(
+      id,
+      PersonaFields(
+        name = name,
+        description = description,
+        personaLabel = personaLabel,
+        personaNote = personaNote,
+        pronouns = pronouns,
+        avatar = avatarHash?.let(AssetHash::parsedOrNull),
+      ),
+    )
 }
 
 internal fun PersonaFields.toEntity(id: Uuid, position: Long, updatedAt: Long) = PersonaEntity(
@@ -35,6 +47,7 @@ internal fun PersonaFields.toEntity(id: Uuid, position: Long, updatedAt: Long) =
   personaLabel = personaLabel,
   personaNote = personaNote,
   pronouns = pronouns,
+  avatarHash = avatar?.hex,
   position = position,
   updatedAt = updatedAt,
 )
