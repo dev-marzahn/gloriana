@@ -276,7 +276,7 @@ class ChatContainerTransformTest {
     messages = BubbleActions({}, {}, {}, {}, {}),
     composer = ComposerActions({}, {}, {}, {}, { it() }),
     notes = NoteActions({}, {}, {}, {}, {}, SummaryNoteActions({}, {}, {}, {}, {}, {})),
-    panel = { PanelActions({}, {}, {}, { _, _ -> }, {}, {}, {}, {}, {}, {}, {}, {}) },
+    panel = { testPanelActions() },
     asks = AskActions({}, {}, {}, {}, {}, {}, {}, {}),
     onRetryLoading = {},
   )

@@ -129,7 +129,7 @@ class ChatScreenTest {
       beforeInsert = { it() },
     ),
     notes = NoteActions({}, {}, {}, {}, {}, SummaryNoteActions({}, {}, {}, {}, {}, {})),
-    panel = { PanelActions({}, {}, {}, { _, _ -> }, {}, {}, {}, {}, {}, {}, {}, {}) },
+    panel = { testPanelActions() },
     asks = AskActions({}, {}, {}, {}, {}, {}, {}, {}),
     onRetryLoading = {},
   )

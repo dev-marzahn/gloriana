@@ -3,6 +3,9 @@ package dev.marzahn.gloriana.ui.lorebooks.attach
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -12,8 +15,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.unit.dp
 import dev.marzahn.gloriana.logic.lorebook.LorebookItem
 import dev.marzahn.gloriana.ui.components.AddRow
+import dev.marzahn.gloriana.ui.components.EditPencil
 import dev.marzahn.gloriana.ui.components.GlorianaIconButton
 import dev.marzahn.gloriana.ui.components.LabelledField
 import dev.marzahn.gloriana.ui.components.ListDensity
@@ -59,8 +64,8 @@ internal fun LorebookAttachments(
   ) {
     Column(verticalArrangement = Arrangement.spacedBy(GlorianaTheme.spacing.s8)) {
       attachments.attached.forEach { lorebook ->
-        AttachedRow(lorebook, attachments.fromItsFile(lorebook), enabled) {
-          onEdit(AttachEdit.Detach(lorebook.id))
+        LorebookRow(lorebook, attachments.fromItsFile(lorebook)) {
+          DetachButton(lorebook.name, enabled) { onEdit(AttachEdit.Detach(lorebook.id)) }
         }
       }
       AddRow(stringResource(Res.string.attach_a_lorebook), { picking = true }, enabled = enabled)
@@ -72,15 +77,31 @@ internal fun LorebookAttachments(
 }
 
 @Composable
-internal fun AttachedRow(lorebook: LorebookItem, fromItsFile: Boolean, enabled: Boolean, onDetach: (() -> Unit)?) {
+internal fun ChatLorebookRow(lorebook: LorebookItem, onEdit: () -> Unit, onDetach: (() -> Unit)?) {
+  val spacing = GlorianaTheme.spacing
+  val detachGap = if (GlorianaTheme.widthClass.pointerDense) spacing.s8 else 0.dp
+  LorebookRow(lorebook, fromItsFile = false) {
+    EditPencil(lorebook.name, onEdit)
+    if (onDetach != null) {
+      Spacer(Modifier.width(detachGap))
+      DetachButton(lorebook.name, enabled = true, onDetach = onDetach)
+    }
+  }
+}
+
+@Composable
+private fun LorebookRow(
+  lorebook: LorebookItem,
+  fromItsFile: Boolean,
+  trailing: @Composable RowScope.() -> Unit,
+) {
   val colors = GlorianaTheme.colors
   val type = GlorianaTheme.type.material
+  val spacing = GlorianaTheme.spacing
   val entries = entriesText(lorebook.entryCount)
-  Row(
-    verticalAlignment = Alignment.CenterVertically,
-    horizontalArrangement = Arrangement.spacedBy(GlorianaTheme.spacing.s12),
-  ) {
+  Row(verticalAlignment = Alignment.CenterVertically) {
     RowTile(Res.drawable.ic_menu_book, ListDensity.Screen)
+    Spacer(Modifier.width(spacing.s12))
     Column(Modifier.weight(1f)) {
       Text(lorebook.name, style = type.bodyLarge, color = colors.text)
       Text(
@@ -89,15 +110,19 @@ internal fun AttachedRow(lorebook: LorebookItem, fromItsFile: Boolean, enabled: 
         color = colors.textMuted,
       )
     }
-    if (onDetach != null) {
-      GlorianaIconButton(
-        Res.drawable.ic_close,
-        stringResource(Res.string.attach_detach, lorebook.name),
-        onDetach,
-        enabled = enabled,
-      )
-    }
+    Spacer(Modifier.width(spacing.s12))
+    trailing()
   }
+}
+
+@Composable
+private fun DetachButton(lorebookName: String, enabled: Boolean, onDetach: () -> Unit) {
+  GlorianaIconButton(
+    Res.drawable.ic_close,
+    stringResource(Res.string.attach_detach, lorebookName),
+    onDetach,
+    enabled = enabled,
+  )
 }
 
 @Composable

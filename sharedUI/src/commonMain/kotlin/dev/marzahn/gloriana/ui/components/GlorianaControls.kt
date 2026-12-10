@@ -24,6 +24,9 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import dev.marzahn.gloriana.ui.resources.Res
+import dev.marzahn.gloriana.ui.resources.edit_item
+import dev.marzahn.gloriana.ui.resources.ic_edit
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import dev.marzahn.gloriana.ui.theme.InteractionState
 import dev.marzahn.gloriana.ui.theme.LookColors
@@ -37,6 +40,7 @@ import dev.marzahn.gloriana.ui.theme.lookShadow
 import dev.marzahn.gloriana.ui.theme.pick
 import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.painterResource
+import org.jetbrains.compose.resources.stringResource
 
 internal val IconButtonSize = 40.dp
 
@@ -133,6 +137,22 @@ fun GlorianaIconButton(
     }
   }
 }
+
+@Composable
+fun EditPencil(
+  name: String,
+  onClick: () -> Unit,
+  modifier: Modifier = Modifier,
+  size: Dp = IconButtonSize,
+  enabled: Boolean = true,
+) = GlorianaIconButton(
+  Res.drawable.ic_edit,
+  stringResource(Res.string.edit_item, name),
+  onClick,
+  modifier = modifier,
+  enabled = enabled,
+  size = size,
+)
 
 @Composable
 fun GlorianaIconToggle(

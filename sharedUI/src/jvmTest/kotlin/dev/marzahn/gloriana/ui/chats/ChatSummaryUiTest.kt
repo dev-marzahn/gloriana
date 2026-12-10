@@ -139,22 +139,7 @@ class ChatSummaryUiTest {
         onDismissPresetWarning = { recorded.dismissedPresetWarning++ },
       ),
     ),
-    panel = {
-      PanelActions(
-        onOpen = {},
-        onClose = {},
-        onShow = {},
-        onPick = { _, _ -> },
-        onAttachLorebook = {},
-        onDetachLorebook = {},
-        onRename = {},
-        onOpenContextLogs = {},
-        onExport = {},
-        onDelete = {},
-        onOpenCharacter = {},
-        onOpenSummary = { recorded.openedSummary++ },
-      )
-    },
+    panel = { testPanelActions(onOpenSummary = { recorded.openedSummary++ }) },
     asks = AskActions({}, {}, {}, {}, {}, {}, {}, {}),
     onRetryLoading = {},
   )

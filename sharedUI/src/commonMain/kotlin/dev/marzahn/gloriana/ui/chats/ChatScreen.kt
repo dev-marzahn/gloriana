@@ -56,6 +56,7 @@ import dev.marzahn.gloriana.ui.files.SavedFileType
 import dev.marzahn.gloriana.ui.files.proposedFileName
 import dev.marzahn.gloriana.ui.files.rememberFileSaver
 import dev.marzahn.gloriana.ui.lorebooks.attach.LorebookChange
+import dev.marzahn.gloriana.ui.lorebooks.openLorebookFromChat
 import dev.marzahn.gloriana.ui.navigation.Destination
 import dev.marzahn.gloriana.ui.navigation.GuardUnsavedChanges
 import dev.marzahn.gloriana.ui.navigation.LocalScreenInsets
@@ -63,7 +64,9 @@ import dev.marzahn.gloriana.ui.navigation.LocalShellNavigator
 import dev.marzahn.gloriana.ui.navigation.Opening
 import dev.marzahn.gloriana.ui.navigation.ShellNavigator
 import dev.marzahn.gloriana.ui.navigation.UnsavedPage
+import dev.marzahn.gloriana.ui.personas.openPersonaFromChat
 import dev.marzahn.gloriana.ui.presets.openPreset
+import dev.marzahn.gloriana.ui.presets.openPresetFromChat
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.chat_not_loaded
 import dev.marzahn.gloriana.ui.resources.chat_not_loaded_detail
@@ -143,20 +146,25 @@ class PanelControl(
 }
 
 private class ChatNavigation(
-  val onBack: () -> Unit,
-  val onOpenNew: (ConnectionRoute.New) -> Unit,
-  val onOpenConnection: (Uuid) -> Unit,
-  val newConnectionForm: () -> ConnectionRoute.New,
+  val id: Uuid,
+  val navigator: ShellNavigator,
+  val ids: IdFactory,
   val onExport: () -> Unit,
-  val onOpenCharacter: (Uuid) -> Unit,
-  val onAddShortcuts: () -> Unit,
-  val onOpenContextLogs: () -> Unit,
-  val onOpenLog: (Uuid) -> Unit,
-  val onOpenSummary: () -> Unit,
-  val onOpenSummarySettings: () -> Unit,
-  val onOpenPreset: (Uuid) -> Unit,
   val leaving: (() -> Unit) -> Unit,
-)
+) {
+  fun leaveTo(go: ShellNavigator.() -> Unit) = leaving { navigator.go() }
+
+  fun newConnectionForm() =
+    ConnectionRoute.New(NewConnectionStart.FromNothing, Opening.fresh(ids), AfterSave.UseInChat(id))
+
+  fun openChatItem(kind: PickerKind, itemId: Uuid) = leaveTo {
+    when (kind) {
+      PickerKind.Persona -> openPersonaFromChat(itemId)
+      PickerKind.Connection -> openConnectionFromChat(itemId)
+      PickerKind.Preset -> openPresetFromChat(itemId)
+    }
+  }
+}
 
 @Composable
 fun ChatScreen(route: ChatRoute, modifier: Modifier = Modifier, viewModel: ChatViewModel = koinViewModel()) {
@@ -186,23 +194,12 @@ fun ChatScreen(route: ChatRoute, modifier: Modifier = Modifier, viewModel: ChatV
   val panel = rememberPanelControl { viewModel.on(ChatIntent.KeepStandingPanel(it)) }
   val saver = rememberFileSaver { viewModel.on(ChatIntent.Export(it)) }
   val title = ui.state.page?.chat?.title.orEmpty()
-  val leaving = viewModel::leaveEditThen
   val navigation = ChatNavigation(
-    onBack = { navigator.pop(Destination.Chats) },
-    onOpenNew = { route -> leaving { navigator.openConnection(route) } },
-    onOpenConnection = { connectionId -> leaving { navigator.openConnectionFromChat(connectionId) } },
-    newConnectionForm = {
-      ConnectionRoute.New(NewConnectionStart.FromNothing, Opening.fresh(ids), AfterSave.UseInChat(id))
-    },
+    id,
+    navigator,
+    ids,
     onExport = { saver.choose(proposedFileName(title, SavedFileType.Jsonl), SavedFileType.Jsonl) },
-    onOpenCharacter = { characterId -> leaving { navigator.openCharacterFromChat(characterId) } },
-    onAddShortcuts = { leaving { navigator.openShortcutButtons() } },
-    onOpenContextLogs = { leaving { navigator.openContextLogs(id) } },
-    onOpenLog = { logId -> leaving { navigator.openContextLog(ContextLogRoute(id, logId, LogOpenedFrom.Chat)) } },
-    onOpenSummary = { leaving { navigator.openSummary(id) } },
-    onOpenSummarySettings = { leaving { navigator.openSummarySettings() } },
-    onOpenPreset = { presetId -> leaving { navigator.openPreset(presetId) } },
-    leaving = leaving,
+    leaving = viewModel::leaveEditThen,
   )
   GuardOpenEdit(id, ui.work.editing) { viewModel.on(MessageIntent.DiscardEdit) }
   val place = PanelPlace(standingOpen, panel.modalOpen, panel.subpage)
@@ -266,56 +263,68 @@ private fun panelActions(
   onClose = { panel.close(standing) },
   onShow = { subpage -> navigation.leaving { panel.subpage = subpage } },
   onPick = { kind, id -> on(ChatIntent.Change(kind, id)) },
+  onOpenItem = { kind, itemId ->
+    panel.close(standing)
+    navigation.openChatItem(kind, itemId)
+  },
   onAttachLorebook = { id -> on(ChatIntent.ChangeLorebook(id, LorebookChange.Attach)) },
   onDetachLorebook = { id -> on(ChatIntent.ChangeLorebook(id, LorebookChange.Detach)) },
+  onOpenLorebook = { lorebookId ->
+    panel.close(standing)
+    navigation.leaveTo { openLorebookFromChat(lorebookId) }
+  },
   onRename = { on(ChatIntent.AskToRename) },
   onOpenSummary = {
     panel.close(standing)
-    navigation.onOpenSummary()
+    navigation.leaveTo { openSummary(navigation.id) }
   },
   onOpenContextLogs = {
     panel.close(standing)
-    navigation.onOpenContextLogs()
+    navigation.leaveTo { openContextLogs(navigation.id) }
   },
   onExport = navigation.onExport,
   onDelete = { on(ChatIntent.AskToDelete) },
   onOpenCharacter = { characterId ->
     panel.close(standing)
-    navigation.onOpenCharacter(characterId)
+    navigation.leaveTo { openCharacterFromChat(characterId) }
   },
 )
 
 private fun chatActions(on: (ChatIntent) -> Unit, panel: PanelControl, navigation: ChatNavigation): ChatScreenActions {
+  val openConnection: (Uuid) -> Unit = { connectionId -> navigation.leaveTo { openConnectionFromChat(connectionId) } }
+  val openLog: (Uuid) -> Unit = { logId ->
+    navigation.leaveTo { openContextLog(ContextLogRoute(navigation.id, logId, LogOpenedFrom.Chat)) }
+  }
   return ChatScreenActions(
     header = HeaderActions(
-      onBack = navigation.onBack,
+      onBack = { navigation.navigator.pop(Destination.Chats) },
       onTogglePanel = { standing, opens -> if (opens) panel.open(standing) else panel.close(standing) },
     ),
     messages = BubbleActions(
       { on(ChatIntent.Retry) },
-      navigation.onOpenConnection,
+      openConnection,
       on,
-      navigation.onOpenLog,
-      navigation.onOpenSummary,
+      openLog,
+      { navigation.leaveTo { openSummary(navigation.id) } },
     ),
     composer = ComposerActions(
       onSend = { on(ChatIntent.Send) },
       onStop = { on(ChatIntent.Stop) },
-      onAddShortcuts = navigation.onAddShortcuts,
+      onAddShortcuts = { navigation.leaveTo { openShortcutButtons() } },
       onImpersonate = { on(MessageIntent.Impersonate) },
       beforeInsert = navigation.leaving,
     ),
     notes = NoteActions(
       onDismiss = { on(ChatIntent.DismissNote) },
-      onOpenConnection = navigation.onOpenConnection,
+      onOpenConnection = openConnection,
       onExportAgain = navigation.onExport,
       onRetryDelete = { on(ChatIntent.RetryDelete) },
       onMessage = on,
       summary = SummaryNoteActions(
         onTryNow = { on(ChatIntent.TrySummaryNow) },
-        onOpenSummarySettings = navigation.onOpenSummarySettings,
-        onOpenLog = navigation.onOpenLog,
-        onOpenPreset = navigation.onOpenPreset,
+        onOpenSummarySettings = { navigation.leaveTo { openSummarySettings() } },
+        onOpenLog = openLog,
+        onOpenPreset = { presetId -> navigation.leaveTo { openPreset(presetId) } },
         onDismissFailure = { on(ChatIntent.DismissSummaryFailure) },
         onDismissPresetWarning = { on(ChatIntent.DismissPresetSummaryWarning) },
       ),
@@ -327,7 +336,7 @@ private fun chatActions(on: (ChatIntent) -> Unit, panel: PanelControl, navigatio
       onCreateConnection = {
         val form = navigation.newConnectionForm()
         on(ChatIntent.CreateConnection(form))
-        navigation.onOpenNew(form)
+        navigation.leaveTo { openConnection(form) }
       },
       onConfirmDelete = { on(ChatIntent.ConfirmDelete) },
       onRename = { on(ChatIntent.Rename(it)) },

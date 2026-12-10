@@ -5,6 +5,7 @@ import dev.marzahn.gloriana.ui.navigation.Destination
 import dev.marzahn.gloriana.ui.navigation.EditedItem
 import dev.marzahn.gloriana.ui.navigation.ItemPageRoute
 import dev.marzahn.gloriana.ui.navigation.LibraryKind
+import dev.marzahn.gloriana.ui.navigation.LibraryPageFrom
 import dev.marzahn.gloriana.ui.navigation.SharedContainerRoute
 import dev.marzahn.gloriana.ui.navigation.SharedItem
 import dev.marzahn.gloriana.ui.navigation.ShellNavigator
@@ -17,24 +18,40 @@ data class EditedPreset(val id: Uuid) : EditedItem
 
 sealed interface PresetPart : ItemPageRoute {
   val presetId: Uuid
+  val from: LibraryPageFrom
   override val edited: EditedItem get() = EditedPreset(presetId)
 }
 
 @Serializable
-data class PresetRoute(override val presetId: Uuid) : PresetPart, SharedContainerRoute {
+data class PresetRoute(
+  override val presetId: Uuid,
+  override val from: LibraryPageFrom = LibraryPageFrom.Library,
+) : PresetPart, SharedContainerRoute {
   override val sharedContainerKey: String get() = SharedItem.preset(presetId).containerKey
 }
 
 @Serializable
-data class PresetEntryRoute(override val presetId: Uuid, val entryId: Uuid) : PresetPart
+data class PresetEntryRoute(
+  override val presetId: Uuid,
+  val entryId: Uuid,
+  override val from: LibraryPageFrom = LibraryPageFrom.Library,
+) : PresetPart
 
 @Serializable
-data class PresetWrapperRoute(override val presetId: Uuid, val prompt: WrapperPrompt) : PresetPart
+data class PresetWrapperRoute(
+  override val presetId: Uuid,
+  val prompt: WrapperPrompt,
+  override val from: LibraryPageFrom = LibraryPageFrom.Library,
+) : PresetPart
 
 fun ShellNavigator.showPresets() = showLibraryKind(LibraryKind.Presets)
 
 fun ShellNavigator.openPreset(id: Uuid) {
   showLibraryKind(LibraryKind.Presets) { push(PresetRoute(id), Destination.Library) }
+}
+
+fun ShellNavigator.openPresetFromChat(id: Uuid) {
+  push(PresetRoute(id, LibraryPageFrom.Chat), Destination.Chats)
 }
 
 fun ShellNavigator.pickPreset(id: Uuid) {

@@ -100,6 +100,7 @@
     </plurals>
 
     <string name="edit">Edit</string>
+    <string name="edit_item">Edit %1$s</string>
     <string name="more">More</string>
     <string name="export">Export</string>
     <string name="panel_model">Sent to the model</string>

@@ -19,14 +19,19 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.dp
 import dev.marzahn.gloriana.logic.chat.Chat
+import dev.marzahn.gloriana.logic.lorebook.LorebookItem
+import dev.marzahn.gloriana.ui.lorebooks.attach.CharacterLorebookGroup
 import dev.marzahn.gloriana.ui.lorebooks.attach.ChatLorebooks
 import dev.marzahn.gloriana.ui.testing.opensCharacterPage
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.chat_character_deleted
+import dev.marzahn.gloriana.ui.resources.chat_lorebooks
 import dev.marzahn.gloriana.ui.resources.chat_settings
+import dev.marzahn.gloriana.ui.resources.chat_settings_not_set
 import dev.marzahn.gloriana.ui.resources.chat_settings_this_chat
 import dev.marzahn.gloriana.ui.resources.close
 import dev.marzahn.gloriana.ui.resources.context_logs
+import dev.marzahn.gloriana.ui.resources.edit_item
 import dev.marzahn.gloriana.ui.resources.export_chat
 import dev.marzahn.gloriana.ui.resources.rename_chat
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
@@ -62,31 +67,34 @@ class ChatSettingsPanelTest {
     var renames = 0
     var contextLogsOpened = 0
     val opened = mutableListOf<Uuid>()
+    val shown = mutableListOf<PanelSubpage?>()
+    val openedItems = mutableListOf<Pair<PickerKind, Uuid>>()
+    val openedLorebooks = mutableListOf<Uuid>()
+    val detachedLorebooks = mutableListOf<Uuid>()
   }
 
-  private fun ComposeUiTest.show(page: ChatPage, recorded: Recorded = Recorded()) {
-    val actions = PanelActions(
-      onOpen = {},
-      onClose = {},
-      onShow = {},
-      onPick = { _, _ -> },
-      onAttachLorebook = {},
-      onDetachLorebook = {},
+  private fun ComposeUiTest.show(
+    page: ChatPage,
+    recorded: Recorded = Recorded(),
+    subpage: PanelSubpage? = null,
+  ) {
+    val actions = testPanelActions(
+      onShow = { recorded.shown += it },
+      onDetachLorebook = { recorded.detachedLorebooks += it },
       onRename = { recorded.renames++ },
       onOpenContextLogs = { recorded.contextLogsOpened++ },
-      onExport = {},
-      onDelete = {},
       onOpenCharacter = { recorded.opened += it },
-      onOpenSummary = {},
+      onOpenItem = { kind, id -> recorded.openedItems += kind to id },
+      onOpenLorebook = { recorded.openedLorebooks += it },
     )
     setContent {
       GlorianaTheme(WidthClass.of(400.dp)) {
-        Column(Modifier.size(panelWidth, 800.dp)) { ChatSettingsPanel(page, null, rememberChatTimes(), actions) }
+        Column(Modifier.size(panelWidth, 800.dp)) { ChatSettingsPanel(page, subpage, rememberChatTimes(), actions) }
       }
     }
   }
 
-  private fun text(resource: StringResource) = runBlocking { getString(resource) }
+  private fun text(resource: StringResource, vararg args: Any) = runBlocking { getString(resource, *args) }
 
   private fun ComposeUiTest.assertNoTitleAndNoClose() {
     onNodeWithText(text(Res.string.chat_settings)).assertDoesNotExist()
@@ -193,4 +201,88 @@ class ChatSettingsPanelTest {
       logs.assertIsEnabled().performClick()
       assertEquals(1, recorded.contextLogsOpened)
     }
+
+  @Test
+  fun `a pencil shows on picked persona, preset and connection rows and opens the item without opening the picker`() =
+    runComposeUiTest {
+      val personaId = Uuid.random()
+      val presetId = Uuid.random()
+      val connectionId = Uuid.random()
+      val choices = ChoiceLists(
+        personas = listOf(PickerItem(personaId, "Wren", line = null, isDefault = true)),
+        presets = listOf(PickerItem(presetId, "Storyteller", line = null, isDefault = true)),
+        connections = listOf(PickerItem(connectionId, "Home box", line = null, isDefault = true)),
+      )
+      val base = page(ChatSpeaker.Of(characterId, "Ada", null))
+      val chat = base.chat.copy(personaId = personaId, presetId = presetId, connectionId = connectionId)
+      val recorded = Recorded()
+      show(base.copy(chat = chat, choices = choices, writing = true), recorded)
+
+      val expected = listOf(
+        Triple(PickerKind.Persona, personaId, "Wren"),
+        Triple(PickerKind.Connection, connectionId, "Home box"),
+        Triple(PickerKind.Preset, presetId, "Storyteller"),
+      )
+      expected.forEach { (kind, id, name) ->
+        onNode(hasContentDescription(text(Res.string.edit_item, name)) and hasClickAction())
+          .assertIsEnabled()
+          .performClick()
+        assertEquals(listOf(kind to id), recorded.openedItems.takeLast(1))
+      }
+      assertTrue(recorded.shown.isEmpty(), "clicking a pencil does not open a picker")
+
+      onNode(hasText(text(PickerKind.Persona.title)) and hasClickAction()).performClick()
+      assertEquals(listOf<PanelSubpage?>(PanelSubpage.Picking(PickerKind.Persona)), recorded.shown)
+      assertEquals(expected.size, recorded.openedItems.size)
+      onAllNodes(hasContentDescription(text(Res.string.edit_item, text(Res.string.chat_lorebooks))))
+        .assertCountEquals(0)
+    }
+
+  @Test
+  fun `unset persona, preset or connection rows show no pencil`() = runComposeUiTest {
+    val personaId = Uuid.random()
+    val choices = ChoiceLists(
+      personas = listOf(PickerItem(personaId, "Wren", line = null, isDefault = true)),
+      presets = emptyList(),
+      connections = emptyList(),
+    )
+    val base = page(ChatSpeaker.Of(characterId, "Ada", null))
+    val chat = base.chat.copy(personaId = personaId, connectionId = null)
+    show(base.copy(chat = chat, choices = choices))
+
+    onNode(hasContentDescription(text(Res.string.edit_item, "Wren")) and hasClickAction()).assertExists()
+    onAllNodes(hasContentDescription(text(Res.string.edit_item, text(Res.string.chat_settings_not_set))))
+      .assertCountEquals(0)
+    onAllNodes(hasContentDescription("Edit ", substring = true) and hasClickAction()).assertCountEquals(1)
+  }
+
+  @Test
+  fun `every attached lorebook row in every group has a pencil that opens that lorebook`() = runComposeUiTest {
+    val chatBook = LorebookItem(Uuid.random(), "Tavern", global = false, entryCount = 2)
+    val charBook = LorebookItem(Uuid.random(), "Ada's Past", global = false, entryCount = 3)
+    val personaBook = LorebookItem(Uuid.random(), "Wren's Gear", global = false, entryCount = 1)
+    val globalBook = LorebookItem(Uuid.random(), "World Rules", global = true, entryCount = 5)
+    val lorebooks = ChatLorebooks(
+      thisChat = listOf(chatBook),
+      fromCharacters = listOf(CharacterLorebookGroup("Ada", listOf(charBook))),
+      fromPersona = listOf(personaBook),
+      everywhere = listOf(globalBook),
+      all = listOf(chatBook, charBook, personaBook, globalBook),
+      failure = null,
+    )
+    val recorded = Recorded()
+    show(
+      page(ChatSpeaker.Of(characterId, "Ada", null)).copy(lorebooks = lorebooks),
+      recorded,
+      subpage = PanelSubpage.Lorebooks,
+    )
+
+    listOf(chatBook, charBook, personaBook, globalBook).forEach { book ->
+      onNode(hasContentDescription(text(Res.string.edit_item, book.name)) and hasClickAction())
+        .assertIsEnabled()
+        .performClick()
+    }
+    assertEquals(listOf(chatBook.id, charBook.id, personaBook.id, globalBook.id), recorded.openedLorebooks)
+    assertTrue(recorded.detachedLorebooks.isEmpty(), "clicking a pencil does not detach")
+  }
 }

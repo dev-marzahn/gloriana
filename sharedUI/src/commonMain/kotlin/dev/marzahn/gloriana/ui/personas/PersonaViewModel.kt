@@ -137,7 +137,7 @@ sealed interface PersonaPageState {
 
     val losesEditsOnLeave: Boolean get() = session.losesEditsOnLeave
 
-    val canSave: Boolean get() = session.canSave(route)
+    val canSave: Boolean get() = session.canSave(route.edited)
   }
 }
 
@@ -178,11 +178,11 @@ class PersonaViewModel(
   }
 
   private fun onPage(page: PersonaPageState.Shown, intent: PersonaIntent.OnPage) {
-    val route = page.route
+    val edited = page.route.edited
     when (intent) {
-      is PersonaIntent.Edit -> sessions.edit(route, page.stored?.copy, intent)
-      is PersonaIntent.PickAvatar -> commands.pickAvatar(route, page.stored?.copy, intent.file)
-      PersonaIntent.Save -> commands.save(route)?.let { nameFocus.trySend(Unit) }
+      is PersonaIntent.Edit -> sessions.edit(edited, page.stored?.copy, intent)
+      is PersonaIntent.PickAvatar -> commands.pickAvatar(edited, page.stored?.copy, intent.file)
+      PersonaIntent.Save -> commands.save(edited)?.let { nameFocus.trySend(Unit) }
       is PersonaIntent.OnStored -> page.stored?.let { onStored(page, it.persona, intent) }
     }
   }
@@ -197,14 +197,14 @@ class PersonaViewModel(
   }
 
   private fun pageState(route: PersonaRoute): Flow<PersonaPageState> = when (route) {
-    is PersonaRoute.New -> sessions.session(route)
+    is PersonaRoute.New -> sessions.session(route.edited)
       .combine(lorebookLists.follow(route) { lorebooks.lorebooks() }, ::Pair)
       .newPageUntilSaved(
         savedAs = { (session) -> PersonaRoute.Saved(route.opening.id).takeIf { session.saved } },
         savedPage = ::pageState,
         newPage = { (session, all) -> newPage(route, session, all) },
       )
-    is PersonaRoute.Saved -> combine(follow(route), sessions.session(route)) { row, session ->
+    is PersonaRoute.Saved -> combine(follow(route), sessions.session(route.edited)) { row, session ->
       when (row) {
         StoredValue.Loading -> PersonaPageState.Loading
         StoredValue.CouldNotLoad -> PersonaPageState.CouldNotLoad
@@ -243,7 +243,7 @@ class PersonaViewModel(
 
   private fun follow(route: PersonaRoute.Saved): Flow<StoredRow<PersonaRead>> =
     reads.follow(route) { personaRead(route) }
-      .onEach { row -> if (row is StoredValue.Found) sessions.storedNow(route, row.value.stored.copy) }
+      .onEach { row -> if (row is StoredValue.Found) sessions.storedNow(route.edited, row.value.stored.copy) }
 
   private fun personaRead(route: PersonaRoute.Saved): Flow<PersonaRead?> = combine(
     repository.persona(route.id).markedDefaultWhen(route.id, lookup.default()),

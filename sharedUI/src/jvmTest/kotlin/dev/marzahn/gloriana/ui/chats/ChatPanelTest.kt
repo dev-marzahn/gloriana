@@ -47,22 +47,38 @@ import androidx.navigationevent.NavigationEvent
 import androidx.navigationevent.NavigationEventInput
 import androidx.navigationevent.compose.LocalNavigationEventDispatcherOwner
 import dev.marzahn.gloriana.logic.chat.Chat
+import dev.marzahn.gloriana.logic.chat.ChatRepository
+import dev.marzahn.gloriana.logic.chat.NewChat
+import dev.marzahn.gloriana.logic.chat.StartChatResult
+import dev.marzahn.gloriana.logic.lorebook.AttachResult
+import dev.marzahn.gloriana.logic.lorebook.AttachTarget
+import dev.marzahn.gloriana.logic.lorebook.Lorebook
+import dev.marzahn.gloriana.logic.lorebook.LorebookRepository
+import dev.marzahn.gloriana.logic.lorebook.LorebookSaveResult
 import dev.marzahn.gloriana.ui.GlorianaApp
-import dev.marzahn.gloriana.ui.characters.CharacterPageFrom
 import dev.marzahn.gloriana.ui.characters.CharacterRoute
+import dev.marzahn.gloriana.ui.connections.ConnectionPageFrom
+import dev.marzahn.gloriana.ui.connections.ConnectionRoute
+import dev.marzahn.gloriana.ui.lorebooks.LorebookRoute
 import dev.marzahn.gloriana.ui.lorebooks.attach.ChatLorebooks
 import dev.marzahn.gloriana.ui.navigation.DetailMaxWidth
 import dev.marzahn.gloriana.ui.navigation.Destination
 import dev.marzahn.gloriana.ui.navigation.EscapeKey
+import dev.marzahn.gloriana.ui.navigation.LibraryPageFrom
 import dev.marzahn.gloriana.ui.navigation.ShellNavigator
 import dev.marzahn.gloriana.ui.navigation.WORKBENCH_DETAIL_PANE_TAG
 import dev.marzahn.gloriana.ui.navigation.rememberShellNavigator
+import dev.marzahn.gloriana.ui.personas.PersonaRoute
+import dev.marzahn.gloriana.ui.presets.PresetRoute
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.back_to_chat
+import dev.marzahn.gloriana.ui.resources.chat_lorebooks
 import dev.marzahn.gloriana.ui.resources.chat_settings
 import dev.marzahn.gloriana.ui.resources.chat_settings_this_chat
+import dev.marzahn.gloriana.ui.resources.edit_item
 import dev.marzahn.gloriana.ui.testing.HideCountingKeyboard
 import dev.marzahn.gloriana.ui.testing.LiveLibrary
+import dev.marzahn.gloriana.ui.testing.importedCharacter
 import dev.marzahn.gloriana.ui.testing.opensCharacterPage
 import dev.marzahn.gloriana.ui.testing.withDesktopWindow
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
@@ -133,7 +149,7 @@ class ChatPanelTest {
       messages = BubbleActions({}, {}, {}, {}, {}),
       composer = ComposerActions({}, {}, {}, {}, { it() }),
       notes = NoteActions({}, {}, {}, {}, {}, SummaryNoteActions({}, {}, {}, {}, {}, {})),
-      panel = { PanelActions({}, { panel.dismissed++ }, {}, { _, _ -> }, {}, {}, {}, {}, {}, {}, {}, {}) },
+      panel = { testPanelActions(onClose = { panel.dismissed++ }) },
       asks = AskActions({}, {}, {}, {}, {}, {}, {}, {}),
       onRetryLoading = {},
     )
@@ -213,7 +229,7 @@ class ChatPanelTest {
     messages = BubbleActions({}, {}, {}, {}, {}),
     composer = ComposerActions({}, {}, {}, {}, { it() }),
     notes = NoteActions({}, {}, {}, {}, {}, SummaryNoteActions({}, {}, {}, {}, {}, {})),
-    panel = { PanelActions({}, {}, {}, { _, _ -> }, {}, {}, {}, {}, {}, {}, {}, {}) },
+    panel = { testPanelActions() },
     asks = AskActions({}, {}, {}, {}, {}, {}, {}, {}),
     onRetryLoading = {},
   )
@@ -517,7 +533,7 @@ class ChatPanelTest {
 
     waitUntil(timeoutMillis = WAIT_MILLIS) { navigator.stack(Destination.Chats).last() is CharacterRoute }
     val pushed = assertIs<CharacterRoute>(navigator.stack(Destination.Chats).last())
-    assertEquals(CharacterPageFrom.Chat, pushed.from)
+    assertEquals(LibraryPageFrom.Chat, pushed.from)
     assertEquals(ChatRoute(chatId), navigator.stack(Destination.Chats).dropLast(1).last())
     val backToChat = text(Res.string.back_to_chat)
     waitForNode(backToChat)
@@ -538,4 +554,88 @@ class ChatPanelTest {
   fun `Character page pushes the Character over the chat on the workbench`() = runComposeUiTest {
     characterPageOpensOverTheChat(1400.dp)
   }
+
+  private fun ComposeUiTest.openPanelAndWaitFor(label: String) {
+    val settings = text(Res.string.chat_settings)
+    waitForNode(settings)
+    onAllNodes(hasContentDescription(settings) and hasClickAction()).onFirst().performClick()
+    waitUntil(timeoutMillis = WAIT_MILLIS) {
+      onAllNodes(hasContentDescription(label) and hasClickAction()).fetchSemanticsNodes().isNotEmpty()
+    }
+  }
+
+  private fun ComposeUiTest.goBackToChat(navigator: ShellNavigator, chatId: Uuid) {
+    val backToChat = text(Res.string.back_to_chat)
+    waitForNode(backToChat)
+    onAllNodes(hasContentDescription(backToChat) and hasClickAction()).onFirst().performClick()
+    waitUntil(timeoutMillis = WAIT_MILLIS) { navigator.stack(Destination.Chats).last() == ChatRoute(chatId) }
+    waitForIdle()
+    assertFalse(panelExists(), "the panel closed first")
+  }
+
+  @Test
+  fun `pencils in chat settings push persona, preset, connection and lorebook over the chat and back returns`() =
+    runComposeUiTest {
+      LiveLibrary.use { library ->
+        val connection = library.created("Home box")
+        val lorebookId = Uuid.random()
+        val (chatId, personaId, presetId) = runBlocking {
+          val lorebooks = library.koin.get<LorebookRepository>()
+          assertEquals(
+            LorebookSaveResult.Saved(lorebookId),
+            lorebooks.create(Lorebook(lorebookId, "Tavern", global = false, entries = emptyList())),
+          )
+          val chats = library.koin.get<ChatRepository>()
+          val defaults = chats.newChatDefaults()
+          val pId = checkNotNull(defaults.personaId)
+          val prId = checkNotNull(defaults.presetId)
+          val started = assertIs<StartChatResult.Started>(
+            chats.start(NewChat(library.importedCharacter("Ada"), pId, prId, connection.id)),
+          )
+          assertEquals(AttachResult.Attached, lorebooks.attach(lorebookId, AttachTarget.Chat(started.chatId)))
+          Triple(started.chatId, pId, prId)
+        }
+        val navigator = showApp(library, Phone)
+        runOnIdle {
+          navigator.select(Destination.Chats)
+          navigator.push(ChatRoute(chatId), Destination.Chats)
+        }
+
+        val editPersona = runBlocking { getString(Res.string.edit_item, "User") }
+        openPanelAndWaitFor(editPersona)
+        onAllNodes(hasContentDescription(editPersona) and hasClickAction()).onFirst().performClick()
+        waitUntil(timeoutMillis = WAIT_MILLIS) {
+          navigator.stack(Destination.Chats).last() == PersonaRoute.Saved(personaId, LibraryPageFrom.Chat)
+        }
+        goBackToChat(navigator, chatId)
+
+        val editPreset = runBlocking { getString(Res.string.edit_item, "Default") }
+        openPanelAndWaitFor(editPreset)
+        onAllNodes(hasContentDescription(editPreset) and hasClickAction()).onFirst().performClick()
+        waitUntil(timeoutMillis = WAIT_MILLIS) {
+          navigator.stack(Destination.Chats).last() == PresetRoute(presetId, LibraryPageFrom.Chat)
+        }
+        goBackToChat(navigator, chatId)
+
+        val editConnection = runBlocking { getString(Res.string.edit_item, "Home box") }
+        openPanelAndWaitFor(editConnection)
+        onAllNodes(hasContentDescription(editConnection) and hasClickAction()).onFirst().performClick()
+        waitUntil(timeoutMillis = WAIT_MILLIS) {
+          navigator.stack(Destination.Chats).last() == ConnectionRoute.Saved(connection.id, ConnectionPageFrom.Chat)
+        }
+        goBackToChat(navigator, chatId)
+
+        openPanelAndWaitFor(editPersona)
+        onAllNodes(hasText(text(Res.string.chat_lorebooks)) and hasClickAction()).onFirst().performClick()
+        val editLorebook = runBlocking { getString(Res.string.edit_item, "Tavern") }
+        waitUntil(timeoutMillis = WAIT_MILLIS) {
+          onAllNodes(hasContentDescription(editLorebook) and hasClickAction()).fetchSemanticsNodes().isNotEmpty()
+        }
+        onAllNodes(hasContentDescription(editLorebook) and hasClickAction()).onFirst().performClick()
+        waitUntil(timeoutMillis = WAIT_MILLIS) {
+          navigator.stack(Destination.Chats).last() == LorebookRoute(lorebookId, LibraryPageFrom.Chat)
+        }
+        goBackToChat(navigator, chatId)
+      }
+    }
 }

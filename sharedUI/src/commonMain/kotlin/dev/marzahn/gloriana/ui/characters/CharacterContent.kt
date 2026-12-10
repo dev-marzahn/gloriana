@@ -24,6 +24,7 @@ import androidx.compose.ui.unit.dp
 import dev.marzahn.gloriana.logic.files.PickedFile
 import dev.marzahn.gloriana.ui.chats.StartChatButton
 import dev.marzahn.gloriana.ui.components.BackButton
+import dev.marzahn.gloriana.ui.components.BackButtonShown
 import dev.marzahn.gloriana.ui.components.ButtonKind
 import dev.marzahn.gloriana.ui.components.DetailHeader
 import dev.marzahn.gloriana.ui.components.FieldInView
@@ -52,7 +53,9 @@ import dev.marzahn.gloriana.ui.files.ExportState
 import dev.marzahn.gloriana.ui.files.exportNote
 import dev.marzahn.gloriana.ui.lists.ScrollViewport
 import dev.marzahn.gloriana.ui.lorebooks.attach.LorebooksNotLoadedNote
+import dev.marzahn.gloriana.ui.navigation.LibraryPageFrom
 import dev.marzahn.gloriana.ui.resources.Res
+import dev.marzahn.gloriana.ui.resources.all_characters
 import dev.marzahn.gloriana.ui.resources.delete
 import dev.marzahn.gloriana.ui.resources.delete_this_character
 import dev.marzahn.gloriana.ui.resources.delete_unread_failed
@@ -113,7 +116,7 @@ internal fun CharacterContent(
   state: CharacterPageState,
   actions: PageActions,
   modifier: Modifier = Modifier,
-  from: CharacterPageFrom = CharacterPageFrom.Library,
+  from: LibraryPageFrom = LibraryPageFrom.Library,
   focus: PageFocus = remember { PageFocus() },
 ) {
   val onWorkbench = GlorianaTheme.widthClass.navigation == Navigation.Workbench
@@ -122,8 +125,9 @@ internal fun CharacterContent(
   Column(
     modifier.fillMaxSize().imePadding().then(viewport.modifier).verticalScroll(scroll).padding(GlorianaTheme.gutter),
   ) {
-    if (!onWorkbench || from == CharacterPageFrom.Chat) {
-      BackButton(stringResource(from.backLabel), actions.onBack)
+    val back = from.back(Res.string.all_characters, actions.onBack)
+    if (!onWorkbench || back.shown == BackButtonShown.OnEveryWidth) {
+      BackButton(back.label, back.onBack)
     }
     when (state) {
       CharacterPageState.Loading -> Skeleton { PageSkeleton() }

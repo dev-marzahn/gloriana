@@ -4,12 +4,14 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
@@ -26,6 +28,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import dev.marzahn.gloriana.ui.components.EditPencil
 import dev.marzahn.gloriana.ui.components.GroupLabel
 import dev.marzahn.gloriana.ui.components.PanelFrame
 import dev.marzahn.gloriana.ui.components.RowDivider
@@ -71,10 +74,13 @@ import kotlin.uuid.Uuid
 
 private val RowIconSize = 20.dp
 private val ChevronSize = 20.dp
+private val PencilSize = 32.dp
 private val RowMinHeight = 52.dp
 private val PanelAvatarSize = 72.dp
 
 private enum class RowTone { Normal, Danger }
+
+private class RowEdit(val name: String, val onClick: () -> Unit)
 
 class PanelActions(
   val onOpen: () -> Unit,
@@ -89,6 +95,8 @@ class PanelActions(
   val onDelete: () -> Unit,
   val onOpenCharacter: (Uuid) -> Unit,
   val onOpenSummary: () -> Unit,
+  val onOpenItem: (PickerKind, Uuid) -> Unit,
+  val onOpenLorebook: (Uuid) -> Unit,
 )
 
 @Composable
@@ -106,6 +114,7 @@ internal fun ColumnScope.ChatSettingsPanel(
         onBack = { actions.onShow(null) },
         onAttach = { actions.onShow(PanelSubpage.AttachingLorebook) },
         onDetach = actions.onDetachLorebook,
+        onEdit = actions.onOpenLorebook,
       ),
     )
     PanelSubpage.AttachingLorebook -> AttachLorebookPicker(
@@ -146,7 +155,11 @@ private fun ColumnScope.PanelMain(page: ChatPage, times: ChatTimes, actions: Pan
       .padding(start = spacing.s16, end = spacing.s16, bottom = spacing.s16),
   ) {
     PanelHeading(stringResource(Res.string.chat_settings), Modifier.fillMaxWidth().height(spacing.s16))
-    Column(verticalArrangement = Arrangement.spacedBy(spacing.s8)) { PanelRows(page, times, actions) }
+    Column(verticalArrangement = Arrangement.spacedBy(spacing.s8)) {
+      CharacterBlock(page, times, actions.onOpenCharacter)
+      if (page.canGoOn) ThisChatGroup(page, actions)
+      ChatGroup(page, actions)
+    }
   }
 }
 
@@ -158,13 +171,6 @@ private fun PanelHeading(text: String, modifier: Modifier = Modifier) {
       contentDescription = text
     },
   )
-}
-
-@Composable
-private fun PanelRows(page: ChatPage, times: ChatTimes, actions: PanelActions) {
-  CharacterBlock(page, times, actions.onOpenCharacter)
-  if (page.canGoOn) ThisChatGroup(page, actions)
-  ChatGroup(page, actions)
 }
 
 @Composable
@@ -222,11 +228,13 @@ private fun ThisChatGroup(page: ChatPage, actions: PanelActions) {
   PanelFrame {
     PickerKind.entries.forEachIndexed { index, kind ->
       if (index > 0) RowDivider()
+      val picked = page.choices.picked(kind, page.chat.picks)
       PanelRow(
         kind.icon,
         stringResource(kind.title),
-        value = page.choices.picked(kind, page.chat.picks)?.name ?: stringResource(Res.string.chat_settings_not_set),
+        value = picked?.name ?: stringResource(Res.string.chat_settings_not_set),
         onClick = { actions.onShow(PanelSubpage.Picking(kind)) },
+        edit = picked?.let { RowEdit(it.name) { actions.onOpenItem(kind, it.id) } },
       )
     }
     RowDivider()
@@ -311,6 +319,7 @@ private fun PanelRow(
   enabled: Boolean = true,
   opens: Boolean = true,
   tone: RowTone = RowTone.Normal,
+  edit: RowEdit? = null,
 ) {
   val colors = GlorianaTheme.colors
   val spacing = GlorianaTheme.spacing
@@ -328,12 +337,13 @@ private fun PanelRow(
       .fillMaxWidth()
       .heightIn(min = RowMinHeight)
       .tappable(GlorianaTheme.shapes.control, enabled = enabled, onClick = onClick)
-      .padding(horizontal = spacing.s16, vertical = spacing.s12),
+      .padding(horizontal = spacing.s16),
     verticalAlignment = Alignment.CenterVertically,
-    horizontalArrangement = Arrangement.spacedBy(spacing.s12),
   ) {
     Icon(painterResource(icon), null, Modifier.size(RowIconSize), tint = iconTint.copy(alpha = alpha))
+    Spacer(Modifier.width(spacing.s12))
     Text(label, style = GlorianaTheme.type.material.bodyLarge, color = tint.copy(alpha = alpha))
+    Spacer(Modifier.width(spacing.s12))
     Text(
       value.orEmpty(),
       Modifier.weight(1f),
@@ -343,8 +353,25 @@ private fun PanelRow(
       overflow = TextOverflow.Ellipsis,
       textAlign = TextAlign.End,
     )
-    if (opens) {
-      Icon(painterResource(Res.drawable.ic_chevron_right), null, Modifier.size(ChevronSize), tint = colors.textMuted)
-    }
+    PanelRowTrailing(opens, edit)
+  }
+}
+
+@Composable
+private fun RowScope.PanelRowTrailing(opens: Boolean, edit: RowEdit?) {
+  val spacing = GlorianaTheme.spacing
+  val editGap = GlorianaTheme.widthClass.gapPast(PencilSize, spacing.s12)
+  if (edit != null) {
+    Spacer(Modifier.width(editGap))
+    EditPencil(edit.name, edit.onClick, size = PencilSize)
+  }
+  if (opens) {
+    Spacer(Modifier.width(if (edit != null) editGap else spacing.s12))
+    Icon(
+      painterResource(Res.drawable.ic_chevron_right),
+      null,
+      Modifier.size(ChevronSize),
+      tint = GlorianaTheme.colors.textMuted,
+    )
   }
 }

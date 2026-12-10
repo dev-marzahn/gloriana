@@ -26,12 +26,44 @@ internal fun testChatPage(
   summary = ChatSummaryUi.Empty,
 )
 
+internal fun testPanelActions(
+  onOpen: () -> Unit = {},
+  onClose: () -> Unit = {},
+  onShow: (PanelSubpage?) -> Unit = {},
+  onPick: (PickerKind, Uuid) -> Unit = { _, _ -> },
+  onAttachLorebook: (Uuid) -> Unit = {},
+  onDetachLorebook: (Uuid) -> Unit = {},
+  onRename: () -> Unit = {},
+  onOpenContextLogs: () -> Unit = {},
+  onExport: () -> Unit = {},
+  onDelete: () -> Unit = {},
+  onOpenCharacter: (Uuid) -> Unit = {},
+  onOpenSummary: () -> Unit = {},
+  onOpenItem: (PickerKind, Uuid) -> Unit = { _, _ -> },
+  onOpenLorebook: (Uuid) -> Unit = {},
+) = PanelActions(
+  onOpen = onOpen,
+  onClose = onClose,
+  onShow = onShow,
+  onPick = onPick,
+  onAttachLorebook = onAttachLorebook,
+  onDetachLorebook = onDetachLorebook,
+  onRename = onRename,
+  onOpenContextLogs = onOpenContextLogs,
+  onExport = onExport,
+  onDelete = onDelete,
+  onOpenCharacter = onOpenCharacter,
+  onOpenSummary = onOpenSummary,
+  onOpenItem = onOpenItem,
+  onOpenLorebook = onOpenLorebook,
+)
+
 internal fun noOpChatScreenActions() = ChatScreenActions(
   header = HeaderActions({}, { _, _ -> }),
   messages = BubbleActions({}, {}, {}, {}, {}),
   composer = ComposerActions({}, {}, {}, {}, { it() }),
   notes = NoteActions({}, {}, {}, {}, {}, SummaryNoteActions({}, {}, {}, {}, {}, {})),
-  panel = { PanelActions({}, {}, {}, { _, _ -> }, {}, {}, {}, {}, {}, {}, {}, {}) },
+  panel = { testPanelActions() },
   asks = AskActions({}, {}, {}, {}, {}, {}, {}, {}),
   onRetryLoading = {},
 )

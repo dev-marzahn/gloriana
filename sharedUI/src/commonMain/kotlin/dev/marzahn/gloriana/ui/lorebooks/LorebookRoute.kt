@@ -5,6 +5,7 @@ import dev.marzahn.gloriana.ui.navigation.Destination
 import dev.marzahn.gloriana.ui.navigation.EditedItem
 import dev.marzahn.gloriana.ui.navigation.ItemPageRoute
 import dev.marzahn.gloriana.ui.navigation.LibraryKind
+import dev.marzahn.gloriana.ui.navigation.LibraryPageFrom
 import dev.marzahn.gloriana.ui.navigation.Opening
 import dev.marzahn.gloriana.ui.navigation.SharedContainerRoute
 import dev.marzahn.gloriana.ui.navigation.SharedItem
@@ -26,13 +27,17 @@ sealed interface EditedLorebook : EditedItem {
 
 sealed interface LorebookPart : ItemPageRoute {
   override val edited: EditedLorebook
+  val from: LibraryPageFrom
 }
 
 @Serializable
 sealed interface LorebookPageRoute : LorebookPart
 
 @Serializable
-data class LorebookRoute(val id: Uuid) : LorebookPageRoute, SharedContainerRoute {
+data class LorebookRoute(
+  val id: Uuid,
+  override val from: LibraryPageFrom = LibraryPageFrom.Library,
+) : LorebookPageRoute, SharedContainerRoute {
   override val edited: EditedLorebook get() = EditedLorebook.Stored(id)
   override val sharedContainerKey: String get() = SharedItem.lorebook(id).containerKey
 }
@@ -40,11 +45,13 @@ data class LorebookRoute(val id: Uuid) : LorebookPageRoute, SharedContainerRoute
 @Serializable
 data class NewLorebookRoute(val opening: Opening) : LorebookPageRoute {
   override val edited: EditedLorebook get() = EditedLorebook.New(opening)
+  override val from: LibraryPageFrom get() = LibraryPageFrom.Library
 }
 
 @Serializable
 data class LorebookEntryRoute(val lorebook: LorebookPageRoute, val entryId: Uuid) : LorebookPart {
   override val edited: EditedLorebook get() = lorebook.edited
+  override val from: LibraryPageFrom get() = lorebook.from
 }
 
 fun LorebookPageRoute.entryRoute(entryId: Uuid): LorebookEntryRoute = LorebookEntryRoute(this, entryId)
@@ -64,6 +71,10 @@ fun ShellNavigator.showLorebooks() = showLibraryKind(LibraryKind.Lorebooks)
 
 fun ShellNavigator.openLorebook(id: Uuid) {
   showLibraryKind(LibraryKind.Lorebooks) { push(LorebookRoute(id), Destination.Library) }
+}
+
+fun ShellNavigator.openLorebookFromChat(id: Uuid) {
+  push(LorebookRoute(id, LibraryPageFrom.Chat), Destination.Chats)
 }
 
 fun ShellNavigator.pickLorebook(id: Uuid) {
