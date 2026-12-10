@@ -43,7 +43,9 @@ internal class DesktopOsrRenderHandler : CefRenderHandlerAdapter() {
   @Volatile private var viewHeight: Int = DEFAULT_VIEWPORT_HEIGHT
   @Volatile private var scaleFactor: Double = 1.0
   @Volatile private var targetMinWidthPx: Int = 1
+  @Volatile private var targetMaxWidthPx: Int = Int.MAX_VALUE
   @Volatile private var targetMinHeightPx: Int = 1
+  @Volatile private var targetMaxHeightPx: Int = Int.MAX_VALUE
   @Volatile private var paintDeferred: CompletableDeferred<PaintedFrame>? = null
   @Volatile private var liveFrameSink: ((RawPaintFrame) -> Unit)? = null
 
@@ -53,9 +55,16 @@ internal class DesktopOsrRenderHandler : CefRenderHandlerAdapter() {
     scaleFactor = density.toDouble().coerceAtLeast(1.0)
   }
 
-  fun armPaintWait(expectedWidthPx: Int, expectedHeightPx: Int): CompletableDeferred<PaintedFrame> {
+  fun armPaintWait(
+    expectedWidthPx: Int,
+    expectedHeightPx: Int,
+    maxWidthPx: Int = expectedWidthPx,
+    maxHeightPx: Int = expectedHeightPx,
+  ): CompletableDeferred<PaintedFrame> {
     targetMinWidthPx = expectedWidthPx.coerceAtLeast(1)
+    targetMaxWidthPx = maxWidthPx.coerceAtLeast(targetMinWidthPx)
     targetMinHeightPx = expectedHeightPx.coerceAtLeast(1)
+    targetMaxHeightPx = maxHeightPx.coerceAtLeast(targetMinHeightPx)
     val deferred = CompletableDeferred<PaintedFrame>()
     paintDeferred = deferred
     return deferred
@@ -105,7 +114,9 @@ internal class DesktopOsrRenderHandler : CefRenderHandlerAdapter() {
   }
 
   private fun pendingCaptureIfMatched(width: Int, height: Int): CompletableDeferred<PaintedFrame>? =
-    paintDeferred?.takeIf { width >= targetMinWidthPx && height >= targetMinHeightPx }
+    paintDeferred?.takeIf {
+      width in targetMinWidthPx..targetMaxWidthPx && height in targetMinHeightPx..targetMaxHeightPx
+    }
 }
 
 private fun copyRawFrame(buffer: ByteBuffer, width: Int, height: Int): RawPaintFrame? {

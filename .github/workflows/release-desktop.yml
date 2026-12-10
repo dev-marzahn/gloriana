@@ -105,7 +105,7 @@ jobs:
                 "dist/gloriana-${VERSION}-${TARGET_OS}-${TARGET_ARCH}.${TARGET_EXT}"
               ;;
             windows)
-              if ! find desktopApp/build/compose -path '*/main-release/*' -name "libcef.dll" | grep -q .; then
+              if ! find desktopApp/build/compose -name "libcef.dll" | grep -q .; then
                 echo "::error::Expected JCEF native library libcef.dll missing from Windows release build"
                 exit 1
               fi

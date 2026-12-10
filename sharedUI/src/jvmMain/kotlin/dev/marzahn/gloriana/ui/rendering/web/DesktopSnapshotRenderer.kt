@@ -26,7 +26,7 @@ import kotlin.time.Duration.Companion.seconds
 private const val INITIAL_LAYOUT_HEIGHT_CSS = 1
 private const val LINK_EVAL_TIMEOUT_MS: Long = 5_000L
 private val SNAPSHOT_LOAD_TIMEOUT: Duration = 10.seconds
-private val SNAPSHOT_PAINT_TIMEOUT: Duration = 5.seconds
+private val SNAPSHOT_PAINT_TIMEOUT: Duration = 10.seconds
 
 class DesktopSnapshotRenderer(
   private val pool: WebRendererPool<DesktopWebRenderer>,

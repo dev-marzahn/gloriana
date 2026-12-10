@@ -11,6 +11,7 @@ import org.cef.CefClient
 import org.cef.browser.CefBrowser
 import org.cef.browser.CefDevToolsClient
 import java.util.concurrent.TimeUnit
+import kotlin.math.ceil
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
@@ -80,6 +81,8 @@ class DesktopWebRenderer internal constructor(
     renderHandler = renderHandler,
     expectedWidthPx = expectedWidthPx,
     expectedHeightPx = expectedHeightPx,
+    maxWidthPx = maxOf(expectedWidthPx, ceil(logicalWidth * density).toInt()),
+    maxHeightPx = maxOf(expectedHeightPx, ceil(logicalHeight * density).toInt()),
     timeout = timeout,
     retryInterval = PAINT_RETRY_INTERVAL,
   ) {
@@ -151,10 +154,12 @@ internal suspend fun awaitTargetPaint(
   expectedWidthPx: Int,
   expectedHeightPx: Int,
   timeout: Duration,
+  maxWidthPx: Int = expectedWidthPx,
+  maxHeightPx: Int = expectedHeightPx,
   retryInterval: Duration = PAINT_RETRY_INTERVAL,
   requestPaint: () -> Unit,
 ): PaintedFrame? {
-  val paintWait = renderHandler.armPaintWait(expectedWidthPx, expectedHeightPx)
+  val paintWait = renderHandler.armPaintWait(expectedWidthPx, expectedHeightPx, maxWidthPx, maxHeightPx)
   return try {
     withTimeoutOrNull(timeout) {
       var frame: PaintedFrame? = null
