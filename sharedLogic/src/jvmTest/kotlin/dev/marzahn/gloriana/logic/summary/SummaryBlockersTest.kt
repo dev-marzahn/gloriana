@@ -214,8 +214,8 @@ class SummaryBlockersTest {
       assertIs<ReplyStartResult.Started>(started)
       harness.arrivedSome(chat.id)
       harness.writer.stop(chat.id)
-      harness.gate.open()
       assertIs<LiveReply.Unfinished>(harness.settled(chat.id))
+      harness.gate.open()
 
       withTimeout(BLOCKER_TIMEOUT) {
         harness.snippets.observeVerbatimWindow(chat.id).first { it.hasCoveredMessages }
