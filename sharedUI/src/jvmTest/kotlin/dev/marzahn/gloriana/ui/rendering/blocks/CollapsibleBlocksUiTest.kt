@@ -282,7 +282,6 @@ class CollapsibleBlocksUiTest {
               rendered = rendered,
               style = GlorianaTheme.type.message,
               color = GlorianaTheme.colors.text,
-              debuggable = false,
             )
           }
         }
