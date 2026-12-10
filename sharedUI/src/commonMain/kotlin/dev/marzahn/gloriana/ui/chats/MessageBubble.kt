@@ -266,7 +266,6 @@ private fun MessageText(
         writing = streaming,
         highlights = if (message.hidden) Highlights(frame.content, frame.content) else GlorianaTheme.chat.highlights,
         panel = frame.container,
-        debuggable = context.rendering.debuggable,
         overrideSource = overrideSource,
         blockStates = blockStates,
         webTier = {
