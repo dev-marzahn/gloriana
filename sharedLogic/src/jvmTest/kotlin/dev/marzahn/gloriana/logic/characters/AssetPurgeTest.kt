@@ -2,9 +2,11 @@ package dev.marzahn.gloriana.logic.characters
 
 import dev.marzahn.gloriana.logic.assets.AssetPurge
 import dev.marzahn.gloriana.logic.assets.AssetSwitch
+import dev.marzahn.gloriana.logic.assets.AvatarPick
 import dev.marzahn.gloriana.logic.assets.LibraryDirectory
 import dev.marzahn.gloriana.logic.assets.PurgeRule
 import dev.marzahn.gloriana.logic.assets.purgeRuleAtStart
+import dev.marzahn.gloriana.logic.characters.storage.CharacterAssetReferences
 import dev.marzahn.gloriana.logic.debug.DebugSignal
 import dev.marzahn.gloriana.logic.debug.DebugSwitch
 import dev.marzahn.gloriana.logic.debug.DebugSwitches
@@ -41,7 +43,7 @@ class AssetPurgeTest {
     purge = AssetPurge(
       store = library.assets,
       library = LibraryDirectory { directory },
-      references = CharacterAssetReferences(library.database.characterDao()),
+      references = listOf(CharacterAssetReferences(library.database.characterDao())),
       lock = library.lock,
       clock = library.updatedAt,
     )

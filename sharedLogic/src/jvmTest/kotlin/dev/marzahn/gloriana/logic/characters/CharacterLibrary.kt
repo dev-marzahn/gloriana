@@ -3,6 +3,7 @@ package dev.marzahn.gloriana.logic.characters
 import dev.marzahn.gloriana.logic.app.ApplicationScope
 import dev.marzahn.gloriana.logic.assets.AssetStore
 import dev.marzahn.gloriana.logic.assets.AssetWriteLock
+import dev.marzahn.gloriana.logic.assets.AvatarPicker
 import dev.marzahn.gloriana.logic.assets.LibraryDirectory
 import dev.marzahn.gloriana.logic.characters.files.JvmAvatarFiles
 import dev.marzahn.gloriana.logic.characters.files.JvmCardReader
@@ -87,7 +88,7 @@ class CharacterLibrary(
     cardLorebooks = cardLorebooks,
   )
   private val lorebookLinks = LorebookLinkSaves(database.attachmentRows(updatedAt))
-  val saves = CharacterSaves(writes, JvmAvatarFiles(assets), lock, lorebookLinks)
+  val saves = CharacterSaves(writes, AvatarPicker(JvmAvatarFiles(assets), lock), lorebookLinks)
   val deletes = CharacterDeletes(repository, chats, LiveReplies(), ApplicationScope { throw AssertionError(it) })
 
   suspend fun importOne(

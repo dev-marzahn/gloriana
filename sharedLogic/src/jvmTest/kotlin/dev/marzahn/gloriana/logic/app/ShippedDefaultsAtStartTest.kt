@@ -1,5 +1,7 @@
 package dev.marzahn.gloriana.logic.app
 
+import dev.marzahn.gloriana.logic.assets.LibraryDirectory
+import dev.marzahn.gloriana.logic.assets.assetsModule
 import dev.marzahn.gloriana.logic.chat.chatsModule
 import dev.marzahn.gloriana.logic.debug.FaultInjected
 import dev.marzahn.gloriana.logic.debug.Faults
@@ -118,6 +120,7 @@ class ShippedDefaultsAtStartTest {
     koinApplication {
       modules(
         storageModule,
+        assetsModule,
         settingsModule,
         presetsModule,
         personasModule,
@@ -127,6 +130,7 @@ class ShippedDefaultsAtStartTest {
         variablesModule,
         module {
           single { guardedGlorianaDatabase(directory) }
+          single { LibraryDirectory { directory } }
           single { faults }
           single { log }
           single<SummaryLeftOutEvents> { SummaryLeftOutEvents.None }

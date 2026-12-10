@@ -1,5 +1,6 @@
 package dev.marzahn.gloriana.logic.characters
 
+import dev.marzahn.gloriana.logic.assets.AvatarPick
 import dev.marzahn.gloriana.logic.brand.avatarGradientColors
 import dev.marzahn.gloriana.logic.characters.CardFixtures.sha256
 import dev.marzahn.gloriana.logic.characters.files.PlaceholderAvatar

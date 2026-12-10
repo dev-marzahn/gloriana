@@ -1,7 +1,7 @@
 package dev.marzahn.gloriana.ui.characters
 
 import dev.marzahn.gloriana.logic.app.ApplicationScope
-import dev.marzahn.gloriana.logic.characters.AvatarPick
+import dev.marzahn.gloriana.logic.assets.AvatarPick
 import dev.marzahn.gloriana.logic.characters.CharacterDraft
 import dev.marzahn.gloriana.logic.characters.CharacterSaveResult
 import dev.marzahn.gloriana.logic.characters.CharacterSaves

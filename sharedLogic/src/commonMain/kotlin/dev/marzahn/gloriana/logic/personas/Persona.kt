@@ -1,5 +1,6 @@
 package dev.marzahn.gloriana.logic.personas
 
+import dev.marzahn.gloriana.logic.assets.AssetHash
 import dev.marzahn.gloriana.logic.characters.Pronouns
 import kotlin.uuid.Uuid
 
@@ -9,6 +10,7 @@ data class PersonaFields(
   val personaLabel: String = "",
   val personaNote: String = "",
   val pronouns: Pronouns = Pronouns.None,
+  val avatar: AssetHash? = null,
 ) {
   internal fun normalised(): PersonaFields = copy(name = name.trim(), pronouns = pronouns.normalised())
 }
