@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
@@ -27,6 +28,8 @@ import dev.marzahn.gloriana.ui.theme.DarkLookColors
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import dev.marzahn.gloriana.ui.theme.LightLookColors
 import dev.marzahn.gloriana.ui.theme.WidthClass
+import dev.marzahn.gloriana.ui.theme.disabled
+import kotlin.math.abs
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -83,6 +86,75 @@ class GlorianaButtonTest {
     }
     onNodeWithTag(TARGET).assertHeightIsEqualTo(48.dp).assertWidthIsEqualTo(48.dp)
     onNode(hasClickAction()).assertHeightIsEqualTo(40.dp)
+  }
+
+  @Test
+  fun outlinedIconButtonsDrawAt40dpInsideA48dpTouchTargetOnPhone() = runComposeUiTest {
+    setContent {
+      GlorianaTheme(WidthClass.Compact) {
+        GlorianaIconButton(Res.drawable.ic_close, label, {}, Modifier.testTag(TARGET), kind = IconButtonKind.Outlined)
+      }
+    }
+    onNodeWithTag(TARGET).assertHeightIsEqualTo(48.dp).assertWidthIsEqualTo(48.dp)
+    onNode(hasClickAction()).assertHeightIsEqualTo(40.dp).assertWidthIsEqualTo(40.dp)
+  }
+
+  @Test
+  fun disabledOutlinedIconButtonsDrawContainerAndBorderWithoutShadow() = runComposeUiTest {
+    val canvas = LightLookColors.canvas
+    setContent {
+      GlorianaTheme(WidthClass.Compact, dark = false) {
+        Box(Modifier.background(canvas).padding(24.dp)) {
+          GlorianaIconButton(Res.drawable.ic_close, label, {}, enabled = false, kind = IconButtonKind.Outlined)
+        }
+      }
+    }
+    val button = onNode(hasClickAction()).fetchSemanticsNode().boundsInRoot
+    val pixels = onRoot().captureToImage().toPixelMap()
+    val rings = (1..8).map { distance -> button.inflate(with(density) { distance.dp.toPx() }) }
+    val shaded = rings.flatMap(::ringPixels).filter { (x, y) -> pixels[x, y] != canvas }
+    assertEquals(emptyList(), shaded)
+
+    val centerX = ((button.left + button.right) / 2).toInt()
+    val borderY = button.top.toInt()
+    val fillY = (button.top + with(density) { 4.dp.toPx() }).toInt()
+    val expectedFill = LightLookColors.raised.disabled().compositeOver(canvas)
+    val expectedBorder = LightLookColors.borderStrong.disabled().compositeOver(expectedFill)
+    assertColorNear(expectedFill, pixels[centerX, fillY])
+    assertColorNear(expectedBorder, pixels[centerX, borderY])
+  }
+
+  @Test
+  fun ghostIconButtonsDrawNeitherContainerNorBorderAtRest() = runComposeUiTest {
+    val canvas = LightLookColors.canvas
+    setContent {
+      GlorianaTheme(WidthClass.Compact, dark = false) {
+        Box(Modifier.background(canvas).padding(24.dp)) {
+          GlorianaIconButton(Res.drawable.ic_close, label, {}, kind = IconButtonKind.Ghost)
+        }
+      }
+    }
+    val button = onNode(hasClickAction()).fetchSemanticsNode().boundsInRoot
+    val pixels = onRoot().captureToImage().toPixelMap()
+    val rings = (1..8).map { distance -> button.inflate(with(density) { distance.dp.toPx() }) }
+    val shaded = rings.flatMap(::ringPixels).filter { (x, y) -> pixels[x, y] != canvas }
+    assertEquals(emptyList(), shaded)
+
+    val centerX = ((button.left + button.right) / 2).toInt()
+    val borderY = button.top.toInt()
+    val fillY = (button.top + with(density) { 4.dp.toPx() }).toInt()
+    assertEquals(canvas, pixels[centerX, borderY])
+    assertEquals(canvas, pixels[centerX, fillY])
+  }
+
+  private fun assertColorNear(expected: Color, actual: Color) {
+    val tolerance = 0.02f
+    assertTrue(
+      abs(expected.red - actual.red) <= tolerance &&
+        abs(expected.green - actual.green) <= tolerance &&
+        abs(expected.blue - actual.blue) <= tolerance,
+      "expected $expected near $actual",
+    )
   }
 
   @Test
