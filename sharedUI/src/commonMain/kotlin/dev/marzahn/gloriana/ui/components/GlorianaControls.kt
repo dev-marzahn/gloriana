@@ -1,13 +1,14 @@
 package dev.marzahn.gloriana.ui.components
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.OutlinedIconButton
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.runtime.Composable
@@ -16,6 +17,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -25,15 +27,51 @@ import androidx.compose.ui.unit.dp
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import dev.marzahn.gloriana.ui.theme.InteractionState
 import dev.marzahn.gloriana.ui.theme.LookColors
+import dev.marzahn.gloriana.ui.theme.LookShadow
 import dev.marzahn.gloriana.ui.theme.animateLookColor
 import dev.marzahn.gloriana.ui.theme.disabled
+import dev.marzahn.gloriana.ui.theme.disabledUnless
 import dev.marzahn.gloriana.ui.theme.fillFor
 import dev.marzahn.gloriana.ui.theme.interactionState
+import dev.marzahn.gloriana.ui.theme.lookShadow
 import dev.marzahn.gloriana.ui.theme.pick
 import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.painterResource
 
 private val IconButtonSize = 40.dp
+
+@Composable
+internal fun iconButtonInset(desired: Dp): Dp = GlorianaTheme.widthClass.gapPast(IconButtonSize, desired)
+
+private class IconButtonLook(
+  val shape: Shape,
+  val container: Color,
+  val disabledContainer: Color,
+  val border: Color?,
+  val shadow: LookShadow?,
+)
+
+@Composable
+private fun iconButtonLook(kind: IconButtonKind, state: InteractionState): IconButtonLook {
+  val colors = GlorianaTheme.colors
+  val shapes = GlorianaTheme.shapes
+  return when (kind) {
+    IconButtonKind.Ghost -> IconButtonLook(
+      shape = shapes.control,
+      container = colors.fillFor(state),
+      disabledContainer = Color.Transparent,
+      border = null,
+      shadow = null,
+    )
+    IconButtonKind.Outlined -> IconButtonLook(
+      shape = shapes.pill,
+      container = state.pick(colors.raised, colors.fillFor(state)),
+      disabledContainer = colors.raised.disabled(),
+      border = colors.borderStrong,
+      shadow = GlorianaTheme.shadows.soft,
+    )
+  }
+}
 
 @Composable
 fun GlorianaIconButton(
@@ -44,7 +82,17 @@ fun GlorianaIconButton(
   enabled: Boolean = true,
   stateDescription: String? = null,
   size: Dp = IconButtonSize,
-) = GlorianaIconButton(painterResource(icon), contentDescription, onClick, modifier, enabled, stateDescription, size)
+  kind: IconButtonKind = IconButtonKind.Ghost,
+) = GlorianaIconButton(
+  painterResource(icon),
+  contentDescription,
+  onClick,
+  modifier,
+  enabled,
+  stateDescription,
+  size,
+  kind,
+)
 
 @Composable
 fun GlorianaIconButton(
@@ -55,25 +103,30 @@ fun GlorianaIconButton(
   enabled: Boolean = true,
   stateDescription: String? = null,
   size: Dp = IconButtonSize,
+  kind: IconButtonKind = IconButtonKind.Ghost,
 ) {
   val interactionSource = remember { MutableInteractionSource() }
   val colors = GlorianaTheme.colors
-  val shape = GlorianaTheme.shapes.control
-  val container by animateLookColor(colors.fillFor(interactionSource.interactionState()))
-  ControlFrame(interactionSource, shape, modifier) {
-    IconButton(
+  val look = iconButtonLook(kind, interactionSource.interactionState())
+  val container by animateLookColor(look.container)
+  val shadow = if (enabled) look.shadow else null
+  val border = look.border?.let { BorderStroke(1.dp, it.disabledUnless(enabled)) }
+  ControlFrame(interactionSource, look.shape, modifier) {
+    OutlinedIconButton(
       onClick = onClick,
       modifier = Modifier
+        .then(if (shadow != null) Modifier.lookShadow(shadow, look.shape) else Modifier)
         .size(size)
         .describingState(stateDescription),
       enabled = enabled,
-      shape = shape,
-      colors = IconButtonDefaults.iconButtonColors(
+      shape = look.shape,
+      colors = IconButtonDefaults.outlinedIconButtonColors(
         containerColor = container,
         contentColor = colors.textMuted,
-        disabledContainerColor = Color.Transparent,
+        disabledContainerColor = look.disabledContainer,
         disabledContentColor = colors.textMuted.disabled(),
       ),
+      border = border,
       interactionSource = interactionSource,
     ) {
       Icon(icon, contentDescription)

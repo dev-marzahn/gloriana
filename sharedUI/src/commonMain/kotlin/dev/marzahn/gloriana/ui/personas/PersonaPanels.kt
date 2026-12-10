@@ -13,6 +13,9 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.input.ImeAction
 import dev.marzahn.gloriana.logic.prompt.macros.PronounOwner
+import dev.marzahn.gloriana.ui.components.Avatar
+import dev.marzahn.gloriana.ui.components.AvatarField
+import dev.marzahn.gloriana.ui.components.AvatarSize
 import dev.marzahn.gloriana.ui.components.GlorianaTextField
 import dev.marzahn.gloriana.ui.components.LabelledField
 import dev.marzahn.gloriana.ui.components.Panel
@@ -26,6 +29,7 @@ import dev.marzahn.gloriana.ui.resources.field_description
 import dev.marzahn.gloriana.ui.resources.field_name
 import dev.marzahn.gloriana.ui.resources.ic_description
 import dev.marzahn.gloriana.ui.resources.ic_lock
+import dev.marzahn.gloriana.ui.resources.persona_avatar_hint
 import dev.marzahn.gloriana.ui.resources.persona_description_hint
 import dev.marzahn.gloriana.ui.resources.persona_field_label
 import dev.marzahn.gloriana.ui.resources.persona_field_note
@@ -48,11 +52,15 @@ internal fun PersonaPanels(page: PersonaPageState.Shown, editing: PersonaFieldEd
   if (page.stored == null) LaunchedEffect(editing.nameFocus) { editing.nameFocus.requestFocus() }
   Column(verticalArrangement = Arrangement.spacedBy(GlorianaTheme.spacing.s24)) {
     SentPanel(page, editing)
-    PrivatePanel(page, editing.onIntent)
+    PrivatePanel(page, editing)
   }
 }
 
-class PersonaFieldEditing(val nameFocus: FocusRequester, val onIntent: (PersonaIntent) -> Unit)
+class PersonaFieldEditing(
+  val nameFocus: FocusRequester,
+  val onIntent: (PersonaIntent) -> Unit,
+  val onChooseAvatar: () -> Unit,
+)
 
 @Composable
 private fun SentPanel(page: PersonaPageState.Shown, editing: PersonaFieldEditing) {
@@ -98,15 +106,28 @@ private fun SentPanel(page: PersonaPageState.Shown, editing: PersonaFieldEditing
 }
 
 @Composable
-private fun PrivatePanel(page: PersonaPageState.Shown, onIntent: (PersonaIntent) -> Unit) {
+private fun PrivatePanel(page: PersonaPageState.Shown, editing: PersonaFieldEditing) {
   val fields = page.fields
   val enabled = !page.session.isSaving
+  val shownName = page.shownName
   Panel(
     Res.drawable.ic_lock,
     stringResource(Res.string.persona_panel_private),
     listOf(
+      {
+        AvatarField(
+          hasAvatar = fields.avatar != null,
+          hint = stringResource(Res.string.persona_avatar_hint),
+          error = page.session.avatarError,
+          onChoose = editing.onChooseAvatar,
+          onRemove = { editing.onIntent(PersonaIntent.SetAvatar(null)) },
+          enabled = enabled,
+        ) {
+          Avatar(page.route.avatarId, shownName, AvatarSize.Header, avatarPath = page.avatarPath)
+        }
+      },
       textRow(Res.string.persona_field_label, Res.string.persona_label_hint, fields.personaLabel, enabled) {
-        onIntent(PersonaIntent.SetLabel(it))
+        editing.onIntent(PersonaIntent.SetLabel(it))
       },
       textRow(
         Res.string.persona_field_note,
@@ -114,7 +135,7 @@ private fun PrivatePanel(page: PersonaPageState.Shown, onIntent: (PersonaIntent)
         fields.personaNote,
         enabled,
         singleLine = false,
-      ) { onIntent(PersonaIntent.SetNote(it)) },
+      ) { editing.onIntent(PersonaIntent.SetNote(it)) },
     ),
   )
 }

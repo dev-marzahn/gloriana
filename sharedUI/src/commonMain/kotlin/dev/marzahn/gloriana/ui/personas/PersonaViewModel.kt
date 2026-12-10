@@ -2,7 +2,10 @@ package dev.marzahn.gloriana.ui.personas
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import dev.marzahn.gloriana.logic.assets.AssetFiles
+import dev.marzahn.gloriana.logic.assets.AssetHash
 import dev.marzahn.gloriana.logic.characters.PronounForm
+import dev.marzahn.gloriana.logic.files.PickedFile
 import dev.marzahn.gloriana.logic.lorebook.AttachTarget
 import dev.marzahn.gloriana.logic.lorebook.LorebookItem
 import dev.marzahn.gloriana.logic.lorebook.LorebookRepository
@@ -40,7 +43,9 @@ sealed interface PersonaIntent {
 
   sealed interface OnStored : OnPage
 
-  sealed interface Edit : OnPage, DraftEdit<PersonaCopy>
+  sealed interface Edit : OnPage, DraftEdit<PersonaCopy> {
+    fun answered(session: PersonaSession): PersonaSession = session
+  }
 
   sealed interface FieldEdit : Edit {
     fun appliedTo(fields: PersonaFields): PersonaFields
@@ -52,6 +57,8 @@ sealed interface PersonaIntent {
 
   data class SetName(val text: String) : FieldEdit {
     override fun appliedTo(fields: PersonaFields) = fields.copy(name = text)
+
+    override fun answered(session: PersonaSession) = session.copy(nameMissing = false)
   }
 
   data class SetDescription(val text: String) : FieldEdit {
@@ -73,6 +80,15 @@ sealed interface PersonaIntent {
 
     override fun replaces(earlier: DraftEdit<PersonaCopy>) = earlier is SetPronoun && edit.replaces(earlier.edit)
   }
+
+  data class SetAvatar(val avatar: AssetHash?) : FieldEdit {
+    override fun appliedTo(fields: PersonaFields) = fields.copy(avatar = avatar)
+
+    override fun answered(session: PersonaSession) =
+      if (avatar != null) session.copy(avatarError = null) else session
+  }
+
+  data class PickAvatar(val file: PickedFile) : OnPage
 
   data class Lorebooks(val edit: AttachEdit) : Edit {
     override fun applied(to: PersonaCopy) = to.copy(lorebooks = edit.applied(to.lorebooks))
@@ -106,8 +122,9 @@ sealed interface PersonaPageState {
     val session: PersonaSession,
     val isDefault: Boolean,
     val lorebooks: List<LorebookItem>,
+    val avatarPath: String?,
   ) : PersonaPageState {
-    val copy: PersonaCopy = session.unsaved?.draft ?: stored?.copy ?: PersonaCopy.Blank
+    val copy: PersonaCopy = session.currentCopy(stored)
 
     val fields: PersonaFields get() = copy.fields
 
@@ -115,6 +132,8 @@ sealed interface PersonaPageState {
       get() = AttachedLorebooks(lorebooks, copy.lorebooks, fields.name)
 
     val savedName: String get() = stored?.persona?.fields?.name.orEmpty()
+
+    val shownName: String get() = fields.name.ifBlank { savedName }
 
     val losesEditsOnLeave: Boolean get() = session.losesEditsOnLeave
 
@@ -128,6 +147,7 @@ class PersonaViewModel(
   private val lookup: PersonaLookup,
   private val sessions: PersonaSessions,
   private val commands: PersonaCommands,
+  private val assets: AssetFiles,
 ) : ViewModel() {
   private val route = MutableStateFlow<PersonaRoute?>(null)
   private val reads = StoredReads.rows<PersonaRead>()
@@ -161,6 +181,7 @@ class PersonaViewModel(
     val route = page.route
     when (intent) {
       is PersonaIntent.Edit -> sessions.edit(route, page.stored?.copy, intent)
+      is PersonaIntent.PickAvatar -> commands.pickAvatar(route, page.stored?.copy, intent.file)
       PersonaIntent.Save -> commands.save(route)?.let { nameFocus.trySend(Unit) }
       is PersonaIntent.OnStored -> page.stored?.let { onStored(page, it.persona, intent) }
     }
@@ -189,7 +210,7 @@ class PersonaViewModel(
         StoredValue.CouldNotLoad -> PersonaPageState.CouldNotLoad
         StoredRow.Gone -> PersonaPageState.Gone
         is StoredValue.Found -> row.value.let { read ->
-          PersonaPageState.Shown(route, read.stored, session, read.isDefault, read.all)
+          shown(route, read.stored, session, read.isDefault, read.all)
         }
       }
     }
@@ -202,8 +223,23 @@ class PersonaViewModel(
   ): PersonaPageState = when (all) {
     StoredValue.Loading -> PersonaPageState.Loading
     StoredValue.CouldNotLoad -> PersonaPageState.LorebooksNotLoaded
-    is StoredValue.Found -> PersonaPageState.Shown(route, null, session, isDefault = false, all.value)
+    is StoredValue.Found -> shown(route, null, session, isDefault = false, all.value)
   }
+
+  private fun shown(
+    route: PersonaRoute,
+    stored: StoredPersona?,
+    session: PersonaSession,
+    isDefault: Boolean,
+    lorebooks: List<LorebookItem>,
+  ): PersonaPageState.Shown = PersonaPageState.Shown(
+    route,
+    stored,
+    session,
+    isDefault,
+    lorebooks,
+    session.currentCopy(stored).fields.avatar?.let(assets::pathOf),
+  )
 
   private fun follow(route: PersonaRoute.Saved): Flow<StoredRow<PersonaRead>> =
     reads.follow(route) { personaRead(route) }

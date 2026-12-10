@@ -9,13 +9,15 @@ import kotlinx.coroutines.withContext
 sealed interface AvatarPick {
   data class Picked(val avatar: AssetHash) : AvatarPick
 
-  data object CantBeOpened : AvatarPick
+  sealed interface Failure : AvatarPick
 
-  data object NotAnImage : AvatarPick
+  data object CantBeOpened : Failure
 
-  data object StorageFull : AvatarPick
+  data object NotAnImage : Failure
 
-  data object Failed : AvatarPick
+  data object StorageFull : Failure
+
+  data object Failed : Failure
 }
 
 internal fun interface AvatarFiles {

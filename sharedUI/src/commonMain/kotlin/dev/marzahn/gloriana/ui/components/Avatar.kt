@@ -1,5 +1,6 @@
 package dev.marzahn.gloriana.ui.components
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
@@ -8,15 +9,19 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.semantics.SemanticsPropertyKey
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.intl.Locale
 import androidx.compose.ui.text.toUpperCase
@@ -80,14 +85,44 @@ internal fun Modifier.scaleWithContainer(baseSide: Dp): Modifier = layout { meas
   }
 }
 
+val HasAvatarImage = SemanticsPropertyKey<Unit>("HasAvatarImage")
+
 @Composable
-fun Avatar(id: Uuid, name: String, size: AvatarSize, modifier: Modifier = Modifier) {
+fun Avatar(
+  id: Uuid,
+  name: String,
+  size: AvatarSize,
+  modifier: Modifier = Modifier,
+  avatarPath: String? = null,
+  fullScreenName: String = name,
+  onOpenFullScreen: (() -> Unit)? = null,
+) {
   val shape = personaMorphShape()
-  val brush = avatarGradient(id).brushFromTopStart(LocalLayoutDirection.current)
-  val initial = avatarInitial(name, Locale.current)
-  Box(modifier.size(size.side).clip(shape).background(brush), contentAlignment = Alignment.Center) {
-    val scaled = Modifier.scaleWithContainer(size.side)
-    if (initial == null) NoNameIcon(size.side / 2, scaled) else AvatarLetter(initial, size.side, scaled)
+  val maxSidePx = with(LocalDensity.current) { size.side.roundToPx() }
+  val load by rememberImageFile(avatarPath, maxSidePx)
+  when (val current = load) {
+    is ImageLoad.Ready -> {
+      val framed = if (onOpenFullScreen != null) {
+        modifier.size(size.side).opensFullScreenAvatar(fullScreenName, shape, onOpenFullScreen)
+      } else {
+        modifier.size(size.side).clip(shape)
+      }
+      Image(
+        current.bitmap,
+        null,
+        framed.semantics { this[HasAvatarImage] = Unit },
+        contentScale = ContentScale.Crop,
+      )
+    }
+    ImageLoad.Loading -> Box(modifier.size(size.side).clip(shape).background(GlorianaTheme.colors.surface2))
+    ImageLoad.Missing -> {
+      val brush = avatarGradient(id).brushFromTopStart(LocalLayoutDirection.current)
+      val initial = avatarInitial(name, Locale.current)
+      Box(modifier.size(size.side).clip(shape).background(brush), contentAlignment = Alignment.Center) {
+        val scaled = Modifier.scaleWithContainer(size.side)
+        if (initial == null) NoNameIcon(size.side / 2, scaled) else AvatarLetter(initial, size.side, scaled)
+      }
+    }
   }
 }
 

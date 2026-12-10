@@ -1,16 +1,15 @@
 package dev.marzahn.gloriana.ui.characters
 
+import dev.marzahn.gloriana.ui.components.AvatarError
 import dev.marzahn.gloriana.ui.state.KeyedSessions
 import dev.marzahn.gloriana.ui.state.UnsavedCopy
 import dev.marzahn.gloriana.ui.state.UnsavedSaves
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.updateAndGet
 import kotlin.uuid.Uuid
 
 enum class CharacterSaveFailure { Storage, Gone, Other }
-
-enum class AvatarProblem { CantBeOpened, NotAnImage, Storage }
-
-data class AvatarError(val fileName: String, val problem: AvatarProblem)
 
 data class CharacterSession(
   val unsaved: UnsavedCopy<CharacterCopy>? = null,
@@ -18,6 +17,7 @@ data class CharacterSession(
   val depthInvalid: Boolean = false,
   val notSaved: CharacterSaveFailure? = null,
   val avatarError: AvatarError? = null,
+  val avatarPickToken: Long? = null,
   val created: Uuid? = null,
 ) {
   val isSaving: Boolean get() = unsaved?.isSaving == true
@@ -29,7 +29,7 @@ data class CharacterSession(
 
   val holdsNothing: Boolean
     get() = unsaved?.holdsNothingBeyondTheStoredValue != false && !nameMissing && !depthInvalid &&
-      notSaved == null && avatarError == null && created == null
+      notSaved == null && avatarError == null && avatarPickToken == null && created == null
 
   companion object {
     fun initial(edited: EditedCharacter): CharacterSession = when (edited) {
@@ -44,6 +44,35 @@ internal fun unsavedCopyOf(copy: CharacterCopy): UnsavedCopy<CharacterCopy> = Un
 class CharacterSessions {
   private val sessions = KeyedSessions<EditedCharacter, CharacterSession>(CharacterSession::initial) { _, session ->
     session.holdsNothing
+  }
+  private val nextPickToken = MutableStateFlow(0L)
+
+  fun beginAvatarPick(edited: EditedCharacter): Long? {
+    val token = nextPickToken.updateAndGet { it + 1L }
+    return sessions.updateReturning(edited) { session ->
+      if (session.isSaving) session to null else session.copy(avatarPickToken = token) to token
+    }
+  }
+
+  fun finishAvatarPick(
+    edited: EditedCharacter,
+    token: Long,
+    latestStored: CharacterCopy?,
+    edit: CharacterEdit.SetAvatar?,
+    error: AvatarError?,
+  ) = sessions.whileHeld(edited) { session ->
+    if (session.avatarPickToken != token || session.isSaving) {
+      session
+    } else if (edit != null) {
+      val unsaved = session.unsaved ?: latestStored?.let(::unsavedCopyOf)
+      if (unsaved == null) {
+        session.copy(avatarPickToken = null)
+      } else {
+        edit.answered(session.copy(unsaved = unsaved.edited(edit), notSaved = null, avatarPickToken = null))
+      }
+    } else {
+      session.copy(avatarError = error, avatarPickToken = null)
+    }
   }
 
   fun session(edited: EditedCharacter): Flow<CharacterSession> = sessions.session(edited)
@@ -68,17 +97,21 @@ class CharacterSessions {
 
   fun update(edited: EditedCharacter, change: (CharacterSession) -> CharacterSession) = sessions.update(edited, change)
 
-  fun discard(edited: EditedCharacter) = when (edited) {
-    is EditedCharacter.New -> sessions.forget(edited)
-    is EditedCharacter.Stored -> sessions.update(edited) { session ->
-      if (session.isSaving) session else CharacterSession()
+  fun discard(edited: EditedCharacter) {
+    when (edited) {
+      is EditedCharacter.New -> sessions.forget(edited)
+      is EditedCharacter.Stored -> sessions.update(edited) { session ->
+        if (session.isSaving) session.copy(avatarPickToken = null) else CharacterSession()
+      }
     }
   }
 
-  fun closed(edited: EditedCharacter) = when (edited) {
-    is EditedCharacter.New -> sessions.forget(edited)
-    is EditedCharacter.Stored -> sessions.update(edited) { session ->
-      CharacterSession(unsaved = session.unsaved?.takeIf { it.isSaving })
+  fun closed(edited: EditedCharacter) {
+    when (edited) {
+      is EditedCharacter.New -> sessions.forget(edited)
+      is EditedCharacter.Stored -> sessions.update(edited) { session ->
+        CharacterSession(unsaved = session.unsaved?.takeIf { it.isSaving })
+      }
     }
   }
 }

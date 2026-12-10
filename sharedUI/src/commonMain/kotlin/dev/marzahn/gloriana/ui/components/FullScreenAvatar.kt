@@ -1,4 +1,4 @@
-package dev.marzahn.gloriana.ui.characters
+package dev.marzahn.gloriana.ui.components
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.MutableTransitionState
@@ -27,7 +27,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.key
@@ -35,12 +37,13 @@ import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
-import dev.marzahn.gloriana.ui.components.tappable
 import dev.marzahn.gloriana.ui.navigation.ShellInsets
 import dev.marzahn.gloriana.ui.resources.Res
+import dev.marzahn.gloriana.ui.resources.avatar_full_screen
 import dev.marzahn.gloriana.ui.resources.close
 import dev.marzahn.gloriana.ui.resources.ic_close
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
@@ -51,6 +54,16 @@ private const val MAX_ZOOM = 4f
 private const val DOUBLE_TAP_ZOOM = 2f
 private const val SWIPE_TO_CLOSE_PX = 120f
 private val CloseSize = 48.dp
+
+@Composable
+fun Modifier.opensFullScreenAvatar(
+  name: String,
+  shape: Shape,
+  onAvatar: () -> Unit,
+): Modifier {
+  val label = stringResource(Res.string.avatar_full_screen, name)
+  return tappable(shape, Role.Image, label, onClick = onAvatar).clip(shape)
+}
 
 @Composable
 fun FullScreenAvatar(name: String, avatarPath: String, onClose: () -> Unit) {
@@ -78,7 +91,7 @@ private fun Viewer(name: String, avatarPath: String, onClose: () -> Unit) {
   ) {
     val maxSidePx = with(LocalDensity.current) { maxOf(maxWidth, maxHeight).roundToPx() * 2 }
     val image by rememberImageFile(avatarPath, maxSidePx)
-    image?.let { bitmap ->
+    (image as? ImageLoad.Ready)?.bitmap?.let { bitmap ->
       Image(
         bitmap,
         null,
