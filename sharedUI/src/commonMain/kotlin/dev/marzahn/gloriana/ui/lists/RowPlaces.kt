@@ -13,6 +13,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.pointer.PointerId
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
 import kotlin.math.roundToInt
@@ -31,6 +32,25 @@ interface RowPlaces<K> {
   fun keepScrollPosition()
 
   suspend fun scrollBy(distance: Float)
+}
+
+internal class RowHandles<K> {
+  private var pressedPointer: PointerId? = null
+  private var pressedKey: K? = null
+
+  fun markPressed(pointerId: PointerId, key: K) {
+    pressedPointer = pointerId
+    pressedKey = key
+  }
+
+  fun takePressed(pointerId: PointerId): K? {
+    val key = pressedKey.takeIf { pressedPointer == pointerId }
+    if (pressedPointer == pointerId) {
+      pressedPointer = null
+      pressedKey = null
+    }
+    return key
+  }
 }
 
 internal class LazyRowPlaces(

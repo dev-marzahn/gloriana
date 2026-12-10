@@ -19,7 +19,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigationevent.NavigationEventInfo
 import androidx.navigationevent.compose.NavigationBackHandler
@@ -39,6 +41,7 @@ class ReorderableList internal constructor(
   internal val moves: UserOrderMoves<*>,
   listState: LazyListState,
   internal val places: LazyRowPlaces,
+  internal val handles: RowHandles<Uuid>,
   internal val lift: RowLift<Uuid>,
   internal val keyOf: (Uuid) -> Any,
   notMoved: State<NotMoved?>,
@@ -81,8 +84,9 @@ fun rememberReorderableList(moves: UserOrderMoves<*>, keyOf: (Uuid) -> Any): Reo
   val list = remember(mode, moves, listState, scope, notMoved, saved) {
     val keyOfRow: (Uuid) -> Any = { currentKeyOf(it) }
     val places = LazyRowPlaces(listState, keyOfRow)
+    val handles = RowHandles<Uuid>()
     val lift = RowLift(places, scope)
-    ReorderableList(mode, moves, listState, places, lift, keyOfRow, notMoved, saved)
+    ReorderableList(mode, moves, listState, places, handles, lift, keyOfRow, notMoved, saved)
   }
   NavigationBackHandler(
     state = rememberNavigationEventState(NavigationEventInfo.None),
@@ -111,9 +115,17 @@ fun <T> ReorderableColumn(
   LaunchedEffect(list, rows.size) { list.rowsListed(rows.size) }
   LaunchedEffect(list, list.active) { if (!list.active) list.lift.putBack() }
   val currentOrder by rememberUpdatedState(order)
+  val haptics = LocalHapticFeedback.current
   val dragModifier = if (list.active) {
     Modifier.pointerInput(list) {
-      dragRowInList({ currentOrder }) { y -> list.places.keyAt(y, currentOrder.shown) }
+      dragRowInList(
+        rows = { currentOrder },
+        hitAt = { pointerId, position ->
+          list.handles.takePressed(pointerId)?.let(RowHit<Uuid>::Handle)
+            ?: list.places.keyAt(position.y, currentOrder.shown)?.let(RowHit<Uuid>::Body)
+        },
+        onLongPressLift = { haptics.performHapticFeedback(HapticFeedbackType.LongPress) },
+      )
     }
   } else {
     Modifier
