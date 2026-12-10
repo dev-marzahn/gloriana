@@ -33,8 +33,8 @@ data class PersonaSession(
 
   val losesEditsOnLeave: Boolean get() = unsaved?.losesEditsOnLeave == true
 
-  fun canSave(route: PersonaRoute): Boolean =
-    isIdle && unsaved != null && (route is PersonaRoute.New || unsaved.hasChanges)
+  fun canSave(edited: EditedPersona): Boolean =
+    isIdle && unsaved != null && (edited is EditedPersona.New || unsaved.hasChanges)
 
   fun currentCopy(stored: StoredPersona?): PersonaCopy = unsaved?.draft ?: stored?.copy ?: PersonaCopy.Blank
 
@@ -43,39 +43,40 @@ data class PersonaSession(
       notSaved == null && avatarError == null && avatarPickToken == null && !saved
 
   companion object {
-    fun initial(route: PersonaRoute): PersonaSession = when (route) {
-      is PersonaRoute.Saved -> PersonaSession()
-      is PersonaRoute.New -> PersonaSession(unsaved = unsavedCopyOf(PersonaCopy.Blank))
+    fun initial(edited: EditedPersona): PersonaSession = when (edited) {
+      is EditedPersona.Stored -> PersonaSession()
+      is EditedPersona.New -> PersonaSession(unsaved = unsavedCopyOf(PersonaCopy.Blank))
     }
   }
 }
 
 private fun unsavedCopyOf(copy: PersonaCopy): UnsavedCopy<PersonaCopy> = UnsavedCopy.of(copy, PersonaCopy.Same)
 
-private val StoredPersonas = StoredKeys<PersonaRoute>(PersonaRoute::Saved) { (it as? PersonaRoute.Saved)?.id }
+private val StoredPersonas =
+  StoredKeys<EditedPersona>(EditedPersona::Stored) { (it as? EditedPersona.Stored)?.id }
 
 class PersonaSessions {
-  private val sessions = KeyedSessions<PersonaRoute, PersonaSession>(PersonaSession::initial) { _, session ->
+  private val sessions = KeyedSessions<EditedPersona, PersonaSession>(PersonaSession::initial) { _, session ->
     session.holdsNothing
   }
   private val nextPickToken = MutableStateFlow(0L)
 
   val storedWork: ItemWorkSessions = KeyedItemWork(sessions, StoredPersonas)
 
-  fun beginAvatarPick(route: PersonaRoute): Long? {
+  fun beginAvatarPick(edited: EditedPersona): Long? {
     val token = nextPickToken.updateAndGet { it + 1L }
-    return sessions.updateReturning(route) { session ->
+    return sessions.updateReturning(edited) { session ->
       if (session.isSaving) session to null else session.copy(avatarPickToken = token) to token
     }
   }
 
   fun finishAvatarPick(
-    route: PersonaRoute,
+    edited: EditedPersona,
     token: Long,
     latestStored: PersonaCopy?,
     edit: PersonaIntent.SetAvatar?,
     error: AvatarError?,
-  ) = sessions.whileHeld(route) { session ->
+  ) = sessions.whileHeld(edited) { session ->
     if (session.avatarPickToken != token || session.isSaving) {
       session
     } else if (edit != null) {
@@ -90,28 +91,30 @@ class PersonaSessions {
     }
   }
 
-  fun session(route: PersonaRoute): Flow<PersonaSession> = sessions.session(route)
+  fun session(edited: EditedPersona): Flow<PersonaSession> = sessions.session(edited)
 
-  fun current(route: PersonaRoute): PersonaSession = sessions.current(route)
+  fun current(edited: EditedPersona): PersonaSession = sessions.current(edited)
 
-  fun saves(route: PersonaRoute): UnsavedSaves<PersonaSession, PersonaCopy> =
-    UnsavedSaves(sessions.cell(route), PersonaSession::unsaved) { session, unsaved -> session.copy(unsaved = unsaved) }
+  fun saves(edited: EditedPersona): UnsavedSaves<PersonaSession, PersonaCopy> =
+    UnsavedSaves(sessions.cell(edited), PersonaSession::unsaved) { session, unsaved ->
+      session.copy(unsaved = unsaved)
+    }
 
-  fun storedNow(route: PersonaRoute, stored: PersonaCopy) = sessions.whileHeld(route) { session ->
+  fun storedNow(edited: EditedPersona, stored: PersonaCopy) = sessions.whileHeld(edited) { session ->
     session.copy(unsaved = session.unsaved?.storedNow(stored))
   }
 
-  fun edit(route: PersonaRoute, latestStored: PersonaCopy?, edit: PersonaIntent.Edit) =
-    sessions.update(route) { session ->
+  fun edit(edited: EditedPersona, latestStored: PersonaCopy?, edit: PersonaIntent.Edit) =
+    sessions.update(edited) { session ->
       val unsaved = (session.unsaved ?: latestStored?.let(::unsavedCopyOf))
         ?.takeUnless { it.isSaving } ?: return@update session
       edit.answered(session.copy(unsaved = unsaved.edited(edit), notSaved = null))
     }
 
-  fun discard(route: PersonaRoute) {
-    when (route) {
-      is PersonaRoute.New -> sessions.forget(route)
-      is PersonaRoute.Saved -> sessions.update(route) { session ->
+  fun discard(edited: EditedPersona) {
+    when (edited) {
+      is EditedPersona.New -> sessions.forget(edited)
+      is EditedPersona.Stored -> sessions.update(edited) { session ->
         if (session.isSaving) {
           session.copy(avatarPickToken = null)
         } else {
@@ -127,11 +130,11 @@ class PersonaSessions {
     }
   }
 
-  fun closed(route: PersonaRoute) {
-    when (route) {
-      is PersonaRoute.New -> sessions.forget(route)
-      is PersonaRoute.Saved -> {
-        sessions.update(route) { session ->
+  fun closed(edited: EditedPersona) {
+    when (edited) {
+      is EditedPersona.New -> sessions.forget(edited)
+      is EditedPersona.Stored -> {
+        sessions.update(edited) { session ->
           session.copy(
             unsaved = session.unsaved?.takeIf { it.isSaving },
             nameMissing = false,
@@ -140,7 +143,7 @@ class PersonaSessions {
             avatarPickToken = null,
           )
         }
-        storedWork.closed(route.id)
+        storedWork.closed(edited.id)
       }
     }
   }

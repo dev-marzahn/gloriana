@@ -44,13 +44,17 @@ class BackStackTest {
     val opening = Opening.fresh(UuidV7IdFactory)
     listOf(
       CharacterRoute(Uuid.random()),
+      CharacterRoute(Uuid.random(), LibraryPageFrom.Chat),
       ConnectionRoute.Saved(Uuid.random()),
       ConnectionRoute.New(NewConnectionStart.FromNothing, opening),
       ModelSettingsRoute,
       PassphraseRoute,
       PresetRoute(Uuid.random()),
+      PresetRoute(Uuid.random(), LibraryPageFrom.Chat),
       PresetEntryRoute(Uuid.random(), Uuid.random()),
+      PresetEntryRoute(Uuid.random(), Uuid.random(), LibraryPageFrom.Chat),
       PersonaRoute.Saved(Uuid.random()),
+      PersonaRoute.Saved(Uuid.random(), LibraryPageFrom.Chat),
       PersonaRoute.New(opening),
       ShortcutButtonsRoute,
       ShortcutButtonRoute.Saved(Uuid.random()),
@@ -58,11 +62,16 @@ class BackStackTest {
       SummarySettingsRoute,
       SummaryRoute(Uuid.random()),
       LorebookRoute(Uuid.random()),
+      LorebookRoute(Uuid.random(), LibraryPageFrom.Chat),
       NewLorebookRoute(opening),
       LorebookEntryRoute(LorebookRoute(Uuid.random()), Uuid.random()),
+      LorebookEntryRoute(LorebookRoute(Uuid.random(), LibraryPageFrom.Chat), Uuid.random()),
       LorebookEntryRoute(NewLorebookRoute(opening), Uuid.random()),
     ).forEach(::assertSurvives)
-    WrapperPrompt.entries.forEach { assertSurvives(PresetWrapperRoute(Uuid.random(), it)) }
+    WrapperPrompt.entries.forEach {
+      assertSurvives(PresetWrapperRoute(Uuid.random(), it))
+      assertSurvives(PresetWrapperRoute(Uuid.random(), it, LibraryPageFrom.Chat))
+    }
     NewConnectionStart.choices.forEach { assertSurvives(ConnectionRoute.New(it, opening)) }
   }
 }

@@ -6,6 +6,7 @@ import dev.marzahn.gloriana.logic.personas.Persona
 import dev.marzahn.gloriana.logic.storage.UuidV7IdFactory
 import dev.marzahn.gloriana.ui.lists.ItemActivity
 import dev.marzahn.gloriana.ui.messages.AppMessages
+import dev.marzahn.gloriana.ui.navigation.LibraryPageFrom
 import dev.marzahn.gloriana.ui.navigation.Opening
 import dev.marzahn.gloriana.ui.testing.LiveLibrary
 import kotlinx.coroutines.CompletableDeferred
@@ -26,11 +27,12 @@ class PersonaCommandsTest {
     val sessions: PersonaSessions = library.koin.get()
     val commands: PersonaCommands = library.koin.get()
     val route = PersonaRoute.New(Opening.fresh(UuidV7IdFactory))
+    val edited = route.edited
 
-    fun named(name: String) = sessions.edit(route, null, PersonaIntent.SetName(name))
+    fun named(name: String) = sessions.edit(edited, null, PersonaIntent.SetName(name))
 
-    fun awaitSession(route: PersonaRoute, reached: (PersonaSession) -> Boolean) = runBlocking {
-      withTimeout(WAIT_MILLIS) { sessions.session(route).first(reached) }
+    fun awaitSession(edited: EditedPersona, reached: (PersonaSession) -> Boolean) = runBlocking {
+      withTimeout(WAIT_MILLIS) { sessions.session(edited).first(reached) }
     }
 
     fun awaitSavedMessage(): String = runBlocking {
@@ -47,9 +49,9 @@ class PersonaCommandsTest {
     named("Wren")
     library.writes.hold()
 
-    assertNull(commands.save(route))
-    assertTrue(sessions.current(route).isSaving)
-    assertNull(commands.save(route))
+    assertNull(commands.save(edited))
+    assertTrue(sessions.current(edited).isSaving)
+    assertNull(commands.save(edited))
     library.writes.release()
 
     awaitSavedMessage()
@@ -59,7 +61,7 @@ class PersonaCommandsTest {
   @Test
   fun aNewPersonaIsStoredUnderItsOpeningsIdSoItsAvatarKeepsItsColour() = withNewPersona {
     named("Wren")
-    commands.save(route)
+    commands.save(edited)
 
     awaitSavedMessage()
     assertEquals(route.opening.id, library.personas().single { it.fields.name == "Wren" }.id)
@@ -70,14 +72,14 @@ class PersonaCommandsTest {
   fun aNewPersonaLeftWhileSavingOffersNoDiscardAndIsStillSaved() = withNewPersona {
     named("Wren")
     library.writes.hold()
-    commands.save(route)
+    commands.save(edited)
 
-    assertFalse(sessions.current(route).losesEditsOnLeave)
-    sessions.closed(route)
+    assertFalse(sessions.current(edited).losesEditsOnLeave)
+    sessions.closed(edited)
     library.writes.release()
     awaitSavedMessage()
 
-    val left = sessions.current(route)
+    val left = sessions.current(edited)
     assertTrue(left.holdsNothing)
     assertFalse(left.saved)
     assertTrue(library.personas().any { it.fields.name == "Wren" })
@@ -86,7 +88,7 @@ class PersonaCommandsTest {
   @Test
   fun aPersonaWithUnsavedChangesCanStillBeAskedAboutDeleting() = withNewPersona {
     val wren = library.createdPersona("Wren")
-    val saved = PersonaRoute.Saved(wren.id)
+    val saved = EditedPersona.Stored(wren.id)
     sessions.edit(saved, wren.copy, PersonaIntent.SetName("Wren Ash"))
 
     commands.onStored.deletes.askToDelete(wren.id)
@@ -97,7 +99,7 @@ class PersonaCommandsTest {
   @Test
   fun aPersonaBeingSavedIsNeitherMadeTheDefaultNorAskedAboutDeleting() = withNewPersona {
     val wren = library.createdPersona("Wren")
-    val saved = PersonaRoute.Saved(wren.id)
+    val saved = EditedPersona.Stored(wren.id)
     sessions.edit(saved, wren.copy, PersonaIntent.SetName("Wren Ash"))
     library.writes.hold()
     commands.save(saved)
@@ -114,7 +116,7 @@ class PersonaCommandsTest {
   @Test
   fun aSavedPersonaOpensWithNoDraftAndItsFirstEditStartsOneFromTheStoredFields() = withNewPersona {
     val wren = library.createdPersona("Wren")
-    val saved = PersonaRoute.Saved(wren.id)
+    val saved = EditedPersona.Stored(wren.id)
 
     assertNull(sessions.current(saved).unsaved)
     sessions.edit(saved, wren.copy, PersonaIntent.SetNote("Met at the harbour"))
@@ -128,8 +130,8 @@ class PersonaCommandsTest {
   fun aBlankNameIsRefusedAndMarkedMissing() = withNewPersona {
     named("   ")
 
-    assertEquals(PersonaSaveRefusal.NoName, commands.save(route))
-    assertTrue(sessions.current(route).nameMissing)
+    assertEquals(PersonaSaveRefusal.NoName, commands.save(edited))
+    assertTrue(sessions.current(edited).nameMissing)
   }
 
   @Test
@@ -149,17 +151,17 @@ class PersonaCommandsTest {
         }
       }
 
-      commands.pickAvatar(route, null, slow)
+      commands.pickAvatar(edited, null, slow)
       runBlocking { withTimeout(WAIT_MILLIS) { opened.await() } }
-      sessions.closed(route)
+      sessions.closed(edited)
       release.complete(Unit)
       runBlocking {
         withTimeout(WAIT_MILLIS) { finished.await() }
         kotlinx.coroutines.delay(200)
       }
 
-      assertTrue(sessions.current(route).holdsNothing)
-      assertNull(sessions.current(route).unsaved?.draft?.fields?.avatar)
+      assertTrue(sessions.current(edited).holdsNothing)
+      assertNull(sessions.current(edited).unsaved?.draft?.fields?.avatar)
     }
   }
 
@@ -167,7 +169,7 @@ class PersonaCommandsTest {
   fun aLateAvatarPickAfterDiscardingASavedPageDoesNotApplyItsAvatar() = withNewPersona {
     TempAvatarFiles().use { files ->
       val wren = library.createdPersona("Wren")
-      val saved = PersonaRoute.Saved(wren.id)
+      val saved = EditedPersona.Stored(wren.id)
       val real = files.png("late.png", Color.BLUE)
       val opened = CompletableDeferred<Unit>()
       val release = CompletableDeferred<Unit>()
@@ -194,5 +196,16 @@ class PersonaCommandsTest {
       assertTrue(sessions.current(saved).holdsNothing)
       assertNull(sessions.current(saved).unsaved)
     }
+  }
+
+  @Test
+  fun aPersonaOpenedFromLibraryAndFromChatSharesOneSession() = withNewPersona {
+    val wren = library.createdPersona("Wren")
+    val fromLibrary = PersonaRoute.Saved(wren.id, LibraryPageFrom.Library)
+    val fromChat = PersonaRoute.Saved(wren.id, LibraryPageFrom.Chat)
+
+    assertEquals(fromLibrary.edited, fromChat.edited)
+    sessions.edit(fromChat.edited, wren.copy, PersonaIntent.SetName("Wren Ash"))
+    assertEquals("Wren Ash", sessions.current(fromLibrary.edited).unsaved?.draft?.fields?.name)
   }
 }

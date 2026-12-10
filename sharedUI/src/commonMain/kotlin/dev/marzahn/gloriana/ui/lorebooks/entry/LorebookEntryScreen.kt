@@ -35,7 +35,6 @@ import dev.marzahn.gloriana.ui.lorebooks.LorebookSaveNote
 import dev.marzahn.gloriana.ui.lorebooks.entriesInSendOrder
 import dev.marzahn.gloriana.ui.lorebooks.entryName
 import dev.marzahn.gloriana.ui.lorebooks.rememberLorebookPage
-import dev.marzahn.gloriana.ui.navigation.Destination
 import dev.marzahn.gloriana.ui.navigation.LocalShellNavigator
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.delete
@@ -53,7 +52,7 @@ internal fun LorebookEntryScreen(route: LorebookEntryRoute, modifier: Modifier =
   val viewModel = rememberLorebookPage(route)
   val characters: FilterCharactersViewModel = koinViewModel()
   val navigator = LocalShellNavigator.current
-  LaunchedEffect(viewModel) { viewModel.focusName.collect { navigator.pop(Destination.Library) } }
+  LaunchedEffect(viewModel) { viewModel.focusName.collect { navigator.pop(route.from.destination) } }
   val state by viewModel.state.collectAsStateWithLifecycle()
   val filterCharacters by characters.characters.collectAsStateWithLifecycle()
   val page = state as? LorebookPageState.Shown
@@ -61,7 +60,7 @@ internal fun LorebookEntryScreen(route: LorebookEntryRoute, modifier: Modifier =
   LorebookEntryContent(
     page?.let { shown -> entry?.let { EntryPage(shown, it) } },
     EntryPageActions(
-      onLeave = { navigator.pop(Destination.Library) },
+      onLeave = { navigator.pop(route.from.destination) },
       onIntent = viewModel::on,
       filterCharacters = filterCharacters,
     ),
