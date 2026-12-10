@@ -179,7 +179,7 @@ jobs:
           home_dir="$(mktemp -d)"
           log_file="$RUNNER_TEMP/appimage-smoke.log"
           HOME="$home_dir" XDG_CONFIG_HOME="$home_dir/.config" XDG_DATA_HOME="$home_dir/.local/share" \
-            xvfb-run --auto-servernum "$appimage" --appimage-extract-and-run >"$log_file" 2>&1 &
+            setsid xvfb-run --auto-servernum "$appimage" --appimage-extract-and-run >"$log_file" 2>&1 &
           pid=$!
           for _ in $(seq 1 10); do
             sleep 1
@@ -190,9 +190,21 @@ jobs:
               exit 1
             fi
           done
-          pkill -P "$pid" 2>/dev/null || true
-          kill "$pid" 2>/dev/null || true
+          kill -TERM -- "-$pid" 2>/dev/null || true
+          for _ in $(seq 1 20); do
+            if ! kill -0 -- "-$pid" 2>/dev/null; then
+              break
+            fi
+            sleep 0.5
+          done
+          kill -KILL -- "-$pid" 2>/dev/null || true
           wait "$pid" 2>/dev/null || true
+          for _ in $(seq 1 10); do
+            if ! kill -0 -- "-$pid" 2>/dev/null; then
+              break
+            fi
+            sleep 0.2
+          done
           rm -rf "$home_dir"
       - name: Check installer size limit
         shell: bash

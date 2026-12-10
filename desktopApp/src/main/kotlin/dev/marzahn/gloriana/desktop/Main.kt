@@ -44,17 +44,27 @@ private fun startJcefOrLog(jcefLifecycle: DesktopJcefLifecycle, problemLog: Prob
   }
 }
 
+private fun registerRuntimeShutdownHook(hook: Thread): () -> Unit {
+  val runtime = Runtime.getRuntime()
+  runtime.addShutdownHook(hook)
+  return { runCatching { runtime.removeShutdownHook(hook) } }
+}
+
 internal fun launchDesktopApp(
   jcefLifecycle: DesktopJcefLifecycle,
   problemLog: ProblemLog,
   registerQuitHandler: () -> Unit,
+  registerShutdownHook: (Thread) -> () -> Unit = ::registerRuntimeShutdownHook,
   runUi: () -> Unit,
 ) {
+  val shutdownHook = Thread({ runBlocking { jcefLifecycle.closeIfInitialized() } }, "gloriana-jcef-shutdown")
+  val unregisterShutdownHook = registerShutdownHook(shutdownHook)
   try {
     startJcefOrLog(jcefLifecycle, problemLog)
     registerQuitHandler()
     runUi()
   } finally {
+    unregisterShutdownHook()
     runBlocking { jcefLifecycle.closeIfInitialized() }
   }
 }

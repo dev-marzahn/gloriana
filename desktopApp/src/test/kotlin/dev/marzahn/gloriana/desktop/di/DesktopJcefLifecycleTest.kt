@@ -139,6 +139,47 @@ class DesktopJcefLifecycleTest {
     }
   }
 
+  @Test
+  fun launchDesktopAppRegistersAndRemovesJcefShutdownHook() {
+    var registeredHook: Thread? = null
+    var hookRemoved = false
+    val events = mutableListOf<String>()
+    val lifecycle = DesktopJcefLifecycle(
+      runtime = fakeRuntime(
+        onStart = { events += "jcef-start" },
+        onDispose = { events += "jcef-dispose" },
+      ),
+    )
+
+    launchDesktopApp(
+      jcefLifecycle = lifecycle,
+      problemLog = ProblemLog { _, _ -> error("unexpected problem log") },
+      registerQuitHandler = { events += "quit-handler" },
+      registerShutdownHook = { hook ->
+        registeredHook = hook
+        events += "hook-registered"
+        {
+          hookRemoved = true
+          events += "hook-removed"
+        }
+      },
+      runUi = {
+        events += "ui"
+        assertFalse(hookRemoved)
+      },
+    )
+
+    assertTrue(hookRemoved)
+    assertEquals(
+      listOf("hook-registered", "jcef-start", "quit-handler", "ui", "hook-removed", "jcef-dispose"),
+      events,
+    )
+
+    events.clear()
+    registeredHook!!.run()
+    assertEquals(listOf("jcef-dispose"), events)
+  }
+
   private fun fakeRuntime(
     onStart: () -> Unit = {},
     onDispose: () -> Unit = {},
