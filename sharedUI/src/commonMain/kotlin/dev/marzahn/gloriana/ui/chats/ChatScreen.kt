@@ -56,6 +56,7 @@ import dev.marzahn.gloriana.ui.files.SavedFileType
 import dev.marzahn.gloriana.ui.files.proposedFileName
 import dev.marzahn.gloriana.ui.files.rememberFileSaver
 import dev.marzahn.gloriana.ui.lorebooks.attach.LorebookChange
+import dev.marzahn.gloriana.ui.lorebooks.openLorebookFromChat
 import dev.marzahn.gloriana.ui.navigation.Destination
 import dev.marzahn.gloriana.ui.navigation.GuardUnsavedChanges
 import dev.marzahn.gloriana.ui.navigation.LocalScreenInsets
@@ -63,7 +64,9 @@ import dev.marzahn.gloriana.ui.navigation.LocalShellNavigator
 import dev.marzahn.gloriana.ui.navigation.Opening
 import dev.marzahn.gloriana.ui.navigation.ShellNavigator
 import dev.marzahn.gloriana.ui.navigation.UnsavedPage
+import dev.marzahn.gloriana.ui.personas.openPersonaFromChat
 import dev.marzahn.gloriana.ui.presets.openPreset
+import dev.marzahn.gloriana.ui.presets.openPresetFromChat
 import dev.marzahn.gloriana.ui.regexscripts.openRegexSetFromChat
 import dev.marzahn.gloriana.ui.rendering.links.MessageLinkHost
 import dev.marzahn.gloriana.ui.resources.Res
@@ -160,6 +163,8 @@ private class ChatNavigation(
   val onOpenSummarySettings: () -> Unit,
   val onOpenPreset: (Uuid) -> Unit,
   val onOpenRegexSet: (Uuid) -> Unit,
+  val onOpenItem: (PickerKind, Uuid) -> Unit,
+  val onOpenLorebook: (Uuid) -> Unit,
   val leaving: (() -> Unit) -> Unit,
 ) {
   companion object {
@@ -185,6 +190,16 @@ private class ChatNavigation(
       onOpenSummarySettings = { leaving { navigator.openSummarySettings() } },
       onOpenPreset = { presetId -> leaving { navigator.openPreset(presetId) } },
       onOpenRegexSet = { setId -> leaving { navigator.openRegexSetFromChat(setId) } },
+      onOpenItem = { kind, itemId ->
+        leaving {
+          when (kind) {
+            PickerKind.Persona -> navigator.openPersonaFromChat(itemId)
+            PickerKind.Connection -> navigator.openConnectionFromChat(itemId)
+            PickerKind.Preset -> navigator.openPresetFromChat(itemId)
+          }
+        }
+      },
+      onOpenLorebook = { lorebookId -> leaving { navigator.openLorebookFromChat(lorebookId) } },
       leaving = leaving,
     )
   }
@@ -287,17 +302,13 @@ private fun panelActions(
   onClose = { panel.close(standing) },
   onShow = { subpage -> navigation.leaving { panel.subpage = subpage } },
   onPick = { kind, id -> on(ChatIntent.Change(kind, id)) },
+  onOpenItem = navigation.onOpenItem,
   onAttachLorebook = { id -> on(ChatIntent.ChangeLorebook(id, LorebookChange.Attach)) },
   onDetachLorebook = { id -> on(ChatIntent.ChangeLorebook(id, LorebookChange.Detach)) },
+  onOpenLorebook = navigation.onOpenLorebook,
   onRename = { on(ChatIntent.AskToRename) },
-  onOpenSummary = {
-    panel.close(standing)
-    navigation.onOpenSummary()
-  },
-  onOpenContextLogs = {
-    panel.close(standing)
-    navigation.onOpenContextLogs()
-  },
+  onOpenSummary = navigation.onOpenSummary,
+  onOpenContextLogs = navigation.onOpenContextLogs,
   onExport = navigation.onExport,
   onDelete = { on(ChatIntent.AskToDelete) },
   onOpenCharacter = { characterId ->

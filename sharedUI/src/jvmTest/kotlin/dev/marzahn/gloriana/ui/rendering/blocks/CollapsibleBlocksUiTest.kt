@@ -45,12 +45,12 @@ import dev.marzahn.gloriana.ui.chats.MessageBody
 import dev.marzahn.gloriana.ui.chats.MessageLook
 import dev.marzahn.gloriana.ui.chats.MessageWorkUi
 import dev.marzahn.gloriana.ui.chats.NoteActions
-import dev.marzahn.gloriana.ui.chats.PanelActions
 import dev.marzahn.gloriana.ui.chats.PanelPlace
 import dev.marzahn.gloriana.ui.chats.ShownMessage
 import dev.marzahn.gloriana.ui.chats.SummaryNoteActions
 import dev.marzahn.gloriana.ui.chats.rememberChatTimes
 import dev.marzahn.gloriana.ui.chats.startedChat
+import dev.marzahn.gloriana.ui.chats.testPanelActions
 import dev.marzahn.gloriana.ui.lorebooks.attach.ChatLorebooks
 import dev.marzahn.gloriana.ui.rendering.pipeline.MessagePipeline
 import dev.marzahn.gloriana.ui.resources.Res
@@ -131,7 +131,7 @@ class CollapsibleBlocksUiTest {
     messages = BubbleActions({}, {}, {}, {}, {}, {}, onSetBlockOpen = onSetBlockOpen),
     composer = ComposerActions({}, {}, {}, {}, {}),
     notes = NoteActions({}, {}, {}, {}, {}, SummaryNoteActions({}, {}, {}, {}, {}, {})),
-    panel = { PanelActions({}, {}, {}, { _, _ -> }, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}) },
+    panel = { testPanelActions() },
     asks = AskActions({}, {}, {}, {}, {}, {}, {}, {}, { _, _ -> }),
     onRetryLoading = {},
   )

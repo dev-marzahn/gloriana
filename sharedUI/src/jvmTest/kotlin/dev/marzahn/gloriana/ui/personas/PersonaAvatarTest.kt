@@ -177,18 +177,18 @@ class PersonaAvatarTest {
       onAllNodes(hasText(getString(Res.string.save)) and hasClickAction()).onFirst().assertIsEnabled()
 
       val firstDraftHash = assertNotNull(
-        library.koin.get<PersonaSessions>().current(PersonaRoute.Saved(wren.id)).unsaved?.draft?.fields?.avatar,
+        library.koin.get<PersonaSessions>().current(EditedPersona.Stored(wren.id)).unsaved?.draft?.fields?.avatar,
       )
 
       nextFile = secondImage
       tapOnPage(Res.string.choose_image)
       waitUntil(timeoutMillis = WAIT_MILLIS) {
         val current = library.koin.get<PersonaSessions>()
-          .current(PersonaRoute.Saved(wren.id)).unsaved?.draft?.fields?.avatar
+          .current(EditedPersona.Stored(wren.id)).unsaved?.draft?.fields?.avatar
         current != null && current != firstDraftHash
       }
       val secondDraftHash = assertNotNull(
-        library.koin.get<PersonaSessions>().current(PersonaRoute.Saved(wren.id)).unsaved?.draft?.fields?.avatar,
+        library.koin.get<PersonaSessions>().current(EditedPersona.Stored(wren.id)).unsaved?.draft?.fields?.avatar,
       )
       assertNotEquals(firstDraftHash, secondDraftHash)
 

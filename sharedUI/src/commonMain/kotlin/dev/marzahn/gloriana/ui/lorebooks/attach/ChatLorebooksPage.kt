@@ -37,7 +37,12 @@ import kotlin.uuid.Uuid
 
 class ChatLorebooksShown(val lorebooks: ChatLorebooks, val personaName: String)
 
-class ChatLorebooksActions(val onBack: () -> Unit, val onAttach: () -> Unit, val onDetach: (Uuid) -> Unit)
+class ChatLorebooksActions(
+  val onBack: () -> Unit,
+  val onAttach: () -> Unit,
+  val onDetach: (Uuid) -> Unit,
+  val onEdit: (Uuid) -> Unit,
+)
 
 @Composable
 internal fun ColumnScope.ChatLorebooksPage(shown: ChatLorebooksShown, actions: ChatLorebooksActions) {
@@ -55,10 +60,18 @@ internal fun ColumnScope.ChatLorebooksPage(shown: ChatLorebooksShown, actions: C
     lorebooks.failure?.let { FailureNote(it) }
     ThisChatsGroup(lorebooks.thisChat, actions)
     lorebooks.fromCharacters.forEach { group ->
-      ReadOnlyGroup(stringResource(Res.string.chat_lorebooks_from, group.characterName), group.lorebooks)
+      ReadOnlyGroup(
+        stringResource(Res.string.chat_lorebooks_from, group.characterName),
+        group.lorebooks,
+        actions.onEdit,
+      )
     }
-    ReadOnlyGroup(stringResource(Res.string.chat_lorebooks_from_persona, shown.personaName), lorebooks.fromPersona)
-    ReadOnlyGroup(stringResource(Res.string.chat_lorebooks_everywhere), lorebooks.everywhere)
+    ReadOnlyGroup(
+      stringResource(Res.string.chat_lorebooks_from_persona, shown.personaName),
+      lorebooks.fromPersona,
+      actions.onEdit,
+    )
+    ReadOnlyGroup(stringResource(Res.string.chat_lorebooks_everywhere), lorebooks.everywhere, actions.onEdit)
     SubtleLine(stringResource(Res.string.chat_lorebooks_footer), Modifier.padding(top = spacing.s12))
   }
 }
@@ -68,7 +81,7 @@ private fun ThisChatsGroup(attached: List<LorebookItem>, actions: ChatLorebooksA
   GroupLabel(stringResource(Res.string.chat_lorebooks_this_chat), GlorianaTheme.spacing.s12)
   PanelFrame {
     attached.forEach { lorebook ->
-      FramedRow(lorebook) { actions.onDetach(lorebook.id) }
+      FramedRow(lorebook, onEdit = { actions.onEdit(lorebook.id) }, onDetach = { actions.onDetach(lorebook.id) })
       RowDivider()
     }
     AddRow(
@@ -80,22 +93,22 @@ private fun ThisChatsGroup(attached: List<LorebookItem>, actions: ChatLorebooksA
 }
 
 @Composable
-private fun ReadOnlyGroup(label: String, lorebooks: List<LorebookItem>) {
+private fun ReadOnlyGroup(label: String, lorebooks: List<LorebookItem>, onEdit: (Uuid) -> Unit) {
   if (lorebooks.isEmpty()) return
   GroupLabel(label, GlorianaTheme.spacing.s12)
   PanelFrame {
     lorebooks.forEachIndexed { index, lorebook ->
       if (index > 0) RowDivider()
-      FramedRow(lorebook, onDetach = null)
+      FramedRow(lorebook, onEdit = { onEdit(lorebook.id) }, onDetach = null)
     }
   }
 }
 
 @Composable
-private fun FramedRow(lorebook: LorebookItem, onDetach: (() -> Unit)?) {
+private fun FramedRow(lorebook: LorebookItem, onEdit: () -> Unit, onDetach: (() -> Unit)?) {
   val spacing = GlorianaTheme.spacing
   Column(Modifier.padding(horizontal = spacing.s16, vertical = spacing.s12)) {
-    AttachedRow(lorebook, fromItsFile = false, enabled = true, onDetach = onDetach)
+    ChatLorebookRow(lorebook, onEdit = onEdit, onDetach = onDetach)
   }
 }
 

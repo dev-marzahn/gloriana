@@ -21,7 +21,6 @@ import dev.marzahn.gloriana.ui.components.Mark
 import dev.marzahn.gloriana.ui.components.MenuItem
 import dev.marzahn.gloriana.ui.components.NotSavedCopy
 import dev.marzahn.gloriana.ui.components.NotSavedNote
-import dev.marzahn.gloriana.ui.components.PageBack
 import dev.marzahn.gloriana.ui.components.PageName
 import dev.marzahn.gloriana.ui.components.RetryNote
 import dev.marzahn.gloriana.ui.components.SaveButton
@@ -35,7 +34,7 @@ import dev.marzahn.gloriana.ui.itempages.leaveCopy
 import dev.marzahn.gloriana.ui.lists.ItemDeleteQuestion
 import dev.marzahn.gloriana.ui.lists.ItemNotDeletedNote
 import dev.marzahn.gloriana.ui.lists.ItemWork
-import dev.marzahn.gloriana.ui.navigation.Destination
+import dev.marzahn.gloriana.ui.navigation.LibraryPageFrom
 import dev.marzahn.gloriana.ui.navigation.LocalShellNavigator
 import dev.marzahn.gloriana.ui.navigation.SharedItem
 import dev.marzahn.gloriana.ui.resources.Res
@@ -84,7 +83,7 @@ internal fun rememberLorebookPage(route: LorebookPart): LorebookViewModel {
   val shown = state as? LorebookPageState.Shown
   val leavingCopy = shown?.let { leaveCopy(it.savedName, it.draft.name, NewLorebookLeaveCopy) }
   ItemPageEffects(
-    destination = Destination.Library,
+    destination = route.from.destination,
     route = route,
     shownRoute = shown?.route?.let(route::onPage),
     leaving = PageLeaving(
@@ -130,15 +129,15 @@ fun LorebookScreen(route: LorebookPageRoute, modifier: Modifier = Modifier) {
   }
   val saver = rememberFileSaver { target -> viewModel.on(LorebookIntent.Export(target)) }
   val actions = LorebookPageActions(
-    onBack = { navigator.pop(Destination.Library) },
+    onBack = { navigator.pop(route.from.destination) },
     onIntent = viewModel::on,
     onOpenEntry = { entryId ->
-      shown?.let { navigator.push(it.route.entryRoute(entryId), Destination.Library) }
+      shown?.let { navigator.push(it.route.entryRoute(entryId), route.from.destination) }
     },
-    onAddEntry = { viewModel.addEntry()?.let { navigator.push(it, Destination.Library) } },
+    onAddEntry = { viewModel.addEntry()?.let { navigator.push(it, route.from.destination) } },
     onExport = { shown?.savedName?.let(saver::chooseFor) },
   )
-  LorebookPageContent(state, actions, nameFocus, modifier)
+  LorebookPageContent(state, actions, nameFocus, modifier, route.from)
   shown?.stored?.let { stored ->
     LorebookDeleteQuestion(
       shown.session.work,
@@ -165,8 +164,9 @@ internal fun LorebookPageContent(
   actions: LorebookPageActions,
   nameFocus: FocusRequester,
   modifier: Modifier = Modifier,
+  from: LibraryPageFrom = LibraryPageFrom.Library,
 ) {
-  DetailPage(PageBack(stringResource(Res.string.back_to_lorebooks), actions.onBack), modifier) {
+  DetailPage(from.back(Res.string.back_to_lorebooks, actions.onBack), modifier) {
     when (state) {
       LorebookPageState.Loading, LorebookPageState.Gone -> DetailSkeleton(SkeletonHeader.Tile, buttons = 1)
       LorebookPageState.CouldNotLoad ->

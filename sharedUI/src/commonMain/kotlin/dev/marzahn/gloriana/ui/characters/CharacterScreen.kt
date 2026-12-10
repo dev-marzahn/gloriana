@@ -58,7 +58,7 @@ fun CharacterScreen(
   ItemPageEffects(
     destination = route.from.destination,
     route = route,
-    shownRoute = shown?.edited?.let(route.from::pageOf),
+    shownRoute = shown?.edited?.page(route.from),
     leaving = PageLeaving(
       copy = shown?.let { leaveCopy(it.stored?.character?.fields?.name, it.copy.name, NewCharacterLeaveCopy) },
       losesEdits = { viewModel.losesEditsOnLeave(route.edited) },

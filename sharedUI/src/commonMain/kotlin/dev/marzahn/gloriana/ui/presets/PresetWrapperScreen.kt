@@ -23,7 +23,6 @@ import dev.marzahn.gloriana.ui.components.PageTitle
 import dev.marzahn.gloriana.ui.components.Panel
 import dev.marzahn.gloriana.ui.components.Skeleton
 import dev.marzahn.gloriana.ui.components.SkeletonBlock
-import dev.marzahn.gloriana.ui.navigation.Destination
 import dev.marzahn.gloriana.ui.navigation.LocalShellNavigator
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.entry_text
@@ -42,7 +41,7 @@ fun PresetWrapperScreen(route: PresetWrapperRoute, modifier: Modifier = Modifier
   val navigator = LocalShellNavigator.current
   val state by viewModel.state.collectAsStateWithLifecycle()
   val page = state as? PresetPageState.Shown
-  val back = { navigator.pop(Destination.Library) }
+  val back = { navigator.pop(route.from.destination) }
   DetailPage(PageBack(page?.name.orEmpty(), back, BackButtonShown.OnEveryWidth), modifier) {
     if (page == null) {
       Skeleton { SkeletonBlock(Modifier.size(width = SkeletonLine, height = GlorianaTheme.spacing.s20)) }

@@ -382,22 +382,7 @@ class JavaScriptLevelAndOverridesTest {
       }
     }
     var page by mutableStateOf(activePage)
-    val actions = PanelActions(
-      onOpen = {},
-      onClose = {},
-      onShow = { subpage = it },
-      onPick = { _, _ -> },
-      onAttachLorebook = {},
-      onDetachLorebook = {},
-      onRename = {},
-      onOpenContextLogs = {},
-      onExport = {},
-      onDelete = {},
-      onOpenCharacter = {},
-      onOpenSummary = {},
-      onSetChatTierOverride = {},
-      onSetChatScriptsAllowed = {},
-    )
+    val actions = testPanelActions(onShow = { subpage = it })
     setContent {
       GlorianaTheme(WidthClass.of(400.dp)) {
         Column {

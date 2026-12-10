@@ -90,7 +90,7 @@ class ChatMessageRenderingTest {
     messages = BubbleActions({}, {}, onMessage, {}, {}, {}, { _, _ -> }),
     composer = ComposerActions({}, {}, {}, {}, {}),
     notes = NoteActions({}, {}, {}, {}, {}, SummaryNoteActions({}, {}, {}, {}, {}, {})),
-    panel = { PanelActions({}, {}, {}, { _, _ -> }, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}) },
+    panel = { testPanelActions() },
     asks = AskActions({}, {}, {}, {}, {}, {}, {}, {}, { _, _ -> }),
     onRetryLoading = {},
   )
