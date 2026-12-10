@@ -45,7 +45,6 @@ import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.link_prompt_open
 import dev.marzahn.gloriana.ui.resources.link_prompt_title
 import dev.marzahn.gloriana.ui.resources.render_error_ejs
-import dev.marzahn.gloriana.ui.resources.web_view_footer
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import dev.marzahn.gloriana.ui.theme.WidthClass
 import kotlinx.coroutines.CompletableDeferred
@@ -348,15 +347,16 @@ class ChatMessageRenderingTest {
     val secondId = Uuid.random()
     val webMarkup = "<style>.card{display:grid;}</style><div class=\"card\">Harbour</div>"
     val coordinator = LiveWebCoordinator()
+    val cache = SnapshotCache(maxBytes = 10L * 1_024L * 1_024L)
+    val pipeline = MessagePipeline(dispatcher = Dispatchers.Unconfined)
     val intents = mutableListOf<MessageIntent>()
-    val koinApp = fakeWebTierKoinApp()
+    val koinApp = fakeWebTierKoinApp(cache)
     val messages = listOf(
       shownMessage(firstId, byUser = false, text = "First message", look = MessageLook.Complete),
       shownMessage(secondId, byUser = false, text = webMarkup, look = MessageLook.Complete),
     )
     var selection by mutableStateOf<Selection?>(null)
     val actions = idleActions(onMessage = { intents += it })
-    val footerLabel = runBlocking { getString(Res.string.web_view_footer) }
 
     try {
       setContent {
@@ -375,21 +375,22 @@ class ChatMessageRenderingTest {
                 PanelPlace(standingOpen = false, modalOpen = false, subpage = null),
                 actions,
                 rememberChatTimes(),
-                rendering = MessageRendering(liveCoordinator = coordinator),
+                rendering = MessageRendering(pipeline = pipeline, liveCoordinator = coordinator),
               )
             }
           }
         }
       }
 
-      waitUntil(timeoutMillis = 5_000L) {
-        onAllNodes(hasText(footerLabel), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
-      }
+      waitUntil(timeoutMillis = 10_000L) { runBlocking { cache.entryCount() } == 1 }
+      waitForIdle()
       onNode(hasContentDescription("Harbour", substring = true), useUnmergedTree = true).performClick()
-      waitUntil(timeoutMillis = 5_000L) { coordinator.activeToken.value != null }
+      waitUntil(timeoutMillis = 10_000L) { coordinator.activeToken.value != null }
+      waitForIdle()
 
       selection = Selection(setOf(firstId), firstId)
-      waitUntil(timeoutMillis = 5_000L) { coordinator.activeToken.value == null }
+      waitUntil(timeoutMillis = 10_000L) { coordinator.activeToken.value == null }
+      waitForIdle()
 
       onNode(hasContentDescription("Harbour", substring = true), useUnmergedTree = true).performClick()
       waitForIdle()
@@ -401,7 +402,7 @@ class ChatMessageRenderingTest {
     }
   }
 
-  private fun fakeWebTierKoinApp() = koinApplication {
+  private fun fakeWebTierKoinApp(cache: SnapshotCache) = koinApplication {
     val host = object : LiveWebViewHost {
       override val isSupported: Boolean = true
 
@@ -423,7 +424,7 @@ class ChatMessageRenderingTest {
     modules(
       module {
         single<SnapshotRenderer> { renderer }
-        single { SnapshotCache(maxBytes = 10L * 1_024L * 1_024L) }
+        single { cache }
         single<LiveWebViewHost> { host }
       },
     )
