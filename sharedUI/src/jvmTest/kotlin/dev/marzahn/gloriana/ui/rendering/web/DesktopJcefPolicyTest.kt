@@ -257,6 +257,16 @@ class DesktopJcefPolicyTest {
   }
 
   @Test
+  fun parseScreenshotPngDecodesValidBase64AndRejectsInvalidInput() {
+    val decoded = assertNotNull(DesktopJcefConfig.parseScreenshotPng("""{"data":"AQID"}"""))
+    assertEquals(listOf<Byte>(1, 2, 3), decoded.toList())
+    assertNull(DesktopJcefConfig.parseScreenshotPng("""{"data":""}"""))
+    assertNull(DesktopJcefConfig.parseScreenshotPng("""{"data":"%%%not-base64%%%"}"""))
+    assertNull(DesktopJcefConfig.parseScreenshotPng("not-json"))
+    assertNull(DesktopJcefConfig.parseScreenshotPng(null))
+  }
+
+  @Test
   fun awaitTargetPaintRetriesAfterUndersizedFirstPaint() = runTest {
     val handler = DesktopOsrRenderHandler()
     var requests = 0
