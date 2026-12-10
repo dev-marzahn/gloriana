@@ -170,6 +170,7 @@ private fun DesktopLiveSessionEffect(
           withContext(Dispatchers.IO) { renderer.browser.setFocus(false) }
         },
         onStateChange = { latestStateChange(it) },
+        releasePolicy = LiveReleasePolicy.Reuse,
       )
     } finally {
       rawFrames.close()

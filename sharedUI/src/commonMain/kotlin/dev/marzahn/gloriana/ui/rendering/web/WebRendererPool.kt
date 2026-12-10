@@ -29,6 +29,8 @@ interface WebRendererPool<T : WebRenderer> {
 
   suspend fun release(renderer: T)
 
+  suspend fun discard(renderer: T)
+
   suspend fun close()
 }
 
@@ -119,6 +121,15 @@ class BoundedWebRendererPool<T : WebRenderer>(
       failure
     }
     if (resetFailure != null) throw resetFailure
+  }
+
+  override suspend fun discard(renderer: T) {
+    withContext(NonCancellable) {
+      val owned = lock.withLock { inUse.remove(renderer) }
+      if (!owned) return@withContext
+      permits.release()
+      renderer.destroy()
+    }
   }
 
   private suspend fun destroyAfterRelease(renderer: T, resetFailure: Throwable?) {

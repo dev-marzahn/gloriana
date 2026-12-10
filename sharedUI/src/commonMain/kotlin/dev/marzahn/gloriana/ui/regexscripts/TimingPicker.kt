@@ -225,12 +225,12 @@ internal fun TimingPickerDialog(
       color = colors.textMuted,
     )
     Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(spacing.s6)) {
-      GroupLabel(stringResource(Res.string.regex_timing_group_safe), spacing.s6)
+      GroupLabel(stringResource(Res.string.regex_timing_group_safe), 0.dp)
       SafeTimings.forEach { timing ->
         TimingOptionRow(timing, selected = timing == current) { choose(timing) }
       }
       RowDivider(Modifier.padding(vertical = spacing.s8))
-      GroupLabel(stringResource(Res.string.regex_timing_group_permanent), spacing.s6)
+      GroupLabel(stringResource(Res.string.regex_timing_group_permanent), 0.dp)
       PermanentWarningLine()
       PermanentTimings.forEach { timing ->
         TimingOptionRow(timing, selected = timing == current) { choose(timing) }

@@ -59,6 +59,7 @@ class AndroidLiveWebViewHost(
           withContext(mainDispatcher) { detachFromParent(renderer.webView) }
         },
         onStateChange = { latestCallback(it) },
+        releasePolicy = LiveReleasePolicy.Discard,
       )
     }
 

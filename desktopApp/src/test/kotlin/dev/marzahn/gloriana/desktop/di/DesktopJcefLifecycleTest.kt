@@ -160,6 +160,8 @@ class DesktopJcefLifecycleTest {
 
       override suspend fun release(renderer: DesktopWebRenderer) = Unit
 
+      override suspend fun discard(renderer: DesktopWebRenderer) = Unit
+
       override suspend fun close() {
         onClose()
       }

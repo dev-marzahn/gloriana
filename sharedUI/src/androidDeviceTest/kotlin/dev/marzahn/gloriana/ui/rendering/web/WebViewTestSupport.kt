@@ -48,6 +48,8 @@ import kotlin.time.Duration.Companion.seconds
 
 private val POLL_INTERVAL: Duration = 50.milliseconds
 private val LOAD_TIMEOUT: Duration = 15.seconds
+private val VISUAL_STATE_TIMEOUT: Duration = 5.seconds
+private const val VISUAL_STATE_REQUEST_ID = 1L
 private const val LOAD_PROGRESS_COMPLETE = 100
 private const val TRAP_BACKLOG = 8
 private const val TRAP_JOIN_TIMEOUT_MS = 1_000L
@@ -193,16 +195,33 @@ internal fun loadTestResource(path: String): String = checkNotNull(
   LiveWebViewEnvironment::class.java.getResourceAsStream(path),
 ) { "Missing test resource: $path" }.bufferedReader().use { it.readText() }
 
-internal fun buildWebPageFromMarkdown(markdown: String): WebPage {
+internal fun buildWebPageFromMarkdown(markdown: String, headStyle: String = ""): WebPage {
   val rendered = assertIs<RenderedMessage.Rendered>(MessagePipeline.renderStandalone(markdown))
   assertEquals(Tier.Web, rendered.tier)
-  return WebDocument.build(rendered.tree)
+  return WebDocument.build(rendered.tree, headStyle)
 }
 
 internal suspend fun WebView.evaluateJs(script: String): String? = withContext(Dispatchers.Main.immediate) {
   suspendCancellableCoroutine { continuation ->
     evaluateJavascript(script) { value ->
       if (continuation.isActive) continuation.resume(value)
+    }
+  }
+}
+
+internal suspend fun WebView.awaitVisualState() {
+  withContext(Dispatchers.Main.immediate) {
+    withTimeout(VISUAL_STATE_TIMEOUT) {
+      suspendCancellableCoroutine { continuation ->
+        postVisualStateCallback(
+          VISUAL_STATE_REQUEST_ID,
+          object : WebView.VisualStateCallback() {
+            override fun onComplete(requestId: Long) {
+              if (continuation.isActive) continuation.resume(Unit)
+            }
+          },
+        )
+      }
     }
   }
 }

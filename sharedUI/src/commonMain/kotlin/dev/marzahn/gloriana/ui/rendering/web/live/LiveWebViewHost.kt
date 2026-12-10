@@ -51,6 +51,11 @@ object UnsupportedLiveWebViewHost : LiveWebViewHost {
   ) = Unit
 }
 
+internal enum class LiveReleasePolicy {
+  Reuse,
+  Discard,
+}
+
 @Suppress("TooGenericExceptionCaught")
 internal suspend fun <T : WebRenderer> runPooledLiveSession(
   pool: WebRendererPool<T>,
@@ -59,6 +64,7 @@ internal suspend fun <T : WebRenderer> runPooledLiveSession(
   onReady: (T?) -> Unit,
   onCleanup: suspend (T) -> Unit,
   onStateChange: (LiveWebState) -> Unit,
+  releasePolicy: LiveReleasePolicy = LiveReleasePolicy.Reuse,
 ) {
   onStateChange(LiveWebState.Loading)
   val acquired = try {
@@ -87,7 +93,12 @@ internal suspend fun <T : WebRenderer> runPooledLiveSession(
     onReady(null)
     withContext(NonCancellable) {
       runCatching { onCleanup(acquired) }
-      runCatching { pool.release(acquired) }
+      runCatching {
+        when (releasePolicy) {
+          LiveReleasePolicy.Reuse -> pool.release(acquired)
+          LiveReleasePolicy.Discard -> pool.discard(acquired)
+        }
+      }
     }
   }
 }

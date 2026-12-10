@@ -13,6 +13,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
@@ -169,8 +170,11 @@ class RegexSetScreensTest {
       }
     }
 
+    val titleLeft = onNodeWithText("Timing").getUnclippedBoundsInRoot().left
     onNodeWithText("Keeps the saved chat").assertIsDisplayed()
+    assertEquals(titleLeft, onNodeWithText("Keeps the saved chat").getUnclippedBoundsInRoot().left)
     onNodeWithText("Rewrites the saved chat").assertIsDisplayed()
+    assertEquals(titleLeft, onNodeWithText("Rewrites the saved chat").getUnclippedBoundsInRoot().left)
     onNodeWithText("Receive").performClick()
 
     onNodeWithText("Rewrite saved messages?").assertIsDisplayed()

@@ -217,6 +217,38 @@ class LiveWebMessageTest {
   }
 
   @Test
+  fun `pooled live session with Discard policy destroys renderer instead of resetting`() = runBlocking {
+    var resetCount = 0
+    var destroyedCount = 0
+    val discardPool = BoundedWebRendererPool(capacity = 1) {
+      object : WebRenderer {
+        override val javaScriptEnabled: Boolean = false
+        override suspend fun load(page: WebPage, javaScriptRequested: Boolean, onLinkTap: ((String) -> Unit)?) = Unit
+        override suspend fun reset() {
+          resetCount++
+        }
+        override suspend fun destroy() {
+          destroyedCount++
+        }
+      }
+    }
+    val discardStates = mutableListOf<LiveWebState>()
+    runPooledLiveSession(
+      pool = discardPool,
+      prepare = {},
+      loadAndAwait = { false },
+      onReady = {},
+      onCleanup = {},
+      onStateChange = { discardStates += it },
+      releasePolicy = LiveReleasePolicy.Discard,
+    )
+    assertEquals(listOf(LiveWebState.Loading, LiveWebState.Failed), discardStates)
+    assertEquals(1, destroyedCount)
+    assertEquals(0, resetCount)
+    discardPool.close()
+  }
+
+  @Test
   fun `live host loading failure deactivates back to snapshot`() = runComposeUiTest {
     val loadGate = CompletableDeferred<Boolean>()
     val rendered = renderWeb(firstMarkup)

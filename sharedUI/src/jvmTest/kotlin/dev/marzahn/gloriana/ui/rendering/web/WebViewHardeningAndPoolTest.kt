@@ -176,6 +176,65 @@ class WebViewHardeningAndPoolTest {
     pool.release(second)
     pool.close()
   }
+
+  @Test
+  fun discardDestroysRendererFreesPermitAndSkipsReset() = runTest {
+    var created = 0
+    val pool = BoundedWebRendererPool(capacity = 1) {
+      created += 1
+      PooledTestRenderer(RecordingHardeningTarget())
+    }
+
+    val first = pool.acquire()
+    pool.discard(first)
+    assertTrue(first.destroyed)
+    assertEquals(0, first.resetCount)
+
+    pool.discard(first)
+    assertEquals(0, first.resetCount)
+
+    val second = pool.acquire()
+    assertEquals(2, created)
+    assertTrue(second !== first)
+    pool.release(second)
+    pool.discard(second)
+    assertEquals(1, second.resetCount)
+    assertTrue(!second.destroyed)
+    pool.close()
+  }
+
+  @Test
+  fun discardAfterCloseDestroysInUseRendererAndFreesPermit() = runTest {
+    val pool = BoundedWebRendererPool(capacity = 1) {
+      PooledTestRenderer(RecordingHardeningTarget())
+    }
+
+    val active = pool.acquire()
+    pool.close()
+    assertTrue(!active.destroyed)
+
+    pool.discard(active)
+    assertTrue(active.destroyed)
+    assertEquals(0, active.resetCount)
+  }
+
+  @Test
+  fun discardFreesPermitWhenDestroyThrows() = runTest {
+    var created = 0
+    val pool = BoundedWebRendererPool(capacity = 1) {
+      created += 1
+      PooledTestRenderer(RecordingHardeningTarget(), failOnDestroy = created == 1)
+    }
+
+    val first = pool.acquire()
+    assertFailsWith<IllegalStateException> { pool.discard(first) }
+    assertTrue(first.destroyed)
+
+    val second = pool.acquire()
+    assertEquals(2, created)
+    pool.release(second)
+    pool.close()
+  }
 }
 
 private class RecordingHardeningTarget : WebViewHardeningTarget {
