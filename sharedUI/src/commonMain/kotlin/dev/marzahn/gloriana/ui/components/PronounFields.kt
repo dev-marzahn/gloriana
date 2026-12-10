@@ -53,7 +53,6 @@ import org.jetbrains.compose.resources.stringResource
 
 private val PairedFieldWidth = 140.dp
 private val PairedPlaceholderWidth = 116.dp
-private val HelperGap = 4.dp
 
 private val PronounKeys = KeyboardOptions(capitalization = KeyboardCapitalization.None, autoCorrectEnabled = false)
 
@@ -151,7 +150,7 @@ private fun PronounGroup(
     }
     Spacer(Modifier.height(GlorianaTheme.spacing.s6))
     CellRow(forms, columns, Alignment.Top, field)
-    Spacer(Modifier.height(HelperGap))
+    Spacer(Modifier.height(FieldHintGap))
     CellRow(forms, columns, Alignment.Top) { form, cell ->
       val helper = owner.helper(form)
       Text(helper, cell.unheard(helper), style = type.bodySmall, color = colors.textSubtle, maxLines = 1)

@@ -262,7 +262,7 @@ private fun FieldEnd(
   }
 }
 
-private fun Modifier.drawnAt(size: Dp): Modifier = layout { measurable, _ ->
+internal fun Modifier.drawnAt(size: Dp): Modifier = layout { measurable, _ ->
   val placeable = measurable.measure(Constraints())
   val side = size.roundToPx()
   layout(side, side) { placeable.place((side - placeable.width) / 2, (side - placeable.height) / 2) }
@@ -315,6 +315,8 @@ fun LabelledField(
     FieldNote(hint, error)
   }
 }
+
+internal val FieldHintGap = 4.dp
 
 @Composable
 fun FieldNote(hint: AnnotatedString?, error: String?, modifier: Modifier = Modifier) {

@@ -44,10 +44,8 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.CustomAccessibilityAction
-import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
-import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
@@ -65,6 +63,7 @@ import dev.marzahn.gloriana.ui.components.AddRow
 import dev.marzahn.gloriana.ui.components.ListDensity
 import dev.marzahn.gloriana.ui.components.PanelFrame
 import dev.marzahn.gloriana.ui.components.PanelHeading
+import dev.marzahn.gloriana.ui.components.PoliteAnnouncement
 import dev.marzahn.gloriana.ui.lists.EdgeBand
 import dev.marzahn.gloriana.ui.lists.FastestScrollPerSecond
 import dev.marzahn.gloriana.ui.lists.ScrollEdge
@@ -372,14 +371,7 @@ private fun Announcement(rows: List<PresetRow>, moved: Uuid?) {
   val row = rows.firstOrNull { it.id == moved }
   val place = row?.let { rows.placeOf(it.id) }
   val text = if (row == null || place == null) null else announcement(row, place)
-  if (text != null) {
-    Box(
-      Modifier.size(0.dp).semantics {
-        liveRegion = LiveRegionMode.Polite
-        contentDescription = text
-      },
-    )
-  }
+  PoliteAnnouncement(text)
 }
 
 private fun unfoldedBy(rows: List<PresetRow>, id: Uuid, direction: MoveDirection): Set<String> {
