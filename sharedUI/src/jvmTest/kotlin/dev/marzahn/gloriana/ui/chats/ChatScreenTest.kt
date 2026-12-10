@@ -187,7 +187,7 @@ class ChatScreenTest {
 
   private fun ComposeUiTest.assertScrolledBack() {
     onNodeWithText(longChat.last().text.trim(), substring = true, useUnmergedTree = true).assertDoesNotExist()
-    onNodeWithText(text(Res.string.jump_to_latest)).assertExists()
+    onNodeWithContentDescription(text(Res.string.jump_to_latest)).assertExists()
   }
 
   @Test
@@ -498,7 +498,7 @@ class ChatScreenTest {
     chat.messages = longChat + sent
     waitForIdle()
     assertFullyShown(sent)
-    onNodeWithText(text(Res.string.jump_to_latest)).assertDoesNotExist()
+    onNodeWithContentDescription(text(Res.string.jump_to_latest)).assertDoesNotExist()
   }
 
   @Test
@@ -680,7 +680,7 @@ class ChatScreenTest {
       waitForIdle()
       val bottomAfter = streamingBodyBounds().bottom
       assertEquals(bottomBefore, bottomAfter)
-      onNodeWithText(text(Res.string.jump_to_latest)).assertDoesNotExist()
+      onNodeWithContentDescription(text(Res.string.jump_to_latest)).assertDoesNotExist()
     }
   }
 
@@ -698,7 +698,7 @@ class ChatScreenTest {
       val list = onNode(hasScrollToIndexAction())
       list.performTouchInput { swipeDown() }
       waitForIdle()
-      onNodeWithText(text(Res.string.jump_to_latest)).assertExists()
+      onNodeWithContentDescription(text(Res.string.jump_to_latest)).assertExists()
       val topBefore = streamingBodyBounds().top
 
       listOf(15, 18, 22).forEach { count ->
@@ -706,7 +706,7 @@ class ChatScreenTest {
         waitForIdle()
         val topAfter = streamingBodyBounds().top
         assertEquals(topBefore, topAfter)
-        onNodeWithText(text(Res.string.jump_to_latest)).assertExists()
+        onNodeWithContentDescription(text(Res.string.jump_to_latest)).assertExists()
       }
 
       mainClock.autoAdvance = false
@@ -733,14 +733,14 @@ class ChatScreenTest {
 
     repeat(8) { list.performTouchInput { swipeUp() } }
     waitForIdle()
-    onNodeWithText(text(Res.string.jump_to_latest)).assertDoesNotExist()
+    onNodeWithContentDescription(text(Res.string.jump_to_latest)).assertDoesNotExist()
 
     listOf(18, 22).forEach { count ->
       chat.messages = longChat + reply.copy(text = streamingParagraphs(count))
       waitForIdle()
       val bottomAfter = streamingBodyBounds().bottom
       assertEquals(pinnedBottom, bottomAfter)
-      onNodeWithText(text(Res.string.jump_to_latest)).assertDoesNotExist()
+      onNodeWithContentDescription(text(Res.string.jump_to_latest)).assertDoesNotExist()
     }
   }
 }

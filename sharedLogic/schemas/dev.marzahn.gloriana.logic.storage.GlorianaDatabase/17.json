@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "database": {
     "version": 17,
-    "identityHash": "c5b356d8161e18ed4f7a58a4d1485aaf",
+    "identityHash": "367c6d3d5be561a109754efa89f449b1",
     "entities": [
       {
         "tableName": "tombstones",
@@ -785,7 +785,7 @@
       },
       {
         "tableName": "personas",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` BLOB NOT NULL, `name` TEXT NOT NULL, `description` TEXT NOT NULL, `personaLabel` TEXT NOT NULL, `personaNote` TEXT NOT NULL, `position` INTEGER NOT NULL, `updatedAt` INTEGER NOT NULL, `pronoun_subject` TEXT, `pronoun_objective` TEXT, `pronoun_possessive` TEXT, `pronoun_possessivePronoun` TEXT, `pronoun_reflexive` TEXT, PRIMARY KEY(`id`))",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` BLOB NOT NULL, `name` TEXT NOT NULL, `description` TEXT NOT NULL, `personaLabel` TEXT NOT NULL, `personaNote` TEXT NOT NULL, `avatarHash` TEXT, `position` INTEGER NOT NULL, `updatedAt` INTEGER NOT NULL, `pronoun_subject` TEXT, `pronoun_objective` TEXT, `pronoun_possessive` TEXT, `pronoun_possessivePronoun` TEXT, `pronoun_reflexive` TEXT, PRIMARY KEY(`id`))",
         "fields": [
           {
             "fieldPath": "id",
@@ -816,6 +816,11 @@
             "columnName": "personaNote",
             "affinity": "TEXT",
             "notNull": true
+          },
+          {
+            "fieldPath": "avatarHash",
+            "columnName": "avatarHash",
+            "affinity": "TEXT"
           },
           {
             "fieldPath": "position",
@@ -1947,43 +1952,6 @@
         ]
       },
       {
-        "tableName": "regex_target_consent",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`targetKind` TEXT NOT NULL, `targetId` BLOB NOT NULL, `allowed` INTEGER NOT NULL, `updatedAt` INTEGER NOT NULL, PRIMARY KEY(`targetKind`, `targetId`))",
-        "fields": [
-          {
-            "fieldPath": "targetKind",
-            "columnName": "targetKind",
-            "affinity": "TEXT",
-            "notNull": true
-          },
-          {
-            "fieldPath": "targetId",
-            "columnName": "targetId",
-            "affinity": "BLOB",
-            "notNull": true
-          },
-          {
-            "fieldPath": "allowed",
-            "columnName": "allowed",
-            "affinity": "INTEGER",
-            "notNull": true
-          },
-          {
-            "fieldPath": "updatedAt",
-            "columnName": "updatedAt",
-            "affinity": "INTEGER",
-            "notNull": true
-          }
-        ],
-        "primaryKey": {
-          "autoGenerate": false,
-          "columnNames": [
-            "targetKind",
-            "targetId"
-          ]
-        }
-      },
-      {
         "tableName": "message_tier_overrides",
         "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` BLOB NOT NULL, `chatId` BLOB NOT NULL, `messageId` BLOB NOT NULL, `tier` TEXT NOT NULL, `updatedAt` INTEGER NOT NULL, PRIMARY KEY(`id`))",
         "fields": [
@@ -2203,7 +2171,7 @@
     ],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, 'c5b356d8161e18ed4f7a58a4d1485aaf')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '367c6d3d5be561a109754efa89f449b1')"
     ]
   }
 }

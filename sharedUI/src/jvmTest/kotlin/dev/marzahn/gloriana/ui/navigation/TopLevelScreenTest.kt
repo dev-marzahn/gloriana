@@ -48,6 +48,7 @@ import dev.marzahn.gloriana.ui.lists.Listing
 import dev.marzahn.gloriana.ui.lists.RowsShown
 import dev.marzahn.gloriana.ui.lorebooks.LorebooksActions
 import dev.marzahn.gloriana.ui.lorebooks.LorebooksContent
+import dev.marzahn.gloriana.ui.personas.PersonaItem
 import dev.marzahn.gloriana.ui.personas.PersonasActions
 import dev.marzahn.gloriana.ui.personas.PersonasContent
 import dev.marzahn.gloriana.ui.presets.PresetImportState
@@ -275,7 +276,7 @@ class TopLevelScreenTest {
 
   @Test
   fun compactKeepsTitleActionsAndKindTabsPinnedWhilePersonasListScrolls() = runComposeUiTest {
-    val personas = personaRows(ITEM_COUNT)
+    val personas = personaRows(ITEM_COUNT).map { PersonaItem(it, avatarPath = null) }
     show(WidthClass.Compact, PHONE_WIDTH) {
       PersonasContent(
         listing = Listing.Loaded(personas, defaultId = personas.first().id),

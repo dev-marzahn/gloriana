@@ -17,6 +17,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
@@ -26,6 +27,7 @@ import androidx.compose.ui.input.pointer.AwaitPointerEventScope
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.PointerId
+import androidx.compose.ui.input.pointer.PointerInputChange
 import androidx.compose.ui.input.pointer.PointerInputScope
 import androidx.compose.ui.input.pointer.changedToUpIgnoreConsumed
 import androidx.compose.ui.input.pointer.pointerHoverIcon
@@ -57,6 +59,22 @@ internal val ScrollEdge = 56.dp
 internal val FastestScrollPerSecond = 1200.dp
 
 internal class ReorderNews(val text: String, val serial: Int)
+
+internal sealed interface RowHit<K> {
+  val key: K
+
+  class Handle<K>(override val key: K) : RowHit<K>
+
+  class Body<K>(override val key: K) : RowHit<K>
+}
+
+private sealed interface PickUp {
+  class FromHandle(val initialY: Float) : PickUp
+
+  data object AfterLongPress : PickUp
+}
+
+private class SlopReached(val change: PointerInputChange, val deltaY: Float)
 
 internal interface RowMoves<K> {
   val lift: RowLift<K>
@@ -114,9 +132,7 @@ internal fun <K> ReorderHandle(rows: RowMoves<K>, key: K, modifier: Modifier = M
   ReorderCue(
     rows,
     key,
-    modifier
-      .pointerHoverIcon(PointerIcon.Hand)
-      .pointerInput(key, rows.enabled) { if (current.enabled) dragRow({ current }, key) },
+    modifier.pointerInput(key, rows.enabled) { if (current.enabled) dragRow({ current }, key) },
   )
 }
 
@@ -130,8 +146,10 @@ internal fun <K> ReorderCue(rows: RowMoves<K>, key: K, modifier: Modifier = Modi
   val label = stringResource(Res.string.reorder_move_row, rows.name(key))
   val actions = moveActions(rows, key)
   val width = if (GlorianaTheme.widthClass.pointerDense) PointerHandleWidth else TouchHandle
+  val pointer = if (rows.enabled) Modifier.pointerHoverIcon(PointerIcon.Hand) else Modifier
   Box(
     modifier
+      .then(pointer)
       .size(width, TouchHandle)
       .bringIntoViewRequester(bringIntoView)
       .focusRing(interaction, GlorianaTheme.shapes.control)
@@ -153,26 +171,47 @@ internal fun <K> ReorderCue(rows: RowMoves<K>, key: K, modifier: Modifier = Modi
   }
 }
 
-internal suspend fun <K> PointerInputScope.dragRowInList(rows: () -> RowMoves<K>, keyAt: (Float) -> K?) =
-  awaitEachGesture {
-    val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
-    val current = rows()
-    val key = if (current.enabled) keyAt(down.position.y) else null
-    if (key != null) {
-      val initialY = awaitPastSlop(down.id, viewConfiguration.touchSlop)
-      if (initialY != null) {
-        val now = rows()
-        now.lift.lift(key, now.arranged, withKeys = false)
-        now.lift.drag(initialY)
-        followDraggedPointer(down.id, key, rows)
+internal suspend fun <K> PointerInputScope.dragRowInList(
+  rows: () -> RowMoves<K>,
+  hitAt: (PointerId, Offset) -> RowHit<K>?,
+  onLongPressLift: () -> Unit = {},
+) = awaitEachGesture {
+  val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Final)
+  val current = rows()
+  val hit = if (current.enabled) hitAt(down.id, down.position) else null
+  val pickUp = hit?.let { awaitPickUp(down.id, it) }
+  if (hit != null && pickUp != null) {
+    val now = rows()
+    if (now.enabled) {
+      now.lift.lift(hit.key, now.arranged, withKeys = false)
+      when (pickUp) {
+        is PickUp.FromHandle -> now.lift.drag(pickUp.initialY)
+        PickUp.AfterLongPress -> onLongPressLift()
       }
+      followDraggedPointer(down.id, hit.key, rows)
+    }
+  }
+}
+
+private suspend fun <K> AwaitPointerEventScope.awaitPickUp(pointerId: PointerId, hit: RowHit<K>): PickUp? =
+  when (hit) {
+    is RowHit.Handle -> awaitSlop(pointerId, viewConfiguration.touchSlop)?.let {
+      it.change.consume()
+      PickUp.FromHandle(it.deltaY)
+    }
+    is RowHit.Body -> {
+      val timedOut = withTimeoutOrNull(viewConfiguration.longPressTimeoutMillis) {
+        awaitSlop(pointerId, viewConfiguration.touchSlop)
+        Unit
+      } == null
+      if (timedOut) PickUp.AfterLongPress else null
     }
   }
 
-private suspend fun AwaitPointerEventScope.awaitPastSlop(pointerId: PointerId, slop: Float): Float? {
+private suspend fun AwaitPointerEventScope.awaitSlop(pointerId: PointerId, slop: Float): SlopReached? {
   var overX = 0f
   var overY = 0f
-  var result: Float? = null
+  var hit: SlopReached? = null
   var waiting = true
   while (waiting) {
     val change = awaitPointerEvent(PointerEventPass.Initial).changes.firstOrNull { it.id == pointerId }
@@ -183,13 +222,12 @@ private suspend fun AwaitPointerEventScope.awaitPastSlop(pointerId: PointerId, s
       overX += delta.x
       overY += delta.y
       if (hypot(overX, overY) >= slop) {
-        change.consume()
-        result = overY
+        hit = SlopReached(change, overY)
         waiting = false
       }
     }
   }
-  return result
+  return hit
 }
 
 private suspend fun <K> AwaitPointerEventScope.followDraggedPointer(

@@ -4,8 +4,8 @@ import androidx.room.migration.Migration
 import androidx.sqlite.SQLiteConnection
 import androidx.sqlite.execSQL
 
-private const val WITH_ADVANCED_RENDERING = 16
-private const val WITH_REGEX_TARGET_CONSENT = 17
+private const val WITH_ADVANCED_RENDERING = 17
+private const val WITH_REGEX_TARGET_CONSENT = 18
 
 internal object AddRegexTargetConsent : Migration(WITH_ADVANCED_RENDERING, WITH_REGEX_TARGET_CONSENT) {
   override fun migrate(connection: SQLiteConnection) {

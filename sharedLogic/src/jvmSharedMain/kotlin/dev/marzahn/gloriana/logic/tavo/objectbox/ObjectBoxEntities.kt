@@ -42,6 +42,7 @@ internal fun decodePersona(id: Long, table: FlatBufferTable, entity: EntitySchem
     id = id,
     name = table.stringField(entity, "name"),
     description = table.stringField(entity, "description"),
+    avatar = table.stringField(entity, "avatar"),
   )
 }
 

@@ -4,8 +4,8 @@ import androidx.room.migration.Migration
 import androidx.sqlite.SQLiteConnection
 import androidx.sqlite.execSQL
 
-private const val WITH_REGEX_TARGET_CONSENT = 17
-private const val WITH_REGEX_SETS = 18
+private const val WITH_REGEX_TARGET_CONSENT = 18
+private const val WITH_REGEX_SETS = 19
 
 internal object ReplaceRegexScriptsWithSets : Migration(WITH_REGEX_TARGET_CONSENT, WITH_REGEX_SETS) {
   private val statements = listOf(

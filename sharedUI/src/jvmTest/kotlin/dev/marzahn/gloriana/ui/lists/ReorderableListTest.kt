@@ -18,6 +18,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.hapticfeedback.HapticFeedback
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.hasContentDescription
@@ -145,7 +148,11 @@ class ReorderableListTest {
   }
 
   private class InMemoryReordering(val stored: MutableStateFlow<List<Uuid>>) : Reordering {
+    var moves = 0
+      private set
+
     override suspend fun move(id: Uuid, to: Place): MoveResult {
+      moves++
       val without = stored.value.filterNot { it == id }
       val at = when (to) {
         Place.Last -> without.size
@@ -156,9 +163,19 @@ class ReorderableListTest {
     }
   }
 
+  private class RecordingHaptics : HapticFeedback {
+    val performed = mutableListOf<HapticFeedbackType>()
+
+    override fun performHapticFeedback(hapticFeedbackType: HapticFeedbackType) {
+      performed += hapticFeedbackType
+    }
+  }
+
   private class FifteenRows(
     val ids: List<Uuid>,
     val stored: MutableStateFlow<List<Uuid>>,
+    val reordering: InMemoryReordering,
+    val haptics: RecordingHaptics,
     val list: ReorderableList,
   )
 
@@ -167,23 +184,26 @@ class ReorderableListTest {
     val names = many.withIndex().associate { (index, id) -> id to "Row $index" }
     val stored = MutableStateFlow(many)
     val reordering = InMemoryReordering(stored)
+    val haptics = RecordingHaptics()
     val named = RowIdentity<Uuid>(id = { it }, name = { names.getValue(it) })
     var list: ReorderableList? = null
     var control: ReorderControl? = null
     setContent {
       Shown {
-        val scope = rememberCoroutineScope()
-        val moves = remember { UserOrderMoves(scope, reordering, stored) { it } }
-        val arranged by moves.arranged.collectAsStateWithLifecycle(many)
-        val shown = rememberReorderableList(moves) { it }
-        list = shown
-        control = shown.control(KIND, arranged.size)
-        Box(Modifier.size(360.dp, 360.dp)) {
-          ReorderableColumn(shown, arranged, named, PaddingValues()) {
-            reorderableRows { row, reorderRow ->
-              Row(reorderRow.modifier.fillMaxWidth().height(72.dp), verticalAlignment = Alignment.CenterVertically) {
-                reorderRow.avatar {}()
-                Text(names.getValue(row))
+        CompositionLocalProvider(LocalHapticFeedback provides haptics) {
+          val scope = rememberCoroutineScope()
+          val moves = remember { UserOrderMoves(scope, reordering, stored) { it } }
+          val arranged by moves.arranged.collectAsStateWithLifecycle(many)
+          val shown = rememberReorderableList(moves) { it }
+          list = shown
+          control = shown.control(KIND, arranged.size)
+          Box(Modifier.size(360.dp, 360.dp)) {
+            ReorderableColumn(shown, arranged, named, PaddingValues()) {
+              reorderableRows { row, reorderRow ->
+                Row(reorderRow.modifier.fillMaxWidth().height(72.dp), verticalAlignment = Alignment.CenterVertically) {
+                  reorderRow.avatar {}()
+                  Text(names.getValue(row))
+                }
               }
             }
           }
@@ -192,7 +212,7 @@ class ReorderableListTest {
     }
     runOnIdle { checkNotNull(control).onStart() }
     waitForIdle()
-    return FifteenRows(many, stored, checkNotNull(list))
+    return FifteenRows(many, stored, reordering, haptics, checkNotNull(list))
   }
 
   @Test
@@ -268,8 +288,9 @@ class ReorderableListTest {
   fun draggingTheFirstVisibleRowDownOneSlotDoesNotJumpTheScrollPosition() = runComposeUiTest {
     val fixture = showFifteenRows()
 
+    val firstHandle = hasContentDescription(getString(Res.string.reorder_move_row, "Row 0"))
     val rowPitch = with(density) { 72.dp.toPx() }
-    onNodeWithText("Row 0").performTouchInput {
+    onAllNodes(firstHandle).onFirst().performTouchInput {
       down(center)
       repeat(8) { moveBy(Offset(0f, rowPitch * 0.9f / 8f)) }
       up()
@@ -279,6 +300,100 @@ class ReorderableListTest {
     assertEquals(0, fixture.list.listState.firstVisibleItemIndex)
     assertEquals(fixture.ids[1], fixture.stored.value[0])
     assertEquals(fixture.ids[0], fixture.stored.value[1])
+  }
+
+  @Test
+  fun swipingARowsBodyInReorderModeScrollsALongListWithoutMovingTheRow() = runComposeUiTest {
+    val fixture = showFifteenRows()
+
+    onNodeWithText("Row 3").performTouchInput {
+      down(center)
+      repeat(10) { moveBy(Offset(0f, -24f)) }
+      up()
+    }
+    waitForIdle()
+
+    assertTrue(
+      fixture.list.listState.firstVisibleItemIndex > 0,
+      "swiping a row's body should scroll the list, at=${fixture.list.listState.firstVisibleItemIndex}",
+    )
+    assertEquals(fixture.ids, fixture.stored.value, "scrolling must not reorder the list")
+  }
+
+  @Test
+  fun longPressingARowsBodyAndDraggingMovesIt() = runComposeUiTest {
+    val fixture = showFifteenRows()
+
+    val rowPitch = with(density) { 72.dp.toPx() }
+    onNodeWithText("Row 0").performTouchInput {
+      down(center)
+      advanceEventTime(viewConfiguration.longPressTimeoutMillis + 100L)
+      repeat(8) { moveBy(Offset(0f, rowPitch * 1.2f / 8f)) }
+      up()
+    }
+    waitForIdle()
+
+    assertEquals(fixture.ids[1], fixture.stored.value[0])
+    assertEquals(fixture.ids[0], fixture.stored.value[1])
+  }
+
+  @Test
+  fun longPressingARowsBodyAndReleasingWithoutMovingPutsItBackWithoutSavingOrAnnouncing() = runComposeUiTest {
+    val fixture = showFifteenRows()
+
+    onNodeWithText("Row 0").performTouchInput {
+      down(center)
+      advanceEventTime(viewConfiguration.longPressTimeoutMillis + 100L)
+      up()
+    }
+    waitForIdle()
+
+    assertNull(fixture.list.lift.lifted)
+    assertEquals(0, fixture.reordering.moves)
+    assertNull(fixture.list.saved)
+    assertEquals(fixture.ids, fixture.stored.value)
+  }
+
+  @Test
+  fun releasingABodyPressBeforeLongPressTimeoutNeitherLiftsNorScrolls() = runComposeUiTest {
+    val fixture = showFifteenRows()
+
+    onNodeWithText("Row 0").performTouchInput {
+      down(center)
+      moveBy(Offset(0f, -2f))
+      advanceEventTime(viewConfiguration.longPressTimeoutMillis / 2)
+      up()
+    }
+    waitForIdle()
+
+    assertNull(fixture.list.lift.lifted)
+    assertEquals(0, fixture.list.listState.firstVisibleItemIndex)
+    assertEquals(0, fixture.list.listState.firstVisibleItemScrollOffset)
+    assertEquals(0, fixture.reordering.moves)
+    assertTrue(fixture.haptics.performed.isEmpty())
+  }
+
+  @Test
+  fun longPressingARowsBodyFiresLongPressHapticAndDraggingTheHandleDoesNot() = runComposeUiTest {
+    val fixture = showFifteenRows()
+    val firstHandle = hasContentDescription(getString(Res.string.reorder_move_row, "Row 0"))
+    val rowPitch = with(density) { 72.dp.toPx() }
+
+    onAllNodes(firstHandle).onFirst().performTouchInput {
+      down(center)
+      repeat(8) { moveBy(Offset(0f, rowPitch * 0.9f / 8f)) }
+      up()
+    }
+    waitForIdle()
+    assertTrue(fixture.haptics.performed.isEmpty(), "handle drag should not fire long-press haptic")
+
+    onNodeWithText("Row 1").performTouchInput {
+      down(center)
+      advanceEventTime(viewConfiguration.longPressTimeoutMillis + 100L)
+      up()
+    }
+    waitForIdle()
+    assertEquals(listOf(HapticFeedbackType.LongPress), fixture.haptics.performed)
   }
 
   @Test

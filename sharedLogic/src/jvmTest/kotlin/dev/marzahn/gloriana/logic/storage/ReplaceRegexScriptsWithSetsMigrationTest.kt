@@ -21,9 +21,9 @@ class ReplaceRegexScriptsWithSetsMigrationTest {
   lateinit var dataDirectory: Path
 
   @Test
-  fun aVersionSeventeenLibraryDropsOldRegexTablesAndStoresRegexSets() = runTest {
+  fun aVersionEighteenLibraryDropsOldRegexTablesAndStoresRegexSets() = runTest {
     val harness = MigrationHarness(dataDirectory)
-    harness.createAt(version = 17, ::seedOldRegexTables)
+    harness.createAt(version = 18, ::seedOldRegexTables)
     val chatId = Uuid.parseHex(CHAT)
     val set = RegexSet(
       id = UuidV7IdFactory.newId(),

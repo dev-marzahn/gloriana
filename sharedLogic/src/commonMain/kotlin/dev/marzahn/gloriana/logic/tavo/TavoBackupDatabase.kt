@@ -31,6 +31,7 @@ internal data class TavoPersonaRow(
   val id: Long,
   val name: String,
   val description: String,
+  val avatar: String,
 )
 
 internal data class TavoLorebookRow(

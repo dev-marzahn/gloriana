@@ -67,6 +67,7 @@ internal class SyntheticObjectBoxBuilder(
     val entity = schemas.getValue("Persona")
     val fb = buildFlatBuffer(entity.maxVoff) {
       i64(entity.voff("id"), row.id)
+      str(entity.voff("avatar"), row.avatar)
       str(entity.voff("name"), row.name)
       str(entity.voff("description"), row.description)
       bool(entity.voff("active"), active)
@@ -458,7 +459,7 @@ internal class SyntheticObjectBoxBuilder(
       SchemaDef(
         10,
         "Persona",
-        mapOf("id" to 4, "name" to 10, "description" to 12, "active" to 14, "recycledAt" to 18),
+        mapOf("id" to 4, "avatar" to 6, "name" to 10, "description" to 12, "active" to 14, "recycledAt" to 18),
         emptyMap(),
       ),
     )

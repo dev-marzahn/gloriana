@@ -1,9 +1,12 @@
 package dev.marzahn.gloriana.ui.personas
 
 import dev.marzahn.gloriana.logic.app.ApplicationScope
+import dev.marzahn.gloriana.logic.assets.AvatarPick
+import dev.marzahn.gloriana.logic.files.PickedFile
 import dev.marzahn.gloriana.logic.lorebook.AttachChanges
 import dev.marzahn.gloriana.logic.personas.PersonaRepository
 import dev.marzahn.gloriana.logic.personas.PersonaSaveResult
+import dev.marzahn.gloriana.ui.components.toAvatarError
 import dev.marzahn.gloriana.ui.lists.DefaultAndDelete
 import dev.marzahn.gloriana.ui.lists.LastDeleted
 import dev.marzahn.gloriana.ui.lists.ShippedDefaultLibrary
@@ -38,6 +41,18 @@ class PersonaCommands(
     messages,
     Res.string.snack_made_default_persona,
   )
+
+  fun pickAvatar(route: PersonaRoute, latestStored: PersonaCopy?, file: PickedFile) {
+    val token = sessions.beginAvatarPick(route) ?: return
+    scope.launch {
+      when (val pick = repository.pickAvatar(file)) {
+        is AvatarPick.Picked ->
+          sessions.finishAvatarPick(route, token, latestStored, PersonaIntent.SetAvatar(pick.avatar), null)
+        is AvatarPick.Failure ->
+          sessions.finishAvatarPick(route, token, latestStored, null, pick.toAvatarError(file.name))
+      }
+    }
+  }
 
   fun save(route: PersonaRoute): PersonaSaveRefusal? {
     val saves = sessions.saves(route)

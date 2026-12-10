@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -37,11 +38,12 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import dev.marzahn.gloriana.logic.rendering.storage.BlockKind
-import dev.marzahn.gloriana.ui.components.ButtonKind
-import dev.marzahn.gloriana.ui.components.ButtonSize
-import dev.marzahn.gloriana.ui.components.GlorianaButton
+import dev.marzahn.gloriana.ui.components.GlorianaIconButton
+import dev.marzahn.gloriana.ui.components.GlorianaTooltip
+import dev.marzahn.gloriana.ui.components.IconButtonKind
 import dev.marzahn.gloriana.ui.components.Skeleton
 import dev.marzahn.gloriana.ui.components.SkeletonBlock
+import dev.marzahn.gloriana.ui.components.iconButtonInset
 import dev.marzahn.gloriana.ui.rendering.pipeline.MessagePipeline
 import dev.marzahn.gloriana.ui.rendering.web.live.LiveWebCoordinator
 import dev.marzahn.gloriana.ui.resources.Res
@@ -149,7 +151,7 @@ internal fun ChatMessages(
       }
       if (newestFirst.isEmpty()) item(key = "no-greeting") { NoGreeting(context.speakerName) }
     }
-    if (!atLatest) JumpToLatest(list, Modifier.align(Alignment.BottomCenter).padding(bottom = spacing.s8))
+    if (!atLatest) JumpToLatestOverlay(list, gutter)
   }
 }
 
@@ -180,19 +182,26 @@ private fun PinLatestBeforeNextMeasureWhenOneArrives(list: LazyListState, atLate
 internal fun LazyListState.showLatestMessage() = requestScrollToItem(0)
 
 @Composable
-private fun JumpToLatest(list: LazyListState, modifier: Modifier = Modifier) {
+private fun BoxScope.JumpToLatestOverlay(list: LazyListState, gutter: Dp) {
   val scope = rememberCoroutineScope()
   val reducedMotion = GlorianaTheme.reducedMotion
-  GlorianaButton(
-    stringResource(Res.string.jump_to_latest),
-    onClick = {
-      scope.launch { if (reducedMotion) list.scrollToItem(0) else list.animateScrollToItem(0) }
-    },
-    modifier = modifier,
-    kind = ButtonKind.Secondary,
-    icon = Res.drawable.ic_arrow_downward_20,
-    size = ButtonSize.Medium,
-  )
+  val label = stringResource(Res.string.jump_to_latest)
+  Box(
+    Modifier
+      .align(Alignment.BottomEnd)
+      .padding(end = iconButtonInset(gutter), bottom = iconButtonInset(GlorianaTheme.spacing.s8)),
+  ) {
+    GlorianaTooltip(label) {
+      GlorianaIconButton(
+        Res.drawable.ic_arrow_downward_20,
+        label,
+        onClick = {
+          scope.launch { if (reducedMotion) list.scrollToItem(0) else list.animateScrollToItem(0) }
+        },
+        kind = IconButtonKind.Outlined,
+      )
+    }
+  }
 }
 
 @Composable

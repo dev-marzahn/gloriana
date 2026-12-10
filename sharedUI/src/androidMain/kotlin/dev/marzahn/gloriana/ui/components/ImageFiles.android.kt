@@ -1,4 +1,4 @@
-package dev.marzahn.gloriana.ui.characters
+package dev.marzahn.gloriana.ui.components
 
 import android.graphics.BitmapFactory
 import androidx.compose.ui.graphics.ImageBitmap

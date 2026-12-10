@@ -6,7 +6,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import dev.marzahn.gloriana.logic.personas.Persona
 import dev.marzahn.gloriana.logic.storage.IdFactory
 import dev.marzahn.gloriana.ui.components.AddRow
 import dev.marzahn.gloriana.ui.components.Avatar
@@ -81,13 +80,15 @@ fun PersonasLibrary(kindPicker: @Composable () -> Unit, modifier: Modifier = Mod
 }
 
 private val StoredPersonas = StoredRows(
-  RowIdentity<Persona>(Persona::id) { it.fields.name },
+  RowIdentity<PersonaItem>(PersonaItem::id) { it.persona.fields.name },
   PersonaDeletion,
-) { persona, work, onConfirm, onDismiss -> PersonaDeleteQuestion(work, persona.fields.name, onConfirm, onDismiss) }
+) { item, work, onConfirm, onDismiss ->
+  PersonaDeleteQuestion(work, item.persona.fields.name, onConfirm, onDismiss)
+}
 
 @Composable
 internal fun PersonasContent(
-  listing: Listing<Persona>,
+  listing: Listing<PersonaItem>,
   actions: PersonasActions,
   shown: RowsShown,
   kindPicker: @Composable () -> Unit,
@@ -116,7 +117,7 @@ internal fun PersonasContent(
 
 @Composable
 private fun PersonaRows(
-  listing: Listing<Persona>,
+  listing: Listing<PersonaItem>,
   actions: PersonasActions,
   shown: RowsShown,
   focus: DeleteFocus,
@@ -145,14 +146,14 @@ private fun PersonaRows(
       }
       is Listing.Loaded -> {
         rowWorkNotes(listing.rowsAtWork(StoredPersonas, shown.pageInDetail), StoredPersonas, actions.onRow)
-        reorderableRows { persona, row ->
+        reorderableRows { item, row ->
           PersonaRow(
-            persona,
-            RowState(persona.id == listing.defaultId, persona.id == shown.selected),
+            item,
+            RowState(item.id == listing.defaultId, item.id == shown.selected),
             density = density,
             row = row,
             actions = actions,
-            modifier = row.modifier.then(focusModifier(persona.id.toString())),
+            modifier = row.modifier.then(focusModifier(item.id.toString())),
           )
         }
         if (!reordering) {
@@ -176,26 +177,31 @@ private fun PersonaRows(
 
 @Composable
 private fun PersonaRow(
-  persona: Persona,
+  item: PersonaItem,
   state: RowState,
   density: ListDensity,
   row: ReorderRow,
   actions: PersonasActions,
   modifier: Modifier = Modifier,
 ) {
-  val fields = persona.fields
+  val fields = item.persona.fields
   ListRow(
     name = fields.name,
     line = fields.personaLabel.takeIf { it.isNotBlank() }?.let(RowLine::Plain),
-    onClick = row.onClick { actions.onOpen(persona.id) },
+    onClick = row.onClick { actions.onOpen(item.id) },
     modifier = modifier,
     selection = state.selection,
     density = density,
     nameMark = { DefaultMark(state.isDefault) },
-    trailing = row.trailing { StoredRowMenu(persona, state, StoredPersonas, actions.onRow) },
+    trailing = row.trailing { StoredRowMenu(item, state, StoredPersonas, actions.onRow) },
     avatar = row.avatar {
-      Avatar(persona.id, fields.name, if (density == ListDensity.Pane) AvatarSize.ListPane else AvatarSize.List)
+      Avatar(
+        item.id,
+        fields.name,
+        if (density == ListDensity.Pane) AvatarSize.ListPane else AvatarSize.List,
+        avatarPath = item.avatarPath,
+      )
     },
-    shared = SharedItem.persona(persona.id),
+    shared = SharedItem.persona(item.id),
   )
 }

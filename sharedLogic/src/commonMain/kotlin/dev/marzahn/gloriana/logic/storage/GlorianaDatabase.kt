@@ -38,6 +38,7 @@ import dev.marzahn.gloriana.logic.lorebook.storage.LorebookEntryEntity
 import dev.marzahn.gloriana.logic.lorebook.storage.LorebookPlacesDao
 import dev.marzahn.gloriana.logic.lorebook.storage.LorebookTimedStateDao
 import dev.marzahn.gloriana.logic.lorebook.storage.LorebookTimedStateEntity
+import dev.marzahn.gloriana.logic.personas.storage.AddPersonaAvatar
 import dev.marzahn.gloriana.logic.personas.storage.AddPersonas
 import dev.marzahn.gloriana.logic.personas.storage.PersonaDao
 import dev.marzahn.gloriana.logic.personas.storage.PersonaEntity
@@ -70,7 +71,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 
 internal const val DATABASE_FILE_NAME = "library.db"
-internal const val DATABASE_VERSION = 18
+internal const val DATABASE_VERSION = 19
 
 @Database(
   entities = [
@@ -163,6 +164,7 @@ internal val migrations: List<Migration> =
     AddLorebooksAndVariables,
     AddSnippets,
     StoreSnippetStaleMark,
+    AddPersonaAvatar,
     AddAdvancedRendering,
     AddRegexTargetConsent,
     ReplaceRegexScriptsWithSets,

@@ -1,7 +1,8 @@
 package dev.marzahn.gloriana.logic.characters
 
 import dev.marzahn.gloriana.logic.app.failingAs
-import dev.marzahn.gloriana.logic.assets.AssetWriteLock
+import dev.marzahn.gloriana.logic.assets.AvatarPick
+import dev.marzahn.gloriana.logic.assets.AvatarPicker
 import dev.marzahn.gloriana.logic.assets.isStorageFull
 import dev.marzahn.gloriana.logic.characters.storage.CharacterContent
 import dev.marzahn.gloriana.logic.characters.storage.CharacterEdit
@@ -12,19 +13,11 @@ import dev.marzahn.gloriana.logic.files.PickedFile
 import dev.marzahn.gloriana.logic.json.NoFields
 import dev.marzahn.gloriana.logic.lorebook.CharacterLorebookChanges
 import dev.marzahn.gloriana.logic.lorebook.storage.LorebookLinkSaves
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.IO
-import kotlinx.coroutines.withContext
 import kotlin.uuid.Uuid
-
-internal fun interface AvatarFiles {
-  fun store(file: PickedFile): AvatarPick
-}
 
 class CharacterSaves internal constructor(
   private val writes: CharacterWrites,
-  private val avatars: AvatarFiles,
-  private val assetLock: AssetWriteLock,
+  private val avatars: AvatarPicker,
   private val lorebookLinks: LorebookLinkSaves,
 ) {
   suspend fun save(
@@ -57,10 +50,7 @@ class CharacterSaves internal constructor(
     CharacterSaveResult.Saved(id)
   }
 
-  suspend fun pickAvatar(file: PickedFile): AvatarPick =
-    failingAs({ if (it.isStorageFull()) AvatarPick.StorageFull else AvatarPick.Failed }) {
-      assetLock.whileStoringFile { withContext(Dispatchers.IO) { avatars.store(file) } }
-    }
+  suspend fun pickAvatar(file: PickedFile): AvatarPick = avatars.pick(file)
 
   private suspend fun saving(draft: CharacterDraft, write: suspend () -> CharacterSaveResult): CharacterSaveResult =
     if (draft.nameMissing) {

@@ -199,7 +199,7 @@ class TavoReviewBlockersTest {
   @Test
   fun r1S10RealExtractLeftByInterruptedRunIsSweptAtNextStart() = runTest {
     val dbBytes = SyntheticObjectBoxBuilder().apply {
-      addPersona(TavoPersonaRow(1L, "Traveler", "desc"))
+      addPersona(TavoPersonaRow(1L, "Traveler", "desc", avatar = ""))
     }.build()
     val tbk = writeBackup(
       "extract-sweep.tbk",

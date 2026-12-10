@@ -6,17 +6,22 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.marzahn.gloriana.ui.components.Avatar
+import dev.marzahn.gloriana.ui.components.AvatarImageFiles
 import dev.marzahn.gloriana.ui.components.AvatarSize
 import dev.marzahn.gloriana.ui.components.DefaultDeletion
 import dev.marzahn.gloriana.ui.components.DefaultMark
 import dev.marzahn.gloriana.ui.components.DetailHeader
 import dev.marzahn.gloriana.ui.components.DetailPage
 import dev.marzahn.gloriana.ui.components.DetailSkeleton
+import dev.marzahn.gloriana.ui.components.FullScreenAvatar
 import dev.marzahn.gloriana.ui.components.NotSavedCopy
 import dev.marzahn.gloriana.ui.components.NotSavedNote
 import dev.marzahn.gloriana.ui.components.PageBack
@@ -25,6 +30,7 @@ import dev.marzahn.gloriana.ui.components.RefusedAsDefaultCopy
 import dev.marzahn.gloriana.ui.components.RetryNote
 import dev.marzahn.gloriana.ui.components.SaveButton
 import dev.marzahn.gloriana.ui.components.SkeletonHeader
+import dev.marzahn.gloriana.ui.files.FilePickerFactory
 import dev.marzahn.gloriana.ui.itempages.ItemPageEffects
 import dev.marzahn.gloriana.ui.itempages.NewItemLeaveCopy
 import dev.marzahn.gloriana.ui.itempages.NewItemMessage
@@ -82,7 +88,12 @@ fun PersonaScreen(route: PersonaRoute, modifier: Modifier = Modifier) {
   val viewModel: PersonaViewModel = koinViewModel()
   val navigator = LocalShellNavigator.current
   val sessions: PersonaSessions = koinInject()
+  val pickerFactory: FilePickerFactory = koinInject()
   val nameFocus = remember { FocusRequester() }
+  var enlarged by rememberSaveable { mutableStateOf(false) }
+  val avatarPicker = pickerFactory.rememberPicker(AvatarImageFiles) { files ->
+    files.firstOrNull()?.let { viewModel.on(PersonaIntent.PickAvatar(it)) }
+  }
   LaunchedEffect(viewModel, route) { viewModel.show(route) }
   LaunchedEffect(viewModel) { viewModel.focusName.collect { nameFocus.requestFocus() } }
   val state by viewModel.state.collectAsStateWithLifecycle()
@@ -99,7 +110,12 @@ fun PersonaScreen(route: PersonaRoute, modifier: Modifier = Modifier) {
     onClose = { sessions.closed(route) },
     gone = state == PersonaPageState.Gone,
   )
-  val actions = PersonaPageActions(onBack = { navigator.pop(Destination.Library) }, onIntent = viewModel::on)
+  val actions = PersonaPageActions(
+    onBack = { navigator.pop(Destination.Library) },
+    onIntent = viewModel::on,
+    onAvatar = { enlarged = true },
+    onChooseAvatar = avatarPicker::pick,
+  )
   PersonaPageContent(state, actions, nameFocus, modifier)
   shown?.let { page ->
     PersonaDeleteQuestion(
@@ -108,6 +124,9 @@ fun PersonaScreen(route: PersonaRoute, modifier: Modifier = Modifier) {
       onConfirm = { viewModel.on(PersonaIntent.ConfirmDelete) },
       onDismiss = { viewModel.on(PersonaIntent.CancelDelete) },
     )
+    page.avatarPath?.let { path ->
+      if (enlarged) FullScreenAvatar(page.displayName(), path) { enlarged = false }
+    }
   }
 }
 
@@ -127,20 +146,34 @@ internal fun PersonaPageContent(
         }
       PersonaPageState.LorebooksNotLoaded -> LorebooksNotLoadedNote { actions.onIntent(PersonaIntent.Retry) }
       is PersonaPageState.Shown -> {
-        Header(state, actions.onIntent)
+        Header(state, actions)
         SaveButton(state.session.isSaving, state.canSave, { actions.onIntent(PersonaIntent.Save) })
         Outcome(state, actions.onIntent)
-        PersonaPanels(state, PersonaFieldEditing(nameFocus, actions.onIntent))
+        PersonaPanels(state, PersonaFieldEditing(nameFocus, actions.onIntent, actions.onChooseAvatar))
       }
     }
   }
 }
 
 @Composable
-private fun Header(page: PersonaPageState.Shown, onIntent: (PersonaIntent) -> Unit) {
-  val shownName = page.fields.name.ifBlank { page.savedName }
+private fun PersonaPageState.Shown.displayName(): String =
+  shownName.ifBlank { stringResource(Res.string.new_persona) }
+
+@Composable
+private fun Header(page: PersonaPageState.Shown, actions: PersonaPageActions) {
+  val shownName = page.shownName
+  val fullScreenName = page.displayName()
   DetailHeader(
-    tile = { Avatar(page.route.avatarId, shownName, AvatarSize.Header) },
+    tile = {
+      Avatar(
+        page.route.avatarId,
+        shownName,
+        AvatarSize.Header,
+        avatarPath = page.avatarPath,
+        fullScreenName = fullScreenName,
+        onOpenFullScreen = actions.onAvatar,
+      )
+    },
     name = PageName.of(shownName, stringResource(Res.string.new_persona)),
     meta = {
       if (page.stored == null) {
@@ -154,7 +187,7 @@ private fun Header(page: PersonaPageState.Shown, onIntent: (PersonaIntent) -> Un
     },
     shared = page.stored?.persona?.id?.let(SharedItem::persona),
     actions = {
-      if (page.stored != null) PersonaMoreMenu(page, onIntent)
+      if (page.stored != null) PersonaMoreMenu(page, actions.onIntent)
     },
   )
 }

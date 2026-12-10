@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "database": {
     "version": 18,
-    "identityHash": "7902bcbad1e8676f25b75c5084e89931",
+    "identityHash": "4906c99a86f29bcbf0761e90515b168e",
     "entities": [
       {
         "tableName": "tombstones",
@@ -785,7 +785,7 @@
       },
       {
         "tableName": "personas",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` BLOB NOT NULL, `name` TEXT NOT NULL, `description` TEXT NOT NULL, `personaLabel` TEXT NOT NULL, `personaNote` TEXT NOT NULL, `position` INTEGER NOT NULL, `updatedAt` INTEGER NOT NULL, `pronoun_subject` TEXT, `pronoun_objective` TEXT, `pronoun_possessive` TEXT, `pronoun_possessivePronoun` TEXT, `pronoun_reflexive` TEXT, PRIMARY KEY(`id`))",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` BLOB NOT NULL, `name` TEXT NOT NULL, `description` TEXT NOT NULL, `personaLabel` TEXT NOT NULL, `personaNote` TEXT NOT NULL, `avatarHash` TEXT, `position` INTEGER NOT NULL, `updatedAt` INTEGER NOT NULL, `pronoun_subject` TEXT, `pronoun_objective` TEXT, `pronoun_possessive` TEXT, `pronoun_possessivePronoun` TEXT, `pronoun_reflexive` TEXT, PRIMARY KEY(`id`))",
         "fields": [
           {
             "fieldPath": "id",
@@ -816,6 +816,11 @@
             "columnName": "personaNote",
             "affinity": "TEXT",
             "notNull": true
+          },
+          {
+            "fieldPath": "avatarHash",
+            "columnName": "avatarHash",
+            "affinity": "TEXT"
           },
           {
             "fieldPath": "position",
@@ -1757,62 +1762,9 @@
         ]
       },
       {
-        "tableName": "regex_sets",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` BLOB NOT NULL, `name` TEXT NOT NULL, `position` INTEGER NOT NULL, `updatedAt` INTEGER NOT NULL, PRIMARY KEY(`id`))",
+        "tableName": "regex_scripts",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`position` INTEGER NOT NULL, `updatedAt` INTEGER NOT NULL, `id` BLOB NOT NULL, `sourceId` TEXT, `scriptName` TEXT NOT NULL, `findRegex` TEXT NOT NULL, `replaceString` TEXT NOT NULL, `trimStrings` TEXT NOT NULL, `placement` TEXT NOT NULL, `disabled` INTEGER NOT NULL, `markdownOnly` INTEGER NOT NULL, `promptOnly` INTEGER NOT NULL, `runOnEdit` INTEGER NOT NULL, `substituteRegex` INTEGER NOT NULL, `minDepth` INTEGER, `maxDepth` INTEGER, `scopes` TEXT NOT NULL, `extra` TEXT NOT NULL, PRIMARY KEY(`id`))",
         "fields": [
-          {
-            "fieldPath": "id",
-            "columnName": "id",
-            "affinity": "BLOB",
-            "notNull": true
-          },
-          {
-            "fieldPath": "name",
-            "columnName": "name",
-            "affinity": "TEXT",
-            "notNull": true
-          },
-          {
-            "fieldPath": "position",
-            "columnName": "position",
-            "affinity": "INTEGER",
-            "notNull": true
-          },
-          {
-            "fieldPath": "updatedAt",
-            "columnName": "updatedAt",
-            "affinity": "INTEGER",
-            "notNull": true
-          }
-        ],
-        "primaryKey": {
-          "autoGenerate": false,
-          "columnNames": [
-            "id"
-          ]
-        },
-        "indices": [
-          {
-            "name": "index_regex_sets_position",
-            "unique": false,
-            "columnNames": [
-              "position"
-            ],
-            "orders": [],
-            "createSql": "CREATE INDEX IF NOT EXISTS `index_regex_sets_position` ON `${TABLE_NAME}` (`position`)"
-          }
-        ]
-      },
-      {
-        "tableName": "regex_set_scripts",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`setId` BLOB NOT NULL, `position` INTEGER NOT NULL, `updatedAt` INTEGER NOT NULL, `id` BLOB NOT NULL, `sourceId` TEXT, `scriptName` TEXT NOT NULL, `findRegex` TEXT NOT NULL, `replaceString` TEXT NOT NULL, `trimStrings` TEXT NOT NULL, `placement` TEXT NOT NULL, `disabled` INTEGER NOT NULL, `markdownOnly` INTEGER NOT NULL, `promptOnly` INTEGER NOT NULL, `runOnEdit` INTEGER NOT NULL, `substituteRegex` INTEGER NOT NULL, `minDepth` INTEGER, `maxDepth` INTEGER, `summarisationOnly` INTEGER NOT NULL, `extra` TEXT NOT NULL, PRIMARY KEY(`id`), FOREIGN KEY(`setId`) REFERENCES `regex_sets`(`id`) ON UPDATE NO ACTION ON DELETE NO ACTION )",
-        "fields": [
-          {
-            "fieldPath": "setId",
-            "columnName": "setId",
-            "affinity": "BLOB",
-            "notNull": true
-          },
           {
             "fieldPath": "position",
             "columnName": "position",
@@ -1907,9 +1859,9 @@
             "affinity": "INTEGER"
           },
           {
-            "fieldPath": "script.summarisationOnly",
-            "columnName": "summarisationOnly",
-            "affinity": "INTEGER",
+            "fieldPath": "script.scopes",
+            "columnName": "scopes",
+            "affinity": "TEXT",
             "notNull": true
           },
           {
@@ -1927,22 +1879,71 @@
         },
         "indices": [
           {
-            "name": "index_regex_set_scripts_setId",
+            "name": "index_regex_scripts_position",
             "unique": false,
             "columnNames": [
-              "setId"
+              "position"
             ],
             "orders": [],
-            "createSql": "CREATE INDEX IF NOT EXISTS `index_regex_set_scripts_setId` ON `${TABLE_NAME}` (`setId`)"
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_regex_scripts_position` ON `${TABLE_NAME}` (`position`)"
+          }
+        ]
+      },
+      {
+        "tableName": "regex_script_links",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`scriptId` BLOB NOT NULL, `targetKind` TEXT NOT NULL, `targetId` BLOB NOT NULL, `updatedAt` INTEGER NOT NULL, PRIMARY KEY(`scriptId`, `targetKind`, `targetId`), FOREIGN KEY(`scriptId`) REFERENCES `regex_scripts`(`id`) ON UPDATE NO ACTION ON DELETE NO ACTION )",
+        "fields": [
+          {
+            "fieldPath": "scriptId",
+            "columnName": "scriptId",
+            "affinity": "BLOB",
+            "notNull": true
+          },
+          {
+            "fieldPath": "targetKind",
+            "columnName": "targetKind",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "targetId",
+            "columnName": "targetId",
+            "affinity": "BLOB",
+            "notNull": true
+          },
+          {
+            "fieldPath": "updatedAt",
+            "columnName": "updatedAt",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "scriptId",
+            "targetKind",
+            "targetId"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_regex_script_links_targetId",
+            "unique": false,
+            "columnNames": [
+              "targetId"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_regex_script_links_targetId` ON `${TABLE_NAME}` (`targetId`)"
           }
         ],
         "foreignKeys": [
           {
-            "table": "regex_sets",
+            "table": "regex_scripts",
             "onDelete": "NO ACTION",
             "onUpdate": "NO ACTION",
             "columns": [
-              "setId"
+              "scriptId"
             ],
             "referencedColumns": [
               "id"
@@ -1951,24 +1952,24 @@
         ]
       },
       {
-        "tableName": "chat_regex_sets",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`chatId` BLOB NOT NULL, `setId` BLOB NOT NULL, `attachedAt` INTEGER NOT NULL, `updatedAt` INTEGER NOT NULL, PRIMARY KEY(`chatId`, `setId`), FOREIGN KEY(`setId`) REFERENCES `regex_sets`(`id`) ON UPDATE NO ACTION ON DELETE NO ACTION )",
+        "tableName": "regex_target_consent",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`targetKind` TEXT NOT NULL, `targetId` BLOB NOT NULL, `allowed` INTEGER NOT NULL, `updatedAt` INTEGER NOT NULL, PRIMARY KEY(`targetKind`, `targetId`))",
         "fields": [
           {
-            "fieldPath": "chatId",
-            "columnName": "chatId",
+            "fieldPath": "targetKind",
+            "columnName": "targetKind",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "targetId",
+            "columnName": "targetId",
             "affinity": "BLOB",
             "notNull": true
           },
           {
-            "fieldPath": "setId",
-            "columnName": "setId",
-            "affinity": "BLOB",
-            "notNull": true
-          },
-          {
-            "fieldPath": "attachedAt",
-            "columnName": "attachedAt",
+            "fieldPath": "allowed",
+            "columnName": "allowed",
             "affinity": "INTEGER",
             "notNull": true
           },
@@ -1982,44 +1983,10 @@
         "primaryKey": {
           "autoGenerate": false,
           "columnNames": [
-            "chatId",
-            "setId"
+            "targetKind",
+            "targetId"
           ]
-        },
-        "indices": [
-          {
-            "name": "index_chat_regex_sets_setId",
-            "unique": false,
-            "columnNames": [
-              "setId"
-            ],
-            "orders": [],
-            "createSql": "CREATE INDEX IF NOT EXISTS `index_chat_regex_sets_setId` ON `${TABLE_NAME}` (`setId`)"
-          },
-          {
-            "name": "index_chat_regex_sets_chatId_attachedAt",
-            "unique": false,
-            "columnNames": [
-              "chatId",
-              "attachedAt"
-            ],
-            "orders": [],
-            "createSql": "CREATE INDEX IF NOT EXISTS `index_chat_regex_sets_chatId_attachedAt` ON `${TABLE_NAME}` (`chatId`, `attachedAt`)"
-          }
-        ],
-        "foreignKeys": [
-          {
-            "table": "regex_sets",
-            "onDelete": "NO ACTION",
-            "onUpdate": "NO ACTION",
-            "columns": [
-              "setId"
-            ],
-            "referencedColumns": [
-              "id"
-            ]
-          }
-        ]
+        }
       },
       {
         "tableName": "message_tier_overrides",
@@ -2241,7 +2208,7 @@
     ],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '7902bcbad1e8676f25b75c5084e89931')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '4906c99a86f29bcbf0761e90515b168e')"
     ]
   }
 }

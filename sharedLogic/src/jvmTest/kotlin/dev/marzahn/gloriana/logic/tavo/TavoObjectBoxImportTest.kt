@@ -1,6 +1,7 @@
 package dev.marzahn.gloriana.logic.tavo
 
 import dev.marzahn.gloriana.logic.app.ApplicationScope
+import dev.marzahn.gloriana.logic.assets.AvatarPick
 import dev.marzahn.gloriana.logic.assets.CacheDirectory
 import dev.marzahn.gloriana.logic.characters.AlreadyInLibraryAnswer
 import dev.marzahn.gloriana.logic.characters.AlreadyInLibraryChoice
@@ -10,10 +11,12 @@ import dev.marzahn.gloriana.logic.characters.DesktopPickedFile
 import dev.marzahn.gloriana.logic.characters.ImportHold
 import dev.marzahn.gloriana.logic.characters.StoredCharacter
 import dev.marzahn.gloriana.logic.chat.MessageRole
+import dev.marzahn.gloriana.logic.files.CorpusFile
 import dev.marzahn.gloriana.logic.lorebook.AttachTarget
 import dev.marzahn.gloriana.logic.lorebook.DepthRole
 import dev.marzahn.gloriana.logic.lorebook.EntryPosition
 import dev.marzahn.gloriana.logic.lorebook.KeyLogic
+import dev.marzahn.gloriana.logic.personas.PersonaFields
 import dev.marzahn.gloriana.logic.presets.EntryPlacement
 import dev.marzahn.gloriana.logic.presets.EntryRole
 import dev.marzahn.gloriana.logic.presets.PresetEntry
@@ -42,6 +45,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.uuid.Uuid
 
@@ -88,7 +92,7 @@ class TavoObjectBoxImportTest {
   @Test
   fun supportsSixteenKiBPageSize() = runTest {
     val dbBytes = SyntheticObjectBoxBuilder(pageSize = 16384).apply {
-      addPersona(TavoPersonaRow(1L, "Traveler", "A wanderer"))
+      addPersona(TavoPersonaRow(1L, "Traveler", "A wanderer", avatar = ""))
     }.build()
     val tbk = writeBackup(
       "page16k.tbk",
@@ -98,6 +102,101 @@ class TavoObjectBoxImportTest {
     val outcome = harness.importer().import(tbk, { error("unexpected duplicate") })
     val report = assertIs<TavoBackupImportOutcome.Completed>(outcome).report
     assertEquals(listOf("Traveler"), report.imported.map { it.name })
+  }
+
+  @Test
+  fun importsPersonaAvatarFromArchiveAndKeepsPersonaWhenAvatarMissingOrUndecodable() = runTest {
+    val wrenPng = CardFixtures.png(CardFixtures.image(red = 45, green = 110, blue = 180))
+    val dbBytes = SyntheticObjectBoxBuilder().apply {
+      addPersona(TavoPersonaRow(1L, "Wren", "With picture", avatar = "charaCard/imported/u2/wren.png"))
+      addPersona(TavoPersonaRow(2L, "Bram", "Missing file", avatar = "charaCard/missing.png"))
+      addPersona(TavoPersonaRow(3L, "Cora", "Not an image", avatar = "charaCard/bad.png"))
+      addPersona(TavoPersonaRow(4L, "Dax", "Truncated png", avatar = "charaCard/truncated.png"))
+    }.build()
+    val tbk = writeBackup(
+      "persona-avatars.tbk",
+      CardFixtures.zip(
+        "backup_info.txt" to backupInfo(),
+        "objectbox/data.mdb" to dbBytes,
+        "CharacterCards/imported/u2/wren.png" to wrenPng,
+        "CharacterCards/bad.png" to "not an image".encodeToByteArray(),
+        "CharacterCards/truncated.png" to wrenPng.copyOf(20),
+      ),
+    )
+
+    val outcome = harness.importer().import(tbk, { error("unexpected duplicate") })
+    val report = assertIs<TavoBackupImportOutcome.Completed>(outcome).report
+    assertEquals(emptyList(), report.failed)
+    assertEquals(setOf("Wren", "Bram", "Cora", "Dax"), report.imported.map { it.name }.toSet())
+
+    val personasByName = harness.chats.personas.repository.personas().first().associateBy { it.fields.name }
+    val expectedHash = CardFixtures.sha256(wrenPng)
+    assertEquals(expectedHash, personasByName.getValue("Wren").fields.avatar)
+    assertTrue(expectedHash.hex in harness.chats.characters.storedFiles())
+    assertNull(personasByName.getValue("Bram").fields.avatar)
+    assertNull(personasByName.getValue("Cora").fields.avatar)
+    assertNull(personasByName.getValue("Dax").fields.avatar)
+  }
+
+  @Test
+  fun reimportingGivesAvatarToPersonaWithoutOneAndLeavesOneWithAvatarAlone() = runTest {
+    val existingPng = CardFixtures.png(CardFixtures.image(red = 10, green = 20, blue = 30))
+    val existingAvatar = assertIs<AvatarPick.Picked>(
+      harness.chats.personas.repository.pickAvatar(CorpusFile("existing.png", existingPng)),
+    ).avatar
+    val noPic = harness.chats.personas.created(
+      PersonaFields(
+        name = "NoPic",
+        description = "Joined earlier",
+        personaLabel = "Keep my label",
+        personaNote = "Keep my note",
+      ),
+    )
+    val hasPic = harness.chats.personas.created(
+      PersonaFields(name = "HasPic", description = "Already pictured", avatar = existingAvatar),
+    )
+
+    val importedNoPicPng = CardFixtures.png(CardFixtures.image(red = 90, green = 150, blue = 210))
+    val importedHasPicPng = CardFixtures.png(CardFixtures.image(red = 200, green = 50, blue = 50))
+    val dbBytes = SyntheticObjectBoxBuilder().apply {
+      addPersona(TavoPersonaRow(1L, "NoPic", "Joined earlier", avatar = "charaCard/nopic.png"))
+      addPersona(TavoPersonaRow(2L, "HasPic", "Already pictured", avatar = "charaCard/haspic.png"))
+    }.build()
+    val tbk = writeBackup(
+      "persona-reimport.tbk",
+      CardFixtures.zip(
+        "backup_info.txt" to backupInfo(),
+        "objectbox/data.mdb" to dbBytes,
+        "CharacterCards/nopic.png" to importedNoPicPng,
+        "CharacterCards/haspic.png" to importedHasPicPng,
+      ),
+    )
+
+    val first = assertIs<TavoBackupImportOutcome.Completed>(
+      harness.importer().import(tbk, { error("unexpected duplicate") }),
+    ).report
+    assertEquals(emptyList(), first.failed)
+    assertEquals(
+      listOf(TavoImportedItem("NoPic", TavoItemKind.Persona, noPic.id, TavoImportedDetail.Updated)),
+      first.imported,
+    )
+    assertEquals(
+      listOf(TavoSkippedItem("HasPic", TavoItemKind.Persona, TavoSkipReason.AlreadyInLibrary)),
+      first.skipped,
+    )
+
+    val updatedNoPic = harness.chats.personas.stored(noPic.id)
+    assertEquals(CardFixtures.sha256(importedNoPicPng), updatedNoPic.fields.avatar)
+    assertEquals("Keep my label", updatedNoPic.fields.personaLabel)
+    assertEquals("Keep my note", updatedNoPic.fields.personaNote)
+    assertEquals(existingAvatar, harness.chats.personas.stored(hasPic.id).fields.avatar)
+
+    val second = assertIs<TavoBackupImportOutcome.Completed>(
+      harness.importer().import(tbk, { error("unexpected duplicate") }),
+    ).report
+    assertEquals(emptyList(), second.failed)
+    assertEquals(emptyList(), second.imported)
+    assertEquals(setOf("NoPic", "HasPic"), second.skipped.map { it.name }.toSet())
   }
 
   @Test
@@ -203,7 +302,7 @@ class TavoObjectBoxImportTest {
   @Test
   fun unsupportedPageSizeOrLowStorageOrCorruptDbFailsBackupAndStoresNothing() = runTest {
     val badPageSize2048 = SyntheticObjectBoxBuilder(pageSize = 2048).apply {
-      addPersona(TavoPersonaRow(1L, "ShouldNotImport", "desc"))
+      addPersona(TavoPersonaRow(1L, "ShouldNotImport", "desc", avatar = ""))
     }.build()
     val tbk2048 = writeBackup(
       "bad-2048.tbk",
@@ -225,7 +324,7 @@ class TavoObjectBoxImportTest {
     )
 
     val validDb = SyntheticObjectBoxBuilder().apply {
-      addPersona(TavoPersonaRow(1L, "ShouldNotImport", "desc"))
+      addPersona(TavoPersonaRow(1L, "ShouldNotImport", "desc", avatar = ""))
     }.build()
     val validTbk = writeBackup(
       "low-space.tbk",
@@ -284,7 +383,7 @@ class TavoObjectBoxImportTest {
   @Test
   fun uncreatableExtractDirectoryFailsAsDamaged() = runTest {
     val db = SyntheticObjectBoxBuilder().apply {
-      addPersona(TavoPersonaRow(1L, "BlockedDirPersona", "desc"))
+      addPersona(TavoPersonaRow(1L, "BlockedDirPersona", "desc", avatar = ""))
     }.build()
     val tbk = writeBackup(
       "blocked-dir.tbk",
@@ -306,7 +405,7 @@ class TavoObjectBoxImportTest {
     readBytes: (Path) -> Long,
   ) {
     val db = SyntheticObjectBoxBuilder().apply {
-      addPersona(TavoPersonaRow(1L, personaName, "desc"))
+      addPersona(TavoPersonaRow(1L, personaName, "desc", avatar = ""))
     }.build()
     val tbk = writeBackup(
       backupName,
@@ -589,7 +688,7 @@ private val FULL_REGEX_ENTRIES = """
 
 private fun buildFullKindsDb(): ByteArray = SyntheticObjectBoxBuilder().apply {
   addCharacter(characterRow(1L, "Aria", extensionsJson = """{"world":"Realm Book"}"""))
-  addPersona(TavoPersonaRow(10L, "Hero", "Brave soul"), active = true)
+  addPersona(TavoPersonaRow(10L, "Hero", "Brave soul", avatar = ""), active = true)
   addLorebook(TavoLorebookRow(20L, "Realm Book", FULL_LOREBOOK_ENTRIES))
   addPreset(TavoPresetRow(30L, "Story Preset", FULL_BASIC_PROMPTS, FULL_PRESET_ENTRIES), active = true)
   addRegex(40L, "Strip tags", FULL_REGEX_ENTRIES, recycledAt = 0L)

@@ -2,6 +2,7 @@ package dev.marzahn.gloriana.logic.storage
 
 import androidx.sqlite.SQLiteConnection
 import androidx.sqlite.execSQL
+import dev.marzahn.gloriana.logic.assets.AssetHash
 import dev.marzahn.gloriana.logic.chat.ChatLookup
 import dev.marzahn.gloriana.logic.regexscripts.storage.RegexScript
 import dev.marzahn.gloriana.logic.regexscripts.storage.RegexSet
@@ -31,14 +32,15 @@ class AddAdvancedRenderingMigrationTest {
   lateinit var dataDirectory: Path
 
   @Test
-  fun aVersionFifteenLibraryKeepsItsRowsAndStoresAdvancedRenderingRowsAfterTheMigration() = runTest {
+  fun aVersionSixteenLibraryKeepsItsRowsAndStoresAdvancedRenderingRowsAfterTheMigration() = runTest {
     val harness = MigrationHarness(dataDirectory)
-    harness.createAt(version = 15, ::storeVersionFifteenLibrary)
+    harness.createAt(version = 16, ::storeVersionSixteenLibrary)
     val set = sampleSet()
 
     val migrated = harness.migrateToLatest { database -> writeAndReadMigrated(database, set) }
 
     assertEquals(listOf(id(WREN)), migrated.personas)
+    assertEquals(AssetHash.parsedOrNull(WREN_AVATAR), migrated.wrenAvatar)
     assertEquals(listOf("Ada"), migrated.characters)
     assertEquals(2, migrated.messages)
     assertEquals(1, migrated.snippets)
@@ -86,6 +88,7 @@ class AddAdvancedRenderingMigrationTest {
 
     return Migrated(
       personas = database.personaDao().placedRows().map { it.id },
+      wrenAvatar = database.personaDao().find(id(WREN))?.persona?.fields?.avatar,
       characters = database.characterDao().summaries().first().map { it.name },
       messages = database.chatDao().observeShownMessages(id(CHAT)).first().size,
       snippets = database.snippetDao().summary(id(CHAT)).size,
@@ -125,10 +128,10 @@ class AddAdvancedRenderingMigrationTest {
     ),
   )
 
-  private fun storeVersionFifteenLibrary(connection: SQLiteConnection) {
+  private fun storeVersionSixteenLibrary(connection: SQLiteConnection) {
     connection.execSQL(
-      "INSERT INTO personas (id, name, description, personaLabel, personaNote, position, updatedAt) " +
-        "VALUES (x'$WREN', 'Wren', '', '', '', 0, 10)",
+      "INSERT INTO personas (id, name, description, personaLabel, personaNote, avatarHash, position, updatedAt) " +
+        "VALUES (x'$WREN', 'Wren', '', '', '', '$WREN_AVATAR', 0, 10)",
     )
     connection.execSQL(
       "INSERT INTO characters (id, name, nickname, description, personality, scenario, firstMessage, " +
@@ -162,6 +165,7 @@ class AddAdvancedRenderingMigrationTest {
 
   private data class Migrated(
     val personas: List<Uuid>,
+    val wrenAvatar: AssetHash?,
     val characters: List<String>,
     val messages: Int,
     val snippets: Int,
@@ -177,6 +181,7 @@ class AddAdvancedRenderingMigrationTest {
 
   private companion object {
     const val WREN = "0192f6a0d4c37a1b8c2d3e4f5a6b7c01"
+    const val WREN_AVATAR = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
     const val ADA = "0192f6a0d4c37a1b8c2d3e4f5a6b7c02"
     const val CHAT = "0192f6a0d4c37a1b8c2d3e4f5a6b7c03"
     const val FIRST_ASK = "0192f6a0d4c37a1b8c2d3e4f5a6b7c04"

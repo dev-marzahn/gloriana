@@ -1,5 +1,10 @@
 package dev.marzahn.gloriana.logic.personas
 
+import dev.marzahn.gloriana.logic.assets.AssetStore
+import dev.marzahn.gloriana.logic.assets.AssetWriteLock
+import dev.marzahn.gloriana.logic.assets.AvatarPicker
+import dev.marzahn.gloriana.logic.assets.LibraryDirectory
+import dev.marzahn.gloriana.logic.characters.files.JvmAvatarFiles
 import dev.marzahn.gloriana.logic.chat.storage.ChatReferences
 import dev.marzahn.gloriana.logic.debug.Faults
 import dev.marzahn.gloriana.logic.lorebook.storage.LorebookLinkSaves
@@ -24,7 +29,9 @@ class PersonaLibrary(
   val database: GlorianaDatabase = guardedGlorianaDatabase(directory),
   faults: Faults = Faults.None,
 ) : AutoCloseable {
-  private val updatedAt = UpdatedAtClock(TestClock(epochMillis = 1_000))
+  internal val assets = AssetStore(LibraryDirectory { directory })
+  val lock = AssetWriteLock()
+  internal val updatedAt = UpdatedAtClock(TestClock(epochMillis = 1_000))
   private val chats = ChatReferences(database.chatReferenceDao(), updatedAt)
   val settings = LibrarySettings(database, updatedAt)
   internal val writes = PersonaWrites(
@@ -37,8 +44,13 @@ class PersonaLibrary(
     faults,
   )
   internal val default = DefaultPersona(database, settings, database.personaDao(), writes, chats)
-  val repository =
-    PersonaRepository(database.personaDao(), writes, default, LorebookLinkSaves(database.attachmentRows(updatedAt)))
+  val repository = PersonaRepository(
+    database.personaDao(),
+    writes,
+    default,
+    LorebookLinkSaves(database.attachmentRows(updatedAt)),
+    AvatarPicker(JvmAvatarFiles(assets), lock),
+  )
   val prompts = PersonaPrompts(database.personaDao())
   val lookup = PersonaLookup(database.personaDao(), default)
 

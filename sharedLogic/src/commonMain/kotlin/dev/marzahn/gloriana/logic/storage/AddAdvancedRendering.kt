@@ -4,10 +4,10 @@ import androidx.room.migration.Migration
 import androidx.sqlite.SQLiteConnection
 import androidx.sqlite.execSQL
 
-private const val WITH_SNIPPET_STALE_MARK = 15
-private const val WITH_ADVANCED_RENDERING = 16
+private const val WITH_PERSONA_AVATAR = 16
+private const val WITH_ADVANCED_RENDERING = 17
 
-internal object AddAdvancedRendering : Migration(WITH_SNIPPET_STALE_MARK, WITH_ADVANCED_RENDERING) {
+internal object AddAdvancedRendering : Migration(WITH_PERSONA_AVATAR, WITH_ADVANCED_RENDERING) {
   private val statements = listOf(
     "CREATE TABLE IF NOT EXISTS `regex_scripts` (`id` BLOB NOT NULL, `sourceId` TEXT, `scriptName` TEXT NOT NULL, " +
       "`findRegex` TEXT NOT NULL, `replaceString` TEXT NOT NULL, `trimStrings` TEXT NOT NULL, " +
