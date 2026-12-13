@@ -181,6 +181,36 @@ class DesktopJcefLifecycleTest {
   }
 
   @Test
+  fun launchDesktopAppRunsOnShutdownOnExitAndInShutdownHook() {
+    var registeredHook: Thread? = null
+    val events = mutableListOf<String>()
+    val lifecycle = DesktopJcefLifecycle(
+      runtime = fakeRuntime(
+        onStart = { events += "jcef-start" },
+        onDispose = { events += "jcef-dispose" },
+      ),
+    )
+
+    launchDesktopApp(
+      jcefLifecycle = lifecycle,
+      problemLog = ProblemLog { _, _ -> error("unexpected problem log") },
+      registerQuitHandler = {},
+      onShutdown = { events += "sign-in-terminate" },
+      registerShutdownHook = { hook ->
+        registeredHook = hook
+        {}
+      },
+      runUi = { events += "ui" },
+    )
+
+    assertEquals(listOf("jcef-start", "ui", "sign-in-terminate", "jcef-dispose"), events)
+
+    events.clear()
+    registeredHook!!.run()
+    assertEquals(listOf("sign-in-terminate", "jcef-dispose"), events)
+  }
+
+  @Test
   fun launchDesktopAppShutdownHookReturnsWhenCloseNeverFinishes() {
     var registeredHook: Thread? = null
     val disposeEntered = CountDownLatch(1)

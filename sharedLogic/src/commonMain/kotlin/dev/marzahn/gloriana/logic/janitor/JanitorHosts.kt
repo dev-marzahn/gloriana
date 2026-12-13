@@ -61,6 +61,16 @@ internal class JanitorHosts(private val switches: DebugSwitches) {
   }
 }
 
+object JanitorHostPolicy {
+  fun isAllowedLoginUrl(loginUrl: String, apiBaseUrl: String): Boolean {
+    val login = parseHttpUrl(loginUrl)
+    val api = parseHttpUrl(apiBaseUrl)
+    val allowedApi = api != null &&
+      (matchesOrigin(api, PRODUCTION_API_URL) || parseLoopbackOverride(apiBaseUrl) != null)
+    return login != null && allowedApi && matchesOrigin(login, api) && isLoginPath(login.encodedPath)
+  }
+}
+
 internal fun sanitizeAvatarFileName(raw: String?): String? {
   val trimmed = raw?.trim()?.takeIf(String::isNotEmpty) ?: return null
   val unsafe = trimmed.contains('/') ||
@@ -79,8 +89,21 @@ private fun matchesOrigin(url: Url, origin: Url): Boolean =
     url.port == origin.port
 
 private fun parseLoopbackOverride(raw: String): Url? {
-  val parsed = runCatching { Url(raw.trim().trimEnd('/')) }.getOrNull() ?: return null
+  val parsed = parseHttpUrl(raw.trimEnd('/')) ?: return null
   val allowedProtocol = parsed.protocol == URLProtocol.HTTP || parsed.protocol == URLProtocol.HTTPS
   val allowedHost = parsed.host.lowercase() in LOOPBACK_HOSTS
   return parsed.takeIf { allowedProtocol && allowedHost }
+}
+
+private fun parseHttpUrl(raw: String): Url? {
+  val trimmed = raw.trim()
+  val hasHttpScheme = trimmed.startsWith("http://", ignoreCase = true) ||
+    trimmed.startsWith("https://", ignoreCase = true)
+  if (!hasHttpScheme || trimmed.any(Char::isWhitespace)) return null
+  return runCatching { Url(trimmed) }.getOrNull()?.takeIf { it.host.isNotBlank() }
+}
+
+private fun isLoginPath(encodedPath: String): Boolean {
+  val normalized = encodedPath.trimEnd('/').lowercase()
+  return normalized == "/login" || normalized.startsWith("/login/")
 }

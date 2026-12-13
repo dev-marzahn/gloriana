@@ -39,3 +39,9 @@
 -dontwarn com.jetbrains.cef.**
 -keep class dev.marzahn.gloriana.ui.rendering.web.** extends org.cef.handler.** { *; }
 -keep class dev.marzahn.gloriana.ui.rendering.web.** implements org.cef.handler.** { *; }
+-keep class dev.marzahn.gloriana.desktop.janitor.DesktopJanitorSignInHelperMainKt {
+    public static void main(java.lang.String[]);
+}
+-keep class dev.marzahn.gloriana.desktop.janitor.** extends org.cef.handler.** { *; }
+-keep class dev.marzahn.gloriana.desktop.janitor.** implements org.cef.handler.** { *; }
+-keep class dev.marzahn.gloriana.desktop.janitor.** implements org.cef.callback.** { *; }

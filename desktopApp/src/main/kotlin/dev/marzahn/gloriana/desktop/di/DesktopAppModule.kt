@@ -1,6 +1,11 @@
 package dev.marzahn.gloriana.desktop.di
 
 import dev.marzahn.gloriana.desktop.SkiaAvatarTranscoder
+import dev.marzahn.gloriana.desktop.janitor.DesktopJanitorSignInProcessRunner
+import dev.marzahn.gloriana.desktop.janitor.DesktopJanitorSignInProcesses
+import dev.marzahn.gloriana.desktop.janitor.DesktopJanitorSignInRunner
+import dev.marzahn.gloriana.desktop.janitor.DesktopJanitorSignInWebViewHost
+import dev.marzahn.gloriana.desktop.janitor.DesktopJanitorWebStorage
 import dev.marzahn.gloriana.desktop.keys.JavaKeyringKeychain
 import dev.marzahn.gloriana.desktop.tasks.DesktopKeepAlive
 import dev.marzahn.gloriana.desktop.tasks.ProcessActivities
@@ -12,6 +17,7 @@ import dev.marzahn.gloriana.logic.connection.api.OpenLocalNetwork
 import dev.marzahn.gloriana.logic.contextlog.desktopContextLogDatabase
 import dev.marzahn.gloriana.logic.debug.DebuggableBuild
 import dev.marzahn.gloriana.logic.di.logicModule
+import dev.marzahn.gloriana.logic.janitor.signin.JanitorWebStorage
 import dev.marzahn.gloriana.logic.keys.DeviceKeyStore
 import dev.marzahn.gloriana.logic.keys.KeychainKeyStore
 import dev.marzahn.gloriana.logic.storage.DesktopBuild
@@ -19,6 +25,7 @@ import dev.marzahn.gloriana.logic.storage.DesktopEnvironment
 import dev.marzahn.gloriana.logic.storage.desktopGlorianaDatabase
 import dev.marzahn.gloriana.logic.tasks.KeepAlive
 import dev.marzahn.gloriana.ui.di.uiModule
+import dev.marzahn.gloriana.ui.janitor.signin.JanitorSignInWebViewHost
 import dev.marzahn.gloriana.ui.rendering.web.DesktopJavaScriptGate
 import dev.marzahn.gloriana.ui.rendering.web.DesktopJcefApp
 import dev.marzahn.gloriana.ui.rendering.web.DesktopJcefRuntime
@@ -64,6 +71,10 @@ private val desktopPlatformModule = module {
   }
   single<SnapshotRenderer> { DesktopSnapshotRenderer(get()) }
   single<LiveWebViewHost> { DesktopLiveWebViewHost(get()) }
+  single { DesktopJanitorSignInProcesses() }
+  single<JanitorWebStorage> { DesktopJanitorWebStorage(get()) }
+  single<DesktopJanitorSignInRunner> { DesktopJanitorSignInProcessRunner(get()) }
+  single<JanitorSignInWebViewHost> { DesktopJanitorSignInWebViewHost(get()) }
 }
 
 val desktopAppModule = module {
