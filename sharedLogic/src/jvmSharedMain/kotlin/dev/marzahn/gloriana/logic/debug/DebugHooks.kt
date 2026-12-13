@@ -32,6 +32,8 @@ class DebugHooks(library: LibraryDirectory, build: DebuggableBuild) : Faults, De
 
   override fun isOn(switch: DebugSwitch): Boolean = setting(switch.key) == ON
 
+  override fun string(setting: DebugSetting): String? = setting(setting.key)?.takeIf(String::isNotEmpty)
+
   override fun take(signal: DebugSignal): Boolean =
     directory?.resolve(signal.fileName)?.let(Files::deleteIfExists) ?: false
 

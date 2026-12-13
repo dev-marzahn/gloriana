@@ -17,6 +17,8 @@ class RunningStubHost internal constructor(
 ) : AutoCloseable {
   fun baseUrl(mode: String): String = "$address/$mode/v1"
 
+  fun janitorBaseUrl(mode: String): String = "$address/janitor/$mode"
+
   suspend fun recorded(): String = record.read()
 
   override fun close() = server.stop(gracePeriodMillis = 0, timeoutMillis = 0)

@@ -47,6 +47,7 @@ private fun Route.recordAndAnswerEveryOtherRequest(record: RequestRecord, endpoi
       when (val target = endpoints.resolve(request.httpMethod, request.path())) {
         is Target.Model -> call.serve(target, body)
         is Target.ModelList -> call.listModels(target)
+        is Target.Janitor -> call.respondJanitor(target.mode)
         is Target.NoModel -> call.respondFailure(target.format, Failure(FailureKind.NOT_FOUND, endpoints.howToCall))
         Target.Nowhere -> call.respondText(endpoints.howToCall, ContentType.Text.Plain, HttpStatusCode.NotFound)
       }

@@ -34,6 +34,27 @@ interface PickedFile {
   fun open(): OpenedFile
 }
 
+class InMemoryPickedFile(
+  override val name: String,
+  val bytes: ByteArray,
+) : PickedFile {
+  override fun open(): OpenedFile = OpenedFile.Opened(
+    object : ByteSource {
+      private var cursor = 0
+
+      override fun read(into: ByteArray, offset: Int, length: Int): Int {
+        if (cursor >= bytes.size) return -1
+        val count = minOf(length, bytes.size - cursor)
+        bytes.copyInto(into, destinationOffset = offset, startIndex = cursor, endIndex = cursor + count)
+        cursor += count
+        return count
+      }
+
+      override fun close() = Unit
+    },
+  )
+}
+
 interface SeekablePickedFile : PickedFile {
   fun openSeekable(): OpenedSeekableFile
 }

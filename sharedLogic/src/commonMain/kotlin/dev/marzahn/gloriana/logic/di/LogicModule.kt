@@ -11,6 +11,7 @@ import dev.marzahn.gloriana.logic.contextlog.contextLogModule
 import dev.marzahn.gloriana.logic.debug.debugModule
 import dev.marzahn.gloriana.logic.generation.generationModule
 import dev.marzahn.gloriana.logic.images.imagesModule
+import dev.marzahn.gloriana.logic.janitor.janitorModule
 import dev.marzahn.gloriana.logic.keys.keysModule
 import dev.marzahn.gloriana.logic.lorebook.lorebookModule
 import dev.marzahn.gloriana.logic.personas.personasModule
@@ -58,5 +59,6 @@ val logicModule = module {
     summaryModule,
     regexScriptsModule,
     tavoImportModule,
+    janitorModule,
   )
 }

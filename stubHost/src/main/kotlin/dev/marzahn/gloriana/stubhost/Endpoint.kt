@@ -3,6 +3,7 @@ package dev.marzahn.gloriana.stubhost
 import io.ktor.http.HttpMethod
 
 private const val VERSION = "/v1/"
+private const val JANITOR_PREFIX = "/janitor/"
 
 internal data class PathAroundMode(val beforeMode: String, val formatPath: String) {
   fun withMode(name: String): String = "$beforeMode/$name$VERSION$formatPath"
@@ -15,6 +16,8 @@ internal sealed interface Target {
 
   data class ModelList(val mode: Mode, val path: PathAroundMode) : Target
 
+  data class Janitor(val mode: JanitorStubMode) : Target
+
   data object Nowhere : Target
 }
 
@@ -24,7 +27,9 @@ internal class Endpoints(private val modes: Modes) {
       "or GET [/<label>...]/<mode>$VERSION$MODELS_PATH, " +
       "where <mode> is one of ${modes.names.joinToString(", ")}."
 
-  fun resolve(method: HttpMethod, path: String): Target {
+  fun resolve(method: HttpMethod, path: String): Target = resolveJanitor(path) ?: resolveModel(method, path)
+
+  private fun resolveModel(method: HttpMethod, path: String): Target {
     if (VERSION !in path) return Target.Nowhere
     val base = path.substringBeforeLast(VERSION)
     val formatPath = path.substringAfterLast(VERSION)
@@ -37,5 +42,11 @@ internal class Endpoints(private val modes: Modes) {
       mode != null && method == HttpMethod.Post -> Target.Model(mode, format, around)
       else -> Target.NoModel(format)
     }
+  }
+
+  private fun resolveJanitor(path: String): Target.Janitor? {
+    if (!path.startsWith(JANITOR_PREFIX)) return null
+    val segment = path.removePrefix(JANITOR_PREFIX).substringBefore('/')
+    return JanitorStubMode.bySegment[segment]?.let(Target::Janitor)
   }
 }
