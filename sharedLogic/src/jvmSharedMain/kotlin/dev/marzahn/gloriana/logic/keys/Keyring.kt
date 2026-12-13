@@ -71,6 +71,7 @@ internal class Keyring(
   private val directory: Path,
   private val device: DeviceKeyStore,
   private val dataKeys: DataKeys,
+  private val janitorKey: JanitorSessionKey,
   private val faults: Faults,
   private val passphraseCost: Argon2idCost,
   private val derivation: KeyDerivation,
@@ -125,6 +126,7 @@ internal class Keyring(
   private fun erasingThenWriting(write: () -> Keyset): Rewrite {
     try {
       dataKeys.eraseAll()
+      janitorKey.eraseAll()
     } catch (_: IOException) {
       return Rewrite.NothingErased
     }
@@ -150,6 +152,7 @@ internal class Keyring(
   private fun newDeviceKeyset(replacing: String?, noStore: Keyset): Keyset = when (val created = device.create()) {
     is NewDeviceKey.Made -> {
       dataKeys.eraseAll()
+      janitorKey.eraseAll()
       writeDeviceKeyset(created, replacing)
     }
     NewDeviceKey.NoStore -> noStore

@@ -17,6 +17,8 @@ private const val KEYS_DIRECTORY = "keys"
 private const val DATA_KEYS_FILE = "connections.json"
 private const val API_KEY_TAG: Byte = 1
 private const val HEADER_VALUE_TAG: Byte = 2
+private const val JANITOR_SESSION_TAG: Byte = 3
+private val JANITOR_SESSION_AAD = byteArrayOf(JANITOR_SESSION_TAG) + "janitor-session".encodeToByteArray()
 
 internal fun keysDirectoryIn(library: Path): Path = library.resolve(KEYS_DIRECTORY)
 
@@ -30,20 +32,89 @@ internal class TinkKeyVault(
 ) : KeyVault {
   private val directory = keysDirectoryIn(library.path())
   private val dataKeys = DataKeys(directory.resolve(DATA_KEYS_FILE))
-  private val keyring = Keyring(directory, device, dataKeys, faults, passphraseCost, derivation)
+  private val janitorKey = JanitorSessionKey(
+    keyPath = directory.resolve(JANITOR_KEY_FILE),
+    sessionPath = directory.resolve(JANITOR_SESSION_FILE),
+  )
+  private val keyring = Keyring(directory, device, dataKeys, janitorKey, faults, passphraseCost, derivation)
   private val holder = KeysetHolder(keyring)
-  private val sweep = StartSweep(dataKeys, stored, holder)
+  private val sweep = StartSweep(dataKeys, janitorKey, stored, holder)
   private val foundMissing = MutableStateFlow<Set<SecretSlot>>(emptySet())
 
   override val state: StateFlow<VaultState> = holder.state
 
   override val findings: Flow<KeyFindings> = combine(dataKeys.filed, foundMissing, ::KeyFindings)
 
+  override val janitorSession: JanitorSessionVault = object : JanitorSessionVault {
+    override suspend fun hasStoredSession(): Boolean = sweep.thenRun {
+      holder.withFiles {
+        unlessFilesFail(false) { janitorKey.hasStoredSession() }
+      }
+    }
+
+    override suspend fun save(value: String): SessionSaveResult = sweep.thenRun {
+      holder.withAead(
+        noKeychain = { SessionSaveResult.NeedsPassphrase },
+        blocked = SessionSaveResult::Blocked,
+      ) { aead ->
+        val dataKey = unlessFilesFail(null) { janitorKey.findOrMake(aead) }
+          ?: return@withAead SessionSaveResult.WriteFailed
+        sweep.giveUpForThisRun()
+        val sealed = dataKey.sealBytes(JANITOR_SESSION_AAD, value)
+        try {
+          janitorKey.writeSession(sealed.bytes)
+          SessionSaveResult.Saved
+        } catch (_: IOException) {
+          runCatching { janitorKey.eraseAll() }
+          SessionSaveResult.WriteFailed
+        }
+      }
+    }
+
+    override suspend fun load(): OpenResult = sweep.thenRun {
+      holder.withKeysetIfPresent(
+        prepare = { unlessFilesFail(null) { janitorKey.readSession() } },
+        whenAbsent = { OpenResult.Missing },
+      ) { ciphertext, current ->
+        when (current) {
+          is Keyset.DeviceUnlocked -> openJanitorSession(current.aead, ciphertext)
+          is Keyset.PassphraseUnlocked -> openJanitorSession(current.aead, ciphertext)
+          Keyset.NoKeychain -> OpenResult.Missing
+          is Keyset.Locked, Keyset.PassphraseDamaged -> OpenResult.Blocked(KeysBlocked.Locked)
+          is Keyset.DeviceDamaged, is Keyset.DeviceKeyNotFound -> OpenResult.Blocked(KeysBlocked.Unreadable)
+          Keyset.Closed, Keyset.Unavailable ->
+            OpenResult.Blocked(if (holder.readsAsLocked) KeysBlocked.Locked else KeysBlocked.Unavailable)
+        }
+      }
+    }
+
+    override suspend fun erase(): KeyFileResult = sweep.thenRun {
+      holder.withFiles {
+        unlessFilesFail(KeyFileResult.Unavailable) {
+          janitorKey.eraseAll()
+          KeyFileResult.Done
+        }
+      }
+    }
+
+    private fun openJanitorSession(aead: Aead, ciphertext: ByteArray): OpenResult =
+      unlessFilesFail(OpenResult.Blocked(KeysBlocked.Unavailable)) {
+        val opened = janitorKey.find(aead)?.openBytes(JANITOR_SESSION_AAD, SealedSecret(ciphertext))
+          ?: OpenResult.Missing
+        if (opened == OpenResult.Missing) {
+          janitorKey.deleteSession()
+        }
+        opened
+      }
+  }
+
   override suspend fun prepare(opening: KeysOpening): VaultState = sweep.thenRun {
     when (opening) {
       KeysOpening.Always -> holder.withKeyset { it.state }
       KeysOpening.IfStored -> {
-        val holdsADataKey = holder.withFiles { unlessFilesFail(unavailable = true) { dataKeys.holdsAny() } }
+        val holdsADataKey = holder.withFiles {
+          unlessFilesFail(unavailable = true) { dataKeys.holdsAny() || janitorKey.holdsAny() }
+        }
         if (holdsADataKey) holder.stateOpening(StoredKind.EveryKeyset) else state.value
       }
       KeysOpening.IfPassphraseProtected -> holder.stateOpening(setOf(StoredKind.Passphrase))
@@ -159,18 +230,24 @@ private inline fun <T> clearing(vararg passphrases: CharArray, action: () -> T):
   passphrases.forEach { it.fill(Char(0)) }
 }
 
-private fun Aead.sealSecret(slot: SecretSlot, value: String): SealedSecret {
+private fun Aead.sealSecret(slot: SecretSlot, value: String): SealedSecret =
+  sealBytes(slot.associatedData(), value)
+
+private fun Aead.sealBytes(associatedData: ByteArray, value: String): SealedSecret {
   val plain = value.encodeToByteArray()
   return try {
-    SealedSecret(encrypt(plain, slot.associatedData()))
+    SealedSecret(encrypt(plain, associatedData))
   } finally {
     plain.fill(0)
   }
 }
 
-private fun Aead.openSecret(slot: SecretSlot, secret: SealedSecret): OpenResult {
+private fun Aead.openSecret(slot: SecretSlot, secret: SealedSecret): OpenResult =
+  openBytes(slot.associatedData(), secret)
+
+private fun Aead.openBytes(associatedData: ByteArray, secret: SealedSecret): OpenResult {
   val plain = try {
-    decrypt(secret.bytes, slot.associatedData())
+    decrypt(secret.bytes, associatedData)
   } catch (_: GeneralSecurityException) {
     return OpenResult.Missing
   }

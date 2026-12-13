@@ -3,8 +3,10 @@ package dev.marzahn.gloriana.ui.rendering.web
 import dev.marzahn.gloriana.logic.images.AllowedWebImages
 import dev.marzahn.gloriana.ui.rendering.web.document.WebDocument
 import dev.marzahn.gloriana.ui.rendering.web.document.WebPage
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
@@ -234,6 +236,207 @@ class WebViewHardeningAndPoolTest {
     assertEquals(2, created)
     pool.release(second)
     pool.close()
+  }
+
+  @Test
+  fun processDeadProxySuspendsAndRestoresOnlyWhenInstalled() = runTest {
+    var installCount = 0
+    var clearCount = 0
+    val proxy = ProcessDeadProxy(installer = {
+      installCount++
+      true
+    })
+
+    assertTrue(
+      proxy.suspendForSignIn {
+        clearCount++
+        true
+      },
+    )
+    assertEquals(0, clearCount)
+    assertTrue(proxy.resumeAfterSignIn())
+    assertEquals(0, installCount)
+
+    assertTrue(proxy.ensureInstalled())
+    assertEquals(1, installCount)
+
+    assertTrue(
+      proxy.suspendForSignIn {
+        clearCount++
+        true
+      },
+    )
+    assertEquals(1, clearCount)
+
+    assertTrue(proxy.resumeAfterSignIn())
+    assertEquals(2, installCount)
+  }
+
+  @Test
+  fun signInGuardRefusesProxyDuringSignInAndRestoresCookiesAndProxyAfter() = runTest {
+    var installCount = 0
+    var clearCount = 0
+    var acceptCookies = false
+    val proxy = ProcessDeadProxy(installer = {
+      installCount++
+      true
+    })
+    val guard = InteractiveSignInWebViewGuard(
+      deadProxy = proxy,
+      clearProxy = {
+        clearCount++
+        true
+      },
+      setAcceptCookies = { acceptCookies = it },
+    )
+    val allowedGate = object : JavaScriptGate {
+      override suspend fun evaluate(): JavaScriptGateDecision =
+        JavaScriptGateDecision(JavaScriptGateStatus.Allowed)
+    }
+
+    assertTrue(proxy.ensureInstalled())
+    assertEquals(1, installCount)
+    assertFalse(acceptCookies)
+
+    val lease = requireNotNull(guard.enter())
+    assertTrue(guard.isActive)
+    assertTrue(acceptCookies)
+    assertEquals(1, clearCount)
+
+    assertFalse(proxy.ensureInstalled())
+    assertEquals(1, installCount)
+    assertEquals(
+      JavaScriptGateDecision(JavaScriptGateStatus.ProbeFailed),
+      evaluateEffectiveJavaScriptDecision(allowedGate, proxy),
+    )
+    assertEquals(1, installCount)
+
+    lease.release()
+    assertFalse(guard.isActive)
+    assertFalse(acceptCookies)
+    assertEquals(2, installCount)
+
+    assertTrue(proxy.ensureInstalled())
+    assertEquals(2, installCount)
+    assertEquals(
+      JavaScriptGateDecision(JavaScriptGateStatus.Allowed),
+      evaluateEffectiveJavaScriptDecision(allowedGate, proxy),
+    )
+  }
+
+  @Test
+  fun signInGuardInstallsDeferredProxyWhenRendererAppearsDuringSignIn() = runTest {
+    var installCount = 0
+    var clearCount = 0
+    var acceptCookies = false
+    val proxy = ProcessDeadProxy(installer = {
+      installCount++
+      true
+    })
+    val guard = InteractiveSignInWebViewGuard(
+      deadProxy = proxy,
+      clearProxy = {
+        clearCount++
+        true
+      },
+      setAcceptCookies = { acceptCookies = it },
+    )
+
+    val lease = requireNotNull(guard.enter())
+    assertEquals(0, clearCount)
+    assertTrue(acceptCookies)
+
+    assertFalse(proxy.ensureInstalled())
+    assertEquals(0, installCount)
+
+    lease.release()
+    assertFalse(acceptCookies)
+    assertEquals(1, installCount)
+    assertTrue(proxy.ensureInstalled())
+    assertEquals(1, installCount)
+  }
+
+  @OptIn(ExperimentalCoroutinesApi::class)
+  @Test
+  fun cancelDuringClearLeavesProxyUninstalledSoEnsureInstalledReinstallsIt() = runTest {
+    var installCount = 0
+    var acceptCookies = false
+    val clearStarted = CompletableDeferred<Unit>()
+    val finishClear = CompletableDeferred<Boolean>()
+    val proxy = ProcessDeadProxy(installer = {
+      installCount++
+      true
+    })
+    val guard = InteractiveSignInWebViewGuard(
+      deadProxy = proxy,
+      clearProxy = {
+        clearStarted.complete(Unit)
+        finishClear.await()
+      },
+      setAcceptCookies = { acceptCookies = it },
+    )
+
+    assertTrue(proxy.ensureInstalled())
+    assertEquals(1, installCount)
+
+    val enterJob = launch { guard.enter() }
+    runCurrent()
+    clearStarted.await()
+
+    enterJob.cancel()
+    enterJob.join()
+
+    assertFalse(guard.isActive)
+    assertFalse(acceptCookies)
+    assertTrue(proxy.ensureInstalled())
+    assertEquals(2, installCount)
+  }
+
+  @Test
+  fun nestedSignInLeasesSuspendAndRestoreOnceAndGuardHardenedCookies() = runTest {
+    var installCount = 0
+    var clearCount = 0
+    var acceptCookies = true
+    var thirdPartyDisabledCount = 0
+    val proxy = ProcessDeadProxy(installer = {
+      installCount++
+      true
+    })
+    val guard = InteractiveSignInWebViewGuard(
+      deadProxy = proxy,
+      clearProxy = {
+        clearCount++
+        true
+      },
+      setAcceptCookies = { acceptCookies = it },
+    )
+
+    guard.disableCookiesForHardenedView { thirdPartyDisabledCount++ }
+    assertFalse(acceptCookies)
+    assertEquals(1, thirdPartyDisabledCount)
+
+    assertTrue(proxy.ensureInstalled())
+    assertEquals(1, installCount)
+
+    val first = requireNotNull(guard.enter())
+    val second = requireNotNull(guard.enter())
+    assertEquals(1, clearCount)
+    assertTrue(guard.isActive)
+    assertTrue(acceptCookies)
+
+    guard.disableCookiesForHardenedView { thirdPartyDisabledCount++ }
+    assertTrue(acceptCookies)
+    assertEquals(2, thirdPartyDisabledCount)
+
+    first.release()
+    assertTrue(guard.isActive)
+    assertTrue(acceptCookies)
+    assertEquals(1, installCount)
+
+    second.release()
+    assertFalse(guard.isActive)
+    assertFalse(acceptCookies)
+    assertEquals(2, installCount)
   }
 }
 

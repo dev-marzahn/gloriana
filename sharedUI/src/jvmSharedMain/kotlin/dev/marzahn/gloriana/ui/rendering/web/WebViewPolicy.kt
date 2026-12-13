@@ -5,6 +5,7 @@ import dev.marzahn.gloriana.ui.rendering.web.document.WebDocument
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import java.util.concurrent.atomic.AtomicBoolean
 
 data class WebViewVersion(val segments: List<Int>) : Comparable<WebViewVersion> {
   init {
@@ -103,20 +104,116 @@ fun interface DeadProxyInstaller {
   suspend fun install(proxyRule: String): Boolean
 }
 
+private enum class ProxyState {
+  Idle,
+  Installed,
+  Suspended,
+  SuspendedReinstallPending,
+}
+
 class ProcessDeadProxy(
   private val installer: DeadProxyInstaller,
   private val proxyRule: String = AndroidWebViewHardening.DEAD_LOCAL_PROXY,
 ) {
   private val lock = Mutex()
-  private var installed = false
+  private var state = ProxyState.Idle
 
   suspend fun ensureInstalled(): Boolean = lock.withLock {
-    if (installed) {
-      true
-    } else {
-      val applied = installer.install(proxyRule)
-      if (applied) installed = true
-      applied
+    when (state) {
+      ProxyState.Idle -> {
+        val applied = installer.install(proxyRule)
+        if (applied) state = ProxyState.Installed
+        applied
+      }
+      ProxyState.Installed -> true
+      ProxyState.Suspended -> {
+        state = ProxyState.SuspendedReinstallPending
+        false
+      }
+      ProxyState.SuspendedReinstallPending -> false
+    }
+  }
+
+  suspend fun suspendForSignIn(clear: suspend () -> Boolean): Boolean = lock.withLock {
+    when (state) {
+      ProxyState.Idle -> {
+        state = ProxyState.Suspended
+        true
+      }
+      ProxyState.Suspended, ProxyState.SuspendedReinstallPending -> true
+      ProxyState.Installed -> {
+        state = ProxyState.Idle
+        val cleared = clear()
+        if (cleared) {
+          state = ProxyState.SuspendedReinstallPending
+        }
+        cleared
+      }
+    }
+  }
+
+  suspend fun resumeAfterSignIn(): Boolean = lock.withLock {
+    when (state) {
+      ProxyState.Idle, ProxyState.Installed -> true
+      ProxyState.Suspended -> {
+        state = ProxyState.Idle
+        true
+      }
+      ProxyState.SuspendedReinstallPending -> {
+        val applied = installer.install(proxyRule)
+        state = if (applied) ProxyState.Installed else ProxyState.Idle
+        applied
+      }
+    }
+  }
+}
+
+fun interface SignInWebViewLease {
+  suspend fun release()
+}
+
+class InteractiveSignInWebViewGuard(
+  private val deadProxy: ProcessDeadProxy,
+  private val clearProxy: suspend () -> Boolean,
+  private val setAcceptCookies: (Boolean) -> Unit,
+) {
+  private val lock = Mutex()
+  private var activeCount = 0
+
+  @Volatile
+  private var active = false
+
+  val isActive: Boolean get() = active
+
+  suspend fun enter(): SignInWebViewLease? = lock.withLock {
+    if (activeCount == 0 && !deadProxy.suspendForSignIn(clearProxy)) {
+      return@withLock null
+    }
+    activeCount += 1
+    active = true
+    setAcceptCookies(true)
+    val released = AtomicBoolean(false)
+    SignInWebViewLease {
+      if (released.compareAndSet(false, true)) {
+        exit()
+      }
+    }
+  }
+
+  fun disableCookiesForHardenedView(disableThirdPartyCookies: () -> Unit) {
+    if (!active) {
+      setAcceptCookies(false)
+    }
+    disableThirdPartyCookies()
+  }
+
+  private suspend fun exit() = lock.withLock {
+    if (activeCount == 0) return@withLock
+    activeCount -= 1
+    if (activeCount == 0) {
+      active = false
+      setAcceptCookies(false)
+      deadProxy.resumeAfterSignIn()
     }
   }
 }

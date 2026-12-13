@@ -43,6 +43,7 @@ import dev.marzahn.gloriana.ui.contextlog.contextLogUiModule
 import dev.marzahn.gloriana.ui.files.ActiveImports
 import dev.marzahn.gloriana.ui.files.FilePickerFactory
 import dev.marzahn.gloriana.ui.files.PlatformFilePickerFactory
+import dev.marzahn.gloriana.ui.janitor.signin.janitorSignInUiModule
 import dev.marzahn.gloriana.ui.images.writtenImagesModule
 import dev.marzahn.gloriana.ui.janitor.janitorUiModule
 import dev.marzahn.gloriana.ui.library.LibraryRoute
@@ -97,6 +98,7 @@ val uiModule = module {
     writtenImagesModule,
     snapshotsUiModule,
     janitorUiModule,
+    janitorSignInUiModule,
   )
   single<AppMessages>()
   single<ActiveImports>()

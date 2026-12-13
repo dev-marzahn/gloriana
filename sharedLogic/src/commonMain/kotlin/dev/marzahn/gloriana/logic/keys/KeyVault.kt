@@ -10,6 +10,8 @@ interface KeyVault {
 
   val findings: Flow<KeyFindings>
 
+  val janitorSession: JanitorSessionVault
+
   suspend fun prepare(opening: KeysOpening = KeysOpening.Always): VaultState
 
   fun deferUnlock()
@@ -103,4 +105,24 @@ enum class ErasingResult {
   Done,
   NothingChanged,
   KeysErasedKeysetKept,
+}
+
+sealed interface SessionSaveResult {
+  data object Saved : SessionSaveResult
+
+  data object NeedsPassphrase : SessionSaveResult
+
+  data object WriteFailed : SessionSaveResult
+
+  data class Blocked(val why: KeysBlocked) : SessionSaveResult
+}
+
+interface JanitorSessionVault {
+  suspend fun hasStoredSession(): Boolean
+
+  suspend fun save(value: String): SessionSaveResult
+
+  suspend fun load(): OpenResult
+
+  suspend fun erase(): KeyFileResult
 }

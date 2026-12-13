@@ -451,4 +451,17 @@
     <string name="janitor_already_text_lorebook_attached">Import it from JanitorAI as a second Character, or update the one you have. Updating replaces its fields, pictures and assets with JanitorAI's, and keeps its place and its pronouns. JanitorAI's Lorebook is attached. This can't be undone.</string>
     <string name="janitor_signed_out_snack">Signed out of JanitorAI.</string>
     <string name="janitor_signed_in_snack">Signed in to JanitorAI.</string>
+    <string name="janitor_sign_in_title">Sign in to JanitorAI</string>
+    <string name="janitor_sign_in_host">janitorai.com</string>
+    <string name="janitor_sign_in_info">Gloriana keeps only your JanitorAI session, on this device, as it keeps API keys. Your chats never go to JanitorAI.</string>
+    <string name="janitor_sign_in_again">Sign in again</string>
+    <string name="janitor_signed_in_notice">Signed in to JanitorAI.</string>
+    <string name="janitor_sign_in_load_failed">JanitorAI's sign-in page couldn't be loaded.</string>
+    <string name="janitor_sign_in_load_failed_detail">You may be offline. Check your connection, then retry.</string>
+    <string name="janitor_sign_in_keep_failed">You signed in, but Gloriana couldn't keep the session.</string>
+    <string name="janitor_sign_in_keep_failed_detail">Nothing was stored. Try again.</string>
+    <string name="janitor_sign_in_keychain_failed">You signed in, but Gloriana couldn't reach the system keychain.</string>
+    <string name="janitor_sign_in_keychain_failed_detail">Nothing was stored. Unlock your keychain, then sign in again.</string>
+    <string name="janitor_sign_in_keys_unreadable">You signed in, but your saved keys can't be opened.</string>
+    <string name="janitor_sign_in_keys_unreadable_detail">Nothing was stored. Start over in Settings, which signs you out of JanitorAI, then sign in again.</string>
 </resources>
