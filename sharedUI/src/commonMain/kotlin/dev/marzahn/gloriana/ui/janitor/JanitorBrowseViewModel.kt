@@ -11,6 +11,7 @@ import dev.marzahn.gloriana.logic.janitor.JanitorOutcome
 import dev.marzahn.gloriana.logic.janitor.JanitorPage
 import dev.marzahn.gloriana.logic.janitor.JanitorResult
 import dev.marzahn.gloriana.logic.janitor.JanitorSessionLookup
+import dev.marzahn.gloriana.logic.janitor.signin.JanitorSessionCoordinator
 import dev.marzahn.gloriana.logic.keys.KeyVault
 import dev.marzahn.gloriana.logic.keys.VaultState
 import dev.marzahn.gloriana.ui.connections.PassphraseIntent
@@ -25,6 +26,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.dropWhile
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -57,8 +59,6 @@ sealed interface JanitorBrowseIntent {
 
   data class AnswerDuplicate(val answer: AlreadyInLibraryAnswer) : Overlay
 
-  data object SignIn : Overlay
-
   data object SignOut : Overlay
 
   data class Passphrase(val intent: PassphraseIntent) : Overlay
@@ -69,7 +69,7 @@ class JanitorBrowseViewModel(
   private val imports: JanitorImports,
   private val vault: KeyVault,
   private val keys: KeysUnlock,
-  private val signInBridge: JanitorSignInBridge,
+  private val coordinator: JanitorSessionCoordinator,
 ) : ViewModel() {
   private val mutableUi = MutableStateFlow(JanitorBrowseState())
   private var feedJob: Job? = null
@@ -102,7 +102,18 @@ class JanitorBrowseViewModel(
   }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), JanitorBrowseState())
 
   init {
+    val initialSignInVersion = coordinator.signInVersion.value
     refreshSessionAndLoad()
+    viewModelScope.launch {
+      coordinator.signInVersion
+        .dropWhile { it == initialSignInVersion }
+        .collect {
+          imports.clearFailure()
+          imports.announceMessage(getString(Res.string.janitor_signed_in_snack))
+          refreshSessionAndLoad()
+          mutableUi.value.preview?.summary?.let(::openPreview)
+        }
+    }
     viewModelScope.launch {
       imports.state.collect { importState ->
         importState.reopenPreviewCard?.let { card ->
@@ -117,7 +128,7 @@ class JanitorBrowseViewModel(
             }
             JanitorImportError.NeedsSignIn -> {
               if (mutableUi.value.auth == JanitorAuthStatus.SignedIn) {
-                handleSessionEnded(notifyBridge = false)
+                handleSessionEnded(signOutCoordinator = false)
               }
             }
             else -> Unit
@@ -179,19 +190,8 @@ class JanitorBrowseViewModel(
       }
       JanitorBrowseIntent.ImportPreview -> mutableUi.value.preview?.summary?.let { imports.start(it) }
       is JanitorBrowseIntent.AnswerDuplicate -> imports.answer(intent.answer)
-      JanitorBrowseIntent.SignIn -> {
-        val openCard = mutableUi.value.preview?.summary
-        signInBridge.requestSignIn {
-          viewModelScope.launch {
-            imports.clearFailure()
-            imports.announceMessage(getString(Res.string.janitor_signed_in_snack))
-            refreshSessionAndLoad()
-            if (openCard != null) openPreview(openCard)
-          }
-        }
-      }
       JanitorBrowseIntent.SignOut -> viewModelScope.launch {
-        signInBridge.signOut()
+        coordinator.signOut()
         imports.clearFailure()
         mutableUi.update { current ->
           current.copy(
@@ -287,8 +287,8 @@ class JanitorBrowseViewModel(
     }
   }
 
-  private fun handleSessionEnded(notifyBridge: Boolean) {
-    if (notifyBridge) signInBridge.onSessionExpired()
+  private suspend fun handleSessionEnded(signOutCoordinator: Boolean) {
+    if (signOutCoordinator) coordinator.signOut()
     val reload = mutableUi.value.selectedList == JanitorList.Following ||
       mutableUi.value.activeQuery != null ||
       mutableUi.value.feed is JanitorFeedState.Loading
@@ -304,9 +304,9 @@ class JanitorBrowseViewModel(
     if (reload) loadFirstPage()
   }
 
-  private fun handleFailure(failure: JanitorFailure, isMore: Boolean) {
+  private suspend fun handleFailure(failure: JanitorFailure, isMore: Boolean) {
     when (failure) {
-      JanitorFailure.NeedsSignIn -> handleSessionEnded(notifyBridge = true)
+      JanitorFailure.NeedsSignIn -> handleSessionEnded(signOutCoordinator = true)
       JanitorFailure.KeysLocked -> {
         if (isMore) {
           mutableUi.update { current ->

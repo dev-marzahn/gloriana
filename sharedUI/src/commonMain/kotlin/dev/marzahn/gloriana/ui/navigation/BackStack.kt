@@ -12,6 +12,7 @@ import dev.marzahn.gloriana.ui.contextlog.ContextLogsRoute
 import dev.marzahn.gloriana.ui.connections.ModelSettingsRoute
 import dev.marzahn.gloriana.ui.connections.PassphraseRoute
 import dev.marzahn.gloriana.ui.janitor.JanitorBrowseRoute
+import dev.marzahn.gloriana.ui.janitor.JanitorSignInRoute
 import dev.marzahn.gloriana.ui.library.LibraryRoute
 import dev.marzahn.gloriana.ui.lorebooks.LorebookEntryRoute
 import dev.marzahn.gloriana.ui.lorebooks.LorebookRoute
@@ -42,6 +43,7 @@ internal val backStackConfiguration = SavedStateConfiguration {
       subclass(CharacterRoute::class)
       subclass(NewCharacterRoute::class)
       subclass(JanitorBrowseRoute::class)
+      subclass(JanitorSignInRoute::class)
       subclass(SettingsRoute::class)
       subclass(ConnectionRoute.Saved::class)
       subclass(ConnectionRoute.New::class)

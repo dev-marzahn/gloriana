@@ -2,6 +2,7 @@ package dev.marzahn.gloriana.ui.janitor.signin
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import dev.marzahn.gloriana.logic.app.ApplicationScope
 import dev.marzahn.gloriana.logic.connection.KeysUnlock
 import dev.marzahn.gloriana.logic.janitor.JanitorFailure
 import dev.marzahn.gloriana.logic.janitor.JanitorSession
@@ -15,6 +16,7 @@ import dev.marzahn.gloriana.ui.connections.PassphraseIntent
 import dev.marzahn.gloriana.ui.connections.UnlockFlow
 import dev.marzahn.gloriana.ui.connections.UnlockPrompt
 import dev.marzahn.gloriana.ui.connections.UnlockPromptSlot
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -43,6 +45,7 @@ class JanitorSignInViewModel(
   private val coordinator: JanitorSessionCoordinator,
   private val vault: KeyVault,
   private val keys: KeysUnlock,
+  private val appScope: ApplicationScope,
 ) : ViewModel() {
   private val mutableState = MutableStateFlow(
     JanitorSignInState(
@@ -57,6 +60,7 @@ class JanitorSignInViewModel(
   )
 
   private var pendingSession: JanitorSession? = null
+  private var activeSaveJob: Job? = null
 
   private val unlockFlow = UnlockFlow(
     vault = vault,
@@ -74,6 +78,7 @@ class JanitorSignInViewModel(
   val state: StateFlow<JanitorSignInState> = mutableState.asStateFlow()
 
   init {
+    coordinator.beginSignIn()
     viewModelScope.launch {
       when (vault.prepare(KeysOpening.IfPassphraseProtected)) {
         VaultState.Locked, VaultState.PassphraseDamaged -> unlockFlow.open { prompt ->
@@ -85,13 +90,19 @@ class JanitorSignInViewModel(
     }
   }
 
+  override fun onCleared() {
+    coordinator.endSignIn()
+    val saving = activeSaveJob?.isActive == true
+    if (!saving && mutableState.value.phase != JanitorSignInPhase.SignedIn) {
+      appScope.launch { coordinator.completeSignIn(JanitorSignInResult.Cancelled) }
+    }
+  }
+
   fun onWebViewResult(result: JanitorSignInResult) {
-    if (mutableState.value.phase == JanitorSignInPhase.SignedIn) return
-    viewModelScope.launch {
-      if (result is JanitorSignInResult.SignedIn) {
-        pendingSession = result.session
-      }
-      applyOutcome(coordinator.completeSignIn(result))
+    if (mutableState.value.phase == JanitorSignInPhase.SignedIn || activeSaveJob?.isActive == true) return
+    when (result) {
+      is JanitorSignInResult.SignedIn -> saveSession(result.session)
+      else -> viewModelScope.launch { applyOutcome(coordinator.completeSignIn(result)) }
     }
   }
 
@@ -113,9 +124,7 @@ class JanitorSignInViewModel(
       val pending = pendingSession
       if (pending != null) {
         pendingSession = null
-        viewModelScope.launch {
-          applyOutcome(coordinator.completeSignIn(JanitorSignInResult.SignedIn(pending)))
-        }
+        saveSession(pending)
       }
     }
     if (dismissingPending) {
@@ -126,6 +135,18 @@ class JanitorSignInViewModel(
 
   fun onPassphraseHandled() {
     mutableState.update { it.copy(needsPassphrase = false) }
+  }
+
+  private fun saveSession(session: JanitorSession) {
+    pendingSession = session
+    val saveJob = appScope.launch {
+      val outcome = coordinator.completeSignIn(JanitorSignInResult.SignedIn(session))
+      viewModelScope.launch { applyOutcome(outcome) }
+    }
+    activeSaveJob = saveJob
+    saveJob.invokeOnCompletion {
+      if (activeSaveJob === saveJob) activeSaveJob = null
+    }
   }
 
   private fun applyOutcome(outcome: JanitorSignInOutcome) {

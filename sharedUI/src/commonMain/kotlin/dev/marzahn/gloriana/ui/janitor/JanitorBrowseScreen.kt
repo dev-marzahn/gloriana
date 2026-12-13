@@ -110,6 +110,7 @@ fun JanitorBrowseScreen(
   val navigator = LocalShellNavigator.current
   val searchFocus = remember { FocusRequester() }
   val onWorkbench = GlorianaTheme.widthClass.navigation == Navigation.Workbench
+  val isTopRoute = navigator.stack(Destination.Library).lastOrNull() == JanitorBrowseRoute
 
   DisposableEffect(viewModel) {
     viewModel.on(JanitorBrowseIntent.ScreenVisible(true))
@@ -135,29 +136,38 @@ fun JanitorBrowseScreen(
     modifier = modifier.then(keyModifier),
   )
 
-  JanitorBrowseOverlays(state, viewModel::fetchAvatar, viewModel::on)
+  JanitorBrowseOverlays(
+    state = state,
+    showPreview = isTopRoute,
+    fetchAvatar = viewModel::fetchAvatar,
+    onIntent = viewModel::on,
+  )
 }
 
 @Composable
 private fun JanitorBrowseOverlays(
   state: JanitorBrowseState,
+  showPreview: Boolean,
   fetchAvatar: suspend (String) -> ByteArray?,
   onIntent: (JanitorBrowseIntent) -> Unit,
 ) {
-  state.preview?.let { preview ->
-    val failed = state.importState.failure?.takeIf { it.card.id == preview.summary.id }?.error
-    JanitorPreviewSheet(
-      preview = preview,
-      signedIn = state.signedIn,
-      importingThisCard = state.importState.runningCardId == preview.summary.id,
-      anyImportRunning = state.anyImportRunning,
-      failure = failed,
-      keysUnreadable = state.keysUnreadable,
-      fetchAvatar = fetchAvatar,
-      onImport = { onIntent(JanitorBrowseIntent.ImportPreview) },
-      onSignIn = { onIntent(JanitorBrowseIntent.SignIn) },
-      onDismiss = { onIntent(JanitorBrowseIntent.ClosePreview) },
-    )
+  if (showPreview) {
+    val navigator = LocalShellNavigator.current
+    state.preview?.let { preview ->
+      val failed = state.importState.failure?.takeIf { it.card.id == preview.summary.id }?.error
+      JanitorPreviewSheet(
+        preview = preview,
+        signedIn = state.signedIn,
+        importingThisCard = state.importState.runningCardId == preview.summary.id,
+        anyImportRunning = state.anyImportRunning,
+        failure = failed,
+        keysUnreadable = state.keysUnreadable,
+        fetchAvatar = fetchAvatar,
+        onImport = { onIntent(JanitorBrowseIntent.ImportPreview) },
+        onSignIn = navigator::openJanitorSignIn,
+        onDismiss = { onIntent(JanitorBrowseIntent.ClosePreview) },
+      )
+    }
   }
   state.importState.question?.takeIf { it.showing }?.let { pending ->
     JanitorAlreadyInLibrarySheet(
@@ -234,11 +244,12 @@ private fun LazyGridScope.browseHeaderItems(
   onIntent: (JanitorBrowseIntent) -> Unit,
 ) {
   fullSpan("header") {
+    val navigator = LocalShellNavigator.current
     JanitorHeader(
       signedIn = state.signedIn,
       showBack = !onWorkbench,
       onBack = onBack,
-      onSignIn = { onIntent(JanitorBrowseIntent.SignIn) },
+      onSignIn = navigator::openJanitorSignIn,
       onSignOut = { onIntent(JanitorBrowseIntent.SignOut) },
     )
   }
@@ -276,9 +287,10 @@ private fun LazyGridScope.browseHeaderItems(
   }
   if (!state.signedIn) {
     fullSpan("signed-out-banner") {
+      val navigator = LocalShellNavigator.current
       JanitorSignedOutBanner(
         sessionEnded = state.auth == JanitorAuthStatus.SessionEnded,
-        onSignIn = { onIntent(JanitorBrowseIntent.SignIn) },
+        onSignIn = navigator::openJanitorSignIn,
       )
     }
   }
@@ -331,9 +343,10 @@ private fun LazyGridScope.loadedFeedItems(
       JanitorMoreErrorNote(feed.moreError, onRetry = { onIntent(JanitorBrowseIntent.LoadNextPage) })
     }
     !state.signedIn -> fullSpan("first-page-end") {
+      val navigator = LocalShellNavigator.current
       JanitorFirstPageEndBanner(
         listLabel = stringResource(state.selectedList.labelRes),
-        onSignIn = { onIntent(JanitorBrowseIntent.SignIn) },
+        onSignIn = navigator::openJanitorSignIn,
       )
     }
     feed.reachedPaginationLimit -> fullSpan("pagination-cap") {

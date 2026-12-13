@@ -8,8 +8,8 @@ import org.koin.plugin.module.dsl.viewModel
 
 @OptIn(KoinExperimentalAPI::class)
 internal val janitorUiModule = module {
-  single<JanitorSignInBridge> { DefaultJanitorSignInBridge }
   single<JanitorImports>()
   viewModel<JanitorBrowseViewModel>()
   navigation<JanitorBrowseRoute> { JanitorBrowseScreen() }
+  navigation<JanitorSignInRoute> { JanitorSignInRouteScreen() }
 }

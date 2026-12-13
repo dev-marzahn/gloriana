@@ -66,10 +66,11 @@ internal data class KeyedEntry(val key: NavKey, val entry: NavEntry<NavKey>)
 internal data class ScreenInsets(val root: WindowInsets, val pushed: WindowInsets) {
   fun forDepth(depth: Int): WindowInsets = if (depth == 0) root else pushed
 
+  fun wrap(item: KeyedEntry, depth: Int, containerTransitions: Boolean): NavEntry<NavKey> =
+    item.entry.within(item.key, forDepth(depth), containerTransitions && item.key is SharedContainerRoute)
+
   fun around(stack: List<KeyedEntry>, containerTransitions: Boolean): List<NavEntry<NavKey>> =
-    stack.mapIndexed { depth, item ->
-      item.entry.within(item.key, forDepth(depth), containerTransitions && item.key is SharedContainerRoute)
-    }
+    stack.mapIndexed { depth, item -> wrap(item, depth, containerTransitions) }
 }
 
 private fun NavEntry<NavKey>.within(

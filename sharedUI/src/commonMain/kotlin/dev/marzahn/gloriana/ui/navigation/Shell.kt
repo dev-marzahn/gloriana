@@ -168,8 +168,12 @@ private fun DestinationContent(
   val motion = GlorianaTheme.motion
   val reducedMotion = GlorianaTheme.reducedMotion
   val onWorkbench = navigation == Navigation.Workbench
+  val wideDialogOverlay = navigation != Navigation.Bar
   val insets = insetsFor(navigation, navigator.depth)
-  val sceneStrategies = if (onWorkbench) listOf(ListDetailSceneStrategy) else emptyList()
+  val sceneStrategies = buildList {
+    if (wideDialogOverlay) add(WideDialogSceneStrategy)
+    if (onWorkbench) add(ListDetailSceneStrategy)
+  }
   Box(modifier) {
     AnimatedContent(
       targetState = navigator.current,
@@ -180,8 +184,13 @@ private fun DestinationContent(
       val keys = navigator.stack(destination)
       require(keys.size == stack.size) { "Entries (${stack.size}) and keys (${keys.size}) differ for $destination" }
       val sharedTransitions = !onWorkbench && !reducedMotion
-      val decorated = remember(stack, keys, insets.screen, sharedTransitions) {
-        insets.screen.around(keys.zip(stack, ::KeyedEntry), sharedTransitions)
+      val decorated = remember(stack, keys, insets.screen, sharedTransitions, wideDialogOverlay) {
+        val keyed = keys.zip(stack, ::KeyedEntry)
+        if (wideDialogOverlay) {
+          decorateWideDialogOverlay(keyed) { depth, item -> insets.screen.wrap(item, depth, sharedTransitions) }
+        } else {
+          insets.screen.around(keyed, sharedTransitions)
+        }
       }
       SharedTransitionLayout {
         val sharedScope = takeIf { sharedTransitions }

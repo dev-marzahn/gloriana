@@ -10,6 +10,7 @@ import dev.marzahn.gloriana.logic.janitor.JanitorClient
 import dev.marzahn.gloriana.logic.janitor.JanitorFailure
 import dev.marzahn.gloriana.logic.janitor.JanitorImportOutcome
 import dev.marzahn.gloriana.logic.janitor.JanitorResult
+import dev.marzahn.gloriana.logic.janitor.signin.JanitorSessionCoordinator
 import dev.marzahn.gloriana.logic.tasks.ImportSource
 import dev.marzahn.gloriana.logic.tasks.TaskNotice
 import dev.marzahn.gloriana.logic.tasks.TaskProgress
@@ -77,7 +78,7 @@ class JanitorImports(
   private val scope: ApplicationScope,
   private val messages: AppMessages,
   private val activeImports: ActiveImports,
-  private val signInBridge: JanitorSignInBridge,
+  private val coordinator: JanitorSessionCoordinator,
 ) {
   private val mutableState = MutableStateFlow(JanitorImportState())
   private val pendingAnswer = MutableStateFlow<CompletableDeferred<AlreadyInLibraryAnswer>?>(null)
@@ -193,7 +194,7 @@ class JanitorImports(
   }
 
   private suspend fun recordFailure(card: JanitorResult, error: JanitorImportError) {
-    if (error == JanitorImportError.NeedsSignIn) signInBridge.onSessionExpired()
+    if (error == JanitorImportError.NeedsSignIn) coordinator.signOut()
     mutableState.update { it.copy(failure = JanitorFailedImport(card, error)) }
     val presence = viewPresence.value
     if (!presence.browseVisible || presence.openPreviewId != card.id) {

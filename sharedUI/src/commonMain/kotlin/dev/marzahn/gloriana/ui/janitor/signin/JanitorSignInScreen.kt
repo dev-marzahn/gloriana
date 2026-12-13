@@ -39,8 +39,6 @@ import dev.marzahn.gloriana.ui.components.NoteLine
 import dev.marzahn.gloriana.ui.components.RetryNote
 import dev.marzahn.gloriana.ui.components.boldThenPlain
 import dev.marzahn.gloriana.ui.connections.UnlockPromptSheet
-import dev.marzahn.gloriana.ui.messages.AppMessage
-import dev.marzahn.gloriana.ui.messages.AppMessages
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.close
 import dev.marzahn.gloriana.ui.resources.ic_close
@@ -60,7 +58,6 @@ import dev.marzahn.gloriana.ui.resources.janitor_sign_in_keys_unreadable_detail
 import dev.marzahn.gloriana.ui.resources.janitor_sign_in_load_failed
 import dev.marzahn.gloriana.ui.resources.janitor_sign_in_load_failed_detail
 import dev.marzahn.gloriana.ui.resources.janitor_sign_in_title
-import dev.marzahn.gloriana.ui.resources.janitor_signed_in_notice
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import dev.marzahn.gloriana.ui.theme.WidthClass
 import org.jetbrains.compose.resources.StringResource
@@ -81,16 +78,13 @@ fun JanitorSignInScreen(
   onNeedsPassphrase: () -> Unit,
   viewModel: JanitorSignInViewModel = koinViewModel(),
   webViewHost: JanitorSignInWebViewHost = koinInject(),
-  messages: AppMessages = koinInject(),
 ) {
   val state by viewModel.state.collectAsState()
-  val signedInNotice = stringResource(Res.string.janitor_signed_in_notice)
   val latestOnSignedIn by rememberUpdatedState(onSignedIn)
   val latestOnNeedsPassphrase by rememberUpdatedState(onNeedsPassphrase)
 
   LaunchedEffect(state.phase) {
     if (state.phase == JanitorSignInPhase.SignedIn) {
-      messages.show(AppMessage(signedInNotice))
       latestOnSignedIn()
     }
   }

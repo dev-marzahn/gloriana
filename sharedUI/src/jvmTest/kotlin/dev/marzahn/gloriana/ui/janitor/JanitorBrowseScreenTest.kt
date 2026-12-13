@@ -2,6 +2,9 @@ package dev.marzahn.gloriana.ui.janitor
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
+import androidx.compose.material3.Button
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.test.ComposeUiTest
@@ -34,11 +37,14 @@ import dev.marzahn.gloriana.logic.janitor.JanitorDebugSetting
 import dev.marzahn.gloriana.logic.janitor.JanitorSession
 import dev.marzahn.gloriana.logic.janitor.JanitorSessionLookup
 import dev.marzahn.gloriana.logic.janitor.JanitorSessionProvider
+import dev.marzahn.gloriana.logic.janitor.signin.JanitorSessionStore
+import dev.marzahn.gloriana.logic.janitor.signin.JanitorSignInResult
 import dev.marzahn.gloriana.logic.keys.KeyVault
 import dev.marzahn.gloriana.logic.testing.LocalHttpStubServer
 import dev.marzahn.gloriana.logic.testing.RecordedHttpRequest
 import dev.marzahn.gloriana.logic.testing.StubHttpResponse
 import dev.marzahn.gloriana.ui.GlorianaApp
+import dev.marzahn.gloriana.ui.janitor.signin.JanitorSignInWebViewHost
 import dev.marzahn.gloriana.ui.messages.AppMessage
 import dev.marzahn.gloriana.ui.messages.AppMessages
 import dev.marzahn.gloriana.ui.navigation.Destination
@@ -329,20 +335,26 @@ class JanitorBrowseScreenTest {
   @Test
   fun import401ThenSignInShowsImportAgain() = runComposeUiTest {
     var failImportWith401 = true
-    var session: JanitorSessionLookup = SIGNED_IN
-    val bridge = object : JanitorSignInBridge {
-      override suspend fun signOut() {
-        session = JanitorSessionLookup.SignedOut
-      }
+    val host = object : JanitorSignInWebViewHost {
+      override val isSupported: Boolean = true
 
-      override fun onSessionExpired() {
-        session = JanitorSessionLookup.SignedOut
-      }
-
-      override fun requestSignIn(onCompleted: () -> Unit) {
-        failImportWith401 = false
-        session = SIGNED_IN
-        onCompleted()
+      @Composable
+      override fun Content(
+        loginUrl: String,
+        apiBaseUrl: String,
+        attempt: Int,
+        onResult: (JanitorSignInResult) -> Unit,
+        modifier: Modifier,
+      ) {
+        Button(
+          onClick = {
+            failImportWith401 = false
+            onResult(JanitorSignInResult.SignedIn(JanitorSession("tok", VALID_EXPIRES_AT)))
+          },
+          modifier = modifier,
+        ) {
+          Text("Finish sign-in")
+        }
       }
     }
     LocalHttpStubServer { req ->
@@ -352,7 +364,8 @@ class JanitorBrowseScreenTest {
         previewAndImportResponse(req)
       }
     }.use { server ->
-      LiveLibrary.use(extraModule = janitorModule(server.baseUrl, bridge) { session }) { library ->
+      LiveLibrary.use(extraModule = janitorModule(server.baseUrl, webViewHost = host)) { library ->
+        runBlocking { library.koin.get<JanitorSessionStore>().save(JanitorSession("tok", VALID_EXPIRES_AT)) }
         val navigator = showLibrary(library)
         runOnIdle { navigator.openJanitorBrowse() }
         waitForText("Sera")
@@ -363,6 +376,8 @@ class JanitorBrowseScreenTest {
         waitForText(getString(Res.string.janitor_sign_in_to_import))
 
         onNodeWithText(getString(Res.string.janitor_sign_in_to_import)).performClick()
+        waitForText("Finish sign-in")
+        onNodeWithText("Finish sign-in").performClick()
         waitForText(getString(Res.string.janitor_import))
 
         onNodeWithText(getString(Res.string.janitor_import)).performClick()
@@ -373,18 +388,6 @@ class JanitorBrowseScreenTest {
 
   @Test
   fun import401OnFollowingReloadsTrending24h() = runComposeUiTest {
-    var session: JanitorSessionLookup = SIGNED_IN
-    val bridge = object : JanitorSignInBridge {
-      override suspend fun signOut() {
-        session = JanitorSessionLookup.SignedOut
-      }
-
-      override fun onSessionExpired() {
-        session = JanitorSessionLookup.SignedOut
-      }
-
-      override fun requestSignIn(onCompleted: () -> Unit) = Unit
-    }
     LocalHttpStubServer { req ->
       when {
         req.path == "/hampter/characters/f1" && req.authorization != null ->
@@ -394,7 +397,8 @@ class JanitorBrowseScreenTest {
         else -> signedInFeedResponse(req, followingEmpty = false)
       }
     }.use { server ->
-      LiveLibrary.use(extraModule = janitorModule(server.baseUrl, bridge) { session }) { library ->
+      LiveLibrary.use(extraModule = janitorModule(server.baseUrl)) { library ->
+        runBlocking { library.koin.get<JanitorSessionStore>().save(JanitorSession("tok", VALID_EXPIRES_AT)) }
         val navigator = showLibrary(library)
         runOnIdle { navigator.openJanitorBrowse() }
         waitForText("Trending Lead")
@@ -488,8 +492,8 @@ private fun characterCount(library: LiveLibrary): Int =
 
 private fun janitorModule(
   apiBaseUrl: String,
-  signInBridge: JanitorSignInBridge = DefaultJanitorSignInBridge,
-  sessionLookup: () -> JanitorSessionLookup,
+  webViewHost: JanitorSignInWebViewHost? = null,
+  sessionLookup: (() -> JanitorSessionLookup)? = null,
 ): Module = module {
   single<DebugSwitches> {
     object : DebugSwitches {
@@ -501,8 +505,12 @@ private fun janitorModule(
       }
     }
   }
-  single<JanitorSessionProvider> { JanitorSessionProvider { sessionLookup() } }
-  single<JanitorSignInBridge> { signInBridge }
+  if (sessionLookup != null) {
+    single<JanitorSessionProvider> { JanitorSessionProvider { sessionLookup() } }
+  }
+  if (webViewHost != null) {
+    single<JanitorSignInWebViewHost> { webViewHost }
+  }
 }
 
 private fun signedInFeedResponse(req: RecordedHttpRequest, followingEmpty: Boolean): StubHttpResponse {
