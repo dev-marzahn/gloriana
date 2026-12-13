@@ -3,8 +3,10 @@ package dev.marzahn.gloriana.ui.components
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.graphics.ImageBitmap
 import dev.marzahn.gloriana.ui.state.updateAndClaim
 import kotlinx.coroutines.Dispatchers
@@ -17,6 +19,8 @@ private const val CACHE_MAX_BYTES = 16L * 1024L * 1024L
 private const val BYTES_PER_PIXEL = 4L
 
 expect fun decodeImageFile(path: String, maxSidePx: Int): ImageBitmap?
+
+expect fun decodeImageBytes(bytes: ByteArray, maxSidePx: Int): ImageBitmap?
 
 sealed interface ImageLoad {
   data object Loading : ImageLoad
@@ -95,25 +99,57 @@ private object DecodedImageCache {
   }
 }
 
+private sealed interface DecodeOutcome {
+  data class Decoded(val bitmap: ImageBitmap) : DecodeOutcome
+
+  data object Undecodable : DecodeOutcome
+
+  data object TransientFailure : DecodeOutcome
+}
+
 @Composable
-fun rememberImageFile(path: String?, maxSidePx: Int): State<ImageLoad> {
-  val state = remember(path, maxSidePx) {
-    val initial = if (path == null) ImageLoad.Missing else DecodedImageCache.get(path, maxSidePx) ?: ImageLoad.Loading
+fun rememberImageFile(path: String?, maxSidePx: Int): State<ImageLoad> =
+  rememberCachedImage(path, maxSidePx) { key ->
+    decodeImageFile(key, maxSidePx)?.let(DecodeOutcome::Decoded) ?: DecodeOutcome.Undecodable
+  }
+
+@Composable
+fun rememberRemoteImage(
+  url: String?,
+  maxSidePx: Int,
+  fetch: suspend (String) -> ByteArray?,
+): State<ImageLoad> = rememberCachedImage(url, maxSidePx) { key ->
+  val bytes = fetch(key) ?: return@rememberCachedImage DecodeOutcome.TransientFailure
+  decodeImageBytes(bytes, maxSidePx)?.let(DecodeOutcome::Decoded) ?: DecodeOutcome.Undecodable
+}
+
+@Composable
+private fun rememberCachedImage(
+  key: String?,
+  maxSidePx: Int,
+  decode: suspend (String) -> DecodeOutcome,
+): State<ImageLoad> {
+  val currentDecode by rememberUpdatedState(decode)
+  val state = remember(key, maxSidePx) {
+    val initial = if (key == null) ImageLoad.Missing else DecodedImageCache.get(key, maxSidePx) ?: ImageLoad.Loading
     mutableStateOf(initial)
   }
-  LaunchedEffect(path, maxSidePx) {
-    if (path != null && state.value is ImageLoad.Loading) {
-      val cached = DecodedImageCache.get(path, maxSidePx)
+  LaunchedEffect(key, maxSidePx) {
+    if (key != null && state.value is ImageLoad.Loading) {
+      val cached = DecodedImageCache.get(key, maxSidePx)
       if (cached != null) {
         state.value = cached
       } else {
-        val decoded = withContext(Dispatchers.IO) { decodeImageFile(path, maxSidePx) }
-        if (decoded != null) {
-          DecodedImageCache.putDecoded(path, maxSidePx, decoded)
-          state.value = ImageLoad.Ready(decoded)
-        } else {
-          DecodedImageCache.putFailed(path)
-          state.value = ImageLoad.Missing
+        when (val outcome = withContext(Dispatchers.IO) { currentDecode(key) }) {
+          is DecodeOutcome.Decoded -> {
+            DecodedImageCache.putDecoded(key, maxSidePx, outcome.bitmap)
+            state.value = ImageLoad.Ready(outcome.bitmap)
+          }
+          DecodeOutcome.Undecodable -> {
+            DecodedImageCache.putFailed(key)
+            state.value = ImageLoad.Missing
+          }
+          DecodeOutcome.TransientFailure -> state.value = ImageLoad.Missing
         }
       }
     }

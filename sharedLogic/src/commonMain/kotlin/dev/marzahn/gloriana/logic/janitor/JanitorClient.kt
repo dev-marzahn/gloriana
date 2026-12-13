@@ -26,6 +26,17 @@ class JanitorClient internal constructor(
   private val http = JanitorHttp(clients, hosts)
   private val probe = JanitorHiddenDefinitionProbe(http, wrapperStore, clock)
 
+  suspend fun sessionState(): JanitorSessionLookup = when (val lookup = sessions.current()) {
+    is JanitorSessionLookup.SignedIn ->
+      if (lookup.session.expiresAt <= clock.nowEpochSeconds()) JanitorSessionLookup.SignedOut else lookup
+    else -> lookup
+  }
+
+  suspend fun fetchAvatar(url: String): ByteArray? =
+    runCatching { Url(url) }.getOrNull()?.takeIf(hosts::isAllowedHost)?.let { parsed ->
+      (http.bytes(parsed) as? JanitorHttpBytes.Ok)?.bytes
+    }
+
   suspend fun list(list: JanitorList, page: Int = 1): JanitorOutcome<JanitorPage> {
     require(page >= 1) { "page must be >= 1, was $page" }
     val querySpec = list.querySpec()
@@ -86,30 +97,21 @@ class JanitorClient internal constructor(
     apiBase: Url,
     dto: JanitorCharacterDto,
     token: String,
-  ): JanitorOutcome<JanitorFetchedCard> = resolveDefinition(apiBase, dto, token).flatMap { (extracted, leftover) ->
-    fetchLorebooks(apiBase, dto, token).withLeftover(leftover).flatMap { characterBook ->
-      fetchFullAvatar(dto.avatar).withLeftover(leftover).map { avatar ->
-        val cardJsonObject = buildCharacterCardJson(dto, extracted, characterBook)
-        val name = resolveCharacterName(dto.name, dto.chatName).ifBlank { dto.id }
-        JanitorFetchedCard(
-          name = name,
-          cardJson = cardJsonObject.toString().encodeToByteArray(),
-          avatar = avatar,
-          leftoverChatOnAccount = leftover,
-        )
+  ): JanitorOutcome<JanitorFetchedCard> =
+    resolveDefinition(probe, apiBase, dto, token).flatMap { (extracted, leftover) ->
+      fetchLorebooks(http, apiBase, dto, token).withLeftover(leftover).flatMap { characterBook ->
+        fetchFullAvatar(dto.avatar).withLeftover(leftover).map { avatar ->
+          val cardJsonObject = buildCharacterCardJson(dto, extracted, characterBook)
+          val name = resolveCharacterName(dto.name, dto.chatName).ifBlank { dto.id }
+          JanitorFetchedCard(
+            name = name,
+            cardJson = cardJsonObject.toString().encodeToByteArray(),
+            avatar = avatar,
+            leftoverChatOnAccount = leftover,
+          )
+        }
       }
     }
-  }
-
-  private suspend fun resolveDefinition(
-    apiBase: Url,
-    dto: JanitorCharacterDto,
-    token: String,
-  ): JanitorOutcome<Pair<ExtractedDefinition?, Boolean>> = if (hasPublicDefinition(dto)) {
-    JanitorOutcome.Success(null to false)
-  } else {
-    probe.extract(apiBase, dto, token).map { it.definition to it.leftoverChatOnAccount }
-  }
 
   private suspend fun <T> withSession(
     block: suspend (Url, String) -> JanitorOutcome<T>,
@@ -135,26 +137,6 @@ class JanitorClient internal constructor(
     }
   }
 
-  private suspend fun fetchLorebooks(
-    apiBase: Url,
-    character: JanitorCharacterDto,
-    token: String,
-  ): JanitorOutcome<JsonObject?> {
-    val publicLorebooks = character.scripts.orEmpty().filter { it.type == "lorebook" && it.isPublic }
-    val verified = mutableListOf<JanitorScriptPayloadDto>()
-    for (meta in publicLorebooks) {
-      val url = apiUrl(apiBase, "hampter", "script", meta.id)
-      when (val outcome = http.getJson(url, token, JanitorScriptPayloadDto.serializer())) {
-        is JanitorOutcome.Failed -> return outcome
-        is JanitorOutcome.Success -> if (isVerifiedPublicLorebook(outcome.value, meta.id)) {
-          verified.add(outcome.value)
-        }
-      }
-    }
-    val characterName = resolveCharacterName(character.name, character.chatName)
-    return JanitorOutcome.Success(mergeJanitorLorebooks(verified, characterName))
-  }
-
   private suspend fun fetchFullAvatar(rawAvatar: String?): JanitorOutcome<JanitorAvatar?> {
     val fileName = sanitizeAvatarFileName(rawAvatar)
     val urlString = fileName?.let { hosts.buildAvatarUrl(it, width = null) }
@@ -173,6 +155,38 @@ class JanitorClient internal constructor(
       }
     }
   }
+}
+
+private suspend fun resolveDefinition(
+  probe: JanitorHiddenDefinitionProbe,
+  apiBase: Url,
+  dto: JanitorCharacterDto,
+  token: String,
+): JanitorOutcome<Pair<ExtractedDefinition?, Boolean>> = if (hasPublicDefinition(dto)) {
+  JanitorOutcome.Success(null to false)
+} else {
+  probe.extract(apiBase, dto, token).map { it.definition to it.leftoverChatOnAccount }
+}
+
+private suspend fun fetchLorebooks(
+  http: JanitorHttp,
+  apiBase: Url,
+  character: JanitorCharacterDto,
+  token: String,
+): JanitorOutcome<JsonObject?> {
+  val publicLorebooks = character.scripts.orEmpty().filter { it.type == "lorebook" && it.isPublic }
+  val verified = mutableListOf<JanitorScriptPayloadDto>()
+  for (meta in publicLorebooks) {
+    val url = apiUrl(apiBase, "hampter", "script", meta.id)
+    when (val outcome = http.getJson(url, token, JanitorScriptPayloadDto.serializer())) {
+      is JanitorOutcome.Failed -> return outcome
+      is JanitorOutcome.Success -> if (isVerifiedPublicLorebook(outcome.value, meta.id)) {
+        verified.add(outcome.value)
+      }
+    }
+  }
+  val characterName = resolveCharacterName(character.name, character.chatName)
+  return JanitorOutcome.Success(mergeJanitorLorebooks(verified, characterName))
 }
 
 internal fun UpdatedAtClock.nowEpochSeconds(): Long = now() / MILLIS_PER_SECOND

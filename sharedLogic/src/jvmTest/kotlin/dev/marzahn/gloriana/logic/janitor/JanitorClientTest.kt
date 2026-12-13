@@ -17,6 +17,8 @@ import dev.marzahn.gloriana.logic.files.InMemoryPickedFile
 import dev.marzahn.gloriana.logic.lorebook.EntryPosition
 import dev.marzahn.gloriana.logic.lorebook.LorebookLibrary
 import dev.marzahn.gloriana.logic.storage.UpdatedAtClock
+import dev.marzahn.gloriana.logic.testing.LocalHttpStubServer
+import dev.marzahn.gloriana.logic.testing.StubHttpResponse
 import dev.marzahn.gloriana.stubhost.startStubHost
 import io.ktor.http.Url
 import kotlinx.coroutines.flow.first
@@ -61,14 +63,15 @@ class JanitorClientTest {
   @Test
   fun allFourListsAndSearchReturnPagesAgainstFixtures() = runTest {
     val recordedPage = janitorFixture("list_popular_page1.json")
-    JanitorStubServer { req ->
+    LocalHttpStubServer { req ->
       when {
         req.path == "/hampter/characters" && req.query?.contains("page=295&") == true ->
-          StubResponse.json(syntheticFullPage(page = 295, filteredTotal = 10_000, paginationLimit = 10_000))
+          StubHttpResponse.json(syntheticFullPage(page = 295, filteredTotal = 10_000, paginationLimit = 10_000))
         req.path == "/hampter/characters" && req.query?.contains("page=2&") == true ->
-          StubResponse.json(syntheticFullPage(page = 2, filteredTotal = 10_000, paginationLimit = 10_000))
-        req.path == "/hampter/characters" && req.query?.contains("page=1&") == true -> StubResponse.json(recordedPage)
-        else -> StubResponse.json("""{"error":"unexpected"}""", status = 404)
+          StubHttpResponse.json(syntheticFullPage(page = 2, filteredTotal = 10_000, paginationLimit = 10_000))
+        req.path == "/hampter/characters" && req.query?.contains("page=1&") == true ->
+          StubHttpResponse.json(recordedPage)
+        else -> StubHttpResponse.json("""{"error":"unexpected"}""", status = 404)
       }
     }.use { server ->
       val signedOut = JanitorSessionProvider { JanitorSessionLookup.SignedOut }
@@ -113,14 +116,13 @@ class JanitorClientTest {
       ).value
       assertFalse(page295.hasMore)
 
-      val searchPage = assertIs<JanitorOutcome.Success<JanitorPage>>(
-        signedInClient.search("Cold Prince", page = 1),
-      ).value
+      val searchPage = assertIs<JanitorOutcome.Success<JanitorPage>>(signedInClient.search("Cold Prince", 1)).value
       assertEquals(2, searchPage.items.size)
       val searchReq = server.recorded.last()
+      val searchQuery = searchReq.query.orEmpty()
       assertEquals("Bearer jwt-token-123", searchReq.authorization)
-      assertTrue(searchReq.query?.contains("sort=relevance") == true)
-      assertTrue(searchReq.query.contains("search=Cold+Prince"))
+      assertTrue(searchQuery.contains("sort=relevance"))
+      assertTrue(searchQuery.contains("search=Cold+Prince"))
     }
   }
 
@@ -134,15 +136,15 @@ class JanitorClientTest {
 
   @Test
   fun previewReportsHiddenDefinitionAndCustomTagsFromCharacterDetail() = runTest {
-    JanitorStubServer { req ->
+    LocalHttpStubServer { req ->
       when (req.path) {
         "/hampter/characters/b2d5e572-da25-4156-91e6-c20fbdfe1aa7" ->
-          StubResponse.json(janitorFixture("card_public_sfw.json"))
+          StubHttpResponse.json(janitorFixture("card_public_sfw.json"))
         "/hampter/characters/0d97bea1-eb06-4093-a470-c7945d14a58a" ->
-          StubResponse.json(janitorFixture("card_hidden_def.json"))
+          StubHttpResponse.json(janitorFixture("card_hidden_def.json"))
         "/hampter/characters/77c2b246-7751-4fc0-a990-e86d43ed11ca" ->
-          StubResponse.json(janitorFixture("card_public_custom_tags.json"))
-        else -> StubResponse.json("{}", status = 404)
+          StubHttpResponse.json(janitorFixture("card_public_custom_tags.json"))
+        else -> StubHttpResponse.json("{}", status = 404)
       }
     }.use { server ->
       val signedOut = JanitorSessionProvider { JanitorSessionLookup.SignedOut }
@@ -183,11 +185,11 @@ class JanitorClientTest {
     val userscriptExportText = janitorFixture("userscript_export_public_with_definition.json")
     val expectedUserscriptJson = janitorJson.parseToJsonElement(userscriptExportText)
 
-    JanitorStubServer { req ->
+    LocalHttpStubServer { req ->
       when (req.path) {
-        "/hampter/characters/$cardId" -> StubResponse.json(janitorFixture("card_public_with_definition.json"))
-        "/bot-avatars/kOFx4d4-uHk-ENQnvfxZL.webp" -> StubResponse.bytes(avatarBytes, "image/webp")
-        else -> StubResponse.json("{}", status = 404)
+        "/hampter/characters/$cardId" -> StubHttpResponse.json(janitorFixture("card_public_with_definition.json"))
+        "/bot-avatars/kOFx4d4-uHk-ENQnvfxZL.webp" -> StubHttpResponse.bytes(avatarBytes, "image/webp")
+        else -> StubHttpResponse.json("{}", status = 404)
       }
     }.use { server ->
       val client = newClient(server.baseUrl, server.baseUrl, signedInProvider("jwt-import-secret"))
@@ -239,34 +241,37 @@ class JanitorClientTest {
   @Test
   fun avatarFetchRejectsHtmlCheckPageAndNonImageBodies() = runTest {
     val cardId = "77c2b246-7751-4fc0-a990-e86d43ed11ca"
-    var avatarResponse = StubResponse.html("<!DOCTYPE html><html><body>Cloudflare check</body></html>", status = 200)
-    JanitorStubServer { req ->
+    var avatarResponse = StubHttpResponse.html(
+      "<!DOCTYPE html><html><body>Cloudflare check</body></html>",
+      status = 200,
+    )
+    LocalHttpStubServer { req ->
       when (req.path) {
-        "/hampter/characters/$cardId" -> StubResponse.json(janitorFixture("card_public_with_definition.json"))
+        "/hampter/characters/$cardId" -> StubHttpResponse.json(janitorFixture("card_public_with_definition.json"))
         "/bot-avatars/kOFx4d4-uHk-ENQnvfxZL.webp" -> avatarResponse
-        else -> StubResponse.json("{}", status = 404)
+        else -> StubHttpResponse.json("{}", status = 404)
       }
     }.use { server ->
       val client = newClient(server.baseUrl, server.baseUrl, signedInProvider("jwt-avatar"))
       val htmlAvatarCard = assertIs<JanitorOutcome.Success<JanitorFetchedCard>>(client.fetchCard(cardId)).value
       assertNull(htmlAvatarCard.avatar)
 
-      avatarResponse = StubResponse.json("""{"error":"not found"}""", status = 404)
+      avatarResponse = StubHttpResponse.json("""{"error":"not found"}""", status = 404)
       val missingAvatarCard = assertIs<JanitorOutcome.Success<JanitorFetchedCard>>(client.fetchCard(cardId)).value
       assertNull(missingAvatarCard.avatar)
 
-      avatarResponse = StubResponse.bytes(
+      avatarResponse = StubHttpResponse.bytes(
         "<svg xmlns=\"http://www.w3.org/2000/svg\"></svg>".encodeToByteArray(),
         "image/svg+xml",
       )
       val svgAvatarCard = assertIs<JanitorOutcome.Success<JanitorFetchedCard>>(client.fetchCard(cardId)).value
       assertNull(svgAvatarCard.avatar)
 
-      avatarResponse = StubResponse.bytes("not a real png body".encodeToByteArray(), "image/png")
+      avatarResponse = StubHttpResponse.bytes("not a real png body".encodeToByteArray(), "image/png")
       val fakePngAvatarCard = assertIs<JanitorOutcome.Success<JanitorFetchedCard>>(client.fetchCard(cardId)).value
       assertNull(fakePngAvatarCard.avatar)
 
-      avatarResponse = StubResponse.bytes(minimalPngBytes(), "image/png")
+      avatarResponse = StubHttpResponse.bytes(minimalPngBytes(), "image/png")
       val validAvatarCard = assertIs<JanitorOutcome.Success<JanitorFetchedCard>>(client.fetchCard(cardId)).value
       assertNotNull(validAvatarCard.avatar)
     }
@@ -275,14 +280,15 @@ class JanitorClientTest {
   @Test
   fun cardWithAttachedLorebookImportsAndEmbedsPublicBookOnly() = runTest {
     val cardId = "b2d5e572-da25-4156-91e6-c20fbdfe1aa7"
-    JanitorStubServer { req ->
+    LocalHttpStubServer { req ->
       when (req.path) {
-        "/hampter/characters/$cardId" -> StubResponse.json(janitorFixture("card_public_with_lorebook.json"))
-        "/hampter/script/script-lb-public" -> StubResponse.json(janitorFixture("script_lorebook_public.json"))
+        "/hampter/characters/$cardId" -> StubHttpResponse.json(janitorFixture("card_public_with_lorebook.json"))
+        "/hampter/script/script-lb-public" -> StubHttpResponse.json(janitorFixture("script_lorebook_public.json"))
         "/hampter/script/script-lb-closed-code" ->
-          StubResponse.json(janitorFixture("script_lorebook_private_code.json"))
-        "/bot-avatars/4cbdb987-a175-41ef-be16-8179277c59c3.jpeg" -> StubResponse.bytes(minimalPngBytes(), "image/jpeg")
-        else -> StubResponse.json("{}", status = 404)
+          StubHttpResponse.json(janitorFixture("script_lorebook_private_code.json"))
+        "/bot-avatars/4cbdb987-a175-41ef-be16-8179277c59c3.jpeg" ->
+          StubHttpResponse.bytes(minimalPngBytes(), "image/jpeg")
+        else -> StubHttpResponse.json("{}", status = 404)
       }
     }.use { server ->
       val client = newClient(server.baseUrl, server.baseUrl, signedInProvider("jwt-lore"))
@@ -323,13 +329,13 @@ class JanitorClientTest {
     assertEquals(JanitorFailure.Offline, offlineImport.failure)
 
     val secretToken = "super-secret-jwt-999"
-    JanitorStubServer { req ->
+    LocalHttpStubServer { req ->
       when (req.path) {
-        "/hampter/characters/err500" -> StubResponse.json("""{"error":"bad $secretToken"}""", status = 500)
-        "/hampter/characters/html403" -> StubResponse.html("<!DOCTYPE html><html><body>Check</body></html>", 403)
-        "/hampter/characters/html200" -> StubResponse.html("<html><body>Unexpected page</body></html>", 200)
-        "/hampter/characters/badjson" -> StubResponse.json("""{"not":"a character"}""", status = 200)
-        else -> StubResponse.json("""{"message":"Unauthorized"}""", status = 401)
+        "/hampter/characters/err500" -> StubHttpResponse.json("""{"error":"bad $secretToken"}""", status = 500)
+        "/hampter/characters/html403" -> StubHttpResponse.html("<!DOCTYPE html><html><body>Check</body></html>", 403)
+        "/hampter/characters/html200" -> StubHttpResponse.html("<html><body>Unexpected page</body></html>", 200)
+        "/hampter/characters/badjson" -> StubHttpResponse.json("""{"not":"a character"}""", status = 200)
+        else -> StubHttpResponse.json("""{"message":"Unauthorized"}""", status = 401)
       }
     }.use { server ->
       val client = newClient(server.baseUrl, server.baseUrl, signedInProvider(secretToken))
@@ -431,12 +437,12 @@ class JanitorClientTest {
   @Test
   fun expiredSessionVaultStatesAndProxyDisabledFailCleanly() = runTest {
     val closedProxyId = "no-proxy-id"
-    JanitorStubServer { req ->
+    LocalHttpStubServer { req ->
       when (req.path) {
-        "/hampter/characters/$closedProxyId" -> StubResponse.json(
+        "/hampter/characters/$closedProxyId" -> StubHttpResponse.json(
           """{"id":"$closedProxyId","name":"Closed","showdefinition":false,"allow_proxy":false}""",
         )
-        else -> StubResponse.json("{}", status = 404)
+        else -> StubHttpResponse.json("{}", status = 404)
       }
     }.use { server ->
       val fixedClock = UpdatedAtClock(object : Clock {
@@ -481,14 +487,14 @@ class JanitorClientTest {
     val page2Json = janitorFixture("list_following_page2.json")
     val emptyJson = janitorFixture("list_following_empty.json")
     var mode = "pages"
-    JanitorStubServer { req ->
+    LocalHttpStubServer { req ->
       when {
         req.path != "/hampter/characters" || req.query?.contains("following=true") != true ->
-          StubResponse.json("""{"error":"unexpected"}""", status = 404)
-        mode == "401" -> StubResponse.json("""{"message":"Unauthorized","statusCode":401}""", status = 401)
-        mode == "empty" -> StubResponse.json(emptyJson)
-        req.query.contains("page=2&") -> StubResponse.json(page2Json)
-        else -> StubResponse.json(page1Json)
+          StubHttpResponse.json("""{"error":"unexpected"}""", status = 404)
+        mode == "401" -> StubHttpResponse.json("""{"message":"Unauthorized","statusCode":401}""", status = 401)
+        mode == "empty" -> StubHttpResponse.json(emptyJson)
+        req.query?.contains("page=2&") == true -> StubHttpResponse.json(page2Json)
+        else -> StubHttpResponse.json(page1Json)
       }
     }.use { server ->
       val signedOut = newClient(server.baseUrl, server.baseUrl) { JanitorSessionLookup.SignedOut }
@@ -515,10 +521,11 @@ class JanitorClientTest {
       assertEquals(JanitorFailure.NeedsSignIn, expired.failure)
 
       val req = server.recorded.first()
+      val query = req.query.orEmpty()
       assertEquals("Bearer jwt-follow-1", req.authorization)
-      assertTrue(req.query?.contains("sort=latest") == true)
-      assertTrue(req.query.contains("following=true"))
-      assertTrue(req.query.contains("mode=all"))
+      assertTrue(query.contains("sort=latest"))
+      assertTrue(query.contains("following=true"))
+      assertTrue(query.contains("mode=all"))
     }
   }
 

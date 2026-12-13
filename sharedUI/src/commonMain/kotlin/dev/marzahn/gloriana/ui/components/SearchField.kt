@@ -10,6 +10,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -17,6 +19,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
@@ -24,6 +27,7 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import dev.marzahn.gloriana.ui.resources.Res
@@ -32,6 +36,7 @@ import dev.marzahn.gloriana.ui.resources.ic_search
 import dev.marzahn.gloriana.ui.resources.search_clear
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import dev.marzahn.gloriana.ui.theme.animateLookColor
+import dev.marzahn.gloriana.ui.theme.disabledUnless
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 
@@ -48,46 +53,83 @@ fun SearchField(
   placeholder: String,
   modifier: Modifier = Modifier,
   density: ListDensity = ListDensity.Screen,
+  enabled: Boolean = true,
+  onSearch: (() -> Unit)? = null,
+) {
+  val colors = GlorianaTheme.colors
+  val type = GlorianaTheme.type.material
+  val focusManager = LocalFocusManager.current
+  val interactionSource = remember { MutableInteractionSource() }
+  val focused by interactionSource.collectIsFocusedAsState()
+  val outlineColor = if (focused && enabled) colors.accent else colors.borderStrong.disabledUnless(enabled)
+  val outline by animateLookColor(outlineColor)
+  BasicTextField(
+    value = query,
+    onValueChange = onQueryChange,
+    modifier = modifier.searchKeys(query, enabled, onQueryChange, onSearch) { focusManager.clearFocus() },
+    enabled = enabled,
+    singleLine = true,
+    textStyle = type.bodyLarge.copy(color = colors.text.disabledUnless(enabled)),
+    cursorBrush = SolidColor(colors.accent),
+    keyboardOptions = if (onSearch != null) KeyboardOptions(imeAction = ImeAction.Search) else KeyboardOptions.Default,
+    keyboardActions = if (onSearch != null) KeyboardActions(onSearch = { onSearch() }) else KeyboardActions.Default,
+    interactionSource = interactionSource,
+    decorationBox = { field ->
+      SearchFieldFrame(query, placeholder, density, enabled, outline, onQueryChange, field)
+    },
+  )
+}
+
+private fun Modifier.searchKeys(
+  query: String,
+  enabled: Boolean,
+  onQueryChange: (String) -> Unit,
+  onSearch: (() -> Unit)?,
+  onClearFocus: () -> Unit,
+): Modifier = onPreviewKeyEvent { event ->
+  if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+  when (event.key) {
+    Key.Escape -> {
+      if (query.isNotEmpty()) onQueryChange("") else onClearFocus()
+      true
+    }
+    Key.Enter, Key.NumPadEnter -> (onSearch != null && enabled).also { if (it) onSearch?.invoke() }
+    else -> false
+  }
+}
+
+@Composable
+private fun SearchFieldFrame(
+  query: String,
+  placeholder: String,
+  density: ListDensity,
+  enabled: Boolean,
+  outline: Color,
+  onQueryChange: (String) -> Unit,
+  field: @Composable () -> Unit,
 ) {
   val colors = GlorianaTheme.colors
   val type = GlorianaTheme.type.material
   val shape = GlorianaTheme.shapes.control
   val spacing = GlorianaTheme.spacing
-  val focusManager = LocalFocusManager.current
-  val interactionSource = remember { MutableInteractionSource() }
-  val focused by interactionSource.collectIsFocusedAsState()
-  val outline by animateLookColor(if (focused) colors.accent else colors.borderStrong)
-  BasicTextField(
-    value = query,
-    onValueChange = onQueryChange,
-    modifier = modifier.onPreviewKeyEvent { event ->
-      if (event.type != KeyEventType.KeyDown || event.key != Key.Escape) return@onPreviewKeyEvent false
-      if (query.isNotEmpty()) onQueryChange("") else focusManager.clearFocus()
-      true
-    },
-    singleLine = true,
-    textStyle = type.bodyLarge.copy(color = colors.text),
-    cursorBrush = SolidColor(colors.accent),
-    interactionSource = interactionSource,
-    decorationBox = { field ->
-      Row(
-        Modifier
-          .background(colors.raised, shape)
-          .border(1.dp, outline, shape)
-          .heightIn(min = density.searchHeight)
-          .padding(horizontal = spacing.s12),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(spacing.s8),
-      ) {
-        Icon(painterResource(Res.drawable.ic_search), null, tint = colors.textSubtle)
-        Box(Modifier.weight(1f)) {
-          if (query.isEmpty()) Text(placeholder, style = type.bodyLarge, color = colors.textSubtle, maxLines = 1)
-          field()
-        }
-        if (query.isNotEmpty()) {
-          GlorianaIconButton(Res.drawable.ic_close, stringResource(Res.string.search_clear), { onQueryChange("") })
-        }
+  Row(
+    Modifier
+      .background(colors.raised, shape)
+      .border(1.dp, outline, shape)
+      .heightIn(min = density.searchHeight)
+      .padding(horizontal = spacing.s12),
+    verticalAlignment = Alignment.CenterVertically,
+    horizontalArrangement = Arrangement.spacedBy(spacing.s8),
+  ) {
+    Icon(painterResource(Res.drawable.ic_search), null, tint = colors.textSubtle.disabledUnless(enabled))
+    Box(Modifier.weight(1f)) {
+      if (query.isEmpty()) {
+        Text(placeholder, style = type.bodyLarge, color = colors.textSubtle.disabledUnless(enabled), maxLines = 1)
       }
-    },
-  )
+      field()
+    }
+    if (enabled && query.isNotEmpty()) {
+      GlorianaIconButton(Res.drawable.ic_close, stringResource(Res.string.search_clear), { onQueryChange("") })
+    }
+  }
 }

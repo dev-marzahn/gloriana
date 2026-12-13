@@ -20,6 +20,7 @@ import kotlin.concurrent.Volatile
 
 enum class RunningImport {
   Characters,
+  Janitor,
   Presets,
   RegexSets,
   TavoBackup,
@@ -44,6 +45,8 @@ class ActiveImports {
 
   fun otherRunning(kind: RunningImport): Flow<Boolean> =
     state.map { it != null && it.kind != kind }.distinctUntilChanged()
+
+  fun anyRunning(): Flow<Boolean> = state.map { it != null }.distinctUntilChanged()
 
   fun claim(kind: RunningImport, reentrant: Boolean): ImportLease? {
     while (true) {

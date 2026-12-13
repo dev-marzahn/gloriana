@@ -36,6 +36,7 @@ import dev.marzahn.gloriana.ui.components.SegmentWidth
 import dev.marzahn.gloriana.ui.components.SegmentedControl
 import dev.marzahn.gloriana.ui.files.FileChoice
 import dev.marzahn.gloriana.ui.files.rememberFilePicker
+import dev.marzahn.gloriana.ui.janitor.openJanitorBrowse
 import dev.marzahn.gloriana.ui.lists.KeyHints
 import dev.marzahn.gloriana.ui.navigation.Destination
 import dev.marzahn.gloriana.ui.lorebooks.LorebooksLibrary
@@ -148,6 +149,7 @@ private fun CharactersLibrary(
     CreateSheet(
       onImport = { creating = false; picker.pick() },
       onWrite = { creating = false; navigator.writeCharacter(ids) },
+      onFromJanitor = { creating = false; navigator.openJanitorBrowse() },
       onDismiss = { creating = false },
       importDisabled = otherImportRunning,
     )

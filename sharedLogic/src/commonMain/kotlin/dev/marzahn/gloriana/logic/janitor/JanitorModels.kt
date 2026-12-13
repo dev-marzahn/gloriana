@@ -20,6 +20,7 @@ data class JanitorPage(
   val items: List<JanitorResult>,
   val page: Int,
   val hasMore: Boolean,
+  val reachedPaginationLimit: Boolean,
 )
 
 data class JanitorResult(
@@ -46,6 +47,7 @@ data class JanitorPreview(
   val tags: List<String>,
   val definitionHidden: Boolean,
   val allowProxy: Boolean,
+  val hasPrivateLorebook: Boolean,
 )
 
 class JanitorAvatar(val fileName: String, val bytes: ByteArray)

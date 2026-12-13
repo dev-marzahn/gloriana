@@ -1,0 +1,605 @@
+package dev.marzahn.gloriana.ui.janitor
+
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.test.ComposeUiTest
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.hasScrollToIndexAction
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performImeAction
+import androidx.compose.ui.test.performKeyInput
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToIndex
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.pressKey
+import androidx.compose.ui.test.requestFocus
+import androidx.compose.ui.test.v2.runComposeUiTest
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import dev.marzahn.gloriana.ui.components.dismissByDrag
+import dev.marzahn.gloriana.logic.characters.CharacterRepository
+import dev.marzahn.gloriana.logic.debug.DebugSetting
+import dev.marzahn.gloriana.logic.debug.DebugSignal
+import dev.marzahn.gloriana.logic.debug.DebugSwitch
+import dev.marzahn.gloriana.logic.debug.DebugSwitches
+import dev.marzahn.gloriana.logic.janitor.JanitorDebugSetting
+import dev.marzahn.gloriana.logic.janitor.JanitorSession
+import dev.marzahn.gloriana.logic.janitor.JanitorSessionLookup
+import dev.marzahn.gloriana.logic.janitor.JanitorSessionProvider
+import dev.marzahn.gloriana.logic.keys.KeyVault
+import dev.marzahn.gloriana.logic.testing.LocalHttpStubServer
+import dev.marzahn.gloriana.logic.testing.RecordedHttpRequest
+import dev.marzahn.gloriana.logic.testing.StubHttpResponse
+import dev.marzahn.gloriana.ui.GlorianaApp
+import dev.marzahn.gloriana.ui.messages.AppMessage
+import dev.marzahn.gloriana.ui.messages.AppMessages
+import dev.marzahn.gloriana.ui.navigation.Destination
+import dev.marzahn.gloriana.ui.navigation.EscapeKey
+import dev.marzahn.gloriana.ui.navigation.ShellNavigator
+import dev.marzahn.gloriana.ui.navigation.rememberShellNavigator
+import dev.marzahn.gloriana.ui.resources.Res
+import dev.marzahn.gloriana.ui.resources.already_copy
+import dev.marzahn.gloriana.ui.resources.already_title
+import dev.marzahn.gloriana.ui.resources.already_update
+import dev.marzahn.gloriana.ui.resources.cancel
+import dev.marzahn.gloriana.ui.resources.create
+import dev.marzahn.gloriana.ui.resources.create_janitor
+import dev.marzahn.gloriana.ui.resources.janitor_cap_list
+import dev.marzahn.gloriana.ui.resources.janitor_empty_following
+import dev.marzahn.gloriana.ui.resources.janitor_error_host
+import dev.marzahn.gloriana.ui.resources.janitor_error_keychain
+import dev.marzahn.gloriana.ui.resources.janitor_error_keys_unreadable
+import dev.marzahn.gloriana.ui.resources.janitor_error_more
+import dev.marzahn.gloriana.ui.resources.janitor_error_offline
+import dev.marzahn.gloriana.ui.resources.janitor_error_unreadable
+import dev.marzahn.gloriana.ui.resources.janitor_first_page_end
+import dev.marzahn.gloriana.ui.resources.janitor_import
+import dev.marzahn.gloriana.ui.resources.janitor_import_failed_title
+import dev.marzahn.gloriana.ui.resources.janitor_imported_snack
+import dev.marzahn.gloriana.ui.resources.janitor_list_explore_all
+import dev.marzahn.gloriana.ui.resources.janitor_list_following
+import dev.marzahn.gloriana.ui.resources.janitor_list_popular
+import dev.marzahn.gloriana.ui.resources.janitor_list_trending_24h
+import dev.marzahn.gloriana.ui.resources.janitor_list_trending_week
+import dev.marzahn.gloriana.ui.resources.janitor_preview_closed
+import dev.marzahn.gloriana.ui.resources.janitor_preview_hidden
+import dev.marzahn.gloriana.ui.resources.janitor_preview_private_lorebook
+import dev.marzahn.gloriana.ui.resources.janitor_search_clear
+import dev.marzahn.gloriana.ui.resources.janitor_search_empty
+import dev.marzahn.gloriana.ui.resources.janitor_search_header
+import dev.marzahn.gloriana.ui.resources.janitor_search_signed_out
+import dev.marzahn.gloriana.ui.resources.janitor_session_ended_box
+import dev.marzahn.gloriana.ui.resources.janitor_sign_in_to_import
+import dev.marzahn.gloriana.ui.resources.janitor_signed_in
+import dev.marzahn.gloriana.ui.resources.janitor_signed_out
+import dev.marzahn.gloriana.ui.resources.janitor_signed_out_box
+import dev.marzahn.gloriana.ui.resources.janitor_title
+import dev.marzahn.gloriana.ui.resources.janitor_updated_snack
+import dev.marzahn.gloriana.ui.resources.library_empty
+import dev.marzahn.gloriana.ui.resources.retry
+import dev.marzahn.gloriana.ui.resources.search_clear
+import dev.marzahn.gloriana.ui.testing.LiveLibrary
+import dev.marzahn.gloriana.ui.testing.MemoryKeychain
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+import org.jetbrains.compose.resources.getString
+import org.koin.compose.navigation3.koinEntryProvider
+import org.koin.core.annotation.KoinExperimentalAPI
+import org.koin.core.module.Module
+import org.koin.dsl.module
+import java.util.concurrent.CopyOnWriteArrayList
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+
+private const val WAIT_MILLIS = 5_000L
+private const val VALID_EXPIRES_AT = 4_102_444_800L
+private const val HTML_CHECK_PAGE = "<!DOCTYPE html><html><body>Checking your browser...</body></html>"
+private val SIGNED_IN = JanitorSessionLookup.SignedIn(JanitorSession("tok", VALID_EXPIRES_AT))
+
+@OptIn(ExperimentalTestApi::class, KoinExperimentalAPI::class)
+class JanitorBrowseScreenTest {
+  @Test
+  fun createShowsFromJanitorAiAndSignedOutShowsFourListsAndFirstPageEnd() = runComposeUiTest {
+    LocalHttpStubServer { req ->
+      if (req.path == "/hampter/characters") {
+        StubHttpResponse.json(pageJson(1, 2, 2, items = listOf(cardItem("c1", "Lyra", "Aria"))))
+      } else {
+        StubHttpResponse.json("""{"message":"not found"}""", status = 404)
+      }
+    }.use { server ->
+      LiveLibrary.use(extraModule = janitorModule(server.baseUrl) { JanitorSessionLookup.SignedOut }) { library ->
+        showLibrary(library)
+        waitForText(getString(Res.string.library_empty))
+        onNodeWithText(getString(Res.string.create)).performClick()
+        waitForText(getString(Res.string.create_janitor))
+        onNodeWithText(getString(Res.string.create_janitor)).assertIsDisplayed().performClick()
+        waitForText("Lyra")
+
+        onNodeWithText(getString(Res.string.janitor_title)).assertIsDisplayed()
+        onNodeWithText(getString(Res.string.janitor_signed_out)).assertIsDisplayed()
+        onNodeWithText(getString(Res.string.janitor_list_trending_24h)).assertIsDisplayed()
+        onNodeWithText(getString(Res.string.janitor_list_trending_week)).performScrollTo().assertIsDisplayed()
+        onNodeWithText(getString(Res.string.janitor_list_popular)).performScrollTo().assertIsDisplayed()
+        onNodeWithText(getString(Res.string.janitor_list_explore_all)).performScrollTo().assertIsDisplayed()
+        assertTrue(onAllNodesWithText(getString(Res.string.janitor_list_following)).fetchSemanticsNodes().isEmpty())
+        onNodeWithText(getString(Res.string.janitor_search_signed_out)).assertIsDisplayed()
+        onNodeWithText(getString(Res.string.janitor_signed_out_box)).assertIsDisplayed()
+        onNodeWithText(
+          getString(Res.string.janitor_first_page_end, getString(Res.string.janitor_list_trending_24h)),
+        ).assertIsDisplayed()
+      }
+    }
+  }
+
+  @Test
+  fun signedInShowsFollowingAndPagingWithCap() = runComposeUiTest {
+    var followingEmpty = false
+    LocalHttpStubServer { req -> signedInFeedResponse(req, followingEmpty) }.use { server ->
+      LiveLibrary.use(extraModule = janitorModule(server.baseUrl) { SIGNED_IN }) { library ->
+        val navigator = showLibrary(library)
+        runOnIdle { navigator.openJanitorBrowse() }
+        waitForText("Trending Lead")
+
+        onNodeWithText(getString(Res.string.janitor_signed_in)).assertIsDisplayed()
+        onNodeWithText(getString(Res.string.janitor_list_following)).performScrollTo().performClick()
+        waitForText("Followed Star")
+
+        followingEmpty = true
+        onNodeWithText(getString(Res.string.janitor_list_popular)).performScrollTo().performClick()
+        waitForText("Hero 1")
+        onNode(hasScrollToIndexAction()).performScrollToIndex(8)
+        waitForText("Page Two Hero")
+        onNodeWithText(getString(Res.string.janitor_cap_list)).assertIsDisplayed()
+
+        onNode(hasScrollToIndexAction()).performScrollToIndex(0)
+        onNodeWithText(getString(Res.string.janitor_list_following)).performScrollTo().performClick()
+        waitForText(getString(Res.string.janitor_empty_following))
+      }
+    }
+  }
+
+  @Test
+  fun signedInSearchMatchesNoResultsAndClear() = runComposeUiTest {
+    LocalHttpStubServer { req -> signedInFeedResponse(req, followingEmpty = false) }.use { server ->
+      LiveLibrary.use(extraModule = janitorModule(server.baseUrl) { SIGNED_IN }) { library ->
+        val navigator = showLibrary(library)
+        runOnIdle { navigator.openJanitorBrowse() }
+        waitForText("Trending Lead")
+
+        onNode(hasSetTextAction()).performTextInput("dragon")
+        onNode(hasSetTextAction()).performImeAction()
+        waitForText("Ember Dragon")
+        onNodeWithText(getString(Res.string.janitor_search_header, "dragon")).assertIsDisplayed()
+
+        onNodeWithContentDescription(getString(Res.string.search_clear)).performClick()
+        waitForText("Trending Lead")
+
+        onNode(hasSetTextAction()).performTextInput("missing")
+        onNode(hasSetTextAction()).performImeAction()
+        waitForText(getString(Res.string.janitor_search_empty, "missing"))
+        onNodeWithText(getString(Res.string.janitor_search_clear)).assertIsDisplayed().performClick()
+        waitForText("Trending Lead")
+      }
+    }
+  }
+
+  @Test
+  fun previewAndImportStoreCharacterAndDuplicateAsksCopyUpdateOrCancel() = runComposeUiTest {
+    LocalHttpStubServer(::previewAndImportResponse).use { server ->
+      LiveLibrary.use(extraModule = janitorModule(server.baseUrl) { SIGNED_IN }) { library ->
+        val announced = CopyOnWriteArrayList<AppMessage>()
+        val listener = CoroutineScope(Dispatchers.Default).launch {
+          library.koin.get<AppMessages>().messages.collect { announced.add(it) }
+        }
+        try {
+          val navigator = showLibrary(library)
+          runOnIdle { navigator.openJanitorBrowse() }
+          waitForText("Sera")
+
+          onNodeWithText("Sera").performClick()
+          waitForText(getString(Res.string.janitor_preview_private_lorebook))
+          onNodeWithText("A warm tavern keeper.").assertIsDisplayed()
+          onNodeWithText(getString(Res.string.janitor_import)).performClick()
+          val importedSnack = getString(Res.string.janitor_imported_snack, "Sera")
+          waitUntil(timeoutMillis = WAIT_MILLIS) { announced.any { it.text == importedSnack } }
+          assertEquals(1, characterCount(library))
+
+          verifyDuplicateChoices(library, announced)
+        } finally {
+          listener.cancel()
+        }
+      }
+    }
+  }
+
+  @Test
+  fun previewShowsHiddenAllowedAndHiddenClosedStates() = runComposeUiTest {
+    LocalHttpStubServer(::previewAndImportResponse).use { server ->
+      LiveLibrary.use(extraModule = janitorModule(server.baseUrl) { SIGNED_IN }) { library ->
+        val navigator = showLibrary(library)
+        runOnIdle { navigator.openJanitorBrowse() }
+        waitForText("Veil")
+
+        val hiddenText = getString(Res.string.janitor_preview_hidden)
+        onNodeWithText("Veil").performClick()
+        waitForText(hiddenText)
+        onNodeWithText(getString(Res.string.janitor_import)).assertIsDisplayed()
+
+        dismissByDrag(onNodeWithText(hiddenText), 760.dp)
+        waitUntil(timeoutMillis = WAIT_MILLIS) {
+          onAllNodesWithText(hiddenText).fetchSemanticsNodes().isEmpty()
+        }
+        onNodeWithText("Vault").performClick()
+        waitForText(getString(Res.string.janitor_preview_closed))
+        assertTrue(onAllNodesWithText(getString(Res.string.janitor_import)).fetchSemanticsNodes().isEmpty())
+      }
+    }
+  }
+
+  @Test
+  fun failureStatesShowExpectedNotesAndSessionEndSwitchesOffFollowing() = runComposeUiTest {
+    var mode = "500"
+    var session: JanitorSessionLookup = SIGNED_IN
+    LocalHttpStubServer { req -> failureModeResponse(req, mode) }.use { server ->
+      LiveLibrary.use(extraModule = janitorModule(server.baseUrl) { session }) { library ->
+        val navigator = showLibrary(library)
+        runOnIdle { navigator.openJanitorBrowse() }
+        waitForText(getString(Res.string.janitor_error_host, 500), substring = true)
+
+        mode = "html"
+        onNodeWithText(getString(Res.string.retry)).performClick()
+        waitForText(getString(Res.string.janitor_error_unreadable), substring = true)
+
+        session = JanitorSessionLookup.KeysUnavailable
+        onNodeWithText(getString(Res.string.retry)).performClick()
+        waitForText(getString(Res.string.janitor_error_keychain), substring = true)
+
+        session = SIGNED_IN
+        mode = "more-fail"
+        onNodeWithText(getString(Res.string.retry)).performClick()
+        waitForText("Row 1")
+        val moreErrorText = getString(Res.string.janitor_error_more)
+        onNode(hasScrollToIndexAction()).performScrollToIndex(8)
+        waitUntil(timeoutMillis = WAIT_MILLIS) { server.recorded.any { it.query?.contains("page=2") == true } }
+        waitForIdle()
+        onNode(hasScrollToIndexAction()).performScrollToIndex(9)
+        waitForText(moreErrorText, substring = true)
+        onNode(hasScrollToIndexAction()).performScrollToIndex(0)
+        onNodeWithText("Row 1").assertExists()
+
+        mode = "import-fail"
+        onNodeWithText("Row 1").performClick()
+        waitForText(getString(Res.string.janitor_import))
+        onNodeWithText(getString(Res.string.janitor_import)).performClick()
+        val failedTitle = getString(Res.string.janitor_import_failed_title, "Row 1")
+        waitForText(failedTitle, substring = true)
+        assertEquals(0, characterCount(library))
+
+        mode = "401-following"
+        val importLabel = getString(Res.string.janitor_import)
+        dismissByDrag(onNodeWithText(failedTitle, substring = true), 760.dp)
+        waitUntil(timeoutMillis = WAIT_MILLIS) {
+          onAllNodesWithText(importLabel).fetchSemanticsNodes().isEmpty()
+        }
+        onNodeWithText(getString(Res.string.janitor_list_following)).performScrollTo().performClick()
+        waitForText(getString(Res.string.janitor_session_ended_box))
+        assertTrue(onAllNodesWithText(getString(Res.string.janitor_list_following)).fetchSemanticsNodes().isEmpty())
+      }
+    }
+  }
+
+  @Test
+  fun offlineAndDamagedKeysShowTheirNotes() = runComposeUiTest {
+    val closedPortUrl = LocalHttpStubServer { StubHttpResponse.json("{}") }.use { it.baseUrl }
+    LiveLibrary.use(extraModule = janitorModule(closedPortUrl) { JanitorSessionLookup.SignedOut }) { library ->
+      val navigator = showLibrary(library)
+      runOnIdle { navigator.openJanitorBrowse() }
+      waitForText(getString(Res.string.janitor_error_offline), substring = true)
+    }
+
+    val keychain = MemoryKeychain()
+    LiveLibrary.use(
+      keychain = keychain,
+      extraModule = janitorModule(closedPortUrl) { JanitorSessionLookup.KeysUnavailable },
+    ) { library ->
+      library.created("Conn", key = dev.marzahn.gloriana.logic.connection.KeyInput.Entered("k1"))
+      keychain.write(keychain.accounts.single(), ByteArray(32))
+      library.restart()
+      runBlocking { library.koin.get<KeyVault>().prepare() }
+      val navigator = showLibrary(library)
+      runOnIdle { navigator.openJanitorBrowse() }
+      waitForText(getString(Res.string.janitor_error_keys_unreadable), substring = true)
+      assertTrue(onAllNodesWithText(getString(Res.string.retry)).fetchSemanticsNodes().isEmpty())
+    }
+  }
+
+  @Test
+  fun import401ThenSignInShowsImportAgain() = runComposeUiTest {
+    var failImportWith401 = true
+    var session: JanitorSessionLookup = SIGNED_IN
+    val bridge = object : JanitorSignInBridge {
+      override suspend fun signOut() {
+        session = JanitorSessionLookup.SignedOut
+      }
+
+      override fun onSessionExpired() {
+        session = JanitorSessionLookup.SignedOut
+      }
+
+      override fun requestSignIn(onCompleted: () -> Unit) {
+        failImportWith401 = false
+        session = SIGNED_IN
+        onCompleted()
+      }
+    }
+    LocalHttpStubServer { req ->
+      if (failImportWith401 && req.path == "/hampter/characters/pub-1" && req.authorization != null) {
+        StubHttpResponse.json("""{"message":"unauthorized"}""", status = 401)
+      } else {
+        previewAndImportResponse(req)
+      }
+    }.use { server ->
+      LiveLibrary.use(extraModule = janitorModule(server.baseUrl, bridge) { session }) { library ->
+        val navigator = showLibrary(library)
+        runOnIdle { navigator.openJanitorBrowse() }
+        waitForText("Sera")
+
+        onNodeWithText("Sera").performClick()
+        waitForText(getString(Res.string.janitor_import))
+        onNodeWithText(getString(Res.string.janitor_import)).performClick()
+        waitForText(getString(Res.string.janitor_sign_in_to_import))
+
+        onNodeWithText(getString(Res.string.janitor_sign_in_to_import)).performClick()
+        waitForText(getString(Res.string.janitor_import))
+
+        onNodeWithText(getString(Res.string.janitor_import)).performClick()
+        waitUntil(timeoutMillis = WAIT_MILLIS) { characterCount(library) == 1 }
+      }
+    }
+  }
+
+  @Test
+  fun import401OnFollowingReloadsTrending24h() = runComposeUiTest {
+    var session: JanitorSessionLookup = SIGNED_IN
+    val bridge = object : JanitorSignInBridge {
+      override suspend fun signOut() {
+        session = JanitorSessionLookup.SignedOut
+      }
+
+      override fun onSessionExpired() {
+        session = JanitorSessionLookup.SignedOut
+      }
+
+      override fun requestSignIn(onCompleted: () -> Unit) = Unit
+    }
+    LocalHttpStubServer { req ->
+      when {
+        req.path == "/hampter/characters/f1" && req.authorization != null ->
+          StubHttpResponse.json("""{"message":"unauthorized"}""", status = 401)
+        req.path == "/hampter/characters/f1" ->
+          StubHttpResponse.json(detailJson("f1", "Followed Star", "Ally", "A followed star.", true, true, false))
+        else -> signedInFeedResponse(req, followingEmpty = false)
+      }
+    }.use { server ->
+      LiveLibrary.use(extraModule = janitorModule(server.baseUrl, bridge) { session }) { library ->
+        val navigator = showLibrary(library)
+        runOnIdle { navigator.openJanitorBrowse() }
+        waitForText("Trending Lead")
+
+        onNodeWithText(getString(Res.string.janitor_list_following)).performScrollTo().performClick()
+        waitForText("Followed Star")
+
+        onNodeWithText("Followed Star").performClick()
+        waitForText(getString(Res.string.janitor_import))
+        onNodeWithText(getString(Res.string.janitor_import)).performClick()
+        val signInToImport = getString(Res.string.janitor_sign_in_to_import)
+        waitForText(signInToImport)
+
+        dismissByDrag(onNodeWithText(signInToImport), 760.dp)
+        waitUntil(timeoutMillis = WAIT_MILLIS) {
+          onAllNodesWithText(signInToImport).fetchSemanticsNodes().isEmpty()
+        }
+        waitForText("Trending Lead")
+        assertTrue(onAllNodesWithText(getString(Res.string.janitor_list_following)).fetchSemanticsNodes().isEmpty())
+      }
+    }
+  }
+
+  @Test
+  fun workbenchSlashShortcutFocusesSearchWhenSignedIn() = runComposeUiTest {
+    LocalHttpStubServer { req -> signedInFeedResponse(req, followingEmpty = false) }.use { server ->
+      LiveLibrary.use(extraModule = janitorModule(server.baseUrl) { SIGNED_IN }) { library ->
+        val navigator = showLibrary(library, width = 1100.dp, height = 760.dp)
+        runOnIdle { navigator.openJanitorBrowse() }
+        waitForText("Trending Lead")
+
+        val tab = onNodeWithText(getString(Res.string.janitor_list_trending_24h))
+        tab.requestFocus()
+        tab.performKeyInput { pressKey(Key.Slash) }
+        waitForIdle()
+        onNode(hasSetTextAction()).assertIsFocused()
+      }
+    }
+  }
+
+  private suspend fun ComposeUiTest.verifyDuplicateChoices(
+    library: LiveLibrary,
+    announced: CopyOnWriteArrayList<AppMessage>,
+  ) {
+    onNodeWithText(getString(Res.string.janitor_import)).performClick()
+    waitForText(getString(Res.string.already_title, "Sera"))
+    onNodeWithText(getString(Res.string.cancel)).performClick()
+    waitForIdle()
+    assertEquals(1, characterCount(library))
+
+    onNodeWithText(getString(Res.string.janitor_import)).performClick()
+    waitForText(getString(Res.string.already_title, "Sera"))
+    onNodeWithText(getString(Res.string.already_copy)).performClick()
+    waitUntil(timeoutMillis = WAIT_MILLIS) { characterCount(library) == 2 }
+
+    onNodeWithText(getString(Res.string.janitor_import)).performClick()
+    waitForText(getString(Res.string.already_title, "Sera"))
+    onNodeWithText(getString(Res.string.already_update, "Sera")).performClick()
+    val updatedSnack = getString(Res.string.janitor_updated_snack, "Sera")
+    waitUntil(timeoutMillis = WAIT_MILLIS) { announced.any { it.text == updatedSnack } }
+    assertEquals(2, characterCount(library))
+  }
+
+  private fun ComposeUiTest.showLibrary(
+    library: LiveLibrary,
+    width: Dp = 400.dp,
+    height: Dp = 760.dp,
+  ): ShellNavigator {
+    lateinit var navigator: ShellNavigator
+    setContent {
+      library.Show {
+        navigator = rememberShellNavigator(Destination.Library)
+        Box(Modifier.size(width, height)) {
+          GlorianaApp(koinEntryProvider(), escapeKey = EscapeKey(), navigator = navigator)
+        }
+      }
+    }
+    waitForIdle()
+    return navigator
+  }
+
+  private fun ComposeUiTest.waitForText(text: String, substring: Boolean = false) {
+    waitUntil(timeoutMillis = WAIT_MILLIS) {
+      onAllNodesWithText(text, substring = substring).fetchSemanticsNodes().isNotEmpty()
+    }
+  }
+}
+
+private fun characterCount(library: LiveLibrary): Int =
+  runBlocking { library.koin.get<CharacterRepository>().characters().first().size }
+
+private fun janitorModule(
+  apiBaseUrl: String,
+  signInBridge: JanitorSignInBridge = DefaultJanitorSignInBridge,
+  sessionLookup: () -> JanitorSessionLookup,
+): Module = module {
+  single<DebugSwitches> {
+    object : DebugSwitches {
+      override fun isOn(switch: DebugSwitch): Boolean = false
+      override fun take(signal: DebugSignal): Boolean = false
+      override fun string(setting: DebugSetting): String? = when (setting) {
+        JanitorDebugSetting.ApiBaseUrl, JanitorDebugSetting.AvatarBaseUrl -> apiBaseUrl
+        else -> null
+      }
+    }
+  }
+  single<JanitorSessionProvider> { JanitorSessionProvider { sessionLookup() } }
+  single<JanitorSignInBridge> { signInBridge }
+}
+
+private fun signedInFeedResponse(req: RecordedHttpRequest, followingEmpty: Boolean): StubHttpResponse {
+  val query = req.query.orEmpty()
+  return when {
+    req.path != "/hampter/characters" -> StubHttpResponse.json("""{"message":"not found"}""", status = 404)
+    query.contains("following=true") -> StubHttpResponse.json(
+      if (followingEmpty) {
+        pageJson(1, 34, 0, items = emptyList())
+      } else {
+        pageJson(1, 34, 1, items = listOf(cardItem("f1", "Followed Star", "Ally")))
+      },
+    )
+    query.contains("search=dragon") ->
+      StubHttpResponse.json(pageJson(1, 34, 1, items = listOf(cardItem("s1", "Ember Dragon", "Draco"))))
+    query.contains("search=missing") -> StubHttpResponse.json(pageJson(1, 34, 0, items = emptyList()))
+    query.contains("sort=popular") && query.contains("page=1") -> StubHttpResponse.json(
+      pageJson(1, 6, 20_000, paginationLimit = 12, items = (1..6).map { cardItem("p1-$it", "Hero $it", "Maker") }),
+    )
+    query.contains("sort=popular") && query.contains("page=2") -> StubHttpResponse.json(
+      pageJson(2, 6, 20_000, paginationLimit = 12, items = listOf(cardItem("p2-1", "Page Two Hero", "Maker"))),
+    )
+    else -> StubHttpResponse.json(pageJson(1, 34, 1, items = listOf(cardItem("t1", "Trending Lead", "Maker"))))
+  }
+}
+
+private fun previewAndImportResponse(req: RecordedHttpRequest): StubHttpResponse = when (req.path) {
+  "/hampter/characters" -> StubHttpResponse.json(
+    pageJson(
+      1,
+      34,
+      3,
+      items = listOf(
+        cardItem("pub-1", "Sera", "Kira"),
+        cardItem("hid-open", "Veil", "Kira"),
+        cardItem("hid-closed", "Vault", "Kira"),
+      ),
+    ),
+  )
+  "/hampter/characters/pub-1" -> StubHttpResponse.json(
+    detailJson("pub-1", "Sera", "Kira", "A warm tavern keeper.", true, true, true),
+  )
+  "/hampter/characters/hid-open" -> StubHttpResponse.json(
+    detailJson("hid-open", "Veil", "Kira", "Mysterious figure.", false, true, false),
+  )
+  "/hampter/characters/hid-closed" -> StubHttpResponse.json(
+    detailJson("hid-closed", "Vault", "Kira", "Locked away.", false, false, false),
+  )
+  else -> StubHttpResponse.json("""{"message":"not found"}""", status = 404)
+}
+
+private fun failureModeResponse(req: RecordedHttpRequest, mode: String): StubHttpResponse {
+  val query = req.query.orEmpty()
+  return when {
+    mode == "500" -> StubHttpResponse.json("""{"message":"boom"}""", status = 500)
+    mode == "html" -> StubHttpResponse.html(HTML_CHECK_PAGE, status = 403)
+    mode == "401-following" && query.contains("following=true") ->
+      StubHttpResponse.json("""{"message":"unauthorized"}""", status = 401)
+    mode == "more-fail" && query.contains("page=1") -> StubHttpResponse.json(
+      pageJson(1, 6, 20, items = (1..6).map { cardItem("m-$it", "Row $it", "Maker") }),
+    )
+    mode == "more-fail" && query.contains("page=2") -> StubHttpResponse.json("""{"message":"boom"}""", status = 500)
+    mode == "import-fail" && req.path == "/hampter/characters/m-1" && req.authorization != null ->
+      StubHttpResponse.json("""{"message":"boom"}""", status = 500)
+    else -> StubHttpResponse.json(pageJson(1, 34, 1, items = listOf(cardItem("ok-1", "Recovered", "Maker"))))
+  }
+}
+
+private fun pageJson(
+  page: Int,
+  size: Int,
+  filteredTotal: Int,
+  paginationLimit: Int = 10_000,
+  items: List<String>,
+): String = """{"data":[${items.joinToString(",")}],"page":$page,"size":$size,"total":$filteredTotal,""" +
+  """"filtered_total":$filteredTotal,"pagination_limit":$paginationLimit,"total_relation":"eq"}"""
+
+private fun cardItem(id: String, name: String, creator: String): String =
+  """{"id":"$id","name":"$name","creator_id":"u1","creator_name":"$creator",""" +
+    """"description":"Short blurb","tags":[{"name":"Fantasy"},{"name":"OC"}],"custom_tags":["Adventure"]}"""
+
+private fun detailJson(
+  id: String,
+  name: String,
+  creator: String,
+  description: String,
+  showDefinition: Boolean,
+  allowProxy: Boolean,
+  hasPrivateLorebook: Boolean,
+): String {
+  val scripts = if (hasPrivateLorebook) {
+    """[{"id":"lb-priv","type":"lorebook","is_public":false,"title":"Secret"}]"""
+  } else {
+    "[]"
+  }
+  return """{"id":"$id","name":"$name","creator_id":"u1","creator_name":"$creator",""" +
+    """"description":"$description","showdefinition":$showDefinition,"allow_proxy":$allowProxy,""" +
+    """"personality":"Warm and kind.","scenario":"A quiet inn.","first_message":"Welcome in!",""" +
+    """"example_dialogs":"","tags":[{"name":"Fantasy"}],"custom_tags":["Cozy"],"scripts":$scripts}"""
+}

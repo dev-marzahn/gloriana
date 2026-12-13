@@ -32,11 +32,17 @@ internal fun mapPage(dto: JanitorPageDto, hosts: JanitorHosts): JanitorPage {
     )
   }
   val cap = minOf(dto.filteredTotal, dto.paginationLimit)
-  val hasMore = dto.size > 0 && items.size == dto.size && dto.page.toLong() * dto.size.toLong() < cap.toLong()
+  val shownCount = dto.page.toLong() * dto.size.toLong()
+  val hasMore = dto.size > 0 && items.size == dto.size && shownCount < cap.toLong()
+  val reachedPaginationLimit = !hasMore &&
+    dto.paginationLimit > 0 &&
+    dto.filteredTotal > dto.paginationLimit &&
+    shownCount >= dto.paginationLimit.toLong()
   return JanitorPage(
     items = items,
     page = dto.page,
     hasMore = hasMore,
+    reachedPaginationLimit = reachedPaginationLimit,
   )
 }
 
@@ -50,6 +56,7 @@ internal fun mapPreview(dto: JanitorCharacterDto, hosts: JanitorHosts): JanitorP
   tags = joinTags(dto.tags, dto.customTags),
   definitionHidden = !dto.showdefinition,
   allowProxy = dto.allowProxy,
+  hasPrivateLorebook = dto.scripts.orEmpty().any { it.type == "lorebook" && !it.isPublic },
 )
 
 internal fun buildCharacterCardJson(

@@ -7,6 +7,9 @@ import dev.marzahn.gloriana.logic.characters.AlreadyInLibraryQuestion
 import dev.marzahn.gloriana.logic.characters.FileImportResult
 import dev.marzahn.gloriana.logic.lorebook.LorebookLibrary
 import dev.marzahn.gloriana.logic.storage.UpdatedAtClock
+import dev.marzahn.gloriana.logic.testing.LocalHttpStubServer
+import dev.marzahn.gloriana.logic.testing.RecordedHttpRequest
+import dev.marzahn.gloriana.logic.testing.StubHttpResponse
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.first
@@ -57,7 +60,7 @@ class JanitorHiddenDefinitionProbeTest {
     hiddenDefinitionServer(
       onTargetDelete = {
         deleteAttempted = true
-        StubResponse.json("""{"error":"delete failed"}""", status = 500)
+        StubHttpResponse.json("""{"error":"delete failed"}""", status = 500)
       },
     ).use { server ->
       val client = newProbeClient(server.baseUrl, wrapperStore)
@@ -87,11 +90,11 @@ class JanitorHiddenDefinitionProbeTest {
           enteredGenerate.countDown()
           releaseGenerate.await(5, TimeUnit.SECONDS)
         }
-        StubResponse.json("""{"messages":[{"role":"system","content":"never"}]}""")
+        StubHttpResponse.json("""{"messages":[{"role":"system","content":"never"}]}""")
       },
       onTargetDelete = {
         deleteSeen.countDown()
-        StubResponse.json("""{"deleted":true}""")
+        StubHttpResponse.json("""{"deleted":true}""")
       },
     ).use { server ->
       val client = newProbeClient(server.baseUrl, JanitorWrapperStore.None)
@@ -151,7 +154,7 @@ class JanitorHiddenDefinitionProbeTest {
   fun missingDummyWrapperCharacterFailsWithUnreadable() = runTest {
     for (status in listOf(404, 410)) {
       hiddenDefinitionServer(
-        onDummyCharacter = { StubResponse.json("""{"error":"gone"}""", status = status) },
+        onDummyCharacter = { StubHttpResponse.json("""{"error":"gone"}""", status = status) },
       ).use { server ->
         val client = newProbeClient(server.baseUrl, JanitorWrapperStore.None)
         val failed = assertIs<JanitorImportOutcome.Failed>(client.importCard(HIDDEN_CARD_ID, copyAnswer))
@@ -194,7 +197,7 @@ class JanitorHiddenDefinitionProbeTest {
   @Test
   fun hiddenDefinitionDummyChatDeleteFailureFlagsLeftover() = runTest {
     hiddenDefinitionServer(
-      onDummyDelete = { StubResponse.json("""{"error":"cannot delete dummy"}""", status = 500) },
+      onDummyDelete = { StubHttpResponse.json("""{"error":"cannot delete dummy"}""", status = 500) },
     ).use { server ->
       val client = newProbeClient(server.baseUrl, JanitorWrapperStore.None)
       val completed = assertIs<JanitorImportOutcome.Completed>(client.importCard(HIDDEN_CARD_ID, copyAnswer))
@@ -209,8 +212,8 @@ class JanitorHiddenDefinitionProbeTest {
   @Test
   fun hiddenDefinitionDeleteNotFoundTreatsChatAsAlreadyGone() = runTest {
     hiddenDefinitionServer(
-      onTargetDelete = { StubResponse.json("""{"error":"not found"}""", status = 404) },
-      onDummyDelete = { StubResponse.json("""{"error":"gone"}""", status = 410) },
+      onTargetDelete = { StubHttpResponse.json("""{"error":"not found"}""", status = 404) },
+      onDummyDelete = { StubHttpResponse.json("""{"error":"gone"}""", status = 410) },
     ).use { server ->
       val client = newProbeClient(server.baseUrl, JanitorWrapperStore.None)
       val completed = assertIs<JanitorImportOutcome.Completed>(client.importCard(HIDDEN_CARD_ID, copyAnswer))
@@ -222,8 +225,8 @@ class JanitorHiddenDefinitionProbeTest {
   @Test
   fun hiddenDefinitionExtractionFailureWithLeftoverReportsBoth() = runTest {
     hiddenDefinitionServer(
-      onGenerateAlpha = { StubResponse.json("""{"error":"upstream failed"}""", status = 500) },
-      onTargetDelete = { StubResponse.json("""{"error":"delete failed"}""", status = 500) },
+      onGenerateAlpha = { StubHttpResponse.json("""{"error":"upstream failed"}""", status = 500) },
+      onTargetDelete = { StubHttpResponse.json("""{"error":"delete failed"}""", status = 500) },
     ).use { server ->
       val client = newProbeClient(server.baseUrl, JanitorWrapperStore.None)
       val failed = assertIs<JanitorImportOutcome.Failed>(client.importCard(HIDDEN_CARD_ID, copyAnswer))
@@ -250,35 +253,35 @@ class JanitorHiddenDefinitionProbeTest {
   )
 
   private fun hiddenDefinitionServer(
-    onDummyCharacter: (() -> StubResponse)? = null,
+    onDummyCharacter: (() -> StubHttpResponse)? = null,
     targetChatPayload: ((String) -> String)? = null,
-    onGenerateAlpha: ((RecordedJanitorRequest) -> StubResponse)? = null,
-    onTargetDelete: () -> StubResponse = { StubResponse.json("""{"deleted":true}""") },
-    onDummyDelete: () -> StubResponse = { StubResponse.json("""{"deleted":true}""") },
-  ): JanitorStubServer {
+    onGenerateAlpha: ((RecordedHttpRequest) -> StubHttpResponse)? = null,
+    onTargetDelete: () -> StubHttpResponse = { StubHttpResponse.json("""{"deleted":true}""") },
+    onDummyDelete: () -> StubHttpResponse = { StubHttpResponse.json("""{"deleted":true}""") },
+  ): LocalHttpStubServer {
     val hiddenFixture = janitorFixture("card_hidden_def.json")
     val dummyCard = """{"id":"$DUMMY_WRAPPER_CHARACTER_ID","name":"Dummy","personality":"DUMMY_PERS",""" +
       """"scenario":"DUMMY_SCEN","example_dialogs":"DUMMY_EX","showdefinition":true,"allow_proxy":true}"""
     var nonceSent = ""
-    val routes = mapOf<Pair<String, String>, (RecordedJanitorRequest) -> StubResponse>(
-      ("GET" to "/hampter/characters/$HIDDEN_CARD_ID") to { StubResponse.json(hiddenFixture) },
+    val routes = mapOf<Pair<String, String>, (RecordedHttpRequest) -> StubHttpResponse>(
+      ("GET" to "/hampter/characters/$HIDDEN_CARD_ID") to { StubHttpResponse.json(hiddenFixture) },
       ("GET" to "/hampter/characters/$DUMMY_WRAPPER_CHARACTER_ID") to {
-        onDummyCharacter?.invoke() ?: StubResponse.json(dummyCard)
+        onDummyCharacter?.invoke() ?: StubHttpResponse.json(dummyCard)
       },
       ("POST" to "/hampter/chats") to { req ->
         val charId = janitorJson.parseToJsonElement(req.body).jsonObject["character_id"]?.jsonPrimitive?.content
         val chatId = if (charId == DUMMY_WRAPPER_CHARACTER_ID) "chat-dummy" else "chat-target"
-        StubResponse.json("""{"chatId":"$chatId"}""")
+        StubHttpResponse.json("""{"chatId":"$chatId"}""")
       },
       ("GET" to "/hampter/chats/chat-target") to {
         val body = targetChatPayload?.invoke(nonceSent)
           ?: """{"chat":{"id":"chat-target","character_id":"$HIDDEN_CARD_ID","created_at":"$FIXED_NOW_ISO",""" +
             """"user_id":"u1"},"profile":{"id":"u1"},"chatMessages":[{"is_bot":true,""" +
             """"message":"Welcome to the gate."},{"is_bot":false,"message":"$nonceSent"}]}"""
-        StubResponse.json(body)
+        StubHttpResponse.json(body)
       },
       ("GET" to "/hampter/chats/chat-dummy") to {
-        StubResponse.json(
+        StubHttpResponse.json(
           """{"chat":{"id":"chat-dummy","character_id":"$DUMMY_WRAPPER_CHARACTER_ID",""" +
             """"created_at":"$FIXED_NOW_ISO","user_id":"u1"},"profile":{"id":"u1"},""" +
             """"chatMessages":[{"is_bot":false,"message":"$nonceSent"}]}""",
@@ -290,26 +293,26 @@ class JanitorHiddenDefinitionProbeTest {
       ("DELETE" to "/hampter/chats/chat-dummy") to { onDummyDelete() },
       ("DELETE" to "/hampter/chats/chat-target") to { onTargetDelete() },
     )
-    return JanitorStubServer { req ->
+    return LocalHttpStubServer { req ->
       when {
         req.method == "POST" && req.path.endsWith("/messages") -> {
           nonceSent = janitorJson.parseToJsonElement(req.body).jsonObject["message"]?.jsonPrimitive?.content.orEmpty()
-          StubResponse.json("""{"ok":true}""")
+          StubHttpResponse.json("""{"ok":true}""")
         }
-        req.path.startsWith("/bot-avatars/") -> StubResponse.bytes(minimalPngBytes(), "image/jpeg")
-        else -> routes[req.method to req.path]?.invoke(req) ?: StubResponse.json("{}", status = 404)
+        req.path.startsWith("/bot-avatars/") -> StubHttpResponse.bytes(minimalPngBytes(), "image/jpeg")
+        else -> routes[req.method to req.path]?.invoke(req) ?: StubHttpResponse.json("{}", status = 404)
       }
     }
   }
 
-  private fun defaultGenerateAlpha(req: RecordedJanitorRequest): StubResponse {
+  private fun defaultGenerateAlpha(req: RecordedHttpRequest): StubHttpResponse {
     val sys = if (req.body.contains("chat-dummy")) {
       "<char_bio>DUMMY_PERS</char_bio><char_scen>DUMMY_SCEN</char_scen><char_ex>DUMMY_EX</char_ex>"
     } else {
       "<char_bio>Secret Willson personality.</char_bio>" +
         "<char_scen>School gate at dusk.</char_scen><char_ex>Example line.</char_ex>"
     }
-    return StubResponse.json("""{"messages":[{"role":"system","content":${JsonPrimitive(sys)}}]}""")
+    return StubHttpResponse.json("""{"messages":[{"role":"system","content":${JsonPrimitive(sys)}}]}""")
   }
 }
 

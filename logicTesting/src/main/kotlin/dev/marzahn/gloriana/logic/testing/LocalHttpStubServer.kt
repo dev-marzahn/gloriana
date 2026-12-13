@@ -1,4 +1,4 @@
-package dev.marzahn.gloriana.logic.janitor
+package dev.marzahn.gloriana.logic.testing
 
 import com.sun.net.httpserver.HttpExchange
 import com.sun.net.httpserver.HttpServer
@@ -6,7 +6,7 @@ import java.net.InetSocketAddress
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.Executors
 
-internal data class RecordedJanitorRequest(
+data class RecordedHttpRequest(
   val method: String,
   val path: String,
   val query: String?,
@@ -14,28 +14,28 @@ internal data class RecordedJanitorRequest(
   val body: String,
 )
 
-internal data class StubResponse(
-  val status: Int,
+data class StubHttpResponse(
+  val status: Int = 200,
   val contentType: String = "application/json",
   val body: ByteArray = ByteArray(0),
 ) {
   companion object {
-    fun json(body: String, status: Int = 200) = StubResponse(status, "application/json", body.encodeToByteArray())
+    fun json(body: String, status: Int = 200) = StubHttpResponse(status, "application/json", body.encodeToByteArray())
 
     fun html(body: String, status: Int = 403) =
-      StubResponse(status, "text/html; charset=utf-8", body.encodeToByteArray())
+      StubHttpResponse(status, "text/html; charset=utf-8", body.encodeToByteArray())
 
     fun bytes(bytes: ByteArray, contentType: String = "image/png", status: Int = 200) =
-      StubResponse(status, contentType, bytes)
+      StubHttpResponse(status, contentType, bytes)
   }
 }
 
-internal class JanitorStubServer(
-  private val handler: (RecordedJanitorRequest) -> StubResponse,
+class LocalHttpStubServer(
+  @Volatile var handler: (RecordedHttpRequest) -> StubHttpResponse,
 ) : AutoCloseable {
   private val executor = Executors.newCachedThreadPool()
   private val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
-  val recorded = CopyOnWriteArrayList<RecordedJanitorRequest>()
+  val recorded = CopyOnWriteArrayList<RecordedHttpRequest>()
 
   val baseUrl: String get() = "http://127.0.0.1:${server.address.port}"
 
@@ -47,7 +47,7 @@ internal class JanitorStubServer(
 
   private fun handle(exchange: HttpExchange) {
     val body = exchange.requestBody.readAllBytes().decodeToString()
-    val req = RecordedJanitorRequest(
+    val req = RecordedHttpRequest(
       method = exchange.requestMethod,
       path = exchange.requestURI.path,
       query = exchange.requestURI.rawQuery,
