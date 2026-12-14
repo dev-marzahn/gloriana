@@ -4,6 +4,8 @@ import io.ktor.http.HttpMethod
 
 private const val VERSION = "/v1/"
 private const val JANITOR_PREFIX = "/janitor/"
+private val JANITOR_ROOT_EXACT = setOf("/login", "/home", "/generateAlpha")
+private val JANITOR_ROOT_PREFIXES = listOf("/hampter/", "/bot-avatars/")
 
 internal data class PathAroundMode(val beforeMode: String, val formatPath: String) {
   fun withMode(name: String): String = "$beforeMode/$name$VERSION$formatPath"
@@ -16,7 +18,7 @@ internal sealed interface Target {
 
   data class ModelList(val mode: Mode, val path: PathAroundMode) : Target
 
-  data class Janitor(val mode: JanitorStubMode) : Target
+  data class Janitor(val mode: JanitorStubMode, val subpath: String) : Target
 
   data object Nowhere : Target
 }
@@ -45,8 +47,16 @@ internal class Endpoints(private val modes: Modes) {
   }
 
   private fun resolveJanitor(path: String): Target.Janitor? {
-    if (!path.startsWith(JANITOR_PREFIX)) return null
-    val segment = path.removePrefix(JANITOR_PREFIX).substringBefore('/')
-    return JanitorStubMode.bySegment[segment]?.let(Target::Janitor)
+    if (path.startsWith(JANITOR_PREFIX)) {
+      val after = path.removePrefix(JANITOR_PREFIX)
+      val segment = after.substringBefore('/')
+      val subpath = if ('/' in after) "/${after.substringAfter('/')}" else "/"
+      return JanitorStubMode.bySegment[segment]?.let { Target.Janitor(it, subpath) }
+    }
+    return if (path in JANITOR_ROOT_EXACT || JANITOR_ROOT_PREFIXES.any(path::startsWith)) {
+      Target.Janitor(JanitorStubMode.Normal, path)
+    } else {
+      null
+    }
   }
 }

@@ -11,6 +11,7 @@ import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.onAllNodesWithText
@@ -418,6 +419,29 @@ class JanitorBrowseScreenTest {
         }
         waitForText("Trending Lead")
         assertTrue(onAllNodesWithText(getString(Res.string.janitor_list_following)).fetchSemanticsNodes().isEmpty())
+      }
+    }
+  }
+
+  @Test
+  fun resultRowFirstTagAlignsWithNameAndCreatorAtPhoneWidth() = runComposeUiTest {
+    LocalHttpStubServer { req ->
+      if (req.path == "/hampter/characters") {
+        StubHttpResponse.json(pageJson(1, 34, 1, items = listOf(cardItem("c1", "Lyra", "Aria"))))
+      } else {
+        StubHttpResponse.json("""{"message":"not found"}""", status = 404)
+      }
+    }.use { server ->
+      LiveLibrary.use(extraModule = janitorModule(server.baseUrl) { JanitorSessionLookup.SignedOut }) { library ->
+        val navigator = showLibrary(library, width = 400.dp, height = 760.dp)
+        runOnIdle { navigator.openJanitorBrowse() }
+        waitForText("Lyra")
+
+        val nameLeft = onNodeWithText("Lyra", useUnmergedTree = true).getBoundsInRoot().left
+        val creatorLeft = onNodeWithText("by Aria", useUnmergedTree = true).getBoundsInRoot().left
+        val firstTagLeft = onNodeWithText("Fantasy", useUnmergedTree = true).getBoundsInRoot().left - 8.dp
+        assertEquals(nameLeft, creatorLeft)
+        assertEquals(nameLeft, firstTagLeft)
       }
     }
   }

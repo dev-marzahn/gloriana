@@ -435,6 +435,84 @@ class JanitorClientTest {
   }
 
   @Test
+  fun debugHooksWithStubHostServeFollowingPages() = runTest {
+    withStubHostClient("stub-janitor-following.jsonl", mode = "normal") { client, _ ->
+      val page1 = assertIs<JanitorOutcome.Success<JanitorPage>>(client.list(JanitorList.Following, page = 1)).value
+      assertEquals(listOf("Followed Character One", "Followed Character Two"), page1.items.map(JanitorResult::name))
+      assertTrue(page1.hasMore)
+
+      val page2 = assertIs<JanitorOutcome.Success<JanitorPage>>(client.list(JanitorList.Following, page = 2)).value
+      assertEquals(listOf("Followed Character Three"), page2.items.map(JanitorResult::name))
+      assertFalse(page2.hasMore)
+    }
+  }
+
+  @Test
+  fun debugHooksWithStubHostImportHiddenDefinitionAndRecordDeletes() = runTest {
+    withStubHostClient("stub-janitor-hidden.jsonl", mode = "normal") { client, readRecorded ->
+      val page2 = assertIs<JanitorOutcome.Success<JanitorPage>>(client.list(JanitorList.Following, page = 2)).value
+      val hiddenId = page2.items.single().id
+      val imported = assertIs<JanitorImportOutcome.Completed>(
+        client.importCard(hiddenId, alreadyInLibrary = { error("unexpected duplicate") }),
+      )
+      assertFalse(imported.leftoverChatOnAccount)
+      val savedId = assertIs<FileImportResult.Imported>(imported.result).id
+      val saved = lorebooks.chats.characters.character(savedId)
+      assertEquals("Followed Character Three", saved.fields.name)
+      assertEquals("Stub hidden personality for Followed Character Three.", saved.fields.description)
+      assertEquals("Stub hidden scenario for Followed Character Three.", saved.fields.scenario)
+      assertEquals("Stub hidden example dialog for Followed Character Three.", saved.fields.exampleMessages)
+      assertEquals("Stub hidden greeting for Followed Character Three.", saved.fields.firstMessage)
+
+      val records = readRecorded()
+        .lines()
+        .filter(String::isNotBlank)
+        .map { janitorJson.parseToJsonElement(it).jsonObject }
+      val deleteCount = records.count { record ->
+        record["method"]?.jsonPrimitive?.content == "DELETE" &&
+          record["path"]?.jsonPrimitive?.content?.startsWith("/janitor/normal/hampter/chats/") == true
+      }
+      assertEquals(2, deleteCount)
+    }
+  }
+
+  @Test
+  fun debugHooksWithStubHostServeEmptyFollowingInFollowingEmptyMode() = runTest {
+    withStubHostClient("stub-janitor-following-empty.jsonl", mode = "following-empty") { client, _ ->
+      val emptyFollowing = assertIs<JanitorOutcome.Success<JanitorPage>>(
+        client.list(JanitorList.Following, page = 1),
+      ).value
+      assertTrue(emptyFollowing.items.isEmpty())
+    }
+  }
+
+  private suspend fun withStubHostClient(
+    recordFileName: String,
+    mode: String,
+    block: suspend (client: JanitorClient, readRecorded: suspend () -> String) -> Unit,
+  ) {
+    val recordFile = directory.resolve(recordFileName)
+    startStubHost(recordFile).use { stub ->
+      val hooksDir = directory.resolve("debug")
+      Files.createDirectories(hooksDir)
+      val base = stub.janitorBaseUrl(mode)
+      Files.writeString(
+        hooksDir.resolve("hooks.properties"),
+        "janitor.api.baseUrl=$base\njanitor.avatar.baseUrl=$base\n",
+      )
+      val debugHooks = DebugHooks(LibraryDirectory { directory }, DebuggableBuild { true })
+      val client = JanitorClient(
+        clients = OkHttpJanitorClients(),
+        switches = debugHooks,
+        sessions = signedInProvider("jwt-stub-check"),
+        wrapperStore = JanitorWrapperStore.None,
+        characters = lorebooks.chats.characters.repository,
+      )
+      block(client, stub::recorded)
+    }
+  }
+
+  @Test
   fun expiredSessionVaultStatesAndProxyDisabledFailCleanly() = runTest {
     val closedProxyId = "no-proxy-id"
     LocalHttpStubServer { req ->

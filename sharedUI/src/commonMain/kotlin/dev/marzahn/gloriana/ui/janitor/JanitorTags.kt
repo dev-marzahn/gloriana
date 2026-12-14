@@ -13,6 +13,8 @@ import androidx.compose.ui.layout.SubcomposeLayout
 import androidx.compose.ui.layout.SubcomposeMeasureScope
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.constrainHeight
+import androidx.compose.ui.unit.constrainWidth
 import androidx.compose.ui.unit.dp
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.janitor_tags_more
@@ -30,7 +32,7 @@ internal fun JanitorSingleLineTags(tags: List<String>, modifier: Modifier = Modi
     val shown = measureSingleLineTags(tags, constraints, gapPx)
     val height = shown.maxOfOrNull { it.height } ?: 0
     val width = shown.sumOf { it.width } + gapPx * (shown.size - 1).coerceAtLeast(0)
-    layout(width.coerceAtMost(constraints.maxWidth), height) {
+    layout(constraints.constrainWidth(width), constraints.constrainHeight(height)) {
       var x = 0
       shown.forEach { placeable ->
         placeable.placeRelative(x, (height - placeable.height) / 2)

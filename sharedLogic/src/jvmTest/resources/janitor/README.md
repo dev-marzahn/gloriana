@@ -9,5 +9,5 @@ Produced with the MIT-licensed SleazyFork userscript `537206-janitorai-saucepan-
 
 ## Recorded and synthetic API fixtures
 
-- Recorded signed-out captures (2026-12-13): `list_popular_page1.json`, `card_public_sfw.json`, `card_public_custom_tags.json`, `card_hidden_def.json`.
-- Synthetic fixtures (signed-in endpoints): `list_following_page1.json`, `list_following_page2.json`, `list_following_empty.json`, `card_public_with_definition.json`, `card_public_with_lorebook.json`, `script_lorebook_public.json`, `script_lorebook_private_code.json`.
+- Shared fixtures served by `stubHost` and loaded from its test classpath dependency live in `stubHost/src/main/resources/janitor/`: `list_popular_page1.json`, `list_following_page1.json`, `list_following_page2.json`, `list_following_empty.json`, `card_public_sfw.json`, `card_public_custom_tags.json`, `card_hidden_def.json`, `card_public_with_definition.json`, `card_public_with_lorebook.json`, `script_lorebook_public.json`.
+- Test-only fixture kept here: `script_lorebook_private_code.json`.
