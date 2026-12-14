@@ -1,63 +1,51 @@
 package dev.marzahn.gloriana.desktop.janitor
 
-import dev.marzahn.gloriana.logic.janitor.JanitorFailure
 import dev.marzahn.gloriana.logic.janitor.signin.JanitorSignInResult
+import dev.marzahn.gloriana.logic.janitor.signin.JanitorSignInRetryPolicy
+import dev.marzahn.gloriana.logic.janitor.signin.JanitorSignInSessionTracker
 import dev.marzahn.gloriana.logic.janitor.signin.JanitorSupabaseSessionParser
-import java.util.concurrent.atomic.AtomicBoolean
 
 internal class DesktopJanitorSignInSession(
-  private val apiBaseUrl: String,
-  private val readCookies: (String) -> Map<String, String>,
-  private val evaluateScript: (String) -> String?,
-  private val onTerminal: (JanitorSignInResult) -> Unit,
+  apiBaseUrl: String,
+  readCookies: (String) -> Map<String, String>,
+  evaluateScript: (String) -> String?,
+  scheduleRetry: (delayMs: Long, action: () -> Unit) -> Unit,
+  onTerminal: (JanitorSignInResult) -> Unit,
+  retryPolicy: JanitorSignInRetryPolicy = JanitorSignInRetryPolicy(),
 ) {
-  private val emitted = AtomicBoolean(false)
+  private val tracker = JanitorSignInSessionTracker(
+    apiBaseUrl = apiBaseUrl,
+    readCookieSession = {
+      readCookies(apiBaseUrl).let(JanitorSupabaseSessionParser::parseFromCookies)
+    },
+    readScriptSession = { deliver ->
+      val parsed = runCatching { evaluateScript(JanitorSupabaseSessionParser.SessionReadScript) }
+        .getOrNull()
+        ?.let(JanitorSupabaseSessionParser::parseFromScriptResult)
+      deliver(parsed)
+    },
+    scheduleRetry = scheduleRetry,
+    onTerminal = onTerminal,
+    retryPolicy = retryPolicy,
+  )
 
   fun onMainFrameNavigated(url: String?) {
-    tryReadSettledSession(url, failIfUnreadable = false)
+    tracker.onUrlChanged(url)
   }
 
   fun onMainFrameLoadEnd(url: String?) {
-    tryReadSettledSession(url, failIfUnreadable = true)
-  }
-
-  private fun tryReadSettledSession(url: String?, failIfUnreadable: Boolean) {
-    val settled = url != null &&
-      !emitted.get() &&
-      JanitorSupabaseSessionParser.isSettledSignedInUrl(url, apiBaseUrl)
-    if (!settled) return
-
-    val fromCookies = runCatching { readCookies(apiBaseUrl) }
-      .getOrNull()
-      ?.let(JanitorSupabaseSessionParser::parseFromCookies)
-    if (fromCookies != null) {
-      emit(JanitorSignInResult.SignedIn(fromCookies))
-      return
-    }
-
-    val fromScript = runCatching { evaluateScript(JanitorSupabaseSessionParser.SessionReadScript) }
-      .getOrNull()
-      ?.let(JanitorSupabaseSessionParser::parseFromScriptResult)
-    if (fromScript != null) {
-      emit(JanitorSignInResult.SignedIn(fromScript))
-    } else if (failIfUnreadable) {
-      emit(JanitorSignInResult.Failed(JanitorFailure.Unreadable))
-    }
+    tracker.onPageLoaded(url)
   }
 
   fun onMainFrameLoadError(isAborted: Boolean) {
-    if (!isAborted) {
-      emit(JanitorSignInResult.Failed(JanitorFailure.Offline))
-    }
+    tracker.onMainFrameLoadError(isAborted)
   }
 
   fun onWindowClosed() {
-    emit(JanitorSignInResult.Cancelled)
+    tracker.onClosed()
   }
 
-  private fun emit(result: JanitorSignInResult) {
-    if (emitted.compareAndSet(false, true)) {
-      onTerminal(result)
-    }
+  fun dispose() {
+    tracker.dispose()
   }
 }

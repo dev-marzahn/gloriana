@@ -13,6 +13,7 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.put
 import org.cef.CefApp
+import org.cef.CefClient
 import org.cef.browser.CefBrowser
 import org.cef.browser.CefFrame
 import org.cef.browser.CefRendering
@@ -30,6 +31,7 @@ import java.awt.event.WindowAdapter
 import java.awt.event.WindowEvent
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CountDownLatch
+import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicReference
@@ -63,10 +65,10 @@ private fun runJcefSignInWindow(loginUrl: String, apiBaseUrl: String): JanitorSi
     sandboxDecision = DesktopSandboxPolicy.resolveForInProcessApp(),
     profile = DesktopJcefProfile.SignInHelper,
   )
-  val worker = Executors.newSingleThreadExecutor { runnable ->
+  val worker = Executors.newSingleThreadScheduledExecutor { runnable ->
     Thread(runnable, "janitor-signin-worker").apply { isDaemon = true }
   }
-  var terminalResult: JanitorSignInResult? = null
+  val terminalResult = AtomicReference<JanitorSignInResult?>(null)
   val doneLatch = CountDownLatch(1)
   val client = app.createClient()
   val browser = client.createBrowser(loginUrl, CefRendering.DEFAULT, false)
@@ -75,19 +77,23 @@ private fun runJcefSignInWindow(loginUrl: String, apiBaseUrl: String): JanitorSi
     apiBaseUrl = apiBaseUrl,
     readCookies = ::readCookiesForOrigin,
     evaluateScript = { script -> evaluateReadOnlyScript(browser, script) },
+    scheduleRetry = { delayMs, action ->
+      worker.schedule(action, delayMs, TimeUnit.MILLISECONDS)
+    },
     onTerminal = { terminal ->
-      terminalResult = terminal
+      terminalResult.set(terminal)
       doneLatch.countDown()
     },
   )
 
   attachHandlers(client, session, worker)
-  val frame = showSignInFrame(browser, session)
+  val frame = showSignInFrame(browser, session, worker)
 
   try {
     doneLatch.await()
-    return terminalResult ?: JanitorSignInResult.Cancelled
+    return terminalResult.get() ?: JanitorSignInResult.Cancelled
   } finally {
+    session.dispose()
     worker.shutdownNow()
     clearGlobalCefCookies()
     closeUiAndBrowser(frame, browser, client, app)
@@ -95,9 +101,9 @@ private fun runJcefSignInWindow(loginUrl: String, apiBaseUrl: String): JanitorSi
 }
 
 private fun attachHandlers(
-  client: org.cef.CefClient,
+  client: CefClient,
   session: DesktopJanitorSignInSession,
-  worker: java.util.concurrent.ExecutorService,
+  worker: ExecutorService,
 ) {
   client.addPermissionHandler(
     object : CefPermissionHandler {
@@ -147,7 +153,11 @@ private fun attachHandlers(
   )
 }
 
-private fun showSignInFrame(browser: CefBrowser, session: DesktopJanitorSignInSession): JFrame {
+private fun showSignInFrame(
+  browser: CefBrowser,
+  session: DesktopJanitorSignInSession,
+  worker: ExecutorService,
+): JFrame {
   val frameRef = AtomicReference<JFrame>()
   SwingUtilities.invokeAndWait {
     val frame = JFrame(SIGN_IN_WINDOW_TITLE).apply {
@@ -159,7 +169,7 @@ private fun showSignInFrame(browser: CefBrowser, session: DesktopJanitorSignInSe
       addWindowListener(
         object : WindowAdapter() {
           override fun windowClosing(event: WindowEvent?) {
-            session.onWindowClosed()
+            runCatching { worker.execute { session.onWindowClosed() } }
           }
         },
       )
@@ -230,7 +240,7 @@ private fun clearGlobalCefCookies() {
 private fun closeUiAndBrowser(
   frame: JFrame,
   browser: CefBrowser,
-  client: org.cef.CefClient,
+  client: CefClient,
   app: CefApp,
 ) {
   runCatching {

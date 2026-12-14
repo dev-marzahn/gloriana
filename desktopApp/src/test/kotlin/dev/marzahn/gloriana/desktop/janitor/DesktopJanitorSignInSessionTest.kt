@@ -10,6 +10,7 @@ import dev.marzahn.gloriana.logic.janitor.JanitorFailure
 import dev.marzahn.gloriana.logic.janitor.JanitorHostPolicy
 import dev.marzahn.gloriana.logic.janitor.JanitorSession
 import dev.marzahn.gloriana.logic.janitor.signin.JanitorSignInResult
+import dev.marzahn.gloriana.logic.janitor.signin.JanitorSignInRetryPolicy
 import dev.marzahn.gloriana.ui.rendering.web.DesktopJcefConfig
 import dev.marzahn.gloriana.ui.rendering.web.DesktopJcefProfile
 import kotlinx.coroutines.Dispatchers
@@ -49,6 +50,7 @@ class DesktopJanitorSignInSessionTest {
         scriptReads++
         null
       },
+      scheduleRetry = { _, _ -> },
       onTerminal = results::add,
     )
 
@@ -81,6 +83,7 @@ class DesktopJanitorSignInSessionTest {
         scriptReads++
         null
       },
+      scheduleRetry = { _, _ -> },
       onTerminal = results::add,
     )
 
@@ -101,6 +104,7 @@ class DesktopJanitorSignInSessionTest {
       apiBaseUrl = API_BASE_URL,
       readCookies = { emptyMap() },
       evaluateScript = { """{"access_token":"$SYNTHETIC_TOKEN","expires_at":$SYNTHETIC_EXPIRES_AT}""" },
+      scheduleRetry = { _, _ -> },
       onTerminal = okResults::add,
     )
     okSession.onMainFrameLoadEnd("$API_BASE_URL/explore")
@@ -114,7 +118,9 @@ class DesktopJanitorSignInSessionTest {
       apiBaseUrl = API_BASE_URL,
       readCookies = { emptyMap() },
       evaluateScript = { null },
+      scheduleRetry = { _, action -> action() },
       onTerminal = unreadableResults::add,
+      retryPolicy = JanitorSignInRetryPolicy(maxAttempts = 2, retryDelayMs = 0L),
     )
     unreadableSession.onMainFrameLoadEnd("$API_BASE_URL/explore")
     assertEquals(
@@ -131,6 +137,7 @@ class DesktopJanitorSignInSessionTest {
       apiBaseUrl = API_BASE_URL,
       readCookies = { emptyMap() },
       evaluateScript = { scriptPayload },
+      scheduleRetry = { _, _ -> },
       onTerminal = results::add,
     )
 
@@ -146,12 +153,64 @@ class DesktopJanitorSignInSessionTest {
   }
 
   @Test
+  fun loadEndJoinsRunningProbeWhenSessionIsWrittenAsynchronouslyAfterLoadEnd() {
+    var scriptPayload: String? = null
+    val pendingRetries = ArrayDeque<() -> Unit>()
+    val results = mutableListOf<JanitorSignInResult>()
+    val session = DesktopJanitorSignInSession(
+      apiBaseUrl = API_BASE_URL,
+      readCookies = { emptyMap() },
+      evaluateScript = { scriptPayload },
+      scheduleRetry = { _, action -> pendingRetries.addLast(action) },
+      onTerminal = results::add,
+      retryPolicy = JanitorSignInRetryPolicy(maxAttempts = 3, retryDelayMs = 50L),
+    )
+
+    session.onMainFrameNavigated("$API_BASE_URL/explore")
+    assertEquals(emptyList(), results)
+    assertEquals(1, pendingRetries.size)
+
+    session.onMainFrameLoadEnd("$API_BASE_URL/explore")
+    assertEquals(emptyList(), results)
+    assertEquals(1, pendingRetries.size)
+
+    scriptPayload = """{"access_token":"$SYNTHETIC_TOKEN","expires_at":$SYNTHETIC_EXPIRES_AT}"""
+    pendingRetries.removeFirst().invoke()
+    assertEquals(
+      listOf<JanitorSignInResult>(JanitorSignInResult.SignedIn(JanitorSession(SYNTHETIC_TOKEN, SYNTHETIC_EXPIRES_AT))),
+      results,
+    )
+  }
+
+  @Test
+  fun spaNavigationWithoutLoadEndFailsWithUnreadableOnceRetriesExhaust() {
+    val pendingRetries = ArrayDeque<() -> Unit>()
+    val results = mutableListOf<JanitorSignInResult>()
+    val session = DesktopJanitorSignInSession(
+      apiBaseUrl = API_BASE_URL,
+      readCookies = { emptyMap() },
+      evaluateScript = { null },
+      scheduleRetry = { _, action -> pendingRetries.addLast(action) },
+      onTerminal = results::add,
+      retryPolicy = JanitorSignInRetryPolicy(maxAttempts = 2, retryDelayMs = 50L),
+    )
+
+    session.onMainFrameNavigated("$API_BASE_URL/")
+    assertEquals(emptyList(), results)
+    assertEquals(1, pendingRetries.size)
+
+    pendingRetries.removeFirst().invoke()
+    assertEquals(listOf<JanitorSignInResult>(JanitorSignInResult.Failed(JanitorFailure.Unreadable)), results)
+  }
+
+  @Test
   fun loadErrorsAndWindowCloseEmitOnceAndIgnoreAbortedRedirects() {
     val errorResults = mutableListOf<JanitorSignInResult>()
     val errorSession = DesktopJanitorSignInSession(
       apiBaseUrl = API_BASE_URL,
       readCookies = { emptyMap() },
       evaluateScript = { null },
+      scheduleRetry = { _, _ -> },
       onTerminal = errorResults::add,
     )
     errorSession.onMainFrameLoadError(isAborted = true)
@@ -165,6 +224,7 @@ class DesktopJanitorSignInSessionTest {
       apiBaseUrl = API_BASE_URL,
       readCookies = { emptyMap() },
       evaluateScript = { null },
+      scheduleRetry = { _, _ -> },
       onTerminal = cancelResults::add,
     )
     cancelSession.onWindowClosed()

@@ -86,4 +86,87 @@ class JanitorSupabaseSessionParserTest {
     assertFalse(JanitorSupabaseSessionParser.isSettledSignedInUrl("https://accounts.google.com/", base))
     assertFalse(JanitorSupabaseSessionParser.isSettledSignedInUrl("https://evil.example/characters", base))
   }
+
+  @OptIn(ExperimentalEncodingApi::class)
+  @Test
+  fun parsesUrlFragmentOnAllowedOriginAndRejectsOtherOrigins() {
+    val base = "https://janitorai.com"
+    val fragmentUrl =
+      "https://janitorai.com/login#access_token=frag-jwt&expires_at=1933333333&refresh_token=ref&token_type=bearer"
+    assertEquals(
+      JanitorSession("frag-jwt", 1_933_333_333L),
+      JanitorSupabaseSessionParser.parseFromUrlFragment(fragmentUrl, base),
+    )
+
+    val jwtHeader = Base64.UrlSafe.encode("""{"alg":"HS256","typ":"JWT"}""".encodeToByteArray()).trimEnd('=')
+    val jwtPayload = Base64.UrlSafe.encode("""{"sub":"u1","exp":1944444444}""".encodeToByteArray()).trimEnd('=')
+    val jwt = "$jwtHeader.$jwtPayload.sig"
+    assertEquals(
+      JanitorSession(jwt, 1_944_444_444L),
+      JanitorSupabaseSessionParser.parseFromUrlFragment("https://janitorai.com/login#access_token=$jwt", base),
+    )
+
+    assertNull(
+      JanitorSupabaseSessionParser.parseFromUrlFragment(
+        "https://evil.example/login#access_token=frag-jwt&expires_at=1933333333",
+        base,
+      ),
+    )
+    assertNull(JanitorSupabaseSessionParser.parseFromUrlFragment("https://janitorai.com/login", base))
+  }
+
+  @Test
+  fun allowsOnlyWebNavigationSchemes() {
+    assertTrue(JanitorSupabaseSessionParser.isAllowedNavigationScheme("https://janitorai.com/login"))
+    assertTrue(JanitorSupabaseSessionParser.isAllowedNavigationScheme("http://127.0.0.1:8080/login"))
+    assertTrue(JanitorSupabaseSessionParser.isAllowedNavigationScheme("about:blank"))
+    assertFalse(JanitorSupabaseSessionParser.isAllowedNavigationScheme("intent://janitorai.com/login#Intent;end"))
+    assertFalse(JanitorSupabaseSessionParser.isAllowedNavigationScheme("janitorai://callback"))
+    assertFalse(JanitorSupabaseSessionParser.isAllowedNavigationScheme("market://details?id=com.example"))
+    assertFalse(JanitorSupabaseSessionParser.isAllowedNavigationScheme("file:///etc/passwd"))
+  }
+
+  @Test
+  fun allowedNavigationTargetRejectsBlankAboutBlankAndDisallowedSchemes() {
+    assertEquals(
+      "https://janitorai.com/login",
+      JanitorSupabaseSessionParser.allowedNavigationTargetOrNull("  https://janitorai.com/login  "),
+    )
+    assertEquals(
+      "http://127.0.0.1:8080/login",
+      JanitorSupabaseSessionParser.allowedNavigationTargetOrNull("http://127.0.0.1:8080/login"),
+    )
+    assertNull(JanitorSupabaseSessionParser.allowedNavigationTargetOrNull(null))
+    assertNull(JanitorSupabaseSessionParser.allowedNavigationTargetOrNull(""))
+    assertNull(JanitorSupabaseSessionParser.allowedNavigationTargetOrNull("   "))
+    assertNull(JanitorSupabaseSessionParser.allowedNavigationTargetOrNull("about:blank"))
+    assertNull(JanitorSupabaseSessionParser.allowedNavigationTargetOrNull("ABOUT:BLANK"))
+    assertNull(JanitorSupabaseSessionParser.allowedNavigationTargetOrNull("intent://janitorai.com/login#Intent;end"))
+    assertNull(JanitorSupabaseSessionParser.allowedNavigationTargetOrNull("file:///etc/passwd"))
+  }
+
+  @Test
+  fun rejectsGuessedSessionShapesAndOnlyTargetsSupabaseLocalStorageKeys() {
+    assertNull(
+      JanitorSupabaseSessionParser.parseFromScriptResult(
+        """{"session":{"access_token":"guessed-jwt","expires_at":1922222222}}""",
+      ),
+    )
+    assertNull(
+      JanitorSupabaseSessionParser.parseFromScriptResult(
+        """{"state":{"session":{"access_token":"guessed-jwt","expires_at":1922222222}}}""",
+      ),
+    )
+    assertEquals(
+      JanitorSession("v1-jwt", 1_922_222_222L),
+      JanitorSupabaseSessionParser.parseFromScriptResult(
+        """{"currentSession":{"access_token":"v1-jwt","expires_at":1922222222}}""",
+      ),
+    )
+    val script = JanitorSupabaseSessionParser.SessionReadScript
+    assertFalse(script.contains(".state.session"))
+    assertFalse(script.contains(".session"))
+    assertFalse(script.contains("fallback"))
+    assertTrue(script.contains("catch (parseErr)"))
+  }
 }
