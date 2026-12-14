@@ -3,6 +3,7 @@ package dev.marzahn.gloriana.ui.janitor
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -95,11 +96,10 @@ import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
 
-private val ResultMinColumnWidth = 320.dp
 private val SubtleGap = 2.dp
-private const val INITIAL_SKELETON_COUNT = 6
-private const val MORE_SKELETON_COUNT = 2
-private const val PAGING_THRESHOLD = 5
+private const val INITIAL_SKELETON_ROWS = 2
+private const val MORE_SKELETON_ROWS = 1
+private const val PAGING_THRESHOLD = 6
 
 @Composable
 fun JanitorBrowseScreen(
@@ -196,7 +196,8 @@ internal fun JanitorBrowseContent(
   val gridState = rememberLazyGridState()
   val spacing = GlorianaTheme.spacing
   val gutter = GlorianaTheme.gutter
-  val onWorkbench = GlorianaTheme.widthClass.navigation == Navigation.Workbench
+  val widthClass = GlorianaTheme.widthClass
+  val onWorkbench = widthClass.navigation == Navigation.Workbench
 
   LaunchedEffect(state.selectedList, state.activeQuery) {
     gridState.scrollToItem(0)
@@ -204,9 +205,10 @@ internal fun JanitorBrowseContent(
   PagingTrigger(gridState, state.feed, state.signedIn) { onIntent(JanitorBrowseIntent.LoadNextPage) }
 
   val insetsModifier = if (onWorkbench) Modifier else Modifier.windowInsetsPadding(ShellInsets.safeArea)
-  Box(modifier.fillMaxSize().background(GlorianaTheme.colors.canvas).then(insetsModifier)) {
+  BoxWithConstraints(modifier.fillMaxSize().background(GlorianaTheme.colors.canvas).then(insetsModifier)) {
+    val columns = janitorGridColumns(widthClass, (maxWidth - gutter * 2).coerceAtLeast(0.dp), spacing.s12)
     LazyVerticalGrid(
-      columns = GridCells.Adaptive(ResultMinColumnWidth),
+      columns = GridCells.Fixed(columns),
       state = gridState,
       modifier = Modifier.fillMaxSize(),
       contentPadding = PaddingValues(gutter),
@@ -214,7 +216,7 @@ internal fun JanitorBrowseContent(
       verticalArrangement = Arrangement.spacedBy(spacing.s12),
     ) {
       browseHeaderItems(state, onWorkbench, searchFocus, onBack, onIntent)
-      browseFeedItems(state, onWorkbench, fetchAvatar, onIntent)
+      browseFeedItems(state, columns, fetchAvatar, onIntent)
     }
     JanitorNoticeHost(
       notice = browseNotice,
@@ -309,29 +311,25 @@ private fun LazyGridScope.browseHeaderItems(
 
 private fun LazyGridScope.browseFeedItems(
   state: JanitorBrowseState,
-  onWorkbench: Boolean,
+  columns: Int,
   fetchAvatar: suspend (String) -> ByteArray?,
   onIntent: (JanitorBrowseIntent) -> Unit,
 ) {
   when (val feed = state.feed) {
     JanitorFeedState.Loading -> fullSpan("loading") {
-      Skeleton {
-        Column(verticalArrangement = Arrangement.spacedBy(GlorianaTheme.spacing.s12)) {
-          repeat(INITIAL_SKELETON_COUNT) { JanitorResultSkeleton(onWorkbench) }
-        }
-      }
+      Skeleton { JanitorSkeletonRows(rows = INITIAL_SKELETON_ROWS, columns = columns) }
     }
     is JanitorFeedState.Failed -> fullSpan("error") {
       JanitorPageErrorNote(feed.error, onRetry = { onIntent(JanitorBrowseIntent.Retry) })
     }
-    is JanitorFeedState.Loaded -> loadedFeedItems(state, feed, onWorkbench, fetchAvatar, onIntent)
+    is JanitorFeedState.Loaded -> loadedFeedItems(state, feed, columns, fetchAvatar, onIntent)
   }
 }
 
 private fun LazyGridScope.loadedFeedItems(
   state: JanitorBrowseState,
   feed: JanitorFeedState.Loaded,
-  onWorkbench: Boolean,
+  columns: Int,
   fetchAvatar: suspend (String) -> ByteArray?,
   onIntent: (JanitorBrowseIntent) -> Unit,
 ) {
@@ -342,13 +340,11 @@ private fun LazyGridScope.loadedFeedItems(
     return
   }
   items(feed.items, key = { it.id }) { result ->
-    JanitorResultRow(result, onWorkbench, fetchAvatar) { onIntent(JanitorBrowseIntent.OpenPreview(result)) }
+    JanitorResultCard(result, fetchAvatar, onClick = { onIntent(JanitorBrowseIntent.OpenPreview(result)) })
   }
   when {
     feed.loadingMore -> fullSpan("loading-more") {
-      Column(verticalArrangement = Arrangement.spacedBy(GlorianaTheme.spacing.s12)) {
-        repeat(MORE_SKELETON_COUNT) { JanitorResultSkeleton(onWorkbench) }
-      }
+      JanitorSkeletonRows(rows = MORE_SKELETON_ROWS, columns = columns)
     }
     feed.moreError != null -> fullSpan("more-error") {
       JanitorMoreErrorNote(feed.moreError, onRetry = { onIntent(JanitorBrowseIntent.LoadNextPage) })

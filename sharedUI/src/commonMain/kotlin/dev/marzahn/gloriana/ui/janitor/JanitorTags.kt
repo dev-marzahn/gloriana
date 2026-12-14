@@ -22,96 +22,112 @@ import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import org.jetbrains.compose.resources.stringResource
 
 private val TagVerticalPadding = 2.dp
+private const val MAX_TAG_ROWS = 2
+private const val HEIGHT_SAMPLE = "A"
 
 @Composable
-internal fun JanitorSingleLineTags(tags: List<String>, modifier: Modifier = Modifier) {
-  if (tags.isEmpty()) return
+internal fun JanitorTwoRowTags(tags: List<String>, modifier: Modifier = Modifier) {
   val gap = GlorianaTheme.spacing.s6
   SubcomposeLayout(modifier) { constraints ->
     val gapPx = gap.roundToPx()
-    val shown = measureSingleLineTags(tags, constraints, gapPx)
-    val height = shown.maxOfOrNull { it.height } ?: 0
-    val width = shown.sumOf { it.width } + gapPx * (shown.size - 1).coerceAtLeast(0)
-    layout(constraints.constrainWidth(width), constraints.constrainHeight(height)) {
-      var x = 0
-      shown.forEach { placeable ->
-        placeable.placeRelative(x, (height - placeable.height) / 2)
-        x += placeable.width + gapPx
+    val maxWidth = constraints.maxWidth
+    val rows = if (tags.isEmpty()) emptyList() else measureTwoRowTags(tags, constraints, gapPx)
+    val rowHeight = rows.asSequence().flatten().maxOfOrNull { it.height }
+      ?: subcompose("tag-height-sample") { JanitorTagChip(HEIGHT_SAMPLE) }.first().measure(Constraints()).height
+    val totalHeight = rowHeight * MAX_TAG_ROWS + gapPx
+    layout(constraints.constrainWidth(maxWidth), constraints.constrainHeight(totalHeight)) {
+      rows.forEachIndexed { rowIndex, row ->
+        var x = 0
+        val y = rowIndex * (rowHeight + gapPx)
+        row.forEach { placeable ->
+          placeable.placeRelative(x, y + (rowHeight - placeable.height) / 2)
+          x += placeable.width + gapPx
+        }
       }
     }
   }
 }
 
-private fun SubcomposeMeasureScope.measureSingleLineTags(
+private fun SubcomposeMeasureScope.measureTwoRowTags(
   tags: List<String>,
   constraints: Constraints,
   gapPx: Int,
-): List<Placeable> {
+): List<List<Placeable>> {
   val maxWidth = constraints.maxWidth
   val loose = Constraints(maxWidth = maxWidth, maxHeight = constraints.maxHeight)
   val natural = tags.mapIndexed { index, tag ->
     subcompose("tag-$index") { JanitorTagChip(tag) }.first().measure(Constraints())
   }
-  val totalWidth = natural.sumOf { it.width } + gapPx * (natural.size - 1)
-  if (totalWidth <= maxWidth) return natural
-
-  var fitCount = 0
-  var usedWidth = 0
-  for (item in natural) {
-    val needed = if (fitCount == 0) item.width else gapPx + item.width
-    if (usedWidth + needed <= maxWidth) {
-      usedWidth += needed
-      fitCount += 1
+  val row0 = mutableListOf<Placeable>()
+  val row1 = mutableListOf<Placeable>()
+  var nextIndex = fillFirstRow(tags, natural, row0, maxWidth, gapPx, loose)
+  var row1Width = 0
+  while (nextIndex < natural.size) {
+    val item = natural[nextIndex]
+    val needed = if (row1.isEmpty()) item.width else gapPx + item.width
+    if (row1Width + needed <= maxWidth) {
+      row1.add(item)
+      row1Width += needed
+      nextIndex += 1
     } else {
       break
     }
   }
-  return buildOverflowTags(tags, natural, fitCount, usedWidth, gapPx, loose)
+  if (nextIndex < tags.size) {
+    appendOverflowBadge(row1, row1Width, tags.size - nextIndex, maxWidth, gapPx, loose)
+  }
+  return listOf(row0, row1)
 }
 
-private fun SubcomposeMeasureScope.buildOverflowTags(
+private fun SubcomposeMeasureScope.fillFirstRow(
   tags: List<String>,
   natural: List<Placeable>,
-  initialFitCount: Int,
-  initialUsedWidth: Int,
+  row0: MutableList<Placeable>,
+  maxWidth: Int,
   gapPx: Int,
   loose: Constraints,
-): List<Placeable> {
-  val maxWidth = loose.maxWidth
-  val probeRemaining = (tags.size - initialFitCount).coerceAtLeast(1)
-  val probeBadge = measureMoreBadge("more-probe", probeRemaining, loose)
-  var count = initialFitCount
-  var width = initialUsedWidth
-  while (count > 0 && width + gapPx + probeBadge.width > maxWidth) {
-    count -= 1
-    val removed = natural[count].width
-    width -= if (count == 0) removed else gapPx + removed
+): Int {
+  if (natural.first().width > maxWidth) {
+    val ellipsized = subcompose("tag-0-ellipsized") { JanitorTagChip(tags.first()) }.first().measure(loose)
+    row0.add(ellipsized)
+    return 1
   }
-  val shown = mutableListOf<Placeable>()
-  if (count == 0) {
-    val restCount = tags.size - 1
-    val badge = when {
-      restCount <= 0 -> null
-      restCount == probeRemaining -> probeBadge
-      else -> measureMoreBadge("more-final", restCount, loose)
+  var width = 0
+  var index = 0
+  while (index < natural.size) {
+    val item = natural[index]
+    val needed = if (row0.isEmpty()) item.width else gapPx + item.width
+    if (width + needed <= maxWidth) {
+      row0.add(item)
+      width += needed
+      index += 1
+    } else {
+      break
     }
-    val firstMax = (maxWidth - (badge?.let { gapPx + it.width } ?: 0)).coerceAtLeast(0)
-    val first = subcompose("first-ellipsized") { JanitorTagChip(tags.first()) }
-      .first()
-      .measure(Constraints(maxWidth = firstMax, maxHeight = loose.maxHeight))
-    shown.add(first)
-    if (badge != null && first.width + gapPx + badge.width <= maxWidth) shown.add(badge)
-    return shown
   }
-  shown.addAll(natural.subList(0, count))
-  val finalRemaining = tags.size - count
-  val badge = if (finalRemaining == probeRemaining) {
-    probeBadge
-  } else {
-    measureMoreBadge("more-final", finalRemaining, loose)
+  return index
+}
+
+private fun SubcomposeMeasureScope.appendOverflowBadge(
+  row1: MutableList<Placeable>,
+  initialWidth: Int,
+  initialRemaining: Int,
+  maxWidth: Int,
+  gapPx: Int,
+  loose: Constraints,
+) {
+  var width = initialWidth
+  var remaining = initialRemaining
+  var probe = 0
+  var badge = measureMoreBadge("more-${probe++}", remaining, loose)
+  while (row1.isNotEmpty() && width + gapPx + badge.width > maxWidth) {
+    val removed = row1.removeAt(row1.lastIndex)
+    width -= if (row1.isEmpty()) removed.width else gapPx + removed.width
+    remaining += 1
+    badge = measureMoreBadge("more-${probe++}", remaining, loose)
   }
-  if (width + gapPx + badge.width <= maxWidth) shown.add(badge)
-  return shown
+  val fits = if (row1.isEmpty()) badge.width <= maxWidth else width + gapPx + badge.width <= maxWidth
+  if (fits) row1.add(badge)
 }
 
 private fun SubcomposeMeasureScope.measureMoreBadge(
@@ -138,7 +154,7 @@ internal fun JanitorWrappedTags(tags: List<String>, modifier: Modifier = Modifie
 @Composable
 private fun JanitorTagChip(label: String, modifier: Modifier = Modifier) {
   val colors = GlorianaTheme.colors
-  val shape = GlorianaTheme.shapes.control
+  val shape = GlorianaTheme.shapes.tag
   val spacing = GlorianaTheme.spacing
   Text(
     label,

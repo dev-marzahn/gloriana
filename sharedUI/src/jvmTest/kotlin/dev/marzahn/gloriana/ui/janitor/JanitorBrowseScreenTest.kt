@@ -145,6 +145,7 @@ class JanitorBrowseScreenTest {
         assertTrue(onAllNodesWithText(getString(Res.string.janitor_list_following)).fetchSemanticsNodes().isEmpty())
         onNodeWithText(getString(Res.string.janitor_search_signed_out)).assertIsDisplayed()
         onNodeWithText(getString(Res.string.janitor_signed_out_box)).assertIsDisplayed()
+        onNode(hasScrollToIndexAction()).performScrollToIndex(5)
         onNodeWithText(
           getString(Res.string.janitor_first_page_end, getString(Res.string.janitor_list_trending_24h)),
         ).assertIsDisplayed()
@@ -170,6 +171,7 @@ class JanitorBrowseScreenTest {
         waitForText("Hero 1")
         onNode(hasScrollToIndexAction()).performScrollToIndex(8)
         waitForText("Page Two Hero")
+        onNode(hasScrollToIndexAction()).performScrollToIndex(10)
         onNodeWithText(getString(Res.string.janitor_cap_list)).assertIsDisplayed()
 
         onNode(hasScrollToIndexAction()).performScrollToIndex(0)
@@ -588,7 +590,7 @@ class JanitorBrowseScreenTest {
   }
 
   @Test
-  fun resultRowFirstTagAlignsWithNameAndCreatorAtPhoneWidth() = runComposeUiTest {
+  fun resultCardFirstTagAlignsWithNameAndCreatorAtPhoneWidth() = runComposeUiTest {
     LocalHttpStubServer { req ->
       if (req.path == "/hampter/characters") {
         StubHttpResponse.json(pageJson(1, 34, 1, items = listOf(cardItem("c1", "Lyra", "Aria"))))
@@ -600,6 +602,8 @@ class JanitorBrowseScreenTest {
         val navigator = showLibrary(library, width = 400.dp, height = 760.dp)
         runOnIdle { navigator.openJanitorBrowse() }
         waitForText("Lyra")
+        onNode(hasScrollToIndexAction()).performScrollToIndex(4)
+        waitForIdle()
 
         val nameLeft = onNodeWithText("Lyra", useUnmergedTree = true).getBoundsInRoot().left
         val creatorLeft = onNodeWithText("by Aria", useUnmergedTree = true).getBoundsInRoot().left

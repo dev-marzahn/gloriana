@@ -406,8 +406,9 @@
     </plurals>
     <string name="janitor_result_by">by %1$s</string>
     <string name="janitor_tags_more">+%1$d</string>
-    <string name="janitor_result_description">%1$s, by %2$s, tags %3$s</string>
-    <string name="janitor_result_description_no_tags">%1$s, by %2$s</string>
+    <string name="janitor_result_spoken_header">%1$s, by %2$s.</string>
+    <string name="janitor_result_spoken_header_no_creator">%1$s.</string>
+    <string name="janitor_result_spoken_tags">Tags: %1$s</string>
     <string name="janitor_cap_list">JanitorAI lists at most 10,000 Characters here. Search to find others.</string>
     <string name="janitor_cap_search">JanitorAI lists at most 10,000 Characters here. Narrow the search to find others.</string>
     <string name="janitor_signed_out_box">Sign in to JanitorAI to search, see more than the first page of each list, and import.</string>
