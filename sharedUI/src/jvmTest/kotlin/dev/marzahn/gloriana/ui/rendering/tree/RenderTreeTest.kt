@@ -2,7 +2,9 @@ package dev.marzahn.gloriana.ui.rendering.tree
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertIs
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 private const val EXCESSIVE_DEPTH = MAX_NESTING + 5
@@ -70,5 +72,19 @@ class RenderTreeTest {
     assertEquals("body", userBody.normalName())
     assertEquals(0, userBody.sourceRange().startPos())
     assertEquals(html.length, userBody.endSourceRange().endPos())
+  }
+
+  @Test
+  fun `spanOf bounds end-of-input ranges to html length and returns null for untracked ranges`() {
+    val html = "<div>hello <span style=\"color: red"
+    val tree = RenderTree.parsePositionedHtml(html)
+    val div = tree.body.children().single()
+    assertEquals(html.length + 1, div.endSourceRange().endPos())
+    assertEquals(SourceSpan(0, 5), tree.spanOf(div.sourceRange()))
+    assertEquals("<div>", tree.slice(div.sourceRange()))
+    assertEquals(SourceSpan(html.length, html.length), tree.spanOf(div.endSourceRange()))
+    assertFalse(tree.body.sourceRange().isTracked())
+    assertNull(tree.spanOf(tree.body.sourceRange()))
+    assertEquals("", tree.slice(tree.body.sourceRange()))
   }
 }
