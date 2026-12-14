@@ -145,7 +145,7 @@ class JanitorBrowseScreenTest {
         assertTrue(onAllNodesWithText(getString(Res.string.janitor_list_following)).fetchSemanticsNodes().isEmpty())
         onNodeWithText(getString(Res.string.janitor_search_signed_out)).assertIsDisplayed()
         onNodeWithText(getString(Res.string.janitor_signed_out_box)).assertIsDisplayed()
-        onNode(hasScrollToIndexAction()).performScrollToIndex(5)
+        onNode(hasScrollToIndexAction()).performScrollToIndex(2)
         onNodeWithText(
           getString(Res.string.janitor_first_page_end, getString(Res.string.janitor_list_trending_24h)),
         ).assertIsDisplayed()
@@ -169,9 +169,9 @@ class JanitorBrowseScreenTest {
         followingEmpty = true
         onNodeWithText(getString(Res.string.janitor_list_popular)).performScrollTo().performClick()
         waitForText("Hero 1")
-        onNode(hasScrollToIndexAction()).performScrollToIndex(8)
+        onNode(hasScrollToIndexAction()).performScrollToIndex(5)
         waitForText("Page Two Hero")
-        onNode(hasScrollToIndexAction()).performScrollToIndex(10)
+        onNode(hasScrollToIndexAction()).performScrollToIndex(7)
         onNodeWithText(getString(Res.string.janitor_cap_list)).assertIsDisplayed()
 
         onNode(hasScrollToIndexAction()).performScrollToIndex(0)
@@ -445,10 +445,10 @@ class JanitorBrowseScreenTest {
         onNodeWithText(getString(Res.string.retry)).performClick()
         waitForText("Row 1")
         val moreErrorText = getString(Res.string.janitor_error_more)
-        onNode(hasScrollToIndexAction()).performScrollToIndex(8)
+        onNode(hasScrollToIndexAction()).performScrollToIndex(5)
         waitUntil(timeoutMillis = WAIT_MILLIS) { server.recorded.any { it.query?.contains("page=2") == true } }
         waitForIdle()
-        onNode(hasScrollToIndexAction()).performScrollToIndex(9)
+        onNode(hasScrollToIndexAction()).performScrollToIndex(6)
         waitForText(moreErrorText, substring = true)
         onNode(hasScrollToIndexAction()).performScrollToIndex(0)
         onNodeWithText("Row 1").assertExists()
@@ -602,7 +602,7 @@ class JanitorBrowseScreenTest {
         val navigator = showLibrary(library, width = 400.dp, height = 760.dp)
         runOnIdle { navigator.openJanitorBrowse() }
         waitForText("Lyra")
-        onNode(hasScrollToIndexAction()).performScrollToIndex(4)
+        onNode(hasScrollToIndexAction()).performScrollToIndex(1)
         waitForIdle()
 
         val nameLeft = onNodeWithText("Lyra", useUnmergedTree = true).getBoundsInRoot().left

@@ -395,6 +395,7 @@
     <string name="janitor_list_explore_all">Explore all</string>
     <string name="janitor_list_following">Following</string>
     <string name="janitor_search_placeholder">Search JanitorAI</string>
+    <string name="janitor_search_action">Search JanitorAI</string>
     <string name="janitor_search_signed_out">Sign in to search</string>
     <string name="janitor_search_header">Results for “%1$s” · most relevant first</string>
     <string name="janitor_search_empty">No Characters on JanitorAI match “%1$s”.</string>

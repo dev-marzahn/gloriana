@@ -2,15 +2,12 @@ package dev.marzahn.gloriana.ui.janitor
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
@@ -23,80 +20,54 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.Saver
+import androidx.compose.runtime.saveable.listSaver
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.type
-import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.liveRegion
-import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.marzahn.gloriana.logic.janitor.JanitorList
-import dev.marzahn.gloriana.logic.janitor.JanitorResult
-import dev.marzahn.gloriana.ui.components.BackButton
 import dev.marzahn.gloriana.ui.components.ButtonKind
 import dev.marzahn.gloriana.ui.components.GlorianaButton
-import dev.marzahn.gloriana.ui.components.GlorianaMoreMenu
 import dev.marzahn.gloriana.ui.components.ListDensity
-import dev.marzahn.gloriana.ui.components.MenuItem
-import dev.marzahn.gloriana.ui.components.SearchField
-import dev.marzahn.gloriana.ui.components.Segment
-import dev.marzahn.gloriana.ui.components.SegmentWidth
-import dev.marzahn.gloriana.ui.components.SegmentedControl
 import dev.marzahn.gloriana.ui.components.Skeleton
 import dev.marzahn.gloriana.ui.connections.UnlockPromptSheet
 import dev.marzahn.gloriana.ui.navigation.Destination
 import dev.marzahn.gloriana.ui.navigation.LocalShellNavigator
 import dev.marzahn.gloriana.ui.navigation.ShellInsets
 import dev.marzahn.gloriana.ui.resources.Res
-import dev.marzahn.gloriana.ui.resources.all_characters
 import dev.marzahn.gloriana.ui.resources.ic_close
-import dev.marzahn.gloriana.ui.resources.ic_login_20
-import dev.marzahn.gloriana.ui.resources.ic_logout_20
 import dev.marzahn.gloriana.ui.resources.janitor_cap_list
 import dev.marzahn.gloriana.ui.resources.janitor_cap_search
 import dev.marzahn.gloriana.ui.resources.janitor_empty_following
 import dev.marzahn.gloriana.ui.resources.janitor_empty_list
-import dev.marzahn.gloriana.ui.resources.janitor_list_explore_all
-import dev.marzahn.gloriana.ui.resources.janitor_list_following
-import dev.marzahn.gloriana.ui.resources.janitor_list_popular
-import dev.marzahn.gloriana.ui.resources.janitor_list_trending_24h
-import dev.marzahn.gloriana.ui.resources.janitor_list_trending_week
-import dev.marzahn.gloriana.ui.resources.janitor_more
 import dev.marzahn.gloriana.ui.resources.janitor_search_clear
 import dev.marzahn.gloriana.ui.resources.janitor_search_empty
-import dev.marzahn.gloriana.ui.resources.janitor_search_header
-import dev.marzahn.gloriana.ui.resources.janitor_search_no_results_announced
-import dev.marzahn.gloriana.ui.resources.janitor_search_placeholder
-import dev.marzahn.gloriana.ui.resources.janitor_search_results_announced
-import dev.marzahn.gloriana.ui.resources.janitor_search_signed_out
-import dev.marzahn.gloriana.ui.resources.janitor_sign_in
-import dev.marzahn.gloriana.ui.resources.janitor_sign_out
-import dev.marzahn.gloriana.ui.resources.janitor_signed_in
-import dev.marzahn.gloriana.ui.resources.janitor_signed_out
-import dev.marzahn.gloriana.ui.resources.janitor_title
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import dev.marzahn.gloriana.ui.theme.Navigation
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filter
-import org.jetbrains.compose.resources.StringResource
-import org.jetbrains.compose.resources.pluralStringResource
+import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
 
-private val SubtleGap = 2.dp
 private const val INITIAL_SKELETON_ROWS = 2
 private const val MORE_SKELETON_ROWS = 1
 private const val PAGING_THRESHOLD = 6
@@ -109,22 +80,11 @@ fun JanitorBrowseScreen(
   val state by viewModel.state.collectAsStateWithLifecycle()
   val navigator = LocalShellNavigator.current
   val searchFocus = remember { FocusRequester() }
-  val onWorkbench = GlorianaTheme.widthClass.navigation == Navigation.Workbench
   val isTopRoute = navigator.stack(Destination.Library).lastOrNull() == JanitorBrowseRoute
 
   DisposableEffect(viewModel, isTopRoute) {
     viewModel.on(JanitorBrowseIntent.ScreenVisible(isTopRoute))
     onDispose { viewModel.on(JanitorBrowseIntent.ScreenVisible(false)) }
-  }
-
-  val keyModifier = if (onWorkbench && state.signedIn) {
-    Modifier.onKeyEvent { event ->
-      (event.type == KeyEventType.KeyDown && event.key == Key.Slash).also {
-        if (it) searchFocus.requestFocus()
-      }
-    }
-  } else {
-    Modifier
   }
 
   JanitorBrowseContent(
@@ -133,8 +93,9 @@ fun JanitorBrowseScreen(
     searchFocus = searchFocus,
     fetchAvatar = viewModel::fetchAvatar,
     onBack = { navigator.pop(Destination.Library) },
+    onSignIn = navigator::openJanitorSignIn,
     onIntent = viewModel::on,
-    modifier = modifier.then(keyModifier),
+    modifier = modifier,
   )
 
   JanitorBrowseOverlays(
@@ -190,39 +151,171 @@ internal fun JanitorBrowseContent(
   searchFocus: FocusRequester,
   fetchAvatar: suspend (String) -> ByteArray?,
   onBack: () -> Unit,
+  onSignIn: () -> Unit,
   onIntent: (JanitorBrowseIntent) -> Unit,
   modifier: Modifier = Modifier,
 ) {
   val gridState = rememberLazyGridState()
-  val spacing = GlorianaTheme.spacing
-  val gutter = GlorianaTheme.gutter
+  val headerState = rememberJanitorPinnedHeaderState()
+  val nestedScrollConnection = rememberJanitorNestedScrollConnection(headerState)
   val widthClass = GlorianaTheme.widthClass
   val onWorkbench = widthClass.navigation == Navigation.Workbench
+  val searchActions = rememberJanitorSearchActions(state.signedIn, gridState, headerState, searchFocus)
 
-  LaunchedEffect(state.selectedList, state.activeQuery) {
-    gridState.scrollToItem(0)
-  }
+  ResetScrollOnFeedChange(state, gridState, headerState)
   PagingTrigger(gridState, state.feed, state.signedIn) { onIntent(JanitorBrowseIntent.LoadNextPage) }
 
+  val keyModifier = if (onWorkbench && state.signedIn) {
+    Modifier.onKeyEvent { event ->
+      (event.type == KeyEventType.KeyDown && event.key == Key.Slash).also { if (it) searchActions.focusSearch() }
+    }
+  } else {
+    Modifier
+  }
   val insetsModifier = if (onWorkbench) Modifier else Modifier.windowInsetsPadding(ShellInsets.safeArea)
-  BoxWithConstraints(modifier.fillMaxSize().background(GlorianaTheme.colors.canvas).then(insetsModifier)) {
-    val columns = janitorGridColumns(widthClass, (maxWidth - gutter * 2).coerceAtLeast(0.dp), spacing.s12)
-    LazyVerticalGrid(
-      columns = GridCells.Fixed(columns),
-      state = gridState,
-      modifier = Modifier.fillMaxSize(),
-      contentPadding = PaddingValues(gutter),
-      horizontalArrangement = Arrangement.spacedBy(spacing.s12),
-      verticalArrangement = Arrangement.spacedBy(spacing.s12),
-    ) {
-      browseHeaderItems(state, onWorkbench, searchFocus, onBack, onIntent)
-      browseFeedItems(state, columns, fetchAvatar, onIntent)
+
+  BoxWithConstraints(
+    modifier.fillMaxSize().background(GlorianaTheme.colors.canvas).then(insetsModifier).then(keyModifier),
+  ) {
+    val shortWindow = maxHeight < ShortWindowHeight
+    val columns = janitorGridColumns(
+      widthClass,
+      (maxWidth - GlorianaTheme.gutter * 2).coerceAtLeast(0.dp),
+      GlorianaTheme.spacing.s12,
+    )
+    Column(Modifier.fillMaxSize().nestedScroll(nestedScrollConnection)) {
+      JanitorBrowseHeader(
+        state = state,
+        headerState = headerState,
+        search = JanitorHeaderSearch(
+          focusRequester = searchFocus,
+          collapseWithTitle = shortWindow,
+          density = if (onWorkbench) ListDensity.Pane else ListDensity.Screen,
+          onExpandAndFocus = searchActions.scrollToTopAndFocusSearch,
+        ),
+        showBack = !onWorkbench,
+        onBack = onBack,
+        onSignIn = onSignIn,
+        onIntent = onIntent,
+      )
+      JanitorBrowseGrid(
+        state = state,
+        gridState = gridState,
+        columns = columns,
+        fetchAvatar = fetchAvatar,
+        onSignIn = onSignIn,
+        onIntent = onIntent,
+        modifier = Modifier.weight(1f).fillMaxWidth(),
+      )
     }
     JanitorNoticeHost(
       notice = browseNotice,
       onConsume = { onIntent(JanitorBrowseIntent.ConsumeNotice(it)) },
       modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth(),
     )
+  }
+}
+
+private data class FeedKey(val list: JanitorList, val activeQuery: String?) {
+  companion object {
+    val Saver: Saver<FeedKey, Any> = listSaver(
+      save = { listOf(it.list.name, it.activeQuery) },
+      restore = { saved ->
+        FeedKey(
+          list = saved[0]?.let(JanitorList::valueOf) ?: JanitorList.Trending24h,
+          activeQuery = saved[1],
+        )
+      },
+    )
+  }
+}
+
+@Composable
+private fun ResetScrollOnFeedChange(
+  state: JanitorBrowseState,
+  gridState: LazyGridState,
+  headerState: JanitorPinnedHeaderState,
+) {
+  val currentKey = FeedKey(state.selectedList, state.activeQuery)
+  var lastFeedKey by rememberSaveable(stateSaver = FeedKey.Saver) { mutableStateOf(currentKey) }
+  LaunchedEffect(currentKey) {
+    if (currentKey != lastFeedKey) {
+      lastFeedKey = currentKey
+      gridState.scrollToItem(0)
+      headerState.expand()
+    }
+  }
+}
+
+@Stable
+private class JanitorSearchActions(
+  val focusSearch: () -> Unit,
+  val scrollToTopAndFocusSearch: () -> Unit,
+)
+
+@Composable
+private fun rememberJanitorSearchActions(
+  signedIn: Boolean,
+  gridState: LazyGridState,
+  headerState: JanitorPinnedHeaderState,
+  searchFocus: FocusRequester,
+): JanitorSearchActions {
+  val scope = rememberCoroutineScope()
+  val isSignedIn by rememberUpdatedState(signedIn)
+  var pendingSearchFocus by remember { mutableStateOf(false) }
+  LaunchedEffect(pendingSearchFocus, headerState.collapsed) {
+    if (pendingSearchFocus && !headerState.collapsed) {
+      pendingSearchFocus = false
+      searchFocus.requestFocus()
+    }
+  }
+  return remember(scope, gridState, headerState, searchFocus) {
+    fun requestSearchFocus() {
+      val wasCollapsed = headerState.collapsed
+      headerState.expand()
+      if (isSignedIn) {
+        if (wasCollapsed) pendingSearchFocus = true else searchFocus.requestFocus()
+      }
+    }
+    JanitorSearchActions(
+      focusSearch = ::requestSearchFocus,
+      scrollToTopAndFocusSearch = {
+        scope.launch { gridState.scrollToItem(0) }
+        requestSearchFocus()
+      },
+    )
+  }
+}
+
+@Composable
+private fun JanitorBrowseGrid(
+  state: JanitorBrowseState,
+  gridState: LazyGridState,
+  columns: Int,
+  fetchAvatar: suspend (String) -> ByteArray?,
+  onSignIn: () -> Unit,
+  onIntent: (JanitorBrowseIntent) -> Unit,
+  modifier: Modifier = Modifier,
+) {
+  val spacing = GlorianaTheme.spacing
+  val gutter = GlorianaTheme.gutter
+  LazyVerticalGrid(
+    columns = GridCells.Fixed(columns),
+    state = gridState,
+    modifier = modifier,
+    contentPadding = PaddingValues(start = gutter, end = gutter, bottom = gutter),
+    horizontalArrangement = Arrangement.spacedBy(spacing.s12),
+    verticalArrangement = Arrangement.spacedBy(spacing.s12),
+  ) {
+    if (!state.signedIn) {
+      fullSpan("signed-out-banner") {
+        JanitorSignedOutBanner(
+          sessionEnded = state.auth == JanitorAuthStatus.SessionEnded,
+          onSignIn = onSignIn,
+        )
+      }
+    }
+    browseFeedItems(state, columns, fetchAvatar, onIntent)
   }
 }
 
@@ -246,66 +339,6 @@ private fun PagingTrigger(
       .distinctUntilChanged()
       .filter { it }
       .collect { currentLoadMore() }
-  }
-}
-
-private fun LazyGridScope.browseHeaderItems(
-  state: JanitorBrowseState,
-  onWorkbench: Boolean,
-  searchFocus: FocusRequester,
-  onBack: () -> Unit,
-  onIntent: (JanitorBrowseIntent) -> Unit,
-) {
-  fullSpan("header") {
-    val navigator = LocalShellNavigator.current
-    JanitorHeader(
-      signedIn = state.signedIn,
-      showBack = !onWorkbench,
-      onBack = onBack,
-      onSignIn = navigator::openJanitorSignIn,
-      onSignOut = { onIntent(JanitorBrowseIntent.SignOut) },
-    )
-  }
-  fullSpan("search") {
-    val placeholder = stringResource(
-      if (state.signedIn) Res.string.janitor_search_placeholder else Res.string.janitor_search_signed_out,
-    )
-    SearchField(
-      query = state.queryInput,
-      onQueryChange = { next ->
-        onIntent(JanitorBrowseIntent.QueryChanged(next))
-        if (next.isEmpty() && state.activeQuery != null) onIntent(JanitorBrowseIntent.ClearSearch)
-      },
-      placeholder = placeholder,
-      modifier = Modifier.fillMaxWidth().focusRequester(searchFocus),
-      density = if (onWorkbench) ListDensity.Pane else ListDensity.Screen,
-      enabled = state.signedIn,
-      onSearch = { onIntent(JanitorBrowseIntent.SubmitSearch) },
-    )
-  }
-  fullSpan("tabs-or-search-header") {
-    val activeQuery = state.activeQuery
-    if (activeQuery != null) {
-      val loaded = state.feed as? JanitorFeedState.Loaded
-      SearchResultsHeader(activeQuery, loaded?.items?.size, loaded?.searchAnnouncement)
-    } else {
-      val segments = state.visibleLists.map { list -> Segment(list, stringResource(list.labelRes)) }
-      SegmentedControl(
-        segments = segments,
-        selected = state.selectedList,
-        onSelect = { onIntent(JanitorBrowseIntent.SelectList(it)) },
-        width = SegmentWidth.Scrolling,
-      )
-    }
-  }
-  if (!state.signedIn) {
-    fullSpan("signed-out-banner") {
-      val navigator = LocalShellNavigator.current
-      JanitorSignedOutBanner(
-        sessionEnded = state.auth == JanitorAuthStatus.SessionEnded,
-        onSignIn = navigator::openJanitorSignIn,
-      )
-    }
   }
 }
 
@@ -370,62 +403,6 @@ private fun LazyGridScope.loadedFeedItems(
 }
 
 @Composable
-private fun JanitorHeader(
-  signedIn: Boolean,
-  showBack: Boolean,
-  onBack: () -> Unit,
-  onSignIn: () -> Unit,
-  onSignOut: () -> Unit,
-) {
-  val colors = GlorianaTheme.colors
-  val type = GlorianaTheme.type.material
-  val spacing = GlorianaTheme.spacing
-  Column(verticalArrangement = Arrangement.spacedBy(spacing.s8)) {
-    if (showBack) BackButton(stringResource(Res.string.all_characters), onBack)
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-      Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(SubtleGap)) {
-        Text(stringResource(Res.string.janitor_title), style = type.headlineLarge, color = colors.text)
-        Text(
-          stringResource(if (signedIn) Res.string.janitor_signed_in else Res.string.janitor_signed_out),
-          style = type.bodyMedium,
-          color = colors.textMuted,
-        )
-      }
-      val menuItem = if (signedIn) {
-        MenuItem(stringResource(Res.string.janitor_sign_out), Res.drawable.ic_logout_20, onSignOut)
-      } else {
-        MenuItem(stringResource(Res.string.janitor_sign_in), Res.drawable.ic_login_20, onSignIn)
-      }
-      GlorianaMoreMenu(stringResource(Res.string.janitor_more), listOf(menuItem))
-    }
-  }
-}
-
-@Composable
-private fun SearchResultsHeader(query: String, count: Int?, announcementKey: Int?) {
-  val announcement = when {
-    announcementKey == null || count == null -> null
-    count == 0 -> stringResource(Res.string.janitor_search_no_results_announced)
-    else -> pluralStringResource(Res.plurals.janitor_search_results_announced, count, count)
-  }
-  Column {
-    Text(
-      stringResource(Res.string.janitor_search_header, query),
-      style = GlorianaTheme.type.material.labelMedium,
-      color = GlorianaTheme.colors.textSubtle,
-    )
-    if (announcement != null) {
-      Box(
-        Modifier.size(0.dp).semantics {
-          liveRegion = LiveRegionMode.Polite
-          contentDescription = announcement
-        },
-      )
-    }
-  }
-}
-
-@Composable
 private fun JanitorEmptyResults(list: JanitorList, activeQuery: String?, onClearSearch: () -> Unit) {
   val spacing = GlorianaTheme.spacing
   val colors = GlorianaTheme.colors
@@ -455,12 +432,3 @@ private fun JanitorEmptyResults(list: JanitorList, activeQuery: String?, onClear
 private fun LazyGridScope.fullSpan(key: String, content: @Composable () -> Unit) {
   item(key = key, span = { GridItemSpan(maxLineSpan) }) { content() }
 }
-
-private val JanitorList.labelRes: StringResource
-  get() = when (this) {
-    JanitorList.Trending24h -> Res.string.janitor_list_trending_24h
-    JanitorList.TrendingWeek -> Res.string.janitor_list_trending_week
-    JanitorList.Popular -> Res.string.janitor_list_popular
-    JanitorList.ExploreAll -> Res.string.janitor_list_explore_all
-    JanitorList.Following -> Res.string.janitor_list_following
-  }
