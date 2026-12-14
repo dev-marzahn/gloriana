@@ -3,17 +3,7 @@ package dev.marzahn.gloriana.logic.files
 import java.io.ByteArrayOutputStream
 import java.io.IOException
 
-class CorpusFile(override val name: String, val bytes: ByteArray) : PickedFile {
-  override fun open(): OpenedFile = bytes.inputStream().let { input ->
-    OpenedFile.Opened(
-      object : ByteSource {
-        override fun read(into: ByteArray, offset: Int, length: Int) = input.read(into, offset, length)
-
-        override fun close() = input.close()
-      },
-    )
-  }
-}
+typealias CorpusFile = InMemoryPickedFile
 
 class GoneFile(override val name: String) : PickedFile {
   override fun open(): OpenedFile = OpenedFile.Unavailable

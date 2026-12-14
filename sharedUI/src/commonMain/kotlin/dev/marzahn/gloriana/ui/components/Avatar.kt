@@ -53,6 +53,8 @@ private val combiningMarks = setOf(
 @Immutable
 data class AvatarGradient(val start: Color, val end: Color)
 
+fun avatarGradient(seed: Int): AvatarGradient = avatarGradientColors(seed).toAvatarGradient()
+
 fun avatarGradient(id: Uuid): AvatarGradient = avatarGradientColors(id).toAvatarGradient()
 
 internal fun AvatarGradientColors.toAvatarGradient() = AvatarGradient(opaque(startRgb), opaque(endRgb))

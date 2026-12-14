@@ -5,6 +5,7 @@ import kotlin.uuid.Uuid
 
 internal class StartSweep(
   private val dataKeys: DataKeys,
+  private val janitorKey: JanitorSessionKey,
   private val stored: StoredConnections,
   private val holder: KeysetHolder,
 ) {
@@ -22,6 +23,7 @@ internal class StartSweep(
       holder.withFiles {
         if (due) {
           dataKeys.sweep(storedIds)
+          janitorKey.sweepOrphanedSession()
           due = false
         }
       }

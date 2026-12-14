@@ -31,8 +31,10 @@ private fun markdownImage(image: ASTNode, source: String): ImageMark? {
   return ImageMark(image.startOffset until image.endOffset, url, alt)
 }
 
-private fun htmlImages(node: ASTNode, source: String): List<ImageMark> =
-  RenderTree.parsePositionedHtml(node.getTextInNode(source).toString()).body.getElementsByTag("img").map { img ->
-    val tag = img.sourceRange()
-    ImageMark(node.startOffset + tag.startPos() until node.startOffset + tag.endPos(), img.attr("src"), img.attr("alt"))
+private fun htmlImages(node: ASTNode, source: String): List<ImageMark> {
+  val tree = RenderTree.parsePositionedHtml(node.getTextInNode(source).toString())
+  return tree.body.getElementsByTag("img").mapNotNull { img ->
+    val span = tree.spanOf(img.sourceRange()) ?: return@mapNotNull null
+    ImageMark((node.startOffset + span.start) until (node.startOffset + span.end), img.attr("src"), img.attr("alt"))
   }
+}

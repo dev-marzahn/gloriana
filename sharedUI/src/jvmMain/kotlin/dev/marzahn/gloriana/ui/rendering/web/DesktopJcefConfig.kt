@@ -14,13 +14,16 @@ object DesktopJcefConfig {
   const val ABOUT_BLANK: String = "about:blank"
   const val DEAD_LOCAL_PROXY: String = WebViewDefaults.DEAD_LOCAL_PROXY
 
+  val SignInHelperChromiumArgs: List<String> = listOf(
+    "--disable-background-networking",
+    "--disable-component-update",
+  )
+
   val ChromiumArgs: List<String> = listOf(
     "--proxy-server=http://$DEAD_LOCAL_PROXY",
     "--proxy-bypass-list=<-loopback>",
     "--force-webrtc-ip-handling-policy=disable_non_proxied_udp",
-    "--disable-background-networking",
-    "--disable-component-update",
-  )
+  ) + SignInHelperChromiumArgs
 
   fun isAllowedNavigation(url: String?, isUserGesture: Boolean): Boolean {
     if (isUserGesture || url.isNullOrEmpty()) return false

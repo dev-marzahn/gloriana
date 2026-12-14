@@ -72,6 +72,20 @@ a request gets 400 in the format's error shape. A format's path with an unknown 
 `redirect` redirects. Every other mode lists the two models: `slow`, `stall`, `linger`, `bad-type` and `cut-off` change
 nothing here.
 
+## JanitorAI stub
+
+Set `janitor.api.baseUrl` and `janitor.avatar.baseUrl` in `debug/hooks.properties` to `http://127.0.0.1:<port>/janitor/<mode>` (or `http://10.0.2.2:<port>/janitor/<mode>` from an emulator):
+
+| Mode | Answers |
+| --- | --- |
+| `normal` | Recorded public list (`list_popular_page1.json`), Following pages 1 and 2 (`list_following_page1.json`, `list_following_page2.json`), card details, hidden-definition probe routes (`POST /hampter/chats`, messages, `GET`, `POST /generateAlpha`, `DELETE`), stub PNG avatars, and `/login` |
+| `following-empty` | Same as `normal`, except `following=true` returns `list_following_empty.json` |
+| `500` | HTTP 500 JSON error |
+| `html-check` | HTTP 403 HTML check page |
+| `401` | HTTP 401 unauthorized JSON error |
+
+Root routing: `/login`, `/home`, `/generateAlpha`, `/hampter/...`, and `/bot-avatars/...` are also served directly at the origin root (`http://10.0.2.2:<port>`) in `normal` mode. This is required when driving the in-app sign-in WebView against the stub host, because the sign-in host policy and settled-URL check require the login URL's path to be `/login` at the origin root rather than under a `/janitor/<mode>` prefix.
+
 ## The record
 
 Every request, to any path but `/record`, is one JSON line appended to the record file:

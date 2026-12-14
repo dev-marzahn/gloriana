@@ -4,6 +4,7 @@ import dev.marzahn.gloriana.logic.images.ImageFetcher
 import dev.marzahn.gloriana.ui.rendering.web.document.WebDocument
 import kotlinx.coroutines.test.runTest
 import org.cef.CefApp
+import org.cef.CefSettings
 import java.nio.ByteBuffer
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
@@ -421,6 +422,44 @@ class DesktopJcefPolicyTest {
         timeout = 40.milliseconds,
       )
     }
+  }
+
+  @Test
+  fun jcefProfilesShareSandboxPolicyAndKeepChatRendererDeadProxyIsolated() {
+    val sandboxed = DesktopSandboxPolicy.Decision(
+      useOsSandbox = true,
+      gateDecision = JavaScriptGateDecision(JavaScriptGateStatus.Allowed),
+    )
+    val unsandboxed = DesktopSandboxPolicy.Decision(
+      useOsSandbox = false,
+      gateDecision = JavaScriptGateDecision(JavaScriptGateStatus.UnsupportedFeatures),
+    )
+
+    val chatSandboxed = CefSettings()
+    DesktopJcefApp.applyProfile(chatSandboxed, DesktopJcefProfile.ChatRenderer, sandboxed)
+    assertFalse(chatSandboxed.no_sandbox)
+    assertTrue(chatSandboxed.windowless_rendering_enabled)
+    assertTrue(chatSandboxed.cookieable_schemes_exclude_defaults)
+    assertFalse(chatSandboxed.persist_session_cookies)
+    assertNull(chatSandboxed.cache_path)
+
+    val signInSandboxed = CefSettings()
+    DesktopJcefApp.applyProfile(signInSandboxed, DesktopJcefProfile.SignInHelper, sandboxed)
+    assertFalse(signInSandboxed.no_sandbox)
+    assertFalse(signInSandboxed.windowless_rendering_enabled)
+    assertFalse(signInSandboxed.cookieable_schemes_exclude_defaults)
+    assertFalse(signInSandboxed.persist_session_cookies)
+    assertNull(signInSandboxed.cache_path)
+
+    val signInUnsandboxed = CefSettings()
+    DesktopJcefApp.applyProfile(signInUnsandboxed, DesktopJcefProfile.SignInHelper, unsandboxed)
+    assertTrue(signInUnsandboxed.no_sandbox)
+
+    assertEquals(DesktopJcefConfig.ChromiumArgs, DesktopJcefProfile.ChatRenderer.chromiumArgs)
+    assertEquals(DesktopJcefConfig.SignInHelperChromiumArgs, DesktopJcefProfile.SignInHelper.chromiumArgs)
+    assertFalse(DesktopJcefProfile.SignInHelper.chromiumArgs.any { it.startsWith("--proxy-server=") })
+    assertTrue(DesktopJcefProfile.SignInHelper.chromiumArgs.contains("--disable-background-networking"))
+    assertTrue(DesktopJcefProfile.SignInHelper.chromiumArgs.contains("--disable-component-update"))
   }
 
   private fun solidBgraBuffer(width: Int, height: Int): ByteBuffer =

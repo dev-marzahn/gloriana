@@ -8,6 +8,7 @@ import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
 import dev.marzahn.gloriana.desktop.di.DesktopJcefLifecycle
 import dev.marzahn.gloriana.desktop.di.desktopAppModule
+import dev.marzahn.gloriana.desktop.janitor.DesktopJanitorSignInProcesses
 import dev.marzahn.gloriana.logic.app.ProblemLog
 import dev.marzahn.gloriana.ui.App
 import dev.marzahn.gloriana.ui.navigation.QuitRequests
@@ -74,12 +75,16 @@ internal fun launchDesktopApp(
   jcefLifecycle: DesktopJcefLifecycle,
   problemLog: ProblemLog,
   registerQuitHandler: () -> Unit,
+  onShutdown: () -> Unit = {},
   registerShutdownHook: (Thread) -> () -> Unit = ::registerRuntimeShutdownHook,
   shutdownCloseTimeoutMs: Long = SHUTDOWN_CLOSE_TIMEOUT_MS,
   runUi: () -> Unit,
 ) {
   val shutdownHook = Thread(
-    { closeWithTimeout(jcefLifecycle, shutdownCloseTimeoutMs) },
+    {
+      runCatching(onShutdown)
+      closeWithTimeout(jcefLifecycle, shutdownCloseTimeoutMs)
+    },
     "gloriana-jcef-shutdown",
   )
   val unregisterShutdownHook = registerShutdownHook(shutdownHook)
@@ -89,6 +94,7 @@ internal fun launchDesktopApp(
     runUi()
   } finally {
     unregisterShutdownHook()
+    runCatching(onShutdown)
     runBlocking { jcefLifecycle.closeIfInitialized() }
   }
 }
@@ -98,10 +104,12 @@ fun main() {
   System.setProperty(USE_SYSTEM_PROXIES, true.toString())
   val koin = startKoin { modules(desktopAppModule) }.koin
   val quits = koin.get<QuitRequests>()
+  val signInProcesses = koin.get<DesktopJanitorSignInProcesses>()
   launchDesktopApp(
     jcefLifecycle = koin.get<DesktopJcefLifecycle>(),
     problemLog = koin.get<ProblemLog>(),
     registerQuitHandler = { askBeforeSystemQuit(quits) },
+    onShutdown = signInProcesses::terminateAll,
     runUi = {
       application {
         Window(

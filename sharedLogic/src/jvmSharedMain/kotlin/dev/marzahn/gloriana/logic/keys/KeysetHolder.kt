@@ -41,6 +41,16 @@ internal class KeysetHolder(private val keyring: Keyring) {
     action(keyset)
   }
 
+  suspend fun <T, V> withKeysetIfPresent(
+    prepare: () -> V?,
+    whenAbsent: () -> T,
+    action: (V, Keyset) -> T,
+  ): T = withFiles {
+    val value = prepare() ?: return@withFiles whenAbsent()
+    if (keyset.isRetried()) keyset = keyring.open()
+    action(value, keyset)
+  }
+
   suspend fun stateOpening(kinds: Set<StoredKind>): VaultState =
     when (val kind = withFiles { keyring.storedKind() }) {
       StoredKind.Unreadable -> VaultState.Unavailable

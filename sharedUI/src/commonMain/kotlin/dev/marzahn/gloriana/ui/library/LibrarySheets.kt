@@ -53,12 +53,15 @@ import dev.marzahn.gloriana.ui.resources.already_update
 import dev.marzahn.gloriana.ui.resources.cancel
 import dev.marzahn.gloriana.ui.resources.create_import
 import dev.marzahn.gloriana.ui.resources.create_import_text
+import dev.marzahn.gloriana.ui.resources.create_janitor
+import dev.marzahn.gloriana.ui.resources.create_janitor_text
 import dev.marzahn.gloriana.ui.resources.create_title
 import dev.marzahn.gloriana.ui.resources.create_write
 import dev.marzahn.gloriana.ui.resources.create_write_text
 import dev.marzahn.gloriana.ui.resources.ic_content_copy_20
 import dev.marzahn.gloriana.ui.resources.ic_edit
 import dev.marzahn.gloriana.ui.resources.ic_file_open
+import dev.marzahn.gloriana.ui.resources.ic_travel_explore
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import dev.marzahn.gloriana.ui.theme.SheetStyle
 import dev.marzahn.gloriana.ui.theme.disabledUnless
@@ -73,6 +76,7 @@ private val RowTileSize = 40.dp
 fun CreateSheet(
   onImport: () -> Unit,
   onWrite: () -> Unit,
+  onFromJanitor: () -> Unit,
   onDismiss: () -> Unit,
   importDisabled: Boolean,
   modifier: Modifier = Modifier,
@@ -88,6 +92,13 @@ fun CreateSheet(
         enabled = !importDisabled,
       )
       CreateRow(Res.drawable.ic_edit, Res.string.create_write, Res.string.create_write_text, onWrite, enabled = true)
+      CreateRow(
+        Res.drawable.ic_travel_explore,
+        Res.string.create_janitor,
+        Res.string.create_janitor_text,
+        onFromJanitor,
+        enabled = true,
+      )
     }
   }
 }

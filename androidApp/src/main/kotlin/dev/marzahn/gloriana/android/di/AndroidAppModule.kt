@@ -3,6 +3,8 @@ package dev.marzahn.gloriana.android.di
 import android.content.pm.ApplicationInfo
 import dev.marzahn.gloriana.android.AndroidAvatarTranscoder
 import dev.marzahn.gloriana.android.LocalNetworkPermission
+import dev.marzahn.gloriana.android.janitor.AndroidJanitorSignInWebViewHost
+import dev.marzahn.gloriana.android.janitor.AndroidJanitorWebStorage
 import dev.marzahn.gloriana.android.keys.AndroidKeystoreKeys
 import dev.marzahn.gloriana.android.keys.KeystoreKeyStore
 import dev.marzahn.gloriana.android.keys.PassphraseSwitch
@@ -17,10 +19,12 @@ import dev.marzahn.gloriana.logic.connection.api.LocalNetworkAccess
 import dev.marzahn.gloriana.logic.contextlog.androidContextLogDatabase
 import dev.marzahn.gloriana.logic.debug.DebuggableBuild
 import dev.marzahn.gloriana.logic.di.logicModule
+import dev.marzahn.gloriana.logic.janitor.signin.JanitorWebStorage
 import dev.marzahn.gloriana.logic.keys.DeviceKeyStore
 import dev.marzahn.gloriana.logic.storage.androidGlorianaDatabase
 import dev.marzahn.gloriana.logic.tasks.KeepAlive
 import dev.marzahn.gloriana.ui.di.uiModule
+import dev.marzahn.gloriana.ui.janitor.signin.JanitorSignInWebViewHost
 import dev.marzahn.gloriana.ui.rendering.web.AndroidJavaScriptGate
 import dev.marzahn.gloriana.ui.rendering.web.JavaScriptGate
 import dev.marzahn.gloriana.ui.rendering.web.androidWebViewPool
@@ -54,6 +58,8 @@ private val androidPlatformModule = module {
   single { androidWebViewPool(androidContext(), get(), get()) }
   single<SnapshotRenderer> { AndroidSnapshotRenderer(get()) }
   single<LiveWebViewHost> { AndroidLiveWebViewHost(get()) }
+  single<JanitorWebStorage> { AndroidJanitorWebStorage() }
+  single<JanitorSignInWebViewHost> { AndroidJanitorSignInWebViewHost(get()) }
 }
 
 val androidAppModule = module {

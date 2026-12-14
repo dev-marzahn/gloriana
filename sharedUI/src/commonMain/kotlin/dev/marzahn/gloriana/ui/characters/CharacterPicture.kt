@@ -21,6 +21,7 @@ import androidx.compose.ui.text.intl.Locale
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.sp
+import dev.marzahn.gloriana.ui.components.AvatarGradient
 import dev.marzahn.gloriana.ui.components.ImageLoad
 import dev.marzahn.gloriana.ui.components.avatarGradient
 import dev.marzahn.gloriana.ui.components.avatarInitial
@@ -75,7 +76,12 @@ private fun DecodedCharacterPicture(
 
 @Composable
 fun LetterPicture(id: Uuid, name: String, modifier: Modifier = Modifier) {
-  val brush = avatarGradient(id).brushFromTopStart(LocalLayoutDirection.current)
+  LetterPicture(avatarGradient(id), name, modifier)
+}
+
+@Composable
+fun LetterPicture(gradient: AvatarGradient, name: String, modifier: Modifier = Modifier) {
+  val brush = gradient.brushFromTopStart(LocalLayoutDirection.current)
   BoxWithConstraints(modifier.background(brush)) {
     val side = maxWidth * LETTER_SHARE
     val initial = avatarInitial(name, Locale.current)

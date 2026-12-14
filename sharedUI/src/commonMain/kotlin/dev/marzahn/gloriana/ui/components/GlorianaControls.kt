@@ -165,7 +165,7 @@ fun GlorianaIconToggle(
   val interactionSource = remember { MutableInteractionSource() }
   val colors = GlorianaTheme.colors
   val shape = GlorianaTheme.shapes.control
-  val checkedFill by animateLookColor(if (checked) colors.accentSoft else Color.Transparent)
+  val checkedFill by animateLookColor(if (checked) colors.accentSoft else colors.accentSoft.copy(alpha = 0f))
   val interactionFill by animateLookColor(colors.fillFor(interactionSource.interactionState()))
   ControlFrame(interactionSource, shape, modifier) {
     Box(

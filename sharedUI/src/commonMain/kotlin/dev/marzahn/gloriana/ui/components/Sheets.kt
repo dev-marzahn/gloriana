@@ -1,5 +1,6 @@
 package dev.marzahn.gloriana.ui.components
 
+import androidx.compose.animation.core.FiniteAnimationSpec
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -11,8 +12,10 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.BasicAlertDialog
 import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.ModalBottomSheetProperties
+import androidx.compose.material3.MotionScheme
 import androidx.compose.material3.SheetState
 import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Text
@@ -22,8 +25,8 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -31,11 +34,13 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.cancel
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
+import dev.marzahn.gloriana.ui.theme.MotionToken
 import dev.marzahn.gloriana.ui.theme.SheetStyle
 import dev.marzahn.gloriana.ui.theme.lookShadow
 import org.jetbrains.compose.resources.stringResource
@@ -44,7 +49,136 @@ import kotlin.math.roundToInt
 private val DialogMaxWidth = 480.dp
 private val DragHandleHeight = 48.dp
 
+sealed interface SheetRest {
+  data object Full : SheetRest
+  sealed interface PartiallyExpanded : SheetRest
+  data object Partial : PartiallyExpanded
+  data object HeldPartial : PartiallyExpanded
+}
+
 private enum class DialogKind { Plain, Alert }
+
+internal enum class PartialOpeningPhase { Opening, RedirectToPartial, Settled }
+
+internal sealed interface PartialSheetLayout {
+  data object Unconstrained : PartialSheetLayout
+  data class Bounded(
+    val measureMinHeight: Int,
+    val measureMaxHeight: Int,
+    val layoutHeight: Int,
+    val topInset: Int = 0,
+  ) : PartialSheetLayout
+}
+
+private class SheetMotionScheme(
+  private val base: MotionScheme,
+  private val enter: MotionToken,
+) : MotionScheme by base {
+  override fun <T> defaultSpatialSpec(): FiniteAnimationSpec<T> = enter.tween()
+
+  override fun <T> fastSpatialSpec(): FiniteAnimationSpec<T> = enter.tween()
+
+  override fun <T> slowSpatialSpec(): FiniteAnimationSpec<T> = enter.tween()
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+internal data class SheetOpeningSnapshot(
+  val hasPartial: Boolean,
+  val current: SheetValue,
+  val target: SheetValue,
+  val animating: Boolean,
+)
+
+@OptIn(ExperimentalMaterial3Api::class)
+internal class PartialSheetState(
+  initialOffset: Float,
+  private val rest: SheetRest.PartiallyExpanded,
+) {
+  var partialOffset by mutableStateOf(initialOffset)
+  var phase by mutableStateOf(PartialOpeningPhase.Opening)
+
+  suspend fun onSnapshot(snap: SheetOpeningSnapshot, partialExpand: suspend () -> Unit) {
+    when (phase) {
+      PartialOpeningPhase.Settled -> Unit
+      PartialOpeningPhase.Opening -> handleOpening(snap, partialExpand)
+      PartialOpeningPhase.RedirectToPartial -> if (snap.hasPartial) redirectToPartial(partialExpand)
+    }
+  }
+
+  fun layoutFor(
+    sheetState: SheetState,
+    constraints: Constraints,
+    viewportHeight: Int,
+    bottomInset: Int,
+    dragHandleHeight: Int,
+    naturalHeight: () -> Int,
+  ): PartialSheetLayout {
+    if (viewportHeight <= 0) return PartialSheetLayout.Unconstrained
+    val threshold = partialAnchorThresholdHeight(viewportHeight, dragHandleHeight)
+      .coerceIn(constraints.minHeight, constraints.maxHeight)
+    val visibleHeight: (Float, Int) -> Int = { offset, maxHeight ->
+      (viewportHeight - bottomInset - offset - dragHandleHeight)
+        .roundToInt()
+        .coerceIn(constraints.minHeight, maxHeight)
+    }
+    return if (phase != PartialOpeningPhase.Settled) {
+      val guardInset = if (sheetState.hasPartiallyExpandedState) {
+        (viewportHeight / 2f - sheetState.requireOffset()).roundToInt().coerceAtLeast(0)
+      } else {
+        0
+      }
+      when (rest) {
+        SheetRest.HeldPartial -> {
+          val height = visibleHeight(viewportHeight / 2f, threshold)
+          PartialSheetLayout.Bounded(height, height, threshold, guardInset)
+        }
+        SheetRest.Partial -> {
+          val capped = naturalHeight().coerceAtMost(threshold)
+          PartialSheetLayout.Bounded(constraints.minHeight, capped, capped, guardInset)
+        }
+      }
+    } else {
+      when (rest) {
+        SheetRest.HeldPartial -> {
+          val layoutHeight = maxOf(naturalHeight(), threshold)
+          val visibleMaxHeight = visibleHeight(sheetState.requireOffset().coerceAtMost(partialOffset), layoutHeight)
+          PartialSheetLayout.Bounded(visibleMaxHeight, visibleMaxHeight, layoutHeight)
+        }
+        SheetRest.Partial -> {
+          if (!sheetState.hasPartiallyExpandedState) {
+            PartialSheetLayout.Unconstrained
+          } else {
+            val layoutHeight = naturalHeight()
+            val visibleMaxHeight = visibleHeight(sheetState.requireOffset().coerceAtMost(partialOffset), layoutHeight)
+            PartialSheetLayout.Bounded(constraints.minHeight, visibleMaxHeight, layoutHeight)
+          }
+        }
+      }
+    }
+  }
+
+  private suspend fun handleOpening(snap: SheetOpeningSnapshot, partialExpand: suspend () -> Unit) {
+    val openingStarted = snap.animating || snap.current != SheetValue.Hidden
+    when {
+      !snap.hasPartial && openingStarted -> phase = PartialOpeningPhase.RedirectToPartial
+      snap.hasPartial && snap.current == SheetValue.PartiallyExpanded -> phase = PartialOpeningPhase.Settled
+      snap.hasPartial &&
+        (snap.current == SheetValue.Expanded || (snap.animating && snap.target == SheetValue.Expanded)) ->
+        redirectToPartial(partialExpand)
+    }
+  }
+
+  private suspend fun redirectToPartial(partialExpand: suspend () -> Unit) {
+    try {
+      partialExpand()
+    } finally {
+      phase = PartialOpeningPhase.Settled
+    }
+  }
+}
+
+private fun partialAnchorThresholdHeight(viewportHeight: Int, dragHandleHeight: Int): Int =
+  viewportHeight / 2 - dragHandleHeight + 1
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -52,52 +186,60 @@ private fun Modifier.fitVisibleSheetHeight(
   sheetState: SheetState,
   dismissible: Boolean,
   viewportHeight: Int,
-  partialOffset: Float,
+  partial: PartialSheetState,
 ): Modifier {
   val density = LocalDensity.current
   val bottomInset = BottomSheetDefaults.modalWindowInsets.getBottom(density)
   val dragHandleHeight = if (dismissible) with(density) { DragHandleHeight.roundToPx() } else 0
   return this.layout { measurable, constraints ->
-    if (!sheetState.hasPartiallyExpandedState || viewportHeight <= 0) {
-      val placeable = measurable.measure(constraints)
-      return@layout layout(placeable.width, placeable.height) { placeable.placeRelative(0, 0) }
+    val plan = partial.layoutFor(sheetState, constraints, viewportHeight, bottomInset, dragHandleHeight) {
+      measurable.maxIntrinsicHeight(constraints.maxWidth).coerceIn(constraints.minHeight, constraints.maxHeight)
     }
-    val naturalHeight = measurable.maxIntrinsicHeight(constraints.maxWidth)
-      .coerceIn(constraints.minHeight, constraints.maxHeight)
-    val effectiveOffset = sheetState.requireOffset().coerceAtMost(partialOffset)
-    val visibleBottom = viewportHeight - bottomInset
-    val visibleMaxHeight = (visibleBottom - effectiveOffset - dragHandleHeight)
-      .roundToInt()
-      .coerceIn(constraints.minHeight, naturalHeight)
-    val placeable = measurable.measure(constraints.copy(maxHeight = visibleMaxHeight))
-    layout(placeable.width, naturalHeight) { placeable.placeRelative(0, 0) }
+    when (plan) {
+      PartialSheetLayout.Unconstrained -> {
+        val placeable = measurable.measure(constraints)
+        layout(placeable.width, placeable.height) { placeable.placeRelative(0, 0) }
+      }
+      is PartialSheetLayout.Bounded -> {
+        val placeable = measurable.measure(
+          constraints.copy(minHeight = plan.measureMinHeight, maxHeight = plan.measureMaxHeight),
+        )
+        layout(placeable.width, plan.layoutHeight) { placeable.placeRelative(0, plan.topInset) }
+      }
+    }
   }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun rememberPartialOffset(sheetState: SheetState, viewportHeight: Int): Float {
-  var partialOffset by remember(sheetState, viewportHeight, sheetState.hasPartiallyExpandedState) {
-    mutableStateOf(viewportHeight / 2f)
+private fun rememberPartialSheetState(
+  sheetState: SheetState,
+  viewportHeight: Int,
+  rest: SheetRest.PartiallyExpanded,
+): PartialSheetState {
+  val state = remember(sheetState, rest) { PartialSheetState(viewportHeight / 2f, rest) }
+  LaunchedEffect(state, viewportHeight, sheetState.hasPartiallyExpandedState) {
+    state.partialOffset = viewportHeight / 2f
   }
-  var settledPartial by rememberSaveable { mutableStateOf(false) }
-  LaunchedEffect(sheetState, sheetState.hasPartiallyExpandedState) {
-    if (sheetState.hasPartiallyExpandedState && !settledPartial) {
-      settledPartial = true
-      if (sheetState.targetValue == SheetValue.Expanded) {
-        sheetState.partialExpand()
-      }
-    }
+  LaunchedEffect(state, sheetState) {
+    snapshotFlow {
+      SheetOpeningSnapshot(
+        hasPartial = sheetState.hasPartiallyExpandedState,
+        current = sheetState.currentValue,
+        target = sheetState.targetValue,
+        animating = sheetState.isAnimationRunning,
+      )
+    }.collect { snap -> state.onSnapshot(snap) { sheetState.partialExpand() } }
   }
-  LaunchedEffect(sheetState, viewportHeight, sheetState.currentValue, sheetState.isAnimationRunning) {
+  LaunchedEffect(state, sheetState, viewportHeight, sheetState.currentValue, sheetState.isAnimationRunning) {
     val atRestPartial = sheetState.hasPartiallyExpandedState &&
       sheetState.currentValue == SheetValue.PartiallyExpanded &&
       !sheetState.isAnimationRunning
     if (atRestPartial) {
-      partialOffset = sheetState.requireOffset()
+      state.partialOffset = sheetState.requireOffset()
     }
   }
-  return partialOffset
+  return state
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -105,7 +247,7 @@ private fun rememberPartialOffset(sheetState: SheetState, viewportHeight: Int): 
 private fun BottomSheetContainer(
   onDismiss: () -> Unit,
   dismissible: Boolean,
-  partiallyExpanded: Boolean,
+  rest: SheetRest,
   scrim: Scrim,
   modifier: Modifier = Modifier,
   body: @Composable ColumnScope.() -> Unit,
@@ -113,38 +255,50 @@ private fun BottomSheetContainer(
   val colors = GlorianaTheme.colors
   val spacing = GlorianaTheme.spacing
   val viewportHeight = LocalWindowInfo.current.containerSize.height
-  val enabledValues = if (partiallyExpanded) {
-    setOf(SheetValue.Hidden, SheetValue.PartiallyExpanded, SheetValue.Expanded)
-  } else {
-    setOf(SheetValue.Hidden, SheetValue.Expanded)
+  val enabledValues = when (rest) {
+    SheetRest.Full -> setOf(SheetValue.Hidden, SheetValue.Expanded)
+    is SheetRest.PartiallyExpanded -> setOf(SheetValue.Hidden, SheetValue.PartiallyExpanded, SheetValue.Expanded)
   }
-  val sheetState = rememberBottomSheetState(SheetValue.Hidden, enabledValues)
-  val partialOffset = if (partiallyExpanded) rememberPartialOffset(sheetState, viewportHeight) else 0f
-  ModalBottomSheet(
-    onDismissRequest = onDismiss,
-    sheetState = sheetState,
-    sheetGesturesEnabled = dismissible,
-    shape = GlorianaTheme.shapes.sheet,
-    containerColor = colors.raised,
-    contentColor = colors.text,
-    tonalElevation = 0.dp,
-    scrimColor = scrim.tinted,
-    dragHandle = if (dismissible) ({ BottomSheetDefaults.DragHandle() }) else null,
-    properties = ModalBottomSheetProperties(
-      shouldDismissOnBackPress = dismissible,
-      shouldDismissOnClickOutside = dismissible,
-    ),
-  ) {
-    val top = if (dismissible) 0.dp else spacing.s24
-    val contentModifier = if (partiallyExpanded) {
-      modifier.fitVisibleSheetHeight(sheetState, dismissible, viewportHeight, partialOffset)
-    } else {
-      modifier
+  val outerMotionScheme = MaterialTheme.motionScheme
+  val enterMotion = GlorianaTheme.motion.enter
+  val sheetMotionScheme = remember(outerMotionScheme, enterMotion) {
+    SheetMotionScheme(outerMotionScheme, enterMotion)
+  }
+  MaterialTheme(motionScheme = sheetMotionScheme) {
+    val sheetState = rememberBottomSheetState(SheetValue.Hidden, enabledValues)
+    val partial = when (rest) {
+      SheetRest.Full -> null
+      is SheetRest.PartiallyExpanded -> rememberPartialSheetState(sheetState, viewportHeight, rest)
     }
-    Column(
-      contentModifier.padding(horizontal = GlorianaTheme.gutter).padding(top = top, bottom = spacing.s24),
-      content = body,
-    )
+    ModalBottomSheet(
+      onDismissRequest = onDismiss,
+      sheetState = sheetState,
+      sheetGesturesEnabled = dismissible,
+      shape = GlorianaTheme.shapes.sheet,
+      containerColor = colors.raised,
+      contentColor = colors.text,
+      tonalElevation = 0.dp,
+      scrimColor = scrim.tinted,
+      dragHandle = if (dismissible) ({ BottomSheetDefaults.DragHandle() }) else null,
+      properties = ModalBottomSheetProperties(
+        shouldDismissOnBackPress = dismissible,
+        shouldDismissOnClickOutside = dismissible,
+      ),
+    ) {
+      MaterialTheme(motionScheme = outerMotionScheme) {
+        val top = if (dismissible) 0.dp else spacing.s24
+        val contentModifier = if (partial != null) {
+          modifier.fitVisibleSheetHeight(sheetState, dismissible, viewportHeight, partial)
+        } else {
+          modifier
+        }
+        Column(
+          contentModifier.padding(horizontal = GlorianaTheme.gutter).padding(top = top, bottom = spacing.s24),
+          verticalArrangement = if (rest == SheetRest.HeldPartial) Arrangement.SpaceBetween else Arrangement.Top,
+          content = body,
+        )
+      }
+    }
   }
 }
 
@@ -154,7 +308,7 @@ private fun SheetOrDialog(
   onDismiss: () -> Unit,
   kind: DialogKind,
   dismissible: Boolean,
-  partiallyExpanded: Boolean,
+  rest: SheetRest,
   modifier: Modifier = Modifier,
   content: @Composable ColumnScope.(SheetStyle) -> Unit,
 ) {
@@ -169,7 +323,7 @@ private fun SheetOrDialog(
     BottomSheetContainer(
       onDismiss = dismiss,
       dismissible = dismissible,
-      partiallyExpanded = partiallyExpanded,
+      rest = rest,
       scrim = scrim,
       modifier = modifier,
       body = body,
@@ -200,14 +354,14 @@ fun GlorianaSheet(
   onDismiss: () -> Unit,
   modifier: Modifier = Modifier,
   dismissible: Boolean = true,
-  partiallyExpanded: Boolean = false,
+  rest: SheetRest = SheetRest.Full,
   content: @Composable ColumnScope.() -> Unit,
 ) {
   SheetOrDialog(
     onDismiss = onDismiss,
     kind = DialogKind.Plain,
     dismissible = dismissible,
-    partiallyExpanded = partiallyExpanded,
+    rest = rest,
     modifier = modifier,
   ) { content() }
 }
@@ -252,7 +406,7 @@ fun GlorianaConfirmation(
     onDismiss = dismiss,
     kind = DialogKind.Alert,
     dismissible = !busy,
-    partiallyExpanded = false,
+    rest = SheetRest.Full,
     modifier = modifier,
   ) { style ->
     Text(confirmation.title, style = type.headlineSmall, color = GlorianaTheme.colors.text)

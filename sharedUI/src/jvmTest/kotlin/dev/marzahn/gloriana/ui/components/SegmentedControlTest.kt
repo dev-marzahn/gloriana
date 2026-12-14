@@ -8,18 +8,34 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.getBoundsInRoot
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.v2.runComposeUiTest
+import androidx.compose.ui.test.v2.runSkikoComposeUiTest
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
+import dev.marzahn.gloriana.ui.theme.LookColors
 import dev.marzahn.gloriana.ui.theme.WidthClass
+import kotlin.math.abs
+import kotlin.math.roundToInt
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -72,6 +88,80 @@ class SegmentedControlTest {
     assertEquals(listOf(33, 33, 34), spreadWidths(listOf(1, 1, 1), 100))
     assertEquals(listOf(80, 90), spreadWidths(listOf(80, 90), 100))
   }
+
+  @Test
+  fun switchingTabsShowsSelectedPillOnExactlyOneTabAndKeepsTrackColourEveryFrame() =
+    runSkikoComposeUiTest(Size(400f, 120f), Density(1f)) {
+      val tabs = listOf(Segment("a", "Trending 24 hours"), Segment("b", "Trending this week"))
+      var selected by mutableStateOf("a")
+      lateinit var colors: LookColors
+      setContent {
+        GlorianaTheme(WidthClass.of(400.dp)) {
+          colors = GlorianaTheme.colors
+          Box(Modifier.width(400.dp)) {
+            SegmentedControl(tabs, selected = selected, onSelect = { selected = it }, width = SegmentWidth.Scrolling)
+          }
+        }
+      }
+      waitForIdle()
+
+      fun pillSamplePoint(label: String): Pair<Int, Int> {
+        val segment = onNode(hasText(label) and SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Tab))
+          .getBoundsInRoot()
+        val text = onNodeWithText(label, useUnmergedTree = true).getBoundsInRoot()
+        assertTrue(segment.left < text.left, "Expected pill padding outside text for $label")
+        val x = ((segment.left.value + text.left.value) / 2f).roundToInt()
+        val y = ((segment.top.value + segment.bottom.value) / 2f).roundToInt()
+        return x to y
+      }
+
+      val track = onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.SelectableGroup)).getBoundsInRoot()
+      val trackX = (track.left.value - 2f).roundToInt()
+      val trackY = ((track.top.value + track.bottom.value) / 2f).roundToInt()
+      val (firstX, firstY) = pillSamplePoint("Trending 24 hours")
+      val (secondX, secondY) = pillSamplePoint("Trending this week")
+
+      fun assertSinglePillAndSteadyTrack(step: String) {
+        val pixels = onRoot().captureToImage().toPixelMap()
+        val trackColor = pixels[trackX, trackY]
+        assertTrue(
+          trackColor.isCloseTo(colors.surface2),
+          "$step: track colour changed from ${colors.surface2} to $trackColor",
+        )
+        val firstColor = pixels[firstX, firstY]
+        val secondColor = pixels[secondX, secondY]
+        val firstSelected = firstColor.isCloseTo(colors.raised)
+        val secondSelected = secondColor.isCloseTo(colors.raised)
+        assertTrue(
+          firstSelected xor secondSelected,
+          "$step: expected selected pill on exactly one tab, got first=$firstColor second=$secondColor",
+        )
+        val unselectedColor = if (firstSelected) secondColor else firstColor
+        assertTrue(
+          unselectedColor.isCloseTo(colors.surface2),
+          "$step: unselected tab flashed $unselectedColor instead of track ${colors.surface2}",
+        )
+      }
+
+      assertSinglePillAndSteadyTrack("initial")
+      mainClock.autoAdvance = false
+      onNodeWithText("Trending this week").performClick()
+      repeat(20) { frame ->
+        mainClock.advanceTimeByFrame()
+        assertSinglePillAndSteadyTrack("to-second frame $frame")
+      }
+      onNodeWithText("Trending 24 hours").performClick()
+      repeat(20) { frame ->
+        mainClock.advanceTimeByFrame()
+        assertSinglePillAndSteadyTrack("to-first frame $frame")
+      }
+    }
+
+  private fun Color.isCloseTo(other: Color): Boolean =
+    abs(red - other.red) < 0.04f &&
+      abs(green - other.green) < 0.04f &&
+      abs(blue - other.blue) < 0.04f &&
+      abs(alpha - other.alpha) < 0.04f
 
   private fun <T> ComposeUiTest.showFillingWhereItFits(shown: List<Segment<T>>) {
     setContent {

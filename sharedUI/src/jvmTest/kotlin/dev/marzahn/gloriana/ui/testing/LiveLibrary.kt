@@ -84,6 +84,7 @@ import kotlinx.coroutines.runBlocking
 import org.koin.compose.KoinIsolatedContext
 import org.koin.core.Koin
 import org.koin.core.KoinApplication
+import org.koin.core.module.Module
 import org.koin.dsl.koinApplication
 import org.koin.dsl.module
 import java.io.IOException
@@ -207,6 +208,7 @@ class LiveLibrary private constructor(
   private val directory: Path,
   private val device: DeviceKeyStore,
   firstSetupShown: Boolean,
+  private val extraModule: Module = module {},
 ) {
   var keysetWritesFail = false
 
@@ -402,7 +404,7 @@ class LiveLibrary private constructor(
         }
       }
     }
-    return koinApplication { modules(logicModule, uiModule, platform) }
+    return koinApplication { modules(logicModule, uiModule, platform, extraModule) }
       .also { started -> runBlocking { started.koin.get<ShippedDefaultsAtStart>().written.await() } }
   }
 
@@ -446,15 +448,16 @@ class LiveLibrary private constructor(
   }
 
   companion object {
-    fun start(keychain: OsKeychain, firstSetupShown: Boolean = false) =
-      LiveLibrary(Files.createTempDirectory("gloriana-ui"), KeychainKeyStore(keychain), firstSetupShown)
+    fun start(keychain: OsKeychain, firstSetupShown: Boolean = false, extraModule: Module = module {}) =
+      LiveLibrary(Files.createTempDirectory("gloriana-ui"), KeychainKeyStore(keychain), firstSetupShown, extraModule)
 
     inline fun <T> use(
       keychain: OsKeychain = MemoryKeychain(),
       firstSetupShown: Boolean = false,
+      extraModule: Module = module {},
       block: (LiveLibrary) -> T,
     ): T {
-      val library = start(keychain, firstSetupShown)
+      val library = start(keychain, firstSetupShown, extraModule)
       return try {
         block(library)
       } finally {

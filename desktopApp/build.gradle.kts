@@ -17,9 +17,13 @@ dependencies {
   implementation(compose.desktop.currentOs)
   implementation(libs.compose.components.resources)
   implementation(libs.kotlinx.coroutines.swing)
+  implementation(libs.kotlinx.serialization.json)
   implementation(libs.java.keyring)
   implementation(libs.jna)
+  testImplementation(projects.logicTesting)
   testImplementation(libs.koin.test)
+  testImplementation(libs.kotlinx.coroutines.test)
+  testImplementation(libs.compose.ui.test)
   testImplementation(libs.jetbrains.lifecycle.viewmodel.savedstate)
 }
 

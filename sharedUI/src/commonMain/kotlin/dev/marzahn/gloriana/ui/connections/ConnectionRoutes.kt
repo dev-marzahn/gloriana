@@ -105,3 +105,10 @@ fun ShellNavigator.openConnection(route: ConnectionRoute) {
 fun ShellNavigator.openConnectionFromChat(id: Uuid) {
   push(ConnectionRoute.Saved(id, ConnectionPageFrom.Chat), Destination.Chats)
 }
+
+fun ShellNavigator.openPassphraseSettings() {
+  if (current != Destination.Settings) select(Destination.Settings)
+  if (stack(Destination.Settings).lastOrNull() != PassphraseRoute) {
+    push(PassphraseRoute, Destination.Settings)
+  }
+}

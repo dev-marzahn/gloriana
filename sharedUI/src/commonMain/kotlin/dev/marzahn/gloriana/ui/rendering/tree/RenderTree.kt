@@ -3,6 +3,7 @@ package dev.marzahn.gloriana.ui.rendering.tree
 import com.fleeksoft.ksoup.nodes.Document
 import com.fleeksoft.ksoup.nodes.Element
 import com.fleeksoft.ksoup.nodes.Node
+import com.fleeksoft.ksoup.nodes.Range
 import com.fleeksoft.ksoup.nodes.TextNode
 import com.fleeksoft.ksoup.parser.ParseSettings
 import com.fleeksoft.ksoup.parser.Parser
@@ -20,11 +21,22 @@ sealed interface RenderTreeResult {
   data class Failed(val reason: ParseFailureReason) : RenderTreeResult
 }
 
+data class SourceSpan(val start: Int, val end: Int)
+
 data class PositionedRenderTree(
   val html: String,
   val document: Document,
 ) {
   val body: Element get() = document.body()
+
+  fun spanOf(range: Range): SourceSpan? {
+    if (!range.isTracked()) return null
+    val start = range.startPos().coerceIn(0, html.length)
+    val end = range.endPos().coerceIn(start, html.length)
+    return SourceSpan(start, end)
+  }
+
+  fun slice(range: Range): String = spanOf(range)?.let { html.substring(it.start, it.end) }.orEmpty()
 }
 
 data class RenderTree(

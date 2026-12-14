@@ -59,6 +59,21 @@ class ShellNavigatorTest {
   }
 
   @Test
+  fun showSwitchesDestinationWithoutPoppingWhenAlreadyShown() {
+    val navigator = navigator(Destination.Chats)
+    navigator.push(Item("a"), Destination.Library)
+
+    navigator.show(Destination.Library)
+    assertEquals(Destination.Library, navigator.current)
+    assertEquals(listOf(Destination.Library.root, Item("a")), navigator.stack(Destination.Library))
+
+    navigator.show(Destination.Library)
+    assertEquals(Destination.Library, navigator.current)
+    assertEquals(0, navigator.reselections)
+    assertEquals(listOf(Destination.Library.root, Item("a")), navigator.stack(Destination.Library))
+  }
+
+  @Test
   fun popRemovesThePushedScreenAndStaysInTheDestination() {
     val navigator = navigator()
     navigator.push(Item("a"))

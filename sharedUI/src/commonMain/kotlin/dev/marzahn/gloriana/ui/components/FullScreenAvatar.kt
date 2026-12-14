@@ -29,6 +29,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.key.Key
@@ -67,18 +68,32 @@ fun Modifier.opensFullScreenAvatar(
 
 @Composable
 fun FullScreenAvatar(name: String, avatarPath: String, onClose: () -> Unit) {
+  FullScreenAvatarDialog(onClose) {
+    Viewer(name, avatarPath, bitmap = null, onClose = onClose)
+  }
+}
+
+@Composable
+fun FullScreenAvatar(name: String, bitmap: ImageBitmap, onClose: () -> Unit) {
+  FullScreenAvatarDialog(onClose) {
+    Viewer(name, avatarPath = null, bitmap = bitmap, onClose = onClose)
+  }
+}
+
+@Composable
+private fun FullScreenAvatarDialog(onClose: () -> Unit, content: @Composable () -> Unit) {
   Dialog(onClose, DialogProperties(usePlatformDefaultWidth = false)) {
     ImmersiveDialogWindow()
     val shown = remember { MutableTransitionState(false).apply { targetState = true } }
     val motion = GlorianaTheme.motion
     AnimatedVisibility(shown, enter = fadeIn(motion.standard.tween()), exit = fadeOut(motion.standard.tween())) {
-      Viewer(name, avatarPath, onClose)
+      content()
     }
   }
 }
 
 @Composable
-private fun Viewer(name: String, avatarPath: String, onClose: () -> Unit) {
+private fun Viewer(name: String, avatarPath: String?, bitmap: ImageBitmap?, onClose: () -> Unit) {
   val colors = GlorianaTheme.colors
   var zoom by remember { mutableFloatStateOf(1f) }
   var pan by remember { mutableStateOf(Offset.Zero) }
@@ -91,9 +106,10 @@ private fun Viewer(name: String, avatarPath: String, onClose: () -> Unit) {
   ) {
     val maxSidePx = with(LocalDensity.current) { maxOf(maxWidth, maxHeight).roundToPx() * 2 }
     val image by rememberImageFile(avatarPath, maxSidePx)
-    (image as? ImageLoad.Ready)?.bitmap?.let { bitmap ->
+    val shownBitmap = bitmap ?: (image as? ImageLoad.Ready)?.bitmap
+    shownBitmap?.let { shown ->
       Image(
-        bitmap,
+        shown,
         null,
         Modifier
           .fillMaxSize()

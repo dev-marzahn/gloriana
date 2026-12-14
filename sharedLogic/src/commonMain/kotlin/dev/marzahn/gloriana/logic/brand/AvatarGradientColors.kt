@@ -13,5 +13,7 @@ val AvatarGradientTable = listOf(
   AvatarGradientColors(startRgb = 0x4A3B33, endRgb = 0x6E5446),
 )
 
-fun avatarGradientColors(id: Uuid): AvatarGradientColors =
-  AvatarGradientTable[id.hashCode().mod(AvatarGradientTable.size)]
+fun avatarGradientColors(seed: Int): AvatarGradientColors =
+  AvatarGradientTable[seed.mod(AvatarGradientTable.size)]
+
+fun avatarGradientColors(id: Uuid): AvatarGradientColors = avatarGradientColors(id.hashCode())

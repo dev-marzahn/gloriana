@@ -53,8 +53,9 @@ internal class AndroidWebViewHardeningTarget(
 
   override fun disableCookies() {
     val cookies = CookieManager.getInstance()
-    cookies.setAcceptCookie(false)
-    cookies.setAcceptThirdPartyCookies(webView, false)
+    AndroidDeadProxy.SignInGuard.disableCookiesForHardenedView {
+      cookies.setAcceptThirdPartyCookies(webView, false)
+    }
   }
 
   override fun disableServiceWorkers() {
@@ -87,8 +88,16 @@ private object BlockingServiceWorkerClient : ServiceWorkerClientCompat() {
     refusedWebResourceResponse()
 }
 
-internal object AndroidDeadProxy {
-  val Process: ProcessDeadProxy = ProcessDeadProxy(::installAndAwait)
+object AndroidDeadProxy {
+  internal val Process: ProcessDeadProxy = ProcessDeadProxy(::installAndAwait)
+
+  val SignInGuard: InteractiveSignInWebViewGuard = InteractiveSignInWebViewGuard(
+    deadProxy = Process,
+    clearProxy = ::clearAndAwait,
+    setAcceptCookies = { accepted ->
+      runCatching { CookieManager.getInstance().setAcceptCookie(accepted) }
+    },
+  )
 
   private suspend fun installAndAwait(proxyRule: String): Boolean {
     if (!WebViewFeature.isFeatureSupported(WebViewFeature.PROXY_OVERRIDE)) return false
@@ -99,6 +108,21 @@ internal object AndroidDeadProxy {
           .removeImplicitRules()
           .build()
         ProxyController.getInstance().setProxyOverride(config, Runnable::run) {
+          if (continuation.isActive) continuation.resume(true)
+        }
+      }
+    } catch (_: IllegalArgumentException) {
+      false
+    } catch (_: UnsupportedOperationException) {
+      false
+    }
+  }
+
+  private suspend fun clearAndAwait(): Boolean {
+    if (!WebViewFeature.isFeatureSupported(WebViewFeature.PROXY_OVERRIDE)) return true
+    return try {
+      suspendCancellableCoroutine { continuation ->
+        ProxyController.getInstance().clearProxyOverride(Runnable::run) {
           if (continuation.isActive) continuation.resume(true)
         }
       }

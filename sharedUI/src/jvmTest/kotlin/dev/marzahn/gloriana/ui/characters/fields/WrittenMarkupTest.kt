@@ -7,6 +7,7 @@ import dev.marzahn.gloriana.ui.characters.fields.Inline.Text
 import dev.marzahn.gloriana.ui.rendering.tree.MAX_NESTING
 import dev.marzahn.gloriana.ui.rendering.tree.MessageMarkdown
 import org.intellij.markdown.ast.ASTNode
+import kotlin.random.Random
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -14,6 +15,16 @@ import kotlin.test.assertTrue
 private const val DEEP = 5_000
 private const val DEEP_INDENT = 1_500
 private const val ONE_MEGABYTE = 1L shl 20
+private const val CRASH_LENGTH = 4_096
+private const val CRASH_TAIL_START = 4_038
+private const val PARSER_BUFFER_BOUNDARY = 2_048
+private const val PROPERTY_SEED = 428
+private const val RANDOM_CASES = 200
+private const val RANDOM_MIN_LENGTH = 8
+private const val RICH_MARKUP_UNIT =
+  "<div><b>Bold</b> <i>em</i> <span style=\"color:#f00\">red</span> " +
+    "<a href=\"https://example.com\">link</a> <custom>raw</custom> " +
+    "<!-- note --> <script>x<y</script> ![alt](u.png)</div>\n\n"
 
 class WrittenMarkupTest {
   private fun paragraph(vararg inlines: Inline) = listOf(Paragraph(inlines.toList()))
@@ -363,6 +374,115 @@ class WrittenMarkupTest {
     val source = "<div>\n\n**</div>**"
     val roles = BlockEndTagScanner(source).scan(MessageMarkdown.parseTree(source))
     assertTrue(roles.values.none { it == BlockEndTagRole.ClosesOuterBlock })
+  }
+
+  @Test
+  fun `a 4096-character description cut mid-tag at the end parses without throwing`() {
+    val tail = "<span style=\"color: red; background: linear-gradient(90deg"
+    val lead = "<div><b>Title</b> "
+    val filler = "a".repeat(CRASH_TAIL_START - lead.length)
+    val source = lead + filler + tail
+    assertEquals(CRASH_LENGTH, source.length)
+    assertEquals(
+      paragraph(bold(Text("Title")), Text(" $filler"), AsWritten(tail)),
+      parseFieldMarkup(source),
+    )
+  }
+
+  @Test
+  fun `unclosed tag inside an unclosed element shapes the prefix and keeps the cut tail as written`() {
+    assertEquals(
+      paragraph(Text("hello "), AsWritten("<span style=\"color: red")),
+      parseFieldMarkup("<div>hello <span style=\"color: red"),
+    )
+  }
+
+  @Test
+  fun `unclosed markup tails in any wrapper parse without throwing at short and 4096 lengths`() {
+    val tails = listOf(
+      "<",
+      "</",
+      "<div",
+      "<div ",
+      "<div attr",
+      "<div attr=",
+      "<div attr=\"val",
+      "<div attr='val",
+      "<!-- comment",
+      "<!-- comment -",
+      "<!-- comment --",
+      "<![CDATA[raw",
+      "<?xml",
+      "<!DOCTYPE",
+      "<script>unclosed",
+      "<style>unclosed",
+      "&amp",
+      "</div",
+      "<span style=\"color: red; background: linear-gradient(90deg",
+    )
+    for (tail in tails) {
+      for (wrapper in listOf("<div>", "<details><summary>Info</summary>", "<p>", "")) {
+        val short = wrapper + "<b>x</b> " + tail
+        assertTrue(parseFieldMarkup(short).isNotEmpty(), "short: $short")
+        val padded = wrapper + "a".repeat((CRASH_LENGTH - wrapper.length - tail.length).coerceAtLeast(0)) + tail
+        assertTrue(parseFieldMarkup(padded).isNotEmpty(), "4096: $wrapper + $tail")
+      }
+    }
+  }
+
+  @Test
+  fun `every prefix cut of rich markup parses without throwing`() {
+    val compact = "x " + RICH_MARKUP_UNIT.trim()
+    assertEquals(emptyList(), parseFieldMarkup(compact.substring(0, 0)))
+    for (cut in 1..compact.length) {
+      val prefix = compact.substring(0, cut)
+      assertTrue(parseFieldMarkup(prefix).isNotEmpty(), "cut=$cut")
+    }
+  }
+
+  @Test
+  fun `markup cut across parser buffer and 4096-character boundaries parses without throwing`() {
+    val longMarkup = "<div>" + RICH_MARKUP_UNIT.repeat((CRASH_LENGTH / RICH_MARKUP_UNIT.length) + 2)
+    val cuts = ((PARSER_BUFFER_BOUNDARY - 32)..(PARSER_BUFFER_BOUNDARY + 32)) +
+      ((CRASH_LENGTH - 128)..(CRASH_LENGTH + 16))
+    for (cut in cuts) {
+      assertTrue(parseFieldMarkup(longMarkup.substring(0, cut)).isNotEmpty(), "cut=$cut")
+    }
+  }
+
+  @Test
+  fun `random truncated markup strings at 4096 and arbitrary lengths parse without throwing`() {
+    val fragments = listOf(
+      "<div>", "</div>", "<p>", "</p>", "<b>", "</b>", "<span style=\"color: red\">", "</span>",
+      "<details><summary>s</summary>", "</details>", "<custom>", "</custom>", "<script>a<b</script>",
+      "<style>p{}</style>", "<!-- c -->", "<![CDATA[x]]>", "<?pi?>", "<br>", "<img src=\"u\" alt=\"a\">",
+      "**md**", "`code`", "> quote\n", "- item\n", "plain text ", "&amp; ", "<", ">", "\"", "'",
+    )
+    val rng = Random(PROPERTY_SEED)
+    repeat(RANDOM_CASES) { caseIndex ->
+      val targetLen = if (caseIndex % 2 == 0) CRASH_LENGTH else rng.nextInt(RANDOM_MIN_LENGTH, CRASH_LENGTH + 64)
+      val built = buildString(targetLen + 32) {
+        append(if (rng.nextBoolean()) "<div>x " else "x ")
+        while (length < targetLen) append(fragments[rng.nextInt(fragments.size)])
+      }.substring(0, targetLen)
+      assertTrue(parseFieldMarkup(built).isNotEmpty(), "case=$caseIndex len=$targetLen")
+    }
+  }
+
+  @Test
+  fun `imageMarks keeps every range within the source for cut and unclosed image tags`() {
+    val cases = listOf(
+      "<img src=\"https://example.com/a.png\" alt=\"a\">",
+      "<div><img src=\"https://example.com/a.png\"><span style=\"color: red",
+      "<img src=\"https://example.com/a.png\"",
+      "<div><img src=\"https://example.com/a.png\" alt=\"a\"",
+    )
+    for (source in cases) {
+      val marks = imageMarks(source)
+      for (mark in marks) {
+        assertTrue(mark.range.first >= 0 && mark.range.last < source.length, "out of bounds: $mark in $source")
+      }
+    }
   }
 
   private fun countAstNodes(root: ASTNode): Int {

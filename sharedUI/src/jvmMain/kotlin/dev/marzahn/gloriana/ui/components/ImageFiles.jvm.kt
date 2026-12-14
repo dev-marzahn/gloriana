@@ -12,14 +12,22 @@ import java.io.IOException
 import kotlin.math.roundToInt
 
 actual fun decodeImageFile(path: String, maxSidePx: Int): ImageBitmap? = try {
-  val image = Image.makeFromEncoded(File(path).readBytes())
-  try {
-    scaledDown(image, maxSidePx).asComposeImageBitmap()
-  } finally {
-    image.close()
-  }
+  decodeImageBytes(File(path).readBytes(), maxSidePx)
 } catch (_: IOException) {
   null
+}
+
+actual fun decodeImageBytes(bytes: ByteArray, maxSidePx: Int): ImageBitmap? = try {
+  if (bytes.isEmpty()) {
+    null
+  } else {
+    val image = Image.makeFromEncoded(bytes)
+    try {
+      scaledDown(image, maxSidePx).asComposeImageBitmap()
+    } finally {
+      image.close()
+    }
+  }
 } catch (_: IllegalArgumentException) {
   null
 }

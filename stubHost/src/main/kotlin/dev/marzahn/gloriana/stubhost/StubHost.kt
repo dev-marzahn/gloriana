@@ -25,9 +25,10 @@ internal const val RECORD_PATH = "/record"
 internal val ndJson = ContentType("application", "x-ndjson")
 
 internal fun Application.stubHost(record: RequestRecord, endpoints: Endpoints) {
+  val janitorState = JanitorStubState()
   routing {
     serveTheRecord(record)
-    recordAndAnswerEveryOtherRequest(record, endpoints)
+    recordAndAnswerEveryOtherRequest(record, endpoints, janitorState)
   }
 }
 
@@ -38,7 +39,11 @@ private fun Route.serveTheRecord(record: RequestRecord) {
   }
 }
 
-private fun Route.recordAndAnswerEveryOtherRequest(record: RequestRecord, endpoints: Endpoints) {
+private fun Route.recordAndAnswerEveryOtherRequest(
+  record: RequestRecord,
+  endpoints: Endpoints,
+  janitorState: JanitorStubState,
+) {
   route("{...}") {
     handle {
       val body = call.receiveText()
@@ -47,6 +52,7 @@ private fun Route.recordAndAnswerEveryOtherRequest(record: RequestRecord, endpoi
       when (val target = endpoints.resolve(request.httpMethod, request.path())) {
         is Target.Model -> call.serve(target, body)
         is Target.ModelList -> call.listModels(target)
+        is Target.Janitor -> call.respondJanitor(target.mode, target.subpath, body, janitorState)
         is Target.NoModel -> call.respondFailure(target.format, Failure(FailureKind.NOT_FOUND, endpoints.howToCall))
         Target.Nowhere -> call.respondText(endpoints.howToCall, ContentType.Text.Plain, HttpStatusCode.NotFound)
       }
