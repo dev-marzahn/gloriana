@@ -15,6 +15,7 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -33,6 +34,7 @@ import dev.marzahn.gloriana.logic.characters.AlreadyInLibraryChoice
 import dev.marzahn.gloriana.logic.characters.LorebooksOnUpdate
 import dev.marzahn.gloriana.ui.characters.CharacterMetaRow
 import dev.marzahn.gloriana.ui.characters.FocusFirstForKeyboard
+import dev.marzahn.gloriana.ui.characters.fields.FieldBlock
 import dev.marzahn.gloriana.ui.characters.fields.FieldContent
 import dev.marzahn.gloriana.ui.characters.fields.rememberFieldBlocks
 import dev.marzahn.gloriana.ui.components.ButtonKind
@@ -42,6 +44,7 @@ import dev.marzahn.gloriana.ui.components.GlorianaSheet
 import dev.marzahn.gloriana.ui.components.GlorianaSnackbarHost
 import dev.marzahn.gloriana.ui.components.ImageLoad
 import dev.marzahn.gloriana.ui.components.InfoBox
+import dev.marzahn.gloriana.ui.components.SheetRest
 import dev.marzahn.gloriana.ui.components.SkeletonBlock
 import dev.marzahn.gloriana.ui.components.SkeletonSurface
 import dev.marzahn.gloriana.ui.components.opensFullScreenAvatar
@@ -144,6 +147,7 @@ internal fun JanitorPreviewSheet(
   onConsumeNotice: (Uuid) -> Unit,
   onDismiss: () -> Unit,
   modifier: Modifier = Modifier,
+  rememberBlocks: @Composable (String) -> State<List<FieldBlock>?> = { rememberFieldBlocks(it) },
 ) {
   val resolved = preview.resolve(signedIn)
   val needsSignIn = !signedIn || failure == JanitorImportError.NeedsSignIn
@@ -154,12 +158,13 @@ internal fun JanitorPreviewSheet(
   val fullBitmap = (avatarLoad as? ImageLoad.Ready)?.bitmap
   var enlarged by remember(resolved.id) { mutableStateOf(false) }
 
-  GlorianaSheet(onDismiss, modifier, partiallyExpanded = true) {
+  GlorianaSheet(onDismiss, modifier, rest = SheetRest.HeldPartial) {
     Box(Modifier.fillMaxWidth().weight(1f, fill = false)) {
       PreviewBody(
         resolved = resolved,
         avatarLoad = avatarLoad,
         onAvatar = { enlarged = true },
+        rememberBlocks = rememberBlocks,
         modifier = Modifier.fillMaxWidth(),
       )
       JanitorNoticeHost(
@@ -191,6 +196,7 @@ private fun PreviewBody(
   resolved: ResolvedPreview,
   avatarLoad: ImageLoad,
   onAvatar: () -> Unit,
+  rememberBlocks: @Composable (String) -> State<List<FieldBlock>?>,
   modifier: Modifier = Modifier,
 ) {
   val colors = GlorianaTheme.colors
@@ -221,7 +227,7 @@ private fun PreviewBody(
     }
     if (resolved.tags.isNotEmpty()) JanitorWrappedTags(resolved.tags, Modifier.padding(top = spacing.s12))
     if (resolved.description.isNotBlank()) {
-      val blocks = rememberFieldBlocks(resolved.description).value
+      val blocks = rememberBlocks(resolved.description).value
       if (blocks != null) {
         FieldContent(blocks, colors.raised, Modifier.padding(top = spacing.s16))
       } else {

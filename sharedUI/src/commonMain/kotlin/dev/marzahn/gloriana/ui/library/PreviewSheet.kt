@@ -24,6 +24,7 @@ import dev.marzahn.gloriana.ui.chats.StartChatButton
 import dev.marzahn.gloriana.ui.components.GlorianaButton
 import dev.marzahn.gloriana.ui.components.GlorianaSheet
 import dev.marzahn.gloriana.ui.components.ImageLoad
+import dev.marzahn.gloriana.ui.components.SheetRest
 import dev.marzahn.gloriana.ui.components.opensFullScreenAvatar
 import dev.marzahn.gloriana.ui.components.rememberImageFile
 import dev.marzahn.gloriana.ui.resources.Res
@@ -57,7 +58,7 @@ fun PreviewSheet(
   val colors = GlorianaTheme.colors
   val spacing = GlorianaTheme.spacing
   val shape = GlorianaTheme.shapes.panel
-  GlorianaSheet(onDismiss, modifier, partiallyExpanded = true) {
+  GlorianaSheet(onDismiss, modifier, rest = SheetRest.Partial) {
     Column(
       Modifier
         .fillMaxWidth()

@@ -13,6 +13,7 @@ import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpRect
 import androidx.compose.ui.unit.dp
+import kotlin.math.abs
 import kotlin.test.assertTrue
 
 internal val SheetPhoneWidth = 400.dp
@@ -27,8 +28,18 @@ internal fun ComposeUiTest.assertSheetNeverOpensLargerThanRestingHeight(
   anchorText: String,
   viewportHeight: Dp = SheetPhoneViewportHeight,
 ) {
+  val tops = sampleTopsDuringOpening(anchorText)
+  val restingTop = onNodeWithText(anchorText).assertPartialIn(viewportHeight).top
+  assertMonotonicWithoutOvershoot(tops, restingTop)
+}
+
+@OptIn(ExperimentalTestApi::class)
+internal fun ComposeUiTest.sampleTopsDuringOpening(
+  anchorText: String,
+  frames: Int = OPENING_SAMPLE_FRAMES,
+): List<Dp> {
   val tops = mutableListOf<Dp>()
-  repeat(OPENING_SAMPLE_FRAMES) {
+  repeat(frames) {
     mainClock.advanceTimeByFrame()
     if (onAllNodesWithText(anchorText).fetchSemanticsNodes().isNotEmpty()) {
       tops += onNodeWithText(anchorText).getBoundsInRoot().top
@@ -36,12 +47,30 @@ internal fun ComposeUiTest.assertSheetNeverOpensLargerThanRestingHeight(
   }
   mainClock.autoAdvance = true
   waitForIdle()
+  return tops
+}
 
-  val restingTop = onNodeWithText(anchorText).assertPartialIn(viewportHeight).top
+internal fun assertMonotonicWithoutOvershoot(tops: List<Dp>, restingTop: Dp) {
   val minTop = tops.minOrNull() ?: restingTop
   assertTrue(
     minTop >= restingTop - SubPixelTolerance,
     "Sheet opened taller than its resting height: minTop=$minTop vs restingTop=$restingTop (samples=$tops)",
+  )
+  for (index in 1 until tops.size) {
+    val previous = tops[index - 1]
+    val current = tops[index]
+    assertTrue(
+      current <= previous + SubPixelTolerance,
+      "Sheet top dropped back down at frame $index: $previous -> $current (samples=$tops)",
+    )
+  }
+}
+
+internal fun assertTopSteady(before: Dp, after: Dp, reason: String) {
+  val delta = abs((after - before).value).dp
+  assertTrue(
+    delta <= SubPixelTolerance,
+    "Sheet top moved $reason: before=$before after=$after",
   )
 }
 

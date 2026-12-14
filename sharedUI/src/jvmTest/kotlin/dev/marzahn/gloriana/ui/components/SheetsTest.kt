@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.SheetState
 import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -24,6 +25,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.test.v2.runSkikoComposeUiTest
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -76,7 +78,7 @@ class SheetsTest {
       var dismissed = false
       setContent {
         GlorianaTheme(widthClass = WidthClass.of(SheetPhoneWidth)) {
-          GlorianaSheet(onDismiss = { dismissed = true }, partiallyExpanded = true) {
+          GlorianaSheet(onDismiss = { dismissed = true }, rest = SheetRest.Partial) {
             Column(Modifier.fillMaxWidth().weight(1f, fill = false).verticalScroll(rememberScrollState())) {
               Box(Modifier.fillMaxWidth().height(TallBodyHeight)) {
                 Text(TOP_LABEL)
@@ -124,7 +126,7 @@ class SheetsTest {
 
   @Test
   fun cancelledPartialExpandDuringOpeningStillSettlesPhase() = runTest {
-    val state = PartialSheetState(initialOffset = 400f)
+    val state = PartialSheetState(initialOffset = 400f, rest = SheetRest.Partial)
     state.onSnapshot(
       SheetOpeningSnapshot(
         hasPartial = false,
@@ -164,7 +166,7 @@ class SheetsTest {
       var loaded by mutableStateOf(false)
       setContent {
         GlorianaTheme(widthClass = WidthClass.of(SheetPhoneWidth)) {
-          GlorianaSheet(onDismiss = {}, partiallyExpanded = true) {
+          GlorianaSheet(onDismiss = {}, rest = SheetRest.Partial) {
             Text(TOP_LABEL)
             Column(Modifier.fillMaxWidth().weight(1f, fill = false).verticalScroll(rememberScrollState())) {
               Box(Modifier.fillMaxWidth().height(if (loaded) TallBodyHeight else 120.dp))
@@ -187,13 +189,118 @@ class SheetsTest {
       onNodeWithText(TOP_LABEL).assertExpandedIn(SheetPhoneViewportHeight)
     }
 
+  @Test
+  fun heldPartialSheetKeepsSteadyTopWhenContentGrowsAndShrinks() =
+    runSkikoComposeUiTest(Size(SheetPhoneWidth.value, SheetPhoneViewportHeight.value), Density(1f)) {
+      var bodyHeight by mutableStateOf(120.dp)
+      var dismissed = false
+      mainClock.autoAdvance = false
+      setContent {
+        GlorianaTheme(widthClass = WidthClass.of(SheetPhoneWidth)) {
+          GlorianaSheet(onDismiss = { dismissed = true }, rest = SheetRest.HeldPartial) {
+            Column(Modifier.fillMaxWidth().weight(1f, fill = false).verticalScroll(rememberScrollState())) {
+              Box(Modifier.fillMaxWidth().height(bodyHeight)) {
+                Text(TOP_LABEL)
+              }
+            }
+            Text(FOOTER_LABEL)
+          }
+        }
+      }
+
+      val openingTops = sampleTopsDuringOpening(TOP_LABEL)
+      val restingTop = onNodeWithText(TOP_LABEL).assertPartialIn(SheetPhoneViewportHeight).top
+      assertMonotonicWithoutOvershoot(openingTops, restingTop)
+      val shortFooterBottom = onNodeWithText(FOOTER_LABEL).assertIsDisplayed().getBoundsInRoot().bottom
+      assertTrue(
+        shortFooterBottom >= SheetPhoneViewportHeight - 40.dp,
+        "Held sheet should pin footer to the bottom when content is short, got bottom=$shortFooterBottom",
+      )
+
+      bodyHeight = TallBodyHeight
+      waitForIdle()
+      assertTopSteady(restingTop, onNodeWithText(TOP_LABEL).getBoundsInRoot().top, "after content grew tall")
+
+      bodyHeight = 80.dp
+      waitForIdle()
+      assertTopSteady(restingTop, onNodeWithText(TOP_LABEL).getBoundsInRoot().top, "after content shrank short")
+      val shrunkFooterBottom = onNodeWithText(FOOTER_LABEL).assertIsDisplayed().getBoundsInRoot().bottom
+      assertTrue(
+        shrunkFooterBottom >= SheetPhoneViewportHeight - 40.dp,
+        "Held sheet should keep footer pinned after shrinking, got bottom=$shrunkFooterBottom",
+      )
+
+      bodyHeight = TallBodyHeight
+      waitForIdle()
+      expandByDrag(onNodeWithText(TOP_LABEL), SheetPhoneViewportHeight)
+      onNodeWithText(TOP_LABEL).assertExpandedIn(SheetPhoneViewportHeight)
+      assertFalse(dismissed, "Expanding should not dismiss")
+
+      collapseByDrag(onNodeWithText(TOP_LABEL), SheetPhoneViewportHeight)
+      onNodeWithText(TOP_LABEL).assertPartialIn(SheetPhoneViewportHeight)
+      dismissByDrag(onNodeWithText(TOP_LABEL), SheetPhoneViewportHeight)
+      assertTrue(dismissed, "Dragging down from partial should dismiss")
+    }
+
+  @Test
+  fun openingLayoutWithBottomInsetBoundsHeldPartialAndKeepsPartialUnchanged() {
+    val sheetState = SheetState(
+      initialValue = SheetValue.Hidden,
+      enabledValues = setOf(SheetValue.Hidden, SheetValue.PartiallyExpanded, SheetValue.Expanded),
+      positionalThreshold = { 56f },
+      velocityThreshold = { 125f },
+    )
+    val constraints = Constraints(minWidth = 0, maxWidth = 400, minHeight = 0, maxHeight = 800)
+    val viewportHeight = 800
+    val bottomInset = 48
+    val dragHandleHeight = 48
+    val expectedThreshold = viewportHeight / 2 - dragHandleHeight + 1
+
+    val heldPlan = PartialSheetState(viewportHeight / 2f, SheetRest.HeldPartial).layoutFor(
+      sheetState = sheetState,
+      constraints = constraints,
+      viewportHeight = viewportHeight,
+      bottomInset = bottomInset,
+      dragHandleHeight = dragHandleHeight,
+      naturalHeight = { 120 },
+    )
+    val expectedHeldVisible = viewportHeight - bottomInset - viewportHeight / 2 - dragHandleHeight
+    assertEquals(
+      PartialSheetLayout.Bounded(
+        measureMinHeight = expectedHeldVisible,
+        measureMaxHeight = expectedHeldVisible,
+        layoutHeight = expectedThreshold,
+        topInset = 0,
+      ),
+      heldPlan,
+    )
+
+    val partialPlan = PartialSheetState(viewportHeight / 2f, SheetRest.Partial).layoutFor(
+      sheetState = sheetState,
+      constraints = constraints,
+      viewportHeight = viewportHeight,
+      bottomInset = bottomInset,
+      dragHandleHeight = dragHandleHeight,
+      naturalHeight = { 600 },
+    )
+    assertEquals(
+      PartialSheetLayout.Bounded(
+        measureMinHeight = 0,
+        measureMaxHeight = expectedThreshold,
+        layoutHeight = expectedThreshold,
+        topInset = 0,
+      ),
+      partialPlan,
+    )
+  }
+
   private fun assertPartiallyExpandedOpeningHeight(bodyHeight: @Composable () -> Dp) =
     runSkikoComposeUiTest(Size(SheetPhoneWidth.value, SheetPhoneViewportHeight.value), Density(1f)) {
       mainClock.autoAdvance = false
       setContent {
         val height = bodyHeight()
         GlorianaTheme(widthClass = WidthClass.of(SheetPhoneWidth)) {
-          GlorianaSheet(onDismiss = {}, partiallyExpanded = true) {
+          GlorianaSheet(onDismiss = {}, rest = SheetRest.Partial) {
             Column(Modifier.fillMaxWidth().weight(1f, fill = false).verticalScroll(rememberScrollState())) {
               Box(Modifier.fillMaxWidth().height(height)) {
                 Text(TOP_LABEL)
