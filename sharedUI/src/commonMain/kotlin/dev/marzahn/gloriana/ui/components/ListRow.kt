@@ -160,8 +160,8 @@ internal fun ListRow(
   val type = GlorianaTheme.type.material
   val selected = selection == RowSelection.Selected
   val containerFill = if (density == ListDensity.Screen) colors.canvas else Color.Transparent
-  val fill by animateLookColor(if (selected) colors.accentSoft else Color.Transparent)
-  val ring by animateLookColor(if (selected) colors.accentRing else Color.Transparent)
+  val fill by animateLookColor(if (selected) colors.accentSoft else colors.accentSoft.copy(alpha = 0f))
+  val ring by animateLookColor(if (selected) colors.accentRing else colors.accentRing.copy(alpha = 0f))
   Box(
     modifier
       .fillMaxWidth()

@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -41,6 +42,8 @@ import dev.marzahn.gloriana.ui.components.GlorianaSheet
 import dev.marzahn.gloriana.ui.components.GlorianaSnackbarHost
 import dev.marzahn.gloriana.ui.components.ImageLoad
 import dev.marzahn.gloriana.ui.components.InfoBox
+import dev.marzahn.gloriana.ui.components.SkeletonBlock
+import dev.marzahn.gloriana.ui.components.SkeletonSurface
 import dev.marzahn.gloriana.ui.components.opensFullScreenAvatar
 import dev.marzahn.gloriana.ui.components.rememberRemoteImage
 import dev.marzahn.gloriana.ui.files.ImportDisabledHint
@@ -77,6 +80,10 @@ import kotlin.uuid.Uuid
 private val PreviewAvatarWidth = 72.dp
 private val PreviewAvatarHeight = 96.dp
 private val PreviewButtonHeight = 48.dp
+private val DescriptionPlaceholderLineHeight = 16.dp
+private const val DESCRIPTION_PLACEHOLDER_CHARS_PER_LINE = 60
+private const val DESCRIPTION_PLACEHOLDER_MAX_LINES = 8
+private const val DESCRIPTION_PLACEHOLDER_LAST_LINE_WIDTH = 0.65f
 
 private data class ResolvedPreview(
   val id: String,
@@ -214,8 +221,12 @@ private fun PreviewBody(
     }
     if (resolved.tags.isNotEmpty()) JanitorWrappedTags(resolved.tags, Modifier.padding(top = spacing.s12))
     if (resolved.description.isNotBlank()) {
-      val blocks = rememberFieldBlocks(resolved.description).value.orEmpty()
-      FieldContent(blocks, colors.raised, Modifier.padding(top = spacing.s16))
+      val blocks = rememberFieldBlocks(resolved.description).value
+      if (blocks != null) {
+        FieldContent(blocks, colors.raised, Modifier.padding(top = spacing.s16))
+      } else {
+        DescriptionPlaceholder(resolved.description, Modifier.padding(top = spacing.s16))
+      }
     }
     if (resolved.hiddenAllowed) {
       InfoBox(Res.drawable.ic_visibility_off, Res.string.janitor_preview_hidden, Modifier.padding(top = spacing.s16))
@@ -228,6 +239,26 @@ private fun PreviewBody(
         Res.drawable.ic_menu_book,
         Res.string.janitor_preview_private_lorebook,
         Modifier.padding(top = spacing.s12),
+      )
+    }
+  }
+}
+
+@Composable
+private fun DescriptionPlaceholder(description: String, modifier: Modifier = Modifier) {
+  val lineCount = ((description.length + DESCRIPTION_PLACEHOLDER_CHARS_PER_LINE - 1) /
+    DESCRIPTION_PLACEHOLDER_CHARS_PER_LINE)
+    .coerceIn(1, DESCRIPTION_PLACEHOLDER_MAX_LINES)
+  Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(GlorianaTheme.spacing.s8)) {
+    repeat(lineCount) { index ->
+      val widthFraction = if (index == lineCount - 1 && lineCount > 1) {
+        DESCRIPTION_PLACEHOLDER_LAST_LINE_WIDTH
+      } else {
+        1f
+      }
+      SkeletonBlock(
+        Modifier.fillMaxWidth(widthFraction).height(DescriptionPlaceholderLineHeight),
+        on = SkeletonSurface.Raised,
       )
     }
   }

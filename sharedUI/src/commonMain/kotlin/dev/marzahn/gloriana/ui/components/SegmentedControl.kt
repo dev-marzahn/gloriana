@@ -23,7 +23,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onPlaced
@@ -34,7 +33,6 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import dev.marzahn.gloriana.ui.theme.GlorianaIndication
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
-import dev.marzahn.gloriana.ui.theme.animateLookColor
 import dev.marzahn.gloriana.ui.theme.disabledUnless
 import dev.marzahn.gloriana.ui.theme.lookShadow
 import kotlin.math.roundToInt
@@ -142,7 +140,11 @@ private fun SegmentView(
 ) {
   val colors = GlorianaTheme.colors
   val shape = RoundedCornerShape(GlorianaTheme.shapes.controlRadius - TrackInset)
-  val fill by animateLookColor(if (chosen) colors.raised else Color.Transparent)
+  val pill = if (chosen) {
+    Modifier.lookShadow(GlorianaTheme.shadows.soft, shape).background(colors.raised, shape)
+  } else {
+    Modifier
+  }
   Box(
     modifier
       .selectable(
@@ -155,8 +157,7 @@ private fun SegmentView(
       )
       .minimumInteractiveComponentSize()
       .heightIn(min = SegmentMinHeight)
-      .then(if (chosen) Modifier.lookShadow(GlorianaTheme.shadows.soft, shape) else Modifier)
-      .background(fill, shape)
+      .then(pill)
       .padding(horizontal = GlorianaTheme.spacing.s12),
     contentAlignment = Alignment.Center,
   ) {
