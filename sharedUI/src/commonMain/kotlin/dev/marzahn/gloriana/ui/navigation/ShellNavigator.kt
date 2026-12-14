@@ -106,6 +106,10 @@ class ShellNavigator(
   }
 }
 
+fun ShellNavigator.show(destination: Destination) {
+  if (current != destination) select(destination)
+}
+
 fun ShellNavigator.isAtRoot(destination: Destination): Boolean = stack(destination).size == 1
 
 fun ShellNavigator.allPages(): List<NavKey> = Destination.entries.flatMap(::stack)

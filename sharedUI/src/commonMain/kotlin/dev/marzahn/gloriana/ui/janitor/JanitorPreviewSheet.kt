@@ -1,6 +1,7 @@
 package dev.marzahn.gloriana.ui.janitor
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -9,11 +10,14 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -34,6 +38,7 @@ import dev.marzahn.gloriana.ui.components.ButtonKind
 import dev.marzahn.gloriana.ui.components.FullScreenAvatar
 import dev.marzahn.gloriana.ui.components.GlorianaButton
 import dev.marzahn.gloriana.ui.components.GlorianaSheet
+import dev.marzahn.gloriana.ui.components.GlorianaSnackbarHost
 import dev.marzahn.gloriana.ui.components.ImageLoad
 import dev.marzahn.gloriana.ui.components.InfoBox
 import dev.marzahn.gloriana.ui.components.opensFullScreenAvatar
@@ -41,6 +46,8 @@ import dev.marzahn.gloriana.ui.components.rememberRemoteImage
 import dev.marzahn.gloriana.ui.files.ImportDisabledHint
 import dev.marzahn.gloriana.ui.library.SheetButtons
 import dev.marzahn.gloriana.ui.library.SheetTitle
+import dev.marzahn.gloriana.ui.messages.show
+import dev.marzahn.gloriana.ui.navigation.LocalShellNavigator
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.already_copy
 import dev.marzahn.gloriana.ui.resources.already_title
@@ -65,6 +72,7 @@ import dev.marzahn.gloriana.ui.resources.janitor_preview_private_lorebook
 import dev.marzahn.gloriana.ui.resources.janitor_sign_in_to_import
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import org.jetbrains.compose.resources.stringResource
+import kotlin.uuid.Uuid
 
 private val PreviewAvatarWidth = 72.dp
 private val PreviewAvatarHeight = 96.dp
@@ -99,6 +107,22 @@ private fun JanitorPreviewDialogState.resolve(signedIn: Boolean): ResolvedPrevie
 }
 
 @Composable
+internal fun JanitorNoticeHost(
+  notice: JanitorNotice?,
+  onConsume: (Uuid) -> Unit,
+  modifier: Modifier = Modifier,
+) {
+  val snackbarHostState = remember { SnackbarHostState() }
+  val navigator = LocalShellNavigator.current
+  val currentConsume by rememberUpdatedState(onConsume)
+  LaunchedEffect(notice?.id) {
+    val active = notice ?: return@LaunchedEffect
+    snackbarHostState.show(active.message, navigator) { currentConsume(active.id) }
+  }
+  GlorianaSnackbarHost(snackbarHostState, modifier)
+}
+
+@Composable
 internal fun JanitorPreviewSheet(
   preview: JanitorPreviewDialogState,
   signedIn: Boolean,
@@ -106,9 +130,11 @@ internal fun JanitorPreviewSheet(
   anyImportRunning: Boolean,
   failure: JanitorImportError?,
   keysUnreadable: Boolean,
+  notice: JanitorNotice?,
   fetchAvatar: suspend (String) -> ByteArray?,
   onImport: () -> Unit,
   onSignIn: () -> Unit,
+  onConsumeNotice: (Uuid) -> Unit,
   onDismiss: () -> Unit,
   modifier: Modifier = Modifier,
 ) {
@@ -122,12 +148,19 @@ internal fun JanitorPreviewSheet(
   var enlarged by remember(resolved.id) { mutableStateOf(false) }
 
   GlorianaSheet(onDismiss, modifier, partiallyExpanded = true) {
-    PreviewBody(
-      resolved = resolved,
-      avatarLoad = avatarLoad,
-      onAvatar = { enlarged = true },
-      modifier = Modifier.fillMaxWidth().weight(1f, fill = false),
-    )
+    Box(Modifier.fillMaxWidth().weight(1f, fill = false)) {
+      PreviewBody(
+        resolved = resolved,
+        avatarLoad = avatarLoad,
+        onAvatar = { enlarged = true },
+        modifier = Modifier.fillMaxWidth(),
+      )
+      JanitorNoticeHost(
+        notice = notice,
+        onConsume = onConsumeNotice,
+        modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth(),
+      )
+    }
     if (!resolved.hiddenAndClosed) {
       PreviewFooter(
         cardName = resolved.name,

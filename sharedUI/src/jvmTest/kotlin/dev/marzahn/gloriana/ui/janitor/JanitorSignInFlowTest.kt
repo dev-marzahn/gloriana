@@ -42,7 +42,6 @@ import dev.marzahn.gloriana.logic.testing.RecordedHttpRequest
 import dev.marzahn.gloriana.logic.testing.StubHttpResponse
 import dev.marzahn.gloriana.ui.GlorianaApp
 import dev.marzahn.gloriana.ui.janitor.signin.JanitorSignInWebViewHost
-import dev.marzahn.gloriana.ui.messages.AppMessage
 import dev.marzahn.gloriana.ui.messages.AppMessages
 import dev.marzahn.gloriana.ui.navigation.Destination
 import dev.marzahn.gloriana.ui.navigation.EscapeKey
@@ -66,11 +65,7 @@ import dev.marzahn.gloriana.ui.resources.janitor_title
 import dev.marzahn.gloriana.ui.resources.unlock
 import dev.marzahn.gloriana.ui.testing.LiveLibrary
 import dev.marzahn.gloriana.ui.testing.NoKeychain
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.jetbrains.compose.resources.getString
 import org.koin.compose.navigation3.koinEntryProvider
@@ -78,7 +73,6 @@ import org.koin.core.annotation.KoinExperimentalAPI
 import org.koin.core.module.Module
 import org.koin.dsl.module
 import java.nio.file.Files
-import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -98,43 +92,33 @@ class JanitorSignInFlowTest {
     val webViewHost = StubSignInWebViewHost()
     LocalHttpStubServer(::signInFlowResponse).use { server ->
       LiveLibrary.use(extraModule = flowModule(server.baseUrl, webViewHost, webStorage)) { library ->
-        val announced = CopyOnWriteArrayList<AppMessage>()
-        val listener = CoroutineScope(Dispatchers.Default).launch {
-          library.koin.get<AppMessages>().messages.collect { announced.add(it) }
-        }
-        try {
-          val navigator = showLibrary(library)
-          runOnIdle { navigator.openJanitorBrowse() }
-          waitForText("Trending Lead")
-          onNodeWithText(getString(Res.string.janitor_signed_out)).assertIsDisplayed()
-          assertTrue(onAllNodesWithText(getString(Res.string.janitor_list_following)).fetchSemanticsNodes().isEmpty())
+        val navigator = showLibrary(library)
+        runOnIdle { navigator.openJanitorBrowse() }
+        waitForText("Trending Lead")
+        onNodeWithText(getString(Res.string.janitor_signed_out)).assertIsDisplayed()
+        assertTrue(onAllNodesWithText(getString(Res.string.janitor_list_following)).fetchSemanticsNodes().isEmpty())
 
-          clickMoreMenuItem(getString(Res.string.janitor_sign_in))
+        clickMoreMenuItem(getString(Res.string.janitor_sign_in))
 
-          waitForText(getString(Res.string.janitor_sign_in_title))
-          assertEquals("${server.baseUrl}/login", webViewHost.lastLoginUrl)
-          assertEquals(JanitorSignInRoute, navigator.stack(Destination.Library).last())
+        waitForText(getString(Res.string.janitor_sign_in_title))
+        assertEquals("${server.baseUrl}/login", webViewHost.lastLoginUrl)
+        assertEquals(JanitorSignInRoute, navigator.stack(Destination.Library).last())
 
-          onNodeWithText(COMPLETE_SIGN_IN_LABEL).performClick()
+        onNodeWithText(COMPLETE_SIGN_IN_LABEL).performClick()
 
-          waitForText(getString(Res.string.janitor_signed_in))
-          assertEquals(JanitorBrowseRoute, navigator.stack(Destination.Library).last())
-          val signedInSnack = getString(Res.string.janitor_signed_in_snack)
-          waitUntil(timeoutMillis = FLOW_WAIT_MILLIS) { announced.count { it.text == signedInSnack } == 1 }
-          assertEquals(1, announced.count { it.text == signedInSnack })
-          assertTrue(runBlocking { library.koin.get<JanitorSessionStore>().hasStoredSession() })
-          assertEquals(1, webStorage.clearedCount.get())
+        waitForText(getString(Res.string.janitor_signed_in))
+        assertEquals(JanitorBrowseRoute, navigator.stack(Destination.Library).last())
+        waitForText(getString(Res.string.janitor_signed_in_snack))
+        assertTrue(runBlocking { library.koin.get<JanitorSessionStore>().hasStoredSession() })
+        assertEquals(1, webStorage.clearedCount.get())
 
-          onNodeWithText(getString(Res.string.janitor_list_following)).performScrollTo().performClick()
-          waitForText("Followed Star")
-          assertTrue(
-            server.recorded.any {
-              it.query?.contains("following=true") == true && it.authorization == "Bearer $STUB_TOKEN"
-            },
-          )
-        } finally {
-          listener.cancel()
-        }
+        onNodeWithText(getString(Res.string.janitor_list_following)).performScrollTo().performClick()
+        waitForText("Followed Star")
+        assertTrue(
+          server.recorded.any {
+            it.query?.contains("following=true") == true && it.authorization == "Bearer $STUB_TOKEN"
+          },
+        )
       }
     }
   }
@@ -169,49 +153,40 @@ class JanitorSignInFlowTest {
     val webViewHost = StubSignInWebViewHost()
     LocalHttpStubServer(::signInFlowResponse).use { server ->
       LiveLibrary.use(extraModule = flowModule(server.baseUrl, webViewHost, webStorage)) { library ->
-        val announced = CopyOnWriteArrayList<AppMessage>()
-        val listener = CoroutineScope(Dispatchers.Default).launch {
-          library.koin.get<AppMessages>().messages.collect { announced.add(it) }
-        }
-        try {
-          val navigator = showLibrary(library)
-          runOnIdle { navigator.openJanitorBrowse() }
-          waitForText("Trending Lead")
+        val navigator = showLibrary(library)
+        runOnIdle { navigator.openJanitorBrowse() }
+        waitForText("Trending Lead")
 
-          clickMoreMenuItem(getString(Res.string.janitor_sign_in))
-          waitForText(COMPLETE_SIGN_IN_LABEL)
-          onNodeWithText(COMPLETE_SIGN_IN_LABEL).performClick()
-          waitForText(getString(Res.string.janitor_signed_in))
+        clickMoreMenuItem(getString(Res.string.janitor_sign_in))
+        waitForText(COMPLETE_SIGN_IN_LABEL)
+        onNodeWithText(COMPLETE_SIGN_IN_LABEL).performClick()
+        waitForText(getString(Res.string.janitor_signed_in))
 
-          val keysDir = library.koin.get<LibraryDirectory>().path().resolve("keys")
-          assertTrue(Files.exists(keysDir.resolve("janitor-key.json")))
-          assertTrue(Files.exists(keysDir.resolve("janitor-session.json")))
+        val keysDir = library.koin.get<LibraryDirectory>().path().resolve("keys")
+        assertTrue(Files.exists(keysDir.resolve("janitor-key.json")))
+        assertTrue(Files.exists(keysDir.resolve("janitor-session.json")))
 
-          onNodeWithText(getString(Res.string.janitor_list_following)).performScrollTo().performClick()
-          waitForText("Followed Star")
+        onNodeWithText(getString(Res.string.janitor_list_following)).performScrollTo().performClick()
+        waitForText("Followed Star")
 
-          val requestCountBeforeSignOut = server.recorded.size
-          clickMoreMenuItem(getString(Res.string.janitor_sign_out))
+        val requestCountBeforeSignOut = server.recorded.size
+        clickMoreMenuItem(getString(Res.string.janitor_sign_out))
 
-          waitForText(getString(Res.string.janitor_signed_out))
-          waitForText("Trending Lead")
-          assertTrue(onAllNodesWithText(getString(Res.string.janitor_list_following)).fetchSemanticsNodes().isEmpty())
-          assertFalse(runBlocking { library.koin.get<JanitorSessionStore>().hasStoredSession() })
-          assertFalse(Files.exists(keysDir.resolve("janitor-key.json")))
-          assertFalse(Files.exists(keysDir.resolve("janitor-session.json")))
-          assertEquals(2, webStorage.clearedCount.get())
-          val signedOutSnack = getString(Res.string.janitor_signed_out_snack)
-          waitUntil(timeoutMillis = FLOW_WAIT_MILLIS) { announced.any { it.text == signedOutSnack } }
-          assertTrue(
-            server.recorded.drop(requestCountBeforeSignOut).any {
-              it.path == "/hampter/characters" &&
-                it.query?.contains("sort=trending24") == true &&
-                it.authorization == null
-            },
-          )
-        } finally {
-          listener.cancel()
-        }
+        waitForText(getString(Res.string.janitor_signed_out))
+        waitForText("Trending Lead")
+        assertTrue(onAllNodesWithText(getString(Res.string.janitor_list_following)).fetchSemanticsNodes().isEmpty())
+        assertFalse(runBlocking { library.koin.get<JanitorSessionStore>().hasStoredSession() })
+        assertFalse(Files.exists(keysDir.resolve("janitor-key.json")))
+        assertFalse(Files.exists(keysDir.resolve("janitor-session.json")))
+        assertEquals(2, webStorage.clearedCount.get())
+        waitForText(getString(Res.string.janitor_signed_out_snack))
+        assertTrue(
+          server.recorded.drop(requestCountBeforeSignOut).any {
+            it.path == "/hampter/characters" &&
+              it.query?.contains("sort=trending24") == true &&
+              it.authorization == null
+          },
+        )
       }
     }
   }
@@ -426,7 +401,12 @@ class JanitorSignInFlowTest {
       library.Show {
         navigator = rememberShellNavigator(Destination.Library)
         Box(Modifier.size(widthState.value, height)) {
-          GlorianaApp(koinEntryProvider(), escapeKey = EscapeKey(), navigator = navigator)
+          GlorianaApp(
+            koinEntryProvider(),
+            escapeKey = EscapeKey(),
+            navigator = navigator,
+            messages = library.koin.get<AppMessages>(),
+          )
         }
       }
     }

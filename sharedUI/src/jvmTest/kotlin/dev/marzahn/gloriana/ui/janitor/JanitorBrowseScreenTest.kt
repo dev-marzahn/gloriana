@@ -45,14 +45,14 @@ import dev.marzahn.gloriana.logic.testing.LocalHttpStubServer
 import dev.marzahn.gloriana.logic.testing.RecordedHttpRequest
 import dev.marzahn.gloriana.logic.testing.StubHttpResponse
 import dev.marzahn.gloriana.ui.GlorianaApp
+import dev.marzahn.gloriana.ui.characters.CharacterRoute
 import dev.marzahn.gloriana.ui.janitor.signin.JanitorSignInWebViewHost
-import dev.marzahn.gloriana.ui.messages.AppMessage
-import dev.marzahn.gloriana.ui.messages.AppMessages
 import dev.marzahn.gloriana.ui.navigation.Destination
 import dev.marzahn.gloriana.ui.navigation.EscapeKey
 import dev.marzahn.gloriana.ui.navigation.ShellNavigator
 import dev.marzahn.gloriana.ui.navigation.rememberShellNavigator
 import dev.marzahn.gloriana.ui.resources.Res
+import dev.marzahn.gloriana.ui.resources.all_characters
 import dev.marzahn.gloriana.ui.resources.already_copy
 import dev.marzahn.gloriana.ui.resources.already_title
 import dev.marzahn.gloriana.ui.resources.already_update
@@ -69,6 +69,7 @@ import dev.marzahn.gloriana.ui.resources.janitor_error_offline
 import dev.marzahn.gloriana.ui.resources.janitor_error_unreadable
 import dev.marzahn.gloriana.ui.resources.janitor_first_page_end
 import dev.marzahn.gloriana.ui.resources.janitor_import
+import dev.marzahn.gloriana.ui.resources.janitor_import_failed_snack
 import dev.marzahn.gloriana.ui.resources.janitor_import_failed_title
 import dev.marzahn.gloriana.ui.resources.janitor_imported_snack
 import dev.marzahn.gloriana.ui.resources.janitor_list_explore_all
@@ -91,27 +92,27 @@ import dev.marzahn.gloriana.ui.resources.janitor_signed_out_box
 import dev.marzahn.gloriana.ui.resources.janitor_title
 import dev.marzahn.gloriana.ui.resources.janitor_updated_snack
 import dev.marzahn.gloriana.ui.resources.library_empty
+import dev.marzahn.gloriana.ui.resources.open
 import dev.marzahn.gloriana.ui.resources.retry
 import dev.marzahn.gloriana.ui.resources.search_clear
 import dev.marzahn.gloriana.ui.testing.LiveLibrary
 import dev.marzahn.gloriana.ui.testing.MemoryKeychain
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.jetbrains.compose.resources.getString
 import org.koin.compose.navigation3.koinEntryProvider
 import org.koin.core.annotation.KoinExperimentalAPI
 import org.koin.core.module.Module
 import org.koin.dsl.module
-import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 private const val WAIT_MILLIS = 5_000L
+private const val ONE_SECOND_MILLIS = 1_000L
 private const val VALID_EXPIRES_AT = 4_102_444_800L
 private const val HTML_CHECK_PAGE = "<!DOCTYPE html><html><body>Checking your browser...</body></html>"
 private val SIGNED_IN = JanitorSessionLookup.SignedIn(JanitorSession("tok", VALID_EXPIRES_AT))
@@ -207,27 +208,190 @@ class JanitorBrowseScreenTest {
   fun previewAndImportStoreCharacterAndDuplicateAsksCopyUpdateOrCancel() = runComposeUiTest {
     LocalHttpStubServer(::previewAndImportResponse).use { server ->
       LiveLibrary.use(extraModule = janitorModule(server.baseUrl) { SIGNED_IN }) { library ->
-        val announced = CopyOnWriteArrayList<AppMessage>()
-        val listener = CoroutineScope(Dispatchers.Default).launch {
-          library.koin.get<AppMessages>().messages.collect { announced.add(it) }
-        }
-        try {
-          val navigator = showLibrary(library)
-          runOnIdle { navigator.openJanitorBrowse() }
-          waitForText("Sera")
+        val navigator = showLibrary(library)
+        runOnIdle { navigator.openJanitorBrowse() }
+        waitForText("Sera")
 
-          onNodeWithText("Sera").performClick()
-          waitForText(getString(Res.string.janitor_preview_private_lorebook))
-          onNodeWithText("A warm tavern keeper.").assertIsDisplayed()
-          onNodeWithText(getString(Res.string.janitor_import)).performClick()
-          val importedSnack = getString(Res.string.janitor_imported_snack, "Sera")
-          waitUntil(timeoutMillis = WAIT_MILLIS) { announced.any { it.text == importedSnack } }
-          assertEquals(1, characterCount(library))
+        onNodeWithText("Sera").performClick()
+        waitForText(getString(Res.string.janitor_preview_private_lorebook))
+        onNodeWithText("A warm tavern keeper.").assertIsDisplayed()
+        onNodeWithText(getString(Res.string.janitor_import)).performClick()
+        val importedSnack = getString(Res.string.janitor_imported_snack, "Sera")
+        waitForText(importedSnack, timeoutMillis = ONE_SECOND_MILLIS)
+        onNodeWithText(importedSnack).assertIsDisplayed()
+        onNodeWithText(getString(Res.string.open)).assertIsDisplayed()
+        assertEquals(1, characterCount(library))
 
-          verifyDuplicateChoices(library, announced)
-        } finally {
-          listener.cancel()
+        verifyDuplicateChoices(library)
+      }
+    }
+  }
+
+  @Test
+  fun importOverOpenPreviewShowsNoteWithinOneSecondAndOpenOpensCharacterPage() = runComposeUiTest {
+    LocalHttpStubServer(::previewAndImportResponse).use { server ->
+      LiveLibrary.use(extraModule = janitorModule(server.baseUrl) { SIGNED_IN }) { library ->
+        val navigator = showLibrary(library)
+        runOnIdle { navigator.openJanitorBrowse() }
+        waitForText("Sera")
+
+        onNodeWithText("Sera").performClick()
+        waitForText(getString(Res.string.janitor_import))
+        onNodeWithText(getString(Res.string.janitor_import)).performClick()
+
+        val importedSnack = getString(Res.string.janitor_imported_snack, "Sera")
+        waitForText(importedSnack, timeoutMillis = ONE_SECOND_MILLIS)
+        onNodeWithText(importedSnack).assertIsDisplayed()
+        onNodeWithText(getString(Res.string.open)).assertIsDisplayed().performClick()
+
+        waitUntil(timeoutMillis = WAIT_MILLIS) {
+          navigator.stack(Destination.Library).lastOrNull() is CharacterRoute
         }
+        val expectedId = runBlocking { library.koin.get<CharacterRepository>().characters().first().single().id }
+        assertEquals(CharacterRoute(expectedId), navigator.stack(Destination.Library).last())
+        assertTrue(JanitorBrowseRoute in navigator.stack(Destination.Library))
+      }
+    }
+  }
+
+  @Test
+  fun twoImportsShowEachNameInOrderAndLeavingShowsNoStaleNote() = runComposeUiTest {
+    LocalHttpStubServer(::twoCardsImportResponse).use { server ->
+      LiveLibrary.use(extraModule = janitorModule(server.baseUrl) { SIGNED_IN }) { library ->
+        val navigator = showLibrary(library)
+        runOnIdle { navigator.openJanitorBrowse() }
+        waitForText("Followed Character One")
+
+        val firstSnack = getString(Res.string.janitor_imported_snack, "Followed Character One")
+        val secondSnack = getString(Res.string.janitor_imported_snack, "Followed Character Two")
+
+        onNodeWithText("Followed Character One").performClick()
+        waitForText(getString(Res.string.janitor_import))
+        onNodeWithText(getString(Res.string.janitor_import)).performClick()
+        waitForText(firstSnack, timeoutMillis = ONE_SECOND_MILLIS)
+        onNodeWithText(firstSnack).assertIsDisplayed()
+        onNodeWithText(getString(Res.string.open)).assertIsDisplayed()
+
+        dismissByDrag(onNodeWithText("First card description."), 760.dp)
+        waitUntil(timeoutMillis = WAIT_MILLIS) {
+          onAllNodesWithText(firstSnack).fetchSemanticsNodes().isEmpty()
+        }
+
+        onNodeWithText("Followed Character Two").performClick()
+        waitForText(getString(Res.string.janitor_import))
+        onNodeWithText(getString(Res.string.janitor_import)).performClick()
+        waitForText(secondSnack, timeoutMillis = ONE_SECOND_MILLIS)
+        onNodeWithText(secondSnack).assertIsDisplayed()
+        assertTrue(onAllNodesWithText(firstSnack).fetchSemanticsNodes().isEmpty())
+
+        onNodeWithText(getString(Res.string.janitor_import)).performClick()
+        waitForText(getString(Res.string.already_title, "Followed Character Two"))
+        onNodeWithText(getString(Res.string.already_copy)).performClick()
+        waitUntil(timeoutMillis = WAIT_MILLIS) { characterCount(library) == 3 }
+        waitForText(secondSnack, timeoutMillis = ONE_SECOND_MILLIS)
+        onNodeWithText(secondSnack).assertIsDisplayed()
+        assertTrue(onAllNodesWithText(firstSnack).fetchSemanticsNodes().isEmpty())
+
+        dismissByDrag(onNodeWithText("Second card description."), 760.dp)
+        waitUntil(timeoutMillis = WAIT_MILLIS) {
+          onAllNodesWithText(secondSnack).fetchSemanticsNodes().isEmpty()
+        }
+
+        onNodeWithText(getString(Res.string.all_characters)).performClick()
+        waitUntil(timeoutMillis = WAIT_MILLIS) {
+          navigator.stack(Destination.Library).lastOrNull() != JanitorBrowseRoute
+        }
+        waitForIdle()
+        assertTrue(onAllNodesWithText(firstSnack).fetchSemanticsNodes().isEmpty())
+        assertTrue(onAllNodesWithText(secondSnack).fetchSemanticsNodes().isEmpty())
+      }
+    }
+  }
+
+  @Test
+  fun previewClosedImportShowsNoteOverBrowseScreenAndLeavingClearsIt() = runComposeUiTest {
+    val holdImport = AtomicBoolean(false)
+    val importStarted = CountDownLatch(1)
+    val releaseImport = CountDownLatch(1)
+    LocalHttpStubServer { req ->
+      if (holdImport.get() && req.path == "/hampter/characters/pub-1" && req.authorization != null) {
+        importStarted.countDown()
+        releaseImport.await(5, TimeUnit.SECONDS)
+      }
+      previewAndImportResponse(req)
+    }.use { server ->
+      LiveLibrary.use(extraModule = janitorModule(server.baseUrl) { SIGNED_IN }) { library ->
+        val navigator = showLibrary(library)
+        runOnIdle { navigator.openJanitorBrowse() }
+        waitForText("Sera")
+
+        onNodeWithText("Sera").performClick()
+        waitForText("A warm tavern keeper.")
+        holdImport.set(true)
+        onNodeWithText(getString(Res.string.janitor_import)).performClick()
+        assertTrue(importStarted.await(5, TimeUnit.SECONDS))
+
+        dismissByDrag(onNodeWithText("A warm tavern keeper."), 760.dp)
+        waitUntil(timeoutMillis = WAIT_MILLIS) {
+          onAllNodesWithText("A warm tavern keeper.").fetchSemanticsNodes().isEmpty()
+        }
+
+        releaseImport.countDown()
+        val importedSnack = getString(Res.string.janitor_imported_snack, "Sera")
+        waitForText(importedSnack, timeoutMillis = ONE_SECOND_MILLIS)
+        onNodeWithText(importedSnack).assertIsDisplayed()
+        onNodeWithText(getString(Res.string.open)).assertIsDisplayed()
+
+        onNodeWithText(getString(Res.string.all_characters)).performClick()
+        waitUntil(timeoutMillis = WAIT_MILLIS) {
+          navigator.stack(Destination.Library).lastOrNull() != JanitorBrowseRoute
+        }
+        waitForIdle()
+        assertTrue(onAllNodesWithText(importedSnack).fetchSemanticsNodes().isEmpty())
+      }
+    }
+  }
+
+  @Test
+  fun failedImportWithPreviewClosedShowsSnackbarWithOpenOverBrowseScreen() = runComposeUiTest {
+    val holdImport = AtomicBoolean(false)
+    val importStarted = CountDownLatch(1)
+    val releaseImport = CountDownLatch(1)
+    LocalHttpStubServer { req ->
+      when {
+        holdImport.get() && req.path == "/hampter/characters/pub-1" && req.authorization != null -> {
+          importStarted.countDown()
+          releaseImport.await(5, TimeUnit.SECONDS)
+          StubHttpResponse.json("""{"message":"boom"}""", status = 500)
+        }
+        else -> previewAndImportResponse(req)
+      }
+    }.use { server ->
+      LiveLibrary.use(extraModule = janitorModule(server.baseUrl) { SIGNED_IN }) { library ->
+        val navigator = showLibrary(library)
+        runOnIdle { navigator.openJanitorBrowse() }
+        waitForText("Sera")
+
+        onNodeWithText("Sera").performClick()
+        waitForText("A warm tavern keeper.")
+        holdImport.set(true)
+        onNodeWithText(getString(Res.string.janitor_import)).performClick()
+        assertTrue(importStarted.await(5, TimeUnit.SECONDS))
+
+        dismissByDrag(onNodeWithText("A warm tavern keeper."), 760.dp)
+        waitUntil(timeoutMillis = WAIT_MILLIS) {
+          onAllNodesWithText("A warm tavern keeper.").fetchSemanticsNodes().isEmpty()
+        }
+
+        releaseImport.countDown()
+        val failedSnack = getString(Res.string.janitor_import_failed_snack, "Sera")
+        waitForText(failedSnack)
+        onNodeWithText(failedSnack).assertIsDisplayed()
+        onNodeWithText(getString(Res.string.open)).assertIsDisplayed().performClick()
+
+        val failedTitle = getString(Res.string.janitor_import_failed_title, "Sera")
+        waitForText(failedTitle, substring = true)
+        onNodeWithText(failedTitle, substring = true).assertIsDisplayed()
       }
     }
   }
@@ -463,10 +627,7 @@ class JanitorBrowseScreenTest {
     }
   }
 
-  private suspend fun ComposeUiTest.verifyDuplicateChoices(
-    library: LiveLibrary,
-    announced: CopyOnWriteArrayList<AppMessage>,
-  ) {
+  private suspend fun ComposeUiTest.verifyDuplicateChoices(library: LiveLibrary) {
     onNodeWithText(getString(Res.string.janitor_import)).performClick()
     waitForText(getString(Res.string.already_title, "Sera"))
     onNodeWithText(getString(Res.string.cancel)).performClick()
@@ -482,7 +643,8 @@ class JanitorBrowseScreenTest {
     waitForText(getString(Res.string.already_title, "Sera"))
     onNodeWithText(getString(Res.string.already_update, "Sera")).performClick()
     val updatedSnack = getString(Res.string.janitor_updated_snack, "Sera")
-    waitUntil(timeoutMillis = WAIT_MILLIS) { announced.any { it.text == updatedSnack } }
+    waitForText(updatedSnack, timeoutMillis = ONE_SECOND_MILLIS)
+    onNodeWithText(updatedSnack).assertIsDisplayed()
     assertEquals(2, characterCount(library))
   }
 
@@ -496,7 +658,12 @@ class JanitorBrowseScreenTest {
       library.Show {
         navigator = rememberShellNavigator(Destination.Library)
         Box(Modifier.size(width, height)) {
-          GlorianaApp(koinEntryProvider(), escapeKey = EscapeKey(), navigator = navigator)
+          GlorianaApp(
+            koinEntryProvider(),
+            escapeKey = EscapeKey(),
+            navigator = navigator,
+            messages = library.koin.get(),
+          )
         }
       }
     }
@@ -504,8 +671,12 @@ class JanitorBrowseScreenTest {
     return navigator
   }
 
-  private fun ComposeUiTest.waitForText(text: String, substring: Boolean = false) {
-    waitUntil(timeoutMillis = WAIT_MILLIS) {
+  private fun ComposeUiTest.waitForText(
+    text: String,
+    substring: Boolean = false,
+    timeoutMillis: Long = WAIT_MILLIS,
+  ) {
+    waitUntil(timeoutMillis = timeoutMillis) {
       onAllNodesWithText(text, substring = substring).fetchSemanticsNodes().isNotEmpty()
     }
   }
@@ -582,6 +753,27 @@ private fun previewAndImportResponse(req: RecordedHttpRequest): StubHttpResponse
   )
   "/hampter/characters/hid-closed" -> StubHttpResponse.json(
     detailJson("hid-closed", "Vault", "Kira", "Locked away.", false, false, false),
+  )
+  else -> StubHttpResponse.json("""{"message":"not found"}""", status = 404)
+}
+
+private fun twoCardsImportResponse(req: RecordedHttpRequest): StubHttpResponse = when (req.path) {
+  "/hampter/characters" -> StubHttpResponse.json(
+    pageJson(
+      1,
+      34,
+      2,
+      items = listOf(
+        cardItem("fc-1", "Followed Character One", "Ally"),
+        cardItem("fc-2", "Followed Character Two", "Ally"),
+      ),
+    ),
+  )
+  "/hampter/characters/fc-1" -> StubHttpResponse.json(
+    detailJson("fc-1", "Followed Character One", "Ally", "First card description.", true, true, false),
+  )
+  "/hampter/characters/fc-2" -> StubHttpResponse.json(
+    detailJson("fc-2", "Followed Character Two", "Ally", "Second card description.", true, true, false),
   )
   else -> StubHttpResponse.json("""{"message":"not found"}""", status = 404)
 }

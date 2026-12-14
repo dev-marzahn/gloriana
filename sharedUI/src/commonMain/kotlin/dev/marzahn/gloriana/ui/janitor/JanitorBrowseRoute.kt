@@ -11,6 +11,7 @@ import dev.marzahn.gloriana.ui.navigation.LocalShellNavigator
 import dev.marzahn.gloriana.ui.navigation.ShellNavigator
 import dev.marzahn.gloriana.ui.navigation.WideDialogRoute
 import dev.marzahn.gloriana.ui.navigation.replaceTop
+import dev.marzahn.gloriana.ui.navigation.show
 import kotlinx.serialization.Serializable
 import kotlin.uuid.Uuid
 
@@ -42,7 +43,7 @@ fun ShellNavigator.openJanitorSignIn() {
 
 fun ShellNavigator.openJanitorBrowse(then: () -> Unit = {}) {
   if (stack(Destination.Library).lastOrNull() == JanitorBrowseRoute) {
-    select(Destination.Library)
+    show(Destination.Library)
     then()
   } else {
     showLibraryKind(LibraryKind.Characters) {
@@ -54,7 +55,7 @@ fun ShellNavigator.openJanitorBrowse(then: () -> Unit = {}) {
 
 fun ShellNavigator.openImportedFromJanitor(id: Uuid) {
   if (JanitorBrowseRoute in stack(Destination.Library)) {
-    select(Destination.Library)
+    show(Destination.Library)
     push(CharacterRoute(id), Destination.Library)
   } else {
     showLibraryKind(LibraryKind.Characters) {

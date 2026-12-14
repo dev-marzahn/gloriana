@@ -18,6 +18,7 @@ import dev.marzahn.gloriana.ui.connections.PassphraseIntent
 import dev.marzahn.gloriana.ui.connections.UnlockFlow
 import dev.marzahn.gloriana.ui.connections.UnlockPrompt
 import dev.marzahn.gloriana.ui.connections.UnlockPromptSlot
+import dev.marzahn.gloriana.ui.messages.AppMessage
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.janitor_signed_in_snack
 import dev.marzahn.gloriana.ui.resources.janitor_signed_out_snack
@@ -31,6 +32,7 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.getString
+import kotlin.uuid.Uuid
 
 sealed interface JanitorBrowseIntent {
   sealed interface Feed : JanitorBrowseIntent
@@ -56,6 +58,8 @@ sealed interface JanitorBrowseIntent {
   data object ClosePreview : Overlay
 
   data object ImportPreview : Overlay
+
+  data class ConsumeNotice(val id: Uuid) : Overlay
 
   data class AnswerDuplicate(val answer: AlreadyInLibraryAnswer) : Overlay
 
@@ -109,7 +113,7 @@ class JanitorBrowseViewModel(
         .dropWhile { it == initialSignInVersion }
         .collect {
           imports.clearFailure()
-          imports.announceMessage(getString(Res.string.janitor_signed_in_snack))
+          imports.announce(AppMessage(getString(Res.string.janitor_signed_in_snack)))
           refreshSessionAndLoad()
           mutableUi.value.preview?.summary?.let(::openPreview)
         }
@@ -189,6 +193,7 @@ class JanitorBrowseViewModel(
         mutableUi.update { it.copy(preview = null) }
       }
       JanitorBrowseIntent.ImportPreview -> mutableUi.value.preview?.summary?.let { imports.start(it) }
+      is JanitorBrowseIntent.ConsumeNotice -> imports.consumeNotice(intent.id)
       is JanitorBrowseIntent.AnswerDuplicate -> imports.answer(intent.answer)
       JanitorBrowseIntent.SignOut -> viewModelScope.launch {
         coordinator.signOut()
@@ -201,7 +206,7 @@ class JanitorBrowseViewModel(
             activeQuery = null,
           )
         }
-        imports.announceMessage(getString(Res.string.janitor_signed_out_snack))
+        imports.announce(AppMessage(getString(Res.string.janitor_signed_out_snack)))
         loadFirstPage()
       }
       is JanitorBrowseIntent.Passphrase -> {

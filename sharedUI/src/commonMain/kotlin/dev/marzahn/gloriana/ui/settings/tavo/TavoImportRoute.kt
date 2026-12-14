@@ -6,6 +6,7 @@ import dev.marzahn.gloriana.ui.navigation.Destination
 import dev.marzahn.gloriana.ui.navigation.ShellNavigator
 import dev.marzahn.gloriana.ui.navigation.detailPage
 import dev.marzahn.gloriana.ui.navigation.replaceTop
+import dev.marzahn.gloriana.ui.navigation.show
 import kotlinx.serialization.Serializable
 
 @Serializable
@@ -14,8 +15,7 @@ data object TavoImportRoute : NavKey
 internal val TavoBackupFileChoice = FileChoice.byExtension(listOf("tbk"), several = false)
 
 fun ShellNavigator.openTavoImport() {
-  if (current == Destination.Settings && detailPage(Destination.Settings) == TavoImportRoute) return
-  select(Destination.Settings)
+  show(Destination.Settings)
   if (detailPage(Destination.Settings) != TavoImportRoute) {
     replaceTop(Destination.Settings, TavoImportRoute)
   }

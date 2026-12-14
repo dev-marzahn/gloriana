@@ -112,8 +112,8 @@ fun JanitorBrowseScreen(
   val onWorkbench = GlorianaTheme.widthClass.navigation == Navigation.Workbench
   val isTopRoute = navigator.stack(Destination.Library).lastOrNull() == JanitorBrowseRoute
 
-  DisposableEffect(viewModel) {
-    viewModel.on(JanitorBrowseIntent.ScreenVisible(true))
+  DisposableEffect(viewModel, isTopRoute) {
+    viewModel.on(JanitorBrowseIntent.ScreenVisible(isTopRoute))
     onDispose { viewModel.on(JanitorBrowseIntent.ScreenVisible(false)) }
   }
 
@@ -129,6 +129,7 @@ fun JanitorBrowseScreen(
 
   JanitorBrowseContent(
     state = state,
+    browseNotice = state.importState.notice.takeIf { isTopRoute && state.preview == null },
     searchFocus = searchFocus,
     fetchAvatar = viewModel::fetchAvatar,
     onBack = { navigator.pop(Destination.Library) },
@@ -162,9 +163,11 @@ private fun JanitorBrowseOverlays(
         anyImportRunning = state.anyImportRunning,
         failure = failed,
         keysUnreadable = state.keysUnreadable,
+        notice = state.importState.notice,
         fetchAvatar = fetchAvatar,
         onImport = { onIntent(JanitorBrowseIntent.ImportPreview) },
         onSignIn = navigator::openJanitorSignIn,
+        onConsumeNotice = { onIntent(JanitorBrowseIntent.ConsumeNotice(it)) },
         onDismiss = { onIntent(JanitorBrowseIntent.ClosePreview) },
       )
     }
@@ -183,6 +186,7 @@ private fun JanitorBrowseOverlays(
 @Composable
 internal fun JanitorBrowseContent(
   state: JanitorBrowseState,
+  browseNotice: JanitorNotice?,
   searchFocus: FocusRequester,
   fetchAvatar: suspend (String) -> ByteArray?,
   onBack: () -> Unit,
@@ -200,16 +204,23 @@ internal fun JanitorBrowseContent(
   PagingTrigger(gridState, state.feed, state.signedIn) { onIntent(JanitorBrowseIntent.LoadNextPage) }
 
   val insetsModifier = if (onWorkbench) Modifier else Modifier.windowInsetsPadding(ShellInsets.safeArea)
-  LazyVerticalGrid(
-    columns = GridCells.Adaptive(ResultMinColumnWidth),
-    state = gridState,
-    modifier = modifier.fillMaxSize().background(GlorianaTheme.colors.canvas).then(insetsModifier),
-    contentPadding = PaddingValues(gutter),
-    horizontalArrangement = Arrangement.spacedBy(spacing.s12),
-    verticalArrangement = Arrangement.spacedBy(spacing.s12),
-  ) {
-    browseHeaderItems(state, onWorkbench, searchFocus, onBack, onIntent)
-    browseFeedItems(state, onWorkbench, fetchAvatar, onIntent)
+  Box(modifier.fillMaxSize().background(GlorianaTheme.colors.canvas).then(insetsModifier)) {
+    LazyVerticalGrid(
+      columns = GridCells.Adaptive(ResultMinColumnWidth),
+      state = gridState,
+      modifier = Modifier.fillMaxSize(),
+      contentPadding = PaddingValues(gutter),
+      horizontalArrangement = Arrangement.spacedBy(spacing.s12),
+      verticalArrangement = Arrangement.spacedBy(spacing.s12),
+    ) {
+      browseHeaderItems(state, onWorkbench, searchFocus, onBack, onIntent)
+      browseFeedItems(state, onWorkbench, fetchAvatar, onIntent)
+    }
+    JanitorNoticeHost(
+      notice = browseNotice,
+      onConsume = { onIntent(JanitorBrowseIntent.ConsumeNotice(it)) },
+      modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth(),
+    )
   }
 }
 

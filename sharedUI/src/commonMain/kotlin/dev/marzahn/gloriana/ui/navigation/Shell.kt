@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.SnackbarResult
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -31,6 +30,7 @@ import androidx.navigationevent.compose.NavigationBackHandler
 import androidx.navigationevent.compose.rememberNavigationEventState
 import dev.marzahn.gloriana.ui.components.GlorianaSnackbarHost
 import dev.marzahn.gloriana.ui.messages.AppMessages
+import dev.marzahn.gloriana.ui.messages.show
 import dev.marzahn.gloriana.ui.setup.FirstSetupScreen
 import dev.marzahn.gloriana.ui.setup.SetupGate
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
@@ -215,10 +215,7 @@ private fun DestinationContent(
 private fun MessagesHost(messages: AppMessages, navigator: ShellNavigator, modifier: Modifier = Modifier) {
   val hostState = remember { SnackbarHostState() }
   LaunchedEffect(messages, navigator) {
-    messages.messages.collect { message ->
-      val result = hostState.showSnackbar(message.text, message.action?.label)
-      if (result == SnackbarResult.ActionPerformed) message.action?.perform(navigator)
-    }
+    messages.messages.collect { message -> hostState.show(message, navigator) }
   }
   GlorianaSnackbarHost(hostState, modifier)
 }

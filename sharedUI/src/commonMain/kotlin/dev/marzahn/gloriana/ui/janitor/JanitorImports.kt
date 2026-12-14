@@ -1,6 +1,5 @@
 package dev.marzahn.gloriana.ui.janitor
 
-import dev.marzahn.gloriana.logic.app.ApplicationScope
 import dev.marzahn.gloriana.logic.characters.AlreadyInLibrary
 import dev.marzahn.gloriana.logic.characters.AlreadyInLibraryAnswer
 import dev.marzahn.gloriana.logic.characters.AlreadyInLibraryQuestion
@@ -34,7 +33,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.getString
 import kotlin.uuid.Uuid
 
@@ -53,7 +51,11 @@ sealed interface JanitorImportError {
 private data class JanitorViewPresence(
   val browseVisible: Boolean = false,
   val openPreviewId: String? = null,
-)
+) {
+  val hostsNotices: Boolean get() = browseVisible
+
+  fun showsPreviewOf(cardId: String): Boolean = browseVisible && openPreviewId == cardId
+}
 
 data class JanitorPendingQuestion(
   val question: AlreadyInLibrary,
@@ -65,17 +67,22 @@ data class JanitorFailedImport(
   val error: JanitorImportError,
 )
 
+data class JanitorNotice(
+  val id: Uuid,
+  val message: AppMessage,
+)
+
 data class JanitorImportState(
   val runningCardId: String? = null,
   val question: JanitorPendingQuestion? = null,
   val failure: JanitorFailedImport? = null,
   val reopenPreviewCard: JanitorResult? = null,
+  val notice: JanitorNotice? = null,
 )
 
 class JanitorImports(
   private val client: JanitorClient,
   private val runner: TaskRunner,
-  private val scope: ApplicationScope,
   private val messages: AppMessages,
   private val activeImports: ActiveImports,
   private val coordinator: JanitorSessionCoordinator,
@@ -90,10 +97,19 @@ class JanitorImports(
 
   fun setBrowseVisible(visible: Boolean) {
     viewPresence.update { it.copy(browseVisible = visible) }
+    if (!visible) mutableState.update { it.copy(notice = null) }
   }
 
   fun setOpenPreview(cardId: String?) {
+    val previous = viewPresence.value.openPreviewId
     viewPresence.update { it.copy(openPreviewId = cardId) }
+    if (cardId != previous) mutableState.update { it.copy(notice = null) }
+  }
+
+  fun consumeNotice(id: Uuid) {
+    mutableState.update { state ->
+      if (state.notice?.id == id) state.copy(notice = null) else state
+    }
   }
 
   fun consumeReopenPreview() {
@@ -112,7 +128,7 @@ class JanitorImports(
 
   fun start(card: JanitorResult): Boolean {
     val lease = activeImports.claim(RunningImport.Janitor, reentrant = false) ?: return false
-    mutableState.update { it.copy(runningCardId = card.id, failure = null) }
+    mutableState.update { it.copy(runningCardId = card.id, failure = null, notice = null) }
     val notice = MutableStateFlow<TaskNotice>(
       TaskNotice.Import(TaskProgress(done = 0, of = 1), needsAnswer = false, source = ImportSource.Characters),
     )
@@ -165,40 +181,26 @@ class JanitorImports(
   private suspend fun handleOutcome(card: JanitorResult, outcome: JanitorImportOutcome) {
     when (outcome) {
       is JanitorImportOutcome.Failed -> recordFailure(card, outcome.failure.toImportError())
-      is JanitorImportOutcome.Completed -> when (val result = outcome.result) {
-        is FileImportResult.Imported ->
-          announceSuccess(card.name, result.id, updated = false, outcome.leftoverChatOnAccount)
-        is FileImportResult.Updated ->
-          announceSuccess(card.name, result.id, updated = true, outcome.leftoverChatOnAccount)
-        FileImportResult.LeftOut -> Unit
-        is FileImportResult.Failed -> recordFailure(card, result.reason.toImportError())
+      is JanitorImportOutcome.Completed -> {
+        val (id, updated) = when (val result = outcome.result) {
+          is FileImportResult.Imported -> result.id to false
+          is FileImportResult.Updated -> result.id to true
+          FileImportResult.LeftOut -> return
+          is FileImportResult.Failed -> {
+            recordFailure(card, result.reason.toImportError())
+            return
+          }
+        }
+        announce(importedMessage(card.name, id, updated, outcome.leftoverChatOnAccount))
       }
     }
-  }
-
-  private suspend fun announceSuccess(name: String, id: Uuid, updated: Boolean, leftoverChat: Boolean) {
-    val textRes = when {
-      updated && leftoverChat -> Res.string.janitor_updated_leftover_snack
-      updated -> Res.string.janitor_updated_snack
-      leftoverChat -> Res.string.janitor_imported_leftover_snack
-      else -> Res.string.janitor_imported_snack
-    }
-    messages.show(
-      AppMessage(
-        text = getString(textRes, name),
-        action = MessageAction(getString(Res.string.open)) { navigator ->
-          navigator.openImportedFromJanitor(id)
-        },
-      ),
-    )
   }
 
   private suspend fun recordFailure(card: JanitorResult, error: JanitorImportError) {
     if (error == JanitorImportError.NeedsSignIn) coordinator.signOut()
     mutableState.update { it.copy(failure = JanitorFailedImport(card, error)) }
-    val presence = viewPresence.value
-    if (!presence.browseVisible || presence.openPreviewId != card.id) {
-      messages.show(
+    if (!viewPresence.value.showsPreviewOf(card.id)) {
+      announce(
         AppMessage(
           text = getString(Res.string.janitor_import_failed_snack, card.name),
           action = MessageAction(getString(Res.string.open)) { navigator ->
@@ -211,9 +213,28 @@ class JanitorImports(
     }
   }
 
-  fun announceMessage(text: String) {
-    scope.launch { messages.show(AppMessage(text)) }
+  fun announce(message: AppMessage) {
+    if (viewPresence.value.hostsNotices) {
+      mutableState.update { it.copy(notice = JanitorNotice(Uuid.random(), message)) }
+    } else {
+      messages.show(message)
+    }
   }
+}
+
+private suspend fun importedMessage(name: String, id: Uuid, updated: Boolean, leftoverChat: Boolean): AppMessage {
+  val textRes = when {
+    updated && leftoverChat -> Res.string.janitor_updated_leftover_snack
+    updated -> Res.string.janitor_updated_snack
+    leftoverChat -> Res.string.janitor_imported_leftover_snack
+    else -> Res.string.janitor_imported_snack
+  }
+  return AppMessage(
+    text = getString(textRes, name),
+    action = MessageAction(getString(Res.string.open)) { navigator ->
+      navigator.openImportedFromJanitor(id)
+    },
+  )
 }
 
 private fun importNotice(needsAnswer: Boolean): TaskNotice =
