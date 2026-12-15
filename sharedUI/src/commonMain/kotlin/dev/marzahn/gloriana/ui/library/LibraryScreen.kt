@@ -46,16 +46,18 @@ import dev.marzahn.gloriana.ui.lorebooks.LorebooksLibrary
 import dev.marzahn.gloriana.ui.navigation.LibraryKind
 import dev.marzahn.gloriana.ui.navigation.LocalShellNavigator
 import dev.marzahn.gloriana.ui.navigation.OpenPagesWhileShown
+import dev.marzahn.gloriana.ui.navigation.TitleCreate
 import dev.marzahn.gloriana.ui.navigation.TopLevelContent
 import dev.marzahn.gloriana.ui.navigation.TopLevelScreen
 import dev.marzahn.gloriana.ui.personas.PersonasLibrary
 import dev.marzahn.gloriana.ui.presets.PresetsLibrary
 import dev.marzahn.gloriana.ui.regexscripts.RegexSetsLibrary
 import dev.marzahn.gloriana.ui.resources.Res
+import dev.marzahn.gloriana.ui.resources.add
 import dev.marzahn.gloriana.ui.resources.characters_error
 import dev.marzahn.gloriana.ui.resources.characters_nothing_picked
 import dev.marzahn.gloriana.ui.resources.characters_nothing_picked_text
-import dev.marzahn.gloriana.ui.resources.create
+import dev.marzahn.gloriana.ui.resources.create_title
 import dev.marzahn.gloriana.ui.resources.ic_add_20
 import dev.marzahn.gloriana.ui.resources.ic_auto_stories
 import dev.marzahn.gloriana.ui.resources.ic_person_add
@@ -206,6 +208,7 @@ internal fun LibraryContent(
     heading = stringResource(Res.string.characters_nothing_picked),
     text = stringResource(Res.string.characters_nothing_picked_text),
   )
+  val addCharacter = TitleCreate(actions.onCreate, label = Res.string.add, description = Res.string.create_title)
   val content = when (state) {
     LibraryState.Empty -> TopLevelContent.Empty(
       EmptyBlock(
@@ -213,23 +216,23 @@ internal fun LibraryContent(
         heading = stringResource(Res.string.library_empty),
         text = stringResource(Res.string.library_empty_text),
         action = EmptyAction(
-          stringResource(Res.string.create),
+          stringResource(Res.string.add),
           Res.drawable.ic_add_20,
           actions.onCreate,
           enabled = true,
         ),
       ),
     )
-    LibraryState.Loading -> TopLevelContent.Items(nothingPicked, onCreate = actions.onCreate) {
+    LibraryState.Loading -> TopLevelContent.Items(nothingPicked, create = addCharacter) {
       Grid { skeletons() }
     }
-    LibraryState.CouldNotLoad -> TopLevelContent.Items(nothingPicked, onCreate = actions.onCreate) {
+    LibraryState.CouldNotLoad -> TopLevelContent.Items(nothingPicked, create = addCharacter) {
       val error = stringResource(Res.string.characters_error)
       Grid { wide("error") { ErrorNote(error, onRetry = actions.onRetry) } }
     }
     is LibraryState.Shown -> TopLevelContent.Items(
       nothingPicked,
-      onCreate = actions.onCreate,
+      create = addCharacter,
       keyHints = KeyHints.Browse.takeIf { state.tiles.isNotEmpty() },
     ) {
       Grid { metrics -> shown(state, metrics, actions, selected) }

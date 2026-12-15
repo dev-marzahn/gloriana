@@ -43,9 +43,11 @@ import dev.marzahn.gloriana.ui.lists.topLevelListPadding
 import dev.marzahn.gloriana.ui.navigation.Destination
 import dev.marzahn.gloriana.ui.navigation.LocalShellNavigator
 import dev.marzahn.gloriana.ui.navigation.SharedItem
+import dev.marzahn.gloriana.ui.navigation.TitleCreate
 import dev.marzahn.gloriana.ui.navigation.TopLevelContent
 import dev.marzahn.gloriana.ui.navigation.TopLevelScreen
 import dev.marzahn.gloriana.ui.resources.Res
+import dev.marzahn.gloriana.ui.resources.create
 import dev.marzahn.gloriana.ui.resources.create_persona
 import dev.marzahn.gloriana.ui.resources.ic_person
 import dev.marzahn.gloriana.ui.resources.library_kind_personas
@@ -107,7 +109,7 @@ internal fun PersonasContent(
   val reorder = list.control(stringResource(Res.string.library_kind_personas), personas.size)
   val content = TopLevelContent.Items(
     nothingPicked,
-    onCreate = actions.onCreate,
+    create = TitleCreate(actions.onCreate, label = Res.string.create, description = Res.string.create_persona),
     reorder = reorder,
     keyHints = list.keyHints(hasItems = personas.isNotEmpty()),
   ) {

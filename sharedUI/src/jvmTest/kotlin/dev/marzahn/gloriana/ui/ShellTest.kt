@@ -39,6 +39,7 @@ import dev.marzahn.gloriana.ui.navigation.Destination
 import dev.marzahn.gloriana.ui.navigation.EscapeKey
 import dev.marzahn.gloriana.ui.navigation.LocalShellNavigator
 import dev.marzahn.gloriana.ui.navigation.ShellNavigator
+import dev.marzahn.gloriana.ui.navigation.TitleCreate
 import dev.marzahn.gloriana.ui.navigation.TopLevelContent
 import dev.marzahn.gloriana.ui.navigation.TopLevelScreen
 import dev.marzahn.gloriana.ui.navigation.WhileRootShown
@@ -47,6 +48,7 @@ import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.app_name
 import dev.marzahn.gloriana.ui.resources.chats_empty_heading
 import dev.marzahn.gloriana.ui.resources.create
+import dev.marzahn.gloriana.ui.resources.create_title
 import dev.marzahn.gloriana.ui.resources.destination_chats
 import dev.marzahn.gloriana.ui.resources.destination_library
 import dev.marzahn.gloriana.ui.resources.destination_settings
@@ -317,7 +319,12 @@ class ShellTest {
 
   private val creatingLibrary: @Composable () -> Unit = {
     val navigator = LocalShellNavigator.current
-    val content = TopLevelContent.Items(nothingPicked, onCreate = { navigator.push(Pushed) }) {}
+    val create = TitleCreate(
+      onClick = { navigator.push(Pushed) },
+      label = Res.string.create,
+      description = Res.string.create_title,
+    )
+    val content = TopLevelContent.Items(nothingPicked, create = create) {}
     TopLevelScreen(Destination.Library, content)
   }
 
@@ -343,7 +350,7 @@ class ShellTest {
   @Test
   fun createSitsInTheTitleRowBelowExpandedAndRunsItsAction() = runComposeUiTest {
     val harness = showApp(400.dp, library = creatingLibrary)
-    onNodeWithText(getString(Res.string.create)).performClick()
+    onNodeWithContentDescription(getString(Res.string.create_title)).performClick()
     waitForIdle()
     onNodeWithText(PUSHED).assertIsDisplayed()
     assertEquals(listOf(Destination.Library.root, Pushed), harness.navigator.stack(Destination.Library))
@@ -352,7 +359,7 @@ class ShellTest {
   @Test
   fun createSitsInTheTopBarOnExpanded() = runComposeUiTest {
     showApp(1000.dp, library = creatingLibrary)
-    val create = onNodeWithText(getString(Res.string.create)).getBoundsInRoot()
+    val create = onNodeWithContentDescription(getString(Res.string.create_title)).getBoundsInRoot()
     assertTrue(create.right > 950.dp && create.bottom < 48.dp, "Create ends the top bar: $create")
   }
 

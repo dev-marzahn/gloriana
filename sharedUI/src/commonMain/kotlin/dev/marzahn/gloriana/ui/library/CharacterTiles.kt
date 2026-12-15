@@ -39,7 +39,7 @@ import dev.marzahn.gloriana.ui.characters.RunningFile
 import dev.marzahn.gloriana.ui.characters.RunningStatus
 import dev.marzahn.gloriana.ui.components.tappable
 import dev.marzahn.gloriana.ui.resources.Res
-import dev.marzahn.gloriana.ui.resources.create
+import dev.marzahn.gloriana.ui.resources.add
 import dev.marzahn.gloriana.ui.resources.ic_add
 import dev.marzahn.gloriana.ui.resources.ic_draft
 import dev.marzahn.gloriana.ui.resources.import_announce
@@ -180,7 +180,7 @@ fun CreateTile(onClick: () -> Unit, modifier: Modifier = Modifier) {
   ) {
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
       Icon(painterResource(Res.drawable.ic_add), null, tint = colors.textMuted)
-      Text(stringResource(Res.string.create), style = GlorianaTheme.type.material.labelLarge, color = colors.textMuted)
+      Text(stringResource(Res.string.add), style = GlorianaTheme.type.material.labelLarge, color = colors.textMuted)
     }
   }
 }

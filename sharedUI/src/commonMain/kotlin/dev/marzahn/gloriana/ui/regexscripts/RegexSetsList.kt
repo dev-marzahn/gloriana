@@ -55,10 +55,11 @@ import dev.marzahn.gloriana.ui.navigation.Destination
 import dev.marzahn.gloriana.ui.navigation.LocalShellNavigator
 import dev.marzahn.gloriana.ui.navigation.OpenPagesWhileShown
 import dev.marzahn.gloriana.ui.navigation.SharedItem
+import dev.marzahn.gloriana.ui.navigation.TitleCreate
 import dev.marzahn.gloriana.ui.navigation.TopLevelContent
 import dev.marzahn.gloriana.ui.navigation.TopLevelScreen
 import dev.marzahn.gloriana.ui.resources.Res
-import dev.marzahn.gloriana.ui.resources.create
+import dev.marzahn.gloriana.ui.resources.add
 import dev.marzahn.gloriana.ui.resources.create_regex_set
 import dev.marzahn.gloriana.ui.resources.ic_add_20
 import dev.marzahn.gloriana.ui.resources.ic_find_replace
@@ -158,7 +159,7 @@ internal fun RegexSetsContent(
         heading = stringResource(Res.string.regex_sets_empty),
         text = stringResource(Res.string.regex_sets_empty_text),
         action = EmptyAction(
-          stringResource(Res.string.create),
+          stringResource(Res.string.add),
           Res.drawable.ic_add_20,
           actions.onCreate,
           enabled = true,
@@ -173,7 +174,7 @@ internal fun RegexSetsContent(
     )
     TopLevelContent.Items(
       nothingPicked,
-      onCreate = actions.onCreate,
+      create = TitleCreate(actions.onCreate, label = Res.string.add, description = Res.string.create_regex_set),
       keyHints = KeyHints.Browse.takeIf { listing is Listing.Loaded && listing.items.isNotEmpty() },
     ) {
       RegexSetRows(listing, importState, actions, shown, focus, exports)

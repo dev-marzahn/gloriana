@@ -60,11 +60,12 @@ import dev.marzahn.gloriana.ui.navigation.Destination
 import dev.marzahn.gloriana.ui.navigation.LocalShellNavigator
 import dev.marzahn.gloriana.ui.navigation.OpenPagesWhileShown
 import dev.marzahn.gloriana.ui.navigation.SharedItem
+import dev.marzahn.gloriana.ui.navigation.TitleCreate
 import dev.marzahn.gloriana.ui.navigation.TopLevelContent
 import dev.marzahn.gloriana.ui.navigation.TopLevelScreen
 import dev.marzahn.gloriana.ui.resources.Res
+import dev.marzahn.gloriana.ui.resources.add
 import dev.marzahn.gloriana.ui.resources.choose_another_file
-import dev.marzahn.gloriana.ui.resources.create
 import dev.marzahn.gloriana.ui.resources.create_preset
 import dev.marzahn.gloriana.ui.resources.ic_add_20
 import dev.marzahn.gloriana.ui.resources.ic_draft
@@ -171,7 +172,7 @@ internal fun PresetsContent(
         heading = stringResource(Res.string.presets_empty),
         text = stringResource(Res.string.presets_empty_text),
         action = EmptyAction(
-          stringResource(Res.string.create),
+          stringResource(Res.string.add),
           Res.drawable.ic_add_20,
           actions.onCreate,
           enabled = true,
@@ -188,7 +189,7 @@ internal fun PresetsContent(
     val reorder = list.control(stringResource(Res.string.library_kind_presets), presets.size)
     TopLevelContent.Items(
       nothingPicked,
-      onCreate = actions.onCreate,
+      create = TitleCreate(actions.onCreate, label = Res.string.add, description = Res.string.create_preset),
       reorder = reorder,
       keyHints = list.keyHints(hasItems = presets.isNotEmpty()),
     ) {
