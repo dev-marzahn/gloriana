@@ -181,10 +181,11 @@ class GenerationStartsTest {
 
     writer.swipe(chat.id, replyId)
 
-    val settled = harness.settled(chat.id)
+    val settled = assertIs<LiveReply.Failed>(harness.settled(chat.id))
     val unreachable = ReplyFailure.Host(ModelApiError.Unreachable)
     val logId = harness.newestLogId(chat.id)
-    assertEquals(LiveReply.Failed(replyId, ReplyKind.Swipe, unreachable, logId), settled)
+    assertEquals(LiveReply.Failed(replyId, ReplyKind.Swipe, unreachable, settled.connection, logId), settled)
+    assertEquals(chat.connectionId, settled.connection.id)
     val failedKept = before.last().copy(swipeCount = 2, failedNewSwipe = SwipeEnd.Failed(logId))
     assertEquals(before.dropLast(1) + failedKept, messages(chat.id))
     assertEquals(1, lastSwipeIndex(replyId))
@@ -345,9 +346,13 @@ class GenerationStartsTest {
 
     writer.continueMessage(chat.id, replyId)
 
-    val settled = harness.settled(chat.id)
+    val settled = assertIs<LiveReply.Failed>(harness.settled(chat.id))
     val unreachable = ReplyFailure.Host(ModelApiError.Unreachable)
-    assertEquals(LiveReply.Failed(replyId, ReplyKind.Continue, unreachable, harness.newestLogId(chat.id)), settled)
+    assertEquals(
+      LiveReply.Failed(replyId, ReplyKind.Continue, unreachable, settled.connection, harness.newestLogId(chat.id)),
+      settled,
+    )
+    assertEquals(chat.connectionId, settled.connection.id)
     assertEquals(before, messages(chat.id))
     assertEquals(0, lastSwipeIndex(replyId))
     assertEquals(emptyList(), drafts())
@@ -394,10 +399,9 @@ class GenerationStartsTest {
 
     impersonations.impersonate(chat.id)
 
-    assertEquals(
-      LiveImpersonation.Failed(ReplyFailure.Host(ModelApiError.Unreachable)),
-      harness.impersonated(chat.id),
-    )
+    val impersonated = assertIs<LiveImpersonation.Failed>(harness.impersonated(chat.id))
+    assertEquals(ReplyFailure.Host(ModelApiError.Unreachable), impersonated.failure)
+    assertEquals(chat.connectionId, impersonated.connection.id)
     assertEquals(before, messages(chat.id))
   }
 

@@ -19,6 +19,9 @@ import dev.marzahn.gloriana.logic.keys.KeyFindings
 import dev.marzahn.gloriana.logic.keys.KeyVault
 import dev.marzahn.gloriana.logic.keys.KeysOpening
 import dev.marzahn.gloriana.logic.keys.VaultState
+import dev.marzahn.gloriana.logic.settings.Appearance
+import dev.marzahn.gloriana.logic.settings.AppearanceFailure
+import dev.marzahn.gloriana.logic.settings.Appearances
 import dev.marzahn.gloriana.logic.settings.JavaScriptLevel
 import dev.marzahn.gloriana.logic.settings.JavaScriptLevelFailure
 import dev.marzahn.gloriana.logic.settings.JavaScriptLevels
@@ -134,6 +137,8 @@ data class SettingsState(
   val rowWork: Map<Uuid, ItemWork> = emptyMap(),
   val focus: ListFocus = ListFocus.None,
   val loadsImages: Boolean = false,
+  val appearance: Appearance = Appearance.Default,
+  val appearanceChoice: ChoiceSheetState<AppearanceFailure>? = null,
   val javaScriptLevel: JavaScriptLevel = JavaScriptLevel.Off,
   val javaScriptGateBlocked: Boolean = false,
   val javaScriptChoice: ChoiceSheetState<JavaScriptLevelFailure>? = null,
@@ -169,6 +174,8 @@ sealed interface SettingsIntent {
 
   data class LoadImages(val allowed: Boolean) : SettingsIntent
 
+  data class AppearanceSheet(val intent: ChoiceSheetIntent<Appearance>) : SettingsIntent
+
   data class JavaScriptSheet(val intent: ChoiceSheetIntent<JavaScriptLevel>) : SettingsIntent
 
   data class StartTabSheet(val intent: ChoiceSheetIntent<StartTab>) : SettingsIntent
@@ -191,6 +198,7 @@ class SettingsViewModel(
   sessions: ConnectionSessions,
   private val messages: AppMessages,
   private val images: ImageLoading,
+  private val appearances: Appearances,
   private val javaScriptLevels: JavaScriptLevels,
   private val javaScriptGate: JavaScriptGate,
   private val startTabs: StartTabs,
@@ -203,6 +211,12 @@ class SettingsViewModel(
   val moves = UserOrderMoves(viewModelScope, repository.order, repository.connections(), Connection::id)
 
   private val source = DefaultedListing(moves, lookup.default(), sessions.storedWork.rowWork)
+
+  private val appearanceController = SingleChoiceController(
+    scope = viewModelScope,
+    current = { state.value.appearance },
+    save = appearances::choose,
+  )
 
   private val startTabController = SingleChoiceController(
     scope = viewModelScope,
@@ -248,6 +262,10 @@ class SettingsViewModel(
         javaScriptGateBlocked = current.javaScriptGateBlocked,
       )
     }.combine(images.allowed) { shown, allowed -> shown.copy(loadsImages = allowed) }
+      .combine(appearances.choice.catch { emit(Appearance.Default) }) { shown, choice ->
+        shown.copy(appearance = choice)
+      }
+      .combine(appearanceController.sheet) { shown, sheet -> shown.copy(appearanceChoice = sheet) }
       .combine(javaScriptLevels.level.catch { emit(JavaScriptLevel.Off) }) { shown, level ->
         shown.copy(javaScriptLevel = level)
       }
@@ -289,15 +307,11 @@ class SettingsViewModel(
       SettingsIntent.AskToStartOver -> startOver(StartOverStep.Confirming)
       SettingsIntent.CancelStartOver -> startOver(StartOverStep.Idle)
       SettingsIntent.ConfirmStartOver -> confirmStartOver()
-      SettingsIntent.AskToUnlock -> unlocking.open { prompt ->
-        session.update { current -> if (current.unlock == null) current.copy(unlock = prompt) else current }
-      }
+      SettingsIntent.AskToUnlock -> askToUnlock()
       is SettingsIntent.Passphrase -> unlocking.on(intent.intent) {}
-      SettingsIntent.Focused -> {
-        commands.deletions.latest.value?.let(commands.deletions::handled)
-        session.update { it.copy(focusFirstRow = false) }
-      }
+      SettingsIntent.Focused -> onFocused()
       is SettingsIntent.LoadImages -> viewModelScope.launch { images.allow(intent.allowed) }
+      is SettingsIntent.AppearanceSheet -> appearanceController.on(intent.intent)
       is SettingsIntent.JavaScriptSheet -> javaScriptController.on(intent.intent)
       is SettingsIntent.StartTabSheet -> startTabController.on(intent.intent)
       is SettingsIntent.StartTavoImport -> tavoImport.start(intent.file)
@@ -309,6 +323,15 @@ class SettingsViewModel(
 
   fun onSettingsShown(shown: Boolean) {
     tavoImport.onSettingsShown(shown)
+  }
+
+  private fun askToUnlock() = unlocking.open { prompt ->
+    session.update { current -> if (current.unlock == null) current.copy(unlock = prompt) else current }
+  }
+
+  private fun onFocused() {
+    commands.deletions.latest.value?.let(commands.deletions::handled)
+    session.update { it.copy(focusFirstRow = false) }
   }
 
   private fun startOver(step: StartOverStep) = session.update { it.copy(startOver = step) }

@@ -1,0 +1,5 @@
+<resources>
+    <style name="Theme.Gloriana" parent="@android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/canvas_light</item>
+    </style>
+</resources>

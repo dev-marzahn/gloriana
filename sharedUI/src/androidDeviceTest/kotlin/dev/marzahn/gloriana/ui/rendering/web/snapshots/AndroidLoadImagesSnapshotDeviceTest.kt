@@ -14,6 +14,7 @@ import dev.marzahn.gloriana.ui.rendering.web.AndroidWebRenderer
 import dev.marzahn.gloriana.ui.rendering.web.AndroidWebViewHardening
 import dev.marzahn.gloriana.ui.rendering.web.AndroidWebViewHardeningTarget
 import dev.marzahn.gloriana.ui.rendering.web.BoundedWebRendererPool
+import dev.marzahn.gloriana.ui.rendering.web.WebRendererPool
 import dev.marzahn.gloriana.ui.rendering.web.HardenedWebChromeClient
 import dev.marzahn.gloriana.ui.rendering.web.JavaScriptGateDecision
 import dev.marzahn.gloriana.ui.rendering.web.JavaScriptGateStatus
@@ -104,7 +105,7 @@ class AndroidLoadImagesSnapshotDeviceTest {
     pngBytes: ByteArray,
     allowImages: AtomicBoolean,
     fetchCalls: AtomicInteger,
-  ): BoundedWebRendererPool<AndroidWebRenderer> = BoundedWebRendererPool(capacity = 1) {
+  ): WebRendererPool<AndroidWebRenderer> = BoundedWebRendererPool(capacity = 1) {
     withContext(Dispatchers.Main.immediate) {
       WebView.enableSlowWholeDocumentDraw()
       val webView = WebView(context)
@@ -121,6 +122,7 @@ class AndroidLoadImagesSnapshotDeviceTest {
       webView.webViewClient = client
       AndroidWebRenderer(
         webView = webView,
+        dark = false,
         client = client,
         evaluateJavaScript = { JavaScriptGateDecision(JavaScriptGateStatus.ProbeFailed) },
         mainDispatcher = Dispatchers.Main.immediate,

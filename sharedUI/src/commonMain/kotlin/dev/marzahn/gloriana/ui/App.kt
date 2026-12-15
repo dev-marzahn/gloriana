@@ -1,6 +1,7 @@
 package dev.marzahn.gloriana.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.WindowInsets
@@ -8,6 +9,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -20,6 +22,8 @@ import androidx.navigation3.runtime.NavEntry
 import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.rememberDecoratedNavEntries
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
+import dev.marzahn.gloriana.logic.settings.Appearance
+import dev.marzahn.gloriana.logic.settings.Appearances
 import dev.marzahn.gloriana.logic.settings.StartTabs
 import dev.marzahn.gloriana.ui.connections.KeysGateBeforeShell
 import dev.marzahn.gloriana.ui.messages.AppMessages
@@ -40,40 +44,59 @@ import dev.marzahn.gloriana.ui.tasks.NoticeTaps
 import dev.marzahn.gloriana.ui.tasks.OpenNoticeTaps
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import dev.marzahn.gloriana.ui.theme.WidthClass
+import kotlinx.coroutines.flow.catch
 import org.koin.compose.koinInject
 import org.koin.compose.navigation3.koinEntryProvider
 import org.koin.core.annotation.KoinExperimentalAPI
 
 @Composable
-fun App(modifier: Modifier = Modifier, escapeKey: EscapeKey = remember { EscapeKey() }) {
+fun App(
+  modifier: Modifier = Modifier,
+  escapeKey: EscapeKey = remember { EscapeKey() },
+  initialAppearance: Appearance = Appearance.Default,
+  systemDark: Boolean = isSystemInDarkTheme(),
+  onAppearanceChange: (Appearance, Boolean) -> Unit = { _, _ -> },
+) {
   val startTabs: StartTabs = koinInject()
+  val appearances: Appearances = koinInject()
   var start by rememberSaveable { mutableStateOf<Destination?>(null) }
+  val appearance by remember(appearances) {
+    appearances.choice.catch { emit(Appearance.Default) }
+  }.collectAsStateWithLifecycle(initialValue = initialAppearance)
   LaunchedEffect(startTabs) {
     if (start == null) start = Destination.of(startTabs.opening())
   }
+  val dark = appearance.isDark(systemDark)
+  SideEffect { onAppearanceChange(appearance, dark) }
   when (val opening = start) {
-    null -> CanvasWhileOpening(modifier)
-    else -> OpenedApp(opening, startTabs, escapeKey, modifier)
+    null -> CanvasWhileOpening(dark, modifier)
+    else -> OpenedApp(opening, startTabs, dark, escapeKey, modifier)
   }
 }
 
 @Composable
-private fun CanvasWhileOpening(modifier: Modifier = Modifier) {
-  ThemedForItsWidth(modifier.fillMaxSize()) {
+private fun CanvasWhileOpening(dark: Boolean, modifier: Modifier = Modifier) {
+  ThemedForItsWidth(dark, modifier.fillMaxSize()) {
     Box(Modifier.fillMaxSize().background(GlorianaTheme.colors.canvas))
   }
 }
 
 @Composable
-private fun ThemedForItsWidth(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+private fun ThemedForItsWidth(dark: Boolean, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
   BoxWithConstraints(modifier) {
-    GlorianaTheme(WidthClass.of(maxWidth), content = content)
+    GlorianaTheme(WidthClass.of(maxWidth), dark = dark, content = content)
   }
 }
 
 @OptIn(KoinExperimentalAPI::class)
 @Composable
-private fun OpenedApp(start: Destination, startTabs: StartTabs, escapeKey: EscapeKey, modifier: Modifier = Modifier) {
+private fun OpenedApp(
+  start: Destination,
+  startTabs: StartTabs,
+  dark: Boolean,
+  escapeKey: EscapeKey,
+  modifier: Modifier = Modifier,
+) {
   val navigator = rememberShellNavigator(start)
   val noticeTaps: NoticeTaps = koinInject()
   val firstSetup: FirstSetup = koinInject()
@@ -84,6 +107,7 @@ private fun OpenedApp(start: Destination, startTabs: StartTabs, escapeKey: Escap
     navigator,
     escapeKey,
     modifier,
+    dark = dark,
     messages = koinInject(),
     quitRequests = koinInject(),
     setupGate = setupGate,
@@ -110,6 +134,7 @@ internal fun GlorianaApp(
   navigator: ShellNavigator,
   escapeKey: EscapeKey,
   modifier: Modifier = Modifier,
+  dark: Boolean = isSystemInDarkTheme(),
   hasSystemBack: Boolean = platformHasSystemBack,
   messages: AppMessages = remember { AppMessages() },
   quitRequests: QuitRequests = remember { QuitRequests() },
@@ -125,7 +150,7 @@ internal fun GlorianaApp(
     rememberDecoratedNavEntries(navigator.stack(destination), decorators, entryProvider)
   }
   CompositionLocalProvider(LocalSafeArea provides safeArea) {
-    ThemedForItsWidth(modifier) {
+    ThemedForItsWidth(dark, modifier) {
       QuitQuestion(navigator, quitRequests)
       beforeShell { Shell(navigator, entries, hasSystemBack, escapeKey, messages, setupGate) }
     }

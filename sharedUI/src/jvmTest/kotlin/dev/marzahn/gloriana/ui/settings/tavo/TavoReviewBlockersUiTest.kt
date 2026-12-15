@@ -3,6 +3,7 @@ package dev.marzahn.gloriana.ui.settings.tavo
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasScrollToNodeAction
@@ -109,7 +110,10 @@ class TavoReviewBlockersUiTest {
         }
         onAllNodes(hasScrollToNodeAction()).onFirst()
           .performScrollToNode(hasText(text(Res.string.tavo_import_title)))
-        assertEquals(2, onAllNodes(hasText("Not while another import runs")).fetchSemanticsNodes().size)
+        val notices = onAllNodes(hasText("Not while another import runs"))
+        notices.assertCountEquals(2)
+        notices[0].assertIsDisplayed()
+        notices[1].assertIsDisplayed()
       }
     } finally {
       releasePreset.countDown()
@@ -136,7 +140,10 @@ class TavoReviewBlockersUiTest {
         }
         onAllNodes(hasScrollToNodeAction()).onFirst()
           .performScrollToNode(hasText(text(Res.string.tavo_import_title)))
-        assertEquals(2, onAllNodes(hasText("Not while another import runs")).fetchSemanticsNodes().size)
+        val notices = onAllNodes(hasText("Not while another import runs"))
+        notices.assertCountEquals(2)
+        notices[0].assertIsDisplayed()
+        notices[1].assertIsDisplayed()
       }
     } finally {
       releaseChar.countDown()

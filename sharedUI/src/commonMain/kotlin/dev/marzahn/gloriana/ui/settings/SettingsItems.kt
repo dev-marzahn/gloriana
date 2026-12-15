@@ -8,6 +8,7 @@ import dev.marzahn.gloriana.ui.resources.settings_group_connections
 import dev.marzahn.gloriana.ui.resources.settings_group_every_connection
 import dev.marzahn.gloriana.ui.resources.settings_group_import
 import dev.marzahn.gloriana.ui.resources.settings_group_keys
+import dev.marzahn.gloriana.ui.resources.settings_group_look
 import dev.marzahn.gloriana.ui.resources.settings_group_opening
 import org.jetbrains.compose.resources.StringResource
 
@@ -45,6 +46,10 @@ internal sealed interface SettingsItem {
 
     data object Passphrase : Row {
       override val key = "passphrase"
+    }
+
+    data object AppearanceRow : Row {
+      override val key = "appearance"
     }
 
     data object LoadImages : Row {
@@ -101,6 +106,8 @@ internal class SettingsRows(state: SettingsState, inPane: Boolean, reordering: B
       add(SettingsItem.Group(Res.string.settings_group_keys))
       add(SettingsItem.Row.Passphrase)
     }
+    add(SettingsItem.Group(Res.string.settings_group_look))
+    add(SettingsItem.Row.AppearanceRow)
     add(SettingsItem.Group(Res.string.settings_group_chats))
     add(SettingsItem.Row.LoadImages)
     add(SettingsItem.Row.JavaScriptLevel)

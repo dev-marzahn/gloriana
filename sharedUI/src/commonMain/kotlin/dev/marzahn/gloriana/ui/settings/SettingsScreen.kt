@@ -108,6 +108,8 @@ import dev.marzahn.gloriana.ui.settings.tavo.TavoBackupFileChoice
 import dev.marzahn.gloriana.ui.settings.tavo.TavoImportRoute
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import dev.marzahn.gloriana.ui.theme.Navigation
+import org.jetbrains.compose.resources.DrawableResource
+import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
@@ -303,43 +305,34 @@ private fun LazyItemScope.Item(scope: ListScope, item: SettingsItem) = with(scop
 @Composable
 private fun ListScope.SettingRowItem(item: SettingsItem.Row) {
   when (item) {
-    SettingsItem.Row.ModelSettings -> DestinationRow(
-      stringResource(Res.string.model_settings),
-      explanationFor(density, Res.string.model_settings_row, Res.string.model_settings_row_short),
-      Res.drawable.ic_tune_20,
-      selected == ModelSettingsRoute,
-      density,
-    ) { actions.onOpen(ModelSettingsRoute) }
-    SettingsItem.Row.Passphrase -> DestinationRow(
-      stringResource(Res.string.passphrase),
-      explanationFor(density, Res.string.passphrase_row, Res.string.passphrase_row_short),
-      Res.drawable.ic_password_20,
-      selected == PassphraseRoute,
-      density,
-    ) { actions.onOpen(PassphraseRoute) }
+    SettingsItem.Row.ModelSettings -> RouteDestinationRow(
+      ModelSettingsRoute, Res.string.model_settings,
+      Res.string.model_settings_row, Res.string.model_settings_row_short, Res.drawable.ic_tune_20,
+    )
+    SettingsItem.Row.Passphrase -> RouteDestinationRow(
+      PassphraseRoute, Res.string.passphrase,
+      Res.string.passphrase_row, Res.string.passphrase_row_short, Res.drawable.ic_password_20,
+    )
+    SettingsItem.Row.AppearanceRow -> AppearanceRow(
+      state.appearance, density, onOpen = { actions.onIntent(SettingsIntent.AppearanceSheet(ChoiceSheetIntent.Open)) },
+    )
     SettingsItem.Row.LoadImages -> LoadImagesRow(state.loadsImages, density) {
       actions.onIntent(SettingsIntent.LoadImages(it))
     }
     SettingsItem.Row.JavaScriptLevel -> JavaScriptLevelRow(
-      state.javaScriptLevel,
-      density,
+      state.javaScriptLevel, density,
       onOpen = { actions.onIntent(SettingsIntent.JavaScriptSheet(ChoiceSheetIntent.Open)) },
     )
     SettingsItem.Row.ShortcutButtons ->
       ShortcutButtonsRow(state.shortcutButtons, selected == ShortcutButtonsRoute, density) {
         actions.onOpen(ShortcutButtonsRoute)
       }
-    SettingsItem.Row.SummarySettings -> DestinationRow(
-      stringResource(Res.string.summary_settings),
-      explanationFor(density, Res.string.summary_settings_row, Res.string.summary_settings_row_short),
-      Res.drawable.ic_summarize_20,
-      selected == SummarySettingsRoute,
-      density,
-    ) { actions.onOpen(SummarySettingsRoute) }
+    SettingsItem.Row.SummarySettings -> RouteDestinationRow(
+      SummarySettingsRoute, Res.string.summary_settings,
+      Res.string.summary_settings_row, Res.string.summary_settings_row_short, Res.drawable.ic_summarize_20,
+    )
     SettingsItem.Row.StartTabRow -> StartTabRow(
-      state.startTab,
-      density,
-      onOpen = { actions.onIntent(SettingsIntent.StartTabSheet(ChoiceSheetIntent.Open)) },
+      state.startTab, density, onOpen = { actions.onIntent(SettingsIntent.StartTabSheet(ChoiceSheetIntent.Open)) },
     )
     SettingsItem.Row.SillyTavernImport -> SillyTavernImportRow(
       status = state.sillyTavernImport,
@@ -356,6 +349,23 @@ private fun ListScope.SettingRowItem(item: SettingsItem.Row) {
       onOpen = { actions.onOpen(TavoImportRoute) },
     )
   }
+}
+
+@Composable
+private fun ListScope.RouteDestinationRow(
+  route: NavKey,
+  title: StringResource,
+  full: StringResource,
+  short: StringResource,
+  icon: DrawableResource,
+) {
+  DestinationRow(
+    stringResource(title),
+    explanationFor(density, full, short),
+    icon,
+    selected == route,
+    density,
+  ) { actions.onOpen(route) }
 }
 
 @Composable

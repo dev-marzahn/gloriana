@@ -59,6 +59,7 @@ internal enum class LiveReleasePolicy {
 @Suppress("TooGenericExceptionCaught")
 internal suspend fun <T : WebRenderer> runPooledLiveSession(
   pool: WebRendererPool<T>,
+  dark: Boolean,
   prepare: suspend (T) -> Unit,
   loadAndAwait: suspend (T) -> Boolean,
   onReady: (T?) -> Unit,
@@ -68,7 +69,7 @@ internal suspend fun <T : WebRenderer> runPooledLiveSession(
 ) {
   onStateChange(LiveWebState.Loading)
   val acquired = try {
-    pool.acquire()
+    pool.acquire(dark)
   } catch (cancelled: CancellationException) {
     throw cancelled
   } catch (_: Throwable) {

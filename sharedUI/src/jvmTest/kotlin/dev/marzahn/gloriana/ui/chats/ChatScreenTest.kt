@@ -200,8 +200,14 @@ class ChatScreenTest {
     assertEquals(1, recorded.retried)
   }
 
-  private fun failedWith(error: ModelApiError, logId: Uuid? = null) =
-    shownMessage(Uuid.random(), false, "", MessageLook.Failed(ReplyFailure.Host(error), logId))
+  private val failedConnection = testConnection()
+
+  private fun failedWith(error: ModelApiError, logId: Uuid? = null) = shownMessage(
+    Uuid.random(),
+    false,
+    "",
+    MessageLook.Failed(FailureReason.Known(ReplyFailure.Host(error), failedConnection), logId),
+  )
 
   private fun said(message: String) = runBlocking { getString(Res.string.host_said, message) }
 
@@ -321,7 +327,12 @@ class ChatScreenTest {
   private val characterReplies = listOf(
     shownMessage(Uuid.random(), byUser = false, text = "Good evening.", look = MessageLook.Complete),
     shownMessage(Uuid.random(), byUser = true, text = "Hello.", look = MessageLook.Complete),
-    shownMessage(Uuid.random(), byUser = false, text = "", look = MessageLook.Failed(failure = null, logId = null)),
+    shownMessage(
+      Uuid.random(),
+      byUser = false,
+      text = "",
+      look = MessageLook.Failed(FailureReason.AfterRestart, logId = null),
+    ),
   )
 
   @Test
@@ -380,7 +391,7 @@ class ChatScreenTest {
     }
     waitForIdle()
 
-    val failed = writing.copy(look = MessageLook.Failed(failure = null, logId = null))
+    val failed = writing.copy(look = MessageLook.Failed(FailureReason.AfterRestart, logId = null))
     ui = ChatUi(ChatPageState.Shown(testChatPage(earlier + failed)), null, null, MessageWorkUi.Idle)
     waitForIdle()
 

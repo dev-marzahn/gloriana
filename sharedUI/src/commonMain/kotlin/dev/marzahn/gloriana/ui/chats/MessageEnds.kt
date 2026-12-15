@@ -65,19 +65,32 @@ internal fun SideFailureBlock(
     is SideFailure.NewSwipe -> FailedRequest.NewSwipe
     is SideFailure.Continue -> FailedRequest.Continue
   }
-  val copy = failureCopy(failure.failure, hadText = false, context.page.connection, request)
+  val copy = failure.reason.copy(hadText = false, context.page.connection, request)
   val retry = Retry(context.page.canGoOn) { context.actions.on(MessageIntent.RetrySide(message.id)) }
-  FailureBlock(copy, context, retry, failure.logId, modifier.widthIn(max = context.maxWidth))
+  FailureBlock(
+    copy,
+    (failure.reason as? FailureReason.Known)?.connection?.id,
+    context,
+    retry,
+    failure.logId,
+    modifier.widthIn(max = context.maxWidth),
+  )
 }
 
 @Composable
 private fun FailedEnd(message: ShownMessage, look: MessageLook.Failed, context: BubbleContext) {
-  val copy = failureCopy(look.failure, message.text.isNotEmpty(), context.page.connection, FailedRequest.Reply)
+  val copy = look.reason.copy(message.text.isNotEmpty(), context.page.connection, FailedRequest.Reply)
   Column {
     if (message.text.isNotEmpty()) {
       HorizontalDivider(Modifier.padding(vertical = GlorianaTheme.spacing.s8), 1.dp, GlorianaTheme.colors.dangerBorder)
     }
-    FailureBlock(copy, context, Retry(message.id == context.page.retryable, context.actions.onRetry), look.logId)
+    FailureBlock(
+      copy,
+      (look.reason as? FailureReason.Known)?.connection?.id,
+      context,
+      Retry(message.id == context.page.retryable, context.actions.onRetry),
+      look.logId,
+    )
   }
 }
 
@@ -86,6 +99,7 @@ private class Retry(val offered: Boolean, val onRetry: () -> Unit)
 @Composable
 private fun FailureBlock(
   copy: FailureCopy,
+  failedConnectionId: Uuid?,
   context: BubbleContext,
   retry: Retry,
   logId: Uuid?,
@@ -93,7 +107,9 @@ private fun FailureBlock(
 ) {
   val colors = GlorianaTheme.colors
   val spacing = GlorianaTheme.spacing
-  val connection = context.page.connection.takeIf { retry.offered && copy.opensConnection }
+  val openConnection = failedConnectionId
+    ?.takeIf { retry.offered && copy.opensConnection }
+    ?.let { id -> context.page.liveConnectionName(id)?.let { name -> id to name } }
   val log = logId?.takeIf { context.page.logs.keeps(it) }
   Column(modifier, verticalArrangement = Arrangement.spacedBy(spacing.s8)) {
     Row(horizontalArrangement = Arrangement.spacedBy(spacing.s8)) {
@@ -110,9 +126,10 @@ private fun FailureBlock(
             onClick = retry.onRetry,
           )
         }
-        if (connection != null) {
-          val label = stringResource(Res.string.open_connection, connection.fields.name)
-          FailureAction(label, Res.drawable.ic_arrow_forward_20) { context.actions.onOpenConnection(connection.id) }
+        if (openConnection != null) {
+          val (id, name) = openConnection
+          val label = stringResource(Res.string.open_connection, name)
+          FailureAction(label, Res.drawable.ic_arrow_forward_20) { context.actions.onOpenConnection(id) }
         }
         if (log != null) {
           FailureAction(stringResource(Res.string.see_the_log), Res.drawable.ic_receipt_long) {

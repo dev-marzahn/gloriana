@@ -18,6 +18,14 @@ internal fun SettingsSheets(state: SettingsState, pageInDetail: Uuid?, onIntent:
       onDismiss = { onIntent(SettingsIntent.CancelStartOver) },
     )
   }
+  state.appearanceChoice?.let { choice ->
+    AppearanceChoiceSheet(
+      current = state.appearance,
+      choice = choice,
+      onPick = { onIntent(SettingsIntent.AppearanceSheet(ChoiceSheetIntent.Pick(it))) },
+      onDismiss = { onIntent(SettingsIntent.AppearanceSheet(ChoiceSheetIntent.Close)) },
+    )
+  }
   state.startTabChoice?.let { choice ->
     StartTabChoiceSheet(
       current = state.startTab,

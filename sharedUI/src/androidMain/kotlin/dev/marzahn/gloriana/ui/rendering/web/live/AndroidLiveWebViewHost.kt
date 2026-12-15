@@ -45,6 +45,7 @@ class AndroidLiveWebViewHost(
     LaunchedEffect(request) {
       runPooledLiveSession(
         pool = pool,
+        dark = request.environment.theme.dark,
         prepare = { renderer -> prepareLiveWebView(renderer.webView) },
         loadAndAwait = { renderer ->
           renderer.loadAndAwaitFinished(

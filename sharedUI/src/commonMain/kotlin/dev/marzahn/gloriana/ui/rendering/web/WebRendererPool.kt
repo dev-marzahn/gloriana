@@ -25,7 +25,7 @@ interface WebRenderer {
 interface WebRendererPool<T : WebRenderer> {
   val capacity: Int
 
-  suspend fun acquire(): T
+  suspend fun acquire(dark: Boolean = false): T
 
   suspend fun release(renderer: T)
 
@@ -34,8 +34,11 @@ interface WebRendererPool<T : WebRenderer> {
   suspend fun close()
 }
 
-suspend inline fun <T : WebRenderer, R> WebRendererPool<T>.useRenderer(block: (T) -> R): R {
-  val renderer = acquire()
+suspend inline fun <T : WebRenderer, R> WebRendererPool<T>.useRenderer(
+  dark: Boolean = false,
+  block: (T) -> R,
+): R {
+  val renderer = acquire(dark)
   return try {
     block(renderer)
   } finally {
@@ -45,8 +48,15 @@ suspend inline fun <T : WebRenderer, R> WebRendererPool<T>.useRenderer(block: (T
 
 class BoundedWebRendererPool<T : WebRenderer>(
   override val capacity: Int,
-  private val create: suspend () -> T,
+  private val matches: (T, Boolean) -> Boolean,
+  private val create: suspend (dark: Boolean) -> T,
 ) : WebRendererPool<T> {
+  constructor(capacity: Int, create: suspend () -> T) : this(
+    capacity = capacity,
+    matches = { _, _ -> true },
+    create = { create() },
+  )
+
   init {
     require(capacity > 0) { "Pool capacity must be positive" }
   }
@@ -57,26 +67,38 @@ class BoundedWebRendererPool<T : WebRenderer>(
   private val inUse = LinkedHashSet<T>()
   private var closed = false
 
-  override suspend fun acquire(): T {
+  override suspend fun acquire(dark: Boolean): T {
     permits.acquire()
-    val reused = lock.withLock {
+    val (reused, stale) = lock.withLock {
       if (closed) {
         permits.release()
         error("WebRendererPool is closed")
       }
-      val existing = available.removeFirstOrNull()
-      if (existing != null) {
+      val matchIndex = available.indexOfFirst { matches(it, dark) }
+      if (matchIndex >= 0) {
+        val existing = available.removeAt(matchIndex)
         inUse += existing
+        existing to null
+      } else {
+        null to available.removeFirstOrNull()
       }
-      existing
     }
-    return reused ?: createAndTrack()
+    if (stale != null) {
+      var destroyed = false
+      try {
+        withContext(NonCancellable) { stale.destroy() }
+        destroyed = true
+      } finally {
+        if (!destroyed) permits.release()
+      }
+    }
+    return reused ?: createAndTrack(dark)
   }
 
-  private suspend fun createAndTrack(): T {
+  private suspend fun createAndTrack(dark: Boolean): T {
     var fresh: T? = null
     try {
-      fresh = create()
+      fresh = create(dark)
     } finally {
       if (fresh == null) {
         permits.release()

@@ -10,6 +10,7 @@ import dev.marzahn.gloriana.desktop.di.DesktopJcefLifecycle
 import dev.marzahn.gloriana.desktop.di.desktopAppModule
 import dev.marzahn.gloriana.desktop.janitor.DesktopJanitorSignInProcesses
 import dev.marzahn.gloriana.logic.app.ProblemLog
+import dev.marzahn.gloriana.logic.settings.Appearances
 import dev.marzahn.gloriana.ui.App
 import dev.marzahn.gloriana.ui.navigation.QuitRequests
 import dev.marzahn.gloriana.ui.resources.Res
@@ -105,6 +106,7 @@ fun main() {
   val koin = startKoin { modules(desktopAppModule) }.koin
   val quits = koin.get<QuitRequests>()
   val signInProcesses = koin.get<DesktopJanitorSignInProcesses>()
+  val openingAppearance = runBlocking { koin.get<Appearances>().current() }
   launchDesktopApp(
     jcefLifecycle = koin.get<DesktopJcefLifecycle>(),
     problemLog = koin.get<ProblemLog>(),
@@ -118,7 +120,7 @@ fun main() {
           title = stringResource(Res.string.app_name),
         ) {
           LaunchedEffect(window) { window.minimumSize = MinimumSize.inAwtUnits() }
-          App()
+          App(initialAppearance = openingAppearance)
         }
       }
     },
