@@ -196,6 +196,7 @@ internal fun SettingsContent(
     onCreate = actions.onCreate.takeUnless { empty },
     reorder = reorder,
     keyHints = list.keyHints(hasItems = !list.active || connections.orEmpty().isNotEmpty()),
+    listState = list.listState,
   ) {
     SettingsList(state, actions, selected, rows, list)
   }

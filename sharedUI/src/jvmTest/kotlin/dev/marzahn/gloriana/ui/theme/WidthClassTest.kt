@@ -14,4 +14,11 @@ class WidthClassTest {
     assertEquals(WidthClass.Expanded, WidthClass.of(840.dp))
     assertEquals(WidthClass.Expanded, WidthClass.of(1280.dp))
   }
+
+  @Test
+  fun effectiveTouchTargetIs48dpOnTouchWidthsAndZeroOnExpanded() {
+    assertEquals(48.dp, WidthClass.Compact.effectiveTouchTarget)
+    assertEquals(48.dp, WidthClass.Medium.effectiveTouchTarget)
+    assertEquals(0.dp, WidthClass.Expanded.effectiveTouchTarget)
+  }
 }

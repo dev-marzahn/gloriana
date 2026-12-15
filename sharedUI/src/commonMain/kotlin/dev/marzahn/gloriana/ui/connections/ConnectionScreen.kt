@@ -56,7 +56,7 @@ import dev.marzahn.gloriana.ui.resources.discard_title
 import dev.marzahn.gloriana.ui.resources.followed_by_dot
 import dev.marzahn.gloriana.ui.resources.ic_check_circle_20
 import dev.marzahn.gloriana.ui.resources.ic_hub
-import dev.marzahn.gloriana.ui.resources.ic_network_check_20
+import dev.marzahn.gloriana.ui.resources.ic_science_20
 import dev.marzahn.gloriana.ui.resources.new_connection
 import dev.marzahn.gloriana.ui.resources.not_saved_yet
 import dev.marzahn.gloriana.ui.resources.quit_name_new_connection
@@ -217,7 +217,7 @@ private fun ActionsRow(page: ConnectionPageState.Shown, onIntent: (PageIntent) -
     GlorianaButton(
       stringResource(if (testing) Res.string.testing else Res.string.test),
       { onIntent(PageIntent.Test) },
-      icon = Res.drawable.ic_network_check_20,
+      icon = Res.drawable.ic_science_20,
       enabled = page.isIdle,
       running = testing,
     )

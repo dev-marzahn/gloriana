@@ -33,28 +33,25 @@ data class SliderScale(val range: ClosedFloatingPointRange<Double>, val step: Sl
 
   fun atFraction(fraction: Float): Double = snapped(range.start + fraction.coerceIn(0f, 1f) * span)
 
-  fun moved(value: Double?, move: SliderMove): Double? {
-    if (value == null) return movedFromNotSent(move)
-    val at = value.coerceIn(range)
-    val atStart = at <= range.start
-    return when (move) {
-      SliderMove.StepUp -> snapped(at + step.size)
-      SliderMove.StepDown -> if (atStart) null else snapped(at - step.size)
-      SliderMove.PageUp -> snapped(at + page)
-      SliderMove.PageDown -> if (atStart) null else snapped(at - page)
-      SliderMove.ToNotSent -> null
-      SliderMove.ToTop -> range.endInclusive
-    }
+  fun moved(value: Double?, move: SliderMove): Double =
+    if (value == null) movedFromNotSent(move) else movedFromValue(value.coerceIn(range), move)
+
+  private fun movedFromValue(at: Double, move: SliderMove): Double = when (move) {
+    SliderMove.StepUp -> snapped(at + step.size)
+    SliderMove.StepDown -> snapped(at - step.size)
+    SliderMove.PageUp -> snapped(at + page)
+    SliderMove.PageDown -> snapped(at - page)
+    SliderMove.ToStart -> range.start
+    SliderMove.ToTop -> range.endInclusive
   }
 
-  private fun movedFromNotSent(move: SliderMove): Double? = when (move) {
-    SliderMove.StepUp -> range.start
+  private fun movedFromNotSent(move: SliderMove): Double = when (move) {
+    SliderMove.StepUp, SliderMove.StepDown, SliderMove.ToStart, SliderMove.PageDown -> range.start
     SliderMove.PageUp -> snapped(range.start + page)
     SliderMove.ToTop -> range.endInclusive
-    SliderMove.StepDown, SliderMove.PageDown, SliderMove.ToNotSent -> null
   }
 
   private fun onGrid(raw: Double): Double = (raw * step.perUnit).roundToLong().toDouble() / step.perUnit
 }
 
-enum class SliderMove { StepUp, StepDown, PageUp, PageDown, ToNotSent, ToTop }
+enum class SliderMove { StepUp, StepDown, PageUp, PageDown, ToStart, ToTop }

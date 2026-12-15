@@ -71,6 +71,7 @@ import dev.marzahn.gloriana.ui.regexscripts.RegexSetImportState
 import dev.marzahn.gloriana.ui.regexscripts.RegexSetsActions
 import dev.marzahn.gloriana.ui.regexscripts.RegexSetsContent
 import dev.marzahn.gloriana.ui.resources.Res
+import dev.marzahn.gloriana.ui.resources.connections_empty
 import dev.marzahn.gloriana.ui.resources.create
 import dev.marzahn.gloriana.ui.resources.destination_chats
 import dev.marzahn.gloriana.ui.resources.destination_library
@@ -399,14 +400,23 @@ class TopLevelScreenTest {
     }
 
     val titleText = string(Res.string.destination_settings)
+    val topRowText = string(Res.string.connections_empty)
     val bottomRowText = string(Res.string.tavo_import_row)
     val initialTitle = onNodeWithText(titleText).getBoundsInRoot()
+
+    onNodeWithTag(PINNED_HEADER_SEPARATOR_TAG).assertDoesNotExist()
 
     onNode(verticalScrollable).performScrollToNode(hasText(bottomRowText))
     waitForIdle()
 
     onNodeWithText(bottomRowText).assertIsDisplayed()
+    onNodeWithTag(PINNED_HEADER_SEPARATOR_TAG).assertIsDisplayed()
     assertEquals(initialTitle, onNodeWithText(titleText).assertIsDisplayed().getBoundsInRoot())
+
+    onNode(verticalScrollable).performScrollToNode(hasText(topRowText))
+    waitForIdle()
+
+    onNodeWithTag(PINNED_HEADER_SEPARATOR_TAG).assertDoesNotExist()
   }
 
   @Test
@@ -565,7 +575,7 @@ class TopLevelScreenTest {
     val WORKBENCH_WIDTH = 1000.dp
     val WIDE_WORKBENCH_WIDTH = 1331.dp
     val WORKBENCH_TOP_BAR_MAX = 48.dp
-    val KIND_PICKER_BOTTOM_GAP = 8.dp
+    val KIND_PICKER_BOTTOM_GAP = 12.dp
     val REORDER_HINT_BOTTOM_GAP = 8.dp
     val GRID_TOP_GAP = 8.dp
     const val ITEM_COUNT = 30
