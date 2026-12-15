@@ -1,0 +1,98 @@
+{
+  "firstRun": false,
+  "username": "Rowan",
+  "user_avatar": "persona-rowan.png",
+  "main_api": "openai",
+  "power_user": {
+    "personas": {
+      "persona-rowan.png": "Rowan",
+      "persona-sage.png": "Sage"
+    },
+    "persona_descriptions": {
+      "persona-rowan.png": {
+        "description": "A quiet archivist carrying a brass notebook.",
+        "position": 0,
+        "depth": 2,
+        "role": 0,
+        "lorebook": "",
+        "title": "Archivist"
+      },
+      "persona-sage.png": {
+        "description": "A travelling botanist sketching coastal ferns.",
+        "position": 0,
+        "depth": 2,
+        "role": 0,
+        "lorebook": "",
+        "title": "Botanist"
+      }
+    },
+    "default_persona": "persona-rowan.png"
+  },
+  "tags": [
+    {
+      "id": "1700000000001",
+      "name": "Harbor",
+      "color": "rgba(45, 92, 130, 1)"
+    },
+    {
+      "id": "1700000000002",
+      "name": "Navigator",
+      "color": "rgba(62, 118, 94, 1)"
+    },
+    {
+      "id": "1700000000003",
+      "name": "Archive",
+      "color": "rgba(112, 74, 52, 1)"
+    }
+  ],
+  "tag_map": {
+    "Alden.png": [
+      "1700000000001",
+      "1700000000002"
+    ],
+    "Bryn.png": [
+      "1700000000002"
+    ],
+    "Cael.png": [
+      "1700000000003"
+    ]
+  },
+  "extension_settings": {
+    "regex": [
+      {
+        "id": "st-regex-01",
+        "scriptName": "Collapse double spaces",
+        "findRegex": "/  +/g",
+        "replaceString": " ",
+        "trimStrings": [],
+        "placement": [
+          2
+        ],
+        "disabled": false,
+        "markdownOnly": true,
+        "promptOnly": false,
+        "runOnEdit": false,
+        "substituteRegex": 0,
+        "minDepth": null,
+        "maxDepth": null
+      },
+      {
+        "id": "st-regex-02",
+        "scriptName": "Normalize dashes",
+        "findRegex": "/--/g",
+        "replaceString": "—",
+        "trimStrings": [],
+        "placement": [
+          2
+        ],
+        "disabled": false,
+        "markdownOnly": true,
+        "promptOnly": false,
+        "runOnEdit": false,
+        "substituteRegex": 0,
+        "minDepth": null,
+        "maxDepth": null
+      }
+    ]
+  }
+}

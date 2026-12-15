@@ -2,6 +2,9 @@ package dev.marzahn.gloriana.ui.settings
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import dev.marzahn.gloriana.logic.bulkimport.BulkImportSource
+import dev.marzahn.gloriana.logic.bulkimport.BulkSourceKind
+import dev.marzahn.gloriana.logic.bulkimport.PickedFolder
 import dev.marzahn.gloriana.logic.connection.Connection
 import dev.marzahn.gloriana.logic.connection.ConnectionLookup
 import dev.marzahn.gloriana.logic.connection.ConnectionRepository
@@ -24,9 +27,10 @@ import dev.marzahn.gloriana.logic.settings.StartTabFailure
 import dev.marzahn.gloriana.logic.settings.StartTabs
 import dev.marzahn.gloriana.logic.shortcuts.ShortcutButton
 import dev.marzahn.gloriana.logic.shortcuts.ShortcutButtons
-import dev.marzahn.gloriana.logic.importing.ImportOutcome
 import dev.marzahn.gloriana.logic.importing.ImportTaskState
-import dev.marzahn.gloriana.logic.tavo.TavoBackupImportOutcome
+import dev.marzahn.gloriana.logic.importing.reportOrNull
+import dev.marzahn.gloriana.ui.bulkimport.BulkImportCoordinator
+import dev.marzahn.gloriana.ui.bulkimport.BulkImportOrigin
 import dev.marzahn.gloriana.ui.connections.ConnectionCommands
 import dev.marzahn.gloriana.ui.connections.ConnectionSessions
 import dev.marzahn.gloriana.ui.connections.PassphraseIntent
@@ -105,18 +109,18 @@ sealed interface KeysNote {
 
 data class StartOverSheet(val holding: Int?, val erasing: Boolean)
 
-sealed interface TavoImportRowState {
-  data object Idle : TavoImportRowState
+sealed interface ImportRowState {
+  data object Idle : ImportRowState
 
-  data object Disabled : TavoImportRowState
+  data object Disabled : ImportRowState
 
-  data object Reading : TavoImportRowState
+  data object Reading : ImportRowState
 
-  data class Running(val done: Int, val of: Int) : TavoImportRowState
+  data class Running(val done: Int, val of: Int) : ImportRowState
 
-  data class Finished(val imported: Int, val skipped: Int, val failed: Int) : TavoImportRowState
+  data class Finished(val imported: Int, val skipped: Int, val failed: Int) : ImportRowState
 
-  data object FinishedFailed : TavoImportRowState
+  data object FinishedFailed : ImportRowState
 }
 
 data class SettingsState(
@@ -136,7 +140,8 @@ data class SettingsState(
   val shortcutButtons: Int? = null,
   val startTab: StartTab = StartTab.Default,
   val startTabChoice: ChoiceSheetState<StartTabFailure>? = null,
-  val tavoImport: TavoImportRowState = TavoImportRowState.Idle,
+  val sillyTavernImport: ImportRowState = ImportRowState.Idle,
+  val tavoImport: ImportRowState = ImportRowState.Idle,
 )
 
 sealed interface ListFocus {
@@ -191,6 +196,7 @@ class SettingsViewModel(
   private val startTabs: StartTabs,
   shortcuts: ShortcutButtons,
   private val tavoImport: TavoImportCoordinator,
+  private val bulkImport: BulkImportCoordinator,
 ) : ViewModel() {
   private val session = MutableStateFlow(SettingsSession())
 
@@ -250,6 +256,7 @@ class SettingsViewModel(
       .combine(startTabs.choice.catch { emit(StartTab.Default) }) { shown, choice -> shown.copy(startTab = choice) }
       .combine(startTabController.sheet) { shown, sheet -> shown.copy(startTabChoice = sheet) }
       .combine(tavoImport.rowState()) { shown, row -> shown.copy(tavoImport = row) }
+      .combine(bulkImport.sillyTavernRowState()) { shown, row -> shown.copy(sillyTavernImport = row) }
       .stateIn(viewModelScope, WhileCollected, SettingsState())
 
   private val unlocking = UnlockFlow(
@@ -297,6 +304,9 @@ class SettingsViewModel(
     }
   }
 
+  fun startSillyTavernImport(folder: PickedFolder): Boolean =
+    bulkImport.start(BulkImportSource.SillyTavernDataFolder(folder), BulkImportOrigin.Settings)
+
   fun onSettingsShown(shown: Boolean) {
     tavoImport.onSettingsShown(shown)
   }
@@ -335,27 +345,40 @@ class SettingsViewModel(
 private fun ShortcutButtons.count(): Flow<Int?> =
   buttons.map<List<ShortcutButton>, Int?> { it.size }.onStart { emit(null) }.catch { emit(null) }
 
-private fun TavoImportCoordinator.rowState(): Flow<TavoImportRowState> =
+private fun TavoImportCoordinator.rowState(): Flow<ImportRowState> =
   combine(state, otherImportRunning) { current, otherRunning ->
     when (current) {
-      ImportTaskState.Idle -> if (otherRunning) TavoImportRowState.Disabled else TavoImportRowState.Idle
+      ImportTaskState.Idle -> if (otherRunning) ImportRowState.Disabled else ImportRowState.Idle
       is ImportTaskState.Running -> if (current.reading || current.progress.of == 0) {
-        TavoImportRowState.Reading
+        ImportRowState.Reading
       } else {
-        TavoImportRowState.Running(current.progress.done, current.progress.of)
+        ImportRowState.Running(current.progress.done, current.progress.of)
       }
       is ImportTaskState.Finished -> when (val report = current.outcome.reportOrNull()) {
-        null -> TavoImportRowState.FinishedFailed
-        else -> TavoImportRowState.Finished(report.imported.size, report.skipped.size, report.failed.size)
+        null -> ImportRowState.FinishedFailed
+        else -> ImportRowState.Finished(report.imported.size, report.skipped.size, report.failed.size)
       }
     }
   }
 
-private fun TavoBackupImportOutcome.reportOrNull() = when (this) {
-  is ImportOutcome.Completed -> report
-  is ImportOutcome.Cut -> report
-  is ImportOutcome.Failed -> null
-}
+private fun BulkImportCoordinator.sillyTavernRowState(): Flow<ImportRowState> =
+  combine(state, sillyTavernFinished, otherImportRunning) { current, last, otherRunning ->
+    when {
+      current is ImportTaskState.Running && current.meta == BulkSourceKind.SillyTavernDataFolder -> {
+        if (current.reading || current.progress.of == 0) {
+          ImportRowState.Reading
+        } else {
+          ImportRowState.Running(current.progress.done, current.progress.of)
+        }
+      }
+      otherRunning || current is ImportTaskState.Running -> ImportRowState.Disabled
+      last != null -> when (val report = last.outcome.reportOrNull()) {
+        null -> ImportRowState.FinishedFailed
+        else -> ImportRowState.Finished(report.imported.size, report.skipped.size, report.failed.size)
+      }
+      else -> ImportRowState.Idle
+    }
+  }
 
 private fun ConnectionsList.holding(findings: KeyFindings): Int? = when (this) {
   is ConnectionsList.Loaded -> findings.countHolding(rows.map { it.connection })

@@ -111,9 +111,9 @@ class DrawnNoticeTest {
   }
 
   @Test
-  fun `a bulk import shows its source name, file progress and opens the app`() = runTest {
+  fun `a bulk import shows its source name, file progress and opens the bulk import page`() = runTest {
     assertEquals(
-      DrawnNotice("Importing Cards", "2 of 5 files", progress, NoticeTap.App),
+      DrawnNotice("Importing Cards", "2 of 5 files", progress, NoticeTap.BulkImport),
       BackgroundNotice.Import(progress, replyChats = 0, source = ImportSource.Bulk("Cards")).drawn(),
     )
   }
@@ -121,7 +121,7 @@ class DrawnNoticeTest {
   @Test
   fun `a bulk import reading before counts are known says Reading name with no bar`() = runTest {
     assertEquals(
-      DrawnNotice("Importing Cards", "Reading Cards…", progress = null, NoticeTap.App),
+      DrawnNotice("Importing Cards", "Reading Cards…", progress = null, NoticeTap.BulkImport),
       BackgroundNotice.Import(
         TaskProgress(done = 0, of = 0),
         replyChats = 0,
@@ -139,9 +139,9 @@ class DrawnNoticeTest {
   }
 
   @Test
-  fun `a bulk import waiting for an answer opens the app until the bulk screen exists`() = runTest {
+  fun `a bulk import waiting for an answer opens the bulk import page`() = runTest {
     assertEquals(
-      DrawnNotice("An import needs your answer", text = null, progress = null, NoticeTap.App),
+      DrawnNotice("An import needs your answer", text = null, progress = null, NoticeTap.BulkImport),
       BackgroundNotice.ImportNeedsAnswer(ImportSource.Bulk("Cards")).drawn(),
     )
   }

@@ -43,12 +43,21 @@ class ImportProgress<Kind, Report>(
 }
 
 sealed interface ImportOutcome<out Report, out Problem> {
-  data class Completed<out Report>(val report: Report) : ImportOutcome<Report, Nothing>
+  sealed interface WithReport<out Report> : ImportOutcome<Report, Nothing> {
+    val report: Report
+  }
 
-  data class Cut<out Report>(val report: Report) : ImportOutcome<Report, Nothing>
+  data class Completed<out Report>(override val report: Report) : WithReport<Report>
+
+  data class Cut<out Report>(override val report: Report) : WithReport<Report>
 
   data class Failed<out Report, out Problem>(
     val problem: Problem,
     val partialReport: Report? = null,
   ) : ImportOutcome<Report, Problem>
+}
+
+fun <Report, Problem> ImportOutcome<Report, Problem>.reportOrNull(): Report? = when (this) {
+  is ImportOutcome.WithReport -> report
+  is ImportOutcome.Failed -> null
 }

@@ -33,12 +33,16 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import dev.marzahn.gloriana.ui.bulkimport.icon
 import dev.marzahn.gloriana.ui.characters.CharacterPicture
 import dev.marzahn.gloriana.ui.characters.ImportStatusLine
 import dev.marzahn.gloriana.ui.characters.RunningFile
 import dev.marzahn.gloriana.ui.characters.RunningStatus
+import dev.marzahn.gloriana.ui.components.RunningLine
 import dev.marzahn.gloriana.ui.components.tappable
 import dev.marzahn.gloriana.ui.resources.Res
+import dev.marzahn.gloriana.ui.resources.bulk_tile_progress
+import dev.marzahn.gloriana.ui.resources.bulk_tile_reading
 import dev.marzahn.gloriana.ui.resources.create
 import dev.marzahn.gloriana.ui.resources.ic_add
 import dev.marzahn.gloriana.ui.resources.ic_draft
@@ -155,6 +159,42 @@ fun RunningTileView(file: RunningFile, metrics: TileMetrics, onChoose: () -> Uni
       )
       Spacer(Modifier.height(GlorianaTheme.spacing.s6 / 2))
       ImportStatusLine(file.status, onChoose)
+    }
+  }
+}
+
+@Composable
+fun BulkRunningTileView(
+  tile: BulkRunningTile,
+  metrics: TileMetrics,
+  onClick: () -> Unit,
+  modifier: Modifier = Modifier,
+) {
+  val colors = GlorianaTheme.colors
+  val shape = GlorianaTheme.shapes.control
+  val icon = tile.sourceKind.icon
+  val status = if (tile.reading || tile.total == 0) {
+    stringResource(Res.string.bulk_tile_reading)
+  } else {
+    stringResource(Res.string.bulk_tile_progress, tile.done, tile.total)
+  }
+  TileFrame(modifier.background(colors.surface2).tappable(shape, onClick = onClick)) {
+    Icon(
+      painterResource(icon),
+      null,
+      Modifier.align(Alignment.TopCenter).padding(top = DraftIconSize).size(DraftIconSize),
+      tint = colors.textSubtle,
+    )
+    Column(Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(metrics.textInset)) {
+      Text(
+        tile.sourceName,
+        style = GlorianaTheme.type.material.titleSmall,
+        color = colors.text,
+        maxLines = 2,
+        overflow = TextOverflow.Ellipsis,
+      )
+      Spacer(Modifier.height(GlorianaTheme.spacing.s6 / 2))
+      RunningLine(status)
     }
   }
 }

@@ -1,5 +1,8 @@
 package dev.marzahn.gloriana.ui.library
 
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.AnnotatedString
@@ -8,14 +11,24 @@ import dev.marzahn.gloriana.logic.characters.ImportFailure
 import dev.marzahn.gloriana.logic.characters.SizeLimit
 import dev.marzahn.gloriana.ui.characters.FailedFile
 import dev.marzahn.gloriana.ui.characters.ImportNote
+import dev.marzahn.gloriana.ui.components.ButtonKind
+import dev.marzahn.gloriana.ui.components.GlorianaButton
+import dev.marzahn.gloriana.ui.components.InfoCard
 import dev.marzahn.gloriana.ui.components.NoteCard
 import dev.marzahn.gloriana.ui.components.NoteLine
 import dev.marzahn.gloriana.ui.components.boldThenPlain
 import dev.marzahn.gloriana.ui.files.GatedImportButton
 import dev.marzahn.gloriana.ui.resources.Res
+import dev.marzahn.gloriana.ui.resources.bulk_count_files_failed
+import dev.marzahn.gloriana.ui.resources.bulk_library_note
+import dev.marzahn.gloriana.ui.resources.bulk_library_note_failed
+import dev.marzahn.gloriana.ui.resources.bulk_see_result
+import dev.marzahn.gloriana.ui.resources.ic_info_20
 import dev.marzahn.gloriana.ui.resources.import_choose_again
 import dev.marzahn.gloriana.ui.resources.import_choose_another
 import dev.marzahn.gloriana.ui.resources.import_choose_others
+import dev.marzahn.gloriana.ui.resources.import_count_imported
+import dev.marzahn.gloriana.ui.resources.import_count_skipped
 import dev.marzahn.gloriana.ui.resources.import_failed_all
 import dev.marzahn.gloriana.ui.resources.import_failed_some
 import dev.marzahn.gloriana.ui.resources.import_timed_out
@@ -36,6 +49,7 @@ import dev.marzahn.gloriana.ui.resources.reason_too_large_card
 import dev.marzahn.gloriana.ui.resources.reason_too_large_items
 import dev.marzahn.gloriana.ui.resources.reason_too_large_unpacked
 import dev.marzahn.gloriana.ui.resources.reason_unsafe
+import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
@@ -104,6 +118,44 @@ fun ImportNoteCard(
       note.cutOff.forEach { NoteLine(AnnotatedString(it)) }
       note.failures.forEach { NoteLine(failureMessage(it, headlineBold = false)) }
       GatedImportButton(stringResource(Res.string.import_choose_again), onChoose, disabled = importDisabled)
+    }
+  }
+}
+
+@Composable
+fun BulkLibraryNoteCard(
+  note: BulkLibraryNote,
+  onSeeResult: () -> Unit,
+  onDismiss: () -> Unit,
+  modifier: Modifier = Modifier,
+) {
+  val buttonLabel = stringResource(Res.string.bulk_see_result)
+  when (note) {
+    is BulkLibraryNote.Failed -> NoteCard(modifier, onDismiss) {
+      NoteLine(AnnotatedString(stringResource(Res.string.bulk_library_note_failed, note.sourceName)))
+      GlorianaButton(buttonLabel, onSeeResult, kind = ButtonKind.Secondary)
+    }
+    is BulkLibraryNote.Completed -> {
+      val text = stringResource(
+        Res.string.bulk_library_note,
+        note.sourceName,
+        pluralStringResource(Res.plurals.import_count_imported, note.imported, note.imported),
+        pluralStringResource(Res.plurals.import_count_skipped, note.skipped, note.skipped),
+        pluralStringResource(Res.plurals.bulk_count_files_failed, note.failed, note.failed),
+      )
+      if (note.failed > 0) {
+        NoteCard(modifier, onDismiss) {
+          NoteLine(AnnotatedString(text))
+          GlorianaButton(buttonLabel, onSeeResult, kind = ButtonKind.Secondary)
+        }
+      } else {
+        InfoCard(Res.drawable.ic_info_20, modifier, onDismiss = onDismiss) {
+          Column(verticalArrangement = Arrangement.spacedBy(GlorianaTheme.spacing.s8)) {
+            Text(text, style = GlorianaTheme.type.material.bodyMedium, color = GlorianaTheme.colors.textMuted)
+            GlorianaButton(buttonLabel, onSeeResult, kind = ButtonKind.Secondary)
+          }
+        }
+      }
     }
   }
 }

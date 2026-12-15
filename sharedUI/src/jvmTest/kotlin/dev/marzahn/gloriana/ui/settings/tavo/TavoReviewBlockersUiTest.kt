@@ -109,7 +109,7 @@ class TavoReviewBlockersUiTest {
         }
         onAllNodes(hasScrollToNodeAction()).onFirst()
           .performScrollToNode(hasText(text(Res.string.tavo_import_title)))
-        onNodeWithText("Not while another import runs").assertIsDisplayed()
+        assertEquals(2, onAllNodes(hasText("Not while another import runs")).fetchSemanticsNodes().size)
       }
     } finally {
       releasePreset.countDown()
@@ -136,7 +136,7 @@ class TavoReviewBlockersUiTest {
         }
         onAllNodes(hasScrollToNodeAction()).onFirst()
           .performScrollToNode(hasText(text(Res.string.tavo_import_title)))
-        onNodeWithText("Not while another import runs").assertIsDisplayed()
+        assertEquals(2, onAllNodes(hasText("Not while another import runs")).fetchSemanticsNodes().size)
       }
     } finally {
       releaseChar.countDown()
@@ -180,7 +180,7 @@ class TavoReviewBlockersUiTest {
         waitUntil(timeoutMillis = WAIT_MILLIS) {
           onAllNodes(hasText("Import Character Cards")).fetchSemanticsNodes().isNotEmpty()
         }
-        onNodeWithText("Not while another import runs").assertIsDisplayed()
+        assertEquals(3, onAllNodes(hasText("Not while another import runs")).fetchSemanticsNodes().size)
       }
 
       runComposeUiTest {

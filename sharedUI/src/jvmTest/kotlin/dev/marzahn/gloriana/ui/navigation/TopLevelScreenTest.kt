@@ -391,7 +391,13 @@ class TopLevelScreenTest {
     show(WidthClass.Compact, PHONE_WIDTH, height = SHORT_PHONE_HEIGHT) {
       SettingsContent(
         state = SettingsState(ConnectionsList.Loaded(emptyList())),
-        actions = SettingsActions(onOpen = {}, onCreate = {}, onIntent = {}, onPickTavoBackup = {}),
+        actions = SettingsActions(
+          onOpen = {},
+          onCreate = {},
+          onIntent = {},
+          onPickTavoBackup = {},
+          onPickSillyTavern = {},
+        ),
         selected = null,
         rows = RowsShown.None,
         moves = rememberUnstoredMoves(),

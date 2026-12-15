@@ -1,0 +1,125 @@
+<resources>
+    <string name="create_import_folder">Import a folder</string>
+    <string name="create_import_folder_text">Character Cards, Lorebooks, Presets and regex scripts in a folder, or a whole SillyTavern data folder.</string>
+    <string name="create_import_zip">Import a zip</string>
+    <string name="create_import_zip_text">A zip of Character Cards, Lorebooks, Presets and regex scripts.</string>
+
+    <string name="sillytavern_import_title">Import from SillyTavern</string>
+    <string name="sillytavern_import_row">Brings Characters, chats, Personas, Lorebooks, Presets and Regex sets over from a SillyTavern data folder. API keys stay behind.</string>
+    <string name="sillytavern_import_row_short">From a SillyTavern data folder</string>
+    <string name="sillytavern_import_row_reading">Reading…</string>
+    <string name="sillytavern_import_row_last">Last import: %1$s, %2$s, %3$s</string>
+    <string name="sillytavern_import_row_last_failed">Last import failed</string>
+
+    <string name="bulk_tile_reading">Reading…</string>
+    <string name="bulk_tile_progress">%1$d of %2$d…</string>
+    <string name="bulk_library_note">%1$s imported: %2$s · %3$s · %4$s</string>
+    <string name="bulk_library_note_failed">%1$s wasn't imported.</string>
+    <string name="bulk_see_result">See the result</string>
+
+    <string name="bulk_import_page_folder">Importing a folder</string>
+    <string name="bulk_import_page_zip">Importing a zip</string>
+    <string name="bulk_import_page_sillytavern">Importing from SillyTavern</string>
+    <string name="bulk_import_reading">Reading %1$s…</string>
+    <plurals name="bulk_import_files_progress">
+        <item quantity="one">%1$d of %2$d file</item>
+        <item quantity="other">%1$d of %2$d files</item>
+    </plurals>
+    <string name="bulk_import_panel_folder">In this folder</string>
+    <string name="bulk_import_panel_zip">In this zip</string>
+    <string name="bulk_import_panel_sillytavern">In this SillyTavern folder</string>
+
+    <string name="bulk_import_done">%1$s imported</string>
+    <string name="bulk_import_done_with_failures">%1$s imported, with failures</string>
+    <string name="bulk_import_done_none">None of %1$s's items were imported</string>
+    <string name="bulk_import_not_imported">%1$s wasn't imported</string>
+    <plurals name="bulk_count_files_failed">
+        <item quantity="one">%1$d file failed</item>
+        <item quantity="other">%1$d files failed</item>
+    </plurals>
+    <string name="bulk_import_another_folder">Import another folder</string>
+    <string name="bulk_import_another_zip">Import another zip</string>
+    <string name="bulk_import_another_sillytavern">Import another SillyTavern folder</string>
+    <string name="bulk_choose_another_folder">Choose another folder</string>
+    <string name="bulk_choose_another_zip">Choose another zip</string>
+
+    <string name="bulk_kind_settings">Settings</string>
+    <string name="bulk_kind_themes">Themes</string>
+    <string name="bulk_kind_backgrounds">Backgrounds</string>
+    <string name="bulk_kind_groups">Groups</string>
+    <string name="bulk_kind_other_files">Other files</string>
+
+    <plurals name="bulk_regex_replacements">
+        <item quantity="one">%1$d replacement</item>
+        <item quantity="other">%1$d replacements</item>
+    </plurals>
+    <string name="bulk_preset_credentials_skipped">Its host and credential settings were skipped.</string>
+    <string name="bulk_preset_samplers_dropped">Its samplers were dropped: there's no Connection to copy them onto.</string>
+    <string name="bulk_preset_credentials_and_samplers">Its host and credential settings were skipped. Its samplers were dropped: there's no Connection to copy them onto.</string>
+
+    <plurals name="bulk_skip_unsupported_kind">
+        <item quantity="one">%1$d item · Gloriana has nothing like it.</item>
+        <item quantity="other">%1$d items · Gloriana has nothing like it.</item>
+    </plurals>
+    <string name="bulk_skip_sillytavern_api_keys">Saved in secrets.json. API keys aren't imported: add yours to a Connection.</string>
+    <string name="bulk_skip_group_chat">Group chats aren't imported.</string>
+    <string name="bulk_group_chat_one">Group chat with %1$s</string>
+    <string name="bulk_group_chat_two">Group chat with %1$s, %2$s</string>
+    <plurals name="bulk_group_chat_many">
+        <item quantity="one">Group chat with %1$s, %2$s and %3$d other</item>
+        <item quantity="other">Group chat with %1$s, %2$s and %3$d others</item>
+    </plurals>
+    <string name="bulk_group_chat_unnamed">Group chat</string>
+    <string name="bulk_skip_chat_missing_folder">Its Character, %1$s, isn't in the folder.</string>
+    <string name="bulk_skip_chat_not_imported">Its Character, %1$s, wasn't imported.</string>
+
+    <string name="bulk_fail_cant_open">Couldn't be opened.</string>
+    <string name="bulk_fail_damaged_png">Damaged: it can't be read as a PNG.</string>
+    <string name="bulk_fail_damaged_json">Damaged: it can't be read as JSON.</string>
+    <string name="bulk_fail_damaged_zip">Damaged: it can't be unpacked.</string>
+    <string name="bulk_fail_damaged_charx">Damaged: it has no Character Card inside.</string>
+    <string name="bulk_fail_not_supported">Not a Character Card, Lorebook, Preset or regex script.</string>
+    <string name="bulk_fail_too_large_card_json">Too large: its Character Card data is over 16 MB.</string>
+    <string name="bulk_fail_too_large_json">Too large: a file can be at most 16 MB.</string>
+    <string name="bulk_fail_too_large_zip_entries">Too large: it holds more than 10,000 items.</string>
+    <string name="bulk_fail_too_large_zip_size">Too large: something inside it unpacks to more than 512 MB.</string>
+    <string name="bulk_fail_unsafe">Unsafe: it would write files outside the import, or unpack to far more than its size.</string>
+
+    <string name="bulk_whole_cant_open_headline">%1$s couldn't be opened.</string>
+    <string name="bulk_whole_empty_headline">%1$s is empty.</string>
+    <string name="bulk_whole_damaged_headline">%1$s is damaged and can't be unpacked.</string>
+    <string name="bulk_whole_unsafe_headline">%1$s wasn't imported because it's unsafe:</string>
+    <string name="bulk_whole_unsafe_detail">it would write files outside the import, or unpack to far more than its size. Nothing was imported.</string>
+    <string name="bulk_whole_too_many_headline">%1$s is too large:</string>
+    <string name="bulk_whole_too_many_detail">it holds more than 10,000 files. Nothing was imported.</string>
+    <string name="bulk_whole_storage_headline">%1$s couldn't be imported: there isn't enough storage.</string>
+    <string name="bulk_whole_storage_detail">Free some space, then import it again. Nothing was imported.</string>
+    <string name="bulk_whole_could_not_save_headline">%1$s couldn't be imported.</string>
+    <string name="bulk_whole_not_sillytavern_headline">%1$s isn't a SillyTavern data folder.</string>
+    <string name="bulk_whole_not_sillytavern_detail">In SillyTavern it's the folder named after your user inside data, such as data/default-user.</string>
+
+    <plurals name="bulk_storage_ran_out_headline">
+        <item quantity="one">Storage ran out, so %1$d file wasn't imported.</item>
+        <item quantity="other">Storage ran out, so %1$d files weren't imported.</item>
+    </plurals>
+    <string name="bulk_storage_ran_out_detail">Free some space, then import %1$s again: it skips what's already there and asks about each Character already in.</string>
+    <plurals name="bulk_timeout_headline">
+        <item quantity="one">Background time ran out, so %1$d file wasn't imported.</item>
+        <item quantity="other">Background time ran out, so %1$d files weren't imported.</item>
+    </plurals>
+    <string name="bulk_timeout_detail">Android limits how long Gloriana works in the background. Import %1$s again: it skips what's already there and asks about each Character already in.</string>
+
+    <plurals name="snack_bulk_imported">
+        <item quantity="one">%1$s imported: %2$d item.</item>
+        <item quantity="other">%1$s imported: %2$d items.</item>
+    </plurals>
+    <plurals name="snack_bulk_imported_failed">
+        <item quantity="one">%1$s imported: %2$d file failed.</item>
+        <item quantity="other">%1$s imported: %2$d files failed.</item>
+    </plurals>
+    <plurals name="snack_bulk_timeout">
+        <item quantity="one">Background time ran out: %1$d file wasn't imported.</item>
+        <item quantity="other">Background time ran out: %1$d files weren't imported.</item>
+    </plurals>
+    <string name="snack_bulk_not_imported">%1$s wasn't imported.</string>
+</resources>

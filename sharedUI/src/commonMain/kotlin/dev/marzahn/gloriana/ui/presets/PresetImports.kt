@@ -44,17 +44,25 @@ import kotlin.uuid.Uuid
 
 data class OfferChoice(val id: Uuid, val name: String, val format: ApiFormat, val isDefault: Boolean)
 
+interface SamplerOfferPrompt {
+  val presetName: String
+  val choices: List<OfferChoice>
+  val picked: OfferChoice
+  val difference: SamplerDifference?
+  val copying: Boolean
+}
+
 data class SamplerOfferState(
   val presetId: Uuid,
-  val presetName: String,
+  override val presetName: String,
   val fileName: String,
   val samplers: PresetSamplers,
   val credentialsSkipped: Boolean,
-  val choices: List<OfferChoice>,
-  val picked: OfferChoice,
-  val difference: SamplerDifference?,
-  val copying: Boolean = false,
-)
+  override val choices: List<OfferChoice>,
+  override val picked: OfferChoice,
+  override val difference: SamplerDifference?,
+  override val copying: Boolean = false,
+) : SamplerOfferPrompt
 
 data class QueuedImport(val id: Long, val file: PickedFile, internal val lease: ImportLease? = null) {
   val fileName: String get() = file.name
@@ -72,7 +80,7 @@ data class PresetImportState(
   val busy: Boolean get() = running != null || offer != null
 }
 
-private sealed interface OfferChoices {
+internal sealed interface OfferChoices {
   data class Read(val choices: List<OfferChoice>) : OfferChoices
 
   data object Unreadable : OfferChoices
@@ -277,7 +285,7 @@ private fun MutableStateFlow<PresetImportState>.closeOffer(where: (SamplerOfferS
 private fun SamplerOfferState.notes(copyFailed: CopyFailed? = null) =
   ImportNotes(fileName, credentialsSkipped, samplersDroppedNoConnection = false, copyFailed = copyFailed)
 
-private class OfferChoiceReads(private val connections: ConnectionRepository, private val lookup: ConnectionLookup) {
+internal class OfferChoiceReads(private val connections: ConnectionRepository, private val lookup: ConnectionLookup) {
   suspend fun read(): OfferChoices {
     val default = lookup.default().catch { emit(null) }.first()
     val read = connections.connections().map<List<Connection>, OfferChoices> { stored ->

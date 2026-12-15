@@ -67,6 +67,10 @@ internal sealed interface SettingsItem {
       override val key = "start-tab"
     }
 
+    data object SillyTavernImport : Row {
+      override val key = "sillytavern-import"
+    }
+
     data object TavoImport : Row {
       override val key = "tavo-import"
     }
@@ -105,6 +109,7 @@ internal class SettingsRows(state: SettingsState, inPane: Boolean, reordering: B
     add(SettingsItem.Group(Res.string.settings_group_opening))
     add(SettingsItem.Row.StartTabRow)
     add(SettingsItem.Group(Res.string.settings_group_import))
+    add(SettingsItem.Row.SillyTavernImport)
     add(SettingsItem.Row.TavoImport)
   }
 

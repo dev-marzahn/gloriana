@@ -55,8 +55,10 @@ import dev.marzahn.gloriana.ui.resources.offer_from_model_settings
 import dev.marzahn.gloriana.ui.resources.offer_not_copied
 import dev.marzahn.gloriana.ui.resources.offer_not_set
 import dev.marzahn.gloriana.ui.resources.offer_out_of_range
+import dev.marzahn.gloriana.ui.resources.offer_position
 import dev.marzahn.gloriana.ui.resources.offer_sampler_value
 import dev.marzahn.gloriana.ui.resources.offer_sampler_value_range
+import dev.marzahn.gloriana.ui.resources.offer_skip_rest
 import dev.marzahn.gloriana.ui.resources.offer_text
 import dev.marzahn.gloriana.ui.resources.offer_title
 import dev.marzahn.gloriana.ui.resources.sampler_min_p
@@ -86,13 +88,17 @@ private val PresetSampler.fileOrder: Int
     is PresetSampler.WithoutConnectionField -> Sampler.entries.size + ordinal
   }
 
+data class SamplerOfferPosition(val index: Int, val total: Int)
+
 @Composable
 fun SamplerOfferSheet(
-  offer: SamplerOfferState,
+  offer: SamplerOfferPrompt,
   onPick: (OfferChoice) -> Unit,
   onCopy: () -> Unit,
   onDecline: () -> Unit,
   modifier: Modifier = Modifier,
+  position: SamplerOfferPosition? = null,
+  onSkipRest: (() -> Unit)? = null,
 ) {
   val spacing = GlorianaTheme.spacing
   val colors = GlorianaTheme.colors
@@ -100,6 +106,13 @@ fun SamplerOfferSheet(
   val motion = GlorianaTheme.motion
   GlorianaSheet(onDismiss = onDecline, modifier, dismissible = !offer.copying) {
     Column(verticalArrangement = Arrangement.spacedBy(spacing.s12)) {
+      if (position != null && position.total > 1) {
+        Text(
+          stringResource(Res.string.offer_position, position.index, position.total),
+          style = type.labelMedium.withTabularFigures(),
+          color = colors.textMuted,
+        )
+      }
       Text(stringResource(Res.string.offer_title), style = type.headlineSmall, color = colors.text)
       Text(stringResource(Res.string.offer_text, offer.presetName), style = type.bodyMedium, color = colors.textMuted)
       GlorianaDropdownField(
@@ -120,7 +133,7 @@ fun SamplerOfferSheet(
       ) { difference ->
         if (difference != null) DifferenceList(difference, offer.picked)
       }
-      OfferButtons(offer, onCopy, onDecline)
+      OfferButtons(offer, onCopy, onDecline, onSkipRest)
     }
   }
 }
@@ -232,28 +245,16 @@ private fun valueText(notCopied: NotCopied, format: ApiFormat?): String {
 }
 
 @Composable
-private fun OfferButtons(offer: SamplerOfferState, onCopy: () -> Unit, onDecline: () -> Unit) {
+private fun OfferButtons(
+  offer: SamplerOfferPrompt,
+  onCopy: () -> Unit,
+  onDecline: () -> Unit,
+  onSkipRest: (() -> Unit)?,
+) {
   val declineFocus = remember { FocusRequester() }
   val sheet = GlorianaTheme.widthClass.sheetStyle == SheetStyle.BottomSheet
-  val difference = offer.difference
-  val matching = difference?.connectionMatches == true
+  val matching = offer.difference?.connectionMatches == true
   SheetButtons(Modifier.padding(top = GlorianaTheme.spacing.s12)) { buttonModifier ->
-    val copy = @Composable {
-      val count = difference?.changes?.size ?: 0
-      val label = if (offer.copying) {
-        stringResource(Res.string.offer_copying)
-      } else {
-        pluralStringResource(Res.plurals.offer_copy, count, count)
-      }
-      GlorianaButton(
-        label,
-        onCopy,
-        buttonModifier,
-        kind = ButtonKind.Primary,
-        icon = Res.drawable.ic_check_20,
-        enabled = difference != null && !offer.copying,
-      )
-    }
     val decline = @Composable {
       GlorianaButton(
         stringResource(Res.string.offer_dont_copy),
@@ -263,23 +264,58 @@ private fun OfferButtons(offer: SamplerOfferState, onCopy: () -> Unit, onDecline
         enabled = !offer.copying,
       )
     }
+    val skipRest = onSkipRest?.let { action ->
+      @Composable {
+        GlorianaButton(
+          stringResource(Res.string.offer_skip_rest),
+          action,
+          buttonModifier,
+          kind = ButtonKind.Ghost,
+          enabled = !offer.copying,
+        )
+      }
+    }
     when {
-      matching -> GlorianaButton(
-        stringResource(Res.string.done),
-        onDecline,
-        buttonModifier.focusRequester(declineFocus),
-        kind = ButtonKind.Primary,
-        icon = Res.drawable.ic_check_20,
-      )
+      matching -> {
+        GlorianaButton(
+          stringResource(Res.string.done),
+          onDecline,
+          buttonModifier.focusRequester(declineFocus),
+          kind = ButtonKind.Primary,
+          icon = Res.drawable.ic_check_20,
+        )
+        skipRest?.invoke()
+      }
       sheet -> {
-        copy()
+        OfferCopyButton(offer, onCopy, buttonModifier)
         decline()
+        skipRest?.invoke()
       }
       else -> {
         decline()
-        copy()
+        skipRest?.invoke()
+        OfferCopyButton(offer, onCopy, buttonModifier)
       }
     }
   }
   LaunchedEffect(matching) { declineFocus.requestFocus() }
+}
+
+@Composable
+private fun OfferCopyButton(offer: SamplerOfferPrompt, onCopy: () -> Unit, modifier: Modifier = Modifier) {
+  val difference = offer.difference
+  val count = difference?.changes?.size ?: 0
+  val label = if (offer.copying) {
+    stringResource(Res.string.offer_copying)
+  } else {
+    pluralStringResource(Res.plurals.offer_copy, count, count)
+  }
+  GlorianaButton(
+    label,
+    onCopy,
+    modifier,
+    kind = ButtonKind.Primary,
+    icon = Res.drawable.ic_check_20,
+    enabled = difference != null && !offer.copying,
+  )
 }

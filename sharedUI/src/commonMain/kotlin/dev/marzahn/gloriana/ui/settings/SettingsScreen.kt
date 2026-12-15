@@ -33,6 +33,9 @@ import dev.marzahn.gloriana.ui.components.RowLine
 import dev.marzahn.gloriana.ui.components.RowTile
 import dev.marzahn.gloriana.ui.components.Skeleton
 import dev.marzahn.gloriana.ui.components.listMotion
+import dev.marzahn.gloriana.ui.bulkimport.BulkImportOrigin
+import dev.marzahn.gloriana.ui.bulkimport.BulkImportRoute
+import dev.marzahn.gloriana.ui.bulkimport.openBulkImport
 import dev.marzahn.gloriana.ui.connections.ConnectionRoute
 import dev.marzahn.gloriana.ui.connections.CreateConnectionSheet
 import dev.marzahn.gloriana.ui.connections.DeleteConnectionQuestion
@@ -42,6 +45,7 @@ import dev.marzahn.gloriana.ui.connections.hostOf
 import dev.marzahn.gloriana.ui.connections.label
 import dev.marzahn.gloriana.ui.connections.secretsLine
 import dev.marzahn.gloriana.ui.files.FilePickerFactory
+import dev.marzahn.gloriana.ui.files.FolderPickerFactory
 import dev.marzahn.gloriana.ui.lists.ReorderRow
 import dev.marzahn.gloriana.ui.lists.ReorderableColumn
 import dev.marzahn.gloriana.ui.lists.ReorderableList
@@ -121,6 +125,7 @@ class SettingsActions(
   val onCreate: () -> Unit,
   val onIntent: (SettingsIntent) -> Unit,
   val onPickTavoBackup: () -> Unit,
+  val onPickSillyTavern: () -> Unit,
 )
 
 internal fun SettingsState.rowsAtWork(pageInDetail: Uuid?): List<RowAtWork<ConnectionRowState>> =
@@ -133,7 +138,13 @@ fun SettingsScreen(modifier: Modifier = Modifier) {
   val navigator = LocalShellNavigator.current
   val ids: IdFactory = koinInject()
   val pickerFactory: FilePickerFactory = koinInject()
+  val folderPickerFactory: FolderPickerFactory = koinInject()
   var creating by rememberSaveable { mutableStateOf(false) }
+  val sillyTavernPicker = folderPickerFactory.rememberPicker { folder ->
+    if (viewModel.startSillyTavernImport(folder)) {
+      navigator.openBulkImport(BulkImportOrigin.Settings)
+    }
+  }
   val tavoPicker = pickerFactory.rememberPicker(TavoBackupFileChoice) { files ->
     files.firstOrNull()?.let { file ->
       viewModel.on(SettingsIntent.StartTavoImport(file))
@@ -149,6 +160,7 @@ fun SettingsScreen(modifier: Modifier = Modifier) {
     onCreate = { creating = true },
     onIntent = viewModel::on,
     onPickTavoBackup = tavoPicker::pick,
+    onPickSillyTavern = sillyTavernPicker::pick,
   )
   val onWorkbench = GlorianaTheme.widthClass.navigation == Navigation.Workbench
   val selected = navigator.pushedPages(Destination.Settings).firstOrNull()?.takeIf { onWorkbench }
@@ -328,6 +340,13 @@ private fun ListScope.SettingRowItem(item: SettingsItem.Row) {
       state.startTab,
       density,
       onOpen = { actions.onIntent(SettingsIntent.StartTabSheet(ChoiceSheetIntent.Open)) },
+    )
+    SettingsItem.Row.SillyTavernImport -> SillyTavernImportRow(
+      status = state.sillyTavernImport,
+      selected = selected == BulkImportRoute(BulkImportOrigin.Settings),
+      density = density,
+      onPick = actions.onPickSillyTavern,
+      onOpen = { actions.onOpen(BulkImportRoute(BulkImportOrigin.Settings)) },
     )
     SettingsItem.Row.TavoImport -> TavoImportRow(
       status = state.tavoImport,

@@ -90,8 +90,12 @@ class TavoImportUiTest {
   fun d1SettingsEntrySitsLastAndTappingOpensSingleTbkPicker() = LiveLibrary.use { library ->
     val rows = SettingsRows(SettingsState(ConnectionsList.Loaded(emptyList())), inPane = false, reordering = false)
     assertEquals(
-      listOf(SettingsItem.Group(Res.string.settings_group_import), SettingsItem.Row.TavoImport),
-      rows.after.takeLast(2),
+      listOf(
+        SettingsItem.Group(Res.string.settings_group_import),
+        SettingsItem.Row.SillyTavernImport,
+        SettingsItem.Row.TavoImport,
+      ),
+      rows.after.takeLast(3),
     )
 
     var requestedChoice: FileChoice? = null

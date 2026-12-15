@@ -1,0 +1,47 @@
+{
+  "name": "Mist Valleys",
+  "entries": {
+    "0": {
+      "uid": 0,
+      "key": [
+        "mist",
+        "moor"
+      ],
+      "keysecondary": [],
+      "comment": "Highland mist",
+      "content": "Low cloud gathers over the moor after dusk.",
+      "constant": false,
+      "selective": true,
+      "order": 100,
+      "position": 0,
+      "disable": false,
+      "displayIndex": 0,
+      "addMemo": true,
+      "group": "",
+      "groupOverride": false,
+      "groupWeight": 100,
+      "sticky": 0,
+      "cooldown": 0,
+      "delay": 0,
+      "probability": 100,
+      "depth": 4,
+      "useProbability": true,
+      "role": null,
+      "vectorized": false,
+      "excludeRecursion": false,
+      "preventRecursion": false,
+      "delayUntilRecursion": false,
+      "scanDepth": null,
+      "caseSensitive": null,
+      "matchWholeWords": null,
+      "useGroupScoring": null,
+      "automationId": "",
+      "triggers": [],
+      "characterFilter": {
+        "isExclude": false,
+        "names": [],
+        "tags": []
+      }
+    }
+  }
+}
