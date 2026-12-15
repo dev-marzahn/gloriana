@@ -5,8 +5,8 @@ import dev.marzahn.gloriana.logic.janitor.JanitorHostPolicy
 import dev.marzahn.gloriana.logic.janitor.signin.JanitorSignInResult
 import dev.marzahn.gloriana.logic.janitor.signin.JanitorWebStorage
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.currentCoroutineContext
-import kotlinx.coroutines.job
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.TimeUnit
@@ -75,19 +75,22 @@ internal class DesktopJanitorSignInProcessRunner(
         }
       }
       processes.track(handle)
-      val cancelHandle = currentCoroutineContext().job.invokeOnCompletion { cause ->
-        if (cause != null) {
-          terminateProcess(process)
-        }
-      }
       try {
-        val output = process.inputStream.bufferedReader().use { it.readText() }
-        process.waitFor()
+        val output = coroutineScope {
+          val readOutput = async {
+            val text = process.inputStream.bufferedReader().use { it.readText() }
+            process.waitFor()
+            text
+          }
+          try {
+            readOutput.await()
+          } finally {
+            terminateProcess(process)
+          }
+        }
         DesktopJanitorSignInProtocol.decode(output) ?: JanitorSignInResult.Failed(JanitorFailure.Offline)
       } finally {
-        cancelHandle.dispose()
         processes.untrack(handle)
-        terminateProcess(process)
       }
     }
   }

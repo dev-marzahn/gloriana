@@ -6,6 +6,7 @@ import androidx.sqlite.execSQL
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Path
+import java.util.concurrent.CountDownLatch
 import java.util.concurrent.atomic.AtomicReference
 import kotlin.concurrent.thread
 import kotlin.test.assertTrue
@@ -22,10 +23,18 @@ class ClosingGuardDriverTest {
       connection.execSQL("CREATE TABLE entries (text TEXT)")
       val statement = connection.prepare("INSERT INTO entries VALUES (?)")
       val failure = AtomicReference<Throwable>()
+      val bindingStarted = CountDownLatch(1)
       val binding = thread {
-        runCatching { while (true) statement.bindText(1, ENTRY_TEXT) }.onFailure(failure::set)
+        runCatching {
+          try {
+            statement.bindText(1, ENTRY_TEXT)
+          } finally {
+            bindingStarted.countDown()
+          }
+          while (true) statement.bindText(1, ENTRY_TEXT)
+        }.onFailure(failure::set)
       }
-      Thread.sleep(0, HEAD_START_NANOS)
+      bindingStarted.await()
       statement.close()
       binding.join()
       connection.close()
@@ -35,7 +44,6 @@ class ClosingGuardDriverTest {
 
   private companion object {
     const val ROUNDS = 500
-    const val HEAD_START_NANOS = 200_000
     val ENTRY_TEXT = "entry".repeat(40)
   }
 }

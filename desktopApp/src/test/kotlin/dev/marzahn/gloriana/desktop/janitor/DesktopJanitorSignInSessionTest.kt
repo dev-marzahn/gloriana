@@ -18,9 +18,13 @@ import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withTimeout
 import java.io.File
-import java.nio.file.Files
+import java.net.InetAddress
+import java.net.ServerSocket
+import java.net.Socket
 import java.util.Base64
+import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -28,6 +32,7 @@ import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.seconds
 
 private const val API_BASE_URL = "https://janitorai.com"
 private const val LOGIN_URL = "https://janitorai.com/login"
@@ -341,7 +346,9 @@ class DesktopJanitorSignInSessionTest {
       commandBuilder = { _, _ -> fakeHelperCommand("success") },
     )
 
-    val result = runner.run(LOGIN_URL, API_BASE_URL)
+    val result = withTimeout(10.seconds) {
+      runner.run(LOGIN_URL, API_BASE_URL)
+    }
 
     assertEquals(
       JanitorSignInResult.SignedIn(JanitorSession(SYNTHETIC_TOKEN, SYNTHETIC_EXPIRES_AT)),
@@ -353,26 +360,32 @@ class DesktopJanitorSignInSessionTest {
   @Test
   fun processRunnerDestroysAndUntracksChildProcessOnCoroutineCancel() = runBlocking {
     val processes = DesktopJanitorSignInProcesses()
-    val pidFile = Files.createTempFile("gloriana-fake-signin-pid", ".txt").toFile()
-    pidFile.delete()
-    try {
+    ServerSocket(0, 1, InetAddress.getLoopbackAddress()).use { server ->
+      server.soTimeout = 10_000
       val runner = DesktopJanitorSignInProcessRunner(
         processes = processes,
-        commandBuilder = { _, _ -> fakeHelperCommand("hang", pidFile.absolutePath) },
+        commandBuilder = { _, _ -> fakeHelperCommand("hang", server.localPort.toString()) },
       )
 
       val job = launch(Dispatchers.Default) {
         runner.run(LOGIN_URL, API_BASE_URL)
       }
-      val pid = awaitPidFile(pidFile)
-      assertTrue(ProcessHandle.of(pid).map(ProcessHandle::isAlive).orElse(false))
+      val pid = server.accept().use { socket ->
+        socket.getInputStream().bufferedReader().readLine().trim().toLong()
+      }
+      try {
+        assertTrue(ProcessHandle.of(pid).map(ProcessHandle::isAlive).orElse(false))
+        assertEquals(1, processes.activeCount())
 
-      job.cancelAndJoin()
+        withTimeout(5.seconds) {
+          job.cancelAndJoin()
+        }
 
-      assertFalse(ProcessHandle.of(pid).map(ProcessHandle::isAlive).orElse(false))
-      assertEquals(0, processes.activeCount())
-    } finally {
-      pidFile.delete()
+        assertFalse(ProcessHandle.of(pid).map(ProcessHandle::isAlive).orElse(false))
+        assertEquals(0, processes.activeCount())
+      } finally {
+        ProcessHandle.of(pid).ifPresent(ProcessHandle::destroyForcibly)
+      }
     }
   }
 
@@ -428,18 +441,6 @@ private fun fakeHelperCommand(vararg args: String): List<String> {
   }
 }
 
-private fun awaitPidFile(pidFile: File): Long {
-  val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10L)
-  while (System.nanoTime() < deadline) {
-    if (pidFile.isFile) {
-      val parsed = pidFile.readText().trim().toLongOrNull()
-      if (parsed != null) return parsed
-    }
-    Thread.sleep(25L)
-  }
-  error("Timed out waiting for fake helper PID file ${pidFile.absolutePath}")
-}
-
 internal object FakeDesktopJanitorSignInHelper {
   @JvmStatic
   fun main(args: Array<String>) {
@@ -454,9 +455,11 @@ internal object FakeDesktopJanitorSignInHelper {
         System.out.flush()
       }
       "hang" -> {
-        val pidFile = File(args[1])
-        pidFile.writeText(ProcessHandle.current().pid().toString())
-        Thread.sleep(TimeUnit.MINUTES.toMillis(1L))
+        Socket(InetAddress.getLoopbackAddress(), args[1].toInt()).use { socket ->
+          socket.getOutputStream().write("${ProcessHandle.current().pid()}\n".toByteArray())
+          socket.getOutputStream().flush()
+        }
+        CountDownLatch(1).await(30, TimeUnit.SECONDS)
       }
     }
   }
