@@ -2,10 +2,13 @@ package dev.marzahn.gloriana.ui.rendering.web
 
 import dev.marzahn.gloriana.logic.images.ImageFetcher
 import dev.marzahn.gloriana.ui.rendering.web.document.WebDocument
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
 import org.cef.CefApp
 import org.cef.CefSettings
 import java.nio.ByteBuffer
+import java.util.concurrent.CompletableFuture
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
@@ -460,6 +463,74 @@ class DesktopJcefPolicyTest {
     assertFalse(DesktopJcefProfile.SignInHelper.chromiumArgs.any { it.startsWith("--proxy-server=") })
     assertTrue(DesktopJcefProfile.SignInHelper.chromiumArgs.contains("--disable-background-networking"))
     assertTrue(DesktopJcefProfile.SignInHelper.chromiumArgs.contains("--disable-component-update"))
+  }
+
+  @Test
+  fun awaitDevToolsResultRecoversWhenFirstFutureIsOrphaned() = runTest {
+    var attempts = 0
+    val result = awaitDevToolsResult(
+      totalTimeout = 2.seconds,
+      attemptTimeout = 50.milliseconds,
+      errorBackoff = 10.milliseconds,
+    ) {
+      attempts++
+      if (attempts == 1) {
+        CompletableFuture()
+      } else {
+        CompletableFuture.completedFuture("ok")
+      }
+    }
+    assertEquals("ok", result)
+    assertEquals(2, attempts)
+  }
+
+  @Test
+  fun awaitDevToolsResultKeepsSlowEarlierAttemptWhenHedgedRetryStarts() = runTest {
+    val first = CompletableFuture<String>()
+    var attempts = 0
+    val completer = launch {
+      delay(120.milliseconds)
+      first.complete("from-first")
+    }
+    val result = awaitDevToolsResult(
+      totalTimeout = 2.seconds,
+      attemptTimeout = 50.milliseconds,
+      errorBackoff = 10.milliseconds,
+    ) {
+      attempts++
+      if (attempts == 1) first else CompletableFuture()
+    }
+    completer.join()
+    assertEquals("from-first", result)
+    assertTrue(attempts >= 2)
+  }
+
+  @Test
+  fun awaitDevToolsResultRetriesAfterFailedOrNullAttemptAndTimesOutCleanly() = runTest {
+    var attempts = 0
+    val recovered = awaitDevToolsResult(
+      totalTimeout = 2.seconds,
+      attemptTimeout = 200.milliseconds,
+      errorBackoff = 10.milliseconds,
+    ) {
+      attempts++
+      when (attempts) {
+        1 -> null
+        2 -> CompletableFuture.failedFuture(IllegalStateException("not ready"))
+        else -> CompletableFuture.completedFuture("ready")
+      }
+    }
+    assertEquals("ready", recovered)
+    assertEquals(3, attempts)
+
+    val timedOut = awaitDevToolsResult(
+      totalTimeout = 60.milliseconds,
+      attemptTimeout = 25.milliseconds,
+      errorBackoff = 10.milliseconds,
+    ) {
+      CompletableFuture()
+    }
+    assertNull(timedOut)
   }
 
   private fun solidBgraBuffer(width: Int, height: Int): ByteBuffer =
