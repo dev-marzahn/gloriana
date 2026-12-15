@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -24,9 +25,7 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
-import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.test.v2.runSkikoComposeUiTest
 import androidx.compose.ui.unit.Density
@@ -38,6 +37,8 @@ import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 private val PhoneColumn = 379.dp
@@ -90,14 +91,41 @@ class SegmentedControlTest {
   }
 
   @Test
-  fun switchingTabsShowsSelectedPillOnExactlyOneTabAndKeepsTrackColourEveryFrame() =
+  fun scrollTargetForSpanShowsDesiredRangeAndMovesOnlyWhenNeeded() {
+    fun target(start: Int, end: Int, scroll: Int, first: Boolean = false, last: Boolean = false): Int? {
+      val contentWidth = 500
+      val viewportWidth = 350
+      val peekPx = 32
+      val desiredStart = if (first) 0 else (start - peekPx).coerceAtLeast(0)
+      val desiredEnd = if (last) contentWidth else (end + peekPx).coerceAtMost(contentWidth)
+      return scrollTargetForSpan(
+        desired = HorizontalSpan(desiredStart, desiredEnd - desiredStart),
+        segment = HorizontalSpan(start, end - start),
+        viewport = HorizontalSpan(scroll, viewportWidth),
+        maxScroll = contentWidth - viewportWidth,
+      )
+    }
+
+    assertNull(target(3, 103, scroll = 0, first = true))
+    assertEquals(0, target(3, 103, scroll = 150, first = true))
+    assertNull(target(103, 203, scroll = 0))
+    assertEquals(85, target(303, 403, scroll = 0))
+    assertEquals(150, target(403, 497, scroll = 85, last = true))
+    assertNull(target(303, 403, scroll = 150))
+    assertEquals(71, target(103, 203, scroll = 150))
+  }
+
+  @Test
+  fun switchingTabsSlidesOnePillOverEmphasizedAndKeepsTrackColourSteady() =
     runSkikoComposeUiTest(Size(400f, 120f), Density(1f)) {
       val tabs = listOf(Segment("a", "Trending 24 hours"), Segment("b", "Trending this week"))
       var selected by mutableStateOf("a")
       lateinit var colors: LookColors
+      var emphasizedMillis = 0
       setContent {
         GlorianaTheme(WidthClass.of(400.dp)) {
           colors = GlorianaTheme.colors
+          emphasizedMillis = GlorianaTheme.motion.emphasized.durationMillis
           Box(Modifier.width(400.dp)) {
             SegmentedControl(tabs, selected = selected, onSelect = { selected = it }, width = SegmentWidth.Scrolling)
           }
@@ -105,57 +133,260 @@ class SegmentedControlTest {
       }
       waitForIdle()
 
-      fun pillSamplePoint(label: String): Pair<Int, Int> {
-        val segment = onNode(hasText(label) and SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Tab))
-          .getBoundsInRoot()
-        val text = onNodeWithText(label, useUnmergedTree = true).getBoundsInRoot()
-        assertTrue(segment.left < text.left, "Expected pill padding outside text for $label")
-        val x = ((segment.left.value + text.left.value) / 2f).roundToInt()
-        val y = ((segment.top.value + segment.bottom.value) / 2f).roundToInt()
-        return x to y
-      }
-
       val track = onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.SelectableGroup)).getBoundsInRoot()
       val trackX = (track.left.value - 2f).roundToInt()
       val trackY = ((track.top.value + track.bottom.value) / 2f).roundToInt()
-      val (firstX, firstY) = pillSamplePoint("Trending 24 hours")
-      val (secondX, secondY) = pillSamplePoint("Trending this week")
+      val firstBounds = tabBounds("Trending 24 hours")
+      val secondBounds = tabBounds("Trending this week")
+      val scanY = ((firstBounds.top.value + firstBounds.bottom.value) / 2f).roundToInt()
 
-      fun assertSinglePillAndSteadyTrack(step: String) {
+      fun pillHorizontalSpan(): IntRange {
         val pixels = onRoot().captureToImage().toPixelMap()
-        val trackColor = pixels[trackX, trackY]
         assertTrue(
-          trackColor.isCloseTo(colors.surface2),
-          "$step: track colour changed from ${colors.surface2} to $trackColor",
+          pixels[trackX, trackY].isCloseTo(colors.surface2),
+          "Track colour changed from ${colors.surface2} to ${pixels[trackX, trackY]}",
         )
-        val firstColor = pixels[firstX, firstY]
-        val secondColor = pixels[secondX, secondY]
-        val firstSelected = firstColor.isCloseTo(colors.raised)
-        val secondSelected = secondColor.isCloseTo(colors.raised)
-        assertTrue(
-          firstSelected xor secondSelected,
-          "$step: expected selected pill on exactly one tab, got first=$firstColor second=$secondColor",
-        )
-        val unselectedColor = if (firstSelected) secondColor else firstColor
-        assertTrue(
-          unselectedColor.isCloseTo(colors.surface2),
-          "$step: unselected tab flashed $unselectedColor instead of track ${colors.surface2}",
-        )
+        val raisedXs = (track.left.value.roundToInt() until track.right.value.roundToInt()).filter { x ->
+          pixels[x, scanY].isCloseTo(colors.raised)
+        }
+        assertTrue(raisedXs.isNotEmpty(), "Expected a visible raised pill at y=$scanY")
+        return raisedXs.first()..raisedXs.last()
       }
 
-      assertSinglePillAndSteadyTrack("initial")
+      val initialSpan = pillHorizontalSpan()
+      assertTrue(initialSpan.first <= firstBounds.left.value.roundToInt() + 4)
+      assertTrue(initialSpan.last <= firstBounds.right.value.roundToInt() + 2)
+
       mainClock.autoAdvance = false
-      onNodeWithText("Trending this week").performClick()
-      repeat(20) { frame ->
-        mainClock.advanceTimeByFrame()
-        assertSinglePillAndSteadyTrack("to-second frame $frame")
-      }
-      onNodeWithText("Trending 24 hours").performClick()
-      repeat(20) { frame ->
-        mainClock.advanceTimeByFrame()
-        assertSinglePillAndSteadyTrack("to-first frame $frame")
+      selected = "b"
+      mainClock.advanceTimeBy(emphasizedMillis / 3L)
+      val midSpan = pillHorizontalSpan()
+      assertTrue(
+        midSpan.first > initialSpan.first + 5 && midSpan.first < secondBounds.left.value.roundToInt() - 5,
+        "Expected pill mid-slide between ${initialSpan.first} and ${secondBounds.left.value}, got $midSpan",
+      )
+
+      mainClock.advanceTimeBy(emphasizedMillis.toLong())
+      val landedSpan = pillHorizontalSpan()
+      assertTrue(
+        abs(landedSpan.first - secondBounds.left.value.roundToInt()) <= 4,
+        "Expected pill to land on second tab ${secondBounds.left.value}, got $landedSpan",
+      )
+      assertTrue(
+        abs(landedSpan.last - secondBounds.right.value.roundToInt()) <= 4,
+        "Expected pill right edge to land at ${secondBounds.right.value}, got $landedSpan",
+      )
+    }
+
+  @Test
+  fun scrollingSwitchMovesStripOverEmphasizedAndRetargetsMidSlide() = runComposeUiTest {
+    val scroll = ScrollState(0)
+    var selected by mutableIntStateOf(1)
+    var emphasizedMillis = 0
+    setContent {
+      GlorianaTheme(WidthClass.of(300.dp)) {
+        emphasizedMillis = GlorianaTheme.motion.emphasized.durationMillis
+        Box(Modifier.width(300.dp)) {
+          SegmentedControl(segments, selected = selected, onSelect = { selected = it }, scrollState = scroll)
+        }
       }
     }
+    waitForIdle()
+    assertEquals(0, scroll.value)
+    assertTrue(scroll.maxValue > 0)
+
+    mainClock.autoAdvance = false
+    selected = 8
+    mainClock.advanceTimeBy(emphasizedMillis / 3L)
+    val midScroll = scroll.value
+    assertTrue(
+      midScroll in 1 until scroll.maxValue,
+      "Expected scroll mid-slide, got $midScroll / ${scroll.maxValue}",
+    )
+
+    selected = 1
+    mainClock.advanceTimeBy(emphasizedMillis / 3L)
+    assertTrue(
+      scroll.value < midScroll,
+      "Expected retargeted scroll to move back toward start from $midScroll, got ${scroll.value}",
+    )
+
+    mainClock.advanceTimeBy(emphasizedMillis.toLong())
+    assertEquals(0, scroll.value)
+  }
+
+  @Test
+  fun reducedMotionSwitchesInstantlyAndKeepsSameEndPosition() {
+    data class SwitchResult(
+      val scrollAfterLast: Int,
+      val spanAfterLast: IntRange,
+      val scrollAfterPrev: Int,
+      val spanAfterPrev: IntRange,
+    )
+
+    fun runSequence(reducedMotion: Boolean): SwitchResult {
+      lateinit var result: SwitchResult
+      runSkikoComposeUiTest(Size(300f, 120f), Density(1f)) {
+        val scroll = ScrollState(0)
+        var selected by mutableIntStateOf(1)
+        lateinit var colors: LookColors
+        var emphasizedMillis = 0
+        setContent {
+          GlorianaTheme(WidthClass.of(300.dp), reducedMotion = reducedMotion) {
+            colors = GlorianaTheme.colors
+            emphasizedMillis = GlorianaTheme.motion.emphasized.durationMillis
+            Box(Modifier.width(300.dp)) {
+              SegmentedControl(segments, selected = selected, onSelect = { selected = it }, scrollState = scroll)
+            }
+          }
+        }
+        waitForIdle()
+        assertEquals(0, scroll.value)
+        assertTrue(scroll.maxValue > 0)
+
+        fun pillSpanOn(label: String): IntRange {
+          val bounds = tabBounds(label)
+          val scanY = ((bounds.top.value + bounds.bottom.value) / 2f).roundToInt()
+          val pixels = onRoot().captureToImage().toPixelMap()
+          val raisedXs = (0 until pixels.width).filter { x -> pixels[x, scanY].isCloseTo(colors.raised) }
+          assertTrue(raisedXs.isNotEmpty(), "Expected raised pill on $label")
+          return raisedXs.first()..raisedXs.last()
+        }
+
+        mainClock.autoAdvance = false
+        selected = 8
+        if (reducedMotion) {
+          mainClock.advanceTimeByFrame()
+          mainClock.advanceTimeByFrame()
+        } else {
+          mainClock.advanceTimeBy(emphasizedMillis.toLong() + 100L)
+        }
+        val scrollAfterLast = scroll.value
+        val spanAfterLast = pillSpanOn("Segment number 8")
+
+        selected = 7
+        if (reducedMotion) {
+          mainClock.advanceTimeByFrame()
+          mainClock.advanceTimeByFrame()
+        } else {
+          mainClock.advanceTimeBy(emphasizedMillis.toLong() + 100L)
+        }
+        result = SwitchResult(scrollAfterLast, spanAfterLast, scroll.value, pillSpanOn("Segment number 7"))
+      }
+      return result
+    }
+
+    val animated = runSequence(reducedMotion = false)
+    val reduced = runSequence(reducedMotion = true)
+    assertEquals(animated.scrollAfterLast, reduced.scrollAfterLast)
+    assertEquals(animated.spanAfterLast, reduced.spanAfterLast)
+    assertEquals(animated.scrollAfterPrev, reduced.scrollAfterPrev)
+    assertEquals(animated.spanAfterPrev, reduced.spanAfterPrev)
+  }
+
+  @Test
+  fun firstShowHasChosenSegmentAndPillInPlaceOnFirstFrame() =
+    runSkikoComposeUiTest(Size(300f, 120f), Density(1f)) {
+      val scroll = ScrollState(0)
+      lateinit var colors: LookColors
+      mainClock.autoAdvance = false
+      setContent {
+        GlorianaTheme(WidthClass.of(300.dp)) {
+          colors = GlorianaTheme.colors
+          Box(Modifier.width(300.dp)) {
+            SegmentedControl(segments, selected = 8, onSelect = {}, scrollState = scroll)
+          }
+        }
+      }
+      mainClock.advanceTimeByFrame()
+      assertEquals(scroll.maxValue, scroll.value)
+      val lastBounds = tabBounds("Segment number 8")
+      val scanY = ((lastBounds.top.value + lastBounds.bottom.value) / 2f).roundToInt()
+      val probeX = (lastBounds.left.value + 4f).roundToInt()
+      val pixels = onRoot().captureToImage().toPixelMap()
+      assertTrue(
+        pixels[probeX, scanY].isCloseTo(colors.raised),
+        "Expected pill on segment 8 on first frame, got ${pixels[probeX, scanY]}",
+      )
+    }
+
+  @Test
+  fun pillHeightMatchesDrawnSegmentNotTouchTargetOnCompactWidth() =
+    runSkikoComposeUiTest(Size(360f, 120f), Density(1f)) {
+      val tabs = listOf(Segment("a", "Characters"), Segment("b", "Personas"))
+      lateinit var colors: LookColors
+      setContent {
+        GlorianaTheme(WidthClass.of(360.dp)) {
+          colors = GlorianaTheme.colors
+          Box(Modifier.width(360.dp)) {
+            SegmentedControl(tabs, selected = "a", onSelect = {}, width = SegmentWidth.Scrolling)
+          }
+        }
+      }
+      waitForIdle()
+
+      val firstBounds = tabBounds("Characters")
+      val probeX = (firstBounds.left.value + 4f).roundToInt()
+      val pixels = onRoot().captureToImage().toPixelMap()
+      val raisedYs = (0 until pixels.height).filter { y -> pixels[probeX, y].isCloseTo(colors.raised) }
+      assertTrue(raisedYs.isNotEmpty(), "Expected a visible raised pill at x=$probeX")
+      val pillHeightPx = raisedYs.last() - raisedYs.first() + 1
+      assertTrue(
+        pillHeightPx in 28..32,
+        "Expected drawn pill height ~30 px (not 48 px touch target), got $pillHeightPx px",
+      )
+    }
+
+  @Test
+  fun shrinkingViewportBringsChosenSegmentBackIntoView() = runComposeUiTest {
+    val scroll = ScrollState(0)
+    var stripWidth by mutableStateOf(600.dp)
+    setContent {
+      GlorianaTheme(WidthClass.of(300.dp)) {
+        Box(Modifier.width(stripWidth)) {
+          SegmentedControl(segments, selected = 8, onSelect = {}, scrollState = scroll)
+        }
+      }
+    }
+    waitForIdle()
+    val wideScroll = scroll.value
+
+    stripWidth = 300.dp
+    waitForIdle()
+    assertTrue(scroll.maxValue > wideScroll, "Expected narrower viewport to need more scroll")
+    assertEquals(scroll.maxValue, scroll.value)
+  }
+
+  @Test
+  fun relayoutMidSlideCompletesScrollToChosenSegment() = runComposeUiTest {
+    val scroll = ScrollState(0)
+    var selected by mutableIntStateOf(1)
+    var stripWidth by mutableStateOf(300.dp)
+    var emphasizedMillis = 0
+    setContent {
+      GlorianaTheme(WidthClass.of(300.dp)) {
+        emphasizedMillis = GlorianaTheme.motion.emphasized.durationMillis
+        Box(Modifier.width(stripWidth)) {
+          SegmentedControl(segments, selected = selected, onSelect = { selected = it }, scrollState = scroll)
+        }
+      }
+    }
+    waitForIdle()
+    assertEquals(0, scroll.value)
+
+    mainClock.autoAdvance = false
+    selected = 8
+    mainClock.advanceTimeBy(emphasizedMillis / 3L)
+    assertTrue(scroll.value in 1 until scroll.maxValue)
+
+    stripWidth = 280.dp
+    mainClock.advanceTimeBy(emphasizedMillis.toLong())
+    waitForIdle()
+    assertEquals(scroll.maxValue, scroll.value)
+  }
+
+  private fun ComposeUiTest.tabBounds(label: String) =
+    onNode(hasText(label) and SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Tab)).getBoundsInRoot()
 
   private fun Color.isCloseTo(other: Color): Boolean =
     abs(red - other.red) < 0.04f &&
@@ -174,7 +405,7 @@ class SegmentedControlTest {
     waitForIdle()
   }
 
-  private fun ComposeUiTest.trackScroll() = checkNotNull(
+  private fun ComposeUiTest.trackScroll() = assertNotNull(
     onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.HorizontalScrollAxisRange))
       .fetchSemanticsNode().config.getOrNull(SemanticsProperties.HorizontalScrollAxisRange),
   )

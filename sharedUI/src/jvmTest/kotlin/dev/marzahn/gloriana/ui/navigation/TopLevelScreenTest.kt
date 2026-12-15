@@ -2,6 +2,7 @@ package dev.marzahn.gloriana.ui.navigation
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
@@ -128,7 +129,7 @@ class TopLevelScreenTest {
 
   @Composable
   private fun TaggedKindPicker(selected: LibraryKind) {
-    Box(Modifier.testTag(KIND_PICKER_TAG)) { LibraryKindPicker(selected) {} }
+    Box(Modifier.testTag(KIND_PICKER_TAG)) { LibraryKindPicker(selected, rememberScrollState()) {} }
   }
 
   private fun ComposeUiTest.show(
