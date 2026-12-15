@@ -318,11 +318,16 @@ private fun BottomSheetContainer(
         } else {
           modifier
         }
-        Column(
-          contentModifier.padding(horizontal = GlorianaTheme.gutter).padding(top = top, bottom = spacing.s24),
-          verticalArrangement = if (rest == SheetRest.HeldPartial) Arrangement.SpaceBetween else Arrangement.Top,
-          content = body,
-        )
+        DialogFocusHost(onDismiss = onDismiss.takeIf { dismissible }) { host ->
+          Column(
+            contentModifier
+              .then(host)
+              .padding(horizontal = GlorianaTheme.gutter)
+              .padding(top = top, bottom = spacing.s24),
+            verticalArrangement = if (rest == SheetRest.HeldPartial) Arrangement.SpaceBetween else Arrangement.Top,
+            content = body,
+          )
+        }
       }
     }
   }
@@ -360,15 +365,18 @@ private fun SheetOrDialog(
   }
   val panel = @Composable {
     ApplyDialogScrim(scrim)
-    Column(
-      modifier
-        .padding(spacing.s24)
-        .widthIn(max = DialogMaxWidth)
-        .lookShadow(GlorianaTheme.shadows.elevated, shapes.panel)
-        .background(colors.raised, shapes.panel)
-        .padding(spacing.s24),
-      content = body,
-    )
+    DialogFocusHost(onDismiss = dismiss.takeIf { dismissible }) { host ->
+      Column(
+        modifier
+          .then(host)
+          .padding(spacing.s24)
+          .widthIn(max = DialogMaxWidth)
+          .lookShadow(GlorianaTheme.shadows.elevated, shapes.panel)
+          .background(colors.raised, shapes.panel)
+          .padding(spacing.s24),
+        content = body,
+      )
+    }
   }
   val properties = dialogProperties(scrim, dismissible)
   when (kind) {

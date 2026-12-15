@@ -96,17 +96,19 @@ fun DetailPage(
 ) {
   val spacing = GlorianaTheme.spacing
   val onWorkbench = GlorianaTheme.widthClass.navigation == Navigation.Workbench
-  Column(
-    modifier
-      .fillMaxSize()
-      .imePadding()
-      .then(viewport.modifier)
-      .verticalScroll(viewport.scroll)
-      .padding(GlorianaTheme.gutter),
-    verticalArrangement = Arrangement.spacedBy(spacing.s16),
-  ) {
-    BackRow(back, showsBack = !onWorkbench || back.shown == BackButtonShown.OnEveryWidth)
-    content()
+  FormScope {
+    Column(
+      modifier
+        .fillMaxSize()
+        .imePadding()
+        .then(viewport.modifier)
+        .verticalScroll(viewport.scroll)
+        .padding(GlorianaTheme.gutter),
+      verticalArrangement = Arrangement.spacedBy(spacing.s16),
+    ) {
+      BackRow(back, showsBack = !onWorkbench || back.shown == BackButtonShown.OnEveryWidth)
+      content()
+    }
   }
 }
 

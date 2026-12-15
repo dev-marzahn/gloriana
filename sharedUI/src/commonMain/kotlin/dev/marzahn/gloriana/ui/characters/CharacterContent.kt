@@ -37,6 +37,7 @@ import dev.marzahn.gloriana.ui.components.BackButtonShown
 import dev.marzahn.gloriana.ui.components.ButtonKind
 import dev.marzahn.gloriana.ui.components.DetailHeader
 import dev.marzahn.gloriana.ui.components.FieldInView
+import dev.marzahn.gloriana.ui.components.FormScope
 import dev.marzahn.gloriana.ui.components.GlorianaButton
 import dev.marzahn.gloriana.ui.components.GlorianaIconToggle
 import dev.marzahn.gloriana.ui.components.GlorianaMoreMenu
@@ -146,28 +147,35 @@ internal fun CharacterContent(
   val onWorkbench = GlorianaTheme.widthClass.navigation == Navigation.Workbench
   val scroll = rememberScrollState()
   val viewport = remember(scroll) { ScrollViewport(scroll) }
-  Column(
-    modifier.fillMaxSize().imePadding().then(viewport.modifier).verticalScroll(scroll).padding(GlorianaTheme.gutter),
-  ) {
-    val back = from.back(Res.string.all_characters, actions.onBack)
-    val resolvedBackLabel = if (from == LibraryPageFrom.Library && backLabel != null) backLabel else back.label
-    if (!onWorkbench || back.shown == BackButtonShown.OnEveryWidth) {
-      BackButton(resolvedBackLabel, back.onBack)
-    }
-    when (state) {
-      CharacterPageState.Loading -> Skeleton { PageSkeleton() }
-      is CharacterPageState.CouldNotLoad -> UnreadPageNote(state, actions)
-      CharacterPageState.LorebooksNotLoaded -> LorebooksNotLoadedNote(actions.onRetry)
-      CharacterPageState.Gone -> Unit
-      is CharacterPageState.Shown -> ShownPage(
-        state,
-        actions,
-        focus,
-        viewport,
-        knownTags,
-        isFavourite,
-        favouriteAnnouncement,
-      )
+  FormScope {
+    Column(
+      modifier
+        .fillMaxSize()
+        .imePadding()
+        .then(viewport.modifier)
+        .verticalScroll(scroll)
+        .padding(GlorianaTheme.gutter),
+    ) {
+      val back = from.back(Res.string.all_characters, actions.onBack)
+      val resolvedBackLabel = if (from == LibraryPageFrom.Library && backLabel != null) backLabel else back.label
+      if (!onWorkbench || back.shown == BackButtonShown.OnEveryWidth) {
+        BackButton(resolvedBackLabel, back.onBack)
+      }
+      when (state) {
+        CharacterPageState.Loading -> Skeleton { PageSkeleton() }
+        is CharacterPageState.CouldNotLoad -> UnreadPageNote(state, actions)
+        CharacterPageState.LorebooksNotLoaded -> LorebooksNotLoadedNote(actions.onRetry)
+        CharacterPageState.Gone -> Unit
+        is CharacterPageState.Shown -> ShownPage(
+          state,
+          actions,
+          focus,
+          viewport,
+          knownTags,
+          isFavourite,
+          favouriteAnnouncement,
+        )
+      }
     }
   }
 }

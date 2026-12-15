@@ -26,6 +26,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import dev.marzahn.gloriana.ui.components.ApplyDialogScrim
+import dev.marzahn.gloriana.ui.components.DialogFocusHost
 import dev.marzahn.gloriana.ui.components.Edge
 import dev.marzahn.gloriana.ui.components.EdgeIcon
 import dev.marzahn.gloriana.ui.components.EdgeIconButton
@@ -85,7 +86,9 @@ fun PickerDialog(
   }
   Dialog(onDismiss, properties) {
     if (exit == PickerExit.Back) EdgeToEdgeDialogBars() else ApplyDialogScrim(scrim)
-    Column(container) { content(frame) }
+    DialogFocusHost(onDismiss = onDismiss) { host ->
+      Column(container.then(host)) { content(frame) }
+    }
   }
 }
 
