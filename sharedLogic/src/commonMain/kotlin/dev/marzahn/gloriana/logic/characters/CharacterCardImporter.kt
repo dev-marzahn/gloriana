@@ -1,5 +1,6 @@
 package dev.marzahn.gloriana.logic.characters
 
+import dev.marzahn.gloriana.logic.app.ProblemLog
 import dev.marzahn.gloriana.logic.app.failingAs
 import dev.marzahn.gloriana.logic.assets.AssetWriteLock
 import dev.marzahn.gloriana.logic.assets.isStorageFull
@@ -23,6 +24,7 @@ internal class CharacterCardImporter(
   private val hold: ImportHold,
   private val assetLock: AssetWriteLock,
   private val cardLorebooks: CardLorebookStore,
+  private val problemLog: ProblemLog,
 ) {
   suspend fun importFiles(
     files: List<PickedFile>,
@@ -115,7 +117,13 @@ internal class CharacterCardImporter(
 
   private suspend fun saving(card: ImportedCard, write: suspend () -> FileImportResult): FileImportResult =
     failingAs({ error ->
-      FileImportResult.Failed(if (error.isStorageFull()) ImportFailure.StorageFull else ImportFailure.CouldNotSave)
+      val failure = if (error.isStorageFull()) {
+        ImportFailure.StorageFull
+      } else {
+        problemLog.record("character import save failed", error)
+        ImportFailure.CouldNotSave
+      }
+      FileImportResult.Failed(failure)
     }) {
       withContext(Dispatchers.IO) { card.commit() }
       write()

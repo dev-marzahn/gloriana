@@ -8,7 +8,6 @@ import android.provider.OpenableColumns
 import android.system.ErrnoException
 import android.system.Os
 import android.system.OsConstants
-import dev.marzahn.gloriana.logic.assets.isStorageFull
 import dev.marzahn.gloriana.logic.characters.files.asByteSink
 import dev.marzahn.gloriana.logic.characters.files.asByteSource
 import dev.marzahn.gloriana.logic.files.ByteSink
@@ -21,6 +20,7 @@ import dev.marzahn.gloriana.logic.files.OpenedFile
 import dev.marzahn.gloriana.logic.files.OpenedSeekableFile
 import dev.marzahn.gloriana.logic.files.SeekableByteSource
 import dev.marzahn.gloriana.logic.files.SeekablePickedFile
+import dev.marzahn.gloriana.logic.files.toExportFailure
 import java.io.FileInputStream
 import java.io.FileNotFoundException
 import java.io.IOException
@@ -100,7 +100,7 @@ class AndroidExportDestination(private val resolver: ContentResolver, private va
     output.use { content(it.asByteSink()) }
     ExportWrite.Written
   } catch (error: IOException) {
-    failed(if (error.isStorageFull()) ExportFailure.StorageFull else ExportFailure.CantWrite)
+    failed(error.toExportFailure())
   } catch (_: SecurityException) {
     failed(ExportFailure.CantWrite)
   } catch (failure: ExportContentFailure) {

@@ -4,6 +4,7 @@ import dev.marzahn.gloriana.logic.assets.AssetPurge
 import dev.marzahn.gloriana.logic.assets.AssetSwitch
 import dev.marzahn.gloriana.logic.assets.AvatarPick
 import dev.marzahn.gloriana.logic.assets.LibraryDirectory
+import dev.marzahn.gloriana.logic.assets.PurgeOutcome
 import dev.marzahn.gloriana.logic.assets.PurgeRule
 import dev.marzahn.gloriana.logic.assets.purgeRuleAtStart
 import dev.marzahn.gloriana.logic.characters.storage.CharacterAssetReferences
@@ -60,7 +61,7 @@ class AssetPurgeTest {
 
     val removed = purge.run(PurgeRule.Now)
 
-    assertEquals(3, removed)
+    assertEquals(PurgeOutcome.Completed(3), removed)
     val storedHashes = library.storedFiles()
     assertTrue(checkNotNull(kept.avatar).hex in storedHashes)
     assertFalse(checkNotNull(tamsin.avatar).hex in storedHashes)
@@ -89,8 +90,56 @@ class AssetPurgeTest {
     library.deletes.delete(tamsin.id, ChatsOfDeletedCharacter.Keep)
     library.clock.epochMillis = System.currentTimeMillis()
 
-    assertEquals(0, purge.run(PurgeRule.Scheduled))
+    assertEquals(PurgeOutcome.Completed(0), purge.run(PurgeRule.Scheduled))
     assertTrue(checkNotNull(tamsin.avatar).hex in library.storedFiles())
+  }
+
+  @Test
+  fun theScheduledPurgeRemovesUnusedFilesOlderThanADay() = runTest {
+    val tamsin = library.importedCharacter(ImporterCorpus.charx)
+    val kept = library.importedCharacter(ImporterCorpus.ccv3PngFile)
+    library.deletes.delete(tamsin.id, ChatsOfDeletedCharacter.Keep)
+    val twoDaysAgo = System.currentTimeMillis() - 2.days.inWholeMilliseconds
+    val deletedAvatar = checkNotNull(tamsin.avatar)
+    Files.setLastModifiedTime(Path.of(library.assets.pathOf(deletedAvatar)), FileTime.fromMillis(twoDaysAgo))
+    library.clock.epochMillis = System.currentTimeMillis()
+
+    assertEquals(PurgeOutcome.Completed(1), purge.run(PurgeRule.Scheduled))
+    assertFalse(deletedAvatar.hex in library.storedFiles())
+    assertTrue(checkNotNull(kept.avatar).hex in library.storedFiles())
+  }
+
+  @Test
+  fun theScheduledPurgeCleansOldStagingFilesAndIgnoresDirectories() = runTest {
+    val staging = directory.resolve("assets").resolve("staging")
+    Files.createDirectories(staging)
+    val oldStaging = staging.resolve("old.tmp").also { Files.writeString(it, "old") }
+    val youngStaging = staging.resolve("young.tmp").also { Files.writeString(it, "young") }
+    val strayDir = Files.createDirectories(staging.resolve("stray-dir"))
+    Files.writeString(strayDir.resolve("nested.tmp"), "nested")
+    val twoDaysAgo = System.currentTimeMillis() - 2.days.inWholeMilliseconds
+    Files.setLastModifiedTime(oldStaging, FileTime.fromMillis(twoDaysAgo))
+    library.clock.epochMillis = System.currentTimeMillis()
+
+    assertEquals(PurgeOutcome.Completed(0), purge.run(PurgeRule.Scheduled))
+    assertFalse(Files.exists(oldStaging))
+    assertTrue(Files.exists(youngStaging))
+    assertTrue(Files.isDirectory(strayDir))
+  }
+
+  @Test
+  fun runningNowKeepsYoungStagingFilesAndRemovesOldOnes() = runTest {
+    val staging = directory.resolve("assets").resolve("staging")
+    Files.createDirectories(staging)
+    val oldStaging = staging.resolve("old.tmp").also { Files.writeString(it, "old") }
+    val youngStaging = staging.resolve("young.tmp").also { Files.writeString(it, "young") }
+    val twoDaysAgo = System.currentTimeMillis() - 2.days.inWholeMilliseconds
+    Files.setLastModifiedTime(oldStaging, FileTime.fromMillis(twoDaysAgo))
+    library.clock.epochMillis = System.currentTimeMillis()
+
+    assertEquals(PurgeOutcome.Completed(0), purge.run(PurgeRule.Now))
+    assertFalse(Files.exists(oldStaging))
+    assertTrue(Files.exists(youngStaging))
   }
 
   @Test
@@ -103,7 +152,7 @@ class AssetPurgeTest {
     library.saves.pickAvatar(avatar)
     library.clock.epochMillis = System.currentTimeMillis()
 
-    assertEquals(0, purge.run(PurgeRule.Scheduled))
+    assertEquals(PurgeOutcome.Completed(0), purge.run(PurgeRule.Scheduled))
     assertTrue(picked.hex in library.storedFiles())
   }
 
@@ -119,7 +168,7 @@ class AssetPurgeTest {
     }
     asked.await()
 
-    assertNull(purge.run(PurgeRule.Now))
+    assertEquals(PurgeOutcome.SkippedImportInProgress, purge.run(PurgeRule.Now))
     pick.cancelAndJoin()
   }
 
@@ -129,7 +178,7 @@ class AssetPurgeTest {
     library.deletes.delete(tamsin.id, ChatsOfDeletedCharacter.Keep)
     Files.createDirectories(directory.resolve("pre-migration"))
 
-    assertEquals(0, purge.run(PurgeRule.Now))
+    assertEquals(PurgeOutcome.SkippedKeptBackup, purge.run(PurgeRule.Now))
   }
 
   @Test

@@ -69,6 +69,7 @@ class AddCharactersMigrationTest {
       val cardLorebooks = database.cardLorebookStore(clock, Faults.None, personas)
       val writes = CharacterWrites(
         database,
+        database.characterChildDao(),
         UuidV7IdFactory,
         clock,
         tombstones,

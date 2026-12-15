@@ -37,6 +37,7 @@ internal enum class CharacterEdit { Edited, Gone, Unreadable }
 
 internal class CharacterWrites(
   private val database: GlorianaDatabase,
+  characterChildren: CharacterChildDao,
   private val ids: IdFactory,
   private val clock: UpdatedAtClock,
   private val tombstones: Tombstones,
@@ -47,7 +48,7 @@ internal class CharacterWrites(
   private val cardLorebooks: CardLorebookStore,
 ) {
   private val characters = database.characterDao()
-  private val children = CharacterChildRows(database.characterChildDao(), ids, tombstones)
+  private val children = CharacterChildRows(characterChildren, ids, tombstones)
   private val keptLorebooks = KeptLorebookRows(characters, clock, cardLorebooks)
 
   suspend fun insert(content: CharacterContent): Uuid = insertNew(ids.newId()) { content }

@@ -1,6 +1,7 @@
 package dev.marzahn.gloriana.logic.characters
 
 import dev.marzahn.gloriana.logic.app.ApplicationScope
+import dev.marzahn.gloriana.logic.app.ProblemLog
 import dev.marzahn.gloriana.logic.assets.AssetStore
 import dev.marzahn.gloriana.logic.assets.AssetWriteLock
 import dev.marzahn.gloriana.logic.assets.AvatarPicker
@@ -51,6 +52,8 @@ class CharacterLibrary(
   logs: LogsOfChats = LogsOfChats {},
 ) : AutoCloseable {
   val clock = TestClock(epochMillis = 1_000)
+  val problems = mutableListOf<Pair<String, Throwable>>()
+  private val problemLog = ProblemLog { message, cause -> problems += message to cause }
   internal val updatedAt = UpdatedAtClock(clock)
   internal val assets = AssetStore(LibraryDirectory { directory })
   internal val lock = AssetWriteLock()
@@ -79,6 +82,7 @@ class CharacterLibrary(
     RegexSetRepository(database, database.regexSetDao(), ChatLookup(database.chatDao()), updatedAt, tombstones)
   internal val writes = CharacterWrites(
     database,
+    database.characterChildDao(),
     UuidV7IdFactory,
     updatedAt,
     tombstones,
@@ -91,15 +95,17 @@ class CharacterLibrary(
   val repository = CharacterRepository(
     dao = database.characterDao(),
     writes = writes,
-    reader = JvmCardReader(assets),
+    reader = JvmCardReader(assets, problemLog),
     writer = JvmCardWriter(assets, transcoder),
     hold = hold,
     assetLock = lock,
     cardLorebooks = cardLorebooks,
+    problemLog = problemLog,
   )
   private val lorebookLinks = LorebookLinkSaves(database.attachmentRows(updatedAt))
   val saves = CharacterSaves(writes, AvatarPicker(JvmAvatarFiles(assets), lock), lorebookLinks)
-  val deletes = CharacterDeletes(repository, chats, LiveReplies(), ApplicationScope { throw AssertionError(it) })
+  val deletes =
+    CharacterDeletes(repository, chats, LiveReplies(), ApplicationScope { throw AssertionError(it) }, problemLog)
 
   suspend fun importOne(
     file: PickedFile,

@@ -13,9 +13,7 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 
-private const val SPEC_KEY = "spec"
 private const val SPEC_VERSION_KEY = "spec_version"
-private const val DATA_KEY = "data"
 
 internal enum class CardSpec(val spec: String, val version: String) {
   V3(SPEC_V3, "3.0"),

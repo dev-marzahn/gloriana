@@ -83,7 +83,7 @@ internal object CardJsonReader {
 
   private fun parsed(shape: CardShape): ParsedCard {
     val fields = shape.fields
-    val readsCcv3Keys = shape is CardShape.WithData
+    val readsCcv3Keys = shape.readsCcv3Keys
     val extensions = fields.objectAt(EXTENSIONS_KEY).takeIf { readsCcv3Keys }
     val embeddedLorebook = shape.embeddedLorebook
     val stored = if (embeddedLorebook == null) shape else CardShape.of(shape.rootWithoutEmbeddedLorebook)

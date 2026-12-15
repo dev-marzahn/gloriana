@@ -30,25 +30,25 @@ class FaultPointTest {
           armed = true
 
           val importFailed = FileImportResult.Failed(ImportFailure.CouldNotSave)
-          val (expected, outcome) = when (point) {
-            CharacterWritePoint.InsertRowWritten -> importFailed to library.importOne(ImporterCorpus.ccv1Json)
+          when (point) {
+            CharacterWritePoint.InsertRowWritten ->
+              assertEquals(importFailed, library.importOne(ImporterCorpus.ccv1Json))
             CharacterWritePoint.UpdateChildrenRemoved, CharacterWritePoint.UpdateRowWritten ->
-              importFailed to library.importOne(ImporterCorpus.charxUpdated, AlreadyInLibraryChoice.Update)
+              assertEquals(importFailed, library.importOne(ImporterCorpus.charxUpdated, AlreadyInLibraryChoice.Update))
             CharacterWritePoint.EditRowWritten, CharacterWritePoint.EditGreetingsRemoved -> {
               val loaded = CharacterDraft.of(tamsin)
               val edited = loaded.copy(
                 fields = tamsin.fields.copy(description = "Retired.", alternateGreetings = listOf("Evening.")),
               )
-              CharacterSaveResult.Failed to library.saves.save(tamsin.id, loaded, edited)
+              assertEquals(CharacterSaveResult.Failed, library.saves.save(tamsin.id, loaded, edited))
             }
             CharacterWritePoint.DeleteChildrenRemoved,
             CharacterWritePoint.DeleteRowRemoved,
             CharacterWritePoint.DeleteCommitted,
             ->
-              DeleteResult.Failed to library.deletes.delete(tamsin.id, ChatsOfDeletedCharacter.Keep)
+              assertEquals(DeleteResult.Failed, library.deletes.delete(tamsin.id, ChatsOfDeletedCharacter.Keep))
           }
 
-          assertEquals<Any>(expected, outcome)
           assertEquals(before, library.list() to library.database.tombstoneDao().all())
           assertEquals(tamsin, library.character(tamsin.id))
         }

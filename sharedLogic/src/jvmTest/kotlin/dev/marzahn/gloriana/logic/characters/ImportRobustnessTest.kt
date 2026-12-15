@@ -3,6 +3,9 @@ package dev.marzahn.gloriana.logic.characters
 import dev.marzahn.gloriana.logic.brand.avatarGradientColors
 import dev.marzahn.gloriana.logic.characters.CardFixtures.sha256
 import dev.marzahn.gloriana.logic.characters.files.PlaceholderAvatar
+import dev.marzahn.gloriana.logic.debug.FaultInjected
+import dev.marzahn.gloriana.logic.debug.Faults
+import dev.marzahn.gloriana.logic.files.ByteSource
 import dev.marzahn.gloriana.logic.files.CorpusFile
 import dev.marzahn.gloriana.logic.files.ExportFailure
 import dev.marzahn.gloriana.logic.files.ExportProblem
@@ -114,5 +117,53 @@ class ImportRobustnessTest {
     val (result, _) = library.export(tamsin.id, CardFormat.Png)
 
     assertEquals(ExportResult.NotSaved(ExportProblem(ExportFailure.StoredFileUnreadable, false)), result)
+  }
+
+  @Test
+  fun aDamagedFileIsNotLoggedAsAProblem() = runTest {
+    val result = library.importOne(ImporterCorpus.brokenPng)
+
+    assertEquals(FileImportResult.Failed(ImportFailure.Damaged(DamagedAs.Png)), result)
+    assertEquals(emptyList(), library.problems)
+  }
+
+  @Test
+  fun anUnexpectedRuntimeErrorDuringReadIsLoggedWithoutStoppingThePick() = runTest {
+    val exploding = object : PickedFile {
+      override val name = "bug.png"
+
+      override fun open(): OpenedFile = OpenedFile.Opened(
+        object : ByteSource {
+          override fun read(into: ByteArray, offset: Int, length: Int): Int = error("unexpected parser bug")
+
+          override fun close() = Unit
+        },
+      )
+    }
+
+    val results = library.repository.import(listOf(exploding, ImporterCorpus.ccv1Json), { error("asked") })
+
+    assertEquals(FileImportResult.Failed(ImportFailure.NotACharacterCard), results[0])
+    assertEquals(1, library.problems.size)
+    assertEquals("unexpected card read failure", library.problems.single().first)
+    assertEquals(1, library.list().size)
+  }
+
+  @Test
+  fun writeAndDeleteFailuresAreLogged() = runTest {
+    var failPoint: CharacterWritePoint? = null
+    library.close()
+    library = CharacterLibrary(
+      directory,
+      faults = Faults { reached -> if (reached == failPoint) throw FaultInjected(reached) },
+    )
+    val tamsin = library.importedCharacter(ImporterCorpus.charx)
+
+    failPoint = CharacterWritePoint.InsertRowWritten
+    assertEquals(FileImportResult.Failed(ImportFailure.CouldNotSave), library.importOne(ImporterCorpus.ccv1Json))
+    failPoint = CharacterWritePoint.DeleteRowRemoved
+    assertEquals(DeleteResult.Failed, library.deletes.delete(tamsin.id, ChatsOfDeletedCharacter.Keep))
+
+    assertEquals(listOf("character import save failed", "character delete failed"), library.problems.map { it.first })
   }
 }

@@ -1,5 +1,6 @@
 package dev.marzahn.gloriana.logic.characters
 
+import dev.marzahn.gloriana.logic.app.ProblemLog
 import dev.marzahn.gloriana.logic.app.failingAs
 import dev.marzahn.gloriana.logic.assets.AssetWriteLock
 import dev.marzahn.gloriana.logic.characters.storage.CharacterDao
@@ -26,8 +27,9 @@ class CharacterRepository internal constructor(
   hold: ImportHold,
   assetLock: AssetWriteLock,
   private val cardLorebooks: CardLorebookStore,
+  private val problemLog: ProblemLog,
 ) {
-  private val importer = CharacterCardImporter(dao, writes, reader, hold, assetLock, cardLorebooks)
+  private val importer = CharacterCardImporter(dao, writes, reader, hold, assetLock, cardLorebooks, problemLog)
 
   fun characters(): Flow<List<CharacterSummary>> = dao.summaries().map { rows -> rows.map { it.toSummary() } }
 
@@ -55,7 +57,11 @@ class CharacterRepository internal constructor(
   private suspend fun written(card: StoredCard, lorebook: JsonObject?, format: CardFormat, to: ExportDestination) =
     withContext(Dispatchers.IO) { writer.write(card, lorebook, format, to) }
 
-  internal suspend fun delete(id: Uuid, chatsToDelete: Set<Uuid>): DeleteResult = failingAs(DeleteResult.Failed) {
-    if (writes.delete(id, chatsToDelete)) DeleteResult.Deleted else DeleteResult.Gone
-  }
+  internal suspend fun delete(id: Uuid, chatsToDelete: Set<Uuid>): DeleteResult =
+    failingAs({ error ->
+      problemLog.record("character delete failed", error)
+      DeleteResult.Failed
+    }) {
+      if (writes.delete(id, chatsToDelete)) DeleteResult.Deleted else DeleteResult.Gone
+    }
 }

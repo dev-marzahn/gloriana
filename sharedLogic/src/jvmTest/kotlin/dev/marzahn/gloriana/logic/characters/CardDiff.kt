@@ -1,5 +1,6 @@
 package dev.marzahn.gloriana.logic.characters
 
+import dev.marzahn.gloriana.logic.characters.card.CardTextField
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
@@ -12,21 +13,19 @@ private val TEXT_KEYS = listOf(
   "name", "description", "personality", "scenario", "first_mes", "mes_example", "nickname", "creator",
   "character_version", "creator_notes", "system_prompt", "post_history_instructions",
 )
-private val CCV1_KEYS = TEXT_KEYS.take(6)
+private val CCV1_KEYS = CardTextField.entries.filter { it.inCcv1 }.map { it.key }
 private val LIST_KEYS = listOf("alternate_greetings", "group_only_greetings")
 private val DEFAULTS_A_WRITER_MAY_ADD = (TEXT_KEYS + LIST_KEYS + listOf("tags", "extensions", "assets")).toSet()
 private const val ASSET_FILE_URI = "__asset:"
 private const val LOREBOOK_KEY = "character_book"
 private val FILE_URIS = listOf("embeded://", ASSET_FILE_URI)
 
-enum class Container { Png, Json }
-
 object CardDiff {
   fun differences(
     source: JsonObject,
     written: JsonObject,
     sourceHoldsFiles: Boolean,
-    container: Container,
+    format: CardFormat,
   ): List<String> {
     val sourceData = source["data"] as? JsonObject
     val hasData = source["spec"].let { it != null && it != JsonNull } && sourceData?.get("name") is JsonPrimitive
@@ -39,7 +38,7 @@ object CardDiff {
       addAll(lorebookDifferences(sourceFields, data))
       addAll(topLevelDifferences(source, written, data))
       addAll(extensionDifferences(sourceFields, data))
-      addAll(assetDifferences(sourceFields, data, sourceHoldsFiles, container))
+      addAll(assetDifferences(sourceFields, data, sourceHoldsFiles, format))
     }
   }
 
@@ -86,7 +85,7 @@ object CardDiff {
     source: JsonObject,
     data: JsonObject,
     sourceHoldsFiles: Boolean,
-    container: Container,
+    format: CardFormat,
   ): List<String> {
     val sourceAssets = (source["assets"] as? JsonArray).orEmpty().filterIsInstance<JsonObject>()
     val expected = sourceAssets.filterNot { asset ->
@@ -94,14 +93,14 @@ object CardDiff {
       FILE_URIS.any(uri::startsWith) || (sourceHoldsFiles && asset.isDefaultIcon())
     }
     val written = data["assets"]?.jsonArray.orEmpty().filterIsInstance<JsonObject>()
-    val writtenWithoutFiles = when (container) {
-      Container.Json -> written
-      Container.Png -> written.drop(1)
+    val writtenWithoutFiles = when (format) {
+      CardFormat.Json -> written
+      CardFormat.Png -> written.drop(1)
         .filterNot { (it["uri"] as? JsonPrimitive)?.content.orEmpty().startsWith(ASSET_FILE_URI) }
     }
     return buildList {
       val avatarFirst = written.firstOrNull()?.isDefaultIcon() == true
-      if (container == Container.Png && !avatarFirst) add("the PNG names no avatar first")
+      if (format == CardFormat.Png && !avatarFirst) add("the PNG names no avatar first")
       if (writtenWithoutFiles != expected) add("assets are $writtenWithoutFiles, expected $expected")
     }
   }
