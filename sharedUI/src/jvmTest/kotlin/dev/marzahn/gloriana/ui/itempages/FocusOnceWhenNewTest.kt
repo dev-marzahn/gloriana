@@ -80,6 +80,7 @@ class FocusOnceWhenNewTest {
       stored = null,
       session = PersonaSession(),
       isDefault = false,
+      showDefaultMark = false,
       lorebooks = emptyList(),
       avatarPath = null,
     )

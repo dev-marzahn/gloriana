@@ -48,7 +48,7 @@ import org.jetbrains.compose.resources.stringResource
 
 private val PickerMaxWidth = 480.dp
 private val PickerDialogMaxHeight = 620.dp
-private val PickerHeaderMinHeight = 56.dp
+private val PickerHeaderMinHeight = 48.dp
 
 class PickerFrame(val exit: PickerExit, val surface: SkeletonSurface)
 
@@ -104,8 +104,7 @@ fun PickerHeader(
     modifier
       .fillMaxWidth()
       .heightIn(min = PickerHeaderMinHeight)
-      .padding(start = if (exit == PickerExit.Back) 0.dp else spacing.s24, end = spacing.s8)
-      .padding(vertical = spacing.s6),
+      .padding(start = if (exit == PickerExit.Back) 0.dp else spacing.s24, end = spacing.s8),
     verticalAlignment = Alignment.CenterVertically,
     horizontalArrangement = Arrangement.spacedBy(spacing.s8),
   ) {

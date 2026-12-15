@@ -27,7 +27,7 @@ data class RowsShown(val selected: Uuid?, val pageInDetail: Uuid?) {
   }
 }
 
-class RowState(val isDefault: Boolean, selected: Boolean) {
+class RowState(val isDefault: Boolean, val showDefaultMark: Boolean, selected: Boolean) {
   val selection: RowSelection = if (selected) RowSelection.Selected else RowSelection.Unselected
 }
 

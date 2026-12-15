@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -71,6 +72,7 @@ import org.jetbrains.compose.resources.stringResource
 
 private val WelcomeMarkSize = 56.dp
 private val NumberSize = 28.dp
+private val WelcomeTextOffset = 2.dp
 
 private class WelcomeRow(val title: StringResource, val line: StringResource, val done: Boolean)
 
@@ -120,7 +122,7 @@ private fun WelcomeRowView(number: Int, row: WelcomeRow) {
   val colors = GlorianaTheme.colors
   val type = GlorianaTheme.type.material
   Row(
-    verticalAlignment = Alignment.CenterVertically,
+    verticalAlignment = Alignment.Top,
     horizontalArrangement = Arrangement.spacedBy(GlorianaTheme.spacing.s12),
   ) {
     Box(Modifier.size(NumberSize), contentAlignment = Alignment.Center) {
@@ -140,7 +142,7 @@ private fun WelcomeRowView(number: Int, row: WelcomeRow) {
         }
       }
     }
-    Column {
+    Column(Modifier.padding(top = WelcomeTextOffset)) {
       Text(stringResource(row.title), style = type.titleMedium, color = colors.text)
       Text(stringResource(row.line), style = type.bodyMedium, color = colors.textMuted)
     }
@@ -172,7 +174,7 @@ internal fun ConnectionStep(
           line = RowLine.Plain(stringResource(Res.string.joined_by_dot, connection.model, connection.host)),
           onClick = null,
           avatar = { RowTile(Res.drawable.ic_hub_20, ListDensity.Screen) },
-          nameMark = { DefaultMark(isDefault = true) },
+          nameMark = { DefaultMark(connection.showDefaultMark) },
         )
       }
       MutedLine(stringResource(Res.string.setup_connection_more))

@@ -41,7 +41,7 @@ import org.jetbrains.compose.resources.stringResource
 import kotlin.uuid.Uuid
 
 private val ColumnWidth = 480.dp
-private val TopRowHeight = 56.dp
+private val TopRowHeight = 48.dp
 private val BarHeight = 4.dp
 private val PrimaryHeight = 48.dp
 

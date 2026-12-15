@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertCountEquals
@@ -19,7 +20,10 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.v2.runComposeUiTest
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import dev.marzahn.gloriana.logic.lorebook.LorebookItem
 import dev.marzahn.gloriana.ui.lorebooks.attach.CharacterLorebookGroup
@@ -36,6 +40,7 @@ import dev.marzahn.gloriana.ui.resources.context_logs
 import dev.marzahn.gloriana.ui.resources.edit_item
 import dev.marzahn.gloriana.ui.resources.export_chat
 import dev.marzahn.gloriana.ui.resources.rename_chat
+import dev.marzahn.gloriana.ui.resources.summary_title
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import dev.marzahn.gloriana.ui.theme.WidthClass
 import kotlinx.coroutines.runBlocking
@@ -43,6 +48,7 @@ import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.getString
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import kotlin.uuid.Uuid
 
@@ -79,6 +85,7 @@ class ChatSettingsPanelTest {
     recorded: Recorded = Recorded(),
     subpage: PanelSubpage? = null,
     regexSlot: ChatRegexPanelSlot = ChatRegexPanelSlot.None,
+    windowWidth: Dp = 400.dp,
   ) {
     val actions = testPanelActions(
       onShow = { recorded.shown += it },
@@ -90,7 +97,7 @@ class ChatSettingsPanelTest {
       onOpenLorebook = { recorded.openedLorebooks += it },
     )
     setContent {
-      GlorianaTheme(WidthClass.of(400.dp)) {
+      GlorianaTheme(WidthClass.of(windowWidth)) {
         Column(Modifier.size(panelWidth, 800.dp)) {
           ChatSettingsPanel(page, subpage, rememberChatTimes(), actions, regexSlot = regexSlot)
         }
@@ -202,7 +209,7 @@ class ChatSettingsPanelTest {
       val export = onNode(hasText(text(Res.string.export_chat)) and hasClickAction())
       assertTrue(rename.getUnclippedBoundsInRoot().bottom <= logs.getUnclippedBoundsInRoot().top, "below Rename")
       assertTrue(logs.getUnclippedBoundsInRoot().bottom <= export.getUnclippedBoundsInRoot().top, "above Export")
-      logs.assertIsEnabled().performClick()
+      logs.performScrollTo().assertIsEnabled().performClick()
       assertEquals(1, recorded.contextLogsOpened)
     }
 
@@ -213,9 +220,9 @@ class ChatSettingsPanelTest {
       val presetId = Uuid.random()
       val connectionId = Uuid.random()
       val choices = ChoiceLists(
-        personas = listOf(PickerItem(personaId, "Wren", line = null, isDefault = true)),
-        presets = listOf(PickerItem(presetId, "Storyteller", line = null, isDefault = true)),
-        connections = listOf(PickerItem(connectionId, "Home box", line = null, isDefault = true)),
+        personas = listOf(PickerItem(personaId, "Wren", line = null, showDefaultMark = true)),
+        presets = listOf(PickerItem(presetId, "Storyteller", line = null, showDefaultMark = true)),
+        connections = listOf(PickerItem(connectionId, "Home box", line = null, showDefaultMark = true)),
       )
       val chat = ada.chat.copy(personaId = personaId, presetId = presetId, connectionId = connectionId)
       val recorded = Recorded()
@@ -245,7 +252,7 @@ class ChatSettingsPanelTest {
   fun `unset persona, preset or connection rows show no pencil`() = runComposeUiTest {
     val personaId = Uuid.random()
     val choices = ChoiceLists(
-      personas = listOf(PickerItem(personaId, "Wren", line = null, isDefault = true)),
+      personas = listOf(PickerItem(personaId, "Wren", line = null, showDefaultMark = true)),
       presets = emptyList(),
       connections = emptyList(),
     )
@@ -310,5 +317,80 @@ class ChatSettingsPanelTest {
       "the change line sits below the Regex sets row",
     )
     onNodeWithText("Messages already written", substring = true).assertDoesNotExist()
+  }
+
+  private fun ComposeUiTest.textLayoutOf(text: String): TextLayoutResult {
+    val layouts = mutableListOf<TextLayoutResult>()
+    onNodeWithText(text, useUnmergedTree = true).fetchSemanticsNode()
+      .config[SemanticsActions.GetTextLayoutResult].action?.invoke(layouts)
+    return layouts.single()
+  }
+
+  @Test
+  fun `the Summary row stacks its long countdown under the label so it reads whole`() = runComposeUiTest {
+    val summary = ChatSummaryUi.Empty.copy(countdown = SummaryCountdownState.Counting(30, tokensUntilCut = null))
+    show(ada.copy(summary = summary))
+
+    val label = onNodeWithText(text(Res.string.summary_title), useUnmergedTree = true).getUnclippedBoundsInRoot()
+    val valueText = "First Snippet in 30 messages"
+    val value = onNodeWithText(valueText, useUnmergedTree = true).getUnclippedBoundsInRoot()
+    val row = onNode(hasText(text(Res.string.summary_title)) and hasClickAction()).getUnclippedBoundsInRoot()
+    val layout = textLayoutOf(valueText)
+    assertTrue(value.top >= label.bottom, "value sits under the label")
+    assertFalse(
+      layout.hasVisualOverflow,
+      "countdown overflowed: lines=${layout.lineCount} w=${layout.didOverflowWidth} h=${layout.didOverflowHeight}",
+    )
+    assertTrue(row.bottom - row.top >= 64.dp, "a row with a value is at least 64 dp tall")
+  }
+
+  @Test
+  fun `a two-line PanelRow value reads whole at 84 dp height`() = runComposeUiTest {
+    val personaId = Uuid.random()
+    val twoLineName = "A persona name that wraps onto line two"
+    val choices = ChoiceLists(
+      personas = listOf(PickerItem(personaId, twoLineName, line = null, showDefaultMark = true)),
+      presets = emptyList(),
+      connections = emptyList(),
+    )
+    show(ada.copy(chat = ada.chat.copy(personaId = personaId), choices = choices))
+
+    val row = onNode(hasText(text(PickerKind.Persona.title)) and hasClickAction()).getUnclippedBoundsInRoot()
+    val layout = textLayoutOf(twoLineName)
+    val rowHeight = row.bottom - row.top
+    assertEquals(2, layout.lineCount, "expected two-line value")
+    assertFalse(
+      layout.hasVisualOverflow,
+      "two-line overflowed: lines=${layout.lineCount} w=${layout.didOverflowWidth} h=${layout.didOverflowHeight}",
+    )
+    assertTrue(rowHeight > 64.dp && rowHeight <= 84.dp, "two-line value row height=$rowHeight")
+  }
+
+  @Test
+  fun `the pencil keeps a 12 dp visual gap to the text and to the chevron on compact and expanded`() {
+    val personaId = Uuid.random()
+    val longName = "A very long persona name that fills the column width completely"
+    val choices = ChoiceLists(
+      personas = listOf(PickerItem(personaId, longName, line = null, showDefaultMark = true)),
+      presets = emptyList(),
+      connections = emptyList(),
+    )
+    val page = ada.copy(chat = ada.chat.copy(personaId = personaId), choices = choices)
+
+    listOf(400.dp, 900.dp).forEach { windowWidth ->
+      runComposeUiTest {
+        show(page, windowWidth = windowWidth)
+
+        val row = onNode(hasText(text(PickerKind.Persona.title)) and hasClickAction()).getUnclippedBoundsInRoot()
+        val value = onNodeWithText(longName, useUnmergedTree = true).getUnclippedBoundsInRoot()
+        val pencil = onNode(hasContentDescription(text(Res.string.edit_item, longName)) and hasClickAction())
+          .getUnclippedBoundsInRoot()
+        val chevronLeft = row.right - 16.dp - 20.dp
+
+        assertEquals(32.dp, pencil.right - pencil.left, "width=$windowWidth drawn pencil circle is 32 dp")
+        assertEquals(12.dp, pencil.left - value.right, "width=$windowWidth visual gap from text to pencil")
+        assertEquals(12.dp, chevronLeft - pencil.right, "width=$windowWidth visual gap from pencil to chevron")
+      }
+    }
   }
 }

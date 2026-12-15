@@ -6,15 +6,13 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.displayCutoutPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -38,7 +36,9 @@ import dev.marzahn.gloriana.ui.components.NoteCard
 import dev.marzahn.gloriana.ui.components.NoteLine
 import dev.marzahn.gloriana.ui.components.RetryNote
 import dev.marzahn.gloriana.ui.components.boldThenPlain
+import dev.marzahn.gloriana.ui.components.pushedPagePadding
 import dev.marzahn.gloriana.ui.connections.UnlockPromptSheet
+import dev.marzahn.gloriana.ui.navigation.ShellInsets
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.close
 import dev.marzahn.gloriana.ui.resources.ic_close
@@ -153,19 +153,19 @@ private fun CompactSignInBody(
     modifier = Modifier
       .fillMaxSize()
       .background(GlorianaTheme.colors.canvas)
-      .statusBarsPadding()
-      .navigationBarsPadding()
-      .displayCutoutPadding()
-      .padding(GlorianaTheme.gutter),
-    verticalArrangement = Arrangement.spacedBy(spacing.s12),
+      .windowInsetsPadding(ShellInsets.safeArea)
+      .padding(pushedPagePadding(showsBack = true)),
+    verticalArrangement = Arrangement.spacedBy(spacing.s8),
   ) {
     BackButton(stringResource(Res.string.janitor_title), onClose)
-    Text(
-      stringResource(Res.string.janitor_sign_in_title),
-      style = GlorianaTheme.type.material.headlineLarge,
-      color = GlorianaTheme.colors.text,
-    )
-    SignInHeaderAndBody(state, webViewHost, onWebViewResult, onRetry, Modifier.weight(1f))
+    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(spacing.s12)) {
+      Text(
+        stringResource(Res.string.janitor_sign_in_title),
+        style = GlorianaTheme.type.material.headlineLarge,
+        color = GlorianaTheme.colors.text,
+      )
+      SignInHeaderAndBody(state, webViewHost, onWebViewResult, onRetry, Modifier.weight(1f))
+    }
   }
 }
 

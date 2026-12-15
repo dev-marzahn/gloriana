@@ -34,6 +34,7 @@ import dev.marzahn.gloriana.logic.importing.ImportTaskState
 import dev.marzahn.gloriana.logic.importing.reportOrNull
 import dev.marzahn.gloriana.ui.bulkimport.BulkImportCoordinator
 import dev.marzahn.gloriana.ui.bulkimport.BulkImportOrigin
+import dev.marzahn.gloriana.ui.components.markedDefaultId
 import dev.marzahn.gloriana.ui.connections.ConnectionCommands
 import dev.marzahn.gloriana.ui.connections.ConnectionSessions
 import dev.marzahn.gloriana.ui.connections.PassphraseIntent
@@ -74,6 +75,7 @@ import kotlin.uuid.Uuid
 data class ConnectionRowState(
   val connection: Connection,
   val isDefault: Boolean,
+  val showDefaultMark: Boolean,
   val secrets: SecretsState,
   val summaries: SummariesOnDelete,
 ) {
@@ -240,13 +242,22 @@ class SettingsViewModel(
       val list = when (loaded) {
         Listing.Loading -> ConnectionsList.Loading
         Listing.CouldNotLoad -> ConnectionsList.CouldNotLoad
-        is Listing.Loaded -> ConnectionsList.Loaded(
-          loaded.items.map { connection ->
-            val secrets = connection.secretsState(vaultState, findings)
-            val summaries = summaryUse.onDelete(connection.id)
-            ConnectionRowState(connection, connection.id == loaded.defaultId, secrets, summaries)
-          },
-        )
+        is Listing.Loaded -> {
+          val markedDefaultId = loaded.items.markedDefaultId(loaded.defaultId, Connection::id) { it.fields.name }
+          ConnectionsList.Loaded(
+            loaded.items.map { connection ->
+              val secrets = connection.secretsState(vaultState, findings)
+              val summaries = summaryUse.onDelete(connection.id)
+              ConnectionRowState(
+                connection,
+                isDefault = connection.id == loaded.defaultId,
+                showDefaultMark = connection.id == markedDefaultId,
+                secrets = secrets,
+                summaries = summaries,
+              )
+            },
+          )
+        }
       }
       val holding = list.holding(findings)
       SettingsState(

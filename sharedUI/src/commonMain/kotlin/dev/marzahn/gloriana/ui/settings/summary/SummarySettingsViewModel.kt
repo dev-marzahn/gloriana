@@ -11,6 +11,7 @@ import dev.marzahn.gloriana.logic.summary.SummarySettings
 import dev.marzahn.gloriana.logic.summary.SummarySettingsSave
 import dev.marzahn.gloriana.logic.summary.SummarySettingsStore
 import dev.marzahn.gloriana.ui.chats.PickerItem
+import dev.marzahn.gloriana.ui.components.markedDefaultId
 import dev.marzahn.gloriana.ui.connections.hostOf
 import dev.marzahn.gloriana.ui.messages.AppMessage
 import dev.marzahn.gloriana.ui.messages.AppMessages
@@ -234,13 +235,16 @@ private fun observeSummarySettings(
   connectionLookup: ConnectionLookup,
 ): Flow<SummarySettingsRead> {
   val connectionItems = combine(connections.connections(), connectionLookup.default(), ::Pair)
-    .map { (all, defaultId) -> all.map { it.toPickerItem(defaultId) } }
+    .map { (all, defaultId) ->
+      val markedDefaultId = all.markedDefaultId(defaultId, Connection::id) { it.fields.name }
+      all.map { it.toPickerItem(markedDefaultId) }
+    }
   return combine(store.observe(), connectionItems, ::SummarySettingsRead)
 }
 
-private suspend fun Connection.toPickerItem(defaultId: Uuid?): PickerItem = PickerItem(
+private suspend fun Connection.toPickerItem(markedDefaultId: Uuid?): PickerItem = PickerItem(
   id = id,
   name = fields.name,
   line = getString(Res.string.joined_by_dot, fields.model, hostOf(fields.baseUrl)),
-  isDefault = id == defaultId,
+  showDefaultMark = id == markedDefaultId,
 )

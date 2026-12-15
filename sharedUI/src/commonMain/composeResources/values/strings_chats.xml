@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="chats_pick_character">Pick a Character</string>
-    <string name="chats_start_new">Start a new chat</string>
     <string name="chats_today">Today</string>
     <string name="chats_earlier">Earlier</string>
     <string name="chats_error">Your chats couldn't be loaded.</string>

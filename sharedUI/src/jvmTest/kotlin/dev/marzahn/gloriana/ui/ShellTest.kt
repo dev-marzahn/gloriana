@@ -3,6 +3,7 @@ package dev.marzahn.gloriana.ui
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -317,7 +318,11 @@ class ShellTest {
 
   private val creatingLibrary: @Composable () -> Unit = {
     val navigator = LocalShellNavigator.current
-    val content = TopLevelContent.Items(nothingPicked, onCreate = { navigator.push(Pushed) }) {}
+    val content = TopLevelContent.Items(
+      nothingPicked,
+      onCreate = { navigator.push(Pushed) },
+      scroll = rememberScrollState(),
+    ) {}
     TopLevelScreen(Destination.Library, content)
   }
 

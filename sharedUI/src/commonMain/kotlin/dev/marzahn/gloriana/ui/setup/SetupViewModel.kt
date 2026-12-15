@@ -12,6 +12,7 @@ import dev.marzahn.gloriana.logic.connection.ConnectionLookup
 import dev.marzahn.gloriana.logic.connection.ConnectionRepository
 import dev.marzahn.gloriana.logic.files.PickedFile
 import dev.marzahn.gloriana.ui.characters.CharacterImports
+import dev.marzahn.gloriana.ui.components.markedDefaultId
 import dev.marzahn.gloriana.ui.connections.hostOf
 import dev.marzahn.gloriana.ui.personas.DefaultPersonaName
 import dev.marzahn.gloriana.ui.state.StoredReads
@@ -184,10 +185,12 @@ private fun setupLibrary(
 
 private fun defaultConnection(repository: ConnectionRepository, lookup: ConnectionLookup): Flow<SetupConnection?> =
   combine(repository.connections(), lookup.default()) { connections, defaultId ->
-    connections.firstOrNull { it.id == defaultId }?.toSetup()
+    val markedDefaultId = connections.markedDefaultId(defaultId, Connection::id) { it.fields.name }
+    connections.firstOrNull { it.id == defaultId }?.toSetup(showDefaultMark = defaultId == markedDefaultId)
   }
 
-private fun Connection.toSetup() = SetupConnection(fields.name, fields.model, hostOf(fields.baseUrl))
+private fun Connection.toSetup(showDefaultMark: Boolean) =
+  SetupConnection(fields.name, fields.model, hostOf(fields.baseUrl), showDefaultMark)
 
 private fun setupCharacters(repository: CharacterRepository, assets: AssetFiles): Flow<List<SetupCharacter>> =
   repository.characters().map { summaries -> summaries.map { it.toSetup(assets) } }

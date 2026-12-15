@@ -24,6 +24,8 @@ import dev.marzahn.gloriana.ui.state.UnsavedCopy
 import dev.marzahn.gloriana.ui.state.WhileCollected
 import dev.marzahn.gloriana.ui.state.alongside
 import dev.marzahn.gloriana.ui.state.asCell
+import dev.marzahn.gloriana.ui.state.defaultIdsOf
+import dev.marzahn.gloriana.ui.state.markedDefaultWhen
 import dev.marzahn.gloriana.ui.state.switchingCell
 import dev.marzahn.gloriana.ui.state.update
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -103,7 +105,12 @@ sealed interface PageEvent {
   data object UsedInChat : PageEvent
 }
 
-internal class ShownConnection(val connection: Connection?, val isDefault: Boolean, val summaries: SummariesOnDelete)
+internal class ShownConnection(
+  val connection: Connection?,
+  val isDefault: Boolean,
+  val showDefaultMark: Boolean,
+  val summaries: SummariesOnDelete,
+)
 
 class ConnectionViewModel(
   private val repository: ConnectionRepository,
@@ -155,6 +162,7 @@ class ConnectionViewModel(
       ConnectionPageState.Shown(
         saved = found.connection,
         isDefault = found.isDefault,
+        showDefaultMark = found.showDefaultMark,
         summaries = found.summaries,
         unsaved = current.unsaved ?: return@combine ConnectionPageState.Loading,
         errors = current.errors,
@@ -209,8 +217,10 @@ class ConnectionViewModel(
   private fun followed(route: ConnectionRoute.Saved, page: OpenPage): Flow<StoredRow<ShownConnection>> =
     reads.follow(route.id) {
       val summaries = repository.summaryConnectionUse()
-      combine(repository.connection(route.id), lookup.default(), summaries) { saved, default, use ->
-        saved?.let { ShownConnection(it, default == it.id, use.onDelete(it.id)) }
+      val defaults = defaultIdsOf(repository.connections(), lookup.default(), Connection::id) { it.fields.name }
+      val marked = repository.connection(route.id).markedDefaultWhen(route.id, defaults)
+      combine(marked, summaries) { saved, use ->
+        saved?.let { ShownConnection(it.row, it.isDefault, it.showDefaultMark, use.onDelete(it.row.id)) }
       }
     }.onEach { side ->
       if (opened.value == page) {
@@ -229,7 +239,9 @@ private fun ConnectionSession.startedFrom(route: ConnectionRoute.New): Connectio
   } else {
     copy(
       page = PageSession(
-        stored = StoredValue.Found(ShownConnection(null, isDefault = false, SummariesOnDelete.Unaffected)),
+        stored = StoredValue.Found(
+          ShownConnection(null, isDefault = false, showDefaultMark = false, SummariesOnDelete.Unaffected),
+        ),
         unsaved = unsavedForm(route.start.form()),
       ),
     )

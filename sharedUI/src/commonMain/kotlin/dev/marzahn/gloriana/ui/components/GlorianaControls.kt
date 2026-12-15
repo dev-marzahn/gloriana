@@ -18,6 +18,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -43,6 +44,9 @@ import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 
 internal val IconButtonSize = 40.dp
+private val TonalIconSize = 18.dp
+private const val TONAL_HOVER_OVERLAY_ALPHA = 0.08f
+private const val TONAL_PRESS_OVERLAY_ALPHA = 0.14f
 
 @Composable
 internal fun iconButtonInset(desired: Dp): Dp = GlorianaTheme.widthClass.gapPast(IconButtonSize, desired)
@@ -53,7 +57,14 @@ private class IconButtonLook(
   val disabledContainer: Color,
   val border: Color?,
   val shadow: LookShadow?,
+  val iconModifier: Modifier = Modifier,
 )
+
+private fun LookColors.tonalContainer(state: InteractionState): Color = when (state) {
+  InteractionState.Rest -> surface3
+  InteractionState.Hovered -> text.copy(alpha = TONAL_HOVER_OVERLAY_ALPHA).compositeOver(surface3)
+  InteractionState.Pressed -> text.copy(alpha = TONAL_PRESS_OVERLAY_ALPHA).compositeOver(surface3)
+}
 
 @Composable
 private fun iconButtonLook(kind: IconButtonKind, state: InteractionState): IconButtonLook {
@@ -73,6 +84,14 @@ private fun iconButtonLook(kind: IconButtonKind, state: InteractionState): IconB
       disabledContainer = colors.raised.disabled(),
       border = colors.borderStrong,
       shadow = GlorianaTheme.shadows.soft,
+    )
+    IconButtonKind.Tonal -> IconButtonLook(
+      shape = shapes.pill,
+      container = colors.tonalContainer(state),
+      disabledContainer = colors.surface3.disabled(),
+      border = null,
+      shadow = null,
+      iconModifier = Modifier.size(TonalIconSize),
     )
   }
 }
@@ -133,7 +152,7 @@ fun GlorianaIconButton(
       border = border,
       interactionSource = interactionSource,
     ) {
-      Icon(icon, contentDescription)
+      Icon(icon, contentDescription, look.iconModifier)
     }
   }
 }
@@ -145,6 +164,7 @@ fun EditPencil(
   modifier: Modifier = Modifier,
   size: Dp = IconButtonSize,
   enabled: Boolean = true,
+  kind: IconButtonKind = IconButtonKind.Ghost,
 ) = GlorianaIconButton(
   Res.drawable.ic_edit,
   stringResource(Res.string.edit_item, name),
@@ -152,6 +172,7 @@ fun EditPencil(
   modifier = modifier,
   enabled = enabled,
   size = size,
+  kind = kind,
 )
 
 @Composable

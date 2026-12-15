@@ -217,7 +217,12 @@ private fun GreetingRow(character: StartCharacter, greeting: Greeting, starting:
 }
 
 @Composable
-private fun ChoiceRow(kind: PickerKind, picked: PickerItem?, starting: Boolean, actions: StartChatActions) {
+private fun ChoiceRow(
+  kind: PickerKind,
+  picked: PickerItem?,
+  starting: Boolean,
+  actions: StartChatActions,
+) {
   val unset = picked == null && kind == PickerKind.Connection
   StartRow(
     icon = kind.icon,
@@ -226,7 +231,7 @@ private fun ChoiceRow(kind: PickerKind, picked: PickerItem?, starting: Boolean, 
     line = if (unset) stringResource(Res.string.start_chat_not_set_line) else picked?.line,
     enabled = !starting,
     onClick = { actions.onPickerOpen(StartPicker.Of(kind)) },
-    isDefault = picked?.isDefault == true,
+    showDefaultMark = picked?.showDefaultMark == true,
     valueMuted = picked == null,
   )
 }
@@ -239,7 +244,7 @@ private fun StartRow(
   line: String?,
   enabled: Boolean,
   onClick: () -> Unit,
-  isDefault: Boolean = false,
+  showDefaultMark: Boolean = false,
   valueMuted: Boolean = false,
 ) {
   val colors = GlorianaTheme.colors
@@ -266,7 +271,7 @@ private fun StartRow(
           maxLines = 1,
           overflow = TextOverflow.Ellipsis,
         )
-        DefaultMark(isDefault)
+        DefaultMark(showDefaultMark)
       }
       if (!line.isNullOrBlank()) {
         Text(line, style = type.bodyMedium, color = colors.textMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
