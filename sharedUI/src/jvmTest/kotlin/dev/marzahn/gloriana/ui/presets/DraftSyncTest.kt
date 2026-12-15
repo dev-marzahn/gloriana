@@ -16,7 +16,7 @@ import kotlin.uuid.Uuid
 
 @OptIn(ExperimentalTestApi::class)
 class DraftSyncTest {
-  private val route = PresetEntryRoute(Uuid.random(), Uuid.random())
+  private val route = PresetEntryRoute(PresetRoute(Uuid.random()), Uuid.random())
 
   private fun fieldAfter(steps: List<Pair<String, String?>>): String {
     var text = ""

@@ -146,7 +146,7 @@ class PresetEntryScreenTest {
     LiveLibrary.use { library ->
       val stored = library.deepPreset()
       val entry = stored.content.entries.first()
-      val route = PresetEntryRoute(stored.id, entry.id)
+      val route = PresetEntryRoute(PresetRoute(stored.id), entry.id)
       showEntry(library, route)
 
       tap(isToggleable())
@@ -182,7 +182,7 @@ class PresetEntryScreenTest {
     LiveLibrary.use { library ->
       val stored = library.deepPreset()
       val entry = stored.content.entries.first()
-      val route = PresetEntryRoute(stored.id, entry.id)
+      val route = PresetEntryRoute(PresetRoute(stored.id), entry.id)
       val navigator = showEntry(library, route)
 
       replace("Be vivid.", "Updated text.")
@@ -210,7 +210,7 @@ class PresetEntryScreenTest {
     LiveLibrary.use { library ->
       val stored = library.deepPreset()
       val entry = stored.content.entries.last()
-      showEntry(library, PresetEntryRoute(stored.id, entry.id))
+      showEntry(library, PresetEntryRoute(PresetRoute(stored.id), entry.id))
 
       replace("4", "4a")
       tap(hasText(text(Res.string.entry_in_order_title)) and hasClickAction())
@@ -230,7 +230,7 @@ class PresetEntryScreenTest {
     LiveLibrary.use { library ->
       val stored = library.deepPreset()
       val filled = stored.content.entries.first { it.filledByApp }
-      showEntry(library, PresetEntryRoute(stored.id, filled.id))
+      showEntry(library, PresetEntryRoute(PresetRoute(stored.id), filled.id))
 
       waitFor(hasText("Gloriana fills this in with", substring = true))
       assertEquals(0, onAllNodes(hasSetTextAction()).fetchSemanticsNodes().size)
@@ -249,12 +249,16 @@ class PresetEntryScreenTest {
       val stored = library.deepPreset()
       val entry = stored.content.entries.last()
       val sessions = library.koin.get<PresetSessions>()
-      sessions.edit(stored.id, stored.content, PresetIntent.SetPlacement(entry.id, EntryPlacement.Relative))
-      showEntry(library, PresetEntryRoute(stored.id, entry.id))
+      sessions.edit(
+        EditedPreset.Stored(stored.id),
+        stored.content,
+        PresetIntent.SetPlacement(entry.id, EntryPlacement.Relative),
+      )
+      showEntry(library, PresetEntryRoute(PresetRoute(stored.id), entry.id))
 
       tap(hasText(text(Res.string.entry_in_chat_title)) and hasClickAction())
 
-      val shown = checkNotNull(sessions.current(stored.id).unsaved).draft.entries.last()
+      val shown = checkNotNull(sessions.current(EditedPreset.Stored(stored.id)).unsaved).draft.entries.last()
       assertEquals(EntryPlacement.InChat(4), shown.placement)
     }
   }
@@ -265,12 +269,12 @@ class PresetEntryScreenTest {
       val stored = library.deepPreset()
       val entry = stored.content.entries.first()
       val sessions = library.koin.get<PresetSessions>()
-      showEntry(library, PresetEntryRoute(stored.id, entry.id))
+      showEntry(library, PresetEntryRoute(PresetRoute(stored.id), entry.id))
 
       replace("Be vivid.", "Unsaved draft text.")
       waitFor(hasSetTextAction() and hasText("Unsaved draft text."))
 
-      sessions.discard(stored.id)
+      sessions.discard(EditedPreset.Stored(stored.id))
       waitFor(hasSetTextAction() and hasText("Be vivid."))
       waitForNone(hasSetTextAction() and hasText("Unsaved draft text."))
     }
@@ -281,7 +285,7 @@ class PresetEntryScreenTest {
     LiveLibrary.use { library ->
       val stored = library.deepPreset()
       val entry = stored.content.entries.first()
-      showEntry(library, PresetEntryRoute(stored.id, entry.id))
+      showEntry(library, PresetEntryRoute(PresetRoute(stored.id), entry.id))
 
       replace("Main Prompt", "  Roleplay Rules  ")
       waitFor(hasText("Roleplay Rules") and !hasSetTextAction())
@@ -296,7 +300,7 @@ class PresetEntryScreenTest {
   fun aPageOfAnEntryThePresetNoLongerHasCloses() = runComposeUiTest {
     LiveLibrary.use { library ->
       val stored = library.deepPreset()
-      val route = PresetEntryRoute(stored.id, Uuid.random())
+      val route = PresetEntryRoute(PresetRoute(stored.id), Uuid.random())
       val navigator = showEntry(library, route)
       waitUntil(timeoutMillis = WAIT_MILLIS) { route !in navigator.stack(Destination.Library) }
     }
@@ -307,7 +311,7 @@ class PresetEntryScreenTest {
     LiveLibrary.use { library ->
       val stored = library.deepPreset()
       val filled = stored.content.entries.first { it.filledByApp }
-      showEntry(library, PresetEntryRoute(stored.id, filled.id))
+      showEntry(library, PresetEntryRoute(PresetRoute(stored.id), filled.id))
 
       waitFor(hasText("Gloriana fills this in with", substring = true))
       assertEquals(0, onAllNodes(hasContentDescription(text(Res.string.preset_entry_more))).fetchSemanticsNodes().size)
@@ -320,14 +324,14 @@ class PresetEntryScreenTest {
     LiveLibrary.use { library ->
       val stored = library.deepPreset()
       val entry = stored.content.entries.last()
-      val route = PresetEntryRoute(stored.id, entry.id)
+      val route = PresetEntryRoute(PresetRoute(stored.id), entry.id)
       val navigator = showEntry(library, route)
 
       tap(hasContentDescription(text(Res.string.preset_entry_more)) and hasClickAction())
       tap(hasText(text(Res.string.delete)) and hasClickAction())
 
       waitUntil(timeoutMillis = WAIT_MILLIS) { route !in navigator.stack(Destination.Library) }
-      val draft = checkNotNull(library.koin.get<PresetSessions>().current(stored.id).unsaved).draft
+      val draft = checkNotNull(library.koin.get<PresetSessions>().current(EditedPreset.Stored(stored.id)).unsaved).draft
       assertFalse(draft.entries.any { it.id == entry.id })
     }
   }

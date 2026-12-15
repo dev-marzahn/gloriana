@@ -80,7 +80,9 @@ class PresetImportsTest {
     }
 
     fun notes(): ImportNotes? = runBlocking {
-      withTimeout(WAIT_MILLIS) { sessions.session(presetId()).first { it.importNotes != null }.importNotes }
+      withTimeout(WAIT_MILLIS) {
+        sessions.session(EditedPreset.Stored(presetId())).first { it.importNotes != null }.importNotes
+      }
     }
 
     fun copiedMessageShown(): Boolean = runBlocking {
@@ -163,7 +165,9 @@ class PresetImportsTest {
     imports.copy()
 
     val notes = runBlocking {
-      withTimeout(WAIT_MILLIS) { sessions.session(offer.presetId).first { it.importNotes != null }.importNotes }
+      withTimeout(WAIT_MILLIS) {
+        sessions.session(EditedPreset.Stored(offer.presetId)).first { it.importNotes != null }.importNotes
+      }
     }
     assertEquals(CopyFailed.OnConnection(CopyFailure.Other, "Default"), notes?.copyFailed)
     assertNull(library.connections().single().fields.samplers.temperature)

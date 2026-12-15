@@ -147,7 +147,8 @@ class PresetScreensTest {
   }
 
   private fun draftNames(library: LiveLibrary, id: Uuid): List<String> =
-    library.koin.get<PresetSessions>().current(id).unsaved?.draft?.entries.orEmpty().map { it.name }
+    library.koin.get<PresetSessions>().current(EditedPreset.Stored(id))
+      .unsaved?.draft?.entries.orEmpty().map { it.name }
 
   private fun ComposeUiTest.waitForPreset(library: LiveLibrary): Uuid {
     waitUntil(timeoutMillis = WAIT_MILLIS) { library.addedPresets().isNotEmpty() }
@@ -293,12 +294,12 @@ class PresetScreensTest {
       tap(libraryItem)
       tap(Res.string.keep_editing)
       waitFor(page)
-      assertTrue((sessions.current(id).unsaved?.hasChanges == true))
+      assertTrue((sessions.current(EditedPreset.Stored(id)).unsaved?.hasChanges == true))
 
       tap(libraryItem)
       tap(Res.string.discard)
       waitUntil(timeoutMillis = WAIT_MILLIS) { onAllNodes(page).fetchSemanticsNodes().isEmpty() }
-      assertFalse((sessions.current(id).unsaved?.hasChanges == true))
+      assertFalse((sessions.current(EditedPreset.Stored(id)).unsaved?.hasChanges == true))
       assertTrue(library.entries(id).all { it.enabled })
     }
   }
@@ -335,7 +336,7 @@ class PresetScreensTest {
 
       onAllNodes(hasSetTextAction()).onFirst().performTextReplacement("Write in second person.")
       onAllNodes(hasText(getString(Res.string.save)) and hasClickAction()).onFirst().assertIsEnabled()
-      sessions.discard(id)
+      sessions.discard(EditedPreset.Stored(id))
 
       waitUntil(timeoutMillis = WAIT_MILLIS) {
         onAllNodes(hasText("Write in second person.")).fetchSemanticsNodes().isEmpty()
@@ -359,7 +360,7 @@ class PresetScreensTest {
   }
 
   private fun inChatDepths(library: LiveLibrary, id: Uuid): List<Int?> =
-    library.koin.get<PresetSessions>().current(id).unsaved?.draft?.entries.orEmpty()
+    library.koin.get<PresetSessions>().current(EditedPreset.Stored(id)).unsaved?.draft?.entries.orEmpty()
       .map { (it.placement as? EntryPlacement.InChat)?.depth }
 
   @Test
@@ -402,7 +403,7 @@ class PresetScreensTest {
       tap(Res.string.add_group_confirm)
 
       waitUntil(timeoutMillis = WAIT_MILLIS) {
-        library.koin.get<PresetSessions>().current(id).unsaved?.draft?.rows.orEmpty()
+        library.koin.get<PresetSessions>().current(EditedPreset.Stored(id)).unsaved?.draft?.rows.orEmpty()
           .filterIsInstance<PresetGroup>().map { it.name } == listOf("Extras")
       }
     }
@@ -508,7 +509,8 @@ class PresetScreensTest {
       waitFor(hasText(getString(Res.string.preset_entry_unnamed)))
       waitFor(hasText("Entry 4 of 4 in Plain"))
 
-      val added = checkNotNull(library.koin.get<PresetSessions>().current(id).unsaved).draft.entries.last()
+      val session = library.koin.get<PresetSessions>().current(EditedPreset.Stored(id))
+      val added = checkNotNull(session.unsaved).draft.entries.last()
       assertEquals("", added.name)
       assertEquals("", added.text)
       assertEquals(EntryRole.System, added.role)

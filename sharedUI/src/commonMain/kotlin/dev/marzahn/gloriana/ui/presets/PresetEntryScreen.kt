@@ -137,7 +137,7 @@ fun PresetEntryScreen(route: PresetEntryRoute, modifier: Modifier = Modifier) {
     isBackEnabled = entry?.let(fields::anyBad) == true,
     onBackCompleted = { checkFields() },
   )
-  DetailPage(PageBack(page?.name.orEmpty(), leave, BackButtonShown.OnEveryWidth), modifier) {
+  DetailPage(PageBack(page?.displayName().orEmpty(), leave, BackButtonShown.OnEveryWidth), modifier) {
     if (page == null || entry == null) {
       Skeleton { SkeletonBlock(Modifier.size(width = SkeletonLine, height = GlorianaTheme.spacing.s20)) }
     } else {
@@ -170,7 +170,7 @@ private fun EntryPage(
 ) {
   val spacing = GlorianaTheme.spacing
   val place = page.content.rows.placeOf(entry.id)
-  val storedName = page.storedEntry(entry.id)?.name.orEmpty()
+  val storedName = if (page is PresetPageState.Shown.Stored) page.storedEntry(entry.id)?.name.orEmpty() else ""
   val title = if (entry.filledByApp) entry.name else fields.name.text.trim().ifEmpty { storedName }
   Column(modifier) {
     DetailHeader(
@@ -178,7 +178,7 @@ private fun EntryPage(
       meta = {
         place?.let {
           Text(
-            stringResource(Res.string.entry_of, it.position, it.of, page.name),
+            stringResource(Res.string.entry_of, it.position, it.of, page.displayName()),
             style = GlorianaTheme.type.material.bodyMedium,
             color = GlorianaTheme.colors.textMuted,
           )

@@ -193,7 +193,11 @@ class TavoReviewBlockersUiTest {
         waitUntil(timeoutMillis = WAIT_MILLIS) {
           onAllNodes(hasText("No Presets yet")).fetchSemanticsNodes().isNotEmpty()
         }
-        onNodeWithText(text(Res.string.create)).assertIsNotEnabled()
+        onNodeWithText(text(Res.string.create)).performClick()
+        waitUntil(timeoutMillis = WAIT_MILLIS) {
+          onAllNodes(hasText("Import a Preset file")).fetchSemanticsNodes().isNotEmpty()
+        }
+        onNodeWithText("Import a Preset file").assertIsNotEnabled()
         onNodeWithText("Not while another import runs").assertIsDisplayed()
       }
     } finally {

@@ -40,52 +40,98 @@ data class PresetSession(
   override val work: ItemWork = ItemWork(),
   val notSaved: SaveFailure? = null,
   val importNotes: ImportNotes? = null,
+  val saved: Boolean = false,
 ) : HoldsItemWork<PresetSession> {
-  val isIdle: Boolean get() = work.isIdle && unsaved?.isSaving != true
+  val isSaving: Boolean get() = unsaved?.isSaving == true
+
+  val isIdle: Boolean get() = work.isIdle && !isSaving
 
   override val canActOnStored: Boolean get() = isIdle
 
   override fun withWork(work: ItemWork) = copy(work = work)
 
-  val canSave: Boolean get() = isIdle && unsaved?.hasChanges == true
+  fun canSave(edited: EditedPreset): Boolean =
+    isIdle && unsaved != null && (edited is EditedPreset.New || unsaved.hasChanges)
 
   val holdsNothing: Boolean
     get() = unsaved?.holdsNothingBeyondTheStoredValue != false && work.holdsNothing &&
-      notSaved == null && importNotes == null
+      notSaved == null && importNotes == null && !saved
 }
 
+private val StoredPresets = StoredKeys<EditedPreset>(EditedPreset::Stored, EditedPreset::storedId)
+
 class PresetSessions {
-  private val sessions = KeyedSessions<Uuid, PresetSession>({ PresetSession() }) { _, session ->
-    session.holdsNothing
+  private val sessions = KeyedSessions<EditedPreset, PresetSession>({ PresetSession() }) { edited, session ->
+    session.holdsNothing && (edited is EditedPreset.Stored || session.unsaved == null)
   }
 
-  val storedWork: ItemWorkSessions = KeyedItemWork(sessions, StoredKeys.ById)
+  val storedWork: ItemWorkSessions = KeyedItemWork(sessions, StoredPresets)
 
-  fun session(id: Uuid): Flow<PresetSession> = sessions.session(id)
+  fun openNew(edited: EditedPreset.New, defaultContent: () -> PresetContent): Flow<PresetSession> {
+    sessions.update(edited) { session ->
+      if (session.unsaved != null || session.saved) session
+      else session.copy(unsaved = UnsavedCopy.of(defaultContent()))
+    }
+    return sessions.session(edited)
+  }
 
-  fun current(id: Uuid): PresetSession = sessions.current(id)
+  fun session(edited: EditedPreset): Flow<PresetSession> = sessions.session(edited)
 
-  fun saves(id: Uuid): UnsavedSaves<PresetSession, PresetContent> =
-    UnsavedSaves(sessions.cell(id), PresetSession::unsaved) { session, unsaved -> session.copy(unsaved = unsaved) }
+  fun current(edited: EditedPreset): PresetSession = sessions.current(edited)
 
-  fun storedNow(id: Uuid, stored: PresetContent) = sessions.whileHeld(id) { session ->
+  fun saves(edited: EditedPreset): UnsavedSaves<PresetSession, PresetContent> =
+    UnsavedSaves(sessions.cell(edited), PresetSession::unsaved) { session, unsaved -> session.copy(unsaved = unsaved) }
+
+  fun storedNow(id: Uuid, stored: PresetContent) = sessions.whileHeld(EditedPreset.Stored(id)) { session ->
     session.copy(unsaved = session.unsaved?.storedNow(stored))
   }
 
-  fun edit(id: Uuid, latestStored: PresetContent, edit: DraftEdit<PresetContent>) = sessions.update(id) { session ->
-    session.copy(unsaved = (session.unsaved ?: UnsavedCopy.of(latestStored)).edited(edit), notSaved = null)
+  fun edit(edited: EditedPreset, latestStored: PresetContent, edit: DraftEdit<PresetContent>) = when (edited) {
+    is EditedPreset.Stored -> sessions.update(edited) { it.withEdit(latestStored, edit) }
+    is EditedPreset.New -> sessions.updateTwo(edited, EditedPreset.Stored(edited.id)) { newSession, storedSession ->
+      if (newSession.saved) {
+        newSession to storedSession.withEdit(latestStored, edit)
+      } else {
+        newSession.withEdit(latestStored, edit) to storedSession
+      }
+    }
   }
 
-  fun discard(id: Uuid) = sessions.update(id) { it.copy(unsaved = it.unsaved?.discarded(), notSaved = null) }
+  fun finishNewSave(edited: EditedPreset.New, written: PresetContent) =
+    sessions.updateTwo(edited, EditedPreset.Stored(edited.id)) { newSession, storedSession ->
+      val inFlightSave = newSession.unsaved?.takeIf { it.isSaving }
+      if (inFlightSave == null) {
+        newSession to storedSession
+      } else {
+        val postSaveEdits = inFlightSave.editsSinceSaveStarted
+        val nextStored = if (postSaveEdits.isEmpty()) {
+          storedSession
+        } else {
+          storedSession.copy(unsaved = (storedSession.unsaved ?: UnsavedCopy.of(written)).withEdits(postSaveEdits))
+        }
+        newSession.copy(unsaved = null, saved = true) to nextStored
+      }
+    }
 
-  fun importNotes(id: Uuid, notes: ImportNotes?) = sessions.update(id) {
+  fun discard(edited: EditedPreset) = when (edited) {
+    is EditedPreset.New -> sessions.forget(edited)
+    is EditedPreset.Stored -> sessions.update(edited) { it.copy(unsaved = it.unsaved?.discarded(), notSaved = null) }
+  }
+
+  fun importNotes(id: Uuid, notes: ImportNotes?) = sessions.update(EditedPreset.Stored(id)) {
     it.copy(importNotes = notes?.takeUnless(ImportNotes::isEmpty))
   }
 
-  fun closed(id: Uuid) {
-    sessions.whileHeld(id) { session ->
-      session.copy(unsaved = session.unsaved?.takeIf { it.isSaving }, notSaved = null, importNotes = null)
+  fun closed(edited: EditedPreset) = when (edited) {
+    is EditedPreset.New -> sessions.forget(edited)
+    is EditedPreset.Stored -> {
+      sessions.whileHeld(edited) { session ->
+        session.copy(unsaved = session.unsaved?.takeIf { it.isSaving }, notSaved = null, importNotes = null)
+      }
+      storedWork.closed(edited.id)
     }
-    storedWork.closed(id)
   }
 }
+
+private fun PresetSession.withEdit(latestStored: PresetContent, edit: DraftEdit<PresetContent>) =
+  copy(unsaved = (unsaved ?: UnsavedCopy.of(latestStored)).edited(edit), notSaved = null)

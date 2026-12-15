@@ -22,7 +22,7 @@ import dev.marzahn.gloriana.logic.presets.withoutEntry
 import dev.marzahn.gloriana.logic.presets.withoutGroup
 import dev.marzahn.gloriana.ui.files.ExportState
 import dev.marzahn.gloriana.ui.files.SaveTarget
-import dev.marzahn.gloriana.ui.navigation.LibraryPageFrom
+import dev.marzahn.gloriana.ui.itempages.newPageUntilSaved
 import dev.marzahn.gloriana.ui.state.DefaultMarked
 import dev.marzahn.gloriana.ui.state.DraftEdit
 import dev.marzahn.gloriana.ui.state.StoredReads
@@ -114,13 +114,11 @@ sealed interface PresetIntent {
 
   data object ConfirmDelete : OnStored
 
-  sealed interface Dismissal : PresetIntent
+  data object DismissImportNotes : OnStored
 
-  data object DismissImportNotes : Dismissal
+  data object DismissExportNote : OnStored
 
-  data object DismissExportNote : Dismissal
-
-  data class Export(val target: SaveTarget) : OnPage
+  data class Export(val target: SaveTarget) : OnStored
 
   data object Retry : PresetIntent
 }
@@ -138,13 +136,10 @@ sealed interface PresetPageState {
 
   data object Gone : PresetPageState
 
-  data class Shown(
-    val stored: Preset,
-    val session: PresetSession,
-    val export: ExportState?,
-    val isDefault: Boolean,
-  ) : PresetPageState {
-    val unsaved: UnsavedCopy<PresetContent> = session.unsaved ?: UnsavedCopy.of(stored.content)
+  sealed interface Shown : PresetPageState {
+    val route: PresetPageRoute
+    val session: PresetSession
+    val unsaved: UnsavedCopy<PresetContent>
 
     val content: PresetContent get() = unsaved.draft
 
@@ -152,13 +147,27 @@ sealed interface PresetPageState {
 
     val losesEditsOnLeave: Boolean get() = unsaved.losesEditsOnLeave
 
-    val name: String get() = stored.name
-
-    val canSave: Boolean get() = session.canSave
+    val canSave: Boolean get() = session.canSave(route.edited)
 
     fun entry(id: Uuid): PresetEntry? = content.entry(id)
 
-    fun storedEntry(id: Uuid): PresetEntry? = stored.content.entry(id)
+    data class New(
+      override val route: NewPresetRoute,
+      override val unsaved: UnsavedCopy<PresetContent>,
+      override val session: PresetSession,
+    ) : Shown
+
+    data class Stored(
+      override val route: PresetRoute,
+      val stored: Preset,
+      override val session: PresetSession,
+      val export: ExportState?,
+      val isDefault: Boolean,
+    ) : Shown {
+      override val unsaved: UnsavedCopy<PresetContent> = session.unsaved ?: UnsavedCopy.of(stored.content)
+
+      fun storedEntry(id: Uuid): PresetEntry? = stored.content.entry(id)
+    }
   }
 }
 
@@ -169,39 +178,36 @@ class PresetViewModel(
   private val commands: PresetCommands,
   private val exports: PresetExports,
 ) : ViewModel() {
-  private val id = MutableStateFlow<Uuid?>(null)
+  private val route = MutableStateFlow<PresetPageRoute?>(null)
   private val reads = StoredReads.rows<DefaultMarked<StoredPreset>>()
 
   @OptIn(ExperimentalCoroutinesApi::class)
-  val state: StateFlow<PresetPageState> = id.filterNotNull()
+  val state: StateFlow<PresetPageState> = route.filterNotNull()
     .flatMapLatest(::pageState)
     .stateIn(viewModelScope, WhileCollected, PresetPageState.Loading)
 
-  fun show(id: Uuid) {
-    this.id.value = id
+  fun show(part: PresetPart) {
+    this.route.value = part.page
   }
 
   fun contentNow(): PresetContent? {
     val page = state.value as? PresetPageState.Shown ?: return null
-    return sessions.current(page.stored.id).unsaved?.draft ?: page.stored.content
+    return sessions.current(page.route.edited).unsaved?.draft ?: page.content
   }
 
   fun entryNow(entryId: Uuid): PresetEntry? = contentNow()?.entry(entryId)
 
-  fun addEntry(from: LibraryPageFrom): PresetEntryRoute? {
+  fun addEntry(): PresetEntryRoute? {
     val page = state.value as? PresetPageState.Shown ?: return null
     val entry = repository.newEntry()
     on(PresetIntent.AddEntry(entry))
-    val id = page.stored.id
-    return PresetEntryRoute(id, entry.id, from).takeIf {
-      sessions.current(id).unsaved?.draft?.entry(entry.id) != null
+    return page.route.entryRoute(entry.id).takeIf {
+      sessions.current(page.route.edited).unsaved?.draft?.entry(entry.id) != null
     }
   }
 
   fun on(intent: PresetIntent) {
-    val id = id.value ?: return
     when (intent) {
-      is PresetIntent.Dismissal -> dismiss(id, intent)
       PresetIntent.Retry -> reads.retry()
       is PresetIntent.OnPage -> (state.value as? PresetPageState.Shown)?.let { onPage(it, intent) }
     }
@@ -212,36 +218,49 @@ class PresetViewModel(
       .onEach { row -> row.readableContent()?.let { sessions.storedNow(id, it) } }
 
   private fun onPage(page: PresetPageState.Shown, intent: PresetIntent.OnPage) {
-    val id = page.stored.id
-    val latest = reads.latest(id)?.readableContent() ?: page.stored.content
+    val edited = page.route.edited
+    val latest = when (page) {
+      is PresetPageState.Shown.New -> page.content
+      is PresetPageState.Shown.Stored -> reads.latest(page.stored.id)?.readableContent() ?: page.stored.content
+    }
     when (intent) {
-      is PresetIntent.Edit -> sessions.edit(id, latest, intent)
-      is PresetIntent.AddGroup -> sessions.edit(id, latest, GroupAdded(repository.newGroup(intent.name), intent.above))
-      PresetIntent.Save -> commands.save(page.stored)
-      is PresetIntent.OnStored -> onStored(page, intent)
-      is PresetIntent.Export -> if (!page.hasChanges) exports.start(id, intent.target)
+      is PresetIntent.Edit -> sessions.edit(edited, latest, intent)
+      is PresetIntent.AddGroup ->
+        sessions.edit(edited, latest, GroupAdded(repository.newGroup(intent.name), intent.above))
+      PresetIntent.Save -> when (page) {
+        is PresetPageState.Shown.New -> commands.save(page.route.edited)
+        is PresetPageState.Shown.Stored -> commands.save(page.stored)
+      }
+      is PresetIntent.OnStored -> if (page is PresetPageState.Shown.Stored) onStored(page, intent)
     }
   }
 
-  private fun onStored(page: PresetPageState.Shown, intent: PresetIntent.OnStored) {
+  private fun onStored(page: PresetPageState.Shown.Stored, intent: PresetIntent.OnStored) {
+    val stored = page.stored
     when (intent) {
-      PresetIntent.MakeDefault -> if (!page.isDefault) commands.onStored.makeDefault(page.stored.id, page.stored.name)
-      PresetIntent.AskToDelete -> if (!page.isDefault) commands.onStored.deletes.askToDelete(page.stored.id)
-      PresetIntent.CancelDelete -> commands.onStored.deletes.cancelDelete(page.stored.id)
-      PresetIntent.ConfirmDelete -> commands.onStored.deletes.confirmDelete(page.stored.id, page.stored.name)
+      PresetIntent.MakeDefault -> if (!page.isDefault) commands.onStored.makeDefault(stored.id, stored.name)
+      PresetIntent.AskToDelete -> if (!page.isDefault) commands.onStored.deletes.askToDelete(stored.id)
+      PresetIntent.CancelDelete -> commands.onStored.deletes.cancelDelete(stored.id)
+      PresetIntent.ConfirmDelete -> commands.onStored.deletes.confirmDelete(stored.id, stored.name)
+      PresetIntent.DismissImportNotes ->
+        sessions.importNotes(stored.id, sessions.current(EditedPreset.Stored(stored.id)).importNotes?.withoutInfo())
+      PresetIntent.DismissExportNote -> exports.runs.dismiss(stored.id)
+      is PresetIntent.Export -> if (!page.hasChanges) exports.start(stored.id, intent.target)
     }
   }
 
-  private fun dismiss(id: Uuid, intent: PresetIntent.Dismissal) = when (intent) {
-    PresetIntent.DismissImportNotes -> sessions.importNotes(id, sessions.current(id).importNotes?.withoutInfo())
-    PresetIntent.DismissExportNote -> exports.runs.dismiss(id)
-  }
-
-  private fun pageState(id: Uuid): Flow<PresetPageState> =
-    combine(
-      follow(id),
-      sessions.session(id),
-      exports.runs.state(id),
+  private fun pageState(route: PresetPageRoute): Flow<PresetPageState> = when (route) {
+    is NewPresetRoute -> sessions.openNew(route.edited, repository::defaultContent).newPageUntilSaved(
+      savedAs = { session -> PresetRoute(route.opening.id).takeIf { session.saved } },
+      savedPage = ::pageState,
+      newPage = { session ->
+        session.unsaved?.let { PresetPageState.Shown.New(route, it, session) } ?: PresetPageState.Loading
+      },
+    )
+    is PresetRoute -> combine(
+      follow(route.presetId),
+      sessions.session(route.edited),
+      exports.runs.state(route.presetId),
     ) { row, session, export ->
       when (row) {
         StoredValue.Loading -> PresetPageState.Loading
@@ -249,10 +268,12 @@ class PresetViewModel(
         StoredRow.Gone -> PresetPageState.Gone
         is StoredValue.Found -> when (val stored = row.value.row) {
           StoredPreset.Unreadable -> PresetPageState.CouldNotLoad
-          is StoredPreset.Readable -> PresetPageState.Shown(stored.preset, session, export, row.value.isDefault)
+          is StoredPreset.Readable ->
+            PresetPageState.Shown.Stored(route, stored.preset, session, export, row.value.isDefault)
         }
       }
     }
+  }
 }
 
 private fun PresetContent.entry(id: Uuid): PresetEntry? = entries.firstOrNull { it.id == id }

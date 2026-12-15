@@ -14,6 +14,7 @@ import dev.marzahn.gloriana.ui.lorebooks.LorebookEntryRoute
 import dev.marzahn.gloriana.ui.lorebooks.LorebookRoute
 import dev.marzahn.gloriana.ui.lorebooks.NewLorebookRoute
 import dev.marzahn.gloriana.ui.personas.PersonaRoute
+import dev.marzahn.gloriana.ui.presets.NewPresetRoute
 import dev.marzahn.gloriana.ui.presets.PresetEntryRoute
 import dev.marzahn.gloriana.ui.presets.PresetRoute
 import dev.marzahn.gloriana.ui.presets.PresetWrapperRoute
@@ -51,8 +52,10 @@ class BackStackTest {
       PassphraseRoute,
       PresetRoute(Uuid.random()),
       PresetRoute(Uuid.random(), LibraryPageFrom.Chat),
-      PresetEntryRoute(Uuid.random(), Uuid.random()),
-      PresetEntryRoute(Uuid.random(), Uuid.random(), LibraryPageFrom.Chat),
+      NewPresetRoute(opening),
+      PresetEntryRoute(PresetRoute(Uuid.random()), Uuid.random()),
+      PresetEntryRoute(PresetRoute(Uuid.random(), LibraryPageFrom.Chat), Uuid.random()),
+      PresetEntryRoute(NewPresetRoute(opening), Uuid.random()),
       PersonaRoute.Saved(Uuid.random()),
       PersonaRoute.Saved(Uuid.random(), LibraryPageFrom.Chat),
       PersonaRoute.New(opening),
@@ -69,8 +72,9 @@ class BackStackTest {
       LorebookEntryRoute(NewLorebookRoute(opening), Uuid.random()),
     ).forEach(::assertSurvives)
     WrapperPrompt.entries.forEach {
-      assertSurvives(PresetWrapperRoute(Uuid.random(), it))
-      assertSurvives(PresetWrapperRoute(Uuid.random(), it, LibraryPageFrom.Chat))
+      assertSurvives(PresetWrapperRoute(PresetRoute(Uuid.random()), it))
+      assertSurvives(PresetWrapperRoute(PresetRoute(Uuid.random(), LibraryPageFrom.Chat), it))
+      assertSurvives(PresetWrapperRoute(NewPresetRoute(opening), it))
     }
     NewConnectionStart.choices.forEach { assertSurvives(ConnectionRoute.New(it, opening)) }
   }

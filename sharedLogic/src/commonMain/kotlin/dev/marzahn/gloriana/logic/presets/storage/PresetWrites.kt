@@ -8,8 +8,6 @@ import dev.marzahn.gloriana.logic.presets.PresetGroup
 import dev.marzahn.gloriana.logic.presets.PresetProblem
 import dev.marzahn.gloriana.logic.presets.PresetSaveResult
 import dev.marzahn.gloriana.logic.presets.PresetWritePoint
-import dev.marzahn.gloriana.logic.presets.file.PresetFileRead
-import dev.marzahn.gloriana.logic.presets.file.PresetJsonReader
 import dev.marzahn.gloriana.logic.settings.ShippedRows
 import dev.marzahn.gloriana.logic.storage.GlorianaDatabase
 import dev.marzahn.gloriana.logic.storage.IdFactory
@@ -36,44 +34,47 @@ internal class PresetWrites(
 
   suspend fun insert(name: String, content: PresetContent, source: JsonObject): Uuid = database.writeTransaction {
     val id = ids.newId()
-    val now = clock.now()
-    dao.insert(
-      PresetEntity(
-        id = id,
-        name = name,
-        wrappers = storedWrappers(content.wrappers),
-        sourceJson = StoredJson.encodeToString(source),
-        position = dao.nextPosition(),
-        updatedAt = now,
-      ),
-    )
-    faults.reached(PresetWritePoint.InsertRowWritten)
-    syncChildren(id, content, kept = emptyList(), now)
+    insertRows(id, name, content, StoredJson.encodeToString(source))
     id
   }
 
+  suspend fun create(edited: Preset): PresetSaveResult = database.writeTransaction {
+    saveValidated(edited, previous = null) { preset ->
+      insertRows(preset.id, preset.name, preset.content, storedSource(shippedPresetSourceJson, preset.content))
+    }
+  }
+
   suspend fun save(edited: Preset): PresetSaveResult = database.writeTransaction {
+    val previous = dao.rows(edited.id) ?: return@writeTransaction PresetSaveResult.Gone
+    saveValidated(edited, previous) { preset ->
+      val now = clock.now()
+      dao.update(
+        previous.preset.copy(
+          name = preset.name,
+          wrappers = storedWrappers(preset.content.wrappers),
+          sourceJson = storedSource(previous.preset.sourceJson, preset.content),
+          updatedAt = clock.updatedAt(previous.preset.updatedAt, now),
+        ),
+      )
+      faults.reached(PresetWritePoint.SaveRowWritten)
+      syncChildren(preset.id, preset.content, previous.children, now)
+    }
+  }
+
+  private suspend fun saveValidated(
+    edited: Preset,
+    previous: PresetRows?,
+    write: suspend (Preset) -> Unit,
+  ): PresetSaveResult {
     val preset = edited.copy(name = edited.name.trim())
-    val previous = dao.rows(preset.id) ?: return@writeTransaction PresetSaveResult.Gone
     val problems = problems(preset, previous)
-    if (problems.isNotEmpty()) return@writeTransaction PresetSaveResult.Refused(problems)
-    val now = clock.now()
-    dao.update(
-      previous.preset.copy(
-        name = preset.name,
-        wrappers = storedWrappers(preset.content.wrappers),
-        sourceJson = storedSource(previous.preset.sourceJson, preset.content),
-        updatedAt = clock.updatedAt(previous.preset.updatedAt, now),
-      ),
-    )
-    faults.reached(PresetWritePoint.SaveRowWritten)
-    syncChildren(preset.id, preset.content, previous.children, now)
-    PresetSaveResult.Saved
+    if (problems.isNotEmpty()) return PresetSaveResult.Refused(problems)
+    write(preset)
+    return PresetSaveResult.Saved
   }
 
   override suspend fun insertShipped(): Uuid {
-    val shipped = PresetJsonReader(ids).read(SHIPPED_PRESET_JSON)
-    check(shipped is PresetFileRead.Read) { "The shipped Preset reads as $shipped" }
+    val shipped = readShippedPreset(ids)
     return insert(SHIPPED_PRESET_NAME, shipped.content, shipped.source)
   }
 
@@ -85,11 +86,27 @@ internal class PresetWrites(
     tombstones.record(PresetsEntityType, RowKey.Row(id))
   }
 
-  private suspend fun problems(preset: Preset, previous: PresetRows): Set<PresetProblem> {
+  private suspend fun insertRows(id: Uuid, name: String, content: PresetContent, sourceJson: String) {
+    val now = clock.now()
+    dao.insert(
+      PresetEntity(
+        id = id,
+        name = name,
+        wrappers = storedWrappers(content.wrappers),
+        sourceJson = sourceJson,
+        position = dao.nextPosition(),
+        updatedAt = now,
+      ),
+    )
+    faults.reached(PresetWritePoint.InsertRowWritten)
+    syncChildren(id, content, kept = emptyList(), now)
+  }
+
+  private suspend fun problems(preset: Preset, previous: PresetRows?): Set<PresetProblem> {
     val rows = preset.content.rows
     val rowIds = rows.map { it.id }
-    val storedEntries = previous.entries.map { it.id }.toSet()
-    val storedGroups = previous.groups.map { it.id }.toSet()
+    val storedEntries = previous?.entries.orEmpty().map { it.id }.toSet()
+    val storedGroups = previous?.groups.orEmpty().map { it.id }.toSet()
     val repeated = rowIds.groupingBy { it }.eachCount().filterValues { it > 1 }.keys
     val groupsOnEntries = rows.filter { it is PresetGroup && it.id in storedEntries }.map { it.id }
     val entriesOnGroups = rows.filter { it is PresetEntry && it.id in storedGroups }.map { it.id }

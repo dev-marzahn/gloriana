@@ -303,6 +303,50 @@ class PresetStorageTest {
     }
   }
 
+  @Test
+  fun createFromDefaultsJoinsTheEndAsNonDefaultReloadsAndKeepsSecondNewPresetSeparate() = runTest {
+    PresetLibrary(directory).use { library ->
+      library.default.shipped.ensureShipped()
+      val shippedId = checkNotNull(library.lookup.default().first())
+      val shipped = library.stored(shippedId)
+      val defaults = library.repository.defaultContent()
+
+      assertEquals("{{persona}}", defaults.wrappers[WrapperPrompt.PersonaDescription])
+      assertEquals(WrapperPrompts.Defaults, defaults.wrappers)
+      assertEquals(
+        shipped.content.entries.map { it.identifier to it.text },
+        defaults.entries.map { it.identifier to it.text },
+      )
+      assertTrue(defaults.entries.map { it.id }.intersect(shipped.content.entries.map { it.id }.toSet()).isEmpty())
+
+      val firstId = Uuid.random()
+      val firstEdited = defaults.copy(
+        wrappers = defaults.wrappers.with(WrapperPrompt.Impersonation, "Write as {{user}}."),
+      )
+      assertEquals(PresetSaveResult.Saved, library.repository.create(Preset(firstId, "New Preset", firstEdited)))
+
+      val secondId = Uuid.random()
+      val secondDefaults = library.repository.defaultContent()
+      assertEquals(PresetSaveResult.Saved, library.repository.create(Preset(secondId, "New Preset", secondDefaults)))
+
+      assertEquals(listOf(shippedId, firstId, secondId), library.repository.idsInListOrder())
+      assertEquals(shippedId, library.lookup.default().first())
+      assertEquals(Preset(firstId, "New Preset", firstEdited), library.stored(firstId))
+      assertEquals(Preset(secondId, "New Preset", secondDefaults), library.stored(secondId))
+    }
+  }
+
+  @Test
+  fun aCrashMidCreateLeavesNoPresetBehind() = runTest {
+    val database = guardedGlorianaDatabase(directory)
+    PresetLibrary(directory, database, faults = failingAt(PresetWritePoint.InsertRowWritten)).use { library ->
+      val id = Uuid.random()
+      val content = library.repository.defaultContent()
+      assertEquals(PresetSaveResult.Failed, library.repository.create(Preset(id, "New Preset", content)))
+      assertTrue(library.repository.presets().first().isEmpty())
+    }
+  }
+
   private fun failingAt(failing: PresetWritePoint) = Faults { point ->
     if (point == failing) throw FaultInjected(point)
   }
