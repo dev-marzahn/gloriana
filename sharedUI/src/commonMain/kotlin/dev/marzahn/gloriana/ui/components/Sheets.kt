@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
@@ -66,9 +67,18 @@ internal sealed interface PartialSheetLayout {
     val measureMinHeight: Int,
     val measureMaxHeight: Int,
     val layoutHeight: Int,
-    val topInset: Int = 0,
+    val openingGuardInset: Int = 0,
   ) : PartialSheetLayout
 }
+
+internal data class SheetGeometry(
+  val viewportHeight: Int,
+  val topInset: Int,
+  val bottomInset: Int,
+  val dragHandleHeight: Int,
+)
+
+internal fun contentTop(offset: Float, topInset: Int): Int = maxOf(offset.roundToInt(), topInset)
 
 private class SheetMotionScheme(
   private val base: MotionScheme,
@@ -106,30 +116,33 @@ internal class PartialSheetState(
   }
 
   fun layoutFor(
-    sheetState: SheetState,
+    hasPartial: Boolean,
+    sheetOffset: () -> Float,
     constraints: Constraints,
-    viewportHeight: Int,
-    bottomInset: Int,
-    dragHandleHeight: Int,
+    geometry: SheetGeometry,
     naturalHeight: () -> Int,
   ): PartialSheetLayout {
-    if (viewportHeight <= 0) return PartialSheetLayout.Unconstrained
-    val threshold = partialAnchorThresholdHeight(viewportHeight, dragHandleHeight)
+    if (geometry.viewportHeight <= 0) return PartialSheetLayout.Unconstrained
+    val threshold = partialAnchorThresholdHeight(geometry.viewportHeight, geometry.dragHandleHeight)
       .coerceIn(constraints.minHeight, constraints.maxHeight)
     val visibleHeight: (Float, Int) -> Int = { offset, maxHeight ->
-      (viewportHeight - bottomInset - offset - dragHandleHeight)
-        .roundToInt()
+      (
+        geometry.viewportHeight -
+          geometry.bottomInset -
+          contentTop(offset, geometry.topInset) -
+          geometry.dragHandleHeight
+        )
         .coerceIn(constraints.minHeight, maxHeight)
     }
     return if (phase != PartialOpeningPhase.Settled) {
-      val guardInset = if (sheetState.hasPartiallyExpandedState) {
-        (viewportHeight / 2f - sheetState.requireOffset()).roundToInt().coerceAtLeast(0)
+      val guardInset = if (hasPartial) {
+        (geometry.viewportHeight / 2f - sheetOffset()).roundToInt().coerceAtLeast(0)
       } else {
         0
       }
       when (rest) {
         SheetRest.HeldPartial -> {
-          val height = visibleHeight(viewportHeight / 2f, threshold)
+          val height = visibleHeight(geometry.viewportHeight / 2f, threshold)
           PartialSheetLayout.Bounded(height, height, threshold, guardInset)
         }
         SheetRest.Partial -> {
@@ -141,15 +154,15 @@ internal class PartialSheetState(
       when (rest) {
         SheetRest.HeldPartial -> {
           val layoutHeight = maxOf(naturalHeight(), threshold)
-          val visibleMaxHeight = visibleHeight(sheetState.requireOffset().coerceAtMost(partialOffset), layoutHeight)
+          val visibleMaxHeight = visibleHeight(sheetOffset().coerceAtMost(partialOffset), layoutHeight)
           PartialSheetLayout.Bounded(visibleMaxHeight, visibleMaxHeight, layoutHeight)
         }
         SheetRest.Partial -> {
-          if (!sheetState.hasPartiallyExpandedState) {
+          if (!hasPartial) {
             PartialSheetLayout.Unconstrained
           } else {
             val layoutHeight = naturalHeight()
-            val visibleMaxHeight = visibleHeight(sheetState.requireOffset().coerceAtMost(partialOffset), layoutHeight)
+            val visibleMaxHeight = visibleHeight(sheetOffset().coerceAtMost(partialOffset), layoutHeight)
             PartialSheetLayout.Bounded(constraints.minHeight, visibleMaxHeight, layoutHeight)
           }
         }
@@ -186,13 +199,23 @@ private fun Modifier.fitVisibleSheetHeight(
   sheetState: SheetState,
   dismissible: Boolean,
   viewportHeight: Int,
+  windowInsets: WindowInsets,
   partial: PartialSheetState,
 ): Modifier {
   val density = LocalDensity.current
-  val bottomInset = BottomSheetDefaults.modalWindowInsets.getBottom(density)
-  val dragHandleHeight = if (dismissible) with(density) { DragHandleHeight.roundToPx() } else 0
+  val geometry = SheetGeometry(
+    viewportHeight = viewportHeight,
+    topInset = windowInsets.getTop(density),
+    bottomInset = windowInsets.getBottom(density),
+    dragHandleHeight = if (dismissible) with(density) { DragHandleHeight.roundToPx() } else 0,
+  )
   return this.layout { measurable, constraints ->
-    val plan = partial.layoutFor(sheetState, constraints, viewportHeight, bottomInset, dragHandleHeight) {
+    val plan = partial.layoutFor(
+      hasPartial = sheetState.hasPartiallyExpandedState,
+      sheetOffset = sheetState::requireOffset,
+      constraints = constraints,
+      geometry = geometry,
+    ) {
       measurable.maxIntrinsicHeight(constraints.maxWidth).coerceIn(constraints.minHeight, constraints.maxHeight)
     }
     when (plan) {
@@ -204,7 +227,7 @@ private fun Modifier.fitVisibleSheetHeight(
         val placeable = measurable.measure(
           constraints.copy(minHeight = plan.measureMinHeight, maxHeight = plan.measureMaxHeight),
         )
-        layout(placeable.width, plan.layoutHeight) { placeable.placeRelative(0, plan.topInset) }
+        layout(placeable.width, plan.layoutHeight) { placeable.placeRelative(0, plan.openingGuardInset) }
       }
     }
   }
@@ -249,6 +272,7 @@ private fun BottomSheetContainer(
   dismissible: Boolean,
   rest: SheetRest,
   scrim: Scrim,
+  windowInsets: WindowInsets,
   modifier: Modifier = Modifier,
   body: @Composable ColumnScope.() -> Unit,
 ) {
@@ -280,6 +304,7 @@ private fun BottomSheetContainer(
       tonalElevation = 0.dp,
       scrimColor = scrim.tinted,
       dragHandle = if (dismissible) ({ BottomSheetDefaults.DragHandle() }) else null,
+      contentWindowInsets = { windowInsets },
       properties = ModalBottomSheetProperties(
         shouldDismissOnBackPress = dismissible,
         shouldDismissOnClickOutside = dismissible,
@@ -288,7 +313,7 @@ private fun BottomSheetContainer(
       MaterialTheme(motionScheme = outerMotionScheme) {
         val top = if (dismissible) 0.dp else spacing.s24
         val contentModifier = if (partial != null) {
-          modifier.fitVisibleSheetHeight(sheetState, dismissible, viewportHeight, partial)
+          modifier.fitVisibleSheetHeight(sheetState, dismissible, viewportHeight, windowInsets, partial)
         } else {
           modifier
         }
@@ -310,6 +335,7 @@ private fun SheetOrDialog(
   dismissible: Boolean,
   rest: SheetRest,
   modifier: Modifier = Modifier,
+  windowInsets: WindowInsets = BottomSheetDefaults.modalWindowInsets,
   content: @Composable ColumnScope.(SheetStyle) -> Unit,
 ) {
   val colors = GlorianaTheme.colors
@@ -325,6 +351,7 @@ private fun SheetOrDialog(
       dismissible = dismissible,
       rest = rest,
       scrim = scrim,
+      windowInsets = windowInsets,
       modifier = modifier,
       body = body,
     )
@@ -349,12 +376,14 @@ private fun SheetOrDialog(
   }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun GlorianaSheet(
   onDismiss: () -> Unit,
   modifier: Modifier = Modifier,
   dismissible: Boolean = true,
   rest: SheetRest = SheetRest.Full,
+  windowInsets: WindowInsets = BottomSheetDefaults.modalWindowInsets,
   content: @Composable ColumnScope.() -> Unit,
 ) {
   SheetOrDialog(
@@ -363,6 +392,7 @@ fun GlorianaSheet(
     dismissible = dismissible,
     rest = rest,
     modifier = modifier,
+    windowInsets = windowInsets,
   ) { content() }
 }
 
