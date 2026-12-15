@@ -7,8 +7,8 @@
     <string name="message_unhide">Unhide</string>
     <string name="message_select">Select</string>
     <string name="message_recall">Recall</string>
-    <string name="message_recall_user_helper">Takes it and all after it back to rewrite. You can undo.</string>
-    <string name="message_recall_character_helper">Removes it and all after it. You can undo.</string>
+    <string name="message_recall_user_helper">Returns it and all after it to rewrite.\nYou can undo.</string>
+    <string name="message_recall_character_helper">Removes it and all after it.\nYou can undo.</string>
     <string name="draw_as_native_same_as_chat">Native · same as the chat</string>
     <string name="draw_as_web_same_as_chat">Web view · same as the chat</string>
     <string name="draw_as_native_for_message">Native · set for this message</string>

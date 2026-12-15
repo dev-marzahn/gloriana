@@ -7,6 +7,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PixelMap
 import androidx.compose.ui.graphics.toPixelMap
@@ -18,11 +19,17 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.getBoundsInRoot
+import androidx.compose.ui.test.hasAnySibling
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.v2.runComposeUiTest
+import androidx.compose.ui.test.v2.runDesktopComposeUiTest
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import dev.marzahn.gloriana.logic.rendering.storage.RenderingTier
 import dev.marzahn.gloriana.ui.components.GlorianaIconButton
@@ -62,6 +69,10 @@ import kotlin.test.assertTrue
 import kotlin.uuid.Uuid
 
 private val PhoneWidth = 400.dp
+private const val PHONE_WINDOW_WIDTH_DP = 412
+private const val PHONE_WINDOW_HEIGHT_DP = 800
+private val PhoneWindowSize = DpSize(PHONE_WINDOW_WIDTH_DP.dp, PHONE_WINDOW_HEIGHT_DP.dp)
+private val CompactGutter = 16.dp
 private val GroupDividerGap = 9.dp
 
 @OptIn(ExperimentalTestApi::class)
@@ -83,15 +94,18 @@ class MessageMenuAndSwipeTest {
     var dangerColor by mutableStateOf(Color.Unspecified)
   }
 
-  private fun ComposeUiTest.show(messages: List<ShownMessage> = listOf(greeting, sent, reply)): Screen {
+  private fun ComposeUiTest.show(
+    messages: List<ShownMessage> = listOf(greeting, sent, reply),
+    windowSize: DpSize = DpSize(PhoneWidth, 800.dp),
+  ): Screen {
     val screen = Screen(messages)
     val closed = PanelPlace(standingOpen = false, modalOpen = false, subpage = null)
     val input = ComposerInput(TextFieldState(), emptyList(), emptyFlow())
     setContent {
       val page = testChatPage(messages = screen.messages, display = screen.display)
       val ui = ChatUi(ChatPageState.Shown(page), null, null, MessageWorkUi.Idle)
-      Box(Modifier.size(PhoneWidth, 800.dp)) {
-        GlorianaTheme(WidthClass.of(PhoneWidth)) {
+      Box(Modifier.size(windowSize)) {
+        GlorianaTheme(WidthClass.of(windowSize.width)) {
           screen.dangerColor = GlorianaTheme.colors.dangerText
           ChatContent(ui, input, closed, testChatScreenActions(), rememberChatTimes())
         }
@@ -103,12 +117,13 @@ class MessageMenuAndSwipeTest {
 
   private fun text(resource: StringResource) = runBlocking { getString(resource) }
 
-  private fun ComposeUiTest.openMenu(message: ShownMessage) {
-    val speaks = SemanticsMatcher("speaks ${message.text}") { node ->
+  private fun bubbleMatcher(message: ShownMessage) =
+    SemanticsMatcher.keyIsDefined(SemanticsActions.OnLongClick) and SemanticsMatcher("speaks ${message.text}") { node ->
       node.config.getOrElse(SemanticsProperties.ContentDescription) { emptyList() }.any { message.text in it }
     }
-    onNode(SemanticsMatcher.keyIsDefined(SemanticsActions.OnLongClick) and speaks)
-      .performSemanticsAction(SemanticsActions.OnLongClick)
+
+  private fun ComposeUiTest.openMenu(message: ShownMessage) {
+    onNode(bubbleMatcher(message)).performSemanticsAction(SemanticsActions.OnLongClick)
     waitForIdle()
   }
 
@@ -158,31 +173,84 @@ class MessageMenuAndSwipeTest {
     }
 
   @Test
-  fun `Draw as and Recall show their helper lines in the message menu`() = runComposeUiTest {
-    val screen = show()
-    openMenu(reply)
-    menuItem(Res.string.message_draw_as).assert(hasText(text(Res.string.draw_as_native_same_as_chat)))
-    menuItem(Res.string.message_recall).assert(hasText(text(Res.string.message_recall_character_helper)))
+  fun `Draw as and Recall show their helper lines without lone-word lines on a 412 dp phone`() =
+    runDesktopComposeUiTest(width = PHONE_WINDOW_WIDTH_DP, height = PHONE_WINDOW_HEIGHT_DP) {
+      val screen = show(windowSize = PhoneWindowSize)
+      openMenu(reply)
+      assertHelperLines(
+        itemLabel = Res.string.message_recall,
+        expectedResource = Res.string.message_recall_character_helper,
+        expectedLines = 2,
+      )
+      assertHelperLines(Res.string.message_draw_as, Res.string.draw_as_native_same_as_chat, expectedLines = 1)
 
-    screen.display = ChatDisplayState(chatOverride = RenderingTier.Web)
-    waitForIdle()
-    menuItem(Res.string.message_draw_as).assert(hasText(text(Res.string.draw_as_web_same_as_chat)))
+      screen.display = ChatDisplayState(chatOverride = RenderingTier.Web)
+      waitForIdle()
+      assertHelperLines(Res.string.message_draw_as, Res.string.draw_as_web_same_as_chat, expectedLines = 1)
 
-    screen.display = ChatDisplayState(messageOverrides = mapOf(reply.id to RenderingTier.Native))
-    waitForIdle()
-    menuItem(Res.string.message_draw_as).assert(hasText(text(Res.string.draw_as_native_for_message)))
+      screen.display = ChatDisplayState(messageOverrides = mapOf(reply.id to RenderingTier.Native))
+      waitForIdle()
+      assertHelperLines(Res.string.message_draw_as, Res.string.draw_as_native_for_message, expectedLines = 1)
 
-    screen.display = ChatDisplayState(messageOverrides = mapOf(reply.id to RenderingTier.Web))
-    waitForIdle()
-    menuItem(Res.string.message_draw_as).assert(hasText(text(Res.string.draw_as_web_for_message)))
-  }
+      screen.display = ChatDisplayState(messageOverrides = mapOf(reply.id to RenderingTier.Web))
+      waitForIdle()
+      assertHelperLines(Res.string.message_draw_as, Res.string.draw_as_web_for_message, expectedLines = 1)
+    }
 
   @Test
-  fun `a user message's Recall helper says it takes messages back to rewrite`() = runComposeUiTest {
-    show()
-    openMenu(sent)
+  fun `a user message's Recall helper says it takes messages back to rewrite on two balanced lines`() =
+    runDesktopComposeUiTest(width = PHONE_WINDOW_WIDTH_DP, height = PHONE_WINDOW_HEIGHT_DP) {
+      show(windowSize = PhoneWindowSize)
+      openMenu(sent)
+      assertHelperLines(
+        itemLabel = Res.string.message_recall,
+        expectedResource = Res.string.message_recall_user_helper,
+        expectedLines = 2,
+      )
+    }
 
-    menuItem(Res.string.message_recall).assert(hasText(text(Res.string.message_recall_user_helper)))
+  @Test
+  fun `a long press near the start edge opens the message menu inside both gutters`() =
+    runDesktopComposeUiTest(width = PHONE_WINDOW_WIDTH_DP, height = PHONE_WINDOW_HEIGHT_DP) {
+      show(windowSize = PhoneWindowSize)
+      onNode(bubbleMatcher(reply)).performTouchInput { longClick(Offset(4f, centerY)) }
+      waitForIdle()
+      val startBounds = menuItem(Res.string.message_copy).getBoundsInRoot()
+      val maxRight = PhoneWindowSize.width - CompactGutter
+      assertTrue(startBounds.left >= CompactGutter, "expected left >= $CompactGutter, was ${startBounds.left}")
+      assertTrue(startBounds.right <= maxRight, "expected right <= $maxRight, was ${startBounds.right}")
+    }
+
+  @Test
+  fun `a long press near the end edge opens the message menu inside both gutters`() =
+    runDesktopComposeUiTest(width = PHONE_WINDOW_WIDTH_DP, height = PHONE_WINDOW_HEIGHT_DP) {
+      show(windowSize = PhoneWindowSize)
+      onNode(bubbleMatcher(sent)).performTouchInput { longClick(Offset(width - 4f, centerY)) }
+      waitForIdle()
+      val endBounds = menuItem(Res.string.message_copy).getBoundsInRoot()
+      val maxRight = PhoneWindowSize.width - CompactGutter
+      assertTrue(endBounds.left >= CompactGutter, "expected left >= $CompactGutter, was ${endBounds.left}")
+      assertTrue(endBounds.right <= maxRight, "expected right <= $maxRight, was ${endBounds.right}")
+    }
+
+  private fun ComposeUiTest.assertHelperLines(
+    itemLabel: StringResource,
+    expectedResource: StringResource,
+    expectedLines: Int,
+  ) {
+    val label = text(itemLabel)
+    val expectedText = text(expectedResource)
+    menuItem(itemLabel).assert(hasText(expectedText))
+    val layouts = mutableListOf<TextLayoutResult>()
+    onNode(hasText(expectedText) and hasAnySibling(hasText(label)), useUnmergedTree = true)
+      .performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
+    val helperLayout = layouts.single()
+    assertEquals(expectedLines, helperLayout.lineCount, "unexpected line count for '$expectedText'")
+    for (line in 0 until helperLayout.lineCount) {
+      val lineText = expectedText.substring(helperLayout.getLineStart(line), helperLayout.getLineEnd(line)).trim()
+      val words = lineText.split(Regex("\\s+")).filter { it.isNotEmpty() }
+      assertTrue(words.size >= 2, "lone-word line '$lineText' in '$expectedText'")
+    }
   }
 
   @Test
