@@ -107,6 +107,7 @@ sealed interface LiveReply {
     override val messageId: Uuid,
     override val kind: ReplyKind,
     val failure: ReplyFailure,
+    val connection: Connection,
     val logId: Uuid?,
   ) : LiveReply
 
@@ -119,7 +120,7 @@ sealed interface LiveImpersonation {
 
   data class Written(val text: String, val cutOff: UnfinishedWhy?) : LiveImpersonation
 
-  data class Failed(val failure: ReplyFailure) : LiveImpersonation
+  data class Failed(val failure: ReplyFailure, val connection: Connection) : LiveImpersonation
 }
 
 sealed interface ReplyDeleteResult {

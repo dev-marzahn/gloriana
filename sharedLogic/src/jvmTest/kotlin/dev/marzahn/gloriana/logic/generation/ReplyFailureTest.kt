@@ -97,6 +97,7 @@ class ReplyFailureTest {
     assertEquals(RequestFailure.HostError, log.summary.failure)
     val held = assertNotNull(harness.library.contextLogs.failureOf(logId).first())
     assertEquals(live.failure, held.failure)
+    assertEquals(live.connection, held.connection)
     assertEquals(chat.connectionId, held.connection.id)
   }
 
@@ -117,7 +118,11 @@ class ReplyFailureTest {
     val messageId = harness.sent(chat.id)
 
     val failed = assertIs<LiveReply.Failed>(harness.settled(chat.id))
-    assertEquals(LiveReply.Failed(messageId, ReplyKind.Reply, ReplyFailure.Refused, failed.logId), failed)
+    assertEquals(
+      LiveReply.Failed(messageId, ReplyKind.Reply, ReplyFailure.Refused, failed.connection, failed.logId),
+      failed,
+    )
+    assertEquals(chat.connectionId, failed.connection.id)
     assertEquals(SwipeState.Failed, harness.library.messages(chat.id).last().shown.state)
   }
 

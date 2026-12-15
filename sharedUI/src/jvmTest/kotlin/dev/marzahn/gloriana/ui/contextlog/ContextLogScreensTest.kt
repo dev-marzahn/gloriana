@@ -109,7 +109,7 @@ class ContextLogScreensTest {
   }
 
   private fun shown(log: ContextLog = contextLog()) =
-    ContextLogPageState.Shown(LoggedPage(log, LogFailureWords.AfterRestart), folded = emptySet())
+    ContextLogPageState.Shown(LoggedPage(log, LogFailureWords.AfterRestart()), folded = emptySet())
 
   private fun folding(state: String) = SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, state)
 
@@ -374,8 +374,8 @@ class ContextLogScreensTest {
   @Test
   fun `a failed request's Result reads the chat's words with the host's whole message`() = runComposeUiTest {
     val message = "The model small-7b is not loaded. ".repeat(8).trim()
-    val failure = ReplyFailure.Host(ModelApiError.HostError(500, """{"detail":"$message"}"""))
-    showPage(failedPage(LogFailureWords(failure, hadText = false, homeBox)))
+    val error = ReplyFailure.Host(ModelApiError.HostError(500, """{"detail":"$message"}"""))
+    showPage(failedPage(LogFailureWords.Held(error, homeBox, hadText = false)))
     val result = listOf(
       text(Res.string.log_result_failed),
       text(Res.string.reply_failed_because, text(Res.string.reason_host_error, "500")),
@@ -387,7 +387,7 @@ class ContextLogScreensTest {
 
   @Test
   fun `after a restart a failed request's Result reads the restart words`() = runComposeUiTest {
-    showPage(failedPage(LogFailureWords.AfterRestart.copy(connection = homeBox)))
+    showPage(failedPage(LogFailureWords.AfterRestart(homeBox)))
     val result = listOf(
       text(Res.string.log_result_failed),
       text(Res.string.reply_failed),

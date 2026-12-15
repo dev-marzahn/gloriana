@@ -39,7 +39,7 @@ internal class ImpersonationRun(
       GenerationEnd.ChatRemoved, GenerationEnd.Discarded -> null
       is GenerationEnd.Completed -> LiveImpersonation.Written(text, cutOff = null)
       is GenerationEnd.Unfinished -> LiveImpersonation.Written(text, cutOff = end.why)
-      is GenerationEnd.Failed -> LiveImpersonation.Failed(end.failure)
+      is GenerationEnd.Failed -> LiveImpersonation.Failed(end.failure, impersonation.material.connection)
     }
     val chatId = impersonation.chatId
     live.changeImpersonations { shown -> settled?.let { shown + (chatId to it) } ?: (shown - chatId) }

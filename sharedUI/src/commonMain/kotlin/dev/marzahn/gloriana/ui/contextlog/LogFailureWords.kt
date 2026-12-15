@@ -15,10 +15,10 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlin.uuid.Uuid
 
-internal data class LogFailureWords(val failure: ReplyFailure?, val hadText: Boolean, val connection: Connection?) {
-  companion object {
-    val AfterRestart = LogFailureWords(failure = null, hadText = false, connection = null)
-  }
+internal sealed interface LogFailureWords {
+  data class Held(val failure: ReplyFailure, val connection: Connection, val hadText: Boolean) : LogFailureWords
+
+  data class AfterRestart(val connection: Connection? = null) : LogFailureWords
 }
 
 internal fun interface LogFailureReader {
@@ -34,9 +34,9 @@ internal class HeldOrRestartWords(
   override fun words(route: ContextLogRoute): Flow<LogFailureWords> =
     logs.failureOf(route.logId).flatMapLatest { logged ->
       if (logged != null) {
-        flowOf(LogFailureWords(logged.failure, logged.hadText, logged.connection))
+        flowOf(LogFailureWords.Held(logged.failure, logged.connection, logged.hadText))
       } else {
-        chatConnection(route.chatId).map { LogFailureWords.AfterRestart.copy(connection = it) }
+        chatConnection(route.chatId).map(LogFailureWords::AfterRestart)
       }
     }
 

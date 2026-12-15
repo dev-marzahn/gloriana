@@ -122,7 +122,8 @@ class ChatsViewModelTest {
       source.replies.value = mapOf(chat.id to LiveReply.Writing(Uuid.random(), ReplyKind.Reply, ReplyText("Once", "")))
       assertEquals(ChatRowStatus.Writing, model.rows { it.single().status != null }.single().status)
 
-      val failed = LiveReply.Failed(Uuid.random(), ReplyKind.Reply, ReplyFailure.Refused, logId = null)
+      val failed =
+        LiveReply.Failed(Uuid.random(), ReplyKind.Reply, ReplyFailure.Refused, testConnection(), logId = null)
       source.replies.value = mapOf(chat.id to failed)
       assertEquals(ChatRowStatus.Failed, model.rows { it.single().status != ChatRowStatus.Writing }.single().status)
     }

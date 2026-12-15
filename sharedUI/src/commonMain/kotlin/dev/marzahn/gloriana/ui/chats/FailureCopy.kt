@@ -78,32 +78,48 @@ private class Cause(
 
 @Composable
 fun failureCopy(
-  failure: ReplyFailure?,
+  failure: ReplyFailure,
+  connection: Connection,
   hadText: Boolean,
-  connection: Connection?,
   request: FailedRequest,
 ): FailureCopy {
-  val name = connection?.fields?.name.orEmpty()
-  val cause = failure?.let { causeOf(it, connection) }
   val stopped = hadText && request == FailedRequest.Reply
-  if (cause == null) {
-    val headline = stringResource(if (stopped) Res.string.reply_stopped else request.failed)
-    val step = if (connection == null) {
-      stringResource(Res.string.reply_step_pick_connection)
-    } else {
-      stringResource(Res.string.reply_step_after_restart, name)
-    }
-    return FailureCopy(AnnotatedString(headline), said = null, step, opensConnection = false)
-  }
+  val name = connection.fields.name
+  val cause = causeOf(failure, connection)
   val because = if (stopped) Res.string.reply_stopped_because else request.failedBecause
   val said = cause.said?.let { hostSaid(it) }
   return FailureCopy(textWith(because, cause.reason), said, stringResource(cause.step, name), cause.opensConnection)
 }
 
 @Composable
-private fun causeOf(failure: ReplyFailure, connection: Connection?): Cause = when (failure) {
+fun restartCopy(
+  connection: Connection?,
+  hadText: Boolean,
+  request: FailedRequest,
+): FailureCopy {
+  val stopped = hadText && request == FailedRequest.Reply
+  val headline = stringResource(if (stopped) Res.string.reply_stopped else request.failed)
+  val step = if (connection == null) {
+    stringResource(Res.string.reply_step_pick_connection)
+  } else {
+    stringResource(Res.string.reply_step_after_restart, connection.fields.name)
+  }
+  return FailureCopy(AnnotatedString(headline), said = null, step, opensConnection = false)
+}
+
+@Composable
+internal fun FailureReason.copy(hadText: Boolean, currentConnection: Connection?, request: FailedRequest): FailureCopy =
+  when (this) {
+    is FailureReason.Known -> failureCopy(failure, connection, hadText, request)
+    FailureReason.AfterRestart -> restartCopy(currentConnection, hadText, request)
+  }
+
+@Composable
+private fun causeOf(failure: ReplyFailure, connection: Connection): Cause = when (failure) {
   is ReplyFailure.Host -> when (val refused = failure.error.refusal(connection.probed())) {
-    is Refusal.Host -> hostCause(refused.failure, connection?.fields?.name.orEmpty())
+    is Refusal.Host -> with(refused.failure) {
+      Cause(chatReason(connection.fields.name), chatStep(), problem.said, keyToReplace)
+    }
     is Refusal.Keys, Refusal.Locked -> glorianaCause()
   }
   ReplyFailure.Refused -> plainCause(Res.string.reason_host_error_unknown, Res.string.reply_step_host_error)
@@ -129,10 +145,6 @@ internal fun HostFailure.chatReason(connectionName: String): AnnotatedString {
     reason()
   }
 }
-
-@Composable
-private fun hostCause(failure: HostFailure, connectionName: String): Cause =
-  Cause(failure.chatReason(connectionName), failure.chatStep(), failure.problem.said, failure.keyToReplace)
 
 private val HostFailure.keyToReplace: Boolean
   get() = problem is HostProblem.KeyRejected && (keys == KeyContext.SavedKey || keys == KeyContext.TypedKey)
@@ -175,12 +187,11 @@ internal fun summaryFailureReason(failure: SummaryFailure): AnnotatedString? = w
   }
 }
 
-internal fun Connection?.probed(): Probed {
+internal fun Connection.probed(): Probed {
   val keys = when {
-    this == null -> KeyContext.NoKey
     key != null -> KeyContext.SavedKey
     headers.isNotEmpty() -> KeyContext.HeadersOnly
     else -> KeyContext.NoKey
   }
-  return Probed(keys, this?.fields?.timeoutSeconds ?: 0)
+  return Probed(keys, fields.timeoutSeconds)
 }

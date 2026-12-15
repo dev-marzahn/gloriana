@@ -333,8 +333,13 @@ class MessageActionsTest {
       swipeCount = 2,
       failedNewSwipe = null,
     )
-    val failure = ReplyFailure.Host(ModelApiError.Unreachable)
-    val live = LiveReply.Failed(reply.id, ReplyKind.Swipe, failure, logId = null)
+    val live = LiveReply.Failed(
+      reply.id,
+      ReplyKind.Swipe,
+      ReplyFailure.Host(ModelApiError.Unreachable),
+      failedConnection,
+      logId = null,
+    )
     val shown = shownMessages(listOf(failedSwipe), live, swipeShownWhenFailed = shownSwipe)
     show(listOf(greeting, sent) + shown)
 
@@ -356,21 +361,25 @@ class MessageActionsTest {
     assertEquals(8.dp, errorTop - rowBottom)
   }
 
+  private val failedConnection = testConnection()
+
+  private fun reason(failure: ReplyFailure) = FailureReason.Known(failure, failedConnection)
+
   @Test
   fun `a failed new Swipe's error sits 8 dp under the action row`() = runComposeUiTest {
-    val failure = SideFailure.NewSwipe(ReplyFailure.Host(ModelApiError.Unreachable), logId = null)
+    val failure = SideFailure.NewSwipe(reason(ReplyFailure.Host(ModelApiError.Unreachable)), logId = null)
     assertErrorSitsUnderTheActionRow(failure, Res.string.new_swipe_failed_because)
   }
 
   @Test
   fun `a failed Continue's error sits 8 dp under the action row`() = runComposeUiTest {
-    val failure = SideFailure.Continue(ReplyFailure.Host(ModelApiError.Unreachable), logId = null)
+    val failure = SideFailure.Continue(reason(ReplyFailure.Host(ModelApiError.Unreachable)), logId = null)
     assertErrorSitsUnderTheActionRow(failure, Res.string.continue_failed_because)
   }
 
-  private fun ComposeUiTest.assertErrorStaysInTheMessageColumn(failure: (ReplyFailure) -> SideFailure) {
+  private fun ComposeUiTest.assertErrorStaysInTheMessageColumn(failure: (FailureReason.Known) -> SideFailure) {
     val message = "The model is overloaded and every worker is busy right now. ".repeat(3).trim()
-    val hostError = ReplyFailure.Host(ModelApiError.HostError(503, message))
+    val hostError = reason(ReplyFailure.Host(ModelApiError.HostError(503, message)))
     show(listOf(greeting, sent, reply.copy(sideFailure = failure(hostError))))
     val bubbleEnd = with(density) { (PhoneGutter + widestBubble).roundToPx() }
     val saidEnd = onNodeWithText(text(Res.string.host_said_closed, message), useUnmergedTree = true)
@@ -423,7 +432,13 @@ class MessageActionsTest {
         swipeCount = 4,
         failedNewSwipe = null,
       )
-      val live = LiveReply.Failed(reply.id, ReplyKind.Swipe, ReplyFailure.Host(ModelApiError.Unreachable), logId = null)
+      val live = LiveReply.Failed(
+        reply.id,
+        ReplyKind.Swipe,
+        ReplyFailure.Host(ModelApiError.Unreachable),
+        failedConnection,
+        logId = null,
+      )
       show(listOf(greeting, sent) + shownMessages(listOf(olderFailed), live, swipeShownWhenFailed = 1))
 
       onAllNodes(hasText(text(Res.string.retry)) and hasClickAction()).assertCountEquals(1)
