@@ -95,6 +95,7 @@ class FormKeyboardFlowTest {
     return ConnectionPageState.Shown(
       saved = null,
       isDefault = false,
+      showDefaultMark = false,
       summaries = SummariesOnDelete.Unaffected,
       unsaved = UnsavedCopy.of(form) { a, b -> a == b },
       errors = FormErrors.None,
