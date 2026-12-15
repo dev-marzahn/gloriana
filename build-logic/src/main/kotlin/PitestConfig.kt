@@ -31,6 +31,7 @@ internal object PitestConfig {
 
   val excludedClasses: Set<String> = setOf(
     "*\$WhenMappings",
+    "*\$\$serializer",
   )
 
   val excludedGroups: Set<String> = setOf(

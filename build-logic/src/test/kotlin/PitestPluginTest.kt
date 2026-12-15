@@ -99,6 +99,10 @@ class PitestPluginTest {
 
     val mutatedClasses = mutations.map { it.mutatedClass }.toSet()
     assertFalse(mutatedClasses.any { it.endsWith("\$WhenMappings") })
+    assertFalse(
+      mutatedClasses.any { it.endsWith("\$\$serializer") },
+      "Expected no mutations in generated \$\$serializer classes, found: ${mutations.filter { it.mutatedClass.endsWith("\$\$serializer") }}",
+    )
 
     val forbiddenMethods = setOf("copy", "copy\$default", "equals", "hashCode", "toString")
     assertFalse(mutations.any { it.mutatedMethod in forbiddenMethods || it.mutatedMethod.startsWith("component") })
@@ -143,6 +147,7 @@ class PitestPluginTest {
 
   private fun createFixtureProject(tempDir: File): File {
     val kotlinVersion = requireNotNull(System.getProperty("test.kotlin.version"))
+    val kotlinxSerializationVersion = requireNotNull(System.getProperty("test.kotlinx.serialization.version"))
     val junitVersion = requireNotNull(System.getProperty("test.junit.version"))
     val pitestVersion = requireNotNull(System.getProperty("test.pitest.version"))
     val pitestJunit5Version = requireNotNull(System.getProperty("test.pitest.junit5.version"))
@@ -153,12 +158,14 @@ class PitestPluginTest {
       """
       [versions]
       kotlin = "$kotlinVersion"
+      kotlinx-serialization = "$kotlinxSerializationVersion"
       junit = "$junitVersion"
       pitest = "$pitestVersion"
       pitest-junit5 = "$pitestJunit5Version"
 
       [libraries]
       kotlin-stdlib = { module = "org.jetbrains.kotlin:kotlin-stdlib", version.ref = "kotlin" }
+      kotlinx-serialization-json = { module = "org.jetbrains.kotlinx:kotlinx-serialization-json", version.ref = "kotlinx-serialization" }
       kotlin-test = { module = "org.jetbrains.kotlin:kotlin-test", version.ref = "kotlin" }
       kotlin-test-junit5 = { module = "org.jetbrains.kotlin:kotlin-test-junit5", version.ref = "kotlin" }
       junit-bom = { module = "org.junit:junit-bom", version.ref = "junit" }
@@ -203,12 +210,16 @@ class PitestPluginTest {
       """
       plugins {
         id("org.jetbrains.kotlin.multiplatform")
+        id("gloriana.serialization")
         id("gloriana.pitest")
       }
 
       kotlin {
         jvm()
         sourceSets {
+          jvmMain.dependencies {
+            implementation(libs.kotlinx.serialization.json)
+          }
           jvmTest.dependencies {
             implementation(libs.kotlin.test)
             implementation(libs.kotlin.test.junit5)
@@ -233,12 +244,21 @@ class PitestPluginTest {
       import kotlin.coroutines.Continuation
       import kotlin.coroutines.intrinsics.COROUTINE_SUSPENDED
       import kotlin.coroutines.intrinsics.suspendCoroutineUninterceptedOrReturn
+      import kotlinx.serialization.Serializable
 
+      @Serializable
       enum class TargetKind {
         ALPHA,
         BETA,
       }
 
+      @Serializable
+      sealed interface TargetResult {
+        @Serializable
+        data class Ok(val value: Int) : TargetResult
+      }
+
+      @Serializable
       data class TargetData(val label: String, val count: Int) {
         fun isPositive(): Boolean = count > 0
       }
@@ -283,6 +303,7 @@ class PitestPluginTest {
       import kotlin.coroutines.Continuation
       import kotlin.coroutines.EmptyCoroutineContext
       import kotlin.coroutines.startCoroutine
+      import kotlinx.serialization.json.Json
       import kotlin.test.Test
       import kotlin.test.assertEquals
       import kotlin.test.assertFalse
@@ -297,6 +318,12 @@ class PitestPluginTest {
           assertEquals("ok:A:hi:3", runSuspend { service.format(TargetData("hi", 2), TargetKind.ALPHA) })
           assertEquals("ok:B:hi:2", runSuspend { service.format(TargetData("hi", 1), TargetKind.BETA) })
           assertEquals("small", runSuspend { service.format(TargetData("hi", 0), TargetKind.ALPHA) })
+          val encoded = Json.encodeToString(TargetData.serializer(), TargetData("hi", 2))
+          assertEquals(TargetData("hi", 2), Json.decodeFromString(TargetData.serializer(), encoded))
+          val encodedKind = Json.encodeToString(TargetKind.serializer(), TargetKind.ALPHA)
+          assertEquals(TargetKind.ALPHA, Json.decodeFromString(TargetKind.serializer(), encodedKind))
+          val encodedResult = Json.encodeToString(TargetResult.serializer(), TargetResult.Ok(1))
+          assertEquals(TargetResult.Ok(1), Json.decodeFromString(TargetResult.serializer(), encodedResult))
         }
 
         private fun <T> runSuspend(block: suspend () -> T): T {
