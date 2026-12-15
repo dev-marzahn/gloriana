@@ -277,7 +277,8 @@ class CharacterScreensTest {
     )
     assertEquals(order.sorted(), order)
     onNode(hasText("Ahoy!")).assertExists()
-    onNode(hasText("sea, adventure")).assertExists()
+    onNode(hasText("sea")).assertExists()
+    onNode(hasText("adventure")).assertExists()
     onNodeWithContentDescription(getString(Res.string.pronoun_subjective_spoken, "char sub")).assertExists()
   }
 

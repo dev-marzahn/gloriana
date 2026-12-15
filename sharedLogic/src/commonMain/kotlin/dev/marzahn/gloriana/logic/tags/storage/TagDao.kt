@@ -9,10 +9,31 @@ import dev.marzahn.gloriana.logic.library.LibraryItemKind
 import kotlinx.coroutines.flow.Flow
 import kotlin.uuid.Uuid
 
+internal data class TagCountRow(
+  val id: Uuid,
+  val name: String,
+  val itemCount: Int,
+)
+
 @Dao
 internal interface TagDao {
   @Query("SELECT * FROM $TAGS_TABLE ORDER BY nameKey")
   fun observeAll(): Flow<List<TagEntity>>
+
+  @Query(
+    "SELECT t.id, t.name, COUNT(it.itemId) AS itemCount FROM $TAGS_TABLE t " +
+      "LEFT JOIN $ITEM_TAGS_TABLE it ON t.id = it.tagId " +
+      "GROUP BY t.id, t.name ORDER BY t.nameKey",
+  )
+  fun observeAllWithCounts(): Flow<List<TagCountRow>>
+
+  @Query(
+    "SELECT t.id, t.name, COUNT(it.itemId) AS itemCount FROM $TAGS_TABLE t " +
+      "INNER JOIN $ITEM_TAGS_TABLE it ON t.id = it.tagId " +
+      "WHERE it.itemKind = :itemKind " +
+      "GROUP BY t.id, t.name ORDER BY t.nameKey",
+  )
+  fun observeForKindWithCounts(itemKind: LibraryItemKind): Flow<List<TagCountRow>>
 
   @Query(
     "SELECT t.* FROM $TAGS_TABLE t INNER JOIN $ITEM_TAGS_TABLE it ON t.id = it.tagId " +

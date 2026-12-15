@@ -19,6 +19,7 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.getBoundsInRoot
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
@@ -270,13 +271,15 @@ class TopLevelScreenTest {
     val initialCreate = onNodeWithText(createText).getBoundsInRoot()
     val initialPicker = onNodeWithTag(KIND_PICKER_TAG).getBoundsInRoot()
     val initialTab = onNodeWithText(tabText).getBoundsInRoot()
+    val searchField = onNode(hasSetTextAction()).getBoundsInRoot()
     val firstTile = onNodeWithText("Character 1").getBoundsInRoot()
 
     assertEquals(
       KIND_PICKER_BOTTOM_GAP + GRID_TOP_GAP,
-      firstTile.top - initialPicker.bottom,
-      "first tile gap below kind picker",
+      searchField.top - initialPicker.bottom,
+      "search field gap below kind picker",
     )
+    assertTrue(firstTile.top > searchField.bottom, "first tile sits below search field")
 
     onNode(verticalScrollable).performScrollToNode(hasText("Character $ITEM_COUNT"))
     waitForIdle()

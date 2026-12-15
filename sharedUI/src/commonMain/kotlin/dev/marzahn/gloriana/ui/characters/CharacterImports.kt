@@ -49,7 +49,12 @@ import org.jetbrains.compose.resources.getString
 import kotlin.concurrent.Volatile
 import kotlin.uuid.Uuid
 
-private class Pick(val files: List<PickedFile>, val keys: List<Long>, val lease: ImportLease) {
+private class Pick(
+  val files: List<PickedFile>,
+  val keys: List<Long>,
+  val lease: ImportLease,
+  val folderId: Uuid? = null,
+) {
   val results = arrayOfNulls<FileImportResult>(files.size)
 
   val names: List<String> get() = files.map { it.name }
@@ -135,7 +140,7 @@ class CharacterImports(
 
   suspend fun openPagesWhileShown(open: (Uuid) -> Unit): Nothing = pages.openWhileShown(open)
 
-  fun start(files: List<PickedFile>): Boolean {
+  fun start(files: List<PickedFile>, folderId: Uuid? = null): Boolean {
     val lease = if (files.isEmpty()) null else activeImports.claim(RunningImport.Characters, reentrant = true)
     if (lease == null) return false
     val keys = files.map { nextKey++ }
@@ -143,7 +148,7 @@ class CharacterImports(
       RunningFile(keys[index], file.name, RunningStatus.Waiting, position = index + 1, of = files.size)
     }
     mutableState.update { it.copy(running = it.running + tiles, note = null) }
-    queues.enqueue(Pick(files, keys, lease))
+    queues.enqueue(Pick(files, keys, lease, folderId))
     return true
   }
 
@@ -168,9 +173,12 @@ class CharacterImports(
           log.record("A Character Card import failed; its unfinished files are reported as not saved", cause)
           false
         }) {
-          importer.import(importing.files, { question -> ask(question, importing.keys, queue) }) { index, status ->
-            onStatus(importing, queue, index, status)
-          }
+          importer.import(
+            importing.files,
+            { question -> ask(question, importing.keys, queue) },
+            { index, status -> onStatus(importing, queue, index, status) },
+            importing.folderId,
+          )
           true
         }
       } finally {

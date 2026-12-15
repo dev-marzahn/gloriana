@@ -11,6 +11,7 @@ import dev.marzahn.gloriana.logic.characters.StoredCharacter
 import dev.marzahn.gloriana.logic.characters.card.CardJsonReader
 import dev.marzahn.gloriana.logic.characters.card.CardShape
 import dev.marzahn.gloriana.logic.debug.Faults
+import dev.marzahn.gloriana.logic.folders.storage.hasFolder
 import dev.marzahn.gloriana.logic.json.decodedOrNull
 import dev.marzahn.gloriana.logic.library.LibraryItemKind
 import dev.marzahn.gloriana.logic.storage.ChatsWithCharacter
@@ -124,8 +125,9 @@ internal class CharacterWrites(
 
   private suspend fun insertAt(id: Uuid, now: Long, content: (now: Long) -> CharacterContent): Uuid {
     val written = content(now)
+    val folderId = written.folderId?.takeIf { database.folderDao().hasFolder(LibraryItemKind.Character, it) }
     val importedAt = maxOf(now, (characters.latestImportedAt() ?: Long.MIN_VALUE) + 1)
-    characters.insert(written.row.toEntity(RowStamp(id, importedAt, updatedAt = now)))
+    characters.insert(written.row.toEntity(RowStamp(id, importedAt, updatedAt = now, folderId = folderId)))
     faults.reached(CharacterWritePoint.InsertRowWritten)
     children.insertGreetings(written.row.fields, id, now)
     children.insertAssets(written.assets, id, now)

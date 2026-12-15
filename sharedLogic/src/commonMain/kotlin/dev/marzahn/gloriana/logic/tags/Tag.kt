@@ -8,6 +8,11 @@ data class Tag(
   val name: String,
 )
 
+data class TagWithCount(
+  val tag: Tag,
+  val count: Int,
+)
+
 sealed interface TagCreateResult {
   data class Created(val tag: Tag) : TagCreateResult
 

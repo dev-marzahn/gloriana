@@ -3,34 +3,34 @@ package dev.marzahn.gloriana.logic.folders.storage
 import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.Query
+import androidx.room.RawQuery
+import androidx.room.RoomRawQuery
 import androidx.room.Update
 import dev.marzahn.gloriana.logic.library.LibraryItemKind
+import dev.marzahn.gloriana.logic.storage.FolderItemCountRow
 import dev.marzahn.gloriana.logic.storage.UPDATED_AT_BUMPED_TO_NOW
 import kotlinx.coroutines.flow.Flow
 import kotlin.uuid.Uuid
 
 @Dao
 internal interface FolderDao {
-  @Query("SELECT * FROM $FOLDERS_TABLE WHERE itemKind = :itemKind ORDER BY LOWER(name), name, id")
+  @Query("SELECT * FROM $FOLDERS_TABLE WHERE itemKind = :itemKind")
   fun observeAll(itemKind: LibraryItemKind): Flow<List<FolderEntity>>
 
   @Query("SELECT * FROM $FOLDERS_TABLE WHERE id = :id")
   fun observe(id: Uuid): Flow<FolderEntity?>
-
-  @Query(
-    "SELECT * FROM $FOLDERS_TABLE WHERE itemKind = :itemKind AND parentId = :parentId " +
-      "ORDER BY LOWER(name), name, id",
-  )
-  fun observeChildren(itemKind: LibraryItemKind, parentId: Uuid): Flow<List<FolderEntity>>
-
-  @Query("SELECT * FROM $FOLDERS_TABLE WHERE itemKind = :itemKind AND parentId IS NULL ORDER BY LOWER(name), name, id")
-  fun observeRoots(itemKind: LibraryItemKind): Flow<List<FolderEntity>>
 
   @Query("SELECT * FROM $FOLDERS_TABLE WHERE id = :id")
   suspend fun find(id: Uuid): FolderEntity?
 
   @Query("SELECT * FROM $FOLDERS_TABLE WHERE itemKind = :itemKind")
   suspend fun allOfKind(itemKind: LibraryItemKind): List<FolderEntity>
+
+  @RawQuery
+  suspend fun folderItemCounts(query: RoomRawQuery): List<FolderItemCountRow>
+
+  @RawQuery
+  suspend fun countInFolder(query: RoomRawQuery): Int
 
   @Insert
   suspend fun insert(folder: FolderEntity)
@@ -44,3 +44,6 @@ internal interface FolderDao {
   @Query("DELETE FROM $FOLDERS_TABLE WHERE id = :id")
   suspend fun delete(id: Uuid)
 }
+
+internal suspend fun FolderDao.hasFolder(kind: LibraryItemKind, folderId: Uuid): Boolean =
+  find(folderId)?.itemKind == kind

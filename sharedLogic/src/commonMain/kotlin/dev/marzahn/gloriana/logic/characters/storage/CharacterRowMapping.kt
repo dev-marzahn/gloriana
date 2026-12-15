@@ -30,6 +30,7 @@ internal data class CharacterContent(
   val assets: List<CharacterAsset>,
   val lorebook: FileLorebook?,
   val tags: List<String>,
+  val folderId: Uuid? = null,
 )
 
 internal sealed interface TagsEdit {

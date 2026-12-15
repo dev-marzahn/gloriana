@@ -4,6 +4,7 @@ import dev.marzahn.gloriana.logic.app.ProblemLog
 import dev.marzahn.gloriana.logic.app.failingAs
 import dev.marzahn.gloriana.logic.assets.AssetWriteLock
 import dev.marzahn.gloriana.logic.characters.storage.CharacterDao
+import dev.marzahn.gloriana.logic.characters.storage.CharacterLastChattedSummaryRow
 import dev.marzahn.gloriana.logic.characters.storage.CharacterWrites
 import dev.marzahn.gloriana.logic.characters.storage.stored
 import dev.marzahn.gloriana.logic.characters.storage.storedCard
@@ -12,14 +13,15 @@ import dev.marzahn.gloriana.logic.files.ExportDestination
 import dev.marzahn.gloriana.logic.files.ExportProblem
 import dev.marzahn.gloriana.logic.files.PickedFile
 import dev.marzahn.gloriana.logic.library.LibraryItemKind
+import dev.marzahn.gloriana.logic.search.CharacterSort
 import dev.marzahn.gloriana.logic.storage.TagLinkStore
+import dev.marzahn.gloriana.logic.storage.nameThenIdComparator
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
-import kotlinx.serialization.json.JsonObject
 import kotlin.uuid.Uuid
 
 class CharacterRepository internal constructor(
@@ -37,6 +39,23 @@ class CharacterRepository internal constructor(
 
   fun characters(): Flow<List<CharacterSummary>> = dao.summaries().map { rows -> rows.map { it.toSummary() } }
 
+  fun characterCount(): Flow<Int> = dao.observeCount()
+
+  fun charactersInFolder(folderId: Uuid?, sort: CharacterSort): Flow<List<CharacterSummary>> = when (sort) {
+    CharacterSort.NewestFirst -> dao.folderSummariesNewest(folderId).map { list -> list.map { it.toSummary() } }
+    CharacterSort.Name -> dao.folderSummariesByName(folderId).map { list ->
+      list.map { it.toSummary() }.sortedWith(nameThenIdComparator(CharacterSummary::name, CharacterSummary::id))
+    }
+    CharacterSort.LastChatted -> dao.folderSummariesByLastChatted(folderId).map { list ->
+      val byName = nameThenIdComparator<CharacterLastChattedSummaryRow>({ it.summary.name }, { it.summary.id })
+      list.sortedWith(
+        compareBy<CharacterLastChattedSummaryRow> { it.lastChattedAt == null }
+          .thenByDescending { it.lastChattedAt }
+          .then(byName),
+      ).map { it.summary.toSummary() }
+    }
+  }
+
   fun storedCharacter(id: Uuid): Flow<StoredCharacter?> =
     combine(dao.observeRows(id), tags.observeTagNamesOf(LibraryItemKind.Character, id)) { rows, tagNames ->
       rows?.stored(tagNames)
@@ -45,8 +64,9 @@ class CharacterRepository internal constructor(
   suspend fun import(
     files: List<PickedFile>,
     alreadyInLibrary: AlreadyInLibraryQuestion,
+    folderId: Uuid? = null,
     listener: ImportStatusListener = ImportStatusListener { _, _ -> },
-  ): List<FileImportResult> = importer.importFiles(files, alreadyInLibrary, listener)
+  ): List<FileImportResult> = importer.importFiles(files, alreadyInLibrary, listener, folderId)
 
   internal suspend fun importCards(
     cards: List<CardJsonWithAvatar>,
@@ -70,17 +90,11 @@ class CharacterRepository internal constructor(
     val rows = dao.rows(id) ?: return ExportResult.CharacterGone
     val exportTags = tags.tagNamesOf(LibraryItemKind.Character, id)
     return rows.storedCard(exportTags)
-      ?.let { card -> written(card, cardLorebooks.cardBook(id), exportTags, format, destination) }
+      ?.let { card ->
+        withContext(Dispatchers.IO) { writer.write(card, cardLorebooks.cardBook(id), exportTags, format, destination) }
+      }
       ?: ExportResult.NotSaved(ExportProblem.StoredCardUnreadable)
   }
-
-  private suspend fun written(
-    card: StoredCard,
-    lorebook: JsonObject?,
-    exportTags: List<String>,
-    format: CardFormat,
-    to: ExportDestination,
-  ) = withContext(Dispatchers.IO) { writer.write(card, lorebook, exportTags, format, to) }
 
   internal suspend fun delete(id: Uuid, chatsToDelete: Set<Uuid>): DeleteResult =
     failingAs({ error ->

@@ -5,9 +5,12 @@ import org.koin.dsl.module
 
 internal expect val lastTabModule: Module
 
+internal expect val librarySortsModule: Module
+
 val settingsModule = module {
-  includes(lastTabModule)
+  includes(lastTabModule, librarySortsModule)
   single { LibrarySettings(get(), get()) }
   single { StartTabs(get(), get(), get()) }
+  single { LibrarySorts(get(), get(), get()) }
   single { JavaScriptLevels(get()) }
 }

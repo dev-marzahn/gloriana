@@ -11,6 +11,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import dev.marzahn.gloriana.ui.resources.Res
+import dev.marzahn.gloriana.ui.resources.folder_key_hint_up
 import dev.marzahn.gloriana.ui.resources.list_keys_esc_back
 import dev.marzahn.gloriana.ui.resources.list_keys_esc_done
 import dev.marzahn.gloriana.ui.resources.list_keys_esc_put_back
@@ -25,6 +26,7 @@ const val KEY_HINT_FOOTER_TAG = "key-hint-footer"
 
 enum class KeyHints(internal val labels: List<StringResource>, private val needsSomethingOpen: Boolean = false) {
   Browse(listOf(Res.string.list_keys_esc_back), needsSomethingOpen = true),
+  BrowseInFolder(listOf(Res.string.list_keys_esc_back, Res.string.folder_key_hint_up)),
   Reorder(listOf(Res.string.list_keys_space_lift, Res.string.list_keys_esc_done)),
   Lifted(listOf(Res.string.list_keys_move, Res.string.list_keys_space_drop, Res.string.list_keys_esc_put_back)),
   ;

@@ -24,8 +24,8 @@ import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Path
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertFalse
 import kotlin.test.assertIs
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -202,12 +202,13 @@ class FolderRepositoryTest {
       assertEquals(ItemFolderResult.Moved, library.folders.moveItem(kind, itemId, fantasy.id))
       assertEquals(fantasy.id, library.folders.folderOf(kind, itemId).first())
 
-      assertTrue(library.folders.delete(fantasy.id))
-      assertFalse(library.folders.delete(fantasy.id))
+      val deletedFantasy = assertNotNull(library.folders.delete(fantasy.id))
+      assertEquals(setOf(fantasy.id, dragons.id), deletedFantasy.descendantIds)
+      assertNull(library.folders.delete(fantasy.id))
       assertEquals(stories.id, library.folders.folder(dragons.id).first()?.parentId)
       assertEquals(stories.id, library.folders.folderOf(kind, itemId).first())
 
-      assertTrue(library.folders.delete(stories.id))
+      assertNotNull(library.folders.delete(stories.id))
       assertNull(library.folders.folder(dragons.id).first()?.parentId)
       assertNull(library.folders.folderOf(kind, itemId).first())
 
@@ -215,5 +216,145 @@ class FolderRepositoryTest {
       assertTrue(tombstones.any { it.entityType == FOLDERS_TABLE && it.rowKey == RowKey.Row(fantasy.id) })
       assertTrue(tombstones.any { it.entityType == FOLDERS_TABLE && it.rowKey == RowKey.Row(stories.id) })
     }
+  }
+
+  @Test
+  fun duplicateSiblingNamesAreRefusedCaseInsensitively() = runTest {
+    val stories = assertIs<FolderCreateResult.Created>(
+      library.folders.create(LibraryItemKind.Character, "Stories"),
+    ).folder
+    assertEquals(
+      FolderCreateResult.DuplicateName,
+      library.folders.create(LibraryItemKind.Character, "stories"),
+    )
+    val sciFi = assertIs<FolderCreateResult.Created>(
+      library.folders.create(LibraryItemKind.Character, "Sci-Fi"),
+    ).folder
+    assertEquals(
+      FolderRenameResult.DuplicateName,
+      library.folders.rename(sciFi.id, "STORIES"),
+    )
+    assertIs<FolderRenameResult.Renamed>(library.folders.rename(stories.id, "stories"))
+
+    val nested = assertIs<FolderCreateResult.Created>(
+      library.folders.create(LibraryItemKind.Character, "Sci-Fi", stories.id),
+    ).folder
+    assertEquals(FolderMoveResult.DuplicateName, library.folders.move(nested.id, null))
+  }
+
+  @Test
+  fun deletingFolderRenamesCollidingSubFoldersAndPreviewMatches() = runTest {
+    val character = library.importedCharacter(ImporterCorpus.ccv3Json)
+    val topFantasy = assertIs<FolderCreateResult.Created>(
+      library.folders.create(LibraryItemKind.Character, "Fantasy"),
+    ).folder
+    val topFantasyTwo = assertIs<FolderCreateResult.Created>(
+      library.folders.create(LibraryItemKind.Character, "Fantasy (2)"),
+    ).folder
+    val stories = assertIs<FolderCreateResult.Created>(
+      library.folders.create(LibraryItemKind.Character, "Stories"),
+    ).folder
+    val childFantasy = assertIs<FolderCreateResult.Created>(
+      library.folders.create(LibraryItemKind.Character, "fantasy", stories.id),
+    ).folder
+    val childDragons = assertIs<FolderCreateResult.Created>(
+      library.folders.create(LibraryItemKind.Character, "Dragons", stories.id),
+    ).folder
+    assertEquals(ItemFolderResult.Moved, library.folders.moveItem(LibraryItemKind.Character, character.id, stories.id))
+
+    assertEquals(
+      mapOf(stories.id to 1),
+      library.folders.directItemCounts(LibraryItemKind.Character).first(),
+    )
+
+    val preview = library.folders.deletePreview(stories.id)
+    assertEquals(
+      FolderDeletePreview(
+        folder = stories,
+        parentName = null,
+        directItemCount = 1,
+        directFolderCount = 2,
+        renames = listOf(FolderRenamePlan(childFantasy.id, "fantasy", "fantasy (3)")),
+      ),
+      preview,
+    )
+
+    assertNotNull(library.folders.delete(stories.id))
+    assertEquals("fantasy (3)", library.folders.folder(childFantasy.id).first()?.name)
+    assertNull(library.folders.folder(childFantasy.id).first()?.parentId)
+    assertEquals("Dragons", library.folders.folder(childDragons.id).first()?.name)
+    assertNull(library.folders.folder(childDragons.id).first()?.parentId)
+    assertEquals("Fantasy", library.folders.folder(topFantasy.id).first()?.name)
+    assertEquals("Fantasy (2)", library.folders.folder(topFantasyTwo.id).first()?.name)
+    assertNull(library.folders.folderOf(LibraryItemKind.Character, character.id).first())
+  }
+
+  @Test
+  fun deletingFolderDoesNotRenameNonCollidingNumberedSibling() = runTest {
+    val rootNotes = assertIs<FolderCreateResult.Created>(
+      library.folders.create(LibraryItemKind.Character, "Notes"),
+    ).folder
+    val archive = assertIs<FolderCreateResult.Created>(
+      library.folders.create(LibraryItemKind.Character, "Archive"),
+    ).folder
+    val childNotes = assertIs<FolderCreateResult.Created>(
+      library.folders.create(LibraryItemKind.Character, "Notes", archive.id),
+    ).folder
+    val childNotesTwo = assertIs<FolderCreateResult.Created>(
+      library.folders.create(LibraryItemKind.Character, "Notes (2)", archive.id),
+    ).folder
+
+    val preview = library.folders.deletePreview(archive.id)
+    assertEquals(
+      listOf(FolderRenamePlan(childNotes.id, "Notes", "Notes (3)")),
+      preview?.renames,
+    )
+
+    library.folders.delete(archive.id)
+    assertEquals("Notes", library.folders.folder(rootNotes.id).first()?.name)
+    assertEquals("Notes (3)", library.folders.folder(childNotes.id).first()?.name)
+    assertEquals("Notes (2)", library.folders.folder(childNotesTwo.id).first()?.name)
+  }
+
+  @Test
+  fun moveTargetsOrdersTreeByLocaleAndMarksDisabledReasons() = runTest {
+    val beta = assertIs<FolderCreateResult.Created>(
+      library.folders.create(LibraryItemKind.Character, "Beta"),
+    ).folder
+    val eclair = assertIs<FolderCreateResult.Created>(
+      library.folders.create(LibraryItemKind.Character, "Éclair"),
+    ).folder
+    val alpha = assertIs<FolderCreateResult.Created>(
+      library.folders.create(LibraryItemKind.Character, "Alpha"),
+    ).folder
+    val child = assertIs<FolderCreateResult.Created>(
+      library.folders.create(LibraryItemKind.Character, "Beta", alpha.id),
+    ).folder
+    val grandchild = assertIs<FolderCreateResult.Created>(
+      library.folders.create(LibraryItemKind.Character, "Leaf", child.id),
+    ).folder
+    val character = library.importedCharacter(ImporterCorpus.ccv3Json)
+    assertEquals(ItemFolderResult.Moved, library.folders.moveItem(LibraryItemKind.Character, character.id, alpha.id))
+
+    val targets = library.folders.moveTargets(
+      kind = LibraryItemKind.Character,
+      currentFolderId = child.parentId,
+      movingFolderId = child.id,
+    ).first()
+
+    assertEquals(
+      listOf(null, alpha.id, child.id, grandchild.id, beta.id, eclair.id),
+      targets.map { it.folder?.id },
+    )
+    val byId = targets.associateBy { it.folder?.id }
+    assertEquals(MoveTargetDisabled.NameConflict("Beta"), byId[null]?.disabled)
+    assertEquals(MoveTargetDisabled.CurrentPlace, byId[alpha.id]?.disabled)
+    assertEquals(1, byId[alpha.id]?.directItemCount)
+    assertEquals(MoveTargetDisabled.InsideMovedFolder, byId[child.id]?.disabled)
+    assertEquals(MoveTargetDisabled.InsideMovedFolder, byId[grandchild.id]?.disabled)
+    assertNull(byId[beta.id]?.disabled)
+    assertNull(byId[eclair.id]?.disabled)
+    assertEquals("Alpha › Beta › Leaf", byId[grandchild.id]?.fullPath)
+    assertEquals(2, byId[grandchild.id]?.depth)
   }
 }

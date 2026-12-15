@@ -40,6 +40,7 @@ kotlin {
       implementation(libs.jetbrains.markdown)
       implementation(libs.ksoup)
       implementation(libs.coil.compose)
+      implementation(libs.androidx.paging.compose)
     }
     androidMain.dependencies {
       implementation(libs.androidx.activity.compose)

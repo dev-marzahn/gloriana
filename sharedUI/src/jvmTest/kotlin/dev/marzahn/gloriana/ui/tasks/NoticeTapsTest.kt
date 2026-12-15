@@ -65,6 +65,7 @@ private class AskingImporter : CardImporter {
     files: List<PickedFile>,
     alreadyInLibrary: AlreadyInLibraryQuestion,
     listener: ImportStatusListener,
+    folderId: Uuid?,
   ): List<FileImportResult> {
     val wren = CharacterSummary(Uuid.random(), "Wren", null, creator = "", characterVersion = "")
     alreadyInLibrary.ask(AlreadyInLibrary("wren.png", wren, 0, LorebooksOnUpdate.NoneInvolved, false))

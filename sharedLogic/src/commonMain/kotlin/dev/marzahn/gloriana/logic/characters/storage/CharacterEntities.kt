@@ -131,6 +131,11 @@ internal data class CharacterSummaryRow(
   val characterVersion: String,
 )
 
+internal data class CharacterLastChattedSummaryRow(
+  @Embedded val summary: CharacterSummaryRow,
+  val lastChattedAt: Long?,
+)
+
 internal object NoteRoleConverters {
   @TypeConverter
   fun noteRoleToText(role: NoteRole): String = role.cardValue

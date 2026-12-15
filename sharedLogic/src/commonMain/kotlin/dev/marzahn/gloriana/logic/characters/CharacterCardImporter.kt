@@ -18,6 +18,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 import kotlinx.coroutines.withContext
+import kotlin.uuid.Uuid
 
 internal class CharacterCardImporter(
   private val dao: CharacterDao,
@@ -32,10 +33,12 @@ internal class CharacterCardImporter(
     files: List<PickedFile>,
     alreadyInLibrary: AlreadyInLibraryQuestion,
     listener: ImportStatusListener,
+    folderId: Uuid? = null,
   ): List<FileImportResult> = importAll(
     items = files.map { file -> CardImportEntry(file.name) { reader.read(file) } },
     alreadyInLibrary = alreadyInLibrary,
     listener = listener,
+    folderId = folderId,
   )
 
   suspend fun importCards(
@@ -54,18 +57,24 @@ internal class CharacterCardImporter(
     items: List<CardImportEntry>,
     alreadyInLibrary: AlreadyInLibraryQuestion,
     listener: ImportStatusListener,
+    folderId: Uuid? = null,
   ): List<FileImportResult> = assetLock.whileImporting {
     items.indices.forEach { listener.onStatus(it, FileImportStatus.Waiting) }
     val answers = PickAnswers(alreadyInLibrary)
     items.mapIndexed { index, item ->
       listener.onStatus(index, FileImportStatus.Importing)
-      val result = importOne(item, filesLeft = items.size - index - 1, answers)
+      val result = importOne(item, filesLeft = items.size - index - 1, answers, folderId)
       listener.onStatus(index, FileImportStatus.Done(result))
       result
     }
   }
 
-  private suspend fun importOne(item: CardImportEntry, filesLeft: Int, answers: PickAnswers): FileImportResult {
+  private suspend fun importOne(
+    item: CardImportEntry,
+    filesLeft: Int,
+    answers: PickAnswers,
+    folderId: Uuid?,
+  ): FileImportResult {
     hold.awaitRelease(item.name)
     return when (val read = readClosingOnCancel(item.read)) {
       is CardFileRead.Failed -> FileImportResult.Failed(read.reason)
@@ -80,7 +89,7 @@ internal class CharacterCardImporter(
             AlreadyInLibraryChoice.Cancel -> ImportDecision.LeaveOut
           }
         }
-        write(card, decision)
+        write(card, decision, folderId)
       }
     }
   }
@@ -115,33 +124,36 @@ internal class CharacterCardImporter(
     }
   }
 
-  private suspend fun write(card: ImportedCard, decision: ImportDecision): FileImportResult = when (decision) {
-    ImportDecision.LeaveOut -> FileImportResult.LeftOut
-    else -> commitAssets(card, problemLog)?.let { FileImportResult.Failed(it) } ?: writeRows(card, decision)
-  }
+  private suspend fun write(card: ImportedCard, decision: ImportDecision, folderId: Uuid?): FileImportResult =
+    when (decision) {
+      ImportDecision.LeaveOut -> FileImportResult.LeftOut
+      else -> commitAssets(card, problemLog)?.let { FileImportResult.Failed(it) }
+        ?: writeRows(card, decision, folderId = folderId)
+    }
 
   private suspend fun writeRows(
     card: ImportedCard,
     decision: ImportDecision,
     extraTags: List<String> = emptyList(),
-  ): FileImportResult = when (decision) {
-    ImportDecision.LeaveOut -> FileImportResult.LeftOut
-    ImportDecision.New -> savingRows {
-      FileImportResult.Imported(writes.insert(card.newCharacter().withExtraTags(extraTags)), copied = false)
-    }
-    ImportDecision.Copy -> savingRows {
-      FileImportResult.Imported(writes.insert(card.newCharacter().withExtraTags(extraTags)), copied = true)
-    }
-    ImportDecision.UpdateMatch -> savingRows {
-      when (
-        val written = writes.replaceMatchOrInsert(
-          card.parsed.fields,
-          { previous -> card.replacing(previous).withExtraTags(extraTags) },
-          { card.newCharacter().withExtraTags(extraTags) },
-        )
-      ) {
-        is CharacterWrite.Inserted -> FileImportResult.Imported(written.id, copied = false)
-        is CharacterWrite.Replaced -> FileImportResult.Updated(written.id)
+    folderId: Uuid? = null,
+  ): FileImportResult {
+    if (decision == ImportDecision.LeaveOut) return FileImportResult.LeftOut
+    fun freshContent() = card.newCharacter().withExtraTags(extraTags).copy(folderId = folderId)
+    return savingRows {
+      when (decision) {
+        ImportDecision.New, ImportDecision.Copy ->
+          FileImportResult.Imported(writes.insert(freshContent()), copied = decision == ImportDecision.Copy)
+        ImportDecision.UpdateMatch -> when (
+          val written = writes.replaceMatchOrInsert(
+            card.parsed.fields,
+            { previous -> card.replacing(previous).withExtraTags(extraTags) },
+            ::freshContent,
+          )
+        ) {
+          is CharacterWrite.Inserted -> FileImportResult.Imported(written.id, copied = false)
+          is CharacterWrite.Replaced -> FileImportResult.Updated(written.id)
+        }
+        ImportDecision.LeaveOut -> FileImportResult.LeftOut
       }
     }
   }

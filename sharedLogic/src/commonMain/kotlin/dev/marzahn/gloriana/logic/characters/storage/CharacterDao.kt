@@ -22,6 +22,37 @@ internal interface CharacterDao : SearchableItemTable {
   @Query("SELECT $SUMMARY_COLUMNS FROM characters ORDER BY importedAt DESC")
   fun summaries(): Flow<List<CharacterSummaryRow>>
 
+  @Query("SELECT COUNT(*) FROM characters")
+  fun observeCount(): Flow<Int>
+
+  @Query(
+    "SELECT $SUMMARY_COLUMNS FROM characters " +
+      "WHERE (:folderId IS NULL AND folderId IS NULL OR folderId = :folderId) " +
+      "ORDER BY importedAt DESC, id ASC",
+  )
+  fun folderSummariesNewest(folderId: Uuid?): Flow<List<CharacterSummaryRow>>
+
+  @Query(
+    "SELECT $SUMMARY_COLUMNS FROM characters " +
+      "WHERE (:folderId IS NULL AND folderId IS NULL OR folderId = :folderId) " +
+      "ORDER BY nameSortKey ASC, name ASC, id ASC",
+  )
+  fun folderSummariesByName(folderId: Uuid?): Flow<List<CharacterSummaryRow>>
+
+  @Query(
+    "SELECT c.id, c.name, c.avatarHash, c.creator, c.characterVersion, lc.lastChattedAt FROM characters c " +
+      "LEFT JOIN (" +
+      "SELECT cc.characterId AS itemId, MAX(s.updatedAt) AS lastChattedAt " +
+      "FROM chat_characters cc " +
+      "JOIN messages m ON m.chatId = cc.chatId AND m.hidden = 0 " +
+      "JOIN swipes s ON s.messageId = m.id AND s.swipeIndex = m.shownSwipe " +
+      "GROUP BY cc.characterId" +
+      ") lc ON lc.itemId = c.id " +
+      "WHERE (:folderId IS NULL AND c.folderId IS NULL OR c.folderId = :folderId) " +
+      "ORDER BY (lc.lastChattedAt IS NULL) ASC, lc.lastChattedAt DESC, c.nameSortKey ASC, c.name ASC, c.id ASC",
+  )
+  fun folderSummariesByLastChatted(folderId: Uuid?): Flow<List<CharacterLastChattedSummaryRow>>
+
   @Transaction
   @Query("SELECT * FROM characters WHERE id = :id")
   fun observeRows(id: Uuid): Flow<CharacterRows?>

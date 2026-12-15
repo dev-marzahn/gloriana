@@ -1,7 +1,10 @@
 package dev.marzahn.gloriana.ui.library
 
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -13,19 +16,29 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.isSecondaryPressed
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.selected
@@ -33,23 +46,35 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import dev.marzahn.gloriana.logic.folders.Folder
 import dev.marzahn.gloriana.ui.bulkimport.icon
 import dev.marzahn.gloriana.ui.characters.CharacterPicture
 import dev.marzahn.gloriana.ui.characters.ImportStatusLine
 import dev.marzahn.gloriana.ui.characters.RunningFile
 import dev.marzahn.gloriana.ui.characters.RunningStatus
+import dev.marzahn.gloriana.ui.components.GlorianaMenu
 import dev.marzahn.gloriana.ui.components.RunningLine
+import dev.marzahn.gloriana.ui.components.highlightedMatch
 import dev.marzahn.gloriana.ui.components.tappable
+import dev.marzahn.gloriana.ui.folders.folderMenuItems
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.bulk_tile_progress
 import dev.marzahn.gloriana.ui.resources.bulk_tile_reading
 import dev.marzahn.gloriana.ui.resources.create
+import dev.marzahn.gloriana.ui.resources.favourite
+import dev.marzahn.gloriana.ui.resources.folder_tile_count_and_folders
+import dev.marzahn.gloriana.ui.resources.folder_tile_count_only
 import dev.marzahn.gloriana.ui.resources.ic_add
 import dev.marzahn.gloriana.ui.resources.ic_draft
+import dev.marzahn.gloriana.ui.resources.ic_favorite_filled
+import dev.marzahn.gloriana.ui.resources.ic_folder
 import dev.marzahn.gloriana.ui.resources.import_announce
+import dev.marzahn.gloriana.ui.theme.GlorianaIndication
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
+import dev.marzahn.gloriana.ui.theme.focusRing
 import dev.marzahn.gloriana.ui.theme.lookShadow
 import org.jetbrains.compose.resources.painterResource
+import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 
 private const val TILE_RATIO = 3f / 4f
@@ -59,6 +84,12 @@ private const val DASH_ON = 6f
 private const val SHORT_CAPTION = 0.6f
 private const val DASH_OFF = 4f
 private val DraftIconSize = 32.dp
+private val FolderIconPhone = 32.dp
+private val FolderIconPane = 24.dp
+private val FavouriteBadgeSize = 24.dp
+private val FavouriteIconSize = 16.dp
+private val FavouriteInset = 6.dp
+private const val FAVOURITE_BADGE_ALPHA = 0.55f
 private val SelectedRing = 2.dp
 private val SelectedInnerLine = 1.dp
 
@@ -87,16 +118,38 @@ fun CharacterTileView(
   metrics: TileMetrics,
   onClick: () -> Unit,
   modifier: Modifier = Modifier,
+  searchQuery: String = "",
 ) {
   val shape = GlorianaTheme.shapes.control
   val colors = GlorianaTheme.colors
+  val favouriteWord = stringResource(Res.string.favourite)
   TileFrame(
     modifier
-      .semantics { this.selected = selected }
+      .semantics {
+        this.selected = selected
+        if (tile.favourite) contentDescription = "${tile.name}, $favouriteWord"
+      }
       .tappable(shape, onClick = onClick),
   ) {
     CharacterPicture(tile.id, tile.name, tile.avatarPath, Modifier.fillMaxSize())
-    TileName(tile.name, metrics, Modifier.align(Alignment.BottomStart))
+    if (tile.favourite) {
+      Box(
+        Modifier
+          .align(Alignment.TopEnd)
+          .padding(FavouriteInset)
+          .size(FavouriteBadgeSize)
+          .background(colors.pictureShade.copy(alpha = FAVOURITE_BADGE_ALPHA), CircleShape),
+        contentAlignment = Alignment.Center,
+      ) {
+        Icon(
+          painterResource(Res.drawable.ic_favorite_filled),
+          contentDescription = null,
+          modifier = Modifier.size(FavouriteIconSize),
+          tint = Color.White,
+        )
+      }
+    }
+    TileName(tile.name, searchQuery, metrics, Modifier.align(Alignment.BottomStart))
     if (selected) {
       Box(Modifier.fillMaxSize().border(SelectedRing, colors.accent, shape))
       Box(Modifier.fillMaxSize().padding(SelectedRing).border(SelectedInnerLine, colors.raised, shape))
@@ -104,8 +157,103 @@ fun CharacterTileView(
   }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun TileName(name: String, metrics: TileMetrics, modifier: Modifier = Modifier) {
+fun FolderTileView(
+  folder: Folder,
+  directItemCount: Int,
+  directFolderCount: Int,
+  metrics: TileMetrics,
+  onOpen: () -> Unit,
+  onRename: (Folder) -> Unit,
+  onMove: (Folder) -> Unit,
+  onDelete: (Folder) -> Unit,
+  modifier: Modifier = Modifier,
+) {
+  val colors = GlorianaTheme.colors
+  val shape = GlorianaTheme.shapes.control
+  var menuOpen by remember(folder.id) { mutableStateOf(false) }
+  val interactionSource = remember { MutableInteractionSource() }
+  Box(
+    modifier
+      .aspectRatio(TILE_RATIO)
+      .clip(shape)
+      .background(colors.surface2, shape)
+      .border(1.dp, colors.border, shape)
+      .focusRing(interactionSource, shape)
+      .secondaryClick(folder.id) { menuOpen = true }
+      .combinedClickable(
+        role = Role.Button,
+        indication = GlorianaIndication(shape),
+        interactionSource = interactionSource,
+        onClick = onOpen,
+        onLongClick = { menuOpen = true },
+      )
+      .padding(metrics.textInset),
+  ) {
+    FolderTileBody(folder.name, directItemCount, directFolderCount, metrics)
+    GlorianaMenu(
+      expanded = menuOpen,
+      onDismiss = { menuOpen = false },
+      items = folderMenuItems(folder, onRename, onMove, onDelete),
+    )
+  }
+}
+
+private fun Modifier.secondaryClick(key: Any, onSecondaryClick: () -> Unit): Modifier = pointerInput(key) {
+  awaitPointerEventScope {
+    while (true) {
+      val event = awaitPointerEvent()
+      if (event.type == PointerEventType.Press && event.buttons.isSecondaryPressed) onSecondaryClick()
+    }
+  }
+}
+
+@Composable
+private fun BoxScope.FolderTileBody(
+  name: String,
+  directItemCount: Int,
+  directFolderCount: Int,
+  metrics: TileMetrics,
+) {
+  val colors = GlorianaTheme.colors
+  val iconSize = if (metrics.inPane) FolderIconPane else FolderIconPhone
+  val subtitle = if (directFolderCount > 0) {
+    pluralStringResource(
+      Res.plurals.folder_tile_count_and_folders,
+      directFolderCount,
+      directItemCount,
+      directFolderCount,
+    )
+  } else {
+    stringResource(Res.string.folder_tile_count_only, directItemCount)
+  }
+  Icon(
+    painterResource(Res.drawable.ic_folder),
+    contentDescription = null,
+    modifier = Modifier.align(Alignment.TopStart).size(iconSize),
+    tint = colors.textMuted,
+  )
+  Column(Modifier.align(Alignment.BottomStart).fillMaxWidth()) {
+    Text(
+      text = name,
+      style = GlorianaTheme.type.material.titleSmall,
+      color = colors.text,
+      maxLines = 2,
+      overflow = TextOverflow.Ellipsis,
+    )
+    Text(
+      text = subtitle,
+      style = GlorianaTheme.type.material.bodySmall,
+      color = colors.textSubtle,
+      maxLines = 1,
+      overflow = TextOverflow.Ellipsis,
+    )
+  }
+}
+
+@Composable
+private fun TileName(name: String, searchQuery: String, metrics: TileMetrics, modifier: Modifier = Modifier) {
   val colors = GlorianaTheme.colors
   val fadeAbovePx = with(LocalDensity.current) { metrics.fadeAbove.toPx() }
   val style = if (metrics.inPane) GlorianaTheme.type.material.labelMedium else GlorianaTheme.type.material.titleSmall
@@ -124,7 +272,13 @@ private fun TileName(name: String, metrics: TileMetrics, modifier: Modifier = Mo
       }
       .padding(start = metrics.textInset, end = metrics.textInset, bottom = metrics.textInset, top = metrics.fadeAbove),
   ) {
-    Text(name, style = style, color = colors.onAvatar, maxLines = 2, overflow = TextOverflow.Ellipsis)
+    Text(
+      highlightedMatch(name, searchQuery, colors.accentText),
+      style = style,
+      color = colors.onAvatar,
+      maxLines = 2,
+      overflow = TextOverflow.Ellipsis,
+    )
   }
 }
 

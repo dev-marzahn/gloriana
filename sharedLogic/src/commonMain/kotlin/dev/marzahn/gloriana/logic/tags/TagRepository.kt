@@ -8,7 +8,7 @@ import kotlinx.coroutines.flow.map
 import kotlin.uuid.Uuid
 
 class TagRepository internal constructor(
-  private val dao: TagDao,
+  internal val dao: TagDao,
   private val writes: TagWrites,
 ) {
   fun tags(): Flow<List<Tag>> = dao.observeAll().map { rows -> rows.map { it.toTag() } }
@@ -37,4 +37,9 @@ class TagRepository internal constructor(
 
   suspend fun replaceTagNames(kind: LibraryItemKind, itemId: Uuid, tagNames: List<String>) =
     writes.replaceForItem(kind, itemId, tagNames)
+}
+
+fun TagRepository.tagsWithCounts(kind: LibraryItemKind? = null): Flow<List<TagWithCount>> {
+  val rows = if (kind == null) dao.observeAllWithCounts() else dao.observeForKindWithCounts(kind)
+  return rows.map { list -> list.map { TagWithCount(Tag(it.id, it.name), it.itemCount) } }
 }

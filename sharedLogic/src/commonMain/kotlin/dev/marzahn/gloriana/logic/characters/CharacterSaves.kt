@@ -43,6 +43,7 @@ class CharacterSaves internal constructor(
     id: Uuid,
     draft: CharacterDraft,
     lorebooks: CharacterLorebookChanges = CharacterLorebookChanges(),
+    folderId: Uuid? = null,
   ): CharacterSaveResult = saving(draft) {
     val values = SavedValues.of(draft)
     writes.insertNew(id, lorebookLinks.ofCharacter(lorebooks)) { now ->
@@ -51,6 +52,7 @@ class CharacterSaves internal constructor(
         assets = emptyList(),
         lorebook = null,
         tags = tagsOf(draft.tagsText),
+        folderId = folderId,
       )
     }
     CharacterSaveResult.Saved(id)
