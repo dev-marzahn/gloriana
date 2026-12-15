@@ -12,9 +12,11 @@ import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.unit.dp
 import androidx.navigation3.runtime.NavEntry
 import androidx.navigation3.runtime.NavKey
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
@@ -59,6 +61,16 @@ internal object ShellInsets {
 
 interface DrawsBehindSystemBars : NavKey
 
+interface FullWidthDetailRoute : NavKey
+
+private const val FULL_WIDTH_DETAIL_KEY = "dev.marzahn.gloriana.ui.navigation.FullWidthDetail"
+
+internal val FullWidthDetailEntryMetadata: Map<String, Any> = mapOf(FULL_WIDTH_DETAIL_KEY to true)
+
+internal fun NavEntry<*>.isFullWidthDetail(): Boolean = metadata[FULL_WIDTH_DETAIL_KEY] == true
+
+internal val LocalDetailColumnInset = compositionLocalOf { 0.dp }
+
 val LocalScreenInsets = staticCompositionLocalOf { WindowInsets(0) }
 
 internal data class KeyedEntry(val key: NavKey, val entry: NavEntry<NavKey>)
@@ -101,11 +113,15 @@ private fun NavEntry<NavKey>.within(
       }
     }
   }
-  return if (containerTransition) {
+  val extraMetadata = buildMap {
+    if (containerTransition) putAll(ContainerEntryMetadata)
+    if (key is FullWidthDetailRoute) putAll(FullWidthDetailEntryMetadata)
+  }
+  return if (extraMetadata.isNotEmpty()) {
     NavEntry(
       key = key,
       contentKey = entry.contentKey,
-      metadata = entry.metadata + ContainerEntryMetadata,
+      metadata = entry.metadata + extraMetadata,
       content = content,
     )
   } else {

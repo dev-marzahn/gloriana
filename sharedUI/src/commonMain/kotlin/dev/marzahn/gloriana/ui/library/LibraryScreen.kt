@@ -95,8 +95,8 @@ fun LibraryScreen(modifier: Modifier = Modifier) {
   val navigator = LocalShellNavigator.current
   val scroll = rememberScrollState()
   val kindPicker = remember(navigator, scroll) {
-    movableContentOf {
-      LibraryKindPicker(navigator.libraryKind, scroll) { navigator.showLibraryKind(it) }
+    movableContentOf { edgePadding: Dp ->
+      LibraryKindPicker(navigator.libraryKind, scroll, edgePadding) { navigator.showLibraryKind(it) }
     }
   }
   when (navigator.libraryKind) {
@@ -112,10 +112,18 @@ fun LibraryScreen(modifier: Modifier = Modifier) {
 internal fun LibraryKindPicker(
   kind: LibraryKind,
   scrollState: ScrollState,
+  edgePadding: Dp,
   onPick: (LibraryKind) -> Unit,
 ) {
   val segments = LibraryKind.entries.map { Segment(it, stringResource(it.label)) }
-  SegmentedControl(segments, kind, onPick, width = SegmentWidth.FillingWhereItFits, scrollState = scrollState)
+  SegmentedControl(
+    segments = segments,
+    selected = kind,
+    onSelect = onPick,
+    width = SegmentWidth.FillingWhereItFits,
+    scrollState = scrollState,
+    edgePadding = edgePadding,
+  )
 }
 
 private val LibraryKind.label: StringResource
@@ -129,7 +137,7 @@ private val LibraryKind.label: StringResource
 
 @Composable
 private fun CharactersLibrary(
-  kindPicker: @Composable () -> Unit,
+  kindPicker: @Composable (edgePadding: Dp) -> Unit,
   modifier: Modifier = Modifier,
   viewModel: LibraryViewModel = koinViewModel(),
 ) {
@@ -191,7 +199,7 @@ internal fun LibraryContent(
   modifier: Modifier = Modifier,
   actions: LibraryActions = LibraryActions(),
   selected: Uuid? = null,
-  kindPicker: (@Composable () -> Unit)? = null,
+  kindPicker: (@Composable (edgePadding: Dp) -> Unit)? = null,
 ) {
   val nothingPicked = EmptyBlock(
     icon = Res.drawable.ic_auto_stories,

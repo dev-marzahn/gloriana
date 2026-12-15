@@ -49,6 +49,7 @@ import kotlin.test.assertTrue
 
 private val PhoneWidth = 411.dp
 private val NarrowPhoneWidth = 360.dp
+private val ExpandedWidth = 1000.dp
 private val PhoneHeight = 800.dp
 private const val WAIT_MILLIS = 10_000L
 private const val PHONE = "phone"
@@ -57,7 +58,7 @@ private const val FRAMES = 25
 @OptIn(ExperimentalTestApi::class, KoinExperimentalAPI::class)
 class LibraryKindPickerTest {
   @Test
-  fun theKindPickerEndsOnThePhoneGutterAsItStartsOnIt() = runComposeUiTest {
+  fun theKindPickerScrollsToThePhoneEdgeWithGutterAtStartAndEnd() = runComposeUiTest {
     LiveLibrary.use { library ->
       setContent {
         library.Show {
@@ -71,13 +72,71 @@ class LibraryKindPickerTest {
         }
       }
       val characters = getString(Res.string.library_kind_characters)
+      val regex = getString(Res.string.library_kind_regex)
       waitUntil(timeoutMillis = WAIT_MILLIS) { onAllNodes(hasText(characters)).fetchSemanticsNodes().isNotEmpty() }
+      waitForIdle()
 
       val kindPicker = SemanticsMatcher.keyIsDefined(SemanticsProperties.SelectableGroup) and
         hasAnyDescendant(hasText(characters))
-      val track = onNode(kindPicker).getBoundsInRoot()
+      val viewport = onNode(
+        SemanticsMatcher.keyIsDefined(SemanticsProperties.HorizontalScrollAxisRange) and
+          hasAnyDescendant(hasText(characters)),
+      ).getBoundsInRoot()
       val screen = onNodeWithTag(PHONE).getBoundsInRoot()
-      assertEquals(track.left - screen.left, screen.right - track.right)
+      assertEquals(screen.left, viewport.left)
+      assertEquals(screen.right, viewport.right)
+
+      val startTrack = onNode(kindPicker).getBoundsInRoot()
+      assertEquals(16.dp, startTrack.left - screen.left)
+      assertEquals(screen.right, startTrack.right)
+
+      onNode(tab(regex)).performClick()
+      waitForIdle()
+
+      val endTrack = onNode(kindPicker).getBoundsInRoot()
+      assertEquals(screen.left, endTrack.left)
+      assertEquals(16.dp, screen.right - endTrack.right)
+    }
+  }
+
+  @Test
+  fun inTheWorkbenchListPaneTheKindPickerUsesTwelveDpEdgePadding() = runComposeUiTest {
+    LiveLibrary.use { library ->
+      setContent {
+        library.Show {
+          Box(Modifier.size(ExpandedWidth, PhoneHeight).testTag(PHONE)) {
+            GlorianaApp(
+              koinEntryProvider(),
+              escapeKey = EscapeKey(),
+              navigator = rememberShellNavigator(Destination.Library),
+            )
+          }
+        }
+      }
+      val characters = getString(Res.string.library_kind_characters)
+      val presets = getString(Res.string.library_kind_presets)
+      val regex = getString(Res.string.library_kind_regex)
+      waitUntil(timeoutMillis = WAIT_MILLIS) { onAllNodes(hasText(characters)).fetchSemanticsNodes().isNotEmpty() }
+      waitForIdle()
+
+      val kindPicker = SemanticsMatcher.keyIsDefined(SemanticsProperties.SelectableGroup) and
+        hasAnyDescendant(hasText(characters))
+      val viewport = onNode(
+        SemanticsMatcher.keyIsDefined(SemanticsProperties.HorizontalScrollAxisRange) and
+          hasAnyDescendant(hasText(characters)),
+      ).getBoundsInRoot()
+      val startTrack = onNode(kindPicker).getBoundsInRoot()
+      assertEquals(12.dp, startTrack.left - viewport.left)
+      assertEquals(viewport.right, startTrack.right)
+
+      onNode(tab(presets)).performClick()
+      waitForIdle()
+      onNode(tab(regex)).performClick()
+      waitForIdle()
+
+      val endTrack = onNode(kindPicker).getBoundsInRoot()
+      assertEquals(viewport.left, endTrack.left)
+      assertEquals(12.dp, viewport.right - endTrack.right)
     }
   }
 

@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
@@ -17,6 +18,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import dev.marzahn.gloriana.logic.tavo.TavoBackupImportReport
 import dev.marzahn.gloriana.logic.tavo.TavoFailedItem
@@ -38,6 +40,7 @@ import dev.marzahn.gloriana.ui.components.SegmentWidth
 import dev.marzahn.gloriana.ui.components.SegmentedControl
 import dev.marzahn.gloriana.ui.components.boldThenPlain
 import dev.marzahn.gloriana.ui.files.GatedImportButton
+import dev.marzahn.gloriana.ui.navigation.LocalDetailColumnInset
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.destination_settings
 import dev.marzahn.gloriana.ui.resources.ic_move_to_inbox_20
@@ -116,27 +119,30 @@ internal fun TavoImportResultContent(
   val rows = remember(selected, report) { rowsFor(selected, report) }
   val heading = resultHeading(report)
   val meta = resultMeta(fileName, report)
+  val contentInset = gutter + LocalDetailColumnInset.current
   LazyColumn(
     modifier.fillMaxSize(),
-    contentPadding = PaddingValues(gutter),
+    contentPadding = PaddingValues(vertical = gutter),
   ) {
     item(key = "header", contentType = "header") {
       Column(verticalArrangement = Arrangement.spacedBy(spacing.s12)) {
+        val horizontalInset = Modifier.padding(horizontal = contentInset)
         if (!onWorkbench) {
-          BackButton(stringResource(Res.string.destination_settings), onBack)
+          BackButton(stringResource(Res.string.destination_settings), onBack, horizontalInset)
         }
-        PageTitle(heading, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, intro = meta)
-        InterruptedBanner(interruption, otherImportRunning, onPickAnother)
-        ResultSegments(report, selected) { selected = it }
+        PageTitle(heading, horizontalInset.semantics { liveRegion = LiveRegionMode.Polite }, intro = meta)
+        InterruptedBanner(interruption, otherImportRunning, onPickAnother, horizontalInset)
+        ResultSegments(report, selected, contentInset) { selected = it }
         GatedImportButton(
           stringResource(Res.string.tavo_import_another),
           onPickAnother,
           disabled = otherImportRunning,
+          modifier = horizontalInset,
           icon = Res.drawable.ic_move_to_inbox_20,
         )
       }
     }
-    resultRows(rows)
+    resultRows(rows, contentInset)
   }
 }
 
@@ -145,6 +151,7 @@ private fun InterruptedBanner(
   interruption: ImportInterruption,
   otherImportRunning: Boolean,
   onPickAnother: () -> Unit,
+  modifier: Modifier = Modifier,
 ) {
   when (interruption) {
     ImportInterruption.None -> Unit
@@ -153,6 +160,7 @@ private fun InterruptedBanner(
       detail = stringResource(Res.string.tavo_timeout_detail),
       enabled = !otherImportRunning,
       onImportAgain = onPickAnother,
+      modifier = modifier,
     )
     is ImportInterruption.StorageRanOut -> ImportInterruptedNote(
       headline = pluralStringResource(
@@ -163,6 +171,7 @@ private fun InterruptedBanner(
       detail = stringResource(Res.string.tavo_storage_ran_out_detail),
       enabled = !otherImportRunning,
       onImportAgain = onPickAnother,
+      modifier = modifier,
     )
   }
 }
@@ -173,8 +182,9 @@ private fun ImportInterruptedNote(
   detail: String,
   enabled: Boolean,
   onImportAgain: () -> Unit,
+  modifier: Modifier = Modifier,
 ) {
-  NoteCard {
+  NoteCard(modifier) {
     NoteLine(boldThenPlain(headline, detail))
     GatedImportButton(stringResource(Res.string.tavo_import_again), onImportAgain, disabled = !enabled)
   }
@@ -184,6 +194,7 @@ private fun ImportInterruptedNote(
 private fun ResultSegments(
   report: TavoBackupImportReport,
   selected: ResultSegment,
+  edgePadding: Dp,
   onSelect: (ResultSegment) -> Unit,
 ) {
   val segments = listOf(
@@ -203,15 +214,16 @@ private fun ResultSegments(
       enabled = report.failed.isNotEmpty(),
     ),
   )
-  SegmentedControl(segments, selected, onSelect, width = SegmentWidth.FillingWhereItFits)
+  SegmentedControl(segments, selected, onSelect, width = SegmentWidth.FillingWhereItFits, edgePadding = edgePadding)
 }
 
-private fun LazyListScope.resultRows(rows: List<ResultRow>) {
+private fun LazyListScope.resultRows(rows: List<ResultRow>, contentInset: Dp) {
   items(rows, key = { it.key }, contentType = { it::class.simpleName }) { row ->
     when (row) {
       is ResultRow.Header -> GroupLabel(
         stringResource(Res.string.tavo_kind_group_header, stringResource(row.kind.label), row.count),
         inset = 0.dp,
+        modifier = Modifier.padding(horizontal = contentInset),
       )
       is ResultRow.Item -> ListRow(
         name = itemTitle(row.kind, row.name),
@@ -219,6 +231,7 @@ private fun LazyListScope.resultRows(rows: List<ResultRow>) {
         onClick = null,
         density = ListDensity.Pane,
         avatar = { RowTile(row.kind.icon, ListDensity.Pane) },
+        modifier = Modifier.padding(horizontal = contentInset),
       )
     }
   }

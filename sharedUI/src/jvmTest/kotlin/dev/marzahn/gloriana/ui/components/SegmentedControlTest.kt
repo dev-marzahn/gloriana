@@ -134,7 +134,7 @@ class SegmentedControlTest {
       waitForIdle()
 
       val track = onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.SelectableGroup)).getBoundsInRoot()
-      val trackX = (track.left.value - 2f).roundToInt()
+      val trackX = (track.left.value + 1f).roundToInt()
       val trackY = ((track.top.value + track.bottom.value) / 2f).roundToInt()
       val firstBounds = tabBounds("Trending 24 hours")
       val secondBounds = tabBounds("Trending this week")
@@ -383,6 +383,108 @@ class SegmentedControlTest {
     mainClock.advanceTimeBy(emphasizedMillis.toLong())
     waitForIdle()
     assertEquals(scroll.maxValue, scroll.value)
+  }
+
+  @Test
+  fun edgePaddingStartsAndEndsTrackAtInsetWhileScrollingToTheEdge() = runComposeUiTest {
+    val scroll = ScrollState(0)
+    val edgePadding = 16.dp
+    var selected by mutableIntStateOf(1)
+    setContent {
+      GlorianaTheme(WidthClass.of(300.dp)) {
+        Box(Modifier.width(300.dp)) {
+          SegmentedControl(
+            segments = segments,
+            selected = selected,
+            onSelect = { selected = it },
+            width = SegmentWidth.FillingWhereItFits,
+            scrollState = scroll,
+            edgePadding = edgePadding,
+          )
+        }
+      }
+    }
+    waitForIdle()
+
+    val viewport = onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.HorizontalScrollAxisRange))
+      .getBoundsInRoot()
+    val startTrack = onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.SelectableGroup)).getBoundsInRoot()
+    assertEquals(0.dp, viewport.left)
+    assertEquals(300.dp, viewport.right)
+    assertEquals(edgePadding, startTrack.left - viewport.left)
+    assertEquals(viewport.right, startTrack.right)
+    assertTrue(scroll.maxValue > 0)
+
+    selected = 8
+    waitForIdle()
+
+    val endTrack = onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.SelectableGroup)).getBoundsInRoot()
+    assertEquals(scroll.maxValue, scroll.value)
+    assertEquals(viewport.left, endTrack.left)
+    assertEquals(edgePadding, viewport.right - endTrack.right)
+  }
+
+  @Test
+  fun fitIsJudgedBetweenTheEdgePaddingsNotTheFullSpan() = runComposeUiTest {
+    val unpaddedScroll = ScrollState(0)
+    val paddedScroll = ScrollState(0)
+    val edgePadding = 60.dp
+    val tight = listOf("Alpha one", "Beta two", "Gamma three").map { Segment(it, it) }
+    setContent {
+      GlorianaTheme(WidthClass.of(300.dp)) {
+        Column(Modifier.width(300.dp)) {
+          SegmentedControl(
+            segments = tight,
+            selected = tight.first().value,
+            onSelect = {},
+            width = SegmentWidth.FillingWhereItFits,
+            scrollState = unpaddedScroll,
+            edgePadding = 0.dp,
+          )
+          SegmentedControl(
+            segments = tight,
+            selected = tight.first().value,
+            onSelect = {},
+            width = SegmentWidth.FillingWhereItFits,
+            scrollState = paddedScroll,
+            edgePadding = edgePadding,
+          )
+        }
+      }
+    }
+    waitForIdle()
+
+    assertEquals(0, unpaddedScroll.maxValue)
+    assertTrue(paddedScroll.maxValue > 0)
+  }
+
+  @Test
+  fun edgePaddedControlThatFitsFillsBetweenTheInsetsWithoutScrolling() = runComposeUiTest {
+    val scroll = ScrollState(0)
+    val edgePadding = 16.dp
+    val short = listOf("One", "Two").map { Segment(it, it) }
+    setContent {
+      GlorianaTheme(WidthClass.of(300.dp)) {
+        Box(Modifier.width(300.dp)) {
+          SegmentedControl(
+            segments = short,
+            selected = short.first().value,
+            onSelect = {},
+            width = SegmentWidth.FillingWhereItFits,
+            scrollState = scroll,
+            edgePadding = edgePadding,
+          )
+        }
+      }
+    }
+    waitForIdle()
+
+    val viewport = onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.HorizontalScrollAxisRange))
+      .getBoundsInRoot()
+    val track = onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.SelectableGroup)).getBoundsInRoot()
+    assertEquals(0, scroll.maxValue)
+    assertEquals(edgePadding, track.left - viewport.left)
+    assertEquals(edgePadding, viewport.right - track.right)
   }
 
   private fun ComposeUiTest.tabBounds(label: String) =

@@ -48,6 +48,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import dev.marzahn.gloriana.logic.janitor.JanitorList
@@ -216,13 +217,13 @@ internal fun JanitorBrowseHeader(
   headerState: JanitorPinnedHeaderState,
   search: JanitorHeaderSearch,
   showBack: Boolean,
+  contentInset: Dp,
   onBack: () -> Unit,
   onSignIn: () -> Unit,
   onIntent: (JanitorBrowseIntent) -> Unit,
   modifier: Modifier = Modifier,
 ) {
   val spacing = GlorianaTheme.spacing
-  val gutter = GlorianaTheme.gutter
   val colors = GlorianaTheme.colors
   Column(
     modifier
@@ -235,6 +236,7 @@ internal fun JanitorBrowseHeader(
       collapsed = headerState.collapsed,
       showBack = showBack,
       showSearchAction = search.collapseWithTitle && headerState.collapsed,
+      contentInset = contentInset,
       onBack = onBack,
       onSignIn = onSignIn,
       onSignOut = { onIntent(JanitorBrowseIntent.SignOut) },
@@ -242,7 +244,7 @@ internal fun JanitorBrowseHeader(
     )
     CollapsibleHeaderSlot(headerState) {
       val collapsedModifier = if (headerState.collapsed) Modifier.clearAndSetSemantics {} else Modifier
-      Column(Modifier.fillMaxWidth().padding(horizontal = gutter).then(collapsedModifier)) {
+      Column(Modifier.fillMaxWidth().padding(horizontal = contentInset).then(collapsedModifier)) {
         JanitorTitleBlock(signedIn = state.signedIn, asHeading = !headerState.collapsed)
         Spacer(Modifier.height(spacing.s8))
         if (search.collapseWithTitle) {
@@ -257,18 +259,18 @@ internal fun JanitorBrowseHeader(
         }
       }
     }
-    Column(Modifier.fillMaxWidth().padding(horizontal = gutter)) {
+    Column(Modifier.fillMaxWidth()) {
       Spacer(Modifier.height(SearchTopGap))
       if (!search.collapseWithTitle) {
         JanitorSearchField(
           state = state,
           search = search,
           onIntent = onIntent,
-          modifier = Modifier.fillMaxWidth(),
+          modifier = Modifier.fillMaxWidth().padding(horizontal = contentInset),
         )
         Spacer(Modifier.height(spacing.s10))
       }
-      JanitorListControlRow(state, onIntent)
+      JanitorListControlRow(state, contentInset, onIntent)
       Spacer(Modifier.height(spacing.s12))
     }
   }
@@ -280,12 +282,12 @@ private fun JanitorTopBar(
   collapsed: Boolean,
   showBack: Boolean,
   showSearchAction: Boolean,
+  contentInset: Dp,
   onBack: () -> Unit,
   onSignIn: () -> Unit,
   onSignOut: () -> Unit,
   onSearchAction: () -> Unit,
 ) {
-  val gutter = GlorianaTheme.gutter
   val standard = GlorianaTheme.motion.standard
   val reducedMotion = GlorianaTheme.reducedMotion
   val menuItem = if (signedIn) {
@@ -298,13 +300,14 @@ private fun JanitorTopBar(
       .fillMaxWidth()
       .height(TopBarHeight)
       .background(GlorianaTheme.colors.canvas)
-      .padding(end = gutter)
+      .padding(end = contentInset)
       .testTag(JANITOR_TOP_BAR_TAG),
     verticalAlignment = Alignment.CenterVertically,
   ) {
     JanitorTopBarLeading(
       collapsed = collapsed,
       showBack = showBack,
+      contentInset = contentInset,
       onBack = onBack,
       modifier = Modifier.weight(1f),
     )
@@ -327,10 +330,10 @@ private fun JanitorTopBar(
 private fun JanitorTopBarLeading(
   collapsed: Boolean,
   showBack: Boolean,
+  contentInset: Dp,
   onBack: () -> Unit,
   modifier: Modifier = Modifier,
 ) {
-  val gutter = GlorianaTheme.gutter
   val standard = GlorianaTheme.motion.standard
   val reducedMotion = GlorianaTheme.reducedMotion
   val allCharacters = stringResource(Res.string.all_characters)
@@ -356,11 +359,11 @@ private fun JanitorTopBarLeading(
             allCharacters,
             onBack,
             Edge.Start,
-            gutter,
+            contentInset,
             Modifier.testTag(JANITOR_COLLAPSED_BACK_TAG),
           )
         } else {
-          Spacer(Modifier.width(gutter))
+          Spacer(Modifier.width(contentInset))
         }
         Text(
           title,
@@ -372,7 +375,7 @@ private fun JanitorTopBarLeading(
         )
       }
     } else {
-      Box(Modifier.fillMaxWidth().padding(start = gutter), contentAlignment = Alignment.CenterStart) {
+      Box(Modifier.fillMaxWidth().padding(start = contentInset), contentAlignment = Alignment.CenterStart) {
         if (showBack) {
           BackButton(allCharacters, onBack)
         }
@@ -428,13 +431,19 @@ private fun JanitorSearchField(
 @Composable
 private fun JanitorListControlRow(
   state: JanitorBrowseState,
+  contentInset: Dp,
   onIntent: (JanitorBrowseIntent) -> Unit,
 ) {
-  Box(Modifier.testTag(JANITOR_LIST_CONTROL_TAG)) {
+  Box(Modifier.fillMaxWidth().testTag(JANITOR_LIST_CONTROL_TAG)) {
     val activeQuery = state.activeQuery
     if (activeQuery != null) {
       val loaded = state.feed as? JanitorFeedState.Loaded
-      SearchResultsHeader(activeQuery, loaded?.items?.size, loaded?.searchAnnouncement)
+      SearchResultsHeader(
+        activeQuery,
+        loaded?.items?.size,
+        loaded?.searchAnnouncement,
+        Modifier.padding(horizontal = contentInset),
+      )
     } else {
       val segments = state.visibleLists.map { list -> Segment(list, stringResource(list.labelRes)) }
       SegmentedControl(
@@ -442,19 +451,25 @@ private fun JanitorListControlRow(
         selected = state.selectedList,
         onSelect = { onIntent(JanitorBrowseIntent.SelectList(it)) },
         width = SegmentWidth.Scrolling,
+        edgePadding = contentInset,
       )
     }
   }
 }
 
 @Composable
-private fun SearchResultsHeader(query: String, count: Int?, announcementKey: Int?) {
+private fun SearchResultsHeader(
+  query: String,
+  count: Int?,
+  announcementKey: Int?,
+  modifier: Modifier = Modifier,
+) {
   val announcement = when {
     announcementKey == null || count == null -> null
     count == 0 -> stringResource(Res.string.janitor_search_no_results_announced)
     else -> pluralStringResource(Res.plurals.janitor_search_results_announced, count, count)
   }
-  Column {
+  Column(modifier) {
     Text(
       stringResource(Res.string.janitor_search_header, query),
       style = GlorianaTheme.type.material.labelMedium,

@@ -24,6 +24,7 @@ Compose:
     active: true
   CompositionLocalAllowlist:
     allowedCompositionLocals:
+      - LocalDetailColumnInset
       - LocalLook
       - LocalMessageLinkTap
       - LocalPageBack

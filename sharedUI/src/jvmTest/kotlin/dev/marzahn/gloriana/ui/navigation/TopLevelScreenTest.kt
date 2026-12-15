@@ -1,12 +1,17 @@
 package dev.marzahn.gloriana.ui.navigation
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ComposeUiTest
@@ -23,8 +28,13 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.v2.runComposeUiTest
+import androidx.compose.ui.test.v2.runSkikoComposeUiTest
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.width
+import androidx.navigation3.runtime.NavEntry
+import androidx.navigation3.runtime.NavKey
 import dev.marzahn.gloriana.logic.personas.Persona
 import dev.marzahn.gloriana.logic.personas.PersonaFields
 import dev.marzahn.gloriana.logic.presets.PresetSummary
@@ -39,6 +49,7 @@ import dev.marzahn.gloriana.ui.chats.ChatsActions
 import dev.marzahn.gloriana.ui.chats.ChatsContent
 import dev.marzahn.gloriana.ui.chats.ChatsState
 import dev.marzahn.gloriana.ui.chats.rememberChatTimes
+import dev.marzahn.gloriana.ui.components.EmptyBlock
 import dev.marzahn.gloriana.ui.components.IsSkeleton
 import dev.marzahn.gloriana.ui.components.SKELETON_WAIT_MILLIS
 import dev.marzahn.gloriana.ui.library.CharacterTile
@@ -65,6 +76,7 @@ import dev.marzahn.gloriana.ui.resources.destination_chats
 import dev.marzahn.gloriana.ui.resources.destination_library
 import dev.marzahn.gloriana.ui.resources.destination_settings
 import dev.marzahn.gloriana.ui.resources.done
+import dev.marzahn.gloriana.ui.resources.ic_info_20
 import dev.marzahn.gloriana.ui.resources.library_kind_characters
 import dev.marzahn.gloriana.ui.resources.library_kind_lorebooks
 import dev.marzahn.gloriana.ui.resources.library_kind_personas
@@ -128,8 +140,8 @@ class TopLevelScreenTest {
   )
 
   @Composable
-  private fun TaggedKindPicker(selected: LibraryKind) {
-    Box(Modifier.testTag(KIND_PICKER_TAG)) { LibraryKindPicker(selected, rememberScrollState()) {} }
+  private fun TaggedKindPicker(selected: LibraryKind, edgePadding: Dp) {
+    Box(Modifier.testTag(KIND_PICKER_TAG)) { LibraryKindPicker(selected, rememberScrollState(), edgePadding) {} }
   }
 
   private fun ComposeUiTest.show(
@@ -166,7 +178,7 @@ class TopLevelScreenTest {
         state = loadedPresetsState(presets),
         actions = PresetsActions(),
         shown = RowsShown.None,
-        kindPicker = { TaggedKindPicker(LibraryKind.Presets) },
+        kindPicker = { TaggedKindPicker(LibraryKind.Presets, it) },
         moves = rememberUnstoredMoves(),
       )
     }
@@ -213,7 +225,7 @@ class TopLevelScreenTest {
         state = loadedPresetsState(presets),
         actions = PresetsActions(),
         shown = RowsShown.None,
-        kindPicker = { TaggedKindPicker(LibraryKind.Presets) },
+        kindPicker = { TaggedKindPicker(LibraryKind.Presets, it) },
         moves = rememberUnstoredMoves(),
       )
     }
@@ -246,7 +258,7 @@ class TopLevelScreenTest {
     show(WidthClass.Compact, PHONE_WIDTH) {
       LibraryContent(
         state = LibraryState.Shown(tiles, ImportState(), otherImportRunning = false),
-        kindPicker = { TaggedKindPicker(LibraryKind.Characters) },
+        kindPicker = { TaggedKindPicker(LibraryKind.Characters, it) },
       )
     }
 
@@ -283,7 +295,7 @@ class TopLevelScreenTest {
         listing = Listing.Loaded(personas, defaultId = personas.first().id),
         actions = PersonasActions(),
         shown = RowsShown.None,
-        kindPicker = { TaggedKindPicker(LibraryKind.Personas) },
+        kindPicker = { TaggedKindPicker(LibraryKind.Personas, it) },
         moves = rememberUnstoredMoves(),
       )
     }
@@ -318,7 +330,7 @@ class TopLevelScreenTest {
         importState = RegexSetImportState(),
         actions = RegexSetsActions(),
         shown = RowsShown.None,
-        kindPicker = { TaggedKindPicker(LibraryKind.RegexSets) },
+        kindPicker = { TaggedKindPicker(LibraryKind.RegexSets, it) },
       )
     }
 
@@ -404,7 +416,7 @@ class TopLevelScreenTest {
         listing = Listing.Loading,
         actions = LorebooksActions(),
         shown = RowsShown.None,
-        kindPicker = { TaggedKindPicker(LibraryKind.Lorebooks) },
+        kindPicker = { TaggedKindPicker(LibraryKind.Lorebooks, it) },
       )
     }
     mainClock.advanceTimeBy(SKELETON_WAIT_MILLIS + 1)
@@ -423,7 +435,7 @@ class TopLevelScreenTest {
         listing = Listing.Loaded(emptyList(), defaultId = null),
         actions = LorebooksActions(),
         shown = RowsShown.None,
-        kindPicker = { TaggedKindPicker(LibraryKind.Lorebooks) },
+        kindPicker = { TaggedKindPicker(LibraryKind.Lorebooks, it) },
       )
     }
 
@@ -444,7 +456,7 @@ class TopLevelScreenTest {
         state = loadedPresetsState(presets),
         actions = PresetsActions(),
         shown = RowsShown.None,
-        kindPicker = { TaggedKindPicker(LibraryKind.Presets) },
+        kindPicker = { TaggedKindPicker(LibraryKind.Presets, it) },
         moves = rememberUnstoredMoves(),
       )
     }
@@ -472,13 +484,86 @@ class TopLevelScreenTest {
     assertEquals(initialTab, onNodeWithText(tabText).assertIsDisplayed().getBoundsInRoot())
   }
 
+  private fun wrappedDetailEntry(key: NavKey, tag: String, observed: MutableList<Dp>): NavEntry<NavKey> =
+    ScreenInsets(WindowInsets(0), WindowInsets(0)).wrap(
+      KeyedEntry(
+        key,
+        NavEntry(key) {
+          observed.add(LocalDetailColumnInset.current)
+          Box(Modifier.fillMaxSize().testTag(tag))
+        },
+      ),
+      depth = 0,
+      containerTransitions = false,
+    )
+
+  @Test
+  fun workbenchDetailPaneSuppliesColumnInsetForFullWidthEntriesAndZeroForNormalEntries() =
+    runSkikoComposeUiTest(Size(WIDE_WORKBENCH_WIDTH.value, PHONE_HEIGHT.value), Density(1f)) {
+      val fullWidthInsets = mutableListOf<Dp>()
+      val normalInsets = mutableListOf<Dp>()
+      val fullWidthEntry = wrappedDetailEntry(FullWidthTestKey, FULL_WIDTH_DETAIL_TAG, fullWidthInsets)
+      val normalEntry = wrappedDetailEntry(NormalDetailTestKey, NORMAL_DETAIL_TAG, normalInsets)
+      var detailStack by mutableStateOf<List<NavEntry<NavKey>>>(emptyList())
+      val navigator = ShellNavigator(
+        Destination.entries.associateWith { mutableListOf(it.root) },
+        mutableStateOf(Destination.Library),
+        mutableStateOf(LibraryKind.Presets),
+      )
+      setContent {
+        CompositionLocalProvider(
+          LocalShellNavigator provides navigator,
+          LocalWorkbenchPanes provides WorkbenchPanes(detailStack = detailStack),
+        ) {
+          GlorianaTheme(WidthClass.Expanded) {
+            WithoutSystemBars {
+              Box(Modifier.size(WIDE_WORKBENCH_WIDTH, PHONE_HEIGHT)) {
+                TopLevelScreen(
+                  destination = Destination.Library,
+                  content = TopLevelContent.Empty(EmptyBlock(Res.drawable.ic_info_20, "Empty", "Empty")),
+                )
+              }
+            }
+          }
+        }
+      }
+      waitForIdle()
+
+      detailStack = listOf(fullWidthEntry)
+      waitForIdle()
+
+      val paneWidth = onNodeWithTag(WORKBENCH_DETAIL_PANE_TAG).getBoundsInRoot().width
+      val expectedInset = (paneWidth - DetailMaxWidth) / 2
+      assertTrue(expectedInset > 0.dp, "wide workbench detail pane must exceed DetailMaxWidth: $paneWidth")
+      assertEquals(expectedInset, fullWidthInsets.last())
+      assertTrue(
+        fullWidthInsets.all { it == expectedInset },
+        "full-width entry should receive column inset immediately without jumping from 0: $fullWidthInsets",
+      )
+      assertEquals(paneWidth, onNodeWithTag(FULL_WIDTH_DETAIL_TAG).getBoundsInRoot().width)
+
+      detailStack = listOf(normalEntry)
+      waitForIdle()
+
+      assertEquals(0.dp, normalInsets.last())
+      assertTrue(normalInsets.all { it == 0.dp }, "normal entry should receive 0 inset: $normalInsets")
+      assertEquals(DetailMaxWidth, onNodeWithTag(NORMAL_DETAIL_TAG).getBoundsInRoot().width)
+    }
+
+  private data object FullWidthTestKey : FullWidthDetailRoute
+
+  private data object NormalDetailTestKey : NavKey
+
   private companion object {
     val verticalScrollable = SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange)
     const val KIND_PICKER_TAG = "kind-picker"
+    const val FULL_WIDTH_DETAIL_TAG = "full-width-detail"
+    const val NORMAL_DETAIL_TAG = "normal-detail"
     val PHONE_WIDTH = 400.dp
     val PHONE_HEIGHT = 700.dp
     val SHORT_PHONE_HEIGHT = 500.dp
     val WORKBENCH_WIDTH = 1000.dp
+    val WIDE_WORKBENCH_WIDTH = 1331.dp
     val WORKBENCH_TOP_BAR_MAX = 48.dp
     val KIND_PICKER_BOTTOM_GAP = 8.dp
     val REORDER_HINT_BOTTOM_GAP = 8.dp
