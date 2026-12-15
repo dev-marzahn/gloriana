@@ -179,6 +179,7 @@ class LiveWebMessageTest {
     val job = launch {
       runPooledLiveSession(
         pool = pool,
+        dark = false,
         prepare = {},
         loadAndAwait = { loadGate.await() },
         onReady = { readyRenderer = it },
@@ -204,6 +205,7 @@ class LiveWebMessageTest {
     val timeoutStates = mutableListOf<LiveWebState>()
     runPooledLiveSession(
       pool = pool,
+      dark = false,
       prepare = {},
       loadAndAwait = { false },
       onReady = { readyRenderer = it },
@@ -235,6 +237,7 @@ class LiveWebMessageTest {
     val discardStates = mutableListOf<LiveWebState>()
     runPooledLiveSession(
       pool = discardPool,
+      dark = false,
       prepare = {},
       loadAndAwait = { false },
       onReady = {},

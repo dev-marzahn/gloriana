@@ -147,6 +147,7 @@ private fun DesktopLiveSessionEffect(
     try {
       runPooledLiveSession(
         pool = pool,
+        dark = request.environment.theme.dark,
         prepare = { renderer ->
           withContext(Dispatchers.IO) {
             renderer.configureViewport(logicalWidth, logicalHeight, density)

@@ -45,6 +45,7 @@ val stringsFiles = mapOf(
   "gloriana.launcherStrings" to layout.projectDirectory.file("src/main/res/values/strings.xml"),
   "gloriana.uiStrings" to
     isolated.rootProject.projectDirectory.file("sharedUI/src/commonMain/composeResources/values/strings.xml"),
+  "gloriana.androidColors" to layout.projectDirectory.file("src/main/res/values/colors.xml"),
 )
 
 tasks.withType<Test>().configureEach {

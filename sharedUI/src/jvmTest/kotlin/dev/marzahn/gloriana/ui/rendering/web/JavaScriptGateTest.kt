@@ -249,7 +249,7 @@ class JavaScriptGateTest {
       capacity = 1,
       gate = gate,
       deadProxy = deadProxy,
-    ) { evaluateJavaScript ->
+    ) { _, evaluateJavaScript ->
       object : WebRenderer {
         override var javaScriptEnabled: Boolean = false
           private set

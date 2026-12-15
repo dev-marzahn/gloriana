@@ -239,6 +239,40 @@ class WebViewHardeningAndPoolTest {
   }
 
   @Test
+  fun modeAwarePoolReusesMatchingModeEvictsStaleAndAvoidsMixedModePingPong() = runTest {
+    var created = 0
+    val pool = BoundedWebRendererPool(
+      capacity = 2,
+      matches = { renderer, dark -> renderer.dark == dark },
+    ) { dark ->
+      created += 1
+      PooledTestRenderer(RecordingHardeningTarget(), dark = dark)
+    }
+
+    val firstLight = pool.acquire(dark = false)
+    assertTrue(!firstLight.dark)
+    pool.release(firstLight)
+
+    val reusedLight = pool.acquire(dark = false)
+    assertTrue(reusedLight === firstLight)
+    pool.release(reusedLight)
+
+    val firstDark = pool.acquire(dark = true)
+    assertTrue(firstDark.dark)
+    assertTrue(firstLight.destroyed)
+    assertEquals(2, created)
+
+    val concurrentLight = pool.acquire(dark = false)
+    assertTrue(!concurrentLight.dark)
+    assertTrue(!firstDark.destroyed)
+    assertEquals(3, created)
+
+    pool.release(firstDark)
+    pool.release(concurrentLight)
+    pool.close()
+  }
+
+  @Test
   fun processDeadProxySuspendsAndRestoresOnlyWhenInstalled() = runTest {
     var installCount = 0
     var clearCount = 0
@@ -469,6 +503,7 @@ private class RecordingHardeningTarget : WebViewHardeningTarget {
 
 private class PooledTestRenderer(
   val target: RecordingHardeningTarget,
+  val dark: Boolean = false,
   private val failOnReset: Boolean = false,
   private val failOnDestroy: Boolean = false,
 ) : WebRenderer {

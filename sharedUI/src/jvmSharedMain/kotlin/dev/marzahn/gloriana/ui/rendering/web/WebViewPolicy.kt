@@ -231,10 +231,11 @@ fun <T : WebRenderer> createGatedWebRendererPool(
   capacity: Int,
   gate: JavaScriptGate,
   deadProxy: ProcessDeadProxy,
-  createRenderer: suspend (evaluateJavaScript: suspend () -> JavaScriptGateDecision) -> T,
-): WebRendererPool<T> = BoundedWebRendererPool(capacity) {
+  matches: (T, Boolean) -> Boolean = { _, _ -> true },
+  createRenderer: suspend (dark: Boolean, evaluateJavaScript: suspend () -> JavaScriptGateDecision) -> T,
+): WebRendererPool<T> = BoundedWebRendererPool(capacity, matches) { dark ->
   deadProxy.ensureInstalled()
-  createRenderer { evaluateEffectiveJavaScriptDecision(gate, deadProxy) }
+  createRenderer(dark) { evaluateEffectiveJavaScriptDecision(gate, deadProxy) }
 }
 
 data class HardenedWebViewSettings(
