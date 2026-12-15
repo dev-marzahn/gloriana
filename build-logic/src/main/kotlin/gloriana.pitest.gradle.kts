@@ -17,6 +17,12 @@ private val coroutineFilterJar = PitestConfig.filterJar()
 private val mutationTargets = providers.environmentVariable(PitestConfig.TARGETS_ENV)
   .map(PitestConfig::parseTargets)
   .orElse(emptySet())
+private val mutationTests = providers.environmentVariable(PitestConfig.TESTS_ENV)
+  .map(PitestConfig::resolveTargetTests)
+  .orElse(PitestConfig.targetTests)
+private val mutationMatrix = providers.environmentVariable(PitestConfig.MATRIX_ENV)
+  .map(PitestConfig::isTruthy)
+  .orElse(false)
 
 dependencies {
   add(PitestPlugin.PITEST_CONFIGURATION_NAME, pitestCommandLine)
@@ -26,9 +32,12 @@ dependencies {
 
 private fun configurePitest(taskProvider: TaskProvider<PitestTask>, testTaskName: String) {
   val targets = mutationTargets
+  val tests = mutationTests
+  val matrix = mutationMatrix
   taskProvider.configure {
     targetClasses.set(targets)
-    targetTests.set(PitestConfig.targetTests)
+    targetTests.set(tests)
+    fullMutationMatrix.set(matrix)
     outputFormats.set(setOf("XML"))
     timestampedReports.set(false)
     failWhenNoMutations.set(false)
@@ -40,8 +49,8 @@ private fun configurePitest(taskProvider: TaskProvider<PitestTask>, testTaskName
     launchClasspath.from(coroutineFilterJar)
     childProcessJvmArgs.set(listOf("-Djava.awt.headless=true"))
     childProcessJvmArgs.addAll(
-      tasks.named<Test>(testTaskName).map { testTask ->
-        testTask.systemProperties
+      provider {
+        tasks.named<Test>(testTaskName).get().systemProperties
           .filterKeys { it != "java.awt.headless" }
           .filterValues { it != null }
           .map { (key, value) -> "-D$key=$value" }

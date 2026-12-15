@@ -359,7 +359,9 @@ Locally, run the narrowest tasks that cover your change first, for example `./gr
 Mutation testing runs outside `check` with PIT over every module that has JVM tests:
 `MUTATION_TARGETS='dev.marzahn.gloriana.logic.regexscripts.FindRegexValidator*' ./gradlew mutation` writes
 `<module>/build/reports/pitest/mutations.xml` for matching classes and passes without mutating when `MUTATION_TARGETS`
-is unset.
+is unset. Set `MUTATION_TESTS` to a comma-separated list of test class globs (for example
+`MUTATION_TESTS='dev.marzahn.gloriana.ui.theme.*'`) to run only matching tests; when unset, every `*Test` class runs.
+Set `MUTATION_MATRIX=true` to record every killing test per mutant (`fullMutationMatrix`) in `mutations.xml`.
 
 The instrumented tests run only locally, with an emulator or device attached (API 26 and 36):
 `./gradlew connectedCheck androidConnectedCheck` runs the app's instrumented tests and the libraries' device tests.
