@@ -1,6 +1,7 @@
 package dev.marzahn.gloriana.logic.storage
 
 import androidx.room.TypeConverter
+import dev.marzahn.gloriana.logic.library.LibraryItemKind
 import kotlin.uuid.Uuid
 
 internal object StorageConverters {
@@ -9,6 +10,12 @@ internal object StorageConverters {
 
   @TypeConverter
   fun bytesToUuid(bytes: ByteArray): Uuid = Uuid.fromByteArray(bytes)
+
+  @TypeConverter
+  fun itemKindToString(kind: LibraryItemKind): String = kind.stored
+
+  @TypeConverter
+  fun stringToItemKind(stored: String): LibraryItemKind = LibraryItemKind.fromStored(stored)
 
   @TypeConverter
   fun rowKeyToBytes(key: RowKey): ByteArray = when (key) {

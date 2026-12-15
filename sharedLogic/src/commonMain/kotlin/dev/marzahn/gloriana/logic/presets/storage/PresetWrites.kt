@@ -1,6 +1,7 @@
 package dev.marzahn.gloriana.logic.presets.storage
 
 import dev.marzahn.gloriana.logic.debug.Faults
+import dev.marzahn.gloriana.logic.library.LibraryItemKind
 import dev.marzahn.gloriana.logic.presets.Preset
 import dev.marzahn.gloriana.logic.presets.PresetContent
 import dev.marzahn.gloriana.logic.presets.PresetEntry
@@ -14,6 +15,7 @@ import dev.marzahn.gloriana.logic.storage.IdFactory
 import dev.marzahn.gloriana.logic.storage.OrderColumn
 import dev.marzahn.gloriana.logic.storage.RowKey
 import dev.marzahn.gloriana.logic.storage.StoredJson
+import dev.marzahn.gloriana.logic.storage.TagLinkStore
 import dev.marzahn.gloriana.logic.storage.Tombstones
 import dev.marzahn.gloriana.logic.storage.UpdatedAtClock
 import dev.marzahn.gloriana.logic.storage.UserOrder
@@ -28,6 +30,7 @@ internal class PresetWrites(
   private val clock: UpdatedAtClock,
   private val tombstones: Tombstones,
   private val faults: Faults,
+  private val tags: TagLinkStore,
 ) : ShippedRows {
   val order =
     UserOrder(database, clock, faults, OrderColumn(dao::placedRows, dao::place, PresetWritePoint.MoveRowsWritten))
@@ -79,6 +82,7 @@ internal class PresetWrites(
   }
 
   override suspend fun removeAfterChatsMoved(id: Uuid) {
+    tags.inDeleteOfItem(LibraryItemKind.Preset, id)
     remove(checkNotNull(dao.rows(id)) { "Preset $id was removed before its chats moved" }.children)
     faults.reached(PresetWritePoint.DeleteChildrenRemoved)
     dao.delete(id)

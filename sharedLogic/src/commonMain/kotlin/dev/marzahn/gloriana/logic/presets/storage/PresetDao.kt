@@ -7,12 +7,14 @@ import androidx.room.Transaction
 import androidx.room.Update
 import androidx.room.Upsert
 import dev.marzahn.gloriana.logic.settings.LibraryRows
+import dev.marzahn.gloriana.logic.storage.LibraryItemTable
 import dev.marzahn.gloriana.logic.storage.PlacedRow
+import dev.marzahn.gloriana.logic.storage.UPDATED_AT_BUMPED_TO_NOW
 import kotlinx.coroutines.flow.Flow
 import kotlin.uuid.Uuid
 
 @Dao
-internal interface PresetDao : LibraryRows {
+internal interface PresetDao : LibraryRows, LibraryItemTable {
   @Query(
     "SELECT id, name, " +
       "(SELECT COUNT(*) FROM $PRESET_ENTRIES_TABLE WHERE presetId = p.id) AS entries, " +
@@ -73,4 +75,13 @@ internal interface PresetDao : LibraryRows {
 
   @Query("DELETE FROM $PRESET_GROUPS_TABLE WHERE id IN (:ids)")
   suspend fun deleteGroups(ids: List<Uuid>)
+
+  @Query("UPDATE $PRESETS_TABLE SET folderId = :folderId, $UPDATED_AT_BUMPED_TO_NOW WHERE id = :id")
+  override suspend fun setFolder(id: Uuid, folderId: Uuid?, now: Long): Int
+
+  @Query("UPDATE $PRESETS_TABLE SET folderId = :toFolderId, $UPDATED_AT_BUMPED_TO_NOW WHERE folderId = :fromFolderId")
+  override suspend fun moveFolderContents(fromFolderId: Uuid, toFolderId: Uuid?, now: Long)
+
+  @Query("SELECT folderId FROM $PRESETS_TABLE WHERE id = :id")
+  override fun observeFolder(id: Uuid): Flow<Uuid?>
 }

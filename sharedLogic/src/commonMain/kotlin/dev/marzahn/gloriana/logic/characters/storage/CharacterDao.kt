@@ -5,6 +5,8 @@ import androidx.room.Insert
 import androidx.room.Query
 import androidx.room.Transaction
 import androidx.room.Update
+import dev.marzahn.gloriana.logic.storage.SearchableItemTable
+import dev.marzahn.gloriana.logic.storage.UPDATED_AT_BUMPED_TO_NOW
 import kotlinx.coroutines.flow.Flow
 import kotlin.uuid.Uuid
 
@@ -13,7 +15,7 @@ private const val SUMMARY_COLUMNS = "id, name, avatarHash, creator, characterVer
 internal data class CharacterNameRow(val id: Uuid, val name: String)
 
 @Dao
-internal interface CharacterDao {
+internal interface CharacterDao : SearchableItemTable {
   @Query("SELECT id, name FROM characters")
   suspend fun names(): List<CharacterNameRow>
 
@@ -29,7 +31,34 @@ internal interface CharacterDao {
   suspend fun rows(id: Uuid): CharacterRows?
 
   @Query("SELECT EXISTS(SELECT 1 FROM characters WHERE id = :id)")
-  suspend fun exists(id: Uuid): Boolean
+  override suspend fun exists(id: Uuid): Boolean
+
+  @Query("UPDATE $CHARACTERS_TABLE SET folderId = :folderId, $UPDATED_AT_BUMPED_TO_NOW WHERE id = :id")
+  override suspend fun setFolder(id: Uuid, folderId: Uuid?, now: Long): Int
+
+  @Query(
+    "UPDATE $CHARACTERS_TABLE SET folderId = :toFolderId, $UPDATED_AT_BUMPED_TO_NOW " +
+      "WHERE folderId = :fromFolderId",
+  )
+  override suspend fun moveFolderContents(fromFolderId: Uuid, toFolderId: Uuid?, now: Long)
+
+  @Query("SELECT folderId FROM $CHARACTERS_TABLE WHERE id = :id")
+  override fun observeFolder(id: Uuid): Flow<Uuid?>
+
+  @Query("UPDATE $CHARACTERS_TABLE SET tagsText = :tagsText WHERE id = :id")
+  override suspend fun setTagsText(id: Uuid, tagsText: String)
+
+  @Query("SELECT favourite FROM $CHARACTERS_TABLE WHERE id = :id")
+  override suspend fun findFavourite(id: Uuid): Boolean?
+
+  @Query("UPDATE $CHARACTERS_TABLE SET favourite = :favourite, $UPDATED_AT_BUMPED_TO_NOW WHERE id = :id")
+  override suspend fun setFavourite(id: Uuid, favourite: Boolean, now: Long): Int
+
+  @Query("SELECT favourite FROM $CHARACTERS_TABLE WHERE id = :id")
+  override fun observeFavourite(id: Uuid): Flow<Boolean?>
+
+  @Query("SELECT id FROM $CHARACTERS_TABLE WHERE favourite = 1")
+  override fun observeFavouriteIds(): Flow<List<Uuid>>
 
   @Query(
     "SELECT $SUMMARY_COLUMNS FROM characters WHERE nameKey = :nameKey AND creatorKey = :creatorKey " +

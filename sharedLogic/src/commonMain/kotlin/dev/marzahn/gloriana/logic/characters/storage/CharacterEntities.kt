@@ -25,7 +25,7 @@ internal val CharacterAssetsEntityType = EntityType(CHARACTER_ASSETS_TABLE)
 
 @Entity(
   tableName = CHARACTERS_TABLE,
-  indices = [Index("importedAt"), Index("nameKey", "creatorKey")],
+  indices = [Index("importedAt"), Index("nameKey", "creatorKey"), Index("folderId"), Index("favourite")],
 )
 @TypeConverters(NoteRoleConverters::class)
 internal data class CharacterEntity(
@@ -52,6 +52,9 @@ internal data class CharacterEntity(
   val importedAt: Long,
   val updatedAt: Long,
   @ColumnInfo(defaultValue = "0") val cardLorebookNone: Boolean,
+  val folderId: Uuid? = null,
+  @ColumnInfo(defaultValue = "0") val favourite: Boolean = false,
+  @ColumnInfo(defaultValue = "''") val tagsText: String = "",
 )
 
 internal enum class GreetingKind {

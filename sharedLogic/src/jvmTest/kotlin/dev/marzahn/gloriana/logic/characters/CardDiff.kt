@@ -1,6 +1,7 @@
 package dev.marzahn.gloriana.logic.characters
 
 import dev.marzahn.gloriana.logic.characters.card.CardTextField
+import dev.marzahn.gloriana.logic.storage.nameKey
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
@@ -60,6 +61,7 @@ object CardDiff {
       val expected = when (key) {
         in TEXT_KEYS -> (value as? JsonPrimitive)?.takeIf { it.isString } ?: JsonPrimitive("")
         in LIST_KEYS -> JsonArray((value as? JsonArray).orEmpty().filter { it is JsonPrimitive && it.isString })
+        "tags" -> normalisedTagArray(value)
         else -> value
       }
       if (data[key] != expected) add("data.$key is ${data[key]}, expected $expected")
@@ -103,6 +105,14 @@ object CardDiff {
       if (format == CardFormat.Png && !avatarFirst) add("the PNG names no avatar first")
       if (writtenWithoutFiles != expected) add("assets are $writtenWithoutFiles, expected $expected")
     }
+  }
+
+  private fun normalisedTagArray(value: JsonElement): JsonArray {
+    val tags = (value as? JsonArray).orEmpty()
+      .mapNotNull { (it as? JsonPrimitive)?.takeIf { p -> p.isString }?.content?.trim { c -> c.isWhitespace() } }
+      .filter(String::isNotEmpty)
+      .distinctBy(::nameKey)
+    return JsonArray(tags.map(::JsonPrimitive))
   }
 
   private fun JsonObject.isDefaultIcon() =

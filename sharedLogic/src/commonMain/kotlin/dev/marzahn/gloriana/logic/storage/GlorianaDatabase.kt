@@ -30,6 +30,8 @@ import dev.marzahn.gloriana.logic.connection.storage.AddTokenFactor
 import dev.marzahn.gloriana.logic.connection.storage.ConnectionDao
 import dev.marzahn.gloriana.logic.connection.storage.ConnectionEntity
 import dev.marzahn.gloriana.logic.connection.storage.ContextSizeFromHost
+import dev.marzahn.gloriana.logic.folders.storage.FolderDao
+import dev.marzahn.gloriana.logic.folders.storage.FolderEntity
 import dev.marzahn.gloriana.logic.lorebook.storage.LorebookAttachmentDao
 import dev.marzahn.gloriana.logic.lorebook.storage.LorebookAttachmentEntity
 import dev.marzahn.gloriana.logic.lorebook.storage.LorebookDao
@@ -63,6 +65,9 @@ import dev.marzahn.gloriana.logic.settings.storage.LibrarySettingEntity
 import dev.marzahn.gloriana.logic.summary.storage.SnippetDao
 import dev.marzahn.gloriana.logic.summary.storage.SnippetEntity
 import dev.marzahn.gloriana.logic.summary.storage.StoreSnippetStaleMark
+import dev.marzahn.gloriana.logic.tags.storage.ItemTagEntity
+import dev.marzahn.gloriana.logic.tags.storage.TagDao
+import dev.marzahn.gloriana.logic.tags.storage.TagEntity
 import dev.marzahn.gloriana.logic.variables.storage.ChatVariableEntity
 import dev.marzahn.gloriana.logic.variables.storage.GlobalVariableEntity
 import dev.marzahn.gloriana.logic.variables.storage.VariableDao
@@ -71,7 +76,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 
 internal const val DATABASE_FILE_NAME = "library.db"
-internal const val DATABASE_VERSION = 19
+internal const val DATABASE_VERSION = 20
 
 @Database(
   entities = [
@@ -104,6 +109,9 @@ internal const val DATABASE_VERSION = 19
     ChatTierOverrideEntity::class,
     ChatScriptsAllowedEntity::class,
     ChatBlockStateEntity::class,
+    TagEntity::class,
+    ItemTagEntity::class,
+    FolderEntity::class,
   ],
   version = DATABASE_VERSION,
 )
@@ -146,7 +154,14 @@ abstract class GlorianaDatabase : RoomDatabase() {
   internal abstract fun regexSetDao(): RegexSetDao
 
   internal abstract fun renderingStorageDao(): RenderingStorageDao
+
+  internal abstract fun tagDao(): TagDao
+
+  internal abstract fun folderDao(): FolderDao
 }
+
+internal fun GlorianaDatabase.libraryItemTables(): LibraryItemTables =
+  libraryItemTables(characterDao(), personaDao(), lorebookDao(), presetDao())
 
 internal val migrations: List<Migration> =
   listOf(
@@ -168,6 +183,7 @@ internal val migrations: List<Migration> =
     AddAdvancedRendering,
     AddRegexTargetConsent,
     ReplaceRegexScriptsWithSets,
+    AddTagsFoldersAndFavourites,
   )
 
 internal fun RoomDatabase.Builder<GlorianaDatabase>.buildGlorianaDatabase(

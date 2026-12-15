@@ -2,7 +2,6 @@ package dev.marzahn.gloriana.logic.summary
 
 import dev.marzahn.gloriana.logic.app.ApplicationScope
 import dev.marzahn.gloriana.logic.app.ProblemLog
-import dev.marzahn.gloriana.logic.characters.CharacterLookup
 import dev.marzahn.gloriana.logic.chat.ChatChangeResult
 import dev.marzahn.gloriana.logic.chat.ChatLibrary
 import dev.marzahn.gloriana.logic.chat.ChatSettingChange
@@ -799,7 +798,7 @@ private class SummaryHarness(
       writes = snippetWrites,
       settings = settings,
       requester = SummaryRequester(
-        characters = CharacterLookup(library.database.characterDao()),
+        characters = library.characters.lookup,
         personas = library.personas.prompts,
         connections = connections.repository,
         tokenFactors = connections.tokenFactors,

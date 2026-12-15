@@ -246,7 +246,7 @@ class CharacterScreensTest {
       firstMessage = "",
       alternateGreetings = listOf("Ahoy!"),
     ),
-    kept = KeptCardFields(tags = listOf("sea", "adventure")),
+    tags = listOf("sea", "adventure"),
   )
 
   private fun shown(character: Character, export: ExportState? = null) = shownPage(character, export)

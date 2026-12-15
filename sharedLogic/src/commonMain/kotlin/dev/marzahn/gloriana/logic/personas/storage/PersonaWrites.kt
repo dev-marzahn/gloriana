@@ -2,6 +2,7 @@ package dev.marzahn.gloriana.logic.personas.storage
 
 import dev.marzahn.gloriana.logic.assets.AssetHash
 import dev.marzahn.gloriana.logic.debug.Faults
+import dev.marzahn.gloriana.logic.library.LibraryItemKind
 import dev.marzahn.gloriana.logic.personas.PersonaFields
 import dev.marzahn.gloriana.logic.personas.PersonaSaveResult
 import dev.marzahn.gloriana.logic.personas.PersonaWritePoint
@@ -12,6 +13,7 @@ import dev.marzahn.gloriana.logic.storage.LorebookLinkRemoval
 import dev.marzahn.gloriana.logic.storage.OrderColumn
 import dev.marzahn.gloriana.logic.storage.RowKey
 import dev.marzahn.gloriana.logic.storage.SaveStep
+import dev.marzahn.gloriana.logic.storage.TagLinkStore
 import dev.marzahn.gloriana.logic.storage.Tombstones
 import dev.marzahn.gloriana.logic.storage.UpdatedAtClock
 import dev.marzahn.gloriana.logic.storage.UserOrder
@@ -28,6 +30,7 @@ internal class PersonaWrites(
   private val tombstones: Tombstones,
   private val lorebooks: LorebookLinkRemoval,
   private val faults: Faults,
+  private val tags: TagLinkStore,
 ) : ShippedRows {
   val order =
     UserOrder(database, clock, faults, OrderColumn(dao::placedRows, dao::place, PersonaWritePoint.MoveRowsWritten))
@@ -49,7 +52,16 @@ internal class PersonaWrites(
     refusedOr(fields) { named ->
       database.writeTransaction {
         val previous = dao.find(id) ?: return@writeTransaction PersonaSaveResult.Gone
-        dao.update(named.toEntity(id, previous.position, clock.updatedAt(previous.updatedAt)))
+        dao.update(
+          named.toEntity(
+            id = id,
+            position = previous.position,
+            updatedAt = clock.updatedAt(previous.updatedAt),
+            folderId = previous.folderId,
+            favourite = previous.favourite,
+            tagsText = previous.tagsText,
+          ),
+        )
         faults.reached(PersonaWritePoint.UpdateRowWritten)
         links.inSaveOf(id)
         PersonaSaveResult.Saved(id)
@@ -72,6 +84,7 @@ internal class PersonaWrites(
 
   override suspend fun removeAfterChatsMoved(id: Uuid) {
     lorebooks.inDeleteOfPersona(id)
+    tags.inDeleteOfItem(LibraryItemKind.Persona, id)
     dao.delete(id)
     faults.reached(PersonaWritePoint.DeleteRowRemoved)
     tombstones.record(PersonasEntityType, RowKey.Row(id))

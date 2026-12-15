@@ -2,16 +2,17 @@ package dev.marzahn.gloriana.logic.characters
 
 import dev.marzahn.gloriana.logic.assets.AssetHash
 import dev.marzahn.gloriana.logic.characters.card.characterFields
+import dev.marzahn.gloriana.logic.characters.storage.TagsEdit
 
 internal data class SavedValues(
   val fields: CharacterFields,
   val pronouns: Pronouns,
   val avatar: AssetHash?,
-  val editedTags: List<String>?,
+  val tags: TagsEdit,
 ) {
   companion object {
     fun of(draft: CharacterDraft) =
-      SavedValues(draft.fields, draft.pronouns.normalised(), draft.avatar, tagsOf(draft.tagsText))
+      SavedValues(draft.fields, draft.pronouns.normalised(), draft.avatar, TagsEdit.Replace(tagsOf(draft.tagsText)))
   }
 }
 
@@ -24,7 +25,7 @@ internal class DraftChanges(private val loaded: CharacterDraft, private val edit
     ),
     pronouns = changed(loaded.pronouns.normalised(), edited.pronouns.normalised(), stored.pronouns).normalised(),
     avatar = changed(loaded.avatar, edited.avatar, stored.avatar),
-    editedTags = edited.tagsText.takeIf { it != loaded.tagsText }?.let(::tagsOf),
+    tags = if (edited.tagsText == loaded.tagsText) TagsEdit.Keep else TagsEdit.Replace(tagsOf(edited.tagsText)),
   )
 
   private fun <T> ((CharacterFields) -> T).changed(stored: CharacterFields): T =
@@ -33,4 +34,4 @@ internal class DraftChanges(private val loaded: CharacterDraft, private val edit
 
 private fun <T> changed(loaded: T, edited: T, stored: T): T = if (edited == loaded) stored else edited
 
-private fun tagsOf(text: String): List<String> = text.split(TAG_SEPARATOR).map(String::trim).filter(String::isNotEmpty)
+internal fun tagsOf(text: String): List<String> = text.split(TAG_SEPARATOR).map(String::trim).filter(String::isNotEmpty)

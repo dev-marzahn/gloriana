@@ -2,7 +2,6 @@ package dev.marzahn.gloriana.logic.regexscripts
 
 import dev.marzahn.gloriana.logic.app.ProblemLog
 import dev.marzahn.gloriana.logic.characters.CharacterFields
-import dev.marzahn.gloriana.logic.characters.CharacterLookup
 import dev.marzahn.gloriana.logic.characters.Pronouns
 import dev.marzahn.gloriana.logic.chat.Chat
 import dev.marzahn.gloriana.logic.chat.ChatLibrary
@@ -241,7 +240,7 @@ class RegexScriptIntegrationTest {
     }
     val counter = lengthCounter()
     return SummaryRequester(
-      characters = CharacterLookup(chats.database.characterDao()),
+      characters = chats.characters.lookup,
       personas = chats.personas.prompts,
       connections = connections.repository,
       tokenFactors = connections.tokenFactors,
@@ -267,7 +266,7 @@ class RegexScriptIntegrationTest {
 
   private fun macroContexts(chats: ChatLibrary) = ChatMacroContexts(
     chats.repository,
-    CharacterLookup(chats.database.characterDao()),
+    chats.characters.lookup,
     chats.personas.prompts,
     MacroMoments { fixedMoment },
     chats.variables,

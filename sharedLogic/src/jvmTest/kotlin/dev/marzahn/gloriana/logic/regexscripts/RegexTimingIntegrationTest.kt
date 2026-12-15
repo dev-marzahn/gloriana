@@ -1,7 +1,6 @@
 package dev.marzahn.gloriana.logic.regexscripts
 
 import dev.marzahn.gloriana.logic.app.ProblemLog
-import dev.marzahn.gloriana.logic.characters.CharacterLookup
 import dev.marzahn.gloriana.logic.chat.ChatLibrary
 import dev.marzahn.gloriana.logic.chat.ChatLookup
 import dev.marzahn.gloriana.logic.chat.MessageActionResult
@@ -106,7 +105,7 @@ class RegexTimingIntegrationTest {
 
   private fun macroContexts(chats: ChatLibrary) = ChatMacroContexts(
     chats = chats.repository,
-    characters = CharacterLookup(chats.database.characterDao()),
+    characters = chats.characters.lookup,
     personas = chats.personas.prompts,
     moments = fixedMoments,
     variables = chats.variables,

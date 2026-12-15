@@ -29,6 +29,18 @@ internal data class CharacterContent(
   val row: CharacterRowContent,
   val assets: List<CharacterAsset>,
   val lorebook: FileLorebook?,
+  val tags: List<String>,
+)
+
+internal sealed interface TagsEdit {
+  data object Keep : TagsEdit
+
+  data class Replace(val names: List<String>) : TagsEdit
+}
+
+internal data class CharacterEditContent(
+  val row: CharacterRowContent,
+  val tags: TagsEdit,
 )
 
 internal data class RowStamp(
@@ -36,6 +48,9 @@ internal data class RowStamp(
   val importedAt: Long,
   val updatedAt: Long,
   val cardLorebookNone: Boolean = false,
+  val folderId: Uuid? = null,
+  val favourite: Boolean = false,
+  val tagsText: String = "",
 )
 
 internal fun CharacterRowContent.toEntity(stamp: RowStamp) = CharacterEntity(
@@ -62,6 +77,9 @@ internal fun CharacterRowContent.toEntity(stamp: RowStamp) = CharacterEntity(
   importedAt = stamp.importedAt,
   updatedAt = stamp.updatedAt,
   cardLorebookNone = stamp.cardLorebookNone,
+  folderId = stamp.folderId,
+  favourite = stamp.favourite,
+  tagsText = stamp.tagsText,
 )
 
 internal fun CharacterFields.greetingRows(characterId: Uuid, updatedAt: Long, newId: () -> Uuid) =

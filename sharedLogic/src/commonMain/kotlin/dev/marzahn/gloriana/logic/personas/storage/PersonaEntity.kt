@@ -1,7 +1,9 @@
 package dev.marzahn.gloriana.logic.personas.storage
 
+import androidx.room.ColumnInfo
 import androidx.room.Embedded
 import androidx.room.Entity
+import androidx.room.Index
 import androidx.room.PrimaryKey
 import dev.marzahn.gloriana.logic.assets.AssetHash
 import dev.marzahn.gloriana.logic.characters.Pronouns
@@ -14,7 +16,7 @@ internal const val PERSONAS_TABLE = "personas"
 
 internal val PersonasEntityType = EntityType(PERSONAS_TABLE)
 
-@Entity(tableName = PERSONAS_TABLE)
+@Entity(tableName = PERSONAS_TABLE, indices = [Index("folderId"), Index("favourite")])
 internal data class PersonaEntity(
   @PrimaryKey val id: Uuid,
   val name: String,
@@ -25,6 +27,9 @@ internal data class PersonaEntity(
   val avatarHash: String?,
   val position: Long,
   val updatedAt: Long,
+  val folderId: Uuid? = null,
+  @ColumnInfo(defaultValue = "0") val favourite: Boolean = false,
+  @ColumnInfo(defaultValue = "''") val tagsText: String = "",
 ) {
   val persona: Persona
     get() = Persona(
@@ -40,7 +45,14 @@ internal data class PersonaEntity(
     )
 }
 
-internal fun PersonaFields.toEntity(id: Uuid, position: Long, updatedAt: Long) = PersonaEntity(
+internal fun PersonaFields.toEntity(
+  id: Uuid,
+  position: Long,
+  updatedAt: Long,
+  folderId: Uuid? = null,
+  favourite: Boolean = false,
+  tagsText: String = "",
+) = PersonaEntity(
   id = id,
   name = name,
   description = description,
@@ -50,4 +62,7 @@ internal fun PersonaFields.toEntity(id: Uuid, position: Long, updatedAt: Long) =
   avatarHash = avatar?.hex,
   position = position,
   updatedAt = updatedAt,
+  folderId = folderId,
+  favourite = favourite,
+  tagsText = tagsText,
 )

@@ -99,7 +99,7 @@ class DamagedCharacterRowTest {
     val mara = library.importedCharacter(ImporterCorpus.ccv3PngFile)
 
     assertEquals(StoredCharacter.Readable(mara), library.repository.storedCharacter(mara.id).first())
-    assertEquals(StoredCharacter.Readable(mara), CharacterLookup(characters).character(mara.id))
+    assertEquals(StoredCharacter.Readable(mara), CharacterLookup(characters, library.tagWrites).character(mara.id))
     assertEquals(listOf("First", "Second"), mara.fields.alternateGreetings)
     assertEquals(listOf("sky"), mara.assets.map { it.name })
     assertEquals(listOf("shared", "harbor"), mara.kept.tags)
@@ -145,7 +145,7 @@ class DamagedCharacterRowTest {
     val unreadable = StoredCharacter.Unreadable(rows.character.name)
 
     assertEquals(unreadable, library.repository.storedCharacter(id).first())
-    assertEquals(unreadable, CharacterLookup(characters).character(id))
+    assertEquals(unreadable, CharacterLookup(characters, library.tagWrites).character(id))
     assertEquals(listOf(rows.character.name), library.list().map { it.name })
     assertEquals(
       ExportResult.NotSaved(ExportProblem.StoredCardUnreadable),

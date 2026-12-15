@@ -9,6 +9,8 @@ import dev.marzahn.gloriana.logic.connection.api.modelApiModule
 import dev.marzahn.gloriana.logic.connection.connectionsModule
 import dev.marzahn.gloriana.logic.contextlog.contextLogModule
 import dev.marzahn.gloriana.logic.debug.debugModule
+import dev.marzahn.gloriana.logic.favourites.favouritesModule
+import dev.marzahn.gloriana.logic.folders.foldersModule
 import dev.marzahn.gloriana.logic.generation.generationModule
 import dev.marzahn.gloriana.logic.images.imagesModule
 import dev.marzahn.gloriana.logic.janitor.janitorModule
@@ -60,5 +62,7 @@ val logicModule = module {
     regexScriptsModule,
     tavoImportModule,
     janitorModule,
+    foldersModule,
+    favouritesModule,
   )
 }

@@ -13,16 +13,22 @@ import dev.marzahn.gloriana.logic.json.decodedOrNull
 import dev.marzahn.gloriana.logic.storage.StoredJson
 import kotlinx.serialization.json.JsonObject
 
-internal fun CharacterRows.stored(): StoredCharacter =
-  readCharacter()?.let(StoredCharacter::Readable) ?: StoredCharacter.Unreadable(character.name)
+internal fun CharacterRows.stored(tags: List<String>): StoredCharacter =
+  readCharacter(tags)?.let(StoredCharacter::Readable) ?: StoredCharacter.Unreadable(character.name)
 
-internal fun CharacterRows.storedCard(): StoredCard? {
-  val read = readCharacter()
+internal fun CharacterRows.storedCard(tags: List<String>): StoredCard? {
+  val read = readCharacter(tags)
   val verbatim = StoredJson.decodedOrNull<JsonObject>(character.cardJson)
   return if (read == null || verbatim == null) null else StoredCard(read, verbatim)
 }
 
-private fun CharacterRows.readCharacter(): Character? {
+internal fun CharacterRows.isReadable(): Boolean {
+  val avatarHex = character.avatarHash
+  val avatarUnreadable = avatarHex != null && AssetHash.parsedOrNull(avatarHex) == null
+  return !avatarUnreadable && decodedGreetings() != null && decodedAssets() != null
+}
+
+private fun CharacterRows.readCharacter(tags: List<String>): Character? {
   val greetingTexts = decodedGreetings()
   val storedAssets = decodedAssets()
   val avatarHex = character.avatarHash
@@ -31,7 +37,7 @@ private fun CharacterRows.readCharacter(): Character? {
   return if (greetingTexts == null || storedAssets == null || avatarUnreadable) {
     null
   } else {
-    toCharacter(greetingTexts, storedAssets, avatar)
+    toCharacter(greetingTexts, storedAssets, avatar, tags)
   }
 }
 
@@ -52,6 +58,7 @@ private fun CharacterRows.toCharacter(
   greetingTexts: GreetingTexts,
   storedAssets: List<CharacterAsset>,
   avatar: AssetHash?,
+  tags: List<String>,
 ): Character {
   val row = character
   return Character(
@@ -80,6 +87,7 @@ private fun CharacterRows.toCharacter(
     keptFields = StoredJson.decodedOrNull<KeptCardFields>(row.keptFields)
       ?.let(StoredKeptFields::Readable)
       ?: StoredKeptFields.Unreadable,
+    tags = tags,
   )
 }
 

@@ -14,6 +14,7 @@ data class Character(
   val assets: List<CharacterAsset>,
   val pronouns: Pronouns,
   val keptFields: StoredKeptFields,
+  val tags: List<String>,
 ) {
   val leftOutOfJson: List<LeftOutOfJson>
     get() = listOfNotNull(avatar?.let { LeftOutOfJson.Avatar }) +

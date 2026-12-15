@@ -11,6 +11,7 @@ import dev.marzahn.gloriana.logic.storage.GlorianaDatabase
 import dev.marzahn.gloriana.logic.storage.MigrationHarness
 import dev.marzahn.gloriana.logic.storage.TestClock
 import dev.marzahn.gloriana.logic.storage.UpdatedAtClock
+import dev.marzahn.gloriana.logic.storage.tagLinkStore
 import dev.marzahn.gloriana.logic.storage.variableRepository
 import dev.marzahn.gloriana.logic.variables.storage.GlobalVariableEntity
 import kotlinx.coroutines.flow.first
@@ -40,6 +41,7 @@ class AddLorebooksMigrationTest {
         database.lorebookTimedStateDao(),
         clock,
         Faults.None,
+        database.tagLinkStore(clock),
       ).insert(harbor)
       database.variableDao().upsertGlobal(listOf(GlobalVariableEntity(Uuid.random(), "day", "1", 1_000)))
       migratedRows(database, harbor.id, clock)

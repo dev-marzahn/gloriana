@@ -7,9 +7,9 @@ import dev.marzahn.gloriana.logic.assets.isStorageFull
 import dev.marzahn.gloriana.logic.characters.storage.CharacterDao
 import dev.marzahn.gloriana.logic.characters.storage.CharacterWrite
 import dev.marzahn.gloriana.logic.characters.storage.CharacterWrites
+import dev.marzahn.gloriana.logic.characters.storage.isReadable
 import dev.marzahn.gloriana.logic.characters.storage.keptLorebook
 import dev.marzahn.gloriana.logic.characters.storage.matchKey
-import dev.marzahn.gloriana.logic.characters.storage.stored
 import dev.marzahn.gloriana.logic.characters.storage.toSummary
 import dev.marzahn.gloriana.logic.files.PickedFile
 import kotlinx.coroutines.CancellationException
@@ -95,8 +95,7 @@ internal class CharacterCardImporter(
   private suspend fun readableMatch(fields: CharacterFields): ReadableMatch? {
     val summary = dao.lastImportedMatch(matchKey(fields.name), matchKey(fields.creator))?.toSummary()
     val rows = summary?.let { dao.rows(it.id) }
-    val stored = rows?.stored()
-    return if (summary != null && stored is StoredCharacter.Readable) {
+    return if (summary != null && rows != null && rows.isReadable()) {
       ReadableMatch(summary, rows.keptLorebook()?.lorebook)
     } else {
       null

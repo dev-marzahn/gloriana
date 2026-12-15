@@ -1,6 +1,5 @@
 package dev.marzahn.gloriana.logic.lorebook
 
-import dev.marzahn.gloriana.logic.characters.CharacterLookup
 import dev.marzahn.gloriana.logic.chat.ChatLibrary
 import dev.marzahn.gloriana.logic.chat.ChatLookup
 import dev.marzahn.gloriana.logic.lorebook.storage.AttachmentWrites
@@ -13,6 +12,8 @@ import dev.marzahn.gloriana.logic.storage.TestClock
 import dev.marzahn.gloriana.logic.storage.UpdatedAtClock
 import dev.marzahn.gloriana.logic.storage.UuidV7IdFactory
 import dev.marzahn.gloriana.logic.storage.attachmentRows
+import dev.marzahn.gloriana.logic.storage.characterLookup
+import dev.marzahn.gloriana.logic.storage.tagLinkStore
 import dev.marzahn.gloriana.logic.storage.variableRepository
 import dev.marzahn.gloriana.logic.storage.writeTransaction
 import kotlinx.coroutines.flow.first
@@ -32,8 +33,9 @@ class LorebookLibrary(val chats: ChatLibrary) : AutoCloseable {
   private val attachments = database.lorebookAttachmentDao()
   private val timedStateDao = database.lorebookTimedStateDao()
   private val chatLookup = ChatLookup(database.chatDao())
-  private val writes = LorebookWrites(database, dao, attachments, timedStateDao, updatedAt, chats.faults)
-  private val targets = AttachTargets(CharacterLookup(database.characterDao()), chats.personas.lookup, chatLookup)
+  private val writes =
+    LorebookWrites(database, dao, attachments, timedStateDao, updatedAt, chats.faults, database.tagLinkStore(updatedAt))
+  private val targets = AttachTargets(database.characterLookup(updatedAt), chats.personas.lookup, chatLookup)
   private val rows = database.attachmentRows(updatedAt)
   private val attachmentWrites = AttachmentWrites(database, rows, targets)
   val repository = LorebookRepository(database, dao, attachments, writes, attachmentWrites, targets)

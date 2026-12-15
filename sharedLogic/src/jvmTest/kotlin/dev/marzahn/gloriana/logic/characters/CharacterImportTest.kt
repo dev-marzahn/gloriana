@@ -328,7 +328,18 @@ class CharacterImportTest {
     assertEquals(emptyList(), library.list())
     val tombstones = library.database.tombstoneDao().all()
     assertEquals(
-      listOf("character_assets", "character_assets", "characters", "lorebook_attachments"),
+      listOf(
+        "character_assets",
+        "character_assets",
+        "characters",
+        "item_tags",
+        "item_tags",
+        "item_tags",
+        "lorebook_attachments",
+        "tags",
+        "tags",
+        "tags",
+      ),
       tombstones.map { it.entityType }.sorted(),
     )
     assertTrue(tombstones.any { it.rowKey == RowKey.Row(tamsin.id) })
@@ -341,7 +352,7 @@ class CharacterImportTest {
     library.deletes.delete(tamsin.id, ChatsOfDeletedCharacter.Keep)
 
     assertEquals(DeleteResult.Gone, library.deletes.delete(tamsin.id, ChatsOfDeletedCharacter.Keep))
-    assertEquals(4, library.database.tombstoneDao().all().size)
+    assertEquals(10, library.database.tombstoneDao().all().size)
   }
 
   @Test

@@ -6,6 +6,7 @@ import dev.marzahn.gloriana.logic.assets.AvatarPicker
 import dev.marzahn.gloriana.logic.assets.isStorageFull
 import dev.marzahn.gloriana.logic.characters.storage.CharacterContent
 import dev.marzahn.gloriana.logic.characters.storage.CharacterEdit
+import dev.marzahn.gloriana.logic.characters.storage.CharacterEditContent
 import dev.marzahn.gloriana.logic.characters.storage.CharacterWrites
 import dev.marzahn.gloriana.logic.characters.storage.SaveKind
 import dev.marzahn.gloriana.logic.characters.storage.row
@@ -28,8 +29,8 @@ class CharacterSaves internal constructor(
   ): CharacterSaveResult = saving(edited) {
     val changes = DraftChanges(loaded, edited)
     val edit = writes.edit(id, lorebookLinks.ofCharacter(lorebooks)) { stored, now ->
-      changes.onto(CharacterDraft.of(stored.character))
-        .row(SaveKind.Edit, stored.verbatim, now)
+      val values = changes.onto(CharacterDraft.of(stored.character))
+      CharacterEditContent(values.row(SaveKind.Edit, stored.verbatim, now), values.tags)
     }
     when (edit) {
       CharacterEdit.Edited -> CharacterSaveResult.Saved(id)
@@ -45,7 +46,12 @@ class CharacterSaves internal constructor(
   ): CharacterSaveResult = saving(draft) {
     val values = SavedValues.of(draft)
     writes.insertNew(id, lorebookLinks.ofCharacter(lorebooks)) { now ->
-      CharacterContent(values.row(SaveKind.New, NoFields, now), assets = emptyList(), lorebook = null)
+      CharacterContent(
+        values.row(SaveKind.New, NoFields, now),
+        assets = emptyList(),
+        lorebook = null,
+        tags = tagsOf(draft.tagsText),
+      )
     }
     CharacterSaveResult.Saved(id)
   }

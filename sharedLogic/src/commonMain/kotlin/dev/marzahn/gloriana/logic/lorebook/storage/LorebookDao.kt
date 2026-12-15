@@ -9,6 +9,8 @@ import androidx.room.Update
 import androidx.room.Upsert
 import dev.marzahn.gloriana.logic.storage.INSERT_TOMBSTONES
 import dev.marzahn.gloriana.logic.storage.OR_RENEW_TOMBSTONES
+import dev.marzahn.gloriana.logic.storage.SearchableItemTable
+import dev.marzahn.gloriana.logic.storage.UPDATED_AT_BUMPED_TO_NOW
 import kotlinx.coroutines.flow.Flow
 import kotlin.uuid.Uuid
 
@@ -18,7 +20,7 @@ internal const val LOREBOOK_ITEMS =
 
 @Dao
 @TypeConverters(LorebookConverters::class)
-internal interface LorebookDao {
+internal interface LorebookDao : SearchableItemTable {
   @Query("$LOREBOOK_ITEMS ORDER BY l.name")
   fun observeItems(): Flow<List<LorebookItemRow>>
 
@@ -87,4 +89,31 @@ internal interface LorebookDao {
 
   @Query("DELETE FROM $LOREBOOKS_TABLE WHERE id = :lorebookId")
   suspend fun delete(lorebookId: Uuid): Int
+
+  @Query("SELECT EXISTS(SELECT 1 FROM $LOREBOOKS_TABLE WHERE id = :id)")
+  override suspend fun exists(id: Uuid): Boolean
+
+  @Query("UPDATE $LOREBOOKS_TABLE SET folderId = :folderId, $UPDATED_AT_BUMPED_TO_NOW WHERE id = :id")
+  override suspend fun setFolder(id: Uuid, folderId: Uuid?, now: Long): Int
+
+  @Query("UPDATE $LOREBOOKS_TABLE SET folderId = :toFolderId, $UPDATED_AT_BUMPED_TO_NOW WHERE folderId = :fromFolderId")
+  override suspend fun moveFolderContents(fromFolderId: Uuid, toFolderId: Uuid?, now: Long)
+
+  @Query("SELECT folderId FROM $LOREBOOKS_TABLE WHERE id = :id")
+  override fun observeFolder(id: Uuid): Flow<Uuid?>
+
+  @Query("UPDATE $LOREBOOKS_TABLE SET tagsText = :tagsText WHERE id = :id")
+  override suspend fun setTagsText(id: Uuid, tagsText: String)
+
+  @Query("SELECT favourite FROM $LOREBOOKS_TABLE WHERE id = :id")
+  override suspend fun findFavourite(id: Uuid): Boolean?
+
+  @Query("UPDATE $LOREBOOKS_TABLE SET favourite = :favourite, $UPDATED_AT_BUMPED_TO_NOW WHERE id = :id")
+  override suspend fun setFavourite(id: Uuid, favourite: Boolean, now: Long): Int
+
+  @Query("SELECT favourite FROM $LOREBOOKS_TABLE WHERE id = :id")
+  override fun observeFavourite(id: Uuid): Flow<Boolean?>
+
+  @Query("SELECT id FROM $LOREBOOKS_TABLE WHERE favourite = 1")
+  override fun observeFavouriteIds(): Flow<List<Uuid>>
 }
