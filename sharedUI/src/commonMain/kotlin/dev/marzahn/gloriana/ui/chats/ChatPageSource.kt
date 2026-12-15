@@ -12,6 +12,7 @@ import dev.marzahn.gloriana.logic.connection.Connection
 import dev.marzahn.gloriana.logic.connection.ConnectionRepository
 import dev.marzahn.gloriana.logic.contextlog.ContextLogSummary
 import dev.marzahn.gloriana.logic.contextlog.ContextLogs
+import dev.marzahn.gloriana.logic.generation.HeldFailure
 import dev.marzahn.gloriana.logic.generation.ImpersonationWriter
 import dev.marzahn.gloriana.logic.generation.LiveImpersonation
 import dev.marzahn.gloriana.logic.generation.LiveReply
@@ -83,14 +84,19 @@ class ChatPageSource(
     .catch { emit(ChatPageState.CouldNotLoad) }
 
   private fun shownOf(chat: Chat): Flow<ChatPageState> {
-    val live = combine(replies.replies, impersonations.impersonations) { replies, impersonations ->
-      replies[chat.id] to impersonations[chat.id]
+    val live = combine(replies.replies, replies.failuresOf(chat.id), impersonations.impersonations) {
+        repliesNow, failuresNow, impersonationsNow ->
+      LiveChat(repliesNow[chat.id], failuresNow, impersonationsNow[chat.id])
     }
     val messages = combine(chats.messages(chat.id), live, ::Pair)
       .scan(null as MessagesNow?) { before, (stored, liveNow) ->
-        val (reply, impersonation) = liveNow
-        val failure = swipeFailureSeen(before?.swipeFailure, stored, reply)
-        MessagesNow(shownMessages(stored, reply, failure?.shownIndex), reply, impersonation, failure)
+        val failure = swipeFailureSeen(before?.swipeFailure, stored, liveNow.reply)
+        MessagesNow(
+          shownMessages(stored, liveNow.reply, failure?.shownIndex, liveNow.failures),
+          liveNow.reply,
+          liveNow.impersonation,
+          failure,
+        )
       }
       .filterNotNull()
     val around = combine(
@@ -255,6 +261,12 @@ private class AroundTheChat(
 )
 
 private fun List<ContextLogSummary>.ids(): Set<Uuid> = mapTo(mutableSetOf()) { it.id }
+
+private class LiveChat(
+  val reply: LiveReply?,
+  val failures: Map<Uuid, HeldFailure>,
+  val impersonation: LiveImpersonation?,
+)
 
 private class SwipeFailure(val reply: LiveReply.Failed, val shownIndex: Int?)
 

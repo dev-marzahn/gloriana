@@ -122,7 +122,7 @@ class RegexScriptIntegrationTest {
     role = role,
     speakingCharacterId = null,
     hidden = false,
-    shown = Swipe(index = 0, text = text, reasoning = "", end = SwipeEnd.Complete),
+    shown = Swipe(id = UuidV7IdFactory.newId(), index = 0, text = text, reasoning = "", end = SwipeEnd.Complete),
     swipeCount = 1,
     failedNewSwipe = null,
   )

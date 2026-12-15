@@ -44,6 +44,8 @@ class ReplyWriter internal constructor(
   val replies: Flow<Map<Uuid, LiveReply>> = live.replies
   val summaryLeftOut: Flow<Map<Uuid, SummaryLeftOutOccurrence>> = live.summaryLeftOut
 
+  fun failuresOf(chatId: Uuid): Flow<Map<Uuid, HeldFailure>> = live.heldFailures.of(chatId)
+
   override suspend fun send(chatId: Uuid, text: String): ReplyStartResult {
     if (text.isBlank()) return ReplyStartResult.NothingToSend
     val result = start(chatId, refusedWhenNoRow = ReplyStartResult.ChatGone) { material ->
@@ -87,6 +89,7 @@ class ReplyWriter internal constructor(
       val deleted = chats.delete(chatId)
       if (deleted != ChatDeleteResult.Failed) {
         live.changeSettled { it - chatId }
+        live.heldFailures.forgetChat(chatId)
         live.changeImpersonations { it - chatId }
         live.leftOut.report(chatId, presetId = null)
       }

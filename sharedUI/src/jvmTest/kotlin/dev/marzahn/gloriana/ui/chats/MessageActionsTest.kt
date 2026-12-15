@@ -329,7 +329,7 @@ class MessageActionsTest {
       MessageRole.Character,
       null,
       hidden = false,
-      Swipe(shownSwipe, "", "", SwipeEnd.Failed(logId = null)),
+      Swipe(Uuid.random(), shownSwipe, "", "", SwipeEnd.Failed(logId = null)),
       swipeCount = 2,
       failedNewSwipe = null,
     )
@@ -428,7 +428,7 @@ class MessageActionsTest {
         MessageRole.Character,
         null,
         hidden = false,
-        Swipe(2, "", "", SwipeEnd.Failed(logId = null)),
+        Swipe(Uuid.random(), 2, "", "", SwipeEnd.Failed(logId = null)),
         swipeCount = 4,
         failedNewSwipe = null,
       )

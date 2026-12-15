@@ -37,8 +37,16 @@ private fun book(name: String, vararg entries: LorebookEntry, scope: LorebookSco
 private fun scan(vararg newestFirst: String, sources: Map<ScanSource, String> = emptyMap()) =
   LoreScan(newestFirst.toList()) { sources[it].orEmpty() }
 
-private fun message(role: MessageRole, hidden: Boolean = false) =
-  ChatMessage(Uuid.random(), 0, role, null, hidden, Swipe(0, "", "", SwipeEnd.Complete), 1, failedNewSwipe = null)
+private fun message(role: MessageRole, hidden: Boolean = false) = ChatMessage(
+  Uuid.random(),
+  0,
+  role,
+  null,
+  hidden,
+  Swipe(Uuid.random(), 0, "", "", SwipeEnd.Complete),
+  1,
+  failedNewSwipe = null,
+)
 
 private val scripts = QuickJsScriptEngine(Dispatchers.Default)
 

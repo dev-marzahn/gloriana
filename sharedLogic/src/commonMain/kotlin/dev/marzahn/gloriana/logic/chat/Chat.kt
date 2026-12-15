@@ -66,6 +66,7 @@ sealed interface SwipeEnd {
 }
 
 data class Swipe(
+  val id: Uuid,
   val index: Int,
   val text: String,
   val reasoning: String,
@@ -73,6 +74,8 @@ data class Swipe(
 ) {
   val state: SwipeState get() = end.state
 }
+
+data class FailedNewSwipe(val swipeId: Uuid, val logId: Uuid?)
 
 data class ChatMessage(
   val id: Uuid,
@@ -82,7 +85,7 @@ data class ChatMessage(
   val hidden: Boolean,
   val shown: Swipe,
   val swipeCount: Int,
-  val failedNewSwipe: SwipeEnd.Failed?,
+  val failedNewSwipe: FailedNewSwipe?,
 ) {
   val isGreeting: Boolean get() = role == MessageRole.Character && position == GREETING_POSITION
 }

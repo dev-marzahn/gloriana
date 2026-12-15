@@ -50,7 +50,7 @@ private fun message(index: Int, role: MessageRole = MessageRole.User, hidden: Bo
     role,
     null,
     hidden,
-    Swipe(0, "message-%02d".format(index), "", SwipeEnd.Complete),
+    Swipe(Uuid.random(), 0, "message-%02d".format(index), "", SwipeEnd.Complete),
     swipeCount = 1,
     failedNewSwipe = null,
   )

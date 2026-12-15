@@ -4,34 +4,42 @@ import dev.marzahn.gloriana.logic.chat.ChatMessage
 import dev.marzahn.gloriana.logic.chat.MessageRole
 import dev.marzahn.gloriana.logic.chat.SwipeEnd
 import dev.marzahn.gloriana.logic.chat.SwipeState
+import dev.marzahn.gloriana.logic.generation.HeldFailure
 import dev.marzahn.gloriana.logic.generation.LiveReply
 import dev.marzahn.gloriana.logic.generation.ReplyKind
+import kotlin.uuid.Uuid
 
 fun shownMessages(
   stored: List<ChatMessage>,
   live: LiveReply?,
   swipeShownWhenFailed: Int? = null,
+  failures: Map<Uuid, HeldFailure> = emptyMap(),
 ): List<ShownMessage> {
   val latest = stored.lastOrNull()
   val shown = stored.map { message ->
     val reply = live?.takeIf { it.messageId == message.id }
-    message.shownWith(reply, latest = message == latest, swipeShownWhenFailed)
+    message.shownWith(reply, latest = message == latest, swipeShownWhenFailed, failures)
   }
   val notStoredYet = live?.takeIf { reply -> stored.none { it.id == reply.messageId } }
   return if (notStoredYet == null) shown else shown + notStoredYet.shownAlone()
 }
 
-private fun ChatMessage.shownWith(reply: LiveReply?, latest: Boolean, swipeShownWhenFailed: Int?): ShownMessage {
+private fun ChatMessage.shownWith(
+  reply: LiveReply?,
+  latest: Boolean,
+  swipeShownWhenFailed: Int?,
+  failures: Map<Uuid, HeldFailure>,
+): ShownMessage {
   val asStored = ShownMessage(
     id,
     byUser = role == MessageRole.User,
     text = shown.text,
-    look = shown.end.look(),
+    look = shown.end.look(failures[shown.id]),
     hidden = hidden,
     swipes = swipePlace(latest),
     sideFailure = failedNewSwipe
       ?.takeIf { latest && showsNewSwipeFailureBeside() }
-      ?.let { SideFailure.NewSwipe(FailureReason.AfterRestart, logId = it.logId) },
+      ?.let { SideFailure.NewSwipe(failures[it.swipeId].toReason(), logId = it.logId) },
     position = position,
     reasoning = shown.reasoning,
   )
@@ -106,8 +114,11 @@ private fun LiveReply.look(): MessageLook = when (this) {
   is LiveReply.Unfinished -> MessageLook.Unfinished(why)
 }
 
-private fun SwipeEnd.look(): MessageLook = when (this) {
+private fun HeldFailure?.toReason(): FailureReason =
+  if (this == null) FailureReason.AfterRestart else FailureReason.Known(failure, connection)
+
+private fun SwipeEnd.look(held: HeldFailure?): MessageLook = when (this) {
   SwipeEnd.Complete -> MessageLook.Complete
-  is SwipeEnd.Failed -> MessageLook.Failed(FailureReason.AfterRestart, logId = logId)
+  is SwipeEnd.Failed -> MessageLook.Failed(held.toReason(), logId = logId)
   SwipeEnd.Unfinished -> MessageLook.Unfinished(null)
 }

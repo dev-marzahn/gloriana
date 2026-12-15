@@ -1,7 +1,10 @@
 package dev.marzahn.gloriana.logic.generation
 
 import dev.marzahn.gloriana.logic.chat.Chat
+import dev.marzahn.gloriana.logic.chat.ChatDeleteResult
+import dev.marzahn.gloriana.logic.chat.MessageActionResult
 import dev.marzahn.gloriana.logic.chat.MessageRole
+import dev.marzahn.gloriana.logic.chat.RecallResult
 import dev.marzahn.gloriana.logic.chat.SwipeEnd
 import dev.marzahn.gloriana.logic.chat.SwipeState
 import dev.marzahn.gloriana.logic.connection.ApiFormat
@@ -23,6 +26,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 private class SharedFailure(
@@ -156,5 +160,58 @@ class ReplyFailureTest {
     assertEquals(ModelApiError.KeysMissing(HeldSecrets.Key), result.error)
     assertEquals(listOf(MessageRole.Character), harness.library.messages(chat.id).map { it.role })
     assertEquals(emptyList(), harness.stub.recordedRequests())
+  }
+
+  @Test
+  fun heldFailuresSurviveLaterSendsDropOnDeleteAndStayThroughRecallForUndo() = runBlocking {
+    val chat = harness.chat("500")
+    val firstId = harness.sent(chat.id)
+    val firstLive = assertIs<LiveReply.Failed>(harness.settled(chat.id))
+    val secondId = harness.sent(chat.id, "Again.")
+    val secondLive = assertIs<LiveReply.Failed>(harness.settled(chat.id))
+    val stored = harness.library.messages(chat.id)
+    val firstSwipeId = stored.single { it.id == firstId }.shown.id
+    val secondSwipeId = stored.single { it.id == secondId }.shown.id
+
+    val both = harness.writer.failuresOf(chat.id).first()
+    assertEquals(HeldFailure(firstLive.failure, firstLive.connection), both[firstSwipeId])
+    assertEquals(HeldFailure(secondLive.failure, secondLive.connection), both[secondSwipeId])
+
+    val recalled = assertIs<RecallResult.Recalled>(harness.removals.recall(chat.id, secondId))
+    val afterRecall = harness.writer.failuresOf(chat.id).first()
+    assertEquals(HeldFailure(secondLive.failure, secondLive.connection), afterRecall[secondSwipeId])
+
+    assertEquals(MessageActionResult.Done, harness.library.messageActions.undoRecall(recalled.undo))
+    val restoredSwipeId = harness.library.messages(chat.id).single { it.id == secondId }.shown.id
+    assertEquals(secondSwipeId, restoredSwipeId)
+
+    assertIs<RecallResult.Recalled>(harness.removals.recall(chat.id, secondId))
+    assertEquals(MessageActionResult.Done, harness.removals.deleteMessages(chat.id, setOf(firstId)))
+    val afterDelete = harness.writer.failuresOf(chat.id).first()
+    assertNull(afterDelete[firstSwipeId])
+    assertNotNull(afterDelete[secondSwipeId])
+
+    assertEquals(ReplyDeleteResult.Done(ChatDeleteResult.Deleted), harness.writer.delete(chat.id))
+    assertEquals(emptyMap(), harness.writer.failuresOf(chat.id).first())
+  }
+
+  @Test
+  fun heldFailureSurvivesAfterItsContextLogIsEvictedByLaterRequests() = runBlocking {
+    val chat = harness.chat("500")
+    val firstId = harness.sent(chat.id)
+    val firstLive = assertIs<LiveReply.Failed>(harness.settled(chat.id))
+    val firstLogId = assertNotNull(firstLive.logId)
+    val firstSwipeId = harness.library.messages(chat.id).single { it.id == firstId }.shown.id
+
+    repeat(20) { index ->
+      harness.sent(chat.id, "Later $index")
+      harness.settled(chat.id)
+    }
+
+    assertNull(harness.library.contextLogs.failureOf(firstLogId).first())
+    assertEquals(
+      HeldFailure(firstLive.failure, firstLive.connection),
+      harness.writer.failuresOf(chat.id).first()[firstSwipeId],
+    )
   }
 }

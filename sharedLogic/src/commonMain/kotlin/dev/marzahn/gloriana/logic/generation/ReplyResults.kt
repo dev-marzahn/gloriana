@@ -97,6 +97,8 @@ sealed class ReplyKind(internal val requestKind: RequestKind) {
   }
 }
 
+data class HeldFailure(val failure: ReplyFailure, val connection: Connection)
+
 sealed interface LiveReply {
   val messageId: Uuid
   val kind: ReplyKind
