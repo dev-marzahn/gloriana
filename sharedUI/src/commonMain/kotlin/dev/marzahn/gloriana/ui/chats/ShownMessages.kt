@@ -31,7 +31,7 @@ private fun ChatMessage.shownWith(reply: LiveReply?, latest: Boolean, swipeShown
     swipes = swipePlace(latest),
     sideFailure = failedNewSwipe
       ?.takeIf { latest && showsNewSwipeFailureBeside() }
-      ?.let { SideFailure.NewSwipe(failure = null, logId = it.logId) },
+      ?.let { SideFailure.NewSwipe(FailureReason.AfterRestart, logId = it.logId) },
     position = position,
     reasoning = shown.reasoning,
   )
@@ -64,14 +64,17 @@ private fun ChatMessage.failedShown(
   asStored: ShownMessage,
   reply: LiveReply.Failed,
   swipeShownWhenFailed: Int?,
-): ShownMessage = when {
-  reply.kind == ReplyKind.Swipe && showsTheSwipeThatFailed(swipeShownWhenFailed) ->
-    asStored.copy(look = MessageLook.Failed(reply.failure, reply.logId))
-  reply.kind == ReplyKind.Swipe -> asStored.copy(
-    sideFailure = SideFailure.NewSwipe(reply.failure, reply.logId).takeIf { showsNewSwipeFailureBeside() },
-  )
-  reply.kind == ReplyKind.Continue -> asStored.copy(sideFailure = SideFailure.Continue(reply.failure, reply.logId))
-  else -> asStored.copy(look = reply.look())
+): ShownMessage {
+  val reason = FailureReason.Known(reply.failure, reply.connection)
+  return when {
+    reply.kind == ReplyKind.Swipe && showsTheSwipeThatFailed(swipeShownWhenFailed) ->
+      asStored.copy(look = MessageLook.Failed(reason, reply.logId))
+    reply.kind == ReplyKind.Swipe -> asStored.copy(
+      sideFailure = SideFailure.NewSwipe(reason, reply.logId).takeIf { showsNewSwipeFailureBeside() },
+    )
+    reply.kind == ReplyKind.Continue -> asStored.copy(sideFailure = SideFailure.Continue(reason, reply.logId))
+    else -> asStored.copy(look = reply.look())
+  }
 }
 
 private fun ChatMessage.showsNewSwipeFailureBeside(): Boolean = shown.state != SwipeState.Failed
@@ -99,12 +102,12 @@ private fun LiveReply.shownAlone() = ShownMessage(
 
 private fun LiveReply.look(): MessageLook = when (this) {
   is LiveReply.Writing -> MessageLook.Writing
-  is LiveReply.Failed -> MessageLook.Failed(failure, logId)
+  is LiveReply.Failed -> MessageLook.Failed(FailureReason.Known(failure, connection), logId)
   is LiveReply.Unfinished -> MessageLook.Unfinished(why)
 }
 
 private fun SwipeEnd.look(): MessageLook = when (this) {
   SwipeEnd.Complete -> MessageLook.Complete
-  is SwipeEnd.Failed -> MessageLook.Failed(failure = null, logId = logId)
+  is SwipeEnd.Failed -> MessageLook.Failed(FailureReason.AfterRestart, logId = logId)
   SwipeEnd.Unfinished -> MessageLook.Unfinished(null)
 }

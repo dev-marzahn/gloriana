@@ -90,7 +90,7 @@ private fun chatNoteItems(page: ChatPage, note: ChatNote?, recalled: RecallBox?)
 @Composable
 private fun ChatNoteItemCard(item: ChatNoteItem, page: ChatPage, actions: NoteActions) {
   when (item) {
-    is ChatNoteItem.Note -> ChatNoteCard(page, item.note, actions, canAct = !page.writing)
+    is ChatNoteItem.Note -> ChatNoteCard(item.note, actions, canAct = !page.writing)
     is ChatNoteItem.Summary -> SummaryWarningCard(item.item, page, actions.summary)
     is ChatNoteItem.Recalled -> RecallUndoBox(item.box, onUndo = { actions.onMessage(MessageIntent.Undo) })
     ChatNoteItem.BackgroundRefused -> InfoBox(Res.drawable.ic_warning, Res.string.background_refused)
@@ -104,10 +104,10 @@ internal fun CharacterDeletedBox(modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun ChatNoteCard(page: ChatPage, note: ChatNote, actions: NoteActions, canAct: Boolean) {
+private fun ChatNoteCard(note: ChatNote, actions: NoteActions, canAct: Boolean) {
   when (note) {
     is ChatNote.NotDone -> NotDoneNote(note, actions.onDismiss) { actions.onMessage(MessageIntent.RetryWrite) }
-    is ChatNote.ImpersonateFailed -> ImpersonateFailedNote(note, page.connection, actions.onDismiss) {
+    is ChatNote.ImpersonateFailed -> ImpersonateFailedNote(note, actions.onDismiss) {
       actions.onMessage(MessageIntent.Impersonate)
     }
     is ChatNote.KeysMissing ->

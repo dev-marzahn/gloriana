@@ -299,9 +299,16 @@ class ReplyWriterTest {
       val chat = it.chat()
       val messageId = it.sent(chat.id)
 
-      val settled = it.settled(chat.id)
-      val failed = LiveReply.Failed(messageId, ReplyKind.Reply, ReplyFailure.GlorianaProblem, it.newestLogId(chat.id))
+      val settled = assertIs<LiveReply.Failed>(it.settled(chat.id))
+      val failed = LiveReply.Failed(
+        messageId,
+        ReplyKind.Reply,
+        ReplyFailure.GlorianaProblem,
+        settled.connection,
+        it.newestLogId(chat.id),
+      )
       assertEquals(failed, settled)
+      assertEquals(chat.connectionId, settled.connection.id)
       assertEquals(listOf("The Reply request could not be written"), it.problems)
     }
   }
@@ -374,10 +381,14 @@ class ReplyWriterTest {
     harness.library.faults.failing = ChatWritePoint.DraftSwipeWritten
     val messageId = harness.sent(chat.id)
 
-    val settled = harness.settled(chat.id)
+    val settled = assertIs<LiveReply.Failed>(harness.settled(chat.id))
 
     val logId = harness.newestLogId(chat.id)
-    assertEquals(LiveReply.Failed(messageId, ReplyKind.Reply, ReplyFailure.NotSavedStorageFull, logId), settled)
+    assertEquals(
+      LiveReply.Failed(messageId, ReplyKind.Reply, ReplyFailure.NotSavedStorageFull, settled.connection, logId),
+      settled,
+    )
+    assertEquals(chat.connectionId, settled.connection.id)
   }
 
   @Test
@@ -399,9 +410,13 @@ class ReplyWriterTest {
     savedDraft()
     harness.gate.open()
 
-    val settled = harness.settled(chat.id)
+    val settled = assertIs<LiveReply.Failed>(harness.settled(chat.id))
     val logId = harness.newestLogId(chat.id)
-    assertEquals(LiveReply.Failed(messageId, ReplyKind.Reply, ReplyFailure.NotSaved, logId), settled)
+    assertEquals(
+      LiveReply.Failed(messageId, ReplyKind.Reply, ReplyFailure.NotSaved, settled.connection, logId),
+      settled,
+    )
+    assertEquals(chat.connectionId, settled.connection.id)
     assertEquals(listOf("A reply could not be saved"), harness.problems)
     val saved = drafts().single().text
 

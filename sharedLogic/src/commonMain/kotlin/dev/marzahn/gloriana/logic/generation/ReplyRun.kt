@@ -74,11 +74,9 @@ internal class ReplyRun(
     end: GenerationEnd.Saved,
     saving: Saving,
   ): Map<Uuid, LiveReply> {
-    val messageId = reply.draft.messageId
     val kept = (end as? GenerationEnd.Kept)?.let { shown + (reply.chatId to reply.shown(it)) }
     return when (saving) {
-      is Saving.NotSaved ->
-        shown + (reply.chatId to LiveReply.Failed(messageId, reply.kind, saving.failure, reply.logId))
+      is Saving.NotSaved -> shown + (reply.chatId to reply.failed(saving.failure, reply.logId))
       Saving.MessageGone -> shown - reply.chatId
       is Saving.Done -> when (saving.settled) {
         DraftSettled.MessageRemoved, DraftSettled.PreviousSwipeKept -> shown
@@ -89,7 +87,10 @@ internal class ReplyRun(
   }
 }
 
+private fun RunningReply.failed(failure: ReplyFailure, logId: Uuid?) =
+  LiveReply.Failed(draft.messageId, kind, failure, material.connection, logId)
+
 private fun RunningReply.shown(end: GenerationEnd.Kept): LiveReply = when (end) {
-  is GenerationEnd.Failed -> LiveReply.Failed(draft.messageId, kind, end.failure, end.logId)
+  is GenerationEnd.Failed -> failed(end.failure, end.logId)
   is GenerationEnd.Unfinished -> LiveReply.Unfinished(draft.messageId, kind, end.why)
 }

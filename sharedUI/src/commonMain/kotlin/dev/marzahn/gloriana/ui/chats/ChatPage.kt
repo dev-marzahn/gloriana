@@ -15,6 +15,12 @@ import dev.marzahn.gloriana.ui.rendering.pipeline.TierOverrideSource
 import dev.marzahn.gloriana.ui.rendering.web.snapshots.JavaScriptPolicy
 import kotlin.uuid.Uuid
 
+sealed interface FailureReason {
+  data class Known(val failure: ReplyFailure, val connection: Connection) : FailureReason
+
+  data object AfterRestart : FailureReason
+}
+
 sealed interface MessageLook {
   data object Complete : MessageLook
 
@@ -22,7 +28,7 @@ sealed interface MessageLook {
 
   data object Continuing : MessageLook
 
-  data class Failed(val failure: ReplyFailure?, val logId: Uuid?) : MessageLook
+  data class Failed(val reason: FailureReason, val logId: Uuid?) : MessageLook
 
   data class Unfinished(val why: UnfinishedWhy?) : MessageLook
 
@@ -36,12 +42,12 @@ data class SwipePlace(val number: Int, val count: Int, val onLatest: Boolean) {
 }
 
 sealed interface SideFailure {
-  val failure: ReplyFailure?
+  val reason: FailureReason
   val logId: Uuid?
 
-  data class NewSwipe(override val failure: ReplyFailure?, override val logId: Uuid?) : SideFailure
+  data class NewSwipe(override val reason: FailureReason, override val logId: Uuid?) : SideFailure
 
-  data class Continue(override val failure: ReplyFailure, override val logId: Uuid?) : SideFailure
+  data class Continue(override val reason: FailureReason.Known, override val logId: Uuid?) : SideFailure
 }
 
 data class ShownMessage(
@@ -87,7 +93,7 @@ sealed interface ChatNote {
 
   data class NotDone(val write: MessageWrite, val storageFull: Boolean) : ChatNote
 
-  data class ImpersonateFailed(val failure: ReplyFailure) : ChatNote
+  data class ImpersonateFailed(val failure: ReplyFailure, val connection: Connection) : ChatNote
 }
 
 sealed interface KeptLogs {
@@ -145,6 +151,10 @@ data class ChatPage(
     get() = messages.lastOrNull()?.takeIf { canGoOn && !generating && it.byUser && !it.hidden }?.id
   val continuable: Uuid?
     get() = messages.lastOrNull()?.takeIf { canGoOn && !it.byUser && !it.hidden && it.text.isNotEmpty() }?.id
+
+  fun liveConnectionName(id: Uuid): String? =
+    connection?.takeIf { it.id == id }?.fields?.name
+      ?: choices.connections.firstOrNull { it.id == id }?.name
 }
 
 private val MessageLook.retryable: Boolean

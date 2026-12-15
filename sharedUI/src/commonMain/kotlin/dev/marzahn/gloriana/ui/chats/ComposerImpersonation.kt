@@ -3,7 +3,6 @@ package dev.marzahn.gloriana.ui.chats
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import dev.marzahn.gloriana.logic.generation.ImpersonationWriter
 import dev.marzahn.gloriana.logic.generation.LiveImpersonation
-import dev.marzahn.gloriana.logic.generation.ReplyFailure
 import dev.marzahn.gloriana.logic.generation.ReplyStartResult
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
@@ -18,7 +17,7 @@ internal class ComposerImpersonation(
   scope: CoroutineScope,
 ) {
   private val composerBefore = mutableMapOf<Uuid, String>()
-  private val failedWhileAway = mutableMapOf<Uuid, ReplyFailure>()
+  private val failedWhileAway = mutableMapOf<Uuid, ChatNote.ImpersonateFailed>()
 
   init {
     scope.launch {
@@ -48,17 +47,18 @@ internal class ComposerImpersonation(
       is LiveImpersonation.Failed -> {
         composerBefore[chatId]?.let(field::setTextAndPlaceCursorAtEnd)
         ended(chatId)
+        val note = ChatNote.ImpersonateFailed(live.failure, live.connection)
         if (composer.shows(chatId)) {
-          prompts.note.value = ChatNote.ImpersonateFailed(live.failure)
+          prompts.note.value = note
         } else {
-          failedWhileAway[chatId] = live.failure
+          failedWhileAway[chatId] = note
         }
       }
     }
   }
 
   fun shown(chatId: Uuid) {
-    failedWhileAway.remove(chatId)?.let { prompts.note.value = ChatNote.ImpersonateFailed(it) }
+    failedWhileAway.remove(chatId)?.let { prompts.note.value = it }
   }
 
   private fun ended(chatId: Uuid) {

@@ -11,6 +11,7 @@ import androidx.compose.ui.text.withStyle
 import dev.marzahn.gloriana.logic.contextlog.ContextLog
 import dev.marzahn.gloriana.logic.tokens.summed
 import dev.marzahn.gloriana.ui.chats.failureCopy
+import dev.marzahn.gloriana.ui.chats.restartCopy
 import dev.marzahn.gloriana.ui.components.PanelRow
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.log_dropped_messages
@@ -46,9 +47,11 @@ internal fun requestRows(page: LoggedPage): List<PanelRow> = listOfNotNull<Panel
 @Composable
 private fun FailedValue(page: LoggedPage) {
   val colors = GlorianaTheme.colors
-  val words = page.failureWords
   val request = page.log.summary.kind.failedRequest
-  val copy = failureCopy(words.failure, words.hadText, words.connection, request)
+  val copy = when (val words = page.failureWords) {
+    is LogFailureWords.Held -> failureCopy(words.failure, words.connection, words.hadText, request)
+    is LogFailureWords.AfterRestart -> restartCopy(words.connection, hadText = false, request)
+  }
   val failed = stringResource(Res.string.log_result_failed)
   val text = buildAnnotatedString {
     withStyle(SpanStyle(color = colors.dangerText)) { append(failed) }

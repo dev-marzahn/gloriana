@@ -26,7 +26,7 @@ class ContextLogViewModelTest {
   private val chatId = Uuid.random()
   private val stored = mutableMapOf<Uuid, MutableStateFlow<ContextLog?>>()
   private val model by lazy {
-    ContextLogViewModel({ id -> stored.getValue(id) }, { flowOf(LogFailureWords.AfterRestart) })
+    ContextLogViewModel({ id -> stored.getValue(id) }, { flowOf(LogFailureWords.AfterRestart()) })
   }
 
   @BeforeTest

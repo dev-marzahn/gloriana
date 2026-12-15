@@ -6,7 +6,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
-import dev.marzahn.gloriana.logic.connection.Connection
 import dev.marzahn.gloriana.ui.components.ButtonKind
 import dev.marzahn.gloriana.ui.components.GlorianaButton
 import dev.marzahn.gloriana.ui.components.InfoCard
@@ -123,11 +122,10 @@ internal fun NotDoneNote(note: ChatNote.NotDone, onDismiss: () -> Unit, onRetry:
 @Composable
 internal fun ImpersonateFailedNote(
   note: ChatNote.ImpersonateFailed,
-  connection: Connection?,
   onDismiss: () -> Unit,
   onRetry: () -> Unit,
 ) {
-  val copy = failureCopy(note.failure, hadText = false, connection, FailedRequest.Impersonate)
+  val copy = failureCopy(note.failure, note.connection, hadText = false, FailedRequest.Impersonate)
   NoteCard(onDismiss = onDismiss) {
     FailureWords(copy)
     RetryButton(onRetry)

@@ -1,13 +1,27 @@
 package dev.marzahn.gloriana.ui.chats
 
 import dev.marzahn.gloriana.logic.chat.Chat
+import dev.marzahn.gloriana.logic.connection.ApiFormat
 import dev.marzahn.gloriana.logic.connection.Connection
+import dev.marzahn.gloriana.logic.connection.ConnectionFields
 import dev.marzahn.gloriana.logic.generation.LiveImpersonation
+import dev.marzahn.gloriana.logic.keys.SealedSecret
 import dev.marzahn.gloriana.logic.rendering.storage.BlockKind
 import dev.marzahn.gloriana.logic.rendering.storage.RenderingTier
 import dev.marzahn.gloriana.ui.connections.PassphraseIntent
 import dev.marzahn.gloriana.ui.lorebooks.attach.ChatLorebooks
 import kotlin.uuid.Uuid
+
+internal fun testConnection(
+  name: String = "Host",
+  id: Uuid = Uuid.random(),
+  key: SealedSecret? = null,
+) = Connection(
+  id = id,
+  fields = ConnectionFields(name, ApiFormat.OpenAiChatCompletions, "https://api.example.com/v1", "gpt-4"),
+  key = key,
+  headers = emptyList(),
+)
 
 internal fun testChatPage(
   messages: List<ShownMessage> = emptyList(),

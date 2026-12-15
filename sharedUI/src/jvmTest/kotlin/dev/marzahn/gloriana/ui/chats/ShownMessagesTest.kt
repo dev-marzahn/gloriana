@@ -59,13 +59,18 @@ class ShownMessagesTest {
     assertEquals(3, shown.size)
   }
 
+  private val connection = testConnection()
+
+  private fun reason(failure: ReplyFailure) = FailureReason.Known(failure, connection)
+
   @Test
   fun aReplyThatFailedBeforeItWasStoredStillShowsItsFailure() {
-    val live = LiveReply.Failed(replyId, ReplyKind.Reply, ReplyFailure.NotSavedStorageFull, logId = null)
+    val failure = ReplyFailure.NotSavedStorageFull
+    val live = LiveReply.Failed(replyId, ReplyKind.Reply, failure, connection, logId = null)
 
     val shown = shownMessages(listOf(greeting, sent), live)
 
-    assertEquals(MessageLook.Failed(ReplyFailure.NotSavedStorageFull, logId = null), shown.last().look)
+    assertEquals(MessageLook.Failed(reason(failure), logId = null), shown.last().look)
   }
 
   @Test
@@ -127,7 +132,7 @@ class ShownMessagesTest {
 
     val shown = shownMessages(listOf(greeting, sent, reply), live = null).last()
 
-    assertEquals(SideFailure.NewSwipe(failure = null, logId = null), shown.sideFailure)
+    assertEquals(SideFailure.NewSwipe(FailureReason.AfterRestart, logId = null), shown.sideFailure)
     assertEquals(MessageLook.Complete, shown.look)
   }
 
@@ -140,7 +145,7 @@ class ShownMessagesTest {
 
     val shown = shownMessages(listOf(greeting, sent, reply), live = null).last()
 
-    assertEquals(MessageLook.Failed(failure = null, logId = logId), shown.look)
+    assertEquals(MessageLook.Failed(FailureReason.AfterRestart, logId = logId), shown.look)
   }
 
   @Test
@@ -150,7 +155,7 @@ class ShownMessagesTest {
 
     val shown = shownMessages(listOf(greeting, sent, reply), live = null).last()
 
-    assertEquals(SideFailure.NewSwipe(failure = null, logId = logId), shown.sideFailure)
+    assertEquals(SideFailure.NewSwipe(FailureReason.AfterRestart, logId = logId), shown.sideFailure)
   }
 
   @Test
@@ -187,14 +192,14 @@ class ShownMessagesTest {
     val logId = Uuid.random()
 
     fun failedAs(kind: ReplyKind) =
-      shownMessages(listOf(reply), LiveReply.Failed(reply.id, kind, failure, logId)).last()
+      shownMessages(listOf(reply), LiveReply.Failed(reply.id, kind, failure, connection, logId)).last()
     val swipe = failedAs(ReplyKind.Swipe)
     val continued = failedAs(ReplyKind.Continue)
 
     assertEquals(MessageLook.Complete, swipe.look)
     assertEquals("Mira looks up.", swipe.text)
-    assertEquals(SideFailure.NewSwipe(failure, logId), swipe.sideFailure)
-    assertEquals(SideFailure.Continue(failure, logId), continued.sideFailure)
+    assertEquals(SideFailure.NewSwipe(reason(failure), logId), swipe.sideFailure)
+    assertEquals(SideFailure.Continue(reason(failure), logId), continued.sideFailure)
   }
 
   @Test
@@ -204,13 +209,15 @@ class ShownMessagesTest {
       it.copy(shown = it.shown.copy(end = failedWithNoLog))
     }
     val newFailed = keptFailed.copy(shown = Swipe(1, "", "", failedWithNoLog))
-    val live = { message: ChatMessage -> LiveReply.Failed(message.id, ReplyKind.Swipe, failure, logId = null) }
+    val live = { message: ChatMessage ->
+      LiveReply.Failed(message.id, ReplyKind.Swipe, failure, connection, logId = null)
+    }
 
     val shownNew = shownMessages(listOf(newFailed), live(newFailed)).single()
     val shownKept = shownMessages(listOf(keptFailed), live(keptFailed), swipeShownWhenFailed = 0).single()
 
-    assertEquals(MessageLook.Failed(failure, logId = null) to null, shownNew.look to shownNew.sideFailure)
-    assertEquals(MessageLook.Failed(failure, logId = null) to null, shownKept.look to shownKept.sideFailure)
+    assertEquals(MessageLook.Failed(reason(failure), logId = null) to null, shownNew.look to shownNew.sideFailure)
+    assertEquals(MessageLook.Failed(reason(failure), logId = null) to null, shownKept.look to shownKept.sideFailure)
   }
 
   @Test
@@ -219,11 +226,11 @@ class ShownMessagesTest {
     val reply = stored(2, MessageRole.Character, "", swipes = 4, shownIndex = 2).let {
       it.copy(shown = it.shown.copy(end = failedWithNoLog))
     }
-    val live = LiveReply.Failed(reply.id, ReplyKind.Swipe, failure, logId = null)
+    val live = LiveReply.Failed(reply.id, ReplyKind.Swipe, failure, connection, logId = null)
 
     val shown = shownMessages(listOf(reply), live, swipeShownWhenFailed = 1).single()
 
-    assertEquals(MessageLook.Failed(failure = null, logId = null) to null, shown.look to shown.sideFailure)
+    assertEquals(MessageLook.Failed(FailureReason.AfterRestart, logId = null) to null, shown.look to shown.sideFailure)
   }
 
   @Test
@@ -234,17 +241,20 @@ class ShownMessagesTest {
 
     val shown = shownMessages(listOf(reply), live = null).single()
 
-    assertEquals(MessageLook.Failed(failure = null, logId = null) to null, shown.look to shown.sideFailure)
+    assertEquals(MessageLook.Failed(FailureReason.AfterRestart, logId = null) to null, shown.look to shown.sideFailure)
   }
 
   @Test
   fun goingBackToTheSwipeShownWhenTheNewOneFailedShowsTheFailureBesideItAgain() {
     val failure = ReplyFailure.NotSavedStorageFull
     val reply = stored(2, MessageRole.Character, "Mira looks up.", swipes = 4, shownIndex = 1)
-    val live = LiveReply.Failed(reply.id, ReplyKind.Swipe, failure, logId = null)
+    val live = LiveReply.Failed(reply.id, ReplyKind.Swipe, failure, connection, logId = null)
 
     val shown = shownMessages(listOf(reply), live, swipeShownWhenFailed = 1).single()
 
-    assertEquals(MessageLook.Complete to SideFailure.NewSwipe(failure, logId = null), shown.look to shown.sideFailure)
+    assertEquals(
+      MessageLook.Complete to SideFailure.NewSwipe(reason(failure), logId = null),
+      shown.look to shown.sideFailure,
+    )
   }
 }
