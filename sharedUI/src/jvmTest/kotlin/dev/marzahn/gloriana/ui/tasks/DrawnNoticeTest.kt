@@ -109,4 +109,40 @@ class DrawnNoticeTest {
       BackgroundNotice.ImportNeedsAnswer(ImportSource.TavoBackup).drawn(),
     )
   }
+
+  @Test
+  fun `a bulk import shows its source name, file progress and opens the app`() = runTest {
+    assertEquals(
+      DrawnNotice("Importing Cards", "2 of 5 files", progress, NoticeTap.App),
+      BackgroundNotice.Import(progress, replyChats = 0, source = ImportSource.Bulk("Cards")).drawn(),
+    )
+  }
+
+  @Test
+  fun `a bulk import reading before counts are known says Reading name with no bar`() = runTest {
+    assertEquals(
+      DrawnNotice("Importing Cards", "Reading Cards…", progress = null, NoticeTap.App),
+      BackgroundNotice.Import(
+        TaskProgress(done = 0, of = 0),
+        replyChats = 0,
+        source = ImportSource.Bulk("Cards"),
+      ).drawn(),
+    )
+  }
+
+  @Test
+  fun `a bulk import beside replies counts files and chats`() = runTest {
+    assertEquals(
+      "2 of 5 files, and replies in 2 chats",
+      BackgroundNotice.Import(progress, replyChats = 2, source = ImportSource.Bulk("Cards")).drawn().text,
+    )
+  }
+
+  @Test
+  fun `a bulk import waiting for an answer opens the app until the bulk screen exists`() = runTest {
+    assertEquals(
+      DrawnNotice("An import needs your answer", text = null, progress = null, NoticeTap.App),
+      BackgroundNotice.ImportNeedsAnswer(ImportSource.Bulk("Cards")).drawn(),
+    )
+  }
 }

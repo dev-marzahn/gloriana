@@ -9,8 +9,10 @@ All text is generated; no real chat content or personal data is included.
 
 - `sillytavern-data/`: a SillyTavern 1.19.1 data directory with `characters/`, `worlds/`, `OpenAI Settings/`,
   `User Avatars/`, `chats/`, `group chats/`, `groups/`, `themes/`, `settings.json`, `secrets.json`, and `manifest.json`.
-- `tavo-exports/`: per-item exports (Character Card PNG, Lorebook JSON, Preset JSON, Regex JSON, and a skipped theme
-  JSON) with `manifest.json`.
+- `tavo-exports/`: per-item exports (Character Card PNG, Lorebook JSON, Preset JSON, Regex JSON, and a synthetic
+  Tavo theme JSON `other-theme.json` carrying `tavoThemeVersion`, `themeName` and `accentHex` to exercise skipping
+  non-library per-item exports alongside SillyTavern's `main_text_color`/`blur_tint_color` theme JSONs) with
+  `manifest.json`.
 - `search-corpus/manifest.json`: declarative specification of 1,010 Character Cards (including CJK names and embedded
   Lorebooks), 30 Personas, 30 Lorebooks, 208 Chats (with and without Summaries), nested Folders, Tags, favourites, and
   expected query results.

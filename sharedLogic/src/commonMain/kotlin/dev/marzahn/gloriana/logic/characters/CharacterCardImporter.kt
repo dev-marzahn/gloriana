@@ -67,30 +67,38 @@ internal class CharacterCardImporter(
     hold.awaitRelease(item.name)
     return when (val read = readClosingOnCancel(item.read)) {
       is CardFileRead.Failed -> FileImportResult.Failed(read.reason)
-      is CardFileRead.Card -> read.card.use { card -> write(card, decide(card, item.name, filesLeft, answers)) }
+      is CardFileRead.Card -> read.card.use { card ->
+        val question = matchFor(card, item.name, filesLeft)
+        val decision = if (question == null) {
+          ImportDecision.New
+        } else {
+          when (answers.choiceFor(question)) {
+            AlreadyInLibraryChoice.Copy -> ImportDecision.Copy
+            AlreadyInLibraryChoice.Update -> ImportDecision.UpdateMatch
+            AlreadyInLibraryChoice.Cancel -> ImportDecision.LeaveOut
+          }
+        }
+        write(card, decision)
+      }
     }
   }
 
-  private suspend fun decide(
-    card: ImportedCard,
-    fileName: String,
-    filesLeft: Int,
-    answers: PickAnswers,
-  ): ImportDecision {
-    val match = readableMatch(card.parsed.fields) ?: return ImportDecision.New
-    val question = AlreadyInLibrary(
+  internal suspend fun matchFor(card: ImportedCard, fileName: String, filesLeft: Int): AlreadyInLibrary? {
+    val match = readableMatch(card.parsed.fields) ?: return null
+    return AlreadyInLibrary(
       fileName,
       match.summary,
       filesLeft,
       lorebooks = cardLorebooks.onUpdate(match.summary.id, kept = match.keptLorebook, fromFile = card.lorebook),
       fileHoldsNoFiles = card is ImportedCard.JsonOnly,
     )
-    return when (answers.choiceFor(question)) {
-      AlreadyInLibraryChoice.Copy -> ImportDecision.Copy
-      AlreadyInLibraryChoice.Update -> ImportDecision.UpdateMatch
-      AlreadyInLibraryChoice.Cancel -> ImportDecision.LeaveOut
-    }
   }
+
+  internal suspend fun commitCardAssets(card: ImportedCard): ImportFailure? =
+    commitAssets(card, problemLog)
+
+  internal suspend fun writeCommittedCard(card: ImportedCard, decision: ImportDecision): FileImportResult =
+    writeRows(card, decision)
 
   private suspend fun readableMatch(fields: CharacterFields): ReadableMatch? {
     val summary = dao.lastImportedMatch(matchKey(fields.name), matchKey(fields.creator))?.toSummary()
@@ -104,9 +112,14 @@ internal class CharacterCardImporter(
 
   private suspend fun write(card: ImportedCard, decision: ImportDecision): FileImportResult = when (decision) {
     ImportDecision.LeaveOut -> FileImportResult.LeftOut
-    ImportDecision.New -> saving(card) { FileImportResult.Imported(writes.insert(card.newCharacter()), copied = false) }
-    ImportDecision.Copy -> saving(card) { FileImportResult.Imported(writes.insert(card.newCharacter()), copied = true) }
-    ImportDecision.UpdateMatch -> saving(card) {
+    else -> commitAssets(card, problemLog)?.let { FileImportResult.Failed(it) } ?: writeRows(card, decision)
+  }
+
+  private suspend fun writeRows(card: ImportedCard, decision: ImportDecision): FileImportResult = when (decision) {
+    ImportDecision.LeaveOut -> FileImportResult.LeftOut
+    ImportDecision.New -> savingRows { FileImportResult.Imported(writes.insert(card.newCharacter()), copied = false) }
+    ImportDecision.Copy -> savingRows { FileImportResult.Imported(writes.insert(card.newCharacter()), copied = true) }
+    ImportDecision.UpdateMatch -> savingRows {
       when (val written = writes.replaceMatchOrInsert(card.parsed.fields, card::replacing, card::newCharacter)) {
         is CharacterWrite.Inserted -> FileImportResult.Imported(written.id, copied = false)
         is CharacterWrite.Replaced -> FileImportResult.Updated(written.id)
@@ -114,7 +127,7 @@ internal class CharacterCardImporter(
     }
   }
 
-  private suspend fun saving(card: ImportedCard, write: suspend () -> FileImportResult): FileImportResult =
+  private suspend fun savingRows(write: suspend () -> FileImportResult): FileImportResult =
     failingAs({ error ->
       val failure = if (error.isStorageFull()) {
         ImportFailure.StorageFull
@@ -124,12 +137,23 @@ internal class CharacterCardImporter(
       }
       FileImportResult.Failed(failure)
     }) {
-      withContext(Dispatchers.IO) { card.commit() }
       write()
     }
 }
 
 private class CardImportEntry(val name: String, val read: () -> CardFileRead)
+
+internal suspend fun commitAssets(card: ImportedCard, problemLog: ProblemLog): ImportFailure? = failingAs({ error ->
+  if (error.isStorageFull()) {
+    ImportFailure.StorageFull
+  } else {
+    problemLog.record("character import asset commit failed", error)
+    ImportFailure.CouldNotSave
+  }
+}) {
+  withContext(Dispatchers.IO) { card.commit() }
+  null
+}
 
 private suspend fun readClosingOnCancel(read: () -> CardFileRead): CardFileRead {
   var fileRead: CardFileRead? = null

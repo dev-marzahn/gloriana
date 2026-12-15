@@ -4,6 +4,7 @@ import dev.marzahn.gloriana.logic.characters.AlreadyInLibraryAnswer
 import dev.marzahn.gloriana.logic.characters.AlreadyInLibraryChoice
 import dev.marzahn.gloriana.logic.characters.CardFixtures
 import dev.marzahn.gloriana.logic.characters.DesktopPickedFile
+import dev.marzahn.gloriana.logic.importing.ImportOutcome
 import dev.marzahn.gloriana.logic.regexscripts.RegexPlacement
 import dev.marzahn.gloriana.logic.regexscripts.RegexSubstituteMode
 import dev.marzahn.gloriana.logic.regexscripts.storage.RegexScript
@@ -60,7 +61,7 @@ class TavoRegexImportTest {
     )
 
     val outcome = harness.importer().import(tbk, { error("unexpected duplicate") })
-    val report = assertIs<TavoBackupImportOutcome.Completed>(outcome).report
+    val report = assertIs<ImportOutcome.Completed<TavoBackupImportReport>>(outcome).report
 
     assertEquals(emptyList(), report.failed)
     val importedRegex = report.imported.filter { it.kind == TavoItemKind.RegexSet }
@@ -142,7 +143,7 @@ class TavoRegexImportTest {
     )
 
     val outcome = harness.importer().import(tbk, { error("unexpected duplicate") })
-    val report = assertIs<TavoBackupImportOutcome.Completed>(outcome).report
+    val report = assertIs<ImportOutcome.Completed<TavoBackupImportReport>>(outcome).report
 
     assertEquals(listOf("Valid Set"), report.imported.map { it.name })
     assertEquals(
@@ -208,7 +209,7 @@ class TavoRegexImportTest {
     }
 
     val outcome = harness.importer(dbOpener = failingOpener).import(tbk, { error("unexpected duplicate") })
-    val report = assertIs<TavoBackupImportOutcome.Completed>(outcome).report
+    val report = assertIs<ImportOutcome.Completed<TavoBackupImportReport>>(outcome).report
 
     assertEquals(
       listOf(TavoFailedItem("Broken Attachment Chat", TavoItemKind.Chat, TavoItemFailure.CouldNotSave)),
@@ -231,7 +232,7 @@ class TavoRegexImportTest {
       "first.tbk",
       CardFixtures.zip("backup_info.txt" to backupInfo(), "objectbox/data.mdb" to firstDb),
     )
-    val firstReport = assertIs<TavoBackupImportOutcome.Completed>(
+    val firstReport = assertIs<ImportOutcome.Completed<TavoBackupImportReport>>(
       harness.importer().import(firstTbk, { error("unexpected duplicate") }),
     ).report
     val existingSetId = firstReport.imported.first { it.kind == TavoItemKind.RegexSet }.id
@@ -247,7 +248,7 @@ class TavoRegexImportTest {
       "second.tbk",
       CardFixtures.zip("backup_info.txt" to backupInfo(), "objectbox/data.mdb" to secondDb),
     )
-    val secondReport = assertIs<TavoBackupImportOutcome.Completed>(
+    val secondReport = assertIs<ImportOutcome.Completed<TavoBackupImportReport>>(
       harness.importer().import(
         secondTbk,
         {

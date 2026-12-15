@@ -22,7 +22,7 @@ import dev.marzahn.gloriana.logic.presets.PresetImportFailure
 import dev.marzahn.gloriana.logic.presets.PresetSummary
 import dev.marzahn.gloriana.logic.storage.GlorianaDatabase
 import dev.marzahn.gloriana.logic.storage.MoveResult
-import dev.marzahn.gloriana.logic.tavo.TavoBackupImportState
+import dev.marzahn.gloriana.logic.importing.ImportTaskState
 import dev.marzahn.gloriana.ui.App
 import dev.marzahn.gloriana.ui.characters.CharacterImports
 import dev.marzahn.gloriana.ui.characters.FailedFile
@@ -162,7 +162,7 @@ class TavoReviewBlockersUiTest {
     try {
       val dummy = tempDir.resolve("dummy.json").apply { Files.write(this, byteArrayOf()) }
       assertTrue(tavoCoordinator.start(latchedFile("blocking.tbk", releaseTavo)))
-      assertTrue(tavoCoordinator.state.value is TavoBackupImportState.Running)
+      assertTrue(tavoCoordinator.state.value is ImportTaskState.Running)
 
       assertFalse(characterImports.start(listOf(DesktopPickedFile(dummy))))
       assertTrue(characterImports.state.value.running.isEmpty())

@@ -36,9 +36,11 @@ val BackgroundNotice.tap: NoticeTap
     is BackgroundNotice.Import -> when (source) {
       ImportSource.Characters -> NoticeTap.Characters
       ImportSource.TavoBackup -> NoticeTap.TavoImport
+      is ImportSource.Bulk -> NoticeTap.App
     }
     is BackgroundNotice.ImportNeedsAnswer -> when (source) {
       ImportSource.Characters -> NoticeTap.ImportQuestion
       ImportSource.TavoBackup -> NoticeTap.TavoImport
+      is ImportSource.Bulk -> NoticeTap.App
     }
   }

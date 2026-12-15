@@ -54,6 +54,15 @@ class CharacterRepository internal constructor(
     listener: ImportStatusListener = ImportStatusListener { _, _ -> },
   ): List<FileImportResult> = importer.importCards(cards, alreadyInLibrary, listener)
 
+  internal suspend fun matchFor(card: ImportedCard, fileName: String, filesLeft: Int): AlreadyInLibrary? =
+    importer.matchFor(card, fileName, filesLeft)
+
+  internal suspend fun commitCardAssets(card: ImportedCard): ImportFailure? =
+    importer.commitCardAssets(card)
+
+  internal suspend fun writeCommittedCard(card: ImportedCard, decision: ImportDecision): FileImportResult =
+    importer.writeCommittedCard(card, decision)
+
   suspend fun export(id: Uuid, format: CardFormat, destination: ExportDestination): ExportResult {
     val rows = dao.rows(id) ?: return ExportResult.CharacterGone
     val exportTags = tags.tagNamesOf(LibraryItemKind.Character, id)

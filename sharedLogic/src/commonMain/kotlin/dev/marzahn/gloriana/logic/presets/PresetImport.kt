@@ -35,6 +35,8 @@ class PresetImport internal constructor(private val writes: PresetWrites, privat
     }
   }
 
+  internal suspend fun importRead(name: String, read: PresetFileRead.Read): PresetImportResult = stored(name, read)
+
   internal suspend fun importContent(name: String, content: PresetContent): PresetImportResult = stored(
     name = name,
     read = PresetFileRead.Read(

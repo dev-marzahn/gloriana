@@ -24,8 +24,9 @@ import dev.marzahn.gloriana.logic.settings.StartTabFailure
 import dev.marzahn.gloriana.logic.settings.StartTabs
 import dev.marzahn.gloriana.logic.shortcuts.ShortcutButton
 import dev.marzahn.gloriana.logic.shortcuts.ShortcutButtons
+import dev.marzahn.gloriana.logic.importing.ImportOutcome
+import dev.marzahn.gloriana.logic.importing.ImportTaskState
 import dev.marzahn.gloriana.logic.tavo.TavoBackupImportOutcome
-import dev.marzahn.gloriana.logic.tavo.TavoBackupImportState
 import dev.marzahn.gloriana.ui.connections.ConnectionCommands
 import dev.marzahn.gloriana.ui.connections.ConnectionSessions
 import dev.marzahn.gloriana.ui.connections.PassphraseIntent
@@ -337,13 +338,13 @@ private fun ShortcutButtons.count(): Flow<Int?> =
 private fun TavoImportCoordinator.rowState(): Flow<TavoImportRowState> =
   combine(state, otherImportRunning) { current, otherRunning ->
     when (current) {
-      TavoBackupImportState.Idle -> if (otherRunning) TavoImportRowState.Disabled else TavoImportRowState.Idle
-      is TavoBackupImportState.Running -> if (current.reading || current.progress.of == 0) {
+      ImportTaskState.Idle -> if (otherRunning) TavoImportRowState.Disabled else TavoImportRowState.Idle
+      is ImportTaskState.Running -> if (current.reading || current.progress.of == 0) {
         TavoImportRowState.Reading
       } else {
         TavoImportRowState.Running(current.progress.done, current.progress.of)
       }
-      is TavoBackupImportState.Finished -> when (val report = current.outcome.reportOrNull()) {
+      is ImportTaskState.Finished -> when (val report = current.outcome.reportOrNull()) {
         null -> TavoImportRowState.FinishedFailed
         else -> TavoImportRowState.Finished(report.imported.size, report.skipped.size, report.failed.size)
       }
@@ -351,9 +352,9 @@ private fun TavoImportCoordinator.rowState(): Flow<TavoImportRowState> =
   }
 
 private fun TavoBackupImportOutcome.reportOrNull() = when (this) {
-  is TavoBackupImportOutcome.Completed -> report
-  is TavoBackupImportOutcome.Cut -> report
-  is TavoBackupImportOutcome.Failed -> null
+  is ImportOutcome.Completed -> report
+  is ImportOutcome.Cut -> report
+  is ImportOutcome.Failed -> null
 }
 
 private fun ConnectionsList.holding(findings: KeyFindings): Int? = when (this) {

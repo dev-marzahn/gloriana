@@ -343,25 +343,21 @@ class ImportSearchFixturesTest {
   fun bulk500ZipHas500UniqueCharacterCards() = runTest {
     val manifest = ImportSearchFixtures.bulk500Manifest()
     assertEquals(EXPECTED_BULK_COUNT, manifest.count)
+    val zipPath = ImportSearchFixtures.bulk500ZipPath()
+    assertTrue(Files.size(zipPath) >= 250_000_000L, "Expected ~300 MB PNG zip, got ${Files.size(zipPath)} bytes")
     val cards = ImportSearchFixtures.bulk500Cards()
     assertEquals(EXPECTED_BULK_COUNT, cards.size)
     assertEquals(EXPECTED_BULK_COUNT, cards.map { it.name to it.creator }.toSet().size)
+    assertTrue(cards.all { it.fileName.endsWith(".png") })
 
-    val zipBytes = ImportSearchFixtures.bulk500ZipBytes()
-    val entryNames = mutableListOf<String>()
-    ZipInputStream(ByteArrayInputStream(zipBytes)).use { zis ->
-      var entry = zis.nextEntry
-      while (entry != null) {
-        entryNames += entry.name
-        entry = zis.nextEntry
-      }
-    }
-    assertEquals(EXPECTED_BULK_COUNT, entryNames.size)
-
-    CharacterLibrary(directory.resolve("bulk-sample")).use { library ->
-      listOf(cards.first(), cards.last()).forEach { card ->
-        val imported = library.importedCharacter(CorpusFile(card.fileName, card.jsonBytes))
-        assertEquals(card.name, imported.fields.name)
+    java.util.zip.ZipFile(zipPath.toFile()).use { zip ->
+      assertEquals(EXPECTED_BULK_COUNT, zip.size())
+      CharacterLibrary(directory.resolve("bulk-sample")).use { library ->
+        listOf(cards.first(), cards.last()).forEach { card ->
+          val pngBytes = zip.getInputStream(zip.getEntry(card.fileName)).use { it.readBytes() }
+          val imported = library.importedCharacter(CorpusFile(card.fileName, pngBytes))
+          assertEquals(card.name, imported.fields.name)
+        }
       }
     }
   }

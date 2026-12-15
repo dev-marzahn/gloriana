@@ -28,7 +28,8 @@ import dev.marzahn.gloriana.logic.characters.CharacterRepository
 import dev.marzahn.gloriana.logic.characters.DesktopPickedFile
 import dev.marzahn.gloriana.logic.files.OpenedFile
 import dev.marzahn.gloriana.logic.files.PickedFile
-import dev.marzahn.gloriana.logic.tavo.TavoBackupImportOutcome
+import dev.marzahn.gloriana.logic.importing.ImportOutcome
+import dev.marzahn.gloriana.logic.importing.ImportTaskState
 import dev.marzahn.gloriana.logic.tavo.TavoBackupImportReport
 import dev.marzahn.gloriana.logic.tavo.TavoBackupImportState
 import dev.marzahn.gloriana.logic.tavo.TavoBackupProblem
@@ -141,9 +142,9 @@ class TavoImportUiTest {
         assertTrue(onAllNodes(hasText("Reading the backup…")).fetchSemanticsNodes().isNotEmpty())
 
         tapDestination(Res.string.destination_chats)
-        assertTrue(coordinator.state.value is TavoBackupImportState.Running)
+        assertTrue(coordinator.state.value is ImportTaskState.Running)
         releaseOpen.countDown()
-        waitUntil(timeoutMillis = WAIT_MILLIS) { coordinator.state.value is TavoBackupImportState.Finished }
+        waitUntil(timeoutMillis = WAIT_MILLIS) { coordinator.state.value is ImportTaskState.Finished }
 
         tapDestination(Res.string.destination_settings)
         waitFor(hasScrollToNodeAction())
@@ -244,9 +245,10 @@ class TavoImportUiTest {
         "other.tbk isn't a Tavo backup.",
       )
       assertStateFailure(
-        TavoBackupImportState.Finished(
-          fileName = "huge.tbk",
-          outcome = TavoBackupImportOutcome.Failed(TavoBackupProblem.NotEnoughStorage(TWO_GIB)),
+        ImportTaskState.Finished(
+          sourceName = "huge.tbk",
+          meta = Unit,
+          outcome = ImportOutcome.Failed(TavoBackupProblem.NotEnoughStorage(TWO_GIB)),
         ),
         "There isn't enough storage to read huge.tbk.",
         "2.0 GB",
@@ -272,8 +274,9 @@ class TavoImportUiTest {
   fun mediumWidthRunningAndFailurePagesStartOnTheGutter() {
     runComposeUiTest {
       setTavoImport(
-        TavoBackupImportState.Running(
-          fileName = "medium.tbk",
+        ImportTaskState.Running(
+          sourceName = "medium.tbk",
+          meta = Unit,
           reading = true,
           progress = TaskProgress(done = 0, of = 0),
           kinds = emptyList(),
@@ -286,9 +289,10 @@ class TavoImportUiTest {
     }
     runComposeUiTest {
       setTavoImport(
-        TavoBackupImportState.Finished(
-          fileName = "broken.tbk",
-          outcome = TavoBackupImportOutcome.Failed(TavoBackupProblem.Damaged),
+        ImportTaskState.Finished(
+          sourceName = "broken.tbk",
+          meta = Unit,
+          outcome = ImportOutcome.Failed(TavoBackupProblem.Damaged),
         ),
         widthClass = WidthClass.Medium,
         width = 750.dp,
@@ -424,7 +428,7 @@ class TavoImportUiTest {
     width: Dp? = null,
     detailColumnInset: Dp = 0.dp,
   ) = setTavoImport(
-    TavoBackupImportState.Finished(fileName, TavoBackupImportOutcome.Completed(report)),
+    ImportTaskState.Finished(fileName, Unit, ImportOutcome.Completed(report)),
     widthClass,
     width,
     detailColumnInset,
@@ -433,7 +437,7 @@ class TavoImportUiTest {
   private fun assertFileFailure(coordinator: TavoImportCoordinator, file: Path, expectedText: String) {
     runComposeUiTest {
       assertTrue(coordinator.start(DesktopPickedFile(file)))
-      waitUntil(timeoutMillis = WAIT_MILLIS) { coordinator.state.value is TavoBackupImportState.Finished }
+      waitUntil(timeoutMillis = WAIT_MILLIS) { coordinator.state.value is ImportTaskState.Finished }
     }
     assertStateFailure(coordinator.state.value, expectedText, "Choose another file")
   }

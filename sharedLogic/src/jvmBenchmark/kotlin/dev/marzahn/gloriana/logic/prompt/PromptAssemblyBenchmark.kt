@@ -7,7 +7,7 @@ import dev.marzahn.gloriana.logic.characters.Pronouns
 import dev.marzahn.gloriana.logic.chat.ChatMessage
 import dev.marzahn.gloriana.logic.chat.MessageRole
 import dev.marzahn.gloriana.logic.chat.Swipe
-import dev.marzahn.gloriana.logic.chat.SwipeState
+import dev.marzahn.gloriana.logic.chat.SwipeEnd
 import dev.marzahn.gloriana.logic.connection.ApiFormat
 import dev.marzahn.gloriana.logic.connection.ConnectionFields
 import dev.marzahn.gloriana.logic.lorebook.AppliedLorebook
@@ -20,6 +20,7 @@ import dev.marzahn.gloriana.logic.lorebook.LorebookEntry
 import dev.marzahn.gloriana.logic.lorebook.LorebookEntryFields
 import dev.marzahn.gloriana.logic.lorebook.LorebookScope
 import dev.marzahn.gloriana.logic.personas.PersonaInPrompt
+import dev.marzahn.gloriana.logic.presets.ContinuePostfix
 import dev.marzahn.gloriana.logic.presets.EntryPlacement
 import dev.marzahn.gloriana.logic.presets.EntryRole
 import dev.marzahn.gloriana.logic.presets.PresetContent
@@ -123,9 +124,9 @@ private fun message(index: Int) = ChatMessage(
   role = if (index % 2 == 0) MessageRole.User else MessageRole.Character,
   speakingCharacterId = null,
   hidden = false,
-  shown = Swipe(0, messageText(index), "", SwipeState.Complete),
+  shown = Swipe(0, messageText(index), "", SwipeEnd.Complete),
   swipeCount = 1,
-  newSwipeFailed = false,
+  failedNewSwipe = null,
 )
 
 @State(Scope.Benchmark)
@@ -149,7 +150,7 @@ class PromptAssemblyBenchmark {
     ),
     Pronouns.None,
     PersonaInPrompt("Sam", "{{user}} is a sailor.", Pronouns.None),
-    PresetContent((0 until PRESET_ENTRIES).map(::presetEntry), WrapperPrompts.Defaults),
+    PresetContent((0 until PRESET_ENTRIES).map(::presetEntry), WrapperPrompts.Defaults, ContinuePostfix.Space),
     lorebooks(),
     cast = ChatCast.Empty,
   )

@@ -28,10 +28,13 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.marzahn.gloriana.logic.characters.AlreadyInLibraryAnswer
+import dev.marzahn.gloriana.logic.importing.ImportOutcome
+import dev.marzahn.gloriana.logic.importing.ImportTaskState
 import dev.marzahn.gloriana.logic.tavo.TavoBackupImportOutcome
-import dev.marzahn.gloriana.logic.tavo.TavoBackupImportState
+import dev.marzahn.gloriana.logic.tavo.TavoBackupImportReport
 import dev.marzahn.gloriana.logic.tavo.TavoBackupProblem
 import dev.marzahn.gloriana.logic.tavo.TavoItemFailure
+import dev.marzahn.gloriana.logic.tavo.TavoItemKind
 import dev.marzahn.gloriana.logic.tavo.TavoKindProgress
 import dev.marzahn.gloriana.ui.components.DetailPage
 import dev.marzahn.gloriana.ui.components.InfoBox
@@ -106,8 +109,8 @@ internal fun TavoImportContent(
 ) {
   val latestOnBack by rememberUpdatedState(onBack)
   when (val importState = state.importState) {
-    TavoBackupImportState.Idle -> LaunchedEffect(Unit) { latestOnBack() }
-    is TavoBackupImportState.Running -> {
+    ImportTaskState.Idle -> LaunchedEffect(Unit) { latestOnBack() }
+    is ImportTaskState.Running -> {
       RunningTavoImportPage(
         running = importState,
         backgroundRefused = state.backgroundRefused,
@@ -118,13 +121,13 @@ internal fun TavoImportContent(
         AlreadyInLibrarySheet(question, onAnswer)
       }
     }
-    is TavoBackupImportState.Finished -> when (val outcome = importState.outcome) {
-      is TavoBackupImportOutcome.Completed,
-      is TavoBackupImportOutcome.Cut,
+    is ImportTaskState.Finished -> when (val outcome = importState.outcome) {
+      is ImportOutcome.Completed,
+      is ImportOutcome.Cut,
       -> {
         val (report, interruption) = outcome.reportAndInterruption()
         TavoImportResultContent(
-          fileName = importState.fileName,
+          fileName = importState.sourceName,
           report = report,
           interruption = interruption,
           otherImportRunning = state.otherImportRunning,
@@ -133,8 +136,8 @@ internal fun TavoImportContent(
           modifier = modifier,
         )
       }
-      is TavoBackupImportOutcome.Failed -> WholeFailurePage(
-        fileName = importState.fileName,
+      is ImportOutcome.Failed -> WholeFailurePage(
+        fileName = importState.sourceName,
         problem = outcome.problem,
         otherImportRunning = state.otherImportRunning,
         onBack = onBack,
@@ -145,19 +148,16 @@ internal fun TavoImportContent(
   }
 }
 
-private fun TavoBackupImportOutcome.reportAndInterruption(): Pair<
-  dev.marzahn.gloriana.logic.tavo.TavoBackupImportReport,
-  ImportInterruption,
-  > {
+private fun TavoBackupImportOutcome.reportAndInterruption(): Pair<TavoBackupImportReport, ImportInterruption> {
   val report = when (this) {
-    is TavoBackupImportOutcome.Completed -> report
-    is TavoBackupImportOutcome.Cut -> report
-    is TavoBackupImportOutcome.Failed -> error("Expected report outcome")
+    is ImportOutcome.Completed -> report
+    is ImportOutcome.Cut -> report
+    is ImportOutcome.Failed -> error("Expected report outcome")
   }
   val timeoutCount = report.failed.count { it.reason == TavoItemFailure.BackgroundTimeRanOut }
   val storageCount = report.failed.count { it.reason == TavoItemFailure.StorageFull }
   val interruption = when {
-    this is TavoBackupImportOutcome.Cut && timeoutCount > 0 -> ImportInterruption.BackgroundTimedOut(timeoutCount)
+    this is ImportOutcome.Cut && timeoutCount > 0 -> ImportInterruption.BackgroundTimedOut(timeoutCount)
     storageCount > 0 -> ImportInterruption.StorageRanOut(storageCount)
     else -> ImportInterruption.None
   }
@@ -166,7 +166,7 @@ private fun TavoBackupImportOutcome.reportAndInterruption(): Pair<
 
 @Composable
 private fun RunningTavoImportPage(
-  running: TavoBackupImportState.Running,
+  running: ImportTaskState.Running<Unit, TavoItemKind>,
   backgroundRefused: Boolean,
   onBack: () -> Unit,
   modifier: Modifier = Modifier,
@@ -175,7 +175,7 @@ private fun RunningTavoImportPage(
     PageBack(stringResource(Res.string.destination_settings), onBack),
     modifier.padding(horizontal = LocalDetailColumnInset.current),
   ) {
-    PageTitle(stringResource(Res.string.tavo_import_page_running), intro = running.fileName)
+    PageTitle(stringResource(Res.string.tavo_import_page_running), intro = running.sourceName)
     if (backgroundRefused) {
       InfoBox(Res.drawable.ic_info_20, Res.string.tavo_import_background_refused, liveRegion = LiveRegionMode.Polite)
     }
@@ -188,7 +188,7 @@ private fun RunningTavoImportPage(
 }
 
 @Composable
-private fun ProgressSection(running: TavoBackupImportState.Running) {
+private fun ProgressSection(running: ImportTaskState.Running<Unit, TavoItemKind>) {
   val spacing = GlorianaTheme.spacing
   val colors = GlorianaTheme.colors
   val done = running.progress.done

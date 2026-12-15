@@ -5,9 +5,12 @@ import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import java.io.ByteArrayInputStream
+import java.io.DataInputStream
 import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.Paths
+import java.util.Base64
+import java.util.zip.ZipFile
 import java.util.zip.ZipInputStream
 
 private const val RESOURCE_ROOT = "/importSearchFixtures"
@@ -74,11 +77,11 @@ object ImportSearchFixtures {
   fun bulk500Manifest(): Bulk500Manifest =
     Json.decodeFromString(Files.readString(rootDir.resolve("bulk-500/manifest.json")))
 
-  fun bulk500ZipBytes(): ByteArray =
-    Files.readAllBytes(generatedBundleDir.resolve("bulk-500").resolve(bulk500Manifest().zipFileName))
+  fun bulk500ZipPath(): Path =
+    generatedBundleDir.resolve("bulk-500").resolve(bulk500Manifest().zipFileName)
 
   fun bulk500Cards(): List<GeneratedCardEntry> =
-    readCardsFromZip(bulk500ZipBytes())
+    readCardsFromZipFile(bulk500ZipPath())
 
   fun searchCorpusCards(): List<GeneratedCardEntry> =
     readCardsFromZip(Files.readAllBytes(generatedBundleDir.resolve("search-corpus/characters.zip")))
@@ -86,35 +89,91 @@ object ImportSearchFixtures {
   fun searchCorpusChats(): List<SearchChatSpec> =
     Json.decodeFromString(Files.readString(generatedBundleDir.resolve("search-corpus/chats.json")))
 
+  private fun readCardsFromZipFile(zipPath: Path): List<GeneratedCardEntry> {
+    val cards = mutableListOf<GeneratedCardEntry>()
+    ZipFile(zipPath.toFile()).use { zip ->
+      val entries = zip.entries()
+      while (entries.hasMoreElements()) {
+        val entry = entries.nextElement()
+        if (entry.isDirectory) continue
+        val jsonBytes = if (entry.name.endsWith(".png", ignoreCase = true)) {
+          zip.getInputStream(entry).use { extractCcv3JsonFromPng(it) }
+        } else {
+          zip.getInputStream(entry).use { it.readBytes() }
+        }
+        cards += parseGeneratedCardEntry(entry.name, jsonBytes)
+      }
+    }
+    return cards
+  }
+
   private fun readCardsFromZip(zipBytes: ByteArray): List<GeneratedCardEntry> {
     val cards = mutableListOf<GeneratedCardEntry>()
     ZipInputStream(ByteArrayInputStream(zipBytes)).use { zis ->
       var entry = zis.nextEntry
       while (entry != null) {
         if (!entry.isDirectory) {
-          val bytes = zis.readBytes()
-          val data = Json.parseToJsonElement(bytes.decodeToString()).jsonObject.getValue("data").jsonObject
-          val book = data["character_book"]?.jsonObject
-          val bookEntries = book?.get("entries")?.jsonArray?.map { it.jsonObject }.orEmpty()
-          cards += GeneratedCardEntry(
-            fileName = entry.name,
-            name = data.getValue("name").jsonPrimitive.content,
-            creator = data.getValue("creator").jsonPrimitive.content,
-            description = data.getValue("description").jsonPrimitive.content,
-            creatorNotes = data.getValue("creator_notes").jsonPrimitive.content,
-            tags = data.getValue("tags").jsonArray.map { it.jsonPrimitive.content },
-            hasEmbeddedLorebook = book != null,
-            embeddedLorebookName = book?.get("name")?.jsonPrimitive?.content,
-            embeddedLorebookKeys = bookEntries.flatMap { bookEntry ->
-              bookEntry.getValue("keys").jsonArray.map { it.jsonPrimitive.content }
-            },
-            embeddedLorebookContent = bookEntries.singleOrNull()?.get("content")?.jsonPrimitive?.content,
-            jsonBytes = bytes,
-          )
+          cards += parseGeneratedCardEntry(entry.name, zis.readBytes())
         }
         entry = zis.nextEntry
       }
     }
     return cards
+  }
+
+  private fun parseGeneratedCardEntry(fileName: String, jsonBytes: ByteArray): GeneratedCardEntry {
+    val data = Json.parseToJsonElement(jsonBytes.decodeToString()).jsonObject.getValue("data").jsonObject
+    val book = data["character_book"]?.jsonObject
+    val bookEntries = book?.get("entries")?.jsonArray?.map { it.jsonObject }.orEmpty()
+    return GeneratedCardEntry(
+      fileName = fileName,
+      name = data.getValue("name").jsonPrimitive.content,
+      creator = data.getValue("creator").jsonPrimitive.content,
+      description = data.getValue("description").jsonPrimitive.content,
+      creatorNotes = data.getValue("creator_notes").jsonPrimitive.content,
+      tags = data.getValue("tags").jsonArray.map { it.jsonPrimitive.content },
+      hasEmbeddedLorebook = book != null,
+      embeddedLorebookName = book?.get("name")?.jsonPrimitive?.content,
+      embeddedLorebookKeys = bookEntries.flatMap { bookEntry ->
+        bookEntry.getValue("keys").jsonArray.map { it.jsonPrimitive.content }
+      },
+      embeddedLorebookContent = bookEntries.singleOrNull()?.get("content")?.jsonPrimitive?.content,
+      jsonBytes = jsonBytes,
+    )
+  }
+
+  private fun extractCcv3JsonFromPng(stream: java.io.InputStream): ByteArray {
+    val data = DataInputStream(stream)
+    val sig = ByteArray(8)
+    data.readFully(sig)
+    while (true) {
+      val length = data.readInt()
+      val type = ByteArray(4).also { data.readFully(it) }.decodeToString()
+      if (type == "tEXt") {
+        val payload = ByteArray(length).also { data.readFully(it) }
+        data.readInt()
+        val sep = payload.indexOf(0)
+        if (sep > 0 && payload.decodeToString(0, sep) == "ccv3") {
+          val base64 = payload.decodeToString(sep + 1, payload.size)
+          return Base64.getDecoder().decode(base64)
+        }
+      } else {
+        skipFully(data, length.toLong() + 4L)
+        if (type == "IEND") error("PNG has no ccv3 chunk")
+      }
+    }
+  }
+
+  private fun skipFully(stream: DataInputStream, bytes: Long) {
+    var remaining = bytes
+    while (remaining > 0) {
+      val skipped = stream.skip(remaining)
+      if (skipped <= 0) {
+        if (stream.read() < 0) error("Unexpected EOF in PNG")
+        remaining--
+      } else {
+        remaining -= skipped
+      }
+    }
   }
 }

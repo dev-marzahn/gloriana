@@ -12,6 +12,7 @@ import dev.marzahn.gloriana.logic.characters.ImportHold
 import dev.marzahn.gloriana.logic.characters.StoredCharacter
 import dev.marzahn.gloriana.logic.chat.MessageRole
 import dev.marzahn.gloriana.logic.files.CorpusFile
+import dev.marzahn.gloriana.logic.importing.ImportOutcome
 import dev.marzahn.gloriana.logic.lorebook.AttachTarget
 import dev.marzahn.gloriana.logic.lorebook.DepthRole
 import dev.marzahn.gloriana.logic.lorebook.EntryPosition
@@ -78,7 +79,7 @@ class TavoObjectBoxImportTest {
     )
 
     val outcome = harness.importer().import(tbk, { error("unexpected duplicate") })
-    val report = assertIs<TavoBackupImportOutcome.Completed>(outcome).report
+    val report = assertIs<ImportOutcome.Completed<TavoBackupImportReport>>(outcome).report
     assertEquals(emptyList(), report.failed)
     assertEquals(emptyList(), report.skipped)
     assertEquals(3, report.imported.count { it.kind == TavoItemKind.Character })
@@ -100,7 +101,7 @@ class TavoObjectBoxImportTest {
     )
 
     val outcome = harness.importer().import(tbk, { error("unexpected duplicate") })
-    val report = assertIs<TavoBackupImportOutcome.Completed>(outcome).report
+    val report = assertIs<ImportOutcome.Completed<TavoBackupImportReport>>(outcome).report
     assertEquals(listOf("Traveler"), report.imported.map { it.name })
   }
 
@@ -125,7 +126,7 @@ class TavoObjectBoxImportTest {
     )
 
     val outcome = harness.importer().import(tbk, { error("unexpected duplicate") })
-    val report = assertIs<TavoBackupImportOutcome.Completed>(outcome).report
+    val report = assertIs<ImportOutcome.Completed<TavoBackupImportReport>>(outcome).report
     assertEquals(emptyList(), report.failed)
     assertEquals(setOf("Wren", "Bram", "Cora", "Dax"), report.imported.map { it.name }.toSet())
 
@@ -172,7 +173,7 @@ class TavoObjectBoxImportTest {
       ),
     )
 
-    val first = assertIs<TavoBackupImportOutcome.Completed>(
+    val first = assertIs<ImportOutcome.Completed<TavoBackupImportReport>>(
       harness.importer().import(tbk, { error("unexpected duplicate") }),
     ).report
     assertEquals(emptyList(), first.failed)
@@ -191,7 +192,7 @@ class TavoObjectBoxImportTest {
     assertEquals("Keep my note", updatedNoPic.fields.personaNote)
     assertEquals(existingAvatar, harness.chats.personas.stored(hasPic.id).fields.avatar)
 
-    val second = assertIs<TavoBackupImportOutcome.Completed>(
+    val second = assertIs<ImportOutcome.Completed<TavoBackupImportReport>>(
       harness.importer().import(tbk, { error("unexpected duplicate") }),
     ).report
     assertEquals(emptyList(), second.failed)
@@ -211,7 +212,7 @@ class TavoObjectBoxImportTest {
     )
 
     val outcome = harness.importer().import(tbk, { error("unexpected duplicate") })
-    val report = assertIs<TavoBackupImportOutcome.Completed>(outcome).report
+    val report = assertIs<ImportOutcome.Completed<TavoBackupImportReport>>(outcome).report
     assertEquals(emptyList(), report.failed)
 
     val defaultsAfter = harness.chats.repository.newChatDefaults()
@@ -241,7 +242,7 @@ class TavoObjectBoxImportTest {
     )
 
     val outcome = harness.importer().import(tbk, { error("unexpected duplicate") })
-    val report = assertIs<TavoBackupImportOutcome.Completed>(outcome).report
+    val report = assertIs<ImportOutcome.Completed<TavoBackupImportReport>>(outcome).report
     assertEquals(setOf("GoodBook", "GoodPreset"), report.imported.map { it.name }.toSet())
     assertEquals(
       listOf(
@@ -309,7 +310,7 @@ class TavoObjectBoxImportTest {
       CardFixtures.zip("backup_info.txt" to backupInfo(), "objectbox/data.mdb" to badPageSize2048),
     )
     assertEquals(
-      TavoBackupImportOutcome.Failed(TavoBackupProblem.UnsupportedPageSize(2048)),
+      ImportOutcome.Failed(TavoBackupProblem.UnsupportedPageSize(2048)),
       harness.importer().import(tbk2048, { error("unexpected duplicate") }),
     )
 
@@ -319,7 +320,7 @@ class TavoObjectBoxImportTest {
       CardFixtures.zip("backup_info.txt" to backupInfo(), "objectbox/data.mdb" to badPageSize12288),
     )
     assertEquals(
-      TavoBackupImportOutcome.Failed(TavoBackupProblem.UnsupportedPageSize(12288)),
+      ImportOutcome.Failed(TavoBackupProblem.UnsupportedPageSize(12288)),
       harness.importer().import(tbk12288, { error("unexpected duplicate") }),
     )
 
@@ -336,7 +337,7 @@ class TavoObjectBoxImportTest {
       { error("unexpected duplicate") },
     )
     val notEnough = assertIs<TavoBackupProblem.NotEnoughStorage>(
-      assertIs<TavoBackupImportOutcome.Failed>(lowSpaceOutcome).problem,
+      assertIs<ImportOutcome.Failed<TavoBackupImportReport, TavoBackupProblem>>(lowSpaceOutcome).problem,
     )
     assertTrue(notEnough.neededBytes > validDb.size)
 
@@ -345,7 +346,7 @@ class TavoObjectBoxImportTest {
       CardFixtures.zip("backup_info.txt" to backupInfo(), "objectbox/data.mdb" to ByteArray(8192)),
     )
     assertEquals(
-      TavoBackupImportOutcome.Failed(TavoBackupProblem.Damaged),
+      ImportOutcome.Failed(TavoBackupProblem.Damaged),
       harness.importer().import(corruptTbk, { error("unexpected duplicate") }),
     )
 
@@ -396,7 +397,7 @@ class TavoObjectBoxImportTest {
       tbk,
       { error("unexpected duplicate") },
     )
-    assertEquals(TavoBackupImportOutcome.Failed(TavoBackupProblem.Damaged), outcome)
+    assertEquals(ImportOutcome.Failed(TavoBackupProblem.Damaged), outcome)
   }
 
   private suspend fun assertUnknownSpaceStillImports(
@@ -416,7 +417,7 @@ class TavoObjectBoxImportTest {
       tbk,
       { error("unexpected duplicate") },
     )
-    val report = assertIs<TavoBackupImportOutcome.Completed>(outcome).report
+    val report = assertIs<ImportOutcome.Completed<TavoBackupImportReport>>(outcome).report
     assertEquals(1, report.imported.size)
     assertEquals(personaName, report.imported.single().name)
     assertTrue(harness.chats.personas.repository.personas().first().any { it.fields.name == personaName })
@@ -546,7 +547,7 @@ class TavoObjectBoxImportTest {
       tbk,
       { AlreadyInLibraryAnswer(AlreadyInLibraryChoice.Cancel, forTheRestOfThePick = true) },
     )
-    val secondReport = assertIs<TavoBackupImportOutcome.Completed>(secondOutcome).report
+    val secondReport = assertIs<ImportOutcome.Completed<TavoBackupImportReport>>(secondOutcome).report
     assertEquals(emptyList(), secondReport.imported)
     assertEquals(emptyList(), secondReport.failed)
     val skippedKinds = secondReport.skipped.associate { it.kind to it.reason }
