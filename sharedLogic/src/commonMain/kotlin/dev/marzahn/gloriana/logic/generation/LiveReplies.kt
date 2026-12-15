@@ -124,7 +124,40 @@ internal class LeftOutSummaries : SummaryLeftOutEvents {
   }
 }
 
-internal class LiveReplies(val leftOut: LeftOutSummaries = LeftOutSummaries()) : SummaryLeftOutEvents by leftOut {
+private data class HeldSwipeFailure(val messageId: Uuid, val failure: HeldFailure)
+
+internal class HeldFailures {
+  private val state = MutableStateFlow<Map<Uuid, Map<Uuid, HeldSwipeFailure>>>(emptyMap())
+
+  fun of(chatId: Uuid): Flow<Map<Uuid, HeldFailure>> = state
+    .map { chats -> chats[chatId]?.mapValues { (_, entry) -> entry.failure }.orEmpty() }
+    .distinctUntilChanged()
+
+  fun remember(chatId: Uuid, messageId: Uuid, swipeId: Uuid, failure: HeldFailure) = state.update { current ->
+    current + (chatId to (current[chatId].orEmpty() + (swipeId to HeldSwipeFailure(messageId, failure))))
+  }
+
+  fun forgetChat(chatId: Uuid) = state.update { it - chatId }
+
+  fun forgetChats(chatIds: Set<Uuid>) {
+    if (chatIds.isNotEmpty()) state.update { it - chatIds }
+  }
+
+  fun forgetMessages(chatId: Uuid, messageIds: Set<Uuid>) = state.update { current ->
+    val ofChat = current[chatId] ?: return@update current
+    val remaining = ofChat.filterValues { it.messageId !in messageIds }
+    when {
+      remaining.size == ofChat.size -> current
+      remaining.isEmpty() -> current - chatId
+      else -> current + (chatId to remaining)
+    }
+  }
+}
+
+internal class LiveReplies(
+  val leftOut: LeftOutSummaries = LeftOutSummaries(),
+) : SummaryLeftOutEvents by leftOut {
+  val heldFailures = HeldFailures()
   private val inUse = MutableStateFlow(ChatsInUse())
   private val settled = MutableStateFlow<Map<Uuid, LiveReply>>(emptyMap())
   private val settledImpersonations = MutableStateFlow<Map<Uuid, LiveImpersonation>>(emptyMap())

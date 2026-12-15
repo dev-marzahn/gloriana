@@ -13,6 +13,8 @@ import kotlin.uuid.Uuid
 private sealed interface Saving {
   class Done(val settled: DraftSettled) : Saving
 
+  class FailedSwipeSaved(val failure: HeldFailure) : Saving
+
   class NotSaved(val failure: ReplyFailure) : Saving
 
   data object MessageGone : Saving
@@ -49,6 +51,9 @@ internal class ReplyRun(
 
   private suspend fun saveAndShow(reply: RunningReply, end: GenerationEnd.Saved) {
     val saving = saved(reply, end)
+    if (saving is Saving.FailedSwipeSaved) {
+      live.heldFailures.remember(reply.chatId, reply.draft.messageId, reply.draft.id, saving.failure)
+    }
     live.changeSettled { shown -> shownAfter(shown, reply, end, saving) }
     val savedMessage = saving is Saving.Done &&
       (saving.settled == DraftSettled.SwipeAdded || saving.settled == DraftSettled.SwipeExtended)
@@ -62,10 +67,15 @@ internal class ReplyRun(
     Saving.NotSaved(cause.notSavedFailure())
   }) {
     val settled = rows.settle(reply.draft, reply.arrived.value, end.swipeEnd, end.writes)
-    if (settled != null && !settled.rewrites.isEmpty) {
+      ?: return@failingAs Saving.MessageGone
+    if (!settled.rewrites.isEmpty) {
       reply.logId?.let { logId -> contextLogs.recordRegexRewrite(logId, settled.rewrites) }
     }
-    settled?.let { Saving.Done(it.settled) } ?: Saving.MessageGone
+    if (end is GenerationEnd.Failed && settled.settled == DraftSettled.SwipeAdded) {
+      Saving.FailedSwipeSaved(HeldFailure(end.failure, reply.material.connection))
+    } else {
+      Saving.Done(settled.settled)
+    }
   }
 
   private fun shownAfter(
@@ -78,6 +88,7 @@ internal class ReplyRun(
     return when (saving) {
       is Saving.NotSaved -> shown + (reply.chatId to reply.failed(saving.failure, reply.logId))
       Saving.MessageGone -> shown - reply.chatId
+      is Saving.FailedSwipeSaved -> kept ?: (shown - reply.chatId)
       is Saving.Done -> when (saving.settled) {
         DraftSettled.MessageRemoved, DraftSettled.PreviousSwipeKept -> shown
         DraftSettled.SwipeAdded, DraftSettled.SwipeExtended, DraftSettled.ContinuationDropped ->

@@ -60,7 +60,7 @@ private fun message(role: MessageRole, text: String, hidden: Boolean = false, po
   role,
   null,
   hidden,
-  Swipe(0, text, "", SwipeEnd.Complete),
+  Swipe(Uuid.random(), 0, text, "", SwipeEnd.Complete),
   1,
   failedNewSwipe = null,
 )

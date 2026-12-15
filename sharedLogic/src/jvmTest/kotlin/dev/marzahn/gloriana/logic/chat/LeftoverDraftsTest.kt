@@ -33,10 +33,8 @@ class LeftoverDraftsTest {
 
       assertTrue(library.leftoverDrafts.keepAsUnfinished())
 
-      assertEquals(
-        Swipe(1, "Half a reply", "thinking", SwipeEnd.Unfinished),
-        library.messages(chat.id).single().shown,
-      )
+      val shown = library.messages(chat.id).single().shown
+      assertEquals(Swipe(shown.id, 1, "Half a reply", "thinking", SwipeEnd.Unfinished), shown)
       assertEquals(emptyList(), library.tombstones())
       assertEquals(emptyList(), library.database.swipeDraftDao().all())
     }
@@ -81,7 +79,8 @@ class LeftoverDraftsTest {
 
       assertTrue(library.leftoverDrafts.keepAsUnfinished())
 
-      assertEquals(Swipe(3, "Another take", "", SwipeEnd.Unfinished), library.messages(chat.id).single().shown)
+      val shown = library.messages(chat.id).single().shown
+      assertEquals(Swipe(shown.id, 3, "Another take", "", SwipeEnd.Unfinished), shown)
     }
   }
 
@@ -95,7 +94,10 @@ class LeftoverDraftsTest {
 
       assertTrue(library.leftoverDrafts.keepAsUnfinished())
 
-      assertEquals(Swipe(0, "Hello. And more.", "", SwipeEnd.Unfinished), library.messages(chat.id).single().shown)
+      assertEquals(
+        Swipe(greeting.shown.id, 0, "Hello. And more.", "", SwipeEnd.Unfinished),
+        library.messages(chat.id).single().shown,
+      )
       assertEquals(1, library.database.swipeDraftDao().lastSwipeIndex(greeting.id))
       assertEquals(emptyList(), library.database.swipeDraftDao().all())
     }
@@ -110,7 +112,10 @@ class LeftoverDraftsTest {
 
       assertTrue(library.leftoverDrafts.keepAsUnfinished())
 
-      assertEquals(Swipe(0, "Hello.", "thinking", SwipeEnd.Unfinished), library.messages(chat.id).single().shown)
+      assertEquals(
+        Swipe(greeting.shown.id, 0, "Hello.", "thinking", SwipeEnd.Unfinished),
+        library.messages(chat.id).single().shown,
+      )
     }
   }
 

@@ -1,6 +1,7 @@
 package dev.marzahn.gloriana.logic.chat.storage
 
 import androidx.sqlite.execSQL
+import dev.marzahn.gloriana.logic.chat.FailedNewSwipe
 import dev.marzahn.gloriana.logic.chat.MessageRole
 import dev.marzahn.gloriana.logic.chat.Swipe
 import dev.marzahn.gloriana.logic.chat.SwipeEnd
@@ -44,13 +45,17 @@ class AddFailedLogMigrationTest {
 
     assertEquals(
       listOf(
-        MessageRole.User to Swipe(0, "Hello", "", SwipeEnd.Complete),
-        MessageRole.Character to Swipe(0, "Half", "thinking", SwipeEnd.Failed(logId = null)),
+        MessageRole.User to Swipe(Uuid.parseHex(USER_SWIPE_ID), 0, "Hello", "", SwipeEnd.Complete),
+        MessageRole.Character to
+          Swipe(Uuid.parseHex(FAILED_SWIPE_ID), 0, "Half", "thinking", SwipeEnd.Failed(logId = null)),
       ),
       messages.map { it.role to it.shown },
     )
     assertEquals(listOf(1, 2), messages.map { it.swipeCount })
-    assertEquals(listOf(null, SwipeEnd.Failed(logId = null)), messages.map { it.failedNewSwipe })
+    assertEquals(
+      listOf(null, FailedNewSwipe(Uuid.parseHex(NEW_SWIPE_ID), logId = null)),
+      messages.map { it.failedNewSwipe },
+    )
   }
 
   private companion object {

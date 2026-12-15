@@ -48,6 +48,7 @@ import dev.marzahn.gloriana.ui.rendering.web.JavaScriptGateDecision
 import dev.marzahn.gloriana.ui.rendering.web.JavaScriptGateStatus
 import dev.marzahn.gloriana.ui.rendering.web.WebRendererPool
 import dev.marzahn.gloriana.ui.rendering.web.createDesktopWebRenderer
+import dev.marzahn.gloriana.ui.rendering.web.evaluateString
 import dev.marzahn.gloriana.ui.rendering.web.snapshots.JavaScriptPolicy
 import dev.marzahn.gloriana.ui.rendering.web.snapshots.SnapshotCache
 import dev.marzahn.gloriana.ui.rendering.web.snapshots.SnapshotCacheBudget
@@ -66,24 +67,20 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
-import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
-import kotlinx.serialization.json.put
-import org.cef.browser.CefDevToolsClient
 import org.jetbrains.compose.resources.getString
 import org.junit.jupiter.api.AfterAll
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.TestInstance
-import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.seconds
 
-private const val DEVTOOLS_TIMEOUT_MS = 5_000L
+private val DEVTOOLS_TIMEOUT = 5.seconds
 private const val WAIT_TIMEOUT_MS = 15_000L
 
 @OptIn(ExperimentalTestApi::class)
@@ -522,16 +519,5 @@ class DesktopLiveWebViewHostJcefTest {
   }
 
   private suspend fun evalString(renderer: DesktopWebRenderer, expression: String): String? =
-    withContext(Dispatchers.IO) {
-      val params = buildJsonObject {
-        put("expression", expression)
-        put("returnByValue", true)
-        put("awaitPromise", true)
-      }.toString()
-      val raw = CefDevToolsClient(renderer.browser).use { devTools ->
-        devTools.executeDevToolsMethod("Runtime.evaluate", params).get(DEVTOOLS_TIMEOUT_MS, TimeUnit.MILLISECONDS)
-      } ?: return@withContext null
-      val root = Json.parseToJsonElement(raw).jsonObject
-      root["result"]?.jsonObject?.get("value")?.jsonPrimitive?.content
-    }
+    renderer.evaluateString(expression, timeout = DEVTOOLS_TIMEOUT, awaitPromise = true)
 }

@@ -54,7 +54,6 @@ import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import org.cef.CefApp
 import org.cef.browser.CefBrowser
-import org.cef.browser.CefDevToolsClient
 import org.cef.browser.CefFrame
 import org.cef.handler.CefResourceRequestHandler
 import org.cef.network.CefRequest
@@ -90,6 +89,7 @@ private const val RUNTIME_FAKE_ASSET_IMAGE = "${WebDocument.ASSET_ORIGIN}/remote
 private const val PROBE_POLL_ATTEMPTS = 40
 private val PROBE_POLL_INTERVAL = 100.milliseconds
 private val LOAD_TIMEOUT = 15.seconds
+private val DEVTOOLS_TIMEOUT = 5.seconds
 private const val DEVTOOLS_TIMEOUT_MS = 5_000L
 private const val COLOR_PROBE_ARGB = (0xFF shl 24) or (18 shl 16) or (52 shl 8) or 86
 private const val REMOTE_IMAGE_SIDE_PX = 64
@@ -651,26 +651,25 @@ class DesktopJcefLiveTest {
 
   private suspend fun dispatchMouseClick(renderer: DesktopWebRenderer, x: Int, y: Int) =
     withContext(Dispatchers.IO) {
-      CefDevToolsClient(renderer.browser).use { devTools ->
-        val press = buildJsonObject {
-          put("type", "mousePressed")
-          put("x", x)
-          put("y", y)
-          put("button", "left")
-          put("clickCount", 1)
-        }.toString()
-        val release = buildJsonObject {
-          put("type", "mouseReleased")
-          put("x", x)
-          put("y", y)
-          put("button", "left")
-          put("clickCount", 1)
-        }.toString()
-        devTools.executeDevToolsMethod("Input.dispatchMouseEvent", press)
-          .get(DEVTOOLS_TIMEOUT_MS, TimeUnit.MILLISECONDS)
-        devTools.executeDevToolsMethod("Input.dispatchMouseEvent", release)
-          .get(DEVTOOLS_TIMEOUT_MS, TimeUnit.MILLISECONDS)
-      }
+      val devTools = checkNotNull(renderer.browser.devToolsClient) { "Expected DevTools client on live browser" }
+      val press = buildJsonObject {
+        put("type", "mousePressed")
+        put("x", x)
+        put("y", y)
+        put("button", "left")
+        put("clickCount", 1)
+      }.toString()
+      val release = buildJsonObject {
+        put("type", "mouseReleased")
+        put("x", x)
+        put("y", y)
+        put("button", "left")
+        put("clickCount", 1)
+      }.toString()
+      devTools.executeDevToolsMethod("Input.dispatchMouseEvent", press)
+        .get(DEVTOOLS_TIMEOUT_MS, TimeUnit.MILLISECONDS)
+      devTools.executeDevToolsMethod("Input.dispatchMouseEvent", release)
+        .get(DEVTOOLS_TIMEOUT_MS, TimeUnit.MILLISECONDS)
     }
 
   private fun fixtureGreeting(name: String): String =
@@ -694,18 +693,7 @@ class DesktopJcefLiveTest {
   }
 
   private suspend fun evalString(renderer: DesktopWebRenderer, expression: String): String? =
-    withContext(Dispatchers.IO) {
-      val params = buildJsonObject {
-        put("expression", expression)
-        put("returnByValue", true)
-        put("awaitPromise", true)
-      }.toString()
-      val raw = CefDevToolsClient(renderer.browser).use { devTools ->
-        devTools.executeDevToolsMethod("Runtime.evaluate", params).get(DEVTOOLS_TIMEOUT_MS, TimeUnit.MILLISECONDS)
-      } ?: return@withContext null
-      val root = Json.parseToJsonElement(raw).jsonObject
-      root["result"]?.jsonObject?.get("value")?.jsonPrimitive?.content
-    }
+    renderer.evaluateString(expression, timeout = DEVTOOLS_TIMEOUT, awaitPromise = true)
 
   private fun buildLocalTrapHtml(localOrigin: String, keyFilePath: String): String {
     val normalizedPath = keyFilePath.replace("\\", "/")

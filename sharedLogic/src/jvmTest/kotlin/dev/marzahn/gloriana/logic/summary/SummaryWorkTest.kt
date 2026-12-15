@@ -102,7 +102,7 @@ class SummaryWorkTest {
     role = if (position % 2 == 0L) MessageRole.Character else MessageRole.User,
     speakingCharacterId = null,
     hidden = hidden,
-    shown = Swipe(0, "Message $position", "", SwipeEnd.Complete),
+    shown = Swipe(Uuid.random(), 0, "Message $position", "", SwipeEnd.Complete),
     swipeCount = 1,
     failedNewSwipe = null,
   )

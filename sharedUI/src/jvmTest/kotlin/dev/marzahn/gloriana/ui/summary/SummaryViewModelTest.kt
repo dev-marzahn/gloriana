@@ -385,7 +385,7 @@ private fun sampleMessage(position: Long, hidden: Boolean = false) = ChatMessage
   role = if (position % 2L == 0L) MessageRole.Character else MessageRole.User,
   speakingCharacterId = null,
   hidden = hidden,
-  shown = Swipe(0, "M$position", "", SwipeEnd.Complete),
+  shown = Swipe(UuidV7IdFactory.newId(), 0, "M$position", "", SwipeEnd.Complete),
   swipeCount = 1,
   failedNewSwipe = null,
 )
