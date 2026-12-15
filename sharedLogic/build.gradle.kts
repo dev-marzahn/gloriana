@@ -17,6 +17,7 @@ plugins {
   id("gloriana.serialization")
   id("gloriana.room")
   id("gloriana.benchmark")
+  id("gloriana.pitest")
 }
 
 @CacheableTask
