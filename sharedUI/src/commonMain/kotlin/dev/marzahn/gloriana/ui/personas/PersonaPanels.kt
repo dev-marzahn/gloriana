@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -49,7 +48,6 @@ private const val NAME_PLACEHOLDER = "{{user}}"
 
 @Composable
 internal fun PersonaPanels(page: PersonaPageState.Shown, editing: PersonaFieldEditing) {
-  if (page.stored == null) LaunchedEffect(editing.nameFocus) { editing.nameFocus.requestFocus() }
   Column(verticalArrangement = Arrangement.spacedBy(GlorianaTheme.spacing.s24)) {
     SentPanel(page, editing)
     PrivatePanel(page, editing)

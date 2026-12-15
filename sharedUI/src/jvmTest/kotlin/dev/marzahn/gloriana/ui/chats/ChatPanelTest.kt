@@ -45,9 +45,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.navigation3.runtime.NavKey
-import androidx.navigationevent.NavigationEvent
-import androidx.navigationevent.NavigationEventInput
-import androidx.navigationevent.compose.LocalNavigationEventDispatcherOwner
 import dev.marzahn.gloriana.logic.chat.ChatRepository
 import dev.marzahn.gloriana.logic.chat.NewChat
 import dev.marzahn.gloriana.logic.chat.StartChatResult
@@ -80,7 +77,9 @@ import dev.marzahn.gloriana.ui.resources.context_logs
 import dev.marzahn.gloriana.ui.resources.edit_item
 import dev.marzahn.gloriana.ui.resources.summary_title
 import dev.marzahn.gloriana.ui.summary.SummaryRoute
+import dev.marzahn.gloriana.ui.testing.BackInput
 import dev.marzahn.gloriana.ui.testing.HideCountingKeyboard
+import dev.marzahn.gloriana.ui.testing.InstallBackInput
 import dev.marzahn.gloriana.ui.testing.LiveLibrary
 import dev.marzahn.gloriana.ui.testing.importedCharacter
 import dev.marzahn.gloriana.ui.testing.opensCharacterPage
@@ -116,13 +115,6 @@ private val Tall = 800.dp
 class ChatPanelTest {
   private fun text(resource: StringResource) = runBlocking { getString(resource) }
 
-  private class BackInput : NavigationEventInput() {
-    fun start() = dispatchOnBackStarted(NavigationEvent(swipeEdge = NavigationEvent.EDGE_RIGHT))
-    fun progress(fraction: Float) =
-      dispatchOnBackProgressed(NavigationEvent(swipeEdge = NavigationEvent.EDGE_RIGHT, progress = fraction))
-    fun complete() = dispatchOnBackCompleted()
-  }
-
   private class Panel {
     var open by mutableStateOf(false)
     var dismissed = 0
@@ -136,8 +128,7 @@ class ChatPanelTest {
   private fun ComposeUiTest.showModalPanel(panel: Panel, back: BackInput = BackInput()) {
     val actions = testChatScreenActions(panel = { testPanelActions(onClose = { panel.dismissed++ }) })
     setContent {
-      val dispatcher = LocalNavigationEventDispatcherOwner.current!!.navigationEventDispatcher
-      remember { dispatcher.addInput(back) }
+      InstallBackInput(back)
       Box(Modifier.size(Phone, Tall)) {
         GlorianaTheme(WidthClass.of(Phone)) {
           val place = PanelPlace(standingOpen = false, modalOpen = panel.open, subpage = null)
@@ -193,7 +184,7 @@ class ChatPanelTest {
     assertEquals(0, panel.dismissed, "the panel stays open while the gesture runs")
     assertTrue(following.top > resting.top, "the sheet's content shrinks toward its middle ($resting -> $following)")
 
-    back.complete()
+    back.back()
     waitForIdle()
     assertEquals(1, panel.dismissed)
   }
@@ -545,7 +536,7 @@ class ChatPanelTest {
       override fun trigger(test: ComposeUiTest) {
         test.runOnIdle {
           input.start()
-          input.complete()
+          input.back()
         }
       }
     }
@@ -554,8 +545,7 @@ class ChatPanelTest {
   private fun ComposeUiTest.showAppWithBack(library: LiveLibrary, width: Dp, back: BackInput): ShellNavigator {
     lateinit var navigator: ShellNavigator
     setContent {
-      val dispatcher = LocalNavigationEventDispatcherOwner.current!!.navigationEventDispatcher
-      remember { dispatcher.addInput(back) }
+      InstallBackInput(back)
       library.Show {
         navigator = rememberShellNavigator(Destination.Library)
         Box(Modifier.size(width, Tall)) {

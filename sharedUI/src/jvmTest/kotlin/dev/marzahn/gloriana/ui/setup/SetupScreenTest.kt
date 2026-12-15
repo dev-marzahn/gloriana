@@ -3,7 +3,6 @@ package dev.marzahn.gloriana.ui.setup
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
@@ -19,8 +18,6 @@ import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.navigationevent.NavigationEventInput
-import androidx.navigationevent.compose.LocalNavigationEventDispatcherOwner
 import dev.marzahn.gloriana.ui.App
 import dev.marzahn.gloriana.ui.GlorianaApp
 import dev.marzahn.gloriana.ui.navigation.Destination
@@ -46,6 +43,8 @@ import dev.marzahn.gloriana.ui.resources.setup_welcome_title
 import dev.marzahn.gloriana.ui.resources.setup_you_title
 import dev.marzahn.gloriana.ui.resources.start_chat
 import dev.marzahn.gloriana.ui.resources.start_chat_start
+import dev.marzahn.gloriana.ui.testing.BackInput
+import dev.marzahn.gloriana.ui.testing.InstallBackInput
 import dev.marzahn.gloriana.ui.testing.LiveLibrary
 import dev.marzahn.gloriana.ui.testing.awaitText
 import dev.marzahn.gloriana.ui.testing.importedCharacter
@@ -63,10 +62,6 @@ private const val A_TEMPLATE = "OpenRouter"
 
 @OptIn(ExperimentalTestApi::class, KoinExperimentalAPI::class)
 class SetupScreenTest {
-  private class BackInput : NavigationEventInput() {
-    fun back() = dispatchOnBackCompleted()
-  }
-
   private class Harness(val back: BackInput) {
     lateinit var navigator: ShellNavigator
   }
@@ -75,8 +70,7 @@ class SetupScreenTest {
     val harness = Harness(BackInput())
     setContent {
       library.Show {
-        val dispatcher = LocalNavigationEventDispatcherOwner.current!!.navigationEventDispatcher
-        remember { dispatcher.addInput(harness.back) }
+        InstallBackInput(harness.back)
         harness.navigator = rememberShellNavigator(Destination.Library)
         val gate by koinInject<FirstSetup>().gate.collectAsStateWithLifecycle()
         Box(Modifier.size(400.dp, 700.dp)) {

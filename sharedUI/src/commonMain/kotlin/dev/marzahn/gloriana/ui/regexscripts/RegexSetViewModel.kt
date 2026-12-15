@@ -53,8 +53,6 @@ sealed interface RegexSetIntent {
 
   data class Edit(val edit: DraftEdit<RegexSet>) : OnPage
 
-  data class UpdateScript(val script: RegexScript) : OnPage
-
   data class SetDepthValidity(val scriptId: Uuid, val bound: DepthBound, val valid: Boolean) : OnPage
 
   data object Save : OnPage
@@ -81,6 +79,8 @@ sealed interface RegexSetIntent {
 }
 
 sealed interface RegexSetPageState {
+  val isNew: Boolean get() = this is Shown && stored == null
+
   data object Loading : RegexSetPageState
 
   data object CouldNotLoad : RegexSetPageState
@@ -141,10 +141,12 @@ class RegexSetViewModel(
 
   suspend fun validateFind(findRegex: String): FindRegexValidation = validator.validate(findRegex)
 
-  fun addReplacement(): RegexReplacementRoute? = (state.value as? RegexSetPageState.Shown)
-    ?.takeUnless { it.session.isSaving }
-    ?.route
-    ?.replacementRoute(ids.newId(), isNew = true)
+  fun addReplacement(): RegexReplacementRoute? {
+    val page = state.value as? RegexSetPageState.Shown ?: return null
+    val scriptId = ids.newId()
+    val added = sessions.edit(page.route.edited, latestStored(page), RegexSetEdit.AddScript(scriptId))
+    return if (added) page.route.replacementRoute(scriptId) else null
+  }
 
   fun on(intent: RegexSetIntent) {
     when (intent) {
@@ -158,17 +160,9 @@ class RegexSetViewModel(
 
   private fun onPage(page: RegexSetPageState.Shown, intent: RegexSetIntent.OnPage) {
     val edited = page.route.edited
-    val stored = (reads.latest(page.route) as? StoredValue.Found)?.value ?: page.stored
+    val stored = latestStored(page)
     when (intent) {
       is RegexSetIntent.Edit -> sessions.edit(edited, stored, intent.edit)
-      is RegexSetIntent.UpdateScript -> {
-        val edit = if (page.draft.scripts.any { it.id == intent.script.id }) {
-          RegexSetEdit.SetScript(intent.script.id, intent.script)
-        } else {
-          RegexSetEdit.InsertScript(intent.script)
-        }
-        sessions.edit(edited, stored, edit)
-      }
       is RegexSetIntent.SetDepthValidity ->
         sessions.setDepthValidity(edited, intent.scriptId, intent.bound, intent.valid)
       RegexSetIntent.Save -> commands.save(edited, page.session.invalidDepthScriptIds, refusals::trySend)
@@ -178,6 +172,9 @@ class RegexSetViewModel(
       is RegexSetIntent.OnStored -> page.stored?.let { onStored(it, page.hasChanges, intent) }
     }
   }
+
+  private fun latestStored(page: RegexSetPageState.Shown): RegexSet? =
+    (reads.latest(page.route) as? StoredValue.Found)?.value ?: page.stored
 
   private fun onStored(stored: RegexSet, hasChanges: Boolean, intent: RegexSetIntent.OnStored) {
     when (intent) {

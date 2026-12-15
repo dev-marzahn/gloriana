@@ -3,7 +3,6 @@ package dev.marzahn.gloriana.ui.lorebooks.entry
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsActions
@@ -31,8 +30,6 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModelStore
 import androidx.lifecycle.ViewModelStoreOwner
 import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
-import androidx.navigationevent.NavigationEventInput
-import androidx.navigationevent.compose.LocalNavigationEventDispatcherOwner
 import dev.marzahn.gloriana.logic.lorebook.CharacterFilter
 import dev.marzahn.gloriana.logic.lorebook.DepthRole
 import dev.marzahn.gloriana.logic.lorebook.EntryPosition
@@ -58,6 +55,8 @@ import dev.marzahn.gloriana.ui.resources.discard_title
 import dev.marzahn.gloriana.ui.resources.library_kind_lorebooks
 import dev.marzahn.gloriana.ui.resources.lorebook_add_entry
 import dev.marzahn.gloriana.ui.resources.picker_back
+import dev.marzahn.gloriana.ui.testing.BackInput
+import dev.marzahn.gloriana.ui.testing.InstallBackInput
 import dev.marzahn.gloriana.ui.testing.LiveLibrary
 import dev.marzahn.gloriana.ui.testing.WithoutSystemBars
 import dev.marzahn.gloriana.ui.testing.importedCharacter
@@ -134,10 +133,6 @@ private fun everyFieldEdited(mara: Uuid) = seeded.copy(
 
 @OptIn(ExperimentalTestApi::class)
 class LorebookEntryScreenTest {
-  private class BackInput : NavigationEventInput() {
-    fun back() = dispatchOnBackCompleted()
-  }
-
   private val backInput = BackInput()
 
   private fun LiveLibrary.storedLorebook(): Lorebook = runBlocking {
@@ -393,8 +388,7 @@ class LorebookEntryScreenTest {
 
   private fun ComposeUiTest.openEntryInTheShell(library: LiveLibrary) {
     setContent {
-      val dispatcher = checkNotNull(LocalNavigationEventDispatcherOwner.current).navigationEventDispatcher
-      remember { dispatcher.addInput(backInput) }
+      InstallBackInput(backInput)
       library.Show { Box(Modifier.size(400.dp, 900.dp)) { App() } }
     }
     val library = text(Res.string.destination_library)

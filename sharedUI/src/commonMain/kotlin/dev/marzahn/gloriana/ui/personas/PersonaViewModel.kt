@@ -108,6 +108,8 @@ sealed interface PersonaIntent {
 }
 
 sealed interface PersonaPageState {
+  val isNew: Boolean get() = this is Shown && stored == null
+
   data object Loading : PersonaPageState
 
   data object CouldNotLoad : PersonaPageState

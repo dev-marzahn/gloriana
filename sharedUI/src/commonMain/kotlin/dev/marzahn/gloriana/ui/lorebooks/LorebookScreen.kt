@@ -26,6 +26,7 @@ import dev.marzahn.gloriana.ui.components.RetryNote
 import dev.marzahn.gloriana.ui.components.SaveButton
 import dev.marzahn.gloriana.ui.components.SkeletonHeader
 import dev.marzahn.gloriana.ui.files.rememberFileSaver
+import dev.marzahn.gloriana.ui.itempages.FocusOnceWhenNew
 import dev.marzahn.gloriana.ui.itempages.ItemPageEffects
 import dev.marzahn.gloriana.ui.itempages.NewItemLeaveCopy
 import dev.marzahn.gloriana.ui.itempages.NewItemMessage
@@ -166,6 +167,7 @@ internal fun LorebookPageContent(
   modifier: Modifier = Modifier,
   from: LibraryPageFrom = LibraryPageFrom.Library,
 ) {
+  FocusOnceWhenNew(state.isNew, nameFocus)
   DetailPage(from.back(Res.string.back_to_lorebooks, actions.onBack), modifier) {
     when (state) {
       LorebookPageState.Loading, LorebookPageState.Gone -> DetailSkeleton(SkeletonHeader.Tile, buttons = 1)

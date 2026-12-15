@@ -48,6 +48,8 @@ data class StoredPage(
 }
 
 sealed interface CharacterPageState {
+  val isNew: Boolean get() = this is Shown && stored == null
+
   data object Loading : CharacterPageState
 
   data object Gone : CharacterPageState
