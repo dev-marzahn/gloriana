@@ -288,6 +288,7 @@ private fun BottomSheetContainer(
   val sheetMotionScheme = remember(outerMotionScheme, enterMotion) {
     SheetMotionScheme(outerMotionScheme, enterMotion)
   }
+  var imeVisible by remember { mutableStateOf(false) }
   MaterialTheme(motionScheme = sheetMotionScheme) {
     val sheetState = rememberBottomSheetState(SheetValue.Hidden, enabledValues)
     val partial = when (rest) {
@@ -306,7 +307,7 @@ private fun BottomSheetContainer(
       dragHandle = if (dismissible) ({ BottomSheetDefaults.DragHandle() }) else null,
       contentWindowInsets = { windowInsets },
       properties = ModalBottomSheetProperties(
-        shouldDismissOnBackPress = dismissible,
+        shouldDismissOnBackPress = dismissible && !imeVisible,
         shouldDismissOnClickOutside = dismissible,
       ),
     ) {
@@ -318,7 +319,7 @@ private fun BottomSheetContainer(
         } else {
           modifier
         }
-        DialogFocusHost(onDismiss = onDismiss.takeIf { dismissible }) { host ->
+        DialogFocusHost(onDismiss.takeIf { dismissible }, onImeVisibleChange = { imeVisible = it }) { host ->
           Column(
             contentModifier
               .then(host)

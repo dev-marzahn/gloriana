@@ -5,6 +5,7 @@ import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.text.BasicText
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -25,6 +26,9 @@ import dev.marzahn.gloriana.ui.components.ModalSidePanel
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import dev.marzahn.gloriana.ui.theme.WidthClass
 import org.junit.rules.ExternalResource
+import org.junit.rules.TestRule
+import org.junit.runner.Description
+import org.junit.runners.model.Statement
 
 internal const val PANEL = "panel"
 internal const val TIMEOUT_MILLIS = 5_000L
@@ -40,16 +44,27 @@ internal fun ComposeTestRule.openThe(sheet: SheetInPlaceOfTheApp) {
 
 internal fun ComposeTestRule.panelShows(): Boolean = onAllNodesWithTag(PANEL).fetchSemanticsNodes().isNotEmpty()
 
-internal class SheetInPlaceOfTheApp : ExternalResource() {
+internal class ReplaceAppContent(
+  private val content: @Composable MainActivity.() -> Unit,
+) : ExternalResource() {
+  private val replaceOnceCreated = ActivityLifecycleCallback { activity, stage ->
+    if (stage == Stage.CREATED) {
+      val main = activity as MainActivity
+      main.setContent { main.content() }
+    }
+  }
+
+  override fun before() = ActivityLifecycleMonitorRegistry.getInstance().addLifecycleCallback(replaceOnceCreated)
+
+  override fun after() = ActivityLifecycleMonitorRegistry.getInstance().removeLifecycleCallback(replaceOnceCreated)
+}
+
+internal class SheetInPlaceOfTheApp : TestRule {
   var open by mutableStateOf(false)
   var screenTakesBack by mutableStateOf(false)
   val screenBacks = mutableListOf<Boolean>()
 
-  private val replaceTheAppOnceCreated = ActivityLifecycleCallback { activity, stage ->
-    if (stage == Stage.CREATED) (activity as MainActivity).showSheet()
-  }
-
-  private fun MainActivity.showSheet() = setContent {
+  private val replaceContent = ReplaceAppContent {
     NavigationBackHandler(
       state = rememberNavigationEventState(NavigationEventInfo.None),
       isBackEnabled = screenTakesBack,
@@ -68,11 +83,8 @@ internal class SheetInPlaceOfTheApp : ExternalResource() {
     }
   }
 
+  override fun apply(base: Statement, description: Description): Statement = replaceContent.apply(base, description)
+
   private fun paneWidthPxWithFractionalSheet(fromPx: Int): Int =
     generateSequence(fromPx) { it + 1 }.first { (it * MODAL_SHEET_SHARE) % 1f in SHEET_FRACTION_ROUNDED_DOWN }
-
-  override fun before() = ActivityLifecycleMonitorRegistry.getInstance().addLifecycleCallback(replaceTheAppOnceCreated)
-
-  override fun after() =
-    ActivityLifecycleMonitorRegistry.getInstance().removeLifecycleCallback(replaceTheAppOnceCreated)
 }

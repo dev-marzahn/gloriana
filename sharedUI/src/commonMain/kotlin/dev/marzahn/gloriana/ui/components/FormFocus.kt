@@ -4,6 +4,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
@@ -109,13 +110,20 @@ internal class FormFields {
 }
 
 @Composable
-internal fun WindowFocusHost(content: @Composable (Modifier) -> Unit) {
+internal fun WindowFocusHost(
+  onImeVisibleChange: ((Boolean) -> Unit)? = null,
+  content: @Composable (Modifier) -> Unit,
+) {
   val scope = remember { FocusPressScope() }
   val focusManager = LocalFocusManager.current
   val hostModifier = Modifier.clearFocusOnOutsidePress(scope, focusManager)
+  val imeVisible = isPlatformImeVisible()
+  if (onImeVisibleChange != null) {
+    SideEffect { onImeVisibleChange(imeVisible) }
+  }
   CompositionLocalProvider(
     LocalFocusPresses provides scope,
-    LocalImeVisible provides isPlatformImeVisible(),
+    LocalImeVisible provides imeVisible,
   ) {
     content(hostModifier)
   }
@@ -124,9 +132,10 @@ internal fun WindowFocusHost(content: @Composable (Modifier) -> Unit) {
 @Composable
 internal fun DialogFocusHost(
   onDismiss: (() -> Unit)?,
+  onImeVisibleChange: ((Boolean) -> Unit)? = null,
   content: @Composable (Modifier) -> Unit,
 ) {
-  WindowFocusHost { host ->
+  WindowFocusHost(onImeVisibleChange = onImeVisibleChange) { host ->
     CompositionLocalProvider(LocalFieldEscape provides { false }) {
       FormScope { content(host.dismissOnEscape(onDismiss)) }
     }
