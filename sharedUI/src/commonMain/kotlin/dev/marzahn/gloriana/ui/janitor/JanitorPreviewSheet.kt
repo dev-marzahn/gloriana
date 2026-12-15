@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -11,6 +12,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.BottomSheetDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -132,6 +135,7 @@ internal fun JanitorNoticeHost(
   GlorianaSnackbarHost(snackbarHostState, modifier)
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun JanitorPreviewSheet(
   preview: JanitorPreviewDialogState,
@@ -147,6 +151,7 @@ internal fun JanitorPreviewSheet(
   onConsumeNotice: (Uuid) -> Unit,
   onDismiss: () -> Unit,
   modifier: Modifier = Modifier,
+  windowInsets: WindowInsets = BottomSheetDefaults.modalWindowInsets,
   rememberBlocks: @Composable (String) -> State<List<FieldBlock>?> = { rememberFieldBlocks(it) },
 ) {
   val resolved = preview.resolve(signedIn)
@@ -158,7 +163,7 @@ internal fun JanitorPreviewSheet(
   val fullBitmap = (avatarLoad as? ImageLoad.Ready)?.bitmap
   var enlarged by remember(resolved.id) { mutableStateOf(false) }
 
-  GlorianaSheet(onDismiss, modifier, rest = SheetRest.HeldPartial) {
+  GlorianaSheet(onDismiss, modifier, rest = SheetRest.HeldPartial, windowInsets = windowInsets) {
     Box(Modifier.fillMaxWidth().weight(1f, fill = false)) {
       PreviewBody(
         resolved = resolved,
