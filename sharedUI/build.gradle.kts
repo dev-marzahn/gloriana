@@ -5,6 +5,7 @@ plugins {
   id("gloriana.detekt")
   id("gloriana.serialization")
   id("gloriana.jcef")
+  id("gloriana.pitest")
 }
 
 compose.resources {
