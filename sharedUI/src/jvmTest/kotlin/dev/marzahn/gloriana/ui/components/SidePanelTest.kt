@@ -137,19 +137,23 @@ class SidePanelTest {
   }
 
   @Test
-  fun `the open sheet sits under the top inset and does not double-pad its content`() = runComposeUiTest {
-    showModal(Panel(), insets = WindowInsets(top = 40.dp, bottom = 24.dp))
+  fun `the open sheet's surface reaches the top edge while its content starts under the top inset once`() =
+    runComposeUiTest {
+      showModal(Panel(), insets = WindowInsets(top = 40.dp, bottom = 24.dp))
 
-    val content = onNodeWithText(CONTENT).getUnclippedBoundsInRoot()
-    assertEquals(40.dp, content.top, "content starts right at the top inset without double top padding")
+      val sheet = onNode(sheet()).getUnclippedBoundsInRoot()
+      assertEquals(0.dp, sheet.top, "sheet surface reaches the window's top edge")
 
-    val pixels = onRoot().captureToImage().toPixelMap()
-    val probeX = with(density) { (Phone - 24.dp).roundToPx() }
-    val aboveSheetY = with(density) { 10.dp.roundToPx() }
-    val insideSheetY = with(density) { 60.dp.roundToPx() }
-    assertTrue(pixels[probeX, aboveSheetY] != LightLookColors.raised, "status bar area is scrim, not sheet surface")
-    assertEquals(LightLookColors.raised, pixels[probeX, insideSheetY], "sheet surface begins below the top inset")
-  }
+      val content = onNodeWithText(CONTENT).getUnclippedBoundsInRoot()
+      assertEquals(40.dp, content.top, "content starts right at the top inset without double top padding")
+
+      val pixels = onRoot().captureToImage().toPixelMap()
+      val probeX = with(density) { (Phone - 24.dp).roundToPx() }
+      val topEdgeY = with(density) { 10.dp.roundToPx() }
+      val belowInsetY = with(density) { 60.dp.roundToPx() }
+      assertEquals(LightLookColors.raised, pixels[probeX, topEdgeY], "sheet surface fills behind the status bar")
+      assertEquals(LightLookColors.raised, pixels[probeX, belowInsetY], "sheet surface continues below the top inset")
+    }
 
   @Test
   fun `the open sheet sits at the end edge, the panel's width, its content laid out in the app's direction`() =
