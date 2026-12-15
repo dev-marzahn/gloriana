@@ -60,8 +60,11 @@ class CharacterRepository internal constructor(
   internal suspend fun commitCardAssets(card: ImportedCard): ImportFailure? =
     importer.commitCardAssets(card)
 
-  internal suspend fun writeCommittedCard(card: ImportedCard, decision: ImportDecision): FileImportResult =
-    importer.writeCommittedCard(card, decision)
+  internal suspend fun writeCommittedCard(
+    card: ImportedCard,
+    decision: ImportDecision,
+    extraTags: List<String> = emptyList(),
+  ): FileImportResult = importer.writeCommittedCard(card, decision, extraTags)
 
   suspend fun export(id: Uuid, format: CardFormat, destination: ExportDestination): ExportResult {
     val rows = dao.rows(id) ?: return ExportResult.CharacterGone

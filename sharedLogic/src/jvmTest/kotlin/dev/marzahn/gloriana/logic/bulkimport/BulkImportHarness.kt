@@ -2,6 +2,7 @@ package dev.marzahn.gloriana.logic.bulkimport
 
 import dev.marzahn.gloriana.logic.app.ApplicationScope
 import dev.marzahn.gloriana.logic.app.ProblemLog
+import dev.marzahn.gloriana.logic.assets.AvatarPicker
 import dev.marzahn.gloriana.logic.characters.AlreadyInLibraryAnswer
 import dev.marzahn.gloriana.logic.characters.AlreadyInLibraryChoice
 import dev.marzahn.gloriana.logic.characters.AlreadyInLibraryQuestion
@@ -9,21 +10,35 @@ import dev.marzahn.gloriana.logic.characters.CardFixtures
 import dev.marzahn.gloriana.logic.characters.CharacterLibrary
 import dev.marzahn.gloriana.logic.characters.CharacterLookup
 import dev.marzahn.gloriana.logic.characters.DesktopPickedFile
+import dev.marzahn.gloriana.logic.characters.files.JvmAvatarFiles
 import dev.marzahn.gloriana.logic.characters.files.JvmCardReader
+import dev.marzahn.gloriana.logic.chat.ChatImport
 import dev.marzahn.gloriana.logic.chat.ChatLookup
+import dev.marzahn.gloriana.logic.chat.NewChatDefaults
+import dev.marzahn.gloriana.logic.chat.storage.ChatWrites
 import dev.marzahn.gloriana.logic.debug.Faults
 import dev.marzahn.gloriana.logic.files.PickedFile
 import dev.marzahn.gloriana.logic.lorebook.AttachTargets
 import dev.marzahn.gloriana.logic.lorebook.LorebookRepository
 import dev.marzahn.gloriana.logic.lorebook.storage.AttachmentWrites
+import dev.marzahn.gloriana.logic.lorebook.storage.LorebookLinkSaves
 import dev.marzahn.gloriana.logic.lorebook.storage.LorebookWrites
+import dev.marzahn.gloriana.logic.personas.PersonaImport
 import dev.marzahn.gloriana.logic.personas.PersonaLibrary
+import dev.marzahn.gloriana.logic.personas.storage.PersonaWrites
 import dev.marzahn.gloriana.logic.presets.PresetLibrary
 import dev.marzahn.gloriana.logic.presets.file.PresetJsonReader
 import dev.marzahn.gloriana.logic.regexscripts.import.JvmRegexZipReader
+import dev.marzahn.gloriana.logic.regexscripts.storage.RegexSetLinkSaves
+import dev.marzahn.gloriana.logic.sillytavern.SillyTavernDirectoryImporter
+import dev.marzahn.gloriana.logic.sillytavern.SillyTavernStores
+import dev.marzahn.gloriana.logic.storage.Tombstones
 import dev.marzahn.gloriana.logic.storage.UuidV7IdFactory
 import dev.marzahn.gloriana.logic.storage.attachmentRows
+import dev.marzahn.gloriana.logic.storage.lorebookLinkRemoval
 import dev.marzahn.gloriana.logic.storage.tagLinkStore
+import dev.marzahn.gloriana.logic.storage.variableRowWrites
+import dev.marzahn.gloriana.logic.tags.TagRepository
 import dev.marzahn.gloriana.logic.tasks.BackgroundNotice
 import dev.marzahn.gloriana.logic.tasks.KeepAlive
 import dev.marzahn.gloriana.logic.tasks.KeepAliveLosses
@@ -81,13 +96,67 @@ internal class BulkImportHarness(
   val presets = presetLibrary.repository
   val presetImport = presetLibrary.import
   val regexSets = characters.regexSets
+  val characterLookup = CharacterLookup(database.characterDao(), tagLinks)
+  private val cardReader = JvmCardReader(characters.assets, problemLog)
+  private val presetReader = PresetJsonReader(UuidV7IdFactory)
+  private val tombstones = Tombstones(database, characters.updatedAt)
+  private val linkSaves = LorebookLinkSaves(database.attachmentRows(characters.updatedAt))
+  private val personaImport = PersonaImport(
+    dao = database.personaDao(),
+    writes = PersonaWrites(
+      database = database,
+      dao = database.personaDao(),
+      ids = UuidV7IdFactory,
+      clock = characters.updatedAt,
+      tombstones = tombstones,
+      faults = faults,
+      lorebooks = database.lorebookLinkRemoval(characters.updatedAt),
+      tags = tagLinks,
+    ),
+    lorebookLinks = linkSaves,
+    ids = UuidV7IdFactory,
+    avatars = AvatarPicker(JvmAvatarFiles(characters.assets), characters.lock),
+  )
+  private val chatImport = ChatImport(
+    dao = database.chatDao(),
+    writes = ChatWrites(
+      database = database,
+      dao = database.chatDao(),
+      variables = database.variableRowWrites(characters.updatedAt),
+      ids = UuidV7IdFactory,
+      clock = characters.updatedAt,
+      faults = faults,
+    ),
+    lorebookLinks = linkSaves,
+    regexSetLinks = RegexSetLinkSaves(database.regexSetDao(), characters.updatedAt),
+  )
+  val tags = TagRepository(
+    dao = database.tagDao(),
+    writes = characters.tagWrites,
+  )
+  private val sillyTavernImporter = SillyTavernDirectoryImporter(
+    SillyTavernStores(
+      cardReader = cardReader,
+      characters = characters.repository,
+      characterLookup = characterLookup,
+      personas = personaImport,
+      lorebooks = lorebooks,
+      presets = presets,
+      presetImport = presetImport,
+      presetReader = presetReader,
+      regexSets = regexSets,
+      chatDefaults = { NewChatDefaults(personaId = null, presetId = null, connectionId = null) },
+      chatImport = chatImport,
+      ids = UuidV7IdFactory,
+    ),
+  )
 
   val importer = BulkImporter(
     zipOpener = JvmBulkZipOpener(),
     classifier = BulkFileClassifier(
-      cardReader = JvmCardReader(characters.assets, problemLog),
+      cardReader = cardReader,
       regexZipReader = JvmRegexZipReader(),
-      presetReader = PresetJsonReader(UuidV7IdFactory),
+      presetReader = presetReader,
       ids = UuidV7IdFactory,
     ),
     stores = BulkWriterStores(
@@ -100,6 +169,7 @@ internal class BulkImportHarness(
       ids = UuidV7IdFactory,
       faults = faults,
     ),
+    sillyTavernImporter = sillyTavernImporter,
     assetLock = characters.lock,
     workerCount = workerCount,
     batchSize = batchSize,

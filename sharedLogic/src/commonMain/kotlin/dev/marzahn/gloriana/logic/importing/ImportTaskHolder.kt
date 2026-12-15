@@ -50,6 +50,8 @@ internal class ImportTaskHolder<Meta, Kind, Report, Problem>(
 ) {
   private val mutableState = MutableStateFlow<ImportTaskState<Meta, Kind, Report, Problem>>(ImportTaskState.Idle)
   private val pendingAnswer = MutableStateFlow<CompletableDeferred<AlreadyInLibraryAnswer>?>(null)
+  @Volatile
+  private var currentMeta: ActiveMeta<Meta>? = null
 
   val state: StateFlow<ImportTaskState<Meta, Kind, Report, Problem>> = mutableState.asStateFlow()
 
@@ -78,15 +80,24 @@ internal class ImportTaskHolder<Meta, Kind, Report, Problem>(
       if (current is ImportTaskState.Running) return null
       if (mutableState.compareAndSet(current, initial)) break
     }
+    val activeMeta = ActiveMeta(meta)
+    currentMeta = activeMeta
     val notice = MutableStateFlow(
       TaskNotice.Import(TaskProgress(done = 0, of = 0), needsAnswer = false, source = noticeSource),
     )
     val latest = LatestImportProgress<Kind, Report>(emptyReport)
     return runner.launch(
       notice = notice,
-      onBackgroundTimeOut = { finishTimedOut(sourceName, meta, latest.value) },
+      onBackgroundTimeOut = { finishTimedOut(sourceName, activeMeta.value, latest.value) },
     ) {
-      runImport(sourceName, meta, notice, latest, work)
+      runImport(sourceName, activeMeta, notice, latest, work)
+    }
+  }
+
+  fun updateMeta(meta: Meta) {
+    currentMeta?.value = meta
+    mutableState.update { current ->
+      if (current is ImportTaskState.Running) current.copy(meta = meta) else current
     }
   }
 
@@ -102,7 +113,7 @@ internal class ImportTaskHolder<Meta, Kind, Report, Problem>(
 
   private suspend fun runImport(
     sourceName: String,
-    meta: Meta,
+    activeMeta: ActiveMeta<Meta>,
     notice: MutableStateFlow<TaskNotice.Import>,
     latest: LatestImportProgress<Kind, Report>,
     work: suspend (
@@ -132,7 +143,7 @@ internal class ImportTaskHolder<Meta, Kind, Report, Problem>(
       resetToIdle()
       throw cancelled
     }
-    mutableState.value = ImportTaskState.Finished(sourceName, meta, outcome)
+    mutableState.value = ImportTaskState.Finished(sourceName, activeMeta.value, outcome)
   }
 
   private fun resetToIdle() {
@@ -168,6 +179,11 @@ internal class ImportTaskHolder<Meta, Kind, Report, Problem>(
     mutableState.value = ImportTaskState.Finished(sourceName, meta, ImportOutcome.Cut(latest.cutReport()))
   }
 }
+
+private class ActiveMeta<Meta>(
+  @Volatile
+  var value: Meta,
+)
 
 private class LatestImportProgress<Kind, Report>(emptyReport: Report) {
   @Volatile

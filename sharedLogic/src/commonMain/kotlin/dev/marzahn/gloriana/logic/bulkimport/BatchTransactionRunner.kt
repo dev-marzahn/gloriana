@@ -295,7 +295,7 @@ internal sealed interface PlannedWrite : AutoCloseable {
   }
 }
 
-private fun ImportFailure.toBulkFailure(): BulkFileFailure = when (this) {
+internal fun ImportFailure.toBulkFailure(): BulkFileFailure = when (this) {
   ImportFailure.CantBeOpened -> BulkFileFailure.CantBeOpened
   is ImportFailure.Damaged -> BulkFileFailure.Damaged(readAs)
   ImportFailure.NotACharacterCard -> BulkFileFailure.NotSupported

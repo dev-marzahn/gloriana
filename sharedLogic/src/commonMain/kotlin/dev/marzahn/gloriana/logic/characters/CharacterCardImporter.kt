@@ -4,6 +4,7 @@ import dev.marzahn.gloriana.logic.app.ProblemLog
 import dev.marzahn.gloriana.logic.app.failingAs
 import dev.marzahn.gloriana.logic.assets.AssetWriteLock
 import dev.marzahn.gloriana.logic.assets.isStorageFull
+import dev.marzahn.gloriana.logic.characters.storage.CharacterContent
 import dev.marzahn.gloriana.logic.characters.storage.CharacterDao
 import dev.marzahn.gloriana.logic.characters.storage.CharacterWrite
 import dev.marzahn.gloriana.logic.characters.storage.CharacterWrites
@@ -12,6 +13,7 @@ import dev.marzahn.gloriana.logic.characters.storage.keptLorebook
 import dev.marzahn.gloriana.logic.characters.storage.matchKey
 import dev.marzahn.gloriana.logic.characters.storage.toSummary
 import dev.marzahn.gloriana.logic.files.PickedFile
+import dev.marzahn.gloriana.logic.tags.tagKey
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
@@ -97,8 +99,11 @@ internal class CharacterCardImporter(
   internal suspend fun commitCardAssets(card: ImportedCard): ImportFailure? =
     commitAssets(card, problemLog)
 
-  internal suspend fun writeCommittedCard(card: ImportedCard, decision: ImportDecision): FileImportResult =
-    writeRows(card, decision)
+  internal suspend fun writeCommittedCard(
+    card: ImportedCard,
+    decision: ImportDecision,
+    extraTags: List<String> = emptyList(),
+  ): FileImportResult = writeRows(card, decision, extraTags)
 
   private suspend fun readableMatch(fields: CharacterFields): ReadableMatch? {
     val summary = dao.lastImportedMatch(matchKey(fields.name), matchKey(fields.creator))?.toSummary()
@@ -115,12 +120,26 @@ internal class CharacterCardImporter(
     else -> commitAssets(card, problemLog)?.let { FileImportResult.Failed(it) } ?: writeRows(card, decision)
   }
 
-  private suspend fun writeRows(card: ImportedCard, decision: ImportDecision): FileImportResult = when (decision) {
+  private suspend fun writeRows(
+    card: ImportedCard,
+    decision: ImportDecision,
+    extraTags: List<String> = emptyList(),
+  ): FileImportResult = when (decision) {
     ImportDecision.LeaveOut -> FileImportResult.LeftOut
-    ImportDecision.New -> savingRows { FileImportResult.Imported(writes.insert(card.newCharacter()), copied = false) }
-    ImportDecision.Copy -> savingRows { FileImportResult.Imported(writes.insert(card.newCharacter()), copied = true) }
+    ImportDecision.New -> savingRows {
+      FileImportResult.Imported(writes.insert(card.newCharacter().withExtraTags(extraTags)), copied = false)
+    }
+    ImportDecision.Copy -> savingRows {
+      FileImportResult.Imported(writes.insert(card.newCharacter().withExtraTags(extraTags)), copied = true)
+    }
     ImportDecision.UpdateMatch -> savingRows {
-      when (val written = writes.replaceMatchOrInsert(card.parsed.fields, card::replacing, card::newCharacter)) {
+      when (
+        val written = writes.replaceMatchOrInsert(
+          card.parsed.fields,
+          { previous -> card.replacing(previous).withExtraTags(extraTags) },
+          { card.newCharacter().withExtraTags(extraTags) },
+        )
+      ) {
         is CharacterWrite.Inserted -> FileImportResult.Imported(written.id, copied = false)
         is CharacterWrite.Replaced -> FileImportResult.Updated(written.id)
       }
@@ -139,6 +158,15 @@ internal class CharacterCardImporter(
     }) {
       write()
     }
+}
+
+private fun CharacterContent.withExtraTags(extraTags: List<String>): CharacterContent {
+  if (extraTags.isEmpty()) return this
+  val merged = (extraTags + tags)
+    .map { it.trim() }
+    .filter { it.isNotEmpty() }
+    .distinctBy(::tagKey)
+  return copy(tags = merged)
 }
 
 private class CardImportEntry(val name: String, val read: () -> CardFileRead)

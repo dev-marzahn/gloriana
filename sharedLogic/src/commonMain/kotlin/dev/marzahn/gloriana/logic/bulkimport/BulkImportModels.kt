@@ -36,6 +36,7 @@ data class FolderFile(
 enum class BulkSourceKind {
   Folder,
   Zip,
+  SillyTavernDataFolder,
 }
 
 sealed interface BulkImportSource {
@@ -51,14 +52,26 @@ sealed interface BulkImportSource {
     override val displayName: String get() = file.name
     override val kind: BulkSourceKind get() = BulkSourceKind.Zip
   }
+
+  data class SillyTavernDataFolder(val folder: PickedFolder) : BulkImportSource {
+    override val displayName: String get() = folder.name
+    override val kind: BulkSourceKind get() = BulkSourceKind.SillyTavernDataFolder
+  }
 }
 
 enum class BulkItemKind {
   Character,
+  Persona,
   Lorebook,
   Preset,
   RegexSet,
+  Chat,
+  ApiKeys,
+  Settings,
   Theme,
+  Background,
+  Group,
+  Other,
 }
 
 sealed interface BulkImportedDetail {
@@ -74,14 +87,26 @@ sealed interface BulkImportedDetail {
   ) : BulkImportedDetail
 
   data class RegexSet(val replacementCount: Int) : BulkImportedDetail
+
+  data class ChatMessages(val messageCount: Int) : BulkImportedDetail
 }
 
 typealias BulkImportedItem = ImportedItem<BulkItemKind, BulkImportedDetail>
 
-enum class BulkSkipReason {
-  DuplicateLeftOut,
-  AlreadyInLibrary,
-  UnsupportedKind,
+sealed interface BulkSkipReason {
+  data object DuplicateLeftOut : BulkSkipReason
+
+  data object AlreadyInLibrary : BulkSkipReason
+
+  data object UnsupportedKind : BulkSkipReason
+
+  data object SecretsNotImported : BulkSkipReason
+
+  data class GroupChat(val members: List<String> = emptyList()) : BulkSkipReason
+
+  data object MissingCharacter : BulkSkipReason
+
+  data object CharacterNotImported : BulkSkipReason
 }
 
 typealias BulkSkippedItem = SkippedItem<BulkItemKind, BulkSkipReason>
@@ -142,6 +167,7 @@ enum class BulkImportProblem {
   Damaged,
   Unsafe,
   TooManyEntries,
+  NotASillyTavernDataFolder,
   StorageFull,
   CouldNotSave,
 }

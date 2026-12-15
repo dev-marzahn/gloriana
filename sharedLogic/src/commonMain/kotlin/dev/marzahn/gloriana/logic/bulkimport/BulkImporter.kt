@@ -3,6 +3,9 @@ package dev.marzahn.gloriana.logic.bulkimport
 import dev.marzahn.gloriana.logic.assets.AssetWriteLock
 import dev.marzahn.gloriana.logic.characters.AlreadyInLibraryQuestion
 import dev.marzahn.gloriana.logic.importing.ImportOutcome
+import dev.marzahn.gloriana.logic.sillytavern.SillyTavernDirectoryImporter
+import dev.marzahn.gloriana.logic.sillytavern.SillyTavernLayout
+import dev.marzahn.gloriana.logic.sillytavern.detectSillyTavernLayout
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
@@ -17,6 +20,7 @@ class BulkImporter internal constructor(
   private val zipOpener: BulkZipOpener,
   private val classifier: BulkFileClassifier,
   private val stores: BulkWriterStores,
+  private val sillyTavernImporter: SillyTavernDirectoryImporter,
   private val assetLock: AssetWriteLock,
   private val workerCount: Int = bulkImportWorkerCount(),
   private val batchSize: Int = BULK_BATCH_SIZE,
@@ -25,30 +29,66 @@ class BulkImporter internal constructor(
     source: BulkImportSource,
     alreadyInLibrary: AlreadyInLibraryQuestion,
     onProgress: (BulkImportProgress) -> Unit = {},
+    onSourceKind: (BulkSourceKind) -> Unit = {},
   ): BulkImportOutcome = assetLock.whileImporting {
     when (val opened = withContext(Dispatchers.IO) { openSource(source) }) {
       is OpenedSource.Failed -> ImportOutcome.Failed(opened.problem)
-      is OpenedSource.Entries -> opened.sourceEntries.use { sourceEntries ->
+      is OpenedSource.SillyTavern -> {
+        onSourceKind(BulkSourceKind.SillyTavernDataFolder)
+        sillyTavernImporter.import(
+          sourceName = source.displayName,
+          layout = opened.layout,
+          unreadableSubfolders = opened.unreadableSubfolders,
+          alreadyInLibrary = alreadyInLibrary,
+          onProgress = onProgress,
+        )
+      }
+      is OpenedSource.Generic -> opened.sourceEntries.use { sourceEntries ->
         runPipeline(source, sourceEntries.entries, opened.unreadableSubfolders, alreadyInLibrary, onProgress)
       }
     }
   }
 
   private fun openSource(source: BulkImportSource): OpenedSource = when (source) {
-    is BulkImportSource.Folder -> when (val listed = source.folder.listFiles()) {
+    is BulkImportSource.Folder -> openFolder(source.folder)
+    is BulkImportSource.SillyTavernDataFolder -> openSillyTavernFolder(source.folder)
+    is BulkImportSource.Zip -> when (val opened = zipOpener.open(source.file)) {
+      is BulkZipOpenResult.Failed -> OpenedSource.Failed(opened.problem)
+      is BulkZipOpenResult.Opened -> OpenedSource.Generic(opened.entries, emptyList())
+    }
+  }
+
+  private fun openFolder(folder: PickedFolder): OpenedSource =
+    when (val listed = folder.listFiles()) {
       ListedFolder.Unavailable -> OpenedSource.Failed(BulkImportProblem.CantBeOpened)
       is ListedFolder.Listed -> if (listed.files.isEmpty() && listed.unreadableSubfolders.isEmpty()) {
         OpenedSource.Failed(BulkImportProblem.Empty)
       } else {
         val entries = listed.files.map { BulkSourceEntry(it.relativePath, it.file) }
-        OpenedSource.Entries(FolderSourceEntries(entries), listed.unreadableSubfolders)
+        val layout = detectSillyTavernLayout(entries)
+        if (layout != null) {
+          OpenedSource.SillyTavern(layout, listed.unreadableSubfolders)
+        } else {
+          OpenedSource.Generic(FolderSourceEntries(entries), listed.unreadableSubfolders)
+        }
       }
     }
-    is BulkImportSource.Zip -> when (val opened = zipOpener.open(source.file)) {
-      is BulkZipOpenResult.Failed -> OpenedSource.Failed(opened.problem)
-      is BulkZipOpenResult.Opened -> OpenedSource.Entries(opened.entries, emptyList())
+
+  private fun openSillyTavernFolder(folder: PickedFolder): OpenedSource =
+    when (val listed = folder.listFiles()) {
+      ListedFolder.Unavailable -> OpenedSource.Failed(BulkImportProblem.CantBeOpened)
+      is ListedFolder.Listed -> if (listed.files.isEmpty() && listed.unreadableSubfolders.isEmpty()) {
+        OpenedSource.Failed(BulkImportProblem.Empty)
+      } else {
+        val entries = listed.files.map { BulkSourceEntry(it.relativePath, it.file) }
+        val layout = detectSillyTavernLayout(entries)
+        if (layout != null) {
+          OpenedSource.SillyTavern(layout, listed.unreadableSubfolders)
+        } else {
+          OpenedSource.Failed(BulkImportProblem.NotASillyTavernDataFolder)
+        }
+      }
     }
-  }
 
   private suspend fun runPipeline(
     source: BulkImportSource,
@@ -138,8 +178,13 @@ class BulkImporter internal constructor(
 }
 
 private sealed interface OpenedSource {
-  data class Entries(
+  data class Generic(
     val sourceEntries: BulkSourceEntries,
+    val unreadableSubfolders: List<String>,
+  ) : OpenedSource
+
+  data class SillyTavern(
+    val layout: SillyTavernLayout,
     val unreadableSubfolders: List<String>,
   ) : OpenedSource
 

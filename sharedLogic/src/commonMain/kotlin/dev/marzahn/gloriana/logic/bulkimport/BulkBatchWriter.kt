@@ -48,7 +48,7 @@ internal class BulkBatchWriter(
   private val pendingBatch = mutableListOf<PlannedWrite>()
   private val pendingCharacterKeys = mutableSetOf<Pair<String, String>>()
   private val looseRegexFiles = mutableListOf<Pair<String, List<RegexScript>>>()
-  private var standingChoice: AlreadyInLibraryChoice? = null
+  private val duplicateResolver = CharacterDuplicateResolver(alreadyInLibrary)
   var storageFull: Boolean = false
     private set
 
@@ -113,7 +113,7 @@ internal class BulkBatchWriter(
     val fileName = item.path.substringAfterLast('/')
     val filesLeft = remainingCharacterCandidates.size
     val question = stores.characters.matchFor(item.card, fileName, filesLeft)
-    val decision = resolveCharacterDecision(question)
+    val decision = duplicateResolver.resolve(question, beforeAsk = ::flushBatch)
     if (decision == ImportDecision.LeaveOut) {
       item.close()
       val displayName = fields.name.ifBlank { fileName }
@@ -122,22 +122,6 @@ internal class BulkBatchWriter(
     }
     pendingCharacterKeys += key
     addToBatch(PlannedWrite.CharacterWrite(item.path, item.card, decision))
-  }
-
-  private suspend fun resolveCharacterDecision(question: AlreadyInLibrary?): ImportDecision {
-    if (question == null) return ImportDecision.New
-    val choice = standingChoice ?: run {
-      flushBatch()
-      alreadyInLibrary.ask(question).let { answer ->
-        if (answer.forTheRestOfThePick) standingChoice = answer.choice
-        answer.choice
-      }
-    }
-    return when (choice) {
-      AlreadyInLibraryChoice.Copy -> ImportDecision.Copy
-      AlreadyInLibraryChoice.Update -> ImportDecision.UpdateMatch
-      AlreadyInLibraryChoice.Cancel -> ImportDecision.LeaveOut
-    }
   }
 
   private suspend fun addToBatch(write: PlannedWrite) {
@@ -175,6 +159,31 @@ internal class BulkBatchWriter(
     if (staged.newRegexKeys.isNotEmpty()) keyIndex.regexSetKeys() += staged.newRegexKeys
     if (staged.storageFull) storageFull = true
     tracker.applyDelta(staged)
+  }
+}
+
+internal class CharacterDuplicateResolver(
+  private val alreadyInLibrary: AlreadyInLibraryQuestion,
+) {
+  private var standingChoice: AlreadyInLibraryChoice? = null
+
+  suspend fun resolve(
+    question: AlreadyInLibrary?,
+    beforeAsk: suspend () -> Unit = {},
+  ): ImportDecision {
+    if (question == null) return ImportDecision.New
+    val choice = standingChoice ?: run {
+      beforeAsk()
+      alreadyInLibrary.ask(question).let { answer ->
+        if (answer.forTheRestOfThePick) standingChoice = answer.choice
+        answer.choice
+      }
+    }
+    return when (choice) {
+      AlreadyInLibraryChoice.Copy -> ImportDecision.Copy
+      AlreadyInLibraryChoice.Update -> ImportDecision.UpdateMatch
+      AlreadyInLibraryChoice.Cancel -> ImportDecision.LeaveOut
+    }
   }
 }
 

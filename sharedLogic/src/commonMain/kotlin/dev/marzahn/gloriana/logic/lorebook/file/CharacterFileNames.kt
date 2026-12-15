@@ -4,6 +4,7 @@ import dev.marzahn.gloriana.logic.characters.CharacterLookup
 import dev.marzahn.gloriana.logic.characters.storage.CharacterNameRow
 import dev.marzahn.gloriana.logic.characters.storage.matchKey
 import dev.marzahn.gloriana.logic.files.fileNameBase
+import dev.marzahn.gloriana.logic.files.stripFileExtension
 import dev.marzahn.gloriana.logic.json.asBoolean
 import dev.marzahn.gloriana.logic.json.asString
 import dev.marzahn.gloriana.logic.lorebook.CharacterFilter
@@ -35,7 +36,9 @@ internal class CharacterFileNames(library: List<CharacterNameRow>) {
 
   fun filterOf(element: JsonElement?): CharacterFilter? = (element as? JsonObject)?.let { filter ->
     val names = textsOf(filter[FILTER_NAMES_KEY])
-    val characterIds = names.flatMap { idsByKey[matchKey(it)].orEmpty() }.distinct()
+    val characterIds = names.flatMap { raw ->
+      idsByKey[matchKey(raw)] ?: idsByKey[matchKey(stripFileExtension(raw))].orEmpty()
+    }.distinct()
     val tags = textsOf(filter[FILTER_TAGS_KEY])
     val exclude = filter[FILTER_EXCLUDE_KEY].asBoolean() ?: false
     val emptiedFlag = filter[FILTER_EMPTIED_KEY].asBoolean() ?: false

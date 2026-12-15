@@ -35,7 +35,7 @@ class BulkImports(
     meta = source.kind,
     noticeSource = ImportSource.Bulk(source.displayName),
   ) { ask, onProgress ->
-    importer.import(source, ask, onProgress)
+    importer.import(source, ask, onProgress, onSourceKind = holder::updateMeta)
   }
 
   fun answer(answer: AlreadyInLibraryAnswer) = holder.answer(answer)

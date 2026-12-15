@@ -29,16 +29,27 @@ internal class BulkProgressTracker(
     counter.total += totalDelta
   }
 
-  fun recordSkipped(path: String, name: String, kind: BulkItemKind, reason: BulkSkipReason) {
-    incrementKind(kind, doneDelta = 1, totalDelta = 1)
-    skipped += BulkSkippedItem(name, kind, reason)
-    markDone(path, kind)
+  fun recordImported(
+    path: String?,
+    item: BulkImportedItem,
+    samplerOffer: QueuedSamplerOffer? = null,
+  ) {
+    incrementKind(item.kind, doneDelta = 1, totalDelta = 1)
+    imported += item
+    if (samplerOffer != null) samplerOffers += samplerOffer
+    if (path != null) markDone(path, item.kind) else emit(item.kind)
   }
 
-  fun recordFailure(path: String, kind: BulkItemKind?, reason: BulkFileFailure) {
+  fun recordSkipped(path: String?, name: String, kind: BulkItemKind, reason: BulkSkipReason) {
+    incrementKind(kind, doneDelta = 1, totalDelta = 1)
+    skipped += BulkSkippedItem(name, kind, reason)
+    if (path != null) markDone(path, kind) else emit(kind)
+  }
+
+  fun recordFailure(path: String?, kind: BulkItemKind?, reason: BulkFileFailure) {
     if (kind != null) incrementKind(kind, doneDelta = 1, totalDelta = 1)
-    failed += BulkFailedFile(path, kind, reason)
-    markDone(path, kind)
+    failed += BulkFailedFile(path.orEmpty(), kind, reason)
+    if (path != null) markDone(path, kind) else emit(kind)
   }
 
   fun applyDelta(staged: BatchDelta) {
