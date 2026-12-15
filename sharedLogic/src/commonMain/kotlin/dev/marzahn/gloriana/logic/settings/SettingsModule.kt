@@ -8,6 +8,7 @@ internal expect val lastTabModule: Module
 val settingsModule = module {
   includes(lastTabModule)
   single { LibrarySettings(get(), get()) }
+  single { Appearances(get()) }
   single { StartTabs(get(), get(), get()) }
   single { JavaScriptLevels(get()) }
 }

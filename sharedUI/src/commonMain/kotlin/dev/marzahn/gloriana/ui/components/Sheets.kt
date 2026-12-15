@@ -310,6 +310,7 @@ private fun BottomSheetContainer(
         shouldDismissOnClickOutside = dismissible,
       ),
     ) {
+      EdgeToEdgeDialogBars()
       MaterialTheme(motionScheme = outerMotionScheme) {
         val top = if (dismissible) 0.dp else spacing.s24
         val contentModifier = if (partial != null) {
