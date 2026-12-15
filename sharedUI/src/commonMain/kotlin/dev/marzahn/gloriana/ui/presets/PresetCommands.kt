@@ -2,7 +2,6 @@ package dev.marzahn.gloriana.ui.presets
 
 import dev.marzahn.gloriana.logic.app.ApplicationScope
 import dev.marzahn.gloriana.logic.presets.Preset
-import dev.marzahn.gloriana.logic.presets.PresetContent
 import dev.marzahn.gloriana.logic.presets.PresetRepository
 import dev.marzahn.gloriana.logic.presets.PresetSaveResult
 import dev.marzahn.gloriana.ui.lists.DefaultAndDelete
@@ -11,13 +10,15 @@ import dev.marzahn.gloriana.ui.lists.ShippedDefaultLibrary
 import dev.marzahn.gloriana.ui.messages.AppMessage
 import dev.marzahn.gloriana.ui.messages.AppMessages
 import dev.marzahn.gloriana.ui.resources.Res
-import dev.marzahn.gloriana.ui.resources.new_preset
 import dev.marzahn.gloriana.ui.resources.snack_made_default_preset
 import dev.marzahn.gloriana.ui.resources.snack_saved
 import dev.marzahn.gloriana.ui.state.SaveFailure
 import dev.marzahn.gloriana.ui.state.UnsavedSaves
+import dev.marzahn.gloriana.ui.state.refusalOrWrite
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.getString
+
+enum class PresetSaveRefusal { NoName }
 
 class PresetCommands(
   private val repository: PresetRepository,
@@ -36,45 +37,35 @@ class PresetCommands(
     Res.string.snack_made_default_preset,
   )
 
-  fun save(edited: EditedPreset.New) = startSave(edited) { draft, saves ->
-    val name = getString(Res.string.new_preset)
-    finishSave(saves, name, repository.create(Preset(edited.id, name, draft))) {
-      sessions.finishNewSave(edited, draft)
-    }
-  }
-
-  fun save(stored: Preset) = startSave(EditedPreset.Stored(stored.id)) { draft, saves ->
-    finishSave(saves, stored.name, repository.save(stored.copy(content = draft))) {
-      saves.saved(draft)
-    }
-  }
-
-  private fun startSave(
-    edited: EditedPreset,
-    run: suspend (PresetContent, UnsavedSaves<PresetSession, PresetContent>) -> Unit,
-  ) {
+  fun save(edited: EditedPreset): PresetSaveRefusal? {
     val saves = sessions.saves(edited)
-    val draft = saves.start(
+    return saves.startUnless(
       ready = { session, _ -> session.canSave(edited) },
-      started = { it.copy(notSaved = null) },
-    ) ?: return
-    scope.launch { run(draft, saves) }
+      refusal = { preset -> PresetSaveRefusal.NoName.takeIf { preset.name.isBlank() } },
+      refused = { session, _ -> session.withNoNameRefused() },
+      started = { it.withSaveStarted() },
+    ).refusalOrWrite { draft -> startWriting(edited, saves, draft) }
   }
 
-  private suspend fun finishSave(
-    saves: UnsavedSaves<PresetSession, PresetContent>,
-    name: String,
-    result: PresetSaveResult,
-    onSaved: () -> Unit,
-  ) {
-    when (result) {
-      PresetSaveResult.Saved -> {
-        onSaved()
-        messages.show(AppMessage(getString(Res.string.snack_saved, name)))
+  private fun startWriting(edited: EditedPreset, saves: UnsavedSaves<PresetSession, Preset>, draft: Preset) {
+    val preset = draft.copy(name = draft.name.trim())
+    scope.launch {
+      val result = when (edited) {
+        is EditedPreset.New -> repository.create(preset)
+        is EditedPreset.Stored -> repository.save(preset)
       }
-      PresetSaveResult.StorageFull -> saves.notSaved { it.copy(notSaved = SaveFailure.Storage) }
-      PresetSaveResult.Gone, PresetSaveResult.Failed, is PresetSaveResult.Refused ->
-        saves.notSaved { it.copy(notSaved = SaveFailure.Other) }
+      when (result) {
+        PresetSaveResult.Saved -> {
+          when (edited) {
+            is EditedPreset.New -> sessions.finishNewSave(edited, preset)
+            is EditedPreset.Stored -> saves.saved(preset)
+          }
+          messages.show(AppMessage(getString(Res.string.snack_saved, preset.name)))
+        }
+        PresetSaveResult.StorageFull -> saves.notSaved { it.copy(notSaved = SaveFailure.Storage) }
+        PresetSaveResult.Gone, PresetSaveResult.Failed, is PresetSaveResult.Refused ->
+          saves.notSaved { it.copy(notSaved = SaveFailure.Other) }
+      }
     }
   }
 }

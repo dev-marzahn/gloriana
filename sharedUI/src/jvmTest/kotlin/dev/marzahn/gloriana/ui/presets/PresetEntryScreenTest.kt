@@ -251,14 +251,14 @@ class PresetEntryScreenTest {
       val sessions = library.koin.get<PresetSessions>()
       sessions.edit(
         EditedPreset.Stored(stored.id),
-        stored.content,
+        stored,
         PresetIntent.SetPlacement(entry.id, EntryPlacement.Relative),
       )
       showEntry(library, PresetEntryRoute(PresetRoute(stored.id), entry.id))
 
       tap(hasText(text(Res.string.entry_in_chat_title)) and hasClickAction())
 
-      val shown = checkNotNull(sessions.current(EditedPreset.Stored(stored.id)).unsaved).draft.entries.last()
+      val shown = checkNotNull(sessions.current(EditedPreset.Stored(stored.id)).unsaved).draft.content.entries.last()
       assertEquals(EntryPlacement.InChat(4), shown.placement)
     }
   }
@@ -332,7 +332,7 @@ class PresetEntryScreenTest {
 
       waitUntil(timeoutMillis = WAIT_MILLIS) { route !in navigator.stack(Destination.Library) }
       val draft = checkNotNull(library.koin.get<PresetSessions>().current(EditedPreset.Stored(stored.id)).unsaved).draft
-      assertFalse(draft.entries.any { it.id == entry.id })
+      assertFalse(draft.content.entries.any { it.id == entry.id })
     }
   }
 }

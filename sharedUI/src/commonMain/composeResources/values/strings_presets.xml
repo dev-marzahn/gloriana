@@ -62,6 +62,9 @@
     <string name="samplers_not_copied_other_detail">%1$s is unchanged. %2$s was imported without them.</string>
 
     <string name="back_to_presets">All Presets</string>
+    <string name="preset_panel">Preset</string>
+    <string name="preset_name_hint">Shown in your Presets and where a chat picks one.</string>
+    <string name="preset_no_name">Give this Preset a name.</string>
     <string name="save_changes_first">Save your changes first</string>
     <string name="preset_not_saved_storage_detail">Your changes are still here. Free some space, then save again.</string>
     <string name="preset_not_saved_detail">Your changes are still here. Save again.</string>

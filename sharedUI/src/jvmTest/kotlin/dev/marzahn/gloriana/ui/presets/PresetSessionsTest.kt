@@ -3,6 +3,7 @@ package dev.marzahn.gloriana.ui.presets
 import dev.marzahn.gloriana.logic.presets.ContinuePostfix
 import dev.marzahn.gloriana.logic.presets.EntryPlacement
 import dev.marzahn.gloriana.logic.presets.EntryRole
+import dev.marzahn.gloriana.logic.presets.Preset
 import dev.marzahn.gloriana.logic.presets.PresetContent
 import dev.marzahn.gloriana.logic.presets.PresetEntry
 import dev.marzahn.gloriana.logic.presets.WrapperPrompt
@@ -21,7 +22,7 @@ class PresetSessionsTest {
   private val sessions = PresetSessions()
   private val id = Uuid.random()
   private val edited = EditedPreset.Stored(id)
-  private val stored = PresetContent(emptyList(), WrapperPrompts.Defaults, ContinuePostfix.Space)
+  private val stored = Preset(id, "Stored", PresetContent(emptyList(), WrapperPrompts.Defaults, ContinuePostfix.Space))
 
   private fun edit(text: String) =
     sessions.edit(edited, stored, PresetIntent.SetWrapper(WrapperPrompt.Impersonation, text))
@@ -49,7 +50,7 @@ class PresetSessionsTest {
     val left = sessions.current(edited)
     val unsaved = assertNotNull(left.unsaved)
     assertTrue(unsaved.isSaving)
-    assertEquals("Speak as the user.", unsaved.draft.wrappers[WrapperPrompt.Impersonation])
+    assertEquals("Speak as the user.", unsaved.draft.content.wrappers[WrapperPrompt.Impersonation])
     assertNull(left.notSaved)
   }
 
@@ -64,7 +65,7 @@ class PresetSessionsTest {
     saves.notSaved()
 
     val unsaved = assertNotNull(sessions.current(edited).unsaved)
-    assertEquals("Speak as the user.", unsaved.draft.wrappers[WrapperPrompt.Impersonation])
+    assertEquals("Speak as the user.", unsaved.draft.content.wrappers[WrapperPrompt.Impersonation])
     assertTrue(unsaved.hasChanges)
   }
 
@@ -90,12 +91,14 @@ class PresetSessionsTest {
       role = EntryRole.System,
       placement = EntryPlacement.Relative,
     )
-    val content = PresetContent(listOf(filled, editable), WrapperPrompts.Defaults, ContinuePostfix.Space)
+    val preset = stored.copy(
+      content = PresetContent(listOf(filled, editable), WrapperPrompts.Defaults, ContinuePostfix.Space),
+    )
 
-    sessions.edit(edited, content, PresetIntent.DeleteEntry(filled.id))
+    sessions.edit(edited, preset, PresetIntent.DeleteEntry(filled.id))
 
     val unsaved = assertNotNull(sessions.current(edited).unsaved)
-    assertEquals(content, unsaved.draft)
+    assertEquals(preset, unsaved.draft)
     assertFalse(unsaved.hasChanges)
   }
 
@@ -112,5 +115,54 @@ class PresetSessionsTest {
     assertEquals(PresetSession(), sessions.current(newEdited))
     assertFalse(sessions.current(newEdited).saved)
     assertNull(sessions.current(EditedPreset.Stored(id)).unsaved)
+  }
+
+  @Test
+  fun anUntouchedNewSessionHoldsNothingEvenBeforeSelectAllIsConsumed() {
+    val newEdited = EditedPreset.New(Opening(id))
+    sessions.openNew(newEdited) { stored }
+
+    val opened = sessions.current(newEdited)
+    assertEquals(NameFocusRequest.SelectAll, opened.nameFocus)
+    assertNotNull(opened.unsaved)
+    assertTrue(opened.holdsNothing)
+  }
+
+  @Test
+  fun discardingAfterANoNameRefusalClearsTheErrorSoBlankingAgainShowsNoError() {
+    sessions.edit(edited, stored, PresetIntent.SetName(""))
+    sessions.saves(edited).startUnless(
+      ready = { s, _ -> s.canSave(edited) },
+      refusal = { preset -> PresetSaveRefusal.NoName.takeIf { preset.name.isBlank() } },
+      refused = { s, _ -> s.withNoNameRefused() },
+      started = { it.withSaveStarted() },
+    )
+    assertTrue(sessions.current(edited).nameMissing)
+
+    sessions.discard(edited)
+    assertTrue(sessions.current(edited).holdsNothing)
+    assertFalse(sessions.current(edited).nameMissing)
+
+    sessions.edit(edited, stored, PresetIntent.SetName(""))
+    assertFalse(sessions.current(edited).nameMissing)
+  }
+
+  @Test
+  fun closingAfterANoNameRefusalClearsTheErrorSoBlankingAgainShowsNoError() {
+    sessions.edit(edited, stored, PresetIntent.SetName(""))
+    sessions.saves(edited).startUnless(
+      ready = { s, _ -> s.canSave(edited) },
+      refusal = { preset -> PresetSaveRefusal.NoName.takeIf { preset.name.isBlank() } },
+      refused = { s, _ -> s.withNoNameRefused() },
+      started = { it.withSaveStarted() },
+    )
+    assertTrue(sessions.current(edited).nameMissing)
+
+    sessions.closed(edited)
+    assertTrue(sessions.current(edited).holdsNothing)
+    assertFalse(sessions.current(edited).nameMissing)
+
+    sessions.edit(edited, stored, PresetIntent.SetName(""))
+    assertFalse(sessions.current(edited).nameMissing)
   }
 }

@@ -1,6 +1,6 @@
 package dev.marzahn.gloriana.ui.presets
 
-import dev.marzahn.gloriana.logic.presets.PresetContent
+import dev.marzahn.gloriana.logic.presets.Preset
 import dev.marzahn.gloriana.ui.lists.HoldsItemWork
 import dev.marzahn.gloriana.ui.lists.ItemWork
 import dev.marzahn.gloriana.ui.lists.ItemWorkSessions
@@ -35,10 +35,14 @@ data class ImportNotes(
   fun withoutInfo() = copy(credentialsSkipped = false, samplersDroppedNoConnection = false)
 }
 
+enum class NameFocusRequest { Focus, SelectAll }
+
 data class PresetSession(
-  val unsaved: UnsavedCopy<PresetContent>? = null,
+  val unsaved: UnsavedCopy<Preset>? = null,
   override val work: ItemWork = ItemWork(),
   val notSaved: SaveFailure? = null,
+  val nameMissing: Boolean = false,
+  val nameFocus: NameFocusRequest? = null,
   val importNotes: ImportNotes? = null,
   val saved: Boolean = false,
 ) : HoldsItemWork<PresetSession> {
@@ -50,12 +54,34 @@ data class PresetSession(
 
   override fun withWork(work: ItemWork) = copy(work = work)
 
+  fun withNoNameRefused() = copy(nameMissing = true, nameFocus = NameFocusRequest.Focus)
+
+  private fun withoutSaveErrors() = copy(notSaved = null, nameMissing = false, nameFocus = null)
+
+  fun withSaveStarted() = withoutSaveErrors()
+
+  internal fun discarded() = withoutSaveErrors().copy(unsaved = unsaved?.discarded())
+
+  internal fun closed() = withoutSaveErrors().copy(
+    unsaved = unsaved?.takeIf { it.isSaving },
+    importNotes = null,
+  )
+
+  internal fun withEdit(latestStored: Preset, edit: DraftEdit<Preset>): PresetSession {
+    val next = (unsaved ?: UnsavedCopy.of(latestStored)).edited(edit)
+    return copy(
+      unsaved = next,
+      notSaved = null,
+      nameMissing = nameMissing && next.draft.name.isBlank(),
+    )
+  }
+
   fun canSave(edited: EditedPreset): Boolean =
     isIdle && unsaved != null && (edited is EditedPreset.New || unsaved.hasChanges)
 
   val holdsNothing: Boolean
     get() = unsaved?.holdsNothingBeyondTheStoredValue != false && work.holdsNothing &&
-      notSaved == null && importNotes == null && !saved
+      notSaved == null && !nameMissing && nameFocus != NameFocusRequest.Focus && importNotes == null && !saved
 }
 
 private val StoredPresets = StoredKeys<EditedPreset>(EditedPreset::Stored, EditedPreset::storedId)
@@ -67,10 +93,10 @@ class PresetSessions {
 
   val storedWork: ItemWorkSessions = KeyedItemWork(sessions, StoredPresets)
 
-  fun openNew(edited: EditedPreset.New, defaultContent: () -> PresetContent): Flow<PresetSession> {
+  fun openNew(edited: EditedPreset.New, defaultPreset: () -> Preset): Flow<PresetSession> {
     sessions.update(edited) { session ->
       if (session.unsaved != null || session.saved) session
-      else session.copy(unsaved = UnsavedCopy.of(defaultContent()))
+      else session.copy(unsaved = UnsavedCopy.of(defaultPreset()), nameFocus = NameFocusRequest.SelectAll)
     }
     return sessions.session(edited)
   }
@@ -79,14 +105,14 @@ class PresetSessions {
 
   fun current(edited: EditedPreset): PresetSession = sessions.current(edited)
 
-  fun saves(edited: EditedPreset): UnsavedSaves<PresetSession, PresetContent> =
+  fun saves(edited: EditedPreset): UnsavedSaves<PresetSession, Preset> =
     UnsavedSaves(sessions.cell(edited), PresetSession::unsaved) { session, unsaved -> session.copy(unsaved = unsaved) }
 
-  fun storedNow(id: Uuid, stored: PresetContent) = sessions.whileHeld(EditedPreset.Stored(id)) { session ->
+  fun storedNow(id: Uuid, stored: Preset) = sessions.whileHeld(EditedPreset.Stored(id)) { session ->
     session.copy(unsaved = session.unsaved?.storedNow(stored))
   }
 
-  fun edit(edited: EditedPreset, latestStored: PresetContent, edit: DraftEdit<PresetContent>) = when (edited) {
+  fun edit(edited: EditedPreset, latestStored: Preset, edit: DraftEdit<Preset>) = when (edited) {
     is EditedPreset.Stored -> sessions.update(edited) { it.withEdit(latestStored, edit) }
     is EditedPreset.New -> sessions.updateTwo(edited, EditedPreset.Stored(edited.id)) { newSession, storedSession ->
       if (newSession.saved) {
@@ -97,7 +123,11 @@ class PresetSessions {
     }
   }
 
-  fun finishNewSave(edited: EditedPreset.New, written: PresetContent) =
+  fun consumeFocusName(edited: EditedPreset) = sessions.whileHeld(edited) { session ->
+    if (session.nameFocus == null) session else session.copy(nameFocus = null)
+  }
+
+  fun finishNewSave(edited: EditedPreset.New, written: Preset) =
     sessions.updateTwo(edited, EditedPreset.Stored(edited.id)) { newSession, storedSession ->
       val inFlightSave = newSession.unsaved?.takeIf { it.isSaving }
       if (inFlightSave == null) {
@@ -115,7 +145,7 @@ class PresetSessions {
 
   fun discard(edited: EditedPreset) = when (edited) {
     is EditedPreset.New -> sessions.forget(edited)
-    is EditedPreset.Stored -> sessions.update(edited) { it.copy(unsaved = it.unsaved?.discarded(), notSaved = null) }
+    is EditedPreset.Stored -> sessions.update(edited) { it.discarded() }
   }
 
   fun importNotes(id: Uuid, notes: ImportNotes?) = sessions.update(EditedPreset.Stored(id)) {
@@ -125,13 +155,8 @@ class PresetSessions {
   fun closed(edited: EditedPreset) = when (edited) {
     is EditedPreset.New -> sessions.forget(edited)
     is EditedPreset.Stored -> {
-      sessions.whileHeld(edited) { session ->
-        session.copy(unsaved = session.unsaved?.takeIf { it.isSaving }, notSaved = null, importNotes = null)
-      }
+      sessions.whileHeld(edited) { it.closed() }
       storedWork.closed(edited.id)
     }
   }
 }
-
-private fun PresetSession.withEdit(latestStored: PresetContent, edit: DraftEdit<PresetContent>) =
-  copy(unsaved = (unsaved ?: UnsavedCopy.of(latestStored)).edited(edit), notSaved = null)

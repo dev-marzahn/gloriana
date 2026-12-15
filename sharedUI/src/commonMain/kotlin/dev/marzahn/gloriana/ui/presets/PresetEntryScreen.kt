@@ -109,7 +109,7 @@ private fun PresetContent.inChatDepth(entryId: Uuid): Int? =
   }
 
 private fun PresetPageState.Shown.lastInChatDepth(entryId: Uuid): Int =
-  content.inChatDepth(entryId) ?: unsaved.baseline.inChatDepth(entryId) ?: 0
+  content.inChatDepth(entryId) ?: unsaved.baseline.content.inChatDepth(entryId) ?: 0
 
 @Composable
 fun PresetEntryScreen(route: PresetEntryRoute, modifier: Modifier = Modifier) {

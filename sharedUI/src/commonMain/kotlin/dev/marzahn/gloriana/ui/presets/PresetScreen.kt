@@ -9,8 +9,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.text.AnnotatedString
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.marzahn.gloriana.ui.components.DefaultDeletion
 import dev.marzahn.gloriana.ui.components.DefaultMark
@@ -19,12 +23,15 @@ import dev.marzahn.gloriana.ui.components.DetailPage
 import dev.marzahn.gloriana.ui.components.DetailSkeleton
 import dev.marzahn.gloriana.ui.components.GlorianaButton
 import dev.marzahn.gloriana.ui.components.GlorianaMoreMenu
+import dev.marzahn.gloriana.ui.components.GlorianaTextField
+import dev.marzahn.gloriana.ui.components.LabelledField
 import dev.marzahn.gloriana.ui.components.MenuItem
 import dev.marzahn.gloriana.ui.components.NotSavedCopy
 import dev.marzahn.gloriana.ui.components.NotSavedNote
 import dev.marzahn.gloriana.ui.components.NoteCard
 import dev.marzahn.gloriana.ui.components.NoteLine
 import dev.marzahn.gloriana.ui.components.PageName
+import dev.marzahn.gloriana.ui.components.Panel
 import dev.marzahn.gloriana.ui.components.RefusedAsDefaultCopy
 import dev.marzahn.gloriana.ui.components.RetryNote
 import dev.marzahn.gloriana.ui.components.RunningLine
@@ -52,7 +59,9 @@ import dev.marzahn.gloriana.ui.resources.back_to_presets
 import dev.marzahn.gloriana.ui.resources.export
 import dev.marzahn.gloriana.ui.resources.export_again
 import dev.marzahn.gloriana.ui.resources.exporting
+import dev.marzahn.gloriana.ui.resources.field_name
 import dev.marzahn.gloriana.ui.resources.ic_file_save_20
+import dev.marzahn.gloriana.ui.resources.ic_tune
 import dev.marzahn.gloriana.ui.resources.ic_view_list
 import dev.marzahn.gloriana.ui.resources.more_for
 import dev.marzahn.gloriana.ui.resources.new_preset
@@ -60,8 +69,11 @@ import dev.marzahn.gloriana.ui.resources.not_saved_yet
 import dev.marzahn.gloriana.ui.resources.preset_default_cant_delete
 import dev.marzahn.gloriana.ui.resources.preset_error
 import dev.marzahn.gloriana.ui.resources.preset_error_detail
+import dev.marzahn.gloriana.ui.resources.preset_name_hint
+import dev.marzahn.gloriana.ui.resources.preset_no_name
 import dev.marzahn.gloriana.ui.resources.preset_not_saved_detail
 import dev.marzahn.gloriana.ui.resources.preset_not_saved_storage_detail
+import dev.marzahn.gloriana.ui.resources.preset_panel
 import dev.marzahn.gloriana.ui.resources.preset_refused_default
 import dev.marzahn.gloriana.ui.resources.preset_refused_default_detail
 import dev.marzahn.gloriana.ui.resources.save_changes_first
@@ -71,18 +83,26 @@ import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
 
 @Composable
-internal fun PresetPageState.Shown.displayName(): String = when (this) {
-  is PresetPageState.Shown.New -> stringResource(Res.string.new_preset)
-  is PresetPageState.Shown.Stored -> stored.name
+internal fun PresetPageState.Shown.displayName(): String = preset.name.trim().ifEmpty {
+  when (this) {
+    is PresetPageState.Shown.New -> stringResource(Res.string.new_preset)
+    is PresetPageState.Shown.Stored -> stored.name
+  }
 }
 
 @Composable
 internal fun rememberPresetPage(part: PresetPart): PresetViewModel {
   val viewModel: PresetViewModel = koinViewModel()
   val sessions: PresetSessions = koinInject()
+  val navigator = LocalShellNavigator.current
   LaunchedEffect(viewModel, part) { viewModel.show(part) }
   val state by viewModel.state.collectAsStateWithLifecycle()
   val shown = state as? PresetPageState.Shown
+  if (part !is PresetPageRoute) {
+    LaunchedEffect(shown?.session?.nameFocus) {
+      if (shown?.session?.nameFocus == NameFocusRequest.Focus) navigator.pop(part.from.destination)
+    }
+  }
   val leavingCopy = shown?.let { savedItemLeaveCopy(it.displayName()) }
   ItemPageEffects(
     destination = part.from.destination,
@@ -179,6 +199,15 @@ private fun ShownPage(
   modifier: Modifier = Modifier,
 ) {
   val spacing = GlorianaTheme.spacing
+  val nameFocus = remember { FocusRequester() }
+  val focusRequest = page.session.nameFocus
+  LaunchedEffect(focusRequest) {
+    if (focusRequest != null) {
+      nameFocus.requestFocus()
+      actions.onIntent(PresetIntent.NameFocused)
+    }
+  }
+  val nameError = if (page.session.nameMissing) stringResource(Res.string.preset_no_name) else null
   Column(modifier) {
     if (page is PresetPageState.Shown.Stored) {
       page.session.importNotes?.let { notes ->
@@ -188,6 +217,27 @@ private fun ShownPage(
     Header(page, actions)
     Box(Modifier.padding(bottom = spacing.s8)) { PresetSaveButton(page, actions.onIntent) }
     Outcome(page, actions)
+    Panel(
+      Res.drawable.ic_tune,
+      stringResource(Res.string.preset_panel),
+      listOf {
+        LabelledField(
+          stringResource(Res.string.field_name),
+          hint = AnnotatedString(stringResource(Res.string.preset_name_hint)),
+          error = nameError,
+        ) {
+          GlorianaTextField(
+            page.preset.name,
+            { actions.onIntent(PresetIntent.SetName(it)) },
+            Modifier.fillMaxWidth().focusRequester(nameFocus),
+            enabled = !page.unsaved.isSaving,
+            error = nameError,
+            selectAll = focusRequest == NameFocusRequest.SelectAll,
+          )
+        }
+      },
+      Modifier.padding(top = spacing.s8),
+    )
     EntriesPanel(
       page.content.rows,
       EntriesActions(
@@ -197,7 +247,7 @@ private fun ShownPage(
         onAskGroup = onAskGroup,
       ),
       viewport,
-      Modifier.padding(top = spacing.s8),
+      Modifier.padding(top = spacing.s24),
     )
     WrappersPanel(page, { actions.onOpen(page.route.wrapperRoute(it)) }, Modifier.padding(top = spacing.s24))
   }
@@ -205,10 +255,11 @@ private fun ShownPage(
 
 @Composable
 private fun Header(page: PresetPageState.Shown, actions: PresetPageActions) {
+  val name = PageName.of(page.preset.name.trim(), page.displayName())
   when (page) {
     is PresetPageState.Shown.New -> DetailHeader(
       Res.drawable.ic_view_list,
-      name = PageName.Named(page.displayName()),
+      name = name,
       modifier = Modifier.padding(bottom = GlorianaTheme.spacing.s16),
       meta = {
         Text(
@@ -222,7 +273,7 @@ private fun Header(page: PresetPageState.Shown, actions: PresetPageActions) {
       val entries = page.content.entries
       DetailHeader(
         Res.drawable.ic_view_list,
-        name = PageName.Named(page.stored.name),
+        name = name,
         modifier = Modifier.padding(bottom = GlorianaTheme.spacing.s16),
         shared = SharedItem.preset(page.stored.id),
         meta = {
@@ -253,7 +304,7 @@ private fun PresetMoreMenu(page: PresetPageState.Shown.Stored, actions: PresetPa
     ),
     deleteMenuItem(PresetDeletion, page.isDefault) { actions.onIntent(PresetIntent.AskToDelete) },
   )
-  GlorianaMoreMenu(stringResource(Res.string.more_for, page.stored.name), items)
+  GlorianaMoreMenu(stringResource(Res.string.more_for, page.displayName()), items)
 }
 
 @Composable

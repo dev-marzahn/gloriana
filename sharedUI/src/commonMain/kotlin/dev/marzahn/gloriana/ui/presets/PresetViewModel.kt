@@ -23,6 +23,8 @@ import dev.marzahn.gloriana.logic.presets.withoutGroup
 import dev.marzahn.gloriana.ui.files.ExportState
 import dev.marzahn.gloriana.ui.files.SaveTarget
 import dev.marzahn.gloriana.ui.itempages.newPageUntilSaved
+import dev.marzahn.gloriana.ui.resources.Res
+import dev.marzahn.gloriana.ui.resources.new_preset
 import dev.marzahn.gloriana.ui.state.DefaultMarked
 import dev.marzahn.gloriana.ui.state.DraftEdit
 import dev.marzahn.gloriana.ui.state.StoredReads
@@ -36,73 +38,84 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.stateIn
+import org.jetbrains.compose.resources.getString
 import kotlin.uuid.Uuid
 
 sealed interface PresetIntent {
   sealed interface OnPage : PresetIntent
 
-  sealed interface Edit : OnPage, DraftEdit<PresetContent>
+  sealed interface Edit : OnPage, DraftEdit<Preset>
+
+  data class SetName(val name: String) : Edit {
+    override fun applied(to: Preset) = to.copy(name = name)
+
+    override fun replaces(earlier: DraftEdit<Preset>) = earlier is SetName
+  }
 
   data class SetOn(val entryId: Uuid, val on: Boolean) : Edit {
-    override fun applied(to: PresetContent) = to.rows { withEntry(entryId) { it.copy(enabled = on) } }
+    override fun applied(to: Preset) = to.rows { withEntry(entryId) { it.copy(enabled = on) } }
   }
 
   data class SetRole(val entryId: Uuid, val role: EntryRole) : Edit {
-    override fun applied(to: PresetContent) = to.rows { withEntry(entryId) { it.copy(role = role) } }
+    override fun applied(to: Preset) = to.rows { withEntry(entryId) { it.copy(role = role) } }
   }
 
   data class SetPlacement(val entryId: Uuid, val placement: EntryPlacement) : Edit {
-    override fun applied(to: PresetContent) = to.rows { withEntry(entryId) { it.copy(placement = placement) } }
+    override fun applied(to: Preset) = to.rows { withEntry(entryId) { it.copy(placement = placement) } }
 
-    override fun replaces(earlier: DraftEdit<PresetContent>) = earlier is SetPlacement && earlier.entryId == entryId
+    override fun replaces(earlier: DraftEdit<Preset>) = earlier is SetPlacement && earlier.entryId == entryId
   }
 
   data class SetEntryName(val entryId: Uuid, val name: String) : Edit {
-    override fun applied(to: PresetContent) = to.rows { withEntry(entryId) { it.copy(name = name) } }
+    override fun applied(to: Preset) = to.rows { withEntry(entryId) { it.copy(name = name) } }
 
-    override fun replaces(earlier: DraftEdit<PresetContent>) = earlier is SetEntryName && earlier.entryId == entryId
+    override fun replaces(earlier: DraftEdit<Preset>) = earlier is SetEntryName && earlier.entryId == entryId
   }
 
   data class SetEntryText(val entryId: Uuid, val text: String) : Edit {
-    override fun applied(to: PresetContent) = to.rows { withEntry(entryId) { it.copy(text = text) } }
+    override fun applied(to: Preset) = to.rows { withEntry(entryId) { it.copy(text = text) } }
 
-    override fun replaces(earlier: DraftEdit<PresetContent>) = earlier is SetEntryText && earlier.entryId == entryId
+    override fun replaces(earlier: DraftEdit<Preset>) = earlier is SetEntryText && earlier.entryId == entryId
   }
 
   data class Move(val rowId: Uuid, val direction: MoveDirection) : Edit {
-    override fun applied(to: PresetContent) = to.rows { moved(rowId, direction) }
+    override fun applied(to: Preset) = to.rows { moved(rowId, direction) }
   }
 
   data class RenameGroup(val groupId: Uuid, val name: String) : Edit {
-    override fun applied(to: PresetContent) = to.rows { withGroupRenamed(groupId, name) }
+    override fun applied(to: Preset) = to.rows { withGroupRenamed(groupId, name) }
   }
 
   data class DeleteGroup(val groupId: Uuid) : Edit {
-    override fun applied(to: PresetContent) = to.rows { withoutGroup(groupId) }
+    override fun applied(to: Preset) = to.rows { withoutGroup(groupId) }
   }
 
   data class AddEntry(val entry: PresetEntry) : Edit {
-    override fun applied(to: PresetContent) = to.rows { this + entry }
+    override fun applied(to: Preset) = to.rows { this + entry }
   }
 
   data class DeleteEntry(val entryId: Uuid) : Edit {
-    override fun applied(to: PresetContent) =
-      if (to.entry(entryId)?.isDeletable == true) to.rows { withoutEntry(entryId) } else to
+    override fun applied(to: Preset) =
+      if (to.content.entry(entryId)?.isDeletable == true) to.rows { withoutEntry(entryId) } else to
   }
 
   data class SetWrapper(val prompt: WrapperPrompt, val text: String) : Edit {
-    override fun applied(to: PresetContent) = to.copy(wrappers = to.wrappers.with(prompt, text))
+    override fun applied(to: Preset) = to.content { copy(wrappers = wrappers.with(prompt, text)) }
 
-    override fun replaces(earlier: DraftEdit<PresetContent>) = earlier is SetWrapper && earlier.prompt == prompt
+    override fun replaces(earlier: DraftEdit<Preset>) = earlier is SetWrapper && earlier.prompt == prompt
   }
 
   data class AddGroup(val name: String, val above: Uuid?) : OnPage
 
   data object Save : OnPage
+
+  data object NameFocused : OnPage
 
   sealed interface OnStored : OnPage
 
@@ -123,11 +136,13 @@ sealed interface PresetIntent {
   data object Retry : PresetIntent
 }
 
-private class GroupAdded(private val group: PresetGroup, private val above: Uuid?) : DraftEdit<PresetContent> {
-  override fun applied(to: PresetContent) = to.rows { withGroupAdded(group, above) }
+private class GroupAdded(private val group: PresetGroup, private val above: Uuid?) : DraftEdit<Preset> {
+  override fun applied(to: Preset) = to.rows { withGroupAdded(group, above) }
 }
 
-private fun PresetContent.rows(change: List<PresetRow>.() -> List<PresetRow>) = copy(rows = rows.change())
+private fun Preset.content(change: PresetContent.() -> PresetContent) = copy(content = content.change())
+
+private fun Preset.rows(change: List<PresetRow>.() -> List<PresetRow>) = content { copy(rows = rows.change()) }
 
 sealed interface PresetPageState {
   data object Loading : PresetPageState
@@ -139,9 +154,11 @@ sealed interface PresetPageState {
   sealed interface Shown : PresetPageState {
     val route: PresetPageRoute
     val session: PresetSession
-    val unsaved: UnsavedCopy<PresetContent>
+    val unsaved: UnsavedCopy<Preset>
 
-    val content: PresetContent get() = unsaved.draft
+    val preset: Preset get() = unsaved.draft
+
+    val content: PresetContent get() = preset.content
 
     val hasChanges: Boolean get() = unsaved.hasChanges
 
@@ -153,7 +170,7 @@ sealed interface PresetPageState {
 
     data class New(
       override val route: NewPresetRoute,
-      override val unsaved: UnsavedCopy<PresetContent>,
+      override val unsaved: UnsavedCopy<Preset>,
       override val session: PresetSession,
     ) : Shown
 
@@ -164,7 +181,7 @@ sealed interface PresetPageState {
       val export: ExportState?,
       val isDefault: Boolean,
     ) : Shown {
-      override val unsaved: UnsavedCopy<PresetContent> = session.unsaved ?: UnsavedCopy.of(stored.content)
+      override val unsaved: UnsavedCopy<Preset> = session.unsaved ?: UnsavedCopy.of(stored)
 
       fun storedEntry(id: Uuid): PresetEntry? = stored.content.entry(id)
     }
@@ -187,12 +204,12 @@ class PresetViewModel(
     .stateIn(viewModelScope, WhileCollected, PresetPageState.Loading)
 
   fun show(part: PresetPart) {
-    this.route.value = part.page
+    route.value = part.page
   }
 
   fun contentNow(): PresetContent? {
     val page = state.value as? PresetPageState.Shown ?: return null
-    return sessions.current(page.route.edited).unsaved?.draft ?: page.content
+    return sessions.current(page.route.edited).unsaved?.draft?.content ?: page.content
   }
 
   fun entryNow(entryId: Uuid): PresetEntry? = contentNow()?.entry(entryId)
@@ -202,7 +219,7 @@ class PresetViewModel(
     val entry = repository.newEntry()
     on(PresetIntent.AddEntry(entry))
     return page.route.entryRoute(entry.id).takeIf {
-      sessions.current(page.route.edited).unsaved?.draft?.entry(entry.id) != null
+      sessions.current(page.route.edited).unsaved?.draft?.content?.entry(entry.id) != null
     }
   }
 
@@ -215,22 +232,20 @@ class PresetViewModel(
 
   private fun follow(id: Uuid): Flow<StoredRow<DefaultMarked<StoredPreset>>> =
     reads.follow(id) { repository.preset(id).markedDefaultWhen(id, lookup.default()) }
-      .onEach { row -> row.readableContent()?.let { sessions.storedNow(id, it) } }
+      .onEach { row -> row.readablePreset()?.let { sessions.storedNow(id, it) } }
 
   private fun onPage(page: PresetPageState.Shown, intent: PresetIntent.OnPage) {
     val edited = page.route.edited
     val latest = when (page) {
-      is PresetPageState.Shown.New -> page.content
-      is PresetPageState.Shown.Stored -> reads.latest(page.stored.id)?.readableContent() ?: page.stored.content
+      is PresetPageState.Shown.New -> page.preset
+      is PresetPageState.Shown.Stored -> reads.latest(page.stored.id)?.readablePreset() ?: page.stored
     }
     when (intent) {
       is PresetIntent.Edit -> sessions.edit(edited, latest, intent)
       is PresetIntent.AddGroup ->
         sessions.edit(edited, latest, GroupAdded(repository.newGroup(intent.name), intent.above))
-      PresetIntent.Save -> when (page) {
-        is PresetPageState.Shown.New -> commands.save(page.route.edited)
-        is PresetPageState.Shown.Stored -> commands.save(page.stored)
-      }
+      PresetIntent.Save -> commands.save(edited)
+      PresetIntent.NameFocused -> sessions.consumeFocusName(edited)
       is PresetIntent.OnStored -> if (page is PresetPageState.Shown.Stored) onStored(page, intent)
     }
   }
@@ -250,13 +265,20 @@ class PresetViewModel(
   }
 
   private fun pageState(route: PresetPageRoute): Flow<PresetPageState> = when (route) {
-    is NewPresetRoute -> sessions.openNew(route.edited, repository::defaultContent).newPageUntilSaved(
-      savedAs = { session -> PresetRoute(route.opening.id).takeIf { session.saved } },
-      savedPage = ::pageState,
-      newPage = { session ->
-        session.unsaved?.let { PresetPageState.Shown.New(route, it, session) } ?: PresetPageState.Loading
-      },
-    )
+    is NewPresetRoute -> flow {
+      val defaultName = getString(Res.string.new_preset)
+      emitAll(
+        sessions.openNew(route.edited) {
+          Preset(route.opening.id, defaultName, repository.defaultContent())
+        }.newPageUntilSaved(
+          savedAs = { session -> PresetRoute(route.opening.id).takeIf { session.saved } },
+          savedPage = ::pageState,
+          newPage = { session ->
+            session.unsaved?.let { PresetPageState.Shown.New(route, it, session) } ?: PresetPageState.Loading
+          },
+        ),
+      )
+    }
     is PresetRoute -> combine(
       follow(route.presetId),
       sessions.session(route.edited),
@@ -278,5 +300,5 @@ class PresetViewModel(
 
 private fun PresetContent.entry(id: Uuid): PresetEntry? = entries.firstOrNull { it.id == id }
 
-private fun StoredRow<DefaultMarked<StoredPreset>>.readableContent(): PresetContent? =
-  ((this as? StoredValue.Found)?.value?.row as? StoredPreset.Readable)?.preset?.content
+private fun StoredRow<DefaultMarked<StoredPreset>>.readablePreset(): Preset? =
+  ((this as? StoredValue.Found)?.value?.row as? StoredPreset.Readable)?.preset
