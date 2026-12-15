@@ -4,6 +4,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -18,6 +19,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
@@ -31,6 +33,7 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.TouchInjectionScope
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHasClickAction
+import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasText
@@ -47,8 +50,10 @@ import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import dev.marzahn.gloriana.ui.navigation.LocalScreenInsets
 import dev.marzahn.gloriana.ui.testing.HideCountingKeyboard
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
+import dev.marzahn.gloriana.ui.theme.LightLookColors
 import dev.marzahn.gloriana.ui.theme.WidthClass
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -84,12 +89,14 @@ class SidePanelTest {
   private fun ComposeUiTest.showModal(
     panel: Panel,
     direction: LayoutDirection = LayoutDirection.Ltr,
-    keyboard: HideCountingKeyboard =HideCountingKeyboard(),
+    keyboard: HideCountingKeyboard = HideCountingKeyboard(),
+    insets: WindowInsets = WindowInsets(0),
   ) {
     setContent {
       CompositionLocalProvider(
         LocalLayoutDirection provides direction,
         LocalSoftwareKeyboardController provides keyboard,
+        LocalScreenInsets provides insets,
       ) {
         Box(Modifier.size(Phone, Tall)) {
           GlorianaTheme(WidthClass.of(Phone)) {
@@ -127,6 +134,21 @@ class SidePanelTest {
       moveBy(step)
     }
     up()
+  }
+
+  @Test
+  fun `the open sheet sits under the top inset and does not double-pad its content`() = runComposeUiTest {
+    showModal(Panel(), insets = WindowInsets(top = 40.dp, bottom = 24.dp))
+
+    val content = onNodeWithText(CONTENT).getUnclippedBoundsInRoot()
+    assertEquals(40.dp, content.top, "content starts right at the top inset without double top padding")
+
+    val pixels = onRoot().captureToImage().toPixelMap()
+    val probeX = with(density) { (Phone - 24.dp).roundToPx() }
+    val aboveSheetY = with(density) { 10.dp.roundToPx() }
+    val insideSheetY = with(density) { 60.dp.roundToPx() }
+    assertTrue(pixels[probeX, aboveSheetY] != LightLookColors.raised, "status bar area is scrim, not sheet surface")
+    assertEquals(LightLookColors.raised, pixels[probeX, insideSheetY], "sheet surface begins below the top inset")
   }
 
   @Test

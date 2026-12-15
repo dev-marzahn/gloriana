@@ -1,7 +1,6 @@
 package dev.marzahn.gloriana.ui.chats
 
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyItemScope
 import androidx.compose.foundation.lazy.LazyListScope
@@ -15,7 +14,6 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.withStyle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.marzahn.gloriana.ui.characters.showLibrary
-import dev.marzahn.gloriana.ui.components.AddRow
 import dev.marzahn.gloriana.ui.components.AvatarSize
 import dev.marzahn.gloriana.ui.components.EmptyAction
 import dev.marzahn.gloriana.ui.components.EmptyBlock
@@ -31,7 +29,6 @@ import dev.marzahn.gloriana.ui.components.listMotion
 import dev.marzahn.gloriana.ui.components.textWith
 import dev.marzahn.gloriana.ui.lists.KeyHints
 import dev.marzahn.gloriana.ui.lists.RowSkeletons
-import dev.marzahn.gloriana.ui.lists.drawnBoxInset
 import dev.marzahn.gloriana.ui.lists.topLevelListInset
 import dev.marzahn.gloriana.ui.lists.topLevelListPadding
 import dev.marzahn.gloriana.ui.navigation.Destination
@@ -55,7 +52,6 @@ import dev.marzahn.gloriana.ui.resources.chats_error_detail
 import dev.marzahn.gloriana.ui.resources.chats_nothing_picked
 import dev.marzahn.gloriana.ui.resources.chats_nothing_picked_text
 import dev.marzahn.gloriana.ui.resources.chats_pick_character
-import dev.marzahn.gloriana.ui.resources.chats_start_new
 import dev.marzahn.gloriana.ui.resources.chats_today
 import dev.marzahn.gloriana.ui.resources.ic_arrow_forward_20
 import dev.marzahn.gloriana.ui.resources.ic_error
@@ -132,7 +128,6 @@ private fun ChatRows(
 ) {
   val inPane = GlorianaTheme.widthClass.navigation == Navigation.Workbench
   val density = if (inPane) ListDensity.Pane else ListDensity.Screen
-  val spacing = GlorianaTheme.spacing
   LazyColumn(
     Modifier.fillMaxSize(),
     contentPadding = topLevelListPadding(inPane),
@@ -146,14 +141,6 @@ private fun ChatRows(
         val (today, earlier) = state.rows.partition { times.isToday(it.activeAt) }
         group(Res.string.chats_today, today) { ChatListRow(it, it.id == selected, density, times, actions) }
         group(Res.string.chats_earlier, earlier) { ChatListRow(it, it.id == selected, density, times, actions) }
-        item(key = "add") {
-          AddRow(
-            stringResource(Res.string.chats_start_new),
-            actions.onPickCharacter,
-            listMotion().padding(top = spacing.s8).padding(horizontal = drawnBoxInset(density)),
-            density,
-          )
-        }
       }
     }
   }

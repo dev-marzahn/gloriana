@@ -11,8 +11,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.unit.Dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.marzahn.gloriana.logic.presets.PresetImportFailure
 import dev.marzahn.gloriana.logic.presets.PresetSummary
@@ -31,6 +31,7 @@ import dev.marzahn.gloriana.ui.components.RowTile
 import dev.marzahn.gloriana.ui.components.Skeleton
 import dev.marzahn.gloriana.ui.components.boldThenPlain
 import dev.marzahn.gloriana.ui.components.listMotion
+import dev.marzahn.gloriana.ui.components.markedDefaultId
 import dev.marzahn.gloriana.ui.files.FileChoice
 import dev.marzahn.gloriana.ui.files.FilePickerFactory
 import dev.marzahn.gloriana.ui.files.GatedImportButton
@@ -261,11 +262,12 @@ private fun PresetRows(
         )
       }
       is Listing.Loaded -> {
+        val markedDefaultId = listing.items.markedDefaultId(listing.defaultId, PresetSummary::id, PresetSummary::name)
         rowWorkNotes(listing.rowsAtWork(StoredPresets, shown.pageInDetail), StoredPresets, actions.onRow)
         reorderableRows { preset, row ->
           PresetRow(
             preset,
-            RowState(preset.id == listing.defaultId, preset.id == shown.selected),
+            RowState(preset.id == listing.defaultId, preset.id == markedDefaultId, preset.id == shown.selected),
             density,
             row,
             actions,
@@ -309,7 +311,7 @@ private fun PresetRow(
     modifier = modifier,
     selection = state.selection,
     density = density,
-    nameMark = { DefaultMark(state.isDefault) },
+    nameMark = { DefaultMark(state.showDefaultMark) },
     trailing = row.trailing { StoredRowMenu(preset, state, StoredPresets, actions.onRow) },
     avatar = row.avatar { RowTile(Res.drawable.ic_view_list, density) },
     shared = SharedItem.preset(preset.id),

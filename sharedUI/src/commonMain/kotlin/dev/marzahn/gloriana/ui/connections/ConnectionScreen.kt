@@ -193,7 +193,7 @@ private fun Header(page: ConnectionPageState.Shown, onIntent: (PageIntent) -> Un
         )
       } ?: listOf(stringResource(Res.string.not_saved_yet))
       pieces.forEach { piece -> MetaText(piece) }
-      DefaultMark(page.isDefault)
+      DefaultMark(page.showDefaultMark)
     },
     actions = {
       if (saved != null) {

@@ -6,6 +6,7 @@ import dev.marzahn.gloriana.logic.connection.ConnectionRepository
 import dev.marzahn.gloriana.logic.presets.PresetLookup
 import dev.marzahn.gloriana.logic.presets.PresetRepository
 import dev.marzahn.gloriana.logic.presets.PresetSummary
+import dev.marzahn.gloriana.ui.components.markedDefaultId
 import dev.marzahn.gloriana.ui.connections.hostOf
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.joined_by_dot
@@ -43,18 +44,24 @@ class ChatChoices(
   val lists: Flow<ChoiceLists> = combine(personas.items, presetItems(), connectionItems(), ::ChoiceLists)
 
   private fun presetItems(): Flow<List<PickerItem>> =
-    combine(presets.presets(), presetLookup.default()) { all, defaultId -> all.map { it.item(defaultId) } }
+    combine(presets.presets(), presetLookup.default()) { all, defaultId ->
+      val markedDefaultId = all.markedDefaultId(defaultId, PresetSummary::id, PresetSummary::name)
+      all.map { it.item(markedDefaultId) }
+    }
 
   private fun connectionItems(): Flow<List<PickerItem>> =
     combine(connections.connections(), connectionLookup.default(), ::Pair)
-      .map { (all, defaultId) -> all.map { it.item(defaultId) } }
+      .map { (all, defaultId) ->
+        val markedDefaultId = all.markedDefaultId(defaultId, Connection::id) { it.fields.name }
+        all.map { it.item(markedDefaultId) }
+      }
 }
 
-private fun PresetSummary.item(defaultId: Uuid?) = PickerItem(id, name, null, id == defaultId)
+private fun PresetSummary.item(markedDefaultId: Uuid?) = PickerItem(id, name, null, id == markedDefaultId)
 
-private suspend fun Connection.item(defaultId: Uuid?) = PickerItem(
+private suspend fun Connection.item(markedDefaultId: Uuid?) = PickerItem(
   id,
   fields.name,
   getString(Res.string.joined_by_dot, fields.model, hostOf(fields.baseUrl)),
-  id == defaultId,
+  id == markedDefaultId,
 )

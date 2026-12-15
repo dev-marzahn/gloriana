@@ -17,12 +17,12 @@ import dev.marzahn.gloriana.ui.components.PronounEdit
 import dev.marzahn.gloriana.ui.itempages.newPageUntilSaved
 import dev.marzahn.gloriana.ui.lorebooks.attach.AttachEdit
 import dev.marzahn.gloriana.ui.lorebooks.attach.AttachedLorebooks
-import dev.marzahn.gloriana.ui.state.DefaultMarked
 import dev.marzahn.gloriana.ui.state.DraftEdit
 import dev.marzahn.gloriana.ui.state.StoredReads
 import dev.marzahn.gloriana.ui.state.StoredRow
 import dev.marzahn.gloriana.ui.state.StoredValue
 import dev.marzahn.gloriana.ui.state.WhileCollected
+import dev.marzahn.gloriana.ui.state.defaultIdsOf
 import dev.marzahn.gloriana.ui.state.markedDefaultWhen
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.Channel
@@ -123,6 +123,7 @@ sealed interface PersonaPageState {
     val stored: StoredPersona?,
     val session: PersonaSession,
     val isDefault: Boolean,
+    val showDefaultMark: Boolean,
     val lorebooks: List<LorebookItem>,
     val avatarPath: String?,
   ) : PersonaPageState {
@@ -212,7 +213,7 @@ class PersonaViewModel(
         StoredValue.CouldNotLoad -> PersonaPageState.CouldNotLoad
         StoredRow.Gone -> PersonaPageState.Gone
         is StoredValue.Found -> row.value.let { read ->
-          shown(route, read.stored, session, read.isDefault, read.all)
+          shown(route, read.stored, session, read.isDefault, read.showDefaultMark, read.all)
         }
       }
     }
@@ -225,7 +226,7 @@ class PersonaViewModel(
   ): PersonaPageState = when (all) {
     StoredValue.Loading -> PersonaPageState.Loading
     StoredValue.CouldNotLoad -> PersonaPageState.LorebooksNotLoaded
-    is StoredValue.Found -> shown(route, null, session, isDefault = false, all.value)
+    is StoredValue.Found -> shown(route, null, session, isDefault = false, showDefaultMark = false, all.value)
   }
 
   private fun shown(
@@ -233,12 +234,14 @@ class PersonaViewModel(
     stored: StoredPersona?,
     session: PersonaSession,
     isDefault: Boolean,
+    showDefaultMark: Boolean,
     lorebooks: List<LorebookItem>,
   ): PersonaPageState.Shown = PersonaPageState.Shown(
     route,
     stored,
     session,
     isDefault,
+    showDefaultMark,
     lorebooks,
     session.currentCopy(stored).fields.avatar?.let(assets::pathOf),
   )
@@ -248,13 +251,23 @@ class PersonaViewModel(
       .onEach { row -> if (row is StoredValue.Found) sessions.storedNow(route.edited, row.value.stored.copy) }
 
   private fun personaRead(route: PersonaRoute.Saved): Flow<PersonaRead?> = combine(
-    repository.persona(route.id).markedDefaultWhen(route.id, lookup.default()),
+    repository.persona(route.id).markedDefaultWhen(
+      route.id,
+      defaultIdsOf(repository.personas(), lookup.default(), Persona::id) { it.fields.name },
+    ),
     lorebooks.attachedTo(AttachTarget.Persona(route.id)).map { attached -> attached.mapTo(HashSet()) { it.id } },
     lorebooks.lorebooks(),
-  ) { marked, links, all -> marked?.let { PersonaRead(StoredPersona(it.row, links), it.isDefault, all) } }
+  ) { marked, links, all ->
+    marked?.let { PersonaRead(StoredPersona(it.row, links), it.isDefault, it.showDefaultMark, all) }
+  }
 }
 
-private class PersonaRead(val stored: StoredPersona, val isDefault: Boolean, val all: List<LorebookItem>)
+private class PersonaRead(
+  val stored: StoredPersona,
+  val isDefault: Boolean,
+  val showDefaultMark: Boolean,
+  val all: List<LorebookItem>,
+)
 
 data class StoredPersona(val persona: Persona, val links: Set<Uuid>) {
   val copy: PersonaCopy get() = PersonaCopy(persona.fields, links)

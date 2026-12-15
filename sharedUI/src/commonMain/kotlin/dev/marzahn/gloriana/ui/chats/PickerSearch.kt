@@ -5,7 +5,7 @@ import dev.marzahn.gloriana.ui.picker.PickerOptions
 import org.jetbrains.compose.resources.StringResource
 import kotlin.uuid.Uuid
 
-class PickerItem(val id: Uuid, val name: String, val line: String?, val isDefault: Boolean)
+class PickerItem(val id: Uuid, val name: String, val line: String?, val showDefaultMark: Boolean)
 
 fun pickerOptions(
   items: List<PickerItem>,

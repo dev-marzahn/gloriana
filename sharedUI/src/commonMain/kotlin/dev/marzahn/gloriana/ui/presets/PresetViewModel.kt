@@ -12,6 +12,7 @@ import dev.marzahn.gloriana.logic.presets.PresetGroup
 import dev.marzahn.gloriana.logic.presets.PresetLookup
 import dev.marzahn.gloriana.logic.presets.PresetRepository
 import dev.marzahn.gloriana.logic.presets.PresetRow
+import dev.marzahn.gloriana.logic.presets.PresetSummary
 import dev.marzahn.gloriana.logic.presets.StoredPreset
 import dev.marzahn.gloriana.logic.presets.WrapperPrompt
 import dev.marzahn.gloriana.logic.presets.moved
@@ -32,6 +33,7 @@ import dev.marzahn.gloriana.ui.state.StoredRow
 import dev.marzahn.gloriana.ui.state.StoredValue
 import dev.marzahn.gloriana.ui.state.UnsavedCopy
 import dev.marzahn.gloriana.ui.state.WhileCollected
+import dev.marzahn.gloriana.ui.state.defaultIdsOf
 import dev.marzahn.gloriana.ui.state.markedDefaultWhen
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -180,6 +182,7 @@ sealed interface PresetPageState {
       override val session: PresetSession,
       val export: ExportState?,
       val isDefault: Boolean,
+      val showDefaultMark: Boolean,
     ) : Shown {
       override val unsaved: UnsavedCopy<Preset> = session.unsaved ?: UnsavedCopy.of(stored)
 
@@ -231,8 +234,10 @@ class PresetViewModel(
   }
 
   private fun follow(id: Uuid): Flow<StoredRow<DefaultMarked<StoredPreset>>> =
-    reads.follow(id) { repository.preset(id).markedDefaultWhen(id, lookup.default()) }
-      .onEach { row -> row.readablePreset()?.let { sessions.storedNow(id, it) } }
+    reads.follow(id) {
+      val defaults = defaultIdsOf(repository.presets(), lookup.default(), PresetSummary::id, PresetSummary::name)
+      repository.preset(id).markedDefaultWhen(id, defaults)
+    }.onEach { row -> row.readablePreset()?.let { sessions.storedNow(id, it) } }
 
   private fun onPage(page: PresetPageState.Shown, intent: PresetIntent.OnPage) {
     val edited = page.route.edited
@@ -290,8 +295,14 @@ class PresetViewModel(
         StoredRow.Gone -> PresetPageState.Gone
         is StoredValue.Found -> when (val stored = row.value.row) {
           StoredPreset.Unreadable -> PresetPageState.CouldNotLoad
-          is StoredPreset.Readable ->
-            PresetPageState.Shown.Stored(route, stored.preset, session, export, row.value.isDefault)
+          is StoredPreset.Readable -> PresetPageState.Shown.Stored(
+            route,
+            stored.preset,
+            session,
+            export,
+            row.value.isDefault,
+            row.value.showDefaultMark,
+          )
         }
       }
     }

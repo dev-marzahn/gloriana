@@ -19,6 +19,7 @@ import dev.marzahn.gloriana.ui.components.RetryNote
 import dev.marzahn.gloriana.ui.components.RowLine
 import dev.marzahn.gloriana.ui.components.Skeleton
 import dev.marzahn.gloriana.ui.components.listMotion
+import dev.marzahn.gloriana.ui.components.markedDefaultId
 import dev.marzahn.gloriana.ui.lists.ADD_ROW_KEY
 import dev.marzahn.gloriana.ui.lists.DeleteFocus
 import dev.marzahn.gloriana.ui.lists.Listing
@@ -146,11 +147,14 @@ private fun PersonaRows(
         )
       }
       is Listing.Loaded -> {
+        val markedDefaultId = listing.items.markedDefaultId(listing.defaultId, PersonaItem::id) {
+          it.persona.fields.name
+        }
         rowWorkNotes(listing.rowsAtWork(StoredPersonas, shown.pageInDetail), StoredPersonas, actions.onRow)
         reorderableRows { item, row ->
           PersonaRow(
             item,
-            RowState(item.id == listing.defaultId, item.id == shown.selected),
+            RowState(item.id == listing.defaultId, item.id == markedDefaultId, item.id == shown.selected),
             density = density,
             row = row,
             actions = actions,
@@ -193,7 +197,7 @@ private fun PersonaRow(
     modifier = modifier,
     selection = state.selection,
     density = density,
-    nameMark = { DefaultMark(state.isDefault) },
+    nameMark = { DefaultMark(state.showDefaultMark) },
     trailing = row.trailing { StoredRowMenu(item, state, StoredPersonas, actions.onRow) },
     avatar = row.avatar {
       Avatar(

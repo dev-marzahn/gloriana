@@ -11,10 +11,13 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.DrawerState
 import androidx.compose.material3.DrawerValue
@@ -95,15 +98,22 @@ private fun ModalPanelSheet(drawer: DrawerState, width: Dp, content: @Composable
   val shape = RoundedCornerShape(topEnd = radius, bottomEnd = radius)
   var laidOutWidthPx by remember { mutableStateOf<Int?>(null) }
   val sheetVisible by remember(drawer) { derivedStateOf { drawer.showsPartOfSheet(laidOutWidthPx) } }
+  val screenInsets = LocalScreenInsets.current
+  val topInset = screenInsets.only(WindowInsetsSides.Top)
+  val contentInsets = screenInsets.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)
   val shadow = if (sheetVisible) Modifier.lookShadow(GlorianaTheme.shadows.elevated, shape) else Modifier
   ModalDrawerSheet(
     drawerState = drawer,
-    modifier = Modifier.onSizeChanged { laidOutWidthPx = it.width }.width(width).then(shadow),
+    modifier = Modifier
+      .windowInsetsPadding(topInset)
+      .onSizeChanged { laidOutWidthPx = it.width }
+      .width(width)
+      .then(shadow),
     drawerShape = shape,
     drawerContainerColor = colors.raised,
     drawerContentColor = LocalContentColor.current,
     drawerTonalElevation = 0.dp,
-    windowInsets = LocalScreenInsets.current,
+    windowInsets = contentInsets,
   ) {
     if (sheetVisible) content()
   }

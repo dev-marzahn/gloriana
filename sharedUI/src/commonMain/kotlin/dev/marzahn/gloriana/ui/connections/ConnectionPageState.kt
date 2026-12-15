@@ -156,6 +156,7 @@ sealed interface ConnectionPageState {
   data class Shown(
     val saved: Connection?,
     val isDefault: Boolean,
+    val showDefaultMark: Boolean,
     val summaries: SummariesOnDelete,
     val unsaved: UnsavedCopy<ConnectionForm>,
     val errors: FormErrors,
