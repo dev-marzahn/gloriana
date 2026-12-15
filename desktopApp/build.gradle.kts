@@ -8,6 +8,7 @@ plugins {
   id("gloriana.detekt")
   id("gloriana.no-http-logging")
   id("gloriana.jcef")
+  id("gloriana.pitest")
 }
 
 private val jbr = extensions.getByType(typeOf<Provider<JbrLayout>>()).get()

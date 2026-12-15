@@ -1,5 +1,6 @@
 plugins {
   base
+  id("gloriana.pitest-root")
 }
 
 tasks.check {

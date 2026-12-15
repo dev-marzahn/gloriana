@@ -1,6 +1,7 @@
 plugins {
   id("gloriana.kotlin-jvm")
   id("gloriana.detekt-core")
+  id("gloriana.pitest")
 }
 
 dependencies {
