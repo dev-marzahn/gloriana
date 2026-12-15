@@ -11,7 +11,6 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -73,7 +72,6 @@ class LorebookEditing(
 
 @Composable
 internal fun LorebookPanels(page: LorebookPageState.Shown, editing: LorebookEditing) {
-  if (page.stored == null) LaunchedEffect(editing.nameFocus) { editing.nameFocus.requestFocus() }
   Column(verticalArrangement = Arrangement.spacedBy(GlorianaTheme.spacing.s24)) {
     LorebookPanel(page, editing)
     EntriesPanel(page, editing)

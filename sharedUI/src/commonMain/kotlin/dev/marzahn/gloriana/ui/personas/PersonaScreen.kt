@@ -30,6 +30,7 @@ import dev.marzahn.gloriana.ui.components.RetryNote
 import dev.marzahn.gloriana.ui.components.SaveButton
 import dev.marzahn.gloriana.ui.components.SkeletonHeader
 import dev.marzahn.gloriana.ui.files.FilePickerFactory
+import dev.marzahn.gloriana.ui.itempages.FocusOnceWhenNew
 import dev.marzahn.gloriana.ui.itempages.ItemPageEffects
 import dev.marzahn.gloriana.ui.itempages.NewItemLeaveCopy
 import dev.marzahn.gloriana.ui.itempages.NewItemMessage
@@ -137,6 +138,7 @@ internal fun PersonaPageContent(
   modifier: Modifier = Modifier,
   from: LibraryPageFrom = LibraryPageFrom.Library,
 ) {
+  FocusOnceWhenNew(state.isNew, nameFocus)
   DetailPage(from.back(Res.string.back_to_personas, actions.onBack), modifier) {
     when (state) {
       PersonaPageState.Loading, PersonaPageState.Gone -> DetailSkeleton(SkeletonHeader.Tile, buttons = 0)

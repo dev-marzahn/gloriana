@@ -57,7 +57,7 @@ class RegexSetBehaviorIntegrationTest {
         replaceString = "HP=$1",
         placement = listOf(RegexPlacement.AiOutput.code),
       ).withTiming(RegexTiming.Display)
-      viewModel.on(RegexSetIntent.Edit(RegexSetEdit.InsertScript(script)))
+      viewModel.on(RegexSetIntent.Edit(RegexSetEdit.SetScript(script)))
       viewModel.on(RegexSetIntent.Save)
 
       val savedSet = reads.observe(opening.id).first { it != null }!!
@@ -78,7 +78,7 @@ class RegexSetBehaviorIntegrationTest {
       viewModel.show(RegexSetRoute(savedSet.id))
       viewModel.state.filterIsInstance<RegexSetPageState.Shown>().first { it.stored?.id == savedSet.id }
       val editedScript = script.copy(replaceString = "Health:$1")
-      viewModel.on(RegexSetIntent.Edit(RegexSetEdit.SetScript(script.id, editedScript)))
+      viewModel.on(RegexSetIntent.Edit(RegexSetEdit.SetScript(editedScript)))
       viewModel.on(RegexSetIntent.Save)
       reads.observe(savedSet.id).first { it?.scripts?.singleOrNull()?.replaceString == "Health:$1" }
 
@@ -125,7 +125,7 @@ class RegexSetBehaviorIntegrationTest {
         replaceString = "",
         placement = listOf(RegexPlacement.AiOutput.code),
       ).withTiming(RegexTiming.Receive)
-      viewModel.on(RegexSetIntent.Edit(RegexSetEdit.InsertScript(initialScript)))
+      viewModel.on(RegexSetIntent.Edit(RegexSetEdit.SetScript(initialScript)))
       viewModel.on(RegexSetIntent.Save)
 
       val savedSet = reads.observe(opening.id).first { it != null }!!
@@ -142,7 +142,7 @@ class RegexSetBehaviorIntegrationTest {
       viewModel.show(RegexSetRoute(savedSet.id))
       viewModel.state.filterIsInstance<RegexSetPageState.Shown>().first { it.stored?.id == savedSet.id }
       val editedScript = initialScript.copy(replaceString = "[trimmed]")
-      viewModel.on(RegexSetIntent.Edit(RegexSetEdit.SetScript(editedScript.id, editedScript)))
+      viewModel.on(RegexSetIntent.Edit(RegexSetEdit.SetScript(editedScript)))
       viewModel.on(RegexSetIntent.Save)
       reads.observe(savedSet.id).first { it?.scripts?.singleOrNull()?.replaceString == "[trimmed]" }
 
@@ -166,7 +166,7 @@ class RegexSetBehaviorIntegrationTest {
   }
 
   @Test
-  fun backFromUntouchedNewReplacementLeavesSetUnchangedAndSaveWorks() = runBlocking {
+  fun addReplacementAppendsBlankScriptToCopyAndEditsUpdateItInPlace() = runBlocking {
     val library = LiveLibrary.start(MemoryKeychain(), firstSetupShown = true)
     try {
       val koin = library.koin
@@ -179,11 +179,14 @@ class RegexSetBehaviorIntegrationTest {
       viewModel.state.filterIsInstance<RegexSetPageState.Shown>().first()
 
       viewModel.on(RegexSetIntent.Edit(RegexSetEdit.SetName("Clean set")))
-      val untouched = viewModel.addReplacement()!!
-      assertTrue(untouched.isNew)
+      val added = viewModel.addReplacement()!!
+      val afterAdd = viewModel.state
+        .filterIsInstance<RegexSetPageState.Shown>()
+        .first { it.draft.scripts.any { script -> script.id == added.scriptId } }
+      assertEquals(listOf(added.scriptId), afterAdd.draft.scripts.map { it.id })
 
-      val afterAdd = viewModel.state.filterIsInstance<RegexSetPageState.Shown>().first()
-      assertEquals(emptyList(), afterAdd.draft.scripts)
+      viewModel.on(RegexSetIntent.Edit(RegexSetEdit.DeleteScript(added.scriptId)))
+      viewModel.state.filterIsInstance<RegexSetPageState.Shown>().first { it.draft.scripts.isEmpty() }
 
       viewModel.on(RegexSetIntent.Save)
       val saved = reads.observe(opening.id).first { it != null }!!
@@ -194,26 +197,24 @@ class RegexSetBehaviorIntegrationTest {
       val loaded = viewModel.state.filterIsInstance<RegexSetPageState.Shown>().first { it.stored?.id == saved.id }
       assertFalse(loaded.hasChanges)
 
-      val secondUntouched = viewModel.addReplacement()!!
-      assertTrue(secondUntouched.isNew)
-      val afterSecondAdd = viewModel.state.filterIsInstance<RegexSetPageState.Shown>().first()
-      assertEquals(emptyList(), afterSecondAdd.draft.scripts)
-      assertFalse(afterSecondAdd.hasChanges)
-
-      val stray = blankRegexScript(secondUntouched.scriptId).copy(scriptName = "Ignored", findRegex = "/a/g")
-      viewModel.on(RegexSetIntent.Edit(RegexSetEdit.SetScript(stray.id, stray)))
-      assertEquals(emptyList(), viewModel.state.filterIsInstance<RegexSetPageState.Shown>().first().draft.scripts)
-
-      val inserted = blankRegexScript(secondUntouched.scriptId).copy(scriptName = "First", findRegex = "/a/g")
-      viewModel.on(RegexSetIntent.UpdateScript(inserted))
-      val afterInsert = viewModel.state
+      val secondAdded = viewModel.addReplacement()!!
+      val afterSecondAdd = viewModel.state
         .filterIsInstance<RegexSetPageState.Shown>()
-        .first { it.draft.scripts.isNotEmpty() }
-      assertEquals(listOf("First"), afterInsert.draft.scripts.map { it.scriptName })
-      viewModel.on(RegexSetIntent.UpdateScript(inserted.copy(scriptName = "Updated")))
+        .first { it.draft.scripts.any { script -> script.id == secondAdded.scriptId } }
+      assertEquals(listOf(secondAdded.scriptId), afterSecondAdd.draft.scripts.map { it.id })
+      assertTrue(afterSecondAdd.hasChanges)
+
+      val edited = blankRegexScript(secondAdded.scriptId).copy(scriptName = "First", findRegex = "/a/g")
+      viewModel.on(RegexSetIntent.Edit(RegexSetEdit.SetScript(edited)))
+      val afterEdit = viewModel.state
+        .filterIsInstance<RegexSetPageState.Shown>()
+        .first { it.draft.scripts.singleOrNull()?.scriptName == "First" }
+      assertEquals(listOf("First"), afterEdit.draft.scripts.map { it.scriptName })
+
+      viewModel.on(RegexSetIntent.Edit(RegexSetEdit.SetScript(edited.copy(scriptName = "Updated"))))
       val afterUpdate = viewModel.state
         .filterIsInstance<RegexSetPageState.Shown>()
-        .first { it.draft.scripts.firstOrNull()?.scriptName == "Updated" }
+        .first { it.draft.scripts.singleOrNull()?.scriptName == "Updated" }
       assertEquals(listOf("Updated"), afterUpdate.draft.scripts.map { it.scriptName })
     } finally {
       library.close()

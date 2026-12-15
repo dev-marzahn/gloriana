@@ -29,8 +29,6 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModelStore
 import androidx.lifecycle.ViewModelStoreOwner
 import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
-import androidx.navigationevent.NavigationEventInput
-import androidx.navigationevent.compose.LocalNavigationEventDispatcherOwner
 import dev.marzahn.gloriana.logic.characters.Pronouns
 import dev.marzahn.gloriana.logic.personas.PersonaWritePoint
 import dev.marzahn.gloriana.logic.storage.ChatSetting
@@ -82,6 +80,8 @@ import dev.marzahn.gloriana.ui.resources.saving
 import dev.marzahn.gloriana.ui.resources.snack_deleted
 import dev.marzahn.gloriana.ui.resources.snack_made_default_persona
 import dev.marzahn.gloriana.ui.resources.snack_saved
+import dev.marzahn.gloriana.ui.testing.BackInput
+import dev.marzahn.gloriana.ui.testing.InstallBackInput
 import dev.marzahn.gloriana.ui.testing.LiveLibrary
 import dev.marzahn.gloriana.ui.testing.inDetailHeader
 import dev.marzahn.gloriana.ui.testing.outsideDetailHeader
@@ -107,16 +107,11 @@ private const val DESCRIPTION_FIELD = 1
 
 @OptIn(ExperimentalTestApi::class)
 class PersonaScreensTest {
-  private class BackInput : NavigationEventInput() {
-    fun back() = dispatchOnBackCompleted()
-  }
-
   private val backInput = BackInput()
 
   private suspend fun ComposeUiTest.openPersonas(library: LiveLibrary, width: Dp = EXPANDED_WIDTH) {
     setContent {
-      val dispatcher = checkNotNull(LocalNavigationEventDispatcherOwner.current).navigationEventDispatcher
-      remember { dispatcher.addInput(backInput) }
+      InstallBackInput(backInput)
       library.Show { Box(Modifier.size(width, WINDOW_HEIGHT)) { App() } }
     }
     val destination = getString(Res.string.destination_library)

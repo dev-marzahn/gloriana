@@ -67,20 +67,15 @@ sealed interface RegexSetEdit : DraftEdit<RegexSet> {
     override fun applied(to: RegexSet) = to.withScript(scriptId) { it.copy(disabled = !on) }
   }
 
-  data class SetScript(val scriptId: Uuid, val script: RegexScript) : RegexSetEdit {
-    override fun applied(to: RegexSet) = to.withScript(scriptId) { script }
+  data class SetScript(val script: RegexScript) : RegexSetEdit {
+    override fun applied(to: RegexSet) = to.withScript(script.id) { script }
 
-    override fun replaces(earlier: DraftEdit<RegexSet>) = earlier is SetScript && earlier.scriptId == scriptId
+    override fun replaces(earlier: DraftEdit<RegexSet>) = earlier is SetScript && earlier.script.id == script.id
   }
 
-  data class InsertScript(val script: RegexScript) : RegexSetEdit {
-    override fun applied(to: RegexSet): RegexSet = if (to.scripts.any { it.id == script.id }) {
-      to.withScript(script.id) { script }
-    } else {
-      to.copy(scripts = to.scripts + script)
-    }
-
-    override fun replaces(earlier: DraftEdit<RegexSet>) = earlier is InsertScript && earlier.script.id == script.id
+  data class AddScript(val scriptId: Uuid) : RegexSetEdit {
+    override fun applied(to: RegexSet): RegexSet =
+      if (to.scripts.any { it.id == scriptId }) to else to.copy(scripts = to.scripts + blankRegexScript(scriptId))
   }
 
   data class AppendScripts(val scripts: List<RegexScript>) : RegexSetEdit {

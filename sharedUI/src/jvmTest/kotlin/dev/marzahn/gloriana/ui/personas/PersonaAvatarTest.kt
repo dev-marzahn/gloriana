@@ -2,7 +2,6 @@ package dev.marzahn.gloriana.ui.personas
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.getOrNull
@@ -22,8 +21,6 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.navigationevent.NavigationEventInput
-import androidx.navigationevent.compose.LocalNavigationEventDispatcherOwner
 import dev.marzahn.gloriana.logic.assets.AssetHash
 import dev.marzahn.gloriana.logic.assets.AvatarPick
 import dev.marzahn.gloriana.logic.assets.StorageFullException
@@ -53,6 +50,8 @@ import dev.marzahn.gloriana.ui.resources.persona_avatar_hint
 import dev.marzahn.gloriana.ui.resources.remove_avatar
 import dev.marzahn.gloriana.ui.resources.save
 import dev.marzahn.gloriana.ui.resources.snack_saved
+import dev.marzahn.gloriana.ui.testing.BackInput
+import dev.marzahn.gloriana.ui.testing.InstallBackInput
 import dev.marzahn.gloriana.ui.testing.LiveLibrary
 import dev.marzahn.gloriana.ui.testing.inDetailHeader
 import kotlinx.coroutines.runBlocking
@@ -76,10 +75,6 @@ private val WINDOW_HEIGHT = 900.dp
 
 @OptIn(ExperimentalTestApi::class)
 class PersonaAvatarTest {
-  private class BackInput : NavigationEventInput() {
-    fun back() = dispatchOnBackCompleted()
-  }
-
   private val backInput = BackInput()
   private val files = TempAvatarFiles()
 
@@ -105,8 +100,7 @@ class PersonaAvatarTest {
 
   private suspend fun ComposeUiTest.openPersonas(library: LiveLibrary, width: Dp = EXPANDED_WIDTH) {
     setContent {
-      val dispatcher = checkNotNull(LocalNavigationEventDispatcherOwner.current).navigationEventDispatcher
-      remember { dispatcher.addInput(backInput) }
+      InstallBackInput(backInput)
       library.Show { Box(Modifier.size(width, WINDOW_HEIGHT)) { App() } }
     }
     val destination = getString(Res.string.destination_library)

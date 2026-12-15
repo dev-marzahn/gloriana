@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -51,6 +50,7 @@ import dev.marzahn.gloriana.ui.components.SkeletonSurface
 import dev.marzahn.gloriana.ui.components.boldThenPlain
 import dev.marzahn.gloriana.ui.files.ExportState
 import dev.marzahn.gloriana.ui.files.exportNote
+import dev.marzahn.gloriana.ui.itempages.FocusOnceWhenNew
 import dev.marzahn.gloriana.ui.lists.ScrollViewport
 import dev.marzahn.gloriana.ui.lorebooks.attach.LorebooksNotLoadedNote
 import dev.marzahn.gloriana.ui.navigation.LibraryPageFrom
@@ -119,6 +119,7 @@ internal fun CharacterContent(
   from: LibraryPageFrom = LibraryPageFrom.Library,
   focus: PageFocus = remember { PageFocus() },
 ) {
+  FocusOnceWhenNew(state.isNew, focus.name.focus)
   val onWorkbench = GlorianaTheme.widthClass.navigation == Navigation.Workbench
   val scroll = rememberScrollState()
   val viewport = remember(scroll) { ScrollViewport(scroll) }
@@ -164,7 +165,6 @@ private fun ShownPage(
 ) {
   val spacing = GlorianaTheme.spacing
   val stored = page.stored
-  if (stored == null) LaunchedEffect(focus) { focus.name.focus.requestFocus() }
   Column(verticalArrangement = Arrangement.spacedBy(spacing.s16)) {
     Header(page, actions)
     stored?.let { StoredNotes(it, page.copy.name, actions) }
