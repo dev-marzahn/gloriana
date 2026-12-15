@@ -42,8 +42,9 @@ jobs:
           src2="$work/second-checkout"
           mkdir -p "$src2"
 
+          ./gradlew --stop
           ./gradlew --no-daemon --no-build-cache --no-configuration-cache clean
-          tar --exclude='.git' --exclude='.gradle' --exclude='build-logic/build' -cf - . | tar -xf - -C "$src2"
+          tar --exclude='.git' --exclude='.gradle' --exclude='build-logic/build' --exclude='build-logic/pitest-filter/build' -cf - . | tar -xf - -C "$src2"
 
           ./gradlew --no-daemon --no-build-cache --no-configuration-cache :androidApp:assembleRelease
           (cd androidApp/build/outputs/apk/release && sha256sum -- *.apk) | LC_ALL=C sort -k2 > "$sums"
