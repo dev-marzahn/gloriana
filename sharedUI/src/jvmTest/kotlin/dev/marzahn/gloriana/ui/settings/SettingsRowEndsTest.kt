@@ -56,7 +56,13 @@ class SettingsRowEndsTest {
   @Test
   fun settingsHasNoTitleLevelCreateOnPhoneOrWorkbench() = runComposeUiTest {
     val state = SettingsState(connections = ConnectionsList.Loaded(listOf(sampleConnection())))
-    val actions = SettingsActions(onOpen = {}, onCreate = {}, onIntent = {}, onPickTavoBackup = {})
+    val actions = SettingsActions(
+      onOpen = {},
+      onCreate = {},
+      onIntent = {},
+      onPickTavoBackup = {},
+      onPickSillyTavern = {},
+    )
     var workbench by mutableStateOf(false)
     setContent {
       val width = if (workbench) WidthClass.of(1000.dp) else WidthClass.of(360.dp)
@@ -95,7 +101,13 @@ class SettingsRowEndsTest {
   @Test
   fun emptySettingsPrimaryReadsCreateAConnection() = runComposeUiTest {
     val state = SettingsState(connections = ConnectionsList.Loaded(emptyList()))
-    val actions = SettingsActions(onOpen = {}, onCreate = {}, onIntent = {}, onPickTavoBackup = {})
+    val actions = SettingsActions(
+      onOpen = {},
+      onCreate = {},
+      onIntent = {},
+      onPickTavoBackup = {},
+      onPickSillyTavern = {},
+    )
     setContent {
       GlorianaTheme(WidthClass.of(360.dp)) {
         val navigator = rememberShellNavigator(Destination.Settings)
@@ -162,22 +174,25 @@ class SettingsRowEndsTest {
   @Test
   fun tavoImportRowEndsWithChevronOnPhoneAndInListPaneIncludingWhenDisabled() = runComposeUiTest {
     var density by mutableStateOf(ListDensity.Screen)
-    var status by mutableStateOf<TavoImportRowState>(TavoImportRowState.Idle)
+    var status by mutableStateOf<ImportRowState>(ImportRowState.Idle)
     setContent {
       GlorianaTheme(WidthClass.of(360.dp)) {
-        TavoImportRow(status = status, selected = false, density = density, onPick = {}, onOpen = {})
+        Column {
+          TavoImportRow(status = status, selected = false, density = density, onPick = {}, onOpen = {})
+          SillyTavernImportRow(status = status, selected = false, density = density, onPick = {}, onOpen = {})
+        }
       }
     }
 
-    onNodeWithTag(SETTINGS_CHEVRON_TAG, useUnmergedTree = true).assertIsDisplayed()
+    onAllNodesWithTag(SETTINGS_CHEVRON_TAG, useUnmergedTree = true).assertCountEquals(2)
 
     runOnIdle { density = ListDensity.Pane }
     waitForIdle()
-    onNodeWithTag(SETTINGS_CHEVRON_TAG, useUnmergedTree = true).assertIsDisplayed()
+    onAllNodesWithTag(SETTINGS_CHEVRON_TAG, useUnmergedTree = true).assertCountEquals(2)
 
-    runOnIdle { status = TavoImportRowState.Disabled }
+    runOnIdle { status = ImportRowState.Disabled }
     waitForIdle()
-    onNodeWithTag(SETTINGS_CHEVRON_TAG, useUnmergedTree = true).assertIsDisplayed()
+    onAllNodesWithTag(SETTINGS_CHEVRON_TAG, useUnmergedTree = true).assertCountEquals(2)
   }
 
   private fun sampleConnection(): ConnectionRowState {

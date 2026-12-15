@@ -25,13 +25,12 @@ import dev.marzahn.gloriana.logic.folders.Folder
 import dev.marzahn.gloriana.ui.components.GlorianaMoreMenu
 import dev.marzahn.gloriana.ui.components.ListDensity
 import dev.marzahn.gloriana.ui.components.MenuItem
+import dev.marzahn.gloriana.ui.components.deleteMenuItem
 import dev.marzahn.gloriana.ui.resources.Res
-import dev.marzahn.gloriana.ui.resources.delete
 import dev.marzahn.gloriana.ui.resources.folder_more_for
 import dev.marzahn.gloriana.ui.resources.folder_move_to
 import dev.marzahn.gloriana.ui.resources.folder_rename
 import dev.marzahn.gloriana.ui.resources.ic_chevron_right
-import dev.marzahn.gloriana.ui.resources.ic_delete
 import dev.marzahn.gloriana.ui.resources.ic_drive_file_move
 import dev.marzahn.gloriana.ui.resources.ic_edit
 import dev.marzahn.gloriana.ui.resources.ic_folder_open
@@ -143,7 +142,7 @@ fun folderMenuItems(
 ): List<MenuItem> = listOf(
   MenuItem(stringResource(Res.string.folder_rename), Res.drawable.ic_edit, { onRename(folder) }),
   MenuItem(stringResource(Res.string.folder_move_to), Res.drawable.ic_drive_file_move, { onMove(folder) }),
-  MenuItem(stringResource(Res.string.delete), Res.drawable.ic_delete, { onDelete(folder) }),
+  deleteMenuItem { onDelete(folder) },
 )
 
 @Composable
