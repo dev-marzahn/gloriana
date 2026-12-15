@@ -4,6 +4,7 @@ import android.app.UiModeManager
 import android.content.Context
 import android.content.SharedPreferences
 import android.content.res.Configuration
+import android.content.res.Resources
 import android.graphics.Color
 import android.os.Build
 import androidx.activity.ComponentActivity
@@ -16,7 +17,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.toArgb
 import androidx.core.content.edit
 import androidx.core.graphics.drawable.toDrawable
-import androidx.core.view.WindowCompat
 import dev.marzahn.gloriana.logic.settings.Appearance
 import dev.marzahn.gloriana.logic.settings.Appearances
 import dev.marzahn.gloriana.ui.theme.DarkLookColors
@@ -124,7 +124,11 @@ internal sealed class ActivityAppearance {
   var systemDark: Boolean by mutableStateOf(false)
     private set
 
+  protected val dark: Boolean
+    get() = choice.isDark(systemDark)
+
   private var appliedDark: Boolean? = null
+  private val detectDarkMode: (Resources) -> Boolean = { dark }
 
   open fun attachBaseContext(base: Context): Configuration? {
     choice = OpeningAppearanceStore.readOrSeed(base, ::seedOpeningAppearance)
@@ -133,43 +137,35 @@ internal sealed class ActivityAppearance {
   }
 
   fun onCreate(activity: ComponentActivity) {
-    val dark = choice.isDark(systemDark)
-    activity.enableEdgeToEdge(
-      statusBarStyle = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT) { dark },
-      navigationBarStyle = SystemBarStyle.auto(LightNavigationBarScrim, DarkNavigationBarScrim) { dark },
-    )
-    render(activity, choice, dark)
+    render(activity)
   }
 
   fun onConfigurationChanged(activity: ComponentActivity, newConfig: Configuration) {
     systemDark = newConfig.isNightMode
-    render(activity, choice, choice.isDark(systemDark))
+    render(activity)
   }
 
-  fun apply(activity: ComponentActivity, choice: Appearance, dark: Boolean) {
-    if (this.choice == choice && appliedDark == dark) return
-    OpeningAppearanceStore.write(activity, choice)
-    render(activity, choice, dark)
-  }
-
-  private fun render(activity: ComponentActivity, choice: Appearance, dark: Boolean) {
+  fun apply(activity: ComponentActivity, choice: Appearance) {
+    val unchanged = this.choice == choice
     this.choice = choice
-    appliedDark = dark
-    applyPlatformMode(activity, choice, dark)
-    val color = activity.getColor(if (dark) R.color.canvas_dark else R.color.canvas_light)
+    if (unchanged && appliedDark == dark) return
+    OpeningAppearanceStore.write(activity, choice)
+    render(activity)
+  }
+
+  private fun render(activity: ComponentActivity) {
+    val isDark = dark
+    appliedDark = isDark
+    applyPlatformMode(activity)
+    val color = activity.getColor(if (isDark) R.color.canvas_dark else R.color.canvas_light)
     activity.window.setBackgroundDrawable(color.toDrawable())
-    applyBarAppearance(activity, dark)
+    activity.enableEdgeToEdge(
+      statusBarStyle = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT, detectDarkMode),
+      navigationBarStyle = SystemBarStyle.auto(LightNavigationBarScrim, DarkNavigationBarScrim, detectDarkMode),
+    )
   }
 
-  protected abstract fun applyPlatformMode(activity: ComponentActivity, choice: Appearance, dark: Boolean)
-
-  protected open fun applyBarAppearance(activity: ComponentActivity, dark: Boolean) {
-    val lightBars = !dark
-    WindowCompat.getInsetsController(activity.window, activity.window.decorView).run {
-      isAppearanceLightStatusBars = lightBars
-      isAppearanceLightNavigationBars = lightBars
-    }
-  }
+  protected abstract fun applyPlatformMode(activity: ComponentActivity)
 
   companion object {
     fun forDevice(): ActivityAppearance =
@@ -181,7 +177,7 @@ internal sealed class ActivityAppearance {
 private class Api31ActivityAppearance : ActivityAppearance() {
   private var appliedNightMode: Int? = null
 
-  override fun applyPlatformMode(activity: ComponentActivity, choice: Appearance, dark: Boolean) {
+  override fun applyPlatformMode(activity: ComponentActivity) {
     val mode = choice.toApplicationNightMode()
     if (appliedNightMode == mode) return
     appliedNightMode = mode
@@ -192,22 +188,13 @@ private class Api31ActivityAppearance : ActivityAppearance() {
 private class PreApi31ActivityAppearance : ActivityAppearance() {
   override fun attachBaseContext(base: Context): Configuration {
     super.attachBaseContext(base)
-    val dark = choice.isDark(systemDark)
     return Configuration().apply { uiMode = base.resources.configuration.uiMode }.withNightMode(dark)
   }
 
-  override fun applyPlatformMode(activity: ComponentActivity, choice: Appearance, dark: Boolean) {
+  override fun applyPlatformMode(activity: ComponentActivity) {
     if (activity.resources.configuration.isNightMode == dark) return
     val updated = Configuration(activity.resources.configuration).withNightMode(dark)
     @Suppress("DEPRECATION")
     activity.resources.updateConfiguration(updated, activity.resources.displayMetrics)
-  }
-
-  @Suppress("DEPRECATION")
-  override fun applyBarAppearance(activity: ComponentActivity, dark: Boolean) {
-    super.applyBarAppearance(activity, dark)
-    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
-      activity.window.navigationBarColor = if (dark) DarkNavigationBarScrim else LightNavigationBarScrim
-    }
   }
 }

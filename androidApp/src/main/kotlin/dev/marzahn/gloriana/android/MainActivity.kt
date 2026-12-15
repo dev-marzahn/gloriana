@@ -39,7 +39,7 @@ class MainActivity : ComponentActivity() {
         escapeKey = escapeKey,
         initialAppearance = initialAppearance,
         systemDark = appearance.systemDark,
-        onAppearanceChange = { choice, dark -> appearance.apply(this, choice, dark) },
+        onAppearanceChange = { choice, _ -> appearance.apply(this, choice) },
       )
     }
     letContentFrameTakeTouchModeFocusBeforePie()
