@@ -14,7 +14,9 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.click
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onFirst
@@ -57,7 +59,8 @@ import dev.marzahn.gloriana.ui.resources.chat_override_not_saved
 import dev.marzahn.gloriana.ui.resources.chat_scripts_not_saved
 import dev.marzahn.gloriana.ui.resources.chat_settings
 import dev.marzahn.gloriana.ui.resources.chat_settings_display
-import dev.marzahn.gloriana.ui.resources.draw_as_automatic_web
+import dev.marzahn.gloriana.ui.resources.draw_as_native_for_message
+import dev.marzahn.gloriana.ui.resources.draw_as_web_same_as_chat
 import dev.marzahn.gloriana.ui.resources.draw_message_same_as_chat
 import dev.marzahn.gloriana.ui.resources.draw_messages
 import dev.marzahn.gloriana.ui.resources.draw_tier_native
@@ -273,7 +276,7 @@ class JavaScriptLevelAndOverridesTest {
 
       tap(hasContentDescription(text(Res.string.message_more)))
       waitFor(hasText(text(Res.string.message_draw_as)))
-      onNodeWithText(text(Res.string.draw_as_automatic_web)).assertExists()
+      onNodeWithText(text(Res.string.draw_as_web_same_as_chat)).assertExists()
       tap(hasText(text(Res.string.message_draw_as)))
       waitFor(radio(text(Res.string.draw_tier_native)))
       tap(radio(text(Res.string.draw_tier_native)))
@@ -297,7 +300,8 @@ class JavaScriptLevelAndOverridesTest {
 
       tap(hasContentDescription(text(Res.string.message_more)))
       waitFor(hasText(text(Res.string.message_draw_as)))
-      onNodeWithText(text(Res.string.draw_tier_native)).assertExists()
+      onNode(hasText(text(Res.string.message_draw_as)) and hasClickAction())
+        .assert(hasText(text(Res.string.draw_as_native_for_message)))
       tap(hasText(text(Res.string.message_draw_as)))
       waitFor(radio(text(Res.string.draw_message_same_as_chat)))
       tap(radio(text(Res.string.draw_message_same_as_chat)))

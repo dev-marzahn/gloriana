@@ -13,6 +13,7 @@ import androidx.compose.ui.unit.dp
 import dev.marzahn.gloriana.ui.components.GlorianaIconButton
 import dev.marzahn.gloriana.ui.components.GlorianaTooltip
 import dev.marzahn.gloriana.ui.resources.Res
+import dev.marzahn.gloriana.ui.resources.ic_add
 import dev.marzahn.gloriana.ui.resources.ic_chevron_left
 import dev.marzahn.gloriana.ui.resources.ic_chevron_right
 import dev.marzahn.gloriana.ui.resources.message_not_while_reply
@@ -82,9 +83,10 @@ internal fun SwipeControl(place: SwipePlace, moves: SwipeMoves) {
 @Composable
 private fun NextButton(moves: SwipeMoves) {
   val label = stringResource(if (moves.makesNew) Res.string.swipe_new else Res.string.swipe_next)
+  val icon = if (moves.makesNew) Res.drawable.ic_add else Res.drawable.ic_chevron_right
   val button = @Composable {
     GlorianaIconButton(
-      Res.drawable.ic_chevron_right,
+      icon,
       label,
       { moves.take(SwipeStep.Next) },
       enabled = moves.can(SwipeStep.Next),

@@ -666,15 +666,30 @@ class MessageActionsTest {
   @Test
   fun `a right-click opens the actions list where the pointer is`() = runComposeUiTest {
     show()
-    val bubble = onNode(bubble(reply))
-    val clickedAt = bubble.fetchSemanticsNode().boundsInWindow.let { Offset(it.left + 12f, it.bottom - 4f) }
+    val topBubble = onNode(bubble(greeting))
+    val topClicked = topBubble.fetchSemanticsNode().boundsInWindow.let { Offset(it.left + 12f, it.bottom - 4f) }
 
-    bubble.performMouseInput { rightClick(Offset(12f, height - 4f)) }
+    topBubble.performMouseInput { rightClick(Offset(12f, height - 4f)) }
     waitForIdle()
 
     val copy = menuItem(Res.string.message_copy).fetchSemanticsNode().boundsInWindow
-    assertTrue(copy.top >= clickedAt.y - 1f, "the list hangs from the pointer, not above it")
-    assertTrue(copy.left >= clickedAt.x - 1f, "the list starts at the pointer")
+    assertTrue(copy.top >= topClicked.y - 1f, "the list hangs from the pointer, not above it")
+    assertTrue(copy.left >= topClicked.x - 1f, "the list starts at the pointer")
+
+    menuItem(Res.string.message_copy).performClick()
+    waitForIdle()
+
+    val latestBubble = onNode(bubble(reply))
+    val latestClicked = latestBubble.fetchSemanticsNode().boundsInWindow.let { Offset(it.left + 12f, it.bottom - 4f) }
+
+    latestBubble.performMouseInput { rightClick(Offset(12f, height - 4f)) }
+    waitForIdle()
+
+    val latestCopy = menuItem(Res.string.message_copy).fetchSemanticsNode().boundsInWindow
+    assertTrue(
+      latestCopy.left in (latestClicked.x - 1f)..(latestClicked.x + 16f),
+      "the latest reply's menu anchors horizontally at the pointer (${latestClicked.x}), got ${latestCopy.left}",
+    )
   }
 
   @Test

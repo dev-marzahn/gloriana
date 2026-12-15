@@ -6,6 +6,7 @@ import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.performClick
@@ -13,15 +14,18 @@ import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.dp
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.ic_add_20
+import dev.marzahn.gloriana.ui.resources.ic_delete
+import dev.marzahn.gloriana.ui.testing.containsNear
+import dev.marzahn.gloriana.ui.testing.near
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import dev.marzahn.gloriana.ui.theme.WidthClass
-import kotlin.math.abs
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
-private const val CHANNEL_TOLERANCE = 0.02f
 private const val ITEM = "Rename"
 private const val PLACEHOLDER = "Pick one"
+private val DividerSpace = 9.dp
 
 @OptIn(ExperimentalTestApi::class)
 class GlorianaMenusTest {
@@ -36,6 +40,57 @@ class GlorianaMenusTest {
 
   @Test
   fun aDropdownFieldsMenuIsOutlinedInBorderStrongInDark() = runComposeUiTest { assertFieldOutlined(dark = true) }
+
+  @Test
+  fun groupedMenusPlaceOneDividerBetweenNonEmptyGroupsAndSkipEmptyOnes() = runComposeUiTest {
+    showInTheme(dark = false) {
+      GlorianaGroupedMenu(
+        expanded = true,
+        onDismiss = {},
+        groups = listOf(
+          MenuGroup(emptyList()),
+          MenuGroup(
+            listOf(
+              MenuItem("First", Res.drawable.ic_add_20, {}),
+              MenuItem("Second", Res.drawable.ic_add_20, {}),
+            ),
+          ),
+          MenuGroup(emptyList()),
+          MenuGroup(listOf(MenuItem("Third", Res.drawable.ic_delete, {}, danger = true))),
+          MenuGroup(emptyList()),
+        ),
+      )
+    }
+    val first = onNode(hasText("First") and hasClickAction()).getBoundsInRoot()
+    val second = onNode(hasText("Second") and hasClickAction()).getBoundsInRoot()
+    val third = onNode(hasText("Third") and hasClickAction()).getBoundsInRoot()
+
+    assertEquals(0.dp, second.top - first.bottom)
+    assertEquals(DividerSpace, third.top - second.bottom)
+  }
+
+  @Test
+  fun aDangerMenuItemDrawsInDangerTextInLight() = runComposeUiTest { assertDangerColored(dark = false) }
+
+  @Test
+  fun aDangerMenuItemDrawsInDangerTextInDark() = runComposeUiTest { assertDangerColored(dark = true) }
+
+  private fun ComposeUiTest.assertDangerColored(dark: Boolean) {
+    var danger = Color.Unspecified
+    setContent {
+      GlorianaTheme(WidthClass.of(400.dp), dark = dark) {
+        danger = GlorianaTheme.colors.dangerText
+        GlorianaMenu(
+          expanded = true,
+          onDismiss = {},
+          items = listOf(MenuItem("Delete", Res.drawable.ic_delete, {}, danger = true)),
+        )
+      }
+    }
+    waitForIdle()
+    val pixels = onNode(hasText("Delete") and hasClickAction()).captureToImage().toPixelMap()
+    assertTrue(pixels.containsNear(danger), "expected dangerText $danger pixels in Delete menu row")
+  }
 
   private fun ComposeUiTest.assertOutlined(dark: Boolean) {
     val outline = showInTheme(dark) {
@@ -72,9 +127,4 @@ class GlorianaMenusTest {
     val edges = listOf(pixels[0, middle], pixels[pixels.width - 1, middle])
     assertTrue(edges.all { it.near(outline) }, "the menu's sides are $edges, expected the outline $outline")
   }
-
-  private fun Color.near(other: Color) =
-    abs(red - other.red) <= CHANNEL_TOLERANCE &&
-      abs(green - other.green) <= CHANNEL_TOLERANCE &&
-      abs(blue - other.blue) <= CHANNEL_TOLERANCE
 }

@@ -31,6 +31,7 @@ import dev.marzahn.gloriana.ui.components.GlorianaButton
 import dev.marzahn.gloriana.ui.components.GlorianaMoreMenu
 import dev.marzahn.gloriana.ui.components.ImageLoad
 import dev.marzahn.gloriana.ui.components.MenuItem
+import dev.marzahn.gloriana.ui.components.deleteMenuItem
 import dev.marzahn.gloriana.ui.components.MetaText
 import dev.marzahn.gloriana.ui.components.NotDeletedNote
 import dev.marzahn.gloriana.ui.components.NotSavedCopy
@@ -244,7 +245,7 @@ private fun CharacterMoreMenu(page: CharacterPageState.Shown, stored: StoredPage
         enabled = !running && exportBlocked == null,
         detail = exportBlocked,
       ),
-      MenuItem(stringResource(Res.string.delete), Res.drawable.ic_delete, actions.onDelete, enabled = !running),
+      deleteMenuItem(enabled = !running, onClick = actions.onDelete),
     ),
   )
 }

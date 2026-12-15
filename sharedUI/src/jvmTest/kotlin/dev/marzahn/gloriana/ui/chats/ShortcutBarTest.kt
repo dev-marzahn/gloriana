@@ -27,6 +27,9 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
@@ -57,11 +60,14 @@ import dev.marzahn.gloriana.logic.shortcuts.ShortcutFields
 import dev.marzahn.gloriana.logic.shortcuts.insertableMacros
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.composer_hint_send
+import dev.marzahn.gloriana.ui.resources.impersonate_label
 import dev.marzahn.gloriana.ui.resources.macro_picker_search
 import dev.marzahn.gloriana.ui.resources.shortcut_add
 import dev.marzahn.gloriana.ui.resources.shortcut_insert_macro
 import dev.marzahn.gloriana.ui.resources.shortcut_insert_spoken
 import dev.marzahn.gloriana.ui.testing.WithoutSystemBars
+import dev.marzahn.gloriana.ui.testing.hasInkInXRange
+import dev.marzahn.gloriana.ui.testing.hasUnheardCopy
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import dev.marzahn.gloriana.ui.theme.WidthClass
 import kotlinx.coroutines.flow.emptyFlow
@@ -90,6 +96,7 @@ class ShortcutBarTest {
 
   private class Taps {
     var addShortcuts = 0
+    var impersonated = 0
     var sent = 0
   }
 
@@ -103,6 +110,7 @@ class ShortcutBarTest {
     reducedMotion: Boolean = false,
     sendOnEnter: Boolean = enterSends,
     bottomInset: Dp = 0.dp,
+    impersonateState: ImpersonateState = ImpersonateState.Ready,
   ) {
     setContent {
       Box(
@@ -116,7 +124,7 @@ class ShortcutBarTest {
               LocalWindowInfo provides (window ?: LocalWindowInfo.current),
               LocalSoftwareKeyboardController provides (window?.keyboard ?: LocalSoftwareKeyboardController.current),
             ) {
-              Composer(draft, shortcuts, taps, sendOnEnter)
+              Composer(draft, shortcuts, taps, sendOnEnter, impersonateState)
             }
           }
         }
@@ -142,17 +150,58 @@ class ShortcutBarTest {
   }
 
   @Composable
-  private fun Composer(draft: TextFieldState, shortcuts: List<ShortcutButton>, taps: Taps, sendOnEnter: Boolean) {
+  private fun Composer(
+    draft: TextFieldState,
+    shortcuts: List<ShortcutButton>,
+    taps: Taps,
+    sendOnEnter: Boolean,
+    impersonateState: ImpersonateState,
+  ) {
     ChatComposer(
       ComposerInput(draft, shortcuts, emptyFlow()),
       ComposerButton.Send,
-      Impersonate("Ash", ImpersonateState.Ready),
+      Impersonate("Ash", impersonateState),
       testComposerActions(
         onSend = { taps.sent++ },
+        onImpersonate = { taps.impersonated++ },
         onAddShortcuts = { taps.addShortcuts++ },
       ),
       sendOnEnter,
     )
+  }
+
+  @Test
+  fun onCompactImpersonateShowsItsWriteForMeLabelBeforeAnyTap() = runComposeUiTest {
+    val taps = Taps()
+    val spoken = runBlocking { getString(Res.string.impersonate_label, "Ash") }
+    show(TextFieldState(), width = Phone, taps = taps)
+
+    val button = onNode(hasContentDescription(spoken) and hasClickAction())
+    button.assertIsDisplayed()
+    button.assertIsEnabled()
+    button.assert(hasUnheardCopy("Write for me"))
+
+    val label = onNode(hasUnheardCopy("Write for me"), useUnmergedTree = true)
+    label.assertIsDisplayed()
+    val buttonBounds = button.getBoundsInRoot()
+    val labelBounds = label.getBoundsInRoot()
+    val afterLabelPx = with(density) { (labelBounds.right - buttonBounds.left).roundToPx() }
+    val pixels = button.captureToImage().toPixelMap()
+    assertTrue(
+      afterLabelPx < pixels.width && pixels.hasInkInXRange(afterLabelPx until pixels.width),
+      "expected trailing ink_pen icon after 'Write for me' label on compact",
+    )
+
+    button.performClick()
+    assertEquals(1, taps.impersonated)
+  }
+
+  @Test
+  fun impersonateIsDisabledWhileAReplyIsBeingWritten() = runComposeUiTest {
+    val spoken = runBlocking { getString(Res.string.impersonate_label, "Ash") }
+    show(TextFieldState(), width = Phone, impersonateState = ImpersonateState.Blocked)
+
+    onNode(hasContentDescription(spoken) and hasClickAction()).assertIsNotEnabled()
   }
 
   @Test

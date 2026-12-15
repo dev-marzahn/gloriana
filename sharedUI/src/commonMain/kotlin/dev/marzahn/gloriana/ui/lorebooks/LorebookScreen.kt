@@ -18,7 +18,7 @@ import dev.marzahn.gloriana.ui.components.DetailPage
 import dev.marzahn.gloriana.ui.components.DetailSkeleton
 import dev.marzahn.gloriana.ui.components.GlorianaMoreMenu
 import dev.marzahn.gloriana.ui.components.Mark
-import dev.marzahn.gloriana.ui.components.MenuItem
+import dev.marzahn.gloriana.ui.components.deleteMenuItem
 import dev.marzahn.gloriana.ui.components.NotSavedCopy
 import dev.marzahn.gloriana.ui.components.NotSavedNote
 import dev.marzahn.gloriana.ui.components.PageName
@@ -40,12 +40,10 @@ import dev.marzahn.gloriana.ui.navigation.LocalShellNavigator
 import dev.marzahn.gloriana.ui.navigation.SharedItem
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.back_to_lorebooks
-import dev.marzahn.gloriana.ui.resources.delete
 import dev.marzahn.gloriana.ui.resources.discard_lorebook_title
 import dev.marzahn.gloriana.ui.resources.discard_new_lorebook
 import dev.marzahn.gloriana.ui.resources.discard_new_lorebook_unnamed
 import dev.marzahn.gloriana.ui.resources.everywhere_mark
-import dev.marzahn.gloriana.ui.resources.ic_delete
 import dev.marzahn.gloriana.ui.resources.ic_menu_book
 import dev.marzahn.gloriana.ui.resources.lorebook_delete_attached
 import dev.marzahn.gloriana.ui.resources.lorebook_delete_exported_by
@@ -211,9 +209,7 @@ private fun Header(page: LorebookPageState.Shown, actions: LorebookPageActions) 
           stringResource(Res.string.more_for, page.savedName.orEmpty()),
           listOf(
             exportMenuItem(page.export, page.hasChanges, actions.onExport),
-            MenuItem(stringResource(Res.string.delete), Res.drawable.ic_delete, {
-              actions.onIntent(LorebookIntent.AskToDelete)
-            }),
+            deleteMenuItem { actions.onIntent(LorebookIntent.AskToDelete) },
           ),
         )
       }

@@ -365,10 +365,6 @@
     <string name="javascript_not_changed_storage">JavaScript in messages wasn't changed: there isn't enough storage.</string>
     <string name="javascript_not_changed_storage_detail">Free some space, then pick it again.</string>
     <string name="message_draw_as">Draw as</string>
-    <string name="draw_as_automatic_native">Automatic: native</string>
-    <string name="draw_as_automatic_web">Automatic: web view</string>
-    <string name="draw_as_same_as_chat_native">Same as the chat: native</string>
-    <string name="draw_as_same_as_chat_web">Same as the chat: web view</string>
     <string name="draw_tier_automatic">Automatic</string>
     <string name="draw_tier_native">Native</string>
     <string name="draw_tier_web">Web view</string>
