@@ -1,0 +1,4 @@
+{"chat_metadata":{},"user_name":"Rowan","character_name":"Alden"}
+{"name":"Alden","is_user":false,"is_system":false,"send_date":"2026-11-01T10:00:00.000Z","mes":"The lantern is trimmed for the night.","extra":{},"swipe_id":0,"swipes":["The lantern is trimmed for the night.","Fog is rolling past the outer buoy."],"swipe_info":[{"send_date":"2026-11-01T10:00:00.000Z","extra":{}},{"send_date":"2026-11-01T10:00:05.000Z","extra":{}}]}
+{"name":"Rowan","is_user":true,"is_system":false,"send_date":"2026-11-01T10:01:00.000Z","mes":"Did the packet boat clear the bar?","extra":{}}
+{"name":"Alden","is_user":false,"is_system":false,"send_date":"2026-11-01T10:01:30.000Z","mes":"Half an hour ago, under reefed sail.","extra":{},"swipe_id":0,"swipes":["Half an hour ago, under reefed sail."],"swipe_info":[{"send_date":"2026-11-01T10:01:30.000Z","extra":{}}]}

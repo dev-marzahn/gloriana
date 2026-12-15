@@ -4,6 +4,7 @@
 
 - A JDK. Gradle downloads JDK 25 for its daemon if needed (`gradle/gradle-daemon-jvm.properties`).
 - The Android SDK, with its path in `local.properties` (`sdk.dir=…`). The Android targets compile in every build.
+- Node.js (`node` on `PATH`), used by `:sharedLogic:jvmTest` to generate the import and search test fixtures (`tools/import-search-fixtures/generate.mjs`).
 
 ## Running
 

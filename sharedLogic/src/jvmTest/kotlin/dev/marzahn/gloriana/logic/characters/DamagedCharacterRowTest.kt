@@ -102,7 +102,7 @@ class DamagedCharacterRowTest {
     assertEquals(StoredCharacter.Readable(mara), CharacterLookup(characters).character(mara.id))
     assertEquals(listOf("First", "Second"), mara.fields.alternateGreetings)
     assertEquals(listOf("sky"), mara.assets.map { it.name })
-    assertEquals(listOf("shared"), mara.kept.tags)
+    assertEquals(listOf("shared", "harbor"), mara.kept.tags)
   }
 
   @Test

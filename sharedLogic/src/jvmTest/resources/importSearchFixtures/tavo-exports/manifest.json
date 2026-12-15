@@ -1,0 +1,36 @@
+{
+  "counts": {
+    "characters": 1,
+    "lorebooks": 1,
+    "presets": 1,
+    "regexSets": 1,
+    "skipped": 1
+  },
+  "files": [
+    {
+      "file": "character-corwin.png",
+      "kind": "character",
+      "name": "Corwin"
+    },
+    {
+      "file": "lorebook-saltmarsh.json",
+      "kind": "lorebook",
+      "name": "Saltmarsh Almanac"
+    },
+    {
+      "file": "preset-compass.json",
+      "kind": "preset",
+      "name": "preset-compass"
+    },
+    {
+      "file": "regex-lantern-trim.json",
+      "kind": "regex",
+      "name": "Trim stage whispers"
+    },
+    {
+      "file": "other-theme.json",
+      "kind": "skipped",
+      "name": "other-theme.json"
+    }
+  ]
+}
