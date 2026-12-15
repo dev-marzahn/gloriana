@@ -1,5 +1,6 @@
 package dev.marzahn.gloriana.ui.library
 
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
@@ -8,11 +9,13 @@ import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyGridScope
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.movableContentOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -90,7 +93,12 @@ class LibraryActions(
 @Composable
 fun LibraryScreen(modifier: Modifier = Modifier) {
   val navigator = LocalShellNavigator.current
-  val kindPicker = @Composable { LibraryKindPicker(navigator.libraryKind) { navigator.showLibraryKind(it) } }
+  val scroll = rememberScrollState()
+  val kindPicker = remember(navigator, scroll) {
+    movableContentOf {
+      LibraryKindPicker(navigator.libraryKind, scroll) { navigator.showLibraryKind(it) }
+    }
+  }
   when (navigator.libraryKind) {
     LibraryKind.Characters -> CharactersLibrary(kindPicker, modifier)
     LibraryKind.Personas -> PersonasLibrary(kindPicker, modifier)
@@ -101,9 +109,13 @@ fun LibraryScreen(modifier: Modifier = Modifier) {
 }
 
 @Composable
-internal fun LibraryKindPicker(kind: LibraryKind, onPick: (LibraryKind) -> Unit) {
+internal fun LibraryKindPicker(
+  kind: LibraryKind,
+  scrollState: ScrollState,
+  onPick: (LibraryKind) -> Unit,
+) {
   val segments = LibraryKind.entries.map { Segment(it, stringResource(it.label)) }
-  SegmentedControl(segments, kind, onPick, width = SegmentWidth.FillingWhereItFits)
+  SegmentedControl(segments, kind, onPick, width = SegmentWidth.FillingWhereItFits, scrollState = scrollState)
 }
 
 private val LibraryKind.label: StringResource
