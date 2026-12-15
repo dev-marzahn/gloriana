@@ -62,13 +62,41 @@ fun TagsField(
   onChange: (List<String>) -> Unit,
   modifier: Modifier = Modifier,
   enabled: Boolean = true,
+  hint: String? = null,
+) {
+  val vocabulary = remember(knownTags) { TagVocabulary.Open(knownTags) }
+  TagsField(
+    label = label,
+    tags = tags,
+    vocabulary = vocabulary,
+    onChange = onChange,
+    modifier = modifier,
+    enabled = enabled,
+    hint = hint,
+  )
+}
+
+@Composable
+fun TagsField(
+  label: String,
+  tags: List<String>,
+  vocabulary: TagVocabulary,
+  onChange: (List<String>) -> Unit,
+  modifier: Modifier = Modifier,
+  enabled: Boolean = true,
+  hint: String? = null,
 ) {
   val state = remember { TagsInputState() }
-  LabelledField(label, modifier, hint = AnnotatedString(stringResource(Res.string.tags_field_hint)), optional = true) {
+  val unknownMessage = (vocabulary as? TagVocabulary.LibraryOnly)
+    ?.takeIf { tags.any { tag -> !vocabulary.isKnown(tag) } }
+    ?.unknownTagMessage
+  val hintText = hint ?: stringResource(Res.string.tags_field_hint)
+  LabelledField(label, modifier, hint = AnnotatedString(hintText), optional = true) {
     Column(verticalArrangement = Arrangement.spacedBy(GlorianaTheme.spacing.s8)) {
       if (tags.isNotEmpty()) {
         TagChipsRow(
           tags = tags,
+          isSubtle = { tag -> !vocabulary.isKnown(tag) },
           selectedLast = state.selectedLast,
           enabled = enabled,
           onRemove = { index ->
@@ -77,7 +105,14 @@ fun TagsField(
           },
         )
       }
-      TagsInputBox(state, tags, knownTags, enabled, onChange)
+      TagsInputBox(state, tags, enabled, vocabulary, onChange)
+      if (unknownMessage != null) {
+        Text(
+          unknownMessage,
+          style = GlorianaTheme.type.material.bodySmall,
+          color = GlorianaTheme.colors.textSubtle,
+        )
+      }
     }
   }
 }
@@ -86,6 +121,7 @@ fun TagsField(
 @Composable
 private fun TagChipsRow(
   tags: List<String>,
+  isSubtle: (String) -> Boolean,
   selectedLast: Boolean,
   enabled: Boolean,
   onRemove: (Int) -> Unit,
@@ -98,6 +134,7 @@ private fun TagChipsRow(
       TagChip(
         name = tag,
         highlighted = selectedLast && index == tags.lastIndex,
+        subtle = isSubtle(tag),
         enabled = enabled,
         onRemove = { onRemove(index) },
       )
@@ -109,19 +146,15 @@ private fun TagChipsRow(
 private fun TagsInputBox(
   state: TagsInputState,
   tags: List<String>,
-  knownTags: List<TagWithCount>,
   enabled: Boolean,
+  vocabulary: TagVocabulary,
   onChange: (List<String>) -> Unit,
 ) {
-  val menu = remember(state.typing, tags, knownTags, enabled, state.suggestionsDismissed) {
-    tagMenuModel(state.typing, tags, knownTags, enabled, state.suggestionsDismissed)
+  val menu = remember(state.typing, tags, enabled, state.suggestionsDismissed, vocabulary) {
+    tagMenuModel(state.typing, tags, enabled, state.suggestionsDismissed, vocabulary)
   }
 
-  fun commit(raw: String) {
-    val updated = addTagNormalized(tags, raw, knownTags)
-    state.resetInput()
-    if (updated != tags) onChange(updated)
-  }
+  fun commit(raw: String) = state.commit(raw, tags, vocabulary, onChange)
 
   fun pickOption(index: Int) {
     menu.optionAt(index)?.let(::commit)
@@ -135,7 +168,7 @@ private fun TagsInputBox(
   Box(Modifier.fillMaxWidth()) {
     GlorianaTextField(
       value = state.typing,
-      onValueChange = { next -> handleTypedTagValue(state, next, tags, knownTags, onChange) },
+      onValueChange = { next -> handleTypedTagValue(state, next, tags, vocabulary, onChange) },
       modifier = Modifier
         .fillMaxWidth()
         .onFocusChanged { focus ->
@@ -163,13 +196,14 @@ private fun TagsInputBox(
 }
 
 @Composable
-private fun TagChip(name: String, highlighted: Boolean, enabled: Boolean, onRemove: () -> Unit) {
+private fun TagChip(name: String, highlighted: Boolean, subtle: Boolean, enabled: Boolean, onRemove: () -> Unit) {
   val colors = GlorianaTheme.colors
   val spacing = GlorianaTheme.spacing
   val shape = RoundedCornerShape(TagChipRadius)
   val background = if (highlighted) colors.accentSoft else colors.surface2
   val border = if (highlighted) colors.accent else colors.borderSubtle
-  val textColor = (if (highlighted) colors.accentText else colors.textMuted).disabledUnless(enabled)
+  val baseColor = if (subtle) colors.textSubtle else colors.textMuted
+  val textColor = (if (highlighted) colors.accentText else baseColor).disabledUnless(enabled)
   val removeDescription = stringResource(Res.string.tags_field_remove, name)
   Row(
     Modifier

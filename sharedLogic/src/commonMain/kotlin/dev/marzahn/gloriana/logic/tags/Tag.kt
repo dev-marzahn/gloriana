@@ -47,6 +47,6 @@ sealed interface TagAttachResult {
 
 internal fun normaliseTagName(raw: String): String = raw.trim { it.isWhitespace() }
 
-internal fun tagKey(raw: String): String = nameKey(normaliseTagName(raw))
+fun tagKey(raw: String): String = nameKey(normaliseTagName(raw))
 
 internal fun denormalisedTagsText(tagNames: List<String>): String = tagNames.sortedBy(::nameKey).joinToString(" ")

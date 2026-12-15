@@ -212,10 +212,11 @@ internal fun buildDeleteFolderLines(
     }
     else -> {
       val single = itemsPart ?: checkNotNull(foldersPart)
+      val count = if (itemsPart != null) preview.directItemCount else preview.directFolderCount
       if (parentName != null) {
-        stringResource(Res.string.folder_delete_only_to_parent, single, parentName)
+        pluralStringResource(Res.plurals.folder_delete_only_to_parent, count, single, parentName)
       } else {
-        stringResource(Res.string.folder_delete_only_to_top, single)
+        pluralStringResource(Res.plurals.folder_delete_only_to_top, count, single)
       }
     }
   }

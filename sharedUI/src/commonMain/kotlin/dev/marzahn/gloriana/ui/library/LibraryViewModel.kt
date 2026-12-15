@@ -41,6 +41,7 @@ import dev.marzahn.gloriana.ui.folders.LibraryFilterController
 import dev.marzahn.gloriana.ui.folders.LibraryFilterState
 import dev.marzahn.gloriana.ui.folders.LibraryFolderController
 import dev.marzahn.gloriana.ui.folders.folderPathOf
+import dev.marzahn.gloriana.ui.folders.tagsFilterResultCount
 import dev.marzahn.gloriana.ui.messages.AppMessages
 import dev.marzahn.gloriana.ui.state.WhileCollected
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -122,6 +123,7 @@ sealed interface LibraryState {
     val totalCharacters: Int = tiles.size,
     val filters: LibraryFilterState<CharacterSort> = LibraryFilterState(CharacterSort.NewestFirst),
     val searchCount: Int = tiles.size,
+    val tagsResultCount: Int = tiles.size,
     val openFolderHasSubFolders: Boolean = false,
     val deleteFailedFolder: Folder? = null,
     val bulk: BulkLibraryState = BulkLibraryState(),
@@ -356,6 +358,11 @@ private fun buildLibraryState(
         totalCharacters = listing.totalCharacters,
         filters = filterState,
         searchCount = matchCount,
+        tagsResultCount = tagsFilterResultCount(
+          filterState.isSearchingOrFiltering,
+          matchCount,
+          listing.characters.size,
+        ),
         openFolderHasSubFolders = effectiveFolderId != null && (childCountsByParent[effectiveFolderId] ?: 0) > 0,
         deleteFailedFolder = status.deleteFailed,
         bulk = status.bulk,

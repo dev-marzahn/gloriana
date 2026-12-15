@@ -107,6 +107,13 @@ data class CharacterFilter(
     is State.Matching -> current.matches(cast) != current.exclude
   }
 
+  fun hasNothingToMatch(liveCharacterIds: Set<Uuid>?, libraryTagKeys: Set<String>?): Boolean =
+    when (val current = state) {
+      State.Empty -> false
+      State.Emptied -> true
+      is State.Matching -> !current.exclude && !current.canMatchAny(liveCharacterIds, libraryTagKeys)
+    }
+
   fun without(characterId: Uuid): CharacterFilter {
     if (characterId !in characterIds) return this
     val remaining = characterIds - characterId
@@ -135,6 +142,14 @@ data class CharacterFilter(
       fun matches(cast: ChatCast): Boolean =
         characterIds.any { it in cast.characterIds } ||
           (cast.tagKeys.isNotEmpty() && tags.any { tag -> tagKey(tag).let { it.isNotEmpty() && it in cast.tagKeys } })
+
+      fun canMatchAny(liveCharacterIds: Set<Uuid>?, libraryTagKeys: Set<String>?): Boolean {
+        val characterCanMatch = characterIds.isNotEmpty() &&
+          (liveCharacterIds == null || characterIds.any { it in liveCharacterIds })
+        val tagCanMatch = tags.isNotEmpty() &&
+          (libraryTagKeys == null || tags.any { tag -> tagKey(tag).let { it.isNotEmpty() && it in libraryTagKeys } })
+        return characterCanMatch || tagCanMatch
+      }
     }
   }
 }

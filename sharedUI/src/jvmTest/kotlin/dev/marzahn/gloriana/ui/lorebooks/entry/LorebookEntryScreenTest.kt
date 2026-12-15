@@ -30,6 +30,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModelStore
 import androidx.lifecycle.ViewModelStoreOwner
 import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
+import dev.marzahn.gloriana.logic.library.LibraryItemKind
 import dev.marzahn.gloriana.logic.lorebook.CharacterFilter
 import dev.marzahn.gloriana.logic.lorebook.DepthRole
 import dev.marzahn.gloriana.logic.lorebook.EntryPosition
@@ -41,6 +42,7 @@ import dev.marzahn.gloriana.logic.lorebook.LorebookRepository
 import dev.marzahn.gloriana.logic.lorebook.LorebookSaveResult
 import dev.marzahn.gloriana.logic.lorebook.ScanSource
 import dev.marzahn.gloriana.logic.storage.UuidV7IdFactory
+import dev.marzahn.gloriana.logic.tags.TagRepository
 import dev.marzahn.gloriana.ui.App
 import dev.marzahn.gloriana.ui.lorebooks.LorebookRoute
 import dev.marzahn.gloriana.ui.lorebooks.entryRoute
@@ -260,7 +262,11 @@ class LorebookEntryScreenTest {
   @Test
   fun everyFieldSavesAndReadsBack() = runComposeUiTest {
     LiveLibrary.use { library ->
-      val mara = runBlocking { library.importedCharacter("Mara") }
+      val mara = runBlocking {
+        library.importedCharacter("Mara").also { id ->
+          library.koin.get<TagRepository>().replaceTagNames(LibraryItemKind.Character, id, listOf("sailor"))
+        }
+      }
       val lorebook = library.storedLorebook()
       showEntry(library, lorebook)
 
@@ -362,7 +368,10 @@ class LorebookEntryScreenTest {
   @Test
   fun discardLeavesTheEntryAsItWas() = runComposeUiTest {
     LiveLibrary.use { library ->
-      runBlocking { library.importedCharacter("Mara") }
+      runBlocking {
+        val mara = library.importedCharacter("Mara")
+        library.koin.get<TagRepository>().replaceTagNames(LibraryItemKind.Character, mara, listOf("sailor"))
+      }
       val lorebook = library.storedLorebook()
       openEntryInTheShell(library)
 

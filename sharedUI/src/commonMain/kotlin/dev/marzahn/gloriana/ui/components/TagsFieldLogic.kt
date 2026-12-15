@@ -16,9 +16,45 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.withStyle
 import dev.marzahn.gloriana.logic.tags.TagWithCount
+import dev.marzahn.gloriana.logic.tags.tagKey
 
 internal const val TAG_SEPARATOR = ','
 private const val MAX_SUGGESTIONS = 6
+
+sealed interface TagVocabulary {
+  val knownTags: List<TagWithCount>
+
+  fun resolve(raw: String): String?
+
+  fun isKnown(tag: String): Boolean
+
+  data class Open(override val knownTags: List<TagWithCount>) : TagVocabulary {
+    override fun resolve(raw: String): String? {
+      val trimmed = raw.trim()
+      val key = tagKey(trimmed)
+      if (key.isEmpty()) return null
+      return knownTags.firstOrNull { tagKey(it.tag.name) == key }?.tag?.name ?: trimmed
+    }
+
+    override fun isKnown(tag: String): Boolean = true
+  }
+
+  data class LibraryOnly(
+    val loadedTags: List<TagWithCount>?,
+    val unknownTagMessage: String,
+  ) : TagVocabulary {
+    override val knownTags: List<TagWithCount> = loadedTags.orEmpty()
+    val knownKeys: Set<String>? = loadedTags?.mapTo(hashSetOf()) { tagKey(it.tag.name) }
+
+    override fun resolve(raw: String): String? {
+      val key = tagKey(raw)
+      if (key.isEmpty()) return null
+      return knownTags.firstOrNull { tagKey(it.tag.name) == key }?.tag?.name
+    }
+
+    override fun isKnown(tag: String): Boolean = knownKeys == null || tagKey(tag) in knownKeys
+  }
+}
 
 fun parseTagsText(text: String): List<String> =
   text.split(TAG_SEPARATOR).map { it.trim() }.filter { it.isNotEmpty() }
@@ -28,12 +64,11 @@ fun formatTagsText(tags: List<String>): String = tags.joinToString(", ")
 internal fun addTagNormalized(
   current: List<String>,
   raw: String,
-  knownTags: List<TagWithCount>,
+  vocabulary: TagVocabulary,
 ): List<String> {
-  val trimmed = raw.trim()
-  val canonical = knownTags.firstOrNull { it.tag.name.equals(trimmed, ignoreCase = true) }?.tag?.name ?: trimmed
-  val duplicate = trimmed.isEmpty() || current.any { it.equals(canonical, ignoreCase = true) }
-  return if (duplicate) current else current + canonical
+  val canonical = vocabulary.resolve(raw) ?: return current
+  val canonicalKey = tagKey(canonical)
+  return if (current.any { tagKey(it) == canonicalKey }) current else current + canonical
 }
 
 internal fun tagSuggestionsFor(
@@ -43,12 +78,12 @@ internal fun tagSuggestionsFor(
 ): List<TagWithCount> {
   val trimmed = query.trim()
   if (trimmed.isEmpty()) return emptyList()
-  val existingKeys = current.mapTo(hashSetOf()) { it.lowercase() }
+  val existingKeys = current.mapTo(hashSetOf(), ::tagKey)
   return knownTags
-    .filter { it.tag.name.lowercase() !in existingKeys && it.tag.name.contains(trimmed, ignoreCase = true) }
+    .filter { tagKey(it.tag.name) !in existingKeys && it.tag.name.contains(trimmed, ignoreCase = true) }
     .sortedWith(
       compareByDescending<TagWithCount> { it.tag.name.startsWith(trimmed, ignoreCase = true) }
-        .thenBy { it.tag.name.lowercase() }
+        .thenBy { tagKey(it.tag.name) }
         .thenBy { it.tag.name },
     )
     .take(MAX_SUGGESTIONS)
@@ -67,13 +102,29 @@ internal class TagsInputState {
     suggestionsDismissed = false
     highlightedIndex = -1
   }
+
+  fun commit(
+    raw: String,
+    tags: List<String>,
+    vocabulary: TagVocabulary,
+    onChange: (List<String>) -> Unit,
+  ) {
+    val canonical = vocabulary.resolve(raw)
+    if (canonical == null) {
+      if (raw.isBlank()) resetInput()
+      return
+    }
+    val canonicalKey = tagKey(canonical)
+    resetInput()
+    if (tags.none { tagKey(it) == canonicalKey }) onChange(tags + canonical)
+  }
 }
 
 internal fun handleTypedTagValue(
   state: TagsInputState,
   next: String,
   tags: List<String>,
-  knownTags: List<TagWithCount>,
+  vocabulary: TagVocabulary,
   onChange: (List<String>) -> Unit,
 ) {
   state.selectedLast = false
@@ -83,7 +134,7 @@ internal fun handleTypedTagValue(
     val parts = next.split(TAG_SEPARATOR)
     var acc = tags
     for (i in 0 until parts.lastIndex) {
-      acc = addTagNormalized(acc, parts[i], knownTags)
+      acc = addTagNormalized(acc, parts[i], vocabulary)
     }
     state.typing = parts.last()
     if (acc != tags) onChange(acc)
@@ -158,17 +209,19 @@ internal data class TagMenuModel(
 internal fun tagMenuModel(
   rawTyping: String,
   tags: List<String>,
-  knownTags: List<TagWithCount>,
   enabled: Boolean,
   dismissed: Boolean,
+  vocabulary: TagVocabulary,
 ): TagMenuModel {
   val trimmed = rawTyping.trim()
+  val queryKey = tagKey(trimmed)
+  val knownTags = vocabulary.knownTags
   val suggestions = tagSuggestionsFor(trimmed, tags, knownTags)
-  val hasExact = trimmed.isNotEmpty() && (
-    knownTags.any { it.tag.name.equals(trimmed, ignoreCase = true) } ||
-      tags.any { it.equals(trimmed, ignoreCase = true) }
+  val hasExact = queryKey.isNotEmpty() && (
+    knownTags.any { tagKey(it.tag.name) == queryKey } ||
+      tags.any { tagKey(it) == queryKey }
     )
-  val showAddNew = trimmed.isNotEmpty() && !hasExact
+  val showAddNew = vocabulary is TagVocabulary.Open && trimmed.isNotEmpty() && !hasExact
   val total = suggestions.size + if (showAddNew) 1 else 0
   return TagMenuModel(
     query = trimmed,

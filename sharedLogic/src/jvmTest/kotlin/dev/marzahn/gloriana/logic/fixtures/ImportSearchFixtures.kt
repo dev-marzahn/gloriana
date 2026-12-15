@@ -83,6 +83,9 @@ object ImportSearchFixtures {
   fun bulk500Cards(): List<GeneratedCardEntry> =
     readCardsFromZipFile(bulk500ZipPath())
 
+  fun searchCorpusSillyTavernDir(): Path =
+    generatedBundleDir.resolve("search-corpus/sillytavern-data")
+
   fun searchCorpusCards(): List<GeneratedCardEntry> =
     readCardsFromZip(Files.readAllBytes(generatedBundleDir.resolve("search-corpus/characters.zip")))
 

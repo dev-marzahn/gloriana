@@ -61,6 +61,12 @@ fun <Sort> libraryBrowseState(
   }
 }
 
+internal fun tagsFilterResultCount(
+  isSearchingOrFiltering: Boolean,
+  searchCount: Int,
+  listedCount: Int,
+): Int = if (isSearchingOrFiltering) searchCount else listedCount
+
 private data class FolderSnapshot(
   val openFolderId: Uuid?,
   val allFolders: List<Folder>,

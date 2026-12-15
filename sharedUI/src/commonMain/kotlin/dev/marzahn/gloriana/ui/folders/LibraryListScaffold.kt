@@ -125,8 +125,10 @@ fun <Item : Any, Sort> LibraryListHost(
       onOpenDialog = { folderDialog = it },
     ),
   )
+  val listedCount = (listing as? Listing.Loaded)?.items?.size ?: 0
+  val tagsResultCount = tagsFilterResultCount(browse.filters.isSearchingOrFiltering, browse.searchCount, listedCount)
   LibraryListOverlays(
-    viewModel.folders, viewModel.filters, copy, tags, browse,
+    viewModel.folders, viewModel.filters, copy, tags, browse, tagsResultCount,
     folderDialog, tagsPickerOpen, { folderDialog = it }, { tagsPickerOpen = false },
   )
 }

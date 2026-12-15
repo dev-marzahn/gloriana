@@ -16,6 +16,7 @@ import androidx.navigationevent.NavigationEventInfo
 import androidx.navigationevent.compose.NavigationBackHandler
 import androidx.navigationevent.compose.rememberNavigationEventState
 import dev.marzahn.gloriana.logic.lorebook.LorebookEntry
+import dev.marzahn.gloriana.ui.lorebooks.KnownTags
 import dev.marzahn.gloriana.ui.components.BackButtonShown
 import dev.marzahn.gloriana.ui.components.DetailHeader
 import dev.marzahn.gloriana.ui.components.DetailPage
@@ -54,6 +55,7 @@ internal fun LorebookEntryScreen(route: LorebookEntryRoute, modifier: Modifier =
   val navigator = LocalShellNavigator.current
   LaunchedEffect(viewModel) { viewModel.focusName.collect { navigator.pop(route.from.destination) } }
   val state by viewModel.state.collectAsStateWithLifecycle()
+  val knownTags by viewModel.knownTags.collectAsStateWithLifecycle()
   val filterCharacters by characters.characters.collectAsStateWithLifecycle()
   val page = state as? LorebookPageState.Shown
   val entry = page?.draft?.entries?.firstOrNull { it.id == route.entryId }
@@ -63,6 +65,7 @@ internal fun LorebookEntryScreen(route: LorebookEntryRoute, modifier: Modifier =
       onLeave = { navigator.pop(route.from.destination) },
       onIntent = viewModel::on,
       filterCharacters = filterCharacters,
+      knownTags = knownTags,
     ),
     modifier,
   )
@@ -82,6 +85,7 @@ internal class EntryPage(val lorebookPage: LorebookPageState.Shown, val entry: L
 }
 
 internal class EntryPageActions(
+  val knownTags: KnownTags,
   val onLeave: () -> Unit = {},
   val onIntent: (LorebookIntent) -> Unit = {},
   val filterCharacters: FilterCharacters = FilterCharacters.Reading,
@@ -130,7 +134,7 @@ private fun EntryPageBody(page: EntryPage, numbers: EntryNumbers, actions: Entry
       verticalArrangement = Arrangement.spacedBy(GlorianaTheme.spacing.s24),
     ) {
       MoreSettingsFold(unfolded, { unfolded = !unfolded })
-      if (unfolded) OtherSettings(input, actions.filterCharacters)
+      if (unfolded) OtherSettings(input, actions.filterCharacters, actions.knownTags)
     }
   }
 }

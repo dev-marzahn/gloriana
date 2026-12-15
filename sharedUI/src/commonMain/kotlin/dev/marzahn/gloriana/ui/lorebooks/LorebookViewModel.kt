@@ -112,6 +112,14 @@ sealed interface LorebookPageState {
   }
 }
 
+sealed interface KnownTags {
+  data object Loading : KnownTags
+
+  data class Loaded(val tags: List<TagWithCount>) : KnownTags
+
+  data object CouldNotLoad : KnownTags
+}
+
 private sealed interface PlacesRead {
   data object Reading : PlacesRead
 
@@ -143,9 +151,10 @@ class LorebookViewModel(
 
   val focusName: Flow<Unit> = nameFocus.receiveAsFlow()
 
-  val knownTags: StateFlow<List<TagWithCount>> = tags.tagsWithCounts()
-    .catch { emit(emptyList()) }
-    .stateIn(viewModelScope, WhileCollected, emptyList())
+  val knownTags: StateFlow<KnownTags> = tags.tagsWithCounts()
+    .map<List<TagWithCount>, KnownTags>(KnownTags::Loaded)
+    .catch { emit(KnownTags.CouldNotLoad) }
+    .stateIn(viewModelScope, WhileCollected, KnownTags.Loading)
 
   @OptIn(ExperimentalCoroutinesApi::class)
   val state: StateFlow<LorebookPageState> = route.filterNotNull()

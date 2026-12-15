@@ -132,13 +132,13 @@ internal fun CharactersLibrarySheets(
     ),
   )
   if (tagsPickerOpen) {
-    val searchCount = shownState?.searchCount ?: 0
+    val tagsCount = shownState?.tagsResultCount ?: 0
     FilterByTagsPicker(
       tags = characterTags,
       includeIds = shownState?.filters?.includeTagIds.orEmpty(),
       excludeIds = shownState?.filters?.excludeTagIds.orEmpty(),
       helpText = stringResource(CharactersFolderCopy.tagsHelp),
-      showResultLabel = pluralStringResource(CharactersFolderCopy.tagsShowResult, searchCount, searchCount),
+      showResultLabel = pluralStringResource(CharactersFolderCopy.tagsShowResult, tagsCount, tagsCount),
       onCycleTag = filters::cycleTag,
       onClear = filters::clearTagFilters,
       onDismiss = folderCallbacks.onDismissTags,

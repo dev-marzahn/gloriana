@@ -570,8 +570,14 @@
     <string name="folder_delete_empty">It's empty.</string>
     <string name="folder_delete_items_and_folders_to_parent">Its %1$s and %2$s move up to %3$s. Nothing in it is deleted.</string>
     <string name="folder_delete_items_and_folders_to_top">Its %1$s and %2$s move up to the top level. Nothing in it is deleted.</string>
-    <string name="folder_delete_only_to_parent">Its %1$s move up to %2$s. Nothing in it is deleted.</string>
-    <string name="folder_delete_only_to_top">Its %1$s move up to the top level. Nothing in it is deleted.</string>
+    <plurals name="folder_delete_only_to_parent">
+        <item quantity="one">Its %1$s moves up to %2$s. Nothing in it is deleted.</item>
+        <item quantity="other">Its %1$s move up to %2$s. Nothing in it is deleted.</item>
+    </plurals>
+    <plurals name="folder_delete_only_to_top">
+        <item quantity="one">Its %1$s moves up to the top level. Nothing in it is deleted.</item>
+        <item quantity="other">Its %1$s move up to the top level. Nothing in it is deleted.</item>
+    </plurals>
     <plurals name="folder_delete_characters_part">
         <item quantity="one">%1$d Character</item>
         <item quantity="other">%1$d Characters</item>

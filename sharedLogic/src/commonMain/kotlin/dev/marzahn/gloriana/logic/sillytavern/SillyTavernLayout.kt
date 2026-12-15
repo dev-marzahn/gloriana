@@ -16,6 +16,7 @@ private const val THEMES_DIR = "themes"
 private const val BACKGROUNDS_DIR = "backgrounds"
 
 private val MARKER_DIRS = setOf(
+  CHARACTERS_DIR,
   WORLDS_DIR,
   PRESETS_DIR,
   USER_AVATARS_DIR,
@@ -25,6 +26,10 @@ private val MARKER_DIRS = setOf(
   THEMES_DIR,
   BACKGROUNDS_DIR,
 )
+
+private val PRIMARY_MARKERS = setOf(SETTINGS_FILE, CHARACTERS_DIR)
+
+private const val MIN_SILLYTAVERN_MARKERS = 2
 
 internal data class SillyTavernChatEntry(
   val characterFolderName: String,
@@ -87,11 +92,20 @@ private fun detectSingleUserSubfolderLayout(normalised: List<NormalisedEntry>): 
 }
 
 private fun isSillyTavernUserFolder(paths: List<String>): Boolean {
-  val hasCharacters = paths.any { it.substringBefore('/', "") == CHARACTERS_DIR }
-  if (!hasCharacters) return false
-  return paths.any { path ->
-    path == SETTINGS_FILE || path == SECRETS_FILE || path.substringBefore('/', "") in MARKER_DIRS
+  val markers = hashSetOf<String>()
+  var hasPrimary = false
+  for (path in paths) {
+    val marker = when {
+      path == SETTINGS_FILE || path == SECRETS_FILE -> path
+      else -> path.substringBefore('/', "").takeIf { it in MARKER_DIRS }
+    }
+    if (marker != null) {
+      markers.add(marker)
+      if (marker in PRIMARY_MARKERS) hasPrimary = true
+      if (hasPrimary && markers.size >= MIN_SILLYTAVERN_MARKERS) return true
+    }
   }
+  return false
 }
 
 private fun classifyEntries(

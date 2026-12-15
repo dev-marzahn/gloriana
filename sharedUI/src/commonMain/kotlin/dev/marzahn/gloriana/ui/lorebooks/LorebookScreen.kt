@@ -159,7 +159,15 @@ fun LorebookScreen(route: LorebookPageRoute, modifier: Modifier = Modifier) {
     onMoveToFolder = { movingToFolder = true },
   )
   LorebookPageContent(
-    state, actions, nameFocus, modifier, route.from, route.folderName, knownTags, isFavourite, favouriteAnnouncement,
+    state,
+    actions,
+    nameFocus,
+    modifier,
+    route.from,
+    route.folderName,
+    (knownTags as? KnownTags.Loaded)?.tags.orEmpty(),
+    isFavourite,
+    favouriteAnnouncement,
   )
   shown?.stored?.let { stored ->
     LorebookDeleteQuestion(
