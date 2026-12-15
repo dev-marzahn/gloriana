@@ -110,9 +110,12 @@ class TagRepositoryTest {
   fun tagsAttachAcrossAllFourKindsAndMaintainDenormalisedTagsText() = runTest {
     val character = library.importedCharacter(ImporterCorpus.ccv3Json)
     val personaId = UuidV7IdFactory.newId()
-    personaWrites.insert(personaId, PersonaFields(name = "Aria"), SaveStep.None)
+    personaWrites.insert(personaId, PersonaFields(name = "Aria"), SaveStep.None, folderId = null)
     val lorebookId = UuidV7IdFactory.newId()
-    lorebookWrites.insert(Lorebook(lorebookId, name = "Atlas", global = false, entries = emptyList()))
+    lorebookWrites.insert(
+      Lorebook(lorebookId, name = "Atlas", global = false, entries = emptyList()),
+      folderId = null,
+    )
     val presetId = presetWrites.insertShipped()
 
     val dark = assertIs<TagCreateResult.Created>(library.tags.create("Dark")).tag
@@ -150,7 +153,7 @@ class TagRepositoryTest {
   fun renameRewritesDenormalisedTagsTextAndAllowsCasingChange() = runTest {
     val character = library.importedCharacter(ImporterCorpus.ccv3Json)
     val personaId = UuidV7IdFactory.newId()
-    personaWrites.insert(personaId, PersonaFields(name = "Aria"), SaveStep.None)
+    personaWrites.insert(personaId, PersonaFields(name = "Aria"), SaveStep.None, folderId = null)
     val dark = assertIs<TagCreateResult.Created>(library.tags.create("dark")).tag
     val light = assertIs<TagCreateResult.Created>(library.tags.create("light")).tag
 
@@ -176,7 +179,7 @@ class TagRepositoryTest {
   @Test
   fun detachAndDeleteRecordTombstonesAndUpdateTagsText() = runTest {
     val personaId = UuidV7IdFactory.newId()
-    personaWrites.insert(personaId, PersonaFields(name = "Aria"), SaveStep.None)
+    personaWrites.insert(personaId, PersonaFields(name = "Aria"), SaveStep.None, folderId = null)
     val alpha = assertIs<TagCreateResult.Created>(library.tags.create("Alpha")).tag
     val beta = assertIs<TagCreateResult.Created>(library.tags.create("Beta")).tag
     library.tags.setTagIds(LibraryItemKind.Persona, personaId, setOf(alpha.id, beta.id))
@@ -199,9 +202,12 @@ class TagRepositoryTest {
   @Test
   fun deletingNonCharacterItemTombstonesJoinRowsAndPrunesUnusedTags() = runTest {
     val personaId = UuidV7IdFactory.newId()
-    personaWrites.insert(personaId, PersonaFields(name = "Aria"), SaveStep.None)
+    personaWrites.insert(personaId, PersonaFields(name = "Aria"), SaveStep.None, folderId = null)
     val lorebookId = UuidV7IdFactory.newId()
-    lorebookWrites.insert(Lorebook(lorebookId, name = "Atlas", global = false, entries = emptyList()))
+    lorebookWrites.insert(
+      Lorebook(lorebookId, name = "Atlas", global = false, entries = emptyList()),
+      folderId = null,
+    )
 
     val shared = assertIs<TagCreateResult.Created>(library.tags.create("Shared")).tag
     val onlyLorebook = assertIs<TagCreateResult.Created>(library.tags.create("OnlyLorebook")).tag
@@ -244,10 +250,13 @@ class TagRepositoryTest {
   @Test
   fun deletingPersonaOrPresetTombstonesJoinRowsAndPrunesUnusedTags() = runTest {
     val personaId = UuidV7IdFactory.newId()
-    personaWrites.insert(personaId, PersonaFields(name = "Aria"), SaveStep.None)
+    personaWrites.insert(personaId, PersonaFields(name = "Aria"), SaveStep.None, folderId = null)
     val presetId = presetWrites.insertShipped()
     val keptLorebookId = UuidV7IdFactory.newId()
-    lorebookWrites.insert(Lorebook(keptLorebookId, name = "Atlas", global = false, entries = emptyList()))
+    lorebookWrites.insert(
+      Lorebook(keptLorebookId, name = "Atlas", global = false, entries = emptyList()),
+      folderId = null,
+    )
 
     val shared = assertIs<TagCreateResult.Created>(library.tags.create("Shared")).tag
     val onlyPersona = assertIs<TagCreateResult.Created>(library.tags.create("OnlyPersona")).tag
@@ -284,13 +293,16 @@ class TagRepositoryTest {
     val tag = assertIs<TagCreateResult.Created>(library.tags.create("Pinned")).tag
 
     val personaId = UuidV7IdFactory.newId()
-    personaWrites.insert(personaId, PersonaFields(name = "Aria"), SaveStep.None)
+    personaWrites.insert(personaId, PersonaFields(name = "Aria"), SaveStep.None, folderId = null)
     library.folders.moveItem(LibraryItemKind.Persona, personaId, personaFolder.id)
     library.favourites.setFavourite(FavouriteKind.Persona, personaId, true)
     library.tags.attach(LibraryItemKind.Persona, personaId, tag.id)
 
     val lorebookId = UuidV7IdFactory.newId()
-    lorebookWrites.insert(Lorebook(lorebookId, name = "Atlas", global = false, entries = emptyList()))
+    lorebookWrites.insert(
+      Lorebook(lorebookId, name = "Atlas", global = false, entries = emptyList()),
+      folderId = null,
+    )
     library.folders.moveItem(LibraryItemKind.Lorebook, lorebookId, lorebookFolder.id)
     library.favourites.setFavourite(FavouriteKind.Lorebook, lorebookId, true)
     library.tags.attach(LibraryItemKind.Lorebook, lorebookId, tag.id)
@@ -328,7 +340,7 @@ class TagRepositoryTest {
   @Test
   fun detachingOrSettingTagIdsKeepsUnusedTagsWhileReplaceAndDeletePruneThem() = runTest {
     val personaId = UuidV7IdFactory.newId()
-    personaWrites.insert(personaId, PersonaFields(name = "Aria"), SaveStep.None)
+    personaWrites.insert(personaId, PersonaFields(name = "Aria"), SaveStep.None, folderId = null)
     val detached = assertIs<TagCreateResult.Created>(library.tags.create("Detached")).tag
     val cleared = assertIs<TagCreateResult.Created>(library.tags.create("Cleared")).tag
     val replaced = assertIs<TagCreateResult.Created>(library.tags.create("Replaced")).tag

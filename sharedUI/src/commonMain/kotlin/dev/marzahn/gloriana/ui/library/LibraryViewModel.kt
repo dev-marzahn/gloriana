@@ -23,6 +23,8 @@ import dev.marzahn.gloriana.logic.folders.FolderRepository
 import dev.marzahn.gloriana.logic.importing.ImportTaskState
 import dev.marzahn.gloriana.logic.importing.reportOrNull
 import dev.marzahn.gloriana.logic.library.LibraryItemKind
+import dev.marzahn.gloriana.logic.search.CharacterSearchQuery
+import dev.marzahn.gloriana.logic.search.CharacterSort
 import dev.marzahn.gloriana.logic.search.LibrarySearch
 import dev.marzahn.gloriana.logic.settings.LibrarySorts
 import dev.marzahn.gloriana.logic.tags.TagRepository
@@ -34,6 +36,9 @@ import dev.marzahn.gloriana.ui.bulkimport.BulkImportOrigin
 import dev.marzahn.gloriana.ui.bulkimport.BulkVisibilitySurface
 import dev.marzahn.gloriana.ui.characters.CharacterImports
 import dev.marzahn.gloriana.ui.characters.ImportState
+import dev.marzahn.gloriana.ui.folders.HasLorebookFilter
+import dev.marzahn.gloriana.ui.folders.LibraryFilterController
+import dev.marzahn.gloriana.ui.folders.LibraryFilterState
 import dev.marzahn.gloriana.ui.folders.LibraryFolderController
 import dev.marzahn.gloriana.ui.folders.folderPathOf
 import dev.marzahn.gloriana.ui.messages.AppMessages
@@ -44,6 +49,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
@@ -114,7 +120,7 @@ sealed interface LibraryState {
     val folders: List<FolderTileItem> = emptyList(),
     val folderPath: List<Folder> = emptyList(),
     val totalCharacters: Int = tiles.size,
-    val filters: CharacterFilterState = CharacterFilterState(),
+    val filters: LibraryFilterState<CharacterSort> = LibraryFilterState(CharacterSort.NewestFirst),
     val searchCount: Int = tiles.size,
     val openFolderHasSubFolders: Boolean = false,
     val deleteFailedFolder: Folder? = null,
@@ -160,9 +166,24 @@ class LibraryViewModel(
   private val attempt = MutableStateFlow(0)
 
   val folders = LibraryFolderController(LibraryItemKind.Character, folderRepository, messages, viewModelScope)
-  val filters = CharacterFilterController(sorts)
+  val lorebookFilter = HasLorebookFilter()
+  val filters = LibraryFilterController(
+    sort = sorts.sorts.map { it.characters }.distinctUntilChanged(),
+    onSetSort = sorts::setCharacterSort,
+    lorebookFilter = lorebookFilter,
+  )
 
-  private val searchQuery = filters.searchQuery(folders.openFolderId)
+  private val searchQuery = filters.searchQuery(folders.openFolderId) { filter, folderId ->
+    CharacterSearchQuery(
+      text = filter.searchText,
+      includeTagIds = filter.includeTagIds,
+      excludeTagIds = filter.excludeTagIds,
+      folderId = folderId,
+      favouritesOnly = filter.favouritesOnly,
+      hasLorebook = filter.hasLorebook == true,
+      sort = filter.sort,
+    )
+  }
   private val favouriteIds: Flow<Set<Uuid>> =
     favourites.favouriteIds(FavouriteKind.Character).catch { emit(emptySet()) }
 
@@ -296,7 +317,7 @@ private data class ImportAndFolderStatus(
 private fun buildLibraryState(
   listing: BrowseListing,
   folderId: Uuid?,
-  filterState: CharacterFilterState,
+  filterState: LibraryFilterState<CharacterSort>,
   matchCount: Int,
   status: ImportAndFolderStatus,
   tileOf: (CharacterSummary, Boolean) -> CharacterTile,

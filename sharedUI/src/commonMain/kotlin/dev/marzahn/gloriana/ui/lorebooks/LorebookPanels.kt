@@ -22,6 +22,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import dev.marzahn.gloriana.logic.lorebook.LorebookEntry
+import dev.marzahn.gloriana.logic.tags.TagWithCount
 import dev.marzahn.gloriana.ui.components.AddRow
 import dev.marzahn.gloriana.ui.components.GlorianaSwitch
 import dev.marzahn.gloriana.ui.components.GlorianaTextField
@@ -32,9 +33,11 @@ import dev.marzahn.gloriana.ui.components.PanelFrame
 import dev.marzahn.gloriana.ui.components.PanelHeading
 import dev.marzahn.gloriana.ui.components.RowDivider
 import dev.marzahn.gloriana.ui.components.SettingRow
+import dev.marzahn.gloriana.ui.components.TagsField
 import dev.marzahn.gloriana.ui.components.tappable
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.field_name
+import dev.marzahn.gloriana.ui.resources.field_tags
 import dev.marzahn.gloriana.ui.resources.ic_format_list_numbered
 import dev.marzahn.gloriana.ui.resources.ic_push_pin
 import dev.marzahn.gloriana.ui.resources.ic_sort
@@ -68,6 +71,7 @@ class LorebookEditing(
   val onIntent: (LorebookIntent) -> Unit,
   val onOpenEntry: (Uuid) -> Unit,
   val onAddEntry: () -> Unit,
+  val knownTags: List<TagWithCount> = emptyList(),
 )
 
 @Composable
@@ -86,6 +90,15 @@ private fun LorebookPanel(page: LorebookPageState.Shown, editing: LorebookEditin
   val nameRow: @Composable () -> Unit = {
     NameField(lorebook.name, page.session.nameMissing, enabled, editing)
   }
+  val tagsRow: @Composable () -> Unit = {
+    TagsField(
+      label = stringResource(Res.string.field_tags),
+      tags = page.tags,
+      knownTags = editing.knownTags,
+      onChange = { onIntent(LorebookIntent.Edit(LorebookEdit.SetTags(it))) },
+      enabled = enabled,
+    )
+  }
   val everywhereRow: @Composable () -> Unit = {
     SettingRow(
       stringResource(Res.string.lorebook_active_everywhere),
@@ -103,7 +116,11 @@ private fun LorebookPanel(page: LorebookPageState.Shown, editing: LorebookEditin
   Panel(
     Res.drawable.ic_tune,
     stringResource(Res.string.lorebook_panel),
-    if (page.stored == null) listOf(nameRow, everywhereRow) else listOf(nameRow, everywhereRow, attachedRow),
+    if (page.stored == null) {
+      listOf(nameRow, tagsRow, everywhereRow)
+    } else {
+      listOf(nameRow, tagsRow, everywhereRow, attachedRow)
+    },
   )
 }
 

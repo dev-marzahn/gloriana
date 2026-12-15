@@ -2,14 +2,30 @@ package dev.marzahn.gloriana.ui.lorebooks
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import dev.marzahn.gloriana.logic.favourites.FavouriteKind
+import dev.marzahn.gloriana.logic.favourites.FavouriteRepository
+import dev.marzahn.gloriana.logic.favourites.FavouriteToggleResult
+import dev.marzahn.gloriana.logic.folders.FolderRepository
+import dev.marzahn.gloriana.logic.library.LibraryItemKind
 import dev.marzahn.gloriana.logic.lorebook.Lorebook
 import dev.marzahn.gloriana.logic.lorebook.LorebookPlaces
 import dev.marzahn.gloriana.logic.lorebook.LorebookPlacesReads
 import dev.marzahn.gloriana.logic.lorebook.LorebookRepository
 import dev.marzahn.gloriana.logic.storage.IdFactory
+import dev.marzahn.gloriana.logic.tags.TagRepository
+import dev.marzahn.gloriana.logic.tags.TagWithCount
+import dev.marzahn.gloriana.logic.tags.tagsWithCounts
 import dev.marzahn.gloriana.ui.files.ExportState
 import dev.marzahn.gloriana.ui.files.SaveTarget
+import dev.marzahn.gloriana.ui.folders.ItemFolderMover
+import dev.marzahn.gloriana.ui.folders.PageFavouriteController
 import dev.marzahn.gloriana.ui.itempages.newPageUntilSaved
+import dev.marzahn.gloriana.ui.messages.AppMessage
+import dev.marzahn.gloriana.ui.messages.AppMessages
+import dev.marzahn.gloriana.ui.resources.Res
+import dev.marzahn.gloriana.ui.resources.favourite_added
+import dev.marzahn.gloriana.ui.resources.favourite_failed
+import dev.marzahn.gloriana.ui.resources.favourite_removed
 import dev.marzahn.gloriana.ui.state.DraftEdit
 import dev.marzahn.gloriana.ui.state.StoredReads
 import dev.marzahn.gloriana.ui.state.StoredRow
@@ -24,12 +40,15 @@ import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import org.jetbrains.compose.resources.getString
 import kotlin.uuid.Uuid
 
 sealed interface LorebookIntent {
@@ -37,7 +56,7 @@ sealed interface LorebookIntent {
 
   sealed interface OnStored : OnPage
 
-  data class Edit(val edit: DraftEdit<Lorebook>) : OnPage
+  data class Edit(val edit: DraftEdit<LorebookCopy>) : OnPage
 
   data object Save : OnPage
 
@@ -69,8 +88,15 @@ sealed interface LorebookPageState {
     val places: LorebookPlaces,
     val session: LorebookSession,
     val export: ExportState? = null,
+    val storedTags: List<String> = emptyList(),
   ) : LorebookPageState {
-    val draft: Lorebook = session.unsaved?.draft ?: stored ?: blankLorebook(route.edited)
+    val storedCopy: LorebookCopy? get() = stored?.let { LorebookCopy(it, storedTags) }
+
+    val draftCopy: LorebookCopy = session.unsaved?.draft ?: storedCopy ?: LorebookCopy(blankLorebook(route.edited))
+
+    val draft: Lorebook get() = draftCopy.lorebook
+
+    val tags: List<String> get() = draftCopy.tags
 
     val storedEntryIds: Set<Uuid> = stored?.entries.orEmpty().mapTo(HashSet()) { it.id }
 
@@ -101,22 +127,52 @@ class LorebookViewModel(
   private val commands: LorebookCommands,
   private val exports: LorebookExports,
   private val ids: IdFactory,
+  private val tags: TagRepository,
+  private val favourites: FavouriteRepository,
+  private val folderRepository: FolderRepository,
+  private val messages: AppMessages,
 ) : ViewModel() {
   private val route = MutableStateFlow<LorebookPageRoute?>(null)
-  private val reads = StoredReads.rows<Lorebook>()
+  private val reads = StoredReads.rows<LorebookCopy>()
   private val placeReads = MutableStateFlow(0)
   private val nameFocus = Channel<Unit>(Channel.CONFLATED)
 
+  val folders = ItemFolderMover(LibraryItemKind.Lorebook, folderRepository, messages, viewModelScope)
+  private val pageFavourite = PageFavouriteController(FavouriteKind.Lorebook, favourites, messages, viewModelScope)
+  val favouriteAnnouncement: StateFlow<String?> = pageFavourite.announcement
+
   val focusName: Flow<Unit> = nameFocus.receiveAsFlow()
+
+  val knownTags: StateFlow<List<TagWithCount>> = tags.tagsWithCounts()
+    .catch { emit(emptyList()) }
+    .stateIn(viewModelScope, WhileCollected, emptyList())
 
   @OptIn(ExperimentalCoroutinesApi::class)
   val state: StateFlow<LorebookPageState> = route.filterNotNull()
     .flatMapLatest(::pageState)
     .stateIn(viewModelScope, WhileCollected, LorebookPageState.Loading)
 
+  @OptIn(ExperimentalCoroutinesApi::class)
+  val isFavourite: StateFlow<Boolean> = state
+    .map { (it as? LorebookPageState.Shown)?.stored?.id }
+    .flatMapLatest { id ->
+      if (id == null) flowOf(false) else favourites.isFavourite(FavouriteKind.Lorebook, id).catch { emit(false) }
+    }
+    .stateIn(viewModelScope, WhileCollected, false)
+
+  @OptIn(ExperimentalCoroutinesApi::class)
+  val currentFolderId: StateFlow<Uuid?> = state
+    .map { (it as? LorebookPageState.Shown)?.stored?.id }
+    .flatMapLatest { id ->
+      if (id == null) flowOf(null) else folderRepository.folderOf(LibraryItemKind.Lorebook, id).catch { emit(null) }
+    }
+    .stateIn(viewModelScope, WhileCollected, null)
+
   fun show(route: LorebookPart) {
     this.route.value = route.page
   }
+
+  fun toggleFavourite(id: Uuid, name: String) = pageFavourite.toggle(id, name)
 
   fun losesEditsOnLeave(): Boolean = (state.value as? LorebookPageState.Shown)?.losesEditsOnLeave == true
 
@@ -125,7 +181,7 @@ class LorebookViewModel(
     val entryId = ids.newId()
     sessions.edit(page.route.edited, latestStored(page), LorebookEdit.AddEntry(entryId))
     return page.route.entryRoute(entryId).takeIf { route ->
-      sessions.current(route.edited).unsaved?.draft?.entries.orEmpty().any { it.id == entryId }
+      sessions.current(route.edited).unsaved?.draft?.lorebook?.entries.orEmpty().any { it.id == entryId }
     }
   }
 
@@ -158,12 +214,14 @@ class LorebookViewModel(
     }
   }
 
-  private fun latestStored(page: LorebookPageState.Shown): Lorebook? =
-    (reads.latest(page.route) as? StoredValue.Found)?.value ?: page.stored
+  private fun latestStored(page: LorebookPageState.Shown): LorebookCopy? =
+    (reads.latest(page.route) as? StoredValue.Found)?.value ?: page.storedCopy
 
   private fun pageState(route: LorebookPageRoute): Flow<LorebookPageState> = when (route) {
     is NewLorebookRoute -> sessions.session(route.edited).newPageUntilSaved(
-      savedAs = { session -> LorebookRoute(route.opening.id).takeIf { session.saved } },
+      savedAs = { session ->
+        LorebookRoute(route.opening.id, folderName = route.folderName).takeIf { session.saved }
+      },
       savedPage = ::pageState,
       newPage = { session -> LorebookPageState.Shown(route, null, LorebookPlaces.Nowhere, session) },
     )
@@ -180,7 +238,14 @@ class LorebookViewModel(
         is StoredValue.Found -> when (at) {
           PlacesRead.Reading -> LorebookPageState.Loading
           PlacesRead.Failed -> LorebookPageState.CouldNotLoad
-          is PlacesRead.Read -> LorebookPageState.Shown(route, row.value, at.places, session, export)
+          is PlacesRead.Read -> LorebookPageState.Shown(
+            route = route,
+            stored = row.value.lorebook,
+            places = at.places,
+            session = session,
+            export = export,
+            storedTags = row.value.tags,
+          )
         }
       }
     }
@@ -194,7 +259,13 @@ class LorebookViewModel(
       .catch { emit(PlacesRead.Failed) }
   }
 
-  private fun follow(route: LorebookRoute): Flow<StoredRow<Lorebook>> =
-    reads.follow(route) { repository.lorebook(route.id) }
-      .onEach { row -> if (row is StoredValue.Found) sessions.storedNow(route.edited, row.value) }
+  private fun follow(route: LorebookRoute): Flow<StoredRow<LorebookCopy>> =
+    reads.follow(route) {
+      combine(
+        repository.lorebook(route.id),
+        tags.tagsOf(LibraryItemKind.Lorebook, route.id).map { list -> list.map { it.name } },
+      ) { lorebook, tagNames ->
+        lorebook?.let { LorebookCopy(it, tagNames) }
+      }
+    }.onEach { row -> if (row is StoredValue.Found) sessions.storedNow(route.edited, row.value) }
 }

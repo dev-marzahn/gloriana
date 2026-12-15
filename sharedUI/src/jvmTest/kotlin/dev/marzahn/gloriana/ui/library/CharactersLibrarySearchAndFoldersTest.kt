@@ -227,7 +227,10 @@ class CharactersLibrarySearchAndFoldersTest {
         ).folder
         val bookId = ids.newId()
         assertIs<LorebookSaveResult.Saved>(
-          lorebooks.create(Lorebook(bookId, name = "World Atlas", global = false, entries = emptyList())),
+          lorebooks.create(
+            Lorebook(bookId, name = "World Atlas", global = false, entries = emptyList()),
+            folderId = null,
+          ),
         )
         val zed = library.saveCharacter("Zed", tagsText = "fantasy, dark")
         val alice = library.saveCharacter("Alice", tagsText = "fantasy, cozy", lorebookIds = setOf(bookId))

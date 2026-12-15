@@ -144,9 +144,12 @@ class FolderRepositoryTest {
 
     val character = library.importedCharacter(ImporterCorpus.ccv3Json)
     val personaId = UuidV7IdFactory.newId()
-    personaWrites.insert(personaId, PersonaFields(name = "Aria"), SaveStep.None)
+    personaWrites.insert(personaId, PersonaFields(name = "Aria"), SaveStep.None, folderId = null)
     val lorebookId = UuidV7IdFactory.newId()
-    lorebookWrites.insert(Lorebook(lorebookId, name = "Atlas", global = false, entries = emptyList()))
+    lorebookWrites.insert(
+      Lorebook(lorebookId, name = "Atlas", global = false, entries = emptyList()),
+      folderId = null,
+    )
     val presetId = presetWrites.insertShipped()
 
     assertEquals(
@@ -175,9 +178,12 @@ class FolderRepositoryTest {
   fun eachItemSitsInAtMostOneFolderAndDeletingAFolderMovesContentsUpALevel() = runTest {
     val character = library.importedCharacter(ImporterCorpus.ccv3Json)
     val personaId = UuidV7IdFactory.newId()
-    personaWrites.insert(personaId, PersonaFields(name = "Aria"), SaveStep.None)
+    personaWrites.insert(personaId, PersonaFields(name = "Aria"), SaveStep.None, folderId = null)
     val lorebookId = UuidV7IdFactory.newId()
-    lorebookWrites.insert(Lorebook(lorebookId, name = "Atlas", global = false, entries = emptyList()))
+    lorebookWrites.insert(
+      Lorebook(lorebookId, name = "Atlas", global = false, entries = emptyList()),
+      folderId = null,
+    )
     val presetId = presetWrites.insertShipped()
 
     val itemByKind = mapOf(

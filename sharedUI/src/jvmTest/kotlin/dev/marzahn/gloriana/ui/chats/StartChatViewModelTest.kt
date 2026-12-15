@@ -143,7 +143,8 @@ class StartChatViewModelTest {
     runBlocking {
       val id = library.importedCharacter("Ada")
       val personas = library.koin.get<PersonaRepository>()
-      val wren = assertIs<PersonaSaveResult.Saved>(personas.create(Uuid.random(), PersonaFields("Wren"))).id
+      val wren =
+        assertIs<PersonaSaveResult.Saved>(personas.create(Uuid.random(), PersonaFields("Wren"), folderId = null)).id
       val alpha = library.created("Alpha")
       val beta = library.created("Beta")
       val sheet = openedSheet(library, id)
@@ -166,7 +167,8 @@ class StartChatViewModelTest {
     runBlocking {
       val id = library.importedCharacter("Ada")
       val personas = library.koin.get<PersonaRepository>()
-      val wren = assertIs<PersonaSaveResult.Saved>(personas.create(Uuid.random(), PersonaFields("Wren"))).id
+      val wren =
+        assertIs<PersonaSaveResult.Saved>(personas.create(Uuid.random(), PersonaFields("Wren"), folderId = null)).id
       val sheet = openedSheet(library, id)
       val defaultPersona = sheet.ready().picks.ids.personaId
 

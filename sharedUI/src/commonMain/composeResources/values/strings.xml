@@ -605,10 +605,69 @@
         <item quantity="one">%1$s · %2$d Folder</item>
         <item quantity="other">%1$s · %2$d Folders</item>
     </plurals>
+
+    <string name="search_personas_placeholder">Search %1$d Personas</string>
+    <string name="sort_personas">Sort Personas</string>
+    <string name="filter_by_tags_personas_help">Tap a Tag once to show only Personas with it, again to hide them, a third time to drop it.</string>
+    <plurals name="filter_by_tags_show_personas">
+        <item quantity="one">Show %1$d Persona</item>
+        <item quantity="other">Show %1$d Personas</item>
+    </plurals>
+    <plurals name="search_count_personas">
+        <item quantity="one">%1$d Persona</item>
+        <item quantity="other">%1$d Personas</item>
+    </plurals>
+    <plurals name="search_count_personas_in_folder">
+        <item quantity="one">%1$d Persona in %2$s</item>
+        <item quantity="other">%1$d Personas in %2$s</item>
+    </plurals>
+    <plurals name="search_count_personas_in_folder_tree">
+        <item quantity="one">%1$d Persona in %2$s and its Folders</item>
+        <item quantity="other">%1$d Personas in %2$s and its Folders</item>
+    </plurals>
+    <string name="search_no_match_personas_text">No Personas match "%1$s".</string>
+    <string name="search_no_match_personas_text_filters">No Personas match "%1$s" with these filters.</string>
+    <string name="search_no_match_personas_filters">No Personas match these filters.</string>
+    <string name="search_no_match_personas_folder_text">No Personas in %1$s match "%2$s".</string>
+    <string name="search_no_match_personas_folder_text_filters">No Personas in %1$s match "%2$s" with these filters.</string>
+    <string name="search_no_match_personas_folder_filters">No Personas in %1$s match these filters.</string>
+    <string name="folder_all_personas">All Personas</string>
+    <string name="folder_in_parent_personas">In %1$s, among your Personas' Folders.</string>
+    <string name="folder_at_top_personas">At the top level of your Personas.</string>
+    <string name="folder_empty_personas">No Personas in %1$s yet. Move one here from its more, or create one: it joins this Folder.</string>
     <plurals name="folder_delete_personas_part">
         <item quantity="one">%1$d Persona</item>
         <item quantity="other">%1$d Personas</item>
     </plurals>
+    <string name="search_lorebooks_placeholder">Search %1$d Lorebooks</string>
+    <string name="sort_lorebooks">Sort Lorebooks</string>
+    <string name="filter_by_tags_lorebooks_help">Tap a Tag once to show only Lorebooks with it, again to hide them, a third time to drop it.</string>
+    <plurals name="filter_by_tags_show_lorebooks">
+        <item quantity="one">Show %1$d Lorebook</item>
+        <item quantity="other">Show %1$d Lorebooks</item>
+    </plurals>
+    <plurals name="search_count_lorebooks">
+        <item quantity="one">%1$d Lorebook</item>
+        <item quantity="other">%1$d Lorebooks</item>
+    </plurals>
+    <plurals name="search_count_lorebooks_in_folder">
+        <item quantity="one">%1$d Lorebook in %2$s</item>
+        <item quantity="other">%1$d Lorebooks in %2$s</item>
+    </plurals>
+    <plurals name="search_count_lorebooks_in_folder_tree">
+        <item quantity="one">%1$d Lorebook in %2$s and its Folders</item>
+        <item quantity="other">%1$d Lorebooks in %2$s and its Folders</item>
+    </plurals>
+    <string name="search_no_match_lorebooks_text">No Lorebooks match "%1$s".</string>
+    <string name="search_no_match_lorebooks_text_filters">No Lorebooks match "%1$s" with these filters.</string>
+    <string name="search_no_match_lorebooks_filters">No Lorebooks match these filters.</string>
+    <string name="search_no_match_lorebooks_folder_text">No Lorebooks in %1$s match "%2$s".</string>
+    <string name="search_no_match_lorebooks_folder_text_filters">No Lorebooks in %1$s match "%2$s" with these filters.</string>
+    <string name="search_no_match_lorebooks_folder_filters">No Lorebooks in %1$s match these filters.</string>
+    <string name="folder_all_lorebooks">All Lorebooks</string>
+    <string name="folder_in_parent_lorebooks">In %1$s, among your Lorebooks' Folders.</string>
+    <string name="folder_at_top_lorebooks">At the top level of your Lorebooks.</string>
+    <string name="folder_empty_lorebooks">No Lorebooks in %1$s yet. Move one here from its more, or create one: it joins this Folder.</string>
     <plurals name="folder_delete_lorebooks_part">
         <item quantity="one">%1$d Lorebook</item>
         <item quantity="other">%1$d Lorebooks</item>

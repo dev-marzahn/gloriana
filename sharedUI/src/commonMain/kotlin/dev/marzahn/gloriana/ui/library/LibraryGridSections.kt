@@ -2,22 +2,14 @@ package dev.marzahn.gloriana.ui.library
 
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyGridScope
 import androidx.compose.foundation.lazy.grid.items
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.paging.LoadState
 import androidx.paging.compose.LazyPagingItems
@@ -26,14 +18,16 @@ import dev.marzahn.gloriana.ui.components.InfoBox
 import dev.marzahn.gloriana.ui.components.ListDensity
 import dev.marzahn.gloriana.ui.components.RetryNote
 import dev.marzahn.gloriana.ui.components.SearchField
+import dev.marzahn.gloriana.ui.folders.EmptyFolderText
 import dev.marzahn.gloriana.ui.folders.FilterRowActions
 import dev.marzahn.gloriana.ui.folders.FilterRowState
 import dev.marzahn.gloriana.ui.folders.FolderBar
 import dev.marzahn.gloriana.ui.folders.LibraryFilterRow
-import dev.marzahn.gloriana.ui.folders.SearchCountLine
+import dev.marzahn.gloriana.ui.folders.LibrarySearchCountBanner
 import dev.marzahn.gloriana.ui.folders.SearchFailedNote
 import dev.marzahn.gloriana.ui.folders.SearchNoMatchBlock
 import dev.marzahn.gloriana.ui.folders.SortOption
+import dev.marzahn.gloriana.ui.folders.libraryNoMatchMessage
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.folder_all_characters
 import dev.marzahn.gloriana.ui.resources.folder_delete_failed_detail
@@ -42,28 +36,13 @@ import dev.marzahn.gloriana.ui.resources.folder_empty_characters
 import dev.marzahn.gloriana.ui.resources.ic_warning
 import dev.marzahn.gloriana.ui.resources.import_background_refused
 import dev.marzahn.gloriana.ui.resources.search_characters_placeholder
-import dev.marzahn.gloriana.ui.resources.search_count_characters
-import dev.marzahn.gloriana.ui.resources.search_count_characters_in_folder
-import dev.marzahn.gloriana.ui.resources.search_count_characters_in_folder_tree
 import dev.marzahn.gloriana.ui.resources.search_folder_placeholder
-import dev.marzahn.gloriana.ui.resources.search_no_match_filters
-import dev.marzahn.gloriana.ui.resources.search_no_match_folder_filters
-import dev.marzahn.gloriana.ui.resources.search_no_match_folder_text
-import dev.marzahn.gloriana.ui.resources.search_no_match_folder_text_filters
-import dev.marzahn.gloriana.ui.resources.search_no_match_text
-import dev.marzahn.gloriana.ui.resources.search_no_match_text_filters
-import dev.marzahn.gloriana.ui.resources.search_searching
 import dev.marzahn.gloriana.ui.resources.sort_characters
 import dev.marzahn.gloriana.ui.resources.sort_last_chatted
 import dev.marzahn.gloriana.ui.resources.sort_name
 import dev.marzahn.gloriana.ui.resources.sort_newest_first
-import dev.marzahn.gloriana.ui.theme.GlorianaTheme
-import kotlinx.coroutines.delay
-import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 import kotlin.uuid.Uuid
-
-private const val SLOW_SEARCH_MS = 300L
 
 internal fun LazyGridScope.wide(key: String, content: @Composable () -> Unit) {
   item(key = key, span = { GridItemSpan(maxLineSpan) }) { content() }
@@ -160,12 +139,25 @@ private fun LazyGridScope.searchGridContent(
   val refreshState = searchResults.loadState.refresh
   val isLoading = refreshState is LoadState.Loading
   val isError = refreshState is LoadState.Error
-  wide("search-count") { SearchCountBanner(state, isLoading) }
+  wide("search-count") {
+    LibrarySearchCountBanner(
+      strings = CharactersFolderCopy.searchCount,
+      count = state.searchCount,
+      openFolder = state.openFolder,
+      openFolderHasSubFolders = state.openFolderHasSubFolders,
+      isLoading = isLoading,
+    )
+  }
   if (isError) wide("search-error") { SearchFailedNote(onRetry = searchResults::retry) }
   if (!isLoading && !isError && searchResults.itemCount == 0) {
     wide("search-no-match") {
       SearchNoMatchBlock(
-        message = noMatchMessage(state),
+        message = libraryNoMatchMessage(
+          CharactersFolderCopy.noMatch,
+          state.openFolder,
+          state.filters.searchText,
+          state.filters.hasFilters,
+        ),
         hasFilters = state.filters.hasFilters,
         inFolder = state.openFolder != null,
         onClearFilters = actions.onClearFilters,
@@ -192,37 +184,6 @@ private fun LazyGridScope.searchGridContent(
       }
     }
   }
-}
-
-@Composable
-private fun SearchCountBanner(state: LibraryState.Shown, isLoading: Boolean) {
-  var showSlow by remember { mutableStateOf(false) }
-  LaunchedEffect(isLoading) {
-    if (isLoading) {
-      delay(SLOW_SEARCH_MS)
-      showSlow = true
-    } else {
-      showSlow = false
-    }
-  }
-  val openFolder = state.openFolder
-  val countText = when {
-    showSlow -> stringResource(Res.string.search_searching)
-    openFolder != null && state.openFolderHasSubFolders -> pluralStringResource(
-      Res.plurals.search_count_characters_in_folder_tree,
-      state.searchCount,
-      state.searchCount,
-      openFolder.name,
-    )
-    openFolder != null -> pluralStringResource(
-      Res.plurals.search_count_characters_in_folder,
-      state.searchCount,
-      state.searchCount,
-      openFolder.name,
-    )
-    else -> pluralStringResource(Res.plurals.search_count_characters, state.searchCount, state.searchCount)
-  }
-  SearchCountLine(countText)
 }
 
 private fun LazyGridScope.browseGridContent(
@@ -273,38 +234,9 @@ private fun LazyGridScope.browseGridContent(
   val openFolder = state.openFolder
   val folderEmpty = openFolder != null && state.folders.isEmpty() && state.tiles.isEmpty()
   if (folderEmpty && state.imports.running.isEmpty() && state.bulk.runningTile == null) {
-    wide("folder-empty") {
-      Text(
-        text = stringResource(Res.string.folder_empty_characters, openFolder.name),
-        modifier = Modifier.fillMaxWidth().padding(vertical = GlorianaTheme.spacing.s24),
-        style = GlorianaTheme.type.material.bodyMedium,
-        color = GlorianaTheme.colors.textMuted,
-        textAlign = TextAlign.Center,
-      )
-    }
+    wide("folder-empty") { EmptyFolderText(Res.string.folder_empty_characters, openFolder.name) }
   }
   if (state.tiles.isNotEmpty() || state.folders.isNotEmpty() || openFolder != null) {
     item(key = "create") { CreateTile(actions.onCreate, Modifier.animateItem()) }
-  }
-}
-
-@Composable
-private fun noMatchMessage(state: LibraryState.Shown): String {
-  val query = state.filters.searchText.trim()
-  val hasFilters = state.filters.hasFilters
-  val folder = state.openFolder
-  return when {
-    folder != null && query.isNotEmpty() && hasFilters ->
-      stringResource(Res.string.search_no_match_folder_text_filters, folder.name, query)
-    folder != null && query.isNotEmpty() ->
-      stringResource(Res.string.search_no_match_folder_text, folder.name, query)
-    folder != null ->
-      stringResource(Res.string.search_no_match_folder_filters, folder.name)
-    query.isNotEmpty() && hasFilters ->
-      stringResource(Res.string.search_no_match_text_filters, query)
-    query.isNotEmpty() ->
-      stringResource(Res.string.search_no_match_text, query)
-    else ->
-      stringResource(Res.string.search_no_match_filters)
   }
 }

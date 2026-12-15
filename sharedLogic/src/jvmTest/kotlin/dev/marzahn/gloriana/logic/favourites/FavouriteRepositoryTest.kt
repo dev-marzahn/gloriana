@@ -65,9 +65,12 @@ class FavouriteRepositoryTest {
   fun setAndToggleFavouritesForCharactersPersonasAndLorebooks() = runTest {
     val character = library.importedCharacter(ImporterCorpus.ccv3Json)
     val personaId = UuidV7IdFactory.newId()
-    personaWrites.insert(personaId, PersonaFields(name = "Aria"), SaveStep.None)
+    personaWrites.insert(personaId, PersonaFields(name = "Aria"), SaveStep.None, folderId = null)
     val lorebookId = UuidV7IdFactory.newId()
-    lorebookWrites.insert(Lorebook(lorebookId, name = "Atlas", global = false, entries = emptyList()))
+    lorebookWrites.insert(
+      Lorebook(lorebookId, name = "Atlas", global = false, entries = emptyList()),
+      folderId = null,
+    )
 
     assertFalse(library.favourites.setFavourite(FavouriteKind.Character, UuidV7IdFactory.newId(), true))
     assertEquals(FavouriteToggleResult.Gone, library.favourites.toggle(FavouriteKind.Persona, UuidV7IdFactory.newId()))

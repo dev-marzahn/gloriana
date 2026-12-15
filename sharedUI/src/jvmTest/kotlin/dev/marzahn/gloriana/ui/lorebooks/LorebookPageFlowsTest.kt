@@ -10,6 +10,7 @@ import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isFocused
 import androidx.compose.ui.test.isSelected
@@ -28,6 +29,7 @@ import dev.marzahn.gloriana.logic.lorebook.LorebookRepository
 import dev.marzahn.gloriana.logic.lorebook.LorebookSaveResult
 import dev.marzahn.gloriana.logic.lorebook.LorebookWritePoint
 import dev.marzahn.gloriana.ui.App
+import dev.marzahn.gloriana.ui.components.SEARCH_FIELD_TEST_TAG
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.cancel
 import dev.marzahn.gloriana.ui.resources.changes_not_saved
@@ -97,7 +99,7 @@ class LorebookPageFlowsTest {
   )
 
   private fun LiveLibrary.stored(lorebook: Lorebook) =
-    assertIs<LorebookSaveResult.Saved>(runBlocking { koin.get<LorebookRepository>().create(lorebook) })
+    assertIs<LorebookSaveResult.Saved>(runBlocking { koin.get<LorebookRepository>().create(lorebook, folderId = null) })
 
   private fun ComposeUiTest.waitForNone(matcher: SemanticsMatcher) {
     waitUntil(timeoutMillis = WAIT_MILLIS) { onAllNodes(matcher).fetchSemanticsNodes().isEmpty() }
@@ -130,8 +132,9 @@ class LorebookPageFlowsTest {
   }
 
   private fun ComposeUiTest.typeName(name: String) {
-    waitFor(hasSetTextAction())
-    onAllNodes(hasSetTextAction())[0].performTextReplacement(name)
+    val detailFields = hasSetTextAction() and !hasTestTag(SEARCH_FIELD_TEST_TAG)
+    waitFor(detailFields)
+    onAllNodes(detailFields)[0].performTextReplacement(name)
   }
 
   private fun ComposeUiTest.startCreating(live: LiveLibrary) {
@@ -240,7 +243,7 @@ class LorebookPageFlowsTest {
       waitFor(hasText(text(Res.string.discard_title)))
       waitFor(hasText(text(Res.string.changes_not_saved, "Old Harbor")))
       tap(Res.string.discard)
-      waitForNone(hasSetTextAction())
+      waitForNone(hasSetTextAction() and !hasTestTag(SEARCH_FIELD_TEST_TAG))
       waitFor(hasText("Old Harbor") and hasClickAction())
     }
   }

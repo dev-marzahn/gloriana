@@ -36,7 +36,7 @@ internal sealed interface KeyedPresetSaveOutcome {
 }
 
 internal suspend fun saveKeyedLorebook(lorebooks: LorebookRepository, lorebook: Lorebook): KeyedSaveOutcome =
-  when (val saved = lorebooks.create(lorebook)) {
+  when (val saved = lorebooks.create(lorebook, folderId = null)) {
     is LorebookSaveResult.Saved -> KeyedSaveOutcome.Saved(saved.id)
     LorebookSaveResult.StorageFull -> KeyedSaveOutcome.StorageFull
     else -> KeyedSaveOutcome.CouldNotSave

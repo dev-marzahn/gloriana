@@ -24,6 +24,7 @@ import dev.marzahn.gloriana.logic.tags.TagWithCount
 import dev.marzahn.gloriana.logic.tags.tagsWithCounts
 import dev.marzahn.gloriana.ui.files.ExportState
 import dev.marzahn.gloriana.ui.folders.ItemFolderMover
+import dev.marzahn.gloriana.ui.folders.PageFavouriteController
 import dev.marzahn.gloriana.ui.lorebooks.attach.AttachedLorebooks
 import dev.marzahn.gloriana.ui.messages.AppMessage
 import dev.marzahn.gloriana.ui.messages.AppMessages
@@ -122,11 +123,11 @@ class CharacterViewModel(
 ) : ViewModel() {
   private val edited = MutableStateFlow<EditedCharacter?>(null)
   private val focusRequests = Channel<FocusTarget>(Channel.CONFLATED)
-  private val favouriteAnnouncementState = MutableStateFlow<String?>(null)
 
   val deletion = CharacterDeletion(deletes, messages, viewModelScope)
   val folders = ItemFolderMover(LibraryItemKind.Character, folderRepository, messages, viewModelScope)
-  val favouriteAnnouncement: StateFlow<String?> = favouriteAnnouncementState.asStateFlow()
+  private val pageFavourite = PageFavouriteController(FavouriteKind.Character, favourites, messages, viewModelScope)
+  val favouriteAnnouncement: StateFlow<String?> = pageFavourite.announcement
 
   private val pages = CharacterPageStates(repository, lorebooks, links, exports, assets, sessions, deletion)
 
@@ -196,19 +197,7 @@ class CharacterViewModel(
     editing.pickAvatar(page.edited, page.stored?.storedCopy, file)
   }
 
-  fun toggleFavourite(id: Uuid, name: String) {
-    viewModelScope.launch {
-      val result = failingAs(null) { favourites.toggle(FavouriteKind.Character, id) }
-      when (result) {
-        is FavouriteToggleResult.Updated -> {
-          favouriteAnnouncementState.value = getString(
-            if (result.favourite) Res.string.favourite_added else Res.string.favourite_removed,
-          )
-        }
-        FavouriteToggleResult.Gone, null -> messages.show(AppMessage(getString(Res.string.favourite_failed, name)))
-      }
-    }
-  }
+  fun toggleFavourite(id: Uuid, name: String) = pageFavourite.toggle(id, name)
 
   fun losesEditsOnLeave(edited: EditedCharacter): Boolean = sessions.current(edited).losesEditsOnLeave
 

@@ -42,7 +42,7 @@ class AddLorebooksMigrationTest {
         clock,
         Faults.None,
         database.tagLinkStore(clock),
-      ).insert(harbor)
+      ).insert(harbor, folderId = null)
       database.variableDao().upsertGlobal(listOf(GlobalVariableEntity(Uuid.random(), "day", "1", 1_000)))
       migratedRows(database, harbor.id, clock)
     }

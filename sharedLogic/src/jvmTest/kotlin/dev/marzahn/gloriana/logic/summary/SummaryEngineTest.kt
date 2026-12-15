@@ -625,12 +625,14 @@ class SummaryEngineTest {
         harness.library.personas.repository.create(
           UuidV7IdFactory.newId(),
           PersonaFields(name = "Rowan", description = "A quiet cartographer."),
+          folderId = null,
         ),
       ).id
       val secondPersonaId = assertIs<PersonaSaveResult.Saved>(
         harness.library.personas.repository.create(
           UuidV7IdFactory.newId(),
           PersonaFields(name = "Kestrel", description = "A lighthouse keeper."),
+          folderId = null,
         ),
       ).id
       val character = harness.library.character(name = "Ada")

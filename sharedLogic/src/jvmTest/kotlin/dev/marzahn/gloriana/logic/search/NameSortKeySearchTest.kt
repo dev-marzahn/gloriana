@@ -87,12 +87,14 @@ class NameSortKeySearchTest {
       characters[name] = charId
 
       val personaId = UuidV7IdFactory.newId()
-      assertIs<PersonaSaveResult.Saved>(library.chats.personas.repository.create(personaId, PersonaFields(name = name)))
+      assertIs<PersonaSaveResult.Saved>(
+        library.chats.personas.repository.create(personaId, PersonaFields(name = name), folderId = null),
+      )
       personas[name] = personaId
 
       val lorebookId = UuidV7IdFactory.newId()
       val book = Lorebook(id = lorebookId, name = name, global = false, entries = emptyList())
-      assertIs<LorebookSaveResult.Saved>(library.repository.create(book))
+      assertIs<LorebookSaveResult.Saved>(library.repository.create(book, folderId = null))
       lorebooks[name] = lorebookId
     }
     return SeededIds(characters, personas, lorebooks)

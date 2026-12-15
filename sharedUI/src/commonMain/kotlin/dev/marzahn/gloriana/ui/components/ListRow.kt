@@ -148,9 +148,15 @@ internal fun ListRow(
   trailing: (@Composable () -> Unit)? = null,
   enabled: Boolean = true,
   shared: SharedItem? = null,
+  searchQuery: String = "",
 ) {
+  val displayName = if (searchQuery.isNotBlank()) {
+    highlightedMatch(name, searchQuery, GlorianaTheme.colors.accentText)
+  } else {
+    AnnotatedString(name)
+  }
   ListRow(
-    name = AnnotatedString(name),
+    name = displayName,
     line = line,
     onClick = onClick,
     avatar = avatar,

@@ -60,6 +60,10 @@ import dev.marzahn.gloriana.ui.library.LibraryState
 import dev.marzahn.gloriana.ui.lists.Listing
 import dev.marzahn.gloriana.ui.lists.RowsShown
 import dev.marzahn.gloriana.ui.lorebooks.LorebooksActions
+import dev.marzahn.gloriana.logic.search.LorebookSort
+import dev.marzahn.gloriana.logic.search.PersonaSort
+import dev.marzahn.gloriana.ui.folders.LibraryBrowseState
+import dev.marzahn.gloriana.ui.folders.LibraryFilterState
 import dev.marzahn.gloriana.ui.lorebooks.LorebooksContent
 import dev.marzahn.gloriana.ui.personas.PersonaItem
 import dev.marzahn.gloriana.ui.personas.PersonasActions
@@ -299,6 +303,8 @@ class TopLevelScreenTest {
     show(WidthClass.Compact, PHONE_WIDTH) {
       PersonasContent(
         listing = Listing.Loaded(personas, defaultId = personas.first().id),
+        browse = LibraryBrowseState(LibraryFilterState(PersonaSort.YourOrder), totalItems = personas.size),
+        searchResults = null,
         actions = PersonasActions(),
         shown = RowsShown.None,
         kindPicker = { TaggedKindPicker(LibraryKind.Personas, it) },
@@ -313,9 +319,11 @@ class TopLevelScreenTest {
     val initialCreate = onNodeWithText(createText).getBoundsInRoot()
     val initialReorder = onNodeWithContentDescription(reorderLabel).getBoundsInRoot()
     val initialPicker = onNodeWithTag(KIND_PICKER_TAG).getBoundsInRoot()
+    val searchField = onNode(hasSetTextAction()).getBoundsInRoot()
     val firstRow = onNodeWithText("Persona 1").getBoundsInRoot()
 
-    assertEquals(KIND_PICKER_BOTTOM_GAP, firstRow.top - initialPicker.bottom, "first persona below kind picker")
+    assertEquals(KIND_PICKER_BOTTOM_GAP, searchField.top - initialPicker.bottom, "search field gap below kind picker")
+    assertTrue(firstRow.top > searchField.bottom, "first persona sits below search field")
 
     onNode(verticalScrollable).performScrollToNode(hasText("Persona $ITEM_COUNT"))
     waitForIdle()
@@ -426,6 +434,8 @@ class TopLevelScreenTest {
     show(WidthClass.Compact, PHONE_WIDTH) {
       LorebooksContent(
         listing = Listing.Loading,
+        browse = LibraryBrowseState(LibraryFilterState(LorebookSort.NewestFirst)),
+        searchResults = null,
         actions = LorebooksActions(),
         shown = RowsShown.None,
         kindPicker = { TaggedKindPicker(LibraryKind.Lorebooks, it) },
@@ -445,6 +455,8 @@ class TopLevelScreenTest {
     show(WidthClass.Compact, PHONE_WIDTH) {
       LorebooksContent(
         listing = Listing.Loaded(emptyList(), defaultId = null),
+        browse = LibraryBrowseState(LibraryFilterState(LorebookSort.NewestFirst)),
+        searchResults = null,
         actions = LorebooksActions(),
         shown = RowsShown.None,
         kindPicker = { TaggedKindPicker(LibraryKind.Lorebooks, it) },

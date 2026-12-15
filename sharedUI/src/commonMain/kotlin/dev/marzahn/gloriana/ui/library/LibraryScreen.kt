@@ -35,7 +35,6 @@ import androidx.paging.compose.LazyPagingItems
 import androidx.paging.compose.collectAsLazyPagingItems
 import dev.marzahn.gloriana.logic.bulkimport.BulkImportSource
 import dev.marzahn.gloriana.logic.folders.Folder
-import dev.marzahn.gloriana.ui.folders.FolderDialog
 import dev.marzahn.gloriana.logic.search.CharacterSort
 import dev.marzahn.gloriana.logic.storage.IdFactory
 import dev.marzahn.gloriana.ui.bulkimport.BulkImportOrigin
@@ -55,6 +54,7 @@ import dev.marzahn.gloriana.ui.files.FilePicker
 import dev.marzahn.gloriana.ui.files.FilePickerFactory
 import dev.marzahn.gloriana.ui.files.FolderPicker
 import dev.marzahn.gloriana.ui.files.FolderPickerFactory
+import dev.marzahn.gloriana.ui.folders.FolderDialog
 import dev.marzahn.gloriana.ui.files.rememberFilePicker
 import dev.marzahn.gloriana.ui.janitor.openJanitorBrowse
 import dev.marzahn.gloriana.ui.lists.KeyHints
@@ -216,11 +216,9 @@ private fun CharactersLibrary(
     onFromJanitor = { creating = false; navigator.openJanitorBrowse() },
   )
   val folderCallbacks = FolderOverlayCallbacks(
-    onOpenNewFromMove = { folder ->
-      viewModel.folders.clearError()
-      folderDialog = FolderDialog.New(parent = null, thenMoveFolder = folder)
-    },
-    onDismissDialog = { folderDialog = null }, onDismissTags = { tagsPickerOpen = false },
+    onOpenDialog = { folderDialog = it },
+    onDismissDialog = { folderDialog = null },
+    onDismissTags = { tagsPickerOpen = false },
   )
   CharactersLibrarySheets(
     viewModel.folders, viewModel.filters, characterTags, viewModel::preview, viewModel::answer,
@@ -309,7 +307,7 @@ private fun libraryActions(
   onSort = viewModel.filters::setSort,
   onToggleFavourites = viewModel.filters::toggleFavourites,
   onOpenTags = onOpenTags,
-  onToggleHasLorebook = viewModel.filters::toggleHasLorebook,
+  onToggleHasLorebook = viewModel.lorebookFilter::toggle,
   onClearFilters = viewModel.filters::clearFilters,
   onSearchEverywhere = { viewModel.folders.open(null) },
   onOpenFolder = viewModel.folders::open,

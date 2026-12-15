@@ -42,6 +42,9 @@ import dev.marzahn.gloriana.ui.navigation.rememberShellNavigator
 import dev.marzahn.gloriana.ui.personas.PersonaItem
 import dev.marzahn.gloriana.ui.personas.PersonaRoute
 import dev.marzahn.gloriana.ui.personas.PersonasActions
+import dev.marzahn.gloriana.logic.search.PersonaSort
+import dev.marzahn.gloriana.ui.folders.LibraryBrowseState
+import dev.marzahn.gloriana.ui.folders.LibraryFilterState
 import dev.marzahn.gloriana.ui.personas.PersonasContent
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.destination_library
@@ -139,7 +142,8 @@ class KeyHintFooterTest {
             GlorianaTheme(WidthClass.of(EXPANDED_WIDTH)) {
               WithoutSystemBars {
                 val listing = Listing.Loaded(personas.map { PersonaItem(it, avatarPath = null) }, null)
-                PersonasContent(listing, PersonasActions(), RowsShown.None, {}, rememberUnstoredMoves())
+                val browse = LibraryBrowseState(LibraryFilterState(PersonaSort.YourOrder), totalItems = personas.size)
+                PersonasContent(listing, browse, null, PersonasActions(), RowsShown.None, {}, rememberUnstoredMoves())
               }
             }
           }

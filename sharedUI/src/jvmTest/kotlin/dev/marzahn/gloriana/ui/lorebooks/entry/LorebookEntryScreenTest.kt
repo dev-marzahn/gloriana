@@ -142,7 +142,7 @@ class LorebookEntryScreenTest {
       global = false,
       entries = listOf(LorebookEntry(UuidV7IdFactory.newId(), seeded)),
     )
-    assertIs<LorebookSaveResult.Saved>(koin.get<LorebookRepository>().create(lorebook))
+    assertIs<LorebookSaveResult.Saved>(koin.get<LorebookRepository>().create(lorebook, folderId = null))
     lorebook
   }
 

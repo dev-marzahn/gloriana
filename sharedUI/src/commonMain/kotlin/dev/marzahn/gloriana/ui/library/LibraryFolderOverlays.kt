@@ -9,63 +9,73 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.marzahn.gloriana.logic.characters.AlreadyInLibraryAnswer
-import dev.marzahn.gloriana.logic.folders.Folder
+import dev.marzahn.gloriana.logic.search.CharacterSort
 import dev.marzahn.gloriana.logic.tags.TagWithCount
 import dev.marzahn.gloriana.ui.components.FullScreenAvatar
 import dev.marzahn.gloriana.ui.folders.FilterByTagsPicker
 import dev.marzahn.gloriana.ui.folders.FolderDialog
 import dev.marzahn.gloriana.ui.folders.FolderDialogCallbacks
 import dev.marzahn.gloriana.ui.folders.FolderOverlays
+import dev.marzahn.gloriana.ui.folders.LibraryFilterController
 import dev.marzahn.gloriana.ui.folders.LibraryFolderController
+import dev.marzahn.gloriana.ui.folders.LibraryFolderCopy
+import dev.marzahn.gloriana.ui.folders.NoMatchStrings
+import dev.marzahn.gloriana.ui.folders.SearchCountStrings
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.filter_by_tags_characters_help
 import dev.marzahn.gloriana.ui.resources.filter_by_tags_show_characters
+import dev.marzahn.gloriana.ui.resources.folder_all_characters
+import dev.marzahn.gloriana.ui.resources.folder_at_top_characters
+import dev.marzahn.gloriana.ui.resources.folder_delete_characters_part
+import dev.marzahn.gloriana.ui.resources.folder_empty_characters
+import dev.marzahn.gloriana.ui.resources.folder_in_parent_characters
+import dev.marzahn.gloriana.ui.resources.search_characters_placeholder
+import dev.marzahn.gloriana.ui.resources.search_count_characters
+import dev.marzahn.gloriana.ui.resources.search_count_characters_in_folder
+import dev.marzahn.gloriana.ui.resources.search_count_characters_in_folder_tree
+import dev.marzahn.gloriana.ui.resources.search_no_match_filters
+import dev.marzahn.gloriana.ui.resources.search_no_match_folder_filters
+import dev.marzahn.gloriana.ui.resources.search_no_match_folder_text
+import dev.marzahn.gloriana.ui.resources.search_no_match_folder_text_filters
+import dev.marzahn.gloriana.ui.resources.search_no_match_text
+import dev.marzahn.gloriana.ui.resources.search_no_match_text_filters
+import dev.marzahn.gloriana.ui.resources.sort_characters
 import kotlinx.coroutines.flow.Flow
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 import kotlin.uuid.Uuid
 
+internal val CharactersFolderCopy = LibraryFolderCopy(
+  allLabel = Res.string.folder_all_characters,
+  atTopSubtitle = Res.string.folder_at_top_characters,
+  inParentSubtitle = Res.string.folder_in_parent_characters,
+  deleteItemPlural = Res.plurals.folder_delete_characters_part,
+  emptyFolder = Res.string.folder_empty_characters,
+  tagsHelp = Res.string.filter_by_tags_characters_help,
+  tagsShowResult = Res.plurals.filter_by_tags_show_characters,
+  searchPlaceholder = Res.string.search_characters_placeholder,
+  sortHeader = Res.string.sort_characters,
+  searchCount = SearchCountStrings(
+    all = Res.plurals.search_count_characters,
+    inFolder = Res.plurals.search_count_characters_in_folder,
+    inFolderTree = Res.plurals.search_count_characters_in_folder_tree,
+  ),
+  noMatch = NoMatchStrings(
+    folderTextFilters = Res.string.search_no_match_folder_text_filters,
+    folderText = Res.string.search_no_match_folder_text,
+    folderFilters = Res.string.search_no_match_folder_filters,
+    textFilters = Res.string.search_no_match_text_filters,
+    text = Res.string.search_no_match_text,
+    filters = Res.string.search_no_match_filters,
+  ),
+)
+
 internal class FolderOverlayCallbacks(
-  val onOpenNewFromMove: (Folder) -> Unit,
+  val onOpenDialog: (FolderDialog) -> Unit,
   val onDismissDialog: () -> Unit,
   val onDismissTags: () -> Unit,
 )
-
-@Composable
-internal fun LibraryFolderOverlays(
-  folders: LibraryFolderController,
-  filters: CharacterFilterController,
-  characterTags: List<TagWithCount>,
-  shownState: LibraryState.Shown?,
-  dialog: FolderDialog?,
-  tagsPickerOpen: Boolean,
-  callbacks: FolderOverlayCallbacks,
-) {
-  FolderOverlays(
-    folders = folders,
-    dialog = dialog,
-    callbacks = FolderDialogCallbacks(
-      onOpenNewFromMoveFolder = callbacks.onOpenNewFromMove,
-      onDismiss = callbacks.onDismissDialog,
-    ),
-  )
-  if (tagsPickerOpen) {
-    val filterState = shownState?.filters ?: CharacterFilterState()
-    val searchCount = shownState?.searchCount ?: 0
-    FilterByTagsPicker(
-      tags = characterTags,
-      includeIds = filterState.includeTagIds,
-      excludeIds = filterState.excludeTagIds,
-      helpText = stringResource(Res.string.filter_by_tags_characters_help),
-      showResultLabel = pluralStringResource(Res.plurals.filter_by_tags_show_characters, searchCount, searchCount),
-      onCycleTag = filters::cycleTag,
-      onClear = filters::clearTagFilters,
-      onDismiss = callbacks.onDismissTags,
-    )
-  }
-}
 
 internal class CreateSheetCallbacks(
   val onDismiss: () -> Unit,
@@ -79,7 +89,7 @@ internal class CreateSheetCallbacks(
 @Composable
 internal fun CharactersLibrarySheets(
   folders: LibraryFolderController,
-  filters: CharacterFilterController,
+  filters: LibraryFilterController<CharacterSort>,
   characterTags: List<TagWithCount>,
   previewOf: (Uuid) -> Flow<PreviewRead?>,
   onAnswer: (AlreadyInLibraryAnswer) -> Unit,
@@ -110,7 +120,30 @@ internal fun CharactersLibrarySheets(
     )
   }
   if (previewing != null) CharacterPreviewOverlay(previewing, previewOf, onOpenPreview, onDismissPreview)
-  LibraryFolderOverlays(folders, filters, characterTags, shownState, folderDialog, tagsPickerOpen, folderCallbacks)
+  FolderOverlays(
+    folders = folders,
+    dialog = folderDialog,
+    callbacks = FolderDialogCallbacks(
+      onOpenNewFromMoveFolder = { folder ->
+        folders.clearError()
+        folderCallbacks.onOpenDialog(FolderDialog.New(parent = null, thenMoveFolder = folder))
+      },
+      onDismiss = folderCallbacks.onDismissDialog,
+    ),
+  )
+  if (tagsPickerOpen) {
+    val searchCount = shownState?.searchCount ?: 0
+    FilterByTagsPicker(
+      tags = characterTags,
+      includeIds = shownState?.filters?.includeTagIds.orEmpty(),
+      excludeIds = shownState?.filters?.excludeTagIds.orEmpty(),
+      helpText = stringResource(CharactersFolderCopy.tagsHelp),
+      showResultLabel = pluralStringResource(CharactersFolderCopy.tagsShowResult, searchCount, searchCount),
+      onCycleTag = filters::cycleTag,
+      onClear = filters::clearTagFilters,
+      onDismiss = folderCallbacks.onDismissTags,
+    )
+  }
   val noSheetOpen = !creating && previewing == null && folderDialog == null && !deletePreviewOpen && !tagsPickerOpen
   if (noSheetOpen && shownState != null) ImportQuestionOverlay(shownState, onAnswer, onAnswerBulk)
 }

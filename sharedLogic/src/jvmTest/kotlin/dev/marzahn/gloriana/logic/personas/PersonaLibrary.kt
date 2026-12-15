@@ -57,7 +57,7 @@ class PersonaLibrary(
   val lookup = PersonaLookup(database.personaDao(), default)
 
   suspend fun created(fields: PersonaFields): Persona =
-    stored(assertIs<PersonaSaveResult.Saved>(repository.create(UuidV7IdFactory.newId(), fields)).id)
+    stored(assertIs<PersonaSaveResult.Saved>(repository.create(UuidV7IdFactory.newId(), fields, folderId = null)).id)
 
   suspend fun stored(id: Uuid): Persona = checkNotNull(repository.persona(id).first())
 

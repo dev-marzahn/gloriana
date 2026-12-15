@@ -50,7 +50,7 @@ class LorebookLibrary(val chats: ChatLibrary) : AutoCloseable {
   val variables = database.variableRepository(updatedAt)
 
   suspend fun created(lorebook: Lorebook = lorebook()): Lorebook {
-    assertEquals(LorebookSaveResult.Saved(lorebook.id), repository.create(lorebook))
+    assertEquals(LorebookSaveResult.Saved(lorebook.id), repository.create(lorebook, folderId = null))
     return lorebook
   }
 

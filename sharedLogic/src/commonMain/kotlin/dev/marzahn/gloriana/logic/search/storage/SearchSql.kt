@@ -23,7 +23,7 @@ import dev.marzahn.gloriana.logic.search.PersonaSearchQuery
 import dev.marzahn.gloriana.logic.search.PersonaSort
 import dev.marzahn.gloriana.logic.search.likePattern
 import dev.marzahn.gloriana.logic.search.parseSearchText
-import dev.marzahn.gloriana.logic.storage.uuidV7TimestampPrefixSql
+import dev.marzahn.gloriana.logic.storage.UUID_V7_ID_TIMESTAMP_PREFIX_SQL
 import dev.marzahn.gloriana.logic.tags.storage.ITEM_TAGS_TABLE
 import kotlin.uuid.Uuid
 
@@ -93,6 +93,42 @@ private val characterKindSql = LibraryKindSql(
   lastChattedTables = listOf(CHAT_CHARACTERS_TABLE, MESSAGES_TABLE, SWIPES_TABLE),
 )
 
+internal const val PERSONA_LAST_CHATTED_JOIN_SQL =
+  "LEFT JOIN (" +
+    "SELECT ch.personaId AS itemId, MAX(s.updatedAt) AS lastChattedAt " +
+    "FROM $CHATS_TABLE ch " +
+    "JOIN $MESSAGES_TABLE m ON m.chatId = ch.id AND m.hidden = 0 " +
+    "JOIN $SWIPES_TABLE s ON s.messageId = m.id AND s.swipeIndex = m.shownSwipe " +
+    "GROUP BY ch.personaId" +
+    ") lc ON lc.itemId = p.id"
+
+internal const val GLOBAL_LAST_MESSAGE_SQL =
+  "(SELECT MAX(s.updatedAt) FROM $MESSAGES_TABLE m " +
+    "JOIN $SWIPES_TABLE s ON s.messageId = m.id AND s.swipeIndex = m.shownSwipe WHERE m.hidden = 0)"
+
+internal const val LOREBOOK_LAST_CHATTED_JOIN_SQL =
+  "LEFT JOIN (" +
+    "SELECT la.lorebookId AS itemId, MAX(ca.lastAt) AS lastChattedAt " +
+    "FROM $LOREBOOK_ATTACHMENTS_TABLE la " +
+    "JOIN (" +
+    "SELECT m.chatId, MAX(s.updatedAt) AS lastAt " +
+    "FROM $MESSAGES_TABLE m " +
+    "JOIN $SWIPES_TABLE s ON s.messageId = m.id AND s.swipeIndex = m.shownSwipe " +
+    "WHERE m.hidden = 0 GROUP BY m.chatId" +
+    ") ca ON (" +
+    "(la.targetKind = 'chat' AND la.targetId = ca.chatId) OR " +
+    "(la.targetKind = 'character' AND EXISTS (" +
+    "SELECT 1 FROM $CHAT_CHARACTERS_TABLE cc WHERE cc.chatId = ca.chatId AND cc.characterId = la.targetId" +
+    ")) OR " +
+    "(la.targetKind = 'persona' AND EXISTS (" +
+    "SELECT 1 FROM $CHATS_TABLE ch WHERE ch.id = ca.chatId AND ch.personaId = la.targetId" +
+    "))" +
+    ") GROUP BY la.lorebookId" +
+    ") lc ON lc.itemId = l.id"
+
+internal const val LOREBOOK_LAST_AT_SQL =
+  "CASE WHEN l.global = 1 THEN $GLOBAL_LAST_MESSAGE_SQL ELSE lc.lastChattedAt END"
+
 private val personaKindSql = LibraryKindSql(
   table = PERSONAS_TABLE,
   ftsTable = "${PERSONAS_TABLE}_fts",
@@ -100,21 +136,10 @@ private val personaKindSql = LibraryKindSql(
   kind = LibraryItemKind.Persona,
   selectColumns = "p.id",
   searchableColumns = listOf("p.name", "p.description", "p.tagsText"),
-  lastChattedJoin =
-    "LEFT JOIN (" +
-      "SELECT ch.personaId AS itemId, MAX(s.updatedAt) AS lastChattedAt " +
-      "FROM $CHATS_TABLE ch " +
-      "JOIN $MESSAGES_TABLE m ON m.chatId = ch.id AND m.hidden = 0 " +
-      "JOIN $SWIPES_TABLE s ON s.messageId = m.id AND s.swipeIndex = m.shownSwipe " +
-      "GROUP BY ch.personaId" +
-      ") lc ON lc.itemId = p.id",
+  lastChattedJoin = PERSONA_LAST_CHATTED_JOIN_SQL,
   pageExtraTables = emptyList(),
   lastChattedTables = listOf(CHATS_TABLE, MESSAGES_TABLE, SWIPES_TABLE),
 )
-
-private const val GLOBAL_LAST_MESSAGE_SQL =
-  "(SELECT MAX(s.updatedAt) FROM $MESSAGES_TABLE m " +
-    "JOIN $SWIPES_TABLE s ON s.messageId = m.id AND s.swipeIndex = m.shownSwipe WHERE m.hidden = 0)"
 
 private val lorebookKindSql = LibraryKindSql(
   table = LOREBOOKS_TABLE,
@@ -125,25 +150,7 @@ private val lorebookKindSql = LibraryKindSql(
     "l.id, l.name, l.global, " +
       "(SELECT COUNT(*) FROM $LOREBOOK_ENTRIES_TABLE e WHERE e.lorebookId = l.id) AS entryCount",
   searchableColumns = listOf("l.name", "l.tagsText"),
-  lastChattedJoin =
-    "LEFT JOIN (" +
-      "SELECT la.lorebookId AS itemId, MAX(ca.lastAt) AS lastChattedAt " +
-      "FROM $LOREBOOK_ATTACHMENTS_TABLE la " +
-      "JOIN (" +
-      "SELECT m.chatId, MAX(s.updatedAt) AS lastAt " +
-      "FROM $MESSAGES_TABLE m " +
-      "JOIN $SWIPES_TABLE s ON s.messageId = m.id AND s.swipeIndex = m.shownSwipe " +
-      "WHERE m.hidden = 0 GROUP BY m.chatId" +
-      ") ca ON (" +
-      "(la.targetKind = 'chat' AND la.targetId = ca.chatId) OR " +
-      "(la.targetKind = 'character' AND EXISTS (" +
-      "SELECT 1 FROM $CHAT_CHARACTERS_TABLE cc WHERE cc.chatId = ca.chatId AND cc.characterId = la.targetId" +
-      ")) OR " +
-      "(la.targetKind = 'persona' AND EXISTS (" +
-      "SELECT 1 FROM $CHATS_TABLE ch WHERE ch.id = ca.chatId AND ch.personaId = la.targetId" +
-      "))" +
-      ") GROUP BY la.lorebookId" +
-      ") lc ON lc.itemId = l.id",
+  lastChattedJoin = LOREBOOK_LAST_CHATTED_JOIN_SQL,
   pageExtraTables = listOf(LOREBOOK_ENTRIES_TABLE),
   lastChattedTables = listOf(
     LOREBOOK_ATTACHMENTS_TABLE,
@@ -186,7 +193,7 @@ internal fun PersonaSearchQuery.toSearchPlan(): LibrarySearchPlan = LibrarySearc
   useLastChattedJoin = sort == PersonaSort.LastChatted,
   orderBy = when (sort) {
     PersonaSort.YourOrder -> "p.position ASC, p.id ASC"
-    PersonaSort.NewestFirst -> "${uuidV7TimestampPrefixSql("p.id")} DESC, p.nameSortKey ASC, p.name ASC, p.id ASC"
+    PersonaSort.NewestFirst -> "$UUID_V7_ID_TIMESTAMP_PREFIX_SQL DESC, p.nameSortKey ASC, p.name ASC, p.id ASC"
     PersonaSort.Name -> "p.nameSortKey ASC, p.name ASC, p.id ASC"
     PersonaSort.LastChatted ->
       "(lc.lastChattedAt IS NULL) ASC, lc.lastChattedAt DESC, p.nameSortKey ASC, p.name ASC, p.id ASC"
@@ -207,10 +214,8 @@ internal fun LorebookSearchQuery.toSearchPlan(): LibrarySearchPlan = LibrarySear
   orderBy = when (sort) {
     LorebookSort.NewestFirst -> "l.createdAt DESC, l.id ASC"
     LorebookSort.Name -> "l.nameSortKey ASC, l.name ASC, l.id ASC"
-    LorebookSort.LastChatted -> {
-      val lastAt = "CASE WHEN l.global = 1 THEN $GLOBAL_LAST_MESSAGE_SQL ELSE lc.lastChattedAt END"
-      "($lastAt IS NULL) ASC, $lastAt DESC, l.nameSortKey ASC, l.name ASC, l.id ASC"
-    }
+    LorebookSort.LastChatted ->
+      "($LOREBOOK_LAST_AT_SQL IS NULL) ASC, $LOREBOOK_LAST_AT_SQL DESC, l.nameSortKey ASC, l.name ASC, l.id ASC"
   },
 )
 

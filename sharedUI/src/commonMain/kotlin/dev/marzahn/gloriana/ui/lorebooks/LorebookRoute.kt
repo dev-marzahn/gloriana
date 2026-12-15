@@ -20,7 +20,7 @@ sealed interface EditedLorebook : EditedItem {
 
   data class Stored(override val id: Uuid) : EditedLorebook
 
-  data class New(val opening: Opening) : EditedLorebook {
+  data class New(val opening: Opening, val targetFolderId: Uuid? = null) : EditedLorebook {
     override val id: Uuid get() = opening.id
   }
 }
@@ -28,6 +28,7 @@ sealed interface EditedLorebook : EditedItem {
 sealed interface LorebookPart : ItemPageRoute {
   override val edited: EditedLorebook
   val from: LibraryPageFrom
+  val folderName: String? get() = null
 }
 
 @Serializable
@@ -37,14 +38,19 @@ sealed interface LorebookPageRoute : LorebookPart
 data class LorebookRoute(
   val id: Uuid,
   override val from: LibraryPageFrom = LibraryPageFrom.Library,
+  override val folderName: String? = null,
 ) : LorebookPageRoute, SharedContainerRoute {
   override val edited: EditedLorebook get() = EditedLorebook.Stored(id)
   override val sharedContainerKey: String get() = SharedItem.lorebook(id).containerKey
 }
 
 @Serializable
-data class NewLorebookRoute(val opening: Opening) : LorebookPageRoute {
-  override val edited: EditedLorebook get() = EditedLorebook.New(opening)
+data class NewLorebookRoute(
+  val opening: Opening,
+  val targetFolderId: Uuid? = null,
+  override val folderName: String? = null,
+) : LorebookPageRoute {
+  override val edited: EditedLorebook get() = EditedLorebook.New(opening, targetFolderId)
   override val from: LibraryPageFrom get() = LibraryPageFrom.Library
 }
 
@@ -52,6 +58,7 @@ data class NewLorebookRoute(val opening: Opening) : LorebookPageRoute {
 data class LorebookEntryRoute(val lorebook: LorebookPageRoute, val entryId: Uuid) : LorebookPart {
   override val edited: EditedLorebook get() = lorebook.edited
   override val from: LibraryPageFrom get() = lorebook.from
+  override val folderName: String? get() = lorebook.folderName
 }
 
 fun LorebookPageRoute.entryRoute(entryId: Uuid): LorebookEntryRoute = LorebookEntryRoute(this, entryId)
@@ -77,12 +84,12 @@ fun ShellNavigator.openLorebookFromChat(id: Uuid) {
   push(LorebookRoute(id, LibraryPageFrom.Chat), Destination.Chats)
 }
 
-fun ShellNavigator.pickLorebook(id: Uuid) {
-  replaceTop(Destination.Library, LorebookRoute(id))
+fun ShellNavigator.pickLorebook(id: Uuid, folderName: String? = null) {
+  replaceTop(Destination.Library, LorebookRoute(id, folderName = folderName))
 }
 
-fun ShellNavigator.createLorebook(ids: IdFactory) {
-  replaceTop(Destination.Library, NewLorebookRoute(Opening.fresh(ids)))
+fun ShellNavigator.createLorebook(ids: IdFactory, folderId: Uuid? = null, folderName: String? = null) {
+  replaceTop(Destination.Library, NewLorebookRoute(Opening.fresh(ids), folderId, folderName))
 }
 
 fun ShellNavigator.shownLorebook(): Uuid? =
