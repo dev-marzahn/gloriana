@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.SheetState
 import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -244,43 +243,39 @@ class SheetsTest {
 
   @Test
   fun openingLayoutWithBottomInsetBoundsHeldPartialAndKeepsPartialUnchanged() {
-    val sheetState = SheetState(
-      initialValue = SheetValue.Hidden,
-      enabledValues = setOf(SheetValue.Hidden, SheetValue.PartiallyExpanded, SheetValue.Expanded),
-      positionalThreshold = { 56f },
-      velocityThreshold = { 125f },
-    )
     val constraints = Constraints(minWidth = 0, maxWidth = 400, minHeight = 0, maxHeight = 800)
-    val viewportHeight = 800
-    val bottomInset = 48
-    val dragHandleHeight = 48
-    val expectedThreshold = viewportHeight / 2 - dragHandleHeight + 1
+    val geometry = SheetGeometry(
+      viewportHeight = 800,
+      topInset = 0,
+      bottomInset = 48,
+      dragHandleHeight = 48,
+    )
+    val expectedThreshold = geometry.viewportHeight / 2 - geometry.dragHandleHeight + 1
 
-    val heldPlan = PartialSheetState(viewportHeight / 2f, SheetRest.HeldPartial).layoutFor(
-      sheetState = sheetState,
+    val heldPlan = PartialSheetState(geometry.viewportHeight / 2f, SheetRest.HeldPartial).layoutFor(
+      hasPartial = false,
+      sheetOffset = { 0f },
       constraints = constraints,
-      viewportHeight = viewportHeight,
-      bottomInset = bottomInset,
-      dragHandleHeight = dragHandleHeight,
+      geometry = geometry,
       naturalHeight = { 120 },
     )
-    val expectedHeldVisible = viewportHeight - bottomInset - viewportHeight / 2 - dragHandleHeight
+    val expectedHeldVisible =
+      geometry.viewportHeight - geometry.bottomInset - geometry.viewportHeight / 2 - geometry.dragHandleHeight
     assertEquals(
       PartialSheetLayout.Bounded(
         measureMinHeight = expectedHeldVisible,
         measureMaxHeight = expectedHeldVisible,
         layoutHeight = expectedThreshold,
-        topInset = 0,
+        openingGuardInset = 0,
       ),
       heldPlan,
     )
 
-    val partialPlan = PartialSheetState(viewportHeight / 2f, SheetRest.Partial).layoutFor(
-      sheetState = sheetState,
+    val partialPlan = PartialSheetState(geometry.viewportHeight / 2f, SheetRest.Partial).layoutFor(
+      hasPartial = false,
+      sheetOffset = { 0f },
       constraints = constraints,
-      viewportHeight = viewportHeight,
-      bottomInset = bottomInset,
-      dragHandleHeight = dragHandleHeight,
+      geometry = geometry,
       naturalHeight = { 600 },
     )
     assertEquals(
@@ -288,10 +283,64 @@ class SheetsTest {
         measureMinHeight = 0,
         measureMaxHeight = expectedThreshold,
         layoutHeight = expectedThreshold,
-        topInset = 0,
+        openingGuardInset = 0,
       ),
       partialPlan,
     )
+  }
+
+  @Test
+  fun contentTopClampsRoundedOffsetToTopInset() {
+    assertEquals(60, contentTop(offset = 12.4f, topInset = 60))
+    assertEquals(60, contentTop(offset = 59.6f, topInset = 60))
+    assertEquals(60, contentTop(offset = 60f, topInset = 60))
+    assertEquals(61, contentTop(offset = 60.6f, topInset = 60))
+    assertEquals(180, contentTop(offset = 180.4f, topInset = 60))
+  }
+
+  @Test
+  fun settledLayoutAcrossTopInsetKeepsFooterAlignedAboveBottomInset() {
+    val geometry = SheetGeometry(
+      viewportHeight = 1000,
+      topInset = 60,
+      bottomInset = 48,
+      dragHandleHeight = 48,
+    )
+    val expectedBottom = geometry.viewportHeight - geometry.bottomInset
+
+    listOf(SheetRest.HeldPartial, SheetRest.Partial).forEach { rest ->
+      val state = PartialSheetState(geometry.viewportHeight / 2f, rest).apply {
+        phase = PartialOpeningPhase.Settled
+      }
+      listOf(0f, 10f, 30f, 50f, 60f, 180f, 500f).forEach { offset ->
+        val effectiveTopInset = (geometry.topInset - offset).coerceAtLeast(0f).toInt()
+        val maxContentHeight =
+          geometry.viewportHeight - geometry.bottomInset - effectiveTopInset - geometry.dragHandleHeight
+        val constraints = Constraints(minWidth = 0, maxWidth = 400, minHeight = 0, maxHeight = maxContentHeight)
+        val plan = state.layoutFor(
+          hasPartial = true,
+          sheetOffset = { offset },
+          constraints = constraints,
+          geometry = geometry,
+          naturalHeight = { maxContentHeight },
+        ) as PartialSheetLayout.Bounded
+
+        val contentTop = offset.toInt() + effectiveTopInset + geometry.dragHandleHeight
+        val contentBottom = contentTop + plan.measureMaxHeight
+        assertEquals(
+          expectedBottom,
+          contentBottom,
+          "Expected $rest content bottom at $expectedBottom for offset=$offset, got $contentBottom ($plan)",
+        )
+        if (rest == SheetRest.HeldPartial) {
+          assertEquals(
+            plan.measureMaxHeight,
+            plan.measureMinHeight,
+            "HeldPartial must pin footer at offset=$offset",
+          )
+        }
+      }
+    }
   }
 
   private fun assertPartiallyExpandedOpeningHeight(bodyHeight: @Composable () -> Dp) =

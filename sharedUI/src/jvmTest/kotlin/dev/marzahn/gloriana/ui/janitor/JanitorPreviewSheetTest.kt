@@ -1,5 +1,8 @@
 package dev.marzahn.gloriana.ui.janitor
 
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.material3.BottomSheetDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -9,11 +12,16 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeDown
+import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.test.v2.runSkikoComposeUiTest
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
@@ -25,12 +33,12 @@ import dev.marzahn.gloriana.ui.characters.fields.parseFieldMarkup
 import dev.marzahn.gloriana.ui.characters.fields.rememberFieldBlocks
 import dev.marzahn.gloriana.ui.components.SheetPhoneViewportHeight
 import dev.marzahn.gloriana.ui.components.SheetPhoneWidth
+import dev.marzahn.gloriana.ui.components.assertExpandedIn
 import dev.marzahn.gloriana.ui.components.assertMonotonicWithoutOvershoot
 import dev.marzahn.gloriana.ui.components.assertPartialIn
 import dev.marzahn.gloriana.ui.components.assertSheetNeverOpensLargerThanRestingHeight
 import dev.marzahn.gloriana.ui.components.assertTopSteady
 import dev.marzahn.gloriana.ui.components.expandByDrag
-import dev.marzahn.gloriana.ui.components.assertExpandedIn
 import dev.marzahn.gloriana.ui.components.sampleTopsDuringOpening
 import dev.marzahn.gloriana.ui.navigation.Destination
 import dev.marzahn.gloriana.ui.navigation.LocalShellNavigator
@@ -48,6 +56,9 @@ import kotlin.test.assertTrue
 private const val PREVIEW_NAME = "Artyom"
 private const val PREVIEW_CREATOR = "Wren"
 private const val DETAILS_DELAY_MS = 48L
+private const val DRAG_SAMPLE_FRAMES = 40
+private const val EXPAND_SWIPE_DURATION_MS = 300L
+private const val COLLAPSE_SWIPE_DURATION_MS = 400L
 
 @OptIn(ExperimentalTestApi::class)
 class JanitorPreviewSheetTest {
@@ -221,6 +232,77 @@ class JanitorPreviewSheetTest {
       onNodeWithText(PREVIEW_NAME).assertExpandedIn(SheetPhoneViewportHeight)
     }
 
+  @Test
+  fun importButtonStaysSteadyFromLoadingThroughShortAndLongLoadedPreview() =
+    runSkikoComposeUiTest(Size(SheetPhoneWidth.value * 2f, SheetPhoneViewportHeight.value * 2f), Density(2f)) {
+      val shortSummary = previewSummary(description = "Short teaser.", tags = emptyList())
+      val shortDetails = previewDetails(shortSummary, "One short description.")
+      val longDetails = lateDetailsFor(shortSummary)
+      var dialog by mutableStateOf(JanitorPreviewDialogState(summary = shortSummary, loadingDetails = true))
+
+      mainClock.autoAdvance = false
+      setContent {
+        PreviewTestHost(dialog, signedIn = true, windowInsets = WindowInsets(top = 60.dp, bottom = 48.dp))
+      }
+
+      sampleTopsDuringOpening(PREVIEW_NAME)
+      val importButton = onNodeWithText("Import")
+      val initialTop = importButton.assertIsDisplayed().getBoundsInRoot().top
+
+      dialog = dialog.copy(details = shortDetails, loadingDetails = false)
+      waitUntil(timeoutMillis = 5_000L) {
+        onAllNodesWithText("One short description.", substring = true).fetchSemanticsNodes().isNotEmpty()
+      }
+      waitForIdle()
+      assertTopSteady(initialTop, importButton.getBoundsInRoot().top, "after short description loaded")
+
+      dialog = dialog.copy(details = longDetails, loadingDetails = false)
+      waitUntil(timeoutMillis = 5_000L) {
+        onAllNodesWithText("Paragraph 1:", substring = true).fetchSemanticsNodes().isNotEmpty()
+      }
+      waitForIdle()
+      assertTopSteady(initialTop, importButton.getBoundsInRoot().top, "after long description loaded")
+
+      assertTopSteadyWhile(importButton, initialTop, "expanding long preview") {
+        onNodeWithText(PREVIEW_NAME).performTouchInput {
+          swipeUp(
+            startY = centerY,
+            endY = centerY - SheetPhoneViewportHeight.toPx() / 2f,
+            durationMillis = EXPAND_SWIPE_DURATION_MS,
+          )
+        }
+      }
+      onNodeWithText(PREVIEW_NAME).assertExpandedIn(SheetPhoneViewportHeight)
+
+      assertTopSteadyWhile(importButton, initialTop, "collapsing long preview to partial") {
+        onNodeWithText(PREVIEW_NAME).performTouchInput {
+          swipeDown(
+            startY = centerY,
+            endY = centerY + SheetPhoneViewportHeight.toPx() / 2f,
+            durationMillis = COLLAPSE_SWIPE_DURATION_MS,
+          )
+        }
+      }
+      onNodeWithText(PREVIEW_NAME).assertPartialIn(SheetPhoneViewportHeight)
+    }
+
+  private fun ComposeUiTest.assertTopSteadyWhile(
+    node: SemanticsNodeInteraction,
+    expectedTop: Dp,
+    phase: String,
+    drag: () -> Unit,
+  ) {
+    mainClock.autoAdvance = false
+    drag()
+    repeat(DRAG_SAMPLE_FRAMES) { frame ->
+      mainClock.advanceTimeByFrame()
+      assertTopSteady(expectedTop, node.getBoundsInRoot().top, "while $phase frame $frame")
+    }
+    mainClock.autoAdvance = true
+    waitForIdle()
+    assertTopSteady(expectedTop, node.getBoundsInRoot().top, "after $phase")
+  }
+
   private fun assertPreviewNeverOpensLargerThanRestingHeight(
     initialDescription: String,
     loadedDescription: String,
@@ -302,9 +384,12 @@ class JanitorPreviewSheetTest {
     hasPrivateLorebook = false,
   )
 
+  @OptIn(ExperimentalMaterial3Api::class)
   @Composable
   private fun PreviewTestHost(
     dialog: JanitorPreviewDialogState,
+    signedIn: Boolean = false,
+    windowInsets: WindowInsets = BottomSheetDefaults.modalWindowInsets,
     fetchAvatar: suspend (String) -> ByteArray? = { null },
     parseBlocks: (suspend (String) -> List<FieldBlock>)? = null,
   ) {
@@ -313,7 +398,7 @@ class JanitorPreviewSheetTest {
       CompositionLocalProvider(LocalShellNavigator provides navigator) {
         JanitorPreviewSheet(
           preview = dialog,
-          signedIn = false,
+          signedIn = signedIn,
           importingThisCard = false,
           anyImportRunning = false,
           failure = null,
@@ -324,6 +409,7 @@ class JanitorPreviewSheetTest {
           onSignIn = {},
           onConsumeNotice = {},
           onDismiss = {},
+          windowInsets = windowInsets,
           rememberBlocks = { source ->
             if (parseBlocks != null) {
               produceState<List<FieldBlock>?>(null, source, parseBlocks) { value = parseBlocks(source) }
