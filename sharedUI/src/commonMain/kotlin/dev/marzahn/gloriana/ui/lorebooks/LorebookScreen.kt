@@ -2,16 +2,21 @@ package dev.marzahn.gloriana.ui.lorebooks
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.marzahn.gloriana.logic.lorebook.LorebookPlaces
+import dev.marzahn.gloriana.logic.tags.TagWithCount
 import dev.marzahn.gloriana.ui.components.DefaultDeletion
 import dev.marzahn.gloriana.ui.components.DetailHeader
 import dev.marzahn.gloriana.ui.components.DetailPage
@@ -21,17 +26,21 @@ import dev.marzahn.gloriana.ui.components.Mark
 import dev.marzahn.gloriana.ui.components.MenuItem
 import dev.marzahn.gloriana.ui.components.NotSavedCopy
 import dev.marzahn.gloriana.ui.components.NotSavedNote
+import dev.marzahn.gloriana.ui.components.PageBack
 import dev.marzahn.gloriana.ui.components.PageName
 import dev.marzahn.gloriana.ui.components.RetryNote
 import dev.marzahn.gloriana.ui.components.SaveButton
 import dev.marzahn.gloriana.ui.components.SkeletonHeader
 import dev.marzahn.gloriana.ui.files.rememberFileSaver
+import dev.marzahn.gloriana.ui.folders.FolderMoveItem
+import dev.marzahn.gloriana.ui.folders.ItemFolderMoveOverlays
 import dev.marzahn.gloriana.ui.itempages.FocusOnceWhenNew
 import dev.marzahn.gloriana.ui.itempages.ItemPageEffects
 import dev.marzahn.gloriana.ui.itempages.NewItemLeaveCopy
 import dev.marzahn.gloriana.ui.itempages.NewItemMessage
 import dev.marzahn.gloriana.ui.itempages.PageLeaving
 import dev.marzahn.gloriana.ui.itempages.leaveCopy
+import dev.marzahn.gloriana.ui.lists.FavouriteHeaderToggle
 import dev.marzahn.gloriana.ui.lists.ItemDeleteQuestion
 import dev.marzahn.gloriana.ui.lists.ItemNotDeletedNote
 import dev.marzahn.gloriana.ui.lists.ItemWork
@@ -45,7 +54,11 @@ import dev.marzahn.gloriana.ui.resources.discard_lorebook_title
 import dev.marzahn.gloriana.ui.resources.discard_new_lorebook
 import dev.marzahn.gloriana.ui.resources.discard_new_lorebook_unnamed
 import dev.marzahn.gloriana.ui.resources.everywhere_mark
+import dev.marzahn.gloriana.ui.resources.folder_all_lorebooks
+import dev.marzahn.gloriana.ui.resources.folder_at_top_lorebooks
+import dev.marzahn.gloriana.ui.resources.folder_move_to
 import dev.marzahn.gloriana.ui.resources.ic_delete
+import dev.marzahn.gloriana.ui.resources.ic_drive_file_move
 import dev.marzahn.gloriana.ui.resources.ic_menu_book
 import dev.marzahn.gloriana.ui.resources.lorebook_delete_attached
 import dev.marzahn.gloriana.ui.resources.lorebook_delete_exported_by
@@ -122,6 +135,11 @@ fun LorebookScreen(route: LorebookPageRoute, modifier: Modifier = Modifier) {
   val nameFocus = remember { FocusRequester() }
   LaunchedEffect(viewModel) { viewModel.focusName.collect { nameFocus.requestFocus() } }
   val state by viewModel.state.collectAsStateWithLifecycle()
+  val knownTags by viewModel.knownTags.collectAsStateWithLifecycle()
+  val isFavourite by viewModel.isFavourite.collectAsStateWithLifecycle()
+  val currentFolderId by viewModel.currentFolderId.collectAsStateWithLifecycle()
+  val favouriteAnnouncement by viewModel.favouriteAnnouncement.collectAsStateWithLifecycle()
+  var movingToFolder by rememberSaveable { mutableStateOf(false) }
   val shown = state as? LorebookPageState.Shown
   val exports: LorebookExports = koinInject()
   DisposableEffect(exports, route) {
@@ -137,16 +155,32 @@ fun LorebookScreen(route: LorebookPageRoute, modifier: Modifier = Modifier) {
     },
     onAddEntry = { viewModel.addEntry()?.let { navigator.push(it, route.from.destination) } },
     onExport = { shown?.savedName?.let(saver::chooseFor) },
+    onToggleFavourite = { shown?.stored?.let { viewModel.toggleFavourite(it.id, it.name) } },
+    onMoveToFolder = { movingToFolder = true },
   )
-  LorebookPageContent(state, actions, nameFocus, modifier, route.from)
+  LorebookPageContent(
+    state,
+    actions,
+    nameFocus,
+    modifier,
+    route.from,
+    route.folderName,
+    (knownTags as? KnownTags.Loaded)?.tags.orEmpty(),
+    isFavourite,
+    favouriteAnnouncement,
+  )
   shown?.stored?.let { stored ->
     LorebookDeleteQuestion(
-      shown.session.work,
-      stored.name,
-      stored.entries.size,
-      shown.places,
+      shown.session.work, stored.name, stored.entries.size, shown.places,
       onConfirm = { viewModel.on(LorebookIntent.ConfirmDelete) },
       onDismiss = { viewModel.on(LorebookIntent.CancelDelete) },
+    )
+    ItemFolderMoveOverlays(
+      item = FolderMoveItem(stored.id, stored.name),
+      currentFolderId = currentFolderId,
+      mover = viewModel.folders,
+      movingToFolder = movingToFolder,
+      onDismissMove = { movingToFolder = false },
     )
   }
 }
@@ -157,6 +191,8 @@ class LorebookPageActions(
   val onOpenEntry: (Uuid) -> Unit = {},
   val onAddEntry: () -> Unit = {},
   val onExport: () -> Unit = {},
+  val onToggleFavourite: () -> Unit = {},
+  val onMoveToFolder: () -> Unit = {},
 )
 
 @Composable
@@ -166,9 +202,18 @@ internal fun LorebookPageContent(
   nameFocus: FocusRequester,
   modifier: Modifier = Modifier,
   from: LibraryPageFrom = LibraryPageFrom.Library,
+  folderName: String? = null,
+  knownTags: List<TagWithCount> = emptyList(),
+  isFavourite: Boolean = false,
+  favouriteAnnouncement: String? = null,
 ) {
   FocusOnceWhenNew(state.isNew, nameFocus)
-  DetailPage(from.back(Res.string.back_to_lorebooks, actions.onBack), modifier) {
+  val back = if (from == LibraryPageFrom.Library && folderName != null) {
+    PageBack(folderName, actions.onBack)
+  } else {
+    from.back(Res.string.back_to_lorebooks, actions.onBack)
+  }
+  DetailPage(back, modifier) {
     when (state) {
       LorebookPageState.Loading, LorebookPageState.Gone -> DetailSkeleton(SkeletonHeader.Tile, buttons = 1)
       LorebookPageState.CouldNotLoad ->
@@ -176,12 +221,12 @@ internal fun LorebookPageContent(
           actions.onIntent(LorebookIntent.Retry)
         }
       is LorebookPageState.Shown -> {
-        Header(state, actions)
+        Header(state, actions, isFavourite, favouriteAnnouncement)
         LorebookSaveButton(state, actions.onIntent)
         Outcome(state, actions)
         LorebookPanels(
           state,
-          LorebookEditing(nameFocus, actions.onIntent, actions.onOpenEntry, actions.onAddEntry),
+          LorebookEditing(nameFocus, actions.onIntent, actions.onOpenEntry, actions.onAddEntry, knownTags),
         )
       }
     }
@@ -189,7 +234,12 @@ internal fun LorebookPageContent(
 }
 
 @Composable
-private fun Header(page: LorebookPageState.Shown, actions: LorebookPageActions) {
+private fun Header(
+  page: LorebookPageState.Shown,
+  actions: LorebookPageActions,
+  isFavourite: Boolean,
+  favouriteAnnouncement: String?,
+) {
   val lorebook = page.draft
   DetailHeader(
     icon = Res.drawable.ic_menu_book,
@@ -207,15 +257,23 @@ private fun Header(page: LorebookPageState.Shown, actions: LorebookPageActions) 
     },
     actions = {
       if (page.stored != null) {
-        GlorianaMoreMenu(
-          stringResource(Res.string.more_for, page.savedName.orEmpty()),
-          listOf(
-            exportMenuItem(page.export, page.hasChanges, actions.onExport),
-            MenuItem(stringResource(Res.string.delete), Res.drawable.ic_delete, {
-              actions.onIntent(LorebookIntent.AskToDelete)
-            }),
-          ),
-        )
+        Row {
+          FavouriteHeaderToggle(isFavourite, favouriteAnnouncement, actions.onToggleFavourite)
+          GlorianaMoreMenu(
+            stringResource(Res.string.more_for, page.savedName.orEmpty()),
+            listOf(
+              MenuItem(
+                stringResource(Res.string.folder_move_to),
+                Res.drawable.ic_drive_file_move,
+                actions.onMoveToFolder,
+              ),
+              exportMenuItem(page.export, page.hasChanges, actions.onExport),
+              MenuItem(stringResource(Res.string.delete), Res.drawable.ic_delete, {
+                actions.onIntent(LorebookIntent.AskToDelete)
+              }),
+            ),
+          )
+        }
       }
     },
   )

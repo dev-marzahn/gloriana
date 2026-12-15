@@ -2,11 +2,15 @@ package dev.marzahn.gloriana.logic.characters
 
 import dev.marzahn.gloriana.logic.characters.CardFixtures.sha256
 import dev.marzahn.gloriana.logic.files.CorpusFile
+import dev.marzahn.gloriana.logic.folders.storage.FolderEntity
+import dev.marzahn.gloriana.logic.library.LibraryItemKind
 import dev.marzahn.gloriana.logic.storage.RowKey
+import dev.marzahn.gloriana.logic.storage.UuidV7IdFactory
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
@@ -46,7 +50,7 @@ class CharacterImportTest {
         questions += question
         AlreadyInLibraryAnswer(AlreadyInLibraryChoice.Copy)
       },
-      { index, status -> statuses += index to status },
+      listener = { index, status -> statuses += index to status },
     )
 
     assertIs<FileImportResult.Imported>(results[0])
@@ -328,7 +332,18 @@ class CharacterImportTest {
     assertEquals(emptyList(), library.list())
     val tombstones = library.database.tombstoneDao().all()
     assertEquals(
-      listOf("character_assets", "character_assets", "characters", "lorebook_attachments"),
+      listOf(
+        "character_assets",
+        "character_assets",
+        "characters",
+        "item_tags",
+        "item_tags",
+        "item_tags",
+        "lorebook_attachments",
+        "tags",
+        "tags",
+        "tags",
+      ),
       tombstones.map { it.entityType }.sorted(),
     )
     assertTrue(tombstones.any { it.rowKey == RowKey.Row(tamsin.id) })
@@ -341,7 +356,7 @@ class CharacterImportTest {
     library.deletes.delete(tamsin.id, ChatsOfDeletedCharacter.Keep)
 
     assertEquals(DeleteResult.Gone, library.deletes.delete(tamsin.id, ChatsOfDeletedCharacter.Keep))
-    assertEquals(4, library.database.tombstoneDao().all().size)
+    assertEquals(10, library.database.tombstoneDao().all().size)
   }
 
   @Test
@@ -387,5 +402,29 @@ class CharacterImportTest {
     val icons = library.importedCharacter(CorpusFile("icons.charx", charx))
 
     assertEquals(sha256(CardFixtures.image(2)), icons.avatar)
+  }
+
+  @Test
+  fun importingIntoMissingOrWrongKindFolderLandsAtTopLevel() = runTest {
+    val missingFolderId = UuidV7IdFactory.newId()
+    val missingResult = library.repository.import(
+      files = listOf(ImporterCorpus.ccv1Json),
+      alreadyInLibrary = { error("asked") },
+      folderId = missingFolderId,
+    ).single()
+    val missingImported = assertIs<FileImportResult.Imported>(missingResult)
+    assertNull(library.database.characterDao().observeFolder(missingImported.id).first())
+
+    val personaFolderId = UuidV7IdFactory.newId()
+    library.database.folderDao().insert(
+      FolderEntity(personaFolderId, LibraryItemKind.Persona, "Personas Only", parentId = null, updatedAt = 1L),
+    )
+    val wrongKindResult = library.repository.import(
+      files = listOf(ImporterCorpus.ccv2Json),
+      alreadyInLibrary = { error("asked") },
+      folderId = personaFolderId,
+    ).single()
+    val wrongKindImported = assertIs<FileImportResult.Imported>(wrongKindResult)
+    assertNull(library.database.characterDao().observeFolder(wrongKindImported.id).first())
   }
 }

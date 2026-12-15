@@ -5,47 +5,65 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyGridScope
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.ReadOnlyComposable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.movableContentOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.navigationevent.NavigationEventInfo
+import androidx.navigationevent.compose.NavigationBackHandler
+import androidx.navigationevent.compose.rememberNavigationEventState
+import androidx.paging.compose.LazyPagingItems
+import androidx.paging.compose.collectAsLazyPagingItems
+import dev.marzahn.gloriana.logic.bulkimport.BulkImportSource
+import dev.marzahn.gloriana.logic.folders.Folder
+import dev.marzahn.gloriana.logic.search.CharacterSort
 import dev.marzahn.gloriana.logic.storage.IdFactory
+import dev.marzahn.gloriana.ui.bulkimport.BulkImportOrigin
+import dev.marzahn.gloriana.ui.bulkimport.BulkZipFileChoice
+import dev.marzahn.gloriana.ui.bulkimport.openBulkImport
 import dev.marzahn.gloriana.ui.characters.CharacterRoute
-import dev.marzahn.gloriana.ui.components.FullScreenAvatar
 import dev.marzahn.gloriana.ui.characters.pickCharacter
 import dev.marzahn.gloriana.ui.characters.writeCharacter
 import dev.marzahn.gloriana.ui.components.EmptyAction
 import dev.marzahn.gloriana.ui.components.EmptyBlock
 import dev.marzahn.gloriana.ui.components.ErrorNote
-import dev.marzahn.gloriana.ui.components.InfoBox
 import dev.marzahn.gloriana.ui.components.Segment
 import dev.marzahn.gloriana.ui.components.SegmentWidth
 import dev.marzahn.gloriana.ui.components.SegmentedControl
 import dev.marzahn.gloriana.ui.files.FileChoice
+import dev.marzahn.gloriana.ui.files.FilePicker
+import dev.marzahn.gloriana.ui.files.FilePickerFactory
+import dev.marzahn.gloriana.ui.files.FolderPicker
+import dev.marzahn.gloriana.ui.files.FolderPickerFactory
+import dev.marzahn.gloriana.ui.folders.FolderDialog
 import dev.marzahn.gloriana.ui.files.rememberFilePicker
 import dev.marzahn.gloriana.ui.janitor.openJanitorBrowse
 import dev.marzahn.gloriana.ui.lists.KeyHints
-import dev.marzahn.gloriana.ui.navigation.Destination
 import dev.marzahn.gloriana.ui.lorebooks.LorebooksLibrary
+import dev.marzahn.gloriana.ui.navigation.Destination
 import dev.marzahn.gloriana.ui.navigation.LibraryKind
 import dev.marzahn.gloriana.ui.navigation.LocalShellNavigator
 import dev.marzahn.gloriana.ui.navigation.OpenPagesWhileShown
+import dev.marzahn.gloriana.ui.navigation.ShellNavigator
 import dev.marzahn.gloriana.ui.navigation.TopLevelContent
 import dev.marzahn.gloriana.ui.navigation.TopLevelScreen
 import dev.marzahn.gloriana.ui.personas.PersonasLibrary
@@ -59,8 +77,6 @@ import dev.marzahn.gloriana.ui.resources.create
 import dev.marzahn.gloriana.ui.resources.ic_add_20
 import dev.marzahn.gloriana.ui.resources.ic_auto_stories
 import dev.marzahn.gloriana.ui.resources.ic_person_add
-import dev.marzahn.gloriana.ui.resources.ic_warning
-import dev.marzahn.gloriana.ui.resources.import_background_refused
 import dev.marzahn.gloriana.ui.resources.library_empty
 import dev.marzahn.gloriana.ui.resources.library_empty_text
 import dev.marzahn.gloriana.ui.resources.library_kind_characters
@@ -83,11 +99,27 @@ internal val CardFiles = FileChoice.byExtension(listOf("png", "json", "charx"), 
 
 class LibraryActions(
   val onCreate: () -> Unit = {},
+  val onNewFolder: () -> Unit = {},
   val onTile: (Uuid) -> Unit = {},
   val onRetry: () -> Unit = {},
   val onChooseFiles: () -> Unit = {},
   val onDismissNote: () -> Unit = {},
   val onAnswerNow: () -> Unit = {},
+  val onSearchChange: (String) -> Unit = {},
+  val onSort: (CharacterSort) -> Unit = {},
+  val onToggleFavourites: () -> Unit = {},
+  val onOpenTags: () -> Unit = {},
+  val onToggleHasLorebook: () -> Unit = {},
+  val onClearFilters: () -> Unit = {},
+  val onSearchEverywhere: () -> Unit = {},
+  val onOpenFolder: (Uuid?) -> Unit = {},
+  val onRenameFolder: (Folder) -> Unit = {},
+  val onMoveFolder: (Folder) -> Unit = {},
+  val onDeleteFolder: (Folder) -> Unit = {},
+  val onRetryDeleteFolder: (Folder) -> Unit = {},
+  val onGoUpFolder: () -> Unit = {},
+  val onOpenBulkImport: () -> Unit = {},
+  val onDismissBulkNote: () -> Unit = {},
 )
 
 @Composable
@@ -143,55 +175,153 @@ private fun CharactersLibrary(
 ) {
   val state by viewModel.state.collectAsStateWithLifecycle()
   val otherImportRunning by viewModel.otherImportRunning.collectAsStateWithLifecycle()
+  val deletePreview by viewModel.folders.deletePreview.collectAsStateWithLifecycle()
+  val characterTags by viewModel.characterTags.collectAsStateWithLifecycle()
+  val searchResults = viewModel.searchResults.collectAsLazyPagingItems()
+  val anyImportRunning by viewModel.anyImportRunning.collectAsStateWithLifecycle()
   val navigator = LocalShellNavigator.current
   val onWorkbench = GlorianaTheme.widthClass.navigation == Navigation.Workbench
   val picker = rememberFilePicker(CardFiles, viewModel::import)
+  val bulkPickers = rememberBulkLibraryPickers(viewModel::startBulk, navigator)
   val ids: IdFactory = koinInject()
   var creating by rememberSaveable { mutableStateOf(false) }
   var previewing by rememberSavedUuid()
-  var enlarged by rememberSaveable { mutableStateOf(false) }
-  OpenPagesWhileShown(Destination.Library, viewModel::openPagesWhileShown) { navigator.pickCharacter(it) }
-  val actions = LibraryActions(
-    onCreate = { creating = true },
-    onTile = { id -> if (onWorkbench) navigator.pickCharacter(id) else previewing = id },
-    onRetry = viewModel::retry,
-    onChooseFiles = picker::pick,
-    onDismissNote = viewModel::dismissNote,
-    onAnswerNow = {
-      creating = false
-      previewing = null
-      viewModel.showQuestion()
-    },
+  var tagsPickerOpen by rememberSaveable { mutableStateOf(false) }
+  var folderDialog by remember { mutableStateOf<FolderDialog?>(null) }
+  val shownState = state as? LibraryState.Shown
+  val openFolder = shownState?.openFolder
+
+  CharactersLibraryEffects(
+    navigator, openFolder, canGoUp = !creating && previewing == null,
+    onBulkVisibility = { viewModel.onBulk(BulkLibraryAction.Shown(it)) },
+    onReselect = viewModel::resetOnReselect,
+    onGoUp = { viewModel.folders.goUp() },
+    openPagesWhileShown = viewModel::openPagesWhileShown,
+  )
+  val actions = libraryActions(
+    viewModel, openFolder, onWorkbench,
+    onCreate = { creating = true }, onPickFiles = picker::pick, onPreview = { previewing = it },
+    onPickCharacter = { navigator.pickCharacter(it, folderName = openFolder?.name) },
+    onOpenTags = { tagsPickerOpen = true }, onOpenFolderDialog = { folderDialog = it },
+    onAnswerNow = { creating = false; previewing = null; viewModel.showQuestion() },
+    onOpenBulkImport = { navigator.openBulkImport(BulkImportOrigin.Library) },
   )
   val selected = (navigator.stack(Destination.Library).lastOrNull() as? CharacterRoute)?.id?.takeIf { onWorkbench }
-  LibraryContent(state, modifier, actions, selected, kindPicker)
-  if (creating) {
-    CreateSheet(
-      onImport = { creating = false; picker.pick() },
-      onWrite = { creating = false; navigator.writeCharacter(ids) },
-      onFromJanitor = { creating = false; navigator.openJanitorBrowse() },
-      onDismiss = { creating = false },
-      importDisabled = otherImportRunning,
-    )
+  LibraryContent(state, modifier, actions, selected, kindPicker, searchResults)
+  val createCallbacks = CreateSheetCallbacks(
+    onDismiss = { creating = false }, onImport = { creating = false; picker.pick() },
+    onImportFolder = { creating = false; bulkPickers.folder.pick() },
+    onImportZip = { creating = false; bulkPickers.zip.pick() },
+    onWrite = { creating = false; navigator.writeCharacter(ids, openFolder?.id, openFolder?.name) },
+    onFromJanitor = { creating = false; navigator.openJanitorBrowse() },
+  )
+  val folderCallbacks = FolderOverlayCallbacks(
+    onOpenDialog = { folderDialog = it },
+    onDismissDialog = { folderDialog = null },
+    onDismissTags = { tagsPickerOpen = false },
+  )
+  CharactersLibrarySheets(
+    viewModel.folders, viewModel.filters, characterTags, viewModel::preview, viewModel::answer,
+    onAnswerBulk = { viewModel.onBulk(BulkLibraryAction.Answer(it)) }, shownState, creating, previewing,
+    otherImportRunning, anyImportRunning, folderDialog, tagsPickerOpen, deletePreview != null, createCallbacks,
+    onOpenPreview = { id -> previewing = null; navigator.pickCharacter(id, folderName = openFolder?.name) },
+    onDismissPreview = { previewing = null }, folderCallbacks = folderCallbacks,
+  )
+}
+
+@Composable
+private fun CharactersLibraryEffects(
+  navigator: ShellNavigator,
+  openFolder: Folder?,
+  canGoUp: Boolean,
+  onBulkVisibility: (Boolean) -> Unit,
+  onReselect: () -> Unit,
+  onGoUp: () -> Unit,
+  openPagesWhileShown: suspend ((Uuid) -> Unit) -> Nothing,
+) {
+  val latestBulkVisibility by rememberUpdatedState(onBulkVisibility)
+  val latestReselect by rememberUpdatedState(onReselect)
+  DisposableEffect(Unit) {
+    latestBulkVisibility(true)
+    onDispose { latestBulkVisibility(false) }
   }
-  previewing?.let { id ->
-    val openPage = { previewing = null; navigator.pickCharacter(id) }
-    val preview by remember(id) { viewModel.preview(id) }.collectAsState(null)
-    when (val read = preview) {
-      null -> Unit
-      PreviewRead.Unreadable -> LaunchedEffect(id) { openPage() }
-      is PreviewRead.Shown -> {
-        val shown = read.preview
-        PreviewSheet(shown, onOpen = openPage, onAvatar = { enlarged = true }, onDismiss = { previewing = null })
-        val path = shown.avatarPath
-        if (enlarged && path != null) FullScreenAvatar(shown.name, path) { enlarged = false }
+  LaunchedEffect(navigator.reselections) {
+    if (navigator.reselections > 0 && navigator.current == Destination.Library) latestReselect()
+  }
+  NavigationBackHandler(
+    rememberNavigationEventState(NavigationEventInfo.None),
+    isBackEnabled = openFolder != null && navigator.atRoot && canGoUp,
+    onBackCompleted = onGoUp,
+  )
+  OpenPagesWhileShown(Destination.Library, openPagesWhileShown) {
+    navigator.pickCharacter(it, folderName = openFolder?.name)
+  }
+}
+
+@Composable
+private fun rememberBulkLibraryPickers(
+  startBulk: (BulkImportSource) -> Boolean,
+  navigator: ShellNavigator,
+): BulkLibraryPickers {
+  val folder = koinInject<FolderPickerFactory>().rememberPicker { picked ->
+    if (startBulk(BulkImportSource.Folder(picked))) {
+      navigator.openBulkImport(BulkImportOrigin.Library)
+    }
+  }
+  val zip = koinInject<FilePickerFactory>().rememberPicker(BulkZipFileChoice) { files ->
+    files.firstOrNull()?.let { picked ->
+      if (startBulk(BulkImportSource.Zip(picked))) {
+        navigator.openBulkImport(BulkImportOrigin.Library)
       }
     }
   }
-  val noSheetOpen = !creating && previewing == null
-  val question = (state as? LibraryState.Shown)?.imports?.question?.takeIf { it.showing && noSheetOpen }
-  if (question != null) AlreadyInLibrarySheet(question.question, viewModel::answer)
+  return BulkLibraryPickers(folder, zip)
 }
+
+private class BulkLibraryPickers(val folder: FolderPicker, val zip: FilePicker)
+
+private fun libraryActions(
+  viewModel: LibraryViewModel,
+  openFolder: Folder?,
+  onWorkbench: Boolean,
+  onCreate: () -> Unit,
+  onPickFiles: () -> Unit,
+  onPreview: (Uuid) -> Unit,
+  onPickCharacter: (Uuid) -> Unit,
+  onOpenTags: () -> Unit,
+  onOpenFolderDialog: (FolderDialog) -> Unit,
+  onAnswerNow: () -> Unit,
+  onOpenBulkImport: () -> Unit,
+) = LibraryActions(
+  onCreate = onCreate,
+  onNewFolder = {
+    viewModel.folders.clearError()
+    onOpenFolderDialog(FolderDialog.New(parent = openFolder))
+  },
+  onTile = { id -> if (onWorkbench) onPickCharacter(id) else onPreview(id) },
+  onRetry = viewModel::retry,
+  onChooseFiles = onPickFiles,
+  onDismissNote = viewModel::dismissNote,
+  onAnswerNow = onAnswerNow,
+  onSearchChange = viewModel.filters::setSearchText,
+  onSort = viewModel.filters::setSort,
+  onToggleFavourites = viewModel.filters::toggleFavourites,
+  onOpenTags = onOpenTags,
+  onToggleHasLorebook = viewModel.lorebookFilter::toggle,
+  onClearFilters = viewModel.filters::clearFilters,
+  onSearchEverywhere = { viewModel.folders.open(null) },
+  onOpenFolder = viewModel.folders::open,
+  onRenameFolder = { folder ->
+    viewModel.folders.clearError()
+    onOpenFolderDialog(FolderDialog.Rename(folder))
+  },
+  onMoveFolder = { folder -> onOpenFolderDialog(FolderDialog.MoveFolder(folder)) },
+  onDeleteFolder = viewModel.folders::requestDelete,
+  onRetryDeleteFolder = viewModel.folders::requestDelete,
+  onGoUpFolder = { viewModel.folders.goUp() },
+  onOpenBulkImport = onOpenBulkImport,
+  onDismissBulkNote = { viewModel.onBulk(BulkLibraryAction.DismissNote) },
+)
 
 @Composable
 internal fun LibraryContent(
@@ -200,7 +330,9 @@ internal fun LibraryContent(
   actions: LibraryActions = LibraryActions(),
   selected: Uuid? = null,
   kindPicker: (@Composable (edgePadding: Dp) -> Unit)? = null,
+  searchResults: LazyPagingItems<CharacterTile>? = null,
 ) {
+  val searchFocus = remember { FocusRequester() }
   val nothingPicked = EmptyBlock(
     icon = Res.drawable.ic_auto_stories,
     heading = stringResource(Res.string.characters_nothing_picked),
@@ -212,30 +344,51 @@ internal fun LibraryContent(
         icon = Res.drawable.ic_person_add,
         heading = stringResource(Res.string.library_empty),
         text = stringResource(Res.string.library_empty_text),
-        action = EmptyAction(
-          stringResource(Res.string.create),
-          Res.drawable.ic_add_20,
-          actions.onCreate,
-          enabled = true,
-        ),
+        action = EmptyAction(stringResource(Res.string.create), Res.drawable.ic_add_20, actions.onCreate, true),
       ),
     )
     LibraryState.Loading -> TopLevelContent.Items(nothingPicked, onCreate = actions.onCreate) {
-      Grid { skeletons() }
+      Grid { items(SKELETON_TILES) { SkeletonTile() } }
     }
     LibraryState.CouldNotLoad -> TopLevelContent.Items(nothingPicked, onCreate = actions.onCreate) {
       val error = stringResource(Res.string.characters_error)
       Grid { wide("error") { ErrorNote(error, onRetry = actions.onRetry) } }
     }
-    is LibraryState.Shown -> TopLevelContent.Items(
-      nothingPicked,
-      onCreate = actions.onCreate,
-      keyHints = KeyHints.Browse.takeIf { state.tiles.isNotEmpty() },
-    ) {
-      Grid { metrics -> shown(state, metrics, actions, selected) }
-    }
+    is LibraryState.Shown -> shownTopLevelContent(state, nothingPicked, actions, selected, searchFocus, searchResults)
   }
   TopLevelScreen(Destination.Library, content, modifier, kindPicker)
+}
+
+private fun shownTopLevelContent(
+  state: LibraryState.Shown,
+  nothingPicked: EmptyBlock,
+  actions: LibraryActions,
+  selected: Uuid?,
+  searchFocus: FocusRequester,
+  searchResults: LazyPagingItems<CharacterTile>?,
+): TopLevelContent.Items {
+  val searching = state.filters.isSearchingOrFiltering
+  val hints = when {
+    state.openFolder != null -> KeyHints.BrowseInFolder
+    state.tiles.isNotEmpty() || state.folders.isNotEmpty() -> KeyHints.Browse
+    else -> null
+  }
+  return TopLevelContent.Items(
+    idle = nothingPicked,
+    onCreate = actions.onCreate,
+    onNewFolder = actions.onNewFolder.takeIf { !searching },
+    keyHints = hints,
+  ) {
+    val gridModifier = Modifier.onKeyEvent { event ->
+      if (event.type != KeyEventType.KeyDown) return@onKeyEvent false
+      when (event.key) {
+        Key.Slash -> true.also { searchFocus.requestFocus() }
+        Key.Backspace -> (state.openFolder != null).also { if (it) actions.onGoUpFolder() }
+        else -> false
+      }
+    }
+    Grid(gridModifier) { metrics -> shownLibraryGrid(state, metrics, actions, selected, searchFocus, searchResults) }
+  }
 }
 
 @Composable
@@ -244,14 +397,14 @@ private fun gridMargin(): Dp =
   if (GlorianaTheme.widthClass.navigation == Navigation.Workbench) GlorianaTheme.spacing.s8 else GlorianaTheme.gutter
 
 @Composable
-private fun Grid(content: LazyGridScope.(TileMetrics) -> Unit) {
+private fun Grid(modifier: Modifier = Modifier, content: LazyGridScope.(TileMetrics) -> Unit) {
   val inPane = GlorianaTheme.widthClass.navigation == Navigation.Workbench
   val spacing = GlorianaTheme.spacing
   val metrics = if (inPane) PaneTile else PhoneTile
   val margin = gridMargin()
   LazyVerticalGrid(
     columns = GridCells.Fixed(COLUMNS),
-    modifier = Modifier.fillMaxSize(),
+    modifier = modifier.fillMaxSize(),
     contentPadding = PaddingValues(
       start = margin,
       end = margin,
@@ -263,37 +416,4 @@ private fun Grid(content: LazyGridScope.(TileMetrics) -> Unit) {
   ) {
     content(metrics)
   }
-}
-
-private fun LazyGridScope.wide(key: String, content: @Composable () -> Unit) {
-  item(key = key, span = { GridItemSpan(maxLineSpan) }) { content() }
-}
-
-private fun LazyGridScope.skeletons() {
-  items(SKELETON_TILES) { SkeletonTile() }
-}
-
-private fun LazyGridScope.shown(
-  state: LibraryState.Shown,
-  metrics: TileMetrics,
-  actions: LibraryActions,
-  selected: Uuid?,
-) {
-  state.imports.note?.let { note ->
-    wide("note") {
-      ImportNoteCard(note, actions.onChooseFiles, actions.onDismissNote, importDisabled = state.otherImportRunning)
-    }
-  }
-  if (state.importRefused) {
-    wide("refused") {
-      InfoBox(Res.drawable.ic_warning, Res.string.import_background_refused, liveRegion = LiveRegionMode.Polite)
-    }
-  }
-  items(state.imports.running, key = { "running-${it.key}" }) { file ->
-    RunningTileView(file, metrics, actions.onAnswerNow, Modifier.animateItem(fadeOutSpec = null))
-  }
-  items(state.tiles, key = { it.id.toString() }) { tile ->
-    CharacterTileView(tile, tile.id == selected, metrics, { actions.onTile(tile.id) }, Modifier.animateItem())
-  }
-  if (state.tiles.isNotEmpty()) item(key = "create") { CreateTile(actions.onCreate, Modifier.animateItem()) }
 }

@@ -6,6 +6,7 @@ import dev.marzahn.gloriana.logic.chat.Swipe
 import dev.marzahn.gloriana.logic.chat.SwipeEnd
 import dev.marzahn.gloriana.logic.lorebook.AppliedLorebook
 import dev.marzahn.gloriana.logic.lorebook.CharacterFilter
+import dev.marzahn.gloriana.logic.lorebook.ChatCast
 import dev.marzahn.gloriana.logic.lorebook.EntryPosition
 import dev.marzahn.gloriana.logic.lorebook.KeyLogic
 import dev.marzahn.gloriana.logic.lorebook.Lorebook
@@ -22,8 +23,11 @@ import dev.marzahn.gloriana.logic.template.engine.QuickJsScriptEngine
 import dev.marzahn.gloriana.logic.template.engine.ScriptResult
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.Json
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertNotNull
 import kotlin.uuid.Uuid
 
 private fun entry(content: String, fields: LorebookEntryFields = LorebookEntryFields()) =
@@ -58,9 +62,10 @@ private class Lore(
   val regex: KeyRegex? = null,
   val chatLength: Int = 1,
   val generationType: GenerationType = GenerationType.Normal,
-  val chatCharacters: Set<Uuid> = emptySet(),
+  val cast: ChatCast = ChatCast.Empty,
 ) {
-  val turn: LoreTurn get() = LoreTurn(generationType, chatLength, seed, timedState, chatCharacters)
+  val turn: LoreTurn
+    get() = LoreTurn(generationType, chatLength, seed, timedState, cast)
 }
 
 private fun activation(scan: LoreScan, vararg lorebooks: AppliedLorebook, lore: Lore = Lore()): Activation =
@@ -356,7 +361,7 @@ class LorebookActivationTest {
     val history =
       listOf(message(MessageRole.User), message(MessageRole.Character, hidden = true), message(MessageRole.User))
 
-    fun lengthOn(type: GenerationType) = LoreTurn.of(history, type, 0, emptyList(), emptySet()).chatLength
+    fun lengthOn(type: GenerationType) = LoreTurn.of(history, type, 0, emptyList(), ChatCast.Empty).chatLength
 
     assertEquals(2, lengthOn(GenerationType.Normal))
     assertEquals(2, lengthOn(GenerationType.Swipe))
@@ -370,7 +375,7 @@ class LorebookActivationTest {
     fun turnAfter(history: List<ChatMessage>, type: GenerationType): Activation {
       val lore = Lore(
         timedState = stored,
-        chatLength = LoreTurn.of(history, type, 0, stored, emptySet()).chatLength,
+        chatLength = LoreTurn.of(history, type, 0, stored, ChatCast.Empty).chatLength,
         generationType = type,
       )
       return activation(scan("Sam: nothing"), book("Book", timed), lore = lore)
@@ -626,14 +631,62 @@ class LorebookActivationTest {
   }
 
   @Test
-  fun aFilterWithOnlyTagsFiresInEveryChat() {
-    val lorebook = book(
-      "Book",
-      filtered("Tagged", CharacterFilter(tags = listOf("sailor"))),
-      filtered("Tagged out", CharacterFilter(tags = listOf("sailor"), exclude = true)),
-    )
+  fun aTagsOnlyIncludeFilterMatchesCharactersCarryingOneOfItsTagsInAnyCase() {
+    val lorebook = book("Book", filtered("Sailors", CharacterFilter(tags = listOf("Sailor"))))
 
-    assertEquals(listOf("Tagged", "Tagged out"), firedWith(lorebook, ada))
+    assertEquals(listOf("Sailors"), firedWith(lorebook, setOf(ada), setOf("sailor")))
+    assertEquals(listOf("Sailors"), firedWith(lorebook, setOf(ada), setOf("SAILOR", "merchant")))
+    assertEquals(emptyList(), firedWith(lorebook, setOf(mira), setOf("merchant")))
+    assertEquals(emptyList(), firedWith(lorebook, setOf(mira), emptySet()))
+  }
+
+  @Test
+  fun aTagsOnlyExcludeFilterFiresOnlyInChatsWhoseCharacterCarriesNoneOfItsTags() {
+    val lorebook = book("Book", filtered("Landlubbers", CharacterFilter(tags = listOf("Sailor"), exclude = true)))
+
+    assertEquals(emptyList(), firedWith(lorebook, setOf(ada), setOf("sailor")))
+    assertEquals(emptyList(), firedWith(lorebook, setOf(ada), setOf("SAILOR")))
+    assertEquals(listOf("Landlubbers"), firedWith(lorebook, setOf(mira), setOf("merchant")))
+    assertEquals(listOf("Landlubbers"), firedWith(lorebook, setOf(mira), emptySet()))
+  }
+
+  @Test
+  fun anIncludeFilterWithOnlyUnknownTagsNeverFiresUntilEdited() {
+    val unknownOnly = CharacterFilter(tags = listOf("no-such-tag"))
+    val beforeEdit = book("Book", filtered("Unknown", unknownOnly))
+
+    assertEquals(emptyList(), firedWith(beforeEdit, setOf(ada), setOf("sailor")))
+    assertEquals(emptyList(), firedWith(beforeEdit, setOf(mira), emptySet()))
+
+    val cleared = book("Book", filtered("Unknown", unknownOnly.withTags(emptyList())))
+    assertEquals(listOf("Unknown"), firedWith(cleared, setOf(mira), emptySet()))
+
+    val matched = book("Book", filtered("Unknown", unknownOnly.withTags(listOf("sailor"))))
+    assertEquals(listOf("Unknown"), firedWith(matched, setOf(ada), setOf("Sailor")))
+  }
+
+  @Test
+  fun anIncludeFilterWhoseCharactersWereAllDeletedNeverFiresUntilEdited() {
+    val afterDelete = CharacterFilter(listOf(ada)).without(ada)
+    val beforeEdit = book("Book", filtered("Only Ada", afterDelete))
+
+    assertEquals(emptyList(), firedWith(beforeEdit, setOf(mira), setOf("sailor")))
+    assertEquals(emptyList(), firedWith(beforeEdit, emptySet(), emptySet()))
+
+    val pickedOther = book("Book", filtered("Only Ada", afterDelete.withCharacters(listOf(mira))))
+    assertEquals(listOf("Only Ada"), firedWith(pickedOther, setOf(mira)))
+
+    val toggledExclude = book("Book", filtered("Only Ada", afterDelete.withExclude(true)))
+    assertEquals(listOf("Only Ada"), firedWith(toggledExclude, setOf(mira)))
+  }
+
+  @Test
+  fun anIncludeFilterWithCharactersAndTagsMatchesEither() {
+    val lorebook = book("Book", filtered("Ada or Sailors", CharacterFilter(listOf(ada), tags = listOf("sailor"))))
+
+    assertEquals(listOf("Ada or Sailors"), firedWith(lorebook, setOf(ada), emptySet()))
+    assertEquals(listOf("Ada or Sailors"), firedWith(lorebook, setOf(mira), setOf("SAILOR")))
+    assertEquals(emptyList(), firedWith(lorebook, setOf(otherAda), setOf("merchant")))
   }
 
   @Test
@@ -644,7 +697,11 @@ class LorebookActivationTest {
       filtered("Ada", CharacterFilter(listOf(ada)), order = 100),
     )
 
-    val activation = activation(scan("Sam: hi"), lorebook, lore = Lore(budget = 8, chatCharacters = setOf(ada)))
+    val activation = activation(
+      scan("Sam: hi"),
+      lorebook,
+      lore = Lore(budget = 8, cast = ChatCast.of(setOf(ada), emptySet())),
+    )
 
     assertEquals(listOf("Ada"), activation.fired.map { it.content })
   }
@@ -652,6 +709,22 @@ class LorebookActivationTest {
   @Test
   fun theBudgetIsAQuarterOfThePromptBudgetRoundedAndNeverBelowOne() {
     assertEquals(listOf(1, 1, 25, 26), listOf(0, 2, 100, 102).map { LoreBudget.shareOf(it) { 0 }.tokens })
+  }
+
+  @Test
+  fun deserialisingAnInconsistentStoredCharacterFilterNormalisesEmptiedInsteadOfThrowing() {
+    val withId = Json.decodeFromString<CharacterFilter>("""{"characterIds":["$ada"],"emptied":true}""")
+    val withTag = Json.decodeFromString<CharacterFilter>("""{"tags":["sailor"],"emptied":true}""")
+    val withExclude = Json.decodeFromString<CharacterFilter>("""{"exclude":true,"emptied":true}""")
+    val validEmptied = Json.decodeFromString<CharacterFilter>(Json.encodeToString(CharacterFilter(emptied = true)))
+
+    assertEquals(CharacterFilter(characterIds = listOf(ada)), withId)
+    assertEquals(CharacterFilter(tags = listOf("sailor")), withTag)
+    assertEquals(CharacterFilter(exclude = true), withExclude)
+    assertEquals(CharacterFilter(emptied = true), validEmptied)
+
+    val failure = assertFailsWith<IllegalArgumentException> { CharacterFilter(tags = listOf("sailor"), emptied = true) }
+    assertNotNull(failure.message)
   }
 }
 
@@ -663,4 +736,14 @@ private fun filtered(content: String, filter: CharacterFilter, order: Int = 100)
   entry(content, LorebookEntryFields(constant = true, order = order, characterFilter = filter))
 
 private fun firedWith(lorebook: AppliedLorebook, vararg chatCharacters: Uuid): List<String> =
-  activation(scan("Sam: hi"), lorebook, lore = Lore(chatCharacters = chatCharacters.toSet())).fired.map { it.content }
+  firedWith(lorebook, chatCharacters.toSet(), emptySet())
+
+private fun firedWith(
+  lorebook: AppliedLorebook,
+  chatCharacters: Set<Uuid>,
+  chatTags: Set<String> = emptySet(),
+): List<String> = activation(
+  scan("Sam: hi"),
+  lorebook,
+  lore = Lore(cast = ChatCast.of(chatCharacters, chatTags)),
+).fired.map { it.content }

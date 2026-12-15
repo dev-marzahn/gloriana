@@ -21,6 +21,8 @@ import dev.marzahn.gloriana.logic.tasks.KeepAlive
 import dev.marzahn.gloriana.logic.tasks.KeepAliveLosses
 import dev.marzahn.gloriana.logic.tasks.TaskHold
 import dev.marzahn.gloriana.logic.tasks.TaskRunner
+import dev.marzahn.gloriana.ui.bulkimport.BulkImportOrigin
+import dev.marzahn.gloriana.ui.bulkimport.openBulkImport
 import dev.marzahn.gloriana.ui.characters.CardImporter
 import dev.marzahn.gloriana.ui.characters.CharacterImports
 import dev.marzahn.gloriana.ui.characters.CharacterRoute
@@ -63,6 +65,7 @@ private class AskingImporter : CardImporter {
     files: List<PickedFile>,
     alreadyInLibrary: AlreadyInLibraryQuestion,
     listener: ImportStatusListener,
+    folderId: Uuid?,
   ): List<FileImportResult> {
     val wren = CharacterSummary(Uuid.random(), "Wren", null, creator = "", characterVersion = "")
     alreadyInLibrary.ask(AlreadyInLibrary("wren.png", wren, 0, LorebooksOnUpdate.NoneInvolved, false))
@@ -86,7 +89,7 @@ class NoticeTapsTest {
   private val runner = TaskRunner(scope, Unheld)
   private val imports =
     CharacterImports(AskingImporter(), runner, scope, AppMessages(), failsOnProblem, ActiveImports())
-  private val taps = NoticeTaps(imports)
+  private val taps = NoticeTaps(imports) { it.openBulkImport(BulkImportOrigin.Library) }
   private val oren = Uuid.random()
   private val navigator = ShellNavigator(
     Destination.entries.associateWith { mutableListOf(it.root) },

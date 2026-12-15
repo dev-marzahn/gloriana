@@ -1,9 +1,13 @@
 package dev.marzahn.gloriana.logic.tavo
 
-import dev.marzahn.gloriana.logic.characters.AlreadyInLibrary
 import dev.marzahn.gloriana.logic.characters.ImportFailure
-import dev.marzahn.gloriana.logic.tasks.TaskProgress
-import kotlin.uuid.Uuid
+import dev.marzahn.gloriana.logic.importing.FailedItem
+import dev.marzahn.gloriana.logic.importing.ImportOutcome
+import dev.marzahn.gloriana.logic.importing.ImportProgress
+import dev.marzahn.gloriana.logic.importing.ImportTaskState
+import dev.marzahn.gloriana.logic.importing.ImportedItem
+import dev.marzahn.gloriana.logic.importing.KindProgress
+import dev.marzahn.gloriana.logic.importing.SkippedItem
 
 enum class TavoItemKind {
   Character,
@@ -25,21 +29,11 @@ sealed interface TavoImportedDetail {
   data class ChatMessages(val count: Int) : TavoImportedDetail
 }
 
-data class TavoImportedItem(
-  val name: String,
-  val kind: TavoItemKind,
-  val id: Uuid,
-  val detail: TavoImportedDetail,
-) {
-  val updated: Boolean get() = detail == TavoImportedDetail.Updated
-}
+typealias TavoImportedItem = ImportedItem<TavoItemKind, TavoImportedDetail>
 
-data class TavoKindProgress(
-  val kind: TavoItemKind,
-  val done: Int,
-  val total: Int,
-  val active: Boolean,
-)
+val TavoImportedItem.updated: Boolean get() = detail == TavoImportedDetail.Updated
+
+typealias TavoKindProgress = KindProgress<TavoItemKind>
 
 enum class TavoSkipReason {
   DuplicateLeftOut,
@@ -48,12 +42,7 @@ enum class TavoSkipReason {
   ApiKeysNotImported,
 }
 
-data class TavoSkippedItem(
-  val name: String,
-  val kind: TavoItemKind,
-  val reason: TavoSkipReason,
-  val count: Int = 1,
-)
+typealias TavoSkippedItem = SkippedItem<TavoItemKind, TavoSkipReason>
 
 sealed interface TavoItemFailure {
   data class Card(val reason: ImportFailure) : TavoItemFailure
@@ -71,11 +60,7 @@ sealed interface TavoItemFailure {
   data object BackgroundTimeRanOut : TavoItemFailure
 }
 
-data class TavoFailedItem(
-  val name: String,
-  val kind: TavoItemKind,
-  val reason: TavoItemFailure,
-)
+typealias TavoFailedItem = FailedItem<TavoItemKind, TavoItemFailure>
 
 data class TavoBackupImportReport(
   val imported: List<TavoImportedItem>,
@@ -87,36 +72,8 @@ data class TavoBackupImportReport(
   }
 }
 
-class TavoImportProgress(
-  val progress: TaskProgress,
-  val reading: Boolean,
-  val kinds: List<TavoKindProgress>,
-  private val buildCutReport: () -> TavoBackupImportReport = { TavoBackupImportReport.Empty },
-) {
-  fun cutReport(): TavoBackupImportReport = buildCutReport()
-}
+typealias TavoImportProgress = ImportProgress<TavoItemKind, TavoBackupImportReport>
 
-sealed interface TavoBackupImportOutcome {
-  data class Completed(val report: TavoBackupImportReport) : TavoBackupImportOutcome
+typealias TavoBackupImportOutcome = ImportOutcome<TavoBackupImportReport, TavoBackupProblem>
 
-  data class Cut(val report: TavoBackupImportReport) : TavoBackupImportOutcome
-
-  data class Failed(val problem: TavoBackupProblem) : TavoBackupImportOutcome
-}
-
-sealed interface TavoBackupImportState {
-  data object Idle : TavoBackupImportState
-
-  data class Running(
-    val fileName: String,
-    val progress: TaskProgress,
-    val reading: Boolean,
-    val kinds: List<TavoKindProgress>,
-    val question: AlreadyInLibrary? = null,
-  ) : TavoBackupImportState
-
-  data class Finished(
-    val fileName: String,
-    val outcome: TavoBackupImportOutcome,
-  ) : TavoBackupImportState
-}
+typealias TavoBackupImportState = ImportTaskState<Unit, TavoItemKind, TavoBackupImportReport, TavoBackupProblem>

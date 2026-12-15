@@ -44,19 +44,32 @@ import kotlin.uuid.Uuid
 
 data class OfferChoice(val id: Uuid, val name: String, val format: ApiFormat, val isDefault: Boolean)
 
+interface SamplerOfferPrompt {
+  val presetName: String
+  val choices: List<OfferChoice>
+  val picked: OfferChoice
+  val difference: SamplerDifference?
+  val copying: Boolean
+}
+
 data class SamplerOfferState(
   val presetId: Uuid,
-  val presetName: String,
+  override val presetName: String,
   val fileName: String,
   val samplers: PresetSamplers,
   val credentialsSkipped: Boolean,
-  val choices: List<OfferChoice>,
-  val picked: OfferChoice,
-  val difference: SamplerDifference?,
-  val copying: Boolean = false,
-)
+  override val choices: List<OfferChoice>,
+  override val picked: OfferChoice,
+  override val difference: SamplerDifference?,
+  override val copying: Boolean = false,
+) : SamplerOfferPrompt
 
-data class QueuedImport(val id: Long, val file: PickedFile, internal val lease: ImportLease? = null) {
+data class QueuedImport(
+  val id: Long,
+  val file: PickedFile,
+  internal val lease: ImportLease? = null,
+  val folderId: Uuid? = null,
+) {
   val fileName: String get() = file.name
 }
 
@@ -72,7 +85,7 @@ data class PresetImportState(
   val busy: Boolean get() = running != null || offer != null
 }
 
-private sealed interface OfferChoices {
+internal sealed interface OfferChoices {
   data class Read(val choices: List<OfferChoice>) : OfferChoices
 
   data object Unreadable : OfferChoices
@@ -98,11 +111,11 @@ class PresetImports(
 
   suspend fun openPagesWhileShown(open: (Uuid) -> Unit): Nothing = pages.openWhileShown { open(it.id) }
 
-  fun start(file: PickedFile): Boolean {
+  fun start(file: PickedFile, folderId: Uuid? = null): Boolean {
     val lease = activeImports.claim(RunningImport.Presets, reentrant = true) ?: return false
     mutableState.update { state ->
       state.copy(
-        waiting = state.waiting + QueuedImport(state.nextImportId, file, lease),
+        waiting = state.waiting + QueuedImport(state.nextImportId, file, lease, folderId),
         failures = if (state.busy) state.failures else emptyList(),
         nextImportId = state.nextImportId + 1,
       )
@@ -115,7 +128,7 @@ class PresetImports(
     val queued = mutableState.claimNext() ?: return
     scope.launch {
       try {
-        when (val result = import.import(queued.file)) {
+        when (val result = import.import(queued.file, queued.folderId)) {
           is PresetImportResult.Failed -> {
             val note = ImportFailureNote(queued.id, queued.fileName, result.reason)
             mutableState.update { it.copy(running = null, failures = it.failures + note) }
@@ -277,7 +290,7 @@ private fun MutableStateFlow<PresetImportState>.closeOffer(where: (SamplerOfferS
 private fun SamplerOfferState.notes(copyFailed: CopyFailed? = null) =
   ImportNotes(fileName, credentialsSkipped, samplersDroppedNoConnection = false, copyFailed = copyFailed)
 
-private class OfferChoiceReads(private val connections: ConnectionRepository, private val lookup: ConnectionLookup) {
+internal class OfferChoiceReads(private val connections: ConnectionRepository, private val lookup: ConnectionLookup) {
   suspend fun read(): OfferChoices {
     val default = lookup.default().catch { emit(null) }.first()
     val read = connections.connections().map<List<Connection>, OfferChoices> { stored ->

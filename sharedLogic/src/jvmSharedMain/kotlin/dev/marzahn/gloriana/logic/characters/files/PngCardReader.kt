@@ -44,19 +44,18 @@ internal class PngCardReader(private val staging: Staging) {
   }
 
   fun readPng(input: InputStream): PngCardRead {
-    var scan: ChunkScan = ChunkScan.Complete
-    val avatar = staging.file { avatarFile ->
+    val staged = staging.fileWithResult { avatarFile ->
       val chunks = PngChunkReader(input)
       avatarFile.write(PNG_SIGNATURE)
-      scan = scanChunks(chunks, avatarFile)
+      scanChunks(chunks, avatarFile)
     }
     val decoded = listOf(CCV3_KEYWORD, CHARA_KEYWORD).filter { it in cardTexts }
       .map { keyword -> decodeCardText(cardTexts.getValue(keyword)) }
-    val tooLarge = scan == ChunkScan.CardTooLarge || decoded.any { (it?.size ?: 0) > JSON_FILE_LIMIT_BYTES }
+    val tooLarge = staged.value == ChunkScan.CardTooLarge || decoded.any { (it?.size ?: 0) > JSON_FILE_LIMIT_BYTES }
     return when {
       tooLarge -> PngCardRead.Failed(ImportFailure.TooLarge(SizeLimit.CardJson))
       else -> when (val card = chooseCard(decoded)) {
-        is CardJsonRead.Card -> PngCardRead.Card(imported(card.card, avatar))
+        is CardJsonRead.Card -> PngCardRead.Card(imported(card.card, staged.asset))
         CardJsonRead.Damaged -> PngCardRead.Failed(ImportFailure.Damaged(DamagedAs.Png))
         CardJsonRead.NotACard -> PngCardRead.Failed(ImportFailure.NotACharacterCard)
       }

@@ -5,8 +5,10 @@ import dev.marzahn.gloriana.logic.contextlog.ContextLog
 import dev.marzahn.gloriana.logic.contextlog.FailedLorebookKey
 import dev.marzahn.gloriana.logic.contextlog.FiredLorebookEntry
 import dev.marzahn.gloriana.logic.contextlog.LogOrigin
+import dev.marzahn.gloriana.logic.library.LibraryItemKind
 import dev.marzahn.gloriana.logic.lorebook.AttachResult
 import dev.marzahn.gloriana.logic.lorebook.AttachTarget
+import dev.marzahn.gloriana.logic.lorebook.CharacterFilter
 import dev.marzahn.gloriana.logic.lorebook.EntryPosition
 import dev.marzahn.gloriana.logic.lorebook.Lorebook
 import dev.marzahn.gloriana.logic.lorebook.LorebookEntry
@@ -83,6 +85,41 @@ class LorebookContextLogTest {
       ),
       log.firedEntries,
     )
+  }
+
+  @Test
+  fun characterFilterMatchesChatCharactersStoredTagsInAnyCase() = runBlocking {
+    val chat = harness.chat()
+    val characterId = chat.characterIds.single()
+    harness.library.characters.tags.replaceTagNames(LibraryItemKind.Character, characterId, listOf("Sailor"))
+    harness.lorebooks.created(
+      lorebook(
+        "Harbor",
+        LorebookEntryFields(
+          comment = "Included",
+          content = "Sailor lore.",
+          constant = true,
+          characterFilter = CharacterFilter(tags = listOf("SAILOR")),
+        ),
+        LorebookEntryFields(
+          comment = "Excluded",
+          content = "Land lore.",
+          constant = true,
+          characterFilter = CharacterFilter(tags = listOf("sailor"), exclude = true),
+        ),
+        LorebookEntryFields(
+          comment = "Unknown",
+          content = "Ghost lore.",
+          constant = true,
+          characterFilter = CharacterFilter(tags = listOf("ghost")),
+        ),
+        global = true,
+      ),
+    )
+
+    asked(chat)
+
+    assertEquals(listOf("Included"), newestLog(chat).firedEntries.map { it.name })
   }
 
   @Test

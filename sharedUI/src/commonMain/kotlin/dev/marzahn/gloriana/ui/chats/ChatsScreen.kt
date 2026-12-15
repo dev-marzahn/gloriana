@@ -7,8 +7,19 @@ import androidx.compose.foundation.lazy.LazyItemScope
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -27,8 +38,11 @@ import dev.marzahn.gloriana.ui.components.RetryNote
 import dev.marzahn.gloriana.ui.components.RowLine
 import dev.marzahn.gloriana.ui.components.RowSelection
 import dev.marzahn.gloriana.ui.components.Skeleton
+import dev.marzahn.gloriana.ui.components.highlightedMatch
 import dev.marzahn.gloriana.ui.components.listMotion
+import dev.marzahn.gloriana.ui.components.rangeOf
 import dev.marzahn.gloriana.ui.components.textWith
+import dev.marzahn.gloriana.ui.folders.SearchFailedNote
 import dev.marzahn.gloriana.ui.lists.KeyHints
 import dev.marzahn.gloriana.ui.lists.RowSkeletons
 import dev.marzahn.gloriana.ui.lists.drawnBoxInset
@@ -55,6 +69,8 @@ import dev.marzahn.gloriana.ui.resources.chats_error_detail
 import dev.marzahn.gloriana.ui.resources.chats_nothing_picked
 import dev.marzahn.gloriana.ui.resources.chats_nothing_picked_text
 import dev.marzahn.gloriana.ui.resources.chats_pick_character
+import dev.marzahn.gloriana.ui.resources.chats_search_summary_prefix
+import dev.marzahn.gloriana.ui.resources.chats_search_with_character
 import dev.marzahn.gloriana.ui.resources.chats_start_new
 import dev.marzahn.gloriana.ui.resources.chats_today
 import dev.marzahn.gloriana.ui.resources.ic_arrow_forward_20
@@ -76,12 +92,31 @@ fun ChatsScreen(modifier: Modifier = Modifier) {
   val state by viewModel.state.collectAsStateWithLifecycle()
   val navigator = LocalShellNavigator.current
   val onWorkbench = GlorianaTheme.widthClass.navigation == Navigation.Workbench
+  var characterPickerOpen by rememberSaveable { mutableStateOf(false) }
+
+  LaunchedEffect(navigator.reselections) {
+    if (navigator.reselections > 0 && navigator.current == Destination.Chats) viewModel.resetOnReselect()
+  }
+
   val actions = ChatsActions(
     onPickCharacter = { navigator.showLibrary() },
     onOpen = navigator::pickChat,
     onRetry = viewModel::retry,
+    onSearchChange = viewModel::setSearchText,
+    onOpenCharacterFilter = { characterPickerOpen = true },
+    onSelectCharacter = viewModel::setFilterCharacter,
+    onRetrySearch = viewModel::retrySearch,
   )
   ChatsContent(state, actions, navigator.shownChat()?.takeIf { onWorkbench }, rememberChatTimes(), modifier)
+  val loaded = state as? ChatsState.Loaded
+  if (characterPickerOpen && loaded != null) {
+    ChatCharacterFilterPicker(
+      characters = loaded.filterCharacters,
+      selectedId = loaded.filterCharacter?.id,
+      onSelect = viewModel::setFilterCharacter,
+      onDismiss = { characterPickerOpen = false },
+    )
+  }
 }
 
 @Composable
@@ -92,7 +127,8 @@ internal fun ChatsContent(
   times: ChatTimes,
   modifier: Modifier = Modifier,
 ) {
-  val content = if (state is ChatsState.Loaded && state.rows.isEmpty()) {
+  val searchFocus = remember { FocusRequester() }
+  val content = if (state is ChatsState.Loaded && state.totalChats == 0) {
     TopLevelContent.Empty(
       EmptyBlock(
         icon = Res.drawable.ic_forum,
@@ -117,7 +153,7 @@ internal fun ChatsContent(
       onCreate = actions.onPickCharacter,
       keyHints = KeyHints.Browse.takeIf { state is ChatsState.Loaded },
     ) {
-      ChatRows(state, actions, selected, times)
+      ChatRows(state, actions, selected, times, searchFocus)
     }
   }
   TopLevelScreen(Destination.Chats, content, modifier)
@@ -129,12 +165,16 @@ private fun ChatRows(
   actions: ChatsActions,
   selected: Uuid?,
   times: ChatTimes,
+  searchFocus: FocusRequester,
 ) {
   val inPane = GlorianaTheme.widthClass.navigation == Navigation.Workbench
   val density = if (inPane) ListDensity.Pane else ListDensity.Screen
-  val spacing = GlorianaTheme.spacing
+  val listModifier = Modifier.fillMaxSize().onKeyEvent { event ->
+    val focusSearch = event.type == KeyEventType.KeyDown && event.key == Key.Slash && state is ChatsState.Loaded
+    focusSearch.also { if (it) searchFocus.requestFocus() }
+  }
   LazyColumn(
-    Modifier.fillMaxSize(),
+    listModifier,
     contentPadding = topLevelListPadding(inPane),
   ) {
     when (state) {
@@ -142,19 +182,55 @@ private fun ChatRows(
       ChatsState.CouldNotLoad -> item(key = "error") {
         RetryNote(stringResource(Res.string.chats_error), Res.string.chats_error_detail, onRetry = actions.onRetry)
       }
-      is ChatsState.Loaded -> {
-        val (today, earlier) = state.rows.partition { times.isToday(it.activeAt) }
-        group(Res.string.chats_today, today) { ChatListRow(it, it.id == selected, density, times, actions) }
-        group(Res.string.chats_earlier, earlier) { ChatListRow(it, it.id == selected, density, times, actions) }
-        item(key = "add") {
-          AddRow(
-            stringResource(Res.string.chats_start_new),
-            actions.onPickCharacter,
-            listMotion().padding(top = spacing.s8).padding(horizontal = drawnBoxInset(density)),
-            density,
-          )
-        }
-      }
+      is ChatsState.Loaded -> loadedChatRows(state, actions, selected, times, density, searchFocus)
+    }
+  }
+}
+
+private fun LazyListScope.loadedChatRows(
+  state: ChatsState.Loaded,
+  actions: ChatsActions,
+  selected: Uuid?,
+  times: ChatTimes,
+  density: ListDensity,
+  searchFocus: FocusRequester,
+) {
+  item(key = "chat-search-header") {
+    ChatSearchHeader(state, density, actions, searchFocus)
+  }
+  if (state.searchFailed) {
+    item(key = "chat-search-failed") {
+      SearchFailedNote(
+        onRetry = actions.onRetrySearch,
+        modifier = Modifier.padding(horizontal = drawnBoxInset(density)),
+      )
+    }
+  }
+  if (state.isSearchingOrFiltering) {
+    item(key = "chat-search-count") { ChatSearchCountBanner(state, density) }
+  }
+  val noMatchReason = state.noMatchReason
+  if (noMatchReason != null) {
+    item(key = "chat-no-match") {
+      ChatSearchNoMatch(noMatchReason, density, onClearCharacter = { actions.onSelectCharacter(null) })
+    }
+  } else {
+    val (today, earlier) = state.rows.partition { times.isToday(it.activeAt) }
+    group(Res.string.chats_today, today) {
+      ChatListRow(it, it.id == selected, density, times, actions, state.activeQuery)
+    }
+    group(Res.string.chats_earlier, earlier) {
+      ChatListRow(it, it.id == selected, density, times, actions, state.activeQuery)
+    }
+  }
+  if (!state.isSearchingOrFiltering) {
+    item(key = "add") {
+      AddRow(
+        stringResource(Res.string.chats_start_new),
+        actions.onPickCharacter,
+        listMotion().padding(top = GlorianaTheme.spacing.s8).padding(horizontal = drawnBoxInset(density)),
+        density,
+      )
     }
   }
 }
@@ -176,11 +252,18 @@ private fun LazyItemScope.ChatListRow(
   density: ListDensity,
   times: ChatTimes,
   actions: ChatsActions,
+  searchQuery: String,
 ) {
   val avatar = if (density == ListDensity.Pane) AvatarSize.ListPane else AvatarSize.List
+  val colors = GlorianaTheme.colors
+  val title = if (searchQuery.isNotBlank()) {
+    highlightedMatch(row.title, searchQuery, colors.accentText)
+  } else {
+    AnnotatedString(row.title)
+  }
   ListRow(
-    name = row.title,
-    line = row.excerpt.rowLine(),
+    name = title,
+    line = row.displayLine(searchQuery),
     thirdLine = row.status?.rowLine(),
     onClick = { actions.onOpen(row) },
     avatar = { ChatAvatar(row.picture, avatar.side) },
@@ -190,6 +273,26 @@ private fun LazyItemScope.ChatListRow(
     time = times.rowTime(row.activeAt),
     shared = SharedItem.chat(row.id),
   )
+}
+
+@Composable
+private fun ChatRow.displayLine(searchQuery: String): RowLine {
+  val query = searchQuery.trim()
+  val accent = GlorianaTheme.colors.accentText
+  val activeMatch = match
+  if (query.isEmpty() || activeMatch == null) return excerpt.rowLine()
+  return when (activeMatch) {
+    is ChatMatch.Summary -> {
+      val highlightedSnippet = highlightedMatch(summaryMatchSnippet(activeMatch.text, query), query, accent)
+      RowLine.Styled(textWith(Res.string.chats_search_summary_prefix, highlightedSnippet))
+    }
+    is ChatMatch.Character -> if (title.rangeOf(query) == null) {
+      val highlightedName = highlightedMatch(activeMatch.name, query, accent)
+      RowLine.Styled(textWith(Res.string.chats_search_with_character, highlightedName))
+    } else {
+      excerpt.rowLine()
+    }
+  }
 }
 
 @Composable

@@ -39,7 +39,7 @@ private val EntryRole.storedValue: String
     EntryRole.Assistant -> "assistant"
   }
 
-@Entity(tableName = PRESETS_TABLE)
+@Entity(tableName = PRESETS_TABLE, indices = [Index("folderId")])
 internal data class PresetEntity(
   @PrimaryKey val id: Uuid,
   val name: String,
@@ -47,6 +47,7 @@ internal data class PresetEntity(
   val sourceJson: String,
   val position: Long,
   val updatedAt: Long,
+  val folderId: Uuid? = null,
 )
 
 internal sealed interface PresetChildEntity {

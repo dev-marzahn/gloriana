@@ -5,18 +5,22 @@ import dev.marzahn.gloriana.logic.assets.AssetStore
 import dev.marzahn.gloriana.logic.assets.StagedAsset
 import dev.marzahn.gloriana.logic.characters.StagedFiles
 
+internal class StagedFile<T>(val asset: StagedAsset, val value: T)
+
 internal class Staging(private val store: AssetStore) {
   private val writing = mutableListOf<AssetStaging>()
   private val finished = mutableListOf<StagedAsset>()
 
-  fun file(write: (AssetStaging) -> Unit): StagedAsset {
+  fun file(write: (AssetStaging) -> Unit): StagedAsset = fileWithResult(write).asset
+
+  fun <T> fileWithResult(write: (AssetStaging) -> T): StagedFile<T> {
     val staging = store.stage()
     writing += staging
-    staging.use(write)
+    val value = staging.use(write)
     val staged = staging.finish()
     writing -= staging
     finished += staged
-    return staged
+    return StagedFile(staged, value)
   }
 
   fun keep(kept: Collection<StagedAsset>): StagedFiles {

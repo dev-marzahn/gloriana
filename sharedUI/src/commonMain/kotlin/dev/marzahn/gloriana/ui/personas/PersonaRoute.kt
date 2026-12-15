@@ -19,7 +19,7 @@ sealed interface EditedPersona : EditedItem {
 
   data class Stored(override val id: Uuid) : EditedPersona
 
-  data class New(val opening: Opening) : EditedPersona {
+  data class New(val opening: Opening, val targetFolderId: Uuid? = null) : EditedPersona {
     override val id: Uuid get() = opening.id
   }
 }
@@ -28,12 +28,14 @@ sealed interface EditedPersona : EditedItem {
 sealed interface PersonaRoute : ItemPageRoute {
   val avatarId: Uuid
   val from: LibraryPageFrom
+  val folderName: String? get() = null
   override val edited: EditedPersona
 
   @Serializable
   data class Saved(
     val id: Uuid,
     override val from: LibraryPageFrom = LibraryPageFrom.Library,
+    override val folderName: String? = null,
   ) : PersonaRoute, SharedContainerRoute {
     override val avatarId: Uuid get() = id
     override val edited: EditedPersona get() = EditedPersona.Stored(id)
@@ -41,9 +43,13 @@ sealed interface PersonaRoute : ItemPageRoute {
   }
 
   @Serializable
-  data class New(val opening: Opening) : PersonaRoute {
+  data class New(
+    val opening: Opening,
+    val targetFolderId: Uuid? = null,
+    override val folderName: String? = null,
+  ) : PersonaRoute {
     override val avatarId: Uuid get() = opening.id
-    override val edited: EditedPersona get() = EditedPersona.New(opening)
+    override val edited: EditedPersona get() = EditedPersona.New(opening, targetFolderId)
     override val from: LibraryPageFrom get() = LibraryPageFrom.Library
   }
 }
@@ -52,12 +58,12 @@ fun ShellNavigator.openPersonaFromChat(id: Uuid) {
   push(PersonaRoute.Saved(id, LibraryPageFrom.Chat), Destination.Chats)
 }
 
-fun ShellNavigator.pickPersona(id: Uuid) {
-  replaceTop(Destination.Library, PersonaRoute.Saved(id))
+fun ShellNavigator.pickPersona(id: Uuid, folderName: String? = null) {
+  replaceTop(Destination.Library, PersonaRoute.Saved(id, folderName = folderName))
 }
 
-fun ShellNavigator.createPersona(ids: IdFactory) {
-  replaceTop(Destination.Library, PersonaRoute.New(Opening.fresh(ids)))
+fun ShellNavigator.createPersona(ids: IdFactory, folderId: Uuid? = null, folderName: String? = null) {
+  replaceTop(Destination.Library, PersonaRoute.New(Opening.fresh(ids), folderId, folderName))
 }
 
 fun ShellNavigator.shownPersona(): Uuid? =

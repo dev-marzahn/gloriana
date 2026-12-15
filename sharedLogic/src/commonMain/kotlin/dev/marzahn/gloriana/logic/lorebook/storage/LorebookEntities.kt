@@ -1,5 +1,6 @@
 package dev.marzahn.gloriana.logic.lorebook.storage
 
+import androidx.room.ColumnInfo
 import androidx.room.Embedded
 import androidx.room.Entity
 import androidx.room.ForeignKey
@@ -16,6 +17,7 @@ import dev.marzahn.gloriana.logic.lorebook.LorebookTimedState
 import dev.marzahn.gloriana.logic.lorebook.TimedEffect
 import dev.marzahn.gloriana.logic.storage.EntityType
 import dev.marzahn.gloriana.logic.storage.StoredJson
+import dev.marzahn.gloriana.logic.storage.nameSortKey
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlin.uuid.Uuid
@@ -32,7 +34,10 @@ internal val LorebookTimedStatesEntityType = EntityType(LOREBOOK_TIMED_STATES_TA
 
 private val EveryFieldJson = Json(from = StoredJson) { encodeDefaults = true }
 
-@Entity(tableName = LOREBOOKS_TABLE, indices = [Index("createdAt")])
+@Entity(
+  tableName = LOREBOOKS_TABLE,
+  indices = [Index("createdAt"), Index("nameSortKey", "name", "id"), Index("folderId"), Index("favourite")],
+)
 @TypeConverters(LorebookConverters::class)
 internal data class LorebookEntity(
   @PrimaryKey val id: Uuid,
@@ -41,6 +46,10 @@ internal data class LorebookEntity(
   val extra: JsonObject,
   val createdAt: Long,
   val updatedAt: Long,
+  val folderId: Uuid? = null,
+  @ColumnInfo(defaultValue = "0") val favourite: Boolean = false,
+  @ColumnInfo(defaultValue = "''") val tagsText: String = "",
+  @ColumnInfo(defaultValue = "''") val nameSortKey: String = nameSortKey(name),
 )
 
 @Entity(

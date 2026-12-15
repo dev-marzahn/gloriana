@@ -1,18 +1,17 @@
 package dev.marzahn.gloriana.logic.characters
 
-import dev.marzahn.gloriana.logic.assets.isStorageFull
 import dev.marzahn.gloriana.logic.characters.files.asByteSink
 import dev.marzahn.gloriana.logic.characters.files.asByteSource
 import dev.marzahn.gloriana.logic.files.ByteSink
 import dev.marzahn.gloriana.logic.files.ExportContentFailure
 import dev.marzahn.gloriana.logic.files.ExportDestination
-import dev.marzahn.gloriana.logic.files.ExportFailure
 import dev.marzahn.gloriana.logic.files.ExportProblem
 import dev.marzahn.gloriana.logic.files.ExportWrite
 import dev.marzahn.gloriana.logic.files.OpenedFile
 import dev.marzahn.gloriana.logic.files.OpenedSeekableFile
 import dev.marzahn.gloriana.logic.files.SeekableByteSource
 import dev.marzahn.gloriana.logic.files.SeekablePickedFile
+import dev.marzahn.gloriana.logic.files.toExportFailure
 import dev.marzahn.gloriana.logic.storage.writeAtomically
 import java.io.IOException
 import java.nio.ByteBuffer
@@ -67,9 +66,6 @@ class DesktopExportDestination(private val path: Path) : ExportDestination {
   }
 
   private fun IOException.asFailure() = ExportWrite.Failed(
-    ExportProblem(
-      reason = if (isStorageFull()) ExportFailure.StorageFull else ExportFailure.CantWrite,
-      incompleteFileLeft = false,
-    ),
+    ExportProblem(reason = toExportFailure(), incompleteFileLeft = false),
   )
 }

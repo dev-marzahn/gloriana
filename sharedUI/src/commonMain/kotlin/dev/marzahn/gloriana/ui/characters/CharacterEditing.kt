@@ -101,7 +101,7 @@ class CharacterEditing(
 
   private suspend fun write(edited: EditedCharacter, ready: Ready): CharacterSaveResult {
     return when (edited) {
-      is EditedCharacter.New -> saves.create(edited.opening.id, ready.edited, ready.links)
+      is EditedCharacter.New -> saves.create(edited.opening.id, ready.edited, ready.links, edited.targetFolderId)
       is EditedCharacter.Stored -> saves.save(edited.id, ready.loaded, ready.edited, ready.links)
     }
   }

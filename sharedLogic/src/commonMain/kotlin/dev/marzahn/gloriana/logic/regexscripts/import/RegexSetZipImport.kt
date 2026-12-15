@@ -82,28 +82,12 @@ class RegexSetZipImporter internal constructor(
     }
 
   private suspend fun persist(fileName: String, entries: List<RegexZipEntry>): RegexSetZipImportResult {
-    val scripts = mutableListOf<RegexScript>()
-    val skipped = mutableListOf<SkippedRegexZipEntry>()
-    for (entry in entries) {
-      when (entry) {
-        is RegexZipEntry.Skipped -> skipped += SkippedRegexZipEntry(entry.name, entry.reason)
-        is RegexZipEntry.Text -> {
-          val script = (parsedElement(entry.text) as? JsonObject)
-            ?.let { obj -> RegexScriptJson.fromJsonObject(obj, Uuid.NIL) }
-            ?.copy(id = ids.newId())
-          if (script != null) {
-            scripts += script
-          } else {
-            skipped += SkippedRegexZipEntry(entry.name, RegexZipSkipReason.NotARegexScript)
-          }
-        }
-      }
-    }
-    if (scripts.isEmpty()) return RegexSetZipImportResult.NoValidScripts(skipped)
-    val set = RegexSet(id = ids.newId(), name = regexSetNameFromZip(fileName), scripts = scripts)
+    val parsed = parseRegexZipEntries(entries, ids)
+    if (parsed.scripts.isEmpty()) return RegexSetZipImportResult.NoValidScripts(parsed.skipped)
+    val set = RegexSet(id = ids.newId(), name = regexSetNameFromZip(fileName), scripts = parsed.scripts)
     return failingAs(::saveFailure) {
       repository.save(set)
-      RegexSetZipImportResult.Imported(set, skipped)
+      RegexSetZipImportResult.Imported(set, parsed.skipped)
     }
   }
 
@@ -125,4 +109,30 @@ fun regexSetNameFromZip(fileName: String): String {
     trimmed
   }
   return withoutExtension.ifEmpty { trimmed }.ifEmpty { DEFAULT_SET_NAME }
+}
+
+internal data class ParsedRegexZipEntries(
+  val scripts: List<RegexScript>,
+  val skipped: List<SkippedRegexZipEntry>,
+)
+
+internal fun parseRegexZipEntries(entries: List<RegexZipEntry>, ids: IdFactory): ParsedRegexZipEntries {
+  val scripts = mutableListOf<RegexScript>()
+  val skipped = mutableListOf<SkippedRegexZipEntry>()
+  for (entry in entries) {
+    when (entry) {
+      is RegexZipEntry.Skipped -> skipped += SkippedRegexZipEntry(entry.name, entry.reason)
+      is RegexZipEntry.Text -> {
+        val script = (parsedElement(entry.text) as? JsonObject)
+          ?.let { obj -> RegexScriptJson.fromJsonObject(obj, Uuid.NIL) }
+          ?.copy(id = ids.newId())
+        if (script != null) {
+          scripts += script
+        } else {
+          skipped += SkippedRegexZipEntry(entry.name, RegexZipSkipReason.NotARegexScript)
+        }
+      }
+    }
+  }
+  return ParsedRegexZipEntries(scripts, skipped)
 }

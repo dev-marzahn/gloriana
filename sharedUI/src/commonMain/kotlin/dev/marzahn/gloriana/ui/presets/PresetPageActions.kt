@@ -6,4 +6,5 @@ class PresetPageActions(
   val onOpen: (PresetPart) -> Unit,
   val onAddEntry: () -> Unit,
   val onExport: () -> Unit,
+  val onMoveToFolder: () -> Unit,
 )

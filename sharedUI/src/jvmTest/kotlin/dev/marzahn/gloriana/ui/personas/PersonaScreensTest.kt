@@ -80,6 +80,9 @@ import dev.marzahn.gloriana.ui.resources.saving
 import dev.marzahn.gloriana.ui.resources.snack_deleted
 import dev.marzahn.gloriana.ui.resources.snack_made_default_persona
 import dev.marzahn.gloriana.ui.resources.snack_saved
+import dev.marzahn.gloriana.logic.search.PersonaSort
+import dev.marzahn.gloriana.ui.folders.LibraryBrowseState
+import dev.marzahn.gloriana.ui.folders.LibraryFilterState
 import dev.marzahn.gloriana.ui.testing.BackInput
 import dev.marzahn.gloriana.ui.testing.InstallBackInput
 import dev.marzahn.gloriana.ui.testing.LiveLibrary
@@ -162,8 +165,9 @@ class PersonaScreensTest {
   }
 
   private fun ComposeUiTest.type(field: Int, text: String) {
-    waitFor(hasSetTextAction())
-    onAllNodes(hasSetTextAction())[field].performTextReplacement(text)
+    val detailFields = hasSetTextAction() and !hasText("Search ", substring = true)
+    waitFor(detailFields)
+    onAllNodes(detailFields)[field].performTextReplacement(text)
   }
 
   private fun shown(text: String) = hasText(text, substring = true)
@@ -408,7 +412,15 @@ class PersonaScreensTest {
     LiveLibrary.use { library ->
       mainClock.autoAdvance = false
       showAlone(library) {
-        PersonasContent(Listing.Loading, PersonasActions(), RowsShown.None, {}, rememberUnstoredMoves())
+        PersonasContent(
+          Listing.Loading,
+          LibraryBrowseState(LibraryFilterState(PersonaSort.YourOrder)),
+          null,
+          PersonasActions(),
+          RowsShown.None,
+          {},
+          rememberUnstoredMoves(),
+        )
       }
 
       onNode(SemanticsMatcher.keyIsDefined(IsSkeleton)).assertDoesNotExist()

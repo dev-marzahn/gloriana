@@ -59,7 +59,10 @@ class PersonaRepositoryTest {
   @Test
   fun aCreateOrEditWithAnEmptyNameIsRefusedAndWritesNothing() = runTest {
     PersonaLibrary(directory).use { library ->
-      assertEquals(PersonaSaveResult.EmptyName, library.repository.create(Uuid.random(), wren().copy(name = " ")))
+      assertEquals(
+        PersonaSaveResult.EmptyName,
+        library.repository.create(Uuid.random(), wren().copy(name = " "), folderId = null),
+      )
       assertEquals(emptyList(), library.repository.personas().first())
 
       val persona = library.created(wren())
@@ -126,7 +129,7 @@ class PersonaRepositoryTest {
     PersonaLibrary(directory, faults = faults).use { library ->
       faults.failing = PersonaWritePoint.InsertRowWritten
 
-      assertEquals(PersonaSaveResult.Failed, library.repository.create(Uuid.random(), wren()))
+      assertEquals(PersonaSaveResult.Failed, library.repository.create(Uuid.random(), wren(), folderId = null))
 
       assertEquals(emptyList(), library.repository.personas().first())
     }

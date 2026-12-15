@@ -3,6 +3,7 @@ package dev.marzahn.gloriana.ui.settings.tavo
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasScrollToNodeAction
@@ -22,7 +23,7 @@ import dev.marzahn.gloriana.logic.presets.PresetImportFailure
 import dev.marzahn.gloriana.logic.presets.PresetSummary
 import dev.marzahn.gloriana.logic.storage.GlorianaDatabase
 import dev.marzahn.gloriana.logic.storage.MoveResult
-import dev.marzahn.gloriana.logic.tavo.TavoBackupImportState
+import dev.marzahn.gloriana.logic.importing.ImportTaskState
 import dev.marzahn.gloriana.ui.App
 import dev.marzahn.gloriana.ui.characters.CharacterImports
 import dev.marzahn.gloriana.ui.characters.FailedFile
@@ -52,6 +53,7 @@ import dev.marzahn.gloriana.ui.resources.destination_library
 import dev.marzahn.gloriana.ui.resources.destination_settings
 import dev.marzahn.gloriana.ui.resources.library_kind_presets
 import dev.marzahn.gloriana.ui.resources.snack_tavo_timeout
+import dev.marzahn.gloriana.ui.resources.tavo_import_title
 import dev.marzahn.gloriana.ui.testing.LiveLibrary
 import dev.marzahn.gloriana.ui.testing.tapDestination
 import dev.marzahn.gloriana.ui.testing.text
@@ -107,8 +109,11 @@ class TavoReviewBlockersUiTest {
           onAllNodes(hasScrollToNodeAction()).fetchSemanticsNodes().isNotEmpty()
         }
         onAllNodes(hasScrollToNodeAction()).onFirst()
-          .performScrollToNode(hasText("Not while another import runs"))
-        onNodeWithText("Not while another import runs").assertIsDisplayed()
+          .performScrollToNode(hasText(text(Res.string.tavo_import_title)))
+        val notices = onAllNodes(hasText("Not while another import runs"))
+        notices.assertCountEquals(2)
+        notices[0].assertIsDisplayed()
+        notices[1].assertIsDisplayed()
       }
     } finally {
       releasePreset.countDown()
@@ -134,8 +139,11 @@ class TavoReviewBlockersUiTest {
           onAllNodes(hasScrollToNodeAction()).fetchSemanticsNodes().isNotEmpty()
         }
         onAllNodes(hasScrollToNodeAction()).onFirst()
-          .performScrollToNode(hasText("Not while another import runs"))
-        onNodeWithText("Not while another import runs").assertIsDisplayed()
+          .performScrollToNode(hasText(text(Res.string.tavo_import_title)))
+        val notices = onAllNodes(hasText("Not while another import runs"))
+        notices.assertCountEquals(2)
+        notices[0].assertIsDisplayed()
+        notices[1].assertIsDisplayed()
       }
     } finally {
       releaseChar.countDown()
@@ -161,7 +169,7 @@ class TavoReviewBlockersUiTest {
     try {
       val dummy = tempDir.resolve("dummy.json").apply { Files.write(this, byteArrayOf()) }
       assertTrue(tavoCoordinator.start(latchedFile("blocking.tbk", releaseTavo)))
-      assertTrue(tavoCoordinator.state.value is TavoBackupImportState.Running)
+      assertTrue(tavoCoordinator.state.value is ImportTaskState.Running)
 
       assertFalse(characterImports.start(listOf(DesktopPickedFile(dummy))))
       assertTrue(characterImports.state.value.running.isEmpty())
@@ -179,7 +187,7 @@ class TavoReviewBlockersUiTest {
         waitUntil(timeoutMillis = WAIT_MILLIS) {
           onAllNodes(hasText("Import Character Cards")).fetchSemanticsNodes().isNotEmpty()
         }
-        onNodeWithText("Not while another import runs").assertIsDisplayed()
+        assertEquals(3, onAllNodes(hasText("Not while another import runs")).fetchSemanticsNodes().size)
       }
 
       runComposeUiTest {

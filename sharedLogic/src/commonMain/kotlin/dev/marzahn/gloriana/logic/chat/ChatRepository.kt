@@ -22,10 +22,7 @@ class ChatRepository internal constructor(
   private val shippedDefaults: ShippedDefaultsAtStart,
   private val summaryLeftOut: SummaryLeftOutEvents = SummaryLeftOutEvents.None,
 ) {
-  fun chats(): Flow<List<ChatSummary>> =
-    dao.observeList()
-      .map { rows -> rows.map { it.toSummary() }.sortedByDescending { it.activeAt } }
-      .distinctUntilChanged()
+  fun chats(): Flow<List<ChatSummary>> = observeChatSummaries(dao)
 
   internal suspend fun ids(): Set<Uuid> = dao.ids().toSet()
 
@@ -68,6 +65,13 @@ class ChatRepository internal constructor(
     if (removals.delete(chatId)) ChatDeleteResult.Deleted else ChatDeleteResult.Gone
   }
 }
+
+internal fun GlorianaDatabase.observeChatSummaries(): Flow<List<ChatSummary>> = observeChatSummaries(chatDao())
+
+private fun observeChatSummaries(dao: ChatDao): Flow<List<ChatSummary>> =
+  dao.observeList()
+    .map { rows -> rows.map { it.toSummary() }.sortedByDescending { it.activeAt } }
+    .distinctUntilChanged()
 
 internal suspend fun GlorianaDatabase.chatMessagesSnapshot(chatId: Uuid): List<ChatMessage> =
   chatDao().shownMessages(chatId).map { it.toMessage() }

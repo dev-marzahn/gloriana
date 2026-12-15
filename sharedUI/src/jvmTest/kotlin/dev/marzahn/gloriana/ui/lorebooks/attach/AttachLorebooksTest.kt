@@ -68,7 +68,10 @@ private const val WAIT_MILLIS = 10_000L
 class AttachLorebooksTest {
   private fun LiveLibrary.createdLorebook(name: String): Uuid = runBlocking {
     val id = Uuid.random()
-    val created = koin.get<LorebookRepository>().create(Lorebook(id, name, global = false, entries = emptyList()))
+    val created = koin.get<LorebookRepository>().create(
+      Lorebook(id, name, global = false, entries = emptyList()),
+      folderId = null,
+    )
     assertEquals(LorebookSaveResult.Saved(id), created)
     id
   }

@@ -9,6 +9,8 @@ import dev.marzahn.gloriana.logic.connection.ConnectionRead
 import dev.marzahn.gloriana.logic.connection.ConnectionRepository
 import dev.marzahn.gloriana.logic.connection.ConnectionTokenFactors
 import dev.marzahn.gloriana.logic.connection.api.SecretsCheck
+import dev.marzahn.gloriana.logic.library.LibraryItemKind
+import dev.marzahn.gloriana.logic.lorebook.ChatCast
 import dev.marzahn.gloriana.logic.lorebook.LorebookRepository
 import dev.marzahn.gloriana.logic.lorebook.LorebookTimedStates
 import dev.marzahn.gloriana.logic.personas.PersonaPrompts
@@ -18,6 +20,7 @@ import dev.marzahn.gloriana.logic.presets.StoredPreset
 import dev.marzahn.gloriana.logic.prompt.PromptSource
 import dev.marzahn.gloriana.logic.prompt.PromptTarget
 import dev.marzahn.gloriana.logic.regexscripts.ChatRegexScripts
+import dev.marzahn.gloriana.logic.tags.TagRepository
 import dev.marzahn.gloriana.logic.tokens.TokenFactor
 import kotlinx.coroutines.flow.first
 import kotlin.uuid.Uuid
@@ -49,6 +52,7 @@ internal class ReplyPreparation(
   private val lorebooks: LorebookRepository,
   private val timedStates: LorebookTimedStates,
   private val regexScripts: ChatRegexScripts,
+  private val tags: TagRepository,
 ) {
   suspend fun prepare(chatId: Uuid): Preparation =
     chats.chat(chatId).first()?.let { prepared(it) } ?: Preparation.Refused(ReplyStartResult.ChatGone)
@@ -77,7 +81,7 @@ internal class ReplyPreparation(
             preset.preset.content,
             lorebooks.lorebooksForChat(chat.id),
             timedStates.of(chat.id),
-            chat.characterIds.toSet(),
+            chatCast(chat.characterIds),
             regexScripts = regexScripts.forChat(chat.id),
           ),
           preset.preset,
@@ -87,6 +91,11 @@ internal class ReplyPreparation(
       )
     }
   }
+
+  private suspend fun chatCast(characterIds: List<Uuid>): ChatCast = ChatCast.of(
+    characterIds = characterIds.toSet(),
+    tagNames = characterIds.flatMap { tags.currentTagsOf(LibraryItemKind.Character, it) }.map { it.name },
+  )
 
   private suspend fun withKeysOpen(material: ReplyMaterial): Preparation =
     secrets.refusal(material.connection)

@@ -80,6 +80,9 @@ import dev.marzahn.gloriana.ui.resources.more_for
 import dev.marzahn.gloriana.ui.resources.not_saved_storage
 import dev.marzahn.gloriana.ui.resources.not_saved_yet
 import dev.marzahn.gloriana.ui.resources.retry
+import dev.marzahn.gloriana.logic.search.LorebookSort
+import dev.marzahn.gloriana.ui.folders.LibraryBrowseState
+import dev.marzahn.gloriana.ui.folders.LibraryFilterState
 import dev.marzahn.gloriana.ui.state.SaveFailure
 import dev.marzahn.gloriana.ui.testing.LiveLibrary
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
@@ -155,7 +158,13 @@ class LorebookScreensTest {
   }
 
   private fun ComposeUiTest.showList(library: LiveLibrary, listing: Listing<ListedLorebook>, width: Dp = PHONE) =
-    showAlone(library, width) { LorebooksContent(listing, LorebooksActions(), RowsShown.None, {}) }
+    showAlone(library, width) {
+      val browse = LibraryBrowseState(
+        LibraryFilterState(LorebookSort.NewestFirst),
+        totalItems = (listing as? Listing.Loaded)?.items?.size ?: 0,
+      )
+      LorebooksContent(listing, browse, null, LorebooksActions(), RowsShown.None, {})
+    }
 
   private fun ComposeUiTest.showPage(
     library: LiveLibrary,
@@ -228,7 +237,7 @@ class LorebookScreensTest {
   }
 
   private fun LiveLibrary.stored(lorebook: Lorebook) =
-    assertIs<LorebookSaveResult.Saved>(runBlocking { koin.get<LorebookRepository>().create(lorebook) })
+    assertIs<LorebookSaveResult.Saved>(runBlocking { koin.get<LorebookRepository>().create(lorebook, folderId = null) })
 
   @Test
   fun `expanded width with nothing picked asks to pick a Lorebook, and a tapped row opens beside the list`() =
@@ -341,8 +350,11 @@ class LorebookScreensTest {
       showPage(library, stored(harbor), LorebookPageActions(onIntent = { intents += it }))
       val docks = harbor.entries.single { it.fields.comment == "Docks" }
 
-      onNode(hasContentDescription(text(Res.string.lorebook_entry_on_for, "Tides"))).assertIsOn()
-      onNode(hasContentDescription(text(Res.string.lorebook_entry_on_for, "Docks"))).assertIsOff().performClick()
+      onNode(hasContentDescription(text(Res.string.lorebook_entry_on_for, "Tides"))).performScrollTo().assertIsOn()
+      onNode(hasContentDescription(text(Res.string.lorebook_entry_on_for, "Docks")))
+        .performScrollTo()
+        .assertIsOff()
+        .performClick()
 
       assertEquals(listOf<LorebookIntent>(LorebookIntent.Edit(LorebookEdit.SetEntryOn(docks.id, true))), intents)
     }
@@ -424,7 +436,15 @@ class LorebookScreensTest {
       val actions = LorebooksActions(onExport = { exported = it })
       val listing = Listing.Loaded(listOf(listed(harbor)), null)
       showAlone(library) {
-        LorebooksContent(listing, actions, RowsShown.None, {}, exports = mapOf(harbor.id to exportFailed))
+        LorebooksContent(
+          listing,
+          LibraryBrowseState(LibraryFilterState(LorebookSort.NewestFirst), totalItems = 1),
+          null,
+          actions,
+          RowsShown.None,
+          {},
+          exports = mapOf(harbor.id to exportFailed),
+        )
       }
 
       onNodeWithText(text(Res.string.export_again)).performClick()
@@ -437,7 +457,7 @@ class LorebookScreensTest {
     LiveLibrary.use { library ->
       val repository = library.koin.get<LorebookRepository>()
       val id = UuidV7IdFactory.newId()
-      assertIs<LorebookSaveResult.Saved>(runBlocking { repository.create(harbor.copy(id = id)) })
+      assertIs<LorebookSaveResult.Saved>(runBlocking { repository.create(harbor.copy(id = id), folderId = null) })
       val target = Files.createTempFile("lorebook", ".json")
 
       library.koin.get<LorebookExports>().start(id, SaveTarget(DesktopExportDestination(target), "Old Harbor.json"))

@@ -1,5 +1,6 @@
 package dev.marzahn.gloriana.logic.characters
 
+import dev.marzahn.gloriana.logic.files.ExportContentFailure
 import dev.marzahn.gloriana.logic.files.ExportFailure
 import dev.marzahn.gloriana.logic.files.ExportProblem
 import dev.marzahn.gloriana.logic.files.ExportWrite
@@ -64,5 +65,21 @@ class DesktopCardFilesTest {
     val write = DesktopExportDestination(target).write { }
 
     assertEquals(ExportWrite.Failed(ExportProblem(ExportFailure.CantWrite, incompleteFileLeft = false)), write)
+  }
+
+  @Test
+  fun anExportContentFailureLeavesNoFile() {
+    val target = directory.resolve("out.png")
+
+    val write = DesktopExportDestination(target).write { sink ->
+      sink.write(byteArrayOf(1), 0, 1)
+      throw ExportContentFailure(ExportFailure.StoredFileUnreadable, IOException("missing"))
+    }
+
+    assertEquals(
+      ExportWrite.Failed(ExportProblem(ExportFailure.StoredFileUnreadable, incompleteFileLeft = false)),
+      write,
+    )
+    assertEquals(emptyList(), directory.toFile().list().orEmpty().toList())
   }
 }

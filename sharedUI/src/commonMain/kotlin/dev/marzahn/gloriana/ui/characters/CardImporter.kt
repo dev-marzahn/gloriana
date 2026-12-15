@@ -13,6 +13,7 @@ interface CardImporter {
     files: List<PickedFile>,
     alreadyInLibrary: AlreadyInLibraryQuestion,
     listener: ImportStatusListener,
+    folderId: Uuid? = null,
   ): List<FileImportResult>
 
   suspend fun nameOf(id: Uuid): String?
@@ -23,7 +24,8 @@ class RepositoryCardImporter(private val repository: CharacterRepository) : Card
     files: List<PickedFile>,
     alreadyInLibrary: AlreadyInLibraryQuestion,
     listener: ImportStatusListener,
-  ): List<FileImportResult> = repository.import(files, alreadyInLibrary, listener)
+    folderId: Uuid?,
+  ): List<FileImportResult> = repository.import(files, alreadyInLibrary, folderId, listener)
 
   override suspend fun nameOf(id: Uuid): String? = repository.storedCharacter(id).first()?.name
 }

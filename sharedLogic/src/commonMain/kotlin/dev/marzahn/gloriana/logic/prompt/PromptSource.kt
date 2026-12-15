@@ -8,6 +8,7 @@ import dev.marzahn.gloriana.logic.connection.ConnectionFields
 import dev.marzahn.gloriana.logic.connection.api.PromptSection
 import dev.marzahn.gloriana.logic.connection.promptBudget
 import dev.marzahn.gloriana.logic.lorebook.AppliedLorebook
+import dev.marzahn.gloriana.logic.lorebook.ChatCast
 import dev.marzahn.gloriana.logic.lorebook.LorebookTimedState
 import dev.marzahn.gloriana.logic.lorebook.activation.FailedKey
 import dev.marzahn.gloriana.logic.lorebook.activation.FiredEntry
@@ -60,7 +61,7 @@ data class PromptSource(
   val preset: PresetContent,
   val lorebooks: List<AppliedLorebook>,
   val timedStates: List<LorebookTimedState> = emptyList(),
-  val chatCharacters: Set<Uuid>,
+  val cast: ChatCast,
   val summary: PromptSummary = PromptSummary.None,
   val regexScripts: List<RegexScript> = emptyList(),
 ) {
@@ -188,7 +189,13 @@ class PromptAssembly(private val counter: TokenCounter, private val ejs: EjsRend
     val (activation, gathering, regexErrors) = ejs.forGeneration(context).use { generation ->
       val rendering = FieldRendering(source, generation, session, macros)
       val scan = LoreScan.of(verbatim, source.character, source.persona) { rendering.scanned(it).text }
-      val turn = LoreTurn.of(messages, ask.generationType, moment.seed, source.timedStates, source.chatCharacters)
+      val turn = LoreTurn.of(
+        messages,
+        ask.generationType,
+        moment.seed,
+        source.timedStates,
+        source.cast,
+      )
       val lore =
         LorebookActivation(expandKey = { it.expandMacros(macros) }, regex = generation::regex, render = rendering)
       val activation = lore.activate(scan, source.lorebooks, budget, turn)

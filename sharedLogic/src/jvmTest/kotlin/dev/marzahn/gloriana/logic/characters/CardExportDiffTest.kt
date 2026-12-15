@@ -16,22 +16,21 @@ class CardExportDiffTest {
 
   @TestFactory
   fun everySingleCardExportsWithEveryFieldOfItsSource() = ImporterCorpus.singleCards.flatMap { file ->
-    Container.entries.map { container ->
-      DynamicTest.dynamicTest("${file.name} as ${container.name}") {
+    CardFormat.entries.map { format ->
+      DynamicTest.dynamicTest("${file.name} as ${format.name}") {
         CharacterLibrary(Files.createTempDirectory(directory, "library")).use { library ->
           runTest {
             val character = library.importedCharacter(file)
-            val format = if (container == Container.Png) CardFormat.Png else CardFormat.Json
             val (_, exported) = library.export(character.id, format)
-            val written = when (container) {
-              Container.Png -> CardSources.pngCard(exported)
-              Container.Json -> Json.parseToJsonElement(exported.decodeToString()).jsonObject
+            val written = when (format) {
+              CardFormat.Png -> CardSources.pngCard(exported)
+              CardFormat.Json -> Json.parseToJsonElement(exported.decodeToString()).jsonObject
             }
 
-            val sourceHoldsFiles = !file.name.endsWith(".json")
+            val sourceHoldsFiles = character.avatar != null
             assertEquals(
               emptyList(),
-              CardDiff.differences(CardSources.cardJson(file), written, sourceHoldsFiles, container),
+              CardDiff.differences(CardSources.cardJson(file), written, sourceHoldsFiles, format),
             )
           }
         }

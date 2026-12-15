@@ -10,10 +10,17 @@
     </plurals>
     <string name="task_import_title">Importing Character Cards</string>
     <string name="task_tavo_import_title">Importing a Tavo backup</string>
+    <string name="task_bulk_import_title">Importing %1$s</string>
+    <string name="task_bulk_import_reading">Reading %1$s…</string>
     <string name="task_import_progress">%1$d of %2$d</string>
+    <string name="task_bulk_import_progress">%1$d of %2$d files</string>
     <plurals name="task_import_progress_and_replies">
         <item quantity="one">%1$d of %2$d, and a reply is being written</item>
         <item quantity="other">%1$d of %2$d, and replies in %3$d chats</item>
+    </plurals>
+    <plurals name="task_bulk_import_progress_and_replies">
+        <item quantity="one">%1$d of %2$d files, and a reply is being written</item>
+        <item quantity="other">%1$d of %2$d files, and replies in %3$d chats</item>
     </plurals>
     <string name="task_import_needs_answer_title">An import needs your answer</string>
 </resources>

@@ -15,6 +15,9 @@ import dev.marzahn.gloriana.logic.characters.Character
 import dev.marzahn.gloriana.ui.components.FullScreenAvatar
 import dev.marzahn.gloriana.ui.files.proposedFileName
 import dev.marzahn.gloriana.ui.files.rememberFileSaver
+import dev.marzahn.gloriana.ui.folders.FolderMoveItem
+import dev.marzahn.gloriana.ui.folders.ItemFolderMoveOverlays
+import dev.marzahn.gloriana.ui.folders.ItemFolderMover
 import dev.marzahn.gloriana.ui.itempages.ItemPageEffects
 import dev.marzahn.gloriana.ui.itempages.NewItemLeaveCopy
 import dev.marzahn.gloriana.ui.itempages.NewItemMessage
@@ -54,6 +57,10 @@ fun CharacterScreen(
   }
   PageEffects(route, focus, viewModel.focus, viewModel.closeRequests)
   val state by viewModel.state.collectAsStateWithLifecycle()
+  val knownTags by viewModel.knownTags.collectAsStateWithLifecycle()
+  val isFavourite by viewModel.isFavourite.collectAsStateWithLifecycle()
+  val currentFolderId by viewModel.currentFolderId.collectAsStateWithLifecycle()
+  val favouriteAnnouncement by viewModel.favouriteAnnouncement.collectAsStateWithLifecycle()
   val shown = state as? CharacterPageState.Shown
   ItemPageEffects(
     destination = route.from.destination,
@@ -68,32 +75,99 @@ fun CharacterScreen(
   )
   var exporting by rememberSaveable { mutableStateOf(false) }
   var enlarged by rememberSaveable { mutableStateOf(false) }
-  val exportCard = rememberCardExport(exports, storedId)
-  val actions = PageActions(
+  var movingToFolder by rememberSaveable { mutableStateOf(false) }
+  val actions = characterPageActions(
+    viewModel,
+    exports,
+    storedId,
+    shown,
     onBack = { navigator.pop(route.from.destination) },
-    onRetry = viewModel::retry,
-    onReloadUnreadPage = viewModel::reloadUnreadPage,
     onExport = { exporting = true },
-    onDismissExportNote = { storedId?.let(exports.runs::dismiss) },
     onAvatar = { enlarged = true },
-    onDelete = { storedId?.let(viewModel.deletion::ask) },
-    onSave = viewModel::save,
-    onEdit = viewModel::edit,
-    onAddGreeting = viewModel::addGreeting,
-    onPickAvatar = viewModel::pickAvatar,
+    onMoveToFolder = { movingToFolder = true },
   )
-  CharacterContent(state, actions, modifier, route.from, focus)
+  CharacterContent(
+    state, actions, modifier, route.from, focus, route.folderName, knownTags, isFavourite, favouriteAnnouncement,
+  )
   PageDeleteSheet(state, viewModel.deletion)
+  CharacterPageOverlays(
+    shown,
+    currentFolderId,
+    viewModel.folders,
+    exports,
+    storedId,
+    exporting,
+    onDismissExport = { exporting = false },
+    movingToFolder,
+    onDismissMove = { movingToFolder = false },
+    enlarged,
+    onDismissAvatar = { enlarged = false },
+  )
+}
+
+private fun characterPageActions(
+  viewModel: CharacterViewModel,
+  exports: CharacterExports,
+  storedId: Uuid?,
+  shown: CharacterPageState.Shown?,
+  onBack: () -> Unit,
+  onExport: () -> Unit,
+  onAvatar: () -> Unit,
+  onMoveToFolder: () -> Unit,
+) = PageActions(
+  onBack = onBack,
+  onRetry = viewModel::retry,
+  onReloadUnreadPage = viewModel::reloadUnreadPage,
+  onExport = onExport,
+  onDismissExportNote = { storedId?.let(exports.runs::dismiss) },
+  onAvatar = onAvatar,
+  onDelete = { storedId?.let(viewModel.deletion::ask) },
+  onSave = viewModel::save,
+  onEdit = viewModel::edit,
+  onAddGreeting = viewModel::addGreeting,
+  onPickAvatar = viewModel::pickAvatar,
+  onToggleFavourite = {
+    shown?.stored?.character?.let { viewModel.toggleFavourite(it.id, it.fields.name) }
+  },
+  onMoveToFolder = onMoveToFolder,
+)
+
+@Composable
+private fun CharacterPageOverlays(
+  shown: CharacterPageState.Shown?,
+  currentFolderId: Uuid?,
+  folders: ItemFolderMover,
+  exports: CharacterExports,
+  storedId: Uuid?,
+  exporting: Boolean,
+  onDismissExport: () -> Unit,
+  movingToFolder: Boolean,
+  onDismissMove: () -> Unit,
+  enlarged: Boolean,
+  onDismissAvatar: () -> Unit,
+) {
+  val exportCard = rememberCardExport(exports, storedId)
   shown?.stored?.character?.let { character ->
     if (exporting) {
-      ExportSheet(character, onChoose = { format ->
-        exporting = false
-        exportCard(character, format)
-      }, onDismiss = { exporting = false })
+      ExportSheet(
+        character,
+        onChoose = { format ->
+          onDismissExport()
+          exportCard(character, format)
+        },
+        onDismiss = onDismissExport,
+      )
     }
+    ItemFolderMoveOverlays(
+      item = FolderMoveItem(character.id, character.fields.name),
+      currentFolderId = currentFolderId,
+      mover = folders,
+      movingToFolder = movingToFolder,
+      onDismissMove = onDismissMove,
+    )
   }
   val path = shown?.avatarPath
-  if (enlarged && path != null) FullScreenAvatar(shown.copy.name, path) { enlarged = false }
+  if (enlarged && path != null) FullScreenAvatar(shown.copy.name, path, onDismissAvatar)
 }
 
 @Composable

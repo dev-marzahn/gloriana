@@ -73,7 +73,9 @@ internal class AssetStore(libraryDirectory: LibraryDirectory) : AssetFiles {
 
   fun stagingFiles(): List<StoredStagingFile> = storeIo {
     if (!Files.isDirectory(staging)) return@storeIo emptyList()
-    staging.listDirectoryEntries().map { StoredStagingFile(it, it.getLastModifiedTime().toMillis()) }
+    staging.listDirectoryEntries()
+      .filter { it.isRegularFile() }
+      .map { StoredStagingFile(it, it.getLastModifiedTime().toMillis()) }
   }
 
   fun delete(hash: AssetHash) = storeIo { Files.deleteIfExists(fileOf(hash)) }

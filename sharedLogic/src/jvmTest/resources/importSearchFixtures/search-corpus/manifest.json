@@ -1,0 +1,1190 @@
+{
+  "counts": {
+    "spotlightCharacters": 10,
+    "fillerCharacters": 1000,
+    "totalCharacters": 1010,
+    "personas": 30,
+    "lorebooks": 30,
+    "spotlightChats": 8,
+    "fillerChats": 200,
+    "totalChats": 208,
+    "fillerChatsWithSummary": 140,
+    "fillerChatsWithoutSummary": 60
+  },
+  "fillerEmbeddedLorebook": {
+    "every": 25,
+    "namePrefix": "Embedded Codex ",
+    "contentPrefix": "Codex note "
+  },
+  "folders": [
+    {
+      "path": "Stories",
+      "parent": null
+    },
+    {
+      "path": "Stories/Fantasy",
+      "parent": "Stories"
+    },
+    {
+      "path": "Stories/Maritime",
+      "parent": "Stories"
+    },
+    {
+      "path": "Archive",
+      "parent": null
+    }
+  ],
+  "spotlightCharacters": [
+    {
+      "name": "Kestrel Vance",
+      "creator": "halcyon-atelier",
+      "description": "An airship rigger who charts monsoon thermals above the caldera.",
+      "creatorNotes": "Built for slow-burn skyward expedition scenes with quartzlamp instruments.",
+      "tags": [
+        "aviation",
+        "expedition",
+        "Harbor"
+      ],
+      "embeddedLorebook": "Monsoon Atlas",
+      "folder": "Stories/Fantasy",
+      "favourite": true,
+      "addedOrder": 1
+    },
+    {
+      "name": "Kestrel Thorne",
+      "creator": "northwind-press",
+      "description": "A winter ranger tending cedar cairns along the frozen pass.",
+      "creatorNotes": "Prefers sparse dialogue and frostline imagery.",
+      "tags": [
+        "winter",
+        "ranger"
+      ],
+      "embeddedLorebook": null,
+      "folder": "Stories/Fantasy",
+      "favourite": false,
+      "addedOrder": 2
+    },
+    {
+      "name": "Maren Solberg",
+      "creator": "fjord-works",
+      "description": "A hydrographer mapping kelp forests with a copper bathysphere.",
+      "creatorNotes": "Include tidal tables and seafoam notes.",
+      "tags": [
+        "maritime",
+        "expedition"
+      ],
+      "embeddedLorebook": "Kelp Soundings",
+      "folder": "Stories/Maritime",
+      "favourite": true,
+      "addedOrder": 3
+    },
+    {
+      "name": "Orin Bellweather",
+      "creator": "halcyon-atelier",
+      "description": "Clockmaker repairing brass astrolabes in a flooded conservatory.",
+      "creatorNotes": "Best paired with archival mysteries.",
+      "tags": [
+        "clockwork",
+        "mystery"
+      ],
+      "embeddedLorebook": null,
+      "folder": "Stories",
+      "favourite": false,
+      "addedOrder": 4
+    },
+    {
+      "name": "Sable AND OR NOT",
+      "creator": "syntax-guild",
+      "description": "Tests FTS operators NEAR -quote: (parentheses) safely without errors.",
+      "creatorNotes": "Operator safety probe with \"quoted\" tokens.",
+      "tags": [
+        "syntax"
+      ],
+      "embeddedLorebook": null,
+      "folder": "Archive",
+      "favourite": false,
+      "addedOrder": 5
+    },
+    {
+      "name": "星野葵",
+      "creator": "月光堂",
+      "description": "古い港の天文台で潮汐と星座を記録する観測員。",
+      "creatorNotes": "青い灯台の物語に合わせた静かな語り口。",
+      "tags": [
+        "astronomy",
+        "cjk"
+      ],
+      "embeddedLorebook": "星図覚書",
+      "folder": "Stories/Maritime",
+      "favourite": true,
+      "addedOrder": 6
+    },
+    {
+      "name": "月島蓮",
+      "creator": "海辺工房",
+      "description": "霧深い運河で古書を修復する製本職人。",
+      "creatorNotes": "落ち着いた会話向け。",
+      "tags": [
+        "books",
+        "cjk"
+      ],
+      "embeddedLorebook": null,
+      "folder": "Archive",
+      "favourite": false,
+      "addedOrder": 7
+    },
+    {
+      "name": "霧雨真白",
+      "creator": "月光堂",
+      "description": "山間の茶室で雨音を聞きながら客を迎える店主。",
+      "creatorNotes": "季節の移ろいを描く。",
+      "tags": [
+        "tea",
+        "cjk"
+      ],
+      "embeddedLorebook": null,
+      "folder": "Stories",
+      "favourite": false,
+      "addedOrder": 8
+    },
+    {
+      "name": "Talia Vesper",
+      "creator": "lantern-house",
+      "description": "Apothecary distilling night-blooming saffron near the viaduct.",
+      "creatorNotes": "Keep botanical terms accurate.",
+      "tags": [
+        "botany",
+        "aviation"
+      ],
+      "embeddedLorebook": "Saffron Compendium",
+      "folder": "Stories/Fantasy",
+      "favourite": false,
+      "addedOrder": 9
+    },
+    {
+      "name": "Élodie Marais",
+      "creator": "atelier-claire",
+      "description": "A café violinist restoring antique metronomes beside the canal.",
+      "creatorNotes": "Diacritic folding check for cafe and elodie.",
+      "tags": [
+        "music",
+        "maritime"
+      ],
+      "embeddedLorebook": null,
+      "folder": null,
+      "favourite": true,
+      "addedOrder": 10
+    }
+  ],
+  "personas": [
+    {
+      "name": "Avery Lind",
+      "avatarFile": "search-persona-01.png",
+      "title": "Surveyor",
+      "description": "Field surveyor carrying a collapsible brass level and linen maps.",
+      "tags": [
+        "harbor",
+        "fieldwork"
+      ],
+      "folder": "Stories/Maritime",
+      "favourite": true
+    },
+    {
+      "name": "Nadia Okafor",
+      "avatarFile": "search-persona-02.png",
+      "title": "Archivist",
+      "description": "Reads weathered parchment ledgers by tallow light.",
+      "tags": [
+        "archival"
+      ],
+      "folder": "Stories",
+      "favourite": false
+    },
+    {
+      "name": "蒼井湊",
+      "avatarFile": "search-persona-03.png",
+      "title": "航海士",
+      "description": "港町を巡る若い航海士。",
+      "tags": [
+        "cjk"
+      ],
+      "folder": "Stories/Maritime",
+      "favourite": true
+    },
+    {
+      "name": "Traveller 04",
+      "avatarFile": "search-persona-04.png",
+      "title": "Role 4",
+      "description": "Synthetic persona description 4 for search pagination.",
+      "tags": [
+        "companion"
+      ],
+      "folder": "Archive",
+      "favourite": false
+    },
+    {
+      "name": "Traveller 05",
+      "avatarFile": "search-persona-05.png",
+      "title": "Role 5",
+      "description": "Synthetic persona description 5 for search pagination.",
+      "tags": [
+        "wanderer"
+      ],
+      "folder": "Archive",
+      "favourite": false
+    },
+    {
+      "name": "Traveller 06",
+      "avatarFile": "search-persona-06.png",
+      "title": "Role 6",
+      "description": "Synthetic persona description 6 for search pagination.",
+      "tags": [
+        "companion"
+      ],
+      "folder": "Archive",
+      "favourite": false
+    },
+    {
+      "name": "Traveller 07",
+      "avatarFile": "search-persona-07.png",
+      "title": "Role 7",
+      "description": "Synthetic persona description 7 for search pagination.",
+      "tags": [
+        "wanderer"
+      ],
+      "folder": "Archive",
+      "favourite": true
+    },
+    {
+      "name": "Traveller 08",
+      "avatarFile": "search-persona-08.png",
+      "title": "Role 8",
+      "description": "Synthetic persona description 8 for search pagination.",
+      "tags": [
+        "companion"
+      ],
+      "folder": "Archive",
+      "favourite": false
+    },
+    {
+      "name": "Traveller 09",
+      "avatarFile": "search-persona-09.png",
+      "title": "Role 9",
+      "description": "Synthetic persona description 9 for search pagination.",
+      "tags": [
+        "wanderer"
+      ],
+      "folder": null,
+      "favourite": false
+    },
+    {
+      "name": "Traveller 10",
+      "avatarFile": "search-persona-10.png",
+      "title": "Role 10",
+      "description": "Synthetic persona description 10 for search pagination.",
+      "tags": [
+        "companion"
+      ],
+      "folder": null,
+      "favourite": false
+    },
+    {
+      "name": "Traveller 11",
+      "avatarFile": "search-persona-11.png",
+      "title": "Role 11",
+      "description": "Synthetic persona description 11 for search pagination.",
+      "tags": [
+        "wanderer"
+      ],
+      "folder": null,
+      "favourite": false
+    },
+    {
+      "name": "Traveller 12",
+      "avatarFile": "search-persona-12.png",
+      "title": "Role 12",
+      "description": "Synthetic persona description 12 for search pagination.",
+      "tags": [
+        "companion"
+      ],
+      "folder": null,
+      "favourite": false
+    },
+    {
+      "name": "Traveller 13",
+      "avatarFile": "search-persona-13.png",
+      "title": "Role 13",
+      "description": "Synthetic persona description 13 for search pagination.",
+      "tags": [
+        "wanderer"
+      ],
+      "folder": null,
+      "favourite": false
+    },
+    {
+      "name": "Traveller 14",
+      "avatarFile": "search-persona-14.png",
+      "title": "Role 14",
+      "description": "Synthetic persona description 14 for search pagination.",
+      "tags": [
+        "companion"
+      ],
+      "folder": null,
+      "favourite": true
+    },
+    {
+      "name": "Traveller 15",
+      "avatarFile": "search-persona-15.png",
+      "title": "Role 15",
+      "description": "Synthetic persona description 15 for search pagination.",
+      "tags": [
+        "wanderer"
+      ],
+      "folder": null,
+      "favourite": false
+    },
+    {
+      "name": "Traveller 16",
+      "avatarFile": "search-persona-16.png",
+      "title": "Role 16",
+      "description": "Synthetic persona description 16 for search pagination.",
+      "tags": [
+        "companion"
+      ],
+      "folder": null,
+      "favourite": false
+    },
+    {
+      "name": "Traveller 17",
+      "avatarFile": "search-persona-17.png",
+      "title": "Role 17",
+      "description": "Synthetic persona description 17 for search pagination.",
+      "tags": [
+        "wanderer"
+      ],
+      "folder": null,
+      "favourite": false
+    },
+    {
+      "name": "Traveller 18",
+      "avatarFile": "search-persona-18.png",
+      "title": "Role 18",
+      "description": "Synthetic persona description 18 for search pagination.",
+      "tags": [
+        "companion"
+      ],
+      "folder": null,
+      "favourite": false
+    },
+    {
+      "name": "Traveller 19",
+      "avatarFile": "search-persona-19.png",
+      "title": "Role 19",
+      "description": "Synthetic persona description 19 for search pagination.",
+      "tags": [
+        "wanderer"
+      ],
+      "folder": null,
+      "favourite": false
+    },
+    {
+      "name": "Traveller 20",
+      "avatarFile": "search-persona-20.png",
+      "title": "Role 20",
+      "description": "Synthetic persona description 20 for search pagination.",
+      "tags": [
+        "companion"
+      ],
+      "folder": null,
+      "favourite": false
+    },
+    {
+      "name": "Traveller 21",
+      "avatarFile": "search-persona-21.png",
+      "title": "Role 21",
+      "description": "Synthetic persona description 21 for search pagination.",
+      "tags": [
+        "wanderer"
+      ],
+      "folder": null,
+      "favourite": true
+    },
+    {
+      "name": "Traveller 22",
+      "avatarFile": "search-persona-22.png",
+      "title": "Role 22",
+      "description": "Synthetic persona description 22 for search pagination.",
+      "tags": [
+        "companion"
+      ],
+      "folder": null,
+      "favourite": false
+    },
+    {
+      "name": "Traveller 23",
+      "avatarFile": "search-persona-23.png",
+      "title": "Role 23",
+      "description": "Synthetic persona description 23 for search pagination.",
+      "tags": [
+        "wanderer"
+      ],
+      "folder": null,
+      "favourite": false
+    },
+    {
+      "name": "Traveller 24",
+      "avatarFile": "search-persona-24.png",
+      "title": "Role 24",
+      "description": "Synthetic persona description 24 for search pagination.",
+      "tags": [
+        "companion"
+      ],
+      "folder": null,
+      "favourite": false
+    },
+    {
+      "name": "Traveller 25",
+      "avatarFile": "search-persona-25.png",
+      "title": "Role 25",
+      "description": "Synthetic persona description 25 for search pagination.",
+      "tags": [
+        "wanderer"
+      ],
+      "folder": null,
+      "favourite": false
+    },
+    {
+      "name": "Traveller 26",
+      "avatarFile": "search-persona-26.png",
+      "title": "Role 26",
+      "description": "Synthetic persona description 26 for search pagination.",
+      "tags": [
+        "companion"
+      ],
+      "folder": null,
+      "favourite": false
+    },
+    {
+      "name": "Traveller 27",
+      "avatarFile": "search-persona-27.png",
+      "title": "Role 27",
+      "description": "Synthetic persona description 27 for search pagination.",
+      "tags": [
+        "wanderer"
+      ],
+      "folder": null,
+      "favourite": false
+    },
+    {
+      "name": "Traveller 28",
+      "avatarFile": "search-persona-28.png",
+      "title": "Role 28",
+      "description": "Synthetic persona description 28 for search pagination.",
+      "tags": [
+        "companion"
+      ],
+      "folder": null,
+      "favourite": true
+    },
+    {
+      "name": "Traveller 29",
+      "avatarFile": "search-persona-29.png",
+      "title": "Role 29",
+      "description": "Synthetic persona description 29 for search pagination.",
+      "tags": [
+        "wanderer"
+      ],
+      "folder": null,
+      "favourite": false
+    },
+    {
+      "name": "Traveller 30",
+      "avatarFile": "search-persona-30.png",
+      "title": "Role 30",
+      "description": "Synthetic persona description 30 for search pagination.",
+      "tags": [
+        "companion"
+      ],
+      "folder": null,
+      "favourite": false
+    }
+  ],
+  "lorebooks": [
+    {
+      "name": "Caldera Wind Charts",
+      "file": "CalderaWindCharts.json",
+      "key": "caldera",
+      "content": "Thermal updrafts rise from the obsidian caldera each noon.",
+      "tags": [
+        "aviation",
+        "expedition"
+      ],
+      "folder": "Stories/Fantasy",
+      "favourite": true
+    },
+    {
+      "name": "Tidal Bell Signals",
+      "file": "TidalBellSignals.json",
+      "key": "bellsignal",
+      "content": "Three strokes warn of a spring bore entering the estuary.",
+      "tags": [
+        "maritime"
+      ],
+      "folder": "Stories/Maritime",
+      "favourite": false
+    },
+    {
+      "name": "星海航路録",
+      "file": "StarSeaRoutes.json",
+      "key": "星海",
+      "content": "冬の星海航路は北の灯台を目印に進む。",
+      "tags": [
+        "cjk"
+      ],
+      "folder": "Stories/Maritime",
+      "favourite": true
+    },
+    {
+      "name": "Gazetteer Volume 04",
+      "file": "GazetteerVolume04.json",
+      "key": "gazetteer4",
+      "content": "Reference entry 4 for synthetic lorebook corpus.",
+      "tags": [
+        "chronicle"
+      ],
+      "folder": "Archive",
+      "favourite": false
+    },
+    {
+      "name": "Gazetteer Volume 05",
+      "file": "GazetteerVolume05.json",
+      "key": "gazetteer5",
+      "content": "Reference entry 5 for synthetic lorebook corpus.",
+      "tags": [
+        "chronicle"
+      ],
+      "folder": "Archive",
+      "favourite": false
+    },
+    {
+      "name": "Gazetteer Volume 06",
+      "file": "GazetteerVolume06.json",
+      "key": "gazetteer6",
+      "content": "Reference entry 6 for synthetic lorebook corpus.",
+      "tags": [
+        "atlas"
+      ],
+      "folder": "Archive",
+      "favourite": false
+    },
+    {
+      "name": "Gazetteer Volume 07",
+      "file": "GazetteerVolume07.json",
+      "key": "gazetteer7",
+      "content": "Reference entry 7 for synthetic lorebook corpus.",
+      "tags": [
+        "chronicle"
+      ],
+      "folder": null,
+      "favourite": false
+    },
+    {
+      "name": "Gazetteer Volume 08",
+      "file": "GazetteerVolume08.json",
+      "key": "gazetteer8",
+      "content": "Reference entry 8 for synthetic lorebook corpus.",
+      "tags": [
+        "chronicle"
+      ],
+      "folder": null,
+      "favourite": false
+    },
+    {
+      "name": "Gazetteer Volume 09",
+      "file": "GazetteerVolume09.json",
+      "key": "gazetteer9",
+      "content": "Reference entry 9 for synthetic lorebook corpus.",
+      "tags": [
+        "atlas"
+      ],
+      "folder": null,
+      "favourite": true
+    },
+    {
+      "name": "Gazetteer Volume 10",
+      "file": "GazetteerVolume10.json",
+      "key": "gazetteer10",
+      "content": "Reference entry 10 for synthetic lorebook corpus.",
+      "tags": [
+        "chronicle"
+      ],
+      "folder": null,
+      "favourite": false
+    },
+    {
+      "name": "Gazetteer Volume 11",
+      "file": "GazetteerVolume11.json",
+      "key": "gazetteer11",
+      "content": "Reference entry 11 for synthetic lorebook corpus.",
+      "tags": [
+        "chronicle"
+      ],
+      "folder": null,
+      "favourite": false
+    },
+    {
+      "name": "Gazetteer Volume 12",
+      "file": "GazetteerVolume12.json",
+      "key": "gazetteer12",
+      "content": "Reference entry 12 for synthetic lorebook corpus.",
+      "tags": [
+        "atlas"
+      ],
+      "folder": null,
+      "favourite": false
+    },
+    {
+      "name": "Gazetteer Volume 13",
+      "file": "GazetteerVolume13.json",
+      "key": "gazetteer13",
+      "content": "Reference entry 13 for synthetic lorebook corpus.",
+      "tags": [
+        "chronicle"
+      ],
+      "folder": null,
+      "favourite": false
+    },
+    {
+      "name": "Gazetteer Volume 14",
+      "file": "GazetteerVolume14.json",
+      "key": "gazetteer14",
+      "content": "Reference entry 14 for synthetic lorebook corpus.",
+      "tags": [
+        "chronicle"
+      ],
+      "folder": null,
+      "favourite": false
+    },
+    {
+      "name": "Gazetteer Volume 15",
+      "file": "GazetteerVolume15.json",
+      "key": "gazetteer15",
+      "content": "Reference entry 15 for synthetic lorebook corpus.",
+      "tags": [
+        "atlas"
+      ],
+      "folder": null,
+      "favourite": false
+    },
+    {
+      "name": "Gazetteer Volume 16",
+      "file": "GazetteerVolume16.json",
+      "key": "gazetteer16",
+      "content": "Reference entry 16 for synthetic lorebook corpus.",
+      "tags": [
+        "chronicle"
+      ],
+      "folder": null,
+      "favourite": false
+    },
+    {
+      "name": "Gazetteer Volume 17",
+      "file": "GazetteerVolume17.json",
+      "key": "gazetteer17",
+      "content": "Reference entry 17 for synthetic lorebook corpus.",
+      "tags": [
+        "chronicle"
+      ],
+      "folder": null,
+      "favourite": false
+    },
+    {
+      "name": "Gazetteer Volume 18",
+      "file": "GazetteerVolume18.json",
+      "key": "gazetteer18",
+      "content": "Reference entry 18 for synthetic lorebook corpus.",
+      "tags": [
+        "atlas"
+      ],
+      "folder": null,
+      "favourite": true
+    },
+    {
+      "name": "Gazetteer Volume 19",
+      "file": "GazetteerVolume19.json",
+      "key": "gazetteer19",
+      "content": "Reference entry 19 for synthetic lorebook corpus.",
+      "tags": [
+        "chronicle"
+      ],
+      "folder": null,
+      "favourite": false
+    },
+    {
+      "name": "Gazetteer Volume 20",
+      "file": "GazetteerVolume20.json",
+      "key": "gazetteer20",
+      "content": "Reference entry 20 for synthetic lorebook corpus.",
+      "tags": [
+        "chronicle"
+      ],
+      "folder": null,
+      "favourite": false
+    },
+    {
+      "name": "Gazetteer Volume 21",
+      "file": "GazetteerVolume21.json",
+      "key": "gazetteer21",
+      "content": "Reference entry 21 for synthetic lorebook corpus.",
+      "tags": [
+        "atlas"
+      ],
+      "folder": null,
+      "favourite": false
+    },
+    {
+      "name": "Gazetteer Volume 22",
+      "file": "GazetteerVolume22.json",
+      "key": "gazetteer22",
+      "content": "Reference entry 22 for synthetic lorebook corpus.",
+      "tags": [
+        "chronicle"
+      ],
+      "folder": null,
+      "favourite": false
+    },
+    {
+      "name": "Gazetteer Volume 23",
+      "file": "GazetteerVolume23.json",
+      "key": "gazetteer23",
+      "content": "Reference entry 23 for synthetic lorebook corpus.",
+      "tags": [
+        "chronicle"
+      ],
+      "folder": null,
+      "favourite": false
+    },
+    {
+      "name": "Gazetteer Volume 24",
+      "file": "GazetteerVolume24.json",
+      "key": "gazetteer24",
+      "content": "Reference entry 24 for synthetic lorebook corpus.",
+      "tags": [
+        "atlas"
+      ],
+      "folder": null,
+      "favourite": false
+    },
+    {
+      "name": "Gazetteer Volume 25",
+      "file": "GazetteerVolume25.json",
+      "key": "gazetteer25",
+      "content": "Reference entry 25 for synthetic lorebook corpus.",
+      "tags": [
+        "chronicle"
+      ],
+      "folder": null,
+      "favourite": false
+    },
+    {
+      "name": "Gazetteer Volume 26",
+      "file": "GazetteerVolume26.json",
+      "key": "gazetteer26",
+      "content": "Reference entry 26 for synthetic lorebook corpus.",
+      "tags": [
+        "chronicle"
+      ],
+      "folder": null,
+      "favourite": false
+    },
+    {
+      "name": "Gazetteer Volume 27",
+      "file": "GazetteerVolume27.json",
+      "key": "gazetteer27",
+      "content": "Reference entry 27 for synthetic lorebook corpus.",
+      "tags": [
+        "atlas"
+      ],
+      "folder": null,
+      "favourite": true
+    },
+    {
+      "name": "Gazetteer Volume 28",
+      "file": "GazetteerVolume28.json",
+      "key": "gazetteer28",
+      "content": "Reference entry 28 for synthetic lorebook corpus.",
+      "tags": [
+        "chronicle"
+      ],
+      "folder": null,
+      "favourite": false
+    },
+    {
+      "name": "Gazetteer Volume 29",
+      "file": "GazetteerVolume29.json",
+      "key": "gazetteer29",
+      "content": "Reference entry 29 for synthetic lorebook corpus.",
+      "tags": [
+        "chronicle"
+      ],
+      "folder": null,
+      "favourite": false
+    },
+    {
+      "name": "Gazetteer Volume 30",
+      "file": "GazetteerVolume30.json",
+      "key": "gazetteer30",
+      "content": "Reference entry 30 for synthetic lorebook corpus.",
+      "tags": [
+        "atlas"
+      ],
+      "folder": null,
+      "favourite": false
+    }
+  ],
+  "spotlightChats": [
+    {
+      "title": "Monsoon Crossing at Dawn",
+      "character": "Kestrel Vance",
+      "summary": "They crossed the basalt ridge and discovered the zephyrbridge hidden beneath cloud cover.",
+      "lastMessageEpochMs": 1762000100000
+    },
+    {
+      "title": "Rigging the Aft Sail",
+      "character": "Kestrel Vance",
+      "summary": "Repairs held through the squall after anchoring beside the ambercairn beacon.",
+      "lastMessageEpochMs": 1762000200000
+    },
+    {
+      "title": "Quiet Deck Watch",
+      "character": "Kestrel Vance",
+      "summary": null,
+      "lastMessageEpochMs": 1762000800000
+    },
+    {
+      "title": "Deep Kelp Trench",
+      "character": "Maren Solberg",
+      "summary": "The bathysphere lamp lit up an obsidianvault carved into the shelf.",
+      "lastMessageEpochMs": 1762000700000
+    },
+    {
+      "title": "Harbor Soundings",
+      "character": "Maren Solberg",
+      "summary": null,
+      "lastMessageEpochMs": 1762000300000
+    },
+    {
+      "title": "天文台の夜",
+      "character": "星野葵",
+      "summary": "青い灯台から望遠鏡で彗星の尾を観測した。",
+      "lastMessageEpochMs": 1762000600000
+    },
+    {
+      "title": "Astrolabe Ledger",
+      "character": "Orin Bellweather",
+      "summary": "A brass gear dated 1842 unlocked the conservatory dome.",
+      "lastMessageEpochMs": 1762000500000
+    },
+    {
+      "title": "Frostline Patrol",
+      "character": "Kestrel Thorne",
+      "summary": null,
+      "lastMessageEpochMs": 1762000400000
+    }
+  ],
+  "expectedQueries": [
+    {
+      "id": "char-name-prefix",
+      "kind": "characters",
+      "query": "Kestr",
+      "expectedNames": [
+        "Kestrel Thorne",
+        "Kestrel Vance"
+      ]
+    },
+    {
+      "id": "char-creator",
+      "kind": "characters",
+      "query": "halcyon-atelier",
+      "expectedNames": [
+        "Kestrel Vance",
+        "Orin Bellweather"
+      ]
+    },
+    {
+      "id": "char-tag",
+      "kind": "characters",
+      "query": "clockwork",
+      "expectedNames": [
+        "Orin Bellweather"
+      ]
+    },
+    {
+      "id": "char-description",
+      "kind": "characters",
+      "query": "bathysphere",
+      "expectedNames": [
+        "Maren Solberg"
+      ]
+    },
+    {
+      "id": "char-creator-notes",
+      "kind": "characters",
+      "query": "quartzlamp",
+      "expectedNames": [
+        "Kestrel Vance"
+      ]
+    },
+    {
+      "id": "char-diacritics",
+      "kind": "characters",
+      "query": "Elodie cafe",
+      "expectedNames": [
+        "Élodie Marais"
+      ]
+    },
+    {
+      "id": "char-cjk-substring",
+      "kind": "characters",
+      "query": "灯台の物",
+      "expectedNames": [
+        "星野葵"
+      ]
+    },
+    {
+      "id": "char-cjk-name",
+      "kind": "characters",
+      "query": "島蓮",
+      "expectedNames": [
+        "月島蓮"
+      ]
+    },
+    {
+      "id": "char-fts-operators",
+      "kind": "characters",
+      "query": "AND OR NOT \"quoted\" -quote: (parentheses)",
+      "expectedNames": [
+        "Sable AND OR NOT"
+      ]
+    },
+    {
+      "id": "char-tag-include-exclude",
+      "kind": "characters",
+      "query": "",
+      "includeTags": [
+        "aviation"
+      ],
+      "excludeTags": [
+        "botany"
+      ],
+      "expectedNames": [
+        "Kestrel Vance"
+      ]
+    },
+    {
+      "id": "char-folder-nested-parent",
+      "kind": "characters",
+      "query": "",
+      "folderPath": "Stories",
+      "expectedNames": [
+        "Kestrel Thorne",
+        "Kestrel Vance",
+        "Maren Solberg",
+        "Orin Bellweather",
+        "Talia Vesper",
+        "星野葵",
+        "霧雨真白"
+      ]
+    },
+    {
+      "id": "char-folder-leaf",
+      "kind": "characters",
+      "query": "",
+      "folderPath": "Stories/Maritime",
+      "expectedNames": [
+        "Maren Solberg",
+        "星野葵"
+      ]
+    },
+    {
+      "id": "char-favourites-only",
+      "kind": "characters",
+      "query": "",
+      "favouritesOnly": true,
+      "expectedNames": [
+        "Kestrel Vance",
+        "Maren Solberg",
+        "Élodie Marais",
+        "星野葵"
+      ]
+    },
+    {
+      "id": "char-has-lorebook-in-folder",
+      "kind": "characters",
+      "query": "",
+      "folderPath": "Stories/Fantasy",
+      "hasLorebook": true,
+      "expectedNames": [
+        "Kestrel Vance",
+        "Talia Vesper"
+      ]
+    },
+    {
+      "id": "char-sort-name-in-fantasy",
+      "kind": "characters",
+      "query": "",
+      "folderPath": "Stories/Fantasy",
+      "sort": "name",
+      "expectedNames": [
+        "Kestrel Thorne",
+        "Kestrel Vance",
+        "Talia Vesper"
+      ]
+    },
+    {
+      "id": "char-sort-date-added-in-fantasy",
+      "kind": "characters",
+      "query": "",
+      "folderPath": "Stories/Fantasy",
+      "sort": "dateAddedDesc",
+      "expectedNames": [
+        "Talia Vesper",
+        "Kestrel Thorne",
+        "Kestrel Vance"
+      ]
+    },
+    {
+      "id": "char-sort-last-chatted-in-fantasy",
+      "kind": "characters",
+      "query": "",
+      "folderPath": "Stories/Fantasy",
+      "sort": "lastChattedDesc",
+      "expectedNames": [
+        "Kestrel Vance",
+        "Kestrel Thorne",
+        "Talia Vesper"
+      ]
+    },
+    {
+      "id": "char-no-match",
+      "kind": "characters",
+      "query": "nonexistenttokenxyzzy",
+      "expectedNames": []
+    },
+    {
+      "id": "persona-name",
+      "kind": "personas",
+      "query": "Avery",
+      "expectedNames": [
+        "Avery Lind"
+      ]
+    },
+    {
+      "id": "persona-tag-case-fold",
+      "kind": "personas",
+      "query": "",
+      "includeTags": [
+        "Harbor"
+      ],
+      "expectedNames": [
+        "Avery Lind"
+      ]
+    },
+    {
+      "id": "persona-folder-favourite",
+      "kind": "personas",
+      "query": "",
+      "folderPath": "Stories/Maritime",
+      "favouritesOnly": true,
+      "expectedNames": [
+        "Avery Lind",
+        "蒼井湊"
+      ]
+    },
+    {
+      "id": "lorebook-name",
+      "kind": "lorebooks",
+      "query": "Caldera",
+      "expectedNames": [
+        "Caldera Wind Charts"
+      ]
+    },
+    {
+      "id": "lorebook-folder-favourite",
+      "kind": "lorebooks",
+      "query": "",
+      "folderPath": "Stories/Maritime",
+      "favouritesOnly": true,
+      "expectedNames": [
+        "星海航路録"
+      ]
+    },
+    {
+      "id": "chat-title",
+      "kind": "chats",
+      "query": "Rigging",
+      "expectedNames": [
+        "Rigging the Aft Sail"
+      ]
+    },
+    {
+      "id": "chat-character-name",
+      "kind": "chats",
+      "query": "Solberg",
+      "expectedNames": [
+        "Deep Kelp Trench",
+        "Harbor Soundings"
+      ]
+    },
+    {
+      "id": "chat-summary-only-word",
+      "kind": "chats",
+      "query": "zephyrbridge",
+      "expectedNames": [
+        "Monsoon Crossing at Dawn"
+      ]
+    },
+    {
+      "id": "chat-summary-only-excludes-unsummarised",
+      "kind": "chats",
+      "query": "obsidianvault",
+      "expectedNames": [
+        "Deep Kelp Trench"
+      ]
+    },
+    {
+      "id": "chat-character-filter",
+      "kind": "chats",
+      "query": "",
+      "characterName": "Kestrel Vance",
+      "expectedNames": [
+        "Monsoon Crossing at Dawn",
+        "Quiet Deck Watch",
+        "Rigging the Aft Sail"
+      ]
+    },
+    {
+      "id": "chat-character-filter-with-summary-query",
+      "kind": "chats",
+      "query": "ambercairn",
+      "characterName": "Kestrel Vance",
+      "expectedNames": [
+        "Rigging the Aft Sail"
+      ]
+    },
+    {
+      "id": "chat-cjk-summary",
+      "kind": "chats",
+      "query": "彗星の尾",
+      "expectedNames": [
+        "天文台の夜"
+      ]
+    },
+    {
+      "id": "chat-no-match",
+      "kind": "chats",
+      "query": "nomatchchatxyzzy",
+      "expectedNames": []
+    }
+  ]
+}

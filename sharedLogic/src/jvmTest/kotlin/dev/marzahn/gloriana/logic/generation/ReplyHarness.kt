@@ -3,7 +3,6 @@ package dev.marzahn.gloriana.logic.generation
 import dev.marzahn.gloriana.logic.app.ApplicationScope
 import dev.marzahn.gloriana.logic.app.ProblemLog
 import dev.marzahn.gloriana.logic.characters.CharacterDeletes
-import dev.marzahn.gloriana.logic.characters.CharacterLookup
 import dev.marzahn.gloriana.logic.chat.Chat
 import dev.marzahn.gloriana.logic.chat.ChatLibrary
 import dev.marzahn.gloriana.logic.chat.ChatLookup
@@ -181,7 +180,7 @@ internal class ReplyHarness(
       writes = snippetWrites,
       settings = summarySettings,
       requester = SummaryRequester(
-        characters = CharacterLookup(library.database.characterDao()),
+        characters = library.characters.lookup,
         personas = library.personas.prompts,
         connections = connections.repository,
         tokenFactors = tokenFactors,
@@ -227,7 +226,7 @@ internal class ReplyHarness(
     scripts = chatRegexScripts,
     macroContexts = ChatMacroContexts(
       chats = library.repository,
-      characters = CharacterLookup(library.database.characterDao()),
+      characters = library.characters.lookup,
       personas = library.personas.prompts,
       moments = fixedMoments,
       variables = library.variables,
@@ -239,7 +238,7 @@ internal class ReplyHarness(
   }
   val preparation = ReplyPreparation(
     library.repository,
-    CharacterLookup(library.database.characterDao()),
+    library.characters.lookup,
     library.personas.prompts,
     library.presets.repository,
     connections.repository,
@@ -248,6 +247,7 @@ internal class ReplyHarness(
     lorebooks.repository,
     lorebooks.timedStates,
     chatRegexScripts,
+    library.characters.tags,
   )
   val generations = GenerationRun(
     library.repository,
@@ -288,7 +288,7 @@ internal class ReplyHarness(
   val removals = MessageRemovals(library.repository, library.messageActions, live, replyRun)
 
   fun characterDeletes(chats: ChatsWithCharacter = library.characters.chats) =
-    CharacterDeletes(library.characters.repository, chats, live, scope)
+    CharacterDeletes(library.characters.repository, chats, live, scope, log)
 
   suspend fun chat(
     mode: String = "normal",

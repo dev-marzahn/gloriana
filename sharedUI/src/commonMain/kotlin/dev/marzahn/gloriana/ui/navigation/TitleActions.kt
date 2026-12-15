@@ -24,8 +24,10 @@ import dev.marzahn.gloriana.ui.components.GlorianaTooltip
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.create
 import dev.marzahn.gloriana.ui.resources.done
+import dev.marzahn.gloriana.ui.resources.folder_new
 import dev.marzahn.gloriana.ui.resources.ic_add_20
 import dev.marzahn.gloriana.ui.resources.ic_check_20
+import dev.marzahn.gloriana.ui.resources.ic_create_new_folder
 import dev.marzahn.gloriana.ui.resources.ic_drag_indicator
 import dev.marzahn.gloriana.ui.resources.ic_swap_vert
 import dev.marzahn.gloriana.ui.resources.reorder_hint
@@ -46,19 +48,31 @@ class ReorderControl(
 )
 
 @Composable
-internal fun TitleActions(onCreate: (() -> Unit)?, reorder: ReorderControl?, size: ButtonSize) {
+internal fun TitleActions(
+  onCreate: (() -> Unit)?,
+  reorder: ReorderControl?,
+  size: ButtonSize,
+  onNewFolder: (() -> Unit)? = null,
+) {
   Row(horizontalArrangement = Arrangement.spacedBy(GlorianaTheme.spacing.s8)) {
     when {
       reorder?.active == true ->
         GlorianaButton(stringResource(Res.string.done), reorder.onDone, icon = Res.drawable.ic_check_20, size = size)
       else -> {
         reorder?.let { ReorderButton(it) }
+        onNewFolder?.let { NewFolderButton(it) }
         onCreate?.let {
           GlorianaButton(stringResource(Res.string.create), it, icon = Res.drawable.ic_add_20, size = size)
         }
       }
     }
   }
+}
+
+@Composable
+private fun NewFolderButton(onNewFolder: () -> Unit) {
+  val label = stringResource(Res.string.folder_new)
+  GlorianaTooltip(label) { GlorianaIconButton(Res.drawable.ic_create_new_folder, label, onNewFolder) }
 }
 
 @Composable

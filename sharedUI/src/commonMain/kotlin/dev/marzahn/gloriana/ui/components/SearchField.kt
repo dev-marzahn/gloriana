@@ -27,6 +27,7 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -39,6 +40,8 @@ import dev.marzahn.gloriana.ui.theme.animateLookColor
 import dev.marzahn.gloriana.ui.theme.disabledUnless
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
+
+const val SEARCH_FIELD_TEST_TAG = "search-field"
 
 private val ListDensity.searchHeight: Dp
   get() = when (this) {
@@ -55,6 +58,7 @@ fun SearchField(
   density: ListDensity = ListDensity.Screen,
   enabled: Boolean = true,
   onSearch: (() -> Unit)? = null,
+  onEscapeWhenEmpty: (() -> Boolean)? = null,
 ) {
   val colors = GlorianaTheme.colors
   val type = GlorianaTheme.type.material
@@ -66,7 +70,11 @@ fun SearchField(
   BasicTextField(
     value = query,
     onValueChange = onQueryChange,
-    modifier = modifier.searchKeys(query, enabled, onQueryChange, onSearch) { focusManager.clearFocus() },
+    modifier = modifier
+      .testTag(SEARCH_FIELD_TEST_TAG)
+      .searchKeys(query, enabled, onQueryChange, onSearch, onEscapeWhenEmpty) {
+        focusManager.clearFocus()
+      },
     enabled = enabled,
     singleLine = true,
     textStyle = type.bodyLarge.copy(color = colors.text.disabledUnless(enabled)),
@@ -85,12 +93,17 @@ private fun Modifier.searchKeys(
   enabled: Boolean,
   onQueryChange: (String) -> Unit,
   onSearch: (() -> Unit)?,
+  onEscapeWhenEmpty: (() -> Boolean)?,
   onClearFocus: () -> Unit,
 ): Modifier = onPreviewKeyEvent { event ->
   if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
   when (event.key) {
     Key.Escape -> {
-      if (query.isNotEmpty()) onQueryChange("") else onClearFocus()
+      when {
+        query.isNotEmpty() -> onQueryChange("")
+        onEscapeWhenEmpty?.invoke() == true -> Unit
+        else -> onClearFocus()
+      }
       true
     }
     Key.Enter, Key.NumPadEnter -> (onSearch != null && enabled).also { if (it) onSearch?.invoke() }

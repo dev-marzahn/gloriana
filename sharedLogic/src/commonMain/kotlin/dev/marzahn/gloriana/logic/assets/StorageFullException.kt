@@ -1,6 +1,6 @@
 package dev.marzahn.gloriana.logic.assets
 
-class StorageFullException(cause: Throwable) : Exception(cause)
+class StorageFullException(cause: Throwable) : RuntimeException(cause)
 
 private val STORAGE_FULL_MESSAGES = listOf(
   "No space left on device",

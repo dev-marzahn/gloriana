@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.semantics
@@ -29,7 +30,10 @@ import dev.marzahn.gloriana.ui.components.Panel
 import dev.marzahn.gloriana.ui.components.PanelFrame
 import dev.marzahn.gloriana.ui.components.SliderScale
 import dev.marzahn.gloriana.ui.components.SliderStep
+import dev.marzahn.gloriana.ui.components.TagVocabulary
+import dev.marzahn.gloriana.ui.components.TagsField
 import dev.marzahn.gloriana.ui.components.tappable
+import dev.marzahn.gloriana.ui.lorebooks.KnownTags
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.ic_casino
 import dev.marzahn.gloriana.ui.resources.ic_cycle
@@ -41,7 +45,6 @@ import dev.marzahn.gloriana.ui.resources.ic_manage_search
 import dev.marzahn.gloriana.ui.resources.ic_workspaces
 import dev.marzahn.gloriana.ui.resources.lorebook_entry_add_group
 import dev.marzahn.gloriana.ui.resources.lorebook_entry_add_key
-import dev.marzahn.gloriana.ui.resources.lorebook_entry_add_tag
 import dev.marzahn.gloriana.ui.resources.lorebook_entry_also_search
 import dev.marzahn.gloriana.ui.resources.lorebook_entry_automation_id
 import dev.marzahn.gloriana.ui.resources.lorebook_entry_automation_id_hint
@@ -53,11 +56,13 @@ import dev.marzahn.gloriana.ui.resources.lorebook_entry_chance_range
 import dev.marzahn.gloriana.ui.resources.lorebook_entry_chance_value
 import dev.marzahn.gloriana.ui.resources.lorebook_entry_character_tags
 import dev.marzahn.gloriana.ui.resources.lorebook_entry_character_tags_hint
+import dev.marzahn.gloriana.ui.resources.lorebook_entry_character_tags_unknown
 import dev.marzahn.gloriana.ui.resources.lorebook_entry_collapsed
 import dev.marzahn.gloriana.ui.resources.lorebook_entry_default
 import dev.marzahn.gloriana.ui.resources.lorebook_entry_delay_recursion
 import dev.marzahn.gloriana.ui.resources.lorebook_entry_delay_recursion_hint
 import dev.marzahn.gloriana.ui.resources.lorebook_entry_expanded
+import dev.marzahn.gloriana.ui.resources.lorebook_entry_filter_nothing_matches
 import dev.marzahn.gloriana.ui.resources.lorebook_entry_filters
 import dev.marzahn.gloriana.ui.resources.lorebook_entry_finds_none
 import dev.marzahn.gloriana.ui.resources.lorebook_entry_finds_none_hint
@@ -210,14 +215,18 @@ internal fun MoreSettingsFold(unfolded: Boolean, onToggle: () -> Unit, modifier:
 }
 
 @Composable
-internal fun OtherSettings(input: EntryInput, characters: FilterCharacters) {
+internal fun OtherSettings(
+  input: EntryInput,
+  characters: FilterCharacters,
+  knownTags: KnownTags,
+) {
   Column(verticalArrangement = Arrangement.spacedBy(GlorianaTheme.spacing.s24)) {
     MatchingPanel(input)
     ChancePanel(input)
     RecursionPanel(input)
     InclusionGroupPanel(input)
     TimingPanel(input)
-    FiltersPanel(input, characters)
+    FiltersPanel(input, characters, knownTags)
     FromSillyTavernPanel(input)
   }
 }
@@ -419,8 +428,27 @@ private fun InclusionGroupPanel(input: EntryInput) {
 }
 
 @Composable
-private fun FiltersPanel(input: EntryInput, characters: FilterCharacters) {
+private fun FiltersPanel(
+  input: EntryInput,
+  characters: FilterCharacters,
+  knownTags: KnownTags,
+) {
   val fields = input.fields
+  val filter = fields.characterFilter
+  val loadedTags = (knownTags as? KnownTags.Loaded)?.tags
+  val unknownMessage = stringResource(Res.string.lorebook_entry_character_tags_unknown)
+  val vocabulary = remember(loadedTags, unknownMessage) {
+    TagVocabulary.LibraryOnly(loadedTags = loadedTags, unknownTagMessage = unknownMessage)
+  }
+  val liveCharacterIds = remember(characters) {
+    (characters as? FilterCharacters.Read)?.characters?.mapTo(hashSetOf()) { it.id }
+  }
+  val nothingMatches = filter.hasNothingToMatch(liveCharacterIds, vocabulary.knownKeys)
+  val tagsHint = when {
+    nothingMatches -> stringResource(Res.string.lorebook_entry_filter_nothing_matches)
+    filter.exclude -> stringResource(Res.string.lorebook_entry_leave_out_hint)
+    else -> stringResource(Res.string.lorebook_entry_character_tags_hint)
+  }
   Panel(
     Res.drawable.ic_filter_alt,
     stringResource(Res.string.lorebook_entry_filters),
@@ -430,19 +458,16 @@ private fun FiltersPanel(input: EntryInput, characters: FilterCharacters) {
         SwitchRow(
           stringResource(Res.string.lorebook_entry_leave_out),
           stringResource(Res.string.lorebook_entry_leave_out_hint),
-          fields.characterFilter.exclude,
-        ) { on -> input.edit { copy(characterFilter = characterFilter.copy(exclude = on)) } }
+          filter.exclude,
+        ) { on -> input.edit { copy(characterFilter = characterFilter.withExclude(on)) } }
       },
       {
-        ChipField(
-          ChipFieldText(
-            stringResource(Res.string.lorebook_entry_character_tags),
-            stringResource(Res.string.lorebook_entry_add_tag),
-            stringResource(Res.string.lorebook_entry_character_tags_hint),
-            optional = true,
-          ),
-          fields.characterFilter.tags,
-          { tags -> input.edit { copy(characterFilter = characterFilter.copy(tags = tags)) } },
+        TagsField(
+          label = stringResource(Res.string.lorebook_entry_character_tags),
+          tags = filter.tags,
+          vocabulary = vocabulary,
+          onChange = { tags -> input.edit { copy(characterFilter = characterFilter.withTags(tags)) } },
+          hint = tagsHint,
         )
       },
       {

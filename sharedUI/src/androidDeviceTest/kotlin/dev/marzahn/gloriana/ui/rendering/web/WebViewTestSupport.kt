@@ -144,7 +144,7 @@ internal class LiveWebViewEnvironment(
   companion object {
     suspend fun create(): LiveWebViewEnvironment {
       val context = InstrumentationRegistry.getInstrumentation().targetContext.applicationContext
-      val database = androidGlorianaDatabase(context)
+      val database = androidGlorianaDatabase(context, context.filesDir.toPath())
       val settings = LibrarySettings(database, UpdatedAtClock())
       val koinApp = koinApplication {
         modules(

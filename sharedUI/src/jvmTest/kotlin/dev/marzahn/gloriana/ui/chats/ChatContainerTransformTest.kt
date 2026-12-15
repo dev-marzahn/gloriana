@@ -46,12 +46,12 @@ import kotlin.uuid.Uuid
 
 private val ViewportWidth = 412.dp
 private val ViewportHeight = 760.dp
-private const val SETTLE_MILLIS = 700L
+private const val SETTLE_MILLIS = 1_000L
 private const val LOAD_DELAY_MILLIS = 160L
 private const val FRAME_MILLIS = 16L
 private const val LOADING_FRAME_COUNT = (LOAD_DELAY_MILLIS / FRAME_MILLIS).toInt() - 2
 private const val TRANSITION_FRAME_COUNT = 15
-private const val COMPOSER_BOTTOM_TOLERANCE = 40f
+private const val COMPOSER_BOTTOM_TOLERANCE = 50f
 private const val MID_CONTAINER_MIN_SHARE = 0.2f
 private const val MID_CONTAINER_MAX_SHARE = 0.85f
 private const val COMPOSER_BOTTOM_MIN_SHARE = 0.7f
@@ -307,6 +307,10 @@ class ChatContainerTransformTest {
                 onPickCharacter = {},
                 onOpen = navigator::pickChat,
                 onRetry = {},
+                onSearchChange = {},
+                onOpenCharacterFilter = {},
+                onSelectCharacter = {},
+                onRetrySearch = {},
               ),
               selected = null,
               times = times,

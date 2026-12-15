@@ -218,11 +218,16 @@ class PersonaAvatarTest {
         runBlocking { library.personaRepository.pickAvatar(png("wren.png", Color.GREEN)) },
       ).avatar
       runBlocking {
-        library.personaRepository.create(UuidV7IdFactory.newId(), PersonaFields(name = "Wren", avatar = picked))
-        library.personaRepository.create(UuidV7IdFactory.newId(), PersonaFields(name = "Alba"))
+        library.personaRepository.create(
+          UuidV7IdFactory.newId(),
+          PersonaFields(name = "Wren", avatar = picked),
+          folderId = null,
+        )
+        library.personaRepository.create(UuidV7IdFactory.newId(), PersonaFields(name = "Alba"), folderId = null)
         library.personaRepository.create(
           UuidV7IdFactory.newId(),
           PersonaFields(name = "Zara", avatar = AssetHash("0".repeat(64))),
+          folderId = null,
         )
       }
       openPersonas(library)

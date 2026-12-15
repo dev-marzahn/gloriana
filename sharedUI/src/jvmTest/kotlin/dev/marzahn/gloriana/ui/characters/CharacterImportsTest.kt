@@ -88,6 +88,7 @@ private class ScriptedImporter(
     files: List<PickedFile>,
     alreadyInLibrary: AlreadyInLibraryQuestion,
     listener: ImportStatusListener,
+    folderId: Uuid?,
   ): List<FileImportResult> {
     files.indices.forEach { listener.onStatus(it, FileImportStatus.Waiting) }
     return files.mapIndexed { index, file ->

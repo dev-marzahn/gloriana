@@ -2,7 +2,6 @@ package dev.marzahn.gloriana.logic.summary
 
 import dev.marzahn.gloriana.logic.app.ApplicationScope
 import dev.marzahn.gloriana.logic.app.ProblemLog
-import dev.marzahn.gloriana.logic.characters.CharacterLookup
 import dev.marzahn.gloriana.logic.chat.ChatChangeResult
 import dev.marzahn.gloriana.logic.chat.ChatLibrary
 import dev.marzahn.gloriana.logic.chat.ChatSettingChange
@@ -626,12 +625,14 @@ class SummaryEngineTest {
         harness.library.personas.repository.create(
           UuidV7IdFactory.newId(),
           PersonaFields(name = "Rowan", description = "A quiet cartographer."),
+          folderId = null,
         ),
       ).id
       val secondPersonaId = assertIs<PersonaSaveResult.Saved>(
         harness.library.personas.repository.create(
           UuidV7IdFactory.newId(),
           PersonaFields(name = "Kestrel", description = "A lighthouse keeper."),
+          folderId = null,
         ),
       ).id
       val character = harness.library.character(name = "Ada")
@@ -799,7 +800,7 @@ private class SummaryHarness(
       writes = snippetWrites,
       settings = settings,
       requester = SummaryRequester(
-        characters = CharacterLookup(library.database.characterDao()),
+        characters = library.characters.lookup,
         personas = library.personas.prompts,
         connections = connections.repository,
         tokenFactors = connections.tokenFactors,
