@@ -316,8 +316,9 @@ private fun ListScope.SettingRowItem(item: SettingsItem.Row) {
     SettingsItem.Row.AppearanceRow -> AppearanceRow(
       state.appearance, density, onOpen = { actions.onIntent(SettingsIntent.AppearanceSheet(ChoiceSheetIntent.Open)) },
     )
-    SettingsItem.Row.LoadImages ->
-      LoadImagesRow(state.loadsImages, density) { actions.onIntent(SettingsIntent.LoadImages(it)) }
+    SettingsItem.Row.LoadImages -> LoadImagesRow(state.loadsImages, density) {
+      actions.onIntent(SettingsIntent.LoadImages(it))
+    }
     SettingsItem.Row.JavaScriptLevel -> JavaScriptLevelRow(
       state.javaScriptLevel, density,
       onOpen = { actions.onIntent(SettingsIntent.JavaScriptSheet(ChoiceSheetIntent.Open)) },
@@ -334,14 +335,17 @@ private fun ListScope.SettingRowItem(item: SettingsItem.Row) {
       state.startTab, density, onOpen = { actions.onIntent(SettingsIntent.StartTabSheet(ChoiceSheetIntent.Open)) },
     )
     SettingsItem.Row.SillyTavernImport -> SillyTavernImportRow(
-      state.sillyTavernImport,
-      selected == BulkImportRoute(BulkImportOrigin.Settings),
-      density,
-      actions.onPickSillyTavern,
+      status = state.sillyTavernImport,
+      selected = selected == BulkImportRoute(BulkImportOrigin.Settings),
+      density = density,
+      onPick = actions.onPickSillyTavern,
       onOpen = { actions.onOpen(BulkImportRoute(BulkImportOrigin.Settings)) },
     )
     SettingsItem.Row.TavoImport -> TavoImportRow(
-      state.tavoImport, selected == TavoImportRoute, density, actions.onPickTavoBackup,
+      status = state.tavoImport,
+      selected = selected == TavoImportRoute,
+      density = density,
+      onPick = actions.onPickTavoBackup,
       onOpen = { actions.onOpen(TavoImportRoute) },
     )
   }
