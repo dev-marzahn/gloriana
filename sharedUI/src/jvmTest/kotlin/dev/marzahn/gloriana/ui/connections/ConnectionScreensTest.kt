@@ -17,6 +17,7 @@ import androidx.compose.ui.test.isNotEnabled
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.dp
@@ -37,6 +38,7 @@ import dev.marzahn.gloriana.ui.resources.save
 import dev.marzahn.gloriana.ui.resources.sampler_temperature
 import dev.marzahn.gloriana.ui.resources.saving
 import dev.marzahn.gloriana.ui.resources.slider_not_sent
+import dev.marzahn.gloriana.ui.resources.slider_unset
 import dev.marzahn.gloriana.ui.testing.LiveLibrary
 import dev.marzahn.gloriana.ui.testing.inDetailHeader
 import dev.marzahn.gloriana.ui.testing.setProgress
@@ -312,6 +314,48 @@ class ConnectionScreensTest {
       tap(Res.string.model_settings)
       waitFor(sliderShowing(name, getString(Res.string.slider_not_sent)))
       assertEquals(null, library.globalSamplers().temperature)
+    }
+  }
+
+  @Test
+  fun unsettingAMovedSamplerOnConnectionPageSavesNothingForIt() = LiveLibrary.use { library ->
+    runComposeUiTest {
+      library.created("Work")
+      openSettings(library)
+      openRow("Work")
+      val name = getString(Res.string.sampler_temperature)
+      val unset = getString(Res.string.slider_unset, name)
+      val save = hasText(getString(Res.string.save)) and hasClickAction()
+      waitFor(sliderNamed(name))
+      onNode(sliderNamed(name)).performScrollTo().setProgress(0.7f)
+      waitFor(sliderShowing(name, "0.7"))
+      onNode(save).performScrollTo().performClick()
+      waitUntil(timeoutMillis = WAIT_MILLIS) { library.connections().single().fields.samplers.temperature == 0.7 }
+
+      onNode(hasContentDescription(unset)).performScrollTo().performClick()
+      waitFor(sliderShowing(name, getString(Res.string.slider_not_sent)))
+      onNode(save).performScrollTo().performClick()
+      waitUntil(timeoutMillis = WAIT_MILLIS) { library.connections().single().fields.samplers.temperature == null }
+    }
+  }
+
+  @Test
+  fun unsettingAMovedSamplerInModelSettingsSavesNothingForIt() = LiveLibrary.use { library ->
+    runComposeUiTest {
+      openSettings(library)
+      tap(Res.string.model_settings)
+      val name = getString(Res.string.sampler_temperature)
+      val unset = getString(Res.string.slider_unset, name)
+      waitFor(sliderNamed(name))
+      onNode(sliderNamed(name)).setProgress(0.6f)
+      waitFor(sliderShowing(name, "0.6"))
+      tap(Res.string.save)
+      waitUntil(timeoutMillis = WAIT_MILLIS) { library.globalSamplers().temperature == 0.6 }
+
+      onNode(hasContentDescription(unset)).performClick()
+      waitFor(sliderShowing(name, getString(Res.string.slider_not_sent)))
+      tap(Res.string.save)
+      waitUntil(timeoutMillis = WAIT_MILLIS) { library.globalSamplers().temperature == null }
     }
   }
 }

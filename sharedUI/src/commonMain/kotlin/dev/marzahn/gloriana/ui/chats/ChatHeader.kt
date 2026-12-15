@@ -30,7 +30,7 @@ import dev.marzahn.gloriana.ui.theme.WidthClass
 import org.jetbrains.compose.resources.stringResource
 import kotlin.uuid.Uuid
 
-private val HeaderHeight = 64.dp
+private val HeaderHeight = 48.dp
 private val HeaderHeightExpanded = 56.dp
 
 internal fun chatHeaderHeight(expanded: Boolean) = if (expanded) HeaderHeightExpanded else HeaderHeight

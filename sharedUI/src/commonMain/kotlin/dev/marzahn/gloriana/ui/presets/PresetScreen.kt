@@ -311,7 +311,7 @@ private fun Header(page: PresetPageState.Shown, actions: PresetPageActions) {
             style = GlorianaTheme.type.material.bodyMedium,
             color = GlorianaTheme.colors.textMuted,
           )
-          DefaultMark(page.isDefault)
+          DefaultMark(page.showDefaultMark)
         },
         actions = { PresetMoreMenu(page, actions) },
       )

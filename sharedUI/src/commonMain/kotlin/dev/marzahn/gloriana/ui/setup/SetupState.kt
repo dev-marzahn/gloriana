@@ -26,7 +26,12 @@ enum class SetupStep(val label: StringResource, val skippable: Boolean) {
   fun previous(): SetupStep = entries.getOrElse(ordinal - 1) { this }
 }
 
-data class SetupConnection(val name: String, val model: String, val host: String)
+data class SetupConnection(
+  val name: String,
+  val model: String,
+  val host: String,
+  val showDefaultMark: Boolean,
+)
 
 data class SetupCharacter(
   val id: Uuid,

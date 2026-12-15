@@ -31,6 +31,7 @@ import androidx.compose.ui.unit.dp
 import dev.marzahn.gloriana.logic.rendering.storage.RenderingTier
 import dev.marzahn.gloriana.ui.components.EditPencil
 import dev.marzahn.gloriana.ui.components.GroupLabel
+import dev.marzahn.gloriana.ui.components.IconButtonKind
 import dev.marzahn.gloriana.ui.components.PanelFrame
 import dev.marzahn.gloriana.ui.components.RowDivider
 import dev.marzahn.gloriana.ui.components.tappable
@@ -77,6 +78,7 @@ private val RowIconSize = 20.dp
 private val ChevronSize = 20.dp
 private val PencilSize = 32.dp
 private val RowMinHeight = 52.dp
+private val ValueRowMinHeight = 64.dp
 private val PanelAvatarSize = 72.dp
 
 internal enum class RowTone { Normal, Danger }
@@ -370,27 +372,30 @@ internal fun PanelRow(
     RowTone.Normal -> colors.textMuted
     RowTone.Danger -> colors.dangerText
   }
+  val hasValue = !value.isNullOrEmpty()
   Row(
     Modifier
       .fillMaxWidth()
-      .heightIn(min = RowMinHeight)
+      .heightIn(min = if (hasValue) ValueRowMinHeight else RowMinHeight)
       .tappable(GlorianaTheme.shapes.control, enabled = enabled, onClick = onClick)
       .padding(horizontal = spacing.s16),
     verticalAlignment = Alignment.CenterVertically,
   ) {
     Icon(painterResource(icon), null, Modifier.size(RowIconSize), tint = iconTint.copy(alpha = alpha))
     Spacer(Modifier.width(spacing.s12))
-    Text(label, style = GlorianaTheme.type.material.bodyLarge, color = tint.copy(alpha = alpha))
-    Spacer(Modifier.width(spacing.s12))
-    Text(
-      value.orEmpty(),
-      Modifier.weight(1f),
-      style = GlorianaTheme.type.material.bodyMedium,
-      color = colors.textMuted.copy(alpha = alpha),
-      maxLines = 1,
-      overflow = TextOverflow.Ellipsis,
-      textAlign = TextAlign.End,
-    )
+    Column(Modifier.weight(1f).padding(vertical = spacing.s10)) {
+      Text(label, style = GlorianaTheme.type.material.bodyLarge, color = tint.copy(alpha = alpha))
+      if (hasValue) {
+        Text(
+          value,
+          Modifier.fillMaxWidth(),
+          style = GlorianaTheme.type.material.bodyMedium,
+          color = colors.textMuted.copy(alpha = alpha),
+          maxLines = 2,
+          overflow = TextOverflow.Ellipsis,
+        )
+      }
+    }
     PanelRowTrailing(opens, edit)
   }
 }
@@ -401,7 +406,7 @@ private fun RowScope.PanelRowTrailing(opens: Boolean, edit: RowEdit?) {
   val editGap = GlorianaTheme.widthClass.gapPast(PencilSize, spacing.s12)
   if (edit != null) {
     Spacer(Modifier.width(editGap))
-    EditPencil(edit.name, edit.onClick, size = PencilSize)
+    EditPencil(edit.name, edit.onClick, size = PencilSize, kind = IconButtonKind.Tonal)
   }
   if (opens) {
     Spacer(Modifier.width(if (edit != null) editGap else spacing.s12))

@@ -48,6 +48,7 @@ import dev.marzahn.gloriana.ui.components.RowTile
 import dev.marzahn.gloriana.ui.components.Skeleton
 import dev.marzahn.gloriana.ui.components.boldThenPlain
 import dev.marzahn.gloriana.ui.components.listMotion
+import dev.marzahn.gloriana.ui.components.markedDefaultId
 import dev.marzahn.gloriana.ui.files.FileChoice
 import dev.marzahn.gloriana.ui.files.FilePickerFactory
 import dev.marzahn.gloriana.ui.files.GatedImportButton
@@ -284,6 +285,7 @@ internal fun PresetsContent(
       onNewFolder = actions.onNewFolder.takeIf { !list.active },
       reorder = reorder,
       keyHints = keyHints,
+      scroll = list.listState,
     ) {
       PresetRows(state, actions, shown, focus, list)
     }
@@ -382,6 +384,7 @@ private fun ReorderableListScope<PresetSummary>.loadedPresetRows(
   actions: PresetsActions,
   focusModifier: (String) -> Modifier,
 ) {
+  val markedDefaultId = listing.items.markedDefaultId(listing.defaultId, PresetSummary::id, PresetSummary::name)
   rowWorkNotes(listing.rowsAtWork(StoredPresets, shown.pageInDetail), StoredPresets, actions.onRow)
   if (!reordering) {
     items(state.folders, key = { "folder-${it.folder.id}" }) { folderRow ->
@@ -400,7 +403,7 @@ private fun ReorderableListScope<PresetSummary>.loadedPresetRows(
   reorderableRows { preset, row ->
     PresetRow(
       preset,
-      RowState(preset.id == listing.defaultId, preset.id == shown.selected),
+      RowState(preset.id == listing.defaultId, preset.id == markedDefaultId, preset.id == shown.selected),
       density,
       row,
       actions,
@@ -453,7 +456,7 @@ private fun PresetRow(
     modifier = modifier,
     selection = state.selection,
     density = density,
-    nameMark = { DefaultMark(state.isDefault) },
+    nameMark = { DefaultMark(state.showDefaultMark) },
     trailing = row.trailing { PresetRowMenu(preset, state, actions) },
     avatar = row.avatar { RowTile(Res.drawable.ic_view_list, density) },
     shared = SharedItem.preset(preset.id),

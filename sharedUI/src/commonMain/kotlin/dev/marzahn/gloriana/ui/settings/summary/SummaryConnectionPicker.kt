@@ -132,7 +132,7 @@ internal fun SummaryConnectionPickerDialog(
       key = item.id.toString(),
       connection = SummaryConnection.Chosen(item.id),
       icon = kind.icon,
-      display = PickerRowDisplay(item.name, item.line, item.isDefault),
+      display = PickerRowDisplay(item.name, item.line, item.showDefaultMark),
     )
   }
   val options = PickerOptions(

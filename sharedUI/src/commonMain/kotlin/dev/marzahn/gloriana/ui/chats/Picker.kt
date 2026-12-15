@@ -62,7 +62,7 @@ fun ColumnScope.ChoicePicker(
   SearchablePickerList(options, text, modifier) { match, current ->
     val item = match.item
     PickerRow(
-      PickerRowDisplay(item.name, item.line, item.isDefault),
+      PickerRowDisplay(item.name, item.line, item.showDefaultMark),
       match.inName,
       match.inLine,
       kind.icon,
@@ -71,7 +71,11 @@ fun ColumnScope.ChoicePicker(
   }
 }
 
-internal class PickerRowDisplay(val name: String, val line: String?, val isDefault: Boolean = false)
+internal class PickerRowDisplay(
+  val name: String,
+  val line: String?,
+  val showDefaultMark: Boolean = false,
+)
 
 @Composable
 internal fun PickerRow(
@@ -108,7 +112,7 @@ internal fun PickerRow(
           maxLines = 1,
           overflow = TextOverflow.Ellipsis,
         )
-        DefaultMark(item.isDefault)
+        DefaultMark(item.showDefaultMark)
       }
       val line = item.line
       if (!line.isNullOrEmpty()) {

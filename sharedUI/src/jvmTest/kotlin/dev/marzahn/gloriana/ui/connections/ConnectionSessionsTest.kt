@@ -39,7 +39,9 @@ class ConnectionSessionsTest {
   ): UnsavedSaves<ConnectionSession, ConnectionForm> {
     val stored = ConnectionForm.fromNothing.copy(name = "Work")
     cell(on, of).update {
-      val found = StoredValue.Found(ShownConnection(null, false, SummariesOnDelete.Unaffected))
+      val found = StoredValue.Found(
+        ShownConnection(null, isDefault = false, showDefaultMark = false, SummariesOnDelete.Unaffected),
+      )
       it.copy(page = PageSession(stored = found, unsaved = unsavedForm(stored)))
     }
     cell(on, of).update { current ->

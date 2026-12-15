@@ -17,6 +17,7 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.entryProvider
@@ -62,13 +63,13 @@ class ChatsRowsTest {
     activeAt = Clock.System.now(),
   )
 
-  private fun ComposeUiTest.showRows(vararg rows: ChatRow) {
+  private fun ComposeUiTest.showState(state: ChatsState, width: Dp = 400.dp) {
     setContent {
-      Box(Modifier.size(400.dp, 900.dp)) {
+      Box(Modifier.size(width, 900.dp)) {
         GlorianaApp(
           entryProvider<NavKey> {
             entry<ChatsRoute> {
-              ChatsContent(ChatsState.Loaded(rows.toList()), ChatsActions({}, {}, {}, {}, {}, {}, {}), null, times)
+              ChatsContent(state, ChatsActions({}, {}, {}, {}, {}, {}, {}), null, times)
             }
             entry<LibraryRoute> { }
             entry<SettingsRoute> { }
@@ -79,6 +80,8 @@ class ChatsRowsTest {
       }
     }
   }
+
+  private fun ComposeUiTest.showRows(vararg rows: ChatRow) = showState(ChatsState.Loaded(rows.toList()))
 
   private fun said(text: String, byUser: Boolean) = ChatRowExcerpt.Said(listOf(ExcerptPart.Words(text)), byUser)
 
@@ -165,5 +168,35 @@ class ChatsRowsTest {
       .config.getOrNull(SemanticsProperties.Text).orEmpty().map { it.text }
 
     assertEquals(listOf("Wren", "You: Shall we go?", "The reply failed", TIME), read)
+  }
+
+  @Test
+  fun loadedChatsShowsCreateWithoutAnAddRowOnCompactAndExpanded() {
+    listOf(400.dp, 900.dp).forEach { width ->
+      runComposeUiTest {
+        showState(ChatsState.Loaded(listOf(row("Wren", ChatRowExcerpt.NoMessages))), width = width)
+        onAllNodesWithText("Create").assertCountEquals(1)
+        onAllNodesWithText("Start a new chat").assertCountEquals(0)
+      }
+    }
+  }
+
+  @Test
+  fun emptyChatsShowsPickACharacterAndHidesCreateAndAddRow() = runComposeUiTest {
+    showState(ChatsState.Loaded(emptyList()))
+    onAllNodesWithText("Pick a Character").assertCountEquals(1)
+    onAllNodesWithText("Create").assertCountEquals(0)
+    onAllNodesWithText("Start a new chat").assertCountEquals(0)
+  }
+
+  @Test
+  fun loadingAndErrorStatesShowCreateWithoutAnAddRow() {
+    listOf(ChatsState.Loading, ChatsState.CouldNotLoad).forEach { state ->
+      runComposeUiTest {
+        showState(state)
+        onAllNodesWithText("Create").assertCountEquals(1)
+        onAllNodesWithText("Start a new chat").assertCountEquals(0)
+      }
+    }
   }
 }
