@@ -208,6 +208,7 @@ internal fun SettingsContent(
     nothingPicked,
     reorder = reorder,
     keyHints = list.keyHints(hasItems = !list.active || connections.orEmpty().isNotEmpty()),
+    scroll = list.listState,
   ) {
     SettingsList(state, actions, selected, rows, list)
   }
@@ -256,7 +257,7 @@ private fun SettingsList(
     reorderableRows { connection, row ->
       ConnectionRow(
         connection,
-        RowState(connection.isDefault, connection.id == shown.selected),
+        RowState(connection.isDefault, connection.showDefaultMark, connection.id == shown.selected),
         density,
         actions,
         row,
@@ -399,7 +400,7 @@ private fun ConnectionRow(
     modifier = modifier,
     selection = state.selection,
     density = density,
-    nameMark = { DefaultMark(state.isDefault) },
+    nameMark = { DefaultMark(state.showDefaultMark) },
     thirdLine = RowLine.Plain(stringResource(fields.format.label)),
     trailing = row.trailing {
       StoredRowMenu(connection, state, StoredConnections) { actions.onIntent(SettingsIntent.Row(it)) }

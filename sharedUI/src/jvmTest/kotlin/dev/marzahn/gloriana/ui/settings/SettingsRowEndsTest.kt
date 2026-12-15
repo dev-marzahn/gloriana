@@ -210,6 +210,7 @@ class SettingsRowEndsTest {
         headers = emptyList(),
       ),
       isDefault = true,
+      showDefaultMark = true,
       secrets = SecretsState.Usable,
       summaries = SummariesOnDelete.Unaffected,
     )

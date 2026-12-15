@@ -38,6 +38,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.width
 import androidx.navigation3.runtime.NavEntry
 import androidx.navigation3.runtime.NavKey
+import dev.marzahn.gloriana.logic.lorebook.ListedLorebook
+import dev.marzahn.gloriana.logic.lorebook.LorebookItem
+import dev.marzahn.gloriana.logic.lorebook.LorebookPlaces
 import dev.marzahn.gloriana.logic.personas.Persona
 import dev.marzahn.gloriana.logic.personas.PersonaFields
 import dev.marzahn.gloriana.logic.presets.PresetSummary
@@ -80,6 +83,7 @@ import dev.marzahn.gloriana.ui.regexscripts.RegexSetsContent
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.add
 import dev.marzahn.gloriana.ui.resources.chats_start_new
+import dev.marzahn.gloriana.ui.resources.connections_empty
 import dev.marzahn.gloriana.ui.resources.create
 import dev.marzahn.gloriana.ui.resources.create_lorebook
 import dev.marzahn.gloriana.ui.resources.create_persona
@@ -129,6 +133,13 @@ class TopLevelScreenTest {
 
   private fun personaRows(count: Int): List<Persona> =
     List(count) { index -> Persona(UuidV7IdFactory.newId(), PersonaFields("Persona ${index + 1}")) }
+
+  private fun lorebookRows(count: Int): List<ListedLorebook> = List(count) { index ->
+    ListedLorebook(
+      item = LorebookItem(UuidV7IdFactory.newId(), "Lorebook ${index + 1}", global = false, entryCount = 2),
+      places = LorebookPlaces.Nowhere,
+    )
+  }
 
   private fun regexSetRows(count: Int): List<ListedRegexSet> = List(count) { index ->
     ListedRegexSet(
@@ -214,11 +225,13 @@ class TopLevelScreenTest {
 
     assertTrue(folderBar.top >= initialPicker.bottom + KIND_PICKER_BOTTOM_GAP, "folder bar below kind picker")
     assertTrue(firstRow.top >= folderBar.bottom, "first row sits below folder bar")
+    onNodeWithTag(PINNED_HEADER_SEPARATOR_TAG).assertDoesNotExist()
 
     onNode(verticalScrollable).performScrollToNode(hasText("Preset $ITEM_COUNT"))
     waitForIdle()
 
     onNodeWithText("Preset $ITEM_COUNT").assertIsDisplayed()
+    onNodeWithTag(PINNED_HEADER_SEPARATOR_TAG).assertIsDisplayed()
     assertEquals(initialTitle, onNodeWithText(titleText).assertIsDisplayed().getBoundsInRoot())
     assertEquals(initialCreate, onNodeWithContentDescription(createLabel).assertIsDisplayed().getBoundsInRoot())
     assertEquals(initialReorder, onNodeWithContentDescription(reorderLabel).assertIsDisplayed().getBoundsInRoot())
@@ -229,6 +242,7 @@ class TopLevelScreenTest {
 
     val folderBarBack = onNodeWithText(string(Res.string.folder_all_presets)).assertIsDisplayed().getBoundsInRoot()
     assertEquals(folderBar.top, folderBarBack.top, "folder bar back below kind picker")
+    onNodeWithTag(PINNED_HEADER_SEPARATOR_TAG).assertDoesNotExist()
     assertEquals(initialTitle, onNodeWithText(titleText).assertIsDisplayed().getBoundsInRoot())
     assertEquals(initialCreate, onNodeWithContentDescription(createLabel).assertIsDisplayed().getBoundsInRoot())
     assertEquals(initialReorder, onNodeWithContentDescription(reorderLabel).assertIsDisplayed().getBoundsInRoot())
@@ -296,15 +310,22 @@ class TopLevelScreenTest {
       searchField.top - initialPicker.bottom,
       "search field gap below kind picker",
     )
+    onNodeWithTag(PINNED_HEADER_SEPARATOR_TAG).assertDoesNotExist()
     assertTrue(firstTile.top > searchField.bottom, "first tile sits below search field")
 
     onNode(verticalScrollable).performScrollToNode(hasText("Character $ITEM_COUNT"))
     waitForIdle()
 
     onNodeWithText("Character $ITEM_COUNT").assertIsDisplayed()
+    onNodeWithTag(PINNED_HEADER_SEPARATOR_TAG).assertIsDisplayed()
     assertEquals(initialTitle, onNodeWithText(titleText).assertIsDisplayed().getBoundsInRoot())
     assertEquals(initialCreate, onNodeWithContentDescription(createLabel).assertIsDisplayed().getBoundsInRoot())
     assertEquals(initialTab, onNodeWithText(tabText).assertIsDisplayed().getBoundsInRoot())
+
+    onNode(verticalScrollable).performScrollToNode(hasSetTextAction())
+    waitForIdle()
+
+    onNodeWithTag(PINNED_HEADER_SEPARATOR_TAG).assertDoesNotExist()
   }
 
   @Test
@@ -337,15 +358,66 @@ class TopLevelScreenTest {
 
     assertEquals(KIND_PICKER_BOTTOM_GAP, searchField.top - initialPicker.bottom, "search field gap below kind picker")
     assertTrue(firstRow.top > searchField.bottom, "first persona sits below search field")
+    onNodeWithTag(PINNED_HEADER_SEPARATOR_TAG).assertDoesNotExist()
 
     onNode(verticalScrollable).performScrollToNode(hasText("Persona $ITEM_COUNT"))
     waitForIdle()
 
     onNodeWithText("Persona $ITEM_COUNT").assertIsDisplayed()
+    onNodeWithTag(PINNED_HEADER_SEPARATOR_TAG).assertIsDisplayed()
     assertEquals(initialTitle, onNodeWithText(titleText).assertIsDisplayed().getBoundsInRoot())
     assertEquals(initialCreate, onNodeWithContentDescription(createLabel).assertIsDisplayed().getBoundsInRoot())
     assertEquals(initialReorder, onNodeWithContentDescription(reorderLabel).assertIsDisplayed().getBoundsInRoot())
     assertEquals(initialPicker, onNodeWithTag(KIND_PICKER_TAG).assertIsDisplayed().getBoundsInRoot())
+
+    onNode(verticalScrollable).performScrollToNode(hasSetTextAction())
+    waitForIdle()
+
+    onNodeWithTag(PINNED_HEADER_SEPARATOR_TAG).assertDoesNotExist()
+  }
+
+  @Test
+  fun compactKeepsTitleActionsAndKindTabsPinnedWhileLorebooksListScrolls() = runComposeUiTest {
+    val lorebooks = lorebookRows(ITEM_COUNT)
+    show(WidthClass.Compact, PHONE_WIDTH) {
+      LorebooksContent(
+        listing = Listing.Loaded(lorebooks, defaultId = null),
+        browse = LibraryBrowseState(LibraryFilterState(LorebookSort.NewestFirst), totalItems = lorebooks.size),
+        searchResults = null,
+        actions = LorebooksActions(),
+        shown = RowsShown.None,
+        kindPicker = { TaggedKindPicker(LibraryKind.Lorebooks, it) },
+      )
+    }
+
+    val titleText = string(Res.string.destination_library)
+    val createLabel = string(Res.string.create_lorebook)
+    val initialTitle = onNodeWithText(titleText).getBoundsInRoot()
+    val initialCreate = onNodeWithContentDescription(createLabel)
+      .assert(hasUnheardCopy(string(Res.string.create)))
+      .getBoundsInRoot()
+    onAllNodes(hasUnheardCopy(string(Res.string.add))).assertCountEquals(0)
+    val initialPicker = onNodeWithTag(KIND_PICKER_TAG).getBoundsInRoot()
+    val searchField = onNode(hasSetTextAction()).getBoundsInRoot()
+    val firstRow = onNodeWithText("Lorebook 1").getBoundsInRoot()
+
+    assertEquals(KIND_PICKER_BOTTOM_GAP, searchField.top - initialPicker.bottom, "search field gap below kind picker")
+    assertTrue(firstRow.top > searchField.bottom, "first lorebook sits below search field")
+    onNodeWithTag(PINNED_HEADER_SEPARATOR_TAG).assertDoesNotExist()
+
+    onNode(verticalScrollable).performScrollToNode(hasText("Lorebook $ITEM_COUNT"))
+    waitForIdle()
+
+    onNodeWithText("Lorebook $ITEM_COUNT").assertIsDisplayed()
+    onNodeWithTag(PINNED_HEADER_SEPARATOR_TAG).assertIsDisplayed()
+    assertEquals(initialTitle, onNodeWithText(titleText).assertIsDisplayed().getBoundsInRoot())
+    assertEquals(initialCreate, onNodeWithContentDescription(createLabel).assertIsDisplayed().getBoundsInRoot())
+    assertEquals(initialPicker, onNodeWithTag(KIND_PICKER_TAG).assertIsDisplayed().getBoundsInRoot())
+
+    onNode(verticalScrollable).performScrollToNode(hasSetTextAction())
+    waitForIdle()
+
+    onNodeWithTag(PINNED_HEADER_SEPARATOR_TAG).assertDoesNotExist()
   }
 
   @Test
@@ -369,11 +441,13 @@ class TopLevelScreenTest {
     val firstRow = onNodeWithText("Regex set 1").getBoundsInRoot()
 
     assertEquals(KIND_PICKER_BOTTOM_GAP, firstRow.top - initialPicker.bottom, "first regex set below kind picker")
+    onNodeWithTag(PINNED_HEADER_SEPARATOR_TAG).assertDoesNotExist()
 
     onNode(verticalScrollable).performScrollToNode(hasText("Regex set $ITEM_COUNT"))
     waitForIdle()
 
     onNodeWithText("Regex set $ITEM_COUNT").assertIsDisplayed()
+    onNodeWithTag(PINNED_HEADER_SEPARATOR_TAG).assertIsDisplayed()
     assertEquals(initialTitle, onNodeWithText(titleText).assertIsDisplayed().getBoundsInRoot())
     assertEquals(initialCreate, onNodeWithContentDescription(createLabel).assertIsDisplayed().getBoundsInRoot())
     assertEquals(initialPicker, onNodeWithTag(KIND_PICKER_TAG).assertIsDisplayed().getBoundsInRoot())
@@ -383,6 +457,7 @@ class TopLevelScreenTest {
 
     val firstRowBack = onNodeWithText("Regex set 1").assertIsDisplayed().getBoundsInRoot()
     assertEquals(KIND_PICKER_BOTTOM_GAP, firstRowBack.top - initialPicker.bottom, "first regex set back below picker")
+    onNodeWithTag(PINNED_HEADER_SEPARATOR_TAG).assertDoesNotExist()
     assertEquals(initialTitle, onNodeWithText(titleText).assertIsDisplayed().getBoundsInRoot())
     assertEquals(initialCreate, onNodeWithContentDescription(createLabel).assertIsDisplayed().getBoundsInRoot())
     assertEquals(initialPicker, onNodeWithTag(KIND_PICKER_TAG).assertIsDisplayed().getBoundsInRoot())
@@ -408,12 +483,20 @@ class TopLevelScreenTest {
       .getBoundsInRoot()
     onAllNodes(hasUnheardCopy(string(Res.string.add))).assertCountEquals(0)
 
+    onNodeWithTag(PINNED_HEADER_SEPARATOR_TAG).assertDoesNotExist()
+
     onNode(verticalScrollable).performScrollToNode(hasText("Chat $ITEM_COUNT"))
     waitForIdle()
 
     onNodeWithText("Chat $ITEM_COUNT").assertIsDisplayed()
+    onNodeWithTag(PINNED_HEADER_SEPARATOR_TAG).assertIsDisplayed()
     assertEquals(initialTitle, onNodeWithText(titleText).assertIsDisplayed().getBoundsInRoot())
     assertEquals(initialCreate, onNodeWithContentDescription(createLabel).assertIsDisplayed().getBoundsInRoot())
+
+    onNode(verticalScrollable).performScrollToNode(hasSetTextAction())
+    waitForIdle()
+
+    onNodeWithTag(PINNED_HEADER_SEPARATOR_TAG).assertDoesNotExist()
   }
 
   @Test
@@ -435,14 +518,23 @@ class TopLevelScreenTest {
     }
 
     val titleText = string(Res.string.destination_settings)
+    val topRowText = string(Res.string.connections_empty)
     val bottomRowText = string(Res.string.tavo_import_row)
     val initialTitle = onNodeWithText(titleText).getBoundsInRoot()
+
+    onNodeWithTag(PINNED_HEADER_SEPARATOR_TAG).assertDoesNotExist()
 
     onNode(verticalScrollable).performScrollToNode(hasText(bottomRowText))
     waitForIdle()
 
     onNodeWithText(bottomRowText).assertIsDisplayed()
+    onNodeWithTag(PINNED_HEADER_SEPARATOR_TAG).assertIsDisplayed()
     assertEquals(initialTitle, onNodeWithText(titleText).assertIsDisplayed().getBoundsInRoot())
+
+    onNode(verticalScrollable).performScrollToNode(hasText(topRowText))
+    waitForIdle()
+
+    onNodeWithTag(PINNED_HEADER_SEPARATOR_TAG).assertDoesNotExist()
   }
 
   @Test
@@ -518,14 +610,21 @@ class TopLevelScreenTest {
     assertTrue(initialCreate.bottom <= WORKBENCH_TOP_BAR_MAX, "create sits in top bar: $initialCreate")
     assertTrue(initialTab.top >= initialTitle.bottom, "kind tabs sit below top bar: $initialTab")
     assertTrue(firstRow.top >= initialTab.bottom, "first row sits below kind tabs: $firstRow vs $initialTab")
+    onNodeWithTag(PINNED_HEADER_SEPARATOR_TAG).assertDoesNotExist()
 
     onNode(verticalScrollable).performScrollToNode(hasText("Preset $ITEM_COUNT"))
     waitForIdle()
 
     onNodeWithText("Preset $ITEM_COUNT").assertIsDisplayed()
+    onNodeWithTag(PINNED_HEADER_SEPARATOR_TAG).assertIsDisplayed()
     assertEquals(initialTitle, onNodeWithText(titleText).assertIsDisplayed().getBoundsInRoot())
     assertEquals(initialCreate, onNodeWithContentDescription(createLabel).assertIsDisplayed().getBoundsInRoot())
     assertEquals(initialTab, onNodeWithText(tabText).assertIsDisplayed().getBoundsInRoot())
+
+    onNode(verticalScrollable).performScrollToNode(hasText(string(Res.string.folder_all_presets)))
+    waitForIdle()
+
+    onNodeWithTag(PINNED_HEADER_SEPARATOR_TAG).assertDoesNotExist()
   }
 
   private fun wrappedDetailEntry(key: NavKey, tag: String, observed: MutableList<Dp>): NavEntry<NavKey> =
@@ -609,7 +708,7 @@ class TopLevelScreenTest {
     val WORKBENCH_WIDTH = 1000.dp
     val WIDE_WORKBENCH_WIDTH = 1331.dp
     val WORKBENCH_TOP_BAR_MAX = 48.dp
-    val KIND_PICKER_BOTTOM_GAP = 8.dp
+    val KIND_PICKER_BOTTOM_GAP = 12.dp
     val REORDER_HINT_BOTTOM_GAP = 8.dp
     val GRID_TOP_GAP = 8.dp
     const val ITEM_COUNT = 30

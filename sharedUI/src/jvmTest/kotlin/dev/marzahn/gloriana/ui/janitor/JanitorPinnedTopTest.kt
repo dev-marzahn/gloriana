@@ -128,7 +128,7 @@ class JanitorPinnedTopTest {
     val gridAtRest = onNode(hasScrollToIndexAction()).getBoundsInRoot()
 
     assertEquals(0.dp, barAtRest.top)
-    assertDpNear(56.dp, barAtRest.height, "bar height at rest")
+    assertDpNear(48.dp, barAtRest.height, "bar height at rest")
     assertTrue(bigTitleBounds.top >= barAtRest.bottom)
     assertTrue(signedInBounds.top >= bigTitleBounds.bottom)
     assertTrue(searchAtRest.top > signedInBounds.bottom)
@@ -152,18 +152,18 @@ class JanitorPinnedTopTest {
     val gridScrolled = onNode(hasScrollToIndexAction()).getBoundsInRoot()
 
     assertEquals(0.dp, barScrolled.top)
-    assertDpNear(56.dp, barScrolled.height, "bar height scrolled")
+    assertDpNear(48.dp, barScrolled.height, "bar height scrolled")
     assertDpNear(44.dp, backScrolled.width, "collapsed back button width")
     assertDpNear(48.dp, backScrolled.height, "collapsed back button height")
     assertTrue(headerScrolled.height < restingHeaderHeight)
     assertDpNear(4.dp, searchScrolled.top - barScrolled.bottom, "bar-to-search gap scrolled")
     assertDpNear(10.dp, controlScrolled.top - searchScrolled.bottom, "search-to-control gap scrolled")
     assertDpNear(12.dp, gridScrolled.top - controlScrolled.bottom, "control-to-grid gap scrolled")
-    val expectedPinnedTop = 56.dp + 4.dp + searchScrolled.height + 10.dp + controlScrolled.height + 12.dp
+    val expectedPinnedTop = 48.dp + 4.dp + searchScrolled.height + 10.dp + controlScrolled.height + 12.dp
     assertDpNear(expectedPinnedTop, headerScrolled.height, "pinned top height")
     assertTrue(
-      headerScrolled.height in 158.dp..182.dp,
-      "expected ~160 dp pinned top (within compact touch-target budget), got ${headerScrolled.height}",
+      headerScrolled.height in 150.dp..174.dp,
+      "expected ~152 dp pinned top (within compact touch-target budget), got ${headerScrolled.height}",
     )
     assertTrue(barTitleBounds.top >= barScrolled.top && barTitleBounds.bottom <= barScrolled.bottom)
     assertSingleHeading()

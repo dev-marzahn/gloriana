@@ -2,7 +2,6 @@ package dev.marzahn.gloriana.ui.components
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertNull
 
 class SliderScaleTest {
   private val temperature = SliderScale(0.0..2.0, SliderStep.Hundredth)
@@ -16,11 +15,14 @@ class SliderScaleTest {
   }
 
   @Test
-  fun stepDownFromTheFirstValueUnsetsAndStepUpFromNotSentGivesIt() {
-    assertNull(temperature.moved(0.0, SliderMove.StepDown))
+  fun stepDownAtFirstValueClampsAndArrowsOrHomeFromNotSentGiveFirstValue() {
+    assertEquals(0.0, temperature.moved(0.0, SliderMove.StepDown))
     assertEquals(0.0, temperature.moved(null, SliderMove.StepUp))
+    assertEquals(0.0, temperature.moved(null, SliderMove.StepDown))
+    assertEquals(0.0, temperature.moved(null, SliderMove.ToStart))
     assertEquals(1.0, topK.moved(null, SliderMove.StepUp))
-    assertNull(topK.moved(1.0, SliderMove.StepDown))
+    assertEquals(1.0, topK.moved(null, SliderMove.StepDown))
+    assertEquals(1.0, topK.moved(1.0, SliderMove.StepDown))
   }
 
   @Test
@@ -28,11 +30,12 @@ class SliderScaleTest {
     assertEquals(0.7, temperature.moved(0.5, SliderMove.PageUp))
     assertEquals(11.0, topK.moved(6.0, SliderMove.PageUp))
     assertEquals(2.0, temperature.moved(1.9, SliderMove.PageUp))
+    assertEquals(0.0, temperature.moved(0.0, SliderMove.PageDown))
   }
 
   @Test
-  fun homeUnsetsAndEndGoesToTheTop() {
-    assertNull(temperature.moved(1.2, SliderMove.ToNotSent))
+  fun homeGoesToStartAndEndGoesToTop() {
+    assertEquals(0.0, temperature.moved(1.2, SliderMove.ToStart))
     assertEquals(2.0, temperature.moved(null, SliderMove.ToTop))
   }
 

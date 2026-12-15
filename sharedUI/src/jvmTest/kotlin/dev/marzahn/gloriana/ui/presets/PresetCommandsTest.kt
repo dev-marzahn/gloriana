@@ -225,6 +225,7 @@ class PresetCommandsTest {
       sessions.current(edited),
       export = null,
       isDefault = false,
+      showDefaultMark = false,
     )
     assertEquals(normalised, page.unsaved.baseline)
     assertFalse(page.hasChanges)
@@ -255,7 +256,14 @@ class PresetCommandsTest {
     turnOff(1, pageShows = saved)
     sessions.storedNow(id, saved)
 
-    val page = PresetPageState.Shown.Stored(route, stored, sessions.current(edited), export = null, isDefault = false)
+    val page = PresetPageState.Shown.Stored(
+      route,
+      stored,
+      sessions.current(edited),
+      export = null,
+      isDefault = false,
+      showDefaultMark = false,
+    )
 
     assertEquals(listOf(false, false), page.content.entries.map { it.enabled })
   }

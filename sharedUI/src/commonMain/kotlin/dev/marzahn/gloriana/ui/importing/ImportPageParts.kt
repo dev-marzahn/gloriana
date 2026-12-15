@@ -3,7 +3,6 @@ package dev.marzahn.gloriana.ui.importing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -49,6 +48,7 @@ import dev.marzahn.gloriana.ui.components.Segment
 import dev.marzahn.gloriana.ui.components.SegmentWidth
 import dev.marzahn.gloriana.ui.components.SegmentedControl
 import dev.marzahn.gloriana.ui.components.boldThenPlain
+import dev.marzahn.gloriana.ui.components.pushedPagePadding
 import dev.marzahn.gloriana.ui.files.GatedImportButton
 import dev.marzahn.gloriana.ui.navigation.LocalDetailColumnInset
 import dev.marzahn.gloriana.ui.resources.Res
@@ -325,30 +325,32 @@ fun ImportResultPage(
   val contentInset = gutter + LocalDetailColumnInset.current
   LazyColumn(
     modifier.fillMaxSize(),
-    contentPadding = PaddingValues(vertical = gutter),
+    contentPadding = pushedPagePadding(horizontal = 0.dp),
   ) {
     item(key = "header", contentType = "header") {
-      Column(verticalArrangement = Arrangement.spacedBy(spacing.s12)) {
+      Column(verticalArrangement = Arrangement.spacedBy(spacing.s8)) {
         val horizontalInset = Modifier.padding(horizontal = contentInset)
         if (!onWorkbench) {
           BackButton(backLabel, onBack, horizontalInset)
         }
-        PageTitle(heading, horizontalInset.semantics { liveRegion = LiveRegionMode.Polite }, intro = meta)
-        extraBanner?.invoke(horizontalInset)
-        interruptionNote?.let { note ->
-          NoteCard(horizontalInset) {
-            NoteLine(boldThenPlain(note.headline, note.detail))
-            GatedImportButton(note.buttonLabel, note.onClick, disabled = otherImportRunning)
+        Column(verticalArrangement = Arrangement.spacedBy(spacing.s12)) {
+          PageTitle(heading, horizontalInset.semantics { liveRegion = LiveRegionMode.Polite }, intro = meta)
+          extraBanner?.invoke(horizontalInset)
+          interruptionNote?.let { note ->
+            NoteCard(horizontalInset) {
+              NoteLine(boldThenPlain(note.headline, note.detail))
+              GatedImportButton(note.buttonLabel, note.onClick, disabled = otherImportRunning)
+            }
           }
+          ImportResultSegments(counts, selected, contentInset, onSelect)
+          GatedImportButton(
+            importAnother.label,
+            importAnother.onClick,
+            disabled = otherImportRunning,
+            modifier = horizontalInset,
+            icon = importAnother.icon,
+          )
         }
-        ImportResultSegments(counts, selected, contentInset, onSelect)
-        GatedImportButton(
-          importAnother.label,
-          importAnother.onClick,
-          disabled = otherImportRunning,
-          modifier = horizontalInset,
-          icon = importAnother.icon,
-        )
       }
     }
     importResultRows(rows, contentInset)

@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MotionScheme
 import androidx.compose.material3.Text
@@ -505,6 +506,7 @@ class NavigationMotionTest {
                 Destination.Library,
                 TopLevelContent.Items(
                   idle = EmptyBlock(Res.drawable.ic_person, "Nothing picked", "Pick one"),
+                  scroll = rememberScrollState(),
                 ) {
                   ListRow(
                     name = "Aria",

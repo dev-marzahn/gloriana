@@ -21,6 +21,7 @@ import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.height
@@ -417,7 +418,7 @@ class ChatSummaryUiTest {
         waitUntil(timeoutMillis = 10_000L) {
           onAllNodes(hasText(summaryTitle) and hasClickAction()).fetchSemanticsNodes().isNotEmpty()
         }
-        onAllNodes(hasText(summaryTitle) and hasClickAction()).onFirst().performClick()
+        onAllNodes(hasText(summaryTitle) and hasClickAction()).onFirst().performScrollTo().performClick()
 
         waitUntil(timeoutMillis = 10_000L) {
           onAllNodesWithText(emptyHeading).fetchSemanticsNodes().isNotEmpty()

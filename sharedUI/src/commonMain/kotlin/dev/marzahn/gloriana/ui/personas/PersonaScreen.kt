@@ -248,7 +248,7 @@ private fun Header(
           color = GlorianaTheme.colors.textMuted,
         )
       }
-      DefaultMark(page.isDefault)
+      DefaultMark(page.showDefaultMark)
     },
     shared = page.stored?.persona?.id?.let(SharedItem::persona),
     actions = {

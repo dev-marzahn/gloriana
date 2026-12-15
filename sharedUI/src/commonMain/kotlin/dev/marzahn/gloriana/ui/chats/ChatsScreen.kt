@@ -5,7 +5,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyItemScope
 import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -26,7 +28,6 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.withStyle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.marzahn.gloriana.ui.characters.showLibrary
-import dev.marzahn.gloriana.ui.components.AddRow
 import dev.marzahn.gloriana.ui.components.AvatarSize
 import dev.marzahn.gloriana.ui.components.EmptyAction
 import dev.marzahn.gloriana.ui.components.EmptyBlock
@@ -150,6 +151,7 @@ internal fun ChatsContent(
       heading = stringResource(Res.string.chats_nothing_picked),
       text = stringResource(Res.string.chats_nothing_picked_text),
     )
+    val listState = rememberLazyListState()
     TopLevelContent.Items(
       nothingPicked,
       create = TitleCreate(
@@ -158,8 +160,9 @@ internal fun ChatsContent(
         description = Res.string.chats_start_new,
       ),
       keyHints = KeyHints.Browse.takeIf { state is ChatsState.Loaded },
+      scroll = listState,
     ) {
-      ChatRows(state, actions, selected, times, searchFocus)
+      ChatRows(state, actions, selected, times, listState, searchFocus)
     }
   }
   TopLevelScreen(Destination.Chats, content, modifier)
@@ -171,6 +174,7 @@ private fun ChatRows(
   actions: ChatsActions,
   selected: Uuid?,
   times: ChatTimes,
+  listState: LazyListState,
   searchFocus: FocusRequester,
 ) {
   val inPane = GlorianaTheme.widthClass.navigation == Navigation.Workbench
@@ -181,6 +185,7 @@ private fun ChatRows(
   }
   LazyColumn(
     listModifier,
+    state = listState,
     contentPadding = topLevelListPadding(inPane),
   ) {
     when (state) {
@@ -227,16 +232,6 @@ private fun LazyListScope.loadedChatRows(
     }
     group(Res.string.chats_earlier, earlier) {
       ChatListRow(it, it.id == selected, density, times, actions, state.activeQuery)
-    }
-  }
-  if (!state.isSearchingOrFiltering) {
-    item(key = "add") {
-      AddRow(
-        stringResource(Res.string.chats_start_new),
-        actions.onPickCharacter,
-        listMotion().padding(top = GlorianaTheme.spacing.s8).padding(horizontal = drawnBoxInset(density)),
-        density,
-      )
     }
   }
 }

@@ -19,6 +19,7 @@ import dev.marzahn.gloriana.ui.components.ListRow
 import dev.marzahn.gloriana.ui.components.MenuItem
 import dev.marzahn.gloriana.ui.components.RowLine
 import dev.marzahn.gloriana.ui.components.listMotion
+import dev.marzahn.gloriana.ui.components.markedDefaultId
 import dev.marzahn.gloriana.ui.folders.FolderDialog
 import dev.marzahn.gloriana.ui.folders.FolderMoveItem
 import dev.marzahn.gloriana.ui.folders.LibraryBrowseState
@@ -139,6 +140,7 @@ internal fun PersonasContent(
     onNewFolder = actions.browse.onNewFolder.takeIf { !searching && !list.active },
     reorder = reorder,
     keyHints = hints,
+    scroll = list.listState,
   ) {
     PersonaRows(listing, browse, actions, shown, focus, list, searchFocus, searchResults)
   }
@@ -164,7 +166,9 @@ private fun PersonaRows(
     .fillMaxSize()
     .libraryListKeys(browse.openFolder != null, searchFocus, actions.browse.onGoUpFolder)
   val context = LibraryListContext(browse, PersonasListSpec, density, actions.browse, searchFocus, searchResults)
-  val defaultId = (listing as? Listing.Loaded)?.defaultId
+  val loadedListing = listing as? Listing.Loaded
+  val defaultId = loadedListing?.defaultId
+  val markedDefaultId = loadedListing?.items?.markedDefaultId(defaultId, PersonaItem::id) { it.persona.fields.name }
   ReorderableColumn(list, personas, StoredPersonas.identity, topLevelListPadding(inPane), listModifier) {
     val callbacks = LibraryListRowCallbacks(actions.onRetry, actions.onCreate, focusModifier, showAddRow = !reordering)
     libraryListBody(
@@ -178,7 +182,7 @@ private fun PersonaRows(
         reorderableRows { item, row ->
           PersonaRow(
             item,
-            RowState(item.id == loaded.defaultId, item.id == shown.selected),
+            RowState(item.id == loaded.defaultId, item.id == markedDefaultId, item.id == shown.selected),
             density = density,
             row = row,
             actions = actions,
@@ -187,9 +191,12 @@ private fun PersonaRows(
         }
       },
       searchRow = { item ->
+        val showDefault = item.id == (
+          markedDefaultId ?: listOf(item).markedDefaultId(defaultId, PersonaItem::id) { it.persona.fields.name }
+        )
         PersonaSearchRow(
           item = item,
-          state = RowState(item.id == defaultId, item.id == shown.selected),
+          state = RowState(item.id == defaultId, showDefault, item.id == shown.selected),
           density = density,
           actions = actions,
           searchQuery = browse.filters.searchText,
@@ -262,7 +269,7 @@ private fun PersonaRowView(
     density = density,
     nameMark = {
       FavouriteRowMark(item.favourite)
-      DefaultMark(state.isDefault)
+      DefaultMark(state.showDefaultMark)
     },
     trailing = trailing,
     avatar = avatar,

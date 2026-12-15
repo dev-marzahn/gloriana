@@ -42,6 +42,7 @@ import dev.marzahn.gloriana.ui.lists.DeleteFocus
 import dev.marzahn.gloriana.ui.lists.FavouriteRowMark
 import dev.marzahn.gloriana.ui.lists.KeyHints
 import dev.marzahn.gloriana.ui.lists.KeyedColumn
+import dev.marzahn.gloriana.ui.lists.KeyedList
 import dev.marzahn.gloriana.ui.lists.Listing
 import dev.marzahn.gloriana.ui.lists.RowDeleteQuestions
 import dev.marzahn.gloriana.ui.lists.RowIdentity
@@ -156,6 +157,7 @@ internal fun LorebooksContent(
       heading = stringResource(Res.string.lorebooks_nothing_picked),
       text = stringResource(Res.string.lorebooks_nothing_picked_text),
     )
+    val list = rememberKeyedList()
     val searching = browse.filters.isSearchingOrFiltering
     val hints = when {
       listing !is Listing.Loaded -> null
@@ -167,8 +169,9 @@ internal fun LorebooksContent(
       create = TitleCreate(actions.onCreate, label = Res.string.create, description = Res.string.create_lorebook),
       onNewFolder = actions.browse.onNewFolder.takeIf { listing is Listing.Loaded && !searching },
       keyHints = hints,
+      scroll = list.listState,
     ) {
-      LorebookRows(listing, browse, actions, shown, focus, exports, searchFocus, searchResults)
+      LorebookRows(listing, browse, actions, shown, focus, exports, list, searchFocus, searchResults)
     }
   }
   TopLevelScreen(Destination.Library, content, modifier, kindPicker)
@@ -182,12 +185,12 @@ private fun LorebookRows(
   shown: RowsShown,
   focus: DeleteFocus,
   exports: Map<Uuid, ExportState>,
+  list: KeyedList,
   searchFocus: FocusRequester,
   searchResults: LazyPagingItems<ListedLorebook>?,
 ) {
   val inPane = GlorianaTheme.widthClass.navigation == Navigation.Workbench
   val density = if (inPane) ListDensity.Pane else ListDensity.Screen
-  val list = rememberKeyedList()
   val atWork = listing.rowsAtWork(StoredLorebookRows, shown.pageInDetail)
   val exported = listing.loaded.orEmpty().mapNotNull { listed -> exports[listed.item.id]?.let { listed to it } }
   val focusModifier = rememberFocusAfterDelete(listing, StoredLorebookRows.identity, focus, list)

@@ -93,7 +93,7 @@ import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 import kotlin.math.roundToInt
 
-private val TopBarHeight = 56.dp
+private val TopBarHeight = 48.dp
 private val SubtleGap = 2.dp
 private val SearchTopGap = 4.dp
 internal val ShortWindowHeight = 480.dp

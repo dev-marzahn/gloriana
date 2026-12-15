@@ -284,6 +284,8 @@
     <string name="list_keys_esc_put_back">esc put back</string>
     <string name="slider_not_sent">Not sent</string>
     <string name="slider_out_of_range">%1$s, out of range</string>
+    <string name="slider_unset">Unset %1$s</string>
+    <string name="slider_unset_action">Unset</string>
     <string name="settings_group_look">Look</string>
     <string name="appearance">Appearance</string>
     <string name="appearance_row">Light or dark, for Gloriana alone</string>

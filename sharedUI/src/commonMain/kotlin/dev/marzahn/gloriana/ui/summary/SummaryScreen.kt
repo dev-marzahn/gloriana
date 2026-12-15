@@ -2,7 +2,6 @@ package dev.marzahn.gloriana.ui.summary
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
@@ -22,6 +21,7 @@ import dev.marzahn.gloriana.ui.components.PageTitle
 import dev.marzahn.gloriana.ui.components.PanelFrame
 import dev.marzahn.gloriana.ui.components.RetryNote
 import dev.marzahn.gloriana.ui.components.listMotion
+import dev.marzahn.gloriana.ui.components.pushedPagePadding
 import dev.marzahn.gloriana.ui.contextlog.ContextLogRoute
 import dev.marzahn.gloriana.ui.contextlog.LogOpenedFrom
 import dev.marzahn.gloriana.ui.contextlog.openContextLog
@@ -96,16 +96,17 @@ private fun unsavedSnippetPage(state: SummaryUiState, onDiscard: () -> Unit): Un
 @Composable
 internal fun SummaryContent(state: SummaryUiState, actions: SummaryActions, modifier: Modifier = Modifier) {
   val spacing = GlorianaTheme.spacing
-  val gutter = GlorianaTheme.gutter
 
   LazyColumn(
     modifier.fillMaxSize().imePadding(),
-    contentPadding = PaddingValues(gutter),
+    contentPadding = pushedPagePadding(showsBack = true),
     verticalArrangement = Arrangement.spacedBy(spacing.s12),
   ) {
-    item(key = "back") { BackButton(stringResource(Res.string.back_to_chat), actions.onBack) }
-    item(key = "title") {
-      PageTitle(stringResource(Res.string.summary_title), intro = stringResource(Res.string.summary_intro))
+    item(key = "header") {
+      Column(verticalArrangement = Arrangement.spacedBy(spacing.s8)) {
+        BackButton(stringResource(Res.string.back_to_chat), actions.onBack)
+        PageTitle(stringResource(Res.string.summary_title), intro = stringResource(Res.string.summary_intro))
+      }
     }
     when (state) {
       SummaryUiState.Loading, SummaryUiState.Gone -> item(key = "loading") { SummarySkeleton() }

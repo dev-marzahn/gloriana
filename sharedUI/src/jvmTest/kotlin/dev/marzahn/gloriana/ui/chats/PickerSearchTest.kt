@@ -14,8 +14,8 @@ import kotlin.test.assertSame
 import kotlin.uuid.Uuid
 
 class PickerSearchTest {
-  private val wren = PickerItem(Uuid.random(), "Wren", "A quiet archivist", isDefault = true)
-  private val oren = PickerItem(Uuid.random(), "Oren", null, isDefault = false)
+  private val wren = PickerItem(Uuid.random(), "Wren", "A quiet archivist", showDefaultMark = true)
+  private val oren = PickerItem(Uuid.random(), "Oren", null, showDefaultMark = false)
   private val items = listOf(wren, oren)
 
   private fun optionsWithCurrent(currentId: Uuid?) = pickerOptions(items, currentId, Res.string.picker_in_this_chat)
@@ -80,7 +80,7 @@ class PickerSearchTest {
 
   @Test
   fun aLeadingOptionBrowsesFirstAndParticipatesInSearch() {
-    val leading = PickerItem(Uuid.NIL, "Current chat", "Each chat's own Connection", isDefault = false)
+    val leading = PickerItem(Uuid.NIL, "Current chat", "Each chat's own Connection", showDefaultMark = false)
     val options = PickerOptions(
       items,
       key = { it.id },
