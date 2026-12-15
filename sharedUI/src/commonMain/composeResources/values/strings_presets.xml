@@ -74,6 +74,7 @@
     <string name="entries_panel">Entries</string>
     <string name="entries_panel_hint">Sent top to bottom. Groups only organise the list; they send nothing.</string>
     <string name="add_group">Add a group</string>
+    <string name="add_entry">Add an entry</string>
     <string name="entry_in_order">%1$s · in order</string>
     <string name="entry_in_chat">%1$s · in the chat, depth %2$d</string>
     <string name="filled_in">Filled in: %1$s</string>
@@ -104,6 +105,8 @@
     <string name="add_group_confirm">Add group</string>
     <string name="rename">Rename</string>
 
+    <string name="preset_entry_unnamed">Unnamed entry</string>
+    <string name="preset_entry_more">More for this entry</string>
     <string name="entry_of">Entry %1$d of %2$d in %3$s</string>
     <string name="entry_how_sent">How it's sent</string>
     <string name="entry_on">On</string>

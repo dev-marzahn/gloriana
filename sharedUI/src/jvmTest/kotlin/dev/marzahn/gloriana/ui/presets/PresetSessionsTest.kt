@@ -1,12 +1,16 @@
 package dev.marzahn.gloriana.ui.presets
 
 import dev.marzahn.gloriana.logic.presets.ContinuePostfix
+import dev.marzahn.gloriana.logic.presets.EntryPlacement
+import dev.marzahn.gloriana.logic.presets.EntryRole
 import dev.marzahn.gloriana.logic.presets.PresetContent
+import dev.marzahn.gloriana.logic.presets.PresetEntry
 import dev.marzahn.gloriana.logic.presets.WrapperPrompt
 import dev.marzahn.gloriana.logic.presets.WrapperPrompts
 import dev.marzahn.gloriana.ui.state.SaveFailure
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -59,5 +63,36 @@ class PresetSessionsTest {
     val unsaved = assertNotNull(sessions.current(id).unsaved)
     assertEquals("Speak as the user.", unsaved.draft.wrappers[WrapperPrompt.Impersonation])
     assertTrue(unsaved.hasChanges)
+  }
+
+  @Test
+  fun deletingAFilledInEntryLeavesTheDraftUnchanged() {
+    val filled = PresetEntry(
+      Uuid.random(),
+      "charDescription",
+      "Char Description",
+      "",
+      filledByApp = true,
+      enabled = true,
+      role = EntryRole.System,
+      placement = EntryPlacement.Relative,
+    )
+    val editable = PresetEntry(
+      Uuid.random(),
+      "main",
+      "Main Prompt",
+      "Be vivid.",
+      filledByApp = false,
+      enabled = true,
+      role = EntryRole.System,
+      placement = EntryPlacement.Relative,
+    )
+    val content = PresetContent(listOf(filled, editable), WrapperPrompts.Defaults, ContinuePostfix.Space)
+
+    sessions.edit(id, content, PresetIntent.DeleteEntry(filled.id))
+
+    val unsaved = assertNotNull(sessions.current(id).unsaved)
+    assertEquals(content, unsaved.draft)
+    assertFalse(unsaved.hasChanges)
   }
 }

@@ -33,17 +33,20 @@ import dev.marzahn.gloriana.logic.presets.PresetEntry
 import dev.marzahn.gloriana.logic.presets.canMove
 import dev.marzahn.gloriana.logic.presets.placeOf
 import dev.marzahn.gloriana.ui.components.BackButtonShown
+import dev.marzahn.gloriana.ui.components.DetailHeader
 import dev.marzahn.gloriana.ui.components.DetailPage
 import dev.marzahn.gloriana.ui.components.FieldNote
 import dev.marzahn.gloriana.ui.components.FocusWhenAsked
 import dev.marzahn.gloriana.ui.components.GlorianaButton
+import dev.marzahn.gloriana.ui.components.GlorianaMoreMenu
 import dev.marzahn.gloriana.ui.components.GlorianaRadioButton
 import dev.marzahn.gloriana.ui.components.GlorianaSwitch
 import dev.marzahn.gloriana.ui.components.GlorianaTextField
 import dev.marzahn.gloriana.ui.components.FieldRule
 import dev.marzahn.gloriana.ui.components.LabelledField
+import dev.marzahn.gloriana.ui.components.MenuItem
 import dev.marzahn.gloriana.ui.components.PageBack
-import dev.marzahn.gloriana.ui.components.PageTitle
+import dev.marzahn.gloriana.ui.components.PageName
 import dev.marzahn.gloriana.ui.components.Panel
 import dev.marzahn.gloriana.ui.components.ReadField
 import dev.marzahn.gloriana.ui.components.Segment
@@ -58,6 +61,7 @@ import dev.marzahn.gloriana.ui.components.rememberTypedField
 import dev.marzahn.gloriana.ui.components.tappable
 import dev.marzahn.gloriana.ui.navigation.LocalShellNavigator
 import dev.marzahn.gloriana.ui.resources.Res
+import dev.marzahn.gloriana.ui.resources.delete
 import dev.marzahn.gloriana.ui.resources.depth
 import dev.marzahn.gloriana.ui.resources.depth_error
 import dev.marzahn.gloriana.ui.resources.depth_hint
@@ -80,10 +84,13 @@ import dev.marzahn.gloriana.ui.resources.entry_where
 import dev.marzahn.gloriana.ui.resources.ic_arrow_downward
 import dev.marzahn.gloriana.ui.resources.ic_arrow_upward
 import dev.marzahn.gloriana.ui.resources.ic_auto_awesome
+import dev.marzahn.gloriana.ui.resources.ic_delete
 import dev.marzahn.gloriana.ui.resources.ic_notes
 import dev.marzahn.gloriana.ui.resources.ic_send_20
 import dev.marzahn.gloriana.ui.resources.move_down
 import dev.marzahn.gloriana.ui.resources.move_up
+import dev.marzahn.gloriana.ui.resources.preset_entry_more
+import dev.marzahn.gloriana.ui.resources.preset_entry_unnamed
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
@@ -166,7 +173,32 @@ private fun EntryPage(
   val storedName = page.storedEntry(entry.id)?.name.orEmpty()
   val title = if (entry.filledByApp) entry.name else fields.name.text.trim().ifEmpty { storedName }
   Column(modifier) {
-    PageTitle(title, intro = place?.let { stringResource(Res.string.entry_of, it.position, it.of, page.name) })
+    DetailHeader(
+      name = PageName.of(title, stringResource(Res.string.preset_entry_unnamed)),
+      meta = {
+        place?.let {
+          Text(
+            stringResource(Res.string.entry_of, it.position, it.of, page.name),
+            style = GlorianaTheme.type.material.bodyMedium,
+            color = GlorianaTheme.colors.textMuted,
+          )
+        }
+      },
+      actions = {
+        if (entry.isDeletable) {
+          GlorianaMoreMenu(
+            stringResource(Res.string.preset_entry_more),
+            listOf(
+              MenuItem(
+                stringResource(Res.string.delete),
+                Res.drawable.ic_delete,
+                onClick = { onIntent(PresetIntent.DeleteEntry(entry.id)) },
+              ),
+            ),
+          )
+        }
+      },
+    )
     EntryActions(page, entry, { fields.check(entry) }, onIntent)
     SaveNote(page)
     HowItsSent(

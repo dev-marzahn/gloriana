@@ -113,6 +113,7 @@ fun PresetScreen(route: PresetRoute, modifier: Modifier = Modifier) {
     onBack = { navigator.pop(route.from.destination) },
     onIntent = viewModel::on,
     onOpen = { navigator.push(it, route.from.destination) },
+    onAddEntry = { viewModel.addEntry(route.from)?.let { navigator.push(it, route.from.destination) } },
     onExport = { shown?.let { saver.choose(proposedFileName(it.name, SavedFileType.Json), SavedFileType.Json) } },
   )
   PresetPageContent(state, actions, onAskGroup = { asking = it }, modifier, route.from)
@@ -176,6 +177,7 @@ private fun ShownPage(
       EntriesActions(
         onIntent = actions.onIntent,
         onOpenEntry = { actions.onOpen(PresetEntryRoute(id, it, from)) },
+        onAddEntry = actions.onAddEntry,
         onAskGroup = onAskGroup,
       ),
       viewport,

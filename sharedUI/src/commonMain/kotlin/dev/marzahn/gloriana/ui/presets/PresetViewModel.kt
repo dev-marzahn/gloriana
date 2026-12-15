@@ -18,9 +18,11 @@ import dev.marzahn.gloriana.logic.presets.moved
 import dev.marzahn.gloriana.logic.presets.withEntry
 import dev.marzahn.gloriana.logic.presets.withGroupAdded
 import dev.marzahn.gloriana.logic.presets.withGroupRenamed
+import dev.marzahn.gloriana.logic.presets.withoutEntry
 import dev.marzahn.gloriana.logic.presets.withoutGroup
 import dev.marzahn.gloriana.ui.files.ExportState
 import dev.marzahn.gloriana.ui.files.SaveTarget
+import dev.marzahn.gloriana.ui.navigation.LibraryPageFrom
 import dev.marzahn.gloriana.ui.state.DefaultMarked
 import dev.marzahn.gloriana.ui.state.DraftEdit
 import dev.marzahn.gloriana.ui.state.StoredReads
@@ -81,6 +83,15 @@ sealed interface PresetIntent {
 
   data class DeleteGroup(val groupId: Uuid) : Edit {
     override fun applied(to: PresetContent) = to.rows { withoutGroup(groupId) }
+  }
+
+  data class AddEntry(val entry: PresetEntry) : Edit {
+    override fun applied(to: PresetContent) = to.rows { this + entry }
+  }
+
+  data class DeleteEntry(val entryId: Uuid) : Edit {
+    override fun applied(to: PresetContent) =
+      if (to.entry(entryId)?.isDeletable == true) to.rows { withoutEntry(entryId) } else to
   }
 
   data class SetWrapper(val prompt: WrapperPrompt, val text: String) : Edit {
@@ -176,6 +187,16 @@ class PresetViewModel(
   }
 
   fun entryNow(entryId: Uuid): PresetEntry? = contentNow()?.entry(entryId)
+
+  fun addEntry(from: LibraryPageFrom): PresetEntryRoute? {
+    val page = state.value as? PresetPageState.Shown ?: return null
+    val entry = repository.newEntry()
+    on(PresetIntent.AddEntry(entry))
+    val id = page.stored.id
+    return PresetEntryRoute(id, entry.id, from).takeIf {
+      sessions.current(id).unsaved?.draft?.entry(entry.id) != null
+    }
+  }
 
   fun on(intent: PresetIntent) {
     val id = id.value ?: return

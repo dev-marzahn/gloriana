@@ -37,6 +37,8 @@ class PresetRepository internal constructor(
 
   fun preset(id: Uuid): Flow<StoredPreset?> = dao.observeRows(id).map { it?.decoded()?.stored }
 
+  fun newEntry(): PresetEntry = PresetEntry.blank(ids.newId())
+
   fun newGroup(name: String): PresetGroup = PresetGroup(ids.newId(), name)
 
   override suspend fun idsInListOrder(): List<Uuid> = presets().first().map { it.id }

@@ -3,6 +3,7 @@ package dev.marzahn.gloriana.logic.presets.storage
 import dev.marzahn.gloriana.logic.debug.Faults
 import dev.marzahn.gloriana.logic.presets.Preset
 import dev.marzahn.gloriana.logic.presets.PresetContent
+import dev.marzahn.gloriana.logic.presets.PresetEntry
 import dev.marzahn.gloriana.logic.presets.PresetGroup
 import dev.marzahn.gloriana.logic.presets.PresetProblem
 import dev.marzahn.gloriana.logic.presets.PresetSaveResult
@@ -88,10 +89,11 @@ internal class PresetWrites(
     val rows = preset.content.rows
     val rowIds = rows.map { it.id }
     val storedEntries = previous.entries.map { it.id }.toSet()
+    val storedGroups = previous.groups.map { it.id }.toSet()
     val repeated = rowIds.groupingBy { it }.eachCount().filterValues { it > 1 }.keys
-    val unknownEntries = preset.content.entries.map { it.id }.filter { it !in storedEntries }
     val groupsOnEntries = rows.filter { it is PresetGroup && it.id in storedEntries }.map { it.id }
-    val foreign = unknownEntries + groupsOnEntries + dao.idsOfOtherPresets(preset.id, rowIds)
+    val entriesOnGroups = rows.filter { it is PresetEntry && it.id in storedGroups }.map { it.id }
+    val foreign = groupsOnEntries + entriesOnGroups + dao.idsOfOtherPresets(preset.id, rowIds)
     val negativeDepths = preset.content.entries.filter { it.placement.hasNegativeDepth }.map { it.id }
     return setOfNotNull(PresetProblem.EmptyName.takeIf { preset.name.isEmpty() }) +
       repeated.map(PresetProblem::RepeatedRow) +

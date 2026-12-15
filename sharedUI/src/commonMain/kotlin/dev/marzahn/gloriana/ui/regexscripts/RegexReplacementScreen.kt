@@ -277,7 +277,6 @@ private fun ReplacementHeader(
 ) {
   val script = page.script
   DetailHeader(
-    tile = {},
     name = PageName.of(script.scriptName.trim(), stringResource(Res.string.regex_replacement_new)),
     meta = {
       val metaText = if (page.isNew) {

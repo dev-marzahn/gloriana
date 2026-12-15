@@ -39,9 +39,11 @@ import dev.marzahn.gloriana.ui.navigation.LocalShellNavigator
 import dev.marzahn.gloriana.ui.navigation.ShellNavigator
 import dev.marzahn.gloriana.ui.navigation.rememberShellNavigator
 import dev.marzahn.gloriana.ui.resources.Res
+import dev.marzahn.gloriana.ui.resources.delete
 import dev.marzahn.gloriana.ui.resources.entry_in_chat_title
 import dev.marzahn.gloriana.ui.resources.entry_in_order_title
 import dev.marzahn.gloriana.ui.resources.move_down
+import dev.marzahn.gloriana.ui.resources.preset_entry_more
 import dev.marzahn.gloriana.ui.resources.role_user
 import dev.marzahn.gloriana.ui.resources.save
 import dev.marzahn.gloriana.ui.testing.LiveLibrary
@@ -297,6 +299,36 @@ class PresetEntryScreenTest {
       val route = PresetEntryRoute(stored.id, Uuid.random())
       val navigator = showEntry(library, route)
       waitUntil(timeoutMillis = WAIT_MILLIS) { route !in navigator.stack(Destination.Library) }
+    }
+  }
+
+  @Test
+  fun filledByAppEntryHasNoDeleteMenu() = runComposeUiTest {
+    LiveLibrary.use { library ->
+      val stored = library.deepPreset()
+      val filled = stored.content.entries.first { it.filledByApp }
+      showEntry(library, PresetEntryRoute(stored.id, filled.id))
+
+      waitFor(hasText("Gloriana fills this in with", substring = true))
+      assertEquals(0, onAllNodes(hasContentDescription(text(Res.string.preset_entry_more))).fetchSemanticsNodes().size)
+      assertEquals(0, onAllNodes(hasText(text(Res.string.delete))).fetchSemanticsNodes().size)
+    }
+  }
+
+  @Test
+  fun deletingAnEntryRemovesItFromTheDraftAndClosesItsPage() = runComposeUiTest {
+    LiveLibrary.use { library ->
+      val stored = library.deepPreset()
+      val entry = stored.content.entries.last()
+      val route = PresetEntryRoute(stored.id, entry.id)
+      val navigator = showEntry(library, route)
+
+      tap(hasContentDescription(text(Res.string.preset_entry_more)) and hasClickAction())
+      tap(hasText(text(Res.string.delete)) and hasClickAction())
+
+      waitUntil(timeoutMillis = WAIT_MILLIS) { route !in navigator.stack(Destination.Library) }
+      val draft = checkNotNull(library.koin.get<PresetSessions>().current(stored.id).unsaved).draft
+      assertFalse(draft.entries.any { it.id == entry.id })
     }
   }
 }

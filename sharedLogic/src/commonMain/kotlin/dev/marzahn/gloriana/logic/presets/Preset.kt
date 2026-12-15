@@ -54,6 +54,9 @@ data class PresetEntry(
   val role: EntryRole,
   val placement: EntryPlacement,
 ) : PresetRow {
+  val isDeletable: Boolean
+    get() = !filledByApp
+
   val filledWith: FilledWith?
     get() = FilledWith.entries.firstOrNull { identifier in it.identifiers }?.takeIf { filledByApp }
 
@@ -62,6 +65,19 @@ data class PresetEntry(
 
   val overriddenByCharacter: OverriddenByCharacter?
     get() = OverriddenByCharacter.entries.firstOrNull { it.identifier == identifier }
+
+  companion object {
+    fun blank(id: Uuid): PresetEntry = PresetEntry(
+      id = id,
+      identifier = id.toString(),
+      name = "",
+      text = "",
+      filledByApp = false,
+      enabled = true,
+      role = EntryRole.System,
+      placement = EntryPlacement.Relative,
+    )
+  }
 }
 
 data class PresetGroup(override val id: Uuid, val name: String) : PresetRow
