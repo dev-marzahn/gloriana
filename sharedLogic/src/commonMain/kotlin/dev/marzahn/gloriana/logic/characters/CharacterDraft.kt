@@ -21,13 +21,8 @@ data class CharacterDraft(
     fun of(character: Character) = CharacterDraft(
       fields = character.fields,
       pronouns = character.pronouns,
-      tagsText = tagsText(character.keptFields),
+      tagsText = character.tags.joinToString("$TAG_SEPARATOR "),
       avatar = character.avatar,
     )
   }
-}
-
-private fun tagsText(kept: StoredKeptFields): String = when (kept) {
-  is StoredKeptFields.Readable -> kept.fields.tags.joinToString("$TAG_SEPARATOR ")
-  StoredKeptFields.Unreadable -> ""
 }

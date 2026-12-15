@@ -13,6 +13,9 @@ import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.dp
 import dev.marzahn.gloriana.logic.personas.Persona
 import dev.marzahn.gloriana.logic.personas.PersonaFields
+import dev.marzahn.gloriana.logic.search.PersonaSort
+import dev.marzahn.gloriana.ui.folders.LibraryBrowseState
+import dev.marzahn.gloriana.ui.folders.LibraryFilterState
 import dev.marzahn.gloriana.ui.lists.Listing
 import dev.marzahn.gloriana.ui.lists.RowsShown
 import dev.marzahn.gloriana.ui.navigation.Destination
@@ -44,6 +47,8 @@ class PersonaDefaultMarkTest {
           Box(Modifier.size(400.dp, 600.dp)) {
             PersonasContent(
               listing = Listing.Loaded(listOf(sole), sole.id),
+              browse = LibraryBrowseState(LibraryFilterState(PersonaSort.YourOrder), totalItems = 1),
+              searchResults = null,
               actions = PersonasActions(),
               shown = RowsShown.None,
               kindPicker = {},
@@ -70,6 +75,8 @@ class PersonaDefaultMarkTest {
           Box(Modifier.size(400.dp, 600.dp)) {
             PersonasContent(
               listing = Listing.Loaded(listOf(defaultItem, duplicate), defaultItem.id),
+              browse = LibraryBrowseState(LibraryFilterState(PersonaSort.YourOrder), totalItems = 2),
+              searchResults = null,
               actions = PersonasActions(),
               shown = RowsShown.None,
               kindPicker = {},

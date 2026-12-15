@@ -13,6 +13,8 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
+import dev.marzahn.gloriana.logic.bulkimport.AndroidPickedFolder
+import dev.marzahn.gloriana.logic.bulkimport.PickedFolder
 import dev.marzahn.gloriana.logic.characters.AndroidExportDestination
 import dev.marzahn.gloriana.logic.characters.AndroidPickedFile
 import dev.marzahn.gloriana.logic.files.PickedFile
@@ -32,6 +34,18 @@ actual fun rememberFilePicker(choice: FileChoice, onPick: (List<PickedFile>) -> 
       val types = choice.mimeTypes.toTypedArray()
       if (choice.several) several.launch(types) else one.launch(types)
     }
+  }
+}
+
+@Composable
+actual fun rememberFolderPicker(onPick: (PickedFolder) -> Unit): FolderPicker {
+  val resolver = LocalContext.current.contentResolver
+  val latest by rememberUpdatedState(onPick)
+  val launcher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
+    uri?.let { latest(AndroidPickedFolder(resolver, it)) }
+  }
+  return remember(launcher) {
+    FolderPicker { launcher.launch(null) }
   }
 }
 

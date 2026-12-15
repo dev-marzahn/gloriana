@@ -89,6 +89,25 @@ class EmbeddedLorebookTest {
   }
 
   @Test
+  fun aRowWithoutTheLorebookKeyInKeptFieldsStillAttachesItsEmbeddedBook() = runTest {
+    val wren = characters.importedCharacter(cardWith(book = null))
+    val dao = characters.database.characterDao()
+    val character = checkNotNull(dao.rows(wren.id)).character
+    dao.update(
+      character.copy(
+        cardJson = cardJson(book("Harbor", "fog")).toString(),
+        keptFields = StoredJson.encodeToString(CardJsonReader.keptFields(cardJson(book = null))),
+      ),
+    )
+    assertFalse(characters.character(wren.id).kept.hasEmbeddedLorebook)
+
+    keptLorebooksAttachedAtStart()
+
+    assertEquals(listOf("Harbor"), characters.attachedLorebooks(wren.id).map { it.name })
+    assertFalse("character_book" in storedCardJson(wren.id))
+  }
+
+  @Test
   fun updateBeforeTheStartTaskAttachesTheKeptLorebookBesideTheFiles() = runTest {
     val wren = keptFromBeforeLorebooks(book("Harbor", "fog"))
 

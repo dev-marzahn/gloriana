@@ -606,7 +606,7 @@ class ChatPanelTest {
       val lorebooks = library.koin.get<LorebookRepository>()
       assertEquals(
         LorebookSaveResult.Saved(lorebookId),
-        lorebooks.create(Lorebook(lorebookId, "Tavern", global = false, entries = emptyList())),
+        lorebooks.create(Lorebook(lorebookId, "Tavern", global = false, entries = emptyList()), folderId = null),
       )
       val chats = library.koin.get<ChatRepository>()
       val defaults = chats.newChatDefaults()

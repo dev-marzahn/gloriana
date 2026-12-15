@@ -13,9 +13,7 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 
-private const val SPEC_KEY = "spec"
 private const val SPEC_VERSION_KEY = "spec_version"
-private const val DATA_KEY = "data"
 
 internal enum class CardSpec(val spec: String, val version: String) {
   V3(SPEC_V3, "3.0"),
@@ -28,6 +26,7 @@ internal data class CardToWrite(
   val verbatim: JsonObject,
   val assets: List<CardAssetEntry>,
   val embeddedLorebook: JsonObject?,
+  val tags: List<String>,
 )
 
 internal data class CardToKeep(
@@ -42,7 +41,7 @@ internal object CardJsonWriter {
     val shape = CardShape.of(card.verbatim)
     val keptData = (shape as? CardShape.WithData)?.fields.orNone()
     val data = keptData + modelled(card.fields, card.pronouns, keptData) + mapOf(
-      TAGS_KEY to (shape.fields[TAGS_KEY] as? JsonArray ?: JsonArray(emptyList())),
+      TAGS_KEY to JsonArray(card.tags.map(::text)),
       ASSETS_KEY to JsonArray(card.assets.map(CardAssetEntry::toJson)),
     ) + listOfNotNull(card.embeddedLorebook?.let { EMBEDDED_LOREBOOK_KEY to it })
     return card(card.verbatim, card.fields, spec, data)

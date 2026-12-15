@@ -1,6 +1,8 @@
 package dev.marzahn.gloriana.logic.presets.storage
 
 import dev.marzahn.gloriana.logic.debug.Faults
+import dev.marzahn.gloriana.logic.folders.storage.hasFolder
+import dev.marzahn.gloriana.logic.library.LibraryItemKind
 import dev.marzahn.gloriana.logic.presets.Preset
 import dev.marzahn.gloriana.logic.presets.PresetContent
 import dev.marzahn.gloriana.logic.presets.PresetEntry
@@ -14,6 +16,7 @@ import dev.marzahn.gloriana.logic.storage.IdFactory
 import dev.marzahn.gloriana.logic.storage.OrderColumn
 import dev.marzahn.gloriana.logic.storage.RowKey
 import dev.marzahn.gloriana.logic.storage.StoredJson
+import dev.marzahn.gloriana.logic.storage.TagLinkStore
 import dev.marzahn.gloriana.logic.storage.Tombstones
 import dev.marzahn.gloriana.logic.storage.UpdatedAtClock
 import dev.marzahn.gloriana.logic.storage.UserOrder
@@ -28,19 +31,28 @@ internal class PresetWrites(
   private val clock: UpdatedAtClock,
   private val tombstones: Tombstones,
   private val faults: Faults,
+  private val tags: TagLinkStore,
 ) : ShippedRows {
   val order =
     UserOrder(database, clock, faults, OrderColumn(dao::placedRows, dao::place, PresetWritePoint.MoveRowsWritten))
 
-  suspend fun insert(name: String, content: PresetContent, source: JsonObject): Uuid = database.writeTransaction {
-    val id = ids.newId()
-    insertRows(id, name, content, StoredJson.encodeToString(source))
-    id
-  }
+  fun observeTagNames(id: Uuid) = tags.observeTagNamesOf(LibraryItemKind.Preset, id)
 
-  suspend fun create(edited: Preset): PresetSaveResult = database.writeTransaction {
+  suspend fun insert(name: String, content: PresetContent, source: JsonObject, folderId: Uuid? = null): Uuid =
+    database.writeTransaction {
+      val id = ids.newId()
+      insertRows(id, name, content, StoredJson.encodeToString(source), folderId)
+      id
+    }
+
+  suspend fun create(
+    edited: Preset,
+    folderId: Uuid? = null,
+  ): PresetSaveResult = database.writeTransaction {
     saveValidated(edited, previous = null) { preset ->
-      insertRows(preset.id, preset.name, preset.content, storedSource(shippedPresetSourceJson, preset.content))
+      val source = storedSource(shippedPresetSourceJson, preset.content)
+      insertRows(preset.id, preset.name, preset.content, source, folderId)
+      tags.replaceForItem(LibraryItemKind.Preset, preset.id, preset.tags)
     }
   }
 
@@ -58,6 +70,7 @@ internal class PresetWrites(
       )
       faults.reached(PresetWritePoint.SaveRowWritten)
       syncChildren(preset.id, preset.content, previous.children, now)
+      tags.replaceForItem(LibraryItemKind.Preset, preset.id, preset.tags)
     }
   }
 
@@ -79,6 +92,7 @@ internal class PresetWrites(
   }
 
   override suspend fun removeAfterChatsMoved(id: Uuid) {
+    tags.inDeleteOfItem(LibraryItemKind.Preset, id)
     remove(checkNotNull(dao.rows(id)) { "Preset $id was removed before its chats moved" }.children)
     faults.reached(PresetWritePoint.DeleteChildrenRemoved)
     dao.delete(id)
@@ -86,8 +100,15 @@ internal class PresetWrites(
     tombstones.record(PresetsEntityType, RowKey.Row(id))
   }
 
-  private suspend fun insertRows(id: Uuid, name: String, content: PresetContent, sourceJson: String) {
+  private suspend fun insertRows(
+    id: Uuid,
+    name: String,
+    content: PresetContent,
+    sourceJson: String,
+    folderId: Uuid? = null,
+  ) {
     val now = clock.now()
+    val validFolderId = folderId?.takeIf { database.folderDao().hasFolder(LibraryItemKind.Preset, it) }
     dao.insert(
       PresetEntity(
         id = id,
@@ -96,6 +117,7 @@ internal class PresetWrites(
         sourceJson = sourceJson,
         position = dao.nextPosition(),
         updatedAt = now,
+        folderId = validFolderId,
       ),
     )
     faults.reached(PresetWritePoint.InsertRowWritten)

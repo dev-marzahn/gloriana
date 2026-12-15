@@ -19,31 +19,31 @@ import dev.marzahn.gloriana.ui.resources.ic_key
 import dev.marzahn.gloriana.ui.resources.ic_menu_book
 import dev.marzahn.gloriana.ui.resources.ic_person_20
 import dev.marzahn.gloriana.ui.resources.ic_tune_20
-import dev.marzahn.gloriana.ui.resources.tavo_chat_messages
-import dev.marzahn.gloriana.ui.resources.tavo_chat_row_title
-import dev.marzahn.gloriana.ui.resources.tavo_fail_background_timeout
-import dev.marzahn.gloriana.ui.resources.tavo_fail_could_not_save
+import dev.marzahn.gloriana.ui.resources.import_chat_messages
+import dev.marzahn.gloriana.ui.resources.import_chat_row_title
+import dev.marzahn.gloriana.ui.resources.import_detail_copied
+import dev.marzahn.gloriana.ui.resources.import_detail_updated
+import dev.marzahn.gloriana.ui.resources.import_fail_background_timeout
+import dev.marzahn.gloriana.ui.resources.import_fail_could_not_save
+import dev.marzahn.gloriana.ui.resources.import_fail_storage_full
+import dev.marzahn.gloriana.ui.resources.import_kind_api_keys
+import dev.marzahn.gloriana.ui.resources.import_kind_characters
+import dev.marzahn.gloriana.ui.resources.import_kind_chats
+import dev.marzahn.gloriana.ui.resources.import_kind_lorebooks
+import dev.marzahn.gloriana.ui.resources.import_kind_personas
+import dev.marzahn.gloriana.ui.resources.import_kind_presets
+import dev.marzahn.gloriana.ui.resources.import_kind_regex_sets
+import dev.marzahn.gloriana.ui.resources.import_skip_already_in_library
+import dev.marzahn.gloriana.ui.resources.import_skip_duplicate_left_out
+import dev.marzahn.gloriana.ui.resources.import_whole_cant_open_detail
+import dev.marzahn.gloriana.ui.resources.import_whole_nothing_imported
 import dev.marzahn.gloriana.ui.resources.tavo_fail_damaged
 import dev.marzahn.gloriana.ui.resources.tavo_fail_missing_character
 import dev.marzahn.gloriana.ui.resources.tavo_fail_missing_character_unnamed
-import dev.marzahn.gloriana.ui.resources.tavo_fail_storage_full
-import dev.marzahn.gloriana.ui.resources.tavo_imported_copy
-import dev.marzahn.gloriana.ui.resources.tavo_imported_updated
-import dev.marzahn.gloriana.ui.resources.tavo_kind_api_keys
-import dev.marzahn.gloriana.ui.resources.tavo_kind_characters
-import dev.marzahn.gloriana.ui.resources.tavo_kind_chats
-import dev.marzahn.gloriana.ui.resources.tavo_kind_lorebooks
-import dev.marzahn.gloriana.ui.resources.tavo_kind_personas
-import dev.marzahn.gloriana.ui.resources.tavo_kind_presets
-import dev.marzahn.gloriana.ui.resources.tavo_kind_regex_sets
 import dev.marzahn.gloriana.ui.resources.tavo_size_gb
 import dev.marzahn.gloriana.ui.resources.tavo_size_mb
-import dev.marzahn.gloriana.ui.resources.tavo_skip_already_in_library
 import dev.marzahn.gloriana.ui.resources.tavo_skip_api_keys
-import dev.marzahn.gloriana.ui.resources.tavo_skip_duplicate_left_out
-import dev.marzahn.gloriana.ui.resources.tavo_whole_cant_open_detail
 import dev.marzahn.gloriana.ui.resources.tavo_whole_cant_open_headline
-import dev.marzahn.gloriana.ui.resources.tavo_whole_damaged_detail
 import dev.marzahn.gloriana.ui.resources.tavo_whole_damaged_headline
 import dev.marzahn.gloriana.ui.resources.tavo_whole_newer_detail
 import dev.marzahn.gloriana.ui.resources.tavo_whole_newer_headline
@@ -72,18 +72,18 @@ internal val TavoItemKind.icon: DrawableResource
 
 internal val TavoItemKind.label: StringResource
   get() = when (this) {
-    TavoItemKind.Character -> Res.string.tavo_kind_characters
-    TavoItemKind.Persona -> Res.string.tavo_kind_personas
-    TavoItemKind.Lorebook -> Res.string.tavo_kind_lorebooks
-    TavoItemKind.Preset -> Res.string.tavo_kind_presets
-    TavoItemKind.RegexSet -> Res.string.tavo_kind_regex_sets
-    TavoItemKind.Chat -> Res.string.tavo_kind_chats
-    TavoItemKind.ApiKey -> Res.string.tavo_kind_api_keys
+    TavoItemKind.Character -> Res.string.import_kind_characters
+    TavoItemKind.Persona -> Res.string.import_kind_personas
+    TavoItemKind.Lorebook -> Res.string.import_kind_lorebooks
+    TavoItemKind.Preset -> Res.string.import_kind_presets
+    TavoItemKind.RegexSet -> Res.string.import_kind_regex_sets
+    TavoItemKind.Chat -> Res.string.import_kind_chats
+    TavoItemKind.ApiKey -> Res.string.import_kind_api_keys
   }
 
 @Composable
 internal fun itemTitle(kind: TavoItemKind, name: String): String = when {
-  kind == TavoItemKind.Chat && name.isNotBlank() -> stringResource(Res.string.tavo_chat_row_title, name)
+  kind == TavoItemKind.Chat && name.isNotBlank() -> stringResource(Res.string.import_chat_row_title, name)
   name.isBlank() -> stringResource(kind.label)
   else -> name
 }
@@ -91,18 +91,18 @@ internal fun itemTitle(kind: TavoItemKind, name: String): String = when {
 @Composable
 internal fun importedLine(item: TavoImportedItem): String? = when (val detail = item.detail) {
   TavoImportedDetail.New -> null
-  TavoImportedDetail.Copied -> stringResource(Res.string.tavo_imported_copy)
-  TavoImportedDetail.Updated -> stringResource(Res.string.tavo_imported_updated)
+  TavoImportedDetail.Copied -> stringResource(Res.string.import_detail_copied)
+  TavoImportedDetail.Updated -> stringResource(Res.string.import_detail_updated)
   is TavoImportedDetail.ChatMessages ->
-    pluralStringResource(Res.plurals.tavo_chat_messages, detail.count, detail.count)
+    pluralStringResource(Res.plurals.import_chat_messages, detail.count, detail.count)
 }
 
 @Composable
 internal fun skippedLine(item: TavoSkippedItem): String = when (item.reason) {
-  TavoSkipReason.DuplicateLeftOut -> stringResource(Res.string.tavo_skip_duplicate_left_out)
+  TavoSkipReason.DuplicateLeftOut -> stringResource(Res.string.import_skip_duplicate_left_out)
   TavoSkipReason.DuplicateArchiveEntry,
   TavoSkipReason.AlreadyInLibrary,
-  -> stringResource(Res.string.tavo_skip_already_in_library)
+  -> stringResource(Res.string.import_skip_already_in_library)
   TavoSkipReason.ApiKeysNotImported -> stringResource(Res.string.tavo_skip_api_keys)
 }
 
@@ -115,15 +115,15 @@ internal fun failedLine(item: TavoFailedItem): String = when (val reason = item.
   is TavoItemFailure.MissingCharacter -> reason.characterName?.takeIf(String::isNotBlank)?.let { name ->
     stringResource(Res.string.tavo_fail_missing_character, name)
   } ?: stringResource(Res.string.tavo_fail_missing_character_unnamed)
-  TavoItemFailure.StorageFull -> stringResource(Res.string.tavo_fail_storage_full)
-  TavoItemFailure.CouldNotSave -> stringResource(Res.string.tavo_fail_could_not_save)
-  TavoItemFailure.BackgroundTimeRanOut -> stringResource(Res.string.tavo_fail_background_timeout)
+  TavoItemFailure.StorageFull -> stringResource(Res.string.import_fail_storage_full)
+  TavoItemFailure.CouldNotSave -> stringResource(Res.string.import_fail_could_not_save)
+  TavoItemFailure.BackgroundTimeRanOut -> stringResource(Res.string.import_fail_background_timeout)
 }
 
 @Composable
 private fun cardFailureLine(failure: ImportFailure): String = when (failure) {
-  ImportFailure.StorageFull -> stringResource(Res.string.tavo_fail_storage_full)
-  ImportFailure.CouldNotSave -> stringResource(Res.string.tavo_fail_could_not_save)
+  ImportFailure.StorageFull -> stringResource(Res.string.import_fail_storage_full)
+  ImportFailure.CouldNotSave -> stringResource(Res.string.import_fail_could_not_save)
   ImportFailure.CantBeOpened,
   is ImportFailure.Damaged,
   ImportFailure.NotACharacterCard,
@@ -138,7 +138,7 @@ internal data class WholeFailureCopy(val headline: String, val detail: String?)
 internal fun wholeFailureCopy(fileName: String, problem: TavoBackupProblem): WholeFailureCopy = when (problem) {
   TavoBackupProblem.CantBeOpened -> WholeFailureCopy(
     stringResource(Res.string.tavo_whole_cant_open_headline, fileName),
-    stringResource(Res.string.tavo_whole_cant_open_detail),
+    stringResource(Res.string.import_whole_cant_open_detail),
   )
   TavoBackupProblem.NotATavoBackup -> WholeFailureCopy(
     stringResource(Res.string.tavo_whole_not_tavo_headline, fileName),
@@ -149,7 +149,7 @@ internal fun wholeFailureCopy(fileName: String, problem: TavoBackupProblem): Who
   is TavoBackupProblem.UnsupportedPageSize,
   -> WholeFailureCopy(
     stringResource(Res.string.tavo_whole_damaged_headline, fileName),
-    stringResource(Res.string.tavo_whole_damaged_detail),
+    stringResource(Res.string.import_whole_nothing_imported),
   )
   is TavoBackupProblem.NewerFormat -> WholeFailureCopy(
     stringResource(Res.string.tavo_whole_newer_headline, fileName, problem.minimumRestoreVersion.toString()),

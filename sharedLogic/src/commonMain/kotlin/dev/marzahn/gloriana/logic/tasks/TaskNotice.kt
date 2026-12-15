@@ -6,9 +6,12 @@ data class TaskProgress(val done: Int, val of: Int) {
   val current: Int get() = minOf(done + 1, of)
 }
 
-enum class ImportSource {
-  Characters,
-  TavoBackup,
+sealed interface ImportSource {
+  data object Characters : ImportSource
+
+  data object TavoBackup : ImportSource
+
+  data class Bulk(val name: String) : ImportSource
 }
 
 sealed interface TaskNotice {

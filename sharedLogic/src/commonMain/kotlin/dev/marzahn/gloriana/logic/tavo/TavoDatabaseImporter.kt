@@ -1,7 +1,5 @@
 package dev.marzahn.gloriana.logic.tavo
 
-import dev.marzahn.gloriana.logic.app.failingAs
-import dev.marzahn.gloriana.logic.assets.isStorageFull
 import dev.marzahn.gloriana.logic.characters.AlreadyInLibraryQuestion
 import dev.marzahn.gloriana.logic.characters.CardJsonWithAvatar
 import dev.marzahn.gloriana.logic.characters.CharacterLookup
@@ -9,33 +7,34 @@ import dev.marzahn.gloriana.logic.characters.CharacterRepository
 import dev.marzahn.gloriana.logic.characters.FileImportResult
 import dev.marzahn.gloriana.logic.characters.FileImportStatus
 import dev.marzahn.gloriana.logic.characters.ImportFailure
+import dev.marzahn.gloriana.logic.importing.ImportOutcome
+import dev.marzahn.gloriana.logic.importing.KeyedSaveOutcome
+import dev.marzahn.gloriana.logic.importing.LorebookDedupeKey
+import dev.marzahn.gloriana.logic.importing.PresetDedupeKey
+import dev.marzahn.gloriana.logic.importing.RegexSetDedupeKey
+import dev.marzahn.gloriana.logic.importing.loadExistingLorebooks
+import dev.marzahn.gloriana.logic.importing.loadExistingPresets
+import dev.marzahn.gloriana.logic.importing.loadExistingRegexSets
+import dev.marzahn.gloriana.logic.importing.lorebookDedupeKey
+import dev.marzahn.gloriana.logic.importing.presetDedupeKey
+import dev.marzahn.gloriana.logic.importing.regexSetDedupeKey
+import dev.marzahn.gloriana.logic.importing.saveKeyedLorebook
+import dev.marzahn.gloriana.logic.importing.saveKeyedPresetContent
+import dev.marzahn.gloriana.logic.importing.saveKeyedRegexSet
 import dev.marzahn.gloriana.logic.lorebook.AttachTarget
 import dev.marzahn.gloriana.logic.lorebook.Lorebook
-import dev.marzahn.gloriana.logic.lorebook.LorebookEntryFields
 import dev.marzahn.gloriana.logic.lorebook.LorebookRepository
-import dev.marzahn.gloriana.logic.lorebook.LorebookSaveResult
 import dev.marzahn.gloriana.logic.personas.PersonaImport
 import dev.marzahn.gloriana.logic.personas.PersonaImportResult
-import dev.marzahn.gloriana.logic.presets.ContinuePostfix
-import dev.marzahn.gloriana.logic.presets.EntryPlacement
-import dev.marzahn.gloriana.logic.presets.EntryRole
 import dev.marzahn.gloriana.logic.presets.PresetContent
-import dev.marzahn.gloriana.logic.presets.PresetEntry
-import dev.marzahn.gloriana.logic.presets.PresetGroup
 import dev.marzahn.gloriana.logic.presets.PresetImport
-import dev.marzahn.gloriana.logic.presets.PresetImportFailure
-import dev.marzahn.gloriana.logic.presets.PresetImportResult
 import dev.marzahn.gloriana.logic.presets.PresetRepository
-import dev.marzahn.gloriana.logic.presets.StoredPreset
-import dev.marzahn.gloriana.logic.presets.WrapperPrompts
-import dev.marzahn.gloriana.logic.regexscripts.storage.RegexScript
 import dev.marzahn.gloriana.logic.regexscripts.storage.RegexSet
 import dev.marzahn.gloriana.logic.regexscripts.storage.RegexSetRepository
 import dev.marzahn.gloriana.logic.storage.IdFactory
 import dev.marzahn.gloriana.logic.tasks.TaskProgress
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 import kotlin.uuid.Uuid
 
@@ -66,7 +65,7 @@ internal class TavoDatabaseImporter(
     val snapshot = try {
       withContext(Dispatchers.IO) { readSnapshot(database) }
     } catch (_: CorruptObjectBoxException) {
-      return TavoBackupImportOutcome.Failed(TavoBackupProblem.Damaged)
+      return ImportOutcome.Failed(TavoBackupProblem.Damaged)
     }
     val state = TavoRunState(snapshot, onProgress)
     state.emitProgress()
@@ -78,7 +77,7 @@ internal class TavoDatabaseImporter(
     importRegexSets(snapshot.regexSets, state)
     recordSkippedKinds(snapshot, state)
     chatImporter.importAll(database, snapshot, state)
-    return TavoBackupImportOutcome.Completed(state.report())
+    return ImportOutcome.Completed(state.report())
   }
 
   private suspend fun importCharacters(
@@ -181,38 +180,35 @@ internal class TavoDatabaseImporter(
     importKeyedItems(rows, state, regexSetImportKind(state))
   }
 
-  private fun lorebookImportKind(state: TavoRunState) = object : TavoKeyedKind<TavoLorebookRow, Lorebook, LorebookKey> {
-    override val kind = TavoItemKind.Lorebook
+  private fun lorebookImportKind(state: TavoRunState) =
+    object : TavoKeyedKind<TavoLorebookRow, Lorebook, LorebookDedupeKey> {
+      override val kind = TavoItemKind.Lorebook
 
-    override suspend fun loadExisting() = existingLorebooks(stores.lorebooks)
+      override suspend fun loadExisting() = loadExistingLorebooks(stores.lorebooks)
 
-    override fun rowId(row: TavoLorebookRow) = row.id
+      override fun rowId(row: TavoLorebookRow) = row.id
 
-    override fun label(row: TavoLorebookRow) = row.label()
+      override fun label(row: TavoLorebookRow) = row.label()
 
-    override fun map(row: TavoLorebookRow) = row.toLorebook(ids)
+      override fun map(row: TavoLorebookRow) = row.toLorebook(ids)
 
-    override fun key(mapped: Lorebook) = LorebookKey(mapped.name, mapped.global, mapped.entries.map { it.fields })
+      override fun key(mapped: Lorebook) = lorebookDedupeKey(mapped)
 
-    override fun name(mapped: Lorebook) = mapped.name
+      override fun name(mapped: Lorebook) = mapped.name
 
-    override suspend fun save(mapped: Lorebook): KeyedSaveOutcome = when (val saved = stores.lorebooks.create(mapped)) {
-      is LorebookSaveResult.Saved -> KeyedSaveOutcome.Saved(saved.id)
-      LorebookSaveResult.StorageFull -> KeyedSaveOutcome.StorageFull
-      else -> KeyedSaveOutcome.CouldNotSave
+      override suspend fun save(mapped: Lorebook): KeyedSaveOutcome = saveKeyedLorebook(stores.lorebooks, mapped)
+
+      override fun onResolved(tavoId: Long, mapped: Lorebook, id: Uuid) {
+        state.lorebookIds[tavoId] = id
+        state.lorebookIdsByName.putIfAbsent(mapped.name, id)
+      }
     }
-
-    override fun onResolved(tavoId: Long, mapped: Lorebook, id: Uuid) {
-      state.lorebookIds[tavoId] = id
-      state.lorebookIdsByName.putIfAbsent(mapped.name, id)
-    }
-  }
 
   private fun presetImportKind(state: TavoRunState) =
-    object : TavoKeyedKind<TavoPresetRow, NamedPresetContent, PresetKey> {
+    object : TavoKeyedKind<TavoPresetRow, NamedPresetContent, PresetDedupeKey> {
       override val kind = TavoItemKind.Preset
 
-      override suspend fun loadExisting() = existingPresets(stores.presets)
+      override suspend fun loadExisting() = loadExistingPresets(stores.presets)
 
       override fun rowId(row: TavoPresetRow) = row.id
 
@@ -227,19 +223,12 @@ internal class TavoDatabaseImporter(
         }
       }
 
-      override fun key(mapped: NamedPresetContent) = presetKey(mapped.name, mapped.content)
+      override fun key(mapped: NamedPresetContent) = presetDedupeKey(mapped.name, mapped.content)
 
       override fun name(mapped: NamedPresetContent) = mapped.name
 
       override suspend fun save(mapped: NamedPresetContent): KeyedSaveOutcome =
-        when (val saved = stores.presetImport.importContent(mapped.name, mapped.content)) {
-          is PresetImportResult.Imported -> KeyedSaveOutcome.Saved(saved.id)
-          is PresetImportResult.Failed -> if (saved.reason == PresetImportFailure.StorageFull) {
-            KeyedSaveOutcome.StorageFull
-          } else {
-            KeyedSaveOutcome.CouldNotSave
-          }
-        }
+        saveKeyedPresetContent(stores.presetImport, mapped.name, mapped.content)
 
       override fun onResolved(tavoId: Long, mapped: NamedPresetContent, id: Uuid) {
         state.presetIds[tavoId] = id
@@ -247,11 +236,10 @@ internal class TavoDatabaseImporter(
     }
 
   private fun regexSetImportKind(state: TavoRunState) =
-    object : TavoKeyedKind<TavoRegexRow, RegexSet, RegexSetKey> {
+    object : TavoKeyedKind<TavoRegexRow, RegexSet, RegexSetDedupeKey> {
       override val kind = TavoItemKind.RegexSet
 
-      override suspend fun loadExisting() =
-        stores.regexSets.all().associateTo(mutableMapOf()) { set -> regexSetKey(set) to set.id }
+      override suspend fun loadExisting() = loadExistingRegexSets(stores.regexSets)
 
       override fun rowId(row: TavoRegexRow) = row.id
 
@@ -259,27 +247,17 @@ internal class TavoDatabaseImporter(
 
       override fun map(row: TavoRegexRow) = row.toRegexSet(ids)
 
-      override fun key(mapped: RegexSet) = regexSetKey(mapped)
+      override fun key(mapped: RegexSet) = regexSetDedupeKey(mapped)
 
       override fun name(mapped: RegexSet) = mapped.name
 
-      override suspend fun save(mapped: RegexSet): KeyedSaveOutcome = failingAs({ error ->
-        if (error.isStorageFull()) KeyedSaveOutcome.StorageFull else KeyedSaveOutcome.CouldNotSave
-      }) {
-        stores.regexSets.save(mapped)
-        KeyedSaveOutcome.Saved(mapped.id)
-      }
+      override suspend fun save(mapped: RegexSet): KeyedSaveOutcome = saveKeyedRegexSet(stores.regexSets, mapped)
 
       override fun onResolved(tavoId: Long, mapped: RegexSet, id: Uuid) {
         state.regexSetIds[tavoId] = id
       }
     }
 }
-
-private typealias RegexSetKey = Pair<String, List<RegexScript>>
-
-private fun regexSetKey(set: RegexSet): RegexSetKey =
-  set.name to set.scripts.map { it.copy(id = Uuid.NIL) }
 
 private class NamedPresetContent(val name: String, val content: PresetContent)
 
@@ -339,24 +317,6 @@ private fun recordSkippedKinds(snapshot: DatabaseSnapshot, state: TavoRunState) 
   }
 }
 
-private suspend fun existingLorebooks(lorebooks: LorebookRepository): MutableMap<LorebookKey, Uuid> {
-  val map = mutableMapOf<LorebookKey, Uuid>()
-  for (item in lorebooks.lorebooks().first()) {
-    val full = lorebooks.lorebook(item.id).first() ?: continue
-    map[LorebookKey(full.name, full.global, full.entries.map { it.fields })] = full.id
-  }
-  return map
-}
-
-private suspend fun existingPresets(presets: PresetRepository): MutableMap<PresetKey, Uuid> {
-  val map = mutableMapOf<PresetKey, Uuid>()
-  for (summary in presets.presets().first()) {
-    val stored = presets.preset(summary.id).first() as? StoredPreset.Readable ?: continue
-    map[presetKey(stored.preset.name, stored.preset.content)] = stored.preset.id
-  }
-  return map
-}
-
 private fun archiveEntriesByPath(archive: TavoBackupArchive): Map<String, TavoArchiveEntry> =
   archive.entries
     .filter { !it.isDirectory && !it.unsafe && !it.duplicate && it.path != null }
@@ -378,26 +338,6 @@ private fun avatarArchiveEntry(
   val relative = avatar.takeIf { it.isNotBlank() }?.removePrefix(AVATAR_PREFIX)?.takeIf { it.isNotEmpty() }
   return relative?.let { entriesByPath["$CARDS_PREFIX$it"] }
 }
-
-private fun presetKey(name: String, content: PresetContent): PresetKey = PresetKey(
-  name = name,
-  rows = content.rows.map { row ->
-    when (row) {
-      is PresetEntry -> PresetRowKey.Entry(
-        identifier = row.identifier,
-        name = row.name,
-        text = row.text,
-        filledByApp = row.filledByApp,
-        enabled = row.enabled,
-        role = row.role,
-        placement = row.placement,
-      )
-      is PresetGroup -> PresetRowKey.Group(row.name)
-    }
-  },
-  wrappers = content.wrappers,
-  continuePostfix = content.continuePostfix,
-)
 
 internal class DatabaseSnapshot(
   val characters: List<TavoCharacterRow>,
@@ -475,37 +415,19 @@ internal class TavoRunState(
       TavoKindProgress(kind, kindDone, kindTotal, active = kind == activeKind && kindDone < kindTotal)
     }
     onProgress(
-      TavoImportProgress(TaskProgress(done = currentDone, of = total), reading = false, kinds = kindRows) {
-        val remaining = snapshot.plannedItems.drop(currentDone).map { (name, kind) ->
-          TavoFailedItem(name, kind, TavoItemFailure.BackgroundTimeRanOut)
-        }
-        TavoBackupImportReport(snapshotImported, snapshotSkipped, snapshotFailed + remaining)
-      },
+      TavoImportProgress(
+        progress = TaskProgress(done = currentDone, of = total),
+        reading = false,
+        kinds = kindRows,
+        buildCutReport = {
+          val remaining = snapshot.plannedItems.drop(currentDone).map { (name, kind) ->
+            TavoFailedItem(name, kind, TavoItemFailure.BackgroundTimeRanOut)
+          }
+          TavoBackupImportReport(snapshotImported, snapshotSkipped, snapshotFailed + remaining)
+        },
+      ),
     )
   }
 
   fun report(): TavoBackupImportReport = TavoBackupImportReport(imported.toList(), skipped.toList(), failed.toList())
 }
-
-private data class LorebookKey(val name: String, val global: Boolean, val entries: List<LorebookEntryFields>)
-
-private sealed interface PresetRowKey {
-  data class Entry(
-    val identifier: String,
-    val name: String,
-    val text: String,
-    val filledByApp: Boolean,
-    val enabled: Boolean,
-    val role: EntryRole,
-    val placement: EntryPlacement,
-  ) : PresetRowKey
-
-  data class Group(val name: String) : PresetRowKey
-}
-
-private data class PresetKey(
-  val name: String,
-  val rows: List<PresetRowKey>,
-  val wrappers: WrapperPrompts,
-  val continuePostfix: ContinuePostfix,
-)

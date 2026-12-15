@@ -90,7 +90,12 @@ data class PresetContent(
   val entries: List<PresetEntry> get() = rows.filterIsInstance<PresetEntry>()
 }
 
-data class Preset(val id: Uuid, val name: String, val content: PresetContent)
+data class Preset(
+  val id: Uuid,
+  val name: String,
+  val content: PresetContent,
+  val tags: List<String> = emptyList(),
+)
 
 sealed interface StoredPreset {
   data class Readable(val preset: Preset) : StoredPreset

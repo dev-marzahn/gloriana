@@ -1,8 +1,13 @@
 package dev.marzahn.gloriana.logic.lorebook
 
 import dev.marzahn.gloriana.logic.files.ExportProblem
+import dev.marzahn.gloriana.logic.tags.tagKey
+import kotlinx.serialization.KSerializer
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.descriptors.SerialDescriptor
+import kotlinx.serialization.encoding.Decoder
+import kotlinx.serialization.encoding.Encoder
 import kotlinx.serialization.json.JsonObject
 import kotlin.uuid.Uuid
 
@@ -63,16 +68,117 @@ data class LorebookEntryFields(
   val extra: JsonObject = JsonObject(emptyMap()),
 )
 
-@Serializable
+@ConsistentCopyVisibility
+data class ChatCast internal constructor(
+  val characterIds: Set<Uuid>,
+  internal val tagKeys: Set<String>,
+) {
+  companion object {
+    val Empty = ChatCast(emptySet(), emptySet())
+
+    fun of(characterIds: Set<Uuid>, tagNames: Iterable<String>): ChatCast =
+      ChatCast(characterIds, tagNames.mapNotNullTo(HashSet()) { tagKey(it).ifEmpty { null } })
+  }
+}
+
+@Serializable(with = CharacterFilterSerializer::class)
 data class CharacterFilter(
   val characterIds: List<Uuid> = emptyList(),
   val tags: List<String> = emptyList(),
   val exclude: Boolean = false,
+  val emptied: Boolean = false,
 ) {
-  fun admits(chatCharacters: Set<Uuid>): Boolean =
-    characterIds.isEmpty() || characterIds.any { it in chatCharacters } != exclude
+  init {
+    require(!emptied || (characterIds.isEmpty() && tags.isEmpty() && !exclude)) {
+      "An emptied CharacterFilter cannot have characterIds, tags, or exclude set"
+    }
+  }
 
-  fun without(characterId: Uuid): CharacterFilter = copy(characterIds = characterIds - characterId)
+  private val state: State
+    get() = when {
+      emptied -> State.Emptied
+      characterIds.isEmpty() && tags.isEmpty() -> State.Empty
+      else -> State.Matching(characterIds, tags, exclude)
+    }
+
+  fun admits(cast: ChatCast): Boolean = when (val current = state) {
+    State.Empty -> true
+    State.Emptied -> false
+    is State.Matching -> current.matches(cast) != current.exclude
+  }
+
+  fun hasNothingToMatch(liveCharacterIds: Set<Uuid>?, libraryTagKeys: Set<String>?): Boolean =
+    when (val current = state) {
+      State.Empty -> false
+      State.Emptied -> true
+      is State.Matching -> !current.exclude && !current.canMatchAny(liveCharacterIds, libraryTagKeys)
+    }
+
+  fun without(characterId: Uuid): CharacterFilter {
+    if (characterId !in characterIds) return this
+    val remaining = characterIds - characterId
+    return copy(
+      characterIds = remaining,
+      emptied = remaining.isEmpty() && tags.isEmpty() && !exclude,
+    )
+  }
+
+  fun withCharacters(ids: List<Uuid>): CharacterFilter = copy(characterIds = ids, emptied = false)
+
+  fun withTags(tags: List<String>): CharacterFilter = copy(tags = tags, emptied = false)
+
+  fun withExclude(exclude: Boolean): CharacterFilter = copy(exclude = exclude, emptied = false)
+
+  private sealed interface State {
+    data object Empty : State
+
+    data object Emptied : State
+
+    data class Matching(
+      val characterIds: List<Uuid>,
+      val tags: List<String>,
+      val exclude: Boolean,
+    ) : State {
+      fun matches(cast: ChatCast): Boolean =
+        characterIds.any { it in cast.characterIds } ||
+          (cast.tagKeys.isNotEmpty() && tags.any { tag -> tagKey(tag).let { it.isNotEmpty() && it in cast.tagKeys } })
+
+      fun canMatchAny(liveCharacterIds: Set<Uuid>?, libraryTagKeys: Set<String>?): Boolean {
+        val characterCanMatch = characterIds.isNotEmpty() &&
+          (liveCharacterIds == null || characterIds.any { it in liveCharacterIds })
+        val tagCanMatch = tags.isNotEmpty() &&
+          (libraryTagKeys == null || tags.any { tag -> tagKey(tag).let { it.isNotEmpty() && it in libraryTagKeys } })
+        return characterCanMatch || tagCanMatch
+      }
+    }
+  }
+}
+
+object CharacterFilterSerializer : KSerializer<CharacterFilter> {
+  @Serializable
+  private data class Surrogate(
+    val characterIds: List<Uuid> = emptyList(),
+    val tags: List<String> = emptyList(),
+    val exclude: Boolean = false,
+    val emptied: Boolean = false,
+  )
+
+  private val delegate = Surrogate.serializer()
+
+  override val descriptor: SerialDescriptor = delegate.descriptor
+
+  override fun serialize(encoder: Encoder, value: CharacterFilter) {
+    delegate.serialize(
+      encoder,
+      Surrogate(value.characterIds, value.tags, value.exclude, value.emptied),
+    )
+  }
+
+  override fun deserialize(decoder: Decoder): CharacterFilter {
+    val raw = delegate.deserialize(decoder)
+    val emptied = raw.emptied && raw.characterIds.isEmpty() && raw.tags.isEmpty() && !raw.exclude
+    return CharacterFilter(raw.characterIds, raw.tags, raw.exclude, emptied)
+  }
 }
 
 @Serializable

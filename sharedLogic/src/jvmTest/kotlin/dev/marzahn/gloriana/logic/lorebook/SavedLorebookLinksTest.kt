@@ -24,7 +24,7 @@ class SavedLorebookLinksTest {
       val id = UuidV7IdFactory.newId()
 
       val attaching = AttachChanges(attached = setOf(harbor.id))
-      val saved = library.chats.personas.repository.create(id, wren(), attaching)
+      val saved = library.chats.personas.repository.create(id, wren(), folderId = null, lorebooks = attaching)
 
       assertIs<PersonaSaveResult.Saved>(saved)
       assertEquals(listOf(harbor.id), library.attachedIds(AttachTarget.Persona(id)))

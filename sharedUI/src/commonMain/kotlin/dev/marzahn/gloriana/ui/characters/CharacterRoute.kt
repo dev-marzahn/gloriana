@@ -22,34 +22,41 @@ sealed interface EditedCharacter : EditedItem {
     override fun page(from: LibraryPageFrom): CharacterPageRoute = CharacterRoute(id, from)
   }
 
-  data class New(val opening: Opening) : EditedCharacter {
+  data class New(val opening: Opening, val targetFolderId: Uuid? = null) : EditedCharacter {
     override val pictureId: Uuid get() = opening.id
-    override fun page(from: LibraryPageFrom): CharacterPageRoute = NewCharacterRoute(opening)
+    override fun page(from: LibraryPageFrom): CharacterPageRoute = NewCharacterRoute(opening, targetFolderId)
   }
 }
 
 sealed interface CharacterPageRoute : ItemPageRoute {
   override val edited: EditedCharacter
   val from: LibraryPageFrom
+  val folderName: String? get() = null
+  val targetFolderId: Uuid? get() = null
 }
 
 @Serializable
 data class CharacterRoute(
   val id: Uuid,
   override val from: LibraryPageFrom = LibraryPageFrom.Library,
+  override val folderName: String? = null,
 ) : CharacterPageRoute {
   override val edited: EditedCharacter get() = EditedCharacter.Stored(id)
 }
 
 @Serializable
-data class NewCharacterRoute(val opening: Opening) : CharacterPageRoute {
-  override val edited: EditedCharacter get() = EditedCharacter.New(opening)
+data class NewCharacterRoute(
+  val opening: Opening,
+  override val targetFolderId: Uuid? = null,
+  override val folderName: String? = null,
+) : CharacterPageRoute {
+  override val edited: EditedCharacter get() = EditedCharacter.New(opening, targetFolderId)
 
   override val from: LibraryPageFrom get() = LibraryPageFrom.Library
 }
 
-fun ShellNavigator.writeCharacter(ids: IdFactory) {
-  replaceTop(Destination.Library, NewCharacterRoute(Opening.fresh(ids)))
+fun ShellNavigator.writeCharacter(ids: IdFactory, folderId: Uuid? = null, folderName: String? = null) {
+  replaceTop(Destination.Library, NewCharacterRoute(Opening.fresh(ids), folderId, folderName))
 }
 
 fun ShellNavigator.showLibrary(then: () -> Unit = {}) = showLibraryKind(LibraryKind.Characters, then)
@@ -62,6 +69,6 @@ fun ShellNavigator.openCharacterFromChat(id: Uuid) {
   push(CharacterRoute(id, LibraryPageFrom.Chat), Destination.Chats)
 }
 
-fun ShellNavigator.pickCharacter(id: Uuid) {
-  replaceTop(Destination.Library, CharacterRoute(id))
+fun ShellNavigator.pickCharacter(id: Uuid, folderName: String? = null) {
+  replaceTop(Destination.Library, CharacterRoute(id, folderName = folderName))
 }

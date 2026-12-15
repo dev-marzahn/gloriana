@@ -6,6 +6,10 @@ import dev.marzahn.gloriana.logic.connection.api.SectionRole
 import dev.marzahn.gloriana.logic.debug.FaultInjected
 import dev.marzahn.gloriana.logic.debug.Faults
 import dev.marzahn.gloriana.logic.files.MemoryDestination
+import dev.marzahn.gloriana.logic.folders.FolderCreateResult
+import dev.marzahn.gloriana.logic.folders.FolderRepository
+import dev.marzahn.gloriana.logic.library.LibraryItemKind
+import dev.marzahn.gloriana.logic.lorebook.ChatCast
 import dev.marzahn.gloriana.logic.personas.PersonaInPrompt
 import dev.marzahn.gloriana.logic.presets.storage.PresetEntriesEntityType
 import dev.marzahn.gloriana.logic.presets.storage.PresetGroupsEntityType
@@ -19,6 +23,10 @@ import dev.marzahn.gloriana.logic.prompt.macros.fixedMoment
 import dev.marzahn.gloriana.logic.prompt.target
 import dev.marzahn.gloriana.logic.settings.DefaultedDeleteResult
 import dev.marzahn.gloriana.logic.storage.RowKey
+import dev.marzahn.gloriana.logic.storage.Tombstones
+import dev.marzahn.gloriana.logic.storage.UpdatedAtClock
+import dev.marzahn.gloriana.logic.storage.UuidV7IdFactory
+import dev.marzahn.gloriana.logic.storage.libraryItemTables
 import dev.marzahn.gloriana.logic.template.ejs.ejsInTests
 import dev.marzahn.gloriana.logic.testing.guardedGlorianaDatabase
 import dev.marzahn.gloriana.logic.variables.Variables
@@ -29,6 +37,7 @@ import java.nio.file.Path
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertIs
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.uuid.Uuid
@@ -252,7 +261,7 @@ class PresetStorageTest {
           PersonaInPrompt("Sam", "", Pronouns.None),
           reloaded.content,
           lorebooks = emptyList(),
-          chatCharacters = emptySet(),
+          cast = ChatCast.Empty,
           summary = PromptSummary.None,
         ),
         messages = emptyList(),
@@ -344,6 +353,61 @@ class PresetStorageTest {
       val content = library.repository.defaultContent()
       assertEquals(PresetSaveResult.Failed, library.repository.create(Preset(id, "New Preset", content)))
       assertTrue(library.repository.presets().first().isEmpty())
+    }
+  }
+
+  @Test
+  fun createAndImportWithMissingOrWrongKindFolderLandAtTopLevel() = runTest {
+    val database = guardedGlorianaDatabase(directory)
+    PresetLibrary(directory, database).use { library ->
+      val updatedAt = UpdatedAtClock(library.connections.clock)
+      val folders = FolderRepository(
+        database,
+        database.folderDao(),
+        database.libraryItemTables(),
+        UuidV7IdFactory,
+        updatedAt,
+        Tombstones(database, updatedAt),
+      )
+      val presetFolder = assertIs<FolderCreateResult.Created>(
+        folders.create(LibraryItemKind.Preset, "Story"),
+      ).folder
+      val characterFolder = assertIs<FolderCreateResult.Created>(
+        folders.create(LibraryItemKind.Character, "Heroes"),
+      ).folder
+      folders.delete(presetFolder.id)
+
+      val createdId = Uuid.random()
+      val content = library.repository.defaultContent()
+      assertEquals(
+        PresetSaveResult.Saved,
+        library.repository.create(Preset(createdId, "After Delete", content), folderId = presetFolder.id),
+      )
+      val imported = assertIs<PresetImportResult.Imported>(
+        library.import.import(PresetCorpus.file("minimal.json"), folderId = characterFolder.id),
+      )
+
+      val topLevelIds = library.repository.presetsInFolder(null).first().map { it.id }
+      assertEquals(listOf(createdId, imported.id), topLevelIds)
+      assertNull(folders.folderOf(LibraryItemKind.Preset, createdId).first())
+      assertNull(folders.folderOf(LibraryItemKind.Preset, imported.id).first())
+    }
+  }
+
+  @Test
+  fun savePersistsPresetTagsIncludingClearingThem() = runTest {
+    PresetLibrary(directory).use { library ->
+      val id = Uuid.random()
+      val content = library.repository.defaultContent()
+      val created = Preset(id, "Tagged", content, tags = listOf("Fantasy", "Roleplay"))
+      assertEquals(PresetSaveResult.Saved, library.repository.create(created))
+      assertEquals(listOf("Fantasy", "Roleplay"), library.stored(id).tags)
+
+      assertEquals(PresetSaveResult.Saved, library.repository.save(created.copy(tags = listOf("Sci-Fi"))))
+      assertEquals(listOf("Sci-Fi"), library.stored(id).tags)
+
+      assertEquals(PresetSaveResult.Saved, library.repository.save(created.copy(tags = emptyList())))
+      assertEquals(emptyList(), library.stored(id).tags)
     }
   }
 

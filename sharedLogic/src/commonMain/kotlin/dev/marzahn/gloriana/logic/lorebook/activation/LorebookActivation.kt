@@ -81,7 +81,7 @@ internal class Candidate(val entry: LorebookEntry, val lorebookName: String) {
 
   fun canFire(turn: LoreTurn): Boolean = !fields.disabled &&
     fields.sentOn(turn.generationType.trigger) &&
-    fields.characterFilter.admits(turn.chatCharacters)
+    fields.characterFilter.admits(turn.cast)
 }
 
 internal class Triggered(val candidate: Candidate, val keys: List<String>) {

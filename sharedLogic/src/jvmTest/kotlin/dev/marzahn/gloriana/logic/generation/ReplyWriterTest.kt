@@ -73,7 +73,8 @@ class ReplyWriterTest {
         listOf(MessageRole.Character to GREETING, MessageRole.User to SENT, MessageRole.Character to PLAIN_REPLY),
         stored.shown(),
       )
-      assertEquals(Swipe(0, PLAIN_REPLY, "", SwipeEnd.Complete), stored.single { it.id == messageId }.shown)
+      val shown = stored.single { it.id == messageId }.shown
+      assertEquals(Swipe(shown.id, 0, PLAIN_REPLY, "", SwipeEnd.Complete), shown)
     }
     assertEquals(emptyList(), drafts())
     assertEquals(emptyList(), harness.problems)
@@ -146,7 +147,8 @@ class ReplyWriterTest {
 
     assertEquals(ReplyStartResult.Started(replyId), writer.retry(chat.id))
     harness.settled(chat.id)
-    assertEquals(Swipe(1, PLAIN_REPLY, "", SwipeEnd.Complete), messages(chat.id).last().shown)
+    val retried = messages(chat.id).last().shown
+    assertEquals(Swipe(retried.id, 1, PLAIN_REPLY, "", SwipeEnd.Complete), retried)
 
     harness.gate.close()
     writer.retry(chat.id)
@@ -425,7 +427,7 @@ class ReplyWriterTest {
 
     val kept = messages(chat.id).last()
     assertEquals(messageId, kept.id)
-    assertEquals(Swipe(0, saved, "", SwipeEnd.Unfinished), kept.shown)
+    assertEquals(Swipe(kept.shown.id, 0, saved, "", SwipeEnd.Unfinished), kept.shown)
     assertTrue(saved.isNotEmpty() && PLAIN_REPLY.startsWith(saved))
   }
 
@@ -443,7 +445,8 @@ class ReplyWriterTest {
     assertEquals(ReplyStartResult.Started(messageId), writer.retry(chat.id))
     harness.settled(chat.id)
 
-    assertEquals(Swipe(1, PLAIN_REPLY, "", SwipeEnd.Complete), messages(chat.id).last().shown)
+    val retried = messages(chat.id).last().shown
+    assertEquals(Swipe(retried.id, 1, PLAIN_REPLY, "", SwipeEnd.Complete), retried)
     val reply = harness.library.database.chatDao().messagesWithSwipes(chat.id).single { it.message.id == messageId }
     assertEquals(listOf(0, 1), reply.swipes.map { it.swipeIndex }.sorted())
     assertEquals(emptyList(), drafts())

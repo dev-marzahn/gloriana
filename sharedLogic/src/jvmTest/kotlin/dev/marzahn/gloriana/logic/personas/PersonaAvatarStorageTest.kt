@@ -7,6 +7,7 @@ import dev.marzahn.gloriana.logic.assets.AvatarFiles
 import dev.marzahn.gloriana.logic.assets.AvatarPick
 import dev.marzahn.gloriana.logic.assets.AvatarPicker
 import dev.marzahn.gloriana.logic.assets.LibraryDirectory
+import dev.marzahn.gloriana.logic.assets.PurgeOutcome
 import dev.marzahn.gloriana.logic.assets.PurgeRule
 import dev.marzahn.gloriana.logic.assets.StorageFullException
 import dev.marzahn.gloriana.logic.characters.CardFixtures
@@ -64,7 +65,7 @@ class PersonaAvatarStorageTest {
 
       val persona = library.created(wren().copy(avatar = first))
       assertEquals(first, library.stored(persona.id).fields.avatar)
-      assertEquals(0, purge.run(PurgeRule.Now))
+      assertEquals(PurgeOutcome.Completed(0), purge.run(PurgeRule.Now))
       assertTrue(first in storedHashes(library))
 
       val second = assertIs<AvatarPick.Picked>(
@@ -75,7 +76,7 @@ class PersonaAvatarStorageTest {
         library.repository.update(persona.id, persona.fields.copy(avatar = second)),
       )
       assertEquals(second, library.stored(persona.id).fields.avatar)
-      assertEquals(1, purge.run(PurgeRule.Now))
+      assertEquals(PurgeOutcome.Completed(1), purge.run(PurgeRule.Now))
       assertFalse(first in storedHashes(library))
       assertTrue(second in storedHashes(library))
 
@@ -84,7 +85,7 @@ class PersonaAvatarStorageTest {
         library.repository.update(persona.id, persona.fields.copy(avatar = null)),
       )
       assertNull(library.stored(persona.id).fields.avatar)
-      assertEquals(1, purge.run(PurgeRule.Now))
+      assertEquals(PurgeOutcome.Completed(1), purge.run(PurgeRule.Now))
       assertFalse(second in storedHashes(library))
 
       val third = assertIs<AvatarPick.Picked>(
@@ -95,7 +96,7 @@ class PersonaAvatarStorageTest {
         library.repository.update(persona.id, persona.fields.copy(avatar = third)),
       )
       assertEquals(DefaultedDeleteResult.Deleted, library.repository.delete(persona.id))
-      assertEquals(1, purge.run(PurgeRule.Now))
+      assertEquals(PurgeOutcome.Completed(1), purge.run(PurgeRule.Now))
       assertFalse(third in storedHashes(library))
     }
   }
@@ -110,7 +111,7 @@ class PersonaAvatarStorageTest {
       val persona = personas.created(wren().copy(avatar = shared))
 
       assertEquals(DefaultedDeleteResult.Deleted, personas.repository.delete(persona.id))
-      assertEquals(0, purge.run(PurgeRule.Now))
+      assertEquals(PurgeOutcome.Completed(0), purge.run(PurgeRule.Now))
       assertTrue(shared.hex in characters.storedFiles())
     }
   }

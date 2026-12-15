@@ -30,8 +30,16 @@ private val chatId = Uuid.parse("6f1c2a3b-0000-4000-8000-000000000001")
 
 private const val MARCH_5_2024_14_07_UTC = 1_709_647_620_000L
 
-private fun message(role: MessageRole, text: String, hidden: Boolean = false) =
-  ChatMessage(Uuid.random(), 0, role, null, hidden, Swipe(0, text, "", SwipeEnd.Complete), 1, failedNewSwipe = null)
+private fun message(role: MessageRole, text: String, hidden: Boolean = false) = ChatMessage(
+  Uuid.random(),
+  0,
+  role,
+  null,
+  hidden,
+  Swipe(Uuid.random(), 0, text, "", SwipeEnd.Complete),
+  1,
+  failedNewSwipe = null,
+)
 
 private val ada = CharacterFields(
   name = "Ada",

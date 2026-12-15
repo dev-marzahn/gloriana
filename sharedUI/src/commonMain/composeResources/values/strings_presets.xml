@@ -44,6 +44,8 @@
     </plurals>
     <string name="offer_copying">Copying…</string>
     <string name="offer_dont_copy">Don't copy</string>
+    <string name="offer_position">%1$d of %2$d</string>
+    <string name="offer_skip_rest">Skip the rest</string>
     <string name="offer_already_matching">%1$s already sends these values. Nothing to copy.</string>
     <string name="done">Done</string>
     <plurals name="samplers_copied">

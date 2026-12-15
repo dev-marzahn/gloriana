@@ -83,7 +83,7 @@ import dev.marzahn.gloriana.ui.resources.summary_title
 import dev.marzahn.gloriana.ui.resources.tavo_import_done
 import dev.marzahn.gloriana.ui.settings.shortcuts.ShortcutButtonsActions
 import dev.marzahn.gloriana.ui.settings.shortcuts.ShortcutButtonsContent
-import dev.marzahn.gloriana.ui.settings.tavo.ImportInterruption
+import dev.marzahn.gloriana.ui.importing.ImportInterruption
 import dev.marzahn.gloriana.ui.settings.tavo.TavoImportResultContent
 import dev.marzahn.gloriana.ui.setup.SetupFrame
 import dev.marzahn.gloriana.ui.setup.SetupFrameActions

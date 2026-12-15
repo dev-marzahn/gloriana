@@ -3,6 +3,7 @@ package dev.marzahn.gloriana.logic.prompt
 import dev.marzahn.gloriana.logic.characters.CharacterFields
 import dev.marzahn.gloriana.logic.characters.Pronouns
 import dev.marzahn.gloriana.logic.lorebook.AppliedLorebook
+import dev.marzahn.gloriana.logic.lorebook.ChatCast
 import dev.marzahn.gloriana.logic.lorebook.Lorebook
 import dev.marzahn.gloriana.logic.lorebook.LorebookEntry
 import dev.marzahn.gloriana.logic.lorebook.LorebookEntryFields
@@ -63,7 +64,7 @@ private fun assembled(
       PersonaInPrompt("Sam", "", Pronouns.None),
       PresetContent(entries, wrappers, ContinuePostfix.Default),
       lorebooks,
-      chatCharacters = emptySet(),
+      cast = ChatCast.Empty,
     ),
     emptyList(),
     PromptAsk.NextReply,

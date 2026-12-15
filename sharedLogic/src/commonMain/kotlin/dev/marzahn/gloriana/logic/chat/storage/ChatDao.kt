@@ -31,7 +31,7 @@ private const val SETTLED_TEXT_M2 = "trim(s2.text, char(9, 10, 11, 12, 13, 32)) 
 private const val LATEST_SHOWN_OF_C = "SELECT MAX(m2.position) $SHOWN_MESSAGES_M2 AND m2.chatId = c.id"
 
 private const val SHOWN_MESSAGES_QUERY =
-  "SELECT m.*, s.text AS shown_text, s.reasoning AS shown_reasoning, s.state AS shown_state, " +
+  "SELECT m.*, s.id AS shown_id, s.text AS shown_text, s.reasoning AS shown_reasoning, s.state AS shown_state, " +
     "s.failedLogId AS shown_failedLogId, " +
     "(SELECT COUNT(*) FROM $SWIPES_TABLE c WHERE c.messageId = m.id) AS swipeCount, " +
     "l.id AS failedNew_swipeId, l.failedLogId AS failedNew_logId " +

@@ -20,7 +20,7 @@ val lorebookModule = module {
   single { get<GlorianaDatabase>().lorebookAttachmentDao() }
   single { get<GlorianaDatabase>().lorebookTimedStateDao() }
   single { AttachTargets(get(), get(), get()) }
-  single { LorebookWrites(get(), get(), get(), get(), get(), get()) }
+  single { LorebookWrites(get(), get(), get(), get(), get(), get(), get()) }
   single { AttachmentRows(get(), get(), get(), get()) }
   single { AttachmentWrites(get(), get(), get()) }
   single { TimedStateWrites(get(), get(), get(), get(), get()) }

@@ -4,6 +4,8 @@ import dev.marzahn.gloriana.logic.app.ApplicationScope
 import dev.marzahn.gloriana.logic.characters.AlreadyInLibrary
 import dev.marzahn.gloriana.logic.characters.AlreadyInLibraryAnswer
 import dev.marzahn.gloriana.logic.files.PickedFile
+import dev.marzahn.gloriana.logic.importing.ImportOutcome
+import dev.marzahn.gloriana.logic.importing.ImportTaskState
 import dev.marzahn.gloriana.logic.tavo.TavoBackupImportOutcome
 import dev.marzahn.gloriana.logic.tavo.TavoBackupImportState
 import dev.marzahn.gloriana.logic.tavo.TavoBackupImports
@@ -78,12 +80,12 @@ class TavoImportCoordinator(
     var askedQuestion: AlreadyInLibrary? = null
     imports.state.collect { current ->
       when (current) {
-        TavoBackupImportState.Idle -> {
+        ImportTaskState.Idle -> {
           releaseLease()
           wasRunning = false
           askedQuestion = null
         }
-        is TavoBackupImportState.Running -> {
+        is ImportTaskState.Running -> {
           wasRunning = true
           val question = current.question
           if (question != null && question != askedQuestion && !pageShown.value) {
@@ -91,7 +93,7 @@ class TavoImportCoordinator(
           }
           askedQuestion = question
         }
-        is TavoBackupImportState.Finished -> {
+        is ImportTaskState.Finished -> {
           releaseLease()
           if (wasRunning && !settingsShown.value && !pageShown.value) announceFinished(current.outcome)
           wasRunning = false
@@ -112,7 +114,7 @@ class TavoImportCoordinator(
 
   private suspend fun announceFinished(outcome: TavoBackupImportOutcome) {
     val text = when (outcome) {
-      is TavoBackupImportOutcome.Completed -> {
+      is ImportOutcome.Completed -> {
         val failed = outcome.report.failed.size
         if (failed > 0) {
           getPluralString(Res.plurals.snack_tavo_imported_failed, failed, failed)
@@ -121,11 +123,11 @@ class TavoImportCoordinator(
           getPluralString(Res.plurals.snack_tavo_imported, imported, imported)
         }
       }
-      is TavoBackupImportOutcome.Cut -> {
+      is ImportOutcome.Cut -> {
         val notImported = outcome.report.failed.count { it.reason == TavoItemFailure.BackgroundTimeRanOut }
         getPluralString(Res.plurals.snack_tavo_timeout, notImported, notImported)
       }
-      is TavoBackupImportOutcome.Failed -> getString(Res.string.snack_tavo_not_imported)
+      is ImportOutcome.Failed -> getString(Res.string.snack_tavo_not_imported)
     }
     messages.show(
       AppMessage(text, MessageAction(getString(Res.string.open)) { it.openTavoImport() }),

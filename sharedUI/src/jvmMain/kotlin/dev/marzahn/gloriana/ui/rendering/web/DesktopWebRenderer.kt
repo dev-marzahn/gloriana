@@ -10,11 +10,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import org.cef.CefClient
 import org.cef.browser.CefBrowser
-import org.cef.browser.CefDevToolsClient
 import org.jetbrains.skia.Image
-import java.util.concurrent.ExecutionException
-import java.util.concurrent.TimeUnit
-import java.util.concurrent.TimeoutException
 import kotlin.math.ceil
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
@@ -22,7 +18,6 @@ import kotlin.time.Duration.Companion.seconds
 
 private val RESET_TIMEOUT: Duration = 2.seconds
 private val PAINT_RETRY_INTERVAL: Duration = 500.milliseconds
-private const val DEVTOOLS_TIMEOUT_MS: Long = 5_000L
 private const val TRANSPARENT_BACKGROUND_OVERRIDE_PARAMS = """{"color":{"r":0,"g":0,"b":0,"a":0}}"""
 private const val CAPTURE_SCREENSHOT_PARAMS = """{"format":"png"}"""
 
@@ -71,9 +66,9 @@ class DesktopWebRenderer internal constructor(
     browser.wasResized(logicalWidth.coerceAtLeast(1), logicalHeight.coerceAtLeast(1))
   }
 
-  internal suspend fun measureContentHeightCss(): Int = withContext(Dispatchers.IO) {
-    val raw = executeLayoutMetrics(browser)
-    DesktopJcefConfig.parseLayoutMetricsHeightCss(raw)
+  internal suspend fun measureContentHeightCss(): Int {
+    val raw = browser.executeDevToolsMethod("Page.getLayoutMetrics")
+    return DesktopJcefConfig.parseLayoutMetricsHeightCss(raw)
   }
 
   internal suspend fun captureSnapshot(
@@ -83,11 +78,22 @@ class DesktopWebRenderer internal constructor(
     timeout: Duration,
   ): PaintedFrame? {
     configureViewport(logicalWidth, logicalHeight, density)
-    val timeoutMs = timeout.inWholeMilliseconds.coerceAtLeast(1L)
-    val pngBytes = withContext(Dispatchers.IO) {
-      executeCaptureScreenshot(browser, timeoutMs)
-    } ?: return null
-    return decodePngFrame(pngBytes)
+    val backgroundApplied = browser.executeDevToolsMethod(
+      method = "Emulation.setDefaultBackgroundColorOverride",
+      params = TRANSPARENT_BACKGROUND_OVERRIDE_PARAMS,
+      timeout = timeout,
+    )
+    val pngBytes = if (backgroundApplied == null) {
+      null
+    } else {
+      val raw = browser.executeDevToolsMethod(
+        method = "Page.captureScreenshot",
+        params = CAPTURE_SCREENSHOT_PARAMS,
+        timeout = timeout,
+      )
+      DesktopJcefConfig.parseScreenshotPng(raw)
+    }
+    return pngBytes?.let { bytes -> withContext(Dispatchers.IO) { decodePngFrame(bytes) } }
   }
 
   internal suspend fun capturePaint(
@@ -158,36 +164,6 @@ class DesktopWebRenderer internal constructor(
     requestState.onLinkTap = onLinkTap
     browser.loadURL(WebDocument.DOCUMENT_URL)
   }
-}
-
-@Suppress("TooGenericExceptionCaught")
-private fun executeLayoutMetrics(browser: CefBrowser): String? = try {
-  CefDevToolsClient(browser).use { devTools ->
-    devTools.executeDevToolsMethod("Page.getLayoutMetrics").get(DEVTOOLS_TIMEOUT_MS, TimeUnit.MILLISECONDS)
-  }
-} catch (_: Exception) {
-  null
-}
-
-private fun executeCaptureScreenshot(browser: CefBrowser, timeoutMs: Long): ByteArray? = try {
-  CefDevToolsClient(browser).use { devTools ->
-    devTools.executeDevToolsMethod(
-      "Emulation.setDefaultBackgroundColorOverride",
-      TRANSPARENT_BACKGROUND_OVERRIDE_PARAMS,
-    ).get(timeoutMs, TimeUnit.MILLISECONDS)
-    val raw = devTools.executeDevToolsMethod(
-      "Page.captureScreenshot",
-      CAPTURE_SCREENSHOT_PARAMS,
-    ).get(timeoutMs, TimeUnit.MILLISECONDS)
-    DesktopJcefConfig.parseScreenshotPng(raw)
-  }
-} catch (_: ExecutionException) {
-  null
-} catch (_: TimeoutException) {
-  null
-} catch (_: InterruptedException) {
-  Thread.currentThread().interrupt()
-  null
 }
 
 private fun decodePngFrame(pngBytes: ByteArray): PaintedFrame? = try {

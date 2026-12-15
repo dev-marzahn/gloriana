@@ -182,6 +182,7 @@ fun GlorianaIconToggle(
   checked: Boolean,
   onCheckedChange: (Boolean) -> Unit,
   modifier: Modifier = Modifier,
+  tint: Color = GlorianaTheme.colors.textMuted,
 ) {
   val interactionSource = remember { MutableInteractionSource() }
   val colors = GlorianaTheme.colors
@@ -203,7 +204,7 @@ fun GlorianaIconToggle(
         ),
       contentAlignment = Alignment.Center,
     ) {
-      Icon(icon, contentDescription, tint = colors.textMuted)
+      Icon(icon, contentDescription, tint = tint)
     }
   }
 }

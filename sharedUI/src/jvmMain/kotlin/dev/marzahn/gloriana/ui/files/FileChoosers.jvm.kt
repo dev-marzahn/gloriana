@@ -4,6 +4,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import dev.marzahn.gloriana.logic.bulkimport.DesktopPickedFolder
+import dev.marzahn.gloriana.logic.bulkimport.PickedFolder
 import dev.marzahn.gloriana.logic.characters.DesktopExportDestination
 import dev.marzahn.gloriana.logic.characters.DesktopPickedFile
 import dev.marzahn.gloriana.logic.files.PickedFile
@@ -27,6 +29,22 @@ actual fun rememberFilePicker(choice: FileChoice, onPick: (List<PickedFile>) -> 
       if (chooser.showOpenDialog(null) == JFileChooser.APPROVE_OPTION) {
         val files = if (choice.several) chooser.selectedFiles.toList() else listOf(chooser.selectedFile)
         latest(files.map { DesktopPickedFile(it.toPath()) })
+      }
+    }
+  }
+}
+
+@Composable
+actual fun rememberFolderPicker(onPick: (PickedFolder) -> Unit): FolderPicker {
+  val latest by rememberUpdatedState(onPick)
+  return remember {
+    FolderPicker {
+      val chooser = JFileChooser().apply {
+        fileSelectionMode = JFileChooser.DIRECTORIES_ONLY
+        isAcceptAllFileFilterUsed = false
+      }
+      if (chooser.showOpenDialog(null) == JFileChooser.APPROVE_OPTION) {
+        chooser.selectedFile?.let { latest(DesktopPickedFolder(it.toPath())) }
       }
     }
   }

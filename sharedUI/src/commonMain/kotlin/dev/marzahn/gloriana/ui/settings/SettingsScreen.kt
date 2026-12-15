@@ -33,6 +33,9 @@ import dev.marzahn.gloriana.ui.components.RowLine
 import dev.marzahn.gloriana.ui.components.RowTile
 import dev.marzahn.gloriana.ui.components.Skeleton
 import dev.marzahn.gloriana.ui.components.listMotion
+import dev.marzahn.gloriana.ui.bulkimport.BulkImportOrigin
+import dev.marzahn.gloriana.ui.bulkimport.BulkImportRoute
+import dev.marzahn.gloriana.ui.bulkimport.openBulkImport
 import dev.marzahn.gloriana.ui.connections.ConnectionRoute
 import dev.marzahn.gloriana.ui.connections.CreateConnectionSheet
 import dev.marzahn.gloriana.ui.connections.DeleteConnectionQuestion
@@ -42,6 +45,7 @@ import dev.marzahn.gloriana.ui.connections.hostOf
 import dev.marzahn.gloriana.ui.connections.label
 import dev.marzahn.gloriana.ui.connections.secretsLine
 import dev.marzahn.gloriana.ui.files.FilePickerFactory
+import dev.marzahn.gloriana.ui.files.FolderPickerFactory
 import dev.marzahn.gloriana.ui.lists.ReorderRow
 import dev.marzahn.gloriana.ui.lists.ReorderableColumn
 import dev.marzahn.gloriana.ui.lists.ReorderableList
@@ -104,6 +108,8 @@ import dev.marzahn.gloriana.ui.settings.tavo.TavoBackupFileChoice
 import dev.marzahn.gloriana.ui.settings.tavo.TavoImportRoute
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import dev.marzahn.gloriana.ui.theme.Navigation
+import org.jetbrains.compose.resources.DrawableResource
+import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
@@ -121,6 +127,7 @@ class SettingsActions(
   val onCreate: () -> Unit,
   val onIntent: (SettingsIntent) -> Unit,
   val onPickTavoBackup: () -> Unit,
+  val onPickSillyTavern: () -> Unit,
 )
 
 internal fun SettingsState.rowsAtWork(pageInDetail: Uuid?): List<RowAtWork<ConnectionRowState>> =
@@ -133,7 +140,13 @@ fun SettingsScreen(modifier: Modifier = Modifier) {
   val navigator = LocalShellNavigator.current
   val ids: IdFactory = koinInject()
   val pickerFactory: FilePickerFactory = koinInject()
+  val folderPickerFactory: FolderPickerFactory = koinInject()
   var creating by rememberSaveable { mutableStateOf(false) }
+  val sillyTavernPicker = folderPickerFactory.rememberPicker { folder ->
+    if (viewModel.startSillyTavernImport(folder)) {
+      navigator.openBulkImport(BulkImportOrigin.Settings)
+    }
+  }
   val tavoPicker = pickerFactory.rememberPicker(TavoBackupFileChoice) { files ->
     files.firstOrNull()?.let { file ->
       viewModel.on(SettingsIntent.StartTavoImport(file))
@@ -149,6 +162,7 @@ fun SettingsScreen(modifier: Modifier = Modifier) {
     onCreate = { creating = true },
     onIntent = viewModel::on,
     onPickTavoBackup = tavoPicker::pick,
+    onPickSillyTavern = sillyTavernPicker::pick,
   )
   val onWorkbench = GlorianaTheme.widthClass.navigation == Navigation.Workbench
   val selected = navigator.pushedPages(Destination.Settings).firstOrNull()?.takeIf { onWorkbench }
@@ -292,48 +306,41 @@ private fun LazyItemScope.Item(scope: ListScope, item: SettingsItem) = with(scop
 @Composable
 private fun ListScope.SettingRowItem(item: SettingsItem.Row) {
   when (item) {
-    SettingsItem.Row.ModelSettings -> DestinationRow(
-      stringResource(Res.string.model_settings),
-      explanationFor(density, Res.string.model_settings_row, Res.string.model_settings_row_short),
-      Res.drawable.ic_tune_20,
-      selected == ModelSettingsRoute,
-      density,
-    ) { actions.onOpen(ModelSettingsRoute) }
-    SettingsItem.Row.Passphrase -> DestinationRow(
-      stringResource(Res.string.passphrase),
-      explanationFor(density, Res.string.passphrase_row, Res.string.passphrase_row_short),
-      Res.drawable.ic_password_20,
-      selected == PassphraseRoute,
-      density,
-    ) { actions.onOpen(PassphraseRoute) }
+    SettingsItem.Row.ModelSettings -> RouteDestinationRow(
+      ModelSettingsRoute, Res.string.model_settings,
+      Res.string.model_settings_row, Res.string.model_settings_row_short, Res.drawable.ic_tune_20,
+    )
+    SettingsItem.Row.Passphrase -> RouteDestinationRow(
+      PassphraseRoute, Res.string.passphrase,
+      Res.string.passphrase_row, Res.string.passphrase_row_short, Res.drawable.ic_password_20,
+    )
     SettingsItem.Row.AppearanceRow -> AppearanceRow(
-      state.appearance,
-      density,
-      onOpen = { actions.onIntent(SettingsIntent.AppearanceSheet(ChoiceSheetIntent.Open)) },
+      state.appearance, density, onOpen = { actions.onIntent(SettingsIntent.AppearanceSheet(ChoiceSheetIntent.Open)) },
     )
     SettingsItem.Row.LoadImages -> LoadImagesRow(state.loadsImages, density) {
       actions.onIntent(SettingsIntent.LoadImages(it))
     }
     SettingsItem.Row.JavaScriptLevel -> JavaScriptLevelRow(
-      state.javaScriptLevel,
-      density,
+      state.javaScriptLevel, density,
       onOpen = { actions.onIntent(SettingsIntent.JavaScriptSheet(ChoiceSheetIntent.Open)) },
     )
     SettingsItem.Row.ShortcutButtons ->
       ShortcutButtonsRow(state.shortcutButtons, selected == ShortcutButtonsRoute, density) {
         actions.onOpen(ShortcutButtonsRoute)
       }
-    SettingsItem.Row.SummarySettings -> DestinationRow(
-      stringResource(Res.string.summary_settings),
-      explanationFor(density, Res.string.summary_settings_row, Res.string.summary_settings_row_short),
-      Res.drawable.ic_summarize_20,
-      selected == SummarySettingsRoute,
-      density,
-    ) { actions.onOpen(SummarySettingsRoute) }
+    SettingsItem.Row.SummarySettings -> RouteDestinationRow(
+      SummarySettingsRoute, Res.string.summary_settings,
+      Res.string.summary_settings_row, Res.string.summary_settings_row_short, Res.drawable.ic_summarize_20,
+    )
     SettingsItem.Row.StartTabRow -> StartTabRow(
-      state.startTab,
-      density,
-      onOpen = { actions.onIntent(SettingsIntent.StartTabSheet(ChoiceSheetIntent.Open)) },
+      state.startTab, density, onOpen = { actions.onIntent(SettingsIntent.StartTabSheet(ChoiceSheetIntent.Open)) },
+    )
+    SettingsItem.Row.SillyTavernImport -> SillyTavernImportRow(
+      status = state.sillyTavernImport,
+      selected = selected == BulkImportRoute(BulkImportOrigin.Settings),
+      density = density,
+      onPick = actions.onPickSillyTavern,
+      onOpen = { actions.onOpen(BulkImportRoute(BulkImportOrigin.Settings)) },
     )
     SettingsItem.Row.TavoImport -> TavoImportRow(
       status = state.tavoImport,
@@ -343,6 +350,23 @@ private fun ListScope.SettingRowItem(item: SettingsItem.Row) {
       onOpen = { actions.onOpen(TavoImportRoute) },
     )
   }
+}
+
+@Composable
+private fun ListScope.RouteDestinationRow(
+  route: NavKey,
+  title: StringResource,
+  full: StringResource,
+  short: StringResource,
+  icon: DrawableResource,
+) {
+  DestinationRow(
+    stringResource(title),
+    explanationFor(density, full, short),
+    icon,
+    selected == route,
+    density,
+  ) { actions.onOpen(route) }
 }
 
 @Composable

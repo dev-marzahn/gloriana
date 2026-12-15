@@ -68,7 +68,9 @@ class ChatsRowsTest {
       Box(Modifier.size(width, 900.dp)) {
         GlorianaApp(
           entryProvider<NavKey> {
-            entry<ChatsRoute> { ChatsContent(state, ChatsActions({}, {}, {}), null, times) }
+            entry<ChatsRoute> {
+              ChatsContent(state, ChatsActions({}, {}, {}, {}, {}, {}, {}), null, times)
+            }
             entry<LibraryRoute> { }
             entry<SettingsRoute> { }
           },

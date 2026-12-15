@@ -1,6 +1,7 @@
 package dev.marzahn.gloriana.ui.files
 
 import androidx.compose.runtime.Composable
+import dev.marzahn.gloriana.logic.bulkimport.PickedFolder
 import dev.marzahn.gloriana.logic.files.ExportDestination
 import dev.marzahn.gloriana.logic.files.PickedFile
 import dev.marzahn.gloriana.logic.files.fileNameBase
@@ -32,6 +33,10 @@ fun interface FilePicker {
   fun pick()
 }
 
+fun interface FolderPicker {
+  fun pick()
+}
+
 enum class SavedFileType(val extension: String, val mimeType: String) {
   Png("png", "image/png"),
   Json("json", "application/json"),
@@ -56,8 +61,21 @@ object PlatformFilePickerFactory : FilePickerFactory {
     rememberFilePicker(choice, onPick)
 }
 
+fun interface FolderPickerFactory {
+  @Composable
+  fun rememberPicker(onPick: (PickedFolder) -> Unit): FolderPicker
+}
+
+object PlatformFolderPickerFactory : FolderPickerFactory {
+  @Composable
+  override fun rememberPicker(onPick: (PickedFolder) -> Unit): FolderPicker = rememberFolderPicker(onPick)
+}
+
 @Composable
 expect fun rememberFilePicker(choice: FileChoice, onPick: (List<PickedFile>) -> Unit): FilePicker
+
+@Composable
+expect fun rememberFolderPicker(onPick: (PickedFolder) -> Unit): FolderPicker
 
 @Composable
 expect fun rememberFileSaver(onChoose: (SaveTarget) -> Unit): FileSaver

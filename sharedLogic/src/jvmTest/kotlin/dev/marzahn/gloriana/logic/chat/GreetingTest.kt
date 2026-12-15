@@ -19,7 +19,7 @@ class GreetingTest {
     role = role,
     speakingCharacterId = null,
     hidden = false,
-    shown = Swipe(0, "text", "", SwipeEnd.Complete),
+    shown = Swipe(Uuid.random(), 0, "text", "", SwipeEnd.Complete),
     swipeCount = 1,
     failedNewSwipe = null,
   )

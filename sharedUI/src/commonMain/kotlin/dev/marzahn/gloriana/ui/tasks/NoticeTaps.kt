@@ -11,12 +11,19 @@ import dev.marzahn.gloriana.ui.navigation.ShellNavigator
 import dev.marzahn.gloriana.ui.settings.tavo.openTavoImport
 import kotlinx.coroutines.channels.Channel
 
+fun interface BulkImportOpener {
+  fun open(navigator: ShellNavigator)
+}
+
 @Composable
 internal fun OpenNoticeTaps(taps: NoticeTaps, navigator: ShellNavigator) {
   LaunchedEffect(taps, navigator) { taps.openWhileShown(navigator) }
 }
 
-class NoticeTaps(private val imports: CharacterImports) {
+class NoticeTaps(
+  private val imports: CharacterImports,
+  private val bulkImportOpener: BulkImportOpener,
+) {
   private val taps = Channel<NoticeTap>(Channel.CONFLATED)
 
   fun tapped(tap: NoticeTap) {
@@ -34,5 +41,6 @@ class NoticeTaps(private val imports: CharacterImports) {
     NoticeTap.Characters -> navigator.showLibrary()
     NoticeTap.ImportQuestion -> imports.openQuestion(navigator)
     NoticeTap.TavoImport -> navigator.openTavoImport()
+    NoticeTap.BulkImport -> bulkImportOpener.open(navigator)
   }
 }

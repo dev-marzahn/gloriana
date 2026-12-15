@@ -35,7 +35,7 @@ fun ImportNotesView(notes: ImportNotes, presetName: String, onDismiss: () -> Uni
 }
 
 @Composable
-private fun CopyFailed.text(presetName: String) = when (this) {
+internal fun CopyFailed.text(presetName: String) = when (this) {
   CopyFailed.ConnectionsUnreadable -> boldThenPlain(
     stringResource(Res.string.samplers_not_copied_connections_unreadable),
     stringResource(Res.string.samplers_imported_without, presetName),

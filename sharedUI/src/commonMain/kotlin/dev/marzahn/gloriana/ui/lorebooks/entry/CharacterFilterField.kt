@@ -84,7 +84,7 @@ internal fun CharacterFilterField(input: EntryInput, characters: FilterCharacter
   var picking by rememberSaveable(input.entryId) { mutableStateOf(false) }
   val pickedIds = input.fields.characterFilter.characterIds
   val picked = pickedIds.mapNotNull { id -> characters.list.firstOrNull { it.id == id } }
-  val edit = { ids: List<Uuid> -> input.edit { copy(characterFilter = characterFilter.copy(characterIds = ids)) } }
+  val edit = { ids: List<Uuid> -> input.edit { copy(characterFilter = characterFilter.withCharacters(ids)) } }
   LabelledField(
     stringResource(Res.string.lorebook_entry_characters),
     hint = AnnotatedString(stringResource(characters.hint)),

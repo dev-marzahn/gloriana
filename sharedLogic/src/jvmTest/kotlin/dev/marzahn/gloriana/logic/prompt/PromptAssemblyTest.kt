@@ -16,6 +16,7 @@ import dev.marzahn.gloriana.logic.connection.api.SectionRole.Assistant
 import dev.marzahn.gloriana.logic.connection.api.SectionRole.System
 import dev.marzahn.gloriana.logic.connection.api.SectionRole.User
 import dev.marzahn.gloriana.logic.lorebook.AppliedLorebook
+import dev.marzahn.gloriana.logic.lorebook.ChatCast
 import dev.marzahn.gloriana.logic.lorebook.EntryPosition
 import dev.marzahn.gloriana.logic.lorebook.Lorebook
 import dev.marzahn.gloriana.logic.lorebook.LorebookEntry
@@ -60,7 +61,7 @@ private fun message(role: MessageRole, text: String, hidden: Boolean = false, po
   role,
   null,
   hidden,
-  Swipe(0, text, "", SwipeEnd.Complete),
+  Swipe(Uuid.random(), 0, text, "", SwipeEnd.Complete),
   1,
   failedNewSwipe = null,
 )
@@ -104,7 +105,7 @@ private fun assembledPrompt(
       persona,
       PresetContent(entries, wrappers, ContinuePostfix.Default),
       lorebooks,
-      chatCharacters = emptySet(),
+      cast = ChatCast.Empty,
       summary = summary,
     ),
     messages,

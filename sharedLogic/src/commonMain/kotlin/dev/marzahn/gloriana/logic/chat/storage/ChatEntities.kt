@@ -12,6 +12,7 @@ import androidx.room.TypeConverters
 import dev.marzahn.gloriana.logic.chat.Chat
 import dev.marzahn.gloriana.logic.chat.ChatMessage
 import dev.marzahn.gloriana.logic.chat.ChatSummary
+import dev.marzahn.gloriana.logic.chat.FailedNewSwipe
 import dev.marzahn.gloriana.logic.chat.LatestMessage
 import dev.marzahn.gloriana.logic.chat.LatestText
 import dev.marzahn.gloriana.logic.chat.MessageRole
@@ -154,9 +155,9 @@ internal data class ShownMessageRow(
     role = message.role,
     speakingCharacterId = message.speakingCharacterId,
     hidden = message.hidden,
-    shown = Swipe(message.shownSwipe, shown.text, shown.reasoning, swipeEnd(shown.state, shown.failedLogId)),
+    shown = Swipe(shown.id, message.shownSwipe, shown.text, shown.reasoning, swipeEnd(shown.state, shown.failedLogId)),
     swipeCount = swipeCount,
-    failedNewSwipe = failedNew?.let { SwipeEnd.Failed(it.logId) },
+    failedNewSwipe = failedNew?.let { FailedNewSwipe(it.swipeId, it.logId) },
   )
 }
 
@@ -178,6 +179,7 @@ internal data class MessageWithSwipes(
 
 @TypeConverters(ChatConverters::class)
 internal data class ShownSwipeColumns(
+  val id: Uuid,
   val text: String,
   val reasoning: String,
   val state: SwipeState,

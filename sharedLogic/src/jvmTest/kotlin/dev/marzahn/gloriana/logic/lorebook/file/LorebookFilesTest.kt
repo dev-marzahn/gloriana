@@ -1,16 +1,31 @@
 package dev.marzahn.gloriana.logic.lorebook.file
 
+import dev.marzahn.gloriana.logic.characters.CharacterFields
+import dev.marzahn.gloriana.logic.characters.Pronouns
 import dev.marzahn.gloriana.logic.characters.storage.CharacterNameRow
+import dev.marzahn.gloriana.logic.lorebook.AppliedLorebook
 import dev.marzahn.gloriana.logic.lorebook.CharacterFilter
+import dev.marzahn.gloriana.logic.lorebook.ChatCast
 import dev.marzahn.gloriana.logic.lorebook.EntryPosition
 import dev.marzahn.gloriana.logic.lorebook.Lorebook
 import dev.marzahn.gloriana.logic.lorebook.LorebookEntry
 import dev.marzahn.gloriana.logic.lorebook.LorebookEntryFields
+import dev.marzahn.gloriana.logic.lorebook.LorebookScope
+import dev.marzahn.gloriana.logic.lorebook.activation.EntryRendering
+import dev.marzahn.gloriana.logic.lorebook.activation.GenerationType
+import dev.marzahn.gloriana.logic.lorebook.activation.KeyRegex
+import dev.marzahn.gloriana.logic.lorebook.activation.LoreBudget
+import dev.marzahn.gloriana.logic.lorebook.activation.LoreScan
+import dev.marzahn.gloriana.logic.lorebook.activation.LoreTurn
+import dev.marzahn.gloriana.logic.lorebook.activation.LorebookActivation
 import dev.marzahn.gloriana.logic.lorebook.entryFields
 import dev.marzahn.gloriana.logic.lorebook.everyFieldLorebook
 import dev.marzahn.gloriana.logic.lorebook.everyFieldNames
 import dev.marzahn.gloriana.logic.lorebook.withExtras
+import dev.marzahn.gloriana.logic.personas.PersonaInPrompt
 import dev.marzahn.gloriana.logic.storage.UuidV7IdFactory
+import dev.marzahn.gloriana.logic.template.ejs.RenderedText
+import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonArray
@@ -19,6 +34,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
+import kotlin.test.assertTrue
 
 class LorebookFilesTest {
   @Test
@@ -114,10 +130,14 @@ class LorebookFilesTest {
   }
 
   @Test
-  fun aFilterFileNameWithoutACharacterIsDropped() {
-    val filter = worldInfoFilter(""""names": ["Nobody", "ada"]""")
+  fun aFilterFileNameWithoutACharacterIsDroppedAndEmptiesAnIncludeFilter() {
+    val include = worldInfoFilter(""""names": ["Nobody", "ada"]""")
+    val exclude = worldInfoFilter(""""names": ["Nobody", "ada"], "isExclude": true""")
 
-    assertEquals(CharacterFilter(), filter)
+    assertEquals(CharacterFilter(emptied = true), include)
+    assertEquals(false, include.admits(ChatCast.of(setOf(ada.id), emptySet())))
+    assertEquals(CharacterFilter(exclude = true), exclude)
+    assertEquals(true, exclude.admits(ChatCast.of(setOf(ada.id), emptySet())))
   }
 
   @Test
@@ -150,6 +170,51 @@ class LorebookFilesTest {
     assertEquals(expected, worldEntry.getValue("characterFilter").toString())
     val cardEntry = card.getValue("entries").jsonArray.single().jsonObject
     assertEquals(expected, cardEntry.getValue("extensions").jsonObject.getValue("character_filter").toString())
+  }
+
+  @Test
+  fun anEmptiedIncludeFilterStaysSilentAcrossExportAndReimport() = runBlocking {
+    val emptied = CharacterFilter(listOf(ada.id)).without(ada.id)
+    val lorebook = Lorebook(
+      id = UuidV7IdFactory.newId(),
+      name = "Emptied",
+      global = true,
+      entries = listOf(
+        LorebookEntry(
+          UuidV7IdFactory.newId(),
+          LorebookEntryFields(constant = true, content = "Never fires", characterFilter = emptied),
+        ),
+      ),
+    )
+    val names = CharacterFileNames(library)
+    val worldInfoReimported = assertIs<LorebookFileRead.Read>(
+      LorebookJson.read(LorebookJson.write(lorebook, names), "Emptied", UuidV7IdFactory, names),
+    ).lorebook
+    val cardReimported = CharacterBook.read(CharacterBook.write(lorebook, names), "Emptied", UuidV7IdFactory, names)
+
+    listOf(worldInfoReimported, cardReimported).forEach { reimported ->
+      assertEquals(CharacterFilter(emptied = true), reimported.entryFields().single().characterFilter)
+      val scan = LoreScan.of(emptyList(), CharacterFields(name = "Ada"), PersonaInPrompt("Sam", "", Pronouns.None)) {
+        ""
+      }
+      val activation = LorebookActivation(
+        expandKey = { it },
+        regex = KeyRegex { _, _, _, _ -> error("no regex") },
+        render = EntryRendering { content, _ -> RenderedText(content, emptyList(), false) },
+      ).activate(
+        scan = scan,
+        lorebooks = listOf(AppliedLorebook(reimported, LorebookScope.Global)),
+        budget = LoreBudget(100) { it.length },
+        turn = LoreTurn.of(
+          emptyList(),
+          GenerationType.Normal,
+          0L,
+          emptyList(),
+          ChatCast.of(setOf(ada.id), setOf("sailor")),
+        ),
+      )
+      assertTrue(activation.fired.isEmpty())
+    }
   }
 
   private fun worldInfoFilter(filter: String, characters: List<CharacterNameRow> = library): CharacterFilter {

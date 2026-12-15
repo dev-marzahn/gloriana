@@ -1,13 +1,17 @@
 package dev.marzahn.gloriana.logic.lorebook.storage
 
 import dev.marzahn.gloriana.logic.debug.Faults
+import dev.marzahn.gloriana.logic.folders.storage.hasFolder
+import dev.marzahn.gloriana.logic.library.LibraryItemKind
 import dev.marzahn.gloriana.logic.lorebook.Lorebook
 import dev.marzahn.gloriana.logic.lorebook.LorebookSaveResult
 import dev.marzahn.gloriana.logic.lorebook.LorebookWritePoint
 import dev.marzahn.gloriana.logic.storage.GlorianaDatabase
 import dev.marzahn.gloriana.logic.storage.KEYS_PER_QUERY
+import dev.marzahn.gloriana.logic.storage.TagLinkStore
 import dev.marzahn.gloriana.logic.storage.UpdatedAtClock
 import dev.marzahn.gloriana.logic.storage.writeTransaction
+import dev.marzahn.gloriana.logic.tags.TagChange
 import kotlin.uuid.Uuid
 
 internal class LorebookWrites(
@@ -17,27 +21,50 @@ internal class LorebookWrites(
   private val timedStates: LorebookTimedStateDao,
   private val clock: UpdatedAtClock,
   private val faults: Faults,
+  private val tags: TagLinkStore,
 ) {
-  suspend fun insert(lorebook: Lorebook): LorebookSaveResult = database.writeTransaction {
+  suspend fun insert(
+    lorebook: Lorebook,
+    folderId: Uuid?,
+    tagNames: List<String> = emptyList(),
+  ): LorebookSaveResult = database.writeTransaction {
     refusedIfEntriesOfOtherLorebooks(lorebook) ?: run {
       val now = clock.now()
-      dao.insert(lorebook.toEntity(createdAt = now, updatedAt = clock.updatedAt(previous = null, now)))
+      val resolvedFolder = folderId?.takeIf { database.folderDao().hasFolder(LibraryItemKind.Lorebook, it) }
+      dao.insert(
+        lorebook.toEntity(
+          createdAt = now,
+          updatedAt = clock.updatedAt(previous = null, now),
+          folderId = resolvedFolder,
+        ),
+      )
       faults.reached(LorebookWritePoint.RowWritten)
       writeEntries(lorebook, previous = emptyList(), now)
+      if (tagNames.isNotEmpty()) tags.replaceForItem(LibraryItemKind.Lorebook, lorebook.id, tagNames)
       LorebookSaveResult.Saved(lorebook.id)
     }
   }
 
-  suspend fun update(lorebook: Lorebook): LorebookSaveResult = database.writeTransaction {
-    val previous = dao.find(lorebook.id) ?: return@writeTransaction LorebookSaveResult.Gone
-    refusedIfEntriesOfOtherLorebooks(lorebook) ?: run {
-      val now = clock.now()
-      dao.update(lorebook.toEntity(previous.createdAt, clock.updatedAt(previous.updatedAt, now)))
-      faults.reached(LorebookWritePoint.RowWritten)
-      writeEntries(lorebook, dao.entriesOf(lorebook.id), now)
-      LorebookSaveResult.Saved(lorebook.id)
+  suspend fun update(lorebook: Lorebook, tagChange: TagChange = TagChange.Keep): LorebookSaveResult =
+    database.writeTransaction {
+      val previous = dao.find(lorebook.id) ?: return@writeTransaction LorebookSaveResult.Gone
+      refusedIfEntriesOfOtherLorebooks(lorebook) ?: run {
+        val now = clock.now()
+        dao.update(
+          lorebook.toEntity(
+            createdAt = previous.createdAt,
+            updatedAt = clock.updatedAt(previous.updatedAt, now),
+            folderId = previous.folderId,
+            favourite = previous.favourite,
+            tagsText = previous.tagsText,
+          ),
+        )
+        faults.reached(LorebookWritePoint.RowWritten)
+        writeEntries(lorebook, dao.entriesOf(lorebook.id), now)
+        if (tagChange is TagChange.Replace) tags.replaceForItem(LibraryItemKind.Lorebook, lorebook.id, tagChange.names)
+        LorebookSaveResult.Saved(lorebook.id)
+      }
     }
-  }
 
   suspend fun delete(id: Uuid): Boolean = database.writeTransaction {
     if (dao.find(id) == null) return@writeTransaction false
@@ -49,6 +76,7 @@ internal class LorebookWrites(
     attachments.cardLorebookNoneWhereItIs(id, now)
     attachments.tombstoneAttachmentsOf(id, now)
     attachments.deleteAttachmentsOf(id)
+    tags.inDeleteOfItem(LibraryItemKind.Lorebook, id)
     faults.reached(LorebookWritePoint.DeleteChildrenRemoved)
     dao.tombstoneLorebook(id, now)
     dao.delete(id)
@@ -89,5 +117,10 @@ internal class LorebookWrites(
   }
 }
 
-private fun Lorebook.toEntity(createdAt: Long, updatedAt: Long) =
-  LorebookEntity(id, name, global, extra, createdAt, updatedAt)
+private fun Lorebook.toEntity(
+  createdAt: Long,
+  updatedAt: Long,
+  folderId: Uuid? = null,
+  favourite: Boolean = false,
+  tagsText: String = "",
+) = LorebookEntity(id, name, global, extra, createdAt, updatedAt, folderId, favourite, tagsText)

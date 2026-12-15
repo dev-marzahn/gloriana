@@ -1,5 +1,6 @@
 package dev.marzahn.gloriana.logic.tavo
 
+import dev.marzahn.gloriana.logic.importing.KeyedSaveOutcome
 import kotlin.uuid.Uuid
 
 internal suspend fun <Row, Mapped, Key> importKeyedItems(
@@ -61,14 +62,6 @@ private suspend fun <Row, Mapped, Key> saveKeyedItem(
     KeyedSaveOutcome.CouldNotSave ->
       state.failed += TavoFailedItem(name, spec.kind, TavoItemFailure.CouldNotSave)
   }
-}
-
-internal sealed interface KeyedSaveOutcome {
-  data class Saved(val id: Uuid) : KeyedSaveOutcome
-
-  data object StorageFull : KeyedSaveOutcome
-
-  data object CouldNotSave : KeyedSaveOutcome
 }
 
 internal interface TavoKeyedKind<Row, Mapped, Key> {

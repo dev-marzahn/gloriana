@@ -111,7 +111,7 @@ class CharacterSavesTest {
 
     edit(ren) { it.copy(tagsText = " maps ,, sea  ,") }
 
-    assertEquals(listOf("maps", "sea"), library.character(ren.id).kept.tags)
+    assertEquals(listOf("maps", "sea"), library.character(ren.id).tags)
   }
 
   @Test
@@ -150,9 +150,10 @@ class CharacterSavesTest {
     assertEquals(CharacterNote("", depth = 4, role = NoteRole.System), nell.fields.characterNote)
     assertEquals("A baker.", nell.fields.description)
     assertEquals(
-      KeptCardFields(listOf("bread", "town"), creationDate = SAVED_AT_SECONDS, modificationDate = SAVED_AT_SECONDS),
+      KeptCardFields(creationDate = SAVED_AT_SECONDS, modificationDate = SAVED_AT_SECONDS),
       nell.kept,
     )
+    assertEquals(listOf("bread", "town"), nell.tags)
   }
 
   @Test
@@ -200,7 +201,7 @@ class CharacterSavesTest {
     edit(ren) { it.copy(tagsText = "new") }
 
     val exported = exportedJson(ren.id)
-    assertEquals(listOf("new"), library.character(ren.id).kept.tags)
+    assertEquals(listOf("new"), library.character(ren.id).tags)
     assertEquals("new", exported.data.getValue("tags").jsonArray.single().jsonPrimitive.content)
     assertEquals("https://example.com/ren", exported.data.getValue("source").jsonArray.single().jsonPrimitive.content)
     assertTrue("tags" !in exported && "source" !in exported)
@@ -317,5 +318,12 @@ class CharacterSavesTest {
 
   private fun JsonObject.extension(key: String) = getValue("extensions").jsonObject.getValue(key).jsonObject
 
-  private fun Character.comparable() = copy(id = Uuid.NIL, importedAt = 0)
+  private fun Character.comparable() = copy(
+    id = Uuid.NIL,
+    importedAt = 0,
+    keptFields = when (val kept = keptFields) {
+      is StoredKeptFields.Readable -> StoredKeptFields.Readable(kept.fields.copy(tags = emptyList()))
+      StoredKeptFields.Unreadable -> kept
+    },
+  )
 }

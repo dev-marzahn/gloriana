@@ -13,6 +13,8 @@ import dev.marzahn.gloriana.logic.characters.ImportFailure
 import dev.marzahn.gloriana.logic.characters.ImportHold
 import dev.marzahn.gloriana.logic.files.CorpusFile
 import dev.marzahn.gloriana.logic.files.GoneFile
+import dev.marzahn.gloriana.logic.importing.ImportOutcome
+import dev.marzahn.gloriana.logic.importing.ImportTaskState
 import dev.marzahn.gloriana.logic.files.PickedFile
 import dev.marzahn.gloriana.logic.tasks.BackgroundNotice
 import dev.marzahn.gloriana.logic.tasks.KeepAlive
@@ -78,7 +80,7 @@ class TavoBackupImporterTest {
 
     val outcome = importer.import(seekableFile, { error("unexpected duplicate") }) { progress += it.progress }
 
-    val report = assertIs<TavoBackupImportOutcome.Completed>(outcome).report
+    val report = assertIs<ImportOutcome.Completed<TavoBackupImportReport>>(outcome).report
     assertEquals(listOf("alice.png", "imported/u1/bob.png"), report.imported.map { it.name })
     assertTrue(report.imported.all { it.kind == TavoItemKind.Character && !it.updated })
     assertEquals(emptyList(), report.skipped)
@@ -106,7 +108,7 @@ class TavoBackupImporterTest {
       val sequentialOutcome = sequentialImporter.import(CorpusFile("tavo.tbk", tbkBytes), { error("duplicate") }) {
         seqProgress += it.progress
       }
-      val sequentialReport = assertIs<TavoBackupImportOutcome.Completed>(sequentialOutcome).report
+      val sequentialReport = assertIs<ImportOutcome.Completed<TavoBackupImportReport>>(sequentialOutcome).report
       assertEquals(report.imported.map { it.name }, sequentialReport.imported.map { it.name })
       assertEquals(report.failed, sequentialReport.failed)
       assertTrue(seqProgress.any { it.done == 0 && it.of > 0 })
@@ -135,11 +137,11 @@ class TavoBackupImporterTest {
     val versionOutcome = importer.import(newerVersion, { error("asked") })
 
     assertEquals(
-      TavoBackupImportOutcome.Failed(TavoBackupProblem.NewerFormat(3, TavoVersion(listOf(1, 15, 0)))),
+      ImportOutcome.Failed(TavoBackupProblem.NewerFormat(3, TavoVersion(listOf(1, 15, 0)))),
       dbOutcome,
     )
     assertEquals(
-      TavoBackupImportOutcome.Failed(TavoBackupProblem.NewerFormat(2, TavoVersion(listOf(1, 16, 0)))),
+      ImportOutcome.Failed(TavoBackupProblem.NewerFormat(2, TavoVersion(listOf(1, 16, 0)))),
       versionOutcome,
     )
     assertEquals(emptyList(), library.list())
@@ -158,19 +160,19 @@ class TavoBackupImporterTest {
     )
 
     assertEquals(
-      TavoBackupImportOutcome.Failed(TavoBackupProblem.NotATavoBackup),
+      ImportOutcome.Failed(TavoBackupProblem.NotATavoBackup),
       importer.import(noInfo, { error("asked") }),
     )
     assertEquals(
-      TavoBackupImportOutcome.Failed(TavoBackupProblem.Damaged),
+      ImportOutcome.Failed(TavoBackupProblem.Damaged),
       importer.import(corrupt, { error("asked") }),
     )
     assertEquals(
-      TavoBackupImportOutcome.Failed(TavoBackupProblem.Unsafe),
+      ImportOutcome.Failed(TavoBackupProblem.Unsafe),
       importer.import(unsafeInfo, { error("asked") }),
     )
     assertEquals(
-      TavoBackupImportOutcome.Failed(TavoBackupProblem.CantBeOpened),
+      ImportOutcome.Failed(TavoBackupProblem.CantBeOpened),
       importer.import(GoneFile("gone.tbk"), { error("asked") }),
     )
     assertEquals(emptyList(), library.list())
@@ -203,7 +205,7 @@ class TavoBackupImporterTest {
       answers.removeFirst()
     })
 
-    val report = assertIs<TavoBackupImportOutcome.Completed>(outcome).report
+    val report = assertIs<ImportOutcome.Completed<TavoBackupImportReport>>(outcome).report
     assertEquals(3, asked.size)
     assertEquals(listOf(2, 1, 0), asked.map { it.filesLeftAfterThis })
     assertEquals(
@@ -274,17 +276,19 @@ class TavoBackupImporterTest {
 
     val job = assertNotNull(imports.start(tbk))
     assertNull(imports.start(tbk))
-    val asking = imports.state.first { it is TavoBackupImportState.Running && it.question != null }
-    assertEquals(existing.id, assertIs<TavoBackupImportState.Running>(asking).question?.existing?.id)
+    val asking = imports.state.first { it is ImportTaskState.Running && it.question != null }
+    assertEquals(existing.id, assertIs<ImportTaskState.Running<Unit, TavoItemKind>>(asking).question?.existing?.id)
     imports.answer(AlreadyInLibraryAnswer(AlreadyInLibraryChoice.Update))
     job.join()
 
-    val finished = assertIs<TavoBackupImportState.Finished>(imports.state.value)
-    val report = assertIs<TavoBackupImportOutcome.Completed>(finished.outcome).report
+    val finished = assertIs<ImportTaskState.Finished<Unit, TavoBackupImportReport, TavoBackupProblem>>(
+      imports.state.value,
+    )
+    val report = assertIs<ImportOutcome.Completed<TavoBackupImportReport>>(finished.outcome).report
     assertEquals(2, report.imported.size)
     assertEquals(emptyList(), logged)
     imports.dismiss()
-    assertEquals(TavoBackupImportState.Idle, imports.state.value)
+    assertEquals(ImportTaskState.Idle, imports.state.value)
   }
 
   @Test
@@ -321,8 +325,10 @@ class TavoBackupImporterTest {
       checkNotNull(timeoutKeepAlive.losses).backgroundTimeRanOut()
       timeoutJob.join()
 
-      val timedOutState = assertIs<TavoBackupImportState.Finished>(timeoutImports.state.value)
-      val timedOutReport = assertIs<TavoBackupImportOutcome.Cut>(timedOutState.outcome).report
+      val timedOutState = assertIs<ImportTaskState.Finished<Unit, TavoBackupImportReport, TavoBackupProblem>>(
+        timeoutImports.state.value,
+      )
+      val timedOutReport = assertIs<ImportOutcome.Cut<TavoBackupImportReport>>(timedOutState.outcome).report
       assertEquals(listOf("a.png"), timedOutReport.imported.map { it.name })
       assertEquals(
         listOf(TavoFailedItem("b.png", TavoItemKind.Character, TavoItemFailure.BackgroundTimeRanOut)),
@@ -369,12 +375,14 @@ class TavoBackupImporterTest {
       val firstJob = assertNotNull(imports.start(slowTbk))
       withContext(Dispatchers.Default) { held.await() }
       firstJob.cancelAndJoin()
-      assertEquals(TavoBackupImportState.Idle, imports.state.value)
+      assertEquals(ImportTaskState.Idle, imports.state.value)
 
       val secondJob = assertNotNull(imports.start(fastTbk))
       secondJob.join()
-      val finished = assertIs<TavoBackupImportState.Finished>(imports.state.value)
-      val report = assertIs<TavoBackupImportOutcome.Completed>(finished.outcome).report
+      val finished = assertIs<ImportTaskState.Finished<Unit, TavoBackupImportReport, TavoBackupProblem>>(
+        imports.state.value,
+      )
+      val report = assertIs<ImportOutcome.Completed<TavoBackupImportReport>>(finished.outcome).report
       assertEquals(listOf("fast.png"), report.imported.map { it.name })
     }
   }
@@ -389,7 +397,7 @@ class TavoBackupImporterTest {
     val importer = importer()
 
     val seekableOutcome = importer.import(writeBackup("dup-path.tbk", tbkBytes), { error("asked") })
-    val seekableReport = assertIs<TavoBackupImportOutcome.Completed>(seekableOutcome).report
+    val seekableReport = assertIs<ImportOutcome.Completed<TavoBackupImportReport>>(seekableOutcome).report
     assertEquals(listOf("alice.png"), seekableReport.imported.map { it.name })
     assertEquals(
       listOf(TavoSkippedItem("alice.png", TavoItemKind.Character, TavoSkipReason.DuplicateArchiveEntry)),
@@ -400,7 +408,7 @@ class TavoBackupImporterTest {
     CharacterLibrary(seqDir).use { seqLibrary ->
       val seqImporter = importer(seqLibrary.repository)
       val seqOutcome = seqImporter.import(CorpusFile("dup-path.tbk", tbkBytes), { error("asked") })
-      val seqReport = assertIs<TavoBackupImportOutcome.Completed>(seqOutcome).report
+      val seqReport = assertIs<ImportOutcome.Completed<TavoBackupImportReport>>(seqOutcome).report
       assertEquals(seekableReport.imported.map { it.name }, seqReport.imported.map { it.name })
       assertEquals(seekableReport.skipped, seqReport.skipped)
     }
@@ -460,7 +468,7 @@ class TavoBackupImporterTest {
 
     val outcome = importer.import(file, { error("asked") })
 
-    val report = assertIs<TavoBackupImportOutcome.Completed>(outcome).report
+    val report = assertIs<ImportOutcome.Completed<TavoBackupImportReport>>(outcome).report
     assertEquals(listOf("alice.png"), report.imported.map { it.name })
     assertEquals(listOf("Zip64Alice"), library.list().map { it.name })
   }
@@ -488,7 +496,7 @@ class TavoBackupImporterTest {
     val importer = importer()
 
     val seekableOutcome = importer.import(writeBackup("mixed-unsafe.tbk", tbkBytes), { error("asked") })
-    val seekableReport = assertIs<TavoBackupImportOutcome.Completed>(seekableOutcome).report
+    val seekableReport = assertIs<ImportOutcome.Completed<TavoBackupImportReport>>(seekableOutcome).report
     assertEquals(listOf("alice.png"), seekableReport.imported.map { it.name })
     assertEquals(
       listOf(
@@ -506,7 +514,7 @@ class TavoBackupImporterTest {
     CharacterLibrary(seqDir).use { seqLibrary ->
       val seqImporter = importer(seqLibrary.repository)
       val seqOutcome = seqImporter.import(CorpusFile("mixed-unsafe.tbk", tbkBytes), { error("asked") })
-      val seqReport = assertIs<TavoBackupImportOutcome.Completed>(seqOutcome).report
+      val seqReport = assertIs<ImportOutcome.Completed<TavoBackupImportReport>>(seqOutcome).report
       assertEquals(seekableReport.imported.map { it.name }, seqReport.imported.map { it.name })
       assertEquals(seekableReport.failed, seqReport.failed)
     }

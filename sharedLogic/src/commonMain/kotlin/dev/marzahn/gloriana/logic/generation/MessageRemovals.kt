@@ -21,7 +21,10 @@ class MessageRemovals internal constructor(
       takes = { it.draft.messageId in messageIds },
       removed = { it == MessageActionResult.Done },
     ) { messages.deleteMessages(chatId, messageIds) }
-    if (result == MessageActionResult.Done) forgetSettledReplyOfRemoved(chatId) { it in messageIds }
+    if (result == MessageActionResult.Done) {
+      forgetSettledReplyOfRemoved(chatId) { it in messageIds }
+      live.heldFailures.forgetMessages(chatId, messageIds)
+    }
     return result
   }
 

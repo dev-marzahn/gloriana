@@ -122,8 +122,9 @@
     <string name="lorebook_entry_leave_out">Leave them out instead</string>
     <string name="lorebook_entry_leave_out_hint">Sent in every chat but theirs.</string>
     <string name="lorebook_entry_character_tags">Character tags</string>
-    <string name="lorebook_entry_character_tags_hint">Not used yet: Gloriana keeps them for export until it has tags.</string>
-    <string name="lorebook_entry_add_tag">Add a tag</string>
+    <string name="lorebook_entry_character_tags_hint">Sent only in chats with Characters carrying one of these Tags.</string>
+    <string name="lorebook_entry_character_tags_unknown">Not a Tag in your library</string>
+    <string name="lorebook_entry_filter_nothing_matches">Nothing here matches, so this entry isn't sent. Edit the filter.</string>
     <string name="lorebook_entry_sent_on">Sent on</string>
     <string name="lorebook_entry_sent_on_hint">None ticked: on every kind of request.</string>
     <string name="lorebook_entry_trigger_normal">Replies</string>

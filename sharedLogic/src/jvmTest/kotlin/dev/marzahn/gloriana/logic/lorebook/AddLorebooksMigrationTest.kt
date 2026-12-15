@@ -2,6 +2,7 @@ package dev.marzahn.gloriana.logic.lorebook
 
 import androidx.sqlite.SQLiteConnection
 import androidx.sqlite.execSQL
+import dev.marzahn.gloriana.logic.chat.FailedNewSwipe
 import dev.marzahn.gloriana.logic.chat.MessageRole
 import dev.marzahn.gloriana.logic.chat.Swipe
 import dev.marzahn.gloriana.logic.chat.SwipeEnd
@@ -11,6 +12,7 @@ import dev.marzahn.gloriana.logic.storage.GlorianaDatabase
 import dev.marzahn.gloriana.logic.storage.MigrationHarness
 import dev.marzahn.gloriana.logic.storage.TestClock
 import dev.marzahn.gloriana.logic.storage.UpdatedAtClock
+import dev.marzahn.gloriana.logic.storage.tagLinkStore
 import dev.marzahn.gloriana.logic.storage.variableRepository
 import dev.marzahn.gloriana.logic.variables.storage.GlobalVariableEntity
 import kotlinx.coroutines.flow.first
@@ -40,7 +42,8 @@ class AddLorebooksMigrationTest {
         database.lorebookTimedStateDao(),
         clock,
         Faults.None,
-      ).insert(harbor)
+        database.tagLinkStore(clock),
+      ).insert(harbor, folderId = null)
       database.variableDao().upsertGlobal(listOf(GlobalVariableEntity(Uuid.random(), "day", "1", 1_000)))
       migratedRows(database, harbor.id, clock)
     }
@@ -51,17 +54,27 @@ class AddLorebooksMigrationTest {
         characters = listOf("Ada"),
         chatsWithAda = listOf(id(CHAT)),
         messages = listOf(
-          Shown(MessageRole.User, Swipe(0, "Hi", "", SwipeEnd.Complete), swipes = 1, failedNewSwipe = null),
           Shown(
-            MessageRole.Character,
-            Swipe(0, "Hello", "", SwipeEnd.Complete),
-            swipes = 2,
-            failedNewSwipe = SwipeEnd.Failed(id(NEW_SWIPE_LOG)),
+            MessageRole.User,
+            Swipe(id(swipe(1)), 0, "Hi", "", SwipeEnd.Complete),
+            swipes = 1,
+            failedNewSwipe = null,
           ),
-          Shown(MessageRole.User, Swipe(0, "Go on", "", SwipeEnd.Complete), swipes = 1, failedNewSwipe = null),
           Shown(
             MessageRole.Character,
-            Swipe(0, "Half", "thinking", SwipeEnd.Failed(id(SHOWN_LOG))),
+            Swipe(id(swipe(2)), 0, "Hello", "", SwipeEnd.Complete),
+            swipes = 2,
+            failedNewSwipe = FailedNewSwipe(id(swipe(3)), id(NEW_SWIPE_LOG)),
+          ),
+          Shown(
+            MessageRole.User,
+            Swipe(id(swipe(4)), 0, "Go on", "", SwipeEnd.Complete),
+            swipes = 1,
+            failedNewSwipe = null,
+          ),
+          Shown(
+            MessageRole.Character,
+            Swipe(id(swipe(5)), 0, "Half", "thinking", SwipeEnd.Failed(id(SHOWN_LOG))),
             swipes = 2,
             failedNewSwipe = null,
           ),
@@ -120,7 +133,12 @@ class AddLorebooksMigrationTest {
     variables = database.variableRepository(clock).global(),
   )
 
-  private data class Shown(val role: MessageRole, val swipe: Swipe, val swipes: Int, val failedNewSwipe: SwipeEnd?)
+  private data class Shown(
+    val role: MessageRole,
+    val swipe: Swipe,
+    val swipes: Int,
+    val failedNewSwipe: FailedNewSwipe?,
+  )
 
   private data class Migrated(
     val personas: List<Uuid>,

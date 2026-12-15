@@ -263,5 +263,12 @@ class CardRoundTripTest {
     return CorpusFile("gif.charx", CardFixtures.zip("card.json" to card, "a.gif" to gif, method = ZipEntry.STORED))
   }
 
-  private fun Character.comparable() = copy(id = Uuid.NIL, importedAt = 0)
+  private fun Character.comparable() = copy(
+    id = Uuid.NIL,
+    importedAt = 0,
+    keptFields = when (val kept = keptFields) {
+      is StoredKeptFields.Readable -> StoredKeptFields.Readable(kept.fields.copy(tags = emptyList()))
+      StoredKeptFields.Unreadable -> kept
+    },
+  )
 }

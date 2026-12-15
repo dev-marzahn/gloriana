@@ -23,10 +23,7 @@ internal data class PreparedDraftRewrite(
   fun matches(prefix: ReplyText, added: ReplyText): Boolean = expectedPrefix == prefix && expectedAdded == added
 }
 
-internal data class SettledDraft(
-  val settled: DraftSettled,
-  val rewrites: RegexRewriteLog,
-)
+internal data class SettledDraft(val settled: DraftSettled, val rewrites: RegexRewriteLog)
 
 internal class DraftSettling(
   private val chats: ChatDao,

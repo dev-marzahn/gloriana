@@ -39,10 +39,10 @@ import org.koin.dsl.bind
 import org.koin.dsl.module
 
 private val androidPlatformModule = module {
-  single { androidGlorianaDatabase(androidContext()) }
-  single { androidContextLogDatabase(androidContext()) }
   single<LibraryDirectory> { LibraryDirectory { androidContext().filesDir.toPath() } }
   single<CacheDirectory> { CacheDirectory { androidContext().cacheDir.toPath() } }
+  single { androidGlorianaDatabase(androidContext(), get<LibraryDirectory>().path()) }
+  single { androidContextLogDatabase(androidContext(), get<LibraryDirectory>().path()) }
   single<DebuggableBuild> {
     DebuggableBuild { androidContext().applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0 }
   }

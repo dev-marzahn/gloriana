@@ -7,6 +7,7 @@ import dev.marzahn.gloriana.logic.chat.MessageRegexErrors
 import dev.marzahn.gloriana.logic.chat.storage.CharacterChats
 import dev.marzahn.gloriana.logic.chat.storage.ChatRemovals
 import dev.marzahn.gloriana.logic.debug.Faults
+import dev.marzahn.gloriana.logic.library.LibraryItemKind
 import dev.marzahn.gloriana.logic.lorebook.cardLorebookStore
 import dev.marzahn.gloriana.logic.personas.PersonaLibrary
 import dev.marzahn.gloriana.logic.storage.MigrationHarness
@@ -20,6 +21,7 @@ import dev.marzahn.gloriana.logic.storage.chatVariableRemoval
 import dev.marzahn.gloriana.logic.storage.lorebookLinkRemoval
 import dev.marzahn.gloriana.logic.storage.chatRegexSetRemoval
 import dev.marzahn.gloriana.logic.storage.renderingStateRemoval
+import dev.marzahn.gloriana.logic.storage.tagLinkStore
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Path
@@ -67,8 +69,10 @@ class AddCharactersMigrationTest {
       val chats = CharacterChats(database.chatReferenceDao(), removals, clock)
       val personas = PersonaLibrary(dataDirectory, database).lookup
       val cardLorebooks = database.cardLorebookStore(clock, Faults.None, personas)
+      val tagStore = database.tagLinkStore(clock)
       val writes = CharacterWrites(
         database,
+        database.characterChildDao(),
         UuidV7IdFactory,
         clock,
         tombstones,
@@ -77,9 +81,11 @@ class AddCharactersMigrationTest {
         Faults.None,
         {},
         cardLorebooks,
+        tagStore,
       )
       val id = writes.insert(content)
-      database.tombstoneDao().all().map { it.rowKey } to database.characterDao().rows(id)?.stored()
+      val storedTags = tagStore.tagNamesOf(LibraryItemKind.Character, id)
+      database.tombstoneDao().all().map { it.rowKey } to database.characterDao().rows(id)?.stored(storedTags)
     }
 
     val character = assertIs<StoredCharacter.Readable>(stored).character

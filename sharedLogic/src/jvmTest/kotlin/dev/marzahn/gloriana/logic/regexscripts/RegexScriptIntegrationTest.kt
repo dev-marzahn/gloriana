@@ -2,7 +2,6 @@ package dev.marzahn.gloriana.logic.regexscripts
 
 import dev.marzahn.gloriana.logic.app.ProblemLog
 import dev.marzahn.gloriana.logic.characters.CharacterFields
-import dev.marzahn.gloriana.logic.characters.CharacterLookup
 import dev.marzahn.gloriana.logic.characters.Pronouns
 import dev.marzahn.gloriana.logic.chat.Chat
 import dev.marzahn.gloriana.logic.chat.ChatLibrary
@@ -22,6 +21,7 @@ import dev.marzahn.gloriana.logic.contextlog.SentRequest
 import dev.marzahn.gloriana.logic.contextlog.logged
 import dev.marzahn.gloriana.logic.debug.RenderingFixtures
 import dev.marzahn.gloriana.logic.lorebook.AppliedLorebook
+import dev.marzahn.gloriana.logic.lorebook.ChatCast
 import dev.marzahn.gloriana.logic.lorebook.Lorebook
 import dev.marzahn.gloriana.logic.lorebook.LorebookEntry
 import dev.marzahn.gloriana.logic.lorebook.LorebookEntryFields
@@ -122,7 +122,7 @@ class RegexScriptIntegrationTest {
     role = role,
     speakingCharacterId = null,
     hidden = false,
-    shown = Swipe(index = 0, text = text, reasoning = "", end = SwipeEnd.Complete),
+    shown = Swipe(id = UuidV7IdFactory.newId(), index = 0, text = text, reasoning = "", end = SwipeEnd.Complete),
     swipeCount = 1,
     failedNewSwipe = null,
   )
@@ -163,14 +163,14 @@ class RegexScriptIntegrationTest {
   private fun promptSource(
     scripts: List<RegexScript>,
     lorebooks: List<AppliedLorebook> = emptyList(),
-    chatCharacters: Set<Uuid> = emptySet(),
+    cast: ChatCast = ChatCast.Empty,
   ) = PromptSource(
     character = CharacterFields(name = "Aria"),
     characterPronouns = Pronouns.None,
     persona = PersonaInPrompt(name = "You", description = "", pronouns = Pronouns.None),
     preset = basicPreset(),
     lorebooks = lorebooks,
-    chatCharacters = chatCharacters,
+    cast = cast,
     regexScripts = scripts,
   )
 
@@ -241,7 +241,7 @@ class RegexScriptIntegrationTest {
     }
     val counter = lengthCounter()
     return SummaryRequester(
-      characters = CharacterLookup(chats.database.characterDao()),
+      characters = chats.characters.lookup,
       personas = chats.personas.prompts,
       connections = connections.repository,
       tokenFactors = connections.tokenFactors,
@@ -267,7 +267,7 @@ class RegexScriptIntegrationTest {
 
   private fun macroContexts(chats: ChatLibrary) = ChatMacroContexts(
     chats.repository,
-    CharacterLookup(chats.database.characterDao()),
+    chats.characters.lookup,
     chats.personas.prompts,
     MacroMoments { fixedMoment },
     chats.variables,
@@ -311,7 +311,10 @@ class RegexScriptIntegrationTest {
 
       val sample = "Line [D] [D_OFF] [P] [P_OFF] [U] [S]"
       val assembled = PromptAssembly(lengthCounter(), generousEjs).assemble(
-        promptSource(chatScripts.forChat(attachedChat.id), chatCharacters = attachedChat.characterIds.toSet()),
+        promptSource(
+          chatScripts.forChat(attachedChat.id),
+          cast = ChatCast.of(attachedChat.characterIds.toSet(), emptySet()),
+        ),
         listOf(message(MessageRole.Character, sample, position = 0)),
         PromptAsk.NextReply,
         fixedMoment,

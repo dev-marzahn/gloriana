@@ -8,6 +8,7 @@ import dev.marzahn.gloriana.logic.chat.Swipe
 import dev.marzahn.gloriana.logic.chat.SwipeEnd
 import dev.marzahn.gloriana.logic.connection.ApiFormat
 import dev.marzahn.gloriana.logic.connection.api.SectionRole
+import dev.marzahn.gloriana.logic.lorebook.ChatCast
 import dev.marzahn.gloriana.logic.personas.PersonaInPrompt
 import dev.marzahn.gloriana.logic.presets.ContinuePostfix
 import dev.marzahn.gloriana.logic.presets.EntryPlacement
@@ -50,7 +51,7 @@ private fun message(index: Int, role: MessageRole = MessageRole.User, hidden: Bo
     role,
     null,
     hidden,
-    Swipe(0, "message-%02d".format(index), "", SwipeEnd.Complete),
+    Swipe(Uuid.random(), 0, "message-%02d".format(index), "", SwipeEnd.Complete),
     swipeCount = 1,
     failedNewSwipe = null,
   )
@@ -65,7 +66,7 @@ private val source = PromptSource(
     ContinuePostfix.Default,
   ),
   lorebooks = emptyList(),
-  chatCharacters = emptySet(),
+  cast = ChatCast.Empty,
 )
 
 private fun assembled(
@@ -178,7 +179,7 @@ class BudgetTest {
         ContinuePostfix.Default,
       ),
       lorebooks = emptyList(),
-      chatCharacters = emptySet(),
+      cast = ChatCast.Empty,
       summary = PromptSummary(listOf(snippet), lastCoveredPosition = 2),
     )
     val fullWithSummary = assembled(messages, promptSource = summarySource)

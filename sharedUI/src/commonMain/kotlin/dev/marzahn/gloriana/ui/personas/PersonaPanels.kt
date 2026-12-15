@@ -12,6 +12,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.input.ImeAction
 import dev.marzahn.gloriana.logic.prompt.macros.PronounOwner
+import dev.marzahn.gloriana.logic.tags.TagWithCount
 import dev.marzahn.gloriana.ui.components.Avatar
 import dev.marzahn.gloriana.ui.components.AvatarField
 import dev.marzahn.gloriana.ui.components.AvatarSize
@@ -20,12 +21,14 @@ import dev.marzahn.gloriana.ui.components.LabelledField
 import dev.marzahn.gloriana.ui.components.Panel
 import dev.marzahn.gloriana.ui.components.PanelRow
 import dev.marzahn.gloriana.ui.components.PronounFields
+import dev.marzahn.gloriana.ui.components.TagsField
 import dev.marzahn.gloriana.ui.components.textWithCode
 import dev.marzahn.gloriana.ui.lorebooks.attach.LorebookAttachments
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.attach_hint_persona
 import dev.marzahn.gloriana.ui.resources.field_description
 import dev.marzahn.gloriana.ui.resources.field_name
+import dev.marzahn.gloriana.ui.resources.field_tags
 import dev.marzahn.gloriana.ui.resources.ic_description
 import dev.marzahn.gloriana.ui.resources.ic_lock
 import dev.marzahn.gloriana.ui.resources.persona_avatar_hint
@@ -58,6 +61,7 @@ class PersonaFieldEditing(
   val nameFocus: FocusRequester,
   val onIntent: (PersonaIntent) -> Unit,
   val onChooseAvatar: () -> Unit,
+  val knownTags: List<TagWithCount> = emptyList(),
 )
 
 @Composable
@@ -134,6 +138,15 @@ private fun PrivatePanel(page: PersonaPageState.Shown, editing: PersonaFieldEdit
         enabled,
         singleLine = false,
       ) { editing.onIntent(PersonaIntent.SetNote(it)) },
+      {
+        TagsField(
+          label = stringResource(Res.string.field_tags),
+          tags = page.copy.tags,
+          knownTags = editing.knownTags,
+          onChange = { editing.onIntent(PersonaIntent.SetTags(it)) },
+          enabled = enabled,
+        )
+      },
     ),
   )
 }

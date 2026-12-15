@@ -3,12 +3,15 @@ package dev.marzahn.gloriana.logic.di
 import dev.marzahn.gloriana.logic.app.problemLogModule
 import dev.marzahn.gloriana.logic.app.shippedDefaultsModule
 import dev.marzahn.gloriana.logic.assets.assetsModule
+import dev.marzahn.gloriana.logic.bulkimport.bulkImportModule
 import dev.marzahn.gloriana.logic.characters.charactersModule
 import dev.marzahn.gloriana.logic.chat.chatsModule
 import dev.marzahn.gloriana.logic.connection.api.modelApiModule
 import dev.marzahn.gloriana.logic.connection.connectionsModule
 import dev.marzahn.gloriana.logic.contextlog.contextLogModule
 import dev.marzahn.gloriana.logic.debug.debugModule
+import dev.marzahn.gloriana.logic.favourites.favouritesModule
+import dev.marzahn.gloriana.logic.folders.foldersModule
 import dev.marzahn.gloriana.logic.generation.generationModule
 import dev.marzahn.gloriana.logic.images.imagesModule
 import dev.marzahn.gloriana.logic.janitor.janitorModule
@@ -18,6 +21,7 @@ import dev.marzahn.gloriana.logic.personas.personasModule
 import dev.marzahn.gloriana.logic.presets.presetsModule
 import dev.marzahn.gloriana.logic.prompt.macros.macrosModule
 import dev.marzahn.gloriana.logic.regexscripts.regexScriptsModule
+import dev.marzahn.gloriana.logic.search.searchModule
 import dev.marzahn.gloriana.logic.settings.settingsModule
 import dev.marzahn.gloriana.logic.shortcuts.shortcutsModule
 import dev.marzahn.gloriana.logic.storage.storageModule
@@ -59,6 +63,10 @@ val logicModule = module {
     summaryModule,
     regexScriptsModule,
     tavoImportModule,
+    bulkImportModule,
     janitorModule,
+    foldersModule,
+    favouritesModule,
+    searchModule,
   )
 }
