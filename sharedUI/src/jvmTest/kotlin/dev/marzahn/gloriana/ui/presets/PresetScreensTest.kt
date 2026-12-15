@@ -16,6 +16,7 @@ import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performCustomAccessibilityActionWithLabel
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.v2.runComposeUiTest
@@ -24,6 +25,7 @@ import dev.marzahn.gloriana.logic.characters.DesktopPickedFile
 import dev.marzahn.gloriana.logic.files.OpenedFile
 import dev.marzahn.gloriana.logic.files.PickedFile
 import dev.marzahn.gloriana.logic.presets.EntryPlacement
+import dev.marzahn.gloriana.logic.presets.EntryRole
 import dev.marzahn.gloriana.logic.presets.PresetEntry
 import dev.marzahn.gloriana.logic.presets.PresetGroup
 import dev.marzahn.gloriana.logic.presets.PresetImportFailure
@@ -34,6 +36,7 @@ import dev.marzahn.gloriana.ui.App
 import dev.marzahn.gloriana.ui.files.SaveTarget
 import dev.marzahn.gloriana.ui.navigation.QuitRequests
 import dev.marzahn.gloriana.ui.resources.Res
+import dev.marzahn.gloriana.ui.resources.add_entry
 import dev.marzahn.gloriana.ui.resources.add_group
 import dev.marzahn.gloriana.ui.resources.add_group_confirm
 import dev.marzahn.gloriana.ui.resources.changes_not_saved
@@ -51,6 +54,8 @@ import dev.marzahn.gloriana.ui.resources.move_down
 import dev.marzahn.gloriana.ui.resources.offer_copy
 import dev.marzahn.gloriana.ui.resources.offer_dont_copy
 import dev.marzahn.gloriana.ui.resources.preset_default_cant_delete
+import dev.marzahn.gloriana.ui.resources.preset_entry_more
+import dev.marzahn.gloriana.ui.resources.preset_entry_unnamed
 import dev.marzahn.gloriana.ui.resources.rename
 import dev.marzahn.gloriana.ui.resources.save
 import dev.marzahn.gloriana.ui.resources.save_changes_first
@@ -142,7 +147,8 @@ class PresetScreensTest {
   }
 
   private fun draftNames(library: LiveLibrary, id: Uuid): List<String> =
-    library.koin.get<PresetSessions>().current(id).unsaved?.draft?.entries.orEmpty().map { it.name }
+    library.koin.get<PresetSessions>().current(EditedPreset.Stored(id))
+      .unsaved?.draft?.content?.entries.orEmpty().map { it.name }
 
   private fun ComposeUiTest.waitForPreset(library: LiveLibrary): Uuid {
     waitUntil(timeoutMillis = WAIT_MILLIS) { library.addedPresets().isNotEmpty() }
@@ -288,12 +294,12 @@ class PresetScreensTest {
       tap(libraryItem)
       tap(Res.string.keep_editing)
       waitFor(page)
-      assertTrue((sessions.current(id).unsaved?.hasChanges == true))
+      assertTrue((sessions.current(EditedPreset.Stored(id)).unsaved?.hasChanges == true))
 
       tap(libraryItem)
       tap(Res.string.discard)
       waitUntil(timeoutMillis = WAIT_MILLIS) { onAllNodes(page).fetchSemanticsNodes().isEmpty() }
-      assertFalse((sessions.current(id).unsaved?.hasChanges == true))
+      assertFalse((sessions.current(EditedPreset.Stored(id)).unsaved?.hasChanges == true))
       assertTrue(library.entries(id).all { it.enabled })
     }
   }
@@ -330,7 +336,7 @@ class PresetScreensTest {
 
       onAllNodes(hasSetTextAction()).onFirst().performTextReplacement("Write in second person.")
       onAllNodes(hasText(getString(Res.string.save)) and hasClickAction()).onFirst().assertIsEnabled()
-      sessions.discard(id)
+      sessions.discard(EditedPreset.Stored(id))
 
       waitUntil(timeoutMillis = WAIT_MILLIS) {
         onAllNodes(hasText("Write in second person.")).fetchSemanticsNodes().isEmpty()
@@ -354,7 +360,7 @@ class PresetScreensTest {
   }
 
   private fun inChatDepths(library: LiveLibrary, id: Uuid): List<Int?> =
-    library.koin.get<PresetSessions>().current(id).unsaved?.draft?.entries.orEmpty()
+    library.koin.get<PresetSessions>().current(EditedPreset.Stored(id)).unsaved?.draft?.content?.entries.orEmpty()
       .map { (it.placement as? EntryPlacement.InChat)?.depth }
 
   @Test
@@ -392,12 +398,13 @@ class PresetScreensTest {
       waitForPage("Plain")
 
       tap(Res.string.add_group)
-      waitFor(hasSetTextAction())
-      onAllNodes(hasSetTextAction()).onFirst().performTextReplacement("Extras")
+      val groupNameField = hasSetTextAction() and hasText("")
+      waitFor(groupNameField)
+      onAllNodes(groupNameField).onFirst().performTextReplacement("Extras")
       tap(Res.string.add_group_confirm)
 
       waitUntil(timeoutMillis = WAIT_MILLIS) {
-        library.koin.get<PresetSessions>().current(id).unsaved?.draft?.rows.orEmpty()
+        library.koin.get<PresetSessions>().current(EditedPreset.Stored(id)).unsaved?.draft?.content?.rows.orEmpty()
           .filterIsInstance<PresetGroup>().map { it.name } == listOf("Extras")
       }
     }
@@ -411,8 +418,9 @@ class PresetScreensTest {
       waitForPreset(library)
       waitForPage("Plain")
       tap(Res.string.add_group)
-      waitFor(hasSetTextAction())
-      onAllNodes(hasSetTextAction()).onFirst().performTextReplacement("Extras")
+      val groupNameField = hasSetTextAction() and hasText("")
+      waitFor(groupNameField)
+      onAllNodes(groupNameField).onFirst().performTextReplacement("Extras")
       tap(Res.string.add_group_confirm)
 
       tap(menuOf("Extras"))
@@ -482,6 +490,95 @@ class PresetScreensTest {
 
       val movedTo = draftNames(library, id).indexOf("Entry 1")
       assertTrue(movedTo >= 5, "edge scroll should carry Entry 1 past at least 5 entries, was $movedTo")
+    }
+  }
+
+  @Test
+  fun addAnEntrySitsAfterAddGroupPushesItsPageAndDiscardOrSaveHandlesIt() = runComposeUiTest {
+    LiveLibrary.use { library ->
+      openPresets(library)
+      library.imported(presetFile("Plain.json"))
+      val id = waitForPreset(library)
+      waitForPage("Plain")
+
+      val addGroup = onAllNodes(hasText(getString(Res.string.add_group)) and hasClickAction()).onFirst()
+      val addEntry = onAllNodes(hasText(getString(Res.string.add_entry)) and hasClickAction()).onFirst()
+      addGroup.performScrollTo()
+      addEntry.performScrollTo()
+      assertTrue(addEntry.fetchSemanticsNode().boundsInRoot.top > addGroup.fetchSemanticsNode().boundsInRoot.top)
+
+      addEntry.performClick()
+      waitFor(hasText(getString(Res.string.preset_entry_unnamed)))
+      waitFor(hasText("Entry 4 of 4 in Plain"))
+
+      val session = library.koin.get<PresetSessions>().current(EditedPreset.Stored(id))
+      val added = checkNotNull(session.unsaved).draft.content.entries.last()
+      assertEquals("", added.name)
+      assertEquals("", added.text)
+      assertEquals(EntryRole.System, added.role)
+      assertEquals(EntryPlacement.Relative, added.placement)
+      assertTrue(added.enabled)
+      assertFalse(added.filledByApp)
+
+      onAllNodes(hasSetTextAction())[0].performScrollTo().performTextReplacement("Closing Beat")
+      onAllNodes(hasSetTextAction())[1].performScrollTo().performTextReplacement("End gently.")
+      onAllNodes(hasContentDescription("Plain") and hasClickAction()).onFirst().performScrollTo().performClick()
+      waitForPage("Plain")
+      waitFor(hasText("Closing Beat"))
+
+      val libraryItem = hasContentDescription(getString(Res.string.destination_library)) and hasClickAction()
+      tap(libraryItem)
+      tap(Res.string.discard)
+      waitUntil(timeoutMillis = WAIT_MILLIS) { onAllNodes(hasText("Closing Beat")).fetchSemanticsNodes().isEmpty() }
+      assertEquals(listOf("Main Prompt", "Chat History", "Auxiliary Prompt"), library.entries(id).map { it.name })
+
+      tap(hasText("Plain") and hasClickAction())
+      waitForPage("Plain")
+      assertEquals(0, onAllNodes(hasText("Closing Beat")).fetchSemanticsNodes().size)
+
+      onAllNodes(hasText(getString(Res.string.add_entry)) and hasClickAction()).onFirst()
+        .performScrollTo()
+        .performClick()
+      waitFor(hasText(getString(Res.string.preset_entry_unnamed)))
+      onAllNodes(hasSetTextAction())[0].performScrollTo().performTextReplacement("Style Note")
+      onAllNodes(hasSetTextAction())[1].performScrollTo().performTextReplacement("Keep it brief.")
+      onAllNodes(hasText(getString(Res.string.save)) and hasClickAction()).onFirst().performScrollTo().performClick()
+
+      waitUntil(timeoutMillis = WAIT_MILLIS) { library.entries(id).lastOrNull()?.name == "Style Note" }
+      val saved = library.entries(id).last()
+      assertEquals("Style Note", saved.name)
+      assertEquals("Keep it brief.", saved.text)
+      assertEquals(EntryRole.System, saved.role)
+      assertEquals(EntryPlacement.Relative, saved.placement)
+      assertTrue(saved.enabled)
+    }
+  }
+
+  @Test
+  fun deletingAnEntryFromItsPageReturnsEnablesSaveAndDiscardBringsItBack() = runComposeUiTest {
+    LiveLibrary.use { library ->
+      openPresets(library)
+      library.imported(presetFile("Plain.json"))
+      val id = waitForPreset(library)
+      waitForPage("Plain")
+
+      tap(hasText("Auxiliary Prompt") and hasClickAction())
+      waitFor(hasText("Entry 3 of 3 in Plain"))
+
+      tap(hasContentDescription(getString(Res.string.preset_entry_more)) and hasClickAction())
+      tap(Res.string.delete)
+
+      waitForPage("Plain")
+      assertEquals(0, onAllNodes(hasText("Auxiliary Prompt")).fetchSemanticsNodes().size)
+      onAllNodes(hasText(getString(Res.string.save)) and hasClickAction()).onFirst().assertIsEnabled()
+
+      val libraryItem = hasContentDescription(getString(Res.string.destination_library)) and hasClickAction()
+      tap(libraryItem)
+      tap(Res.string.discard)
+      tap(hasText("Plain") and hasClickAction())
+      waitForPage("Plain")
+      waitFor(hasText("Auxiliary Prompt"))
+      assertEquals(listOf("Main Prompt", "Chat History", "Auxiliary Prompt"), library.entries(id).map { it.name })
     }
   }
 }

@@ -22,6 +22,11 @@ class KeyedSessions<K, S>(
 
   fun update(key: K, change: (S) -> S) = cell(key).update(change)
 
+  fun updateTwo(first: K, second: K, change: (S, S) -> Pair<S, S>) = sessions.update { all ->
+    val (nextFirst, nextSecond) = change(all[first] ?: initial(first), all[second] ?: initial(second))
+    all.with(first, nextFirst).with(second, nextSecond)
+  }
+
   fun cell(key: K): StateCell<S> = object : StateCell<S> {
     override val value: S get() = current(key)
 

@@ -31,6 +31,8 @@ import dev.marzahn.gloriana.ui.components.LabelledField
 import dev.marzahn.gloriana.ui.components.Panel
 import dev.marzahn.gloriana.ui.components.SheetButtons
 import dev.marzahn.gloriana.ui.components.tappable
+import dev.marzahn.gloriana.ui.library.CreateRow
+import dev.marzahn.gloriana.ui.library.SheetTitle
 import dev.marzahn.gloriana.ui.lists.DeleteImpact
 import dev.marzahn.gloriana.ui.lists.ItemDeleteQuestion
 import dev.marzahn.gloriana.ui.lists.ItemWork
@@ -38,6 +40,11 @@ import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.add_group
 import dev.marzahn.gloriana.ui.resources.add_group_confirm
 import dev.marzahn.gloriana.ui.resources.cancel
+import dev.marzahn.gloriana.ui.resources.create_preset
+import dev.marzahn.gloriana.ui.resources.create_preset_defaults
+import dev.marzahn.gloriana.ui.resources.create_preset_defaults_text
+import dev.marzahn.gloriana.ui.resources.create_preset_import
+import dev.marzahn.gloriana.ui.resources.create_preset_import_text
 import dev.marzahn.gloriana.ui.resources.delete_preset_chats
 import dev.marzahn.gloriana.ui.resources.delete_text
 import dev.marzahn.gloriana.ui.resources.group_name
@@ -46,6 +53,8 @@ import dev.marzahn.gloriana.ui.resources.group_prompt_text
 import dev.marzahn.gloriana.ui.resources.group_starts_above
 import dev.marzahn.gloriana.ui.resources.ic_check_20
 import dev.marzahn.gloriana.ui.resources.ic_chevron_right
+import dev.marzahn.gloriana.ui.resources.ic_edit_note_20
+import dev.marzahn.gloriana.ui.resources.ic_file_open
 import dev.marzahn.gloriana.ui.resources.ic_wrap_text
 import dev.marzahn.gloriana.ui.resources.list_end
 import dev.marzahn.gloriana.ui.resources.rename
@@ -60,6 +69,40 @@ import org.jetbrains.compose.resources.stringResource
 import kotlin.uuid.Uuid
 
 private val ChevronSize = 20.dp
+
+@Composable
+fun CreatePresetSheet(
+  onImport: () -> Unit,
+  onFromDefaults: () -> Unit,
+  onDismiss: () -> Unit,
+  importDisabled: Boolean,
+  modifier: Modifier = Modifier,
+) {
+  GlorianaSheet(onDismiss, modifier) {
+    SheetTitle(stringResource(Res.string.create_preset))
+    Column(verticalArrangement = Arrangement.spacedBy(GlorianaTheme.spacing.s8)) {
+      CreateRow(
+        Res.drawable.ic_file_open,
+        Res.string.create_preset_import,
+        Res.string.create_preset_import_text,
+        onImport,
+        enabled = !importDisabled,
+      )
+      CreateRow(
+        Res.drawable.ic_edit_note_20,
+        Res.string.create_preset_defaults,
+        Res.string.create_preset_defaults_text,
+        onFromDefaults,
+        enabled = true,
+      )
+    }
+    if (GlorianaTheme.widthClass.sheetStyle == SheetStyle.Dialog) {
+      SheetButtons(Modifier.padding(top = GlorianaTheme.spacing.s16)) { buttonModifier ->
+        GlorianaButton(stringResource(Res.string.cancel), onDismiss, buttonModifier, kind = ButtonKind.Ghost)
+      }
+    }
+  }
+}
 
 sealed interface GroupPrompt {
   data object Add : GroupPrompt

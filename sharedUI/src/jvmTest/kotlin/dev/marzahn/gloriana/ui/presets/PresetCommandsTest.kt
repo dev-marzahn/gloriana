@@ -17,10 +17,12 @@ import dev.marzahn.gloriana.logic.storage.GlorianaDatabase
 import dev.marzahn.gloriana.ui.components.NotDeleted
 import dev.marzahn.gloriana.ui.lists.DeleteImpact
 import dev.marzahn.gloriana.ui.lists.ItemActivity
+import dev.marzahn.gloriana.ui.navigation.Opening
 import dev.marzahn.gloriana.ui.state.SaveFailure
 import dev.marzahn.gloriana.ui.testing.LiveLibrary
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import java.nio.file.Files
@@ -63,6 +65,10 @@ class PresetCommandsTest {
 
     val id: Uuid get() = stored.id
 
+    val edited: EditedPreset.Stored get() = EditedPreset.Stored(id)
+
+    val route: PresetRoute get() = PresetRoute(id)
+
     fun read(id: Uuid = stored.id): Preset = runBlocking {
       assertIs<StoredPreset.Readable>(repository.preset(id).first()).preset
     }
@@ -73,23 +79,23 @@ class PresetCommandsTest {
 
     fun awaitConfirming(): ItemActivity.ConfirmingDelete = runBlocking {
       withTimeout(WAIT_MILLIS) {
-        sessions.session(id).first { it.work.activity is ItemActivity.ConfirmingDelete }.work.activity
+        sessions.session(edited).first { it.work.activity is ItemActivity.ConfirmingDelete }.work.activity
           as ItemActivity.ConfirmingDelete
       }
     }
 
-    fun draft(): PresetContent? = sessions.current(id).unsaved?.draft
+    fun draft(): Preset? = sessions.current(edited).unsaved?.draft
 
-    fun turnOff(entry: Int, pageShows: PresetContent = stored.content) =
-      sessions.edit(id, pageShows, PresetIntent.SetOn(stored.content.entries[entry].id, on = false))
+    fun turnOff(entry: Int, pageShows: Preset = stored) =
+      sessions.edit(edited, pageShows, PresetIntent.SetOn(stored.content.entries[entry].id, on = false))
 
     fun awaitIdle() = runBlocking {
-      withTimeout(WAIT_MILLIS) { sessions.session(id).first { it.isIdle } }
+      withTimeout(WAIT_MILLIS) { sessions.session(edited).first { it.isIdle } }
     }
 
-    fun awaitStoreHolds(content: PresetContent) = runBlocking {
+    fun awaitStoreHolds(preset: Preset) = runBlocking {
       withTimeout(WAIT_MILLIS) {
-        repository.preset(id).first { (it as? StoredPreset.Readable)?.preset?.content == content }
+        repository.preset(id).first { (it as? StoredPreset.Readable)?.preset == preset }
       }
     }
   }
@@ -109,7 +115,7 @@ class PresetCommandsTest {
     commands.onStored.deletes.confirmDelete(id, stored.name)
     awaitIdle()
 
-    assertEquals(NotDeleted.Failed, sessions.current(id).work.notDeleted)
+    assertEquals(NotDeleted.Failed, sessions.current(edited).work.notDeleted)
     assertEquals(stored, read())
   }
 
@@ -146,7 +152,7 @@ class PresetCommandsTest {
     commands.onStored.deletes.askToDelete(id)
 
     assertEquals(DeleteImpact.Unknown, awaitConfirming().impact)
-    assertNull(sessions.current(id).work.notDeleted)
+    assertNull(sessions.current(edited).work.notDeleted)
   }
 
   @Test
@@ -158,7 +164,7 @@ class PresetCommandsTest {
     commands.onStored.deletes.confirmDelete(id, stored.name)
     awaitIdle()
 
-    assertEquals(NotDeleted.IsDefault, sessions.current(id).work.notDeleted)
+    assertEquals(NotDeleted.IsDefault, sessions.current(edited).work.notDeleted)
     assertEquals(stored, read())
   }
 
@@ -167,82 +173,89 @@ class PresetCommandsTest {
     commands.onStored.makeDefault(id, stored.name)
 
     runBlocking { withTimeout(WAIT_MILLIS) { lookup.default().first { it == id } } }
-    assertFalse(sessions.current(id).work.notMadeDefault)
+    assertFalse(sessions.current(edited).work.notMadeDefault)
   }
 
   @Test
   fun anEditOnAPageWhoseStoredValueLagsKeepsTheSavedChange() = withPreset {
     turnOff(0)
     val saved = checkNotNull(draft())
-    commands.save(stored)
+    commands.save(edited)
     awaitIdle()
     awaitStoreHolds(saved)
 
     turnOff(1)
 
-    assertEquals(listOf(false, false), draft()?.entries?.map { it.enabled })
+    assertEquals(listOf(false, false), draft()?.content?.entries?.map { it.enabled })
   }
 
   @Test
   fun theStoredValueTakesOverFromTheSavedBaselineOnceItArrives() = withPreset {
     turnOff(0)
     val saved = checkNotNull(draft())
-    commands.save(stored)
+    commands.save(edited)
     awaitIdle()
     awaitStoreHolds(saved)
 
     sessions.storedNow(id, saved)
-    assertEquals(PresetSession(), sessions.current(id))
+    assertEquals(PresetSession(), sessions.current(edited))
     turnOff(1, pageShows = saved)
 
-    val unsaved = checkNotNull(sessions.current(id).unsaved)
+    val unsaved = checkNotNull(sessions.current(edited).unsaved)
     assertEquals(saved, unsaved.baseline)
-    assertEquals(listOf(false, false), unsaved.draft.entries.map { it.enabled })
+    assertEquals(listOf(false, false), unsaved.draft.content.entries.map { it.enabled })
   }
 
   @Test
   fun aStoredValueThatDiffersFromTheSaveStillEndsTheSavedBaseline() = withPreset {
     turnOff(0)
     val saved = checkNotNull(draft())
-    commands.save(stored)
+    commands.save(edited)
     awaitIdle()
     awaitStoreHolds(saved)
 
-    val normalised = saved.copy(wrappers = saved.wrappers.with(WrapperPrompt.NewChat, "Changed in storage"))
+    val normalised = saved.copy(
+      content = saved.content.copy(wrappers = saved.content.wrappers.with(WrapperPrompt.NewChat, "Changed in storage")),
+    )
     sessions.storedNow(id, normalised)
 
-    val page =
-      PresetPageState.Shown(stored.copy(content = normalised), sessions.current(id), export = null, isDefault = false)
+    val page = PresetPageState.Shown.Stored(
+      route,
+      normalised,
+      sessions.current(edited),
+      export = null,
+      isDefault = false,
+    )
     assertEquals(normalised, page.unsaved.baseline)
     assertFalse(page.hasChanges)
   }
 
   @Test
   fun aSavedDraftIsStoredAsWrittenSoTheSavedBaselineEnds() = withPreset {
-    sessions.edit(id, stored.content, PresetIntent.SetWrapper(WrapperPrompt.NewChat, "  Padded wrapper  "))
+    sessions.edit(edited, stored, PresetIntent.SetWrapper(WrapperPrompt.NewChat, "  Padded wrapper  "))
     turnOff(0)
     val saved = checkNotNull(draft())
 
-    commands.save(stored)
+    commands.save(edited)
     awaitIdle()
     awaitStoreHolds(saved)
-    sessions.storedNow(id, read().content)
+    sessions.storedNow(id, read())
 
-    assertEquals(saved, read().content)
-    assertEquals(PresetSession(), sessions.current(id))
+    assertEquals(saved, read())
+    assertEquals(PresetSession(), sessions.current(edited))
   }
 
   @Test
   fun aPageStatePairingTheNewSessionWithTheOlderReadKeepsTheSavedChange() = withPreset {
     turnOff(0)
     val saved = checkNotNull(draft())
-    commands.save(stored)
+    commands.save(edited)
     awaitIdle()
     awaitStoreHolds(saved)
     turnOff(1, pageShows = saved)
     sessions.storedNow(id, saved)
 
-    val page = PresetPageState.Shown(stored, sessions.current(id), export = null, isDefault = false)
+    val page = PresetPageState.Shown.Stored(route, stored, sessions.current(edited), export = null, isDefault = false)
 
     assertEquals(listOf(false, false), page.content.entries.map { it.enabled })
   }
@@ -251,13 +264,13 @@ class PresetCommandsTest {
   fun thePagesStateFollowsTheStoredValueAfterASave() = withPreset {
     turnOff(0)
     val saved = checkNotNull(draft())
-    commands.save(stored)
+    commands.save(edited)
     awaitIdle()
     awaitStoreHolds(saved)
     val page: PresetViewModel = library.koin.get()
 
     val shown = runBlocking(Dispatchers.Main) {
-      page.show(id)
+      page.show(route)
       withTimeout(WAIT_MILLIS) { page.state.first { (it as? PresetPageState.Shown)?.unsaved?.stored == saved } }
     }
 
@@ -268,26 +281,26 @@ class PresetCommandsTest {
   fun anEditDuringSavingStaysAsTheDraftAfterTheSave() = withPreset {
     turnOff(0)
     val saved = checkNotNull(draft())
-    commands.save(stored)
+    commands.save(edited)
     turnOff(1)
 
     awaitIdle()
     awaitStoreHolds(saved)
 
     assertEquals(listOf(false, true), read().content.entries.map { it.enabled })
-    assertEquals(listOf(false, false), draft()?.entries?.map { it.enabled })
+    assertEquals(listOf(false, false), draft()?.content?.entries?.map { it.enabled })
   }
 
   @Test
   fun aRefusedSaveKeepsTheDraftAndShowsTheNote() = withPreset {
     val inChat = stored.content.entries.first { it.placement is EntryPlacement.InChat }
-    sessions.edit(id, stored.content, PresetIntent.SetPlacement(inChat.id, EntryPlacement.InChat(-1)))
+    sessions.edit(edited, stored, PresetIntent.SetPlacement(inChat.id, EntryPlacement.InChat(-1)))
     val draft = draft()
 
-    commands.save(stored)
+    commands.save(edited)
     awaitIdle()
 
-    assertEquals(SaveFailure.Other, sessions.current(id).notSaved)
+    assertEquals(SaveFailure.Other, sessions.current(edited).notSaved)
     assertEquals(draft, draft())
     assertEquals(stored.content, read().content)
   }
@@ -295,14 +308,82 @@ class PresetCommandsTest {
   @Test
   fun anEditFromAPageShowingAnOlderRowKeepsTheNewerRowUnderTheEdits() = withPreset {
     turnOff(0)
-    val newer = stored.content.copy(wrappers = stored.content.wrappers.with(WrapperPrompt.NewChat, "From storage"))
+    val newer = stored.copy(
+      content = stored.content.copy(wrappers = stored.content.wrappers.with(WrapperPrompt.NewChat, "From storage")),
+    )
     sessions.storedNow(id, newer)
 
-    turnOff(1, pageShows = stored.content)
+    turnOff(1, pageShows = stored)
 
-    val unsaved = checkNotNull(sessions.current(id).unsaved)
+    val unsaved = checkNotNull(sessions.current(edited).unsaved)
     assertEquals(newer, unsaved.baseline)
-    assertEquals("From storage", unsaved.draft.wrappers[WrapperPrompt.NewChat])
-    assertEquals(listOf(false, false), unsaved.draft.entries.map { it.enabled })
+    assertEquals("From storage", unsaved.draft.content.wrappers[WrapperPrompt.NewChat])
+    assertEquals(listOf(false, false), unsaved.draft.content.entries.map { it.enabled })
+  }
+
+  @Test
+  fun anEditDuringNewPresetSaveIsCarriedOverToTheStoredSession() = withPreset {
+    val newId = Uuid.random()
+    val newEdited = EditedPreset.New(Opening(newId))
+    sessions.openNew(newEdited) { Preset(newId, "New Preset", repository.defaultContent()) }
+    val initial = checkNotNull(sessions.current(newEdited).unsaved).draft
+    val firstEntry = initial.content.entries.first()
+    val toggled = !firstEntry.enabled
+
+    commands.save(newEdited)
+    sessions.edit(newEdited, initial, PresetIntent.SetOn(firstEntry.id, toggled))
+    runBlocking { withTimeout(WAIT_MILLIS) { sessions.session(newEdited).first { it.saved } } }
+
+    assertNull(sessions.current(newEdited).unsaved)
+    assertEquals(firstEntry.enabled, read(newId).content.entries.first().enabled)
+    val carried = checkNotNull(sessions.current(EditedPreset.Stored(newId)).unsaved)
+    assertEquals(toggled, carried.draft.content.entries.first().enabled)
+  }
+
+  @Test
+  fun anEditLandingOnNewPresetRightAfterSaveFinishesMovesToTheStoredSession() = withPreset {
+    val newId = Uuid.random()
+    val newEdited = EditedPreset.New(Opening(newId))
+    sessions.openNew(newEdited) { Preset(newId, "New Preset", repository.defaultContent()) }
+    val initial = checkNotNull(sessions.current(newEdited).unsaved).draft
+    val firstEntry = initial.content.entries.first()
+    val toggled = !firstEntry.enabled
+
+    commands.save(newEdited)
+    runBlocking { withTimeout(WAIT_MILLIS) { sessions.session(newEdited).first { it.saved } } }
+
+    sessions.edit(newEdited, initial, PresetIntent.SetOn(firstEntry.id, toggled))
+
+    assertNull(sessions.current(newEdited).unsaved)
+    val storedUnsaved = checkNotNull(sessions.current(EditedPreset.Stored(newId)).unsaved)
+    assertEquals(toggled, storedUnsaved.draft.content.entries.first().enabled)
+  }
+
+  @Test
+  fun concurrentEditsRacingWithNewPresetSaveCompletionAreNeverLost() = withPreset {
+    repeat(10) {
+      val newId = Uuid.random()
+      val newEdited = EditedPreset.New(Opening(newId))
+      sessions.openNew(newEdited) { Preset(newId, "New Preset", repository.defaultContent()) }
+      val initial = checkNotNull(sessions.current(newEdited).unsaved).draft
+      val prompts = WrapperPrompt.entries
+
+      runBlocking {
+        val writer = launch(Dispatchers.Default) {
+          prompts.forEachIndexed { index, prompt ->
+            sessions.edit(newEdited, initial, PresetIntent.SetWrapper(prompt, "edit-$index"))
+          }
+        }
+        commands.save(newEdited)
+        withTimeout(WAIT_MILLIS) { sessions.session(newEdited).first { it.saved } }
+        writer.join()
+      }
+
+      assertNull(sessions.current(newEdited).unsaved)
+      val storedContent = sessions.current(EditedPreset.Stored(newId)).unsaved?.draft?.content ?: read(newId).content
+      prompts.forEachIndexed { index, prompt ->
+        assertEquals("edit-$index", storedContent.wrappers[prompt])
+      }
+    }
   }
 }

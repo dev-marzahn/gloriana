@@ -13,8 +13,12 @@ import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.snack_made_default_preset
 import dev.marzahn.gloriana.ui.resources.snack_saved
 import dev.marzahn.gloriana.ui.state.SaveFailure
+import dev.marzahn.gloriana.ui.state.UnsavedSaves
+import dev.marzahn.gloriana.ui.state.refusalOrWrite
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.getString
+
+enum class PresetSaveRefusal { NoName }
 
 class PresetCommands(
   private val repository: PresetRepository,
@@ -33,17 +37,30 @@ class PresetCommands(
     Res.string.snack_made_default_preset,
   )
 
-  fun save(stored: Preset) {
-    val saves = sessions.saves(stored.id)
-    val draft = saves.start(
-      ready = { session, _ -> session.canSave },
-      started = { it.copy(notSaved = null) },
-    ) ?: return
+  fun save(edited: EditedPreset): PresetSaveRefusal? {
+    val saves = sessions.saves(edited)
+    return saves.startUnless(
+      ready = { session, _ -> session.canSave(edited) },
+      refusal = { preset -> PresetSaveRefusal.NoName.takeIf { preset.name.isBlank() } },
+      refused = { session, _ -> session.withNoNameRefused() },
+      started = { it.withSaveStarted() },
+    ).refusalOrWrite { draft -> startWriting(edited, saves, draft) }
+  }
+
+  private fun startWriting(edited: EditedPreset, saves: UnsavedSaves<PresetSession, Preset>, draft: Preset) {
+    val preset = draft.copy(name = draft.name.trim())
     scope.launch {
-      when (repository.save(stored.copy(content = draft))) {
+      val result = when (edited) {
+        is EditedPreset.New -> repository.create(preset)
+        is EditedPreset.Stored -> repository.save(preset)
+      }
+      when (result) {
         PresetSaveResult.Saved -> {
-          saves.saved(draft)
-          messages.show(AppMessage(getString(Res.string.snack_saved, stored.name)))
+          when (edited) {
+            is EditedPreset.New -> sessions.finishNewSave(edited, preset)
+            is EditedPreset.Stored -> saves.saved(preset)
+          }
+          messages.show(AppMessage(getString(Res.string.snack_saved, preset.name)))
         }
         PresetSaveResult.StorageFull -> saves.notSaved { it.copy(notSaved = SaveFailure.Storage) }
         PresetSaveResult.Gone, PresetSaveResult.Failed, is PresetSaveResult.Refused ->

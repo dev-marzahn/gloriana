@@ -137,4 +137,16 @@ class DetailPageTest {
 
     onNodeWithText(runBlocking { getString(Res.string.saving) }).assertIsNotEnabled()
   }
+
+  @Test
+  fun aTilelessHeaderAlignsItsTitleWithTheGutter() = runComposeUiTest {
+    page(Phone, BackButtonShown.BelowTheWorkbench) {
+      DetailHeader(
+        name = PageName.Unnamed("Unnamed entry"),
+        meta = { Text("Entry 1 of 2") },
+      )
+    }
+
+    assertEquals(16.dp, onNodeWithText("Unnamed entry").getBoundsInRoot().left)
+  }
 }

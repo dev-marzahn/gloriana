@@ -22,7 +22,9 @@ internal fun RowWorkClosesWhenListsHide(navigator: ShellNavigator) {
   RowWorkClosesWhenHidden(
     koinInject<PresetSessions>().storedWork,
     shown = { navigator.showsLibrary(LibraryKind.Presets) },
-    openPages = { navigator.allPages().filterIsInstance<PresetPart>().map { it.presetId }.toSet() },
+    openPages = {
+      navigator.allPages().filterIsInstance<PresetPart>().mapNotNull { it.edited.storedId }.toSet()
+    },
   )
   RowWorkClosesWhenHidden(
     koinInject<PersonaSessions>().storedWork,

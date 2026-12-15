@@ -105,6 +105,28 @@ class PresetExportTest {
         listOf("chatHistory", "tail"),
         reimported(library, exported).content.entries.map { it.identifier },
       )
+      assertEquals(
+        false,
+        exported.getValue("prompts").jsonArray.any { it.jsonObject["identifier"] == JsonPrimitive("main") },
+      )
+    }
+  }
+
+  @Test
+  fun aDeletedEntryHasItsPromptRemovedFromExport() = runTest {
+    PresetLibrary(directory).use { library ->
+      val preset = library.stored(library.imported("sillytavern-full.json").id)
+      val deleted = preset.content.entries.single { it.identifier == "jailbreak" }
+      assertEquals(
+        PresetSaveResult.Saved,
+        library.repository.save(
+          preset.copy(content = preset.content.copy(rows = preset.content.rows.withoutEntry(deleted.id))),
+        ),
+      )
+
+      val exported = library.exported(preset.id)
+      assertEquals(false, "jailbreak" in promptsByIdentifier(exported))
+      assertEquals(false, deleted.text in exported.toString())
     }
   }
 
@@ -168,6 +190,32 @@ class PresetExportTest {
       val prompts = library.exported(onlyPrompts.id).getValue("prompts").jsonArray.map { it.jsonObject }
       assertEquals(JsonPrimitive("Renamed"), prompts[0]["name"])
       assertEquals(PresetCorpus.json("only-prompts.json").getValue("prompts").jsonArray[2], prompts[2])
+    }
+  }
+
+  @Test
+  fun anAddedEntryExportsAndReimportsAsSaved() = runTest {
+    PresetLibrary(directory).use { library ->
+      val preset = library.stored(library.imported("minimal.json").id)
+      val added = library.repository.newEntry().copy(
+        name = "Voice",
+        text = "Speak softly.",
+        role = EntryRole.User,
+        placement = EntryPlacement.InChat(2),
+      )
+      assertEquals(
+        PresetSaveResult.Saved,
+        library.repository.save(preset.copy(content = preset.content.copy(rows = preset.content.rows + added))),
+      )
+
+      val roundTripped = reimported(library, library.exported(preset.id)).content.entries.last()
+      assertEquals(added.identifier, roundTripped.identifier)
+      assertEquals("Voice", roundTripped.name)
+      assertEquals("Speak softly.", roundTripped.text)
+      assertEquals(EntryRole.User, roundTripped.role)
+      assertEquals(EntryPlacement.InChat(2), roundTripped.placement)
+      assertEquals(true, roundTripped.enabled)
+      assertEquals(false, roundTripped.filledByApp)
     }
   }
 

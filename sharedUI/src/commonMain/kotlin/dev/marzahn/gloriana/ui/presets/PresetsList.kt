@@ -7,17 +7,20 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.text.AnnotatedString
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.marzahn.gloriana.logic.presets.PresetImportFailure
 import dev.marzahn.gloriana.logic.presets.PresetSummary
+import dev.marzahn.gloriana.logic.storage.IdFactory
 import dev.marzahn.gloriana.ui.components.AddRow
 import dev.marzahn.gloriana.ui.components.DefaultMark
 import dev.marzahn.gloriana.ui.components.EmptyAction
 import dev.marzahn.gloriana.ui.components.EmptyBlock
-import dev.marzahn.gloriana.ui.components.GlorianaButton
 import dev.marzahn.gloriana.ui.components.ListDensity
 import dev.marzahn.gloriana.ui.components.ListRow
 import dev.marzahn.gloriana.ui.components.NoteCard
@@ -29,9 +32,8 @@ import dev.marzahn.gloriana.ui.components.Skeleton
 import dev.marzahn.gloriana.ui.components.boldThenPlain
 import dev.marzahn.gloriana.ui.components.listMotion
 import dev.marzahn.gloriana.ui.files.FileChoice
+import dev.marzahn.gloriana.ui.files.FilePickerFactory
 import dev.marzahn.gloriana.ui.files.GatedImportButton
-import dev.marzahn.gloriana.ui.files.ImportDisabledHint
-import dev.marzahn.gloriana.ui.files.rememberFilePicker
 import dev.marzahn.gloriana.ui.lists.ADD_ROW_KEY
 import dev.marzahn.gloriana.ui.lists.DeleteFocus
 import dev.marzahn.gloriana.ui.lists.Listing
@@ -69,7 +71,6 @@ import dev.marzahn.gloriana.ui.resources.ic_draft
 import dev.marzahn.gloriana.ui.resources.ic_file_open
 import dev.marzahn.gloriana.ui.resources.ic_view_list
 import dev.marzahn.gloriana.ui.resources.import_importing
-import dev.marzahn.gloriana.ui.resources.import_not_while_another_runs
 import dev.marzahn.gloriana.ui.resources.import_waiting
 import dev.marzahn.gloriana.ui.resources.library_kind_presets
 import dev.marzahn.gloriana.ui.resources.preset_entries_on
@@ -94,6 +95,7 @@ import dev.marzahn.gloriana.ui.theme.Navigation
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
+import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
 import kotlin.uuid.Uuid
 
@@ -101,6 +103,7 @@ private val PresetFiles = FileChoice.byExtension(listOf("json"), several = false
 
 class PresetsActions(
   val onCreate: () -> Unit = {},
+  val onImport: () -> Unit = {},
   val onOpen: (Uuid) -> Unit = {},
   val onRetry: () -> Unit = {},
   val onDismissFailure: (ImportFailureNote) -> Unit = {},
@@ -112,10 +115,14 @@ fun PresetsLibrary(kindPicker: @Composable (edgePadding: Dp) -> Unit, modifier: 
   val viewModel: PresetsViewModel = koinViewModel()
   val state by viewModel.state.collectAsStateWithLifecycle()
   val navigator = LocalShellNavigator.current
-  val picker = rememberFilePicker(PresetFiles) { files -> files.firstOrNull()?.let(viewModel::import) }
+  val ids: IdFactory = koinInject()
+  val pickerFactory: FilePickerFactory = koinInject()
+  val picker = pickerFactory.rememberPicker(PresetFiles) { files -> files.firstOrNull()?.let(viewModel::import) }
+  var creating by rememberSaveable { mutableStateOf(false) }
   OpenPagesWhileShown(Destination.Library, viewModel::openPagesWhileShown) { navigator.pickPreset(it) }
   val actions = PresetsActions(
-    onCreate = picker::pick,
+    onCreate = { creating = true },
+    onImport = picker::pick,
     onOpen = navigator::pickPreset,
     onRetry = viewModel::retry,
     onDismissFailure = viewModel::dismissFailure,
@@ -126,6 +133,20 @@ fun PresetsLibrary(kindPicker: @Composable (edgePadding: Dp) -> Unit, modifier: 
   val focus = DeleteFocus(deleted, viewModel::focused)
   val shown = RowsShown(navigator.shownPreset(), navigator.presetPageInDetail()).onlyOnWorkbench(onWorkbench)
   PresetsContent(state, actions, shown, kindPicker, viewModel.moves, modifier, focus)
+  if (creating) {
+    CreatePresetSheet(
+      onImport = {
+        creating = false
+        picker.pick()
+      },
+      onFromDefaults = {
+        creating = false
+        navigator.createPreset(ids)
+      },
+      onDismiss = { creating = false },
+      importDisabled = state.otherImportRunning,
+    )
+  }
   RowDeleteQuestions(state.listing.rowsAtWork(StoredPresets, shown.pageInDetail), StoredPresets, actions.onRow)
   state.imports.offer?.let { offer ->
     SamplerOfferSheet(offer, onPick = viewModel::pick, onCopy = viewModel::copy, onDecline = viewModel::decline)
@@ -153,8 +174,7 @@ internal fun PresetsContent(
           stringResource(Res.string.create),
           Res.drawable.ic_add_20,
           actions.onCreate,
-          enabled = !state.otherImportRunning,
-          disabledHint = stringResource(Res.string.import_not_while_another_runs),
+          enabled = true,
         ),
       ),
     )
@@ -168,7 +188,7 @@ internal fun PresetsContent(
     val reorder = list.control(stringResource(Res.string.library_kind_presets), presets.size)
     TopLevelContent.Items(
       nothingPicked,
-      onCreate = actions.onCreate.takeUnless { state.otherImportRunning },
+      onCreate = actions.onCreate,
       reorder = reorder,
       keyHints = list.keyHints(hasItems = presets.isNotEmpty()),
     ) {
@@ -264,11 +284,7 @@ private fun PresetRows(
                 actions.onCreate,
                 focusModifier(ADD_ROW_KEY),
                 density,
-                enabled = !state.otherImportRunning,
               )
-              if (state.otherImportRunning) {
-                ImportDisabledHint(Modifier.padding(top = spacing.s6))
-              }
             }
           }
         }
@@ -316,7 +332,7 @@ private fun FailureNote(
     NoteLine(failure.text())
     GatedImportButton(
       stringResource(Res.string.choose_another_file),
-      actions.onCreate,
+      actions.onImport,
       disabled = otherImportRunning,
       icon = Res.drawable.ic_file_open,
     )

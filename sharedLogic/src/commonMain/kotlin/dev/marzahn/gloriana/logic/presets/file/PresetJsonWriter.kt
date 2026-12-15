@@ -55,12 +55,21 @@ internal object PresetJsonWriter {
 
   private fun prompts(entries: List<PresetEntry>, view: PresetFileView): JsonArray {
     val entriesByIdentifier = entries.associateBy { it.identifier }
-    return JsonArray(view.prompts.mapIndexed { index, element ->
+    val deletedIdentifiers = view.entries.map { it.identifier }.toSet() - entriesByIdentifier.keys
+    val updated = view.prompts.mapIndexedNotNull { index, element ->
       val prompt = element as? JsonObject
       val identifier = prompt?.string(IDENTIFIER_KEY)
-      val entry = identifier?.takeIf { view.firstPrompts[it]?.index == index }?.let(entriesByIdentifier::get)
-      if (prompt == null || entry == null) element else PromptFields.of(entry).overlaidOn(prompt, entry.identifier)
-    })
+      when {
+        identifier != null && identifier in deletedIdentifiers -> null
+        prompt != null && identifier != null && view.firstPrompts[identifier]?.index == index ->
+          entriesByIdentifier[identifier]?.let { PromptFields.of(it).overlaidOn(prompt, it.identifier) } ?: element
+        else -> element
+      }
+    }
+    val added = entries.filter { it.identifier !in view.firstPrompts }.map { entry ->
+      PromptFields.of(entry).toJson(entry.identifier)
+    }
+    return JsonArray(updated + added)
   }
 
   private fun promptOrder(entries: List<PresetEntry>, view: PresetFileView): JsonArray? {

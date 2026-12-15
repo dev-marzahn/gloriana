@@ -15,6 +15,7 @@ val presetsUiModule = module {
   viewModel<PresetsViewModel>()
   viewModel<PresetViewModel>()
   navigation<PresetRoute> { route -> PresetScreen(route) }
+  navigation<NewPresetRoute> { route -> PresetScreen(route) }
   navigation<PresetEntryRoute> { route -> PresetEntryScreen(route) }
   navigation<PresetWrapperRoute> { route -> PresetWrapperScreen(route) }
 }
