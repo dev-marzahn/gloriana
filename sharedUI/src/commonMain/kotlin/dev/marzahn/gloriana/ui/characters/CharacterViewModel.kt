@@ -23,7 +23,7 @@ import dev.marzahn.gloriana.logic.tags.TagRepository
 import dev.marzahn.gloriana.logic.tags.TagWithCount
 import dev.marzahn.gloriana.logic.tags.tagsWithCounts
 import dev.marzahn.gloriana.ui.files.ExportState
-import dev.marzahn.gloriana.ui.folders.LibraryFolderController
+import dev.marzahn.gloriana.ui.folders.ItemFolderMover
 import dev.marzahn.gloriana.ui.lorebooks.attach.AttachedLorebooks
 import dev.marzahn.gloriana.ui.messages.AppMessage
 import dev.marzahn.gloriana.ui.messages.AppMessages
@@ -125,7 +125,7 @@ class CharacterViewModel(
   private val favouriteAnnouncementState = MutableStateFlow<String?>(null)
 
   val deletion = CharacterDeletion(deletes, messages, viewModelScope)
-  val folders = LibraryFolderController(LibraryItemKind.Character, folderRepository, messages, viewModelScope)
+  val folders = ItemFolderMover(LibraryItemKind.Character, folderRepository, messages, viewModelScope)
   val favouriteAnnouncement: StateFlow<String?> = favouriteAnnouncementState.asStateFlow()
 
   private val pages = CharacterPageStates(repository, lorebooks, links, exports, assets, sessions, deletion)

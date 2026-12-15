@@ -15,26 +15,21 @@ import dev.marzahn.gloriana.logic.characters.Character
 import dev.marzahn.gloriana.ui.components.FullScreenAvatar
 import dev.marzahn.gloriana.ui.files.proposedFileName
 import dev.marzahn.gloriana.ui.files.rememberFileSaver
-import dev.marzahn.gloriana.ui.folders.LibraryFolderController
-import dev.marzahn.gloriana.ui.folders.MoveToFolderPicker
-import dev.marzahn.gloriana.ui.folders.NewFolderSheet
-import dev.marzahn.gloriana.ui.folders.createAndMoveItem
+import dev.marzahn.gloriana.ui.folders.FolderMoveItem
+import dev.marzahn.gloriana.ui.folders.ItemFolderMoveOverlays
+import dev.marzahn.gloriana.ui.folders.ItemFolderMover
 import dev.marzahn.gloriana.ui.itempages.ItemPageEffects
 import dev.marzahn.gloriana.ui.itempages.NewItemLeaveCopy
 import dev.marzahn.gloriana.ui.itempages.NewItemMessage
 import dev.marzahn.gloriana.ui.itempages.PageLeaving
 import dev.marzahn.gloriana.ui.itempages.leaveCopy
-import dev.marzahn.gloriana.ui.library.folderErrorText
 import dev.marzahn.gloriana.ui.navigation.LocalShellNavigator
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.discard_character_title
 import dev.marzahn.gloriana.ui.resources.discard_new_character
 import dev.marzahn.gloriana.ui.resources.discard_new_character_unnamed
-import dev.marzahn.gloriana.ui.resources.folder_all_characters
-import dev.marzahn.gloriana.ui.resources.folder_at_top_characters
 import dev.marzahn.gloriana.ui.resources.quit_name_new_character
 import kotlinx.coroutines.flow.Flow
-import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
 import kotlin.uuid.Uuid
@@ -141,7 +136,7 @@ private fun characterPageActions(
 private fun CharacterPageOverlays(
   shown: CharacterPageState.Shown?,
   currentFolderId: Uuid?,
-  folders: LibraryFolderController,
+  folders: ItemFolderMover,
   exports: CharacterExports,
   storedId: Uuid?,
   exporting: Boolean,
@@ -151,9 +146,6 @@ private fun CharacterPageOverlays(
   enlarged: Boolean,
   onDismissAvatar: () -> Unit,
 ) {
-  val folderError by folders.dialogError.collectAsStateWithLifecycle()
-  val folderBusy by folders.dialogBusy.collectAsStateWithLifecycle()
-  var creatingFolderForMove by rememberSaveable { mutableStateOf(false) }
   val exportCard = rememberCardExport(exports, storedId)
   shown?.stored?.character?.let { character ->
     if (exporting) {
@@ -166,43 +158,13 @@ private fun CharacterPageOverlays(
         onDismiss = onDismissExport,
       )
     }
-    if (movingToFolder) {
-      val targets by remember(currentFolderId) {
-        folders.moveTargets(currentFolderId)
-      }.collectAsStateWithLifecycle(emptyList())
-      MoveToFolderPicker(
-        subjectName = character.fields.name,
-        rootLabel = stringResource(Res.string.folder_all_characters),
-        targets = targets,
-        onPickFolder = { target ->
-          onDismissMove()
-          folders.moveItem(character.id, character.fields.name, target.folder)
-        },
-        onNewFolder = {
-          onDismissMove()
-          folders.clearError()
-          creatingFolderForMove = true
-        },
-        onDismiss = onDismissMove,
-      )
-    }
-    if (creatingFolderForMove) {
-      NewFolderSheet(
-        subtitle = stringResource(Res.string.folder_at_top_characters),
-        error = folderErrorText(folderError),
-        busy = folderBusy,
-        onNameChange = folders::clearError,
-        onCreate = { name ->
-          folders.createAndMoveItem(character.id, character.fields.name, name) {
-            creatingFolderForMove = false
-          }
-        },
-        onDismiss = {
-          folders.clearError()
-          creatingFolderForMove = false
-        },
-      )
-    }
+    ItemFolderMoveOverlays(
+      item = FolderMoveItem(character.id, character.fields.name),
+      currentFolderId = currentFolderId,
+      mover = folders,
+      movingToFolder = movingToFolder,
+      onDismissMove = onDismissMove,
+    )
   }
   val path = shown?.avatarPath
   if (enlarged && path != null) FullScreenAvatar(shown.copy.name, path, onDismissAvatar)

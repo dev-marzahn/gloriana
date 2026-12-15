@@ -21,6 +21,7 @@ import dev.marzahn.gloriana.logic.storage.IdFactory
 import dev.marzahn.gloriana.logic.storage.Reordering
 import dev.marzahn.gloriana.logic.storage.SummaryLeftOutEvents
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlin.uuid.Uuid
@@ -35,7 +36,21 @@ class PresetRepository internal constructor(
   fun presets(): Flow<List<PresetSummary>> =
     dao.summaries().map { rows -> rows.map { PresetSummary(it.id, it.name, it.entries, it.entriesOn) } }
 
-  fun preset(id: Uuid): Flow<StoredPreset?> = dao.observeRows(id).map { it?.decoded()?.stored }
+  fun presetsInFolder(folderId: Uuid?): Flow<List<PresetSummary>> =
+    dao.summariesInFolder(folderId)
+      .map { rows -> rows.map { PresetSummary(it.id, it.name, it.entries, it.entriesOn) } }
+
+  fun presetCount(): Flow<Int> = dao.observeCount()
+
+  fun preset(id: Uuid): Flow<StoredPreset?> = combine(
+    dao.observeRows(id),
+    writes.observeTagNames(id),
+  ) { rows, tagNames ->
+    when (val stored = rows?.decoded()?.stored) {
+      is StoredPreset.Readable -> StoredPreset.Readable(stored.preset.copy(tags = tagNames))
+      else -> stored
+    }
+  }
 
   fun defaultContent(): PresetContent = readShippedPreset(ids).content
 
@@ -43,9 +58,11 @@ class PresetRepository internal constructor(
 
   fun newGroup(name: String): PresetGroup = PresetGroup(ids.newId(), name)
 
-  suspend fun create(preset: Preset): PresetSaveResult = summaryLeftOut.writePreset(preset.id) { writes.create(preset) }
+  suspend fun create(preset: Preset, folderId: Uuid? = null): PresetSaveResult =
+    summaryLeftOut.writePreset(preset.id) { writes.create(preset, folderId) }
 
-  suspend fun save(preset: Preset): PresetSaveResult = summaryLeftOut.writePreset(preset.id) { writes.save(preset) }
+  suspend fun save(preset: Preset): PresetSaveResult =
+    summaryLeftOut.writePreset(preset.id) { writes.save(preset) }
 
   val order: Reordering get() = writes.order
 

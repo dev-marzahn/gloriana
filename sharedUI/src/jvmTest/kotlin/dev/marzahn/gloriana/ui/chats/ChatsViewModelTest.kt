@@ -14,11 +14,15 @@ import dev.marzahn.gloriana.logic.chat.SwipeState
 import dev.marzahn.gloriana.logic.generation.LiveReply
 import dev.marzahn.gloriana.logic.generation.ReplyFailure
 import dev.marzahn.gloriana.logic.generation.ReplyKind
+import dev.marzahn.gloriana.logic.search.ChatSearchHit
+import dev.marzahn.gloriana.logic.search.ChatSearchQuery
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -269,4 +273,6 @@ private class FakeChatList : ChatListSource {
   val earlier = mutableMapOf<Pair<Uuid, Long>, LatestText>()
 
   override suspend fun textBefore(chatId: Uuid, position: Long): LatestText? = earlier[chatId to position]
+
+  override fun search(query: ChatSearchQuery): Flow<List<ChatSearchHit>> = flowOf(emptyList())
 }

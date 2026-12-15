@@ -2,6 +2,8 @@ package dev.marzahn.gloriana.ui.presets
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import dev.marzahn.gloriana.logic.folders.FolderRepository
+import dev.marzahn.gloriana.logic.library.LibraryItemKind
 import dev.marzahn.gloriana.logic.presets.EntryPlacement
 import dev.marzahn.gloriana.logic.presets.EntryRole
 import dev.marzahn.gloriana.logic.presets.MoveDirection
@@ -20,9 +22,14 @@ import dev.marzahn.gloriana.logic.presets.withGroupAdded
 import dev.marzahn.gloriana.logic.presets.withGroupRenamed
 import dev.marzahn.gloriana.logic.presets.withoutEntry
 import dev.marzahn.gloriana.logic.presets.withoutGroup
+import dev.marzahn.gloriana.logic.tags.TagRepository
+import dev.marzahn.gloriana.logic.tags.TagWithCount
+import dev.marzahn.gloriana.logic.tags.tagsWithCounts
 import dev.marzahn.gloriana.ui.files.ExportState
 import dev.marzahn.gloriana.ui.files.SaveTarget
+import dev.marzahn.gloriana.ui.folders.ItemFolderMover
 import dev.marzahn.gloriana.ui.itempages.newPageUntilSaved
+import dev.marzahn.gloriana.ui.messages.AppMessages
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.new_preset
 import dev.marzahn.gloriana.ui.state.DefaultMarked
@@ -37,11 +44,14 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.stateIn
 import org.jetbrains.compose.resources.getString
@@ -56,6 +66,12 @@ sealed interface PresetIntent {
     override fun applied(to: Preset) = to.copy(name = name)
 
     override fun replaces(earlier: DraftEdit<Preset>) = earlier is SetName
+  }
+
+  data class SetTags(val tags: List<String>) : Edit {
+    override fun applied(to: Preset) = to.copy(tags = tags)
+
+    override fun replaces(earlier: DraftEdit<Preset>) = earlier is SetTags
   }
 
   data class SetOn(val entryId: Uuid, val on: Boolean) : Edit {
@@ -194,9 +210,36 @@ class PresetViewModel(
   private val sessions: PresetSessions,
   private val commands: PresetCommands,
   private val exports: PresetExports,
+  tags: TagRepository,
+  private val folderRepository: FolderRepository,
+  messages: AppMessages,
 ) : ViewModel() {
   private val route = MutableStateFlow<PresetPageRoute?>(null)
   private val reads = StoredReads.rows<DefaultMarked<StoredPreset>>()
+
+  val folders = ItemFolderMover(LibraryItemKind.Preset, folderRepository, messages, viewModelScope)
+
+  val knownTags: StateFlow<List<TagWithCount>> = tags.tagsWithCounts()
+    .catch { emit(emptyList()) }
+    .stateIn(viewModelScope, WhileCollected, emptyList())
+
+  @OptIn(ExperimentalCoroutinesApi::class)
+  val currentFolderId: StateFlow<Uuid?> = route
+    .flatMapLatest { current ->
+      when (current) {
+        is PresetRoute -> folderRepository.folderOf(LibraryItemKind.Preset, current.presetId).catch { emit(null) }
+        is NewPresetRoute -> flowOf(current.targetFolderId)
+        null -> flowOf(null)
+      }
+    }
+    .stateIn(viewModelScope, WhileCollected, null)
+
+  @OptIn(ExperimentalCoroutinesApi::class)
+  val currentFolderName: StateFlow<String?> = currentFolderId
+    .flatMapLatest { folderId ->
+      if (folderId == null) flowOf(null) else folderRepository.folder(folderId).map { it?.name }.catch { emit(null) }
+    }
+    .stateIn(viewModelScope, WhileCollected, null)
 
   @OptIn(ExperimentalCoroutinesApi::class)
   val state: StateFlow<PresetPageState> = route.filterNotNull()

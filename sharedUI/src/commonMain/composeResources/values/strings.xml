@@ -594,4 +594,49 @@
     <string name="favourite_added">Added to favourites</string>
     <string name="favourite_removed">Removed from favourites</string>
     <string name="favourite_failed">%1$s wasn't changed.</string>
+
+    <string name="folder_all_kind">All %1$s</string>
+    <string name="folder_in_parent_kind">In %1$s, among your %2$s' Folders.</string>
+    <string name="folder_at_top_kind">At the top level of your %1$s.</string>
+    <string name="folder_all_presets">All Presets</string>
+    <string name="folder_empty_presets">No Presets in %1$s yet. Move one here from its more, or create one: it joins this Folder.</string>
+    <string name="folder_row_empty">Empty</string>
+    <plurals name="folder_row_items_and_folders">
+        <item quantity="one">%1$s · %2$d Folder</item>
+        <item quantity="other">%1$s · %2$d Folders</item>
+    </plurals>
+    <plurals name="folder_delete_personas_part">
+        <item quantity="one">%1$d Persona</item>
+        <item quantity="other">%1$d Personas</item>
+    </plurals>
+    <plurals name="folder_delete_lorebooks_part">
+        <item quantity="one">%1$d Lorebook</item>
+        <item quantity="other">%1$d Lorebooks</item>
+    </plurals>
+    <plurals name="folder_delete_presets_part">
+        <item quantity="one">%1$d Preset</item>
+        <item quantity="other">%1$d Presets</item>
+    </plurals>
+
+    <string name="chats_search_placeholder">Search %1$d chats</string>
+    <string name="chats_filter_any_character">Any Character</string>
+    <string name="chats_filter_clear_character">Show every Character's chats</string>
+    <string name="chats_filter_by_character">Filter by Character</string>
+    <plurals name="chats_filter_search_characters">
+        <item quantity="one">Search %1$d Character</item>
+        <item quantity="other">Search %1$d Characters</item>
+    </plurals>
+    <string name="chats_filter_all_characters">All Characters · %1$d</string>
+    <string name="chats_filter_no_character_match">No Characters match "%1$s".</string>
+    <plurals name="chats_filter_chat_count">
+        <item quantity="one">%1$d chat</item>
+        <item quantity="other">%1$d chats</item>
+    </plurals>
+    <string name="chats_search_count">%1$d of %2$d chats</string>
+    <string name="chats_search_count_with">%1$d of %2$d chats with %3$s</string>
+    <string name="chats_search_summary_prefix">Summary: %1$s</string>
+    <string name="chats_search_with_character">With %1$s</string>
+    <string name="chats_search_no_match">No chats match "%1$s".</string>
+    <string name="chats_search_no_match_with">No chats with %1$s match "%2$s".</string>
+    <string name="chats_search_no_match_character">No chats with %1$s.</string>
 </resources>

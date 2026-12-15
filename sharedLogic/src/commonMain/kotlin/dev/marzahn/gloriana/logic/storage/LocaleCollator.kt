@@ -2,9 +2,9 @@ package dev.marzahn.gloriana.logic.storage
 
 import kotlin.uuid.Uuid
 
-internal expect fun localeNameComparator(): Comparator<String>
+expect fun localeNameComparator(): Comparator<String>
 
-internal fun <T> nameThenIdComparator(
+fun <T> nameThenIdComparator(
   nameOf: (T) -> String,
   idOf: (T) -> Uuid,
   nameComparator: Comparator<String> = localeNameComparator(),

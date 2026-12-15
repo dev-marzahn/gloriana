@@ -101,11 +101,6 @@ private val ListDensity.addRowHeight: Dp
     ListDensity.Pane -> 40.dp
   }
 
-private fun ListDensity.rowSidePadding(spacing: Spacing): Dp = when (this) {
-  ListDensity.Screen -> spacing.s8
-  ListDensity.Pane -> spacing.s10
-}
-
 private val DotSlot = 14.dp
 private val Dot = 8.dp
 private val DotHalo = 3.dp
@@ -154,6 +149,39 @@ internal fun ListRow(
   enabled: Boolean = true,
   shared: SharedItem? = null,
 ) {
+  ListRow(
+    name = AnnotatedString(name),
+    line = line,
+    onClick = onClick,
+    avatar = avatar,
+    modifier = modifier,
+    selection = selection,
+    density = density,
+    time = time,
+    nameMark = nameMark,
+    thirdLine = thirdLine,
+    trailing = trailing,
+    enabled = enabled,
+    shared = shared,
+  )
+}
+
+@Composable
+internal fun ListRow(
+  name: AnnotatedString,
+  line: RowLine?,
+  onClick: (() -> Unit)?,
+  avatar: @Composable () -> Unit,
+  modifier: Modifier = Modifier,
+  selection: RowSelection = RowSelection.NotSelectable,
+  density: ListDensity = ListDensity.Screen,
+  time: String? = null,
+  nameMark: (@Composable () -> Unit)? = null,
+  thirdLine: RowLine? = null,
+  trailing: (@Composable () -> Unit)? = null,
+  enabled: Boolean = true,
+  shared: SharedItem? = null,
+) {
   val colors = GlorianaTheme.colors
   val spacing = GlorianaTheme.spacing
   val shape = GlorianaTheme.shapes.control
@@ -177,7 +205,7 @@ internal fun ListRow(
         .background(fill, shape)
         .border(1.dp, ring, shape)
         .heightIn(min = density.rowHeight)
-        .padding(horizontal = density.rowSidePadding(spacing), vertical = spacing.s10),
+        .padding(horizontal = if (density == ListDensity.Screen) spacing.s8 else spacing.s10, vertical = spacing.s10),
       verticalAlignment = Alignment.CenterVertically,
       horizontalArrangement = Arrangement.spacedBy(spacing.s12),
     ) {

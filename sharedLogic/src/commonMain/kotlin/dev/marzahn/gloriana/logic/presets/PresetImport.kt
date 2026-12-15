@@ -13,6 +13,7 @@ import dev.marzahn.gloriana.logic.presets.file.PresetJsonReader
 import dev.marzahn.gloriana.logic.presets.file.withContinuePostfix
 import dev.marzahn.gloriana.logic.presets.storage.PresetWrites
 import kotlinx.serialization.json.JsonObject
+import kotlin.uuid.Uuid
 
 private const val JSON_EXTENSION = ".json"
 
@@ -25,13 +26,13 @@ private sealed interface FileBytes {
 }
 
 class PresetImport internal constructor(private val writes: PresetWrites, private val reader: PresetJsonReader) {
-  suspend fun import(file: PickedFile): PresetImportResult = when (val bytes = readFile(file)) {
+  suspend fun import(file: PickedFile, folderId: Uuid? = null): PresetImportResult = when (val bytes = readFile(file)) {
     FileBytes.Unreadable -> failed(PresetImportFailure.CantBeOpened)
     FileBytes.TooLarge -> failed(PresetImportFailure.TooLarge)
     is FileBytes.Read -> when (val read = utf8Text(bytes.bytes)?.let(reader::read) ?: PresetFileRead.Damaged) {
       PresetFileRead.Damaged -> failed(PresetImportFailure.Damaged)
       PresetFileRead.NotAPreset -> failed(PresetImportFailure.NotAPreset)
-      is PresetFileRead.Read -> stored(presetName(file.name), read)
+      is PresetFileRead.Read -> stored(presetName(file.name), read, folderId)
     }
   }
 
@@ -57,9 +58,14 @@ class PresetImport internal constructor(private val writes: PresetWrites, privat
     }
   }
 
-  private suspend fun stored(name: String, read: PresetFileRead.Read): PresetImportResult = failingAs(::saveFailure) {
-    PresetImportResult.Imported(writes.insert(name, read.content, read.source), read.samplers, read.credentialsSkipped)
-  }
+  private suspend fun stored(name: String, read: PresetFileRead.Read, folderId: Uuid? = null): PresetImportResult =
+    failingAs(::saveFailure) {
+      PresetImportResult.Imported(
+        writes.insert(name, read.content, read.source, folderId),
+        read.samplers,
+        read.credentialsSkipped,
+      )
+    }
 
   private fun saveFailure(error: Exception) =
     failed(if (error.isStorageFull()) PresetImportFailure.StorageFull else PresetImportFailure.CouldNotSave)

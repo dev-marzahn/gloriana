@@ -23,6 +23,17 @@ internal interface PresetDao : LibraryRows, LibraryItemTable {
   )
   fun summaries(): Flow<List<PresetSummaryRow>>
 
+  @Query(
+    "SELECT id, name, " +
+      "(SELECT COUNT(*) FROM $PRESET_ENTRIES_TABLE WHERE presetId = p.id) AS entries, " +
+      "(SELECT COUNT(*) FROM $PRESET_ENTRIES_TABLE WHERE presetId = p.id AND enabled) AS entriesOn " +
+      "FROM $PRESETS_TABLE p WHERE (:folderId IS NULL AND folderId IS NULL OR folderId = :folderId) ORDER BY position",
+  )
+  fun summariesInFolder(folderId: Uuid?): Flow<List<PresetSummaryRow>>
+
+  @Query("SELECT COUNT(*) FROM $PRESETS_TABLE")
+  fun observeCount(): Flow<Int>
+
   @Query("SELECT COALESCE(MAX(position) + 1, 0) FROM $PRESETS_TABLE")
   suspend fun nextPosition(): Long
 

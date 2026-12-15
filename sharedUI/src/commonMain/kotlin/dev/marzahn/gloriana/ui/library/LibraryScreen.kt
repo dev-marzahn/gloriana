@@ -35,6 +35,7 @@ import androidx.paging.compose.LazyPagingItems
 import androidx.paging.compose.collectAsLazyPagingItems
 import dev.marzahn.gloriana.logic.bulkimport.BulkImportSource
 import dev.marzahn.gloriana.logic.folders.Folder
+import dev.marzahn.gloriana.ui.folders.FolderDialog
 import dev.marzahn.gloriana.logic.search.CharacterSort
 import dev.marzahn.gloriana.logic.storage.IdFactory
 import dev.marzahn.gloriana.ui.bulkimport.BulkImportOrigin
@@ -316,7 +317,7 @@ private fun libraryActions(
     viewModel.folders.clearError()
     onOpenFolderDialog(FolderDialog.Rename(folder))
   },
-  onMoveFolder = { folder -> onOpenFolderDialog(FolderDialog.Move(folder)) },
+  onMoveFolder = { folder -> onOpenFolderDialog(FolderDialog.MoveFolder(folder)) },
   onDeleteFolder = viewModel.folders::requestDelete,
   onRetryDeleteFolder = viewModel.folders::requestDelete,
   onGoUpFolder = { viewModel.folders.goUp() },

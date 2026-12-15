@@ -78,6 +78,7 @@ import dev.marzahn.gloriana.ui.resources.destination_library
 import dev.marzahn.gloriana.ui.resources.destination_settings
 import dev.marzahn.gloriana.ui.resources.done
 import dev.marzahn.gloriana.ui.resources.ic_info_20
+import dev.marzahn.gloriana.ui.resources.folder_all_presets
 import dev.marzahn.gloriana.ui.resources.library_kind_characters
 import dev.marzahn.gloriana.ui.resources.library_kind_lorebooks
 import dev.marzahn.gloriana.ui.resources.library_kind_personas
@@ -194,9 +195,11 @@ class TopLevelScreenTest {
     val initialReorder = onNodeWithContentDescription(reorderLabel).getBoundsInRoot()
     val initialPicker = onNodeWithTag(KIND_PICKER_TAG).getBoundsInRoot()
     val initialTab = onNodeWithText(lorebooksTab).getBoundsInRoot()
+    val folderBar = onNodeWithText(string(Res.string.folder_all_presets)).getBoundsInRoot()
     val firstRow = onNodeWithText("Preset 1").getBoundsInRoot()
 
-    assertEquals(KIND_PICKER_BOTTOM_GAP, firstRow.top - initialPicker.bottom, "first row gap below kind picker")
+    assertTrue(folderBar.top >= initialPicker.bottom + KIND_PICKER_BOTTOM_GAP, "folder bar below kind picker")
+    assertTrue(firstRow.top >= folderBar.bottom, "first row sits below folder bar")
 
     onNode(verticalScrollable).performScrollToNode(hasText("Preset $ITEM_COUNT"))
     waitForIdle()
@@ -207,11 +210,11 @@ class TopLevelScreenTest {
     assertEquals(initialReorder, onNodeWithContentDescription(reorderLabel).assertIsDisplayed().getBoundsInRoot())
     assertEquals(initialTab, onNodeWithText(lorebooksTab).assertIsDisplayed().getBoundsInRoot())
 
-    onNode(verticalScrollable).performScrollToNode(hasText("Preset 1"))
+    onNode(verticalScrollable).performScrollToNode(hasText(string(Res.string.folder_all_presets)))
     waitForIdle()
 
-    val firstRowBack = onNodeWithText("Preset 1").assertIsDisplayed().getBoundsInRoot()
-    assertEquals(KIND_PICKER_BOTTOM_GAP, firstRowBack.top - initialPicker.bottom, "first row back below kind picker")
+    val folderBarBack = onNodeWithText(string(Res.string.folder_all_presets)).assertIsDisplayed().getBoundsInRoot()
+    assertEquals(folderBar.top, folderBarBack.top, "folder bar back below kind picker")
     assertEquals(initialTitle, onNodeWithText(titleText).assertIsDisplayed().getBoundsInRoot())
     assertEquals(initialCreate, onNodeWithText(createText).assertIsDisplayed().getBoundsInRoot())
     assertEquals(initialReorder, onNodeWithContentDescription(reorderLabel).assertIsDisplayed().getBoundsInRoot())
@@ -370,7 +373,7 @@ class TopLevelScreenTest {
     show(WidthClass.Compact, PHONE_WIDTH) {
       ChatsContent(
         state = ChatsState.Loaded(chats),
-        actions = ChatsActions({}, {}, {}),
+        actions = ChatsActions({}, {}, {}, {}, {}, {}, {}),
         selected = null,
         times = rememberChatTimes(),
       )

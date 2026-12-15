@@ -47,7 +47,7 @@ private sealed interface DeleteOutcome {
 }
 
 class LibraryFolderController(
-  private val kind: LibraryItemKind,
+  val kind: LibraryItemKind,
   private val folders: FolderRepository,
   private val messages: AppMessages,
   private val scope: CoroutineScope,
@@ -191,7 +191,7 @@ fun LibraryFolderController.createAndMoveItem(
   }
 }
 
-private suspend fun AppMessages.showMoveOutcome(
+internal suspend fun AppMessages.showMoveOutcome(
   subjectName: String,
   moved: Boolean,
   targetName: String?,

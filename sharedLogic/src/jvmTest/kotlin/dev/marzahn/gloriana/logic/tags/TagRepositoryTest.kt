@@ -316,7 +316,9 @@ class TagRepositoryTest {
     library.folders.moveItem(LibraryItemKind.Preset, presetId, presetFolder.id)
     library.tags.attach(LibraryItemKind.Preset, presetId, tag.id)
 
-    val stored = assertIs<DecodedPreset.Readable>(library.database.presetDao().rows(presetId)?.decoded()).preset
+    val stored = assertIs<DecodedPreset.Readable>(library.database.presetDao().rows(presetId)?.decoded())
+      .preset
+      .copy(tags = presetWrites.observeTagNames(presetId).first())
     assertEquals(PresetSaveResult.Saved, presetWrites.save(stored.copy(name = "Edited Preset")))
 
     assertEquals(presetFolder.id, library.folders.folderOf(LibraryItemKind.Preset, presetId).first())

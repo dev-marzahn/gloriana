@@ -7,10 +7,12 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.click
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.onFirst
@@ -398,7 +400,7 @@ class PresetScreensTest {
       waitForPage("Plain")
 
       tap(Res.string.add_group)
-      val groupNameField = hasSetTextAction() and hasText("")
+      val groupNameField = hasSetTextAction() and hasText("") and hasAnyAncestor(isDialog())
       waitFor(groupNameField)
       onAllNodes(groupNameField).onFirst().performTextReplacement("Extras")
       tap(Res.string.add_group_confirm)
@@ -418,7 +420,7 @@ class PresetScreensTest {
       waitForPreset(library)
       waitForPage("Plain")
       tap(Res.string.add_group)
-      val groupNameField = hasSetTextAction() and hasText("")
+      val groupNameField = hasSetTextAction() and hasText("") and hasAnyAncestor(isDialog())
       waitFor(groupNameField)
       onAllNodes(groupNameField).onFirst().performTextReplacement("Extras")
       tap(Res.string.add_group_confirm)

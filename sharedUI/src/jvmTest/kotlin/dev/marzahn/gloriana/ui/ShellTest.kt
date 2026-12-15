@@ -115,7 +115,7 @@ class ShellTest {
             entry<ChatsRoute> {
               ChatsContent(
                 ChatsState.Loaded(emptyList()),
-                ChatsActions({}, {}, {}),
+                ChatsActions({}, {}, {}, {}, {}, {}, {}),
                 null,
                 rememberChatTimes(),
               )

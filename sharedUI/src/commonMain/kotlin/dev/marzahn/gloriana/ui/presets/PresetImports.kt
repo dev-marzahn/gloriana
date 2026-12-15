@@ -64,7 +64,12 @@ data class SamplerOfferState(
   override val copying: Boolean = false,
 ) : SamplerOfferPrompt
 
-data class QueuedImport(val id: Long, val file: PickedFile, internal val lease: ImportLease? = null) {
+data class QueuedImport(
+  val id: Long,
+  val file: PickedFile,
+  internal val lease: ImportLease? = null,
+  val folderId: Uuid? = null,
+) {
   val fileName: String get() = file.name
 }
 
@@ -106,11 +111,11 @@ class PresetImports(
 
   suspend fun openPagesWhileShown(open: (Uuid) -> Unit): Nothing = pages.openWhileShown { open(it.id) }
 
-  fun start(file: PickedFile): Boolean {
+  fun start(file: PickedFile, folderId: Uuid? = null): Boolean {
     val lease = activeImports.claim(RunningImport.Presets, reentrant = true) ?: return false
     mutableState.update { state ->
       state.copy(
-        waiting = state.waiting + QueuedImport(state.nextImportId, file, lease),
+        waiting = state.waiting + QueuedImport(state.nextImportId, file, lease, folderId),
         failures = if (state.busy) state.failures else emptyList(),
         nextImportId = state.nextImportId + 1,
       )
@@ -123,7 +128,7 @@ class PresetImports(
     val queued = mutableState.claimNext() ?: return
     scope.launch {
       try {
-        when (val result = import.import(queued.file)) {
+        when (val result = import.import(queued.file, queued.folderId)) {
           is PresetImportResult.Failed -> {
             val note = ImportFailureNote(queued.id, queued.fileName, result.reason)
             mutableState.update { it.copy(running = null, failures = it.failures + note) }
