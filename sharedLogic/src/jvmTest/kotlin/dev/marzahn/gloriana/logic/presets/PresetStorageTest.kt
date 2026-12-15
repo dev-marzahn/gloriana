@@ -6,6 +6,7 @@ import dev.marzahn.gloriana.logic.connection.api.SectionRole
 import dev.marzahn.gloriana.logic.debug.FaultInjected
 import dev.marzahn.gloriana.logic.debug.Faults
 import dev.marzahn.gloriana.logic.files.MemoryDestination
+import dev.marzahn.gloriana.logic.lorebook.ChatCast
 import dev.marzahn.gloriana.logic.personas.PersonaInPrompt
 import dev.marzahn.gloriana.logic.presets.storage.PresetEntriesEntityType
 import dev.marzahn.gloriana.logic.presets.storage.PresetGroupsEntityType
@@ -252,7 +253,7 @@ class PresetStorageTest {
           PersonaInPrompt("Sam", "", Pronouns.None),
           reloaded.content,
           lorebooks = emptyList(),
-          chatCharacters = emptySet(),
+          cast = ChatCast.Empty,
           summary = PromptSummary.None,
         ),
         messages = emptyList(),

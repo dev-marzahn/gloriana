@@ -247,6 +247,7 @@ internal class ReplyHarness(
     lorebooks.repository,
     lorebooks.timedStates,
     chatRegexScripts,
+    library.characters.tags,
   )
   val generations = GenerationRun(
     library.repository,

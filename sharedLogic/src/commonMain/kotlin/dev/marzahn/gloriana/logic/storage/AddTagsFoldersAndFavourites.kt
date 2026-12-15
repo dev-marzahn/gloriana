@@ -9,6 +9,7 @@ import dev.marzahn.gloriana.logic.json.decodedOrNull
 import dev.marzahn.gloriana.logic.library.LibraryItemKind
 import dev.marzahn.gloriana.logic.tags.denormalisedTagsText
 import dev.marzahn.gloriana.logic.tags.normaliseTagName
+import dev.marzahn.gloriana.logic.tags.tagKey
 import kotlinx.serialization.json.JsonObject
 import kotlin.time.Clock
 import kotlin.uuid.Uuid
@@ -79,7 +80,7 @@ internal object AddTagsFoldersAndFavourites : Migration(WITH_REGEX_SETS, WITH_TA
       character.tags.forEach { raw ->
         val trimmed = normaliseTagName(raw)
         if (trimmed.isNotEmpty()) {
-          val key = nameKey(trimmed)
+          val key = tagKey(trimmed)
           val tag = tagsByKey.getOrPut(key) {
             val id = UuidV7IdFactory.newId()
             val idBytes = id.toByteArray()

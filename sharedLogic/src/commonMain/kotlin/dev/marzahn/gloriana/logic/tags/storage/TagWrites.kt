@@ -9,7 +9,6 @@ import dev.marzahn.gloriana.logic.storage.RowKey
 import dev.marzahn.gloriana.logic.storage.TagLinkStore
 import dev.marzahn.gloriana.logic.storage.Tombstones
 import dev.marzahn.gloriana.logic.storage.UpdatedAtClock
-import dev.marzahn.gloriana.logic.storage.nameKey
 import dev.marzahn.gloriana.logic.storage.writeTransaction
 import dev.marzahn.gloriana.logic.tags.TagAttachResult
 import dev.marzahn.gloriana.logic.tags.TagCreateResult
@@ -17,6 +16,7 @@ import dev.marzahn.gloriana.logic.tags.TagFindOrCreateResult
 import dev.marzahn.gloriana.logic.tags.TagRenameResult
 import dev.marzahn.gloriana.logic.tags.denormalisedTagsText
 import dev.marzahn.gloriana.logic.tags.normaliseTagName
+import dev.marzahn.gloriana.logic.tags.tagKey
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlin.uuid.Uuid
@@ -34,7 +34,7 @@ internal class TagWrites(
   suspend fun create(name: String): TagCreateResult {
     val trimmed = normaliseTagName(name)
     if (trimmed.isEmpty()) return TagCreateResult.EmptyName
-    val key = nameKey(trimmed)
+    val key = tagKey(trimmed)
     return database.writeTransaction {
       if (dao.findByNameKey(key) != null) return@writeTransaction TagCreateResult.NameTaken
       val entity = TagEntity(ids.newId(), trimmed, key, clock.updatedAt(previous = null))
@@ -52,7 +52,7 @@ internal class TagWrites(
   suspend fun rename(id: Uuid, name: String): TagRenameResult {
     val trimmed = normaliseTagName(name)
     if (trimmed.isEmpty()) return TagRenameResult.EmptyName
-    val key = nameKey(trimmed)
+    val key = tagKey(trimmed)
     return database.writeTransaction {
       val existing = dao.find(id) ?: return@writeTransaction TagRenameResult.Gone
       val collision = dao.findByNameKey(key)
@@ -112,7 +112,7 @@ internal class TagWrites(
       tagNames.forEach { raw ->
         val trimmed = normaliseTagName(raw)
         if (trimmed.isNotEmpty()) {
-          val key = nameKey(trimmed)
+          val key = tagKey(trimmed)
           if (key !in uniqueNames) uniqueNames[key] = trimmed
         }
       }
@@ -141,7 +141,7 @@ private class TagLinkSync(
   private val tombstones: Tombstones,
 ) {
   suspend fun findOrInsert(trimmed: String, now: Long): TagEntity {
-    val key = nameKey(trimmed)
+    val key = tagKey(trimmed)
     dao.findByNameKey(key)?.let { return it }
     val created = TagEntity(ids.newId(), trimmed, key, now)
     dao.insertTag(created)

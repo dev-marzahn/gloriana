@@ -21,6 +21,7 @@ import dev.marzahn.gloriana.logic.contextlog.SentRequest
 import dev.marzahn.gloriana.logic.contextlog.logged
 import dev.marzahn.gloriana.logic.debug.RenderingFixtures
 import dev.marzahn.gloriana.logic.lorebook.AppliedLorebook
+import dev.marzahn.gloriana.logic.lorebook.ChatCast
 import dev.marzahn.gloriana.logic.lorebook.Lorebook
 import dev.marzahn.gloriana.logic.lorebook.LorebookEntry
 import dev.marzahn.gloriana.logic.lorebook.LorebookEntryFields
@@ -162,14 +163,14 @@ class RegexScriptIntegrationTest {
   private fun promptSource(
     scripts: List<RegexScript>,
     lorebooks: List<AppliedLorebook> = emptyList(),
-    chatCharacters: Set<Uuid> = emptySet(),
+    cast: ChatCast = ChatCast.Empty,
   ) = PromptSource(
     character = CharacterFields(name = "Aria"),
     characterPronouns = Pronouns.None,
     persona = PersonaInPrompt(name = "You", description = "", pronouns = Pronouns.None),
     preset = basicPreset(),
     lorebooks = lorebooks,
-    chatCharacters = chatCharacters,
+    cast = cast,
     regexScripts = scripts,
   )
 
@@ -310,7 +311,10 @@ class RegexScriptIntegrationTest {
 
       val sample = "Line [D] [D_OFF] [P] [P_OFF] [U] [S]"
       val assembled = PromptAssembly(lengthCounter(), generousEjs).assemble(
-        promptSource(chatScripts.forChat(attachedChat.id), chatCharacters = attachedChat.characterIds.toSet()),
+        promptSource(
+          chatScripts.forChat(attachedChat.id),
+          cast = ChatCast.of(attachedChat.characterIds.toSet(), emptySet()),
+        ),
         listOf(message(MessageRole.Character, sample, position = 0)),
         PromptAsk.NextReply,
         fixedMoment,

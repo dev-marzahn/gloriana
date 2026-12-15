@@ -16,6 +16,7 @@ import kotlin.uuid.Uuid
 private const val FILTER_EXCLUDE_KEY = "isExclude"
 private const val FILTER_NAMES_KEY = "names"
 private const val FILTER_TAGS_KEY = "tags"
+private const val FILTER_EMPTIED_KEY = "emptied"
 
 internal class CharacterFileNames(library: List<CharacterNameRow>) {
   private val fileNames = library.associate { it.id to fileNameBase(it.name) }
@@ -24,18 +25,25 @@ internal class CharacterFileNames(library: List<CharacterNameRow>) {
     .groupBy({ it.first }, { it.second })
 
   fun filterJson(filter: CharacterFilter): JsonObject = JsonObject(
-    mapOf(
-      FILTER_EXCLUDE_KEY to JsonPrimitive(filter.exclude),
-      FILTER_NAMES_KEY to texts(filter.characterIds.mapNotNull(fileNames::get)),
-      FILTER_TAGS_KEY to texts(filter.tags),
-    ),
+    buildMap {
+      put(FILTER_EXCLUDE_KEY, JsonPrimitive(filter.exclude))
+      put(FILTER_NAMES_KEY, texts(filter.characterIds.mapNotNull(fileNames::get)))
+      put(FILTER_TAGS_KEY, texts(filter.tags))
+      if (filter.emptied) put(FILTER_EMPTIED_KEY, JsonPrimitive(true))
+    },
   )
 
   fun filterOf(element: JsonElement?): CharacterFilter? = (element as? JsonObject)?.let { filter ->
+    val names = textsOf(filter[FILTER_NAMES_KEY])
+    val characterIds = names.flatMap { idsByKey[matchKey(it)].orEmpty() }.distinct()
+    val tags = textsOf(filter[FILTER_TAGS_KEY])
+    val exclude = filter[FILTER_EXCLUDE_KEY].asBoolean() ?: false
+    val emptiedFlag = filter[FILTER_EMPTIED_KEY].asBoolean() ?: false
     CharacterFilter(
-      characterIds = textsOf(filter[FILTER_NAMES_KEY]).flatMap { idsByKey[matchKey(it)].orEmpty() }.distinct(),
-      tags = textsOf(filter[FILTER_TAGS_KEY]),
-      exclude = filter[FILTER_EXCLUDE_KEY].asBoolean() ?: false,
+      characterIds = characterIds,
+      tags = tags,
+      exclude = exclude,
+      emptied = !exclude && characterIds.isEmpty() && tags.isEmpty() && (emptiedFlag || names.isNotEmpty()),
     )
   }
 }

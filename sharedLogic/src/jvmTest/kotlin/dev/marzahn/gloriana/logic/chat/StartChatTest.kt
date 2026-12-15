@@ -2,6 +2,7 @@ package dev.marzahn.gloriana.logic.chat
 
 import dev.marzahn.gloriana.logic.connection.draft
 import dev.marzahn.gloriana.logic.debug.RenderingFixtures
+import dev.marzahn.gloriana.logic.lorebook.ChatCast
 import dev.marzahn.gloriana.logic.presets.StoredPreset
 import dev.marzahn.gloriana.logic.prompt.PromptAsk
 import dev.marzahn.gloriana.logic.prompt.PromptAssembly
@@ -192,7 +193,7 @@ class StartChatTest {
         persona = persona,
         preset = preset,
         lorebooks = emptyList(),
-        chatCharacters = setOf(character.id),
+        cast = ChatCast.of(setOf(character.id), emptySet()),
       )
       val assembled = PromptAssembly(lengthCounter(), ejsInTests).assemble(
         source = source,

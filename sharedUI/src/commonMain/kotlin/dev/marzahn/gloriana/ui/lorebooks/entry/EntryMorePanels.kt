@@ -431,7 +431,7 @@ private fun FiltersPanel(input: EntryInput, characters: FilterCharacters) {
           stringResource(Res.string.lorebook_entry_leave_out),
           stringResource(Res.string.lorebook_entry_leave_out_hint),
           fields.characterFilter.exclude,
-        ) { on -> input.edit { copy(characterFilter = characterFilter.copy(exclude = on)) } }
+        ) { on -> input.edit { copy(characterFilter = characterFilter.withExclude(on)) } }
       },
       {
         ChipField(
@@ -442,7 +442,7 @@ private fun FiltersPanel(input: EntryInput, characters: FilterCharacters) {
             optional = true,
           ),
           fields.characterFilter.tags,
-          { tags -> input.edit { copy(characterFilter = characterFilter.copy(tags = tags)) } },
+          { tags -> input.edit { copy(characterFilter = characterFilter.withTags(tags)) } },
         )
       },
       {
