@@ -409,6 +409,7 @@ class ReorderableListTest {
           val content = TopLevelContent.Items(
             EmptyBlock(Res.drawable.ic_person, "Empty", "None"),
             reorder = reorder,
+            scroll = list.listState,
           ) {
             DisposableEffect(Unit) { onDispose { disposes++ } }
             ReorderableColumn(list, ids, identity, PaddingValues()) {

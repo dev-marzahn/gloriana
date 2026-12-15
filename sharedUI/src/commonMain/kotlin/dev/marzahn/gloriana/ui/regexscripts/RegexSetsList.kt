@@ -36,6 +36,7 @@ import dev.marzahn.gloriana.ui.lists.ADD_ROW_KEY
 import dev.marzahn.gloriana.ui.lists.DeleteFocus
 import dev.marzahn.gloriana.ui.lists.KeyHints
 import dev.marzahn.gloriana.ui.lists.KeyedColumn
+import dev.marzahn.gloriana.ui.lists.KeyedList
 import dev.marzahn.gloriana.ui.lists.Listing
 import dev.marzahn.gloriana.ui.lists.RowAction
 import dev.marzahn.gloriana.ui.lists.RowDeleteQuestions
@@ -171,12 +172,14 @@ internal fun RegexSetsContent(
       heading = stringResource(Res.string.regex_sets_nothing_picked),
       text = stringResource(Res.string.regex_sets_nothing_picked_text),
     )
+    val list = rememberKeyedList()
     TopLevelContent.Items(
       nothingPicked,
       onCreate = actions.onCreate,
       keyHints = KeyHints.Browse.takeIf { listing is Listing.Loaded && listing.items.isNotEmpty() },
+      scroll = list.listState,
     ) {
-      RegexSetRows(listing, importState, actions, shown, focus, exports)
+      RegexSetRows(listing, importState, actions, shown, focus, exports, list)
     }
   }
   TopLevelScreen(Destination.Library, content, modifier, kindPicker)
@@ -190,10 +193,10 @@ private fun RegexSetRows(
   shown: RowsShown,
   focus: DeleteFocus,
   exports: Map<Uuid, ExportState>,
+  list: KeyedList,
 ) {
   val inPane = GlorianaTheme.widthClass.navigation == Navigation.Workbench
   val density = if (inPane) ListDensity.Pane else ListDensity.Screen
-  val list = rememberKeyedList()
   val atWork = listing.rowsAtWork(StoredRegexSetRows, shown.pageInDetail)
   val exported = listing.loaded.orEmpty().mapNotNull { listed -> exports[listed.set.id]?.let { listed to it } }
   val focusModifier = rememberFocusAfterDelete(listing, StoredRegexSetRows.identity, focus, list)

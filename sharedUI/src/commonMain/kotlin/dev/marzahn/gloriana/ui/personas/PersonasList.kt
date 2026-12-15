@@ -111,6 +111,7 @@ internal fun PersonasContent(
     onCreate = actions.onCreate,
     reorder = reorder,
     keyHints = list.keyHints(hasItems = personas.isNotEmpty()),
+    scroll = list.listState,
   ) {
     PersonaRows(listing, actions, shown, focus, list)
   }

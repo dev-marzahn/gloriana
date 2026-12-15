@@ -7,8 +7,10 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyGridScope
+import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -206,6 +208,7 @@ internal fun LibraryContent(
     heading = stringResource(Res.string.characters_nothing_picked),
     text = stringResource(Res.string.characters_nothing_picked_text),
   )
+  val gridState = rememberLazyGridState()
   val content = when (state) {
     LibraryState.Empty -> TopLevelContent.Empty(
       EmptyBlock(
@@ -220,19 +223,28 @@ internal fun LibraryContent(
         ),
       ),
     )
-    LibraryState.Loading -> TopLevelContent.Items(nothingPicked, onCreate = actions.onCreate) {
-      Grid { skeletons() }
+    LibraryState.Loading -> TopLevelContent.Items(
+      nothingPicked,
+      onCreate = actions.onCreate,
+      scroll = gridState,
+    ) {
+      Grid(gridState) { skeletons() }
     }
-    LibraryState.CouldNotLoad -> TopLevelContent.Items(nothingPicked, onCreate = actions.onCreate) {
+    LibraryState.CouldNotLoad -> TopLevelContent.Items(
+      nothingPicked,
+      onCreate = actions.onCreate,
+      scroll = gridState,
+    ) {
       val error = stringResource(Res.string.characters_error)
-      Grid { wide("error") { ErrorNote(error, onRetry = actions.onRetry) } }
+      Grid(gridState) { wide("error") { ErrorNote(error, onRetry = actions.onRetry) } }
     }
     is LibraryState.Shown -> TopLevelContent.Items(
       nothingPicked,
       onCreate = actions.onCreate,
       keyHints = KeyHints.Browse.takeIf { state.tiles.isNotEmpty() },
+      scroll = gridState,
     ) {
-      Grid { metrics -> shown(state, metrics, actions, selected) }
+      Grid(gridState) { metrics -> shown(state, metrics, actions, selected) }
     }
   }
   TopLevelScreen(Destination.Library, content, modifier, kindPicker)
@@ -244,7 +256,7 @@ private fun gridMargin(): Dp =
   if (GlorianaTheme.widthClass.navigation == Navigation.Workbench) GlorianaTheme.spacing.s8 else GlorianaTheme.gutter
 
 @Composable
-private fun Grid(content: LazyGridScope.(TileMetrics) -> Unit) {
+private fun Grid(state: LazyGridState, content: LazyGridScope.(TileMetrics) -> Unit) {
   val inPane = GlorianaTheme.widthClass.navigation == Navigation.Workbench
   val spacing = GlorianaTheme.spacing
   val metrics = if (inPane) PaneTile else PhoneTile
@@ -252,6 +264,7 @@ private fun Grid(content: LazyGridScope.(TileMetrics) -> Unit) {
   LazyVerticalGrid(
     columns = GridCells.Fixed(COLUMNS),
     modifier = Modifier.fillMaxSize(),
+    state = state,
     contentPadding = PaddingValues(
       start = margin,
       end = margin,

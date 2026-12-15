@@ -192,6 +192,7 @@ internal fun PresetsContent(
       onCreate = actions.onCreate,
       reorder = reorder,
       keyHints = list.keyHints(hasItems = presets.isNotEmpty()),
+      scroll = list.listState,
     ) {
       PresetRows(state, actions, shown, focus, list)
     }

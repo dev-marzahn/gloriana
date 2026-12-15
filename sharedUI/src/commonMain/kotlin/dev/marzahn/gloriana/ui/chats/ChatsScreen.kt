@@ -4,7 +4,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyItemScope
 import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
@@ -108,12 +110,14 @@ internal fun ChatsContent(
       heading = stringResource(Res.string.chats_nothing_picked),
       text = stringResource(Res.string.chats_nothing_picked_text),
     )
+    val listState = rememberLazyListState()
     TopLevelContent.Items(
       nothingPicked,
       onCreate = actions.onPickCharacter,
       keyHints = KeyHints.Browse.takeIf { state is ChatsState.Loaded },
+      scroll = listState,
     ) {
-      ChatRows(state, actions, selected, times)
+      ChatRows(state, actions, selected, times, listState)
     }
   }
   TopLevelScreen(Destination.Chats, content, modifier)
@@ -125,11 +129,13 @@ private fun ChatRows(
   actions: ChatsActions,
   selected: Uuid?,
   times: ChatTimes,
+  listState: LazyListState,
 ) {
   val inPane = GlorianaTheme.widthClass.navigation == Navigation.Workbench
   val density = if (inPane) ListDensity.Pane else ListDensity.Screen
   LazyColumn(
     Modifier.fillMaxSize(),
+    state = listState,
     contentPadding = topLevelListPadding(inPane),
   ) {
     when (state) {

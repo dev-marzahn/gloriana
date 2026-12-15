@@ -31,6 +31,7 @@ import dev.marzahn.gloriana.ui.lists.ADD_ROW_KEY
 import dev.marzahn.gloriana.ui.lists.DeleteFocus
 import dev.marzahn.gloriana.ui.lists.KeyHints
 import dev.marzahn.gloriana.ui.lists.KeyedColumn
+import dev.marzahn.gloriana.ui.lists.KeyedList
 import dev.marzahn.gloriana.ui.lists.Listing
 import dev.marzahn.gloriana.ui.lists.RowAction
 import dev.marzahn.gloriana.ui.lists.RowDeleteQuestions
@@ -137,12 +138,14 @@ internal fun LorebooksContent(
       heading = stringResource(Res.string.lorebooks_nothing_picked),
       text = stringResource(Res.string.lorebooks_nothing_picked_text),
     )
+    val list = rememberKeyedList()
     TopLevelContent.Items(
       nothingPicked,
       onCreate = actions.onCreate,
       keyHints = KeyHints.Browse.takeIf { listing is Listing.Loaded },
+      scroll = list.listState,
     ) {
-      LorebookRows(listing, actions, shown, focus, exports)
+      LorebookRows(listing, actions, shown, focus, exports, list)
     }
   }
   TopLevelScreen(Destination.Library, content, modifier, kindPicker)
@@ -155,11 +158,11 @@ private fun LorebookRows(
   shown: RowsShown,
   focus: DeleteFocus,
   exports: Map<Uuid, ExportState>,
+  list: KeyedList,
 ) {
   val inPane = GlorianaTheme.widthClass.navigation == Navigation.Workbench
   val density = if (inPane) ListDensity.Pane else ListDensity.Screen
   val spacing = GlorianaTheme.spacing
-  val list = rememberKeyedList()
   val atWork = listing.rowsAtWork(StoredLorebookRows, shown.pageInDetail)
   val exported = listing.loaded.orEmpty().mapNotNull { listed -> exports[listed.item.id]?.let { listed to it } }
   val focusModifier = rememberFocusAfterDelete(listing, StoredLorebookRows.identity, focus, list)

@@ -3,6 +3,7 @@ package dev.marzahn.gloriana.ui.navigation
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.ScrollableState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -15,7 +16,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
 import androidx.compose.material3.VerticalDivider
@@ -67,7 +67,7 @@ sealed interface TopLevelContent {
     override val onCreate: (() -> Unit)? = null,
     override val reorder: ReorderControl? = null,
     val keyHints: KeyHints? = null,
-    val listState: LazyListState? = null,
+    val scroll: ScrollableState,
     val list: @Composable () -> Unit,
   ) : TopLevelContent
 }
@@ -79,15 +79,14 @@ fun TopLevelScreen(
   modifier: Modifier = Modifier,
   kindPicker: (@Composable (edgePadding: Dp) -> Unit)? = null,
 ) {
+  val activeReorder = content.reorder?.takeIf { it.active }
   val panes = LocalWorkbenchPanes.current
   if (panes != null) {
-    Workbench(destination, content, panes, modifier, kindPicker)
+    Workbench(destination, content, activeReorder, panes, modifier, kindPicker)
   } else {
     Column(modifier.fillMaxSize()) {
       val gutter = GlorianaTheme.gutter
-      val activeReorder = content.reorder?.takeIf { it.active }
-      val listState = (content as? TopLevelContent.Items)?.listState
-      PinnedTopHeader(activeReorder, listState, Modifier.background(GlorianaTheme.colors.canvas)) {
+      PinnedTopHeader(content, activeReorder, Modifier.background(GlorianaTheme.colors.canvas)) {
         TitleRow(destination, content, gutter)
         kindPicker?.let { KindPickerRow(gutter, it) }
         if (activeReorder != null) ReorderHint(withKeys = false, gutter)
@@ -102,18 +101,20 @@ fun TopLevelScreen(
 
 @Composable
 private fun PinnedTopHeader(
+  content: TopLevelContent,
   activeReorder: ReorderControl?,
-  listState: LazyListState?,
   modifier: Modifier = Modifier,
-  content: @Composable ColumnScope.() -> Unit,
+  body: @Composable ColumnScope.() -> Unit,
 ) {
   Box(modifier.fillMaxWidth()) {
     if (activeReorder != null) {
-      PinnedReorderHeader(activeReorder.scroll, content = content)
+      PinnedReorderHeader(activeReorder.scroll, content = body)
     } else {
-      Column(Modifier.fillMaxWidth(), content = content)
+      Column(Modifier.fillMaxWidth(), content = body)
     }
-    PinnedHeaderSeparator(listState, Modifier.align(Alignment.BottomCenter))
+    if (content is TopLevelContent.Items) {
+      PinnedHeaderSeparator(content.scroll, Modifier.align(Alignment.BottomCenter))
+    }
   }
 }
 
@@ -132,6 +133,7 @@ private fun KindPickerRow(
 private fun Workbench(
   destination: Destination,
   content: TopLevelContent,
+  activeReorder: ReorderControl?,
   panes: WorkbenchPanes,
   modifier: Modifier = Modifier,
   kindPicker: (@Composable (edgePadding: Dp) -> Unit)? = null,
@@ -143,10 +145,8 @@ private fun Workbench(
     Row(Modifier.weight(1f).fillMaxWidth()) {
       val listPane = Modifier.width(ListPaneWidth).fillMaxHeight().background(colors.pane)
       Column(listPane.windowInsetsPadding(ShellInsets.workbenchListPane)) {
-        val activeReorder = content.reorder?.takeIf { it.active }
-        val listState = (content as? TopLevelContent.Items)?.listState
         if (activeReorder != null || kindPicker != null) {
-          PinnedTopHeader(activeReorder, listState) {
+          PinnedTopHeader(content, activeReorder) {
             kindPicker?.let { KindPickerRow(listPaneEdgePadding, it, topPadding = GlorianaTheme.spacing.s8) }
             if (activeReorder != null) ReorderHint(withKeys = true, GlorianaTheme.spacing.s16)
           }
@@ -233,14 +233,10 @@ private fun TopBar(destination: Destination, content: TopLevelContent) {
 }
 
 @Composable
-private fun PinnedHeaderSeparator(listState: LazyListState?, modifier: Modifier = Modifier) {
-  val isScrolled by remember(listState) {
-    derivedStateOf {
-      listState != null && (listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 0)
-    }
-  }
+private fun PinnedHeaderSeparator(scroll: ScrollableState, modifier: Modifier = Modifier) {
+  val scrolled by remember(scroll) { derivedStateOf { scroll.canScrollBackward } }
   val alpha by animateFloatAsState(
-    targetValue = if (isScrolled) 1f else 0f,
+    targetValue = if (scrolled) 1f else 0f,
     animationSpec = GlorianaTheme.motion.standard.tween(),
   )
   if (alpha > 0f) {
