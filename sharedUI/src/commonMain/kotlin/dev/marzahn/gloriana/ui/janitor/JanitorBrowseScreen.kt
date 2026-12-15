@@ -41,6 +41,7 @@ import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.marzahn.gloriana.logic.janitor.JanitorList
@@ -50,6 +51,7 @@ import dev.marzahn.gloriana.ui.components.ListDensity
 import dev.marzahn.gloriana.ui.components.Skeleton
 import dev.marzahn.gloriana.ui.connections.UnlockPromptSheet
 import dev.marzahn.gloriana.ui.navigation.Destination
+import dev.marzahn.gloriana.ui.navigation.LocalDetailColumnInset
 import dev.marzahn.gloriana.ui.navigation.LocalShellNavigator
 import dev.marzahn.gloriana.ui.navigation.ShellInsets
 import dev.marzahn.gloriana.ui.resources.Res
@@ -173,16 +175,14 @@ internal fun JanitorBrowseContent(
     Modifier
   }
   val insetsModifier = if (onWorkbench) Modifier else Modifier.windowInsetsPadding(ShellInsets.safeArea)
-
+  val columnInset = LocalDetailColumnInset.current
+  val contentInset = GlorianaTheme.gutter + columnInset
   BoxWithConstraints(
     modifier.fillMaxSize().background(GlorianaTheme.colors.canvas).then(insetsModifier).then(keyModifier),
   ) {
     val shortWindow = maxHeight < ShortWindowHeight
-    val columns = janitorGridColumns(
-      widthClass,
-      (maxWidth - GlorianaTheme.gutter * 2).coerceAtLeast(0.dp),
-      GlorianaTheme.spacing.s12,
-    )
+    val gridWidth = (maxWidth - contentInset * 2).coerceAtLeast(0.dp)
+    val columns = janitorGridColumns(widthClass, gridWidth, GlorianaTheme.spacing.s12)
     Column(Modifier.fillMaxSize().nestedScroll(nestedScrollConnection)) {
       JanitorBrowseHeader(
         state = state,
@@ -194,6 +194,7 @@ internal fun JanitorBrowseContent(
           onExpandAndFocus = searchActions.scrollToTopAndFocusSearch,
         ),
         showBack = !onWorkbench,
+        contentInset = contentInset,
         onBack = onBack,
         onSignIn = onSignIn,
         onIntent = onIntent,
@@ -202,6 +203,7 @@ internal fun JanitorBrowseContent(
         state = state,
         gridState = gridState,
         columns = columns,
+        contentInset = contentInset,
         fetchAvatar = fetchAvatar,
         onSignIn = onSignIn,
         onIntent = onIntent,
@@ -211,7 +213,7 @@ internal fun JanitorBrowseContent(
     JanitorNoticeHost(
       notice = browseNotice,
       onConsume = { onIntent(JanitorBrowseIntent.ConsumeNotice(it)) },
-      modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth(),
+      modifier = Modifier.align(Alignment.BottomCenter).padding(horizontal = columnInset).fillMaxWidth(),
     )
   }
 }
@@ -292,6 +294,7 @@ private fun JanitorBrowseGrid(
   state: JanitorBrowseState,
   gridState: LazyGridState,
   columns: Int,
+  contentInset: Dp,
   fetchAvatar: suspend (String) -> ByteArray?,
   onSignIn: () -> Unit,
   onIntent: (JanitorBrowseIntent) -> Unit,
@@ -303,7 +306,7 @@ private fun JanitorBrowseGrid(
     columns = GridCells.Fixed(columns),
     state = gridState,
     modifier = modifier,
-    contentPadding = PaddingValues(start = gutter, end = gutter, bottom = gutter),
+    contentPadding = PaddingValues(start = contentInset, end = contentInset, bottom = gutter),
     horizontalArrangement = Arrangement.spacedBy(spacing.s12),
     verticalArrangement = Arrangement.spacedBy(spacing.s12),
   ) {

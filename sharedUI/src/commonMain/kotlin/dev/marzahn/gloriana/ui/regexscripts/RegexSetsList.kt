@@ -10,6 +10,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.Dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.marzahn.gloriana.logic.regexscripts.storage.ListedRegexSet
 import dev.marzahn.gloriana.logic.storage.IdFactory
@@ -97,7 +98,7 @@ class RegexSetsActions(
 )
 
 @Composable
-fun RegexSetsLibrary(kindPicker: @Composable () -> Unit, modifier: Modifier = Modifier) {
+fun RegexSetsLibrary(kindPicker: @Composable (edgePadding: Dp) -> Unit, modifier: Modifier = Modifier) {
   val viewModel: RegexSetsViewModel = koinViewModel()
   val listing by viewModel.listing.collectAsStateWithLifecycle()
   val importState by viewModel.importState.collectAsStateWithLifecycle()
@@ -144,7 +145,7 @@ internal fun RegexSetsContent(
   importState: RegexSetImportState,
   actions: RegexSetsActions,
   shown: RowsShown,
-  kindPicker: @Composable () -> Unit,
+  kindPicker: @Composable (edgePadding: Dp) -> Unit,
   modifier: Modifier = Modifier,
   focus: DeleteFocus = DeleteFocus(null) {},
   exports: Map<Uuid, ExportState> = emptyMap(),

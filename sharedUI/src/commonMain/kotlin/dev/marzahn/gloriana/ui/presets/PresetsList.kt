@@ -8,6 +8,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.text.AnnotatedString
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.marzahn.gloriana.logic.presets.PresetImportFailure
@@ -107,7 +108,7 @@ class PresetsActions(
 )
 
 @Composable
-fun PresetsLibrary(kindPicker: @Composable () -> Unit, modifier: Modifier = Modifier) {
+fun PresetsLibrary(kindPicker: @Composable (edgePadding: Dp) -> Unit, modifier: Modifier = Modifier) {
   val viewModel: PresetsViewModel = koinViewModel()
   val state by viewModel.state.collectAsStateWithLifecycle()
   val navigator = LocalShellNavigator.current
@@ -136,7 +137,7 @@ internal fun PresetsContent(
   state: PresetsState,
   actions: PresetsActions,
   shown: RowsShown,
-  kindPicker: @Composable () -> Unit,
+  kindPicker: @Composable (edgePadding: Dp) -> Unit,
   moves: UserOrderMoves<*>,
   modifier: Modifier = Modifier,
   focus: DeleteFocus = DeleteFocus(null) {},

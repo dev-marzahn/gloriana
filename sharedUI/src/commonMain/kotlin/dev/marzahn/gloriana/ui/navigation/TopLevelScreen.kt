@@ -17,9 +17,16 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -64,7 +71,7 @@ fun TopLevelScreen(
   destination: Destination,
   content: TopLevelContent,
   modifier: Modifier = Modifier,
-  kindPicker: (@Composable () -> Unit)? = null,
+  kindPicker: (@Composable (edgePadding: Dp) -> Unit)? = null,
 ) {
   val panes = LocalWorkbenchPanes.current
   if (panes != null) {
@@ -96,15 +103,15 @@ private fun CompactHeader(
   destination: Destination,
   content: TopLevelContent,
   gutter: Dp,
-  kindPicker: (@Composable () -> Unit)?,
+  kindPicker: (@Composable (edgePadding: Dp) -> Unit)?,
 ) {
   TitleRow(destination, content, gutter)
-  kindPicker?.let { KindPickerRow(it, gutter) }
+  kindPicker?.let { KindPickerRow(gutter, it) }
 }
 
 @Composable
-private fun KindPickerRow(kindPicker: @Composable () -> Unit, inset: Dp) {
-  Box(Modifier.fillMaxWidth().padding(start = inset, end = inset, bottom = GlorianaTheme.spacing.s8)) { kindPicker() }
+private fun KindPickerRow(edgePadding: Dp, kindPicker: @Composable (edgePadding: Dp) -> Unit) {
+  Box(Modifier.fillMaxWidth().padding(bottom = GlorianaTheme.spacing.s8)) { kindPicker(edgePadding) }
 }
 
 @Composable
@@ -113,9 +120,10 @@ private fun Workbench(
   content: TopLevelContent,
   panes: WorkbenchPanes,
   modifier: Modifier = Modifier,
-  kindPicker: (@Composable () -> Unit)? = null,
+  kindPicker: (@Composable (edgePadding: Dp) -> Unit)? = null,
 ) {
   val colors = GlorianaTheme.colors
+  val listPaneEdgePadding = GlorianaTheme.spacing.s12
   Column(modifier.fillMaxSize()) {
     TopBar(destination, content)
     Row(Modifier.weight(1f).fillMaxWidth()) {
@@ -124,11 +132,15 @@ private fun Workbench(
         val activeReorder = content.reorder?.takeIf { it.active }
         if (activeReorder != null) {
           PinnedReorderHeader(activeReorder.scroll) {
-            kindPicker?.let { Box(Modifier.fillMaxWidth().padding(GlorianaTheme.spacing.s8)) { it() } }
+            kindPicker?.let {
+              Box(Modifier.fillMaxWidth().padding(vertical = GlorianaTheme.spacing.s8)) { it(listPaneEdgePadding) }
+            }
             ReorderHint(withKeys = true, GlorianaTheme.spacing.s16)
           }
         } else {
-          kindPicker?.let { Box(Modifier.fillMaxWidth().padding(GlorianaTheme.spacing.s8)) { it() } }
+          kindPicker?.let {
+            Box(Modifier.fillMaxWidth().padding(vertical = GlorianaTheme.spacing.s8)) { it(listPaneEdgePadding) }
+          }
         }
         if (content is TopLevelContent.Items) {
           Box(Modifier.weight(1f)) { content.list() }
@@ -144,25 +156,46 @@ private fun Workbench(
 @Composable
 private fun DetailPane(detailStack: List<NavEntry<NavKey>>, idle: EmptyBlock, modifier: Modifier = Modifier) {
   val transitions = rememberDetailPaneTransitions()
-  AnimatedContent(
-    targetState = detailStack,
-    modifier = modifier.clipToBounds().testTag(WORKBENCH_DETAIL_PANE_TAG),
-    transitionSpec = { transitions.between(initialState, targetState) },
-    contentAlignment = Alignment.TopCenter,
-    contentKey = { it.lastOrNull()?.contentKey },
-  ) { stack ->
-    val shown = stack.lastOrNull()
-    val besideEndCutout = Modifier.fillMaxSize().windowInsetsPadding(ShellInsets.workbenchDetailPaneEnd)
-    Box(besideEndCutout, contentAlignment = Alignment.TopCenter) {
-      Box(Modifier.widthIn(max = DetailMaxWidth).fillMaxSize()) {
-        if (shown != null) {
-          shown.Content()
-        } else {
-          val aboveBottomBar = Modifier
-            .fillMaxSize()
-            .background(GlorianaTheme.colors.canvas)
-            .windowInsetsPadding(ShellInsets.workbenchDetailPaneBottom)
-          EmptyState(idle, aboveBottomBar.padding(GlorianaTheme.gutter))
+  val density = LocalDensity.current
+  var paneWidth by remember { mutableStateOf(0.dp) }
+  val fullWidthColumnInset = ((paneWidth - DetailMaxWidth) / 2).coerceAtLeast(0.dp)
+  Box(modifier.clipToBounds().testTag(WORKBENCH_DETAIL_PANE_TAG)) {
+    Box(
+      Modifier
+        .fillMaxSize()
+        .windowInsetsPadding(ShellInsets.workbenchDetailPaneEnd)
+        .onSizeChanged { paneWidth = with(density) { it.width.toDp() } },
+      contentAlignment = Alignment.TopCenter,
+    ) {
+      AnimatedContent(
+        targetState = detailStack,
+        modifier = Modifier.fillMaxSize(),
+        transitionSpec = { transitions.between(initialState, targetState) },
+        contentAlignment = Alignment.TopCenter,
+        contentKey = { it.lastOrNull()?.contentKey },
+      ) { stack ->
+        val shown = stack.lastOrNull()
+        val fullWidth = shown != null && shown.isFullWidthDetail()
+        val columnInset = if (fullWidth) fullWidthColumnInset else 0.dp
+        CompositionLocalProvider(LocalDetailColumnInset provides columnInset) {
+          Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+            val contentModifier = if (fullWidth) {
+              Modifier.fillMaxSize()
+            } else {
+              Modifier.widthIn(max = DetailMaxWidth).fillMaxSize()
+            }
+            Box(contentModifier) {
+              if (shown != null) {
+                shown.Content()
+              } else {
+                val aboveBottomBar = Modifier
+                  .fillMaxSize()
+                  .background(GlorianaTheme.colors.canvas)
+                  .windowInsetsPadding(ShellInsets.workbenchDetailPaneBottom)
+                EmptyState(idle, aboveBottomBar.padding(GlorianaTheme.gutter))
+              }
+            }
+          }
         }
       }
     }

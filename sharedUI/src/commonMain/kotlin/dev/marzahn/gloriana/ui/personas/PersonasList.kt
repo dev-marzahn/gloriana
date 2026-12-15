@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.Dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.marzahn.gloriana.logic.storage.IdFactory
 import dev.marzahn.gloriana.ui.components.AddRow
@@ -60,7 +61,7 @@ import org.koin.compose.viewmodel.koinViewModel
 import kotlin.uuid.Uuid
 
 @Composable
-fun PersonasLibrary(kindPicker: @Composable () -> Unit, modifier: Modifier = Modifier) {
+fun PersonasLibrary(kindPicker: @Composable (edgePadding: Dp) -> Unit, modifier: Modifier = Modifier) {
   val viewModel: PersonasViewModel = koinViewModel()
   val listing by viewModel.listing.collectAsStateWithLifecycle()
   val navigator = LocalShellNavigator.current
@@ -91,7 +92,7 @@ internal fun PersonasContent(
   listing: Listing<PersonaItem>,
   actions: PersonasActions,
   shown: RowsShown,
-  kindPicker: @Composable () -> Unit,
+  kindPicker: @Composable (edgePadding: Dp) -> Unit,
   moves: UserOrderMoves<*>,
   modifier: Modifier = Modifier,
   focus: DeleteFocus = DeleteFocus(null) {},

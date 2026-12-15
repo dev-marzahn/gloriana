@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
@@ -46,6 +47,7 @@ import dev.marzahn.gloriana.ui.files.GatedImportButton
 import dev.marzahn.gloriana.ui.files.rememberFilePicker
 import dev.marzahn.gloriana.ui.library.AlreadyInLibrarySheet
 import dev.marzahn.gloriana.ui.navigation.Destination
+import dev.marzahn.gloriana.ui.navigation.LocalDetailColumnInset
 import dev.marzahn.gloriana.ui.navigation.LocalShellNavigator
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.destination_settings
@@ -169,7 +171,10 @@ private fun RunningTavoImportPage(
   onBack: () -> Unit,
   modifier: Modifier = Modifier,
 ) {
-  DetailPage(PageBack(stringResource(Res.string.destination_settings), onBack), modifier) {
+  DetailPage(
+    PageBack(stringResource(Res.string.destination_settings), onBack),
+    modifier.padding(horizontal = LocalDetailColumnInset.current),
+  ) {
     PageTitle(stringResource(Res.string.tavo_import_page_running), intro = running.fileName)
     if (backgroundRefused) {
       InfoBox(Res.drawable.ic_info_20, Res.string.tavo_import_background_refused, liveRegion = LiveRegionMode.Polite)
@@ -297,7 +302,10 @@ private fun WholeFailurePage(
   modifier: Modifier = Modifier,
 ) {
   val copy = wholeFailureCopy(fileName, problem)
-  DetailPage(PageBack(stringResource(Res.string.destination_settings), onBack), modifier) {
+  DetailPage(
+    PageBack(stringResource(Res.string.destination_settings), onBack),
+    modifier.padding(horizontal = LocalDetailColumnInset.current),
+  ) {
     PageTitle(
       stringResource(Res.string.tavo_import_not_imported),
       Modifier.semantics { liveRegion = LiveRegionMode.Polite },
@@ -305,7 +313,11 @@ private fun WholeFailurePage(
     )
     NoteCard {
       NoteLine(boldThenPlain(copy.headline, copy.detail))
-      GatedImportButton(stringResource(Res.string.import_choose_another), onPickAnother, disabled = otherImportRunning)
+      GatedImportButton(
+        stringResource(Res.string.import_choose_another),
+        onPickAnother,
+        disabled = otherImportRunning,
+      )
     }
   }
 }

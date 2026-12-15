@@ -3,6 +3,7 @@ package dev.marzahn.gloriana.ui.settings.tavo
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ComposeUiTest
@@ -10,6 +11,7 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasScrollToNodeAction
@@ -21,6 +23,7 @@ import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import dev.marzahn.gloriana.logic.tasks.TaskProgress
 import dev.marzahn.gloriana.logic.characters.CharacterRepository
 import dev.marzahn.gloriana.logic.characters.DesktopPickedFile
 import dev.marzahn.gloriana.logic.files.OpenedFile
@@ -52,6 +55,8 @@ import dev.marzahn.gloriana.ui.settings.SettingsState
 import dev.marzahn.gloriana.ui.testing.LiveLibrary
 import dev.marzahn.gloriana.ui.testing.tapDestination
 import dev.marzahn.gloriana.ui.testing.text
+import dev.marzahn.gloriana.ui.navigation.DetailMaxWidth
+import dev.marzahn.gloriana.ui.navigation.LocalDetailColumnInset
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import dev.marzahn.gloriana.ui.theme.WidthClass
 import kotlinx.coroutines.flow.first
@@ -263,6 +268,73 @@ class TavoImportUiTest {
     assertWrappedRowHeight(WidthClass.Expanded, wrapped = 67.dp, wrapWidth = 300.dp)
   }
 
+  @Test
+  fun mediumWidthRunningAndFailurePagesStartOnTheGutter() {
+    runComposeUiTest {
+      setTavoImport(
+        TavoBackupImportState.Running(
+          fileName = "medium.tbk",
+          reading = true,
+          progress = TaskProgress(done = 0, of = 0),
+          kinds = emptyList(),
+        ),
+        widthClass = WidthClass.Medium,
+        width = 750.dp,
+      )
+      val titleLeft = onNodeWithText("Importing a Tavo backup").getUnclippedBoundsInRoot().left
+      assertEquals(16.dp, titleLeft)
+    }
+    runComposeUiTest {
+      setTavoImport(
+        TavoBackupImportState.Finished(
+          fileName = "broken.tbk",
+          outcome = TavoBackupImportOutcome.Failed(TavoBackupProblem.Damaged),
+        ),
+        widthClass = WidthClass.Medium,
+        width = 750.dp,
+      )
+      val titleLeft = onNodeWithText("Tavo backup not imported").getUnclippedBoundsInRoot().left
+      assertEquals(16.dp, titleLeft)
+    }
+  }
+
+  @Test
+  fun resultSegmentsRunToTheEdgesWithGutterAndDetailPanePadding() {
+    val report = TavoBackupImportReport(
+      imported = listOf(TavoImportedItem("Alba", TavoItemKind.Persona, Uuid.random(), TavoImportedDetail.New)),
+      skipped = listOf(TavoSkippedItem("Bram", TavoItemKind.Persona, TavoSkipReason.AlreadyInLibrary)),
+      failed = listOf(TavoFailedItem("Cora", TavoItemKind.Character, TavoItemFailure.Damaged)),
+    )
+    runComposeUiTest {
+      setResult(report, WidthClass.Compact, width = 320.dp)
+      val viewport = onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.HorizontalScrollAxisRange))
+        .getUnclippedBoundsInRoot()
+      val startTrack = onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.SelectableGroup))
+        .getUnclippedBoundsInRoot()
+      assertEquals(0.dp, viewport.left)
+      assertEquals(320.dp, viewport.right)
+      assertEquals(16.dp, startTrack.left - viewport.left)
+      onNodeWithText("Failed 1").performClick()
+      waitForIdle()
+      val endTrack = onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.SelectableGroup))
+        .getBoundsInRoot()
+      assertEquals(16.dp, viewport.right - endTrack.right)
+    }
+    runComposeUiTest {
+      val detailColumnInset = (1000.dp - DetailMaxWidth) / 2
+      setResult(report, WidthClass.Expanded, width = 1000.dp, detailColumnInset = detailColumnInset)
+      val expectedInset = detailColumnInset + 20.dp
+      val viewport = onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.HorizontalScrollAxisRange))
+        .getUnclippedBoundsInRoot()
+      val track = onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.SelectableGroup))
+        .getUnclippedBoundsInRoot()
+      assertEquals(0.dp, viewport.left)
+      assertEquals(1000.dp, viewport.right)
+      assertEquals(expectedInset, track.left - viewport.left)
+      assertEquals(expectedInset, viewport.right - track.right)
+    }
+  }
+
   private fun assertUnwrappedRowHeights(widthClass: WidthClass, headerToChatTop: Dp) {
     val importedReport = TavoBackupImportReport(
       imported = listOf(
@@ -322,22 +394,25 @@ class TavoImportUiTest {
     state: TavoBackupImportState,
     widthClass: WidthClass = WidthClass.Compact,
     width: Dp? = null,
+    detailColumnInset: Dp = 0.dp,
   ) {
     setContent {
       GlorianaTheme(widthClass) {
-        val content: @Composable () -> Unit = {
-          TavoImportContent(
-            state = TavoImportUiState(
-              importState = state,
-              backgroundRefused = false,
-              otherImportRunning = false,
-            ),
-            onBack = {},
-            onPickFile = {},
-            onAnswer = {},
-          )
+        CompositionLocalProvider(LocalDetailColumnInset provides detailColumnInset) {
+          val content: @Composable () -> Unit = {
+            TavoImportContent(
+              state = TavoImportUiState(
+                importState = state,
+                backgroundRefused = false,
+                otherImportRunning = false,
+              ),
+              onBack = {},
+              onPickFile = {},
+              onAnswer = {},
+            )
+          }
+          if (width == null) content() else Box(Modifier.width(width)) { content() }
         }
-        if (width == null) content() else Box(Modifier.width(width)) { content() }
       }
     }
   }
@@ -347,10 +422,12 @@ class TavoImportUiTest {
     widthClass: WidthClass = WidthClass.Compact,
     fileName: String = "rows.tbk",
     width: Dp? = null,
+    detailColumnInset: Dp = 0.dp,
   ) = setTavoImport(
     TavoBackupImportState.Finished(fileName, TavoBackupImportOutcome.Completed(report)),
     widthClass,
     width,
+    detailColumnInset,
   )
 
   private fun assertFileFailure(coordinator: TavoImportCoordinator, file: Path, expectedText: String) {

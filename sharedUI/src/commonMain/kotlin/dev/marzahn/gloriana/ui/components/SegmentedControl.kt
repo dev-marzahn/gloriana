@@ -35,6 +35,7 @@ import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import dev.marzahn.gloriana.ui.theme.GlorianaIndication
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
@@ -66,13 +67,13 @@ internal data class HorizontalSpan(val start: Int, val width: Int) {
 private data class MeasuredTrack(
   val spans: List<HorizontalSpan>,
   val contentWidth: Int,
-  val trackInsetPx: Int,
+  val contentOffsetPx: Int,
 )
 
 private data class TrackSnapshot(
   val spans: List<HorizontalSpan>,
   val contentWidth: Int,
-  val trackInsetPx: Int,
+  val contentOffsetPx: Int,
   val viewportWidth: Int,
 )
 
@@ -118,7 +119,7 @@ private class StateScrollDriver(
   private fun targetFor(snapshot: TrackSnapshot, selectedIndex: Int): Int? {
     if (selectedIndex !in snapshot.spans.indices) return null
     val raw = snapshot.spans[selectedIndex]
-    val segment = HorizontalSpan(snapshot.trackInsetPx + raw.start, raw.width)
+    val segment = HorizontalSpan(snapshot.contentOffsetPx + raw.start, raw.width)
     val desiredStart = if (selectedIndex == 0) 0 else (segment.start - peekPx).coerceAtLeast(0)
     val desiredEnd = if (selectedIndex == snapshot.spans.lastIndex) {
       snapshot.contentWidth
@@ -201,8 +202,8 @@ private class TrackState<T> {
   fun currentPillSpan(selectedIndex: Int): HorizontalSpan? =
     pill.currentSpan(measured?.spans?.getOrNull(selectedIndex))
 
-  fun recordTrack(spans: List<HorizontalSpan>, contentWidth: Int, trackInsetPx: Int) {
-    measured = MeasuredTrack(spans, contentWidth, trackInsetPx)
+  fun recordTrack(spans: List<HorizontalSpan>, contentWidth: Int, contentOffsetPx: Int) {
+    measured = MeasuredTrack(spans, contentWidth, contentOffsetPx)
   }
 
   fun publishModifier(
@@ -225,7 +226,7 @@ private class TrackState<T> {
   ) {
     val track = measured ?: return
     if (viewportWidth <= 0 || track.spans.size != expectedCount) return
-    val snapshot = TrackSnapshot(track.spans, track.contentWidth, track.trackInsetPx, viewportWidth)
+    val snapshot = TrackSnapshot(track.spans, track.contentWidth, track.contentOffsetPx, viewportWidth)
     scrollDriver.snapInitial(snapshot, selectedIndex)
     _snapshots.value = snapshot
   }
@@ -251,6 +252,7 @@ fun <T> SegmentedControl(
   width: SegmentWidth = SegmentWidth.Scrolling,
   enabled: Boolean = true,
   scrollState: ScrollState? = null,
+  edgePadding: Dp = 0.dp,
 ) {
   when (width) {
     SegmentWidth.Filling -> FixedSegmentedControl(segments, selected, onSelect, enabled, modifier.fillMaxWidth())
@@ -261,6 +263,7 @@ fun <T> SegmentedControl(
       fillWhereItFits = false,
       enabled = enabled,
       scroll = scrollState ?: rememberScrollState(),
+      edgePadding = edgePadding,
       modifier = modifier,
     )
     SegmentWidth.FillingWhereItFits -> ScrollingSegmentedControl(
@@ -270,6 +273,7 @@ fun <T> SegmentedControl(
       fillWhereItFits = true,
       enabled = enabled,
       scroll = scrollState ?: rememberScrollState(),
+      edgePadding = edgePadding,
       modifier = modifier,
     )
   }
@@ -293,6 +297,7 @@ private fun <T> FixedSegmentedControl(
     onSelect = onSelect,
     width = SegmentWidth.Filling,
     state = state,
+    edgePadding = 0.dp,
     modifier = modifier.then(state.publishModifier(segments.size, selectedIndex, NoOpScrollDriver)),
   )
 }
@@ -305,6 +310,7 @@ private fun <T> ScrollingSegmentedControl(
   fillWhereItFits: Boolean,
   enabled: Boolean,
   scroll: ScrollState,
+  edgePadding: Dp,
   modifier: Modifier = Modifier,
 ) {
   val state = remember { TrackState<T>() }
@@ -316,20 +322,16 @@ private fun <T> ScrollingSegmentedControl(
     .fillMaxWidth()
     .then(state.publishModifier(segments.size, selectedIndex, scrollDriver))
     .horizontalScroll(scroll)
-  if (fillWhereItFits) {
+  Box(modifier.then(scrollModifier), propagateMinConstraints = fillWhereItFits) {
     SegmentedTrack(
       segments = segments,
       selectedIndex = selectedIndex,
       enabled = enabled,
       onSelect = onSelect,
-      width = SegmentWidth.FillingWhereItFits,
+      width = if (fillWhereItFits) SegmentWidth.FillingWhereItFits else SegmentWidth.Scrolling,
       state = state,
-      modifier = modifier.then(scrollModifier),
+      edgePadding = edgePadding,
     )
-  } else {
-    Box(modifier.then(scrollModifier)) {
-      SegmentedTrack(segments, selectedIndex, enabled, onSelect, SegmentWidth.Scrolling, state)
-    }
   }
 }
 
@@ -360,6 +362,7 @@ private fun <T> SegmentedTrack(
   onSelect: (T) -> Unit,
   width: SegmentWidth,
   state: TrackState<T>,
+  edgePadding: Dp,
   modifier: Modifier = Modifier,
 ) {
   val pillShape = RoundedCornerShape(GlorianaTheme.shapes.controlRadius - TrackInset)
@@ -394,17 +397,18 @@ private fun <T> SegmentedTrack(
       }
     },
     modifier = modifier
+      .padding(horizontal = edgePadding)
+      .selectableGroup()
       .background(GlorianaTheme.colors.surface2, GlorianaTheme.shapes.control)
-      .padding(TrackInset)
-      .selectableGroup(),
+      .padding(TrackInset),
   ) { measurables, constraints ->
     val segmentPlaceables = measureSegments(measurables.drop(1), width, constraints)
     val spans = computeSpans(segmentPlaceables)
     val totalWidth = maxOf(spans.lastOrNull()?.end ?: 0, constraints.minWidth)
     val rowHeight = segmentPlaceables.maxOfOrNull { it.height } ?: 0
     val pillHeight = drawnSegmentHeight(segmentPlaceables, rowHeight)
-    val trackInsetPx = TrackInset.roundToPx()
-    state.recordTrack(spans, totalWidth + 2 * trackInsetPx, trackInsetPx)
+    val contentOffsetPx = edgePadding.roundToPx() + TrackInset.roundToPx()
+    state.recordTrack(spans, totalWidth + 2 * contentOffsetPx, contentOffsetPx)
     val pillContainer = measurables.first().measure(Constraints.fixed(totalWidth, pillHeight))
     layout(totalWidth, rowHeight) {
       pillContainer.placeRelative(0, (rowHeight - pillHeight) / 2)

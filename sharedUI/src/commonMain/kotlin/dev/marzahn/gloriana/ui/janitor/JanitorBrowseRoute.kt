@@ -1,11 +1,11 @@
 package dev.marzahn.gloriana.ui.janitor
 
 import androidx.compose.runtime.Composable
-import androidx.navigation3.runtime.NavKey
 import dev.marzahn.gloriana.ui.characters.CharacterRoute
 import dev.marzahn.gloriana.ui.connections.openPassphraseSettings
 import dev.marzahn.gloriana.ui.janitor.signin.JanitorSignInScreen
 import dev.marzahn.gloriana.ui.navigation.Destination
+import dev.marzahn.gloriana.ui.navigation.FullWidthDetailRoute
 import dev.marzahn.gloriana.ui.navigation.LibraryKind
 import dev.marzahn.gloriana.ui.navigation.LocalShellNavigator
 import dev.marzahn.gloriana.ui.navigation.ShellNavigator
@@ -16,7 +16,7 @@ import kotlinx.serialization.Serializable
 import kotlin.uuid.Uuid
 
 @Serializable
-data object JanitorBrowseRoute : NavKey
+data object JanitorBrowseRoute : FullWidthDetailRoute
 
 @Serializable
 data object JanitorSignInRoute : WideDialogRoute
