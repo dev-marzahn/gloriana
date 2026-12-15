@@ -2,7 +2,6 @@ package dev.marzahn.gloriana.ui.lorebooks
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
@@ -17,13 +16,10 @@ import androidx.compose.ui.test.isSelected
 import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.navigationevent.NavigationEventInput
-import androidx.navigationevent.compose.LocalNavigationEventDispatcherOwner
 import dev.marzahn.gloriana.logic.lorebook.EntryPosition
 import dev.marzahn.gloriana.logic.lorebook.Lorebook
 import dev.marzahn.gloriana.logic.lorebook.LorebookEntry
@@ -63,11 +59,17 @@ import dev.marzahn.gloriana.ui.resources.save_changes_first
 import dev.marzahn.gloriana.ui.resources.saving
 import dev.marzahn.gloriana.ui.resources.snack_deleted
 import dev.marzahn.gloriana.ui.resources.snack_saved
+import dev.marzahn.gloriana.ui.testing.BackInput
+import dev.marzahn.gloriana.ui.testing.InstallBackInput
 import dev.marzahn.gloriana.ui.testing.LiveLibrary
 import dev.marzahn.gloriana.ui.testing.inDetailHeader
+import dev.marzahn.gloriana.ui.testing.pressBack
+import dev.marzahn.gloriana.ui.testing.tap
+import dev.marzahn.gloriana.ui.testing.tapDestination
+import dev.marzahn.gloriana.ui.testing.tapScrolled
+import dev.marzahn.gloriana.ui.testing.text
+import dev.marzahn.gloriana.ui.testing.waitFor
 import kotlinx.coroutines.runBlocking
-import org.jetbrains.compose.resources.StringResource
-import org.jetbrains.compose.resources.getString
 import kotlin.test.Test
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
@@ -79,10 +81,6 @@ private const val WAIT_MILLIS = 10_000L
 
 @OptIn(ExperimentalTestApi::class)
 class LorebookPageFlowsTest {
-  private class BackInput : NavigationEventInput() {
-    fun back() = dispatchOnBackCompleted()
-  }
-
   private val backInput = BackInput()
 
   private val harbor = Lorebook(
@@ -98,27 +96,8 @@ class LorebookPageFlowsTest {
     ),
   )
 
-  private fun text(key: StringResource, vararg args: Any) = runBlocking { getString(key, *args) }
-
   private fun LiveLibrary.stored(lorebook: Lorebook) =
     assertIs<LorebookSaveResult.Saved>(runBlocking { koin.get<LorebookRepository>().create(lorebook) })
-
-  private fun ComposeUiTest.tap(matcher: SemanticsMatcher) {
-    waitFor(matcher)
-    onAllNodes(matcher).onFirst().performClick()
-  }
-
-  private fun ComposeUiTest.tapOnPage(key: StringResource) {
-    val matcher = hasText(text(key)) and hasClickAction()
-    waitFor(matcher)
-    onAllNodes(matcher).onFirst().performScrollTo().performClick()
-  }
-
-  private fun ComposeUiTest.tap(key: StringResource) = tap(hasText(text(key)) and hasClickAction())
-
-  private fun ComposeUiTest.waitFor(matcher: SemanticsMatcher) {
-    waitUntil(timeoutMillis = WAIT_MILLIS) { onAllNodes(matcher).fetchSemanticsNodes().isNotEmpty() }
-  }
 
   private fun ComposeUiTest.waitForNone(matcher: SemanticsMatcher) {
     waitUntil(timeoutMillis = WAIT_MILLIS) { onAllNodes(matcher).fetchSemanticsNodes().isEmpty() }
@@ -129,13 +108,11 @@ class LorebookPageFlowsTest {
 
   private fun ComposeUiTest.openLorebooks(library: LiveLibrary, width: Dp = PHONE) {
     setContent {
-      val dispatcher = checkNotNull(LocalNavigationEventDispatcherOwner.current).navigationEventDispatcher
-      remember { dispatcher.addInput(backInput) }
+      InstallBackInput(backInput)
       library.Show { Box(Modifier.size(width, 900.dp)) { App() } }
     }
-    val destination = text(Res.string.destination_library)
-    tap((hasText(destination) or hasContentDescription(destination)) and hasClickAction())
-    tap(hasText(text(Res.string.library_kind_lorebooks)) and hasClickAction())
+    tapDestination(Res.string.destination_library)
+    tap(Res.string.library_kind_lorebooks)
   }
 
   private fun ComposeUiTest.openHarbor(library: LiveLibrary, width: Dp = PHONE) {
@@ -163,7 +140,7 @@ class LorebookPageFlowsTest {
     waitFor(hasText(text(Res.string.not_saved_yet)))
   }
 
-  private fun ComposeUiTest.back() = runOnIdle { backInput.back() }
+  private fun ComposeUiTest.back() = pressBack(backInput)
 
   @Test
   fun `Create pushes a new Lorebook's page`() = runComposeUiTest {
@@ -363,7 +340,7 @@ class LorebookPageFlowsTest {
   fun `Add an entry pushes the entry's page, and going back keeps the entry without asking`() = runComposeUiTest {
     LiveLibrary.use { live ->
       openHarbor(live)
-      tapOnPage(Res.string.lorebook_add_entry)
+      tapScrolled(Res.string.lorebook_add_entry)
 
       waitFor(hasText(text(Res.string.lorebook_entry_new)))
       none(hasText(text(Res.string.lorebook_add_entry)))
@@ -372,6 +349,22 @@ class LorebookPageFlowsTest {
       waitFor(hasText(text(Res.string.lorebook_add_entry)))
       none(hasText(text(Res.string.discard_title)))
       waitFor(hasText(text(Res.string.lorebook_entry_unnamed)))
+    }
+  }
+
+  @Test
+  fun `returning from a new entry does not refocus Name on a new Lorebook`() = runComposeUiTest {
+    LiveLibrary.use { live ->
+      startCreating(live)
+      waitFor(hasSetTextAction() and isFocused())
+
+      tapScrolled(Res.string.lorebook_add_entry)
+      waitFor(hasText(text(Res.string.lorebook_entry_new)))
+      back()
+
+      waitFor(hasText(text(Res.string.lorebook_add_entry)))
+      waitFor(hasText(text(Res.string.lorebook_entry_unnamed)))
+      assertTrue(onAllNodes(hasSetTextAction() and isFocused()).fetchSemanticsNodes().isEmpty())
     }
   }
 }

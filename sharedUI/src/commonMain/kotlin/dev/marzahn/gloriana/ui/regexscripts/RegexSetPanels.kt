@@ -106,7 +106,6 @@ class RegexSetEditing(
 
 @Composable
 internal fun RegexSetPanels(page: RegexSetPageState.Shown, editing: RegexSetEditing) {
-  if (page.stored == null) LaunchedEffect(editing.nameFocus) { editing.nameFocus.requestFocus() }
   Column(verticalArrangement = Arrangement.spacedBy(GlorianaTheme.spacing.s24)) {
     SetInfoPanel(page, editing)
     ReplacementsPanel(page, editing)

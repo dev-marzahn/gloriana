@@ -3,7 +3,6 @@ package dev.marzahn.gloriana.ui.personas
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.key.Key
@@ -26,8 +25,6 @@ import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
-import androidx.navigationevent.NavigationEventInput
-import androidx.navigationevent.compose.LocalNavigationEventDispatcherOwner
 import dev.marzahn.gloriana.logic.personas.PersonaWritePoint
 import dev.marzahn.gloriana.ui.App
 import dev.marzahn.gloriana.ui.resources.Res
@@ -44,7 +41,9 @@ import dev.marzahn.gloriana.ui.resources.reorder_move_row
 import dev.marzahn.gloriana.ui.resources.reorder_not_moved
 import dev.marzahn.gloriana.ui.resources.reorder_not_moved_storage
 import dev.marzahn.gloriana.ui.resources.reorder_step
+import dev.marzahn.gloriana.ui.testing.BackInput
 import dev.marzahn.gloriana.ui.testing.DesktopWindow
+import dev.marzahn.gloriana.ui.testing.InstallBackInput
 import dev.marzahn.gloriana.ui.testing.LiveLibrary
 import dev.marzahn.gloriana.ui.testing.withDesktopWindow
 import kotlinx.coroutines.runBlocking
@@ -65,16 +64,11 @@ private val WINDOW_HEIGHT = 900.dp
 
 @OptIn(ExperimentalTestApi::class)
 class PersonaReorderTest {
-  private class BackInput : NavigationEventInput() {
-    fun back() = dispatchOnBackCompleted()
-  }
-
   private val backInput = BackInput()
 
   private suspend fun ComposeUiTest.openPersonas(library: LiveLibrary, width: Dp = EXPANDED_WIDTH) {
     setContent {
-      val dispatcher = checkNotNull(LocalNavigationEventDispatcherOwner.current).navigationEventDispatcher
-      remember { dispatcher.addInput(backInput) }
+      InstallBackInput(backInput)
       library.Show { Box(Modifier.size(width, WINDOW_HEIGHT)) { App() } }
     }
     tapLibrary()

@@ -7,6 +7,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.Dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.marzahn.gloriana.logic.lorebook.ListedLorebook
 import dev.marzahn.gloriana.logic.storage.IdFactory
@@ -79,7 +80,7 @@ private val StoredLorebookRows = StoredRows(
 }
 
 @Composable
-fun LorebooksLibrary(kindPicker: @Composable () -> Unit, modifier: Modifier = Modifier) {
+fun LorebooksLibrary(kindPicker: @Composable (edgePadding: Dp) -> Unit, modifier: Modifier = Modifier) {
   val viewModel: LorebooksViewModel = koinViewModel()
   val listing by viewModel.listing.collectAsStateWithLifecycle()
   val navigator = LocalShellNavigator.current
@@ -111,7 +112,7 @@ internal fun LorebooksContent(
   listing: Listing<ListedLorebook>,
   actions: LorebooksActions,
   shown: RowsShown,
-  kindPicker: @Composable () -> Unit,
+  kindPicker: @Composable (edgePadding: Dp) -> Unit,
   modifier: Modifier = Modifier,
   focus: DeleteFocus = DeleteFocus(null) {},
   exports: Map<Uuid, ExportState> = emptyMap(),

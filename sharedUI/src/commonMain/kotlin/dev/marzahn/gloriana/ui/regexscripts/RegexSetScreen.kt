@@ -33,6 +33,7 @@ import dev.marzahn.gloriana.ui.components.boldThenPlain
 import dev.marzahn.gloriana.ui.files.FileChoice
 import dev.marzahn.gloriana.ui.files.rememberFilePicker
 import dev.marzahn.gloriana.ui.files.rememberFileSaver
+import dev.marzahn.gloriana.ui.itempages.FocusOnceWhenNew
 import dev.marzahn.gloriana.ui.itempages.ItemPageEffects
 import dev.marzahn.gloriana.ui.itempages.NewItemLeaveCopy
 import dev.marzahn.gloriana.ui.itempages.NewItemMessage
@@ -105,7 +106,7 @@ internal fun rememberRegexSetPage(route: RegexSetPart): RegexSetViewModel {
 }
 
 private fun RegexSetPageState.Shown.lacksPartOf(route: RegexSetPart): Boolean =
-  route is RegexReplacementRoute && !route.isNew && draft.scripts.none { it.id == route.scriptId }
+  route is RegexReplacementRoute && draft.scripts.none { it.id == route.scriptId }
 
 @Composable
 internal fun RegexSetSaveButton(page: RegexSetPageState.Shown, onSave: () -> Unit) {
@@ -182,6 +183,7 @@ internal fun RegexSetPageContent(
   from: RegexSetPageFrom = (state as? RegexSetPageState.Shown)?.route?.from ?: RegexSetPageFrom.Library,
   nameFocus: FocusRequester = remember { FocusRequester() },
 ) {
+  FocusOnceWhenNew(state.isNew, nameFocus)
   DetailPage(PageBack(stringResource(from.backLabel), actions.onBack), modifier) {
     when (state) {
       RegexSetPageState.Loading, RegexSetPageState.Gone -> DetailSkeleton(SkeletonHeader.Tile, buttons = 1)

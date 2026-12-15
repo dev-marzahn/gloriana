@@ -55,6 +55,8 @@ sealed interface LorebookIntent {
 }
 
 sealed interface LorebookPageState {
+  val isNew: Boolean get() = this is Shown && stored == null
+
   data object Loading : LorebookPageState
 
   data object CouldNotLoad : LorebookPageState

@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ComposeUiTest
@@ -24,8 +23,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.entryProvider
-import androidx.navigationevent.NavigationEventInput
-import androidx.navigationevent.compose.LocalNavigationEventDispatcherOwner
 import dev.marzahn.gloriana.ui.chats.ChatsActions
 import dev.marzahn.gloriana.ui.chats.ChatsContent
 import dev.marzahn.gloriana.ui.chats.ChatsRoute
@@ -61,6 +58,8 @@ import dev.marzahn.gloriana.ui.settings.SettingsActions
 import dev.marzahn.gloriana.ui.settings.SettingsContent
 import dev.marzahn.gloriana.ui.settings.SettingsRoute
 import dev.marzahn.gloriana.ui.settings.SettingsState
+import dev.marzahn.gloriana.ui.testing.BackInput
+import dev.marzahn.gloriana.ui.testing.InstallBackInput
 import dev.marzahn.gloriana.ui.testing.rememberUnstoredMoves
 import kotlinx.coroutines.flow.MutableSharedFlow
 import org.jetbrains.compose.resources.getString
@@ -74,10 +73,6 @@ private val WindowHeight = 700.dp
 @OptIn(ExperimentalTestApi::class)
 class ShellTest {
   private data object Pushed : NavKey
-
-  private class BackInput : NavigationEventInput() {
-    fun back() = dispatchOnBackCompleted()
-  }
 
   private class ReorderingSettings {
     lateinit var list: ReorderableList
@@ -112,8 +107,7 @@ class ShellTest {
   ): Harness {
     val harness = Harness(BackInput())
     setContent {
-      val dispatcher = LocalNavigationEventDispatcherOwner.current!!.navigationEventDispatcher
-      remember { dispatcher.addInput(harness.back) }
+      InstallBackInput(harness.back)
       harness.navigator = rememberShellNavigator(Destination.Library)
       Box(Modifier.size(width, WindowHeight)) {
         GlorianaApp(

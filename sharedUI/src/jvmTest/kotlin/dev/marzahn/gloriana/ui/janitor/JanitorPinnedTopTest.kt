@@ -10,7 +10,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
@@ -18,8 +21,10 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.getBoundsInRoot
+import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -34,6 +39,8 @@ import androidx.compose.ui.test.requestFocus
 import androidx.compose.ui.test.swipeDown
 import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.test.v2.runComposeUiTest
+import androidx.compose.ui.test.v2.runSkikoComposeUiTest
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.height
@@ -43,12 +50,17 @@ import dev.marzahn.gloriana.logic.janitor.JanitorResult
 import dev.marzahn.gloriana.logic.testing.LocalHttpStubServer
 import dev.marzahn.gloriana.logic.testing.RecordedHttpRequest
 import dev.marzahn.gloriana.logic.testing.StubHttpResponse
+import dev.marzahn.gloriana.ui.messages.AppMessage
 import dev.marzahn.gloriana.ui.navigation.Destination
+import dev.marzahn.gloriana.ui.navigation.DetailMaxWidth
+import dev.marzahn.gloriana.ui.navigation.LocalDetailColumnInset
 import dev.marzahn.gloriana.ui.navigation.LocalSafeArea
 import dev.marzahn.gloriana.ui.navigation.LocalShellNavigator
+import dev.marzahn.gloriana.ui.navigation.WORKBENCH_DETAIL_PANE_TAG
 import dev.marzahn.gloriana.ui.navigation.rememberShellNavigator
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.all_characters
+import dev.marzahn.gloriana.ui.resources.janitor_list_following
 import dev.marzahn.gloriana.ui.resources.janitor_list_trending_24h
 import dev.marzahn.gloriana.ui.resources.janitor_more
 import dev.marzahn.gloriana.ui.resources.janitor_search_action
@@ -63,6 +75,7 @@ import kotlin.math.abs
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
+import kotlin.uuid.Uuid
 
 @OptIn(ExperimentalTestApi::class)
 class JanitorPinnedTopTest {
@@ -329,6 +342,146 @@ class JanitorPinnedTopTest {
         onNode(hasSetTextAction()).assertIsDisplayed().assertIsFocused()
       }
     }
+  }
+
+  @Test
+  fun detailPaneListStripRunsToPaneEdgesWithColumnPlusGutterPadding() =
+    runSkikoComposeUiTest(Size(1400f, 800f), Density(1f)) {
+      LocalHttpStubServer(::manyItemsResponse).use { server ->
+        LiveLibrary.use(extraModule = janitorTestModule(server.baseUrl)) { library ->
+          val navigator = showJanitorLibrary(library, width = 1400.dp, height = 800.dp)
+          runOnIdle { navigator.openJanitorBrowse() }
+          waitForJanitorText("Trending24h 1")
+          waitForIdle()
+
+          val pane = onNodeWithTag(WORKBENCH_DETAIL_PANE_TAG).getBoundsInRoot()
+          val paneWidth = pane.right - pane.left
+          assertTrue(paneWidth > DetailMaxWidth, "Detail pane should exceed 700 dp column, got $paneWidth")
+          val expectedInset = (paneWidth - DetailMaxWidth) / 2 + 20.dp
+
+          val trending = getString(Res.string.janitor_list_trending_24h)
+          val viewport = onNode(
+            SemanticsMatcher.keyIsDefined(SemanticsProperties.HorizontalScrollAxisRange) and
+              hasAnyDescendant(hasText(trending)),
+          ).getBoundsInRoot()
+          val track = onNode(
+            SemanticsMatcher.keyIsDefined(SemanticsProperties.SelectableGroup) and
+              hasAnyDescendant(hasText(trending)),
+          ).getBoundsInRoot()
+          val searchField = onNode(hasSetTextAction()).getBoundsInRoot()
+
+          assertDpNear(pane.left, viewport.left, "detail pane viewport start")
+          assertDpNear(pane.right, viewport.right, "detail pane viewport end")
+          assertDpNear(expectedInset, track.left - pane.left, "detail pane start content padding")
+          assertDpNear(searchField.left, track.left, "track aligns with search field")
+        }
+      }
+    }
+
+  @Test
+  fun detailPaneOverflowingStripEndsAtColumnPlusGutterPadding() = runComposeUiTest {
+    var selected by mutableStateOf(JanitorList.Trending24h)
+    setContent {
+      val base = LocalDensity.current
+      CompositionLocalProvider(
+        LocalDensity provides Density(base.density, fontScale = 2f),
+        LocalDetailColumnInset provides (1000.dp - DetailMaxWidth) / 2,
+        LocalShellNavigator provides rememberShellNavigator(Destination.Library),
+        LocalSafeArea provides WindowInsets(0),
+      ) {
+        GlorianaTheme(widthClass = WidthClass.Expanded) {
+          val searchFocus = remember { FocusRequester() }
+          Box(Modifier.size(1000.dp, 800.dp)) {
+            JanitorBrowseContent(
+              state = JanitorBrowseState(
+                auth = JanitorAuthStatus.SignedIn,
+                selectedList = selected,
+                feed = JanitorFeedState.Loaded(emptyList(), page = 1, hasMore = false, reachedPaginationLimit = false),
+              ),
+              browseNotice = null,
+              searchFocus = searchFocus,
+              fetchAvatar = { null },
+              onBack = {},
+              onSignIn = {},
+              onIntent = { intent ->
+                if (intent is JanitorBrowseIntent.SelectList) selected = intent.list
+              },
+            )
+          }
+        }
+      }
+    }
+    waitForIdle()
+
+    val expectedInset = (1000.dp - DetailMaxWidth) / 2 + 20.dp
+    val trending = getString(Res.string.janitor_list_trending_24h)
+    val viewport = onNode(
+      SemanticsMatcher.keyIsDefined(SemanticsProperties.HorizontalScrollAxisRange) and
+        hasAnyDescendant(hasText(trending)),
+    ).getBoundsInRoot()
+    val startTrack = onNode(
+      SemanticsMatcher.keyIsDefined(SemanticsProperties.SelectableGroup) and
+        hasAnyDescendant(hasText(trending)),
+    ).getBoundsInRoot()
+
+    assertDpNear(0.dp, viewport.left, "pane left")
+    assertDpNear(1000.dp, viewport.right, "pane right")
+    assertDpNear(expectedInset, startTrack.left, "start content padding")
+    assertDpNear(1000.dp, startTrack.right, "overflows to pane right edge")
+
+    runOnIdle { selected = JanitorList.Following }
+    waitForIdle()
+
+    val endTrack = onNode(
+      SemanticsMatcher.keyIsDefined(SemanticsProperties.SelectableGroup) and
+        hasAnyDescendant(hasText(trending)),
+    ).getBoundsInRoot()
+    assertDpNear(expectedInset, 1000.dp - endTrack.right, "end content padding")
+    assertTrue(endTrack.left < startTrack.left, "strip scrolled left to reveal end padding")
+  }
+
+  @Test
+  fun mediumWidthBrowseNoticeIsNotCappedAtDetailMaxWidth() = runComposeUiTest {
+    setContent {
+      GlorianaTheme(widthClass = WidthClass.Medium) {
+        CompositionLocalProvider(
+          LocalShellNavigator provides rememberShellNavigator(Destination.Library),
+          LocalSafeArea provides WindowInsets(0),
+        ) {
+          val searchFocus = remember { FocusRequester() }
+          Box(Modifier.size(750.dp, 600.dp)) {
+            JanitorBrowseContent(
+              state = JanitorBrowseState(
+                auth = JanitorAuthStatus.SignedIn,
+                selectedList = JanitorList.Trending24h,
+                feed = JanitorFeedState.Loaded(
+                  items = emptyList(),
+                  page = 1,
+                  hasMore = false,
+                  reachedPaginationLimit = false,
+                ),
+              ),
+              browseNotice = JanitorNotice(Uuid.random(), AppMessage("Imported to your Library")),
+              searchFocus = searchFocus,
+              fetchAvatar = { null },
+              onBack = {},
+              onSignIn = {},
+              onIntent = {},
+            )
+          }
+        }
+      }
+    }
+    waitUntil(timeoutMillis = JANITOR_TEST_WAIT_MILLIS) {
+      onAllNodesWithText("Imported to your Library").fetchSemanticsNodes().isNotEmpty()
+    }
+    val titleLeft = onNodeWithText(getString(Res.string.janitor_title)).getBoundsInRoot().left
+    val snackbar = onNodeWithText("Imported to your Library").getBoundsInRoot()
+    assertDpNear(16.dp, titleLeft, "medium title on gutter")
+    assertTrue(
+      snackbar.left < 40.dp,
+      "medium notice should start near the gutter, not centred in a 700 dp column (got ${snackbar.left})",
+    )
   }
 
   private fun ComposeUiTest.assertSingleHeading() {
