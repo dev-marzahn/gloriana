@@ -75,4 +75,7 @@ internal interface PersonaDao : LibraryRows, SearchableItemTable {
 
   @Query("SELECT id FROM $PERSONAS_TABLE WHERE favourite = 1")
   override fun observeFavouriteIds(): Flow<List<Uuid>>
+
+  @Query("SELECT * FROM $PERSONAS_TABLE WHERE id IN (:ids)")
+  suspend fun byIds(ids: List<Uuid>): List<PersonaEntity>
 }

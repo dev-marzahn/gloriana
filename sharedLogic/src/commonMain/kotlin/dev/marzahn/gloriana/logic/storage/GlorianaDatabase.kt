@@ -11,6 +11,7 @@ import dev.marzahn.gloriana.logic.characters.storage.CharacterAssetEntity
 import dev.marzahn.gloriana.logic.characters.storage.CharacterChildDao
 import dev.marzahn.gloriana.logic.characters.storage.CharacterDao
 import dev.marzahn.gloriana.logic.characters.storage.CharacterEntity
+import dev.marzahn.gloriana.logic.characters.storage.CharacterFtsEntity
 import dev.marzahn.gloriana.logic.characters.storage.CharacterGreetingEntity
 import dev.marzahn.gloriana.logic.chat.storage.AddChats
 import dev.marzahn.gloriana.logic.chat.storage.AddContinuedSwipe
@@ -37,6 +38,7 @@ import dev.marzahn.gloriana.logic.lorebook.storage.LorebookAttachmentEntity
 import dev.marzahn.gloriana.logic.lorebook.storage.LorebookDao
 import dev.marzahn.gloriana.logic.lorebook.storage.LorebookEntity
 import dev.marzahn.gloriana.logic.lorebook.storage.LorebookEntryEntity
+import dev.marzahn.gloriana.logic.lorebook.storage.LorebookFtsEntity
 import dev.marzahn.gloriana.logic.lorebook.storage.LorebookPlacesDao
 import dev.marzahn.gloriana.logic.lorebook.storage.LorebookTimedStateDao
 import dev.marzahn.gloriana.logic.lorebook.storage.LorebookTimedStateEntity
@@ -44,6 +46,7 @@ import dev.marzahn.gloriana.logic.personas.storage.AddPersonaAvatar
 import dev.marzahn.gloriana.logic.personas.storage.AddPersonas
 import dev.marzahn.gloriana.logic.personas.storage.PersonaDao
 import dev.marzahn.gloriana.logic.personas.storage.PersonaEntity
+import dev.marzahn.gloriana.logic.personas.storage.PersonaFtsEntity
 import dev.marzahn.gloriana.logic.presets.storage.AddPresets
 import dev.marzahn.gloriana.logic.presets.storage.PresetDao
 import dev.marzahn.gloriana.logic.presets.storage.PresetEntity
@@ -60,6 +63,7 @@ import dev.marzahn.gloriana.logic.rendering.storage.ChatScriptsAllowedEntity
 import dev.marzahn.gloriana.logic.rendering.storage.ChatTierOverrideEntity
 import dev.marzahn.gloriana.logic.rendering.storage.MessageTierOverrideEntity
 import dev.marzahn.gloriana.logic.rendering.storage.RenderingStorageDao
+import dev.marzahn.gloriana.logic.search.storage.SearchDao
 import dev.marzahn.gloriana.logic.settings.storage.LibrarySettingDao
 import dev.marzahn.gloriana.logic.settings.storage.LibrarySettingEntity
 import dev.marzahn.gloriana.logic.summary.storage.SnippetDao
@@ -76,7 +80,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 
 internal const val DATABASE_FILE_NAME = "library.db"
-internal const val DATABASE_VERSION = 20
+internal const val DATABASE_VERSION = 21
 
 @Database(
   entities = [
@@ -112,6 +116,9 @@ internal const val DATABASE_VERSION = 20
     TagEntity::class,
     ItemTagEntity::class,
     FolderEntity::class,
+    CharacterFtsEntity::class,
+    PersonaFtsEntity::class,
+    LorebookFtsEntity::class,
   ],
   version = DATABASE_VERSION,
 )
@@ -158,6 +165,8 @@ abstract class GlorianaDatabase : RoomDatabase() {
   internal abstract fun tagDao(): TagDao
 
   internal abstract fun folderDao(): FolderDao
+
+  internal abstract fun searchDao(): SearchDao
 }
 
 internal fun GlorianaDatabase.libraryItemTables(): LibraryItemTables =
@@ -184,6 +193,7 @@ internal val migrations: List<Migration> =
     AddRegexTargetConsent,
     ReplaceRegexScriptsWithSets,
     AddTagsFoldersAndFavourites,
+    AddSearchFts,
   )
 
 internal fun RoomDatabase.Builder<GlorianaDatabase>.buildGlorianaDatabase(

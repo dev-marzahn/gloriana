@@ -10,13 +10,17 @@ import dev.marzahn.gloriana.logic.characters.Pronouns
 import dev.marzahn.gloriana.logic.personas.Persona
 import dev.marzahn.gloriana.logic.personas.PersonaFields
 import dev.marzahn.gloriana.logic.storage.EntityType
+import dev.marzahn.gloriana.logic.storage.nameSortKey
 import kotlin.uuid.Uuid
 
 internal const val PERSONAS_TABLE = "personas"
 
 internal val PersonasEntityType = EntityType(PERSONAS_TABLE)
 
-@Entity(tableName = PERSONAS_TABLE, indices = [Index("folderId"), Index("favourite")])
+@Entity(
+  tableName = PERSONAS_TABLE,
+  indices = [Index("nameSortKey", "name", "id"), Index("position"), Index("folderId"), Index("favourite")],
+)
 internal data class PersonaEntity(
   @PrimaryKey val id: Uuid,
   val name: String,
@@ -30,6 +34,7 @@ internal data class PersonaEntity(
   val folderId: Uuid? = null,
   @ColumnInfo(defaultValue = "0") val favourite: Boolean = false,
   @ColumnInfo(defaultValue = "''") val tagsText: String = "",
+  @ColumnInfo(defaultValue = "''") val nameSortKey: String = nameSortKey(name),
 ) {
   val persona: Persona
     get() = Persona(

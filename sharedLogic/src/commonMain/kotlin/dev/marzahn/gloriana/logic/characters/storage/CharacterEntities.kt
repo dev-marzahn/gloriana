@@ -13,6 +13,7 @@ import dev.marzahn.gloriana.logic.characters.CharacterNote
 import dev.marzahn.gloriana.logic.characters.NoteRole
 import dev.marzahn.gloriana.logic.characters.Pronouns
 import dev.marzahn.gloriana.logic.storage.EntityType
+import dev.marzahn.gloriana.logic.storage.nameSortKey
 import kotlin.uuid.Uuid
 
 internal const val CHARACTERS_TABLE = "characters"
@@ -25,7 +26,13 @@ internal val CharacterAssetsEntityType = EntityType(CHARACTER_ASSETS_TABLE)
 
 @Entity(
   tableName = CHARACTERS_TABLE,
-  indices = [Index("importedAt"), Index("nameKey", "creatorKey"), Index("folderId"), Index("favourite")],
+  indices = [
+    Index("importedAt"),
+    Index("nameSortKey", "name", "id"),
+    Index("nameKey", "creatorKey"),
+    Index("folderId"),
+    Index("favourite"),
+  ],
 )
 @TypeConverters(NoteRoleConverters::class)
 internal data class CharacterEntity(
@@ -55,6 +62,7 @@ internal data class CharacterEntity(
   val folderId: Uuid? = null,
   @ColumnInfo(defaultValue = "0") val favourite: Boolean = false,
   @ColumnInfo(defaultValue = "''") val tagsText: String = "",
+  @ColumnInfo(defaultValue = "''") val nameSortKey: String = nameSortKey(name),
 )
 
 internal enum class GreetingKind {

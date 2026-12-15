@@ -105,6 +105,7 @@ kotlin {
 
   sourceSets {
     commonMain.dependencies {
+      api(libs.androidx.paging.common)
       api(libs.koin.core)
       implementation(libs.kotlinx.coroutines.core)
       implementation(libs.kotlinx.serialization.json)
@@ -125,6 +126,7 @@ kotlin {
       implementation(libs.tink)
     }
     jvmTest.dependencies {
+      implementation(libs.androidx.paging.testing)
       implementation(libs.kotlinx.coroutines.test)
       implementation(libs.konsist)
       implementation(libs.androidx.room.testing)

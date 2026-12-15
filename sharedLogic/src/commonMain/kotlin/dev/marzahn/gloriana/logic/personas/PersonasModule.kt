@@ -17,4 +17,5 @@ val personasModule = module {
   single { PersonaPrompts(get()) }
   single { PersonaLookup(get(), get()) }
   single { PersonaImport(get(), get(), get(), get(), get()) }
+  single { PersonaSearch(get(), get()) }
 }
