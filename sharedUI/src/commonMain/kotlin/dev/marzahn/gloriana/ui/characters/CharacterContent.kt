@@ -1,6 +1,7 @@
 package dev.marzahn.gloriana.ui.characters
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -16,11 +17,20 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.text
+import androidx.compose.ui.semantics.toggleableState
+import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.dp
 import dev.marzahn.gloriana.logic.files.PickedFile
+import dev.marzahn.gloriana.logic.tags.TagWithCount
 import dev.marzahn.gloriana.ui.chats.StartChatButton
 import dev.marzahn.gloriana.ui.components.BackButton
 import dev.marzahn.gloriana.ui.components.BackButtonShown
@@ -28,6 +38,7 @@ import dev.marzahn.gloriana.ui.components.ButtonKind
 import dev.marzahn.gloriana.ui.components.DetailHeader
 import dev.marzahn.gloriana.ui.components.FieldInView
 import dev.marzahn.gloriana.ui.components.GlorianaButton
+import dev.marzahn.gloriana.ui.components.GlorianaIconToggle
 import dev.marzahn.gloriana.ui.components.GlorianaMoreMenu
 import dev.marzahn.gloriana.ui.components.ImageLoad
 import dev.marzahn.gloriana.ui.components.MenuItem
@@ -64,7 +75,12 @@ import dev.marzahn.gloriana.ui.resources.delete_unread_failed_detail
 import dev.marzahn.gloriana.ui.resources.export
 import dev.marzahn.gloriana.ui.resources.export_again
 import dev.marzahn.gloriana.ui.resources.exporting
+import dev.marzahn.gloriana.ui.resources.favourite
+import dev.marzahn.gloriana.ui.resources.folder_move_to
 import dev.marzahn.gloriana.ui.resources.ic_delete
+import dev.marzahn.gloriana.ui.resources.ic_drive_file_move
+import dev.marzahn.gloriana.ui.resources.ic_favorite
+import dev.marzahn.gloriana.ui.resources.ic_favorite_filled
 import dev.marzahn.gloriana.ui.resources.ic_file_save_20
 import dev.marzahn.gloriana.ui.resources.more
 import dev.marzahn.gloriana.ui.resources.new_character
@@ -80,6 +96,7 @@ import dev.marzahn.gloriana.ui.resources.save_changes_first
 import dev.marzahn.gloriana.ui.state.SaveFailure
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import dev.marzahn.gloriana.ui.theme.Navigation
+import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 
 private val HeaderAvatar = 56.dp
@@ -103,6 +120,8 @@ class PageActions(
   val onEdit: (CharacterEdit) -> Unit = {},
   val onAddGreeting: (GreetingList) -> Int? = { null },
   val onPickAvatar: (PickedFile) -> Unit = {},
+  val onToggleFavourite: () -> Unit = {},
+  val onMoveToFolder: () -> Unit = {},
 )
 
 class PageFocus(val name: FieldInView = FieldInView(), val depth: FieldInView = FieldInView()) {
@@ -119,6 +138,10 @@ internal fun CharacterContent(
   modifier: Modifier = Modifier,
   from: LibraryPageFrom = LibraryPageFrom.Library,
   focus: PageFocus = remember { PageFocus() },
+  backLabel: String? = null,
+  knownTags: List<TagWithCount> = emptyList(),
+  isFavourite: Boolean = false,
+  favouriteAnnouncement: String? = null,
 ) {
   FocusOnceWhenNew(state.isNew, focus.name.focus)
   val onWorkbench = GlorianaTheme.widthClass.navigation == Navigation.Workbench
@@ -128,15 +151,24 @@ internal fun CharacterContent(
     modifier.fillMaxSize().imePadding().then(viewport.modifier).verticalScroll(scroll).padding(GlorianaTheme.gutter),
   ) {
     val back = from.back(Res.string.all_characters, actions.onBack)
+    val resolvedBackLabel = if (from == LibraryPageFrom.Library && backLabel != null) backLabel else back.label
     if (!onWorkbench || back.shown == BackButtonShown.OnEveryWidth) {
-      BackButton(back.label, back.onBack)
+      BackButton(resolvedBackLabel, back.onBack)
     }
     when (state) {
       CharacterPageState.Loading -> Skeleton { PageSkeleton() }
       is CharacterPageState.CouldNotLoad -> UnreadPageNote(state, actions)
       CharacterPageState.LorebooksNotLoaded -> LorebooksNotLoadedNote(actions.onRetry)
       CharacterPageState.Gone -> Unit
-      is CharacterPageState.Shown -> ShownPage(state, actions, focus, viewport)
+      is CharacterPageState.Shown -> ShownPage(
+        state,
+        actions,
+        focus,
+        viewport,
+        knownTags,
+        isFavourite,
+        favouriteAnnouncement,
+      )
     }
   }
 }
@@ -163,11 +195,14 @@ private fun ShownPage(
   actions: PageActions,
   focus: PageFocus,
   viewport: ScrollViewport,
+  knownTags: List<TagWithCount>,
+  isFavourite: Boolean,
+  favouriteAnnouncement: String?,
 ) {
   val spacing = GlorianaTheme.spacing
   val stored = page.stored
   Column(verticalArrangement = Arrangement.spacedBy(spacing.s16)) {
-    Header(page, actions)
+    Header(page, actions, isFavourite, favouriteAnnouncement)
     stored?.let { StoredNotes(it, page.copy.name, actions) }
     ActionsRow(page, actions)
     val editing = CharacterFieldEditing(
@@ -178,6 +213,7 @@ private fun ShownPage(
       onAvatar = actions.onPickAvatar,
       onRetry = actions.onRetry,
       viewport = viewport,
+      knownTags = knownTags,
     )
     CharacterPanels(page, editing)
   }
@@ -195,7 +231,12 @@ private fun StoredNotes(stored: StoredPage, name: String, actions: PageActions) 
 }
 
 @Composable
-private fun Header(page: CharacterPageState.Shown, actions: PageActions) {
+private fun Header(
+  page: CharacterPageState.Shown,
+  actions: PageActions,
+  isFavourite: Boolean,
+  favouriteAnnouncement: String?,
+) {
   val shape = GlorianaTheme.shapes.panel
   val name = page.copy.name
   val meta = if (page.stored == null) {
@@ -223,7 +264,28 @@ private fun Header(page: CharacterPageState.Shown, actions: PageActions) {
     metaModifier = meta?.spoken?.let { spoken ->
       Modifier.clearAndSetSemantics { text = AnnotatedString(spoken) }
     } ?: Modifier,
-    actions = { page.stored?.let { CharacterMoreMenu(page, it, actions) } },
+    actions = {
+      page.stored?.let { stored ->
+        Row {
+          if (favouriteAnnouncement != null) {
+            Box(
+              Modifier.semantics {
+                liveRegion = LiveRegionMode.Polite
+                contentDescription = favouriteAnnouncement
+              },
+            )
+          }
+          GlorianaIconToggle(
+            icon = painterResource(if (isFavourite) Res.drawable.ic_favorite_filled else Res.drawable.ic_favorite),
+            contentDescription = stringResource(Res.string.favourite),
+            checked = isFavourite,
+            onCheckedChange = { actions.onToggleFavourite() },
+            tint = if (isFavourite) GlorianaTheme.colors.accentText else GlorianaTheme.colors.textMuted,
+          )
+          CharacterMoreMenu(page, stored, actions)
+        }
+      }
+    },
   )
 }
 
@@ -238,6 +300,7 @@ private fun CharacterMoreMenu(page: CharacterPageState.Shown, stored: StoredPage
   GlorianaMoreMenu(
     stringResource(Res.string.more),
     listOf(
+      MenuItem(stringResource(Res.string.folder_move_to), Res.drawable.ic_drive_file_move, actions.onMoveToFolder),
       MenuItem(
         stringResource(Res.string.export),
         Res.drawable.ic_file_save_20,

@@ -19,6 +19,7 @@ import org.jetbrains.compose.resources.stringResource
 import kotlin.concurrent.Volatile
 
 enum class RunningImport {
+  Bulk,
   Characters,
   Janitor,
   Presets,

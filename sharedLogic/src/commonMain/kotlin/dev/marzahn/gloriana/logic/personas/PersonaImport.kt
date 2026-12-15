@@ -87,7 +87,8 @@ internal class PersonaImport(
   private suspend fun saveNewPersona(name: String, description: String, avatar: AssetHash?): PersonaImportResult {
     val fields = PersonaFields(name = name, description = description, avatar = avatar)
     return failingAs(::saveFailure) {
-      when (val saved = writes.insert(ids.newId(), fields, lorebookLinks.ofPersona(AttachChanges.None))) {
+      val saved = writes.insert(ids.newId(), fields, lorebookLinks.ofPersona(AttachChanges.None), folderId = null)
+      when (saved) {
         is PersonaSaveResult.Saved -> PersonaImportResult.Imported(saved.id)
         PersonaSaveResult.EmptyName -> PersonaImportResult.EmptyName
         PersonaSaveResult.StorageFull -> PersonaImportResult.StorageFull

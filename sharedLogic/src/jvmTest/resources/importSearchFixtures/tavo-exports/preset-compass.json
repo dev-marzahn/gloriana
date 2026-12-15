@@ -1,0 +1,86 @@
+{
+  "chat_completion_source": "openai",
+  "temperature": 0.72,
+  "frequency_penalty": 0,
+  "presence_penalty": 0,
+  "top_p": 0.91,
+  "top_k": 0,
+  "top_a": 0,
+  "min_p": 0,
+  "repetition_penalty": 1,
+  "openai_max_context": 32000,
+  "openai_max_tokens": 1000,
+  "send_if_empty": "",
+  "impersonation_prompt": "[Write {{user}}'s next line.]",
+  "new_chat_prompt": "[The scene begins]",
+  "new_group_chat_prompt": "[The group gathers]",
+  "new_example_chat_prompt": "[Example]",
+  "continue_nudge_prompt": "[Continue.]",
+  "wi_format": "{0}",
+  "scenario_format": "{{scenario}}",
+  "personality_format": "{{personality}}",
+  "group_nudge_prompt": "[Reply as {{char}}.]",
+  "stream_openai": true,
+  "seed": 99,
+  "prompts": [
+    {
+      "identifier": "main",
+      "name": "Main Prompt",
+      "system_prompt": true,
+      "role": "system",
+      "content": "Play {{char}} in a scene with {{user}}."
+    },
+    {
+      "identifier": "worldInfoBefore",
+      "name": "World Info (before)",
+      "system_prompt": true,
+      "marker": true
+    },
+    {
+      "identifier": "personaDescription",
+      "name": "Persona Description",
+      "system_prompt": true,
+      "marker": true
+    },
+    {
+      "identifier": "charDescription",
+      "name": "Char Description",
+      "system_prompt": true,
+      "marker": true
+    },
+    {
+      "identifier": "chatHistory",
+      "name": "Chat History",
+      "system_prompt": true,
+      "marker": true
+    }
+  ],
+  "prompt_order": [
+    {
+      "character_id": 100001,
+      "order": [
+        {
+          "identifier": "main",
+          "enabled": true
+        },
+        {
+          "identifier": "worldInfoBefore",
+          "enabled": true
+        },
+        {
+          "identifier": "personaDescription",
+          "enabled": true
+        },
+        {
+          "identifier": "charDescription",
+          "enabled": true
+        },
+        {
+          "identifier": "chatHistory",
+          "enabled": true
+        }
+      ]
+    }
+  ],
+  "extensions": {}
+}

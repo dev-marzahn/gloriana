@@ -4,39 +4,57 @@ import dev.marzahn.gloriana.logic.lorebook.Lorebook
 import dev.marzahn.gloriana.logic.lorebook.LorebookEntry
 import dev.marzahn.gloriana.logic.lorebook.LorebookEntryFields
 import dev.marzahn.gloriana.ui.state.DraftEdit
+import dev.marzahn.gloriana.ui.state.SameValue
 import kotlin.uuid.Uuid
 
-sealed interface LorebookEdit : DraftEdit<Lorebook> {
-  data class SetName(val text: String) : LorebookEdit {
-    override fun applied(to: Lorebook) = to.copy(name = text)
+data class LorebookCopy(val lorebook: Lorebook, val tags: List<String> = emptyList()) {
+  companion object {
+    val Same = SameValue<LorebookCopy> { one, other -> one.asSaved() == other.asSaved() }
+  }
+}
 
-    override fun replaces(earlier: DraftEdit<Lorebook>) = earlier is SetName
+private fun LorebookCopy.asSaved(): LorebookCopy = copy(
+  tags = tags.map(String::trim).filter(String::isNotEmpty),
+)
+
+sealed interface LorebookEdit : DraftEdit<LorebookCopy> {
+  data class SetName(val text: String) : LorebookEdit {
+    override fun applied(to: LorebookCopy) = to.copy(lorebook = to.lorebook.copy(name = text))
+
+    override fun replaces(earlier: DraftEdit<LorebookCopy>) = earlier is SetName
   }
 
   data class SetGlobal(val on: Boolean) : LorebookEdit {
-    override fun applied(to: Lorebook) = to.copy(global = on)
+    override fun applied(to: LorebookCopy) = to.copy(lorebook = to.lorebook.copy(global = on))
+  }
+
+  data class SetTags(val tags: List<String>) : LorebookEdit {
+    override fun applied(to: LorebookCopy) = to.copy(tags = tags)
   }
 
   data class SetEntryOn(val entryId: Uuid, val on: Boolean) : LorebookEdit {
-    override fun applied(to: Lorebook) = to.withEntry(entryId) { it.copy(disabled = !on) }
+    override fun applied(to: LorebookCopy) =
+      to.copy(lorebook = to.lorebook.withEntry(entryId) { it.copy(disabled = !on) })
   }
 
   data class SetEntry(val entryId: Uuid, val fields: LorebookEntryFields) : LorebookEdit {
-    override fun applied(to: Lorebook) = to.withEntry(entryId) { fields }
+    override fun applied(to: LorebookCopy) = to.copy(lorebook = to.lorebook.withEntry(entryId) { fields })
 
-    override fun replaces(earlier: DraftEdit<Lorebook>) = earlier is SetEntry && earlier.entryId == entryId
+    override fun replaces(earlier: DraftEdit<LorebookCopy>) = earlier is SetEntry && earlier.entryId == entryId
   }
 
   data class AddEntry(val entryId: Uuid) : LorebookEdit {
-    override fun applied(to: Lorebook) = if (to.entries.any { it.id == entryId }) {
+    override fun applied(to: LorebookCopy) = if (to.lorebook.entries.any { it.id == entryId }) {
       to
     } else {
-      to.copy(entries = to.entries + LorebookEntry(entryId, LorebookEntryFields()))
+      val added = to.lorebook.entries + LorebookEntry(entryId, LorebookEntryFields())
+      to.copy(lorebook = to.lorebook.copy(entries = added))
     }
   }
 
   data class DeleteEntry(val entryId: Uuid) : LorebookEdit {
-    override fun applied(to: Lorebook) = to.copy(entries = to.entries.filterNot { it.id == entryId })
+    override fun applied(to: LorebookCopy) =
+      to.copy(lorebook = to.lorebook.copy(entries = to.lorebook.entries.filterNot { it.id == entryId }))
   }
 }
 

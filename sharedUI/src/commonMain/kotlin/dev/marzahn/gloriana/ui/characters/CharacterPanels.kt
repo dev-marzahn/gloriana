@@ -9,6 +9,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.text.AnnotatedString
 import dev.marzahn.gloriana.logic.files.PickedFile
 import dev.marzahn.gloriana.logic.prompt.macros.PronounOwner
+import dev.marzahn.gloriana.logic.tags.TagWithCount
 import dev.marzahn.gloriana.ui.characters.fields.LongTextField
 import dev.marzahn.gloriana.ui.components.FieldInView
 import dev.marzahn.gloriana.ui.components.GlorianaTextField
@@ -53,6 +54,7 @@ class CharacterFieldEditing(
   val onAvatar: (PickedFile) -> Unit,
   val onRetry: () -> Unit,
   val viewport: ScrollViewport,
+  val knownTags: List<TagWithCount> = emptyList(),
 )
 
 internal class PanelInput(val page: CharacterPageState.Shown, val editing: CharacterFieldEditing) {

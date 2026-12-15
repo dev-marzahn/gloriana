@@ -1,0 +1,17 @@
+{
+  "id": "tavo-regex-01",
+  "scriptName": "Trim stage whispers",
+  "findRegex": "/\\(\\((.*?)\\)\\)/g",
+  "replaceString": "($1)",
+  "trimStrings": [],
+  "placement": [
+    2
+  ],
+  "disabled": false,
+  "markdownOnly": true,
+  "promptOnly": false,
+  "runOnEdit": false,
+  "substituteRegex": 0,
+  "minDepth": null,
+  "maxDepth": null
+}

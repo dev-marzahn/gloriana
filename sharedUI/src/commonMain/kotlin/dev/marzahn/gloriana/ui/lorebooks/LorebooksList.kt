@@ -2,16 +2,20 @@ package dev.marzahn.gloriana.ui.lorebooks
 
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.unit.Dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.paging.compose.LazyPagingItems
 import dev.marzahn.gloriana.logic.lorebook.ListedLorebook
+import dev.marzahn.gloriana.logic.search.LorebookSort
 import dev.marzahn.gloriana.logic.storage.IdFactory
-import dev.marzahn.gloriana.ui.components.AddRow
 import dev.marzahn.gloriana.ui.components.DefaultDeletion
 import dev.marzahn.gloriana.ui.components.EmptyAction
 import dev.marzahn.gloriana.ui.components.EmptyBlock
@@ -19,23 +23,28 @@ import dev.marzahn.gloriana.ui.components.GlorianaMoreMenu
 import dev.marzahn.gloriana.ui.components.ListDensity
 import dev.marzahn.gloriana.ui.components.ListRow
 import dev.marzahn.gloriana.ui.components.Mark
-import dev.marzahn.gloriana.ui.components.RetryNote
+import dev.marzahn.gloriana.ui.components.MenuItem
 import dev.marzahn.gloriana.ui.components.RowLine
 import dev.marzahn.gloriana.ui.components.RowSelection
 import dev.marzahn.gloriana.ui.components.RowTile
-import dev.marzahn.gloriana.ui.components.Skeleton
 import dev.marzahn.gloriana.ui.components.listMotion
 import dev.marzahn.gloriana.ui.files.ExportState
 import dev.marzahn.gloriana.ui.files.rememberFileSaver
-import dev.marzahn.gloriana.ui.lists.ADD_ROW_KEY
+import dev.marzahn.gloriana.ui.folders.FolderDialog
+import dev.marzahn.gloriana.ui.folders.FolderMoveItem
+import dev.marzahn.gloriana.ui.folders.LibraryBrowseState
+import dev.marzahn.gloriana.ui.folders.LibraryListContext
+import dev.marzahn.gloriana.ui.folders.LibraryListHost
+import dev.marzahn.gloriana.ui.folders.LibraryListRowCallbacks
+import dev.marzahn.gloriana.ui.folders.libraryListBody
+import dev.marzahn.gloriana.ui.folders.libraryListKeys
 import dev.marzahn.gloriana.ui.lists.DeleteFocus
+import dev.marzahn.gloriana.ui.lists.FavouriteRowMark
 import dev.marzahn.gloriana.ui.lists.KeyHints
 import dev.marzahn.gloriana.ui.lists.KeyedColumn
 import dev.marzahn.gloriana.ui.lists.Listing
-import dev.marzahn.gloriana.ui.lists.RowAction
 import dev.marzahn.gloriana.ui.lists.RowDeleteQuestions
 import dev.marzahn.gloriana.ui.lists.RowIdentity
-import dev.marzahn.gloriana.ui.lists.RowSkeletons
 import dev.marzahn.gloriana.ui.lists.RowsShown
 import dev.marzahn.gloriana.ui.lists.StoredRows
 import dev.marzahn.gloriana.ui.lists.deleteMenuItem
@@ -56,12 +65,12 @@ import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.create
 import dev.marzahn.gloriana.ui.resources.create_lorebook
 import dev.marzahn.gloriana.ui.resources.everywhere_mark
+import dev.marzahn.gloriana.ui.resources.folder_move_to
 import dev.marzahn.gloriana.ui.resources.ic_add_20
+import dev.marzahn.gloriana.ui.resources.ic_drive_file_move
 import dev.marzahn.gloriana.ui.resources.ic_menu_book
 import dev.marzahn.gloriana.ui.resources.lorebooks_empty
 import dev.marzahn.gloriana.ui.resources.lorebooks_empty_text
-import dev.marzahn.gloriana.ui.resources.lorebooks_error
-import dev.marzahn.gloriana.ui.resources.lorebooks_error_detail
 import dev.marzahn.gloriana.ui.resources.lorebooks_nothing_picked
 import dev.marzahn.gloriana.ui.resources.lorebooks_nothing_picked_text
 import dev.marzahn.gloriana.ui.resources.more_for
@@ -83,34 +92,41 @@ private val StoredLorebookRows = StoredRows(
 @Composable
 fun LorebooksLibrary(kindPicker: @Composable (edgePadding: Dp) -> Unit, modifier: Modifier = Modifier) {
   val viewModel: LorebooksViewModel = koinViewModel()
-  val listing by viewModel.listing.collectAsStateWithLifecycle()
+  val exports by viewModel.exportStates.collectAsStateWithLifecycle()
   val navigator = LocalShellNavigator.current
   val ids: IdFactory = koinInject()
-  val exports by viewModel.exportStates.collectAsStateWithLifecycle()
   var exporting by rememberSavedUuid()
   val saver = rememberFileSaver { target -> exporting?.let { id -> viewModel.export(id, target) } }
-  val actions = LorebooksActions(
-    onCreate = { navigator.createLorebook(ids) },
-    onOpen = navigator::pickLorebook,
-    onRetry = viewModel::retry,
-    onRow = viewModel::on,
-    onExport = { listed ->
-      exporting = listed.item.id
-      saver.chooseFor(listed.item.name)
-    },
-    onDismissExport = viewModel::dismissExport,
-  )
   val onWorkbench = GlorianaTheme.widthClass.navigation == Navigation.Workbench
-  val deleted by viewModel.lastDeleted.collectAsStateWithLifecycle()
-  val focus = DeleteFocus(deleted, viewModel::focused)
   val shown = RowsShown(navigator.shownLorebook(), navigator.lorebookPageInDetail()).onlyOnWorkbench(onWorkbench)
-  LorebooksContent(listing, actions, shown, kindPicker, modifier, focus, exports)
-  RowDeleteQuestions(listing.rowsAtWork(StoredLorebookRows, shown.pageInDetail), StoredLorebookRows, actions.onRow)
+  LibraryListHost(viewModel, LorebooksFolderCopy) { host ->
+    val openFolder = host.browse.openFolder
+    val actions = LorebooksActions(
+      onCreate = { navigator.createLorebook(ids, openFolder?.id, openFolder?.name) },
+      onOpen = { id -> navigator.pickLorebook(id, folderName = openFolder?.name) },
+      onRetry = viewModel::retry,
+      onRow = viewModel::on,
+      onExport = { listed -> exporting = listed.item.id; saver.chooseFor(listed.item.name) },
+      onDismissExport = viewModel::dismissExport,
+      onMoveLorebook = { listed ->
+        host.onOpenDialog(FolderDialog.MoveItem(FolderMoveItem(listed.item.id, listed.item.name), openFolder?.id))
+      },
+      browse = host.browseActions,
+    )
+    LorebooksContent(
+      host.listing, host.browse, host.searchResults, actions, shown, kindPicker, modifier, host.focus, exports,
+    )
+    RowDeleteQuestions(
+      host.listing.rowsAtWork(StoredLorebookRows, shown.pageInDetail), StoredLorebookRows, actions.onRow,
+    )
+  }
 }
 
 @Composable
 internal fun LorebooksContent(
   listing: Listing<ListedLorebook>,
+  browse: LibraryBrowseState<LorebookSort>,
+  searchResults: LazyPagingItems<ListedLorebook>?,
   actions: LorebooksActions,
   shown: RowsShown,
   kindPicker: @Composable (edgePadding: Dp) -> Unit,
@@ -118,7 +134,9 @@ internal fun LorebooksContent(
   focus: DeleteFocus = DeleteFocus(null) {},
   exports: Map<Uuid, ExportState> = emptyMap(),
 ) {
-  val content = if (listing.loaded?.isEmpty() == true) {
+  val searchFocus = remember { FocusRequester() }
+  val emptyLibrary = listing is Listing.Loaded && browse.isLibraryEmpty
+  val content = if (emptyLibrary) {
     TopLevelContent.Empty(
       EmptyBlock(
         icon = Res.drawable.ic_menu_book,
@@ -138,12 +156,19 @@ internal fun LorebooksContent(
       heading = stringResource(Res.string.lorebooks_nothing_picked),
       text = stringResource(Res.string.lorebooks_nothing_picked_text),
     )
+    val searching = browse.filters.isSearchingOrFiltering
+    val hints = when {
+      listing !is Listing.Loaded -> null
+      browse.openFolder != null -> KeyHints.BrowseInFolder
+      else -> KeyHints.Browse
+    }
     TopLevelContent.Items(
       nothingPicked,
       create = TitleCreate(actions.onCreate, label = Res.string.create, description = Res.string.create_lorebook),
-      keyHints = KeyHints.Browse.takeIf { listing is Listing.Loaded },
+      onNewFolder = actions.browse.onNewFolder.takeIf { listing is Listing.Loaded && !searching },
+      keyHints = hints,
     ) {
-      LorebookRows(listing, actions, shown, focus, exports)
+      LorebookRows(listing, browse, actions, shown, focus, exports, searchFocus, searchResults)
     }
   }
   TopLevelScreen(Destination.Library, content, modifier, kindPicker)
@@ -152,61 +177,77 @@ internal fun LorebooksContent(
 @Composable
 private fun LorebookRows(
   listing: Listing<ListedLorebook>,
+  browse: LibraryBrowseState<LorebookSort>,
   actions: LorebooksActions,
   shown: RowsShown,
   focus: DeleteFocus,
   exports: Map<Uuid, ExportState>,
+  searchFocus: FocusRequester,
+  searchResults: LazyPagingItems<ListedLorebook>?,
 ) {
   val inPane = GlorianaTheme.widthClass.navigation == Navigation.Workbench
   val density = if (inPane) ListDensity.Pane else ListDensity.Screen
-  val spacing = GlorianaTheme.spacing
   val list = rememberKeyedList()
   val atWork = listing.rowsAtWork(StoredLorebookRows, shown.pageInDetail)
   val exported = listing.loaded.orEmpty().mapNotNull { listed -> exports[listed.item.id]?.let { listed to it } }
   val focusModifier = rememberFocusAfterDelete(listing, StoredLorebookRows.identity, focus, list)
-  KeyedColumn(list, topLevelListPadding(inPane), Modifier.fillMaxSize()) {
-    when (listing) {
-      Listing.Loading -> item(key = "loading") { Skeleton { RowSkeletons() } }
-      Listing.CouldNotLoad -> item(key = "error") {
-        RetryNote(
-          stringResource(Res.string.lorebooks_error),
-          Res.string.lorebooks_error_detail,
-          onRetry = actions.onRetry,
-        )
-      }
-      is Listing.Loaded -> {
+  val listModifier = Modifier
+    .fillMaxSize()
+    .libraryListKeys(browse.openFolder != null, searchFocus, actions.browse.onGoUpFolder)
+  val context = LibraryListContext(browse, LorebooksListSpec, density, actions.browse, searchFocus, searchResults)
+  val callbacks = LibraryListRowCallbacks(actions.onRetry, actions.onCreate, focusModifier)
+  KeyedColumn(list, topLevelListPadding(inPane), listModifier) {
+    libraryListBody(
+      listing = listing,
+      context = context,
+      callbacks = callbacks,
+      notes = {
         rowDeleteNotes(atWork, StoredLorebookRows, actions.onRow)
-        items(exported, key = { (listed) -> "export-${listed.item.id}" }) { (listed, export) ->
-          LorebookExportNote(
-            export,
-            onExportAgain = { actions.onExport(listed) },
-            onDismiss = { actions.onDismissExport(listed.item.id) },
-            modifier = listMotion().padding(horizontal = drawnBoxInset(density)).padding(bottom = spacing.s8),
-          )
-        }
-        items(listing.items, key = { it.item.id.toString() }) { listed ->
+        lorebookExportNotes(exported, density, actions)
+      },
+      browseItems = { loaded ->
+        items(loaded.items, key = { it.item.id.toString() }) { listed ->
           LorebookRow(
-            listed,
+            listed = listed,
             selected = listed.item.id == shown.selected,
+            favourite = listed.item.id in browse.favouriteIds,
             density = density,
             actions = actions,
             export = exports[listed.item.id],
             modifier = listMotion().then(focusModifier(listed.item.id.toString())),
           )
         }
-        item(key = ADD_ROW_KEY) {
-          AddRow(
-            stringResource(Res.string.create_lorebook),
-            actions.onCreate,
-            listMotion()
-              .padding(top = spacing.s8)
-              .padding(horizontal = drawnBoxInset(density))
-              .then(focusModifier(ADD_ROW_KEY)),
-            density,
-          )
-        }
-      }
-    }
+      },
+      searchRow = { listed ->
+        LorebookRow(
+          listed = listed,
+          selected = listed.item.id == shown.selected,
+          favourite = listed.item.id in browse.favouriteIds,
+          density = density,
+          actions = actions,
+          export = exports[listed.item.id],
+          searchQuery = browse.filters.searchText,
+          modifier = listMotion(),
+        )
+      },
+    )
+  }
+}
+
+private fun LazyListScope.lorebookExportNotes(
+  exported: List<Pair<ListedLorebook, ExportState>>,
+  density: ListDensity,
+  actions: LorebooksActions,
+) {
+  items(exported, key = { (listed) -> "export-${listed.item.id}" }) { (listed, export) ->
+    LorebookExportNote(
+      export,
+      onExportAgain = { actions.onExport(listed) },
+      onDismiss = { actions.onDismissExport(listed.item.id) },
+      modifier = listMotion()
+        .padding(horizontal = drawnBoxInset(density))
+        .padding(bottom = GlorianaTheme.spacing.s8),
+    )
   }
 }
 
@@ -214,10 +255,12 @@ private fun LorebookRows(
 private fun LorebookRow(
   listed: ListedLorebook,
   selected: Boolean,
+  favourite: Boolean,
   density: ListDensity,
   actions: LorebooksActions,
   export: ExportState?,
   modifier: Modifier = Modifier,
+  searchQuery: String = "",
 ) {
   val lorebook = listed.item
   ListRow(
@@ -227,11 +270,19 @@ private fun LorebookRow(
     modifier = modifier,
     selection = if (selected) RowSelection.Selected else RowSelection.Unselected,
     density = density,
-    nameMark = { if (lorebook.global) Mark(stringResource(Res.string.everywhere_mark)) },
+    nameMark = {
+      FavouriteRowMark(favourite)
+      if (lorebook.global) Mark(stringResource(Res.string.everywhere_mark))
+    },
     trailing = {
       GlorianaMoreMenu(
         stringResource(Res.string.more_for, lorebook.name),
         listOf(
+          MenuItem(
+            stringResource(Res.string.folder_move_to),
+            Res.drawable.ic_drive_file_move,
+            onClick = { actions.onMoveLorebook(listed) },
+          ),
           exportMenuItem(export, hasChanges = false) { actions.onExport(listed) },
           deleteMenuItem(DefaultDeletion.Allowed, isDefault = false) {
             actions.onRow(StoredLorebookRows.askToDelete(listed))
@@ -241,5 +292,6 @@ private fun LorebookRow(
     },
     avatar = { RowTile(Res.drawable.ic_menu_book, density) },
     shared = SharedItem.lorebook(lorebook.id),
+    searchQuery = searchQuery,
   )
 }

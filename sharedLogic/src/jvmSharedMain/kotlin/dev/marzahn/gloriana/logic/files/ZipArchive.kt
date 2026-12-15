@@ -3,7 +3,6 @@ package dev.marzahn.gloriana.logic.files
 import dev.marzahn.gloriana.logic.assets.storeIo
 import dev.marzahn.gloriana.logic.characters.files.CardLimits
 import dev.marzahn.gloriana.logic.characters.files.DamagedFile
-import dev.marzahn.gloriana.logic.characters.files.LimitedInputStream
 import java.io.ByteArrayInputStream
 import java.io.FilterInputStream
 import java.io.IOException
@@ -14,6 +13,7 @@ import java.nio.ByteOrder
 import java.nio.channels.FileChannel
 import java.nio.file.Path
 import java.nio.file.StandardOpenOption
+import java.util.zip.CRC32
 import java.util.zip.Inflater
 import java.util.zip.InflaterInputStream
 
@@ -28,7 +28,9 @@ private const val ZIP64_LOCATOR_LENGTH = 20
 private const val ZIP64_END_MIN_LENGTH = 56
 private const val MAX_COMMENT_LENGTH = 0xFFFF
 private const val CENTRAL_ENTRY_LENGTH = 46
+private const val CENTRAL_FLAGS_AT = 8
 private const val CENTRAL_METHOD_AT = 10
+private const val CENTRAL_CRC_AT = 16
 private const val CENTRAL_COMPRESSED_SIZE_AT = 20
 private const val CENTRAL_SIZE_AT = 24
 private const val CENTRAL_NAME_LENGTH_AT = 28
@@ -43,8 +45,11 @@ private const val ZIP64_END_ENTRY_COUNT_AT = 32
 private const val ZIP64_END_DIRECTORY_SIZE_AT = 40
 private const val ZIP64_END_DIRECTORY_OFFSET_AT = 48
 private const val LOCAL_HEADER_LENGTH = 30
+private const val LOCAL_FLAGS_AT = 6
 private const val LOCAL_NAME_LENGTH_AT = 26
 private const val LOCAL_EXTRA_LENGTH_AT = 28
+private const val FLAG_ENCRYPTED = 0x0001
+private const val FLAG_UTF8_NAME = 0x0800
 private const val STORED = 0
 private const val DEFLATED = 8
 private const val UNSIGNED_SHORT = 0xFFFF
@@ -53,18 +58,28 @@ private const val EXTRA_HEADER_SIZE = 4
 private const val LONG_BYTES = 8
 private const val MAX_DIRECTORY_BYTES = 64 * 1024 * 1024L
 private const val ZIP_BOMB_MIN_BYTES = 1024L * 1024L
+private const val ASCII_LIMIT = 0x80
+private const val BYTE_MASK = 0xFF
+private const val CP437_HIGH =
+  "ÇüéâäàåçêëèïîìÄÅÉæÆôöòûùÿÖÜ¢£¥₧ƒáíóúñÑªº¿⌐¬½¼¡«»░▒▓│┤╡╢╖╕╣║╗╝╜╛┐" +
+    "└┴┬├─┼╞╟╚╔╩╦╠═╬╧╨╤╥╙╘╒╓╫╪┘┌█▄▌▐▀αßΓπΣσµτΦΘΩδ∞φε∩≡±≥≤⌠⌡÷≈°∙·√ⁿ²■\u00A0"
 
 internal class EntryLargerThanDeclared : RuntimeException("a zip entry unpacks past its declared size")
 
 internal class ZipEntryInfo(
   val name: String,
   val method: Int,
+  val flags: Int,
+  val crc32: Long,
   val compressedSize: Long,
   val size: Long,
   val localHeaderOffset: Long,
 ) {
   val isDirectory: Boolean
     get() = name.endsWith("/")
+
+  val isEncrypted: Boolean
+    get() = flags and FLAG_ENCRYPTED != 0
 }
 
 internal object ZipPath {
@@ -120,11 +135,16 @@ internal class ZipArchive(private val source: SeekableByteSource) : AutoCloseabl
   }
 
   fun declaredContent(entry: ZipEntryInfo): InputStream {
+    checkZip(!entry.isEncrypted) { "encrypted zip entry" }
     val header = bytesAt(entry.localHeaderOffset, LOCAL_HEADER_LENGTH.toLong())
     checkZip(header.getInt(0) == LOCAL_HEADER_SIGNATURE) { "a zip entry has no local header" }
+    checkZip(header.uShort(LOCAL_FLAGS_AT) and FLAG_ENCRYPTED == 0) { "encrypted zip entry" }
+    if (entry.method == STORED) {
+      checkZip(entry.compressedSize == entry.size) { "stored zip entry size mismatch" }
+    }
     val dataStart = entry.localHeaderOffset + LOCAL_HEADER_LENGTH +
       header.uShort(LOCAL_NAME_LENGTH_AT) + header.uShort(LOCAL_EXTRA_LENGTH_AT)
-    checkZip(dataStart >= 0 && dataStart + entry.compressedSize <= source.size) {
+    checkZip(dataStart >= 0 && entry.compressedSize >= 0 && dataStart <= source.size - entry.compressedSize) {
       "a zip entry points past the archive"
     }
     val raw = SeekableSliceInputStream(source, dataStart, entry.compressedSize)
@@ -133,7 +153,7 @@ internal class ZipArchive(private val source: SeekableByteSource) : AutoCloseabl
       DEFLATED -> DamageOnZipError(RawInflaterInputStream(raw))
       else -> throw DamagedFile("unsupported compression method ${entry.method}")
     }
-    return DeclaredSizeInputStream(content, entry.size)
+    return VerifiedContentInputStream(content, entry.size, entry.crc32)
   }
 
   override fun close() = source.close()
@@ -156,11 +176,13 @@ internal class ZipArchive(private val source: SeekableByteSource) : AutoCloseabl
       val commentLength = directory.uShort(position + CENTRAL_COMMENT_LENGTH_AT)
       val recordEnd = position + CENTRAL_ENTRY_LENGTH + nameLength + extraLength + commentLength
       checkZip(recordEnd <= directory.limit()) { "truncated central directory entry" }
-      val name = String(directory.array(), position + CENTRAL_ENTRY_LENGTH, nameLength, Charsets.UTF_8)
+      val flags = directory.uShort(position + CENTRAL_FLAGS_AT)
+      val name = decodeEntryName(directory.array(), position + CENTRAL_ENTRY_LENGTH, nameLength, flags)
       val entry = parseEntry(
         directory = directory,
         position = position,
         name = name,
+        flags = flags,
         extraStart = position + CENTRAL_ENTRY_LENGTH + nameLength,
         extraLength = extraLength,
       )
@@ -173,6 +195,7 @@ internal class ZipArchive(private val source: SeekableByteSource) : AutoCloseabl
     directory: ByteBuffer,
     position: Int,
     name: String,
+    flags: Int,
     extraStart: Int,
     extraLength: Int,
   ): ZipEntryInfo {
@@ -199,6 +222,8 @@ internal class ZipArchive(private val source: SeekableByteSource) : AutoCloseabl
     return ZipEntryInfo(
       name = name,
       method = directory.uShort(position + CENTRAL_METHOD_AT),
+      flags = flags,
+      crc32 = directory.uInt(position + CENTRAL_CRC_AT),
       compressedSize = compressedSize,
       size = size,
       localHeaderOffset = localHeaderOffset,
@@ -343,20 +368,61 @@ private class DamageOnZipError(input: InputStream) : FilterInputStream(input) {
   }
 }
 
-private class DeclaredSizeInputStream(
+private fun decodeEntryName(bytes: ByteArray, offset: Int, length: Int, flags: Int): String =
+  if (flags and FLAG_UTF8_NAME != 0) {
+    String(bytes, offset, length, Charsets.UTF_8)
+  } else {
+    CharArray(length) { index ->
+      val unsigned = bytes[offset + index].toInt() and BYTE_MASK
+      if (unsigned < ASCII_LIMIT) unsigned.toChar() else CP437_HIGH[unsigned - ASCII_LIMIT]
+    }.concatToString()
+  }
+
+private class VerifiedContentInputStream(
   private val content: InputStream,
-  declaredSize: Long,
+  private val expectedSize: Long,
+  private val expectedCrc: Long,
 ) : InputStream() {
-  private val limited = LimitedInputStream(content, declaredSize)
+  private val crc = CRC32()
+  private val single = ByteArray(1)
+  private var bytesRead = 0L
+  private var verified = false
+  private var overflowed = false
 
-  override fun read(): Int = limited.read().also { if (it == -1) checkNothingLeft() }
+  override fun read(): Int = if (read(single, 0, 1) == -1) -1 else single[0].toUByte().toInt()
 
-  override fun read(b: ByteArray, off: Int, len: Int): Int =
-    limited.read(b, off, len).also { if (it == -1) checkNothingLeft() }
+  override fun read(b: ByteArray, off: Int, len: Int): Int {
+    val remaining = expectedSize - bytesRead
+    return when {
+      len == 0 -> 0
+      remaining == 0L -> {
+        verifyAtEnd()
+        -1
+      }
+      else -> {
+        val count = content.read(b, off, minOf(len.toLong(), remaining).toInt())
+        if (count == -1) {
+          verifyAtEnd()
+        } else {
+          crc.update(b, off, count)
+          bytesRead += count
+          if (bytesRead == expectedSize) verifyAtEnd()
+        }
+        count
+      }
+    }
+  }
 
   override fun close() = content.close()
 
-  private fun checkNothingLeft() {
-    if (limited.reachedLimit && content.read() != -1) throw EntryLargerThanDeclared()
+  private fun verifyAtEnd() {
+    if (verified) return
+    checkZip(bytesRead == expectedSize) { "zip entry shorter than declared" }
+    if (overflowed || content.read() != -1) {
+      overflowed = true
+      throw EntryLargerThanDeclared()
+    }
+    checkZip(crc.value == expectedCrc) { "zip entry CRC mismatch" }
+    verified = true
   }
 }

@@ -14,7 +14,7 @@ import dev.marzahn.gloriana.ui.state.UnsavedSaves
 import kotlinx.coroutines.flow.Flow
 
 data class LorebookSession(
-  val unsaved: UnsavedCopy<Lorebook>? = null,
+  val unsaved: UnsavedCopy<LorebookCopy>? = null,
   override val work: ItemWork = ItemWork(),
   val nameMissing: Boolean = false,
   val notSaved: SaveFailure? = null,
@@ -40,7 +40,9 @@ data class LorebookSession(
   companion object {
     fun initial(edited: EditedLorebook): LorebookSession = when (edited) {
       is EditedLorebook.Stored -> LorebookSession()
-      is EditedLorebook.New -> LorebookSession(unsaved = UnsavedCopy.of(blankLorebook(edited)))
+      is EditedLorebook.New -> LorebookSession(
+        unsaved = UnsavedCopy.of(LorebookCopy(blankLorebook(edited)), LorebookCopy.Same),
+      )
     }
   }
 }
@@ -60,18 +62,18 @@ class LorebookSessions {
 
   fun current(edited: EditedLorebook): LorebookSession = sessions.current(edited)
 
-  fun saves(edited: EditedLorebook): UnsavedSaves<LorebookSession, Lorebook> =
+  fun saves(edited: EditedLorebook): UnsavedSaves<LorebookSession, LorebookCopy> =
     UnsavedSaves(sessions.cell(edited), LorebookSession::unsaved) { session, unsaved ->
       session.copy(unsaved = unsaved)
     }
 
-  fun storedNow(edited: EditedLorebook, stored: Lorebook) = sessions.whileHeld(edited) { session ->
+  fun storedNow(edited: EditedLorebook, stored: LorebookCopy) = sessions.whileHeld(edited) { session ->
     session.copy(unsaved = session.unsaved?.storedNow(stored))
   }
 
-  fun edit(edited: EditedLorebook, latestStored: Lorebook?, edit: DraftEdit<Lorebook>) =
+  fun edit(edited: EditedLorebook, latestStored: LorebookCopy?, edit: DraftEdit<LorebookCopy>) =
     sessions.update(edited) { session ->
-      val unsaved = (session.unsaved ?: latestStored?.let { UnsavedCopy.of(it) })
+      val unsaved = (session.unsaved ?: latestStored?.let { UnsavedCopy.of(it, LorebookCopy.Same) })
         ?.takeUnless { it.isSaving } ?: return@update session
       session.copy(
         unsaved = unsaved.edited(edit),

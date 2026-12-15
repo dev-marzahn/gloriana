@@ -1,0 +1,118 @@
+{
+  "sillyTavernVersion": "1.19.1",
+  "counts": {
+    "characters": 4,
+    "personas": 2,
+    "lorebooks": 2,
+    "presets": 2,
+    "regexSets": 1,
+    "regexScripts": 2,
+    "chats": 3,
+    "skippedGroupChats": 1,
+    "skippedOrphanChats": 1,
+    "skippedThemes": 1,
+    "skippedSettings": 1,
+    "skippedSecrets": 1
+  },
+  "markers": {
+    "proxyUrl": "MARKER-ST-PROXY",
+    "proxyPassword": "MARKER-ST-PROXY-PASSWORD",
+    "customUrl": "MARKER-ST-CUSTOM-URL",
+    "customHeaders": "MARKER-ST-CUSTOM-HEADER",
+    "customBody": "MARKER-ST-CUSTOM-BODY",
+    "customExcludeBody": "MARKER-ST-CUSTOM-EXCLUDE",
+    "secretKeyOpenAi": "MARKER-ST-SECRET-OPENAI-KEY",
+    "secretKeyClaude": "MARKER-ST-SECRET-CLAUDE-KEY"
+  },
+  "presetWithSamplers": {
+    "file": "OpenAI Settings/Voyager.json",
+    "temperature": 0.77,
+    "topP": 0.88,
+    "topK": 42,
+    "frequencyPenalty": 0.15,
+    "presencePenalty": 0.25,
+    "seed": 1234
+  },
+  "tags": {
+    "1700000000001": "Harbor",
+    "1700000000002": "Navigator",
+    "1700000000003": "Archive"
+  },
+  "characterTags": {
+    "Alden": [
+      "Harbor",
+      "lighthouse",
+      "Navigator"
+    ],
+    "Bryn": [
+      "compass",
+      "Navigator"
+    ],
+    "Cael": [
+      "archives",
+      "Archive"
+    ],
+    "Dara": [
+      "atelier"
+    ]
+  },
+  "lorebookTagFilters": [
+    {
+      "file": "worlds/HarborChronicles.json",
+      "comment": "Harbor belltower",
+      "exclude": false,
+      "tagIds": [
+        "1700000000001"
+      ],
+      "expectedTagNames": [
+        "Harbor"
+      ]
+    },
+    {
+      "file": "worlds/HarborChronicles.json",
+      "comment": "Navigator sextant",
+      "exclude": false,
+      "tagIds": [
+        "1700000000002"
+      ],
+      "expectedTagNames": [
+        "Navigator"
+      ]
+    },
+    {
+      "file": "worlds/HarborChronicles.json",
+      "comment": "Restricted tide chart",
+      "exclude": true,
+      "tagIds": [
+        "1700000000003"
+      ],
+      "expectedTagNames": [
+        "Archive"
+      ]
+    }
+  ],
+  "chats": [
+    {
+      "character": "Alden",
+      "file": "chats/Alden/Alden - 2026-11-01@10h00m00s.jsonl",
+      "messageCount": 3
+    },
+    {
+      "character": "Alden",
+      "file": "chats/Alden/Alden - 2026-11-02@14h30m00s.jsonl",
+      "messageCount": 2
+    },
+    {
+      "character": "Bryn",
+      "file": "chats/Bryn/Bryn - 2026-11-03@09h15m00s.jsonl",
+      "messageCount": 2
+    }
+  ],
+  "skippedFiles": [
+    "chats/MissingCharacter/MissingCharacter - 2026-11-04@18h00m00s.jsonl",
+    "group chats/harbor-council-2026-11-05.jsonl",
+    "groups/harbor-council.json",
+    "themes/MidnightSlate.json",
+    "secrets.json"
+  ]
+}

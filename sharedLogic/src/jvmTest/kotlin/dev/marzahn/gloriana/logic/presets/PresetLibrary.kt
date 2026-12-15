@@ -14,6 +14,7 @@ import dev.marzahn.gloriana.logic.storage.GlorianaDatabase
 import dev.marzahn.gloriana.logic.storage.Tombstones
 import dev.marzahn.gloriana.logic.storage.UpdatedAtClock
 import dev.marzahn.gloriana.logic.storage.UuidV7IdFactory
+import dev.marzahn.gloriana.logic.storage.tagLinkStore
 import dev.marzahn.gloriana.logic.testing.guardedGlorianaDatabase
 import kotlinx.coroutines.flow.first
 import kotlinx.serialization.json.Json
@@ -41,6 +42,7 @@ class PresetLibrary(
     updatedAt,
     Tombstones(database, updatedAt),
     faults,
+    database.tagLinkStore(updatedAt),
   )
   private val reader = PresetJsonReader(UuidV7IdFactory)
   internal val default = DefaultPreset(database, settings, database.presetDao(), writes, chats)

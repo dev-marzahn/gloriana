@@ -1,5 +1,6 @@
 package dev.marzahn.gloriana.ui.di
 
+import dev.marzahn.gloriana.ui.bulkimport.bulkImportUiModule
 import dev.marzahn.gloriana.ui.characters.CardImporter
 import dev.marzahn.gloriana.ui.characters.CharacterExports
 import dev.marzahn.gloriana.ui.characters.CharacterEditing
@@ -42,7 +43,9 @@ import dev.marzahn.gloriana.ui.connections.PassphraseViewModel
 import dev.marzahn.gloriana.ui.contextlog.contextLogUiModule
 import dev.marzahn.gloriana.ui.files.ActiveImports
 import dev.marzahn.gloriana.ui.files.FilePickerFactory
+import dev.marzahn.gloriana.ui.files.FolderPickerFactory
 import dev.marzahn.gloriana.ui.files.PlatformFilePickerFactory
+import dev.marzahn.gloriana.ui.files.PlatformFolderPickerFactory
 import dev.marzahn.gloriana.ui.janitor.signin.janitorSignInUiModule
 import dev.marzahn.gloriana.ui.images.writtenImagesModule
 import dev.marzahn.gloriana.ui.janitor.janitorUiModule
@@ -92,6 +95,7 @@ val uiModule = module {
     shortcutsUiModule,
     summarySettingsUiModule,
     tavoImportUiModule,
+    bulkImportUiModule,
     summaryUiModule,
     setupUiModule,
     contextLogUiModule,
@@ -103,6 +107,7 @@ val uiModule = module {
   single<AppMessages>()
   single<ActiveImports>()
   single<FilePickerFactory> { PlatformFilePickerFactory }
+  single<FolderPickerFactory> { PlatformFolderPickerFactory }
   single<QuitRequests>()
   single<ConnectionCommands>()
   single<ConnectionSessions>()

@@ -21,6 +21,7 @@ import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.getBoundsInRoot
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
@@ -61,6 +62,10 @@ import dev.marzahn.gloriana.ui.library.LibraryState
 import dev.marzahn.gloriana.ui.lists.Listing
 import dev.marzahn.gloriana.ui.lists.RowsShown
 import dev.marzahn.gloriana.ui.lorebooks.LorebooksActions
+import dev.marzahn.gloriana.logic.search.LorebookSort
+import dev.marzahn.gloriana.logic.search.PersonaSort
+import dev.marzahn.gloriana.ui.folders.LibraryBrowseState
+import dev.marzahn.gloriana.ui.folders.LibraryFilterState
 import dev.marzahn.gloriana.ui.lorebooks.LorebooksContent
 import dev.marzahn.gloriana.ui.personas.PersonaItem
 import dev.marzahn.gloriana.ui.personas.PersonasActions
@@ -86,6 +91,7 @@ import dev.marzahn.gloriana.ui.resources.destination_library
 import dev.marzahn.gloriana.ui.resources.destination_settings
 import dev.marzahn.gloriana.ui.resources.done
 import dev.marzahn.gloriana.ui.resources.ic_info_20
+import dev.marzahn.gloriana.ui.resources.folder_all_presets
 import dev.marzahn.gloriana.ui.resources.library_kind_characters
 import dev.marzahn.gloriana.ui.resources.library_kind_lorebooks
 import dev.marzahn.gloriana.ui.resources.library_kind_personas
@@ -203,9 +209,11 @@ class TopLevelScreenTest {
     val initialReorder = onNodeWithContentDescription(reorderLabel).getBoundsInRoot()
     val initialPicker = onNodeWithTag(KIND_PICKER_TAG).getBoundsInRoot()
     val initialTab = onNodeWithText(lorebooksTab).getBoundsInRoot()
+    val folderBar = onNodeWithText(string(Res.string.folder_all_presets)).getBoundsInRoot()
     val firstRow = onNodeWithText("Preset 1").getBoundsInRoot()
 
-    assertEquals(KIND_PICKER_BOTTOM_GAP, firstRow.top - initialPicker.bottom, "first row gap below kind picker")
+    assertTrue(folderBar.top >= initialPicker.bottom + KIND_PICKER_BOTTOM_GAP, "folder bar below kind picker")
+    assertTrue(firstRow.top >= folderBar.bottom, "first row sits below folder bar")
 
     onNode(verticalScrollable).performScrollToNode(hasText("Preset $ITEM_COUNT"))
     waitForIdle()
@@ -216,11 +224,11 @@ class TopLevelScreenTest {
     assertEquals(initialReorder, onNodeWithContentDescription(reorderLabel).assertIsDisplayed().getBoundsInRoot())
     assertEquals(initialTab, onNodeWithText(lorebooksTab).assertIsDisplayed().getBoundsInRoot())
 
-    onNode(verticalScrollable).performScrollToNode(hasText("Preset 1"))
+    onNode(verticalScrollable).performScrollToNode(hasText(string(Res.string.folder_all_presets)))
     waitForIdle()
 
-    val firstRowBack = onNodeWithText("Preset 1").assertIsDisplayed().getBoundsInRoot()
-    assertEquals(KIND_PICKER_BOTTOM_GAP, firstRowBack.top - initialPicker.bottom, "first row back below kind picker")
+    val folderBarBack = onNodeWithText(string(Res.string.folder_all_presets)).assertIsDisplayed().getBoundsInRoot()
+    assertEquals(folderBar.top, folderBarBack.top, "folder bar back below kind picker")
     assertEquals(initialTitle, onNodeWithText(titleText).assertIsDisplayed().getBoundsInRoot())
     assertEquals(initialCreate, onNodeWithContentDescription(createLabel).assertIsDisplayed().getBoundsInRoot())
     assertEquals(initialReorder, onNodeWithContentDescription(reorderLabel).assertIsDisplayed().getBoundsInRoot())
@@ -280,13 +288,15 @@ class TopLevelScreenTest {
     val initialCreate = onNodeWithContentDescription(createLabel).getBoundsInRoot()
     val initialPicker = onNodeWithTag(KIND_PICKER_TAG).getBoundsInRoot()
     val initialTab = onNodeWithText(tabText).getBoundsInRoot()
+    val searchField = onNode(hasSetTextAction()).getBoundsInRoot()
     val firstTile = onNodeWithText("Character 1").getBoundsInRoot()
 
     assertEquals(
       KIND_PICKER_BOTTOM_GAP + GRID_TOP_GAP,
-      firstTile.top - initialPicker.bottom,
-      "first tile gap below kind picker",
+      searchField.top - initialPicker.bottom,
+      "search field gap below kind picker",
     )
+    assertTrue(firstTile.top > searchField.bottom, "first tile sits below search field")
 
     onNode(verticalScrollable).performScrollToNode(hasText("Character $ITEM_COUNT"))
     waitForIdle()
@@ -303,6 +313,8 @@ class TopLevelScreenTest {
     show(WidthClass.Compact, PHONE_WIDTH) {
       PersonasContent(
         listing = Listing.Loaded(personas, defaultId = personas.first().id),
+        browse = LibraryBrowseState(LibraryFilterState(PersonaSort.YourOrder), totalItems = personas.size),
+        searchResults = null,
         actions = PersonasActions(),
         shown = RowsShown.None,
         kindPicker = { TaggedKindPicker(LibraryKind.Personas, it) },
@@ -320,9 +332,11 @@ class TopLevelScreenTest {
     onAllNodes(hasUnheardCopy(string(Res.string.add))).assertCountEquals(0)
     val initialReorder = onNodeWithContentDescription(reorderLabel).getBoundsInRoot()
     val initialPicker = onNodeWithTag(KIND_PICKER_TAG).getBoundsInRoot()
+    val searchField = onNode(hasSetTextAction()).getBoundsInRoot()
     val firstRow = onNodeWithText("Persona 1").getBoundsInRoot()
 
-    assertEquals(KIND_PICKER_BOTTOM_GAP, firstRow.top - initialPicker.bottom, "first persona below kind picker")
+    assertEquals(KIND_PICKER_BOTTOM_GAP, searchField.top - initialPicker.bottom, "search field gap below kind picker")
+    assertTrue(firstRow.top > searchField.bottom, "first persona sits below search field")
 
     onNode(verticalScrollable).performScrollToNode(hasText("Persona $ITEM_COUNT"))
     waitForIdle()
@@ -380,7 +394,7 @@ class TopLevelScreenTest {
     show(WidthClass.Compact, PHONE_WIDTH) {
       ChatsContent(
         state = ChatsState.Loaded(chats),
-        actions = ChatsActions({}, {}, {}),
+        actions = ChatsActions({}, {}, {}, {}, {}, {}, {}),
         selected = null,
         times = rememberChatTimes(),
       )
@@ -407,7 +421,13 @@ class TopLevelScreenTest {
     show(WidthClass.Compact, PHONE_WIDTH, height = SHORT_PHONE_HEIGHT) {
       SettingsContent(
         state = SettingsState(ConnectionsList.Loaded(emptyList())),
-        actions = SettingsActions(onOpen = {}, onCreate = {}, onIntent = {}, onPickTavoBackup = {}),
+        actions = SettingsActions(
+          onOpen = {},
+          onCreate = {},
+          onIntent = {},
+          onPickTavoBackup = {},
+          onPickSillyTavern = {},
+        ),
         selected = null,
         rows = RowsShown.None,
         moves = rememberUnstoredMoves(),
@@ -430,6 +450,8 @@ class TopLevelScreenTest {
     show(WidthClass.Compact, PHONE_WIDTH) {
       LorebooksContent(
         listing = Listing.Loading,
+        browse = LibraryBrowseState(LibraryFilterState(LorebookSort.NewestFirst)),
+        searchResults = null,
         actions = LorebooksActions(),
         shown = RowsShown.None,
         kindPicker = { TaggedKindPicker(LibraryKind.Lorebooks, it) },
@@ -453,6 +475,8 @@ class TopLevelScreenTest {
     show(WidthClass.Compact, PHONE_WIDTH) {
       LorebooksContent(
         listing = Listing.Loaded(emptyList(), defaultId = null),
+        browse = LibraryBrowseState(LibraryFilterState(LorebookSort.NewestFirst)),
+        searchResults = null,
         actions = LorebooksActions(),
         shown = RowsShown.None,
         kindPicker = { TaggedKindPicker(LibraryKind.Lorebooks, it) },

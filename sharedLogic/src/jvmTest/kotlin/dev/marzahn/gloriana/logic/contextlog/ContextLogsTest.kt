@@ -19,6 +19,7 @@ import dev.marzahn.gloriana.logic.connection.api.SectionRole
 import dev.marzahn.gloriana.logic.connection.api.TextSection
 import dev.marzahn.gloriana.logic.generation.LoggedFailure
 import dev.marzahn.gloriana.logic.generation.ReplyFailure
+import dev.marzahn.gloriana.logic.lorebook.ChatCast
 import dev.marzahn.gloriana.logic.personas.PersonaInPrompt
 import dev.marzahn.gloriana.logic.presets.ContinuePostfix
 import dev.marzahn.gloriana.logic.presets.PresetContent
@@ -70,7 +71,7 @@ private fun sent(
       PersonaInPrompt("You", "", Pronouns()),
       PresetContent(emptyList(), WrapperPrompts.Defaults, ContinuePostfix.Default),
       lorebooks = emptyList(),
-      chatCharacters = emptySet(),
+      cast = ChatCast.Empty,
     ),
     greetingId = null,
     AssembledPrompt(

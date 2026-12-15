@@ -2,6 +2,7 @@ package dev.marzahn.gloriana.ui.navigation
 
 import androidx.navigation3.runtime.NavKey
 import androidx.savedstate.serialization.SavedStateConfiguration
+import dev.marzahn.gloriana.ui.bulkimport.BulkImportRoute
 import dev.marzahn.gloriana.ui.characters.CharacterRoute
 import dev.marzahn.gloriana.ui.characters.NewCharacterRoute
 import dev.marzahn.gloriana.ui.chats.ChatRoute
@@ -61,6 +62,7 @@ internal val backStackConfiguration = SavedStateConfiguration {
       subclass(ShortcutButtonRoute.New::class)
       subclass(SummarySettingsRoute::class)
       subclass(TavoImportRoute::class)
+      subclass(BulkImportRoute::class)
       subclass(SummaryRoute::class)
       subclass(ContextLogsRoute::class)
       subclass(ContextLogRoute::class)

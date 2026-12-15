@@ -44,7 +44,7 @@ internal class CardLorebookFiles(
     val match = matching(attachments.attachedNewestFirst(characterId), fromFile)
       ?.let { lorebooks.rows(it.id)?.toLorebook() }
     val written = match?.withEntriesOf(fresh) ?: fresh
-    val saved = if (match == null) writes.insert(written) else writes.update(written)
+    val saved = if (match == null) writes.insert(written, folderId = null) else writes.update(written)
     check(saved is LorebookSaveResult.Saved) { "The file's Lorebook was not saved: $saved" }
     check(attachmentWrites.attachBroughtByFile(written.id, characterId)) { "The Character is gone" }
   }

@@ -1,6 +1,7 @@
 package dev.marzahn.gloriana.logic.characters
 
 import dev.marzahn.gloriana.logic.app.ApplicationScope
+import dev.marzahn.gloriana.logic.app.ProblemLog
 import dev.marzahn.gloriana.logic.assets.AssetStore
 import dev.marzahn.gloriana.logic.assets.AssetWriteLock
 import dev.marzahn.gloriana.logic.assets.AvatarPicker
@@ -14,8 +15,10 @@ import dev.marzahn.gloriana.logic.chat.MessageRegexErrors
 import dev.marzahn.gloriana.logic.chat.storage.CharacterChats
 import dev.marzahn.gloriana.logic.chat.storage.ChatRemovals
 import dev.marzahn.gloriana.logic.debug.Faults
+import dev.marzahn.gloriana.logic.favourites.FavouriteRepository
 import dev.marzahn.gloriana.logic.files.MemoryDestination
 import dev.marzahn.gloriana.logic.files.PickedFile
+import dev.marzahn.gloriana.logic.folders.FolderRepository
 import dev.marzahn.gloriana.logic.generation.LiveReplies
 import dev.marzahn.gloriana.logic.lorebook.Lorebook
 import dev.marzahn.gloriana.logic.lorebook.cardLorebookStore
@@ -32,8 +35,11 @@ import dev.marzahn.gloriana.logic.storage.attachmentRows
 import dev.marzahn.gloriana.logic.storage.chatRegexSetRemoval
 import dev.marzahn.gloriana.logic.storage.chatSnippetRemoval
 import dev.marzahn.gloriana.logic.storage.chatVariableRemoval
+import dev.marzahn.gloriana.logic.storage.libraryItemTables
 import dev.marzahn.gloriana.logic.storage.lorebookLinkRemoval
 import dev.marzahn.gloriana.logic.storage.renderingStateRemoval
+import dev.marzahn.gloriana.logic.tags.TagRepository
+import dev.marzahn.gloriana.logic.tags.storage.TagWrites
 import dev.marzahn.gloriana.logic.testing.guardedGlorianaDatabase
 import kotlinx.coroutines.flow.first
 import java.nio.file.Path
@@ -51,6 +57,8 @@ class CharacterLibrary(
   logs: LogsOfChats = LogsOfChats {},
 ) : AutoCloseable {
   val clock = TestClock(epochMillis = 1_000)
+  val problems = mutableListOf<Pair<String, Throwable>>()
+  private val problemLog = ProblemLog { message, cause -> problems += message to cause }
   internal val updatedAt = UpdatedAtClock(clock)
   internal val assets = AssetStore(LibraryDirectory { directory })
   internal val lock = AssetWriteLock()
@@ -77,8 +85,14 @@ class CharacterLibrary(
     database.cardLorebookStore(updatedAt, faults, PersonaLibrary(directory, database, faults).lookup)
   val regexSets =
     RegexSetRepository(database, database.regexSetDao(), ChatLookup(database.chatDao()), updatedAt, tombstones)
+  private val itemTables = database.libraryItemTables()
+  internal val tagWrites = TagWrites(database, database.tagDao(), itemTables, UuidV7IdFactory, updatedAt, tombstones)
+  val tags = TagRepository(database.tagDao(), tagWrites)
+  val folders = FolderRepository(database, database.folderDao(), itemTables, UuidV7IdFactory, updatedAt, tombstones)
+  val favourites = FavouriteRepository(database, itemTables, updatedAt)
   internal val writes = CharacterWrites(
     database,
+    database.characterChildDao(),
     UuidV7IdFactory,
     updatedAt,
     tombstones,
@@ -87,19 +101,24 @@ class CharacterLibrary(
     faults,
     logs,
     cardLorebooks,
+    tagWrites,
   )
   val repository = CharacterRepository(
     dao = database.characterDao(),
     writes = writes,
-    reader = JvmCardReader(assets),
+    reader = JvmCardReader(assets, problemLog),
     writer = JvmCardWriter(assets, transcoder),
     hold = hold,
     assetLock = lock,
     cardLorebooks = cardLorebooks,
+    tags = tagWrites,
+    problemLog = problemLog,
   )
   private val lorebookLinks = LorebookLinkSaves(database.attachmentRows(updatedAt))
   val saves = CharacterSaves(writes, AvatarPicker(JvmAvatarFiles(assets), lock), lorebookLinks)
-  val deletes = CharacterDeletes(repository, chats, LiveReplies(), ApplicationScope { throw AssertionError(it) })
+  val lookup = CharacterLookup(database.characterDao(), tagWrites)
+  val deletes =
+    CharacterDeletes(repository, chats, LiveReplies(), ApplicationScope { throw AssertionError(it) }, problemLog)
 
   suspend fun importOne(
     file: PickedFile,

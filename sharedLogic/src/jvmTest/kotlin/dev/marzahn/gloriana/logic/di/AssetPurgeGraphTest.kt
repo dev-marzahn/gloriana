@@ -7,6 +7,7 @@ import dev.marzahn.gloriana.logic.assets.AssetPurge
 import dev.marzahn.gloriana.logic.assets.AssetReferences
 import dev.marzahn.gloriana.logic.assets.AvatarPick
 import dev.marzahn.gloriana.logic.assets.LibraryDirectory
+import dev.marzahn.gloriana.logic.assets.PurgeOutcome
 import dev.marzahn.gloriana.logic.assets.PurgeRule
 import dev.marzahn.gloriana.logic.assets.assetsModule
 import dev.marzahn.gloriana.logic.characters.CardFixtures
@@ -87,7 +88,7 @@ class AssetPurgeGraphTest {
       }
       try {
         val purge = app.koin.get<AssetPurge>()
-        assertEquals(0, purge.run(PurgeRule.Now))
+        assertEquals(PurgeOutcome.Completed(0), purge.run(PurgeRule.Now))
         val stored = characters.storedFiles()
         assertTrue(checkNotNull(character.avatar).hex in stored)
         assertTrue(personaAvatar.hex in stored)

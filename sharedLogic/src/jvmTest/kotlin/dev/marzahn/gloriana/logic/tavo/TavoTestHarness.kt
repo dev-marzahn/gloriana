@@ -2,7 +2,6 @@ package dev.marzahn.gloriana.logic.tavo
 
 import dev.marzahn.gloriana.logic.assets.AvatarPicker
 import dev.marzahn.gloriana.logic.assets.CacheDirectory
-import dev.marzahn.gloriana.logic.characters.CharacterLookup
 import dev.marzahn.gloriana.logic.characters.CharacterRepository
 import dev.marzahn.gloriana.logic.characters.files.JvmAvatarFiles
 import dev.marzahn.gloriana.logic.chat.ChatImport
@@ -18,7 +17,9 @@ import dev.marzahn.gloriana.logic.storage.Tombstones
 import dev.marzahn.gloriana.logic.storage.UpdatedAtClock
 import dev.marzahn.gloriana.logic.storage.UuidV7IdFactory
 import dev.marzahn.gloriana.logic.storage.attachmentRows
+import dev.marzahn.gloriana.logic.storage.characterLookup
 import dev.marzahn.gloriana.logic.storage.lorebookLinkRemoval
+import dev.marzahn.gloriana.logic.storage.tagLinkStore
 import dev.marzahn.gloriana.logic.storage.variableRowWrites
 import java.nio.file.Files
 import java.nio.file.Path
@@ -46,6 +47,7 @@ internal class TavoTestHarness(
       tombstones = tombstones,
       faults = chats.faults,
       lorebooks = chats.database.lorebookLinkRemoval(updatedAt),
+      tags = chats.database.tagLinkStore(updatedAt),
     ),
     lorebookLinks = linkSaves,
     ids = UuidV7IdFactory,
@@ -71,7 +73,7 @@ internal class TavoTestHarness(
   ): TavoBackupImporter {
     val stores = TavoLibraryStores(
       characters = characters,
-      characterLookup = CharacterLookup(chats.database.characterDao()),
+      characterLookup = chats.database.characterLookup(updatedAt),
       personaImport = personaImport,
       lorebooks = lorebooks.repository,
       presets = chats.presets.repository,

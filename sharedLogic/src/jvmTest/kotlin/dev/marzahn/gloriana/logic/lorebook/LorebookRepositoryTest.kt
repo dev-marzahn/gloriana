@@ -188,7 +188,7 @@ class LorebookRepositoryTest {
       val harbor = lorebook()
       library.chats.faults.failing = LorebookWritePoint.RowWritten
 
-      assertEquals(LorebookSaveResult.Failed, library.repository.create(harbor))
+      assertEquals(LorebookSaveResult.Failed, library.repository.create(harbor, folderId = null))
 
       assertNull(library.stored(harbor.id))
       assertEquals(emptyList(), library.repository.lorebooks().first())
@@ -205,7 +205,7 @@ class LorebookRepositoryTest {
       val stolen = town.copy(entries = town.entries + taken)
 
       val saved = library.repository.save(stolen)
-      val created = library.repository.create(lorebook(name = "Copy").copy(entries = listOf(taken)))
+      val created = library.repository.create(lorebook(name = "Copy").copy(entries = listOf(taken)), folderId = null)
 
       val refused = LorebookSaveResult.EntriesOfAnotherLorebook(setOf(taken.id))
       assertEquals(refused to refused, saved to created)

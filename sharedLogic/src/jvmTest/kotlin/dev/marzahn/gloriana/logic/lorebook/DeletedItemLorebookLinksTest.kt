@@ -59,6 +59,24 @@ class DeletedItemLorebookLinksTest {
   }
 
   @Test
+  fun deletingTheLastCharacterOfAnIncludeFilterLeavesItMatchingNoChat() = runTest {
+    LorebookLibrary(directory).use { library ->
+      val ada = library.chats.character()
+      val bo = library.chats.character(name = "Bo")
+      val filter = CharacterFilter(listOf(ada.id))
+      val fields = LorebookEntryFields(keys = listOf("a"), characterFilter = filter)
+      val filtered = LorebookEntry(UuidV7IdFactory.newId(), fields)
+      val harbor = library.created(lorebook().copy(entries = listOf(filtered)))
+
+      library.chats.characters.deletes.delete(ada.id, ChatsOfDeletedCharacter.Keep)
+
+      val left = library.stored(harbor.id)?.entries?.single()?.fields?.characterFilter
+      assertEquals(CharacterFilter(emptied = true), left)
+      assertEquals(false, left?.admits(ChatCast.of(setOf(bo.id), emptySet())))
+    }
+  }
+
+  @Test
   fun deletingACharacterWithItsChatsRemovesTheChatsLinksToo() = runTest {
     LorebookLibrary(directory).use { library ->
       val ada = library.chats.character()

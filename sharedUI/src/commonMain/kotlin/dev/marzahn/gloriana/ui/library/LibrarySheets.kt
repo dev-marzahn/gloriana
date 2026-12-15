@@ -52,15 +52,21 @@ import dev.marzahn.gloriana.ui.resources.already_title
 import dev.marzahn.gloriana.ui.resources.already_update
 import dev.marzahn.gloriana.ui.resources.cancel
 import dev.marzahn.gloriana.ui.resources.create_import
+import dev.marzahn.gloriana.ui.resources.create_import_folder
+import dev.marzahn.gloriana.ui.resources.create_import_folder_text
 import dev.marzahn.gloriana.ui.resources.create_import_text
+import dev.marzahn.gloriana.ui.resources.create_import_zip
+import dev.marzahn.gloriana.ui.resources.create_import_zip_text
 import dev.marzahn.gloriana.ui.resources.create_janitor
 import dev.marzahn.gloriana.ui.resources.create_janitor_text
 import dev.marzahn.gloriana.ui.resources.create_title
 import dev.marzahn.gloriana.ui.resources.create_write
 import dev.marzahn.gloriana.ui.resources.create_write_text
 import dev.marzahn.gloriana.ui.resources.ic_content_copy_20
+import dev.marzahn.gloriana.ui.resources.ic_drive_folder_upload
 import dev.marzahn.gloriana.ui.resources.ic_edit
 import dev.marzahn.gloriana.ui.resources.ic_file_open
+import dev.marzahn.gloriana.ui.resources.ic_folder_zip
 import dev.marzahn.gloriana.ui.resources.ic_travel_explore
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import dev.marzahn.gloriana.ui.theme.SheetStyle
@@ -80,6 +86,9 @@ fun CreateSheet(
   onFromJanitor: () -> Unit,
   onDismiss: () -> Unit,
   importDisabled: Boolean,
+  onImportFolder: () -> Unit,
+  onImportZip: () -> Unit,
+  bulkImportDisabled: Boolean,
   modifier: Modifier = Modifier,
 ) {
   GlorianaSheet(onDismiss, modifier) {
@@ -91,6 +100,20 @@ fun CreateSheet(
         Res.string.create_import_text,
         onImport,
         enabled = !importDisabled,
+      )
+      CreateRow(
+        Res.drawable.ic_drive_folder_upload,
+        Res.string.create_import_folder,
+        Res.string.create_import_folder_text,
+        onImportFolder,
+        enabled = !bulkImportDisabled,
+      )
+      CreateRow(
+        Res.drawable.ic_folder_zip,
+        Res.string.create_import_zip,
+        Res.string.create_import_zip_text,
+        onImportZip,
+        enabled = !bulkImportDisabled,
       )
       CreateRow(Res.drawable.ic_edit, Res.string.create_write, Res.string.create_write_text, onWrite, enabled = true)
       CreateRow(

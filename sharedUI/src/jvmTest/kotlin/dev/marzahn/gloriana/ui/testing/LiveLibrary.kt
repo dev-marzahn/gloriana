@@ -256,7 +256,11 @@ class LiveLibrary private constructor(
   val personaRepository: PersonaRepository get() = application.koin.get()
 
   fun createdPersona(name: String, label: String = ""): Persona = runBlocking {
-    val result = personaRepository.create(UuidV7IdFactory.newId(), PersonaFields(name = name, personaLabel = label))
+    val result = personaRepository.create(
+      UuidV7IdFactory.newId(),
+      PersonaFields(name = name, personaLabel = label),
+      folderId = null,
+    )
     checkNotNull(personaRepository.persona(assertIs<PersonaSaveResult.Saved>(result).id).first())
   }
 

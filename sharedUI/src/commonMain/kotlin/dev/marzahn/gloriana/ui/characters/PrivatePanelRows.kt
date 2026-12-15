@@ -13,17 +13,18 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.dp
 import dev.marzahn.gloriana.logic.characters.CharacterAsset
 import dev.marzahn.gloriana.ui.components.AvatarField
 import dev.marzahn.gloriana.ui.components.AvatarImageFiles
 import dev.marzahn.gloriana.ui.components.AvatarSize
-import dev.marzahn.gloriana.ui.components.GlorianaTextField
 import dev.marzahn.gloriana.ui.components.KeptInViewWhileFocused
 import dev.marzahn.gloriana.ui.components.LabelledField
 import dev.marzahn.gloriana.ui.components.PanelRow
 import dev.marzahn.gloriana.ui.components.RetryNote
+import dev.marzahn.gloriana.ui.components.TagsField
+import dev.marzahn.gloriana.ui.components.formatTagsText
+import dev.marzahn.gloriana.ui.components.parseTagsText
 import dev.marzahn.gloriana.ui.files.rememberFilePicker
 import dev.marzahn.gloriana.ui.lorebooks.attach.CardLorebookField
 import dev.marzahn.gloriana.ui.resources.Res
@@ -38,8 +39,6 @@ import dev.marzahn.gloriana.ui.resources.field_tags_unreadable_detail
 import dev.marzahn.gloriana.ui.resources.field_version
 import dev.marzahn.gloriana.ui.resources.ic_draft
 import dev.marzahn.gloriana.ui.resources.ic_image
-import dev.marzahn.gloriana.ui.resources.tags_hint
-import dev.marzahn.gloriana.ui.resources.tags_placeholder
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
@@ -95,15 +94,13 @@ private fun TagsRow(input: PanelInput) {
     return
   }
   KeptInViewWhileFocused {
-    OptionalField(label, AnnotatedString(stringResource(Res.string.tags_hint))) {
-      GlorianaTextField(
-        input.copy.tagsText,
-        { input.edit(CharacterEdit.SetTags(it)) },
-        Modifier.fillMaxWidth(),
-        enabled = input.enabled,
-        placeholder = stringResource(Res.string.tags_placeholder),
-      )
-    }
+    TagsField(
+      label = label,
+      tags = parseTagsText(input.copy.tagsText),
+      knownTags = input.editing.knownTags,
+      onChange = { next -> input.edit(CharacterEdit.SetTags(formatTagsText(next))) },
+      enabled = input.enabled,
+    )
   }
 }
 

@@ -8,4 +8,5 @@ import org.koin.dsl.module
 internal actual val assetFilesModule: Module = module {
   single { AssetStore(get()) } bind AssetFiles::class
   single { JvmAvatarFiles(get()) } bind AvatarFiles::class
+  single { AssetPurge(get(), get(), getAll(), get(), get()) }
 }

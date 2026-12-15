@@ -24,7 +24,7 @@ sealed interface EditedPreset : EditedItem {
     override val storedId: Uuid get() = id
   }
 
-  data class New(val opening: Opening) : EditedPreset {
+  data class New(val opening: Opening, val targetFolderId: Uuid? = null) : EditedPreset {
     override val id: Uuid get() = opening.id
     override val storedId: Uuid? get() = null
   }
@@ -48,8 +48,11 @@ data class PresetRoute(
 }
 
 @Serializable
-data class NewPresetRoute(val opening: Opening) : PresetPageRoute {
-  override val edited: EditedPreset.New get() = EditedPreset.New(opening)
+data class NewPresetRoute(
+  val opening: Opening,
+  val targetFolderId: Uuid? = null,
+) : PresetPageRoute {
+  override val edited: EditedPreset.New get() = EditedPreset.New(opening, targetFolderId)
   override val from: LibraryPageFrom get() = LibraryPageFrom.Library
 }
 
@@ -102,8 +105,8 @@ fun ShellNavigator.pickPreset(id: Uuid) {
   replaceTop(Destination.Library, PresetRoute(id))
 }
 
-fun ShellNavigator.createPreset(ids: IdFactory) {
-  replaceTop(Destination.Library, NewPresetRoute(Opening.fresh(ids)))
+fun ShellNavigator.createPreset(ids: IdFactory, folderId: Uuid? = null) {
+  replaceTop(Destination.Library, NewPresetRoute(Opening.fresh(ids), folderId))
 }
 
 fun ShellNavigator.shownPreset(): Uuid? =

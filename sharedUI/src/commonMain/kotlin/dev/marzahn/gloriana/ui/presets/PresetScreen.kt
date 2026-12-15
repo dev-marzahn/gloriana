@@ -8,13 +8,16 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.text.AnnotatedString
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.marzahn.gloriana.logic.tags.TagWithCount
 import dev.marzahn.gloriana.ui.components.DefaultDeletion
 import dev.marzahn.gloriana.ui.components.DefaultMark
 import dev.marzahn.gloriana.ui.components.DetailHeader
@@ -29,6 +32,7 @@ import dev.marzahn.gloriana.ui.components.NotSavedCopy
 import dev.marzahn.gloriana.ui.components.NotSavedNote
 import dev.marzahn.gloriana.ui.components.NoteCard
 import dev.marzahn.gloriana.ui.components.NoteLine
+import dev.marzahn.gloriana.ui.components.PageBack
 import dev.marzahn.gloriana.ui.components.PageName
 import dev.marzahn.gloriana.ui.components.Panel
 import dev.marzahn.gloriana.ui.components.RefusedAsDefaultCopy
@@ -36,12 +40,15 @@ import dev.marzahn.gloriana.ui.components.RetryNote
 import dev.marzahn.gloriana.ui.components.RunningLine
 import dev.marzahn.gloriana.ui.components.SaveButton
 import dev.marzahn.gloriana.ui.components.SkeletonHeader
+import dev.marzahn.gloriana.ui.components.TagsField
 import dev.marzahn.gloriana.ui.components.boldThenPlain
 import dev.marzahn.gloriana.ui.files.ExportState
 import dev.marzahn.gloriana.ui.files.SavedFileType
 import dev.marzahn.gloriana.ui.files.exportNote
 import dev.marzahn.gloriana.ui.files.proposedFileName
 import dev.marzahn.gloriana.ui.files.rememberFileSaver
+import dev.marzahn.gloriana.ui.folders.FolderMoveItem
+import dev.marzahn.gloriana.ui.folders.ItemFolderMoveOverlays
 import dev.marzahn.gloriana.ui.itempages.ItemPageEffects
 import dev.marzahn.gloriana.ui.itempages.PageLeaving
 import dev.marzahn.gloriana.ui.itempages.savedItemLeaveCopy
@@ -59,6 +66,9 @@ import dev.marzahn.gloriana.ui.resources.export
 import dev.marzahn.gloriana.ui.resources.export_again
 import dev.marzahn.gloriana.ui.resources.exporting
 import dev.marzahn.gloriana.ui.resources.field_name
+import dev.marzahn.gloriana.ui.resources.field_tags
+import dev.marzahn.gloriana.ui.resources.folder_move_to
+import dev.marzahn.gloriana.ui.resources.ic_drive_file_move
 import dev.marzahn.gloriana.ui.resources.ic_file_save_20
 import dev.marzahn.gloriana.ui.resources.ic_tune
 import dev.marzahn.gloriana.ui.resources.ic_view_list
@@ -124,7 +134,11 @@ fun PresetScreen(route: PresetPageRoute, modifier: Modifier = Modifier) {
   val viewModel = rememberPresetPage(route)
   val navigator = LocalShellNavigator.current
   val state by viewModel.state.collectAsStateWithLifecycle()
+  val knownTags by viewModel.knownTags.collectAsStateWithLifecycle()
+  val currentFolderId by viewModel.currentFolderId.collectAsStateWithLifecycle()
+  val currentFolderName by viewModel.currentFolderName.collectAsStateWithLifecycle()
   var asking by rememberGroupPrompt()
+  var movingToFolder by rememberSaveable { mutableStateOf(false) }
   val saver = rememberFileSaver { target -> viewModel.on(PresetIntent.Export(target)) }
   val shown = state as? PresetPageState.Shown
   val actions = PresetPageActions(
@@ -137,10 +151,18 @@ fun PresetScreen(route: PresetPageRoute, modifier: Modifier = Modifier) {
         saver.choose(proposedFileName(shown.stored.name, SavedFileType.Json), SavedFileType.Json)
       }
     },
+    onMoveToFolder = { movingToFolder = true },
   )
-  PresetPageContent(state, actions, onAskGroup = { asking = it }, modifier, route.from)
+  PresetPageContent(state, actions, onAskGroup = { asking = it }, modifier, route.from, currentFolderName, knownTags)
   if (shown is PresetPageState.Shown.Stored) {
     StoredPresetEffects(shown, viewModel::on)
+    ItemFolderMoveOverlays(
+      item = FolderMoveItem(shown.stored.id, shown.stored.name),
+      currentFolderId = currentFolderId,
+      mover = viewModel.folders,
+      movingToFolder = movingToFolder,
+      onDismissMove = { movingToFolder = false },
+    )
   }
   shown?.let { page ->
     asking?.let { prompt ->
@@ -175,16 +197,23 @@ internal fun PresetPageContent(
   onAskGroup: (GroupPrompt) -> Unit,
   modifier: Modifier = Modifier,
   from: LibraryPageFrom = LibraryPageFrom.Library,
+  folderName: String? = null,
+  knownTags: List<TagWithCount> = emptyList(),
 ) {
   val viewport = rememberScrollViewport()
-  DetailPage(from.back(Res.string.back_to_presets, actions.onBack), modifier, viewport) {
+  val back = if (from == LibraryPageFrom.Library && folderName != null) {
+    PageBack(folderName, actions.onBack)
+  } else {
+    from.back(Res.string.back_to_presets, actions.onBack)
+  }
+  DetailPage(back, modifier, viewport) {
     when (state) {
       PresetPageState.Loading, PresetPageState.Gone -> DetailSkeleton(SkeletonHeader.Tile, buttons = 1)
       PresetPageState.CouldNotLoad ->
         RetryNote(stringResource(Res.string.preset_error), Res.string.preset_error_detail) {
           actions.onIntent(PresetIntent.Retry)
         }
-      is PresetPageState.Shown -> ShownPage(state, actions, onAskGroup, viewport)
+      is PresetPageState.Shown -> ShownPage(state, actions, onAskGroup, viewport, knownTags)
     }
   }
 }
@@ -195,23 +224,19 @@ private fun ShownPage(
   actions: PresetPageActions,
   onAskGroup: (GroupPrompt) -> Unit,
   viewport: ScrollViewport,
+  knownTags: List<TagWithCount>,
   modifier: Modifier = Modifier,
 ) {
   val spacing = GlorianaTheme.spacing
   val nameFocus = remember { FocusRequester() }
   val focusRequest = page.session.nameFocus
   LaunchedEffect(focusRequest) {
-    if (focusRequest != null) {
-      nameFocus.requestFocus()
-      actions.onIntent(PresetIntent.NameFocused)
-    }
+    if (focusRequest != null) { nameFocus.requestFocus(); actions.onIntent(PresetIntent.NameFocused) }
   }
   val nameError = if (page.session.nameMissing) stringResource(Res.string.preset_no_name) else null
   Column(modifier) {
-    if (page is PresetPageState.Shown.Stored) {
-      page.session.importNotes?.let { notes ->
-        ImportNotesView(notes, page.stored.name, { actions.onIntent(PresetIntent.DismissImportNotes) })
-      }
+    (page as? PresetPageState.Shown.Stored)?.session?.importNotes?.let { notes ->
+      ImportNotesView(notes, page.stored.name, { actions.onIntent(PresetIntent.DismissImportNotes) })
     }
     Header(page, actions)
     PresetSaveRow(page, actions.onIntent)
@@ -219,35 +244,42 @@ private fun ShownPage(
     Panel(
       Res.drawable.ic_tune,
       stringResource(Res.string.preset_panel),
-      listOf {
-        LabelledField(
-          stringResource(Res.string.field_name),
-          hint = AnnotatedString(stringResource(Res.string.preset_name_hint)),
-          error = nameError,
-        ) {
-          GlorianaTextField(
-            page.preset.name,
-            { actions.onIntent(PresetIntent.SetName(it)) },
-            Modifier.fillMaxWidth().focusRequester(nameFocus),
-            enabled = !page.unsaved.isSaving,
+      listOf(
+        {
+          LabelledField(
+            stringResource(Res.string.field_name),
+            hint = AnnotatedString(stringResource(Res.string.preset_name_hint)),
             error = nameError,
-            selectAll = focusRequest == NameFocusRequest.SelectAll,
+          ) {
+            GlorianaTextField(
+              page.preset.name,
+              { actions.onIntent(PresetIntent.SetName(it)) },
+              Modifier.fillMaxWidth().focusRequester(nameFocus),
+              enabled = !page.unsaved.isSaving,
+              error = nameError,
+              selectAll = focusRequest == NameFocusRequest.SelectAll,
+            )
+          }
+        },
+        {
+          TagsField(
+            label = stringResource(Res.string.field_tags),
+            tags = page.preset.tags,
+            knownTags = knownTags,
+            onChange = { actions.onIntent(PresetIntent.SetTags(it)) },
+            enabled = !page.unsaved.isSaving,
           )
-        }
-      },
+        },
+      ),
       Modifier.padding(top = spacing.s8),
     )
-    EntriesPanel(
-      page.content.rows,
-      EntriesActions(
-        onIntent = actions.onIntent,
-        onOpenEntry = { actions.onOpen(page.route.entryRoute(it)) },
-        onAddEntry = actions.onAddEntry,
-        onAskGroup = onAskGroup,
-      ),
-      viewport,
-      Modifier.padding(top = spacing.s24),
+    val entryActions = EntriesActions(
+      actions.onIntent,
+      { actions.onOpen(page.route.entryRoute(it)) },
+      actions.onAddEntry,
+      onAskGroup,
     )
+    EntriesPanel(page.content.rows, entryActions, viewport, Modifier.padding(top = spacing.s24))
     WrappersPanel(page, { actions.onOpen(page.route.wrapperRoute(it)) }, Modifier.padding(top = spacing.s24))
   }
 }
@@ -292,6 +324,11 @@ private fun PresetMoreMenu(page: PresetPageState.Shown.Stored, actions: PresetPa
   val exporting = page.export is ExportState.Running
   val items = listOfNotNull(
     makeDefaultMenuItem(page.isDefault) { actions.onIntent(PresetIntent.MakeDefault) },
+    MenuItem(
+      stringResource(Res.string.folder_move_to),
+      Res.drawable.ic_drive_file_move,
+      onClick = actions.onMoveToFolder,
+    ),
     MenuItem(
       stringResource(Res.string.export),
       Res.drawable.ic_file_save_20,

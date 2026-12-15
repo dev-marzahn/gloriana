@@ -6,6 +6,7 @@ import dev.marzahn.gloriana.logic.files.PickedFile
 import dev.marzahn.gloriana.logic.lorebook.AttachChanges
 import dev.marzahn.gloriana.logic.personas.PersonaRepository
 import dev.marzahn.gloriana.logic.personas.PersonaSaveResult
+import dev.marzahn.gloriana.logic.tags.TagChange
 import dev.marzahn.gloriana.ui.components.toAvatarError
 import dev.marzahn.gloriana.ui.lists.DefaultAndDelete
 import dev.marzahn.gloriana.ui.lists.LastDeleted
@@ -93,8 +94,19 @@ class PersonaCommands(
 
   private suspend fun write(edited: EditedPersona, write: PersonaWrite): PersonaSaveResult {
     return when (edited) {
-      is EditedPersona.New -> repository.create(edited.opening.id, write.copy.fields, write.links)
-      is EditedPersona.Stored -> repository.update(edited.id, write.copy.fields, write.links)
+      is EditedPersona.New -> repository.create(
+        id = edited.opening.id,
+        fields = write.copy.fields,
+        folderId = edited.targetFolderId,
+        lorebooks = write.links,
+        tags = write.copy.tags,
+      )
+      is EditedPersona.Stored -> repository.update(
+        id = edited.id,
+        fields = write.copy.fields,
+        lorebooks = write.links,
+        tags = TagChange.Replace(write.copy.tags),
+      )
     }
   }
 }

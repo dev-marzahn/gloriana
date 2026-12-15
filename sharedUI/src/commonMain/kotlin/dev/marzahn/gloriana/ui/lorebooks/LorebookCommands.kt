@@ -6,6 +6,7 @@ import dev.marzahn.gloriana.logic.lorebook.LorebookDeleteResult
 import dev.marzahn.gloriana.logic.lorebook.LorebookPlacesReads
 import dev.marzahn.gloriana.logic.lorebook.LorebookRepository
 import dev.marzahn.gloriana.logic.lorebook.LorebookSaveResult
+import dev.marzahn.gloriana.logic.tags.TagChange
 import dev.marzahn.gloriana.ui.components.NotDeleted
 import dev.marzahn.gloriana.ui.lists.DeletableLibrary
 import dev.marzahn.gloriana.ui.lists.DeleteImpact
@@ -53,21 +54,25 @@ class LorebookCommands(
     val saves = sessions.saves(edited)
     return saves.startUnless(
       ready = { session, _ -> session.canSave(edited) },
-      refusal = { lorebook -> LorebookSaveRefusal.NoName.takeIf { lorebook.name.isBlank() } },
+      refusal = { copy -> LorebookSaveRefusal.NoName.takeIf { copy.lorebook.name.isBlank() } },
       refused = { session, _ -> session.copy(nameMissing = true) },
       started = { it.copy(notSaved = null, nameMissing = false) },
     ).refusalOrWrite { startWriting(edited, saves, it) }
   }
 
-  private fun startWriting(edited: EditedLorebook, saves: UnsavedSaves<LorebookSession, Lorebook>, draft: Lorebook) {
-    val lorebook = draft.copy(name = draft.name.trim())
+  private fun startWriting(
+    edited: EditedLorebook,
+    saves: UnsavedSaves<LorebookSession, LorebookCopy>,
+    draft: LorebookCopy,
+  ) {
+    val savedCopy = draft.copy(lorebook = draft.lorebook.copy(name = draft.lorebook.name.trim()))
     scope.launch {
-      when (write(edited, lorebook)) {
+      when (write(edited, savedCopy)) {
         is LorebookSaveResult.Saved -> {
-          saves.saved(lorebook) { session ->
+          saves.saved(savedCopy) { session ->
             if (edited is EditedLorebook.New) session.copy(unsaved = null, saved = true) else session
           }
-          messages.show(AppMessage(getString(Res.string.snack_saved, lorebook.name)))
+          messages.show(AppMessage(getString(Res.string.snack_saved, savedCopy.lorebook.name)))
         }
         LorebookSaveResult.StorageFull -> saves.notSaved { it.copy(notSaved = SaveFailure.Storage) }
         LorebookSaveResult.Gone, LorebookSaveResult.Failed, is LorebookSaveResult.EntriesOfAnotherLorebook ->
@@ -76,8 +81,8 @@ class LorebookCommands(
     }
   }
 
-  private suspend fun write(edited: EditedLorebook, lorebook: Lorebook): LorebookSaveResult = when (edited) {
-    is EditedLorebook.New -> repository.create(lorebook)
-    is EditedLorebook.Stored -> repository.save(lorebook)
+  private suspend fun write(edited: EditedLorebook, copy: LorebookCopy): LorebookSaveResult = when (edited) {
+    is EditedLorebook.New -> repository.create(copy.lorebook, folderId = edited.targetFolderId, tags = copy.tags)
+    is EditedLorebook.Stored -> repository.save(copy.lorebook, tags = TagChange.Replace(copy.tags))
   }
 }

@@ -16,6 +16,7 @@ fun character(
   fields: CharacterFields = CharacterFields(name = "Tamsin"),
   pronouns: Pronouns = Pronouns.None,
   kept: KeptCardFields = KeptCardFields(),
+  tags: List<String> = emptyList(),
   id: Uuid = CharacterIds[0],
 ) = Character(
   id = id,
@@ -25,6 +26,7 @@ fun character(
   assets = emptyList(),
   pronouns = pronouns,
   keptFields = StoredKeptFields.Readable(kept),
+  tags = tags,
 )
 
 fun shownPage(

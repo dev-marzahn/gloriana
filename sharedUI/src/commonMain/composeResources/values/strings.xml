@@ -477,4 +477,228 @@
     <string name="janitor_sign_in_keychain_failed_detail">Nothing was stored. Unlock your keychain, then sign in again.</string>
     <string name="janitor_sign_in_keys_unreadable">You signed in, but your saved keys can't be opened.</string>
     <string name="janitor_sign_in_keys_unreadable_detail">Nothing was stored. Start over in Settings, which signs you out of JanitorAI, then sign in again.</string>
+
+    <string name="search_characters_placeholder">Search %1$d Characters</string>
+    <string name="search_folder_placeholder">Search %1$s</string>
+    <string name="sort_characters">Sort Characters</string>
+    <string name="sort_newest_first">Newest first</string>
+    <string name="sort_name">Name</string>
+    <string name="sort_last_chatted">Last chatted</string>
+    <string name="sort_your_order">Your order</string>
+    <string name="filter_favourites">Favourites</string>
+    <string name="filter_tags">Tags</string>
+    <string name="filter_tags_count">Tags · %1$d</string>
+    <string name="filter_has_lorebook">Has a Lorebook</string>
+    <string name="filter_clear">Clear filters</string>
+    <string name="filter_by_tags_title">Filter by Tags</string>
+    <string name="filter_by_tags_clear">Clear</string>
+    <string name="filter_by_tags_characters_help">Tap a Tag once to show only Characters with it, again to hide them, a third time to drop it.</string>
+    <string name="filter_by_tags_search_placeholder">Search %1$d Tags</string>
+    <string name="filter_by_tags_set_header">Set · %1$d</string>
+    <string name="filter_by_tags_all_header">All Tags · %1$d</string>
+    <string name="filter_by_tags_with">With</string>
+    <string name="filter_by_tags_without">Without</string>
+    <string name="filter_by_tags_state_not_used">Not used</string>
+    <string name="filter_by_tags_state_included">Included</string>
+    <string name="filter_by_tags_state_excluded">Excluded</string>
+    <plurals name="filter_by_tags_show_characters">
+        <item quantity="one">Show %1$d Character</item>
+        <item quantity="other">Show %1$d Characters</item>
+    </plurals>
+    <string name="filter_by_tags_no_match">No Tags match "%1$s".</string>
+
+    <plurals name="search_count_characters">
+        <item quantity="one">%1$d Character</item>
+        <item quantity="other">%1$d Characters</item>
+    </plurals>
+    <plurals name="search_count_characters_in_folder">
+        <item quantity="one">%1$d Character in %2$s</item>
+        <item quantity="other">%1$d Characters in %2$s</item>
+    </plurals>
+    <plurals name="search_count_characters_in_folder_tree">
+        <item quantity="one">%1$d Character in %2$s and its Folders</item>
+        <item quantity="other">%1$d Characters in %2$s and its Folders</item>
+    </plurals>
+    <string name="search_searching">Searching…</string>
+    <string name="search_failed_headline">The search didn't run.</string>
+    <string name="search_failed_detail">Nothing was changed. Retry, or restart Gloriana if it keeps happening.</string>
+    <string name="search_no_match_text">No Characters match "%1$s".</string>
+    <string name="search_no_match_text_filters">No Characters match "%1$s" with these filters.</string>
+    <string name="search_no_match_filters">No Characters match these filters.</string>
+    <string name="search_no_match_folder_text">No Characters in %1$s match "%2$s".</string>
+    <string name="search_no_match_folder_text_filters">No Characters in %1$s match "%2$s" with these filters.</string>
+    <string name="search_no_match_folder_filters">No Characters in %1$s match these filters.</string>
+    <string name="search_everywhere">Search everywhere</string>
+
+    <string name="folder_all_characters">All Characters</string>
+    <string name="folder_new">New Folder</string>
+    <string name="folder_make">Make Folder</string>
+    <string name="folder_rename_title">Rename %1$s</string>
+    <string name="folder_rename">Rename</string>
+    <string name="folder_move_to">Move to…</string>
+    <string name="folder_in_parent_characters">In %1$s, among your Characters' Folders.</string>
+    <string name="folder_at_top_characters">At the top level of your Characters.</string>
+    <string name="folder_name_empty">Give the Folder a name.</string>
+    <string name="folder_name_duplicate">%1$s already has a Folder named %2$s.</string>
+    <string name="folder_name_duplicate_top">The top level already has a Folder named %1$s.</string>
+    <string name="folder_create_failed">%1$s wasn't created.</string>
+    <string name="folder_rename_failed">%1$s wasn't renamed.</string>
+    <string name="folder_more_for">More for %1$s</string>
+    <string name="folder_tile_count_only">%1$d</string>
+    <plurals name="folder_tile_count_and_folders">
+        <item quantity="one">%1$d · %2$d Folder</item>
+        <item quantity="other">%1$d · %2$d Folders</item>
+    </plurals>
+    <string name="folder_empty_characters">No Characters in %1$s yet. Move one here from its more, or create one: it joins this Folder.</string>
+    <string name="folder_key_hint_up">⌫ up</string>
+
+    <string name="move_to_folder_title">Move to a Folder</string>
+    <string name="move_to_folder_search">Search %1$d Folders</string>
+    <string name="move_to_folder_top_level">Top level</string>
+    <string name="move_to_folder_here">%1$s · here</string>
+    <string name="move_to_folder_has_same_name">Has a Folder named %1$s</string>
+    <string name="move_to_folder_moved">Moved %1$s to %2$s.</string>
+    <string name="move_to_folder_moved_top">Moved %1$s to the top level.</string>
+    <string name="move_to_folder_failed">%1$s wasn't moved.</string>
+    <string name="move_to_folder_no_match">No Folders match "%1$s".</string>
+
+    <string name="folder_delete_title">Delete %1$s?</string>
+    <string name="folder_delete_action">Delete Folder</string>
+    <string name="folder_delete_empty">It's empty.</string>
+    <string name="folder_delete_items_and_folders_to_parent">Its %1$s and %2$s move up to %3$s. Nothing in it is deleted.</string>
+    <string name="folder_delete_items_and_folders_to_top">Its %1$s and %2$s move up to the top level. Nothing in it is deleted.</string>
+    <plurals name="folder_delete_only_to_parent">
+        <item quantity="one">Its %1$s moves up to %2$s. Nothing in it is deleted.</item>
+        <item quantity="other">Its %1$s move up to %2$s. Nothing in it is deleted.</item>
+    </plurals>
+    <plurals name="folder_delete_only_to_top">
+        <item quantity="one">Its %1$s moves up to the top level. Nothing in it is deleted.</item>
+        <item quantity="other">Its %1$s move up to the top level. Nothing in it is deleted.</item>
+    </plurals>
+    <plurals name="folder_delete_characters_part">
+        <item quantity="one">%1$d Character</item>
+        <item quantity="other">%1$d Characters</item>
+    </plurals>
+    <plurals name="folder_delete_folders_part">
+        <item quantity="one">%1$d Folder</item>
+        <item quantity="other">%1$d Folders</item>
+    </plurals>
+    <string name="folder_delete_rename_line">%1$s is renamed %2$s.</string>
+    <string name="folder_delete_rename_more">and %1$d more</string>
+    <string name="folder_deleted_snack">%1$s was deleted.</string>
+    <string name="folder_delete_failed_headline">%1$s wasn't deleted.</string>
+    <string name="folder_delete_failed_detail">Nothing was changed. Retry.</string>
+
+    <string name="tags_field_placeholder">Add a tag</string>
+    <string name="tags_field_hint">Press Enter after each tag. A name you already use, in any letter case, is that Tag.</string>
+    <string name="tags_field_remove">Remove %1$s</string>
+    <string name="tags_field_add_new">Add "%1$s" as a new Tag</string>
+    <string name="favourite">Favourite</string>
+    <string name="favourite_added">Added to favourites</string>
+    <string name="favourite_removed">Removed from favourites</string>
+    <string name="favourite_failed">%1$s wasn't changed.</string>
+
+    <string name="folder_all_kind">All %1$s</string>
+    <string name="folder_in_parent_kind">In %1$s, among your %2$s' Folders.</string>
+    <string name="folder_at_top_kind">At the top level of your %1$s.</string>
+    <string name="folder_all_presets">All Presets</string>
+    <string name="folder_empty_presets">No Presets in %1$s yet. Move one here from its more, or create one: it joins this Folder.</string>
+    <string name="folder_row_empty">Empty</string>
+    <plurals name="folder_row_items_and_folders">
+        <item quantity="one">%1$s · %2$d Folder</item>
+        <item quantity="other">%1$s · %2$d Folders</item>
+    </plurals>
+
+    <string name="search_personas_placeholder">Search %1$d Personas</string>
+    <string name="sort_personas">Sort Personas</string>
+    <string name="filter_by_tags_personas_help">Tap a Tag once to show only Personas with it, again to hide them, a third time to drop it.</string>
+    <plurals name="filter_by_tags_show_personas">
+        <item quantity="one">Show %1$d Persona</item>
+        <item quantity="other">Show %1$d Personas</item>
+    </plurals>
+    <plurals name="search_count_personas">
+        <item quantity="one">%1$d Persona</item>
+        <item quantity="other">%1$d Personas</item>
+    </plurals>
+    <plurals name="search_count_personas_in_folder">
+        <item quantity="one">%1$d Persona in %2$s</item>
+        <item quantity="other">%1$d Personas in %2$s</item>
+    </plurals>
+    <plurals name="search_count_personas_in_folder_tree">
+        <item quantity="one">%1$d Persona in %2$s and its Folders</item>
+        <item quantity="other">%1$d Personas in %2$s and its Folders</item>
+    </plurals>
+    <string name="search_no_match_personas_text">No Personas match "%1$s".</string>
+    <string name="search_no_match_personas_text_filters">No Personas match "%1$s" with these filters.</string>
+    <string name="search_no_match_personas_filters">No Personas match these filters.</string>
+    <string name="search_no_match_personas_folder_text">No Personas in %1$s match "%2$s".</string>
+    <string name="search_no_match_personas_folder_text_filters">No Personas in %1$s match "%2$s" with these filters.</string>
+    <string name="search_no_match_personas_folder_filters">No Personas in %1$s match these filters.</string>
+    <string name="folder_all_personas">All Personas</string>
+    <string name="folder_in_parent_personas">In %1$s, among your Personas' Folders.</string>
+    <string name="folder_at_top_personas">At the top level of your Personas.</string>
+    <string name="folder_empty_personas">No Personas in %1$s yet. Move one here from its more, or create one: it joins this Folder.</string>
+    <plurals name="folder_delete_personas_part">
+        <item quantity="one">%1$d Persona</item>
+        <item quantity="other">%1$d Personas</item>
+    </plurals>
+    <string name="search_lorebooks_placeholder">Search %1$d Lorebooks</string>
+    <string name="sort_lorebooks">Sort Lorebooks</string>
+    <string name="filter_by_tags_lorebooks_help">Tap a Tag once to show only Lorebooks with it, again to hide them, a third time to drop it.</string>
+    <plurals name="filter_by_tags_show_lorebooks">
+        <item quantity="one">Show %1$d Lorebook</item>
+        <item quantity="other">Show %1$d Lorebooks</item>
+    </plurals>
+    <plurals name="search_count_lorebooks">
+        <item quantity="one">%1$d Lorebook</item>
+        <item quantity="other">%1$d Lorebooks</item>
+    </plurals>
+    <plurals name="search_count_lorebooks_in_folder">
+        <item quantity="one">%1$d Lorebook in %2$s</item>
+        <item quantity="other">%1$d Lorebooks in %2$s</item>
+    </plurals>
+    <plurals name="search_count_lorebooks_in_folder_tree">
+        <item quantity="one">%1$d Lorebook in %2$s and its Folders</item>
+        <item quantity="other">%1$d Lorebooks in %2$s and its Folders</item>
+    </plurals>
+    <string name="search_no_match_lorebooks_text">No Lorebooks match "%1$s".</string>
+    <string name="search_no_match_lorebooks_text_filters">No Lorebooks match "%1$s" with these filters.</string>
+    <string name="search_no_match_lorebooks_filters">No Lorebooks match these filters.</string>
+    <string name="search_no_match_lorebooks_folder_text">No Lorebooks in %1$s match "%2$s".</string>
+    <string name="search_no_match_lorebooks_folder_text_filters">No Lorebooks in %1$s match "%2$s" with these filters.</string>
+    <string name="search_no_match_lorebooks_folder_filters">No Lorebooks in %1$s match these filters.</string>
+    <string name="folder_all_lorebooks">All Lorebooks</string>
+    <string name="folder_in_parent_lorebooks">In %1$s, among your Lorebooks' Folders.</string>
+    <string name="folder_at_top_lorebooks">At the top level of your Lorebooks.</string>
+    <string name="folder_empty_lorebooks">No Lorebooks in %1$s yet. Move one here from its more, or create one: it joins this Folder.</string>
+    <plurals name="folder_delete_lorebooks_part">
+        <item quantity="one">%1$d Lorebook</item>
+        <item quantity="other">%1$d Lorebooks</item>
+    </plurals>
+    <plurals name="folder_delete_presets_part">
+        <item quantity="one">%1$d Preset</item>
+        <item quantity="other">%1$d Presets</item>
+    </plurals>
+
+    <string name="chats_search_placeholder">Search %1$d chats</string>
+    <string name="chats_filter_any_character">Any Character</string>
+    <string name="chats_filter_clear_character">Show every Character's chats</string>
+    <string name="chats_filter_by_character">Filter by Character</string>
+    <plurals name="chats_filter_search_characters">
+        <item quantity="one">Search %1$d Character</item>
+        <item quantity="other">Search %1$d Characters</item>
+    </plurals>
+    <string name="chats_filter_all_characters">All Characters · %1$d</string>
+    <string name="chats_filter_no_character_match">No Characters match "%1$s".</string>
+    <plurals name="chats_filter_chat_count">
+        <item quantity="one">%1$d chat</item>
+        <item quantity="other">%1$d chats</item>
+    </plurals>
+    <string name="chats_search_count">%1$d of %2$d chats</string>
+    <string name="chats_search_count_with">%1$d of %2$d chats with %3$s</string>
+    <string name="chats_search_summary_prefix">Summary: %1$s</string>
+    <string name="chats_search_with_character">With %1$s</string>
+    <string name="chats_search_no_match">No chats match "%1$s".</string>
+    <string name="chats_search_no_match_with">No chats with %1$s match "%2$s".</string>
+    <string name="chats_search_no_match_character">No chats with %1$s.</string>
 </resources>

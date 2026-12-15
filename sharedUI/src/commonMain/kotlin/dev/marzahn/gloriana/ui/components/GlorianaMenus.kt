@@ -3,6 +3,7 @@ package dev.marzahn.gloriana.ui.components
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -24,6 +25,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.PopupProperties
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.delete
 import dev.marzahn.gloriana.ui.resources.ic_arrow_drop_down
@@ -52,6 +54,7 @@ class MenuItem(
   val enabled: Boolean = true,
   val detail: String? = null,
   val danger: Boolean = false,
+  val selected: Boolean = false,
 )
 
 class MenuGroup(val items: List<MenuItem>)
@@ -76,26 +79,58 @@ fun GlorianaMoreMenu(contentDescription: String, items: List<MenuItem>, modifier
 }
 
 @Composable
-fun GlorianaMenu(expanded: Boolean, onDismiss: () -> Unit, items: List<MenuItem>, offset: DpOffset = DpOffset.Zero) =
-  GlorianaGroupedMenu(expanded, onDismiss, listOf(MenuGroup(items)), offset)
+fun GlorianaMenu(
+  expanded: Boolean,
+  onDismiss: () -> Unit,
+  modifier: Modifier = Modifier,
+  offset: DpOffset = DpOffset.Zero,
+  properties: PopupProperties = PopupProperties(focusable = true),
+  content: @Composable ColumnScope.() -> Unit,
+) {
+  DropdownMenu(
+    expanded = expanded,
+    onDismissRequest = onDismiss,
+    modifier = modifier,
+    offset = offset,
+    properties = properties,
+    containerColor = GlorianaTheme.colors.raised,
+    shadowElevation = MenuShadowElevation,
+    border = menuOutline(),
+    content = content,
+  )
+}
+
+@Composable
+fun GlorianaMenu(
+  expanded: Boolean,
+  onDismiss: () -> Unit,
+  items: List<MenuItem>,
+  modifier: Modifier = Modifier,
+  offset: DpOffset = DpOffset.Zero,
+  header: String? = null,
+) = GlorianaGroupedMenu(expanded, onDismiss, listOf(MenuGroup(items)), modifier, offset, header)
 
 @Composable
 fun GlorianaGroupedMenu(
   expanded: Boolean,
   onDismiss: () -> Unit,
   groups: List<MenuGroup>,
+  modifier: Modifier = Modifier,
   offset: DpOffset = DpOffset.Zero,
+  header: String? = null,
 ) {
   val colors = GlorianaTheme.colors
+  val spacing = GlorianaTheme.spacing
   val visibleGroups = groups.map { it.items }.filter { it.isNotEmpty() }
-  DropdownMenu(
-    expanded,
-    onDismiss,
-    offset = offset,
-    containerColor = colors.raised,
-    shadowElevation = MenuShadowElevation,
-    border = menuOutline(),
-  ) {
+  GlorianaMenu(expanded = expanded, onDismiss = onDismiss, modifier = modifier, offset = offset) {
+    if (header != null) {
+      Text(
+        header,
+        Modifier.padding(horizontal = spacing.s12, vertical = spacing.s8),
+        style = GlorianaTheme.type.material.labelMedium,
+        color = colors.textSubtle,
+      )
+    }
     visibleGroups.forEachIndexed { index, group ->
       if (index > 0) {
         HorizontalDivider(
@@ -113,7 +148,11 @@ fun GlorianaGroupedMenu(
 private fun MenuEntryRow(item: MenuItem, onDismiss: () -> Unit) {
   val colors = GlorianaTheme.colors
   val labelColor = if (item.danger) colors.dangerText else colors.text
-  val iconColor = if (item.danger) colors.dangerText else colors.textMuted
+  val iconColor = when {
+    item.danger -> colors.dangerText
+    item.selected -> colors.accentText
+    else -> colors.textMuted
+  }
   DropdownMenuItem(
     text = {
       Column {

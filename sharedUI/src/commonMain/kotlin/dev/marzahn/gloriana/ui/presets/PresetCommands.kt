@@ -51,7 +51,7 @@ class PresetCommands(
     val preset = draft.copy(name = draft.name.trim())
     scope.launch {
       val result = when (edited) {
-        is EditedPreset.New -> repository.create(preset)
+        is EditedPreset.New -> repository.create(preset, edited.targetFolderId)
         is EditedPreset.Stored -> repository.save(preset)
       }
       when (result) {

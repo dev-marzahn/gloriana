@@ -7,6 +7,7 @@ import dev.marzahn.gloriana.logic.characters.FileImportStatus
 import dev.marzahn.gloriana.logic.characters.ImportFailure
 import dev.marzahn.gloriana.logic.files.OpenedFile
 import dev.marzahn.gloriana.logic.files.PickedFile
+import dev.marzahn.gloriana.logic.importing.ImportOutcome
 import dev.marzahn.gloriana.logic.tasks.TaskProgress
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -25,10 +26,17 @@ class TavoBackupImporter internal constructor(
     onProgress: (TavoImportProgress) -> Unit = {},
   ): TavoBackupImportOutcome = when (
     val opened = opener.openClosingOnCancel(file) { scanned ->
-      onProgress(TavoImportProgress(TaskProgress(done = 0, of = scanned), reading = true, kinds = emptyList()))
+      onProgress(
+        TavoImportProgress(
+          TaskProgress(done = 0, of = scanned),
+          reading = true,
+          kinds = emptyList(),
+          buildCutReport = { TavoBackupImportReport.Empty },
+        ),
+      )
     }
   ) {
-    is TavoBackupOpenResult.Failed -> TavoBackupImportOutcome.Failed(opened.problem)
+    is TavoBackupOpenResult.Failed -> ImportOutcome.Failed(opened.problem)
     is TavoBackupOpenResult.Opened -> opened.archive.use { archive ->
       importOpenedArchive(archive, alreadyInLibrary, onProgress)
     }
@@ -39,9 +47,9 @@ class TavoBackupImporter internal constructor(
     alreadyInLibrary: AlreadyInLibraryQuestion,
     onProgress: (TavoImportProgress) -> Unit,
   ): TavoBackupImportOutcome = when (val dbOpen = databaseOpener.openClosingOnCancel(archive)) {
-    is TavoDatabaseOpenResult.Failed -> TavoBackupImportOutcome.Failed(dbOpen.problem)
+    is TavoDatabaseOpenResult.Failed -> ImportOutcome.Failed(dbOpen.problem)
     TavoDatabaseOpenResult.Absent ->
-      TavoBackupImportOutcome.Completed(importCards(archive, alreadyInLibrary, onProgress))
+      ImportOutcome.Completed(importCards(archive, alreadyInLibrary, onProgress))
     is TavoDatabaseOpenResult.Opened -> dbOpen.database.use { database ->
       databaseImporter.import(archive, database, alreadyInLibrary, onProgress)
     }

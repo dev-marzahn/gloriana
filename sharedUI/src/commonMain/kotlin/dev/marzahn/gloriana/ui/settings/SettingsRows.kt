@@ -13,20 +13,30 @@ import dev.marzahn.gloriana.ui.components.RowLine
 import dev.marzahn.gloriana.ui.components.RowSelection
 import dev.marzahn.gloriana.ui.components.RowTile
 import dev.marzahn.gloriana.ui.resources.Res
+import dev.marzahn.gloriana.ui.resources.bulk_count_files_failed
 import dev.marzahn.gloriana.ui.resources.ic_arrow_drop_down
 import dev.marzahn.gloriana.ui.resources.ic_chevron_right
+import dev.marzahn.gloriana.ui.resources.ic_drive_folder_upload
 import dev.marzahn.gloriana.ui.resources.ic_move_to_inbox_20
 import dev.marzahn.gloriana.ui.resources.ic_smart_button_20
+import dev.marzahn.gloriana.ui.resources.import_count_imported
+import dev.marzahn.gloriana.ui.resources.import_count_skipped
 import dev.marzahn.gloriana.ui.resources.import_not_while_another_runs
+import dev.marzahn.gloriana.ui.resources.import_row_running
 import dev.marzahn.gloriana.ui.resources.shortcut_buttons
 import dev.marzahn.gloriana.ui.resources.shortcut_buttons_count
 import dev.marzahn.gloriana.ui.resources.shortcut_buttons_none
 import dev.marzahn.gloriana.ui.resources.shortcut_buttons_row
+import dev.marzahn.gloriana.ui.resources.sillytavern_import_row
+import dev.marzahn.gloriana.ui.resources.sillytavern_import_row_last
+import dev.marzahn.gloriana.ui.resources.sillytavern_import_row_last_failed
+import dev.marzahn.gloriana.ui.resources.sillytavern_import_row_reading
+import dev.marzahn.gloriana.ui.resources.sillytavern_import_row_short
+import dev.marzahn.gloriana.ui.resources.sillytavern_import_title
 import dev.marzahn.gloriana.ui.resources.tavo_import_row
 import dev.marzahn.gloriana.ui.resources.tavo_import_row_last
 import dev.marzahn.gloriana.ui.resources.tavo_import_row_last_failed
 import dev.marzahn.gloriana.ui.resources.tavo_import_row_reading
-import dev.marzahn.gloriana.ui.resources.tavo_import_row_running
 import dev.marzahn.gloriana.ui.resources.tavo_import_row_short
 import dev.marzahn.gloriana.ui.resources.tavo_import_title
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
@@ -109,33 +119,33 @@ private fun shortcutCount(count: Int): String = if (count == 0) {
 
 @Composable
 internal fun TavoImportRow(
-  status: TavoImportRowState,
+  status: ImportRowState,
   selected: Boolean,
   density: ListDensity,
   onPick: () -> Unit,
   onOpen: () -> Unit,
 ) {
-  val enabled = status !is TavoImportRowState.Disabled
+  val enabled = status !is ImportRowState.Disabled
   val line = when (status) {
-    TavoImportRowState.Idle,
-    TavoImportRowState.Disabled,
+    ImportRowState.Idle,
+    ImportRowState.Disabled,
     -> explanationFor(density, Res.string.tavo_import_row, Res.string.tavo_import_row_short)
-    TavoImportRowState.Reading -> RowLine.Running(stringResource(Res.string.tavo_import_row_reading))
-    is TavoImportRowState.Running ->
-      RowLine.Running(stringResource(Res.string.tavo_import_row_running, status.done, status.of))
-    is TavoImportRowState.Finished -> RowLine.Plain(
+    ImportRowState.Reading -> RowLine.Running(stringResource(Res.string.tavo_import_row_reading))
+    is ImportRowState.Running ->
+      RowLine.Running(stringResource(Res.string.import_row_running, status.done, status.of))
+    is ImportRowState.Finished -> RowLine.Plain(
       stringResource(Res.string.tavo_import_row_last, status.imported, status.skipped, status.failed),
     )
-    TavoImportRowState.FinishedFailed ->
+    ImportRowState.FinishedFailed ->
       RowLine.Plain(stringResource(Res.string.tavo_import_row_last_failed))
   }
   val onClick = when (status) {
-    TavoImportRowState.Idle -> onPick
-    TavoImportRowState.Disabled -> null
-    TavoImportRowState.Reading,
-    is TavoImportRowState.Running,
-    is TavoImportRowState.Finished,
-    TavoImportRowState.FinishedFailed,
+    ImportRowState.Idle -> onPick
+    ImportRowState.Disabled -> null
+    ImportRowState.Reading,
+    is ImportRowState.Running,
+    is ImportRowState.Finished,
+    ImportRowState.FinishedFailed,
     -> onOpen
   }
   val thirdLine = if (!enabled) {
@@ -152,6 +162,60 @@ internal fun TavoImportRow(
     thirdLine = thirdLine,
     trailing = { SettingsTrailingIcon(SettingsRowEnd.Page, enabled = enabled) },
     avatar = { RowTile(Res.drawable.ic_move_to_inbox_20, density, enabled = enabled) },
+    enabled = enabled,
+  )
+}
+
+@Composable
+internal fun SillyTavernImportRow(
+  status: ImportRowState,
+  selected: Boolean,
+  density: ListDensity,
+  onPick: () -> Unit,
+  onOpen: () -> Unit,
+) {
+  val enabled = status !is ImportRowState.Disabled
+  val line = when (status) {
+    ImportRowState.Idle,
+    ImportRowState.Disabled,
+    -> explanationFor(density, Res.string.sillytavern_import_row, Res.string.sillytavern_import_row_short)
+    ImportRowState.Reading -> RowLine.Running(stringResource(Res.string.sillytavern_import_row_reading))
+    is ImportRowState.Running ->
+      RowLine.Running(stringResource(Res.string.import_row_running, status.done, status.of))
+    is ImportRowState.Finished -> RowLine.Plain(
+      stringResource(
+        Res.string.sillytavern_import_row_last,
+        pluralStringResource(Res.plurals.import_count_imported, status.imported, status.imported),
+        pluralStringResource(Res.plurals.import_count_skipped, status.skipped, status.skipped),
+        pluralStringResource(Res.plurals.bulk_count_files_failed, status.failed, status.failed),
+      ),
+    )
+    ImportRowState.FinishedFailed ->
+      RowLine.Plain(stringResource(Res.string.sillytavern_import_row_last_failed))
+  }
+  val onClick = when (status) {
+    ImportRowState.Idle -> onPick
+    ImportRowState.Disabled -> null
+    ImportRowState.Reading,
+    is ImportRowState.Running,
+    is ImportRowState.Finished,
+    ImportRowState.FinishedFailed,
+    -> onOpen
+  }
+  val thirdLine = if (!enabled) {
+    RowLine.Plain(stringResource(Res.string.import_not_while_another_runs), LineTone.Subtle)
+  } else {
+    null
+  }
+  ListRow(
+    name = stringResource(Res.string.sillytavern_import_title),
+    line = line,
+    onClick = onClick,
+    selection = if (selected) RowSelection.Selected else RowSelection.Unselected,
+    density = density,
+    thirdLine = thirdLine,
+    trailing = { SettingsTrailingIcon(SettingsRowEnd.Page, enabled = enabled) },
+    avatar = { RowTile(Res.drawable.ic_drive_folder_upload, density, enabled = enabled) },
     enabled = enabled,
   )
 }

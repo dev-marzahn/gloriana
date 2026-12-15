@@ -67,7 +67,7 @@ object ImporterCorpus {
      "data": {
        "name": "Mara", "description": "<b>Bold</b> and <mark>marked</mark>.\n# Heading", "personality": "",
        "scenario": "", "first_mes": "", "mes_example": "", "alternate_greetings": ["First", "Second"],
-       "group_only_greetings": [], "tags": ["shared"], "creator": "", "character_version": "",
+       "group_only_greetings": [], "tags": ["shared", "harbor"], "creator": "", "character_version": "",
        "creator_notes": "<script>fetch('http://stub/x')</script><table><tr><td>prose</td></tr></table> **bold**",
        "system_prompt": "", "post_history_instructions": "",
        "assets": [
@@ -85,7 +85,7 @@ object ImporterCorpus {
      "data": {
        "name": "Tamsin", "description": "A ferrywoman.", "personality": "Dry", "scenario": "The river.",
        "first_mes": "Coin first.", "mes_example": "", "alternate_greetings": [], "group_only_greetings": [],
-       "tags": ["shared", "river"], "creator": "oarlock", "character_version": "1.0",
+       "tags": ["shared", "Harbor", "river"], "creator": "oarlock", "character_version": "1.0",
        "creator_notes": "", "system_prompt": "", "post_history_instructions": "",
        "character_book": {"name": "River lore", "entries": [{"keys": ["ford"], "content": "The ford floods in spring."}]},
        "assets": [

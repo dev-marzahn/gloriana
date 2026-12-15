@@ -5,7 +5,6 @@ import dev.marzahn.gloriana.logic.app.ProblemLog
 import dev.marzahn.gloriana.logic.app.ShippedDefaultsAtStart
 import dev.marzahn.gloriana.logic.characters.Character
 import dev.marzahn.gloriana.logic.characters.CharacterLibrary
-import dev.marzahn.gloriana.logic.characters.CharacterLookup
 import dev.marzahn.gloriana.logic.chat.file.ChatExport
 import dev.marzahn.gloriana.logic.chat.file.ChatFileReads
 import dev.marzahn.gloriana.logic.chat.fork.ChatFork
@@ -121,7 +120,7 @@ class ChatLibrary(
     ),
   )
   val greetingEjsChecker = GreetingEjsChecker(
-    CharacterLookup(database.characterDao()),
+    characters.lookup,
     personas.prompts,
     variables,
     fixedMoments,
@@ -136,7 +135,7 @@ class ChatLibrary(
     faults,
   )
   internal val chatOpenings = ChatOpenings(
-    CharacterLookup(database.characterDao()),
+    characters.lookup,
     personas.prompts,
     presets.lookup,
     connections.lookup,
@@ -166,7 +165,7 @@ class ChatLibrary(
     shippedDefaults,
   )
   val export = ChatExport(
-    ChatFileReads(database, database.chatDao(), CharacterLookup(database.characterDao()), personas.prompts, faults),
+    ChatFileReads(database, database.chatDao(), characters.lookup, personas.prompts, faults),
   )
   val fork = ChatFork(
     ChatForkWrites(

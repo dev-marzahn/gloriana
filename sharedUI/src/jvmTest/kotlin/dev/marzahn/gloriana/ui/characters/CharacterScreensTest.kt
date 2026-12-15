@@ -255,7 +255,7 @@ class CharacterScreensTest {
       firstMessage = "",
       alternateGreetings = listOf("Ahoy!"),
     ),
-    kept = KeptCardFields(tags = listOf("sea", "adventure")),
+    tags = listOf("sea", "adventure"),
   )
 
   private fun shown(character: Character, export: ExportState? = null) = shownPage(character, export)
@@ -286,7 +286,8 @@ class CharacterScreensTest {
     )
     assertEquals(order.sorted(), order)
     onNode(hasText("Ahoy!")).assertExists()
-    onNode(hasText("sea, adventure")).assertExists()
+    onNode(hasText("sea")).assertExists()
+    onNode(hasText("adventure")).assertExists()
     onNodeWithContentDescription(getString(Res.string.pronoun_subjective_spoken, "char sub")).assertExists()
   }
 

@@ -9,6 +9,7 @@ import dev.marzahn.gloriana.logic.lorebook.storage.LorebookItemRow
 import dev.marzahn.gloriana.logic.lorebook.storage.LorebookWrites
 import dev.marzahn.gloriana.logic.storage.GlorianaDatabase
 import dev.marzahn.gloriana.logic.storage.readTransaction
+import dev.marzahn.gloriana.logic.tags.TagChange
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlin.uuid.Uuid
@@ -36,9 +37,14 @@ class LorebookRepository internal constructor(
     )
   }
 
-  suspend fun create(lorebook: Lorebook): LorebookSaveResult = saving { writes.insert(lorebook) }
+  suspend fun create(
+    lorebook: Lorebook,
+    folderId: Uuid?,
+    tags: List<String> = emptyList(),
+  ): LorebookSaveResult = saving { writes.insert(lorebook, folderId, tags) }
 
-  suspend fun save(lorebook: Lorebook): LorebookSaveResult = saving { writes.update(lorebook) }
+  suspend fun save(lorebook: Lorebook, tags: TagChange = TagChange.Keep): LorebookSaveResult =
+    saving { writes.update(lorebook, tags) }
 
   suspend fun delete(id: Uuid): LorebookDeleteResult = failingAs(LorebookDeleteResult.Failed) {
     if (writes.delete(id)) LorebookDeleteResult.Deleted else LorebookDeleteResult.Gone

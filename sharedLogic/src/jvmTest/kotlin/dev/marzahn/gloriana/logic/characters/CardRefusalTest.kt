@@ -7,16 +7,15 @@ import dev.marzahn.gloriana.logic.characters.CardFixtures.zip
 import dev.marzahn.gloriana.logic.files.CorpusFile
 import dev.marzahn.gloriana.logic.files.FailingToReadFile
 import dev.marzahn.gloriana.logic.files.GoneFile
+import dev.marzahn.gloriana.logic.files.ZipFixtures
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.DynamicTest
 import org.junit.jupiter.api.TestFactory
 import org.junit.jupiter.api.io.TempDir
-import java.io.RandomAccessFile
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
-import java.nio.file.Files
 import java.nio.file.Path
 import java.util.zip.ZipEntry
 import kotlin.test.Test
@@ -82,6 +81,9 @@ class CardRefusalTest {
     pngWithCorruptAssetChunk() to ImportFailure.Damaged(DamagedAs.Png),
     charxClaimingAHugeDirectory() to ImportFailure.Damaged(DamagedAs.Zip),
     charxWithTruncatedDeflate() to ImportFailure.Damaged(DamagedAs.Zip),
+    charxWithTruncatedStored() to ImportFailure.Damaged(DamagedAs.Zip),
+    charxWithEncryptedStored() to ImportFailure.Damaged(DamagedAs.Zip),
+    charxWithBadCrc() to ImportFailure.Damaged(DamagedAs.Zip),
     ImporterCorpus.unparsableJson to ImportFailure.Damaged(DamagedAs.Json),
     ImporterCorpus.unpackableCharx to ImportFailure.Damaged(DamagedAs.Zip),
     ImporterCorpus.charxWithoutCard to ImportFailure.Damaged(DamagedAs.CharxWithoutCard),
@@ -120,7 +122,8 @@ class CardRefusalTest {
 
   private fun charxWithAnOversizedEntry(): CorpusFile {
     val zip = zip("card.json" to cardJson(), "big.bin" to ByteArray(16), method = ZipEntry.STORED)
-    val declared = declareSizes(zip, entryName = "big.bin", size = 600L * MEGABYTE, compressedSize = 10L * MEGABYTE)
+    val declared =
+      ZipFixtures.declareSizes(zip, entryName = "big.bin", size = 600L * MEGABYTE, compressedSize = 10L * MEGABYTE)
     return CorpusFile("big.charx", declared)
   }
 
@@ -142,15 +145,35 @@ class CardRefusalTest {
     val noise = String(CharArray(5_000) { 'a' + random.nextInt(26) })
     val card = """{"name": "Wren", "description": "$noise"}""".toByteArray()
     val zip = zip("card.json" to card)
-    val compressed = ByteBuffer.wrap(zip).order(ByteOrder.LITTLE_ENDIAN).let { bytes ->
-      (0 until zip.size - 4).first { bytes.getInt(it) == CENTRAL_HEADER }.let { bytes.getInt(it + 20) }
-    }
-    return CorpusFile("truncated.charx", declareSizes(zip, "card.json", card.size.toLong(), compressed / 2L))
+    val compressed = ZipFixtures.centralCompressedSize(zip, "card.json")
+    return CorpusFile(
+      "truncated.charx",
+      ZipFixtures.declareSizes(zip, "card.json", card.size.toLong(), compressed / 2L),
+    )
+  }
+
+  private fun charxWithTruncatedStored(): CorpusFile {
+    val card = cardJson()
+    val zip = zip("card.json" to card, method = ZipEntry.STORED)
+    return CorpusFile(
+      "truncated-stored.charx",
+      ZipFixtures.declareSizes(zip, "card.json", card.size.toLong(), card.size - 2L),
+    )
+  }
+
+  private fun charxWithEncryptedStored(): CorpusFile {
+    val zip = zip("card.json" to cardJson(), method = ZipEntry.STORED)
+    return CorpusFile("encrypted-stored.charx", ZipFixtures.setCentralEncrypted(zip, "card.json"))
+  }
+
+  private fun charxWithBadCrc(): CorpusFile {
+    val zip = zip("card.json" to cardJson(), method = ZipEntry.STORED)
+    return CorpusFile("bad-crc.charx", ZipFixtures.corruptCentralCrc(zip, "card.json"))
   }
 
   private fun charxWithAnEntryLargerThanDeclared(): CorpusFile {
     val zip = zip("card.json" to cardJson(), "big.bin" to ByteArray(4_000))
-    return CorpusFile("liar.charx", declareSizes(zip, entryName = "card.json", size = 10))
+    return CorpusFile("liar.charx", ZipFixtures.declareSizes(zip, entryName = "card.json", size = 10))
   }
 
   private fun pngWithCorruptAssetChunk(): CorpusFile {
@@ -159,33 +182,9 @@ class CardRefusalTest {
     return CorpusFile("bad-asset.png", png)
   }
 
-  private fun cardJson() ="""{"name": "Wren", "description": "x"}""".toByteArray()
-
-  private fun declareSizes(zip: ByteArray, entryName: String, size: Long, compressedSize: Long? = null): ByteArray {
-    val file = Files.createTempFile(directory, "declared", ".zip")
-    Files.write(file, zip)
-    RandomAccessFile(file.toFile(), "rw").use { raf ->
-      val bytes = ByteBuffer.wrap(zip).order(ByteOrder.LITTLE_ENDIAN)
-      var position = 0
-      while (position < zip.size - 4) {
-        if (bytes.getInt(position) == CENTRAL_HEADER) {
-          val nameLength = bytes.getShort(position + 28).toInt()
-          val name = String(zip, position + 46, nameLength)
-          if (name == entryName) {
-            raf.seek(position + 20L)
-            val sizes = ByteBuffer.allocate(8).order(ByteOrder.LITTLE_ENDIAN)
-            val compressed = compressedSize?.toInt() ?: bytes.getInt(position + 20)
-            raf.write(sizes.putInt(compressed).putInt(size.toInt()).array())
-          }
-        }
-        position++
-      }
-    }
-    return Files.readAllBytes(file)
-  }
+  private fun cardJson() = """{"name": "Wren", "description": "x"}""".toByteArray()
 
   private companion object {
-    const val CENTRAL_HEADER = 0x02014b50
     const val MEGABYTE = 1024L * 1024
   }
 }
