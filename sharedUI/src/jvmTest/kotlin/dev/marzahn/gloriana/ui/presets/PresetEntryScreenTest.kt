@@ -40,9 +40,11 @@ import dev.marzahn.gloriana.ui.navigation.ShellNavigator
 import dev.marzahn.gloriana.ui.navigation.rememberShellNavigator
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.delete
+import dev.marzahn.gloriana.ui.resources.entry_how_sent
 import dev.marzahn.gloriana.ui.resources.entry_in_chat_title
 import dev.marzahn.gloriana.ui.resources.entry_in_order_title
 import dev.marzahn.gloriana.ui.resources.move_down
+import dev.marzahn.gloriana.ui.resources.move_up
 import dev.marzahn.gloriana.ui.resources.preset_entry_more
 import dev.marzahn.gloriana.ui.resources.role_user
 import dev.marzahn.gloriana.ui.resources.save
@@ -153,7 +155,6 @@ class PresetEntryScreenTest {
       tap(hasText(text(Res.string.role_user)) and SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Tab))
       tap(hasText(text(Res.string.entry_in_chat_title)) and hasClickAction())
       replace("0", "$EDITED_DEPTH")
-      tap(hasText(text(Res.string.move_down)) and hasClickAction())
       replace("Main Prompt", "Roleplay Rules")
       replace("Be vivid.", "Write slowly and stay in character.")
       tap(hasText(text(Res.string.save)) and hasClickAction())
@@ -168,7 +169,6 @@ class PresetEntryScreenTest {
       assertEquals(EntryPlacement.InChat(EDITED_DEPTH), saved.placement)
       assertEquals("Roleplay Rules", saved.name)
       assertEquals("Write slowly and stay in character.", saved.text)
-      assertEquals(1, reloaded.content.entries.indexOfFirst { it.id == entry.id })
 
       showEntry(library, route)
       waitFor(hasSetTextAction() and hasText("Roleplay Rules"))
@@ -333,6 +333,27 @@ class PresetEntryScreenTest {
       waitUntil(timeoutMillis = WAIT_MILLIS) { route !in navigator.stack(Destination.Library) }
       val draft = checkNotNull(library.koin.get<PresetSessions>().current(EditedPreset.Stored(stored.id)).unsaved).draft
       assertFalse(draft.content.entries.any { it.id == entry.id })
+    }
+  }
+
+  @Test
+  fun entryPageHasSaveAloneWithoutMoveUpOrMoveDownButtons() = runComposeUiTest {
+    LiveLibrary.use { library ->
+      val stored = library.deepPreset()
+      val middle = stored.content.entries[1]
+      showEntry(library, PresetEntryRoute(PresetRoute(stored.id), middle.id))
+
+      waitFor(hasText(text(Res.string.save)) and hasClickAction())
+      assertEquals(0, onAllNodes(hasText(text(Res.string.move_up))).fetchSemanticsNodes().size)
+      assertEquals(0, onAllNodes(hasText(text(Res.string.move_down))).fetchSemanticsNodes().size)
+      val panelTop = onAllNodes(hasText(text(Res.string.entry_how_sent))).fetchSemanticsNodes().first().boundsInRoot.top
+      val buttonsAbovePanel = onAllNodes(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button))
+        .fetchSemanticsNodes()
+        .filter { it.boundsInRoot.bottom <= panelTop }
+      val labels = buttonsAbovePanel
+        .flatMap { it.config.getOrElse(SemanticsProperties.Text) { emptyList() } }
+        .map { it.text }
+      assertEquals(listOf(text(Res.string.save)), labels)
     }
   }
 }

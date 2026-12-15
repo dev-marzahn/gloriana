@@ -1,7 +1,6 @@
 package dev.marzahn.gloriana.ui.presets
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -59,11 +58,10 @@ private fun WrapperPage(
   contentNow: () -> PresetContent?,
   modifier: Modifier = Modifier,
 ) {
-  val spacing = GlorianaTheme.spacing
   val prompt = route.prompt
   Column(modifier) {
     PageTitle(stringResource(prompt.title), intro = stringResource(prompt.purpose))
-    Box(Modifier.padding(top = spacing.s16, bottom = spacing.s8)) { PresetSaveButton(page, onIntent) }
+    PresetSaveRow(page, onIntent)
     SaveNote(page)
     WrapperText(page, route, onIntent, contentNow)
   }

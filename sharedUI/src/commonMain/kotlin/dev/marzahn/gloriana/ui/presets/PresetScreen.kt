@@ -1,6 +1,5 @@
 package dev.marzahn.gloriana.ui.presets
 
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -215,7 +214,7 @@ private fun ShownPage(
       }
     }
     Header(page, actions)
-    Box(Modifier.padding(bottom = spacing.s8)) { PresetSaveButton(page, actions.onIntent) }
+    PresetSaveRow(page, actions.onIntent)
     Outcome(page, actions)
     Panel(
       Res.drawable.ic_tune,
@@ -260,7 +259,6 @@ private fun Header(page: PresetPageState.Shown, actions: PresetPageActions) {
     is PresetPageState.Shown.New -> DetailHeader(
       Res.drawable.ic_view_list,
       name = name,
-      modifier = Modifier.padding(bottom = GlorianaTheme.spacing.s16),
       meta = {
         Text(
           stringResource(Res.string.not_saved_yet),
@@ -274,7 +272,6 @@ private fun Header(page: PresetPageState.Shown, actions: PresetPageActions) {
       DetailHeader(
         Res.drawable.ic_view_list,
         name = name,
-        modifier = Modifier.padding(bottom = GlorianaTheme.spacing.s16),
         shared = SharedItem.preset(page.stored.id),
         meta = {
           Text(
@@ -308,12 +305,19 @@ private fun PresetMoreMenu(page: PresetPageState.Shown.Stored, actions: PresetPa
 }
 
 @Composable
-internal fun PresetSaveButton(
+internal fun PresetSaveRow(
   page: PresetPageState.Shown,
   onIntent: (PresetIntent) -> Unit,
+  modifier: Modifier = Modifier,
   beforeSave: () -> Boolean = { true },
 ) {
-  SaveButton(page.unsaved.isSaving, page.canSave, { if (beforeSave()) onIntent(PresetIntent.Save) })
+  val spacing = GlorianaTheme.spacing
+  SaveButton(
+    page.unsaved.isSaving,
+    page.canSave,
+    { if (beforeSave()) onIntent(PresetIntent.Save) },
+    modifier.padding(top = spacing.s16, bottom = spacing.s8),
+  )
 }
 
 @Composable
