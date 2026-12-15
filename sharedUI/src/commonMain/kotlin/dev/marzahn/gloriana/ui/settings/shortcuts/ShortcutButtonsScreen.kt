@@ -33,6 +33,7 @@ import dev.marzahn.gloriana.ui.components.RowLine
 import dev.marzahn.gloriana.ui.components.RowTile
 import dev.marzahn.gloriana.ui.components.Skeleton
 import dev.marzahn.gloriana.ui.components.listMotion
+import dev.marzahn.gloriana.ui.components.pushedPageTopPadding
 import dev.marzahn.gloriana.ui.lists.ADD_ROW_KEY
 import dev.marzahn.gloriana.ui.lists.DeleteFocus
 import dev.marzahn.gloriana.ui.lists.Listing
@@ -128,15 +129,16 @@ internal fun ShortcutButtonsContent(
   val headerInset = gutter - topLevelListInset
   val activeReorder = reorder.takeIf { buttons.isNotEmpty() }
   val pinned = list.active
+  val topPadding = pushedPageTopPadding()
   val listPadding = PaddingValues(
     start = topLevelListInset,
     end = topLevelListInset,
-    top = if (pinned) 0.dp else gutter,
+    top = if (pinned) 0.dp else topPadding,
     bottom = spacing.s16,
   )
   Column(modifier.fillMaxSize()) {
     if (pinned) {
-      PinnedReorderHeader(list.listState, Modifier.padding(top = gutter)) {
+      PinnedReorderHeader(list.listState, Modifier.padding(top = topPadding)) {
         ListHeader(actions, activeReorder, gutter)
       }
     }

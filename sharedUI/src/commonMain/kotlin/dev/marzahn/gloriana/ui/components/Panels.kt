@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.offset
@@ -21,8 +22,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.hideFromAccessibility
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
+import dev.marzahn.gloriana.ui.theme.Navigation
 import dev.marzahn.gloriana.ui.theme.lookShadow
 import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.painterResource
@@ -102,3 +105,18 @@ fun BackButton(label: String, onBack: () -> Unit, modifier: Modifier = Modifier)
     )
   }
 }
+
+@Composable
+fun pushedPageTopPadding(showsBack: Boolean = GlorianaTheme.widthClass.navigation != Navigation.Workbench): Dp =
+  if (showsBack) 0.dp else GlorianaTheme.spacing.s8
+
+@Composable
+fun pushedPagePadding(
+  horizontal: Dp = GlorianaTheme.gutter,
+  showsBack: Boolean = GlorianaTheme.widthClass.navigation != Navigation.Workbench,
+): PaddingValues = PaddingValues(
+  start = horizontal,
+  top = pushedPageTopPadding(showsBack),
+  end = horizontal,
+  bottom = GlorianaTheme.gutter,
+)

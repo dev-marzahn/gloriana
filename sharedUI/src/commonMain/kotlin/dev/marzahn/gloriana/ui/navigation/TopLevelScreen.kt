@@ -8,9 +8,11 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
@@ -44,8 +46,7 @@ import dev.marzahn.gloriana.ui.lists.KeyHints
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import org.jetbrains.compose.resources.stringResource
 
-private val TitleRowHeight = 64.dp
-private val TopBarHeight = 48.dp
+private val TopRowHeight = 48.dp
 private val ListPaneWidth = 330.dp
 internal val DetailMaxWidth = 700.dp
 
@@ -88,6 +89,7 @@ fun TopLevelScreen(
       val gutter = GlorianaTheme.gutter
       PinnedTopHeader(content, activeReorder, Modifier.background(GlorianaTheme.colors.canvas)) {
         TitleRow(destination, content, gutter)
+        Spacer(Modifier.height(GlorianaTheme.spacing.s8))
         kindPicker?.let { KindPickerRow(gutter, it) }
         if (activeReorder != null) ReorderHint(withKeys = false, gutter)
       }
@@ -119,12 +121,8 @@ private fun PinnedTopHeader(
 }
 
 @Composable
-private fun KindPickerRow(
-  edgePadding: Dp,
-  kindPicker: @Composable (edgePadding: Dp) -> Unit,
-  topPadding: Dp = 0.dp,
-) {
-  Box(Modifier.fillMaxWidth().padding(top = topPadding, bottom = GlorianaTheme.spacing.s12)) {
+private fun KindPickerRow(edgePadding: Dp, kindPicker: @Composable (edgePadding: Dp) -> Unit) {
+  Box(Modifier.fillMaxWidth().padding(bottom = GlorianaTheme.spacing.s12)) {
     kindPicker(edgePadding)
   }
 }
@@ -147,7 +145,10 @@ private fun Workbench(
       Column(listPane.windowInsetsPadding(ShellInsets.workbenchListPane)) {
         if (activeReorder != null || kindPicker != null) {
           PinnedTopHeader(content, activeReorder) {
-            kindPicker?.let { KindPickerRow(listPaneEdgePadding, it, topPadding = GlorianaTheme.spacing.s8) }
+            kindPicker?.let {
+              Spacer(Modifier.height(GlorianaTheme.spacing.s8))
+              KindPickerRow(listPaneEdgePadding, it)
+            }
             if (activeReorder != null) ReorderHint(withKeys = true, GlorianaTheme.spacing.s16)
           }
         }
@@ -217,7 +218,7 @@ private fun TopBar(destination: Destination, content: TopLevelContent) {
   val spacing = GlorianaTheme.spacing
   Column(Modifier.fillMaxWidth().background(colors.canvas).windowInsetsPadding(ShellInsets.workbenchTopBar)) {
     Row(
-      Modifier.fillMaxWidth().heightIn(min = TopBarHeight).padding(start = GlorianaTheme.gutter, end = spacing.s12),
+      Modifier.fillMaxWidth().heightIn(min = TopRowHeight).padding(start = GlorianaTheme.gutter, end = spacing.s12),
       verticalAlignment = Alignment.CenterVertically,
     ) {
       Text(
@@ -251,7 +252,7 @@ private fun PinnedHeaderSeparator(scroll: ScrollableState, modifier: Modifier = 
 @Composable
 private fun TitleRow(destination: Destination, content: TopLevelContent, inset: Dp) {
   Row(
-    Modifier.fillMaxWidth().heightIn(min = TitleRowHeight).padding(horizontal = inset),
+    Modifier.fillMaxWidth().heightIn(min = TopRowHeight).padding(horizontal = inset),
     verticalAlignment = Alignment.CenterVertically,
   ) {
     Text(

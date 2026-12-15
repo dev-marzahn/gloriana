@@ -3,14 +3,9 @@ package dev.marzahn.gloriana.ui.characters
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -22,10 +17,9 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.dp
 import dev.marzahn.gloriana.logic.files.PickedFile
 import dev.marzahn.gloriana.ui.chats.StartChatButton
-import dev.marzahn.gloriana.ui.components.BackButton
-import dev.marzahn.gloriana.ui.components.BackButtonShown
 import dev.marzahn.gloriana.ui.components.ButtonKind
 import dev.marzahn.gloriana.ui.components.DetailHeader
+import dev.marzahn.gloriana.ui.components.DetailPage
 import dev.marzahn.gloriana.ui.components.FieldInView
 import dev.marzahn.gloriana.ui.components.GlorianaButton
 import dev.marzahn.gloriana.ui.components.GlorianaMoreMenu
@@ -52,6 +46,7 @@ import dev.marzahn.gloriana.ui.files.ExportState
 import dev.marzahn.gloriana.ui.files.exportNote
 import dev.marzahn.gloriana.ui.itempages.FocusOnceWhenNew
 import dev.marzahn.gloriana.ui.lists.ScrollViewport
+import dev.marzahn.gloriana.ui.lists.rememberScrollViewport
 import dev.marzahn.gloriana.ui.lorebooks.attach.LorebooksNotLoadedNote
 import dev.marzahn.gloriana.ui.navigation.LibraryPageFrom
 import dev.marzahn.gloriana.ui.resources.Res
@@ -78,7 +73,6 @@ import dev.marzahn.gloriana.ui.resources.retry_first
 import dev.marzahn.gloriana.ui.resources.save_changes_first
 import dev.marzahn.gloriana.ui.state.SaveFailure
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
-import dev.marzahn.gloriana.ui.theme.Navigation
 import org.jetbrains.compose.resources.stringResource
 
 private val HeaderAvatar = 56.dp
@@ -120,16 +114,8 @@ internal fun CharacterContent(
   focus: PageFocus = remember { PageFocus() },
 ) {
   FocusOnceWhenNew(state.isNew, focus.name.focus)
-  val onWorkbench = GlorianaTheme.widthClass.navigation == Navigation.Workbench
-  val scroll = rememberScrollState()
-  val viewport = remember(scroll) { ScrollViewport(scroll) }
-  Column(
-    modifier.fillMaxSize().imePadding().then(viewport.modifier).verticalScroll(scroll).padding(GlorianaTheme.gutter),
-  ) {
-    val back = from.back(Res.string.all_characters, actions.onBack)
-    if (!onWorkbench || back.shown == BackButtonShown.OnEveryWidth) {
-      BackButton(back.label, back.onBack)
-    }
+  val viewport = rememberScrollViewport()
+  DetailPage(from.back(Res.string.all_characters, actions.onBack), modifier, viewport) {
     when (state) {
       CharacterPageState.Loading -> Skeleton { PageSkeleton() }
       is CharacterPageState.CouldNotLoad -> UnreadPageNote(state, actions)

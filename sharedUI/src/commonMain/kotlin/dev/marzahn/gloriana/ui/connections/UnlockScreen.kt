@@ -17,10 +17,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -142,46 +142,56 @@ internal fun resetSheetText(holding: Int): PassphraseSheetText {
 internal fun UnlockContent(gate: KeysGate.Shown, onIntent: (GateIntent) -> Unit, modifier: Modifier = Modifier) {
   val spacing = GlorianaTheme.spacing
   val compact = GlorianaTheme.widthClass.navigation == Navigation.Bar
-  Box(
-    modifier
+  Layout(
+    content = {
+      Column(
+        Modifier.fillMaxWidth().then(if (compact) Modifier else Modifier.widthIn(max = ColumnWidth)),
+        verticalArrangement = Arrangement.spacedBy(spacing.s16),
+      ) {
+        AppMark(size = MarkSize)
+        when (gate) {
+          is KeysGate.Damaged -> DamagedPrompt(gate.holding) { onIntent(GateIntent.OpenReset) }
+          is KeysGate.Unlocking -> {
+            UnlockHeading()
+            PassphrasePrompt(
+              gate.entry,
+              UnlockActions(
+                onType = { onIntent(GateIntent.TypePassphrase(it)) },
+                onUnlock = { onIntent(GateIntent.Unlock) },
+                onOpenReset = { onIntent(GateIntent.OpenReset) },
+              ),
+            )
+          }
+          KeysGate.CouldNotCheck -> {
+            UnlockHeading()
+            RetryNote(stringResource(Res.string.keys_not_checked), Res.string.keys_not_checked_detail) {
+              onIntent(GateIntent.Retry)
+            }
+          }
+        }
+        GlorianaButton(
+          stringResource(Res.string.not_now),
+          { onIntent(GateIntent.NotNow) },
+          kind = ButtonKind.Ghost,
+          enabled = gate.canSkip,
+        )
+      }
+    },
+    modifier = modifier
       .fillMaxSize()
       .background(GlorianaTheme.colors.canvas)
       .windowInsetsPadding(ShellInsets.safeArea)
       .verticalScroll(rememberScrollState())
-      .padding(spacing.s24),
-    contentAlignment = Alignment.Center,
-  ) {
-    Column(
-      Modifier.fillMaxWidth().then(if (compact) Modifier else Modifier.widthIn(max = ColumnWidth)),
-      verticalArrangement = Arrangement.spacedBy(spacing.s16),
-    ) {
-      AppMark(size = MarkSize)
-      when (gate) {
-        is KeysGate.Damaged -> DamagedPrompt(gate.holding) { onIntent(GateIntent.OpenReset) }
-        is KeysGate.Unlocking -> {
-          UnlockHeading()
-          PassphrasePrompt(
-            gate.entry,
-            UnlockActions(
-              onType = { onIntent(GateIntent.TypePassphrase(it)) },
-              onUnlock = { onIntent(GateIntent.Unlock) },
-              onOpenReset = { onIntent(GateIntent.OpenReset) },
-            ),
-          )
-        }
-        KeysGate.CouldNotCheck -> {
-          UnlockHeading()
-          RetryNote(stringResource(Res.string.keys_not_checked), Res.string.keys_not_checked_detail) {
-            onIntent(GateIntent.Retry)
-          }
-        }
-      }
-      GlorianaButton(
-        stringResource(Res.string.not_now),
-        { onIntent(GateIntent.NotNow) },
-        kind = ButtonKind.Ghost,
-        enabled = gate.canSkip,
-      )
+      .padding(horizontal = spacing.s24),
+  ) { measurables, constraints ->
+    val block = measurables.single().measure(constraints.copy(minWidth = 0, minHeight = 0))
+    val bottomPadding = spacing.s24.roundToPx()
+    val viewportHeight = constraints.minHeight
+    val scrolls = block.height + bottomPadding > viewportHeight
+    val layoutHeight = if (scrolls) block.height + bottomPadding else viewportHeight
+    val y = if (scrolls) 0 else (viewportHeight - block.height) / 2
+    layout(constraints.maxWidth, layoutHeight) {
+      block.placeRelative((constraints.maxWidth - block.width) / 2, y)
     }
   }
 }
