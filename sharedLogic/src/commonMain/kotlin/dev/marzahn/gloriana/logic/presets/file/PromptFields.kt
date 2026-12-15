@@ -49,6 +49,17 @@ internal data class PromptFields(
     return JsonObject(prompt + changes)
   }
 
+  fun toJson(identifier: String): JsonObject = JsonObject(
+    buildMap {
+      put(IDENTIFIER_KEY, JsonPrimitive(identifier))
+      put(NAME_KEY, JsonPrimitive(name))
+      put(CONTENT_KEY, JsonPrimitive(text))
+      put(MARKER_KEY, JsonPrimitive(filledByApp))
+      put(ROLE_KEY, JsonPrimitive(role.fileValue))
+      putAll(placement.fileFields())
+    },
+  )
+
   companion object {
     fun of(entry: PresetEntry) = PromptFields(entry.name, entry.text, entry.filledByApp, entry.role, entry.placement)
 

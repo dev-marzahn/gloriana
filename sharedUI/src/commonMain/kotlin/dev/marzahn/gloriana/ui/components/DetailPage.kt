@@ -157,11 +157,11 @@ internal fun DetailHeader(
 
 @Composable
 internal fun DetailHeader(
-  tile: @Composable () -> Unit,
   name: PageName,
   meta: @Composable FlowRowScope.() -> Unit,
   modifier: Modifier = Modifier,
   metaModifier: Modifier = Modifier,
+  tile: (@Composable () -> Unit)? = null,
   shared: SharedItem? = null,
   actions: @Composable RowScope.() -> Unit = {},
 ) {
@@ -169,7 +169,7 @@ internal fun DetailHeader(
   val type = GlorianaTheme.type.material
   val spacing = GlorianaTheme.spacing
   Row(modifier.testTag(DETAIL_HEADER_TAG), horizontalArrangement = Arrangement.spacedBy(spacing.s14)) {
-    Box(Modifier.sharedPicture(shared)) { tile() }
+    if (tile != null) Box(Modifier.sharedPicture(shared)) { tile() }
     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(spacing.s6)) {
       val nameModifier = Modifier.sharedName(shared)
       when (name) {

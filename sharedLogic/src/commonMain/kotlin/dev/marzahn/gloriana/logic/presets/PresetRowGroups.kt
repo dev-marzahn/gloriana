@@ -20,6 +20,8 @@ fun List<PresetRow>.withGroupRenamed(id: Uuid, name: String): List<PresetRow> =
 
 fun List<PresetRow>.withoutGroup(id: Uuid): List<PresetRow> = filterNot { it is PresetGroup && it.id == id }
 
+fun List<PresetRow>.withoutEntry(id: Uuid): List<PresetRow> = filterNot { it is PresetEntry && it.id == id }
+
 fun List<PresetRow>.withEntry(id: Uuid, change: (PresetEntry) -> PresetEntry): List<PresetRow> =
   map { if (it is PresetEntry && it.id == id) change(it) else it }
 

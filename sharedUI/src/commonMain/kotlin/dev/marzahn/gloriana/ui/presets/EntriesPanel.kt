@@ -72,6 +72,7 @@ import dev.marzahn.gloriana.ui.lists.ScrollViewport
 import dev.marzahn.gloriana.ui.lists.edgeScrollSpeed
 import dev.marzahn.gloriana.ui.lists.runEdgeScrollLoop
 import dev.marzahn.gloriana.ui.resources.Res
+import dev.marzahn.gloriana.ui.resources.add_entry
 import dev.marzahn.gloriana.ui.resources.add_group
 import dev.marzahn.gloriana.ui.resources.entries_panel
 import dev.marzahn.gloriana.ui.resources.entries_panel_hint
@@ -95,6 +96,7 @@ private val HintIconSize = 16.dp
 class EntriesActions(
   val onIntent: (PresetIntent) -> Unit,
   val onOpenEntry: (Uuid) -> Unit,
+  val onAddEntry: () -> Unit,
   val onAskGroup: (GroupPrompt) -> Unit,
 )
 
@@ -263,6 +265,13 @@ private fun PanelBody(
       AddRow(
         stringResource(Res.string.add_group),
         { actions.onAskGroup(GroupPrompt.Add) },
+        Modifier.padding(GlorianaTheme.spacing.s8),
+        ListDensity.Pane,
+      )
+      HorizontalDivider(thickness = 1.dp, color = colors.borderSubtle)
+      AddRow(
+        stringResource(Res.string.add_entry),
+        actions.onAddEntry,
         Modifier.padding(GlorianaTheme.spacing.s8),
         ListDensity.Pane,
       )

@@ -18,6 +18,7 @@ import dev.marzahn.gloriana.ui.lorebooks.LorebookEntryRoute
 import dev.marzahn.gloriana.ui.lorebooks.LorebookRoute
 import dev.marzahn.gloriana.ui.lorebooks.NewLorebookRoute
 import dev.marzahn.gloriana.ui.personas.PersonaRoute
+import dev.marzahn.gloriana.ui.presets.NewPresetRoute
 import dev.marzahn.gloriana.ui.presets.PresetEntryRoute
 import dev.marzahn.gloriana.ui.presets.PresetRoute
 import dev.marzahn.gloriana.ui.presets.PresetWrapperRoute
@@ -50,6 +51,7 @@ internal val backStackConfiguration = SavedStateConfiguration {
       subclass(ModelSettingsRoute::class)
       subclass(PassphraseRoute::class)
       subclass(PresetRoute::class)
+      subclass(NewPresetRoute::class)
       subclass(PresetEntryRoute::class)
       subclass(PresetWrapperRoute::class)
       subclass(PersonaRoute.Saved::class)

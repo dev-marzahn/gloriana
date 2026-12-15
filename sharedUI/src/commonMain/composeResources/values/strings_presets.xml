@@ -5,8 +5,13 @@
         <item quantity="other">%1$d entries · %2$d on</item>
     </plurals>
     <string name="create_preset">Create a Preset</string>
+    <string name="create_preset_import">Import a Preset file</string>
+    <string name="create_preset_import_text">A SillyTavern Chat Completion Preset, as JSON.</string>
+    <string name="create_preset_defaults">From the defaults</string>
+    <string name="create_preset_defaults_text">Start from Gloriana's default entries and wrapper prompts.</string>
+    <string name="new_preset">New Preset</string>
     <string name="presets_empty">No Presets yet</string>
-    <string name="presets_empty_text">A Preset decides what is sent to the model, and in what order. Import one from SillyTavern.</string>
+    <string name="presets_empty_text">A Preset decides what is sent to the model, and in what order. Import one from SillyTavern, or start from the defaults.</string>
     <string name="presets_nothing_picked">Pick a Preset</string>
     <string name="presets_nothing_picked_text">Or create one.</string>
     <string name="presets_error">Your Presets couldn't be loaded.</string>
@@ -57,6 +62,9 @@
     <string name="samplers_not_copied_other_detail">%1$s is unchanged. %2$s was imported without them.</string>
 
     <string name="back_to_presets">All Presets</string>
+    <string name="preset_panel">Preset</string>
+    <string name="preset_name_hint">Shown in your Presets and where a chat picks one.</string>
+    <string name="preset_no_name">Give this Preset a name.</string>
     <string name="save_changes_first">Save your changes first</string>
     <string name="preset_not_saved_storage_detail">Your changes are still here. Free some space, then save again.</string>
     <string name="preset_not_saved_detail">Your changes are still here. Save again.</string>
@@ -74,6 +82,7 @@
     <string name="entries_panel">Entries</string>
     <string name="entries_panel_hint">Sent top to bottom. Groups only organise the list; they send nothing.</string>
     <string name="add_group">Add a group</string>
+    <string name="add_entry">Add an entry</string>
     <string name="entry_in_order">%1$s · in order</string>
     <string name="entry_in_chat">%1$s · in the chat, depth %2$d</string>
     <string name="filled_in">Filled in: %1$s</string>
@@ -104,6 +113,8 @@
     <string name="add_group_confirm">Add group</string>
     <string name="rename">Rename</string>
 
+    <string name="preset_entry_unnamed">Unnamed entry</string>
+    <string name="preset_entry_more">More for this entry</string>
     <string name="entry_of">Entry %1$d of %2$d in %3$s</string>
     <string name="entry_how_sent">How it's sent</string>
     <string name="entry_on">On</string>

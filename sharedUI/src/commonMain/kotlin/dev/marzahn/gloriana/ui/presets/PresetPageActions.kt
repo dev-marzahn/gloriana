@@ -4,5 +4,6 @@ class PresetPageActions(
   val onBack: () -> Unit,
   val onIntent: (PresetIntent) -> Unit,
   val onOpen: (PresetPart) -> Unit,
+  val onAddEntry: () -> Unit,
   val onExport: () -> Unit,
 )

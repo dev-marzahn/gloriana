@@ -71,6 +71,7 @@ import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 
 private val RowTileSize = 40.dp
+private val RowIconSize = 24.dp
 
 @Composable
 fun CreateSheet(
@@ -114,17 +115,18 @@ fun SheetTitle(text: String, modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun CreateRow(
+fun CreateRow(
   icon: DrawableResource,
   title: StringResource,
   line: StringResource,
   onClick: () -> Unit,
   enabled: Boolean,
+  modifier: Modifier = Modifier,
 ) {
   val colors = GlorianaTheme.colors
   val shape = GlorianaTheme.shapes.control
   Row(
-    Modifier
+    modifier
       .fillMaxWidth()
       .tappable(shape, enabled = enabled, onClick = onClick)
       .padding(GlorianaTheme.spacing.s8),
@@ -132,7 +134,7 @@ private fun CreateRow(
     horizontalArrangement = Arrangement.spacedBy(GlorianaTheme.spacing.s12),
   ) {
     Box(Modifier.size(RowTileSize).background(colors.surface2, shape), contentAlignment = Alignment.Center) {
-      Icon(painterResource(icon), null, tint = colors.textMuted.disabledUnless(enabled))
+      Icon(painterResource(icon), null, Modifier.size(RowIconSize), tint = colors.textMuted.disabledUnless(enabled))
     }
     Column(Modifier.weight(1f)) {
       val type = GlorianaTheme.type.material

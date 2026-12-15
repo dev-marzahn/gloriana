@@ -149,7 +149,6 @@ private fun EntryHeader(page: EntryPage, onDelete: () -> Unit) {
     stringResource(Res.string.lorebook_entry_place_of, page.place, page.entries, page.lorebookName)
   }
   DetailHeader(
-    tile = {},
     name = shownName,
     meta = {
       Text(intro, style = GlorianaTheme.type.material.bodyMedium, color = GlorianaTheme.colors.textMuted)

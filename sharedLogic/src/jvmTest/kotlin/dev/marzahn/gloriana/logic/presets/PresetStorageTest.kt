@@ -1,21 +1,36 @@
 package dev.marzahn.gloriana.logic.presets
 
+import dev.marzahn.gloriana.logic.characters.CharacterFields
+import dev.marzahn.gloriana.logic.characters.Pronouns
+import dev.marzahn.gloriana.logic.connection.api.SectionRole
 import dev.marzahn.gloriana.logic.debug.FaultInjected
 import dev.marzahn.gloriana.logic.debug.Faults
 import dev.marzahn.gloriana.logic.files.MemoryDestination
+import dev.marzahn.gloriana.logic.personas.PersonaInPrompt
 import dev.marzahn.gloriana.logic.presets.storage.PresetEntriesEntityType
 import dev.marzahn.gloriana.logic.presets.storage.PresetGroupsEntityType
 import dev.marzahn.gloriana.logic.presets.storage.PresetsEntityType
+import dev.marzahn.gloriana.logic.prompt.PromptAsk
+import dev.marzahn.gloriana.logic.prompt.PromptAssembly
+import dev.marzahn.gloriana.logic.prompt.PromptSource
+import dev.marzahn.gloriana.logic.prompt.PromptSummary
+import dev.marzahn.gloriana.logic.prompt.lengthCounter
+import dev.marzahn.gloriana.logic.prompt.macros.fixedMoment
+import dev.marzahn.gloriana.logic.prompt.target
 import dev.marzahn.gloriana.logic.settings.DefaultedDeleteResult
 import dev.marzahn.gloriana.logic.storage.RowKey
+import dev.marzahn.gloriana.logic.template.ejs.ejsInTests
 import dev.marzahn.gloriana.logic.testing.guardedGlorianaDatabase
+import dev.marzahn.gloriana.logic.variables.Variables
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Path
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 import kotlin.uuid.Uuid
 
 class PresetStorageTest {
@@ -207,6 +222,128 @@ class PresetStorageTest {
   fun aDeleteOfAPresetNeverStoredIsGone() = runTest {
     PresetLibrary(directory).use { library ->
       assertEquals(DefaultedDeleteResult.Gone, library.repository.delete(Uuid.random()))
+    }
+  }
+
+  @Test
+  fun anAddedEntrySavesReloadsAndSendsAtItsPlaceInTheAssembledPrompt() = runTest {
+    PresetLibrary(directory).use { library ->
+      val preset = library.stored(library.imported("minimal.json").id)
+      val blank = library.repository.newEntry()
+      assertEquals("", blank.name)
+      assertEquals("", blank.text)
+      assertFalse(blank.filledByApp)
+      assertTrue(blank.enabled)
+      assertEquals(EntryRole.System, blank.role)
+      assertEquals(EntryPlacement.Relative, blank.placement)
+
+      val added = blank.copy(name = "Closing note", text = "End each scene on a quiet beat.")
+      val edited = preset.copy(content = preset.content.copy(rows = preset.content.rows + added))
+
+      assertEquals(PresetSaveResult.Saved, library.repository.save(edited))
+
+      val reloaded = library.stored(preset.id)
+      assertEquals(added, reloaded.content.entries.last())
+
+      val assembled = PromptAssembly(lengthCounter(), ejsInTests).assemble(
+        PromptSource(
+          CharacterFields(name = "Ada"),
+          Pronouns.None,
+          PersonaInPrompt("Sam", "", Pronouns.None),
+          reloaded.content,
+          lorebooks = emptyList(),
+          chatCharacters = emptySet(),
+          summary = PromptSummary.None,
+        ),
+        messages = emptyList(),
+        ask = PromptAsk.NextReply,
+        moment = fixedMoment,
+        chatId = Uuid.random(),
+        target = target(contextTokens = Int.MAX_VALUE),
+        variables = Variables.None,
+      )
+      val sent = assembled.promptSections.map { it.role to it.text }
+      assertEquals(
+        listOf(
+          SectionRole.System to "Be Ada.",
+          SectionRole.System to "[Start]",
+          SectionRole.System to "End each scene on a quiet beat.",
+        ),
+        sent,
+      )
+    }
+  }
+
+  @Test
+  fun aSaveThatDeletesAnEntryLeavesItsTombstoneAndRefusesAnEntryOnAGroupId() = runTest {
+    val database = guardedGlorianaDatabase(directory)
+    PresetLibrary(directory, database).use { library ->
+      val preset = library.stored(library.imported("gloriana-groups.json").id)
+      val group = preset.content.rows.filterIsInstance<PresetGroup>().first()
+      val entryOnGroup = library.repository.newEntry().copy(id = group.id, name = "Collision")
+      assertEquals(
+        PresetSaveResult.Refused(setOf(PresetProblem.ForeignRow(group.id))),
+        library.repository.save(
+          preset.copy(content = preset.content.copy(rows = preset.content.rows - group + entryOnGroup)),
+        ),
+      )
+
+      val removed = preset.content.entries.first { !it.filledByApp }
+      assertEquals(
+        PresetSaveResult.Saved,
+        library.repository.save(
+          preset.copy(content = preset.content.copy(rows = preset.content.rows.withoutEntry(removed.id))),
+        ),
+      )
+      assertFalse(library.stored(preset.id).content.entries.any { it.id == removed.id })
+      assertEquals(
+        listOf(PresetEntriesEntityType.name to RowKey.Row(removed.id)),
+        database.tombstoneDao().all().map { it.entityType to it.rowKey },
+      )
+    }
+  }
+
+  @Test
+  fun createFromDefaultsJoinsTheEndAsNonDefaultReloadsAndKeepsSecondNewPresetSeparate() = runTest {
+    PresetLibrary(directory).use { library ->
+      library.default.shipped.ensureShipped()
+      val shippedId = checkNotNull(library.lookup.default().first())
+      val shipped = library.stored(shippedId)
+      val defaults = library.repository.defaultContent()
+
+      assertEquals("{{persona}}", defaults.wrappers[WrapperPrompt.PersonaDescription])
+      assertEquals(WrapperPrompts.Defaults, defaults.wrappers)
+      assertEquals(
+        shipped.content.entries.map { it.identifier to it.text },
+        defaults.entries.map { it.identifier to it.text },
+      )
+      assertTrue(defaults.entries.map { it.id }.intersect(shipped.content.entries.map { it.id }.toSet()).isEmpty())
+
+      val firstId = Uuid.random()
+      val firstEdited = defaults.copy(
+        wrappers = defaults.wrappers.with(WrapperPrompt.Impersonation, "Write as {{user}}."),
+      )
+      assertEquals(PresetSaveResult.Saved, library.repository.create(Preset(firstId, "New Preset", firstEdited)))
+
+      val secondId = Uuid.random()
+      val secondDefaults = library.repository.defaultContent()
+      assertEquals(PresetSaveResult.Saved, library.repository.create(Preset(secondId, "New Preset", secondDefaults)))
+
+      assertEquals(listOf(shippedId, firstId, secondId), library.repository.idsInListOrder())
+      assertEquals(shippedId, library.lookup.default().first())
+      assertEquals(Preset(firstId, "New Preset", firstEdited), library.stored(firstId))
+      assertEquals(Preset(secondId, "New Preset", secondDefaults), library.stored(secondId))
+    }
+  }
+
+  @Test
+  fun aCrashMidCreateLeavesNoPresetBehind() = runTest {
+    val database = guardedGlorianaDatabase(directory)
+    PresetLibrary(directory, database, faults = failingAt(PresetWritePoint.InsertRowWritten)).use { library ->
+      val id = Uuid.random()
+      val content = library.repository.defaultContent()
+      assertEquals(PresetSaveResult.Failed, library.repository.create(Preset(id, "New Preset", content)))
+      assertTrue(library.repository.presets().first().isEmpty())
     }
   }
 
