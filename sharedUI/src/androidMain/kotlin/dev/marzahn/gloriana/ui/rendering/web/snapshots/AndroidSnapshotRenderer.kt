@@ -37,7 +37,7 @@ class AndroidSnapshotRenderer(
 
   @Suppress("TooGenericExceptionCaught")
   override suspend fun render(request: SnapshotRequest): SnapshotResult = try {
-    pool.useRenderer { renderer ->
+    pool.useRenderer(dark = request.environment.theme.dark) { renderer ->
       renderOnRenderer(renderer, request)
     }
   } catch (cancelled: CancellationException) {

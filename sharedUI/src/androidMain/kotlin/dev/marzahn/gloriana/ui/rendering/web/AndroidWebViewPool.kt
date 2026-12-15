@@ -2,12 +2,16 @@ package dev.marzahn.gloriana.ui.rendering.web
 
 import android.annotation.SuppressLint
 import android.content.Context
+import android.content.res.Configuration
 import android.graphics.Color
+import android.view.ContextThemeWrapper
 import android.view.View
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import androidx.webkit.WebSettingsCompat
+import androidx.webkit.WebViewFeature
 import dev.marzahn.gloriana.logic.images.AllowedWebImages
 import dev.marzahn.gloriana.logic.images.ImageFetchResult
 import dev.marzahn.gloriana.logic.images.ImageFetcher
@@ -28,6 +32,7 @@ private val slowWholeDocumentDrawEnabled = AtomicBoolean(false)
 
 class AndroidWebRenderer internal constructor(
   val webView: WebView,
+  val dark: Boolean,
   private val client: PoolWebViewClient,
   private val evaluateJavaScript: suspend () -> JavaScriptGateDecision,
   private val mainDispatcher: CoroutineDispatcher,
@@ -152,6 +157,35 @@ internal class PoolWebViewClient(
     }.toAndroidResponse()
 }
 
+private fun Context.withNightMode(dark: Boolean): Context {
+  val night = if (dark) Configuration.UI_MODE_NIGHT_YES else Configuration.UI_MODE_NIGHT_NO
+  val configuration = Configuration(resources.configuration).apply {
+    uiMode = (uiMode and Configuration.UI_MODE_NIGHT_MASK.inv()) or night
+  }
+  val themeResId = if (dark) {
+    android.R.style.Theme_Material
+  } else {
+    android.R.style.Theme_Material_Light
+  }
+  return ContextThemeWrapper(createConfigurationContext(configuration), themeResId)
+}
+
+@Suppress("DEPRECATION")
+private fun applyWebViewDarkMode(webView: WebView, dark: Boolean) {
+  if (WebViewFeature.isFeatureSupported(WebViewFeature.FORCE_DARK_STRATEGY)) {
+    WebSettingsCompat.setForceDarkStrategy(
+      webView.settings,
+      WebSettingsCompat.DARK_STRATEGY_WEB_THEME_DARKENING_ONLY,
+    )
+  }
+  if (WebViewFeature.isFeatureSupported(WebViewFeature.FORCE_DARK)) {
+    WebSettingsCompat.setForceDark(
+      webView.settings,
+      if (dark) WebSettingsCompat.FORCE_DARK_ON else WebSettingsCompat.FORCE_DARK_OFF,
+    )
+  }
+}
+
 fun androidWebViewPool(
   context: Context,
   imageFetcher: ImageFetcher,
@@ -165,17 +199,19 @@ fun androidWebViewPool(
     capacity = capacity,
     gate = gate,
     deadProxy = deadProxy,
-  ) { evaluateJavaScript ->
+    matches = { renderer, dark -> renderer.dark == dark },
+  ) { dark, evaluateJavaScript ->
     withContext(mainDispatcher) {
       if (slowWholeDocumentDrawEnabled.compareAndSet(false, true)) {
         WebView.enableSlowWholeDocumentDraw()
       }
-      val webView = WebView(appContext)
+      val webView = WebView(appContext.withNightMode(dark))
       val client = PoolWebViewClient(imageFetcher::fetch)
       AndroidWebViewHardening.applyTo(AndroidWebViewHardeningTarget(webView))
+      applyWebViewDarkMode(webView, dark)
       webView.webChromeClient = HardenedWebChromeClient()
       webView.webViewClient = client
-      AndroidWebRenderer(webView, client, evaluateJavaScript, mainDispatcher)
+      AndroidWebRenderer(webView, dark, client, evaluateJavaScript, mainDispatcher)
     }
   }
 }

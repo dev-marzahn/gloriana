@@ -52,7 +52,6 @@ import dev.marzahn.gloriana.ui.resources.destination_library
 import dev.marzahn.gloriana.ui.resources.destination_settings
 import dev.marzahn.gloriana.ui.resources.library_kind_presets
 import dev.marzahn.gloriana.ui.resources.snack_tavo_timeout
-import dev.marzahn.gloriana.ui.resources.tavo_import_title
 import dev.marzahn.gloriana.ui.testing.LiveLibrary
 import dev.marzahn.gloriana.ui.testing.tapDestination
 import dev.marzahn.gloriana.ui.testing.text
@@ -108,7 +107,7 @@ class TavoReviewBlockersUiTest {
           onAllNodes(hasScrollToNodeAction()).fetchSemanticsNodes().isNotEmpty()
         }
         onAllNodes(hasScrollToNodeAction()).onFirst()
-          .performScrollToNode(hasText(text(Res.string.tavo_import_title)))
+          .performScrollToNode(hasText("Not while another import runs"))
         onNodeWithText("Not while another import runs").assertIsDisplayed()
       }
     } finally {
@@ -135,7 +134,7 @@ class TavoReviewBlockersUiTest {
           onAllNodes(hasScrollToNodeAction()).fetchSemanticsNodes().isNotEmpty()
         }
         onAllNodes(hasScrollToNodeAction()).onFirst()
-          .performScrollToNode(hasText(text(Res.string.tavo_import_title)))
+          .performScrollToNode(hasText("Not while another import runs"))
         onNodeWithText("Not while another import runs").assertIsDisplayed()
       }
     } finally {

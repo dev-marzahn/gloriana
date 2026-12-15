@@ -305,6 +305,11 @@ private fun ListScope.SettingRowItem(item: SettingsItem.Row) {
       selected == PassphraseRoute,
       density,
     ) { actions.onOpen(PassphraseRoute) }
+    SettingsItem.Row.AppearanceRow -> AppearanceRow(
+      state.appearance,
+      density,
+      onOpen = { actions.onIntent(SettingsIntent.AppearanceSheet(ChoiceSheetIntent.Open)) },
+    )
     SettingsItem.Row.LoadImages -> LoadImagesRow(state.loadsImages, density) {
       actions.onIntent(SettingsIntent.LoadImages(it))
     }

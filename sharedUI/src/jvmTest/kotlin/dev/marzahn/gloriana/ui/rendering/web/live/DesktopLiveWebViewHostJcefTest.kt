@@ -109,8 +109,8 @@ class DesktopLiveWebViewHostJcefTest {
       }
     }
     return object : WebRendererPool<DesktopWebRenderer> by delegate {
-      override suspend fun acquire(): DesktopWebRenderer =
-        delegate.acquire().also {
+      override suspend fun acquire(dark: Boolean): DesktopWebRenderer =
+        delegate.acquire(dark).also {
           inUseCount.incrementAndGet()
           lastAcquiredRenderer = it
         }

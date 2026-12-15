@@ -272,7 +272,7 @@ class DesktopJcefLifecycleTest {
     object : WebRendererPool<DesktopWebRenderer> {
       override val capacity: Int = 3
 
-      override suspend fun acquire(): DesktopWebRenderer = error("unused in lifecycle test")
+      override suspend fun acquire(dark: Boolean): DesktopWebRenderer = error("unused in lifecycle test")
 
       override suspend fun release(renderer: DesktopWebRenderer) = Unit
 
