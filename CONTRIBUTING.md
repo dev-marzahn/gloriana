@@ -326,8 +326,9 @@ newest stable release, with these exceptions:
   newest one for the Compose Multiplatform version in use.
 - `androidx-sqlite` stays on the line Room's release is built against.
 
-Gradle's own heap is 4 GB (`gradle.properties`): the Android and multiplatform compilations run out of memory at
-Gradle's 512 MB default.
+Gradle's own JVM uses a 4 GB heap and 1 GB Metaspace (`gradle.properties`): Android, KSP and multiplatform compilations
+run out of memory at Gradle's defaults (512 MB heap, 384 MB Metaspace). A user-home `gradle.properties` overrides this
+locally, while CI and fresh checkouts rely on the repo setting.
 
 ## Checks
 
