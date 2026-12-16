@@ -3,12 +3,7 @@ package dev.marzahn.gloriana.ui.chats
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -18,23 +13,16 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.marzahn.gloriana.logic.chat.Greeting
 import dev.marzahn.gloriana.ui.components.ButtonKind
-import dev.marzahn.gloriana.ui.components.DefaultMark
 import dev.marzahn.gloriana.ui.components.GlorianaButton
 import dev.marzahn.gloriana.ui.components.GlorianaSheet
-import dev.marzahn.gloriana.ui.components.ListDensity
 import dev.marzahn.gloriana.ui.components.NoteCard
 import dev.marzahn.gloriana.ui.components.NoteLine
-import dev.marzahn.gloriana.ui.components.RowTile
 import dev.marzahn.gloriana.ui.components.SheetButtons
 import dev.marzahn.gloriana.ui.components.boldThenPlain
-import dev.marzahn.gloriana.ui.components.tappable
 import dev.marzahn.gloriana.ui.messages.AppMessage
 import dev.marzahn.gloriana.ui.messages.AppMessages
 import dev.marzahn.gloriana.ui.navigation.LocalShellNavigator
@@ -42,7 +30,6 @@ import dev.marzahn.gloriana.ui.picker.PickerDialog
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.cancel
 import dev.marzahn.gloriana.ui.resources.ic_add_comment_20
-import dev.marzahn.gloriana.ui.resources.ic_chevron_right
 import dev.marzahn.gloriana.ui.resources.ic_waving_hand
 import dev.marzahn.gloriana.ui.resources.message_copied
 import dev.marzahn.gloriana.ui.resources.picker_picked
@@ -66,16 +53,10 @@ import dev.marzahn.gloriana.ui.resources.start_note_storage_full
 import dev.marzahn.gloriana.ui.resources.start_note_storage_full_detail
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import kotlinx.coroutines.launch
-import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.getString
-import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
 import kotlin.uuid.Uuid
-
-private val StartRowHeight = 64.dp
-private val ChevronSize = 20.dp
-private const val PICKER_LINE_MAX_LINES = 2
 
 class StartChatActions(
   val onPickerOpen: (StartPicker) -> Unit,
@@ -236,58 +217,6 @@ private fun ChoiceRow(
     showDefaultMark = picked?.showDefaultMark == true,
     valueMuted = picked == null,
   )
-}
-
-@Composable
-private fun StartRow(
-  icon: DrawableResource,
-  kind: String,
-  value: String,
-  line: String?,
-  enabled: Boolean,
-  onClick: () -> Unit,
-  lineMaxLines: Int = PICKER_LINE_MAX_LINES,
-  showDefaultMark: Boolean = false,
-  valueMuted: Boolean = false,
-) {
-  val colors = GlorianaTheme.colors
-  val spacing = GlorianaTheme.spacing
-  val type = GlorianaTheme.type.material
-  Row(
-    Modifier
-      .fillMaxWidth()
-      .tappable(GlorianaTheme.shapes.control, enabled = enabled, onClick = onClick)
-      .heightIn(min = StartRowHeight)
-      .padding(horizontal = spacing.s8, vertical = spacing.s8),
-    verticalAlignment = Alignment.CenterVertically,
-    horizontalArrangement = Arrangement.spacedBy(spacing.s12),
-  ) {
-    RowTile(icon, ListDensity.Screen)
-    Column(Modifier.weight(1f)) {
-      Text(kind, style = type.labelMedium, color = colors.textSubtle)
-      Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(spacing.s6)) {
-        Text(
-          value,
-          Modifier.weight(1f, fill = false),
-          style = type.bodyLarge,
-          color = if (valueMuted) colors.textSubtle else colors.text,
-          maxLines = 1,
-          overflow = TextOverflow.Ellipsis,
-        )
-        DefaultMark(showDefaultMark)
-      }
-      if (!line.isNullOrBlank()) {
-        Text(
-          line,
-          style = type.bodyMedium,
-          color = colors.textMuted,
-          maxLines = lineMaxLines,
-          overflow = TextOverflow.Ellipsis,
-        )
-      }
-    }
-    Icon(painterResource(Res.drawable.ic_chevron_right), null, Modifier.size(ChevronSize), tint = colors.textSubtle)
-  }
 }
 
 @Composable
