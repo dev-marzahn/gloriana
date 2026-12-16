@@ -16,6 +16,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.TimeSource
 
@@ -23,7 +24,7 @@ class StubHostReplyTest {
   @TempDir
   lateinit var directory: Path
 
-  private val stub by lazy { StubHostReplies(directory) }
+  private val stub by lazy { StubHostReplies(directory, oneTimeoutSecond = 100.milliseconds) }
 
   @AfterEach
   fun stopHost() = stub.close()
@@ -203,9 +204,10 @@ class StubHostReplyTest {
   @Test
   fun aHostThatHoldsTheConnectionAfterTheLastEventStillFinishesAtOnce() {
     ApiFormat.entries.forEach { format ->
+      val connection = stub.connection(format, "linger", fields = { it.copy(timeoutSeconds = 100) })
       val started = TimeSource.Monotonic.markNow()
 
-      val events = stub.events(stub.connection(format, "linger", fields = { it.copy(timeoutSeconds = 10) }))
+      val events = stub.events(connection)
 
       assertEquals(PLAIN_REPLY, events.text(), "$format")
       assertEquals(ModelEvent.Finish(FinishReason.Completed), events.last(), "$format")
@@ -249,7 +251,7 @@ class StubHostReplyTest {
 
   @Test
   fun aStreamLongerThanTheTimeoutWithShortPausesCompletes() {
-    val slow = stub.connection(ApiFormat.AnthropicMessages, "slow-150", fields = { it.copy(timeoutSeconds = 1) })
+    val slow = stub.connection(ApiFormat.AnthropicMessages, "slow-50", fields = { it.copy(timeoutSeconds = 3) })
 
     val events = stub.events(slow)
 

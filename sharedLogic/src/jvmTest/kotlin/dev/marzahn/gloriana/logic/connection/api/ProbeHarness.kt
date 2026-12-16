@@ -12,9 +12,11 @@ import dev.marzahn.gloriana.logic.keys.KeyVault
 import dev.marzahn.gloriana.stubhost.stubModelIds
 import dev.marzahn.gloriana.stubhost.stubModelNames
 import java.nio.file.Path
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.seconds
 
-internal class ProbeHarness(directory: Path) : AutoCloseable {
-  val stub = StubHostReplies(directory)
+internal class ProbeHarness(directory: Path, oneTimeoutSecond: Duration = 1.seconds) : AutoCloseable {
+  val stub = StubHostReplies(directory, oneTimeoutSecond = oneTimeoutSecond)
   val library = ConnectionLibrary(directory.resolve("library"))
   val settings = GlobalModelSettings(library.settings)
 

@@ -45,9 +45,10 @@ internal sealed interface FormatReader {
 
   companion object {
     const val TEST_MODEL = "test-model"
-    val all: List<FormatReader> = listOf(AnthropicReader, ChatCompletionsReader, ResponsesReader)
   }
 }
+
+internal val formatReaders: List<FormatReader> = listOf(AnthropicReader, ChatCompletionsReader, ResponsesReader)
 
 internal fun namedEvents(events: List<SseEvent>): List<JsonObject> = events.map { event ->
   parseObject(event.data).also { assertEquals(event.name, it.text("type"), "an event's name is its data's type") }

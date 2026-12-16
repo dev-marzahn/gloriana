@@ -45,6 +45,7 @@ pitest = "1.22.1"
 pitest-junit5 = "1.2.3"
 pitest-plugin = "1.19.0"
 quickjs-kt = "1.1.0"
+test-max-heap = "768m"
 tink = "1.24.0"
 
 [libraries]

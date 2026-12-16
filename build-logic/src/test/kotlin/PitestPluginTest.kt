@@ -151,6 +151,7 @@ class PitestPluginTest {
     val junitVersion = requireNotNull(System.getProperty("test.junit.version"))
     val pitestVersion = requireNotNull(System.getProperty("test.pitest.version"))
     val pitestJunit5Version = requireNotNull(System.getProperty("test.pitest.junit5.version"))
+    val testMaxHeap = requireNotNull(System.getProperty("test.max.heap"))
 
     val projectDir = File(tempDir, "project").apply { mkdirs() }
     File(projectDir, "gradle").mkdirs()
@@ -162,6 +163,7 @@ class PitestPluginTest {
       junit = "$junitVersion"
       pitest = "$pitestVersion"
       pitest-junit5 = "$pitestJunit5Version"
+      test-max-heap = "$testMaxHeap"
 
       [libraries]
       kotlin-stdlib = { module = "org.jetbrains.kotlin:kotlin-stdlib", version.ref = "kotlin" }

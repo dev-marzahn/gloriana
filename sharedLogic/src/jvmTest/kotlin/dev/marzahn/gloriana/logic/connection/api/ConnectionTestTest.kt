@@ -19,12 +19,13 @@ import kotlin.test.assertContains
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
+import kotlin.time.Duration.Companion.milliseconds
 
 class ConnectionTestTest {
   @TempDir
   lateinit var directory: Path
 
-  private val harness by lazy { ProbeHarness(directory) }
+  private val harness by lazy { ProbeHarness(directory, oneTimeoutSecond = 100.milliseconds) }
 
   @AfterEach
   fun stop() = harness.close()
@@ -89,7 +90,7 @@ class ConnectionTestTest {
   fun aHostThatDoesNotAnswerInTimeOrAtAllFails() = runBlocking {
     val probe = harness.probe()
     ApiFormat.entries.forEach { format ->
-      val slow = harness.draftFor(format, "delay-3000") { it.copy(timeoutSeconds = 1) }
+      val slow = harness.draftFor(format, "delay-500") { it.copy(timeoutSeconds = 1) }
       assertEquals(ProbeResult.Failed(ModelApiError.Timeout), probe.test(slow, stored = null), "$format")
       val closed = harness.draftFor(format, "normal") { it.copy(baseUrl = "http://127.0.0.1:1/v1") }
       assertEquals(ProbeResult.Failed(ModelApiError.Unreachable), probe.test(closed, stored = null), "$format")

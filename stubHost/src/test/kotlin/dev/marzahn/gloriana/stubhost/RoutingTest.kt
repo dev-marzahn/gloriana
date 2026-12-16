@@ -47,7 +47,7 @@ class RoutingTest {
   @Test
   fun `a body that is not a request answers 400 in the format's error shape`() = stubHostTest(folder) {
     val bodies = listOf("[1, 2]", "{}", "not json")
-    FormatReader.all.forEach { reader ->
+    formatReaders.forEach { reader ->
       bodies.forEach { body ->
         val response = client.send("/normal/v1/${reader.format.path}", body)
         assertEquals(HttpStatusCode.BadRequest, response.status, body)
@@ -58,7 +58,7 @@ class RoutingTest {
 
   @Test
   fun `a stream flag given as the string true is refused`() = stubHostTest(folder) {
-    FormatReader.all.forEach { reader ->
+    formatReaders.forEach { reader ->
       val response = client.send("/normal/v1/${reader.format.path}", """{"model": "m", "stream": "true"}""")
       assertEquals(HttpStatusCode.BadRequest, response.status, reader.format.path)
     }
@@ -66,7 +66,7 @@ class RoutingTest {
 
   @Test
   fun `a null stream flag answers whole`() = stubHostTest(folder) {
-    FormatReader.all.forEach { reader ->
+    formatReaders.forEach { reader ->
       val body = """{"model": "${FormatReader.TEST_MODEL}", "stream": null, """ +
         """"stream_options": {"include_usage": null}}"""
       val response = client.send("/normal/v1/${reader.format.path}", body)
@@ -78,7 +78,7 @@ class RoutingTest {
   @Test
   fun `every format names the request's model in its reply`() = stubHostTest(folder) {
     val request = buildJsonObject { put("model", "MARKER-MODEL") }.toString()
-    FormatReader.all.forEach { reader ->
+    formatReaders.forEach { reader ->
       val reply = parseObject(client.send("/normal/v1/${reader.format.path}", request).bodyAsText())
       assertEquals("MARKER-MODEL", reply.text("model"), reader.format.path)
     }
@@ -86,7 +86,7 @@ class RoutingTest {
 
   @Test
   fun `the 429 mode says when to retry`() = stubHostTest(folder) {
-    FormatReader.all.forEach { reader ->
+    formatReaders.forEach { reader ->
       val response = client.send("/429/v1/${reader.format.path}", reader.request(streams = false).toString())
       assertEquals(HttpStatusCode.TooManyRequests, response.status)
       assertEquals("1", response.headers[HttpHeaders.RetryAfter], reader.format.path)

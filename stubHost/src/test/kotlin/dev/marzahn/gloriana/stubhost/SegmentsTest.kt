@@ -23,7 +23,7 @@ class SegmentsTest {
       ),
       ReceivedTokens(input = 10, output = 8, total = 18, reasoning = 4),
     )
-    FormatReader.all.forEach { reader ->
+    formatReaders.forEach { reader ->
       val format = reader.format
       val whole = parseObject(format.whole(twoOfEach, request))
       assertEquals(reader.asReported(expected), reader.readWhole(whole), format.path)
