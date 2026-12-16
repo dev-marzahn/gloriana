@@ -14,9 +14,11 @@ private val pitestCommandLine = catalog.library("pitest-command-line")
 private val pitestJunit5Plugin = catalog.library("pitest-junit5-plugin")
 private val kotlinStdlib = catalog.library("kotlin-stdlib")
 private val coroutineFilterJar = PitestConfig.filterJar()
-private val mutationTargets = providers.environmentVariable(PitestConfig.TARGETS_ENV)
-  .map(PitestConfig::parseTargets)
-  .orElse(emptySet())
+private fun listFromEnvironment(name: String) =
+  providers.environmentVariable(name).map(PitestConfig::parseList).orElse(emptySet())
+
+private val mutationTargets = listFromEnvironment(PitestConfig.TARGETS_ENV)
+private val mutationTests = listFromEnvironment(PitestConfig.TESTS_ENV)
 
 dependencies {
   add(PitestPlugin.PITEST_CONFIGURATION_NAME, pitestCommandLine)
@@ -26,9 +28,10 @@ dependencies {
 
 private fun configurePitest(taskProvider: TaskProvider<PitestTask>, testTaskName: String) {
   val targets = mutationTargets
+  val tests = mutationTests
   taskProvider.configure {
     targetClasses.set(targets)
-    targetTests.set(PitestConfig.targetTests)
+    targetTests.set(tests.map(PitestConfig::testsToRun))
     outputFormats.set(setOf("XML"))
     timestampedReports.set(false)
     failWhenNoMutations.set(false)
