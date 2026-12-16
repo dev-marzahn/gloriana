@@ -1,10 +1,14 @@
 package dev.marzahn.gloriana.ui.testing
 
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.text.TextLayoutResult
 import kotlinx.coroutines.runBlocking
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.getString
@@ -22,3 +26,12 @@ fun ComposeUiTest.allRenderedTexts(): List<String> =
   onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.Text), useUnmergedTree = true)
     .fetchSemanticsNodes()
     .flatMap { node -> node.config[SemanticsProperties.Text].map { it.text } }
+
+@OptIn(ExperimentalTestApi::class)
+fun ComposeUiTest.textLayoutOf(text: String): TextLayoutResult {
+  val layouts = mutableListOf<TextLayoutResult>()
+  val node = onAllNodes(hasText(text), useUnmergedTree = true).onFirst().fetchSemanticsNode()
+  val invoked = node.config.getOrNull(SemanticsActions.GetTextLayoutResult)?.action?.invoke(layouts) == true
+  check(invoked) { "No text layout result for \"$text\"" }
+  return layouts.single()
+}

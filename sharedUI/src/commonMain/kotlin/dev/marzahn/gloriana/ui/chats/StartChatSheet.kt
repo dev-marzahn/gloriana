@@ -75,6 +75,7 @@ import kotlin.uuid.Uuid
 
 private val StartRowHeight = 64.dp
 private val ChevronSize = 20.dp
+private const val PICKER_LINE_MAX_LINES = 2
 
 class StartChatActions(
   val onPickerOpen: (StartPicker) -> Unit,
@@ -213,6 +214,7 @@ private fun GreetingRow(character: StartCharacter, greeting: Greeting, starting:
     line = character.greetings.getOrNull(greeting.position).orEmpty(),
     enabled = !starting,
     onClick = { actions.onPickerOpen(StartPicker.Greetings) },
+    lineMaxLines = 1,
   )
 }
 
@@ -244,6 +246,7 @@ private fun StartRow(
   line: String?,
   enabled: Boolean,
   onClick: () -> Unit,
+  lineMaxLines: Int = PICKER_LINE_MAX_LINES,
   showDefaultMark: Boolean = false,
   valueMuted: Boolean = false,
 ) {
@@ -274,7 +277,13 @@ private fun StartRow(
         DefaultMark(showDefaultMark)
       }
       if (!line.isNullOrBlank()) {
-        Text(line, style = type.bodyMedium, color = colors.textMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(
+          line,
+          style = type.bodyMedium,
+          color = colors.textMuted,
+          maxLines = lineMaxLines,
+          overflow = TextOverflow.Ellipsis,
+        )
       }
     }
     Icon(painterResource(Res.drawable.ic_chevron_right), null, Modifier.size(ChevronSize), tint = colors.textSubtle)
