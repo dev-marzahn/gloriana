@@ -4,10 +4,14 @@ import dev.marzahn.gloriana.logic.janitor.JanitorFailure
 import dev.marzahn.gloriana.logic.janitor.JanitorHostPolicy
 import dev.marzahn.gloriana.logic.janitor.signin.JanitorSignInResult
 import dev.marzahn.gloriana.logic.janitor.signin.JanitorWebStorage
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.currentCoroutineContext
-import kotlinx.coroutines.job
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.io.IOException
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.TimeUnit
 
@@ -75,22 +79,32 @@ internal class DesktopJanitorSignInProcessRunner(
         }
       }
       processes.track(handle)
-      val cancelHandle = currentCoroutineContext().job.invokeOnCompletion { cause ->
-        if (cause != null) {
+      val terminator = launch(start = CoroutineStart.UNDISPATCHED) {
+        try {
+          awaitCancellation()
+        } finally {
           terminateProcess(process)
         }
       }
       try {
-        val output = process.inputStream.bufferedReader().use { it.readText() }
-        process.waitFor()
+        val output = readUntilExit(process)
         DesktopJanitorSignInProtocol.decode(output) ?: JanitorSignInResult.Failed(JanitorFailure.Offline)
+      } catch (failure: IOException) {
+        currentCoroutineContext().ensureActive()
+        throw failure
       } finally {
-        cancelHandle.dispose()
+        terminator.cancel()
         processes.untrack(handle)
         terminateProcess(process)
       }
     }
   }
+}
+
+private fun readUntilExit(process: Process): String {
+  val text = process.inputStream.bufferedReader().use { it.readText() }
+  process.waitFor()
+  return text
 }
 
 private fun terminateProcess(process: Process) {

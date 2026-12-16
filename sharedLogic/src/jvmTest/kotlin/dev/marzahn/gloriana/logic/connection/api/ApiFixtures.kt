@@ -49,9 +49,13 @@ internal class ThrowingVault(vault: KeyVault) : KeyVault by vault {
   override suspend fun open(slot: SecretSlot, secret: SealedSecret): OpenResult = error("a bug in the vault")
 }
 
-internal class StubHostReplies(directory: Path, delay: Duration = 3.seconds) : AutoCloseable {
+internal class StubHostReplies(
+  directory: Path,
+  delay: Duration = 3.seconds,
+  oneTimeoutSecond: Duration = 1.seconds,
+) : AutoCloseable {
   val host: RunningStubHost = runBlocking { startStubHost(directory.resolve("record.jsonl"), delay = delay) }
-  val calls = HostCalls(OkHttpModelClients(OpenLocalNetwork, Dns.SYSTEM), OpenLocalNetwork)
+  val calls = HostCalls(OkHttpModelClients(OpenLocalNetwork, Dns.SYSTEM), OpenLocalNetwork, oneTimeoutSecond)
   val replies = ModelReplies(calls)
 
   fun connection(
