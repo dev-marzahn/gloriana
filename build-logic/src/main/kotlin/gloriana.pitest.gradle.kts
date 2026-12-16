@@ -35,10 +35,11 @@ private fun configurePitest(taskProvider: TaskProvider<PitestTask>, testTaskName
     avoidCallsTo.set(PitestConfig.avoidCallsTo)
     excludedMethods.set(PitestConfig.excludedMethods)
     excludedClasses.set(PitestConfig.excludedClasses)
-    threads.set(Runtime.getRuntime().availableProcessors().coerceIn(1, 4))
+    threads.set(buildSlotCpus().map(BuildSlot::halfTheSlot))
     excludedGroups.set(PitestConfig.excludedGroups)
     launchClasspath.from(coroutineFilterJar)
-    childProcessJvmArgs.set(listOf("-Djava.awt.headless=true"))
+    mainProcessJvmArgs.set(listOf("-Xmx${PitestConfig.MAX_HEAP_SIZE}"))
+    childProcessJvmArgs.set(listOf("-Xmx${PitestConfig.MAX_HEAP_SIZE}", "-Djava.awt.headless=true"))
     childProcessJvmArgs.addAll(
       tasks.named<Test>(testTaskName).map { testTask ->
         testTask.systemProperties

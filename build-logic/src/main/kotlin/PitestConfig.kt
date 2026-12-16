@@ -2,6 +2,7 @@ import java.io.File
 
 internal object PitestConfig {
   const val TARGETS_ENV = "MUTATION_TARGETS"
+  const val MAX_HEAP_SIZE = "1g"
   private const val FILTER_JAR_RESOURCE = "META-INF/gloriana-pitest-filter.path"
 
   val targetTests: Set<String> = setOf(

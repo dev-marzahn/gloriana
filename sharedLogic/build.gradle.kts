@@ -80,7 +80,8 @@ val generateImportSearchFixtures = tasks.register<GenerateImportSearchFixturesTa
   outputDir.set(generatedImportSearchFixturesDir)
 }
 
-tasks.named<Test>("jvmTest") {
+val jvmTestTask = tasks.named<Test>("jvmTest")
+jvmTestTask.configure {
   inputs.dir(roomSchemas)
     .withPropertyName("roomSchemas").withPathSensitivity(PathSensitivity.RELATIVE)
   systemProperty("gloriana.roomSchemas", roomSchemas.relativeTo(workingDir).path)
@@ -93,10 +94,27 @@ tasks.named<Test>("jvmTest") {
     "gloriana.importSearchFixtureBundle",
     generatedImportSearchFixturesDir.get().asFile.relativeTo(workingDir).path,
   )
+  exclude("dev/marzahn/gloriana/logic/architecture/**")
+}
+
+val jvmTestCompilation = kotlin.jvm().compilations.named("test")
+
+val archTest = tasks.register<Test>("archTest") {
+  group = "verification"
+  description = "Runs Konsist architecture rules across all project sources."
+  testClassesDirs = files(jvmTestCompilation.map { it.output.classesDirs })
+  classpath = files(
+    jvmTestCompilation.map { it.output.allOutputs },
+    jvmTestCompilation.map { it.runtimeDependencyFiles },
+  )
+  include("dev/marzahn/gloriana/logic/architecture/**")
   inputs.files(projectSources)
     .withPropertyName("projectSources").withPathSensitivity(PathSensitivity.RELATIVE)
     .ignoreEmptyDirectories()
-  maxParallelForks = 4
+}
+
+tasks.named("check") {
+  dependsOn(archTest)
 }
 
 kotlin {

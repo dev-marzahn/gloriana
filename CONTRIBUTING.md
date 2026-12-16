@@ -354,7 +354,11 @@ Android module, and detekt on every module. Warnings are errors in the Kotlin co
   `minSdk` to check and which detekt already covers; on them lint cost more than half its time and found nothing.
 
 Locally, run the narrowest tasks that cover your change first, for example `./gradlew :sharedUI:jvmTest` or
-`./gradlew :desktopApp:detekt`, and `./gradlew check` before you push.
+`./gradlew :desktopApp:detekt`, and `./gradlew check` before you push. The Konsist architecture rules run in
+`:sharedLogic:archTest` (part of `check`) so `:sharedLogic:jvmTest` reruns only on `sharedLogic`'s own inputs.
+Set `BUILD_SLOT_CPUS` to the build's CPU budget (defaults to 2 when unset); parallel test forks and PIT threads run at
+half the slot's CPUs (rounding up, so 1 at 2 CPUs, 3 at 5, 4 at 8). Every test and PIT JVM runs with a heap cap from
+the convention plugins.
 
 Mutation testing runs outside `check` with PIT over every module that has JVM tests:
 `MUTATION_TARGETS='dev.marzahn.gloriana.logic.regexscripts.FindRegexValidator*' ./gradlew mutation` writes
