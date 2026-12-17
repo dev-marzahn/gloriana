@@ -18,11 +18,15 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.test.v2.runSkikoComposeUiTest
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpRect
+import androidx.compose.ui.unit.DpSize
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import dev.marzahn.gloriana.logic.chat.Greeting
 import dev.marzahn.gloriana.ui.components.GlorianaSheet
 import dev.marzahn.gloriana.ui.components.markedDefaultId
@@ -184,9 +188,9 @@ class StartChatSheetTest {
 
   @Test
   fun pickerRowLinesWrapToTwoLinesAndEllipsizePastTheSecond() {
-    val twoLineLabel = "Travelling merchant with a lantern and a ledger"
+    val twoLineLabel = "Travelling merchant with a brass lantern, a ledger and a satchel of maps"
     val threeLineConnection =
-      "very-long-model-identifier-for-roleplay-sessions · https://api.example.invalid/v1/chat/completions/custom"
+      "very-long-model-identifier-for-roleplay-sessions · https://api.example.invalid/v1/chat/completions/custom/endpoint"
     val state = ready(
       personaLine = twoLineLabel,
       connection = PickerItem(connectionId, "Home", line = threeLineConnection, showDefaultMark = true),
@@ -220,52 +224,85 @@ class StartChatSheetTest {
   }
 
   @Test
-  fun connectionTwoLineRowPlacesTileAndChevronAtFirstThreeLinesAtFontScale1Point3() {
-    val noDefaultLine = text(Res.string.start_chat_not_set_line)
-
-    showSheetOnPhone(ready(), fontScale = LARGE_FONT_SCALE) {
-      assertEquals(2, textLayoutOf(noDefaultLine).lineCount)
-      val bounds = rowBounds("Connection")
-      val lineBounds = onNodeWithText(noDefaultLine, useUnmergedTree = true).getUnclippedBoundsInRoot()
-      assertDpEquals(8.dp, bounds.kind.top - bounds.row.top)
-      assertDpEquals(19.dp, bounds.tile.top - bounds.kind.top)
-      assertDpEquals(27.dp, bounds.tile.top - bounds.row.top)
-      val centeredTileTop = (bounds.row.height - bounds.tile.height) / 2
-      assertTrue(bounds.tile.top - bounds.row.top < centeredTileTop)
-      assertDpEquals(10.dp, bounds.chevron.top - bounds.tile.top)
-      assertDpEquals(12.dp, bounds.kind.left - bounds.tile.right)
-      assertDpEquals(8.dp, bounds.row.right - bounds.chevron.right)
-      assertTrue(bounds.chevron.left - lineBounds.right >= 12.dp)
-    }
-  }
+  fun everyPickerRowAlignsTileTopWithKindTopOnPhoneAtFontScale1() =
+    assertTopAlignedRowsOnPhone(fontScale = 1f)
 
   @Test
-  fun oneLineAndNoLinePickerRowsKeepTheirTileAndBlockPlacement() {
-    val twoLineLabel = "Travelling merchant with a lantern and a ledger"
-    val state = ready(
-      personaLine = twoLineLabel,
-      connection = PickerItem(connectionId, "Home", line = "m · h", showDefaultMark = true),
-    )
+  fun everyPickerRowAlignsTileTopWithKindTopOnPhoneAtFontScale1Point3() =
+    assertTopAlignedRowsOnPhone(fontScale = LARGE_FONT_SCALE)
 
-    showSheetOnPhone(state) {
-      val preset = rowBounds("Preset")
-      assertDpEquals(OneLineRowHeight, preset.row.height)
-      assertEquals(12.dp.value, (preset.kind.top - preset.row.top).value, 1.5f)
-      assertDpEquals(preset.kind.top, preset.tile.top)
-      assertDpEquals(10.dp, preset.chevron.top - preset.tile.top)
+  @Test
+  fun pickerRowValueAndLineUseScreensTypographyColourAndTwoDpGapOnCompact() = assertPickerRowTypographyAndGap(
+    PickerRowTypographyCase(
+      size = DpSize(PhoneWidth, PhoneHeight),
+      density = 1f,
+      value = ExpectedTextSize(16.sp, 24.sp),
+      line = ExpectedTextSize(12.sp, 16.sp),
+    ),
+  )
 
-      val connection = rowBounds("Connection")
-      assertDpEquals(8.dp, connection.kind.top - connection.row.top)
-      assertDpEquals(10.dp, connection.tile.top - connection.kind.top)
-      assertDpEquals(18.dp, connection.tile.top - connection.row.top)
-      assertDpEquals(10.dp, connection.chevron.top - connection.tile.top)
+  @Test
+  fun pickerRowValueAndLineUseScreensTypographyColourAndTwoDpGapOnExpanded() = assertPickerRowTypographyAndGap(
+    PickerRowTypographyCase(
+      size = DpSize(ExpandedWidth, ExpandedHeight),
+      density = 2f,
+      value = ExpectedTextSize(13.sp, 18.sp),
+      line = ExpectedTextSize(11.sp, 14.sp),
+    ),
+  )
 
-      assertEquals(2, textLayoutOf(twoLineLabel).lineCount)
-      val persona = rowBounds("Persona")
-      assertDpEquals(8.dp, persona.kind.top - persona.row.top)
-      assertDpEquals(10.dp, persona.tile.top - persona.kind.top)
-      assertDpEquals(18.dp, persona.tile.top - persona.row.top)
-      assertDpEquals(10.dp, persona.chevron.top - persona.tile.top)
+  private data class ExpectedTextSize(val fontSize: TextUnit, val lineHeight: TextUnit)
+
+  private data class PickerRowTypographyCase(
+    val size: DpSize,
+    val density: Float,
+    val value: ExpectedTextSize,
+    val line: ExpectedTextSize,
+  )
+
+  private fun assertPickerRowTypographyAndGap(expected: PickerRowTypographyCase) {
+    val noDefaultLine = text(Res.string.start_chat_not_set_line)
+    val notSet = text(Res.string.start_chat_not_set)
+    val personaLine = "Travelling merchant"
+    var expectedMuted = Color.Unspecified
+
+    runSkikoComposeUiTest(
+      Size(expected.size.width.value * expected.density, expected.size.height.value * expected.density),
+      Density(expected.density, 1f),
+    ) {
+      setContent {
+        GlorianaTheme(WidthClass.of(expected.size.width)) {
+          expectedMuted = GlorianaTheme.colors.textMuted
+          GlorianaSheet(onDismiss = {}) { StartChatContent(ready(personaLine = personaLine), actions) }
+        }
+      }
+      val valueStyle = textLayoutOf(notSet).layoutInput.style
+      assertEquals(expected.value.fontSize, valueStyle.fontSize)
+      assertEquals(expected.value.lineHeight, valueStyle.lineHeight)
+      assertEquals(FontWeight.Medium, valueStyle.fontWeight)
+
+      val lineStyle = textLayoutOf(noDefaultLine).layoutInput.style
+      assertEquals(expected.line.fontSize, lineStyle.fontSize)
+      assertEquals(expected.line.lineHeight, lineStyle.lineHeight)
+      assertEquals(FontWeight.Normal, lineStyle.fontWeight)
+      assertEquals(expectedMuted, lineStyle.color)
+
+      val unsetValueBounds = onNodeWithText(notSet, useUnmergedTree = true).getUnclippedBoundsInRoot()
+      val unsetLineBounds = onNodeWithText(noDefaultLine, useUnmergedTree = true).getUnclippedBoundsInRoot()
+      assertDpEquals(2.dp, unsetLineBounds.top - unsetValueBounds.bottom)
+
+      val markedValueBounds = onNodeWithText("Wren", useUnmergedTree = true).getUnclippedBoundsInRoot()
+      val markedLineBounds = onNodeWithText(personaLine, useUnmergedTree = true).getUnclippedBoundsInRoot()
+      assertDpEquals(2.dp, markedLineBounds.top - markedValueBounds.bottom)
+
+      val personaRow = hasClickAction() and hasAnyDescendant(hasText("Persona"))
+      val markBounds = onNode(hasText("Default") and hasAnyAncestor(personaRow), useUnmergedTree = true)
+        .getUnclippedBoundsInRoot()
+      assertEquals(
+        ((markedValueBounds.top + markedValueBounds.bottom) / 2).value,
+        ((markBounds.top + markBounds.bottom) / 2).value,
+        1f,
+      )
     }
   }
 
@@ -292,35 +329,51 @@ class StartChatSheetTest {
   }
 
   @Test
-  fun expandedTwoLineRowPlacesTileAndChevronAtDenseLineHeights() {
+  fun expandedRowsAlignTileTopWithKindTop() {
     val longConnection =
-      "very-long-model-identifier-for-roleplay-sessions · https://api.example.invalid/v1/chat/completions/custom"
+      "very-long-model-identifier-for-roleplay-sessions · https://api.example.invalid/v1/chat/completions/custom/endpoint"
     val state = ready(
       connection = PickerItem(connectionId, "Home", line = longConnection, showDefaultMark = true),
     )
 
-    showSheet(ExpandedWidth, ExpandedHeight, state, density = 2f, fontScale = 1f) {
-      assertEquals(2, textLayoutOf(longConnection).lineCount)
-      val connection = rowBounds("Connection")
-      assertDpEquals(8.dp, connection.kind.top - connection.row.top)
-      assertDpEquals(5.dp, connection.tile.top - connection.kind.top)
-      assertDpEquals(13.dp, connection.tile.top - connection.row.top)
-      assertDpEquals(10.dp, connection.chevron.top - connection.tile.top)
-
-      val preset = rowBounds("Preset")
-      assertDpEquals(OneLineRowHeight, preset.row.height)
-      assertEquals(12.dp.value, (preset.kind.top - preset.row.top).value, 1.5f)
-      assertDpEquals(preset.kind.top, preset.tile.top)
-      assertDpEquals(10.dp, preset.chevron.top - preset.tile.top)
+    for (fontScale in listOf(1f, LARGE_FONT_SCALE)) {
+      showSheet(ExpandedWidth, ExpandedHeight, state, density = 2f, fontScale = fontScale) {
+        assertEquals(2, textLayoutOf(longConnection).lineCount)
+        for (kindLabel in listOf("Preset", "Connection")) {
+          val bounds = rowBounds(kindLabel)
+          assertTrue(bounds.row.height >= OneLineRowHeight)
+          assertDpEquals(12.dp, bounds.kind.top - bounds.row.top)
+          assertDpEquals(bounds.kind.top, bounds.tile.top)
+          assertDpEquals(10.dp, bounds.chevron.top - bounds.tile.top)
+        }
+      }
     }
+  }
 
-    showSheet(ExpandedWidth, ExpandedHeight, state, density = 2f, fontScale = LARGE_FONT_SCALE) {
-      assertEquals(2, textLayoutOf(longConnection).lineCount)
-      val connection = rowBounds("Connection")
-      assertDpEquals(8.dp, connection.kind.top - connection.row.top)
-      assertDpEquals(12.5.dp, connection.tile.top - connection.kind.top)
-      assertDpEquals(20.5.dp, connection.tile.top - connection.row.top)
-      assertDpEquals(10.dp, connection.chevron.top - connection.tile.top)
+  private fun assertTopAlignedRowsOnPhone(fontScale: Float) {
+    val firstGreeting = "First hello."
+    val oneLineConnection = "m · h"
+    val twoLineLabel = "Travelling merchant with a brass lantern, a ledger and a satchel of maps"
+    val state = ready(
+      personaLine = twoLineLabel,
+      connection = PickerItem(connectionId, "Home", line = oneLineConnection, showDefaultMark = true),
+      greetings = listOf(firstGreeting, "Alternate hello."),
+    )
+
+    showSheetOnPhone(state, fontScale = fontScale) {
+      assertEquals(1, textLayoutOf(firstGreeting).lineCount)
+      assertEquals(1, textLayoutOf(oneLineConnection).lineCount)
+      assertEquals(2, textLayoutOf(twoLineLabel).lineCount)
+
+      for (kindLabel in listOf("Greeting", "Preset", "Connection", "Persona")) {
+        val bounds = rowBounds(kindLabel)
+        assertTrue(bounds.row.height >= OneLineRowHeight, "$kindLabel shorter than 64 dp at $fontScale")
+        assertDpEquals(12.dp, bounds.kind.top - bounds.row.top)
+        assertDpEquals(bounds.kind.top, bounds.tile.top)
+        assertDpEquals(10.dp, bounds.chevron.top - bounds.tile.top)
+        assertDpEquals(12.dp, bounds.kind.left - bounds.tile.right)
+        assertDpEquals(8.dp, bounds.row.right - bounds.chevron.right)
+      }
     }
   }
 

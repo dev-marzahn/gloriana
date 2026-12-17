@@ -6,7 +6,9 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.layout
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.default_mark
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
@@ -16,15 +18,23 @@ import kotlin.uuid.Uuid
 private const val DEFAULT_NAME = "Default"
 
 @Composable
-fun DefaultMark(show: Boolean, modifier: Modifier = Modifier) {
+fun DefaultMark(show: Boolean, modifier: Modifier = Modifier, growRowHeight: Boolean = true) {
   val standard = GlorianaTheme.motion.standard
+  val markModifier = if (growRowHeight) modifier else modifier.centeredWithoutGrowingRow()
   AnimatedVisibility(
     show,
-    modifier,
+    markModifier,
     enter = fadeIn(standard.tween()) + expandHorizontally(standard.tween()),
     exit = fadeOut(standard.tween()) + shrinkHorizontally(standard.tween()),
   ) {
     Mark(stringResource(Res.string.default_mark))
+  }
+}
+
+private fun Modifier.centeredWithoutGrowingRow(): Modifier = layout { measurable, constraints ->
+  val placeable = measurable.measure(constraints)
+  layout(placeable.width, 0) {
+    placeable.placeRelative(0, Alignment.CenterVertically.align(placeable.height, 0))
   }
 }
 

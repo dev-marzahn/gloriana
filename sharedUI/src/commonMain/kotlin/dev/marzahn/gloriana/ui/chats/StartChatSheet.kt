@@ -196,6 +196,8 @@ private fun GreetingRow(character: StartCharacter, greeting: Greeting, starting:
     enabled = !starting,
     onClick = { actions.onPickerOpen(StartPicker.Greetings) },
     lineMaxLines = 1,
+    showDefaultMark = false,
+    valueMuted = false,
   )
 }
 
@@ -214,6 +216,7 @@ private fun ChoiceRow(
     line = if (unset) stringResource(Res.string.start_chat_not_set_line) else picked?.line,
     enabled = !starting,
     onClick = { actions.onPickerOpen(StartPicker.Of(kind)) },
+    lineMaxLines = PICKER_LINE_MAX_LINES,
     showDefaultMark = picked?.showDefaultMark == true,
     valueMuted = picked == null,
   )
