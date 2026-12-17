@@ -4,6 +4,7 @@ import androidx.compose.material3.Typography
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontListFontFamily
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.unit.dp
@@ -44,9 +45,11 @@ class LookTypeTest {
     }
   }
 
+  private val plainFonts = LookFonts(display = FontFamily.Serif, ui = FontFamily.SansSerif)
+
   @Test
   fun headingsAreInTheDisplayFamilyAndTheInterfaceInTheUiFamily() {
-    val fonts = bundledFonts()
+    val fonts = plainFonts
     val type = lookType(fonts, WidthClass.Compact)
     val display = setOf(
       "displayLarge", "displayMedium", "displaySmall", "headlineLarge", "headlineMedium", "headlineSmall", "titleLarge",
@@ -60,7 +63,7 @@ class LookTypeTest {
 
   @Test
   fun phoneWidthsUsePhoneSizesAndExpandedTheDenserOnes() {
-    val fonts = bundledFonts()
+    val fonts = plainFonts
     listOf(WidthClass.Compact, WidthClass.Medium).forEach { widthClass ->
       val type = lookType(fonts, widthClass).material
       assertEquals(16.sp, type.bodyLarge.fontSize)
@@ -76,7 +79,7 @@ class LookTypeTest {
 
   @Test
   fun messageTextIs15SpWith24SpLineHeightAtEveryWidth() {
-    val fonts = bundledFonts()
+    val fonts = plainFonts
     WidthClass.entries.forEach { widthClass ->
       val message = lookType(fonts, widthClass).message
       assertEquals(fonts.display, message.fontFamily, widthClass.name)

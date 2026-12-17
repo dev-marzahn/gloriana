@@ -31,12 +31,12 @@ import dev.marzahn.gloriana.ui.resources.snack_saved
 import dev.marzahn.gloriana.ui.resources.snack_saved_not_set_on_chat
 import dev.marzahn.gloriana.ui.testing.LiveLibrary
 import dev.marzahn.gloriana.ui.testing.NoKeychain
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
 import kotlinx.coroutines.cancelChildren
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -46,7 +46,6 @@ import kotlinx.coroutines.test.setMain
 import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.withTimeoutOrNull
 import org.jetbrains.compose.resources.getString
-import java.util.concurrent.CopyOnWriteArrayList
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -60,7 +59,6 @@ import kotlin.uuid.Uuid
 
 private const val WAIT_MILLIS = 10_000L
 private const val QUIET_MILLIS = 500L
-private const val POLL_MILLIS = 10L
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class ConnectionViewModelTest {
@@ -330,10 +328,12 @@ class ConnectionViewModelTest {
     runBlocking {
       val saved = library.created("Work", key = KeyInput.Entered("sk-1"))
       val vault = library.koin.get<KeyVault>()
-      val opened = CopyOnWriteArrayList<SecretSlot>()
+      val apiKeyOpened = CompletableDeferred<Unit>()
       val countingVault = object : KeyVault by vault {
         override suspend fun open(slot: SecretSlot, secret: SealedSecret) =
-          vault.open(slot, secret).also { opened += slot }
+          vault.open(slot, secret).also {
+            if (slot == SecretSlot.ApiKey(saved.id)) apiKeyOpened.complete(Unit)
+          }
       }
       val database = library.koin.get<GlorianaDatabase>()
       database.useWriterConnection { it.execSQL("ALTER TABLE connections RENAME TO connections_away") }
@@ -348,7 +348,7 @@ class ConnectionViewModelTest {
       page.on(PageIntent.Retry)
 
       withTimeout(WAIT_MILLIS) { page.state.first { it is ConnectionPageState.Shown } }
-      withTimeout(WAIT_MILLIS) { while (SecretSlot.ApiKey(saved.id) !in opened) delay(POLL_MILLIS) }
+      withTimeout(WAIT_MILLIS) { apiKeyOpened.await() }
       coroutineContext.cancelChildren()
     }
   }

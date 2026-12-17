@@ -74,7 +74,6 @@ import dev.marzahn.gloriana.ui.resources.sort_your_order
 import dev.marzahn.gloriana.ui.resources.tags_field_placeholder
 import dev.marzahn.gloriana.ui.testing.LiveLibrary
 import dev.marzahn.gloriana.ui.testing.importedCharacter
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.jetbrains.compose.resources.getPluralString
@@ -342,9 +341,7 @@ class PersonasSearchAndFoldersTest {
     runComposeUiTest {
       runBlocking {
         library.savePersona("Alba")
-        delay(10)
         val zaraId = library.savePersona("Zara")
-        delay(10)
         library.savePersona("Milo")
         val charId = library.importedCharacter("Ada")
         val chats = library.koin.get<ChatRepository>()

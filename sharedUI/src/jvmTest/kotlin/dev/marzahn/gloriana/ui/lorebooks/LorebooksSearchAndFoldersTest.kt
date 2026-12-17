@@ -72,7 +72,6 @@ import dev.marzahn.gloriana.ui.resources.sort_newest_first
 import dev.marzahn.gloriana.ui.resources.tags_field_placeholder
 import dev.marzahn.gloriana.ui.testing.LiveLibrary
 import dev.marzahn.gloriana.ui.testing.importedCharacter
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.jetbrains.compose.resources.getPluralString
@@ -307,9 +306,7 @@ class LorebooksSearchAndFoldersTest {
     runComposeUiTest {
       runBlocking {
         library.saveLorebook("Amber Tome")
-        delay(10)
         val zephyrId = library.saveLorebook("Zephyr Codex")
-        delay(10)
         library.saveLorebook("Maritime Lore")
 
         val charId = library.importedCharacter("Ada")

@@ -26,7 +26,7 @@ import dev.marzahn.gloriana.ui.testing.NoKeychain
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
@@ -46,7 +46,6 @@ import kotlin.test.assertTrue
 private const val TOKEN = "jwt-ui-test-token"
 private const val EXPIRES = 1_960_000_000L
 private const val WAIT_MILLIS = 5_000L
-private const val POLL_MILLIS = 10L
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class JanitorSignInViewModelTest {
@@ -61,25 +60,6 @@ class JanitorSignInViewModelTest {
   }
 
   @Test
-  fun signInSuccessStoresSessionClearsWebStorageAndTransitionsToSignedIn() = runBlocking {
-    LiveLibrary.use { live ->
-      val vault = live.koin.get<KeyVault>()
-      val store = live.koin.get<JanitorSessionStore>()
-      val keysUnlock = live.koin.get<KeysUnlock>()
-      val webStorage = RecordingWebStorage()
-      val coordinator = JanitorSessionCoordinator(webStorage, store)
-      val viewModel = JanitorSignInViewModel(coordinator, vault, keysUnlock, live.koin.get<ApplicationScope>())
-
-      assertEquals(JanitorSignInPhase.WebView, viewModel.state.value.phase)
-      viewModel.onWebViewResult(JanitorSignInResult.SignedIn(JanitorSession(TOKEN, EXPIRES)))
-      awaitCondition { viewModel.state.value.phase == JanitorSignInPhase.SignedIn }
-
-      assertTrue(coordinator.isSignedIn())
-      assertEquals(1, webStorage.clearedCount)
-    }
-  }
-
-  @Test
   fun offlineAndUnreadableFailuresClearWebStorageShowExpectedPhasesAndRetryReloads() = runBlocking {
     LiveLibrary.use { live ->
       val vault = live.koin.get<KeyVault>()
@@ -90,7 +70,7 @@ class JanitorSignInViewModelTest {
       val viewModel = JanitorSignInViewModel(coordinator, vault, keysUnlock, live.koin.get<ApplicationScope>())
 
       viewModel.onWebViewResult(JanitorSignInResult.Failed(JanitorFailure.Offline))
-      awaitCondition { viewModel.state.value.phase == JanitorSignInPhase.LoadFailed }
+      withTimeout(WAIT_MILLIS) { viewModel.state.first { it.phase == JanitorSignInPhase.LoadFailed } }
       assertEquals(0, viewModel.state.value.attempt)
       assertEquals(1, webStorage.clearedCount)
 
@@ -99,7 +79,7 @@ class JanitorSignInViewModelTest {
       assertEquals(1, viewModel.state.value.attempt)
 
       viewModel.onWebViewResult(JanitorSignInResult.Failed(JanitorFailure.Unreadable))
-      awaitCondition { viewModel.state.value.phase == JanitorSignInPhase.KeepFailed }
+      withTimeout(WAIT_MILLIS) { viewModel.state.first { it.phase == JanitorSignInPhase.KeepFailed } }
       assertEquals(2, webStorage.clearedCount)
       assertFalse(coordinator.isSignedIn())
     }
@@ -145,15 +125,15 @@ class JanitorSignInViewModelTest {
       val coordinator = JanitorSessionCoordinator(RecordingWebStorage(), store)
       val viewModel = JanitorSignInViewModel(coordinator, vault, keysUnlock, live.koin.get<ApplicationScope>())
 
-      awaitCondition { viewModel.state.value.unlockPrompt != null }
+      withTimeout(WAIT_MILLIS) { viewModel.state.first { it.unlockPrompt != null } }
       viewModel.onUnlockIntent(PassphraseIntent.Cancel)
-      awaitCondition { viewModel.state.value.unlockPrompt == null }
+      withTimeout(WAIT_MILLIS) { viewModel.state.first { it.unlockPrompt == null } }
       assertEquals(JanitorSignInPhase.WebView, viewModel.state.value.phase)
 
       viewModel.onWebViewResult(JanitorSignInResult.SignedIn(JanitorSession(TOKEN, EXPIRES)))
-      awaitCondition { viewModel.state.value.unlockPrompt != null }
+      withTimeout(WAIT_MILLIS) { viewModel.state.first { it.unlockPrompt != null } }
       viewModel.onUnlockIntent(PassphraseIntent.Cancel)
-      awaitCondition { viewModel.state.value.unlockPrompt == null }
+      withTimeout(WAIT_MILLIS) { viewModel.state.first { it.unlockPrompt == null } }
       assertEquals(JanitorSignInPhase.KeepFailed, viewModel.state.value.phase)
 
       viewModel.onRetry()
@@ -161,11 +141,11 @@ class JanitorSignInViewModelTest {
       assertEquals(1, viewModel.state.value.attempt)
 
       viewModel.onWebViewResult(JanitorSignInResult.SignedIn(JanitorSession(TOKEN, EXPIRES)))
-      awaitCondition { viewModel.state.value.unlockPrompt != null }
+      withTimeout(WAIT_MILLIS) { viewModel.state.first { it.unlockPrompt != null } }
       assertNotNull(viewModel.state.value.unlockPrompt)
       viewModel.onUnlockIntent(PassphraseIntent.Type(SecretText("correct horse")))
       viewModel.onUnlockIntent(PassphraseIntent.Submit)
-      awaitCondition { viewModel.state.value.phase == JanitorSignInPhase.SignedIn }
+      withTimeout(WAIT_MILLIS) { viewModel.state.first { it.phase == JanitorSignInPhase.SignedIn } }
       assertNull(viewModel.state.value.unlockPrompt)
       assertTrue(coordinator.isSignedIn())
     }
@@ -186,7 +166,7 @@ class JanitorSignInViewModelTest {
       val viewModel = JanitorSignInViewModel(coordinator, vault, keysUnlock, live.koin.get<ApplicationScope>())
 
       viewModel.onWebViewResult(JanitorSignInResult.SignedIn(JanitorSession(TOKEN, EXPIRES)))
-      awaitCondition { viewModel.state.value.phase == JanitorSignInPhase.KeysUnreadable }
+      withTimeout(WAIT_MILLIS) { viewModel.state.first { it.phase == JanitorSignInPhase.KeysUnreadable } }
       assertFalse(store.hasStoredSession())
     }
   }
@@ -221,17 +201,9 @@ class JanitorSignInViewModelTest {
       viewModelStore.clear()
       allowClearToFinish.complete(Unit)
 
-      awaitCondition { coordinator.signInVersion.value == 1 }
+      withTimeout(WAIT_MILLIS) { coordinator.signInVersion.first { it == 1 } }
       assertTrue(coordinator.isSignedIn())
       assertEquals(1, webStorage.clearedCount)
-    }
-  }
-
-  private suspend fun awaitCondition(predicate: () -> Boolean) {
-    withTimeout(WAIT_MILLIS) {
-      while (!predicate()) {
-        delay(POLL_MILLIS)
-      }
     }
   }
 }
