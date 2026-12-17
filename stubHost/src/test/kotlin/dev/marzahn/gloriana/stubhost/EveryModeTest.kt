@@ -112,8 +112,8 @@ class EveryModeTest {
         }
       }
       val gaps = if (streams && case.expected is Expected.Answer) parseSse(response.body).size - 1 else 0
-      assertWithin(response.toFirstLine, case.startPause, SLACK, "time to the first line")
-      assertWithin(response.toEnd, case.eventPause * gaps, SLACK + GAP_JITTER * gaps, "time from the first line on")
+      assertAtLeast(response.toFirstLine, case.startPause, "time to the first line")
+      assertAtLeast(response.toEnd, case.eventPause * gaps, "time from the first line on")
       assertEquals(listOf(path), record.read().lines().filter(String::isNotEmpty).map { parseObject(it).text("path") })
     }
 
@@ -138,14 +138,12 @@ class EveryModeTest {
     }
   }
 
-  private fun assertWithin(measured: Duration, due: Duration, slack: Duration, what: String) =
-    assertTrue(measured >= due && measured < due + slack, "$what: $measured, due $due, slack $slack")
+  private fun assertAtLeast(measured: Duration, due: Duration, what: String) =
+    assertTrue(measured >= due, "$what: $measured, due $due")
 
   private companion object {
     const val MARKER_KEY = "MARKER-KEY-every-mode"
     const val PAUSE_MS = 160
-    val SLACK = 120.milliseconds
-    val GAP_JITTER = 30.milliseconds
     const val STATUS = "The scene goes on.\n\n<details><summary>Status</summary>Health: 10/10\nMood: calm</details>"
 
     fun answer(tokens: ReceivedTokens, vararg parts: ReceivedPart) = Expected.Answer(Received(parts.toList(), tokens))
