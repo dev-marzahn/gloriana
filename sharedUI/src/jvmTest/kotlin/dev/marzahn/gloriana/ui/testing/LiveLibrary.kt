@@ -1,6 +1,10 @@
 package dev.marzahn.gloriana.ui.testing
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.lifecycle.ViewModelStore
+import androidx.lifecycle.ViewModelStoreOwner
+import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import androidx.room.execSQL
 import androidx.room.useWriterConnection
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
@@ -238,6 +242,10 @@ class LiveLibrary private constructor(
 
   val writes = WriteGate(clock)
 
+  private val viewModelStoreOwner = object : ViewModelStoreOwner {
+    override val viewModelStore = ViewModelStore()
+  }
+
   private lateinit var queries: QueryThreads
 
   private var application = startApplication()
@@ -276,7 +284,9 @@ class LiveLibrary private constructor(
 
   @Composable
   fun Show(content: @Composable () -> Unit) {
-    KoinIsolatedContext(application, content)
+    CompositionLocalProvider(LocalViewModelStoreOwner provides viewModelStoreOwner) {
+      KoinIsolatedContext(application, content)
+    }
   }
 
   fun created(
@@ -373,6 +383,7 @@ class LiveLibrary private constructor(
   }
 
   private fun stopApplication() {
+    viewModelStoreOwner.viewModelStore.clear()
     application.koin.get<ApplicationScope>().stopBeforeItsDatabaseCloses()
     queries.finishRunningQueries()
     application.koin.get<GlorianaDatabase>().close()

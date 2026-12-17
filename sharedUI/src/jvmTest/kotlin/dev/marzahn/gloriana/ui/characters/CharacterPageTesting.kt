@@ -22,6 +22,7 @@ import dev.marzahn.gloriana.ui.navigation.Destination
 import dev.marzahn.gloriana.ui.navigation.EscapeKey
 import dev.marzahn.gloriana.ui.navigation.rememberShellNavigator
 import dev.marzahn.gloriana.ui.resources.Res
+import dev.marzahn.gloriana.ui.resources.library_kind_personas
 import dev.marzahn.gloriana.ui.resources.save
 import dev.marzahn.gloriana.ui.testing.LiveLibrary
 import dev.marzahn.gloriana.ui.testing.tap
@@ -50,6 +51,14 @@ internal fun ComposeUiTest.showApp(library: LiveLibrary) {
 @OptIn(ExperimentalTestApi::class)
 internal suspend fun ComposeUiTest.openCharacter(library: LiveLibrary, name: String) {
   showApp(library)
+  tap(tile(name))
+  waitFor(saveButton())
+}
+
+@OptIn(ExperimentalTestApi::class)
+internal suspend fun ComposeUiTest.openPersona(library: LiveLibrary, name: String) {
+  showApp(library)
+  tap(hasText(getString(Res.string.library_kind_personas)) and hasClickAction())
   tap(tile(name))
   waitFor(saveButton())
 }
