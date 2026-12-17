@@ -126,7 +126,7 @@ class TileLayoutAndTilingTest {
   }
 
   @Test
-  fun `snapshot cache stores each tile separately and remembers total content height`() = runBlocking {
+  fun `snapshot cache stores each tile separately and remembers total content height`(): Unit = runBlocking {
     val environment = env(widthPx = 10)
     val tileBytes = 10L * 2_048L * SnapshotConstants.BYTES_PER_PIXEL
     val cache = SnapshotCache(maxBytes = tileBytes * 2)

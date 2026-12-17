@@ -95,7 +95,6 @@ internal class DesktopJanitorSignInProcessRunner(
       } finally {
         terminator.cancel()
         processes.untrack(handle)
-        terminateProcess(process)
       }
     }
   }

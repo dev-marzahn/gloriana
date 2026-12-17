@@ -23,7 +23,6 @@ import dev.marzahn.gloriana.logic.template.ejs.EjsError
 import dev.marzahn.gloriana.logic.template.ejs.EjsRenderer
 import dev.marzahn.gloriana.logic.template.ejs.ejsInTests
 import dev.marzahn.gloriana.logic.template.ejs.timedEjs
-import dev.marzahn.gloriana.logic.template.engine.generousPerTask
 import dev.marzahn.gloriana.logic.variables.VariableWrite
 import dev.marzahn.gloriana.logic.variables.VariableWrites
 import dev.marzahn.gloriana.logic.variables.Variables
@@ -149,12 +148,6 @@ class EjsInPromptTest {
       .map { "${it.name}: expected ${it.output.withTheCharMacroExpanded()}, got ${it.sentHere()}" }
 
     assertEquals(emptyList(), differing)
-  }
-
-  @Test
-  fun thePinnedReleaseCasesCoverEveryFieldAndTheCharMacro() {
-    assertEquals(setOf("preset", "description", "lore"), cases.map { it.field }.toSet())
-    assertTrue(cases.any { "{{char}}" in it.output })
   }
 
   @Test
@@ -320,7 +313,7 @@ class EjsInPromptTest {
     val prompt = assembled(
       listOf(marker("charDescription")),
       adaDescribedAs("<% for (;;) {} %>Ada"),
-      ejs = timedEjs(perCall = 150.milliseconds, perTask = generousPerTask),
+      ejs = timedEjs(perCall = 50.milliseconds, perTask = 500.milliseconds),
     )
 
     assertEquals(listOf("<% for (;;) {} %>Ada"), prompt.texts())

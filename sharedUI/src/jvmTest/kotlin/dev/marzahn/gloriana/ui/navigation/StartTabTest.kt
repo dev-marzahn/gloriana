@@ -28,16 +28,13 @@ import dev.marzahn.gloriana.ui.resources.model_settings_intro
 import dev.marzahn.gloriana.ui.resources.setup_welcome_title
 import dev.marzahn.gloriana.ui.setup.FirstSetup
 import dev.marzahn.gloriana.ui.testing.LiveLibrary
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.withTimeout
 import org.jetbrains.compose.resources.getString
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 
 private const val WAIT_MILLIS = 10_000L
-private const val POLL_MILLIS = 10L
 
 @OptIn(ExperimentalTestApi::class)
 class StartTabTest {
@@ -52,11 +49,6 @@ class StartTabTest {
 
   private fun ComposeUiTest.launchApp(library: LiveLibrary) = setContent { library.Show { App() } }
 
-  private fun LiveLibrary.awaitRecorded(tab: Tab) = runBlocking {
-    val store = koin.get<LastTabStore>()
-    withTimeout(WAIT_MILLIS) { while (store.read() != tab) delay(POLL_MILLIS) }
-  }
-
   private fun ComposeUiTest.awaitRecorded(library: LiveLibrary, tab: Tab) {
     val store = library.koin.get<LastTabStore>()
     waitUntil(timeoutMillis = WAIT_MILLIS) { store.read() == tab }
@@ -70,8 +62,8 @@ class StartTabTest {
       onAllNodes(tabItem(Destination.Settings)).onFirst().performClick()
       onAllNodes(tabItem(Destination.Library)).onFirst().performClick()
       awaitShown(Destination.Library)
+      awaitRecorded(library, Tab.Library)
     }
-    library.awaitRecorded(Tab.Library)
     library.restart()
 
     runComposeUiTest {
@@ -91,8 +83,8 @@ class StartTabTest {
       runComposeUiTest {
         launchApp(library)
         awaitShown(Destination.of(fixed))
+        awaitRecorded(library, fixed)
       }
-      library.awaitRecorded(fixed)
     }
   }
 
@@ -105,15 +97,15 @@ class StartTabTest {
       awaitShown(Destination.Settings)
       onAllNodes(tabItem(Destination.Library)).onFirst().performClick()
       awaitShown(Destination.Library)
+      awaitRecorded(library, Tab.Library)
     }
-    library.awaitRecorded(Tab.Library)
     library.restart()
 
     runComposeUiTest {
       launchApp(library)
       awaitShown(Destination.Settings)
+      awaitRecorded(library, Tab.Settings)
     }
-    library.awaitRecorded(Tab.Settings)
     assertNull(runBlocking { library.koin.get<StartTabs>().choose(StartTab.LastTabUsed) })
     library.restart()
 

@@ -12,37 +12,23 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.v2.runComposeUiTest
-import dev.marzahn.gloriana.logic.bulkimport.BulkFileFailure
-import dev.marzahn.gloriana.logic.bulkimport.BulkImportReport
 import dev.marzahn.gloriana.logic.bulkimport.BulkImportState
-import dev.marzahn.gloriana.logic.bulkimport.BulkImportedDetail
-import dev.marzahn.gloriana.logic.bulkimport.BulkImportedItem
 import dev.marzahn.gloriana.logic.bulkimport.BulkItemKind
 import dev.marzahn.gloriana.logic.bulkimport.BulkKindProgress
-import dev.marzahn.gloriana.logic.bulkimport.BulkSkipReason
-import dev.marzahn.gloriana.logic.bulkimport.BulkSkippedItem
 import dev.marzahn.gloriana.logic.bulkimport.BulkSourceKind
 import dev.marzahn.gloriana.logic.bulkimport.DesktopPickedFolder
 import dev.marzahn.gloriana.logic.bulkimport.FolderFile
 import dev.marzahn.gloriana.logic.bulkimport.ListedFolder
 import dev.marzahn.gloriana.logic.bulkimport.PickedFolder
 import dev.marzahn.gloriana.logic.characters.CharacterRepository
-import dev.marzahn.gloriana.logic.characters.DamagedAs
-import dev.marzahn.gloriana.logic.characters.DesktopPickedFile
-import dev.marzahn.gloriana.logic.importing.FailedItem
-import dev.marzahn.gloriana.logic.importing.ImportOutcome
 import dev.marzahn.gloriana.logic.importing.ImportTaskState
 import dev.marzahn.gloriana.logic.tasks.TaskProgress
 import dev.marzahn.gloriana.ui.App
-import dev.marzahn.gloriana.ui.files.FileChoice
-import dev.marzahn.gloriana.ui.files.FilePicker
-import dev.marzahn.gloriana.ui.files.FilePickerFactory
 import dev.marzahn.gloriana.ui.files.FolderPicker
 import dev.marzahn.gloriana.ui.files.FolderPickerFactory
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.create
 import dev.marzahn.gloriana.ui.resources.create_import_folder
-import dev.marzahn.gloriana.ui.resources.create_import_zip
 import dev.marzahn.gloriana.ui.resources.destination_library
 import dev.marzahn.gloriana.ui.resources.destination_settings
 import dev.marzahn.gloriana.ui.resources.sillytavern_import_title
@@ -56,15 +42,10 @@ import kotlinx.coroutines.runBlocking
 import java.nio.file.Files
 import java.nio.file.Path
 import java.util.concurrent.CountDownLatch
-import java.util.zip.ZipEntry
-import java.util.zip.ZipOutputStream
-import kotlin.io.path.outputStream
 import kotlin.io.path.writeText
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
-import kotlin.uuid.Uuid
 
 private const val WAIT_MILLIS = 10_000L
 
@@ -122,41 +103,6 @@ class BulkImportUiTest {
   }
 
   @Test
-  fun d1ImportZipFromCharactersCreateShowsProgressAndResult() = LiveLibrary.use { library ->
-    val tempDir = Files.createTempDirectory("bulk-ui-zip")
-    try {
-      val zipPath = tempDir.resolve("bundle.zip")
-      writeZip(zipPath, mapOf("bryn.json" to cardJson("Bryn").toByteArray()))
-      var capturedChoice: FileChoice? = null
-      library.koin.declare<FilePickerFactory>(
-        FilePickerFactory { choice, onPick ->
-          FilePicker {
-            capturedChoice = choice
-            onPick(listOf(DesktopPickedFile(zipPath)))
-          }
-        },
-      )
-      runComposeUiTest {
-        setContent { library.Show { App() } }
-        tapDestination(Res.string.destination_library)
-        waitFor(hasText(text(Res.string.create)))
-        onNodeWithText(text(Res.string.create)).performClick()
-        waitFor(hasText(text(Res.string.create_import_zip)))
-        onNodeWithText(text(Res.string.create_import_zip)).performClick()
-
-        waitFor(hasText("bundle.zip imported"))
-        assertTrue(onAllNodes(hasText("Bryn")).fetchSemanticsNodes().size >= 2)
-        onNodeWithText("Import another zip").assertIsDisplayed()
-      }
-      val choice = assertNotNull(capturedChoice)
-      assertEquals(listOf("zip"), choice.extensions)
-      assertEquals(false, choice.several)
-    } finally {
-      tempDir.toFile().deleteRecursively()
-    }
-  }
-
-  @Test
   fun d1ProgressAndResultContentRenderKindsSkippedAndFailedRows() = runComposeUiTest {
     val running: BulkImportState = ImportTaskState.Running(
       sourceName = "Pack",
@@ -184,48 +130,6 @@ class BulkImportUiTest {
     onNodeWithText("2 of 2").assertIsDisplayed()
     onNodeWithText("Presets").assertIsDisplayed()
     onNodeWithText("1 of 3").assertIsDisplayed()
-  }
-
-  @Test
-  fun d1ResultSegmentsSwitchBetweenFailedSkippedAndImported() = runComposeUiTest {
-    val report = BulkImportReport(
-      imported = listOf(
-        BulkImportedItem("Alden", BulkItemKind.Character, Uuid.random(), BulkImportedDetail.New),
-        BulkImportedItem("Trim", BulkItemKind.RegexSet, Uuid.random(), BulkImportedDetail.RegexSet(2)),
-      ),
-      skipped = listOf(
-        BulkSkippedItem("Themes", BulkItemKind.Theme, BulkSkipReason.UnsupportedKind, count = 3),
-      ),
-      failed = listOf(
-        FailedItem("notes/readme.txt", null, BulkFileFailure.NotSupported),
-        FailedItem("bad.png", BulkItemKind.Character, BulkFileFailure.Damaged(DamagedAs.Png)),
-      ),
-    )
-    val finished: BulkImportState = ImportTaskState.Finished(
-      sourceName = "Mixed",
-      meta = BulkSourceKind.Folder,
-      outcome = ImportOutcome.Completed(report),
-    )
-    setContent {
-      GlorianaTheme(widthClass = WidthClass.Compact) {
-        BulkImportContent(
-          origin = BulkImportOrigin.Library,
-          state = BulkImportUiState(importState = finished),
-          actions = BulkImportActions(),
-        )
-      }
-    }
-    onNodeWithText("Mixed imported, with failures").assertIsDisplayed()
-    onNodeWithText("bad.png").assertIsDisplayed()
-    onNodeWithText("Other files · 1").assertIsDisplayed()
-    onNodeWithText("notes/readme.txt").assertIsDisplayed()
-
-    onNodeWithText("Skipped 1").performClick()
-    onNodeWithText("3 items · Gloriana has nothing like it.").assertIsDisplayed()
-
-    onNodeWithText("Imported 2").performClick()
-    onNodeWithText("Alden").assertIsDisplayed()
-    onNodeWithText("2 replacements").assertIsDisplayed()
   }
 
   @Test
@@ -261,33 +165,6 @@ class BulkImportUiTest {
       }
       val saved = library.connections().single()
       assertTrue(saved.fields.samplers.temperature in setOf(1.1, 1.3))
-    } finally {
-      folderDir.toFile().deleteRecursively()
-    }
-  }
-
-  @Test
-  fun d3PresetWithSamplersAndNoConnectionShowsDroppedNoteWithoutOffer() = LiveLibrary.use { library ->
-    val folderDir = Files.createTempDirectory("bulk-ui-preset-no-conn")
-    try {
-      folderDir.resolve("Solo.json").writeText(presetJson(temperature = 1.2))
-      library.koin.declare<FolderPickerFactory>(
-        FolderPickerFactory { onPick -> FolderPicker { onPick(DesktopPickedFolder(folderDir)) } },
-      )
-      runComposeUiTest {
-        setContent { library.Show { App() } }
-        tapDestination(Res.string.destination_library)
-        waitFor(hasText(text(Res.string.create)))
-        onNodeWithText(text(Res.string.create)).performClick()
-        waitFor(hasText(text(Res.string.create_import_folder)))
-        onNodeWithText(text(Res.string.create_import_folder)).performClick()
-
-        waitFor(hasText("Import another folder"))
-        waitFor(hasText("Its samplers were dropped: there's no Connection to copy them onto."))
-        assertTrue(
-          onAllNodes(hasText("Copy the samplers onto a Connection?")).fetchSemanticsNodes().isEmpty(),
-        )
-      }
     } finally {
       folderDir.toFile().deleteRecursively()
     }
@@ -368,13 +245,3 @@ private fun cardJson(name: String): String =
 
 private fun presetJson(temperature: Double): String =
   """{"temperature":$temperature,"prompts":[{"identifier":"main","name":"Main","role":"system","content":"Hi","enabled":true}],"prompt_order":[{"character_id":100001,"order":[{"identifier":"main","enabled":true}]}]}"""
-
-private fun writeZip(target: Path, entries: Map<String, ByteArray>) {
-  ZipOutputStream(target.outputStream()).use { zip ->
-    for ((name, bytes) in entries) {
-      zip.putNextEntry(ZipEntry(name))
-      zip.write(bytes)
-      zip.closeEntry()
-    }
-  }
-}

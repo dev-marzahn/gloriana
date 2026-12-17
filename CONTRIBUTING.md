@@ -366,7 +366,8 @@ Mutation testing runs outside `check` with PIT over every module that has JVM te
 `<module>/build/reports/pitest/mutations.xml` for matching classes and passes without mutating when `MUTATION_TARGETS`
 is unset. To keep a run to seconds, name the modules and tests too: `MUTATION_MODULES=':sharedLogic'` runs PIT in those
 Gradle projects only, and `MUTATION_TESTS='dev.marzahn.gloriana.logic.regexscripts.*'` runs only those test classes
-(every test when unset), all comma-separated.
+(every test when unset), all comma-separated. Set `MUTATION_MATRIX=true` to record every killing test per mutant
+(`fullMutationMatrix`) in `mutations.xml`.
 
 The instrumented tests run only locally, with an emulator or device attached (API 26 and 36):
 `./gradlew connectedCheck androidConnectedCheck` runs the app's instrumented tests and the libraries' device tests.
