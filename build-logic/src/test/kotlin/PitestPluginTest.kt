@@ -143,7 +143,10 @@ class PitestPluginTest {
     val unset = runMutation(targets = "dev.marzahn.gloriana.fixture.Target*", tests = null)
     assertEquals(TaskOutcome.SUCCESS, unset.task(":kmpAlpha:pitest")?.outcome)
     val unsetMutations = parseMutations(reportFile("kmpAlpha"))
-    assertTrue(unsetMutations.any { it.status == "KILLED" }, "Expected unset MUTATION_TESTS to run default targetTests")
+    assertTrue(
+      unsetMutations.any { it.status == "KILLED" },
+      "Expected unset MUTATION_TESTS to run every test (PitestConfig.testsToRun)",
+    )
   }
 
   @Test
