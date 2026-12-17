@@ -14,7 +14,11 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.FocusManager
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.focusTarget
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
@@ -26,23 +30,48 @@ import androidx.compose.ui.input.pointer.changedToDownIgnoreConsumed
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
-import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import kotlin.math.roundToInt
 
 @Composable
 internal expect fun isPlatformImeVisible(): Boolean
 
+@Composable
+internal expect fun rememberClearFocus(): () -> Unit
+
 internal class FocusPressScope {
   var claimedByField: Boolean = false
+  val park = FocusPark()
+}
+
+internal class FocusPark {
+  val requester = FocusRequester()
+  private var state by mutableStateOf(ParkState.Idle)
+
+  val canFocus: Boolean
+    get() = state != ParkState.Idle
+
+  fun park(): Boolean {
+    if (state == ParkState.Parked) return true
+    state = ParkState.Parking
+    requester.requestFocus()
+    if (state != ParkState.Parked) state = ParkState.Idle
+    return state == ParkState.Parked
+  }
+
+  fun onFocusChanged(isFocused: Boolean) {
+    state = if (isFocused) ParkState.Parked else ParkState.Idle
+  }
+
+  private enum class ParkState { Idle, Parking, Parked }
 }
 
 internal val LocalFocusPresses = staticCompositionLocalOf<FocusPressScope?> { null }
 internal val LocalFormFields = staticCompositionLocalOf<FormFields?> { null }
 internal val LocalImeVisible = compositionLocalOf { false }
-internal val LocalFieldEscape = staticCompositionLocalOf<(FocusManager) -> Boolean> {
-  { focusManager ->
-    focusManager.clearFocus()
+internal val LocalFieldEscape = staticCompositionLocalOf<(() -> Unit) -> Boolean> {
+  { clearFocus ->
+    clearFocus()
     true
   }
 }
@@ -115,8 +144,6 @@ internal fun WindowFocusHost(
   content: @Composable (Modifier) -> Unit,
 ) {
   val scope = remember { FocusPressScope() }
-  val focusManager = LocalFocusManager.current
-  val hostModifier = Modifier.clearFocusOnOutsidePress(scope, focusManager)
   val imeVisible = isPlatformImeVisible()
   if (onImeVisibleChange != null) {
     SideEffect { onImeVisibleChange(imeVisible) }
@@ -125,6 +152,13 @@ internal fun WindowFocusHost(
     LocalFocusPresses provides scope,
     LocalImeVisible provides imeVisible,
   ) {
+    val clearFocus = rememberClearFocus()
+    val hostModifier = Modifier
+      .clearFocusOnOutsidePress(scope, clearFocus)
+      .focusRequester(scope.park.requester)
+      .focusProperties { canFocus = scope.park.canFocus }
+      .onFocusChanged { scope.park.onFocusChanged(it.isFocused) }
+      .focusTarget()
     content(hostModifier)
   }
 }
@@ -137,7 +171,7 @@ internal fun DialogFocusHost(
 ) {
   WindowFocusHost(onImeVisibleChange = onImeVisibleChange) { host ->
     CompositionLocalProvider(LocalFieldEscape provides { false }) {
-      FormScope { content(host.dismissOnEscape(onDismiss)) }
+      FormScope { content(Modifier.dismissOnEscape(onDismiss).then(host)) }
     }
   }
 }
@@ -184,11 +218,11 @@ internal class FormFieldRegistration(
 
 @Composable
 internal fun ClearFocusWhen(active: Boolean) {
-  val focusManager = LocalFocusManager.current
+  val clearFocus = rememberClearFocus()
   val keyboard = LocalSoftwareKeyboardController.current
   LaunchedEffect(active) {
     if (active) {
-      focusManager.clearFocus()
+      clearFocus()
       keyboard?.hide()
     }
   }
@@ -197,7 +231,7 @@ internal fun ClearFocusWhen(active: Boolean) {
 @Composable
 internal fun ClearFocusWhenImeCloses(focused: Boolean) {
   val imeVisible = LocalImeVisible.current
-  val focusManager = LocalFocusManager.current
+  val clearFocus = rememberClearFocus()
   var wasVisibleWhileFocused by remember { mutableStateOf(false) }
   LaunchedEffect(focused, imeVisible) {
     when {
@@ -205,14 +239,14 @@ internal fun ClearFocusWhenImeCloses(focused: Boolean) {
       imeVisible -> wasVisibleWhileFocused = true
       wasVisibleWhileFocused -> {
         wasVisibleWhileFocused = false
-        focusManager.clearFocus()
+        clearFocus()
       }
     }
   }
 }
 
-internal fun Modifier.clearFocusOnOutsidePress(scope: FocusPressScope, focusManager: FocusManager): Modifier =
-  pointerInput(scope, focusManager) {
+internal fun Modifier.clearFocusOnOutsidePress(scope: FocusPressScope, clearFocus: () -> Unit): Modifier =
+  pointerInput(scope, clearFocus) {
     awaitPointerEventScope {
       while (true) {
         val initial = awaitPointerEvent(PointerEventPass.Initial)
@@ -221,7 +255,7 @@ internal fun Modifier.clearFocusOnOutsidePress(scope: FocusPressScope, focusMana
         if (newPress) {
           scope.claimedByField = false
           awaitPointerEvent(PointerEventPass.Final)
-          if (!scope.claimedByField) focusManager.clearFocus()
+          if (!scope.claimedByField) clearFocus()
         }
       }
     }

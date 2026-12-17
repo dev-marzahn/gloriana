@@ -35,7 +35,6 @@ import androidx.compose.ui.input.key.isShiftPressed
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
-import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.testTag
@@ -45,6 +44,7 @@ import androidx.compose.ui.unit.dp
 import dev.marzahn.gloriana.ui.components.ClearFocusWhenImeCloses
 import dev.marzahn.gloriana.ui.components.LocalFocusPresses
 import dev.marzahn.gloriana.ui.components.claimFocusPress
+import dev.marzahn.gloriana.ui.components.rememberClearFocus
 import dev.marzahn.gloriana.ui.components.tappable
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.composer_hint_line
@@ -194,12 +194,12 @@ private fun ComposerField(
 ) {
   val colors = GlorianaTheme.colors
   val style = GlorianaTheme.type.material.bodyLarge.copy(color = colors.text)
-  val focusManager = LocalFocusManager.current
+  val clearFocus = rememberClearFocus()
   BasicTextField(
     draft,
     modifier.onPreviewKeyEvent { event ->
       if (event.key == Key.Escape && event.type == KeyEventType.KeyDown) {
-        focusManager.clearFocus()
+        clearFocus()
         return@onPreviewKeyEvent true
       }
       val sends = look.sendOnEnter && event.key == Key.Enter && !event.isShiftPressed

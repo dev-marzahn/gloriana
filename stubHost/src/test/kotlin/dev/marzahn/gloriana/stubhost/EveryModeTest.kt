@@ -3,26 +3,20 @@ package dev.marzahn.gloriana.stubhost
 import dev.marzahn.gloriana.stubhost.PartKind.REASONING
 import dev.marzahn.gloriana.stubhost.PartKind.REFUSAL
 import dev.marzahn.gloriana.stubhost.PartKind.TEXT
-import io.ktor.client.request.preparePost
-import io.ktor.client.statement.bodyAsChannel
+import io.ktor.client.statement.bodyAsText
 import io.ktor.http.ContentType
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.contentType
-import io.ktor.server.testing.ApplicationTestBuilder
-import io.ktor.utils.io.readBuffer
-import io.ktor.utils.io.readLine
-import kotlinx.io.readString
 import org.junit.jupiter.api.DynamicTest
 import org.junit.jupiter.api.DynamicTest.dynamicTest
 import org.junit.jupiter.api.TestFactory
 import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Files
 import java.nio.file.Path
+import java.util.Collections
 import kotlin.test.assertEquals
-import kotlin.test.assertTrue
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
-import kotlin.time.TimeSource
 
 class EveryModeTest {
   @TempDir
@@ -43,14 +37,6 @@ class EveryModeTest {
   ) {
     val name = if (key == null) "$mode without a key" else mode
   }
-
-  private class TimedResponse(
-    val status: HttpStatusCode,
-    val contentType: ContentType?,
-    val body: String,
-    val toFirstLine: Duration,
-    val toEnd: Duration,
-  )
 
   private val plainAnswer = answer(ReceivedTokens(10, 10, 20, 0), ReceivedPart(TEXT, PLAIN_REPLY))
 
@@ -87,65 +73,48 @@ class EveryModeTest {
       }
     }
 
-  private fun run(reader: FormatReader, case: Case, streams: Boolean) =
-    stubHostTest(Files.createTempDirectory(folder, "case")) { record ->
+  private fun run(reader: FormatReader, case: Case, streams: Boolean) {
+    val pauses = Collections.synchronizedList(mutableListOf<Duration>())
+    stubHostTest(
+      Files.createTempDirectory(folder, "case"),
+      pause = { duration -> if (duration > Duration.ZERO) pauses += duration },
+    ) { record ->
       startTheHost()
       val path = "/${case.mode}/v1/${reader.format.path}"
       val headers = listOfNotNull(case.key?.let(reader::keyHeader)).toMap()
-      val response = timedPost(path, reader.request(streams).toString(), headers)
+      val response = client.send(path, reader.request(streams).toString(), headers)
+      val body = response.bodyAsText()
 
       when (val expected = case.expected) {
         is Expected.Answer -> {
           assertEquals(HttpStatusCode.OK, response.status)
           if (streams) {
-            assertEquals(ContentType.Text.EventStream, response.contentType)
-            assertEquals(reader.asReported(expected.received), reader.readStream(parseSse(response.body)))
+            assertEquals(ContentType.Text.EventStream, response.contentType()?.withoutParameters())
+            assertEquals(reader.asReported(expected.received), reader.readStream(parseSse(body)))
           } else {
-            assertEquals(ContentType.Application.Json, response.contentType)
-            assertEquals(reader.asReported(expected.received), reader.readWhole(parseObject(response.body)))
+            assertEquals(ContentType.Application.Json, response.contentType()?.withoutParameters())
+            assertEquals(reader.asReported(expected.received), reader.readWhole(parseObject(body)))
           }
         }
         is Expected.Error -> {
           assertEquals(expected.status, response.status)
-          assertEquals(ContentType.Application.Json, response.contentType)
-          assertEquals(expected.message, reader.errorMessage(parseObject(response.body)))
+          assertEquals(ContentType.Application.Json, response.contentType()?.withoutParameters())
+          assertEquals(expected.message, reader.errorMessage(parseObject(body)))
         }
       }
-      val gaps = if (streams && case.expected is Expected.Answer) parseSse(response.body).size - 1 else 0
-      assertWithin(response.toFirstLine, case.startPause, SLACK, "time to the first line")
-      assertWithin(response.toEnd, case.eventPause * gaps, SLACK + GAP_JITTER * gaps, "time from the first line on")
+      val gaps = if (streams && case.expected is Expected.Answer) parseSse(body).size - 1 else 0
+      val expectedPauses = buildList {
+        if (case.startPause > Duration.ZERO) add(case.startPause)
+        if (case.eventPause > Duration.ZERO) repeat(gaps) { add(case.eventPause) }
+      }
+      assertEquals(expectedPauses, pauses.toList())
       assertEquals(listOf(path), record.read().lines().filter(String::isNotEmpty).map { parseObject(it).text("path") })
     }
-
-  private suspend fun ApplicationTestBuilder.timedPost(
-    path: String,
-    body: String,
-    headers: Map<String, String>,
-  ): TimedResponse {
-    val started = TimeSource.Monotonic.markNow()
-    return client.preparePost(path) { carry(body, headers) }.execute { response ->
-      val channel = response.bodyAsChannel()
-      val firstLine = channel.readLine().orEmpty()
-      val toFirstLine = started.elapsedNow()
-      val rest = channel.readBuffer().readString()
-      TimedResponse(
-        status = response.status,
-        contentType = response.contentType()?.withoutParameters(),
-        body = "$firstLine\n$rest",
-        toFirstLine = toFirstLine,
-        toEnd = started.elapsedNow() - toFirstLine,
-      )
-    }
   }
-
-  private fun assertWithin(measured: Duration, due: Duration, slack: Duration, what: String) =
-    assertTrue(measured >= due && measured < due + slack, "$what: $measured, due $due, slack $slack")
 
   private companion object {
     const val MARKER_KEY = "MARKER-KEY-every-mode"
     const val PAUSE_MS = 160
-    val SLACK = 120.milliseconds
-    val GAP_JITTER = 30.milliseconds
     const val STATUS = "The scene goes on.\n\n<details><summary>Status</summary>Health: 10/10\nMood: calm</details>"
 
     fun answer(tokens: ReceivedTokens, vararg parts: ReceivedPart) = Expected.Answer(Received(parts.toList(), tokens))

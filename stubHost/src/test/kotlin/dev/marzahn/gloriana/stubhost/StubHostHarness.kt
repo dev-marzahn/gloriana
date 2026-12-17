@@ -9,8 +9,10 @@ import io.ktor.client.request.setBody
 import io.ktor.client.statement.HttpResponse
 import io.ktor.server.testing.ApplicationTestBuilder
 import io.ktor.server.testing.testApplication
+import kotlinx.coroutines.delay
 import java.nio.file.Path
 import java.time.Clock
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 
 internal val testModes = Modes(defaultDelay = 1.seconds, defaultSlowPause = 1.seconds)
@@ -18,11 +20,12 @@ internal val testModes = Modes(defaultDelay = 1.seconds, defaultSlowPause = 1.se
 internal fun stubHostTest(
   folder: Path,
   clock: Clock = Clock.systemUTC(),
+  pause: suspend (Duration) -> Unit = ::delay,
   block: suspend ApplicationTestBuilder.(RequestRecord) -> Unit,
 ) {
   val record = RequestRecord.open(folder.resolve("record.jsonl"), clock)
   testApplication {
-    application { stubHost(record, Endpoints(testModes)) }
+    application { stubHost(record, Endpoints(testModes), pause) }
     block(record)
   }
 }

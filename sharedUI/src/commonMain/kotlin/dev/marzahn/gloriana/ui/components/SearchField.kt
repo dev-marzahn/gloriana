@@ -26,7 +26,6 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
-import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.input.ImeAction
@@ -63,7 +62,7 @@ fun SearchField(
 ) {
   val colors = GlorianaTheme.colors
   val type = GlorianaTheme.type.material
-  val focusManager = LocalFocusManager.current
+  val clearFocus = rememberClearFocus()
   val keyboardController = LocalSoftwareKeyboardController.current
   val interactionSource = remember { MutableInteractionSource() }
   val focused by interactionSource.collectIsFocusedAsState()
@@ -73,7 +72,7 @@ fun SearchField(
       onSearch()
     } else {
       keyboardController?.hide()
-      focusManager.clearFocus()
+      clearFocus()
     }
   }
   val outlineColor = if (focused && enabled) colors.accent else colors.borderStrong.disabledUnless(enabled)
@@ -84,9 +83,7 @@ fun SearchField(
     modifier = modifier
       .claimFocusPress(LocalFocusPresses.current)
       .testTag(SEARCH_FIELD_TEST_TAG)
-      .searchKeys(query, enabled, onQueryChange, submitSearch, onEscapeWhenEmpty) {
-        focusManager.clearFocus()
-      },
+      .searchKeys(query, enabled, onQueryChange, submitSearch, onEscapeWhenEmpty, clearFocus),
     enabled = enabled,
     singleLine = true,
     textStyle = type.bodyLarge.copy(color = colors.text.disabledUnless(enabled)),

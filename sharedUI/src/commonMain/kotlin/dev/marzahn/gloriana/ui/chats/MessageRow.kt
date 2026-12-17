@@ -46,7 +46,6 @@ import androidx.compose.ui.input.pointer.isSecondaryPressed
 import androidx.compose.ui.input.pointer.isShiftPressed
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
@@ -64,6 +63,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.round
 import androidx.compose.ui.zIndex
 import dev.marzahn.gloriana.ui.components.MenuItem
+import dev.marzahn.gloriana.ui.components.rememberClearFocus
 import dev.marzahn.gloriana.ui.rendering.pipeline.RenderedMessage
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.ic_check_circle_filled_20
@@ -194,11 +194,11 @@ private fun MessageColumn(
 @Composable
 private fun rememberMessageRowMenu(items: List<MenuItem>): RowMenu {
   var menuAt by remember { mutableStateOf<MenuPlace?>(null) }
-  val focusManager = LocalFocusManager.current
+  val clearFocus = rememberClearFocus()
   val keyboard = LocalSoftwareKeyboardController.current
   return RowMenu(items, menuAt) { next ->
     if (next != null && menuAt == null) {
-      focusManager.clearFocus()
+      clearFocus()
       keyboard?.hide()
     }
     menuAt = next

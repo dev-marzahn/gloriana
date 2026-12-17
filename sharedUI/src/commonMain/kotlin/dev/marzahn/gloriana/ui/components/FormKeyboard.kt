@@ -41,13 +41,14 @@ internal fun rememberFieldKeyboardBinding(
 ): FormKeyboard {
   val focusRequester = remember { FocusRequester() }
   val focusManager = LocalFocusManager.current
+  val clearFocus = rememberClearFocus()
   val keyboardController = LocalSoftwareKeyboardController.current
   val onFieldEscape = LocalFieldEscape.current
   val registration = rememberFormFieldRegistration(active = editable) { focusRequester.requestFocus() }
   ClearFocusWhenImeCloses(focused)
   val closeKeyboard = {
     keyboardController?.hide()
-    focusManager.clearFocus()
+    clearFocus()
   }
   val actionScope = formKeyboardActionScope(focusManager, registration.focusNext, closeKeyboard)
   val resolved = resolveKeyboard(
@@ -63,7 +64,7 @@ internal fun rememberFieldKeyboardBinding(
   val modifier = registration.modifier
     .claimFocusPress(LocalFocusPresses.current)
     .focusRequester(focusRequester)
-    .fieldKeys(focused, resolved.onEnter) { onFieldEscape(focusManager) }
+    .fieldKeys(focused, resolved.onEnter) { onFieldEscape(clearFocus) }
   return FormKeyboard(resolved.options, resolved.actions, modifier)
 }
 
