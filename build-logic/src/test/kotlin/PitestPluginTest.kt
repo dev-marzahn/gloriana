@@ -15,7 +15,13 @@ import kotlin.test.assertTrue
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 class PitestPluginTest {
   private lateinit var projectDir: File
-  private val baseEnv: Map<String, String> = System.getenv().filterKeys { it != "MUTATION_TARGETS" }
+  private val baseEnv: Map<String, String> =
+    System.getenv().filterKeys {
+      it != "MUTATION_TARGETS" &&
+        it != "MUTATION_TESTS" &&
+        it != "MUTATION_MODULES" &&
+        it != "MUTATION_MATRIX"
+    }
 
   @BeforeAll
   fun setUpFixture(@TempDir tempDir: File) {
@@ -110,11 +116,79 @@ class PitestPluginTest {
     assertFalse(mutations.any { it.description.contains("ResultKt::throwOnFailure") })
   }
 
-  private fun runMutation(targets: String?) =
+  @Test
+  fun d4ScopesExecutedTestsWhenMutationTestsIsSetAndUsesDefaultWhenUnset() {
+    val narrowed = runMutation(
+      targets = "dev.marzahn.gloriana.fixture.Target*",
+      tests = "dev.marzahn.gloriana.otherfixture.*",
+    )
+    assertEquals(TaskOutcome.SUCCESS, narrowed.task(":kmpAlpha:pitest")?.outcome)
+    val narrowedMutations = parseMutations(reportFile("kmpAlpha"))
+    assertTrue(narrowedMutations.isNotEmpty(), "Expected mutations in targeted classes")
+    assertTrue(
+      narrowedMutations.all { it.status == "NO_COVERAGE" },
+      "Expected TargetServiceTest to be excluded when MUTATION_TESTS names another package, got: $narrowedMutations",
+    )
+
+    clearPreviousReports()
+    val matching = runMutation(
+      targets = "dev.marzahn.gloriana.fixture.Target*",
+      tests = "dev.marzahn.gloriana.fixture.*",
+    )
+    assertEquals(TaskOutcome.SUCCESS, matching.task(":kmpAlpha:pitest")?.outcome)
+    val matchingMutations = parseMutations(reportFile("kmpAlpha"))
+    assertTrue(matchingMutations.any { it.status == "KILLED" }, "Expected matching test package to kill mutations")
+
+    clearPreviousReports()
+    val unset = runMutation(targets = "dev.marzahn.gloriana.fixture.Target*", tests = null)
+    assertEquals(TaskOutcome.SUCCESS, unset.task(":kmpAlpha:pitest")?.outcome)
+    val unsetMutations = parseMutations(reportFile("kmpAlpha"))
+    assertTrue(
+      unsetMutations.any { it.status == "KILLED" },
+      "Expected unset MUTATION_TESTS to run every test (PitestConfig.testsToRun)",
+    )
+  }
+
+  @Test
+  fun d4FullMutationMatrixListsEveryKillingTestWhenMutationMatrixIsSet() {
+    val result = runMutation(
+      targets = "dev.marzahn.gloriana.fixture.TargetData",
+      tests = "dev.marzahn.gloriana.fixture.*",
+      modules = ":kmpAlpha",
+      matrix = "true",
+    )
+    assertEquals(TaskOutcome.SUCCESS, result.task(":kmpAlpha:pitest")?.outcome)
+    assertEquals(null, result.task(":jvmBeta:pitest"))
+    val mutations = parseMutations(reportFile("kmpAlpha"))
+    val positiveKills = mutations
+      .filter { it.mutatedMethod == "isPositive" && it.status == "KILLED" }
+      .flatMap { it.killingTests }
+      .toSet()
+    assertTrue(
+      positiveKills.any { it.contains("TargetServiceTest") } &&
+        positiveKills.any { it.contains("TargetDataDuplicateTest") },
+      "Expected killingTests to list both tests that kill TargetData.isPositive, got: $positiveKills",
+    )
+  }
+
+  private fun runMutation(
+    targets: String?,
+    tests: String? = null,
+    modules: String? = null,
+    matrix: String? = null,
+  ) =
     GradleRunner.create()
       .withProjectDir(projectDir)
       .withPluginClasspath()
-      .withEnvironment(if (targets == null) baseEnv else baseEnv + ("MUTATION_TARGETS" to targets))
+      .withEnvironment(
+        buildMap {
+          putAll(baseEnv)
+          if (targets != null) put("MUTATION_TARGETS", targets)
+          if (tests != null) put("MUTATION_TESTS", tests)
+          if (modules != null) put("MUTATION_MODULES", modules)
+          if (matrix != null) put("MUTATION_MATRIX", matrix)
+        },
+      )
       .withArguments("mutation")
       .build()
 
@@ -126,6 +200,7 @@ class PitestPluginTest {
     val mutatedClass: String,
     val mutatedMethod: String,
     val description: String,
+    val killingTests: List<String>,
   )
 
   private fun parseMutations(reportFile: File): List<MutationEntry> {
@@ -138,6 +213,7 @@ class PitestPluginTest {
         mutatedClass = element.textOf("mutatedClass"),
         mutatedMethod = element.textOf("mutatedMethod"),
         description = element.textOf("description"),
+        killingTests = element.textOf("killingTests").split('|').map { it.trim() }.filter { it.isNotEmpty() },
       )
     }
   }
@@ -336,6 +412,42 @@ class PitestPluginTest {
             },
           )
           return requireNotNull(outcome).getOrThrow()
+        }
+      }
+      """.trimIndent(),
+    )
+
+    File(testDir, "TargetDataDuplicateTest.kt").writeText(
+      """
+      package dev.marzahn.gloriana.fixture
+
+      import kotlin.test.Test
+      import kotlin.test.assertFalse
+      import kotlin.test.assertTrue
+
+      class TargetDataDuplicateTest {
+        @Test
+        fun checksPositive() {
+          assertTrue(TargetData("a", 1).isPositive())
+          assertFalse(TargetData("a", 0).isPositive())
+        }
+      }
+      """.trimIndent(),
+    )
+
+    val otherTestDir = File(moduleDir, "src/jvmTest/kotlin/dev/marzahn/gloriana/otherfixture").apply { mkdirs() }
+    File(otherTestDir, "OtherFixtureTest.kt").writeText(
+      """
+      package dev.marzahn.gloriana.otherfixture
+
+      import dev.marzahn.gloriana.fixture.OtherService
+      import kotlin.test.Test
+      import kotlin.test.assertEquals
+
+      class OtherFixtureTest {
+        @Test
+        fun computesPositive() {
+          assertEquals(2, OtherService().compute(1))
         }
       }
       """.trimIndent(),

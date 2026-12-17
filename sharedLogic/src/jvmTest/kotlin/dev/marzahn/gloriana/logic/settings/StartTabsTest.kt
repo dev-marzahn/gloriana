@@ -8,7 +8,7 @@ import dev.marzahn.gloriana.logic.storage.UpdatedAtClock
 import dev.marzahn.gloriana.logic.testing.guardedGlorianaDatabase
 import dev.marzahn.gloriana.logic.testing.stopBeforeItsDatabaseCloses
 import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -21,13 +21,21 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNull
 
 private const val PATIENCE_MILLIS = 5_000L
-private const val POLL_MILLIS = 10L
 
 class StartTabsTest {
   @TempDir
   lateinit var directory: Path
 
   private val lastTabFile get() = LastTabFile { directory }
+  private val recorded = MutableStateFlow<Tab?>(null)
+  private val observedStore = object : LastTabStore {
+    override fun read(): Tab? = lastTabFile.read()
+
+    override fun record(tab: Tab) {
+      lastTabFile.record(tab)
+      recorded.value = tab
+    }
+  }
 
   @Test
   fun aFreshInstallOpensOnChatsWithTheLastTabUsedChosen() = runBlocking {
@@ -111,7 +119,7 @@ class StartTabsTest {
 
       override fun record(tab: Tab) {
         if (firstRecordFailed.complete(Unit)) throw IOException("No space left on device")
-        lastTabFile.record(tab)
+        observedStore.record(tab)
       }
     }
     launched(failingOnce) { tabs ->
@@ -135,7 +143,7 @@ class StartTabsTest {
     }
   }
 
-  private suspend fun launched(store: LastTabStore = lastTabFile, use: suspend (StartTabs) -> Unit) {
+  private suspend fun launched(store: LastTabStore = observedStore, use: suspend (StartTabs) -> Unit) {
     val failures = mutableListOf<Throwable>()
     val scope = ApplicationScope { failures += it }
     withDatabase { database ->
@@ -149,6 +157,6 @@ class StartTabsTest {
   }
 
   private suspend fun awaitRecorded(tab: Tab) = withTimeout(PATIENCE_MILLIS) {
-    while (lastTabFile.read() != tab) delay(POLL_MILLIS)
+    recorded.first { it == tab }
   }
 }

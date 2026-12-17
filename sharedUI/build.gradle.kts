@@ -52,6 +52,7 @@ kotlin {
     }
     jvmTest.dependencies {
       implementation(projects.logicTesting)
+      implementation(libs.kotest.property)
       implementation(libs.kotlinx.coroutines.test)
       implementation(compose.desktop.currentOs)
       implementation(libs.compose.ui.test)

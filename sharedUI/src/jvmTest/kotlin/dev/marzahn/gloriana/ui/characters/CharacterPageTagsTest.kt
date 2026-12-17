@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -151,6 +152,7 @@ class CharacterPageTagsTest {
       val opening = Opening.fresh(ids)
       val route = NewCharacterRoute(opening, targetFolderId = folder.id, folderName = folder.name)
       var epoch by mutableIntStateOf(0)
+      var settledEpoch by mutableIntStateOf(-1)
 
       setContent {
         library.Show {
@@ -158,6 +160,7 @@ class CharacterPageTagsTest {
             val navigator = rememberShellNavigator(Destination.Library)
             CompositionLocalProvider(LocalShellNavigator provides navigator) {
               key(epoch) {
+                LaunchedEffect(Unit) { settledEpoch = epoch }
                 Box(Modifier.size(1000.dp, 760.dp)) {
                   CharacterScreen(route)
                 }
@@ -184,7 +187,9 @@ class CharacterPageTagsTest {
 
       epoch++
       waitForIdle()
-      runBlocking { kotlinx.coroutines.delay(250) }
+      waitUntil(timeoutMillis = WAIT_MS) {
+        settledEpoch == epoch && onAllNodesWithText(nameLabel).fetchSemanticsNodes().isNotEmpty()
+      }
       waitForIdle()
 
       assertNull(runBlocking { folders.folderOf(LibraryItemKind.Character, opening.id).first() })

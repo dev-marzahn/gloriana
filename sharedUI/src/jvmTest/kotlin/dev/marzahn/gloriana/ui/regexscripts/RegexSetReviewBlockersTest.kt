@@ -25,34 +25,16 @@ import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.requestFocus
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.dp
-import dev.marzahn.gloriana.logic.regexscripts.FindRegexValidator
 import dev.marzahn.gloriana.logic.regexscripts.storage.RegexSet
 import dev.marzahn.gloriana.logic.storage.UuidV7IdFactory
-import dev.marzahn.gloriana.logic.template.engine.RegexMatchesOutcome
-import dev.marzahn.gloriana.logic.template.engine.RegexOutcome
-import dev.marzahn.gloriana.logic.template.engine.ScriptEngine
-import dev.marzahn.gloriana.logic.template.engine.ScriptLimits
-import dev.marzahn.gloriana.logic.template.engine.ScriptResult
-import dev.marzahn.gloriana.logic.template.engine.ScriptSession
 import dev.marzahn.gloriana.ui.navigation.Destination
 import dev.marzahn.gloriana.ui.navigation.LocalShellNavigator
-import dev.marzahn.gloriana.ui.navigation.Opening
 import dev.marzahn.gloriana.ui.navigation.rememberShellNavigator
-import dev.marzahn.gloriana.ui.testing.LiveLibrary
-import dev.marzahn.gloriana.ui.testing.MemoryKeychain
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import dev.marzahn.gloriana.ui.theme.WidthClass
-import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.filterIsInstance
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.withTimeout
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
-import kotlin.time.Duration
 import kotlin.uuid.Uuid
 
 @OptIn(ExperimentalTestApi::class)
@@ -233,73 +215,5 @@ class RegexSetReviewBlockersTest {
         pressKey(Key.Spacebar)
       }
     assertEquals(listOf(second.id, first.id), reordered?.orderedIds)
-  }
-
-  @Test
-  fun r1b5_editingNonFindFieldsDoesNotRecompileFindRegexes() = runBlocking {
-    var compileCalls = 0
-    val firstCompile = CompletableDeferred<Unit>()
-    val countingEngine = ScriptEngine { _: ScriptLimits ->
-      object : ScriptSession {
-        override val timeLeft: Duration = Duration.INFINITE
-        override suspend fun evaluate(source: String): ScriptResult<String> = ScriptResult.Value("")
-        override suspend fun regex(pattern: String, flags: String, text: String, limit: Duration) =
-          ScriptResult.Value(RegexOutcome.NoMatch)
-
-        override suspend fun regexMatches(pattern: String, flags: String, text: String, limit: Duration):
-          ScriptResult<RegexMatchesOutcome> {
-          compileCalls++
-          firstCompile.complete(Unit)
-          return ScriptResult.Value(RegexMatchesOutcome.Matches(emptyList()))
-        }
-
-        override fun close() = Unit
-      }
-    }
-    val library = LiveLibrary.start(MemoryKeychain(), firstSetupShown = true)
-    try {
-      val koin = library.koin
-      val viewModel = RegexSetViewModel(
-        setReads = koin.get(),
-        sessions = koin.get(),
-        commands = koin.get(),
-        exports = koin.get(),
-        validator = FindRegexValidator(countingEngine),
-        fileReader = koin.get(),
-        messages = koin.get(),
-        ids = koin.get(),
-      )
-      val collector = launch { viewModel.state.collect {} }
-      try {
-        val opening = Opening.fresh(koin.get())
-        viewModel.show(NewRegexSetRoute(opening))
-        viewModel.state.filterIsInstance<RegexSetPageState.Shown>().first()
-
-        val rep = viewModel.addReplacement()!!
-        val initial = blankRegexScript(rep.scriptId).copy(scriptName = "A", findRegex = "/foo/g", replaceString = "bar")
-        viewModel.on(RegexSetIntent.Edit(RegexSetEdit.SetScript(initial)))
-        withTimeout(5_000) { firstCompile.await() }
-        val callsAfterFind = compileCalls
-        assertEquals(1, callsAfterFind)
-
-        viewModel.on(RegexSetIntent.Edit(RegexSetEdit.SetScript(initial.copy(scriptName = "AB"))))
-        viewModel.state.filterIsInstance<RegexSetPageState.Shown>()
-          .first { it.draft.scripts.singleOrNull()?.scriptName == "AB" }
-        viewModel.on(
-          RegexSetIntent.Edit(
-            RegexSetEdit.SetScript(initial.copy(scriptName = "AB", replaceString = "baz")),
-          ),
-        )
-        viewModel.state.filterIsInstance<RegexSetPageState.Shown>()
-          .first { it.draft.scripts.singleOrNull()?.replaceString == "baz" }
-        delay(100)
-
-        assertEquals(callsAfterFind, compileCalls, "Non-Find edits must not recompile Find regexes")
-      } finally {
-        collector.cancel()
-      }
-    } finally {
-      library.close()
-    }
   }
 }

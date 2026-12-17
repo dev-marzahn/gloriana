@@ -34,6 +34,7 @@ junit = "5.14.4"
 koin = "4.2.2"
 koin-plugin = "1.2.3"
 konsist = "0.18.1"
+kotest = "6.2.7"
 kotlin = "2.4.20"
 kotlinx-benchmark = "0.5.0"
 kotlinx-coroutines = "1.11.0"
@@ -118,6 +119,7 @@ androidx-test-orchestrator = { module = "androidx.test:orchestrator", version.re
 androidx-test-services = { module = "androidx.test.services:test-services", version.ref = "androidx-test-services" }
 
 konsist = { module = "com.lemonappdev:konsist", version.ref = "konsist" }
+kotest-property = { module = "io.kotest:kotest-property", version.ref = "kotest" }
 
 detekt-api = { module = "dev.detekt:detekt-api", version.ref = "detekt" }
 detekt-test = { module = "dev.detekt:detekt-test", version.ref = "detekt" }

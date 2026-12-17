@@ -104,21 +104,13 @@ class JbrRuntimeTest {
   }
 
   @Test
-  fun ensureInstalledExtractsVerifiedArchive(@TempDir tempDir: File) {
-    val (layout, _) = createWindowsStubArchive(tempDir)
+  fun ensureInstalledExtractsVerifiedArchiveAndDeletesArchive(@TempDir tempDir: File) {
+    val (layout, archive) = createWindowsStubArchive(tempDir)
 
     val installed = JbrProvisioner.ensureInstalled(tempDir, layout)
 
     assertEquals(layout, installed)
     assertTrue(installed.javaExecutable.isFile)
-  }
-
-  @Test
-  fun ensureInstalledDeletesArchiveAfterExtraction(@TempDir tempDir: File) {
-    val (layout, archive) = createWindowsStubArchive(tempDir)
-
-    JbrProvisioner.ensureInstalled(tempDir, layout)
-
     assertFalse(archive.exists())
   }
 

@@ -31,4 +31,15 @@ class PitestConfigTest {
     assertFalse(PitestConfig.runsIn(setOf(":sharedLogic"), ":sharedUI"))
     assertTrue(PitestConfig.runsIn(emptySet(), ":sharedUI"))
   }
+
+  @Test
+  fun truthyFlagAcceptsTrueAndOneOnly() {
+    assertTrue(PitestConfig.isTruthy("true"))
+    assertTrue(PitestConfig.isTruthy(" TRUE "))
+    assertTrue(PitestConfig.isTruthy("1"))
+    assertFalse(PitestConfig.isTruthy(null))
+    assertFalse(PitestConfig.isTruthy(""))
+    assertFalse(PitestConfig.isTruthy("false"))
+    assertFalse(PitestConfig.isTruthy("0"))
+  }
 }

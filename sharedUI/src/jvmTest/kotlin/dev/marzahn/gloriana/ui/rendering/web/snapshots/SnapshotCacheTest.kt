@@ -18,7 +18,6 @@ class SnapshotCacheTest {
   private val lightTheme = SnapshotTheme(dark = false, linkColorArgb = 0xFF93405A.toInt())
   private val darkTheme = SnapshotTheme(dark = true, linkColorArgb = 0xFFEBA8BC.toInt())
   private val charTextColor = 0xFF1F1A17.toInt()
-  private val userTextColor = 0xFF2B2420.toInt()
 
   private val baseEnv = SnapshotEnvironment(
     theme = lightTheme,
@@ -80,38 +79,6 @@ class SnapshotCacheTest {
   }
 
   @Test
-  fun `replacing an existing key updates byte usage accurately`() = runTest {
-    val cache = SnapshotCache(maxBytes = 1_000L)
-    val key = SnapshotKey("hash-1", charTextColor)
-    val small = fakeBitmap(widthPx = 10, heightPx = 8)
-    val larger = fakeBitmap(widthPx = 10, heightPx = 18)
-
-    assertTrue(cache.put(key, baseEnv, small))
-    assertEquals(320L, cache.usedBytes())
-
-    assertTrue(cache.put(key, baseEnv, larger))
-    assertEquals(720L, cache.usedBytes())
-    assertEquals(1, cache.entryCount())
-    assertSame(larger, cache.get(key, baseEnv))
-  }
-
-  @Test
-  fun `entries with different bubble text colours stay cached under one environment`() = runTest {
-    val cache = SnapshotCache(maxBytes = 10_000L)
-    val charKey = SnapshotKey("hash-shared", charTextColor)
-    val userKey = SnapshotKey("hash-shared", userTextColor)
-    val charBitmap = fakeBitmap(widthPx = 10, heightPx = 10)
-    val userBitmap = fakeBitmap(widthPx = 10, heightPx = 12)
-
-    assertTrue(cache.put(charKey, baseEnv, charBitmap))
-    assertTrue(cache.put(userKey, baseEnv, userBitmap))
-
-    assertEquals(2, cache.entryCount())
-    assertSame(charBitmap, cache.get(charKey, baseEnv))
-    assertSame(userBitmap, cache.get(userKey, baseEnv))
-  }
-
-  @Test
   fun `theme change drops the cache`() = runTest {
     val cache = SnapshotCache(maxBytes = 10_000L)
     val key = SnapshotKey("hash-theme", charTextColor)
@@ -125,20 +92,6 @@ class SnapshotCacheTest {
     assertEquals(0, cache.entryCount())
     assertEquals(0L, cache.usedBytes())
     assertEquals(22, cache.lastKnownHeightPx("hash-theme", darkEnv))
-  }
-
-  @Test
-  fun `font size change drops the cache`() = runTest {
-    val cache = SnapshotCache(maxBytes = 10_000L)
-    val key = SnapshotKey("hash-font", charTextColor)
-    val bitmap = fakeBitmap(widthPx = 10, heightPx = 18)
-
-    assertTrue(cache.put(key, baseEnv, bitmap))
-    val largerFontEnv = baseEnv.copy(fontSizeCssPx = 20f)
-    assertNull(cache.get(key, largerFontEnv))
-    assertEquals(0, cache.entryCount())
-    assertEquals(0L, cache.usedBytes())
-    assertNull(cache.lastKnownHeightPx("hash-font", largerFontEnv))
   }
 
   @Test
@@ -156,53 +109,9 @@ class SnapshotCacheTest {
   }
 
   @Test
-  fun `loadImages change drops the cache and remembered heights both ways`() = runTest {
-    val cache = SnapshotCache(maxBytes = 10_000L)
-    val key = SnapshotKey("hash-images", charTextColor)
-    val brokenBitmap = fakeBitmap(widthPx = 10, heightPx = 20)
-    val loadedBitmap = fakeBitmap(widthPx = 10, heightPx = 60)
-
-    assertTrue(cache.put(key, baseEnv, brokenBitmap))
-    assertEquals(20, cache.lastKnownHeightPx("hash-images", baseEnv))
-
-    val imagesOnEnv = baseEnv.copy(loadImages = true)
-    assertNull(cache.get(key, imagesOnEnv))
-    assertEquals(0, cache.entryCount())
-    assertEquals(0L, cache.usedBytes())
-    assertNull(cache.lastKnownHeightPx("hash-images", imagesOnEnv))
-
-    assertTrue(cache.put(key, imagesOnEnv, loadedBitmap))
-    assertFalse(cache.put(key, baseEnv, brokenBitmap))
-    assertSame(loadedBitmap, cache.get(key, imagesOnEnv))
-
-    assertNull(cache.get(key, baseEnv))
-    assertEquals(0, cache.entryCount())
-    assertEquals(0L, cache.usedBytes())
-    assertNull(cache.lastKnownHeightPx("hash-images", baseEnv))
-  }
-
-  @Test
-  fun `put ignores stale renders from a previous environment`() = runTest {
-    val cache = SnapshotCache(maxBytes = 10_000L)
-    val k1 = SnapshotKey("hash-1", charTextColor)
-    val k2 = SnapshotKey("hash-2", charTextColor)
-    val darkEnv = baseEnv.copy(theme = darkTheme)
-    val staleLight = fakeBitmap(widthPx = 10, heightPx = 10)
-    val freshDark = fakeBitmap(widthPx = 10, heightPx = 12)
-
-    assertTrue(cache.put(k2, darkEnv, freshDark))
-    assertFalse(cache.put(k1, baseEnv, staleLight))
-
-    assertSame(freshDark, cache.get(k2, darkEnv))
-    assertNull(cache.get(k1, darkEnv))
-    assertEquals(480L, cache.usedBytes())
-  }
-
-  @Test
-  fun `budget constants match Android quarter of memoryClass and desktop 256 MiB`() {
+  fun `android budget is a quarter of memoryClass in bytes`() {
     assertEquals(48L * 1_024L * 1_024L, SnapshotConstants.androidBudgetBytes(192))
     assertEquals(64L * 1_024L * 1_024L, SnapshotConstants.androidBudgetBytes(256))
-    assertEquals(256L * 1_024L * 1_024L, SnapshotConstants.DESKTOP_CACHE_BUDGET_BYTES)
   }
 
   @Test

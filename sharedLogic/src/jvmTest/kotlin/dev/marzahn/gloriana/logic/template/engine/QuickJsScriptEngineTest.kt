@@ -1,8 +1,10 @@
 package dev.marzahn.gloriana.logic.template.engine
 
+import com.dokar.quickjs.QuickJs
+import com.dokar.quickjs.binding.FunctionBinding
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import kotlin.test.Test
@@ -65,13 +67,24 @@ class QuickJsScriptEngineTest {
 
   @Test
   fun closingASessionStopsItsRunningCall(): Unit = runBlocking {
-    val session = engine.open(limits(perCall = 10.seconds))
-    val running = async(Dispatchers.Default) { session.evaluate("for (;;) {}") }
-    delay(100.milliseconds)
+    val started = CompletableDeferred<Unit>()
+    val signalingEngine = object : QuickJsScriptEngine(Dispatchers.Default) {
+      override fun configure(quickJs: QuickJs) {
+        quickJs.defineBinding("signalRunning", FunctionBinding { started.complete(Unit) })
+      }
+    }
+    val session = signalingEngine.open(limits(perCall = 10.seconds))
+    assertEquals(ScriptResult.Value("1"), session.evaluate("1"))
+    val timeLeftBefore = session.timeLeft
+    val running = async(Dispatchers.Default) {
+      session.evaluate("signalRunning(); for (;;) {}")
+    }
+    withTimeout(5.seconds) { started.await() }
 
     session.close()
 
     assertIs<ScriptResult.Failed>(withTimeout(5.seconds) { running.await() })
+    assertTrue(session.timeLeft < timeLeftBefore, "timeLeft did not decrease from $timeLeftBefore")
     assertIs<ScriptResult.Failed>(session.evaluate("1 + 1"))
   }
 

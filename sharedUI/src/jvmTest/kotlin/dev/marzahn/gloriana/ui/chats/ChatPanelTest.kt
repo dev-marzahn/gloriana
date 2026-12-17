@@ -15,6 +15,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -254,22 +259,35 @@ class ChatPanelTest {
   @Test
   fun `Escape in a desktop window leaves the standing panel open`() {
     val toggles = Toggles()
+    var escapeReachedRoot = false
     val app: @Composable () -> Unit = {
-      GlorianaTheme(WidthClass.of(Expanded)) {
-        val place = PanelPlace(standingOpen = toggles.standingOpen, modalOpen = false, subpage = null)
-        val ui = ChatUi(ChatPageState.Shown(page), note = null, ask = null, work = MessageWorkUi.Idle)
-        ChatContent(ui, rememberBlankInput(), place, chatActions(toggles), rememberChatTimes())
+      Box(
+        Modifier.onKeyEvent { event ->
+          if (event.key == Key.Escape && event.type == KeyEventType.KeyUp) escapeReachedRoot = true
+          false
+        },
+      ) {
+        GlorianaTheme(WidthClass.of(Expanded)) {
+          val place = PanelPlace(standingOpen = toggles.standingOpen, modalOpen = false, subpage = null)
+          val ui = ChatUi(ChatPageState.Shown(page), note = null, ask = null, work = MessageWorkUi.Idle)
+          ChatContent(ui, rememberBlankInput(), place, chatActions(toggles), rememberChatTimes())
+        }
       }
     }
     val thisChat = text(Res.string.chat_settings_this_chat)
     withDesktopWindow(DpSize(Expanded, Tall), app) {
+      fun uiState() = onUiThread { escapeReachedRoot to toggles.calls.toList() }
+
       awaitUntil("the standing panel shows") { shows(thisChat) }
 
       pressKey(KeyEvent.VK_ESCAPE)
-      Thread.sleep(SETTLED_MILLIS)
+      awaitUntil("Escape was processed") {
+        val (reachedRoot, calls) = uiState()
+        reachedRoot || calls.isNotEmpty()
+      }
 
       assertTrue(shows(thisChat), "the standing panel is still open")
-      onUiThread { assertTrue(toggles.calls.isEmpty(), "Escape toggled nothing") }
+      assertTrue(uiState().second.isEmpty(), "Escape toggled nothing")
     }
   }
 

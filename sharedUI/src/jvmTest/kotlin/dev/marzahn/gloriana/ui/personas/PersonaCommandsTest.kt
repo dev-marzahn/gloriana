@@ -9,6 +9,8 @@ import dev.marzahn.gloriana.ui.messages.AppMessages
 import dev.marzahn.gloriana.ui.navigation.LibraryPageFrom
 import dev.marzahn.gloriana.ui.navigation.Opening
 import dev.marzahn.gloriana.ui.testing.LiveLibrary
+import dev.marzahn.gloriana.ui.testing.joinChildren
+import dev.marzahn.gloriana.ui.testing.withIsolatedScope
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -151,13 +153,14 @@ class PersonaCommandsTest {
         }
       }
 
-      commands.pickAvatar(edited, null, slow)
-      runBlocking { withTimeout(WAIT_MILLIS) { opened.await() } }
-      sessions.closed(edited)
-      release.complete(Unit)
-      runBlocking {
+      withIsolatedScope { pickScope ->
+        val isolatedCommands = PersonaCommands(library.koin.get(), sessions, pickScope, library.koin.get())
+        isolatedCommands.pickAvatar(edited, null, slow)
+        withTimeout(WAIT_MILLIS) { opened.await() }
+        sessions.closed(edited)
+        release.complete(Unit)
         withTimeout(WAIT_MILLIS) { finished.await() }
-        kotlinx.coroutines.delay(200)
+        pickScope.joinChildren()
       }
 
       assertTrue(sessions.current(edited).holdsNothing)
@@ -184,17 +187,32 @@ class PersonaCommandsTest {
         }
       }
 
-      commands.pickAvatar(saved, wren.copy, slow)
-      runBlocking { withTimeout(WAIT_MILLIS) { opened.await() } }
-      sessions.discard(saved)
-      release.complete(Unit)
-      runBlocking {
+      withIsolatedScope { pickScope ->
+        val isolatedCommands = PersonaCommands(library.koin.get(), sessions, pickScope, library.koin.get())
+        isolatedCommands.pickAvatar(saved, wren.copy, slow)
+        withTimeout(WAIT_MILLIS) { opened.await() }
+        sessions.discard(saved)
+        release.complete(Unit)
         withTimeout(WAIT_MILLIS) { finished.await() }
-        kotlinx.coroutines.delay(200)
+        pickScope.joinChildren()
       }
 
       assertTrue(sessions.current(saved).holdsNothing)
       assertNull(sessions.current(saved).unsaved)
+    }
+  }
+
+  @Test
+  fun pickingAnAvatarAppliesItToAnOpenSession() = withNewPersona {
+    TempAvatarFiles().use { files ->
+      val real = files.png("picked.png", Color.GREEN)
+      withIsolatedScope { pickScope ->
+        val isolatedCommands = PersonaCommands(library.koin.get(), sessions, pickScope, library.koin.get())
+        isolatedCommands.pickAvatar(edited, null, real)
+        pickScope.joinChildren()
+      }
+
+      assertTrue(sessions.current(edited).unsaved?.draft?.fields?.avatar != null)
     }
   }
 
