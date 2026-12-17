@@ -25,6 +25,7 @@ import androidx.compose.ui.unit.dp
 import dev.marzahn.gloriana.ui.chats.StartChatButton
 import dev.marzahn.gloriana.ui.components.BackButton
 import dev.marzahn.gloriana.ui.components.ButtonKind
+import dev.marzahn.gloriana.ui.components.FormScope
 import dev.marzahn.gloriana.ui.components.GlorianaButton
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.ic_arrow_forward_20
@@ -71,33 +72,35 @@ internal fun SetupFrame(
 ) {
   val spacing = GlorianaTheme.spacing
   val compact = GlorianaTheme.widthClass.navigation == Navigation.Bar
-  Box(
-    modifier
-      .fillMaxSize()
-      .background(GlorianaTheme.colors.canvas)
-      .imePadding(),
-    contentAlignment = Alignment.TopCenter,
-  ) {
-    Column(
-      Modifier
-        .fillMaxHeight()
-        .fillMaxWidth()
-        .then(if (compact) Modifier else Modifier.widthIn(max = ColumnWidth))
-        .padding(horizontal = GlorianaTheme.gutter),
+  FormScope {
+    Box(
+      modifier
+        .fillMaxSize()
+        .background(GlorianaTheme.colors.canvas)
+        .imePadding(),
+      contentAlignment = Alignment.TopCenter,
     ) {
-      val counted = step?.takeIf { it != SetupStep.Welcome }
-      TopRow(actions.onBack.takeIf { counted != null }, actions.onSkipSetup)
-      counted?.let { Progress(it) }
       Column(
         Modifier
-          .weight(1f)
+          .fillMaxHeight()
           .fillMaxWidth()
-          .verticalScroll(rememberScrollState())
-          .padding(vertical = spacing.s16),
-        verticalArrangement = Arrangement.spacedBy(spacing.s16),
-        content = content,
-      )
-      Foot(primary, actions.onSkipStep.takeIf { step?.skippable == true }, compact)
+          .then(if (compact) Modifier else Modifier.widthIn(max = ColumnWidth))
+          .padding(horizontal = GlorianaTheme.gutter),
+      ) {
+        val counted = step?.takeIf { it != SetupStep.Welcome }
+        TopRow(actions.onBack.takeIf { counted != null }, actions.onSkipSetup)
+        counted?.let { Progress(it) }
+        Column(
+          Modifier
+            .weight(1f)
+            .fillMaxWidth()
+            .verticalScroll(rememberScrollState())
+            .padding(vertical = spacing.s16),
+          verticalArrangement = Arrangement.spacedBy(spacing.s16),
+          content = content,
+        )
+        Foot(primary, actions.onSkipStep.takeIf { step?.skippable == true }, compact)
+      }
     }
   }
 }

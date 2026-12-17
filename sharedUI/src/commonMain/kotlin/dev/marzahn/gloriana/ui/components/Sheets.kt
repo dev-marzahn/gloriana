@@ -288,6 +288,7 @@ private fun BottomSheetContainer(
   val sheetMotionScheme = remember(outerMotionScheme, enterMotion) {
     SheetMotionScheme(outerMotionScheme, enterMotion)
   }
+  var imeVisible by remember { mutableStateOf(false) }
   MaterialTheme(motionScheme = sheetMotionScheme) {
     val sheetState = rememberBottomSheetState(SheetValue.Hidden, enabledValues)
     val partial = when (rest) {
@@ -306,7 +307,7 @@ private fun BottomSheetContainer(
       dragHandle = if (dismissible) ({ BottomSheetDefaults.DragHandle() }) else null,
       contentWindowInsets = { windowInsets },
       properties = ModalBottomSheetProperties(
-        shouldDismissOnBackPress = dismissible,
+        shouldDismissOnBackPress = dismissible && !imeVisible,
         shouldDismissOnClickOutside = dismissible,
       ),
     ) {
@@ -318,11 +319,16 @@ private fun BottomSheetContainer(
         } else {
           modifier
         }
-        Column(
-          contentModifier.padding(horizontal = GlorianaTheme.gutter).padding(top = top, bottom = spacing.s24),
-          verticalArrangement = if (rest == SheetRest.HeldPartial) Arrangement.SpaceBetween else Arrangement.Top,
-          content = body,
-        )
+        DialogFocusHost(onDismiss.takeIf { dismissible }, onImeVisibleChange = { imeVisible = it }) { host ->
+          Column(
+            contentModifier
+              .then(host)
+              .padding(horizontal = GlorianaTheme.gutter)
+              .padding(top = top, bottom = spacing.s24),
+            verticalArrangement = if (rest == SheetRest.HeldPartial) Arrangement.SpaceBetween else Arrangement.Top,
+            content = body,
+          )
+        }
       }
     }
   }
@@ -360,15 +366,18 @@ private fun SheetOrDialog(
   }
   val panel = @Composable {
     ApplyDialogScrim(scrim)
-    Column(
-      modifier
-        .padding(spacing.s24)
-        .widthIn(max = DialogMaxWidth)
-        .lookShadow(GlorianaTheme.shadows.elevated, shapes.panel)
-        .background(colors.raised, shapes.panel)
-        .padding(spacing.s24),
-      content = body,
-    )
+    DialogFocusHost(onDismiss = dismiss.takeIf { dismissible }) { host ->
+      Column(
+        modifier
+          .then(host)
+          .padding(spacing.s24)
+          .widthIn(max = DialogMaxWidth)
+          .lookShadow(GlorianaTheme.shadows.elevated, shapes.panel)
+          .background(colors.raised, shapes.panel)
+          .padding(spacing.s24),
+        content = body,
+      )
+    }
   }
   val properties = dialogProperties(scrim, dismissible)
   when (kind) {

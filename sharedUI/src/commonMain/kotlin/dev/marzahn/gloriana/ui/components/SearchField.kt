@@ -26,7 +26,7 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
-import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.Dp
@@ -62,25 +62,34 @@ fun SearchField(
 ) {
   val colors = GlorianaTheme.colors
   val type = GlorianaTheme.type.material
-  val focusManager = LocalFocusManager.current
+  val clearFocus = rememberClearFocus()
+  val keyboardController = LocalSoftwareKeyboardController.current
   val interactionSource = remember { MutableInteractionSource() }
   val focused by interactionSource.collectIsFocusedAsState()
+  ClearFocusWhenImeCloses(focused)
+  val submitSearch = {
+    if (onSearch != null) {
+      onSearch()
+    } else {
+      keyboardController?.hide()
+      clearFocus()
+    }
+  }
   val outlineColor = if (focused && enabled) colors.accent else colors.borderStrong.disabledUnless(enabled)
   val outline by animateLookColor(outlineColor)
   BasicTextField(
     value = query,
     onValueChange = onQueryChange,
     modifier = modifier
+      .claimFocusPress(LocalFocusPresses.current)
       .testTag(SEARCH_FIELD_TEST_TAG)
-      .searchKeys(query, enabled, onQueryChange, onSearch, onEscapeWhenEmpty) {
-        focusManager.clearFocus()
-      },
+      .searchKeys(query, enabled, onQueryChange, submitSearch, onEscapeWhenEmpty, clearFocus),
     enabled = enabled,
     singleLine = true,
     textStyle = type.bodyLarge.copy(color = colors.text.disabledUnless(enabled)),
     cursorBrush = SolidColor(colors.accent),
-    keyboardOptions = if (onSearch != null) KeyboardOptions(imeAction = ImeAction.Search) else KeyboardOptions.Default,
-    keyboardActions = if (onSearch != null) KeyboardActions(onSearch = { onSearch() }) else KeyboardActions.Default,
+    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+    keyboardActions = KeyboardActions(onSearch = { submitSearch() }),
     interactionSource = interactionSource,
     decorationBox = { field ->
       SearchFieldFrame(query, placeholder, density, enabled, outline, onQueryChange, field)
@@ -92,7 +101,7 @@ private fun Modifier.searchKeys(
   query: String,
   enabled: Boolean,
   onQueryChange: (String) -> Unit,
-  onSearch: (() -> Unit)?,
+  onSearch: () -> Unit,
   onEscapeWhenEmpty: (() -> Boolean)?,
   onClearFocus: () -> Unit,
 ): Modifier = onPreviewKeyEvent { event ->
@@ -106,7 +115,7 @@ private fun Modifier.searchKeys(
       }
       true
     }
-    Key.Enter, Key.NumPadEnter -> (onSearch != null && enabled).also { if (it) onSearch?.invoke() }
+    Key.Enter, Key.NumPadEnter -> enabled.also { if (it) onSearch() }
     else -> false
   }
 }

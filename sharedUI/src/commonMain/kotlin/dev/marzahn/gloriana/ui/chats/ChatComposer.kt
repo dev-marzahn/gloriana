@@ -25,6 +25,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.SolidColor
@@ -40,6 +41,10 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import dev.marzahn.gloriana.ui.components.ClearFocusWhenImeCloses
+import dev.marzahn.gloriana.ui.components.LocalFocusPresses
+import dev.marzahn.gloriana.ui.components.claimFocusPress
+import dev.marzahn.gloriana.ui.components.rememberClearFocus
 import dev.marzahn.gloriana.ui.components.tappable
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.composer_hint_line
@@ -114,7 +119,9 @@ internal fun ChatComposer(
     } else {
       Spacer(Modifier.height(barEdgeGap))
     }
-    ShortcutBar(input.shortcuts, insertion, impersonate, actions)
+    Box(Modifier.claimFocusPress(LocalFocusPresses.current)) {
+      ShortcutBar(input.shortcuts, insertion, impersonate, actions)
+    }
   }
 }
 
@@ -137,10 +144,12 @@ private fun ComposerBox(
     stringResource(Res.string.composer_placeholder)
   }
   val focused by interaction.collectIsFocusedAsState()
+  ClearFocusWhenImeCloses(focused)
   val canSend = button == ComposerButton.Send && draft.text.isNotBlank()
   Row(
     Modifier
       .fillMaxWidth()
+      .claimFocusPress(LocalFocusPresses.current)
       .testTag(COMPOSER_FIELD_TAG)
       .lookShadow(GlorianaTheme.shadows.soft, shape)
       .background(colors.raised, shape)
@@ -163,7 +172,11 @@ private fun ComposerBox(
     )
     when (button) {
       ComposerButton.Stop -> RoundButton(ComposerButton.Stop, enabled = true, actions.onStop)
-      ComposerButton.Send, ComposerButton.Disabled -> RoundButton(ComposerButton.Send, canSend, actions.onSend)
+      ComposerButton.Send, ComposerButton.Disabled -> RoundButton(
+        ComposerButton.Send,
+        enabled = canSend,
+        actions.onSend,
+      )
     }
   }
 }
@@ -181,9 +194,14 @@ private fun ComposerField(
 ) {
   val colors = GlorianaTheme.colors
   val style = GlorianaTheme.type.material.bodyLarge.copy(color = colors.text)
+  val clearFocus = rememberClearFocus()
   BasicTextField(
     draft,
     modifier.onPreviewKeyEvent { event ->
+      if (event.key == Key.Escape && event.type == KeyEventType.KeyDown) {
+        clearFocus()
+        return@onPreviewKeyEvent true
+      }
       val sends = look.sendOnEnter && event.key == Key.Enter && !event.isShiftPressed
       if (!sends || event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent sends
       if (canSend) actions.onSend()
@@ -206,7 +224,12 @@ private fun ComposerField(
 }
 
 @Composable
-private fun RoundButton(kind: ComposerButton, enabled: Boolean, onClick: () -> Unit) {
+private fun RoundButton(
+  kind: ComposerButton,
+  enabled: Boolean,
+  onClick: () -> Unit,
+  modifier: Modifier = Modifier,
+) {
   val colors = GlorianaTheme.colors
   val shape = GlorianaTheme.shapes.pill
   val stop = kind == ComposerButton.Stop
@@ -222,9 +245,10 @@ private fun RoundButton(kind: ComposerButton, enabled: Boolean, onClick: () -> U
     Modifier.background(colors.accent.copy(alpha = alpha), shape)
   }
   Box(
-    Modifier
+    modifier
       .size(side)
       .then(frame)
+      .focusProperties { canFocus = false }
       .tappable(shape, enabled = enabled, onClick = onClick)
       .semantics { contentDescription = label },
     contentAlignment = Alignment.Center,

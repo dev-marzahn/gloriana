@@ -38,6 +38,7 @@ import dev.marzahn.gloriana.logic.shortcuts.ShortcutButton
 import dev.marzahn.gloriana.logic.shortcuts.ShortcutButtons
 import dev.marzahn.gloriana.logic.storage.IdFactory
 import dev.marzahn.gloriana.ui.characters.openCharacterFromChat
+import dev.marzahn.gloriana.ui.components.ClearFocusWhen
 import dev.marzahn.gloriana.ui.components.ModalPanel
 import dev.marzahn.gloriana.ui.components.ModalSidePanel
 import dev.marzahn.gloriana.ui.components.RetryNote
@@ -407,6 +408,7 @@ internal fun ChatContent(
         swipeable = modalAvailable,
         onOpenChange = { opens -> if (opens) panel.onOpen() else panel.onClose() },
       )
+      ClearFocusWhen(modal.open)
       val boundRegexSlot = remember(regexSlot, panel, actions.onOpenRegexSet) {
         regexSlot.withOpenSet { setId ->
           panel.onClose()

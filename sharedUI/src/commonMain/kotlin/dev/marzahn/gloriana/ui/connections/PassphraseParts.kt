@@ -71,8 +71,8 @@ fun SecretField(
   modifier: Modifier = Modifier,
   enabled: Boolean = true,
   error: String? = null,
-  imeAction: ImeAction = ImeAction.Next,
-  onDone: () -> Unit = {},
+  imeAction: ImeAction = ImeAction.Unspecified,
+  onDone: (() -> Unit)? = null,
   selectAll: Boolean = false,
   placeholder: String? = null,
 ) {
@@ -91,7 +91,11 @@ fun SecretField(
       autoCorrectEnabled = false,
       imeAction = imeAction,
     ),
-    keyboardActions = KeyboardActions(onDone = { onDone() }, onGo = { onDone() }),
+    keyboardActions = if (onDone != null) {
+      KeyboardActions(onDone = { onDone() }, onGo = { onDone() })
+    } else {
+      KeyboardActions.Default
+    },
     trailing = {
       GlorianaIconButton(
         if (shown) Res.drawable.ic_visibility_off else Res.drawable.ic_visibility,
@@ -144,7 +148,6 @@ fun NewPassphraseFields(
         Modifier.focusRequester(passphraseFocus),
         enabled = !entry.busy,
         error = passphraseError,
-        onDone = { againFocus.requestFocus() },
       )
     }
     LabelledField(stringResource(Res.string.type_it_again), error = againError) {
@@ -155,8 +158,8 @@ fun NewPassphraseFields(
         Modifier.focusRequester(againFocus),
         enabled = !entry.busy,
         error = againError,
-        imeAction = if (enterSubmits) ImeAction.Done else ImeAction.Next,
-        onDone = if (enterSubmits) actions.onSubmit else ({}),
+        imeAction = if (enterSubmits) ImeAction.Done else ImeAction.Unspecified,
+        onDone = actions.onSubmit.takeIf { enterSubmits },
       )
     }
   }

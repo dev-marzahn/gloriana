@@ -20,15 +20,20 @@ import io.ktor.server.routing.routing
 import io.ktor.util.toMap
 import kotlinx.coroutines.delay
 import kotlinx.serialization.SerializationException
+import kotlin.time.Duration
 
 internal const val RECORD_PATH = "/record"
 internal val ndJson = ContentType("application", "x-ndjson")
 
-internal fun Application.stubHost(record: RequestRecord, endpoints: Endpoints) {
+internal fun Application.stubHost(
+  record: RequestRecord,
+  endpoints: Endpoints,
+  pause: suspend (Duration) -> Unit = ::delay,
+) {
   val janitorState = JanitorStubState()
   routing {
     serveTheRecord(record)
-    recordAndAnswerEveryOtherRequest(record, endpoints, janitorState)
+    recordAndAnswerEveryOtherRequest(record, endpoints, janitorState, pause)
   }
 }
 
@@ -43,6 +48,7 @@ private fun Route.recordAndAnswerEveryOtherRequest(
   record: RequestRecord,
   endpoints: Endpoints,
   janitorState: JanitorStubState,
+  pause: suspend (Duration) -> Unit,
 ) {
   route("{...}") {
     handle {
@@ -50,7 +56,7 @@ private fun Route.recordAndAnswerEveryOtherRequest(
       val request = call.request
       record.append(request.httpMethod.value, request.path(), request.queryString(), request.headers.toMap(), body)
       when (val target = endpoints.resolve(request.httpMethod, request.path())) {
-        is Target.Model -> call.serve(target, body)
+        is Target.Model -> call.serve(target, body, pause)
         is Target.ModelList -> call.listModels(target)
         is Target.Janitor -> call.respondJanitor(target.mode, target.subpath, body, janitorState)
         is Target.NoModel -> call.respondFailure(target.format, Failure(FailureKind.NOT_FOUND, endpoints.howToCall))
@@ -60,7 +66,11 @@ private fun Route.recordAndAnswerEveryOtherRequest(
   }
 }
 
-private suspend fun ApplicationCall.serve(target: Target.Model, body: String) {
+private suspend fun ApplicationCall.serve(
+  target: Target.Model,
+  body: String,
+  pause: suspend (Duration) -> Unit,
+) {
   val modelRequest: ModelRequest
   try {
     modelRequest = wireJson.decodeFromString(ModelRequest.serializer(), body)
@@ -68,24 +78,28 @@ private suspend fun ApplicationCall.serve(target: Target.Model, body: String) {
     val reason = "The request body is not valid: ${invalid.message}"
     return respondFailure(target.format, Failure(FailureKind.BAD_REQUEST, reason))
   }
-  answer(target, modelRequest)
+  answer(target, modelRequest, pause)
 }
 
-private suspend fun ApplicationCall.answer(target: Target.Model, modelRequest: ModelRequest) {
+private suspend fun ApplicationCall.answer(
+  target: Target.Model,
+  modelRequest: ModelRequest,
+  pause: suspend (Duration) -> Unit,
+) {
   val mode = target.mode
   val format = target.format
-  delay(mode.startPause)
+  pause(mode.startPause)
   when (val outcome = mode.outcome) {
     is Outcome.Replied ->
       if (modelRequest.streams) {
-        respondStream(format.stream(outcome.reply, modelRequest), mode)
+        respondStream(format.stream(outcome.reply, modelRequest), mode, pause)
       } else {
         respondText(format.whole(outcome.reply, modelRequest), mode.typeOr(ContentType.Application.Json))
       }
     is Outcome.BreaksOff ->
       if (modelRequest.streams) {
         val sent = format.unfinishedStream(outcome.reply, modelRequest)
-        respondStream(sent + format.streamError(outcome.failure, modelRequest, sent.size), mode)
+        respondStream(sent + format.streamError(outcome.failure, modelRequest, sent.size), mode, pause)
       } else {
         respondFailure(format, outcome.failure)
       }
@@ -93,7 +107,7 @@ private suspend fun ApplicationCall.answer(target: Target.Model, modelRequest: M
     is Outcome.EchoesKey -> respondEcho(format, outcome)
     is Outcome.CutsOff ->
       if (modelRequest.streams) {
-        respondStream(format.unfinishedStream(outcome.reply, modelRequest), mode)
+        respondStream(format.unfinishedStream(outcome.reply, modelRequest), mode, pause)
       } else {
         respondJson(format.whole(outcome.reply, modelRequest), HttpStatusCode.OK)
       }
@@ -113,16 +127,20 @@ private val malformedType = ContentType("///", ";;")
 
 private fun Mode.typeOr(type: ContentType) = if (malformedContentType) malformedType else type
 
-private suspend fun ApplicationCall.respondStream(events: List<SseEvent>, mode: Mode) {
+private suspend fun ApplicationCall.respondStream(
+  events: List<SseEvent>,
+  mode: Mode,
+  pause: suspend (Duration) -> Unit,
+) {
   val midway = events.size / 2
   respondTextWriter(mode.typeOr(ContentType.Text.EventStream)) {
     events.forEachIndexed { index, event ->
-      if (index > 0) delay(mode.eventPause)
-      if (index == midway) delay(mode.midwayPause)
+      if (index > 0) pause(mode.eventPause)
+      if (index == midway) pause(mode.midwayPause)
       write(event.encoded())
       flush()
     }
-    delay(mode.lingerPause)
+    pause(mode.lingerPause)
   }
 }
 

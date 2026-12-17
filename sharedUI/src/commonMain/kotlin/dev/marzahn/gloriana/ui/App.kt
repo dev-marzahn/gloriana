@@ -25,6 +25,7 @@ import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import dev.marzahn.gloriana.logic.settings.Appearance
 import dev.marzahn.gloriana.logic.settings.Appearances
 import dev.marzahn.gloriana.logic.settings.StartTabs
+import dev.marzahn.gloriana.ui.components.WindowFocusHost
 import dev.marzahn.gloriana.ui.connections.KeysGateBeforeShell
 import dev.marzahn.gloriana.ui.messages.AppMessages
 import dev.marzahn.gloriana.ui.navigation.Destination
@@ -83,8 +84,10 @@ private fun CanvasWhileOpening(dark: Boolean, modifier: Modifier = Modifier) {
 
 @Composable
 private fun ThemedForItsWidth(dark: Boolean, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
-  BoxWithConstraints(modifier) {
-    GlorianaTheme(WidthClass.of(maxWidth), dark = dark, content = content)
+  WindowFocusHost { host ->
+    BoxWithConstraints(modifier.then(host)) {
+      GlorianaTheme(WidthClass.of(maxWidth), dark = dark, content = content)
+    }
   }
 }
 

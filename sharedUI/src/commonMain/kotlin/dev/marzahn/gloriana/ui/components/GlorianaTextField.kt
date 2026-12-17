@@ -1,6 +1,7 @@
 package dev.marzahn.gloriana.ui.components
 
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -122,7 +123,9 @@ fun GlorianaTextField(
   trailing: (@Composable () -> Unit)? = null,
   selectAll: Boolean = false,
 ) {
-  var edited by remember { mutableStateOf(TextFieldValue(value, TextRange(value.length))) }
+  var edited by remember {
+    mutableStateOf(TextFieldValue(value, if (selectAll) TextRange(0, value.length) else TextRange(value.length)))
+  }
   val shown = if (edited.text == value) edited else TextFieldValue(value, TextRange(value.length))
   LaunchedEffect(selectAll) { if (selectAll) edited = TextFieldValue(value, TextRange(0, value.length)) }
   GlorianaTextField(
@@ -170,9 +173,16 @@ fun GlorianaTextField(
 ) {
   val colors = GlorianaTheme.colors
   val interactionSource = remember { MutableInteractionSource() }
+  val focused by interactionSource.collectIsFocusedAsState()
+  val keyboard = rememberFieldKeyboardBinding(
+    focused,
+    singleLine,
+    enabled && !readOnly,
+    keyboardOptions,
+    keyboardActions,
+  )
   val fieldColors = glorianaFieldColors()
   val isError = error != null
-  val shape = GlorianaTheme.shapes.control
   val selection = TextSelectionColors(colors.accent, colors.accent.copy(alpha = SELECTION_ALPHA))
   val metrics = FieldMetrics.of(GlorianaTheme.widthClass)
   CompositionLocalProvider(LocalTextSelectionColors provides selection) {
@@ -180,6 +190,7 @@ fun GlorianaTextField(
       value = value,
       onValueChange = onValueChange,
       modifier = modifier
+        .then(keyboard.modifier)
         .defaultMinSize(minHeight = metrics.minHeight)
         .semantics { if (error != null) error(error) },
       enabled = enabled,
@@ -187,13 +198,18 @@ fun GlorianaTextField(
       textStyle = textStyle.copy(color = colors.text.disabledUnless(enabled)),
       cursorBrush = SolidColor(if (isError) colors.dangerText else colors.accent),
       visualTransformation = visualTransformation,
-      keyboardOptions = keyboardOptions,
-      keyboardActions = keyboardActions,
+      keyboardOptions = keyboard.options,
+      keyboardActions = keyboard.actions,
       interactionSource = interactionSource,
       singleLine = singleLine,
       minLines = minLines,
       maxLines = maxLines,
     ) { innerTextField ->
+      val endSlot: (@Composable () -> Unit)? = if (suffix == null && trailing == null) {
+        null
+      } else {
+        { FieldEnd(suffix, textStyle, trailing, metrics) }
+      }
       OutlinedTextFieldDefaults.DecorationBox(
         value = value.text,
         innerTextField = innerTextField,
@@ -203,27 +219,32 @@ fun GlorianaTextField(
         interactionSource = interactionSource,
         isError = isError,
         placeholder = placeholderSlot?.let { slot -> { ProvideTextStyle(textStyle, slot) } },
-        suffix = if (suffix == null && trailing == null) {
-          null
-        } else {
-          { FieldEnd(suffix, textStyle, trailing, metrics) }
-        },
+        suffix = endSlot,
         colors = fieldColors,
         contentPadding = metrics.padding(singleLine, endsInButton = trailing != null),
-        container = {
-          OutlinedTextFieldDefaults.Container(
-            enabled = enabled,
-            isError = isError,
-            interactionSource = interactionSource,
-            colors = fieldColors,
-            shape = shape,
-            focusedBorderThickness = ErrorOutline,
-            unfocusedBorderThickness = if (isError) ErrorOutline else RestOutline,
-          )
-        },
+        container = { FieldContainer(enabled, isError, interactionSource, fieldColors) },
       )
     }
   }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun FieldContainer(
+  enabled: Boolean,
+  isError: Boolean,
+  interactionSource: MutableInteractionSource,
+  colors: TextFieldColors,
+) {
+  OutlinedTextFieldDefaults.Container(
+    enabled = enabled,
+    isError = isError,
+    interactionSource = interactionSource,
+    colors = colors,
+    shape = GlorianaTheme.shapes.control,
+    focusedBorderThickness = ErrorOutline,
+    unfocusedBorderThickness = if (isError) ErrorOutline else RestOutline,
+  )
 }
 
 internal class FieldMetrics private constructor(val minHeight: Dp, val buttonSize: Dp) {

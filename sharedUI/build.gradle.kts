@@ -61,6 +61,8 @@ kotlin {
       implementation(libs.kotlin.test)
       implementation(libs.androidx.test.runner)
       implementation(libs.androidx.test.ext.junit)
+      implementation(libs.androidx.test.espresso.core)
+      implementation(libs.compose.ui.test.junit4)
       implementation(libs.kotlinx.serialization.json)
     }
   }
