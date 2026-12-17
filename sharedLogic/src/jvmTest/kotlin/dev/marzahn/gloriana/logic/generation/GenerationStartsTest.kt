@@ -15,7 +15,6 @@ import dev.marzahn.gloriana.logic.connection.api.ModelApiError
 import dev.marzahn.gloriana.logic.connection.api.ModelEvent
 import dev.marzahn.gloriana.logic.contextlog.RequestKind
 import dev.marzahn.gloriana.stubhost.PLAIN_REPLY
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.mapNotNull
@@ -31,7 +30,6 @@ import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
-import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 import kotlin.uuid.Uuid
 
@@ -330,12 +328,9 @@ class GenerationStartsTest {
     writer.continueMessage(chat.id, replyId)
 
     val saved = withTimeout(10.seconds) {
-      var text = ""
-      while (text.isEmpty()) {
-        delay(20.milliseconds)
-        text = drafts().singleOrNull()?.text.orEmpty()
-      }
-      text
+      harness.library.database.invalidationTracker.createFlow("swipe_drafts")
+        .mapNotNull { drafts().singleOrNull()?.text?.ifEmpty { null } }
+        .first()
     }
 
     assertTrue(saved.startsWith(" ") && !saved.startsWith("  "), saved)

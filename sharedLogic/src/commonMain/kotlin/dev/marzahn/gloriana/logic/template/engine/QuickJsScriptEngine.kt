@@ -14,15 +14,18 @@ import kotlin.coroutines.cancellation.CancellationException
 import kotlin.time.Duration
 import kotlin.time.TimeSource
 
-internal class QuickJsScriptEngine(private val jobDispatcher: CoroutineDispatcher) : ScriptEngine {
+internal open class QuickJsScriptEngine(private val jobDispatcher: CoroutineDispatcher) : ScriptEngine {
   override fun open(limits: ScriptLimits): ScriptSession {
     val quickJs = QuickJs.create(jobDispatcher)
     runCatching { quickJs.memoryLimit = limits.memoryBytes }.onFailure { failure ->
       quickJs.close()
       throw failure
     }
+    configure(quickJs)
     return QuickJsSession(quickJs, limits)
   }
+
+  protected open fun configure(quickJs: QuickJs) = Unit
 }
 
 private sealed interface CallBudget {

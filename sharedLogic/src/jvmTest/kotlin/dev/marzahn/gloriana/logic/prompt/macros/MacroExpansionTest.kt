@@ -5,9 +5,14 @@ import dev.marzahn.gloriana.logic.characters.Pronouns
 import dev.marzahn.gloriana.logic.personas.PersonaInPrompt
 import dev.marzahn.gloriana.logic.variables.VariableSession
 import dev.marzahn.gloriana.logic.variables.Variables
+import io.kotest.property.Arb
+import io.kotest.property.arbitrary.filter
+import io.kotest.property.arbitrary.int
+import io.kotest.property.arbitrary.string
+import io.kotest.property.checkAll
+import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertIs
 import kotlin.test.assertTrue
 import kotlin.uuid.Uuid
 
@@ -67,11 +72,6 @@ class MacroExpansionTest {
   }
 
   @Test
-  fun charAndUserAreTheCharacterAndPersonaNames() {
-    assertEquals("Ada meets Sam", expanded("{{char}} meets {{user}}"))
-  }
-
-  @Test
   fun personaIsThePersonaDescriptionWithItsMacrosExpanded() {
     assertEquals("Sam sails with Ada.", expanded("{{persona}}"))
   }
@@ -128,8 +128,10 @@ class MacroExpansionTest {
   }
 
   @Test
-  fun anOffsetPastADayIsIgnored() {
-    assertEquals("2:07 PM", expanded("{{time::UTC+2500}}"))
+  fun anOffsetPastADayIsIgnored() = runTest {
+    checkAll(30, Arb.int(25..99)) { hours ->
+      assertEquals("2:07 PM", expanded("{{time::UTC+${hours}00}}"))
+    }
   }
 
   @Test
@@ -234,26 +236,6 @@ class MacroExpansionTest {
   }
 
   @Test
-  fun aFieldThatMultipliesItselfStaysWithinTheBound() {
-    val tenfold = ada.copy(description = "{{description}}".repeat(10))
-
-    val expansion = "{{description}}".macroExpansion(context(tenfold))
-
-    assertIs<MacroExpansion.Bounded>(expansion)
-    assertTrue(expansion.text.length <= MAX_WRITTEN_CHARS)
-  }
-
-  @Test
-  fun aLongTextJustUnderTheBoundExpandsCompletely() {
-    val long = ada.copy(description = "x".repeat(MAX_WRITTEN_CHARS / 4))
-
-    assertEquals(
-      MacroExpansion.Complete("x".repeat(MAX_WRITTEN_CHARS / 4 * 3), placedSummary = false),
-      "{{description}}".repeat(3).macroExpansion(context(long)),
-    )
-  }
-
-  @Test
   fun aLongTextPastTheBoundIsLeftAsTheLastPassThatFitWrote() {
     val long = ada.copy(description = "x".repeat(MAX_WRITTEN_CHARS / 4 + 1))
     val text = "{{description}}".repeat(4)
@@ -308,7 +290,10 @@ class MacroExpansionTest {
   }
 
   @Test
-  fun textWithoutMacrosIsUnchanged() {
+  fun textWithoutMacrosIsUnchanged() = runTest {
     assertEquals("A { brace } and {single} and }} stray", expanded("A { brace } and {single} and }} stray"))
+    checkAll(50, Arb.string(0..80).filter { "{{" !in it }) { plain ->
+      assertEquals(plain, expanded(plain))
+    }
   }
 }

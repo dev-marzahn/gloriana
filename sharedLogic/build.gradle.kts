@@ -148,6 +148,7 @@ kotlin {
       implementation(libs.androidx.paging.testing)
       implementation(libs.kotlinx.coroutines.test)
       implementation(libs.konsist)
+      implementation(libs.kotest.property)
       implementation(libs.androidx.room.testing)
       implementation(project(":stubHost"))
       implementation(projects.logicTesting)

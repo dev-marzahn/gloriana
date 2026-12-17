@@ -17,6 +17,7 @@ import dev.marzahn.gloriana.logic.connection.ConnectionFields
 import dev.marzahn.gloriana.logic.connection.GlobalModelSettings
 import dev.marzahn.gloriana.logic.connection.KeyInput
 import dev.marzahn.gloriana.logic.connection.api.ModelApi
+import dev.marzahn.gloriana.logic.connection.api.ModelEvent
 import dev.marzahn.gloriana.logic.connection.api.StubHostReplies
 import dev.marzahn.gloriana.logic.connection.api.VaultModelApi
 import dev.marzahn.gloriana.logic.contextlog.LogOrigin
@@ -47,11 +48,9 @@ import dev.marzahn.gloriana.logic.tokens.TokenFactor
 import dev.marzahn.gloriana.logic.variables.VariableChange
 import dev.marzahn.gloriana.logic.variables.VariableScope
 import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.junit.jupiter.api.io.TempDir
@@ -65,7 +64,6 @@ import kotlin.test.assertNotEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
-import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 import kotlin.uuid.Uuid
 
@@ -177,8 +175,21 @@ class SummaryEngineTest {
   @Test
   fun killMidJobAgainstStubHostLeavesNoPartialSnippetAndPersistsWarning() = runBlocking {
     val chatId: Uuid
-    SummaryHarness(directory).use { harness ->
-      val conn = harness.saveConnection("Delayed", "delay", timeoutSeconds = 10)
+    val firstChunk = CompletableDeferred<Unit>()
+    SummaryHarness(
+      directory,
+      wrapApi = { real ->
+        ModelApi { sections, connection ->
+          flow {
+            real.reply(sections, connection).collect { event ->
+              if (event is ModelEvent.TextDelta) firstChunk.complete(Unit)
+              emit(event)
+            }
+          }
+        }
+      },
+    ).use { harness ->
+      val conn = harness.saveConnection("Stalled", "stall", timeoutSeconds = 10)
       assertEquals(
         SummarySettingsSave.Saved,
         harness.settings.save(CUJ9_QA_SETTINGS.copy(summaryConnection = SummaryConnection.Chosen(conn))),
@@ -192,11 +203,8 @@ class SummaryEngineTest {
       }
 
       harness.scheduler.onMessageSaved(chat.id)
-      withTimeout(TEST_TIMEOUT) {
-        while ("/delay/v1/chat/completions" !in harness.stub.host.recorded()) {
-          delay(20.milliseconds)
-        }
-      }
+      withTimeout(TEST_TIMEOUT) { firstChunk.await() }
+      assertTrue("/stall/v1/chat/completions" in harness.stub.host.recorded())
       harness.scope.stopBeforeItsDatabaseCloses()
 
       assertTrue(harness.snippets.layers(chat.id).isEmpty())
@@ -307,7 +315,6 @@ class SummaryEngineTest {
   fun summaryTaskPublishesSummaryBackgroundNotice() = runBlocking {
     val entered = CompletableDeferred<Unit>()
     val proceed = CompletableDeferred<Unit>()
-    val notices = CopyOnWriteArrayList<BackgroundNotice?>()
     SummaryHarness(
       directory,
       wrapApi = { real ->
@@ -331,16 +338,12 @@ class SummaryEngineTest {
 
       harness.scheduler.onMessageSaved(chat.id)
       withTimeout(TEST_TIMEOUT) { entered.await() }
-      val collector = launch { harness.keepAlive.shown?.collect { notices += it } }
-      withTimeout(TEST_TIMEOUT) {
-        while (BackgroundNotice.OneSummary(chat.id) !in notices) {
-          delay(10.milliseconds)
-        }
+      val notice = withTimeout(TEST_TIMEOUT) {
+        requireNotNull(harness.keepAlive.shown).first { it == BackgroundNotice.OneSummary(chat.id) }
       }
       proceed.complete(Unit)
       harness.awaitIdle(chat.id)
-      collector.cancel()
-      assertTrue(BackgroundNotice.OneSummary(chat.id) in notices)
+      assertEquals(BackgroundNotice.OneSummary(chat.id), notice)
     }
   }
 
