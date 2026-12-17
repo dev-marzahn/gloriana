@@ -20,7 +20,10 @@ import dev.marzahn.gloriana.logic.presets.WrapperPrompt
 import dev.marzahn.gloriana.logic.presets.WrapperPrompts
 import dev.marzahn.gloriana.logic.prompt.macros.fixedMoment
 import dev.marzahn.gloriana.logic.template.ejs.EjsError
+import dev.marzahn.gloriana.logic.template.ejs.EjsRenderer
 import dev.marzahn.gloriana.logic.template.ejs.ejsInTests
+import dev.marzahn.gloriana.logic.template.ejs.timedEjs
+import dev.marzahn.gloriana.logic.template.engine.generousPerTask
 import dev.marzahn.gloriana.logic.variables.VariableWrite
 import dev.marzahn.gloriana.logic.variables.VariableWrites
 import dev.marzahn.gloriana.logic.variables.Variables
@@ -34,6 +37,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.milliseconds
 import kotlin.uuid.Uuid
 
 private fun ownEntry(text: String) =
@@ -56,8 +60,9 @@ private fun assembled(
   variables: Variables = Variables.None,
   contextTokens: Int = Int.MAX_VALUE,
   wrappers: WrapperPrompts = WrapperPrompts.Defaults,
+  ejs: EjsRenderer = ejsInTests,
 ): AssembledPrompt = runBlocking {
-  PromptAssembly(lengthCounter(), ejsInTests).assemble(
+  PromptAssembly(lengthCounter(), ejs).assemble(
     PromptSource(
       character,
       Pronouns.None,
@@ -312,7 +317,11 @@ class EjsInPromptTest {
 
   @Test
   fun anEndlessLoopLeavesTheFieldAsWrittenAndRecordsThatItRanOutOfTime() {
-    val prompt = assembled(listOf(marker("charDescription")), adaDescribedAs("<% for (;;) {} %>Ada"))
+    val prompt = assembled(
+      listOf(marker("charDescription")),
+      adaDescribedAs("<% for (;;) {} %>Ada"),
+      ejs = timedEjs(perCall = 150.milliseconds, perTask = generousPerTask),
+    )
 
     assertEquals(listOf("<% for (;;) {} %>Ada"), prompt.texts())
     assertEquals(listOf(listOf<EjsError>(EjsError.FieldOutOfTime)), prompt.errors())

@@ -77,7 +77,7 @@ class EveryModeTest {
 
   @TestFactory
   fun `every format answers in every mode, streamed and whole`(): List<DynamicTest> =
-    FormatReader.all.flatMap { reader ->
+    formatReaders.flatMap { reader ->
       cases.flatMap { case ->
         listOf(false, true).map { streams ->
           dynamicTest("${reader.format.path} ${case.name} ${if (streams) "streamed" else "whole"}") {

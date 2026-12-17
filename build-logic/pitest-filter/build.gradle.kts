@@ -22,4 +22,5 @@ artifacts {
 
 tasks.test {
   useJUnitPlatform()
+  maxHeapSize = libs.versions.test.max.heap.get()
 }

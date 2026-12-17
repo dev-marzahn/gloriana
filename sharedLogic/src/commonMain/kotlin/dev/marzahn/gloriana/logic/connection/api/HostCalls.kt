@@ -27,6 +27,7 @@ import io.ktor.http.takeFrom
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.channelFlow
 import kotlinx.io.IOException
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 
 internal class PlainHttpRefused : IOException()
@@ -59,7 +60,11 @@ internal sealed interface HostEvent {
   class Failed(val error: ModelApiError) : HostEvent
 }
 
-internal class HostCalls(private val clients: ModelHttpClients, private val localNetwork: LocalNetworkAccess) {
+internal class HostCalls(
+  private val clients: ModelHttpClients,
+  private val localNetwork: LocalNetworkAccess,
+  private val oneTimeoutSecond: Duration = 1.seconds,
+) {
   suspend fun whole(request: HostRequest): HostReply {
     refusal(request)?.let { return HostReply.Failed(it) }
     val first = wholeOnce(request)
@@ -79,7 +84,7 @@ internal class HostCalls(private val clients: ModelHttpClients, private val loca
 
   private suspend fun wholeOnce(request: HostRequest): HostReply =
     failingOnTheNetworkAs({ HostReply.Failed(failureOf(it)) }) {
-      val response = clients.forUrl(request.url).request { applyTo(request) }
+      val response = clients.forUrl(request.url).request { applyTo(request, oneTimeoutSecond) }
       if (response.status.isSuccess()) {
         HostReply.Body(response.bodyAsUtf8())
       } else {
@@ -91,7 +96,7 @@ internal class HostCalls(private val clients: ModelHttpClients, private val loca
     val scrubber = request.scrubber
     return failingOnTheNetworkAs(::failureOf) {
       clients.forUrl(request.url).prepareRequest {
-        applyTo(request)
+        applyTo(request, oneTimeoutSecond)
         accept(ContentType.Text.EventStream)
       }.execute { response ->
         when {
@@ -120,11 +125,11 @@ private fun HttpResponse.isEventStream(): Boolean =
 private suspend fun statusError(response: HttpResponse, scrubber: Scrubber): ModelApiError =
   statusError(response.status, scrubber.scrub(response.bodyAsUtf8()), response.headers[HttpHeaders.RetryAfter])
 
-private fun HttpRequestBuilder.applyTo(request: HostRequest) {
+private fun HttpRequestBuilder.applyTo(request: HostRequest, oneTimeoutSecond: Duration) {
   method = request.method
   url.takeFrom(request.url)
   request.headers.filterNot { it.name == ContentTypeHeader }.forEach { headers.append(it.name.canonical, it.value) }
-  val waitMillis = request.timeoutSeconds.seconds.inWholeMilliseconds
+  val waitMillis = (oneTimeoutSecond * request.timeoutSeconds).inWholeMilliseconds
   timeout {
     connectTimeoutMillis = waitMillis
     socketTimeoutMillis = waitMillis

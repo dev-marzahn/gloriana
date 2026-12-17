@@ -18,6 +18,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNull
+import kotlin.time.Duration.Companion.milliseconds
 
 private val noneListed = ProbeResult.Done(emptyList<HostModel>())
 
@@ -28,7 +29,7 @@ class ModelListTest {
   @TempDir
   lateinit var directory: Path
 
-  private val harness by lazy { ProbeHarness(directory) }
+  private val harness by lazy { ProbeHarness(directory, oneTimeoutSecond = 100.milliseconds) }
 
   @AfterEach
   fun stop() = harness.close()
@@ -103,7 +104,7 @@ class ModelListTest {
   fun aSlowOrClosedHostFailsTheList() = runBlocking {
     val probe = harness.probe()
     ApiFormat.entries.forEach { format ->
-      val slow = harness.draftFor(format, "delay-3000") { it.copy(timeoutSeconds = 1) }
+      val slow = harness.draftFor(format, "delay-500") { it.copy(timeoutSeconds = 1) }
       assertEquals(ProbeResult.Failed(ModelApiError.Timeout), probe.models(slow, stored = null), "$format")
       val closed = harness.draftFor(format, "normal") { it.copy(baseUrl = "http://127.0.0.1:1/v1") }
       assertEquals(ProbeResult.Failed(ModelApiError.Unreachable), probe.models(closed, stored = null), "$format")

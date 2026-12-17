@@ -52,11 +52,13 @@ sourceSets.main {
 
 tasks.test {
   useJUnitPlatform()
+  maxHeapSize = libs.versions.test.max.heap.get()
   systemProperty("test.kotlin.version", libs.versions.kotlin.get())
   systemProperty("test.kotlinx.serialization.version", libs.versions.kotlinx.serialization.get())
   systemProperty("test.junit.version", libs.versions.junit.get())
   systemProperty("test.pitest.version", libs.versions.pitest.asProvider().get())
   systemProperty("test.pitest.junit5.version", libs.versions.pitest.junit5.get())
+  systemProperty("test.max.heap", libs.versions.test.max.heap.get())
 }
 
 tasks.check {

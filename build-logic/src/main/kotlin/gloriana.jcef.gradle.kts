@@ -50,12 +50,10 @@ pluginManager.withPlugin("org.jetbrains.kotlin.multiplatform") {
   val jvmJcefTest = tasks.register<Test>("jvmJcefTest") {
     group = "verification"
     description = "Runs live JCEF desktop rendering and hostile-HTML tests in an isolated JVM."
-    dependsOn(tasks.named("jvmTestClasses"))
     useJUnitPlatform {
       includeTags("jcef-live")
     }
-    testClassesDirs = jvmTestTask.get().testClassesDirs
-    classpath = jvmTestTask.get().classpath
+    maxParallelForks = 1
     useJbr()
     timeout.set(Duration.ofMinutes(3))
     systemProperty("java.awt.headless", "true")
@@ -64,6 +62,17 @@ pluginManager.withPlugin("org.jetbrains.kotlin.multiplatform") {
     systemProperty("gloriana.jcef.lockFile", jcefTestLockFile.absolutePath)
     testLogging {
       exceptionFormat = TestExceptionFormat.FULL
+    }
+  }
+
+  extensions.getByType<KotlinMultiplatformExtension>().targets.matching { it.name == "jvm" }.configureEach {
+    val testCompilation = compilations.named("test")
+    jvmJcefTest.configure {
+      testClassesDirs = files(testCompilation.map { it.output.classesDirs })
+      classpath = files(
+        testCompilation.map { it.output.allOutputs },
+        testCompilation.map { it.runtimeDependencyFiles },
+      )
     }
   }
 

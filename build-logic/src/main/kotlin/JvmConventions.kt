@@ -26,6 +26,10 @@ internal fun Project.compileJavaAgainstJvmLevel() {
   }
 }
 
+internal object TestJvm {
+  const val MAX_HEAP_SIZE_ALIAS = "test-max-heap"
+}
+
 internal fun Project.runTestsOnJUnitPlatform(
   implementation: NamedDomainObjectProvider<Configuration>,
   runtimeOnly: NamedDomainObjectProvider<Configuration>,
@@ -33,7 +37,11 @@ internal fun Project.runTestsOnJUnitPlatform(
   dependencies.add(implementation.name, catalog.library("kotlin-test-junit5"))
   dependencies.add(implementation.name, dependencies.platform(catalog.library("junit-bom")))
   dependencies.add(runtimeOnly.name, catalog.library("junit-platform-launcher"))
+  val testMaxHeapSize = catalog.version(TestJvm.MAX_HEAP_SIZE_ALIAS)
+  val testForks = buildSlotCpus().map(BuildSlot::halfTheSlot)
   tasks.withType<Test>().configureEach {
     useJUnitPlatform()
+    maxHeapSize = testMaxHeapSize
+    maxParallelForks = testForks.get()
   }
 }

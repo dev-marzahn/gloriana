@@ -2,12 +2,20 @@ import java.io.File
 
 internal object PitestConfig {
   const val TARGETS_ENV = "MUTATION_TARGETS"
+  const val MAX_HEAP_SIZE = "1g"
+  const val TESTS_ENV = "MUTATION_TESTS"
+  const val MODULES_ENV = "MUTATION_MODULES"
   private const val FILTER_JAR_RESOURCE = "META-INF/gloriana-pitest-filter.path"
 
-  val targetTests: Set<String> = setOf(
+  private val allTests: Set<String> = setOf(
     "dev.marzahn.gloriana.*Test",
     "dev.marzahn.gloriana.*Test\$*",
   )
+
+  fun testsToRun(chosen: Set<String>): Set<String> = chosen.ifEmpty { allTests }
+
+  fun runsIn(chosenModules: Set<String>, projectPath: String): Boolean =
+    chosenModules.isEmpty() || projectPath in chosenModules
 
   val avoidCallsTo: Set<String> = setOf(
     "kotlin.jvm.internal",
@@ -38,7 +46,7 @@ internal object PitestConfig {
     "jcef-live",
   )
 
-  fun parseTargets(raw: String?): Set<String> =
+  fun parseList(raw: String?): Set<String> =
     raw.orEmpty()
       .split(',')
       .map { it.trim() }
