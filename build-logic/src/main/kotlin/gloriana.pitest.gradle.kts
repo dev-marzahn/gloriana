@@ -19,6 +19,9 @@ private fun listFromEnvironment(name: String) =
 
 private val mutationTargets = listFromEnvironment(PitestConfig.TARGETS_ENV)
 private val mutationTests = listFromEnvironment(PitestConfig.TESTS_ENV)
+private val mutationMatrix = providers.environmentVariable(PitestConfig.MATRIX_ENV)
+  .map(PitestConfig::isTruthy)
+  .orElse(false)
 
 dependencies {
   add(PitestPlugin.PITEST_CONFIGURATION_NAME, pitestCommandLine)
@@ -29,9 +32,11 @@ dependencies {
 private fun configurePitest(taskProvider: TaskProvider<PitestTask>, testTaskName: String) {
   val targets = mutationTargets
   val tests = mutationTests
+  val matrix = mutationMatrix
   taskProvider.configure {
     targetClasses.set(targets)
     targetTests.set(tests.map(PitestConfig::testsToRun))
+    fullMutationMatrix.set(matrix)
     outputFormats.set(setOf("XML"))
     timestampedReports.set(false)
     failWhenNoMutations.set(false)
@@ -44,8 +49,8 @@ private fun configurePitest(taskProvider: TaskProvider<PitestTask>, testTaskName
     mainProcessJvmArgs.set(listOf("-Xmx${PitestConfig.MAX_HEAP_SIZE}"))
     childProcessJvmArgs.set(listOf("-Xmx${PitestConfig.MAX_HEAP_SIZE}", "-Djava.awt.headless=true"))
     childProcessJvmArgs.addAll(
-      tasks.named<Test>(testTaskName).map { testTask ->
-        testTask.systemProperties
+      provider {
+        tasks.named<Test>(testTaskName).get().systemProperties
           .filterKeys { it != "java.awt.headless" }
           .filterValues { it != null }
           .map { (key, value) -> "-D$key=$value" }

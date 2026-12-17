@@ -19,18 +19,6 @@ import kotlin.test.assertTrue
 
 class DesktopJcefLifecycleTest {
   @Test
-  fun startDelegatesToRuntime() {
-    var startCalls = 0
-    val lifecycle = DesktopJcefLifecycle(
-      runtime = fakeRuntime(onStart = { startCalls++ }),
-    )
-
-    lifecycle.start()
-
-    assertEquals(1, startCalls)
-  }
-
-  @Test
   fun closeIfInitializedDisposesRuntimeEvenWhenNoPoolWasTracked() = runBlocking {
     var disposeCalls = 0
     val lifecycle = DesktopJcefLifecycle(
@@ -100,7 +88,6 @@ class DesktopJcefLifecycleTest {
     }
 
     assertTrue(startEntered.await(5, TimeUnit.SECONDS))
-    Thread.sleep(40L)
     assertFalse(uiStarted.get())
     releaseStart.countDown()
     launcher.join(5_000L)

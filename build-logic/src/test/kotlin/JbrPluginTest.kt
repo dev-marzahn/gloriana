@@ -1,6 +1,7 @@
 import org.gradle.testkit.runner.GradleRunner
 import org.junit.jupiter.api.io.TempDir
 import java.io.File
+import java.util.UUID
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 import kotlin.test.Test
@@ -8,75 +9,66 @@ import kotlin.test.assertTrue
 
 class JbrPluginTest {
   @Test
-  fun jbrProviderInstallsBeforeExecutablePathIsRead(@TempDir tempDir: File) {
-    val (projectDir, gradleUserHome) = createFixtureProject(
+  fun jbrPluginInstallsExecutableAndReusesConfigurationCache(@TempDir tempDir: File) {
+    val versionSpec = "0.0.0-test-${UUID.randomUUID().toString().substring(0, 8)}"
+    val testKitDir = File(tempDir, "testkit-home").apply { mkdirs() }
+    val cacheDir = File(testKitDir, "gloriana-jbr").apply { mkdirs() }
+    val platform = JbrPlatform.fromSystem()
+    val projectDir = createFixtureProject(
       tempDir = tempDir,
+      cacheDir = cacheDir,
+      versionSpec = versionSpec,
+      platform = platform,
       buildScript = """
         import org.gradle.api.provider.Provider
+        import org.gradle.api.reflect.TypeOf
 
         plugins {
-          id("org.jetbrains.kotlin.jvm")
-          id("gloriana.jcef")
+          id 'org.jetbrains.kotlin.jvm'
+          id 'gloriana.jcef'
         }
 
-        val installed = extensions.getByType(typeOf<Provider<JbrLayout>>()).get()
-        layout.buildDirectory.file("jbr-executable.txt").get().asFile.apply {
-          parentFile.mkdirs()
-          writeText(installed.javaExecutable.absolutePath)
-        }
-      """.trimIndent(),
-    )
+        def installed = extensions.getByType(new TypeOf<Provider<JbrLayout>>() {}).get()
+        def out = layout.buildDirectory.file('jbr-executable.txt').get().asFile
+        out.parentFile.mkdirs()
+        out.text = installed.javaExecutable.absolutePath
 
-    GradleRunner.create()
-      .withProjectDir(projectDir)
-      .withPluginClasspath()
-      .withArguments("help", "-g", gradleUserHome.absolutePath)
-      .build()
-
-    val reportedPath = File(projectDir, "build/jbr-executable.txt").readText()
-    assertTrue(File(reportedPath).isFile, "Expected JBR executable to exist at $reportedPath")
-  }
-
-  @Test
-  fun javaExecWithJbrStoresAndReusesConfigurationCache(@TempDir tempDir: File) {
-    val (projectDir, gradleUserHome) = createFixtureProject(
-      tempDir = tempDir,
-      buildScript = """
-        import org.gradle.api.tasks.JavaExec
-
-        plugins {
-          id("org.jetbrains.kotlin.jvm")
-          id("gloriana.jcef")
-        }
-
-        tasks.register<JavaExec>("runStub") {
-          mainClass.set("StubMain")
+        tasks.register('runStub', JavaExec) {
+          mainClass.set('StubMain')
         }
       """.trimIndent(),
     )
 
     val firstRun = GradleRunner.create()
+      .withDebug(true)
+      .withTestKitDir(testKitDir)
       .withProjectDir(projectDir)
       .withPluginClasspath()
-      .withArguments("runStub", "--configuration-cache", "-g", gradleUserHome.absolutePath)
+      .withArguments("runStub", "--configuration-cache")
       .build()
 
     assertTrue(firstRun.output.contains("Configuration cache entry stored."))
+    val reportedPath = File(projectDir, "build/jbr-executable.txt").readText()
+    assertTrue(File(reportedPath).isFile, "Expected JBR executable to exist at $reportedPath")
 
     val secondRun = GradleRunner.create()
+      .withDebug(true)
+      .withTestKitDir(testKitDir)
       .withProjectDir(projectDir)
       .withPluginClasspath()
-      .withArguments("runStub", "--configuration-cache", "-g", gradleUserHome.absolutePath)
+      .withArguments("runStub", "--configuration-cache")
       .build()
 
     assertTrue(secondRun.output.contains("Configuration cache entry reused."))
   }
 
-  private fun createFixtureProject(tempDir: File, buildScript: String): Pair<File, File> {
-    val platform = JbrPlatform.fromSystem()
-    val versionSpec = "25.0.5.1-b635.117"
-    val gradleUserHome = File(tempDir, "gradle-home")
-    val cacheDir = File(gradleUserHome, "gloriana-jbr").apply { mkdirs() }
+  private fun createFixtureProject(
+    tempDir: File,
+    cacheDir: File,
+    versionSpec: String,
+    platform: JbrPlatform,
+    buildScript: String,
+  ): File {
     val stubArchive = createStubJbrArchive(tempDir, cacheDir, versionSpec, platform)
     val sha512 = JbrProvisioner.sha512Hex(stubArchive)
 
@@ -92,13 +84,13 @@ class JbrPluginTest {
       jbr-sha512-windows-x64 = "$sha512"
       """.trimIndent(),
     )
-    File(projectDir, "settings.gradle.kts").writeText(
+    File(projectDir, "settings.gradle").writeText(
       """
-      rootProject.name = "jbr-test"
+      rootProject.name = 'jbr-test'
       """.trimIndent(),
     )
-    File(projectDir, "build.gradle.kts").writeText(buildScript)
-    return projectDir to gradleUserHome
+    File(projectDir, "build.gradle").writeText(buildScript)
+    return projectDir
   }
 
   private fun createStubJbrArchive(
