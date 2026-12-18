@@ -26,6 +26,7 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.dp
+import dev.marzahn.gloriana.logic.testing.HeavyUi
 import dev.marzahn.gloriana.ui.rendering.links.LocalMessageLinkTap
 import dev.marzahn.gloriana.ui.chats.MessageBody
 import dev.marzahn.gloriana.ui.rendering.pipeline.MessagePipeline
@@ -52,6 +53,7 @@ import kotlin.test.assertTrue
 
 @OptIn(ExperimentalTestApi::class)
 class NativeMessageUiTest {
+  @HeavyUi
   @Test
   fun gfmTaskListDrawsReadOnlyCheckboxesWithDoneAndNotDoneSemantics() = runComposeUiTest {
     val doneWord = runBlocking { getString(Res.string.task_done) }
@@ -76,6 +78,7 @@ class NativeMessageUiTest {
     onAllNodes(hasText("[x]", substring = true) or hasText("[ ]", substring = true)).assertCountEquals(0)
   }
 
+  @HeavyUi
   @Test
   fun detailsBlockHonoursOpenAttributeAndTogglesStateDescription() = runComposeUiTest {
     val collapsed = runBlocking { getString(Res.string.details_collapsed) }
@@ -105,6 +108,7 @@ class NativeMessageUiTest {
     onNodeWithText("Hidden clause").assertExists()
   }
 
+  @HeavyUi
   @Test
   fun tier2SlotDefaultsToAsWrittenAndAcceptsCustomSlot() = runComposeUiTest {
     val webMessage = "<div style=\"display: grid;\">Grid panel</div>"
@@ -129,6 +133,7 @@ class NativeMessageUiTest {
     assertEquals(Tier.Web, seenTier)
   }
 
+  @HeavyUi
   @Test
   fun messageBodyShowsOnlyMessageContentWithNoDebugTierLabel() = runComposeUiTest {
     val nativeRendered = assertIs<RenderedMessage.Rendered>(MessagePipeline.renderStandalone("Hello **world**"))
@@ -159,6 +164,7 @@ class NativeMessageUiTest {
     assertEquals(listOf("Hello world", "Grid panel"), allRenderedTexts())
   }
 
+  @HeavyUi
   @Test
   fun tappingLinkWithoutCallbackDoesNotOpenUriHandler() = runComposeUiTest {
     val opened = mutableListOf<String>()
@@ -193,6 +199,7 @@ class NativeMessageUiTest {
     assertEquals(64, rendered.htmlHash.length)
   }
 
+  @HeavyUi
   @Test
   fun failedRenderShowsRawTextAndErrorLine() = runComposeUiTest {
     val errorLine = runBlocking { getString(Res.string.render_error_html) }
@@ -212,6 +219,7 @@ class NativeMessageUiTest {
     onNodeWithText(errorLine).assertExists()
   }
 
+  @HeavyUi
   @Test
   fun streamingCursorSitsAtEndOfTrailingListNotEarlierParagraph() = runComposeUiTest {
     var accent = Color.Unspecified

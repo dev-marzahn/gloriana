@@ -38,6 +38,7 @@ import dev.marzahn.gloriana.logic.summary.SummaryFailureOccurrence
 import dev.marzahn.gloriana.logic.summary.SummaryScheduler
 import dev.marzahn.gloriana.logic.summary.SummarySettings
 import dev.marzahn.gloriana.logic.summary.SummarySettingsStore
+import dev.marzahn.gloriana.logic.testing.HeavyUi
 import dev.marzahn.gloriana.logic.tokens.CountKind
 import dev.marzahn.gloriana.logic.tokens.TokenCount
 import dev.marzahn.gloriana.ui.App
@@ -155,6 +156,7 @@ class ChatSummaryUiTest {
   private fun message(text: String, byUser: Boolean, position: Long) =
     shownMessage(Uuid.random(), byUser, text, MessageLook.Complete).copy(position = position)
 
+  @HeavyUi
   @Test
   fun dividerIsHiddenBeforeFirstSnippetAndShownBetweenCoveredAndVerbatimMessagesAfter() = runComposeUiTest {
     val covered = message("Covered turn", byUser = true, position = 1L)
@@ -178,6 +180,7 @@ class ChatSummaryUiTest {
     assertEquals(0, onAllNodesWithText("Older messages are summarised").fetchSemanticsNodes().size)
   }
 
+  @HeavyUi
   @Test
   fun dividerSitsAboveVerbatimFirstMessageAndOpensSummaryOnTap() = runComposeUiTest {
     val covered = message("Covered turn", byUser = true, position = 1L)
@@ -217,6 +220,7 @@ class ChatSummaryUiTest {
     assertEquals(1, recorded.openedSummary)
   }
 
+  @HeavyUi
   @Test
   fun tappingDividerInRunningAppOpensSummaryPage() = LiveLibrary.use { library ->
     StubModelServer.start(summaryText = "Earlier events in the harbour.").use { server ->
@@ -253,6 +257,7 @@ class ChatSummaryUiTest {
     }
   }
 
+  @HeavyUi
   @Test
   fun dividerShowsWritingDueAndOverdueStates() = runComposeUiTest {
     val covered = message("Old", byUser = true, position = 1L)
@@ -275,6 +280,7 @@ class ChatSummaryUiTest {
     ).assertIsDisplayed()
   }
 
+  @HeavyUi
   @Test
   fun chatSettingsSummaryRowShowsCountdownBeforeFirstSnippetAndCountAfter() = runComposeUiTest {
     val recorded = Recorded()
@@ -298,6 +304,7 @@ class ChatSummaryUiTest {
     assertEquals(1, recorded.openedSummary)
   }
 
+  @HeavyUi
   @Test
   fun warningsShowFailureFirstThenPresetLeftOutWithActionsAndHideButtons() = runComposeUiTest {
     val logId = Uuid.random()
@@ -338,6 +345,7 @@ class ChatSummaryUiTest {
     assertEquals(listOf(presetId), recorded.openedPresets)
   }
 
+  @HeavyUi
   @Test
   fun noConnectionFailureShowsOpenSummarySettingsAction() = runComposeUiTest {
     val recorded = Recorded()
@@ -358,6 +366,7 @@ class ChatSummaryUiTest {
     assertEquals(1, recorded.openedSummarySettings)
   }
 
+  @HeavyUi
   @Test
   fun tryNowReadsTryingAndIsDisabledWhileSnippetIsBeingWritten() = runComposeUiTest {
     show(
@@ -375,6 +384,7 @@ class ChatSummaryUiTest {
     onNodeWithText("Trying…").assertIsDisplayed().assertIsNotEnabled()
   }
 
+  @HeavyUi
   @Test
   fun restoredFailureAfterRestartShowsPlainHeadlineInChatAndOnSummaryPage() = LiveLibrary.use { library ->
     StubModelServer.start().use { server ->
@@ -440,6 +450,7 @@ class ChatSummaryUiTest {
     assertTrue(onAllNodesWithText(unexpected, substring = true).fetchSemanticsNodes().isEmpty())
   }
 
+  @HeavyUi
   @Test
   fun everyFormOfTheFailedSnippetWarningSitsInTheWarningBox() {
     val failed = "Your messages stay word for word. Gloriana tries again after your next message."
@@ -470,6 +481,7 @@ class ChatSummaryUiTest {
     }
   }
 
+  @HeavyUi
   @Test
   fun forkAppearsInMessageMenuBetweenSelectAndRecallAndHidesWhenCharacterDeleted() = runComposeUiTest {
     val msg = message("Hello", byUser = false, position = 1L)
@@ -484,6 +496,7 @@ class ChatSummaryUiTest {
     assertTrue(labels.indexOf("Fork") < labels.indexOf("Recall"))
   }
 
+  @HeavyUi
   @Test
   fun forkHidesWhenCharacterWasDeleted() = runComposeUiTest {
     val msg = message("Hello", byUser = false, position = 1L)

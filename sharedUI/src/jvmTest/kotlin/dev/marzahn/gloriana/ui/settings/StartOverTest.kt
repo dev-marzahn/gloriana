@@ -13,6 +13,7 @@ import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.v2.runComposeUiTest
 import dev.marzahn.gloriana.logic.connection.ConnectionRepository
 import dev.marzahn.gloriana.logic.connection.KeyInput
+import dev.marzahn.gloriana.logic.testing.HeavyUi
 import dev.marzahn.gloriana.ui.App
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.connections_error
@@ -45,6 +46,7 @@ import kotlin.test.assertTrue
 private const val WAIT_MILLIS = 10_000L
 
 @OptIn(ExperimentalTestApi::class)
+@HeavyUi
 class StartOverTest {
   private fun ComposeUiTest.waitFor(matcher: SemanticsMatcher) {
     waitUntil(timeoutMillis = WAIT_MILLIS) { onAllNodes(matcher).fetchSemanticsNodes().isNotEmpty() }

@@ -40,6 +40,7 @@ import dev.marzahn.gloriana.logic.personas.PersonaFields
 import dev.marzahn.gloriana.logic.personas.PersonaRepository
 import dev.marzahn.gloriana.logic.storage.IdFactory
 import dev.marzahn.gloriana.logic.tags.TagRepository
+import dev.marzahn.gloriana.logic.testing.HeavyUi
 import dev.marzahn.gloriana.ui.GlorianaApp
 import dev.marzahn.gloriana.ui.components.SEARCH_FIELD_TEST_TAG
 import dev.marzahn.gloriana.ui.lists.FAVOURITE_ROW_MARK_TEST_TAG
@@ -89,6 +90,7 @@ import kotlin.uuid.Uuid
 private const val WAIT_MS = 10_000L
 
 @OptIn(ExperimentalTestApi::class, KoinExperimentalAPI::class)
+@HeavyUi
 class PersonasSearchAndFoldersTest {
   private fun ComposeUiTest.showPersonasWorkbench(library: LiveLibrary) {
     setContent {

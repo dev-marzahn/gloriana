@@ -23,6 +23,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.dp
+import dev.marzahn.gloriana.logic.testing.HeavyUi
 import dev.marzahn.gloriana.ui.di.uiModule
 import dev.marzahn.gloriana.ui.rendering.pipeline.DisplayRegex
 import dev.marzahn.gloriana.ui.rendering.pipeline.DisplayRegexResult
@@ -88,6 +89,7 @@ class ChatMessageRenderingTest {
     }
   }
 
+  @HeavyUi
   @Test
   fun `a task-list message reads Done and Not done and strips raw markup for a screen reader`() = runComposeUiTest {
     val taskMessage = shownMessage(
@@ -106,6 +108,7 @@ class ChatMessageRenderingTest {
     assertTrue(!description.contains("[x]") && !description.contains("**"), "raw markup leaked: $description")
   }
 
+  @HeavyUi
   @Test
   fun `chat messages route through MessagePipeline for display regex`() = runComposeUiTest {
     val pipeline = MessagePipeline(
@@ -119,6 +122,7 @@ class ChatMessageRenderingTest {
     onNodeWithText("Marker NEW here", useUnmergedTree = true).assertExists()
   }
 
+  @HeavyUi
   @Test
   fun `streaming keeps the previous render while the next chunk renders instead of flashing raw markup`() =
     runComposeUiTest {
@@ -164,6 +168,7 @@ class ChatMessageRenderingTest {
       onNodeWithText("Bold first and more", substring = true, useUnmergedTree = true).assertExists()
     }
 
+  @HeavyUi
   @Test
   fun `an edited or swiped message never draws or speaks the previous render while re-rendering`() =
     runComposeUiTest {
@@ -237,6 +242,7 @@ class ChatMessageRenderingTest {
     }
   }
 
+  @HeavyUi
   @Test
   fun `tapping a link inside a chat bubble opens the URL prompt and opens the browser on confirm`() = runComposeUiTest {
     val targetUrl = "https://tickets.harbour-ferries.example/night/crossing"
@@ -295,6 +301,7 @@ class ChatMessageRenderingTest {
     assertEquals(listOf(targetUrl), opened)
   }
 
+  @HeavyUi
   @Test
   fun `broken EJS greeting shows the EJS error line and leaves its text as written`() = runComposeUiTest {
     val messageId = Uuid.random()

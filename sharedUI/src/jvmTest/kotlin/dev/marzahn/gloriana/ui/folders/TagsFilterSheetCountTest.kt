@@ -25,6 +25,7 @@ import dev.marzahn.gloriana.logic.personas.PersonaFields
 import dev.marzahn.gloriana.logic.personas.PersonaRepository
 import dev.marzahn.gloriana.logic.storage.IdFactory
 import dev.marzahn.gloriana.logic.tags.TagRepository
+import dev.marzahn.gloriana.logic.testing.HeavyUi
 import dev.marzahn.gloriana.ui.GlorianaApp
 import dev.marzahn.gloriana.ui.navigation.Destination
 import dev.marzahn.gloriana.ui.navigation.EscapeKey
@@ -51,6 +52,7 @@ import kotlin.test.assertIs
 private const val WAIT_MILLIS = 10_000L
 
 @OptIn(ExperimentalTestApi::class, KoinExperimentalAPI::class)
+@HeavyUi
 class TagsFilterSheetCountTest {
   private fun text(key: StringResource) = runBlocking { getString(key) }
 

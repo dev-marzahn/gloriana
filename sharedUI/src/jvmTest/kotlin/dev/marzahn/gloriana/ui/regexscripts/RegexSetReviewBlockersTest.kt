@@ -27,6 +27,7 @@ import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.dp
 import dev.marzahn.gloriana.logic.regexscripts.storage.RegexSet
 import dev.marzahn.gloriana.logic.storage.UuidV7IdFactory
+import dev.marzahn.gloriana.logic.testing.HeavyUi
 import dev.marzahn.gloriana.ui.navigation.Destination
 import dev.marzahn.gloriana.ui.navigation.LocalShellNavigator
 import dev.marzahn.gloriana.ui.navigation.rememberShellNavigator
@@ -38,6 +39,7 @@ import kotlin.test.assertTrue
 import kotlin.uuid.Uuid
 
 @OptIn(ExperimentalTestApi::class)
+@HeavyUi
 class RegexSetReviewBlockersTest {
   @Test
   fun r1b1_chatPencilPushesRegexSetOntoChatsDestination() = runComposeUiTest {

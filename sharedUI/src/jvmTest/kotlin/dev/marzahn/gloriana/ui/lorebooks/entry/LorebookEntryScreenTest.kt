@@ -43,6 +43,7 @@ import dev.marzahn.gloriana.logic.lorebook.LorebookSaveResult
 import dev.marzahn.gloriana.logic.lorebook.ScanSource
 import dev.marzahn.gloriana.logic.storage.UuidV7IdFactory
 import dev.marzahn.gloriana.logic.tags.TagRepository
+import dev.marzahn.gloriana.logic.testing.HeavyUi
 import dev.marzahn.gloriana.ui.App
 import dev.marzahn.gloriana.ui.lorebooks.LorebookRoute
 import dev.marzahn.gloriana.ui.lorebooks.entryRoute
@@ -134,6 +135,7 @@ private fun everyFieldEdited(mara: Uuid) = seeded.copy(
 )
 
 @OptIn(ExperimentalTestApi::class)
+@HeavyUi
 class LorebookEntryScreenTest {
   private val backInput = BackInput()
 

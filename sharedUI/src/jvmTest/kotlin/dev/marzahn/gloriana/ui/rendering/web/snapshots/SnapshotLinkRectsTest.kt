@@ -25,6 +25,7 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
+import dev.marzahn.gloriana.logic.testing.HeavyUi
 import dev.marzahn.gloriana.ui.rendering.links.MessageLinkHost
 import dev.marzahn.gloriana.ui.rendering.pipeline.MessagePipeline
 import dev.marzahn.gloriana.ui.rendering.pipeline.RenderedMessage
@@ -64,6 +65,7 @@ class SnapshotLinkRectsTest {
     assertEquals(emptyList(), SnapshotLinkRects.parseLines("", density = 2f))
   }
 
+  @HeavyUi
   @Test
   fun tappingLinkRectOnSnapshotShowsUrlPromptWhileTapElsewhereGoesLive() = runComposeUiTest {
     val rendered = assertIs<RenderedMessage.Rendered>(

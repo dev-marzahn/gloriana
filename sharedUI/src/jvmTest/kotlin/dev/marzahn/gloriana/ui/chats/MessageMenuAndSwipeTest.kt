@@ -35,6 +35,8 @@ import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.width
 import dev.marzahn.gloriana.logic.rendering.storage.RenderingTier
+import dev.marzahn.gloriana.logic.testing.HeavyScreenshot
+import dev.marzahn.gloriana.logic.testing.HeavyUi
 import dev.marzahn.gloriana.ui.components.GlorianaIconButton
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.delete
@@ -144,6 +146,7 @@ class MessageMenuAndSwipeTest {
 
   private fun ComposeUiTest.menuItem(label: StringResource) = onNode(hasText(text(label)) and hasClickAction())
 
+  @HeavyScreenshot
   @Test
   fun `the latest reply's menu groups its nine actions with dividers and sets Delete apart in danger color`() =
     runComposeUiTest {
@@ -187,6 +190,7 @@ class MessageMenuAndSwipeTest {
       assertTrue(deletePixels.containsNear(screen.dangerColor), "expected Delete menu row to draw in dangerText")
     }
 
+  @HeavyUi
   @Test
   fun `Draw as and Recall show their helper lines without lone-word lines on a 412 dp phone`() =
     runDesktopComposeUiTest(width = PHONE_WINDOW_WIDTH_DP, height = PHONE_WINDOW_HEIGHT_DP) {
@@ -212,6 +216,7 @@ class MessageMenuAndSwipeTest {
       assertHelperLines(Res.string.message_draw_as, Res.string.draw_as_web_for_message, expectedLines = 1)
     }
 
+  @HeavyUi
   @Test
   fun `a user message's Recall helper says it takes messages back to rewrite on two balanced lines`() =
     runDesktopComposeUiTest(width = PHONE_WINDOW_WIDTH_DP, height = PHONE_WINDOW_HEIGHT_DP) {
@@ -224,6 +229,7 @@ class MessageMenuAndSwipeTest {
       )
     }
 
+  @HeavyUi
   @Test
   fun `a long press near the start edge opens the message menu inside both gutters`() =
     runDesktopComposeUiTest(width = PHONE_WINDOW_WIDTH_DP, height = PHONE_WINDOW_HEIGHT_DP) {
@@ -236,6 +242,7 @@ class MessageMenuAndSwipeTest {
       assertTrue(startBounds.right <= maxRight, "expected right <= $maxRight, was ${startBounds.right}")
     }
 
+  @HeavyUi
   @Test
   fun `a long press near the end edge opens the message menu inside both gutters`() =
     runDesktopComposeUiTest(width = PHONE_WINDOW_WIDTH_DP, height = PHONE_WINDOW_HEIGHT_DP) {
@@ -268,6 +275,7 @@ class MessageMenuAndSwipeTest {
     }
   }
 
+  @HeavyScreenshot
   @Test
   fun `on the latest reply's last Swipe Next shows New Swipe with add and elsewhere keeps chevron right`() {
     val addPixels = renderRowIcon(Res.drawable.ic_add, enabled = true)
@@ -300,6 +308,7 @@ class MessageMenuAndSwipeTest {
     }
   }
 
+  @HeavyUi
   @Test
   fun `the last reply's action row spaces Swipe controls and More 8 dp apart with 48 dp touch targets on compact`() =
     runComposeUiTest {
@@ -352,6 +361,7 @@ class MessageMenuAndSwipeTest {
       menuItem(Res.string.message_copy).assertExists()
     }
 
+  @HeavyUi
   @Test
   fun `SwipeControl on its own lays out icon buttons at drawn width with 8 dp gaps and 48 dp touch targets`() =
     runComposeUiTest {

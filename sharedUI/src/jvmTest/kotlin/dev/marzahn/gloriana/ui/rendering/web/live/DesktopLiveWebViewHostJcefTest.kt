@@ -34,6 +34,8 @@ import dev.marzahn.gloriana.logic.images.AllowedWebImages
 import dev.marzahn.gloriana.logic.images.ImageFetchResult
 import dev.marzahn.gloriana.logic.images.ImageRefusalReason
 import dev.marzahn.gloriana.logic.settings.JavaScriptLevel
+import dev.marzahn.gloriana.logic.testing.HeavyE2e
+import dev.marzahn.gloriana.logic.testing.JCEF_LIVE_TAG
 import dev.marzahn.gloriana.ui.rendering.blocks.rememberLocalBlockStates
 import dev.marzahn.gloriana.ui.rendering.links.MessageLinkHost
 import dev.marzahn.gloriana.ui.rendering.pipeline.MessagePipeline
@@ -84,7 +86,8 @@ private val DEVTOOLS_TIMEOUT = 5.seconds
 private const val WAIT_TIMEOUT_MS = 15_000L
 
 @OptIn(ExperimentalTestApi::class)
-@Tag("jcef-live")
+@HeavyE2e
+@Tag(JCEF_LIVE_TAG)
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 class DesktopLiveWebViewHostJcefTest {
   private val refusingFetcher: suspend (String, AllowedWebImages) -> ImageFetchResult = { _, _ ->

@@ -11,6 +11,7 @@ import dev.marzahn.gloriana.logic.janitor.JanitorHostPolicy
 import dev.marzahn.gloriana.logic.janitor.JanitorSession
 import dev.marzahn.gloriana.logic.janitor.signin.JanitorSignInResult
 import dev.marzahn.gloriana.logic.janitor.signin.JanitorSignInRetryPolicy
+import dev.marzahn.gloriana.logic.testing.HeavyUi
 import dev.marzahn.gloriana.ui.rendering.web.DesktopJcefConfig
 import dev.marzahn.gloriana.ui.rendering.web.DesktopJcefProfile
 import kotlinx.coroutines.Dispatchers
@@ -394,6 +395,7 @@ class DesktopJanitorSignInSessionTest {
   }
 
   @OptIn(ExperimentalTestApi::class)
+  @HeavyUi
   @Test
   fun webViewHostInvokesRunnerPerAttemptAndReportsResultOnce() = runComposeUiTest {
     val calls = mutableListOf<Pair<String, String>>()

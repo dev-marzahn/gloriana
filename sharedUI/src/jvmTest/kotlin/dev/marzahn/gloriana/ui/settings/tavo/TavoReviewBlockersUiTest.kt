@@ -24,6 +24,7 @@ import dev.marzahn.gloriana.logic.presets.PresetSummary
 import dev.marzahn.gloriana.logic.storage.GlorianaDatabase
 import dev.marzahn.gloriana.logic.storage.MoveResult
 import dev.marzahn.gloriana.logic.importing.ImportTaskState
+import dev.marzahn.gloriana.logic.testing.HeavyUi
 import dev.marzahn.gloriana.ui.App
 import dev.marzahn.gloriana.ui.characters.CharacterImports
 import dev.marzahn.gloriana.ui.characters.FailedFile
@@ -91,6 +92,7 @@ class TavoReviewBlockersUiTest {
     )
   }
 
+  @HeavyUi
   @Test
   fun r1B1RunningPresetImportBlocksTavoAndShowsDisabledReason() = LiveLibrary.use { library ->
     val releasePreset = CountDownLatch(1)
@@ -121,6 +123,7 @@ class TavoReviewBlockersUiTest {
     }
   }
 
+  @HeavyUi
   @Test
   fun r2B1RunningCharacterImportDisablesTavoRowInSettings() = LiveLibrary.use { library ->
     val releaseChar = CountDownLatch(1)
@@ -151,6 +154,7 @@ class TavoReviewBlockersUiTest {
     }
   }
 
+  @HeavyUi
   @Test
   fun r2B1RunningTavoImportDisablesEmptyPresetsAndLibraryCreateSheet() = LiveLibrary.use { library ->
     val releaseTavo = CountDownLatch(1)
@@ -213,6 +217,7 @@ class TavoReviewBlockersUiTest {
     }
   }
 
+  @HeavyUi
   @Test
   fun failureNoteAndImportNoteCardDisableChooseButtonsWithHint() {
     runComposeUiTest {

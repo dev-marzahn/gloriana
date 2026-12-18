@@ -29,6 +29,7 @@ import dev.marzahn.gloriana.logic.files.OpenedFile
 import dev.marzahn.gloriana.logic.files.PickedFile
 import dev.marzahn.gloriana.logic.personas.PersonaFields
 import dev.marzahn.gloriana.logic.storage.UuidV7IdFactory
+import dev.marzahn.gloriana.logic.testing.HeavyUi
 import dev.marzahn.gloriana.ui.App
 import dev.marzahn.gloriana.ui.components.HasAvatarImage
 import dev.marzahn.gloriana.ui.files.FilePicker
@@ -74,6 +75,7 @@ private val COMPACT_WIDTH = 400.dp
 private val WINDOW_HEIGHT = 900.dp
 
 @OptIn(ExperimentalTestApi::class)
+@HeavyUi
 class PersonaAvatarTest {
   private val backInput = BackInput()
   private val files = TempAvatarFiles()

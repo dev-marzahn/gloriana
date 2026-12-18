@@ -1,0 +1,41 @@
+name: canary
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    paths:
+      - ".github/workflows/canary.yml"
+      - ".github/workflows/package-apps.yml"
+      - ".github/workflows/publish-release.yml"
+      - ".github/actions/setup/**"
+      - ".github/scripts/**"
+      - "androidApp/build.gradle.kts"
+      - "desktopApp/build.gradle.kts"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: canary-${{ github.event_name == 'pull_request' && github.ref || 'main' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  package:
+    permissions:
+      contents: read
+    uses: ./.github/workflows/package-apps.yml
+    with:
+      channel: canary
+      release_build: ${{ github.event_name == 'push' }}
+    secrets: inherit
+
+  publish:
+    needs: [package]
+    if: github.event_name == 'push'
+    permissions:
+      contents: write
+    uses: ./.github/workflows/publish-release.yml
+    with:
+      channel: canary
+      version: ${{ needs.package.outputs.version }}

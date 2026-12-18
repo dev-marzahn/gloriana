@@ -9,6 +9,7 @@ import androidx.compose.ui.text.font.FontListFontFamily
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import dev.marzahn.gloriana.logic.testing.HeavyUi
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -31,6 +32,7 @@ class LookTypeTest {
     return fonts
   }
 
+  @HeavyUi
   @Test
   fun everyStyleAsksForAFaceTheAppBundles() {
     val fonts = bundledFonts()

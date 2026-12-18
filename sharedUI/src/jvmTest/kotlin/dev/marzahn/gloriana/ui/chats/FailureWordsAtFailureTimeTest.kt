@@ -29,6 +29,7 @@ import dev.marzahn.gloriana.logic.generation.ReplyStartResult
 import dev.marzahn.gloriana.logic.generation.ReplyWriter
 import dev.marzahn.gloriana.logic.summary.SummaryFailure
 import dev.marzahn.gloriana.logic.summary.SummaryFailureOccurrence
+import dev.marzahn.gloriana.logic.testing.HeavyUi
 import dev.marzahn.gloriana.ui.GlorianaApp
 import dev.marzahn.gloriana.ui.contextlog.ContextLogRoute
 import dev.marzahn.gloriana.ui.contextlog.LogOpenedFrom
@@ -72,6 +73,7 @@ private const val INITIAL_CONNECTION = "Home box"
 private const val UPDATED_CONNECTION = "Work box"
 
 @OptIn(ExperimentalTestApi::class, KoinExperimentalAPI::class)
+@HeavyUi
 class FailureWordsAtFailureTimeTest {
   private fun text(resource: StringResource, vararg args: Any) = runBlocking { getString(resource, *args) }
 

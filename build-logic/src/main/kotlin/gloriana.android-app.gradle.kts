@@ -60,3 +60,20 @@ dependencies {
 }
 
 runTestsOnJUnitPlatform(configurations.testImplementation, configurations.testRuntimeOnly)
+
+tasks.named { it == "testDebugUnitTest" }.configureEach {
+  (this as Test).useJUnitPlatform {
+    excludeTags(TestTiers.HEAVY_TAG, TestTiers.JCEF_LIVE_TAG)
+  }
+}
+
+private val androidFastTest = tasks.register(TestTiers.FAST_TEST_TASK) {
+  group = "verification"
+  description = "Runs the fast-tier Android unit tests."
+  dependsOn("testDebugUnitTest")
+}
+
+registerFastCheckTask(
+  fastTest = androidFastTest,
+  extraDeps = listOf("compileDebugKotlin"),
+)

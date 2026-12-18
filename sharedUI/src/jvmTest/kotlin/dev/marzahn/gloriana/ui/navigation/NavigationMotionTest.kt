@@ -46,6 +46,7 @@ import androidx.navigation3.runtime.NavEntry
 import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.rememberDecoratedNavEntries
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
+import dev.marzahn.gloriana.logic.testing.HeavyUi
 import dev.marzahn.gloriana.ui.chats.ChatRoute
 import dev.marzahn.gloriana.ui.components.Avatar
 import dev.marzahn.gloriana.ui.components.AvatarSize
@@ -125,6 +126,7 @@ class NavigationMotionSpecTest {
     assertEquals(1600f, effects.stiffness, 0.001f)
   }
 
+  @HeavyUi
   @Test
   fun themeProvidesExpressiveMotionScheme() = runComposeUiTest {
     lateinit var scheme: MotionScheme
@@ -219,6 +221,7 @@ class NavigationMotionSpecTest {
     }
   }
 
+  @HeavyUi
   @Test
   fun morphingRoundedShapeInterpolatesRadiusByCurrentSide() = runComposeUiTest {
     val density = Density(1f)
@@ -326,6 +329,7 @@ class NavigationMotionSpecTest {
 }
 
 @OptIn(ExperimentalTestApi::class)
+@HeavyUi
 class NavigationMotionTest {
   @Test
   fun nonContainerPushSlidesFullWidthInAndQuarterOutOnScreenSpring() = runComposeUiTest {

@@ -10,6 +10,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.SnapshotMutableState
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.v2.runComposeUiTest
+import dev.marzahn.gloriana.logic.testing.HeavyUi
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -49,17 +50,20 @@ class GroupPromptSaverTest {
     return restoredPrompt
   }
 
+  @HeavyUi
   @Test
   fun anOpenAddPromptSurvivesARecreatedActivity() {
     assertEquals(GroupPrompt.Add, recreated(GroupPrompt.Add))
   }
 
+  @HeavyUi
   @Test
   fun anOpenRenamePromptSurvivesARecreatedActivityWithItsGroupAndName() {
     val rename = GroupPrompt.Rename(Uuid.random(), "Jailbreak, part 2")
     assertEquals(rename, recreated(rename))
   }
 
+  @HeavyUi
   @Test
   fun noOpenPromptComesBackClosed() {
     assertNull(recreated(null))

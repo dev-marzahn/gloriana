@@ -35,6 +35,7 @@ import dev.marzahn.gloriana.logic.regexscripts.storage.ListedRegexSet
 import dev.marzahn.gloriana.logic.regexscripts.storage.RegexScript
 import dev.marzahn.gloriana.logic.regexscripts.storage.RegexSet
 import dev.marzahn.gloriana.logic.storage.UuidV7IdFactory
+import dev.marzahn.gloriana.logic.testing.HeavyUi
 import dev.marzahn.gloriana.ui.lists.Listing
 import dev.marzahn.gloriana.ui.lists.RowsShown
 import dev.marzahn.gloriana.ui.navigation.Destination
@@ -56,6 +57,7 @@ import kotlin.test.assertTrue
 private val PHONE = 400.dp
 
 @OptIn(ExperimentalTestApi::class)
+@HeavyUi
 class RegexSetScreensTest {
   @Test
   fun listShowsEmptyErrorAndPopulatedStatesAndCreateSheet() = runComposeUiTest {

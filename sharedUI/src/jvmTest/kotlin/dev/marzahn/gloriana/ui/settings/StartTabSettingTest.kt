@@ -15,6 +15,7 @@ import androidx.compose.ui.test.v2.runComposeUiTest
 import dev.marzahn.gloriana.logic.settings.StartTab
 import dev.marzahn.gloriana.logic.settings.StartTabs
 import dev.marzahn.gloriana.logic.settings.Tab
+import dev.marzahn.gloriana.logic.testing.HeavyUi
 import dev.marzahn.gloriana.ui.App
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.destination_settings
@@ -32,6 +33,7 @@ import kotlin.test.assertEquals
 private const val WAIT_MILLIS = 10_000L
 
 @OptIn(ExperimentalTestApi::class)
+@HeavyUi
 class StartTabSettingTest {
   private fun ComposeUiTest.waitFor(matcher: SemanticsMatcher) {
     waitUntil(timeoutMillis = WAIT_MILLIS) { onAllNodes(matcher).fetchSemanticsNodes().isNotEmpty() }

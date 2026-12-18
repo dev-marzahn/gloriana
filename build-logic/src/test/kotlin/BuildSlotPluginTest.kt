@@ -5,6 +5,7 @@ import org.junit.jupiter.api.io.TempDir
 import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
 
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
@@ -122,6 +123,33 @@ class BuildSlotPluginTest {
     val output = runPrintConfigFailure(cpus = "  ")
 
     assertTrue(output.contains("${BuildSlot.CPUS_ENV} must be a positive integer, got '  '"))
+  }
+
+  @Test
+  fun buildLogicBuildScriptMatchesBuildSlotRules() {
+    val script = File(requireNotNull(System.getProperty("test.build.logic.script"))).readText()
+
+    assertTrue(
+      script.contains("""providers.environmentVariable("${BuildSlot.CPUS_ENV}")"""),
+      "Expected build-logic/build.gradle.kts to read ${BuildSlot.CPUS_ENV}",
+    )
+    assertTrue(
+      script.contains("val buildSlotDefaultCpus = ${BuildSlot.DEFAULT_CPUS}"),
+      "Expected build-logic/build.gradle.kts default CPUs to match BuildSlot.DEFAULT_CPUS (${BuildSlot.DEFAULT_CPUS})",
+    )
+    val expectedError = assertFailsWith<IllegalArgumentException> { BuildSlot.parseCpus("abc") }.message
+    assertEquals("${BuildSlot.CPUS_ENV} must be a positive integer, got 'abc'", expectedError)
+    assertTrue(
+      script.contains("""${BuildSlot.CPUS_ENV} must be a positive integer, got '${'$'}raw'"""),
+      "Expected build-logic/build.gradle.kts validation message to match BuildSlot.parseCpus",
+    )
+    assertTrue(
+      script.contains(".map { cpus -> (cpus + 1) / 2 }"),
+      "Expected build-logic/build.gradle.kts fork formula to match BuildSlot.halfTheSlot",
+    )
+    for (cpus in 1..16) {
+      assertEquals((cpus + 1) / 2, BuildSlot.halfTheSlot(cpus))
+    }
   }
 
   private fun runPrintConfig(cpus: String?): Map<String, String> {

@@ -26,6 +26,7 @@ import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.width
+import dev.marzahn.gloriana.logic.testing.HeavyUi
 import dev.marzahn.gloriana.ui.components.AvatarField
 import dev.marzahn.gloriana.ui.components.AvatarSize
 import dev.marzahn.gloriana.ui.resources.Res
@@ -50,6 +51,7 @@ private val PanelContentWidth = PhoneWidth - PanelHorizontalInset * 2
 private val StackedRemoveGap = 12.dp
 
 @OptIn(ExperimentalTestApi::class)
+@HeavyUi
 class AvatarFieldTest {
   @Test
   fun removeIsIconOnlyPresentOnlyWithAvatarAndKeepsChooseOnOneRowAt360Dp() = runComposeUiTest {

@@ -5,6 +5,7 @@ import androidx.compose.ui.test.v2.runComposeUiTest
 import dev.marzahn.gloriana.logic.folders.Folder
 import dev.marzahn.gloriana.logic.folders.FolderDeletePreview
 import dev.marzahn.gloriana.logic.library.LibraryItemKind
+import dev.marzahn.gloriana.logic.testing.HeavyUi
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.folder_delete_personas_part
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
@@ -14,6 +15,7 @@ import kotlin.test.assertEquals
 import kotlin.uuid.Uuid
 
 @OptIn(ExperimentalTestApi::class)
+@HeavyUi
 class FolderDeleteWordingTest {
   private val folder = Folder(
     id = Uuid.parse("00000000-0000-0000-0000-000000000001"),

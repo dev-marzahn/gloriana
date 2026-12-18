@@ -4,6 +4,7 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.lifecycle.viewModelScope
+import dev.marzahn.gloriana.logic.testing.HeavyUi
 import dev.marzahn.gloriana.ui.characters.nameField
 import dev.marzahn.gloriana.ui.characters.openPersona
 import dev.marzahn.gloriana.ui.characters.type
@@ -17,6 +18,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 @OptIn(ExperimentalTestApi::class)
+@HeavyUi
 class LiveLibraryTest {
   @Test
   fun thePersonaPagesViewModelStopsQueryingBeforeItsDatabaseCloses() = runComposeUiTest {

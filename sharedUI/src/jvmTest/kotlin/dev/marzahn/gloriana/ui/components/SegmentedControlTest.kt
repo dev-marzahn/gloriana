@@ -30,6 +30,7 @@ import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.test.v2.runSkikoComposeUiTest
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
+import dev.marzahn.gloriana.logic.testing.HeavyUi
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import dev.marzahn.gloriana.ui.theme.LookColors
 import dev.marzahn.gloriana.ui.theme.WidthClass
@@ -48,6 +49,7 @@ class SegmentedControlTest {
   private val segments = (1..8).map { Segment(it, "Segment number $it") }
   private val kinds = listOf("Characters", "Personas", "Lorebooks", "Presets").map { Segment(it, it) }
 
+  @HeavyUi
   @Test
   fun aControlBelowTheFoldLeavesItsPageWhereItWasAndShowsItsChosenSegmentInItsOwnTrack() = runComposeUiTest {
     val page = ScrollState(0)
@@ -65,6 +67,7 @@ class SegmentedControlTest {
     assertTrue(trackScroll().value() > 0f)
   }
 
+  @HeavyUi
   @Test
   fun labelsThatFitSpreadTheTrackAcrossTheColumn() = runComposeUiTest {
     showFillingWhereItFits(kinds)
@@ -75,6 +78,7 @@ class SegmentedControlTest {
     assertEquals(0f, trackScroll().maxValue())
   }
 
+  @HeavyUi
   @Test
   fun labelsThatDoNotFitStillScrollSideways() = runComposeUiTest {
     showFillingWhereItFits(segments)
@@ -115,6 +119,7 @@ class SegmentedControlTest {
     assertEquals(71, target(103, 203, scroll = 150))
   }
 
+  @HeavyUi
   @Test
   fun switchingTabsSlidesOnePillOverEmphasizedAndKeepsTrackColourSteady() =
     runSkikoComposeUiTest(Size(400f, 120f), Density(1f)) {
@@ -178,6 +183,7 @@ class SegmentedControlTest {
       )
     }
 
+  @HeavyUi
   @Test
   fun scrollingSwitchMovesStripOverEmphasizedAndRetargetsMidSlide() = runComposeUiTest {
     val scroll = ScrollState(0)
@@ -215,6 +221,7 @@ class SegmentedControlTest {
     assertEquals(0, scroll.value)
   }
 
+  @HeavyUi
   @Test
   fun reducedMotionSwitchesInstantlyAndKeepsSameEndPosition() {
     data class SwitchResult(
@@ -284,6 +291,7 @@ class SegmentedControlTest {
     assertEquals(animated.spanAfterPrev, reduced.spanAfterPrev)
   }
 
+  @HeavyUi
   @Test
   fun firstShowHasChosenSegmentAndPillInPlaceOnFirstFrame() =
     runSkikoComposeUiTest(Size(300f, 120f), Density(1f)) {
@@ -310,6 +318,7 @@ class SegmentedControlTest {
       )
     }
 
+  @HeavyUi
   @Test
   fun pillHeightMatchesDrawnSegmentNotTouchTargetOnCompactWidth() =
     runSkikoComposeUiTest(Size(360f, 120f), Density(1f)) {
@@ -337,6 +346,7 @@ class SegmentedControlTest {
       )
     }
 
+  @HeavyUi
   @Test
   fun shrinkingViewportBringsChosenSegmentBackIntoView() = runComposeUiTest {
     val scroll = ScrollState(0)
@@ -357,6 +367,7 @@ class SegmentedControlTest {
     assertEquals(scroll.maxValue, scroll.value)
   }
 
+  @HeavyUi
   @Test
   fun relayoutMidSlideCompletesScrollToChosenSegment() = runComposeUiTest {
     val scroll = ScrollState(0)
@@ -385,6 +396,7 @@ class SegmentedControlTest {
     assertEquals(scroll.maxValue, scroll.value)
   }
 
+  @HeavyUi
   @Test
   fun edgePaddingStartsAndEndsTrackAtInsetWhileScrollingToTheEdge() = runComposeUiTest {
     val scroll = ScrollState(0)
@@ -424,6 +436,7 @@ class SegmentedControlTest {
     assertEquals(edgePadding, viewport.right - endTrack.right)
   }
 
+  @HeavyUi
   @Test
   fun fitIsJudgedBetweenTheEdgePaddingsNotTheFullSpan() = runComposeUiTest {
     val unpaddedScroll = ScrollState(0)
@@ -458,6 +471,7 @@ class SegmentedControlTest {
     assertTrue(paddedScroll.maxValue > 0)
   }
 
+  @HeavyUi
   @Test
   fun edgePaddedControlThatFitsFillsBetweenTheInsetsWithoutScrolling() = runComposeUiTest {
     val scroll = ScrollState(0)

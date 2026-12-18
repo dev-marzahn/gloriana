@@ -24,6 +24,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.entryProvider
+import dev.marzahn.gloriana.logic.testing.HeavyUi
 import dev.marzahn.gloriana.ui.chats.ChatsActions
 import dev.marzahn.gloriana.ui.chats.ChatsContent
 import dev.marzahn.gloriana.ui.chats.ChatsRoute
@@ -74,6 +75,7 @@ import kotlin.test.assertTrue
 private val WindowHeight = 700.dp
 
 @OptIn(ExperimentalTestApi::class)
+@HeavyUi
 class ShellTest {
   private data object Pushed : NavKey
 

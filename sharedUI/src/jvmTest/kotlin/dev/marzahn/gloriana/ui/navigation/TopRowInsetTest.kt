@@ -30,6 +30,7 @@ import androidx.compose.ui.unit.height
 import dev.marzahn.gloriana.logic.shortcuts.ShortcutButton
 import dev.marzahn.gloriana.logic.shortcuts.ShortcutFields
 import dev.marzahn.gloriana.logic.tavo.TavoBackupImportReport
+import dev.marzahn.gloriana.logic.testing.HeavyUi
 import dev.marzahn.gloriana.ui.characters.CharacterContent
 import dev.marzahn.gloriana.ui.characters.PageActions
 import dev.marzahn.gloriana.ui.characters.newPage
@@ -115,6 +116,7 @@ private val ControlCentreOffset = (TopRowMinHeight - DrawnControlHeight) / 2
 private val ChatHeaderExpandedHeight = 56.dp
 
 @OptIn(ExperimentalTestApi::class)
+@HeavyUi
 class TopRowInsetTest {
   private val idleBlock = EmptyBlock(
     icon = Res.drawable.ic_info_20,

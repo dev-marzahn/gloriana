@@ -28,6 +28,7 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import dev.marzahn.gloriana.logic.testing.HeavyUi
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import dev.marzahn.gloriana.ui.theme.WidthClass
 import kotlinx.coroutines.CompletableDeferred
@@ -45,6 +46,7 @@ private const val FOOTER_LABEL = "Pinned footer"
 
 @OptIn(ExperimentalTestApi::class, ExperimentalMaterial3Api::class)
 class SheetsTest {
+  @HeavyUi
   @Test
   fun defaultSheetOpensExpandedAndDismissesDirectly() =
     runSkikoComposeUiTest(Size(SheetPhoneWidth.value, SheetPhoneViewportHeight.value), Density(1f)) {
@@ -71,6 +73,7 @@ class SheetsTest {
       assertTrue(dismissed, "Default sheet should dismiss directly without a partial stop")
     }
 
+  @HeavyUi
   @Test
   fun partiallyExpandedSheetStartsHalfOpenExpandsCollapsesAndDismisses() =
     runSkikoComposeUiTest(Size(SheetPhoneWidth.value, SheetPhoneViewportHeight.value), Density(1f)) {
@@ -158,6 +161,7 @@ class SheetsTest {
     assertEquals(PartialOpeningPhase.Settled, state.phase)
   }
 
+  @HeavyUi
   @Test
   fun draggingSheetDuringOpeningFramesStillAllowsFullExpansion() =
     runSkikoComposeUiTest(Size(SheetPhoneWidth.value, SheetPhoneViewportHeight.value), Density(1f)) {
@@ -188,6 +192,7 @@ class SheetsTest {
       onNodeWithText(TOP_LABEL).assertExpandedIn(SheetPhoneViewportHeight)
     }
 
+  @HeavyUi
   @Test
   fun heldPartialSheetKeepsSteadyTopWhenContentGrowsAndShrinks() =
     runSkikoComposeUiTest(Size(SheetPhoneWidth.value, SheetPhoneViewportHeight.value), Density(1f)) {

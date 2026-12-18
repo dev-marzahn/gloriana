@@ -6,6 +6,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.dp
 import dev.marzahn.gloriana.logic.connection.api.ModelApiError
+import dev.marzahn.gloriana.logic.testing.HeavyUi
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.host_said
 import dev.marzahn.gloriana.ui.resources.host_said_closed
@@ -25,6 +26,7 @@ private val Phone = 400.dp
 private const val HTML_PAGE = "<!DOCTYPE html><html><body><h1>502 Bad Gateway</h1></body></html>"
 
 @OptIn(ExperimentalTestApi::class)
+@HeavyUi
 class TestResultTest {
   @Test
   fun everyTestErrorQuotingTheHostsReplyExposesTheWholeQuoteToScreenReaders() = quotingErrors.forEach { error ->

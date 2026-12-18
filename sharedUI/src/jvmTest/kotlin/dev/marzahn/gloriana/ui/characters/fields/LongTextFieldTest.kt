@@ -18,6 +18,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.text.AnnotatedString
+import dev.marzahn.gloriana.logic.testing.HeavyUi
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import dev.marzahn.gloriana.ui.theme.WidthClass
 import kotlin.test.Test
@@ -27,6 +28,7 @@ private const val LABEL = "Scenario"
 private const val WRITTEN = "A **ball** at the palace."
 
 @OptIn(ExperimentalTestApi::class)
+@HeavyUi
 class LongTextFieldTest {
   private val renderedField = hasContentDescription(LABEL) and
     SemanticsMatcher.expectValue(SemanticsProperties.EditableText, AnnotatedString(WRITTEN)) and
