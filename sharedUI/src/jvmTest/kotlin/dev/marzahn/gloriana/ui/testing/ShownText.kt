@@ -1,11 +1,14 @@
 package dev.marzahn.gloriana.ui.testing
 
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.text.TextLayoutResult
 import dev.marzahn.gloriana.ui.components.UnheardCopy
 import kotlinx.coroutines.runBlocking
 import org.jetbrains.compose.resources.StringResource
@@ -27,3 +30,12 @@ fun ComposeUiTest.allRenderedTexts(): List<String> =
 
 fun hasUnheardCopy(copy: String): SemanticsMatcher =
   SemanticsMatcher("UnheardCopy == '$copy'") { it.config.getOrNull(UnheardCopy)?.text == copy }
+
+@OptIn(ExperimentalTestApi::class)
+fun ComposeUiTest.textLayoutOf(text: String): TextLayoutResult {
+  val layouts = mutableListOf<TextLayoutResult>()
+  val node = onAllNodes(hasText(text), useUnmergedTree = true).onFirst().fetchSemanticsNode()
+  val invoked = node.config.getOrNull(SemanticsActions.GetTextLayoutResult)?.action?.invoke(layouts) == true
+  check(invoked) { "No text layout result for \"$text\"" }
+  return layouts.single()
+}

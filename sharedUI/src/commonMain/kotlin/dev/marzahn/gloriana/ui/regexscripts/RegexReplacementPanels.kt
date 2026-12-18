@@ -16,7 +16,6 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import dev.marzahn.gloriana.logic.regexscripts.FindRegexProblem
 import dev.marzahn.gloriana.logic.regexscripts.RegexPlacement
@@ -110,7 +109,7 @@ private fun ReplacementNameRow(
       Modifier.fillMaxWidth().focusRequester(nameFocus),
       enabled = enabled,
       error = error,
-      keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Next),
+      keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
     )
   }
 }

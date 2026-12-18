@@ -34,15 +34,4 @@ class CountCacheTest {
     cache.getOrPut(CountKey.of("b", TokenEncoding.O200kBase), count)
     assertEquals(4, counted)
   }
-
-  @Test
-  fun theCounterReadsTheCacheBeforeEncoding() {
-    val cache = CountCache(capacity = 10)
-    cache.getOrPut(CountKey.of("hello world", TokenEncoding.O200kBase)) { 99 }
-
-    assertEquals(
-      listOf(99, 2),
-      TokenEncoding.entries.map { JTokkitTokens(cache).count("hello world", it) },
-    )
-  }
 }

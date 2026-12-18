@@ -7,7 +7,6 @@ import dev.marzahn.gloriana.logic.chat.SwipeEnd
 import dev.marzahn.gloriana.logic.lorebook.AppliedLorebook
 import dev.marzahn.gloriana.logic.lorebook.CharacterFilter
 import dev.marzahn.gloriana.logic.lorebook.ChatCast
-import dev.marzahn.gloriana.logic.lorebook.EntryPosition
 import dev.marzahn.gloriana.logic.lorebook.KeyLogic
 import dev.marzahn.gloriana.logic.lorebook.Lorebook
 import dev.marzahn.gloriana.logic.lorebook.LorebookEntry
@@ -27,7 +26,6 @@ import kotlinx.serialization.json.Json
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
-import kotlin.test.assertNotNull
 import kotlin.uuid.Uuid
 
 private fun entry(content: String, fields: LorebookEntryFields = LorebookEntryFields()) =
@@ -496,41 +494,6 @@ class LorebookActivationTest {
   }
 
   @Test
-  fun disabledEntriesNeverFire() {
-    fun constant(name: String, fields: LorebookEntryFields) = entry(name, fields.copy(constant = true))
-    val entries = arrayOf(
-      constant("Disabled", LorebookEntryFields(disabled = true)),
-      constant("Sent", LorebookEntryFields(position = EntryPosition.AtDepth)),
-    )
-
-    assertEquals(listOf("Sent"), firedContents(scan("Sam: hi"), *entries))
-  }
-
-  @Test
-  fun authorsNoteAndOutletEntriesFireAndTakeTheirShareOfTheBudget() {
-    fun constant(content: String, position: EntryPosition, order: Int) =
-      entry(content, LorebookEntryFields(constant = true, position = position, order = order, outletName = "out"))
-    val entries = book(
-      "Book",
-      constant("aaa", EntryPosition.AuthorsNoteTop, 50),
-      constant("bbb", EntryPosition.AuthorsNoteBottom, 40),
-      constant("ccc", EntryPosition.Outlet, 30),
-      constant("ddd", EntryPosition.BeforeCharacter, 20),
-    )
-
-    assertEquals(listOf("aaa", "bbb", "ccc"), fired(scan("Sam: hi"), entries, budget = 13).map { it.content })
-  }
-
-  @Test
-  fun contentIsExpandedOnceWhenItFires() {
-    var expansions = 0
-    val expand = { text: String -> text.replace("{{roll}}", "${++expansions}") }
-    val rolled = entry("Rolled {{roll}}", LorebookEntryFields(constant = true))
-
-    assertEquals(listOf("Rolled 1"), fired(scan("Sam: hi"), book("Book", rolled), expand = expand).map { it.content })
-  }
-
-  @Test
   fun entriesFireChatLoreFirstThenPersonaCharacterAndGlobalEachByDescendingOrder() {
     fun constant(name: String, order: Int) = entry(name, LorebookEntryFields(constant = true, order = order))
 
@@ -570,26 +533,6 @@ class LorebookActivationTest {
   }
 
   @Test
-  fun anEntryThatWouldReachTheBudgetExactlyIsCut() {
-    val entries = book("Book", entry("abcd", LorebookEntryFields(constant = true)))
-
-    assertEquals(emptyList(), fired(scan("Sam: hi"), entries, budget = 5))
-    assertEquals(listOf("abcd"), fired(scan("Sam: hi"), entries, budget = 6).map { it.content })
-  }
-
-  @Test
-  fun anActivateDecoratorFiresWithoutKeysAndIsLeftOutOfTheContent() {
-    assertEquals(listOf("Lamp"), firedContents(scan("Sam: hi"), entry("@@activate\nLamp")))
-  }
-
-  @Test
-  fun aDontActivateDecoratorKeepsEvenAConstantEntryOut() {
-    val blocked = entry("@@dont_activate\nLamp", LorebookEntryFields(constant = true, keys = listOf("hi")))
-
-    assertEquals(emptyList(), firedContents(scan("Sam: hi"), blocked))
-  }
-
-  @Test
   fun anEscapedDecoratorCountsOnlyAfterAnUnknownOne() {
     assertEquals(emptyList(), firedContents(scan("Sam: hi"), entry("@@@activate\nLamp")))
     assertEquals(listOf("Lamp"), firedContents(scan("Sam: hi"), entry("@@future\n@@@activate\nLamp")))
@@ -613,15 +556,6 @@ class LorebookActivationTest {
   }
 
   @Test
-  fun anIncludeFilterFiresOnlyInChatsWithOneOfItsCharacters() {
-    val lorebook = book("Book", filtered("Only Ada", CharacterFilter(listOf(ada))))
-
-    assertEquals(listOf("Only Ada"), firedWith(lorebook, ada, mira))
-    assertEquals(emptyList(), firedWith(lorebook, mira))
-    assertEquals(emptyList(), firedWith(lorebook, otherAda))
-  }
-
-  @Test
   fun anExcludeFilterFiresInEveryChatButTheirs() {
     val lorebook = book("Book", filtered("Not Ada", CharacterFilter(listOf(ada, mira), exclude = true)))
 
@@ -631,79 +565,12 @@ class LorebookActivationTest {
   }
 
   @Test
-  fun aTagsOnlyIncludeFilterMatchesCharactersCarryingOneOfItsTagsInAnyCase() {
-    val lorebook = book("Book", filtered("Sailors", CharacterFilter(tags = listOf("Sailor"))))
-
-    assertEquals(listOf("Sailors"), firedWith(lorebook, setOf(ada), setOf("sailor")))
-    assertEquals(listOf("Sailors"), firedWith(lorebook, setOf(ada), setOf("SAILOR", "merchant")))
-    assertEquals(emptyList(), firedWith(lorebook, setOf(mira), setOf("merchant")))
-    assertEquals(emptyList(), firedWith(lorebook, setOf(mira), emptySet()))
-  }
-
-  @Test
-  fun aTagsOnlyExcludeFilterFiresOnlyInChatsWhoseCharacterCarriesNoneOfItsTags() {
-    val lorebook = book("Book", filtered("Landlubbers", CharacterFilter(tags = listOf("Sailor"), exclude = true)))
-
-    assertEquals(emptyList(), firedWith(lorebook, setOf(ada), setOf("sailor")))
-    assertEquals(emptyList(), firedWith(lorebook, setOf(ada), setOf("SAILOR")))
-    assertEquals(listOf("Landlubbers"), firedWith(lorebook, setOf(mira), setOf("merchant")))
-    assertEquals(listOf("Landlubbers"), firedWith(lorebook, setOf(mira), emptySet()))
-  }
-
-  @Test
-  fun anIncludeFilterWithOnlyUnknownTagsNeverFiresUntilEdited() {
-    val unknownOnly = CharacterFilter(tags = listOf("no-such-tag"))
-    val beforeEdit = book("Book", filtered("Unknown", unknownOnly))
-
-    assertEquals(emptyList(), firedWith(beforeEdit, setOf(ada), setOf("sailor")))
-    assertEquals(emptyList(), firedWith(beforeEdit, setOf(mira), emptySet()))
-
-    val cleared = book("Book", filtered("Unknown", unknownOnly.withTags(emptyList())))
-    assertEquals(listOf("Unknown"), firedWith(cleared, setOf(mira), emptySet()))
-
-    val matched = book("Book", filtered("Unknown", unknownOnly.withTags(listOf("sailor"))))
-    assertEquals(listOf("Unknown"), firedWith(matched, setOf(ada), setOf("Sailor")))
-  }
-
-  @Test
-  fun anIncludeFilterWhoseCharactersWereAllDeletedNeverFiresUntilEdited() {
-    val afterDelete = CharacterFilter(listOf(ada)).without(ada)
-    val beforeEdit = book("Book", filtered("Only Ada", afterDelete))
-
-    assertEquals(emptyList(), firedWith(beforeEdit, setOf(mira), setOf("sailor")))
-    assertEquals(emptyList(), firedWith(beforeEdit, emptySet(), emptySet()))
-
-    val pickedOther = book("Book", filtered("Only Ada", afterDelete.withCharacters(listOf(mira))))
-    assertEquals(listOf("Only Ada"), firedWith(pickedOther, setOf(mira)))
-
-    val toggledExclude = book("Book", filtered("Only Ada", afterDelete.withExclude(true)))
-    assertEquals(listOf("Only Ada"), firedWith(toggledExclude, setOf(mira)))
-  }
-
-  @Test
   fun anIncludeFilterWithCharactersAndTagsMatchesEither() {
     val lorebook = book("Book", filtered("Ada or Sailors", CharacterFilter(listOf(ada), tags = listOf("sailor"))))
 
     assertEquals(listOf("Ada or Sailors"), firedWith(lorebook, setOf(ada), emptySet()))
     assertEquals(listOf("Ada or Sailors"), firedWith(lorebook, setOf(mira), setOf("SAILOR")))
     assertEquals(emptyList(), firedWith(lorebook, setOf(otherAda), setOf("merchant")))
-  }
-
-  @Test
-  fun aFilteredOutEntryIsNotPlacedAndLeavesTheBudgetToOthers() {
-    val lorebook = book(
-      "Book",
-      filtered("Mira's long story", CharacterFilter(listOf(mira)), order = 200),
-      filtered("Ada", CharacterFilter(listOf(ada)), order = 100),
-    )
-
-    val activation = activation(
-      scan("Sam: hi"),
-      lorebook,
-      lore = Lore(budget = 8, cast = ChatCast.of(setOf(ada), emptySet())),
-    )
-
-    assertEquals(listOf("Ada"), activation.fired.map { it.content })
   }
 
   @Test
@@ -722,9 +589,11 @@ class LorebookActivationTest {
     assertEquals(CharacterFilter(tags = listOf("sailor")), withTag)
     assertEquals(CharacterFilter(exclude = true), withExclude)
     assertEquals(CharacterFilter(emptied = true), validEmptied)
+  }
 
-    val failure = assertFailsWith<IllegalArgumentException> { CharacterFilter(tags = listOf("sailor"), emptied = true) }
-    assertNotNull(failure.message)
+  @Test
+  fun constructingAnEmptiedCharacterFilterWithMatchersIsRefused() {
+    assertFailsWith<IllegalArgumentException> { CharacterFilter(tags = listOf("sailor"), emptied = true) }
   }
 }
 

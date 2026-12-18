@@ -10,4 +10,6 @@ internal val Project.catalog: VersionCatalog
 
 internal fun VersionCatalog.sdkLevel(alias: String): Int = findVersion(alias).get().requiredVersion.toInt()
 
+internal fun VersionCatalog.version(alias: String): String = findVersion(alias).get().requiredVersion
+
 internal fun VersionCatalog.library(alias: String): Provider<MinimalExternalModuleDependency> = findLibrary(alias).get()

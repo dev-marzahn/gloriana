@@ -1,6 +1,10 @@
 package dev.marzahn.gloriana.ui.testing
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.lifecycle.ViewModelStore
+import androidx.lifecycle.ViewModelStoreOwner
+import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import androidx.room.execSQL
 import androidx.room.useWriterConnection
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
@@ -53,10 +57,10 @@ import dev.marzahn.gloriana.logic.presets.PresetSummary
 import dev.marzahn.gloriana.logic.storage.ChatSetting
 import dev.marzahn.gloriana.logic.storage.ChatsUsing
 import dev.marzahn.gloriana.logic.storage.GlorianaDatabase
+import dev.marzahn.gloriana.logic.storage.IdFactory
 import dev.marzahn.gloriana.logic.storage.SummaryConnectionChoice
 import dev.marzahn.gloriana.logic.summary.SummarySettingsStore
 import dev.marzahn.gloriana.logic.storage.UpdatedAtClock
-import dev.marzahn.gloriana.logic.storage.UuidV7IdFactory
 import dev.marzahn.gloriana.logic.tasks.BackgroundNotice
 import dev.marzahn.gloriana.logic.tasks.KeepAlive
 import dev.marzahn.gloriana.logic.tasks.KeepAliveLosses
@@ -103,6 +107,7 @@ import kotlin.io.path.name
 import kotlin.io.path.writeText
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
+import kotlin.uuid.ExperimentalUuidApi
 import kotlin.uuid.Uuid
 
 private const val ONE_PROMPT_PRESET =
@@ -233,7 +238,13 @@ class LiveLibrary private constructor(
 
   private val deviceKeysetFile: Path get() = deviceKeysetFileIn(directory)
 
-  val writes = WriteGate()
+  private val clock = MonotonicClock()
+
+  val writes = WriteGate(clock)
+
+  private val viewModelStoreOwner = object : ViewModelStoreOwner {
+    override val viewModelStore = ViewModelStore()
+  }
 
   private lateinit var queries: QueryThreads
 
@@ -257,7 +268,7 @@ class LiveLibrary private constructor(
 
   fun createdPersona(name: String, label: String = ""): Persona = runBlocking {
     val result = personaRepository.create(
-      UuidV7IdFactory.newId(),
+      koin.get<IdFactory>().newId(),
       PersonaFields(name = name, personaLabel = label),
       folderId = null,
     )
@@ -273,7 +284,9 @@ class LiveLibrary private constructor(
 
   @Composable
   fun Show(content: @Composable () -> Unit) {
-    KoinIsolatedContext(application, content)
+    CompositionLocalProvider(LocalViewModelStoreOwner provides viewModelStoreOwner) {
+      KoinIsolatedContext(application, content)
+    }
   }
 
   fun created(
@@ -370,6 +383,7 @@ class LiveLibrary private constructor(
   }
 
   private fun stopApplication() {
+    viewModelStoreOwner.viewModelStore.clear()
     application.koin.get<ApplicationScope>().stopBeforeItsDatabaseCloses()
     queries.finishRunningQueries()
     application.koin.get<GlorianaDatabase>().close()
@@ -377,6 +391,7 @@ class LiveLibrary private constructor(
     application.close()
   }
 
+  @OptIn(ExperimentalUuidApi::class)
   private fun startApplication(): KoinApplication {
     queries = QueryThreads()
     val platform = module {
@@ -390,6 +405,7 @@ class LiveLibrary private constructor(
       single<Faults> { Faults(::failArmedWrite) }
       single<ChatsUsing> { chatsUsing }
       single { UpdatedAtClock(writes) }
+      single<IdFactory> { IdFactory { Uuid.generateV7NonMonotonicAt(clock.now()) } }
       single<KeepAlive> { HeldInProcess }
       single<LocalNetworkAccess> { OpenLocalNetwork }
       single<SummaryConnectionChoice> {

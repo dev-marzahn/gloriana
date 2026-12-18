@@ -1,28 +1,23 @@
 package dev.marzahn.gloriana.logic.tokens
 
+import io.kotest.property.Arb
+import io.kotest.property.arbitrary.bind
+import io.kotest.property.arbitrary.choice
+import io.kotest.property.arbitrary.double
+import io.kotest.property.arbitrary.int
+import io.kotest.property.arbitrary.long
+import io.kotest.property.arbitrary.of
+import io.kotest.property.checkAll
+import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
-
-private const val REPLIES = 100
-private const val UNSCALED_PROMPT_TOKENS = 100
+import kotlin.test.assertTrue
 
 internal fun estimate(tokens: Int) = TokenCount(tokens, CountKind.Estimate)
 
 class TokenFactorTest {
-  @Test
-  fun theFactorSettlesWhereTheEstimateEqualsTheReportedCount() {
-    val unscaled = 100
-    val reported = 150
-    var factor = TokenFactor.Neutral
-    repeat(200) {
-      val estimated = (factor.value * unscaled).toInt()
-      factor = factor.calibrated(reported = reported.toLong(), sent = estimate(estimated))
-    }
-
-    assertEquals(reported, (factor.value * unscaled).toInt())
-    assertEquals(factor, factor.calibrated(reported = reported.toLong(), sent = estimate(reported)))
-  }
+  private val validFactor = Arb.double(TokenFactor.Bounds.start, TokenFactor.Bounds.endInclusive, includeNaNs = false)
 
   @Test
   fun anExactCountLeavesTheFactor() {
@@ -38,59 +33,67 @@ class TokenFactorTest {
   }
 
   @Test
-  fun aReplyWithoutBothCountsLeavesTheFactor() {
-    val factor = TokenFactor.of(1.3)
-
-    assertEquals(factor, factor.calibrated(reported = 0, sent = estimate(100)))
-    assertEquals(factor, factor.calibrated(reported = 100, sent = estimate(0)))
-    assertEquals(factor, factor.calibrated(reported = -5, sent = estimate(100)))
-  }
-
-  private fun afterRepliesFromAHostReportingAlways(reported: Long): TokenFactor {
-    var factor = TokenFactor.Neutral
-    repeat(REPLIES) {
-      val sent = estimate((factor.value * UNSCALED_PROMPT_TOKENS).toInt())
-      factor = factor.calibrated(reported = reported, sent = sent)
+  fun aReplyWithoutBothCountsLeavesTheFactor() = runTest {
+    val nonPositiveLong = Arb.choice(Arb.of(0L), Arb.long(-1_000L..-1L))
+    val nonPositiveInt = Arb.choice(Arb.of(0), Arb.int(-1_000..-1))
+    val missingCount = Arb.choice(
+      Arb.bind(nonPositiveLong, Arb.int(1..10_000), ::Pair),
+      Arb.bind(Arb.long(1L..10_000L), nonPositiveInt, ::Pair),
+      Arb.bind(nonPositiveLong, nonPositiveInt, ::Pair),
+    )
+    checkAll(100, validFactor, missingCount) { value, (reported, sent) ->
+      val factor = TokenFactor.of(value)
+      assertEquals(factor, factor.calibrated(reported = reported, sent = estimate(sent)))
     }
-    return factor
   }
 
   @Test
-  fun aHostReportingTooFewTokensCannotPushTheFactorBelowItsBound() {
-    assertEquals(TokenFactor.Bounds.start, afterRepliesFromAHostReportingAlways(reported = 10).value)
-  }
-
-  @Test
-  fun aHostReportingTooManyTokensCannotPushTheFactorAboveItsBound() {
-    assertEquals(TokenFactor.Bounds.endInclusive, afterRepliesFromAHostReportingAlways(reported = 100_000).value)
-  }
-
-  @Test
-  fun aHugeReportClampsTheFactorToItsUpperBound() {
-    val factor = TokenFactor.of(1.3)
-
+  fun calibrationAlwaysStaysWithinBounds() = runTest {
+    checkAll(100, validFactor, Arb.long(1L..Long.MAX_VALUE), Arb.int(1..100_000)) { value, reported, sent ->
+      val calibrated = TokenFactor.of(value).calibrated(reported = reported, sent = estimate(sent))
+      assertTrue(calibrated.value in TokenFactor.Bounds, "$calibrated out of bounds")
+    }
     assertEquals(
       TokenFactor.Bounds.endInclusive,
-      factor.calibrated(reported = Long.MAX_VALUE, sent = estimate(1)).value,
+      TokenFactor.of(1.3).calibrated(reported = Long.MAX_VALUE, sent = estimate(1)).value,
+    )
+    assertEquals(
+      TokenFactor.Bounds.start,
+      TokenFactor.of(TokenFactor.Bounds.start).calibrated(reported = 1, sent = estimate(10_000)).value,
     )
   }
 
   @Test
-  fun aStoredValueThatIsNoFactorReadsAsNeutral() {
-    val unusable = listOf(0.0, -1.0, Double.NaN, Double.POSITIVE_INFINITY)
-
-    assertEquals(unusable.map { TokenFactor.Neutral }, unusable.map(TokenFactor::stored))
+  fun aStoredValueThatIsNoFactorReadsAsNeutral() = runTest {
+    val nonPositiveOrNonFinite = Arb.choice(
+      Arb.double(-1_000.0, 0.0, includeNaNs = false),
+      Arb.of(0.0, Double.NaN, Double.POSITIVE_INFINITY, Double.NEGATIVE_INFINITY),
+    )
+    checkAll(50, nonPositiveOrNonFinite) { raw ->
+      assertEquals(TokenFactor.Neutral, TokenFactor.stored(raw))
+    }
   }
 
   @Test
-  fun aStoredFactorOutsideTheBoundsReadsAsTheNearestBound() {
-    assertEquals(TokenFactor.Bounds.start, TokenFactor.stored(0.04).value)
-    assertEquals(TokenFactor.Bounds.endInclusive, TokenFactor.stored(25.0).value)
+  fun aStoredFactorOutsideTheBoundsReadsAsTheNearestBound() = runTest {
+    val outOfBounds = Arb.choice(
+      Arb.double(1e-6, TokenFactor.Bounds.start - 1e-6, includeNaNs = false),
+      Arb.double(TokenFactor.Bounds.endInclusive + 1e-6, 1_000.0, includeNaNs = false),
+    )
+    checkAll(100, outOfBounds) { raw ->
+      val expected = if (raw < TokenFactor.Bounds.start) TokenFactor.Bounds.start else TokenFactor.Bounds.endInclusive
+      assertEquals(expected, TokenFactor.stored(raw).value)
+    }
   }
 
   @Test
-  fun aFactorIsNeverMadeFromAValueOutsideTheBounds() {
-    for (unusable in listOf(0.0, -1.0, 0.49, 4.01, Double.NaN, Double.POSITIVE_INFINITY)) {
+  fun aFactorIsNeverMadeFromAValueOutsideTheBounds() = runTest {
+    val outside = Arb.choice(
+      Arb.double(-100.0, TokenFactor.Bounds.start - 1e-6, includeNaNs = false),
+      Arb.double(TokenFactor.Bounds.endInclusive + 1e-6, 100.0, includeNaNs = false),
+      Arb.of(0.0, Double.NaN, Double.POSITIVE_INFINITY, Double.NEGATIVE_INFINITY),
+    )
+    checkAll(50, outside) { unusable ->
       assertFailsWith<IllegalArgumentException>(unusable.toString()) { TokenFactor.of(unusable) }
     }
   }

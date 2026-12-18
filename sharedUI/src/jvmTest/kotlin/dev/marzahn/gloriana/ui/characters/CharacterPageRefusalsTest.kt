@@ -37,8 +37,9 @@ import dev.marzahn.gloriana.ui.resources.reorder_move_row
 import dev.marzahn.gloriana.ui.resources.retry
 import dev.marzahn.gloriana.ui.testing.LiveLibrary
 import dev.marzahn.gloriana.ui.testing.importedCharacter
+import dev.marzahn.gloriana.ui.testing.joinChildren
+import dev.marzahn.gloriana.ui.testing.withIsolatedScope
 import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.jetbrains.compose.resources.getString
@@ -208,16 +209,16 @@ class CharacterPageRefusalsTest {
       }
     }
     val sessions = library.koin.get<CharacterSessions>()
-    val edited = runBlocking {
+    val edited = withIsolatedScope { pickScope ->
       val ada = library.importedCharacter("Ada")
       val key = EditedCharacter.Stored(ada)
-      library.koin.get<CharacterEditing>()
-        .pickAvatar(key, copyOf(library.stored(ada), CharacterLorebooks.None), slow)
+      val editing = CharacterEditing(library.koin.get(), sessions, pickScope, library.koin.get())
+      editing.pickAvatar(key, copyOf(library.stored(ada), CharacterLorebooks.None), slow)
       withTimeout(10_000L) { opened.await() }
       sessions.closed(key)
       release.complete(Unit)
       withTimeout(10_000L) { finished.await() }
-      delay(200)
+      pickScope.joinChildren()
       key
     }
 

@@ -2,6 +2,7 @@ package dev.marzahn.gloriana.ui.rendering.web
 
 import dev.marzahn.gloriana.logic.images.ImageFetcher
 import dev.marzahn.gloriana.ui.rendering.web.document.WebDocument
+import dev.marzahn.gloriana.ui.testing.awaitThreadState
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
@@ -402,7 +403,7 @@ class DesktopJcefPolicyTest {
       returned.set(true)
     }
     assertTrue(listenerRegistered.await(5, TimeUnit.SECONDS))
-    Thread.sleep(40L)
+    assertEquals(Thread.State.TIMED_WAITING, awaitThreadState(worker, Thread.State.TIMED_WAITING))
     assertFalse(returned.get())
     releaseInit.countDown()
     worker.join(5_000L)

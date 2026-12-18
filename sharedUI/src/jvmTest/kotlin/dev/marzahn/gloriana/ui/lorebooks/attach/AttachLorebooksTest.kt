@@ -27,10 +27,9 @@ import dev.marzahn.gloriana.logic.lorebook.LorebookRepository
 import dev.marzahn.gloriana.logic.lorebook.LorebookSaveResult
 import dev.marzahn.gloriana.ui.GlorianaApp
 import dev.marzahn.gloriana.ui.characters.openCharacter
+import dev.marzahn.gloriana.ui.characters.openPersona
 import dev.marzahn.gloriana.ui.characters.saveButton
-import dev.marzahn.gloriana.ui.characters.showApp
 import dev.marzahn.gloriana.ui.characters.tapOnPage
-import dev.marzahn.gloriana.ui.characters.tile
 import dev.marzahn.gloriana.ui.characters.waitFor
 import dev.marzahn.gloriana.ui.characters.waitForNo
 import dev.marzahn.gloriana.ui.chats.ChatRoute
@@ -47,7 +46,6 @@ import dev.marzahn.gloriana.ui.resources.chat_lorebook_not_attached
 import dev.marzahn.gloriana.ui.resources.chat_lorebook_not_detached
 import dev.marzahn.gloriana.ui.resources.chat_lorebooks
 import dev.marzahn.gloriana.ui.resources.chat_settings
-import dev.marzahn.gloriana.ui.resources.library_kind_personas
 import dev.marzahn.gloriana.ui.resources.picker_back
 import dev.marzahn.gloriana.ui.testing.LiveLibrary
 import dev.marzahn.gloriana.ui.testing.importedCharacter
@@ -115,13 +113,6 @@ class AttachLorebooksTest {
 
   private fun LiveLibrary.importedAda(): AttachTarget.Character =
     AttachTarget.Character(runBlocking { importedCharacter("Ada") })
-
-  private suspend fun ComposeUiTest.openPersona(library: LiveLibrary, name: String) {
-    showApp(library)
-    tap(hasText(getString(Res.string.library_kind_personas)) and hasClickAction())
-    tap(tile(name))
-    waitFor(saveButton())
-  }
 
   private suspend fun ComposeUiTest.openChatLorebooks(library: LiveLibrary, chatId: Uuid) {
     lateinit var navigator: ShellNavigator
@@ -210,8 +201,8 @@ class AttachLorebooksTest {
   }
 
   @Test
-  fun aLorebookDetachedOnAPersonasPageIsGoneOnceSaved() = runComposeUiTest {
-    LiveLibrary.use { library ->
+  fun aLorebookDetachedOnAPersonasPageIsGoneOnceSaved() = LiveLibrary.use { library ->
+    runComposeUiTest {
       val wren = AttachTarget.Persona(library.createdPersona("Wren").id)
       val harbor = library.createdLorebook("Harbor town")
       library.attached(harbor, wren)

@@ -48,6 +48,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.onLongClick
@@ -61,6 +62,8 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.round
 import androidx.compose.ui.zIndex
+import dev.marzahn.gloriana.ui.components.MenuGroup
+import dev.marzahn.gloriana.ui.components.rememberClearFocus
 import dev.marzahn.gloriana.ui.rendering.pipeline.RenderedMessage
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.ic_check_circle_filled_20
@@ -155,10 +158,9 @@ private fun MessageColumn(
   val editing = context.work.editing?.takeIf { it.id == message.id }
   val acting = context.work.selection == null && editing == null
   val moves = message.swipeControl?.let { SwipeMoves(message, it, context, switchable = acting) }
-  var menuAt by remember { mutableStateOf<MenuPlace?>(null) }
   val rendered = rememberRenderedMessage(message, context)
   val drawnTier = (rendered as? RenderedMessage.Rendered)?.tier
-  val menu = RowMenu(if (acting) messageMenu(message, context, drawnTier) else emptyList(), menuAt) { menuAt = it }
+  val menu = rememberMessageRowMenu(if (acting) messageMenu(message, context, drawnTier) else emptyList())
   val hover = remember { MutableInteractionSource() }
   val hovered by hover.collectIsHoveredAsState()
   var focusedWithin by remember { mutableStateOf(false) }
@@ -186,6 +188,20 @@ private fun MessageColumn(
       }
     }
     UnderMessage(message, context, menu, end)
+  }
+}
+
+@Composable
+private fun rememberMessageRowMenu(groups: List<MenuGroup>): RowMenu {
+  var menuAt by remember { mutableStateOf<MenuPlace?>(null) }
+  val clearFocus = rememberClearFocus()
+  val keyboard = LocalSoftwareKeyboardController.current
+  return RowMenu(groups, menuAt) { next ->
+    if (next != null && menuAt == null) {
+      clearFocus()
+      keyboard?.hide()
+    }
+    menuAt = next
   }
 }
 

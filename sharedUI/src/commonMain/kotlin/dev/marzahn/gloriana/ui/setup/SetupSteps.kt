@@ -185,7 +185,7 @@ internal fun ConnectionStep(
 @Composable
 internal fun YouStep(state: SetupState.Shown, onIntent: (SetupIntent) -> Unit, actions: SetupFrameActions) {
   val entry = state.name
-  val submit = { onIntent(SetupIntent.SaveName) }
+  val submit = { if (!entry.saving) onIntent(SetupIntent.SaveName) }
   val primary = nextButton(submit, if (entry.saving) Res.string.saving else Res.string.setup_next, !entry.saving)
   val focus = remember { FocusRequester() }
   LaunchedEffect(focus) { focus.requestFocus() }
@@ -200,6 +200,7 @@ internal fun YouStep(state: SetupState.Shown, onIntent: (SetupIntent) -> Unit, a
       error = stringResource(Res.string.setup_name_empty).takeIf { entry.problem == NameProblem.Empty },
       enabled = !entry.saving,
       onDone = submit,
+      selectAll = true,
     )
     InfoCard(Res.drawable.ic_info_20) { MutedLine(stringResource(Res.string.setup_you_info)) }
   }

@@ -173,6 +173,7 @@ internal fun PersonaNameField(
   error: String? = null,
   enabled: Boolean = true,
   onDone: (() -> Unit)? = null,
+  selectAll: Boolean = false,
 ) {
   val keys = nameKeys(onDone)
   LabelledField(label, modifier, hint = textWithCode(Res.string.persona_name_hint, NAME_PLACEHOLDER), error = error) {
@@ -184,6 +185,7 @@ internal fun PersonaNameField(
       error = error,
       keyboardOptions = keys.options,
       keyboardActions = keys.actions,
+      selectAll = selectAll,
     )
   }
 }

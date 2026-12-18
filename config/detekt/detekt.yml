@@ -25,6 +25,10 @@ Compose:
   CompositionLocalAllowlist:
     allowedCompositionLocals:
       - LocalDetailColumnInset
+      - LocalFieldEscape
+      - LocalFocusPresses
+      - LocalFormFields
+      - LocalImeVisible
       - LocalLook
       - LocalMessageLinkTap
       - LocalPageBack

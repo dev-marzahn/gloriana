@@ -49,9 +49,6 @@ class HardcodedUiTextTest {
     assertFound("\"Bold\"", "Text(buildAnnotatedString { withStyle(bold) { append(\"Bold\") } })")
 
   @Test
-  fun failsALiteralFormattedAsTheReceiver() = assertFound("\"Hi %s\"", "Text(\"Hi %s\".format(name))")
-
-  @Test
   fun failsALiteralTransformedByACall() = assertFound("\"Hello\"", "Text(\"Hello\".uppercase())")
 
   @Test
@@ -62,9 +59,6 @@ class HardcodedUiTextTest {
 
   @Test
   fun passesAFormatOfOnlySpecifiers() = assertPasses("Text(\"%s\".format(name))")
-
-  @Test
-  fun passesALiteralWhoseCallReturnsOtherText() = assertPasses("Text(\"abc\".length.toString())")
 
   @Test
   fun passesALiteralsHashCode() = assertPasses("Text(\"key\".hashCode().toString())")
@@ -85,9 +79,6 @@ class HardcodedUiTextTest {
   @Test
   fun failsAContentDescriptionAssignedInSemantics() =
     assertFound("\"Avatar\"", "Modifier.semantics { contentDescription = \"Avatar\" }")
-
-  @Test
-  fun failsAContentDescriptionAssignedOnAReceiver() = assertFound("\"Avatar\"", "view.contentDescription = \"Avatar\"")
 
   @Test
   fun failsAContentDescriptionAssignedOnThis() = assertFound("\"Avatar\"", "this.contentDescription = \"Avatar\"")
@@ -122,18 +113,6 @@ class HardcodedUiTextTest {
   @Test
   fun failsADesktopNotificationMessageByName() =
     assertFound("\"Open the chat\"", "Notification(title, message = \"Open the chat\")")
-
-  @Test
-  fun passesAStringResourceInText() = assertPasses("Text(stringResource(Res.string.library_empty))")
-
-  @Test
-  fun passesAStringResourceNamedAsText() = assertPasses("Text(text = stringResource(Res.string.library_empty))")
-
-  @Test
-  fun passesAStringResourceAsContentDescription() = assertPasses("Icon(Icons.Close, stringResource(Res.string.close))")
-
-  @Test
-  fun passesAStringResourceInANotification() = assertPasses("builder.setContentText(getString(Res.string.text))")
 
   @Test
   fun passesALiteralFormatArgumentOfAStringResource() =

@@ -14,9 +14,14 @@ private val pitestCommandLine = catalog.library("pitest-command-line")
 private val pitestJunit5Plugin = catalog.library("pitest-junit5-plugin")
 private val kotlinStdlib = catalog.library("kotlin-stdlib")
 private val coroutineFilterJar = PitestConfig.filterJar()
-private val mutationTargets = providers.environmentVariable(PitestConfig.TARGETS_ENV)
-  .map(PitestConfig::parseTargets)
-  .orElse(emptySet())
+private fun listFromEnvironment(name: String) =
+  providers.environmentVariable(name).map(PitestConfig::parseList).orElse(emptySet())
+
+private val mutationTargets = listFromEnvironment(PitestConfig.TARGETS_ENV)
+private val mutationTests = listFromEnvironment(PitestConfig.TESTS_ENV)
+private val mutationMatrix = providers.environmentVariable(PitestConfig.MATRIX_ENV)
+  .map(PitestConfig::isTruthy)
+  .orElse(false)
 
 dependencies {
   add(PitestPlugin.PITEST_CONFIGURATION_NAME, pitestCommandLine)
@@ -26,22 +31,26 @@ dependencies {
 
 private fun configurePitest(taskProvider: TaskProvider<PitestTask>, testTaskName: String) {
   val targets = mutationTargets
+  val tests = mutationTests
+  val matrix = mutationMatrix
   taskProvider.configure {
     targetClasses.set(targets)
-    targetTests.set(PitestConfig.targetTests)
+    targetTests.set(tests.map(PitestConfig::testsToRun))
+    fullMutationMatrix.set(matrix)
     outputFormats.set(setOf("XML"))
     timestampedReports.set(false)
     failWhenNoMutations.set(false)
     avoidCallsTo.set(PitestConfig.avoidCallsTo)
     excludedMethods.set(PitestConfig.excludedMethods)
     excludedClasses.set(PitestConfig.excludedClasses)
-    threads.set(Runtime.getRuntime().availableProcessors().coerceIn(1, 4))
+    threads.set(buildSlotCpus().map(BuildSlot::halfTheSlot))
     excludedGroups.set(PitestConfig.excludedGroups)
     launchClasspath.from(coroutineFilterJar)
-    childProcessJvmArgs.set(listOf("-Djava.awt.headless=true"))
+    mainProcessJvmArgs.set(listOf("-Xmx${PitestConfig.MAX_HEAP_SIZE}"))
+    childProcessJvmArgs.set(listOf("-Xmx${PitestConfig.MAX_HEAP_SIZE}", "-Djava.awt.headless=true"))
     childProcessJvmArgs.addAll(
-      tasks.named<Test>(testTaskName).map { testTask ->
-        testTask.systemProperties
+      provider {
+        tasks.named<Test>(testTaskName).get().systemProperties
           .filterKeys { it != "java.awt.headless" }
           .filterValues { it != null }
           .map { (key, value) -> "-D$key=$value" }

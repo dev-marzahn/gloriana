@@ -9,10 +9,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.toPixelMap
-import androidx.compose.ui.semantics.SemanticsActions
-import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.ExperimentalTestApi
-import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -71,6 +68,7 @@ import dev.marzahn.gloriana.ui.resources.summary_warning_failed
 import dev.marzahn.gloriana.ui.resources.summary_warning_failed_detail
 import dev.marzahn.gloriana.ui.resources.summary_warning_no_connection_detail
 import dev.marzahn.gloriana.ui.testing.assertWarningBox
+import dev.marzahn.gloriana.ui.testing.textLayoutOf
 import dev.marzahn.gloriana.ui.theme.DarkLookColors
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import dev.marzahn.gloriana.ui.theme.InteractionState
@@ -547,14 +545,12 @@ class SummaryScreenTest {
     val subtitleText = runBlocking { getString(Res.string.summary_chat_read_only) }
     val settingsBounds = onNode(hasText(settingsLabel) and hasClickAction()).getBoundsInRoot()
     val countBounds = onNodeWithText(countText).getBoundsInRoot()
-    val subtitleNode = onNodeWithText(subtitleText)
-    val subtitleBounds = subtitleNode.getBoundsInRoot()
-    val layouts = mutableListOf<TextLayoutResult>()
-    subtitleNode.fetchSemanticsNode().config.getOrNull(SemanticsActions.GetTextLayoutResult)?.action?.invoke(layouts)
+    val subtitleBounds = onNodeWithText(subtitleText).getBoundsInRoot()
+    val subtitleLayout = textLayoutOf(subtitleText)
 
     assertTrue(
-      layouts.single().lineCount > 1,
-      "Expected subtitle to wrap beside Settings at 360 dp, got ${layouts.single().lineCount} line(s)",
+      subtitleLayout.lineCount > 1,
+      "Expected subtitle to wrap beside Settings at 360 dp, got ${subtitleLayout.lineCount} line(s)",
     )
     assertTrue(
       settingsBounds.left >= countBounds.right && settingsBounds.left >= subtitleBounds.right,

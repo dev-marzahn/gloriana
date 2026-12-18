@@ -23,6 +23,7 @@ import dev.marzahn.gloriana.logic.tasks.BackgroundNotice
 import dev.marzahn.gloriana.logic.tasks.TaskProgress
 import dev.marzahn.gloriana.logic.tasks.TaskRunner
 import dev.marzahn.gloriana.ui.files.ActiveImports
+import dev.marzahn.gloriana.ui.messages.AppMessage
 import dev.marzahn.gloriana.ui.messages.AppMessages
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.import_failed_some
@@ -32,7 +33,6 @@ import dev.marzahn.gloriana.ui.resources.snack_needs_answer
 import dev.marzahn.gloriana.ui.resources.snack_timed_out
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineStart
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
@@ -49,17 +49,13 @@ import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withContext
-import kotlinx.coroutines.withTimeoutOrNull
 import org.jetbrains.compose.resources.getPluralString
 import org.jetbrains.compose.resources.getString
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
-import kotlin.time.Duration.Companion.milliseconds
 import kotlin.uuid.Uuid
-
-private val NO_MORE_MESSAGES = 300.milliseconds
 
 private class NamedFile(override val name: String) : PickedFile {
   override fun open(): OpenedFile = OpenedFile.Unavailable
@@ -300,8 +296,11 @@ class CharacterImportsTest {
     assertEquals(emptyList(), imports.state.value.running)
     assertEquals(emptyList(), opened)
     assertEquals(getPluralString(Res.plurals.snack_timed_out, 2, 2, 2), messages.messages.first().text)
-    val another = withContext(Dispatchers.Default) { withTimeoutOrNull(NO_MORE_MESSAGES) { messages.messages.first() } }
-    assertEquals(null, another)
+    val extra = mutableListOf<AppMessage>()
+    val drain = backgroundScope.launch { messages.messages.collect { extra += it } }
+    advanceUntilIdle()
+    drain.cancel()
+    assertEquals(emptyList(), extra)
   }
 
   @Test

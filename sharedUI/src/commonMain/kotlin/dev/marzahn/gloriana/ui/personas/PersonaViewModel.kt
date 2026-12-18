@@ -42,6 +42,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
@@ -198,6 +199,7 @@ class PersonaViewModel(
   @OptIn(ExperimentalCoroutinesApi::class)
   val isFavourite: StateFlow<Boolean> = state
     .map { (it as? PersonaPageState.Shown)?.stored?.persona?.id }
+    .distinctUntilChanged()
     .flatMapLatest { id ->
       if (id == null) flowOf(false) else favourites.isFavourite(FavouriteKind.Persona, id).catch { emit(false) }
     }
@@ -206,6 +208,7 @@ class PersonaViewModel(
   @OptIn(ExperimentalCoroutinesApi::class)
   val currentFolderId: StateFlow<Uuid?> = state
     .map { (it as? PersonaPageState.Shown)?.stored?.persona?.id }
+    .distinctUntilChanged()
     .flatMapLatest { id ->
       if (id == null) flowOf(null) else folderRepository.folderOf(LibraryItemKind.Persona, id).catch { emit(null) }
     }

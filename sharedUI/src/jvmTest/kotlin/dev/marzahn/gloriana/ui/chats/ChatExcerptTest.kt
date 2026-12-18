@@ -1,5 +1,10 @@
 package dev.marzahn.gloriana.ui.chats
 
+import io.kotest.property.Arb
+import io.kotest.property.arbitrary.list
+import io.kotest.property.arbitrary.of
+import io.kotest.property.checkAll
+import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -57,37 +62,14 @@ class ChatExcerptTest {
   }
 
   @Test
-  fun aShortMessageIsWhole() {
-    assertEquals("Hello there", excerpt("Hello there"))
-  }
-
-  @Test
-  fun aLongMessageStopsAtTwoHundredGraphemeClusters() {
-    val long = "b".repeat(EXCERPT_GRAPHEME_CLUSTERS * 5)
-
-    assertEquals("b".repeat(EXCERPT_GRAPHEME_CLUSTERS), excerpt(long))
-  }
-
-  @Test
-  fun theCutNeverSplitsAnEmojiSequence() {
-    val family = "👨‍👩‍👧"
-
-    assertEquals(almostFull + family, excerpt(almostFull + family + "after"))
-  }
-
-  @Test
-  fun theCutNeverSplitsAFlag() {
-    val germany = "🇩🇪"
-    val france = "🇫🇷"
-
-    assertEquals(almostFull + germany, excerpt(almostFull + germany + france))
-  }
-
-  @Test
-  fun theCutNeverSplitsACombiningMark() {
-    val accented = "é"
-
-    assertEquals(almostFull + accented, excerpt(almostFull + accented + "x"))
+  fun theCutKeepsUpToTwoHundredWholeGraphemeClusters() = runTest {
+    val cluster = Arb.of("a", "b", "👨‍👩‍👧", "🇩🇪", "🇫🇷", "e\u0301")
+    checkAll(iterations = 60, Arb.list(cluster, 1..(EXCERPT_GRAPHEME_CLUSTERS + 25))) { clusters ->
+      assertEquals(clusters.take(EXCERPT_GRAPHEME_CLUSTERS).joinToString(""), excerpt(clusters.joinToString("")))
+    }
+    checkAll(iterations = 24, cluster, cluster) { atBoundary, after ->
+      assertEquals(almostFull + atBoundary, excerpt(almostFull + atBoundary + after))
+    }
   }
 
   @Test

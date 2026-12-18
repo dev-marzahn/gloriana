@@ -52,6 +52,7 @@ kotlin {
     }
     jvmTest.dependencies {
       implementation(projects.logicTesting)
+      implementation(libs.kotest.property)
       implementation(libs.kotlinx.coroutines.test)
       implementation(compose.desktop.currentOs)
       implementation(libs.compose.ui.test)
@@ -61,6 +62,8 @@ kotlin {
       implementation(libs.kotlin.test)
       implementation(libs.androidx.test.runner)
       implementation(libs.androidx.test.ext.junit)
+      implementation(libs.androidx.test.espresso.core)
+      implementation(libs.compose.ui.test.junit4)
       implementation(libs.kotlinx.serialization.json)
     }
   }

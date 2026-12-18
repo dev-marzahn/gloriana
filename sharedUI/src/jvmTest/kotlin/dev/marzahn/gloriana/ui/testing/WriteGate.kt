@@ -1,7 +1,7 @@
 package dev.marzahn.gloriana.ui.testing
 
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import java.awt.EventQueue
@@ -10,22 +10,26 @@ import java.util.concurrent.atomic.AtomicInteger
 import kotlin.time.Clock
 import kotlin.time.Instant
 
-class WriteGate : Clock {
+class WriteGate(private val clock: Clock = Clock.System) : Clock {
   @Volatile
   private var held: CountDownLatch? = null
 
   @Volatile
   private var holder: Thread? = null
+
+  @Volatile
+  private var caughtSignal = CompletableDeferred<Unit>()
   private val caught = AtomicInteger()
 
   val writesCaught: Int get() = caught.get()
 
   suspend fun awaitCaught() = withContext(Dispatchers.Default) {
-    withTimeout(CAUGHT_WAIT_MILLIS) { while (caught.get() == 0) delay(POLL_MILLIS) }
+    withTimeout(CAUGHT_WAIT_MILLIS) { caughtSignal.await() }
   }
 
   fun hold() {
     caught.set(0)
+    caughtSignal = CompletableDeferred()
     holder = Thread.currentThread()
     held = CountDownLatch(1)
   }
@@ -42,13 +46,13 @@ class WriteGate : Clock {
         "a write on the test or UI thread would never be released"
       }
       caught.incrementAndGet()
+      caughtSignal.complete(Unit)
       latch.await()
     }
-    return Clock.System.now()
+    return clock.now()
   }
 
   private companion object {
     const val CAUGHT_WAIT_MILLIS = 10_000L
-    const val POLL_MILLIS = 10L
   }
 }

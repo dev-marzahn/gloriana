@@ -31,6 +31,9 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.dp
 import dev.marzahn.gloriana.ui.components.Folding
 import dev.marzahn.gloriana.ui.components.GlorianaTextField
+import dev.marzahn.gloriana.ui.components.LocalFocusPresses
+import dev.marzahn.gloriana.ui.components.claimFocusPress
+import dev.marzahn.gloriana.ui.components.rememberFormFieldRegistration
 import dev.marzahn.gloriana.ui.components.tappable
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 
@@ -49,10 +52,18 @@ fun LongTextField(
   focus: FocusRequester = remember { FocusRequester() },
 ) {
   var editing by remember { mutableStateOf(false) }
+  val registration = rememberFormFieldRegistration(active = enabled && !editing) { editing = true }
   if (editing && enabled) {
     EditedText(value, onValueChange, onLeave = { editing = false }, modifier)
   } else {
-    RenderedText(label, value, enabled, onValueChange, onEdit = { editing = true }, modifier.focusRequester(focus))
+    RenderedText(
+      label,
+      value,
+      enabled,
+      onValueChange,
+      onEdit = { editing = true },
+      modifier.then(registration.modifier).claimFocusPress(LocalFocusPresses.current).focusRequester(focus),
+    )
   }
 }
 
