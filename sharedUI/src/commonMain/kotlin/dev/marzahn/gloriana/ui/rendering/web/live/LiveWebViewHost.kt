@@ -31,7 +31,7 @@ interface LiveWebViewHost {
   @Composable
   fun Content(
     request: LiveWebRequest,
-    heightPx: Int,
+    initialHeightPx: Int,
     onStateChange: (LiveWebState) -> Unit,
     onLinkTap: (String) -> Unit,
     modifier: Modifier,
@@ -44,7 +44,7 @@ object UnsupportedLiveWebViewHost : LiveWebViewHost {
   @Composable
   override fun Content(
     request: LiveWebRequest,
-    heightPx: Int,
+    initialHeightPx: Int,
     onStateChange: (LiveWebState) -> Unit,
     onLinkTap: (String) -> Unit,
     modifier: Modifier,

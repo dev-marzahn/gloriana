@@ -24,13 +24,16 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.unit.dp
 import dev.marzahn.gloriana.ui.rendering.pipeline.TierOverrideSource
 import dev.marzahn.gloriana.ui.rendering.web.document.WebPage
@@ -125,7 +128,7 @@ internal fun LiveOverlaySlot(
   coordinator: LiveWebCoordinator,
   host: LiveWebViewHost,
   request: LiveWebRequest?,
-  heightPx: Int,
+  initialHeightPx: Int,
   onStateChange: (LiveWebState) -> Unit,
   onLinkTap: (String) -> Unit,
   liveState: LiveWebState,
@@ -143,13 +146,19 @@ internal fun LiveOverlaySlot(
         coordinator = coordinator,
         host = host,
         request = current,
-        heightPx = heightPx,
+        initialHeightPx = initialHeightPx,
         liveState = liveState,
         onStateChange = onStateChange,
         onLinkTap = onLinkTap,
       )
     }
   }
+}
+
+private suspend fun staysTrueForAFrame(condition: () -> Boolean): Boolean {
+  if (!condition()) return false
+  withFrameNanos {}
+  return condition()
 }
 
 @Composable
@@ -159,15 +168,18 @@ internal fun LiveWebOverlay(
   coordinator: LiveWebCoordinator,
   host: LiveWebViewHost,
   request: LiveWebRequest,
-  heightPx: Int,
+  initialHeightPx: Int,
   liveState: LiveWebState,
   onStateChange: (LiveWebState) -> Unit,
   onLinkTap: (String) -> Unit,
   modifier: Modifier = Modifier,
 ) {
   val latestStateChange by rememberUpdatedState(onStateChange)
-  val heightDp = with(LocalDensity.current) { heightPx.toDp() }
   val shape = GlorianaTheme.shapes.control
+
+  var scrolledAway by remember(token) { mutableStateOf(false) }
+  var pageFocused by remember(token) { mutableStateOf(false) }
+  val hostShown = rememberHostShownUntilFocusLeaves(isActive, pageFocused)
 
   DisposableEffect(token, coordinator) {
     onDispose {
@@ -175,25 +187,28 @@ internal fun LiveWebOverlay(
     }
   }
 
+  LaunchedEffect(scrolledAway, isActive) {
+    if (isActive && staysTrueForAFrame { scrolledAway }) coordinator.deactivate(token)
+  }
+
   Box(
     modifier
       .fillMaxWidth()
-      .height(heightDp)
       .clip(shape)
+      .onFocusChanged { focus -> pageFocused = focus.hasFocus }
       .onGloballyPositioned { coords ->
-        if (isActive && coords.size.height > 0) {
-          val visible = coords.boundsInWindow(clipBounds = true)
-          if (!LiveViewport.isVisible(visible.top, visible.bottom)) {
-            coordinator.deactivate(token)
-          }
-        }
+        val visible = coords.boundsInWindow(clipBounds = true)
+        scrolledAway = coords.size.height > 0 && !LiveViewport.isVisible(visible.top, visible.bottom)
       },
   ) {
-    if (isActive) {
-      val contentAlpha = if (liveState is LiveWebState.Active) 1f else 0f
+    if (hostShown) {
+      val pageShown = liveState is LiveWebState.Active
+      val loadingHeight = with(LocalDensity.current) {
+        liveHeightPx(initialHeightPx, request.environment.widthPx).toDp()
+      }
       host.Content(
         request = request,
-        heightPx = heightPx,
+        initialHeightPx = initialHeightPx,
         onStateChange = { next ->
           latestStateChange(next)
           if (next is LiveWebState.Failed) {
@@ -201,13 +216,29 @@ internal fun LiveWebOverlay(
           }
         },
         onLinkTap = onLinkTap,
-        modifier = Modifier
-          .fillMaxWidth()
-          .height(heightDp)
-          .alpha(contentAlpha),
+        modifier = if (pageShown) {
+          Modifier.fillMaxWidth()
+        } else {
+          Modifier.fillMaxWidth().height(loadingHeight).alpha(0f)
+        },
       )
     }
   }
+}
+
+@Composable
+private fun rememberHostShownUntilFocusLeaves(isActive: Boolean, pageFocused: Boolean): Boolean {
+  val focusManager = LocalFocusManager.current
+  val latestPageFocused by rememberUpdatedState(pageFocused)
+  var hostShown by remember { mutableStateOf(isActive) }
+  LaunchedEffect(isActive) {
+    if (!isActive && latestPageFocused) {
+      focusManager.clearFocus(force = true)
+      withFrameNanos {}
+    }
+    hostShown = isActive
+  }
+  return hostShown
 }
 
 @Composable

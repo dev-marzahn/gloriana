@@ -4,9 +4,9 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -29,13 +29,16 @@ import androidx.compose.ui.input.pointer.isPrimaryPressed
 import androidx.compose.ui.input.pointer.isSecondaryPressed
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
 import dev.marzahn.gloriana.ui.rendering.web.DesktopWebRenderer
 import dev.marzahn.gloriana.ui.rendering.web.RawPaintFrame
 import dev.marzahn.gloriana.ui.rendering.web.WebRendererPool
+import dev.marzahn.gloriana.ui.rendering.web.evaluateString
+import dev.marzahn.gloriana.ui.rendering.web.snapshots.SnapshotEnvironment
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.channels.Channel
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.awt.Component
@@ -51,6 +54,15 @@ import java.awt.event.KeyEvent as AwtKeyEvent
 private val LIVE_LOAD_TIMEOUT: Duration = 10.seconds
 private val LIVE_PAINT_TIMEOUT: Duration = 5.seconds
 private const val PIXELS_PER_SCROLL_UNIT = 40f
+private const val PAGE_HEIGHT_EXPRESSION = """
+  (() => {
+    const root = document.documentElement;
+    const body = document.body;
+    const overflow = root.scrollHeight > root.clientHeight ? root.scrollHeight : 0;
+    const extent = body.getBoundingClientRect().top + window.scrollY + body.scrollHeight;
+    return String(Math.ceil(Math.max(root.getBoundingClientRect().height, extent, overflow)));
+  })()
+"""
 
 internal class WheelDeltaAccumulator(
   private val pixelsPerUnit: Float = PIXELS_PER_SCROLL_UNIT,
@@ -77,29 +89,29 @@ class DesktopLiveWebViewHost(
   @Composable
   override fun Content(
     request: LiveWebRequest,
-    heightPx: Int,
+    initialHeightPx: Int,
     onStateChange: (LiveWebState) -> Unit,
     onLinkTap: (String) -> Unit,
     modifier: Modifier,
   ) {
     val focusRequester = remember { FocusRequester() }
-    val liveFrames = remember { MutableStateFlow<ImageBitmap?>(null) }
-    val frame by liveFrames.collectAsState()
-    var activeRenderer by remember { mutableStateOf<DesktopWebRenderer?>(null) }
+    val session = remember(request) { DesktopLiveSession() }
+    val activeRenderer = session.renderer
+    val frame = session.frame
+    val pageHeightPx = frame?.height ?: liveHeightPx(initialHeightPx, request.environment.widthPx)
 
     DesktopLiveSessionEffect(
       pool = pool,
       request = request,
-      heightPx = heightPx,
+      initialHeightPx = initialHeightPx,
       onStateChange = onStateChange,
       onLinkTap = onLinkTap,
-      onFrame = { liveFrames.value = it },
-      onClearFrame = { liveFrames.value = null },
-      onReady = { renderer -> activeRenderer = renderer },
+      session = session,
     )
 
     Box(
       modifier
+        .height(with(LocalDensity.current) { pageHeightPx.toDp() })
         .focusRequester(focusRequester)
         .onFocusChanged { state -> activeRenderer?.browser?.setFocus(state.isFocused) }
         .focusable()
@@ -118,78 +130,107 @@ class DesktopLiveWebViewHost(
   }
 }
 
+private class DesktopLiveSession {
+  var renderer by mutableStateOf<DesktopWebRenderer?>(null)
+  var frame by mutableStateOf<ImageBitmap?>(null)
+}
+
 @Composable
 private fun DesktopLiveSessionEffect(
   pool: WebRendererPool<DesktopWebRenderer>,
   request: LiveWebRequest,
-  heightPx: Int,
+  initialHeightPx: Int,
   onStateChange: (LiveWebState) -> Unit,
   onLinkTap: (String) -> Unit,
-  onFrame: (ImageBitmap) -> Unit,
-  onClearFrame: () -> Unit,
-  onReady: (DesktopWebRenderer?) -> Unit,
+  session: DesktopLiveSession,
 ) {
   val latestStateChange by rememberUpdatedState(onStateChange)
   val latestLinkTap by rememberUpdatedState(onLinkTap)
-  val latestFrame by rememberUpdatedState(onFrame)
-  val latestClearFrame by rememberUpdatedState(onClearFrame)
-  val latestReady by rememberUpdatedState(onReady)
   val scope = rememberCoroutineScope()
-  val density = request.environment.density
-  val logicalWidth = ceil(request.environment.widthPx / density).toInt().coerceAtLeast(1)
-  val logicalHeight = ceil(heightPx.coerceAtLeast(1) / density).toInt().coerceAtLeast(1)
 
-  LaunchedEffect(request, heightPx) {
-    val rawFrames = Channel<RawPaintFrame>(Channel.CONFLATED)
-    val decodeJob = launch(Dispatchers.Default) {
-      for (raw in rawFrames) latestFrame(raw.toImageBitmap())
-    }
-    try {
-      runPooledLiveSession(
-        pool = pool,
-        dark = request.environment.theme.dark,
-        prepare = { renderer ->
-          withContext(Dispatchers.IO) {
-            renderer.configureViewport(logicalWidth, logicalHeight, density)
-            renderer.setLiveFrameSink { raw -> rawFrames.trySend(raw) }
+  LaunchedEffect(request) {
+    val viewport = LiveViewportSize(request.environment, initialHeightPx)
+    val frames = Channel<RawPaintFrame>(Channel.CONFLATED)
+    var followJob: Job? = null
+    runPooledLiveSession(
+      pool = pool,
+      dark = request.environment.theme.dark,
+      prepare = { renderer ->
+        withContext(Dispatchers.IO) { viewport.applyTo(renderer) }
+        renderer.setLiveFrameSink { frames.trySend(it) }
+      },
+      loadAndAwait = { renderer ->
+        val initial = loadInitialDesktopFrame(renderer, request, viewport) { url ->
+          scope.launch { latestLinkTap(url) }
+        }
+        session.frame = initial
+        initial != null
+      },
+      onReady = { renderer ->
+        session.renderer = renderer
+        if (renderer != null) {
+          followJob = launch(Dispatchers.IO) {
+            for (raw in frames) {
+              if (viewport.matches(raw) && !viewport.followPage(renderer)) session.frame = raw.toImageBitmap()
+            }
           }
-        },
-        loadAndAwait = { renderer ->
-          val initial = loadInitialDesktopFrame(
-            renderer = renderer,
-            request = request,
-            logicalWidth = logicalWidth,
-            logicalHeight = logicalHeight,
-            heightPx = heightPx,
-            onLinkTap = { url -> scope.launch { latestLinkTap(url) } },
-          )
-          initial?.let { latestFrame(it) } != null
-        },
-        onReady = { latestReady(it) },
-        onCleanup = { renderer ->
-          renderer.setLiveFrameSink(null)
-          withContext(Dispatchers.IO) { renderer.browser.setFocus(false) }
-        },
-        onStateChange = { latestStateChange(it) },
-        releasePolicy = LiveReleasePolicy.Reuse,
-      )
-    } finally {
-      rawFrames.close()
-      decodeJob.cancel()
-      withContext(NonCancellable) {
-        decodeJob.join()
-        latestClearFrame()
-      }
-    }
+        }
+      },
+      onCleanup = { renderer ->
+        followJob?.cancelAndJoin()
+        renderer.setLiveFrameSink(null)
+        frames.close()
+        withContext(Dispatchers.IO) { renderer.browser.setFocus(false) }
+      },
+      onStateChange = { latestStateChange(it) },
+      releasePolicy = LiveReleasePolicy.Reuse,
+    )
   }
 }
+
+private class LiveViewportSize(environment: SnapshotEnvironment, initialHeightPx: Int) {
+  private val density = environment.density
+  private val logicalWidth = ceil(environment.widthPx / density).toInt().coerceAtLeast(1)
+  private val widthPx = environment.widthPx
+  private val surfaceWidth = ceil(logicalWidth * density).toInt()
+  private val sizing = LivePageHeight(
+    initial = ceil(initialHeightPx / density).toInt(),
+    limit = (liveHeightLimit(surfaceWidth) / density).toInt().coerceAtLeast(1),
+  )
+  private val logicalHeight get() = sizing.current
+  private val heightPx get() = ceil(logicalHeight * density).toInt()
+
+  fun matches(raw: RawPaintFrame): Boolean = raw.widthPx in widthPx..surfaceWidth && raw.heightPx == heightPx
+
+  fun applyTo(renderer: DesktopWebRenderer) {
+    renderer.configureViewport(logicalWidth, logicalHeight, density)
+  }
+
+  suspend fun followPage(renderer: DesktopWebRenderer): Boolean {
+    val pageHeight = renderer.measurePageHeightCss()
+    if (pageHeight == null || !sizing.follow(pageHeight)) return false
+    applyTo(renderer)
+    renderer.browser.invalidate()
+    return true
+  }
+
+  suspend fun capturePaint(renderer: DesktopWebRenderer): ImageBitmap? = renderer.capturePaint(
+    logicalWidth = logicalWidth,
+    logicalHeight = logicalHeight,
+    density = density,
+    expectedWidthPx = widthPx,
+    expectedHeightPx = heightPx,
+    timeout = LIVE_PAINT_TIMEOUT,
+  )?.bitmap
+}
+
+private suspend fun DesktopWebRenderer.measurePageHeightCss(): Int? =
+  evaluateString(PAGE_HEIGHT_EXPRESSION)?.toIntOrNull()?.takeIf { it > 0 }
 
 private suspend fun loadInitialDesktopFrame(
   renderer: DesktopWebRenderer,
   request: LiveWebRequest,
-  logicalWidth: Int,
-  logicalHeight: Int,
-  heightPx: Int,
+  viewport: LiveViewportSize,
   onLinkTap: (String) -> Unit,
 ): ImageBitmap? = withContext(Dispatchers.IO) {
   val loaded = renderer.loadAndAwaitFinished(
@@ -198,17 +239,11 @@ private suspend fun loadInitialDesktopFrame(
     timeout = LIVE_LOAD_TIMEOUT,
     onLinkTap = onLinkTap,
   )
-  if (!loaded) {
-    null
+  if (loaded) {
+    viewport.followPage(renderer)
+    viewport.capturePaint(renderer)
   } else {
-    renderer.capturePaint(
-      logicalWidth = logicalWidth,
-      logicalHeight = logicalHeight,
-      density = request.environment.density,
-      expectedWidthPx = request.environment.widthPx,
-      expectedHeightPx = heightPx.coerceAtLeast(1),
-      timeout = LIVE_PAINT_TIMEOUT,
-    )?.bitmap
+    null
   }
 }
 

@@ -15,6 +15,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsFocused
@@ -27,6 +28,7 @@ import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performMouseInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.pressKey
+import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.dp
 import dev.marzahn.gloriana.logic.debug.RenderingFixtures
@@ -55,6 +57,9 @@ import dev.marzahn.gloriana.ui.rendering.web.snapshots.JavaScriptPolicy
 import dev.marzahn.gloriana.ui.rendering.web.snapshots.SnapshotCache
 import dev.marzahn.gloriana.ui.rendering.web.snapshots.SnapshotCacheBudget
 import dev.marzahn.gloriana.ui.rendering.web.snapshots.SnapshotConstants
+import dev.marzahn.gloriana.ui.rendering.web.snapshots.SnapshotRenderer
+import dev.marzahn.gloriana.ui.rendering.web.snapshots.SnapshotRequest
+import dev.marzahn.gloriana.ui.rendering.web.snapshots.SnapshotResult
 import dev.marzahn.gloriana.ui.rendering.web.snapshots.TestTier2SnapshotMessage
 import dev.marzahn.gloriana.ui.rendering.web.snapshots.WebTierDisplay
 import dev.marzahn.gloriana.ui.resources.Res
@@ -65,7 +70,11 @@ import dev.marzahn.gloriana.ui.resources.web_view_footer_live_scripts_running
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import dev.marzahn.gloriana.ui.theme.WidthClass
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
@@ -75,7 +84,6 @@ import org.jetbrains.compose.resources.getString
 import org.junit.jupiter.api.AfterAll
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.TestInstance
-import java.util.concurrent.atomic.AtomicInteger
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
@@ -97,7 +105,7 @@ class DesktopLiveWebViewHostJcefTest {
     override suspend fun evaluate(): JavaScriptGateDecision =
       JavaScriptGateDecision(JavaScriptGateStatus.Allowed)
   }
-  private val inUseCount = AtomicInteger(0)
+  private val inUseCount = MutableStateFlow(0)
   private var lastAcquiredRenderer: DesktopWebRenderer? = null
   private val jsAllowedPool = trackingPool(allowJsGate)
   private val blockedGatePool = trackingPool(BlockedJavaScriptGate)
@@ -111,7 +119,7 @@ class DesktopLiveWebViewHostJcefTest {
     return object : WebRendererPool<DesktopWebRenderer> by delegate {
       override suspend fun acquire(dark: Boolean): DesktopWebRenderer =
         delegate.acquire(dark).also {
-          inUseCount.incrementAndGet()
+          inUseCount.update { count -> count + 1 }
           lastAcquiredRenderer = it
         }
 
@@ -119,7 +127,7 @@ class DesktopLiveWebViewHostJcefTest {
         try {
           delegate.release(renderer)
         } finally {
-          inUseCount.decrementAndGet()
+          inUseCount.update { it - 1 }
         }
       }
     }
@@ -136,14 +144,14 @@ class DesktopLiveWebViewHostJcefTest {
       @Composable
       override fun Content(
         request: LiveWebRequest,
-        heightPx: Int,
+        initialHeightPx: Int,
         onStateChange: (LiveWebState) -> Unit,
         onLinkTap: (String) -> Unit,
         modifier: Modifier,
       ) {
         delegate.Content(
           request = request,
-          heightPx = heightPx,
+          initialHeightPx = initialHeightPx,
           onStateChange = { state ->
             onState(state)
             onStateChange(state)
@@ -213,7 +221,7 @@ class DesktopLiveWebViewHostJcefTest {
         assertEquals("1", runBlocking { evalString(active, "document.getElementById('bell-count')?.textContent") })
       } finally {
         coordinator.clear()
-        waitUntil(timeoutMillis = WAIT_TIMEOUT_MS) { inUseCount.get() == 0 }
+        awaitSignal { inUseCount.first { it == 0 } }
       }
     }
 
@@ -284,7 +292,7 @@ class DesktopLiveWebViewHostJcefTest {
       assertEquals("0", runBlocking { evalString(active, "document.getElementById('bell-count')?.textContent") })
     } finally {
       coordinator.clear()
-      waitUntil(timeoutMillis = WAIT_TIMEOUT_MS) { inUseCount.get() == 0 }
+      awaitSignal { inUseCount.first { it == 0 } }
     }
   }
 
@@ -341,7 +349,7 @@ class DesktopLiveWebViewHostJcefTest {
       onNodeWithText(targetUrl, substring = true).assertExists()
     } finally {
       coordinator.clear()
-      waitUntil(timeoutMillis = WAIT_TIMEOUT_MS) { inUseCount.get() == 0 }
+      awaitSignal { inUseCount.first { it == 0 } }
     }
   }
 
@@ -396,7 +404,7 @@ class DesktopLiveWebViewHostJcefTest {
       onNodeWithTag("after-live").assertIsFocused()
     } finally {
       coordinator.clear()
-      waitUntil(timeoutMillis = WAIT_TIMEOUT_MS) { inUseCount.get() == 0 }
+      awaitSignal { inUseCount.first { it == 0 } }
     }
   }
 
@@ -459,7 +467,7 @@ class DesktopLiveWebViewHostJcefTest {
       assertTrue(scrolled, "Expected live view wheel scroll to advance #scroller.scrollTop")
     } finally {
       coordinator.clear()
-      waitUntil(timeoutMillis = WAIT_TIMEOUT_MS) { inUseCount.get() == 0 }
+      awaitSignal { inUseCount.first { it == 0 } }
     }
   }
 
@@ -517,8 +525,87 @@ class DesktopLiveWebViewHostJcefTest {
       }
     } finally {
       coordinator.clear()
-      waitUntil(timeoutMillis = WAIT_TIMEOUT_MS) { inUseCount.get() == 0 }
+      awaitSignal { inUseCount.first { it == 0 } }
     }
+  }
+
+  @Test
+  fun `desktop live message grows with an opened section and shrinks back when it closes`() =
+    checkSection(".s{color:inherit;}")
+
+  @Test
+  fun `visible overflow grows and shrinks even with a fixed root height`() =
+    checkSection("html,body{height:60px;overflow:visible}")
+
+  @Test
+  fun `oversized expansion stays within the live surface and closes normally`() =
+    checkSection(".s div{height:18000px}", oversized = true)
+
+  private fun checkSection(css: String, oversized: Boolean = false) = runComposeUiTest {
+    val lines = (1..40).joinToString("<br>") { "Status line $it" }
+    val markup = """<style>$css</style><details class="s"><summary>Status</summary><div>$lines</div></details>"""
+    val rendered: RenderedMessage.Rendered = assertIs(MessagePipeline.renderStandalone(markup))
+    val drawn = MutableStateFlow(0)
+    val height = MutableStateFlow(0)
+    val snapshotRenderer = object : SnapshotRenderer {
+      val delegate = DesktopSnapshotRenderer(blockedGatePool)
+      override suspend fun render(request: SnapshotRequest): SnapshotResult = delegate.render(request).also {
+        drawn.value = assertIs<SnapshotResult.Ready>(it).bitmap.contentHeightPx
+      }
+    }
+    val cache = SnapshotCache(SnapshotCacheBudget { SnapshotConstants.DESKTOP_CACHE_BUDGET_BYTES })
+    val coordinator = LiveWebCoordinator()
+    val liveState = MutableStateFlow<LiveWebState?>(null)
+    val liveHost = trackingLiveHost(blockedGatePool) { liveState.value = it }
+    val tag = "desktop-live-details"
+
+    setContent {
+      GlorianaTheme(WidthClass.Expanded) {
+        MessageLinkHost {
+          LazyColumn(Modifier.size(360.dp, 240.dp)) {
+            item {
+              TestTier2SnapshotMessage(
+                rendered = rendered,
+                style = GlorianaTheme.type.message,
+                color = GlorianaTheme.colors.text,
+                modifier = Modifier.testTag(tag),
+                contentModifier = Modifier.onSizeChanged { height.value = it.height },
+                renderer = snapshotRenderer,
+                cache = cache,
+                liveCoordinator = coordinator,
+                liveHost = liveHost,
+              )
+            }
+          }
+        }
+      }
+    }
+
+    fun toggleSection() = onNodeWithTag(tag).performTouchInput { click(Offset(40f, 12f)) }
+
+    try {
+      val snapshotHeight = awaitSignal { drawn.first { it > 0 } }
+      awaitSignal { height.first { it == snapshotHeight } }
+      toggleSection()
+      awaitSignal { liveState.first { it is LiveWebState.Active } }
+      awaitSignal { height.first { it == snapshotHeight } }
+
+      toggleSection()
+      val expanded = awaitSignal { height.first { it > snapshotHeight * 3 } }
+      if (oversized) assertTrue(expanded < 16_383)
+
+      toggleSection()
+      awaitSignal { height.first { it == snapshotHeight } }
+    } finally {
+      coordinator.clear()
+      awaitSignal { inUseCount.first { it == 0 } }
+    }
+  }
+
+  private fun <T> ComposeUiTest.awaitSignal(signal: suspend () -> T): T = runBlocking {
+    val result = async(Dispatchers.Default) { signal() }
+    waitUntil(timeoutMillis = WAIT_TIMEOUT_MS) { result.isCompleted }
+    result.await()
   }
 
   private suspend fun evalString(renderer: DesktopWebRenderer, expression: String): String? =

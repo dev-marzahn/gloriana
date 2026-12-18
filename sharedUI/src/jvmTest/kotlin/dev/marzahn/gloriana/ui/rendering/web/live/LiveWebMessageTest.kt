@@ -25,7 +25,10 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.longClick
@@ -99,7 +102,7 @@ private class FakeLiveWebViewHost(
   @Composable
   override fun Content(
     request: LiveWebRequest,
-    heightPx: Int,
+    initialHeightPx: Int,
     onStateChange: (LiveWebState) -> Unit,
     onLinkTap: (String) -> Unit,
     modifier: Modifier,
@@ -271,7 +274,7 @@ class LiveWebMessageTest {
       @Composable
       override fun Content(
         request: LiveWebRequest,
-        heightPx: Int,
+        initialHeightPx: Int,
         onStateChange: (LiveWebState) -> Unit,
         onLinkTap: (String) -> Unit,
         modifier: Modifier,
@@ -341,6 +344,7 @@ class LiveWebMessageTest {
             style = GlorianaTheme.type.message,
             color = GlorianaTheme.colors.text,
             modifier = Modifier.testTag("first-msg"),
+            contentModifier = Modifier.semantics { contentDescription = "First message" },
             renderer = renderer,
             cache = cache,
             liveCoordinator = coordinator,
@@ -363,11 +367,14 @@ class LiveWebMessageTest {
     waitUntil(timeoutMillis = 5_000L) { renderCounts["first"] == 1 && renderCounts["second"] == 1 }
     onAllNodes(hasText(snapshotFooter)).assertCountEquals(2)
 
+    val description = onNodeWithContentDescription("First message")
+    val snapshotId = description.fetchSemanticsNode().id
     onNodeWithTag("first-msg").performClick()
     waitUntil(timeoutMillis = 5_000L) { liveHost.activeMounts == 1 }
     onAllNodes(hasText(liveFooterLabel)).assertCountEquals(1)
     onAllNodes(hasText(snapshotFooter)).assertCountEquals(1)
 
+    assertEquals(snapshotId, description.fetchSemanticsNode().id)
     onNodeWithTag("second-msg").performClick()
     waitUntil(timeoutMillis = 5_000L) {
       liveHost.totalMounts == 2 && liveHost.activeMounts == 1
