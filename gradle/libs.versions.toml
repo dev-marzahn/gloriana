@@ -42,15 +42,11 @@ kotlinx-serialization = "1.13.0"
 ksoup = "0.2.6"
 ksp = "2.3.14"
 ktor = "3.6.2"
-pitest = "1.22.1"
-pitest-junit5 = "1.2.3"
-pitest-plugin = "1.19.0"
 quickjs-kt = "1.1.0"
 test-max-heap = "768m"
 tink = "1.24.0"
 
 [libraries]
-kotlin-stdlib = { module = "org.jetbrains.kotlin:kotlin-stdlib", version.ref = "kotlin" }
 kotlin-test = { module = "org.jetbrains.kotlin:kotlin-test", version.ref = "kotlin" }
 kotlin-test-junit5 = { module = "org.jetbrains.kotlin:kotlin-test-junit5", version.ref = "kotlin" }
 junit-bom = { module = "org.junit:junit-bom", version.ref = "junit" }
@@ -124,9 +120,6 @@ kotest-property = { module = "io.kotest:kotest-property", version.ref = "kotest"
 detekt-api = { module = "dev.detekt:detekt-api", version.ref = "detekt" }
 detekt-test = { module = "dev.detekt:detekt-test", version.ref = "detekt" }
 compose-rules-detekt = { module = "io.nlopez.compose.rules:detekt", version.ref = "compose-rules" }
-pitest-command-line = { module = "org.pitest:pitest-command-line", version.ref = "pitest" }
-pitest-entry = { module = "org.pitest:pitest-entry", version.ref = "pitest" }
-pitest-junit5-plugin = { module = "org.pitest:pitest-junit5-plugin", version.ref = "pitest-junit5" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }
@@ -142,4 +135,3 @@ koin-compiler = { id = "io.insert-koin.compiler.plugin", version.ref = "koin-plu
 ksp = { id = "com.google.devtools.ksp", version.ref = "ksp" }
 room = { id = "androidx.room", version.ref = "androidx-room" }
 detekt = { id = "dev.detekt", version.ref = "detekt" }
-pitest = { id = "info.solidsoft.pitest", version.ref = "pitest-plugin" }

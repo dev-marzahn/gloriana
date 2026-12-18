@@ -2,7 +2,6 @@ plugins {
   id("gloriana.kotlin-jvm")
   id("gloriana.detekt")
   id("gloriana.serialization")
-  id("gloriana.pitest")
   application
 }
 
