@@ -12,6 +12,15 @@ on:
         required: false
         type: boolean
         default: false
+    secrets:
+      ANDROID_RELEASE_KEYSTORE_BASE64:
+        required: false
+      ANDROID_RELEASE_KEYSTORE_PASSWORD:
+        required: false
+      ANDROID_RELEASE_KEY_ALIAS:
+        required: false
+      ANDROID_RELEASE_KEY_PASSWORD:
+        required: false
     outputs:
       version:
         description: Validated application version from gradle.properties
