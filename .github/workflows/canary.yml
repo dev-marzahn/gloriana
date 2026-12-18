@@ -28,7 +28,6 @@ jobs:
     with:
       channel: canary
       release_build: ${{ github.event_name == 'push' }}
-    secrets: inherit
 
   publish:
     needs: [package]

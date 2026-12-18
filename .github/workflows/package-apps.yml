@@ -16,15 +16,6 @@ on:
       version:
         description: Validated application version from gradle.properties
         value: ${{ jobs.version.outputs.version }}
-    secrets:
-      ANDROID_RELEASE_KEYSTORE_BASE64:
-        required: false
-      ANDROID_RELEASE_KEYSTORE_PASSWORD:
-        required: false
-      ANDROID_RELEASE_KEY_ALIAS:
-        required: false
-      ANDROID_RELEASE_KEY_PASSWORD:
-        required: false
 
 permissions:
   contents: read
@@ -66,9 +57,13 @@ jobs:
 
   android:
     needs: [version]
+    if: inputs.release_build
+    environment: &signing_environment ${{ inputs.channel == 'release' && 'release' || 'canary' }}
     runs-on: ubuntu-latest
     timeout-minutes: 60
-    steps:
+    env:
+      SIGNING_ENVIRONMENT: *signing_environment
+    steps: &android_steps
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
       - uses: ./.github/actions/setup
       - name: Build Android release APKs
@@ -94,7 +89,7 @@ jobs:
               || [ -z "${GLORIANA_SIGNING_STORE_PASSWORD}" ] \
               || [ -z "${GLORIANA_SIGNING_KEY_ALIAS}" ] \
               || [ -z "${GLORIANA_SIGNING_KEY_PASSWORD}" ]; then
-              echo "::error::Missing one or more Android release signing secrets"
+              echo "::error::Missing one or more Android signing secrets in the ${SIGNING_ENVIRONMENT} environment"
               exit 1
             fi
             keystore_file="${RUNNER_TEMP}/android-release.keystore"
@@ -137,6 +132,13 @@ jobs:
           name: android-apks
           path: ${{ runner.temp }}/android-apks/
           if-no-files-found: error
+
+  android-unsigned:
+    needs: [version]
+    if: '!inputs.release_build'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps: *android_steps
 
   desktop:
     needs: [version]
@@ -381,7 +383,7 @@ jobs:
           if-no-files-found: error
 
   bundle:
-    needs: [version, android, desktop, changelog]
+    needs: [version, android, android-unsigned, desktop, changelog]
     if: '!cancelled() && !failure()'
     runs-on: ubuntu-latest
     timeout-minutes: 15
