@@ -91,7 +91,6 @@ jobs:
     with:
       channel: nightly
       release_build: ${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/main' }}
-    secrets: inherit
 
   publish:
     needs: [package]
