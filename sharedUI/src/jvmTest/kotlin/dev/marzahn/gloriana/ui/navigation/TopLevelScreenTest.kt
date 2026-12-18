@@ -12,6 +12,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ComposeUiTest
@@ -20,7 +21,10 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.getBoundsInRoot
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onAllNodesWithText
@@ -56,6 +60,7 @@ import dev.marzahn.gloriana.ui.chats.ChatsActions
 import dev.marzahn.gloriana.ui.chats.ChatsContent
 import dev.marzahn.gloriana.ui.chats.ChatsState
 import dev.marzahn.gloriana.ui.chats.rememberChatTimes
+import dev.marzahn.gloriana.ui.components.ButtonSize
 import dev.marzahn.gloriana.ui.components.EmptyBlock
 import dev.marzahn.gloriana.ui.components.IsSkeleton
 import dev.marzahn.gloriana.ui.components.SKELETON_WAIT_MILLIS
@@ -97,6 +102,7 @@ import dev.marzahn.gloriana.ui.resources.destination_settings
 import dev.marzahn.gloriana.ui.resources.done
 import dev.marzahn.gloriana.ui.resources.ic_info_20
 import dev.marzahn.gloriana.ui.resources.folder_all_presets
+import dev.marzahn.gloriana.ui.resources.folder_new
 import dev.marzahn.gloriana.ui.resources.library_kind_characters
 import dev.marzahn.gloriana.ui.resources.library_kind_lorebooks
 import dev.marzahn.gloriana.ui.resources.library_kind_personas
@@ -200,6 +206,37 @@ class TopLevelScreenTest {
   }
 
   @Test
+  fun tapsBetweenNewFolderAndCreateActivateTheNearerTitleAction() = runComposeUiTest {
+    val taps = mutableListOf<String>()
+    show(WidthClass.Compact, PHONE_WIDTH) {
+      TitleActions(
+        create = TitleCreate({ taps.add("create") }, Res.string.create, Res.string.create_preset),
+        reorder = null,
+        size = ButtonSize.Regular,
+        onNewFolder = { taps.add("folder") },
+      )
+    }
+    val folder = onNodeWithContentDescription(string(Res.string.folder_new))
+    val create = onNodeWithContentDescription(string(Res.string.create_preset))
+    fun createFill() = create.captureToImage().toPixelMap().let { it[it.width - 6, it.height / 2] }
+    val resting = createFill()
+    folder.performTouchInput {
+      click(center.copy(x = center.x + 20.dp.toPx()))
+      down(center.copy(x = center.x + 28.dp.toPx()))
+    }
+    val pressedFromGap = createFill()
+    folder.performTouchInput { up() }
+    waitForIdle()
+    assertEquals(listOf("folder", "create"), taps)
+    create.performTouchInput { down(center) }
+    assertTrue(pressedFromGap != resting, "pressing in the gap highlights Create")
+    assertEquals(createFill(), pressedFromGap)
+    create.performTouchInput { up() }
+    waitForIdle()
+    assertEquals(listOf("folder", "create", "create"), taps)
+  }
+
+  @Test
   fun compactKeepsTitleActionsAndKindTabsPinnedWhileListScrollsToEndAndBack() = runComposeUiTest {
     val presets = presetRows(ITEM_COUNT)
     show(WidthClass.Compact, PHONE_WIDTH) {
@@ -224,7 +261,13 @@ class TopLevelScreenTest {
     val initialTab = onNodeWithText(lorebooksTab).getBoundsInRoot()
     val folderBar = onNodeWithText(string(Res.string.folder_all_presets)).getBoundsInRoot()
     val firstRow = onNodeWithText("Preset 1").getBoundsInRoot()
+    val folder = onNodeWithContentDescription(string(Res.string.folder_new)).getBoundsInRoot()
 
+    val folderCenter = (folder.left + folder.right) / 2
+    assertEquals(40.dp, folderCenter - (initialReorder.left + initialReorder.right) / 2)
+    val createFace = onNodeWithContentDescription(createLabel, useUnmergedTree = true).getBoundsInRoot()
+    assertEquals(32.dp, createFace.left - folderCenter)
+    assertEquals(24.dp, initialCreate.left - folderCenter)
     assertTrue(folderBar.top >= initialPicker.bottom + KIND_PICKER_BOTTOM_GAP, "folder bar below kind picker")
     assertTrue(firstRow.top >= folderBar.bottom, "first row sits below folder bar")
     onNodeWithTag(PINNED_HEADER_SEPARATOR_TAG).assertDoesNotExist()
