@@ -252,6 +252,93 @@ class TestTiersPluginTest {
     assertTrue(kmpReports.any { it.contains("KmpHeavySampleTest") }, "Expected KmpHeavySampleTest in $kmpReports")
   }
 
+  @Test
+  fun androidAppFastCheckCompilesDebugWithoutRelease(@TempDir androidFixtureDir: File) {
+    val kotlinVersion = requireNotNull(System.getProperty("test.kotlin.version"))
+    val junitVersion = requireNotNull(System.getProperty("test.junit.version"))
+    val testMaxHeap = requireNotNull(System.getProperty("test.max.heap"))
+    val androidCompileSdk = requireNotNull(System.getProperty("test.android.compile.sdk"))
+    val androidMinSdk = requireNotNull(System.getProperty("test.android.min.sdk"))
+    val androidTargetSdk = requireNotNull(System.getProperty("test.android.target.sdk"))
+    val orchestratorVersion = requireNotNull(System.getProperty("test.androidx.test.orchestrator"))
+    val servicesVersion = requireNotNull(System.getProperty("test.androidx.test.services"))
+
+    System.getProperty("test.local.properties")?.let(::File)?.takeIf { it.isFile }?.let {
+      it.copyTo(File(androidFixtureDir, "local.properties"), overwrite = true)
+    }
+    File(androidFixtureDir, "gradle").mkdirs()
+    File(androidFixtureDir, "gradle/libs.versions.toml").writeText(
+      """
+      [versions]
+      android-compileSdk = "$androidCompileSdk"
+      android-minSdk = "$androidMinSdk"
+      android-targetSdk = "$androidTargetSdk"
+      androidx-test-orchestrator = "$orchestratorVersion"
+      androidx-test-services = "$servicesVersion"
+      kotlin = "$kotlinVersion"
+      junit = "$junitVersion"
+      test-max-heap = "$testMaxHeap"
+
+      [libraries]
+      kotlin-stdlib = { module = "org.jetbrains.kotlin:kotlin-stdlib", version.ref = "kotlin" }
+      kotlin-test-junit5 = { module = "org.jetbrains.kotlin:kotlin-test-junit5", version.ref = "kotlin" }
+      junit-bom = { module = "org.junit:junit-bom", version.ref = "junit" }
+      junit-platform-launcher = { module = "org.junit.platform:junit-platform-launcher" }
+      androidx-test-orchestrator = { module = "androidx.test:orchestrator", version.ref = "androidx-test-orchestrator" }
+      androidx-test-services = { module = "androidx.test.services:test-services", version.ref = "androidx-test-services" }
+      """.trimIndent(),
+    )
+    File(androidFixtureDir, "settings.gradle.kts").writeText(
+      """
+      rootProject.name = "android-app-tiers-fixture"
+
+      dependencyResolutionManagement {
+        repositoriesMode = RepositoriesMode.FAIL_ON_PROJECT_REPOS
+        repositories {
+          google()
+          mavenCentral()
+        }
+      }
+      include(":app")
+      """.trimIndent(),
+    )
+    File(androidFixtureDir, "build.gradle.kts").writeText("plugins { base }\n")
+    val appDir = File(androidFixtureDir, "app").apply { mkdirs() }
+    File(appDir, "build.gradle.kts").writeText(
+      """
+      plugins {
+        id("gloriana.android-app")
+      }
+
+      android {
+        namespace = "dev.marzahn.gloriana.fixture.app"
+      }
+      """.trimIndent(),
+    )
+
+    val result = GradleRunner.create()
+      .withProjectDir(androidFixtureDir)
+      .withPluginClasspath()
+      .withArguments(":app:fastCheck", "--dry-run")
+      .build()
+
+    val scheduledTasks = result.output.lineSequence()
+      .map { it.trim() }
+      .filter { it.startsWith(":app:") }
+      .map { it.substringBefore(' ') }
+      .toSet()
+
+    assertTrue(":app:fastCheck" in scheduledTasks, "Expected :app:fastCheck in $scheduledTasks")
+    assertTrue(":app:fastTest" in scheduledTasks, "Expected :app:fastTest in $scheduledTasks")
+    assertTrue(":app:testDebugUnitTest" in scheduledTasks, "Expected :app:testDebugUnitTest in $scheduledTasks")
+    assertTrue(":app:lint" in scheduledTasks, "Expected :app:lint in $scheduledTasks")
+    assertTrue(":app:compileDebugKotlin" in scheduledTasks, "Expected :app:compileDebugKotlin in $scheduledTasks")
+    assertFalse(
+      ":app:compileReleaseKotlin" in scheduledTasks,
+      "Expected :app:compileReleaseKotlin to be skipped in fastCheck, got $scheduledTasks",
+    )
+  }
+
   private fun runGradle(vararg args: String) =
     GradleRunner.create()
       .withProjectDir(projectDir)

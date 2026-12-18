@@ -75,5 +75,5 @@ private val androidFastTest = tasks.register(TestTiers.FAST_TEST_TASK) {
 
 registerFastCheckTask(
   fastTest = androidFastTest,
-  extraDeps = listOf("lint", "compileDebugKotlin", "compileReleaseKotlin"),
+  extraDeps = listOf("lint", "compileDebugKotlin"),
 )

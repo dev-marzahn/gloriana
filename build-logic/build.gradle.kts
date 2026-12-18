@@ -52,6 +52,8 @@ tasks.test {
   systemProperty("test.android.compile.sdk", libs.versions.android.compileSdk.get())
   systemProperty("test.android.min.sdk", libs.versions.android.minSdk.get())
   systemProperty("test.android.target.sdk", libs.versions.android.targetSdk.get())
+  systemProperty("test.androidx.test.orchestrator", libs.versions.androidx.test.orchestrator.get())
+  systemProperty("test.androidx.test.services", libs.versions.androidx.test.services.get())
   systemProperty("test.heavy.tests.source", heavyTestsSource.absolutePath)
   systemProperty("test.build.logic.script", buildLogicBuildScript.absolutePath)
   if (rootLocalProperties.isFile) {
