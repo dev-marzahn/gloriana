@@ -15,17 +15,25 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.dp
+import dev.marzahn.gloriana.logic.bulkimport.BulkImportSource
 import dev.marzahn.gloriana.logic.bulkimport.DesktopPickedFolder
 import dev.marzahn.gloriana.logic.bulkimport.ListedFolder
 import dev.marzahn.gloriana.logic.bulkimport.PickedFolder
 import dev.marzahn.gloriana.logic.testing.HeavyUi
 import dev.marzahn.gloriana.ui.GlorianaApp
 import dev.marzahn.gloriana.ui.bulkimport.BulkImportCoordinator
+import dev.marzahn.gloriana.ui.bulkimport.BulkImportOrigin
 import dev.marzahn.gloriana.ui.files.FolderPicker
 import dev.marzahn.gloriana.ui.files.FolderPickerFactory
 import dev.marzahn.gloriana.ui.navigation.Destination
 import dev.marzahn.gloriana.ui.navigation.EscapeKey
+import dev.marzahn.gloriana.ui.bulkimport.openBulkImport
+import dev.marzahn.gloriana.ui.navigation.ShellNavigator
 import dev.marzahn.gloriana.ui.navigation.rememberShellNavigator
+import dev.marzahn.gloriana.ui.navigation.show
+import org.junit.jupiter.api.io.TempDir
+import java.nio.file.Path
+import kotlin.test.assertFalse
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.bulk_count_files_failed
 import dev.marzahn.gloriana.ui.resources.bulk_import_page_folder
@@ -37,7 +45,6 @@ import dev.marzahn.gloriana.ui.resources.create_import_folder
 import dev.marzahn.gloriana.ui.resources.dismiss
 import dev.marzahn.gloriana.ui.resources.import_count_imported
 import dev.marzahn.gloriana.ui.resources.import_count_skipped
-import dev.marzahn.gloriana.ui.resources.open
 import dev.marzahn.gloriana.ui.resources.snack_bulk_imported
 import dev.marzahn.gloriana.ui.testing.BackInput
 import dev.marzahn.gloriana.ui.testing.InstallBackInput
@@ -68,7 +75,63 @@ class LibraryBulkImportRunningTest {
   }
 
   @Test
-  fun libraryShowsRunningTileDuringBulkImportAndNoteWithSnackbarAfter() = LiveLibrary.use { library ->
+  fun leavingGridOrPageShowsOneSnackbarUntilReturn(@TempDir folder: Path) = LiveLibrary.use { library ->
+    val coordinator = library.koin.get<BulkImportCoordinator>()
+    lateinit var navigator: ShellNavigator
+    runComposeUiTest {
+      setContent {
+        library.Show {
+          Box(Modifier.size(412.dp, 900.dp)) {
+            navigator = rememberShellNavigator(Destination.Library)
+            GlorianaApp(koinEntryProvider(), navigator, EscapeKey(), messages = library.koin.get())
+          }
+        }
+      }
+      waitFor(hasText(runBlocking { getString(Res.string.add) }))
+      for (fromPage in listOf(false, true)) {
+        val release = CountDownLatch(1)
+        val picked = object : PickedFolder {
+          override val name = if (fromPage) "LeavingPage" else "LeavingGrid"
+          override fun listFiles(): ListedFolder {
+            release.await()
+            return DesktopPickedFolder(folder).listFiles()
+          }
+        }
+        try {
+          runOnIdle {
+            check(coordinator.start(BulkImportSource.Folder(picked), BulkImportOrigin.Library))
+            if (fromPage) navigator.openBulkImport(BulkImportOrigin.Library)
+          }
+          waitFor(hasText(picked.name))
+          waitForIdle()
+          mainClock.autoAdvance = false
+          runOnIdle { navigator.show(Destination.Settings) }
+          mainClock.advanceTimeBy(48)
+          waitForIdle()
+          release.countDown()
+          runBlocking { withTimeout(WAIT_MILLIS) { coordinator.anyImportRunning.first { !it } } }
+          assertFalse(coordinator.libraryNoteDismissed.value)
+        } finally {
+          release.countDown()
+          mainClock.autoAdvance = true
+        }
+        val snack = "${picked.name} wasn't imported."
+        waitFor(hasText(snack))
+        onNodeWithText(snack).assertIsDisplayed()
+        runOnIdle { navigator.show(Destination.Library) }
+        waitFor(hasText("${picked.name} wasn't imported"))
+        waitForIdle()
+        onNodeWithText(snack).assertDoesNotExist()
+        runOnIdle { navigator.show(Destination.Settings) }
+        waitForIdle()
+        onNodeWithText(snack).assertDoesNotExist()
+        runOnIdle { navigator.show(Destination.Library) }
+      }
+    }
+  }
+
+  @Test
+  fun libraryReplacesRunningTileWithNoteOnlyUntilResultIsSeen() = LiveLibrary.use { library ->
     val folderDir = Files.createTempDirectory("library-bulk-running")
     val release = CountDownLatch(1)
     try {
@@ -107,7 +170,24 @@ class LibraryBulkImportRunningTest {
         val coordinator = library.koin.get<BulkImportCoordinator>()
         release.countDown()
         runBlocking { withTimeout(WAIT_MILLIS) { coordinator.libraryFinished.first { it != null } } }
-        assertFinishedNoteAndSnackbar(backInput)
+        assertNoteUntilResultSeen(backInput)
+        Files.delete(folderDir.resolve("alden.json"))
+        runOnIdle { check(coordinator.start(BulkImportSource.Folder(latchedFolder), BulkImportOrigin.Library)) }
+        val failure = hasText("MyCards wasn't imported")
+        waitFor(failure)
+        onNodeWithText(runBlocking { getString(Res.string.bulk_see_result) }).assertIsDisplayed()
+        val dismiss = runBlocking { getString(Res.string.dismiss) }
+        onAllNodes(hasContentDescription(dismiss) and hasClickAction()).onFirst().performClick()
+        waitForNone(failure)
+        runOnIdle {
+          check(coordinator.start(BulkImportSource.SillyTavernDataFolder(latchedFolder), BulkImportOrigin.Settings))
+        }
+        waitFor(failure)
+        onNodeWithText("MyCards wasn't imported.").assertDoesNotExist()
+        onNodeWithText(runBlocking { getString(Res.string.bulk_see_result) }).performClick()
+        waitForNone(hasText(runBlocking { getString(Res.string.bulk_see_result) }))
+        onNodeWithText("MyCards wasn't imported").assertIsDisplayed()
+        runBlocking { withTimeout(WAIT_MILLIS) { coordinator.libraryNoteDismissed.first { it } } }
       }
     } finally {
       release.countDown()
@@ -140,7 +220,7 @@ class LibraryBulkImportRunningTest {
     waitFor(hasText(readingTileLabel))
   }
 
-  private fun ComposeUiTest.assertFinishedNoteAndSnackbar(backInput: BackInput) {
+  private fun ComposeUiTest.assertNoteUntilResultSeen(backInput: BackInput) {
     val readingTileLabel = runBlocking { getString(Res.string.bulk_tile_reading) }
     val expectedNote = runBlocking {
       getString(
@@ -153,25 +233,20 @@ class LibraryBulkImportRunningTest {
     }
     val seeResultLabel = runBlocking { getString(Res.string.bulk_see_result) }
     val expectedSnack = runBlocking { getPluralString(Res.plurals.snack_bulk_imported, 1, "MyCards", 1) }
-    val openLabel = runBlocking { getString(Res.string.open) }
-    val dismissLabel = runBlocking { getString(Res.string.dismiss) }
-
-    waitFor(hasText(expectedSnack))
-    onNodeWithText(expectedSnack).assertIsDisplayed()
-    onNodeWithText(openLabel).assertIsDisplayed()
 
     waitForNone(hasText(readingTileLabel))
     waitFor(hasText("Alden"))
     waitFor(hasText(expectedNote))
     onNodeWithText(expectedNote).assertIsDisplayed()
+    onNodeWithText(expectedSnack).assertDoesNotExist()
     onNodeWithText(seeResultLabel).assertIsDisplayed()
 
     onNodeWithText(seeResultLabel).performClick()
     waitFor(hasText("MyCards imported"))
     runOnIdle { backInput.back() }
 
-    waitFor(hasText(expectedNote))
-    onAllNodes(hasContentDescription(dismissLabel) and hasClickAction()).onFirst().performClick()
-    waitForNone(hasText(expectedNote))
+    waitFor(hasText("Alden"))
+    onNodeWithText(expectedNote).assertDoesNotExist()
+    onNodeWithText(expectedSnack).assertDoesNotExist()
   }
 }

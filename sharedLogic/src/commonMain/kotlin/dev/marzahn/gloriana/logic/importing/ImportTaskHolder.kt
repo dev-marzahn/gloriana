@@ -21,6 +21,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.update
 import kotlin.concurrent.Volatile
+import kotlin.uuid.Uuid
 
 sealed interface ImportTaskState<out Meta, out Kind, out Report, out Problem> {
   data object Idle : ImportTaskState<Nothing, Nothing, Nothing, Nothing>
@@ -38,6 +39,7 @@ sealed interface ImportTaskState<out Meta, out Kind, out Report, out Problem> {
     val sourceName: String,
     val meta: Meta,
     val outcome: ImportOutcome<Report, Problem>,
+    val runId: Uuid = Uuid.random(),
   ) : ImportTaskState<Meta, Nothing, Report, Problem>
 }
 

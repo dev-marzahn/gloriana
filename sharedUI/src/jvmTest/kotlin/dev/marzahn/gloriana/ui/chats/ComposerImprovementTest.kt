@@ -37,6 +37,7 @@ import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.yield
 import org.koin.core.parameter.parametersOf
 import org.koin.dsl.module
 import kotlin.test.AfterTest
@@ -316,6 +317,8 @@ class ComposerImprovementTest {
     opened.improver.improvements.first {
       (it[opened.id] as? LiveWritingImprovement.Writing)?.arrived == "Partial improved "
     }
+    opened.awaitUi { it.state.page?.generating == true }
+    while (opened.draft.let { it.isEmpty() || it == "my original draft" }) yield()
     assertEquals("Partial improved ", opened.draft)
     assertEquals("my original draft", opened.drafts.unsent.first()[opened.id])
     assertEquals("my original draft", opened.saved.get<String>(savedDraftKey(opened.id)))
@@ -338,7 +341,7 @@ class ComposerImprovementTest {
     opened.act(MessageIntent.ImproveWriting)
 
     val note = assertIs<ChatNote.ImproveWritingFailed>(
-      opened.awaitUi { it.note is ChatNote.ImproveWritingFailed }.note,
+      opened.awaitUi { it.note is ChatNote.ImproveWritingFailed && it.state.page?.generating == false }.note,
     )
     assertNotNull(note.logId)
     assertEquals("fix this draft", opened.draft)

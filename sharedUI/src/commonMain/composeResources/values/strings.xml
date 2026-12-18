@@ -480,7 +480,10 @@
     <string name="janitor_sign_in_keys_unreadable">You signed in, but your saved keys can't be opened.</string>
     <string name="janitor_sign_in_keys_unreadable_detail">Nothing was stored. Start over in Settings, which signs you out of JanitorAI, then sign in again.</string>
 
-    <string name="search_characters_placeholder">Search %1$d Characters</string>
+    <plurals name="search_characters_placeholder">
+        <item quantity="one">Search %1$d Character</item>
+        <item quantity="other">Search %1$d Characters</item>
+    </plurals>
     <string name="search_folder_placeholder">Search %1$s</string>
     <string name="sort_characters">Sort Characters</string>
     <string name="sort_newest_first">Newest first</string>
@@ -495,7 +498,10 @@
     <string name="filter_by_tags_title">Filter by Tags</string>
     <string name="filter_by_tags_clear">Clear</string>
     <string name="filter_by_tags_characters_help">Tap a Tag once to show only Characters with it, again to hide them, a third time to drop it.</string>
-    <string name="filter_by_tags_search_placeholder">Search %1$d Tags</string>
+    <plurals name="filter_by_tags_search_placeholder">
+        <item quantity="one">Search %1$d Tag</item>
+        <item quantity="other">Search %1$d Tags</item>
+    </plurals>
     <string name="filter_by_tags_set_header">Set · %1$d</string>
     <string name="filter_by_tags_all_header">All Tags · %1$d</string>
     <string name="filter_by_tags_with">With</string>
@@ -551,11 +557,14 @@
         <item quantity="one">%1$d · %2$d Folder</item>
         <item quantity="other">%1$d · %2$d Folders</item>
     </plurals>
-    <string name="folder_empty_characters">No Characters in %1$s yet. Move one here from its more, or create one: it joins this Folder.</string>
+    <string name="folder_empty_characters">No Characters in %1$s yet. Create one here, or open an existing Character’s More menu and choose “Move to…”.</string>
     <string name="folder_key_hint_up">⌫ up</string>
 
     <string name="move_to_folder_title">Move to a Folder</string>
-    <string name="move_to_folder_search">Search %1$d Folders</string>
+    <plurals name="move_to_folder_search">
+        <item quantity="one">Search %1$d Folder</item>
+        <item quantity="other">Search %1$d Folders</item>
+    </plurals>
     <string name="move_to_folder_top_level">Top level</string>
     <string name="move_to_folder_here">%1$s · here</string>
     <string name="move_to_folder_has_same_name">Has a Folder named %1$s</string>
@@ -604,14 +613,17 @@
     <string name="folder_in_parent_kind">In %1$s, among your %2$s' Folders.</string>
     <string name="folder_at_top_kind">At the top level of your %1$s.</string>
     <string name="folder_all_presets">All Presets</string>
-    <string name="folder_empty_presets">No Presets in %1$s yet. Move one here from its more, or create one: it joins this Folder.</string>
+    <string name="folder_empty_presets">No Presets in %1$s yet. Create one here, or open an existing Preset’s More menu and choose “Move to…”.</string>
     <string name="folder_row_empty">Empty</string>
     <plurals name="folder_row_items_and_folders">
         <item quantity="one">%1$s · %2$d Folder</item>
         <item quantity="other">%1$s · %2$d Folders</item>
     </plurals>
 
-    <string name="search_personas_placeholder">Search %1$d Personas</string>
+    <plurals name="search_personas_placeholder">
+        <item quantity="one">Search %1$d Persona</item>
+        <item quantity="other">Search %1$d Personas</item>
+    </plurals>
     <string name="sort_personas">Sort Personas</string>
     <string name="filter_by_tags_personas_help">Tap a Tag once to show only Personas with it, again to hide them, a third time to drop it.</string>
     <plurals name="filter_by_tags_show_personas">
@@ -639,12 +651,15 @@
     <string name="folder_all_personas">All Personas</string>
     <string name="folder_in_parent_personas">In %1$s, among your Personas' Folders.</string>
     <string name="folder_at_top_personas">At the top level of your Personas.</string>
-    <string name="folder_empty_personas">No Personas in %1$s yet. Move one here from its more, or create one: it joins this Folder.</string>
+    <string name="folder_empty_personas">No Personas in %1$s yet. Create one here, or open an existing Persona’s More menu and choose “Move to…”.</string>
     <plurals name="folder_delete_personas_part">
         <item quantity="one">%1$d Persona</item>
         <item quantity="other">%1$d Personas</item>
     </plurals>
-    <string name="search_lorebooks_placeholder">Search %1$d Lorebooks</string>
+    <plurals name="search_lorebooks_placeholder">
+        <item quantity="one">Search %1$d Lorebook</item>
+        <item quantity="other">Search %1$d Lorebooks</item>
+    </plurals>
     <string name="sort_lorebooks">Sort Lorebooks</string>
     <string name="filter_by_tags_lorebooks_help">Tap a Tag once to show only Lorebooks with it, again to hide them, a third time to drop it.</string>
     <plurals name="filter_by_tags_show_lorebooks">
@@ -672,7 +687,7 @@
     <string name="folder_all_lorebooks">All Lorebooks</string>
     <string name="folder_in_parent_lorebooks">In %1$s, among your Lorebooks' Folders.</string>
     <string name="folder_at_top_lorebooks">At the top level of your Lorebooks.</string>
-    <string name="folder_empty_lorebooks">No Lorebooks in %1$s yet. Move one here from its more, or create one: it joins this Folder.</string>
+    <string name="folder_empty_lorebooks">No Lorebooks in %1$s yet. Create one here, or open an existing Lorebook’s More menu and choose “Move to…”.</string>
     <plurals name="folder_delete_lorebooks_part">
         <item quantity="one">%1$d Lorebook</item>
         <item quantity="other">%1$d Lorebooks</item>
@@ -682,7 +697,10 @@
         <item quantity="other">%1$d Presets</item>
     </plurals>
 
-    <string name="chats_search_placeholder">Search %1$d chats</string>
+    <plurals name="chats_search_placeholder">
+        <item quantity="one">Search %1$d chat</item>
+        <item quantity="other">Search %1$d chats</item>
+    </plurals>
     <string name="chats_filter_any_character">Any Character</string>
     <string name="chats_filter_clear_character">Show every Character's chats</string>
     <string name="chats_filter_by_character">Filter by Character</string>

@@ -11,7 +11,6 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.getValue
@@ -69,6 +68,7 @@ import dev.marzahn.gloriana.ui.navigation.ShellNavigator
 import dev.marzahn.gloriana.ui.navigation.TitleCreate
 import dev.marzahn.gloriana.ui.navigation.TopLevelContent
 import dev.marzahn.gloriana.ui.navigation.TopLevelScreen
+import dev.marzahn.gloriana.ui.navigation.WhileRootShown
 import dev.marzahn.gloriana.ui.personas.PersonasLibrary
 import dev.marzahn.gloriana.ui.presets.PresetsLibrary
 import dev.marzahn.gloriana.ui.regexscripts.RegexSetsLibrary
@@ -91,6 +91,7 @@ import dev.marzahn.gloriana.ui.resources.library_kind_regex
 import dev.marzahn.gloriana.ui.state.rememberSavedUuid
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import dev.marzahn.gloriana.ui.theme.Navigation
+import kotlinx.coroutines.awaitCancellation
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
@@ -208,7 +209,7 @@ private fun CharactersLibrary(
     onPickCharacter = { navigator.pickCharacter(it, folderName = openFolder?.name) },
     onOpenTags = { tagsPickerOpen = true }, onOpenFolderDialog = { folderDialog = it },
     onAnswerNow = { creating = false; previewing = null; viewModel.showQuestion() },
-    onOpenBulkImport = { navigator.openBulkImport(BulkImportOrigin.Library) },
+    onOpenBulkImport = { shownState?.bulk?.let { navigator.openBulkImport(it.origin) } },
   )
   val selected = (navigator.stack(Destination.Library).lastOrNull() as? CharacterRoute)?.id?.takeIf { onWorkbench }
   LibraryContent(state, modifier, actions, selected, kindPicker, searchResults)
@@ -245,9 +246,13 @@ private fun CharactersLibraryEffects(
 ) {
   val latestBulkVisibility by rememberUpdatedState(onBulkVisibility)
   val latestReselect by rememberUpdatedState(onReselect)
-  DisposableEffect(Unit) {
+  WhileRootShown(Destination.Library) {
     latestBulkVisibility(true)
-    onDispose { latestBulkVisibility(false) }
+    try {
+      awaitCancellation()
+    } finally {
+      latestBulkVisibility(false)
+    }
   }
   LaunchedEffect(navigator.reselections) {
     if (navigator.reselections > 0 && navigator.current == Destination.Library) latestReselect()

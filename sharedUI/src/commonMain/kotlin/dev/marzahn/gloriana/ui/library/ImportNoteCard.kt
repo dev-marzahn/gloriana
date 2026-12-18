@@ -21,7 +21,7 @@ import dev.marzahn.gloriana.ui.files.GatedImportButton
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.bulk_count_files_failed
 import dev.marzahn.gloriana.ui.resources.bulk_library_note
-import dev.marzahn.gloriana.ui.resources.bulk_library_note_failed
+import dev.marzahn.gloriana.ui.resources.bulk_import_not_imported
 import dev.marzahn.gloriana.ui.resources.bulk_see_result
 import dev.marzahn.gloriana.ui.resources.ic_info_20
 import dev.marzahn.gloriana.ui.resources.import_choose_again
@@ -132,7 +132,7 @@ fun BulkLibraryNoteCard(
   val buttonLabel = stringResource(Res.string.bulk_see_result)
   when (note) {
     is BulkLibraryNote.Failed -> NoteCard(modifier, onDismiss) {
-      NoteLine(AnnotatedString(stringResource(Res.string.bulk_library_note_failed, note.sourceName)))
+      NoteLine(AnnotatedString(stringResource(Res.string.bulk_import_not_imported, note.sourceName)))
       GlorianaButton(buttonLabel, onSeeResult, kind = ButtonKind.Secondary)
     }
     is BulkLibraryNote.Completed -> {

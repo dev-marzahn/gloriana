@@ -36,6 +36,8 @@ internal class BulkSamplerOfferQueue(
   private val choiceReads = OfferChoiceReads(connections, connectionLookup)
   private val snapshot = MutableStateFlow(QueueSnapshot())
 
+  val settled: Flow<Boolean> = snapshot.map { it.pending.isEmpty() && it.ui.active == null }.distinctUntilChanged()
+
   val state: Flow<BulkSamplerQueueState> = snapshot.map { it.ui }.distinctUntilChanged()
 
   val currentState: BulkSamplerQueueState get() = snapshot.value.ui

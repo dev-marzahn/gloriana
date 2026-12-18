@@ -31,7 +31,6 @@ import dev.marzahn.gloriana.logic.tags.TagRepository
 import dev.marzahn.gloriana.logic.tags.TagWithCount
 import dev.marzahn.gloriana.logic.tags.tagsWithCounts
 import dev.marzahn.gloriana.ui.bulkimport.BulkImportCoordinator
-import dev.marzahn.gloriana.ui.bulkimport.BulkImportFinished
 import dev.marzahn.gloriana.ui.bulkimport.BulkImportOrigin
 import dev.marzahn.gloriana.ui.bulkimport.BulkVisibilitySurface
 import dev.marzahn.gloriana.ui.characters.CharacterImports
@@ -91,6 +90,7 @@ sealed interface BulkLibraryNote {
 }
 
 data class BulkLibraryState(
+  val origin: BulkImportOrigin = BulkImportOrigin.Library,
   val runningTile: BulkRunningTile? = null,
   val note: BulkLibraryNote? = null,
   val question: AlreadyInLibrary? = null,
@@ -229,7 +229,6 @@ class LibraryViewModel(
   private val bulkState: Flow<BulkLibraryState> = combine(
     bulkImports.state,
     bulkImports.origin,
-    bulkImports.libraryFinished,
     bulkImports.libraryNoteDismissed,
     bulkImports.visibleSurfaces,
     ::bulkLibraryState,
@@ -295,7 +294,7 @@ class LibraryViewModel(
   fun onBulk(action: BulkLibraryAction) {
     when (action) {
       is BulkLibraryAction.Answer -> bulkImports.answer(action.answer)
-      BulkLibraryAction.DismissNote -> bulkImports.dismissLibraryNote()
+      BulkLibraryAction.DismissNote -> bulkImports.clearReminders()
       is BulkLibraryAction.Shown -> bulkImports.setVisible(BulkVisibilitySurface.Library, action.shown)
     }
   }
@@ -383,7 +382,6 @@ private fun previewOf(character: Character, assets: AssetFiles) = CharacterPrevi
 private fun bulkLibraryState(
   state: BulkImportState,
   origin: BulkImportOrigin,
-  libraryFinished: BulkImportFinished?,
   dismissed: Boolean,
   visibleSurfaces: Set<BulkVisibilitySurface>,
 ): BulkLibraryState = when {
@@ -397,17 +395,17 @@ private fun bulkLibraryState(
     ),
     question = state.question.takeIf { BulkVisibilitySurface.Page !in visibleSurfaces },
   )
-  libraryFinished != null && !dismissed -> {
-    val note = when (val report = libraryFinished.outcome.reportOrNull()) {
-      null -> BulkLibraryNote.Failed(libraryFinished.sourceName)
+  state is ImportTaskState.Finished && !dismissed && BulkVisibilitySurface.Page !in visibleSurfaces -> {
+    val note = when (val report = state.outcome.reportOrNull()) {
+      null -> BulkLibraryNote.Failed(state.sourceName)
       else -> BulkLibraryNote.Completed(
-        sourceName = libraryFinished.sourceName,
+        sourceName = state.sourceName,
         imported = report.imported.size,
         skipped = report.skipped.size,
         failed = report.failed.size,
       )
     }
-    BulkLibraryState(note = note)
+    BulkLibraryState(origin = origin, note = note)
   }
   else -> BulkLibraryState()
 }

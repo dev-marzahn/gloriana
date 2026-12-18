@@ -37,6 +37,7 @@ import dev.marzahn.gloriana.ui.resources.chats_search_placeholder
 import dev.marzahn.gloriana.ui.resources.destination_chats
 import dev.marzahn.gloriana.ui.testing.LiveLibrary
 import kotlinx.coroutines.runBlocking
+import org.jetbrains.compose.resources.getPluralString
 import org.jetbrains.compose.resources.getString
 import kotlin.test.Test
 import kotlin.uuid.Uuid
@@ -124,7 +125,7 @@ class ChatsSearchTest {
       runBlocking { seedChats(library) }
       openChats(library)
 
-      val searchField = hasSetTextAction() and hasText(getString(Res.string.chats_search_placeholder, 2))
+      val searchField = hasSetTextAction() and hasText(getPluralString(Res.plurals.chats_search_placeholder, 2, 2))
       waitFor(searchField)
 
       onAllNodes(searchField).onFirst().performTextReplacement("Citadel")
