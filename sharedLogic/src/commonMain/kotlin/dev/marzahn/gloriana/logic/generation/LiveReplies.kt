@@ -24,10 +24,10 @@ import kotlin.uuid.Uuid
 
 internal enum class Interruption { Stopped, Discarded }
 
-internal sealed class RunningGeneration(val chatId: Uuid, val material: ReplyMaterial) {
+internal abstract class TrackedGeneration<E>(val chatId: Uuid) {
   val arrived = MutableStateFlow(ReplyText.Empty)
   val interrupted = CompletableDeferred<Interruption>()
-  private val ended = MutableStateFlow<GenerationEnd?>(null)
+  private val ended = MutableStateFlow<E?>(null)
   private val sentAs = MutableStateFlow<Uuid?>(null)
 
   val logId: Uuid? get() = sentAs.value
@@ -36,14 +36,19 @@ internal sealed class RunningGeneration(val chatId: Uuid, val material: ReplyMat
     sentAs.value = logId
   }
 
+  fun endsWith(end: E): Boolean = ended.compareAndSet(null, end)
+
+  val end: E? get() = ended.value
+}
+
+internal sealed class RunningGeneration(
+  chatId: Uuid,
+  val material: ReplyMaterial,
+) : TrackedGeneration<GenerationEnd>(chatId) {
   abstract val ask: PromptAsk
   abstract val requestKind: RequestKind
 
   abstract fun history(messages: List<ChatMessage>): List<ChatMessage>
-
-  fun endsWith(end: GenerationEnd): Boolean = ended.compareAndSet(null, end)
-
-  val end: GenerationEnd? get() = ended.value
 }
 
 internal class RemovalClaim(val discarded: RunningReply?)
@@ -77,7 +82,7 @@ internal class RunningImpersonation(chatId: Uuid, material: ReplyMaterial) : Run
 
 private data class ChatsInUse(
   val busy: Set<Uuid> = emptySet(),
-  val running: Map<Uuid, RunningGeneration> = emptyMap(),
+  val running: Map<Uuid, TrackedGeneration<*>> = emptyMap(),
 ) {
   fun claimed(chatId: Uuid) = copy(busy = busy + chatId)
 
@@ -87,9 +92,9 @@ private data class ChatsInUse(
 
   fun released(chatIds: Set<Uuid>) = copy(busy = busy - chatIds)
 
-  fun tracking(generation: RunningGeneration) = copy(running = running + (generation.chatId to generation))
+  fun tracking(generation: TrackedGeneration<*>) = copy(running = running + (generation.chatId to generation))
 
-  fun forgetting(generation: RunningGeneration) =
+  fun forgetting(generation: TrackedGeneration<*>) =
     released(generation.chatId).copy(running = running - generation.chatId)
 }
 
@@ -154,20 +159,44 @@ internal class HeldFailures {
   }
 }
 
+internal class SettledByChat<T> {
+  private val state = MutableStateFlow<Map<Uuid, T>>(emptyMap())
+
+  val flow: Flow<Map<Uuid, T>> = state
+
+  fun change(update: (Map<Uuid, T>) -> Map<Uuid, T>) = state.update(update)
+
+  fun forget(chatIds: Set<Uuid>) {
+    if (chatIds.isNotEmpty()) state.update { it - chatIds }
+  }
+}
+
+internal class SettledRegistry {
+  private val entries = MutableStateFlow<List<SettledByChat<*>>>(emptyList())
+
+  fun <T> register(): SettledByChat<T> =
+    SettledByChat<T>().also { entry -> entries.update { it + entry } }
+
+  fun forget(chatIds: Set<Uuid>) = entries.value.forEach { it.forget(chatIds) }
+}
+
 internal class LiveReplies(
   val leftOut: LeftOutSummaries = LeftOutSummaries(),
 ) : SummaryLeftOutEvents by leftOut {
   val heldFailures = HeldFailures()
+  val settledByChat = SettledRegistry()
   private val inUse = MutableStateFlow(ChatsInUse())
   private val settled = MutableStateFlow<Map<Uuid, LiveReply>>(emptyMap())
   private val settledImpersonations = MutableStateFlow<Map<Uuid, LiveImpersonation>>(emptyMap())
 
+  val running: Flow<Collection<TrackedGeneration<*>>> = inUse.map { it.running.values }
+
   val replies: Flow<Map<Uuid, LiveReply>> =
-    settled.withWriting(inUse) { running -> running.filterIsInstance<RunningReply>().map { it.writing } }
+    settled.withWriting(running) { active -> active.filterIsInstance<RunningReply>().map { it.writing } }
 
   val impersonations: Flow<Map<Uuid, LiveImpersonation>> =
-    settledImpersonations.withWriting(inUse) { running ->
-      running.filterIsInstance<RunningImpersonation>().map { it.writing }
+    settledImpersonations.withWriting(running) { active ->
+      active.filterIsInstance<RunningImpersonation>().map { it.writing }
     }
 
   val summaryLeftOut: Flow<Map<Uuid, SummaryLeftOutOccurrence>> = leftOut.all
@@ -206,7 +235,7 @@ internal class LiveReplies(
 
   fun release(chatIds: Set<Uuid>) = inUse.update { it.released(chatIds) }
 
-  fun track(generation: RunningGeneration) = inUse.update { it.tracking(generation) }
+  fun track(generation: TrackedGeneration<*>) = inUse.update { it.tracking(generation) }
 
   fun stop(chatId: Uuid) {
     inUse.value.running[chatId]?.interrupted?.complete(Interruption.Stopped)
@@ -217,15 +246,24 @@ internal class LiveReplies(
   fun changeImpersonations(change: (Map<Uuid, LiveImpersonation>) -> Map<Uuid, LiveImpersonation>) =
     settledImpersonations.update(change)
 
-  fun forget(generation: RunningGeneration) = inUse.update { it.forgetting(generation) }
+  fun forgetChats(chatIds: Set<Uuid>) {
+    if (chatIds.isEmpty()) return
+    settled.update { it - chatIds }
+    settledImpersonations.update { it - chatIds }
+    settledByChat.forget(chatIds)
+    heldFailures.forgetChats(chatIds)
+    chatIds.forEach { leftOut.report(it, presetId = null) }
+  }
+
+  fun forget(generation: TrackedGeneration<*>) = inUse.update { it.forgetting(generation) }
 }
 
 @OptIn(ExperimentalCoroutinesApi::class)
-private fun <L> Flow<Map<Uuid, L>>.withWriting(
-  inUse: Flow<ChatsInUse>,
-  writing: (Collection<RunningGeneration>) -> List<Flow<Pair<Uuid, L>>>,
+internal fun <L> Flow<Map<Uuid, L>>.withWriting(
+  running: Flow<Collection<TrackedGeneration<*>>>,
+  writing: (Collection<TrackedGeneration<*>>) -> List<Flow<Pair<Uuid, L>>>,
 ): Flow<Map<Uuid, L>> = combine(
-  inUse.map { writing(it.running.values) }.distinctUntilChanged().flatMapLatest(::joined),
+  running.map(writing).distinctUntilChanged().flatMapLatest(::joined),
   this,
 ) { writingNow, settledNow -> settledNow + writingNow }
 

@@ -1,7 +1,7 @@
 package dev.marzahn.gloriana.ui.settings.summary
 
 import dev.marzahn.gloriana.logic.connection.ConnectionRepository
-import dev.marzahn.gloriana.logic.summary.SummaryConnection
+import dev.marzahn.gloriana.logic.connection.ConnectionPick
 import dev.marzahn.gloriana.logic.summary.SummarySettings
 import dev.marzahn.gloriana.logic.summary.SummarySettingsSave
 import dev.marzahn.gloriana.logic.summary.SummarySettingsStore
@@ -55,7 +55,7 @@ class SummarySettingsViewModelTest {
       val page = library.koin.get<SummarySettingsViewModel>()
       val shown = page.shownWhen { true }
 
-      assertEquals(SummaryConnection.CurrentChat, shown.unsaved.draft.connection)
+      assertEquals(ConnectionPick.CurrentChat, shown.unsaved.draft.connection)
       assertEquals(SummarySettings.DEFAULT_SUMMARY_PROMPT, shown.unsaved.draft.prompt)
       assertEquals("30", shown.unsaved.draft.verbatimMessages)
       assertEquals("", shown.unsaved.draft.verbatimTokens)
@@ -76,7 +76,7 @@ class SummarySettingsViewModelTest {
       val page = library.koin.get<SummarySettingsViewModel>()
       page.shownWhen { it.connections.any { item -> item.id == connection.id } }
 
-      page.pickConnection(SummaryConnection.Chosen(connection.id))
+      page.pickConnection(ConnectionPick.Chosen(connection.id))
       page.editText(SummaryField.Text.Prompt, "Custom summary prompt for {{char}}.")
       page.editText(SummaryField.Text.VerbatimMessages, "20")
       page.editText(SummaryField.Text.VerbatimTokens, "4000")
@@ -94,7 +94,7 @@ class SummarySettingsViewModelTest {
         promoted = 4,
         layers = 4,
         summaryPrompt = "Custom summary prompt for {{char}}.",
-        summaryConnection = SummaryConnection.Chosen(connection.id),
+        summaryConnection = ConnectionPick.Chosen(connection.id),
       )
       val saved = page.savedAs(expected)
       assertEquals(expected, library.koin.get<SummarySettingsStore>().current())
@@ -170,7 +170,7 @@ class SummarySettingsViewModelTest {
       val page = library.koin.get<SummarySettingsViewModel>()
       page.shownWhen { it.connections.any { item -> item.id == connection.id } }
 
-      page.pickConnection(SummaryConnection.Chosen(connection.id))
+      page.pickConnection(ConnectionPick.Chosen(connection.id))
       library.koin.get<ConnectionRepository>().delete(connection.id)
       page.shownWhen { it.connections.none { item -> item.id == connection.id } }
 

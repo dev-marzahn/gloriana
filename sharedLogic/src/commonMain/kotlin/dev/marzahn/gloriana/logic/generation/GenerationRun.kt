@@ -1,12 +1,7 @@
 package dev.marzahn.gloriana.logic.generation
 
-import dev.marzahn.gloriana.logic.app.ProblemLog
-import dev.marzahn.gloriana.logic.app.failingAs
 import dev.marzahn.gloriana.logic.chat.ChatMessage
-import dev.marzahn.gloriana.logic.chat.ChatRepository
 import dev.marzahn.gloriana.logic.chat.SwipeEnd
-import dev.marzahn.gloriana.logic.connection.ConnectionTokenFactors
-import dev.marzahn.gloriana.logic.connection.TokenFactorUpdate
 import dev.marzahn.gloriana.logic.connection.api.FinishReason
 import dev.marzahn.gloriana.logic.contextlog.ContextLogs
 import dev.marzahn.gloriana.logic.contextlog.SentRequest
@@ -18,14 +13,7 @@ import dev.marzahn.gloriana.logic.prompt.PromptSummary
 import dev.marzahn.gloriana.logic.prompt.macros.MacroMoment
 import dev.marzahn.gloriana.logic.prompt.macros.MacroMoments
 import dev.marzahn.gloriana.logic.summary.SnippetRepository
-import dev.marzahn.gloriana.logic.tokens.TokenCount
 import dev.marzahn.gloriana.logic.variables.VariableRepository
-import kotlinx.coroutines.Deferred
-import kotlinx.coroutines.async
-import kotlinx.coroutines.cancelChildren
-import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.selects.select
 import kotlin.time.Instant
 import kotlin.uuid.Uuid
 
@@ -56,61 +44,36 @@ internal sealed interface GenerationEnd {
   }
 }
 
+private object GenerationOutcomes : RunOutcomes<GenerationEnd> {
+  override val chatRemoved: GenerationEnd = GenerationEnd.ChatRemoved
+
+  override fun interrupted(interruption: Interruption): GenerationEnd = when (interruption) {
+    Interruption.Stopped -> GenerationEnd.Unfinished(UnfinishedWhy.Stopped)
+    Interruption.Discarded -> GenerationEnd.Discarded
+  }
+
+  override fun failed(failure: RunFailure): GenerationEnd = GenerationEnd.Failed(failure.reason, failure.logId)
+
+  override fun failureOf(end: GenerationEnd): RunFailure? =
+    (end as? GenerationEnd.Failed)?.let { RunFailure(it.failure, it.logId) }
+}
+
 internal class GenerationRun(
-  private val chats: ChatRepository,
+  private val runner: ChatRequestRun,
   private val assembly: PromptAssembly,
   private val stream: ReplyStream,
-  private val tokenFactors: ConnectionTokenFactors,
-  private val log: ProblemLog,
   private val moments: MacroMoments,
   private val contextLogs: ContextLogs,
   private val variables: VariableRepository,
   private val snippets: SnippetRepository,
   private val live: LiveReplies,
 ) {
-  suspend fun firstEnd(generation: RunningGeneration): GenerationEnd = coroutineScope {
-    val ends: List<Deferred<GenerationEnd>> = listOf(
-      async { writtenOrFailed(generation) },
-      async {
-        when (generation.interrupted.await()) {
-          Interruption.Stopped -> GenerationEnd.Unfinished(UnfinishedWhy.Stopped)
-          Interruption.Discarded -> GenerationEnd.Discarded
-        }
-      },
-      async {
-        chats.chat(generation.chatId).first { it == null }
-        GenerationEnd.ChatRemoved
-      },
-    )
-    val end = select { ends.forEach { candidate -> candidate.onAwait { it } } }
-    coroutineContext.cancelChildren()
-    end
-  }
-
-  private suspend fun writtenOrFailed(generation: RunningGeneration): GenerationEnd {
-    val capture = contextLogs.capture()
-    val end = failingAs({ Result.failure(it) }) { Result.success(written(generation, capture)) }
-      .getOrElse { cause -> failedUnlessChatRemoved(generation, cause) }
-    if (end is GenerationEnd.Failed) markedFailedIfSent(end, generation, capture)
-    return end
-  }
-
-  private suspend fun markedFailedIfSent(
-    end: GenerationEnd.Failed,
-    generation: RunningGeneration,
-    capture: ContextLogs.RequestCapture,
-  ) {
-    if (end.logId == null) return
-    val logged = end.failure.toRequestFailure() ?: return
-    val hadText = generation.arrived.value.text.isNotEmpty()
-    capture.failed(logged, LoggedFailure(end.failure, generation.material.connection, hadText))
-  }
-
-  private suspend fun failedUnlessChatRemoved(generation: RunningGeneration, cause: Throwable): GenerationEnd {
-    if (chats.chat(generation.chatId).first() == null) return GenerationEnd.ChatRemoved
-    log.record("The ${generation.requestKind.name} request could not be written", cause)
-    return GenerationEnd.Failed(ReplyFailure.GlorianaProblem, generation.logId)
-  }
+  suspend fun firstEnd(generation: RunningGeneration): GenerationEnd = runner.firstEnd(
+    generation = generation,
+    connection = generation.material.connection,
+    requestName = generation.requestKind.name,
+    outcomes = GenerationOutcomes,
+  ) { capture -> written(generation, capture) }
 
   private suspend fun written(generation: RunningGeneration, capture: ContextLogs.RequestCapture): GenerationEnd {
     val material = generation.material
@@ -136,16 +99,13 @@ internal class GenerationRun(
       is RunningReply -> stream.stream(sections, material.connection, generation.draft, generation.arrived)
       is RunningImpersonation -> stream.read(sections, material.connection, generation.arrived)
     }
-    streamed.reportedPromptTokens?.let { calibrate(material, prompt.total, it) }
+    streamed.reportedPromptTokens?.let {
+      runner.calibrate(material.connection.id, material.target.factor, prompt.total, it)
+    }
     return when (val end = streamed.end) {
       is StreamEnd.Failed -> GenerationEnd.Failed(ReplyFailure.Host(end.error), capture.id)
       is StreamEnd.Finished -> finishedBy(end.reason, prompt.writes, capture.id)
     }
-  }
-
-  private suspend fun calibrate(material: ReplyMaterial, sent: TokenCount, reported: Long) {
-    val update = tokenFactors.calibrate(material.connection.id, material.target.factor, sent, reported)
-    if (update is TokenFactorUpdate.Failed) log.record("The token factor could not be calibrated", update.cause)
   }
 
   private fun finishedBy(reason: FinishReason, writes: AssemblyWrites, logId: Uuid): GenerationEnd = when (reason) {

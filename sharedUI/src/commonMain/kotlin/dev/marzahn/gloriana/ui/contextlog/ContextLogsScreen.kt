@@ -139,7 +139,7 @@ private fun purpose(log: ContextLogSummary): String {
     }
     RequestKind.Continue -> stringResource(Res.string.log_continuing, writesAs, latest)
     RequestKind.Impersonate -> stringResource(Res.string.log_writing_as, writesAs)
-    RequestKind.Summarisation -> stringResource(Res.string.log_summarising)
+    RequestKind.Summarisation, RequestKind.ImproveWriting -> stringResource(Res.string.log_summarising)
   }
 }
 

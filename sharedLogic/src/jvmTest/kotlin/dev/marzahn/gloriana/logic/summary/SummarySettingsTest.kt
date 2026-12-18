@@ -1,5 +1,6 @@
 package dev.marzahn.gloriana.logic.summary
 
+import dev.marzahn.gloriana.logic.connection.ConnectionPick
 import dev.marzahn.gloriana.logic.connection.ConnectionDeleteResult
 import dev.marzahn.gloriana.logic.connection.ConnectionLibrary
 import dev.marzahn.gloriana.logic.connection.draft
@@ -26,7 +27,7 @@ class SummarySettingsTest {
         promoted = 3,
         layers = 3,
         summaryPrompt = SummarySettings.DEFAULT_SUMMARY_PROMPT,
-        summaryConnection = SummaryConnection.CurrentChat,
+        summaryConnection = ConnectionPick.CurrentChat,
       )
 
       assertEquals(expected, library.summarySettings.current())
@@ -46,14 +47,14 @@ class SummarySettingsTest {
         promoted = 4,
         layers = 4,
         summaryPrompt = "Write a concise scene summary.",
-        summaryConnection = SummaryConnection.Chosen(connection.id),
+        summaryConnection = ConnectionPick.Chosen(connection.id),
       )
 
       assertEquals(SummarySettingsSave.Saved, library.summarySettings.save(updated))
       assertEquals(updated, library.summarySettings.current())
       assertEquals(updated, library.summarySettings.observe().first())
 
-      val cleared = updated.copy(verbatimTokens = null, summaryConnection = SummaryConnection.CurrentChat)
+      val cleared = updated.copy(verbatimTokens = null, summaryConnection = ConnectionPick.CurrentChat)
       assertEquals(SummarySettingsSave.Saved, library.summarySettings.save(cleared))
       assertEquals(cleared, library.summarySettings.current())
     }
@@ -102,7 +103,7 @@ class SummarySettingsTest {
   fun savingAMissingChosenConnectionIsRefusedWithoutChangingStoredValues() = runTest {
     ConnectionLibrary(directory).use { library ->
       val result = library.summarySettings.save(
-        SummarySettings(summaryConnection = SummaryConnection.Chosen(Uuid.random())),
+        SummarySettings(summaryConnection = ConnectionPick.Chosen(Uuid.random())),
       )
 
       assertEquals(
@@ -123,18 +124,18 @@ class SummarySettingsTest {
       assertEquals(first.id, library.default())
       assertEquals(
         SummarySettingsSave.Saved,
-        library.summarySettings.save(SummarySettings(summaryConnection = SummaryConnection.Chosen(second.id))),
+        library.summarySettings.save(SummarySettings(summaryConnection = ConnectionPick.Chosen(second.id))),
       )
 
       assertEquals(ConnectionDeleteResult.Deleted, library.repository.delete(second.id))
       assertEquals(
-        SummaryConnection.Chosen(first.id),
+        ConnectionPick.Chosen(first.id),
         library.summarySettings.current().summaryConnection,
       )
 
       assertEquals(ConnectionDeleteResult.Deleted, library.repository.delete(first.id))
       assertEquals(
-        SummaryConnection.CurrentChat,
+        ConnectionPick.CurrentChat,
         library.summarySettings.current().summaryConnection,
       )
     }
@@ -147,16 +148,16 @@ class SummarySettingsTest {
       val second = library.created(draft(name = "Second"))
 
       assertEquals(ConnectionDeleteResult.Deleted, library.repository.delete(first.id))
-      assertEquals(SummaryConnection.CurrentChat, library.summarySettings.current().summaryConnection)
+      assertEquals(ConnectionPick.CurrentChat, library.summarySettings.current().summaryConnection)
 
       val third = library.created(draft(name = "Third"))
       assertEquals(
         SummarySettingsSave.Saved,
-        library.summarySettings.save(SummarySettings(summaryConnection = SummaryConnection.Chosen(third.id))),
+        library.summarySettings.save(SummarySettings(summaryConnection = ConnectionPick.Chosen(third.id))),
       )
 
       assertEquals(ConnectionDeleteResult.Deleted, library.repository.delete(second.id))
-      assertEquals(SummaryConnection.Chosen(third.id), library.summarySettings.current().summaryConnection)
+      assertEquals(ConnectionPick.Chosen(third.id), library.summarySettings.current().summaryConnection)
     }
   }
 
@@ -168,12 +169,12 @@ class SummarySettingsTest {
 
       assertEquals(
         SummarySettingsSave.Saved,
-        library.summarySettings.save(SummarySettings(summaryConnection = SummaryConnection.Chosen(second.id))),
+        library.summarySettings.save(SummarySettings(summaryConnection = ConnectionPick.Chosen(second.id))),
       )
 
       assertEquals(first.id, library.default.leaving(second.id))
       assertEquals(
-        SummaryConnection.Chosen(second.id),
+        ConnectionPick.Chosen(second.id),
         library.summarySettings.current().summaryConnection,
       )
     }

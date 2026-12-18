@@ -18,7 +18,7 @@ import dev.marzahn.gloriana.logic.summary.MessageRange
 import dev.marzahn.gloriana.logic.summary.Snippet
 import dev.marzahn.gloriana.logic.summary.SnippetRepository
 import dev.marzahn.gloriana.logic.summary.StaleCause
-import dev.marzahn.gloriana.logic.summary.SummaryConnection
+import dev.marzahn.gloriana.logic.connection.ConnectionPick
 import dev.marzahn.gloriana.logic.summary.SummaryFailure
 import dev.marzahn.gloriana.logic.summary.SummaryScheduler
 import dev.marzahn.gloriana.logic.summary.SummarySettings
@@ -263,7 +263,7 @@ class SummaryViewModelTest {
         val settings = library.koin.get<SummarySettingsStore>()
         assertEquals(
           SummarySettingsSave.Saved,
-          settings.save(settings.current().copy(summaryConnection = SummaryConnection.Chosen(broken.id))),
+          settings.save(settings.current().copy(summaryConnection = ConnectionPick.Chosen(broken.id))),
         )
 
         val vm = library.koin.get<SummaryViewModel>()
@@ -332,7 +332,7 @@ class SummaryViewModelTest {
           layerSize = 3,
           promoted = 2,
           layers = 3,
-          summaryConnection = SummaryConnection.Chosen(conn.id),
+          summaryConnection = ConnectionPick.Chosen(conn.id),
         ),
       ),
     )
@@ -357,7 +357,7 @@ class SummaryViewModelTest {
           layerSize = 2,
           promoted = 2,
           layers = 2,
-          summaryConnection = SummaryConnection.Chosen(conn.id),
+          summaryConnection = ConnectionPick.Chosen(conn.id),
         ),
       ),
     )

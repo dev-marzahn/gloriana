@@ -6,41 +6,55 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlin.uuid.Uuid
 
-internal sealed interface StartPlan {
-  class Refused(val result: ReplyStartResult) : StartPlan
+internal sealed interface ClaimedStart<out R> {
+  class Refused<R>(val result: R) : ClaimedStart<R>
 
-  class Launch(
-    val generation: RunningGeneration,
-    val result: ReplyStartResult,
+  class Launch<R>(
+    val generation: TrackedGeneration<*>,
+    val result: R,
+    val notice: TaskNotice = TaskNotice.Reply(generation.chatId),
     val onBackgroundTimeOut: suspend () -> Unit,
     val write: suspend () -> Unit,
-  ) : StartPlan
+  ) : ClaimedStart<R>
+}
+
+internal class ChatTaskLauncher(
+  private val runner: TaskRunner,
+  private val live: LiveReplies,
+) {
+  suspend fun <R> start(
+    chatId: Uuid,
+    alreadyRunning: R,
+    prepare: suspend () -> ClaimedStart<R>,
+  ): R {
+    if (!live.claim(chatId)) return alreadyRunning
+    val planned = runCatching { prepare() }.onFailure { live.release(chatId) }.getOrThrow()
+    return when (planned) {
+      is ClaimedStart.Refused -> planned.result.also { live.release(chatId) }
+      is ClaimedStart.Launch -> planned.result.also { launch(planned) }
+    }
+  }
+
+  private fun launch(planned: ClaimedStart.Launch<*>) {
+    val generation = planned.generation
+    live.track(generation)
+    val notice = MutableStateFlow(planned.notice).asStateFlow()
+    runner.launch(notice, planned.onBackgroundTimeOut) { planned.write() }
+      .invokeOnCompletion { live.forget(generation) }
+  }
 }
 
 internal class GenerationStarts(
   private val preparation: ReplyPreparation,
-  private val runner: TaskRunner,
-  private val live: LiveReplies,
+  private val launcher: ChatTaskLauncher,
 ) {
-  suspend fun start(chatId: Uuid, plan: suspend (ReplyMaterial) -> StartPlan): ReplyStartResult {
-    if (!live.claim(chatId)) return ReplyStartResult.ReplyRunning
-    val planned = runCatching {
-      when (val prepared = preparation.prepare(chatId)) {
-        is Preparation.Refused -> StartPlan.Refused(prepared.result)
-        is Preparation.Ready -> plan(prepared.material)
-      }
-    }.onFailure { live.release(chatId) }.getOrThrow()
-    return when (planned) {
-      is StartPlan.Refused -> planned.result.also { live.release(chatId) }
-      is StartPlan.Launch -> planned.result.also { launch(planned) }
+  suspend fun start(
+    chatId: Uuid,
+    plan: suspend (ReplyMaterial) -> ClaimedStart<ReplyStartResult>,
+  ): ReplyStartResult = launcher.start(chatId, alreadyRunning = ReplyStartResult.ReplyRunning) {
+    when (val prepared = preparation.prepare(chatId)) {
+      is Preparation.Refused -> ClaimedStart.Refused(prepared.result)
+      is Preparation.Ready -> plan(prepared.material)
     }
-  }
-
-  private fun launch(planned: StartPlan.Launch) {
-    val generation = planned.generation
-    live.track(generation)
-    val notice = MutableStateFlow<TaskNotice>(TaskNotice.Reply(generation.chatId)).asStateFlow()
-    runner.launch(notice, planned.onBackgroundTimeOut) { planned.write() }
-      .invokeOnCompletion { live.forget(generation) }
   }
 }

@@ -25,7 +25,7 @@ import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.width
-import dev.marzahn.gloriana.logic.summary.SummaryConnection
+import dev.marzahn.gloriana.logic.connection.ConnectionPick
 import dev.marzahn.gloriana.logic.summary.SummarySettings
 import dev.marzahn.gloriana.logic.summary.SummarySettingsStore
 import dev.marzahn.gloriana.ui.App
@@ -120,7 +120,7 @@ class SummarySettingsScreenTest {
           verbatimMessages = 24,
           verbatimTokens = 3_000,
           summaryPrompt = "Short summary prompt.",
-          summaryConnection = SummaryConnection.Chosen(connection.id),
+          summaryConnection = ConnectionPick.Chosen(connection.id),
         ),
         stored,
       )

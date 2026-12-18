@@ -1,6 +1,6 @@
 package dev.marzahn.gloriana.ui.settings.summary
 
-import dev.marzahn.gloriana.logic.summary.SummaryConnection
+import dev.marzahn.gloriana.logic.connection.ConnectionPick
 import dev.marzahn.gloriana.logic.summary.SummarySettings
 import dev.marzahn.gloriana.logic.summary.SummarySettingsProblem
 import dev.marzahn.gloriana.ui.components.FieldRule
@@ -52,7 +52,7 @@ internal sealed interface ParsedSummary {
 }
 
 data class SummarySettingsDraft(
-  val connection: SummaryConnection,
+  val connection: ConnectionPick,
   val prompt: String,
   val verbatimMessages: String,
   val verbatimTokens: String,
@@ -142,7 +142,7 @@ data class SummarySettingsDraft(
 }
 
 sealed interface SummaryEdit : DraftEdit<SummarySettingsDraft> {
-  data class SetConnection(val connection: SummaryConnection) : SummaryEdit {
+  data class SetConnection(val connection: ConnectionPick) : SummaryEdit {
     override fun applied(to: SummarySettingsDraft) = to.copy(connection = connection)
 
     override fun replaces(earlier: DraftEdit<SummarySettingsDraft>) = earlier is SetConnection
@@ -193,7 +193,7 @@ private class ReadSummaryNumbers(
   val p: Int?,
   val l: Int?,
 ) {
-  fun asSettings(prompt: String, connection: SummaryConnection): SummarySettings? {
+  fun asSettings(prompt: String, connection: ConnectionPick): SummarySettings? {
     val first = if (k != null && b != null && s != null) Triple(k, b, s) else null
     val rest = if (p != null && l != null && t is ReadField.Value) Triple(p, l, t.value) else null
     return if (first != null && rest != null) {

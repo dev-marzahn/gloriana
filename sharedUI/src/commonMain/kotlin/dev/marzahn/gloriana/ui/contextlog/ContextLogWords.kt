@@ -86,6 +86,7 @@ internal fun kindName(kind: RequestKind): String = stringResource(
     RequestKind.Continue -> Res.string.log_kind_continue
     RequestKind.Impersonate -> Res.string.log_kind_impersonate
     RequestKind.Summarisation -> Res.string.log_kind_summarisation
+    RequestKind.ImproveWriting -> Res.string.log_kind_impersonate
   },
 )
 
@@ -101,6 +102,8 @@ internal fun rowName(row: PromptRow.Section): String = when (val origin = row.or
   is LogOrigin.MarkedLore -> origin.entry
   LogOrigin.SummaryPrompt -> stringResource(Res.string.log_name_summary_prompt)
   LogOrigin.SummarySources -> stringResource(Res.string.log_name_summary_sources)
+  LogOrigin.WritingPrompt -> stringResource(Res.string.log_name_summary_prompt)
+  LogOrigin.WritingDraft -> stringResource(Res.string.log_name_summary_sources)
 }
 
 @Composable
@@ -129,7 +132,9 @@ internal fun originLine(row: PromptRow): OriginLine = when (row) {
       is LogOrigin.Persona -> stringResource(Res.string.log_origin_persona)
       is LogOrigin.Lorebook -> stringResource(Res.string.log_origin_lorebook)
       is LogOrigin.MarkedLore -> stringResource(Res.string.log_origin_lorebook_at, origin.marker)
-      LogOrigin.SummaryPrompt, LogOrigin.SummarySources -> stringResource(Res.string.log_origin_summary)
+      LogOrigin.SummaryPrompt, LogOrigin.SummarySources,
+      LogOrigin.WritingPrompt, LogOrigin.WritingDraft,
+      -> stringResource(Res.string.log_origin_summary)
     }
     val withRole = if (origin.namesItsRole) {
       stringResource(Res.string.log_origin_and_role, label, roleName(row.role))
@@ -147,13 +152,16 @@ private val LogOrigin.Placed.icon: DrawableResource
     is LogOrigin.Character -> Res.drawable.ic_face
     is LogOrigin.Persona -> Res.drawable.ic_person
     is LogOrigin.Lorebook, is LogOrigin.MarkedLore -> Res.drawable.ic_menu_book
-    LogOrigin.SummaryPrompt, LogOrigin.SummarySources -> Res.drawable.ic_layers
+    LogOrigin.SummaryPrompt, LogOrigin.SummarySources,
+    LogOrigin.WritingPrompt, LogOrigin.WritingDraft,
+    -> Res.drawable.ic_layers
   }
 
 private val LogOrigin.Placed.namesItsRole: Boolean
   get() = when (this) {
     is LogOrigin.PresetEntry, LogOrigin.NewChat, LogOrigin.OpeningTurn, is LogOrigin.Wrapper,
     is LogOrigin.Lorebook, is LogOrigin.MarkedLore, LogOrigin.SummaryPrompt, LogOrigin.SummarySources,
+    LogOrigin.WritingPrompt, LogOrigin.WritingDraft,
     -> true
     is LogOrigin.Character -> part == CharacterPart.CharacterNote
     is LogOrigin.Persona -> false

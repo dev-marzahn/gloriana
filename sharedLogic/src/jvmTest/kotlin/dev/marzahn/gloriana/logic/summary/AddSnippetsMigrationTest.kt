@@ -1,5 +1,6 @@
 package dev.marzahn.gloriana.logic.summary
 
+import dev.marzahn.gloriana.logic.connection.ConnectionPick
 import androidx.sqlite.SQLiteConnection
 import androidx.sqlite.execSQL
 import dev.marzahn.gloriana.logic.connection.ConnectionLookup
@@ -36,7 +37,7 @@ class AddSnippetsMigrationTest {
       promoted = 3,
       layers = 4,
       summaryPrompt = "Keep only plot points.",
-      summaryConnection = SummaryConnection.CurrentChat,
+      summaryConnection = ConnectionPick.CurrentChat,
     )
 
     val migrated = harness.migrateToLatest { database ->

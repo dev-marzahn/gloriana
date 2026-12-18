@@ -13,7 +13,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import dev.marzahn.gloriana.logic.summary.SummaryConnection
+import dev.marzahn.gloriana.logic.connection.ConnectionPick
 import dev.marzahn.gloriana.ui.chats.PickerItem
 import dev.marzahn.gloriana.ui.chats.PickerKind
 import dev.marzahn.gloriana.ui.chats.PickerRow
@@ -46,14 +46,14 @@ private val ChevronSize = 24.dp
 
 private class SummaryConnectionOption(
   val key: String,
-  val connection: SummaryConnection,
+  val connection: ConnectionPick,
   val icon: DrawableResource,
   val display: PickerRowDisplay,
 )
 
 @Composable
 internal fun SummaryConnectionField(
-  selected: SummaryConnection,
+  selected: ConnectionPick,
   connections: List<PickerItem>,
   errorText: String?,
   onOpen: () -> Unit,
@@ -64,12 +64,12 @@ internal fun SummaryConnectionField(
   val type = GlorianaTheme.type.material
   val shape = GlorianaTheme.shapes.control
   val (icon, title, subtitle) = when (selected) {
-    SummaryConnection.CurrentChat -> Triple(
+    ConnectionPick.CurrentChat -> Triple(
       Res.drawable.ic_forum,
       stringResource(Res.string.summary_connection_current_chat),
       stringResource(Res.string.summary_connection_current_chat_line),
     )
-    is SummaryConnection.Chosen -> {
+    is ConnectionPick.Chosen -> {
       val item = connections.firstOrNull { it.id == selected.id }
       Triple(
         Res.drawable.ic_hub,
@@ -112,15 +112,15 @@ internal fun SummaryConnectionField(
 
 @Composable
 internal fun SummaryConnectionPickerDialog(
-  selected: SummaryConnection,
+  selected: ConnectionPick,
   connections: List<PickerItem>,
-  onPick: (SummaryConnection) -> Unit,
+  onPick: (ConnectionPick) -> Unit,
   onDismiss: () -> Unit,
 ) {
   val kind = PickerKind.Connection
   val currentChat = SummaryConnectionOption(
     key = "current-chat",
-    connection = SummaryConnection.CurrentChat,
+    connection = ConnectionPick.CurrentChat,
     icon = Res.drawable.ic_forum,
     display = PickerRowDisplay(
       name = stringResource(Res.string.summary_connection_current_chat),
@@ -130,7 +130,7 @@ internal fun SummaryConnectionPickerDialog(
   val items = connections.map { item ->
     SummaryConnectionOption(
       key = item.id.toString(),
-      connection = SummaryConnection.Chosen(item.id),
+      connection = ConnectionPick.Chosen(item.id),
       icon = kind.icon,
       display = PickerRowDisplay(item.name, item.line, item.showDefaultMark),
     )

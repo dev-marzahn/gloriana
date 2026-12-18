@@ -20,7 +20,7 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import dev.marzahn.gloriana.logic.summary.SummaryConnection
+import dev.marzahn.gloriana.logic.connection.ConnectionPick
 import dev.marzahn.gloriana.logic.summary.SummarySettings
 import dev.marzahn.gloriana.ui.components.ButtonKind
 import dev.marzahn.gloriana.ui.components.DetailPage
@@ -102,7 +102,7 @@ class SummarySettingsActions(
   val onBack: () -> Unit,
   val onRetry: () -> Unit,
   val onEditText: (SummaryField.Text, String) -> Unit,
-  val onPickConnection: (SummaryConnection) -> Unit,
+  val onPickConnection: (ConnectionPick) -> Unit,
   val onUseDefaults: () -> Unit,
   val onSave: () -> Unit,
 )

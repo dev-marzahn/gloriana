@@ -4,6 +4,9 @@ import dev.marzahn.gloriana.logic.chat.Chat
 import dev.marzahn.gloriana.logic.generation.ReplyHarness
 import dev.marzahn.gloriana.logic.generation.ReplyStartResult
 import dev.marzahn.gloriana.logic.storage.ChatsWithCharacter
+import dev.marzahn.gloriana.logic.summary.MessageRange
+import dev.marzahn.gloriana.logic.summary.SnippetSaveResult
+import dev.marzahn.gloriana.logic.summary.saveLayer0ForTest
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -15,7 +18,9 @@ import java.nio.file.Path
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertIs
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.seconds
 import kotlin.uuid.Uuid
 
@@ -36,15 +41,20 @@ class CharacterDeletesTest {
   @Test
   fun aRunningReplyIsStoppedAndItsChatDeletedWithTheCharacter() = runBlocking {
     val chat = harness.chat()
+    assertIs<SnippetSaveResult.Saved>(
+      harness.snippets.saveLayer0ForTest(chat.id, "Opening.", MessageRange(0, 0)),
+    )
     harness.gate.close(textsLetThrough = 1)
     harness.sent(chat.id)
     harness.arrivedSome(chat.id)
+    assertTrue(chat.id in harness.writer.summaryLeftOut.first())
 
     val result = withTimeout(10.seconds) { deletes.delete(chat.characterId, ChatsOfDeletedCharacter.Delete) }
 
     assertEquals(DeleteResult.Deleted, result)
     assertNull(stored(chat))
     assertFalse(chat.id in harness.writer.replies.first())
+    assertFalse(chat.id in harness.writer.summaryLeftOut.first())
   }
 
   @Test

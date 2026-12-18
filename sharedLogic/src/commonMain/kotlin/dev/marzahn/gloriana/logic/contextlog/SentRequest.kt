@@ -97,6 +97,41 @@ internal fun SentSummaryRequest.logged(id: Uuid): ContextLog = ContextLog(
   failedRegexScripts = failedRegexScripts,
 )
 
+internal class SentWritingRequest(
+  val chatId: Uuid,
+  val sentAt: Instant,
+  val connection: ConnectionFields,
+  val promptText: String,
+  val promptTokens: TokenCount,
+  val draftText: String,
+  val draftTokens: TokenCount,
+)
+
+internal fun SentWritingRequest.logged(id: Uuid): ContextLog = ContextLog(
+  summary = ContextLogSummary(
+    id = id,
+    chatId = chatId,
+    sentAt = sentAt,
+    kind = RequestKind.ImproveWriting,
+    failure = null,
+    model = connection.model,
+    total = listOf(promptTokens, draftTokens).summed(),
+    latestMessage = null,
+    latestMessageBy = null,
+    writesAs = null,
+  ),
+  host = hostOf(connection.baseUrl),
+  budget = connection.promptBudget,
+  characterName = "",
+  used = UsedLibrary(preset = null, lorebooks = emptyList(), regexScripts = emptyList()),
+  sections = listOf(
+    LoggedSection(LogOrigin.WritingPrompt, SectionRole.System, promptText, promptTokens, ejsErrors = emptyList()),
+    LoggedSection(LogOrigin.WritingDraft, SectionRole.User, draftText, draftTokens, ejsErrors = emptyList()),
+  ),
+  dropped = emptyList(),
+  firedEntries = emptyList(),
+)
+
 private fun hostOf(baseUrl: String): String = try {
   Url(baseUrl).host
 } catch (_: IllegalArgumentException) {
@@ -114,7 +149,7 @@ private val SentRequest.writesAs: String
   get() = when (kind) {
     RequestKind.Impersonate -> source.persona.name
     RequestKind.Reply, RequestKind.Swipe, RequestKind.Continue -> source.character.name
-    RequestKind.Summarisation -> ""
+    RequestKind.Summarisation, RequestKind.ImproveWriting -> ""
   }
 
 private fun SentRequest.logged(counted: CountedSection): List<LoggedSection> = when (counted) {

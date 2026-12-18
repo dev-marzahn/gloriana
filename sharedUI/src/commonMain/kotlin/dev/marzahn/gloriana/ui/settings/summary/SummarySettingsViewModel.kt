@@ -6,7 +6,7 @@ import dev.marzahn.gloriana.logic.app.ApplicationScope
 import dev.marzahn.gloriana.logic.connection.Connection
 import dev.marzahn.gloriana.logic.connection.ConnectionLookup
 import dev.marzahn.gloriana.logic.connection.ConnectionRepository
-import dev.marzahn.gloriana.logic.summary.SummaryConnection
+import dev.marzahn.gloriana.logic.connection.ConnectionPick
 import dev.marzahn.gloriana.logic.summary.SummarySettings
 import dev.marzahn.gloriana.logic.summary.SummarySettingsSave
 import dev.marzahn.gloriana.logic.summary.SummarySettingsStore
@@ -166,7 +166,7 @@ class SummarySettingsViewModel(
     shown.copy(unsaved = nextUnsaved, errors = remainingErrors, note = null)
   }
 
-  fun pickConnection(connection: SummaryConnection) = update { shown ->
+  fun pickConnection(connection: ConnectionPick) = update { shown ->
     shown.copy(
       unsaved = shown.unsaved.edited(SummaryEdit.SetConnection(connection)),
       errors = shown.errors - SummaryField.Connection,
