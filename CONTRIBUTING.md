@@ -357,17 +357,8 @@ Android module, and detekt on every module. Warnings are errors in the Kotlin co
 Locally, run the narrowest tasks that cover your change first, for example `./gradlew :sharedUI:jvmTest` or
 `./gradlew :desktopApp:detekt`, and `./gradlew check` before you push. The Konsist architecture rules run in
 `:sharedLogic:archTest` (part of `check`) so `:sharedLogic:jvmTest` reruns only on `sharedLogic`'s own inputs.
-Set `BUILD_SLOT_CPUS` to the build's CPU budget (defaults to 2 when unset); parallel test forks and PIT threads run at
-half the slot's CPUs (rounding up, so 1 at 2 CPUs, 3 at 5, 4 at 8). Every test and PIT JVM runs with a heap cap from
-the convention plugins.
-
-Mutation testing runs outside `check` with PIT over every module that has JVM tests:
-`MUTATION_TARGETS='dev.marzahn.gloriana.logic.regexscripts.FindRegexValidator*' ./gradlew mutation` writes
-`<module>/build/reports/pitest/mutations.xml` for matching classes and passes without mutating when `MUTATION_TARGETS`
-is unset. To keep a run to seconds, name the modules and tests too: `MUTATION_MODULES=':sharedLogic'` runs PIT in those
-Gradle projects only, and `MUTATION_TESTS='dev.marzahn.gloriana.logic.regexscripts.*'` runs only those test classes
-(every test when unset), all comma-separated. Set `MUTATION_MATRIX=true` to record every killing test per mutant
-(`fullMutationMatrix`) in `mutations.xml`.
+Set `BUILD_SLOT_CPUS` to the build's CPU budget (defaults to 2 when unset); parallel test forks run at half the slot's
+CPUs (rounding up, so 1 at 2 CPUs, 3 at 5, 4 at 8). Every test JVM runs with a heap cap from the convention plugins.
 
 The instrumented tests run only locally, with an emulator or device attached (API 26 and 36):
 `./gradlew connectedCheck androidConnectedCheck` runs the app's instrumented tests and the libraries' device tests.

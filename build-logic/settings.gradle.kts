@@ -1,5 +1,4 @@
 rootProject.name = "build-logic"
-include(":pitest-filter")
 
 dependencyResolutionManagement {
   repositoriesMode = RepositoriesMode.FAIL_ON_PROJECT_REPOS
