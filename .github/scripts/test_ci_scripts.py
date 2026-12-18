@@ -6,6 +6,7 @@ import subprocess
 import tempfile
 import unittest
 from pathlib import Path
+from typing import NamedTuple
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 SCRIPTS_DIR = REPO_ROOT / ".github" / "scripts"
@@ -53,6 +54,50 @@ def make_recording_gh(bin_dir: Path, existing_assets: list[str] | None) -> Path:
     )
     gh_path.chmod(gh_path.stat().st_mode | stat.S_IEXEC)
     return calls_file
+
+
+def make_stub_hdiutil(bin_dir: Path, outcomes: list[dict]) -> Path:
+    outcomes_file = bin_dir / "outcomes.json"
+    calls_file = bin_dir / "hdiutil_calls.jsonl"
+    outcomes_file.write_text(json.dumps(outcomes), encoding="utf-8")
+    hdiutil_path = bin_dir / "hdiutil"
+    hdiutil_path.write_text(
+        "#!/usr/bin/env python3\n"
+        "import json, sys\n"
+        "from pathlib import Path\n"
+        f"outcomes_file = Path({str(outcomes_file)!r})\n"
+        f"calls_file = Path({str(calls_file)!r})\n"
+        "outcomes = json.loads(outcomes_file.read_text(encoding='utf-8'))\n"
+        "calls = calls_file.read_text(encoding='utf-8').splitlines() if calls_file.exists() else []\n"
+        "attempt = len(calls)\n"
+        "with calls_file.open('a', encoding='utf-8') as f:\n"
+        "    f.write(json.dumps(sys.argv[1:]) + '\\n')\n"
+        "outcome = outcomes[min(attempt, len(outcomes) - 1)]\n"
+        "if outcome.get('write_output'):\n"
+        "    Path(sys.argv[-1]).write_text(outcome['write_output'], encoding='utf-8')\n"
+        "if outcome.get('stdout'):\n"
+        "    sys.stdout.write(outcome['stdout'])\n"
+        "if outcome.get('stderr'):\n"
+        "    sys.stderr.write(outcome['stderr'])\n"
+        "sys.exit(outcome['exit_code'])\n",
+        encoding="utf-8",
+    )
+    hdiutil_path.chmod(hdiutil_path.stat().st_mode | stat.S_IEXEC)
+    return calls_file
+
+
+def make_stub_sleep(bin_dir: Path) -> Path:
+    sleeps_file = bin_dir / "sleep_calls.log"
+    sleep_path = bin_dir / "sleep"
+    sleep_path.write_text(
+        "#!/usr/bin/env python3\n"
+        "import sys\n"
+        f"with open({str(sleeps_file)!r}, 'a', encoding='utf-8') as f:\n"
+        "    f.write(' '.join(sys.argv[1:]) + '\\n')\n",
+        encoding="utf-8",
+    )
+    sleep_path.chmod(sleep_path.stat().st_mode | stat.S_IEXEC)
+    return sleeps_file
 
 
 class ReadVersionScriptTests(unittest.TestCase):
@@ -335,6 +380,106 @@ class PublishReleaseScriptTests(unittest.TestCase):
         self.assertEqual(calls[0][:3], ["release", "create", "v1.2.3"])
         self.assertIn("--verify-tag", calls[0])
         self.assertIn("--notes-file", calls[0])
+
+
+class CreateDmgRunResult(NamedTuple):
+    process: subprocess.CompletedProcess
+    hdiutil_calls: list[list[str]]
+    sleeps: list[str]
+    dmg_content: str | None
+    src_dir: Path
+    out_dmg: Path
+
+
+class CreateDmgScriptTests(unittest.TestCase):
+    VOLNAME = "Gloriana"
+
+    @classmethod
+    def expected_hdiutil_argv(cls, run: CreateDmgRunResult) -> list[str]:
+        return [
+            "create",
+            "-volname",
+            cls.VOLNAME,
+            "-srcfolder",
+            str(run.src_dir),
+            "-ov",
+            "-format",
+            "UDZO",
+            str(run.out_dmg),
+        ]
+
+    def run_script(self, outcomes: list[dict]) -> CreateDmgRunResult:
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            bin_dir = tmp_path / "bin"
+            bin_dir.mkdir()
+            src_dir = tmp_path / "dmg-stage"
+            src_dir.mkdir()
+            out_dmg = tmp_path / "gloriana-1.0.0-macos-arm64.dmg"
+
+            calls_file = make_stub_hdiutil(bin_dir, outcomes)
+            sleeps_file = make_stub_sleep(bin_dir)
+
+            env = os.environ.copy()
+            env["PATH"] = f"{bin_dir}:{env['PATH']}"
+
+            res = subprocess.run(
+                [str(SCRIPTS_DIR / "create-dmg.sh"), self.VOLNAME, str(src_dir), str(out_dmg)],
+                capture_output=True,
+                text=True,
+                env=env,
+                check=False,
+            )
+            calls = (
+                [json.loads(line) for line in calls_file.read_text(encoding="utf-8").splitlines()]
+                if calls_file.exists()
+                else []
+            )
+            sleeps = sleeps_file.read_text(encoding="utf-8").splitlines() if sleeps_file.exists() else []
+            dmg_content = out_dmg.read_text(encoding="utf-8") if out_dmg.exists() else None
+            return CreateDmgRunResult(
+                process=res,
+                hdiutil_calls=calls,
+                sleeps=sleeps,
+                dmg_content=dmg_content,
+                src_dir=src_dir,
+                out_dmg=out_dmg,
+            )
+
+    def test_retries_resource_busy_with_pause_and_succeeds(self):
+        run = self.run_script(
+            [
+                {"exit_code": 1, "stderr": "hdiutil: create failed - Resource busy\n"},
+                {"exit_code": 1, "stderr": "hdiutil: create failed - Resource busy\n"},
+                {"exit_code": 0, "stdout": "created: gloriana.dmg\n", "write_output": "dmg-bytes"},
+            ]
+        )
+        expected_argv = self.expected_hdiutil_argv(run)
+        self.assertEqual(run.process.returncode, 0, run.process.stderr)
+        self.assertEqual(run.hdiutil_calls, [expected_argv] * 3)
+        self.assertEqual(run.sleeps, ["5", "5"])
+        self.assertEqual(run.dmg_content, "dmg-bytes")
+        self.assertIn("created: gloriana.dmg", run.process.stdout)
+
+    def test_other_hdiutil_error_fails_immediately_with_message(self):
+        run = self.run_script(
+            [{"exit_code": 1, "stderr": "hdiutil: create failed - No space left on device\n"}]
+        )
+        self.assertEqual(run.process.returncode, 1)
+        self.assertEqual(run.hdiutil_calls, [self.expected_hdiutil_argv(run)])
+        self.assertEqual(run.sleeps, [])
+        self.assertIsNone(run.dmg_content)
+        self.assertIn("hdiutil: create failed - No space left on device", run.process.stderr)
+
+    def test_exhausted_resource_busy_retries_fails_with_hdiutil_message(self):
+        run = self.run_script(
+            [{"exit_code": 1, "stderr": "hdiutil: create failed - Resource busy\n"}]
+        )
+        self.assertEqual(run.process.returncode, 1)
+        self.assertEqual(run.hdiutil_calls, [self.expected_hdiutil_argv(run)] * 5)
+        self.assertEqual(run.sleeps, ["5", "5", "5", "5"])
+        self.assertIsNone(run.dmg_content)
+        self.assertIn("hdiutil: create failed - Resource busy", run.process.stderr)
 
 
 if __name__ == "__main__":

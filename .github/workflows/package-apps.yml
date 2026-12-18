@@ -207,7 +207,7 @@ jobs:
               mkdir -p "$dmg_stage"
               cp -a "$app_dir" "$dmg_stage/Gloriana.app"
               ln -s /Applications "$dmg_stage/Applications"
-              hdiutil create -volname "Gloriana" -srcfolder "$dmg_stage" -ov -format UDZO \
+              .github/scripts/create-dmg.sh "Gloriana" "$dmg_stage" \
                 "dist/gloriana-${VERSION}-${TARGET_OS}-${TARGET_ARCH}.${TARGET_EXT}"
               ;;
             windows)
