@@ -142,7 +142,7 @@ class ConnectionSetupFoldsTest {
         onNode(requestFold()).assert(hasStateDescription(expanded))
         waitFor(streaming)
 
-        tapInPage(Res.string.back_to_setup)
+        tap(Res.string.back_to_setup)
         val templateRow = hasText("OpenAI") and hasClickAction() and !hasSetTextAction()
         waitFor(templateRow)
         tap(templateRow)
@@ -168,7 +168,7 @@ class ConnectionSetupFoldsTest {
         onNode(requestFold()).performScrollTo().performClick()
 
         field(getString(Res.string.model_placeholder)).performScrollTo().performTextReplacement("gpt-test")
-        tapInPage(Res.string.save)
+        tap(Res.string.save)
 
         waitUntil(timeoutMillis = WAIT_MILLIS) { library.connections().isNotEmpty() }
         val saved = library.connections().single()
@@ -189,7 +189,7 @@ class ConnectionSetupFoldsTest {
       onNode(requestFold()).assert(hasStateDescription(getString(Res.string.details_collapsed)))
 
       field(getString(Res.string.model_placeholder)).performScrollTo().performTextReplacement("gpt-test")
-      tapInPage(Res.string.save)
+      tap(Res.string.save)
 
       val requestExpanded = requestFold() and hasStateDescription(getString(Res.string.details_expanded))
       waitUntil(timeoutMillis = WAIT_MILLIS) {

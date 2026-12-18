@@ -3,6 +3,7 @@ package dev.marzahn.gloriana.ui.personas
 import dev.marzahn.gloriana.logic.storage.IdFactory
 import dev.marzahn.gloriana.ui.navigation.Destination
 import dev.marzahn.gloriana.ui.navigation.EditedItem
+import dev.marzahn.gloriana.ui.navigation.FullWidthDetailRoute
 import dev.marzahn.gloriana.ui.navigation.ItemPageRoute
 import dev.marzahn.gloriana.ui.navigation.LibraryPageFrom
 import dev.marzahn.gloriana.ui.navigation.Opening
@@ -25,7 +26,7 @@ sealed interface EditedPersona : EditedItem {
 }
 
 @Serializable
-sealed interface PersonaRoute : ItemPageRoute {
+sealed interface PersonaRoute : ItemPageRoute, FullWidthDetailRoute {
   val avatarId: Uuid
   val from: LibraryPageFrom
   val folderName: String? get() = null

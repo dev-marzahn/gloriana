@@ -525,7 +525,7 @@ class PresetScreensTest {
 
       onAllNodes(hasSetTextAction())[0].performScrollTo().performTextReplacement("Closing Beat")
       onAllNodes(hasSetTextAction())[1].performScrollTo().performTextReplacement("End gently.")
-      onAllNodes(hasText("Plain") and !isSelectable() and hasClickAction()).onFirst().performScrollTo().performClick()
+      onAllNodes(hasText("Plain") and !isSelectable() and hasClickAction()).onFirst().performClick()
       waitForPage("Plain")
       waitFor(hasText("Closing Beat"))
 

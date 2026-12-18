@@ -1,6 +1,10 @@
 package dev.marzahn.gloriana.ui.components
 
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.BringIntoViewSpec
+import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -13,22 +17,52 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.changedToDown
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.layout.positionInParent
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.zIndex
 import dev.marzahn.gloriana.ui.lists.ScrollViewport
 import dev.marzahn.gloriana.ui.lists.rememberScrollViewport
+import dev.marzahn.gloriana.ui.navigation.DetailMaxWidth
+import dev.marzahn.gloriana.ui.navigation.LocalDetailColumnInset
+import dev.marzahn.gloriana.ui.navigation.LocalSafeWindowHeightPx
+import dev.marzahn.gloriana.ui.navigation.PinnedHeaderSeparator
 import dev.marzahn.gloriana.ui.navigation.SharedItem
 import dev.marzahn.gloriana.ui.navigation.sharedName
 import dev.marzahn.gloriana.ui.navigation.sharedPicture
@@ -50,11 +84,15 @@ import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
+import kotlin.math.roundToInt
 
 const val DETAIL_HEADER_TAG = "detail-header"
+const val DETAIL_PINNED_ACTIONS_TAG = "detail-pinned-actions"
 
 internal val HeaderTile = 56.dp
 private const val HEADER_ICON_SHARE = 0.5f
+private const val MAX_PINNED_BLOCK_DIVISOR = 3
+private val SeparatorThickness = 1.dp
 private val SkeletonName = 180.dp
 private val SkeletonMeta = 120.dp
 private val SkeletonButtonHeight = 40.dp
@@ -86,33 +124,316 @@ sealed interface PageName {
   }
 }
 
+class PinnedActions(
+  val noticeKey: Any? = null,
+  val content: @Composable FlowRowScope.() -> Unit,
+)
+
 @Composable
 fun DetailPage(
   back: PageBack,
   modifier: Modifier = Modifier,
   viewport: ScrollViewport = rememberScrollViewport(),
+  header: (@Composable ColumnScope.() -> Unit)? = null,
+  pinnedActions: PinnedActions? = null,
   content: @Composable ColumnScope.() -> Unit,
 ) {
+  val colors = GlorianaTheme.colors
   val spacing = GlorianaTheme.spacing
-  val onWorkbench = GlorianaTheme.widthClass.navigation == Navigation.Workbench
+  val widthClass = GlorianaTheme.widthClass
+  val density = LocalDensity.current
+  val onWorkbench = widthClass.navigation == Navigation.Workbench
   val showsBack = !onWorkbench || back.shown == BackButtonShown.OnEveryWidth
   val hasBackRow = showsBack || back.exit is PageExit.To
+  val config = PinnedTopConfig(
+    hasBackRow = hasBackRow,
+    hasActions = pinnedActions != null,
+    centerInPane = LocalDetailColumnInset.current > 0.dp,
+    topPaddingPx = with(density) { spacing.s8.roundToPx() },
+    stuckTopPx = with(density) { (if (widthClass.pointerDense) spacing.s8 else 0.dp).roundToPx() },
+    stuckBottomPadPx = with(density) { widthClass.gapPast(ButtonSize.Regular.minHeight, spacing.s12).roundToPx() },
+    safeWindowHeightPx = LocalSafeWindowHeightPx.current,
+  )
+  var measurements by remember(viewport.scroll) { mutableStateOf(PinnedTopMeasurements()) }
+  val updateMeasurements: ((PinnedTopMeasurements) -> PinnedTopMeasurements) -> Unit = { transform ->
+    val next = transform(measurements)
+    if (next != measurements) measurements = next
+  }
+  val geometry = remember(config, measurements) { PinnedTopGeometry(config, measurements) }
+  DisposableEffect(viewport, geometry) {
+    viewport.bindTopInset { geometry.pinnedCoverHeightPx(viewport.scroll.value) }
+    onDispose { viewport.bindTopInset { 0 } }
+  }
+  DetailPinnedTop.RevealNotice(pinnedActions?.noticeKey, viewport, geometry)
   FormScope {
     Column(
       modifier
         .fillMaxSize()
-        .imePadding()
-        .then(viewport.modifier)
-        .verticalScroll(viewport.scroll)
-        .padding(pushedPagePadding(showsBack = hasBackRow)),
-      verticalArrangement = Arrangement.spacedBy(spacing.s8),
+        .background(colors.canvas)
+        .onSizeChanged { size -> updateMeasurements { it.copy(pageHeightPx = size.height) } },
     ) {
-      BackRow(back, showsBack)
+      if (hasBackRow) {
+        DetailPinnedTop.BackBar(
+          back,
+          showsBack,
+          config.centerInPane,
+          onHeight = { height -> updateMeasurements { it.copy(backRowHeightPx = height) } },
+        )
+      }
+      Box(Modifier.weight(1f).fillMaxWidth().clipToBounds()) {
+        DetailPinnedTop.ScrollBody(viewport, geometry, updateMeasurements, header, pinnedActions, content = content)
+        DetailPinnedTop.Separator(viewport, geometry, density)
+      }
+    }
+  }
+}
+
+@Immutable
+private data class PinnedTopConfig(
+  val hasBackRow: Boolean,
+  val hasActions: Boolean,
+  val centerInPane: Boolean,
+  val topPaddingPx: Int,
+  val stuckTopPx: Int,
+  val stuckBottomPadPx: Int,
+  val safeWindowHeightPx: Int,
+)
+
+@Immutable
+private data class PinnedTopMeasurements(
+  val pageHeightPx: Int = 0,
+  val backRowHeightPx: Int = 0,
+  val actionsHeightPx: Int = 0,
+  val slotTopInContentPx: Int = 0,
+  val contentTopInContentPx: Int = 0,
+)
+
+@Immutable
+private data class PinnedTopGeometry(
+  val config: PinnedTopConfig,
+  val measurements: PinnedTopMeasurements,
+) {
+  val slotTopAtRestPx: Int get() = config.topPaddingPx + measurements.slotTopInContentPx
+
+  private val contentTopAtRestPx: Int get() = config.topPaddingPx + measurements.contentTopInContentPx
+
+  private val safeAreaHeightPx: Int get() = config.safeWindowHeightPx.takeIf { it > 0 } ?: measurements.pageHeightPx
+
+  val actionsCanStick: Boolean
+    get() {
+      if (!config.hasActions || measurements.actionsHeightPx <= 0 || safeAreaHeightPx <= 0) return false
+      val backHeight = if (config.hasBackRow) measurements.backRowHeightPx else 0
+      val proposedBlockHeight = backHeight + config.stuckTopPx + measurements.actionsHeightPx + config.stuckBottomPadPx
+      return proposedBlockHeight * MAX_PINNED_BLOCK_DIVISOR <= safeAreaHeightPx
+    }
+
+  val stuckCoverHeightPx: Int
+    get() = if (actionsCanStick) config.stuckTopPx + measurements.actionsHeightPx + config.stuckBottomPadPx else 0
+
+  fun isActionsStuck(scrollValue: Int): Boolean =
+    actionsCanStick && scrollValue > 0 && slotTopAtRestPx - scrollValue <= config.stuckTopPx
+
+  fun pinnedCoverHeightPx(scrollValue: Int): Int = if (isActionsStuck(scrollValue)) stuckCoverHeightPx else 0
+
+  fun actionsShiftPx(scrollValue: Int): Int =
+    if (actionsCanStick) (scrollValue + config.stuckTopPx - slotTopAtRestPx).coerceAtLeast(0) else 0
+
+  fun separatorOffsetY(scrollValue: Int, linePx: Int): Int =
+    if (isActionsStuck(scrollValue)) (pinnedCoverHeightPx(scrollValue) - linePx).coerceAtLeast(0) else 0
+
+  fun isBehindPinnedCover(scrollValue: Int, contentLocalY: Float): Boolean {
+    val cover = pinnedCoverHeightPx(scrollValue)
+    return cover > 0 && contentTopAtRestPx - scrollValue + contentLocalY < cover
+  }
+}
+
+private class ClearOfPinnedTop(private val topInset: () -> Float) : BringIntoViewSpec {
+  override fun calculateScrollDistance(offset: Float, size: Float, containerSize: Float): Float {
+    val inset = topInset().coerceIn(0f, (containerSize - 1f).coerceAtLeast(0f))
+    val leading = offset - inset
+    val trailingPastEnd = offset + size - containerSize
+    val tallerThanClearArea = size > containerSize - inset
+    return when {
+      leading >= 0f && trailingPastEnd <= 0f -> 0f
+      leading < 0f || tallerThanClearArea -> leading
+      else -> trailingPastEnd
+    }
+  }
+}
+
+private object DetailPinnedTop {
+  private fun columnWidth(centerInPane: Boolean): Modifier =
+    if (centerInPane) Modifier.widthIn(max = DetailMaxWidth).fillMaxWidth() else Modifier.fillMaxWidth()
+
+  @Composable
+  fun BackBar(
+    back: PageBack,
+    showsBack: Boolean,
+    centerInPane: Boolean,
+    onHeight: (Int) -> Unit,
+    modifier: Modifier = Modifier,
+  ) {
+    Box(
+      modifier
+        .fillMaxWidth()
+        .background(GlorianaTheme.colors.canvas)
+        .onSizeChanged { onHeight(it.height) },
+      contentAlignment = Alignment.TopCenter,
+    ) {
+      Box(columnWidth(centerInPane).padding(horizontal = GlorianaTheme.gutter)) {
+        BackRow(back, showsBack)
+      }
+    }
+  }
+
+  private fun Modifier.blockTapsBehindPinnedCover(
+    scroll: ScrollState,
+    geometry: () -> PinnedTopGeometry,
+  ): Modifier = pointerInput(scroll) {
+    awaitPointerEventScope {
+      while (true) {
+        val event = awaitPointerEvent(PointerEventPass.Initial)
+        event.changes.forEach { change ->
+          if (change.changedToDown() && geometry().isBehindPinnedCover(scroll.value, change.position.y)) {
+            change.consume()
+          }
+        }
+      }
+    }
+  }
+
+  @OptIn(ExperimentalFoundationApi::class)
+  @Composable
+  fun ScrollBody(
+    viewport: ScrollViewport,
+    geometry: PinnedTopGeometry,
+    onMeasure: ((PinnedTopMeasurements) -> PinnedTopMeasurements) -> Unit,
+    header: (@Composable ColumnScope.() -> Unit)?,
+    pinnedActions: PinnedActions?,
+    modifier: Modifier = Modifier,
+    content: @Composable ColumnScope.() -> Unit,
+  ) {
+    val spacing = GlorianaTheme.spacing
+    val gutter = GlorianaTheme.gutter
+    var actionsHasFocus by remember { mutableStateOf(false) }
+    val currentGeometry by rememberUpdatedState(geometry)
+    val bringIntoViewSpec = remember(geometry, actionsHasFocus) {
+      ClearOfPinnedTop { (if (actionsHasFocus) 0 else geometry.stuckCoverHeightPx).toFloat() }
+    }
+    CompositionLocalProvider(LocalBringIntoViewSpec provides bringIntoViewSpec) {
       Column(
-        Modifier.fillMaxWidth(),
+        modifier
+          .fillMaxSize()
+          .imePadding()
+          .then(viewport.modifier)
+          .verticalScroll(viewport.scroll)
+          .padding(top = spacing.s8, bottom = gutter),
+        horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(spacing.s16),
-        content = content,
+      ) {
+        if (header != null) {
+          Column(
+            columnWidth(geometry.config.centerInPane).padding(horizontal = gutter),
+            verticalArrangement = Arrangement.spacedBy(spacing.s16),
+            content = header,
+          )
+        }
+        if (pinnedActions != null) {
+          ActionsRow(pinnedActions, viewport, geometry, onMeasure, onFocusChanged = { actionsHasFocus = it })
+        }
+        Column(
+          columnWidth(geometry.config.centerInPane)
+            .padding(horizontal = gutter)
+            .onPlaced { coordinates ->
+              val top = coordinates.positionInParent().y.roundToInt()
+              onMeasure { it.copy(contentTopInContentPx = top) }
+            }
+            .blockTapsBehindPinnedCover(viewport.scroll) { currentGeometry },
+          verticalArrangement = Arrangement.spacedBy(spacing.s16),
+          content = content,
+        )
+      }
+    }
+  }
+
+  @Composable
+  private fun ActionsRow(
+    pinnedActions: PinnedActions,
+    viewport: ScrollViewport,
+    geometry: PinnedTopGeometry,
+    onMeasure: ((PinnedTopMeasurements) -> PinnedTopMeasurements) -> Unit,
+    onFocusChanged: (Boolean) -> Unit,
+    modifier: Modifier = Modifier,
+  ) {
+    val spacing = GlorianaTheme.spacing
+    val canvas = GlorianaTheme.colors.canvas
+    val verticalGap = if (GlorianaTheme.widthClass.pointerDense) spacing.s8 else 0.dp
+    Box(
+      modifier
+        .fillMaxWidth()
+        .zIndex(1f)
+        .onPlaced { coordinates ->
+          val top = coordinates.positionInParent().y.roundToInt()
+          onMeasure { it.copy(slotTopInContentPx = top) }
+        }
+        .onSizeChanged { size -> onMeasure { it.copy(actionsHeightPx = size.height) } }
+        .offset { IntOffset(0, geometry.actionsShiftPx(viewport.scroll.value)) }
+        .onFocusChanged { onFocusChanged(it.hasFocus) }
+        .drawBehind {
+          val scrollValue = viewport.scroll.value
+          if (geometry.isActionsStuck(scrollValue)) {
+            val topOffset = geometry.config.stuckTopPx.toFloat()
+            val coverHeight = geometry.pinnedCoverHeightPx(scrollValue).toFloat()
+            drawRect(canvas, topLeft = Offset(0f, -topOffset), size = Size(size.width, coverHeight))
+          }
+        },
+      contentAlignment = Alignment.TopCenter,
+    ) {
+      FlowRow(
+        columnWidth(geometry.config.centerInPane)
+          .padding(horizontal = GlorianaTheme.gutter)
+          .testTag(DETAIL_PINNED_ACTIONS_TAG),
+        horizontalArrangement = Arrangement.spacedBy(spacing.s8),
+        verticalArrangement = Arrangement.spacedBy(verticalGap),
+        content = pinnedActions.content,
       )
+    }
+  }
+
+  @Composable
+  fun Separator(
+    viewport: ScrollViewport,
+    geometry: PinnedTopGeometry,
+    density: Density,
+    modifier: Modifier = Modifier,
+  ) {
+    val linePx = with(density) { SeparatorThickness.roundToPx() }
+    PinnedHeaderSeparator(
+      viewport.scroll,
+      modifier
+        .fillMaxWidth()
+        .offset { IntOffset(0, geometry.separatorOffsetY(viewport.scroll.value, linePx)) },
+    )
+  }
+
+  @Composable
+  fun RevealNotice(noticeKey: Any?, viewport: ScrollViewport, geometry: PinnedTopGeometry) {
+    val standard = GlorianaTheme.motion.standard
+    val reducedMotion = GlorianaTheme.reducedMotion
+    var lastNoticeKey by remember { mutableStateOf(noticeKey) }
+    LaunchedEffect(noticeKey) {
+      val previous = lastNoticeKey
+      lastNoticeKey = noticeKey
+      if (noticeKey != null && noticeKey != previous && geometry.isActionsStuck(viewport.scroll.value)) {
+        val target = (geometry.slotTopAtRestPx - geometry.config.stuckTopPx).coerceAtLeast(0)
+        if (viewport.scroll.value > target) {
+          if (reducedMotion) {
+            viewport.scroll.scrollTo(target)
+          } else {
+            viewport.scroll.animateScrollTo(target, standard.tween())
+          }
+        }
+      }
     }
   }
 }

@@ -86,7 +86,7 @@ class CharacterPageRefusalsTest {
       val ada = library.importedCharacter("Ada")
       openCharacter(library, "Ada")
       type(nameField("Ada"), " ")
-      tapOnPage(saveButton() and isEnabled())
+      tapPinned(saveButton() and isEnabled())
 
       val noName = hasText(getString(Res.string.character_no_name))
       waitFor(noName)
@@ -106,7 +106,7 @@ class CharacterPageRefusalsTest {
       val note = library.stored(ada).fields.characterNote
       openCharacter(library, "Ada")
       type(nameField(SHOWN_DEPTH), "-1")
-      tapOnPage(saveButton() and isEnabled())
+      tapPinned(saveButton() and isEnabled())
 
       val badDepth = hasText(getString(Res.string.depth_invalid))
       waitFor(badDepth)
@@ -166,7 +166,7 @@ class CharacterPageRefusalsTest {
       openCharacter(library, "Ada")
       type(nameField("Ada"), "Ada Lovelace")
       library.koin.get<CharacterDeletes>().delete(ada, ChatsOfDeletedCharacter.Keep)
-      tapOnPage(saveButton() and isEnabled())
+      tapPinned(saveButton() and isEnabled())
 
       waitFor(hasText(getString(Res.string.not_saved_gone, "Ada Lovelace"), substring = true))
       waitFor(nameField("Ada Lovelace"))
@@ -186,7 +186,7 @@ class CharacterPageRefusalsTest {
         pressKey(Key.DirectionUp)
         pressKey(Key.Spacebar)
       }
-      tapOnPage(saveButton() and isEnabled())
+      tapPinned(saveButton() and isEnabled())
 
       waitFor(saveButton() and isNotEnabled())
       assertEquals(listOf("Hello", "Ahoy"), library.stored(ada).fields.alternateGreetings)

@@ -30,6 +30,7 @@ import dev.marzahn.gloriana.ui.characters.openCharacter
 import dev.marzahn.gloriana.ui.characters.openPersona
 import dev.marzahn.gloriana.ui.characters.saveButton
 import dev.marzahn.gloriana.ui.characters.tapOnPage
+import dev.marzahn.gloriana.ui.characters.tapPinned
 import dev.marzahn.gloriana.ui.characters.waitFor
 import dev.marzahn.gloriana.ui.characters.waitForNo
 import dev.marzahn.gloriana.ui.chats.ChatRoute
@@ -144,7 +145,7 @@ class AttachLorebooksTest {
       attachFromPicker("Harbor town")
       waitFor(detachButton("Harbor town"))
       assertEquals(emptySet(), library.attachedTo(ada))
-      tapOnPage(saveButton())
+      tapPinned(saveButton())
 
       waitForAttached(library, ada) { harbor in it }
     }
@@ -159,7 +160,7 @@ class AttachLorebooksTest {
       openCharacter(library, "Ada")
 
       tapOnPage(detachButton("Harbor town"))
-      tapOnPage(saveButton())
+      tapPinned(saveButton())
 
       waitForAttached(library, ada) { harbor !in it }
     }
@@ -175,11 +176,11 @@ class AttachLorebooksTest {
       val none = getString(Res.string.card_lorebook_none)
 
       pickForCard(shown = none, picked = "Harbor town")
-      tapOnPage(saveButton())
+      tapPinned(saveButton())
       waitUntil(timeoutMillis = WAIT_MILLIS) { library.cardPick(ada) == CardPickChange.Picked(harbor) }
 
       pickForCard(shown = "Harbor town", picked = none)
-      tapOnPage(saveButton())
+      tapPinned(saveButton())
       waitUntil(timeoutMillis = WAIT_MILLIS) { library.cardPick(ada) == CardPickChange.None }
       assertEquals(setOf(harbor), library.attachedTo(ada))
     }
@@ -194,7 +195,7 @@ class AttachLorebooksTest {
 
       attachFromPicker("Harbor town")
       waitFor(detachButton("Harbor town"))
-      tapOnPage(saveButton())
+      tapPinned(saveButton())
 
       waitForAttached(library, wren) { harbor in it }
     }
@@ -209,7 +210,7 @@ class AttachLorebooksTest {
       openPersona(library, "Wren")
 
       tapOnPage(detachButton("Harbor town"))
-      tapOnPage(saveButton())
+      tapPinned(saveButton())
 
       waitForAttached(library, wren) { harbor !in it }
     }

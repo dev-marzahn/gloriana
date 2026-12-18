@@ -71,6 +71,8 @@ internal fun NavEntry<*>.isFullWidthDetail(): Boolean = metadata[FULL_WIDTH_DETA
 
 internal val LocalDetailColumnInset = compositionLocalOf { 0.dp }
 
+internal val LocalSafeWindowHeightPx = compositionLocalOf { 0 }
+
 val LocalScreenInsets = staticCompositionLocalOf { WindowInsets(0) }
 
 internal data class KeyedEntry(val key: NavKey, val entry: NavEntry<NavKey>)

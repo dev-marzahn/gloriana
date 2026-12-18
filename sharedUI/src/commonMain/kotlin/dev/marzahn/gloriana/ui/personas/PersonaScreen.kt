@@ -26,10 +26,12 @@ import dev.marzahn.gloriana.ui.components.DetailSkeleton
 import dev.marzahn.gloriana.ui.components.FullScreenAvatar
 import dev.marzahn.gloriana.ui.components.GlorianaMoreMenu
 import dev.marzahn.gloriana.ui.components.MenuItem
+import dev.marzahn.gloriana.ui.components.NotDeleted
 import dev.marzahn.gloriana.ui.components.NotSavedCopy
 import dev.marzahn.gloriana.ui.components.NotSavedNote
 import dev.marzahn.gloriana.ui.components.PageBack
 import dev.marzahn.gloriana.ui.components.PageName
+import dev.marzahn.gloriana.ui.components.PinnedActions
 import dev.marzahn.gloriana.ui.components.RefusedAsDefaultCopy
 import dev.marzahn.gloriana.ui.components.RetryNote
 import dev.marzahn.gloriana.ui.components.SaveButton
@@ -77,6 +79,7 @@ import dev.marzahn.gloriana.ui.resources.persona_error_detail
 import dev.marzahn.gloriana.ui.resources.persona_refused_default
 import dev.marzahn.gloriana.ui.resources.persona_refused_default_detail
 import dev.marzahn.gloriana.ui.resources.quit_name_new_persona
+import dev.marzahn.gloriana.ui.state.SaveFailure
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
@@ -197,7 +200,17 @@ internal fun PersonaPageContent(
   } else {
     from.back(Res.string.back_to_personas, actions.onBack)
   }
-  DetailPage(back, modifier) {
+  val shown = state as? PersonaPageState.Shown
+  DetailPage(
+    back = back,
+    modifier = modifier,
+    header = shown?.let { page -> { Header(page, actions, isFavourite, favouriteAnnouncement) } },
+    pinnedActions = shown?.let { page ->
+      PinnedActions(noticeKey = page.outcomeKey()) {
+        SaveButton(page.session.isSaving, page.canSave, { actions.onIntent(PersonaIntent.Save) })
+      }
+    },
+  ) {
     when (state) {
       PersonaPageState.Loading, PersonaPageState.Gone -> DetailSkeleton(SkeletonHeader.Tile, buttons = 0)
       PersonaPageState.CouldNotLoad ->
@@ -206,12 +219,26 @@ internal fun PersonaPageContent(
         }
       PersonaPageState.LorebooksNotLoaded -> LorebooksNotLoadedNote { actions.onIntent(PersonaIntent.Retry) }
       is PersonaPageState.Shown -> {
-        Header(state, actions, isFavourite, favouriteAnnouncement)
-        SaveButton(state.session.isSaving, state.canSave, { actions.onIntent(PersonaIntent.Save) })
         Outcome(state, actions.onIntent)
         PersonaPanels(state, PersonaFieldEditing(nameFocus, actions.onIntent, actions.onChooseAvatar, knownTags))
       }
     }
+  }
+}
+
+private data class PersonaNoticeKey(
+  val notSaved: SaveFailure?,
+  val notDeleted: NotDeleted?,
+  val notMadeDefault: Boolean,
+)
+
+private fun PersonaPageState.Shown.outcomeKey(): PersonaNoticeKey? {
+  val notDeleted = session.work.notDeleted
+  val notMadeDefault = session.work.notMadeDefault
+  return if (session.notSaved != null || notDeleted != null || notMadeDefault) {
+    PersonaNoticeKey(session.notSaved, notDeleted, notMadeDefault)
+  } else {
+    null
   }
 }
 

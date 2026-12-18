@@ -186,7 +186,7 @@ class PersonaAvatarTest {
       )
       assertNotEquals(firstDraftHash, secondDraftHash)
 
-      tapOnPage(Res.string.save)
+      tap(Res.string.save)
       waitFor(hasText(getString(Res.string.snack_saved, "Wren")))
       waitFor(hasText(getString(Res.string.save)) and hasClickAction() and isNotEnabled())
       assertEquals(secondDraftHash, library.personas().single { it.id == wren.id }.fields.avatar)
@@ -204,7 +204,7 @@ class PersonaAvatarTest {
       waitFor(headerInitial)
       onAllNodes(hasText(getString(Res.string.save)) and hasClickAction()).onFirst().assertIsEnabled()
 
-      tapOnPage(Res.string.save)
+      tap(Res.string.save)
       waitFor(hasText(getString(Res.string.snack_saved, "Wren")))
       waitFor(hasText(getString(Res.string.save)) and hasClickAction() and isNotEnabled())
       assertNull(library.personas().single { it.id == wren.id }.fields.avatar)

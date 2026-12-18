@@ -130,7 +130,7 @@ class CreateConnectionFromSendTest {
       tap(text(Res.string.format_openai_chat_completions))
       fieldUnder(text(Res.string.field_base_url)).performTextReplacement(UNREACHABLE)
       field(text(Res.string.model_placeholder)).performTextReplacement("example/model")
-      tap(text(Res.string.save))
+      tap(text(Res.string.save), inScroll = false)
 
       waitUntil(timeoutMillis = WAIT_MILLIS) { library.connections().isNotEmpty() }
       val made = library.connections().single().id

@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertIsEnabled
@@ -23,6 +24,7 @@ import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.dp
 import dev.marzahn.gloriana.ui.App
 import dev.marzahn.gloriana.ui.resources.Res
+import dev.marzahn.gloriana.ui.resources.test
 import dev.marzahn.gloriana.ui.resources.cancel
 import dev.marzahn.gloriana.ui.resources.default_mark
 import dev.marzahn.gloriana.ui.resources.create_connection
@@ -329,13 +331,29 @@ class ConnectionScreensTest {
       waitFor(sliderNamed(name))
       onNode(sliderNamed(name)).performScrollTo().setProgress(0.7f)
       waitFor(sliderShowing(name, "0.7"))
-      onNode(save).performScrollTo().performClick()
+      onNode(save).performClick()
       waitUntil(timeoutMillis = WAIT_MILLIS) { library.connections().single().fields.samplers.temperature == 0.7 }
 
       onNode(hasContentDescription(unset)).performScrollTo().performClick()
       waitFor(sliderShowing(name, getString(Res.string.slider_not_sent)))
-      onNode(save).performScrollTo().performClick()
+      onNode(save).performClick()
       waitUntil(timeoutMillis = WAIT_MILLIS) { library.connections().single().fields.samplers.temperature == null }
+    }
+  }
+
+  @Test
+  fun pinnedTestOnAScrolledConnectionPageRunsAndStaysVisible() = LiveLibrary.use { library ->
+    runComposeUiTest {
+      library.created("Work")
+      openSettings(library)
+      openRow("Work")
+      val temperature = getString(Res.string.sampler_temperature)
+      waitFor(sliderNamed(temperature))
+      onNode(sliderNamed(temperature)).performScrollTo()
+
+      val testButton = hasText(getString(Res.string.test)) and hasClickAction()
+      onNode(testButton).assertIsDisplayed().performClick()
+      waitFor(hasText("Test passed", substring = true) or hasText("The test failed", substring = true))
     }
   }
 

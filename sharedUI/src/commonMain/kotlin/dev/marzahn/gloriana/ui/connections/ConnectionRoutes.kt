@@ -7,6 +7,7 @@ import dev.marzahn.gloriana.ui.components.BackButtonShown
 import dev.marzahn.gloriana.ui.components.PageBack
 import dev.marzahn.gloriana.ui.navigation.Destination
 import dev.marzahn.gloriana.ui.navigation.EditedItem
+import dev.marzahn.gloriana.ui.navigation.FullWidthDetailRoute
 import dev.marzahn.gloriana.ui.navigation.ItemPageRoute
 import dev.marzahn.gloriana.ui.navigation.LocalPageBack
 import dev.marzahn.gloriana.ui.navigation.Opening
@@ -54,7 +55,7 @@ enum class ConnectionPageFrom(val destination: Destination) {
 data class StoredConnection(val id: Uuid) : EditedItem
 
 @Serializable
-sealed interface ConnectionRoute : NavKey {
+sealed interface ConnectionRoute : FullWidthDetailRoute {
   val from: ConnectionPageFrom
 
   @Serializable
