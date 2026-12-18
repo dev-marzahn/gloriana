@@ -55,6 +55,7 @@ import dev.marzahn.gloriana.ui.resources.search_clear
 import dev.marzahn.gloriana.ui.theme.GlorianaIndication
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import org.jetbrains.compose.resources.painterResource
+import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 import kotlin.uuid.Uuid
 
@@ -94,7 +95,7 @@ fun FilterByTagsPicker(
       PickerSearchField(
         query = query,
         onQueryChange = { query = it },
-        placeholder = stringResource(Res.string.filter_by_tags_search_placeholder, tags.size),
+        placeholder = pluralStringResource(Res.plurals.filter_by_tags_search_placeholder, tags.size, tags.size),
       )
       FilterByTagsList(
         setRows = setRows,

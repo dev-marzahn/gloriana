@@ -2,7 +2,6 @@ package dev.marzahn.gloriana.ui.settings.summary
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.text.KeyboardOptions
@@ -36,6 +35,7 @@ import dev.marzahn.gloriana.ui.components.NoteLine
 import dev.marzahn.gloriana.ui.components.PageBack
 import dev.marzahn.gloriana.ui.components.PageTitle
 import dev.marzahn.gloriana.ui.components.Panel
+import dev.marzahn.gloriana.ui.components.PinnedActions
 import dev.marzahn.gloriana.ui.components.RetryNote
 import dev.marzahn.gloriana.ui.components.SaveButton
 import dev.marzahn.gloriana.ui.components.SettingRow
@@ -144,12 +144,30 @@ internal fun SummarySettingsContent(
   focus: Map<SummaryField, FocusRequester>,
   modifier: Modifier = Modifier,
 ) {
-  DetailPage(PageBack(stringResource(Res.string.back_to_settings), actions.onBack), modifier) {
-    PageTitle(
-      stringResource(Res.string.summary_settings),
-      intro = stringResource(Res.string.summary_settings_intro)
-        .takeUnless { state is SummarySettingsState.CouldNotLoad },
-    )
+  val shown = state as? SummarySettingsState.Shown
+  DetailPage(
+    back = PageBack(stringResource(Res.string.back_to_settings), actions.onBack),
+    modifier = modifier,
+    header = {
+      PageTitle(
+        stringResource(Res.string.summary_settings),
+        intro = stringResource(Res.string.summary_settings_intro)
+          .takeUnless { state is SummarySettingsState.CouldNotLoad },
+      )
+    },
+    pinnedActions = shown?.let { page ->
+      PinnedActions(noticeKey = page.note) {
+        SaveButton(page.unsaved.isSaving, page.canSave, actions.onSave)
+        GlorianaButton(
+          stringResource(Res.string.summary_use_defaults),
+          actions.onUseDefaults,
+          kind = ButtonKind.Secondary,
+          icon = Res.drawable.ic_restart_alt_20,
+          enabled = page.canUseDefaults,
+        )
+      }
+    },
+  ) {
     when (state) {
       SummarySettingsState.Loading -> DetailSkeleton(SkeletonHeader.None, buttons = 2)
       SummarySettingsState.CouldNotLoad ->
@@ -171,31 +189,15 @@ private fun ShownSummarySettings(
   val spacing = GlorianaTheme.spacing
   val draft = state.unsaved.draft
 
-  Column(verticalArrangement = Arrangement.spacedBy(spacing.s16)) {
-    FlowRow(
-      horizontalArrangement = Arrangement.spacedBy(spacing.s8),
-      verticalArrangement = Arrangement.spacedBy(spacing.s8),
-    ) {
-      SaveButton(state.unsaved.isSaving, state.canSave, actions.onSave)
-      GlorianaButton(
-        stringResource(Res.string.summary_use_defaults),
-        actions.onUseDefaults,
-        kind = ButtonKind.Secondary,
-        icon = Res.drawable.ic_restart_alt_20,
-        enabled = state.canUseDefaults,
-      )
-    }
+  state.note?.let { failure -> NoteCard { NoteLine(notSavedText(failure, SummarySettingsNotSaved)) } }
 
-    state.note?.let { failure -> NoteCard { NoteLine(notSavedText(failure, SummarySettingsNotSaved)) } }
-
-    SummarisingPanel(state, actions, focus) { pickingConnection = true }
-    WordForWordPanel(state, actions, focus)
-    Column(verticalArrangement = Arrangement.spacedBy(spacing.s8)) {
-      SnippetsAndLayersPanel(state, actions, focus)
-      if (state.errors.isEmpty()) {
-        draft.preview()?.let { preview ->
-          FieldNote(AnnotatedString(previewText(preview)), null)
-        }
+  SummarisingPanel(state, actions, focus) { pickingConnection = true }
+  WordForWordPanel(state, actions, focus)
+  Column(verticalArrangement = Arrangement.spacedBy(spacing.s8)) {
+    SnippetsAndLayersPanel(state, actions, focus)
+    if (state.errors.isEmpty()) {
+      draft.preview()?.let { preview ->
+        FieldNote(AnnotatedString(previewText(preview)), null)
       }
     }
   }

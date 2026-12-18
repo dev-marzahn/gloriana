@@ -14,7 +14,6 @@
     <string name="bulk_tile_reading">Reading…</string>
     <string name="bulk_tile_progress">%1$d of %2$d…</string>
     <string name="bulk_library_note">%1$s imported: %2$s · %3$s · %4$s</string>
-    <string name="bulk_library_note_failed">%1$s wasn't imported.</string>
     <string name="bulk_see_result">See the result</string>
 
     <string name="bulk_import_page_folder">Importing a folder</string>

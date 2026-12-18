@@ -23,6 +23,27 @@ class AppMessagesTest {
   )
 
   @Test
+  fun dismissRemovesVisibleAndQueuedMessagesWithoutBlockingTheNext() = runTest {
+    val host = SnackbarHostState()
+    val visible = AppMessage("First")
+    val queued = AppMessage("Second")
+    val job = launch {
+      host.show(visible, navigator())
+      host.show(queued, navigator())
+      host.show(AppMessage("Third"), navigator())
+    }
+    runCurrent()
+    assertEquals("First", host.currentSnackbarData?.visuals?.message)
+    queued.dismiss()
+    visible.dismiss()
+    runCurrent()
+    val last = checkNotNull(host.currentSnackbarData)
+    assertEquals("Third", last.visuals.message)
+    last.dismiss()
+    job.join()
+  }
+
+  @Test
   fun showUsesShortDurationWithoutAction() = runTest {
     val hostState = SnackbarHostState()
     val job = launch { hostState.show(AppMessage("Saved."), navigator()) }

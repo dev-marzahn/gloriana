@@ -2,7 +2,6 @@ package dev.marzahn.gloriana.ui.connections
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -24,6 +23,7 @@ import dev.marzahn.gloriana.ui.components.NotSavedLine
 import dev.marzahn.gloriana.ui.components.PageBack
 import dev.marzahn.gloriana.ui.components.PageTitle
 import dev.marzahn.gloriana.ui.components.Panel
+import dev.marzahn.gloriana.ui.components.PinnedActions
 import dev.marzahn.gloriana.ui.components.RetryNote
 import dev.marzahn.gloriana.ui.components.SaveButton
 import dev.marzahn.gloriana.ui.components.SkeletonHeader
@@ -86,12 +86,23 @@ internal fun ModelSettingsContent(
   focus: Map<Sampler, FocusRequester>,
   modifier: Modifier = Modifier,
 ) {
-  val spacing = GlorianaTheme.spacing
-  DetailPage(PageBack(stringResource(Res.string.back_to_settings), actions.onBack), modifier) {
-    PageTitle(
-      stringResource(Res.string.model_settings),
-      intro = stringResource(Res.string.model_settings_intro).takeUnless { state is ModelSettingsState.CouldNotLoad },
-    )
+  val shown = state as? ModelSettingsState.Shown
+  DetailPage(
+    back = PageBack(stringResource(Res.string.back_to_settings), actions.onBack),
+    modifier = modifier,
+    header = {
+      PageTitle(
+        stringResource(Res.string.model_settings),
+        intro = stringResource(Res.string.model_settings_intro)
+          .takeUnless { state is ModelSettingsState.CouldNotLoad },
+      )
+    },
+    pinnedActions = shown?.let { page ->
+      PinnedActions(noticeKey = page.note) {
+        SaveButton(page.unsaved.isSaving, page.canSave, actions.onSave)
+      }
+    },
+  ) {
     when (state) {
       ModelSettingsState.Loading -> DetailSkeleton(SkeletonHeader.None, buttons = 1)
       ModelSettingsState.CouldNotLoad ->
@@ -109,7 +120,6 @@ private fun ShownSettings(
   actions: ModelSettingsActions,
   focus: Map<Sampler, FocusRequester>,
 ) {
-  SaveButton(state.unsaved.isSaving, state.canSave, actions.onSave)
   state.note?.let { failure -> NoteCard { NoteLine(notSavedText(failure, ModelSettingsNotSaved)) } }
   Column(verticalArrangement = Arrangement.spacedBy(GlorianaTheme.spacing.s8)) {
     Panel(

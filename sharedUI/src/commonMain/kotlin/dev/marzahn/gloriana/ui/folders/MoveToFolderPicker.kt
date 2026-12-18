@@ -58,6 +58,7 @@ import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import dev.marzahn.gloriana.ui.theme.disabledUnless
 import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.painterResource
+import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 
 private val IndentStep = 24.dp
@@ -93,7 +94,7 @@ fun MoveToFolderPicker(
       PickerSearchField(
         query = query,
         onQueryChange = { query = it },
-        placeholder = stringResource(Res.string.move_to_folder_search, folderTargets.size),
+        placeholder = pluralStringResource(Res.plurals.move_to_folder_search, folderTargets.size, folderTargets.size),
       )
       LazyColumn(Modifier.weight(1f).fillMaxWidth()) {
         if (needle.isEmpty() && topLevel != null) topLevelDestination(topLevel, rootLabel, onPickFolder)

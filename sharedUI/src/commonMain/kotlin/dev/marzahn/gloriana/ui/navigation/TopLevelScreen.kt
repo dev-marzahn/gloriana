@@ -236,7 +236,7 @@ private fun TopBar(destination: Destination, content: TopLevelContent) {
 }
 
 @Composable
-private fun PinnedHeaderSeparator(scroll: ScrollableState, modifier: Modifier = Modifier) {
+internal fun PinnedHeaderSeparator(scroll: ScrollableState, modifier: Modifier = Modifier) {
   val scrolled by remember(scroll) { derivedStateOf { scroll.canScrollBackward } }
   val alpha by animateFloatAsState(
     targetValue = if (scrolled) 1f else 0f,

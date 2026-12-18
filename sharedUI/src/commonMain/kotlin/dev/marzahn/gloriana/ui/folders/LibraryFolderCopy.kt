@@ -80,7 +80,7 @@ data class LibraryFolderCopy(
   val emptyFolder: StringResource,
   val tagsHelp: StringResource,
   val tagsShowResult: PluralStringResource,
-  val searchPlaceholder: StringResource,
+  val searchPlaceholder: PluralStringResource,
   val sortHeader: StringResource,
   val searchCount: SearchCountStrings,
   val noMatch: NoMatchStrings,
@@ -110,7 +110,7 @@ fun <Sort> LazyListScope.librarySearchAndFolderHeader(
 ) {
   item(key = "search-field") {
     val placeholder = browse.openFolder?.let { stringResource(Res.string.search_folder_placeholder, it.name) }
-      ?: stringResource(copy.searchPlaceholder, browse.totalItems)
+      ?: pluralStringResource(copy.searchPlaceholder, browse.totalItems, browse.totalItems)
     SearchField(
       query = browse.filters.searchText,
       onQueryChange = actions.onSearchChange,

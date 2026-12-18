@@ -41,6 +41,7 @@ import dev.marzahn.gloriana.ui.resources.sort_characters
 import dev.marzahn.gloriana.ui.resources.sort_last_chatted
 import dev.marzahn.gloriana.ui.resources.sort_name
 import dev.marzahn.gloriana.ui.resources.sort_newest_first
+import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 import kotlin.uuid.Uuid
 
@@ -82,7 +83,7 @@ private fun LazyGridScope.searchAndFilterHeader(
 ) {
   wide("search-field") {
     val placeholder = state.openFolder?.let { stringResource(Res.string.search_folder_placeholder, it.name) }
-      ?: stringResource(Res.string.search_characters_placeholder, state.totalCharacters)
+      ?: pluralStringResource(Res.plurals.search_characters_placeholder, state.totalCharacters, state.totalCharacters)
     SearchField(
       query = state.filters.searchText,
       onQueryChange = actions.onSearchChange,

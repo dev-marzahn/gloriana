@@ -33,7 +33,9 @@ import dev.marzahn.gloriana.ui.resources.snack_bulk_imported_failed
 import dev.marzahn.gloriana.ui.resources.snack_bulk_not_imported
 import dev.marzahn.gloriana.ui.resources.snack_bulk_timeout
 import dev.marzahn.gloriana.ui.resources.snack_needs_answer
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -69,7 +71,9 @@ class BulkImportCoordinator(
   private val mutableVisibleSurfaces = MutableStateFlow<Set<BulkVisibilitySurface>>(emptySet())
   private val activeLease = MutableStateFlow<ImportLease?>(null)
   private val mutableOrigin = MutableStateFlow(BulkImportOrigin.Library)
-  private val mutableLibraryNoteDismissed = MutableStateFlow(false)
+  private var reminderStart = activeImports.starts.value
+  private var endMessage: AppMessage? = null
+  private val mutableLibraryNoteDismissed = MutableStateFlow(true)
   private val mutableLibraryFinished = MutableStateFlow<BulkImportFinished?>(null)
   private val mutableSillyTavernFinished = MutableStateFlow<BulkImportFinished?>(null)
   private val mutableSamplersOwner = MutableStateFlow<BulkImportFinished?>(null)
@@ -95,7 +99,12 @@ class BulkImportCoordinator(
   val anyImportRunning: Flow<Boolean> = activeImports.anyRunning()
 
   init {
-    scope.launch { observeState() }
+    scope.launch(Dispatchers.Main) { observeState() }
+    scope.launch(Dispatchers.Main.immediate) {
+      activeImports.starts.collect { starts ->
+        if (starts != reminderStart) clearReminders()
+      }
+    }
   }
 
   fun viewFor(origin: BulkImportOrigin): BulkOriginView = when (origin) {
@@ -120,31 +129,38 @@ class BulkImportCoordinator(
   )
 
   fun start(source: BulkImportSource, origin: BulkImportOrigin): Boolean {
-    val lease = activeImports.claim(RunningImport.Bulk, reentrant = false) ?: return false
-    val started = imports.start(source) != null
-    if (!started) {
-      lease.release()
-    } else {
-      activeLease.value = lease
-      mutableOrigin.value = origin
-      if (origin == BulkImportOrigin.Library) {
-        mutableLibraryNoteDismissed.value = false
-      }
-      mutableSamplersOwner.value = null
-      samplerQueue.clear()
-    }
-    return started
+    val lease = activeImports.claim(RunningImport.Bulk, reentrant = false) {
+      imports.start(source) != null
+    } ?: return false
+    clearReminders()
+    activeLease.value = lease
+    mutableOrigin.value = origin
+    if (origin == BulkImportOrigin.Library) mutableLibraryFinished.value = null
+    if (source is BulkImportSource.SillyTavernDataFolder) mutableSillyTavernFinished.value = null
+    mutableSamplersOwner.value = null
+    samplerQueue.clear()
+    return true
   }
 
   fun answer(answer: AlreadyInLibraryAnswer) {
     imports.answer(answer)
   }
 
-  fun dismissLibraryNote() {
+  suspend fun onResultShown(result: BulkImportFinished) {
+    if (result !== state.value) return
+    val published = if (origin.value == BulkImportOrigin.Library) libraryFinished else sillyTavernFinished
+    published.first { it === result }
+    samplerQueue.settled.first { it }
+    if (result === state.value) clearReminders()
+  }
+
+  fun clearReminders() {
     mutableLibraryNoteDismissed.value = true
+    endMessage?.dismiss()
   }
 
   fun setVisible(surface: BulkVisibilitySurface, shown: Boolean) {
+    if (shown) endMessage?.dismiss()
     mutableVisibleSurfaces.update { current ->
       if (shown) current + surface else current - surface
     }
@@ -163,7 +179,6 @@ class BulkImportCoordinator(
   }
 
   private suspend fun observeState() {
-    var wasRunning = false
     var askedQuestion: AlreadyInLibrary? = null
     imports.state.collect { current ->
       when (current) {
@@ -171,11 +186,9 @@ class BulkImportCoordinator(
           releaseLease()
           mutableSamplersOwner.value = null
           samplerQueue.clear()
-          wasRunning = false
           askedQuestion = null
         }
         is ImportTaskState.Running -> {
-          wasRunning = true
           val question = current.question
           val isNewQuestion = question != null && question != askedQuestion
           val surfaces = mutableVisibleSurfaces.value
@@ -187,15 +200,7 @@ class BulkImportCoordinator(
           askedQuestion = question
         }
         is ImportTaskState.Finished -> {
-          releaseLease()
-          if (current.meta == BulkSourceKind.SillyTavernDataFolder) {
-            mutableSillyTavernFinished.value = current
-          }
-          if (mutableOrigin.value == BulkImportOrigin.Library) {
-            mutableLibraryFinished.value = current
-          }
-          if (wasRunning) onFinished(current)
-          wasRunning = false
+          onFinished(current)
           askedQuestion = null
         }
       }
@@ -208,9 +213,18 @@ class BulkImportCoordinator(
       mutableSamplersOwner.value = finished
       samplerQueue.enqueue(offers)
     }
-    if (BulkVisibilitySurface.Page !in mutableVisibleSurfaces.value) {
-      messages.showBulkFinished(finished.sourceName, finished.outcome, mutableOrigin.value)
+    if (finished.meta == BulkSourceKind.SillyTavernDataFolder) mutableSillyTavernFinished.value = finished
+    if (mutableOrigin.value == BulkImportOrigin.Library) mutableLibraryFinished.value = finished
+    mutableLibraryNoteDismissed.value = false
+    if (mutableVisibleSurfaces.value.isEmpty()) {
+      val message = bulkFinishedMessage(finished.sourceName, finished.outcome, mutableOrigin.value)
+      if (mutableVisibleSurfaces.value.isEmpty()) {
+        endMessage = message
+        messages.show(message)
+      }
     }
+    reminderStart = activeImports.starts.value
+    releaseLease()
   }
 }
 
@@ -225,6 +239,7 @@ private fun settingsStateOf(
   finished: BulkImportFinished?,
 ): BulkImportState = when {
   current is ImportTaskState.Running && current.meta == BulkSourceKind.SillyTavernDataFolder -> current
+  current is ImportTaskState.Finished && current.meta == BulkSourceKind.SillyTavernDataFolder -> current
   else -> finished ?: ImportTaskState.Idle
 }
 
@@ -233,7 +248,7 @@ private fun libraryStateOf(
   activeOrigin: BulkImportOrigin,
   finished: BulkImportFinished?,
 ): BulkImportState = when {
-  current is ImportTaskState.Running && activeOrigin == BulkImportOrigin.Library -> current
+  current !is ImportTaskState.Idle && activeOrigin == BulkImportOrigin.Library -> current
   else -> finished ?: ImportTaskState.Idle
 }
 
@@ -246,11 +261,11 @@ private suspend fun AppMessages.showNeedsAnswer(origin: BulkImportOrigin) {
   )
 }
 
-private suspend fun AppMessages.showBulkFinished(
+private suspend fun bulkFinishedMessage(
   sourceName: String,
   outcome: BulkImportOutcome,
   origin: BulkImportOrigin,
-) {
+): AppMessage {
   val text = when (outcome) {
     is ImportOutcome.Completed -> {
       val failed = outcome.report.failed.size
@@ -267,7 +282,5 @@ private suspend fun AppMessages.showBulkFinished(
     }
     is ImportOutcome.Failed -> getString(Res.string.snack_bulk_not_imported, sourceName)
   }
-  show(
-    AppMessage(text, MessageAction(getString(Res.string.open)) { it.openBulkImport(origin) }),
-  )
+  return AppMessage(text, MessageAction(getString(Res.string.open)) { it.openBulkImport(origin) })
 }

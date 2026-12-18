@@ -9,6 +9,7 @@ import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -92,6 +93,14 @@ class ScrollViewport(val scroll: ScrollState) {
   var height by mutableIntStateOf(0)
     private set
 
+  private var topInsetProvider by mutableStateOf<() -> Int>({ 0 })
+
+  val topInset: Int get() = topInsetProvider()
+
+  internal fun bindTopInset(provider: () -> Int) {
+    topInsetProvider = provider
+  }
+
   val modifier: Modifier = Modifier.onGloballyPositioned {
     coordinates = it
     height = it.size.height
@@ -113,7 +122,7 @@ class ColumnRowPlaces<K>(private val viewport: ScrollViewport) : RowPlaces<K> {
 
   private val rows = mutableStateMapOf<K, Placed>()
 
-  override val viewportStart: Int get() = 0
+  override val viewportStart: Int get() = viewport.topInset
 
   override val viewportEnd: Int get() = viewport.height
 

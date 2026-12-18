@@ -221,7 +221,7 @@ private fun ScrollPanelWhileDragging(
     runEdgeScrollLoop({ drag.dragging == draggedId }) { dt ->
       val height = drag.heights[draggedId] ?: 0
       val topInViewport = currentRowsTop + drag.draggedTop()
-      val speed = edgeScrollSpeed(topInViewport, height, ScrollSpan(0, viewport.height), band)
+      val speed = edgeScrollSpeed(topInViewport, height, ScrollSpan(viewport.topInset, viewport.height), band)
       if (speed != 0f) {
         val scrolled = viewport.scroll.scrollBy(speed * dt)
         if (scrolled != 0f) {

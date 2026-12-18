@@ -17,11 +17,16 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.movableContentOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.navigation3.runtime.NavEntry
 import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.ui.NavDisplay
@@ -50,10 +55,20 @@ internal fun Shell(
   LeaveQuestion(navigator)
   val motion = GlorianaTheme.motion
   val reducedMotion = GlorianaTheme.reducedMotion
-  CompositionLocalProvider(LocalShellNavigator provides navigator) {
+  val density = LocalDensity.current
+  val safeArea = ShellInsets.safeArea
+  var windowHeightPx by remember { mutableIntStateOf(0) }
+  val safeWindowHeightPx = (windowHeightPx - safeArea.getTop(density) - safeArea.getBottom(density)).coerceAtLeast(0)
+  CompositionLocalProvider(
+    LocalShellNavigator provides navigator,
+    LocalSafeWindowHeightPx provides safeWindowHeightPx,
+  ) {
     AnimatedContent(
       targetState = setupGate,
-      modifier = modifier.fillMaxSize().background(GlorianaTheme.colors.canvas),
+      modifier = modifier
+        .fillMaxSize()
+        .onSizeChanged { windowHeightPx = it.height }
+        .background(GlorianaTheme.colors.canvas),
       transitionSpec = { fadeAndScale(motion, reducedMotion) },
     ) { gate ->
       when (gate) {

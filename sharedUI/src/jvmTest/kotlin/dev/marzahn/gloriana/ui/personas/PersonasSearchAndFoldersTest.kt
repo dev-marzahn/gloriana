@@ -209,7 +209,7 @@ class PersonasSearchAndFoldersTest {
       onNode(hasSetTextAction() and isFocused()).performTextInput("Archivist")
       onNode(hasSetTextAction() and isFocused()).performImeAction()
 
-      onNodeWithText(getString(Res.string.save)).performScrollTo().performClick()
+      onNodeWithText(getString(Res.string.save)).performClick()
       waitUntil(timeoutMillis = WAIT_MS) {
         runBlocking { tagRepo.currentTagsOf(LibraryItemKind.Persona, wrenId).map { it.name }.toSet() } ==
           setOf("Hero", "Archivist")
