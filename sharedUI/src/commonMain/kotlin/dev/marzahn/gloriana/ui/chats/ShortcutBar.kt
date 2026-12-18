@@ -3,9 +3,7 @@ package dev.marzahn.gloriana.ui.chats
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
-import androidx.compose.foundation.gestures.BringIntoViewSpec
 import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -31,25 +29,13 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.BlendMode
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.CompositingStrategy
-import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.input.pointer.PointerEventType
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.SoftwareKeyboardController
 import androidx.compose.ui.platform.WindowInfo
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import dev.marzahn.gloriana.logic.shortcuts.ShortcutButton
 import dev.marzahn.gloriana.logic.shortcuts.ShortcutFields
@@ -73,7 +59,6 @@ import dev.marzahn.gloriana.ui.resources.shortcut_add
 import dev.marzahn.gloriana.ui.resources.shortcut_insert_macro
 import dev.marzahn.gloriana.ui.resources.shortcut_insert_spoken
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
-import kotlin.math.abs
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.collectLatest
@@ -85,8 +70,6 @@ internal val ShortcutBarMinHeight = 40.dp
 internal val ShortcutControlSize = 32.dp
 private val ShortcutMaxWidth = 160.dp
 private val DividerHeight = 20.dp
-private val WheelStep = 64.dp
-internal val EdgeFadeWidth = 32.dp
 internal const val SHORTCUT_BAR_TAG = "shortcutBar"
 
 class ComposerInput(
@@ -226,42 +209,6 @@ private fun BarButtons(
   }
 }
 
-private class ClearOfEdgeFades(private val fadeWidth: Float) : BringIntoViewSpec {
-  override fun calculateScrollDistance(offset: Float, size: Float, containerSize: Float): Float {
-    val leading = offset - fadeWidth
-    val trailingPastEnd = offset + size + fadeWidth - containerSize
-    val widerThanClearArea = size + 2 * fadeWidth > containerSize
-    return when {
-      leading >= 0f && trailingPastEnd <= 0f -> 0f
-      leading < 0f || widerThanClearArea -> leading
-      else -> trailingPastEnd
-    }
-  }
-}
-
-private fun Modifier.fadingEdges(width: Dp, startFade: () -> Float, endFade: () -> Float): Modifier =
-  graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
-    .drawWithContent {
-      drawContent()
-      val fade = width.toPx()
-      val (leftFade, rightFade) = when (layoutDirection) {
-        LayoutDirection.Ltr -> startFade() to endFade()
-        LayoutDirection.Rtl -> endFade() to startFade()
-      }
-      fadeOutTowards(rimX = 0f, innerX = fade, amount = leftFade)
-      fadeOutTowards(rimX = size.width, innerX = size.width - fade, amount = rightFade)
-    }
-
-private fun DrawScope.fadeOutTowards(rimX: Float, innerX: Float, amount: Float) {
-  if (amount <= 0f) return
-  drawRect(
-    Brush.horizontalGradient(listOf(Color.Black.copy(alpha = 1f - amount), Color.Black), startX = rimX, endX = innerX),
-    topLeft = Offset(minOf(rimX, innerX), 0f),
-    size = Size(abs(innerX - rimX), size.height),
-    blendMode = BlendMode.DstIn,
-  )
-}
-
 @Composable
 private fun ImpersonateButton(impersonate: Impersonate, onClick: () -> Unit) {
   val label = stringResource(Res.string.impersonate_button)
@@ -337,19 +284,5 @@ private fun ShortcutChip(fields: ShortcutFields, enabled: Boolean, onInsert: (St
       spokenLabel = stringResource(Res.string.shortcut_insert_spoken, fields.label),
       labelLines = 1,
     )
-  }
-}
-
-private fun Modifier.wheelScrollsSideways(scroll: ScrollState): Modifier = pointerInput(scroll) {
-  val step = WheelStep.toPx()
-  awaitPointerEventScope {
-    while (true) {
-      val event = awaitPointerEvent()
-      val change = event.changes.firstOrNull()?.takeIf { !it.isConsumed } ?: continue
-      if (event.type == PointerEventType.Scroll && change.scrollDelta.x == 0f && change.scrollDelta.y != 0f) {
-        scroll.dispatchRawDelta(change.scrollDelta.y * step)
-        change.consume()
-      }
-    }
   }
 }
