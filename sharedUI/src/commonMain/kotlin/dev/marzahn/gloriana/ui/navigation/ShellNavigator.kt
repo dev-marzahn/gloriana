@@ -10,6 +10,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.rememberNavBackStack
 
@@ -18,8 +20,8 @@ class ShellNavigator(
   private val stacks: Map<Destination, MutableList<NavKey>>,
   currentState: MutableState<Destination>,
   libraryKindState: MutableState<LibraryKind>,
+  internal val unsaved: UnsavedGuards = UnsavedGuards(),
 ) {
-  internal val unsaved = UnsavedGuards()
 
   var current: Destination by currentState
     private set
@@ -73,7 +75,9 @@ class ShellNavigator(
   fun pop(destination: Destination) {
     val stack = stacks.getValue(destination)
     if (stack.size <= 1) return
-    leaving(destination, dropping = listOf(stack.last())) { stack.removeAt(stack.lastIndex) }
+    unsaved.askAbout(listOf(stack.last()), back = destination) {
+      leaveAndForget { stack.removeAt(stack.lastIndex) }
+    }
   }
 
   fun leaving(destination: Destination, dropping: List<NavKey> = pushedPages(destination), leave: () -> Unit) {
@@ -137,10 +141,17 @@ private fun MutableList<NavKey>.popToRoot() {
 
 val LocalShellNavigator = staticCompositionLocalOf<ShellNavigator> { error("No Shell above this screen") }
 
+private class BackQuestionViewModel : ViewModel() {
+  val destination = mutableStateOf<Destination?>(null)
+}
+
 @Composable
 internal fun rememberShellNavigator(start: Destination): ShellNavigator {
   val stacks = Destination.entries.associateWith { rememberNavBackStack(backStackConfiguration, it.root) }
   val current = rememberSaveable { mutableStateOf(start) }
   val libraryKind = rememberSaveable { mutableStateOf(LibraryKind.Characters) }
-  return remember(stacks, current, libraryKind) { ShellNavigator(stacks, current, libraryKind) }
+  val pendingBack = viewModel { BackQuestionViewModel() }.destination
+  return remember(stacks, current, libraryKind, pendingBack) {
+    ShellNavigator(stacks, current, libraryKind, UnsavedGuards(pendingBack))
+  }
 }
