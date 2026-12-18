@@ -83,14 +83,29 @@ jobs:
         if: ${{ failure() && steps.lint.outcome == 'failure' }}
         run: python3 .github/scripts/lint-report.py
 
-  package:
+  package-pr:
     needs: [heavy-test]
+    if: github.event_name == 'pull_request'
     permissions:
       contents: read
     uses: ./.github/workflows/package-apps.yml
     with:
       channel: nightly
-      release_build: ${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/main' }}
+
+  package:
+    needs: [heavy-test]
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    permissions:
+      contents: read
+    uses: ./.github/workflows/package-apps.yml
+    with:
+      channel: nightly
+      release_build: true
+    secrets:
+      ANDROID_RELEASE_KEYSTORE_BASE64: ${{ secrets.ANDROID_RELEASE_KEYSTORE_BASE64 }}
+      ANDROID_RELEASE_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_RELEASE_KEYSTORE_PASSWORD }}
+      ANDROID_RELEASE_KEY_ALIAS: ${{ secrets.ANDROID_RELEASE_KEY_ALIAS }}
+      ANDROID_RELEASE_KEY_PASSWORD: ${{ secrets.ANDROID_RELEASE_KEY_PASSWORD }}
 
   publish:
     needs: [package]
