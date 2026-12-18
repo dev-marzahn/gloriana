@@ -99,10 +99,7 @@ internal class SummaryRequester(
     settings: SummarySettings,
     rawSource: String,
   ): SummaryReply {
-    val connectionId = when (val pick = settings.summaryConnection) {
-      SummaryConnection.CurrentChat -> chat.connectionId
-      is SummaryConnection.Chosen -> pick.id
-    }
+    val connectionId = settings.summaryConnection.resolve(chat.connectionId)
     val resolved = connectionId?.let { connections.read(it) }
     return when (resolved) {
       null, ConnectionRead.Gone -> SummaryReply.Failed(SummaryFailure.NoConnection)

@@ -33,6 +33,7 @@ val BackgroundNotice.tap: NoticeTap
   get() = when (this) {
     BackgroundNotice.Starting -> NoticeTap.App
     is BackgroundNotice.OneReply -> NoticeTap.Chat(chatId)
+    is BackgroundNotice.OneImproveWriting -> NoticeTap.Chat(chatId)
     is BackgroundNotice.Replies -> NoticeTap.Chats
     is BackgroundNotice.OneSummary -> NoticeTap.Chat(chatId)
     is BackgroundNotice.Summaries -> NoticeTap.Chats

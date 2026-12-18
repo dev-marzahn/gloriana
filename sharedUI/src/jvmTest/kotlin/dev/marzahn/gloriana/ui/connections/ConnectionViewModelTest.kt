@@ -12,7 +12,7 @@ import dev.marzahn.gloriana.logic.connection.KeyInput
 import dev.marzahn.gloriana.logic.connection.Sampler
 import dev.marzahn.gloriana.logic.connection.Samplers
 import dev.marzahn.gloriana.logic.connection.SummariesOnDelete
-import dev.marzahn.gloriana.logic.summary.SummaryConnection
+import dev.marzahn.gloriana.logic.connection.ConnectionPick
 import dev.marzahn.gloriana.logic.summary.SummarySettingsSave
 import dev.marzahn.gloriana.logic.summary.SummarySettingsStore
 import dev.marzahn.gloriana.logic.keys.KeyVault
@@ -149,7 +149,7 @@ class ConnectionViewModelTest {
       val settings = library.koin.get<SummarySettingsStore>()
       assertEquals(
         SummarySettingsSave.Saved,
-        settings.save(settings.current().copy(summaryConnection = SummaryConnection.Chosen(work.id))),
+        settings.save(settings.current().copy(summaryConnection = ConnectionPick.Chosen(work.id))),
       )
 
       assertEquals(SummariesOnDelete.MoveToDefault("Home"), summariesShownFor(library, work.id))

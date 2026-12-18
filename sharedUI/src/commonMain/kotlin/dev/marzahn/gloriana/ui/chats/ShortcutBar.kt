@@ -41,9 +41,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.input.pointer.PointerEvent
 import androidx.compose.ui.input.pointer.PointerEventType
-import androidx.compose.ui.input.pointer.PointerInputChange
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.SoftwareKeyboardController
@@ -63,9 +61,13 @@ import dev.marzahn.gloriana.ui.components.GlorianaTooltip
 import dev.marzahn.gloriana.ui.components.IconButtonRow
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.ic_add_20
+import dev.marzahn.gloriana.ui.resources.ic_auto_fix_high_20
 import dev.marzahn.gloriana.ui.resources.ic_data_object_20
 import dev.marzahn.gloriana.ui.resources.ic_ink_pen_20
 import dev.marzahn.gloriana.ui.resources.impersonate_button
+import dev.marzahn.gloriana.ui.resources.improve_writing_busy_reason
+import dev.marzahn.gloriana.ui.resources.improve_writing_empty_reason
+import dev.marzahn.gloriana.ui.resources.improve_writing_label
 import dev.marzahn.gloriana.ui.resources.message_not_while_reply
 import dev.marzahn.gloriana.ui.resources.shortcut_add
 import dev.marzahn.gloriana.ui.resources.shortcut_insert_macro
@@ -96,6 +98,8 @@ class ComposerInput(
 enum class ImpersonateState { Ready, Writing, Blocked }
 
 class Impersonate(val persona: String, val state: ImpersonateState)
+
+enum class ImproveWritingState { Ready, Writing, Blocked }
 
 @Stable
 internal class Insertion(private val draft: TextFieldState, private val beforeInsert: (() -> Unit) -> Unit) {
@@ -152,6 +156,8 @@ internal fun ShortcutBar(
   shortcuts: List<ShortcutButton>,
   insertion: Insertion,
   impersonate: Impersonate,
+  improveWriting: ImproveWritingState,
+  hasDraft: Boolean,
   actions: ComposerActions,
   modifier: Modifier = Modifier,
   edgePadding: Dp = 0.dp,
@@ -177,7 +183,7 @@ internal fun ShortcutBar(
       verticalAlignment = Alignment.CenterVertically,
       horizontalArrangement = Arrangement.spacedBy(GlorianaTheme.spacing.s6),
     ) {
-      BarButtons(shortcuts, insertion, impersonate, actions) { picking = true }
+      BarButtons(shortcuts, insertion, impersonate, improveWriting, hasDraft, actions) { picking = true }
     }
   }
   if (picking) {
@@ -193,12 +199,16 @@ private fun BarButtons(
   shortcuts: List<ShortcutButton>,
   insertion: Insertion,
   impersonate: Impersonate,
+  improveWriting: ImproveWritingState,
+  hasDraft: Boolean,
   actions: ComposerActions,
   onPickMacro: () -> Unit,
 ) {
+  val improving = improveWriting == ImproveWritingState.Writing
   IconButtonRow(minHeight = ShortcutControlSize) {
     ImpersonateButton(impersonate, actions.onImpersonate)
-    MacroButton(onPickMacro)
+    ImproveWritingButton(improveWriting, hasDraft, actions.onImproveWriting)
+    MacroButton(improving, onPickMacro)
     BarDivider()
   }
   if (shortcuts.isEmpty()) {
@@ -210,7 +220,9 @@ private fun BarButtons(
       size = ButtonSize.Small,
     )
   } else {
-    shortcuts.forEach { button -> key(button.id) { ShortcutChip(button.fields, insertion::insert) } }
+    shortcuts.forEach { button ->
+      key(button.id) { ShortcutChip(button.fields, enabled = !improving, insertion::insert) }
+    }
   }
 }
 
@@ -270,10 +282,37 @@ private fun ImpersonateButton(impersonate: Impersonate, onClick: () -> Unit) {
 }
 
 @Composable
-private fun MacroButton(onClick: () -> Unit) {
-  val label = stringResource(Res.string.shortcut_insert_macro)
+private fun ImproveWritingButton(state: ImproveWritingState, hasDraft: Boolean, onClick: () -> Unit) {
+  val enabled = state == ImproveWritingState.Ready && hasDraft
+  val label = when {
+    state != ImproveWritingState.Ready -> stringResource(Res.string.message_not_while_reply)
+    !hasDraft -> stringResource(Res.string.improve_writing_empty_reason)
+    else -> stringResource(Res.string.improve_writing_label)
+  }
   GlorianaTooltip(label) {
-    GlorianaIconButton(Res.drawable.ic_data_object_20, label, onClick, size = ShortcutControlSize)
+    GlorianaIconButton(
+      Res.drawable.ic_auto_fix_high_20,
+      label,
+      onClick,
+      enabled = enabled,
+      size = ShortcutControlSize,
+    )
+  }
+}
+
+@Composable
+private fun MacroButton(improving: Boolean, onClick: () -> Unit) {
+  val label = stringResource(
+    if (improving) Res.string.improve_writing_busy_reason else Res.string.shortcut_insert_macro,
+  )
+  GlorianaTooltip(label) {
+    GlorianaIconButton(
+      Res.drawable.ic_data_object_20,
+      label,
+      onClick,
+      enabled = !improving,
+      size = ShortcutControlSize,
+    )
   }
 }
 
@@ -283,16 +322,18 @@ private fun BarDivider() {
 }
 
 @Composable
-private fun ShortcutChip(fields: ShortcutFields, onInsert: (String, Int) -> Unit) {
+private fun ShortcutChip(fields: ShortcutFields, enabled: Boolean, onInsert: (String, Int) -> Unit) {
   val start = fields.textOnOneLine
-  GlorianaTooltip(start) {
+  val reason = if (enabled) start else stringResource(Res.string.improve_writing_busy_reason)
+  GlorianaTooltip(reason) {
     GlorianaButton(
       fields.label,
       { onInsert(fields.text, fields.caretIndex) },
       Modifier.widthIn(max = ShortcutMaxWidth),
       kind = ButtonKind.Secondary,
       size = ButtonSize.Small,
-      stateDescription = start,
+      enabled = enabled,
+      stateDescription = reason,
       spokenLabel = stringResource(Res.string.shortcut_insert_spoken, fields.label),
       labelLines = 1,
     )
@@ -303,16 +344,12 @@ private fun Modifier.wheelScrollsSideways(scroll: ScrollState): Modifier = point
   val step = WheelStep.toPx()
   awaitPointerEventScope {
     while (true) {
-      awaitPointerEvent().plainVerticalWheel()?.let { change ->
+      val event = awaitPointerEvent()
+      val change = event.changes.firstOrNull()?.takeIf { !it.isConsumed } ?: continue
+      if (event.type == PointerEventType.Scroll && change.scrollDelta.x == 0f && change.scrollDelta.y != 0f) {
         scroll.dispatchRawDelta(change.scrollDelta.y * step)
         change.consume()
       }
     }
   }
 }
-
-private fun PointerEvent.plainVerticalWheel(): PointerInputChange? =
-  changes.firstOrNull()?.takeIf { change ->
-    type == PointerEventType.Scroll && !change.isConsumed &&
-      change.scrollDelta.x == 0f && change.scrollDelta.y != 0f
-  }

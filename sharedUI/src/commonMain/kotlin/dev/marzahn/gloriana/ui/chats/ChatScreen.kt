@@ -37,6 +37,7 @@ import dev.marzahn.gloriana.logic.generation.LiveImpersonation
 import dev.marzahn.gloriana.logic.shortcuts.ShortcutButton
 import dev.marzahn.gloriana.logic.shortcuts.ShortcutButtons
 import dev.marzahn.gloriana.logic.storage.IdFactory
+import dev.marzahn.gloriana.logic.writing.LiveWritingImprovement
 import dev.marzahn.gloriana.ui.characters.openCharacterFromChat
 import dev.marzahn.gloriana.ui.components.ClearFocusWhen
 import dev.marzahn.gloriana.ui.components.ModalPanel
@@ -78,6 +79,7 @@ import dev.marzahn.gloriana.ui.resources.discard_edit_text
 import dev.marzahn.gloriana.ui.resources.discard_edit_title
 import dev.marzahn.gloriana.ui.settings.shortcuts.openShortcutButtons
 import dev.marzahn.gloriana.ui.settings.summary.openSummarySettings
+import dev.marzahn.gloriana.ui.settings.writing.openWritingSettingsFromChat
 import dev.marzahn.gloriana.ui.summary.openSummary
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import kotlinx.coroutines.flow.catch
@@ -162,6 +164,7 @@ private class ChatNavigation(
   val onOpenLog: (Uuid) -> Unit,
   val onOpenSummary: () -> Unit,
   val onOpenSummarySettings: () -> Unit,
+  val onOpenWritingSettings: () -> Unit,
   val onOpenPreset: (Uuid) -> Unit,
   val onOpenRegexSet: (Uuid) -> Unit,
   val onOpenItem: (PickerKind, Uuid) -> Unit,
@@ -189,6 +192,7 @@ private class ChatNavigation(
       onOpenLog = { logId -> leaving { navigator.openContextLog(ContextLogRoute(id, logId, LogOpenedFrom.Chat)) } },
       onOpenSummary = { leaving { navigator.openSummary(id) } },
       onOpenSummarySettings = { leaving { navigator.openSummarySettings() } },
+      onOpenWritingSettings = { leaving { navigator.openWritingSettingsFromChat() } },
       onOpenPreset = { presetId -> leaving { navigator.openPreset(presetId) } },
       onOpenRegexSet = { setId -> leaving { navigator.openRegexSetFromChat(setId) } },
       onOpenItem = { kind, itemId ->
@@ -341,10 +345,12 @@ private fun chatActions(on: (ChatIntent) -> Unit, panel: PanelControl, navigatio
       onAddShortcuts = navigation.onAddShortcuts,
       onImpersonate = { on(MessageIntent.Impersonate) },
       beforeInsert = navigation.leaving,
+      onImproveWriting = { on(MessageIntent.ImproveWriting) },
     ),
     notes = NoteActions(
       onDismiss = { on(ChatIntent.DismissNote) },
       onOpenConnection = navigation.onOpenConnection,
+      onOpenLog = navigation.onOpenLog,
       onExportAgain = navigation.onExport,
       onRetryDelete = { on(ChatIntent.RetryDelete) },
       onMessage = on,
@@ -356,6 +362,7 @@ private fun chatActions(on: (ChatIntent) -> Unit, panel: PanelControl, navigatio
         onDismissFailure = { on(ChatIntent.DismissSummaryFailure) },
         onDismissPresetWarning = { on(ChatIntent.DismissPresetSummaryWarning) },
       ),
+      onOpenWritingSettings = navigation.onOpenWritingSettings,
     ),
     panel = { standing -> panelActions(on, panel, navigation, standing) },
     asks = AskActions(
@@ -462,6 +469,7 @@ private fun ChatBody(
           input,
           ComposerButton.Disabled,
           Impersonate("", ImpersonateState.Blocked),
+          ImproveWritingState.Blocked,
           actions.composer,
           sendOnEnter,
           column,
@@ -493,10 +501,20 @@ private fun ComposerArea(
 ) {
   val spacing = GlorianaTheme.spacing
   val gutter = GlorianaTheme.gutter
-  val notes: @Composable () -> Unit = { ChatNotes(page, ui.note, ui.work.recalled, actions.notes) }
+  val notes: @Composable () -> Unit = { ChatNotes(page, ui.note, ui.work.recalled, ui.work.improved, actions.notes) }
   if (page.canGoOn && ui.work.selection == null) {
     val button = if (page.generating) ComposerButton.Stop else ComposerButton.Send
-    ChatComposer(input, button, page.impersonate(), actions.composer, sendOnEnter, modifier, gutter, notes)
+    ChatComposer(
+      input,
+      button,
+      page.impersonate(),
+      page.improveWriting,
+      actions.composer,
+      sendOnEnter,
+      modifier,
+      gutter,
+      notes,
+    )
   } else {
     Column(
       modifier.padding(horizontal = gutter).padding(bottom = spacing.s8),
@@ -516,3 +534,10 @@ private fun ChatPage.impersonate(): Impersonate {
   }
   return Impersonate(personaName, state)
 }
+
+private val ChatPage.improveWriting: ImproveWritingState
+  get() = when {
+    improvement is LiveWritingImprovement.Writing -> ImproveWritingState.Writing
+    generating -> ImproveWritingState.Blocked
+    else -> ImproveWritingState.Ready
+  }

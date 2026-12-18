@@ -32,6 +32,7 @@ import dev.marzahn.gloriana.logic.template.ejs.ejsModule
 import dev.marzahn.gloriana.logic.template.engine.scriptEngineModule
 import dev.marzahn.gloriana.logic.tokens.tokensModule
 import dev.marzahn.gloriana.logic.variables.variablesModule
+import dev.marzahn.gloriana.logic.writing.writingModule
 import org.koin.dsl.module
 
 val logicModule = module {
@@ -61,6 +62,7 @@ val logicModule = module {
     lorebookModule,
     variablesModule,
     summaryModule,
+    writingModule,
     regexScriptsModule,
     tavoImportModule,
     bulkImportModule,

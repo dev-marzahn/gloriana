@@ -15,14 +15,26 @@ import kotlin.uuid.Uuid
 
 class ChatDrafts {
   private val fields = mutableStateMapOf<Uuid, TextFieldState>()
+  private val held = mutableStateMapOf<Uuid, String>()
 
   val unsent: Flow<Map<Uuid, String>> = snapshotFlow {
-    fields.mapValues { (_, field) -> field.text.toString() }.filterValues(String::isNotBlank)
+    fields.mapValues { (chatId, field) -> held[chatId] ?: field.text.toString() }
+      .filterValues(String::isNotBlank)
   }
 
   fun field(chatId: Uuid): TextFieldState = fields.getOrPut(chatId, ::TextFieldState)
 
   fun current(chatId: Uuid): String = fields[chatId]?.text?.toString().orEmpty()
+
+  fun draftForSave(chatId: Uuid): String = held[chatId] ?: current(chatId)
+
+  fun holdAside(chatId: Uuid, draft: String) {
+    held[chatId] = draft
+  }
+
+  fun releaseAside(chatId: Uuid) {
+    held.remove(chatId)
+  }
 
   fun holds(chatId: Uuid): Boolean = chatId in fields
 
@@ -35,10 +47,11 @@ class ChatDrafts {
   }
 
   fun leave(chatId: Uuid) {
-    if (current(chatId).isEmpty()) fields.remove(chatId)
+    if (chatId !in held && current(chatId).isEmpty()) fields.remove(chatId)
   }
 
   fun forget(chatId: Uuid) {
+    held.remove(chatId)
     fields.remove(chatId)
   }
 }
@@ -59,7 +72,7 @@ internal class SavedDrafts(
     if (field.text.isEmpty() && kept != null) field.setTextAndPlaceCursorAtEnd(kept)
     followed = chatId
     saving = scope.launch {
-      snapshotFlow { field.text.toString() }.collect { text ->
+      snapshotFlow { drafts.draftForSave(chatId) }.collect { text ->
         if (text.isEmpty()) saved.remove<String>(key) else saved[key] = text
       }
     }

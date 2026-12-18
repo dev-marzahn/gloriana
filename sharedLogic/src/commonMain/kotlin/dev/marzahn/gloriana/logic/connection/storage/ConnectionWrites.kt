@@ -12,11 +12,11 @@ import dev.marzahn.gloriana.logic.connection.samplerProblems
 import dev.marzahn.gloriana.logic.debug.Faults
 import dev.marzahn.gloriana.logic.storage.ChatSetting
 import dev.marzahn.gloriana.logic.storage.ChatsUsing
+import dev.marzahn.gloriana.logic.storage.ConnectionChoice
 import dev.marzahn.gloriana.logic.storage.GlorianaDatabase
 import dev.marzahn.gloriana.logic.storage.OrderColumn
 import dev.marzahn.gloriana.logic.storage.RowKey
 import dev.marzahn.gloriana.logic.storage.StoredJson
-import dev.marzahn.gloriana.logic.storage.SummaryConnectionChoice
 import dev.marzahn.gloriana.logic.storage.Tombstones
 import dev.marzahn.gloriana.logic.storage.UpdatedAtClock
 import dev.marzahn.gloriana.logic.storage.UserOrder
@@ -34,7 +34,7 @@ internal class ConnectionWrites(
   private val default: DefaultConnection,
   private val tombstones: Tombstones,
   private val chats: ChatsUsing,
-  private val summaryConnection: SummaryConnectionChoice,
+  private val connectionChoices: List<ConnectionChoice>,
   private val clock: UpdatedAtClock,
   private val faults: Faults,
 ) {
@@ -128,7 +128,7 @@ internal class ConnectionWrites(
     } else {
       val replacement = default.leaving(id)
       chats.move(ChatSetting.Connection, id, to = replacement)
-      summaryConnection.onConnectionDeleted(id, replacement)
+      connectionChoices.forEach { it.onConnectionDeleted(id, replacement) }
       dao.delete(id)
       faults.reached(ConnectionWritePoint.DeleteRowRemoved)
       tombstones.record(ConnectionsEntityType, RowKey.Row(id))

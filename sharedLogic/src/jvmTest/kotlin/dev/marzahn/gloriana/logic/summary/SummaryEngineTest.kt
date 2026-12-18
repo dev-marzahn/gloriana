@@ -1,5 +1,6 @@
 package dev.marzahn.gloriana.logic.summary
 
+import dev.marzahn.gloriana.logic.connection.ConnectionPick
 import dev.marzahn.gloriana.logic.app.ApplicationScope
 import dev.marzahn.gloriana.logic.app.ProblemLog
 import dev.marzahn.gloriana.logic.chat.ChatChangeResult
@@ -90,7 +91,7 @@ class SummaryEngineTest {
       val chatConn = harness.saveConnection("Chat", "slow")
       assertEquals(
         SummarySettingsSave.Saved,
-        harness.settings.save(CUJ9_QA_SETTINGS.copy(summaryConnection = SummaryConnection.Chosen(summaryConn))),
+        harness.settings.save(CUJ9_QA_SETTINGS.copy(summaryConnection = ConnectionPick.Chosen(summaryConn))),
       )
       val chat = harness.library.started(
         harness.library.newChat(harness.library.character()).copy(connectionId = chatConn),
@@ -135,7 +136,7 @@ class SummaryEngineTest {
       val workingConn = harness.saveConnection("Working", "normal")
       assertEquals(
         SummarySettingsSave.Saved,
-        harness.settings.save(CUJ9_QA_SETTINGS.copy(summaryConnection = SummaryConnection.Chosen(failingConn))),
+        harness.settings.save(CUJ9_QA_SETTINGS.copy(summaryConnection = ConnectionPick.Chosen(failingConn))),
       )
       val chat = harness.library.started(
         harness.library.newChat(harness.library.character()).copy(connectionId = workingConn),
@@ -161,7 +162,7 @@ class SummaryEngineTest {
 
       assertEquals(
         SummarySettingsSave.Saved,
-        harness.settings.save(CUJ9_QA_SETTINGS.copy(summaryConnection = SummaryConnection.Chosen(workingConn))),
+        harness.settings.save(CUJ9_QA_SETTINGS.copy(summaryConnection = ConnectionPick.Chosen(workingConn))),
       )
       harness.scheduler.onMessageSaved(chat.id)
       harness.awaitIdle(chat.id)
@@ -192,7 +193,7 @@ class SummaryEngineTest {
       val conn = harness.saveConnection("Stalled", "stall", timeoutSeconds = 10)
       assertEquals(
         SummarySettingsSave.Saved,
-        harness.settings.save(CUJ9_QA_SETTINGS.copy(summaryConnection = SummaryConnection.Chosen(conn))),
+        harness.settings.save(CUJ9_QA_SETTINGS.copy(summaryConnection = ConnectionPick.Chosen(conn))),
       )
       val chat = harness.library.started(
         harness.library.newChat(harness.library.character()).copy(connectionId = conn),
@@ -225,7 +226,7 @@ class SummaryEngineTest {
       val chatConn = harness.saveConnection("ChatOwn", "normal")
       assertEquals(
         SummarySettingsSave.Saved,
-        harness.settings.save(CUJ9_QA_SETTINGS.copy(summaryConnection = SummaryConnection.CurrentChat)),
+        harness.settings.save(CUJ9_QA_SETTINGS.copy(summaryConnection = ConnectionPick.CurrentChat)),
       )
 
       val noConnChat = harness.library.started(
@@ -371,7 +372,7 @@ class SummaryEngineTest {
       val failingConn = harness.saveConnection("Failing", "http-500")
       assertEquals(
         SummarySettingsSave.Saved,
-        harness.settings.save(CUJ9_QA_SETTINGS.copy(summaryConnection = SummaryConnection.Chosen(workingConn))),
+        harness.settings.save(CUJ9_QA_SETTINGS.copy(summaryConnection = ConnectionPick.Chosen(workingConn))),
       )
       val chat = harness.library.started(
         harness.library.newChat(harness.library.character()).copy(connectionId = workingConn),
@@ -386,7 +387,7 @@ class SummaryEngineTest {
 
       assertEquals(
         SummarySettingsSave.Saved,
-        harness.settings.save(CUJ9_QA_SETTINGS.copy(summaryConnection = SummaryConnection.Chosen(failingConn))),
+        harness.settings.save(CUJ9_QA_SETTINGS.copy(summaryConnection = ConnectionPick.Chosen(failingConn))),
       )
       gateRegen = true
       harness.scheduler.regenerate(snippet.id)
@@ -402,7 +403,7 @@ class SummaryEngineTest {
 
       assertEquals(
         SummarySettingsSave.Saved,
-        harness.settings.save(CUJ9_QA_SETTINGS.copy(summaryConnection = SummaryConnection.Chosen(workingConn))),
+        harness.settings.save(CUJ9_QA_SETTINGS.copy(summaryConnection = ConnectionPick.Chosen(workingConn))),
       )
       harness.scheduler.regenerate(snippet.id)
       harness.awaitIdle(chat.id)
@@ -418,7 +419,7 @@ class SummaryEngineTest {
       val failingConn = harness.saveConnection("Failing", "http-500")
       assertEquals(
         SummarySettingsSave.Saved,
-        harness.settings.save(CUJ9_QA_SETTINGS.copy(summaryConnection = SummaryConnection.Chosen(workingConn))),
+        harness.settings.save(CUJ9_QA_SETTINGS.copy(summaryConnection = ConnectionPick.Chosen(workingConn))),
       )
       val chat = harness.library.started(
         harness.library.newChat(harness.library.character()).copy(connectionId = workingConn),
@@ -433,7 +434,7 @@ class SummaryEngineTest {
 
       assertEquals(
         SummarySettingsSave.Saved,
-        harness.settings.save(CUJ9_QA_SETTINGS.copy(summaryConnection = SummaryConnection.Chosen(failingConn))),
+        harness.settings.save(CUJ9_QA_SETTINGS.copy(summaryConnection = ConnectionPick.Chosen(failingConn))),
       )
       harness.scheduler.regenerate(snippet.id)
       harness.awaitIdle(chat.id)
@@ -467,7 +468,7 @@ class SummaryEngineTest {
       val conn = harness.saveConnection("Working", "normal")
       assertEquals(
         SummarySettingsSave.Saved,
-        harness.settings.save(CUJ9_QA_SETTINGS.copy(summaryConnection = SummaryConnection.Chosen(conn))),
+        harness.settings.save(CUJ9_QA_SETTINGS.copy(summaryConnection = ConnectionPick.Chosen(conn))),
       )
       val chat = harness.library.started(
         harness.library.newChat(harness.library.character()).copy(connectionId = conn),
@@ -529,7 +530,7 @@ class SummaryEngineTest {
       assertEquals(
         SummarySettingsSave.Saved,
         harness.settings.save(
-          CUJ9_QA_SETTINGS.copy(verbatimTokens = 500, summaryConnection = SummaryConnection.Chosen(conn)),
+          CUJ9_QA_SETTINGS.copy(verbatimTokens = 500, summaryConnection = ConnectionPick.Chosen(conn)),
         ),
       )
       val chat = harness.library.started(
@@ -577,7 +578,7 @@ class SummaryEngineTest {
       val conn = harness.saveConnection("Working", "normal")
       assertEquals(
         SummarySettingsSave.Saved,
-        harness.settings.save(CUJ9_QA_SETTINGS.copy(summaryConnection = SummaryConnection.Chosen(conn))),
+        harness.settings.save(CUJ9_QA_SETTINGS.copy(summaryConnection = ConnectionPick.Chosen(conn))),
       )
       val chatA = harness.library.started(
         harness.library.newChat(harness.library.character()).copy(connectionId = conn),
@@ -620,7 +621,7 @@ class SummaryEngineTest {
             verbatimMessages = 2,
             snippetMessages = 1,
             summaryPrompt = prompt,
-            summaryConnection = SummaryConnection.Chosen(connId),
+            summaryConnection = ConnectionPick.Chosen(connId),
           ),
         ),
       )
@@ -681,7 +682,7 @@ class SummaryEngineTest {
             verbatimMessages = 2,
             snippetMessages = 1,
             summaryPrompt = "Mood: {{getvar::mood}}{{setvar::mood::stormy}}",
-            summaryConnection = SummaryConnection.Chosen(connId),
+            summaryConnection = ConnectionPick.Chosen(connId),
           ),
         ),
       )
@@ -719,7 +720,7 @@ class SummaryEngineTest {
             layerSize = 2,
             promoted = 2,
             layers = 2,
-            summaryConnection = SummaryConnection.Chosen(connId),
+            summaryConnection = ConnectionPick.Chosen(connId),
           ),
         ),
       )

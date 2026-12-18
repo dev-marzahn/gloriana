@@ -57,6 +57,8 @@ import dev.marzahn.gloriana.logic.template.ejs.ejsInTests
 import dev.marzahn.gloriana.logic.tokens.JTokkitTokens
 import dev.marzahn.gloriana.logic.tokens.LocalTokenCounter
 import dev.marzahn.gloriana.logic.tokens.TokenCounter
+import dev.marzahn.gloriana.logic.writing.WritingImprover
+import dev.marzahn.gloriana.logic.writing.WritingRun
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
@@ -151,11 +153,30 @@ internal class ReplyHarness(
   val tokenCounter = LocalTokenCounter(JTokkitTokens(CountCache(capacity = 100)))
   val assembly = PromptAssembly(tokenCounter, ejsInTests)
   private val tasks = TaskRunner(scope, keepAlive)
+  private val replyStream = ReplyStream(api, library.replyRows, log, saveInterval)
+  private val requestRun = ChatRequestRun(library.repository, tokenFactors, library.contextLogs, log)
+  private val taskLauncher = ChatTaskLauncher(tasks, live)
   private val summaryLibrarySettings = LibrarySettings(library.database, UpdatedAtClock(library.clock))
   val summarySettings = SummarySettingsStore(
     library.database,
     summaryLibrarySettings,
     connections.lookup,
+  )
+  val writingSettings = connections.writingSettings
+  val writingImprover = WritingImprover(
+    settings = writingSettings,
+    chats = library.repository,
+    connections = connections.repository,
+    tokenFactors = tokenFactors,
+    secrets = SecretsCheck(connections.vault),
+    run = WritingRun(
+      runner = requestRun,
+      stream = replyStream,
+      tokens = tokenCounter,
+      clock = UpdatedAtClock(library.clock),
+    ),
+    live = live,
+    launcher = taskLauncher,
   )
   private val snippetWrites = SnippetWrites(
     library.database,
@@ -250,18 +271,16 @@ internal class ReplyHarness(
     library.characters.tags,
   )
   val generations = GenerationRun(
-    library.repository,
+    requestRun,
     assembly,
-    ReplyStream(api, library.replyRows, log, saveInterval),
-    tokenFactors,
-    log,
+    replyStream,
     fixedMoments,
     library.contextLogs,
     library.variables,
     snippets,
     live,
   )
-  private val starts = GenerationStarts(preparation, tasks, live)
+  private val starts = GenerationStarts(preparation, taskLauncher)
   private val replyRun = ReplyRun(
     generations,
     library.replyRows,

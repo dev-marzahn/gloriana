@@ -52,8 +52,11 @@ class ChatSenderTest {
     }
   }
 
-  private fun LiveLibrary.sender() = ChatSender(koin.get(), starts, koin.get(), drafts, prompts, scope) { slot ->
-    UnlockFlow(koin.get(), koin.get<KeysUnlock>()::holding, scope, slot)
+  private fun LiveLibrary.sender(): ChatSender {
+    val keyUnlock = ChatKeyUnlock(prompts) { slot ->
+      UnlockFlow(koin.get(), koin.get<KeysUnlock>()::holding, scope, slot)
+    }
+    return ChatSender(koin.get(), starts, koin.get(), drafts, prompts, keyUnlock, scope)
   }
 
   private suspend fun LiveLibrary.page(id: Uuid): ChatPage = withTimeout(WAIT_MILLIS) {

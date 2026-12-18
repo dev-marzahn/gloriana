@@ -19,6 +19,8 @@ sealed interface MessageIntent : ChatIntent {
 
   data object Undo : MessageIntent
 
+  data object UndoImproveWriting : MessageIntent
+
   data object RetryWrite : MessageIntent
 
   sealed interface Acting : MessageIntent
@@ -49,7 +51,11 @@ sealed interface MessageIntent : ChatIntent {
 
   data object ConfirmDelete : Acting
 
-  data object Impersonate : Acting
+  sealed interface Composer : MessageIntent
+
+  data object Impersonate : Composer
+
+  data object ImproveWriting : Composer
 
   sealed interface Selecting : Acting
 
@@ -119,8 +125,9 @@ data class MessageWorkUi(
   val selection: Selection?,
   val recalled: RecallBox?,
   val forking: Boolean,
+  val improved: Boolean,
 ) {
   companion object {
-    val Idle = MessageWorkUi(editing = null, selection = null, recalled = null, forking = false)
+    val Idle = MessageWorkUi(editing = null, selection = null, recalled = null, forking = false, improved = false)
   }
 }

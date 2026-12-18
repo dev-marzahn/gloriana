@@ -17,6 +17,8 @@ sealed interface ImportSource {
 sealed interface TaskNotice {
   data class Reply(val chatId: Uuid) : TaskNotice
 
+  data class ImproveWriting(val chatId: Uuid) : TaskNotice
+
   data class Summary(val chatId: Uuid) : TaskNotice
 
   data class Import(
@@ -30,6 +32,8 @@ sealed interface BackgroundNotice {
   data object Starting : BackgroundNotice
 
   data class OneReply(val chatId: Uuid) : BackgroundNotice
+
+  data class OneImproveWriting(val chatId: Uuid) : BackgroundNotice
 
   data class Replies(val chats: Int) : BackgroundNotice
 
@@ -47,12 +51,21 @@ sealed interface BackgroundNotice {
 
   companion object {
     fun of(running: List<TaskNotice>): BackgroundNotice {
-      val replyChats = running.filterIsInstance<TaskNotice.Reply>().map { it.chatId }.distinct()
+      val replyChats = running.mapNotNull { notice ->
+        when (notice) {
+          is TaskNotice.Reply -> notice.chatId
+          is TaskNotice.ImproveWriting -> notice.chatId
+          is TaskNotice.Summary, is TaskNotice.Import -> null
+        }
+      }.distinct()
+      val onlyImproveWriting =
+        running.any { it is TaskNotice.ImproveWriting } && running.none { it is TaskNotice.Reply }
       val summaryChats = running.filterIsInstance<TaskNotice.Summary>().map { it.chatId }.distinct()
       val import = running.firstNotNullOfOrNull { it as? TaskNotice.Import }
       return when {
         import?.needsAnswer == true -> ImportNeedsAnswer(import.source)
         import != null -> Import(import.progress, replyChats.size, import.source)
+        replyChats.size == 1 && onlyImproveWriting -> OneImproveWriting(replyChats.single())
         replyChats.size == 1 -> OneReply(replyChats.single())
         replyChats.isNotEmpty() -> Replies(replyChats.size)
         summaryChats.size == 1 -> OneSummary(summaryChats.single())

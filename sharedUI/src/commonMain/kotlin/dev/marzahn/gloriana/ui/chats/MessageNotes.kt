@@ -19,7 +19,13 @@ import dev.marzahn.gloriana.ui.resources.chat_scripts_not_saved
 import dev.marzahn.gloriana.ui.resources.chat_scripts_not_saved_full
 import dev.marzahn.gloriana.ui.resources.edit_not_saved_detail
 import dev.marzahn.gloriana.ui.resources.edit_not_saved_full_detail
+import dev.marzahn.gloriana.ui.resources.ic_arrow_forward_20
 import dev.marzahn.gloriana.ui.resources.ic_undo_20
+import dev.marzahn.gloriana.ui.resources.improve_writing_done
+import dev.marzahn.gloriana.ui.resources.improve_writing_no_connection
+import dev.marzahn.gloriana.ui.resources.improve_writing_no_connection_detail
+import dev.marzahn.gloriana.ui.resources.improve_writing_open_settings
+import dev.marzahn.gloriana.ui.resources.improve_writing_undo_detail
 import dev.marzahn.gloriana.ui.resources.many_not_deleted
 import dev.marzahn.gloriana.ui.resources.many_not_deleted_full
 import dev.marzahn.gloriana.ui.resources.many_not_hidden
@@ -57,6 +63,7 @@ import org.jetbrains.compose.resources.PluralStringResource
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
+import kotlin.uuid.Uuid
 
 private class Subject(val one: StringResource, val oneFull: StringResource) {
   @Composable
@@ -145,5 +152,54 @@ internal fun RecallUndoBox(box: RecallBox, onUndo: () -> Unit, modifier: Modifie
   InfoCard(Res.drawable.ic_undo_20, modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
     Text(boldThenPlain(headline, detail), style = GlorianaTheme.type.material.bodyMedium, color = colors.textMuted)
     GlorianaButton(stringResource(Res.string.undo), onUndo, kind = ButtonKind.Secondary, icon = Res.drawable.ic_undo_20)
+  }
+}
+
+@Composable
+internal fun ImproveWritingUndoBox(onUndo: () -> Unit, modifier: Modifier = Modifier) {
+  val colors = GlorianaTheme.colors
+  val headline = stringResource(Res.string.improve_writing_done)
+  val detail = stringResource(Res.string.improve_writing_undo_detail)
+  InfoCard(Res.drawable.ic_undo_20, modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
+    Text(boldThenPlain(headline, detail), style = GlorianaTheme.type.material.bodyMedium, color = colors.textMuted)
+    GlorianaButton(stringResource(Res.string.undo), onUndo, kind = ButtonKind.Secondary, icon = Res.drawable.ic_undo_20)
+  }
+}
+
+@Composable
+internal fun ImproveWritingFailedNote(
+  note: ChatNote.ImproveWritingFailed,
+  page: ChatPage,
+  onDismiss: () -> Unit,
+  onRetry: () -> Unit,
+  onOpenConnection: (Uuid) -> Unit,
+  onOpenLog: (Uuid) -> Unit,
+) {
+  val copy = failureCopy(note.failure, note.connection, hadText = false, FailedRequest.ImproveWriting)
+  NoteCard(onDismiss = onDismiss) {
+    FailureWords(copy)
+    FailureActions(
+      copy,
+      page,
+      FailureRetry(offered = true, onRetry = onRetry),
+      FailureActionTargets(note.connection.id, note.logId, onOpenConnection, onOpenLog),
+    )
+  }
+}
+
+@Composable
+internal fun ImproveWritingNoConnectionNote(onDismiss: () -> Unit, onOpenSettings: () -> Unit) {
+  NoteCard(onDismiss = onDismiss) {
+    NoteLine(
+      boldThenPlain(
+        stringResource(Res.string.improve_writing_no_connection),
+        stringResource(Res.string.improve_writing_no_connection_detail),
+      ),
+    )
+    GlorianaButton(
+      stringResource(Res.string.improve_writing_open_settings),
+      onOpenSettings,
+      icon = Res.drawable.ic_arrow_forward_20,
+    )
   }
 }

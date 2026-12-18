@@ -87,12 +87,7 @@ class ReplyWriter internal constructor(
     if (!live.claim(chatId)) return ReplyDeleteResult.ReplyRunning
     return try {
       val deleted = chats.delete(chatId)
-      if (deleted != ChatDeleteResult.Failed) {
-        live.changeSettled { it - chatId }
-        live.heldFailures.forgetChat(chatId)
-        live.changeImpersonations { it - chatId }
-        live.leftOut.report(chatId, presetId = null)
-      }
+      if (deleted != ChatDeleteResult.Failed) live.forgetChats(setOf(chatId))
       ReplyDeleteResult.Done(deleted)
     } finally {
       live.release(chatId)
@@ -109,10 +104,10 @@ class ReplyWriter internal constructor(
       writeRows(material) ?: RowsWritten.Refused(refusedWhenNoRow)
     }
     when (written) {
-      is RowsWritten.Refused -> StartPlan.Refused(written.result)
+      is RowsWritten.Refused -> ClaimedStart.Refused(written.result)
       is RowsWritten.Ready -> {
         val reply = RunningReply(chatId, written.draft, material, written.sentRewrites)
-        StartPlan.Launch(
+        ClaimedStart.Launch(
           reply,
           ReplyStartResult.Started(reply.draft.messageId),
           onBackgroundTimeOut = { run.settleCutOffByBackgroundTime(reply) },

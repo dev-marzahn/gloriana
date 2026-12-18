@@ -1,7 +1,7 @@
 package dev.marzahn.gloriana.ui.settings
 
 import dev.marzahn.gloriana.logic.connection.SummariesOnDelete
-import dev.marzahn.gloriana.logic.summary.SummaryConnection
+import dev.marzahn.gloriana.logic.connection.ConnectionPick
 import dev.marzahn.gloriana.logic.summary.SummarySettingsSave
 import dev.marzahn.gloriana.logic.summary.SummarySettingsStore
 import dev.marzahn.gloriana.ui.testing.LiveLibrary
@@ -48,7 +48,7 @@ class SettingsSummariesOnDeleteTest {
       val store = library.koin.get<SummarySettingsStore>()
       assertEquals(
         SummarySettingsSave.Saved,
-        store.save(store.current().copy(summaryConnection = SummaryConnection.Chosen(work.id))),
+        store.save(store.current().copy(summaryConnection = ConnectionPick.Chosen(work.id))),
       )
 
       assertEquals(
