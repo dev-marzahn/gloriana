@@ -27,6 +27,7 @@ private val WarmShadow = Color(0xFF3C322D)
 private val BaseRadius = 16.dp
 
 private val DefaultSpacing = Spacing(
+  s4 = 4.dp,
   s6 = 6.dp,
   s8 = 8.dp,
   s10 = 10.dp,
