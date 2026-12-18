@@ -25,6 +25,7 @@ import dev.marzahn.gloriana.ui.components.GlorianaMoreMenu
 import dev.marzahn.gloriana.ui.components.deleteMenuItem
 import dev.marzahn.gloriana.ui.components.PageBack
 import dev.marzahn.gloriana.ui.components.PageName
+import dev.marzahn.gloriana.ui.components.PinnedActions
 import dev.marzahn.gloriana.ui.components.SkeletonHeader
 import dev.marzahn.gloriana.ui.components.UnsavedEdits
 import dev.marzahn.gloriana.ui.lorebooks.LorebookEdit
@@ -57,10 +58,15 @@ internal fun LorebookEntryScreen(route: LorebookEntryRoute, modifier: Modifier =
   val filterCharacters by characters.characters.collectAsStateWithLifecycle()
   val page = state as? LorebookPageState.Shown
   val entry = page?.draft?.entries?.firstOrNull { it.id == route.entryId }
+  val leave: () -> Unit = { navigator.pop(route.from.destination) }
+  if (entry == null) {
+    LorebookEntrySkeleton(leave, modifier)
+    return
+  }
   LorebookEntryContent(
-    page?.let { shown -> entry?.let { EntryPage(shown, it) } },
+    EntryPage(page, entry),
     EntryPageActions(
-      onLeave = { navigator.pop(route.from.destination) },
+      onLeave = leave,
       onIntent = viewModel::on,
       filterCharacters = filterCharacters,
       knownTags = knownTags,
@@ -90,23 +96,33 @@ internal class EntryPageActions(
 )
 
 @Composable
-internal fun LorebookEntryContent(page: EntryPage?, actions: EntryPageActions, modifier: Modifier = Modifier) {
-  val numbers = page?.let { rememberEntryNumbers(it.entry.id, it.entry.fields, it.unsavedEdits) }
-  val leave = {
-    if (page == null || numbers == null || numbers.check(page.entry.fields)) actions.onLeave()
-  }
+private fun LorebookEntrySkeleton(onLeave: () -> Unit, modifier: Modifier = Modifier) {
+  DetailPage(
+    back = PageBack("", onLeave, BackButtonShown.OnEveryWidth),
+    modifier = modifier,
+  ) { DetailSkeleton(SkeletonHeader.None, buttons = 1) }
+}
+
+@Composable
+internal fun LorebookEntryContent(page: EntryPage, actions: EntryPageActions, modifier: Modifier = Modifier) {
+  val entry = page.entry
+  val numbers = rememberEntryNumbers(entry.id, entry.fields, page.unsavedEdits)
+  val leave = { if (numbers.check(entry.fields)) actions.onLeave() }
   NavigationBackHandler(
     state = rememberNavigationEventState(NavigationEventInfo.None),
-    isBackEnabled = page != null && numbers?.anyBad(page.entry.fields) == true,
+    isBackEnabled = numbers.anyBad(entry.fields),
     onBackCompleted = { leave() },
   )
-  DetailPage(PageBack(page?.lorebookName.orEmpty(), leave, BackButtonShown.OnEveryWidth), modifier) {
-    if (page == null || numbers == null) {
-      DetailSkeleton(SkeletonHeader.None, buttons = 1)
-    } else {
-      EntryPageBody(page, numbers, actions)
-    }
-  }
+  DetailPage(
+    back = PageBack(page.lorebookName, leave, BackButtonShown.OnEveryWidth),
+    modifier = modifier,
+    header = {
+      EntryHeader(page, onDelete = { actions.onIntent(LorebookIntent.Edit(LorebookEdit.DeleteEntry(entry.id))) })
+    },
+    pinnedActions = PinnedActions(noticeKey = page.lorebookPage.session.notSaved) {
+      LorebookSaveButton(page.lorebookPage, actions.onIntent, beforeSave = { numbers.check(entry.fields) })
+    },
+  ) { EntryPageBody(page, numbers, actions) }
 }
 
 @Composable
@@ -120,8 +136,6 @@ private fun EntryPageBody(page: EntryPage, numbers: EntryNumbers, actions: Entry
       numbers.unfoldAsked = false
     }
   }
-  EntryHeader(page, onDelete = { actions.onIntent(LorebookIntent.Edit(LorebookEdit.DeleteEntry(entry.id))) })
-  LorebookSaveButton(page.lorebookPage, actions.onIntent, beforeSave = { numbers.check(entry.fields) })
   LorebookSaveNote(page.lorebookPage)
   Column(verticalArrangement = Arrangement.spacedBy(GlorianaTheme.spacing.s24)) {
     WhenSentPanel(input)

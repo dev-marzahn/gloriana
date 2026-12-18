@@ -24,14 +24,17 @@ import dev.marzahn.gloriana.ui.components.DetailSkeleton
 import dev.marzahn.gloriana.ui.components.GlorianaMoreMenu
 import dev.marzahn.gloriana.ui.components.Mark
 import dev.marzahn.gloriana.ui.components.MenuItem
+import dev.marzahn.gloriana.ui.components.NotDeleted
 import dev.marzahn.gloriana.ui.components.NotSavedCopy
 import dev.marzahn.gloriana.ui.components.NotSavedNote
 import dev.marzahn.gloriana.ui.components.PageBack
 import dev.marzahn.gloriana.ui.components.PageName
+import dev.marzahn.gloriana.ui.components.PinnedActions
 import dev.marzahn.gloriana.ui.components.RetryNote
 import dev.marzahn.gloriana.ui.components.SaveButton
 import dev.marzahn.gloriana.ui.components.SkeletonHeader
 import dev.marzahn.gloriana.ui.components.deleteMenuItem
+import dev.marzahn.gloriana.ui.files.ExportState
 import dev.marzahn.gloriana.ui.files.rememberFileSaver
 import dev.marzahn.gloriana.ui.folders.FolderMoveItem
 import dev.marzahn.gloriana.ui.folders.ItemFolderMoveOverlays
@@ -69,6 +72,7 @@ import dev.marzahn.gloriana.ui.resources.not_saved_detail
 import dev.marzahn.gloriana.ui.resources.not_saved_storage_detail
 import dev.marzahn.gloriana.ui.resources.not_saved_yet
 import dev.marzahn.gloriana.ui.resources.quit_name_new_lorebook
+import dev.marzahn.gloriana.ui.state.SaveFailure
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
@@ -210,7 +214,17 @@ internal fun LorebookPageContent(
   } else {
     from.back(Res.string.back_to_lorebooks, actions.onBack)
   }
-  DetailPage(back, modifier) {
+  val shown = state as? LorebookPageState.Shown
+  DetailPage(
+    back = back,
+    modifier = modifier,
+    header = shown?.let { page -> { Header(page, actions, isFavourite, favouriteAnnouncement) } },
+    pinnedActions = shown?.let { page ->
+      PinnedActions(noticeKey = LorebookNoticeKey.shownOn(page)) {
+        LorebookSaveButton(page, actions.onIntent)
+      }
+    },
+  ) {
     when (state) {
       LorebookPageState.Loading, LorebookPageState.Gone -> DetailSkeleton(SkeletonHeader.Tile, buttons = 1)
       LorebookPageState.CouldNotLoad ->
@@ -218,8 +232,6 @@ internal fun LorebookPageContent(
           actions.onIntent(LorebookIntent.Retry)
         }
       is LorebookPageState.Shown -> {
-        Header(state, actions, isFavourite, favouriteAnnouncement)
-        LorebookSaveButton(state, actions.onIntent)
         Outcome(state, actions)
         LorebookPanels(
           state,
@@ -227,6 +239,18 @@ internal fun LorebookPageContent(
         )
       }
     }
+  }
+}
+
+private data class LorebookNoticeKey(
+  val notSaved: SaveFailure? = null,
+  val notDeleted: NotDeleted? = null,
+  val export: ExportState? = null,
+) {
+  companion object {
+    fun shownOn(page: LorebookPageState.Shown): LorebookNoticeKey? =
+      LorebookNoticeKey(page.session.notSaved, page.session.work.notDeleted, page.export)
+        .takeUnless { it == LorebookNoticeKey() }
   }
 }
 

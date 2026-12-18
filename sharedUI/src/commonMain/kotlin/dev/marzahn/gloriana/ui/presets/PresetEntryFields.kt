@@ -13,6 +13,9 @@ internal class PresetEntryFields(
 ) {
   fun anyBad(entry: PresetEntry): Boolean = depthBad(entry) || nameBad(entry)
 
+  fun title(entry: PresetEntry, storedName: String): String =
+    if (entry.filledByApp) entry.name else name.text.trim().ifEmpty { storedName }
+
   fun check(entry: PresetEntry): Boolean {
     val badDepth = depthBad(entry)
     val badName = nameBad(entry)

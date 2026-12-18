@@ -28,6 +28,7 @@ import dev.marzahn.gloriana.ui.components.GlorianaMoreMenu
 import dev.marzahn.gloriana.ui.components.GlorianaTextField
 import dev.marzahn.gloriana.ui.components.LabelledField
 import dev.marzahn.gloriana.ui.components.MenuItem
+import dev.marzahn.gloriana.ui.components.NotDeleted
 import dev.marzahn.gloriana.ui.components.NotSavedCopy
 import dev.marzahn.gloriana.ui.components.NotSavedNote
 import dev.marzahn.gloriana.ui.components.NoteCard
@@ -35,6 +36,7 @@ import dev.marzahn.gloriana.ui.components.NoteLine
 import dev.marzahn.gloriana.ui.components.PageBack
 import dev.marzahn.gloriana.ui.components.PageName
 import dev.marzahn.gloriana.ui.components.Panel
+import dev.marzahn.gloriana.ui.components.PinnedActions
 import dev.marzahn.gloriana.ui.components.RefusedAsDefaultCopy
 import dev.marzahn.gloriana.ui.components.RetryNote
 import dev.marzahn.gloriana.ui.components.RunningLine
@@ -86,6 +88,7 @@ import dev.marzahn.gloriana.ui.resources.preset_panel
 import dev.marzahn.gloriana.ui.resources.preset_refused_default
 import dev.marzahn.gloriana.ui.resources.preset_refused_default_detail
 import dev.marzahn.gloriana.ui.resources.save_changes_first
+import dev.marzahn.gloriana.ui.state.SaveFailure
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
@@ -206,7 +209,25 @@ internal fun PresetPageContent(
   } else {
     from.back(Res.string.back_to_presets, actions.onBack)
   }
-  DetailPage(back, modifier, viewport) {
+  val shown = state as? PresetPageState.Shown
+  DetailPage(
+    back = back,
+    modifier = modifier,
+    viewport = viewport,
+    header = shown?.let { page ->
+      {
+        (page as? PresetPageState.Shown.Stored)?.session?.importNotes?.let { notes ->
+          ImportNotesView(notes, page.stored.name, { actions.onIntent(PresetIntent.DismissImportNotes) })
+        }
+        Header(page, actions)
+      }
+    },
+    pinnedActions = shown?.let { page ->
+      PinnedActions(noticeKey = PresetNoticeKey.shownOn(page)) {
+        PresetSaveRow(page, actions.onIntent)
+      }
+    },
+  ) {
     when (state) {
       PresetPageState.Loading, PresetPageState.Gone -> DetailSkeleton(SkeletonHeader.Tile, buttons = 1)
       PresetPageState.CouldNotLoad ->
@@ -215,6 +236,22 @@ internal fun PresetPageContent(
         }
       is PresetPageState.Shown -> ShownPage(state, actions, onAskGroup, viewport, knownTags)
     }
+  }
+}
+
+private data class PresetNoticeKey(
+  val notSaved: SaveFailure? = null,
+  val notDeleted: NotDeleted? = null,
+  val notMadeDefault: Boolean = false,
+  val export: ExportState? = null,
+) {
+  companion object {
+    fun shownOn(page: PresetPageState.Shown): PresetNoticeKey? = PresetNoticeKey(
+      page.session.notSaved,
+      page.session.work.notDeleted,
+      page.session.work.notMadeDefault,
+      (page as? PresetPageState.Shown.Stored)?.export,
+    ).takeUnless { it == PresetNoticeKey() }
   }
 }
 
@@ -235,11 +272,6 @@ private fun ShownPage(
   }
   val nameError = if (page.session.nameMissing) stringResource(Res.string.preset_no_name) else null
   Column(modifier) {
-    (page as? PresetPageState.Shown.Stored)?.session?.importNotes?.let { notes ->
-      ImportNotesView(notes, page.stored.name, { actions.onIntent(PresetIntent.DismissImportNotes) })
-    }
-    Header(page, actions)
-    PresetSaveRow(page, actions.onIntent)
     Outcome(page, actions)
     Panel(
       Res.drawable.ic_tune,
@@ -271,7 +303,6 @@ private fun ShownPage(
           )
         },
       ),
-      Modifier.padding(top = spacing.s8),
     )
     val entryActions = EntriesActions(
       actions.onIntent,
@@ -348,12 +379,11 @@ internal fun PresetSaveRow(
   modifier: Modifier = Modifier,
   beforeSave: () -> Boolean = { true },
 ) {
-  val spacing = GlorianaTheme.spacing
   SaveButton(
     page.unsaved.isSaving,
     page.canSave,
     { if (beforeSave()) onIntent(PresetIntent.Save) },
-    modifier.padding(top = spacing.s16, bottom = spacing.s8),
+    modifier,
   )
 }
 

@@ -1,7 +1,6 @@
 package dev.marzahn.gloriana.ui.connections
 
 import androidx.compose.runtime.Composable
-import androidx.navigation3.runtime.NavKey
 import dev.marzahn.gloriana.logic.connection.ConnectionTemplate
 import dev.marzahn.gloriana.ui.components.BackButtonShown
 import dev.marzahn.gloriana.ui.components.PageBack
@@ -93,10 +92,10 @@ sealed interface AfterSave {
 }
 
 @Serializable
-data object ModelSettingsRoute : NavKey
+data object ModelSettingsRoute : FullWidthDetailRoute
 
 @Serializable
-data object PassphraseRoute : NavKey
+data object PassphraseRoute : FullWidthDetailRoute
 
 fun ShellNavigator.openConnection(route: ConnectionRoute) {
   if (current != Destination.Settings) select(Destination.Settings)

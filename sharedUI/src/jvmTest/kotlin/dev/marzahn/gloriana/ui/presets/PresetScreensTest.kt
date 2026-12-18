@@ -4,7 +4,9 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasAnyAncestor
@@ -17,6 +19,7 @@ import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performCustomAccessibilityActionWithLabel
 import androidx.compose.ui.test.performScrollTo
@@ -112,11 +115,18 @@ class PresetScreensTest {
     return DesktopPickedFile(file)
   }
 
-  private suspend fun ComposeUiTest.openPresets(library: LiveLibrary) {
+  private suspend fun ComposeUiTest.openPresets(
+    library: LiveLibrary,
+    awaitNode: (SemanticsMatcher) -> Unit = { waitFor(it) },
+  ) {
     setContent { library.Show { App() } }
-    tap(hasContentDescription(getString(Res.string.destination_library)) and hasClickAction())
-    tap(hasText(getString(Res.string.library_kind_presets)) and hasClickAction())
-    waitFor(hasText(library.defaultPreset().name))
+    val destination = hasContentDescription(getString(Res.string.destination_library)) and hasClickAction()
+    val presets = hasText(getString(Res.string.library_kind_presets)) and hasClickAction()
+    for (matcher in listOf(destination, presets)) {
+      awaitNode(matcher)
+      onAllNodes(matcher).onFirst().performClick()
+    }
+    awaitNode(hasText(library.defaultPreset().name))
     waitForIdle()
   }
 
@@ -153,8 +163,16 @@ class PresetScreensTest {
     library.koin.get<PresetSessions>().current(EditedPreset.Stored(id))
       .unsaved?.draft?.content?.entries.orEmpty().map { it.name }
 
+  private fun ComposeUiTest.awaitOnFrames(description: String, ready: () -> Boolean) {
+    val start = mainClock.currentTime
+    while (!ready()) {
+      check(mainClock.currentTime - start < WAIT_MILLIS) { description }
+      mainClock.advanceTimeByFrame()
+    }
+  }
+
   private fun ComposeUiTest.waitForPreset(library: LiveLibrary): Uuid {
-    waitUntil(timeoutMillis = WAIT_MILLIS) { library.addedPresets().isNotEmpty() }
+    awaitOnFrames("Preset import did not finish") { library.addedPresets().isNotEmpty() }
     return library.addedPresets().single().id
   }
 
@@ -186,6 +204,39 @@ class PresetScreensTest {
       waitForPage("Tuned")
       assertNull(library.connections().single().fields.samplers.temperature)
       assertEquals(listOf("Tuned"), library.addedPresets().map { it.name })
+    }
+  }
+
+  private fun longFile(entries: Int): DesktopPickedFile {
+    val indices = 1..entries
+    val prompts = indices.joinToString { index ->
+      """{"identifier": "e$index", "name": "Entry $index", "role": "system", "content": "Text $index"}"""
+    }
+    val order = indices.joinToString { """{"identifier": "e$it", "enabled": true}""" }
+    val file = directory.resolve("LongPreset.json")
+    file.writeText("""{"prompts": [$prompts], "prompt_order": [{"character_id": 100001, "order": [$order]}]}""")
+    return DesktopPickedFile(file)
+  }
+
+  @Test
+  fun theLastEntryTurnedOffAtTheBottomSavesFromThePinnedSave() = runComposeUiTest {
+    LiveLibrary.use { library ->
+      fun awaitNode(matcher: SemanticsMatcher) {
+        val nodes = onAllNodes(matcher)
+        awaitOnFrames("Missing node: $matcher") { nodes.fetchSemanticsNodes().isNotEmpty() }
+      }
+      openPresets(library, ::awaitNode)
+      library.imported(longFile(entries = 20))
+      val id = waitForPreset(library)
+      awaitNode(menuOf("LongPreset").inDetailHeader())
+
+      onAllNodes(isToggleable()).onLast().performScrollTo().performClick()
+      waitForIdle()
+      onNode(menuOf("LongPreset").inDetailHeader()).assertIsNotDisplayed()
+      onAllNodes(hasText(getString(Res.string.save)) and hasClickAction()).onFirst().assertIsDisplayed().performClick()
+
+      awaitOnFrames("Pinned Save did not disable the last stored entry") { !library.entries(id).last().enabled }
+      assertEquals(List(19) { true } + false, library.entries(id).map { it.enabled })
     }
   }
 
@@ -462,16 +513,8 @@ class PresetScreensTest {
   @Test
   fun draggingAnEntryTowardTheBottomEdgeScrollsThePresetPage() = runComposeUiTest {
     LiveLibrary.use { library ->
-      val entries = (1..14).joinToString(",") { index ->
-        """{"identifier": "e$index", "name": "Entry $index", "role": "system", "content": "Text $index"}"""
-      }
-      val order = (1..14).joinToString(",") { index ->
-        """{"identifier": "e$index", "enabled": true}"""
-      }
-      val json = """{"prompts": [$entries], "prompt_order": [{"character_id": 100001, "order": [$order]}]}"""
-      val file = directory.resolve("LongPreset.json").apply { writeText(json) }
       openPresets(library)
-      library.imported(DesktopPickedFile(file))
+      library.imported(longFile(entries = 14))
       val id = waitForPreset(library)
       waitForPage("LongPreset")
 

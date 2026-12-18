@@ -1,7 +1,5 @@
 package dev.marzahn.gloriana.ui.regexscripts
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -20,16 +18,19 @@ import dev.marzahn.gloriana.ui.components.GlorianaMoreMenu
 import dev.marzahn.gloriana.ui.components.InfoCard
 import dev.marzahn.gloriana.ui.components.InfoLine
 import dev.marzahn.gloriana.ui.components.deleteMenuItem
+import dev.marzahn.gloriana.ui.components.NotDeleted
 import dev.marzahn.gloriana.ui.components.NotSavedCopy
 import dev.marzahn.gloriana.ui.components.NotSavedNote
 import dev.marzahn.gloriana.ui.components.NoteCard
 import dev.marzahn.gloriana.ui.components.NoteLine
 import dev.marzahn.gloriana.ui.components.PageBack
 import dev.marzahn.gloriana.ui.components.PageName
+import dev.marzahn.gloriana.ui.components.PinnedActions
 import dev.marzahn.gloriana.ui.components.RetryNote
 import dev.marzahn.gloriana.ui.components.SaveButton
 import dev.marzahn.gloriana.ui.components.SkeletonHeader
 import dev.marzahn.gloriana.ui.components.boldThenPlain
+import dev.marzahn.gloriana.ui.files.ExportState
 import dev.marzahn.gloriana.ui.files.FileChoice
 import dev.marzahn.gloriana.ui.files.rememberFilePicker
 import dev.marzahn.gloriana.ui.files.rememberFileSaver
@@ -62,6 +63,7 @@ import dev.marzahn.gloriana.ui.resources.regex_set_fix_replacement
 import dev.marzahn.gloriana.ui.resources.regex_set_replacements_on
 import dev.marzahn.gloriana.ui.resources.regex_zip_skipped_detail
 import dev.marzahn.gloriana.ui.resources.regex_zip_skipped_headline
+import dev.marzahn.gloriana.ui.state.SaveFailure
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
@@ -182,7 +184,17 @@ internal fun RegexSetPageContent(
   nameFocus: FocusRequester = remember { FocusRequester() },
 ) {
   FocusOnceWhenNew(state.isNew, nameFocus)
-  DetailPage(PageBack(stringResource(from.backLabel), actions.onBack), modifier) {
+  val shown = state as? RegexSetPageState.Shown
+  DetailPage(
+    back = PageBack(stringResource(from.backLabel), actions.onBack),
+    modifier = modifier,
+    header = shown?.let { page -> { RegexSetHeader(page, actions) } },
+    pinnedActions = shown?.let { page ->
+      PinnedActions(noticeKey = RegexSetNoticeKey.shownOn(page)) {
+        RegexSetSaveButton(page) { actions.onIntent(RegexSetIntent.Save) }
+      }
+    },
+  ) {
     when (state) {
       RegexSetPageState.Loading, RegexSetPageState.Gone -> DetailSkeleton(SkeletonHeader.Tile, buttons = 1)
       RegexSetPageState.CouldNotLoad -> RetryNote(
@@ -190,31 +202,40 @@ internal fun RegexSetPageContent(
         Res.string.regex_set_error_detail,
         onRetry = { actions.onIntent(RegexSetIntent.Retry) },
       )
-      is RegexSetPageState.Shown -> RegexSetPageBody(state, actions, nameFocus)
+      is RegexSetPageState.Shown -> {
+        RegexSetNotes(state, actions)
+        RegexSetPanels(
+          state,
+          RegexSetEditing(
+            nameFocus = nameFocus,
+            onIntent = actions.onIntent,
+            onOpenReplacement = actions.onOpenReplacement,
+            onAddReplacement = actions.onAddReplacement,
+            onAddFromJson = actions.onAddFromJson,
+          ),
+        )
+      }
     }
   }
 }
 
-@Composable
-private fun RegexSetPageBody(
-  page: RegexSetPageState.Shown,
-  actions: RegexSetPageActions,
-  nameFocus: FocusRequester,
+private data class RegexSetNoticeKey(
+  val notSaved: SaveFailure? = null,
+  val invalidReplacement: Boolean = false,
+  val notDeleted: NotDeleted? = null,
+  val export: ExportState? = null,
+  val skippedImportFiles: List<String> = emptyList(),
+  val rejectedJsonFile: String? = null,
 ) {
-  Column(verticalArrangement = Arrangement.spacedBy(GlorianaTheme.spacing.s16)) {
-    RegexSetHeader(page, actions)
-    RegexSetSaveButton(page) { actions.onIntent(RegexSetIntent.Save) }
-    RegexSetNotes(page, actions)
-    RegexSetPanels(
-      page,
-      RegexSetEditing(
-        nameFocus = nameFocus,
-        onIntent = actions.onIntent,
-        onOpenReplacement = actions.onOpenReplacement,
-        onAddReplacement = actions.onAddReplacement,
-        onAddFromJson = actions.onAddFromJson,
-      ),
-    )
+  companion object {
+    fun shownOn(page: RegexSetPageState.Shown): RegexSetNoticeKey? = RegexSetNoticeKey(
+      page.session.notSaved,
+      page.session.invalidReplacement,
+      page.session.work.notDeleted,
+      page.export,
+      page.session.skippedImportFiles,
+      page.session.rejectedJsonFile,
+    ).takeUnless { it == RegexSetNoticeKey() }
   }
 }
 
