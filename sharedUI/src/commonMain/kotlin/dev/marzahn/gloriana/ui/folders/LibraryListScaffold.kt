@@ -178,6 +178,7 @@ fun <Scope : LazyListScope, Item : Any, Sort> Scope.libraryListBody(
       RetryNote(
         stringResource(context.spec.errorHeadline),
         context.spec.errorDetail,
+        modifier = Modifier.padding(horizontal = drawnBoxInset(context.density)),
         onRetry = callbacks.onRetry,
       )
     }
@@ -226,7 +227,13 @@ private fun <Item : Any, Sort> LazyListScope.libraryBrowseFooter(
 ) {
   val openFolder = context.browse.openFolder
   if (openFolder != null && context.browse.folders.isEmpty() && itemsEmpty) {
-    item(key = "folder-empty") { EmptyFolderText(context.spec.copy.emptyFolder, openFolder.name) }
+    item(key = "folder-empty") {
+      EmptyFolderText(
+        context.spec.copy.emptyFolder,
+        openFolder.name,
+        Modifier.padding(horizontal = drawnBoxInset(context.density)),
+      )
+    }
   }
   if (callbacks.showAddRow) {
     item(key = ADD_ROW_KEY) {
@@ -260,9 +267,12 @@ private fun <Item : Any, Sort> LazyListScope.librarySearchRows(
       openFolder = browse.openFolder,
       openFolderHasSubFolders = browse.openFolderHasSubFolders,
       isLoading = isLoading,
+      modifier = Modifier.padding(horizontal = drawnBoxInset(context.density)),
     )
   }
-  if (isError) item(key = "search-error") { SearchFailedNote(onRetry = searchResults::retry) }
+  if (isError) item(key = "search-error") {
+    SearchFailedNote(searchResults::retry, Modifier.padding(horizontal = drawnBoxInset(context.density)))
+  }
   if (!isLoading && !isError && searchResults.itemCount == 0) {
     item(key = "search-no-match") {
       SearchNoMatchBlock(
@@ -276,6 +286,7 @@ private fun <Item : Any, Sort> LazyListScope.librarySearchRows(
         inFolder = browse.openFolder != null,
         onClearFilters = context.browseActions.header.onClearFilters,
         onSearchEverywhere = context.browseActions.onSearchEverywhere,
+        modifier = Modifier.padding(horizontal = drawnBoxInset(context.density)),
       )
     }
   } else {

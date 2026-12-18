@@ -361,6 +361,7 @@ private fun PresetRows(
         RetryNote(
           headline = stringResource(Res.string.folder_delete_failed_headline, failed.name),
           detail = Res.string.folder_delete_failed_detail,
+          modifier = Modifier.padding(horizontal = drawnBoxInset(density)),
           onRetry = { actions.onRetryDeleteFolder(failed) },
         )
       }
@@ -369,7 +370,12 @@ private fun PresetRows(
     when (val listing = state.listing) {
       Listing.Loading -> item(key = "loading") { Skeleton { RowSkeletons() } }
       Listing.CouldNotLoad -> item(key = "error") {
-        RetryNote(stringResource(Res.string.presets_error), Res.string.presets_error_detail, onRetry = actions.onRetry)
+        RetryNote(
+          stringResource(Res.string.presets_error),
+          Res.string.presets_error_detail,
+          modifier = Modifier.padding(horizontal = drawnBoxInset(density)),
+          onRetry = actions.onRetry,
+        )
       }
       is Listing.Loaded -> loadedPresetRows(state, listing, presets, shown, density, actions, focusModifier)
     }
