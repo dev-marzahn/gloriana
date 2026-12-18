@@ -15,6 +15,7 @@ import dev.marzahn.gloriana.ui.characters.ImportState
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.setup_bring_character
 import dev.marzahn.gloriana.ui.resources.setup_bring_character_line
+import dev.marzahn.gloriana.ui.resources.setup_choose_name
 import dev.marzahn.gloriana.ui.resources.setup_connect_model
 import dev.marzahn.gloriana.ui.resources.setup_start_chat
 import dev.marzahn.gloriana.ui.testing.text
@@ -56,7 +57,8 @@ class WelcomeStepsTest {
     val rows = listOf(
       "1" to text(Res.string.setup_connect_model),
       "2" to row2Title,
-      "3" to text(Res.string.setup_start_chat),
+      "3" to text(Res.string.setup_choose_name),
+      "4" to text(Res.string.setup_start_chat),
     )
     rows.forEach { (number, title) ->
       val badgeText = onNodeWithText(number, useUnmergedTree = true).getUnclippedBoundsInRoot()
@@ -72,7 +74,7 @@ class WelcomeStepsTest {
 
   @Test
   fun welcomeBadgesCentreOnTheTitleFirstLineAtBothWideAndNarrowCompactWidths() {
-    assertBadgesTopAligned(420.dp, expectedRow2Lines = 2)
-    assertBadgesTopAligned(240.dp, expectedRow2Lines = 3)
+    assertBadgesTopAligned(420.dp, expectedRow2Lines = 1)
+    assertBadgesTopAligned(240.dp, expectedRow2Lines = 2)
   }
 }

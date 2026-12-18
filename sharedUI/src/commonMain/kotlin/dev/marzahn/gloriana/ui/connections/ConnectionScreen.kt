@@ -14,6 +14,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.text.style.TextOverflow
@@ -29,6 +31,7 @@ import dev.marzahn.gloriana.ui.components.MetaText
 import dev.marzahn.gloriana.ui.components.NoteCard
 import dev.marzahn.gloriana.ui.components.NoteLine
 import dev.marzahn.gloriana.ui.components.PageBack
+import dev.marzahn.gloriana.ui.components.PageExit
 import dev.marzahn.gloriana.ui.components.PageName
 import dev.marzahn.gloriana.ui.components.RetryNote
 import dev.marzahn.gloriana.ui.components.SaveButton
@@ -89,6 +92,11 @@ fun ConnectionScreen(route: ConnectionRoute, modifier: Modifier = Modifier) {
   val navigator = LocalShellNavigator.current
   val focus = remember { FocusRequesters() }
   val stack = route.from.destination
+  val actions = ConnectionPageActions(onBack = { navigator.pop(stack) }, onIntent = viewModel::on)
+  val back = route.from.back(actions.onBack)
+  val foldState = rememberConnectionFolds(route)
+  val folds = foldState.takeIf { back.exit is PageExit.To }
+  val currentFolds by rememberUpdatedState(folds)
   LaunchedEffect(viewModel, route) { viewModel.show(route) }
   CloseSessionOffScreen(route) {
     if (route is ConnectionRoute.Saved) sessions.storedWork.closed(route.id)
@@ -96,7 +104,10 @@ fun ConnectionScreen(route: ConnectionRoute, modifier: Modifier = Modifier) {
   LaunchedEffect(viewModel) {
     viewModel.events.collect { event ->
       when (event) {
-        is PageEvent.Focus -> focus.of(event.field).requestFocus()
+        is PageEvent.Focus -> {
+          if (currentFolds?.unfoldFor(event.field) == true) withFrameNanos {}
+          focus.of(event.field).requestFocus()
+        }
         is PageEvent.Saved -> navigator.replaceWithoutAsking(stack, shown = route, with = event.route)
         PageEvent.UsedInChat -> {
           navigator.closeWithoutAsking(stack, route)
@@ -119,8 +130,7 @@ fun ConnectionScreen(route: ConnectionRoute, modifier: Modifier = Modifier) {
       discard = { viewModel.on(PageIntent.Discard) },
     ),
   )
-  val actions = ConnectionPageActions(onBack = { navigator.pop(stack) }, onIntent = viewModel::on)
-  ConnectionContent(state, route.from.back(actions.onBack), actions, focus, modifier)
+  ConnectionContent(state, back, actions, focus, folds, modifier)
   shown?.let { PageSheets(it, viewModel::on) }
 }
 
@@ -142,6 +152,7 @@ internal fun ConnectionContent(
   back: PageBack,
   actions: ConnectionPageActions,
   focus: FocusRequesters,
+  folds: ConnectionPanelFolds?,
   modifier: Modifier = Modifier,
 ) {
   DetailPage(back, modifier) {
@@ -155,7 +166,7 @@ internal fun ConnectionContent(
         Header(state, actions.onIntent)
         ActionsRow(state, actions.onIntent)
         OutcomeSlot(state, actions.onIntent)
-        ConnectionPanels(state, FormEditing(state, focus, actions.onIntent))
+        ConnectionPanels(state, FormEditing(state, focus, actions.onIntent), folds = folds)
       }
     }
   }

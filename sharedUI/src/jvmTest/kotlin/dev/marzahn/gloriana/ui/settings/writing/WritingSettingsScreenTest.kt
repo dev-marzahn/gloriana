@@ -16,6 +16,7 @@ import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
+import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -128,7 +129,7 @@ class WritingSettingsScreenTest {
       openWritingSettings(library, width = PHONE_WIDTH)
 
       onAllNodes(hasSetTextAction())[0].performTextReplacement("Unsaved edit.")
-      tap(hasContentDescription(getString(Res.string.back_to_settings)) and hasClickAction())
+      tap(hasText(getString(Res.string.back_to_settings)) and !isSelectable() and hasClickAction())
 
       waitFor(hasText(getString(Res.string.discard_writing_settings)))
       tap(hasText(getString(Res.string.discard)) and hasClickAction())

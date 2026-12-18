@@ -78,6 +78,10 @@
     <string name="section_model">Model</string>
     <string name="section_samplers">Samplers</string>
     <string name="section_request">Request</string>
+    <string name="samplers_fold_label">Adjust samplers</string>
+    <string name="samplers_fold_detail">Optional. None is sent until you set one.</string>
+    <string name="request_fold_label">Adjust the request</string>
+    <string name="request_fold_detail">Optional. Streaming, timeout, custom headers and custom body.</string>
 
     <string name="field_name">Name</string>
     <string name="field_api_format">API format</string>

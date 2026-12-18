@@ -59,8 +59,7 @@ internal fun Shell(
       when (gate) {
         SetupGate.Checking -> Unit
         SetupGate.Shown -> Box(Modifier.fillMaxSize()) {
-          val pushed = navigator.pushedPages(Destination.Settings).size
-          FirstSetupScreen(entries.getValue(Destination.Settings).takeLast(pushed))
+          FirstSetupScreen(entries)
           MessagesHost(messages, navigator, Modifier.align(Alignment.BottomCenter))
         }
         SetupGate.Ended -> Destinations(navigator, entries, hasSystemBack, escapeKey, messages)

@@ -24,9 +24,6 @@ import dev.marzahn.gloriana.ui.characters.CharacterPicture
 import dev.marzahn.gloriana.ui.characters.ImportStatusLine
 import dev.marzahn.gloriana.ui.characters.RunningFile
 import dev.marzahn.gloriana.ui.characters.characterMetaLine
-import dev.marzahn.gloriana.ui.chats.StartChatButton
-import dev.marzahn.gloriana.ui.components.ButtonKind
-import dev.marzahn.gloriana.ui.components.GlorianaButton
 import dev.marzahn.gloriana.ui.components.GlorianaRadioButton
 import dev.marzahn.gloriana.ui.components.InfoBox
 import dev.marzahn.gloriana.ui.components.InfoCard
@@ -38,13 +35,13 @@ import dev.marzahn.gloriana.ui.library.ImportNoteCard
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.create_import
 import dev.marzahn.gloriana.ui.resources.ic_add_comment_20
-import dev.marzahn.gloriana.ui.resources.ic_arrow_back
+import dev.marzahn.gloriana.ui.resources.ic_arrow_forward_20
 import dev.marzahn.gloriana.ui.resources.ic_draft
+import dev.marzahn.gloriana.ui.resources.ic_edit
 import dev.marzahn.gloriana.ui.resources.ic_file_open
 import dev.marzahn.gloriana.ui.resources.ic_info_20
 import dev.marzahn.gloriana.ui.resources.ic_warning
 import dev.marzahn.gloriana.ui.resources.import_background_refused
-import dev.marzahn.gloriana.ui.resources.setup_back_to_characters
 import dev.marzahn.gloriana.ui.resources.setup_bring_character
 import dev.marzahn.gloriana.ui.resources.setup_character_done_one
 import dev.marzahn.gloriana.ui.resources.setup_character_more
@@ -54,10 +51,13 @@ import dev.marzahn.gloriana.ui.resources.setup_chat_as
 import dev.marzahn.gloriana.ui.resources.setup_chat_as_no_connection
 import dev.marzahn.gloriana.ui.resources.setup_chat_importing
 import dev.marzahn.gloriana.ui.resources.setup_chat_no_character
+import dev.marzahn.gloriana.ui.resources.setup_chat_no_character_info
 import dev.marzahn.gloriana.ui.resources.setup_chat_no_connection
 import dev.marzahn.gloriana.ui.resources.setup_chat_one
 import dev.marzahn.gloriana.ui.resources.setup_chat_several
+import dev.marzahn.gloriana.ui.resources.setup_go_into_app
 import dev.marzahn.gloriana.ui.resources.setup_start_chat
+import dev.marzahn.gloriana.ui.resources.setup_write_character
 import dev.marzahn.gloriana.ui.resources.start_chat
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import org.jetbrains.compose.resources.painterResource
@@ -69,7 +69,11 @@ private val RowTileSize = DpSize(36.dp, 48.dp)
 private val SingleTileSize = DpSize(48.dp, 64.dp)
 private val DraftIconSize = 20.dp
 
-class CharacterStepActions(val picker: FilePicker, val onDismissNote: () -> Unit)
+class CharacterStepActions(
+  val picker: FilePicker,
+  val onDismissNote: () -> Unit,
+  val onWriteCharacter: () -> Unit,
+)
 
 @Composable
 internal fun CharacterStep(
@@ -86,7 +90,12 @@ internal fun CharacterStep(
   } else {
     nextButton({ onIntent(SetupIntent.Next) })
   }
-  SetupFrame(SetupStep.Character, actions, primary) {
+  val secondary = if (characters.isEmpty()) {
+    SetupPrimary.Button(Res.string.setup_write_character, Res.drawable.ic_edit, onClick = importing.onWriteCharacter)
+  } else {
+    null
+  }
+  SetupFrame(SetupStep.Character, actions, primary, secondary = secondary) {
     SetupHeading(stringResource(Res.string.setup_bring_character), stringResource(Res.string.setup_character_text))
     state.imports.note?.let {
       ImportNoteCard(it, importing.picker::pick, importing.onDismissNote, importDisabled = false)
@@ -112,20 +121,37 @@ internal fun FirstChatStep(
   onIntent: (SetupIntent) -> Unit,
   onChatOpen: () -> Unit,
   actions: SetupFrameActions,
+  onWriteCharacter: () -> Unit,
+  onGoIntoApp: () -> Unit,
 ) {
   val library = state.library
   val picked = state.pickedCharacter
   val running = state.imports.running
+  val noCharacter = state.noCharacter
   val primary = when {
     picked != null -> SetupPrimary.StartChat(picked.id, onChatOpen)
     running.isNotEmpty() -> SetupPrimary.Button(Res.string.start_chat, Res.drawable.ic_add_comment_20, false) {}
-    else -> SetupPrimary.Button(Res.string.setup_back_to_characters, Res.drawable.ic_arrow_back) {
-      onIntent(SetupIntent.BackToCharacters)
-    }
+    else -> SetupPrimary.Button(
+      Res.string.setup_write_character,
+      Res.drawable.ic_edit,
+      onClick = onWriteCharacter,
+    )
   }
-  SetupFrame(SetupStep.FirstChat, actions, primary) {
+  val secondary = if (noCharacter) {
+    SetupPrimary.Button(
+      Res.string.setup_go_into_app,
+      Res.drawable.ic_arrow_forward_20,
+      onClick = onGoIntoApp,
+    )
+  } else {
+    null
+  }
+  SetupFrame(SetupStep.FirstChat, actions, primary, secondary = secondary) {
     SetupHeading(stringResource(Res.string.setup_start_chat), firstChatLine(library, running))
     val connection = library.connection
+    if (noCharacter) {
+      InfoCard(Res.drawable.ic_info_20) { MutedLine(stringResource(Res.string.setup_chat_no_character_info)) }
+    }
     if (picked != null && connection == null) {
       InfoCard(Res.drawable.ic_info_20) { MutedLine(stringResource(Res.string.setup_chat_no_connection)) }
     }

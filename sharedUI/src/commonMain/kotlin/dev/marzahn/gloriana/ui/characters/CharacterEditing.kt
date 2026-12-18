@@ -10,6 +10,7 @@ import dev.marzahn.gloriana.logic.lorebook.CharacterLorebookChanges
 import dev.marzahn.gloriana.ui.components.toAvatarError
 import dev.marzahn.gloriana.ui.messages.AppMessage
 import dev.marzahn.gloriana.ui.messages.AppMessages
+import dev.marzahn.gloriana.ui.navigation.LibraryPageFrom
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.snack_saved
 import dev.marzahn.gloriana.ui.state.SaveStart
@@ -34,7 +35,7 @@ class CharacterEditing(
   private val scope: ApplicationScope,
   private val messages: AppMessages,
 ) {
-  fun save(edited: EditedCharacter, partial: Boolean): CharacterSaveRefusal? {
+  fun save(edited: EditedCharacter, partial: Boolean, from: LibraryPageFrom): CharacterSaveRefusal? {
     val copySaves = sessions.saves(edited)
     return copySaves.startPrepared(
       ready = { session, _ -> session.canSave(edited, partial) },
@@ -46,7 +47,7 @@ class CharacterEditing(
         )
       },
       started = { it.copy(notSaved = null, nameMissing = false, depthInvalid = false) },
-    ).refusalOrWrite { startWriting(edited, copySaves, it) }
+    ).refusalOrWrite { startWriting(edited, copySaves, it, from) }
   }
 
   fun pickAvatar(edited: EditedCharacter, latestStored: CharacterCopy?, file: PickedFile) {
@@ -82,6 +83,7 @@ class CharacterEditing(
     edited: EditedCharacter,
     copySaves: UnsavedSaves<CharacterSession, CharacterCopy>,
     ready: Ready,
+    from: LibraryPageFrom,
   ) {
     scope.launch {
       when (val result = write(edited, ready)) {
@@ -89,7 +91,9 @@ class CharacterEditing(
           copySaves.saved(ready.written) { session ->
             if (edited is EditedCharacter.New) session.copy(unsaved = null, created = result.id) else session
           }
-          messages.show(AppMessage(getString(Res.string.snack_saved, ready.edited.fields.name.trim())))
+          if (from.announcesSave) {
+            messages.show(AppMessage(getString(Res.string.snack_saved, ready.edited.fields.name.trim())))
+          }
         }
         CharacterSaveResult.NameMissing -> copySaves.notSaved { it.copy(nameMissing = true) }
         CharacterSaveResult.StorageFull -> copySaves.notSaved { it.copy(notSaved = CharacterSaveFailure.Storage) }

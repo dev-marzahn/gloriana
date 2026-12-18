@@ -41,8 +41,6 @@
 
     <string name="lorebook_entry_more_settings">More settings</string>
     <string name="lorebook_entry_more_settings_detail">Matching, chance, recursion, groups, timing and filters</string>
-    <string name="lorebook_entry_expanded">Expanded</string>
-    <string name="lorebook_entry_collapsed">Collapsed</string>
 
     <string name="lorebook_entry_matching">Matching</string>
     <string name="lorebook_entry_secondary_keys">Secondary keys</string>
