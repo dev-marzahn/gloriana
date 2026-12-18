@@ -26,6 +26,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import dev.marzahn.gloriana.logic.personas.PersonaWritePoint
+import dev.marzahn.gloriana.logic.testing.HeavyUi
 import dev.marzahn.gloriana.ui.App
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.create_persona
@@ -62,6 +63,7 @@ private val COMPACT_WIDTH = 400.dp
 private val WINDOW_HEIGHT = 900.dp
 
 @OptIn(ExperimentalTestApi::class)
+@HeavyUi
 class PersonaReorderTest {
   private val backInput = BackInput()
 

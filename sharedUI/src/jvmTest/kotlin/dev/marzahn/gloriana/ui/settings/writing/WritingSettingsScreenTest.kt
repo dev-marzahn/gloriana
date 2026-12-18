@@ -27,6 +27,7 @@ import androidx.compose.ui.test.v2.runSkikoComposeUiTest
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import dev.marzahn.gloriana.logic.connection.ConnectionPick
+import dev.marzahn.gloriana.logic.testing.HeavyUi
 import dev.marzahn.gloriana.logic.writing.WritingSettings
 import dev.marzahn.gloriana.logic.writing.WritingSettingsStore
 import dev.marzahn.gloriana.ui.App
@@ -55,6 +56,7 @@ private val EXPANDED_WIDTH = 1200.dp
 private val WINDOW_HEIGHT = 900.dp
 
 @OptIn(ExperimentalTestApi::class)
+@HeavyUi
 class WritingSettingsScreenTest {
   private suspend fun ComposeUiTest.openWritingSettings(library: LiveLibrary, width: Dp = EXPANDED_WIDTH) {
     setContent { library.Show { Box(Modifier.size(width, WINDOW_HEIGHT)) { App() } } }

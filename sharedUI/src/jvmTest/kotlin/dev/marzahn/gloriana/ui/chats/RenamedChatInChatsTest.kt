@@ -19,6 +19,7 @@ import dev.marzahn.gloriana.logic.chat.ChatRenameResult
 import dev.marzahn.gloriana.logic.chat.ChatRepository
 import dev.marzahn.gloriana.logic.chat.ChatTitle
 import dev.marzahn.gloriana.logic.chat.ChatTitleCheck
+import dev.marzahn.gloriana.logic.testing.HeavyUi
 import dev.marzahn.gloriana.ui.GlorianaApp
 import dev.marzahn.gloriana.ui.navigation.Destination
 import dev.marzahn.gloriana.ui.navigation.EscapeKey
@@ -40,6 +41,7 @@ import kotlin.uuid.Uuid
 private const val WAIT_MILLIS = 10_000L
 
 @OptIn(ExperimentalTestApi::class, KoinExperimentalAPI::class)
+@HeavyUi
 class RenamedChatInChatsTest {
   private class Shown {
     var run by mutableIntStateOf(0)

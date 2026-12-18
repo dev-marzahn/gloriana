@@ -7,6 +7,7 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.v2.runComposeUiTest
 import dev.marzahn.gloriana.logic.app.ApplicationScope
 import dev.marzahn.gloriana.logic.app.ProblemLog
+import dev.marzahn.gloriana.logic.testing.HeavyUi
 import dev.marzahn.gloriana.ui.OnceSetupEnded
 import dev.marzahn.gloriana.logic.characters.AlreadyInLibrary
 import dev.marzahn.gloriana.logic.characters.AlreadyInLibraryQuestion
@@ -180,6 +181,7 @@ class NoticeTapsTest {
     assertEquals(true, imports.state.value.question?.showing)
   }
 
+  @HeavyUi
   @OptIn(ExperimentalTestApi::class)
   @Test
   fun `a tap made during the first setup waits until the setup ends`() = runComposeUiTest {

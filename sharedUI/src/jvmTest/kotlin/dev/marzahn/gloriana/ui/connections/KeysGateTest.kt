@@ -16,6 +16,7 @@ import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.dp
 import dev.marzahn.gloriana.logic.connection.KeyInput
+import dev.marzahn.gloriana.logic.testing.HeavyUi
 import dev.marzahn.gloriana.ui.App
 import dev.marzahn.gloriana.ui.GlorianaApp
 import dev.marzahn.gloriana.ui.navigation.Destination
@@ -66,6 +67,7 @@ class KeysGateTest {
   private suspend fun ComposeUiTest.waitForTheShell() =
     waitFor(hasContentDescription(getString(Res.string.destination_settings)) and hasClickAction())
 
+  @HeavyUi
   @Test
   fun passphraseProtectedKeysAskForThePassphraseEvenWithNoKeyHeld() = LiveLibrary.use(NoKeychain) { library ->
     runComposeUiTest {
@@ -81,6 +83,7 @@ class KeysGateTest {
     }
   }
 
+  @HeavyUi
   @Test
   fun aLockedVaultPastTheGateAsksForThePassphraseOnThePageThenSaves() = LiveLibrary.use(NoKeychain) { library ->
     runComposeUiTest {
@@ -107,6 +110,7 @@ class KeysGateTest {
     }
   }
 
+  @HeavyUi
   @Test
   fun notNowOpensTheAppWithTheKeysLockedUntilSettingsUnlocksThem() = LiveLibrary.use(NoKeychain) { library ->
     runComposeUiTest {
@@ -132,6 +136,7 @@ class KeysGateTest {
     }
   }
 
+  @HeavyUi
   @Test
   fun notNowIsDisabledWhileThePassphraseIsChecking() = runComposeUiTest {
     val checking = KeysGate.Unlocking(holding = 1, entry = UnlockEntry(step = UnlockStep.Checking))
@@ -152,6 +157,7 @@ class KeysGateTest {
     assertFalse(KeysGate.Damaged(holding = 1, reset = busyReset).canSkip)
   }
 
+  @HeavyUi
   @Test
   fun aDamagedPassphraseFileWithNoKeyHeldSaysSoAndResets() = LiveLibrary.use(NoKeychain) { library ->
     runComposeUiTest {

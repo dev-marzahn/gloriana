@@ -36,6 +36,7 @@ import dev.marzahn.gloriana.logic.lorebook.LorebookRepository
 import dev.marzahn.gloriana.logic.lorebook.LorebookSaveResult
 import dev.marzahn.gloriana.logic.storage.UuidV7IdFactory
 import dev.marzahn.gloriana.logic.tags.TagRepository
+import dev.marzahn.gloriana.logic.testing.HeavyUi
 import dev.marzahn.gloriana.ui.lorebooks.KnownTags
 import dev.marzahn.gloriana.ui.lorebooks.LorebookPageState
 import dev.marzahn.gloriana.ui.lorebooks.LorebookRoute
@@ -58,6 +59,7 @@ import kotlin.test.assertNotEquals
 private const val WAIT_MILLIS = 10_000L
 
 @OptIn(ExperimentalTestApi::class)
+@HeavyUi
 class LorebookEntryCharacterTagsTest {
   private fun LiveLibrary.saveLorebook(filter: CharacterFilter = CharacterFilter()): Lorebook = runBlocking {
     val lorebook = Lorebook(

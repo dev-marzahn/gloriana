@@ -9,6 +9,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.dp
 import dev.marzahn.gloriana.logic.characters.DesktopPickedFile
+import dev.marzahn.gloriana.logic.testing.HeavyUi
 import dev.marzahn.gloriana.ui.GlorianaApp
 import dev.marzahn.gloriana.ui.characters.CharacterImports
 import dev.marzahn.gloriana.ui.navigation.EscapeKey
@@ -55,6 +56,7 @@ private const val PRESET =
   KoinExperimentalAPI::class,
   ExperimentalCoroutinesApi::class,
 )
+@HeavyUi
 class LibraryPushTest {
   private val directory: Path = Files.createTempDirectory("gloriana-library-push")
 

@@ -10,6 +10,7 @@ import androidx.compose.ui.unit.dp
 import dev.marzahn.gloriana.logic.characters.AlreadyInLibrary
 import dev.marzahn.gloriana.logic.characters.CharacterSummary
 import dev.marzahn.gloriana.logic.characters.LorebooksOnUpdate
+import dev.marzahn.gloriana.logic.testing.HeavyUi
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import dev.marzahn.gloriana.ui.theme.WidthClass
 import kotlin.test.Test
@@ -29,6 +30,7 @@ private const val UPDATING_JSON =
 private const val CANT_UNDO = "This can't be undone."
 
 @OptIn(ExperimentalTestApi::class)
+@HeavyUi
 class AlreadyInLibrarySheetTest {
   private fun question(lorebooks: LorebooksOnUpdate, fileHoldsNoFiles: Boolean = false): AlreadyInLibrary {
     val existing = CharacterSummary(Uuid.random(), "Mira", null, creator = "", characterVersion = "")

@@ -17,6 +17,7 @@ import dev.marzahn.gloriana.logic.importing.ImportOutcome
 import dev.marzahn.gloriana.logic.importing.reportOrNull
 import dev.marzahn.gloriana.logic.presets.PresetSamplers
 import dev.marzahn.gloriana.logic.presets.SamplerOffer
+import dev.marzahn.gloriana.logic.testing.HeavyUi
 import dev.marzahn.gloriana.ui.App
 import dev.marzahn.gloriana.ui.files.FolderPicker
 import dev.marzahn.gloriana.ui.files.FolderPickerFactory
@@ -94,6 +95,7 @@ class BulkImportReviewBlockersTest {
     }
   }
 
+  @HeavyUi
   @Test
   fun r1B3DuplicateCharacterInLibraryFolderShowsSingleAlreadyInLibrarySheetOnExpandedWidth() =
     LiveLibrary.use { library ->

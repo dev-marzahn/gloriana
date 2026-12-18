@@ -57,3 +57,16 @@ runTestsOnJUnitPlatform(
   configurations.named(jvmTest.implementationConfigurationName),
   configurations.named(jvmTest.runtimeOnlyConfigurationName),
 )
+
+private val jvmTestCompilation = kotlin.jvm().compilations.named("test")
+registerTieredTests(
+  sourceClassesDirs = jvmTestCompilation.map { it.output.classesDirs },
+  sourceClasspath = listOf(
+    jvmTestCompilation.map { it.output.allOutputs },
+    jvmTestCompilation.map { it.runtimeDependencyFiles },
+  ),
+  extraFastCheckDeps = listOf(
+    tasks.named("compileAndroidMain"),
+    tasks.named("compileKotlinJvm"),
+  ),
+)

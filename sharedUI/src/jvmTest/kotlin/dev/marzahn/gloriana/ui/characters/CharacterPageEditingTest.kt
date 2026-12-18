@@ -24,6 +24,7 @@ import dev.marzahn.gloriana.logic.characters.CharacterWritePoint
 import dev.marzahn.gloriana.logic.characters.PronounForm
 import dev.marzahn.gloriana.logic.characters.Pronouns
 import dev.marzahn.gloriana.logic.prompt.macros.PronounOwner
+import dev.marzahn.gloriana.logic.testing.HeavyUi
 import dev.marzahn.gloriana.ui.navigation.PINNED_HEADER_SEPARATOR_TAG
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.add_alternate_greeting
@@ -63,6 +64,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 @OptIn(ExperimentalTestApi::class)
+@HeavyUi
 class CharacterPageEditingTest {
   private fun subject() = pronounField(PronounOwner.Character, PronounForm.Subjective)
 

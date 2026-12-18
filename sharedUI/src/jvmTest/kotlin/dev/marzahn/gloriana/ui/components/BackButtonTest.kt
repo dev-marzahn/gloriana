@@ -37,6 +37,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.height
+import dev.marzahn.gloriana.logic.testing.HeavyScreenshot
+import dev.marzahn.gloriana.logic.testing.HeavyUi
 import dev.marzahn.gloriana.ui.testing.assertOn
 import dev.marzahn.gloriana.ui.testing.near
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
@@ -58,6 +60,7 @@ class BackButtonTest {
   private val gutter = 16.dp
   private val rowHeight = 48.dp
 
+  @HeavyScreenshot
   @Test
   fun pressingHoveringAndFocusingCoverArrowAndWordsAsOneControl() = runComposeUiTest {
     val canvas = LightLookColors.canvas
@@ -108,6 +111,7 @@ class BackButtonTest {
     assertColorNear(LightLookColors.accent, focused.at(wordsX, 47.dp, density))
   }
 
+  @HeavyUi
   @Test
   fun tappingAnywhereInThe48dpTargetGoesBackAndPastTheEndDoesNot() = runComposeUiTest {
     var taps = 0
@@ -140,6 +144,7 @@ class BackButtonTest {
     assertEquals(insidePoints.size, taps)
   }
 
+  @HeavyUi
   @Test
   fun aScreenReaderFindsOneButtonNamedByItsWordsWithNoSecondNodeForTheArrow() = runComposeUiTest {
     setContent {
@@ -160,6 +165,7 @@ class BackButtonTest {
     assertTrue(hasClickAction().matches(onNodeWithText(label).fetchSemanticsNode()))
   }
 
+  @HeavyScreenshot
   @TestFactory
   fun theArrowInkSitsOnTheGutterAcrossWidthsAndDirections(): List<DynamicTest> =
     listOf(phone, medium, expanded).flatMap { width ->
@@ -200,6 +206,7 @@ class BackButtonTest {
       }
     }
 
+  @HeavyScreenshot
   @Test
   fun largeTextKeeps10dpAroundTheWordsLineAnd4dpAroundTheFill() = runComposeUiTest {
     setContent {
@@ -244,6 +251,7 @@ class BackButtonTest {
     assertOn(fillHeight + 8.dp, bounds.height, "row keeps 4 dp above and below fill")
   }
 
+  @HeavyUi
   @Test
   fun aLongLabelStaysOneLineAndEllipsizesBeforeTheEndGutter() = runComposeUiTest {
     val longLabel = "A very long back destination title that would otherwise pass the end gutter"

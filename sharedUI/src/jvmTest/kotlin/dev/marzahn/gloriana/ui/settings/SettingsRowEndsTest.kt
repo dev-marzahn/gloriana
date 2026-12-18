@@ -25,6 +25,7 @@ import dev.marzahn.gloriana.logic.connection.SummariesOnDelete
 import dev.marzahn.gloriana.logic.settings.Appearance
 import dev.marzahn.gloriana.logic.settings.JavaScriptLevel
 import dev.marzahn.gloriana.logic.settings.StartTab
+import dev.marzahn.gloriana.logic.testing.HeavyUi
 import dev.marzahn.gloriana.ui.components.ListDensity
 import dev.marzahn.gloriana.ui.components.RowLine
 import dev.marzahn.gloriana.ui.lists.RowsShown
@@ -52,6 +53,7 @@ import kotlin.test.assertTrue
 import kotlin.uuid.Uuid
 
 @OptIn(ExperimentalTestApi::class)
+@HeavyUi
 class SettingsRowEndsTest {
   @Test
   fun settingsHasNoTitleLevelCreateOnPhoneOrWorkbench() = runComposeUiTest {

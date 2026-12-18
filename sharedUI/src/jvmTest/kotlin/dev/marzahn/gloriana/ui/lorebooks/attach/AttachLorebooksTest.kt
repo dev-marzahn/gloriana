@@ -25,6 +25,7 @@ import dev.marzahn.gloriana.logic.lorebook.Lorebook
 import dev.marzahn.gloriana.logic.lorebook.LorebookLinks
 import dev.marzahn.gloriana.logic.lorebook.LorebookRepository
 import dev.marzahn.gloriana.logic.lorebook.LorebookSaveResult
+import dev.marzahn.gloriana.logic.testing.HeavyUi
 import dev.marzahn.gloriana.ui.GlorianaApp
 import dev.marzahn.gloriana.ui.characters.openCharacter
 import dev.marzahn.gloriana.ui.characters.openPersona
@@ -135,6 +136,7 @@ class AttachLorebooksTest {
     waitFor(hasText(getString(Res.string.attach_a_lorebook)) and hasClickAction())
   }
 
+  @HeavyUi
   @Test
   fun aLorebookAttachedOnACharactersPageIsSavedWithIt() = runComposeUiTest {
     LiveLibrary.use { library ->
@@ -151,6 +153,7 @@ class AttachLorebooksTest {
     }
   }
 
+  @HeavyUi
   @Test
   fun aLorebookDetachedOnACharactersPageIsGoneOnceSaved() = runComposeUiTest {
     LiveLibrary.use { library ->
@@ -166,6 +169,7 @@ class AttachLorebooksTest {
     }
   }
 
+  @HeavyUi
   @Test
   fun theCardsLorebookPickedOnACharactersPageAndThenNoneAreEachSaved() = runComposeUiTest {
     LiveLibrary.use { library ->
@@ -186,6 +190,7 @@ class AttachLorebooksTest {
     }
   }
 
+  @HeavyUi
   @Test
   fun aLorebookAttachedOnAPersonasPageIsSavedWithIt() = runComposeUiTest {
     LiveLibrary.use { library ->
@@ -201,6 +206,7 @@ class AttachLorebooksTest {
     }
   }
 
+  @HeavyUi
   @Test
   fun aLorebookDetachedOnAPersonasPageIsGoneOnceSaved() = LiveLibrary.use { library ->
     runComposeUiTest {
@@ -216,6 +222,7 @@ class AttachLorebooksTest {
     }
   }
 
+  @HeavyUi
   @Test
   fun aLorebookAttachedInAChatsPanelIsSavedAtOnce() = runComposeUiTest {
     LiveLibrary.use { library ->
@@ -231,6 +238,7 @@ class AttachLorebooksTest {
     }
   }
 
+  @HeavyUi
   @Test
   fun aLorebookDetachedInAChatsPanelIsGoneAtOnce() = runComposeUiTest {
     LiveLibrary.use { library ->
@@ -246,6 +254,7 @@ class AttachLorebooksTest {
     }
   }
 
+  @HeavyUi
   @Test
   fun aFailedAttachInAChatsPanelSaysSoUntilThePanelLeavesItsLorebooks() = runComposeUiTest {
     LiveLibrary.use { library ->
@@ -264,6 +273,7 @@ class AttachLorebooksTest {
     }
   }
 
+  @HeavyUi
   @Test
   fun aFailedDetachInAChatsPanelSaysSoAndKeepsTheLorebook() = runComposeUiTest {
     LiveLibrary.use { library ->

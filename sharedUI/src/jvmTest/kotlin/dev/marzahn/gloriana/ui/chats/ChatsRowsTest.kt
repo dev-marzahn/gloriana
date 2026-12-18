@@ -24,6 +24,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.entryProvider
+import dev.marzahn.gloriana.logic.testing.HeavyUi
 import dev.marzahn.gloriana.ui.GlorianaApp
 import dev.marzahn.gloriana.ui.library.LibraryRoute
 import dev.marzahn.gloriana.ui.navigation.Destination
@@ -42,6 +43,7 @@ import kotlin.uuid.Uuid
 private const val TIME = "9:41"
 
 @OptIn(ExperimentalTestApi::class)
+@HeavyUi
 class ChatsRowsTest {
   private val times = ChatTimes(
     object : LocalTimeFormats {

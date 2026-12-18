@@ -21,6 +21,7 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import dev.marzahn.gloriana.logic.settings.StartTab
+import dev.marzahn.gloriana.logic.testing.HeavyUi
 import dev.marzahn.gloriana.ui.App
 import dev.marzahn.gloriana.ui.components.ListDensity
 import dev.marzahn.gloriana.ui.resources.Res
@@ -48,6 +49,7 @@ private const val ON_A_PHONE = "phone"
 private const val ON_ONE_LINE = "one line"
 
 @OptIn(ExperimentalTestApi::class)
+@HeavyUi
 class SettingsSubtitlesTest {
   private val subtitles = listOf(
     Res.string.model_settings_row,

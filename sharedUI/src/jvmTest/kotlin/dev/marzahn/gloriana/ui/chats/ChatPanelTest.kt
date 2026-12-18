@@ -58,6 +58,7 @@ import dev.marzahn.gloriana.logic.lorebook.AttachTarget
 import dev.marzahn.gloriana.logic.lorebook.Lorebook
 import dev.marzahn.gloriana.logic.lorebook.LorebookRepository
 import dev.marzahn.gloriana.logic.lorebook.LorebookSaveResult
+import dev.marzahn.gloriana.logic.testing.HeavyUi
 import dev.marzahn.gloriana.ui.GlorianaApp
 import dev.marzahn.gloriana.ui.characters.CharacterRoute
 import dev.marzahn.gloriana.ui.connections.ConnectionPageFrom
@@ -117,6 +118,7 @@ private val ShortWindow = 700.dp
 private val Tall = 800.dp
 
 @OptIn(ExperimentalTestApi::class, KoinExperimentalAPI::class)
+@HeavyUi
 class ChatPanelTest {
   private fun text(resource: StringResource) = runBlocking { getString(resource) }
 

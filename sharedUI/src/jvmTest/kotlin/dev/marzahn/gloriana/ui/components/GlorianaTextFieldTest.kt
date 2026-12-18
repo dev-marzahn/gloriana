@@ -14,6 +14,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.dp
+import dev.marzahn.gloriana.logic.testing.HeavyUi
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.ic_close
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
@@ -25,6 +26,7 @@ private const val FIELD = "field"
 private const val BUTTON = "Show value"
 
 @OptIn(ExperimentalTestApi::class)
+@HeavyUi
 class GlorianaTextFieldTest {
   private fun ComposeUiTest.show(widthClass: WidthClass, trailing: Boolean = false, suffix: String? = null) {
     setContent {

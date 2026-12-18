@@ -28,6 +28,7 @@ import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.marzahn.gloriana.logic.chat.Greeting
+import dev.marzahn.gloriana.logic.testing.HeavyUi
 import dev.marzahn.gloriana.ui.components.GlorianaSheet
 import dev.marzahn.gloriana.ui.components.markedDefaultId
 import dev.marzahn.gloriana.ui.picker.PickerExit
@@ -53,6 +54,7 @@ private val OneLineRowHeight = 64.dp
 private const val LARGE_FONT_SCALE = 1.3f
 
 @OptIn(ExperimentalTestApi::class)
+@HeavyUi
 class StartChatSheetTest {
   private val personaId = Uuid.random()
   private val presetId = Uuid.random()

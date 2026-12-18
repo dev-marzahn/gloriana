@@ -12,6 +12,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
+import dev.marzahn.gloriana.logic.testing.HeavyUi
 import dev.marzahn.gloriana.ui.App
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.setup_continue
@@ -35,6 +36,7 @@ import kotlin.uuid.Uuid
 private const val WAIT_MILLIS = 10_000L
 
 @OptIn(ExperimentalTestApi::class)
+@HeavyUi
 class SetupProcessDeathTest {
   private fun ComposeUiTest.awaitShown(setup: () -> SetupViewModel?, until: (SetupState.Shown) -> Boolean) {
     waitUntil(timeoutMillis = WAIT_MILLIS) { (setup()?.state?.value as? SetupState.Shown)?.let(until) == true }

@@ -18,6 +18,8 @@ import dev.marzahn.gloriana.logic.images.ImageFetchResult
 import dev.marzahn.gloriana.logic.images.ImageFetcher
 import dev.marzahn.gloriana.logic.images.ImageLoading
 import dev.marzahn.gloriana.logic.images.ImageRefusalReason
+import dev.marzahn.gloriana.logic.testing.HeavyE2e
+import dev.marzahn.gloriana.logic.testing.JCEF_LIVE_TAG
 import dev.marzahn.gloriana.ui.chats.MessageBody
 import dev.marzahn.gloriana.ui.rendering.pipeline.RenderedMessage
 import dev.marzahn.gloriana.ui.rendering.pipeline.Tier
@@ -105,7 +107,8 @@ private const val ALPHA_SHIFT = 24
 private const val RED_SHIFT = 16
 private const val GREEN_SHIFT = 8
 
-@Tag("jcef-live")
+@HeavyE2e
+@Tag(JCEF_LIVE_TAG)
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 class DesktopJcefLiveTest {
   private data class RecordedResponse(

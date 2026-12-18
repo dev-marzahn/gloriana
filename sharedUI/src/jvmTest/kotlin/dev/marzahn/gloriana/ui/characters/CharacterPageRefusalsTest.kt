@@ -24,6 +24,7 @@ import dev.marzahn.gloriana.logic.lorebook.CharacterLorebooks
 import dev.marzahn.gloriana.logic.files.OpenedFile
 import dev.marzahn.gloriana.logic.files.PickedFile
 import dev.marzahn.gloriana.logic.storage.GlorianaDatabase
+import dev.marzahn.gloriana.logic.testing.HeavyUi
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.avatar_cant_open
 import dev.marzahn.gloriana.ui.resources.avatar_not_image
@@ -80,6 +81,7 @@ class CharacterPageRefusalsTest {
       it.execSQL("UPDATE characters SET keptFields = 'not json' WHERE id = X'${id.toHexString()}'")
     }
 
+  @HeavyUi
   @Test
   fun saveWithNoNameSaysSoFocusesTheNameWritesNothingAndTypingClearsIt() = runComposeUiTest {
     LiveLibrary.use { library ->
@@ -99,6 +101,7 @@ class CharacterPageRefusalsTest {
     }
   }
 
+  @HeavyUi
   @Test
   fun saveWithABadDepthSaysSoFocusesTheDepthWritesNothingAndTypingClearsIt() = runComposeUiTest {
     LiveLibrary.use { library ->
@@ -119,6 +122,7 @@ class CharacterPageRefusalsTest {
     }
   }
 
+  @HeavyUi
   @Test
   fun aPickThatFailsSaysWhyAGoodPickClearsItAndRemoveKeepsIt() = runComposeUiTest {
     LiveLibrary.use { library ->
@@ -142,6 +146,7 @@ class CharacterPageRefusalsTest {
     }
   }
 
+  @HeavyUi
   @Test
   fun aPartialPageSaysTheTagsCantBeReadKeepsSaveOffAndRetryKeepsWhatWasTyped() = runComposeUiTest {
     LiveLibrary.use { library ->
@@ -159,6 +164,7 @@ class CharacterPageRefusalsTest {
     }
   }
 
+  @HeavyUi
   @Test
   fun savingACharacterDeletedElsewhereSaysItIsGoneAndKeepsWhatWasTyped() = runComposeUiTest {
     LiveLibrary.use { library ->
@@ -173,6 +179,7 @@ class CharacterPageRefusalsTest {
     }
   }
 
+  @HeavyUi
   @Test
   fun aGreetingLiftsStepsUpAndDropsFromTheKeyboard() = runComposeUiTest {
     LiveLibrary.use { library ->

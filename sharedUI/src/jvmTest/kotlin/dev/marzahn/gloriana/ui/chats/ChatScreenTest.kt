@@ -38,6 +38,8 @@ import dev.marzahn.gloriana.logic.connection.ConnectionFields
 import dev.marzahn.gloriana.logic.connection.api.ModelApiError
 import dev.marzahn.gloriana.logic.generation.ReplyFailure
 import dev.marzahn.gloriana.logic.generation.UnfinishedWhy
+import dev.marzahn.gloriana.logic.testing.HeavyScreenshot
+import dev.marzahn.gloriana.logic.testing.HeavyUi
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.chat_character_deleted
 import dev.marzahn.gloriana.ui.resources.character_deleted_box
@@ -153,7 +155,7 @@ class ChatScreenTest {
     onNodeWithContentDescription(text(Res.string.jump_to_latest)).assertExists()
   }
 
-  @Test
+  @HeavyUi @Test
   fun `a typed message sends`() = runComposeUiTest {
     val recorded = Recorded()
     show(testChatPage(), draft = "Hello there", recorded = recorded)
@@ -161,7 +163,7 @@ class ChatScreenTest {
     assertEquals(1, recorded.sent)
   }
 
-  @Test
+  @HeavyUi @Test
   fun `while a reply is written the reply streams with a cursor and Stop stops it`() = runComposeUiTest {
     val recorded = Recorded()
     val writing = shownMessage(Uuid.random(), byUser = false, text = "Once upon", look = MessageLook.Writing)
@@ -171,7 +173,7 @@ class ChatScreenTest {
     assertEquals(1, recorded.stopped)
   }
 
-  @Test
+  @HeavyUi @Test
   fun `a screen reader hears a reply being written as Writing a reply, before and after its first text`() =
     runComposeUiTest {
       val writing = text(Res.string.reply_writing)
@@ -190,7 +192,7 @@ class ChatScreenTest {
     SemanticsMatcher.expectValue(SemanticsProperties.ContentDescription, listOf(words)) and
       SemanticsMatcher("state $state") { it.config.getOrNull(SemanticsProperties.StateDescription) == state }
 
-  @Test
+  @HeavyUi @Test
   fun `a stopped reply says so and offers Retry`() = runComposeUiTest {
     val recorded = Recorded()
     val stopped = shownMessage(Uuid.random(), false, "Once upon", MessageLook.Unfinished(UnfinishedWhy.Stopped))
@@ -213,7 +215,7 @@ class ChatScreenTest {
 
   private fun saidClosed(message: String) = runBlocking { getString(Res.string.host_said_closed, message) }
 
-  @Test
+  @HeavyUi @Test
   fun `every error quoting a JSON reply says the host's message, masked key included, and never the body`() =
     quotingErrors.forEach { error ->
       runComposeUiTest {
@@ -224,13 +226,13 @@ class ChatScreenTest {
       }
     }
 
-  @Test
+  @HeavyUi @Test
   fun `a short plain-text error is said with its white space folded`() = runComposeUiTest {
     show(testChatPage(listOf(failedWith(ModelApiError.HostError(503, "Model is\n  overloaded,\ttry later")))))
     onNodeWithText(said("Model is overloaded, try later")).assertExists()
   }
 
-  @Test
+  @HeavyUi @Test
   fun `a message ending in its own punctuation gets no added full stop`() =
     listOf("Not on this path.", "Slow down!", "Is the model loaded?", "Try later…").forEach { message ->
       runComposeUiTest {
@@ -240,7 +242,7 @@ class ChatScreenTest {
       }
     }
 
-  @Test
+  @HeavyUi @Test
   fun `an HTML error page gives no It said line`() = runComposeUiTest {
     val page = "<html><body><h1>502 Bad Gateway</h1></body></html>"
     show(testChatPage(listOf(failedWith(ModelApiError.HostError(502, page)))))
@@ -248,7 +250,7 @@ class ChatScreenTest {
     onNodeWithText("Bad Gateway", substring = true).assertDoesNotExist()
   }
 
-  @Test
+  @HeavyUi @Test
   fun `See the log opens the failed request's log while the chat keeps it`() = runComposeUiTest {
     val recorded = Recorded()
     val logId = Uuid.random()
@@ -258,13 +260,13 @@ class ChatScreenTest {
     assertEquals(listOf(logId), recorded.openedLogs)
   }
 
-  @Test
+  @HeavyUi @Test
   fun `a failure whose log is no longer kept offers no See the log`() = runComposeUiTest {
     show(testChatPage(listOf(failedWith(ModelApiError.HostError(500, QUOTED_BODY), Uuid.random()))))
     onNodeWithText(text(Res.string.see_the_log)).assertDoesNotExist()
   }
 
-  @Test
+  @HeavyScreenshot @Test
   fun `the header's back arrow and panel toggle draw on the gutter`() = runComposeUiTest {
     show(testChatPage())
     val gutter = 16.dp
@@ -272,7 +274,7 @@ class ChatScreenTest {
     assertOn(phone - gutter, inkOf(text(Res.string.chat_settings)).end, "panel toggle")
   }
 
-  @Test
+  @HeavyUi @Test
   fun `the header names only the Character, with no Connection or model`() = runComposeUiTest {
     val connectionId = Uuid.random()
     val fields = ConnectionFields("Home box", ApiFormat.OpenAiChatCompletions, "https://example.com/v1", "small-7b")
@@ -283,7 +285,7 @@ class ChatScreenTest {
     onNodeWithText("small-7b", substring = true).assertDoesNotExist()
   }
 
-  @Test
+  @HeavyUi @Test
   fun `a renamed chat's header shows its title with the Character's name under it`() = runComposeUiTest {
     show(testChatPage(title = "A walk with Ada", characterName = "Ada"))
     val title = onNodeWithText("A walk with Ada", useUnmergedTree = true).getUnclippedBoundsInRoot()
@@ -291,26 +293,26 @@ class ChatScreenTest {
     assertTrue(title.bottom <= name.top, "the name $name sits under the title $title")
   }
 
-  @Test
+  @HeavyUi @Test
   fun `a chat titled with the Character's name shows it once`() = runComposeUiTest {
     show(testChatPage())
     onAllNodesWithText("Ada", useUnmergedTree = true).assertCountEquals(1)
   }
 
-  @Test
+  @HeavyUi @Test
   fun `a renamed kept chat's header shows its title over Character deleted`() = runComposeUiTest {
     show(testChatPage(title = "A walk with Ada", speaker = ChatSpeaker.Deleted))
     onNodeWithText("A walk with Ada", useUnmergedTree = true).assertExists()
     onNodeWithText(text(Res.string.chat_character_deleted), useUnmergedTree = true).assertExists()
   }
 
-  @Test
+  @HeavyUi @Test
   fun `a chat with no Connection says nothing is sent yet`() = runComposeUiTest {
     show(testChatPage(connectionId = null))
     onNodeWithText(text(Res.string.no_connection_box)).assertExists()
   }
 
-  @Test
+  @HeavyUi @Test
   fun `a kept chat whose Character was deleted can't go on`() = runComposeUiTest {
     show(testChatPage(characterReplies, speaker = ChatSpeaker.Deleted))
     onNodeWithText(text(Res.string.character_deleted_box)).assertExists()
@@ -318,7 +320,7 @@ class ChatScreenTest {
     onNodeWithText(text(Res.string.retry)).assertDoesNotExist()
   }
 
-  @Test
+  @HeavyUi @Test
   fun `a kept chat whose Character was deleted offers no Reply to the user's last message`() = runComposeUiTest {
     show(testChatPage(characterReplies.dropLast(1), speaker = ChatSpeaker.Deleted))
     onNodeWithText(text(Res.string.reply_to_message)).assertDoesNotExist()
@@ -335,7 +337,7 @@ class ChatScreenTest {
     ),
   )
 
-  @Test
+  @HeavyUi @Test
   fun `the Character's bubbles carry no name, a failed reply's included, only the header names it`() =
     runComposeUiTest {
       show(testChatPage(characterReplies))
@@ -343,14 +345,14 @@ class ChatScreenTest {
       onAllNodesWithText("Ada", useUnmergedTree = true).assertCountEquals(1)
     }
 
-  @Test
+  @HeavyUi @Test
   fun `a screen reader hears each bubble's speaker before its text`() = runComposeUiTest {
     show(testChatPage(characterReplies))
     onNodeWithContentDescription("Ada: Good evening.").assertExists()
     onNodeWithContentDescription("You: Hello.").assertExists()
   }
 
-  @Test
+  @HeavyUi @Test
   fun `a screen reader hears an image-only bubble's images, by alt text or as an image`() = LiveLibrary.use { library ->
     runComposeUiTest {
       val images = "![](https://example.com/a.png)\n\n![A lantern](https://example.com/b.png)"
@@ -368,7 +370,7 @@ class ChatScreenTest {
     }
   }
 
-  @Test
+  @HeavyUi @Test
   fun `a deleted Character's bubbles carry no name, and a screen reader hears Deleted Character`() =
     runComposeUiTest {
       show(testChatPage(characterReplies, speaker = ChatSpeaker.Deleted))
@@ -377,7 +379,7 @@ class ChatScreenTest {
       onNodeWithContentDescription("$deleted: Good evening.").assertExists()
     }
 
-  @Test
+  @HeavyUi @Test
   fun `a reply that ends in an error scrolls until its Retry is fully in view`() = runComposeUiTest {
     val earlier = List(12) { shownMessage(Uuid.random(), it % 2 == 0, "Line $it. ".repeat(12), MessageLook.Complete) }
     val reply = Uuid.random()
@@ -400,7 +402,7 @@ class ChatScreenTest {
     assertTrue(retry.top >= list.top && retry.bottom <= list.bottom, "Retry at $retry, messages at $list")
   }
 
-  @Test
+  @HeavyUi @Test
   fun `the latest message stays fully in view as the keyboard opens, resizes and closes`() = runComposeUiTest {
     val chat = ResizableChat(longChat)
     showResizable(chat)
@@ -411,7 +413,7 @@ class ChatScreenTest {
     }
   }
 
-  @Test
+  @HeavyUi @Test
   fun `the first frame after the keyboard opens already shows the latest message in full`() = runComposeUiTest {
     val chat = ResizableChat(longChat)
     showResizable(chat)
@@ -421,7 +423,7 @@ class ChatScreenTest {
     assertFullyShown(longChat.last())
   }
 
-  @Test
+  @HeavyUi @Test
   fun `a reply streaming while the keyboard is open grows in full view`() = runComposeUiTest {
     val reply = shownMessage(Uuid.random(), byUser = false, text = "Once", look = MessageLook.Writing)
     val chat = ResizableChat(longChat + reply)
@@ -435,7 +437,7 @@ class ChatScreenTest {
     }
   }
 
-  @Test
+  @HeavyUi @Test
   fun `a message sent while the keyboard is open shows in full`() = runComposeUiTest {
     val chat = ResizableChat(longChat)
     showResizable(chat)
@@ -447,7 +449,7 @@ class ChatScreenTest {
     assertFullyShown(sent)
   }
 
-  @Test
+  @HeavyUi @Test
   fun `a reader scrolled back is not pulled to the latest as the keyboard opens or a message arrives`() =
     runComposeUiTest {
       val chat = ResizableChat(longChat)
@@ -464,7 +466,7 @@ class ChatScreenTest {
       onNodeWithText(later.text, useUnmergedTree = true).assertDoesNotExist()
     }
 
-  @Test
+  @HeavyUi @Test
   fun `sending while scrolled back to an older message brings the sent one into view`() = runComposeUiTest {
     val chat = ResizableChat(longChat)
     showResizable(chat, draft = TextFieldState("Typed"))
@@ -478,7 +480,7 @@ class ChatScreenTest {
     onNodeWithContentDescription(text(Res.string.jump_to_latest)).assertDoesNotExist()
   }
 
-  @Test
+  @HeavyUi @Test
   fun `a message of the user's that arrives without a send leaves a reader scrolled back where they are`() =
     runComposeUiTest {
       val chat = ResizableChat(longChat)
@@ -491,7 +493,7 @@ class ChatScreenTest {
       onNodeWithText(restored.text, useUnmergedTree = true).assertDoesNotExist()
     }
 
-  @Test
+  @HeavyUi @Test
   fun `with the keyboard open, scrolling still reaches the first and the latest message`() = runComposeUiTest {
     val chat = ResizableChat(longChat)
     showResizable(chat)
@@ -504,7 +506,7 @@ class ChatScreenTest {
     assertFullyShown(longChat.last())
   }
 
-  @Test
+  @HeavyUi @Test
   fun `a short chat starts at the top, under the header`() = runComposeUiTest {
     val greeting = longChat.first()
     showResizable(ResizableChat(listOf(greeting)))
@@ -513,7 +515,7 @@ class ChatScreenTest {
     assertTrue(shown.top - list.top < (list.bottom - list.top) / 4, "greeting at $shown, messages at $list")
   }
 
-  @Test
+  @HeavyUi @Test
   fun `on a phone, the composer field sits below the last message and the shortcut bar sits flush at the bottom`() =
     runComposeUiTest {
       val chat = ResizableChat(longChat).apply { height = 600.dp }
@@ -542,7 +544,7 @@ class ChatScreenTest {
       assertTrue(lastMore.bottom <= list.bottom, "lastMore $lastMore clipped by list $list")
     }
 
-  @Test
+  @HeavyUi @Test
   fun `on expanded widths, the field sits 6 dp below the list with the hint row between field and bar`() =
     runComposeUiTest {
       val ui = ChatUi(ChatPageState.Shown(testChatPage(longChat)), note = null, ask = null, work = MessageWorkUi.Idle)
@@ -570,7 +572,7 @@ class ChatScreenTest {
       assertEquals(40.dp, shortcutBar.height)
     }
 
-  @Test
+  @HeavyUi @Test
   fun `only the latest Character message shows More and Swipes while older ones keep long-press menu`() =
     runComposeUiTest {
       val olderPlain = shownMessage(Uuid.random(), byUser = false, text = "Older plain.", look = MessageLook.Complete)
@@ -634,7 +636,7 @@ class ChatScreenTest {
       onNodeWithText(text(Res.string.message_copy)).assertExists()
     }
 
-  @Test
+  @HeavyUi @Test
   fun `a trailing user message still leaves More on the latest Character message only`() = runComposeUiTest {
     val older = shownMessage(Uuid.random(), byUser = false, text = "Earlier reply.", look = MessageLook.Complete)
     val latest = shownMessage(Uuid.random(), byUser = false, text = "Latest character.", look = MessageLook.Complete)
@@ -658,7 +660,7 @@ class ChatScreenTest {
     onNode(hasContentDescription("Paragraph 1.", substring = true), useUnmergedTree = true)
       .getUnclippedBoundsInRoot()
 
-  @Test
+  @HeavyUi @Test
   fun `at the bottom, a streaming reply that grows past the screen stays pinned to the bottom`() = runComposeUiTest {
     val reply = shownMessage(Uuid.random(), byUser = false, text = streamingParagraphs(6), look = MessageLook.Writing)
     val chat = ResizableChat(longChat + reply)
@@ -676,7 +678,7 @@ class ChatScreenTest {
     }
   }
 
-  @Test
+  @HeavyUi @Test
   fun `scrolled up inside a streaming reply, streamed growth keeps the top of the reply in place`() =
     runComposeUiTest {
       val reply = shownMessage(
@@ -708,7 +710,7 @@ class ChatScreenTest {
       assertEquals(topBefore, topOnFirstFrame)
     }
 
-  @Test
+  @HeavyUi @Test
   fun `returning to the bottom after reading a streaming reply resumes following`() = runComposeUiTest {
     val reply = shownMessage(Uuid.random(), byUser = false, text = streamingParagraphs(12), look = MessageLook.Writing)
     val chat = ResizableChat(longChat + reply)

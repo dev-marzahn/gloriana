@@ -3,6 +3,7 @@ package dev.marzahn.gloriana.ui.connections
 import dev.marzahn.gloriana.logic.connection.GlobalModelSettings
 import dev.marzahn.gloriana.logic.connection.Sampler
 import dev.marzahn.gloriana.logic.connection.Samplers
+import dev.marzahn.gloriana.ui.state.SaveFailure
 import dev.marzahn.gloriana.ui.testing.LiveLibrary
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -74,13 +75,16 @@ class ModelSettingsViewModelTest {
       library.refuseChangesTo("library_settings")
       library.writes.hold()
       page.save()
+      page.shownWhen { it.unsaved.isSaving }
       library.writes.awaitCaught()
       page.edit(Sampler.TopK, "40")
+      page.shownWhen { it.unsaved.isSaving && it.unsaved.draft[Sampler.TopK] == "40" }
 
       page.discard()
+      page.shownWhen { it.unsaved.isSaving && it.unsaved.draft[Sampler.TopK].isEmpty() }
       library.writes.release()
 
-      val failed = page.shownWhen { !it.unsaved.isSaving }
+      val failed = page.shownWhen { !it.unsaved.isSaving && it.note == SaveFailure.Other }
       assertEquals("0.7", failed.unsaved.draft[Sampler.Temperature])
       assertEquals("", failed.unsaved.draft[Sampler.TopK])
       assertTrue(failed.unsaved.hasChanges)

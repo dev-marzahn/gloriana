@@ -25,6 +25,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.height
 import androidx.compose.ui.unit.width
 import dev.marzahn.gloriana.logic.characters.CharacterFields
+import dev.marzahn.gloriana.logic.testing.HeavyUi
 import dev.marzahn.gloriana.ui.components.DETAIL_HEADER_TAG
 import dev.marzahn.gloriana.ui.components.MetaText
 import dev.marzahn.gloriana.ui.files.FilePicker
@@ -63,6 +64,7 @@ private const val LEAD_BOTH_LONG = "lead-both-long"
 private const val TAIL_BOTH_LONG = "tail-both-long"
 
 @OptIn(ExperimentalTestApi::class)
+@HeavyUi
 class CharacterMetaTest {
   private val phone = 400.dp
 

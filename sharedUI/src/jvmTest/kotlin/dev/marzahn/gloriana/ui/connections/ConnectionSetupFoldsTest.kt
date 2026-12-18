@@ -26,6 +26,7 @@ import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.requestFocus
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.text.input.ImeAction
+import dev.marzahn.gloriana.logic.testing.HeavyUi
 import dev.marzahn.gloriana.ui.App
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.back_to_setup
@@ -62,6 +63,7 @@ private const val DEFAULT_TIMEOUT = "60"
 private const val CUSTOM_BODY_EXAMPLE = "{ \"min_p\": 0.05 }"
 
 @OptIn(ExperimentalTestApi::class)
+@HeavyUi
 class ConnectionSetupFoldsTest {
   private fun ComposeUiTest.waitFor(matcher: SemanticsMatcher) {
     waitUntil(timeoutMillis = WAIT_MILLIS) { onAllNodes(matcher).fetchSemanticsNodes().isNotEmpty() }

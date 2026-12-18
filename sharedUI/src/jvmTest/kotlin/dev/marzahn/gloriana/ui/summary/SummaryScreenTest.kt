@@ -39,6 +39,7 @@ import dev.marzahn.gloriana.logic.storage.UuidV7IdFactory
 import dev.marzahn.gloriana.logic.summary.StaleCause
 import dev.marzahn.gloriana.logic.summary.SummaryCountdown
 import dev.marzahn.gloriana.logic.summary.SummaryFailure
+import dev.marzahn.gloriana.logic.testing.HeavyUi
 import dev.marzahn.gloriana.ui.components.ButtonSize
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.destination_settings
@@ -89,6 +90,7 @@ private val SCREEN_WIDTH = 420.dp
 private val SCREEN_HEIGHT = 900.dp
 
 @OptIn(ExperimentalTestApi::class)
+@HeavyUi
 class SummaryScreenTest {
   @Test
   fun rendersLayersStaleMarksBuiltFromSourcesAndWarnings() = runComposeUiTest {

@@ -34,6 +34,7 @@ import dev.marzahn.gloriana.logic.presets.PresetImport
 import dev.marzahn.gloriana.logic.presets.PresetImportResult
 import dev.marzahn.gloriana.logic.presets.PresetRepository
 import dev.marzahn.gloriana.logic.presets.StoredPreset
+import dev.marzahn.gloriana.logic.testing.HeavyUi
 import dev.marzahn.gloriana.ui.navigation.Destination
 import dev.marzahn.gloriana.ui.navigation.LocalShellNavigator
 import dev.marzahn.gloriana.ui.navigation.ShellNavigator
@@ -83,6 +84,7 @@ private const val DEEP_PRESET =
   ]}]}"""
 
 @OptIn(ExperimentalTestApi::class)
+@HeavyUi
 class PresetEntryScreenTest {
   private fun LiveLibrary.deepPreset(): Preset = runBlocking {
     val file = Files.createTempFile("gloriana-deep", ".json").apply { writeText(DEEP_PRESET) }

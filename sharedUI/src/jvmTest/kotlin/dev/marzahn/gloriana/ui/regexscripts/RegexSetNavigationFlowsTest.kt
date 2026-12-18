@@ -20,6 +20,7 @@ import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.dp
 import dev.marzahn.gloriana.logic.regexscripts.storage.RegexSet
 import dev.marzahn.gloriana.logic.regexscripts.storage.RegexSetRepository
+import dev.marzahn.gloriana.logic.testing.HeavyUi
 import dev.marzahn.gloriana.ui.App
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.add
@@ -52,6 +53,7 @@ private val PHONE_WIDTH = 400.dp
 private val PHONE_HEIGHT = 760.dp
 
 @OptIn(ExperimentalTestApi::class)
+@HeavyUi
 class RegexSetNavigationFlowsTest {
   private val backInput = BackInput()
 

@@ -42,6 +42,7 @@ import dev.marzahn.gloriana.logic.connection.ConnectionTemplate
 import dev.marzahn.gloriana.logic.connection.SecretsState
 import dev.marzahn.gloriana.logic.connection.SummariesOnDelete
 import dev.marzahn.gloriana.logic.prompt.macros.PronounOwner
+import dev.marzahn.gloriana.logic.testing.HeavyUi
 import dev.marzahn.gloriana.ui.characters.CharacterContent
 import dev.marzahn.gloriana.ui.characters.CharacterCopy
 import dev.marzahn.gloriana.ui.characters.CharacterPageState
@@ -76,6 +77,7 @@ import kotlin.test.assertTrue
 import kotlin.uuid.Uuid
 
 @OptIn(ExperimentalTestApi::class)
+@HeavyUi
 class FormKeyboardFlowTest {
   private fun SemanticsNodeInteraction.imeAction(): ImeAction? =
     fetchSemanticsNode().config.getOrNull(SemanticsProperties.ImeAction)

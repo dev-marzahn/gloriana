@@ -1,5 +1,6 @@
 plugins {
   base
+  id("gloriana.test-tiers-root")
 }
 
 tasks.check {

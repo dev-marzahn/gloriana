@@ -16,6 +16,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.height
 import androidx.compose.ui.unit.width
 import dev.marzahn.gloriana.logic.janitor.JanitorList
+import dev.marzahn.gloriana.logic.testing.HeavyUi
 import dev.marzahn.gloriana.logic.testing.LocalHttpStubServer
 import dev.marzahn.gloriana.logic.testing.RecordedHttpRequest
 import dev.marzahn.gloriana.logic.testing.StubHttpResponse
@@ -38,6 +39,7 @@ class JanitorResultGridTest {
     assertEquals("", parseFieldMarkup("   ").plainText())
   }
 
+  @HeavyUi
   @Test
   fun phoneGridShowsTwoColumnsWithCardPartsAndEqualRowHeights() = runComposeUiTest {
     val richDescription = "**Bold** [keeper](https://example.com) ![img](https://example.com/a.png)\\n\\nSecond line."
@@ -98,6 +100,7 @@ class JanitorResultGridTest {
     }
   }
 
+  @HeavyUi
   @Test
   fun pagingLoadsNextPageAsGridScrollsInEveryListAndFollowing() = runComposeUiTest {
     LocalHttpStubServer(::allListsPagingResponse).use { server ->

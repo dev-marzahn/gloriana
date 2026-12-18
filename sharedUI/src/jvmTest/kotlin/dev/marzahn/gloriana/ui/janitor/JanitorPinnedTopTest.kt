@@ -47,6 +47,7 @@ import androidx.compose.ui.unit.height
 import androidx.compose.ui.unit.width
 import dev.marzahn.gloriana.logic.janitor.JanitorList
 import dev.marzahn.gloriana.logic.janitor.JanitorResult
+import dev.marzahn.gloriana.logic.testing.HeavyUi
 import dev.marzahn.gloriana.logic.testing.LocalHttpStubServer
 import dev.marzahn.gloriana.logic.testing.RecordedHttpRequest
 import dev.marzahn.gloriana.logic.testing.StubHttpResponse
@@ -78,6 +79,7 @@ import kotlin.test.assertTrue
 import kotlin.uuid.Uuid
 
 @OptIn(ExperimentalTestApi::class)
+@HeavyUi
 class JanitorPinnedTopTest {
   @Test
   fun phoneWidthAtRestAndScrolledMatchesMockupBoundsAndHeading() = runComposeUiTest {

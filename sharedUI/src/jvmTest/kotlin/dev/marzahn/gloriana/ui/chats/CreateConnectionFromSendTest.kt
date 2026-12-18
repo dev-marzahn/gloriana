@@ -23,6 +23,7 @@ import androidx.compose.ui.unit.dp
 import dev.marzahn.gloriana.logic.chat.ChatRepository
 import dev.marzahn.gloriana.logic.chat.NewChat
 import dev.marzahn.gloriana.logic.chat.StartChatResult
+import dev.marzahn.gloriana.logic.testing.HeavyUi
 import dev.marzahn.gloriana.ui.GlorianaApp
 import dev.marzahn.gloriana.ui.navigation.Destination
 import dev.marzahn.gloriana.ui.navigation.EscapeKey
@@ -54,6 +55,7 @@ import kotlin.uuid.Uuid
 private const val WAIT_MILLIS = 10_000L
 
 @OptIn(ExperimentalTestApi::class, KoinExperimentalAPI::class)
+@HeavyUi
 class CreateConnectionFromSendTest {
   private fun text(resource: StringResource): String = runBlocking { getString(resource) }
 

@@ -19,6 +19,7 @@ import androidx.compose.ui.unit.dp
 import dev.marzahn.gloriana.logic.characters.DesktopPickedFile
 import dev.marzahn.gloriana.logic.connection.ConnectionWritePoint
 import dev.marzahn.gloriana.logic.presets.PresetRepository
+import dev.marzahn.gloriana.logic.testing.HeavyUi
 import dev.marzahn.gloriana.ui.App
 import dev.marzahn.gloriana.ui.presets.PresetImports
 import dev.marzahn.gloriana.ui.resources.Res
@@ -57,6 +58,7 @@ private const val PROMPTS =
   "prompt_order": [{"character_id": 100001, "order": [{"identifier": "main", "enabled": true}]}]"""
 
 @OptIn(ExperimentalTestApi::class)
+@HeavyUi
 class ReorderListsTest {
   private val directory: Path = Files.createTempDirectory("gloriana-reorder")
 

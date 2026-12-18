@@ -37,6 +37,7 @@ import dev.marzahn.gloriana.logic.janitor.signin.JanitorSessionStore
 import dev.marzahn.gloriana.logic.janitor.signin.JanitorSignInResult
 import dev.marzahn.gloriana.logic.janitor.signin.JanitorWebStorage
 import dev.marzahn.gloriana.logic.keys.KeyVault
+import dev.marzahn.gloriana.logic.testing.HeavyUi
 import dev.marzahn.gloriana.logic.testing.LocalHttpStubServer
 import dev.marzahn.gloriana.logic.testing.RecordedHttpRequest
 import dev.marzahn.gloriana.logic.testing.StubHttpResponse
@@ -85,6 +86,7 @@ private const val STUB_TOKEN = "stub-janitor-jwt"
 private const val COMPLETE_SIGN_IN_LABEL = "Complete stub sign-in"
 
 @OptIn(ExperimentalTestApi::class, KoinExperimentalAPI::class)
+@HeavyUi
 class JanitorSignInFlowTest {
   @Test
   fun moreSignInOpensSignInScreenAndReturnsSignedInWithFollowing() = runComposeUiTest {

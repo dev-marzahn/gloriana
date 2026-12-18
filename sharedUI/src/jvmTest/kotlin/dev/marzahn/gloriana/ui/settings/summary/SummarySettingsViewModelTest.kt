@@ -5,6 +5,7 @@ import dev.marzahn.gloriana.logic.connection.ConnectionPick
 import dev.marzahn.gloriana.logic.summary.SummarySettings
 import dev.marzahn.gloriana.logic.summary.SummarySettingsSave
 import dev.marzahn.gloriana.logic.summary.SummarySettingsStore
+import dev.marzahn.gloriana.ui.state.SaveFailure
 import dev.marzahn.gloriana.ui.testing.LiveLibrary
 import dev.marzahn.gloriana.ui.text.grouped
 import kotlinx.coroutines.Dispatchers
@@ -208,13 +209,16 @@ class SummarySettingsViewModelTest {
       library.refuseChangesTo("library_settings")
       library.writes.hold()
       page.save()
+      page.shownWhen { it.unsaved.isSaving }
       library.writes.awaitCaught()
       page.editText(SummaryField.Text.Layers, "4")
+      page.shownWhen { it.unsaved.isSaving && it.unsaved.draft.layers == "4" }
 
       page.discard()
+      page.shownWhen { it.unsaved.isSaving && it.unsaved.draft.layers == "3" }
       library.writes.release()
 
-      val failed = page.shownWhen { !it.unsaved.isSaving }
+      val failed = page.shownWhen { !it.unsaved.isSaving && it.note == SaveFailure.Other }
       assertEquals("25", failed.unsaved.draft.verbatimMessages)
       assertEquals("3", failed.unsaved.draft.layers)
       assertTrue(failed.unsaved.hasChanges)

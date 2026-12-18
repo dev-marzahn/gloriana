@@ -28,6 +28,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import dev.marzahn.gloriana.logic.janitor.JanitorPreview
 import dev.marzahn.gloriana.logic.janitor.JanitorResult
+import dev.marzahn.gloriana.logic.testing.HeavyUi
 import dev.marzahn.gloriana.ui.characters.fields.FieldBlock
 import dev.marzahn.gloriana.ui.characters.fields.parseFieldMarkup
 import dev.marzahn.gloriana.ui.characters.fields.rememberFieldBlocks
@@ -61,6 +62,7 @@ private const val EXPAND_SWIPE_DURATION_MS = 300L
 private const val COLLAPSE_SWIPE_DURATION_MS = 400L
 
 @OptIn(ExperimentalTestApi::class)
+@HeavyUi
 class JanitorPreviewSheetTest {
   @Test
   fun previewOpensDirectlyToRestingHeightWithNoOvershootFrame() =

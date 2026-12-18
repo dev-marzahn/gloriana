@@ -5,6 +5,7 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.v2.runComposeUiTest
+import dev.marzahn.gloriana.logic.testing.HeavyUi
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.character_line_break
 import dev.marzahn.gloriana.ui.resources.character_special
@@ -15,6 +16,7 @@ import org.jetbrains.compose.resources.getString
 import kotlin.test.Test
 
 @OptIn(ExperimentalTestApi::class)
+@HeavyUi
 class SecretErrorTextTest {
   @Test
   fun aKeyOrHeaderValueErrorNamesTheKindOfCharacterNeverTheCharacter() = runComposeUiTest {

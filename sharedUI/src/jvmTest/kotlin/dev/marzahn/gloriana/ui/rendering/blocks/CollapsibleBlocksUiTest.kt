@@ -25,6 +25,7 @@ import dev.marzahn.gloriana.logic.chat.ChatRepository
 import dev.marzahn.gloriana.logic.rendering.storage.BlockKind
 import dev.marzahn.gloriana.logic.rendering.storage.BlockStateRepository
 import dev.marzahn.gloriana.logic.tasks.ProcessHold
+import dev.marzahn.gloriana.logic.testing.HeavyUi
 import dev.marzahn.gloriana.ui.chats.AskActions
 import dev.marzahn.gloriana.ui.chats.BubbleActions
 import dev.marzahn.gloriana.ui.chats.ChatContent
@@ -167,6 +168,7 @@ class CollapsibleBlocksUiTest {
     }
   }
 
+  @HeavyUi
   @Test
   fun `closing a reasoning block closes the next message and streaming shows Reasoning ellipsis`() = runComposeUiTest {
     val collapsed = runBlocking { getString(Res.string.details_collapsed) }
@@ -220,6 +222,7 @@ class CollapsibleBlocksUiTest {
     onAllNodes(completedButton and hasStateDescription(collapsed)).assertCountEquals(2)
   }
 
+  @HeavyUi
   @Test
   fun `two details with different summaries keep separate states across messages`() = runComposeUiTest {
     val chatId = Uuid.random()
@@ -271,6 +274,7 @@ class CollapsibleBlocksUiTest {
     onNodeWithText("Muddy boots", useUnmergedTree = true).assertExists()
   }
 
+  @HeavyUi
   @Test
   fun `standalone message body shares in-memory block state across details with the same summary`() =
     runComposeUiTest {

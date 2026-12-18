@@ -15,6 +15,7 @@ import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import androidx.lifecycle.viewmodel.compose.rememberViewModelStoreOwner
 import androidx.lifecycle.viewmodel.compose.viewModel
+import dev.marzahn.gloriana.logic.testing.HeavyUi
 import dev.marzahn.gloriana.ui.testing.StandInProcess
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -59,6 +60,7 @@ class SaveableViewModelStoreOwnerTest {
     assertEquals("yes", keptAcrossProcessDeath { rememberSaveableViewModelStoreOwner() })
   }
 
+  @HeavyUi
   @Test
   fun theRegistryHostIsDestroyedWhenItLeavesTheComposition() = runComposeUiTest {
     var shown by mutableStateOf(true)

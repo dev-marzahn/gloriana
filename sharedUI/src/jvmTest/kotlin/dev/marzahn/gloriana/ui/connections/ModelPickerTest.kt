@@ -23,6 +23,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import dev.marzahn.gloriana.logic.connection.api.HostModel
+import dev.marzahn.gloriana.logic.testing.HeavyUi
 import dev.marzahn.gloriana.ui.picker.PickerList
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.close
@@ -96,6 +97,7 @@ class ModelPickerTest {
 
   private fun ancestry(node: LayoutInfo) = generateSequence(node) { it.parentInfo }
 
+  @HeavyUi
   @Test
   fun `on compact the picker is a full-height page with back`() = runComposeUiTest {
     show()
@@ -106,6 +108,7 @@ class ModelPickerTest {
     assertEquals(1, dismissed)
   }
 
+  @HeavyUi
   @Test
   fun `on medium and expanded the picker sits in the dialog container with close`() {
     listOf(700.dp, 1000.dp).forEach { width ->
@@ -121,6 +124,7 @@ class ModelPickerTest {
     }
   }
 
+  @HeavyUi
   @Test
   fun `without a search the picked model leads under Picked, then every model in the host's order`() =
     runComposeUiTest {
@@ -130,6 +134,7 @@ class ModelPickerTest {
       assertEquals(2, onAllNodesWithText("mistral-7b").fetchSemanticsNodes().size)
     }
 
+  @HeavyUi
   @Test
   fun `a row shows the host's name with the id under it`() = runComposeUiTest {
     show()
@@ -138,6 +143,7 @@ class ModelPickerTest {
     onAllNodesWithText("mistral-7b")[0].assertIsSelected()
   }
 
+  @HeavyUi
   @Test
   fun `the search matches the name or the id`() = runComposeUiTest {
     show()
@@ -146,6 +152,7 @@ class ModelPickerTest {
     assertEquals(0, onAllNodesWithText("gpt-small").fetchSemanticsNodes().size)
   }
 
+  @HeavyUi
   @Test
   fun `a tap picks the host's model`() = runComposeUiTest {
     show()
@@ -153,6 +160,7 @@ class ModelPickerTest {
     assertEquals(models.first(), picked)
   }
 
+  @HeavyUi
   @Test
   fun `no match says so and Clear search shows every model again`() = runComposeUiTest {
     show()
@@ -162,6 +170,7 @@ class ModelPickerTest {
     onNodeWithText("gpt-small").assertExists()
   }
 
+  @HeavyUi
   @Test
   fun `a search counts its matches out of all models`() = runComposeUiTest {
     show()
@@ -169,6 +178,7 @@ class ModelPickerTest {
     onNodeWithText(text(Res.string.picker_count, 2, 3)).assertExists()
   }
 
+  @HeavyUi
   @Test
   fun `the match is in the accent at weight 600 in the name and the id`() = runComposeUiTest {
     var accent = Color.Unspecified

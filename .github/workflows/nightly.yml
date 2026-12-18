@@ -1,0 +1,104 @@
+name: nightly
+
+on:
+  schedule:
+    - cron: "0 3 * * *"
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - ".github/workflows/nightly.yml"
+      - ".github/workflows/package-apps.yml"
+      - ".github/workflows/publish-release.yml"
+      - ".github/actions/setup/**"
+      - ".github/scripts/**"
+      - "androidApp/build.gradle.kts"
+      - "desktopApp/build.gradle.kts"
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: nightly-${{ github.event_name == 'pull_request' && github.ref || 'main' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      should_run: ${{ steps.decide.outputs.should_run }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - name: Check branch and whether main changed since the last nightly
+        id: decide
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [ "${GITHUB_EVENT_NAME}" = "pull_request" ]; then
+            echo "should_run=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          .github/scripts/nightly-runs.sh require-main
+
+          if .github/scripts/nightly-runs.sh already-tested >/dev/null; then
+            echo "should_run=false" >> "$GITHUB_OUTPUT"
+            echo "Skipped nightly: \`main\` is still at \`${GITHUB_SHA}\`, already tested by the last nightly run." >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "should_run=true" >> "$GITHUB_OUTPUT"
+          fi
+
+  heavy-test:
+    name: heavy-test
+    needs: [check]
+    if: needs.check.outputs.should_run == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: ./.github/actions/setup
+      - name: Run heavy tests
+        id: heavy_test
+        timeout-minutes: 300
+        run: xvfb-run --auto-servernum ./gradlew heavyTest --continue
+      - name: Run Android lint
+        id: lint
+        if: ${{ !cancelled() && steps.heavy_test.outcome != 'skipped' }}
+        timeout-minutes: 30
+        run: ./gradlew lint --continue
+      - name: Report setup failure
+        if: ${{ failure() && steps.heavy_test.outcome == 'skipped' }}
+        run: |
+          {
+            echo "### Nightly failed before tests ran"
+            echo ""
+            echo "Check the job log for checkout or setup errors."
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Report failing tests
+        if: ${{ failure() && steps.heavy_test.outcome == 'failure' }}
+        run: python3 .github/scripts/junit-report.py
+      - name: Report lint failures
+        if: ${{ failure() && steps.lint.outcome == 'failure' }}
+        run: python3 .github/scripts/lint-report.py
+
+  package:
+    needs: [heavy-test]
+    permissions:
+      contents: read
+    uses: ./.github/workflows/package-apps.yml
+    with:
+      channel: nightly
+      release_build: ${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/main' }}
+    secrets: inherit
+
+  publish:
+    needs: [package]
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    permissions:
+      contents: write
+    uses: ./.github/workflows/publish-release.yml
+    with:
+      channel: nightly
+      version: ${{ needs.package.outputs.version }}

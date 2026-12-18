@@ -21,6 +21,7 @@ import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.v2.runComposeUiTest
 import dev.marzahn.gloriana.logic.settings.Appearance
 import dev.marzahn.gloriana.logic.settings.Appearances
+import dev.marzahn.gloriana.logic.testing.HeavyUi
 import dev.marzahn.gloriana.ui.App
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.appearance_choice_text
@@ -49,6 +50,7 @@ private const val COLOR_TOLERANCE = 0.03f
 private const val PROBE_INSET_PX = 4
 
 @OptIn(ExperimentalTestApi::class)
+@HeavyUi
 class AppearanceSettingTest {
   private fun ComposeUiTest.waitFor(matcher: SemanticsMatcher) {
     waitUntil(timeoutMillis = WAIT_MILLIS) { onAllNodes(matcher).fetchSemanticsNodes().isNotEmpty() }

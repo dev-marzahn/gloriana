@@ -33,6 +33,7 @@ import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import androidx.navigation3.runtime.NavEntry
 import androidx.navigation3.runtime.NavKey
 import dev.marzahn.gloriana.logic.personas.Persona
+import dev.marzahn.gloriana.logic.testing.HeavyUi
 import dev.marzahn.gloriana.ui.App
 import dev.marzahn.gloriana.ui.navigation.Destination
 import dev.marzahn.gloriana.ui.navigation.LocalShellNavigator
@@ -83,6 +84,7 @@ private val COMPACT_WIDTH = 400.dp
 private val WINDOW_HEIGHT = 900.dp
 
 @OptIn(ExperimentalTestApi::class)
+@HeavyUi
 class KeyHintFooterTest {
   private fun ComposeUiTest.show(library: LiveLibrary, width: Dp = EXPANDED_WIDTH) {
     setContent { library.Show { Box(Modifier.size(width, WINDOW_HEIGHT)) { App() } } }

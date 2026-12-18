@@ -40,6 +40,7 @@ import dev.marzahn.gloriana.logic.lorebook.LorebookPlaces
 import dev.marzahn.gloriana.logic.lorebook.LorebookRepository
 import dev.marzahn.gloriana.logic.lorebook.LorebookSaveResult
 import dev.marzahn.gloriana.logic.storage.UuidV7IdFactory
+import dev.marzahn.gloriana.logic.testing.HeavyUi
 import dev.marzahn.gloriana.ui.App
 import dev.marzahn.gloriana.ui.components.IsSkeleton
 import dev.marzahn.gloriana.ui.components.SKELETON_WAIT_MILLIS
@@ -104,6 +105,7 @@ private val EXPANDED = 1200.dp
 private const val WAIT_MILLIS = 10_000L
 
 @OptIn(ExperimentalTestApi::class)
+@HeavyUi
 class LorebookScreensTest {
   private val harbor = Lorebook(
     Uuid.random(),

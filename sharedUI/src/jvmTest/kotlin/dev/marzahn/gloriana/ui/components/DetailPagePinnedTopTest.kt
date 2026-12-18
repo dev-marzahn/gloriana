@@ -44,6 +44,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.height
 import androidx.compose.ui.unit.width
 import androidx.navigation3.runtime.NavEntry
+import dev.marzahn.gloriana.logic.testing.HeavyUi
 import dev.marzahn.gloriana.ui.lists.ScrollViewport
 import dev.marzahn.gloriana.ui.lists.rememberScrollViewport
 import dev.marzahn.gloriana.ui.messages.AppMessages
@@ -74,6 +75,7 @@ import kotlin.uuid.Uuid
 private val PhoneWidth = 400.dp
 
 @OptIn(ExperimentalTestApi::class)
+@HeavyUi
 class DetailPagePinnedTopTest {
   private fun ComposeUiTest.focusedText(): String? =
     onAllNodes(isFocused()).fetchSemanticsNodes().firstOrNull()?.config?.getOrNull(SemanticsProperties.Text)

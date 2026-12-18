@@ -18,6 +18,7 @@ import dev.marzahn.gloriana.logic.chat.ChatRepository
 import dev.marzahn.gloriana.logic.chat.NewChat
 import dev.marzahn.gloriana.logic.chat.StartChatResult
 import dev.marzahn.gloriana.logic.connection.KeyInput
+import dev.marzahn.gloriana.logic.testing.HeavyUi
 import dev.marzahn.gloriana.ui.GlorianaApp
 import dev.marzahn.gloriana.ui.connections.ConnectionPageFrom
 import dev.marzahn.gloriana.ui.connections.ConnectionRoute
@@ -51,6 +52,7 @@ import kotlin.uuid.Uuid
 private const val WAIT_MILLIS = 10_000L
 
 @OptIn(ExperimentalTestApi::class, KoinExperimentalAPI::class)
+@HeavyUi
 class OpenConnectionFromChatTest {
   private fun LiveLibrary.chatOn(connectionId: Uuid): Uuid = runBlocking {
     val chats = koin.get<ChatRepository>()

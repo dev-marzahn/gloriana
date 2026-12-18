@@ -27,6 +27,7 @@ import androidx.navigation3.runtime.NavEntry
 import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.rememberDecoratedNavEntries
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
+import dev.marzahn.gloriana.logic.testing.HeavyUi
 import dev.marzahn.gloriana.ui.components.AvatarSize
 import dev.marzahn.gloriana.ui.components.DetailHeader
 import dev.marzahn.gloriana.ui.components.HeaderTile
@@ -65,6 +66,7 @@ private fun SharedItemKind.destination(): Destination = when (this) {
 }
 
 @OptIn(ExperimentalTestApi::class)
+@HeavyUi
 class ContainerTransformTest {
   @Test
   fun backFromPersonaRowClipsTallPageToShrinkingContainer() = runComposeUiTest {

@@ -16,6 +16,7 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import dev.marzahn.gloriana.logic.testing.HeavyScreenshot
 import dev.marzahn.gloriana.ui.chats.MessageBody
 import dev.marzahn.gloriana.ui.rendering.pipeline.MessagePipeline
 import dev.marzahn.gloriana.ui.rendering.pipeline.RenderedMessage
@@ -68,6 +69,7 @@ private val NativeFixtureHtml = """
 """.trimIndent()
 
 @OptIn(ExperimentalTestApi::class)
+@HeavyScreenshot
 class NativeMessageScreenshotTest {
   @Test
   fun fullSubsetMessageDrawsInLightAndDarkOnDesktop() {
