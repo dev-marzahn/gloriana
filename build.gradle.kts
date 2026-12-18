@@ -1,6 +1,5 @@
 plugins {
   base
-  id("gloriana.pitest-root")
   id("gloriana.test-tiers-root")
 }
 

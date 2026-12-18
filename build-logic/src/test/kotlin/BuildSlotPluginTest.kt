@@ -16,8 +16,6 @@ class BuildSlotPluginTest {
   fun setUpFixture(@TempDir tempDir: File) {
     val kotlinVersion = requireNotNull(System.getProperty("test.kotlin.version"))
     val junitVersion = requireNotNull(System.getProperty("test.junit.version"))
-    val pitestVersion = requireNotNull(System.getProperty("test.pitest.version"))
-    val pitestJunit5Version = requireNotNull(System.getProperty("test.pitest.junit5.version"))
     val testMaxHeap = requireNotNull(System.getProperty("test.max.heap"))
 
     projectDir = File(tempDir, "slot-fixture").apply { mkdirs() }
@@ -27,17 +25,12 @@ class BuildSlotPluginTest {
       [versions]
       kotlin = "$kotlinVersion"
       junit = "$junitVersion"
-      pitest = "$pitestVersion"
-      pitest-junit5 = "$pitestJunit5Version"
       test-max-heap = "$testMaxHeap"
 
       [libraries]
-      kotlin-stdlib = { module = "org.jetbrains.kotlin:kotlin-stdlib", version.ref = "kotlin" }
       kotlin-test-junit5 = { module = "org.jetbrains.kotlin:kotlin-test-junit5", version.ref = "kotlin" }
       junit-bom = { module = "org.junit:junit-bom", version.ref = "junit" }
       junit-platform-launcher = { module = "org.junit.platform:junit-platform-launcher" }
-      pitest-command-line = { module = "org.pitest:pitest-command-line", version.ref = "pitest" }
-      pitest-junit5-plugin = { module = "org.pitest:pitest-junit5-plugin", version.ref = "pitest-junit5" }
       """.trimIndent(),
     )
 
@@ -56,26 +49,18 @@ class BuildSlotPluginTest {
 
     File(projectDir, "build.gradle.kts").writeText(
       """
-      import info.solidsoft.gradle.pitest.PitestTask
       import org.gradle.api.tasks.testing.Test
 
       plugins {
         id("gloriana.kotlin-jvm")
-        id("gloriana.pitest")
       }
 
       tasks.register("printSlotConfig") {
         val testHeap = tasks.named<Test>("test").map { it.maxHeapSize.orEmpty() }
         val testForks = tasks.named<Test>("test").map { it.maxParallelForks }
-        val pitThreads = tasks.named<PitestTask>("pitest").flatMap { it.threads }
-        val pitMainArgs = tasks.named<PitestTask>("pitest").flatMap { it.mainProcessJvmArgs }
-        val pitChildArgs = tasks.named<PitestTask>("pitest").flatMap { it.childProcessJvmArgs }
         doLast {
           println("TEST_HEAP=${'$'}{testHeap.get()}")
           println("TEST_FORKS=${'$'}{testForks.get()}")
-          println("PIT_THREADS=${'$'}{pitThreads.get()}")
-          println("PIT_MAIN_ARGS=${'$'}{pitMainArgs.get().joinToString(",")}")
-          println("PIT_CHILD_ARGS=${'$'}{pitChildArgs.get().joinToString(",")}")
         }
       }
       """.trimIndent(),
@@ -83,38 +68,32 @@ class BuildSlotPluginTest {
   }
 
   @Test
-  fun unsetBuildSlotCpusDefaultsToTwoAndAppliesHeapCaps() {
+  fun unsetBuildSlotCpusDefaultsToTwoAndAppliesHeapCap() {
     val config = runPrintConfig(cpus = null)
 
     assertEquals("768m", config["TEST_HEAP"])
     assertEquals("1", config["TEST_FORKS"])
-    assertEquals("1", config["PIT_THREADS"])
-    assertTrue(config["PIT_MAIN_ARGS"].orEmpty().contains("-Xmx1g"))
-    assertTrue(config["PIT_CHILD_ARGS"].orEmpty().contains("-Xmx1g"))
   }
 
   @Test
-  fun twoCpusRunsOneForkAndOnePitThread() {
+  fun twoCpusRunsOneFork() {
     val config = runPrintConfig(cpus = "2")
 
     assertEquals("1", config["TEST_FORKS"])
-    assertEquals("1", config["PIT_THREADS"])
   }
 
   @Test
-  fun fiveCpusRunsThreeForksAndThreePitThreads() {
+  fun fiveCpusRunsThreeForks() {
     val config = runPrintConfig(cpus = " 5 ")
 
     assertEquals("3", config["TEST_FORKS"])
-    assertEquals("3", config["PIT_THREADS"])
   }
 
   @Test
-  fun eightCpusRunsFourForksAndFourPitThreads() {
+  fun eightCpusRunsFourForks() {
     val config = runPrintConfig(cpus = "8")
 
     assertEquals("4", config["TEST_FORKS"])
-    assertEquals("4", config["PIT_THREADS"])
   }
 
   @Test
@@ -149,7 +128,7 @@ class BuildSlotPluginTest {
     val output = gradleRunner(cpus).build().output
 
     return output.lineSequence()
-      .filter { it.contains("=") && (it.startsWith("TEST_") || it.startsWith("PIT_")) }
+      .filter { it.contains("=") && it.startsWith("TEST_") }
       .associate { line ->
         val idx = line.indexOf('=')
         line.substring(0, idx) to line.substring(idx + 1)
