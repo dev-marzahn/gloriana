@@ -37,6 +37,7 @@ import dev.marzahn.gloriana.ui.importing.interruption
 import dev.marzahn.gloriana.ui.library.AlreadyInLibrarySheet
 import dev.marzahn.gloriana.ui.navigation.Destination
 import dev.marzahn.gloriana.ui.navigation.LocalShellNavigator
+import dev.marzahn.gloriana.ui.navigation.detailPage
 import dev.marzahn.gloriana.ui.presets.SamplerOfferSheet
 import dev.marzahn.gloriana.ui.presets.text
 import dev.marzahn.gloriana.ui.resources.Res
@@ -80,13 +81,19 @@ fun BulkImportScreen(route: BulkImportRoute, modifier: Modifier = Modifier) {
   val zipPicker = filePickerFactory.rememberPicker(BulkZipFileChoice) { files ->
     files.firstOrNull()?.let { viewModel.startZip(it, route.origin) }
   }
-  DisposableEffect(viewModel) {
-    viewModel.onPageShown(true)
-    onDispose { viewModel.onPageShown(false) }
-  }
   val destination = when (route.origin) {
     BulkImportOrigin.Library -> Destination.Library
     BulkImportOrigin.Settings -> Destination.Settings
+  }
+  if (navigator.current == destination && navigator.detailPage(destination) == route) {
+    DisposableEffect(viewModel) {
+      viewModel.onPageShown(true)
+      onDispose { viewModel.onPageShown(false) }
+    }
+    val result = state.importState
+    if (result is ImportTaskState.Finished && state.samplers.active == null) {
+      LaunchedEffect(result) { viewModel.onResultShown(result) }
+    }
   }
   val actions = BulkImportActions(
     onBack = { navigator.pop(destination) },

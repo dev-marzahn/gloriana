@@ -85,6 +85,10 @@ class BulkImportViewModel(private val coordinator: BulkImportCoordinator) : View
     coordinator.samplerQueue.skipRest()
   }
 
+  suspend fun onResultShown(result: BulkImportFinished) {
+    coordinator.onResultShown(result)
+  }
+
   fun onPageShown(shown: Boolean) {
     coordinator.setVisible(BulkVisibilitySurface.Page, shown)
   }

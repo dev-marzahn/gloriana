@@ -99,7 +99,7 @@ internal fun ChatSearchHeader(
     SearchField(
       query = state.searchText,
       onQueryChange = actions.onSearchChange,
-      placeholder = stringResource(Res.string.chats_search_placeholder, state.totalChats),
+      placeholder = pluralStringResource(Res.plurals.chats_search_placeholder, state.totalChats, state.totalChats),
       modifier = Modifier.fillMaxWidth().focusRequester(searchFocus),
       density = density,
       onEscapeWhenEmpty = { (state.filterCharacter != null).also { if (it) actions.onSelectCharacter(null) } },

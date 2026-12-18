@@ -12,8 +12,10 @@ import dev.marzahn.gloriana.ui.resources.import_not_while_another_runs
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.update
 import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.stringResource
 import kotlin.concurrent.Volatile
@@ -43,13 +45,27 @@ class ImportLease internal constructor(private val onRelease: () -> Unit) {
 
 class ActiveImports {
   private val state = MutableStateFlow<ActiveLease?>(null)
+  private val mutableStarts = MutableStateFlow(0L)
+  val starts = mutableStarts.asStateFlow()
 
   fun otherRunning(kind: RunningImport): Flow<Boolean> =
     state.map { it != null && it.kind != kind }.distinctUntilChanged()
 
   fun anyRunning(): Flow<Boolean> = state.map { it != null }.distinctUntilChanged()
 
-  fun claim(kind: RunningImport, reentrant: Boolean): ImportLease? {
+  fun claim(kind: RunningImport, reentrant: Boolean, start: () -> Boolean = { true }): ImportLease? {
+    val lease = reserve(kind, reentrant) ?: return null
+    var started = false
+    try {
+      started = start()
+    } finally {
+      if (!started) lease.release()
+    }
+    if (started) mutableStarts.update { it + 1 }
+    return lease.takeIf { started }
+  }
+
+  private fun reserve(kind: RunningImport, reentrant: Boolean): ImportLease? {
     while (true) {
       val current = state.value
       val next = when {
@@ -57,9 +73,7 @@ class ActiveImports {
         reentrant && current.kind == kind -> current.copy(count = current.count + 1)
         else -> return null
       }
-      if (state.compareAndSet(current, next)) {
-        return ImportLease { decrement(kind) }
-      }
+      if (state.compareAndSet(current, next)) return ImportLease { decrement(kind) }
     }
   }
 
