@@ -11,6 +11,7 @@ import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isDisplayed
 import androidx.compose.ui.test.isFocused
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
@@ -72,9 +73,24 @@ import dev.marzahn.gloriana.ui.resources.sort_name
 import dev.marzahn.gloriana.ui.resources.sort_newest_first
 import dev.marzahn.gloriana.ui.resources.tags_field_placeholder
 import dev.marzahn.gloriana.ui.testing.LiveLibrary
+import dev.marzahn.gloriana.ui.testing.awaitGone
+import dev.marzahn.gloriana.ui.testing.awaitNode
+import dev.marzahn.gloriana.ui.testing.awaitOnFrames
+import dev.marzahn.gloriana.ui.testing.awaitSignal
 import dev.marzahn.gloriana.ui.testing.importedCharacter
+import dev.marzahn.gloriana.ui.testing.withManualClock
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Delay
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.InternalCoroutinesApi
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.swing.Swing
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlin.coroutines.CoroutineContext
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.setMain
 import org.jetbrains.compose.resources.getPluralString
 import org.jetbrains.compose.resources.getString
 import org.koin.compose.navigation3.koinEntryProvider
@@ -84,8 +100,6 @@ import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
 import kotlin.uuid.Uuid
-
-private const val WAIT_MS = 10_000L
 
 @OptIn(ExperimentalTestApi::class, KoinExperimentalAPI::class)
 @HeavyUi
@@ -106,19 +120,15 @@ class LorebooksSearchAndFoldersTest {
     }
   }
 
-  private fun ComposeUiTest.waitUntilShown(text: String) {
-    waitUntil(timeoutMillis = WAIT_MS) { onAllNodesWithText(text, substring = true).fetchSemanticsNodes().isNotEmpty() }
-  }
+  private fun ComposeUiTest.waitUntilShown(text: String) = awaitNode(hasText(text, substring = true))
 
-  private fun ComposeUiTest.waitUntilGone(text: String) {
-    waitUntil(timeoutMillis = WAIT_MS) { onAllNodesWithText(text).fetchSemanticsNodes().isEmpty() }
-  }
+  private fun ComposeUiTest.waitUntilGone(text: String) = awaitGone(hasText(text))
 
   private fun ComposeUiTest.rowTop(name: String): Float =
     onAllNodes(hasText(name) and hasClickAction()).onFirst().fetchSemanticsNode().boundsInRoot.top
 
   private fun ComposeUiTest.waitUntilOrder(first: String, second: String) {
-    waitUntil(timeoutMillis = WAIT_MS) {
+    awaitOnFrames("$first above $second") {
       val firstNodes = onAllNodes(hasText(first) and hasClickAction()).fetchSemanticsNodes()
       val secondNodes = onAllNodes(hasText(second) and hasClickAction()).fetchSemanticsNodes()
       firstNodes.isNotEmpty() && secondNodes.isNotEmpty() &&
@@ -205,9 +215,9 @@ class LorebooksSearchAndFoldersTest {
       onNode(hasSetTextAction() and isFocused()).performImeAction()
 
       onNodeWithText(getString(Res.string.save)).performScrollTo().performClick()
-      waitUntil(timeoutMillis = WAIT_MS) {
-        runBlocking { tagRepo.currentTagsOf(LibraryItemKind.Lorebook, harborId).map { it.name }.toSet() } ==
-          setOf("Maritime", "Worldbuilding")
+      val tags = tagRepo.tagsOf(LibraryItemKind.Lorebook, harborId)
+      awaitSignal("Maritime and Worldbuilding saved on Old Harbor", { tags.first() }) { saved ->
+        saved.map { it.name }.toSet() == setOf("Maritime", "Worldbuilding")
       }
       val allTags = runBlocking { tagRepo.tags().first().map { it.name } }
       assertEquals(1, allTags.count { it.equals("maritime", ignoreCase = true) })
@@ -226,24 +236,37 @@ class LorebooksSearchAndFoldersTest {
       onNodeWithText("Old Harbor").performClick()
 
       val favLabel = getString(Res.string.favourite)
-      waitUntil(timeoutMillis = WAIT_MS) {
-        onAllNodes(hasContentDescription(favLabel)).fetchSemanticsNodes().isNotEmpty()
-      }
+      awaitNode(hasContentDescription(favLabel))
       onNodeWithContentDescription(favLabel).performClick()
 
-      waitUntil(timeoutMillis = WAIT_MS) {
-        runBlocking { favourites.isFavourite(FavouriteKind.Lorebook, harborId).first() }
+      val favourite = favourites.isFavourite(FavouriteKind.Lorebook, harborId)
+      awaitSignal("Old Harbor saved as favourite", { favourite.first() }) { it }
+      val mark = onNodeWithTag(FAVOURITE_ROW_MARK_TEST_TAG, useUnmergedTree = true)
+      awaitOnFrames("Old Harbor favourite mark displayed") { mark.isDisplayed() }
+      mark.assertIsDisplayed()
+    }
+  }
+
+  @OptIn(ExperimentalCoroutinesApi::class, InternalCoroutinesApi::class)
+  private fun runSearchTest(block: suspend ComposeUiTest.(LiveLibrary) -> Unit) {
+    val clock = StandardTestDispatcher()
+    val swingWithVirtualDebounce = object : CoroutineDispatcher(), Delay by clock {
+      override fun isDispatchNeeded(context: CoroutineContext) = Dispatchers.Swing.immediate.isDispatchNeeded(context)
+      override fun dispatch(context: CoroutineContext, block: Runnable) = Dispatchers.Swing.dispatch(context, block)
+    }
+    Dispatchers.setMain(swingWithVirtualDebounce)
+    try {
+      LiveLibrary.use { library ->
+        runComposeUiTest(effectContext = clock) { block(library) }
       }
-      waitUntil(timeoutMillis = WAIT_MS) {
-        onNodeWithTag(FAVOURITE_ROW_MARK_TEST_TAG, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot.width > 0f
-      }
-      onNodeWithTag(FAVOURITE_ROW_MARK_TEST_TAG, useUnmergedTree = true).assertIsDisplayed()
+    } finally {
+      Dispatchers.resetMain()
     }
   }
 
   @Test
-  fun cuj7Step5_searchFolderScopeAndFiltersOnLorebooks() = LiveLibrary.use { library ->
-    runComposeUiTest {
+  fun cuj7Step5_searchFolderScopeAndFiltersOnLorebooks() {
+    runSearchTest { library ->
       val folders = library.koin.get<FolderRepository>()
       val seaFolder = assertIs<FolderCreateResult.Created>(
         runBlocking { folders.create(LibraryItemKind.Lorebook, "Sea") },
@@ -253,6 +276,7 @@ class LorebooksSearchAndFoldersTest {
       }
       runBlocking {
         library.saveLorebook("Iron Harbor", tags = listOf("Nautical", "Steampunk"))
+        library.saveLorebook("Coral Reef", folderId = seaFolder.id)
       }
       runBlocking {
         library.koin.get<FavouriteRepository>().setFavourite(FavouriteKind.Lorebook, harborId, true)
@@ -269,10 +293,15 @@ class LorebooksSearchAndFoldersTest {
       searchField.performTextClearance()
 
       onNodeWithText("Sea").performClick()
+      waitUntilShown("Coral Reef")
       waitUntilShown("Old Harbor")
       onNodeWithText("Iron Harbor").assertDoesNotExist()
-      searchField.performTextInput("Harbor")
-      waitUntilShown("Old Harbor")
+      withManualClock {
+        searchField.performTextInput("Harbor")
+        waitUntilGone("Coral Reef")
+        waitUntilShown("Old Harbor")
+      }
+      onNodeWithText("Coral Reef").assertDoesNotExist()
       onNodeWithText("Iron Harbor").assertDoesNotExist()
       searchField.performTextClearance()
       searchField.performTextInput("Iron")
