@@ -96,6 +96,7 @@ internal fun ChoiceSettingRow(
     },
     density = density,
     thirdLine = RowLine.Explanation(stringResource(explanation)).takeUnless { density == ListDensity.Pane },
+    trailing = { SettingsTrailingIcon(SettingsRowEnd.Choice) },
     avatar = { RowTile(icon, density) },
   )
 }

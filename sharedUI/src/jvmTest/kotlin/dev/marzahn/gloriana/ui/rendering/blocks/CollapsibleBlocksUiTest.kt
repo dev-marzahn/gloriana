@@ -47,6 +47,7 @@ import dev.marzahn.gloriana.ui.chats.MessageWorkUi
 import dev.marzahn.gloriana.ui.chats.NoteActions
 import dev.marzahn.gloriana.ui.chats.PanelPlace
 import dev.marzahn.gloriana.ui.chats.ShownMessage
+import dev.marzahn.gloriana.ui.chats.ShownSwipe
 import dev.marzahn.gloriana.ui.chats.SummaryNoteActions
 import dev.marzahn.gloriana.ui.chats.rememberChatTimes
 import dev.marzahn.gloriana.ui.chats.startedChat
@@ -105,7 +106,8 @@ class CollapsibleBlocksUiTest {
     text = text,
     look = look,
     hidden = false,
-    swipes = null,
+    swipe = ShownSwipe(index = 0, count = 1),
+    swipeControl = null,
     sideFailure = null,
     position = null,
     reasoning = reasoning,

@@ -7,6 +7,12 @@
     <string name="message_unhide">Unhide</string>
     <string name="message_select">Select</string>
     <string name="message_recall">Recall</string>
+    <string name="message_recall_user_helper">Returns it and all after it to rewrite.\nYou can undo.</string>
+    <string name="message_recall_character_helper">Removes it and all after it.\nYou can undo.</string>
+    <string name="draw_as_native_same_as_chat">Native · same as the chat</string>
+    <string name="draw_as_web_same_as_chat">Web view · same as the chat</string>
+    <string name="draw_as_native_for_message">Native · set for this message</string>
+    <string name="draw_as_web_for_message">Web view · set for this message</string>
     <string name="message_not_while_written">Not while it's being written</string>
     <string name="message_not_while_reply">Not while a reply is being written</string>
     <string name="message_copied">Copied.</string>
@@ -94,7 +100,7 @@
     <string name="impersonate_failed">Impersonate failed.</string>
     <string name="continuing">Continuing</string>
 
-    <string name="impersonate_label">Write my next message as %1$s</string>
+    <string name="impersonate_button">Write for me</string>
     <string name="impersonate_placeholder">Writing as %1$s…</string>
 
     <plurals name="messages_recalled">

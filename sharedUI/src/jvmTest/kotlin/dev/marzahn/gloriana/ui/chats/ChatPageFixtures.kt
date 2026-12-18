@@ -37,6 +37,7 @@ internal fun testChatPage(
   logs: KeptLogs = KeptLogs.Known(emptySet()),
   impersonation: LiveImpersonation? = null,
   summary: ChatSummaryUi = ChatSummaryUi.Empty,
+  display: ChatDisplayState = ChatDisplayState(),
 ) = ChatPage(
   chat = Chat(
     chatId,
@@ -56,6 +57,7 @@ internal fun testChatPage(
   impersonation = impersonation,
   lorebooks = ChatLorebooks.None,
   summary = summary,
+  display = display,
 )
 
 internal fun testChatScreenActions(

@@ -35,10 +35,18 @@ sealed interface MessageLook {
   val streaming: Boolean get() = this == Writing || this == Continuing
 }
 
-data class SwipePlace(val number: Int, val count: Int, val onLatest: Boolean) {
-  val index: Int get() = number - 1
+data class ShownSwipe(val index: Int, val count: Int) {
+  val number: Int get() = index + 1
   val hasPrevious: Boolean get() = number > 1
   val hasNext: Boolean get() = number < count
+}
+
+enum class SwipeControlMode {
+  SwitchOnly,
+  SwitchOrNew,
+  ;
+
+  val canMakeNew: Boolean get() = this == SwitchOrNew
 }
 
 sealed interface SideFailure {
@@ -56,14 +64,16 @@ data class ShownMessage(
   val text: String,
   val look: MessageLook,
   val hidden: Boolean,
-  val swipes: SwipePlace?,
+  val swipe: ShownSwipe,
+  val swipeControl: SwipeControlMode?,
   val sideFailure: SideFailure?,
   val position: Long?,
   val reasoning: String,
 ) {
   val beingWritten: Boolean get() = look.streaming
   val copyable: Boolean get() = !beingWritten || text.isNotEmpty()
-  val storedSwipes: Int get() = swipes?.count ?: 1
+  val storedSwipes: Int get() = swipe.count
+  val shownSwipeIndex: Int get() = swipe.index
 }
 
 sealed interface ChatSpeaker {

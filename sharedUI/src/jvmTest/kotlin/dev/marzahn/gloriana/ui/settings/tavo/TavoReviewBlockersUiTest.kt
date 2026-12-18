@@ -48,7 +48,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.emptyFlow
 import dev.marzahn.gloriana.ui.resources.Res
-import dev.marzahn.gloriana.ui.resources.create
+import dev.marzahn.gloriana.ui.resources.add
 import dev.marzahn.gloriana.ui.resources.destination_library
 import dev.marzahn.gloriana.ui.resources.destination_settings
 import dev.marzahn.gloriana.ui.resources.library_kind_presets
@@ -181,9 +181,9 @@ class TavoReviewBlockersUiTest {
         setContent { library.Show { App() } }
         tapDestination(Res.string.destination_library)
         waitUntil(timeoutMillis = WAIT_MILLIS) {
-          onAllNodes(hasText(text(Res.string.create))).fetchSemanticsNodes().isNotEmpty()
+          onAllNodes(hasText(text(Res.string.add))).fetchSemanticsNodes().isNotEmpty()
         }
-        onNodeWithText(text(Res.string.create)).performClick()
+        onNodeWithText(text(Res.string.add)).performClick()
         waitUntil(timeoutMillis = WAIT_MILLIS) {
           onAllNodes(hasText("Import Character Cards")).fetchSemanticsNodes().isNotEmpty()
         }
@@ -200,7 +200,7 @@ class TavoReviewBlockersUiTest {
         waitUntil(timeoutMillis = WAIT_MILLIS) {
           onAllNodes(hasText("No Presets yet")).fetchSemanticsNodes().isNotEmpty()
         }
-        onNodeWithText(text(Res.string.create)).performClick()
+        onNodeWithText(text(Res.string.add)).performClick()
         waitUntil(timeoutMillis = WAIT_MILLIS) {
           onAllNodes(hasText("Import a Preset file")).fetchSemanticsNodes().isNotEmpty()
         }

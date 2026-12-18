@@ -22,7 +22,7 @@ import dev.marzahn.gloriana.ui.components.DetailHeader
 import dev.marzahn.gloriana.ui.components.DetailPage
 import dev.marzahn.gloriana.ui.components.DetailSkeleton
 import dev.marzahn.gloriana.ui.components.GlorianaMoreMenu
-import dev.marzahn.gloriana.ui.components.MenuItem
+import dev.marzahn.gloriana.ui.components.deleteMenuItem
 import dev.marzahn.gloriana.ui.components.PageBack
 import dev.marzahn.gloriana.ui.components.PageName
 import dev.marzahn.gloriana.ui.components.SkeletonHeader
@@ -38,8 +38,6 @@ import dev.marzahn.gloriana.ui.lorebooks.entryName
 import dev.marzahn.gloriana.ui.lorebooks.rememberLorebookPage
 import dev.marzahn.gloriana.ui.navigation.LocalShellNavigator
 import dev.marzahn.gloriana.ui.resources.Res
-import dev.marzahn.gloriana.ui.resources.delete
-import dev.marzahn.gloriana.ui.resources.ic_delete
 import dev.marzahn.gloriana.ui.resources.lorebook_entry_more
 import dev.marzahn.gloriana.ui.resources.lorebook_entry_new
 import dev.marzahn.gloriana.ui.resources.lorebook_entry_not_saved_in
@@ -160,7 +158,7 @@ private fun EntryHeader(page: EntryPage, onDelete: () -> Unit) {
     actions = {
       GlorianaMoreMenu(
         stringResource(Res.string.lorebook_entry_more),
-        listOf(MenuItem(stringResource(Res.string.delete), Res.drawable.ic_delete, onDelete)),
+        listOf(deleteMenuItem(onClick = onDelete)),
       )
     },
   )

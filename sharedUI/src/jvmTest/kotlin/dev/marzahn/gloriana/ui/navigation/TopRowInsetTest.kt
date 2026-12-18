@@ -61,13 +61,16 @@ import dev.marzahn.gloriana.ui.lists.Listing
 import dev.marzahn.gloriana.ui.picker.PickerDialog
 import dev.marzahn.gloriana.ui.picker.PickerHeader
 import dev.marzahn.gloriana.ui.resources.Res
+import dev.marzahn.gloriana.ui.resources.add
 import dev.marzahn.gloriana.ui.resources.all_characters
 import dev.marzahn.gloriana.ui.resources.app_name
 import dev.marzahn.gloriana.ui.resources.back_to_chat
 import dev.marzahn.gloriana.ui.resources.back_to_settings
 import dev.marzahn.gloriana.ui.resources.chat_back
+import dev.marzahn.gloriana.ui.resources.chats_start_new
 import dev.marzahn.gloriana.ui.resources.close
 import dev.marzahn.gloriana.ui.resources.create
+import dev.marzahn.gloriana.ui.resources.create_title
 import dev.marzahn.gloriana.ui.resources.destination_chats
 import dev.marzahn.gloriana.ui.resources.destination_settings
 import dev.marzahn.gloriana.ui.resources.ic_info_20
@@ -122,7 +125,7 @@ class TopRowInsetTest {
   @Test
   fun titleRowSitsOnTheTopInsetAt48DpWithPinnedBottom8DpUnderIt() = runComposeUiTest {
     val chatsTitle = runBlocking { getString(Res.string.destination_chats) }
-    val createLabel = runBlocking { getString(Res.string.create) }
+    val createLabel = runBlocking { getString(Res.string.chats_start_new) }
     setContent {
       CompositionLocalProvider(LocalSafeArea provides WindowInsets(top = TopInset)) {
         GlorianaTheme(WidthClass.of(PhoneWidth)) {
@@ -130,7 +133,7 @@ class TopRowInsetTest {
             destination = Destination.Chats,
             content = TopLevelContent.Items(
               idle = idleBlock,
-              onCreate = {},
+              create = TitleCreate(onClick = {}, label = Res.string.create, description = Res.string.chats_start_new),
               scroll = rememberScrollState(),
               list = { Box(Modifier.fillMaxWidth().height(20.dp).testTag("list-start")) },
             ),
@@ -141,7 +144,7 @@ class TopRowInsetTest {
     }
 
     val titleBounds = onNodeWithText(chatsTitle).getBoundsInRoot()
-    val createBounds = onNodeWithText(createLabel).getBoundsInRoot()
+    val createBounds = onNodeWithContentDescription(createLabel).getBoundsInRoot()
     val listTop = onNodeWithTag("list-start").getBoundsInRoot().top
     assertEquals(TopInset + TopRowMinHeight + 8.dp, listTop)
     assertEquals(TopInset + ControlCentreOffset, createBounds.top)
@@ -159,7 +162,7 @@ class TopRowInsetTest {
             destination = Destination.Library,
             content = TopLevelContent.Items(
               idle = idleBlock,
-              onCreate = {},
+              create = TitleCreate(onClick = {}, label = Res.string.add, description = Res.string.create_title),
               scroll = rememberScrollState(),
               list = { Box(Modifier.fillMaxWidth().height(20.dp).testTag("list-start")) },
             ),

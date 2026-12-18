@@ -21,4 +21,11 @@ class WidthClassTest {
     assertEquals(48.dp, WidthClass.Medium.effectiveTouchTarget)
     assertEquals(0.dp, WidthClass.Expanded.effectiveTouchTarget)
   }
+
+  @Test
+  fun targetBoxTakesTheLargerOfMinAndEffectiveTouchTarget() {
+    assertEquals(48.dp, WidthClass.Compact.targetBox(32.dp))
+    assertEquals(56.dp, WidthClass.Compact.targetBox(56.dp))
+    assertEquals(32.dp, WidthClass.Expanded.targetBox(32.dp))
+  }
 }

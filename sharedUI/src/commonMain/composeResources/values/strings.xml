@@ -4,6 +4,7 @@
     <string name="destination_library">Library</string>
     <string name="destination_settings">Settings</string>
     <string name="create">Create</string>
+    <string name="add">Add</string>
     <string name="cancel">Cancel</string>
     <string name="retry">Retry</string>
     <string name="reply_to_message">Reply</string>
@@ -18,10 +19,10 @@
     <string name="library_empty_text">Import a Character Card, or write one.</string>
 
     <string name="characters_nothing_picked">Pick a Character</string>
-    <string name="characters_nothing_picked_text">Or create one.</string>
+    <string name="characters_nothing_picked_text">Or add one.</string>
     <string name="characters_error">Your Characters couldn't be loaded. Nothing was changed. Retry, or restart Gloriana if it keeps happening.</string>
 
-    <string name="create_title">Create a Character</string>
+    <string name="create_title">Add a Character</string>
     <string name="create_import">Import Character Cards</string>
     <string name="create_import_text">Pick one or more PNG, JSON or CHARX files.</string>
     <string name="create_write">Write one</string>
@@ -366,10 +367,6 @@
     <string name="javascript_not_changed_storage">JavaScript in messages wasn't changed: there isn't enough storage.</string>
     <string name="javascript_not_changed_storage_detail">Free some space, then pick it again.</string>
     <string name="message_draw_as">Draw as</string>
-    <string name="draw_as_automatic_native">Automatic: native</string>
-    <string name="draw_as_automatic_web">Automatic: web view</string>
-    <string name="draw_as_same_as_chat_native">Same as the chat: native</string>
-    <string name="draw_as_same_as_chat_web">Same as the chat: web view</string>
     <string name="draw_tier_automatic">Automatic</string>
     <string name="draw_tier_native">Native</string>
     <string name="draw_tier_web">Web view</string>

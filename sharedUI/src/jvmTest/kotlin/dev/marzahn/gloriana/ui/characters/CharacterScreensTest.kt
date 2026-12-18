@@ -15,6 +15,7 @@ import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
@@ -52,8 +53,13 @@ import dev.marzahn.gloriana.ui.library.LibraryActions
 import dev.marzahn.gloriana.ui.library.LibraryContent
 import dev.marzahn.gloriana.ui.library.LibraryState
 import dev.marzahn.gloriana.ui.resources.Res
+import dev.marzahn.gloriana.ui.resources.add
 import dev.marzahn.gloriana.ui.resources.characters_error
 import dev.marzahn.gloriana.ui.resources.create
+import dev.marzahn.gloriana.ui.resources.create_import
+import dev.marzahn.gloriana.ui.resources.create_janitor
+import dev.marzahn.gloriana.ui.resources.create_title
+import dev.marzahn.gloriana.ui.resources.create_write
 import dev.marzahn.gloriana.ui.resources.delete_character_chats
 import dev.marzahn.gloriana.ui.resources.delete_chats_too
 import dev.marzahn.gloriana.ui.resources.delete_keep_chats
@@ -100,6 +106,9 @@ import dev.marzahn.gloriana.ui.setup.SetupLibrary
 import dev.marzahn.gloriana.ui.setup.SetupState
 import dev.marzahn.gloriana.ui.setup.SetupStep
 import dev.marzahn.gloriana.ui.chats.StartChatButton
+import dev.marzahn.gloriana.ui.testing.LiveLibrary
+import dev.marzahn.gloriana.ui.testing.hasUnheardCopy
+import dev.marzahn.gloriana.ui.testing.importedCharacter
 import dev.marzahn.gloriana.ui.theme.DarkLookColors
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import dev.marzahn.gloriana.ui.theme.LightLookColors
@@ -135,7 +144,7 @@ class CharacterScreensTest {
     var created = false
     show(phone) { LibraryContent(LibraryState.Empty, actions = LibraryActions(onCreate = { created = true })) }
     onNodeWithText(getString(Res.string.library_empty)).assertIsDisplayed()
-    onNodeWithText(getString(Res.string.create)).performClick()
+    onNodeWithText(getString(Res.string.add)).performClick()
     assertTrue(created)
   }
 
@@ -187,7 +196,7 @@ class CharacterScreensTest {
     onNodeWithText("one.png").assertIsDisplayed()
     onNodeWithText(getString(Res.string.import_importing)).assertIsDisplayed()
     onNodeWithText(getString(Res.string.import_waiting)).assertIsDisplayed()
-    assertEquals(1, onAllNodesWithText(getString(Res.string.create)).fetchSemanticsNodes().size, "no Create tile")
+    assertEquals(0, onAllNodesWithText(getString(Res.string.add)).fetchSemanticsNodes().size, "no Create tile")
   }
 
   @Test
@@ -472,5 +481,36 @@ class CharacterScreensTest {
     onNodeWithText(getString(Res.string.delete_unread_text)).assertIsDisplayed()
     onNodeWithText(getPluralString(Res.plurals.delete_unread_chats, 2, 2)).assertIsDisplayed()
     onNodeWithText(getPluralString(Res.plurals.delete_keep_chats, 2, 2)).assertIsSelected()
+  }
+
+  @Test
+  fun charactersTitleButtonReadsAddAndOpensItsThreeWays() = runComposeUiTest {
+    LiveLibrary.use { library ->
+      library.importedCharacter("Ada")
+      showApp(library)
+      waitFor(tile("Ada"))
+
+      val addTitle = getString(Res.string.create_title)
+      val addLabel = getString(Res.string.add)
+      val titleButton = hasContentDescription(addTitle) and hasClickAction()
+      onNode(titleButton)
+        .assertIsDisplayed()
+        .assert(hasUnheardCopy(addLabel))
+      onAllNodes(hasUnheardCopy(getString(Res.string.create))).assertCountEquals(0)
+
+      onNode(titleButton).performClick()
+
+      waitFor(hasText(addTitle))
+      onNodeWithText(getString(Res.string.create_import)).assertIsDisplayed()
+      onNodeWithText(getString(Res.string.create_write)).assertIsDisplayed()
+      onNodeWithText(getString(Res.string.create_janitor)).assertIsDisplayed()
+    }
+  }
+
+  @Test
+  fun emptyCharactersPrimaryReadsAdd() = runComposeUiTest {
+    show(phone) { LibraryContent(LibraryState.Empty) }
+    onNodeWithText(getString(Res.string.add)).assertIsDisplayed()
+    onAllNodesWithText(getString(Res.string.create)).assertCountEquals(0)
   }
 }

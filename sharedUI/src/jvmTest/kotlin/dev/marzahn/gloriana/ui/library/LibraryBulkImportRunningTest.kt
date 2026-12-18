@@ -31,7 +31,7 @@ import dev.marzahn.gloriana.ui.resources.bulk_import_page_folder
 import dev.marzahn.gloriana.ui.resources.bulk_library_note
 import dev.marzahn.gloriana.ui.resources.bulk_see_result
 import dev.marzahn.gloriana.ui.resources.bulk_tile_reading
-import dev.marzahn.gloriana.ui.resources.create
+import dev.marzahn.gloriana.ui.resources.add
 import dev.marzahn.gloriana.ui.resources.create_import_folder
 import dev.marzahn.gloriana.ui.resources.dismiss
 import dev.marzahn.gloriana.ui.resources.import_count_imported
@@ -114,10 +114,10 @@ class LibraryBulkImportRunningTest {
   }
 
   private fun ComposeUiTest.startFolderImport(backInput: BackInput, importingFolderTitle: String) {
-    val createLabel = runBlocking { getString(Res.string.create) }
+    val addLabel = runBlocking { getString(Res.string.add) }
     val importFolderLabel = runBlocking { getString(Res.string.create_import_folder) }
-    waitFor(hasText(createLabel))
-    onAllNodes(hasText(createLabel) and hasClickAction()).onFirst().performClick()
+    waitFor(hasText(addLabel))
+    onAllNodes(hasText(addLabel) and hasClickAction()).onFirst().performClick()
     waitFor(hasText(importFolderLabel))
     onNodeWithText(importFolderLabel).performClick()
     waitFor(hasText(importingFolderTitle))

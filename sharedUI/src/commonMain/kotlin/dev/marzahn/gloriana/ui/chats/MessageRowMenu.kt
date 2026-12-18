@@ -1,7 +1,6 @@
 package dev.marzahn.gloriana.ui.chats
 
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
@@ -11,8 +10,10 @@ import androidx.compose.ui.layout.layout
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import dev.marzahn.gloriana.ui.components.GlorianaGroupedMenu
 import dev.marzahn.gloriana.ui.components.GlorianaIconButton
-import dev.marzahn.gloriana.ui.components.GlorianaMenu
+import dev.marzahn.gloriana.ui.components.IconButtonRow
+import dev.marzahn.gloriana.ui.components.MenuGroup
 import dev.marzahn.gloriana.ui.components.MenuItem
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.ic_more_horiz
@@ -27,7 +28,8 @@ internal sealed interface MenuPlace {
   data object More : MenuPlace
 }
 
-internal class RowMenu(val items: List<MenuItem>, val at: MenuPlace?, val moveTo: (MenuPlace?) -> Unit) {
+internal class RowMenu(val groups: List<MenuGroup>, val at: MenuPlace?, val moveTo: (MenuPlace?) -> Unit) {
+  val items: List<MenuItem> get() = groups.flatMap { it.items }
   val moreOpen: Boolean get() = at == MenuPlace.More
 }
 
@@ -39,7 +41,7 @@ internal fun BubbleWithMenu(menu: RowMenu, end: UserEnd, bubble: @Composable () 
     bubble()
     val at = menu.at as? MenuPlace.At
     Box(Modifier.offset { at?.point ?: IntOffset.Zero }.size(0.dp)) {
-      GlorianaMenu(at != null && menu.items.isNotEmpty(), { menu.moveTo(null) }, menu.items)
+      GlorianaGroupedMenu(at != null && menu.items.isNotEmpty(), { menu.moveTo(null) }, menu.groups)
     }
     if (end.moreUnderBubble) {
       Box(Modifier.align(Alignment.BottomEnd).hangBelow(UserMoreGap)) { MoreButton(menu) }
@@ -48,11 +50,10 @@ internal fun BubbleWithMenu(menu: RowMenu, end: UserEnd, bubble: @Composable () 
 }
 
 @Composable
-internal fun ReplyFooter(place: SwipePlace?, moves: SwipeMoves?, menu: RowMenu, showMore: Boolean) {
-  val showSwipes = place != null && moves != null
-  if (!showSwipes && !showMore) return
-  Row(verticalAlignment = Alignment.CenterVertically) {
-    if (showSwipes) SwipeControl(place, moves)
+internal fun ReplyFooter(moves: SwipeMoves?, menu: RowMenu, showMore: Boolean) {
+  if (moves == null && !showMore) return
+  IconButtonRow(minHeight = RowButtonSize) {
+    if (moves != null) SwipeControlItems(moves)
     if (showMore) MoreButton(menu)
   }
 }
@@ -66,7 +67,7 @@ internal fun MoreButton(menu: RowMenu) {
       { menu.moveTo(MenuPlace.More) },
       size = RowButtonSize,
     )
-    GlorianaMenu(menu.moreOpen, { menu.moveTo(null) }, menu.items)
+    GlorianaGroupedMenu(menu.moreOpen, { menu.moveTo(null) }, menu.groups)
   }
 }
 

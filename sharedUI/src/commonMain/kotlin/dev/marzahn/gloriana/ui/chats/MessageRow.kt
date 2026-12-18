@@ -62,7 +62,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.round
 import androidx.compose.ui.zIndex
-import dev.marzahn.gloriana.ui.components.MenuItem
+import dev.marzahn.gloriana.ui.components.MenuGroup
 import dev.marzahn.gloriana.ui.components.rememberClearFocus
 import dev.marzahn.gloriana.ui.rendering.pipeline.RenderedMessage
 import dev.marzahn.gloriana.ui.resources.Res
@@ -157,7 +157,7 @@ private fun MessageColumn(
 ) {
   val editing = context.work.editing?.takeIf { it.id == message.id }
   val acting = context.work.selection == null && editing == null
-  val moves = message.swipes?.let { SwipeMoves(message, it, context, switchable = acting) }
+  val moves = message.swipeControl?.let { SwipeMoves(message, it, context, switchable = acting) }
   val rendered = rememberRenderedMessage(message, context)
   val drawnTier = (rendered as? RenderedMessage.Rendered)?.tier
   val menu = rememberMessageRowMenu(if (acting) messageMenu(message, context, drawnTier) else emptyList())
@@ -184,7 +184,7 @@ private fun MessageColumn(
         MessageBubble(message, rendered, context, selected, editing, gestures)
       }
       if (acting && !message.byUser) {
-        ReplyFooter(message.swipes, moves, menu, showMore = message.id == context.latestCharacterMessageId)
+        ReplyFooter(moves, menu, showMore = message.id == context.latestCharacterMessageId)
       }
     }
     UnderMessage(message, context, menu, end)
@@ -192,11 +192,11 @@ private fun MessageColumn(
 }
 
 @Composable
-private fun rememberMessageRowMenu(items: List<MenuItem>): RowMenu {
+private fun rememberMessageRowMenu(groups: List<MenuGroup>): RowMenu {
   var menuAt by remember { mutableStateOf<MenuPlace?>(null) }
   val clearFocus = rememberClearFocus()
   val keyboard = LocalSoftwareKeyboardController.current
-  return RowMenu(items, menuAt) { next ->
+  return RowMenu(groups, menuAt) { next ->
     if (next != null && menuAt == null) {
       clearFocus()
       keyboard?.hide()

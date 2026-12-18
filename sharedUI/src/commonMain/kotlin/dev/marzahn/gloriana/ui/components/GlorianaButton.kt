@@ -21,9 +21,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.layout.layout
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -144,7 +144,7 @@ fun GlorianaButton(
       contentPadding = padding,
       interactionSource = interactionSource,
     ) {
-      val shownOnly = if (spokenLabel == null) Modifier else Modifier.clearAndSetSemantics {}
+      val shownOnly = if (spokenLabel == null) Modifier else Modifier.unheard(AnnotatedString(label))
       Text(
         label,
         shownOnly,

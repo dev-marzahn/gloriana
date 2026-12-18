@@ -31,7 +31,7 @@ import dev.marzahn.gloriana.ui.components.DETAIL_HEADER_TAG
 import dev.marzahn.gloriana.ui.navigation.Opening
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.back_to_presets
-import dev.marzahn.gloriana.ui.resources.create
+import dev.marzahn.gloriana.ui.resources.create_preset
 import dev.marzahn.gloriana.ui.resources.create_preset_defaults
 import dev.marzahn.gloriana.ui.resources.destination_library
 import dev.marzahn.gloriana.ui.resources.entry_name_error
@@ -153,7 +153,7 @@ class PresetRenameTest {
   fun aNewPresetFromTheDefaultsOpensFocusedAndSelectedAndCanBeRenamedBeforeFirstSave() = runComposeUiTest {
     LiveLibrary.use { library ->
       openPresets(library)
-      tap(Res.string.create)
+      tap(hasContentDescription(text(Res.string.create_preset)) and hasClickAction())
       tap(Res.string.create_preset_defaults)
 
       val defaultNewName = text(Res.string.new_preset)

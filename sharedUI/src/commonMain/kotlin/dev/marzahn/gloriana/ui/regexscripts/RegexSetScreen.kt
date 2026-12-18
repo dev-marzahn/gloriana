@@ -19,7 +19,7 @@ import dev.marzahn.gloriana.ui.components.DetailSkeleton
 import dev.marzahn.gloriana.ui.components.GlorianaMoreMenu
 import dev.marzahn.gloriana.ui.components.InfoCard
 import dev.marzahn.gloriana.ui.components.InfoLine
-import dev.marzahn.gloriana.ui.components.MenuItem
+import dev.marzahn.gloriana.ui.components.deleteMenuItem
 import dev.marzahn.gloriana.ui.components.NotSavedCopy
 import dev.marzahn.gloriana.ui.components.NotSavedNote
 import dev.marzahn.gloriana.ui.components.NoteCard
@@ -43,11 +43,9 @@ import dev.marzahn.gloriana.ui.lists.ItemNotDeletedNote
 import dev.marzahn.gloriana.ui.navigation.LocalShellNavigator
 import dev.marzahn.gloriana.ui.navigation.SharedItem
 import dev.marzahn.gloriana.ui.resources.Res
-import dev.marzahn.gloriana.ui.resources.delete
 import dev.marzahn.gloriana.ui.resources.discard_new_regex_set
 import dev.marzahn.gloriana.ui.resources.discard_new_regex_set_unnamed
 import dev.marzahn.gloriana.ui.resources.discard_regex_set_title
-import dev.marzahn.gloriana.ui.resources.ic_delete
 import dev.marzahn.gloriana.ui.resources.ic_find_replace
 import dev.marzahn.gloriana.ui.resources.ic_info_20
 import dev.marzahn.gloriana.ui.resources.more_for
@@ -249,9 +247,7 @@ private fun RegexSetHeader(page: RegexSetPageState.Shown, actions: RegexSetPageA
           stringResource(Res.string.more_for, page.shownName),
           listOf(
             regexExportMenuItem(page.export, hasChanges = page.hasChanges, onExport = actions.onExport),
-            MenuItem(
-              stringResource(Res.string.delete),
-              Res.drawable.ic_delete,
+            deleteMenuItem(
               onClick = { actions.onIntent(RegexSetIntent.AskToDelete) },
               enabled = page.session.isIdle,
             ),

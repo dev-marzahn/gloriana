@@ -52,6 +52,7 @@ import dev.marzahn.gloriana.ui.lists.topLevelListPadding
 import dev.marzahn.gloriana.ui.navigation.Destination
 import dev.marzahn.gloriana.ui.navigation.LocalShellNavigator
 import dev.marzahn.gloriana.ui.navigation.SharedItem
+import dev.marzahn.gloriana.ui.navigation.TitleCreate
 import dev.marzahn.gloriana.ui.navigation.TopLevelContent
 import dev.marzahn.gloriana.ui.navigation.TopLevelScreen
 import dev.marzahn.gloriana.ui.resources.Res
@@ -72,7 +73,9 @@ import dev.marzahn.gloriana.ui.resources.chats_nothing_picked_text
 import dev.marzahn.gloriana.ui.resources.chats_pick_character
 import dev.marzahn.gloriana.ui.resources.chats_search_summary_prefix
 import dev.marzahn.gloriana.ui.resources.chats_search_with_character
+import dev.marzahn.gloriana.ui.resources.chats_start_new
 import dev.marzahn.gloriana.ui.resources.chats_today
+import dev.marzahn.gloriana.ui.resources.create
 import dev.marzahn.gloriana.ui.resources.ic_arrow_forward_20
 import dev.marzahn.gloriana.ui.resources.ic_error
 import dev.marzahn.gloriana.ui.resources.ic_forum
@@ -151,7 +154,11 @@ internal fun ChatsContent(
     val listState = rememberLazyListState()
     TopLevelContent.Items(
       nothingPicked,
-      onCreate = actions.onPickCharacter,
+      create = TitleCreate(
+        onClick = actions.onPickCharacter,
+        label = Res.string.create,
+        description = Res.string.chats_start_new,
+      ),
       keyHints = KeyHints.Browse.takeIf { state is ChatsState.Loaded },
       scroll = listState,
     ) {

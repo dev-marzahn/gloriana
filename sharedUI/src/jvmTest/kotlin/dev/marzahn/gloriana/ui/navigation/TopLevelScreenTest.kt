@@ -17,6 +17,8 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasSetTextAction
@@ -79,8 +81,15 @@ import dev.marzahn.gloriana.ui.regexscripts.RegexSetImportState
 import dev.marzahn.gloriana.ui.regexscripts.RegexSetsActions
 import dev.marzahn.gloriana.ui.regexscripts.RegexSetsContent
 import dev.marzahn.gloriana.ui.resources.Res
+import dev.marzahn.gloriana.ui.resources.add
+import dev.marzahn.gloriana.ui.resources.chats_start_new
 import dev.marzahn.gloriana.ui.resources.connections_empty
 import dev.marzahn.gloriana.ui.resources.create
+import dev.marzahn.gloriana.ui.resources.create_lorebook
+import dev.marzahn.gloriana.ui.resources.create_persona
+import dev.marzahn.gloriana.ui.resources.create_preset
+import dev.marzahn.gloriana.ui.resources.create_regex_set
+import dev.marzahn.gloriana.ui.resources.create_title
 import dev.marzahn.gloriana.ui.resources.destination_chats
 import dev.marzahn.gloriana.ui.resources.destination_library
 import dev.marzahn.gloriana.ui.resources.destination_settings
@@ -100,6 +109,7 @@ import dev.marzahn.gloriana.ui.settings.SettingsActions
 import dev.marzahn.gloriana.ui.settings.SettingsContent
 import dev.marzahn.gloriana.ui.settings.SettingsState
 import dev.marzahn.gloriana.ui.testing.WithoutSystemBars
+import dev.marzahn.gloriana.ui.testing.hasUnheardCopy
 import dev.marzahn.gloriana.ui.testing.rememberUnstoredMoves
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import dev.marzahn.gloriana.ui.theme.WidthClass
@@ -201,12 +211,12 @@ class TopLevelScreenTest {
     }
 
     val titleText = string(Res.string.destination_library)
-    val createText = string(Res.string.create)
+    val createLabel = string(Res.string.create_preset)
     val reorderLabel = string(Res.string.reorder_kind, string(Res.string.library_kind_presets))
     val lorebooksTab = string(Res.string.library_kind_lorebooks)
 
     val initialTitle = onNodeWithText(titleText).getBoundsInRoot()
-    val initialCreate = onNodeWithText(createText).getBoundsInRoot()
+    val initialCreate = onNodeWithContentDescription(createLabel).getBoundsInRoot()
     val initialReorder = onNodeWithContentDescription(reorderLabel).getBoundsInRoot()
     val initialPicker = onNodeWithTag(KIND_PICKER_TAG).getBoundsInRoot()
     val initialTab = onNodeWithText(lorebooksTab).getBoundsInRoot()
@@ -223,7 +233,7 @@ class TopLevelScreenTest {
     onNodeWithText("Preset $ITEM_COUNT").assertIsDisplayed()
     onNodeWithTag(PINNED_HEADER_SEPARATOR_TAG).assertIsDisplayed()
     assertEquals(initialTitle, onNodeWithText(titleText).assertIsDisplayed().getBoundsInRoot())
-    assertEquals(initialCreate, onNodeWithText(createText).assertIsDisplayed().getBoundsInRoot())
+    assertEquals(initialCreate, onNodeWithContentDescription(createLabel).assertIsDisplayed().getBoundsInRoot())
     assertEquals(initialReorder, onNodeWithContentDescription(reorderLabel).assertIsDisplayed().getBoundsInRoot())
     assertEquals(initialTab, onNodeWithText(lorebooksTab).assertIsDisplayed().getBoundsInRoot())
 
@@ -234,7 +244,7 @@ class TopLevelScreenTest {
     assertEquals(folderBar.top, folderBarBack.top, "folder bar back below kind picker")
     onNodeWithTag(PINNED_HEADER_SEPARATOR_TAG).assertDoesNotExist()
     assertEquals(initialTitle, onNodeWithText(titleText).assertIsDisplayed().getBoundsInRoot())
-    assertEquals(initialCreate, onNodeWithText(createText).assertIsDisplayed().getBoundsInRoot())
+    assertEquals(initialCreate, onNodeWithContentDescription(createLabel).assertIsDisplayed().getBoundsInRoot())
     assertEquals(initialReorder, onNodeWithContentDescription(reorderLabel).assertIsDisplayed().getBoundsInRoot())
     assertEquals(initialTab, onNodeWithText(lorebooksTab).assertIsDisplayed().getBoundsInRoot())
   }
@@ -285,11 +295,11 @@ class TopLevelScreenTest {
     }
 
     val titleText = string(Res.string.destination_library)
-    val createText = string(Res.string.create)
+    val createLabel = string(Res.string.create_title)
     val tabText = string(Res.string.library_kind_characters)
 
     val initialTitle = onNodeWithText(titleText).getBoundsInRoot()
-    val initialCreate = onNodeWithText(createText).getBoundsInRoot()
+    val initialCreate = onNodeWithContentDescription(createLabel).getBoundsInRoot()
     val initialPicker = onNodeWithTag(KIND_PICKER_TAG).getBoundsInRoot()
     val initialTab = onNodeWithText(tabText).getBoundsInRoot()
     val searchField = onNode(hasSetTextAction()).getBoundsInRoot()
@@ -309,7 +319,7 @@ class TopLevelScreenTest {
     onNodeWithText("Character $ITEM_COUNT").assertIsDisplayed()
     onNodeWithTag(PINNED_HEADER_SEPARATOR_TAG).assertIsDisplayed()
     assertEquals(initialTitle, onNodeWithText(titleText).assertIsDisplayed().getBoundsInRoot())
-    assertEquals(initialCreate, onAllNodesWithText(createText).onFirst().assertIsDisplayed().getBoundsInRoot())
+    assertEquals(initialCreate, onNodeWithContentDescription(createLabel).assertIsDisplayed().getBoundsInRoot())
     assertEquals(initialTab, onNodeWithText(tabText).assertIsDisplayed().getBoundsInRoot())
 
     onNode(verticalScrollable).performScrollToNode(hasSetTextAction())
@@ -334,10 +344,13 @@ class TopLevelScreenTest {
     }
 
     val titleText = string(Res.string.destination_library)
-    val createText = string(Res.string.create)
+    val createLabel = string(Res.string.create_persona)
     val reorderLabel = string(Res.string.reorder_kind, string(Res.string.library_kind_personas))
     val initialTitle = onNodeWithText(titleText).getBoundsInRoot()
-    val initialCreate = onNodeWithText(createText).getBoundsInRoot()
+    val initialCreate = onNodeWithContentDescription(createLabel)
+      .assert(hasUnheardCopy(string(Res.string.create)))
+      .getBoundsInRoot()
+    onAllNodes(hasUnheardCopy(string(Res.string.add))).assertCountEquals(0)
     val initialReorder = onNodeWithContentDescription(reorderLabel).getBoundsInRoot()
     val initialPicker = onNodeWithTag(KIND_PICKER_TAG).getBoundsInRoot()
     val searchField = onNode(hasSetTextAction()).getBoundsInRoot()
@@ -353,7 +366,7 @@ class TopLevelScreenTest {
     onNodeWithText("Persona $ITEM_COUNT").assertIsDisplayed()
     onNodeWithTag(PINNED_HEADER_SEPARATOR_TAG).assertIsDisplayed()
     assertEquals(initialTitle, onNodeWithText(titleText).assertIsDisplayed().getBoundsInRoot())
-    assertEquals(initialCreate, onNodeWithText(createText).assertIsDisplayed().getBoundsInRoot())
+    assertEquals(initialCreate, onNodeWithContentDescription(createLabel).assertIsDisplayed().getBoundsInRoot())
     assertEquals(initialReorder, onNodeWithContentDescription(reorderLabel).assertIsDisplayed().getBoundsInRoot())
     assertEquals(initialPicker, onNodeWithTag(KIND_PICKER_TAG).assertIsDisplayed().getBoundsInRoot())
 
@@ -378,9 +391,12 @@ class TopLevelScreenTest {
     }
 
     val titleText = string(Res.string.destination_library)
-    val createText = string(Res.string.create)
+    val createLabel = string(Res.string.create_lorebook)
     val initialTitle = onNodeWithText(titleText).getBoundsInRoot()
-    val initialCreate = onNodeWithText(createText).getBoundsInRoot()
+    val initialCreate = onNodeWithContentDescription(createLabel)
+      .assert(hasUnheardCopy(string(Res.string.create)))
+      .getBoundsInRoot()
+    onAllNodes(hasUnheardCopy(string(Res.string.add))).assertCountEquals(0)
     val initialPicker = onNodeWithTag(KIND_PICKER_TAG).getBoundsInRoot()
     val searchField = onNode(hasSetTextAction()).getBoundsInRoot()
     val firstRow = onNodeWithText("Lorebook 1").getBoundsInRoot()
@@ -395,7 +411,7 @@ class TopLevelScreenTest {
     onNodeWithText("Lorebook $ITEM_COUNT").assertIsDisplayed()
     onNodeWithTag(PINNED_HEADER_SEPARATOR_TAG).assertIsDisplayed()
     assertEquals(initialTitle, onNodeWithText(titleText).assertIsDisplayed().getBoundsInRoot())
-    assertEquals(initialCreate, onNodeWithText(createText).assertIsDisplayed().getBoundsInRoot())
+    assertEquals(initialCreate, onNodeWithContentDescription(createLabel).assertIsDisplayed().getBoundsInRoot())
     assertEquals(initialPicker, onNodeWithTag(KIND_PICKER_TAG).assertIsDisplayed().getBoundsInRoot())
 
     onNode(verticalScrollable).performScrollToNode(hasSetTextAction())
@@ -418,9 +434,9 @@ class TopLevelScreenTest {
     }
 
     val titleText = string(Res.string.destination_library)
-    val createText = string(Res.string.create)
+    val createLabel = string(Res.string.create_regex_set)
     val initialTitle = onNodeWithText(titleText).getBoundsInRoot()
-    val initialCreate = onNodeWithText(createText).getBoundsInRoot()
+    val initialCreate = onNodeWithContentDescription(createLabel).getBoundsInRoot()
     val initialPicker = onNodeWithTag(KIND_PICKER_TAG).getBoundsInRoot()
     val firstRow = onNodeWithText("Regex set 1").getBoundsInRoot()
 
@@ -433,7 +449,7 @@ class TopLevelScreenTest {
     onNodeWithText("Regex set $ITEM_COUNT").assertIsDisplayed()
     onNodeWithTag(PINNED_HEADER_SEPARATOR_TAG).assertIsDisplayed()
     assertEquals(initialTitle, onNodeWithText(titleText).assertIsDisplayed().getBoundsInRoot())
-    assertEquals(initialCreate, onNodeWithText(createText).assertIsDisplayed().getBoundsInRoot())
+    assertEquals(initialCreate, onNodeWithContentDescription(createLabel).assertIsDisplayed().getBoundsInRoot())
     assertEquals(initialPicker, onNodeWithTag(KIND_PICKER_TAG).assertIsDisplayed().getBoundsInRoot())
 
     onNode(verticalScrollable).performScrollToNode(hasText("Regex set 1"))
@@ -443,7 +459,7 @@ class TopLevelScreenTest {
     assertEquals(KIND_PICKER_BOTTOM_GAP, firstRowBack.top - initialPicker.bottom, "first regex set back below picker")
     onNodeWithTag(PINNED_HEADER_SEPARATOR_TAG).assertDoesNotExist()
     assertEquals(initialTitle, onNodeWithText(titleText).assertIsDisplayed().getBoundsInRoot())
-    assertEquals(initialCreate, onNodeWithText(createText).assertIsDisplayed().getBoundsInRoot())
+    assertEquals(initialCreate, onNodeWithContentDescription(createLabel).assertIsDisplayed().getBoundsInRoot())
     assertEquals(initialPicker, onNodeWithTag(KIND_PICKER_TAG).assertIsDisplayed().getBoundsInRoot())
   }
 
@@ -460,9 +476,12 @@ class TopLevelScreenTest {
     }
 
     val titleText = string(Res.string.destination_chats)
-    val createText = string(Res.string.create)
+    val createLabel = string(Res.string.chats_start_new)
     val initialTitle = onNodeWithText(titleText).getBoundsInRoot()
-    val initialCreate = onNodeWithText(createText).getBoundsInRoot()
+    val initialCreate = onNodeWithContentDescription(createLabel)
+      .assert(hasUnheardCopy(string(Res.string.create)))
+      .getBoundsInRoot()
+    onAllNodes(hasUnheardCopy(string(Res.string.add))).assertCountEquals(0)
 
     onNodeWithTag(PINNED_HEADER_SEPARATOR_TAG).assertDoesNotExist()
 
@@ -472,7 +491,7 @@ class TopLevelScreenTest {
     onNodeWithText("Chat $ITEM_COUNT").assertIsDisplayed()
     onNodeWithTag(PINNED_HEADER_SEPARATOR_TAG).assertIsDisplayed()
     assertEquals(initialTitle, onNodeWithText(titleText).assertIsDisplayed().getBoundsInRoot())
-    assertEquals(initialCreate, onNodeWithText(createText).assertIsDisplayed().getBoundsInRoot())
+    assertEquals(initialCreate, onNodeWithContentDescription(createLabel).assertIsDisplayed().getBoundsInRoot())
 
     onNode(verticalScrollable).performScrollToNode(hasSetTextAction())
     waitForIdle()
@@ -534,6 +553,10 @@ class TopLevelScreenTest {
     waitForIdle()
 
     val picker = onNodeWithTag(KIND_PICKER_TAG).assertIsDisplayed().getBoundsInRoot()
+    onNodeWithContentDescription(string(Res.string.create_lorebook))
+      .assertIsDisplayed()
+      .assert(hasUnheardCopy(string(Res.string.create)))
+    onAllNodes(hasUnheardCopy(string(Res.string.add))).assertCountEquals(0)
     val skeleton = onNode(SemanticsMatcher.keyIsDefined(IsSkeleton)).assertIsDisplayed().getBoundsInRoot()
     assertEquals(KIND_PICKER_BOTTOM_GAP, skeleton.top - picker.bottom, "skeleton gap below kind picker")
   }
@@ -575,11 +598,11 @@ class TopLevelScreenTest {
     }
 
     val titleText = string(Res.string.destination_library)
-    val createText = string(Res.string.create)
+    val createLabel = string(Res.string.create_preset)
     val tabText = string(Res.string.library_kind_presets)
 
     val initialTitle = onNodeWithText(titleText).getBoundsInRoot()
-    val initialCreate = onNodeWithText(createText).getBoundsInRoot()
+    val initialCreate = onNodeWithContentDescription(createLabel).getBoundsInRoot()
     val initialTab = onNodeWithText(tabText).getBoundsInRoot()
     val firstRow = onNodeWithText("Preset 1").getBoundsInRoot()
 
@@ -595,7 +618,7 @@ class TopLevelScreenTest {
     onNodeWithText("Preset $ITEM_COUNT").assertIsDisplayed()
     onNodeWithTag(PINNED_HEADER_SEPARATOR_TAG).assertIsDisplayed()
     assertEquals(initialTitle, onNodeWithText(titleText).assertIsDisplayed().getBoundsInRoot())
-    assertEquals(initialCreate, onNodeWithText(createText).assertIsDisplayed().getBoundsInRoot())
+    assertEquals(initialCreate, onNodeWithContentDescription(createLabel).assertIsDisplayed().getBoundsInRoot())
     assertEquals(initialTab, onNodeWithText(tabText).assertIsDisplayed().getBoundsInRoot())
 
     onNode(verticalScrollable).performScrollToNode(hasText(string(Res.string.folder_all_presets)))

@@ -22,7 +22,7 @@ import dev.marzahn.gloriana.logic.prompt.macros.PronounOwner
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.add_alternate_greeting
 import dev.marzahn.gloriana.ui.resources.changes_not_saved
-import dev.marzahn.gloriana.ui.resources.create
+import dev.marzahn.gloriana.ui.resources.add
 import dev.marzahn.gloriana.ui.resources.create_write
 import dev.marzahn.gloriana.ui.resources.delete
 import dev.marzahn.gloriana.ui.resources.delete_title
@@ -206,7 +206,7 @@ class CharacterPageEditingTest {
       showApp(library)
       waitFor(hasText(getString(Res.string.library_empty)))
       library.makeUnreadable("lorebooks")
-      tap(hasText(getString(Res.string.create)) and hasClickAction())
+      tap(hasText(getString(Res.string.add)) and hasClickAction())
       tap(hasText(getString(Res.string.create_write)) and hasClickAction())
 
       waitFor(hasText(getString(Res.string.lorebooks_not_loaded), substring = true))
@@ -223,7 +223,7 @@ class CharacterPageEditingTest {
     LiveLibrary.use { library ->
       showApp(library)
       waitFor(hasText(getString(Res.string.library_empty)))
-      tap(hasText(getString(Res.string.create)) and hasClickAction())
+      tap(hasText(getString(Res.string.add)) and hasClickAction())
       tap(hasText(getString(Res.string.create_write)) and hasClickAction())
 
       waitFor(hasText(getString(Res.string.new_character)))

@@ -58,9 +58,9 @@ import dev.marzahn.gloriana.ui.components.highlightedMatch
 import dev.marzahn.gloriana.ui.components.tappable
 import dev.marzahn.gloriana.ui.folders.folderMenuItems
 import dev.marzahn.gloriana.ui.resources.Res
+import dev.marzahn.gloriana.ui.resources.add
 import dev.marzahn.gloriana.ui.resources.bulk_tile_progress
 import dev.marzahn.gloriana.ui.resources.bulk_tile_reading
-import dev.marzahn.gloriana.ui.resources.create
 import dev.marzahn.gloriana.ui.resources.favourite
 import dev.marzahn.gloriana.ui.resources.folder_tile_count_and_folders
 import dev.marzahn.gloriana.ui.resources.folder_tile_count_only
@@ -374,7 +374,7 @@ fun CreateTile(onClick: () -> Unit, modifier: Modifier = Modifier) {
   ) {
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
       Icon(painterResource(Res.drawable.ic_add), null, tint = colors.textMuted)
-      Text(stringResource(Res.string.create), style = GlorianaTheme.type.material.labelLarge, color = colors.textMuted)
+      Text(stringResource(Res.string.add), style = GlorianaTheme.type.material.labelLarge, color = colors.textMuted)
     }
   }
 }

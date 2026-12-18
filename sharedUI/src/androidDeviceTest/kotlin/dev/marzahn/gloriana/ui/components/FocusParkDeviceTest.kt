@@ -52,6 +52,7 @@ import dev.marzahn.gloriana.ui.chats.MessageLook
 import dev.marzahn.gloriana.ui.chats.MessageRow
 import dev.marzahn.gloriana.ui.chats.MessageWorkUi
 import dev.marzahn.gloriana.ui.chats.ShownMessage
+import dev.marzahn.gloriana.ui.chats.ShownSwipe
 import dev.marzahn.gloriana.ui.lorebooks.attach.ChatLorebooks
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import dev.marzahn.gloriana.ui.theme.WidthClass
@@ -335,7 +336,8 @@ class FocusParkDeviceTest {
     text = "Hello from Ada",
     look = MessageLook.Complete,
     hidden = false,
-    swipes = null,
+    swipe = ShownSwipe(index = 0, count = 1),
+    swipeControl = null,
     sideFailure = null,
     position = 0L,
     reasoning = "",

@@ -25,7 +25,7 @@ import dev.marzahn.gloriana.ui.App
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.cancel
 import dev.marzahn.gloriana.ui.resources.default_mark
-import dev.marzahn.gloriana.ui.resources.create
+import dev.marzahn.gloriana.ui.resources.create_connection
 import dev.marzahn.gloriana.ui.resources.delete
 import dev.marzahn.gloriana.ui.resources.destination_settings
 import dev.marzahn.gloriana.ui.resources.discard
@@ -101,7 +101,7 @@ class ConnectionScreensTest {
   fun creatingFromATemplateSavesItAndListsIt() = LiveLibrary.use { library ->
     runComposeUiTest {
       openSettings(library)
-      tap(Res.string.create)
+      tap(Res.string.create_connection)
       tap(hasText("Anthropic") and hasClickAction())
       field(getString(Res.string.model_placeholder)).performTextReplacement("claude-test")
       tap(Res.string.save)
@@ -193,7 +193,7 @@ class ConnectionScreensTest {
       openRow("Work")
       field("Work").performTextReplacement("Work, edited")
 
-      tap(Res.string.create)
+      tap(Res.string.create_connection)
       waitFor(hasText("Anthropic") and hasClickAction())
       noDiscardQuestion()
       tap(Res.string.cancel)
@@ -201,7 +201,7 @@ class ConnectionScreensTest {
       noDiscardQuestion()
       field("Work, edited")
 
-      tap(Res.string.create)
+      tap(Res.string.create_connection)
       tap(hasText("Anthropic") and hasClickAction())
       tap(Res.string.keep_editing)
       field("Work, edited")

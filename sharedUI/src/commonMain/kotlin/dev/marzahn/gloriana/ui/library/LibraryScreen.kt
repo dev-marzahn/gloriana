@@ -66,16 +66,18 @@ import dev.marzahn.gloriana.ui.navigation.LibraryKind
 import dev.marzahn.gloriana.ui.navigation.LocalShellNavigator
 import dev.marzahn.gloriana.ui.navigation.OpenPagesWhileShown
 import dev.marzahn.gloriana.ui.navigation.ShellNavigator
+import dev.marzahn.gloriana.ui.navigation.TitleCreate
 import dev.marzahn.gloriana.ui.navigation.TopLevelContent
 import dev.marzahn.gloriana.ui.navigation.TopLevelScreen
 import dev.marzahn.gloriana.ui.personas.PersonasLibrary
 import dev.marzahn.gloriana.ui.presets.PresetsLibrary
 import dev.marzahn.gloriana.ui.regexscripts.RegexSetsLibrary
 import dev.marzahn.gloriana.ui.resources.Res
+import dev.marzahn.gloriana.ui.resources.add
 import dev.marzahn.gloriana.ui.resources.characters_error
 import dev.marzahn.gloriana.ui.resources.characters_nothing_picked
 import dev.marzahn.gloriana.ui.resources.characters_nothing_picked_text
-import dev.marzahn.gloriana.ui.resources.create
+import dev.marzahn.gloriana.ui.resources.create_title
 import dev.marzahn.gloriana.ui.resources.ic_add_20
 import dev.marzahn.gloriana.ui.resources.ic_auto_stories
 import dev.marzahn.gloriana.ui.resources.ic_person_add
@@ -340,6 +342,7 @@ internal fun LibraryContent(
     heading = stringResource(Res.string.characters_nothing_picked),
     text = stringResource(Res.string.characters_nothing_picked_text),
   )
+  val addCharacter = TitleCreate(actions.onCreate, label = Res.string.add, description = Res.string.create_title)
   val gridState = rememberLazyGridState()
   val content = when (state) {
     LibraryState.Empty -> TopLevelContent.Empty(
@@ -347,19 +350,24 @@ internal fun LibraryContent(
         icon = Res.drawable.ic_person_add,
         heading = stringResource(Res.string.library_empty),
         text = stringResource(Res.string.library_empty_text),
-        action = EmptyAction(stringResource(Res.string.create), Res.drawable.ic_add_20, actions.onCreate, true),
+        action = EmptyAction(
+          stringResource(Res.string.add),
+          Res.drawable.ic_add_20,
+          actions.onCreate,
+          enabled = true,
+        ),
       ),
     )
     LibraryState.Loading -> TopLevelContent.Items(
       nothingPicked,
-      onCreate = actions.onCreate,
+      create = addCharacter,
       scroll = gridState,
     ) {
       Grid(gridState) { items(SKELETON_TILES) { SkeletonTile() } }
     }
     LibraryState.CouldNotLoad -> TopLevelContent.Items(
       nothingPicked,
-      onCreate = actions.onCreate,
+      create = addCharacter,
       scroll = gridState,
     ) {
       val error = stringResource(Res.string.characters_error)
@@ -368,6 +376,7 @@ internal fun LibraryContent(
     is LibraryState.Shown -> shownTopLevelContent(
       state,
       nothingPicked,
+      addCharacter,
       actions,
       selected,
       gridState,
@@ -381,6 +390,7 @@ internal fun LibraryContent(
 private fun shownTopLevelContent(
   state: LibraryState.Shown,
   nothingPicked: EmptyBlock,
+  create: TitleCreate,
   actions: LibraryActions,
   selected: Uuid?,
   gridState: LazyGridState,
@@ -395,7 +405,7 @@ private fun shownTopLevelContent(
   }
   return TopLevelContent.Items(
     idle = nothingPicked,
-    onCreate = actions.onCreate,
+    create = create,
     onNewFolder = actions.onNewFolder.takeIf { !searching },
     keyHints = hints,
     scroll = gridState,

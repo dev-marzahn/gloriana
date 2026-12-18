@@ -22,7 +22,7 @@ import dev.marzahn.gloriana.logic.regexscripts.storage.RegexSet
 import dev.marzahn.gloriana.logic.regexscripts.storage.RegexSetRepository
 import dev.marzahn.gloriana.ui.App
 import dev.marzahn.gloriana.ui.resources.Res
-import dev.marzahn.gloriana.ui.resources.create
+import dev.marzahn.gloriana.ui.resources.add
 import dev.marzahn.gloriana.ui.resources.create_regex_set_empty
 import dev.marzahn.gloriana.ui.resources.destination_library
 import dev.marzahn.gloriana.ui.resources.library_kind_regex
@@ -68,7 +68,7 @@ class RegexSetNavigationFlowsTest {
   fun editingNewReplacementOnNewSetKeepsPageInPlaceAndBackDoesNotRefocusName() = runComposeUiTest {
     LiveLibrary.use { live ->
       openRegexSets(live)
-      tap(Res.string.create)
+      tap(Res.string.add)
       tap(Res.string.create_regex_set_empty)
       waitFor(hasText(text(Res.string.not_saved_yet)))
       waitFor(hasSetTextAction() and isFocused())

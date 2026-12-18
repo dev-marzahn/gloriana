@@ -8,8 +8,20 @@ internal fun shownMessage(
   text: String,
   look: MessageLook,
   hidden: Boolean = false,
-  swipes: SwipePlace? = null,
+  swipe: ShownSwipe = ShownSwipe(index = 0, count = 1),
+  swipeControl: SwipeControlMode? = null,
   sideFailure: SideFailure? = null,
   position: Long? = null,
   reasoning: String = "",
-) = ShownMessage(id, byUser, text, look, hidden, swipes, sideFailure, position, reasoning)
+) = ShownMessage(
+  id,
+  byUser,
+  text,
+  look,
+  hidden,
+  swipe,
+  swipeControl,
+  sideFailure,
+  position,
+  reasoning,
+)

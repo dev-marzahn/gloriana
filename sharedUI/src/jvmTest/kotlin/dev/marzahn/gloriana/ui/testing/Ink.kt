@@ -53,7 +53,26 @@ private class Ground(fill: Color, outside: Color) {
 }
 
 private val PixelTolerance = 1.dp
+private const val COLOR_TOLERANCE = 0.02f
 
 fun assertOn(expected: Dp, actual: Dp, what: String) {
   assertTrue(abs((actual - expected).value) <= PixelTolerance.value, "$what at $actual, expected $expected")
+}
+
+fun pixelsMatch(first: PixelMap, second: PixelMap): Boolean =
+  first.width == second.width && first.height == second.height &&
+    (0 until first.width).all { x -> (0 until first.height).all { y -> first[x, y] == second[x, y] } }
+
+fun Color.near(other: Color, tolerance: Float = COLOR_TOLERANCE): Boolean =
+  abs(red - other.red) <= tolerance &&
+    abs(green - other.green) <= tolerance &&
+    abs(blue - other.blue) <= tolerance
+
+fun PixelMap.containsNear(target: Color, tolerance: Float = COLOR_TOLERANCE): Boolean =
+  (0 until width).any { x -> (0 until height).any { y -> this[x, y].near(target, tolerance) } }
+
+fun PixelMap.hasInkInXRange(columns: IntRange): Boolean {
+  val ground = Ground(fill = commonest(), outside = this[0, 0])
+  val rows = 0 until height
+  return columns.any { x -> rows.any { y -> ground.distanceTo(this[x, y]) > INK_CONTRAST } }
 }

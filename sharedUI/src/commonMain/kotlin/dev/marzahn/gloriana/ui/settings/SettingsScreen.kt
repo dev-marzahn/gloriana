@@ -76,7 +76,6 @@ import dev.marzahn.gloriana.ui.resources.connections_empty
 import dev.marzahn.gloriana.ui.resources.connections_empty_text
 import dev.marzahn.gloriana.ui.resources.connections_error
 import dev.marzahn.gloriana.ui.resources.connections_error_detail
-import dev.marzahn.gloriana.ui.resources.create
 import dev.marzahn.gloriana.ui.resources.create_connection
 import dev.marzahn.gloriana.ui.resources.ic_add_20
 import dev.marzahn.gloriana.ui.resources.ic_hub
@@ -207,7 +206,6 @@ internal fun SettingsContent(
   val reorder = list.control(stringResource(Res.string.settings_group_connections), connections.orEmpty().size)
   val content = TopLevelContent.Items(
     nothingPicked,
-    onCreate = actions.onCreate.takeUnless { empty },
     reorder = reorder,
     keyHints = list.keyHints(hasItems = !list.active || connections.orEmpty().isNotEmpty()),
     scroll = list.listState,
@@ -222,7 +220,7 @@ private fun connectionsEmptyBlock(onCreate: () -> Unit) = EmptyBlock(
   Res.drawable.ic_hub,
   stringResource(Res.string.connections_empty),
   stringResource(Res.string.connections_empty_text),
-  EmptyAction(stringResource(Res.string.create), Res.drawable.ic_add_20, onCreate, enabled = true),
+  EmptyAction(stringResource(Res.string.create_connection), Res.drawable.ic_add_20, onCreate, enabled = true),
 )
 
 private class ListScope(

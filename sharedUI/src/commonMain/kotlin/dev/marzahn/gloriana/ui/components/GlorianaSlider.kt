@@ -184,7 +184,7 @@ private fun SliderHeader(
 ) {
   val widthClass = GlorianaTheme.widthClass
   val spacing = GlorianaTheme.spacing
-  val slotSize = maxOf(UnsetButtonSize, widthClass.effectiveTouchTarget)
+  val slotSize = widthClass.targetBox(UnsetButtonSize)
   Row(verticalAlignment = Alignment.CenterVertically) {
     Column(Modifier.weight(1f)) {
       Text(

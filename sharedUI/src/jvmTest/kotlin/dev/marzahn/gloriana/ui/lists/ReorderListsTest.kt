@@ -22,7 +22,7 @@ import dev.marzahn.gloriana.logic.presets.PresetRepository
 import dev.marzahn.gloriana.ui.App
 import dev.marzahn.gloriana.ui.presets.PresetImports
 import dev.marzahn.gloriana.ui.resources.Res
-import dev.marzahn.gloriana.ui.resources.create
+import dev.marzahn.gloriana.ui.resources.create_connection
 import dev.marzahn.gloriana.ui.resources.destination_library
 import dev.marzahn.gloriana.ui.resources.destination_settings
 import dev.marzahn.gloriana.ui.resources.done
@@ -95,7 +95,7 @@ class ReorderListsTest {
 
   private suspend fun doneButton() = hasText(getString(Res.string.done)) and hasClickAction()
 
-  private suspend fun createButton() = hasText(getString(Res.string.create)) and hasClickAction()
+  private suspend fun createButton() = hasText(getString(Res.string.create_connection)) and hasClickAction()
 
   private fun LiveLibrary.importedPreset(name: String): String {
     val file = directory.resolve("$name.json").apply { writeText("{ $PROMPTS }") }

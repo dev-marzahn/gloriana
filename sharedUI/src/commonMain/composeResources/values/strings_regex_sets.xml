@@ -1,6 +1,6 @@
 <resources>
     <string name="library_kind_regex">Regex</string>
-    <string name="create_regex_set">Create a Regex set</string>
+    <string name="create_regex_set">Add a Regex set</string>
     <string name="create_regex_set_empty">Start empty</string>
     <string name="create_regex_set_empty_text">Then add its replacements one by one</string>
     <string name="create_regex_set_import">Import a zip</string>
@@ -10,7 +10,7 @@
     <string name="regex_sets_error">Your Regex sets couldn't be loaded.</string>
     <string name="regex_sets_error_detail">Nothing was changed. Retry, or restart Gloriana if it keeps happening.</string>
     <string name="regex_sets_nothing_picked">Pick a Regex set</string>
-    <string name="regex_sets_nothing_picked_text">Or create one.</string>
+    <string name="regex_sets_nothing_picked_text">Or add one.</string>
 
     <plurals name="regex_set_replacements">
         <item quantity="one">%1$d replacement</item>

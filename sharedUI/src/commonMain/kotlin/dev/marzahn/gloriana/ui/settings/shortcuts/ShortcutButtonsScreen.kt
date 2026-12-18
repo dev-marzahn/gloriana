@@ -60,6 +60,7 @@ import dev.marzahn.gloriana.ui.navigation.PinnedReorderHeader
 import dev.marzahn.gloriana.ui.navigation.ReorderControl
 import dev.marzahn.gloriana.ui.navigation.ReorderHint
 import dev.marzahn.gloriana.ui.navigation.TitleActions
+import dev.marzahn.gloriana.ui.navigation.TitleCreate
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.back_to_settings
 import dev.marzahn.gloriana.ui.resources.create
@@ -195,7 +196,11 @@ private fun ListHeader(
         style = type.headlineLarge,
         color = colors.text,
       )
-      TitleActions(actions.onCreate, reorder, ButtonSize.Regular)
+      TitleActions(
+        TitleCreate(actions.onCreate, label = Res.string.create, description = Res.string.create_shortcut_button),
+        reorder,
+        ButtonSize.Regular,
+      )
     }
     Text(stringResource(Res.string.shortcut_buttons_intro), style = type.bodyMedium, color = colors.textMuted)
     if (reorder?.active == true) ReorderHint(withKeys = onWorkbench, inset = 0.dp)
