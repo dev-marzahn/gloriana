@@ -73,10 +73,7 @@ internal fun Shell(
     ) { gate ->
       when (gate) {
         SetupGate.Checking -> Unit
-        SetupGate.Shown -> Box(Modifier.fillMaxSize()) {
-          FirstSetupScreen(entries)
-          MessagesHost(messages, navigator, Modifier.align(Alignment.BottomCenter))
-        }
+        SetupGate.Shown -> FirstSetupScreen(entries, rememberMessagesHostState(messages, navigator))
         SetupGate.Ended -> Destinations(navigator, entries, hasSystemBack, escapeKey, messages)
       }
     }
@@ -221,15 +218,18 @@ private fun DestinationContent(
         }
       }
     }
-    MessagesHost(messages, navigator, Modifier.align(Alignment.BottomCenter).windowInsetsPadding(insets.messages))
+    GlorianaSnackbarHost(
+      rememberMessagesHostState(messages, navigator),
+      Modifier.align(Alignment.BottomCenter).windowInsetsPadding(insets.messages),
+    )
   }
 }
 
 @Composable
-private fun MessagesHost(messages: AppMessages, navigator: ShellNavigator, modifier: Modifier = Modifier) {
+private fun rememberMessagesHostState(messages: AppMessages, navigator: ShellNavigator): SnackbarHostState {
   val hostState = remember { SnackbarHostState() }
   LaunchedEffect(messages, navigator) {
     messages.messages.collect { message -> hostState.show(message, navigator) }
   }
-  GlorianaSnackbarHost(hostState, modifier)
+  return hostState
 }

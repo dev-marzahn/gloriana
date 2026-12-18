@@ -5,6 +5,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -85,16 +86,18 @@ private fun SetupViewModel.goIntoApp(navigator: ShellNavigator) {
 @Composable
 internal fun FirstSetupScreen(
   entries: Map<Destination, List<NavEntry<NavKey>>>,
+  messages: SnackbarHostState,
   modifier: Modifier = Modifier,
 ) {
   CompositionLocalProvider(LocalViewModelStoreOwner provides rememberSaveableViewModelStoreOwner()) {
-    SetupPages(entries, modifier)
+    SetupPages(entries, messages, modifier)
   }
 }
 
 @Composable
 private fun SetupPages(
   entries: Map<Destination, List<NavEntry<NavKey>>>,
+  messages: SnackbarHostState,
   modifier: Modifier = Modifier,
 ) {
   val viewModel: SetupViewModel = koinViewModel()
@@ -115,14 +118,15 @@ private fun SetupPages(
   val setupEntry = NavEntry<NavKey>(SetupKey) { SetupSteps(state, viewModel) }
   val back = remember(viewModel, navigator) { backToSetup { viewModel.skip(navigator) } }
   CompositionLocalProvider(LocalPageBack provides back) {
-    NavDisplay(
-      entries = listOf(setupEntry) + pushedPages,
-      modifier = modifier.windowInsetsPadding(ShellInsets.safeArea),
-      transitionSpec = { push.forward() },
-      popTransitionSpec = { push.backward() },
-      predictivePopTransitionSpec = { push.scrubbedBackward() },
-      onBack = { navigator.pop(pushedDestination) },
-    )
+    SetupWithMessages(messages, modifier.windowInsetsPadding(ShellInsets.safeArea)) {
+      NavDisplay(
+        entries = listOf(setupEntry) + pushedPages,
+        transitionSpec = { push.forward() },
+        popTransitionSpec = { push.backward() },
+        predictivePopTransitionSpec = { push.scrubbedBackward() },
+        onBack = { navigator.pop(pushedDestination) },
+      )
+    }
   }
 }
 

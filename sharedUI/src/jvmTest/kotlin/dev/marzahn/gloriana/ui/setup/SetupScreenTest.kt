@@ -13,7 +13,6 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.dp
@@ -29,6 +28,7 @@ import dev.marzahn.gloriana.ui.navigation.pushedPages
 import dev.marzahn.gloriana.ui.navigation.rememberShellNavigator
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.back_to_setup
+import dev.marzahn.gloriana.ui.resources.create_import
 import dev.marzahn.gloriana.ui.resources.destination_chats
 import dev.marzahn.gloriana.ui.resources.discard
 import dev.marzahn.gloriana.ui.resources.discard_character_title
@@ -73,6 +73,7 @@ import org.koin.compose.navigation3.koinEntryProvider
 import org.koin.core.annotation.KoinExperimentalAPI
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 private const val WAIT_MILLIS = 10_000L
 private const val A_TEMPLATE = "OpenRouter"
@@ -92,7 +93,13 @@ class SetupScreenTest {
         harness.navigator = rememberShellNavigator(Destination.Library)
         val gate by koinInject<FirstSetup>().gate.collectAsStateWithLifecycle()
         Box(Modifier.size(400.dp, 700.dp)) {
-          GlorianaApp(koinEntryProvider(), escapeKey = EscapeKey(), navigator = harness.navigator, setupGate = gate)
+          GlorianaApp(
+            koinEntryProvider(),
+            escapeKey = EscapeKey(),
+            navigator = harness.navigator,
+            setupGate = gate,
+            messages = koinInject(),
+          )
         }
       }
     }
@@ -217,26 +224,54 @@ class SetupScreenTest {
     }
   }
 
+  private fun ComposeUiTest.saveConnection(library: LiveLibrary): String {
+    awaitText(text(Res.string.setup_begin))
+    click(text(Res.string.setup_begin))
+    awaitText(A_TEMPLATE)
+    click(A_TEMPLATE)
+    awaitText(text(Res.string.back_to_setup))
+
+    val placeholder = hasText(text(Res.string.model_placeholder))
+    val model = hasSetTextAction() and (placeholder or hasAnyDescendant(placeholder))
+    waitUntil(timeoutMillis = WAIT_MILLIS) { onAllNodes(model).fetchSemanticsNodes().isNotEmpty() }
+    onAllNodes(model).onFirst().performTextReplacement("example/model")
+    onAllNodes(hasText(text(Res.string.save)) and hasClickAction()).onFirst().performClick()
+
+    waitUntil(timeoutMillis = WAIT_MILLIS) { library.connections().isNotEmpty() }
+    return text(Res.string.snack_saved, library.connections().single().fields.name)
+  }
+
   @Test
   fun savingTheConnectionClosesItsPageAndMovesOn() = runComposeUiTest {
     LiveLibrary.use(firstSetupShown = true) { library ->
       val harness = showApp(library)
-      awaitText(text(Res.string.setup_begin))
-      click(text(Res.string.setup_begin))
-      awaitText(A_TEMPLATE)
-      click(A_TEMPLATE)
-      awaitText(text(Res.string.back_to_setup))
-
-      val placeholder = hasText(text(Res.string.model_placeholder))
-      val model = hasSetTextAction() and (placeholder or hasAnyDescendant(placeholder))
-      waitUntil(timeoutMillis = WAIT_MILLIS) { onAllNodes(model).fetchSemanticsNodes().isNotEmpty() }
-      onAllNodes(model).onFirst().performTextReplacement("example/model")
-      onAllNodes(hasText(text(Res.string.save)) and hasClickAction()).onFirst().performClick()
-
-      waitUntil(timeoutMillis = WAIT_MILLIS) { library.connections().isNotEmpty() }
+      val saved = saveConnection(library)
       assertEquals("example/model", library.connections().single().fields.model)
       awaitText(progress(Res.string.setup_step_character, 2))
       waitUntil(timeoutMillis = WAIT_MILLIS) { harness.navigator.pushedPages(Destination.Settings).isEmpty() }
+      awaitText(saved)
+      val message = onNodeWithText(saved).fetchSemanticsNode().boundsInRoot
+      val primary = onNodeWithText(text(Res.string.create_import)).fetchSemanticsNode().boundsInRoot
+      assertTrue(message.bottom <= primary.top, "$message must be above the setup foot starting at $primary")
+      skipToStep(Res.string.setup_step_you, 3)
+    }
+  }
+
+  @Test
+  fun savedMessageExpiresWhileTheCharacterPageIsPushed() = runComposeUiTest {
+    LiveLibrary.use(firstSetupShown = true) { library ->
+      showApp(library)
+      val saved = saveConnection(library)
+      awaitText(progress(Res.string.setup_step_character, 2))
+      awaitText(saved)
+
+      click(text(Res.string.setup_write_character))
+      awaitText(text(Res.string.back_to_setup))
+      waitForIdle()
+      mainClock.advanceTimeBy(WAIT_MILLIS)
+      click(text(Res.string.back_to_setup))
+      awaitText(progress(Res.string.setup_step_character, 2))
+      onNodeWithText(saved).assertDoesNotExist()
     }
   }
 
