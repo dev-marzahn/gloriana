@@ -46,6 +46,7 @@ import dev.marzahn.gloriana.logic.characters.KeptCardFields
 import dev.marzahn.gloriana.logic.characters.Pronouns
 import dev.marzahn.gloriana.logic.files.ExportFailure
 import dev.marzahn.gloriana.logic.files.ExportProblem
+import dev.marzahn.gloriana.logic.testing.HeavyScreenshot
 import dev.marzahn.gloriana.logic.testing.HeavyUi
 import dev.marzahn.gloriana.ui.files.ExportState
 import dev.marzahn.gloriana.ui.library.CharacterTile
@@ -125,7 +126,6 @@ import kotlin.test.assertTrue
 private const val PRIMARY_START = "primary start"
 
 @OptIn(ExperimentalTestApi::class)
-@HeavyUi
 class CharacterScreensTest {
   private val phone = 400.dp
   private val desktop = 1100.dp
@@ -141,6 +141,7 @@ class CharacterScreensTest {
   private fun tiles(vararg names: String) =
     names.mapIndexed { index, name -> CharacterTile(CharacterIds[index], name, avatarPath = null) }
 
+  @HeavyUi
   @Test
   fun `an empty library offers Create`() = runComposeUiTest {
     var created = false
@@ -150,6 +151,7 @@ class CharacterScreensTest {
     assertTrue(created)
   }
 
+  @HeavyUi
   @Test
   fun `a library that can't be read says so with Retry`() = runComposeUiTest {
     var retried = false
@@ -159,6 +161,7 @@ class CharacterScreensTest {
     assertTrue(retried)
   }
 
+  @HeavyUi
   @Test
   fun `the grid shows three tiles to a row on a phone and in the desktop list pane`() {
     listOf(phone, desktop).forEach { width ->
@@ -175,6 +178,7 @@ class CharacterScreensTest {
     }
   }
 
+  @HeavyUi
   @Test
   fun `a tap on a tile reports its character`() = runComposeUiTest {
     var tapped: kotlin.uuid.Uuid? = null
@@ -186,6 +190,7 @@ class CharacterScreensTest {
     assertEquals(CharacterIds[0], tapped)
   }
 
+  @HeavyUi
   @Test
   fun `running tiles say which file imports and which wait`() = runComposeUiTest {
     val running = listOf(
@@ -201,6 +206,7 @@ class CharacterScreensTest {
     assertEquals(0, onAllNodesWithText(getString(Res.string.add)).fetchSemanticsNodes().size, "no Create tile")
   }
 
+  @HeavyUi
   @Test
   fun `a refused background start shows its note above the running tiles`() = runComposeUiTest {
     val running = listOf(RunningFile(1, "one.png", RunningStatus.Importing, 1, 1))
@@ -212,6 +218,7 @@ class CharacterScreensTest {
     onNodeWithText(getString(Res.string.import_background_refused)).assertIsDisplayed()
   }
 
+  @HeavyUi
   @Test
   fun `a refused background start shows its note in the first setup's Character step`() = runComposeUiTest {
     val running = listOf(RunningFile(1, "one.png", RunningStatus.Importing, 1, 1))
@@ -230,6 +237,7 @@ class CharacterScreensTest {
     onNodeWithText(getString(Res.string.import_background_refused)).assertIsDisplayed()
   }
 
+  @HeavyUi
   @Test
   fun `failures are listed together above the grid`() = runComposeUiTest {
     val note = ImportNote.Failed(
@@ -274,6 +282,7 @@ class CharacterScreensTest {
   private suspend fun optional(label: StringResource): String =
     getString(Res.string.field_optional, getString(label))
 
+  @HeavyUi
   @Test
   fun `the page shows every field in order, empty ones too, ready to edit`() = runComposeUiTest {
     show(phone) { CharacterContent(shown(fullCharacter), PageActions()) }
@@ -293,6 +302,7 @@ class CharacterScreensTest {
     onNodeWithContentDescription(getString(Res.string.pronoun_subjective_spoken, "char sub")).assertExists()
   }
 
+  @HeavyUi
   @Test
   fun `set pronouns fill their fields`() = runComposeUiTest {
     val withPronouns = character(pronouns = Pronouns(subject = "she", objective = "her"))
@@ -301,6 +311,7 @@ class CharacterScreensTest {
     onNodeWithContentDescription(getString(Res.string.pronoun_objective_spoken, "char obj")).assert(hasText("her"))
   }
 
+  @HeavyUi
   @Test
   fun `a saved page has no Edit button and Save stays off until something changes`() = runComposeUiTest {
     show(phone) { CharacterContent(shown(fullCharacter), PageActions()) }
@@ -308,6 +319,7 @@ class CharacterScreensTest {
     onNodeWithText(getString(Res.string.save)).assertIsNotEnabled()
   }
 
+  @HeavyUi
   @Test
   fun `a changed copy turns Save on and Export waits for it`() = runComposeUiTest {
     val stored = shown(fullCharacter)
@@ -324,6 +336,7 @@ class CharacterScreensTest {
     onNodeWithText(getString(Res.string.save_changes_first)).assertIsDisplayed()
   }
 
+  @HeavyUi
   @Test
   fun `a new page shows its placeholder name, Not saved yet, and no Start a chat`() = runComposeUiTest {
     show(phone) { CharacterContent(newPage(), PageActions()) }
@@ -334,6 +347,7 @@ class CharacterScreensTest {
     onNodeWithText(getString(Res.string.save)).assertIsEnabled()
   }
 
+  @HeavyUi
   @Test
   fun `a phone's page offers Start a chat beside Save and Export in More`() = runComposeUiTest {
     show(phone) { CharacterContent(shown(fullCharacter), PageActions()) }
@@ -342,6 +356,7 @@ class CharacterScreensTest {
     onNodeWithText(getString(Res.string.export)).assertIsDisplayed()
   }
 
+  @HeavyScreenshot
   @Test
   fun `Start a chat is secondary on the page and primary elsewhere`() = runComposeUiTest {
     show(phone) {
@@ -356,6 +371,7 @@ class CharacterScreensTest {
     assertFalse(onNode(startChat and !hasAnyAncestor(hasTestTag(PRIMARY_START))).drawsAccent())
   }
 
+  @HeavyUi
   @Test
   fun `a wide window's page offers Start a chat beside Save`() = runComposeUiTest {
     show(desktop) { CharacterContent(shown(fullCharacter), PageActions()) }
@@ -363,6 +379,7 @@ class CharacterScreensTest {
     onNodeWithText(getString(Res.string.save)).assertIsDisplayed()
   }
 
+  @HeavyUi
   @Test
   fun `a running export disables Export and says which file it writes`() = runComposeUiTest {
     show(phone) { CharacterContent(shown(fullCharacter, ExportState.Running("Tamsin.png")), PageActions()) }
@@ -372,6 +389,7 @@ class CharacterScreensTest {
     onNodeWithText("Exporting Tamsin.png…").assertIsDisplayed()
   }
 
+  @HeavyUi
   @Test
   fun `an export that wasn't saved says why`() = runComposeUiTest {
     val problem = ExportProblem(ExportFailure.StorageFull, incompleteFileLeft = false)
@@ -380,6 +398,7 @@ class CharacterScreensTest {
     onNodeWithText("Tamsin.png wasn't saved:", substring = true).assertIsDisplayed()
   }
 
+  @HeavyUi
   @Test
   fun `an asset that shares the avatar's file is still listed among the other assets`() = runComposeUiTest {
     val avatar = AssetHash("a".repeat(64))
@@ -392,6 +411,7 @@ class CharacterScreensTest {
     onNodeWithText("hall").assertExists()
   }
 
+  @HeavyUi
   @Test
   fun `with no avatar every asset is listed`() = runComposeUiTest {
     val stored = CharacterAsset("emotion", "joy", "png", AssetSource.Stored(AssetHash("b".repeat(64))))
@@ -401,6 +421,7 @@ class CharacterScreensTest {
     onNodeWithText("hall").assertExists()
   }
 
+  @HeavyUi
   @Test
   fun `the delete confirmation counts every stored asset besides the avatar`() = runComposeUiTest {
     val stored = listOf("joy", "anger").mapIndexed { index, name ->
@@ -414,6 +435,7 @@ class CharacterScreensTest {
     onNodeWithText(getPluralString(Res.plurals.delete_keep_chats, 1, 1)).assertDoesNotExist()
   }
 
+  @HeavyUi
   @Test
   fun `the delete confirmation of a Character whose card held a Lorebook names no Lorebook`() = runComposeUiTest {
     val withLorebook = character(kept = KeptCardFields(hasEmbeddedLorebook = true))
@@ -424,6 +446,7 @@ class CharacterScreensTest {
     onNodeWithText("Lorebook", substring = true).assertDoesNotExist()
   }
 
+  @HeavyUi
   @Test
   fun `a Character with chats asks to keep or delete them, keeping them first`() = runComposeUiTest {
     var picked = ChatsOfDeletedCharacter.Keep
@@ -437,6 +460,7 @@ class CharacterScreensTest {
     assertEquals(ChatsOfDeletedCharacter.Delete, picked)
   }
 
+  @HeavyUi
   @Test
   fun `a chat count that can't be read still asks, without the chats choice`() = runComposeUiTest {
     show(phone) {
@@ -447,6 +471,7 @@ class CharacterScreensTest {
     onNodeWithText(getPluralString(Res.plurals.delete_chats_too, 1, 1)).assertDoesNotExist()
   }
 
+  @HeavyUi
   @Test
   fun `a page that can't be read offers Retry and Delete`() = runComposeUiTest {
     var retried = false
@@ -462,6 +487,7 @@ class CharacterScreensTest {
     assertTrue(deleting)
   }
 
+  @HeavyUi
   @Test
   fun `a failed delete from the Error page says so and offers Retry and Delete again`() = runComposeUiTest {
     val failed = CharacterPageState.CouldNotLoad(CharacterIds[0], DeleteState(DeleteProgress.Failed))
@@ -473,6 +499,7 @@ class CharacterScreensTest {
     onNodeWithContentDescription(getString(Res.string.delete_this_character)).assertIsDisplayed()
   }
 
+  @HeavyUi
   @Test
   fun `deleting a Character that can't be read asks without its name, counting its chats`() = runComposeUiTest {
     show(phone) {
@@ -485,6 +512,7 @@ class CharacterScreensTest {
     onNodeWithText(getPluralString(Res.plurals.delete_keep_chats, 2, 2)).assertIsSelected()
   }
 
+  @HeavyUi
   @Test
   fun charactersTitleButtonReadsAddAndOpensItsThreeWays() = runComposeUiTest {
     LiveLibrary.use { library ->
@@ -509,6 +537,7 @@ class CharacterScreensTest {
     }
   }
 
+  @HeavyUi
   @Test
   fun emptyCharactersPrimaryReadsAdd() = runComposeUiTest {
     show(phone) { LibraryContent(LibraryState.Empty) }

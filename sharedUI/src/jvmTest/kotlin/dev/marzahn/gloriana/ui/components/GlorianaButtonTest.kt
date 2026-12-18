@@ -22,6 +22,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.dp
+import dev.marzahn.gloriana.logic.testing.HeavyScreenshot
 import dev.marzahn.gloriana.logic.testing.HeavyUi
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.ic_close
@@ -37,10 +38,10 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 @OptIn(ExperimentalTestApi::class)
-@HeavyUi
 class GlorianaButtonTest {
   private val label = "label"
 
+  @HeavyUi
   @Test
   fun phoneButtonsDrawAt40dpInsideA48dpTouchTarget() = runComposeUiTest {
     setContent {
@@ -52,6 +53,7 @@ class GlorianaButtonTest {
     onNode(hasClickAction()).assertHeightIsEqualTo(40.dp)
   }
 
+  @HeavyUi
   @Test
   fun aSpokenLabelIsAllAScreenReaderReadsOfTheButton() = runComposeUiTest {
     var clicked = false
@@ -69,6 +71,7 @@ class GlorianaButtonTest {
     assertTrue(clicked)
   }
 
+  @HeavyUi
   @Test
   fun expandedSmallButtonsHaveNoTouchTargetPadding() = runComposeUiTest {
     setContent {
@@ -80,6 +83,7 @@ class GlorianaButtonTest {
     onNode(hasClickAction()).assertHeightIsEqualTo(32.dp)
   }
 
+  @HeavyUi
   @Test
   fun phoneIconButtonsDrawAt40dpInsideA48dpTouchTarget() = runComposeUiTest {
     setContent {
@@ -91,6 +95,7 @@ class GlorianaButtonTest {
     onNode(hasClickAction()).assertHeightIsEqualTo(40.dp)
   }
 
+  @HeavyUi
   @Test
   fun outlinedIconButtonsDrawAt40dpInsideA48dpTouchTargetOnPhone() = runComposeUiTest {
     setContent {
@@ -102,6 +107,7 @@ class GlorianaButtonTest {
     onNode(hasClickAction()).assertHeightIsEqualTo(40.dp).assertWidthIsEqualTo(40.dp)
   }
 
+  @HeavyScreenshot
   @Test
   fun disabledOutlinedIconButtonsDrawContainerAndBorderWithoutShadow() = runComposeUiTest {
     val canvas = LightLookColors.canvas
@@ -127,6 +133,7 @@ class GlorianaButtonTest {
     assertColorNear(expectedBorder, pixels[centerX, borderY])
   }
 
+  @HeavyScreenshot
   @Test
   fun ghostIconButtonsDrawNeitherContainerNorBorderAtRest() = runComposeUiTest {
     val canvas = LightLookColors.canvas
@@ -160,10 +167,12 @@ class GlorianaButtonTest {
     )
   }
 
+  @HeavyScreenshot
   @Test
   fun enabledPrimaryButtonsCastNoShadowInLightMode() =
     assertPrimaryButtonCastsNoShadow(dark = false, canvas = LightLookColors.canvas)
 
+  @HeavyScreenshot
   @Test
   fun enabledPrimaryButtonsCastNoShadowInDarkMode() =
     assertPrimaryButtonCastsNoShadow(dark = true, canvas = DarkLookColors.canvas)

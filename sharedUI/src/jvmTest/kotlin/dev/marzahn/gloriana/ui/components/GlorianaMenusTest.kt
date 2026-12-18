@@ -31,6 +31,7 @@ import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import dev.marzahn.gloriana.logic.testing.HeavyScreenshot
 import dev.marzahn.gloriana.logic.testing.HeavyUi
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.ic_add_20
@@ -49,20 +50,24 @@ private val DividerSpace = 9.dp
 private val VerticalItemMargin = 56.dp
 
 @OptIn(ExperimentalTestApi::class)
-@HeavyUi
 class GlorianaMenusTest {
+  @HeavyScreenshot
   @Test
   fun aMenuIsOutlinedInBorderStrongInLight() = runComposeUiTest { assertOutlined(dark = false) }
 
+  @HeavyScreenshot
   @Test
   fun aMenuIsOutlinedInBorderStrongInDark() = runComposeUiTest { assertOutlined(dark = true) }
 
+  @HeavyScreenshot
   @Test
   fun aDropdownFieldsMenuIsOutlinedInBorderStrongInLight() = runComposeUiTest { assertFieldOutlined(dark = false) }
 
+  @HeavyScreenshot
   @Test
   fun aDropdownFieldsMenuIsOutlinedInBorderStrongInDark() = runComposeUiTest { assertFieldOutlined(dark = true) }
 
+  @HeavyUi
   @Test
   fun groupedMenusPlaceOneDividerBetweenNonEmptyGroupsAndSkipEmptyOnes() = runComposeUiTest {
     showInTheme(dark = false) {
@@ -91,12 +96,15 @@ class GlorianaMenusTest {
     assertEquals(DividerSpace, third.top - second.bottom)
   }
 
+  @HeavyScreenshot
   @Test
   fun aDangerMenuItemDrawsInDangerTextInLight() = runComposeUiTest { assertDangerColored(dark = false) }
 
+  @HeavyScreenshot
   @Test
   fun aDangerMenuItemDrawsInDangerTextInDark() = runComposeUiTest { assertDangerColored(dark = true) }
 
+  @HeavyUi
   @Test
   fun aMenuAnchoredAtEitherWindowEdgeKeepsTheGutterOnCompactAndExpanded() {
     assertHorizontalEdgeGutter(windowWidth = 412, expectedGutter = 16.dp, anchorX = 0.dp)
@@ -105,12 +113,14 @@ class GlorianaMenusTest {
     assertHorizontalEdgeGutter(windowWidth = 900, expectedGutter = 20.dp, anchorX = 900.dp)
   }
 
+  @HeavyUi
   @Test
   fun aMenuAnchoredAtTopOrBottomKeepsTheVerticalMargin() {
     assertVerticalEdgeMargin(windowHeight = 600, anchorY = 0.dp)
     assertVerticalEdgeMargin(windowHeight = 600, anchorY = 600.dp)
   }
 
+  @HeavyUi
   @Test
   fun aTallMenuCapsItsHeightBetweenVerticalMarginsAndScrolls() = runDesktopComposeUiTest(width = 412, height = 300) {
     val items = (1..12).map { MenuItem("Action $it", Res.drawable.ic_add_20, {}) }
@@ -133,6 +143,7 @@ class GlorianaMenusTest {
     )
   }
 
+  @HeavyUi
   @Test
   fun aMenuInANarrowWindowCapsItsWidthToTheWindowLessBothGutters() =
     runDesktopComposeUiTest(width = 260, height = 500) {
@@ -279,6 +290,7 @@ class GlorianaMenusTest {
     assertEquals(TransformOrigin(0.5f, 0f), provider.transformOrigin)
   }
 
+  @HeavyUi
   @Test
   fun closingAMenuAnimatesOutThroughDropdownMenuPopupBeforeLeavingComposition() = runComposeUiTest {
     var expanded by mutableStateOf(true)
@@ -300,6 +312,7 @@ class GlorianaMenusTest {
     onNode(hasText(ITEM) and hasClickAction()).assertDoesNotExist()
   }
 
+  @HeavyUi
   @Test
   fun aTallMenuRespectsSimulatedSafeAreaInsetsAndScrollsInsideThem() =
     runDesktopComposeUiTest(width = 412, height = 400) {

@@ -9,6 +9,7 @@ import androidx.compose.ui.test.v2.runComposeUiTest
 import dev.marzahn.gloriana.logic.connection.api.ModelApiError
 import dev.marzahn.gloriana.logic.generation.ReplyFailure
 import dev.marzahn.gloriana.logic.keys.SealedSecret
+import dev.marzahn.gloriana.logic.testing.HeavyUi
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.open_connection
 import dev.marzahn.gloriana.ui.resources.retry
@@ -22,6 +23,7 @@ import kotlin.test.assertEquals
 import kotlin.uuid.Uuid
 
 @OptIn(ExperimentalTestApi::class)
+@HeavyUi
 class ImproveWritingFailedNoteTest {
   @Test
   fun showsRetryOpenConnectionAndSeeTheLogAndFiresEachAction() = runComposeUiTest {

@@ -18,6 +18,7 @@ import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.height
+import dev.marzahn.gloriana.logic.testing.HeavyScreenshot
 import dev.marzahn.gloriana.logic.testing.HeavyUi
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.ic_hub
@@ -36,7 +37,6 @@ private val Phone = 400.dp
 private val Desktop = 1280.dp
 
 @OptIn(ExperimentalTestApi::class)
-@HeavyUi
 class DetailPageTest {
   private fun ComposeUiTest.page(
     width: Dp,
@@ -53,6 +53,7 @@ class DetailPageTest {
 
   private fun ComposeUiTest.count(text: String) = onAllNodesWithText(text).fetchSemanticsNodes().size
 
+  @HeavyUi
   @Test
   fun theBackButtonShowsBelowTheWorkbench() = runComposeUiTest {
     page(Phone, BackButtonShown.BelowTheWorkbench)
@@ -60,6 +61,7 @@ class DetailPageTest {
     assertEquals(1, count("All Presets"))
   }
 
+  @HeavyUi
   @Test
   fun theWorkbenchHidesTheBackButtonUnlessThePageAsksForItOnEveryWidth() {
     runComposeUiTest {
@@ -72,6 +74,7 @@ class DetailPageTest {
     }
   }
 
+  @HeavyUi
   @Test
   fun onTheWorkbenchAPageWithAnExitShowsItBesideTheBackButtonAskedForOnEveryWidth() = runComposeUiTest {
     var exited = false
@@ -82,6 +85,7 @@ class DetailPageTest {
     assertTrue(exited)
   }
 
+  @HeavyUi
   @Test
   fun aLongBackLabelEllipsizesBeforeTheExitButton() = runComposeUiTest {
     val longLabel = "A very long back destination title that would otherwise reach the exit button"
@@ -97,6 +101,7 @@ class DetailPageTest {
     assertTrue(back.right <= exit.left, "back ended at ${back.right}, exit started at ${exit.left}")
   }
 
+  @HeavyUi
   @Test
   fun theContentSitsOnTheScreenGutterOfItsWidthClass() {
     listOf(Phone to 16.dp, Desktop to 20.dp).forEach { (width, gutter) ->
@@ -108,6 +113,7 @@ class DetailPageTest {
     }
   }
 
+  @HeavyUi
   @Test
   fun theKeyboardInsetShrinksTheScrolledAreaSoAFocusedFieldScrollsAboveIt() = runComposeUiTest {
     val inspecting = isDebugInspectorInfoEnabled
@@ -122,6 +128,7 @@ class DetailPageTest {
     }
   }
 
+  @HeavyScreenshot
   @Test
   fun theBackArrowGlyphSitsOnTheGutter() = runComposeUiTest {
     page(Phone, BackButtonShown.BelowTheWorkbench)
@@ -129,6 +136,7 @@ class DetailPageTest {
     assertOn(16.dp, inkOf(hasText("All Presets") and hasClickAction()).start, "back arrow ink start")
   }
 
+  @HeavyUi
   @Test
   fun tappingTheBackLabelGoesBack() = runComposeUiTest {
     var wentBack = false
@@ -141,6 +149,7 @@ class DetailPageTest {
     assertTrue(wentBack)
   }
 
+  @HeavyUi
   @Test
   fun anUnnamedPageShowsItsPlaceholder() = runComposeUiTest {
     page(Phone, BackButtonShown.BelowTheWorkbench) {
@@ -151,6 +160,7 @@ class DetailPageTest {
     assertEquals(1, count("New Connection"))
   }
 
+  @HeavyUi
   @Test
   fun aSavingPageReadsSavingAndCantSaveAgain() = runComposeUiTest {
     page(Phone, BackButtonShown.BelowTheWorkbench) { SaveButton(saving = true, enabled = false, onSave = {}) }
@@ -158,6 +168,7 @@ class DetailPageTest {
     onNodeWithText(runBlocking { getString(Res.string.saving) }).assertIsNotEnabled()
   }
 
+  @HeavyUi
   @Test
   fun aTilelessHeaderAlignsItsTitleWithTheGutter() = runComposeUiTest {
     page(Phone, BackButtonShown.BelowTheWorkbench) {

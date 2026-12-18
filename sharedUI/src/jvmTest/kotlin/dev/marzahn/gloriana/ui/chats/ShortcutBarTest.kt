@@ -62,6 +62,7 @@ import androidx.compose.ui.unit.width
 import dev.marzahn.gloriana.logic.shortcuts.ShortcutButton
 import dev.marzahn.gloriana.logic.shortcuts.ShortcutFields
 import dev.marzahn.gloriana.logic.shortcuts.insertableMacros
+import dev.marzahn.gloriana.logic.testing.HeavyScreenshot
 import dev.marzahn.gloriana.logic.testing.HeavyUi
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.composer_hint_send
@@ -209,6 +210,7 @@ class ShortcutBarTest {
     onNode(hasText(label)).assertIsDisplayed()
   }
 
+  @HeavyUi
   @Test
   fun impersonateIsDisabledWhileAReplyIsBeingWritten() = runComposeUiTest {
     val label = runBlocking { getString(Res.string.impersonate_button) }
@@ -222,6 +224,7 @@ class ShortcutBarTest {
     onNode(hasText(blockedTooltip)).assertIsDisplayed()
   }
 
+  @HeavyUi
   @Test
   fun onTouchWithoutKeyHintsTheBarSitsFlushBelowTheFieldAndAboveTheBottomInset() = runComposeUiTest {
     val keyboard = 240.dp
@@ -480,7 +483,7 @@ class ShortcutBarTest {
     assertTrue(onNode(spoken(many.first())).getBoundsInRoot().left < before)
   }
 
-  @HeavyUi
+  @HeavyScreenshot
   @Test
   fun atItsStartTheBarFadesOnlyTheEndWhereMoreLies() = runComposeUiTest {
     show(TextFieldState(), shortcuts = many())
@@ -489,7 +492,7 @@ class ShortcutBarTest {
     assertSharp(Edge.Start)
   }
 
-  @HeavyUi
+  @HeavyScreenshot
   @Test
   fun scrolledToItsEndTheBarFadesOnlyTheStart() = runComposeUiTest {
     val shortcuts = many()
@@ -502,7 +505,7 @@ class ShortcutBarTest {
     assertSharp(Edge.End)
   }
 
-  @HeavyUi
+  @HeavyScreenshot
   @Test
   fun inTheMiddleTheBarFadesBothEdges() = runComposeUiTest {
     val shortcuts = many()
@@ -518,7 +521,7 @@ class ShortcutBarTest {
     assertFaded(Edge.End)
   }
 
-  @HeavyUi
+  @HeavyScreenshot
   @Test
   fun rightToLeftScrolledToItsEndTheBarFadesOnlyItsRightEdge() = runComposeUiTest {
     val shortcuts = many()
@@ -561,7 +564,7 @@ class ShortcutBarTest {
     }
   }
 
-  @HeavyUi
+  @HeavyScreenshot
   @Test
   fun theLastButtonReachedByKeyboardSitsAtTheEndWithNoFade() = runComposeUiTest {
     val shortcuts = many()
@@ -575,6 +578,7 @@ class ShortcutBarTest {
     assertSharp(Edge.End)
   }
 
+  @HeavyUi
   @Test
   fun theBarSpacesIconButtonsAndDividerPerSpecWithFullTouchTargetsOnCompact() = runComposeUiTest {
     val second = ShortcutButton(Uuid.random(), ShortcutFields("Whisper", "(whispers) "))
@@ -630,6 +634,7 @@ class ShortcutBarTest {
     onNode(hasText(runBlocking { getPluralString(Res.plurals.macro_picker_search, count, count) })).assertExists()
   }
 
+  @HeavyUi
   @Test
   fun onExpandedTheBarStartsOnTheExpandedGutterWithSameButtonSpacing() = runComposeUiTest {
     show(TextFieldState(), shortcuts = listOf(sceneBreak), width = Desktop)
@@ -671,7 +676,7 @@ class ShortcutBarTest {
     assertEquals(bar().getBoundsInRoot().left + EdgeFadeWidth, target.getBoundsInRoot().left)
   }
 
-  @HeavyUi
+  @HeavyScreenshot
   @Test
   fun withReducedMotionAFadeShowsAtOnce() = runComposeUiTest {
     show(TextFieldState(), shortcuts = many(), reducedMotion = true)
@@ -756,6 +761,7 @@ class ShortcutBarTest {
     waitForIdle()
   }
 
+  @HeavyUi
   @Test
   fun improveWritingButtonTracksDraftAndDisablesMacrosAndShortcutsWhileRunning() = runComposeUiTest {
     val draft = TextFieldState("   ")
@@ -772,6 +778,7 @@ class ShortcutBarTest {
     assertEquals(1, taps.improveWriting)
   }
 
+  @HeavyUi
   @Test
   fun whileImproveWritingRunsMacrosAndShortcutButtonsShowTheirDisabledReason() = runComposeUiTest {
     val draft = TextFieldState("streaming...")
