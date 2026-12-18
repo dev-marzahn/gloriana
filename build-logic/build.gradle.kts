@@ -53,9 +53,18 @@ sourceSets.main {
 val heavyTestsSource = layout.projectDirectory.file("../logicTesting/src/main/kotlin/dev/marzahn/gloriana/logic/testing/HeavyTests.kt").asFile
 val rootLocalProperties = layout.projectDirectory.file("../local.properties").asFile
 
+val buildSlotTestForks = providers.environmentVariable("BUILD_SLOT_CPUS")
+  .map { raw ->
+    val cpus = raw.trim().toIntOrNull()
+    require(cpus != null && cpus > 0) { "BUILD_SLOT_CPUS must be a positive integer, got '$raw'" }
+    (cpus + 1) / 2
+  }
+  .orElse(1)
+
 tasks.test {
   useJUnitPlatform()
   maxHeapSize = libs.versions.test.max.heap.get()
+  maxParallelForks = buildSlotTestForks.get()
   inputs.file(heavyTestsSource).withPropertyName("heavyTestsSource").withPathSensitivity(PathSensitivity.RELATIVE)
   systemProperty("test.kotlin.version", libs.versions.kotlin.get())
   systemProperty("test.kotlinx.serialization.version", libs.versions.kotlinx.serialization.get())

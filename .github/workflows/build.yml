@@ -14,11 +14,13 @@ jobs:
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    env:
+      BUILD_SLOT_CPUS: 4
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
       - uses: ./.github/actions/setup
-      - name: Check
-        run: ./gradlew fastCheck
+      - name: Check and package
+        run: ./gradlew fastCheck :androidApp:assembleDebug :desktopApp:createDistributable
       - name: Report the skipped tests
         if: always()
         run: |
@@ -27,7 +29,3 @@ jobs:
           count=$(printf '%s' "$skipped" | grep -c . || true)
           { echo "### $count skipped tests"; echo "$skipped"; } >> "$GITHUB_STEP_SUMMARY"
           if [ "$count" -gt 0 ]; then echo "::warning title=Skipped tests::$count tests were skipped"; fi
-      - name: Build the Android debug app
-        run: ./gradlew :androidApp:assembleDebug
-      - name: Build the desktop app
-        run: ./gradlew :desktopApp:createDistributable
