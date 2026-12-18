@@ -1,3 +1,4 @@
+import org.gradle.testkit.runner.BuildResult
 import org.gradle.testkit.runner.GradleRunner
 import org.gradle.testkit.runner.TaskOutcome
 import org.junit.jupiter.api.BeforeAll
@@ -12,62 +13,15 @@ import kotlin.test.assertTrue
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 class TestTiersPluginTest {
   private lateinit var projectDir: File
+  private lateinit var tiersResult: BuildResult
 
   @BeforeAll
   fun setUpFixture(@TempDir tempDir: File) {
-    val kotlinVersion = requireNotNull(System.getProperty("test.kotlin.version"))
-    val junitVersion = requireNotNull(System.getProperty("test.junit.version"))
-    val testMaxHeap = requireNotNull(System.getProperty("test.max.heap"))
-    val androidCompileSdk = requireNotNull(System.getProperty("test.android.compile.sdk"))
-    val androidMinSdk = requireNotNull(System.getProperty("test.android.min.sdk"))
-    val androidTargetSdk = requireNotNull(System.getProperty("test.android.target.sdk"))
-
     projectDir = File(tempDir, "tiers-fixture").apply { mkdirs() }
-    System.getProperty("test.local.properties")?.let(::File)?.takeIf { it.isFile }?.let {
-      it.copyTo(File(projectDir, "local.properties"), overwrite = true)
-    }
-    File(projectDir, "gradle").mkdirs()
-    File(projectDir, "gradle/libs.versions.toml").writeText(
-      """
-      [versions]
-      android-compileSdk = "$androidCompileSdk"
-      android-minSdk = "$androidMinSdk"
-      android-targetSdk = "$androidTargetSdk"
-      kotlin = "$kotlinVersion"
-      junit = "$junitVersion"
-      test-max-heap = "$testMaxHeap"
-
-      [libraries]
-      kotlin-stdlib = { module = "org.jetbrains.kotlin:kotlin-stdlib", version.ref = "kotlin" }
-      kotlin-test-junit5 = { module = "org.jetbrains.kotlin:kotlin-test-junit5", version.ref = "kotlin" }
-      junit-bom = { module = "org.junit:junit-bom", version.ref = "junit" }
-      junit-platform-launcher = { module = "org.junit.platform:junit-platform-launcher" }
-      """.trimIndent(),
-    )
-
-    File(projectDir, "settings.gradle.kts").writeText(
-      """
-      rootProject.name = "tiers-fixture"
-
-      dependencyResolutionManagement {
-        repositoriesMode = RepositoriesMode.FAIL_ON_PROJECT_REPOS
-        repositories {
-          google()
-          mavenCentral()
-        }
-      }
-      include(":mixed")
-      include(":fastOnly")
-      include(":kmpMixed")
-      """.trimIndent(),
-    )
-
-    File(projectDir, "build.gradle.kts").writeText(
-      """
-      plugins {
-        base
-      }
-      """.trimIndent(),
+    writeFixtureBase(
+      dir = projectDir,
+      rootName = "tiers-fixture",
+      includes = listOf(":mixed", ":fastOnly", ":kmpMixed"),
     )
 
     val mixedDir = File(projectDir, "mixed").apply { mkdirs() }
@@ -190,6 +144,17 @@ class TestTiersPluginTest {
         """.trimIndent(),
       )
     }
+
+    tiersResult = runGradle(
+      projectDir,
+      ":mixed:fastCheck",
+      ":kmpMixed:fastTest",
+      ":mixed:heavyTest",
+      ":fastOnly:heavyTest",
+      ":kmpMixed:heavyTest",
+      ":mixed:check",
+      ":kmpMixed:jvmTest",
+    )
   }
 
   @Test
@@ -207,10 +172,9 @@ class TestTiersPluginTest {
 
   @Test
   fun fastCheckRunsOnlyFastTestsAndExcludesHeavy() {
-    val result = runGradle(":mixed:fastCheck", ":kmpMixed:fastTest", "--rerun-tasks")
-    assertEquals(TaskOutcome.SUCCESS, result.task(":mixed:fastTest")?.outcome)
-    assertEquals(TaskOutcome.SUCCESS, result.task(":mixed:fastCheck")?.outcome)
-    assertEquals(TaskOutcome.SUCCESS, result.task(":kmpMixed:fastTest")?.outcome)
+    assertEquals(TaskOutcome.SUCCESS, tiersResult.task(":mixed:fastTest")?.outcome)
+    assertEquals(TaskOutcome.SUCCESS, tiersResult.task(":mixed:fastCheck")?.outcome)
+    assertEquals(TaskOutcome.SUCCESS, tiersResult.task(":kmpMixed:fastTest")?.outcome)
 
     val reports = File(projectDir, "mixed/build/test-results/fastTest").listFiles()?.map { it.name }.orEmpty()
     assertTrue(reports.any { it.contains("FastSampleTest") }, "Expected FastSampleTest in $reports")
@@ -223,10 +187,9 @@ class TestTiersPluginTest {
 
   @Test
   fun heavyTestRunsOnlyHeavyTestsAndSucceedsWhenModuleHasNone() {
-    val result = runGradle(":mixed:heavyTest", ":fastOnly:heavyTest", ":kmpMixed:heavyTest", "--rerun-tasks")
-    assertEquals(TaskOutcome.SUCCESS, result.task(":mixed:heavyTest")?.outcome)
-    assertEquals(TaskOutcome.SUCCESS, result.task(":fastOnly:heavyTest")?.outcome)
-    assertEquals(TaskOutcome.SUCCESS, result.task(":kmpMixed:heavyTest")?.outcome)
+    assertEquals(TaskOutcome.SUCCESS, tiersResult.task(":mixed:heavyTest")?.outcome)
+    assertEquals(TaskOutcome.SUCCESS, tiersResult.task(":fastOnly:heavyTest")?.outcome)
+    assertEquals(TaskOutcome.SUCCESS, tiersResult.task(":kmpMixed:heavyTest")?.outcome)
 
     val reports = File(projectDir, "mixed/build/test-results/heavyTest").listFiles()?.map { it.name }.orEmpty()
     assertTrue(reports.any { it.contains("HeavySampleTest") }, "Expected HeavySampleTest in $reports")
@@ -239,9 +202,8 @@ class TestTiersPluginTest {
 
   @Test
   fun checkRunsBothFastAndHeavyTests() {
-    val result = runGradle(":mixed:check", ":kmpMixed:jvmTest", "--rerun-tasks")
-    assertEquals(TaskOutcome.SUCCESS, result.task(":mixed:test")?.outcome)
-    assertEquals(TaskOutcome.SUCCESS, result.task(":kmpMixed:jvmTest")?.outcome)
+    assertEquals(TaskOutcome.SUCCESS, tiersResult.task(":mixed:test")?.outcome)
+    assertEquals(TaskOutcome.SUCCESS, tiersResult.task(":kmpMixed:jvmTest")?.outcome)
 
     val reports = File(projectDir, "mixed/build/test-results/test").listFiles()?.map { it.name }.orEmpty()
     assertTrue(reports.any { it.contains("FastSampleTest") }, "Expected FastSampleTest in $reports")
@@ -254,55 +216,12 @@ class TestTiersPluginTest {
 
   @Test
   fun androidAppFastCheckCompilesDebugWithoutRelease(@TempDir androidFixtureDir: File) {
-    val kotlinVersion = requireNotNull(System.getProperty("test.kotlin.version"))
-    val junitVersion = requireNotNull(System.getProperty("test.junit.version"))
-    val testMaxHeap = requireNotNull(System.getProperty("test.max.heap"))
-    val androidCompileSdk = requireNotNull(System.getProperty("test.android.compile.sdk"))
-    val androidMinSdk = requireNotNull(System.getProperty("test.android.min.sdk"))
-    val androidTargetSdk = requireNotNull(System.getProperty("test.android.target.sdk"))
-    val orchestratorVersion = requireNotNull(System.getProperty("test.androidx.test.orchestrator"))
-    val servicesVersion = requireNotNull(System.getProperty("test.androidx.test.services"))
-
-    System.getProperty("test.local.properties")?.let(::File)?.takeIf { it.isFile }?.let {
-      it.copyTo(File(androidFixtureDir, "local.properties"), overwrite = true)
-    }
-    File(androidFixtureDir, "gradle").mkdirs()
-    File(androidFixtureDir, "gradle/libs.versions.toml").writeText(
-      """
-      [versions]
-      android-compileSdk = "$androidCompileSdk"
-      android-minSdk = "$androidMinSdk"
-      android-targetSdk = "$androidTargetSdk"
-      androidx-test-orchestrator = "$orchestratorVersion"
-      androidx-test-services = "$servicesVersion"
-      kotlin = "$kotlinVersion"
-      junit = "$junitVersion"
-      test-max-heap = "$testMaxHeap"
-
-      [libraries]
-      kotlin-stdlib = { module = "org.jetbrains.kotlin:kotlin-stdlib", version.ref = "kotlin" }
-      kotlin-test-junit5 = { module = "org.jetbrains.kotlin:kotlin-test-junit5", version.ref = "kotlin" }
-      junit-bom = { module = "org.junit:junit-bom", version.ref = "junit" }
-      junit-platform-launcher = { module = "org.junit.platform:junit-platform-launcher" }
-      androidx-test-orchestrator = { module = "androidx.test:orchestrator", version.ref = "androidx-test-orchestrator" }
-      androidx-test-services = { module = "androidx.test.services:test-services", version.ref = "androidx-test-services" }
-      """.trimIndent(),
+    writeFixtureBase(
+      dir = androidFixtureDir,
+      rootName = "android-app-tiers-fixture",
+      includes = listOf(":app"),
+      includeAndroidTestLibs = true,
     )
-    File(androidFixtureDir, "settings.gradle.kts").writeText(
-      """
-      rootProject.name = "android-app-tiers-fixture"
-
-      dependencyResolutionManagement {
-        repositoriesMode = RepositoriesMode.FAIL_ON_PROJECT_REPOS
-        repositories {
-          google()
-          mavenCentral()
-        }
-      }
-      include(":app")
-      """.trimIndent(),
-    )
-    File(androidFixtureDir, "build.gradle.kts").writeText("plugins { base }\n")
     val appDir = File(androidFixtureDir, "app").apply { mkdirs() }
     File(appDir, "build.gradle.kts").writeText(
       """
@@ -316,11 +235,7 @@ class TestTiersPluginTest {
       """.trimIndent(),
     )
 
-    val result = GradleRunner.create()
-      .withProjectDir(androidFixtureDir)
-      .withPluginClasspath()
-      .withArguments(":app:fastCheck", "--dry-run")
-      .build()
+    val result = runGradle(androidFixtureDir, ":app:fastCheck", "--dry-run")
 
     val scheduledTasks = result.output.lineSequence()
       .map { it.trim() }
@@ -339,9 +254,84 @@ class TestTiersPluginTest {
     )
   }
 
-  private fun runGradle(vararg args: String) =
+  private fun writeFixtureBase(
+    dir: File,
+    rootName: String,
+    includes: List<String>,
+    includeAndroidTestLibs: Boolean = false,
+  ) {
+    val kotlinVersion = requireNotNull(System.getProperty("test.kotlin.version"))
+    val junitVersion = requireNotNull(System.getProperty("test.junit.version"))
+    val testMaxHeap = requireNotNull(System.getProperty("test.max.heap"))
+    val androidCompileSdk = requireNotNull(System.getProperty("test.android.compile.sdk"))
+    val androidMinSdk = requireNotNull(System.getProperty("test.android.min.sdk"))
+    val androidTargetSdk = requireNotNull(System.getProperty("test.android.target.sdk"))
+
+    System.getProperty("test.local.properties")?.let(::File)?.takeIf { it.isFile }?.let {
+      it.copyTo(File(dir, "local.properties"), overwrite = true)
+    }
+    File(dir, "gradle").mkdirs()
+
+    val extraVersions = if (includeAndroidTestLibs) {
+      val orchestratorVersion = requireNotNull(System.getProperty("test.androidx.test.orchestrator"))
+      val servicesVersion = requireNotNull(System.getProperty("test.androidx.test.services"))
+      """
+      androidx-test-orchestrator = "$orchestratorVersion"
+      androidx-test-services = "$servicesVersion"
+      """.trimIndent()
+    } else {
+      ""
+    }
+    val extraLibraries = if (includeAndroidTestLibs) {
+      """
+      androidx-test-orchestrator = { module = "androidx.test:orchestrator", version.ref = "androidx-test-orchestrator" }
+      androidx-test-services = { module = "androidx.test.services:test-services", version.ref = "androidx-test-services" }
+      """.trimIndent()
+    } else {
+      ""
+    }
+
+    File(dir, "gradle/libs.versions.toml").writeText(
+      """
+      [versions]
+      android-compileSdk = "$androidCompileSdk"
+      android-minSdk = "$androidMinSdk"
+      android-targetSdk = "$androidTargetSdk"
+      kotlin = "$kotlinVersion"
+      junit = "$junitVersion"
+      test-max-heap = "$testMaxHeap"
+      $extraVersions
+
+      [libraries]
+      kotlin-stdlib = { module = "org.jetbrains.kotlin:kotlin-stdlib", version.ref = "kotlin" }
+      kotlin-test-junit5 = { module = "org.jetbrains.kotlin:kotlin-test-junit5", version.ref = "kotlin" }
+      junit-bom = { module = "org.junit:junit-bom", version.ref = "junit" }
+      junit-platform-launcher = { module = "org.junit.platform:junit-platform-launcher" }
+      $extraLibraries
+      """.trimIndent(),
+    )
+
+    val includeLines = includes.joinToString("\n") { """include("$it")""" }
+    File(dir, "settings.gradle.kts").writeText(
+      """
+      rootProject.name = "$rootName"
+
+      dependencyResolutionManagement {
+        repositoriesMode = RepositoriesMode.FAIL_ON_PROJECT_REPOS
+        repositories {
+          google()
+          mavenCentral()
+        }
+      }
+      $includeLines
+      """.trimIndent(),
+    )
+    File(dir, "build.gradle.kts").writeText("plugins { base }\n")
+  }
+
+  private fun runGradle(dir: File, vararg args: String) =
     GradleRunner.create()
-      .withProjectDir(projectDir)
+      .withProjectDir(dir)
       .withPluginClasspath()
       .withArguments(*args)
       .build()
