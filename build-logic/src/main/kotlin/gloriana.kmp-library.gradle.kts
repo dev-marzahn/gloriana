@@ -13,7 +13,7 @@ lint {
   failOnWarningsInShippedCode()
 }
 
-tasks.named { it.startsWith("lint") && ("Jvm" in it || "AndroidDeviceTest" in it) }.configureEach {
+tasks.named { it.startsWith("lint") && "Jvm" in it }.configureEach {
   enabled = false
 }
 

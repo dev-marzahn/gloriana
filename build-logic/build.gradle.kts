@@ -28,19 +28,24 @@ dependencies {
 
 val heavyTestsSource = layout.projectDirectory.file("../logicTesting/src/main/kotlin/dev/marzahn/gloriana/logic/testing/HeavyTests.kt").asFile
 val rootLocalProperties = layout.projectDirectory.file("../local.properties").asFile
+val buildLogicBuildScript = layout.projectDirectory.file("build.gradle.kts").asFile
 
+val buildSlotDefaultCpus = 2
 val buildSlotTestForks = providers.environmentVariable("BUILD_SLOT_CPUS")
   .map { raw ->
     val cpus = raw.trim().toIntOrNull()
     require(cpus != null && cpus > 0) { "BUILD_SLOT_CPUS must be a positive integer, got '$raw'" }
-    (cpus + 1) / 2
+    cpus
   }
-  .orElse(1)
+  .orElse(buildSlotDefaultCpus)
+  .map { cpus -> (cpus + 1) / 2 }
+
 tasks.test {
   useJUnitPlatform()
   maxHeapSize = libs.versions.test.max.heap.get()
   maxParallelForks = buildSlotTestForks.get()
   inputs.file(heavyTestsSource).withPropertyName("heavyTestsSource").withPathSensitivity(PathSensitivity.RELATIVE)
+  inputs.file(buildLogicBuildScript).withPropertyName("buildLogicBuildScript").withPathSensitivity(PathSensitivity.RELATIVE)
   systemProperty("test.kotlin.version", libs.versions.kotlin.get())
   systemProperty("test.junit.version", libs.versions.junit.get())
   systemProperty("test.max.heap", libs.versions.test.max.heap.get())
@@ -48,6 +53,7 @@ tasks.test {
   systemProperty("test.android.min.sdk", libs.versions.android.minSdk.get())
   systemProperty("test.android.target.sdk", libs.versions.android.targetSdk.get())
   systemProperty("test.heavy.tests.source", heavyTestsSource.absolutePath)
+  systemProperty("test.build.logic.script", buildLogicBuildScript.absolutePath)
   if (rootLocalProperties.isFile) {
     systemProperty("test.local.properties", rootLocalProperties.absolutePath)
   }
