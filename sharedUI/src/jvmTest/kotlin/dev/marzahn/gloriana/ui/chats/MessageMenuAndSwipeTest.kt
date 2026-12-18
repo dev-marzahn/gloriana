@@ -85,7 +85,8 @@ class MessageMenuAndSwipeTest {
     byUser = false,
     text = "Mira looks up.",
     look = MessageLook.Complete,
-    swipes = SwipePlace(2, 3, onLatest = true),
+    swipe = ShownSwipe(index = 1, count = 3),
+    swipeControl = SwipeControlMode.SwitchOrNew,
   )
 
   private class Screen(messages: List<ShownMessage>) {
@@ -261,21 +262,27 @@ class MessageMenuAndSwipeTest {
     assertFalse(pixelsMatch(addPixels, chevronEnabled))
 
     runComposeUiTest {
-      val onlyOne = reply.copy(swipes = SwipePlace(1, 1, onLatest = true))
+      val onlyOne = reply.copy(swipe = ShownSwipe(index = 0, count = 1))
       val screen = show(listOf(greeting, sent, onlyOne))
       val newSwipePixels = onNodeWithContentDescription(text(Res.string.swipe_new)).captureToImage().toPixelMap()
       assertTrue(pixelsMatch(addPixels, newSwipePixels), "1/1 New Swipe button did not draw ic_add")
 
-      screen.messages = listOf(greeting, sent, reply.copy(swipes = SwipePlace(2, 3, onLatest = true)))
+      screen.messages = listOf(greeting, sent, reply.copy(swipe = ShownSwipe(index = 1, count = 3)))
       waitForIdle()
       val nextPixels = onNodeWithContentDescription(text(Res.string.swipe_next)).captureToImage().toPixelMap()
       assertTrue(pixelsMatch(chevronEnabled, nextPixels), "2/3 Next Swipe button did not draw ic_chevron_right")
 
-      val olderLast = reply.copy(swipes = SwipePlace(3, 3, onLatest = false))
-      screen.messages = listOf(greeting, olderLast, sent)
+      val greetingLast = greeting.copy(
+        swipe = ShownSwipe(index = 2, count = 3),
+        swipeControl = SwipeControlMode.SwitchOnly,
+      )
+      screen.messages = listOf(greetingLast)
       waitForIdle()
-      val olderNextPixels = onNodeWithContentDescription(text(Res.string.swipe_next)).captureToImage().toPixelMap()
-      assertTrue(pixelsMatch(chevronDisabled, olderNextPixels), "older 3/3 Next button did not draw ic_chevron_right")
+      val greetingNextPixels = onNodeWithContentDescription(text(Res.string.swipe_next)).captureToImage().toPixelMap()
+      assertTrue(
+        pixelsMatch(chevronDisabled, greetingNextPixels),
+        "greeting 3/3 Next button did not draw ic_chevron_right",
+      )
     }
   }
 

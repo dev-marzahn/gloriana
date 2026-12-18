@@ -101,7 +101,6 @@
     <string name="continuing">Continuing</string>
 
     <string name="impersonate_button">Write for me</string>
-    <string name="impersonate_label">Write my next message as %1$s</string>
     <string name="impersonate_placeholder">Writing as %1$s…</string>
 
     <plurals name="messages_recalled">

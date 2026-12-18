@@ -154,7 +154,7 @@ private fun MessageColumn(
 ) {
   val editing = context.work.editing?.takeIf { it.id == message.id }
   val acting = context.work.selection == null && editing == null
-  val moves = message.swipes?.let { SwipeMoves(message, it, context, switchable = acting) }
+  val moves = message.swipeControl?.let { SwipeMoves(message, it, context, switchable = acting) }
   var menuAt by remember { mutableStateOf<MenuPlace?>(null) }
   val rendered = rememberRenderedMessage(message, context)
   val drawnTier = (rendered as? RenderedMessage.Rendered)?.tier
@@ -182,7 +182,7 @@ private fun MessageColumn(
         MessageBubble(message, rendered, context, selected, editing, gestures)
       }
       if (acting && !message.byUser) {
-        ReplyFooter(message.swipes, moves, menu, showMore = message.id == context.latestCharacterMessageId)
+        ReplyFooter(moves, menu, showMore = message.id == context.latestCharacterMessageId)
       }
     }
     UnderMessage(message, context, menu, end)

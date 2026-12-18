@@ -60,14 +60,13 @@ import dev.marzahn.gloriana.logic.shortcuts.ShortcutFields
 import dev.marzahn.gloriana.logic.shortcuts.insertableMacros
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.composer_hint_send
-import dev.marzahn.gloriana.ui.resources.impersonate_label
+import dev.marzahn.gloriana.ui.resources.impersonate_button
 import dev.marzahn.gloriana.ui.resources.macro_picker_search
+import dev.marzahn.gloriana.ui.resources.message_not_while_reply
 import dev.marzahn.gloriana.ui.resources.shortcut_add
 import dev.marzahn.gloriana.ui.resources.shortcut_insert_macro
 import dev.marzahn.gloriana.ui.resources.shortcut_insert_spoken
 import dev.marzahn.gloriana.ui.testing.WithoutSystemBars
-import dev.marzahn.gloriana.ui.testing.hasInkInXRange
-import dev.marzahn.gloriana.ui.testing.hasUnheardCopy
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import dev.marzahn.gloriana.ui.theme.WidthClass
 import kotlinx.coroutines.flow.emptyFlow
@@ -171,37 +170,38 @@ class ShortcutBarTest {
   }
 
   @Test
-  fun onCompactImpersonateShowsItsWriteForMeLabelBeforeAnyTap() = runComposeUiTest {
+  fun impersonateShowsOnlyInkPenWithWriteForMeDescriptionAndNoVisibleLabel() = runComposeUiTest {
     val taps = Taps()
-    val spoken = runBlocking { getString(Res.string.impersonate_label, "Ash") }
+    val label = runBlocking { getString(Res.string.impersonate_button) }
     show(TextFieldState(), width = Phone, taps = taps)
 
-    val button = onNode(hasContentDescription(spoken) and hasClickAction())
+    val button = onNode(hasContentDescription(label) and hasClickAction())
     button.assertIsDisplayed()
     button.assertIsEnabled()
-    button.assert(hasUnheardCopy("Write for me"))
-
-    val label = onNode(hasUnheardCopy("Write for me"), useUnmergedTree = true)
-    label.assertIsDisplayed()
-    val buttonBounds = button.getBoundsInRoot()
-    val labelBounds = label.getBoundsInRoot()
-    val afterLabelPx = with(density) { (labelBounds.right - buttonBounds.left).roundToPx() }
-    val pixels = button.captureToImage().toPixelMap()
-    assertTrue(
-      afterLabelPx < pixels.width && pixels.hasInkInXRange(afterLabelPx until pixels.width),
-      "expected trailing ink_pen icon after 'Write for me' label on compact",
-    )
+    onNode(hasText(label), useUnmergedTree = true).assertDoesNotExist()
+    val bounds = button.getBoundsInRoot()
+    assertEquals(ShortcutControlSize, bounds.right - bounds.left)
+    assertEquals(ShortcutControlSize, bounds.bottom - bounds.top)
 
     button.performClick()
     assertEquals(1, taps.impersonated)
+
+    button.performMouseInput { enter(center) }
+    waitForIdle()
+    onNode(hasText(label)).assertIsDisplayed()
   }
 
   @Test
   fun impersonateIsDisabledWhileAReplyIsBeingWritten() = runComposeUiTest {
-    val spoken = runBlocking { getString(Res.string.impersonate_label, "Ash") }
+    val label = runBlocking { getString(Res.string.impersonate_button) }
+    val blockedTooltip = runBlocking { getString(Res.string.message_not_while_reply) }
     show(TextFieldState(), width = Phone, impersonateState = ImpersonateState.Blocked)
 
-    onNode(hasContentDescription(spoken) and hasClickAction()).assertIsNotEnabled()
+    val button = onNode(hasContentDescription(label) and hasClickAction())
+    button.assertIsNotEnabled()
+    button.performMouseInput { enter(center) }
+    waitForIdle()
+    onNode(hasText(blockedTooltip)).assertIsDisplayed()
   }
 
   @Test

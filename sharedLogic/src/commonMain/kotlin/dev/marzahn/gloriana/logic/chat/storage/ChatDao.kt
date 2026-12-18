@@ -117,7 +117,7 @@ internal interface ChatDao {
   suspend fun lastMessageBefore(chatId: Uuid, position: Long): MessageEntity?
 
   @TypeConverters(ChatConverters::class)
-  @Query("SELECT chatId, position, shownSwipe, role, hidden FROM $MESSAGES_TABLE WHERE id = :id")
+  @Query("SELECT chatId, position, role, hidden FROM $MESSAGES_TABLE WHERE id = :id")
   suspend fun messagePosition(id: Uuid): MessagePositionRow?
 
   @Query(
@@ -345,7 +345,6 @@ internal interface SwipeDraftDao {
 internal data class MessagePositionRow(
   val chatId: Uuid,
   val position: Long,
-  val shownSwipe: Int,
   val role: MessageRole,
   val hidden: Boolean,
 )

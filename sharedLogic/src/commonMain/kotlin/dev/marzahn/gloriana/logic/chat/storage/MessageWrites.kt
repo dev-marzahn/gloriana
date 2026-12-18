@@ -47,11 +47,7 @@ internal class MessageWrites(
   suspend fun showSwipe(messageId: Uuid, swipeIndex: Int): MessageActionResult {
     val result = database.writeTransaction {
       unlessBeingWritten(listOf(listOf(messageId))) {
-        val message = dao.messagePosition(messageId) ?: return@unlessBeingWritten MessageActionResult.Gone
         val changedRows = dao.showSwipe(messageId, swipeIndex, clock.now())
-        if (changedRows > 0 && message.shownSwipe != swipeIndex) {
-          snippets.onMessagesChanged(message.chatId, listOf(message.position))
-        }
         faults.reached(ChatWritePoint.SwipeShown)
         doneIf(changedRows > 0)
       }

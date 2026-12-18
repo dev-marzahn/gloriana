@@ -64,7 +64,6 @@ import dev.marzahn.gloriana.ui.resources.ic_add_20
 import dev.marzahn.gloriana.ui.resources.ic_data_object_20
 import dev.marzahn.gloriana.ui.resources.ic_ink_pen_20
 import dev.marzahn.gloriana.ui.resources.impersonate_button
-import dev.marzahn.gloriana.ui.resources.impersonate_label
 import dev.marzahn.gloriana.ui.resources.message_not_while_reply
 import dev.marzahn.gloriana.ui.resources.shortcut_add
 import dev.marzahn.gloriana.ui.resources.shortcut_insert_macro
@@ -246,22 +245,19 @@ private fun DrawScope.fadeOutTowards(rimX: Float, innerX: Float, amount: Float) 
 
 @Composable
 private fun ImpersonateButton(impersonate: Impersonate, onClick: () -> Unit) {
-  val spoken = stringResource(Res.string.impersonate_label, impersonate.persona)
+  val label = stringResource(Res.string.impersonate_button)
   val tooltip = if (impersonate.state == ImpersonateState.Blocked) {
     stringResource(Res.string.message_not_while_reply)
   } else {
-    spoken
+    label
   }
   GlorianaTooltip(tooltip) {
-    GlorianaButton(
-      stringResource(Res.string.impersonate_button),
+    GlorianaIconButton(
+      Res.drawable.ic_ink_pen_20,
+      label,
       onClick,
-      kind = ButtonKind.Ghost,
-      icon = Res.drawable.ic_ink_pen_20,
-      size = ButtonSize.Small,
       enabled = impersonate.state == ImpersonateState.Ready,
-      spokenLabel = spoken,
-      labelLines = 1,
+      size = ShortcutControlSize,
     )
   }
 }

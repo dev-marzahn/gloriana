@@ -15,12 +15,12 @@ fun shownMessages(
   swipeShownWhenFailed: Int? = null,
   failures: Map<Uuid, HeldFailure> = emptyMap(),
 ): List<ShownMessage> {
-  val latest = stored.lastOrNull()
+  val notStoredYet = live?.takeIf { reply -> stored.none { it.id == reply.messageId } }
+  val latest = if (notStoredYet == null) stored.lastOrNull() else null
   val shown = stored.map { message ->
     val reply = live?.takeIf { it.messageId == message.id }
     message.shownWith(reply, latest = message == latest, swipeShownWhenFailed, failures)
   }
-  val notStoredYet = live?.takeIf { reply -> stored.none { it.id == reply.messageId } }
   return if (notStoredYet == null) shown else shown + notStoredYet.shownAlone()
 }
 
@@ -36,7 +36,8 @@ private fun ChatMessage.shownWith(
     text = shown.text,
     look = shown.end.look(failures[shown.id]),
     hidden = hidden,
-    swipes = swipePlace(latest),
+    swipe = ShownSwipe(shown.index, swipeCount),
+    swipeControl = swipeControl(latest, reply),
     sideFailure = failedNewSwipe
       ?.takeIf { latest && showsNewSwipeFailureBeside() }
       ?.let { SideFailure.NewSwipe(failures[it.swipeId].toReason(), logId = it.logId) },
@@ -49,7 +50,7 @@ private fun ChatMessage.shownWith(
       text = reply.arrived.text,
       reasoning = reply.arrived.reasoning,
       look = MessageLook.Writing,
-      swipes = SwipePlace(swipeCount + 1, swipeCount + 1, onLatest = latest),
+      swipe = ShownSwipe(swipeCount, swipeCount + 1),
       sideFailure = null,
     )
     reply is LiveReply.Writing && reply.kind == ReplyKind.Continue -> asStored.copy(
@@ -90,10 +91,14 @@ private fun ChatMessage.showsNewSwipeFailureBeside(): Boolean = shown.state != S
 private fun ChatMessage.showsTheSwipeThatFailed(swipeShownWhenFailed: Int?): Boolean =
   shown.state == SwipeState.Failed && (shown.index == swipeCount - 1 || shown.index == swipeShownWhenFailed)
 
-private fun ChatMessage.swipePlace(latest: Boolean): SwipePlace? {
-  val written = role == MessageRole.Character && !isGreeting
-  val shows = swipeCount > 1 || (latest && written)
-  return if (shows) SwipePlace(shown.index + 1, swipeCount, onLatest = latest && written) else null
+private fun ChatMessage.swipeControl(latest: Boolean, reply: LiveReply?): SwipeControlMode? {
+  if (!latest || role != MessageRole.Character) return null
+  val count = if (reply is LiveReply.Writing && reply.kind == ReplyKind.Swipe) swipeCount + 1 else swipeCount
+  return when {
+    !isGreeting -> SwipeControlMode.SwitchOrNew
+    count > 1 -> SwipeControlMode.SwitchOnly
+    else -> null
+  }
 }
 
 private fun LiveReply.shownAlone() = ShownMessage(
@@ -102,7 +107,8 @@ private fun LiveReply.shownAlone() = ShownMessage(
   text = if (this is LiveReply.Writing) arrived.text else "",
   look = look(),
   hidden = false,
-  swipes = SwipePlace(1, 1, onLatest = true),
+  swipe = ShownSwipe(index = 0, count = 1),
+  swipeControl = SwipeControlMode.SwitchOrNew,
   sideFailure = null,
   position = null,
   reasoning = if (this is LiveReply.Writing) arrived.reasoning else "",

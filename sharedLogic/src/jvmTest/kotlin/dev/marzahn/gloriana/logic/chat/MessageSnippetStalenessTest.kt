@@ -125,22 +125,6 @@ class MessageSnippetStalenessTest {
   }
 
   @Test
-  fun switchingTheSwipeOfACoveredMessageMarksCoveringSnippetsStale() = fixture {
-    story.replied("First reply")
-    story.retried("Second reply")
-    story.replied("Later reply")
-    val l0 = saveLayer0("L0", MessageRange(0, 2))
-    val l1 = savePromotion(1, listOf(l0.id), "L1")
-
-    assertEquals(MessageActionResult.Done, story.actions.showSwipe(story.message(2), 1))
-    assertStaleIds(emptySet())
-
-    assertEquals(MessageActionResult.Done, story.actions.showSwipe(story.message(2), 0))
-    assertStaleIds(setOf(l0.id, l1.id))
-    assertSummaryContains(l1.id, stale = true)
-  }
-
-  @Test
   fun editingASnippetMarksDeeperCoveringSnippetsStaleAndKeepsThemInTheSummary() = fixture {
     val tree = buildLayeredTree()
 
@@ -393,7 +377,6 @@ class MessageSnippetStalenessTest {
 
     val actionsByFault = mapOf<ChatWritePoint, suspend () -> Any>(
       ChatWritePoint.MessageEdited to { story.actions.editMessage(story.message(1), "Edited") },
-      ChatWritePoint.SwipeShown to { story.actions.showSwipe(story.message(2), 0) },
       ChatWritePoint.HiddenWritten to { story.actions.setHidden(story.chatId, setOf(story.message(1)), true) },
       ChatWritePoint.MessageSwipesRemoved to { story.actions.deleteMessages(story.chatId, setOf(story.message(1))) },
     )

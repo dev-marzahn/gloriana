@@ -119,7 +119,7 @@ internal fun MessageBubble(
     }
     val blockStates = rememberBlockStates(context.page.display.blockStates, context.actions.onSetBlockOpen)
     SwipeTransition(message) { shown ->
-      val shownRendered = if (shown.id == message.id && shown.swipes?.index == message.swipes?.index) {
+      val shownRendered = if (shown.id == message.id && shown.shownSwipeIndex == message.shownSwipeIndex) {
         rendered
       } else {
         rememberRenderedMessage(shown, context)
@@ -216,14 +216,14 @@ private fun SwipeTransition(message: ShownMessage, content: @Composable (ShownMe
   AnimatedContent(
     message,
     transitionSpec = {
-      val forward = (targetState.swipes?.number ?: 0) > (initialState.swipes?.number ?: 0)
+      val forward = targetState.shownSwipeIndex > initialState.shownSwipeIndex
       if (reduced) {
         noMotion()
       } else {
         sharedAxisX(motion, shift * if (forward) towardStart else -towardStart)
       }
     },
-    contentKey = { it.swipes?.number },
+    contentKey = { it.shownSwipeIndex },
   ) { shown -> content(shown) }
 }
 
@@ -329,4 +329,4 @@ private fun streamingState(look: MessageLook): String? = when (look) {
 }
 
 private val ShownMessage.liveOwnerKey: LiveOwnerKey.Message
-  get() = LiveOwnerKey.Message(id, swipes?.index ?: 0)
+  get() = LiveOwnerKey.Message(id, shownSwipeIndex)

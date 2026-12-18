@@ -32,23 +32,24 @@ internal enum class SwipeStep { Previous, Next }
 
 internal class SwipeMoves(
   private val message: ShownMessage,
-  private val place: SwipePlace,
+  private val control: SwipeControlMode,
   private val context: BubbleContext,
   switchable: Boolean,
 ) {
+  val swipe: ShownSwipe get() = message.swipe
   private val switchable = switchable && !message.beingWritten
-  val makesNew: Boolean get() = place.onLatest && !place.hasNext
+  val makesNew: Boolean get() = control.canMakeNew && !swipe.hasNext
 
   fun can(step: SwipeStep): Boolean = switchable && when (step) {
-    SwipeStep.Previous -> place.hasPrevious
-    SwipeStep.Next -> place.hasNext || (makesNew && !context.page.generating)
+    SwipeStep.Previous -> swipe.hasPrevious
+    SwipeStep.Next -> swipe.hasNext || (makesNew && !context.page.generating)
   }
 
   fun take(step: SwipeStep) {
     if (!can(step)) return
     val intent = when {
-      step == SwipeStep.Previous -> MessageIntent.ShowSwipe(message.id, place.index - 1)
-      place.hasNext -> MessageIntent.ShowSwipe(message.id, place.index + 1)
+      step == SwipeStep.Previous -> MessageIntent.ShowSwipe(message.id, swipe.index - 1)
+      swipe.hasNext -> MessageIntent.ShowSwipe(message.id, swipe.index + 1)
       else -> MessageIntent.NewSwipe(message.id)
     }
     context.actions.on(intent)
@@ -56,9 +57,10 @@ internal class SwipeMoves(
 }
 
 @Composable
-internal fun SwipeControl(place: SwipePlace, moves: SwipeMoves) {
+internal fun SwipeControl(moves: SwipeMoves) {
   val colors = GlorianaTheme.colors
-  val spoken = stringResource(Res.string.swipe_count_spoken, place.number, place.count)
+  val swipe = moves.swipe
+  val spoken = stringResource(Res.string.swipe_count_spoken, swipe.number, swipe.count)
   Row(verticalAlignment = Alignment.CenterVertically) {
     GlorianaIconButton(
       Res.drawable.ic_chevron_left,
@@ -68,7 +70,7 @@ internal fun SwipeControl(place: SwipePlace, moves: SwipeMoves) {
       size = RowButtonSize,
     )
     Text(
-      stringResource(Res.string.swipe_count, place.number, place.count),
+      stringResource(Res.string.swipe_count, swipe.number, swipe.count),
       Modifier.clearAndSetSemantics {
         contentDescription = spoken
         liveRegion = LiveRegionMode.Polite

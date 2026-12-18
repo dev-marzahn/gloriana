@@ -571,7 +571,7 @@ class ChatScreenTest {
     }
 
   @Test
-  fun `only the latest Character message shows More while older ones keep Swipes and long-press menu`() =
+  fun `only the latest Character message shows More and Swipes while older ones keep long-press menu`() =
     runComposeUiTest {
       val olderPlain = shownMessage(Uuid.random(), byUser = false, text = "Older plain.", look = MessageLook.Complete)
       val olderSwiped = shownMessage(
@@ -579,10 +579,17 @@ class ChatScreenTest {
         byUser = false,
         text = "Older swiped.",
         look = MessageLook.Complete,
-        swipes = SwipePlace(1, 2, onLatest = false),
+        swipe = ShownSwipe(index = 0, count = 2),
       )
       val user = shownMessage(Uuid.random(), byUser = true, text = "User reply.", look = MessageLook.Complete)
-      val latest = shownMessage(Uuid.random(), byUser = false, text = "Latest reply.", look = MessageLook.Complete)
+      val latest = shownMessage(
+        Uuid.random(),
+        byUser = false,
+        text = "Latest reply.",
+        look = MessageLook.Complete,
+        swipe = ShownSwipe(index = 0, count = 2),
+        swipeControl = SwipeControlMode.SwitchOrNew,
+      )
       val ui = ChatUi(
         ChatPageState.Shown(testChatPage(listOf(olderPlain, olderSwiped, user, latest))),
         note = null,
@@ -608,7 +615,15 @@ class ChatScreenTest {
       moreNodes.assertCountEquals(1)
       val latestBottom = onNodeWithText(latest.text, useUnmergedTree = true).getBoundsInRoot().bottom
       assertTrue(moreNodes[0].getBoundsInRoot().top > latestBottom, "More should sit under latest Character message")
-      onNodeWithContentDescription(runBlocking { getString(Res.string.swipe_count_spoken, 1, 2) }).assertExists()
+      val swipeNodes = onAllNodes(
+        SemanticsMatcher.expectValue(
+          SemanticsProperties.ContentDescription,
+          listOf(runBlocking { getString(Res.string.swipe_count_spoken, 1, 2) }),
+        ),
+        useUnmergedTree = true,
+      )
+      swipeNodes.assertCountEquals(1)
+      assertTrue(swipeNodes[0].getBoundsInRoot().top > latestBottom, "Swipes should sit under latest Character message")
 
       val olderPlainBottom = onNodeWithText(olderPlain.text, useUnmergedTree = true).getBoundsInRoot().bottom
       val olderSwipedTop = onNodeWithText(olderSwiped.text, useUnmergedTree = true).getBoundsInRoot().top

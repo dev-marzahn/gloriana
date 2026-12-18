@@ -123,7 +123,8 @@ class MessageActionsTest {
     byUser = false,
     text = "Mira looks up.",
     look = MessageLook.Complete,
-    swipes = SwipePlace(2, 3, onLatest = true),
+    swipe = ShownSwipe(index = 1, count = 3),
+    swipeControl = SwipeControlMode.SwitchOrNew,
   )
 
   private class Screen(messages: List<ShownMessage>, work: MessageWorkUi, writing: Boolean) {
@@ -310,7 +311,7 @@ class MessageActionsTest {
 
   @Test
   fun `a message being written can't be edited or hidden, and says why`() = runComposeUiTest {
-    val writing = reply.copy(look = MessageLook.Writing, swipes = SwipePlace(1, 1, onLatest = true))
+    val writing = reply.copy(look = MessageLook.Writing, swipe = ShownSwipe(index = 0, count = 1))
     show(listOf(greeting, sent, writing), writing = true)
     openMenu(writing)
 
@@ -450,7 +451,7 @@ class MessageActionsTest {
 
   @Test
   fun `a reply being written with no text yet can't be copied, and says why`() = runComposeUiTest {
-    val writing = reply.copy(text = "", look = MessageLook.Writing, swipes = SwipePlace(1, 1, onLatest = true))
+    val writing = reply.copy(text = "", look = MessageLook.Writing, swipe = ShownSwipe(index = 0, count = 1))
     show(listOf(greeting, sent, writing), writing = true)
     onNode(emptyWritingBubble).performSemanticsAction(SemanticsActions.OnLongClick)
     waitForIdle()
@@ -462,7 +463,7 @@ class MessageActionsTest {
 
   @Test
   fun `the command key with C copies nothing from a reply being written with no text yet`() = runComposeUiTest {
-    val writing = reply.copy(text = "", look = MessageLook.Writing, swipes = SwipePlace(1, 1, onLatest = true))
+    val writing = reply.copy(text = "", look = MessageLook.Writing, swipe = ShownSwipe(index = 0, count = 1))
     val screen = show(listOf(greeting, sent, writing), writing = true)
     val bubble = onNode(emptyWritingBubble)
     bubble.performSemanticsAction(SemanticsActions.RequestFocus)
@@ -605,7 +606,7 @@ class MessageActionsTest {
   @Test
   fun `on the last Swipe of the latest reply Next makes a new one, but not while a reply is written`() =
     runComposeUiTest {
-      val last = reply.copy(swipes = SwipePlace(3, 3, onLatest = true))
+      val last = reply.copy(swipe = ShownSwipe(index = 2, count = 3))
       val screen = show(listOf(greeting, sent, last))
       onNodeWithContentDescription(text(Res.string.swipe_new)).performClick()
       assertEquals(MessageIntent.NewSwipe(last.id), screen.sent.last())
@@ -616,13 +617,45 @@ class MessageActionsTest {
     }
 
   @Test
-  fun `an older message's Swipes switch but never make a new one`() = runComposeUiTest {
-    val older = reply.copy(swipes = SwipePlace(3, 3, onLatest = false))
-    show(listOf(greeting, older, sent))
+  fun `a multi-Swipe greeting as the last message switches but never makes a new one`() = runComposeUiTest {
+    val multiGreeting = greeting.copy(
+      swipe = ShownSwipe(index = 1, count = 2),
+      swipeControl = SwipeControlMode.SwitchOnly,
+    )
+    show(listOf(multiGreeting))
 
     onNodeWithContentDescription(text(Res.string.swipe_previous)).assertIsEnabled()
     onNodeWithContentDescription(text(Res.string.swipe_next)).assertIsNotEnabled()
     onNodeWithContentDescription(text(Res.string.swipe_new)).assertDoesNotExist()
+  }
+
+  @Test
+  fun `an older multi-Swipe Character message shows no Swipe control and ignores arrow keys`() = runComposeUiTest {
+    val older = shownMessage(
+      Uuid.random(),
+      byUser = false,
+      text = "Earlier reply.",
+      look = MessageLook.Complete,
+      swipe = ShownSwipe(index = 1, count = 3),
+    )
+    val latest = reply.copy(swipe = ShownSwipe(index = 1, count = 3))
+    val screen = show(listOf(greeting, older, sent, latest))
+
+    onAllNodesWithContentDescription(text(Res.string.swipe_previous)).assertCountEquals(1)
+    onNodeWithContentDescription(text(Res.string.swipe_count_spoken, 2, 3), useUnmergedTree = true).assertExists()
+
+    val olderBubble = onNode(bubble(older))
+    olderBubble.performSemanticsAction(SemanticsActions.RequestFocus)
+    olderBubble.performKeyInput {
+      pressKey(Key.DirectionLeft)
+      pressKey(Key.DirectionRight)
+    }
+    assertTrue(screen.sent.isEmpty(), "arrow keys on an older multi-Swipe reply sent ${screen.sent}")
+
+    val latestBubble = onNode(bubble(latest))
+    latestBubble.performSemanticsAction(SemanticsActions.RequestFocus)
+    latestBubble.performKeyInput { pressKey(Key.DirectionLeft) }
+    assertEquals(MessageIntent.ShowSwipe(latest.id, 0), screen.sent.last())
   }
 
   @Test

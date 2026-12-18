@@ -53,7 +53,8 @@ class ShownMessagesTest {
       "Mira looks",
       MessageLook.Writing,
       false,
-      SwipePlace(1, 1, true),
+      ShownSwipe(index = 0, count = 1),
+      SwipeControlMode.SwitchOrNew,
       null,
       position = null,
       reasoning = "",
@@ -102,19 +103,52 @@ class ShownMessagesTest {
 
     val shown = shownMessages(listOf(greeting, sent, reply), null)
 
-    assertNull(shown.first().swipes)
-    assertNull(shown[1].swipes)
-    assertEquals(SwipePlace(1, 1, onLatest = true), shown.last().swipes)
+    assertNull(shown.first().swipeControl)
+    assertNull(shown[1].swipeControl)
+    assertEquals(ShownSwipe(index = 0, count = 1), shown.last().swipe)
+    assertEquals(SwipeControlMode.SwitchOrNew, shown.last().swipeControl)
   }
 
   @Test
-  fun anOlderMessageWithSwipesShowsWhichIsShownAndIsNotTheLatest() {
+  fun anOlderCharacterMessageWithSwipesHasNoSwipeControlUntilItBecomesLastAgain() {
     val older = stored(2, MessageRole.Character, "Second take.", swipes = 3, shownIndex = 1)
     val next = stored(3, MessageRole.User, "And then?")
 
-    val shown = shownMessages(listOf(greeting, sent, older, next), null)
+    val withTrailingUser = shownMessages(listOf(greeting, sent, older, next), null)
 
-    assertEquals(SwipePlace(2, 3, onLatest = false), shown[2].swipes)
+    assertNull(withTrailingUser[2].swipeControl)
+    assertEquals(ShownSwipe(index = 1, count = 3), withTrailingUser[2].swipe)
+    assertEquals(3, withTrailingUser[2].storedSwipes)
+    assertEquals(1, withTrailingUser[2].shownSwipeIndex)
+
+    val afterDelete = shownMessages(listOf(greeting, sent, older), null)
+
+    assertEquals(ShownSwipe(index = 1, count = 3), afterDelete.last().swipe)
+    assertEquals(SwipeControlMode.SwitchOrNew, afterDelete.last().swipeControl)
+  }
+
+  @Test
+  fun aMultiSwipeGreetingShowsSwipesOnlyWhileLastAndNeverAllowsNewSwipe() {
+    val multiGreeting = stored(0, MessageRole.Character, "First greeting.", swipes = 2, shownIndex = 0)
+
+    assertNull(shownMessages(listOf(greeting), null).single().swipeControl)
+    val shownMulti = shownMessages(listOf(multiGreeting), null).single()
+    assertEquals(ShownSwipe(index = 0, count = 2), shownMulti.swipe)
+    assertEquals(SwipeControlMode.SwitchOnly, shownMulti.swipeControl)
+    assertNull(shownMessages(listOf(multiGreeting, sent), null).first().swipeControl)
+  }
+
+  @Test
+  fun anUnstoredLiveReplyTakesLatestAwayFromTheStoredMessagesBeforeIt() {
+    val previous = stored(2, MessageRole.Character, "Earlier reply.", swipes = 2, shownIndex = 1)
+    val live = LiveReply.Writing(replyId, ReplyKind.Reply, ReplyText("Streaming", ""))
+
+    val shown = shownMessages(listOf(greeting, sent, previous), live)
+
+    assertNull(shown[2].swipeControl)
+    assertEquals(ShownSwipe(index = 1, count = 2), shown[2].swipe)
+    assertEquals(ShownSwipe(index = 0, count = 1), shown.last().swipe)
+    assertEquals(SwipeControlMode.SwitchOrNew, shown.last().swipeControl)
   }
 
   @Test
@@ -124,9 +158,27 @@ class ShownMessagesTest {
 
     val shown = shownMessages(listOf(greeting, sent, reply), live).last()
 
-    assertEquals(SwipePlace(3, 3, onLatest = true), shown.swipes)
+    assertEquals(ShownSwipe(index = 2, count = 3), shown.swipe)
+    assertEquals(SwipeControlMode.SwitchOrNew, shown.swipeControl)
+    assertEquals(3, shown.storedSwipes)
+    assertEquals(2, shown.shownSwipeIndex)
     assertEquals("Third", shown.text)
     assertEquals(MessageLook.Writing, shown.look)
+  }
+
+  @Test
+  fun copyingAShownMessageKeepsDerivedSwipeCountsInSync() {
+    val reply = stored(2, MessageRole.Character, "Second take.", swipes = 3, shownIndex = 1)
+    val shown = shownMessages(listOf(greeting, sent, reply), live = null).last()
+
+    val updated = shown.copy(swipe = ShownSwipe(index = 3, count = 4))
+    assertEquals(4, updated.storedSwipes)
+    assertEquals(3, updated.shownSwipeIndex)
+
+    val hiddenControl = shown.copy(swipeControl = null)
+    assertNull(hiddenControl.swipeControl)
+    assertEquals(3, hiddenControl.storedSwipes)
+    assertEquals(1, hiddenControl.shownSwipeIndex)
   }
 
   @Test
