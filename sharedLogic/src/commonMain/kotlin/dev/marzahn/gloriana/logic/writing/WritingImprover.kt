@@ -10,6 +10,7 @@ import dev.marzahn.gloriana.logic.generation.ChatTaskLauncher
 import dev.marzahn.gloriana.logic.generation.ClaimedStart
 import dev.marzahn.gloriana.logic.generation.LiveReplies
 import dev.marzahn.gloriana.logic.generation.withWriting
+import dev.marzahn.gloriana.logic.tasks.TaskNotice
 import dev.marzahn.gloriana.logic.tokens.TokenFactor
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.Flow
@@ -51,6 +52,7 @@ class WritingImprover internal constructor(
           ClaimedStart.Launch(
             generation = active,
             result = WritingStartResult.Started,
+            notice = TaskNotice.ImproveWriting(chatId),
             onBackgroundTimeOut = { settleCutOff(active) },
             write = { writeAndSettle(active, prepared.material) },
           )

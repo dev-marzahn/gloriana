@@ -51,6 +51,7 @@ internal val RequestKind.failedRequest: FailedRequest
     RequestKind.Reply -> FailedRequest.Reply
     RequestKind.Swipe -> FailedRequest.NewSwipe
     RequestKind.Continue -> FailedRequest.Continue
-    RequestKind.Impersonate, RequestKind.ImproveWriting -> FailedRequest.Impersonate
+    RequestKind.Impersonate -> FailedRequest.Impersonate
+    RequestKind.ImproveWriting -> FailedRequest.ImproveWriting
     RequestKind.Summarisation -> FailedRequest.Summarisation
   }

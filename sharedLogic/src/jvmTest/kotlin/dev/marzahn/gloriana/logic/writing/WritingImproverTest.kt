@@ -70,6 +70,7 @@ class WritingImproverTest {
       val summaries = harness.library.contextLogs.logs(chat.id).first()
       assertEquals(1, summaries.size)
       assertEquals(RequestKind.ImproveWriting, summaries.single().kind)
+      assertEquals(draft, summaries.single().latestMessage)
       val log = assertNotNull(harness.library.contextLogs.log(summaries.single().id).first())
       assertEquals(UsedLibrary(preset = null, lorebooks = emptyList(), regexScripts = emptyList()), log.used)
       assertEquals(

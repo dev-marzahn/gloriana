@@ -104,7 +104,9 @@ private fun GoneLog(onShowLogs: () -> Unit) {
 private fun LogParts(state: ContextLogPageState.Shown, times: ChatTimes, onIntent: (ContextLogIntent) -> Unit) {
   val log = state.page.log
   Header(log, times)
-  Panel(Res.drawable.ic_layers, stringResource(Res.string.log_used), usedRows(log))
+  if (log.summary.kind.usesLibrary) {
+    Panel(Res.drawable.ic_layers, stringResource(Res.string.log_used), usedRows(log))
+  }
   Column(verticalArrangement = Arrangement.spacedBy(GlorianaTheme.spacing.s8)) {
     Panel(Res.drawable.ic_receipt_long, stringResource(Res.string.log_this_request), requestRows(state.page))
     if (state.page.hasEstimate) {

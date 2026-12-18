@@ -18,6 +18,7 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.marzahn.gloriana.logic.connection.ConnectionPick
 import dev.marzahn.gloriana.logic.writing.WritingSettingsProblem
+import dev.marzahn.gloriana.ui.components.BackButtonShown
 import dev.marzahn.gloriana.ui.components.ButtonKind
 import dev.marzahn.gloriana.ui.components.DetailPage
 import dev.marzahn.gloriana.ui.components.DetailSkeleton
@@ -40,6 +41,7 @@ import dev.marzahn.gloriana.ui.navigation.GuardUnsavedChanges
 import dev.marzahn.gloriana.ui.navigation.LocalShellNavigator
 import dev.marzahn.gloriana.ui.navigation.UnsavedPage
 import dev.marzahn.gloriana.ui.resources.Res
+import dev.marzahn.gloriana.ui.resources.back_to_chat
 import dev.marzahn.gloriana.ui.resources.back_to_settings
 import dev.marzahn.gloriana.ui.resources.connection_pick_missing_error
 import dev.marzahn.gloriana.ui.resources.discard_title
@@ -93,15 +95,16 @@ fun WritingSettingsScreen(modifier: Modifier = Modifier) {
     )
   }
   GuardUnsavedChanges(WritingSettingsRoute, unsaved)
+  val fromChat = navigator.current == Destination.Chats
   val actions = WritingSettingsActions(
-    onBack = { navigator.pop(Destination.Settings) },
+    onBack = { navigator.pop(if (fromChat) Destination.Chats else Destination.Settings) },
     onRetry = viewModel::retry,
     onEditPrompt = viewModel::editPrompt,
     onPickConnection = viewModel::pickConnection,
     onUseDefaults = viewModel::useDefaults,
     onSave = viewModel::save,
   )
-  WritingSettingsContent(state, actions, focus, modifier)
+  WritingSettingsContent(state, actions, focus, fromChat, modifier)
 }
 
 @Composable
@@ -109,9 +112,15 @@ internal fun WritingSettingsContent(
   state: WritingSettingsState,
   actions: WritingSettingsActions,
   focus: Map<WritingSettingsProblem, FocusRequester>,
+  fromChat: Boolean,
   modifier: Modifier = Modifier,
 ) {
-  DetailPage(PageBack(stringResource(Res.string.back_to_settings), actions.onBack), modifier) {
+  val back = PageBack(
+    stringResource(if (fromChat) Res.string.back_to_chat else Res.string.back_to_settings),
+    actions.onBack,
+    if (fromChat) BackButtonShown.OnEveryWidth else BackButtonShown.BelowTheWorkbench,
+  )
+  DetailPage(back, modifier) {
     PageTitle(
       stringResource(Res.string.writing_settings),
       intro = stringResource(Res.string.writing_settings_intro)

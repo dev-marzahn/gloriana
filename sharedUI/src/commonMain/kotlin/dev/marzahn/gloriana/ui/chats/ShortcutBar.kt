@@ -61,9 +61,13 @@ import dev.marzahn.gloriana.ui.components.GlorianaIconButton
 import dev.marzahn.gloriana.ui.components.GlorianaTooltip
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.ic_add_20
+import dev.marzahn.gloriana.ui.resources.ic_auto_fix_high_20
 import dev.marzahn.gloriana.ui.resources.ic_data_object_20
 import dev.marzahn.gloriana.ui.resources.ic_theater_comedy_20
 import dev.marzahn.gloriana.ui.resources.impersonate_label
+import dev.marzahn.gloriana.ui.resources.improve_writing_busy_reason
+import dev.marzahn.gloriana.ui.resources.improve_writing_empty_reason
+import dev.marzahn.gloriana.ui.resources.improve_writing_label
 import dev.marzahn.gloriana.ui.resources.message_not_while_reply
 import dev.marzahn.gloriana.ui.resources.shortcut_add
 import dev.marzahn.gloriana.ui.resources.shortcut_insert_macro
@@ -94,6 +98,8 @@ class ComposerInput(
 enum class ImpersonateState { Ready, Writing, Blocked }
 
 class Impersonate(val persona: String, val state: ImpersonateState)
+
+enum class ImproveWritingState { Ready, Writing, Blocked }
 
 @Stable
 internal class Insertion(private val draft: TextFieldState, private val beforeInsert: (() -> Unit) -> Unit) {
@@ -150,6 +156,8 @@ internal fun ShortcutBar(
   shortcuts: List<ShortcutButton>,
   insertion: Insertion,
   impersonate: Impersonate,
+  improveWriting: ImproveWritingState,
+  hasDraft: Boolean,
   actions: ComposerActions,
   modifier: Modifier = Modifier,
 ) {
@@ -172,7 +180,7 @@ internal fun ShortcutBar(
       verticalAlignment = Alignment.CenterVertically,
       horizontalArrangement = Arrangement.spacedBy(GlorianaTheme.spacing.s6),
     ) {
-      BarButtons(shortcuts, insertion, impersonate, actions) { picking = true }
+      BarButtons(shortcuts, insertion, impersonate, improveWriting, hasDraft, actions) { picking = true }
     }
   }
   if (picking) {
@@ -188,12 +196,21 @@ private fun BarButtons(
   shortcuts: List<ShortcutButton>,
   insertion: Insertion,
   impersonate: Impersonate,
+  improveWriting: ImproveWritingState,
+  hasDraft: Boolean,
   actions: ComposerActions,
   onPickMacro: () -> Unit,
 ) {
-  ImpersonateButton(impersonate, actions.onImpersonate)
-  MacroButton(onPickMacro)
-  BarDivider()
+  val improving = improveWriting == ImproveWritingState.Writing
+  Row(
+    verticalAlignment = Alignment.CenterVertically,
+    horizontalArrangement = Arrangement.spacedBy(GlorianaTheme.spacing.s8),
+  ) {
+    ImpersonateButton(impersonate, actions.onImpersonate)
+    ImproveWritingButton(improveWriting, hasDraft, actions.onImproveWriting)
+    MacroButton(improving, onPickMacro)
+    Box(Modifier.size(1.dp, DividerHeight).background(GlorianaTheme.colors.borderSubtle))
+  }
   if (shortcuts.isEmpty()) {
     GlorianaButton(
       stringResource(Res.string.shortcut_add),
@@ -203,7 +220,9 @@ private fun BarButtons(
       size = ButtonSize.Small,
     )
   } else {
-    shortcuts.forEach { button -> key(button.id) { ShortcutChip(button.fields, insertion::insert) } }
+    shortcuts.forEach { button ->
+      key(button.id) { ShortcutChip(button.fields, enabled = !improving, insertion::insert) }
+    }
   }
 }
 
@@ -263,29 +282,53 @@ private fun ImpersonateButton(impersonate: Impersonate, onClick: () -> Unit) {
 }
 
 @Composable
-private fun MacroButton(onClick: () -> Unit) {
-  val label = stringResource(Res.string.shortcut_insert_macro)
+private fun ImproveWritingButton(state: ImproveWritingState, hasDraft: Boolean, onClick: () -> Unit) {
+  val enabled = state == ImproveWritingState.Ready && hasDraft
+  val label = when {
+    state != ImproveWritingState.Ready -> stringResource(Res.string.message_not_while_reply)
+    !hasDraft -> stringResource(Res.string.improve_writing_empty_reason)
+    else -> stringResource(Res.string.improve_writing_label)
+  }
   GlorianaTooltip(label) {
-    GlorianaIconButton(Res.drawable.ic_data_object_20, label, onClick, size = ShortcutControlSize)
+    GlorianaIconButton(
+      Res.drawable.ic_auto_fix_high_20,
+      label,
+      onClick,
+      enabled = enabled,
+      size = ShortcutControlSize,
+    )
   }
 }
 
 @Composable
-private fun BarDivider() {
-  Box(Modifier.size(1.dp, DividerHeight).background(GlorianaTheme.colors.borderSubtle))
+private fun MacroButton(improving: Boolean, onClick: () -> Unit) {
+  val label = stringResource(
+    if (improving) Res.string.improve_writing_busy_reason else Res.string.shortcut_insert_macro,
+  )
+  GlorianaTooltip(label) {
+    GlorianaIconButton(
+      Res.drawable.ic_data_object_20,
+      label,
+      onClick,
+      enabled = !improving,
+      size = ShortcutControlSize,
+    )
+  }
 }
 
 @Composable
-private fun ShortcutChip(fields: ShortcutFields, onInsert: (String, Int) -> Unit) {
+private fun ShortcutChip(fields: ShortcutFields, enabled: Boolean, onInsert: (String, Int) -> Unit) {
   val start = fields.textOnOneLine
-  GlorianaTooltip(start) {
+  val reason = if (enabled) start else stringResource(Res.string.improve_writing_busy_reason)
+  GlorianaTooltip(reason) {
     GlorianaButton(
       fields.label,
       { onInsert(fields.text, fields.caretIndex) },
       Modifier.widthIn(max = ShortcutMaxWidth),
       kind = ButtonKind.Secondary,
       size = ButtonSize.Small,
-      stateDescription = start,
+      enabled = enabled,
+      stateDescription = reason,
       spokenLabel = stringResource(Res.string.shortcut_insert_spoken, fields.label),
       labelLines = 1,
     )

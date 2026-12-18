@@ -48,14 +48,22 @@ import dev.marzahn.gloriana.ui.resources.context_log_gone
 import dev.marzahn.gloriana.ui.resources.context_log_see_kept
 import dev.marzahn.gloriana.ui.resources.context_logs_empty
 import dev.marzahn.gloriana.ui.resources.context_logs_error
+import dev.marzahn.gloriana.ui.resources.improve_writing_failed_because
 import dev.marzahn.gloriana.ui.resources.log_collapsed
 import dev.marzahn.gloriana.ui.resources.log_dropped_to_fit
 import dev.marzahn.gloriana.ui.resources.log_estimate_line
 import dev.marzahn.gloriana.ui.resources.log_expanded
 import dev.marzahn.gloriana.ui.resources.log_fold_all
+import dev.marzahn.gloriana.ui.resources.log_improving_draft
+import dev.marzahn.gloriana.ui.resources.log_kind_improve_writing
 import dev.marzahn.gloriana.ui.resources.log_lorebook_entries
+import dev.marzahn.gloriana.ui.resources.log_name_writing_draft
+import dev.marzahn.gloriana.ui.resources.log_name_writing_prompt
+import dev.marzahn.gloriana.ui.resources.log_origin_composer
+import dev.marzahn.gloriana.ui.resources.log_origin_writing_settings
 import dev.marzahn.gloriana.ui.resources.log_speaker_greeting
 import dev.marzahn.gloriana.ui.resources.log_unfold_all
+import dev.marzahn.gloriana.ui.resources.log_used
 import dev.marzahn.gloriana.ui.resources.retry
 import dev.marzahn.gloriana.ui.resources.show_all
 import dev.marzahn.gloriana.ui.resources.show_less
@@ -401,5 +409,49 @@ class ContextLogScreensTest {
     showPage(shown(), openedFrom = LogOpenedFrom.Chat)
     onNodeWithText(text(Res.string.back_to_chat), substring = true).assertExists()
     onNodeWithText(text(Res.string.context_logs)).assertDoesNotExist()
+  }
+
+  @Test
+  fun `an Improve writing log uses its own words and omits the Used part`() = runComposeUiTest {
+    val draft = "helo i ran fast"
+    val logSummary = summary(kind = RequestKind.ImproveWriting, latest = draft, writesAs = "")
+    showList(StoredValue.Found(listOf(logSummary)))
+    onNodeWithText(text(Res.string.log_kind_improve_writing), useUnmergedTree = true).assertIsDisplayed()
+    onNodeWithText(text(Res.string.log_improving_draft, draft), useUnmergedTree = true).assertIsDisplayed()
+  }
+
+  @Test
+  fun `an Improve writing log page names Prompt and Your draft with their origins and omits Used`() = runComposeUiTest {
+    val draft = "helo i ran fast"
+    val logSummary = summary(
+      kind = RequestKind.ImproveWriting,
+      latest = draft,
+      failure = RequestFailure.HostError,
+      writesAs = "",
+    )
+    val log = contextLog(
+      summary = logSummary,
+      sections = listOf(
+        placed(LogOrigin.WritingPrompt, "Improve the writing.", role = SectionRole.System),
+        placed(LogOrigin.WritingDraft, draft, role = SectionRole.User),
+      ),
+    )
+    val error = ReplyFailure.Host(ModelApiError.HostError(500, ""))
+    val page = LoggedPage(log, LogFailureWords.Held(error, homeBox, hadText = false))
+    showPage(ContextLogPageState.Shown(page, emptySet()))
+    onNodeWithText(text(Res.string.log_kind_improve_writing)).assertIsDisplayed()
+    onNodeWithText(text(Res.string.log_used)).assertDoesNotExist()
+    onNodeWithText(text(Res.string.log_name_writing_prompt), useUnmergedTree = true).assertExists()
+    onNodeWithText(
+      text(Res.string.log_origin_writing_settings),
+      substring = true,
+      useUnmergedTree = true,
+    ).assertExists()
+    onNodeWithText(text(Res.string.log_name_writing_draft), useUnmergedTree = true).assertExists()
+    onNodeWithText(text(Res.string.log_origin_composer), substring = true, useUnmergedTree = true).assertExists()
+    onNodeWithText(
+      text(Res.string.improve_writing_failed_because, text(Res.string.reason_host_error, "500")),
+      substring = true,
+    ).performScrollTo().assertIsDisplayed()
   }
 }

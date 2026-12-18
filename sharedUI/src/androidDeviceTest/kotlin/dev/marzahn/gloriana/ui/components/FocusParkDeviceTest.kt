@@ -35,6 +35,7 @@ import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.unit.dp
 import androidx.test.platform.app.InstrumentationRegistry
 import dev.marzahn.gloriana.logic.chat.Chat
+import dev.marzahn.gloriana.logic.tasks.ProcessHold
 import dev.marzahn.gloriana.ui.chats.BubbleActions
 import dev.marzahn.gloriana.ui.chats.BubbleContext
 import dev.marzahn.gloriana.ui.chats.ChatComposer
@@ -47,6 +48,7 @@ import dev.marzahn.gloriana.ui.chats.ComposerButton
 import dev.marzahn.gloriana.ui.chats.ComposerInput
 import dev.marzahn.gloriana.ui.chats.Impersonate
 import dev.marzahn.gloriana.ui.chats.ImpersonateState
+import dev.marzahn.gloriana.ui.chats.ImproveWritingState
 import dev.marzahn.gloriana.ui.chats.KeptLogs
 import dev.marzahn.gloriana.ui.chats.MessageLook
 import dev.marzahn.gloriana.ui.chats.MessageRow
@@ -130,12 +132,14 @@ class FocusParkDeviceTest {
               input = ComposerInput(draft = draft, shortcuts = emptyList(), focusAsks = emptyFlow()),
               button = ComposerButton.Send,
               impersonate = Impersonate(persona = "You", state = ImpersonateState.Ready),
+              improveWriting = ImproveWritingState.Ready,
               actions = ComposerActions(
                 onSend = {},
                 onStop = {},
                 onAddShortcuts = {},
                 onImpersonate = {},
                 beforeInsert = { it() },
+                onImproveWriting = {},
               ),
               sendOnEnter = false,
             )
@@ -357,7 +361,7 @@ class FocusParkDeviceTest {
       messages = listOf(message),
       choices = ChoiceLists(emptyList(), emptyList(), emptyList()),
       writing = false,
-      backgroundRefused = false,
+      processHold = ProcessHold.Released,
       logs = KeptLogs.Known(emptySet()),
       impersonation = null,
       lorebooks = ChatLorebooks.None,

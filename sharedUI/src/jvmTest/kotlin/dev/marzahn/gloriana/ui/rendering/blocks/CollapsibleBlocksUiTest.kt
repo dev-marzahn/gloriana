@@ -24,6 +24,7 @@ import dev.marzahn.gloriana.logic.chat.Chat
 import dev.marzahn.gloriana.logic.chat.ChatRepository
 import dev.marzahn.gloriana.logic.rendering.storage.BlockKind
 import dev.marzahn.gloriana.logic.rendering.storage.BlockStateRepository
+import dev.marzahn.gloriana.logic.tasks.ProcessHold
 import dev.marzahn.gloriana.ui.chats.AskActions
 import dev.marzahn.gloriana.ui.chats.BubbleActions
 import dev.marzahn.gloriana.ui.chats.ChatContent
@@ -118,7 +119,7 @@ class CollapsibleBlocksUiTest {
     messages = messages,
     choices = ChoiceLists(emptyList(), emptyList(), emptyList()),
     writing = false,
-    backgroundRefused = false,
+    processHold = ProcessHold.Released,
     logs = KeptLogs.Known(emptySet()),
     impersonation = null,
     lorebooks = ChatLorebooks.None,
@@ -129,8 +130,8 @@ class CollapsibleBlocksUiTest {
   private fun actions(onSetBlockOpen: (BlockKind, Boolean) -> Unit) = ChatScreenActions(
     header = HeaderActions({}, { _, _ -> }),
     messages = BubbleActions({}, {}, {}, {}, {}, {}, onSetBlockOpen = onSetBlockOpen),
-    composer = ComposerActions({}, {}, {}, {}, {}),
-    notes = NoteActions({}, {}, {}, {}, {}, SummaryNoteActions({}, {}, {}, {}, {}, {})),
+    composer = ComposerActions({}, {}, {}, {}, {}, {}),
+    notes = NoteActions({}, {}, {}, {}, {}, {}, SummaryNoteActions({}, {}, {}, {}, {}, {}), {}),
     panel = { testPanelActions() },
     asks = AskActions({}, {}, {}, {}, {}, {}, {}, {}, { _, _ -> }),
     onRetryLoading = {},

@@ -27,6 +27,8 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
@@ -57,7 +59,11 @@ import dev.marzahn.gloriana.logic.shortcuts.ShortcutFields
 import dev.marzahn.gloriana.logic.shortcuts.insertableMacros
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.composer_hint_send
+import dev.marzahn.gloriana.ui.resources.improve_writing_busy_reason
+import dev.marzahn.gloriana.ui.resources.improve_writing_empty_reason
+import dev.marzahn.gloriana.ui.resources.improve_writing_label
 import dev.marzahn.gloriana.ui.resources.macro_picker_search
+import dev.marzahn.gloriana.ui.resources.message_not_while_reply
 import dev.marzahn.gloriana.ui.resources.shortcut_add
 import dev.marzahn.gloriana.ui.resources.shortcut_insert_macro
 import dev.marzahn.gloriana.ui.resources.shortcut_insert_spoken
@@ -91,6 +97,7 @@ class ShortcutBarTest {
   private class Taps {
     var addShortcuts = 0
     var sent = 0
+    var improveWriting = 0
   }
 
   private fun ComposeUiTest.show(
@@ -103,6 +110,7 @@ class ShortcutBarTest {
     reducedMotion: Boolean = false,
     sendOnEnter: Boolean = enterSends,
     bottomInset: Dp = 0.dp,
+    improveWriting: ImproveWritingState = ImproveWritingState.Ready,
   ) {
     setContent {
       Box(
@@ -116,7 +124,7 @@ class ShortcutBarTest {
               LocalWindowInfo provides (window ?: LocalWindowInfo.current),
               LocalSoftwareKeyboardController provides (window?.keyboard ?: LocalSoftwareKeyboardController.current),
             ) {
-              Composer(draft, shortcuts, taps, sendOnEnter)
+              Composer(draft, shortcuts, taps, sendOnEnter, improveWriting)
             }
           }
         }
@@ -142,14 +150,25 @@ class ShortcutBarTest {
   }
 
   @Composable
-  private fun Composer(draft: TextFieldState, shortcuts: List<ShortcutButton>, taps: Taps, sendOnEnter: Boolean) {
+  private fun Composer(
+    draft: TextFieldState,
+    shortcuts: List<ShortcutButton>,
+    taps: Taps,
+    sendOnEnter: Boolean,
+    improveWriting: ImproveWritingState,
+  ) {
     ChatComposer(
       ComposerInput(draft, shortcuts, emptyFlow()),
-      ComposerButton.Send,
-      Impersonate("Ash", ImpersonateState.Ready),
+      if (improveWriting == ImproveWritingState.Writing) ComposerButton.Stop else ComposerButton.Send,
+      Impersonate(
+        "Ash",
+        if (improveWriting == ImproveWritingState.Ready) ImpersonateState.Ready else ImpersonateState.Blocked,
+      ),
+      improveWriting,
       testComposerActions(
         onSend = { taps.sent++ },
         onAddShortcuts = { taps.addShortcuts++ },
+        onImproveWriting = { taps.improveWriting++ },
       ),
       sendOnEnter,
     )
@@ -426,7 +445,7 @@ class ShortcutBarTest {
 
     bar().performMouseInput {
       moveTo(center)
-      scroll(1f)
+      scroll(3.25f)
     }
     waitForIdle()
 
@@ -590,5 +609,32 @@ class ShortcutBarTest {
   private fun ComposeUiTest.openMacros() {
     onNode(hasContentDescription(runBlocking { getString(Res.string.shortcut_insert_macro) })).performClick()
     waitForIdle()
+  }
+
+  @Test
+  fun improveWritingButtonTracksDraftAndDisablesMacrosAndShortcutsWhileRunning() = runComposeUiTest {
+    val draft = TextFieldState("   ")
+    val taps = Taps()
+    show(draft, taps = taps, improveWriting = ImproveWritingState.Ready)
+    val emptyReason = runBlocking { getString(Res.string.improve_writing_empty_reason) }
+    onNode(hasContentDescription(emptyReason)).assertIsNotEnabled()
+
+    draft.edit { replace(0, length, "helo world") }
+    waitForIdle()
+    onNode(hasContentDescription(runBlocking { getString(Res.string.improve_writing_label) }))
+      .assertIsEnabled()
+      .performClick()
+    assertEquals(1, taps.improveWriting)
+  }
+
+  @Test
+  fun whileImproveWritingRunsMacrosAndShortcutButtonsShowTheirDisabledReason() = runComposeUiTest {
+    val draft = TextFieldState("streaming...")
+    show(draft, improveWriting = ImproveWritingState.Writing)
+    val busy = runBlocking { getString(Res.string.improve_writing_busy_reason) }
+    onNode(hasContentDescription(busy)).assertIsNotEnabled()
+    onNode(hasContentDescription(runBlocking { getString(Res.string.shortcut_insert_spoken, sceneBreak.fields.label) }))
+      .assertIsNotEnabled()
+    onNode(hasContentDescription(runBlocking { getString(Res.string.message_not_while_reply) })).assertIsNotEnabled()
   }
 }

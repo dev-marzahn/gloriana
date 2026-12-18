@@ -36,7 +36,6 @@ import dev.marzahn.gloriana.ui.resources.unfinished_closed
 import dev.marzahn.gloriana.ui.resources.unfinished_stopped
 import dev.marzahn.gloriana.ui.resources.unfinished_stream_ended
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
-import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
@@ -66,7 +65,7 @@ internal fun SideFailureBlock(
     is SideFailure.Continue -> FailedRequest.Continue
   }
   val copy = failure.reason.copy(hadText = false, context.page.connection, request)
-  val retry = Retry(context.page.canGoOn) { context.actions.on(MessageIntent.RetrySide(message.id)) }
+  val retry = FailureRetry(context.page.canGoOn) { context.actions.on(MessageIntent.RetrySide(message.id)) }
   FailureBlock(
     copy,
     (failure.reason as? FailureReason.Known)?.connection?.id,
@@ -88,62 +87,89 @@ private fun FailedEnd(message: ShownMessage, look: MessageLook.Failed, context: 
       copy,
       (look.reason as? FailureReason.Known)?.connection?.id,
       context,
-      Retry(message.id == context.page.retryable, context.actions.onRetry),
+      FailureRetry(message.id == context.page.retryable, context.actions.onRetry),
       look.logId,
     )
   }
 }
 
-private class Retry(val offered: Boolean, val onRetry: () -> Unit)
+internal class FailureRetry(val offered: Boolean, val onRetry: () -> Unit)
+
+internal class FailureActionTargets(
+  val connectionId: Uuid?,
+  val logId: Uuid?,
+  val onOpenConnection: (Uuid) -> Unit,
+  val onOpenLog: (Uuid) -> Unit,
+)
 
 @Composable
 private fun FailureBlock(
   copy: FailureCopy,
   failedConnectionId: Uuid?,
   context: BubbleContext,
-  retry: Retry,
+  retry: FailureRetry,
   logId: Uuid?,
   modifier: Modifier = Modifier,
 ) {
   val colors = GlorianaTheme.colors
   val spacing = GlorianaTheme.spacing
-  val openConnection = failedConnectionId
-    ?.takeIf { retry.offered && copy.opensConnection }
-    ?.let { id -> context.page.liveConnectionName(id)?.let { name -> id to name } }
-  val log = logId?.takeIf { context.page.logs.keeps(it) }
   Column(modifier, verticalArrangement = Arrangement.spacedBy(spacing.s8)) {
     Row(horizontalArrangement = Arrangement.spacedBy(spacing.s8)) {
       Icon(painterResource(Res.drawable.ic_error_20), null, Modifier.size(FailedIconSize), tint = colors.dangerText)
       FailureWords(copy)
     }
-    if (retry.offered || log != null) {
-      Column {
-        if (retry.offered) {
-          FailureAction(
-            stringResource(Res.string.retry),
-            Res.drawable.ic_refresh_20,
-            enabled = !context.page.generating,
-            onClick = retry.onRetry,
-          )
-        }
-        if (openConnection != null) {
-          val (id, name) = openConnection
-          val label = stringResource(Res.string.open_connection, name)
-          FailureAction(label, Res.drawable.ic_arrow_forward_20) { context.actions.onOpenConnection(id) }
-        }
-        if (log != null) {
-          FailureAction(stringResource(Res.string.see_the_log), Res.drawable.ic_receipt_long) {
-            context.actions.onOpenLog(log)
-          }
-        }
-      }
-    }
+    FailureActions(
+      copy,
+      context.page,
+      retry,
+      FailureActionTargets(failedConnectionId, logId, context.actions.onOpenConnection, context.actions.onOpenLog),
+    )
   }
 }
 
 @Composable
-private fun FailureAction(label: String, icon: DrawableResource, enabled: Boolean = true, onClick: () -> Unit) {
-  GlorianaButton(label, onClick, kind = ButtonKind.Ghost, icon = icon, size = ButtonSize.Small, enabled = enabled)
+internal fun FailureActions(
+  copy: FailureCopy,
+  page: ChatPage,
+  retry: FailureRetry,
+  targets: FailureActionTargets,
+) {
+  val openConnection = targets.connectionId
+    ?.takeIf { retry.offered && copy.opensConnection }
+    ?.let { id -> page.liveConnectionName(id)?.let { name -> id to name } }
+  val log = targets.logId?.takeIf { page.logs.keeps(it) }
+  if (!retry.offered && openConnection == null && log == null) return
+  Column {
+    if (retry.offered) {
+      GlorianaButton(
+        stringResource(Res.string.retry),
+        retry.onRetry,
+        kind = ButtonKind.Ghost,
+        icon = Res.drawable.ic_refresh_20,
+        size = ButtonSize.Small,
+        enabled = !page.generating,
+      )
+    }
+    if (openConnection != null) {
+      val (id, name) = openConnection
+      GlorianaButton(
+        stringResource(Res.string.open_connection, name),
+        { targets.onOpenConnection(id) },
+        kind = ButtonKind.Ghost,
+        icon = Res.drawable.ic_arrow_forward_20,
+        size = ButtonSize.Small,
+      )
+    }
+    if (log != null) {
+      GlorianaButton(
+        stringResource(Res.string.see_the_log),
+        { targets.onOpenLog(log) },
+        kind = ButtonKind.Ghost,
+        icon = Res.drawable.ic_receipt_long,
+        size = ButtonSize.Small,
+      )
+    }
+  }
 }
 
 @Composable

@@ -12,6 +12,7 @@ import dev.marzahn.gloriana.ui.resources.task_import_needs_answer_title
 import dev.marzahn.gloriana.ui.resources.task_import_progress
 import dev.marzahn.gloriana.ui.resources.task_import_progress_and_replies
 import dev.marzahn.gloriana.ui.resources.task_import_title
+import dev.marzahn.gloriana.ui.resources.task_improve_writing_title
 import dev.marzahn.gloriana.ui.resources.task_replies_title
 import dev.marzahn.gloriana.ui.resources.task_starting_title
 import dev.marzahn.gloriana.ui.resources.task_summaries_title
@@ -25,6 +26,7 @@ data class DrawnNotice(val title: String, val text: String?, val progress: TaskP
 suspend fun BackgroundNotice.drawn(): DrawnNotice = when (this) {
   BackgroundNotice.Starting -> titleOnly(getString(Res.string.task_starting_title))
   is BackgroundNotice.OneReply -> titleOnly(getPluralString(Res.plurals.task_replies_title, 1, 1))
+  is BackgroundNotice.OneImproveWriting -> titleOnly(getString(Res.string.task_improve_writing_title))
   is BackgroundNotice.Replies -> titleOnly(getPluralString(Res.plurals.task_replies_title, chats, chats))
   is BackgroundNotice.OneSummary -> titleOnly(getPluralString(Res.plurals.task_summaries_title, 1, 1))
   is BackgroundNotice.Summaries -> titleOnly(getPluralString(Res.plurals.task_summaries_title, chats, chats))

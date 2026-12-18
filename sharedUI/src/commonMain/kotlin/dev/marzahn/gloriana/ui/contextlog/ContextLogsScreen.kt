@@ -49,6 +49,7 @@ import dev.marzahn.gloriana.ui.resources.ic_receipt_long
 import dev.marzahn.gloriana.ui.resources.log_answering_character
 import dev.marzahn.gloriana.ui.resources.log_answering_you
 import dev.marzahn.gloriana.ui.resources.log_continuing
+import dev.marzahn.gloriana.ui.resources.log_improving_draft
 import dev.marzahn.gloriana.ui.resources.log_summarising
 import dev.marzahn.gloriana.ui.resources.log_writing_as
 import dev.marzahn.gloriana.ui.resources.log_failed
@@ -139,7 +140,8 @@ private fun purpose(log: ContextLogSummary): String {
     }
     RequestKind.Continue -> stringResource(Res.string.log_continuing, writesAs, latest)
     RequestKind.Impersonate -> stringResource(Res.string.log_writing_as, writesAs)
-    RequestKind.Summarisation, RequestKind.ImproveWriting -> stringResource(Res.string.log_summarising)
+    RequestKind.Summarisation -> stringResource(Res.string.log_summarising)
+    RequestKind.ImproveWriting -> stringResource(Res.string.log_improving_draft, latest)
   }
 }
 

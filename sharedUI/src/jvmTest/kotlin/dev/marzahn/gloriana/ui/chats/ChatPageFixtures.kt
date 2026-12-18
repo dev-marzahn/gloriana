@@ -8,6 +8,7 @@ import dev.marzahn.gloriana.logic.generation.LiveImpersonation
 import dev.marzahn.gloriana.logic.keys.SealedSecret
 import dev.marzahn.gloriana.logic.rendering.storage.BlockKind
 import dev.marzahn.gloriana.logic.rendering.storage.RenderingTier
+import dev.marzahn.gloriana.logic.tasks.ProcessHold
 import dev.marzahn.gloriana.ui.connections.PassphraseIntent
 import dev.marzahn.gloriana.ui.lorebooks.attach.ChatLorebooks
 import kotlin.uuid.Uuid
@@ -51,7 +52,7 @@ internal fun testChatPage(
   messages = messages,
   choices = ChoiceLists(emptyList(), emptyList(), emptyList()),
   writing = writing,
-  backgroundRefused = false,
+  processHold = ProcessHold.Released,
   logs = logs,
   impersonation = impersonation,
   lorebooks = ChatLorebooks.None,
@@ -108,28 +109,34 @@ internal fun testComposerActions(
   onAddShortcuts: () -> Unit = {},
   onImpersonate: () -> Unit = {},
   beforeInsert: (() -> Unit) -> Unit = { it() },
+  onImproveWriting: () -> Unit = {},
 ) = ComposerActions(
   onSend = onSend,
   onStop = onStop,
   onAddShortcuts = onAddShortcuts,
   onImpersonate = onImpersonate,
   beforeInsert = beforeInsert,
+  onImproveWriting = onImproveWriting,
 )
 
 internal fun testNoteActions(
   onDismiss: () -> Unit = {},
   onOpenConnection: (Uuid) -> Unit = {},
+  onOpenLog: (Uuid) -> Unit = {},
   onExportAgain: () -> Unit = {},
   onRetryDelete: () -> Unit = {},
   onMessage: (MessageIntent) -> Unit = {},
   summary: SummaryNoteActions = testSummaryNoteActions(),
+  onOpenWritingSettings: () -> Unit = {},
 ) = NoteActions(
   onDismiss = onDismiss,
   onOpenConnection = onOpenConnection,
+  onOpenLog = onOpenLog,
   onExportAgain = onExportAgain,
   onRetryDelete = onRetryDelete,
   onMessage = onMessage,
   summary = summary,
+  onOpenWritingSettings = onOpenWritingSettings,
 )
 
 internal fun testSummaryNoteActions(
