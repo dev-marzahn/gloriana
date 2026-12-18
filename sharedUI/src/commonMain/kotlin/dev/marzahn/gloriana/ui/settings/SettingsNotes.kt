@@ -104,7 +104,7 @@ private fun failedText(failure: WriteFailure): AnnotatedString = when (failure) 
 }
 
 @Composable
-private fun unreadableText(holding: Int): AnnotatedString = if (holding == 0) {
+private fun unreadableText(holding: Int): AnnotatedString = if (holding <= 0) {
   boldThenPlain(stringResource(Res.string.key_file_unreadable), stringResource(Res.string.key_file_unreadable_detail))
 } else {
   boldThenPlain(
