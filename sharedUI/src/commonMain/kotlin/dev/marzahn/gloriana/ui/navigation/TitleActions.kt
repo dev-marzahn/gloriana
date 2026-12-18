@@ -22,6 +22,8 @@ import dev.marzahn.gloriana.ui.components.ButtonSize
 import dev.marzahn.gloriana.ui.components.GlorianaButton
 import dev.marzahn.gloriana.ui.components.GlorianaIconButton
 import dev.marzahn.gloriana.ui.components.GlorianaTooltip
+import dev.marzahn.gloriana.ui.components.IconButtonRow
+import dev.marzahn.gloriana.ui.components.IconButtonSize
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.done
 import dev.marzahn.gloriana.ui.resources.folder_new
@@ -38,6 +40,7 @@ import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 
+private val TitleIconButtonSize = 32.dp
 private val HintIconSize = 16.dp
 
 @Immutable
@@ -62,38 +65,53 @@ internal fun TitleActions(
   size: ButtonSize,
   onNewFolder: (() -> Unit)? = null,
 ) {
-  Row(horizontalArrangement = Arrangement.spacedBy(GlorianaTheme.spacing.s8)) {
-    when {
-      reorder?.active == true ->
-        GlorianaButton(stringResource(Res.string.done), reorder.onDone, icon = Res.drawable.ic_check_20, size = size)
-      else -> {
-        reorder?.let { ReorderButton(it) }
-        onNewFolder?.let { NewFolderButton(it) }
-        create?.let { CreateButton(it, size) }
+  if (reorder?.active == true) {
+    GlorianaButton(stringResource(Res.string.done), reorder.onDone, icon = Res.drawable.ic_check_20, size = size)
+    return
+  }
+  val spacing = GlorianaTheme.spacing
+  val dense = GlorianaTheme.widthClass.pointerDense
+  val iconSize = if (dense) IconButtonSize else TitleIconButtonSize
+  val hasIcons = reorder != null || onNewFolder != null
+  Row(
+    horizontalArrangement = Arrangement.spacedBy(spacing.s8),
+    verticalAlignment = Alignment.CenterVertically,
+  ) {
+    if (hasIcons) {
+      IconButtonRow {
+        reorder?.let { ReorderButton(it, iconSize) }
+        onNewFolder?.let { NewFolderButton(it, iconSize) }
       }
     }
+    create?.let { CreateButton(it, size, if (hasIcons && !dense) spacing.s8 else 0.dp) }
   }
 }
 
 @Composable
-private fun CreateButton(create: TitleCreate, size: ButtonSize) {
-  val label = stringResource(create.label)
+private fun CreateButton(create: TitleCreate, size: ButtonSize, targetStartPadding: Dp) {
   val description = stringResource(create.description)
   GlorianaTooltip(description) {
-    GlorianaButton(label, create.onClick, icon = Res.drawable.ic_add_20, size = size, spokenLabel = description)
+    GlorianaButton(
+      stringResource(create.label),
+      create.onClick,
+      icon = Res.drawable.ic_add_20,
+      size = size,
+      spokenLabel = description,
+      targetStartPadding = targetStartPadding,
+    )
   }
 }
 
 @Composable
-private fun NewFolderButton(onNewFolder: () -> Unit) {
+private fun NewFolderButton(onNewFolder: () -> Unit, size: Dp) {
   val label = stringResource(Res.string.folder_new)
-  GlorianaTooltip(label) { GlorianaIconButton(Res.drawable.ic_create_new_folder, label, onNewFolder) }
+  GlorianaTooltip(label) { GlorianaIconButton(Res.drawable.ic_create_new_folder, label, onNewFolder, size = size) }
 }
 
 @Composable
-private fun ReorderButton(reorder: ReorderControl) {
+private fun ReorderButton(reorder: ReorderControl, size: Dp) {
   val label = stringResource(Res.string.reorder_kind, reorder.kind)
-  GlorianaTooltip(label) { GlorianaIconButton(Res.drawable.ic_swap_vert, label, reorder.onStart) }
+  GlorianaTooltip(label) { GlorianaIconButton(Res.drawable.ic_swap_vert, label, reorder.onStart, size = size) }
 }
 
 @Composable
