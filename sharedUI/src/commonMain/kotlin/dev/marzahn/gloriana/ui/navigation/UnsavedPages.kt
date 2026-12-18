@@ -2,12 +2,15 @@ package dev.marzahn.gloriana.ui.navigation
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.navigation3.runtime.NavKey
+import kotlinx.coroutines.flow.first
 
 class UnsavedPage(
   val leavingTitle: String,
@@ -21,7 +24,9 @@ class PendingLeave(val page: UnsavedPage, val discardAndLeave: () -> Unit, val k
 internal typealias UnsavedPageGuard = () -> UnsavedPage?
 
 @Stable
-class UnsavedGuards {
+class UnsavedGuards(pendingBackState: MutableState<Destination?> = mutableStateOf(null)) {
+  private var pendingBack by pendingBackState
+  internal val restoringBack: Destination? get() = pendingBack.takeIf { pending == null }
   private val guards = mutableMapOf<NavKey, UnsavedPageGuard>()
 
   var pending: PendingLeave? by mutableStateOf(null)
@@ -39,10 +44,11 @@ class UnsavedGuards {
     guards.keys.retainAll(shown)
   }
 
-  internal fun askAbout(dropping: List<NavKey>, proceed: () -> Unit) {
+  internal fun askAbout(dropping: List<NavKey>, back: Destination? = null, proceed: () -> Unit) {
     val firstUnsaved = dropping.withIndex().firstNotNullOfOrNull { (index, key) ->
       guards[key]?.invoke()?.let { index to it }
     }
+    pendingBack = back.takeIf { firstUnsaved != null }
     if (firstUnsaved == null) {
       pending = null
       proceed()
@@ -53,9 +59,12 @@ class UnsavedGuards {
       page = page,
       discardAndLeave = {
         page.discard()
-        askAbout(dropping.drop(index + 1), proceed)
+        askAbout(dropping.drop(index + 1), proceed = proceed)
       },
-      keepEditing = { pending = null },
+      keepEditing = {
+        pendingBack = null
+        pending = null
+      },
     )
   }
 }
@@ -95,5 +104,13 @@ fun GuardUnsavedChanges(route: NavKey, page: UnsavedPage?) {
 fun GuardUnsavedChanges(route: NavKey, page: () -> UnsavedPage?) {
   val navigator = LocalShellNavigator.current
   val current by rememberUpdatedState(page)
-  LaunchedEffect(navigator, route) { navigator.unsaved.guard(route) { current() } }
+  LaunchedEffect(navigator, route) {
+    navigator.unsaved.guard(route) { current() }
+    val destination = navigator.unsaved.restoringBack ?: return@LaunchedEffect
+    if (navigator.detailPage(destination) != route) return@LaunchedEffect
+    snapshotFlow { current() }.first { it != null }
+    if (navigator.unsaved.restoringBack == destination && navigator.detailPage(destination) == route) {
+      navigator.pop(destination)
+    }
+  }
 }

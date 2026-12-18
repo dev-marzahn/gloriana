@@ -21,9 +21,9 @@ import dev.marzahn.gloriana.ui.state.SavedStateRegistryHost
 
 private class StandInActivity(
   restored: SavedState?,
+  override val viewModelStore: ViewModelStore = ViewModelStore(),
   private val host: SavedStateRegistryHost = SavedStateRegistryHost(restored),
 ) : SavedStateRegistryOwner by host, ViewModelStoreOwner {
-  override val viewModelStore = ViewModelStore()
 
   init {
     enableSavedStateHandles()
@@ -50,14 +50,21 @@ class StandInProcess(private val test: ComposeUiTest, private val onRestart: () 
     )
   }
 
-  fun killAndReopen() {
+  fun killAndReopen() = restart {
+    test.runOnUiThread { activity.viewModelStore.clear() }
+    onRestart()
+    ViewModelStore()
+  }
+
+  fun recreateActivity() = restart { activity.viewModelStore }
+
+  private fun restart(nextStore: () -> ViewModelStore) {
     val savedActivity = test.runOnUiThread { activity.saved() }
     val savedSaveables = test.runOnUiThread { saveables.performSave() }
     alive = false
     test.waitForIdle()
-    test.runOnUiThread { activity.viewModelStore.clear() }
-    onRestart()
-    activity = test.runOnUiThread { StandInActivity(savedActivity) }
+    val store = nextStore()
+    activity = test.runOnUiThread { StandInActivity(savedActivity, store) }
     saveables = SaveableStateRegistry(savedSaveables) { true }
     alive = true
     test.waitForIdle()
