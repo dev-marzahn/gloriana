@@ -23,6 +23,7 @@ import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.SoftwareKeyboardController
 import androidx.compose.ui.platform.WindowInfo
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
@@ -37,12 +38,10 @@ import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
-import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isFocused
 import androidx.compose.ui.test.isNotFocused
-import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performKeyInput
@@ -61,7 +60,6 @@ import androidx.compose.ui.unit.height
 import androidx.compose.ui.unit.width
 import dev.marzahn.gloriana.logic.shortcuts.ShortcutButton
 import dev.marzahn.gloriana.logic.shortcuts.ShortcutFields
-import dev.marzahn.gloriana.logic.shortcuts.insertableMacros
 import dev.marzahn.gloriana.logic.testing.HeavyScreenshot
 import dev.marzahn.gloriana.logic.testing.HeavyUi
 import dev.marzahn.gloriana.ui.resources.Res
@@ -70,17 +68,14 @@ import dev.marzahn.gloriana.ui.resources.impersonate_button
 import dev.marzahn.gloriana.ui.resources.improve_writing_busy_reason
 import dev.marzahn.gloriana.ui.resources.improve_writing_empty_reason
 import dev.marzahn.gloriana.ui.resources.improve_writing_label
-import dev.marzahn.gloriana.ui.resources.macro_picker_search
 import dev.marzahn.gloriana.ui.resources.message_not_while_reply
 import dev.marzahn.gloriana.ui.resources.shortcut_add
-import dev.marzahn.gloriana.ui.resources.shortcut_insert_macro
 import dev.marzahn.gloriana.ui.resources.shortcut_insert_spoken
 import dev.marzahn.gloriana.ui.testing.WithoutSystemBars
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import dev.marzahn.gloriana.ui.theme.WidthClass
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.runBlocking
-import org.jetbrains.compose.resources.getPluralString
 import org.jetbrains.compose.resources.getString
 import kotlin.math.abs
 import kotlin.test.Test
@@ -90,7 +85,7 @@ import kotlin.uuid.Uuid
 
 private val Phone = 400.dp
 private val Desktop = 1200.dp
-private val Narrow = 200.dp
+private val Narrow = 160.dp
 private val ViewportHeight = 600.dp
 private val FadedRim = 3.dp
 private const val FADED_INK = 0.15f
@@ -258,14 +253,14 @@ class ShortcutBarTest {
     show(TextFieldState(), width = Desktop, sendOnEnter = false, bottomInset = inset)
     val field = onNodeWithTag(COMPOSER_FIELD_TAG).getBoundsInRoot()
     val barBounds = bar().getBoundsInRoot()
-    val macro = onNode(hasContentDescription(runBlocking { getString(Res.string.shortcut_insert_macro) }))
+    val impersonate = onNode(hasContentDescription(runBlocking { getString(Res.string.impersonate_button) }))
       .getBoundsInRoot()
 
     assertEquals(4.dp, barBounds.top - field.bottom)
     assertEquals(4.dp, ViewportHeight - inset - barBounds.bottom)
     assertEquals(40.dp, barBounds.height)
-    assertEquals(8.dp, macro.top - field.bottom)
-    assertEquals(8.dp, ViewportHeight - inset - macro.bottom)
+    assertEquals(8.dp, impersonate.top - field.bottom)
+    assertEquals(8.dp, ViewportHeight - inset - impersonate.bottom)
   }
 
   @HeavyUi
@@ -424,51 +419,6 @@ class ShortcutBarTest {
 
   @HeavyUi
   @Test
-  fun theHelperListsEveryMacro() = runComposeUiTest {
-    show(TextFieldState())
-    openMacros()
-
-    val count = insertableMacros.size
-    onNode(hasText(getPluralString(Res.plurals.macro_picker_search, count, count))).assertExists()
-    val list = onAllNodes(hasScrollToNodeAction()).onFirst()
-    insertableMacros.forEach { macro ->
-      list.performScrollToNode(hasText(macro.written))
-      onNode(hasText(macro.written)).assertExists()
-    }
-  }
-
-  @HeavyUi
-  @Test
-  fun theHelperInsertsThePickedMacroAndCloses() = runComposeUiTest {
-    val draft = TextFieldState("Hi ")
-    show(draft)
-    focusField()
-    draft.select(TextRange(3))
-    openMacros()
-
-    onNode(hasText("{{char}}") and hasClickAction()).performClick()
-    waitForIdle()
-
-    assertEquals("Hi {{char}}", draft.text.toString())
-    onNode(hasText("{{char}}")).assertDoesNotExist()
-  }
-
-  @HeavyUi
-  @Test
-  fun anArgumentMacroIsInsertedInItsExampleForm() = runComposeUiTest {
-    val draft = TextFieldState()
-    show(draft)
-    openMacros()
-
-    onAllNodes(hasScrollToNodeAction()).onFirst().performScrollToNode(hasText("{{roll:1d6}}"))
-    onNode(hasText("{{roll:1d6}}") and hasClickAction()).performClick()
-    waitForIdle()
-
-    assertEquals("{{roll:1d6}}", draft.text.toString())
-  }
-
-  @HeavyUi
-  @Test
   fun theMouseWheelScrollsTheBarSideways() = runComposeUiTest {
     val many = List(30) { ShortcutButton(Uuid.random(), ShortcutFields("Button $it", "Text $it")) }
     show(TextFieldState(), shortcuts = many, width = Desktop)
@@ -580,31 +530,32 @@ class ShortcutBarTest {
 
   @HeavyUi
   @Test
-  fun theBarSpacesIconButtonsAndDividerPerSpecWithFullTouchTargetsOnCompact() = runComposeUiTest {
-    val second = ShortcutButton(Uuid.random(), ShortcutFields("Whisper", "(whispers) "))
+  fun theBarSpacesIconButtonsDividerAndShortcutsPerSpecWithFullTouchTargetsOnCompact() = runComposeUiTest {
+    val second = ShortcutButton(Uuid.random(), ShortcutFields("A", "(whispers) "))
+    val third = ShortcutButton(Uuid.random(), ShortcutFields("A label far too long to fit on the bar", "Long"))
     val taps = Taps()
-    show(TextFieldState(), shortcuts = listOf(sceneBreak, second), width = Phone, taps = taps)
+    show(TextFieldState("Hi"), shortcuts = listOf(sceneBreak, second, third), width = Phone, taps = taps)
 
     val barBounds = bar().getBoundsInRoot()
     val impersonate = onNode(hasContentDescription(runBlocking { getString(Res.string.impersonate_button) }))
-    val improve = onNode(hasContentDescription(runBlocking { getString(Res.string.improve_writing_empty_reason) }))
-    val macro = onNode(hasContentDescription(runBlocking { getString(Res.string.shortcut_insert_macro) }))
-    val firstChip = onNode(spoken(sceneBreak)).getBoundsInRoot()
-    val secondChip = onNode(spoken(second)).getBoundsInRoot()
+    val improve = onNode(hasContentDescription(runBlocking { getString(Res.string.improve_writing_label) }))
+    val chips = listOf(sceneBreak, second, third).map { onNode(spoken(it)) }
+    val (firstChip, secondChip, thirdChip) = chips.map { it.getBoundsInRoot() }
     val impersonateBounds = impersonate.getBoundsInRoot()
     val improveBounds = improve.getBoundsInRoot()
-    val macroBounds = macro.getBoundsInRoot()
 
     assertEquals(CompactGutter, impersonateBounds.left - barBounds.left)
     assertEquals(ShortcutControlSize, impersonateBounds.width)
     assertEquals(ShortcutControlSize, improveBounds.width)
-    assertEquals(ShortcutControlSize, macroBounds.width)
-    assertEquals(8.dp, improveBounds.left - impersonateBounds.right)
-    assertEquals(8.dp, macroBounds.left - improveBounds.right)
-    assertEquals(15.dp, firstChip.left - macroBounds.right)
-    assertEquals(6.dp, secondChip.left - firstChip.right)
+    assertEquals(0.dp, improveBounds.left - impersonateBounds.right)
+    assertEquals(15.dp, firstChip.left - improveBounds.right)
+    assertEquals(4.dp, secondChip.left - firstChip.right)
+    assertEquals(4.dp, thirdChip.left - secondChip.right)
+    assertEquals(24.dp, firstChip.height)
+    assertEquals(48.dp, secondChip.width)
+    assertEquals(120.dp, thirdChip.width)
 
-    listOf(impersonate, improve, macro).forEach { node ->
+    (listOf(impersonate, improve) + chips).forEach { node ->
       val semantics = node.fetchSemanticsNode()
       val touch = semantics.touchBoundsInRoot
       with(semantics.layoutInfo.density) {
@@ -621,17 +572,17 @@ class ShortcutBarTest {
     assertEquals(1, taps.impersonated)
 
     bar().performTouchInput {
-      click(Offset(with(density) { (impersonateBounds.right - barBounds.left + 2.dp).toPx() }, centerY))
+      click(Offset(with(density) { (impersonateBounds.right - barBounds.left - 2.dp).toPx() }, centerY))
     }
     waitForIdle()
     assertEquals(2, taps.impersonated)
 
     bar().performTouchInput {
-      click(Offset(with(density) { (macroBounds.left - barBounds.left - 2.dp).toPx() }, centerY))
+      click(Offset(with(density) { (improveBounds.left - barBounds.left + 2.dp).toPx() }, centerY))
     }
     waitForIdle()
-    val count = insertableMacros.size
-    onNode(hasText(runBlocking { getPluralString(Res.plurals.macro_picker_search, count, count) })).assertExists()
+    assertEquals(2, taps.impersonated)
+    assertEquals(1, taps.improveWriting)
   }
 
   @HeavyUi
@@ -644,14 +595,11 @@ class ShortcutBarTest {
       .getBoundsInRoot()
     val improve = onNode(hasContentDescription(runBlocking { getString(Res.string.improve_writing_empty_reason) }))
       .getBoundsInRoot()
-    val macro = onNode(hasContentDescription(runBlocking { getString(Res.string.shortcut_insert_macro) }))
-      .getBoundsInRoot()
     val firstChip = onNode(spoken(sceneBreak)).getBoundsInRoot()
 
     assertEquals(ExpandedGutter, impersonate.left - barBounds.left)
-    assertEquals(8.dp, improve.left - impersonate.right)
-    assertEquals(8.dp, macro.left - improve.right)
-    assertEquals(15.dp, firstChip.left - macro.right)
+    assertEquals(0.dp, improve.left - impersonate.right)
+    assertEquals(15.dp, firstChip.left - improve.right)
   }
 
   private fun ComposeUiTest.assertClearOfTheFades(button: SemanticsNodeInteraction) {
@@ -756,14 +704,9 @@ class ShortcutBarTest {
     )
   }
 
-  private fun ComposeUiTest.openMacros() {
-    onNode(hasContentDescription(runBlocking { getString(Res.string.shortcut_insert_macro) })).performClick()
-    waitForIdle()
-  }
-
   @HeavyUi
   @Test
-  fun improveWritingButtonTracksDraftAndDisablesMacrosAndShortcutsWhileRunning() = runComposeUiTest {
+  fun improveWritingButtonTracksTheDraft() = runComposeUiTest {
     val draft = TextFieldState("   ")
     val taps = Taps()
     show(draft, taps = taps, improveWriting = ImproveWritingState.Ready)
@@ -780,13 +723,13 @@ class ShortcutBarTest {
 
   @HeavyUi
   @Test
-  fun whileImproveWritingRunsMacrosAndShortcutButtonsShowTheirDisabledReason() = runComposeUiTest {
+  fun whileImproveWritingRunsShortcutButtonsShowTheirDisabledReason() = runComposeUiTest {
     val draft = TextFieldState("streaming...")
     show(draft, improveWriting = ImproveWritingState.Writing)
     val busy = runBlocking { getString(Res.string.improve_writing_busy_reason) }
-    onNode(hasContentDescription(busy)).assertIsNotEnabled()
-    onNode(hasContentDescription(runBlocking { getString(Res.string.shortcut_insert_spoken, sceneBreak.fields.label) }))
+    onNode(spoken(sceneBreak))
       .assertIsNotEnabled()
+      .assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, busy))
     onNode(hasContentDescription(runBlocking { getString(Res.string.message_not_while_reply) })).assertIsNotEnabled()
   }
 }

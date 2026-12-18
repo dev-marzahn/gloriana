@@ -51,6 +51,7 @@ import dev.marzahn.gloriana.ui.resources.composer_send
 import dev.marzahn.gloriana.ui.resources.composer_stop
 import dev.marzahn.gloriana.ui.resources.host_said
 import dev.marzahn.gloriana.ui.resources.host_said_closed
+import dev.marzahn.gloriana.ui.resources.impersonate_button
 import dev.marzahn.gloriana.ui.resources.jump_to_latest
 import dev.marzahn.gloriana.ui.resources.message_copy
 import dev.marzahn.gloriana.ui.resources.message_image
@@ -60,7 +61,6 @@ import dev.marzahn.gloriana.ui.resources.reply_writing
 import dev.marzahn.gloriana.ui.resources.reply_to_message
 import dev.marzahn.gloriana.ui.resources.retry
 import dev.marzahn.gloriana.ui.resources.see_the_log
-import dev.marzahn.gloriana.ui.resources.shortcut_insert_macro
 import dev.marzahn.gloriana.ui.resources.swipe_count_spoken
 import dev.marzahn.gloriana.ui.resources.unfinished_stopped
 import dev.marzahn.gloriana.ui.testing.LiveLibrary
@@ -523,7 +523,7 @@ class ChatScreenTest {
       val list = onNode(hasScrollToIndexAction()).getBoundsInRoot()
       val field = onNodeWithTag(COMPOSER_FIELD_TAG).getBoundsInRoot()
       val shortcutBar = onNodeWithTag(SHORTCUT_BAR_TAG).getBoundsInRoot()
-      val macro = onNodeWithContentDescription(text(Res.string.shortcut_insert_macro)).getBoundsInRoot()
+      val impersonate = onNodeWithContentDescription(text(Res.string.impersonate_button)).getBoundsInRoot()
       val lastText = onNodeWithText(longChat.last().text.trim(), substring = true, useUnmergedTree = true)
         .getBoundsInRoot()
       val moreButtons = onAllNodes(
@@ -540,7 +540,7 @@ class ChatScreenTest {
       assertEquals(0.dp, 600.dp - shortcutBar.bottom)
       assertEquals(26.dp, lastMore.top - lastText.bottom)
       assertTrue(shortcutBar.height >= 48.dp, "shortcutBar $shortcutBar shrunk below touch target")
-      assertTrue(macro.height >= 32.dp, "macro $macro cut off")
+      assertTrue(impersonate.height >= 32.dp, "impersonate $impersonate cut off")
       assertTrue(lastMore.bottom <= list.bottom, "lastMore $lastMore clipped by list $list")
     }
 

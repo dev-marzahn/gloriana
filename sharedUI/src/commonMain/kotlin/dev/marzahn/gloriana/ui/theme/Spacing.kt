@@ -5,6 +5,7 @@ import androidx.compose.ui.unit.Dp
 
 @Immutable
 data class Spacing(
+  val s4: Dp,
   val s6: Dp,
   val s8: Dp,
   val s10: Dp,

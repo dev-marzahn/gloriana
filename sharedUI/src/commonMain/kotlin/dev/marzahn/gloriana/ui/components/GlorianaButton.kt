@@ -10,11 +10,11 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
@@ -32,6 +32,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -51,7 +52,31 @@ import org.jetbrains.compose.resources.painterResource
 
 enum class ButtonKind { Primary, Secondary, Ghost, Danger }
 
-enum class ButtonSize(val minHeight: Dp) { Regular(40.dp), Medium(36.dp), Small(32.dp) }
+enum class ButtonSize(val minHeight: Dp) { Regular(40.dp), Medium(36.dp), Small(32.dp), ExtraSmall(24.dp) }
+
+private val ExtraSmallMinWidth = 48.dp
+
+private class ButtonMetrics(
+  val start: Dp,
+  val end: Dp,
+  val vertical: Dp,
+  val label: TextStyle,
+  val minWidth: Dp,
+) {
+  val padding = PaddingValues(start = start, top = vertical, end = end, bottom = vertical)
+}
+
+@Composable
+private fun buttonMetrics(size: ButtonSize, chipEnded: Boolean): ButtonMetrics {
+  val spacing = GlorianaTheme.spacing
+  val type = GlorianaTheme.type.material
+  return when {
+    size == ButtonSize.ExtraSmall ->
+      ButtonMetrics(spacing.s8, spacing.s8, spacing.s4, type.labelMedium, ExtraSmallMinWidth)
+    chipEnded -> ButtonMetrics(spacing.s20, spacing.s6, 0.dp, type.labelLarge, ButtonDefaults.MinWidth)
+    else -> ButtonMetrics(spacing.s14, spacing.s14, 0.dp, type.labelLarge, ButtonDefaults.MinWidth)
+  }
+}
 
 enum class LabelEdge { Padded, FlushStart }
 
@@ -126,20 +151,19 @@ fun GlorianaButton(
   val interactionSource = remember { MutableInteractionSource() }
   val look = buttonLook(kind, interactionSource.interactionState())
   val container by animateLookColor(look.container)
-  val spacing = GlorianaTheme.spacing
   val shadow = if (enabled) look.shadow else null
   val border = look.border?.let { BorderStroke(1.dp, it.disabledUnless(enabled)) }
-  val chipEnded = kind == ButtonKind.Primary && icon != null
-  val start = if (chipEnded) spacing.s20 else spacing.s14
-  val padding = PaddingValues(start = start, end = if (chipEnded) spacing.s6 else spacing.s14)
-  val frame = modifier.pulledInBy(start, labelEdge)
+  val metrics = buttonMetrics(size, chipEnded = kind == ButtonKind.Primary && icon != null)
+  val padding = metrics.padding
+  val frame = modifier.pulledInBy(metrics.start, labelEdge)
   val face = Modifier
     .then(if (shadow != null) Modifier.lookShadow(shadow, look.shape) else Modifier)
     .describingState(stateDescription)
     .speaking(spokenLabel)
     .heightIn(min = size.minHeight)
+    .widthIn(min = metrics.minWidth)
   val content: @Composable RowScope.() -> Unit = {
-    ButtonContent(label, spokenLabel, labelLines, running, icon, kind, enabled)
+    ButtonContent(label, metrics.label, spokenLabel, labelLines, running, icon, kind, enabled)
   }
   if (targetStartPadding > 0.dp) {
     val target = frame
@@ -189,7 +213,7 @@ private fun ButtonFace(
     border = border,
   ) {
     Row(
-      Modifier.defaultMinSize(minWidth = ButtonDefaults.MinWidth).padding(padding),
+      Modifier.padding(padding),
       horizontalArrangement = Arrangement.Center,
       verticalAlignment = Alignment.CenterVertically,
       content = content,
@@ -200,6 +224,7 @@ private fun ButtonFace(
 @Composable
 private fun RowScope.ButtonContent(
   label: String,
+  style: TextStyle,
   spokenLabel: String?,
   labelLines: Int,
   running: Boolean,
@@ -211,7 +236,7 @@ private fun RowScope.ButtonContent(
   Text(
     label,
     shownOnly,
-    style = GlorianaTheme.type.material.labelLarge,
+    style = style,
     maxLines = labelLines,
     overflow = TextOverflow.Ellipsis,
   )
