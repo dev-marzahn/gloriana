@@ -223,7 +223,7 @@ class CharacterScreensTest {
       importRefused = true,
     )
     show(phone) {
-      CharacterStep(state, {}, CharacterStepActions({}, {}), SetupFrameActions({}, {}, {}))
+      CharacterStep(state, {}, CharacterStepActions({}, {}, {}), SetupFrameActions({}, {}, {}))
     }
     onNodeWithText(getString(Res.string.import_background_refused)).assertIsDisplayed()
   }

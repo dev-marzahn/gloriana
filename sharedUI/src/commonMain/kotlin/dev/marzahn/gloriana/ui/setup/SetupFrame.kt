@@ -67,6 +67,7 @@ internal fun SetupFrame(
   actions: SetupFrameActions,
   primary: SetupPrimary?,
   modifier: Modifier = Modifier,
+  secondary: SetupPrimary.Button? = null,
   content: @Composable ColumnScope.() -> Unit,
 ) {
   val spacing = GlorianaTheme.spacing
@@ -86,9 +87,9 @@ internal fun SetupFrame(
           .then(if (compact) Modifier else Modifier.widthIn(max = ColumnWidth))
           .padding(horizontal = GlorianaTheme.gutter),
       ) {
-        val counted = step?.takeIf { it != SetupStep.Welcome }
-        TopRow(actions.onBack.takeIf { counted != null }, actions.onSkipSetup)
-        counted?.let { Progress(it) }
+        val progress = step?.progress
+        TopRow(actions.onBack.takeIf { progress != null }, actions.onSkipSetup)
+        progress?.let { Progress(it) }
         Column(
           Modifier
             .weight(1f)
@@ -98,7 +99,7 @@ internal fun SetupFrame(
           verticalArrangement = Arrangement.spacedBy(spacing.s16),
           content = content,
         )
-        Foot(primary, actions.onSkipStep.takeIf { step?.skippable == true }, compact)
+        Foot(primary, secondary, actions.onSkipStep.takeIf { step?.skippable == true }, compact)
       }
     }
   }
@@ -128,18 +129,18 @@ private fun TopRow(onBack: (() -> Unit)?, onSkipSetup: () -> Unit) {
 }
 
 @Composable
-private fun Progress(step: SetupStep) {
+private fun Progress(progress: StepProgress) {
   val colors = GlorianaTheme.colors
   val spacing = GlorianaTheme.spacing
   Column(verticalArrangement = Arrangement.spacedBy(spacing.s8)) {
     Text(
-      stringResource(Res.string.setup_progress, step.number, SetupStep.entries.size, stringResource(step.label)),
+      stringResource(Res.string.setup_progress, progress.number, progress.total, stringResource(progress.label)),
       style = GlorianaTheme.type.material.labelMedium,
       color = colors.textSubtle,
     )
     Row(horizontalArrangement = Arrangement.spacedBy(BarHeight)) {
-      SetupStep.entries.forEach { bar ->
-        val reached = bar.ordinal <= step.ordinal
+      for (index in 1..progress.total) {
+        val reached = index <= progress.number
         Box(
           Modifier
             .weight(1f)
@@ -152,21 +153,29 @@ private fun Progress(step: SetupStep) {
 }
 
 @Composable
-private fun Foot(primary: SetupPrimary?, onSkipStep: (() -> Unit)?, compact: Boolean) {
-  if (primary == null && onSkipStep == null) return
+private fun Foot(
+  primary: SetupPrimary?,
+  secondary: SetupPrimary.Button?,
+  onSkipStep: (() -> Unit)?,
+  compact: Boolean,
+) {
+  if (primary == null && secondary == null && onSkipStep == null) return
   val spacing = GlorianaTheme.spacing
   val skip = @Composable { skipModifier: Modifier ->
     onSkipStep?.let {
       GlorianaButton(stringResource(Res.string.setup_skip_step), it, skipModifier, kind = ButtonKind.Ghost)
     }
   }
-  if (compact) {
+  if (compact || secondary != null) {
     Column(
       Modifier.fillMaxWidth().padding(vertical = spacing.s16),
       horizontalAlignment = Alignment.CenterHorizontally,
       verticalArrangement = Arrangement.spacedBy(spacing.s8),
     ) {
       primary?.let { PrimaryButton(it, Modifier.fillMaxWidth().heightIn(min = PrimaryHeight)) }
+      secondary?.let {
+        SetupActionButton(it, ButtonKind.Secondary, Modifier.fillMaxWidth().heightIn(min = PrimaryHeight))
+      }
       skip(Modifier)
     }
   } else {
@@ -183,14 +192,19 @@ private fun Foot(primary: SetupPrimary?, onSkipStep: (() -> Unit)?, compact: Boo
 @Composable
 private fun PrimaryButton(primary: SetupPrimary, modifier: Modifier = Modifier) {
   when (primary) {
-    is SetupPrimary.Button -> GlorianaButton(
-      stringResource(primary.label),
-      primary.onClick,
-      modifier,
-      kind = ButtonKind.Primary,
-      icon = primary.icon,
-      enabled = primary.enabled,
-    )
+    is SetupPrimary.Button -> SetupActionButton(primary, ButtonKind.Primary, modifier)
     is SetupPrimary.StartChat -> StartChatButton(primary.characterId, modifier, primary.onChatOpen)
   }
+}
+
+@Composable
+private fun SetupActionButton(button: SetupPrimary.Button, kind: ButtonKind, modifier: Modifier = Modifier) {
+  GlorianaButton(
+    stringResource(button.label),
+    button.onClick,
+    modifier,
+    kind = kind,
+    icon = button.icon,
+    enabled = button.enabled,
+  )
 }

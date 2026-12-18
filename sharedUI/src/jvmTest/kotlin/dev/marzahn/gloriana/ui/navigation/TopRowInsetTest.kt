@@ -517,7 +517,7 @@ class TopRowInsetTest {
     }
 
     val back = onNodeWithText(setupBack).getBoundsInRoot()
-    val progressTop = onNodeWithText("Step 2 of 5", substring = true).getBoundsInRoot().top
+    val progressTop = onNodeWithText("Step 1 of 4", substring = true).getBoundsInRoot().top
     assertEquals(TopInset, back.top)
     assertEquals(TopRowMinHeight, back.height)
     assertEquals(TopInset + TopRowMinHeight, progressTop)

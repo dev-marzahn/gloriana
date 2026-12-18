@@ -44,6 +44,8 @@ import dev.marzahn.gloriana.ui.resources.saving
 import dev.marzahn.gloriana.ui.resources.setup_begin
 import dev.marzahn.gloriana.ui.resources.setup_bring_character
 import dev.marzahn.gloriana.ui.resources.setup_bring_character_line
+import dev.marzahn.gloriana.ui.resources.setup_choose_name
+import dev.marzahn.gloriana.ui.resources.setup_choose_name_line
 import dev.marzahn.gloriana.ui.resources.setup_connect_model
 import dev.marzahn.gloriana.ui.resources.setup_connect_model_line
 import dev.marzahn.gloriana.ui.resources.setup_connection_done
@@ -103,6 +105,7 @@ internal fun WelcomeStep(state: SetupState.Shown, onIntent: (SetupIntent) -> Uni
       Res.string.setup_bring_character_line,
       library.characters.isNotEmpty(),
     ),
+    WelcomeRow(Res.string.setup_choose_name, Res.string.setup_choose_name_line, done = false),
     WelcomeRow(Res.string.setup_start_chat, Res.string.setup_start_chat_line, done = false),
   )
   val primary = nextButton(

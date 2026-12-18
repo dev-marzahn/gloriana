@@ -104,8 +104,7 @@ class SetupViewModel(
       SetupIntent.Start -> start()
       SetupIntent.Next, SetupIntent.SkipStep -> moveTo { it.next() }
       SetupIntent.SaveName -> saveName()
-      SetupIntent.Back -> moveTo { it.previous() }
-      SetupIntent.BackToCharacters -> moveTo { SetupStep.Character }
+      SetupIntent.Back -> moveTo { state.value.stepBefore(it) }
       SetupIntent.Retry -> reads.retry()
       is SetupIntent.Pick -> progress.update { it.copy(picked = intent.id) }
       is SetupIntent.TypeName -> progress.update { it.copy(name = it.name.copy(typed = intent.name, problem = null)) }
@@ -147,6 +146,11 @@ class SetupViewModel(
       if (problem == null) moveTo { it.next() }
     }
   }
+}
+
+private fun SetupState.stepBefore(step: SetupStep): SetupStep {
+  val shown = this as? SetupState.Shown
+  return if (shown != null && step == SetupStep.FirstChat && shown.noCharacter) SetupStep.Character else step.previous()
 }
 
 private fun SavedStateHandle.setupProgress() = SetupProgress(

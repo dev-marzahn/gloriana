@@ -21,6 +21,8 @@ import androidx.navigationevent.NavigationEventInfo
 import androidx.navigationevent.compose.NavigationBackHandler
 import androidx.navigationevent.compose.rememberNavigationEventState
 import dev.marzahn.gloriana.logic.storage.IdFactory
+import dev.marzahn.gloriana.ui.characters.showLibrary
+import dev.marzahn.gloriana.ui.characters.writeCharacter
 import dev.marzahn.gloriana.ui.components.BackButtonShown
 import dev.marzahn.gloriana.ui.components.ErrorNote
 import dev.marzahn.gloriana.ui.components.PageBack
@@ -31,12 +33,14 @@ import dev.marzahn.gloriana.ui.files.rememberFilePicker
 import dev.marzahn.gloriana.ui.library.AlreadyInLibrarySheet
 import dev.marzahn.gloriana.ui.library.CardFiles
 import dev.marzahn.gloriana.ui.navigation.Destination
+import dev.marzahn.gloriana.ui.navigation.LibraryPageFrom
 import dev.marzahn.gloriana.ui.navigation.LocalPageBack
 import dev.marzahn.gloriana.ui.navigation.LocalShellNavigator
 import dev.marzahn.gloriana.ui.navigation.Opening
 import dev.marzahn.gloriana.ui.navigation.ShellInsets
 import dev.marzahn.gloriana.ui.navigation.ShellNavigator
 import dev.marzahn.gloriana.ui.navigation.closePushedPagesWithoutAsking
+import dev.marzahn.gloriana.ui.navigation.pushedPages
 import dev.marzahn.gloriana.ui.navigation.rememberPushTransitions
 import dev.marzahn.gloriana.ui.navigation.replaceTop
 import dev.marzahn.gloriana.ui.resources.Res
@@ -51,6 +55,8 @@ import org.koin.compose.viewmodel.koinViewModel
 
 private data object SetupKey : NavKey
 
+private val SetupPushedDestinations = listOf(Destination.Library, Destination.Settings)
+
 private fun backToSetup(skipSetup: () -> Unit): @Composable (onBack: () -> Unit) -> PageBack = { onBack ->
   PageBack(
     stringResource(Res.string.back_to_setup),
@@ -60,29 +66,49 @@ private fun backToSetup(skipSetup: () -> Unit): @Composable (onBack: () -> Unit)
   )
 }
 
+private fun ShellNavigator.closeSetupPages() {
+  SetupPushedDestinations.forEach(::closePushedPagesWithoutAsking)
+}
+
 private fun SetupViewModel.skip(navigator: ShellNavigator) {
+  navigator.closeSetupPages()
   navigator.select(Destination.Chats)
   end()
 }
 
+private fun SetupViewModel.goIntoApp(navigator: ShellNavigator) {
+  navigator.closeSetupPages()
+  navigator.showLibrary()
+  end()
+}
+
 @Composable
-internal fun FirstSetupScreen(settingsPages: List<NavEntry<NavKey>>, modifier: Modifier = Modifier) {
+internal fun FirstSetupScreen(
+  entries: Map<Destination, List<NavEntry<NavKey>>>,
+  modifier: Modifier = Modifier,
+) {
   CompositionLocalProvider(LocalViewModelStoreOwner provides rememberSaveableViewModelStoreOwner()) {
-    SetupPages(settingsPages, modifier)
+    SetupPages(entries, modifier)
   }
 }
 
 @Composable
-private fun SetupPages(settingsPages: List<NavEntry<NavKey>>, modifier: Modifier = Modifier) {
+private fun SetupPages(
+  entries: Map<Destination, List<NavEntry<NavKey>>>,
+  modifier: Modifier = Modifier,
+) {
   val viewModel: SetupViewModel = koinViewModel()
   val navigator = LocalShellNavigator.current
+  val pushedDestination =
+    SetupPushedDestinations.firstOrNull { navigator.pushedPages(it).isNotEmpty() } ?: SetupPushedDestinations.first()
+  val pushedPages = entries.getValue(pushedDestination).takeLast(navigator.pushedPages(pushedDestination).size)
   val state by viewModel.state.collectAsStateWithLifecycle()
   val step = (state as? SetupState.Shown)?.step
   LaunchedEffect(viewModel) { viewModel.keepImportsOnTheSetup() }
   CloseConnectionPagesWhenLeaving(step, navigator)
   NavigationBackHandler(
     state = rememberNavigationEventState(NavigationEventInfo.None),
-    isBackEnabled = step != null && step != SetupStep.Welcome && settingsPages.isEmpty(),
+    isBackEnabled = step != null && step != SetupStep.Welcome && pushedPages.isEmpty(),
     onBackCompleted = { viewModel.on(SetupIntent.Back) },
   )
   val push = rememberPushTransitions()
@@ -90,12 +116,12 @@ private fun SetupPages(settingsPages: List<NavEntry<NavKey>>, modifier: Modifier
   val back = remember(viewModel, navigator) { backToSetup { viewModel.skip(navigator) } }
   CompositionLocalProvider(LocalPageBack provides back) {
     NavDisplay(
-      entries = listOf(setupEntry) + settingsPages,
+      entries = listOf(setupEntry) + pushedPages,
       modifier = modifier.windowInsetsPadding(ShellInsets.safeArea),
       transitionSpec = { push.forward() },
       popTransitionSpec = { push.backward() },
       predictivePopTransitionSpec = { push.scrubbedBackward() },
-      onBack = { navigator.pop(Destination.Settings) },
+      onBack = { navigator.pop(pushedDestination) },
     )
   }
 }
@@ -127,6 +153,7 @@ private fun SetupSteps(state: SetupState, viewModel: SetupViewModel) {
   }
   val ids: IdFactory = koinInject()
   val picker = rememberFilePicker(CardFiles, viewModel::import)
+  val writeCharacter = { navigator.writeCharacter(ids, from = LibraryPageFrom.Setup) }
   val push = rememberPushTransitions()
   AnimatedContent(
     shown,
@@ -136,10 +163,21 @@ private fun SetupSteps(state: SetupState, viewModel: SetupViewModel) {
     when (current.step) {
       SetupStep.Welcome -> WelcomeStep(current, viewModel::on, actions)
       SetupStep.Connection -> ConnectionStep(current, viewModel::on, { navigator.openNewConnection(it, ids) }, actions)
-      SetupStep.Character ->
-        CharacterStep(current, viewModel::on, CharacterStepActions(picker, viewModel::dismissNote), actions)
+      SetupStep.Character -> CharacterStep(
+        current,
+        viewModel::on,
+        CharacterStepActions(picker, viewModel::dismissNote, writeCharacter),
+        actions,
+      )
       SetupStep.You -> YouStep(current, viewModel::on, actions)
-      SetupStep.FirstChat -> FirstChatStep(current, viewModel::on, viewModel::end, actions)
+      SetupStep.FirstChat -> FirstChatStep(
+        current,
+        viewModel::on,
+        viewModel::end,
+        actions,
+        writeCharacter,
+        onGoIntoApp = { viewModel.goIntoApp(navigator) },
+      )
     }
   }
   shown.imports.question?.takeIf { it.showing }?.let { AlreadyInLibrarySheet(it.question, viewModel::answer) }
