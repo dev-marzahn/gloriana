@@ -253,7 +253,7 @@ class PresetCreateTest {
         onAllNodes(hasText(text(Res.string.wrapper_persona_description)) and hasClickAction()).onFirst()
       personaWrapper.performScrollTo().performClick()
       waitFor(hasSetTextAction() and hasText("{{persona}}"))
-      tap(hasContentDescription(newPresetName) and hasClickAction())
+      tap(hasText(newPresetName) and hasClickAction())
       waitFor(hasText(text(Res.string.not_saved_yet)))
 
       onAllNodes(hasText(text(Res.string.save)) and hasClickAction()).onFirst().performScrollTo().performClick()
@@ -273,7 +273,7 @@ class PresetCreateTest {
         savedFirst.content.entries.map { it.identifier to it.text },
       )
 
-      tap(hasContentDescription(text(Res.string.back_to_presets)) and hasClickAction())
+      tap(hasText(text(Res.string.back_to_presets)) and hasClickAction())
       waitFor(hasText("Default"))
       tapAddPreset()
       tap(Res.string.create_preset_defaults)
@@ -299,7 +299,7 @@ class PresetCreateTest {
       tap(Res.string.create_preset_defaults)
       waitFor(hasText(text(Res.string.not_saved_yet)))
 
-      tap(hasContentDescription(text(Res.string.back_to_presets)) and hasClickAction())
+      tap(hasText(text(Res.string.back_to_presets)) and hasClickAction())
       waitForNone(hasText(text(Res.string.not_saved_yet)))
       assertEquals(0, onAllNodes(hasText(text(Res.string.discard_title))).fetchSemanticsNodes().size)
       assertEquals(listOf(defaultId), library.presets().map { it.id })
@@ -309,7 +309,7 @@ class PresetCreateTest {
       waitFor(hasText(text(Res.string.not_saved_yet)))
 
       onAllNodes(isToggleable()).onFirst().performClick()
-      tap(hasContentDescription(text(Res.string.back_to_presets)) and hasClickAction())
+      tap(hasText(text(Res.string.back_to_presets)) and hasClickAction())
       waitFor(hasText(text(Res.string.discard_title)))
       waitFor(hasText(text(Res.string.changes_not_saved, text(Res.string.new_preset))))
 
@@ -317,7 +317,7 @@ class PresetCreateTest {
       waitForNone(hasText(text(Res.string.discard_title)))
       waitFor(hasText(text(Res.string.not_saved_yet)))
 
-      tap(hasContentDescription(text(Res.string.back_to_presets)) and hasClickAction())
+      tap(hasText(text(Res.string.back_to_presets)) and hasClickAction())
       waitFor(hasText(text(Res.string.discard_title)))
       tap(Res.string.discard)
       waitForNone(hasText(text(Res.string.not_saved_yet)))
@@ -345,7 +345,7 @@ class PresetCreateTest {
       assertEquals("Custom opening prompt.", library.stored(savedId).content.entries.first().text)
       assertEquals("{{persona}}", library.stored(savedId).content.wrappers[WrapperPrompt.PersonaDescription])
 
-      tap(hasContentDescription(newPresetName) and hasClickAction())
+      tap(hasText(newPresetName) and hasClickAction())
       waitForNone(hasText(text(Res.string.not_saved_yet)))
       waitFor(hasContentDescription(text(Res.string.more_for, newPresetName)))
     }

@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -117,9 +116,13 @@ internal fun SetupHeading(title: String, line: String?) {
 
 @Composable
 private fun TopRow(onBack: (() -> Unit)?, onSkipSetup: () -> Unit) {
-  Row(Modifier.fillMaxWidth().heightIn(min = TopRowHeight), verticalAlignment = Alignment.CenterVertically) {
-    onBack?.let { BackButton(stringResource(Res.string.setup_back), it) }
-    Spacer(Modifier.weight(1f))
+  Row(
+    Modifier.fillMaxWidth().heightIn(min = TopRowHeight),
+    verticalAlignment = Alignment.CenterVertically,
+  ) {
+    Box(Modifier.weight(1f)) {
+      onBack?.let { BackButton(stringResource(Res.string.setup_back), it) }
+    }
     GlorianaButton(stringResource(Res.string.setup_skip_setup), onSkipSetup, kind = ButtonKind.Ghost)
   }
 }

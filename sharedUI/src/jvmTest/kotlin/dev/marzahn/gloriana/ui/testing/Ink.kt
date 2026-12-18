@@ -5,6 +5,7 @@ import androidx.compose.ui.graphics.PixelMap
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.unit.Dp
@@ -18,14 +19,17 @@ class Ink(val start: Dp, val end: Dp)
 private const val INK_CONTRAST = 0.3f
 
 @OptIn(ExperimentalTestApi::class)
-fun ComposeUiTest.inkOf(description: String): Ink {
-  val button = onNode(hasContentDescription(description))
+fun ComposeUiTest.inkOf(description: String): Ink = inkOf(hasContentDescription(description))
+
+@OptIn(ExperimentalTestApi::class)
+fun ComposeUiTest.inkOf(matcher: SemanticsMatcher): Ink {
+  val button = onNode(matcher)
   val left = button.fetchSemanticsNode().boundsInRoot.left.roundToInt()
   val pixels = button.captureToImage().toPixelMap()
   val ground = Ground(fill = pixels.commonest(), outside = pixels[0, 0])
   val rows = 0 until pixels.height
   val inked = (0 until pixels.width).filter { x -> rows.any { y -> ground.distanceTo(pixels[x, y]) > INK_CONTRAST } }
-  assertTrue(inked.isNotEmpty(), "no ink drawn for $description")
+  assertTrue(inked.isNotEmpty(), "no ink drawn for ${matcher.description}")
   return with(density) { Ink((left + inked.first()).toDp(), (left + inked.last() + 1).toDp()) }
 }
 
