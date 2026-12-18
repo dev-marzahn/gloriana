@@ -45,6 +45,7 @@ import dev.marzahn.gloriana.ui.components.deleteMenuItem
 import dev.marzahn.gloriana.ui.components.PageBack
 import dev.marzahn.gloriana.ui.components.PageName
 import dev.marzahn.gloriana.ui.components.Panel
+import dev.marzahn.gloriana.ui.components.PinnedActions
 import dev.marzahn.gloriana.ui.components.ReadField
 import dev.marzahn.gloriana.ui.components.Segment
 import dev.marzahn.gloriana.ui.components.SegmentWidth
@@ -128,23 +129,36 @@ fun PresetEntryScreen(route: PresetEntryRoute, modifier: Modifier = Modifier) {
     isBackEnabled = entry?.let(fields::anyBad) == true,
     onBackCompleted = { checkFields() },
   )
-  DetailPage(PageBack(page?.displayName().orEmpty(), leave, BackButtonShown.OnEveryWidth), modifier) {
-    if (page == null || entry == null) {
+  val back = PageBack(page?.displayName().orEmpty(), leave, BackButtonShown.OnEveryWidth)
+  if (page == null || entry == null) {
+    DetailPage(back, modifier) {
       Skeleton { SkeletonBlock(Modifier.size(width = SkeletonLine, height = GlorianaTheme.spacing.s20)) }
-    } else {
-      EntryPage(
-        page,
-        entry,
-        fields,
-        lastInChatDepth,
-        entryText,
-        onText = {
-          entryText = it
-          viewModel.on(PresetIntent.SetEntryText(entry.id, it))
-        },
-        onIntent = viewModel::on,
-      )
     }
+    return
+  }
+  DetailPage(
+    back = back,
+    modifier = modifier,
+    header = {
+      val storedName = (page as? PresetPageState.Shown.Stored)?.storedEntry(entry.id)?.name.orEmpty()
+      EntryHeader(page, entry, fields.title(entry, storedName), viewModel::on)
+    },
+    pinnedActions = PinnedActions(noticeKey = page.session.notSaved) {
+      PresetSaveRow(page, viewModel::on, beforeSave = { fields.check(entry) })
+    },
+  ) {
+    EntryPage(
+      page,
+      entry,
+      fields,
+      lastInChatDepth,
+      entryText,
+      onText = {
+        entryText = it
+        viewModel.on(PresetIntent.SetEntryText(entry.id, it))
+      },
+      onIntent = viewModel::on,
+    )
   }
 }
 
@@ -160,11 +174,7 @@ private fun EntryPage(
   modifier: Modifier = Modifier,
 ) {
   val spacing = GlorianaTheme.spacing
-  val storedName = if (page is PresetPageState.Shown.Stored) page.storedEntry(entry.id)?.name.orEmpty() else ""
-  val title = if (entry.filledByApp) entry.name else fields.name.text.trim().ifEmpty { storedName }
   Column(modifier) {
-    EntryHeader(page, entry, title, onIntent)
-    PresetSaveRow(page, onIntent, beforeSave = { fields.check(entry) })
     SaveNote(page)
     HowItsSent(
       entry,

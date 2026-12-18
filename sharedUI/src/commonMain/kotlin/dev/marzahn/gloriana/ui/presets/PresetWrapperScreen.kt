@@ -3,7 +3,6 @@ package dev.marzahn.gloriana.ui.presets
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -20,6 +19,7 @@ import dev.marzahn.gloriana.ui.components.GlorianaTextField
 import dev.marzahn.gloriana.ui.components.PageBack
 import dev.marzahn.gloriana.ui.components.PageTitle
 import dev.marzahn.gloriana.ui.components.Panel
+import dev.marzahn.gloriana.ui.components.PinnedActions
 import dev.marzahn.gloriana.ui.components.Skeleton
 import dev.marzahn.gloriana.ui.components.SkeletonBlock
 import dev.marzahn.gloriana.ui.navigation.LocalShellNavigator
@@ -41,7 +41,18 @@ fun PresetWrapperScreen(route: PresetWrapperRoute, modifier: Modifier = Modifier
   val state by viewModel.state.collectAsStateWithLifecycle()
   val page = state as? PresetPageState.Shown
   val back = { navigator.pop(route.from.destination) }
-  DetailPage(PageBack(page?.displayName().orEmpty(), back, BackButtonShown.OnEveryWidth), modifier) {
+  DetailPage(
+    back = PageBack(page?.displayName().orEmpty(), back, BackButtonShown.OnEveryWidth),
+    modifier = modifier,
+    header = page?.let {
+      { PageTitle(stringResource(route.prompt.title), intro = stringResource(route.prompt.purpose)) }
+    },
+    pinnedActions = page?.let { shown ->
+      PinnedActions(noticeKey = shown.session.notSaved) {
+        PresetSaveRow(shown, viewModel::on)
+      }
+    },
+  ) {
     if (page == null) {
       Skeleton { SkeletonBlock(Modifier.size(width = SkeletonLine, height = GlorianaTheme.spacing.s20)) }
     } else {
@@ -58,10 +69,7 @@ private fun WrapperPage(
   contentNow: () -> PresetContent?,
   modifier: Modifier = Modifier,
 ) {
-  val prompt = route.prompt
   Column(modifier) {
-    PageTitle(stringResource(prompt.title), intro = stringResource(prompt.purpose))
-    PresetSaveRow(page, onIntent)
     SaveNote(page)
     WrapperText(page, route, onIntent, contentNow)
   }
@@ -102,6 +110,5 @@ private fun WrapperText(
         }
       },
     ),
-    Modifier.padding(top = spacing.s8),
   )
 }

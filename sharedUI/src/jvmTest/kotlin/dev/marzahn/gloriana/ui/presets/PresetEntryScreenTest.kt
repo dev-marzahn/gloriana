@@ -130,9 +130,11 @@ class PresetEntryScreenTest {
     waitUntil(timeoutMillis = WAIT_MILLIS) { onAllNodes(matcher).fetchSemanticsNodes().isEmpty() }
   }
 
-  private fun ComposeUiTest.tap(matcher: SemanticsMatcher) {
+  private fun ComposeUiTest.tap(matcher: SemanticsMatcher, inScroll: Boolean = true) {
     waitFor(matcher)
-    onAllNodes(matcher).onFirst().performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
+    val node = onAllNodes(matcher).onFirst()
+    if (inScroll) node.performScrollTo()
+    node.performSemanticsAction(SemanticsActions.OnClick)
     waitForIdle()
   }
 
@@ -194,7 +196,7 @@ class PresetEntryScreenTest {
       waitFor(hasText("Give this entry a name."))
       assertEquals("Be vivid.", library.storedPreset(stored.id).content.entries.first { it.id == entry.id }.text)
 
-      tap(hasText(stored.name) and hasClickAction())
+      tap(hasText(stored.name) and hasClickAction(), inScroll = false)
       assertTrue(route in navigator.stack(Destination.Library))
       waitFor(hasText("Give this entry a name."))
 

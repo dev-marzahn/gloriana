@@ -131,7 +131,7 @@ class CharacterPageTagsTest {
         onAllNodes(hasContentDescription(removeClassic)).fetchSemanticsNodes().isEmpty()
       }
 
-      onNodeWithText(getString(Res.string.save)).performScrollTo().performClick()
+      onNodeWithText(getString(Res.string.save)).performClick()
       waitUntil(timeoutMillis = WAIT_MS) {
         runBlocking {
           tagsRepo.tagsOf(LibraryItemKind.Character, charId).first().map { it.name } == listOf("Fantasy", "adventure")
@@ -177,7 +177,7 @@ class CharacterPageTagsTest {
       waitUntil(timeoutMillis = WAIT_MS) { onAllNodesWithText(nameLabel).fetchSemanticsNodes().isNotEmpty() }
       onAllNodes(hasSetTextAction()).onFirst().performClick()
       onNode(hasSetTextAction() and isFocused()).performTextInput("Lyra")
-      onNodeWithText(getString(Res.string.save)).performScrollTo().performClick()
+      onNodeWithText(getString(Res.string.save)).performClick()
 
       waitUntil(timeoutMillis = WAIT_MS) {
         runBlocking { folders.folderOf(LibraryItemKind.Character, opening.id).first() == folder.id }

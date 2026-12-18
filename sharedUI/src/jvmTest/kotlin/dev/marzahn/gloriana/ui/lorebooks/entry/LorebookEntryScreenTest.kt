@@ -12,6 +12,8 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
@@ -273,7 +275,8 @@ class LorebookEntryScreenTest {
       showEntry(library, lorebook)
 
       editEveryField()
-      tapNth(hasText("Save") and hasClickAction())
+      onAllNodes(toggle("On")).onFirst().assertIsNotDisplayed()
+      onAllNodes(hasText("Save") and hasClickAction()).onFirst().assertIsDisplayed().performClick()
 
       waitUntil(timeoutMillis = WAIT_MILLIS) { library.storedEntry(lorebook) != seeded }
       assertEquals(everyFieldEdited(mara), library.storedEntry(lorebook))

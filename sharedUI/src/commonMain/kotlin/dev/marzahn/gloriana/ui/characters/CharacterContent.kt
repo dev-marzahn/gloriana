@@ -48,6 +48,7 @@ import dev.marzahn.gloriana.ui.components.opensFullScreenAvatar
 import dev.marzahn.gloriana.ui.components.rememberImageFile
 import dev.marzahn.gloriana.ui.components.PageBack
 import dev.marzahn.gloriana.ui.components.PageName
+import dev.marzahn.gloriana.ui.components.PinnedActions
 import dev.marzahn.gloriana.ui.components.RetryNote
 import dev.marzahn.gloriana.ui.components.RunningLine
 import dev.marzahn.gloriana.ui.components.SaveButton
@@ -146,23 +147,44 @@ internal fun CharacterContent(
   } else {
     back
   }
-  DetailPage(resolvedBack, modifier, viewport) {
+  val shown = state as? CharacterPageState.Shown
+  val notices = shown?.visibleNotices()
+  DetailPage(
+    back = resolvedBack,
+    modifier = modifier,
+    viewport = viewport,
+    header = shown?.let { page -> { Header(page, actions, isFavourite, favouriteAnnouncement) } },
+    pinnedActions = shown?.let { page ->
+      PinnedActions(noticeKey = notices) {
+        SaveButton(page.session.isSaving, page.canSave, actions.onSave)
+        page.stored?.let { StartChatButton(it.character.id, kind = ButtonKind.Secondary) }
+      }
+    },
+  ) {
     when (state) {
       CharacterPageState.Loading -> Skeleton { PageSkeleton() }
       is CharacterPageState.CouldNotLoad -> UnreadPageNote(state, actions)
       CharacterPageState.LorebooksNotLoaded -> LorebooksNotLoadedNote(actions.onRetry)
       CharacterPageState.Gone -> Unit
-      is CharacterPageState.Shown -> ShownPage(
-        state,
-        actions,
-        focus,
-        viewport,
-        knownTags,
-        isFavourite,
-        favouriteAnnouncement,
-      )
+      is CharacterPageState.Shown -> ShownBody(state, notices, actions, focus, viewport, knownTags)
     }
   }
+}
+
+private data class CharacterNotices(
+  val exportFailed: ExportState.NotSaved?,
+  val exportRunning: ExportState.Running?,
+  val deleteFailed: Boolean,
+  val notSaved: CharacterSaveFailure?,
+)
+
+private fun CharacterPageState.Shown.visibleNotices(): CharacterNotices? {
+  val exportFailed = stored?.export as? ExportState.NotSaved
+  val exportRunning = stored?.export as? ExportState.Running
+  val deleteFailed = stored?.delete?.progress == DeleteProgress.Failed
+  val notSaved = session.notSaved
+  val hasAny = deleteFailed || exportFailed != null || exportRunning != null || notSaved != null
+  return if (hasAny) CharacterNotices(exportFailed, exportRunning, deleteFailed, notSaved) else null
 }
 
 @Composable
@@ -182,44 +204,47 @@ private fun UnreadPageNote(state: CharacterPageState.CouldNotLoad, actions: Page
 }
 
 @Composable
-private fun ShownPage(
+private fun ShownBody(
   page: CharacterPageState.Shown,
+  notices: CharacterNotices?,
   actions: PageActions,
   focus: PageFocus,
   viewport: ScrollViewport,
   knownTags: List<TagWithCount>,
-  isFavourite: Boolean,
-  favouriteAnnouncement: String?,
 ) {
   val spacing = GlorianaTheme.spacing
-  val stored = page.stored
-  Column(verticalArrangement = Arrangement.spacedBy(spacing.s16)) {
-    Header(page, actions, isFavourite, favouriteAnnouncement)
-    stored?.let { StoredNotes(it, page.copy.name, actions) }
-    ActionsRow(page, actions)
-    val editing = CharacterFieldEditing(
-      name = focus.name,
-      depth = focus.depth,
-      onEdit = actions.onEdit,
-      onAddGreeting = actions.onAddGreeting,
-      onAvatar = actions.onPickAvatar,
-      onRetry = actions.onRetry,
-      viewport = viewport,
-      knownTags = knownTags,
-    )
-    CharacterPanels(page, editing)
-  }
-}
-
-@Composable
-private fun StoredNotes(stored: StoredPage, name: String, actions: PageActions) {
-  exportNote(stored.export)?.let { note ->
-    NoteCard(onDismiss = actions.onDismissExportNote) {
-      NoteLine(note)
-      GlorianaButton(stringResource(Res.string.export_again), actions.onExport, icon = Res.drawable.ic_file_save_20)
+  if (notices != null) {
+    Column(verticalArrangement = Arrangement.spacedBy(spacing.s8)) {
+      notices.exportFailed?.let { failed ->
+        exportNote(failed)?.let { note ->
+          NoteCard(onDismiss = actions.onDismissExportNote) {
+            NoteLine(note)
+            GlorianaButton(
+              stringResource(Res.string.export_again),
+              actions.onExport,
+              icon = Res.drawable.ic_file_save_20,
+            )
+          }
+        }
+      }
+      if (notices.deleteFailed) NotDeletedNote(page.copy.name, actions.onDelete)
+      notices.exportRunning?.let { RunningLine(stringResource(Res.string.exporting, it.fileName)) }
+      notices.notSaved?.let { failure ->
+        NotSavedLine(failure, page.copy.name.trim().ifEmpty { page.stored?.character?.fields?.name.orEmpty() })
+      }
     }
   }
-  if (stored.delete.progress == DeleteProgress.Failed) NotDeletedNote(name, actions.onDelete)
+  val editing = CharacterFieldEditing(
+    name = focus.name,
+    depth = focus.depth,
+    onEdit = actions.onEdit,
+    onAddGreeting = actions.onAddGreeting,
+    onAvatar = actions.onPickAvatar,
+    onRetry = actions.onRetry,
+    viewport = viewport,
+    knownTags = knownTags,
+  )
+  CharacterPanels(page, editing)
 }
 
 @Composable
@@ -303,23 +328,6 @@ private fun CharacterMoreMenu(page: CharacterPageState.Shown, stored: StoredPage
       deleteMenuItem(enabled = !running, onClick = actions.onDelete),
     ),
   )
-}
-
-@Composable
-private fun ActionsRow(page: CharacterPageState.Shown, actions: PageActions) {
-  val spacing = GlorianaTheme.spacing
-  val stored = page.stored
-  val running = stored?.export as? ExportState.Running
-  Column(verticalArrangement = Arrangement.spacedBy(spacing.s8)) {
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(spacing.s8)) {
-      SaveButton(page.session.isSaving, page.canSave, actions.onSave)
-      stored?.let { StartChatButton(it.character.id, kind = ButtonKind.Secondary) }
-    }
-    running?.let { RunningLine(stringResource(Res.string.exporting, it.fileName)) }
-    page.session.notSaved?.let { failure ->
-      NotSavedLine(failure, page.copy.name.trim().ifEmpty { stored?.character?.fields?.name.orEmpty() })
-    }
-  }
 }
 
 @Composable

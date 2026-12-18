@@ -4,6 +4,7 @@ import dev.marzahn.gloriana.logic.storage.IdFactory
 import dev.marzahn.gloriana.ui.navigation.Opening
 import dev.marzahn.gloriana.ui.navigation.Destination
 import dev.marzahn.gloriana.ui.navigation.EditedItem
+import dev.marzahn.gloriana.ui.navigation.FullWidthDetailRoute
 import dev.marzahn.gloriana.ui.navigation.ItemPageRoute
 import dev.marzahn.gloriana.ui.navigation.LibraryKind
 import dev.marzahn.gloriana.ui.navigation.LibraryPageFrom
@@ -29,7 +30,7 @@ sealed interface EditedCharacter : EditedItem {
   }
 }
 
-sealed interface CharacterPageRoute : ItemPageRoute {
+sealed interface CharacterPageRoute : ItemPageRoute, FullWidthDetailRoute {
   override val edited: EditedCharacter
   val from: LibraryPageFrom
   val folderName: String? get() = null

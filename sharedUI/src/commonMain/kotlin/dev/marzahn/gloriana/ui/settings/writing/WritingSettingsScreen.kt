@@ -1,8 +1,5 @@
 package dev.marzahn.gloriana.ui.settings.writing
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -32,6 +29,7 @@ import dev.marzahn.gloriana.ui.components.NoteLine
 import dev.marzahn.gloriana.ui.components.PageBack
 import dev.marzahn.gloriana.ui.components.PageTitle
 import dev.marzahn.gloriana.ui.components.Panel
+import dev.marzahn.gloriana.ui.components.PinnedActions
 import dev.marzahn.gloriana.ui.components.RetryNote
 import dev.marzahn.gloriana.ui.components.SaveButton
 import dev.marzahn.gloriana.ui.components.SkeletonHeader
@@ -120,12 +118,30 @@ internal fun WritingSettingsContent(
     actions.onBack,
     if (fromChat) BackButtonShown.OnEveryWidth else BackButtonShown.BelowTheWorkbench,
   )
-  DetailPage(back, modifier) {
-    PageTitle(
-      stringResource(Res.string.writing_settings),
-      intro = stringResource(Res.string.writing_settings_intro)
-        .takeUnless { state is WritingSettingsState.CouldNotLoad },
-    )
+  val shown = state as? WritingSettingsState.Shown
+  DetailPage(
+    back = back,
+    modifier = modifier,
+    header = {
+      PageTitle(
+        stringResource(Res.string.writing_settings),
+        intro = stringResource(Res.string.writing_settings_intro)
+          .takeUnless { state is WritingSettingsState.CouldNotLoad },
+      )
+    },
+    pinnedActions = shown?.let { page ->
+      PinnedActions(noticeKey = page.note) {
+        SaveButton(page.unsaved.isSaving, page.canSave, actions.onSave)
+        GlorianaButton(
+          stringResource(Res.string.writing_use_defaults),
+          actions.onUseDefaults,
+          kind = ButtonKind.Secondary,
+          icon = Res.drawable.ic_restart_alt_20,
+          enabled = page.canUseDefaults,
+        )
+      }
+    },
+  ) {
     when (state) {
       WritingSettingsState.Loading -> DetailSkeleton(SkeletonHeader.None, buttons = 2)
       WritingSettingsState.CouldNotLoad ->
@@ -144,28 +160,11 @@ private fun ShownWritingSettings(
   focus: Map<WritingSettingsProblem, FocusRequester>,
 ) {
   var pickingConnection by rememberSaveable { mutableStateOf(false) }
-  val spacing = GlorianaTheme.spacing
   val draft = state.unsaved.draft
 
-  Column(verticalArrangement = Arrangement.spacedBy(spacing.s16)) {
-    FlowRow(
-      horizontalArrangement = Arrangement.spacedBy(spacing.s8),
-      verticalArrangement = Arrangement.spacedBy(spacing.s8),
-    ) {
-      SaveButton(state.unsaved.isSaving, state.canSave, actions.onSave)
-      GlorianaButton(
-        stringResource(Res.string.writing_use_defaults),
-        actions.onUseDefaults,
-        kind = ButtonKind.Secondary,
-        icon = Res.drawable.ic_restart_alt_20,
-        enabled = state.canUseDefaults,
-      )
-    }
+  state.note?.let { failure -> NoteCard { NoteLine(notSavedText(failure, WritingSettingsNotSaved)) } }
 
-    state.note?.let { failure -> NoteCard { NoteLine(notSavedText(failure, WritingSettingsNotSaved)) } }
-
-    ImprovingPanel(state, actions, focus) { pickingConnection = true }
-  }
+  ImprovingPanel(state, actions, focus) { pickingConnection = true }
 
   if (pickingConnection) {
     ConnectionPickDialog(

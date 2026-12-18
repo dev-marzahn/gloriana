@@ -26,7 +26,9 @@ import dev.marzahn.gloriana.ui.components.GlorianaMoreMenu
 import dev.marzahn.gloriana.ui.components.deleteMenuItem
 import dev.marzahn.gloriana.ui.components.PageBack
 import dev.marzahn.gloriana.ui.components.PageName
+import dev.marzahn.gloriana.ui.components.PinnedActions
 import dev.marzahn.gloriana.ui.components.SkeletonHeader
+import dev.marzahn.gloriana.ui.files.ExportState
 import dev.marzahn.gloriana.ui.files.SavedFileType
 import dev.marzahn.gloriana.ui.files.proposedFileName
 import dev.marzahn.gloriana.ui.files.rememberFileSaver
@@ -37,6 +39,7 @@ import dev.marzahn.gloriana.ui.resources.regex_replacement_more
 import dev.marzahn.gloriana.ui.resources.regex_replacement_new
 import dev.marzahn.gloriana.ui.resources.regex_replacement_not_saved_in
 import dev.marzahn.gloriana.ui.resources.regex_replacement_place_of
+import dev.marzahn.gloriana.ui.state.SaveFailure
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
@@ -114,27 +117,40 @@ internal fun RegexReplacementContent(
   modifier: Modifier = Modifier,
 ) {
   val setTitle = page?.setPage?.shownName?.ifEmpty { stringResource(Res.string.new_regex_set) }.orEmpty()
-  DetailPage(PageBack(setTitle, onLeave, BackButtonShown.OnEveryWidth), modifier) {
-    if (page == null) {
+  val back = PageBack(setTitle, onLeave, BackButtonShown.OnEveryWidth)
+  if (page == null) {
+    DetailPage(back, modifier) {
       DetailSkeleton(SkeletonHeader.None, buttons = 1)
-    } else {
-      ReplacementPageBody(page, setTitle, onLeave, onIntent, validateFind, onExport)
     }
+  } else {
+    ReplacementDetailPage(page, setTitle, back, onLeave, onIntent, validateFind, onExport, modifier)
+  }
+}
+
+private data class RegexReplacementNoticeKey(
+  val notSaved: SaveFailure? = null,
+  val export: ExportState? = null,
+) {
+  companion object {
+    fun shownOn(page: ReplacementPage): RegexReplacementNoticeKey? =
+      RegexReplacementNoticeKey(page.setPage.session.notSaved, page.setPage.export)
+        .takeUnless { it == RegexReplacementNoticeKey() }
   }
 }
 
 @Composable
-private fun ReplacementPageBody(
+private fun ReplacementDetailPage(
   page: ReplacementPage,
   setTitle: String,
+  back: PageBack,
   onLeave: () -> Unit,
   onIntent: (RegexSetIntent) -> Unit,
   validateFind: suspend (String) -> FindRegexValidation,
   onExport: () -> Unit,
+  modifier: Modifier = Modifier,
 ) {
   val script = page.script
   val enabled = !page.setPage.session.isSaving
-  val spacing = GlorianaTheme.spacing
   val scope = rememberCoroutineScope()
   val focusRequesters = remember { ReplacementField.entries.associateWith { FocusRequester() } }
   var minDepthText by rememberSaveable(script.id) { mutableStateOf(script.minDepth?.toString().orEmpty()) }
@@ -143,15 +159,20 @@ private fun ReplacementPageBody(
   var errors by remember(script.id) { mutableStateOf(ReplacementErrors()) }
   var showTimingPicker by rememberSaveable(script.id) { mutableStateOf(false) }
   val update = { changed: RegexScript -> onIntent(RegexSetIntent.Edit(RegexSetEdit.SetScript(changed))) }
-  Column(verticalArrangement = Arrangement.spacedBy(spacing.s16)) {
-    ReplacementHeader(page, setTitle, enabled, onLeave, onIntent, onExport)
-    RegexSetSaveButton(page.setPage) {
-      scope.launch {
-        val checked = validateReplacement(script, minDepthText, maxDepthText, validateFind)
-        errors = checked
-        checked.firstBadField?.let { focusRequesters[it]?.requestFocus() } ?: onIntent(RegexSetIntent.Save)
+  DetailPage(
+    back = back,
+    modifier = modifier,
+    header = { ReplacementHeader(page, setTitle, enabled, onLeave, onIntent, onExport) },
+    pinnedActions = PinnedActions(noticeKey = RegexReplacementNoticeKey.shownOn(page)) {
+      RegexSetSaveButton(page.setPage) {
+        scope.launch {
+          val checked = validateReplacement(script, minDepthText, maxDepthText, validateFind)
+          errors = checked
+          checked.firstBadField?.let { focusRequesters[it]?.requestFocus() } ?: onIntent(RegexSetIntent.Save)
+        }
       }
-    }
+    },
+  ) {
     RegexSetSaveNote(page.setPage)
     RegexSetExportNote(page.setPage.export, onExport, { onIntent(RegexSetIntent.DismissExportNote) })
     ReplacementFormPanels(

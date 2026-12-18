@@ -1,8 +1,11 @@
 package dev.marzahn.gloriana.ui.importing
 
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -12,6 +15,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Text
@@ -19,6 +23,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
@@ -48,9 +53,9 @@ import dev.marzahn.gloriana.ui.components.Segment
 import dev.marzahn.gloriana.ui.components.SegmentWidth
 import dev.marzahn.gloriana.ui.components.SegmentedControl
 import dev.marzahn.gloriana.ui.components.boldThenPlain
-import dev.marzahn.gloriana.ui.components.pushedPagePadding
 import dev.marzahn.gloriana.ui.files.GatedImportButton
 import dev.marzahn.gloriana.ui.navigation.LocalDetailColumnInset
+import dev.marzahn.gloriana.ui.navigation.PinnedHeaderSeparator
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.ic_check_20
 import dev.marzahn.gloriana.ui.resources.ic_info_20
@@ -175,7 +180,7 @@ fun RunningImportPage(
 ) {
   DetailPage(
     PageBack(copy.backLabel, onBack),
-    modifier.padding(horizontal = LocalDetailColumnInset.current),
+    modifier,
   ) {
     PageTitle(copy.title, intro = copy.sourceName)
     if (backgroundRefused) {
@@ -323,37 +328,44 @@ fun ImportResultPage(
   val gutter = GlorianaTheme.gutter
   val onWorkbench = GlorianaTheme.widthClass.navigation == Navigation.Workbench
   val contentInset = gutter + LocalDetailColumnInset.current
-  LazyColumn(
-    modifier.fillMaxSize(),
-    contentPadding = pushedPagePadding(horizontal = 0.dp),
-  ) {
-    item(key = "header", contentType = "header") {
-      Column(verticalArrangement = Arrangement.spacedBy(spacing.s8)) {
-        val horizontalInset = Modifier.padding(horizontal = contentInset)
-        if (!onWorkbench) {
-          BackButton(backLabel, onBack, horizontalInset)
-        }
-        Column(verticalArrangement = Arrangement.spacedBy(spacing.s12)) {
-          PageTitle(heading, horizontalInset.semantics { liveRegion = LiveRegionMode.Polite }, intro = meta)
-          extraBanner?.invoke(horizontalInset)
-          interruptionNote?.let { note ->
-            NoteCard(horizontalInset) {
-              NoteLine(boldThenPlain(note.headline, note.detail))
-              GatedImportButton(note.buttonLabel, note.onClick, disabled = otherImportRunning)
-            }
-          }
-          ImportResultSegments(counts, selected, contentInset, onSelect)
-          GatedImportButton(
-            importAnother.label,
-            importAnother.onClick,
-            disabled = otherImportRunning,
-            modifier = horizontalInset,
-            icon = importAnother.icon,
-          )
-        }
+  val listState = rememberLazyListState()
+  Column(modifier.fillMaxSize().background(GlorianaTheme.colors.canvas)) {
+    if (!onWorkbench) {
+      Box(Modifier.fillMaxWidth().background(GlorianaTheme.colors.canvas)) {
+        BackButton(backLabel, onBack, Modifier.padding(horizontal = contentInset))
       }
     }
-    importResultRows(rows, contentInset)
+    Box(Modifier.weight(1f).fillMaxWidth().clipToBounds()) {
+      LazyColumn(
+        Modifier.fillMaxSize(),
+        state = listState,
+        contentPadding = PaddingValues(top = spacing.s8, bottom = gutter),
+      ) {
+        item(key = "header", contentType = "header") {
+          val horizontalInset = Modifier.padding(horizontal = contentInset)
+          Column(verticalArrangement = Arrangement.spacedBy(spacing.s12)) {
+            PageTitle(heading, horizontalInset.semantics { liveRegion = LiveRegionMode.Polite }, intro = meta)
+            extraBanner?.invoke(horizontalInset)
+            interruptionNote?.let { note ->
+              NoteCard(horizontalInset) {
+                NoteLine(boldThenPlain(note.headline, note.detail))
+                GatedImportButton(note.buttonLabel, note.onClick, disabled = otherImportRunning)
+              }
+            }
+            ImportResultSegments(counts, selected, contentInset, onSelect)
+            GatedImportButton(
+              importAnother.label,
+              importAnother.onClick,
+              disabled = otherImportRunning,
+              modifier = horizontalInset,
+              icon = importAnother.icon,
+            )
+          }
+        }
+        importResultRows(rows, contentInset)
+      }
+      PinnedHeaderSeparator(listState, Modifier.fillMaxWidth())
+    }
   }
 }
 
@@ -419,7 +431,7 @@ fun WholeFailureImportPage(
 ) {
   DetailPage(
     PageBack(backLabel, onBack),
-    modifier.padding(horizontal = LocalDetailColumnInset.current),
+    modifier,
   ) {
     PageTitle(
       title,

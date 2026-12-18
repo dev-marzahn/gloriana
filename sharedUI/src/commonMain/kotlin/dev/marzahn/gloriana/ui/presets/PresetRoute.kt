@@ -4,6 +4,7 @@ import dev.marzahn.gloriana.logic.presets.WrapperPrompt
 import dev.marzahn.gloriana.logic.storage.IdFactory
 import dev.marzahn.gloriana.ui.navigation.Destination
 import dev.marzahn.gloriana.ui.navigation.EditedItem
+import dev.marzahn.gloriana.ui.navigation.FullWidthDetailRoute
 import dev.marzahn.gloriana.ui.navigation.ItemPageRoute
 import dev.marzahn.gloriana.ui.navigation.LibraryKind
 import dev.marzahn.gloriana.ui.navigation.LibraryPageFrom
@@ -30,7 +31,7 @@ sealed interface EditedPreset : EditedItem {
   }
 }
 
-sealed interface PresetPart : ItemPageRoute {
+sealed interface PresetPart : ItemPageRoute, FullWidthDetailRoute {
   override val edited: EditedPreset
   val from: LibraryPageFrom
 }

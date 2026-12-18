@@ -3,6 +3,7 @@ package dev.marzahn.gloriana.ui.regexscripts
 import dev.marzahn.gloriana.logic.storage.IdFactory
 import dev.marzahn.gloriana.ui.navigation.Destination
 import dev.marzahn.gloriana.ui.navigation.EditedItem
+import dev.marzahn.gloriana.ui.navigation.FullWidthDetailRoute
 import dev.marzahn.gloriana.ui.navigation.ItemPageRoute
 import dev.marzahn.gloriana.ui.navigation.LibraryKind
 import dev.marzahn.gloriana.ui.navigation.Opening
@@ -33,7 +34,7 @@ sealed interface EditedRegexSet : EditedItem {
   }
 }
 
-sealed interface RegexSetPart : ItemPageRoute {
+sealed interface RegexSetPart : ItemPageRoute, FullWidthDetailRoute {
   override val edited: EditedRegexSet
   val from: RegexSetPageFrom
 }
