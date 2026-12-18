@@ -28,6 +28,7 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.v2.runComposeUiTest
 import dev.marzahn.gloriana.logic.characters.DesktopExportDestination
 import dev.marzahn.gloriana.logic.characters.DesktopPickedFile
+import dev.marzahn.gloriana.logic.connection.ConnectionRepository
 import dev.marzahn.gloriana.logic.files.OpenedFile
 import dev.marzahn.gloriana.logic.files.PickedFile
 import dev.marzahn.gloriana.logic.presets.EntryPlacement
@@ -67,7 +68,12 @@ import dev.marzahn.gloriana.ui.resources.rename
 import dev.marzahn.gloriana.ui.resources.save
 import dev.marzahn.gloriana.ui.resources.save_changes_first
 import dev.marzahn.gloriana.ui.testing.LiveLibrary
+import dev.marzahn.gloriana.ui.testing.awaitGone
+import dev.marzahn.gloriana.ui.testing.awaitNode
+import dev.marzahn.gloriana.ui.testing.awaitOnFrames
+import dev.marzahn.gloriana.ui.testing.awaitSignal
 import dev.marzahn.gloriana.ui.testing.inDetailHeader
+import dev.marzahn.gloriana.ui.testing.withManualClock
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -87,8 +93,6 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.uuid.Uuid
-
-private const val WAIT_MILLIS = 10_000L
 
 private const val PROMPTS =
   """"prompts": [
@@ -117,17 +121,10 @@ class PresetScreensTest {
     return DesktopPickedFile(file)
   }
 
-  private suspend fun ComposeUiTest.openPresets(
-    library: LiveLibrary,
-    awaitNode: (SemanticsMatcher) -> Unit = { waitFor(it) },
-  ) {
+  private suspend fun ComposeUiTest.openPresets(library: LiveLibrary) {
     setContent { library.Show { App() } }
-    val destination = hasContentDescription(getString(Res.string.destination_library)) and hasClickAction()
-    val presets = hasText(getString(Res.string.library_kind_presets)) and hasClickAction()
-    for (matcher in listOf(destination, presets)) {
-      awaitNode(matcher)
-      onAllNodes(matcher).onFirst().performClick()
-    }
+    tap(hasContentDescription(getString(Res.string.destination_library)) and hasClickAction())
+    tap(Res.string.library_kind_presets)
     awaitNode(hasText(library.defaultPreset().name))
     waitForIdle()
   }
@@ -135,18 +132,14 @@ class PresetScreensTest {
   private suspend fun ComposeUiTest.tap(text: StringResource) = tap(hasText(getString(text)) and hasClickAction())
 
   private fun ComposeUiTest.tap(matcher: SemanticsMatcher) {
-    waitFor(matcher)
+    awaitNode(matcher)
     onAllNodes(matcher).onFirst().performClick()
-  }
-
-  private fun ComposeUiTest.waitFor(matcher: SemanticsMatcher) {
-    waitUntil(timeoutMillis = WAIT_MILLIS) { onAllNodes(matcher).fetchSemanticsNodes().isNotEmpty() }
   }
 
   private suspend fun menuOf(name: String) = hasContentDescription(getString(Res.string.more_for, name))
 
   private suspend fun ComposeUiTest.waitForPage(name: String) {
-    waitFor(menuOf(name).inDetailHeader())
+    awaitNode(menuOf(name).inDetailHeader())
   }
 
   private suspend fun ComposeUiTest.pageMenu(name: String) {
@@ -165,17 +158,20 @@ class PresetScreensTest {
     library.koin.get<PresetSessions>().current(EditedPreset.Stored(id))
       .unsaved?.draft?.content?.entries.orEmpty().map { it.name }
 
-  private fun ComposeUiTest.awaitOnFrames(description: String, ready: () -> Boolean) {
-    val start = mainClock.currentTime
-    while (!ready()) {
-      check(mainClock.currentTime - start < WAIT_MILLIS) { description }
-      mainClock.advanceTimeByFrame()
-    }
-  }
+  private fun ComposeUiTest.waitForPreset(library: LiveLibrary): Uuid =
+    awaitSignal("Preset import", { library.addedPresetsChanges().first() }) { it.isNotEmpty() }.single().id
 
-  private fun ComposeUiTest.waitForPreset(library: LiveLibrary): Uuid {
-    awaitOnFrames("Preset import did not finish") { library.addedPresets().isNotEmpty() }
-    return library.addedPresets().single().id
+  private fun ComposeUiTest.awaitEntries(
+    library: LiveLibrary,
+    id: Uuid,
+    description: String,
+    ready: (List<PresetEntry>) -> Boolean,
+  ): List<PresetEntry> {
+    val preset = library.koin.get<PresetRepository>().preset(id)
+    val saved = awaitSignal(description, { preset.first() }) {
+      it is StoredPreset.Readable && ready(it.preset.content.entries)
+    }
+    return (saved as StoredPreset.Readable).preset.content.entries
   }
 
   @Test
@@ -187,8 +183,9 @@ class PresetScreensTest {
 
       tap(hasText(getPluralString(Res.plurals.offer_copy, 1, 1)) and hasClickAction())
 
-      waitUntil(timeoutMillis = WAIT_MILLIS) {
-        library.connections().single { it.id == connection.id }.fields.samplers.temperature == 0.7
+      val work = library.koin.get<ConnectionRepository>().connection(connection.id)
+      awaitSignal("Work temperature copied from Tuned", { work.first() }) {
+        it?.fields?.samplers?.temperature == 0.7
       }
       waitForPage("Tuned")
     }
@@ -223,11 +220,7 @@ class PresetScreensTest {
   @Test
   fun theLastEntryTurnedOffAtTheBottomSavesFromThePinnedSave() = runComposeUiTest {
     LiveLibrary.use { library ->
-      fun awaitNode(matcher: SemanticsMatcher) {
-        val nodes = onAllNodes(matcher)
-        awaitOnFrames("Missing node: $matcher") { nodes.fetchSemanticsNodes().isNotEmpty() }
-      }
-      openPresets(library, ::awaitNode)
+      openPresets(library)
       library.imported(longFile(entries = 20))
       val id = waitForPreset(library)
       awaitNode(menuOf("LongPreset").inDetailHeader())
@@ -237,8 +230,8 @@ class PresetScreensTest {
       onNode(menuOf("LongPreset").inDetailHeader()).assertIsNotDisplayed()
       onAllNodes(hasText(getString(Res.string.save)) and hasClickAction()).onFirst().assertIsDisplayed().performClick()
 
-      awaitOnFrames("Pinned Save did not disable the last stored entry") { !library.entries(id).last().enabled }
-      assertEquals(List(19) { true } + false, library.entries(id).map { it.enabled })
+      val saved = awaitEntries(library, id, "Pinned Save disabling the last stored entry") { !it.last().enabled }
+      assertEquals(List(19) { true } + false, saved.map { it.enabled })
     }
   }
 
@@ -258,8 +251,7 @@ class PresetScreensTest {
 
       tap(Res.string.save)
 
-      waitUntil(timeoutMillis = WAIT_MILLIS) { library.entries(id).first().name == "Chat History" }
-      val saved = library.entries(id)
+      val saved = awaitEntries(library, id, "Chat History saved first") { it.first().name == "Chat History" }
       assertEquals(listOf("Chat History", "Main Prompt", "Auxiliary Prompt"), saved.map { it.name })
       assertEquals(listOf(false, true, true), saved.map { it.enabled })
     }
@@ -273,7 +265,7 @@ class PresetScreensTest {
       tap(hasText(name) and hasClickAction())
       pageMenu(name)
 
-      waitFor(hasText(getString(Res.string.preset_default_cant_delete)))
+      awaitNode(hasText(getString(Res.string.preset_default_cant_delete)))
       assertTrue(onAllNodes(hasText(getString(Res.string.make_default))).fetchSemanticsNodes().isEmpty())
       onAllNodes(hasText(getString(Res.string.delete)) and hasClickAction()).onFirst().assertIsNotEnabled()
     }
@@ -289,22 +281,25 @@ class PresetScreensTest {
       waitForPage("Plain")
       onAllNodes(isToggleable()).onFirst().performClick()
       pageMenu("Plain")
-      waitFor(hasText(getString(Res.string.save_changes_first)))
+      awaitNode(hasText(getString(Res.string.save_changes_first)))
       onAllNodes(export).onFirst().assertIsNotEnabled()
       onAllNodes(isRoot()).onFirst().performTouchInput { click(Offset(1f, 1f)) }
-      waitUntil(timeoutMillis = WAIT_MILLIS) { onAllNodes(export).fetchSemanticsNodes().isEmpty() }
+      awaitGone(export)
 
       tap(Res.string.save)
-      waitUntil(timeoutMillis = WAIT_MILLIS) { !library.entries(id).first().enabled }
+      awaitEntries(library, id, "Main Prompt saved disabled") { !it.first().enabled }
       pageMenu("Plain")
-      waitFor(export)
+      awaitNode(export)
       onAllNodes(export).onFirst().assertIsEnabled()
       assertTrue(onAllNodes(hasText(getString(Res.string.save_changes_first))).fetchSemanticsNodes().isEmpty())
 
       val target = directory.resolve("out.json")
-      library.koin.get<PresetExports>().start(id, SaveTarget(DesktopExportDestination(target), "out.json"))
-      waitUntil(timeoutMillis = WAIT_MILLIS) { Files.exists(target) && target.readText().contains("Main Prompt") }
-      val written = target.readText().filterNot(Char::isWhitespace)
+      val exports = library.koin.get<PresetExports>()
+      exports.start(id, SaveTarget(DesktopExportDestination(target), "out.json"))
+      awaitSignal("Plain export to out.json", { exports.runs.state(id).first() }) { it == null }
+      val content = target.readText()
+      assertTrue(content.contains("Main Prompt"))
+      val written = content.filterNot(Char::isWhitespace)
       assertTrue(written.contains("{\"identifier\":\"main\",\"enabled\":false}"))
     }
   }
@@ -324,10 +319,13 @@ class PresetScreensTest {
       }
 
       library.imported(held)
-      library.imported(presetFile("Plain.json"))
-      waitFor(hasText("Plain.json"))
-      waitFor(hasText(getString(Res.string.import_waiting)))
-      gate.complete(Unit)
+      try {
+        library.imported(presetFile("Plain.json"))
+        awaitNode(hasText("Plain.json"))
+        awaitNode(hasText(getString(Res.string.import_waiting)))
+      } finally {
+        gate.complete(Unit)
+      }
 
       waitForPage("Plain")
       val failures = library.koin.get<PresetImports>().state.value.failures
@@ -349,12 +347,12 @@ class PresetScreensTest {
 
       tap(libraryItem)
       tap(Res.string.keep_editing)
-      waitFor(page)
+      awaitNode(page)
       assertTrue((sessions.current(EditedPreset.Stored(id)).unsaved?.hasChanges == true))
 
       tap(libraryItem)
       tap(Res.string.discard)
-      waitUntil(timeoutMillis = WAIT_MILLIS) { onAllNodes(page).fetchSemanticsNodes().isEmpty() }
+      awaitGone(page)
       assertFalse((sessions.current(EditedPreset.Stored(id)).unsaved?.hasChanges == true))
       assertTrue(library.entries(id).all { it.enabled })
     }
@@ -372,10 +370,10 @@ class PresetScreensTest {
 
       library.koin.get<QuitRequests>().request(quit = { quit = true })
 
-      waitFor(hasText(getString(Res.string.changes_not_saved, "Plain")))
+      awaitNode(hasText(getString(Res.string.changes_not_saved, "Plain")))
       assertFalse(quit)
       tap(Res.string.discard)
-      waitUntil(timeoutMillis = WAIT_MILLIS) { quit }
+      awaitOnFrames("Quit callback after discarding Plain") { quit }
     }
   }
 
@@ -388,15 +386,13 @@ class PresetScreensTest {
       val sessions = library.koin.get<PresetSessions>()
       waitForPage("Plain")
       tap(hasText(getString(WrapperPrompt.entries.first().title)) and hasClickAction())
-      waitFor(hasSetTextAction())
+      awaitNode(hasSetTextAction())
 
       onAllNodes(hasSetTextAction()).onFirst().performTextReplacement("Write in second person.")
       onAllNodes(hasText(getString(Res.string.save)) and hasClickAction()).onFirst().assertIsEnabled()
       sessions.discard(EditedPreset.Stored(id))
 
-      waitUntil(timeoutMillis = WAIT_MILLIS) {
-        onAllNodes(hasText("Write in second person.")).fetchSemanticsNodes().isEmpty()
-      }
+      awaitGone(hasText("Write in second person."))
     }
   }
 
@@ -428,19 +424,19 @@ class PresetScreensTest {
       waitForPage("Deep")
       tap(hasText("Auxiliary Prompt") and hasClickAction())
       val depthField = hasSetTextAction() and hasText("4")
-      waitFor(depthField)
+      awaitNode(depthField)
 
       onAllNodes(depthField).onFirst().performTextReplacement("5")
       onAllNodes(hasSetTextAction() and hasText("5")).onFirst().performTextReplacement("")
       tap(Res.string.save)
 
-      waitFor(hasText(getString(Res.string.depth_error)))
+      awaitNode(hasText(getString(Res.string.depth_error)))
       assertEquals(listOf(null, 5), inChatDepths(library, id))
       assertEquals(4, (library.entries(id).last().placement as EntryPlacement.InChat).depth)
 
       onAllNodes(hasSetTextAction() and hasText("")).onFirst().performTextReplacement("7")
       val error = hasText(getString(Res.string.depth_error))
-      waitUntil(timeoutMillis = WAIT_MILLIS) { onAllNodes(error).fetchSemanticsNodes().isEmpty() }
+      awaitGone(error)
       assertEquals(listOf(null, 7), inChatDepths(library, id))
     }
   }
@@ -455,11 +451,11 @@ class PresetScreensTest {
 
       tap(Res.string.add_group)
       val groupNameField = hasSetTextAction() and hasText("") and hasAnyAncestor(isDialog())
-      waitFor(groupNameField)
+      awaitNode(groupNameField)
       onAllNodes(groupNameField).onFirst().performTextReplacement("Extras")
       tap(Res.string.add_group_confirm)
 
-      waitUntil(timeoutMillis = WAIT_MILLIS) {
+      awaitOnFrames("Extras group in Plain draft") {
         library.koin.get<PresetSessions>().current(EditedPreset.Stored(id)).unsaved?.draft?.content?.rows.orEmpty()
           .filterIsInstance<PresetGroup>().map { it.name } == listOf("Extras")
       }
@@ -475,14 +471,14 @@ class PresetScreensTest {
       waitForPage("Plain")
       tap(Res.string.add_group)
       val groupNameField = hasSetTextAction() and hasText("") and hasAnyAncestor(isDialog())
-      waitFor(groupNameField)
+      awaitNode(groupNameField)
       onAllNodes(groupNameField).onFirst().performTextReplacement("Extras")
       tap(Res.string.add_group_confirm)
 
       tap(menuOf("Extras"))
 
       val rename = hasText(getString(Res.string.rename)) and hasClickAction()
-      waitFor(rename)
+      awaitNode(rename)
       assertEquals(1, onAllNodes(rename).fetchSemanticsNodes().size)
       assertEquals(1, onAllNodes(hasText(getString(Res.string.delete)) and hasClickAction()).fetchSemanticsNodes().size)
       onNode(hasText("Rename group", substring = true, ignoreCase = true)).assertDoesNotExist()
@@ -507,7 +503,9 @@ class PresetScreensTest {
         up()
       }
 
-      waitUntil(timeoutMillis = WAIT_MILLIS) { draftNames(library, id).firstOrNull() == "Chat History" }
+      awaitOnFrames("Chat History first in the draft after dragging") {
+        draftNames(library, id).firstOrNull() == "Chat History"
+      }
       assertEquals(listOf("Chat History", "Main Prompt", "Auxiliary Prompt"), draftNames(library, id))
     }
   }
@@ -525,15 +523,15 @@ class PresetScreensTest {
       val targetY = 870f * density.density
       val stepY = (targetY - bounds.center.y) / DRAG_STEPS
 
-      mainClock.autoAdvance = false
-      row.performTouchInput {
-        down(Offset(HANDLE_X, bounds.height / 2f))
-        moveBy(Offset(0f, viewConfiguration.touchSlop))
-        repeat(DRAG_STEPS) { moveBy(Offset(0f, stepY)) }
+      withManualClock {
+        row.performTouchInput {
+          down(Offset(HANDLE_X, bounds.height / 2f))
+          moveBy(Offset(0f, viewConfiguration.touchSlop))
+          repeat(DRAG_STEPS) { moveBy(Offset(0f, stepY)) }
+        }
+        repeat(30) { mainClock.advanceTimeByFrame() }
+        row.performTouchInput { up() }
       }
-      repeat(30) { mainClock.advanceTimeByFrame() }
-      row.performTouchInput { up() }
-      mainClock.autoAdvance = true
       waitForIdle()
 
       val movedTo = draftNames(library, id).indexOf("Entry 1")
@@ -556,8 +554,8 @@ class PresetScreensTest {
       assertTrue(addEntry.fetchSemanticsNode().boundsInRoot.top > addGroup.fetchSemanticsNode().boundsInRoot.top)
 
       addEntry.performClick()
-      waitFor(hasText(getString(Res.string.preset_entry_unnamed)))
-      waitFor(hasText("Entry 4 of 4 in Plain"))
+      awaitNode(hasText(getString(Res.string.preset_entry_unnamed)))
+      awaitNode(hasText("Entry 4 of 4 in Plain"))
 
       val session = library.koin.get<PresetSessions>().current(EditedPreset.Stored(id))
       val added = checkNotNull(session.unsaved).draft.content.entries.last()
@@ -572,12 +570,12 @@ class PresetScreensTest {
       onAllNodes(hasSetTextAction())[1].performScrollTo().performTextReplacement("End gently.")
       onAllNodes(hasText("Plain") and !isSelectable() and hasClickAction()).onFirst().performClick()
       waitForPage("Plain")
-      waitFor(hasText("Closing Beat"))
+      awaitNode(hasText("Closing Beat"))
 
       val libraryItem = hasContentDescription(getString(Res.string.destination_library)) and hasClickAction()
       tap(libraryItem)
       tap(Res.string.discard)
-      waitUntil(timeoutMillis = WAIT_MILLIS) { onAllNodes(hasText("Closing Beat")).fetchSemanticsNodes().isEmpty() }
+      awaitGone(hasText("Closing Beat"))
       assertEquals(listOf("Main Prompt", "Chat History", "Auxiliary Prompt"), library.entries(id).map { it.name })
 
       tap(hasText("Plain") and hasClickAction())
@@ -587,13 +585,12 @@ class PresetScreensTest {
       onAllNodes(hasText(getString(Res.string.add_entry)) and hasClickAction()).onFirst()
         .performScrollTo()
         .performClick()
-      waitFor(hasText(getString(Res.string.preset_entry_unnamed)))
+      awaitNode(hasText(getString(Res.string.preset_entry_unnamed)))
       onAllNodes(hasSetTextAction())[0].performScrollTo().performTextReplacement("Style Note")
       onAllNodes(hasSetTextAction())[1].performScrollTo().performTextReplacement("Keep it brief.")
       onAllNodes(hasText(getString(Res.string.save)) and hasClickAction()).onFirst().performScrollTo().performClick()
 
-      waitUntil(timeoutMillis = WAIT_MILLIS) { library.entries(id).lastOrNull()?.name == "Style Note" }
-      val saved = library.entries(id).last()
+      val saved = awaitEntries(library, id, "Style Note saved last") { it.lastOrNull()?.name == "Style Note" }.last()
       assertEquals("Style Note", saved.name)
       assertEquals("Keep it brief.", saved.text)
       assertEquals(EntryRole.System, saved.role)
@@ -611,7 +608,7 @@ class PresetScreensTest {
       waitForPage("Plain")
 
       tap(hasText("Auxiliary Prompt") and hasClickAction())
-      waitFor(hasText("Entry 3 of 3 in Plain"))
+      awaitNode(hasText("Entry 3 of 3 in Plain"))
 
       tap(hasContentDescription(getString(Res.string.preset_entry_more)) and hasClickAction())
       tap(Res.string.delete)
@@ -625,7 +622,7 @@ class PresetScreensTest {
       tap(Res.string.discard)
       tap(hasText("Plain") and hasClickAction())
       waitForPage("Plain")
-      waitFor(hasText("Auxiliary Prompt"))
+      awaitNode(hasText("Auxiliary Prompt"))
       assertEquals(listOf("Main Prompt", "Chat History", "Auxiliary Prompt"), library.entries(id).map { it.name })
     }
   }
