@@ -9,11 +9,14 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.text.AnnotatedString
@@ -28,6 +31,7 @@ import dev.marzahn.gloriana.ui.navigation.Destination
 import dev.marzahn.gloriana.ui.navigation.EscapeKey
 import dev.marzahn.gloriana.ui.navigation.rememberShellNavigator
 import dev.marzahn.gloriana.ui.settings.SettingsRoute
+import dev.marzahn.gloriana.ui.testing.hasUnheardCopy
 import dev.marzahn.gloriana.ui.theme.LightLookColors
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -177,7 +181,7 @@ class ChatsRowsTest {
     listOf(400.dp, 900.dp).forEach { width ->
       runComposeUiTest {
         showState(ChatsState.Loaded(listOf(row("Wren", ChatRowExcerpt.NoMessages))), width = width)
-        onAllNodesWithText("Create").assertCountEquals(1)
+        onNodeWithContentDescription("Start a new chat").assert(hasUnheardCopy("Create"))
         onAllNodesWithText("Start a new chat").assertCountEquals(0)
       }
     }
@@ -187,7 +191,8 @@ class ChatsRowsTest {
   fun emptyChatsShowsPickACharacterAndHidesCreateAndAddRow() = runComposeUiTest {
     showState(ChatsState.Loaded(emptyList()))
     onAllNodesWithText("Pick a Character").assertCountEquals(1)
-    onAllNodesWithText("Create").assertCountEquals(0)
+    onAllNodesWithContentDescription("Start a new chat").assertCountEquals(0)
+    onAllNodes(hasUnheardCopy("Create")).assertCountEquals(0)
     onAllNodesWithText("Start a new chat").assertCountEquals(0)
   }
 
@@ -196,7 +201,7 @@ class ChatsRowsTest {
     listOf(ChatsState.Loading, ChatsState.CouldNotLoad).forEach { state ->
       runComposeUiTest {
         showState(state)
-        onAllNodesWithText("Create").assertCountEquals(1)
+        onNodeWithContentDescription("Start a new chat").assert(hasUnheardCopy("Create"))
         onAllNodesWithText("Start a new chat").assertCountEquals(0)
       }
     }

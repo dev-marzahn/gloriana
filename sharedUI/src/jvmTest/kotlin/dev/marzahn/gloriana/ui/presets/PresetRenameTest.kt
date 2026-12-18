@@ -32,7 +32,7 @@ import dev.marzahn.gloriana.ui.components.DETAIL_HEADER_TAG
 import dev.marzahn.gloriana.ui.navigation.Opening
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.back_to_presets
-import dev.marzahn.gloriana.ui.resources.create
+import dev.marzahn.gloriana.ui.resources.create_preset
 import dev.marzahn.gloriana.ui.resources.create_preset_defaults
 import dev.marzahn.gloriana.ui.resources.destination_library
 import dev.marzahn.gloriana.ui.resources.entry_name_error
@@ -119,7 +119,7 @@ class PresetRenameTest {
       waitFor(hasSetTextAction() and hasText("Late Night Story"))
       onAllNodes(hasText(text(Res.string.save)) and hasClickAction()).onFirst().assertIsNotEnabled()
 
-      tap(hasContentDescription(text(Res.string.back_to_presets)) and hasClickAction())
+      tap(hasText(text(Res.string.back_to_presets)) and hasClickAction())
       waitFor(hasText("Late Night Story") and hasClickAction())
       assertEquals(listOf("Late Night Story"), library.presets().map { it.name })
     }
@@ -157,7 +157,7 @@ class PresetRenameTest {
   fun aNewPresetFromTheDefaultsOpensFocusedAndSelectedAndCanBeRenamedBeforeFirstSave() = runComposeUiTest {
     LiveLibrary.use { library ->
       openPresets(library)
-      tap(Res.string.create)
+      tap(hasContentDescription(text(Res.string.create_preset)) and hasClickAction())
       tap(Res.string.create_preset_defaults)
 
       val defaultNewName = text(Res.string.new_preset)
@@ -177,7 +177,7 @@ class PresetRenameTest {
       assertEquals("Custom Adventure", created.name)
       assertEquals("Custom Adventure", library.stored(created.id).name)
 
-      tap(hasContentDescription(text(Res.string.back_to_presets)) and hasClickAction())
+      tap(hasText(text(Res.string.back_to_presets)) and hasClickAction())
       waitFor(hasText("Custom Adventure") and hasClickAction())
       assertEquals(listOf("Default", "Custom Adventure"), library.presets().map { it.name })
     }

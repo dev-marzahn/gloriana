@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.Dp
@@ -22,7 +23,6 @@ import dev.marzahn.gloriana.ui.components.GlorianaButton
 import dev.marzahn.gloriana.ui.components.GlorianaIconButton
 import dev.marzahn.gloriana.ui.components.GlorianaTooltip
 import dev.marzahn.gloriana.ui.resources.Res
-import dev.marzahn.gloriana.ui.resources.create
 import dev.marzahn.gloriana.ui.resources.done
 import dev.marzahn.gloriana.ui.resources.folder_new
 import dev.marzahn.gloriana.ui.resources.ic_add_20
@@ -34,10 +34,18 @@ import dev.marzahn.gloriana.ui.resources.reorder_hint
 import dev.marzahn.gloriana.ui.resources.reorder_hint_keys
 import dev.marzahn.gloriana.ui.resources.reorder_kind
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
+import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 
 private val HintIconSize = 16.dp
+
+@Immutable
+data class TitleCreate(
+  val onClick: () -> Unit,
+  val label: StringResource,
+  val description: StringResource,
+)
 
 class ReorderControl(
   val kind: String,
@@ -49,7 +57,7 @@ class ReorderControl(
 
 @Composable
 internal fun TitleActions(
-  onCreate: (() -> Unit)?,
+  create: TitleCreate?,
   reorder: ReorderControl?,
   size: ButtonSize,
   onNewFolder: (() -> Unit)? = null,
@@ -61,11 +69,18 @@ internal fun TitleActions(
       else -> {
         reorder?.let { ReorderButton(it) }
         onNewFolder?.let { NewFolderButton(it) }
-        onCreate?.let {
-          GlorianaButton(stringResource(Res.string.create), it, icon = Res.drawable.ic_add_20, size = size)
-        }
+        create?.let { CreateButton(it, size) }
       }
     }
+  }
+}
+
+@Composable
+private fun CreateButton(create: TitleCreate, size: ButtonSize) {
+  val label = stringResource(create.label)
+  val description = stringResource(create.description)
+  GlorianaTooltip(description) {
+    GlorianaButton(label, create.onClick, icon = Res.drawable.ic_add_20, size = size, spokenLabel = description)
   }
 }
 

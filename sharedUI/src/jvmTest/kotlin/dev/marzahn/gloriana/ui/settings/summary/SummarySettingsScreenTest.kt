@@ -25,7 +25,7 @@ import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.width
-import dev.marzahn.gloriana.logic.summary.SummaryConnection
+import dev.marzahn.gloriana.logic.connection.ConnectionPick
 import dev.marzahn.gloriana.logic.summary.SummarySettings
 import dev.marzahn.gloriana.logic.summary.SummarySettingsStore
 import dev.marzahn.gloriana.logic.testing.HeavyUi
@@ -38,7 +38,7 @@ import dev.marzahn.gloriana.ui.resources.picker_count
 import dev.marzahn.gloriana.ui.resources.picker_no_connections_match
 import dev.marzahn.gloriana.ui.resources.save
 import dev.marzahn.gloriana.ui.resources.snack_summary_settings_saved
-import dev.marzahn.gloriana.ui.resources.summary_connection_current_chat
+import dev.marzahn.gloriana.ui.resources.connection_pick_current_chat
 import dev.marzahn.gloriana.ui.resources.summary_connection_picker_title
 import dev.marzahn.gloriana.ui.resources.summary_settings
 import dev.marzahn.gloriana.ui.resources.summary_use_defaults
@@ -89,7 +89,7 @@ class SummarySettingsScreenTest {
 
       onNode(hasText(getString(Res.string.save)) and hasClickAction()).assertIsNotEnabled()
       onNode(hasText(getString(Res.string.summary_use_defaults)) and hasClickAction()).assertIsNotEnabled()
-      waitFor(hasText(getString(Res.string.summary_connection_current_chat)))
+      waitFor(hasText(getString(Res.string.connection_pick_current_chat)))
       waitFor(
         hasText(
           "A chat sends its latest 30 to 33 messages as written. " +
@@ -97,7 +97,7 @@ class SummarySettingsScreenTest {
         ),
       )
 
-      tap(hasText(getString(Res.string.summary_connection_current_chat)) and hasClickAction())
+      tap(hasText(getString(Res.string.connection_pick_current_chat)) and hasClickAction())
       waitFor(hasText(getString(Res.string.summary_connection_picker_title)))
       tap(hasText("Summariser") and hasClickAction() and hasAnyAncestor(isDialog()))
       waitForIdle()
@@ -122,7 +122,7 @@ class SummarySettingsScreenTest {
           verbatimMessages = 24,
           verbatimTokens = 3_000,
           summaryPrompt = "Short summary prompt.",
-          summaryConnection = SummaryConnection.Chosen(connection.id),
+          summaryConnection = ConnectionPick.Chosen(connection.id),
         ),
         stored,
       )
@@ -149,14 +149,14 @@ class SummarySettingsScreenTest {
     runComposeUiTest {
       openSummarySettings(library)
 
-      tap(hasText(getString(Res.string.summary_connection_current_chat)) and hasClickAction())
+      tap(hasText(getString(Res.string.connection_pick_current_chat)) and hasClickAction())
       waitFor(hasText(getString(Res.string.summary_connection_picker_title)))
       waitFor(hasText(getString(Res.string.picker_all_connections, 1)) and hasAnyAncestor(isDialog()))
 
       val searchField = hasSetTextAction() and hasAnyAncestor(isDialog())
       onNode(searchField).performTextReplacement("Current")
       waitFor(hasText(getString(Res.string.picker_count, 1, 2)) and hasAnyAncestor(isDialog()))
-      waitFor(hasText(getString(Res.string.summary_connection_current_chat)) and hasAnyAncestor(isDialog()))
+      waitFor(hasText(getString(Res.string.connection_pick_current_chat)) and hasAnyAncestor(isDialog()))
 
       onNode(searchField).performTextReplacement("zzz")
       waitFor(hasText(getString(Res.string.picker_no_connections_match, "zzz")) and hasAnyAncestor(isDialog()))

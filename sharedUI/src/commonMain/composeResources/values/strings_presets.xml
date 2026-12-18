@@ -4,7 +4,7 @@
         <item quantity="one">%1$d entry · %2$d on</item>
         <item quantity="other">%1$d entries · %2$d on</item>
     </plurals>
-    <string name="create_preset">Create a Preset</string>
+    <string name="create_preset">Add a Preset</string>
     <string name="create_preset_import">Import a Preset file</string>
     <string name="create_preset_import_text">A SillyTavern Chat Completion Preset, as JSON.</string>
     <string name="create_preset_defaults">From the defaults</string>
@@ -13,7 +13,7 @@
     <string name="presets_empty">No Presets yet</string>
     <string name="presets_empty_text">A Preset decides what is sent to the model, and in what order. Import one from SillyTavern, or start from the defaults.</string>
     <string name="presets_nothing_picked">Pick a Preset</string>
-    <string name="presets_nothing_picked_text">Or create one.</string>
+    <string name="presets_nothing_picked_text">Or add one.</string>
     <string name="presets_error">Your Presets couldn't be loaded.</string>
     <string name="presets_error_detail">Nothing was changed. Retry, or restart Gloriana if it keeps happening.</string>
 

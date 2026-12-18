@@ -47,7 +47,7 @@ class SetupProcessDeathTest {
     return runBlocking { names.map { importedCharacter(it) } }
   }
 
-  private fun progress(number: Int, step: String) = text(Res.string.setup_progress, number, 5, step)
+  private fun progress(number: Int, step: String) = text(Res.string.setup_progress, number, 4, step)
 
   @Test
   fun theAppReopensTheSetupOnItsStepWithTheTypedNameAndPickAfterProcessDeath() = runComposeUiTest {
@@ -63,17 +63,17 @@ class SetupProcessDeathTest {
 
       process.killAndReopen()
 
-      awaitText(progress(4, text(Res.string.setup_step_you)))
+      awaitText(progress(3, text(Res.string.setup_step_you)))
       awaitText("Robin")
 
       onNodeWithText(text(Res.string.setup_next)).performClick()
-      awaitText(progress(5, text(Res.string.setup_step_first_chat)))
+      awaitText(progress(4, text(Res.string.setup_step_first_chat)))
       onNodeWithText("Bea").performClick()
       onNodeWithText("Bea").assertIsSelected()
 
       process.killAndReopen()
 
-      awaitText(progress(5, text(Res.string.setup_step_first_chat)))
+      awaitText(progress(4, text(Res.string.setup_step_first_chat)))
       onNodeWithText("Bea").assertIsSelected()
       onNodeWithText("Ada").assertIsNotSelected()
     }

@@ -30,9 +30,9 @@ import dev.marzahn.gloriana.ui.components.GlorianaIconButton
 import dev.marzahn.gloriana.ui.components.GlorianaMoreMenu
 import dev.marzahn.gloriana.ui.components.GlorianaSwitch
 import dev.marzahn.gloriana.ui.components.MenuItem
+import dev.marzahn.gloriana.ui.components.deleteMenuItem
 import dev.marzahn.gloriana.ui.components.tappable
 import dev.marzahn.gloriana.ui.resources.Res
-import dev.marzahn.gloriana.ui.resources.delete
 import dev.marzahn.gloriana.ui.resources.delete_group_detail
 import dev.marzahn.gloriana.ui.resources.filled_in
 import dev.marzahn.gloriana.ui.resources.fold_group
@@ -40,7 +40,6 @@ import dev.marzahn.gloriana.ui.resources.group_empty_hint
 import dev.marzahn.gloriana.ui.resources.group_no_entries
 import dev.marzahn.gloriana.ui.resources.ic_auto_awesome
 import dev.marzahn.gloriana.ui.resources.ic_chevron_right
-import dev.marzahn.gloriana.ui.resources.ic_delete
 import dev.marzahn.gloriana.ui.resources.ic_drag_indicator
 import dev.marzahn.gloriana.ui.resources.ic_edit
 import dev.marzahn.gloriana.ui.resources.ic_expand_more
@@ -181,10 +180,8 @@ internal fun GroupRow(
           MenuItem(stringResource(Res.string.rename), Res.drawable.ic_edit, {
             actions.onAskGroup(GroupPrompt.Rename(group.id, group.name))
           }),
-          MenuItem(
-            stringResource(Res.string.delete),
-            Res.drawable.ic_delete,
-            { actions.onIntent(PresetIntent.DeleteGroup(group.id)) },
+          deleteMenuItem(
+            onClick = { actions.onIntent(PresetIntent.DeleteGroup(group.id)) },
             detail = stringResource(Res.string.delete_group_detail),
           ),
         ),

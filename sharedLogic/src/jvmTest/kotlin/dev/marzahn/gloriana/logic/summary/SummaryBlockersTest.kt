@@ -1,5 +1,6 @@
 package dev.marzahn.gloriana.logic.summary
 
+import dev.marzahn.gloriana.logic.connection.ConnectionPick
 import dev.marzahn.gloriana.logic.app.ProblemLog
 import dev.marzahn.gloriana.logic.chat.ChatLibrary
 import dev.marzahn.gloriana.logic.chat.MessageRole
@@ -45,7 +46,7 @@ private val QA_SETTINGS = SummarySettings(
   layerSize = 3,
   promoted = 2,
   layers = 3,
-  summaryConnection = SummaryConnection.CurrentChat,
+  summaryConnection = ConnectionPick.CurrentChat,
 )
 
 class SummaryBlockersTest {

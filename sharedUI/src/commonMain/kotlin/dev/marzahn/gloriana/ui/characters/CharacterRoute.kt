@@ -24,7 +24,8 @@ sealed interface EditedCharacter : EditedItem {
 
   data class New(val opening: Opening, val targetFolderId: Uuid? = null) : EditedCharacter {
     override val pictureId: Uuid get() = opening.id
-    override fun page(from: LibraryPageFrom): CharacterPageRoute = NewCharacterRoute(opening, targetFolderId)
+    override fun page(from: LibraryPageFrom): CharacterPageRoute =
+      NewCharacterRoute(opening, targetFolderId, from = from)
   }
 }
 
@@ -49,14 +50,18 @@ data class NewCharacterRoute(
   val opening: Opening,
   override val targetFolderId: Uuid? = null,
   override val folderName: String? = null,
+  override val from: LibraryPageFrom = LibraryPageFrom.Library,
 ) : CharacterPageRoute {
   override val edited: EditedCharacter get() = EditedCharacter.New(opening, targetFolderId)
-
-  override val from: LibraryPageFrom get() = LibraryPageFrom.Library
 }
 
-fun ShellNavigator.writeCharacter(ids: IdFactory, folderId: Uuid? = null, folderName: String? = null) {
-  replaceTop(Destination.Library, NewCharacterRoute(Opening.fresh(ids), folderId, folderName))
+fun ShellNavigator.writeCharacter(
+  ids: IdFactory,
+  folderId: Uuid? = null,
+  folderName: String? = null,
+  from: LibraryPageFrom = LibraryPageFrom.Library,
+) {
+  replaceTop(from.destination, NewCharacterRoute(Opening.fresh(ids), folderId, folderName, from))
 }
 
 fun ShellNavigator.showLibrary(then: () -> Unit = {}) = showLibraryKind(LibraryKind.Characters, then)

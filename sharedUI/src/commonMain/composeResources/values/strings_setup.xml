@@ -6,7 +6,6 @@
     <string name="setup_begin">Begin</string>
     <string name="setup_continue">Continue</string>
     <string name="setup_progress">Step %1$d of %2$d · %3$s</string>
-    <string name="setup_step_welcome">Welcome</string>
     <string name="setup_step_connection">A Connection</string>
     <string name="setup_step_character">A Character</string>
     <string name="setup_step_you">You</string>
@@ -20,22 +19,25 @@
     <string name="setup_connect_model">Connect a model</string>
     <string name="setup_connect_model_line">Your own key, from the host you choose</string>
     <string name="setup_bring_character">Bring in a Character</string>
-    <string name="setup_bring_character_line">A Character Card from a site or app that shares them</string>
+    <string name="setup_bring_character_line">Import a Character Card, or write your own</string>
+    <string name="setup_choose_name">Choose your name</string>
+    <string name="setup_choose_name_line">The name Characters call you by</string>
     <string name="setup_start_chat">Start your first chat</string>
-    <string name="setup_start_chat_line">With a name the Character calls you by</string>
+    <string name="setup_start_chat_line">With a Character from your library</string>
     <string name="setup_resumed">What you set up last time is kept. Continue where you left off.</string>
 
     <string name="setup_connection_text">A Connection is how Gloriana reaches a model. Pick your host's template, or start from nothing; you add your key if the host needs one.</string>
     <string name="setup_connection_done">Done: this is your default Connection.</string>
     <string name="setup_connection_more">Change it or add more in Settings.</string>
 
-    <string name="setup_character_text">Import a Character Card: a PNG, JSON or CHARX file from a site or app that shares them. Gloriana ships with none.</string>
+    <string name="setup_character_text">Import a Character Card, a PNG, JSON or CHARX file from a site or app that shares them, or write your own. Gloriana ships with none.</string>
+    <string name="setup_write_character">Write a Character</string>
     <string name="setup_character_done_one">%1$s is in your library.</string>
     <plurals name="setup_characters_done">
         <item quantity="one">%1$d Character is in your library.</item>
         <item quantity="other">%1$d Characters are in your library.</item>
     </plurals>
-    <string name="setup_character_more">Import more any time in Library.</string>
+    <string name="setup_character_more">Import or write more any time in Library.</string>
 
     <string name="setup_you_title">Who are you in the story?</string>
     <string name="setup_you_text">Characters call you by this name. It's your default Persona; you can make more for other stories.</string>
@@ -53,6 +55,7 @@
     <string name="setup_chat_as_no_connection">As %1$s, with the default Preset.</string>
     <string name="setup_chat_no_connection">No Connection yet. The chat asks you for one before your first message.</string>
     <string name="setup_chat_importing">Your Character Cards are still importing. Pick who to talk to when they're done.</string>
-    <string name="setup_chat_no_character">There's no Character in your library yet. Go back and import one first.</string>
-    <string name="setup_back_to_characters">Back to Characters</string>
+    <string name="setup_chat_no_character">There's no Character in your library yet. Write one now, or go back to import a Character Card.</string>
+    <string name="setup_chat_no_character_info">Or go into the app. You can write or import Characters in Library any time.</string>
+    <string name="setup_go_into_app">Go into the app</string>
 </resources>

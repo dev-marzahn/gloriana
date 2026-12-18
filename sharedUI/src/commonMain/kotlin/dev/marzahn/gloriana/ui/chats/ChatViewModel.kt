@@ -20,6 +20,7 @@ import dev.marzahn.gloriana.logic.rendering.storage.ChatScriptsAllowed
 import dev.marzahn.gloriana.logic.rendering.storage.RenderingTier
 import dev.marzahn.gloriana.logic.rendering.storage.TierOverrideRepository
 import dev.marzahn.gloriana.logic.summary.SummaryScheduler
+import dev.marzahn.gloriana.logic.writing.WritingImprover
 import dev.marzahn.gloriana.ui.connections.ConnectionRoute
 import dev.marzahn.gloriana.ui.connections.PassphraseIntent
 import dev.marzahn.gloriana.ui.connections.UnlockFlow
@@ -176,6 +177,7 @@ class ChatViewModel(
   messageActions: MessageActions,
   removals: MessageRemovals,
   impersonations: ImpersonationWriter,
+  writingImprover: WritingImprover,
   connections: ConnectionRepository,
   vault: KeyVault,
   keys: KeysUnlock,
@@ -186,9 +188,10 @@ class ChatViewModel(
   private val prompts = ChatPrompts(messages)
   private val closedChat = MutableStateFlow<Uuid?>(null)
   private val renamer = ChatRenamer(chats, prompts, viewModelScope)
-  private val sender = ChatSender(chats, replies, connections, drafts, prompts, viewModelScope) { slot ->
+  private val keyUnlock = ChatKeyUnlock(prompts) { slot ->
     UnlockFlow(vault, keys::holding, viewModelScope, slot)
   }
+  private val sender = ChatSender(chats, replies, connections, drafts, prompts, keyUnlock, viewModelScope)
   private val deletion = ChatDeletion(replies, prompts, messages, viewModelScope)
   private val work =
     MessageWork(
@@ -199,9 +202,11 @@ class ChatViewModel(
       tierOverrides,
       chatScriptsAllowed,
       impersonations,
+      writingImprover,
       drafts,
       prompts,
       sender,
+      keyUnlock,
       shownChat = { showing.value?.id },
       viewModelScope,
     )
@@ -247,7 +252,7 @@ class ChatViewModel(
         sender.awaitCreatedConnection(id, intent.form, ui.value.state.page?.chat?.connectionId)
       is ChatIntent.ConnectionFormClosed -> sender.connectionFormClosed(id, intent.form)
       ChatIntent.DismissNote -> dismissNote(id)
-      is ChatIntent.Passphrase -> sender.passphrase(intent.intent)
+      is ChatIntent.Passphrase -> keyUnlock.passphrase(intent.intent)
       ChatIntent.RetryLoading -> showing.update { it?.copy(attempt = it.attempt + 1) }
       is ChatIntent.KeepStandingPanel -> viewModelScope.launch { panel.keep(intent.open) }
     }
@@ -320,7 +325,7 @@ class ChatViewModel(
       is ChatAsk.DeleteMessages -> if (!open.busy) prompts.ask.value = null
       is ChatAsk.DrawMessage -> if (!open.saving) prompts.ask.value = null
       ChatAsk.DiscardEdit -> work.edits.keepEditing()
-      is ChatAsk.Unlock -> sender.passphrase(PassphraseIntent.Cancel)
+      is ChatAsk.Unlock -> keyUnlock.passphrase(PassphraseIntent.Cancel)
       ChatAsk.NoConnectionYet, ChatAsk.PickConnectionToSend -> {
         sender.forgetPending()
         prompts.ask.value = null

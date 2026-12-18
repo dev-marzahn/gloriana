@@ -23,7 +23,7 @@ import dev.marzahn.gloriana.ui.components.DetailHeader
 import dev.marzahn.gloriana.ui.components.DetailPage
 import dev.marzahn.gloriana.ui.components.DetailSkeleton
 import dev.marzahn.gloriana.ui.components.GlorianaMoreMenu
-import dev.marzahn.gloriana.ui.components.MenuItem
+import dev.marzahn.gloriana.ui.components.deleteMenuItem
 import dev.marzahn.gloriana.ui.components.PageBack
 import dev.marzahn.gloriana.ui.components.PageName
 import dev.marzahn.gloriana.ui.components.SkeletonHeader
@@ -32,8 +32,6 @@ import dev.marzahn.gloriana.ui.files.proposedFileName
 import dev.marzahn.gloriana.ui.files.rememberFileSaver
 import dev.marzahn.gloriana.ui.navigation.LocalShellNavigator
 import dev.marzahn.gloriana.ui.resources.Res
-import dev.marzahn.gloriana.ui.resources.delete
-import dev.marzahn.gloriana.ui.resources.ic_delete
 import dev.marzahn.gloriana.ui.resources.new_regex_set
 import dev.marzahn.gloriana.ui.resources.regex_replacement_more
 import dev.marzahn.gloriana.ui.resources.regex_replacement_new
@@ -287,9 +285,7 @@ private fun ReplacementHeader(
           add(regexExportMenuItem(page.setPage.export, hasChanges = page.setPage.hasChanges, onExport = onExport))
         }
         add(
-          MenuItem(
-            stringResource(Res.string.delete),
-            Res.drawable.ic_delete,
+          deleteMenuItem(
             onClick = {
               onIntent(RegexSetIntent.Edit(RegexSetEdit.DeleteScript(script.id)))
               onLeave()

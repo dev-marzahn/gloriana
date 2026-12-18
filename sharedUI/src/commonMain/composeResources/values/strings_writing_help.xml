@@ -1,0 +1,24 @@
+<resources>
+    <string name="improve_writing_label">Improve writing</string>
+    <string name="improve_writing_empty_reason">Type something to improve</string>
+    <string name="improve_writing_busy_reason">Not while your draft is being improved</string>
+    <string name="improve_writing_placeholder">Improving your writing…</string>
+    <string name="improve_writing_semantics">Improving your writing</string>
+    <string name="improve_writing_done">Writing improved.</string>
+    <string name="improve_writing_undo_detail">Undo puts your draft back.</string>
+    <string name="improve_writing_failed">Improve writing failed.</string>
+    <string name="improve_writing_failed_because">Improve writing failed: %1$s.</string>
+    <string name="improve_writing_no_connection">Improve writing failed: no Connection is set.</string>
+    <string name="improve_writing_no_connection_detail">Pick one for this chat in Chat settings, or one for Improve writing in its settings.</string>
+    <string name="improve_writing_open_settings">Open Improve writing settings</string>
+    <string name="improve_writing_keys_missing_detail">Enter it again in %1$s, then improve again.</string>
+    <string name="improve_writing_keys_unreadable_detail">Open %1$s to see why, then improve again.</string>
+    <string name="improve_writing_not_started_detail">Something went wrong inside Gloriana. Retry, or restart Gloriana if it keeps happening.</string>
+    <string name="log_kind_improve_writing">Improve writing</string>
+    <string name="log_improving_draft">Improving your draft: %1$s</string>
+    <string name="log_name_writing_prompt">Prompt</string>
+    <string name="log_name_writing_draft">Your draft</string>
+    <string name="log_origin_writing_settings">Improve writing settings</string>
+    <string name="log_origin_composer">Composer</string>
+    <string name="task_improve_writing_title">Improving your writing</string>
+</resources>

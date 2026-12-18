@@ -252,7 +252,7 @@ class CharacterMetaTest {
     val longMeta = getString(Res.string.meta_creator_version, LONG_CREATOR, SHORT_VERSION)
     val character = SetupCharacter(CharacterIds[0], "Tamsin", null, LONG_CREATOR, SHORT_VERSION)
     val frame = SetupFrameActions({}, {}, {})
-    val stepActions = CharacterStepActions(FilePicker {}, {})
+    val stepActions = CharacterStepActions(FilePicker {}, {}, {})
     show {
       Column {
         CharacterMetaRow(SHORT_CREATOR, SHORT_VERSION)
@@ -273,7 +273,7 @@ class CharacterMetaTest {
     show {
       Column {
         CharacterMetaRow(SHORT_CREATOR, SHORT_VERSION)
-        FirstChatStep(setupState(SetupStep.FirstChat, character), {}, {}, frame)
+        FirstChatStep(setupState(SetupStep.FirstChat, character), {}, {}, frame, {}, {})
       }
     }
     val oneLine = onNodeWithText(shortMeta).getBoundsInRoot().height

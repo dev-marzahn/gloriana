@@ -11,6 +11,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -43,7 +45,9 @@ import dev.marzahn.gloriana.ui.navigation.Destination
 import dev.marzahn.gloriana.ui.navigation.LibraryKind
 import dev.marzahn.gloriana.ui.navigation.LocalShellNavigator
 import dev.marzahn.gloriana.ui.navigation.ShellNavigator
+import dev.marzahn.gloriana.ui.navigation.rememberShellNavigator
 import dev.marzahn.gloriana.ui.resources.Res
+import dev.marzahn.gloriana.ui.resources.add
 import dev.marzahn.gloriana.ui.resources.back_to_presets
 import dev.marzahn.gloriana.ui.resources.cancel
 import dev.marzahn.gloriana.ui.resources.changes_not_saved
@@ -67,6 +71,8 @@ import dev.marzahn.gloriana.ui.resources.presets_empty_text
 import dev.marzahn.gloriana.ui.resources.save
 import dev.marzahn.gloriana.ui.resources.wrapper_persona_description
 import dev.marzahn.gloriana.ui.testing.LiveLibrary
+import dev.marzahn.gloriana.ui.testing.hasUnheardCopy
+import dev.marzahn.gloriana.ui.testing.rememberUnstoredMoves
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import dev.marzahn.gloriana.ui.theme.WidthClass
 import kotlinx.coroutines.CoroutineScope
@@ -104,6 +110,9 @@ class PresetCreateTest {
   }
 
   private fun ComposeUiTest.tap(key: StringResource) = tap(hasText(text(key)) and hasClickAction())
+
+  private fun ComposeUiTest.tapAddPreset() =
+    tap(hasContentDescription(text(Res.string.create_preset)) and hasClickAction())
 
   private fun ComposeUiTest.openPresets(library: LiveLibrary, expanded: Boolean = false) {
     setContent {
@@ -144,7 +153,7 @@ class PresetCreateTest {
       )
       openPresets(library)
 
-      tap(Res.string.create)
+      tapAddPreset()
       assertBothCreateRowsShown()
       tap(Res.string.create_preset_import)
       waitForNone(hasText(text(Res.string.create_preset_import)))
@@ -161,7 +170,7 @@ class PresetCreateTest {
     LiveLibrary.use { library ->
       openPresets(library, expanded = true)
 
-      tap(Res.string.create)
+      tapAddPreset()
       assertBothCreateRowsShown()
       tap(Res.string.cancel)
       waitForNone(hasText(text(Res.string.create_preset_import)))
@@ -216,7 +225,7 @@ class PresetCreateTest {
       text(Res.string.presets_empty_text),
     )
 
-    tap(Res.string.create)
+    tap(Res.string.add)
     assertBothCreateRowsShown()
     onAllNodes(hasText(text(Res.string.create_preset_import)) and hasClickAction()).onFirst().assertIsNotEnabled()
     waitFor(hasText(text(Res.string.import_not_while_another_runs)))
@@ -230,7 +239,7 @@ class PresetCreateTest {
       val defaultId = library.defaultId()
       val shipped = library.stored(defaultId)
 
-      tap(Res.string.create)
+      tapAddPreset()
       tap(Res.string.create_preset_defaults)
 
       val newPresetName = text(Res.string.new_preset)
@@ -246,7 +255,7 @@ class PresetCreateTest {
         onAllNodes(hasText(text(Res.string.wrapper_persona_description)) and hasClickAction()).onFirst()
       personaWrapper.performScrollTo().performClick()
       waitFor(hasSetTextAction() and hasText("{{persona}}"))
-      tap(hasContentDescription(newPresetName) and hasClickAction())
+      tap(hasText(newPresetName) and hasClickAction())
       waitFor(hasText(text(Res.string.not_saved_yet)))
 
       onAllNodes(hasText(text(Res.string.save)) and hasClickAction()).onFirst().performScrollTo().performClick()
@@ -266,9 +275,9 @@ class PresetCreateTest {
         savedFirst.content.entries.map { it.identifier to it.text },
       )
 
-      tap(hasContentDescription(text(Res.string.back_to_presets)) and hasClickAction())
+      tap(hasText(text(Res.string.back_to_presets)) and hasClickAction())
       waitFor(hasText("Default"))
-      tap(Res.string.create)
+      tapAddPreset()
       tap(Res.string.create_preset_defaults)
       waitFor(hasText(text(Res.string.not_saved_yet)))
       tap(Res.string.save)
@@ -288,21 +297,21 @@ class PresetCreateTest {
       openPresets(library)
       val defaultId = library.defaultId()
 
-      tap(Res.string.create)
+      tapAddPreset()
       tap(Res.string.create_preset_defaults)
       waitFor(hasText(text(Res.string.not_saved_yet)))
 
-      tap(hasContentDescription(text(Res.string.back_to_presets)) and hasClickAction())
+      tap(hasText(text(Res.string.back_to_presets)) and hasClickAction())
       waitForNone(hasText(text(Res.string.not_saved_yet)))
       assertEquals(0, onAllNodes(hasText(text(Res.string.discard_title))).fetchSemanticsNodes().size)
       assertEquals(listOf(defaultId), library.presets().map { it.id })
 
-      tap(Res.string.create)
+      tapAddPreset()
       tap(Res.string.create_preset_defaults)
       waitFor(hasText(text(Res.string.not_saved_yet)))
 
       onAllNodes(isToggleable()).onFirst().performClick()
-      tap(hasContentDescription(text(Res.string.back_to_presets)) and hasClickAction())
+      tap(hasText(text(Res.string.back_to_presets)) and hasClickAction())
       waitFor(hasText(text(Res.string.discard_title)))
       waitFor(hasText(text(Res.string.changes_not_saved, text(Res.string.new_preset))))
 
@@ -310,7 +319,7 @@ class PresetCreateTest {
       waitForNone(hasText(text(Res.string.discard_title)))
       waitFor(hasText(text(Res.string.not_saved_yet)))
 
-      tap(hasContentDescription(text(Res.string.back_to_presets)) and hasClickAction())
+      tap(hasText(text(Res.string.back_to_presets)) and hasClickAction())
       waitFor(hasText(text(Res.string.discard_title)))
       tap(Res.string.discard)
       waitForNone(hasText(text(Res.string.not_saved_yet)))
@@ -324,7 +333,7 @@ class PresetCreateTest {
       openPresets(library)
       val newPresetName = text(Res.string.new_preset)
 
-      tap(Res.string.create)
+      tapAddPreset()
       tap(Res.string.create_preset_defaults)
       waitFor(hasText(text(Res.string.not_saved_yet)))
 
@@ -338,9 +347,39 @@ class PresetCreateTest {
       assertEquals("Custom opening prompt.", library.stored(savedId).content.entries.first().text)
       assertEquals("{{persona}}", library.stored(savedId).content.wrappers[WrapperPrompt.PersonaDescription])
 
-      tap(hasContentDescription(newPresetName) and hasClickAction())
+      tap(hasText(newPresetName) and hasClickAction())
       waitForNone(hasText(text(Res.string.not_saved_yet)))
       waitFor(hasContentDescription(text(Res.string.more_for, newPresetName)))
     }
+  }
+
+  @Test
+  fun presetsTitleButtonAndEmptyPrimaryReadAdd() = runComposeUiTest {
+    var empty by mutableStateOf(false)
+    setContent {
+      GlorianaTheme(WidthClass.of(360.dp)) {
+        val navigator = rememberShellNavigator(Destination.Library)
+        CompositionLocalProvider(LocalShellNavigator provides navigator) {
+          val listing = if (empty) Listing.Loaded(emptyList(), defaultId = null) else Listing.Loading
+          PresetsContent(
+            PresetsState(listing, PresetImportState(), otherImportRunning = false),
+            PresetsActions(),
+            RowsShown.None,
+            {},
+            rememberUnstoredMoves(),
+          )
+        }
+      }
+    }
+
+    onNode(hasContentDescription(text(Res.string.create_preset)) and hasClickAction())
+      .assertIsDisplayed()
+      .assert(hasUnheardCopy(text(Res.string.add)))
+    onAllNodes(hasUnheardCopy(text(Res.string.create))).assertCountEquals(0)
+
+    runOnIdle { empty = true }
+    waitForIdle()
+    onNode(hasText(text(Res.string.add)) and hasClickAction()).assertIsDisplayed()
+    onAllNodes(hasText(text(Res.string.create))).assertCountEquals(0)
   }
 }

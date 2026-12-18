@@ -68,6 +68,10 @@ internal sealed interface SettingsItem {
       override val key = "summary-settings"
     }
 
+    data object WritingSettings : Row {
+      override val key = "writing-settings"
+    }
+
     data object StartTabRow : Row {
       override val key = "start-tab"
     }
@@ -113,6 +117,7 @@ internal class SettingsRows(state: SettingsState, inPane: Boolean, reordering: B
     add(SettingsItem.Row.JavaScriptLevel)
     add(SettingsItem.Row.ShortcutButtons)
     add(SettingsItem.Row.SummarySettings)
+    add(SettingsItem.Row.WritingSettings)
     add(SettingsItem.Group(Res.string.settings_group_opening))
     add(SettingsItem.Row.StartTabRow)
     add(SettingsItem.Group(Res.string.settings_group_import))

@@ -46,7 +46,7 @@ import dev.marzahn.gloriana.logic.regexscripts.storage.RegexSetRepository
 import dev.marzahn.gloriana.logic.storage.Tombstones
 import dev.marzahn.gloriana.logic.storage.UpdatedAtClock
 import dev.marzahn.gloriana.logic.storage.UuidV7IdFactory
-import dev.marzahn.gloriana.logic.summary.SummaryConnection
+import dev.marzahn.gloriana.logic.connection.ConnectionPick
 import dev.marzahn.gloriana.logic.summary.SummaryReply
 import dev.marzahn.gloriana.logic.summary.SummaryRequester
 import dev.marzahn.gloriana.logic.summary.SummarySettings
@@ -410,7 +410,7 @@ class RegexScriptIntegrationTest {
     val reply = requester.request(
       chat,
       requester.speakers(chat),
-      SummarySettings(summaryConnection = SummaryConnection.Chosen(connectionId)),
+      SummarySettings(summaryConnection = ConnectionPick.Chosen(connectionId)),
       sample,
     )
     assertIs<SummaryReply.Text>(reply)

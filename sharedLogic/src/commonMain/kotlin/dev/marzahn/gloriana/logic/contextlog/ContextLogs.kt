@@ -54,6 +54,8 @@ class ContextLogs internal constructor(
 
     suspend fun sent(request: SentSummaryRequest) = record(request.logged(id))
 
+    suspend fun sent(request: SentWritingRequest) = record(request.logged(id))
+
     suspend fun failed(failure: RequestFailure, held: LoggedFailure) =
       writing("A context log could not be marked failed") {
         dao.markFailed(id, failure)

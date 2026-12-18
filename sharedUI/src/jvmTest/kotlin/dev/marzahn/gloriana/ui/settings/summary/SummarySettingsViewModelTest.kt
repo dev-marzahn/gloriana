@@ -1,21 +1,15 @@
 package dev.marzahn.gloriana.ui.settings.summary
 
 import dev.marzahn.gloriana.logic.connection.ConnectionRepository
-import dev.marzahn.gloriana.logic.summary.SummaryConnection
+import dev.marzahn.gloriana.logic.connection.ConnectionPick
 import dev.marzahn.gloriana.logic.summary.SummarySettings
 import dev.marzahn.gloriana.logic.summary.SummarySettingsSave
 import dev.marzahn.gloriana.logic.summary.SummarySettingsStore
-import dev.marzahn.gloriana.ui.state.SaveFailure
-import dev.marzahn.gloriana.ui.state.SaveStart
-import dev.marzahn.gloriana.ui.state.StoredValue
-import dev.marzahn.gloriana.ui.state.asCell
 import dev.marzahn.gloriana.ui.testing.LiveLibrary
 import dev.marzahn.gloriana.ui.text.grouped
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
@@ -55,7 +49,7 @@ class SummarySettingsViewModelTest {
       val page = library.koin.get<SummarySettingsViewModel>()
       val shown = page.shownWhen { true }
 
-      assertEquals(SummaryConnection.CurrentChat, shown.unsaved.draft.connection)
+      assertEquals(ConnectionPick.CurrentChat, shown.unsaved.draft.connection)
       assertEquals(SummarySettings.DEFAULT_SUMMARY_PROMPT, shown.unsaved.draft.prompt)
       assertEquals("30", shown.unsaved.draft.verbatimMessages)
       assertEquals("", shown.unsaved.draft.verbatimTokens)
@@ -76,7 +70,7 @@ class SummarySettingsViewModelTest {
       val page = library.koin.get<SummarySettingsViewModel>()
       page.shownWhen { it.connections.any { item -> item.id == connection.id } }
 
-      page.pickConnection(SummaryConnection.Chosen(connection.id))
+      page.pickConnection(ConnectionPick.Chosen(connection.id))
       page.editText(SummaryField.Text.Prompt, "Custom summary prompt for {{char}}.")
       page.editText(SummaryField.Text.VerbatimMessages, "20")
       page.editText(SummaryField.Text.VerbatimTokens, "4000")
@@ -94,7 +88,7 @@ class SummarySettingsViewModelTest {
         promoted = 4,
         layers = 4,
         summaryPrompt = "Custom summary prompt for {{char}}.",
-        summaryConnection = SummaryConnection.Chosen(connection.id),
+        summaryConnection = ConnectionPick.Chosen(connection.id),
       )
       val saved = page.savedAs(expected)
       assertEquals(expected, library.koin.get<SummarySettingsStore>().current())
@@ -170,7 +164,7 @@ class SummarySettingsViewModelTest {
       val page = library.koin.get<SummarySettingsViewModel>()
       page.shownWhen { it.connections.any { item -> item.id == connection.id } }
 
-      page.pickConnection(SummaryConnection.Chosen(connection.id))
+      page.pickConnection(ConnectionPick.Chosen(connection.id))
       library.koin.get<ConnectionRepository>().delete(connection.id)
       page.shownWhen { it.connections.none { item -> item.id == connection.id } }
 
@@ -228,33 +222,6 @@ class SummarySettingsViewModelTest {
       assertEquals("3", failed.unsaved.draft.layers)
       assertTrue(failed.unsaved.hasChanges)
     }
-  }
-
-  @Test
-  fun sessionHandlesConcurrentSavesAndReadFailuresAcrossRetry() {
-    val initial = SummarySettingsRead(SummarySettings(verbatimMessages = 20), emptyList())
-    val session = MutableStateFlow<SummarySettingsSession>(
-      SummarySettingsSession.Loading().withStored(StoredValue.Found(initial)),
-    )
-    val saves = summarySettingsSaves(session.asCell())
-
-    session.update { current ->
-      current.withPage {
-        it.copy(unsaved = it.unsaved.edited(SummaryEdit.SetText(SummaryField.Text.VerbatimMessages, "25")))
-      }
-    }
-    val started = assertIs<SaveStart.Started<SummarySettingsDraft>>(saves.startSave())
-    assertNull(saves.startSave())
-
-    session.update { it.withStored(StoredValue.CouldNotLoad) }
-    saves.notSaved { it.withNote(SaveFailure.Storage) }
-    session.update { it.withStored(StoredValue.Loading) }
-    session.update { it.withStored(StoredValue.Found(initial)) }
-
-    val shown = assertIs<SummarySettingsState.Shown>(session.value.state)
-    assertFalse(shown.unsaved.isSaving)
-    assertEquals(SaveFailure.Storage, shown.note)
-    assertEquals(started.draft.verbatimMessages, shown.unsaved.draft.verbatimMessages)
   }
 
   @Test

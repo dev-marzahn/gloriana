@@ -31,6 +31,14 @@ class DrawnNoticeTest {
   }
 
   @Test
+  fun `one improve writing says Improving your writing and opens its chat`() = runTest {
+    assertEquals(
+      DrawnNotice("Improving your writing", text = null, progress = null, NoticeTap.Chat(oren)),
+      BackgroundNotice.OneImproveWriting(oren).drawn(),
+    )
+  }
+
+  @Test
   fun `replies in several chats count the chats and open Chats`() = runTest {
     assertEquals(
       DrawnNotice("Writing replies in 3 chats", text = null, progress = null, NoticeTap.Chats),

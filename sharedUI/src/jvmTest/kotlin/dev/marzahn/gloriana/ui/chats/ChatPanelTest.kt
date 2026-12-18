@@ -525,7 +525,7 @@ class ChatPanelTest {
     val backToChat = text(Res.string.back_to_chat)
     waitForNode(backToChat)
 
-    onAllNodes(hasContentDescription(backToChat) and hasClickAction()).onFirst().performClick()
+    onAllNodes(hasText(backToChat) and hasClickAction()).onFirst().performClick()
 
     waitUntil(timeoutMillis = WAIT_MILLIS) { navigator.stack(Destination.Chats).last() == ChatRoute(chatId) }
     waitForIdle()
@@ -548,7 +548,7 @@ class ChatPanelTest {
     data object Button : BackMethod {
       override fun trigger(test: ComposeUiTest) {
         val backToChat = runBlocking { getString(Res.string.back_to_chat) }
-        test.onAllNodes(hasContentDescription(backToChat) and hasClickAction()).onFirst().performClick()
+        test.onAllNodes(hasText(backToChat) and hasClickAction()).onFirst().performClick()
       }
     }
 

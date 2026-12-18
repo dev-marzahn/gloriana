@@ -29,7 +29,7 @@ import dev.marzahn.gloriana.logic.tags.TagRepository
 import dev.marzahn.gloriana.logic.testing.HeavyUi
 import dev.marzahn.gloriana.ui.App
 import dev.marzahn.gloriana.ui.resources.Res
-import dev.marzahn.gloriana.ui.resources.create
+import dev.marzahn.gloriana.ui.resources.create_preset
 import dev.marzahn.gloriana.ui.resources.create_preset_defaults
 import dev.marzahn.gloriana.ui.resources.destination_library
 import dev.marzahn.gloriana.ui.resources.folder_all_presets
@@ -141,7 +141,7 @@ class PresetsFoldersAndTagsTest {
       waitFor(hasText("Stories Preset"))
       onNodeWithText("Top Level Preset").assertDoesNotExist()
 
-      tap(Res.string.create)
+      tap(hasContentDescription(getString(Res.string.create_preset)) and hasClickAction())
       tap(Res.string.create_preset_defaults)
       waitFor(hasText("Stories") and hasClickAction())
       val nameField = hasSetTextAction() and hasText("New Preset")

@@ -62,6 +62,7 @@ import dev.marzahn.gloriana.ui.personas.personasUiModule
 import dev.marzahn.gloriana.ui.settings.shortcuts.shortcutsUiModule
 import dev.marzahn.gloriana.ui.settings.summary.summarySettingsUiModule
 import dev.marzahn.gloriana.ui.settings.tavo.tavoImportUiModule
+import dev.marzahn.gloriana.ui.settings.writing.writingSettingsUiModule
 import dev.marzahn.gloriana.ui.presets.presetsUiModule
 import dev.marzahn.gloriana.ui.regexscripts.regexSetsUiModule
 import dev.marzahn.gloriana.ui.rendering.pipeline.DisplayRegex
@@ -94,6 +95,7 @@ val uiModule = module {
     regexSetsUiModule,
     shortcutsUiModule,
     summarySettingsUiModule,
+    writingSettingsUiModule,
     tavoImportUiModule,
     bulkImportUiModule,
     summaryUiModule,

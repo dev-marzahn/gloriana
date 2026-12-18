@@ -170,4 +170,34 @@ class MessageWorkTest {
     act(MessageIntent.LeaveSelection)
     assertNull(awaitUi { it.work.selection == null }.work.selection)
   }
+
+  @Test
+  fun aReplyFollowedByAUserMessageHasNoSwipeControlUntilThatUserMessageIsDeleted() = runWithChat {
+    val reply = stored().last()
+    val initialLast = awaitUi { it.state.page?.messages?.lastOrNull()?.id == reply.id }.state.page?.messages?.last()
+    assertEquals(ShownSwipe(index = 0, count = 1), initialLast?.swipe)
+    assertEquals(SwipeControlMode.SwitchOrNew, initialLast?.swipeControl)
+
+    val replies = library.koin.get<ReplyWriter>()
+    assertIs<ReplyStartResult.Started>(replies.send(id, "Following up"))
+    val afterSecondSend = stored { it.size == 5 }
+    val trailingUser = afterSecondSend[3]
+    val secondReply = afterSecondSend[4]
+    withTimeout(WAIT_MILLIS) { replies.replies.first { it[id] is LiveReply.Failed } }
+
+    act(MessageIntent.AskToDelete(secondReply.id))
+    awaitUi { it.ask is ChatAsk.DeleteMessages }
+    act(MessageIntent.ConfirmDelete)
+
+    val withTrailingUser = awaitUi { it.state.page?.messages?.lastOrNull()?.id == trailingUser.id }.state.page!!
+    assertNull(withTrailingUser.messages.first { it.id == reply.id }.swipeControl)
+
+    act(MessageIntent.AskToDelete(trailingUser.id))
+    awaitUi { it.ask is ChatAsk.DeleteMessages }
+    act(MessageIntent.ConfirmDelete)
+
+    val afterDelete = awaitUi { it.state.page?.messages?.lastOrNull()?.id == reply.id }.state.page!!
+    assertEquals(ShownSwipe(index = 0, count = 1), afterDelete.messages.last().swipe)
+    assertEquals(SwipeControlMode.SwitchOrNew, afterDelete.messages.last().swipeControl)
+  }
 }

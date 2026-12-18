@@ -28,6 +28,7 @@ import dev.marzahn.gloriana.ui.folders.PageFavouriteController
 import dev.marzahn.gloriana.ui.lorebooks.attach.AttachedLorebooks
 import dev.marzahn.gloriana.ui.messages.AppMessage
 import dev.marzahn.gloriana.ui.messages.AppMessages
+import dev.marzahn.gloriana.ui.navigation.LibraryPageFrom
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.favourite_added
 import dev.marzahn.gloriana.ui.resources.favourite_failed
@@ -183,9 +184,9 @@ class CharacterViewModel(
     return key
   }
 
-  fun save() {
+  fun save(from: LibraryPageFrom) {
     val page = state.value as? CharacterPageState.Shown ?: return
-    when (editing.save(page.edited, page.partial)) {
+    when (editing.save(page.edited, page.partial, from)) {
       CharacterSaveRefusal.NoName -> focusRequests.trySend(FocusTarget.Name)
       CharacterSaveRefusal.BadDepth -> focusRequests.trySend(FocusTarget.Depth)
       null -> Unit

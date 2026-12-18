@@ -40,6 +40,8 @@ import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import dev.marzahn.gloriana.ui.components.ClearFocusWhenImeCloses
 import dev.marzahn.gloriana.ui.components.LocalFocusPresses
@@ -55,6 +57,8 @@ import dev.marzahn.gloriana.ui.resources.composer_stop
 import dev.marzahn.gloriana.ui.resources.ic_arrow_upward
 import dev.marzahn.gloriana.ui.resources.ic_stop
 import dev.marzahn.gloriana.ui.resources.impersonate_placeholder
+import dev.marzahn.gloriana.ui.resources.improve_writing_placeholder
+import dev.marzahn.gloriana.ui.resources.improve_writing_semantics
 import dev.marzahn.gloriana.ui.theme.DISABLED_ALPHA
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import dev.marzahn.gloriana.ui.theme.WidthClass
@@ -77,6 +81,7 @@ class ComposerActions(
   val onAddShortcuts: () -> Unit,
   val onImpersonate: () -> Unit,
   val beforeInsert: (() -> Unit) -> Unit,
+  val onImproveWriting: () -> Unit,
 ) {
   fun beforeSend(first: () -> Unit) = ComposerActions(
     onSend = {
@@ -87,6 +92,7 @@ class ComposerActions(
     onAddShortcuts = onAddShortcuts,
     onImpersonate = onImpersonate,
     beforeInsert = beforeInsert,
+    onImproveWriting = onImproveWriting,
   )
 }
 
@@ -97,9 +103,12 @@ internal fun ChatComposer(
   input: ComposerInput,
   button: ComposerButton,
   impersonate: Impersonate,
+  improveWriting: ImproveWritingState,
   actions: ComposerActions,
   sendOnEnter: Boolean,
   modifier: Modifier = Modifier,
+  edgePadding: Dp = GlorianaTheme.gutter,
+  above: @Composable () -> Unit = {},
 ) {
   val spacing = GlorianaTheme.spacing
   val draft = input.draft
@@ -113,14 +122,30 @@ internal fun ChatComposer(
   LaunchedEffect(insertion, input.focusAsks) { input.focusAsks.collect { insertion.askFocus() } }
   val barEdgeGap = GlorianaTheme.widthClass.gapPast(ShortcutControlSize, spacing.s8, ShortcutBarMinHeight)
   Column(modifier.fillMaxWidth().padding(bottom = barEdgeGap)) {
-    ComposerBox(draft, button, actions, interaction, insertion, impersonate, sendOnEnter)
-    if (sendOnEnter) {
-      KeyHints(Modifier.padding(horizontal = spacing.s16, vertical = KeyHintGap))
-    } else {
-      Spacer(Modifier.height(barEdgeGap))
+    Column(
+      Modifier.padding(horizontal = edgePadding),
+      verticalArrangement = Arrangement.spacedBy(spacing.s8),
+    ) {
+      above()
+      Column {
+        ComposerBox(draft, button, actions, interaction, insertion, impersonate, improveWriting, sendOnEnter)
+        if (sendOnEnter) {
+          KeyHints(Modifier.padding(horizontal = spacing.s16, vertical = KeyHintGap))
+        } else {
+          Spacer(Modifier.height(barEdgeGap))
+        }
+      }
     }
     Box(Modifier.claimFocusPress(LocalFocusPresses.current)) {
-      ShortcutBar(input.shortcuts, insertion, impersonate, actions)
+      ShortcutBar(
+        input.shortcuts,
+        insertion,
+        impersonate,
+        improveWriting,
+        draft.text.isNotBlank(),
+        actions,
+        edgePadding = edgePadding,
+      )
     }
   }
 }
@@ -133,21 +158,26 @@ private fun ComposerBox(
   interaction: MutableInteractionSource,
   insertion: Insertion,
   impersonate: Impersonate,
+  improveWriting: ImproveWritingState,
   sendOnEnter: Boolean,
+  modifier: Modifier = Modifier,
 ) {
   val colors = GlorianaTheme.colors
   val spacing = GlorianaTheme.spacing
   val shape = GlorianaTheme.shapes.panel
-  val placeholder = if (impersonate.state == ImpersonateState.Writing) {
-    stringResource(Res.string.impersonate_placeholder, impersonate.persona)
-  } else {
-    stringResource(Res.string.composer_placeholder)
+  val improving = improveWriting == ImproveWritingState.Writing
+  val placeholder = when {
+    improving -> stringResource(Res.string.improve_writing_placeholder)
+    impersonate.state == ImpersonateState.Writing ->
+      stringResource(Res.string.impersonate_placeholder, impersonate.persona)
+    else -> stringResource(Res.string.composer_placeholder)
   }
+  val stateSemantics = if (improving) stringResource(Res.string.improve_writing_semantics) else null
   val focused by interaction.collectIsFocusedAsState()
   ClearFocusWhenImeCloses(focused)
   val canSend = button == ComposerButton.Send && draft.text.isNotBlank()
   Row(
-    Modifier
+    modifier
       .fillMaxWidth()
       .claimFocusPress(LocalFocusPresses.current)
       .testTag(COMPOSER_FIELD_TAG)
@@ -160,7 +190,12 @@ private fun ComposerBox(
   ) {
     ComposerField(
       draft,
-      ComposerFieldLook(placeholder, readOnly = impersonate.state == ImpersonateState.Writing, sendOnEnter),
+      ComposerFieldLook(
+        placeholder,
+        readOnly = impersonate.state == ImpersonateState.Writing || improving,
+        sendOnEnter,
+        stateSemantics,
+      ),
       actions,
       canSend,
       interaction,
@@ -181,7 +216,12 @@ private fun ComposerBox(
   }
 }
 
-private class ComposerFieldLook(val placeholder: String, val readOnly: Boolean, val sendOnEnter: Boolean)
+private class ComposerFieldLook(
+  val placeholder: String,
+  val readOnly: Boolean,
+  val sendOnEnter: Boolean,
+  val stateDescription: String? = null,
+)
 
 @Composable
 private fun ComposerField(
@@ -195,9 +235,14 @@ private fun ComposerField(
   val colors = GlorianaTheme.colors
   val style = GlorianaTheme.type.material.bodyLarge.copy(color = colors.text)
   val clearFocus = rememberClearFocus()
+  val fieldModifier = if (look.stateDescription != null) {
+    modifier.semantics { stateDescription = look.stateDescription }
+  } else {
+    modifier
+  }
   BasicTextField(
     draft,
-    modifier.onPreviewKeyEvent { event ->
+    fieldModifier.onPreviewKeyEvent { event ->
       if (event.key == Key.Escape && event.type == KeyEventType.KeyDown) {
         clearFocus()
         return@onPreviewKeyEvent true

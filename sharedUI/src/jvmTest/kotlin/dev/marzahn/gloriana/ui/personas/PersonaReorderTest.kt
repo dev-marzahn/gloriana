@@ -29,7 +29,6 @@ import dev.marzahn.gloriana.logic.personas.PersonaWritePoint
 import dev.marzahn.gloriana.logic.testing.HeavyUi
 import dev.marzahn.gloriana.ui.App
 import dev.marzahn.gloriana.ui.resources.Res
-import dev.marzahn.gloriana.ui.resources.create
 import dev.marzahn.gloriana.ui.resources.create_persona
 import dev.marzahn.gloriana.ui.resources.destination_library
 import dev.marzahn.gloriana.ui.resources.done
@@ -155,7 +154,7 @@ class PersonaReorderTest {
   fun reorderShowsOnlyOnceThereAreTwoPersonas() = runComposeUiTest {
     LiveLibrary.use { library ->
       openPersonas(library)
-      waitFor(hasText(getString(Res.string.create)) and hasClickAction())
+      waitFor(hasContentDescription(getString(Res.string.create_persona)) and hasClickAction())
       assertTrue(onAllNodes(reorderButton()).fetchSemanticsNodes().isEmpty())
 
       library.createdPersona("Wren")

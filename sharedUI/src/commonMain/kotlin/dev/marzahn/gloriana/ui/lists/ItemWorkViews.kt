@@ -9,11 +9,11 @@ import dev.marzahn.gloriana.ui.components.GlorianaMoreMenu
 import dev.marzahn.gloriana.ui.components.MenuItem
 import dev.marzahn.gloriana.ui.components.NotDeletedNote
 import dev.marzahn.gloriana.ui.components.NotMadeDefaultNote
+import dev.marzahn.gloriana.ui.components.deleteMenuItem
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.delete
 import dev.marzahn.gloriana.ui.resources.delete_title
 import dev.marzahn.gloriana.ui.resources.deleting
-import dev.marzahn.gloriana.ui.resources.ic_delete
 import dev.marzahn.gloriana.ui.resources.ic_star
 import dev.marzahn.gloriana.ui.resources.make_default
 import dev.marzahn.gloriana.ui.resources.more_for
@@ -87,10 +87,10 @@ fun makeDefaultMenuItem(isDefault: Boolean, onClick: () -> Unit): MenuItem? =
 
 @Composable
 fun deleteMenuItem(default: DefaultDeletion, isDefault: Boolean, onClick: () -> Unit): MenuItem {
-  val label = stringResource(Res.string.delete)
-  return if (isDefault && default is DefaultDeletion.Refused) {
-    MenuItem(label, Res.drawable.ic_delete, onClick, enabled = false, detail = stringResource(default.menuDetail))
-  } else {
-    MenuItem(label, Res.drawable.ic_delete, onClick)
-  }
+  val refused = (default as? DefaultDeletion.Refused)?.takeIf { isDefault }
+  return deleteMenuItem(
+    onClick = onClick,
+    enabled = refused == null,
+    detail = refused?.let { stringResource(it.menuDetail) },
+  )
 }

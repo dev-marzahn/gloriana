@@ -31,6 +31,7 @@ import dev.marzahn.gloriana.ui.settings.shortcuts.ShortcutButtonRoute
 import dev.marzahn.gloriana.ui.settings.shortcuts.ShortcutButtonsRoute
 import dev.marzahn.gloriana.ui.settings.summary.SummarySettingsRoute
 import dev.marzahn.gloriana.ui.settings.tavo.TavoImportRoute
+import dev.marzahn.gloriana.ui.settings.writing.WritingSettingsRoute
 import dev.marzahn.gloriana.ui.summary.SummaryRoute
 import kotlinx.serialization.modules.SerializersModule
 import kotlinx.serialization.modules.polymorphic
@@ -61,6 +62,7 @@ internal val backStackConfiguration = SavedStateConfiguration {
       subclass(ShortcutButtonRoute.Saved::class)
       subclass(ShortcutButtonRoute.New::class)
       subclass(SummarySettingsRoute::class)
+      subclass(WritingSettingsRoute::class)
       subclass(TavoImportRoute::class)
       subclass(BulkImportRoute::class)
       subclass(SummaryRoute::class)

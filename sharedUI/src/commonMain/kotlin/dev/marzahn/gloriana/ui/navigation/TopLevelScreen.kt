@@ -55,18 +55,18 @@ const val PINNED_HEADER_SEPARATOR_TAG = "pinned-header-separator"
 
 sealed interface TopLevelContent {
   val idle: EmptyBlock
-  val onCreate: (() -> Unit)?
+  val create: TitleCreate?
   val onNewFolder: (() -> Unit)? get() = null
   val reorder: ReorderControl?
 
   data class Empty(override val idle: EmptyBlock) : TopLevelContent {
-    override val onCreate: (() -> Unit)? get() = null
+    override val create: TitleCreate? get() = null
     override val reorder: ReorderControl? get() = null
   }
 
   class Items(
     override val idle: EmptyBlock,
-    override val onCreate: (() -> Unit)? = null,
+    override val create: TitleCreate? = null,
     override val onNewFolder: (() -> Unit)? = null,
     override val reorder: ReorderControl? = null,
     val keyHints: KeyHints? = null,
@@ -229,7 +229,7 @@ private fun TopBar(destination: Destination, content: TopLevelContent) {
         style = GlorianaTheme.type.material.titleLarge,
         color = colors.text,
       )
-      TitleActions(content.onCreate, content.reorder, ButtonSize.Small, content.onNewFolder)
+      TitleActions(content.create, content.reorder, ButtonSize.Small, content.onNewFolder)
     }
     HorizontalDivider(color = colors.border)
   }
@@ -263,6 +263,6 @@ private fun TitleRow(destination: Destination, content: TopLevelContent, inset: 
       style = GlorianaTheme.type.material.headlineLarge,
       color = GlorianaTheme.colors.text,
     )
-    TitleActions(content.onCreate, content.reorder, ButtonSize.Regular, content.onNewFolder)
+    TitleActions(content.create, content.reorder, ButtonSize.Regular, content.onNewFolder)
   }
 }

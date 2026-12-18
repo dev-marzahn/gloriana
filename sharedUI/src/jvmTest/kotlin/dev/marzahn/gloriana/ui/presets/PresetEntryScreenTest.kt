@@ -194,7 +194,7 @@ class PresetEntryScreenTest {
       waitFor(hasText("Give this entry a name."))
       assertEquals("Be vivid.", library.storedPreset(stored.id).content.entries.first { it.id == entry.id }.text)
 
-      tap(hasContentDescription(stored.name) and hasClickAction())
+      tap(hasText(stored.name) and hasClickAction())
       assertTrue(route in navigator.stack(Destination.Library))
       waitFor(hasText("Give this entry a name."))
 
@@ -355,7 +355,7 @@ class PresetEntryScreenTest {
       val labels = buttonsAbovePanel
         .flatMap { it.config.getOrElse(SemanticsProperties.Text) { emptyList() } }
         .map { it.text }
-      assertEquals(listOf(text(Res.string.save)), labels)
+      assertEquals(listOf(stored.name, text(Res.string.save)), labels)
     }
   }
 }

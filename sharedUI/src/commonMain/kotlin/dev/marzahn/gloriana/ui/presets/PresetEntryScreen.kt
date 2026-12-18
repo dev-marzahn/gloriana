@@ -41,7 +41,7 @@ import dev.marzahn.gloriana.ui.components.GlorianaSwitch
 import dev.marzahn.gloriana.ui.components.GlorianaTextField
 import dev.marzahn.gloriana.ui.components.FieldRule
 import dev.marzahn.gloriana.ui.components.LabelledField
-import dev.marzahn.gloriana.ui.components.MenuItem
+import dev.marzahn.gloriana.ui.components.deleteMenuItem
 import dev.marzahn.gloriana.ui.components.PageBack
 import dev.marzahn.gloriana.ui.components.PageName
 import dev.marzahn.gloriana.ui.components.Panel
@@ -58,7 +58,6 @@ import dev.marzahn.gloriana.ui.components.rememberTypedField
 import dev.marzahn.gloriana.ui.components.tappable
 import dev.marzahn.gloriana.ui.navigation.LocalShellNavigator
 import dev.marzahn.gloriana.ui.resources.Res
-import dev.marzahn.gloriana.ui.resources.delete
 import dev.marzahn.gloriana.ui.resources.depth
 import dev.marzahn.gloriana.ui.resources.depth_error
 import dev.marzahn.gloriana.ui.resources.depth_hint
@@ -79,7 +78,6 @@ import dev.marzahn.gloriana.ui.resources.entry_role
 import dev.marzahn.gloriana.ui.resources.entry_text
 import dev.marzahn.gloriana.ui.resources.entry_where
 import dev.marzahn.gloriana.ui.resources.ic_auto_awesome
-import dev.marzahn.gloriana.ui.resources.ic_delete
 import dev.marzahn.gloriana.ui.resources.ic_notes
 import dev.marzahn.gloriana.ui.resources.ic_send_20
 import dev.marzahn.gloriana.ui.resources.preset_entry_more
@@ -217,13 +215,7 @@ private fun EntryHeader(
       if (entry.isDeletable) {
         GlorianaMoreMenu(
           stringResource(Res.string.preset_entry_more),
-          listOf(
-            MenuItem(
-              stringResource(Res.string.delete),
-              Res.drawable.ic_delete,
-              onClick = { onIntent(PresetIntent.DeleteEntry(entry.id)) },
-            ),
-          ),
+          listOf(deleteMenuItem { onIntent(PresetIntent.DeleteEntry(entry.id)) }),
         )
       }
     },

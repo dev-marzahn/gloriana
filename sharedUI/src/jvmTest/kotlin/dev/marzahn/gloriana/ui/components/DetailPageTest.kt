@@ -8,13 +8,16 @@ import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.getBoundsInRoot
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasScrollAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.height
 import dev.marzahn.gloriana.logic.testing.HeavyUi
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.ic_hub
@@ -80,6 +83,21 @@ class DetailPageTest {
   }
 
   @Test
+  fun aLongBackLabelEllipsizesBeforeTheExitButton() = runComposeUiTest {
+    val longLabel = "A very long back destination title that would otherwise reach the exit button"
+    setContent {
+      GlorianaTheme(WidthClass.of(Phone)) {
+        DetailPage(PageBack(longLabel, onBack = {}, exit = PageExit.To("Skip setup") {})) {}
+      }
+    }
+
+    val back = onNodeWithText(longLabel).getBoundsInRoot()
+    val exit = onNodeWithText("Skip setup").getBoundsInRoot()
+    assertEquals(48.dp, back.height)
+    assertTrue(back.right <= exit.left, "back ended at ${back.right}, exit started at ${exit.left}")
+  }
+
+  @Test
   fun theContentSitsOnTheScreenGutterOfItsWidthClass() {
     listOf(Phone to 16.dp, Desktop to 20.dp).forEach { (width, gutter) ->
       runComposeUiTest {
@@ -108,7 +126,7 @@ class DetailPageTest {
   fun theBackArrowGlyphSitsOnTheGutter() = runComposeUiTest {
     page(Phone, BackButtonShown.BelowTheWorkbench)
 
-    assertOn(16.dp, inkOf("All Presets").start, "back arrow ink start")
+    assertOn(16.dp, inkOf(hasText("All Presets") and hasClickAction()).start, "back arrow ink start")
   }
 
   @Test

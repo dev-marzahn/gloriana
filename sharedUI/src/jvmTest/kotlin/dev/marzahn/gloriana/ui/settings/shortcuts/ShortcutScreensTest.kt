@@ -9,6 +9,9 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasClickAction
@@ -35,8 +38,10 @@ import dev.marzahn.gloriana.logic.testing.HeavyUi
 import dev.marzahn.gloriana.ui.App
 import dev.marzahn.gloriana.ui.navigation.QuitRequests
 import dev.marzahn.gloriana.ui.resources.Res
+import dev.marzahn.gloriana.ui.resources.add
 import dev.marzahn.gloriana.ui.resources.changes_not_saved
 import dev.marzahn.gloriana.ui.resources.create
+import dev.marzahn.gloriana.ui.resources.create_shortcut_button
 import dev.marzahn.gloriana.ui.resources.delete
 import dev.marzahn.gloriana.ui.resources.destination_settings
 import dev.marzahn.gloriana.ui.resources.done
@@ -56,6 +61,7 @@ import dev.marzahn.gloriana.ui.resources.shortcut_refused_empty_text
 import dev.marzahn.gloriana.ui.resources.snack_deleted
 import dev.marzahn.gloriana.ui.resources.snack_saved
 import dev.marzahn.gloriana.ui.testing.LiveLibrary
+import dev.marzahn.gloriana.ui.testing.hasUnheardCopy
 import dev.marzahn.gloriana.ui.testing.inDetailHeader
 import dev.marzahn.gloriana.ui.testing.outsideDetailHeader
 import kotlinx.coroutines.flow.first
@@ -165,6 +171,10 @@ class ShortcutScreensTest {
       waitFor(hasText("Scene break"))
       waitFor(hasText("* * *"))
       waitFor(hasText("(OOC: )"))
+      onNode(hasContentDescription(getString(Res.string.create_shortcut_button)) and hasClickAction())
+        .assertIsDisplayed()
+        .assert(hasUnheardCopy(getString(Res.string.create)))
+      onAllNodes(hasUnheardCopy(getString(Res.string.add))).assertCountEquals(0)
     }
   }
 

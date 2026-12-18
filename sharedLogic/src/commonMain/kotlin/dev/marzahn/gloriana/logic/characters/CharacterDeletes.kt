@@ -32,10 +32,7 @@ class CharacterDeletes internal constructor(
         ChatsOfDeletedCharacter.Delete -> claimed
       }
       characters.delete(characterId, deleted).also { result ->
-        if (result != DeleteResult.Failed) {
-          live.changeSettled { it - deleted }
-          live.heldFailures.forgetChats(deleted)
-        }
+        if (result != DeleteResult.Failed) live.forgetChats(deleted)
       }
     } finally {
       live.release(claimed)

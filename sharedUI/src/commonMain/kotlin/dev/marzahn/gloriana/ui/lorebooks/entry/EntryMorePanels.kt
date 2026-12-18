@@ -2,26 +2,17 @@ package dev.marzahn.gloriana.ui.lorebooks.entry
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.material3.Icon
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.unit.dp
 import dev.marzahn.gloriana.logic.lorebook.EntryTrigger
 import dev.marzahn.gloriana.logic.lorebook.pickedTriggers
 import dev.marzahn.gloriana.logic.lorebook.withTriggers
 import dev.marzahn.gloriana.logic.lorebook.KeyLogic
 import dev.marzahn.gloriana.logic.lorebook.ScanSource
+import dev.marzahn.gloriana.ui.components.FoldRow
 import dev.marzahn.gloriana.ui.components.GlorianaDropdownField
 import dev.marzahn.gloriana.ui.components.GlorianaSlider
 import dev.marzahn.gloriana.ui.components.GlorianaTextField
@@ -32,13 +23,10 @@ import dev.marzahn.gloriana.ui.components.SliderScale
 import dev.marzahn.gloriana.ui.components.SliderStep
 import dev.marzahn.gloriana.ui.components.TagVocabulary
 import dev.marzahn.gloriana.ui.components.TagsField
-import dev.marzahn.gloriana.ui.components.tappable
 import dev.marzahn.gloriana.ui.lorebooks.KnownTags
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.ic_casino
 import dev.marzahn.gloriana.ui.resources.ic_cycle
-import dev.marzahn.gloriana.ui.resources.ic_expand_less_20
-import dev.marzahn.gloriana.ui.resources.ic_expand_more_20
 import dev.marzahn.gloriana.ui.resources.ic_filter_alt
 import dev.marzahn.gloriana.ui.resources.ic_inventory_2
 import dev.marzahn.gloriana.ui.resources.ic_manage_search
@@ -57,11 +45,9 @@ import dev.marzahn.gloriana.ui.resources.lorebook_entry_chance_value
 import dev.marzahn.gloriana.ui.resources.lorebook_entry_character_tags
 import dev.marzahn.gloriana.ui.resources.lorebook_entry_character_tags_hint
 import dev.marzahn.gloriana.ui.resources.lorebook_entry_character_tags_unknown
-import dev.marzahn.gloriana.ui.resources.lorebook_entry_collapsed
 import dev.marzahn.gloriana.ui.resources.lorebook_entry_default
 import dev.marzahn.gloriana.ui.resources.lorebook_entry_delay_recursion
 import dev.marzahn.gloriana.ui.resources.lorebook_entry_delay_recursion_hint
-import dev.marzahn.gloriana.ui.resources.lorebook_entry_expanded
 import dev.marzahn.gloriana.ui.resources.lorebook_entry_filter_nothing_matches
 import dev.marzahn.gloriana.ui.resources.lorebook_entry_filters
 import dev.marzahn.gloriana.ui.resources.lorebook_entry_finds_none
@@ -121,12 +107,9 @@ import dev.marzahn.gloriana.ui.resources.lorebook_entry_weight_hint
 import dev.marzahn.gloriana.ui.resources.lorebook_entry_whole_words
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import org.jetbrains.compose.resources.StringResource
-import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 import kotlin.math.roundToInt
 
-private val FoldIcon = 20.dp
-private val FoldTarget = 48.dp
 private const val CHANCE_MOST = 100.0
 private val ChanceScale = SliderScale(0.0..CHANCE_MOST, SliderStep.Whole)
 
@@ -179,38 +162,13 @@ private val KeyLogic.hint: StringResource
 
 @Composable
 internal fun MoreSettingsFold(unfolded: Boolean, onToggle: () -> Unit, modifier: Modifier = Modifier) {
-  val colors = GlorianaTheme.colors
-  val state = stringResource(if (unfolded) Res.string.lorebook_entry_expanded else Res.string.lorebook_entry_collapsed)
   PanelFrame(modifier) {
-    Row(
-      Modifier
-        .fillMaxWidth()
-        .heightIn(min = FoldTarget)
-        .tappable(GlorianaTheme.shapes.panel, onClick = onToggle)
-        .semantics { stateDescription = state }
-        .padding(horizontal = GlorianaTheme.spacing.s16, vertical = GlorianaTheme.spacing.s12),
-      verticalAlignment = Alignment.CenterVertically,
-      horizontalArrangement = Arrangement.spacedBy(GlorianaTheme.spacing.s12),
-    ) {
-      Icon(
-        painterResource(if (unfolded) Res.drawable.ic_expand_less_20 else Res.drawable.ic_expand_more_20),
-        null,
-        Modifier.size(FoldIcon),
-        tint = colors.textSubtle,
-      )
-      Column {
-        Text(
-          stringResource(Res.string.lorebook_entry_more_settings),
-          style = GlorianaTheme.type.material.titleMedium,
-          color = colors.text,
-        )
-        Text(
-          stringResource(Res.string.lorebook_entry_more_settings_detail),
-          style = GlorianaTheme.type.material.bodySmall,
-          color = colors.textSubtle,
-        )
-      }
-    }
+    FoldRow(
+      label = stringResource(Res.string.lorebook_entry_more_settings),
+      detail = stringResource(Res.string.lorebook_entry_more_settings_detail),
+      unfolded = unfolded,
+      onToggle = onToggle,
+    )
   }
 }
 

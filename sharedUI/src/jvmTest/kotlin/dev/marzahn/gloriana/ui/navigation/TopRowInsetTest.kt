@@ -62,13 +62,16 @@ import dev.marzahn.gloriana.ui.lists.Listing
 import dev.marzahn.gloriana.ui.picker.PickerDialog
 import dev.marzahn.gloriana.ui.picker.PickerHeader
 import dev.marzahn.gloriana.ui.resources.Res
+import dev.marzahn.gloriana.ui.resources.add
 import dev.marzahn.gloriana.ui.resources.all_characters
 import dev.marzahn.gloriana.ui.resources.app_name
 import dev.marzahn.gloriana.ui.resources.back_to_chat
 import dev.marzahn.gloriana.ui.resources.back_to_settings
 import dev.marzahn.gloriana.ui.resources.chat_back
+import dev.marzahn.gloriana.ui.resources.chats_start_new
 import dev.marzahn.gloriana.ui.resources.close
 import dev.marzahn.gloriana.ui.resources.create
+import dev.marzahn.gloriana.ui.resources.create_title
 import dev.marzahn.gloriana.ui.resources.destination_chats
 import dev.marzahn.gloriana.ui.resources.destination_settings
 import dev.marzahn.gloriana.ui.resources.ic_info_20
@@ -124,7 +127,7 @@ class TopRowInsetTest {
   @Test
   fun titleRowSitsOnTheTopInsetAt48DpWithPinnedBottom8DpUnderIt() = runComposeUiTest {
     val chatsTitle = runBlocking { getString(Res.string.destination_chats) }
-    val createLabel = runBlocking { getString(Res.string.create) }
+    val createLabel = runBlocking { getString(Res.string.chats_start_new) }
     setContent {
       CompositionLocalProvider(LocalSafeArea provides WindowInsets(top = TopInset)) {
         GlorianaTheme(WidthClass.of(PhoneWidth)) {
@@ -132,7 +135,7 @@ class TopRowInsetTest {
             destination = Destination.Chats,
             content = TopLevelContent.Items(
               idle = idleBlock,
-              onCreate = {},
+              create = TitleCreate(onClick = {}, label = Res.string.create, description = Res.string.chats_start_new),
               scroll = rememberScrollState(),
               list = { Box(Modifier.fillMaxWidth().height(20.dp).testTag("list-start")) },
             ),
@@ -143,7 +146,7 @@ class TopRowInsetTest {
     }
 
     val titleBounds = onNodeWithText(chatsTitle).getBoundsInRoot()
-    val createBounds = onNodeWithText(createLabel).getBoundsInRoot()
+    val createBounds = onNodeWithContentDescription(createLabel).getBoundsInRoot()
     val listTop = onNodeWithTag("list-start").getBoundsInRoot().top
     assertEquals(TopInset + TopRowMinHeight + 8.dp, listTop)
     assertEquals(TopInset + ControlCentreOffset, createBounds.top)
@@ -161,7 +164,7 @@ class TopRowInsetTest {
             destination = Destination.Library,
             content = TopLevelContent.Items(
               idle = idleBlock,
-              onCreate = {},
+              create = TitleCreate(onClick = {}, label = Res.string.add, description = Res.string.create_title),
               scroll = rememberScrollState(),
               list = { Box(Modifier.fillMaxWidth().height(20.dp).testTag("list-start")) },
             ),
@@ -250,10 +253,10 @@ class TopRowInsetTest {
           }
         }
 
-        val back = onNodeWithContentDescription("All Characters").getBoundsInRoot()
+        val back = onNodeWithText("All Characters").getBoundsInRoot()
         val bodyTop = onNodeWithTag("page-body").getBoundsInRoot().top
-        assertEquals(TopInset + ControlCentreOffset, back.top)
-        assertEquals(DrawnControlHeight, back.height)
+        assertEquals(TopInset, back.top)
+        assertEquals(TopRowMinHeight, back.height)
         assertEquals(TopInset + TopRowMinHeight + 8.dp, bodyTop)
       }
     }
@@ -289,10 +292,10 @@ class TopRowInsetTest {
           }
         }
 
-        val back = onNodeWithContentDescription(allCharacters).getBoundsInRoot()
+        val back = onNodeWithText(allCharacters).getBoundsInRoot()
         val header = onNodeWithTag(DETAIL_HEADER_TAG).getBoundsInRoot()
-        assertEquals(TopInset + ControlCentreOffset, back.top)
-        assertEquals(DrawnControlHeight, back.height)
+        assertEquals(TopInset, back.top)
+        assertEquals(TopRowMinHeight, back.height)
         assertEquals(TopInset + TopRowMinHeight + 8.dp, header.top)
       }
     }
@@ -322,14 +325,14 @@ class TopRowInsetTest {
           }
         }
 
-        val back = onNodeWithContentDescription(backLabel).getBoundsInRoot()
-        assertEquals(TopInset + ControlCentreOffset, back.top)
-        assertEquals(DrawnControlHeight, back.height)
+        val back = onNodeWithText(backLabel).getBoundsInRoot()
+        assertEquals(TopInset, back.top)
+        assertEquals(TopRowMinHeight, back.height)
 
         onNodeWithContentDescription(reorderLabel).performClick()
-        val pinnedBack = onNodeWithContentDescription(backLabel).getBoundsInRoot()
-        assertEquals(TopInset + ControlCentreOffset, pinnedBack.top)
-        assertEquals(DrawnControlHeight, pinnedBack.height)
+        val pinnedBack = onNodeWithText(backLabel).getBoundsInRoot()
+        assertEquals(TopInset, pinnedBack.top)
+        assertEquals(TopRowMinHeight, pinnedBack.height)
       }
     }
   }
@@ -350,10 +353,10 @@ class TopRowInsetTest {
           }
         }
 
-        val back = onNodeWithContentDescription(backToChat).getBoundsInRoot()
+        val back = onNodeWithText(backToChat).getBoundsInRoot()
         val heading = onNodeWithText(summaryTitle).getBoundsInRoot()
-        assertEquals(TopInset + ControlCentreOffset, back.top)
-        assertEquals(DrawnControlHeight, back.height)
+        assertEquals(TopInset, back.top)
+        assertEquals(TopRowMinHeight, back.height)
         assertEquals(TopInset + TopRowMinHeight + 8.dp, heading.top)
       }
     }
@@ -379,10 +382,10 @@ class TopRowInsetTest {
           }
         }
 
-        val back = onNodeWithContentDescription(settingsLabel).getBoundsInRoot()
+        val back = onNodeWithText(settingsLabel).getBoundsInRoot()
         val heading = onNodeWithText(importDone).getBoundsInRoot()
-        assertEquals(TopInset + ControlCentreOffset, back.top)
-        assertEquals(DrawnControlHeight, back.height)
+        assertEquals(TopInset, back.top)
+        assertEquals(TopRowMinHeight, back.height)
         assertEquals(TopInset + TopRowMinHeight + 8.dp, heading.top)
       }
     }
@@ -412,10 +415,10 @@ class TopRowInsetTest {
       }
     }
 
-    val back = onNodeWithContentDescription(janitorTitle).getBoundsInRoot()
+    val back = onNodeWithText(janitorTitle).getBoundsInRoot()
     val heading = onNodeWithText(signInTitle).getBoundsInRoot()
-    assertEquals(TopInset + ControlCentreOffset, back.top)
-    assertEquals(DrawnControlHeight, back.height)
+    assertEquals(TopInset, back.top)
+    assertEquals(TopRowMinHeight, back.height)
     assertEquals(TopInset + TopRowMinHeight + 8.dp, heading.top)
   }
 
@@ -515,10 +518,10 @@ class TopRowInsetTest {
       }
     }
 
-    val back = onNodeWithContentDescription(setupBack).getBoundsInRoot()
-    val progressTop = onNodeWithText("Step 2 of 5", substring = true).getBoundsInRoot().top
-    assertEquals(TopInset + ControlCentreOffset, back.top)
-    assertEquals(DrawnControlHeight, back.height)
+    val back = onNodeWithText(setupBack).getBoundsInRoot()
+    val progressTop = onNodeWithText("Step 1 of 4", substring = true).getBoundsInRoot().top
+    assertEquals(TopInset, back.top)
+    assertEquals(TopRowMinHeight, back.height)
     assertEquals(TopInset + TopRowMinHeight, progressTop)
   }
 
@@ -548,11 +551,11 @@ class TopRowInsetTest {
     }
 
     val bar = onNodeWithTag(JANITOR_TOP_BAR_TAG).getBoundsInRoot()
-    val back = onNodeWithContentDescription(allCharacters).getBoundsInRoot()
+    val back = onNodeWithText(allCharacters).getBoundsInRoot()
     assertEquals(TopInset, bar.top)
     assertEquals(TopRowMinHeight, bar.height)
-    assertEquals(TopInset + ControlCentreOffset, back.top)
-    assertEquals(DrawnControlHeight, back.height)
+    assertEquals(TopInset, back.top)
+    assertEquals(TopRowMinHeight, back.height)
   }
 
   @Test

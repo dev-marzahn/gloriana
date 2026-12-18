@@ -9,6 +9,8 @@ import dev.marzahn.gloriana.logic.keys.KeysBlocked
 import dev.marzahn.gloriana.logic.regexscripts.storage.RegexSet
 import dev.marzahn.gloriana.logic.rendering.storage.BlockKind
 import dev.marzahn.gloriana.logic.rendering.storage.RenderingTier
+import dev.marzahn.gloriana.logic.tasks.ProcessHold
+import dev.marzahn.gloriana.logic.writing.LiveWritingImprovement
 import dev.marzahn.gloriana.ui.files.ExportState
 import dev.marzahn.gloriana.ui.lorebooks.attach.ChatLorebooks
 import dev.marzahn.gloriana.ui.rendering.pipeline.TierOverrideSource
@@ -35,10 +37,18 @@ sealed interface MessageLook {
   val streaming: Boolean get() = this == Writing || this == Continuing
 }
 
-data class SwipePlace(val number: Int, val count: Int, val onLatest: Boolean) {
-  val index: Int get() = number - 1
+data class ShownSwipe(val index: Int, val count: Int) {
+  val number: Int get() = index + 1
   val hasPrevious: Boolean get() = number > 1
   val hasNext: Boolean get() = number < count
+}
+
+enum class SwipeControlMode {
+  SwitchOnly,
+  SwitchOrNew,
+  ;
+
+  val canMakeNew: Boolean get() = this == SwitchOrNew
 }
 
 sealed interface SideFailure {
@@ -56,14 +66,16 @@ data class ShownMessage(
   val text: String,
   val look: MessageLook,
   val hidden: Boolean,
-  val swipes: SwipePlace?,
+  val swipe: ShownSwipe,
+  val swipeControl: SwipeControlMode?,
   val sideFailure: SideFailure?,
   val position: Long?,
   val reasoning: String,
 ) {
   val beingWritten: Boolean get() = look.streaming
   val copyable: Boolean get() = !beingWritten || text.isNotEmpty()
-  val storedSwipes: Int get() = swipes?.count ?: 1
+  val storedSwipes: Int get() = swipe.count
+  val shownSwipeIndex: Int get() = swipe.index
 }
 
 sealed interface ChatSpeaker {
@@ -79,6 +91,8 @@ sealed interface ChatSpeaker {
 }
 
 sealed interface ChatNote {
+  val endsAtAction: Boolean get() = false
+
   data class KeysMissing(val connection: Connection) : ChatNote
 
   data class KeysUnreadable(val connection: Connection, val why: KeysBlocked) : ChatNote
@@ -91,9 +105,31 @@ sealed interface ChatNote {
 
   data class NotExported(val export: ExportState.NotSaved) : ChatNote
 
-  data class NotDone(val write: MessageWrite, val storageFull: Boolean) : ChatNote
+  data class NotDone(val write: MessageWrite, val storageFull: Boolean) : ChatNote {
+    override val endsAtAction: Boolean get() = true
+  }
 
-  data class ImpersonateFailed(val failure: ReplyFailure, val connection: Connection) : ChatNote
+  data class ImpersonateFailed(val failure: ReplyFailure, val connection: Connection) : ChatNote {
+    override val endsAtAction: Boolean get() = true
+  }
+
+  sealed interface ImproveWriting : ChatNote {
+    override val endsAtAction: Boolean get() = true
+  }
+
+  data class ImproveWritingFailed(
+    val failure: ReplyFailure,
+    val connection: Connection,
+    val logId: Uuid?,
+  ) : ImproveWriting
+
+  data object ImproveWritingNoConnection : ImproveWriting
+
+  data class ImproveWritingKeysMissing(val connection: Connection) : ImproveWriting
+
+  data class ImproveWritingKeysUnreadable(val connection: Connection, val why: KeysBlocked) : ImproveWriting
+
+  data object ImproveWritingNotStarted : ImproveWriting
 }
 
 sealed interface KeptLogs {
@@ -129,15 +165,18 @@ data class ChatPage(
   val messages: List<ShownMessage>,
   val choices: ChoiceLists,
   val writing: Boolean,
-  val backgroundRefused: Boolean,
+  val processHold: ProcessHold,
   val logs: KeptLogs,
   val impersonation: LiveImpersonation?,
   val lorebooks: ChatLorebooks,
   val summary: ChatSummaryUi,
   val display: ChatDisplayState = ChatDisplayState(),
+  val improvement: LiveWritingImprovement? = null,
 ) {
   val canGoOn: Boolean get() = speaker is ChatSpeaker.Of
-  val generating: Boolean get() = writing || impersonation is LiveImpersonation.Writing
+  val generating: Boolean
+    get() = writing || impersonation is LiveImpersonation.Writing || improvement is LiveWritingImprovement.Writing
+  val backgroundRefused: Boolean get() = generating && processHold == ProcessHold.Refused
   val name: String
     get() = when (speaker) {
       is ChatSpeaker.Of -> speaker.name

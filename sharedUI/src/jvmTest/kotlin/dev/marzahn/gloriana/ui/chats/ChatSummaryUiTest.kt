@@ -32,7 +32,7 @@ import dev.marzahn.gloriana.logic.connection.api.ModelApiError
 import dev.marzahn.gloriana.logic.generation.LiveReply
 import dev.marzahn.gloriana.logic.generation.ReplyWriter
 import dev.marzahn.gloriana.logic.summary.SnippetRepository
-import dev.marzahn.gloriana.logic.summary.SummaryConnection
+import dev.marzahn.gloriana.logic.connection.ConnectionPick
 import dev.marzahn.gloriana.logic.summary.SummaryFailure
 import dev.marzahn.gloriana.logic.summary.SummaryFailureOccurrence
 import dev.marzahn.gloriana.logic.summary.SummaryScheduler
@@ -393,7 +393,7 @@ class ChatSummaryUiTest {
         val brokenConn = library.created("Broken", baseUrl = "http://127.0.0.1:1/v1")
         library.koin.get<SummarySettingsStore>().save(
           SummarySettings(
-            summaryConnection = SummaryConnection.Chosen(brokenConn.id),
+            summaryConnection = ConnectionPick.Chosen(brokenConn.id),
             verbatimMessages = 2,
             snippetMessages = 1,
           ),

@@ -26,7 +26,7 @@ import dev.marzahn.gloriana.ui.importing.interruption
 import dev.marzahn.gloriana.ui.messages.AppMessages
 import dev.marzahn.gloriana.ui.presets.SamplerOfferPosition
 import dev.marzahn.gloriana.ui.resources.Res
-import dev.marzahn.gloriana.ui.resources.create
+import dev.marzahn.gloriana.ui.resources.add
 import dev.marzahn.gloriana.ui.resources.create_import_folder
 import dev.marzahn.gloriana.ui.resources.destination_library
 import dev.marzahn.gloriana.ui.testing.LiveLibrary
@@ -111,8 +111,8 @@ class BulkImportReviewBlockersTest {
         runComposeUiTest {
           setContent { library.Show { App() } }
           tapDestination(Res.string.destination_library)
-          waitFor(hasText(text(Res.string.create)))
-          onNodeWithText(text(Res.string.create)).performClick()
+          waitFor(hasText(text(Res.string.add)))
+          onNodeWithText(text(Res.string.add)).performClick()
           waitFor(hasText(text(Res.string.create_import_folder)))
           onNodeWithText(text(Res.string.create_import_folder)).performClick()
           waitFor(hasText("dup-folder imported"))

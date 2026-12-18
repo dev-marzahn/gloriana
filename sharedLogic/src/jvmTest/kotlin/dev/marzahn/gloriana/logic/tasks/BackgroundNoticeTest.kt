@@ -50,4 +50,28 @@ class BackgroundNoticeTest {
     val running = listOf(TaskNotice.Summary(oren), TaskNotice.Reply(wren))
     assertEquals(BackgroundNotice.OneReply(wren), BackgroundNotice.of(running))
   }
+
+  @Test
+  fun `one improve writing alone has its own notice and counts as a reply beside other tasks`() {
+    assertEquals(
+      BackgroundNotice.OneImproveWriting(oren),
+      BackgroundNotice.of(listOf(TaskNotice.ImproveWriting(oren))),
+    )
+    assertEquals(
+      BackgroundNotice.OneImproveWriting(oren),
+      BackgroundNotice.of(listOf(TaskNotice.ImproveWriting(oren), TaskNotice.Summary(wren))),
+    )
+    assertEquals(
+      BackgroundNotice.Replies(chats = 2),
+      BackgroundNotice.of(listOf(TaskNotice.ImproveWriting(oren), TaskNotice.Reply(wren))),
+    )
+    assertEquals(
+      BackgroundNotice.Replies(chats = 2),
+      BackgroundNotice.of(listOf(TaskNotice.ImproveWriting(oren), TaskNotice.ImproveWriting(wren))),
+    )
+    assertEquals(
+      BackgroundNotice.Import(progress, replyChats = 1),
+      BackgroundNotice.of(listOf(TaskNotice.ImproveWriting(oren), import)),
+    )
+  }
 }

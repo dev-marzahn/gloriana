@@ -6,24 +6,30 @@ import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.setup_step_character
 import dev.marzahn.gloriana.ui.resources.setup_step_connection
 import dev.marzahn.gloriana.ui.resources.setup_step_first_chat
-import dev.marzahn.gloriana.ui.resources.setup_step_welcome
 import dev.marzahn.gloriana.ui.resources.setup_step_you
 import org.jetbrains.compose.resources.StringResource
 import kotlin.uuid.Uuid
 
-enum class SetupStep(val label: StringResource, val skippable: Boolean) {
-  Welcome(Res.string.setup_step_welcome, skippable = false),
+data class StepProgress(val number: Int, val total: Int, val label: StringResource)
+
+enum class SetupStep(private val progressLabel: StringResource?, val skippable: Boolean) {
+  Welcome(progressLabel = null, skippable = false),
   Connection(Res.string.setup_step_connection, skippable = true),
   Character(Res.string.setup_step_character, skippable = true),
   You(Res.string.setup_step_you, skippable = true),
   FirstChat(Res.string.setup_step_first_chat, skippable = false),
   ;
 
-  val number: Int get() = ordinal + 1
+  val progress: StepProgress?
+    get() = progressLabel?.let { StepProgress(counted.indexOf(this) + 1, counted.size, it) }
 
   fun next(): SetupStep = entries.getOrElse(ordinal + 1) { this }
 
   fun previous(): SetupStep = entries.getOrElse(ordinal - 1) { this }
+
+  companion object {
+    private val counted: List<SetupStep> = entries.filter { it.progressLabel != null }
+  }
 }
 
 data class SetupConnection(
@@ -76,6 +82,8 @@ sealed interface SetupState {
 
     val pickedCharacter: SetupCharacter?
       get() = library.characters.firstOrNull { it.id == picked } ?: library.characters.firstOrNull()
+
+    val noCharacter: Boolean get() = library.characters.isEmpty() && imports.running.isEmpty()
   }
 }
 
@@ -89,8 +97,6 @@ sealed interface SetupIntent {
   data object Back : SetupIntent
 
   data object SkipStep : SetupIntent
-
-  data object BackToCharacters : SetupIntent
 
   data object Retry : SetupIntent
 

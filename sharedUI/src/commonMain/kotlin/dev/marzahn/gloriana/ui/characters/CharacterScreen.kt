@@ -23,6 +23,7 @@ import dev.marzahn.gloriana.ui.itempages.NewItemLeaveCopy
 import dev.marzahn.gloriana.ui.itempages.NewItemMessage
 import dev.marzahn.gloriana.ui.itempages.PageLeaving
 import dev.marzahn.gloriana.ui.itempages.leaveCopy
+import dev.marzahn.gloriana.ui.navigation.LibraryPageFrom
 import dev.marzahn.gloriana.ui.navigation.LocalShellNavigator
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.discard_character_title
@@ -55,17 +56,19 @@ fun CharacterScreen(
     storedId?.let(exports.runs::pageShown)
     onDispose { storedId?.let(exports.runs::pageHidden) }
   }
-  PageEffects(route, focus, viewModel.focus, viewModel.closeRequests)
   val state by viewModel.state.collectAsStateWithLifecycle()
   val knownTags by viewModel.knownTags.collectAsStateWithLifecycle()
   val isFavourite by viewModel.isFavourite.collectAsStateWithLifecycle()
   val currentFolderId by viewModel.currentFolderId.collectAsStateWithLifecycle()
   val favouriteAnnouncement by viewModel.favouriteAnnouncement.collectAsStateWithLifecycle()
   val shown = state as? CharacterPageState.Shown
+  val savedNew = route.edited is EditedCharacter.New && shown?.edited is EditedCharacter.Stored
+  val closeAfterSave = savedNew && !route.from.showsStoredAfterFirstSave
+  PageEffects(route, focus, viewModel.focus, viewModel.closeRequests, closeAfterSave)
   ItemPageEffects(
     destination = route.from.destination,
     route = route,
-    shownRoute = shown?.edited?.page(route.from),
+    shownRoute = shown?.edited?.page(route.from).takeIf { route.from.showsStoredAfterFirstSave },
     leaving = PageLeaving(
       copy = shown?.let { leaveCopy(it.stored?.character?.fields?.name, it.copy.name, NewCharacterLeaveCopy) },
       losesEdits = { viewModel.losesEditsOnLeave(route.edited) },
@@ -77,10 +80,7 @@ fun CharacterScreen(
   var enlarged by rememberSaveable { mutableStateOf(false) }
   var movingToFolder by rememberSaveable { mutableStateOf(false) }
   val actions = characterPageActions(
-    viewModel,
-    exports,
-    storedId,
-    shown,
+    viewModel, exports, storedId, shown, route.from,
     onBack = { navigator.pop(route.from.destination) },
     onExport = { exporting = true },
     onAvatar = { enlarged = true },
@@ -110,6 +110,7 @@ private fun characterPageActions(
   exports: CharacterExports,
   storedId: Uuid?,
   shown: CharacterPageState.Shown?,
+  from: LibraryPageFrom,
   onBack: () -> Unit,
   onExport: () -> Unit,
   onAvatar: () -> Unit,
@@ -122,7 +123,7 @@ private fun characterPageActions(
   onDismissExportNote = { storedId?.let(exports.runs::dismiss) },
   onAvatar = onAvatar,
   onDelete = { storedId?.let(viewModel.deletion::ask) },
-  onSave = viewModel::save,
+  onSave = { viewModel.save(from) },
   onEdit = viewModel::edit,
   onAddGreeting = viewModel::addGreeting,
   onPickAvatar = viewModel::pickAvatar,
@@ -176,11 +177,15 @@ private fun PageEffects(
   focus: PageFocus,
   focusRequests: Flow<FocusTarget>,
   closeRequests: Flow<Unit>,
+  closeAfterSave: Boolean,
 ) {
   val navigator = LocalShellNavigator.current
   LaunchedEffect(focusRequests) { focusRequests.collect { focus.of(it).show() } }
   LaunchedEffect(closeRequests) {
     closeRequests.collect { navigator.closeWithoutAsking(route.from.destination, route) }
+  }
+  LaunchedEffect(closeAfterSave) {
+    if (closeAfterSave) navigator.closeWithoutAsking(route.from.destination, route)
   }
 }
 

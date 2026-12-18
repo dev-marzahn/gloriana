@@ -73,10 +73,10 @@ private class RenderedForMessage(val messageId: kotlin.uuid.Uuid, val rendered: 
 @Composable
 internal fun rememberRenderedMessage(message: ShownMessage, context: BubbleContext): RenderedMessage? {
   if (message.text.isEmpty() && !message.look.streaming) return null
-  val swipe = remember(message.id, message.swipes?.index, message.text, message.byUser, message.position) {
+  val swipe = remember(message.id, message.shownSwipeIndex, message.text, message.byUser, message.position) {
     MessageSwipe(
       messageId = message.id,
-      swipeIndex = message.swipes?.index ?: 0,
+      swipeIndex = message.shownSwipeIndex,
       text = message.text,
       isGreeting = !message.byUser && message.position == 0L,
     )

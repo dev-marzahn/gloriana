@@ -13,7 +13,7 @@ class ImpersonationWriter internal constructor(
   suspend fun impersonate(chatId: Uuid): ReplyStartResult = starts.start(chatId) { material ->
     val impersonation = RunningImpersonation(chatId, material)
     forget(chatId)
-    StartPlan.Launch(
+    ClaimedStart.Launch(
       impersonation,
       ReplyStartResult.Impersonating,
       onBackgroundTimeOut = { run.settleCutOffByBackgroundTime(impersonation) },

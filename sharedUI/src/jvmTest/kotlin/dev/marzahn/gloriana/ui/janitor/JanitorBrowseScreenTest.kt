@@ -58,7 +58,7 @@ import dev.marzahn.gloriana.ui.resources.already_copy
 import dev.marzahn.gloriana.ui.resources.already_title
 import dev.marzahn.gloriana.ui.resources.already_update
 import dev.marzahn.gloriana.ui.resources.cancel
-import dev.marzahn.gloriana.ui.resources.create
+import dev.marzahn.gloriana.ui.resources.add
 import dev.marzahn.gloriana.ui.resources.create_janitor
 import dev.marzahn.gloriana.ui.resources.janitor_cap_list
 import dev.marzahn.gloriana.ui.resources.janitor_empty_following
@@ -133,7 +133,7 @@ class JanitorBrowseScreenTest {
       LiveLibrary.use(extraModule = janitorModule(server.baseUrl) { JanitorSessionLookup.SignedOut }) { library ->
         showLibrary(library)
         waitForText(getString(Res.string.library_empty))
-        onNodeWithText(getString(Res.string.create)).performClick()
+        onNodeWithText(getString(Res.string.add)).performClick()
         waitForText(getString(Res.string.create_janitor))
         onNodeWithText(getString(Res.string.create_janitor)).assertIsDisplayed().performClick()
         waitForText("Lyra")

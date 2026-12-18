@@ -21,8 +21,10 @@ enum class WidthClass(
 
   val effectiveTouchTarget: Dp get() = if (pointerDense) 0.dp else TouchTarget
 
+  fun targetBox(min: Dp = 0.dp): Dp = maxOf(min, effectiveTouchTarget)
+
   fun gapPast(drawnControlSize: Dp, desiredVisualGap: Dp, minBoxSize: Dp = 0.dp): Dp {
-    val boxSlack = ((maxOf(effectiveTouchTarget, minBoxSize) - drawnControlSize) / 2).coerceAtLeast(0.dp)
+    val boxSlack = ((targetBox(minBoxSize) - drawnControlSize) / 2).coerceAtLeast(0.dp)
     return (desiredVisualGap - boxSlack).coerceAtLeast(0.dp)
   }
 

@@ -31,8 +31,9 @@ import dev.marzahn.gloriana.logic.summary.SnippetRepository
 import dev.marzahn.gloriana.logic.summary.SummaryCountdown
 import dev.marzahn.gloriana.logic.summary.SummaryFailureOccurrence
 import dev.marzahn.gloriana.logic.summary.SummaryScheduler
-import dev.marzahn.gloriana.logic.tasks.ProcessHold
 import dev.marzahn.gloriana.logic.tasks.TaskRunner
+import dev.marzahn.gloriana.logic.writing.LiveWritingImprovement
+import dev.marzahn.gloriana.logic.writing.WritingImprover
 import dev.marzahn.gloriana.ui.lorebooks.attach.ChatLorebookSource
 import dev.marzahn.gloriana.ui.lorebooks.attach.ChatLorebooks
 import dev.marzahn.gloriana.ui.rendering.web.JavaScriptGate
@@ -59,6 +60,7 @@ class ChatPageSource(
   private val characters: CharacterRepository,
   private val replies: ReplyWriter,
   private val impersonations: ImpersonationWriter,
+  private val writingImprover: WritingImprover,
   private val connections: ConnectionRepository,
   private val choices: ChatChoices,
   private val runner: TaskRunner,
@@ -84,9 +86,13 @@ class ChatPageSource(
     .catch { emit(ChatPageState.CouldNotLoad) }
 
   private fun shownOf(chat: Chat): Flow<ChatPageState> {
-    val live = combine(replies.replies, replies.failuresOf(chat.id), impersonations.impersonations) {
-        repliesNow, failuresNow, impersonationsNow ->
-      LiveChat(repliesNow[chat.id], failuresNow, impersonationsNow[chat.id])
+    val live = combine(
+      replies.replies,
+      replies.failuresOf(chat.id),
+      impersonations.impersonations,
+      writingImprover.improvements,
+    ) { repliesNow, failuresNow, impersonationsNow, improvementsNow ->
+      LiveChat(repliesNow[chat.id], failuresNow, impersonationsNow[chat.id], improvementsNow[chat.id])
     }
     val messages = combine(chats.messages(chat.id), live, ::Pair)
       .scan(null as MessagesNow?) { before, (stored, liveNow) ->
@@ -95,6 +101,7 @@ class ChatPageSource(
           shownMessages(stored, liveNow.reply, failure?.shownIndex, liveNow.failures),
           liveNow.reply,
           liveNow.impersonation,
+          liveNow.improvement,
           failure,
         )
       }
@@ -108,23 +115,23 @@ class ChatPageSource(
       ::AroundTheChat,
     )
     return combine(speakerOf(chat), connectionOf(chat.connectionId), messages, around, runner.processHold) {
-        speaker, connectionNow, (shown, reply, impersonation), aroundNow, hold ->
-      val writing = reply is LiveReply.Writing
-      val refused = (writing || impersonation is LiveImpersonation.Writing) && hold == ProcessHold.Refused
+        speaker, connectionNow, messagesNow, aroundNow, hold ->
+      val writing = messagesNow.reply is LiveReply.Writing
       ChatPageState.Shown(
         ChatPage(
           chat,
           speaker,
           connectionNow,
-          shown,
+          messagesNow.shown,
           aroundNow.lists,
           writing,
-          refused,
+          hold,
           aroundNow.logs,
-          impersonation,
+          messagesNow.impersonation,
           aroundNow.lorebooks,
           aroundNow.summary,
           aroundNow.display,
+          messagesNow.improvement,
         ),
       )
     }
@@ -266,6 +273,7 @@ private class LiveChat(
   val reply: LiveReply?,
   val failures: Map<Uuid, HeldFailure>,
   val impersonation: LiveImpersonation?,
+  val improvement: LiveWritingImprovement?,
 )
 
 private class SwipeFailure(val reply: LiveReply.Failed, val shownIndex: Int?)
@@ -274,6 +282,7 @@ private data class MessagesNow(
   val shown: List<ShownMessage>,
   val reply: LiveReply?,
   val impersonation: LiveImpersonation?,
+  val improvement: LiveWritingImprovement?,
   val swipeFailure: SwipeFailure?,
 )
 

@@ -31,6 +31,7 @@ import dev.marzahn.gloriana.ui.components.PageName
 import dev.marzahn.gloriana.ui.components.RetryNote
 import dev.marzahn.gloriana.ui.components.SaveButton
 import dev.marzahn.gloriana.ui.components.SkeletonHeader
+import dev.marzahn.gloriana.ui.components.deleteMenuItem
 import dev.marzahn.gloriana.ui.files.rememberFileSaver
 import dev.marzahn.gloriana.ui.folders.FolderMoveItem
 import dev.marzahn.gloriana.ui.folders.ItemFolderMoveOverlays
@@ -49,15 +50,11 @@ import dev.marzahn.gloriana.ui.navigation.LocalShellNavigator
 import dev.marzahn.gloriana.ui.navigation.SharedItem
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.back_to_lorebooks
-import dev.marzahn.gloriana.ui.resources.delete
 import dev.marzahn.gloriana.ui.resources.discard_lorebook_title
 import dev.marzahn.gloriana.ui.resources.discard_new_lorebook
 import dev.marzahn.gloriana.ui.resources.discard_new_lorebook_unnamed
 import dev.marzahn.gloriana.ui.resources.everywhere_mark
-import dev.marzahn.gloriana.ui.resources.folder_all_lorebooks
-import dev.marzahn.gloriana.ui.resources.folder_at_top_lorebooks
 import dev.marzahn.gloriana.ui.resources.folder_move_to
-import dev.marzahn.gloriana.ui.resources.ic_delete
 import dev.marzahn.gloriana.ui.resources.ic_drive_file_move
 import dev.marzahn.gloriana.ui.resources.ic_menu_book
 import dev.marzahn.gloriana.ui.resources.lorebook_delete_attached
@@ -268,9 +265,7 @@ private fun Header(
                 actions.onMoveToFolder,
               ),
               exportMenuItem(page.export, page.hasChanges, actions.onExport),
-              MenuItem(stringResource(Res.string.delete), Res.drawable.ic_delete, {
-                actions.onIntent(LorebookIntent.AskToDelete)
-              }),
+              deleteMenuItem { actions.onIntent(LorebookIntent.AskToDelete) },
             ),
           )
         }

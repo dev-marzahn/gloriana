@@ -284,9 +284,11 @@ class FailureWordsAtFailureTimeTest {
             page = page,
             note = null,
             recalled = null,
+            improved = false,
             actions = NoteActions(
               onDismiss = {},
               onOpenConnection = {},
+              onOpenLog = {},
               onExportAgain = {},
               onRetryDelete = {},
               onMessage = {},
@@ -298,6 +300,7 @@ class FailureWordsAtFailureTimeTest {
                 onDismissPresetWarning = {},
                 onOpenPreset = {},
               ),
+              onOpenWritingSettings = {},
             ),
           )
         }

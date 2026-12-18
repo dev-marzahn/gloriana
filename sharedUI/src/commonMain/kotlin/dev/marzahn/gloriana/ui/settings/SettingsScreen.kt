@@ -76,9 +76,9 @@ import dev.marzahn.gloriana.ui.resources.connections_empty
 import dev.marzahn.gloriana.ui.resources.connections_empty_text
 import dev.marzahn.gloriana.ui.resources.connections_error
 import dev.marzahn.gloriana.ui.resources.connections_error_detail
-import dev.marzahn.gloriana.ui.resources.create
 import dev.marzahn.gloriana.ui.resources.create_connection
 import dev.marzahn.gloriana.ui.resources.ic_add_20
+import dev.marzahn.gloriana.ui.resources.ic_auto_fix_high_20
 import dev.marzahn.gloriana.ui.resources.ic_hub
 import dev.marzahn.gloriana.ui.resources.ic_hub_20
 import dev.marzahn.gloriana.ui.resources.ic_image
@@ -102,10 +102,14 @@ import dev.marzahn.gloriana.ui.resources.settings_nothing_picked_text
 import dev.marzahn.gloriana.ui.resources.summary_settings
 import dev.marzahn.gloriana.ui.resources.summary_settings_row
 import dev.marzahn.gloriana.ui.resources.summary_settings_row_short
+import dev.marzahn.gloriana.ui.resources.writing_settings
+import dev.marzahn.gloriana.ui.resources.writing_settings_row
+import dev.marzahn.gloriana.ui.resources.writing_settings_row_short
 import dev.marzahn.gloriana.ui.settings.shortcuts.ShortcutButtonsRoute
 import dev.marzahn.gloriana.ui.settings.summary.SummarySettingsRoute
 import dev.marzahn.gloriana.ui.settings.tavo.TavoBackupFileChoice
 import dev.marzahn.gloriana.ui.settings.tavo.TavoImportRoute
+import dev.marzahn.gloriana.ui.settings.writing.WritingSettingsRoute
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import dev.marzahn.gloriana.ui.theme.Navigation
 import org.jetbrains.compose.resources.DrawableResource
@@ -207,7 +211,6 @@ internal fun SettingsContent(
   val reorder = list.control(stringResource(Res.string.settings_group_connections), connections.orEmpty().size)
   val content = TopLevelContent.Items(
     nothingPicked,
-    onCreate = actions.onCreate.takeUnless { empty },
     reorder = reorder,
     keyHints = list.keyHints(hasItems = !list.active || connections.orEmpty().isNotEmpty()),
     scroll = list.listState,
@@ -222,7 +225,7 @@ private fun connectionsEmptyBlock(onCreate: () -> Unit) = EmptyBlock(
   Res.drawable.ic_hub,
   stringResource(Res.string.connections_empty),
   stringResource(Res.string.connections_empty_text),
-  EmptyAction(stringResource(Res.string.create), Res.drawable.ic_add_20, onCreate, enabled = true),
+  EmptyAction(stringResource(Res.string.create_connection), Res.drawable.ic_add_20, onCreate, enabled = true),
 )
 
 private class ListScope(
@@ -331,6 +334,10 @@ private fun ListScope.SettingRowItem(item: SettingsItem.Row) {
     SettingsItem.Row.SummarySettings -> RouteDestinationRow(
       SummarySettingsRoute, Res.string.summary_settings,
       Res.string.summary_settings_row, Res.string.summary_settings_row_short, Res.drawable.ic_summarize_20,
+    )
+    SettingsItem.Row.WritingSettings -> RouteDestinationRow(
+      WritingSettingsRoute, Res.string.writing_settings,
+      Res.string.writing_settings_row, Res.string.writing_settings_row_short, Res.drawable.ic_auto_fix_high_20,
     )
     SettingsItem.Row.StartTabRow -> StartTabRow(
       state.startTab, density, onOpen = { actions.onIntent(SettingsIntent.StartTabSheet(ChoiceSheetIntent.Open)) },

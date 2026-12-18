@@ -63,6 +63,7 @@ class GlorianaButtonTest {
     val button = onNode(hasClickAction()).fetchSemanticsNode().config
     assertEquals(listOf("spoken"), button.getOrNull(SemanticsProperties.ContentDescription))
     assertNull(button.getOrNull(SemanticsProperties.Text))
+    assertEquals(label, button.getOrNull(UnheardCopy)?.text)
     assertEquals(Role.Button, button.getOrNull(SemanticsProperties.Role))
     onNode(hasClickAction()).performClick()
     assertTrue(clicked)
