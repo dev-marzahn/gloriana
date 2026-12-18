@@ -13,7 +13,6 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.dp
@@ -236,7 +235,7 @@ class SetupScreenTest {
     val model = hasSetTextAction() and (placeholder or hasAnyDescendant(placeholder))
     waitUntil(timeoutMillis = WAIT_MILLIS) { onAllNodes(model).fetchSemanticsNodes().isNotEmpty() }
     onAllNodes(model).onFirst().performTextReplacement("example/model")
-    onAllNodes(hasText(text(Res.string.save)) and hasClickAction()).onFirst().performScrollTo().performClick()
+    onAllNodes(hasText(text(Res.string.save)) and hasClickAction()).onFirst().performClick()
 
     waitUntil(timeoutMillis = WAIT_MILLIS) { library.connections().isNotEmpty() }
     return text(Res.string.snack_saved, library.connections().single().fields.name)
@@ -300,7 +299,7 @@ class SetupScreenTest {
       click(text(Res.string.setup_write_character))
       awaitText(text(Res.string.back_to_setup))
       onAllNodes(hasSetTextAction()).onFirst().performTextReplacement("Ada")
-      onAllNodes(hasText(text(Res.string.save)) and hasClickAction()).onFirst().performScrollTo().performClick()
+      onAllNodes(hasText(text(Res.string.save)) and hasClickAction()).onFirst().performClick()
 
       awaitText(progress(Res.string.setup_step_you, 3))
       waitUntil(timeoutMillis = WAIT_MILLIS) { harness.navigator.pushedPages(Destination.Library).isEmpty() }
@@ -337,7 +336,7 @@ class SetupScreenTest {
       click(text(Res.string.setup_write_character))
       awaitText(text(Res.string.back_to_setup))
       onAllNodes(hasSetTextAction()).onFirst().performTextReplacement("Ada")
-      onAllNodes(hasText(text(Res.string.save)) and hasClickAction()).onFirst().performScrollTo().performClick()
+      onAllNodes(hasText(text(Res.string.save)) and hasClickAction()).onFirst().performClick()
 
       awaitText(text(Res.string.setup_chat_one, "Ada"))
       waitUntil(timeoutMillis = WAIT_MILLIS) { harness.navigator.pushedPages(Destination.Library).isEmpty() }

@@ -7,7 +7,6 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -28,11 +27,13 @@ import dev.marzahn.gloriana.ui.components.DetailSkeleton
 import dev.marzahn.gloriana.ui.components.GlorianaButton
 import dev.marzahn.gloriana.ui.components.InfoCard
 import dev.marzahn.gloriana.ui.components.MetaText
+import dev.marzahn.gloriana.ui.components.NotDeleted
 import dev.marzahn.gloriana.ui.components.NoteCard
 import dev.marzahn.gloriana.ui.components.NoteLine
 import dev.marzahn.gloriana.ui.components.PageBack
 import dev.marzahn.gloriana.ui.components.PageExit
 import dev.marzahn.gloriana.ui.components.PageName
+import dev.marzahn.gloriana.ui.components.PinnedActions
 import dev.marzahn.gloriana.ui.components.RetryNote
 import dev.marzahn.gloriana.ui.components.SaveButton
 import dev.marzahn.gloriana.ui.components.SkeletonHeader
@@ -155,7 +156,17 @@ internal fun ConnectionContent(
   folds: ConnectionPanelFolds?,
   modifier: Modifier = Modifier,
 ) {
-  DetailPage(back, modifier) {
+  val shown = state as? ConnectionPageState.Shown
+  DetailPage(
+    back = back,
+    modifier = modifier,
+    header = shown?.let { page -> { Header(page, actions.onIntent) } },
+    pinnedActions = shown?.let { page ->
+      PinnedActions(noticeKey = page.outcomeKey()) {
+        ActionsRow(page, actions.onIntent)
+      }
+    },
+  ) {
     when (state) {
       ConnectionPageState.Loading, ConnectionPageState.Gone -> DetailSkeleton(SkeletonHeader.Tile, buttons = 2)
       ConnectionPageState.CouldNotLoad ->
@@ -163,14 +174,22 @@ internal fun ConnectionContent(
           actions.onIntent(PageIntent.Retry)
         }
       is ConnectionPageState.Shown -> {
-        Header(state, actions.onIntent)
-        ActionsRow(state, actions.onIntent)
         OutcomeSlot(state, actions.onIntent)
         ConnectionPanels(state, FormEditing(state, focus, actions.onIntent), folds = folds)
       }
     }
   }
 }
+
+private data class ConnectionNoticeKey(
+  val test: TestOutcome?,
+  val note: PageNote?,
+  val notDeleted: NotDeleted?,
+  val notMadeDefault: Boolean,
+)
+
+private fun ConnectionPageState.Shown.outcomeKey(): ConnectionNoticeKey? =
+  if (showsOutcome) ConnectionNoticeKey(test, note, work.notDeleted, work.notMadeDefault) else null
 
 @Composable
 private fun OutcomeSlot(page: ConnectionPageState.Shown, onIntent: (PageIntent) -> Unit) {
@@ -223,16 +242,14 @@ private fun Header(page: ConnectionPageState.Shown, onIntent: (PageIntent) -> Un
 @Composable
 private fun ActionsRow(page: ConnectionPageState.Shown, onIntent: (PageIntent) -> Unit) {
   val testing = page.activity == PageActivity.Testing
-  Row(horizontalArrangement = Arrangement.spacedBy(GlorianaTheme.spacing.s8)) {
-    SaveButton(page.unsaved.isSaving, page.canSave, { onIntent(PageIntent.Save) })
-    GlorianaButton(
-      stringResource(if (testing) Res.string.testing else Res.string.test),
-      { onIntent(PageIntent.Test) },
-      icon = Res.drawable.ic_science_20,
-      enabled = page.isIdle,
-      running = testing,
-    )
-  }
+  SaveButton(page.unsaved.isSaving, page.canSave, { onIntent(PageIntent.Save) })
+  GlorianaButton(
+    stringResource(if (testing) Res.string.testing else Res.string.test),
+    { onIntent(PageIntent.Test) },
+    icon = Res.drawable.ic_science_20,
+    enabled = page.isIdle,
+    running = testing,
+  )
 }
 
 @Composable

@@ -1,8 +1,5 @@
 package dev.marzahn.gloriana.ui.connections
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -20,6 +17,7 @@ import dev.marzahn.gloriana.ui.components.NoteLine
 import dev.marzahn.gloriana.ui.components.PageBack
 import dev.marzahn.gloriana.ui.components.PageTitle
 import dev.marzahn.gloriana.ui.components.Panel
+import dev.marzahn.gloriana.ui.components.PinnedActions
 import dev.marzahn.gloriana.ui.components.boldThenPlain
 import dev.marzahn.gloriana.ui.navigation.Destination
 import dev.marzahn.gloriana.ui.navigation.LocalShellNavigator
@@ -36,7 +34,6 @@ import dev.marzahn.gloriana.ui.resources.ic_check_20
 import dev.marzahn.gloriana.ui.resources.ic_password_20
 import dev.marzahn.gloriana.ui.resources.new_passphrase
 import dev.marzahn.gloriana.ui.resources.passphrase
-import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
 
@@ -58,17 +55,23 @@ internal fun PassphraseContent(
   onIntent: (ChangeIntent) -> Unit,
   modifier: Modifier = Modifier,
 ) {
-  val spacing = GlorianaTheme.spacing
   val entry = state.entry
-  DetailPage(PageBack(stringResource(Res.string.back_to_settings), onBack), modifier) {
-    PageTitle(stringResource(Res.string.passphrase), intro = stringResource(Res.string.change_passphrase_text))
-    GlorianaButton(
-      stringResource(if (entry.busy) Res.string.changing else Res.string.change_passphrase),
-      { onIntent(ChangeIntent.Change) },
-      kind = ButtonKind.Primary,
-      icon = Res.drawable.ic_check_20,
-      enabled = !entry.busy,
-    )
+  DetailPage(
+    back = PageBack(stringResource(Res.string.back_to_settings), onBack),
+    modifier = modifier,
+    header = {
+      PageTitle(stringResource(Res.string.passphrase), intro = stringResource(Res.string.change_passphrase_text))
+    },
+    pinnedActions = PinnedActions(noticeKey = entry.step as? EntryStep.Failed) {
+      GlorianaButton(
+        stringResource(if (entry.busy) Res.string.changing else Res.string.change_passphrase),
+        { onIntent(ChangeIntent.Change) },
+        kind = ButtonKind.Primary,
+        icon = Res.drawable.ic_check_20,
+        enabled = !entry.busy,
+      )
+    },
+  ) {
     if (entry.step is EntryStep.Failed) {
       NoteCard {
         NoteLine(

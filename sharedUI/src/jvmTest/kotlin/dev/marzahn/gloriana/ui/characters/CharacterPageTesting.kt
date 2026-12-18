@@ -78,6 +78,12 @@ internal fun ComposeUiTest.waitForNo(matcher: SemanticsMatcher) {
 }
 
 @OptIn(ExperimentalTestApi::class)
+internal fun ComposeUiTest.tapPinned(matcher: SemanticsMatcher) {
+  waitFor(matcher)
+  onAllNodes(matcher).onFirst().performClick()
+}
+
+@OptIn(ExperimentalTestApi::class)
 internal fun ComposeUiTest.tapOnPage(matcher: SemanticsMatcher) {
   waitFor(matcher)
   onAllNodes(matcher).onFirst().performScrollTo().performClick()

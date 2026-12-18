@@ -2,6 +2,8 @@ package dev.marzahn.gloriana.ui.characters
 
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
@@ -10,9 +12,12 @@ import androidx.compose.ui.test.isEnabled
 import androidx.compose.ui.test.isFocused
 import androidx.compose.ui.test.isNotEnabled
 import androidx.compose.ui.test.onLast
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performCustomAccessibilityActionWithLabel
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.v2.runComposeUiTest
+import androidx.compose.ui.unit.dp
 import dev.marzahn.gloriana.logic.characters.CharacterDraft
 import dev.marzahn.gloriana.logic.characters.CharacterSaves
 import dev.marzahn.gloriana.logic.characters.CharacterWritePoint
@@ -20,6 +25,7 @@ import dev.marzahn.gloriana.logic.characters.PronounForm
 import dev.marzahn.gloriana.logic.characters.Pronouns
 import dev.marzahn.gloriana.logic.prompt.macros.PronounOwner
 import dev.marzahn.gloriana.logic.testing.HeavyUi
+import dev.marzahn.gloriana.ui.navigation.PINNED_HEADER_SEPARATOR_TAG
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.add_alternate_greeting
 import dev.marzahn.gloriana.ui.resources.changes_not_saved
@@ -29,6 +35,7 @@ import dev.marzahn.gloriana.ui.resources.delete
 import dev.marzahn.gloriana.ui.resources.delete_title
 import dev.marzahn.gloriana.ui.resources.discard
 import dev.marzahn.gloriana.ui.resources.field_alternate_greeting
+import dev.marzahn.gloriana.ui.resources.field_creator_notes
 import dev.marzahn.gloriana.ui.resources.library_empty
 import dev.marzahn.gloriana.ui.resources.lorebooks_not_loaded
 import dev.marzahn.gloriana.ui.resources.more
@@ -41,6 +48,8 @@ import dev.marzahn.gloriana.ui.resources.retry
 import dev.marzahn.gloriana.ui.resources.snack_deleted
 import dev.marzahn.gloriana.ui.resources.snack_saved
 import dev.marzahn.gloriana.ui.resources.start_chat
+import dev.marzahn.gloriana.ui.resources.start_chat_start
+import dev.marzahn.gloriana.ui.resources.start_chat_title
 import dev.marzahn.gloriana.ui.testing.LiveLibrary
 import dev.marzahn.gloriana.ui.testing.assertEachFieldShowsItsFormAboveAndItsMacroAsCodeBelow
 import dev.marzahn.gloriana.ui.testing.assertEmptyFormsShowTheirExampleUnheardAndReadEmpty
@@ -52,6 +61,7 @@ import dev.marzahn.gloriana.ui.testing.tap
 import org.jetbrains.compose.resources.getString
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 @OptIn(ExperimentalTestApi::class)
 @HeavyUi
@@ -90,7 +100,7 @@ class CharacterPageEditingTest {
       type(nameField("Ada"), "Ada Lovelace")
       type(subject(), " she ")
       type(objectForm(), "her")
-      tapOnPage(saveButton() and isEnabled())
+      tapPinned(saveButton() and isEnabled())
 
       waitFor(hasText(getString(Res.string.snack_saved, "Ada Lovelace")))
       waitFor(saveButton() and isNotEnabled())
@@ -114,7 +124,7 @@ class CharacterPageEditingTest {
       onNode(hasContentDescription(getString(Res.string.reorder_move_row, third)))
         .performCustomAccessibilityActionWithLabel(getString(Res.string.move_up))
       tapOnPage(hasContentDescription(getString(Res.string.remove_alternate_greeting, 1)))
-      tapOnPage(saveButton() and isEnabled())
+      tapPinned(saveButton() and isEnabled())
 
       waitFor(saveButton() and isNotEnabled())
       assertEquals(listOf("Hi", "Hello"), library.stored(ada).fields.alternateGreetings)
@@ -129,7 +139,7 @@ class CharacterPageEditingTest {
       tapOnPage(hasText("Ahoy") and hasSetTextAction())
       type(isFocused() and hasSetTextAction(), "")
       tapOnPage(hasText(getString(Res.string.add_alternate_greeting)) and hasClickAction())
-      tapOnPage(saveButton() and isEnabled())
+      tapPinned(saveButton() and isEnabled())
 
       waitFor(saveButton() and isNotEnabled())
       assertEquals(listOf("Hello"), library.stored(ada).fields.alternateGreetings)
@@ -145,7 +155,7 @@ class CharacterPageEditingTest {
       openCharacter(library, "Ada")
       type(subject(), "she")
       library.failingWrite = CharacterWritePoint.EditRowWritten
-      tapOnPage(saveButton() and isEnabled())
+      tapPinned(saveButton() and isEnabled())
 
       waitFor(hasText(getString(Res.string.not_saved, "Ada"), substring = true))
       waitFor(hasText("she"))
@@ -230,12 +240,39 @@ class CharacterPageEditingTest {
 
       waitFor(hasText(getString(Res.string.new_character)))
       type(isFocused() and hasSetTextAction(), "Cy")
-      tapOnPage(saveButton() and isEnabled())
+      tapPinned(saveButton() and isEnabled())
 
       waitFor(hasText(getString(Res.string.snack_saved, "Cy")))
       waitFor(tile("Cy"))
       waitFor(hasText(getString(Res.string.start_chat)) and hasClickAction())
       waitFor(saveButton() and isNotEnabled())
+    }
+  }
+
+  @Test
+  fun startAChatWorksFromThePinnedRowOnAScrolledCharacterPage() = runComposeUiTest {
+    LiveLibrary.use { library ->
+      library.importedCharacter("Ada")
+      openCharacter(library, "Ada")
+      val startChatMatcher = hasText(getString(Res.string.start_chat)) and hasClickAction()
+      val restTop = onNode(startChatMatcher).getBoundsInRoot().top
+      onNode(hasText(getString(Res.string.field_creator_notes), substring = true)).performScrollTo()
+      waitForIdle()
+
+      val save = onNode(saveButton()).assertIsDisplayed().getBoundsInRoot()
+      val startChat = onNode(startChatMatcher).assertIsDisplayed().getBoundsInRoot()
+      val separator = onNodeWithTag(PINNED_HEADER_SEPARATOR_TAG).assertIsDisplayed().getBoundsInRoot()
+      assertEquals(save.top, startChat.top)
+      assertTrue(startChat.top < restTop, "pinned row must rise from rest ($restTop), got ${startChat.top}")
+      assertTrue(
+        startChat.top >= 0.dp && startChat.bottom <= separator.top,
+        "row ($startChat) must sit above $separator",
+      )
+
+      tapPinned(startChatMatcher)
+
+      waitFor(hasText(getString(Res.string.start_chat_title, "Ada")))
+      waitFor(hasText(getString(Res.string.start_chat_start)) and hasClickAction())
     }
   }
 }

@@ -33,6 +33,7 @@ Compose:
       - LocalMessageLinkTap
       - LocalPageBack
       - LocalSafeArea
+      - LocalSafeWindowHeightPx
       - LocalScreenInsets
       - LocalSharedTransitionScope
       - LocalShellNavigator

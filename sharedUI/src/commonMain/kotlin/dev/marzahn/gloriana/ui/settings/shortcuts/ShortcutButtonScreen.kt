@@ -30,12 +30,14 @@ import dev.marzahn.gloriana.ui.components.DetailSkeleton
 import dev.marzahn.gloriana.ui.components.GlorianaMoreMenu
 import dev.marzahn.gloriana.ui.components.GlorianaTextField
 import dev.marzahn.gloriana.ui.components.LabelledField
+import dev.marzahn.gloriana.ui.components.NotDeleted
 import dev.marzahn.gloriana.ui.components.NotSavedCopy
 import dev.marzahn.gloriana.ui.components.NotSavedLine
 import dev.marzahn.gloriana.ui.components.NotSavedNote
 import dev.marzahn.gloriana.ui.components.PageBack
 import dev.marzahn.gloriana.ui.components.PageName
 import dev.marzahn.gloriana.ui.components.Panel
+import dev.marzahn.gloriana.ui.components.PinnedActions
 import dev.marzahn.gloriana.ui.components.RetryNote
 import dev.marzahn.gloriana.ui.components.SaveButton
 import dev.marzahn.gloriana.ui.components.SkeletonHeader
@@ -77,6 +79,7 @@ import dev.marzahn.gloriana.ui.resources.shortcut_refused_empty_text
 import dev.marzahn.gloriana.ui.resources.shortcut_refused_long_label
 import dev.marzahn.gloriana.ui.resources.shortcut_text_hint
 import dev.marzahn.gloriana.ui.resources.not_saved_detail
+import dev.marzahn.gloriana.ui.state.SaveFailure
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
@@ -146,7 +149,17 @@ internal fun ShortcutPageContent(
   focus: ShortcutFieldFocus,
   modifier: Modifier = Modifier,
 ) {
-  DetailPage(PageBack(stringResource(Res.string.shortcut_buttons), actions.onBack), modifier) {
+  val shown = state as? ShortcutPageState.Shown
+  DetailPage(
+    back = PageBack(stringResource(Res.string.shortcut_buttons), actions.onBack),
+    modifier = modifier,
+    header = shown?.let { page -> { Header(page, actions.onIntent) } },
+    pinnedActions = shown?.let { page ->
+      PinnedActions(noticeKey = ShortcutNoticeKey.shownOn(page)) {
+        SaveButton(page.session.isSaving, page.canSave, { actions.onIntent(ShortcutIntent.Save) })
+      }
+    },
+  ) {
     when (state) {
       ShortcutPageState.Loading, ShortcutPageState.Gone -> DetailSkeleton(SkeletonHeader.Tile, buttons = 1)
       ShortcutPageState.CouldNotLoad ->
@@ -154,12 +167,21 @@ internal fun ShortcutPageContent(
           actions.onIntent(ShortcutIntent.Retry)
         }
       is ShortcutPageState.Shown -> {
-        Header(state, actions.onIntent)
-        SaveButton(state.session.isSaving, state.canSave, { actions.onIntent(ShortcutIntent.Save) })
         Outcome(state, actions.onIntent)
         ButtonPanel(state, focus) { actions.onIntent(ShortcutIntent.Edit(it)) }
       }
     }
+  }
+}
+
+private data class ShortcutNoticeKey(
+  val notSaved: SaveFailure? = null,
+  val notDeleted: NotDeleted? = null,
+) {
+  companion object {
+    fun shownOn(page: ShortcutPageState.Shown): ShortcutNoticeKey? =
+      ShortcutNoticeKey(page.session.notSaved, page.session.work.notDeleted)
+        .takeUnless { it == ShortcutNoticeKey() }
   }
 }
 
