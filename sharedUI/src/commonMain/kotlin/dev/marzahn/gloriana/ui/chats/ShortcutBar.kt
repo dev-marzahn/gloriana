@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
@@ -59,6 +60,7 @@ import dev.marzahn.gloriana.ui.components.ButtonSize
 import dev.marzahn.gloriana.ui.components.GlorianaButton
 import dev.marzahn.gloriana.ui.components.GlorianaIconButton
 import dev.marzahn.gloriana.ui.components.GlorianaTooltip
+import dev.marzahn.gloriana.ui.components.IconButtonRow
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.ic_add_20
 import dev.marzahn.gloriana.ui.resources.ic_data_object_20
@@ -152,6 +154,7 @@ internal fun ShortcutBar(
   impersonate: Impersonate,
   actions: ComposerActions,
   modifier: Modifier = Modifier,
+  edgePadding: Dp = 0.dp,
 ) {
   var picking by rememberSaveable { mutableStateOf(false) }
   val scroll = rememberScrollState()
@@ -160,15 +163,17 @@ internal fun ShortcutBar(
   val endFade by animateFloatAsState(if (scroll.canScrollForward) 1f else 0f, fadeSpec, label = "endFade")
   val fadeWidthPx = with(LocalDensity.current) { EdgeFadeWidth.toPx() }
   val clearOfFades = remember(fadeWidthPx) { ClearOfEdgeFades(fadeWidthPx) }
+  val minHeight = GlorianaTheme.widthClass.targetBox(ShortcutBarMinHeight)
   CompositionLocalProvider(LocalBringIntoViewSpec provides clearOfFades) {
     Row(
       modifier
         .fillMaxWidth()
-        .heightIn(min = ShortcutBarMinHeight)
+        .heightIn(min = minHeight)
         .testTag(SHORTCUT_BAR_TAG)
         .fadingEdges(EdgeFadeWidth, { startFade }, { endFade })
         .wheelScrollsSideways(scroll)
-        .horizontalScroll(scroll),
+        .horizontalScroll(scroll)
+        .padding(horizontal = edgePadding),
       verticalAlignment = Alignment.CenterVertically,
       horizontalArrangement = Arrangement.spacedBy(GlorianaTheme.spacing.s6),
     ) {
@@ -191,9 +196,11 @@ private fun BarButtons(
   actions: ComposerActions,
   onPickMacro: () -> Unit,
 ) {
-  ImpersonateButton(impersonate, actions.onImpersonate)
-  MacroButton(onPickMacro)
-  BarDivider()
+  IconButtonRow(minHeight = ShortcutControlSize) {
+    ImpersonateButton(impersonate, actions.onImpersonate)
+    MacroButton(onPickMacro)
+    BarDivider()
+  }
   if (shortcuts.isEmpty()) {
     GlorianaButton(
       stringResource(Res.string.shortcut_add),

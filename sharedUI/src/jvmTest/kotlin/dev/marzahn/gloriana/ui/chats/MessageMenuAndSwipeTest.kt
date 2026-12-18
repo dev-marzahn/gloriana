@@ -18,12 +18,14 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasAnySibling
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.v2.runComposeUiTest
@@ -31,6 +33,7 @@ import androidx.compose.ui.test.v2.runDesktopComposeUiTest
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.width
 import dev.marzahn.gloriana.logic.rendering.storage.RenderingTier
 import dev.marzahn.gloriana.ui.components.GlorianaIconButton
 import dev.marzahn.gloriana.ui.resources.Res
@@ -47,12 +50,15 @@ import dev.marzahn.gloriana.ui.resources.message_copy
 import dev.marzahn.gloriana.ui.resources.message_draw_as
 import dev.marzahn.gloriana.ui.resources.message_fork
 import dev.marzahn.gloriana.ui.resources.message_hide
+import dev.marzahn.gloriana.ui.resources.message_more
 import dev.marzahn.gloriana.ui.resources.message_recall
 import dev.marzahn.gloriana.ui.resources.message_recall_character_helper
 import dev.marzahn.gloriana.ui.resources.message_recall_user_helper
 import dev.marzahn.gloriana.ui.resources.message_select
+import dev.marzahn.gloriana.ui.resources.swipe_count_spoken
 import dev.marzahn.gloriana.ui.resources.swipe_new
 import dev.marzahn.gloriana.ui.resources.swipe_next
+import dev.marzahn.gloriana.ui.resources.swipe_previous
 import dev.marzahn.gloriana.ui.testing.containsNear
 import dev.marzahn.gloriana.ui.testing.pixelsMatch
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
@@ -74,6 +80,7 @@ private const val PHONE_WINDOW_HEIGHT_DP = 800
 private val PhoneWindowSize = DpSize(PHONE_WINDOW_WIDTH_DP.dp, PHONE_WINDOW_HEIGHT_DP.dp)
 private val CompactGutter = 16.dp
 private val GroupDividerGap = 9.dp
+private val TouchTargetMin = 48.dp
 
 @OptIn(ExperimentalTestApi::class)
 class MessageMenuAndSwipeTest {
@@ -98,6 +105,7 @@ class MessageMenuAndSwipeTest {
   private fun ComposeUiTest.show(
     messages: List<ShownMessage> = listOf(greeting, sent, reply),
     windowSize: DpSize = DpSize(PhoneWidth, 800.dp),
+    onMessage: (MessageIntent) -> Unit = {},
   ): Screen {
     val screen = Screen(messages)
     val closed = PanelPlace(standingOpen = false, modalOpen = false, subpage = null)
@@ -108,7 +116,13 @@ class MessageMenuAndSwipeTest {
       Box(Modifier.size(windowSize)) {
         GlorianaTheme(WidthClass.of(windowSize.width)) {
           screen.dangerColor = GlorianaTheme.colors.dangerText
-          ChatContent(ui, input, closed, testChatScreenActions(), rememberChatTimes())
+          ChatContent(
+            ui,
+            input,
+            closed,
+            testChatScreenActions(messages = testBubbleActions(on = onMessage)),
+            rememberChatTimes(),
+          )
         }
       }
     }
@@ -285,6 +299,94 @@ class MessageMenuAndSwipeTest {
       )
     }
   }
+
+  @Test
+  fun `the last reply's action row spaces Swipe controls and More 8 dp apart with 48 dp touch targets on compact`() =
+    runComposeUiTest {
+      val intents = mutableListOf<MessageIntent>()
+      show(onMessage = intents::add)
+
+      val previous = onNodeWithContentDescription(text(Res.string.swipe_previous))
+      val count = onNodeWithContentDescription(runBlocking { getString(Res.string.swipe_count_spoken, 2, 3) })
+      val next = onNodeWithContentDescription(text(Res.string.swipe_next))
+      val more = onNodeWithContentDescription(text(Res.string.message_more))
+
+      val previousBounds = previous.getBoundsInRoot()
+      val countBounds = count.getBoundsInRoot()
+      val nextBounds = next.getBoundsInRoot()
+      val moreBounds = more.getBoundsInRoot()
+
+      assertEquals(CompactGutter, previousBounds.left)
+      assertEquals(RowButtonSize, previousBounds.width)
+      assertEquals(RowButtonSize, nextBounds.width)
+      assertEquals(RowButtonSize, moreBounds.width)
+      assertEquals(8.dp, countBounds.left - previousBounds.right)
+      assertEquals(8.dp, nextBounds.left - countBounds.right)
+      assertEquals(8.dp, moreBounds.left - nextBounds.right)
+      assertEquals(40.dp, (moreBounds.left + moreBounds.right) / 2 - (nextBounds.left + nextBounds.right) / 2)
+
+      listOf(previous, next, more).forEach { node ->
+        val semantics = node.fetchSemanticsNode()
+        val touch = semantics.touchBoundsInRoot
+        with(semantics.layoutInfo.density) {
+          assertTrue(touch.width.toDp() >= TouchTargetMin, "touch width ${touch.width.toDp()} < $TouchTargetMin")
+          assertTrue(touch.height.toDp() >= TouchTargetMin, "touch height ${touch.height.toDp()} < $TouchTargetMin")
+        }
+      }
+
+      val density = previous.fetchSemanticsNode().layoutInfo.density
+      val midY = with(density) { ((previousBounds.top + previousBounds.bottom) / 2).toPx() }
+      onRoot().performTouchInput { click(Offset(with(density) { (previousBounds.left - 6.dp).toPx() }, midY)) }
+      waitForIdle()
+      assertEquals(listOf<MessageIntent>(MessageIntent.ShowSwipe(reply.id, 0)), intents)
+
+      onRoot().performTouchInput { click(Offset(with(density) { (nextBounds.right + 2.dp).toPx() }, midY)) }
+      waitForIdle()
+      assertEquals(
+        listOf<MessageIntent>(MessageIntent.ShowSwipe(reply.id, 0), MessageIntent.ShowSwipe(reply.id, 2)),
+        intents,
+      )
+
+      onRoot().performTouchInput { click(Offset(with(density) { (moreBounds.left - 2.dp).toPx() }, midY)) }
+      waitForIdle()
+      menuItem(Res.string.message_copy).assertExists()
+    }
+
+  @Test
+  fun `SwipeControl on its own lays out icon buttons at drawn width with 8 dp gaps and 48 dp touch targets`() =
+    runComposeUiTest {
+      val page = testChatPage(messages = listOf(greeting, sent, reply))
+      val context = BubbleContext("Mira", page, MessageWorkUi.Idle, PhoneWidth, reply.id, testBubbleActions(), {})
+      val moves = SwipeMoves(reply, SwipeControlMode.SwitchOrNew, context, switchable = true)
+      setContent {
+        GlorianaTheme(WidthClass.Compact) {
+          SwipeControl(moves)
+        }
+      }
+      waitForIdle()
+
+      val previous = onNodeWithContentDescription(text(Res.string.swipe_previous))
+      val count = onNodeWithContentDescription(runBlocking { getString(Res.string.swipe_count_spoken, 2, 3) })
+      val next = onNodeWithContentDescription(text(Res.string.swipe_next))
+
+      val previousBounds = previous.getBoundsInRoot()
+      val countBounds = count.getBoundsInRoot()
+      val nextBounds = next.getBoundsInRoot()
+
+      assertEquals(RowButtonSize, previousBounds.width)
+      assertEquals(RowButtonSize, nextBounds.width)
+      assertEquals(8.dp, countBounds.left - previousBounds.right)
+      assertEquals(8.dp, nextBounds.left - countBounds.right)
+
+      listOf(previous, next).forEach { node ->
+        val semantics = node.fetchSemanticsNode()
+        val touch = semantics.touchBoundsInRoot
+        with(semantics.layoutInfo.density) {
+          assertTrue(touch.width.toDp() >= TouchTargetMin, "touch width ${touch.width.toDp()} < $TouchTargetMin")
+          assertTrue(touch.height.toDp() >= TouchTargetMin, "touch height ${touch.height.toDp()} < $TouchTargetMin")
+        }
+      }
+    }
 
   private fun renderRowIcon(icon: DrawableResource, enabled: Boolean): PixelMap {
     lateinit var captured: PixelMap

@@ -1,7 +1,6 @@
 package dev.marzahn.gloriana.ui.chats
 
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
@@ -13,6 +12,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import dev.marzahn.gloriana.ui.components.GlorianaGroupedMenu
 import dev.marzahn.gloriana.ui.components.GlorianaIconButton
+import dev.marzahn.gloriana.ui.components.IconButtonRow
 import dev.marzahn.gloriana.ui.components.MenuGroup
 import dev.marzahn.gloriana.ui.components.MenuItem
 import dev.marzahn.gloriana.ui.resources.Res
@@ -52,8 +52,8 @@ internal fun BubbleWithMenu(menu: RowMenu, end: UserEnd, bubble: @Composable () 
 @Composable
 internal fun ReplyFooter(moves: SwipeMoves?, menu: RowMenu, showMore: Boolean) {
   if (moves == null && !showMore) return
-  Row(verticalAlignment = Alignment.CenterVertically) {
-    if (moves != null) SwipeControl(moves)
+  IconButtonRow(minHeight = RowButtonSize) {
+    if (moves != null) SwipeControlItems(moves)
     if (showMore) MoreButton(menu)
   }
 }

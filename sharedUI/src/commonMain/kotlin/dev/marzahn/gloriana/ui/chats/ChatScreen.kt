@@ -464,7 +464,7 @@ private fun ChatBody(
           Impersonate("", ImpersonateState.Blocked),
           actions.composer,
           sendOnEnter,
-          column.padding(horizontal = gutter),
+          column,
         )
       }
       ChatPageState.CouldNotLoad -> RetryNote(
@@ -492,20 +492,19 @@ private fun ComposerArea(
   modifier: Modifier = Modifier,
 ) {
   val spacing = GlorianaTheme.spacing
-  val (bottomPadding, foot) = when {
-    !page.canGoOn -> spacing.s8 to @Composable { CharacterDeletedBox() }
-    ui.work.selection == null -> 0.dp to @Composable {
-      val button = if (page.generating) ComposerButton.Stop else ComposerButton.Send
-      ChatComposer(input, button, page.impersonate(), actions.composer, sendOnEnter)
+  val gutter = GlorianaTheme.gutter
+  val notes: @Composable () -> Unit = { ChatNotes(page, ui.note, ui.work.recalled, actions.notes) }
+  if (page.canGoOn && ui.work.selection == null) {
+    val button = if (page.generating) ComposerButton.Stop else ComposerButton.Send
+    ChatComposer(input, button, page.impersonate(), actions.composer, sendOnEnter, modifier, gutter, notes)
+  } else {
+    Column(
+      modifier.padding(horizontal = gutter).padding(bottom = spacing.s8),
+      verticalArrangement = Arrangement.spacedBy(spacing.s8),
+    ) {
+      notes()
+      if (!page.canGoOn) CharacterDeletedBox()
     }
-    else -> spacing.s8 to null
-  }
-  Column(
-    modifier.padding(start = GlorianaTheme.gutter, end = GlorianaTheme.gutter, bottom = bottomPadding),
-    verticalArrangement = Arrangement.spacedBy(spacing.s8),
-  ) {
-    ChatNotes(page, ui.note, ui.work.recalled, actions.notes)
-    foot?.invoke()
   }
 }
 

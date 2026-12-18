@@ -40,6 +40,7 @@ import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import dev.marzahn.gloriana.ui.components.ClearFocusWhenImeCloses
 import dev.marzahn.gloriana.ui.components.LocalFocusPresses
@@ -100,6 +101,8 @@ internal fun ChatComposer(
   actions: ComposerActions,
   sendOnEnter: Boolean,
   modifier: Modifier = Modifier,
+  edgePadding: Dp = GlorianaTheme.gutter,
+  above: @Composable () -> Unit = {},
 ) {
   val spacing = GlorianaTheme.spacing
   val draft = input.draft
@@ -113,14 +116,22 @@ internal fun ChatComposer(
   LaunchedEffect(insertion, input.focusAsks) { input.focusAsks.collect { insertion.askFocus() } }
   val barEdgeGap = GlorianaTheme.widthClass.gapPast(ShortcutControlSize, spacing.s8, ShortcutBarMinHeight)
   Column(modifier.fillMaxWidth().padding(bottom = barEdgeGap)) {
-    ComposerBox(draft, button, actions, interaction, insertion, impersonate, sendOnEnter)
-    if (sendOnEnter) {
-      KeyHints(Modifier.padding(horizontal = spacing.s16, vertical = KeyHintGap))
-    } else {
-      Spacer(Modifier.height(barEdgeGap))
+    Column(
+      Modifier.padding(horizontal = edgePadding),
+      verticalArrangement = Arrangement.spacedBy(spacing.s8),
+    ) {
+      above()
+      Column {
+        ComposerBox(draft, button, actions, interaction, insertion, impersonate, sendOnEnter)
+        if (sendOnEnter) {
+          KeyHints(Modifier.padding(horizontal = spacing.s16, vertical = KeyHintGap))
+        } else {
+          Spacer(Modifier.height(barEdgeGap))
+        }
+      }
     }
     Box(Modifier.claimFocusPress(LocalFocusPresses.current)) {
-      ShortcutBar(input.shortcuts, insertion, impersonate, actions)
+      ShortcutBar(input.shortcuts, insertion, impersonate, actions, edgePadding = edgePadding)
     }
   }
 }
@@ -134,6 +145,7 @@ private fun ComposerBox(
   insertion: Insertion,
   impersonate: Impersonate,
   sendOnEnter: Boolean,
+  modifier: Modifier = Modifier,
 ) {
   val colors = GlorianaTheme.colors
   val spacing = GlorianaTheme.spacing
@@ -147,7 +159,7 @@ private fun ComposerBox(
   ClearFocusWhenImeCloses(focused)
   val canSend = button == ComposerButton.Send && draft.text.isNotBlank()
   Row(
-    Modifier
+    modifier
       .fillMaxWidth()
       .claimFocusPress(LocalFocusPresses.current)
       .testTag(COMPOSER_FIELD_TAG)
