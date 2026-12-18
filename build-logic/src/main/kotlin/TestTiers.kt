@@ -65,7 +65,7 @@ internal fun Project.registerFastCheckTask(
   extraDeps: List<Any> = emptyList(),
 ) = tasks.register(TestTiers.FAST_CHECK_TASK) {
   group = "verification"
-  description = "Compiles every target and runs lint, detekt and fast-tier tests."
+  description = "Compiles every target and runs detekt and fast-tier tests."
   dependsOn(fastTest)
   dependsOn(extraDeps)
 }

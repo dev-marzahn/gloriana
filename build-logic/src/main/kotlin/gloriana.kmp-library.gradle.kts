@@ -66,7 +66,6 @@ registerTieredTests(
     jvmTestCompilation.map { it.runtimeDependencyFiles },
   ),
   extraFastCheckDeps = listOf(
-    tasks.named("lint"),
     tasks.named("compileAndroidMain"),
     tasks.named("compileKotlinJvm"),
   ),

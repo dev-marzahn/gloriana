@@ -215,7 +215,22 @@ class TestTiersPluginTest {
   }
 
   @Test
-  fun androidAppFastCheckCompilesDebugWithoutRelease(@TempDir androidFixtureDir: File) {
+  fun kmpLibraryFastCheckSchedulesNoLintTasksWhileCheckKeepsLint() {
+    val fastTasks = scheduledTasks(runGradle(projectDir, ":kmpMixed:fastCheck", "--dry-run"), ":kmpMixed:")
+
+    assertTrue(":kmpMixed:fastCheck" in fastTasks, "Expected :kmpMixed:fastCheck in $fastTasks")
+    assertTrue(":kmpMixed:fastTest" in fastTasks, "Expected :kmpMixed:fastTest in $fastTasks")
+    assertTrue(":kmpMixed:compileAndroidMain" in fastTasks, "Expected :kmpMixed:compileAndroidMain in $fastTasks")
+    assertTrue(":kmpMixed:compileKotlinJvm" in fastTasks, "Expected :kmpMixed:compileKotlinJvm in $fastTasks")
+    val lintTasks = fastTasks.filter { it.isLintTask() }
+    assertTrue(lintTasks.isEmpty(), "Expected no lint tasks in :kmpMixed:fastCheck, got $lintTasks")
+
+    val checkTasks = scheduledTasks(runGradle(projectDir, ":kmpMixed:check", "--dry-run"), ":kmpMixed:")
+    assertTrue(":kmpMixed:lint" in checkTasks, "Expected :kmpMixed:lint in :kmpMixed:check, got $checkTasks")
+  }
+
+  @Test
+  fun androidAppFastCheckCompilesDebugWithoutReleaseOrLint(@TempDir androidFixtureDir: File) {
     writeFixtureBase(
       dir = androidFixtureDir,
       rootName = "android-app-tiers-fixture",
@@ -235,24 +250,32 @@ class TestTiersPluginTest {
       """.trimIndent(),
     )
 
-    val result = runGradle(androidFixtureDir, ":app:fastCheck", "--dry-run")
+    val fastTasks = scheduledTasks(runGradle(androidFixtureDir, ":app:fastCheck", "--dry-run"), ":app:")
 
-    val scheduledTasks = result.output.lineSequence()
+    assertTrue(":app:fastCheck" in fastTasks, "Expected :app:fastCheck in $fastTasks")
+    assertTrue(":app:fastTest" in fastTasks, "Expected :app:fastTest in $fastTasks")
+    assertTrue(":app:testDebugUnitTest" in fastTasks, "Expected :app:testDebugUnitTest in $fastTasks")
+    assertTrue(":app:compileDebugKotlin" in fastTasks, "Expected :app:compileDebugKotlin in $fastTasks")
+    assertFalse(
+      ":app:compileReleaseKotlin" in fastTasks,
+      "Expected :app:compileReleaseKotlin to be skipped in fastCheck, got $fastTasks",
+    )
+    val lintTasks = fastTasks.filter { it.isLintTask() }
+    assertTrue(lintTasks.isEmpty(), "Expected no lint tasks in :app:fastCheck, got $lintTasks")
+
+    val checkTasks = scheduledTasks(runGradle(androidFixtureDir, ":app:check", "--dry-run"), ":app:")
+    assertTrue(":app:lint" in checkTasks, "Expected :app:lint in :app:check, got $checkTasks")
+  }
+
+  private fun scheduledTasks(result: BuildResult, modulePrefix: String): Set<String> =
+    result.output.lineSequence()
       .map { it.trim() }
-      .filter { it.startsWith(":app:") }
+      .filter { it.startsWith(modulePrefix) }
       .map { it.substringBefore(' ') }
       .toSet()
 
-    assertTrue(":app:fastCheck" in scheduledTasks, "Expected :app:fastCheck in $scheduledTasks")
-    assertTrue(":app:fastTest" in scheduledTasks, "Expected :app:fastTest in $scheduledTasks")
-    assertTrue(":app:testDebugUnitTest" in scheduledTasks, "Expected :app:testDebugUnitTest in $scheduledTasks")
-    assertTrue(":app:lint" in scheduledTasks, "Expected :app:lint in $scheduledTasks")
-    assertTrue(":app:compileDebugKotlin" in scheduledTasks, "Expected :app:compileDebugKotlin in $scheduledTasks")
-    assertFalse(
-      ":app:compileReleaseKotlin" in scheduledTasks,
-      "Expected :app:compileReleaseKotlin to be skipped in fastCheck, got $scheduledTasks",
-    )
-  }
+  private fun String.isLintTask(): Boolean =
+    substringAfterLast(':').contains("lint", ignoreCase = true)
 
   private fun writeFixtureBase(
     dir: File,

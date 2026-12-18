@@ -3,8 +3,10 @@ import json
 import os
 import stat
 import subprocess
+import sys
 import tempfile
 import unittest
+import xml.etree.ElementTree as ET
 from pathlib import Path
 from typing import NamedTuple
 
@@ -248,6 +250,53 @@ class NightlyRunsScriptTests(unittest.TestCase):
             self.assertEqual(res.returncode, 0, f"expected already-tested for {run_conc}/{job_conc}: {res.stderr}")
 
 
+class XmlReportHelperTests(unittest.TestCase):
+    def test_shared_helper_collects_items_flags_unreadable_and_writes_fallback(self):
+        if str(SCRIPTS_DIR) not in sys.path:
+            sys.path.insert(0, str(SCRIPTS_DIR))
+        import xml_report
+
+        class Item(NamedTuple):
+            key: str
+
+        def extract(xml_root: ET.Element, _root: Path):
+            for node in xml_root.iter("entry"):
+                yield Item(key=node.attrib["name"])
+
+        spec = xml_report.ReportSpec(
+            glob_pattern="**/report-*.xml",
+            extract=extract,
+            format_item=lambda item: f"`{item.key}`",
+            item_singular="item",
+            item_plural="items",
+            unreadable_label="custom XML",
+            fallback_heading="Nothing parsed",
+            fallback_body="Check the log.",
+        )
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "report-b.xml").write_text('<entries><entry name="beta"/></entries>', encoding="utf-8")
+            (root / "report-a.xml").write_text("<entries><broken", encoding="utf-8")
+            items, unreadable = xml_report.collect_items(root, spec)
+            self.assertEqual(items, [Item(key="beta")])
+            self.assertEqual(unreadable, ["report-a.xml"])
+
+            summary = root / "summary.md"
+            xml_report.write_summary(summary, items, unreadable, spec)
+            text = summary.read_text(encoding="utf-8")
+            self.assertIn("### 1 item", text)
+            self.assertIn("- `beta`", text)
+            self.assertIn("### 1 unreadable custom XML report", text)
+            self.assertIn("- `report-a.xml`", text)
+
+            fallback_summary = root / "fallback.md"
+            xml_report.write_summary(fallback_summary, [], [], spec)
+            fallback_text = fallback_summary.read_text(encoding="utf-8")
+            self.assertIn("### Nothing parsed", fallback_text)
+            self.assertIn("Check the log.", fallback_text)
+
+
 class JunitReportScriptTests(unittest.TestCase):
     def test_failures_report_separates_unreadable_xml_from_failing_testcases(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -286,6 +335,129 @@ class JunitReportScriptTests(unittest.TestCase):
             self.assertIn("### 1 unreadable XML report", text)
             self.assertIn("TEST-corrupt.xml", text)
             self.assertNotIn("unreadable XML report`", text)
+
+
+class LintReportScriptTests(unittest.TestCase):
+    def run_report(self, root: Path, summary: Path) -> subprocess.CompletedProcess:
+        return subprocess.run(
+            [
+                "python3",
+                str(SCRIPTS_DIR / "lint-report.py"),
+                "--root",
+                str(root),
+                "--summary",
+                str(summary),
+            ],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+
+    def test_lint_report_lists_failing_issues_skips_hints_and_flags_corrupt_xml(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            kmp_reports = root / "sharedUI" / "build" / "reports"
+            kmp_reports.mkdir(parents=True)
+            app_reports = root / "androidApp" / "build" / "reports"
+            app_reports.mkdir(parents=True)
+            corrupt_reports = root / "sharedLogic" / "build" / "reports"
+            corrupt_reports.mkdir(parents=True)
+
+            kmp_source = (
+                root
+                / "sharedUI"
+                / "src"
+                / "commonMain"
+                / "kotlin"
+                / "dev"
+                / "marzahn"
+                / "gloriana"
+                / "ui"
+                / "components"
+                / "Sheets.kt"
+            )
+            app_source = (
+                root
+                / "androidApp"
+                / "src"
+                / "main"
+                / "kotlin"
+                / "dev"
+                / "marzahn"
+                / "gloriana"
+                / "android"
+                / "MainActivity.kt"
+            )
+            (kmp_reports / "lint-results-androidMain.xml").write_text(
+                '<?xml version="1.0" encoding="UTF-8"?>\n'
+                '<issues format="6" by="lint 9.5.1">\n'
+                '    <issue id="AutoboxingStateCreation" severity="Hint"'
+                ' message="Prefer `mutableFloatStateOf` instead of `mutableStateOf`"'
+                ' category="Performance" priority="3"'
+                ' summary="`State&lt;T>` will autobox values assigned to this state."'
+                ' explanation="Use a specialized state type."'
+                ' errorLine1="  var partialOffset by mutableStateOf(initialOffset)"'
+                ' errorLine2="                       ~~~~~~~~~~~~~~">\n'
+                f'        <location file="{kmp_source}" line="107" column="24"/>\n'
+                "    </issue>\n"
+                '    <issue id="MissingOnRenderProcessGone" severity="Warning"'
+                ' message="WebViewClient should implement `onRenderProcessGone`"'
+                ' category="Correctness" priority="5"'
+                ' summary="WebViewClient does not implement onRenderProcessGone"'
+                ' explanation="Handle render process termination."'
+                ' errorLine1="      webView.webViewClient = object : WebViewClient() {"'
+                ' errorLine2="                              ~~~~~~">\n'
+                f'        <location file="{kmp_source}" line="96" column="31"/>\n'
+                "    </issue>\n"
+                "</issues>\n",
+                encoding="utf-8",
+            )
+            (app_reports / "lint-results-debug.xml").write_text(
+                '<?xml version="1.0" encoding="UTF-8"?>\n'
+                '<issues format="6" by="lint 9.5.1">\n'
+                '    <issue id="NewApi" severity="Error"'
+                ' message="Call requires API level 31"'
+                ' category="Correctness" priority="6"'
+                ' summary="Calling new methods on older versions"'
+                ' explanation="Guard calls with SDK_INT."'
+                ' errorLine1="    doApi31Call()"'
+                ' errorLine2="    ~~~~~~~~~~~~~">\n'
+                f'        <location file="{app_source}" line="42" column="5"/>\n'
+                "    </issue>\n"
+                "</issues>\n",
+                encoding="utf-8",
+            )
+            (corrupt_reports / "lint-results-androidMain.xml").write_text(
+                "<issues><broken",
+                encoding="utf-8",
+            )
+            summary = root / "summary.md"
+
+            res = self.run_report(root, summary)
+            self.assertEqual(res.returncode, 0, res.stderr)
+            text = summary.read_text(encoding="utf-8")
+            self.assertIn("### 2 Android lint issues", text)
+            self.assertIn(
+                "`NewApi` (Error) at `androidApp/src/main/kotlin/dev/marzahn/gloriana/android/MainActivity.kt:42`",
+                text,
+            )
+            self.assertIn(
+                "`MissingOnRenderProcessGone` (Warning) at `sharedUI/src/commonMain/kotlin/dev/marzahn/gloriana/ui/components/Sheets.kt:96`",
+                text,
+            )
+            self.assertNotIn("AutoboxingStateCreation", text)
+            self.assertIn("### 1 unreadable lint XML report", text)
+            self.assertIn("sharedLogic/build/reports/lint-results-androidMain.xml", text)
+
+    def test_lint_report_writes_fallback_when_no_xml_issues_exist(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            summary = root / "summary.md"
+
+            res = self.run_report(root, summary)
+            self.assertEqual(res.returncode, 0, res.stderr)
+            text = summary.read_text(encoding="utf-8")
+            self.assertIn("### Android lint failed", text)
 
 
 class PublishReleaseScriptTests(unittest.TestCase):

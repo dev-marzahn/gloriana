@@ -21,8 +21,8 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
       - uses: ./.github/actions/setup
-      - name: Check and package
-        run: ./gradlew fastCheck :androidApp:assembleDebug :desktopApp:createDistributable
+      - name: Check
+        run: ./gradlew fastCheck
       - name: Report the skipped tests
         if: always()
         run: |

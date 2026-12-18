@@ -358,8 +358,9 @@ Android module, and detekt on every module. Warnings are errors in the Kotlin co
 Locally, run the narrowest tasks that cover your change first, for example `./gradlew :sharedUI:jvmTest` or
 `./gradlew :desktopApp:detekt`, and `./gradlew check` before you push. `./gradlew fastCheck` runs the PR tier
 (compile every module for every target — debug only for `androidApp`, with release compile checked in canary, nightly
-and release — Android lint, detekt, `checkNoHttpLogging`, `:sharedLogic:archTest`, `:build-logic:check` and the fast
-JVM tests); `./gradlew heavyTest` runs only the heavy tier. The Konsist architecture
+and release — detekt, `checkNoHttpLogging`, `:sharedLogic:archTest`, `:build-logic:check` and the fast
+JVM tests, without Android lint); `./gradlew heavyTest` runs only the heavy tier, and `./gradlew check` still runs
+Android lint and both test tiers. The Konsist architecture
 rules run in `:sharedLogic:archTest` (part of `check` and `fastCheck`) so `:sharedLogic:jvmTest` reruns only on
 `sharedLogic`'s own inputs.
 
@@ -397,16 +398,21 @@ JVM test in both tiers.
 
 CI runs on GitHub Actions, set up by the shared `.github/actions/setup`, in four tiers:
 
-| Tier | Workflow | Trigger | Tests run | Publishes |
+| Tier | Workflow | Trigger | Checks and tests run | Publishes |
 | --- | --- | --- | --- | --- |
-| PR | `build.yml` (`build` job) | `pull_request`, `push` to `main` (keeps the Gradle cache warm for PRs) | Fast tier (`./gradlew fastCheck`, `:androidApp:assembleDebug`, `:desktopApp:createDistributable`, no `xvfb`) | Nothing |
-| Canary | `canary.yml` | Push to `main` | None (builds from the merged commit before the heavy tier runs) | Moving prerelease tag `canary` (Android APKs and desktop installers) |
-| Nightly | `nightly.yml` | Daily schedule (`0 3 * * *`) and `workflow_dispatch` on `main` only (skipped when `main` has not changed since the last nightly run) | Heavy tier (`xvfb-run --auto-servernum ./gradlew heavyTest --continue`) | Moving prerelease tag `nightly` when green; failing tests in the run summary when red |
+| PR | `build.yml` (`build` job) | `pull_request`, `push` to `main` (keeps the Gradle cache warm for PRs) | Fast tier (`./gradlew fastCheck`: compile Android and desktop, detekt, fast tests; no Android lint, no app builds, no `xvfb`) | Nothing |
+| Canary | `canary.yml` | Push to `main` | App builds from the merged commit before the heavy tier runs (Android APKs and desktop installers; no tests) | Moving prerelease tag `canary` (Android APKs and desktop installers) |
+| Nightly | `nightly.yml` | Daily schedule (`0 3 * * *`) and `workflow_dispatch` on `main` only (skipped when `main` has not changed since the last nightly run) | Heavy tier (`xvfb-run --auto-servernum ./gradlew heavyTest --continue`) and Android lint (`./gradlew lint --continue`) | Moving prerelease tag `nightly` when green; failing tests and lint issues in the run summary when red |
 | Release | `release.yml` | Tag `v*` | None (checks `gloriana.version` and refuses any commit without a passing `nightly.yml` run) | Versioned GitHub Release (`v<version>`) rebuilt from that commit |
+
+Android lint runs in `nightly.yml` (and locally in `./gradlew check`), and the app builds run in `canary.yml`,
+`nightly.yml` and `release.yml`. The trade-off for faster PR checks is that a lint error or a packaging-only failure
+surfaces after the merge (in canary or the next nightly) rather than on the PR; releases still require a green nightly.
 
 `canary.yml`, `nightly.yml` and `release.yml` share two reusable workflows — `package-apps.yml` (builds the Android
 APKs, desktop installers and `SHA256SUMS`) and `publish-release.yml` (publishes the GitHub Release) — and helper
-scripts in `.github/scripts/` (`read-version.sh`, `nightly-runs.sh`, `junit-report.py`, `publish-release.sh`). Each of
+scripts in `.github/scripts/` (`read-version.sh`, `nightly-runs.sh`, `junit-report.py`, `lint-report.py`,
+`publish-release.sh`). Each of
 the three workflows also runs on pull requests that change it, the shared workflows, `.github/scripts/` or the app
 build files, running `.github/scripts/test_ci_scripts.py` in `package-apps.yml` and publishing nothing.
 

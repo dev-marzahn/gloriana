@@ -1,56 +1,41 @@
 #!/usr/bin/env python3
-import argparse
-import os
 import xml.etree.ElementTree as ET
+from collections.abc import Iterator
 from pathlib import Path
+from typing import NamedTuple
+
+from xml_report import ReportSpec, run_cli
 
 
-def collect_failures(root: Path) -> tuple[list[tuple[str, str]], list[str]]:
-    failures: list[tuple[str, str]] = []
-    unreadable: list[str] = []
-    for path in sorted(root.glob("**/build/test-results/**/TEST-*.xml")):
-        try:
-            tree = ET.parse(path)
-        except ET.ParseError:
-            unreadable.append(str(path.relative_to(root)))
-            continue
-        for testcase in tree.getroot().iter("testcase"):
-            if testcase.find("failure") is not None or testcase.find("error") is not None:
-                classname = testcase.attrib.get("classname", "(unknown class)")
-                name = testcase.attrib.get("name", "(unknown test)")
-                failures.append((classname, name))
-    failures.sort()
-    return failures, unreadable
+class TestFailure(NamedTuple):
+    classname: str
+    name: str
 
 
-def write_summary(summary_path: Path, failures: list[tuple[str, str]], unreadable: list[str]) -> None:
-    with summary_path.open("a", encoding="utf-8") as summary:
-        if failures:
-            summary.write(f"### {len(failures)} failing tests\n\n")
-            for classname, name in failures:
-                summary.write(f"- `{classname}` — `{name}`\n")
-        if unreadable:
-            if failures:
-                summary.write("\n")
-            noun = "report" if len(unreadable) == 1 else "reports"
-            summary.write(f"### {len(unreadable)} unreadable XML {noun}\n\n")
-            for rel_path in unreadable:
-                summary.write(f"- `{rel_path}`\n")
-        if not failures and not unreadable:
-            summary.write("### Nightly failed with no failing test cases recorded\n\n")
-            summary.write("Check the job log for compilation, setup, or runtime errors.\n")
+def extract_failures(xml_root: ET.Element, _root: Path) -> Iterator[TestFailure]:
+    for testcase in xml_root.iter("testcase"):
+        if testcase.find("failure") is not None or testcase.find("error") is not None:
+            yield TestFailure(
+                classname=testcase.attrib.get("classname", "(unknown class)"),
+                name=testcase.attrib.get("name", "(unknown test)"),
+            )
 
 
-def main() -> None:
-    parser = argparse.ArgumentParser()
-    parser.add_argument("--root", default=".")
-    parser.add_argument("--summary", default=os.environ.get("GITHUB_STEP_SUMMARY", ""))
-    args = parser.parse_args()
+def format_failure(failure: TestFailure) -> str:
+    return f"`{failure.classname}` — `{failure.name}`"
 
-    failures, unreadable = collect_failures(Path(args.root))
-    if args.summary:
-        write_summary(Path(args.summary), failures, unreadable)
+
+SPEC = ReportSpec(
+    glob_pattern="**/build/test-results/**/TEST-*.xml",
+    extract=extract_failures,
+    format_item=format_failure,
+    item_singular="failing test",
+    item_plural="failing tests",
+    unreadable_label="XML",
+    fallback_heading="Nightly failed with no failing test cases recorded",
+    fallback_body="Check the job log for compilation, setup, or runtime errors.",
+)
 
 
 if __name__ == "__main__":
-    main()
+    run_cli(SPEC)
