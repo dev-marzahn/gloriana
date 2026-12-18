@@ -391,4 +391,10 @@
     <string name="key_file_unreadable_detail">Gloriana can't open it with what the system keychain holds. If your keychain is locked or still starting, unlock it and try again. Otherwise, start over to make a new key file. No Connection holds a key now.</string>
     <string name="keys_not_checked">Your keys couldn't be checked.</string>
     <string name="keys_not_checked_detail">Nothing was changed. Retry, or restart Gloriana if it keeps happening.</string>
+
+    <string name="connection_pick_label">Connection</string>
+    <string name="connection_pick_current_chat">Current chat</string>
+    <string name="connection_pick_current_chat_line">Each chat's own Connection</string>
+    <string name="connection_pick_missing_error">That Connection was deleted. Pick another or Current chat.</string>
+    <string name="connection_pick_deleted_label">Deleted Connection</string>
 </resources>

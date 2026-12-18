@@ -1,0 +1,19 @@
+<resources>
+    <string name="writing_settings">Improve writing settings</string>
+    <string name="writing_settings_row">The model and prompt that improve your drafts</string>
+    <string name="writing_settings_row_short">Improving your drafts</string>
+    <string name="writing_settings_intro">For every chat. Only your draft and this prompt are sent, to this Connection.</string>
+    <string name="writing_use_defaults">Use the defaults</string>
+    <string name="discard_writing_settings">Your changes to Improve writing settings aren't saved.</string>
+    <string name="snack_writing_settings_saved">Improve writing settings were saved.</string>
+    <string name="writing_settings_error">Improve writing settings couldn't be loaded.</string>
+    <string name="writing_settings_error_detail">Nothing was changed. Retry, or restart Gloriana if it keeps happening.</string>
+    <string name="writing_settings_not_saved_storage">Improve writing settings weren't saved: there isn't enough storage.</string>
+    <string name="writing_settings_not_saved">Improve writing settings weren't saved.</string>
+
+    <string name="writing_section_improving">Improving</string>
+    <string name="writing_connection_picker_title">Connection for improving writing</string>
+    <string name="writing_prompt_label">Prompt</string>
+    <string name="writing_prompt_hint">Sent as the instruction with your draft, as written: macros aren't filled in.</string>
+    <string name="writing_prompt_empty_error">Give Improve writing a prompt.</string>
+</resources>
