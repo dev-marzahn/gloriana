@@ -20,12 +20,12 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.dp
 import dev.marzahn.gloriana.logic.folders.Folder
 import dev.marzahn.gloriana.logic.tags.TagWithCount
 import dev.marzahn.gloriana.ui.components.ListDensity
 import dev.marzahn.gloriana.ui.components.RetryNote
 import dev.marzahn.gloriana.ui.components.SearchField
+import dev.marzahn.gloriana.ui.lists.drawnBoxInset
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.folder_delete_failed_detail
 import dev.marzahn.gloriana.ui.resources.folder_delete_failed_headline
@@ -115,7 +115,10 @@ fun <Sort> LazyListScope.librarySearchAndFolderHeader(
       query = browse.filters.searchText,
       onQueryChange = actions.onSearchChange,
       placeholder = placeholder,
-      modifier = Modifier.fillMaxWidth().padding(bottom = GlorianaTheme.spacing.s8).focusRequester(searchFocus),
+      modifier = Modifier.fillMaxWidth()
+        .padding(horizontal = drawnBoxInset(density))
+        .padding(bottom = GlorianaTheme.spacing.s8)
+        .focusRequester(searchFocus),
       density = density,
       onEscapeWhenEmpty = { browse.filters.hasFilters.also { if (it) actions.onClearFilters() } },
     )
@@ -137,7 +140,7 @@ fun <Sort> LazyListScope.librarySearchAndFolderHeader(
         onToggleHasLorebook = actions.onToggleHasLorebook,
         onClearFilters = actions.onClearFilters,
       ),
-      contentPadding = PaddingValues(0.dp),
+      contentPadding = PaddingValues(horizontal = drawnBoxInset(density)),
       modifier = Modifier.padding(bottom = GlorianaTheme.spacing.s8),
     )
   }
@@ -150,6 +153,7 @@ fun <Sort> LazyListScope.librarySearchAndFolderHeader(
       onRenameFolder = actions.onRenameFolder,
       onMoveFolder = actions.onMoveFolder,
       onDeleteFolder = actions.onDeleteFolder,
+      modifier = Modifier.padding(horizontal = drawnBoxInset(density)),
     )
   }
   browse.deleteFailedFolder?.let { failed ->
@@ -157,6 +161,7 @@ fun <Sort> LazyListScope.librarySearchAndFolderHeader(
       RetryNote(
         headline = stringResource(Res.string.folder_delete_failed_headline, failed.name),
         detail = Res.string.folder_delete_failed_detail,
+        modifier = Modifier.padding(horizontal = drawnBoxInset(density)),
         onRetry = { actions.onRetryDeleteFolder(failed) },
       )
     }
@@ -170,6 +175,7 @@ fun LibrarySearchCountBanner(
   openFolder: Folder?,
   openFolderHasSubFolders: Boolean,
   isLoading: Boolean,
+  modifier: Modifier = Modifier,
 ) {
   var showSlow by remember { mutableStateOf(false) }
   LaunchedEffect(isLoading) {
@@ -185,7 +191,7 @@ fun LibrarySearchCountBanner(
   } else {
     searchCountLabel(strings, count, openFolder, openFolderHasSubFolders)
   }
-  SearchCountLine(countText)
+  SearchCountLine(countText, modifier)
 }
 
 @Composable

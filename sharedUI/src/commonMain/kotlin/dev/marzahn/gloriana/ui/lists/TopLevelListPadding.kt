@@ -20,7 +20,8 @@ fun topLevelListPadding(inPane: Boolean): PaddingValues {
 
 @Composable
 @ReadOnlyComposable
-fun drawnBoxInset(density: ListDensity): Dp = when (density) {
-  ListDensity.Screen -> topLevelListInset
-  ListDensity.Pane -> 0.dp
-}
+fun listContentGutter(inPane: Boolean): Dp = if (inPane) topLevelListInset else GlorianaTheme.gutter
+
+@Composable
+@ReadOnlyComposable
+fun drawnBoxInset(density: ListDensity): Dp = listContentGutter(density == ListDensity.Pane) - topLevelListInset

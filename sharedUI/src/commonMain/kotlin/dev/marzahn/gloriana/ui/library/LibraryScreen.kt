@@ -12,7 +12,6 @@ import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.movableContentOf
 import androidx.compose.runtime.mutableStateOf
@@ -59,6 +58,7 @@ import dev.marzahn.gloriana.ui.folders.FolderDialog
 import dev.marzahn.gloriana.ui.files.rememberFilePicker
 import dev.marzahn.gloriana.ui.janitor.openJanitorBrowse
 import dev.marzahn.gloriana.ui.lists.KeyHints
+import dev.marzahn.gloriana.ui.lists.listContentGutter
 import dev.marzahn.gloriana.ui.lorebooks.LorebooksLibrary
 import dev.marzahn.gloriana.ui.navigation.Destination
 import dev.marzahn.gloriana.ui.navigation.LibraryKind
@@ -430,11 +430,6 @@ private fun shownTopLevelContent(
 }
 
 @Composable
-@ReadOnlyComposable
-private fun gridMargin(): Dp =
-  if (GlorianaTheme.widthClass.navigation == Navigation.Workbench) GlorianaTheme.spacing.s8 else GlorianaTheme.gutter
-
-@Composable
 private fun Grid(
   state: LazyGridState,
   modifier: Modifier = Modifier,
@@ -443,7 +438,7 @@ private fun Grid(
   val inPane = GlorianaTheme.widthClass.navigation == Navigation.Workbench
   val spacing = GlorianaTheme.spacing
   val metrics = if (inPane) PaneTile else PhoneTile
-  val margin = gridMargin()
+  val margin = listContentGutter(inPane)
   LazyVerticalGrid(
     columns = GridCells.Fixed(COLUMNS),
     modifier = modifier.fillMaxSize(),
