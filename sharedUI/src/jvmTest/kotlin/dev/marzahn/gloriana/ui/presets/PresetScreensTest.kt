@@ -14,6 +14,7 @@ import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.isRoot
+import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.performClick
@@ -524,7 +525,7 @@ class PresetScreensTest {
 
       onAllNodes(hasSetTextAction())[0].performScrollTo().performTextReplacement("Closing Beat")
       onAllNodes(hasSetTextAction())[1].performScrollTo().performTextReplacement("End gently.")
-      onAllNodes(hasContentDescription("Plain") and hasClickAction()).onFirst().performScrollTo().performClick()
+      onAllNodes(hasText("Plain") and !isSelectable() and hasClickAction()).onFirst().performScrollTo().performClick()
       waitForPage("Plain")
       waitFor(hasText("Closing Beat"))
 

@@ -251,10 +251,10 @@ class TopRowInsetTest {
           }
         }
 
-        val back = onNodeWithContentDescription("All Characters").getBoundsInRoot()
+        val back = onNodeWithText("All Characters").getBoundsInRoot()
         val bodyTop = onNodeWithTag("page-body").getBoundsInRoot().top
-        assertEquals(TopInset + ControlCentreOffset, back.top)
-        assertEquals(DrawnControlHeight, back.height)
+        assertEquals(TopInset, back.top)
+        assertEquals(TopRowMinHeight, back.height)
         assertEquals(TopInset + TopRowMinHeight + 8.dp, bodyTop)
       }
     }
@@ -290,10 +290,10 @@ class TopRowInsetTest {
           }
         }
 
-        val back = onNodeWithContentDescription(allCharacters).getBoundsInRoot()
+        val back = onNodeWithText(allCharacters).getBoundsInRoot()
         val header = onNodeWithTag(DETAIL_HEADER_TAG).getBoundsInRoot()
-        assertEquals(TopInset + ControlCentreOffset, back.top)
-        assertEquals(DrawnControlHeight, back.height)
+        assertEquals(TopInset, back.top)
+        assertEquals(TopRowMinHeight, back.height)
         assertEquals(TopInset + TopRowMinHeight + 8.dp, header.top)
       }
     }
@@ -323,14 +323,14 @@ class TopRowInsetTest {
           }
         }
 
-        val back = onNodeWithContentDescription(backLabel).getBoundsInRoot()
-        assertEquals(TopInset + ControlCentreOffset, back.top)
-        assertEquals(DrawnControlHeight, back.height)
+        val back = onNodeWithText(backLabel).getBoundsInRoot()
+        assertEquals(TopInset, back.top)
+        assertEquals(TopRowMinHeight, back.height)
 
         onNodeWithContentDescription(reorderLabel).performClick()
-        val pinnedBack = onNodeWithContentDescription(backLabel).getBoundsInRoot()
-        assertEquals(TopInset + ControlCentreOffset, pinnedBack.top)
-        assertEquals(DrawnControlHeight, pinnedBack.height)
+        val pinnedBack = onNodeWithText(backLabel).getBoundsInRoot()
+        assertEquals(TopInset, pinnedBack.top)
+        assertEquals(TopRowMinHeight, pinnedBack.height)
       }
     }
   }
@@ -351,10 +351,10 @@ class TopRowInsetTest {
           }
         }
 
-        val back = onNodeWithContentDescription(backToChat).getBoundsInRoot()
+        val back = onNodeWithText(backToChat).getBoundsInRoot()
         val heading = onNodeWithText(summaryTitle).getBoundsInRoot()
-        assertEquals(TopInset + ControlCentreOffset, back.top)
-        assertEquals(DrawnControlHeight, back.height)
+        assertEquals(TopInset, back.top)
+        assertEquals(TopRowMinHeight, back.height)
         assertEquals(TopInset + TopRowMinHeight + 8.dp, heading.top)
       }
     }
@@ -380,10 +380,10 @@ class TopRowInsetTest {
           }
         }
 
-        val back = onNodeWithContentDescription(settingsLabel).getBoundsInRoot()
+        val back = onNodeWithText(settingsLabel).getBoundsInRoot()
         val heading = onNodeWithText(importDone).getBoundsInRoot()
-        assertEquals(TopInset + ControlCentreOffset, back.top)
-        assertEquals(DrawnControlHeight, back.height)
+        assertEquals(TopInset, back.top)
+        assertEquals(TopRowMinHeight, back.height)
         assertEquals(TopInset + TopRowMinHeight + 8.dp, heading.top)
       }
     }
@@ -413,10 +413,10 @@ class TopRowInsetTest {
       }
     }
 
-    val back = onNodeWithContentDescription(janitorTitle).getBoundsInRoot()
+    val back = onNodeWithText(janitorTitle).getBoundsInRoot()
     val heading = onNodeWithText(signInTitle).getBoundsInRoot()
-    assertEquals(TopInset + ControlCentreOffset, back.top)
-    assertEquals(DrawnControlHeight, back.height)
+    assertEquals(TopInset, back.top)
+    assertEquals(TopRowMinHeight, back.height)
     assertEquals(TopInset + TopRowMinHeight + 8.dp, heading.top)
   }
 
@@ -516,10 +516,10 @@ class TopRowInsetTest {
       }
     }
 
-    val back = onNodeWithContentDescription(setupBack).getBoundsInRoot()
+    val back = onNodeWithText(setupBack).getBoundsInRoot()
     val progressTop = onNodeWithText("Step 2 of 5", substring = true).getBoundsInRoot().top
-    assertEquals(TopInset + ControlCentreOffset, back.top)
-    assertEquals(DrawnControlHeight, back.height)
+    assertEquals(TopInset, back.top)
+    assertEquals(TopRowMinHeight, back.height)
     assertEquals(TopInset + TopRowMinHeight, progressTop)
   }
 
@@ -549,11 +549,11 @@ class TopRowInsetTest {
     }
 
     val bar = onNodeWithTag(JANITOR_TOP_BAR_TAG).getBoundsInRoot()
-    val back = onNodeWithContentDescription(allCharacters).getBoundsInRoot()
+    val back = onNodeWithText(allCharacters).getBoundsInRoot()
     assertEquals(TopInset, bar.top)
     assertEquals(TopRowMinHeight, bar.height)
-    assertEquals(TopInset + ControlCentreOffset, back.top)
-    assertEquals(DrawnControlHeight, back.height)
+    assertEquals(TopInset, back.top)
+    assertEquals(TopRowMinHeight, back.height)
   }
 
   @Test

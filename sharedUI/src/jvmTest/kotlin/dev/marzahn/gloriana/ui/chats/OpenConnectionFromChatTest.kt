@@ -119,7 +119,7 @@ class OpenConnectionFromChatTest {
       )
       assertEquals(listOf(Destination.Settings.root), navigator.stack(Destination.Settings))
 
-      onNode(hasContentDescription(runBlocking { getString(Res.string.back_to_chat) }) and hasClickAction())
+      onNode(hasText(runBlocking { getString(Res.string.back_to_chat) }) and hasClickAction())
         .performClick()
 
       waitForIdle()
@@ -146,7 +146,7 @@ class OpenConnectionFromChatTest {
       openFromTheKeysMissingNote("Home box")
       waitFor(hasSetTextAction() and hasText("Home box"))
 
-      tap(hasContentDescription(runBlocking { getString(Res.string.back_to_chat) }) and hasClickAction())
+      tap(hasText(runBlocking { getString(Res.string.back_to_chat) }) and hasClickAction())
 
       waitForIdle()
       assertEquals(ChatRoute(id), navigator.stack(Destination.Chats).last())

@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.FlowRowScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -122,9 +121,13 @@ fun DetailPage(
 private fun BackRow(back: PageBack, showsBack: Boolean) {
   when (val exit = back.exit) {
     PageExit.None -> if (showsBack) BackButton(back.label, back.onBack)
-    is PageExit.To -> Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-      if (showsBack) BackButton(back.label, back.onBack)
-      Spacer(Modifier.weight(1f))
+    is PageExit.To -> Row(
+      Modifier.fillMaxWidth(),
+      verticalAlignment = Alignment.CenterVertically,
+    ) {
+      Box(Modifier.weight(1f)) {
+        if (showsBack) BackButton(back.label, back.onBack)
+      }
       GlorianaButton(exit.label, exit.onExit, kind = ButtonKind.Ghost)
     }
   }
