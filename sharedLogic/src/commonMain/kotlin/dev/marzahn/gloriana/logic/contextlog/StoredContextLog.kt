@@ -13,44 +13,55 @@ import kotlin.time.Instant
 @Serializable
 private sealed interface StoredOrigin {
   @Serializable
+  sealed interface Placed : StoredOrigin
+
+  @Serializable
   @SerialName("presetEntry")
-  class PresetEntry(val name: String) : StoredOrigin
+  class PresetEntry(val name: String) : Placed
 
   @Serializable
   @SerialName("newChat")
-  data object NewChat : StoredOrigin
+  data object NewChat : Placed
 
   @Serializable
   @SerialName("openingTurn")
-  data object OpeningTurn : StoredOrigin
+  data object OpeningTurn : Placed
 
   @Serializable
   @SerialName("character")
-  class Character(val part: CharacterPart) : StoredOrigin
+  class Character(val part: CharacterPart) : Placed
 
   @Serializable
   @SerialName("persona")
-  class Persona(val name: String) : StoredOrigin
+  class Persona(val name: String) : Placed
 
   @Serializable
   @SerialName("wrapper")
-  class Wrapper(val prompt: WrapperPrompt) : StoredOrigin
+  class Wrapper(val prompt: WrapperPrompt) : Placed
 
   @Serializable
   @SerialName("lorebook")
-  class Lorebook(val name: String) : StoredOrigin
+  class Lorebook(val name: String) : Placed
 
   @Serializable
   @SerialName("markedLore")
-  class MarkedLore(val marker: String, val entry: String) : StoredOrigin
+  class MarkedLore(val marker: String, val entry: String) : Placed
 
   @Serializable
   @SerialName("summaryPrompt")
-  data object SummaryPrompt : StoredOrigin
+  data object SummaryPrompt : Placed
 
   @Serializable
   @SerialName("summarySources")
-  data object SummarySources : StoredOrigin
+  data object SummarySources : Placed
+
+  @Serializable
+  @SerialName("writingPrompt")
+  data object WritingPrompt : Placed
+
+  @Serializable
+  @SerialName("writingDraft")
+  data object WritingDraft : Placed
 
   @Serializable
   @SerialName("message")
@@ -188,6 +199,12 @@ private fun StoredEjsError.logged(): EjsError = when (this) {
 }
 
 private fun LogOrigin.stored(): StoredOrigin = when (this) {
+  is LogOrigin.Placed -> storedPlaced()
+  LogOrigin.Message -> StoredOrigin.Message
+  LogOrigin.Greeting -> StoredOrigin.Greeting
+}
+
+private fun LogOrigin.Placed.storedPlaced(): StoredOrigin = when (this) {
   is LogOrigin.PresetEntry -> StoredOrigin.PresetEntry(name)
   LogOrigin.NewChat -> StoredOrigin.NewChat
   LogOrigin.OpeningTurn -> StoredOrigin.OpeningTurn
@@ -198,11 +215,17 @@ private fun LogOrigin.stored(): StoredOrigin = when (this) {
   is LogOrigin.MarkedLore -> StoredOrigin.MarkedLore(marker, entry)
   LogOrigin.SummaryPrompt -> StoredOrigin.SummaryPrompt
   LogOrigin.SummarySources -> StoredOrigin.SummarySources
-  LogOrigin.Message -> StoredOrigin.Message
-  LogOrigin.Greeting -> StoredOrigin.Greeting
+  LogOrigin.WritingPrompt -> StoredOrigin.WritingPrompt
+  LogOrigin.WritingDraft -> StoredOrigin.WritingDraft
 }
 
 private fun StoredOrigin.logged(): LogOrigin = when (this) {
+  is StoredOrigin.Placed -> loggedPlaced()
+  StoredOrigin.Message -> LogOrigin.Message
+  StoredOrigin.Greeting -> LogOrigin.Greeting
+}
+
+private fun StoredOrigin.Placed.loggedPlaced(): LogOrigin = when (this) {
   is StoredOrigin.PresetEntry -> LogOrigin.PresetEntry(name)
   StoredOrigin.NewChat -> LogOrigin.NewChat
   StoredOrigin.OpeningTurn -> LogOrigin.OpeningTurn
@@ -213,6 +236,6 @@ private fun StoredOrigin.logged(): LogOrigin = when (this) {
   is StoredOrigin.MarkedLore -> LogOrigin.MarkedLore(marker, entry)
   StoredOrigin.SummaryPrompt -> LogOrigin.SummaryPrompt
   StoredOrigin.SummarySources -> LogOrigin.SummarySources
-  StoredOrigin.Message -> LogOrigin.Message
-  StoredOrigin.Greeting -> LogOrigin.Greeting
+  StoredOrigin.WritingPrompt -> LogOrigin.WritingPrompt
+  StoredOrigin.WritingDraft -> LogOrigin.WritingDraft
 }

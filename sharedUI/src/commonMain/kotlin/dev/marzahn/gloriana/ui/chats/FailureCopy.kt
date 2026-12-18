@@ -19,6 +19,8 @@ import dev.marzahn.gloriana.ui.resources.continue_failed
 import dev.marzahn.gloriana.ui.resources.continue_failed_because
 import dev.marzahn.gloriana.ui.resources.impersonate_failed
 import dev.marzahn.gloriana.ui.resources.impersonate_failed_because
+import dev.marzahn.gloriana.ui.resources.improve_writing_failed
+import dev.marzahn.gloriana.ui.resources.improve_writing_failed_because
 import dev.marzahn.gloriana.ui.resources.new_swipe_failed
 import dev.marzahn.gloriana.ui.resources.new_swipe_failed_because
 import dev.marzahn.gloriana.ui.resources.reason_host_error_unknown
@@ -66,6 +68,7 @@ enum class FailedRequest(internal val failed: StringResource, internal val faile
   NewSwipe(Res.string.new_swipe_failed, Res.string.new_swipe_failed_because),
   Continue(Res.string.continue_failed, Res.string.continue_failed_because),
   Impersonate(Res.string.impersonate_failed, Res.string.impersonate_failed_because),
+  ImproveWriting(Res.string.improve_writing_failed, Res.string.improve_writing_failed_because),
   Summarisation(Res.string.summary_failed, Res.string.summary_failed_because),
 }
 

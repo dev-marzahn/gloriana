@@ -3,6 +3,7 @@ package dev.marzahn.gloriana.ui.chats
 import dev.marzahn.gloriana.logic.chat.ChatChangeResult
 import dev.marzahn.gloriana.logic.chat.ChatRepository
 import dev.marzahn.gloriana.logic.chat.ChatSettingChange
+import dev.marzahn.gloriana.logic.connection.Connection
 import dev.marzahn.gloriana.logic.connection.ConnectionRepository
 import dev.marzahn.gloriana.logic.connection.api.ModelApiError
 import dev.marzahn.gloriana.logic.generation.ReplyStartResult
@@ -65,6 +66,63 @@ internal fun interface ChatStart {
 
   suspend fun start(): ReplyStartResult
 }
+
+internal class KeysNotReadyNotes(
+  val missing: (Connection) -> ChatNote,
+  val unreadable: (Connection, KeysBlocked) -> ChatNote,
+  val other: ChatNote,
+)
+
+internal class ChatKeyUnlock(
+  private val prompts: ChatPrompts,
+  unlockFlow: (UnlockPromptSlot) -> UnlockFlow,
+) {
+  private val unlocking = unlockFlow(
+    object : UnlockPromptSlot {
+      override val prompt: UnlockPrompt?
+        get() = (prompts.ask.value as? ChatAsk.Unlock)?.prompt
+
+      override fun show(prompt: UnlockPrompt?) {
+        prompts.ask.value = prompt?.let(ChatAsk::Unlock)
+      }
+    },
+  )
+  private var afterUnlock: (() -> Unit)? = null
+
+  fun passphrase(intent: PassphraseIntent) = unlocking.on(intent) {
+    val then = afterUnlock
+    afterUnlock = null
+    then?.invoke()
+  }
+
+  fun notReady(
+    connection: Connection,
+    error: ModelApiError,
+    notes: KeysNotReadyNotes,
+    afterUnlock: () -> Unit,
+  ) {
+    prompts.note.value = when {
+      error is ModelApiError.KeysMissing -> notes.missing(connection)
+      error is ModelApiError.KeysNotOpened && error.why == KeysBlocked.Locked -> {
+        this.afterUnlock = afterUnlock
+        unlocking.open { prompts.ask.value = ChatAsk.Unlock(it) }
+        null
+      }
+      error is ModelApiError.KeysNotOpened -> notes.unreadable(connection, error.why)
+      else -> notes.other
+    }
+  }
+
+  fun forgetPending() {
+    afterUnlock = null
+  }
+}
+
+private val ReplyKeysNotReadyNotes = KeysNotReadyNotes(
+  missing = ChatNote::KeysMissing,
+  unreadable = ChatNote::KeysUnreadable,
+  other = ChatNote.Failed,
+)
 
 private class DraftSend(private val drafts: ChatDrafts, private val id: Uuid, private val replies: ReplyStarts) :
   ChatStart {
@@ -145,31 +203,9 @@ internal class ChatSender(
   private val connections: ConnectionRepository,
   private val drafts: ChatDrafts,
   private val prompts: ChatPrompts,
+  private val keyUnlock: ChatKeyUnlock,
   private val scope: CoroutineScope,
-  unlockFlow: (UnlockPromptSlot) -> UnlockFlow,
 ) {
-  private val unlocking = unlockFlow(
-    object : UnlockPromptSlot {
-      override val prompt: UnlockPrompt?
-        get() = when (val open = prompts.ask.value) {
-          is ChatAsk.Unlock -> open.prompt
-          ChatAsk.PickConnectionToSend,
-          ChatAsk.NoConnectionYet,
-          is ChatAsk.ConfirmDelete,
-          is ChatAsk.Rename,
-          is ChatAsk.DeleteMessages,
-          is ChatAsk.DrawMessage,
-          ChatAsk.DiscardEdit,
-          null,
-          -> null
-        }
-
-      override fun show(prompt: UnlockPrompt?) {
-        prompts.ask.value = prompt?.let(ChatAsk::Unlock)
-      }
-    },
-  )
-  private var afterUnlock: ChatStart? = null
   private var afterConnectionPicked: ChatStart? = null
   private val afterConnectionCreated = CreatedConnectionWaits(chats, scope, ::begin)
 
@@ -208,8 +244,6 @@ internal class ChatSender(
 
   fun connectionFormClosed(chatId: Uuid, form: ConnectionRoute.New) = afterConnectionCreated.formClosed(chatId, form)
 
-  fun passphrase(intent: PassphraseIntent) = unlocking.on(intent) { afterUnlock?.let(::begin) }
-
   private fun askForConnection(then: ChatStart) {
     if (then.sendsNothing) return
     afterConnectionPicked = then
@@ -220,7 +254,7 @@ internal class ChatSender(
   }
 
   fun forgetPending() {
-    afterUnlock = null
+    keyUnlock.forgetPending()
     afterConnectionPicked = null
     afterConnectionCreated.drop()
   }
@@ -236,27 +270,14 @@ internal class ChatSender(
         ReplyStartResult.Impersonating, ReplyStartResult.MessageNotLive,
         -> Unit
         ReplyStartResult.NoConnection -> askForConnection(start)
-        is ReplyStartResult.KeysNotReady -> keysNotReady(start, result)
+        is ReplyStartResult.KeysNotReady ->
+          keyUnlock.notReady(result.connection, result.error, ReplyKeysNotReadyNotes) { begin(start) }
         ReplyStartResult.StorageFull -> prompts.note.value = ChatNote.StorageFull
         ReplyStartResult.CharacterUnreadable, ReplyStartResult.PersonaGone, ReplyStartResult.PresetGone,
         ReplyStartResult.PresetUnreadable,
         ReplyStartResult.ConnectionGone, ReplyStartResult.ConnectionUnreadable, ReplyStartResult.Failed,
         -> prompts.note.value = ChatNote.Failed
       }
-    }
-  }
-
-  private fun keysNotReady(start: ChatStart, result: ReplyStartResult.KeysNotReady) {
-    val error = result.error
-    prompts.note.value = when {
-      error is ModelApiError.KeysMissing -> ChatNote.KeysMissing(result.connection)
-      error is ModelApiError.KeysNotOpened && error.why == KeysBlocked.Locked -> {
-        afterUnlock = start
-        unlocking.open { prompts.ask.value = ChatAsk.Unlock(it) }
-        null
-      }
-      error is ModelApiError.KeysNotOpened -> ChatNote.KeysUnreadable(result.connection, error.why)
-      else -> ChatNote.Failed
     }
   }
 }

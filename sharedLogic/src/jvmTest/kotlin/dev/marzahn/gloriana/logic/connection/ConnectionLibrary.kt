@@ -15,6 +15,7 @@ import dev.marzahn.gloriana.logic.storage.Tombstones
 import dev.marzahn.gloriana.logic.storage.UpdatedAtClock
 import dev.marzahn.gloriana.logic.storage.UuidV7IdFactory
 import dev.marzahn.gloriana.logic.summary.SummarySettingsStore
+import dev.marzahn.gloriana.logic.writing.WritingSettingsStore
 import dev.marzahn.gloriana.logic.testing.guardedGlorianaDatabase
 import kotlinx.coroutines.flow.first
 import java.nio.file.Files
@@ -40,13 +41,14 @@ class ConnectionLibrary(
   internal val default = DefaultConnection(database, settings, database.connectionDao())
   val lookup = ConnectionLookup(database.connectionDao(), default)
   val summarySettings = SummarySettingsStore(database, settings, lookup)
+  val writingSettings = WritingSettingsStore(database, settings, lookup)
   private val writes = ConnectionWrites(
     database,
     database.connectionDao(),
     default,
     Tombstones(database, updatedAt),
     chats,
-    summarySettings,
+    listOf(summarySettings, writingSettings),
     updatedAt,
     faults,
   )

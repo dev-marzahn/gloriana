@@ -9,13 +9,13 @@ import dev.marzahn.gloriana.logic.generation.MessageRemovals
 import dev.marzahn.gloriana.logic.generation.ReplyWriter
 import dev.marzahn.gloriana.logic.rendering.storage.ChatScriptsAllowed
 import dev.marzahn.gloriana.logic.rendering.storage.TierOverrideRepository
+import dev.marzahn.gloriana.logic.writing.WritingImprover
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -29,9 +29,11 @@ internal class MessageWork(
   private val tierOverrides: TierOverrideRepository,
   private val chatScriptsAllowed: ChatScriptsAllowed,
   impersonations: ImpersonationWriter,
+  writingImprover: WritingImprover,
   drafts: ChatDrafts,
   private val prompts: ChatPrompts,
   private val sender: ChatSender,
+  keyUnlock: ChatKeyUnlock,
   shownChat: () -> Uuid?,
   private val scope: CoroutineScope,
 ) {
@@ -41,10 +43,13 @@ internal class MessageWork(
   private val selecting = MessageSelecting(state)
   private val recalls = MessageRecalls(state, prompts, actions, removals, drafts, composer, scope)
   private val impersonation = ComposerImpersonation(impersonations, drafts, prompts, sender, composer, scope)
+  private val improvement = ComposerImprovement(writingImprover, drafts, prompts, keyUnlock, composer, scope)
   val drawOverrides = MessageDrawOverrides(tierOverrides, chatScriptsAllowed, prompts, scope, ::write)
 
   val edits = MessageEditing(state, prompts, actions, scope, onSave = ::actionRun)
-  val ui: StateFlow<MessageWorkUi> = state.asStateFlow()
+  val ui: Flow<MessageWorkUi> = combine(state, improvement.offeringUndo) { work, improved ->
+    work.copy(recalled = work.recalled.takeUnless { improved }, improved = improved)
+  }
   val focusComposer: SharedFlow<Unit> = composer.focusRequests
   val forked: Flow<Uuid> = forkedChats.receiveAsFlow()
 
@@ -53,16 +58,25 @@ internal class MessageWork(
     state.value = MessageWorkUi.Idle
     edits.reset()
     impersonation.shown(chatId)
+    improvement.shown(chatId)
   }
 
   fun on(page: ChatPage, intent: MessageIntent) {
     when (intent) {
       is MessageIntent.Editing -> edits.on(intent)
       MessageIntent.Undo -> recalls.undo()
+      MessageIntent.UndoImproveWriting -> improvement.undo()
       MessageIntent.RetryWrite -> retryWrite(page)
       is MessageIntent.Copied -> {
         if (intent.what != CopiedText.Link) actionRun()
         if (!copyShowsItsOwnConfirmation) scope.launch { prompts.copied(intent.what) }
+      }
+      is MessageIntent.Composer -> edits.leaveEditThen {
+        actionRun()
+        when (intent) {
+          MessageIntent.Impersonate -> impersonation.start(page)
+          MessageIntent.ImproveWriting -> improvement.start(page)
+        }
       }
       is MessageIntent.Acting -> edits.leaveEditThen {
         actionRun()
@@ -73,12 +87,14 @@ internal class MessageWork(
 
   fun beforeSend(send: () -> Unit) = edits.leaveEditThen {
     recalls.makeFinal()
+    improvement.endUndo()
     send()
   }
 
   private fun actionRun() {
     recalls.makeFinal()
-    prompts.note.update { note -> note.takeUnless { it is ChatNote.NotDone || it is ChatNote.ImpersonateFailed } }
+    improvement.endUndo()
+    prompts.note.update { note -> note?.takeUnless { it.endsAtAction } }
   }
 
   private fun act(page: ChatPage, intent: MessageIntent.Acting) {
@@ -95,7 +111,6 @@ internal class MessageWork(
       is MessageIntent.AskToDelete -> askToDelete(page, setOf(intent.id))
       is MessageIntent.Drawing -> drawOverrides.on(page, intent)
       MessageIntent.ConfirmDelete -> confirmDelete(chatId)
-      MessageIntent.Impersonate -> impersonation.start(page)
       is MessageIntent.Selecting -> selecting.on(page, intent, { write(chatId, it) }, { askToDelete(page, it) })
     }
   }

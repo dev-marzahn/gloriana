@@ -10,7 +10,14 @@ import kotlinx.serialization.Serializable
 import kotlin.time.Instant
 import kotlin.uuid.Uuid
 
-enum class RequestKind { Reply, Swipe, Continue, Impersonate, Summarisation }
+enum class RequestKind(val usesLibrary: Boolean = true) {
+  Reply,
+  Swipe,
+  Continue,
+  Impersonate,
+  Summarisation,
+  ImproveWriting(usesLibrary = false),
+}
 
 enum class RequestFailure {
   Unreachable,
@@ -66,6 +73,10 @@ sealed interface LogOrigin {
   data object SummaryPrompt : Placed
 
   data object SummarySources : Placed
+
+  data object WritingPrompt : Placed
+
+  data object WritingDraft : Placed
 
   data object Message : FromChat
 

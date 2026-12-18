@@ -65,6 +65,9 @@ import dev.marzahn.gloriana.logic.shortcuts.insertableMacros
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.composer_hint_send
 import dev.marzahn.gloriana.ui.resources.impersonate_button
+import dev.marzahn.gloriana.ui.resources.improve_writing_busy_reason
+import dev.marzahn.gloriana.ui.resources.improve_writing_empty_reason
+import dev.marzahn.gloriana.ui.resources.improve_writing_label
 import dev.marzahn.gloriana.ui.resources.macro_picker_search
 import dev.marzahn.gloriana.ui.resources.message_not_while_reply
 import dev.marzahn.gloriana.ui.resources.shortcut_add
@@ -104,6 +107,7 @@ class ShortcutBarTest {
     var addShortcuts = 0
     var impersonated = 0
     var sent = 0
+    var improveWriting = 0
   }
 
   private fun ComposeUiTest.show(
@@ -116,7 +120,9 @@ class ShortcutBarTest {
     reducedMotion: Boolean = false,
     sendOnEnter: Boolean = enterSends,
     bottomInset: Dp = 0.dp,
-    impersonateState: ImpersonateState = ImpersonateState.Ready,
+    improveWriting: ImproveWritingState = ImproveWritingState.Ready,
+    impersonateState: ImpersonateState =
+      if (improveWriting == ImproveWritingState.Ready) ImpersonateState.Ready else ImpersonateState.Blocked,
   ) {
     setContent {
       Box(
@@ -130,7 +136,7 @@ class ShortcutBarTest {
               LocalWindowInfo provides (window ?: LocalWindowInfo.current),
               LocalSoftwareKeyboardController provides (window?.keyboard ?: LocalSoftwareKeyboardController.current),
             ) {
-              Composer(draft, shortcuts, taps, sendOnEnter, impersonateState)
+              Composer(draft, shortcuts, taps, sendOnEnter, impersonateState, improveWriting)
             }
           }
         }
@@ -162,15 +168,18 @@ class ShortcutBarTest {
     taps: Taps,
     sendOnEnter: Boolean,
     impersonateState: ImpersonateState,
+    improveWriting: ImproveWritingState,
   ) {
     ChatComposer(
       ComposerInput(draft, shortcuts, emptyFlow()),
-      ComposerButton.Send,
+      if (improveWriting == ImproveWritingState.Writing) ComposerButton.Stop else ComposerButton.Send,
       Impersonate("Ash", impersonateState),
+      improveWriting,
       testComposerActions(
         onSend = { taps.sent++ },
         onImpersonate = { taps.impersonated++ },
         onAddShortcuts = { taps.addShortcuts++ },
+        onImproveWriting = { taps.improveWriting++ },
       ),
       sendOnEnter,
     )
@@ -482,7 +491,7 @@ class ShortcutBarTest {
 
     bar().performMouseInput {
       moveTo(center)
-      scroll(1f)
+      scroll(3.25f)
     }
     waitForIdle()
 
@@ -551,20 +560,24 @@ class ShortcutBarTest {
 
     val barBounds = bar().getBoundsInRoot()
     val impersonate = onNode(hasContentDescription(runBlocking { getString(Res.string.impersonate_button) }))
+    val improve = onNode(hasContentDescription(runBlocking { getString(Res.string.improve_writing_empty_reason) }))
     val macro = onNode(hasContentDescription(runBlocking { getString(Res.string.shortcut_insert_macro) }))
     val firstChip = onNode(spoken(sceneBreak)).getBoundsInRoot()
     val secondChip = onNode(spoken(second)).getBoundsInRoot()
     val impersonateBounds = impersonate.getBoundsInRoot()
+    val improveBounds = improve.getBoundsInRoot()
     val macroBounds = macro.getBoundsInRoot()
 
     assertEquals(CompactGutter, impersonateBounds.left - barBounds.left)
     assertEquals(ShortcutControlSize, impersonateBounds.width)
+    assertEquals(ShortcutControlSize, improveBounds.width)
     assertEquals(ShortcutControlSize, macroBounds.width)
-    assertEquals(8.dp, macroBounds.left - impersonateBounds.right)
+    assertEquals(8.dp, improveBounds.left - impersonateBounds.right)
+    assertEquals(8.dp, macroBounds.left - improveBounds.right)
     assertEquals(15.dp, firstChip.left - macroBounds.right)
     assertEquals(6.dp, secondChip.left - firstChip.right)
 
-    listOf(impersonate, macro).forEach { node ->
+    listOf(impersonate, improve, macro).forEach { node ->
       val semantics = node.fetchSemanticsNode()
       val touch = semantics.touchBoundsInRoot
       with(semantics.layoutInfo.density) {
@@ -601,12 +614,15 @@ class ShortcutBarTest {
     val barBounds = bar().getBoundsInRoot()
     val impersonate = onNode(hasContentDescription(runBlocking { getString(Res.string.impersonate_button) }))
       .getBoundsInRoot()
+    val improve = onNode(hasContentDescription(runBlocking { getString(Res.string.improve_writing_empty_reason) }))
+      .getBoundsInRoot()
     val macro = onNode(hasContentDescription(runBlocking { getString(Res.string.shortcut_insert_macro) }))
       .getBoundsInRoot()
     val firstChip = onNode(spoken(sceneBreak)).getBoundsInRoot()
 
     assertEquals(ExpandedGutter, impersonate.left - barBounds.left)
-    assertEquals(8.dp, macro.left - impersonate.right)
+    assertEquals(8.dp, improve.left - impersonate.right)
+    assertEquals(8.dp, macro.left - improve.right)
     assertEquals(15.dp, firstChip.left - macro.right)
   }
 
@@ -713,5 +729,32 @@ class ShortcutBarTest {
   private fun ComposeUiTest.openMacros() {
     onNode(hasContentDescription(runBlocking { getString(Res.string.shortcut_insert_macro) })).performClick()
     waitForIdle()
+  }
+
+  @Test
+  fun improveWritingButtonTracksDraftAndDisablesMacrosAndShortcutsWhileRunning() = runComposeUiTest {
+    val draft = TextFieldState("   ")
+    val taps = Taps()
+    show(draft, taps = taps, improveWriting = ImproveWritingState.Ready)
+    val emptyReason = runBlocking { getString(Res.string.improve_writing_empty_reason) }
+    onNode(hasContentDescription(emptyReason)).assertIsNotEnabled()
+
+    draft.edit { replace(0, length, "helo world") }
+    waitForIdle()
+    onNode(hasContentDescription(runBlocking { getString(Res.string.improve_writing_label) }))
+      .assertIsEnabled()
+      .performClick()
+    assertEquals(1, taps.improveWriting)
+  }
+
+  @Test
+  fun whileImproveWritingRunsMacrosAndShortcutButtonsShowTheirDisabledReason() = runComposeUiTest {
+    val draft = TextFieldState("streaming...")
+    show(draft, improveWriting = ImproveWritingState.Writing)
+    val busy = runBlocking { getString(Res.string.improve_writing_busy_reason) }
+    onNode(hasContentDescription(busy)).assertIsNotEnabled()
+    onNode(hasContentDescription(runBlocking { getString(Res.string.shortcut_insert_spoken, sceneBreak.fields.label) }))
+      .assertIsNotEnabled()
+    onNode(hasContentDescription(runBlocking { getString(Res.string.message_not_while_reply) })).assertIsNotEnabled()
   }
 }

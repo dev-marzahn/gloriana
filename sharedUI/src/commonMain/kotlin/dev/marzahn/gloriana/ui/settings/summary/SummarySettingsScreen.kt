@@ -20,7 +20,7 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import dev.marzahn.gloriana.logic.summary.SummaryConnection
+import dev.marzahn.gloriana.logic.connection.ConnectionPick
 import dev.marzahn.gloriana.logic.summary.SummarySettings
 import dev.marzahn.gloriana.ui.components.ButtonKind
 import dev.marzahn.gloriana.ui.components.DetailPage
@@ -56,7 +56,8 @@ import dev.marzahn.gloriana.ui.resources.ic_notes
 import dev.marzahn.gloriana.ui.resources.ic_restart_alt_20
 import dev.marzahn.gloriana.ui.resources.not_saved_detail
 import dev.marzahn.gloriana.ui.resources.not_saved_storage_detail
-import dev.marzahn.gloriana.ui.resources.summary_connection_missing_error
+import dev.marzahn.gloriana.ui.resources.connection_pick_missing_error
+import dev.marzahn.gloriana.ui.resources.summary_connection_picker_title
 import dev.marzahn.gloriana.ui.resources.summary_layer_size_hint
 import dev.marzahn.gloriana.ui.resources.summary_layer_size_label
 import dev.marzahn.gloriana.ui.resources.summary_layers_hint
@@ -89,6 +90,8 @@ import dev.marzahn.gloriana.ui.resources.summary_tokens_hint
 import dev.marzahn.gloriana.ui.resources.summary_tokens_label
 import dev.marzahn.gloriana.ui.resources.summary_tokens_suffix
 import dev.marzahn.gloriana.ui.resources.summary_use_defaults
+import dev.marzahn.gloriana.ui.settings.ConnectionPickDialog
+import dev.marzahn.gloriana.ui.settings.ConnectionPickField
 import dev.marzahn.gloriana.ui.text.grouped
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import org.jetbrains.compose.resources.pluralStringResource
@@ -102,7 +105,7 @@ class SummarySettingsActions(
   val onBack: () -> Unit,
   val onRetry: () -> Unit,
   val onEditText: (SummaryField.Text, String) -> Unit,
-  val onPickConnection: (SummaryConnection) -> Unit,
+  val onPickConnection: (ConnectionPick) -> Unit,
   val onUseDefaults: () -> Unit,
   val onSave: () -> Unit,
 )
@@ -198,7 +201,8 @@ private fun ShownSummarySettings(
   }
 
   if (pickingConnection) {
-    SummaryConnectionPickerDialog(
+    ConnectionPickDialog(
+      title = stringResource(Res.string.summary_connection_picker_title),
       selected = draft.connection,
       connections = state.connections,
       onPick = { chosen ->
@@ -224,7 +228,7 @@ private fun SummarisingPanel(
     stringResource(Res.string.summary_section_summarising),
     listOf(
       {
-        SummaryConnectionField(
+        ConnectionPickField(
           selected = draft.connection,
           connections = state.connections,
           errorText = state.errors[SummaryField.Connection]?.text(),
@@ -369,7 +373,7 @@ private fun NumberSettingRow(
 @Composable
 private fun SummaryFieldError.text(): String = when (this) {
   SummaryFieldError.BlankPrompt -> stringResource(Res.string.summary_prompt_empty_error)
-  SummaryFieldError.ConnectionMissing -> stringResource(Res.string.summary_connection_missing_error)
+  SummaryFieldError.ConnectionMissing -> stringResource(Res.string.connection_pick_missing_error)
   is SummaryFieldError.WholeNumberRange -> stringResource(
     Res.string.summary_range_error,
     grouped(min),

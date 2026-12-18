@@ -12,12 +12,7 @@
     <string name="summary_settings_not_saved">Summary settings weren't saved.</string>
 
     <string name="summary_section_summarising">Summarising</string>
-    <string name="summary_connection_label">Connection</string>
-    <string name="summary_connection_current_chat">Current chat</string>
-    <string name="summary_connection_current_chat_line">Each chat's own Connection</string>
     <string name="summary_connection_picker_title">Connection for summarising</string>
-    <string name="summary_connection_missing_error">That Connection was deleted. Pick another or Current chat.</string>
-    <string name="summary_connection_deleted_label">Deleted Connection</string>
     <string name="summary_prompt_label">Prompt</string>
     <string name="summary_prompt_hint">Sent as the instruction with the messages to summarise. Macros work as in a Preset.</string>
     <string name="summary_prompt_empty_error">Give the summary a prompt.</string>

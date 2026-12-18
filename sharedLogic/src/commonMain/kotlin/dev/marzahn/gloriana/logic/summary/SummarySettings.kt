@@ -3,8 +3,10 @@ package dev.marzahn.gloriana.logic.summary
 import dev.marzahn.gloriana.logic.app.failingAs
 import dev.marzahn.gloriana.logic.assets.isStorageFull
 import dev.marzahn.gloriana.logic.connection.ConnectionLookup
+import dev.marzahn.gloriana.logic.connection.ConnectionPick
 import dev.marzahn.gloriana.logic.settings.LibrarySettings
 import dev.marzahn.gloriana.logic.settings.SettingChange
+import dev.marzahn.gloriana.logic.storage.ConnectionChoice
 import dev.marzahn.gloriana.logic.storage.GlorianaDatabase
 import dev.marzahn.gloriana.logic.storage.SummaryConnectionChoice
 import dev.marzahn.gloriana.logic.storage.readTransaction
@@ -22,12 +24,6 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlin.uuid.Uuid
 
-sealed interface SummaryConnection {
-  data object CurrentChat : SummaryConnection
-
-  data class Chosen(val id: Uuid) : SummaryConnection
-}
-
 data class SummarySettings(
   val verbatimMessages: Int = DEFAULT_VERBATIM_MESSAGES,
   val verbatimTokens: Int? = null,
@@ -36,7 +32,7 @@ data class SummarySettings(
   val promoted: Int = DEFAULT_PROMOTED,
   val layers: Int = DEFAULT_LAYERS,
   val summaryPrompt: String = DEFAULT_SUMMARY_PROMPT,
-  val summaryConnection: SummaryConnection = SummaryConnection.CurrentChat,
+  val summaryConnection: ConnectionPick = ConnectionPick.CurrentChat,
 ) {
   val cutThreshold: Int get() = verbatimMessages + snippetMessages
 
@@ -93,7 +89,7 @@ class SummarySettingsStore(
   private val database: GlorianaDatabase,
   private val settings: LibrarySettings,
   private val connections: ConnectionLookup,
-) : SummaryConnectionChoice {
+) : SummaryConnectionChoice, ConnectionChoice {
   fun observe(): Flow<SummarySettings> {
     val window = combine(
       settings.observe(SummaryVerbatimMessagesSetting),
@@ -138,7 +134,7 @@ class SummarySettingsStore(
     if (problems.isNotEmpty()) return SummarySettingsSave.Refused(problems)
     return failingAs({ if (it.isStorageFull()) SummarySettingsSave.StorageFull else SummarySettingsSave.Failed }) {
       database.writeTransaction {
-        val chosenId = (value.summaryConnection as? SummaryConnection.Chosen)?.id
+        val chosenId = value.summaryConnection.chosenId
         if (chosenId != null && !connections.exists(chosenId)) {
           return@writeTransaction SummarySettingsSave.Refused(setOf(SummarySettingsProblem.SummaryConnectionMissing))
         }
@@ -181,9 +177,5 @@ private fun fromStored(
   promoted = layers.promoted ?: SummarySettings.DEFAULT_PROMOTED,
   layers = layers.layers ?: SummarySettings.DEFAULT_LAYERS,
   summaryPrompt = summaryPrompt ?: SummarySettings.DEFAULT_SUMMARY_PROMPT,
-  summaryConnection = if (summaryConnectionId == null) {
-    SummaryConnection.CurrentChat
-  } else {
-    SummaryConnection.Chosen(summaryConnectionId)
-  },
+  summaryConnection = ConnectionPick.fromStored(summaryConnectionId),
 )
