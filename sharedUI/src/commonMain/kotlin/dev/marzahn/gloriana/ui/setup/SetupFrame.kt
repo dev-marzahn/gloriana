@@ -16,16 +16,22 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.AlignmentLine
+import androidx.compose.ui.layout.HorizontalAlignmentLine
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.unit.dp
 import dev.marzahn.gloriana.ui.chats.StartChatButton
 import dev.marzahn.gloriana.ui.components.BackButton
 import dev.marzahn.gloriana.ui.components.ButtonKind
 import dev.marzahn.gloriana.ui.components.FormScope
 import dev.marzahn.gloriana.ui.components.GlorianaButton
+import dev.marzahn.gloriana.ui.components.GlorianaSnackbarHost
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.ic_arrow_forward_20
 import dev.marzahn.gloriana.ui.resources.setup_back
@@ -44,6 +50,42 @@ private val ColumnWidth = 480.dp
 private val TopRowHeight = 48.dp
 private val BarHeight = 4.dp
 private val PrimaryHeight = 48.dp
+
+private val HighestFootTop = HorizontalAlignmentLine(::minOf)
+
+private fun Modifier.reportFootTopToSnackbar() = layout { measurable, constraints ->
+  val foot = measurable.measure(constraints)
+  layout(foot.width, foot.height, mapOf(HighestFootTop to 0)) { foot.place(0, 0) }
+}
+
+@Composable
+internal fun SetupWithMessages(
+  messages: SnackbarHostState,
+  modifier: Modifier = Modifier,
+  content: @Composable () -> Unit,
+) {
+  val compact = GlorianaTheme.widthClass.navigation == Navigation.Bar
+  Layout(
+    modifier = modifier.fillMaxSize(),
+    contents = listOf(content, { GlorianaSnackbarHost(messages) }),
+  ) { (pageStack, snackbarHost), constraints ->
+    val width = constraints.maxWidth
+    val height = constraints.maxHeight
+    val pages = pageStack.map { it.measure(constraints) }
+    val hostBottom = pages.fold(height) { bottom, page ->
+      val footTop = page[HighestFootTop]
+      if (footTop == AlignmentLine.Unspecified) bottom else footTop.coerceIn(0, bottom)
+    }
+    val hostWidth = if (compact) width else minOf(width, ColumnWidth.roundToPx())
+    val host = snackbarHost.single().measure(
+      constraints.copy(minWidth = hostWidth, maxWidth = hostWidth, minHeight = 0, maxHeight = hostBottom),
+    )
+    layout(width, height) {
+      pages.forEach { it.place(0, 0) }
+      host.place((width - host.width) / 2, hostBottom - host.height)
+    }
+  }
+}
 
 class SetupFrameActions(val onBack: () -> Unit, val onSkipSetup: () -> Unit, val onSkipStep: () -> Unit)
 
@@ -83,23 +125,21 @@ internal fun SetupFrame(
       Column(
         Modifier
           .fillMaxHeight()
-          .fillMaxWidth()
           .then(if (compact) Modifier else Modifier.widthIn(max = ColumnWidth))
+          .fillMaxWidth()
           .padding(horizontal = GlorianaTheme.gutter),
       ) {
         val progress = step?.progress
         TopRow(actions.onBack.takeIf { progress != null }, actions.onSkipSetup)
         progress?.let { Progress(it) }
         Column(
-          Modifier
-            .weight(1f)
-            .fillMaxWidth()
-            .verticalScroll(rememberScrollState())
-            .padding(vertical = spacing.s16),
+          Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(vertical = spacing.s16),
           verticalArrangement = Arrangement.spacedBy(spacing.s16),
           content = content,
         )
-        Foot(primary, secondary, actions.onSkipStep.takeIf { step?.skippable == true }, compact)
+        Box(Modifier.reportFootTopToSnackbar()) {
+          Foot(primary, secondary, actions.onSkipStep.takeIf { step?.skippable == true }, compact)
+        }
       }
     }
   }
