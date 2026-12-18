@@ -15,6 +15,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import dev.marzahn.gloriana.logic.testing.HeavyUi
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.ic_hub
 import dev.marzahn.gloriana.ui.resources.saving
@@ -32,6 +33,7 @@ private val Phone = 400.dp
 private val Desktop = 1280.dp
 
 @OptIn(ExperimentalTestApi::class)
+@HeavyUi
 class DetailPageTest {
   private fun ComposeUiTest.page(
     width: Dp,

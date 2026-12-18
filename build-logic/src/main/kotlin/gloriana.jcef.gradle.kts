@@ -37,12 +37,14 @@ pluginManager.withPlugin("org.jetbrains.kotlin.multiplatform") {
     }
   }
 
-  val jvmTestTask = tasks.named<Test>("jvmTest")
-  jvmTestTask.configure {
+  tasks.withType<Test>().matching { it.name != "jvmJcefTest" }.configureEach {
     useJbr()
     systemProperty("java.awt.headless", "true")
+  }
+
+  tasks.named<Test>("jvmTest").configure {
     useJUnitPlatform {
-      excludeTags("jcef-live")
+      excludeTags(TestTiers.JCEF_LIVE_TAG)
     }
   }
 
@@ -51,7 +53,7 @@ pluginManager.withPlugin("org.jetbrains.kotlin.multiplatform") {
     group = "verification"
     description = "Runs live JCEF desktop rendering and hostile-HTML tests in an isolated JVM."
     useJUnitPlatform {
-      includeTags("jcef-live")
+      includeTags(TestTiers.JCEF_LIVE_TAG)
     }
     maxParallelForks = 1
     useJbr()
@@ -79,6 +81,10 @@ pluginManager.withPlugin("org.jetbrains.kotlin.multiplatform") {
   tasks.named("check") {
     dependsOn(jvmJcefTest)
   }
+
+  tasks.named(TestTiers.HEAVY_TEST_TASK) {
+    dependsOn(jvmJcefTest)
+  }
 }
 
 pluginManager.withPlugin("org.jetbrains.kotlin.jvm") {
@@ -86,7 +92,7 @@ pluginManager.withPlugin("org.jetbrains.kotlin.jvm") {
     add("compileOnly", files(extractJcefApiJar.flatMap { it.jcefApiJar }))
   }
 
-  tasks.named<Test>("test").configure {
+  tasks.withType<Test>().configureEach {
     useJbr()
     systemProperty("java.awt.headless", "true")
   }

@@ -25,6 +25,7 @@ import androidx.navigation3.runtime.NavEntry
 import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.rememberDecoratedNavEntries
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
+import dev.marzahn.gloriana.logic.testing.HeavyUi
 import dev.marzahn.gloriana.ui.messages.AppMessages
 import dev.marzahn.gloriana.ui.navigation.Destination
 import dev.marzahn.gloriana.ui.navigation.EscapeKey
@@ -69,6 +70,7 @@ class ChatContainerTransformTest {
     assertEquals(plain.toString(), seeded.toString())
   }
 
+  @HeavyUi
   @Test
   fun stalePreviewIsNotShownWhenChatIsReopenedViaOpenChat() = runComposeUiTest {
     val chatA = Uuid.random()
@@ -88,6 +90,7 @@ class ChatContainerTransformTest {
     )
   }
 
+  @HeavyUi
   @Test
   fun pushFromChatRowGrowsContainerWithSharedHeaderAndKeepsComposerAtBottomWhileLoading() = runComposeUiTest {
     val navigator = showChatShell(loadDelayMs = LOAD_DELAY_MILLIS)
@@ -102,6 +105,7 @@ class ChatContainerTransformTest {
     assertEquals(2, navigator.stack(Destination.Chats).size)
   }
 
+  @HeavyUi
   @Test
   fun backFromChatShrinksContainerAndKeepsComposerAtBottom() = runComposeUiTest {
     val navigator = showChatShell(loadDelayMs = 0L)

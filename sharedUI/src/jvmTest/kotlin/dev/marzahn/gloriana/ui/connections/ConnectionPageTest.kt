@@ -18,6 +18,7 @@ import dev.marzahn.gloriana.logic.connection.HeaderDraft
 import dev.marzahn.gloriana.logic.connection.HeaderValueInput
 import dev.marzahn.gloriana.logic.connection.KeyInput
 import dev.marzahn.gloriana.logic.keys.PassphraseResult
+import dev.marzahn.gloriana.logic.testing.HeavyUi
 import dev.marzahn.gloriana.ui.App
 import dev.marzahn.gloriana.ui.navigation.QuitRequests
 import dev.marzahn.gloriana.ui.resources.Res
@@ -49,6 +50,7 @@ private const val NEW_PASSPHRASE = "new passphrase"
 private const val CLOSED_PORT_URL = "http://127.0.0.1:9/v1"
 
 @OptIn(ExperimentalTestApi::class)
+@HeavyUi
 class ConnectionPageTest {
   private fun ComposeUiTest.waitFor(matcher: SemanticsMatcher) {
     waitUntil(timeoutMillis = WAIT_MILLIS) { onAllNodes(matcher).fetchSemanticsNodes().isNotEmpty() }

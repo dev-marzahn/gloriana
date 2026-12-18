@@ -62,6 +62,7 @@ import dev.marzahn.gloriana.logic.generation.LiveImpersonation
 import dev.marzahn.gloriana.logic.generation.LiveReply
 import dev.marzahn.gloriana.logic.generation.ReplyFailure
 import dev.marzahn.gloriana.logic.generation.ReplyKind
+import dev.marzahn.gloriana.logic.testing.HeavyUi
 import dev.marzahn.gloriana.ui.components.ButtonSize
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.delete
@@ -112,6 +113,7 @@ private val PhoneGutter = 16.dp
 private val PixelRounding = 0.5.dp
 
 @OptIn(ExperimentalTestApi::class)
+@HeavyUi
 class MessageActionsTest {
   private val width: Dp = 400.dp
   private val widestBubble: Dp = (width - PhoneGutter * 2) * 0.85f

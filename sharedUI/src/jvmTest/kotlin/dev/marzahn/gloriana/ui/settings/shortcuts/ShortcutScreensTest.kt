@@ -31,6 +31,7 @@ import dev.marzahn.gloriana.logic.shortcuts.ShortcutButton
 import dev.marzahn.gloriana.logic.shortcuts.ShortcutButtons
 import dev.marzahn.gloriana.logic.shortcuts.ShortcutFields
 import dev.marzahn.gloriana.logic.storage.UuidV7IdFactory
+import dev.marzahn.gloriana.logic.testing.HeavyUi
 import dev.marzahn.gloriana.ui.App
 import dev.marzahn.gloriana.ui.navigation.QuitRequests
 import dev.marzahn.gloriana.ui.resources.Res
@@ -75,6 +76,7 @@ private const val LABEL_FIELD = 0
 private const val TEXT_FIELD = 1
 
 @OptIn(ExperimentalTestApi::class)
+@HeavyUi
 class ShortcutScreensTest {
   private val LiveLibrary.shortcuts: ShortcutButtons get() = koin.get()
 

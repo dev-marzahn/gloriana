@@ -18,6 +18,7 @@ import androidx.compose.ui.unit.dp
 import dev.marzahn.gloriana.logic.connection.HeaderDraft
 import dev.marzahn.gloriana.logic.connection.HeaderValueInput
 import dev.marzahn.gloriana.logic.connection.KeyInput
+import dev.marzahn.gloriana.logic.testing.HeavyUi
 import dev.marzahn.gloriana.ui.App
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.destination_settings
@@ -29,6 +30,7 @@ import kotlin.test.assertEquals
 private const val WAIT_MILLIS = 10_000L
 
 @OptIn(ExperimentalTestApi::class)
+@HeavyUi
 class HeaderRowsTest {
   private suspend fun ComposeUiTest.openConnection(library: LiveLibrary, headers: List<HeaderDraft> = emptyList()) {
     library.created("Work", KeyInput.Entered("sk-made-up"), headers)

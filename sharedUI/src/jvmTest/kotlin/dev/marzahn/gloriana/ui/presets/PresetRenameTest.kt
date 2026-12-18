@@ -26,6 +26,7 @@ import androidx.compose.ui.unit.dp
 import dev.marzahn.gloriana.logic.presets.PresetRepository
 import dev.marzahn.gloriana.logic.presets.PresetSummary
 import dev.marzahn.gloriana.logic.presets.StoredPreset
+import dev.marzahn.gloriana.logic.testing.HeavyUi
 import dev.marzahn.gloriana.ui.App
 import dev.marzahn.gloriana.ui.components.DETAIL_HEADER_TAG
 import dev.marzahn.gloriana.ui.navigation.Opening
@@ -95,6 +96,7 @@ class PresetRenameTest {
     assertIs<StoredPreset.Readable>(koin.get<PresetRepository>().preset(id).first()).preset
   }
 
+  @HeavyUi
   @Test
   fun renamingASavedPresetUpdatesTheHeaderEnablesSaveStoresTrimmedAndShowsInTheList() = runComposeUiTest {
     LiveLibrary.use { library ->
@@ -123,6 +125,7 @@ class PresetRenameTest {
     }
   }
 
+  @HeavyUi
   @Test
   fun aBlankNameShowsTheErrorFocusesTheFieldWritesNothingAndClearsWhenEdited() = runComposeUiTest {
     LiveLibrary.use { library ->
@@ -149,6 +152,7 @@ class PresetRenameTest {
     }
   }
 
+  @HeavyUi
   @Test
   fun aNewPresetFromTheDefaultsOpensFocusedAndSelectedAndCanBeRenamedBeforeFirstSave() = runComposeUiTest {
     LiveLibrary.use { library ->
@@ -179,6 +183,7 @@ class PresetRenameTest {
     }
   }
 
+  @HeavyUi
   @Test
   fun savingFromAnEntryChecksEntryFieldsFirstThenPopsBackToShowEmptyPresetName() = runComposeUiTest {
     LiveLibrary.use { library ->
@@ -208,6 +213,7 @@ class PresetRenameTest {
     }
   }
 
+  @HeavyUi
   @Test
   fun savingFromAWrapperPopsBackToShowEmptyPresetName() = runComposeUiTest {
     LiveLibrary.use { library ->
@@ -229,6 +235,7 @@ class PresetRenameTest {
     }
   }
 
+  @HeavyUi
   @Test
   fun aPushedPagePopsWhenTheSessionRecordsANoNameSaveRefusal() = runComposeUiTest {
     LiveLibrary.use { library ->
@@ -265,6 +272,7 @@ class PresetRenameTest {
     }
   }
 
+  @HeavyUi
   @Test
   fun renamingBeforeDismissingImportNotesKeepsTheStoredPresetNameInTheNote() = runComposeUiTest {
     LiveLibrary.use { library ->

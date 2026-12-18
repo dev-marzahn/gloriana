@@ -33,6 +33,7 @@ import dev.marzahn.gloriana.logic.characters.Pronouns
 import dev.marzahn.gloriana.logic.personas.PersonaWritePoint
 import dev.marzahn.gloriana.logic.storage.ChatSetting
 import dev.marzahn.gloriana.logic.storage.UuidV7IdFactory
+import dev.marzahn.gloriana.logic.testing.HeavyUi
 import dev.marzahn.gloriana.ui.App
 import dev.marzahn.gloriana.ui.components.IsSkeleton
 import dev.marzahn.gloriana.ui.components.SKELETON_WAIT_MILLIS
@@ -109,6 +110,7 @@ private const val NAME_FIELD = 0
 private const val DESCRIPTION_FIELD = 1
 
 @OptIn(ExperimentalTestApi::class)
+@HeavyUi
 class PersonaScreensTest {
   private val backInput = BackInput()
 

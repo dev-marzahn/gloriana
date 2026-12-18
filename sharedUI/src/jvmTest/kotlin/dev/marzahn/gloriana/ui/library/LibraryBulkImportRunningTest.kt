@@ -18,6 +18,7 @@ import androidx.compose.ui.unit.dp
 import dev.marzahn.gloriana.logic.bulkimport.DesktopPickedFolder
 import dev.marzahn.gloriana.logic.bulkimport.ListedFolder
 import dev.marzahn.gloriana.logic.bulkimport.PickedFolder
+import dev.marzahn.gloriana.logic.testing.HeavyUi
 import dev.marzahn.gloriana.ui.GlorianaApp
 import dev.marzahn.gloriana.ui.bulkimport.BulkImportCoordinator
 import dev.marzahn.gloriana.ui.files.FolderPicker
@@ -56,6 +57,7 @@ import kotlin.test.Test
 private const val WAIT_MILLIS = 10_000L
 
 @OptIn(ExperimentalTestApi::class, KoinExperimentalAPI::class)
+@HeavyUi
 class LibraryBulkImportRunningTest {
   private fun ComposeUiTest.waitFor(matcher: SemanticsMatcher) {
     waitUntil(timeoutMillis = WAIT_MILLIS) { onAllNodes(matcher).fetchSemanticsNodes().isNotEmpty() }

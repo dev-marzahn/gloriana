@@ -12,6 +12,7 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.dp
+import dev.marzahn.gloriana.logic.testing.HeavyUi
 import dev.marzahn.gloriana.ui.GlorianaApp
 import dev.marzahn.gloriana.ui.navigation.Destination
 import dev.marzahn.gloriana.ui.navigation.EscapeKey
@@ -29,6 +30,7 @@ import kotlin.test.assertEquals
 private const val WAIT_MILLIS = 10_000L
 
 @OptIn(ExperimentalTestApi::class, KoinExperimentalAPI::class)
+@HeavyUi
 class ChatDraftProcessDeathTest {
   private lateinit var navigator: ShellNavigator
 

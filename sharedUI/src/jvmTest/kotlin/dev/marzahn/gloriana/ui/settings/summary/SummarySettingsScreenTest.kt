@@ -28,6 +28,7 @@ import androidx.compose.ui.unit.width
 import dev.marzahn.gloriana.logic.summary.SummaryConnection
 import dev.marzahn.gloriana.logic.summary.SummarySettings
 import dev.marzahn.gloriana.logic.summary.SummarySettingsStore
+import dev.marzahn.gloriana.logic.testing.HeavyUi
 import dev.marzahn.gloriana.ui.App
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.destination_settings
@@ -58,6 +59,7 @@ private const val TOKENS_FIELD = 2
 private const val LAYERS_FIELD = 6
 
 @OptIn(ExperimentalTestApi::class)
+@HeavyUi
 class SummarySettingsScreenTest {
   private suspend fun ComposeUiTest.openSummarySettings(library: LiveLibrary, width: Dp = EXPANDED_WIDTH) {
     setContent { library.Show { Box(Modifier.size(width, WINDOW_HEIGHT)) { App() } } }

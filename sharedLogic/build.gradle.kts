@@ -80,8 +80,7 @@ val generateImportSearchFixtures = tasks.register<GenerateImportSearchFixturesTa
   outputDir.set(generatedImportSearchFixturesDir)
 }
 
-val jvmTestTask = tasks.named<Test>("jvmTest")
-jvmTestTask.configure {
+tasks.withType<Test>().matching { it.name != "archTest" }.configureEach {
   inputs.dir(roomSchemas)
     .withPropertyName("roomSchemas").withPathSensitivity(PathSensitivity.RELATIVE)
   systemProperty("gloriana.roomSchemas", roomSchemas.relativeTo(workingDir).path)
@@ -114,6 +113,10 @@ val archTest = tasks.register<Test>("archTest") {
 }
 
 tasks.named("check") {
+  dependsOn(archTest)
+}
+
+tasks.named("fastCheck") {
   dependsOn(archTest)
 }
 

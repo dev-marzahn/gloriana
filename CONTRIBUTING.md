@@ -21,7 +21,8 @@ backup and data extraction rules): chats and keys stay on the device unless the 
 The version is `gloriana.version` in `gradle.properties`, used by every app. It follows epoch semantic versioning: the
 first number is EPOCH × 100 + MAJOR, then MINOR and PATCH. The first release is `100.1.0` (epoch 1, major 0). The
 version code is first × 10000 + MINOR × 100 + PATCH, so MINOR and PATCH stay below 100. A release is tagged
-`v<version>`; the tag starts `release.yml`, which checks it against `gloriana.version`.
+`v<version>`; the tag starts `release.yml`, which checks it against `gloriana.version` and requires that commit to have
+a passing `nightly.yml` run.
 
 Android builds one APK per ABI (`arm64-v8a`, `armeabi-v7a`, `x86_64`). Each APK's version code is the version code
 times 10 plus its ABI's number (`armeabi-v7a` 1, `arm64-v8a` 2, `x86_64` 3), so every ABI of one release can be
@@ -355,8 +356,12 @@ Android module, and detekt on every module. Warnings are errors in the Kotlin co
   `minSdk` to check and which detekt already covers; on them lint cost more than half its time and found nothing.
 
 Locally, run the narrowest tasks that cover your change first, for example `./gradlew :sharedUI:jvmTest` or
-`./gradlew :desktopApp:detekt`, and `./gradlew check` before you push. The Konsist architecture rules run in
-`:sharedLogic:archTest` (part of `check`) so `:sharedLogic:jvmTest` reruns only on `sharedLogic`'s own inputs.
+`./gradlew :desktopApp:detekt`, and `./gradlew check` before you push. `./gradlew fastCheck` runs the PR tier
+(compile every module for every target, Android lint, detekt, `checkNoHttpLogging`, `:sharedLogic:archTest`,
+`:build-logic:check` and the fast JVM tests); `./gradlew heavyTest` runs only the heavy tier. The Konsist architecture
+rules run in `:sharedLogic:archTest` (part of `check` and `fastCheck`) so `:sharedLogic:jvmTest` reruns only on
+`sharedLogic`'s own inputs.
+
 Set `BUILD_SLOT_CPUS` to the build's CPU budget (defaults to 2 when unset); parallel test forks and PIT threads run at
 half the slot's CPUs (rounding up, so 1 at 2 CPUs, 3 at 5, 4 at 8). Every test and PIT JVM runs with a heap cap from
 the convention plugins.
@@ -373,11 +378,46 @@ The instrumented tests run only locally, with an emulator or device attached (AP
 `./gradlew connectedCheck androidConnectedCheck` runs the app's instrumented tests and the libraries' device tests.
 Run them when your change touches what they cover.
 
+### Test tiers
+
+JVM tests are split into two tiers:
+
+- **Fast tier** (unannotated tests): unit and in-process tests with no browser (JCEF), no Compose UI rendering, no
+  emulator, no Docker, no real network and no `xvfb`.
+- **Heavy tier**: end-to-end (live JCEF), Compose UI, screenshot and any other slow test.
+
+Mark a new heavy test class or function with one annotation from `dev.marzahn.gloriana.logic.testing` naming its kind
+(never a release); tests are grouped by feature through their package (`dev.marzahn.gloriana.ui.<feature>`), so a
+single feature's heavy tests can be selected with `--tests 'dev.marzahn.gloriana.ui.<feature>.*'`:
+
+- `@HeavyE2e` for end-to-end and live-browser tests (live JCEF tests also carry `@Tag(JCEF_LIVE_TAG)` so they run in
+  the isolated `jvmJcefTest` JVM).
+- `@HeavyUi` for Compose UI tests (`runComposeUiTest`, `ImageComposeScene`). Tag at method level when a test class
+  mixes pure unit tests and Compose UI tests.
+- `@HeavyScreenshot` for screenshot capture and pixel-comparison tests.
+- `@HeavySlow` for any other slow test that does not fit the three kinds above.
+
+Each annotation applies the JUnit tag `heavy` and its kind tag (`e2e`, `ui`, `screenshot` or `slow`). `fastTest`
+excludes `heavy` and `jcef-live`; `heavyTest` includes `heavy` and runs `:sharedUI:jvmJcefTest`; `check` runs every
+JVM test in both tiers.
+
 ## CI
 
-CI runs on GitHub Actions in one workflow, `.github/workflows/build.yml`, set up by the shared
-`.github/actions/setup`. On every pull request and every push to `main`, it runs the check, then builds the Android
-app and the desktop app for Linux. Making it required for a merge is a ruleset on `main`, added once the check has run
-on GitHub.
+CI runs on GitHub Actions, set up by the shared `.github/actions/setup`, in four tiers:
+
+| Tier | Workflow | Trigger | Tests run | Publishes |
+| --- | --- | --- | --- | --- |
+| PR | `build.yml` (`build` job) | `pull_request` | Fast tier (`./gradlew fastCheck`, `:androidApp:assembleDebug`, `:desktopApp:createDistributable`, no `xvfb`) | Nothing |
+| Canary | `canary.yml` | Push to `main` | None (builds from the merged commit before the heavy tier runs) | Moving prerelease tag `canary` (Android APKs and desktop installers) |
+| Nightly | `nightly.yml` | Daily schedule (`0 3 * * *`) and `workflow_dispatch` on `main` only (skipped when `main` has not changed since the last nightly run) | Heavy tier (`xvfb-run --auto-servernum ./gradlew heavyTest --continue`) | Moving prerelease tag `nightly` when green; failing tests in the run summary when red |
+| Release | `release.yml` | Tag `v*` | None (checks `gloriana.version` and refuses any commit without a passing `nightly.yml` run) | Versioned GitHub Release (`v<version>`) rebuilt from that commit |
+
+`canary.yml`, `nightly.yml` and `release.yml` share two reusable workflows — `package-apps.yml` (builds the Android
+APKs, desktop installers and `SHA256SUMS`) and `publish-release.yml` (publishes the GitHub Release) — and helper
+scripts in `.github/scripts/` (`read-version.sh`, `nightly-runs.sh`, `junit-report.py`, `publish-release.sh`). Each of
+the three workflows also runs on pull requests that change it, the shared workflows, `.github/scripts/` or the app
+build files, running `.github/scripts/test_ci_scripts.py` in `package-apps.yml` and publishing nothing.
+
+The `build` job in `build.yml` is the required check on `main`. The instrumented (emulator) tests run only locally.
 
 Every third-party action is pinned to a full commit SHA; Dependabot proposes the updates.

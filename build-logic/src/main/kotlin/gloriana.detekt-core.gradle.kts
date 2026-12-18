@@ -12,3 +12,7 @@ detekt {
 dependencies {
   detektPlugins(catalog.library("compose-rules-detekt"))
 }
+
+tasks.named { it == TestTiers.FAST_CHECK_TASK }.configureEach {
+  dependsOn(tasks.named("detekt"))
+}

@@ -19,6 +19,7 @@ import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import dev.marzahn.gloriana.logic.storage.ChatSetting
+import dev.marzahn.gloriana.logic.testing.HeavyUi
 import dev.marzahn.gloriana.ui.App
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.create_persona
@@ -100,6 +101,7 @@ private val Personas = LibraryRows(
 )
 
 @OptIn(ExperimentalTestApi::class)
+@HeavyUi
 class LibraryRowMenusTest {
   private suspend fun ComposeUiTest.openList(library: LiveLibrary, rows: LibraryRows, width: Dp) {
     setContent { library.Show { Box(Modifier.size(width, WINDOW_HEIGHT)) { App() } } }

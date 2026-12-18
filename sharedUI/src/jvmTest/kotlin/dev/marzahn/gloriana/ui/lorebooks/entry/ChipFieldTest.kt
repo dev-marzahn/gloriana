@@ -23,6 +23,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.height
 import androidx.compose.ui.unit.width
+import dev.marzahn.gloriana.logic.testing.HeavyUi
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import dev.marzahn.gloriana.ui.theme.LightLookColors
 import dev.marzahn.gloriana.ui.theme.WidthClass
@@ -38,6 +39,7 @@ private val FillProbe = 2.dp
 private val ReachPastChip = 20.dp
 
 @OptIn(ExperimentalTestApi::class)
+@HeavyUi
 class ChipFieldTest {
   private fun ComposeUiTest.showChips(chips: List<String>) {
     setContent {

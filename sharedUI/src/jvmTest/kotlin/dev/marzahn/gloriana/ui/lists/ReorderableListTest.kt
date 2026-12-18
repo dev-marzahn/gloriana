@@ -33,6 +33,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.marzahn.gloriana.logic.storage.MoveResult
 import dev.marzahn.gloriana.logic.storage.Place
 import dev.marzahn.gloriana.logic.storage.Reordering
+import dev.marzahn.gloriana.logic.testing.HeavyUi
 import dev.marzahn.gloriana.ui.components.EmptyBlock
 import dev.marzahn.gloriana.ui.navigation.Destination
 import dev.marzahn.gloriana.ui.navigation.LocalShellNavigator
@@ -60,6 +61,7 @@ import kotlin.uuid.Uuid
 private const val KIND = "rows"
 
 @OptIn(ExperimentalTestApi::class)
+@HeavyUi
 class ReorderableListTest {
   private object NeverMoves : Reordering {
     override suspend fun move(id: Uuid, to: Place): MoveResult = awaitCancellation()

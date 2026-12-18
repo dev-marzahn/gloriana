@@ -34,6 +34,7 @@ import dev.marzahn.gloriana.logic.presets.PresetImportFailure
 import dev.marzahn.gloriana.logic.presets.PresetRepository
 import dev.marzahn.gloriana.logic.presets.StoredPreset
 import dev.marzahn.gloriana.logic.presets.WrapperPrompt
+import dev.marzahn.gloriana.logic.testing.HeavyUi
 import dev.marzahn.gloriana.ui.App
 import dev.marzahn.gloriana.ui.files.SaveTarget
 import dev.marzahn.gloriana.ui.navigation.QuitRequests
@@ -98,6 +99,7 @@ private const val PROMPTS =
   ]}]"""
 
 @OptIn(ExperimentalTestApi::class)
+@HeavyUi
 class PresetScreensTest {
   private val directory: Path = Files.createTempDirectory("gloriana-presets")
 

@@ -14,6 +14,7 @@ import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.v2.runComposeUiTest
 import dev.marzahn.gloriana.logic.settings.JavaScriptLevel
 import dev.marzahn.gloriana.logic.settings.JavaScriptLevels
+import dev.marzahn.gloriana.logic.testing.HeavyUi
 import dev.marzahn.gloriana.ui.App
 import dev.marzahn.gloriana.ui.rendering.web.JavaScriptGateStatus
 import dev.marzahn.gloriana.ui.resources.Res
@@ -33,6 +34,7 @@ import kotlin.test.assertEquals
 private const val WAIT_MILLIS = 10_000L
 
 @OptIn(ExperimentalTestApi::class)
+@HeavyUi
 class JavaScriptLevelSettingTest {
   private fun ComposeUiTest.waitFor(matcher: SemanticsMatcher) {
     waitUntil(timeoutMillis = WAIT_MILLIS) { onAllNodes(matcher).fetchSemanticsNodes().isNotEmpty() }

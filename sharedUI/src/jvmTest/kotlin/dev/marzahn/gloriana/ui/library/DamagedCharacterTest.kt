@@ -22,6 +22,7 @@ import androidx.room.useWriterConnection
 import dev.marzahn.gloriana.logic.characters.CharacterRepository
 import dev.marzahn.gloriana.logic.chat.ChatRepository
 import dev.marzahn.gloriana.logic.storage.GlorianaDatabase
+import dev.marzahn.gloriana.logic.testing.HeavyUi
 import dev.marzahn.gloriana.ui.GlorianaApp
 import dev.marzahn.gloriana.ui.characters.CharacterRoute
 import dev.marzahn.gloriana.ui.chats.startedChat
@@ -54,6 +55,7 @@ private const val ADA_NOT_DELETED = "Ada wasn't deleted."
 private enum class Opening { Tap, FromPreview }
 
 @OptIn(ExperimentalTestApi::class, KoinExperimentalAPI::class)
+@HeavyUi
 class DamagedCharacterTest {
   private fun ComposeUiTest.showApp(library: LiveLibrary, width: Dp): ShellNavigator {
     lateinit var navigator: ShellNavigator

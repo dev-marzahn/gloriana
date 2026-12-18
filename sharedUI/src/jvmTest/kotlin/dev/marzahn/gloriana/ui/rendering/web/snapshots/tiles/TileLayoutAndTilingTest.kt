@@ -14,6 +14,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
+import dev.marzahn.gloriana.logic.testing.HeavyUi
 import dev.marzahn.gloriana.ui.rendering.pipeline.MessagePipeline
 import dev.marzahn.gloriana.ui.rendering.pipeline.RenderedMessage
 import dev.marzahn.gloriana.ui.rendering.web.live.LiveWebCoordinator
@@ -149,6 +150,7 @@ class TileLayoutAndTilingTest {
     assertNotNull(cache.get(k2, environment))
   }
 
+  @HeavyUi
   @Test
   fun `tall message renders tiles on demand as it scrolls into view`() = runComposeUiTest {
     val totalHeightPx = 6_144

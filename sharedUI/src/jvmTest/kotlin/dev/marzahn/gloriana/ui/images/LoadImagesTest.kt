@@ -20,6 +20,7 @@ import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.dp
 import dev.marzahn.gloriana.logic.characters.CharacterFields
 import dev.marzahn.gloriana.logic.images.ImageLoading
+import dev.marzahn.gloriana.logic.testing.HeavyUi
 import dev.marzahn.gloriana.ui.App
 import dev.marzahn.gloriana.ui.characters.CharacterContent
 import dev.marzahn.gloriana.ui.characters.PageActions
@@ -44,6 +45,7 @@ private const val DOT =
   "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=="
 
 @OptIn(ExperimentalTestApi::class)
+@HeavyUi
 class LoadImagesTest {
   private fun ComposeUiTest.waitFor(matcher: SemanticsMatcher, useUnmergedTree: Boolean = false) {
     waitUntil(timeoutMillis = WAIT_MILLIS) { onAllNodes(matcher, useUnmergedTree).fetchSemanticsNodes().isNotEmpty() }

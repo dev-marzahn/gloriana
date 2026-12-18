@@ -28,6 +28,7 @@ import dev.marzahn.gloriana.logic.chat.NewChat
 import dev.marzahn.gloriana.logic.chat.StartChatResult
 import dev.marzahn.gloriana.logic.storage.GlorianaDatabase
 import dev.marzahn.gloriana.logic.storage.IdFactory
+import dev.marzahn.gloriana.logic.testing.HeavyUi
 import dev.marzahn.gloriana.ui.App
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.chats_filter_any_character
@@ -43,6 +44,7 @@ import kotlin.uuid.Uuid
 private const val WAIT_MILLIS = 10_000L
 
 @OptIn(ExperimentalTestApi::class)
+@HeavyUi
 class ChatsSearchTest {
   private fun Uuid.hexLiteral(): String =
     "X'" + toByteArray().joinToString("") { byte ->

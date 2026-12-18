@@ -11,6 +11,7 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.dp
+import dev.marzahn.gloriana.logic.testing.HeavyUi
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.ic_add_20
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
@@ -24,6 +25,7 @@ private const val ITEM = "Rename"
 private const val PLACEHOLDER = "Pick one"
 
 @OptIn(ExperimentalTestApi::class)
+@HeavyUi
 class GlorianaMenusTest {
   @Test
   fun aMenuIsOutlinedInBorderStrongInLight() = runComposeUiTest { assertOutlined(dark = false) }

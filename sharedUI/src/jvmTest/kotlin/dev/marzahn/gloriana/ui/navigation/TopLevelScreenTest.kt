@@ -45,6 +45,7 @@ import dev.marzahn.gloriana.logic.presets.PresetSummary
 import dev.marzahn.gloriana.logic.regexscripts.storage.ListedRegexSet
 import dev.marzahn.gloriana.logic.regexscripts.storage.RegexSet
 import dev.marzahn.gloriana.logic.storage.UuidV7IdFactory
+import dev.marzahn.gloriana.logic.testing.HeavyUi
 import dev.marzahn.gloriana.ui.characters.ImportState
 import dev.marzahn.gloriana.ui.chats.ChatRow
 import dev.marzahn.gloriana.ui.chats.ChatRowExcerpt
@@ -112,6 +113,7 @@ import kotlin.test.assertTrue
 import kotlin.time.Instant
 
 @OptIn(ExperimentalTestApi::class)
+@HeavyUi
 class TopLevelScreenTest {
   private fun string(resource: StringResource, vararg args: Any): String = runBlocking { getString(resource, *args) }
 

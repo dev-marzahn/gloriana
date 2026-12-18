@@ -50,6 +50,7 @@ import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import dev.marzahn.gloriana.logic.testing.HeavyUi
 import dev.marzahn.gloriana.ui.navigation.LocalScreenInsets
 import dev.marzahn.gloriana.ui.testing.HideCountingKeyboard
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
@@ -74,6 +75,7 @@ private val PanelWidth = 352.dp
 private val PaneWithFractionalSheet = 391.dp
 
 @OptIn(ExperimentalTestApi::class)
+@HeavyUi
 class SidePanelTest {
   private class Panel(open: Boolean = true, available: Boolean = true) {
     var open by mutableStateOf(open)

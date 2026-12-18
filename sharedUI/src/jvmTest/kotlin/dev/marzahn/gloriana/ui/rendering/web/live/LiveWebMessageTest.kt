@@ -38,6 +38,7 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import dev.marzahn.gloriana.logic.debug.RenderingFixtures
 import dev.marzahn.gloriana.logic.settings.JavaScriptLevel
+import dev.marzahn.gloriana.logic.testing.HeavyUi
 import dev.marzahn.gloriana.ui.rendering.blocks.rememberLocalBlockStates
 import dev.marzahn.gloriana.ui.rendering.links.MessageLinkHost
 import dev.marzahn.gloriana.ui.rendering.pipeline.MessagePipeline
@@ -251,6 +252,7 @@ class LiveWebMessageTest {
     discardPool.close()
   }
 
+  @HeavyUi
   @Test
   fun `live host loading failure deactivates back to snapshot`() = runComposeUiTest {
     val loadGate = CompletableDeferred<Boolean>()
@@ -311,6 +313,7 @@ class LiveWebMessageTest {
     onNodeWithText(snapshotFooter).assertExists()
   }
 
+  @HeavyUi
   @Test
   fun `only one message is live at a time and replacing it snapshots the first again`() = runComposeUiTest {
     val renderCounts = ConcurrentHashMap<String, Int>()
@@ -378,6 +381,7 @@ class LiveWebMessageTest {
     onAllNodes(hasText(snapshotFooter)).assertCountEquals(1)
   }
 
+  @HeavyUi
   @Test
   fun `long press on tier 2 snapshot reaches parent bubble gesture detector`() = runComposeUiTest {
     var longPressed = false
@@ -422,6 +426,7 @@ class LiveWebMessageTest {
     assertNull(coordinator.activeToken.value)
   }
 
+  @HeavyUi
   @Test
   fun `scrolling a live message away deactivates it and snapshots it again`() = runComposeUiTest {
     var renderCalls = 0
@@ -527,6 +532,7 @@ class LiveWebMessageTest {
   private fun scriptedFixtureRendered(): RenderedMessage.Rendered =
     renderWeb(RenderingFixtures.byName("javascript").card["data"]!!.jsonObject["first_mes"]!!.jsonPrimitive.content)
 
+  @HeavyUi
   @Test
   fun `scripted fixture requests JS in live view only when level and gate allow it`() = runComposeUiTest {
     val rendered = scriptedFixtureRendered()
@@ -592,6 +598,7 @@ class LiveWebMessageTest {
     assertEquals(gateOffKey, coordinator.activeToken.value?.ownerKey)
   }
 
+  @HeavyUi
   @Test
   fun `run scripts button activates live mode and invokes callback`() = runComposeUiTest {
     val rendered = scriptedFixtureRendered()
@@ -656,6 +663,7 @@ class LiveWebMessageTest {
     onNodeWithText(runningLabel).assertExists()
   }
 
+  @HeavyUi
   @Test
   fun `link tap inside a live message opens the URL prompt`() = runComposeUiTest {
     val targetUrl = "https://example.com/live-path"

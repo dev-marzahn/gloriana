@@ -40,6 +40,7 @@ import dev.marzahn.gloriana.logic.tavo.TavoItemFailure
 import dev.marzahn.gloriana.logic.tavo.TavoItemKind
 import dev.marzahn.gloriana.logic.tavo.TavoSkipReason
 import dev.marzahn.gloriana.logic.tavo.TavoSkippedItem
+import dev.marzahn.gloriana.logic.testing.HeavyUi
 import dev.marzahn.gloriana.ui.App
 import dev.marzahn.gloriana.ui.files.FileChoice
 import dev.marzahn.gloriana.ui.files.FilePicker
@@ -81,6 +82,7 @@ private const val MANY_ROWS = 2_100
 private const val TWO_GIB = 2_147_483_648L
 
 @OptIn(ExperimentalTestApi::class)
+@HeavyUi
 class TavoImportUiTest {
   private fun ComposeUiTest.waitFor(matcher: SemanticsMatcher) {
     waitUntil(timeoutMillis = WAIT_MILLIS) { onAllNodes(matcher).fetchSemanticsNodes().isNotEmpty() }

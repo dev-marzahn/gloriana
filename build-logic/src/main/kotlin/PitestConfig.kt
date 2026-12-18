@@ -44,7 +44,7 @@ internal object PitestConfig {
   )
 
   val excludedGroups: Set<String> = setOf(
-    "jcef-live",
+    TestTiers.JCEF_LIVE_TAG,
   )
 
   fun parseList(raw: String?): Set<String> =

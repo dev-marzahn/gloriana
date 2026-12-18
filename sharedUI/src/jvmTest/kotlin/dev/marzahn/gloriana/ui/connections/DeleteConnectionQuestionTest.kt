@@ -9,6 +9,7 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.dp
 import dev.marzahn.gloriana.logic.connection.SummariesOnDelete
+import dev.marzahn.gloriana.logic.testing.HeavyUi
 import dev.marzahn.gloriana.ui.lists.DeleteImpact
 import dev.marzahn.gloriana.ui.lists.ItemActivity
 import dev.marzahn.gloriana.ui.lists.ItemWork
@@ -31,6 +32,7 @@ private const val WAIT_MILLIS = 10_000L
 private const val CHATS = 3
 
 @OptIn(ExperimentalTestApi::class)
+@HeavyUi
 class DeleteConnectionQuestionTest {
   private fun ComposeUiTest.shows(text: String): Boolean = onAllNodes(hasText(text)).fetchSemanticsNodes().isNotEmpty()
 

@@ -22,6 +22,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.height
 import androidx.compose.ui.unit.width
+import dev.marzahn.gloriana.logic.testing.HeavyUi
 import dev.marzahn.gloriana.ui.characters.waitFor
 import dev.marzahn.gloriana.ui.components.SheetPhoneViewportHeight
 import dev.marzahn.gloriana.ui.components.SheetPhoneWidth
@@ -72,6 +73,7 @@ private val ExpectedButtonHeight = 48.dp
 private val AvatarMatcher = SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Image)
 
 @OptIn(ExperimentalTestApi::class)
+@HeavyUi
 class PreviewSheetTest {
   private val tempDir = Files.createTempDirectory("preview-sheet-avatar")
   private val avatarPath = tempDir.resolve("preview.png").also {

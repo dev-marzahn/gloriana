@@ -28,6 +28,7 @@ import androidx.compose.ui.test.requestFocus
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import dev.marzahn.gloriana.logic.testing.HeavyUi
 import dev.marzahn.gloriana.ui.components.dismissByDrag
 import dev.marzahn.gloriana.logic.characters.CharacterRepository
 import dev.marzahn.gloriana.logic.debug.DebugSetting
@@ -118,6 +119,7 @@ private const val HTML_CHECK_PAGE = "<!DOCTYPE html><html><body>Checking your br
 private val SIGNED_IN = JanitorSessionLookup.SignedIn(JanitorSession("tok", VALID_EXPIRES_AT))
 
 @OptIn(ExperimentalTestApi::class, KoinExperimentalAPI::class)
+@HeavyUi
 class JanitorBrowseScreenTest {
   @Test
   fun createShowsFromJanitorAiAndSignedOutShowsFourListsAndFirstPageEnd() = runComposeUiTest {

@@ -14,6 +14,7 @@ import androidx.compose.ui.unit.dp
 import dev.marzahn.gloriana.logic.personas.Persona
 import dev.marzahn.gloriana.logic.personas.PersonaFields
 import dev.marzahn.gloriana.logic.search.PersonaSort
+import dev.marzahn.gloriana.logic.testing.HeavyUi
 import dev.marzahn.gloriana.ui.folders.LibraryBrowseState
 import dev.marzahn.gloriana.ui.folders.LibraryFilterState
 import dev.marzahn.gloriana.ui.lists.Listing
@@ -32,6 +33,7 @@ import kotlin.test.assertEquals
 import kotlin.uuid.Uuid
 
 @OptIn(ExperimentalTestApi::class)
+@HeavyUi
 class PersonaDefaultMarkTest {
   private fun personaItem(name: String) = PersonaItem(
     persona = Persona(Uuid.random(), PersonaFields(name = name)),

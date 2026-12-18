@@ -55,6 +55,7 @@ import androidx.compose.ui.unit.height
 import dev.marzahn.gloriana.logic.shortcuts.ShortcutButton
 import dev.marzahn.gloriana.logic.shortcuts.ShortcutFields
 import dev.marzahn.gloriana.logic.shortcuts.insertableMacros
+import dev.marzahn.gloriana.logic.testing.HeavyUi
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.composer_hint_send
 import dev.marzahn.gloriana.ui.resources.macro_picker_search
@@ -155,6 +156,7 @@ class ShortcutBarTest {
     )
   }
 
+  @HeavyUi
   @Test
   fun onTouchWithoutKeyHintsTheBarSitsFlushBelowTheFieldAndAboveTheBottomInset() = runComposeUiTest {
     val keyboard = 240.dp
@@ -167,6 +169,7 @@ class ShortcutBarTest {
     assertEquals(48.dp, barBounds.height)
   }
 
+  @HeavyUi
   @Test
   fun onTouchWithKeyHintsTheHintRowSitsFourDpBelowTheFieldAndFourDpAboveTheBar() = runComposeUiTest {
     show(TextFieldState(), width = Phone, sendOnEnter = true)
@@ -180,6 +183,7 @@ class ShortcutBarTest {
     assertEquals(48.dp, barBounds.height)
   }
 
+  @HeavyUi
   @Test
   fun onExpandedWithoutKeyHintsTheBarSitsFourDpBelowTheFieldAndAboveTheBottomInset() = runComposeUiTest {
     val inset = 24.dp
@@ -196,6 +200,7 @@ class ShortcutBarTest {
     assertEquals(8.dp, ViewportHeight - inset - macro.bottom)
   }
 
+  @HeavyUi
   @Test
   fun withKeyHintsTheHintRowSitsFourDpBelowTheFieldAndFourDpAboveTheBar() = runComposeUiTest {
     show(TextFieldState(), width = Desktop, sendOnEnter = true)
@@ -208,6 +213,7 @@ class ShortcutBarTest {
     assertEquals(4.dp, ViewportHeight - barBounds.bottom)
   }
 
+  @HeavyUi
   @Test
   fun aTapWhileTheWindowIsAwayFocusesTheFieldAndShowsTheKeyboardOnceTheWindowIsBack() = runComposeUiTest {
     val draft = TextFieldState("")
@@ -238,6 +244,7 @@ class ShortcutBarTest {
 
   private fun TextFieldState.select(range: TextRange) = edit { selection = range }
 
+  @HeavyUi
   @Test
   fun aTapPutsTheTextAtTheCaretAndTheCaretAfterIt() = runComposeUiTest {
     val draft = TextFieldState("Before after")
@@ -253,6 +260,7 @@ class ShortcutBarTest {
     onNode(hasSetTextAction()).assert(isFocused())
   }
 
+  @HeavyUi
   @Test
   fun aTapReplacesTheSelection() = runComposeUiTest {
     val draft = TextFieldState("Keep drop keep")
@@ -293,6 +301,7 @@ class ShortcutBarTest {
     assertEquals(TextRange(4), midSurrogate.insert("🌙🌟!", TextRange(2), caretIndex = 1))
   }
 
+  @HeavyUi
   @Test
   fun aTapWithACaretOffsetLeavesTheComposerCaretThere() = runComposeUiTest {
     val ooc = ShortcutButton(Uuid.random(), ShortcutFields("OOC", "(OOC: )", caretOffset = 6))
@@ -309,6 +318,7 @@ class ShortcutBarTest {
     onNode(hasSetTextAction()).assert(isFocused())
   }
 
+  @HeavyUi
   @Test
   fun aFieldNeverFocusedTakesTheTextAtItsEnd() = runComposeUiTest {
     val draft = TextFieldState("Kept draft", initialSelection = TextRange(0))
@@ -321,6 +331,7 @@ class ShortcutBarTest {
     assertEquals(TextRange(draft.text.length), draft.selection)
   }
 
+  @HeavyUi
   @Test
   fun aTapNeverSends() = runComposeUiTest {
     val taps = Taps()
@@ -332,6 +343,7 @@ class ShortcutBarTest {
     assertEquals(0, taps.sent)
   }
 
+  @HeavyUi
   @Test
   fun withNoButtonsTheBarOffersToAddShortcuts() = runComposeUiTest {
     val taps = Taps()
@@ -342,6 +354,7 @@ class ShortcutBarTest {
     assertEquals(1, taps.addShortcuts)
   }
 
+  @HeavyUi
   @Test
   fun theHelperListsEveryMacro() = runComposeUiTest {
     show(TextFieldState())
@@ -356,6 +369,7 @@ class ShortcutBarTest {
     }
   }
 
+  @HeavyUi
   @Test
   fun theHelperInsertsThePickedMacroAndCloses() = runComposeUiTest {
     val draft = TextFieldState("Hi ")
@@ -371,6 +385,7 @@ class ShortcutBarTest {
     onNode(hasText("{{char}}")).assertDoesNotExist()
   }
 
+  @HeavyUi
   @Test
   fun anArgumentMacroIsInsertedInItsExampleForm() = runComposeUiTest {
     val draft = TextFieldState()
@@ -384,6 +399,7 @@ class ShortcutBarTest {
     assertEquals("{{roll:1d6}}", draft.text.toString())
   }
 
+  @HeavyUi
   @Test
   fun theMouseWheelScrollsTheBarSideways() = runComposeUiTest {
     val many = List(30) { ShortcutButton(Uuid.random(), ShortcutFields("Button $it", "Text $it")) }
@@ -399,6 +415,7 @@ class ShortcutBarTest {
     assertTrue(onNode(spoken(many.first())).getBoundsInRoot().left < before)
   }
 
+  @HeavyUi
   @Test
   fun atItsStartTheBarFadesOnlyTheEndWhereMoreLies() = runComposeUiTest {
     show(TextFieldState(), shortcuts = many())
@@ -407,6 +424,7 @@ class ShortcutBarTest {
     assertSharp(Edge.Start)
   }
 
+  @HeavyUi
   @Test
   fun scrolledToItsEndTheBarFadesOnlyTheStart() = runComposeUiTest {
     val shortcuts = many()
@@ -419,6 +437,7 @@ class ShortcutBarTest {
     assertSharp(Edge.End)
   }
 
+  @HeavyUi
   @Test
   fun inTheMiddleTheBarFadesBothEdges() = runComposeUiTest {
     val shortcuts = many()
@@ -434,6 +453,7 @@ class ShortcutBarTest {
     assertFaded(Edge.End)
   }
 
+  @HeavyUi
   @Test
   fun rightToLeftScrolledToItsEndTheBarFadesOnlyItsRightEdge() = runComposeUiTest {
     val shortcuts = many()
@@ -446,6 +466,7 @@ class ShortcutBarTest {
     assertSharp(Edge.End)
   }
 
+  @HeavyUi
   @Test
   fun aButtonReachedByKeyboardComesFullyClearOfTheFades() = runComposeUiTest {
     val shortcuts = many()
@@ -459,6 +480,7 @@ class ShortcutBarTest {
     assertClearOfTheFades(target)
   }
 
+  @HeavyUi
   @Test
   fun tabbingAlongTheBarKeepsEachButtonClearOfTheFades() = runComposeUiTest {
     val shortcuts = many()
@@ -474,6 +496,7 @@ class ShortcutBarTest {
     }
   }
 
+  @HeavyUi
   @Test
   fun theLastButtonReachedByKeyboardSitsAtTheEndWithNoFade() = runComposeUiTest {
     val shortcuts = many()
@@ -494,6 +517,7 @@ class ShortcutBarTest {
     assertTrue(buttonBounds.right <= barBounds.right - EdgeFadeWidth, "$buttonBounds under the end fade of $barBounds")
   }
 
+  @HeavyUi
   @Test
   fun aButtonWiderThanTheSpaceBetweenTheFadesLinesUpWithTheStartFade() = runComposeUiTest {
     val wide = List(10) {
@@ -508,6 +532,7 @@ class ShortcutBarTest {
     assertEquals(bar().getBoundsInRoot().left + EdgeFadeWidth, target.getBoundsInRoot().left)
   }
 
+  @HeavyUi
   @Test
   fun withReducedMotionAFadeShowsAtOnce() = runComposeUiTest {
     show(TextFieldState(), shortcuts = many(), reducedMotion = true)

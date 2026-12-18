@@ -50,15 +50,26 @@ sourceSets.main {
   resources.srcDir(writePitestFilterJarPath)
 }
 
+val heavyTestsSource = layout.projectDirectory.file("../logicTesting/src/main/kotlin/dev/marzahn/gloriana/logic/testing/HeavyTests.kt").asFile
+val rootLocalProperties = layout.projectDirectory.file("../local.properties").asFile
+
 tasks.test {
   useJUnitPlatform()
   maxHeapSize = libs.versions.test.max.heap.get()
+  inputs.file(heavyTestsSource).withPropertyName("heavyTestsSource").withPathSensitivity(PathSensitivity.RELATIVE)
   systemProperty("test.kotlin.version", libs.versions.kotlin.get())
   systemProperty("test.kotlinx.serialization.version", libs.versions.kotlinx.serialization.get())
   systemProperty("test.junit.version", libs.versions.junit.get())
   systemProperty("test.pitest.version", libs.versions.pitest.asProvider().get())
   systemProperty("test.pitest.junit5.version", libs.versions.pitest.junit5.get())
   systemProperty("test.max.heap", libs.versions.test.max.heap.get())
+  systemProperty("test.android.compile.sdk", libs.versions.android.compileSdk.get())
+  systemProperty("test.android.min.sdk", libs.versions.android.minSdk.get())
+  systemProperty("test.android.target.sdk", libs.versions.android.targetSdk.get())
+  systemProperty("test.heavy.tests.source", heavyTestsSource.absolutePath)
+  if (rootLocalProperties.isFile) {
+    systemProperty("test.local.properties", rootLocalProperties.absolutePath)
+  }
 }
 
 tasks.check {

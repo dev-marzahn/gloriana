@@ -40,6 +40,7 @@ import dev.marzahn.gloriana.logic.rendering.storage.RenderingTier
 import dev.marzahn.gloriana.logic.rendering.storage.TierOverrideRepository
 import dev.marzahn.gloriana.logic.settings.JavaScriptLevel
 import dev.marzahn.gloriana.logic.settings.JavaScriptLevels
+import dev.marzahn.gloriana.logic.testing.HeavyUi
 import dev.marzahn.gloriana.ui.App
 import dev.marzahn.gloriana.ui.rendering.web.BlockedJavaScriptGate
 import dev.marzahn.gloriana.ui.rendering.web.JavaScriptGate
@@ -195,6 +196,7 @@ class JavaScriptLevelAndOverridesTest {
     assertFalse(runBlocking { throwingGate.isAllowedOrFalse() })
   }
 
+  @HeavyUi
   @Test
   fun eachJavaScriptLevelBehavesAsWrittenOnAJavaScriptFixture() = LiveLibrary.use { library ->
     val renderer = RecordingSnapshotRenderer()
@@ -235,6 +237,7 @@ class JavaScriptLevelAndOverridesTest {
     }
   }
 
+  @HeavyUi
   @Test
   fun failingTheGateKeepsJavaScriptOffEvenWhenSetToEverywhere() = LiveLibrary.use { library ->
     val renderer = RecordingSnapshotRenderer()
@@ -251,6 +254,7 @@ class JavaScriptLevelAndOverridesTest {
     }
   }
 
+  @HeavyUi
   @Test
   fun overridingAMessageThenTheChatRedrawsBothAndTheMessageOverrideWins() = LiveLibrary.use { library ->
     val renderer = RecordingSnapshotRenderer()
@@ -309,6 +313,7 @@ class JavaScriptLevelAndOverridesTest {
     }
   }
 
+  @HeavyUi
   @Test
   fun failingChatOverrideOrScriptsWriteShowsFailureNote() = LiveLibrary.use { library ->
     val renderer = RecordingSnapshotRenderer()
@@ -337,6 +342,7 @@ class JavaScriptLevelAndOverridesTest {
     }
   }
 
+  @HeavyUi
   @Test
   fun chatSettingsPanelLeavesARegexSlotAndShowsDisplayOnDeletedCharacterChats() = runComposeUiTest {
     val activePage = testChatPage(

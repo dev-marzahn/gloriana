@@ -28,6 +28,7 @@ import dev.marzahn.gloriana.logic.lorebook.LorebookEntryFields
 import dev.marzahn.gloriana.logic.lorebook.LorebookRepository
 import dev.marzahn.gloriana.logic.lorebook.LorebookSaveResult
 import dev.marzahn.gloriana.logic.lorebook.LorebookWritePoint
+import dev.marzahn.gloriana.logic.testing.HeavyUi
 import dev.marzahn.gloriana.ui.App
 import dev.marzahn.gloriana.ui.components.SEARCH_FIELD_TEST_TAG
 import dev.marzahn.gloriana.ui.resources.Res
@@ -82,6 +83,7 @@ private val EXPANDED = 1200.dp
 private const val WAIT_MILLIS = 10_000L
 
 @OptIn(ExperimentalTestApi::class)
+@HeavyUi
 class LorebookPageFlowsTest {
   private val backInput = BackInput()
 

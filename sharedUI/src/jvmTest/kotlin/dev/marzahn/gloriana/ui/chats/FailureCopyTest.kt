@@ -6,6 +6,7 @@ import dev.marzahn.gloriana.logic.connection.Connection
 import dev.marzahn.gloriana.logic.connection.api.ModelApiError
 import dev.marzahn.gloriana.logic.generation.ReplyFailure
 import dev.marzahn.gloriana.logic.keys.SealedSecret
+import dev.marzahn.gloriana.logic.testing.HeavyUi
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.reason_host_error_unknown
 import dev.marzahn.gloriana.ui.resources.reason_refused
@@ -30,6 +31,7 @@ private class ShownCopy(val headline: String, val step: String, val opensConnect
 private val TestConnection = testConnection(name = "")
 
 @OptIn(ExperimentalTestApi::class)
+@HeavyUi
 class FailureCopyTest {
   private fun shown(
     failure: ReplyFailure,

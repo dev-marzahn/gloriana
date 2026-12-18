@@ -35,6 +35,7 @@ import androidx.compose.ui.test.requestFocus
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import dev.marzahn.gloriana.logic.testing.HeavyUi
 import dev.marzahn.gloriana.ui.testing.setProgress
 import dev.marzahn.gloriana.ui.testing.sliderNamed
 import dev.marzahn.gloriana.ui.testing.sliderShowing
@@ -51,6 +52,7 @@ private const val TRACK = "track"
 private const val COLOR_TOLERANCE = 0.03f
 
 @OptIn(ExperimentalTestApi::class)
+@HeavyUi
 class GlorianaSliderTest {
   private var value by mutableStateOf<Double?>(null)
   private var width by mutableStateOf(320.dp)

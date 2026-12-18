@@ -16,6 +16,7 @@ import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.isFocused
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.dp
+import dev.marzahn.gloriana.logic.testing.HeavyUi
 import dev.marzahn.gloriana.ui.navigation.Opening
 import dev.marzahn.gloriana.ui.personas.PersonaPageActions
 import dev.marzahn.gloriana.ui.personas.PersonaPageContent
@@ -29,6 +30,7 @@ import kotlin.test.assertTrue
 import kotlin.uuid.Uuid
 
 @OptIn(ExperimentalTestApi::class)
+@HeavyUi
 class FocusOnceWhenNewTest {
   @Test
   fun focusesOnceWhenNewAndSkipsReturnAndSaved() = runComposeUiTest {

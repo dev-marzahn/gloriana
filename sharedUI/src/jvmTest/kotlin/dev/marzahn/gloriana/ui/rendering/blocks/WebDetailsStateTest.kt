@@ -19,6 +19,7 @@ import androidx.compose.ui.unit.dp
 import com.fleeksoft.ksoup.Ksoup
 import dev.marzahn.gloriana.logic.rendering.storage.BlockKind
 import dev.marzahn.gloriana.logic.rendering.storage.BlockStateRepository
+import dev.marzahn.gloriana.logic.testing.HeavyUi
 import dev.marzahn.gloriana.ui.chats.startedChat
 import dev.marzahn.gloriana.ui.rendering.native.NativeBlock
 import dev.marzahn.gloriana.ui.rendering.native.walkNativeTree
@@ -122,6 +123,7 @@ class WebDetailsStateTest {
     assertTrue(liveContractTypes.none { it == BlockStateRepository::class.java })
   }
 
+  @HeavyUi
   @Test
   fun `web tier snapshot opens details in remembered state and live host callbacks change no stored state`() =
     runComposeUiTest {

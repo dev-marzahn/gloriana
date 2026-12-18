@@ -21,6 +21,7 @@ import dev.marzahn.gloriana.logic.settings.LastTabStore
 import dev.marzahn.gloriana.logic.settings.StartTab
 import dev.marzahn.gloriana.logic.settings.StartTabs
 import dev.marzahn.gloriana.logic.settings.Tab
+import dev.marzahn.gloriana.logic.testing.HeavyUi
 import dev.marzahn.gloriana.ui.App
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.model_settings
@@ -37,6 +38,7 @@ import kotlin.test.assertNull
 private const val WAIT_MILLIS = 10_000L
 
 @OptIn(ExperimentalTestApi::class)
+@HeavyUi
 class StartTabTest {
   private fun label(destination: Destination): String = runBlocking { getString(destination.label) }
 

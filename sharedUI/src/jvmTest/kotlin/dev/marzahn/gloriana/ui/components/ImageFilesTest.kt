@@ -6,6 +6,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.v2.runComposeUiTest
+import dev.marzahn.gloriana.logic.testing.HeavyUi
 import java.awt.image.BufferedImage
 import java.io.ByteArrayOutputStream
 import javax.imageio.ImageIO
@@ -16,6 +17,7 @@ import kotlin.test.assertIs
 private const val IMAGE_WAIT_MILLIS = 5_000L
 
 @OptIn(ExperimentalTestApi::class)
+@HeavyUi
 class ImageFilesTest {
   @Test
   fun failedRemoteFetchIsNotCachedAndRetryShowsImage() = runComposeUiTest {

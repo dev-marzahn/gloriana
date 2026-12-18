@@ -26,6 +26,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import dev.marzahn.gloriana.logic.personas.PersonaWritePoint
+import dev.marzahn.gloriana.logic.testing.HeavyUi
 import dev.marzahn.gloriana.ui.App
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.create
@@ -149,6 +150,7 @@ class PersonaReorderTest {
     }
   }
 
+  @HeavyUi
   @Test
   fun reorderShowsOnlyOnceThereAreTwoPersonas() = runComposeUiTest {
     LiveLibrary.use { library ->
@@ -161,6 +163,7 @@ class PersonaReorderTest {
     }
   }
 
+  @HeavyUi
   @Test
   fun reorderModeSwapsCreateForDoneHidesTheAddRowAndOpensNothing() = runComposeUiTest {
     LiveLibrary.use { library ->
@@ -179,6 +182,7 @@ class PersonaReorderTest {
     }
   }
 
+  @HeavyUi
   @Test
   fun moveDownIsSavedAndKeptAfterARestart() = runComposeUiTest {
     LiveLibrary.use { library ->
@@ -194,6 +198,7 @@ class PersonaReorderTest {
     }
   }
 
+  @HeavyUi
   @Test
   fun spaceLiftsDownMovesAndSpaceDropsTheRow() = runComposeUiTest {
     LiveLibrary.use { library ->
@@ -213,6 +218,7 @@ class PersonaReorderTest {
     }
   }
 
+  @HeavyUi
   @Test
   fun everyKeyStepIsAnnounced() = runComposeUiTest {
     LiveLibrary.use { library ->
@@ -256,6 +262,7 @@ class PersonaReorderTest {
     awaitUntil("reordering ends") { shows(reorderLabel()) }
   }
 
+  @HeavyUi
   @Test
   fun backWhileARowIsLiftedPutsItBackThenBackEndsReorderingOnThePage() = runComposeUiTest {
     LiveLibrary.use { library ->
@@ -280,6 +287,7 @@ class PersonaReorderTest {
     }
   }
 
+  @HeavyUi
   @Test
   fun backEndsReordering() = runComposeUiTest {
     LiveLibrary.use { library ->
@@ -293,6 +301,7 @@ class PersonaReorderTest {
     }
   }
 
+  @HeavyUi
   @Test
   fun pickingTheLibraryAgainEndsReordering() = runComposeUiTest {
     LiveLibrary.use { library ->
@@ -306,6 +315,7 @@ class PersonaReorderTest {
     }
   }
 
+  @HeavyUi
   @Test
   fun switchingTheKindEndsReordering() = runComposeUiTest {
     LiveLibrary.use { library ->
@@ -321,6 +331,7 @@ class PersonaReorderTest {
     }
   }
 
+  @HeavyUi
   @Test
   fun draggingTheHandleMovesTheRow() = runComposeUiTest {
     LiveLibrary.use { library ->
@@ -341,6 +352,7 @@ class PersonaReorderTest {
     }
   }
 
+  @HeavyUi
   @Test
   fun longPressingAPersonaRowAndDraggingMovesIt() = runComposeUiTest {
     LiveLibrary.use { library ->
@@ -362,6 +374,7 @@ class PersonaReorderTest {
     }
   }
 
+  @HeavyUi
   @Test
   fun swipingAPersonaRowInReorderModeScrollsALongList() = runComposeUiTest {
     LiveLibrary.use { library ->
@@ -386,6 +399,7 @@ class PersonaReorderTest {
     }
   }
 
+  @HeavyUi
   @Test
   fun aMoveThatFailsPutsTheSavedOrderBackAndSaysSo() = runComposeUiTest {
     LiveLibrary.use { library ->
@@ -404,6 +418,7 @@ class PersonaReorderTest {
     }
   }
 
+  @HeavyUi
   @Test
   fun aMoveRefusedForStorageSaysThereIsNotEnoughStorage() = runComposeUiTest {
     LiveLibrary.use { library ->

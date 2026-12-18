@@ -38,6 +38,7 @@ import dev.marzahn.gloriana.logic.folders.ItemFolderResult
 import dev.marzahn.gloriana.logic.library.LibraryItemKind
 import dev.marzahn.gloriana.logic.storage.IdFactory
 import dev.marzahn.gloriana.logic.tags.TagRepository
+import dev.marzahn.gloriana.logic.testing.HeavyUi
 import dev.marzahn.gloriana.ui.GlorianaApp
 import dev.marzahn.gloriana.ui.folders.LibraryFolderController
 import dev.marzahn.gloriana.ui.folders.MoveToFolderPicker
@@ -89,6 +90,7 @@ class CharacterPageTagsTest {
     }
   }
 
+  @HeavyUi
   @Test
   fun characterPageEditsTagsReusesExistingCaseAndRemovesChip() = LiveLibrary.use { library ->
     runComposeUiTest {
@@ -141,6 +143,7 @@ class CharacterPageTagsTest {
     }
   }
 
+  @HeavyUi
   @Test
   fun newCharacterPlacedInFolderStaysAtTopLevelAfterMoveAndRecomposition() = LiveLibrary.use { library ->
     runComposeUiTest {
@@ -221,6 +224,7 @@ class CharacterPageTagsTest {
     }
   }
 
+  @HeavyUi
   @Test
   fun pickingExistingFolderInMoveToFolderPickerReportsFolderNameInSnackbar() = LiveLibrary.use { library ->
     val folders = library.koin.get<FolderRepository>()

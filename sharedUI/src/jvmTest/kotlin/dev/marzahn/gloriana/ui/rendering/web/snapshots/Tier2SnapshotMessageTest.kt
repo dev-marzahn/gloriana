@@ -19,6 +19,7 @@ import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import dev.marzahn.gloriana.logic.images.ImageLoading
+import dev.marzahn.gloriana.logic.testing.HeavyUi
 import dev.marzahn.gloriana.ui.chats.MessageBody
 import dev.marzahn.gloriana.ui.rendering.pipeline.MessagePipeline
 import dev.marzahn.gloriana.ui.rendering.pipeline.RenderedMessage
@@ -39,6 +40,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertIs
 
 @OptIn(ExperimentalTestApi::class)
+@HeavyUi
 class Tier2SnapshotMessageTest {
   private val webFixture = "<style>.card{display:grid;}</style><div class=\"card\">Harbour</div>"
   private val scriptFixture = "<div id=\"p\">Signal</div><script>document.getElementById('p').textContent='1';</script>"

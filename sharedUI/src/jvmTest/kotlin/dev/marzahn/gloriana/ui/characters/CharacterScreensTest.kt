@@ -45,6 +45,7 @@ import dev.marzahn.gloriana.logic.characters.KeptCardFields
 import dev.marzahn.gloriana.logic.characters.Pronouns
 import dev.marzahn.gloriana.logic.files.ExportFailure
 import dev.marzahn.gloriana.logic.files.ExportProblem
+import dev.marzahn.gloriana.logic.testing.HeavyUi
 import dev.marzahn.gloriana.ui.files.ExportState
 import dev.marzahn.gloriana.ui.library.CharacterTile
 import dev.marzahn.gloriana.ui.lists.DeleteImpact
@@ -115,6 +116,7 @@ import kotlin.test.assertTrue
 private const val PRIMARY_START = "primary start"
 
 @OptIn(ExperimentalTestApi::class)
+@HeavyUi
 class CharacterScreensTest {
   private val phone = 400.dp
   private val desktop = 1100.dp
