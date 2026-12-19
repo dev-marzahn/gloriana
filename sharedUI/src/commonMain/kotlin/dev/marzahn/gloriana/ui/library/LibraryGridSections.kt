@@ -18,6 +18,7 @@ import dev.marzahn.gloriana.ui.components.InfoBox
 import dev.marzahn.gloriana.ui.components.ListDensity
 import dev.marzahn.gloriana.ui.components.RetryNote
 import dev.marzahn.gloriana.ui.components.SearchField
+import dev.marzahn.gloriana.ui.components.gridMotion
 import dev.marzahn.gloriana.ui.folders.EmptyFolderText
 import dev.marzahn.gloriana.ui.folders.FilterRowActions
 import dev.marzahn.gloriana.ui.folders.FilterRowState
@@ -177,7 +178,7 @@ private fun LazyGridScope.searchGridContent(
           selected = tile.id == selected,
           metrics = metrics,
           onClick = { actions.onTile(tile.id) },
-          modifier = Modifier.animateItem(),
+          modifier = gridMotion(),
           searchQuery = state.filters.searchText,
         )
       } else {
@@ -210,11 +211,11 @@ private fun LazyGridScope.browseGridContent(
   }
   state.bulk.runningTile?.let { tile ->
     item(key = "bulk-running") {
-      BulkRunningTileView(tile, metrics, actions.onOpenBulkImport, Modifier.animateItem(fadeOutSpec = null))
+      BulkRunningTileView(tile, metrics, actions.onOpenBulkImport, gridMotion(fadesOut = false))
     }
   }
   items(state.imports.running, key = { "running-${it.key}" }) { file ->
-    RunningTileView(file, metrics, actions.onAnswerNow, Modifier.animateItem(fadeOutSpec = null))
+    RunningTileView(file, metrics, actions.onAnswerNow, gridMotion(fadesOut = false))
   }
   items(state.folders, key = { "folder-${it.folder.id}" }) { folderTile ->
     FolderTileView(
@@ -226,11 +227,11 @@ private fun LazyGridScope.browseGridContent(
       onRename = actions.onRenameFolder,
       onMove = actions.onMoveFolder,
       onDelete = actions.onDeleteFolder,
-      modifier = Modifier.animateItem(),
+      modifier = gridMotion(),
     )
   }
   items(state.tiles, key = { it.id.toString() }) { tile ->
-    CharacterTileView(tile, tile.id == selected, metrics, { actions.onTile(tile.id) }, Modifier.animateItem())
+    CharacterTileView(tile, tile.id == selected, metrics, { actions.onTile(tile.id) }, gridMotion())
   }
   val openFolder = state.openFolder
   val folderEmpty = openFolder != null && state.folders.isEmpty() && state.tiles.isEmpty()
@@ -238,6 +239,6 @@ private fun LazyGridScope.browseGridContent(
     wide("folder-empty") { EmptyFolderText(Res.string.folder_empty_characters, openFolder.name) }
   }
   if (state.tiles.isNotEmpty() || state.folders.isNotEmpty() || openFolder != null) {
-    item(key = "create") { CreateTile(actions.onCreate, Modifier.animateItem()) }
+    item(key = "create") { CreateTile(actions.onCreate, gridMotion()) }
   }
 }

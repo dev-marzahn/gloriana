@@ -213,7 +213,7 @@ private fun ImportProgressSection(
   val spacing = GlorianaTheme.spacing
   val colors = GlorianaTheme.colors
   val fraction = if (total > 0) (done.toFloat() / total.toFloat()).coerceIn(0f, 1f) else 0f
-  val animatedFraction by animateFloatAsState(fraction, GlorianaTheme.motion.standard.tween())
+  val animatedFraction by animateFloatAsState(fraction, GlorianaTheme.motion.spatial.fast.specWithoutOvershoot())
   val barLabel = stringResource(Res.string.import_progress_label)
   Column(verticalArrangement = Arrangement.spacedBy(spacing.s16)) {
     Column(verticalArrangement = Arrangement.spacedBy(spacing.s8)) {

@@ -20,8 +20,8 @@ import androidx.compose.ui.node.DelegatableNode
 import androidx.compose.ui.node.DrawModifierNode
 import androidx.compose.ui.node.currentValueOf
 import androidx.compose.ui.node.invalidateDraw
-import androidx.compose.ui.unit.dp
 import androidx.compose.animation.core.snap
+import dev.marzahn.elizabeth.ElizabethTokens
 import dev.marzahn.gloriana.ui.theme.GlorianaIndication.Feedback
 import kotlinx.coroutines.launch
 
@@ -39,8 +39,8 @@ data class GlorianaIndication(val shape: Shape, val feedback: Feedback = Feedbac
 fun Modifier.focusRing(interactionSource: InteractionSource, shape: Shape): Modifier =
   indication(interactionSource, GlorianaIndication(shape, Feedback.FocusOnly))
 
-private val RingGap = 2.dp
-private val RingWidth = 2.dp
+private val RingGap = ElizabethTokens.focusOffset
+private val RingWidth = ElizabethTokens.focusWidth
 
 private class IndicationNode(
   private val interactionSource: InteractionSource,
@@ -62,7 +62,7 @@ private class IndicationNode(
           if (feedback.drawsFocusRing) recordFocus(interaction)
         } else if (feedback.hoverFill != null) {
           recordFill(interaction)
-          val spec = if (look.reducedMotion) snap() else look.tokens.motion.standard.tween<Float>()
+          val spec = if (look.reducedMotion) snap() else look.tokens.motion.fade { fast }
           launch { hovered.animateTo(if (hovers.isEmpty()) 0f else 1f, spec) }
           launch { pressed.animateTo(if (presses.isEmpty()) 0f else 1f, spec) }
         }

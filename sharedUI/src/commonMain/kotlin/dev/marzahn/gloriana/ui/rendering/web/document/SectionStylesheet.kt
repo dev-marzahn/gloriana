@@ -27,7 +27,7 @@ data class SectionLook(
       hoverArgb = colors.surface3.toArgb(),
       mutedArgb = colors.textMuted.toArgb(),
       summary = CssType.of(type.message, density),
-      detail = CssType.of(type.messageDetail, density),
+      detail = CssType.of(type.readingSmall, density),
     )
   }
 }

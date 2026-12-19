@@ -17,7 +17,7 @@ import androidx.compose.ui.unit.Dp
 @Immutable
 class Look(val tokens: LookTokens, val dark: Boolean, val widthClass: WidthClass, val reducedMotion: Boolean) {
   val set: LookSet = tokens.forMode(dark)
-  val shapes = LookShapes(tokens.baseRadius)
+  val shapes = LookShapes(tokens.baseRadius, tokens.pressedRadii)
   val type = lookType(tokens.fonts, widthClass)
 }
 

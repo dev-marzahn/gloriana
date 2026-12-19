@@ -39,7 +39,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import dev.marzahn.gloriana.ui.theme.GlorianaIndication
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
-import dev.marzahn.gloriana.ui.theme.MotionToken
+import dev.marzahn.gloriana.ui.theme.LookMotion
 import dev.marzahn.gloriana.ui.theme.disabledUnless
 import dev.marzahn.gloriana.ui.theme.lookShadow
 import kotlinx.coroutines.coroutineScope
@@ -56,7 +56,7 @@ private val NeighbourPeek = 32.dp
 private val DrawnTop = HorizontalAlignmentLine(::minOf)
 private val DrawnBottom = HorizontalAlignmentLine(::maxOf)
 
-class Segment<T>(val value: T, val label: String, val enabled: Boolean = true)
+class Segment<T>(val value: T, val label: String, val enabled: Boolean = true, val count: SegmentCount? = null)
 
 enum class SegmentWidth { Scrolling, Filling, FillingWhereItFits }
 
@@ -162,15 +162,15 @@ private class PillMotion<T>(
     selected: T,
     selectedIndex: Int,
     snapshot: TrackSnapshot,
-    spec: AnimationSpec<Float>,
+    motion: LookMotion,
     scrollDriver: TrackScrollDriver,
   ) {
     val span = snapshot.spans[selectedIndex]
     shown = PillState.Placed(selected)
     coroutineScope {
-      launch { left.animateTo(span.start.toFloat(), spec) }
-      launch { width.animateTo(span.width.toFloat(), spec) }
-      launch { scrollDriver.animateTo(snapshot, selectedIndex, spec) }
+      launch { left.animateTo(span.start.toFloat(), motion.spatial.fast.spec()) }
+      launch { width.animateTo(span.width.toFloat(), motion.spatial.fast.spec()) }
+      launch { scrollDriver.animateTo(snapshot, selectedIndex, motion.spatial.default.specWithoutOvershoot()) }
     }
   }
 
@@ -179,7 +179,7 @@ private class PillMotion<T>(
     selectedIndex: Int,
     snapshot: TrackSnapshot,
     scrollDriver: TrackScrollDriver,
-    emphasized: MotionToken,
+    motion: LookMotion,
     reducedMotion: Boolean,
   ) {
     val previous = shown
@@ -188,7 +188,7 @@ private class PillMotion<T>(
         snapTo(selected, snapshot.spans[selectedIndex])
         scrollDriver.snapTo(snapshot, selectedIndex)
       }
-      else -> slideTo(selected, selectedIndex, snapshot, emphasized.tween(), scrollDriver)
+      else -> slideTo(selected, selectedIndex, snapshot, motion, scrollDriver)
     }
   }
 }
@@ -236,10 +236,10 @@ private class TrackState<T> {
     selectedIndex: Int,
     snapshot: TrackSnapshot,
     scrollDriver: TrackScrollDriver,
-    emphasized: MotionToken,
+    motion: LookMotion,
     reducedMotion: Boolean,
   ) {
-    pill.sync(selected, selectedIndex, snapshot, scrollDriver, emphasized, reducedMotion)
+    pill.sync(selected, selectedIndex, snapshot, scrollDriver, motion, reducedMotion)
   }
 }
 
@@ -343,13 +343,13 @@ private fun <T> SyncPillAndScroll(
   state: TrackState<T>,
   scrollDriver: TrackScrollDriver,
 ) {
-  val emphasized = GlorianaTheme.motion.emphasized
+  val motion = GlorianaTheme.motion
   val reducedMotion = GlorianaTheme.reducedMotion
   LaunchedEffect(selected, selectedIndex, segmentCount, scrollDriver, reducedMotion) {
     if (selectedIndex !in 0 until segmentCount) return@LaunchedEffect
     state.snapshots.filterNotNull().collectLatest { snapshot ->
       if (snapshot.spans.size != segmentCount) return@collectLatest
-      state.sync(selected, selectedIndex, snapshot, scrollDriver, emphasized, reducedMotion)
+      state.sync(selected, selectedIndex, snapshot, scrollDriver, motion, reducedMotion)
     }
   }
 }
@@ -512,7 +512,7 @@ private fun SegmentView(
   val targetColor = (if (chosen) colors.text else colors.textMuted).disabledUnless(enabled)
   val textColor by animateColorAsState(
     targetValue = targetColor,
-    animationSpec = if (GlorianaTheme.reducedMotion) snap() else GlorianaTheme.motion.standard.tween(),
+    animationSpec = if (GlorianaTheme.reducedMotion) snap() else GlorianaTheme.motion.effects.fast.spec(),
     label = "segment-label-color",
   )
   Box(
@@ -544,12 +544,7 @@ private fun SegmentView(
         },
       contentAlignment = Alignment.Center,
     ) {
-      Text(
-        segment.label,
-        style = GlorianaTheme.type.material.labelLarge,
-        color = textColor,
-        maxLines = 1,
-      )
+      SegmentLabel(segment, textColor, enabled)
     }
   }
 }

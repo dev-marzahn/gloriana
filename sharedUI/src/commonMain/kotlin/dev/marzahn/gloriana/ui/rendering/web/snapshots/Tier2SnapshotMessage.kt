@@ -44,8 +44,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.isSpecified
-import androidx.compose.ui.unit.sp
+import androidx.compose.ui.unit.takeOrElse
 import dev.marzahn.gloriana.ui.rendering.blocks.indexWebDetails
 import dev.marzahn.gloriana.ui.rendering.web.live.LiveSections
 import dev.marzahn.gloriana.ui.resources.details_summary
@@ -79,7 +78,6 @@ import org.koin.compose.koinInject
 
 private val DefaultPlaceholderHeight = 120.dp
 private val ErrorIconSize = 16.dp
-private val FallbackFontSize = 16.sp
 private const val NANOS_PER_MILLI = 1_000_000L
 
 private sealed interface SnapshotUiState {
@@ -116,7 +114,7 @@ fun Tier2SnapshotMessage(
   val density = LocalDensity.current
   val colors = GlorianaTheme.colors
   val dark = GlorianaTheme.dark
-  val fontSize = if (style.fontSize.isSpecified) style.fontSize else FallbackFontSize
+  val fontSize = style.fontSize.takeOrElse { GlorianaTheme.type.message.fontSize }
   val fontSizeCssPx = with(density) { fontSize.toPx() } / density.density
   val theme = SnapshotTheme(
     dark = dark,
@@ -230,7 +228,7 @@ private fun SnapshotContent(
   val liveWiring = LiveWebSessionWiring(token, liveCoordinator, liveHost)
   GoLiveOnceScriptsRun(liveWiring, state.activationStage(jsRequested, scriptStatus))
   val followsTap = (state as? SnapshotUiState.Ready)?.height == HeightChange.FollowsTap
-  val spec = GlorianaTheme.motion.spatial<Int>().takeIf { followsTap && !GlorianaTheme.reducedMotion }
+  val spec = GlorianaTheme.motion.spatial.default.spec<Int>().takeIf { followsTap && !GlorianaTheme.reducedMotion }
   val anchor = if (followsTap) rowAnchor else SectionCloseAnchor.Unanchored
   val frame = if (isLive) modifier else modifier.followHeight(spec, anchor)
   Box(frame) {
@@ -341,7 +339,7 @@ private fun SnapshotCrossFade(
       val swap = when {
         to < from -> EnterTransition.None togetherWith fadeOut(snap(delayMillis = followMillis(heightSpec, from, to)))
         reducedMotion -> EnterTransition.None togetherWith fadeOut(snap())
-        else -> fadeIn(motion.effects()) togetherWith fadeOut(motion.effects())
+        else -> fadeIn(motion.fade { default }) togetherWith fadeOut(motion.fade { default })
       }
       swap using SizeTransform(clip = false) { _, _ -> snap() }
     },

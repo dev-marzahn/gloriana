@@ -6,6 +6,7 @@ import androidx.compose.foundation.gestures.scrollable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -83,12 +84,12 @@ internal fun TitleActions(
         onNewFolder?.let { NewFolderButton(it, iconSize) }
       }
     }
-    create?.let { CreateButton(it, size, if (hasIcons && !dense) spacing.s8 else 0.dp) }
+    create?.let { CreateButton(it, size, if (hasIcons && !dense) PaddingValues(start = spacing.s8) else null) }
   }
 }
 
 @Composable
-private fun CreateButton(create: TitleCreate, size: ButtonSize, targetStartPadding: Dp) {
+private fun CreateButton(create: TitleCreate, size: ButtonSize, targetPadding: PaddingValues?) {
   val description = stringResource(create.description)
   GlorianaTooltip(description) {
     GlorianaButton(
@@ -97,7 +98,7 @@ private fun CreateButton(create: TitleCreate, size: ButtonSize, targetStartPaddi
       icon = Res.drawable.ic_add_20,
       size = size,
       spokenLabel = description,
-      targetStartPadding = targetStartPadding,
+      targetPadding = targetPadding,
     )
   }
 }

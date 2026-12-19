@@ -3,8 +3,6 @@ package dev.marzahn.gloriana.ui.contextlog
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -52,6 +50,8 @@ import dev.marzahn.gloriana.ui.resources.log_row_spoken
 import dev.marzahn.gloriana.ui.resources.log_row_spoken_with_ejs_error
 import dev.marzahn.gloriana.ui.resources.log_unfold_all
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
+import dev.marzahn.gloriana.ui.theme.collapseOut
+import dev.marzahn.gloriana.ui.theme.expandIn
 import dev.marzahn.gloriana.ui.theme.withTabularFigures
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
@@ -166,11 +166,11 @@ private fun EjsErrorLine(text: String) {
 @Composable
 private fun Unfolded(shown: Boolean, content: @Composable () -> Unit) {
   val reduced = GlorianaTheme.reducedMotion
-  val motion = GlorianaTheme.motion.standard
+  val motion = GlorianaTheme.motion
   AnimatedVisibility(
     shown,
-    enter = if (reduced) EnterTransition.None else expandVertically(motion.tween()),
-    exit = if (reduced) ExitTransition.None else shrinkVertically(motion.tween()),
+    enter = if (reduced) EnterTransition.None else motion.expandIn(),
+    exit = if (reduced) ExitTransition.None else motion.collapseOut(),
   ) { content() }
 }
 

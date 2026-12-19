@@ -21,7 +21,7 @@ fun testSnapshotTheme(dark: Boolean, linkColorArgb: Int): SnapshotTheme {
     linkColorArgb = linkColorArgb,
     sections = SectionLook.of(
       colors = colors,
-      type = lookType(LookFonts(FontFamily.Serif, FontFamily.SansSerif), WidthClass.of(PhoneWidth)),
+      type = lookType(LookFonts(FontFamily.Serif, FontFamily.SansSerif, FontFamily.Monospace), WidthClass.of(PhoneWidth)),
       density = Density(density = 1f, fontScale = 1f),
     ),
     highlights = HighlightLook.of(

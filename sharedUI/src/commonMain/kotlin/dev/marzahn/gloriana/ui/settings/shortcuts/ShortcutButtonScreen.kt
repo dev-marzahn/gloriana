@@ -153,9 +153,23 @@ internal fun ShortcutPageContent(
   DetailPage(
     back = PageBack(stringResource(Res.string.shortcut_buttons), actions.onBack),
     modifier = modifier,
-    header = shown?.let { page -> { Header(page, actions.onIntent) } },
+    header = shown?.let { page -> { Header(page) } },
+    headerActions = shown?.let { page ->
+      {
+        if (page.stored != null) {
+          GlorianaMoreMenu(
+            stringResource(Res.string.more_for, page.savedLabel),
+            listOf(
+              deleteMenuItem(DefaultDeletion.Allowed, isDefault = false) {
+                actions.onIntent(ShortcutIntent.AskToDelete)
+              },
+            ),
+          )
+        }
+      }
+    },
     pinnedActions = shown?.let { page ->
-      PinnedActions(noticeKey = ShortcutNoticeKey.shownOn(page)) {
+      PinnedActions(ShortcutNoticeKey.shownOn(page)) {
         SaveButton(page.session.isSaving, page.canSave, { actions.onIntent(ShortcutIntent.Save) })
       }
     },
@@ -186,7 +200,7 @@ private data class ShortcutNoticeKey(
 }
 
 @Composable
-private fun Header(page: ShortcutPageState.Shown, onIntent: (ShortcutIntent) -> Unit) {
+private fun Header(page: ShortcutPageState.Shown) {
   DetailHeader(
     icon = Res.drawable.ic_smart_button,
     name = PageName.of(page.savedLabel, stringResource(Res.string.new_shortcut_button)),
@@ -196,14 +210,6 @@ private fun Header(page: ShortcutPageState.Shown, onIntent: (ShortcutIntent) -> 
           stringResource(Res.string.not_saved_yet),
           style = GlorianaTheme.type.material.bodyMedium,
           color = GlorianaTheme.colors.textMuted,
-        )
-      }
-    },
-    actions = {
-      if (page.stored != null) {
-        GlorianaMoreMenu(
-          stringResource(Res.string.more_for, page.savedLabel),
-          listOf(deleteMenuItem(DefaultDeletion.Allowed, isDefault = false) { onIntent(ShortcutIntent.AskToDelete) }),
         )
       }
     },

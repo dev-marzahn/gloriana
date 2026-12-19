@@ -109,7 +109,7 @@ fun <T> ReorderableColumn(
     list,
     rows.map(identity.id),
     rows.associate { identity.id(it) to identity.name(it) },
-    GlorianaTheme.motion.standard.tween(),
+    GlorianaTheme.motion.spatial.default.spec(),
   )
   FollowArrangedOrder(order)
   LaunchedEffect(list, rows.size) { list.rowsListed(rows.size) }

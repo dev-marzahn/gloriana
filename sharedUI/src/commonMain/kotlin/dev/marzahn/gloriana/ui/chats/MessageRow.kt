@@ -99,8 +99,8 @@ internal fun MessageRow(message: ShownMessage, context: BubbleContext, modifier:
   ) {
     AnimatedVisibility(
       selection != null,
-      enter = expandHorizontally(GlorianaTheme.motion.standard.tween()),
-      exit = shrinkHorizontally(GlorianaTheme.motion.standard.tween()),
+      enter = expandHorizontally(GlorianaTheme.motion.spatial.default.spec()),
+      exit = shrinkHorizontally(GlorianaTheme.motion.spatial.default.spec()),
     ) {
       SelectionMark(selected)
     }

@@ -3,7 +3,6 @@ package dev.marzahn.gloriana.detekt
 import org.jetbrains.kotlin.lexer.KtTokens
 import org.jetbrains.kotlin.psi.KtBinaryExpression
 import org.jetbrains.kotlin.psi.KtCallExpression
-import org.jetbrains.kotlin.psi.KtDotQualifiedExpression
 import org.jetbrains.kotlin.psi.KtExpression
 import org.jetbrains.kotlin.psi.KtNameReferenceExpression
 import org.jetbrains.kotlin.psi.KtQualifiedExpression
@@ -54,14 +53,6 @@ internal fun KtBinaryExpression.assignsContentDescription(): Boolean {
 }
 
 private fun KtCallExpression.uiTextFunction(): UiTextFunction? {
-  val function = uiTextFunctions[calleeExpression?.text] ?: return null
-  val receiver = (parent as? KtQualifiedExpression)?.takeIf { it.selectorExpression == this }?.receiverExpression
-  val callsTheFunctionItself = receiver == null || receiver.isPackagePath()
-  return function.takeIf { it.shape == CallShape.OnAnyReceiver || callsTheFunctionItself }
-}
-
-private fun KtExpression.isPackagePath(): Boolean = when (this) {
-  is KtNameReferenceExpression -> getReferencedName().first().isLowerCase()
-  is KtDotQualifiedExpression -> receiverExpression.isPackagePath() && selectorExpression?.isPackagePath() == true
-  else -> false
+  val function = uiTextFunctions[calleeName()] ?: return null
+  return function.takeIf { it.shape == CallShape.OnAnyReceiver || isTopLevelCall() }
 }

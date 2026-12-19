@@ -20,6 +20,8 @@ jobs:
       BUILD_SLOT_CPUS: 4
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - name: Compare tokens and fonts with the pinned Elizabeth Design release
+        run: bash build-logic/elizabeth.sh
       - uses: ./.github/actions/setup
       - name: Check
         run: ./gradlew fastCheck

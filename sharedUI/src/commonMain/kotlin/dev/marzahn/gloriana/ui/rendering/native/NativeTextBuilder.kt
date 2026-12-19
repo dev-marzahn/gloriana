@@ -89,6 +89,7 @@ internal data class NativeTextConfig(
   val taskDone: String,
   val taskNotDone: String,
   val onLinkClick: (String) -> Unit,
+  val mono: FontFamily,
   val appendCursor: Boolean = false,
 )
 
@@ -182,7 +183,7 @@ private class NativeAnnotatedBuilder(
     val start = out.length
     out.withStyle(
       SpanStyle(
-        fontFamily = FontFamily.Monospace,
+        fontFamily = config.mono,
         fontSize = CODE_EM.em,
         fontStyle = FontStyle.Normal,
       ),
@@ -284,7 +285,9 @@ internal fun NativeRichText(
   val opensInBrowser = stringResource(Res.string.opens_in_browser)
   val taskDone = stringResource(Res.string.task_done)
   val taskNotDone = stringResource(Res.string.task_not_done)
+  val mono = GlorianaTheme.fonts.mono
   val built = remember(
+    mono,
     inlines,
     colors,
     surface,
@@ -299,6 +302,7 @@ internal fun NativeRichText(
     buildNativeText(
       inlines,
       NativeTextConfig(
+        mono = mono,
         colors = colors,
         surface = surface,
         baseColor = color,

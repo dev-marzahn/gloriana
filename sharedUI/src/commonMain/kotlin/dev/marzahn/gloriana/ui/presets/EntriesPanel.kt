@@ -6,11 +6,6 @@ import androidx.compose.animation.animateBounds
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.AnimationSpec
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.scrollBy
@@ -84,6 +79,8 @@ import dev.marzahn.gloriana.ui.resources.moved_entry
 import dev.marzahn.gloriana.ui.resources.moved_entry_no_group
 import dev.marzahn.gloriana.ui.resources.moved_group
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
+import dev.marzahn.gloriana.ui.theme.collapseOut
+import dev.marzahn.gloriana.ui.theme.expandIn
 import dev.marzahn.gloriana.ui.theme.lookShadow
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
@@ -284,8 +281,8 @@ private fun AnimatedRow(hidden: Boolean, content: @Composable () -> Unit) {
   val motion = GlorianaTheme.motion
   AnimatedVisibility(
     !hidden,
-    enter = fadeIn(motion.enter.tween()) + expandVertically(motion.enter.tween()),
-    exit = fadeOut(motion.exit.tween()) + shrinkVertically(motion.exit.tween()),
+    enter = motion.expandIn(),
+    exit = motion.collapseOut(),
   ) { content() }
 }
 
@@ -295,7 +292,7 @@ private fun LookaheadScope.PanelRow(row: PresetRow, owner: PresetGroup?, state: 
   val drag = state.drag
   val motion = GlorianaTheme.motion
   val lifted = drag.dragging == row.id
-  val lift by animateFloatAsState(if (lifted) 1f else 0f, motion.standard.tween())
+  val lift by animateFloatAsState(if (lifted) 1f else 0f, motion.effects.fast.spec())
   val elevated = GlorianaTheme.shadows.elevated
   val placement = if (lifted || drag.settling == row.id) {
     Modifier
@@ -304,7 +301,7 @@ private fun LookaheadScope.PanelRow(row: PresetRow, owner: PresetGroup?, state: 
   } else {
     Modifier.animateBounds(
       this,
-      boundsTransform = { _, _ -> tween(motion.emphasized.durationMillis, easing = motion.emphasized.easing) },
+      boundsTransform = { _, _ -> motion.spatial.default.spec() },
     )
   }
   val handleModifier = Modifier.pointerInput(row.id) {
@@ -314,8 +311,8 @@ private fun LookaheadScope.PanelRow(row: PresetRow, owner: PresetGroup?, state: 
         change.consume()
         drag.step(row.id, amount.y, state.layout()) { state.onMove(row.id, it) }
       },
-      onDragEnd = { drag.end(row.id, state.layout(), motion.standard.tween()) },
-      onDragCancel = { drag.end(row.id, state.layout(), motion.standard.tween()) },
+      onDragEnd = { drag.end(row.id, state.layout(), motion.spatial.default.spec()) },
+      onDragCancel = { drag.end(row.id, state.layout(), motion.spatial.default.spec()) },
     )
   }
   val movesModifier = Modifier.semantics {

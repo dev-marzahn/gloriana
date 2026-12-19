@@ -10,16 +10,18 @@ import kotlin.test.assertTrue
 class GlorianaRuleSetProviderTest {
   private val ruleSet = GlorianaRuleSetProvider().instance()
 
+  private val ruleNames = listOf(HardcodedUiText.NAME, RawColor.NAME, RawFontSize.NAME, RawAnimationDuration.NAME)
+
   @Test
-  fun providesHardcodedUiTextUnderItsClassName() {
-    val rule = assertNotNull(ruleSet.rules[RuleName(HardcodedUiText.NAME)]).invoke(Config.empty)
-    assertEquals(RuleName(HardcodedUiText.NAME), rule.ruleName)
+  fun providesEveryRuleUnderItsClassName() = ruleNames.forEach { name ->
+    val rule = assertNotNull(ruleSet.rules[RuleName(name)], name).invoke(Config.empty)
+    assertEquals(RuleName(name), rule.ruleName)
   }
 
   @Test
-  fun bundledConfigOpensWithTheRuleSetIdThenHardcodedUiTextActive() {
+  fun bundledConfigSwitchesEveryRuleOnUnderTheRuleSetId() {
     val bundled = assertNotNull(javaClass.getResource("/config/config.yml")).readText()
-    val switchedOn = "${ruleSet.id.value}:\n  ${HardcodedUiText.NAME}:\n    active: true\n"
-    assertTrue(bundled.startsWith(switchedOn), bundled)
+    assertTrue(bundled.startsWith("${ruleSet.id.value}:\n"), bundled)
+    ruleNames.forEach { name -> assertTrue("\n  $name:\n    active: true\n" in bundled, name) }
   }
 }

@@ -94,7 +94,7 @@ class SectionStylesheetTest {
   @Test
   fun `the section look at a large text scale grows summary and detail by that scale`() {
     val density = Density(density = 2f, fontScale = 2f)
-    val type = lookType(LookFonts(FontFamily.Serif, FontFamily.SansSerif), WidthClass.of(400.dp))
+    val type = lookType(LookFonts(FontFamily.Serif, FontFamily.SansSerif, FontFamily.Monospace), WidthClass.of(400.dp))
 
     val large = SectionLook.of(LightLookColors, type, density)
     val normal = SectionLook.of(LightLookColors, type, Density(density = 2f, fontScale = 1f))

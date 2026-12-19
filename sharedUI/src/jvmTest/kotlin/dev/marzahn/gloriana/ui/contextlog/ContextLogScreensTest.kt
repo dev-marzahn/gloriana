@@ -13,6 +13,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -62,6 +63,7 @@ import dev.marzahn.gloriana.ui.resources.log_name_writing_draft
 import dev.marzahn.gloriana.ui.resources.log_name_writing_prompt
 import dev.marzahn.gloriana.ui.resources.log_origin_composer
 import dev.marzahn.gloriana.ui.resources.log_origin_writing_settings
+import dev.marzahn.gloriana.ui.resources.log_prompt
 import dev.marzahn.gloriana.ui.resources.log_speaker_greeting
 import dev.marzahn.gloriana.ui.resources.log_unfold_all
 import dev.marzahn.gloriana.ui.resources.log_used
@@ -77,6 +79,7 @@ import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.getString
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 import kotlin.uuid.Uuid
 
 @OptIn(ExperimentalTestApi::class)
@@ -206,6 +209,17 @@ class ContextLogScreensTest {
     onNodeWithText("Ada keeps the lighthouse.").assertDoesNotExist()
     description.performClick()
     onNodeWithText("Ada keeps the lighthouse.").assertExists()
+  }
+
+  @Test
+  fun `a panel heading without an audience reads as its title and leaves room for Fold all`() = runComposeUiTest {
+    showPage(shown())
+    val heading = onNode(isHeading() and hasText(text(Res.string.log_prompt))).performScrollTo()
+    heading.assert(SemanticsMatcher.keyNotDefined(SemanticsProperties.ContentDescription))
+    val foldAll = onNode(hasText(text(Res.string.log_fold_all)) and hasClickAction()).assertIsDisplayed()
+    val headingBounds = heading.fetchSemanticsNode().boundsInRoot
+    val foldAllBounds = foldAll.fetchSemanticsNode().boundsInRoot
+    assertTrue(headingBounds.right <= foldAllBounds.left, "$headingBounds should end before $foldAllBounds")
   }
 
   @Test

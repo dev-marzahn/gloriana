@@ -35,7 +35,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import dev.marzahn.gloriana.logic.rendering.storage.BlockKind
 import dev.marzahn.gloriana.ui.components.GlorianaIconButton
@@ -110,9 +109,9 @@ internal fun ChatMessages(
   PinLatestBeforeNextMeasureWhenOneArrives(list, atLatest, newestKey = newestFirst.firstOrNull()?.id)
   val spacing = GlorianaTheme.spacing
   val copier = rememberMessageCopier { actions.on(MessageIntent.Copied(it)) }
-  val change = GlorianaTheme.motion.standard.takeUnless { GlorianaTheme.reducedMotion }
+  val look = GlorianaTheme.motion.takeUnless { GlorianaTheme.reducedMotion }
   val closes = rememberSectionCloses(list)
-  val motion = RowMotion(change, placement = change.takeUnless { closes.inProgress })
+  val motion = RowMotion(look?.effects?.default, placement = look?.spatial?.default.takeUnless { closes.inProgress })
   val gutter = GlorianaTheme.gutter
   BoxWithConstraints(modifier) {
     val context = BubbleContext(
@@ -169,9 +168,9 @@ private fun LazyListScope.messageRows(
 }
 
 internal fun LazyItemScope.animatedItem(motion: RowMotion): Modifier = Modifier.animateItem(
-  fadeInSpec = motion.change?.tween<Float>(),
-  placementSpec = motion.placement?.tween<IntOffset>(),
-  fadeOutSpec = motion.change?.tween<Float>(),
+  fadeInSpec = motion.fade?.spec(),
+  placementSpec = motion.placement?.spec(),
+  fadeOutSpec = motion.fade?.spec(),
 )
 
 @Composable
@@ -188,6 +187,7 @@ internal fun LazyListState.showLatestMessage() = requestScrollToItem(0)
 private fun BoxScope.JumpToLatestOverlay(list: LazyListState, gutter: Dp) {
   val scope = rememberCoroutineScope()
   val reducedMotion = GlorianaTheme.reducedMotion
+  val glide = GlorianaTheme.motion.spatial.default.specWithoutOvershoot<Float>()
   val label = stringResource(Res.string.jump_to_latest)
   Box(
     Modifier
@@ -199,7 +199,7 @@ private fun BoxScope.JumpToLatestOverlay(list: LazyListState, gutter: Dp) {
         Res.drawable.ic_arrow_downward_20,
         label,
         onClick = {
-          scope.launch { if (reducedMotion) list.scrollToItem(0) else list.animateScrollToItem(0) }
+          scope.launch { if (reducedMotion) list.scrollToItem(0) else list.glideToLatest(glide) }
         },
         kind = IconButtonKind.Outlined,
       )

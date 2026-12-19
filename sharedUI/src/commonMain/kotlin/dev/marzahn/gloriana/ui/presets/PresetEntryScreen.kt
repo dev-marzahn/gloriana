@@ -29,21 +29,16 @@ import dev.marzahn.gloriana.logic.presets.EntryPlacement
 import dev.marzahn.gloriana.logic.presets.EntryRole
 import dev.marzahn.gloriana.logic.presets.PresetContent
 import dev.marzahn.gloriana.logic.presets.PresetEntry
-import dev.marzahn.gloriana.logic.presets.placeOf
 import dev.marzahn.gloriana.ui.components.BackButtonShown
-import dev.marzahn.gloriana.ui.components.DetailHeader
 import dev.marzahn.gloriana.ui.components.DetailPage
 import dev.marzahn.gloriana.ui.components.FieldNote
 import dev.marzahn.gloriana.ui.components.FocusWhenAsked
-import dev.marzahn.gloriana.ui.components.GlorianaMoreMenu
 import dev.marzahn.gloriana.ui.components.GlorianaRadioButton
 import dev.marzahn.gloriana.ui.components.GlorianaSwitch
 import dev.marzahn.gloriana.ui.components.GlorianaTextField
 import dev.marzahn.gloriana.ui.components.FieldRule
 import dev.marzahn.gloriana.ui.components.LabelledField
-import dev.marzahn.gloriana.ui.components.deleteMenuItem
 import dev.marzahn.gloriana.ui.components.PageBack
-import dev.marzahn.gloriana.ui.components.PageName
 import dev.marzahn.gloriana.ui.components.Panel
 import dev.marzahn.gloriana.ui.components.PinnedActions
 import dev.marzahn.gloriana.ui.components.ReadField
@@ -72,7 +67,6 @@ import dev.marzahn.gloriana.ui.resources.entry_in_order_title
 import dev.marzahn.gloriana.ui.resources.entry_macros_hint
 import dev.marzahn.gloriana.ui.resources.entry_name
 import dev.marzahn.gloriana.ui.resources.entry_name_error
-import dev.marzahn.gloriana.ui.resources.entry_of
 import dev.marzahn.gloriana.ui.resources.entry_on
 import dev.marzahn.gloriana.ui.resources.entry_on_hint
 import dev.marzahn.gloriana.ui.resources.entry_role
@@ -81,8 +75,6 @@ import dev.marzahn.gloriana.ui.resources.entry_where
 import dev.marzahn.gloriana.ui.resources.ic_auto_awesome
 import dev.marzahn.gloriana.ui.resources.ic_notes
 import dev.marzahn.gloriana.ui.resources.ic_send_20
-import dev.marzahn.gloriana.ui.resources.preset_entry_more
-import dev.marzahn.gloriana.ui.resources.preset_entry_unnamed
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
@@ -141,9 +133,10 @@ fun PresetEntryScreen(route: PresetEntryRoute, modifier: Modifier = Modifier) {
     modifier = modifier,
     header = {
       val storedName = (page as? PresetPageState.Shown.Stored)?.storedEntry(entry.id)?.name.orEmpty()
-      EntryHeader(page, entry, fields.title(entry, storedName), viewModel::on)
+      EntryHeader(page, entry, fields.title(entry, storedName))
     },
-    pinnedActions = PinnedActions(noticeKey = page.session.notSaved) {
+    headerActions = { EntryMenu(entry, viewModel::on) },
+    pinnedActions = PinnedActions(page.session.notSaved) {
       PresetSaveRow(page, viewModel::on, beforeSave = { fields.check(entry) })
     },
   ) {
@@ -203,36 +196,6 @@ private fun EntryPage(
 }
 
 @Composable
-private fun EntryHeader(
-  page: PresetPageState.Shown,
-  entry: PresetEntry,
-  title: String,
-  onIntent: (PresetIntent) -> Unit,
-) {
-  val place = page.content.rows.placeOf(entry.id)
-  DetailHeader(
-    name = PageName.of(title, stringResource(Res.string.preset_entry_unnamed)),
-    meta = {
-      place?.let {
-        Text(
-          stringResource(Res.string.entry_of, it.position, it.of, page.displayName()),
-          style = GlorianaTheme.type.material.bodyMedium,
-          color = GlorianaTheme.colors.textMuted,
-        )
-      }
-    },
-    actions = {
-      if (entry.isDeletable) {
-        GlorianaMoreMenu(
-          stringResource(Res.string.preset_entry_more),
-          listOf(deleteMenuItem { onIntent(PresetIntent.DeleteEntry(entry.id)) }),
-        )
-      }
-    },
-  )
-}
-
-@Composable
 private fun HowItsSent(
   entry: PresetEntry,
   depth: TypedField<Int>,
@@ -269,7 +232,7 @@ private fun HowItsSent(
         }
       },
       {
-        Column(Modifier.animateContentSize(GlorianaTheme.motion.standard.tween())) {
+        Column(Modifier.animateContentSize(GlorianaTheme.motion.spatial.default.spec())) {
           Text(stringResource(Res.string.entry_where), style = type.bodyLarge, color = colors.text)
           PlacementChoice(
             stringResource(Res.string.entry_in_order_title),

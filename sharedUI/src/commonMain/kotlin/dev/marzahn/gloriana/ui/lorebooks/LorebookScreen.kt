@@ -2,7 +2,6 @@ package dev.marzahn.gloriana.ui.lorebooks
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -218,9 +217,28 @@ internal fun LorebookPageContent(
   DetailPage(
     back = back,
     modifier = modifier,
-    header = shown?.let { page -> { Header(page, actions, isFavourite, favouriteAnnouncement) } },
+    header = shown?.let { page -> { Header(page) } },
+    headerActions = shown?.let { page ->
+      {
+        if (page.stored != null) {
+          FavouriteHeaderToggle(isFavourite, favouriteAnnouncement, actions.onToggleFavourite)
+          GlorianaMoreMenu(
+            stringResource(Res.string.more_for, page.savedName.orEmpty()),
+            listOf(
+              MenuItem(
+                stringResource(Res.string.folder_move_to),
+                Res.drawable.ic_drive_file_move,
+                actions.onMoveToFolder,
+              ),
+              exportMenuItem(page.export, page.hasChanges, actions.onExport),
+              deleteMenuItem { actions.onIntent(LorebookIntent.AskToDelete) },
+            ),
+          )
+        }
+      }
+    },
     pinnedActions = shown?.let { page ->
-      PinnedActions(noticeKey = LorebookNoticeKey.shownOn(page)) {
+      PinnedActions(LorebookNoticeKey.shownOn(page)) {
         LorebookSaveButton(page, actions.onIntent)
       }
     },
@@ -255,12 +273,7 @@ private data class LorebookNoticeKey(
 }
 
 @Composable
-private fun Header(
-  page: LorebookPageState.Shown,
-  actions: LorebookPageActions,
-  isFavourite: Boolean,
-  favouriteAnnouncement: String?,
-) {
+private fun Header(page: LorebookPageState.Shown) {
   val lorebook = page.draft
   DetailHeader(
     icon = Res.drawable.ic_menu_book,
@@ -275,25 +288,6 @@ private fun Header(
         Text(entriesOnLine(lorebook.entries.size, lorebook.entriesOn), style = style, color = muted)
       }
       if (lorebook.global) Mark(stringResource(Res.string.everywhere_mark))
-    },
-    actions = {
-      if (page.stored != null) {
-        Row {
-          FavouriteHeaderToggle(isFavourite, favouriteAnnouncement, actions.onToggleFavourite)
-          GlorianaMoreMenu(
-            stringResource(Res.string.more_for, page.savedName.orEmpty()),
-            listOf(
-              MenuItem(
-                stringResource(Res.string.folder_move_to),
-                Res.drawable.ic_drive_file_move,
-                actions.onMoveToFolder,
-              ),
-              exportMenuItem(page.export, page.hasChanges, actions.onExport),
-              deleteMenuItem { actions.onIntent(LorebookIntent.AskToDelete) },
-            ),
-          )
-        }
-      }
     },
   )
 }

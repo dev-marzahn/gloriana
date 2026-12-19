@@ -26,7 +26,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import dev.marzahn.gloriana.ui.theme.GlorianaIndication
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
@@ -37,6 +36,7 @@ import dev.marzahn.gloriana.ui.resources.details_collapsed
 import dev.marzahn.gloriana.ui.resources.details_expanded
 import dev.marzahn.gloriana.ui.resources.ic_chevron_right
 import dev.marzahn.gloriana.ui.resources.ic_expand_more
+import dev.marzahn.gloriana.ui.theme.GlorianaIndication
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import dev.marzahn.gloriana.ui.theme.focusRing
 import org.jetbrains.compose.resources.painterResource
@@ -80,13 +80,14 @@ fun CollapsibleBlock(
 @Composable
 private fun sectionEnter(): EnterTransition {
   val motion = GlorianaTheme.motion
-  return expandVertically(motion.spatial(), expandFrom = Alignment.Top) + fadeIn(motion.effects())
+  return expandVertically(motion.spatial.default.spec(), expandFrom = Alignment.Top) + fadeIn(motion.fade { default })
 }
 
 @Composable
 private fun sectionExit(): ExitTransition {
   val motion = GlorianaTheme.motion
-  return shrinkVertically(motion.spatial(), shrinkTowards = Alignment.Top) + fadeOut(motion.effects())
+  return shrinkVertically(motion.spatial.default.spec(), shrinkTowards = Alignment.Top) +
+    fadeOut(motion.fade { default })
 }
 
 @Composable
@@ -130,7 +131,7 @@ private fun Chevron(open: Boolean) {
   AnimatedContent(
     targetState = open,
     transitionSpec = {
-      if (reduced) noMotion() else fadeIn(motion.effects()) togetherWith fadeOut(motion.effects())
+      if (reduced) noMotion() else fadeIn(motion.fade { default }) togetherWith fadeOut(motion.fade { default })
     },
   ) { expanded ->
     val icon = if (expanded) Res.drawable.ic_expand_more else Res.drawable.ic_chevron_right

@@ -18,6 +18,7 @@ import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotFocused
 import androidx.compose.ui.test.hasContentDescription
@@ -221,13 +222,10 @@ class FormKeyboardFlowTest {
 
     pronouns.last().performImeAction()
     waitForIdle()
-    val descriptionField = onAllNodes(hasSetTextAction() and hasText("Pioneer")).onFirst()
+    val descriptionField = onNode(hasContentDescription(getString(Res.string.field_description)))
     descriptionField.assertIsFocused()
+    descriptionField.assert(hasSetTextAction() and hasText("Pioneer"))
     assertEquals(ImeAction.Default, descriptionField.imeAction())
-    assertEquals(
-      0,
-      onAllNodes(hasContentDescription(getString(Res.string.field_description))).fetchSemanticsNodes().size,
-    )
 
     val creator = fieldByText("Byron")
     val version = fieldByText("1.0")

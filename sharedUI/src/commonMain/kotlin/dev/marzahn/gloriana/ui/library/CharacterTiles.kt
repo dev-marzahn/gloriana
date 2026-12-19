@@ -30,7 +30,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.PointerEventType
@@ -43,6 +42,9 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -54,7 +56,7 @@ import dev.marzahn.gloriana.ui.characters.RunningFile
 import dev.marzahn.gloriana.ui.characters.RunningStatus
 import dev.marzahn.gloriana.ui.components.GlorianaMenu
 import dev.marzahn.gloriana.ui.components.RunningLine
-import dev.marzahn.gloriana.ui.components.highlightedMatch
+import dev.marzahn.gloriana.ui.components.markedMatch
 import dev.marzahn.gloriana.ui.components.tappable
 import dev.marzahn.gloriana.ui.folders.folderMenuItems
 import dev.marzahn.gloriana.ui.resources.Res
@@ -78,7 +80,6 @@ import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 
 private const val TILE_RATIO = 3f / 4f
-private const val FADE_AT_TEXT = 0.55f
 private const val FADE_AT_BOTTOM = 0.72f
 private const val DASH_ON = 6f
 private const val SHORT_CAPTION = 0.6f
@@ -89,9 +90,9 @@ private val FolderIconPane = 24.dp
 private val FavouriteBadgeSize = 24.dp
 private val FavouriteIconSize = 16.dp
 private val FavouriteInset = 6.dp
-private const val FAVOURITE_BADGE_ALPHA = 0.55f
 private val SelectedRing = 2.dp
 private val SelectedInnerLine = 1.dp
+private val PictureMatch = SpanStyle(fontWeight = FontWeight.Bold, textDecoration = TextDecoration.Underline)
 
 class TileMetrics(val textInset: Dp, val fadeAbove: Dp, val inPane: Boolean)
 
@@ -138,14 +139,14 @@ fun CharacterTileView(
           .align(Alignment.TopEnd)
           .padding(FavouriteInset)
           .size(FavouriteBadgeSize)
-          .background(colors.pictureShade.copy(alpha = FAVOURITE_BADGE_ALPHA), CircleShape),
+          .background(colors.pictureShade, CircleShape),
         contentAlignment = Alignment.Center,
       ) {
         Icon(
           painterResource(Res.drawable.ic_favorite_filled),
           contentDescription = null,
           modifier = Modifier.size(FavouriteIconSize),
-          tint = Color.White,
+          tint = colors.onAvatar,
         )
       }
     }
@@ -265,7 +266,7 @@ private fun TileName(name: String, searchQuery: String, metrics: TileMetrics, mo
         drawRect(
           Brush.verticalGradient(
             0f to colors.pictureShade.copy(alpha = 0f),
-            textStart to colors.pictureShade.copy(alpha = FADE_AT_TEXT),
+            textStart to colors.pictureShade,
             1f to colors.pictureShade.copy(alpha = FADE_AT_BOTTOM),
           ),
         )
@@ -273,7 +274,7 @@ private fun TileName(name: String, searchQuery: String, metrics: TileMetrics, mo
       .padding(start = metrics.textInset, end = metrics.textInset, bottom = metrics.textInset, top = metrics.fadeAbove),
   ) {
     Text(
-      highlightedMatch(name, searchQuery, colors.accentText),
+      markedMatch(name, searchQuery, PictureMatch),
       style = style,
       color = colors.onAvatar,
       maxLines = 2,

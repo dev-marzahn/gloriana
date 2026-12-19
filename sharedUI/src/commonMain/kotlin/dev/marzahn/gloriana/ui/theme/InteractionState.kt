@@ -32,4 +32,4 @@ internal fun InteractionSource.interactionState(): InteractionState {
 
 @Composable
 internal fun animateLookColor(target: Color): State<Color> =
-  animateColorAsState(target, GlorianaTheme.motion.standard.tween(), label = "fill")
+  animateColorAsState(target, GlorianaTheme.motion.effects.fast.spec(), label = "fill")

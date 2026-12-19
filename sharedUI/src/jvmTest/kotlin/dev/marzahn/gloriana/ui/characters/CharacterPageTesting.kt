@@ -7,6 +7,7 @@ import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onFirst
@@ -22,6 +23,9 @@ import dev.marzahn.gloriana.ui.navigation.Destination
 import dev.marzahn.gloriana.ui.navigation.EscapeKey
 import dev.marzahn.gloriana.ui.navigation.rememberShellNavigator
 import dev.marzahn.gloriana.ui.resources.Res
+import dev.marzahn.gloriana.ui.resources.field_greeting
+import dev.marzahn.gloriana.ui.resources.field_optional
+import dev.marzahn.gloriana.ui.resources.greetings_tab_alternate_spoken
 import dev.marzahn.gloriana.ui.resources.library_kind_personas
 import dev.marzahn.gloriana.ui.resources.save
 import dev.marzahn.gloriana.ui.testing.LiveLibrary
@@ -96,6 +100,14 @@ internal fun ComposeUiTest.type(field: SemanticsMatcher, text: String) {
 }
 
 internal suspend fun saveButton() = hasText(getString(Res.string.save)) and hasClickAction()
+
+@OptIn(ExperimentalTestApi::class)
+internal suspend fun ComposeUiTest.showAlternateGreetings(count: Int) {
+  val firstGreeting = hasText(getString(Res.string.field_optional, getString(Res.string.field_greeting)))
+  waitFor(firstGreeting)
+  onNode(firstGreeting).performScrollTo()
+  tap(hasContentDescription(getString(Res.string.greetings_tab_alternate_spoken, count)))
+}
 
 internal suspend fun LiveLibrary.stored(id: Uuid): Character {
   val stored = koin.get<CharacterRepository>().storedCharacter(id).first()

@@ -15,7 +15,6 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import dev.marzahn.gloriana.logic.regexscripts.FindRegexProblem
 import dev.marzahn.gloriana.logic.regexscripts.RegexPlacement
@@ -122,7 +121,7 @@ private fun FindFieldRow(
   findFocus: FocusRequester,
   onUpdate: (RegexScript) -> Unit,
 ) {
-  val monoStyle = GlorianaTheme.type.material.bodyLarge.copy(fontFamily = FontFamily.Monospace)
+  val monoStyle = GlorianaTheme.type.material.bodyLarge.copy(fontFamily = GlorianaTheme.fonts.mono)
   val error = when {
     errors.findMissing -> stringResource(Res.string.regex_error_no_find)
     errors.badFindProblem != null ->
@@ -155,7 +154,7 @@ private fun describeFindProblem(problem: FindRegexProblem): String = when (probl
 
 @Composable
 private fun ReplaceFieldRow(script: RegexScript, enabled: Boolean, onUpdate: (RegexScript) -> Unit) {
-  val monoStyle = GlorianaTheme.type.material.bodyLarge.copy(fontFamily = FontFamily.Monospace)
+  val monoStyle = GlorianaTheme.type.material.bodyLarge.copy(fontFamily = GlorianaTheme.fonts.mono)
   LabelledField(
     stringResource(Res.string.regex_field_replace),
     hint = AnnotatedString(stringResource(Res.string.regex_field_replace_hint)),
@@ -173,7 +172,7 @@ private fun ReplaceFieldRow(script: RegexScript, enabled: Boolean, onUpdate: (Re
 
 @Composable
 private fun TrimFieldRow(trimText: String, enabled: Boolean, onTrimChange: (String) -> Unit) {
-  val monoStyle = GlorianaTheme.type.material.bodyLarge.copy(fontFamily = FontFamily.Monospace)
+  val monoStyle = GlorianaTheme.type.material.bodyLarge.copy(fontFamily = GlorianaTheme.fonts.mono)
   LabelledField(
     stringResource(Res.string.regex_field_trim),
     hint = AnnotatedString(stringResource(Res.string.regex_field_trim_hint)),

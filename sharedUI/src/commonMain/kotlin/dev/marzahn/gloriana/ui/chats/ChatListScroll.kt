@@ -1,6 +1,8 @@
 package dev.marzahn.gloriana.ui.chats
 
+import androidx.compose.animation.core.AnimationSpec
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.layout.LazyLayoutCacheWindow
@@ -19,7 +21,7 @@ import dev.marzahn.gloriana.ui.rendering.web.LocalSectionCloseAnchor
 import dev.marzahn.gloriana.ui.rendering.web.SectionClose
 import dev.marzahn.gloriana.ui.rendering.web.SectionCloseAnchor
 import dev.marzahn.gloriana.ui.rendering.web.SectionClosing
-import dev.marzahn.gloriana.ui.theme.MotionToken
+import dev.marzahn.gloriana.ui.theme.MotionSpring
 
 internal fun LazyListScope.latestMessageRow(
   message: ShownMessage,
@@ -41,6 +43,12 @@ internal fun LazyListScope.latestMessageRow(
       MessageRow(message, context, anchor)
     }
   }
+}
+
+internal suspend fun LazyListState.glideToLatest(spec: AnimationSpec<Float>) {
+  val distance = if (firstVisibleItemIndex == 0) firstVisibleItemScrollOffset else layoutInfo.viewportSize.height
+  if (firstVisibleItemIndex > 0) scrollToItem(0, distance)
+  animateScrollBy(-distance.toFloat(), spec)
 }
 
 @OptIn(ExperimentalFoundationApi::class)
@@ -82,4 +90,4 @@ private class RowCloses(closes: SectionCloses) : SectionCloseAnchor {
   fun end() = closing.end()
 }
 
-internal class RowMotion(val change: MotionToken?, val placement: MotionToken?)
+internal class RowMotion(val fade: MotionSpring?, val placement: MotionSpring?)
