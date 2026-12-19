@@ -434,10 +434,13 @@ Android lint runs in `nightly.yml` (and locally in `./gradlew check`), and the a
 `nightly.yml` and `release.yml`. The trade-off for faster PR checks is that a lint error or a packaging-only failure
 surfaces after the merge (in canary or the next nightly) rather than on the PR; releases still require a green nightly.
 
-All three use `package-apps.yml` for APKs, desktop installers and `SHA256SUMS`. Canary and nightly use
-`dev-marzahn/release-workflows@v1.0.0` to compute the label and replace each channel's tag and prerelease.
-To retry publication, rerun the whole workflow. Publishing requires a fresh packaging check that the build
-is at or ahead of the channel tag, so an older retry cannot roll back a newer build.
+All three use `package-apps.yml` for APKs, desktop installers and `SHA256SUMS`. Canary and nightly call two shared
+workflows from `dev-marzahn/conventions`: `prerelease-version.yml` works out the version (`100.2.0+12.fa9720c`), and
+`publish-prerelease.yml` replaces the channel's tag and prerelease, titled with the channel and the version without its
+commit (`Canary 100.2.0+12`). Both are pinned to a conventions release tag in their `uses:` lines; to update it, change
+the tag in all four lines of `canary.yml` and `nightly.yml` together. To retry publication, rerun the whole workflow.
+Publishing requires a fresh packaging check that the build is at or ahead of the channel tag, so an older retry cannot
+roll back a newer build.
 Notes show changes since the previous build and since the last stable tag, using the same git-cliff and `cliff.toml`
 as stable releases. Only `release.yml` calls `publish-release.yml`. Packaging PRs run the CI script tests and
 unsigned builds without publishing.
