@@ -36,10 +36,15 @@ import dev.marzahn.gloriana.ui.rendering.web.WebRendererPool
 import dev.marzahn.gloriana.ui.rendering.web.evaluateString
 import dev.marzahn.gloriana.ui.rendering.web.snapshots.SnapshotEnvironment
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.channels.ChannelResult
+import kotlinx.coroutines.channels.ReceiveChannel
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.selects.onTimeout
+import kotlinx.coroutines.selects.select
 import kotlinx.coroutines.withContext
 import java.awt.Component
 import java.awt.event.InputEvent
@@ -48,11 +53,13 @@ import java.awt.event.MouseWheelEvent
 import kotlin.math.ceil
 import kotlin.math.roundToInt
 import kotlin.time.Duration
+import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 import java.awt.event.KeyEvent as AwtKeyEvent
 
 private val LIVE_LOAD_TIMEOUT: Duration = 10.seconds
 private val LIVE_PAINT_TIMEOUT: Duration = 5.seconds
+private val UNSETTLED_FRAME_RECHECK: Duration = 150.milliseconds
 private const val PIXELS_PER_SCROLL_UNIT = 40f
 private const val PAGE_HEIGHT_EXPRESSION = """
   (() => {
@@ -150,7 +157,7 @@ private fun DesktopLiveSessionEffect(
   val scope = rememberCoroutineScope()
 
   LaunchedEffect(request) {
-    val viewport = LiveViewportSize(request.environment, initialHeightPx)
+    val viewport = LiveViewportSize(request.environment, initialHeightPx, request.sectionToggles)
     val frames = Channel<RawPaintFrame>(Channel.CONFLATED)
     var followJob: Job? = null
     runPooledLiveSession(
@@ -170,11 +177,7 @@ private fun DesktopLiveSessionEffect(
       onReady = { renderer ->
         session.renderer = renderer
         if (renderer != null) {
-          followJob = launch(Dispatchers.IO) {
-            for (raw in frames) {
-              if (viewport.matches(raw) && !viewport.followPage(renderer)) session.frame = raw.toImageBitmap()
-            }
-          }
+          followJob = launch(Dispatchers.IO) { LiveFrameFollower(renderer, viewport, session).follow(frames) }
         }
       },
       onCleanup = { renderer ->
@@ -189,7 +192,52 @@ private fun DesktopLiveSessionEffect(
   }
 }
 
-private class LiveViewportSize(environment: SnapshotEnvironment, initialHeightPx: Int) {
+private class LiveFrameFollower(
+  private val renderer: DesktopWebRenderer,
+  private val viewport: LiveViewportSize,
+  private val session: DesktopLiveSession,
+) {
+  private val hold = ResizedFrameHold()
+  private var settled = true
+
+  @OptIn(ExperimentalCoroutinesApi::class)
+  suspend fun follow(frames: ReceiveChannel<RawPaintFrame>) {
+    while (true) {
+      val next = select<ChannelResult<RawPaintFrame>?> {
+        frames.onReceiveCatching { it }
+        onTimeout(UNSETTLED_FRAME_RECHECK) { null }
+      }
+      when {
+        next == null -> if (!settled) repaintAtPageHeight()
+        next.isClosed -> return
+        else -> settled = showIfSettled(next.getOrThrow())
+      }
+    }
+  }
+
+  private suspend fun showIfSettled(raw: RawPaintFrame): Boolean {
+    if (!viewport.matches(raw)) return false
+    val resized = viewport.followPage(renderer)
+    if (hold.shows(resized)) session.frame = raw.toImageBitmap()
+    return !resized
+  }
+
+  private suspend fun repaintAtPageHeight() {
+    if (!viewport.followPage(renderer)) renderer.browser.invalidate()
+  }
+}
+
+internal class ResizedFrameHold {
+  private var holding = false
+
+  fun shows(resized: Boolean): Boolean {
+    val shows = !resized || holding
+    holding = resized && !holding
+    return shows
+  }
+}
+
+private class LiveViewportSize(environment: SnapshotEnvironment, initialHeightPx: Int, toggles: SectionToggles?) {
   private val density = environment.density
   private val logicalWidth = ceil(environment.widthPx / density).toInt().coerceAtLeast(1)
   private val widthPx = environment.widthPx
@@ -197,6 +245,7 @@ private class LiveViewportSize(environment: SnapshotEnvironment, initialHeightPx
   private val sizing = LivePageHeight(
     initial = ceil(initialHeightPx / density).toInt(),
     limit = (liveHeightLimit(surfaceWidth) / density).toInt().coerceAtLeast(1),
+    toggles = toggles,
   )
   private val logicalHeight get() = sizing.current
   private val heightPx get() = ceil(logicalHeight * density).toInt()

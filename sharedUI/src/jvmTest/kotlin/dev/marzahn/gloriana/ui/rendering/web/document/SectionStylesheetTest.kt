@@ -1,5 +1,6 @@
 package dev.marzahn.gloriana.ui.rendering.web.document
 
+import androidx.compose.animation.core.spring
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.Density
@@ -13,6 +14,7 @@ import dev.marzahn.gloriana.ui.theme.WidthClass
 import dev.marzahn.gloriana.ui.theme.lookType
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 private const val LARGE_TEXT_SP_TO_DP = 1.5f
@@ -98,6 +100,42 @@ class SectionStylesheetTest {
     assertEquals("list-style-type:\"• \";", bySelector.getValue(":where(details ul)"))
     assertEquals("list-style-type:decimal;", bySelector.getValue(":where(details ol)"))
     assertEquals("color:rgba(87,78,71,0.60);", bySelector.getValue(":where(details li)::marker"))
+  }
+
+  @Test
+  fun `the section look itself opens and closes instantly, as a snapshot never moves`() {
+    assertFalse("transition" in css)
+    assertFalse("details-content" in css)
+  }
+
+  @Test
+  fun `section motion grows and fades the content by the spatial and effects springs`() {
+    val motion = SectionMotion(
+      spatial = CssEasing(durationMs = 500, stops = listOf(0f, 1.05f, 1f)),
+      effects = CssEasing(durationMs = 150, stops = listOf(0f, 1f)),
+    )
+    val motionCss = SectionStylesheet.motionCss(motion)
+    assertTrue(motionCss.startsWith(":where("))
+    val bySelector = motionCss.split('}')
+      .filter { it.isNotBlank() }
+      .associate { it.substringBefore('{') to it.substringAfter('{') }
+
+    val content = bySelector.getValue(":where(details)::details-content")
+    assertTrue("block-size:0;" in content)
+    assertTrue("block-size 500ms linear(0,1.05,1)" in content)
+    assertTrue("opacity 150ms linear(0,1)" in content)
+    assertTrue("content-visibility 500ms linear(0,1.05,1) allow-discrete" in content)
+    assertEquals("block-size:auto;opacity:1;", bySelector.getValue(":where(details[open])::details-content"))
+  }
+
+  @Test
+  fun `a spring easing runs from rest to its target over the time it takes to settle`() {
+    val easing = CssEasing.of(spring(dampingRatio = 0.8f, stiffness = 380f))
+
+    assertEquals(0f, easing.stops.first())
+    assertEquals(1f, easing.stops.last(), 0.01f)
+    assertTrue(easing.stops.any { it > 1f })
+    assertTrue(easing.durationMs in 200L..2000L, "${easing.durationMs}")
   }
 
   @Test

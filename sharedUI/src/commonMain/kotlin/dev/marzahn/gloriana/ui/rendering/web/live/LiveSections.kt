@@ -34,9 +34,14 @@ internal class LiveSections(details: WebDetails, states: BlockStates) {
   }
 }
 
-class SectionInput internal constructor(internal val latest: State<LiveSections>) {
+class SectionInput internal constructor(
+  internal val latest: State<LiveSections>,
+  internal val toggles: SectionToggles,
+) {
   internal val initial = latest.value.choices
 }
+
+internal val LiveWebRequest.sectionToggles: SectionToggles? get() = sections?.toggles
 
 @Composable
 internal fun <R : Any> LiveWebRequest.rememberSectionTaps(
@@ -54,6 +59,7 @@ internal fun <R : Any> LiveWebRequest.rememberSectionTaps(
       scope, density, config.touchSlop, config.longPressTimeoutMillis,
       evaluate = { renderer.evaluate(it) },
       repeatChoice = { id, open -> current.toggle(id, open) && current.choices[id] == !open },
+      toggles = input.toggles,
     )
   }
   LaunchedEffect(taps) {
@@ -74,6 +80,7 @@ internal class SectionTaps(
   private val timeout: Long,
   private val evaluate: suspend (String) -> String?,
   private val repeatChoice: (String, Boolean) -> Boolean,
+  private val toggles: SectionToggles,
 ) {
   private var down = Offset.Zero
   private var started = 0L
@@ -141,6 +148,7 @@ internal class SectionTaps(
       if (value.startsWith('1') || value.startsWith('0')) {
         val id = value.drop(1)
         val open = value.startsWith('1')
+        toggles.toggled()
         lastTap = if (skipNativeToggle) id to !open else null
         if (repeatChoice(id, open)) applyChoices(mapOf(id to !open))
       }
@@ -153,6 +161,7 @@ internal class SectionTaps(
       "document.querySelectorAll('details[$DETAIL_KEY=\"$id\"]$skipNativeToggle').forEach(d => d.open = $open);"
     }
     lastTap = null
+    toggles.toggled()
     evaluate("(() => { $updates })()")
   }
 }

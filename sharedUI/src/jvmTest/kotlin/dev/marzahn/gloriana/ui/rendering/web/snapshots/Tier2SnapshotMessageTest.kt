@@ -9,9 +9,17 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Canvas
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.Paint
+import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.test.ComposeUiTest
+import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.onNodeWithTag
 import dev.marzahn.gloriana.logic.rendering.storage.BlockKind
 import dev.marzahn.gloriana.ui.rendering.blocks.BlockStates
 import kotlin.test.assertTrue
@@ -42,6 +50,9 @@ import org.jetbrains.compose.resources.getString
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
+
+private const val MESSAGE = "message"
+private const val SNAPSHOT_HEIGHT = 160
 
 @OptIn(ExperimentalTestApi::class)
 @HeavyUi
@@ -101,6 +112,60 @@ class Tier2SnapshotMessageTest {
       waitUntil(timeoutMillis = 5_000L) { heights.lastOrNull() == target }
       assertEquals(!reduced, heights.any { it in 221..359 }, "$heights")
     }
+  }
+
+  @Test
+  fun `a toggled section keeps the previous picture on screen until the next one is drawn`() = runComposeUiTest {
+    val rendered = renderWeb("$webFixture<details><summary>Status</summary>Ready</details>")
+    var open by mutableStateOf(false)
+    val opened = CompletableDeferred<Unit>()
+    var openRequested = false
+    val renderer = object : SnapshotRenderer {
+      override suspend fun render(request: SnapshotRequest): SnapshotResult {
+        val isOpen = Ksoup.parse(request.page.html).select("details[open]").isNotEmpty()
+        if (isOpen) {
+          openRequested = true
+          opened.await()
+        }
+        return SnapshotResult.Ready(filledSnapshot(request.environment.widthPx, if (isOpen) Color.Blue else Color.Red))
+      }
+    }
+    setContent {
+      CompositionLocalProvider(LocalDensity provides Density(1f)) {
+        GlorianaTheme(WidthClass.of(400.dp)) {
+          val states = BlockStates(mapOf(BlockKind.Html("Status") to open)) { _, _ -> }
+          Box(Modifier.size(320.dp, 400.dp)) {
+            Tier2SnapshotMessage(
+              rendered, GlorianaTheme.type.message, GlorianaTheme.colors.text, loadImages = false,
+              modifier = Modifier.testTag(MESSAGE),
+              display = WebTierDisplay(blockStates = states), renderer = renderer,
+              cache = SnapshotCache(maxBytes = 10L * 1_024L * 1_024L),
+              liveCoordinator = LiveWebCoordinator(), liveHost = UnsupportedLiveWebViewHost,
+            )
+          }
+        }
+      }
+    }
+    waitUntil(timeoutMillis = 5_000L) { shownColor() == Color.Red }
+
+    runOnIdle { open = true }
+    waitUntil(timeoutMillis = 5_000L) { openRequested }
+    waitForIdle()
+    assertEquals(Color.Red, shownColor())
+
+    opened.complete(Unit)
+    waitUntil(timeoutMillis = 5_000L) { shownColor() == Color.Blue }
+  }
+
+  private fun ComposeUiTest.shownColor(): Color {
+    val pixels = onNodeWithTag(MESSAGE).captureToImage().toPixelMap()
+    return pixels[pixels.width / 2, pixels.height / 2]
+  }
+
+  private fun filledSnapshot(width: Int, color: Color): SnapshotBitmap {
+    val image = ImageBitmap(width, SNAPSHOT_HEIGHT)
+    Canvas(image).drawRect(0f, 0f, width.toFloat(), SNAPSHOT_HEIGHT.toFloat(), Paint().apply { this.color = color })
+    return SnapshotBitmap(image, width, SNAPSHOT_HEIGHT, SNAPSHOT_HEIGHT)
   }
 
   @Test

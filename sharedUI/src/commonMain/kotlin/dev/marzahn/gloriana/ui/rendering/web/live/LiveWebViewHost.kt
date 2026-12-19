@@ -67,6 +67,7 @@ internal suspend fun <T : WebRenderer> runPooledLiveSession(
   onCleanup: suspend (T) -> Unit,
   onStateChange: (LiveWebState) -> Unit,
   releasePolicy: LiveReleasePolicy = LiveReleasePolicy.Reuse,
+  awaitShown: suspend (T) -> Unit = {},
 ) {
   onStateChange(LiveWebState.Loading)
   val acquired = try {
@@ -85,6 +86,7 @@ internal suspend fun <T : WebRenderer> runPooledLiveSession(
       return
     }
     onReady(acquired)
+    awaitShown(acquired)
     onStateChange(LiveWebState.Active(javaScriptRunning = acquired.javaScriptEnabled))
     awaitCancellation()
   } catch (cancelled: CancellationException) {

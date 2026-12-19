@@ -12,7 +12,6 @@ import android.view.accessibility.AccessibilityNodeInfo
 import android.view.accessibility.AccessibilityNodeProvider
 import android.webkit.WebView
 import android.widget.FrameLayout
-import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -23,18 +22,40 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.viewinterop.AndroidView
 import dev.marzahn.gloriana.ui.rendering.web.AndroidWebRenderer
 import dev.marzahn.gloriana.ui.rendering.web.WebRendererPool
 import dev.marzahn.gloriana.ui.rendering.web.snapshots.PageReader
+import dev.marzahn.gloriana.ui.rendering.web.snapshots.awaitVisualState
+import dev.marzahn.gloriana.ui.rendering.web.snapshots.layoutWebView
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlin.coroutines.resume
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 
 private val LIVE_LOAD_TIMEOUT: Duration = 10.seconds
+private val LIVE_SHOW_TIMEOUT: Duration = 1.seconds
+
+private suspend fun View.awaitAttached() {
+  if (isAttachedToWindow) return
+  suspendCancellableCoroutine { continuation ->
+    val listener = object : View.OnAttachStateChangeListener {
+      override fun onViewAttachedToWindow(view: View) {
+        view.removeOnAttachStateChangeListener(this)
+        continuation.resume(Unit)
+      }
+
+      override fun onViewDetachedFromWindow(view: View) = Unit
+    }
+    addOnAttachStateChangeListener(listener)
+    continuation.invokeOnCancellation { removeOnAttachStateChangeListener(listener) }
+  }
+}
 
 class AndroidLiveWebViewHost(
   private val pool: WebRendererPool<AndroidWebRenderer>,
@@ -54,18 +75,14 @@ class AndroidLiveWebViewHost(
     val latestLinkTap by rememberUpdatedState(onLinkTap)
     var activeRenderer by remember { mutableStateOf<AndroidWebRenderer?>(null) }
     val widthPx = request.environment.widthPx
-    var pageHeightPx by remember(request) { mutableIntStateOf(liveHeightPx(initialHeightPx, widthPx)) }
-    val followPageHeight = remember(request) {
-      View.OnLayoutChangeListener { view, _, _, _, _, _, _, _, _ ->
-        if (view.height > 0) pageHeightPx = liveHeightPx(view.height, widthPx)
-      }
-    }
 
     LaunchedEffect(request) {
       runPooledLiveSession(
         pool = pool,
         dark = request.environment.theme.dark,
-        prepare = { renderer -> prepareLiveWebView(renderer.webView) },
+        prepare = { renderer ->
+          prepareLiveWebView(renderer.webView, widthPx, liveHeightPx(initialHeightPx, widthPx))
+        },
         loadAndAwait = { renderer ->
           renderer.loadAndAwaitFinished(
             page = request.page,
@@ -75,6 +92,7 @@ class AndroidLiveWebViewHost(
           )
         },
         onReady = { activeRenderer = it },
+        awaitShown = { renderer -> withContext(mainDispatcher) { awaitDrawnInPlace(renderer.webView) } },
         onCleanup = { renderer ->
           withContext(mainDispatcher) { detachFromParent(renderer.webView) }
         },
@@ -86,35 +104,47 @@ class AndroidLiveWebViewHost(
     val renderer = activeRenderer
     val reader = remember(renderer) { renderer?.let { PageReader(it.webView) } }
     val taps = request.rememberSectionTaps(reader) { read(it) }
+    val startHeightPx = liveHeightPx(initialHeightPx, widthPx)
+    var pageHeightPx by remember(request) { mutableIntStateOf(startHeightPx) }
     AndroidView(
       factory = { context -> PageHeightFrame(context) },
-      modifier = modifier.height(with(LocalDensity.current) { pageHeightPx.toDp() }),
+      modifier = modifier.sizedByPage { pageHeightPx },
       update = { container ->
+        container.onPageHeight = { pageHeightPx = it }
         container.taps = taps
-        attachWebView(container, renderer?.webView, followPageHeight)
+        container.toggles = request.sectionToggles
+        container.startHeightPx = startHeightPx
+        attachWebView(container, renderer?.webView)
       },
-      onRelease = { container -> detachAll(container, followPageHeight) },
+      onRelease = { container -> container.removeAllViews() },
     )
   }
 
-  private suspend fun prepareLiveWebView(webView: WebView) {
+  private suspend fun prepareLiveWebView(webView: WebView, widthPx: Int, heightPx: Int) {
     withContext(mainDispatcher) {
       detachFromParent(webView)
       webView.setBackgroundColor(Color.TRANSPARENT)
       webView.setLayerType(View.LAYER_TYPE_NONE, null)
       webView.isVerticalScrollBarEnabled = false
       webView.isHorizontalScrollBarEnabled = false
+      layoutWebView(webView, widthPx, heightPx)
       webView.scrollTo(0, 0)
     }
   }
 
-  private fun attachWebView(container: FrameLayout, webView: WebView?, followPageHeight: View.OnLayoutChangeListener) {
+  private suspend fun awaitDrawnInPlace(webView: WebView) {
+    withTimeoutOrNull(LIVE_SHOW_TIMEOUT) {
+      webView.awaitAttached()
+      webView.awaitVisualState(LIVE_SHOW_TIMEOUT)
+    }
+  }
+
+  private fun attachWebView(container: FrameLayout, webView: WebView?) {
     if (webView == null) {
-      detachAll(container, followPageHeight)
+      container.removeAllViews()
     } else if (webView.parent !== container) {
       detachFromParent(webView)
-      detachAll(container, followPageHeight)
-      webView.addOnLayoutChangeListener(followPageHeight)
+      container.removeAllViews()
       container.addView(
         webView,
         FrameLayout.LayoutParams(
@@ -123,13 +153,6 @@ class AndroidLiveWebViewHost(
         ),
       )
     }
-  }
-
-  private fun detachAll(container: FrameLayout, followPageHeight: View.OnLayoutChangeListener) {
-    for (index in 0 until container.childCount) {
-      container.getChildAt(index).removeOnLayoutChangeListener(followPageHeight)
-    }
-    container.removeAllViews()
   }
 
   private fun detachFromParent(webView: WebView) {
@@ -172,9 +195,17 @@ internal class SectionWebView(context: Context) : WebView(context) {
   }
 }
 
+private fun Modifier.sizedByPage(pageHeightPx: () -> Int): Modifier = layout { measurable, constraints ->
+  val frame = measurable.measure(constraints)
+  layout(frame.width, pageHeightPx()) { frame.place(0, 0) }
+}
+
 private class PageHeightFrame(context: Context) : FrameLayout(context) {
   private var sizing: LivePageHeight? = null
   var taps: SectionTaps? = null
+  var toggles: SectionToggles? = null
+  var startHeightPx: Int = 1
+  var onPageHeight: (Int) -> Unit = {}
 
   override fun dispatchKeyEvent(event: KeyEvent): Boolean {
     val activates = when (event.keyCode) {
@@ -205,15 +236,25 @@ private class PageHeightFrame(context: Context) : FrameLayout(context) {
 
   override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
     val width = MeasureSpec.getSize(widthMeasureSpec)
-    val height = MeasureSpec.getSize(heightMeasureSpec)
+    val pageHeight = measurePage(width)
+    val height = if (MeasureSpec.getMode(heightMeasureSpec) == MeasureSpec.EXACTLY) {
+      MeasureSpec.getSize(heightMeasureSpec)
+    } else {
+      pageHeight
+    }
     setMeasuredDimension(width, height)
-    val page = getChildAt(0) ?: return
-    val bounds = sizing ?: LivePageHeight(height, liveHeightLimit(width)).also { sizing = it }
+    onPageHeight(height)
+  }
+
+  private fun measurePage(width: Int): Int {
+    val page = getChildAt(0) ?: return startHeightPx
+    val bounds = sizing ?: LivePageHeight(startHeightPx, liveHeightLimit(width), toggles).also { sizing = it }
     val exactWidth = MeasureSpec.makeMeasureSpec(width, MeasureSpec.EXACTLY)
     page.measure(exactWidth, MeasureSpec.makeMeasureSpec(liveHeightLimit(width), MeasureSpec.AT_MOST))
     if (page.measuredHeight > 0) bounds.follow(page.measuredHeight)
     if (page.measuredHeight > bounds.current) {
       page.measure(exactWidth, MeasureSpec.makeMeasureSpec(bounds.current, MeasureSpec.AT_MOST))
     }
+    return bounds.current
   }
 }

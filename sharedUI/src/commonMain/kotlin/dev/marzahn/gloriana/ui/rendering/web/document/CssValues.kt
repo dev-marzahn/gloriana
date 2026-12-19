@@ -1,5 +1,6 @@
 package dev.marzahn.gloriana.ui.rendering.web.document
 
+import kotlin.math.abs
 import kotlin.math.roundToInt
 
 private const val ALPHA_SHIFT = 24
@@ -9,6 +10,8 @@ private const val CHANNEL_MASK = 0xFF
 private const val MAX_CHANNEL = 255f
 private const val PERCENT_SCALE = 100f
 private const val TENTHS_SCALE = 10f
+private const val THOUSANDTHS_SCALE = 1000f
+private const val THOUSANDTHS_DIGITS = 3
 
 internal object CssColor {
   fun of(argb: Int): String {
@@ -35,5 +38,14 @@ internal object CssNumber {
     val whole = tenths / TENTHS_SCALE.toInt()
     val fraction = tenths % TENTHS_SCALE.toInt()
     return if (fraction == 0) whole.toString() else "$whole.$fraction"
+  }
+
+  fun thousandths(value: Float): String {
+    val scaled = (value * THOUSANDTHS_SCALE).roundToInt()
+    val sign = if (scaled < 0) "-" else ""
+    val magnitude = abs(scaled)
+    val whole = magnitude / THOUSANDTHS_SCALE.toInt()
+    val fraction = (magnitude % THOUSANDTHS_SCALE.toInt()).toString().padStart(THOUSANDTHS_DIGITS, '0').trimEnd('0')
+    return if (fraction.isEmpty()) "$sign$whole" else "$sign$whole.$fraction"
   }
 }

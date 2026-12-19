@@ -1,9 +1,13 @@
 package dev.marzahn.gloriana.ui.rendering.blocks
 
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -51,23 +55,38 @@ fun CollapsibleBlock(
 ) {
   val shape = GlorianaTheme.shapes.control
   val spacing = GlorianaTheme.spacing
-  val standard = GlorianaTheme.motion.standard
   val rowSource = remember { MutableInteractionSource() }
   Column(
     modifier
       .fillMaxWidth()
       .focusRing(rowSource, shape)
       .clip(shape)
-      .background(GlorianaTheme.colors.surface2)
-      .then(if (GlorianaTheme.reducedMotion) Modifier else Modifier.animateContentSize(standard.tween())),
+      .background(GlorianaTheme.colors.surface2),
   ) {
     SummaryRow(open, onToggle, rowSource, summary)
-    if (open) {
+    val body = @Composable {
       Column(Modifier.fillMaxWidth().padding(start = spacing.s12, end = spacing.s12, bottom = spacing.s12)) {
         content()
       }
     }
+    if (GlorianaTheme.reducedMotion) {
+      if (open) body()
+    } else {
+      AnimatedVisibility(open, enter = sectionEnter(), exit = sectionExit()) { body() }
+    }
   }
+}
+
+@Composable
+private fun sectionEnter(): EnterTransition {
+  val motion = GlorianaTheme.motion
+  return expandVertically(motion.spatial(), expandFrom = Alignment.Top) + fadeIn(motion.effects())
+}
+
+@Composable
+private fun sectionExit(): ExitTransition {
+  val motion = GlorianaTheme.motion
+  return shrinkVertically(motion.spatial(), shrinkTowards = Alignment.Top) + fadeOut(motion.effects())
 }
 
 @Composable
@@ -107,11 +126,11 @@ private fun SummaryRow(
 @Composable
 private fun Chevron(open: Boolean) {
   val reduced = GlorianaTheme.reducedMotion
-  val standard = GlorianaTheme.motion.standard
+  val motion = GlorianaTheme.motion
   AnimatedContent(
     targetState = open,
     transitionSpec = {
-      if (reduced) noMotion() else fadeIn(standard.tween()) togetherWith fadeOut(standard.tween())
+      if (reduced) noMotion() else fadeIn(motion.effects()) togetherWith fadeOut(motion.effects())
     },
   ) { expanded ->
     val icon = if (expanded) Res.drawable.ic_expand_more else Res.drawable.ic_chevron_right

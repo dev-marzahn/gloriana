@@ -27,6 +27,7 @@ import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
+import dev.marzahn.gloriana.ui.rendering.web.document.SectionMotion
 import dev.marzahn.gloriana.ui.rendering.web.document.WebPage
 import dev.marzahn.gloriana.ui.rendering.web.snapshots.SnapshotEnvironment
 import dev.marzahn.gloriana.ui.rendering.web.snapshots.SnapshotKey
@@ -67,11 +68,12 @@ internal fun rememberLiveWebRequest(
   environment: SnapshotEnvironment,
   buildPage: suspend () -> WebPage,
   sections: LiveSections,
+  motion: SectionMotion?,
 ): LiveWebRequest? {
   val latestBuildPage by rememberUpdatedState(buildPage)
   val latestSections = rememberUpdatedState(sections)
-  val input = remember(isLive, key, environment) {
-    if (isLive && sections.hasSections) SectionInput(latestSections) else null
+  val input = remember(isLive, key, environment, motion) {
+    if (isLive && sections.hasSections) SectionInput(latestSections, SectionToggles.of(motion)) else null
   }
   val liveRequest by produceState<LiveWebRequest?>(null, isLive, key, environment) {
     value = if (isLive) {

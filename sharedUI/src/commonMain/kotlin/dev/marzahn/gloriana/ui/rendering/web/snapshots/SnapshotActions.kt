@@ -39,16 +39,25 @@ internal class SnapshotActions(
   val sections: LiveSections,
   val onLinkTap: (String) -> Unit,
   val goLive: (() -> Unit)?,
+  private val prepareToggle: (id: String, open: Boolean) -> Unit,
 ) {
+  fun press(bitmap: SnapshotBitmap, offset: Offset) {
+    if (bitmap.linkAt(offset.x, offset.y) != null) return
+    val row = bitmap.summaryAt(offset) ?: return
+    prepareToggle(row.id, !row.open)
+  }
+
   fun tap(bitmap: SnapshotBitmap, offset: Offset) {
     val url = bitmap.linkAt(offset.x, offset.y)
-    val row = bitmap.summaries.firstOrNull { offset in it.bounds }
+    val row = bitmap.summaryAt(offset)
     when {
       url != null -> onLinkTap(url)
       row != null -> sections.toggle(row.id, row.open)
       else -> goLive?.invoke()
     }
   }
+
+  private fun SnapshotBitmap.summaryAt(offset: Offset) = summaries.firstOrNull { offset in it.bounds }
 }
 
 @Composable
@@ -116,6 +125,7 @@ private fun Modifier.snapshotTap(bitmap: SnapshotBitmap, actions: SnapshotAction
     val longPressTimeoutMs = viewConfiguration.longPressTimeoutMillis
     awaitEachGesture {
       val down = awaitFirstDown(requireUnconsumed = false)
+      latest.press(bitmap, down.position)
       var cancelled = false
       while (!cancelled) {
         val event = awaitPointerEvent()

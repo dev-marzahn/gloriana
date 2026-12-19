@@ -92,6 +92,16 @@ object SectionStylesheet {
     append(":where(details li)::marker{color:").append(muted).append(";}")
   }
 
+  fun motionCss(motion: SectionMotion): String = buildString {
+    val spatial = motion.spatial.css
+    val effects = motion.effects.css
+    append(":where(details){interpolate-size:allow-keywords;transition:padding-bottom ").append(spatial).append(";}")
+    append(":where(details)::details-content{block-size:0;overflow:clip;opacity:0;transition:block-size ")
+    append(spatial).append(",opacity ").append(effects)
+    append(",content-visibility ").append(spatial).append(" allow-discrete;}")
+    append(":where(details[open])::details-content{block-size:auto;opacity:1;}")
+  }
+
   private fun StringBuilder.appendType(type: CssType): StringBuilder =
     append(";font-size:").append(CssNumber.tenths(type.sizePx))
       .append("px;line-height:").append(CssNumber.tenths(type.linePx)).append("px;")

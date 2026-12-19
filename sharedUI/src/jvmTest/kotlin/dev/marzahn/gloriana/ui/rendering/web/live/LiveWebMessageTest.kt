@@ -177,7 +177,7 @@ class LiveWebMessageTest {
   }
 
   @Test
-  fun `pooled live session waits for page load before emitting Active and fails on timeout`() = runBlocking {
+  fun `pooled live session goes Active only once loaded and drawn and fails on timeout`() = runBlocking {
     var resetCount = 0
     val pool = BoundedWebRendererPool(capacity = 1) {
       object : WebRenderer {
@@ -191,6 +191,7 @@ class LiveWebMessageTest {
     }
 
     val loadGate = CompletableDeferred<Boolean>()
+    val drawnGate = CompletableDeferred<Unit>()
     val states = mutableListOf<LiveWebState>()
     var readyRenderer: WebRenderer? = null
     val job = launch {
@@ -200,6 +201,7 @@ class LiveWebMessageTest {
         prepare = {},
         loadAndAwait = { loadGate.await() },
         onReady = { readyRenderer = it },
+        awaitShown = { drawnGate.await() },
         onCleanup = {},
         onStateChange = { states += it },
       )
@@ -210,6 +212,10 @@ class LiveWebMessageTest {
     assertNull(readyRenderer)
 
     loadGate.complete(true)
+    while (readyRenderer == null) kotlinx.coroutines.yield()
+    assertEquals(listOf<LiveWebState>(LiveWebState.Loading), states)
+
+    drawnGate.complete(Unit)
     while (states.size < 2) kotlinx.coroutines.yield()
     assertEquals(LiveWebState.Active(javaScriptRunning = false), states.last())
     assertTrue(readyRenderer != null)

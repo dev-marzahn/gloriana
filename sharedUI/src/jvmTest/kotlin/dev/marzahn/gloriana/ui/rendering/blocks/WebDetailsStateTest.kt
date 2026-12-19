@@ -35,6 +35,7 @@ import dev.marzahn.gloriana.ui.rendering.web.live.LiveWebRequest
 import dev.marzahn.gloriana.ui.rendering.web.live.LiveWebState
 import dev.marzahn.gloriana.ui.rendering.web.live.LiveWebViewHost
 import dev.marzahn.gloriana.ui.rendering.web.live.SectionInput
+import dev.marzahn.gloriana.ui.rendering.web.live.SectionToggles
 import dev.marzahn.gloriana.ui.rendering.web.snapshots.SnapshotBitmap
 import dev.marzahn.gloriana.ui.rendering.web.snapshots.SnapshotCache
 import dev.marzahn.gloriana.ui.rendering.web.snapshots.SnapshotRenderer
@@ -160,7 +161,7 @@ class WebDetailsStateTest {
       error("A foreign summary reached storage")
     }
     val details = indexWebDetails(source, "Details")
-    val input = SectionInput(mutableStateOf(LiveSections(details, states)))
+    val input = SectionInput(mutableStateOf(LiveSections(details, states)), SectionToggles.of(motion = null))
     assertEquals(mapOf(sha256Hex("Ledger") to false), input.initial)
     assertFalse(input.latest.value.toggle(sha256Hex("Private"), open = true))
   }

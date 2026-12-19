@@ -29,6 +29,7 @@ class SectionTapsTest {
         saved.complete(id to !open)
         false
       },
+      toggles = SectionToggles.of(motion = null),
     )
     launch(start = CoroutineStart.UNDISPATCHED) { taps.applyChoices(mapOf("notebook" to false)) }
     taps.start(Offset.Zero, 0L)

@@ -525,7 +525,23 @@ class DesktopLiveWebViewHostJcefTest {
   fun `oversized expansion stays within the live surface and closes normally`() =
     checkSection(".s div{height:18000px}", oversized = true)
 
-  private fun checkSection(css: String, oversized: Boolean = false) = runComposeUiTest {
+  @Test
+  fun `desktop live page moves a section's content with the size transition`() =
+    checkSection(".s{color:inherit;}") { live ->
+      val probe = """
+        [CSS.supports('interpolate-size', 'allow-keywords'),
+         getComputedStyle(document.querySelector('details'), '::details-content').transitionProperty].join('|')
+      """
+      val (sizesKeywords, transitioned) = requireNotNull(evalString(live, probe)).split('|')
+      assertEquals("true", sizesKeywords)
+      assertTrue("block-size" in transitioned && "content-visibility" in transitioned, transitioned)
+    }
+
+  private fun checkSection(
+    css: String,
+    oversized: Boolean = false,
+    onLive: suspend (DesktopWebRenderer) -> Unit = {},
+  ) = runComposeUiTest {
     val lines = (1..40).joinToString("<br>") { "Status line $it" }
     val markup = """<style>$css</style><details class="s"><summary>Status</summary><div>$lines</div></details>"""
     val rendered: RenderedMessage.Rendered = assertIs(MessagePipeline.renderStandalone(markup))
@@ -573,6 +589,7 @@ class DesktopLiveWebViewHostJcefTest {
       onNodeWithTag("section-page").performSemanticsAction(SemanticsActions.OnClick)
       awaitSignal { liveState.first { it is LiveWebState.Active } }
       awaitSignal { height.first { it == snapshotHeight } }
+      awaitSignal { onLive(requireNotNull(lastAcquiredRenderer)) }
 
       toggleSection()
       val expanded = awaitSignal { height.first { it > snapshotHeight * 3 } }
