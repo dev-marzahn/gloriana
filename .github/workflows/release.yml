@@ -49,14 +49,29 @@ jobs:
           verified_run_id=$(.github/scripts/nightly-runs.sh verify-green)
           echo "Verified green nightly run ${verified_run_id} for commit ${GITHUB_SHA}"
 
-  package:
+  package-pr:
     needs: [verify]
+    if: github.event_name == 'pull_request'
     permissions:
       contents: read
     uses: ./.github/workflows/package-apps.yml
     with:
       channel: release
-      release_build: ${{ github.event_name == 'push' }}
+
+  package:
+    needs: [verify]
+    if: github.event_name == 'push'
+    permissions:
+      contents: read
+    uses: ./.github/workflows/package-apps.yml
+    with:
+      channel: release
+      release_build: true
+    secrets:
+      ANDROID_RELEASE_KEYSTORE_BASE64: ${{ secrets.ANDROID_RELEASE_KEYSTORE_BASE64 }}
+      ANDROID_RELEASE_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_RELEASE_KEYSTORE_PASSWORD }}
+      ANDROID_RELEASE_KEY_ALIAS: ${{ secrets.ANDROID_RELEASE_KEY_ALIAS }}
+      ANDROID_RELEASE_KEY_PASSWORD: ${{ secrets.ANDROID_RELEASE_KEY_PASSWORD }}
 
   publish:
     needs: [package]

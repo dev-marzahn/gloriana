@@ -253,8 +253,11 @@ internal fun PinnedHeaderSeparator(scroll: ScrollableState, modifier: Modifier =
 
 @Composable
 private fun TitleRow(destination: Destination, content: TopLevelContent, inset: Dp) {
+  val endsWithIcon = content.create == null && content.reorder?.active != true &&
+    (content.onNewFolder != null || content.reorder != null)
+  val endInset = if (endsWithIcon) GlorianaTheme.spacing.s12 else inset
   Row(
-    Modifier.fillMaxWidth().heightIn(min = TopRowHeight).padding(horizontal = inset),
+    Modifier.fillMaxWidth().heightIn(min = TopRowHeight).padding(start = inset, end = endInset),
     verticalAlignment = Alignment.CenterVertically,
   ) {
     Text(

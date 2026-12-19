@@ -2,16 +2,23 @@ package dev.marzahn.gloriana.ui.components
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -21,9 +28,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -43,7 +52,31 @@ import org.jetbrains.compose.resources.painterResource
 
 enum class ButtonKind { Primary, Secondary, Ghost, Danger }
 
-enum class ButtonSize(val minHeight: Dp) { Regular(40.dp), Medium(36.dp), Small(32.dp) }
+enum class ButtonSize(val minHeight: Dp) { Regular(40.dp), Medium(36.dp), Small(32.dp), ExtraSmall(24.dp) }
+
+private val ExtraSmallMinWidth = 48.dp
+
+private class ButtonMetrics(
+  val start: Dp,
+  val end: Dp,
+  val vertical: Dp,
+  val label: TextStyle,
+  val minWidth: Dp,
+) {
+  val padding = PaddingValues(start = start, top = vertical, end = end, bottom = vertical)
+}
+
+@Composable
+private fun buttonMetrics(size: ButtonSize, chipEnded: Boolean): ButtonMetrics {
+  val spacing = GlorianaTheme.spacing
+  val type = GlorianaTheme.type.material
+  return when {
+    size == ButtonSize.ExtraSmall ->
+      ButtonMetrics(spacing.s8, spacing.s8, spacing.s4, type.labelMedium, ExtraSmallMinWidth)
+    chipEnded -> ButtonMetrics(spacing.s20, spacing.s6, 0.dp, type.labelLarge, ButtonDefaults.MinWidth)
+    else -> ButtonMetrics(spacing.s14, spacing.s14, 0.dp, type.labelLarge, ButtonDefaults.MinWidth)
+  }
+}
 
 enum class LabelEdge { Padded, FlushStart }
 
@@ -113,53 +146,105 @@ fun GlorianaButton(
   spokenLabel: String? = null,
   labelLines: Int = Int.MAX_VALUE,
   labelEdge: LabelEdge = LabelEdge.Padded,
+  targetStartPadding: Dp = 0.dp,
 ) {
   val interactionSource = remember { MutableInteractionSource() }
   val look = buttonLook(kind, interactionSource.interactionState())
   val container by animateLookColor(look.container)
-  val spacing = GlorianaTheme.spacing
   val shadow = if (enabled) look.shadow else null
   val border = look.border?.let { BorderStroke(1.dp, it.disabledUnless(enabled)) }
-  val chipEnded = kind == ButtonKind.Primary && icon != null
-  val start = if (chipEnded) spacing.s20 else spacing.s14
-  val padding = PaddingValues(start = start, end = if (chipEnded) spacing.s6 else spacing.s14)
-  ControlFrame(interactionSource, look.shape, modifier.pulledInBy(start, labelEdge)) {
-    Button(
-      onClick = onClick,
-      modifier = Modifier
-        .then(if (shadow != null) Modifier.lookShadow(shadow, look.shape) else Modifier)
-        .describingState(stateDescription)
-        .speaking(spokenLabel)
-        .heightIn(min = size.minHeight),
-      enabled = enabled,
-      shape = look.shape,
-      colors = ButtonDefaults.buttonColors(
-        containerColor = container,
-        contentColor = look.content,
-        disabledContainerColor = look.container.disabled(),
-        disabledContentColor = look.content.disabled(),
-      ),
-      elevation = null,
-      border = border,
-      contentPadding = padding,
-      interactionSource = interactionSource,
-    ) {
-      val shownOnly = if (spokenLabel == null) Modifier else Modifier.unheard(AnnotatedString(label))
-      Text(
-        label,
-        shownOnly,
-        style = GlorianaTheme.type.material.labelLarge,
-        maxLines = labelLines,
-        overflow = TextOverflow.Ellipsis,
-      )
-      if (running) {
-        Spacer(Modifier.width(spacing.s8))
-        RunningDot()
-      } else if (icon != null) {
-        Spacer(Modifier.width(spacing.s8))
-        ButtonIcon(icon, chip = kind == ButtonKind.Primary, enabled = enabled)
-      }
+  val metrics = buttonMetrics(size, chipEnded = kind == ButtonKind.Primary && icon != null)
+  val padding = metrics.padding
+  val frame = modifier.pulledInBy(metrics.start, labelEdge)
+  val face = Modifier
+    .then(if (shadow != null) Modifier.lookShadow(shadow, look.shape) else Modifier)
+    .describingState(stateDescription)
+    .speaking(spokenLabel)
+    .heightIn(min = size.minHeight)
+    .widthIn(min = metrics.minWidth)
+  val content: @Composable RowScope.() -> Unit = {
+    ButtonContent(label, metrics.label, spokenLabel, labelLines, running, icon, kind, enabled)
+  }
+  if (targetStartPadding > 0.dp) {
+    val target = frame
+      .clickable(interactionSource, indication = null, enabled = enabled, role = Role.Button, onClick = onClick)
+      .padding(start = targetStartPadding)
+    ControlFrame(interactionSource, look.shape, target) {
+      ButtonFace(look, container, enabled, border, padding, face, content)
     }
+  } else {
+    ControlFrame(interactionSource, look.shape, frame) {
+      Button(
+        onClick = onClick,
+        modifier = face,
+        enabled = enabled,
+        shape = look.shape,
+        colors = ButtonDefaults.buttonColors(
+          containerColor = container,
+          contentColor = look.content,
+          disabledContainerColor = look.container.disabled(),
+          disabledContentColor = look.content.disabled(),
+        ),
+        elevation = null,
+        border = border,
+        contentPadding = padding,
+        interactionSource = interactionSource,
+        content = content,
+      )
+    }
+  }
+}
+
+@Composable
+private fun ButtonFace(
+  look: ButtonLook,
+  container: Color,
+  enabled: Boolean,
+  border: BorderStroke?,
+  padding: PaddingValues,
+  modifier: Modifier = Modifier,
+  content: @Composable RowScope.() -> Unit,
+) {
+  Surface(
+    modifier = modifier,
+    shape = look.shape,
+    color = if (enabled) container else look.container.disabled(),
+    contentColor = look.content.disabledUnless(enabled),
+    border = border,
+  ) {
+    Row(
+      Modifier.padding(padding),
+      horizontalArrangement = Arrangement.Center,
+      verticalAlignment = Alignment.CenterVertically,
+      content = content,
+    )
+  }
+}
+
+@Composable
+private fun RowScope.ButtonContent(
+  label: String,
+  style: TextStyle,
+  spokenLabel: String?,
+  labelLines: Int,
+  running: Boolean,
+  icon: DrawableResource?,
+  kind: ButtonKind,
+  enabled: Boolean,
+) {
+  val shownOnly = if (spokenLabel == null) Modifier else Modifier.unheard(AnnotatedString(label))
+  Text(
+    label,
+    shownOnly,
+    style = style,
+    maxLines = labelLines,
+    overflow = TextOverflow.Ellipsis,
+  )
+  if (running || icon != null) Spacer(Modifier.width(GlorianaTheme.spacing.s8))
+  if (running) {
+    RunningDot()
+  } else if (icon != null) {
+    ButtonIcon(icon, chip = kind == ButtonKind.Primary, enabled = enabled)
   }
 }
 
