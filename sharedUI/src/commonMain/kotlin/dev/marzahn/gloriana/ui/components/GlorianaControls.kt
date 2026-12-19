@@ -4,11 +4,13 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.OutlinedIconButton
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.runtime.Composable
@@ -106,6 +108,8 @@ fun GlorianaIconButton(
   stateDescription: String? = null,
   size: Dp = IconButtonSize,
   kind: IconButtonKind = IconButtonKind.Ghost,
+  takesFocus: Boolean = true,
+  targetPadding: PaddingValues? = null,
 ) = GlorianaIconButton(
   painterResource(icon),
   contentDescription,
@@ -115,6 +119,8 @@ fun GlorianaIconButton(
   stateDescription,
   size,
   kind,
+  takesFocus,
+  targetPadding,
 )
 
 @Composable
@@ -127,6 +133,8 @@ fun GlorianaIconButton(
   stateDescription: String? = null,
   size: Dp = IconButtonSize,
   kind: IconButtonKind = IconButtonKind.Ghost,
+  takesFocus: Boolean = true,
+  targetPadding: PaddingValues? = null,
 ) {
   val interactionSource = remember { MutableInteractionSource() }
   val colors = GlorianaTheme.colors
@@ -134,25 +142,37 @@ fun GlorianaIconButton(
   val container by animateLookColor(look.container)
   val shadow = if (enabled) look.shadow else null
   val border = look.border?.let { BorderStroke(1.dp, it.disabledUnless(enabled)) }
-  ControlFrame(interactionSource, look.shape, modifier) {
-    OutlinedIconButton(
-      onClick = onClick,
-      modifier = Modifier
-        .then(if (shadow != null) Modifier.lookShadow(shadow, look.shape) else Modifier)
-        .size(size)
-        .describingState(stateDescription),
-      enabled = enabled,
-      shape = look.shape,
-      colors = IconButtonDefaults.outlinedIconButtonColors(
-        containerColor = container,
-        contentColor = colors.textMuted,
-        disabledContainerColor = look.disabledContainer,
-        disabledContentColor = colors.textMuted.disabled(),
-      ),
-      border = border,
-      interactionSource = interactionSource,
-    ) {
-      Icon(icon, contentDescription, look.iconModifier)
+  val faceColor = if (enabled) container else look.disabledContainer
+  val iconColor = colors.textMuted.disabledUnless(enabled)
+  val face = Modifier
+    .then(if (shadow != null) Modifier.lookShadow(shadow, look.shape) else Modifier)
+    .size(size)
+    .describingState(stateDescription)
+  val glyph: @Composable () -> Unit = { Icon(icon, contentDescription, look.iconModifier) }
+  if (targetPadding != null) {
+    val target = modifier.paddedTarget(interactionSource, targetPadding, enabled, takesFocus, onClick)
+    ControlFrame(interactionSource, look.shape, target) {
+      Surface(face, shape = look.shape, color = faceColor, contentColor = iconColor, border = border) {
+        Box(contentAlignment = Alignment.Center) { glyph() }
+      }
+    }
+  } else {
+    ControlFrame(interactionSource, look.shape, modifier) {
+      OutlinedIconButton(
+        onClick = onClick,
+        modifier = face.unfocusableUnless(takesFocus),
+        enabled = enabled,
+        shape = look.shape,
+        colors = IconButtonDefaults.outlinedIconButtonColors(
+          containerColor = faceColor,
+          contentColor = iconColor,
+          disabledContainerColor = faceColor,
+          disabledContentColor = iconColor,
+        ),
+        border = border,
+        interactionSource = interactionSource,
+        content = glyph,
+      )
     }
   }
 }

@@ -3,6 +3,7 @@ package dev.marzahn.gloriana.ui.theme
 import androidx.compose.material3.Typography
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.em
@@ -14,6 +15,8 @@ data class LookType(
   val message: TextStyle,
   val reading: TextStyle,
   val readingSmall: TextStyle,
+  val code: TextStyle,
+  val codeSmall: TextStyle,
 )
 
 fun TextStyle.withTabularFigures(): TextStyle = copy(fontFeatureSettings = "tnum")
@@ -95,5 +98,7 @@ fun lookType(fonts: LookFonts, widthClass: WidthClass): LookType {
     message = Message.resolve(),
     reading = Reading.resolve(),
     readingSmall = ReadingSmall.resolve(),
+    code = BodyLarge.resolve().copy(fontFamily = FontFamily.Monospace),
+    codeSmall = BodySmall.resolve().copy(fontFamily = FontFamily.Monospace),
   )
 }

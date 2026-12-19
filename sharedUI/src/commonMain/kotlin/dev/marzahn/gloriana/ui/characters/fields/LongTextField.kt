@@ -1,46 +1,36 @@
 package dev.marzahn.gloriana.ui.characters.fields
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.focusable
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.semantics.SemanticsPropertyReceiver
-import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.disabled
-import androidx.compose.ui.semantics.editableText
-import androidx.compose.ui.semantics.isEditable
-import androidx.compose.ui.semantics.onClick
-import androidx.compose.ui.semantics.setText
-import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.unit.dp
-import dev.marzahn.gloriana.ui.components.Folding
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.input.TextFieldValue
+import dev.marzahn.gloriana.ui.components.AtLabelEnd
+import dev.marzahn.gloriana.ui.components.DockedField
 import dev.marzahn.gloriana.ui.components.GlorianaTextField
-import dev.marzahn.gloriana.ui.components.LocalFocusPresses
-import dev.marzahn.gloriana.ui.components.claimFocusPress
-import dev.marzahn.gloriana.ui.components.rememberFormFieldRegistration
-import dev.marzahn.gloriana.ui.components.tappable
+import dev.marzahn.gloriana.ui.components.LocalLongFieldDock
+import dev.marzahn.gloriana.ui.components.LongFieldDock
+import dev.marzahn.gloriana.ui.components.TextPlacement
+import dev.marzahn.gloriana.ui.components.focusOnceWindowFocused
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
+import kotlinx.coroutines.launch
 
-private const val FOLD_LINES = 8
 private const val LEAST_LINES = 3
-private val Outline = 1.dp
-private val Inside = PaddingValues(horizontal = 12.dp, vertical = 10.dp)
 
 @Composable
 fun LongTextField(
@@ -50,101 +40,93 @@ fun LongTextField(
   modifier: Modifier = Modifier,
   enabled: Boolean = true,
   focus: FocusRequester = remember { FocusRequester() },
+  macros: FieldMacros = FieldMacros.Standard,
 ) {
-  var editing by remember { mutableStateOf(false) }
-  val registration = rememberFormFieldRegistration(active = enabled && !editing) { editing = true }
-  if (editing && enabled) {
-    EditedText(value, onValueChange, onLeave = { editing = false }, modifier)
-  } else {
-    RenderedText(
-      label,
-      value,
-      enabled,
-      onValueChange,
-      onEdit = { editing = true },
-      modifier.then(registration.modifier).claimFocusPress(LocalFocusPresses.current).focusRequester(focus),
+  val latestValue by rememberUpdatedState(value)
+  val latestChange by rememberUpdatedState(onValueChange)
+  val editing = remember { LongFieldEditing(value) }
+  val placement = remember { TextPlacement() }
+  val dock = LocalLongFieldDock.current
+  val window = LocalWindowInfo.current
+  val keyboard = LocalSoftwareKeyboardController.current
+  val scope = rememberCoroutineScope()
+  val docked = remember(placement, macros) {
+    DockedField(
+      caretIn = { container -> placement.caretIn(container, editing.value.selection.end) },
+      bar = if (macros == FieldMacros.None) {
+        null
+      } else {
+        { MacroRow(macros.macros, { latestChange(editing.insert(latestValue, it).text) }, editing::openPicker) }
+      },
     )
   }
-}
-
-@Composable
-private fun EditedText(
-  value: String,
-  onValueChange: (String) -> Unit,
-  onLeave: () -> Unit,
-  modifier: Modifier = Modifier,
-) {
-  val field = remember { FocusRequester() }
-  var focused by remember { mutableStateOf(false) }
+  DisposableEffect(dock, docked) { onDispose { dock?.undock(docked) } }
+  AtLabelEnd { PreviewButton(label, value) }
   GlorianaTextField(
-    value,
-    onValueChange,
+    editing.shown(value),
+    { changed ->
+      editing.value = changed
+      if (changed.text != value) onValueChange(changed.text)
+    },
     modifier
       .fillMaxWidth()
-      .focusRequester(field)
-      .onFocusChanged { state ->
-        if (state.isFocused) focused = true else if (focused) onLeave()
-      },
+      .semantics { contentDescription = label }
+      .focusRequester(focus)
+      .onFocusChanged { editing.focusChanged(it.isFocused, value, dock, docked) },
+    enabled = enabled,
     singleLine = false,
+    minLines = LEAST_LINES,
     maxLines = Int.MAX_VALUE,
     textStyle = GlorianaTheme.type.reading,
+    placement = placement,
   )
-  LaunchedEffect(field) { field.requestFocus() }
-}
-
-@Composable
-private fun RenderedText(
-  label: String,
-  value: String,
-  enabled: Boolean,
-  onValueChange: (String) -> Unit,
-  onEdit: () -> Unit,
-  modifier: Modifier = Modifier,
-) {
-  val colors = GlorianaTheme.colors
-  val shape = GlorianaTheme.shapes.control
-  val reading = GlorianaTheme.type.reading
-  val leastHeight = with(LocalDensity.current) { (reading.lineHeight.toPx() * LEAST_LINES).toDp() } +
-    Inside.calculateTopPadding() + Inside.calculateBottomPadding()
-  val blocks = rememberFieldBlocks(value).value.orEmpty()
-  Folding(FOLD_LINES, colors.raised, modifier) {
-    Box(
-      Modifier
-        .fillMaxWidth()
-        .heightIn(min = leastHeight)
-        .background(colors.raised, shape)
-        .border(Outline, colors.borderStrong, shape)
-        .onFocusChanged { if (it.isFocused && enabled) onEdit() }
-        .focusable(enabled)
-        .tappable(shape, role = null, enabled = enabled, onClick = onEdit)
-        .clearAndSetSemantics { readAsField(label, value, enabled, onValueChange, onEdit) }
-        .padding(Inside),
-    ) {
-      FieldContent(blocks, colors.raised)
+  if (editing.picking) {
+    val returnToField: (FieldMacro?) -> Unit = { macro ->
+      editing.closePicker(value, macro)?.let { onValueChange(it.text) }
+      scope.launch {
+        focus.focusOnceWindowFocused(window, keyboard)
+        if (!editing.focused) dock?.undock(docked)
+      }
     }
+    MacroPicker(macros.groups, onInsert = returnToField, onDismiss = { returnToField(null) })
   }
 }
 
-private fun SemanticsPropertyReceiver.readAsField(
-  label: String,
-  value: String,
-  enabled: Boolean,
-  onValueChange: (String) -> Unit,
-  onEdit: () -> Unit,
-) {
-  contentDescription = label
-  editableText = AnnotatedString(value)
-  isEditable = enabled
-  if (enabled) {
-    setText {
-      onValueChange(it.text)
-      true
+@Stable
+private class LongFieldEditing(initial: String) {
+  var value by mutableStateOf(TextFieldValue(initial, TextRange(initial.length)))
+  var focused by mutableStateOf(false)
+    private set
+  var picking by mutableStateOf(false)
+    private set
+  private var held: TextRange? = null
+
+  fun shown(text: String): TextFieldValue =
+    if (value.text == text) value else TextFieldValue(text, TextRange(text.length))
+
+  fun focusChanged(isFocused: Boolean, text: String, dock: LongFieldDock?, docked: DockedField) {
+    if (isFocused == focused) return
+    focused = isFocused
+    when {
+      isFocused -> {
+        value = shown(text).copy(selection = held ?: TextRange(text.length))
+        held = null
+        dock?.dock(docked)
+      }
+      !picking -> dock?.undock(docked)
     }
-    onClick {
-      onEdit()
-      true
-    }
-  } else {
-    disabled()
+  }
+
+  fun insert(text: String, macro: FieldMacro): TextFieldValue = shown(text).inserting(macro).also { value = it }
+
+  fun openPicker() {
+    picking = true
+  }
+
+  fun closePicker(text: String, macro: FieldMacro?): TextFieldValue? {
+    val inserted = macro?.let { insert(text, it) }
+    held = if (focused) null else (inserted ?: shown(text)).selection
+    picking = false
+    return inserted
   }
 }

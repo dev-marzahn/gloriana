@@ -1,7 +1,9 @@
 package dev.marzahn.gloriana.ui.images
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.size
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -18,20 +20,19 @@ import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.dp
-import dev.marzahn.gloriana.logic.characters.CharacterFields
 import dev.marzahn.gloriana.logic.images.ImageLoading
 import dev.marzahn.gloriana.logic.testing.HeavyUi
 import dev.marzahn.gloriana.ui.App
-import dev.marzahn.gloriana.ui.characters.CharacterContent
-import dev.marzahn.gloriana.ui.characters.PageActions
-import dev.marzahn.gloriana.ui.characters.character
-import dev.marzahn.gloriana.ui.characters.shownPage
+import dev.marzahn.gloriana.ui.characters.fields.LongTextField
 import dev.marzahn.gloriana.ui.chats.MessageBody
+import dev.marzahn.gloriana.ui.components.LabelledField
+import dev.marzahn.gloriana.ui.navigation.LocalSafeArea
 import dev.marzahn.gloriana.ui.rendering.pipeline.MessagePipeline
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.destination_settings
 import dev.marzahn.gloriana.ui.resources.image_not_loaded_alt
 import dev.marzahn.gloriana.ui.resources.load_images
+import dev.marzahn.gloriana.ui.resources.long_field_preview_spoken
 import dev.marzahn.gloriana.ui.testing.LiveLibrary
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import dev.marzahn.gloriana.ui.theme.WidthClass
@@ -41,6 +42,7 @@ import org.jetbrains.compose.resources.getString
 import kotlin.test.Test
 
 private const val WAIT_MILLIS = 10_000L
+private const val LABEL = "Description"
 private const val DOT =
   "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=="
 
@@ -87,19 +89,25 @@ class LoadImagesTest {
   }
 
   @Test
-  fun aCharacterPageImageFollowsTheSwitchEvenInsideFormatting() = runComposeUiTest {
+  fun anImageInAFieldsPreviewFollowsTheSwitchEvenInsideFormatting() = runComposeUiTest {
     LiveLibrary.use { library ->
       val placeholder = hasText(runBlocking { getString(Res.string.image_not_loaded_alt, "A dot") })
       val description = "**See ![A dot]($DOT) here**\n\n<a href=\"https://x.org\"><img src=\"$DOT\" alt=\"A dot\"></a>"
-      val tamsin = character(CharacterFields(name = "Tamsin", description = description))
-      val page = shownPage(tamsin)
       setContent {
         library.Show {
-          GlorianaTheme(WidthClass.of(400.dp)) {
-            Box(Modifier.size(400.dp, 900.dp)) { CharacterContent(page, PageActions()) }
+          CompositionLocalProvider(LocalSafeArea provides WindowInsets(0)) {
+            GlorianaTheme(WidthClass.of(400.dp)) {
+              Box(Modifier.size(400.dp, 900.dp)) {
+                LabelledField(LABEL) { LongTextField(LABEL, description, {}) }
+              }
+            }
           }
         }
       }
+      val previewName = runBlocking { getString(Res.string.long_field_preview_spoken, LABEL) }
+      val preview = hasContentDescription(previewName)
+      waitFor(preview)
+      onNode(preview).performClick()
 
       waitFor(placeholder, useUnmergedTree = true)
       onAllNodes(placeholder, useUnmergedTree = true).assertCountEquals(2)

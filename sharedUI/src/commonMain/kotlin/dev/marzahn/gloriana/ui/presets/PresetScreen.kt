@@ -219,11 +219,14 @@ internal fun PresetPageContent(
         (page as? PresetPageState.Shown.Stored)?.session?.importNotes?.let { notes ->
           ImportNotesView(notes, page.stored.name, { actions.onIntent(PresetIntent.DismissImportNotes) })
         }
-        Header(page, actions)
+        Header(page)
       }
     },
+    headerActions = shown?.let { page ->
+      { if (page is PresetPageState.Shown.Stored) PresetMoreMenu(page, actions) }
+    },
     pinnedActions = shown?.let { page ->
-      PinnedActions(noticeKey = PresetNoticeKey.shownOn(page)) {
+      PinnedActions(PresetNoticeKey.shownOn(page)) {
         PresetSaveRow(page, actions.onIntent)
       }
     },
@@ -316,7 +319,7 @@ private fun ShownPage(
 }
 
 @Composable
-private fun Header(page: PresetPageState.Shown, actions: PresetPageActions) {
+private fun Header(page: PresetPageState.Shown) {
   val name = PageName.of(page.preset.name.trim(), page.displayName())
   when (page) {
     is PresetPageState.Shown.New -> DetailHeader(
@@ -344,7 +347,6 @@ private fun Header(page: PresetPageState.Shown, actions: PresetPageActions) {
           )
           DefaultMark(page.showDefaultMark)
         },
-        actions = { PresetMoreMenu(page, actions) },
       )
     }
   }

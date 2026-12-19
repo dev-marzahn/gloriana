@@ -29,6 +29,8 @@ Compose:
       - LocalFocusPresses
       - LocalFormFields
       - LocalImeVisible
+      - LocalLabelEnd
+      - LocalLongFieldDock
       - LocalLook
       - LocalMessageLinkTap
       - LocalPageBack

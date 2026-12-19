@@ -92,6 +92,7 @@ class DetailPagePinnedTopTest {
             back = PageBack("Settings", onBack = {}),
             viewport = viewport,
             header = { Spacer(Modifier.height(80.dp)) },
+            headerActions = { GlorianaButton("More", onClick = {}) },
             pinnedActions = PinnedActions {
               SaveButton(saving = false, enabled = true, onSave = {})
               GlorianaButton("Test", onClick = {})
@@ -116,6 +117,9 @@ class DetailPagePinnedTopTest {
     val back = onNodeWithText("Settings").getBoundsInRoot()
     val actions = onNodeWithTag(DETAIL_PINNED_ACTIONS_TAG).getBoundsInRoot()
     val separator = onNodeWithTag(PINNED_HEADER_SEPARATOR_TAG).assertIsDisplayed().getBoundsInRoot()
+    val more = onNodeWithText("More").assertIsDisplayed().getBoundsInRoot()
+    assertEquals(back.top + back.bottom, more.top + more.bottom)
+    assertTrue(more.left >= back.right)
     assertEquals(0.dp, back.top)
     assertEquals(48.dp, actions.top)
     assertEquals(48.dp, actions.height)
@@ -147,6 +151,7 @@ class DetailPagePinnedTopTest {
                   back = PageBack("Settings", onBack = {}, shown = shown),
                   viewport = viewport,
                   header = { Spacer(Modifier.height(80.dp)) },
+                  headerActions = { GlorianaButton("More", onClick = {}) },
                   pinnedActions = PinnedActions {
                     SaveButton(saving = false, enabled = true, onSave = {})
                     GlorianaButton("Test", onClick = {})
@@ -165,6 +170,13 @@ class DetailPagePinnedTopTest {
 
         val actions = onNodeWithTag(DETAIL_PINNED_ACTIONS_TAG).getBoundsInRoot()
         val separator = onNodeWithTag(PINNED_HEADER_SEPARATOR_TAG).assertIsDisplayed().getBoundsInRoot()
+        val more = onNodeWithText("More").assertIsDisplayed().getBoundsInRoot()
+        if (shown == BackButtonShown.OnEveryWidth) {
+          assertTrue(more.bottom <= actions.top)
+        } else {
+          assertEquals(actions.top, more.top)
+          assertTrue(more.left >= onNodeWithText("Test").getBoundsInRoot().right)
+        }
         assertEquals(expectedActionsTop, actions.top)
         assertEquals(expectedSeparatorBottom, separator.bottom)
         assertEquals(paneWidth, separator.width)

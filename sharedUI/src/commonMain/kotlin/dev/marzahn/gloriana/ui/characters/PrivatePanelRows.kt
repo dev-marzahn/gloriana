@@ -15,6 +15,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
 import dev.marzahn.gloriana.logic.characters.CharacterAsset
+import dev.marzahn.gloriana.ui.characters.fields.FieldMacros
 import dev.marzahn.gloriana.ui.components.AvatarField
 import dev.marzahn.gloriana.ui.components.AvatarImageFiles
 import dev.marzahn.gloriana.ui.components.AvatarSize
@@ -50,7 +51,7 @@ internal fun privateRows(input: PanelInput): List<PanelRow> = listOfNotNull(
   { AvatarRow(input) },
   { ShortTextRow(input, CharacterText.Creator, Res.string.field_creator) },
   { ShortTextRow(input, CharacterText.Version, Res.string.field_version) },
-  { LongTextRow(input, CharacterText.CreatorNotes, Res.string.field_creator_notes) },
+  { LongTextRow(input, CharacterText.CreatorNotes, Res.string.field_creator_notes, macros = FieldMacros.None) },
   { TagsRow(input) },
   {
     CardLorebookField(input.page.attachments, input.page.copy.lorebooks.cardLorebook, input.enabled) {

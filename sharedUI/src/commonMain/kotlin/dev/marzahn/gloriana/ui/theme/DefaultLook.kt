@@ -34,6 +34,7 @@ private val DefaultSpacing = Spacing(
   s12 = 12.dp,
   s14 = 14.dp,
   s16 = 16.dp,
+  s18 = 18.dp,
   s20 = 20.dp,
   s24 = 24.dp,
   gutter = 16.dp,

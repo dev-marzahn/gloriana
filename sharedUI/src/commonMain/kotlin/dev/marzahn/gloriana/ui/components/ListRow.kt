@@ -21,14 +21,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextStyle
@@ -41,11 +35,9 @@ import dev.marzahn.gloriana.ui.navigation.sharedName
 import dev.marzahn.gloriana.ui.navigation.sharedPicture
 import dev.marzahn.gloriana.ui.navigation.tileMorphShape
 import dev.marzahn.gloriana.ui.resources.Res
-import dev.marzahn.gloriana.ui.resources.ic_add
 import dev.marzahn.gloriana.ui.resources.ic_chevron_right
 import dev.marzahn.gloriana.ui.theme.GlorianaIndication
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
-import dev.marzahn.gloriana.ui.theme.Spacing
 import dev.marzahn.gloriana.ui.theme.animateLookColor
 import dev.marzahn.gloriana.ui.theme.disabledUnless
 import org.jetbrains.compose.resources.DrawableResource
@@ -93,12 +85,6 @@ internal val ListDensity.rowHeight: Dp
   get() = when (this) {
     ListDensity.Screen -> 72.dp
     ListDensity.Pane -> 56.dp
-  }
-
-private val ListDensity.addRowHeight: Dp
-  get() = when (this) {
-    ListDensity.Screen -> 48.dp
-    ListDensity.Pane -> 40.dp
   }
 
 private val DotSlot = 14.dp
@@ -336,55 +322,5 @@ private fun RowLineText(line: RowLine, style: TextStyle, plainTone: LineTone, en
       Text(line.text, style = style, color = tint, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
     is RowLine.Formatted -> line.content(style, plainTone.color())
-  }
-}
-
-private val DashOn = 4.dp
-private val DashOff = 3.dp
-private val AddRowIconSize = 24.dp
-
-private class AddRowMetrics(spacing: Spacing) {
-  val padding = spacing.s12
-  val gap = spacing.s10
-  val horizontalChrome = padding * 2 + AddRowIconSize + gap
-}
-
-internal fun addRowWidth(labelWidth: Dp, spacing: Spacing): Dp = labelWidth + AddRowMetrics(spacing).horizontalChrome
-
-@Composable
-fun AddRow(
-  label: String,
-  onClick: () -> Unit,
-  modifier: Modifier = Modifier,
-  density: ListDensity = ListDensity.Screen,
-  enabled: Boolean = true,
-  icon: DrawableResource = Res.drawable.ic_add,
-) {
-  val colors = GlorianaTheme.colors
-  val metrics = AddRowMetrics(GlorianaTheme.spacing)
-  val shape = GlorianaTheme.shapes.control
-  val radius = GlorianaTheme.shapes.controlRadius
-  val content = colors.textMuted.disabledUnless(enabled)
-  Row(
-    modifier
-      .fillMaxWidth()
-      .tappable(shape, enabled = enabled, onClick = onClick)
-      .drawBehind {
-        val stroke = 1.dp.toPx()
-        drawRoundRect(
-          color = colors.borderStrong.disabledUnless(enabled),
-          topLeft = Offset(stroke / 2, stroke / 2),
-          size = Size(size.width - stroke, size.height - stroke),
-          cornerRadius = CornerRadius(radius.toPx()),
-          style = Stroke(stroke, pathEffect = PathEffect.dashPathEffect(floatArrayOf(DashOn.toPx(), DashOff.toPx()))),
-        )
-      }
-      .heightIn(min = density.addRowHeight)
-      .padding(metrics.padding),
-    verticalAlignment = Alignment.CenterVertically,
-    horizontalArrangement = Arrangement.spacedBy(metrics.gap),
-  ) {
-    Icon(painterResource(icon), null, Modifier.size(AddRowIconSize), tint = content)
-    Text(label, style = GlorianaTheme.type.material.labelLarge, color = content)
   }
 }

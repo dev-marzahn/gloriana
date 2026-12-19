@@ -12,6 +12,7 @@ data class Spacing(
   val s12: Dp,
   val s14: Dp,
   val s16: Dp,
+  val s18: Dp,
   val s20: Dp,
   val s24: Dp,
   val gutter: Dp,

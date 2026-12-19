@@ -104,7 +104,7 @@ class CharacterPageBackWithKeyboardTest {
   private fun CharacterFormContent() {
     val page = remember { sampleCharacterPage() }
     val viewport = rememberScrollViewport()
-    val editing = remember(viewport) {
+    val editing = remember {
       CharacterFieldEditing(
         name = FieldInView(),
         depth = FieldInView(),
@@ -112,7 +112,6 @@ class CharacterPageBackWithKeyboardTest {
         onAddGreeting = { null },
         onAvatar = {},
         onRetry = {},
-        viewport = viewport,
       )
     }
     GlorianaTheme(WidthClass.of(400.dp)) {

@@ -14,7 +14,6 @@ import androidx.compose.ui.test.isNotEnabled
 import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performCustomAccessibilityActionWithLabel
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.dp
@@ -39,11 +38,11 @@ import dev.marzahn.gloriana.ui.resources.field_creator_notes
 import dev.marzahn.gloriana.ui.resources.library_empty
 import dev.marzahn.gloriana.ui.resources.lorebooks_not_loaded
 import dev.marzahn.gloriana.ui.resources.more
-import dev.marzahn.gloriana.ui.resources.move_up
 import dev.marzahn.gloriana.ui.resources.new_character
 import dev.marzahn.gloriana.ui.resources.not_saved
 import dev.marzahn.gloriana.ui.resources.remove_alternate_greeting
-import dev.marzahn.gloriana.ui.resources.reorder_move_row
+import dev.marzahn.gloriana.ui.resources.greeting_previous
+import dev.marzahn.gloriana.ui.resources.greetings_move_alternate_earlier
 import dev.marzahn.gloriana.ui.resources.retry
 import dev.marzahn.gloriana.ui.resources.snack_deleted
 import dev.marzahn.gloriana.ui.resources.snack_saved
@@ -115,14 +114,15 @@ class CharacterPageEditingTest {
     LiveLibrary.use { library ->
       val ada = library.importedCharacter("Ada")
       openCharacter(library, "Ada")
-      val add = hasText(getString(Res.string.add_alternate_greeting)) and hasClickAction()
+      showAlternateGreetings(0)
+      val addLabel = getString(Res.string.add_alternate_greeting)
+      val add = (hasText(addLabel) or hasContentDescription(addLabel)) and hasClickAction()
       listOf("Ahoy", "Hello", "Hi").forEach { greeting ->
         tapOnPage(add)
         type(isFocused() and hasSetTextAction(), greeting)
       }
-      val third = getString(Res.string.field_alternate_greeting, 3)
-      onNode(hasContentDescription(getString(Res.string.reorder_move_row, third)))
-        .performCustomAccessibilityActionWithLabel(getString(Res.string.move_up))
+      tapOnPage(hasContentDescription(getString(Res.string.greetings_move_alternate_earlier, 3)))
+      tapOnPage(hasContentDescription(getString(Res.string.greeting_previous)))
       tapOnPage(hasContentDescription(getString(Res.string.remove_alternate_greeting, 1)))
       tapPinned(saveButton() and isEnabled())
 
@@ -132,13 +132,26 @@ class CharacterPageEditingTest {
   }
 
   @Test
+  fun aGreetingHasAPreviewBesideItsLabel() = runComposeUiTest {
+    LiveLibrary.use { library ->
+      library.importedCharacter("Ada", alternateGreetings = listOf("Ahoy"))
+      openCharacter(library, "Ada")
+      showAlternateGreetings(1)
+      val greeting = getString(Res.string.field_alternate_greeting, 1)
+
+      waitFor(hasContentDescription("Preview $greeting") and isEnabled())
+    }
+  }
+
+  @Test
   fun saveDropsGreetingsLeftEmptyAndRenumbersTheRest() = runComposeUiTest {
     LiveLibrary.use { library ->
       val ada = library.importedCharacter("Ada", alternateGreetings = listOf("Ahoy", "Hello"))
       openCharacter(library, "Ada")
+      showAlternateGreetings(2)
       tapOnPage(hasText("Ahoy") and hasSetTextAction())
       type(isFocused() and hasSetTextAction(), "")
-      tapOnPage(hasText(getString(Res.string.add_alternate_greeting)) and hasClickAction())
+      tapOnPage(hasContentDescription(getString(Res.string.add_alternate_greeting)) and hasClickAction())
       tapPinned(saveButton() and isEnabled())
 
       waitFor(saveButton() and isNotEnabled())

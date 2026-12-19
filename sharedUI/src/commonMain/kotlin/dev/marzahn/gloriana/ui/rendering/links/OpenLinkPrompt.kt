@@ -32,7 +32,6 @@ import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
@@ -240,7 +239,7 @@ private fun UrlBox(link: MessageLinkUrl, modifier: Modifier = Modifier) {
   ) {
     Text(
       text = styled,
-      style = GlorianaTheme.type.material.bodySmall.copy(fontFamily = FontFamily.Monospace),
+      style = GlorianaTheme.type.codeSmall,
     )
   }
 }
