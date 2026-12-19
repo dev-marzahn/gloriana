@@ -1,14 +1,10 @@
 package dev.marzahn.gloriana.ui.chats
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -20,7 +16,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -33,13 +28,13 @@ import dev.marzahn.gloriana.ui.components.ListDensity
 import dev.marzahn.gloriana.ui.components.RowTile
 import dev.marzahn.gloriana.ui.components.SearchField
 import dev.marzahn.gloriana.ui.components.highlighted
-import dev.marzahn.gloriana.ui.components.tappable
 import dev.marzahn.gloriana.ui.folders.SearchCountLine
 import dev.marzahn.gloriana.ui.lists.drawnBoxInset
 import dev.marzahn.gloriana.ui.picker.PickerCurrent
 import dev.marzahn.gloriana.ui.picker.PickerDialog
 import dev.marzahn.gloriana.ui.picker.PickerHeader
 import dev.marzahn.gloriana.ui.picker.PickerOptions
+import dev.marzahn.gloriana.ui.picker.PickerRowFrame
 import dev.marzahn.gloriana.ui.picker.PickerText
 import dev.marzahn.gloriana.ui.picker.SearchablePickerList
 import dev.marzahn.gloriana.ui.resources.Res
@@ -57,12 +52,10 @@ import dev.marzahn.gloriana.ui.resources.chats_search_no_match_character
 import dev.marzahn.gloriana.ui.resources.chats_search_no_match_with
 import dev.marzahn.gloriana.ui.resources.chats_search_placeholder
 import dev.marzahn.gloriana.ui.resources.ic_arrow_drop_down
-import dev.marzahn.gloriana.ui.resources.ic_check_20
 import dev.marzahn.gloriana.ui.resources.ic_person
 import dev.marzahn.gloriana.ui.resources.search_searching
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import kotlinx.coroutines.delay
-import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 import kotlin.uuid.Uuid
@@ -260,32 +253,16 @@ internal fun ChatCharacterFilterPicker(
 
 @Composable
 private fun AnyCharacterPickerRow(current: Boolean, onClick: () -> Unit) {
-  val colors = GlorianaTheme.colors
-  val spacing = GlorianaTheme.spacing
-  val shape = GlorianaTheme.shapes.control
-  Row(
-    Modifier
-      .fillMaxWidth()
-      .tappable(shape, onClick = onClick)
-      .background(if (current) colors.accentSoft else Color.Transparent, shape)
-      .border(1.dp, if (current) colors.accentRing else Color.Transparent, shape)
-      .heightIn(min = FilterRowMinHeight)
-      .padding(horizontal = spacing.s8, vertical = spacing.s10),
-    verticalAlignment = Alignment.CenterVertically,
-    horizontalArrangement = Arrangement.spacedBy(spacing.s12),
-  ) {
+  PickerRowFrame(current, FilterRowMinHeight, onClick) {
     RowTile(Res.drawable.ic_person, ListDensity.Screen)
     Text(
       text = stringResource(Res.string.chats_filter_any_character),
       modifier = Modifier.weight(1f),
       style = GlorianaTheme.type.material.titleMedium,
-      color = colors.text,
+      color = GlorianaTheme.colors.text,
       maxLines = 1,
       overflow = TextOverflow.Ellipsis,
     )
-    if (current) {
-      Icon(painterResource(Res.drawable.ic_check_20), null, tint = colors.accentText)
-    }
   }
 }
 
@@ -297,19 +274,7 @@ private fun CharacterFilterPickerRow(
   onClick: () -> Unit,
 ) {
   val colors = GlorianaTheme.colors
-  val spacing = GlorianaTheme.spacing
-  val shape = GlorianaTheme.shapes.control
-  Row(
-    Modifier
-      .fillMaxWidth()
-      .tappable(shape, onClick = onClick)
-      .background(if (current) colors.accentSoft else Color.Transparent, shape)
-      .border(1.dp, if (current) colors.accentRing else Color.Transparent, shape)
-      .heightIn(min = FilterRowMinHeight)
-      .padding(horizontal = spacing.s8, vertical = spacing.s10),
-    verticalAlignment = Alignment.CenterVertically,
-    horizontalArrangement = Arrangement.spacedBy(spacing.s12),
-  ) {
+  PickerRowFrame(current, FilterRowMinHeight, onClick) {
     ChatAvatar(
       picture = ChatRowPicture.Of(character.id, character.name, character.avatarPath),
       side = AvatarSize.List.side,
@@ -329,9 +294,6 @@ private fun CharacterFilterPickerRow(
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,
       )
-    }
-    if (current) {
-      Icon(painterResource(Res.drawable.ic_check_20), null, tint = colors.accentText)
     }
   }
 }

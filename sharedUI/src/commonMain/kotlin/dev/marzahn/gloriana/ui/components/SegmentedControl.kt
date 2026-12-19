@@ -56,7 +56,7 @@ private val NeighbourPeek = 32.dp
 private val DrawnTop = HorizontalAlignmentLine(::minOf)
 private val DrawnBottom = HorizontalAlignmentLine(::maxOf)
 
-class Segment<T>(val value: T, val label: String, val enabled: Boolean = true)
+class Segment<T>(val value: T, val label: String, val enabled: Boolean = true, val count: SegmentCount? = null)
 
 enum class SegmentWidth { Scrolling, Filling, FillingWhereItFits }
 
@@ -544,12 +544,7 @@ private fun SegmentView(
         },
       contentAlignment = Alignment.Center,
     ) {
-      Text(
-        segment.label,
-        style = GlorianaTheme.type.material.labelLarge,
-        color = textColor,
-        maxLines = 1,
-      )
+      SegmentLabel(segment, textColor, enabled)
     }
   }
 }
