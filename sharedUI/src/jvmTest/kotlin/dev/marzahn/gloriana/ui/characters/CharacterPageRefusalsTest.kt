@@ -30,11 +30,11 @@ import dev.marzahn.gloriana.ui.resources.avatar_cant_open
 import dev.marzahn.gloriana.ui.resources.avatar_not_image
 import dev.marzahn.gloriana.ui.resources.character_no_name
 import dev.marzahn.gloriana.ui.resources.depth_invalid
-import dev.marzahn.gloriana.ui.resources.field_alternate_greeting
 import dev.marzahn.gloriana.ui.resources.field_tags_unreadable
+import dev.marzahn.gloriana.ui.resources.greeting_next
+import dev.marzahn.gloriana.ui.resources.greetings_move_alternate_earlier
 import dev.marzahn.gloriana.ui.resources.not_saved_gone
 import dev.marzahn.gloriana.ui.resources.remove_avatar
-import dev.marzahn.gloriana.ui.resources.reorder_move_row
 import dev.marzahn.gloriana.ui.resources.retry
 import dev.marzahn.gloriana.ui.testing.LiveLibrary
 import dev.marzahn.gloriana.ui.testing.importedCharacter
@@ -181,18 +181,15 @@ class CharacterPageRefusalsTest {
 
   @HeavyUi
   @Test
-  fun aGreetingLiftsStepsUpAndDropsFromTheKeyboard() = runComposeUiTest {
+  fun aGreetingMovesEarlierFromTheKeyboard() = runComposeUiTest {
     LiveLibrary.use { library ->
       val ada = library.importedCharacter("Ada", alternateGreetings = listOf("Ahoy", "Hello"))
       openCharacter(library, "Ada")
-      val second = getString(Res.string.field_alternate_greeting, 2)
-      val handle = onNode(hasContentDescription(getString(Res.string.reorder_move_row, second)))
-      handle.performScrollTo().requestFocus()
-      handle.performKeyInput {
-        pressKey(Key.Spacebar)
-        pressKey(Key.DirectionUp)
-        pressKey(Key.Spacebar)
-      }
+      showAlternateGreetings(2)
+      tapOnPage(hasContentDescription(getString(Res.string.greeting_next)))
+      val moveEarlier = onNode(hasContentDescription(getString(Res.string.greetings_move_alternate_earlier, 2)))
+      moveEarlier.performScrollTo().requestFocus()
+      moveEarlier.performKeyInput { pressKey(Key.Enter) }
       tapPinned(saveButton() and isEnabled())
 
       waitFor(saveButton() and isNotEnabled())

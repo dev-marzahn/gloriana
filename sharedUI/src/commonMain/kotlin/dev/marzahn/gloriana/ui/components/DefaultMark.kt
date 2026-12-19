@@ -31,7 +31,7 @@ fun DefaultMark(show: Boolean, modifier: Modifier = Modifier, growRowHeight: Boo
   }
 }
 
-private fun Modifier.centeredWithoutGrowingRow(): Modifier = layout { measurable, constraints ->
+internal fun Modifier.centeredWithoutGrowingRow(): Modifier = layout { measurable, constraints ->
   val placeable = measurable.measure(constraints)
   layout(placeable.width, 0) {
     placeable.placeRelative(0, Alignment.CenterVertically.align(placeable.height, 0))

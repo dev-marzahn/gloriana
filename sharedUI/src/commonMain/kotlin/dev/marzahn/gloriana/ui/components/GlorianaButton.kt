@@ -2,7 +2,6 @@ package dev.marzahn.gloriana.ui.components
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -29,7 +28,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.layout.layout
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
@@ -151,7 +149,8 @@ fun GlorianaButton(
   spokenLabel: String? = null,
   labelLines: Int = Int.MAX_VALUE,
   labelEdge: LabelEdge = LabelEdge.Padded,
-  targetStartPadding: Dp = 0.dp,
+  targetPadding: PaddingValues? = null,
+  takesFocus: Boolean = true,
 ) {
   val interactionSource = remember { MutableInteractionSource() }
   val look = buttonLook(kind, interactionSource.interactionState())
@@ -171,10 +170,8 @@ fun GlorianaButton(
   val content: @Composable RowScope.() -> Unit = {
     ButtonContent(label, metrics.label, spokenLabel, labelLines, running, icon, kind, enabled)
   }
-  if (targetStartPadding > 0.dp) {
-    val target = frame
-      .clickable(interactionSource, indication = null, enabled = enabled, role = Role.Button, onClick = onClick)
-      .padding(start = targetStartPadding)
+  if (targetPadding != null) {
+    val target = frame.paddedTarget(interactionSource, targetPadding, enabled, takesFocus, onClick)
     ControlFrame(interactionSource, corners.drawShape, target) {
       ButtonFace(look, corners.clipShape, container, enabled, border, padding, face, content)
     }
@@ -182,7 +179,7 @@ fun GlorianaButton(
     ControlFrame(interactionSource, corners.drawShape, frame) {
       Button(
         onClick = onClick,
-        modifier = face,
+        modifier = face.unfocusableUnless(takesFocus),
         enabled = enabled,
         shape = corners.clipShape,
         colors = ButtonDefaults.buttonColors(

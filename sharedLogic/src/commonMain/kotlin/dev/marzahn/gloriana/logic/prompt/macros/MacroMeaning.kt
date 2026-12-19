@@ -4,33 +4,56 @@ import dev.marzahn.gloriana.logic.characters.PronounForm
 import dev.marzahn.gloriana.logic.variables.VariableScope
 
 sealed interface MacroMeaning {
-  data class Pronoun(val owner: PronounOwner, val form: PronounForm, val capitalised: Boolean) : MacroMeaning
+  data class Pronoun(val owner: PronounOwner, val form: PronounForm, val case: PronounCase) : MacroMeaning
 
   data class Variable(val operation: VariableOperation, val scope: VariableScope) : MacroMeaning
 }
 
-enum class CoreMacro(
-  internal val macroName: String,
-  exampleArguments: String = "",
-  internal val written: String = "{{$macroName$exampleArguments}}",
-) : MacroMeaning {
-  CharacterName("char"),
-  PersonaName("user"),
-  PersonaDescription("persona"),
-  Description("description"),
-  Personality("personality"),
-  Scenario("scenario"),
-  Summary("summary"),
-  Time("time"),
-  Date("date"),
-  Weekday("weekday"),
-  Random("random", "::a::b::c"),
-  Pick("pick", "::a::b::c"),
-  Roll("roll", ":1d6"),
-  Newline("newline"),
-  Trim("trim"),
-  Noop("noop"),
-  Comment("//", " …"),
-  If("if", written = "{{if .flag}}…{{else}}…{{/if}}"),
-  Else("else"),
+class MacroExample private constructor(
+  val name: String,
+  val written: String,
+  val firstArgument: OpenEndRange<Int>?,
+) {
+  internal companion object {
+    fun bare(name: String) = MacroExample(name, "{{$name}}", firstArgument = null)
+
+    fun called(
+      name: String,
+      separator: String,
+      first: String,
+      vararg rest: String,
+      following: String = "",
+    ): MacroExample {
+      val opening = "{{$name$separator"
+      val arguments = (listOf(first) + rest).joinToString(separator)
+      return MacroExample(name, "$opening$arguments}}$following", opening.length..<opening.length + first.length)
+    }
+  }
+}
+
+val OriginalPrompt: MacroExample = MacroExample.bare("original")
+
+enum class CoreMacro(val example: MacroExample) : MacroMeaning {
+  CharacterName(MacroExample.bare("char")),
+  PersonaName(MacroExample.bare("user")),
+  PersonaDescription(MacroExample.bare("persona")),
+  Description(MacroExample.bare("description")),
+  Personality(MacroExample.bare("personality")),
+  Scenario(MacroExample.bare("scenario")),
+  Summary(MacroExample.bare("summary")),
+  Time(MacroExample.bare("time")),
+  Date(MacroExample.bare("date")),
+  Weekday(MacroExample.bare("weekday")),
+  Random(MacroExample.called("random", ARGUMENT_SEPARATOR, "a", "b", "c")),
+  Pick(MacroExample.called("pick", ARGUMENT_SEPARATOR, "a", "b", "c")),
+  Roll(MacroExample.called("roll", ":", "1d6")),
+  Newline(MacroExample.bare("newline")),
+  Trim(MacroExample.bare("trim")),
+  Noop(MacroExample.bare("noop")),
+  Comment(MacroExample.called("//", " ", "…")),
+  If(MacroExample.called("if", " ", ".flag", following = "…{{else}}…{{/if}}")),
+  Else(MacroExample.bare("else")),
+  ;
+
+  internal val macroName: String get() = example.name
 }

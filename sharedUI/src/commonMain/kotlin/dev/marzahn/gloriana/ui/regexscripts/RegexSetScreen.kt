@@ -188,9 +188,25 @@ internal fun RegexSetPageContent(
   DetailPage(
     back = PageBack(stringResource(from.backLabel), actions.onBack),
     modifier = modifier,
-    header = shown?.let { page -> { RegexSetHeader(page, actions) } },
+    header = shown?.let { page -> { RegexSetHeader(page) } },
+    headerActions = shown?.let { page ->
+      {
+        if (page.stored != null) {
+          GlorianaMoreMenu(
+            stringResource(Res.string.more_for, page.shownName),
+            listOf(
+              regexExportMenuItem(page.export, hasChanges = page.hasChanges, onExport = actions.onExport),
+              deleteMenuItem(
+                onClick = { actions.onIntent(RegexSetIntent.AskToDelete) },
+                enabled = page.session.isIdle,
+              ),
+            ),
+          )
+        }
+      }
+    },
     pinnedActions = shown?.let { page ->
-      PinnedActions(noticeKey = RegexSetNoticeKey.shownOn(page)) {
+      PinnedActions(RegexSetNoticeKey.shownOn(page)) {
         RegexSetSaveButton(page) { actions.onIntent(RegexSetIntent.Save) }
       }
     },
@@ -240,7 +256,7 @@ private data class RegexSetNoticeKey(
 }
 
 @Composable
-private fun RegexSetHeader(page: RegexSetPageState.Shown, actions: RegexSetPageActions) {
+private fun RegexSetHeader(page: RegexSetPageState.Shown) {
   val isNew = page.stored == null
   val title = page.draft.name.trim()
   val shared = (page.route as? RegexSetRoute)?.takeIf { it.from == RegexSetPageFrom.Library }
@@ -261,20 +277,6 @@ private fun RegexSetHeader(page: RegexSetPageState.Shown, actions: RegexSetPageA
         )
       }
       Text(metaText, style = GlorianaTheme.type.material.bodyMedium, color = GlorianaTheme.colors.textMuted)
-    },
-    actions = {
-      if (!isNew) {
-        GlorianaMoreMenu(
-          stringResource(Res.string.more_for, page.shownName),
-          listOf(
-            regexExportMenuItem(page.export, hasChanges = page.hasChanges, onExport = actions.onExport),
-            deleteMenuItem(
-              onClick = { actions.onIntent(RegexSetIntent.AskToDelete) },
-              enabled = page.session.isIdle,
-            ),
-          ),
-        )
-      }
     },
   )
 }

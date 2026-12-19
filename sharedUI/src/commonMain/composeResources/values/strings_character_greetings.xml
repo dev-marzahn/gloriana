@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="greetings_tab_first">First</string>
+    <string name="greetings_tab_alternate">Alternate</string>
+    <string name="greetings_tab_group">Group</string>
+    <string name="greetings_tab_alternate_spoken">Alternate greetings, %1$d</string>
+    <string name="greetings_tab_group_spoken">Group greetings, %1$d</string>
+    <string name="greetings_alternate_position">Alternate greeting %1$d of %2$d</string>
+    <string name="greetings_group_position">Group greeting %1$d of %2$d</string>
+    <string name="greetings_alternate_title">Alternate greetings</string>
+    <string name="greetings_group_title">Group greetings</string>
+    <string name="greetings_alternate_all">All alternate greetings · %1$d</string>
+    <string name="greetings_group_all">All group greetings · %1$d</string>
+    <string name="greetings_group_label">Group greeting %1$d · only in group chats</string>
+    <string name="greetings_empty_greeting">Empty</string>
+    <string name="greetings_alternate_none">No alternate greetings yet.</string>
+    <string name="greetings_group_none">No group greetings yet.</string>
+    <string name="greetings_move_alternate_earlier">Move alternate greeting %1$d earlier</string>
+    <string name="greetings_move_alternate_later">Move alternate greeting %1$d later</string>
+    <string name="greetings_move_group_earlier">Move group greeting %1$d earlier</string>
+    <string name="greetings_move_group_later">Move group greeting %1$d later</string>
+</resources>

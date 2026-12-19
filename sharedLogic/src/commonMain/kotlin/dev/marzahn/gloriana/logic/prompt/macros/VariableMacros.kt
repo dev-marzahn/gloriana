@@ -9,16 +9,22 @@ private val NameAndValue = 2..2
 
 enum class VariableOperation(
   internal val prefix: String,
-  internal val exampleArguments: String,
   internal val arity: IntRange,
   internal val apply: ScopedVariables.(arguments: List<String>) -> String?,
+  private vararg val exampleValue: String,
 ) {
-  Set("set", "::name::value", NameAndValue, { (name, value) -> "".takeIf { set(name, value) } }),
-  Get("get", "::name", NameOnly, { (name) -> read(name) }),
-  Add("add", "::name::1", NameAndValue, { (name, value) -> add(name, value)?.let { "" } }),
-  Increment("inc", "::name", NameOnly, { (name) -> increment(name) }),
-  Decrement("dec", "::name", NameOnly, { (name) -> decrement(name) }),
+  Set("set", NameAndValue, { (name, value) -> "".takeIf { set(name, value) } }, "value"),
+  Get("get", NameOnly, { (name) -> read(name) }),
+  Add("add", NameAndValue, { (name, value) -> add(name, value)?.let { "" } }, "1"),
+  Increment("inc", NameOnly, { (name) -> increment(name) }),
+  Decrement("dec", NameOnly, { (name) -> decrement(name) }),
+  ;
+
+  internal fun example(name: String): MacroExample =
+    MacroExample.called(name, ARGUMENT_SEPARATOR, EXAMPLE_NAME, *exampleValue)
 }
+
+private const val EXAMPLE_NAME = "name"
 
 private val VariableScope.infix: String
   get() = when (this) {
@@ -31,12 +37,10 @@ internal fun variableMacros(): List<Macro> = VariableScope.entries.flatMap { sco
 }
 
 private fun variableMacro(operation: VariableOperation, scope: VariableScope): Macro {
-  val name = "${operation.prefix}${scope.infix}var"
   return Macro(
-    name = name,
+    example = operation.example("${operation.prefix}${scope.infix}var"),
     meaning = MacroMeaning.Variable(operation, scope),
     arity = operation.arity,
-    written = "{{$name${operation.exampleArguments}}}",
     body = MacroBody.Inline {
       operation.apply(context.variables[scope], arguments)?.let(::Expanded) ?: Expansion.AsWritten
     },

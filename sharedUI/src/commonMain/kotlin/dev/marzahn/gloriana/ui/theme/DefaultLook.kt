@@ -28,6 +28,7 @@ private val DefaultSpacing = Spacing(
   s12 = Tokens.space12,
   s14 = Tokens.space14,
   s16 = Tokens.space16,
+  s18 = 18.dp,
   s20 = Tokens.space20,
   s24 = Tokens.space24,
   gutter = Tokens.gutterTouch,

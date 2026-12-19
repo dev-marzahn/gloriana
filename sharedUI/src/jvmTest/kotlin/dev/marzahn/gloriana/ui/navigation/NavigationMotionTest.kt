@@ -31,8 +31,10 @@ import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
@@ -378,8 +380,10 @@ class NavigationMotionTest {
     onNodeWithTag("detail-Aria").assertIsDisplayed()
 
     runOnIdle { navigator.pop(Destination.Library) }
-    mainClock.advanceTimeBy(CONTAINER_SETTLE_MILLIS)
+    mainClock.autoAdvance = true
+    waitForIdle()
     assertEquals(1, navigator.stack(Destination.Library).size)
+    onAllNodesWithTag("detail-Aria").assertCountEquals(0)
     onNodeWithText("Aria").assertIsDisplayed()
   }
 

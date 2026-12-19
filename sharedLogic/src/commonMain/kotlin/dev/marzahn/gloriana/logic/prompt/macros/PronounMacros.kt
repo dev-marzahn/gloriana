@@ -15,57 +15,63 @@ private val PronounForm.sillyTavernName: String
     PronounForm.Reflexive -> "pronounReflexive"
   }
 
+enum class PronounCase(internal val appliedTo: (String) -> String) {
+  AsWritten({ it }),
+  Capitalised({ it.capitalised() }),
+}
+
 enum class PronounOwner(
   private val prefix: String,
   internal val pronounsIn: (MacroContext) -> Pronouns,
-  internal val aliases: (PronounForm) -> List<String>,
-  internal val capitalisedAliases: (PronounForm) -> List<String>,
+  private val asWrittenAliases: (PronounForm) -> List<String>,
+  private val capitalisedAliases: (PronounForm) -> List<String>,
 ) {
   Persona(
     prefix = "",
     pronounsIn = { it.persona.pronouns },
-    aliases = { listOf(it.sillyTavernName) },
+    asWrittenAliases = { listOf(it.sillyTavernName) },
     capitalisedAliases = { listOf("${it.sillyTavernName}Cap") },
   ),
   Character(
     prefix = CHARACTER_PREFIX,
     pronounsIn = MacroContext::characterPronouns,
-    aliases = { emptyList() },
-    capitalisedAliases = { listOf(CHARACTER_PREFIX + it.cardKeyAndMacroName.capitalised()) },
+    asWrittenAliases = { emptyList() },
+    capitalisedAliases = { listOf((CHARACTER_PREFIX + it.cardKeyAndMacroName).capitalised()) },
   ),
   ;
 
-  fun macroName(form: PronounForm): String = prefix + form.cardKeyAndMacroName
+  fun macroName(form: PronounForm): String = macroName(form, PronounCase.AsWritten)
 
   fun macro(form: PronounForm): String = "{{${macroName(form)}}}"
 
-  internal fun capitalisedName(form: PronounForm): String = macroName(form).capitalised()
+  internal fun macroName(form: PronounForm, case: PronounCase): String = when (case) {
+    PronounCase.AsWritten -> prefix + form.cardKeyAndMacroName
+    PronounCase.Capitalised -> prefix + form.cardKeyAndMacroName.capitalised()
+  }
+
+  internal fun aliases(form: PronounForm, case: PronounCase): List<String> = when (case) {
+    PronounCase.AsWritten -> asWrittenAliases(form)
+    PronounCase.Capitalised -> capitalisedAliases(form)
+  }
 }
 
 internal fun pronounMacros(): List<Macro> = PronounForm.entries.flatMap { form ->
   PronounOwner.entries.flatMap { owner ->
-    listOf(
-      pronounMacro(form, owner, owner.macroName(form), owner.aliases(form), capitalised = false),
-      pronounMacro(form, owner, owner.capitalisedName(form), owner.capitalisedAliases(form), capitalised = true),
-    )
+    PronounCase.entries.map { case -> pronounMacro(MacroMeaning.Pronoun(owner, form, case)) }
   }
 }
 
-private fun pronounMacro(
-  form: PronounForm,
-  owner: PronounOwner,
-  name: String,
-  aliases: List<String>,
-  capitalised: Boolean,
-) = Macro(
-  name,
-  MacroMeaning.Pronoun(owner, form, capitalised),
-  aliases,
-  matchesCase = true,
-  body = MacroBody.Inline {
-    val value = form.valueIn(owner.pronounsIn(context)).orEmpty()
-    Expanded(if (capitalised) value.capitalised() else value)
-  },
-)
+private fun pronounMacro(meaning: MacroMeaning.Pronoun): Macro {
+  val (owner, form, case) = meaning
+  return Macro(
+    MacroExample.bare(owner.macroName(form, case)),
+    meaning,
+    owner.aliases(form, case),
+    matchesCase = true,
+    body = MacroBody.Inline {
+      Expanded(case.appliedTo(form.valueIn(owner.pronounsIn(context)).orEmpty()))
+    },
+  )
+}
 
 private fun String.capitalised(): String = replaceFirstChar(Char::titlecaseChar)

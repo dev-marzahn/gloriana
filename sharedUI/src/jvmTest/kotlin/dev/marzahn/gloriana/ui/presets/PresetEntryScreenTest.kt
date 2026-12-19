@@ -331,7 +331,7 @@ class PresetEntryScreenTest {
       val route = PresetEntryRoute(PresetRoute(stored.id), entry.id)
       val navigator = showEntry(library, route)
 
-      tap(hasContentDescription(text(Res.string.preset_entry_more)) and hasClickAction())
+      tap(hasContentDescription(text(Res.string.preset_entry_more)) and hasClickAction(), inScroll = false)
       tap(hasText(text(Res.string.delete)) and hasClickAction())
 
       waitUntil(timeoutMillis = WAIT_MILLIS) { route !in navigator.stack(Destination.Library) }

@@ -133,6 +133,11 @@ class PersonaAvatarTest {
     onAllNodes(matcher).onFirst().performScrollTo().performClick()
   }
 
+  private fun ComposeUiTest.tapInHeader(pageName: String, matcher: SemanticsMatcher) {
+    onAllNodes(hasText(pageName).inDetailHeader()).onFirst().performScrollTo()
+    onNode(matcher).performClick()
+  }
+
   private fun hasClickLabel(label: String) = SemanticsMatcher("onClickLabel == $label") { node ->
     node.config.getOrNull(SemanticsActions.OnClick)?.label == label
   }
@@ -193,7 +198,7 @@ class PersonaAvatarTest {
       waitFor(hasText(getString(Res.string.save)) and hasClickAction() and isNotEnabled())
       assertEquals(secondDraftHash, library.personas().single { it.id == wren.id }.fields.avatar)
 
-      onNode(fullScreen).performScrollTo().performClick()
+      tapInHeader("Wren", fullScreen)
       val closeViewer = hasContentDescription(getString(Res.string.close)) and hasClickAction()
       waitFor(closeViewer)
       onNode(closeViewer).performClick()

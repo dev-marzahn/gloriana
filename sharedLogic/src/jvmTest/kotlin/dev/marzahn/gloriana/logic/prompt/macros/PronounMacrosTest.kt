@@ -1,6 +1,7 @@
 package dev.marzahn.gloriana.logic.prompt.macros
 
 import dev.marzahn.gloriana.logic.characters.CharacterFields
+import dev.marzahn.gloriana.logic.characters.PronounForm
 import dev.marzahn.gloriana.logic.characters.Pronouns
 import dev.marzahn.gloriana.logic.personas.PersonaInPrompt
 import dev.marzahn.gloriana.logic.variables.VariableSession
@@ -48,6 +49,19 @@ class PronounMacrosTest {
     assertEquals(
       "She|Her|Her|Hers|Herself",
       expanded("{{char_Sub}}|{{char_Obj}}|{{char_Poss}}|{{char_Poss_p}}|{{char_Ref}}"),
+    )
+  }
+
+  @Test
+  fun capitalisedFormsAreWrittenWithTheFormCapitalisedAfterThePrefix() {
+    assertEquals(
+      listOf("{{Sub}}", "{{char_Sub}}", "{{char_poss_p}}", "{{char_Poss_p}}"),
+      listOf(
+        MacroMeaning.Pronoun(PronounOwner.Persona, PronounForm.Subjective, PronounCase.Capitalised),
+        MacroMeaning.Pronoun(PronounOwner.Character, PronounForm.Subjective, PronounCase.Capitalised),
+        MacroMeaning.Pronoun(PronounOwner.Character, PronounForm.PossessivePronoun, PronounCase.AsWritten),
+        MacroMeaning.Pronoun(PronounOwner.Character, PronounForm.PossessivePronoun, PronounCase.Capitalised),
+      ).map { it.example.written },
     )
   }
 

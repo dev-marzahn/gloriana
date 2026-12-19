@@ -1,0 +1,9 @@
+<resources>
+    <string name="character_identity">Identity</string>
+    <string name="character_profile">Profile</string>
+    <string name="character_greetings">Greetings</string>
+    <string name="character_dialogue">Dialogue</string>
+    <string name="character_prompts">Prompts</string>
+    <string name="character_lorebooks">Lorebooks</string>
+    <string name="character_card_details">Card details</string>
+</resources>
