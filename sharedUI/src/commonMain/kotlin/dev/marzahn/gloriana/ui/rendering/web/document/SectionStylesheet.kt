@@ -59,6 +59,12 @@ private fun iconMask(path: String): String =
     "%3Cpath d='$path'/%3E%3C/svg%3E\")"
 
 object SectionStylesheet {
+  private const val SUMMARY = ":where(summary)"
+  private const val OPEN_SUMMARY = ":where(details[open] > summary)"
+  private const val CLOSED_LAYER = "::before"
+  private const val OPEN_LAYER = "::after"
+  private const val CHEVRON_LAYERS = "$SUMMARY$CLOSED_LAYER,$SUMMARY$OPEN_LAYER"
+
   fun css(look: SectionLook): String = buildString {
     WebFont.entries.forEach { font ->
       append("@font-face{font-family:").append(WebFont.FAMILY)
@@ -79,10 +85,12 @@ object SectionStylesheet {
     append("cursor:pointer;list-style:none;border-radius:10px;}")
     append(":where(summary:hover,summary:active){background:").append(CssColor.of(look.hoverArgb)).append(";}")
     append(":where(summary)::-webkit-details-marker{display:none;}")
-    append(":where(summary)::after{content:\"\";position:absolute;width:20px;height:20px;")
-    append("inset-inline-end:12px;top:50%;transform:translateY(-50%);background:").append(muted).append(";")
-    appendMask(CHEVRON_RIGHT_PATH).append("}")
-    append(":where(details[open] > summary)::after{").appendMask(EXPAND_MORE_PATH).append("}")
+    append("$CHEVRON_LAYERS{content:\"\";position:absolute;width:20px;height:20px;")
+    append("inset-inline-end:12px;top:50%;transform:translateY(-50%);background:").append(muted).append(";}")
+    append("$SUMMARY$CLOSED_LAYER{").appendMask(CHEVRON_RIGHT_PATH).append("}")
+    append("$SUMMARY$OPEN_LAYER{opacity:0;").appendMask(EXPAND_MORE_PATH).append("}")
+    append("$OPEN_SUMMARY$CLOSED_LAYER{opacity:0;}")
+    append("$OPEN_SUMMARY$OPEN_LAYER{opacity:1;}")
     append(":where(details :is(p,ul,ol,li)){margin:0;padding:0;}")
     append(":where(details :is(p,ul,ol) + :is(p,ul,ol)){margin-top:8px;}")
     append(":where(details li + li){margin-top:4px;}")
@@ -100,6 +108,7 @@ object SectionStylesheet {
     append(spatial).append(",opacity ").append(effects)
     append(",content-visibility ").append(spatial).append(" allow-discrete;}")
     append(":where(details[open])::details-content{block-size:auto;opacity:1;}")
+    append("$CHEVRON_LAYERS{transition:opacity ").append(effects).append(";}")
   }
 
   private fun StringBuilder.appendType(type: CssType): StringBuilder =

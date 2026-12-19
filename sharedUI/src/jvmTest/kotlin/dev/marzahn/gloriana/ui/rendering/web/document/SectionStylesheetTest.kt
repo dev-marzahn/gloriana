@@ -18,6 +18,11 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 private const val LARGE_TEXT_SP_TO_DP = 1.5f
+private const val SUMMARY = ":where(summary)"
+private const val OPEN_SUMMARY = ":where(details[open] > summary)"
+private const val CLOSED_LAYER = "::before"
+private const val OPEN_LAYER = "::after"
+private const val CHEVRON_LAYERS = "$SUMMARY$CLOSED_LAYER,$SUMMARY$OPEN_LAYER"
 
 class SectionStylesheetTest {
   private val look = SectionLook(
@@ -48,7 +53,7 @@ class SectionStylesheetTest {
     assertTrue("background:rgb(241,235,228)" in bySelector.getValue(":where(details)"))
     assertTrue("border-radius:10px" in bySelector.getValue(":where(details)"))
     assertEquals("background:rgb(232,224,215);", bySelector.getValue(":where(summary:hover,summary:active)"))
-    assertTrue("background:rgba(87,78,71,0.60)" in bySelector.getValue(":where(summary)::after"))
+    assertTrue("background:rgba(87,78,71,0.60)" in bySelector.getValue(CHEVRON_LAYERS))
     assertTrue("min-height:48px" in bySelector.getValue(":where(summary)"))
   }
 
@@ -126,6 +131,7 @@ class SectionStylesheetTest {
     assertTrue("opacity 150ms linear(0,1)" in content)
     assertTrue("content-visibility 500ms linear(0,1.05,1) allow-discrete" in content)
     assertEquals("block-size:auto;opacity:1;", bySelector.getValue(":where(details[open])::details-content"))
+    assertEquals("transition:opacity 150ms linear(0,1);", bySelector.getValue(CHEVRON_LAYERS))
   }
 
   @Test
@@ -139,10 +145,16 @@ class SectionStylesheetTest {
   }
 
   @Test
-  fun `the chevron points right when closed and down when open`() {
+  fun `the chevron shows the right-pointing layer when closed and the down-pointing layer when open`() {
     val bySelector = rules().toMap()
+    val closedLayer = bySelector.getValue("$SUMMARY$CLOSED_LAYER")
+    val openLayer = bySelector.getValue("$SUMMARY$OPEN_LAYER")
 
-    assertTrue("M504-480" in bySelector.getValue(":where(summary)::after"))
-    assertTrue("M480-345" in bySelector.getValue(":where(details[open] > summary)::after"))
+    assertTrue("M504-480" in closedLayer)
+    assertFalse("opacity" in closedLayer)
+    assertTrue("M480-345" in openLayer)
+    assertTrue("opacity:0;" in openLayer)
+    assertEquals("opacity:0;", bySelector.getValue("$OPEN_SUMMARY$CLOSED_LAYER"))
+    assertEquals("opacity:1;", bySelector.getValue("$OPEN_SUMMARY$OPEN_LAYER"))
   }
 }
