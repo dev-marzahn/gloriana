@@ -46,7 +46,6 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performMouseInput
-import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.pressKey
@@ -448,11 +447,8 @@ class ShortcutBarTest {
   @HeavyScreenshot
   @Test
   fun scrolledToItsEndTheBarFadesOnlyTheStart() = runComposeUiTest {
-    val shortcuts = many()
-    show(TextFieldState(), shortcuts = shortcuts)
-
-    bar().performScrollToNode(spoken(shortcuts.last()))
-    waitForIdle()
+    show(TextFieldState(), shortcuts = many())
+    scrollBarToEnd()
 
     assertFaded(Edge.Start)
     assertSharp(Edge.End)
@@ -477,11 +473,8 @@ class ShortcutBarTest {
   @HeavyScreenshot
   @Test
   fun rightToLeftScrolledToItsEndTheBarFadesOnlyItsRightEdge() = runComposeUiTest {
-    val shortcuts = many()
-    show(TextFieldState(), shortcuts = shortcuts, direction = LayoutDirection.Rtl)
-
-    bar().performScrollToNode(spoken(shortcuts.last()))
-    waitForIdle()
+    show(TextFieldState(), shortcuts = many(), direction = LayoutDirection.Rtl)
+    scrollBarToEnd()
 
     assertFaded(Edge.Start)
     assertSharp(Edge.End)
@@ -650,6 +643,13 @@ class ShortcutBarTest {
   private fun many() = List(30) { ShortcutButton(Uuid.random(), ShortcutFields("Shortcut $it", "Text $it")) }
 
   private fun ComposeUiTest.bar() = onNodeWithTag(SHORTCUT_BAR_TAG)
+
+  private fun ComposeUiTest.scrollBarToEnd() {
+    val range = bar().fetchSemanticsNode().config[SemanticsProperties.HorizontalScrollAxisRange]
+    bar().performSemanticsAction(SemanticsActions.ScrollBy) { it(range.maxValue(), 0f) }
+    waitForIdle()
+    assertEquals(range.maxValue(), range.value())
+  }
 
   private fun ComposeUiTest.assertFaded(edge: Edge) {
     assertButtonCutAt(edge)

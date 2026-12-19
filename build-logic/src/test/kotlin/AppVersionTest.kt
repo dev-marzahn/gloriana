@@ -10,6 +10,17 @@ class AppVersionTest {
   }
 
   @Test
+  fun prereleaseLabelChangesOnlyTheAndroidVersionName() {
+    val stable = AppVersion.parse("100.2.0")
+    val prerelease = AppVersion.parse("100.2.0", "100.2.0+12.fa9720c")
+    assertEquals("100.2.0", stable.versionName)
+    assertEquals("100.2.0+12.fa9720c", prerelease.versionName)
+    assertEquals("100.2.0", prerelease.toString())
+    assertEquals(stable.code, prerelease.code)
+    Abi.entries.forEach { assertEquals(stable.codeFor(it), prerelease.codeFor(it)) }
+  }
+
+  @Test
   fun rejectsAnythingButThreeNumbers() {
     listOf("1.2", "1.2.3-beta", "a.b.c", "").forEach { text ->
       assertFailsWith<IllegalArgumentException>(text) { AppVersion.parse(text) }

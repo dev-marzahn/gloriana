@@ -3,10 +3,6 @@ name: publish-release
 on:
   workflow_call:
     inputs:
-      channel:
-        description: Release channel (canary, nightly, or release)
-        required: true
-        type: string
       version:
         description: Application version (X.Y.Z)
         required: true
@@ -26,18 +22,15 @@ jobs:
           name: release-assets
           path: ${{ runner.temp }}/release
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
-        if: inputs.channel == 'release'
         with:
           name: changelog
           path: ${{ runner.temp }}/changelog
       - name: Publish GitHub Release
         env:
-          CHANNEL: ${{ inputs.channel }}
           VERSION: ${{ inputs.version }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           .github/scripts/publish-release.sh \
-            "${CHANNEL}" \
             "${VERSION}" \
             "${RUNNER_TEMP}/release" \
             "${RUNNER_TEMP}/changelog/CHANGELOG.md"

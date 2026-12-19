@@ -30,6 +30,11 @@ published side by side and a device gets its best match: `100.1.0` gives 1000100
 is read only through `appVersion` in `build-logic`; `AppVersion` and `Abi` there turn it into the version codes,
 refuse a version whose codes would pass Google Play's limit, and are tested there.
 
+For rolling prereleases, `-Pgloriana.versionLabel=100.2.0+12.fa9720c` sets only the APK's `versionName`: 12 commits
+since `v100.2.0`, at `fa9720c`. Android version codes and the desktop package version still use `gloriana.version`.
+Download names use the channel (`gloriana-canary-arm64-v8a.apk`, `gloriana-nightly-linux-x64.deb`) instead of the
+version, so links survive an update. Stable releases keep versioned names.
+
 ## Modules
 
 Each module's code lives under its own package root, so a test can tell the modules apart by package.
@@ -422,19 +427,23 @@ CI runs on GitHub Actions, set up by the shared `.github/actions/setup`, in four
 | --- | --- | --- | --- | --- |
 | PR | `build.yml` (`build` job) | `pull_request`, `push` to `main` (keeps the Gradle cache warm for PRs) | Fast tier (`./gradlew fastCheck`: compile Android and desktop, detekt, fast tests; no Android lint, no app builds, no `xvfb`) | Nothing |
 | Canary | `canary.yml` | Push to `main` | App builds from the merged commit before the heavy tier runs (Android APKs and desktop installers; no tests) | Moving prerelease tag `canary` (Android APKs and desktop installers) |
-| Nightly | `nightly.yml` | Daily schedule (`0 3 * * *`) and `workflow_dispatch` on `main` only (skipped when `main` has not changed since the last nightly run) | Heavy tier (`xvfb-run --auto-servernum ./gradlew heavyTest --continue`) and Android lint (`./gradlew lint --continue`) | Moving prerelease tag `nightly` when green; failing tests and lint issues in the run summary when red |
+| Nightly | `nightly.yml` | Daily schedule (`0 3 * * *`) and `workflow_dispatch` on `main` only (skipped only for a green run with the tag, prerelease and all downloads still on this commit) | Heavy tier (`xvfb-run --auto-servernum ./gradlew heavyTest --continue`) and Android lint (`./gradlew lint --continue`) | Moving prerelease tag `nightly` when green; failing tests and lint issues in the run summary when red |
 | Release | `release.yml` | Tag `v*` | None (checks `gloriana.version` and refuses any commit without a passing `nightly.yml` run) | Versioned GitHub Release (`v<version>`) rebuilt from that commit |
 
 Android lint runs in `nightly.yml` (and locally in `./gradlew check`), and the app builds run in `canary.yml`,
 `nightly.yml` and `release.yml`. The trade-off for faster PR checks is that a lint error or a packaging-only failure
 surfaces after the merge (in canary or the next nightly) rather than on the PR; releases still require a green nightly.
 
-`canary.yml`, `nightly.yml` and `release.yml` share two reusable workflows — `package-apps.yml` (builds the Android
-APKs, desktop installers and `SHA256SUMS`) and `publish-release.yml` (publishes the GitHub Release) — and helper
-scripts in `.github/scripts/` (`read-version.sh`, `nightly-runs.sh`, `junit-report.py`, `lint-report.py`,
-`publish-release.sh`). Each of
-the three workflows also runs on pull requests that change it, the shared workflows, `.github/scripts/` or the app
-build files, running `.github/scripts/test_ci_scripts.py` in `package-apps.yml` and publishing nothing.
+All three use `package-apps.yml` for APKs, desktop installers and `SHA256SUMS`. Canary and nightly call two shared
+workflows from `dev-marzahn/conventions`: `prerelease-version.yml` works out the version (`100.2.0+12.fa9720c`), and
+`publish-prerelease.yml` replaces the channel's tag and prerelease, titled with the channel and the version without its
+commit (`Canary 100.2.0+12`). Both are pinned to a conventions release tag in their `uses:` lines; to update it, change
+the tag in all four lines of `canary.yml` and `nightly.yml` together. To retry publication, rerun the whole workflow.
+Publishing requires a fresh packaging check that the build is at or ahead of the channel tag, so an older retry cannot
+roll back a newer build.
+Notes show changes since the previous build and since the last stable tag, using the same git-cliff and `cliff.toml`
+as stable releases. Only `release.yml` calls `publish-release.yml`. Packaging PRs run the CI script tests and
+unsigned builds without publishing.
 
 The `build` job in `build.yml` is the required check on `main`. The instrumented (emulator) tests run only locally.
 
