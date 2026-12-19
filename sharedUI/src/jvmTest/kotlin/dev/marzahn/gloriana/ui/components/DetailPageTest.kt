@@ -120,9 +120,11 @@ class DetailPageTest {
     isDebugInspectorInfoEnabled = true
     try {
       page(Phone, BackButtonShown.BelowTheWorkbench)
-      val names = onNode(hasScrollAction()).fetchSemanticsNode().layoutInfo.getModifierInfo()
+      val outward = generateSequence(onNode(hasScrollAction()).fetchSemanticsNode().layoutInfo) { it.parentInfo }
+        .flatMap { layout -> layout.getModifierInfo().asReversed() }
         .map { (it.modifier as? InspectableValue)?.nameFallback }
-      assertTrue(names.indexOf("imePadding") in 0 until names.indexOf("scroll"), names.toString())
+        .toList()
+      assertTrue(outward.indexOf("scroll") in 0 until outward.indexOf("imePadding"), outward.toString())
     } finally {
       isDebugInspectorInfoEnabled = inspecting
     }

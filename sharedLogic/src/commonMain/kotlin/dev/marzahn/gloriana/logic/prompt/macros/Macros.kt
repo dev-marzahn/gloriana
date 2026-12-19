@@ -43,21 +43,22 @@ internal sealed interface MacroBody {
 }
 
 internal class Macro(
-  val name: String,
+  val example: MacroExample,
   val meaning: MacroMeaning,
   val aliases: List<String> = emptyList(),
   val arity: IntRange = NoArguments,
   val matchesCase: Boolean = false,
-  val written: String = "{{$name}}",
   val body: MacroBody,
 ) {
   init {
-    require(needsArguments == (written != "{{$name}}")) {
-      "{{$name}} is written with example arguments exactly when it takes them"
+    require(needsArguments == (example.firstArgument != null)) {
+      "${example.written} is written with example arguments exactly when it takes them"
     }
   }
 
   private val needsArguments: Boolean get() = arity.first > 0 || arity.last > 1
+
+  val name: String get() = example.name
 
   val names: List<String> get() = listOf(name) + aliases
 
@@ -71,7 +72,7 @@ private fun coreMacro(
   aliases: List<String> = emptyList(),
   arity: IntRange = NoArguments,
   expand: MacroCall.() -> Expansion,
-) = Macro(macro.macroName, macro, aliases, arity, written = macro.written, body = MacroBody.Inline(expand))
+) = Macro(macro.example, macro, aliases, arity, body = MacroBody.Inline(expand))
 
 internal class MacroTable(val rows: List<Macro>) {
   private val byExactName = rows
@@ -90,6 +91,9 @@ internal class MacroTable(val rows: List<Macro>) {
 }
 
 internal val v1Macros = MacroTable(coreMacros() + variableMacros() + pronounMacros())
+
+val MacroMeaning.example: MacroExample
+  get() = v1Macros.rows.first { it.meaning == this }.example
 
 internal fun coreMacros(): List<Macro> =
   listOf(
@@ -120,10 +124,9 @@ internal fun coreMacros(): List<Macro> =
     coreMacro(CoreMacro.Noop) { Expanded("") },
     coreMacro(CoreMacro.Comment, aliases = listOf("comment"), arity = OneArgument) { Expanded("") },
     Macro(
-      CoreMacro.If.macroName,
+      CoreMacro.If.example,
       CoreMacro.If,
       arity = ConditionAndContent,
-      written = CoreMacro.If.written,
       body = MacroBody.Block { conditional() },
     ),
     coreMacro(CoreMacro.Else) { Expanded("") },

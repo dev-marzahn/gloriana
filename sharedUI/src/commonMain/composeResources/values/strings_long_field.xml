@@ -1,0 +1,72 @@
+<resources>
+    <string name="long_field_preview">Preview</string>
+    <string name="long_field_preview_spoken">Preview %1$s</string>
+    <string name="long_field_preview_empty">Nothing to preview yet</string>
+    <string name="long_field_all_macros">All macros</string>
+    <string name="long_field_macros_title">Macros</string>
+    <string name="long_field_macro_spoken">Insert %1$s, %2$s</string>
+    <string name="long_field_macro_comment_spoken">comment</string>
+
+    <string name="macro_group_preset">Preset</string>
+    <string name="macro_group_names">Names</string>
+    <string name="macro_group_character">Character</string>
+    <string name="macro_group_pronouns">Pronouns</string>
+    <string name="macro_group_summary">Summary</string>
+    <string name="macro_group_time">Time</string>
+    <string name="macro_group_random">Random</string>
+    <string name="macro_group_text">Text</string>
+    <string name="macro_group_conditions">Conditions</string>
+    <string name="macro_group_variables">Variables</string>
+
+    <string name="macro_original">The Preset's original prompt</string>
+    <string name="macro_char">The Character's name</string>
+    <string name="macro_user">Your Persona's name</string>
+    <string name="macro_persona">Your Persona's description</string>
+    <string name="macro_description">The Character's description</string>
+    <string name="macro_personality">The Character's personality</string>
+    <string name="macro_scenario">The Character's scenario</string>
+    <string name="macro_summary">The chat's Summary of earlier messages</string>
+    <string name="macro_time">The local time</string>
+    <string name="macro_date">Today's date</string>
+    <string name="macro_weekday">Today's day of the week</string>
+    <string name="macro_random">A fresh choice each time</string>
+    <string name="macro_pick">A repeatable choice in this chat</string>
+    <string name="macro_roll">A dice roll</string>
+    <string name="macro_newline">A line break</string>
+    <string name="macro_trim">Removes surrounding line breaks</string>
+    <string name="macro_noop">Gives empty text</string>
+    <string name="macro_comment">A comment left out of the prompt</string>
+    <string name="macro_if">Uses the first text if the condition holds, otherwise the second</string>
+
+    <string name="macro_sub">Your Persona's subject pronoun</string>
+    <string name="macro_sub_cap">Your Persona's subject pronoun, capitalised</string>
+    <string name="macro_obj">Your Persona's object pronoun</string>
+    <string name="macro_obj_cap">Your Persona's object pronoun, capitalised</string>
+    <string name="macro_poss">Your Persona's possessive before a noun</string>
+    <string name="macro_poss_cap">Your Persona's possessive before a noun, capitalised</string>
+    <string name="macro_poss_p">Your Persona's possessive on its own</string>
+    <string name="macro_poss_p_cap">Your Persona's possessive on its own, capitalised</string>
+    <string name="macro_ref">Your Persona's reflexive pronoun</string>
+    <string name="macro_ref_cap">Your Persona's reflexive pronoun, capitalised</string>
+    <string name="macro_char_sub">The Character's subject pronoun</string>
+    <string name="macro_char_sub_cap">The Character's subject pronoun, capitalised</string>
+    <string name="macro_char_obj">The Character's object pronoun</string>
+    <string name="macro_char_obj_cap">The Character's object pronoun, capitalised</string>
+    <string name="macro_char_poss">The Character's possessive before a noun</string>
+    <string name="macro_char_poss_cap">The Character's possessive before a noun, capitalised</string>
+    <string name="macro_char_poss_p">The Character's possessive on its own</string>
+    <string name="macro_char_poss_p_cap">The Character's possessive on its own, capitalised</string>
+    <string name="macro_char_ref">The Character's reflexive pronoun</string>
+    <string name="macro_char_ref_cap">The Character's reflexive pronoun, capitalised</string>
+
+    <string name="macro_setvar">Sets a variable in this chat</string>
+    <string name="macro_getvar">The value of a variable in this chat</string>
+    <string name="macro_addvar">Adds to a variable in this chat</string>
+    <string name="macro_incvar">Adds 1 to a variable in this chat and shows the result</string>
+    <string name="macro_decvar">Subtracts 1 from a variable in this chat and shows the result</string>
+    <string name="macro_setglobalvar">Sets a variable shared across chats</string>
+    <string name="macro_getglobalvar">The value of a variable shared across chats</string>
+    <string name="macro_addglobalvar">Adds to a variable shared across chats</string>
+    <string name="macro_incglobalvar">Adds 1 to a variable shared across chats and shows the result</string>
+    <string name="macro_decglobalvar">Subtracts 1 from a variable shared across chats and shows the result</string>
+</resources>

@@ -5,13 +5,14 @@ import dev.marzahn.gloriana.logic.lorebook.activation.EntryRendering
 import dev.marzahn.gloriana.logic.presets.WrapperPrompt
 import dev.marzahn.gloriana.logic.prompt.macros.CoreMacro
 import dev.marzahn.gloriana.logic.prompt.macros.MacroContext
+import dev.marzahn.gloriana.logic.prompt.macros.OriginalPrompt
 import dev.marzahn.gloriana.logic.prompt.macros.macroExpansion
 import dev.marzahn.gloriana.logic.template.ejs.EjsGeneration
 import dev.marzahn.gloriana.logic.template.ejs.EjsResult
 import dev.marzahn.gloriana.logic.template.ejs.RenderedText
 import dev.marzahn.gloriana.logic.variables.VariableSession
 
-private const val ORIGINAL = "{{original}}"
+private val ORIGINAL = OriginalPrompt.written
 
 internal enum class FieldWrapper(val wrapper: WrapperPrompt, val macro: CoreMacro, val source: ScanSource) {
   Persona(WrapperPrompt.PersonaDescription, CoreMacro.PersonaDescription, ScanSource.PersonaDescription),
@@ -36,7 +37,8 @@ internal class FieldRendering(
     val value = scanned(field.source)
     if (value.text.isBlank()) return value
     val frame = render(source.preset.wrappers[field.wrapper], macros.filling(field.macro, value.text))
-    val text = if (frame.ejsErrors.isEmpty()) frame.text else frame.text.replace(field.macro.written, value.text)
+    val slot = field.macro.example.written
+    val text = if (frame.ejsErrors.isEmpty()) frame.text else frame.text.replace(slot, value.text)
     return RenderedText(text, frame.ejsErrors + value.ejsErrors, frame.placesSummary || value.placesSummary)
   }
 

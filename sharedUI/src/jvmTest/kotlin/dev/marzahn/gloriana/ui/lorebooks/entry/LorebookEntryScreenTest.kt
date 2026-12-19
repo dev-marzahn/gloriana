@@ -17,6 +17,7 @@ import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isEnabled
 import androidx.compose.ui.test.isToggleable
@@ -47,6 +48,7 @@ import dev.marzahn.gloriana.logic.storage.UuidV7IdFactory
 import dev.marzahn.gloriana.logic.tags.TagRepository
 import dev.marzahn.gloriana.logic.testing.HeavyUi
 import dev.marzahn.gloriana.ui.App
+import dev.marzahn.gloriana.ui.characters.fields.MACRO_ROW_TAG
 import dev.marzahn.gloriana.ui.lorebooks.LorebookRoute
 import dev.marzahn.gloriana.ui.lorebooks.entryRoute
 import dev.marzahn.gloriana.ui.navigation.Destination
@@ -306,6 +308,22 @@ class LorebookEntryScreenTest {
       waitUntil(timeoutMillis = WAIT_MILLIS) { library.storedEntry(lorebook) != seeded }
       assertEquals(listOf(older), library.storedEntry(lorebook).characterFilter.characterIds)
       assertFalse(newer in library.storedEntry(lorebook).characterFilter.characterIds)
+    }
+  }
+
+  @Test
+  fun contentListsItsMacrosWhileFocusedInsertsOneAtTheCaretAndHasAPreview() = runComposeUiTest {
+    LiveLibrary.use { library ->
+      val lorebook = library.storedLorebook()
+      showEntry(library, lorebook)
+      val content = hasContentDescription("Content") and hasSetTextAction()
+      onNode(content).performScrollTo().performSemanticsAction(SemanticsActions.RequestFocus)
+
+      waitFor(hasTestTag(MACRO_ROW_TAG))
+      onNode(hasContentDescription("Insert user, Your Persona's name")).performClick()
+
+      waitFor(content and hasText("The harbour smells of tar.{{user}}"))
+      onNode(hasContentDescription("Preview Content")).assertExists()
     }
   }
 

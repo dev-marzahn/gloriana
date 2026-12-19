@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import dev.marzahn.gloriana.logic.connection.api.HostModel
 import dev.marzahn.gloriana.ui.components.GlorianaButton
@@ -101,16 +100,16 @@ private fun ColumnScope.ListedModels(models: List<HostModel>, current: String, o
 private fun ModelRow(match: PickerMatch<HostModel>, current: Boolean, onPick: (HostModel) -> Unit) {
   val model = match.item
   val colors = GlorianaTheme.colors
-  val type = GlorianaTheme.type.material
+  val type = GlorianaTheme.type
   PickerRowFrame(current, RowHeight, { onPick(model) }, verticalPadding = GlorianaTheme.spacing.s6) {
     Column(Modifier.weight(1f)) {
       val name = model.shownName
       val id = highlighted(model.id, match.inLine)
       if (name == null) {
-        Text(id, style = type.bodyLarge.copy(fontFamily = FontFamily.Monospace), color = colors.text)
+        Text(id, style = type.code, color = colors.text)
       } else {
-        Text(highlighted(name, match.inName), style = type.bodyLarge, color = colors.text)
-        Text(id, style = type.bodySmall.copy(fontFamily = FontFamily.Monospace), color = colors.textSubtle)
+        Text(highlighted(name, match.inName), style = type.material.bodyLarge, color = colors.text)
+        Text(id, style = type.codeSmall, color = colors.textSubtle)
       }
     }
   }

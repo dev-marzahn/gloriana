@@ -27,6 +27,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import dev.marzahn.gloriana.ui.characters.fields.LongTextField
 import dev.marzahn.gloriana.ui.components.AddRow
 import dev.marzahn.gloriana.ui.components.GlorianaIconButton
+import dev.marzahn.gloriana.ui.components.HostingLabelEnd
+import dev.marzahn.gloriana.ui.components.LabelEnd
 import dev.marzahn.gloriana.ui.components.ListDensity
 import dev.marzahn.gloriana.ui.lists.ColumnRowPlaces
 import dev.marzahn.gloriana.ui.lists.ReorderAnnouncement
@@ -221,6 +223,7 @@ private fun LookaheadScope.GreetingBlock(
       boundsTransform = { _, _ -> tween(motion.emphasized.durationMillis, easing = motion.emphasized.easing) },
     )
   }
+  val labelEnd = remember { LabelEnd() }
   Column(
     places.row(key).then(placement).padding(bottom = spacing.s12).then(liftedLook(lift, key)),
     verticalArrangement = Arrangement.spacedBy(spacing.s6),
@@ -233,6 +236,7 @@ private fun LookaheadScope.GreetingBlock(
         style = GlorianaTheme.type.material.labelMedium,
         color = GlorianaTheme.colors.textSubtle,
       )
+      labelEnd.Shown()
       GlorianaIconButton(
         Res.drawable.ic_close,
         moves.labels.removes.getOrElse(greeting.index) { "" },
@@ -243,13 +247,15 @@ private fun LookaheadScope.GreetingBlock(
     if (lift.lifted == key) {
       LiftedText(greeting.text)
     } else {
-      LongTextField(
-        label,
-        greeting.text,
-        { moves.onEdit(CharacterEdit.SetGreeting(moves.list, key, it)) },
-        enabled = moves.enabled,
-        focus = focus.field(key),
-      )
+      HostingLabelEnd(labelEnd) {
+        LongTextField(
+          label,
+          greeting.text,
+          { moves.onEdit(CharacterEdit.SetGreeting(moves.list, key, it)) },
+          enabled = moves.enabled,
+          focus = focus.field(key),
+        )
+      }
     }
   }
 }

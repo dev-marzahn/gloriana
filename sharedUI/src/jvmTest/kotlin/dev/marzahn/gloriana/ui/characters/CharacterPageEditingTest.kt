@@ -132,6 +132,17 @@ class CharacterPageEditingTest {
   }
 
   @Test
+  fun aGreetingHasAPreviewBesideItsLabel() = runComposeUiTest {
+    LiveLibrary.use { library ->
+      library.importedCharacter("Ada", alternateGreetings = listOf("Ahoy"))
+      openCharacter(library, "Ada")
+      val greeting = getString(Res.string.field_alternate_greeting, 1)
+
+      waitFor(hasContentDescription("Preview $greeting") and isEnabled())
+    }
+  }
+
+  @Test
   fun saveDropsGreetingsLeftEmptyAndRenumbersTheRest() = runComposeUiTest {
     LiveLibrary.use { library ->
       val ada = library.importedCharacter("Ada", alternateGreetings = listOf("Ahoy", "Hello"))
