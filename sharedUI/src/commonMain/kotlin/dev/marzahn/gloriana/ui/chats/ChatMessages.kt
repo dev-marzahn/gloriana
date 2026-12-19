@@ -35,7 +35,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import dev.marzahn.gloriana.logic.rendering.storage.BlockKind
 import dev.marzahn.gloriana.ui.components.GlorianaIconButton
@@ -58,7 +57,7 @@ import dev.marzahn.gloriana.ui.resources.message_spoken
 import dev.marzahn.gloriana.ui.resources.reply_writing
 import dev.marzahn.gloriana.ui.theme.Bubble
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
-import dev.marzahn.gloriana.ui.theme.MotionToken
+import dev.marzahn.gloriana.ui.theme.LookMotion
 import dev.marzahn.gloriana.ui.theme.lookShadow
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -111,7 +110,7 @@ internal fun ChatMessages(
   PinLatestBeforeNextMeasureWhenOneArrives(list, atLatest, newestKey = newestFirst.firstOrNull()?.id)
   val spacing = GlorianaTheme.spacing
   val copier = rememberMessageCopier { actions.on(MessageIntent.Copied(it)) }
-  val motion = GlorianaTheme.motion.standard.takeUnless { GlorianaTheme.reducedMotion }
+  val motion = GlorianaTheme.motion.takeUnless { GlorianaTheme.reducedMotion }
   val gutter = GlorianaTheme.gutter
   BoxWithConstraints(modifier) {
     val context = BubbleContext(
@@ -157,17 +156,17 @@ internal fun ChatMessages(
 private fun LazyListScope.messageRows(
   messages: List<ShownMessage>,
   context: BubbleContext,
-  motion: MotionToken?,
+  motion: LookMotion?,
 ) {
   items(messages, key = { it.id.toString() }) { message ->
     MessageRow(message, context, animatedItem(motion))
   }
 }
 
-internal fun LazyItemScope.animatedItem(motion: MotionToken?): Modifier = Modifier.animateItem(
-  fadeInSpec = motion?.tween<Float>(),
-  placementSpec = motion?.tween<IntOffset>(),
-  fadeOutSpec = motion?.tween<Float>(),
+internal fun LazyItemScope.animatedItem(motion: LookMotion?): Modifier = Modifier.animateItem(
+  fadeInSpec = motion?.effects?.default?.spec(),
+  placementSpec = motion?.spatial?.default?.spec(),
+  fadeOutSpec = motion?.effects?.default?.spec(),
 )
 
 @Composable
@@ -184,6 +183,7 @@ internal fun LazyListState.showLatestMessage() = requestScrollToItem(0)
 private fun BoxScope.JumpToLatestOverlay(list: LazyListState, gutter: Dp) {
   val scope = rememberCoroutineScope()
   val reducedMotion = GlorianaTheme.reducedMotion
+  val glide = GlorianaTheme.motion.spatial.default.specWithoutOvershoot<Float>()
   val label = stringResource(Res.string.jump_to_latest)
   Box(
     Modifier
@@ -195,7 +195,7 @@ private fun BoxScope.JumpToLatestOverlay(list: LazyListState, gutter: Dp) {
         Res.drawable.ic_arrow_downward_20,
         label,
         onClick = {
-          scope.launch { if (reducedMotion) list.scrollToItem(0) else list.animateScrollToItem(0) }
+          scope.launch { if (reducedMotion) list.scrollToItem(0) else list.glideToLatest(glide) }
         },
         kind = IconButtonKind.Outlined,
       )

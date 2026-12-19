@@ -63,7 +63,7 @@ import dev.marzahn.gloriana.ui.chats.rememberChatTimes
 import dev.marzahn.gloriana.ui.components.ButtonSize
 import dev.marzahn.gloriana.ui.components.EmptyBlock
 import dev.marzahn.gloriana.ui.components.IsSkeleton
-import dev.marzahn.gloriana.ui.components.SKELETON_WAIT_MILLIS
+import dev.marzahn.gloriana.ui.components.SkeletonWait
 import dev.marzahn.gloriana.ui.library.CharacterTile
 import dev.marzahn.gloriana.ui.library.LibraryContent
 import dev.marzahn.gloriana.ui.library.LibraryKindPicker
@@ -594,7 +594,7 @@ class TopLevelScreenTest {
         kindPicker = { TaggedKindPicker(LibraryKind.Lorebooks, it) },
       )
     }
-    mainClock.advanceTimeBy(SKELETON_WAIT_MILLIS + 1)
+    mainClock.advanceTimeBy(SkeletonWait.inWholeMilliseconds + 1)
     waitForIdle()
 
     val picker = onNodeWithTag(KIND_PICKER_TAG).assertIsDisplayed().getBoundsInRoot()

@@ -6,6 +6,7 @@ import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.withStyle
+import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 
@@ -13,8 +14,11 @@ private const val PRIVATE_USE_AREA_START = 0xE000
 
 internal fun slot(index: Int): Char = Char(PRIVATE_USE_AREA_START + index)
 
-fun code(text: String): AnnotatedString =
-  buildAnnotatedString { withStyle(SpanStyle(fontFamily = FontFamily.Monospace)) { append(text) } }
+@Composable
+fun code(text: String): AnnotatedString = code(text, GlorianaTheme.fonts.mono)
+
+internal fun code(text: String, mono: FontFamily): AnnotatedString =
+  buildAnnotatedString { withStyle(SpanStyle(fontFamily = mono)) { append(text) } }
 
 @Composable
 fun textWithCode(resource: StringResource, code: String): AnnotatedString = textWith(resource, code(code))

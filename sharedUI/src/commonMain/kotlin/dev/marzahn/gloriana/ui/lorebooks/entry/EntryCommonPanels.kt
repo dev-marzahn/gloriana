@@ -142,7 +142,7 @@ internal fun WhereItGoesPanel(input: EntryInput, modifier: Modifier = Modifier) 
     listOf(
       {
         Column(
-          Modifier.animateContentSize(GlorianaTheme.motion.standard.tween()),
+          Modifier.animateContentSize(GlorianaTheme.motion.spatial.default.spec()),
           verticalArrangement = Arrangement.spacedBy(GlorianaTheme.spacing.s16),
         ) {
           PositionField(input)

@@ -79,6 +79,7 @@ private class FieldTextBuilder(
   private val measure: (AnnotatedString, TextStyle) -> Size,
   private val base: TextStyle,
   private val words: ImageWords,
+  private val mono: FontFamily,
 ) {
   val decorations = mutableListOf<Decoration>()
   val rubies = mutableListOf<Inline.Ruby>()
@@ -143,7 +144,7 @@ private class FieldTextBuilder(
 
   private fun decorated(kind: DecorationKind, text: String) {
     val start = builder.length
-    builder.withStyle(SpanStyle(fontFamily = FontFamily.Monospace, fontSize = CODE.em)) {
+    builder.withStyle(SpanStyle(fontFamily = mono, fontSize = CODE.em)) {
       append(" $text ")
     }
     decorations += Decoration(kind, start, builder.length)
@@ -191,9 +192,10 @@ fun FieldText(inlines: List<Inline>, style: TextStyle, panel: Color, modifier: M
   val loaded = stringResource(Res.string.image_not_loaded)
   val withAltSlot = stringResource(Res.string.image_not_loaded_alt, ALT_SLOT)
   val opensInBrowser = stringResource(Res.string.opens_in_browser)
-  val built = remember(inlines, style, colors, panel, density, loaded, withAltSlot, opensInBrowser) {
+  val mono = GlorianaTheme.fonts.mono
+  val built = remember(inlines, style, colors, panel, density, loaded, withAltSlot, opensInBrowser, mono) {
     val words = ImageWords(loaded, withAltSlot, opensInBrowser)
-    val builder = FieldTextBuilder(colors, panel, measurer.sizer(density), style, words)
+    val builder = FieldTextBuilder(colors, panel, measurer.sizer(density), style, words, mono)
     Triple(builder.build(inlines), builder.decorations.toList(), builder.rubyContent())
   }
   val (text, decorations, rubies) = built

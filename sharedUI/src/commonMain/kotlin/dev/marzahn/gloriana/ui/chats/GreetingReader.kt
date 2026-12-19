@@ -69,9 +69,12 @@ fun ColumnScope.GreetingReader(
   val focus = remember { FocusRequester() }
   val ltr = LocalLayoutDirection.current == LayoutDirection.Ltr
   val reducedMotion = GlorianaTheme.reducedMotion
+  val glide = GlorianaTheme.motion.spatial.default.specWithoutOvershoot<Float>()
   val step: (Int) -> Unit = { by ->
     val target = (pager.currentPage + by).coerceIn(0, greetings.lastIndex)
-    scope.launch { if (reducedMotion) pager.scrollToPage(target) else pager.animateScrollToPage(target) }
+    scope.launch {
+      if (reducedMotion) pager.scrollToPage(target) else pager.animateScrollToPage(target, animationSpec = glide)
+    }
   }
   val position = pager.currentPage
   PickerHeader(

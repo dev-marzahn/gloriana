@@ -2,6 +2,7 @@ package dev.marzahn.gloriana.ui.theme
 
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import dev.marzahn.elizabeth.ElizabethTokens
 
 enum class Navigation { Bar, LabelledRail, Workbench }
 
@@ -31,7 +32,7 @@ enum class WidthClass(
   companion object {
     private val MediumFrom = 600.dp
     private val ExpandedFrom = 840.dp
-    private val TouchTarget = 48.dp
+    private val TouchTarget = ElizabethTokens.targetTouch
 
     fun of(width: Dp): WidthClass = when {
       width < MediumFrom -> Compact

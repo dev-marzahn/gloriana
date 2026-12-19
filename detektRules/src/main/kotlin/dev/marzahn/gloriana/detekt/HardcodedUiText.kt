@@ -1,8 +1,6 @@
 package dev.marzahn.gloriana.detekt
 
 import dev.detekt.api.Config
-import dev.detekt.api.Entity
-import dev.detekt.api.Finding
 import dev.detekt.api.Rule
 import org.jetbrains.kotlin.psi.KtBinaryExpression
 import org.jetbrains.kotlin.psi.KtCallExpression
@@ -23,7 +21,7 @@ class HardcodedUiText(config: Config) : Rule(
   }
 
   private fun reportLiterals(value: KtExpression?) {
-    translatableLiterals(value).forEach { literal -> report(Finding(Entity.from(literal), MESSAGE)) }
+    translatableLiterals(value).forEach { literal -> report(literal, MESSAGE) }
   }
 
   companion object {

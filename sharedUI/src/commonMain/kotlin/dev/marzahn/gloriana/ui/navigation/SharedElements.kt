@@ -5,6 +5,7 @@ import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionScope
+import androidx.compose.animation.core.FiniteAnimationSpec
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.runtime.Composable
@@ -14,12 +15,14 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.geometry.toRect
 import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.layout.approachLayout
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
@@ -36,6 +39,7 @@ import dev.marzahn.gloriana.ui.components.ListDensity
 import dev.marzahn.gloriana.ui.components.rowHeight
 import dev.marzahn.gloriana.ui.components.tileSize
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
+import dev.marzahn.gloriana.ui.theme.LookMotion
 import kotlin.uuid.Uuid
 
 private const val CONTAINER_ROW_Z_INDEX = 0f
@@ -160,8 +164,8 @@ internal fun Modifier.sharedContainerPage(containerKey: String?): Modifier {
   return containerBounds(
     scope = scope,
     containerKey = containerKey,
-    enter = fadeIn(motion.effects()),
-    exit = fadeOut(motion.effects()),
+    enter = fadeIn(motion.fade { slow }),
+    exit = fadeOut(motion.fade { slow }),
     zIndex = CONTAINER_PAGE_Z_INDEX,
   )
 }
@@ -186,6 +190,17 @@ internal fun Modifier.sharedContainerPageContent(containerKey: String?): Modifie
 
 @OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
+private fun rememberBoundsTransform(spec: LookMotion.(settle: Rect) -> FiniteAnimationSpec<Rect>): BoundsTransform {
+  val motion = GlorianaTheme.motion
+  val density = LocalDensity.current
+  return remember(motion, density) {
+    val settle = motion.boundsSettleThreshold(density)
+    BoundsTransform { _, _ -> motion.spec(settle) }
+  }
+}
+
+@OptIn(ExperimentalSharedTransitionApi::class)
+@Composable
 private fun Modifier.containerBounds(
   scope: SharedTransitionScope,
   containerKey: String,
@@ -194,10 +209,9 @@ private fun Modifier.containerBounds(
   zIndex: Float,
 ): Modifier {
   val animatedVisibilityScope = LocalNavAnimatedContentScope.current
-  val motion = GlorianaTheme.motion
   val pageHeightPx = LocalWindowInfo.current.containerSize.height.toFloat()
   val rowRadius = GlorianaTheme.shapes.controlRadius
-  val boundsTransform = remember(motion) { BoundsTransform { _, _ -> motion.screen() } }
+  val boundsTransform = rememberBoundsTransform { settle -> spatial.slow.specWithoutOvershoot(settle) }
   val clipShape = remember(pageHeightPx, rowRadius) {
     ContainerCornerShape(ListDensity.Screen.rowHeight, pageHeightPx, rowRadius)
   }
@@ -221,8 +235,7 @@ internal fun Modifier.sharedPicture(item: SharedItem?): Modifier {
   val scope = LocalSharedTransitionScope.current
   if (scope == null || item == null) return this
   val animatedVisibilityScope = LocalNavAnimatedContentScope.current
-  val motion = GlorianaTheme.motion
-  val boundsTransform = remember(motion) { BoundsTransform { _, _ -> motion.spatialFast() } }
+  val boundsTransform = rememberBoundsTransform { settle -> spatial.fast.spec(settle) }
   val clipShape = item.kind.clipShape()
   return with(scope) {
     sharedElement(
@@ -242,13 +255,13 @@ internal fun Modifier.sharedName(item: SharedItem?): Modifier {
   if (scope == null || item == null) return this
   val animatedVisibilityScope = LocalNavAnimatedContentScope.current
   val motion = GlorianaTheme.motion
-  val boundsTransform = remember(motion) { BoundsTransform { _, _ -> motion.spatial() } }
+  val boundsTransform = rememberBoundsTransform { settle -> spatial.default.spec(settle) }
   return with(scope) {
     sharedBounds(
       sharedContentState = rememberSharedContentState(key = item.nameKey),
       animatedVisibilityScope = animatedVisibilityScope,
-      enter = fadeIn(motion.effectsFast()),
-      exit = fadeOut(motion.effectsFast()),
+      enter = fadeIn(motion.fade { fast }),
+      exit = fadeOut(motion.fade { fast }),
       boundsTransform = boundsTransform,
       resizeMode = SharedTransitionScope.ResizeMode.scaleToBounds(),
       zIndexInOverlay = SHARED_ELEMENT_Z_INDEX,

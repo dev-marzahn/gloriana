@@ -1,10 +1,13 @@
 package dev.marzahn.gloriana.ui.components
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.FiniteAnimationSpec
 import androidx.compose.animation.expandHorizontally
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.animation.shrinkHorizontally
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -19,8 +22,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.DrawerState
 import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalDrawerSheet
 import androidx.compose.material3.ModalNavigationDrawer
+import androidx.compose.material3.MotionScheme
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -46,6 +51,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.min
 import dev.marzahn.gloriana.ui.navigation.LocalScreenInsets
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
+import dev.marzahn.gloriana.ui.theme.MotionSpring
 import dev.marzahn.gloriana.ui.theme.WidthClass
 import dev.marzahn.gloriana.ui.theme.lookShadow
 import kotlinx.coroutines.flow.filterNotNull
@@ -53,6 +59,7 @@ import kotlinx.coroutines.flow.filterNotNull
 private const val MODAL_WIDTH_SHARE = 0.88f
 private val ModalMaxWidth = 360.dp
 private val StandingWidth = 340.dp
+private const val STANDING_INITIAL_SCALE = 0.92f
 private val StandingPaneMinWidth = 700.dp
 
 class ModalPanel(val open: Boolean, val swipeable: Boolean, val onOpenChange: (opens: Boolean) -> Unit)
@@ -67,25 +74,44 @@ fun ModalSidePanel(
   val appDirection = LocalLayoutDirection.current
   val colors = GlorianaTheme.colors
   val drawer = rememberPanelDrawer(modal.open, modal.onOpenChange)
+  val outerMotionScheme = MaterialTheme.motionScheme
+  val scrimFade = GlorianaTheme.motion.effects.default
+  val drawerMotionScheme = remember(outerMotionScheme, scrimFade) { DrawerMotionScheme(outerMotionScheme, scrimFade) }
   BoxWithConstraints(modifier) {
     val sheetWidth = min(maxWidth * MODAL_WIDTH_SHARE, ModalMaxWidth)
     CompositionLocalProvider(LocalLayoutDirection provides appDirection.mirrored()) {
-      ModalNavigationDrawer(
-        drawerContent = {
-          ModalPanelSheet(drawer, sheetWidth) {
-            CompositionLocalProvider(LocalLayoutDirection provides appDirection) {
-              Column(Modifier.fillMaxSize().imePadding().takesInputOnceOpen(drawer), content = panel)
+      MaterialTheme(motionScheme = drawerMotionScheme) {
+        ModalNavigationDrawer(
+          drawerContent = {
+            ModalPanelSheet(drawer, sheetWidth) {
+              AppLocals(appDirection, outerMotionScheme) {
+                Column(Modifier.fillMaxSize().imePadding().takesInputOnceOpen(drawer), content = panel)
+              }
             }
-          }
-        },
-        drawerState = drawer,
-        gesturesEnabled = modal.swipeable,
-        scrimColor = colors.scrim.copy(alpha = colors.scrimAlpha),
-      ) {
-        CompositionLocalProvider(LocalLayoutDirection provides appDirection, content = content)
+          },
+          drawerState = drawer,
+          gesturesEnabled = modal.swipeable,
+          scrimColor = colors.scrim.copy(alpha = colors.scrimAlpha),
+        ) {
+          AppLocals(appDirection, outerMotionScheme, content)
+        }
       }
     }
   }
+}
+
+@Composable
+private fun AppLocals(direction: LayoutDirection, motionScheme: MotionScheme, content: @Composable () -> Unit) {
+  MaterialTheme(motionScheme = motionScheme) {
+    CompositionLocalProvider(LocalLayoutDirection provides direction, content = content)
+  }
+}
+
+private class DrawerMotionScheme(
+  private val base: MotionScheme,
+  private val scrimFade: MotionSpring,
+) : MotionScheme by base {
+  override fun <T> fastEffectsSpec(): FiniteAnimationSpec<T> = scrimFade.spec()
 }
 
 @Composable
@@ -95,7 +121,7 @@ private fun ModalPanelSheet(drawer: DrawerState, width: Dp, content: @Composable
   val shape = RoundedCornerShape(topEnd = radius, bottomEnd = radius)
   var laidOutWidthPx by remember { mutableStateOf<Int?>(null) }
   val sheetVisible by remember(drawer) { derivedStateOf { drawer.showsPartOfSheet(laidOutWidthPx) } }
-  val shadow = if (sheetVisible) Modifier.lookShadow(GlorianaTheme.shadows.elevated, shape) else Modifier
+  val shadow = if (sheetVisible) Modifier.lookShadow(GlorianaTheme.shadows.overlay, shape) else Modifier
   ModalDrawerSheet(
     drawerState = drawer,
     modifier = Modifier.onSizeChanged { laidOutWidthPx = it.width }.width(width).then(shadow),
@@ -156,14 +182,15 @@ private fun LayoutDirection.mirrored() = if (this == LayoutDirection.Ltr) Layout
 fun StandingSidePanel(open: Boolean, modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
   val colors = GlorianaTheme.colors
   val motion = GlorianaTheme.motion
-  val towardEnd = endEdgeSign()
   AnimatedVisibility(
     open,
     modifier.fillMaxHeight(),
-    enter = expandHorizontally(motion.enter.tween(), Alignment.Start) +
-      slideInHorizontally(motion.enter.tween()) { (it * towardEnd).toInt() },
-    exit = shrinkHorizontally(motion.exit.tween(), Alignment.Start) +
-      slideOutHorizontally(motion.exit.tween()) { (it * towardEnd).toInt() },
+    enter = expandHorizontally(motion.spatial.default.spec(), Alignment.Start) +
+      scaleIn(motion.spatial.default.spec(), initialScale = STANDING_INITIAL_SCALE) +
+      fadeIn(motion.fade { default }),
+    exit = shrinkHorizontally(motion.spatial.default.spec(), Alignment.Start) +
+      scaleOut(motion.spatial.default.spec(), targetScale = STANDING_INITIAL_SCALE) +
+      fadeOut(motion.fade { default }),
   ) {
     Row(Modifier.width(StandingWidth).fillMaxHeight().background(colors.pane)) {
       VerticalDivider(thickness = 1.dp, color = colors.borderSubtle)
@@ -171,9 +198,6 @@ fun StandingSidePanel(open: Boolean, modifier: Modifier = Modifier, content: @Co
     }
   }
 }
-
-@Composable
-private fun endEdgeSign(): Float = if (LocalLayoutDirection.current == LayoutDirection.Ltr) 1f else -1f
 
 fun sidePanelStands(widthClass: WidthClass, paneWidth: Dp): Boolean =
   widthClass == WidthClass.Expanded && paneWidth >= StandingPaneMinWidth

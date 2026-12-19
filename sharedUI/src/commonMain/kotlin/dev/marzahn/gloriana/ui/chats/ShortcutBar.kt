@@ -1,33 +1,23 @@
 package dev.marzahn.gloriana.ui.chats
 
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.snap
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
-import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Stable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.snapshotFlow
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.SoftwareKeyboardController
 import androidx.compose.ui.platform.WindowInfo
 import androidx.compose.ui.platform.testTag
@@ -38,10 +28,12 @@ import dev.marzahn.gloriana.logic.shortcuts.ShortcutButton
 import dev.marzahn.gloriana.logic.shortcuts.ShortcutFields
 import dev.marzahn.gloriana.ui.components.ButtonKind
 import dev.marzahn.gloriana.ui.components.ButtonSize
+import dev.marzahn.gloriana.ui.components.FadingSidewaysRow
 import dev.marzahn.gloriana.ui.components.GlorianaButton
 import dev.marzahn.gloriana.ui.components.GlorianaIconButton
 import dev.marzahn.gloriana.ui.components.GlorianaTooltip
 import dev.marzahn.gloriana.ui.components.IconButtonRow
+import dev.marzahn.gloriana.ui.components.focusOnceWindowFocused
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.ic_add_20
 import dev.marzahn.gloriana.ui.resources.ic_auto_fix_high_20
@@ -57,7 +49,6 @@ import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.collectLatest
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.receiveAsFlow
 import org.jetbrains.compose.resources.stringResource
 
@@ -106,12 +97,7 @@ internal class Insertion(private val draft: TextFieldState, private val beforeIn
   }
 
   suspend fun focusFieldWhenAsked(window: WindowInfo, keyboard: SoftwareKeyboardController?) {
-    focusAsks.receiveAsFlow().collectLatest {
-      snapshotFlow { window.isWindowFocused }.first { it }
-      withFrameNanos {}
-      focus.requestFocus()
-      keyboard?.show()
-    }
+    focusAsks.receiveAsFlow().collectLatest { focus.focusOnceWindowFocused(window, keyboard) }
   }
 }
 
@@ -128,7 +114,6 @@ internal fun TextFieldState.insert(text: String, at: TextRange?, caretIndex: Int
   return selection
 }
 
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun ShortcutBar(
   shortcuts: List<ShortcutButton>,
@@ -140,32 +125,17 @@ internal fun ShortcutBar(
   modifier: Modifier = Modifier,
   edgePadding: Dp = 0.dp,
 ) {
-  val scroll = rememberScrollState()
-  val fadeSpec = if (GlorianaTheme.reducedMotion) snap() else GlorianaTheme.motion.standard.tween<Float>()
-  val startFade by animateFloatAsState(if (scroll.canScrollBackward) 1f else 0f, fadeSpec, label = "startFade")
-  val endFade by animateFloatAsState(if (scroll.canScrollForward) 1f else 0f, fadeSpec, label = "endFade")
-  val fadeWidthPx = with(LocalDensity.current) { EdgeFadeWidth.toPx() }
-  val clearOfFades = remember(fadeWidthPx) { ClearOfEdgeFades(fadeWidthPx) }
   val minHeight = GlorianaTheme.widthClass.targetBox(ShortcutBarMinHeight)
-  CompositionLocalProvider(LocalBringIntoViewSpec provides clearOfFades) {
-    Row(
-      modifier
-        .fillMaxWidth()
-        .heightIn(min = minHeight)
-        .testTag(SHORTCUT_BAR_TAG)
-        .fadingEdges(EdgeFadeWidth, { startFade }, { endFade })
-        .wheelScrollsSideways(scroll)
-        .horizontalScroll(scroll)
-        .padding(horizontal = edgePadding),
-      verticalAlignment = Alignment.CenterVertically,
-    ) {
-      IconButtonRow(minHeight = ShortcutControlSize, spacing = 0.dp) {
-        ImpersonateButton(impersonate, actions.onImpersonate)
-        ImproveWritingButton(improveWriting, hasDraft, actions.onImproveWriting)
-      }
-      BarDivider()
-      UserShortcuts(shortcuts, insertion, improving = improveWriting == ImproveWritingState.Writing, actions)
+  FadingSidewaysRow(
+    modifier.fillMaxWidth().heightIn(min = minHeight).testTag(SHORTCUT_BAR_TAG),
+    contentPadding = PaddingValues(horizontal = edgePadding),
+  ) {
+    IconButtonRow(minHeight = ShortcutControlSize, spacing = 0.dp) {
+      ImpersonateButton(impersonate, actions.onImpersonate)
+      ImproveWritingButton(improveWriting, hasDraft, actions.onImproveWriting)
     }
+    BarDivider()
+    UserShortcuts(shortcuts, insertion, improving = improveWriting == ImproveWritingState.Writing, actions)
   }
 }
 

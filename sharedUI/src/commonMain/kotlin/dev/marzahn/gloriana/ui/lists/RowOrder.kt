@@ -4,8 +4,6 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.AnimationSpec
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.expandHorizontally
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -24,6 +22,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.zIndex
 import dev.marzahn.gloriana.ui.components.listMotion
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
+import dev.marzahn.gloriana.ui.theme.fadeInLayout
+import dev.marzahn.gloriana.ui.theme.fadeOutLayout
 import dev.marzahn.gloriana.ui.theme.lookShadow
 import kotlin.uuid.Uuid
 
@@ -67,7 +67,7 @@ internal fun FollowArrangedOrder(rows: RowOrder) {
 
 @Composable
 internal fun <K> liftedLook(lift: RowLift<K>, key: K): Modifier {
-  val raised by animateFloatAsState(if (lift.lifted == key) 1f else 0f, GlorianaTheme.motion.standard.tween())
+  val raised by animateFloatAsState(if (lift.lifted == key) 1f else 0f, GlorianaTheme.motion.fade { fast })
   val elevated = GlorianaTheme.shadows.elevated
   val shape = GlorianaTheme.shapes.control
   return Modifier
@@ -96,8 +96,8 @@ internal fun HandleThenAvatar(rows: RowOrder, id: Uuid, modifier: Modifier = Mod
   Row(modifier, verticalAlignment = Alignment.CenterVertically) {
     AnimatedVisibility(
       rows.active,
-      enter = fadeIn(motion.standard.tween()) + expandHorizontally(motion.standard.tween()),
-      exit = fadeOut(motion.standard.tween()) + shrinkHorizontally(motion.standard.tween()),
+      enter = motion.fadeInLayout() + expandHorizontally(motion.spatial.default.spec()),
+      exit = motion.fadeOutLayout() + shrinkHorizontally(motion.spatial.default.spec()),
     ) {
       val handles = rows.handles
       ReorderCue(

@@ -4,17 +4,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEvent
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.type
-import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.withStyle
 import dev.marzahn.gloriana.logic.tags.TagWithCount
 import dev.marzahn.gloriana.logic.tags.tagKey
 
@@ -229,20 +223,4 @@ internal fun tagMenuModel(
     showAddNew = showAddNew,
     expanded = enabled && trimmed.isNotEmpty() && !dismissed && total > 0,
   )
-}
-
-internal fun highlightedMatch(text: String, query: String, accentColor: Color): AnnotatedString {
-  val needle = query.trim()
-  val start = if (needle.isEmpty()) -1 else text.indexOf(needle, ignoreCase = true)
-  return if (start < 0) {
-    AnnotatedString(text)
-  } else {
-    buildAnnotatedString {
-      append(text.substring(0, start))
-      withStyle(SpanStyle(color = accentColor, fontWeight = FontWeight.SemiBold)) {
-        append(text.substring(start, start + needle.length))
-      }
-      append(text.substring(start + needle.length))
-    }
-  }
 }

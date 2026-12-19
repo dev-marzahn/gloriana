@@ -249,7 +249,8 @@ class DamagedCharacterTest {
       onNodeWithText("Retry").performClick()
 
       waitUntilAtLeastOneExists(hasText(TAGS_UNREADABLE, substring = true), WAIT_MILLIS)
-      onNodeWithText("Sent to the model").assertExists()
+      onNodeWithContentDescription("Identity, sent to the model").assertExists()
+      onNodeWithContentDescription("Card details, only you see this").assertExists()
     }
   }
 }

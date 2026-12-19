@@ -162,8 +162,9 @@ private fun ReplacementDetailPage(
   DetailPage(
     back = back,
     modifier = modifier,
-    header = { ReplacementHeader(page, setTitle, enabled, onLeave, onIntent, onExport) },
-    pinnedActions = PinnedActions(noticeKey = RegexReplacementNoticeKey.shownOn(page)) {
+    header = { ReplacementHeader(page, setTitle) },
+    headerActions = { ReplacementMenu(page, enabled, onLeave, onIntent, onExport) },
+    pinnedActions = PinnedActions(RegexReplacementNoticeKey.shownOn(page)) {
       RegexSetSaveButton(page.setPage) {
         scope.launch {
           val checked = validateReplacement(script, minDepthText, maxDepthText, validateFind)
@@ -281,14 +282,27 @@ private fun ReplacementFormPanels(
 }
 
 @Composable
-private fun ReplacementHeader(
+private fun ReplacementMenu(
   page: ReplacementPage,
-  setTitle: String,
   enabled: Boolean,
   onLeave: () -> Unit,
   onIntent: (RegexSetIntent) -> Unit,
   onExport: () -> Unit,
 ) {
+  val items = buildList {
+    if (!page.isNew) add(regexExportMenuItem(page.setPage.export, page.setPage.hasChanges, onExport))
+    add(
+      deleteMenuItem(enabled = enabled, onClick = {
+        onIntent(RegexSetIntent.Edit(RegexSetEdit.DeleteScript(page.script.id)))
+        onLeave()
+      }),
+    )
+  }
+  GlorianaMoreMenu(stringResource(Res.string.regex_replacement_more), items)
+}
+
+@Composable
+private fun ReplacementHeader(page: ReplacementPage, setTitle: String) {
   val script = page.script
   DetailHeader(
     name = PageName.of(script.scriptName.trim(), stringResource(Res.string.regex_replacement_new)),
@@ -299,23 +313,6 @@ private fun ReplacementHeader(
         stringResource(Res.string.regex_replacement_place_of, page.place, page.total, setTitle)
       }
       Text(metaText, style = GlorianaTheme.type.material.bodyMedium, color = GlorianaTheme.colors.textMuted)
-    },
-    actions = {
-      val items = buildList {
-        if (!page.isNew) {
-          add(regexExportMenuItem(page.setPage.export, hasChanges = page.setPage.hasChanges, onExport = onExport))
-        }
-        add(
-          deleteMenuItem(
-            onClick = {
-              onIntent(RegexSetIntent.Edit(RegexSetEdit.DeleteScript(script.id)))
-              onLeave()
-            },
-            enabled = enabled,
-          ),
-        )
-      }
-      GlorianaMoreMenu(stringResource(Res.string.regex_replacement_more), items)
     },
   )
 }

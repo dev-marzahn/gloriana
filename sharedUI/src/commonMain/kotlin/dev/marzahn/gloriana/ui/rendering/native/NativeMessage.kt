@@ -20,7 +20,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import dev.marzahn.gloriana.ui.chats.StreamingCursor
@@ -206,7 +205,7 @@ private fun PreformattedBlockView(
   val bg = block.css.inline.background ?: colors.surface2
   val textColor = textColorOn(block.css.inline, bg, bg, colors.text)
   val codeStyle = context.baseStyle.copy(
-    fontFamily = FontFamily.Monospace,
+    fontFamily = GlorianaTheme.fonts.mono,
     fontSize = context.baseStyle.fontSize * CODE_BLOCK_SCALE,
   )
   Box(

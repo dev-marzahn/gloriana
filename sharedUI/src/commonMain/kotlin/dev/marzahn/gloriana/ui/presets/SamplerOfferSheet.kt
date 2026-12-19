@@ -1,9 +1,6 @@
 package dev.marzahn.gloriana.ui.presets
 
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -66,6 +63,7 @@ import dev.marzahn.gloriana.ui.resources.sampler_repetition_penalty
 import dev.marzahn.gloriana.ui.resources.sampler_top_a
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import dev.marzahn.gloriana.ui.theme.SheetStyle
+import dev.marzahn.gloriana.ui.theme.crossfadeLayout
 import dev.marzahn.gloriana.ui.theme.withTabularFigures
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.painterResource
@@ -128,7 +126,7 @@ fun SamplerOfferSheet(
       )
       AnimatedContent(
         offer.difference,
-        transitionSpec = { fadeIn(motion.standard.tween()) togetherWith fadeOut(motion.standard.tween()) },
+        transitionSpec = { motion.crossfadeLayout() },
         contentKey = { it?.connectionId },
       ) { difference ->
         if (difference != null) DifferenceList(difference, offer.picked)

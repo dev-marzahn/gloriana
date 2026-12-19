@@ -41,7 +41,7 @@ import androidx.compose.ui.window.Dialog
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.cancel
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
-import dev.marzahn.gloriana.ui.theme.MotionToken
+import dev.marzahn.gloriana.ui.theme.MotionSpring
 import dev.marzahn.gloriana.ui.theme.SheetStyle
 import dev.marzahn.gloriana.ui.theme.lookShadow
 import org.jetbrains.compose.resources.stringResource
@@ -82,13 +82,13 @@ internal fun contentTop(offset: Float, topInset: Int): Int = maxOf(offset.roundT
 
 private class SheetMotionScheme(
   private val base: MotionScheme,
-  private val enter: MotionToken,
+  private val travel: MotionSpring,
 ) : MotionScheme by base {
-  override fun <T> defaultSpatialSpec(): FiniteAnimationSpec<T> = enter.tween()
+  override fun <T> defaultSpatialSpec(): FiniteAnimationSpec<T> = travel.spec()
 
-  override fun <T> fastSpatialSpec(): FiniteAnimationSpec<T> = enter.tween()
+  override fun <T> fastSpatialSpec(): FiniteAnimationSpec<T> = travel.spec()
 
-  override fun <T> slowSpatialSpec(): FiniteAnimationSpec<T> = enter.tween()
+  override fun <T> slowSpatialSpec(): FiniteAnimationSpec<T> = travel.spec()
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -284,10 +284,8 @@ private fun BottomSheetContainer(
     is SheetRest.PartiallyExpanded -> setOf(SheetValue.Hidden, SheetValue.PartiallyExpanded, SheetValue.Expanded)
   }
   val outerMotionScheme = MaterialTheme.motionScheme
-  val enterMotion = GlorianaTheme.motion.enter
-  val sheetMotionScheme = remember(outerMotionScheme, enterMotion) {
-    SheetMotionScheme(outerMotionScheme, enterMotion)
-  }
+  val travel = GlorianaTheme.motion.spatial.default
+  val sheetMotionScheme = remember(outerMotionScheme, travel) { SheetMotionScheme(outerMotionScheme, travel) }
   var imeVisible by remember { mutableStateOf(false) }
   MaterialTheme(motionScheme = sheetMotionScheme) {
     val sheetState = rememberBottomSheetState(SheetValue.Hidden, enabledValues)
@@ -372,7 +370,7 @@ private fun SheetOrDialog(
           .then(host)
           .padding(spacing.s24)
           .widthIn(max = DialogMaxWidth)
-          .lookShadow(GlorianaTheme.shadows.elevated, shapes.panel)
+          .lookShadow(GlorianaTheme.shadows.overlay, shapes.panel)
           .background(colors.raised, shapes.panel)
           .padding(spacing.s24),
         content = body,

@@ -36,7 +36,7 @@ import dev.marzahn.gloriana.logic.storage.UuidV7IdFactory
 import dev.marzahn.gloriana.logic.testing.HeavyUi
 import dev.marzahn.gloriana.ui.App
 import dev.marzahn.gloriana.ui.components.IsSkeleton
-import dev.marzahn.gloriana.ui.components.SKELETON_WAIT_MILLIS
+import dev.marzahn.gloriana.ui.components.SkeletonWait
 import dev.marzahn.gloriana.ui.lists.Listing
 import dev.marzahn.gloriana.ui.lists.RowsShown
 import dev.marzahn.gloriana.ui.navigation.Destination
@@ -426,7 +426,7 @@ class PersonaScreensTest {
       }
 
       onNode(SemanticsMatcher.keyIsDefined(IsSkeleton)).assertDoesNotExist()
-      mainClock.advanceTimeBy(SKELETON_WAIT_MILLIS + 1)
+      mainClock.advanceTimeBy(SkeletonWait.inWholeMilliseconds + 1)
       onNode(SemanticsMatcher.keyIsDefined(IsSkeleton)).assertExists()
     }
   }
@@ -444,7 +444,7 @@ class PersonaScreensTest {
       }
 
       onNode(SemanticsMatcher.keyIsDefined(IsSkeleton)).assertDoesNotExist()
-      mainClock.advanceTimeBy(SKELETON_WAIT_MILLIS + 1)
+      mainClock.advanceTimeBy(SkeletonWait.inWholeMilliseconds + 1)
       onNode(SemanticsMatcher.keyIsDefined(IsSkeleton)).assertExists()
     }
   }

@@ -170,6 +170,7 @@ fun GlorianaTextField(
   keyboardActions: KeyboardActions = KeyboardActions.Default,
   suffix: String? = null,
   trailing: (@Composable () -> Unit)? = null,
+  placement: TextPlacement? = null,
 ) {
   val colors = GlorianaTheme.colors
   val interactionSource = remember { MutableInteractionSource() }
@@ -204,6 +205,7 @@ fun GlorianaTextField(
       singleLine = singleLine,
       minLines = minLines,
       maxLines = maxLines,
+      onTextLayout = { placement?.layout = it },
     ) { innerTextField ->
       val endSlot: (@Composable () -> Unit)? = if (suffix == null && trailing == null) {
         null
@@ -212,7 +214,7 @@ fun GlorianaTextField(
       }
       OutlinedTextFieldDefaults.DecorationBox(
         value = value.text,
-        innerTextField = innerTextField,
+        innerTextField = placement?.let { { Box(it.modifier) { innerTextField() } } } ?: innerTextField,
         enabled = enabled,
         singleLine = singleLine,
         visualTransformation = visualTransformation,
@@ -329,10 +331,14 @@ fun LabelledField(
   val colors = GlorianaTheme.colors
   val type = GlorianaTheme.type.material
   val spacing = GlorianaTheme.spacing
+  val end = remember { LabelEnd() }
   Column(modifier, verticalArrangement = Arrangement.spacedBy(spacing.s6)) {
     val shownLabel = if (optional) stringResource(Res.string.field_optional, label) else label
-    Text(shownLabel, style = type.labelMedium, color = colors.textSubtle)
-    field()
+    Row(verticalAlignment = Alignment.CenterVertically) {
+      Text(shownLabel, Modifier.weight(1f), style = type.labelMedium, color = colors.textSubtle)
+      end.Shown()
+    }
+    HostingLabelEnd(end, field)
     FieldNote(hint, error)
   }
 }

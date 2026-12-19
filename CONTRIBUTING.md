@@ -145,6 +145,20 @@ Android resource; `LauncherLabelTest` keeps it equal to the Compose `app_name`.
 
 ## Look
 
+The default theme uses [Elizabeth Design](https://github.com/dev-marzahn/elizabeth-design). To update the pin,
+generated `ElizabethTokens.kt`, Android launch colours, static fonts and licences together, run this from the repo
+root with the new release tag:
+
+```sh
+bash build-logic/elizabeth.sh v1.0.0
+```
+
+A full commit SHA works for an untagged release. If the release lacks a file or its launch colours can't be read,
+the command stops before changing anything. Review the diff, update third-party notices if versions changed,
+and commit the files together. Without an argument the same command compares them with `build-logic/elizabeth.version`
+using Git, as CI does. Normal builds use the checked-in files offline. Don't edit the generated file: change the
+source upstream or adjust how `ui/theme` maps it into the default `LookTokens`.
+
 - **Tokens only.** No screen names a colour, font, radius, spacing, shadow or duration: it reads them through
   `GlorianaTheme` (`colors`, `fonts`, `shapes`, `shadows`, `type`, `spacing`, `motion`, `avatarGradients`, `chat`).
   `LookTokens` holds a light and a dark `LookSet` with all of them, Material's container and fixed roles included, so a
@@ -185,7 +199,7 @@ Android resource; `LauncherLabelTest` keeps it equal to the Compose `app_name`.
 - **Detail pages** are built from `DetailPage` (scroll, padding, the back button by width), `DetailHeader` or
   `PageTitle`, `SaveButton` and `DetailSkeleton` in `ui/components`; a key, value or address inside copy goes
   through `textWithCode`, which sets it in monospace.
-- **Fonts and icons** are bundled resources: Literata and Inter as static TTF files in `composeResources/font`, and
+- **Fonts and icons** are bundled resources: Literata, Inter and JetBrains Mono as static TTF files in `composeResources/font`, and
   Material Symbols Outlined (weight 400, grade 0) as vector drawables in `composeResources/drawable`, copied one by
   one as screens need them. Licence texts live in `composeResources/files/licenses` and `THIRD_PARTY_NOTICES.md`.
 
@@ -346,13 +360,19 @@ It compiles every module for every target and runs every unit test (`build-logic
 Android module, and detekt on every module. Warnings are errors in the Kotlin compiler, lint and detekt.
 
 - detekt runs its default rules plus the Compose rules, from `config/detekt/detekt.yml`. That file lists only where the
-  project differs: `@Composable` functions are named in PascalCase, and Material 2 is refused, since the app is
-  Material 3 only.
+  project differs: `@Composable` functions are named in PascalCase; Material 2 is refused, since the app is Material 3
+  only; `TooManyFunctions` skips Room's `@Dao` and `@Database` classes, `logicTesting` and every test source set but
+  `androidDeviceTest`; and a `CompositionLocal` must be on the file's allowlist.
 - detekt also runs the project's own rules from `detektRules`, switched on in that module's bundled
   `config/config.yml`. `HardcodedUiText` fails on a string literal passed as UI text: `Text`, `BasicText`, the
   `contentDescription` of `Icon`, `Image` or any named argument or assignment, a desktop `Notification`, and an Android
   notification's title, text, ticker, big text, summary or action title. Test sources, `sharedLogic` and `stubHost` are
-  out of its scope.
+  out of its scope. `RawColor` fails on a colour literal: `Color(0x…)`, `Color` or `Color.hsv`/`hsl`/`rgb`/`argb`
+  from numbers, or a named hue such as `Color.Red`; `Color.Black`, `Color.White` and `Color.Transparent` pass.
+  `RawFontSize` fails on a raw `sp` size: `16.sp` or `TextUnit(…, TextUnitType.Sp)`. `RawAnimationDuration` fails on a
+  timed animation: `tween`, `keyframes`, or `snap` with a delay. Each finding names the theme token to use instead:
+  `GlorianaTheme.colors`, a `GlorianaTheme.type` style, a `GlorianaTheme.motion` spring. Test sources and the theme
+  package (`ui/theme/`) are out of their scope.
 - Lint ignores the checks that compare dependencies with the newest releases (`lint.xml`): a release elsewhere must
   not fail a build that passed. The app also skips `ChromeOsAbiSupport`, which can't read the ABI list from
   `Abi` (the list holds `x86_64`).

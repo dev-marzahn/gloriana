@@ -29,6 +29,7 @@ dependencies {
 val heavyTestsSource = layout.projectDirectory.file("../logicTesting/src/main/kotlin/dev/marzahn/gloriana/logic/testing/HeavyTests.kt").asFile
 val rootLocalProperties = layout.projectDirectory.file("../local.properties").asFile
 val buildLogicBuildScript = layout.projectDirectory.file("build.gradle.kts").asFile
+val elizabethScript = layout.projectDirectory.file("elizabeth.sh").asFile
 
 val buildSlotDefaultCpus = 2
 val buildSlotTestForks = providers.environmentVariable("BUILD_SLOT_CPUS")
@@ -56,6 +57,8 @@ tasks.test {
   systemProperty("test.androidx.test.services", libs.versions.androidx.test.services.get())
   systemProperty("test.heavy.tests.source", heavyTestsSource.absolutePath)
   systemProperty("test.build.logic.script", buildLogicBuildScript.absolutePath)
+  inputs.file(elizabethScript).withPropertyName("elizabethScript").withPathSensitivity(PathSensitivity.RELATIVE)
+  systemProperty("test.elizabeth.script", elizabethScript.absolutePath)
   if (rootLocalProperties.isFile) {
     systemProperty("test.local.properties", rootLocalProperties.absolutePath)
   }

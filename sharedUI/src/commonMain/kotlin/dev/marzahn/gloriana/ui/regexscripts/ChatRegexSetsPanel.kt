@@ -230,7 +230,7 @@ private fun rememberChatSetReorderState(
   val places = remember(viewport) { ColumnRowPlaces<Uuid>(viewport) }
   val scope = rememberCoroutineScope()
   val lift = remember(places, scope) { RowLift(places, scope) }
-  val settleSpec = GlorianaTheme.motion.spatialFast<Float>()
+  val settleSpec = GlorianaTheme.motion.spatial.default.spec<Float>()
   val byId = remember(attached) { attached.associateBy(RegexSet::id) }
   var pendingOrder by remember { mutableStateOf<List<Uuid>?>(null) }
   LaunchedEffect(attached) { pendingOrder = null }

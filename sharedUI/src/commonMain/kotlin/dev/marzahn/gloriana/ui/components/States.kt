@@ -33,6 +33,7 @@ import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.ic_error
 import dev.marzahn.gloriana.ui.resources.retry
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
+import dev.marzahn.elizabeth.ElizabethTokens as Tokens
 import kotlinx.coroutines.delay
 import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.painterResource
@@ -40,7 +41,7 @@ import org.jetbrains.compose.resources.stringResource
 
 private val EmptyIconSize = 40.dp
 private val EmptyBlockWidth = 320.dp
-internal const val SKELETON_WAIT_MILLIS = 300L
+internal val SkeletonWait = Tokens.motionSkeletonDelay
 
 internal val IsSkeleton = SemanticsPropertyKey<Unit>("IsSkeleton")
 
@@ -101,10 +102,10 @@ fun EmptyState(block: EmptyBlock, modifier: Modifier = Modifier, actionModifier:
 fun Skeleton(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
   var shown by remember { mutableStateOf(false) }
   LaunchedEffect(Unit) {
-    delay(SKELETON_WAIT_MILLIS)
+    delay(SkeletonWait)
     shown = true
   }
-  val enter = fadeIn(GlorianaTheme.motion.standard.tween())
+  val enter = fadeIn(GlorianaTheme.motion.fade { fast })
   AnimatedVisibility(shown, modifier.semantics { set(IsSkeleton, Unit) }, enter = enter) { content() }
 }
 

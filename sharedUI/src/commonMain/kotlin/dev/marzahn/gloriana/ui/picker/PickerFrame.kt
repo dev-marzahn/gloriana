@@ -81,7 +81,7 @@ fun PickerDialog(
       .fillMaxWidth()
       .heightIn(max = PickerDialogMaxHeight)
       .fillMaxHeight()
-      .lookShadow(GlorianaTheme.shadows.elevated, shape)
+      .lookShadow(GlorianaTheme.shadows.overlay, shape)
       .background(colors.raised, shape)
   }
   Dialog(onDismiss, properties) {

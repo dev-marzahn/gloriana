@@ -12,19 +12,20 @@ import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
-import androidx.compose.ui.test.assert
-import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.assertIsEnabled
-import androidx.compose.ui.test.assertIsSelected
-import androidx.compose.ui.test.assertIsNotEnabled
-import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
@@ -49,16 +50,24 @@ import dev.marzahn.gloriana.logic.files.ExportFailure
 import dev.marzahn.gloriana.logic.files.ExportProblem
 import dev.marzahn.gloriana.logic.testing.HeavyScreenshot
 import dev.marzahn.gloriana.logic.testing.HeavyUi
+import dev.marzahn.gloriana.ui.chats.StartChatButton
+import dev.marzahn.gloriana.ui.components.PanelAudience
 import dev.marzahn.gloriana.ui.files.ExportState
 import dev.marzahn.gloriana.ui.library.CharacterTile
-import dev.marzahn.gloriana.ui.lists.DeleteImpact
 import dev.marzahn.gloriana.ui.library.LibraryActions
 import dev.marzahn.gloriana.ui.library.LibraryContent
 import dev.marzahn.gloriana.ui.library.LibraryState
+import dev.marzahn.gloriana.ui.lists.DeleteImpact
 import dev.marzahn.gloriana.ui.resources.Res
-import dev.marzahn.gloriana.ui.resources.all_characters
-import dev.marzahn.gloriana.ui.resources.field_creator_notes
 import dev.marzahn.gloriana.ui.resources.add
+import dev.marzahn.gloriana.ui.resources.all_characters
+import dev.marzahn.gloriana.ui.resources.character_card_details
+import dev.marzahn.gloriana.ui.resources.character_dialogue
+import dev.marzahn.gloriana.ui.resources.character_greetings
+import dev.marzahn.gloriana.ui.resources.character_identity
+import dev.marzahn.gloriana.ui.resources.character_lorebooks
+import dev.marzahn.gloriana.ui.resources.character_profile
+import dev.marzahn.gloriana.ui.resources.character_prompts
 import dev.marzahn.gloriana.ui.resources.characters_error
 import dev.marzahn.gloriana.ui.resources.create
 import dev.marzahn.gloriana.ui.resources.create_import
@@ -78,28 +87,35 @@ import dev.marzahn.gloriana.ui.resources.delete_unread_text
 import dev.marzahn.gloriana.ui.resources.delete_unread_title
 import dev.marzahn.gloriana.ui.resources.edit
 import dev.marzahn.gloriana.ui.resources.export
-import dev.marzahn.gloriana.ui.resources.field_alternate_greeting
 import dev.marzahn.gloriana.ui.resources.field_assets
+import dev.marzahn.gloriana.ui.resources.field_creator_notes
 import dev.marzahn.gloriana.ui.resources.field_description
+import dev.marzahn.gloriana.ui.resources.field_examples
 import dev.marzahn.gloriana.ui.resources.field_greeting
+import dev.marzahn.gloriana.ui.resources.field_main_prompt
 import dev.marzahn.gloriana.ui.resources.field_nickname
 import dev.marzahn.gloriana.ui.resources.field_optional
+import dev.marzahn.gloriana.ui.resources.field_personality
+import dev.marzahn.gloriana.ui.resources.field_post_history
 import dev.marzahn.gloriana.ui.resources.field_pronouns
+import dev.marzahn.gloriana.ui.resources.field_scenario
 import dev.marzahn.gloriana.ui.resources.field_tags
-import dev.marzahn.gloriana.ui.resources.import_failed_some
+import dev.marzahn.gloriana.ui.resources.greetings_tab_alternate_spoken
+import dev.marzahn.gloriana.ui.resources.greetings_tab_first
 import dev.marzahn.gloriana.ui.resources.import_background_refused
+import dev.marzahn.gloriana.ui.resources.import_failed_some
 import dev.marzahn.gloriana.ui.resources.import_importing
 import dev.marzahn.gloriana.ui.resources.import_waiting
 import dev.marzahn.gloriana.ui.resources.library_empty
+import dev.marzahn.gloriana.ui.resources.more
+import dev.marzahn.gloriana.ui.resources.new_character
+import dev.marzahn.gloriana.ui.resources.not_saved_yet
 import dev.marzahn.gloriana.ui.resources.page_error
 import dev.marzahn.gloriana.ui.resources.pronoun_objective_spoken
 import dev.marzahn.gloriana.ui.resources.pronoun_subjective_spoken
 import dev.marzahn.gloriana.ui.resources.reason_damaged_png
 import dev.marzahn.gloriana.ui.resources.reason_not_a_card
 import dev.marzahn.gloriana.ui.resources.retry
-import dev.marzahn.gloriana.ui.resources.more
-import dev.marzahn.gloriana.ui.resources.new_character
-import dev.marzahn.gloriana.ui.resources.not_saved_yet
 import dev.marzahn.gloriana.ui.resources.save
 import dev.marzahn.gloriana.ui.resources.save_changes_first
 import dev.marzahn.gloriana.ui.resources.start_chat
@@ -110,7 +126,6 @@ import dev.marzahn.gloriana.ui.setup.SetupFrameActions
 import dev.marzahn.gloriana.ui.setup.SetupLibrary
 import dev.marzahn.gloriana.ui.setup.SetupState
 import dev.marzahn.gloriana.ui.setup.SetupStep
-import dev.marzahn.gloriana.ui.chats.StartChatButton
 import dev.marzahn.gloriana.ui.testing.LiveLibrary
 import dev.marzahn.gloriana.ui.testing.hasUnheardCopy
 import dev.marzahn.gloriana.ui.testing.importedCharacter
@@ -276,6 +291,10 @@ class CharacterScreensTest {
   private fun ComposeUiTest.top(text: String): Float =
     onAllNodesWithText(text).onFirst().fetchSemanticsNode().positionInRoot.y
 
+  private suspend fun ComposeUiTest.sectionTop(title: StringResource, audience: PanelAudience): Float =
+    onNode(isHeading() and hasContentDescription(getString(audience.spokenHeading, getString(title))))
+      .fetchSemanticsNode().positionInRoot.y
+
   private fun SemanticsNodeInteraction.drawsAccent(): Boolean {
     val accents = setOf(LightLookColors.accent, DarkLookColors.accent)
     val pixels = captureToImage().toPixelMap()
@@ -291,15 +310,27 @@ class CharacterScreensTest {
     show(phone) { CharacterContent(shown(fullCharacter), PageActions()) }
     onNodeWithText("by Wren · version 2").assertIsDisplayed()
     val order = listOf(
+      sectionTop(Res.string.character_identity, PanelAudience.Model),
       top(optional(Res.string.field_nickname)),
       top(optional(Res.string.field_pronouns)),
+      sectionTop(Res.string.character_profile, PanelAudience.Model),
       top(optional(Res.string.field_description)),
+      top(optional(Res.string.field_personality)),
+      top(optional(Res.string.field_scenario)),
+      sectionTop(Res.string.character_greetings, PanelAudience.Model),
+      top(getString(Res.string.greetings_tab_first)),
       top(optional(Res.string.field_greeting)),
-      top(getString(Res.string.field_alternate_greeting, 1)),
+      sectionTop(Res.string.character_dialogue, PanelAudience.Model),
+      top(optional(Res.string.field_examples)),
+      sectionTop(Res.string.character_prompts, PanelAudience.Model),
+      top(optional(Res.string.field_main_prompt)),
+      top(optional(Res.string.field_post_history)),
+      sectionTop(Res.string.character_lorebooks, PanelAudience.Model),
+      sectionTop(Res.string.character_card_details, PanelAudience.Private),
       top(optional(Res.string.field_tags)),
     )
     assertEquals(order.sorted(), order)
-    onNode(hasText("Ahoy!")).assertExists()
+    onNode(hasContentDescription(getString(Res.string.greetings_tab_alternate_spoken, 1))).assertExists()
     onNode(hasText("sea")).assertExists()
     onNode(hasText("adventure")).assertExists()
     onNodeWithContentDescription(getString(Res.string.pronoun_subjective_spoken, "char sub")).assertExists()

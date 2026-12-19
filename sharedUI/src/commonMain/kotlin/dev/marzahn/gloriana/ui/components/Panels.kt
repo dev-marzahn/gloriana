@@ -39,7 +39,7 @@ import org.jetbrains.compose.resources.stringResource
 
 typealias PanelRow = @Composable () -> Unit
 
-private val PanelIconSize = 20.dp
+internal val PanelIconSize = 20.dp
 private val FoldRowMinHeight = 48.dp
 
 class PanelFold(
@@ -56,8 +56,9 @@ fun Panel(
   rows: List<PanelRow>,
   modifier: Modifier = Modifier,
   intro: String? = null,
+  audience: PanelAudience? = null,
 ) {
-  PanelSection(icon, title, modifier, intro) {
+  PanelSection(icon, title, modifier, intro, audience) {
     PanelFrame {
       PanelRows(rows)
     }
@@ -74,7 +75,7 @@ fun FoldablePanel(
   intro: String? = null,
 ) {
   PanelSection(icon, title, modifier, intro) {
-    PanelFrame(Modifier.animateContentSize(GlorianaTheme.motion.standard.tween())) {
+    PanelFrame(Modifier.animateContentSize(GlorianaTheme.motion.spatial.default.spec())) {
       val radius = GlorianaTheme.shapes.panelRadius
       val shape = if (fold.unfolded) {
         RoundedCornerShape(topStart = radius, topEnd = radius)
@@ -95,10 +96,11 @@ private fun PanelSection(
   title: String,
   modifier: Modifier = Modifier,
   intro: String? = null,
+  audience: PanelAudience? = null,
   content: @Composable () -> Unit,
 ) {
   Column(modifier, verticalArrangement = Arrangement.spacedBy(GlorianaTheme.spacing.s8)) {
-    PanelHeading(icon, title)
+    PanelHeading(icon, title, audience = audience)
     if (intro != null) {
       Text(intro, style = GlorianaTheme.type.material.bodyMedium, color = GlorianaTheme.colors.textMuted)
     }
@@ -146,19 +148,6 @@ fun FoldRow(
       Text(label, style = GlorianaTheme.type.material.titleMedium, color = colors.text)
       Text(detail, style = GlorianaTheme.type.material.bodySmall, color = colors.textSubtle)
     }
-  }
-}
-
-@Composable
-fun PanelHeading(icon: DrawableResource, title: String, modifier: Modifier = Modifier) {
-  val colors = GlorianaTheme.colors
-  Row(
-    modifier,
-    verticalAlignment = Alignment.CenterVertically,
-    horizontalArrangement = Arrangement.spacedBy(GlorianaTheme.spacing.s8),
-  ) {
-    Icon(painterResource(icon), null, Modifier.size(PanelIconSize), tint = colors.textSubtle)
-    Text(title, style = GlorianaTheme.type.material.titleLarge, color = colors.text)
   }
 }
 

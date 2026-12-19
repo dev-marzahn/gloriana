@@ -117,9 +117,15 @@ internal fun LorebookEntryContent(page: EntryPage, actions: EntryPageActions, mo
     back = PageBack(page.lorebookName, leave, BackButtonShown.OnEveryWidth),
     modifier = modifier,
     header = {
-      EntryHeader(page, onDelete = { actions.onIntent(LorebookIntent.Edit(LorebookEdit.DeleteEntry(entry.id))) })
+      EntryHeader(page)
     },
-    pinnedActions = PinnedActions(noticeKey = page.lorebookPage.session.notSaved) {
+    headerActions = {
+      GlorianaMoreMenu(
+        stringResource(Res.string.lorebook_entry_more),
+        listOf(deleteMenuItem { actions.onIntent(LorebookIntent.Edit(LorebookEdit.DeleteEntry(entry.id))) }),
+      )
+    },
+    pinnedActions = PinnedActions(page.lorebookPage.session.notSaved) {
       LorebookSaveButton(page.lorebookPage, actions.onIntent, beforeSave = { numbers.check(entry.fields) })
     },
   ) { EntryPageBody(page, numbers, actions) }
@@ -142,7 +148,7 @@ private fun EntryPageBody(page: EntryPage, numbers: EntryNumbers, actions: Entry
     TextPanel(input)
     WhereItGoesPanel(input)
     Column(
-      Modifier.animateContentSize(GlorianaTheme.motion.standard.tween()),
+      Modifier.animateContentSize(GlorianaTheme.motion.spatial.default.spec()),
       verticalArrangement = Arrangement.spacedBy(GlorianaTheme.spacing.s24),
     ) {
       MoreSettingsFold(unfolded, { unfolded = !unfolded })
@@ -152,7 +158,7 @@ private fun EntryPageBody(page: EntryPage, numbers: EntryNumbers, actions: Entry
 }
 
 @Composable
-private fun EntryHeader(page: EntryPage, onDelete: () -> Unit) {
+private fun EntryHeader(page: EntryPage) {
   val name = entryName(page.entry.fields)
   val shownName = when {
     !name.isPlaceholder -> PageName.Named(name.text)
@@ -168,12 +174,6 @@ private fun EntryHeader(page: EntryPage, onDelete: () -> Unit) {
     name = shownName,
     meta = {
       Text(intro, style = GlorianaTheme.type.material.bodyMedium, color = GlorianaTheme.colors.textMuted)
-    },
-    actions = {
-      GlorianaMoreMenu(
-        stringResource(Res.string.lorebook_entry_more),
-        listOf(deleteMenuItem(onClick = onDelete)),
-      )
     },
   )
 }

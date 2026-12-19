@@ -3,8 +3,6 @@ package dev.marzahn.gloriana.ui.rendering.web.live
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -45,6 +43,8 @@ import dev.marzahn.gloriana.ui.resources.web_view_footer_live_message_override_s
 import dev.marzahn.gloriana.ui.resources.web_view_footer_live_scripts_off
 import dev.marzahn.gloriana.ui.resources.web_view_footer_live_scripts_running
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
+import dev.marzahn.gloriana.ui.theme.fadeInLayout
+import dev.marzahn.gloriana.ui.theme.fadeOutLayout
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
@@ -130,11 +130,11 @@ internal fun LiveOverlaySlot(
   onLinkTap: (String) -> Unit,
   liveState: LiveWebState,
 ) {
-  val standard = GlorianaTheme.motion.standard
+  val motion = GlorianaTheme.motion
   AnimatedVisibility(
     visible = visible,
-    enter = if (reducedMotion) EnterTransition.None else fadeIn(standard.tween()),
-    exit = if (reducedMotion) ExitTransition.None else fadeOut(standard.tween()),
+    enter = if (reducedMotion) EnterTransition.None else motion.fadeInLayout(),
+    exit = if (reducedMotion) ExitTransition.None else motion.fadeOutLayout(),
   ) {
     request?.let { current ->
       LiveWebOverlay(

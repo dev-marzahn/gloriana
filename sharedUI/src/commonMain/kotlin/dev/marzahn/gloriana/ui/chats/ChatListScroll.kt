@@ -1,5 +1,7 @@
 package dev.marzahn.gloriana.ui.chats
 
+import androidx.compose.animation.core.AnimationSpec
+import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.getValue
@@ -7,12 +9,12 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.layout.onGloballyPositioned
-import dev.marzahn.gloriana.ui.theme.MotionToken
+import dev.marzahn.gloriana.ui.theme.LookMotion
 
 internal fun LazyListScope.latestMessageRow(
   message: ShownMessage,
   context: BubbleContext,
-  motion: MotionToken?,
+  motion: LookMotion?,
   list: LazyListState,
 ) {
   item(key = message.id.toString()) {
@@ -26,4 +28,10 @@ internal fun LazyListScope.latestMessageRow(
     }
     MessageRow(message, context, anchor)
   }
+}
+
+internal suspend fun LazyListState.glideToLatest(spec: AnimationSpec<Float>) {
+  val distance = if (firstVisibleItemIndex == 0) firstVisibleItemScrollOffset else layoutInfo.viewportSize.height
+  if (firstVisibleItemIndex > 0) scrollToItem(0, distance)
+  animateScrollBy(-distance.toFloat(), spec)
 }
