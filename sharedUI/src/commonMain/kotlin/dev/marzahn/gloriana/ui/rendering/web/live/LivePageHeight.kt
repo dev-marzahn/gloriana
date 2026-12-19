@@ -3,7 +3,9 @@ package dev.marzahn.gloriana.ui.rendering.web.live
 import dev.marzahn.gloriana.ui.rendering.web.SectionMove
 import dev.marzahn.gloriana.ui.rendering.web.document.CssEasing
 import dev.marzahn.gloriana.ui.rendering.web.document.SectionMotion
+import kotlinx.coroutines.channels.Channel
 import kotlin.concurrent.Volatile
+import kotlin.math.ceil
 import kotlin.math.roundToInt
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
@@ -17,6 +19,47 @@ private const val MAX_RESIZE_PASSES = 4
 private const val ROUNDING_SLACK_PX = 1
 private val MOVE_SETTLE_ALLOWANCE: Duration = 1.seconds
 private val MOVING_PAGE_ALLOWANCE: Duration = 5.seconds
+
+internal object PageExtent {
+  const val CSS_PX = """
+    (() => {
+      const root = document.documentElement;
+      const body = document.body;
+      const overflow = root.scrollHeight > root.clientHeight ? root.scrollHeight : 0;
+      const extent = body.getBoundingClientRect().top + window.scrollY + body.scrollHeight;
+      return Math.max(root.getBoundingClientRect().height, extent, overflow);
+    })()
+  """
+  const val READ = "String($CSS_PX)"
+
+  fun cssPx(read: String?): Float? = read?.toFloatOrNull()?.takeIf { it > 0f && it.isFinite() }
+
+  fun devicePx(cssPx: Float, density: Float): Int = ceil(cssPx * density).toInt()
+
+  fun devicePx(read: String?, density: Float): Int? = cssPx(read)?.let { devicePx(it, density) }
+
+  fun wholeCssPx(read: String?): Int? = cssPx(read)?.let { ceil(it).toInt() }
+}
+
+internal class PageExtentReads(private val density: Float, private val read: suspend (String) -> String?) {
+  private val requests = Channel<Unit>(Channel.CONFLATED)
+
+  fun request() {
+    requests.trySend(Unit)
+  }
+
+  suspend fun follow(onChange: (Int) -> Unit) {
+    var px: Int? = null
+    while (true) {
+      val next = PageExtent.devicePx(read(PageExtent.READ), density)
+      if (next != null && next != px) {
+        px = next
+        onChange(next)
+      }
+      requests.receive()
+    }
+  }
+}
 
 internal fun liveHeightLimit(widthPx: Int): Int =
   (MAX_SURFACE_PIXELS / widthPx.coerceAtLeast(1)).coerceIn(1, MAX_HEIGHT_PX)

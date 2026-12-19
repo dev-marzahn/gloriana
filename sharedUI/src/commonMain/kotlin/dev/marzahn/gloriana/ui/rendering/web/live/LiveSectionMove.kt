@@ -30,15 +30,15 @@ internal class LiveSectionMove(
     if (awaitedPx == heightPx) awaitedPx = null
   }
 
-  fun frame(elapsedMs: Long, pagePx: Int, resize: (heightPx: Int) -> Unit): Boolean {
+  fun frame(elapsedMs: Long, pagePx: Int?, resize: (heightPx: Int) -> Unit): Boolean {
     deadlines.endIfOverdue(move, elapsedMs.milliseconds)
     if (!move.ended) follow(elapsedMs, pagePx, resize)
     return !move.ended
   }
 
-  private fun follow(elapsedMs: Long, pagePx: Int, resize: (heightPx: Int) -> Unit) {
+  private fun follow(elapsedMs: Long, pagePx: Int?, resize: (heightPx: Int) -> Unit) {
     val curving = close?.step(elapsedMs) == true
-    if (!curving && pagePx > 0) bounds.follow(pagePx)
+    if (!curving && pagePx != null) bounds.follow(pagePx)
     drawnPx = minOf(drawnPx, bounds.current)
     if (shownPx != move.shownPx) resize(shownPx)
     move.show(shownPx)

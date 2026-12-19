@@ -1,6 +1,7 @@
 package dev.marzahn.gloriana.ui.rendering.web.live
 
 import android.content.Context
+import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Rect
 import android.os.Bundle
@@ -105,6 +106,10 @@ class AndroidLiveWebViewHost(
 
     val renderer = activeRenderer
     val reader = remember(renderer) { renderer?.let { PageReader(it.webView) } }
+    val density = request.environment.density
+    val extent = remember(reader, density) { reader?.let { PageExtentReads(density, it::read) } }
+    var extentPx by remember(extent) { mutableStateOf<Int?>(null) }
+    LaunchedEffect(extent) { withContext(mainDispatcher) { extent?.follow { extentPx = it } } }
     val touchRetargeting = remember(renderer) {
       TapTargeting.RetargetedByThePage {
         withContext(mainDispatcher) { renderer?.webView?.awaitVisualState(LIVE_SHOW_TIMEOUT) }
@@ -124,6 +129,8 @@ class AndroidLiveWebViewHost(
         container.toggles = request.sectionToggles
         container.startHeightPx = startHeightPx
         attachWebView(container, renderer?.webView)
+        container.onPageDrawn = { extent?.request() }
+        container.pageExtentPx = extentPx
       },
       onRelease = { container -> container.removeAllViews() },
     )
@@ -172,6 +179,11 @@ class AndroidLiveWebViewHost(
 }
 
 internal class SectionWebView(context: Context) : WebView(context) {
+  override fun onDraw(canvas: Canvas) {
+    super.onDraw(canvas)
+    (parent as? PageHeightFrame)?.onPageDrawn()
+  }
+
   override fun getAccessibilityNodeProvider(): AccessibilityNodeProvider? {
     val provider = super.getAccessibilityNodeProvider()
     val frame = parent as? PageHeightFrame
@@ -219,6 +231,13 @@ private class PageHeightFrame(context: Context, var startHeightPx: Int) : FrameL
   var taps: SectionTaps? = null
   override var toggles: SectionToggles? = null
   var onPageHeight: (Int) -> Unit = {}
+  var onPageDrawn: () -> Unit = {}
+  override var pageExtentPx: Int? = null
+    set(px) {
+      if (field == px) return
+      field = px
+      requestLayout()
+    }
   private val heldKeys = HeldKeys<KeyEvent> { super.dispatchKeyEvent(it) }
 
   override val host: View get() = this
@@ -267,11 +286,6 @@ private class PageHeightFrame(context: Context, var startHeightPx: Int) : FrameL
     onPageHeight(heightPx)
   }
 
-  override fun measurePageNow(): Int = getChildAt(0)?.heightWithin(width, liveHeightLimit(width)) ?: 0
-
-  override fun measureWholePageNow(): Int =
-    getChildAt(0)?.heightWithin(width, maxHeightPx = null)?.also { measurePageNow() } ?: 0
-
   override fun onViewRemoved(child: View) {
     moving.end()
     sizing = null
@@ -293,16 +307,10 @@ private class PageHeightFrame(context: Context, var startHeightPx: Int) : FrameL
   private fun measurePage(width: Int): Int {
     val page = getChildAt(0) ?: return startHeightPx
     val bounds = sizing ?: LivePageHeight(startHeightPx, liveHeightLimit(width), toggles).also { sizing = it }
-    val pageHeight = page.heightWithin(width, liveHeightLimit(width))
-    if (pageHeight > 0 && !moving.active) bounds.follow(pageHeight)
-    if (pageHeight > bounds.surfaceHeight) page.heightWithin(width, bounds.surfaceHeight)
+    pageExtentPx?.takeUnless { moving.active }?.let(bounds::follow)
+    page.measure(exactly(width), exactly(bounds.surfaceHeight))
     return driver.shownPx ?: bounds.current
   }
 }
 
-private fun View.heightWithin(widthPx: Int, maxHeightPx: Int?): Int {
-  val height = maxHeightPx?.let { View.MeasureSpec.makeMeasureSpec(it, View.MeasureSpec.AT_MOST) }
-    ?: View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)
-  measure(View.MeasureSpec.makeMeasureSpec(widthPx, View.MeasureSpec.EXACTLY), height)
-  return measuredHeight
-}
+private fun exactly(sizePx: Int): Int = View.MeasureSpec.makeMeasureSpec(sizePx, View.MeasureSpec.EXACTLY)

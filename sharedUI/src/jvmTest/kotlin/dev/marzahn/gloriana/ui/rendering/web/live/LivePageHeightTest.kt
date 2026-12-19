@@ -3,6 +3,9 @@ package dev.marzahn.gloriana.ui.rendering.web.live
 import dev.marzahn.gloriana.ui.rendering.web.SectionMove
 import dev.marzahn.gloriana.ui.rendering.web.document.CssEasing
 import dev.marzahn.gloriana.ui.rendering.web.document.SectionMotion
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -197,5 +200,31 @@ class LivePageHeightTest {
     assertTrue(movingDuringMotion)
     assertFalse(moving.moving)
     assertFalse(reduced.moving)
+  }
+
+  @Test
+  fun `a page that changes while its extent is read is read once more and ends at its last extent`() = runTest {
+    var document = "100.2"
+    val answer = CompletableDeferred<Unit>()
+    var reads = 0
+    val extent = PageExtentReads(density = 2f) {
+      reads++
+      val read = document
+      answer.await()
+      read
+    }
+    val followed = mutableListOf<Int>()
+    val following = launch { extent.follow(followed::add) }
+
+    testScheduler.runCurrent()
+    document = "60"
+    extent.request()
+    extent.request()
+    answer.complete(Unit)
+    testScheduler.runCurrent()
+    following.cancel()
+
+    assertEquals(2, reads)
+    assertEquals(listOf(201, 120), followed)
   }
 }

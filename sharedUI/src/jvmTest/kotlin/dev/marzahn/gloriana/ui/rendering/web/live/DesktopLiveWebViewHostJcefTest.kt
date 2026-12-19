@@ -97,24 +97,38 @@ private val DEVTOOLS_TIMEOUT = 5.seconds
 private const val WAIT_TIMEOUT_MS = 15_000L
 private const val SAMPLE_SETTLE_MS = 150L
 private const val SUMMARY_TOP_PROBE = "String(document.querySelector('summary').getBoundingClientRect().top)"
-private val SAMPLED_AGAINST_CLOSED_PROBE = """
+private fun sampledAgainstClosedProbe(twins: Boolean) = """
   (() => {
     const still = document.createElement('style');
     still.textContent = '*,*::before,*::after{transition:none!important} ::details-content{transition:none!important}';
     document.head.appendChild(still);
     const d = document.querySelector('details');
-    const below = document.createElement('div');
-    below.style.height = '1px';
-    d.after(below);
-    d.open = true;
-    const openTop = below.getBoundingClientRect().top;
+    if ($twins) d.after(d.cloneNode(true));
+    const rows = [...document.querySelectorAll('details')];
+    rows.forEach(row => row.open = true);
     const sample = ${SectionTapScripts.press("document.querySelector('details>summary')")};
-    d.open = false;
-    const closedTop = below.getBoundingClientRect().top;
-    below.remove();
+    rows.forEach(row => row.open = false);
+    const closedPage = ${PageExtent.CSS_PX};
+    rows.slice(1).forEach(row => row.remove());
     still.remove();
     d.removeAttribute('${SectionTapScripts.TAPPED}');
-    return sample.split('|')[1] + '|' + (openTop - closedTop);
+    return sample.split('|')[1] + '|' + closedPage;
+  })()
+"""
+private val EXTENT_BELOW_THE_VIEWPORT_PROBE = """
+  (() => {
+    const d = document.querySelector('details');
+    const end = document.createElement('div');
+    end.style.height = '10px';
+    d.after(end);
+    d.style.display = 'none';
+    const extent = ${PageExtent.CSS_PX};
+    const body = document.body.getBoundingClientRect().bottom + window.scrollY;
+    const bottom = body + parseFloat(getComputedStyle(document.body).marginBottom);
+    const viewport = window.innerHeight;
+    d.style.display = '';
+    end.remove();
+    return [extent, bottom, viewport].join('|');
   })()
 """
 
@@ -567,19 +581,34 @@ class DesktopLiveWebViewHostJcefTest {
   }
 
   @Test
-  fun `the shrink sampled from a tap on an open section is how far the page closes`() =
-    assertSampledShrinkCloses(".s{color:inherit;}")
+  fun `the closed page sampled from a tap on an open section is the page's height once it closes`() =
+    assertSampledClosedPage(".s{color:inherit;}")
 
   @Test
-  fun `the sampled shrink holds for a section with its own padding, border and summary margin`() =
-    assertSampledShrinkCloses(".s{padding:0 10px 6px;border:3px solid}.s summary{margin-bottom:4px}")
+  fun `the sampled closed page holds for a section with its own padding, border and summary margin`() =
+    assertSampledClosedPage(".s{padding:0 10px 6px;border:3px solid}.s summary{margin-bottom:4px}")
 
-  private fun assertSampledShrinkCloses(css: String) {
+  @Test
+  fun `the sampled closed page closes every open section that shares the tapped summary`() =
+    assertSampledClosedPage(".s{color:inherit;}", twins = true)
+
+  private fun assertSampledClosedPage(css: String, twins: Boolean = false) {
     var measured = ""
-    checkSection(css) { live -> measured = requireNotNull(evalString(live, SAMPLED_AGAINST_CLOSED_PROBE)) }
-    val (sampledShrink, closedBy) = measured.split('|').map(String::toFloat)
-    assertEquals(closedBy, sampledShrink, absoluteTolerance = 1f, message = measured)
-    assertTrue(closedBy > 0f, measured)
+    checkSection(css) { live -> measured = requireNotNull(evalString(live, sampledAgainstClosedProbe(twins))) }
+    val (sampled, closedPage) = measured.split('|').map(String::toFloat)
+    assertEquals(closedPage, sampled, absoluteTolerance = 1f, message = measured)
+    assertTrue(closedPage > 0f, measured)
+  }
+
+  @Test
+  fun `the page's extent is the document's own height when it is shorter than the viewport`() {
+    var measured = ""
+    checkSection(".s{color:inherit;}") { live ->
+      measured = requireNotNull(evalString(live, EXTENT_BELOW_THE_VIEWPORT_PROBE))
+    }
+    val (extent, bottom, viewport) = measured.split('|').map(String::toFloat)
+    assertEquals(bottom, extent, absoluteTolerance = 1f, message = measured)
+    assertTrue(extent < viewport, measured)
   }
 
   private class RecordedMoves {

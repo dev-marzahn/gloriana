@@ -64,15 +64,6 @@ private val LIVE_LOAD_TIMEOUT: Duration = 10.seconds
 private val LIVE_PAINT_TIMEOUT: Duration = 5.seconds
 private val UNSETTLED_FRAME_RECHECK: Duration = 150.milliseconds
 private const val PIXELS_PER_SCROLL_UNIT = 40f
-private const val PAGE_HEIGHT_EXPRESSION = """
-  (() => {
-    const root = document.documentElement;
-    const body = document.body;
-    const overflow = root.scrollHeight > root.clientHeight ? root.scrollHeight : 0;
-    const extent = body.getBoundingClientRect().top + window.scrollY + body.scrollHeight;
-    return String(Math.ceil(Math.max(root.getBoundingClientRect().height, extent, overflow)));
-  })()
-"""
 
 internal class WheelDeltaAccumulator(
   private val pixelsPerUnit: Float = PIXELS_PER_SCROLL_UNIT,
@@ -309,7 +300,7 @@ private class LiveViewportSize(environment: SnapshotEnvironment, initialHeightPx
 }
 
 private suspend fun DesktopWebRenderer.measurePageHeightCss(): Int? =
-  evaluateString(PAGE_HEIGHT_EXPRESSION)?.toIntOrNull()?.takeIf { it > 0 }
+  PageExtent.wholeCssPx(evaluateString(PageExtent.READ))
 
 private suspend fun loadInitialDesktopFrame(
   renderer: DesktopWebRenderer,

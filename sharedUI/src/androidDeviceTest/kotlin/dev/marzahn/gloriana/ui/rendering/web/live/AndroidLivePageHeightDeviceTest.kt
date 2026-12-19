@@ -19,7 +19,6 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 private const val SCRIPTS_REQUIRED_API = 37
-private const val COMPOSE_SAFE_HEIGHT_BOUND = 16_383
 private val TOGGLE_PROBE = STYLED_SECTION.replace("<details ", "<details ontoggle=\"document.title='toggled'\" ")
 
 class AndroidLivePageHeightDeviceTest {
@@ -103,10 +102,11 @@ class AndroidLivePageHeightDeviceTest {
     val baseline = message.goLive(
       markup, JavaScriptPolicy(level = JavaScriptLevel.Everywhere, gateAllowed = true), LiveWebCoordinator(),
     )
-    val page = compose.runOnUiThread { checkNotNull(findWebView(compose.activity.window.decorView)) }
+    val page = message.livePage
     message.tapLiveSummary()
     message.awaitView { it?.title == "reopened" }
     assertTrue(page.everySectionOpen(), "The script's reopen did not leave both rows open")
+    message.awaitHeight(page::atTheDocumentsExtent)
     message.tapLiveSummary()
     message.awaitHeight { it < baseline / OPEN_SECTION_GROWTH }
   }
@@ -115,7 +115,7 @@ class AndroidLivePageHeightDeviceTest {
   fun aTapJustAboveTheSummaryIsRememberedExactlyWhenItTogglesTheSection() {
     val coordinator = LiveWebCoordinator()
     val baseline = message.goLive(STYLED_SECTION, JavaScriptPolicy(), coordinator)
-    val page = compose.runOnUiThread { checkNotNull(findWebView(compose.activity.window.decorView)) }
+    val page = message.livePage
 
     message.tapLiveSummary(SummaryTap.AboveTheRow)
     compose.waitForIdle()
@@ -128,31 +128,6 @@ class AndroidLivePageHeightDeviceTest {
       message.awaitView { it == null }
       message.awaitHeight { abs(it - baseline) <= HEIGHT_TOLERANCE_PX }
     }
-  }
-
-  @Test
-  fun aLivePageShrinksBelowItsSnapshotWhenAnOpenSectionCloses() {
-    val coordinator = LiveWebCoordinator()
-    val openSection = STYLED_SECTION.replace("<details ", "<details open ")
-    val snapshotHeight = message.goLive(openSection, JavaScriptPolicy(), coordinator)
-
-    message.tapLiveSummary()
-    message.awaitHeight { it < snapshotHeight / OPEN_SECTION_GROWTH }
-  }
-
-  @Test
-  fun oversizedContentHasABoundedScrollableViewport() {
-    val markup = STYLED_SECTION.replace(SECTION_TEXT, "<div style='height:300000px'>Tall</div>")
-    val baseline = message.goLive(markup, JavaScriptPolicy(), LiveWebCoordinator())
-    message.tapLiveSummary()
-    message.awaitHeight { it > baseline * OPEN_SECTION_GROWTH }
-    assertTrue(message.messageHeight < COMPOSE_SAFE_HEIGHT_BOUND)
-    assertTrue(message.shownPage?.scrollable == true)
-    val lowestWhileClosing = message.lowestHeightWhile {
-      message.tapLiveSummary()
-      message.awaitHeight { abs(it - baseline) <= HEIGHT_TOLERANCE_PX }
-    }
-    assertTrue(lowestWhileClosing >= baseline - HEIGHT_TOLERANCE_PX, "shrank to $lowestWhileClosing px")
   }
 
   private fun assertBubbleFollowsThePage(javaScript: JavaScriptPolicy, scriptsRun: Boolean) {

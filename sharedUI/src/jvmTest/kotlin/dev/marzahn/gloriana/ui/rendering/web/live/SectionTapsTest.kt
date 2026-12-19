@@ -9,6 +9,7 @@ import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -46,13 +47,13 @@ class SectionTapsTest {
   }
 
   @Test
-  fun `releasing an open section after its sample returned hands back how far the page closes in device pixels`() =
+  fun `releasing an open section after its sample returned hands back the closed page's height in device pixels`() =
     runTest {
       val taps = tapsSampling(this) { "1|120.5|notebook" }
 
       taps.start(Offset.Zero, 0L)
 
-      assertEquals(241, taps.finish(Offset.Zero, 100L)?.closingShrinkPx())
+      assertEquals(241, taps.finish(Offset.Zero, 100L)?.closedPagePx())
     }
 
   @Test
@@ -61,7 +62,7 @@ class SectionTapsTest {
 
     opening.start(Offset.Zero, 0L)
 
-    assertNull(assertNotNull(opening.finish(Offset.Zero, 100L)).closingShrinkPx())
+    assertNull(assertNotNull(opening.finish(Offset.Zero, 100L)).closedPagePx())
   }
 
   @Test
@@ -73,13 +74,13 @@ class SectionTapsTest {
     var heard = false
     tap.whenDecided { heard = true }
 
-    val undecided = !tap.decided && tap.closingShrinkPx() == null
+    val undecided = !tap.decided && tap.closedPagePx() == null
     unanswered.complete("1|50|notebook")
     testScheduler.advanceUntilIdle()
 
     assertTrue(undecided)
     assertTrue(heard)
-    assertEquals(100, tap.closingShrinkPx())
+    assertEquals(100, tap.closedPagePx())
   }
 
   @Test
@@ -183,16 +184,18 @@ class SectionTapsTest {
     }
 
   @Test
-  fun `a sample reads as the section, whether it was open, and its closing shrink`() {
-    val open = SectionHit.parse("1|40|notes|more")
+  fun `a sample reads as the section, whether it was open, and the page's height once it closes`() {
+    val open = assertIs<SectionHit.Closing>(SectionHit.parse("1|40|notes|more"))
     val closed = SectionHit.parse("0|0|status")
 
-    assertEquals("notes|more", open?.id)
-    assertEquals(80, open?.closingShrinkPx(density = 2f))
-    assertEquals(false, closed?.open)
-    assertNull(closed?.closingShrinkPx(density = 2f))
+    assertEquals("notes|more", open.id)
+    assertEquals(80, open.closedPagePx(density = 2f))
+    assertIs<SectionHit.Opening>(closed)
+    assertEquals(false, closed.open)
     assertNull(SectionHit.parse(""))
     assertNull(SectionHit.parse("x|0|status"))
+    assertNull(SectionHit.parse("1|tall|status"))
+    assertNull(SectionHit.parse("1|0|status"))
   }
 
   private fun tapsSampling(scope: CoroutineScope, sample: suspend () -> String?) = SectionTaps(

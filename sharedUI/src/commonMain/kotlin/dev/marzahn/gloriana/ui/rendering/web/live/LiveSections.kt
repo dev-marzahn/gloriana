@@ -18,7 +18,6 @@ import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
-import kotlin.math.roundToInt
 
 internal class LiveSections(details: WebDetails, states: BlockStates) {
   val choices = details.choices(states)
@@ -77,17 +76,24 @@ internal fun <R : Any> LiveWebRequest.rememberSectionTaps(
   return taps
 }
 
-internal class SectionHit(val id: String, val open: Boolean, private val shrinkCssPx: Float) {
-  fun closingShrinkPx(density: Float): Int? = (shrinkCssPx * density).roundToInt().takeIf { open && it > 0 }
+internal sealed class SectionHit(val id: String, val open: Boolean) {
+  class Opening(id: String) : SectionHit(id, open = false)
+
+  class Closing(id: String, private val closedPageCssPx: Float) : SectionHit(id, open = true) {
+    fun closedPagePx(density: Float): Int = PageExtent.devicePx(closedPageCssPx, density)
+  }
 
   companion object {
     private const val SAMPLE_FIELDS = 3
-    private val OPEN_BY_STATE = mapOf("1" to true, "0" to false)
 
     fun parse(sample: String?): SectionHit? {
-      val (state, shrink, id) = sample?.split('|', limit = SAMPLE_FIELDS)?.takeIf { it.size == SAMPLE_FIELDS }
+      val (state, closedPage, id) = sample?.split('|', limit = SAMPLE_FIELDS)?.takeIf { it.size == SAMPLE_FIELDS }
         ?: return null
-      return OPEN_BY_STATE[state]?.let { open -> SectionHit(id, open, shrink.toFloatOrNull() ?: 0f) }
+      return when (state) {
+        "0" -> Opening(id)
+        "1" -> PageExtent.cssPx(closedPage)?.let { Closing(id, it) }
+        else -> null
+      }
     }
   }
 }
@@ -97,7 +103,7 @@ internal class SectionTap internal constructor(private val hit: Deferred<String?
 
   val section: SectionHit? get() = hit.knownHit()
 
-  fun closingShrinkPx(): Int? = section?.closingShrinkPx(density)
+  fun closedPagePx(): Int? = (section as? SectionHit.Closing)?.closedPagePx(density)
 
   fun whenDecided(action: () -> Unit) {
     hit.invokeOnCompletion { action() }
@@ -122,18 +128,25 @@ internal object SectionTapScripts {
         return '';
       }
       const d = row.parentElement;
-      let shrink = 0;
-      if (d.open) {
-        const open = d.getBoundingClientRect();
-        const closed = d.cloneNode(true);
+      const key = d.getAttribute('$DETAIL_KEY');
+      const shrinkOf = x => {
+        const open = x.getBoundingClientRect();
+        const closed = x.cloneNode(true);
         closed.removeAttribute('open');
         closed.style.cssText += ';position:absolute;visibility:hidden;margin:0;box-sizing:border-box;width:' + open.width + 'px';
-        d.after(closed);
-        shrink = Math.max(0, open.height - closed.getBoundingClientRect().height);
+        x.after(closed);
+        const shrink = Math.max(0, open.height - closed.getBoundingClientRect().height);
         closed.remove();
-      }
+        return shrink;
+      };
+      const closedPageOf = () => {
+        const closing = [...document.querySelectorAll('$SECTION')].filter(x => x.open && x.getAttribute('$DETAIL_KEY') === key);
+        const outermost = closing.filter(x => !closing.some(other => other !== x && other.contains(x)));
+        return Math.max(0, ${PageExtent.CSS_PX} - outermost.reduce((sum, x) => sum + shrinkOf(x), 0));
+      };
+      const closedPage = d.open ? closedPageOf() : 0;
       $MARK_TAPPED
-      return (d.open ? '1' : '0') + '|' + shrink + '|' + d.getAttribute('$DETAIL_KEY');
+      return (d.open ? '1' : '0') + '|' + closedPage + '|' + key;
     })()
   """
 

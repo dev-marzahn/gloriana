@@ -57,8 +57,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.runBlocking
 import java.util.concurrent.atomic.AtomicBoolean
-import java.util.concurrent.atomic.AtomicInteger
 import kotlin.math.abs
+import kotlin.math.ceil
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
 
@@ -78,7 +78,7 @@ internal class LiveWebMessageDriver(
   private val env: LiveWebViewEnvironment,
 ) {
   private val height = MutableStateFlow(0)
-  private val lowestHeight = AtomicInteger(Int.MAX_VALUE)
+  private val shownHeights = mutableListOf<Int>()
   private val delegate = AndroidSnapshotRenderer(env.pool)
   private val drawnHeight = MutableStateFlow(0)
   private val renderer = object : SnapshotRenderer {
@@ -100,7 +100,7 @@ internal class LiveWebMessageDriver(
         container {
           WebMessage(env, rendered, javaScript, coordinator, renderer, states) {
             height.value = it
-            lowestHeight.accumulateAndGet(it, ::minOf)
+            shownHeights += it
           }
         }
       }
@@ -109,8 +109,7 @@ internal class LiveWebMessageDriver(
     val snapshotHeight = messageHeight
     compose.onNode(hasClickAction() and hasTestTag("page")).performSemanticsAction(SemanticsActions.OnClick)
     awaitView { it?.shown == true }
-    val page = compose.runOnUiThread { checkNotNull(findWebView(compose.activity.window.decorView)) }
-    runBlocking { page.awaitVisualState() }
+    runBlocking { livePage.awaitVisualState() }
     awaitHeight { abs(it - snapshotHeight) <= HEIGHT_TOLERANCE_PX }
     return snapshotHeight
   }
@@ -120,15 +119,20 @@ internal class LiveWebMessageDriver(
     compose.waitForIdle()
   }
 
-  fun lowestHeightWhile(action: () -> Unit): Int {
-    compose.runOnIdle { lowestHeight.set(height.value) }
+  fun heightsWhile(action: () -> Unit): List<Int> {
+    compose.runOnIdle {
+      shownHeights.clear()
+      shownHeights += height.value
+    }
     action()
-    return compose.runOnIdle { lowestHeight.get() }
+    return compose.runOnIdle { shownHeights.toList() }
   }
 
   data class Page(val shown: Boolean, val focused: Boolean, val title: String?, val scrollable: Boolean)
 
   val shownPage: Page? get() = compose.runOnUiThread { observedPage }
+
+  val livePage: WebView get() = compose.runOnUiThread { checkNotNull(findWebView(compose.activity.window.decorView)) }
 
   private val observedPage: Page?
     get() = findWebView(compose.activity.window.decorView)?.let {
@@ -178,9 +182,8 @@ internal class LiveWebMessageDriver(
   }
 
   fun pressEnterOnSummary() {
-    val page = compose.runOnUiThread {
-      checkNotNull(findWebView(compose.activity.window.decorView)).apply { requestFocus() }
-    }
+    val page = livePage
+    compose.runOnUiThread { page.requestFocus() }
     runBlocking(Dispatchers.Main) {
       val reader = PageReader(page)
       reader.read("document.querySelector('summary').focus()")
@@ -230,6 +233,15 @@ private fun WebView.summaryInWindow(at: SummaryTap): Offset = runBlocking(Dispat
   }
   check(y >= 0 && (at == SummaryTap.OnTheRow || top > 0)) { "No room above the summary to tap" }
   Offset(origin[0] + (left + SUMMARY_LABEL_X_CSS_PX) * density, origin[1] + y * density)
+}
+
+internal fun WebView.atTheDocumentsExtent(heightPx: Int): Boolean = runBlocking(Dispatchers.Main) {
+  val extentCssPx = PageReader(this@atTheDocumentsExtent).read("String(${PageExtent.CSS_PX})")
+  heightPx == ceil(checkNotNull(extentCssPx).toFloat() * resources.displayMetrics.density).toInt()
+}
+
+internal fun WebView.removeTheTallBlock() = runBlocking(Dispatchers.Main) {
+  PageReader(this@removeTheTallBlock).read("document.querySelector('.tall').remove()")
 }
 
 internal fun WebView.firstSectionOpen(): Boolean = runBlocking(Dispatchers.Main) {
