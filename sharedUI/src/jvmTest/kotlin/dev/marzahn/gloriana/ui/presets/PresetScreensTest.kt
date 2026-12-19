@@ -6,7 +6,6 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
-import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasAnyAncestor
@@ -227,7 +226,7 @@ class PresetScreensTest {
 
       onAllNodes(isToggleable()).onLast().performScrollTo().performClick()
       waitForIdle()
-      onNode(menuOf("LongPreset").inDetailHeader()).assertIsNotDisplayed()
+      onNode(menuOf("LongPreset").inDetailHeader()).assertIsDisplayed()
       onAllNodes(hasText(getString(Res.string.save)) and hasClickAction()).onFirst().assertIsDisplayed().performClick()
 
       val saved = awaitEntries(library, id, "Pinned Save disabling the last stored entry") { !it.last().enabled }

@@ -87,6 +87,7 @@ import org.jetbrains.compose.resources.stringResource
 import kotlin.math.roundToInt
 
 const val DETAIL_HEADER_TAG = "detail-header"
+const val DETAIL_HEADER_ACTIONS_TAG = "detail-header-actions"
 const val DETAIL_PINNED_ACTIONS_TAG = "detail-pinned-actions"
 
 internal val HeaderTile = 56.dp
@@ -129,12 +130,15 @@ class PinnedActions(
   val content: @Composable FlowRowScope.() -> Unit,
 )
 
+typealias HeaderActions = @Composable RowScope.() -> Unit
+
 @Composable
 fun DetailPage(
   back: PageBack,
   modifier: Modifier = Modifier,
   viewport: ScrollViewport = rememberScrollViewport(),
   header: (@Composable ColumnScope.() -> Unit)? = null,
+  headerActions: HeaderActions? = null,
   pinnedActions: PinnedActions? = null,
   content: @Composable ColumnScope.() -> Unit,
 ) {
@@ -142,7 +146,8 @@ fun DetailPage(
   val density = LocalDensity.current
   val onWorkbench = GlorianaTheme.widthClass.navigation == Navigation.Workbench
   val showsBack = !onWorkbench || back.shown == BackButtonShown.OnEveryWidth
-  val hasBackRow = showsBack || back.exit is PageExit.To
+  val headerActionsNeedBackRow = headerActions != null && pinnedActions == null
+  val hasBackRow = showsBack || back.exit is PageExit.To || headerActionsNeedBackRow
   val config = PinnedTopConfig.current(hasBackRow, hasActions = pinnedActions != null)
   var measurements by remember(viewport.scroll) { mutableStateOf(PinnedTopMeasurements()) }
   val updateMeasurements: ((PinnedTopMeasurements) -> PinnedTopMeasurements) -> Unit = { transform ->
@@ -170,6 +175,7 @@ fun DetailPage(
         DetailPinnedTop.BackBar(
           back,
           showsBack,
+          headerActions,
           config.centerInPane,
           onHeight = { height -> updateMeasurements { it.copy(backRowHeightPx = height) } },
         )
@@ -180,6 +186,7 @@ fun DetailPage(
           geometry,
           updateMeasurements,
           header,
+          headerActions.takeUnless { hasBackRow },
           pinnedActions,
           onActionsFocus = { actionsHasFocus = it },
           content = content,
@@ -289,6 +296,7 @@ private object DetailPinnedTop {
   fun BackBar(
     back: PageBack,
     showsBack: Boolean,
+    headerActions: HeaderActions?,
     centerInPane: Boolean,
     onHeight: (Int) -> Unit,
     modifier: Modifier = Modifier,
@@ -300,8 +308,16 @@ private object DetailPinnedTop {
         .onSizeChanged { onHeight(it.height) },
       contentAlignment = Alignment.TopCenter,
     ) {
-      Box(columnWidth(centerInPane).padding(horizontal = GlorianaTheme.gutter)) {
-        BackRow(back, showsBack)
+      Row(
+        columnWidth(centerInPane).padding(horizontal = GlorianaTheme.gutter),
+        verticalAlignment = Alignment.CenterVertically,
+      ) {
+        Box(Modifier.weight(1f)) {
+          if (showsBack) BackButton(back.label, back.onBack)
+        }
+        val exit = back.exit
+        if (exit is PageExit.To) GlorianaButton(exit.label, exit.onExit, kind = ButtonKind.Ghost)
+        headerActions?.let { HeaderActionsRow(it) }
       }
     }
   }
@@ -328,6 +344,7 @@ private object DetailPinnedTop {
     geometry: PinnedTopGeometry,
     onMeasure: ((PinnedTopMeasurements) -> PinnedTopMeasurements) -> Unit,
     header: (@Composable ColumnScope.() -> Unit)?,
+    actionsRowHeaderActions: HeaderActions?,
     pinnedActions: PinnedActions?,
     onActionsFocus: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
@@ -353,7 +370,7 @@ private object DetailPinnedTop {
         )
       }
       if (pinnedActions != null) {
-        ActionsRow(pinnedActions, viewport, geometry, onMeasure, onFocusChanged = onActionsFocus)
+        ActionsRow(pinnedActions, actionsRowHeaderActions, viewport, geometry, onMeasure, onActionsFocus)
       }
       Column(
         columnWidth(geometry.config.centerInPane)
@@ -372,6 +389,7 @@ private object DetailPinnedTop {
   @Composable
   private fun ActionsRow(
     pinnedActions: PinnedActions,
+    headerActions: HeaderActions?,
     viewport: ScrollViewport,
     geometry: PinnedTopGeometry,
     onMeasure: ((PinnedTopMeasurements) -> PinnedTopMeasurements) -> Unit,
@@ -402,14 +420,19 @@ private object DetailPinnedTop {
         },
       contentAlignment = Alignment.TopCenter,
     ) {
-      FlowRow(
+      Row(
         columnWidth(geometry.config.centerInPane)
           .padding(horizontal = GlorianaTheme.gutter)
           .testTag(DETAIL_PINNED_ACTIONS_TAG),
-        horizontalArrangement = Arrangement.spacedBy(spacing.s8),
-        verticalArrangement = Arrangement.spacedBy(verticalGap),
-        content = pinnedActions.content,
-      )
+      ) {
+        FlowRow(
+          Modifier.weight(1f),
+          horizontalArrangement = Arrangement.spacedBy(spacing.s8),
+          verticalArrangement = Arrangement.spacedBy(verticalGap),
+          content = pinnedActions.content,
+        )
+        headerActions?.let { HeaderActionsRow(it) }
+      }
     }
   }
 
@@ -452,19 +475,12 @@ private object DetailPinnedTop {
 }
 
 @Composable
-private fun BackRow(back: PageBack, showsBack: Boolean) {
-  when (val exit = back.exit) {
-    PageExit.None -> if (showsBack) BackButton(back.label, back.onBack)
-    is PageExit.To -> Row(
-      Modifier.fillMaxWidth(),
-      verticalAlignment = Alignment.CenterVertically,
-    ) {
-      Box(Modifier.weight(1f)) {
-        if (showsBack) BackButton(back.label, back.onBack)
-      }
-      GlorianaButton(exit.label, exit.onExit, kind = ButtonKind.Ghost)
-    }
-  }
+private fun HeaderActionsRow(actions: HeaderActions) {
+  Row(
+    Modifier.testTag(DETAIL_HEADER_ACTIONS_TAG),
+    horizontalArrangement = Arrangement.spacedBy(GlorianaTheme.spacing.s4),
+    content = actions,
+  )
 }
 
 @Composable
@@ -475,7 +491,6 @@ internal fun DetailHeader(
   modifier: Modifier = Modifier,
   metaModifier: Modifier = Modifier,
   shared: SharedItem? = null,
-  actions: @Composable RowScope.() -> Unit = {},
 ) {
   DetailHeader(
     tile = {
@@ -496,7 +511,6 @@ internal fun DetailHeader(
     modifier = modifier,
     shared = shared,
     metaModifier = metaModifier,
-    actions = actions,
   )
 }
 
@@ -508,28 +522,29 @@ internal fun DetailHeader(
   metaModifier: Modifier = Modifier,
   tile: (@Composable () -> Unit)? = null,
   shared: SharedItem? = null,
-  actions: @Composable RowScope.() -> Unit = {},
 ) {
   val colors = GlorianaTheme.colors
   val type = GlorianaTheme.type.material
   val spacing = GlorianaTheme.spacing
-  Row(modifier.testTag(DETAIL_HEADER_TAG), horizontalArrangement = Arrangement.spacedBy(spacing.s14)) {
-    if (tile != null) Box(Modifier.sharedPicture(shared)) { tile() }
-    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(spacing.s6)) {
-      val nameModifier = Modifier.sharedName(shared)
-      when (name) {
-        is PageName.Named -> Text(name.name, nameModifier, style = type.headlineLarge, color = colors.text)
-        is PageName.Unnamed ->
-          Text(name.placeholder, nameModifier, style = type.headlineLarge, color = colors.textSubtle)
-      }
+  Column(modifier.testTag(DETAIL_HEADER_TAG), verticalArrangement = Arrangement.spacedBy(spacing.s10)) {
+    val nameModifier = Modifier.sharedName(shared)
+    when (name) {
+      is PageName.Named -> Text(name.name, nameModifier, style = type.headlineLarge, color = colors.text)
+      is PageName.Unnamed -> Text(name.placeholder, nameModifier, style = type.headlineLarge, color = colors.textSubtle)
+    }
+    Row(
+      horizontalArrangement = Arrangement.spacedBy(spacing.s14),
+      verticalAlignment = Alignment.CenterVertically,
+    ) {
+      if (tile != null) Box(Modifier.sharedPicture(shared)) { tile() }
       FlowRow(
         metaModifier,
         horizontalArrangement = Arrangement.spacedBy(spacing.s6),
         verticalArrangement = Arrangement.spacedBy(spacing.s6),
+        maxLines = 2,
         content = meta,
       )
     }
-    actions()
   }
 }
 
@@ -616,10 +631,13 @@ fun DetailSkeleton(header: SkeletonHeader, buttons: Int, modifier: Modifier = Mo
   Skeleton(modifier) {
     Column(verticalArrangement = Arrangement.spacedBy(spacing.s16)) {
       if (header == SkeletonHeader.Tile) {
-        Row(horizontalArrangement = Arrangement.spacedBy(spacing.s14)) {
-          SkeletonBlock(Modifier.size(HeaderTile))
-          Column(verticalArrangement = Arrangement.spacedBy(spacing.s8)) {
-            SkeletonBlock(Modifier.size(width = SkeletonName, height = spacing.s20))
+        Column(verticalArrangement = Arrangement.spacedBy(spacing.s10)) {
+          SkeletonBlock(Modifier.size(width = SkeletonName, height = spacing.s20))
+          Row(
+            horizontalArrangement = Arrangement.spacedBy(spacing.s14),
+            verticalAlignment = Alignment.CenterVertically,
+          ) {
+            SkeletonBlock(Modifier.size(HeaderTile))
             SkeletonBlock(Modifier.size(width = SkeletonMeta, height = spacing.s12))
           }
         }

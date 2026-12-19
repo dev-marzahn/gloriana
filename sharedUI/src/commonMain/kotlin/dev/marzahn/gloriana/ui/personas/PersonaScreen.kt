@@ -2,7 +2,6 @@ package dev.marzahn.gloriana.ui.personas
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -204,9 +203,17 @@ internal fun PersonaPageContent(
   DetailPage(
     back = back,
     modifier = modifier,
-    header = shown?.let { page -> { Header(page, actions, isFavourite, favouriteAnnouncement) } },
+    header = shown?.let { page -> { Header(page, actions) } },
+    headerActions = shown?.let { page ->
+      {
+        if (page.stored != null) {
+          FavouriteHeaderToggle(isFavourite, favouriteAnnouncement, actions.onToggleFavourite)
+          PersonaMoreMenu(page, actions)
+        }
+      }
+    },
     pinnedActions = shown?.let { page ->
-      PinnedActions(noticeKey = page.outcomeKey()) {
+      PinnedActions(page.outcomeKey()) {
         SaveButton(page.session.isSaving, page.canSave, { actions.onIntent(PersonaIntent.Save) })
       }
     },
@@ -247,12 +254,7 @@ private fun PersonaPageState.Shown.displayName(): String =
   shownName.ifBlank { stringResource(Res.string.new_persona) }
 
 @Composable
-private fun Header(
-  page: PersonaPageState.Shown,
-  actions: PersonaPageActions,
-  isFavourite: Boolean,
-  favouriteAnnouncement: String?,
-) {
+private fun Header(page: PersonaPageState.Shown, actions: PersonaPageActions) {
   val shownName = page.shownName
   val fullScreenName = page.displayName()
   DetailHeader(
@@ -278,14 +280,6 @@ private fun Header(
       DefaultMark(page.showDefaultMark)
     },
     shared = page.stored?.persona?.id?.let(SharedItem::persona),
-    actions = {
-      if (page.stored != null) {
-        Row {
-          FavouriteHeaderToggle(isFavourite, favouriteAnnouncement, actions.onToggleFavourite)
-          PersonaMoreMenu(page, actions)
-        }
-      }
-    },
   )
 }
 

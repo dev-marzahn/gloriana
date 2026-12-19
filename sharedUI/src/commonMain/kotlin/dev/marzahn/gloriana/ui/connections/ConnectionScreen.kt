@@ -160,9 +160,22 @@ internal fun ConnectionContent(
   DetailPage(
     back = back,
     modifier = modifier,
-    header = shown?.let { page -> { Header(page, actions.onIntent) } },
+    header = shown?.let { page -> { Header(page) } },
+    headerActions = shown?.let { page ->
+      {
+        if (page.saved != null) {
+          DefaultAndDeleteMenu(
+            page.saved.fields.name,
+            page.isDefault,
+            DefaultDeletion.Allowed,
+            onMakeDefault = { actions.onIntent(PageIntent.MakeDefault) },
+            onDelete = { actions.onIntent(PageIntent.AskToDelete) },
+          )
+        }
+      }
+    },
     pinnedActions = shown?.let { page ->
-      PinnedActions(noticeKey = page.outcomeKey()) {
+      PinnedActions(page.outcomeKey()) {
         ActionsRow(page, actions.onIntent)
       }
     },
@@ -206,7 +219,7 @@ private fun OutcomeSlot(page: ConnectionPageState.Shown, onIntent: (PageIntent) 
 }
 
 @Composable
-private fun Header(page: ConnectionPageState.Shown, onIntent: (PageIntent) -> Unit) {
+private fun Header(page: ConnectionPageState.Shown) {
   val saved = page.saved
   DetailHeader(
     Res.drawable.ic_hub,
@@ -224,17 +237,6 @@ private fun Header(page: ConnectionPageState.Shown, onIntent: (PageIntent) -> Un
       } ?: listOf(stringResource(Res.string.not_saved_yet))
       pieces.forEach { piece -> MetaText(piece) }
       DefaultMark(page.showDefaultMark)
-    },
-    actions = {
-      if (saved != null) {
-        DefaultAndDeleteMenu(
-          saved.fields.name,
-          page.isDefault,
-          DefaultDeletion.Allowed,
-          onMakeDefault = { onIntent(PageIntent.MakeDefault) },
-          onDelete = { onIntent(PageIntent.AskToDelete) },
-        )
-      }
     },
   )
 }
