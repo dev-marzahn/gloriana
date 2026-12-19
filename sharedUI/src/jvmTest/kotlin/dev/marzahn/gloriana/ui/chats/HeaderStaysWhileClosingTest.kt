@@ -105,6 +105,27 @@ class HeaderStaysWhileClosingTest {
     }
 
   @Test
+  fun `opening a section in the latest message at the list end keeps its header where it was`() =
+    runComposeUiTest {
+      val section = showInList(messageIndex = 0, scrolledPx = 0, open = false)
+
+      val frames = toggle(section, until = OPEN_PX)
+
+      val before = frames.first().topPx
+      assertTrue(frames.all { it.topPx == before }, "header tops ${frames.map { it.topPx }}")
+    }
+
+  @Test
+  fun `under reduced motion opening keeps the header too`() = runComposeUiTest {
+    val section = showInList(messageIndex = 1, scrolledPx = 200, reduced = true, open = false)
+
+    val frames = toggle(section, until = OPEN_PX)
+
+    val before = frames.first().topPx
+    assertTrue(frames.all { it.topPx == before }, "header tops ${frames.map { it.topPx }}")
+  }
+
+  @Test
   fun `under reduced motion the header stays put too`() = runComposeUiTest {
     val section = showInList(messageIndex = 1, scrolledPx = 200, reduced = true)
 
@@ -129,18 +150,28 @@ class HeaderStaysWhileClosingTest {
     waitUntil(timeoutMillis = 5_000L) { section.frames.lastOrNull()?.heightPx == CLOSED_PX }
   }
 
-  private fun ComposeUiTest.close(section: Section): List<Frame> {
+  private fun ComposeUiTest.close(section: Section): List<Frame> = toggle(section, until = CLOSED_PX)
+
+  private fun ComposeUiTest.toggle(section: Section, until: Int): List<Frame> {
     val before = section.frames.last()
     runOnIdle { section.frames.clear() }
     section.frames.add(before)
     onNodeWithContentDescription("Status").performSemanticsAction(SemanticsActions.OnClick)
-    waitUntil(timeoutMillis = 5_000L) { section.frames.last().heightPx == CLOSED_PX }
+    waitUntil(timeoutMillis = 5_000L) { section.frames.last().heightPx == until }
     waitForIdle()
     return section.frames.toList()
   }
 
-  private fun ComposeUiTest.showInList(messageIndex: Int, scrolledPx: Int, reduced: Boolean = false): Section {
-    val section = Section().also { it.reduced = reduced }
+  private fun ComposeUiTest.showInList(
+    messageIndex: Int,
+    scrolledPx: Int,
+    reduced: Boolean = false,
+    open: Boolean = true,
+  ): Section {
+    val section = Section().also {
+      it.reduced = reduced
+      it.open = open
+    }
     val rendered = assertIs<RenderedMessage.Rendered>(
       MessagePipeline.renderStandalone("<div>Harbour</div><details><summary>Status</summary>Ready</details>"),
     )
@@ -148,12 +179,12 @@ class HeaderStaysWhileClosingTest {
       CompositionLocalProvider(LocalDensity provides Density(1f)) {
         GlorianaTheme(WidthClass.of(400.dp), reducedMotion = section.reduced) {
           val list = rememberLazyListState(initialFirstVisibleItemScrollOffset = scrolledPx)
-          val closes = rememberSectionCloses(list)
+          val moves = rememberSectionMoves(list)
           val states = BlockStates(mapOf(BlockKind.Html("Status") to section.open)) { _, open -> section.open = open }
           LazyColumn(Modifier.width(400.dp).height(600.dp), state = list, reverseLayout = true) {
-            items(count = 4) { index ->
+            items(count = 4, key = { it }) { index ->
               if (index == messageIndex) {
-                KeepHeaderWhileClosing(closes) {
+                KeepHeaderWhileSectionsMove(moves, rowKey = index) {
                   Tier2SnapshotMessage(
                     rendered, GlorianaTheme.type.message, GlorianaTheme.colors.text, loadImages = false,
                     modifier = Modifier.onGloballyPositioned {
@@ -172,7 +203,8 @@ class HeaderStaysWhileClosingTest {
         }
       }
     }
-    waitUntil(timeoutMillis = 5_000L) { section.frames.lastOrNull()?.heightPx == OPEN_PX }
+    val shownAt = if (open) OPEN_PX else CLOSED_PX
+    waitUntil(timeoutMillis = 5_000L) { section.frames.lastOrNull()?.heightPx == shownAt }
     waitForIdle()
     return section
   }

@@ -121,7 +121,7 @@ class SectionStylesheetTest {
   }
 
   @Test
-  fun `section motion grows and fades the content by the spatial and effects springs`() {
+  fun `section motion grows and fades the content by the spatial and effects springs, fading out last on close`() {
     val motion = SectionMotion(
       spatial = CssEasing(durationMs = 500, stops = listOf(0f, 1.05f, 1f)),
       effects = CssEasing(durationMs = 150, stops = listOf(0f, 1f)),
@@ -135,9 +135,12 @@ class SectionStylesheetTest {
     val content = bySelector.getValue(":where(details)::details-content")
     assertTrue("block-size:0;" in content)
     assertTrue("block-size 500ms linear(0,1.05,1)" in content)
-    assertTrue("opacity 150ms linear(0,1)" in content)
+    assertTrue("opacity 150ms linear(0,1) 350ms" in content)
     assertTrue("content-visibility 500ms linear(0,1.05,1) allow-discrete" in content)
-    assertEquals("block-size:auto;opacity:1;", bySelector.getValue(":where(details[open])::details-content"))
+    assertEquals(
+      "block-size:auto;opacity:1;transition-delay:0s;",
+      bySelector.getValue(":where(details[open])::details-content"),
+    )
     assertEquals("transition:opacity 150ms linear(0,1);", bySelector.getValue(CHEVRON_LAYERS))
   }
 

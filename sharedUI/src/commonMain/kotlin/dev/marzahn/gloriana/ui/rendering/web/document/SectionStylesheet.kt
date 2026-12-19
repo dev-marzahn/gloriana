@@ -104,10 +104,11 @@ object SectionStylesheet {
     val spatial = motion.spatial.css
     val effects = motion.effects.css
     append(":where(details){interpolate-size:allow-keywords;transition:padding-bottom ").append(spatial).append(";}")
+    val fadeOutAfterShrinkMs = (motion.spatial.durationMs - motion.effects.durationMs).coerceAtLeast(0)
     append(":where(details)::details-content{block-size:0;overflow:clip;opacity:0;transition:block-size ")
-    append(spatial).append(",opacity ").append(effects)
+    append(spatial).append(",opacity ").append(effects).append(' ').append(fadeOutAfterShrinkMs).append("ms")
     append(",content-visibility ").append(spatial).append(" allow-discrete;}")
-    append(":where(details[open])::details-content{block-size:auto;opacity:1;}")
+    append(":where(details[open])::details-content{block-size:auto;opacity:1;transition-delay:0s;}")
     append("$CHEVRON_LAYERS{transition:opacity ").append(effects).append(";}")
   }
 

@@ -1,6 +1,6 @@
 package dev.marzahn.gloriana.ui.rendering.web.live
 
-import dev.marzahn.gloriana.ui.rendering.web.SectionClose
+import dev.marzahn.gloriana.ui.rendering.web.SectionMove
 import dev.marzahn.gloriana.ui.rendering.web.document.CssEasing
 import dev.marzahn.gloriana.ui.rendering.web.document.SectionMotion
 import kotlin.test.Test
@@ -77,31 +77,33 @@ class LivePageHeightTest {
   }
 
   @Test
-  fun `a running close ignores the taller page the browser still reports and still follows it down`() {
+  fun `a running close is shown along its curve whatever height the browser reports meanwhile`() {
     val page = LivePageHeight(initial = 400, limit = 12_288, toggles = toggles)
-    val close = page.close(shrinkPx = 250, easing = linear, close = SectionClose(400))
+    val close = page.close(shrinkPx = 250, easing = linear, move = SectionMove(400))
 
     close.step(100)
-    val staleReportResizes = page.follow(400)
-    val heldAt = page.current
-    page.follow(heldAt - 10)
+    val tallerResizes = page.follow(400)
+    val shorterResizes = page.follow(200)
 
-    assertFalse(staleReportResizes)
-    assertEquals(275, heldAt)
-    assertEquals(265, page.current)
+    assertFalse(tallerResizes)
+    assertFalse(shorterResizes)
+    assertEquals(275, page.current)
   }
 
   @Test
-  fun `once its curve ends a close lets a taller page through`() {
+  fun `after its curve a close holds out a taller page until its move ends`() {
     val page = LivePageHeight(initial = 400, limit = 12_288, toggles = toggles)
-    val close = page.close(shrinkPx = 250, easing = linear, close = SectionClose(400))
+    val move = SectionMove(400)
+    val close = page.close(shrinkPx = 250, easing = linear, move = move)
 
     close.step(100)
-    page.follow(300)
     val stillRunning = close.step(200)
+    val heldOut = page.follow(450)
+    move.end()
     val reopenResizes = page.follow(450)
 
     assertFalse(stillRunning)
+    assertFalse(heldOut)
     assertTrue(reopenResizes)
     assertEquals(450, page.current)
   }
@@ -109,11 +111,11 @@ class LivePageHeightTest {
   @Test
   fun `a close ended by the next tap lets the reopened section through`() {
     val page = LivePageHeight(initial = 400, limit = 12_288, toggles = toggles)
-    val shown = SectionClose(400)
-    val close = page.close(shrinkPx = 250, easing = linear, close = shown)
+    val move = SectionMove(400)
+    val close = page.close(shrinkPx = 250, easing = linear, move = move)
 
     close.step(100)
-    shown.end()
+    move.end()
     val reopenResizes = page.follow(400)
 
     assertFalse(close.step(150))
@@ -125,13 +127,12 @@ class LivePageHeightTest {
   fun `a close follows the section easing from the open height to the closed one and ends with its curve`() {
     val easing = CssEasing(durationMs = 200, stops = listOf(0f, 0.8f, 1.1f, 1f))
     val page = LivePageHeight(initial = 400, limit = 12_288, toggles = toggles)
-    val shown = SectionClose(400)
-    val close = page.close(shrinkPx = 300, easing = easing, close = shown)
+    val close = page.close(shrinkPx = 300, easing = easing, move = SectionMove(400))
 
     close.step(0)
-    val atStart = shown.shownPx
+    val atStart = page.current
     close.step(100)
-    val halfway = shown.shownPx
+    val halfway = page.current
     val runningBeforeItsEnd = close.step(199)
     val runningAtItsEnd = close.step(200)
 
@@ -139,21 +140,46 @@ class LivePageHeightTest {
     assertEquals(115, halfway)
     assertTrue(runningBeforeItsEnd)
     assertFalse(runningAtItsEnd)
-    assertEquals(100, shown.shownPx)
-    assertTrue(shown.ended)
+    assertEquals(100, page.current)
+  }
+
+  @Test
+  fun `a close whose easing overshoots never goes below the closed height`() {
+    val easing = CssEasing(durationMs = 200, stops = listOf(0f, 1.2f, 1f))
+    val page = LivePageHeight(initial = 400, limit = 12_288, toggles = toggles)
+    val close = page.close(shrinkPx = 300, easing = easing, move = SectionMove(400))
+
+    val heights = (0L..200L step 10).map { elapsed ->
+      close.step(elapsed)
+      page.current
+    }
+
+    assertEquals(100, heights.min())
+  }
+
+  @Test
+  fun `while a close holds, the page surface keeps its open height so the browser keeps reporting`() {
+    val page = LivePageHeight(initial = 400, limit = 12_288, toggles = toggles)
+    val move = SectionMove(400)
+    val close = page.close(shrinkPx = 300, easing = linear, move = move)
+
+    close.step(100)
+    val heldSurface = page.surfaceHeight
+    move.end()
+
+    assertEquals(400, heldSurface)
+    assertEquals(page.current, page.surfaceHeight)
   }
 
   @Test
   fun `under reduced motion a close lands on the closed height at once`() {
     val page = LivePageHeight(initial = 400, limit = 12_288, toggles = toggles)
-    val shown = SectionClose(400)
-    val close = page.close(shrinkPx = 300, easing = null, close = shown)
+    val close = page.close(shrinkPx = 300, easing = null, move = SectionMove(400))
 
-    close.step(0)
+    val running = close.step(0)
 
     assertEquals(100, page.current)
-    assertEquals(100, shown.shownPx)
-    assertTrue(shown.ended)
+    assertFalse(running)
   }
 
   @Test

@@ -50,8 +50,8 @@ import dev.marzahn.gloriana.ui.resources.details_summary
 import dev.marzahn.gloriana.ui.rendering.blocks.rememberLocalBlockStates
 import dev.marzahn.gloriana.ui.rendering.links.LocalMessageLinkTap
 import dev.marzahn.gloriana.ui.rendering.pipeline.RenderedMessage
-import dev.marzahn.gloriana.ui.rendering.web.LocalSectionCloseAnchor
-import dev.marzahn.gloriana.ui.rendering.web.SectionCloseAnchor
+import dev.marzahn.gloriana.ui.rendering.web.LocalSectionMoveAnchor
+import dev.marzahn.gloriana.ui.rendering.web.SectionMoveAnchor
 import dev.marzahn.gloriana.ui.rendering.web.document.HighlightLook
 import dev.marzahn.gloriana.ui.rendering.web.document.SectionLook
 import dev.marzahn.gloriana.ui.rendering.web.document.SectionMotion
@@ -164,7 +164,11 @@ private fun rememberSnapshotUiState(
   variants: SnapshotVariants,
   cache: SnapshotCache,
 ): SnapshotUiState {
-  val state by produceState<SnapshotUiState>(SnapshotUiState.Loading(null), variant.key, environment, variants) {
+  val shownAtOnce: SnapshotUiState = remember {
+    val seen = cache.seenBeforeNow(variant.key, environment)
+    seen?.bitmap?.let { SnapshotUiState.Ready(variant, it) } ?: SnapshotUiState.Loading(seen?.lastKnownHeightPx)
+  }
+  val state by produceState(shownAtOnce, variant.key, environment, variants) {
     val loading = value as? SnapshotUiState.Loading
     if (loading != null && loading.lastKnownHeightPx == null) {
       value = SnapshotUiState.Loading(cache.lastKnownHeightPx(variant.key.htmlHash, environment))
@@ -213,7 +217,7 @@ private fun SnapshotContent(
   val isLive = activeToken === token && liveHost.isSupported
   val fallback = stringResource(Res.string.details_summary)
   val details = remember(rendered.tree, fallback) { indexWebDetails(rendered.tree, fallback) }
-  val rowAnchor = LocalSectionCloseAnchor.current
+  val rowAnchor = LocalSectionMoveAnchor.current
   val sections = remember(details, display.blockStates) { LiveSections(details, display.blockStates) }
   val snapshotChoices = if (isLive) null else sections.choices
   val jsRequested = display.javaScript.requestsJavaScript(hasScript)
@@ -230,7 +234,7 @@ private fun SnapshotContent(
   GoLiveOnceScriptsRun(liveWiring, state.activationStage(jsRequested, scriptStatus))
   val followsTap = (state as? SnapshotUiState.Ready)?.height == HeightChange.FollowsTap
   val spec = GlorianaTheme.motion.spatial.default.spec<Int>().takeIf { followsTap && !GlorianaTheme.reducedMotion }
-  val anchor = if (followsTap) rowAnchor else SectionCloseAnchor.Unanchored
+  val anchor = if (followsTap) rowAnchor else SectionMoveAnchor.Unanchored
   val frame = if (isLive) modifier else modifier.followHeight(spec, anchor)
   Box(frame) {
     when (state) {

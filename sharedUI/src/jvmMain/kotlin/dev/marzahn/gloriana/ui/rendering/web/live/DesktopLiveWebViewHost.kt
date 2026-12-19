@@ -33,12 +33,13 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import dev.marzahn.gloriana.ui.rendering.web.DesktopWebRenderer
-import dev.marzahn.gloriana.ui.rendering.web.LocalSectionCloseAnchor
+import dev.marzahn.gloriana.ui.rendering.web.LocalSectionMoveAnchor
 import dev.marzahn.gloriana.ui.rendering.web.RawPaintFrame
-import dev.marzahn.gloriana.ui.rendering.web.SectionClosing
+import dev.marzahn.gloriana.ui.rendering.web.SectionMoving
 import dev.marzahn.gloriana.ui.rendering.web.WebRendererPool
 import dev.marzahn.gloriana.ui.rendering.web.evaluateString
 import dev.marzahn.gloriana.ui.rendering.web.snapshots.SnapshotEnvironment
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
@@ -46,6 +47,7 @@ import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.channels.ChannelResult
 import kotlinx.coroutines.channels.ReceiveChannel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.selects.onTimeout
 import kotlinx.coroutines.selects.select
@@ -111,16 +113,18 @@ class DesktopLiveWebViewHost(
     val taps = request.rememberSectionTaps(activeRenderer) { evaluateString(it) }
     val frame = session.frame
     val pageHeightPx = frame?.height ?: liveHeightPx(initialHeightPx, request.environment.widthPx)
-    val anchor = LocalSectionCloseAnchor.current
+    val anchor = LocalSectionMoveAnchor.current
     val shownHeightPx by rememberUpdatedState(pageHeightPx)
-    val closing = remember(request) { SectionClosing() }
-    val onTap = remember(closing) { closing.onTap { shownHeightPx } }
+    val moving = remember(request) { SectionMoving() }
+    val moveScope = rememberCoroutineScope()
+    val deadlines = request.sectionToggles.moveDeadlines
+    val onTap = remember(moving, moveScope) { moving.onTap(moveScope, deadlines) { shownHeightPx } }
     val settled = session.settled
-    DisposableEffect(closing) { onDispose(closing::end) }
+    DisposableEffect(moving) { onDispose(moving::end) }
     SideEffect {
-      closing.anchor = anchor
-      closing.show(pageHeightPx)
-      if (settled) closing.endOnceShrunk()
+      moving.anchor = anchor
+      moving.show(pageHeightPx)
+      if (settled) moving.endOnceMoved()
     }
 
     DesktopLiveSessionEffect(
@@ -159,9 +163,18 @@ private class DesktopLiveSession {
   var settled by mutableStateOf(true)
 }
 
-internal fun SectionClosing.onTap(shownHeightPx: () -> Int): (SectionTap) -> Unit = { tap ->
-  if (tap.closingShrinkPx == null) end() else start(shownHeightPx())
+internal fun SectionMoving.onTap(
+  scope: CoroutineScope,
+  deadlines: MoveDeadlines,
+  wait: suspend (Duration) -> Unit = ::waitInRealTime,
+  shownHeightPx: () -> Int,
+): (SectionTap) -> Unit = { tap ->
+  val move = start(shownHeightPx())
+  tap.whenDecided { if (tap.section == null) move.end() }
+  scope.launch { deadlines.endInTime(move, wait) }
 }
+
+private suspend fun waitInRealTime(duration: Duration) = withContext(Dispatchers.Default) { delay(duration) }
 
 @Composable
 private fun DesktopLiveSessionEffect(

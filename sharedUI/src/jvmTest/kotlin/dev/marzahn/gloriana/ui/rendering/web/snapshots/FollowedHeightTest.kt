@@ -19,26 +19,26 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
-import dev.marzahn.gloriana.ui.rendering.web.SectionClose
-import dev.marzahn.gloriana.ui.rendering.web.SectionCloseAnchor
+import dev.marzahn.gloriana.ui.rendering.web.SectionMove
+import dev.marzahn.gloriana.ui.rendering.web.SectionMoveAnchor
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 @OptIn(ExperimentalTestApi::class)
 class FollowedHeightTest {
-  private class Shrinks {
+  private class Moves {
     var total = 0
     var started = 0
     var ended = 0
-    val anchor = SectionCloseAnchor { fromPx ->
+    val anchor = SectionMoveAnchor { fromPx ->
       started++
-      SectionClose(fromPx, onHeightChange = { changePx -> total -= changePx }, onEnd = { ended++ })
+      SectionMove(fromPx, onHeightChange = { changePx -> total += changePx }, onEnd = { ended++ })
     }
   }
 
   private class Follow {
-    val shrinks = Shrinks()
+    val moves = Moves()
     var content by mutableIntStateOf(300)
     var attached by mutableStateOf(true)
     var shown = 0
@@ -57,7 +57,7 @@ class FollowedHeightTest {
                 follow.shown = it.height
                 follow.lowest = minOf(follow.lowest, it.height)
               }
-              .followHeight(spec, follow.shrinks.anchor),
+              .followHeight(spec, follow.moves.anchor),
           ) {
             Box(Modifier.width(100.dp).height(follow.content.dp))
           }
@@ -75,20 +75,20 @@ class FollowedHeightTest {
     follow.content = 100
     mainClock.advanceTimeBy(80)
     val midway = follow.shown
-    val reportedMidway = follow.shrinks.total
-    val endedMidway = follow.shrinks.ended
+    val reportedMidway = follow.moves.total
+    val endedMidway = follow.moves.ended
     mainClock.advanceTimeBy(400)
 
     assertTrue(midway in 101..299, "midway $midway")
-    assertEquals(300 - midway, reportedMidway)
+    assertEquals(midway - 300, reportedMidway)
     assertEquals(0, endedMidway)
     assertEquals(100, follow.shown)
-    assertEquals(200, follow.shrinks.total)
-    assertEquals(1, follow.shrinks.ended)
+    assertEquals(-200, follow.moves.total)
+    assertEquals(1, follow.moves.ended)
   }
 
   @Test
-  fun `under reduced motion the frame lands at once and reports the whole shrink`() = runComposeUiTest {
+  fun `under reduced motion the frame lands at once and reports the whole change`() = runComposeUiTest {
     val follow = follow(spec = null)
 
     follow.content = 100
@@ -96,24 +96,25 @@ class FollowedHeightTest {
     mainClock.advanceTimeByFrame()
 
     assertEquals(100, follow.shown)
-    assertEquals(200, follow.shrinks.total)
-    assertEquals(1, follow.shrinks.ended)
+    assertEquals(-200, follow.moves.total)
+    assertEquals(1, follow.moves.ended)
   }
 
   @Test
-  fun `an opening frame never starts a close`() = runComposeUiTest {
+  fun `an opening frame grows while the list is told each step it grew`() = runComposeUiTest {
     val follow = follow(tween(durationMillis = 160, easing = LinearEasing))
 
     follow.content = 500
     mainClock.advanceTimeBy(400)
 
     assertEquals(500, follow.shown)
-    assertEquals(0, follow.shrinks.started)
-    assertEquals(0, follow.shrinks.total)
+    assertEquals(1, follow.moves.started)
+    assertEquals(200, follow.moves.total)
+    assertEquals(1, follow.moves.ended)
   }
 
   @Test
-  fun `reopening mid-close ends the close, which reported only the shrink that was shown`() = runComposeUiTest {
+  fun `reopening mid-close ends the close and the reopening gives back what the close showed`() = runComposeUiTest {
     val follow = follow(tween(durationMillis = 160, easing = LinearEasing))
 
     follow.content = 100
@@ -122,9 +123,9 @@ class FollowedHeightTest {
     mainClock.advanceTimeBy(400)
 
     assertTrue(follow.lowest in 101..299, "lowest ${follow.lowest}")
-    assertEquals(1, follow.shrinks.started)
-    assertEquals(1, follow.shrinks.ended)
-    assertEquals(300 - follow.lowest, follow.shrinks.total)
+    assertEquals(2, follow.moves.started)
+    assertEquals(2, follow.moves.ended)
+    assertEquals(0, follow.moves.total)
     assertEquals(300, follow.shown)
   }
 
@@ -137,6 +138,6 @@ class FollowedHeightTest {
     follow.attached = false
     mainClock.advanceTimeByFrame()
 
-    assertEquals(1, follow.shrinks.ended)
+    assertEquals(1, follow.moves.ended)
   }
 }

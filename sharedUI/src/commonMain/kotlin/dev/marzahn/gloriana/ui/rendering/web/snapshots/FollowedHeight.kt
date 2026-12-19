@@ -13,29 +13,29 @@ import androidx.compose.ui.node.LayoutModifierNode
 import androidx.compose.ui.node.ModifierNodeElement
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.constrainHeight
-import dev.marzahn.gloriana.ui.rendering.web.SectionCloseAnchor
-import dev.marzahn.gloriana.ui.rendering.web.SectionClosing
+import dev.marzahn.gloriana.ui.rendering.web.SectionMoveAnchor
+import dev.marzahn.gloriana.ui.rendering.web.SectionMoving
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
-internal fun Modifier.followHeight(spec: FiniteAnimationSpec<Int>?, anchor: SectionCloseAnchor): Modifier =
+internal fun Modifier.followHeight(spec: FiniteAnimationSpec<Int>?, anchor: SectionMoveAnchor): Modifier =
   clipToBounds() then FollowedHeightElement(spec, anchor)
 
 private data class FollowedHeightElement(
   val spec: FiniteAnimationSpec<Int>?,
-  val anchor: SectionCloseAnchor,
+  val anchor: SectionMoveAnchor,
 ) : ModifierNodeElement<FollowedHeightNode>() {
-  override fun create() = FollowedHeightNode(spec, SectionClosing(anchor))
+  override fun create() = FollowedHeightNode(spec, SectionMoving(anchor))
 
   override fun update(node: FollowedHeightNode) {
     node.spec = spec
-    node.closing.anchor = anchor
+    node.moving.anchor = anchor
   }
 }
 
 private class FollowedHeightNode(
   var spec: FiniteAnimationSpec<Int>?,
-  val closing: SectionClosing,
+  val moving: SectionMoving,
 ) : Modifier.Node(), LayoutModifierNode {
   private var shown: Animatable<Int, AnimationVector1D>? = null
   private var target = 0
@@ -51,7 +51,7 @@ private class FollowedHeightNode(
   }
 
   override fun onDetach() {
-    closing.end()
+    moving.end()
   }
 
   private fun heightFor(next: Int, setsTarget: Boolean): Int {
@@ -70,14 +70,13 @@ private class FollowedHeightNode(
     following?.cancel()
     val spec = spec
     following = coroutineScope.launch {
-      closing.end()
-      val close = if (next < height.value) closing.start(height.value) else null
+      val move = moving.start(height.value)
       try {
-        height.updateBounds(lowerBound = next.takeIf { close != null })
-        if (spec == null) height.snapTo(next) else height.animateTo(next, spec) { close?.show(value) }
-        close?.show(height.value)
+        height.updateBounds(lowerBound = next.takeIf { next < height.value })
+        if (spec == null) height.snapTo(next) else height.animateTo(next, spec) { move.show(value) }
+        move.show(height.value)
       } finally {
-        close?.end()
+        move.end()
       }
     }
   }

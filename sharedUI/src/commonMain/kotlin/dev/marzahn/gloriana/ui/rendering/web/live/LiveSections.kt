@@ -90,7 +90,17 @@ internal class SectionHit(val id: String, val open: Boolean, private val shrinkC
   }
 }
 
-internal class SectionTap(val closingShrinkPx: Int?)
+internal class SectionTap internal constructor(private val hit: Deferred<String?>, private val density: Float) {
+  val decided: Boolean get() = hit.isCompleted
+
+  val section: SectionHit? get() = hit.knownHit()
+
+  fun closingShrinkPx(): Int? = section?.closingShrinkPx(density)
+
+  fun whenDecided(action: () -> Unit) {
+    hit.invokeOnCompletion { action() }
+  }
+}
 
 internal fun sectionHitScript(node: String): String = """
   (() => {
@@ -170,9 +180,8 @@ internal class SectionTaps(
     hit = null
     val held = time - started >= timeout
     if (held) pending.cancel() else commit(pending)
-    val known = pending.knownHit()
-    val beside = pending.isCompleted && known == null
-    return if (held || beside) null else SectionTap(known?.closingShrinkPx(density))
+    val beside = pending.isCompleted && pending.knownHit() == null
+    return if (held || beside) null else SectionTap(pending, density)
   }
 
   private fun commit(pending: Deferred<String?>, skipNativeToggle: Boolean = true) {

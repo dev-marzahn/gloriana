@@ -4,7 +4,6 @@ import android.content.Context
 import android.graphics.Color
 import android.graphics.Rect
 import android.os.Bundle
-import android.os.SystemClock
 import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View
@@ -26,8 +25,8 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.viewinterop.AndroidView
 import dev.marzahn.gloriana.ui.rendering.web.AndroidWebRenderer
-import dev.marzahn.gloriana.ui.rendering.web.LocalSectionCloseAnchor
-import dev.marzahn.gloriana.ui.rendering.web.SectionClosing
+import dev.marzahn.gloriana.ui.rendering.web.LocalSectionMoveAnchor
+import dev.marzahn.gloriana.ui.rendering.web.SectionMoving
 import dev.marzahn.gloriana.ui.rendering.web.WebRendererPool
 import dev.marzahn.gloriana.ui.rendering.web.snapshots.PageReader
 import dev.marzahn.gloriana.ui.rendering.web.snapshots.awaitVisualState
@@ -109,13 +108,13 @@ class AndroidLiveWebViewHost(
     val taps = request.rememberSectionTaps(reader) { read(it) }
     val startHeightPx = liveHeightPx(initialHeightPx, widthPx)
     var pageHeightPx by remember(request) { mutableIntStateOf(startHeightPx) }
-    val anchor = LocalSectionCloseAnchor.current
+    val anchor = LocalSectionMoveAnchor.current
     AndroidView(
       factory = { context -> PageHeightFrame(context, startHeightPx) },
       modifier = modifier.sizedByPage { pageHeightPx },
       update = { container ->
         container.onPageHeight = { pageHeightPx = it }
-        container.closing.anchor = anchor
+        container.moving.anchor = anchor
         container.taps = taps
         container.toggles = request.sectionToggles
         container.startHeightPx = startHeightPx
@@ -129,6 +128,7 @@ class AndroidLiveWebViewHost(
     withContext(mainDispatcher) {
       detachFromParent(webView)
       webView.setBackgroundColor(Color.TRANSPARENT)
+      webView.settings.offscreenPreRaster = true
       webView.setLayerType(View.LAYER_TYPE_NONE, null)
       webView.isVerticalScrollBarEnabled = false
       webView.isHorizontalScrollBarEnabled = false
@@ -185,7 +185,7 @@ internal class SectionWebView(context: Context) : WebView(context) {
         fun dispatch() = provider.performAction(id, action, args)
         val taps = frame.taps
         val center = if (action == AccessibilityNodeInfo.ACTION_CLICK) clickCenter(id) else null
-        if (center != null) frame.closing.end()
+        if (center != null) frame.moving.end()
         return if (taps != null && center != null) taps.activateAt(center, ::dispatch) else dispatch()
       }
 
@@ -206,12 +206,17 @@ private fun Modifier.sizedByPage(pageHeightPx: () -> Int): Modifier = layout { m
   layout(frame.width, pageHeightPx()) { frame.place(0, 0) }
 }
 
-private class PageHeightFrame(context: Context, var startHeightPx: Int) : FrameLayout(context) {
-  private var sizing: LivePageHeight? = null
-  val closing = SectionClosing()
+private class PageHeightFrame(context: Context, var startHeightPx: Int) : FrameLayout(context), LivePageSurface {
+  override var sizing: LivePageHeight? = null
+    private set
+  private val driver = LiveSectionDriver(this)
+  val moving: SectionMoving get() = driver.moving
   var taps: SectionTaps? = null
-  var toggles: SectionToggles? = null
+  override var toggles: SectionToggles? = null
   var onPageHeight: (Int) -> Unit = {}
+
+  override val host: View get() = this
+  override val page: WebView? get() = getChildAt(0) as? WebView
 
   override fun dispatchKeyEvent(event: KeyEvent): Boolean {
     val activates = when (event.keyCode) {
@@ -221,7 +226,7 @@ private class PageHeightFrame(context: Context, var startHeightPx: Int) : FrameL
       else -> false
     }
     if (activates) {
-      closing.end()
+      moving.end()
       taps?.activateFocused()
     }
     return super.dispatchKeyEvent(event)
@@ -230,44 +235,37 @@ private class PageHeightFrame(context: Context, var startHeightPx: Int) : FrameL
   override fun dispatchTouchEvent(event: MotionEvent): Boolean {
     val position = Offset(event.x, event.y)
     when (event.actionMasked) {
-      MotionEvent.ACTION_DOWN -> taps?.start(position, event.eventTime)
+      MotionEvent.ACTION_DOWN -> {
+        driver.pressed()
+        taps?.start(position, event.eventTime)
+      }
       MotionEvent.ACTION_MOVE -> taps?.move(position)
       MotionEvent.ACTION_UP -> taps?.finish(position, event.eventTime)?.let { tap ->
-        closing.end()
-        val shrinkPx = tap.closingShrinkPx
-        if (shrinkPx != null && closeBy(shrinkPx)) return releaseAfterFrameShrinks(event)
+        driver.released(tap, event)
+        return true
       }
       else -> taps?.cancel()
     }
     return super.dispatchTouchEvent(event)
   }
 
-  private fun closeBy(shrinkPx: Int): Boolean {
-    val bounds = sizing ?: return false
-    val close = bounds.close(shrinkPx, toggles?.easing, closing.start(bounds.current))
-    val started = SystemClock.uptimeMillis()
-    fun step() {
-      val going = close.step(SystemClock.uptimeMillis() - started)
-      requestLayout()
-      if (going) postOnAnimation(::step)
-    }
-    step()
-    return true
+  override fun deliverRelease(event: MotionEvent) {
+    super.dispatchTouchEvent(event)
   }
 
-  private fun releaseAfterFrameShrinks(event: MotionEvent): Boolean {
-    val release = MotionEvent.obtain(event)
-    postOnAnimation {
-      postOnAnimation {
-        super.dispatchTouchEvent(release)
-        release.recycle()
-      }
-    }
-    return true
+  override fun resizeBeforeTheListFollows(heightPx: Int) {
+    requestLayout()
+    onPageHeight(heightPx)
+  }
+
+  override fun measurePageNow(): Int {
+    val page = getChildAt(0) ?: return 0
+    page.measure(exactWidth(width), MeasureSpec.makeMeasureSpec(liveHeightLimit(width), MeasureSpec.AT_MOST))
+    return page.measuredHeight
   }
 
   override fun onViewRemoved(child: View) {
-    closing.end()
+    moving.end()
     sizing = null
     super.onViewRemoved(child)
   }
@@ -287,12 +285,13 @@ private class PageHeightFrame(context: Context, var startHeightPx: Int) : FrameL
   private fun measurePage(width: Int): Int {
     val page = getChildAt(0) ?: return startHeightPx
     val bounds = sizing ?: LivePageHeight(startHeightPx, liveHeightLimit(width), toggles).also { sizing = it }
-    val exactWidth = MeasureSpec.makeMeasureSpec(width, MeasureSpec.EXACTLY)
-    page.measure(exactWidth, MeasureSpec.makeMeasureSpec(liveHeightLimit(width), MeasureSpec.AT_MOST))
-    if (page.measuredHeight > 0) bounds.follow(page.measuredHeight)
-    if (page.measuredHeight > bounds.current) {
-      page.measure(exactWidth, MeasureSpec.makeMeasureSpec(bounds.current, MeasureSpec.AT_MOST))
+    page.measure(exactWidth(width), MeasureSpec.makeMeasureSpec(liveHeightLimit(width), MeasureSpec.AT_MOST))
+    if (page.measuredHeight > 0 && !moving.active) bounds.follow(page.measuredHeight)
+    if (page.measuredHeight > bounds.surfaceHeight) {
+      page.measure(exactWidth(width), MeasureSpec.makeMeasureSpec(bounds.surfaceHeight, MeasureSpec.AT_MOST))
     }
-    return bounds.current
+    return driver.shownPx ?: bounds.current
   }
+
+  private fun exactWidth(width: Int) = MeasureSpec.makeMeasureSpec(width, MeasureSpec.EXACTLY)
 }

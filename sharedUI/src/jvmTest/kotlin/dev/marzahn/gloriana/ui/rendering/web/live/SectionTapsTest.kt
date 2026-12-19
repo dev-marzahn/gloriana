@@ -10,6 +10,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 class SectionTapsTest {
   @Test
@@ -49,21 +50,34 @@ class SectionTapsTest {
 
       taps.start(Offset.Zero, 0L)
 
-      assertEquals(241, taps.finish(Offset.Zero, 100L)?.closingShrinkPx)
+      assertEquals(241, taps.finish(Offset.Zero, 100L)?.closingShrinkPx())
     }
 
   @Test
-  fun `releasing a closed section or one whose sample is still out is a tap that closes nothing`() = runTest {
+  fun `releasing a closed section is a tap that closes nothing`() = runTest {
     val opening = tapsSampling(this) { "0|0|notebook" }
-    val unanswered = CompletableDeferred<String?>()
-    val pending = tapsSampling(this) { unanswered.await() }
 
     opening.start(Offset.Zero, 0L)
-    pending.start(Offset.Zero, 0L)
 
-    assertNull(assertNotNull(opening.finish(Offset.Zero, 100L)).closingShrinkPx)
-    assertNull(assertNotNull(pending.finish(Offset.Zero, 100L)).closingShrinkPx)
-    unanswered.complete(null)
+    assertNull(assertNotNull(opening.finish(Offset.Zero, 100L)).closingShrinkPx())
+  }
+
+  @Test
+  fun `a tap released before its sample returns learns its section once the sample answers`() = runTest {
+    val unanswered = CompletableDeferred<String?>()
+    val pending = tapsSampling(this) { unanswered.await() }
+    pending.start(Offset.Zero, 0L)
+    val tap = assertNotNull(pending.finish(Offset.Zero, 100L))
+    var heard = false
+    tap.whenDecided { heard = true }
+
+    val undecided = !tap.decided && tap.closingShrinkPx() == null
+    unanswered.complete("1|50|notebook")
+    testScheduler.advanceUntilIdle()
+
+    assertTrue(undecided)
+    assertTrue(heard)
+    assertEquals(100, tap.closingShrinkPx())
   }
 
   @Test

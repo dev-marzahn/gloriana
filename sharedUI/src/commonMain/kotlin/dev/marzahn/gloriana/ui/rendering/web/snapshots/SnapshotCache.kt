@@ -18,6 +18,15 @@ class SnapshotCache(budget: SnapshotCacheBudget) {
   private var activeEnvironment: SnapshotEnvironment? = null
   private var usedBytesCount: Long = 0L
 
+  fun seenBeforeNow(key: SnapshotKey, environment: SnapshotEnvironment): SnapshotSeenBefore? {
+    if (!mutex.tryLock()) return null
+    return try {
+      SnapshotSeenBefore(entries[key], lastKnownHeights[key.htmlHash]).takeIf { environment == activeEnvironment }
+    } finally {
+      mutex.unlock()
+    }
+  }
+
   suspend fun get(key: SnapshotKey, environment: SnapshotEnvironment): SnapshotBitmap? = mutex.withLock {
     syncEnvironmentLocked(environment)
     touchLocked(key)
@@ -96,6 +105,8 @@ class SnapshotCache(budget: SnapshotCacheBudget) {
     }
   }
 }
+
+class SnapshotSeenBefore(val bitmap: SnapshotBitmap?, val lastKnownHeightPx: Int?)
 
 private fun heightsInvalidated(previous: SnapshotEnvironment, current: SnapshotEnvironment): Boolean =
   previous.widthPx != current.widthPx ||

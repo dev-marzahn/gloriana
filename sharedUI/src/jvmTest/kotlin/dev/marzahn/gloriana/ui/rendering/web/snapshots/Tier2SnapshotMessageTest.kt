@@ -5,7 +5,9 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -50,6 +52,7 @@ import dev.marzahn.gloriana.ui.testing.allRenderedTexts
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import dev.marzahn.gloriana.ui.theme.WidthClass
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.runBlocking
 import org.jetbrains.compose.resources.getString
 import kotlin.test.Test
@@ -224,6 +227,45 @@ class Tier2SnapshotMessageTest {
       assertTrue(shown.all { it.alpha >= HALF_DRAWN }, "the old picture vanished before the new one was drawn: $shown")
       waitUntil(timeoutMillis = 5_000L) { shownColor() == Color.Blue }
     }
+
+  @Test
+  fun `a message coming back into view draws its cached picture in its first frame`() = runComposeUiTest {
+    var drawing by mutableStateOf(true)
+    var shownTimes by mutableIntStateOf(1)
+    val renderer = object : SnapshotRenderer {
+      override suspend fun render(request: SnapshotRequest): SnapshotResult {
+        if (!drawing) awaitCancellation()
+        return SnapshotResult.Ready(filledSnapshot(request.environment.widthPx, Color.Red))
+      }
+    }
+    val cache = SnapshotCache(maxBytes = 10L * 1_024L * 1_024L)
+    val rendered = renderWeb(webFixture)
+    setContent {
+      CompositionLocalProvider(LocalDensity provides Density(1f)) {
+        GlorianaTheme(WidthClass.of(400.dp)) {
+          Box(Modifier.size(320.dp, 400.dp)) {
+            key(shownTimes) {
+              Tier2SnapshotMessage(
+                rendered, GlorianaTheme.type.message, GlorianaTheme.colors.text, loadImages = false,
+                modifier = Modifier.testTag(MESSAGE), renderer = renderer, cache = cache,
+                liveCoordinator = LiveWebCoordinator(), liveHost = UnsupportedLiveWebViewHost,
+              )
+            }
+          }
+        }
+      }
+    }
+    waitUntil(timeoutMillis = 5_000L) { shownColor() == Color.Red }
+
+    mainClock.autoAdvance = false
+    runOnIdle {
+      drawing = false
+      shownTimes = 2
+    }
+    mainClock.advanceTimeByFrame()
+
+    assertEquals(Color.Red, shownColor())
+  }
 
   private fun ComposeUiTest.showPicture(renderer: SnapshotRenderer, open: () -> Boolean) {
     val rendered = renderWeb("$webFixture<details><summary>Status</summary>Ready</details>")

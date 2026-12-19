@@ -110,8 +110,8 @@ internal fun ChatMessages(
   val spacing = GlorianaTheme.spacing
   val copier = rememberMessageCopier { actions.on(MessageIntent.Copied(it)) }
   val look = GlorianaTheme.motion.takeUnless { GlorianaTheme.reducedMotion }
-  val closes = rememberSectionCloses(list)
-  val motion = RowMotion(look?.effects?.default, placement = look?.spatial?.default.takeUnless { closes.inProgress })
+  val moves = rememberSectionMoves(list)
+  val motion = RowMotion(look?.effects?.default, placement = look?.spatial?.default.takeUnless { moves.inProgress })
   val gutter = GlorianaTheme.gutter
   BoxWithConstraints(modifier) {
     val context = BubbleContext(
@@ -134,19 +134,19 @@ internal fun ChatMessages(
     ) {
       if (lastCovered == null) {
         if (newestFirst.isNotEmpty()) {
-          latestMessageRow(newestFirst.first(), context, motion, closes)
-          messageRows(newestFirst.drop(1), context, motion, closes)
+          latestMessageRow(newestFirst.first(), context, motion, moves)
+          messageRows(newestFirst.drop(1), context, motion, moves)
         }
       } else {
         val (verbatim, covered) = newestFirst.partition { it.position == null || it.position > lastCovered }
         if (verbatim.isNotEmpty()) {
-          latestMessageRow(verbatim.first(), context, motion, closes)
-          messageRows(verbatim.drop(1), context, motion, closes)
+          latestMessageRow(verbatim.first(), context, motion, moves)
+          messageRows(verbatim.drop(1), context, motion, moves)
         }
         item(key = "summary-divider") {
           SummaryDivider(page.summary.countdown, actions.onOpenSummary, animatedItem(motion))
         }
-        messageRows(covered, context, motion, closes)
+        messageRows(covered, context, motion, moves)
       }
       if (newestFirst.isEmpty()) item(key = "no-greeting") { NoGreeting(context.speakerName) }
     }
@@ -158,10 +158,10 @@ private fun LazyListScope.messageRows(
   messages: List<ShownMessage>,
   context: BubbleContext,
   motion: RowMotion,
-  closes: SectionCloses,
+  moves: SectionMoves,
 ) {
   items(messages, key = { it.id.toString() }) { message ->
-    KeepHeaderWhileClosing(closes) {
+    KeepHeaderWhileSectionsMove(moves, rowKey = message.id.toString()) {
       MessageRow(message, context, animatedItem(motion))
     }
   }

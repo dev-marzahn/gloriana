@@ -3,6 +3,7 @@ package dev.marzahn.gloriana.ui.chats
 import androidx.compose.animation.core.AnimationSpec
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.gestures.animateScrollBy
+import androidx.compose.foundation.lazy.LazyListLayoutInfo
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.layout.LazyLayoutCacheWindow
@@ -15,31 +16,37 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshots.Snapshot
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.layout.onGloballyPositioned
-import dev.marzahn.gloriana.ui.rendering.web.LocalSectionCloseAnchor
-import dev.marzahn.gloriana.ui.rendering.web.SectionClose
-import dev.marzahn.gloriana.ui.rendering.web.SectionCloseAnchor
-import dev.marzahn.gloriana.ui.rendering.web.SectionClosing
+import dev.marzahn.gloriana.ui.rendering.web.LocalSectionMoveAnchor
+import dev.marzahn.gloriana.ui.rendering.web.SectionMove
+import dev.marzahn.gloriana.ui.rendering.web.SectionMoveAnchor
+import dev.marzahn.gloriana.ui.rendering.web.SectionMoving
 import dev.marzahn.gloriana.ui.theme.MotionSpring
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.launch
 
 internal fun LazyListScope.latestMessageRow(
   message: ShownMessage,
   context: BubbleContext,
   motion: RowMotion,
-  closes: SectionCloses,
+  moves: SectionMoves,
 ) {
-  val list = closes.list
-  item(key = message.id.toString()) {
+  val list = moves.list
+  val rowKey = message.id.toString()
+  item(key = rowKey) {
     var height by remember(message.id) { mutableIntStateOf(0) }
     val anchor = animatedItem(motion).onGloballyPositioned { coordinates ->
       val previous = height
       height = coordinates.size.height
-      val growth = height - previous
+      val growth = (height - previous).takeIf { previous > 0 && it > 0 }
       val scrolledUp = list.firstVisibleItemIndex == 0 && list.firstVisibleItemScrollOffset > 0
-      if (previous > 0 && growth > 0 && scrolledUp) list.dispatchRawDelta(growth.toFloat())
+      if (growth != null && scrolledUp && !moves.inProgress) list.dispatchRawDelta(growth.toFloat())
     }
-    KeepHeaderWhileClosing(closes) {
+    KeepHeaderWhileSectionsMove(moves, rowKey) {
       MessageRow(message, context, anchor)
     }
   }
@@ -58,36 +65,88 @@ internal fun rememberChatListState(): LazyListState = rememberLazyListState(
 )
 
 @Composable
-internal fun rememberSectionCloses(list: LazyListState): SectionCloses = remember(list) { SectionCloses(list) }
+internal fun rememberSectionMoves(list: LazyListState): SectionMoves {
+  val frames = rememberCoroutineScope()
+  return remember(list, frames) { SectionMoves(list, frames) }
+}
 
 @Stable
-internal class SectionCloses(val list: LazyListState) {
-  private var active by mutableStateOf<SectionClose?>(null)
+internal class SectionMoves(val list: LazyListState, private val frames: CoroutineScope) {
+  private var active by mutableStateOf<SectionMove?>(null)
   val inProgress: Boolean get() = active != null
 
-  fun start(fromPx: Int): SectionClose {
+  fun start(fromPx: Int, rowKey: Any): SectionMove {
     active?.end()
-    return SectionClose(
-      fromPx,
-      onHeightChange = { changePx -> list.dispatchRawDelta(changePx.toFloat()) },
-      onEnd = { ended -> if (active === ended) active = null },
-    ).also { active = it }
+    val hold = list.layoutInfo.visibleItemsInfo.firstOrNull { it.key == rowKey }
+      ?.let { row -> RowTopHold(list, rowKey, row.offset + row.size, row.size) }
+      ?: ShrinkHold(list)
+    return SectionMove(fromPx, onHeightChange = hold::follow, onEnd = ::settleAfterItsLastFrame).also { active = it }
+  }
+
+  private fun settleAfterItsLastFrame(ended: SectionMove) {
+    frames.launch {
+      withFrameNanos {}
+      if (active === ended) active = null
+    }
+  }
+}
+
+private fun interface HeaderHold {
+  fun follow(changePx: Int)
+}
+
+private class RowTopHold(
+  private val list: LazyListState,
+  private val rowKey: Any,
+  private val heldTopPx: Int,
+  startHeightPx: Int,
+) : HeaderHold {
+  private var heightPx = startHeightPx
+  private val fallback = ShrinkHold(list)
+
+  override fun follow(changePx: Int) {
+    heightPx += changePx
+    val row = list.layoutInfoIncludingThisFramesScrolls().visibleItemsInfo.firstOrNull { it.key == rowKey }
+      ?: return fallback.follow(changePx)
+    val drift = row.offset + heightPx - heldTopPx
+    if (drift != 0) list.dispatchRawDelta(drift.toFloat())
+  }
+}
+
+private fun LazyListState.layoutInfoIncludingThisFramesScrolls(): LazyListLayoutInfo {
+  Snapshot.sendApplyNotifications()
+  return layoutInfo
+}
+
+private class ShrinkHold(private val list: LazyListState) : HeaderHold {
+  private var shrinkPastListEndPx = 0f
+
+  override fun follow(changePx: Int) {
+    if (changePx < 0) {
+      val scrolled = list.dispatchRawDelta(changePx.toFloat())
+      shrinkPastListEndPx += scrolled - changePx
+    } else {
+      val regained = minOf(changePx.toFloat(), shrinkPastListEndPx)
+      shrinkPastListEndPx -= regained
+      val growth = changePx - regained
+      if (growth > 0) list.dispatchRawDelta(growth)
+    }
   }
 }
 
 @Composable
-internal fun KeepHeaderWhileClosing(closes: SectionCloses, content: @Composable () -> Unit) {
-  val row = remember(closes) { RowCloses(closes) }
+internal fun KeepHeaderWhileSectionsMove(moves: SectionMoves, rowKey: Any, content: @Composable () -> Unit) {
+  val row = remember(moves, rowKey) { RowMoves(moves, rowKey) }
   DisposableEffect(row) { onDispose(row::end) }
-  CompositionLocalProvider(LocalSectionCloseAnchor provides row, content = content)
+  CompositionLocalProvider(LocalSectionMoveAnchor provides row, content = content)
 }
 
-private class RowCloses(closes: SectionCloses) : SectionCloseAnchor {
-  private val closing = SectionClosing(anchor = closes::start)
+private class RowMoves(moves: SectionMoves, rowKey: Any) : SectionMoveAnchor {
+  private val moving = SectionMoving(anchor = { fromPx -> moves.start(fromPx, rowKey) })
 
-  override fun closing(fromPx: Int): SectionClose = closing.start(fromPx)
+  override fun moving(fromPx: Int): SectionMove = moving.start(fromPx)
 
-  fun end() = closing.end()
+  fun end() = moving.end()
 }
 
 internal class RowMotion(val fade: MotionSpring?, val placement: MotionSpring?)

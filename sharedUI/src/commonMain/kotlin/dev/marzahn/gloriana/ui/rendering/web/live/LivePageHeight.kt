@@ -1,12 +1,13 @@
 package dev.marzahn.gloriana.ui.rendering.web.live
 
-import dev.marzahn.gloriana.ui.rendering.web.SectionClose
+import dev.marzahn.gloriana.ui.rendering.web.SectionMove
 import dev.marzahn.gloriana.ui.rendering.web.document.CssEasing
 import dev.marzahn.gloriana.ui.rendering.web.document.SectionMotion
 import kotlin.concurrent.Volatile
 import kotlin.math.roundToInt
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.seconds
 import kotlin.time.TimeMark
 import kotlin.time.TimeSource
 
@@ -14,14 +15,37 @@ private const val MAX_HEIGHT_PX = 12_288
 private const val MAX_SURFACE_PIXELS = 16 * 1024 * 1024
 private const val MAX_RESIZE_PASSES = 4
 private const val ROUNDING_SLACK_PX = 1
+private val MOVE_SETTLE_ALLOWANCE: Duration = 1.seconds
+private val MOVING_PAGE_ALLOWANCE: Duration = 5.seconds
 
 internal fun liveHeightLimit(widthPx: Int): Int =
   (MAX_SURFACE_PIXELS / widthPx.coerceAtLeast(1)).coerceIn(1, MAX_HEIGHT_PX)
 
 internal fun liveHeightPx(heightPx: Int, widthPx: Int): Int = heightPx.coerceIn(1, liveHeightLimit(widthPx))
 
+internal class MoveDeadlines(private val still: Duration, private val moving: Duration) {
+  fun endIfOverdue(move: SectionMove, elapsed: Duration) {
+    if (elapsed >= if (move.hasMoved) moving else still) move.end()
+  }
+
+  suspend fun endInTime(move: SectionMove, wait: suspend (Duration) -> Unit) {
+    var elapsed = Duration.ZERO
+    for (deadline in listOf(still, moving)) {
+      wait(deadline - elapsed)
+      elapsed = deadline
+      endIfOverdue(move, elapsed)
+    }
+  }
+}
+
+internal val SectionToggles?.moveDeadlines: MoveDeadlines
+  get() {
+    val still = (this?.window ?: Duration.ZERO) + MOVE_SETTLE_ALLOWANCE
+    return MoveDeadlines(still = still, moving = still + MOVING_PAGE_ALLOWANCE)
+  }
+
 internal class SectionToggles(
-  private val window: Duration,
+  val window: Duration,
   private val clock: TimeSource = TimeSource.Monotonic,
   val easing: CssEasing? = null,
 ) {
@@ -48,24 +72,28 @@ internal class ClosingHeight(private val from: Int, private val to: Int, private
 
   fun at(elapsedMs: Long): Int {
     val curve = easing?.takeIf { elapsedMs < durationMs } ?: return to
-    return (from + (to - from) * curve.at(elapsedMs.toFloat() / durationMs)).roundToInt()
+    return (from + (to - from) * curve.at(elapsedMs.toFloat() / durationMs)).roundToInt().coerceAtLeast(to)
   }
 
   fun isDone(elapsedMs: Long): Boolean = elapsedMs >= durationMs
 }
 
 internal class LiveClose(
-  private val close: SectionClose,
+  private val move: SectionMove,
   private val heights: ClosingHeight,
-  private val holdAt: (Int) -> Int,
+  private val holdAt: (Int) -> Unit,
 ) {
-  val running: Boolean get() = !close.ended
+  val openHeightPx: Int get() = move.fromPx
+  val holding: Boolean get() = !move.ended
+  var curveRunning = true
+    private set
 
   fun step(elapsedMs: Long): Boolean {
-    if (!running) return false
-    close.show(holdAt(heights.at(elapsedMs)))
-    if (heights.isDone(elapsedMs)) close.end()
-    return running
+    curveRunning = curveRunning && holding
+    if (!curveRunning) return false
+    holdAt(heights.at(elapsedMs))
+    curveRunning = !heights.isDone(elapsedMs)
+    return curveRunning
   }
 }
 
@@ -81,19 +109,23 @@ internal class LivePageHeight(
   private var lastStep = 0
   private var closing: LiveClose? = null
 
-  fun close(shrinkPx: Int, easing: CssEasing?, close: SectionClose): LiveClose {
+  private val heldBy: LiveClose? get() = closing?.takeIf { it.holding }
+
+  val surfaceHeight: Int get() = heldBy?.let { maxOf(current, it.openHeightPx) } ?: current
+
+  fun close(shrinkPx: Int, easing: CssEasing?, move: SectionMove): LiveClose {
     val heights = ClosingHeight(current, (current - shrinkPx).coerceIn(1, limit), easing)
-    return LiveClose(close, heights, ::holdAt).also { closing = it }
+    return LiveClose(move, heights, ::holdAt).also { closing = it }
   }
 
-  private fun holdAt(height: Int): Int {
+  private fun holdAt(height: Int) {
     current = height.coerceIn(1, limit)
-    return current
   }
 
   fun follow(measured: Int): Boolean {
     val next = measured.coerceIn(1, limit)
-    if (closing?.running == true && next > current + ROUNDING_SLACK_PX) return false
+    val hold = heldBy
+    if (hold != null && (hold.curveRunning || next > current + ROUNDING_SLACK_PX)) return false
     return if (toggles?.moving == true) followSection(next) else followGuarded(next)
   }
 

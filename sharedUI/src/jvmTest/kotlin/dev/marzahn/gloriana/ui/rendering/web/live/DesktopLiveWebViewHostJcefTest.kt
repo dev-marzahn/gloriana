@@ -53,9 +53,9 @@ import dev.marzahn.gloriana.ui.rendering.web.DesktopWebRenderer
 import dev.marzahn.gloriana.ui.rendering.web.JavaScriptGate
 import dev.marzahn.gloriana.ui.rendering.web.JavaScriptGateDecision
 import dev.marzahn.gloriana.ui.rendering.web.JavaScriptGateStatus
-import dev.marzahn.gloriana.ui.rendering.web.LocalSectionCloseAnchor
-import dev.marzahn.gloriana.ui.rendering.web.SectionClose
-import dev.marzahn.gloriana.ui.rendering.web.SectionCloseAnchor
+import dev.marzahn.gloriana.ui.rendering.web.LocalSectionMoveAnchor
+import dev.marzahn.gloriana.ui.rendering.web.SectionMove
+import dev.marzahn.gloriana.ui.rendering.web.SectionMoveAnchor
 import dev.marzahn.gloriana.ui.rendering.web.WebRendererPool
 import dev.marzahn.gloriana.ui.rendering.web.createDesktopWebRenderer
 import dev.marzahn.gloriana.ui.rendering.web.evaluateString
@@ -551,13 +551,14 @@ class DesktopLiveWebViewHostJcefTest {
     checkSection(".s div{height:18000px}", oversized = true)
 
   @Test
-  fun `closing a desktop live section tells the list each shrink it shows and ends once the page settles`() {
-    val closes = RecordedCloses()
-    checkSection(".s{color:inherit;}", closes = closes)
-    val close = closes.started.single()
-    assertTrue(close.ended)
-    assertEquals(close.fromPx - close.shownPx, closes.shrunkPx)
-    assertEquals(closes.closedPx, close.shownPx)
+  fun `opening and closing a desktop live section tell the list each change they show and end once it settles`() {
+    val moves = RecordedMoves()
+    checkSection(".s{color:inherit;}", moves = moves)
+    val (open, close) = moves.started
+    assertTrue(open.ended && close.ended)
+    assertEquals(open.shownPx - open.fromPx, moves.changesPx.getValue(0))
+    assertEquals(close.shownPx - close.fromPx, moves.changesPx.getValue(1))
+    assertEquals(moves.closedPx, close.shownPx)
   }
 
   @Test
@@ -576,12 +577,14 @@ class DesktopLiveWebViewHostJcefTest {
     assertTrue(closedBy > 0f, measured)
   }
 
-  private class RecordedCloses {
-    val started = mutableListOf<SectionClose>()
-    var shrunkPx = 0
+  private class RecordedMoves {
+    val started = mutableListOf<SectionMove>()
+    val changesPx = mutableMapOf<Int, Int>()
     var closedPx = 0
-    val anchor = SectionCloseAnchor { fromPx ->
-      SectionClose(fromPx, onHeightChange = { changePx -> shrunkPx -= changePx }).also { started += it }
+    val anchor = SectionMoveAnchor { fromPx ->
+      val index = started.size
+      val record = { changePx: Int -> changesPx[index] = changesPx.getOrElse(index) { 0 } + changePx }
+      SectionMove(fromPx, onHeightChange = record).also { started += it }
     }
   }
 
@@ -600,7 +603,7 @@ class DesktopLiveWebViewHostJcefTest {
   private fun checkSection(
     css: String,
     oversized: Boolean = false,
-    closes: RecordedCloses = RecordedCloses(),
+    moves: RecordedMoves = RecordedMoves(),
     onLive: suspend (DesktopWebRenderer) -> Unit = {},
   ) = runComposeUiTest {
     val lines = (1..40).joinToString("<br>") { "Status line $it" }
@@ -625,7 +628,7 @@ class DesktopLiveWebViewHostJcefTest {
         MessageLinkHost {
           LazyColumn(Modifier.size(360.dp, 240.dp)) {
             item {
-              CompositionLocalProvider(LocalSectionCloseAnchor provides closes.anchor) {
+              CompositionLocalProvider(LocalSectionMoveAnchor provides moves.anchor) {
                 TestTier2SnapshotMessage(
                   rendered = rendered,
                   style = GlorianaTheme.type.message,
@@ -664,8 +667,8 @@ class DesktopLiveWebViewHostJcefTest {
       onNodeWithTag(tag).performTouchInput { up() }
       mainClock.autoAdvance = true
       awaitSignal { height.first { it == snapshotHeight } }
-      waitUntil(timeoutMillis = WAIT_TIMEOUT_MS) { closes.started.all { it.ended } }
-      closes.closedPx = snapshotHeight
+      waitUntil(timeoutMillis = WAIT_TIMEOUT_MS) { moves.started.all { it.ended } }
+      moves.closedPx = snapshotHeight
     } finally {
       coordinator.clear()
       awaitSignal { inUseCount.first { it == 0 } }

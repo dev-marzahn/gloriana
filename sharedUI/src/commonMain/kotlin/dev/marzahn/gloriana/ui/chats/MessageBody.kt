@@ -29,6 +29,7 @@ import dev.marzahn.gloriana.ui.rendering.native.NativeMessage
 import dev.marzahn.gloriana.ui.rendering.pipeline.MessagePipeline
 import dev.marzahn.gloriana.ui.rendering.pipeline.MessageSwipe
 import dev.marzahn.gloriana.ui.rendering.pipeline.RenderFailure
+import dev.marzahn.gloriana.ui.rendering.pipeline.RenderInputs
 import dev.marzahn.gloriana.ui.rendering.pipeline.RenderedMessage
 import dev.marzahn.gloriana.ui.rendering.pipeline.Tier
 import dev.marzahn.gloriana.ui.rendering.web.live.LiveOwnerKey
@@ -75,16 +76,19 @@ internal fun rememberRenderedMessage(message: ShownMessage, context: BubbleConte
       isGreeting = !message.byUser && message.position == 0L,
     )
   }
-  val effectiveOverride = context.page.display.effectiveOverrideFor(message.id)
-  val rendered by produceState<RenderedForMessage?>(
-    initialValue = null,
-    swipe,
-    context.page.chat,
-    effectiveOverride,
-    context.page.display.attachedRegexSets,
-    context.rendering.pipeline,
+  val inputs = RenderInputs(
+    swipe = swipe,
+    chat = context.page.chat,
+    override = context.page.display.effectiveOverrideFor(message.id),
+    regexSets = context.page.display.attachedRegexSets,
+  )
+  val pipeline = context.rendering.pipeline
+  val rendered by produceState(
+    initialValue = pipeline.renderedBefore(inputs)?.let { RenderedForMessage(message.id, it) },
+    inputs,
+    pipeline,
   ) {
-    value = RenderedForMessage(message.id, context.rendering.pipeline.render(swipe, context.page.chat))
+    value = RenderedForMessage(message.id, pipeline.render(inputs))
   }
   return rendered?.forMessage(message)
 }

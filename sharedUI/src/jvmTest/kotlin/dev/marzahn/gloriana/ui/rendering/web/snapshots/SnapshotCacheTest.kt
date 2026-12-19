@@ -109,6 +109,23 @@ class SnapshotCacheTest {
   }
 
   @Test
+  fun `a row coming into view can draw a cached picture at once, but only for the environment it was drawn in`() =
+    runTest {
+      val cache = SnapshotCache(maxBytes = 10_000L)
+      val key = SnapshotKey("hash-now", charTextColor)
+      val bitmap = fakeBitmap(widthPx = 10, heightPx = 24)
+
+      cache.put(key, baseEnv, bitmap)
+      val seen = cache.seenBeforeNow(key, baseEnv)
+      cache.get(key, baseEnv.copy(widthPx = 900))
+
+      assertSame(bitmap, seen?.bitmap)
+      assertEquals(24, seen?.lastKnownHeightPx)
+      assertNull(cache.seenBeforeNow(key, baseEnv))
+      assertNull(cache.seenBeforeNow(key, baseEnv.copy(widthPx = 900))?.bitmap)
+    }
+
+  @Test
   fun `android budget is a quarter of memoryClass in bytes`() {
     assertEquals(48L * 1_024L * 1_024L, SnapshotConstants.androidBudgetBytes(192))
     assertEquals(64L * 1_024L * 1_024L, SnapshotConstants.androidBudgetBytes(256))
