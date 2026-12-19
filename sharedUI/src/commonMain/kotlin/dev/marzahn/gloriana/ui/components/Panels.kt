@@ -21,8 +21,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.Dp
@@ -32,23 +30,16 @@ import dev.marzahn.gloriana.ui.resources.details_collapsed
 import dev.marzahn.gloriana.ui.resources.details_expanded
 import dev.marzahn.gloriana.ui.resources.ic_expand_less_20
 import dev.marzahn.gloriana.ui.resources.ic_expand_more_20
-import dev.marzahn.gloriana.ui.resources.ic_lock
-import dev.marzahn.gloriana.ui.resources.panel_model
-import dev.marzahn.gloriana.ui.resources.panel_model_heading
-import dev.marzahn.gloriana.ui.resources.panel_private
-import dev.marzahn.gloriana.ui.resources.panel_private_heading
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import dev.marzahn.gloriana.ui.theme.Navigation
 import dev.marzahn.gloriana.ui.theme.lookShadow
 import org.jetbrains.compose.resources.DrawableResource
-import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 
 typealias PanelRow = @Composable () -> Unit
 
-private val PanelIconSize = 20.dp
-private val AudienceIconSize = 14.dp
+internal val PanelIconSize = 20.dp
 private val FoldRowMinHeight = 48.dp
 
 class PanelFold(
@@ -57,11 +48,6 @@ class PanelFold(
   val unfolded: Boolean,
   val onToggle: () -> Unit,
 )
-
-enum class PanelAudience(val tag: StringResource, val spokenHeading: StringResource, val icon: DrawableResource?) {
-  Model(Res.string.panel_model, Res.string.panel_model_heading, icon = null),
-  Private(Res.string.panel_private, Res.string.panel_private_heading, Res.drawable.ic_lock),
-}
 
 @Composable
 fun Panel(
@@ -162,43 +148,6 @@ fun FoldRow(
       Text(label, style = GlorianaTheme.type.material.titleMedium, color = colors.text)
       Text(detail, style = GlorianaTheme.type.material.bodySmall, color = colors.textSubtle)
     }
-  }
-}
-
-@Composable
-fun PanelHeading(
-  icon: DrawableResource,
-  title: String,
-  modifier: Modifier = Modifier,
-  audience: PanelAudience? = null,
-) {
-  val colors = GlorianaTheme.colors
-  val spoken = audience?.let { stringResource(it.spokenHeading, title) }
-  Row(
-    modifier.semantics(mergeDescendants = true) {
-      heading()
-      spoken?.let { contentDescription = it }
-    },
-    verticalAlignment = Alignment.CenterVertically,
-    horizontalArrangement = Arrangement.spacedBy(GlorianaTheme.spacing.s8),
-  ) {
-    Icon(painterResource(icon), null, Modifier.size(PanelIconSize), tint = colors.textSubtle)
-    Text(
-      title,
-      Modifier.weight(1f).alignByBaseline(),
-      style = GlorianaTheme.type.material.titleLarge,
-      color = colors.text,
-    )
-    audience?.let { AudienceTag(it, Modifier.alignByBaseline()) }
-  }
-}
-
-@Composable
-private fun AudienceTag(audience: PanelAudience, modifier: Modifier = Modifier) {
-  val colors = GlorianaTheme.colors
-  Row(modifier, Arrangement.spacedBy(GlorianaTheme.spacing.s4), Alignment.CenterVertically) {
-    audience.icon?.let { Icon(painterResource(it), null, Modifier.size(AudienceIconSize), tint = colors.textSubtle) }
-    Text(stringResource(audience.tag), style = GlorianaTheme.type.material.bodySmall, color = colors.textSubtle)
   }
 }
 
