@@ -21,7 +21,7 @@ internal fun TestTier2SnapshotMessage(
   liveHost: LiveWebViewHost,
   modifier: Modifier = Modifier,
   contentModifier: Modifier = Modifier,
-  display: WebTierDisplay = WebTierDisplay(onRunScripts = {}, blockStates = rememberLocalBlockStates()),
+  display: WebTierDisplay = WebTierDisplay(blockStates = rememberLocalBlockStates()),
   liveOwnerKey: LiveOwnerKey = LiveOwnerKey.Standalone,
   loadImages: Boolean = false,
 ) {

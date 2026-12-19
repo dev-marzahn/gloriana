@@ -27,7 +27,7 @@ import dev.marzahn.gloriana.ui.rendering.web.snapshots.SnapshotKey
 import dev.marzahn.gloriana.ui.rendering.web.snapshots.SnapshotRenderer
 import dev.marzahn.gloriana.ui.rendering.web.snapshots.SnapshotRequest
 import dev.marzahn.gloriana.ui.rendering.web.snapshots.SnapshotResult
-import dev.marzahn.gloriana.ui.rendering.web.snapshots.SnapshotTheme
+import dev.marzahn.gloriana.ui.rendering.web.snapshots.testSnapshotTheme
 import dev.marzahn.gloriana.ui.rendering.web.snapshots.TestTier2SnapshotMessage
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import dev.marzahn.gloriana.ui.theme.WidthClass
@@ -45,7 +45,7 @@ class TileLayoutAndTilingTest {
   private val tallMarkup = "<style>.tall{display:grid;}</style><div class=\"tall\">Tall fixture</div>"
 
   private fun env(widthPx: Int = 320): SnapshotEnvironment = SnapshotEnvironment(
-    theme = SnapshotTheme(dark = false, linkColorArgb = 0xFF112233.toInt()),
+    theme = testSnapshotTheme(dark = false, linkColorArgb = 0xFF112233.toInt()),
     fontSizeCssPx = 16f,
     density = 1f,
     widthPx = widthPx,

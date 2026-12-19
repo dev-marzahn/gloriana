@@ -2,12 +2,6 @@ package dev.marzahn.gloriana.ui.rendering.pipeline
 
 import kotlin.uuid.Uuid
 
-enum class TierOverrideSource {
-  None,
-  Message,
-  Chat,
-}
-
 interface TierOverrides {
   suspend fun messageOverride(messageId: Uuid): Tier?
 

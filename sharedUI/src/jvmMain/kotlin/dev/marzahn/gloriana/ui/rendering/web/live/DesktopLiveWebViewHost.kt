@@ -4,9 +4,11 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -29,14 +31,24 @@ import androidx.compose.ui.input.pointer.isPrimaryPressed
 import androidx.compose.ui.input.pointer.isSecondaryPressed
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
 import dev.marzahn.gloriana.ui.rendering.web.DesktopWebRenderer
+import dev.marzahn.gloriana.ui.rendering.web.LocalSectionCloseAnchor
 import dev.marzahn.gloriana.ui.rendering.web.RawPaintFrame
+import dev.marzahn.gloriana.ui.rendering.web.SectionClosing
 import dev.marzahn.gloriana.ui.rendering.web.WebRendererPool
+import dev.marzahn.gloriana.ui.rendering.web.evaluateString
+import dev.marzahn.gloriana.ui.rendering.web.snapshots.SnapshotEnvironment
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.channels.Channel
-import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.channels.ChannelResult
+import kotlinx.coroutines.channels.ReceiveChannel
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.selects.onTimeout
+import kotlinx.coroutines.selects.select
 import kotlinx.coroutines.withContext
 import java.awt.Component
 import java.awt.event.InputEvent
@@ -45,12 +57,23 @@ import java.awt.event.MouseWheelEvent
 import kotlin.math.ceil
 import kotlin.math.roundToInt
 import kotlin.time.Duration
+import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 import java.awt.event.KeyEvent as AwtKeyEvent
 
 private val LIVE_LOAD_TIMEOUT: Duration = 10.seconds
 private val LIVE_PAINT_TIMEOUT: Duration = 5.seconds
+private val UNSETTLED_FRAME_RECHECK: Duration = 150.milliseconds
 private const val PIXELS_PER_SCROLL_UNIT = 40f
+private const val PAGE_HEIGHT_EXPRESSION = """
+  (() => {
+    const root = document.documentElement;
+    const body = document.body;
+    const overflow = root.scrollHeight > root.clientHeight ? root.scrollHeight : 0;
+    const extent = body.getBoundingClientRect().top + window.scrollY + body.scrollHeight;
+    return String(Math.ceil(Math.max(root.getBoundingClientRect().height, extent, overflow)));
+  })()
+"""
 
 internal class WheelDeltaAccumulator(
   private val pixelsPerUnit: Float = PIXELS_PER_SCROLL_UNIT,
@@ -77,34 +100,46 @@ class DesktopLiveWebViewHost(
   @Composable
   override fun Content(
     request: LiveWebRequest,
-    heightPx: Int,
+    initialHeightPx: Int,
     onStateChange: (LiveWebState) -> Unit,
     onLinkTap: (String) -> Unit,
     modifier: Modifier,
   ) {
     val focusRequester = remember { FocusRequester() }
-    val liveFrames = remember { MutableStateFlow<ImageBitmap?>(null) }
-    val frame by liveFrames.collectAsState()
-    var activeRenderer by remember { mutableStateOf<DesktopWebRenderer?>(null) }
+    val session = remember(request) { DesktopLiveSession() }
+    val activeRenderer = session.renderer
+    val taps = request.rememberSectionTaps(activeRenderer) { evaluateString(it) }
+    val frame = session.frame
+    val pageHeightPx = frame?.height ?: liveHeightPx(initialHeightPx, request.environment.widthPx)
+    val anchor = LocalSectionCloseAnchor.current
+    val shownHeightPx by rememberUpdatedState(pageHeightPx)
+    val closing = remember(request) { SectionClosing() }
+    val onTap = remember(closing) { closing.onTap { shownHeightPx } }
+    val settled = session.settled
+    DisposableEffect(closing) { onDispose(closing::end) }
+    SideEffect {
+      closing.anchor = anchor
+      closing.show(pageHeightPx)
+      if (settled) closing.endOnceShrunk()
+    }
 
     DesktopLiveSessionEffect(
       pool = pool,
       request = request,
-      heightPx = heightPx,
+      initialHeightPx = initialHeightPx,
       onStateChange = onStateChange,
       onLinkTap = onLinkTap,
-      onFrame = { liveFrames.value = it },
-      onClearFrame = { liveFrames.value = null },
-      onReady = { renderer -> activeRenderer = renderer },
+      session = session,
     )
 
     Box(
       modifier
+        .height(with(LocalDensity.current) { pageHeightPx.toDp() })
         .focusRequester(focusRequester)
         .onFocusChanged { state -> activeRenderer?.browser?.setFocus(state.isFocused) }
+        .onKeyEvent { event -> forwardDesktopKeyEvent(activeRenderer, event, taps) }
         .focusable()
-        .desktopLivePointerInput(activeRenderer, request.environment.density, focusRequester)
-        .onKeyEvent { event -> forwardDesktopKeyEvent(activeRenderer, event) },
+        .desktopLivePointerInput(activeRenderer, request.environment.density, focusRequester, taps, onTap),
     ) {
       frame?.let { current ->
         Image(
@@ -118,78 +153,157 @@ class DesktopLiveWebViewHost(
   }
 }
 
+private class DesktopLiveSession {
+  var renderer by mutableStateOf<DesktopWebRenderer?>(null)
+  var frame by mutableStateOf<ImageBitmap?>(null)
+  var settled by mutableStateOf(true)
+}
+
+internal fun SectionClosing.onTap(shownHeightPx: () -> Int): (SectionTap) -> Unit = { tap ->
+  if (tap.closingShrinkPx == null) end() else start(shownHeightPx())
+}
+
 @Composable
 private fun DesktopLiveSessionEffect(
   pool: WebRendererPool<DesktopWebRenderer>,
   request: LiveWebRequest,
-  heightPx: Int,
+  initialHeightPx: Int,
   onStateChange: (LiveWebState) -> Unit,
   onLinkTap: (String) -> Unit,
-  onFrame: (ImageBitmap) -> Unit,
-  onClearFrame: () -> Unit,
-  onReady: (DesktopWebRenderer?) -> Unit,
+  session: DesktopLiveSession,
 ) {
   val latestStateChange by rememberUpdatedState(onStateChange)
   val latestLinkTap by rememberUpdatedState(onLinkTap)
-  val latestFrame by rememberUpdatedState(onFrame)
-  val latestClearFrame by rememberUpdatedState(onClearFrame)
-  val latestReady by rememberUpdatedState(onReady)
   val scope = rememberCoroutineScope()
-  val density = request.environment.density
-  val logicalWidth = ceil(request.environment.widthPx / density).toInt().coerceAtLeast(1)
-  val logicalHeight = ceil(heightPx.coerceAtLeast(1) / density).toInt().coerceAtLeast(1)
 
-  LaunchedEffect(request, heightPx) {
-    val rawFrames = Channel<RawPaintFrame>(Channel.CONFLATED)
-    val decodeJob = launch(Dispatchers.Default) {
-      for (raw in rawFrames) latestFrame(raw.toImageBitmap())
-    }
-    try {
-      runPooledLiveSession(
-        pool = pool,
-        dark = request.environment.theme.dark,
-        prepare = { renderer ->
-          withContext(Dispatchers.IO) {
-            renderer.configureViewport(logicalWidth, logicalHeight, density)
-            renderer.setLiveFrameSink { raw -> rawFrames.trySend(raw) }
-          }
-        },
-        loadAndAwait = { renderer ->
-          val initial = loadInitialDesktopFrame(
-            renderer = renderer,
-            request = request,
-            logicalWidth = logicalWidth,
-            logicalHeight = logicalHeight,
-            heightPx = heightPx,
-            onLinkTap = { url -> scope.launch { latestLinkTap(url) } },
-          )
-          initial?.let { latestFrame(it) } != null
-        },
-        onReady = { latestReady(it) },
-        onCleanup = { renderer ->
-          renderer.setLiveFrameSink(null)
-          withContext(Dispatchers.IO) { renderer.browser.setFocus(false) }
-        },
-        onStateChange = { latestStateChange(it) },
-        releasePolicy = LiveReleasePolicy.Reuse,
-      )
-    } finally {
-      rawFrames.close()
-      decodeJob.cancel()
-      withContext(NonCancellable) {
-        decodeJob.join()
-        latestClearFrame()
+  LaunchedEffect(request) {
+    val viewport = LiveViewportSize(request.environment, initialHeightPx, request.sectionToggles)
+    val frames = Channel<RawPaintFrame>(Channel.CONFLATED)
+    var followJob: Job? = null
+    runPooledLiveSession(
+      pool = pool,
+      dark = request.environment.theme.dark,
+      prepare = { renderer ->
+        withContext(Dispatchers.IO) { viewport.applyTo(renderer) }
+        renderer.setLiveFrameSink { frames.trySend(it) }
+      },
+      loadAndAwait = { renderer ->
+        val initial = loadInitialDesktopFrame(renderer, request, viewport) { url ->
+          scope.launch { latestLinkTap(url) }
+        }
+        session.frame = initial
+        initial != null
+      },
+      onReady = { renderer ->
+        session.renderer = renderer
+        if (renderer != null) {
+          followJob = launch(Dispatchers.IO) { LiveFrameFollower(renderer, viewport, session).follow(frames) }
+        }
+      },
+      onCleanup = { renderer ->
+        followJob?.cancelAndJoin()
+        renderer.setLiveFrameSink(null)
+        frames.close()
+        withContext(Dispatchers.IO) { renderer.browser.setFocus(false) }
+      },
+      onStateChange = { latestStateChange(it) },
+      releasePolicy = LiveReleasePolicy.Reuse,
+    )
+  }
+}
+
+private class LiveFrameFollower(
+  private val renderer: DesktopWebRenderer,
+  private val viewport: LiveViewportSize,
+  private val session: DesktopLiveSession,
+) {
+  private val hold = ResizedFrameHold()
+  private var settled = true
+
+  @OptIn(ExperimentalCoroutinesApi::class)
+  suspend fun follow(frames: ReceiveChannel<RawPaintFrame>) {
+    while (true) {
+      val next = select<ChannelResult<RawPaintFrame>?> {
+        frames.onReceiveCatching { it }
+        onTimeout(UNSETTLED_FRAME_RECHECK) { null }
+      }
+      when {
+        next == null -> if (!settled) repaintAtPageHeight()
+        next.isClosed -> return
+        else -> {
+          settled = showIfSettled(next.getOrThrow())
+          session.settled = settled
+        }
       }
     }
   }
+
+  private suspend fun showIfSettled(raw: RawPaintFrame): Boolean {
+    if (!viewport.matches(raw)) return false
+    val resized = viewport.followPage(renderer)
+    if (hold.shows(resized)) session.frame = raw.toImageBitmap()
+    return !resized
+  }
+
+  private suspend fun repaintAtPageHeight() {
+    if (!viewport.followPage(renderer)) renderer.browser.invalidate()
+  }
 }
+
+internal class ResizedFrameHold {
+  private var holding = false
+
+  fun shows(resized: Boolean): Boolean {
+    val shows = !resized || holding
+    holding = resized && !holding
+    return shows
+  }
+}
+
+private class LiveViewportSize(environment: SnapshotEnvironment, initialHeightPx: Int, toggles: SectionToggles?) {
+  private val density = environment.density
+  private val logicalWidth = ceil(environment.widthPx / density).toInt().coerceAtLeast(1)
+  private val widthPx = environment.widthPx
+  private val surfaceWidth = ceil(logicalWidth * density).toInt()
+  private val sizing = LivePageHeight(
+    initial = ceil(initialHeightPx / density).toInt(),
+    limit = (liveHeightLimit(surfaceWidth) / density).toInt().coerceAtLeast(1),
+    toggles = toggles,
+  )
+  private val logicalHeight get() = sizing.current
+  private val heightPx get() = ceil(logicalHeight * density).toInt()
+
+  fun matches(raw: RawPaintFrame): Boolean = raw.widthPx in widthPx..surfaceWidth && raw.heightPx == heightPx
+
+  fun applyTo(renderer: DesktopWebRenderer) {
+    renderer.configureViewport(logicalWidth, logicalHeight, density)
+  }
+
+  suspend fun followPage(renderer: DesktopWebRenderer): Boolean {
+    val pageHeight = renderer.measurePageHeightCss()
+    if (pageHeight == null || !sizing.follow(pageHeight)) return false
+    applyTo(renderer)
+    renderer.browser.invalidate()
+    return true
+  }
+
+  suspend fun capturePaint(renderer: DesktopWebRenderer): ImageBitmap? = renderer.capturePaint(
+    logicalWidth = logicalWidth,
+    logicalHeight = logicalHeight,
+    density = density,
+    expectedWidthPx = widthPx,
+    expectedHeightPx = heightPx,
+    timeout = LIVE_PAINT_TIMEOUT,
+  )?.bitmap
+}
+
+private suspend fun DesktopWebRenderer.measurePageHeightCss(): Int? =
+  evaluateString(PAGE_HEIGHT_EXPRESSION)?.toIntOrNull()?.takeIf { it > 0 }
 
 private suspend fun loadInitialDesktopFrame(
   renderer: DesktopWebRenderer,
   request: LiveWebRequest,
-  logicalWidth: Int,
-  logicalHeight: Int,
-  heightPx: Int,
+  viewport: LiveViewportSize,
   onLinkTap: (String) -> Unit,
 ): ImageBitmap? = withContext(Dispatchers.IO) {
   val loaded = renderer.loadAndAwaitFinished(
@@ -198,17 +312,11 @@ private suspend fun loadInitialDesktopFrame(
     timeout = LIVE_LOAD_TIMEOUT,
     onLinkTap = onLinkTap,
   )
-  if (!loaded) {
-    null
+  if (loaded) {
+    viewport.followPage(renderer)
+    viewport.capturePaint(renderer)
   } else {
-    renderer.capturePaint(
-      logicalWidth = logicalWidth,
-      logicalHeight = logicalHeight,
-      density = request.environment.density,
-      expectedWidthPx = request.environment.widthPx,
-      expectedHeightPx = heightPx.coerceAtLeast(1),
-      timeout = LIVE_PAINT_TIMEOUT,
-    )?.bitmap
+    null
   }
 }
 
@@ -218,9 +326,11 @@ private fun Modifier.desktopLivePointerInput(
   renderer: DesktopWebRenderer?,
   density: Float,
   focusRequester: FocusRequester,
+  taps: SectionTaps?,
+  onTap: (SectionTap) -> Unit,
 ): Modifier {
   if (renderer == null) return this
-  return pointerInput(renderer, density) {
+  return pointerInput(renderer, density, taps, onTap) {
     var primaryDown = false
     val wheelAccumulator = WheelDeltaAccumulator()
     awaitPointerEventScope {
@@ -228,6 +338,12 @@ private fun Modifier.desktopLivePointerInput(
         val event = awaitPointerEvent()
         val change = event.changes.firstOrNull()
         if (!event.buttons.isSecondaryPressed && change != null) {
+          when (event.type) {
+            PointerEventType.Press -> taps?.start(change.position, change.uptimeMillis)
+            PointerEventType.Release -> taps?.finish(change.position, change.uptimeMillis)?.let(onTap)
+            PointerEventType.Move -> taps?.move(change.position)
+            else -> taps?.cancel()
+          }
           val x = (change.position.x / density).roundToInt().coerceAtLeast(0)
           val y = (change.position.y / density).roundToInt().coerceAtLeast(0)
           primaryDown = if (event.type == PointerEventType.Scroll) {
@@ -341,11 +457,14 @@ private fun syntheticMouseEvent(
   button: Int,
 ): MouseEvent = MouseEvent(SyntheticAwtComponent, id, uptimeMillis, modifiers, x, y, clickCount, false, button)
 
-private fun forwardDesktopKeyEvent(renderer: DesktopWebRenderer?, event: KeyEvent): Boolean {
+private fun forwardDesktopKeyEvent(renderer: DesktopWebRenderer?, event: KeyEvent, taps: SectionTaps?): Boolean {
   val nativeEvent = event.nativeKeyEvent as? AwtKeyEvent
   val isNavigationEscape = event.key == Key.Tab || event.key == Key.Escape
   val handled = nativeEvent != null && renderer != null && !isNavigationEscape
   if (handled) {
+    val enter = nativeEvent.keyCode == AwtKeyEvent.VK_ENTER && nativeEvent.id == AwtKeyEvent.KEY_PRESSED
+    val space = nativeEvent.keyCode == AwtKeyEvent.VK_SPACE && nativeEvent.id == AwtKeyEvent.KEY_RELEASED
+    if (enter || space) taps?.activateFocused()
     renderer.browser.sendKeyEvent(nativeEvent)
   }
   return handled

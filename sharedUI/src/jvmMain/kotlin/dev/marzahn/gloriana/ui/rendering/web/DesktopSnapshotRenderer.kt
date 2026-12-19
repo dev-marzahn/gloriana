@@ -69,7 +69,7 @@ class DesktopSnapshotRenderer(
         expression = SnapshotLinkRects.EXTRACT_LINKS_SCRIPT,
         timeout = LINK_EVAL_TIMEOUT,
       )
-      val links = SnapshotLinkRects.parseLines(rawLinks, env.density)
+      val targets = SnapshotLinkRects.parseLines(rawLinks, env.density)
       val finalContentHeightPx = maxOf(contentHeightPx, painted.heightPx)
       SnapshotResult.Ready(
         SnapshotBitmap(
@@ -77,7 +77,9 @@ class DesktopSnapshotRenderer(
           widthPx = painted.widthPx,
           heightPx = painted.heightPx,
           contentHeightPx = finalContentHeightPx,
-          links = links,
+          links = targets.links,
+          summaries = targets.summaries,
+          probeLimitReached = targets.probeLimitReached,
         ),
       )
     }

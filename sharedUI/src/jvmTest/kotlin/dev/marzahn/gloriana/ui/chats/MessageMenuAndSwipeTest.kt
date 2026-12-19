@@ -17,6 +17,7 @@ import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.getBoundsInRoot
@@ -57,6 +58,7 @@ import dev.marzahn.gloriana.ui.resources.message_recall
 import dev.marzahn.gloriana.ui.resources.message_recall_character_helper
 import dev.marzahn.gloriana.ui.resources.message_recall_user_helper
 import dev.marzahn.gloriana.ui.resources.message_select
+import dev.marzahn.gloriana.ui.resources.run_scripts_in_chat
 import dev.marzahn.gloriana.ui.resources.swipe_count_spoken
 import dev.marzahn.gloriana.ui.resources.swipe_new
 import dev.marzahn.gloriana.ui.resources.swipe_next
@@ -185,6 +187,8 @@ class MessageMenuAndSwipeTest {
         GroupDividerGap,
         bounds.getValue(Res.string.delete).top - bounds.getValue(Res.string.message_recall).bottom,
       )
+
+      onAllNodes(hasText(text(Res.string.run_scripts_in_chat))).assertCountEquals(0)
 
       val deletePixels = menuItem(Res.string.delete).captureToImage().toPixelMap()
       assertTrue(deletePixels.containsNear(screen.dangerColor), "expected Delete menu row to draw in dangerText")

@@ -31,16 +31,12 @@ import dev.marzahn.gloriana.ui.rendering.pipeline.MessageSwipe
 import dev.marzahn.gloriana.ui.rendering.pipeline.RenderFailure
 import dev.marzahn.gloriana.ui.rendering.pipeline.RenderedMessage
 import dev.marzahn.gloriana.ui.rendering.pipeline.Tier
-import dev.marzahn.gloriana.ui.rendering.pipeline.TierOverrideSource
 import dev.marzahn.gloriana.ui.rendering.web.live.LiveOwnerKey
 import dev.marzahn.gloriana.ui.rendering.web.live.LiveWebCoordinator
 import dev.marzahn.gloriana.ui.rendering.web.snapshots.SnapshotPlaceholder
 import dev.marzahn.gloriana.ui.rendering.web.snapshots.Tier2SnapshotMessage
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.ic_error
-import dev.marzahn.gloriana.ui.resources.ic_wysiwyg_20
-import dev.marzahn.gloriana.ui.resources.override_footer_native_chat
-import dev.marzahn.gloriana.ui.resources.override_footer_native_message
 import dev.marzahn.gloriana.ui.resources.render_error_ejs
 import dev.marzahn.gloriana.ui.resources.render_error_html
 import dev.marzahn.gloriana.ui.resources.render_error_regex
@@ -50,9 +46,9 @@ import dev.marzahn.gloriana.ui.theme.Highlights
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
+import kotlin.uuid.Uuid
 
 private val ErrorIconSize = 16.dp
-private val FooterIconSize = 14.dp
 
 @Composable
 internal fun rememberMessageRendering(): MessageRendering {
@@ -63,7 +59,7 @@ internal fun rememberMessageRendering(): MessageRendering {
   }
 }
 
-private class RenderedForMessage(val messageId: kotlin.uuid.Uuid, val rendered: RenderedMessage) {
+private class RenderedForMessage(val messageId: Uuid, val rendered: RenderedMessage) {
   fun forMessage(message: ShownMessage): RenderedMessage? =
     rendered.takeIf { messageId == message.id && (message.look.streaming || rendered.rawText == message.text) }
 }
@@ -93,8 +89,10 @@ internal fun rememberRenderedMessage(message: ShownMessage, context: BubbleConte
   return rendered?.forMessage(message)
 }
 
+internal fun RenderedMessage.Rendered.shownTier(writing: Boolean): Tier = if (writing) Tier.Native else tier
+
 @Composable
-internal fun isBubbleLive(liveKey: LiveOwnerKey, editing: Boolean, context: BubbleContext): Boolean {
+internal fun EndLivePageWhileSelecting(liveKey: LiveOwnerKey, context: BubbleContext) {
   val activeToken by context.rendering.liveCoordinator.activeToken.collectAsState()
   val selecting = context.work.selection != null
   LaunchedEffect(selecting, activeToken, liveKey) {
@@ -102,7 +100,6 @@ internal fun isBubbleLive(liveKey: LiveOwnerKey, editing: Boolean, context: Bubb
       activeToken?.let(context.rendering.liveCoordinator::deactivate)
     }
   }
-  return !editing && !selecting && activeToken?.ownerKey == liveKey
 }
 
 @Composable
@@ -115,7 +112,6 @@ internal fun MessageBody(
   writing: Boolean = false,
   highlights: Highlights = GlorianaTheme.chat.highlights,
   panel: Color = GlorianaTheme.chat.characterBubble.container,
-  overrideSource: TierOverrideSource = TierOverrideSource.None,
   blockStates: BlockStates = rememberLocalBlockStates(),
   webTier: @Composable (RenderedMessage.Rendered) -> Unit = {
     val loading: ImageLoading = koinInject()
@@ -133,7 +129,7 @@ internal fun MessageBody(
   Column(modifier, verticalArrangement = Arrangement.spacedBy(GlorianaTheme.spacing.s6)) {
     when (rendered) {
       is RenderedMessage.Rendered -> {
-        val shownTier = if (writing) Tier.Native else rendered.tier
+        val shownTier = rendered.shownTier(writing)
         AnimatedContent(
           targetState = shownTier,
           transitionSpec = {
@@ -145,22 +141,17 @@ internal fun MessageBody(
           },
         ) { tier ->
           when (tier) {
-            Tier.Native -> Column(verticalArrangement = Arrangement.spacedBy(GlorianaTheme.spacing.s6)) {
-              NativeMessage(
-                tree = rendered.tree,
-                onLinkClick = onLinkClick,
-                style = style,
-                color = color,
-                modifier = contentModifier,
-                panel = panel,
-                highlights = highlights,
-                writing = writing,
-                blockStates = blockStates,
-              )
-              if (!writing && overrideSource != TierOverrideSource.None) {
-                NativeOverrideFooter(overrideSource)
-              }
-            }
+            Tier.Native -> NativeMessage(
+              tree = rendered.tree,
+              onLinkClick = onLinkClick,
+              style = style,
+              color = color,
+              modifier = contentModifier,
+              panel = panel,
+              highlights = highlights,
+              writing = writing,
+              blockStates = blockStates,
+            )
             Tier.Web -> webTier(rendered)
           }
         }
@@ -169,35 +160,6 @@ internal fun MessageBody(
         AsWrittenBody(rendered.rawText, style, color, contentModifier)
         RenderFailureLine(rendered.failure)
       }
-    }
-  }
-}
-
-@Composable
-private fun NativeOverrideFooter(overrideSource: TierOverrideSource) {
-  val colors = GlorianaTheme.colors
-  val label = when (overrideSource) {
-    TierOverrideSource.Message -> Res.string.override_footer_native_message
-    TierOverrideSource.Chat -> Res.string.override_footer_native_chat
-    TierOverrideSource.None -> return
-  }
-  Column(verticalArrangement = Arrangement.spacedBy(GlorianaTheme.spacing.s6)) {
-    HorizontalDivider(thickness = 1.dp, color = colors.borderSubtle)
-    Row(
-      horizontalArrangement = Arrangement.spacedBy(GlorianaTheme.spacing.s6),
-      verticalAlignment = Alignment.CenterVertically,
-    ) {
-      Icon(
-        painter = painterResource(Res.drawable.ic_wysiwyg_20),
-        contentDescription = null,
-        modifier = Modifier.size(FooterIconSize),
-        tint = colors.textSubtle,
-      )
-      Text(
-        text = stringResource(label),
-        style = GlorianaTheme.type.material.labelSmall,
-        color = colors.textSubtle,
-      )
     }
   }
 }

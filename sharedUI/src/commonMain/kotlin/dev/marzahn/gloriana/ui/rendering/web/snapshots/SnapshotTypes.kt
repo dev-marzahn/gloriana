@@ -3,7 +3,8 @@ package dev.marzahn.gloriana.ui.rendering.web.snapshots
 import androidx.compose.ui.graphics.ImageBitmap
 import dev.marzahn.gloriana.logic.settings.JavaScriptLevel
 import dev.marzahn.gloriana.ui.rendering.blocks.BlockStates
-import dev.marzahn.gloriana.ui.rendering.pipeline.TierOverrideSource
+import dev.marzahn.gloriana.ui.rendering.web.document.HighlightLook
+import dev.marzahn.gloriana.ui.rendering.web.document.SectionLook
 import dev.marzahn.gloriana.ui.rendering.web.document.WebPage
 
 object SnapshotConstants {
@@ -25,6 +26,8 @@ fun interface SnapshotCacheBudget {
 data class SnapshotTheme(
   val dark: Boolean,
   val linkColorArgb: Int,
+  val sections: SectionLook,
+  val highlights: HighlightLook,
 )
 
 data class SnapshotEnvironment(
@@ -64,6 +67,8 @@ data class SnapshotLinkRect(
     xPx in leftPx..rightPx && yPx in topPx..bottomPx
 }
 
+data class SummaryRow(val id: String, val open: Boolean, val bounds: androidx.compose.ui.geometry.Rect, val row: Int)
+
 class SnapshotBitmap(
   val image: ImageBitmap,
   val widthPx: Int,
@@ -71,6 +76,8 @@ class SnapshotBitmap(
   val contentHeightPx: Int,
   val offsetYPx: Int = 0,
   val links: List<SnapshotLinkRect> = emptyList(),
+  val summaries: List<SummaryRow> = emptyList(),
+  val probeLimitReached: Boolean = false,
 ) {
   init {
     require(widthPx > 0) { "widthPx must be positive" }
@@ -142,7 +149,5 @@ data class JavaScriptPolicy(
 
 data class WebTierDisplay(
   val javaScript: JavaScriptPolicy = JavaScriptPolicy(),
-  val overrideSource: TierOverrideSource = TierOverrideSource.None,
-  val onRunScripts: () -> Unit,
   val blockStates: BlockStates,
 )

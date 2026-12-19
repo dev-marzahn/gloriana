@@ -9,8 +9,25 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.Canvas
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.Paint
+import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.test.ComposeUiTest
+import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performSemanticsAction
+import dev.marzahn.gloriana.ui.rendering.pipeline.sha256Hex
+import dev.marzahn.gloriana.logic.rendering.storage.BlockKind
+import dev.marzahn.gloriana.ui.rendering.blocks.BlockStates
+import kotlin.test.assertTrue
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.hasText
@@ -18,6 +35,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
+import com.fleeksoft.ksoup.Ksoup
 import dev.marzahn.gloriana.logic.images.ImageLoading
 import dev.marzahn.gloriana.logic.testing.HeavyUi
 import dev.marzahn.gloriana.ui.chats.MessageBody
@@ -27,9 +45,8 @@ import dev.marzahn.gloriana.ui.rendering.web.live.LiveWebCoordinator
 import dev.marzahn.gloriana.ui.rendering.web.live.UnsupportedLiveWebViewHost
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.render_error_web_view
-import dev.marzahn.gloriana.ui.resources.web_view_footer
-import dev.marzahn.gloriana.ui.resources.web_view_footer_scripts_off
 import dev.marzahn.gloriana.ui.testing.LiveLibrary
+import dev.marzahn.gloriana.ui.testing.allRenderedTexts
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import dev.marzahn.gloriana.ui.theme.WidthClass
 import kotlinx.coroutines.CompletableDeferred
@@ -38,6 +55,11 @@ import org.jetbrains.compose.resources.getString
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
+
+private const val MESSAGE = "message"
+private const val SNAPSHOT_HEIGHT = 160
+private const val CROSS_FADE_FRAMES = 30
+private const val HALF_DRAWN = 0.5f
 
 @OptIn(ExperimentalTestApi::class)
 @HeavyUi
@@ -49,7 +71,193 @@ class Tier2SnapshotMessageTest {
     assertIs(MessagePipeline.renderStandalone(markup))
 
   @Test
-  fun `renders snapshot into cache and shows Web view footer`() = runComposeUiTest {
+  fun `a tapped section keeps the previous height while redrawing then animates unless motion is reduced`() =
+    runComposeUiTest {
+      val sections = SectionRedraws()
+      showSections(sections)
+      for (attempt in 1..4) {
+        val heights = redraw(sections, attempt) {
+          sections.reduced = attempt > 2
+          onNodeWithContentDescription("Status").performSemanticsAction(SemanticsActions.OnClick)
+        }
+        assertEquals(!sections.reduced, heights.any { it in 221..359 }, "$heights")
+      }
+    }
+
+  @Test
+  fun `a section toggled from another message snaps to its new height`() = runComposeUiTest {
+    val sections = SectionRedraws()
+    showSections(sections)
+
+    val heights = redraw(sections, attempt = 1) { sections.open = true }
+
+    assertEquals(listOf(360), heights.distinct())
+  }
+
+  @Test
+  fun `a tap whose picture failed to draw does not make a later outside toggle animate`() = runComposeUiTest {
+    val sections = SectionRedraws()
+    showSections(sections)
+    runOnIdle { sections.failsOpen = true }
+    onNodeWithContentDescription("Status").performSemanticsAction(SemanticsActions.OnClick)
+    waitUntil(timeoutMillis = 5_000L) { sections.started == 2 }
+    runOnIdle {
+      sections.failsOpen = false
+      sections.open = false
+    }
+    waitUntil(timeoutMillis = 5_000L) { sections.started == 3 && sections.heights.lastOrNull() == 220 }
+
+    val heights = redraw(sections, attempt = 3) { sections.open = true }
+
+    assertEquals(listOf(360), heights.distinct())
+  }
+
+  private class SectionRedraws {
+    val heights = mutableListOf<Int>()
+    var open by mutableStateOf(false)
+    var reduced by mutableStateOf(false)
+    var failsOpen = false
+    var gate = CompletableDeferred(Unit)
+    var started = 0
+    val cache = SnapshotCache(maxBytes = 1L)
+    val coordinator = LiveWebCoordinator()
+
+    val renderer = object : SnapshotRenderer {
+      override suspend fun render(request: SnapshotRequest): SnapshotResult {
+        started++
+        gate.await()
+        val width = request.environment.widthPx
+        val isOpen = Ksoup.parse(request.page.html).select("details[open]").isNotEmpty()
+        if (isOpen && failsOpen) return SnapshotResult.Failed
+        val height = if (isOpen) 360 else 220
+        val summary = SummaryRow(sha256Hex("Status"), isOpen, Rect(0f, 0f, width.toFloat(), 48f), row = 0)
+        val bitmap = SnapshotBitmap(ImageBitmap(width, height), width, height, height, summaries = listOf(summary))
+        return SnapshotResult.Ready(bitmap)
+      }
+    }
+  }
+
+  private fun ComposeUiTest.redraw(sections: SectionRedraws, attempt: Int, toggle: () -> Unit): List<Int> {
+    val previous = sections.heights.last()
+    runOnIdle {
+      sections.heights.clear()
+      sections.gate = CompletableDeferred()
+      toggle()
+    }
+    waitUntil(timeoutMillis = 5_000L) { sections.started == attempt + 1 }
+    waitForIdle()
+    assertTrue(sections.heights.all { it == previous }, "While rendering: ${sections.heights}")
+    sections.gate.complete(Unit)
+    val target = if (sections.open) 360 else 220
+    waitUntil(timeoutMillis = 5_000L) { sections.heights.lastOrNull() == target }
+    return sections.heights.toList()
+  }
+
+  private fun ComposeUiTest.showSections(sections: SectionRedraws) {
+    val rendered = renderWeb("$webFixture<details><summary>Status</summary>Ready</details>")
+    setContent {
+      CompositionLocalProvider(LocalDensity provides Density(1f)) {
+        GlorianaTheme(WidthClass.of(400.dp), reducedMotion = sections.reduced) {
+          val states = BlockStates(mapOf(BlockKind.Html("Status") to sections.open)) { _, open -> sections.open = open }
+          Tier2SnapshotMessage(
+            rendered, GlorianaTheme.type.message, GlorianaTheme.colors.text, loadImages = false,
+            modifier = Modifier.onSizeChanged { sections.heights.add(it.height) },
+            display = WebTierDisplay(blockStates = states), renderer = sections.renderer,
+            cache = sections.cache, liveCoordinator = sections.coordinator, liveHost = UnsupportedLiveWebViewHost,
+          )
+        }
+      }
+    }
+    waitUntil(timeoutMillis = 5_000L) { sections.heights.lastOrNull() == 220 }
+  }
+
+  @Test
+  fun `a toggled section keeps the previous picture on screen until the next one is drawn`() = runComposeUiTest {
+    var open by mutableStateOf(false)
+    val opened = CompletableDeferred<Unit>()
+    var openRequested = false
+    val renderer = object : SnapshotRenderer {
+      override suspend fun render(request: SnapshotRequest): SnapshotResult {
+        val isOpen = Ksoup.parse(request.page.html).select("details[open]").isNotEmpty()
+        if (isOpen) {
+          openRequested = true
+          opened.await()
+        }
+        return SnapshotResult.Ready(filledSnapshot(request.environment.widthPx, if (isOpen) Color.Blue else Color.Red))
+      }
+    }
+    showPicture(renderer) { open }
+    waitUntil(timeoutMillis = 5_000L) { shownColor() == Color.Red }
+
+    runOnIdle { open = true }
+    waitUntil(timeoutMillis = 5_000L) { openRequested }
+    waitForIdle()
+    assertEquals(Color.Red, shownColor())
+
+    opened.complete(Unit)
+    waitUntil(timeoutMillis = 5_000L) { shownColor() == Color.Blue }
+  }
+
+  @Test
+  fun `an opened section of the same height fades the new picture in over the old one still drawn`() =
+    runComposeUiTest {
+      var open by mutableStateOf(false)
+      val renderer = object : SnapshotRenderer {
+        override suspend fun render(request: SnapshotRequest): SnapshotResult {
+          val isOpen = Ksoup.parse(request.page.html).select("details[open]").isNotEmpty()
+          val color = if (isOpen) Color.Blue else Color.Red
+          return SnapshotResult.Ready(filledSnapshot(request.environment.widthPx, color))
+        }
+      }
+      showPicture(renderer) { open }
+      waitUntil(timeoutMillis = 5_000L) { shownColor() == Color.Red }
+
+      mainClock.autoAdvance = false
+      runOnIdle { open = true }
+      val shown = List(CROSS_FADE_FRAMES) {
+        mainClock.advanceTimeByFrame()
+        shownColor()
+      }
+      mainClock.autoAdvance = true
+
+      assertTrue(shown.any { it != Color.Red && it != Color.Blue }, "no cross-fade: $shown")
+      assertTrue(shown.all { it.alpha >= HALF_DRAWN }, "the old picture vanished before the new one was drawn: $shown")
+      waitUntil(timeoutMillis = 5_000L) { shownColor() == Color.Blue }
+    }
+
+  private fun ComposeUiTest.showPicture(renderer: SnapshotRenderer, open: () -> Boolean) {
+    val rendered = renderWeb("$webFixture<details><summary>Status</summary>Ready</details>")
+    setContent {
+      CompositionLocalProvider(LocalDensity provides Density(1f)) {
+        GlorianaTheme(WidthClass.of(400.dp)) {
+          val states = BlockStates(mapOf(BlockKind.Html("Status") to open())) { _, _ -> }
+          Box(Modifier.size(320.dp, 400.dp)) {
+            Tier2SnapshotMessage(
+              rendered, GlorianaTheme.type.message, GlorianaTheme.colors.text, loadImages = false,
+              modifier = Modifier.testTag(MESSAGE),
+              display = WebTierDisplay(blockStates = states), renderer = renderer,
+              cache = SnapshotCache(maxBytes = 10L * 1_024L * 1_024L),
+              liveCoordinator = LiveWebCoordinator(), liveHost = UnsupportedLiveWebViewHost,
+            )
+          }
+        }
+      }
+    }
+  }
+
+  private fun ComposeUiTest.shownColor(): Color {
+    val pixels = onNodeWithTag(MESSAGE).captureToImage().toPixelMap()
+    return pixels[pixels.width / 2, pixels.height / 2]
+  }
+
+  private fun filledSnapshot(width: Int, color: Color): SnapshotBitmap {
+    val image = ImageBitmap(width, SNAPSHOT_HEIGHT)
+    Canvas(image).drawRect(0f, 0f, width.toFloat(), SNAPSHOT_HEIGHT.toFloat(), Paint().apply { this.color = color })
+    return SnapshotBitmap(image, width, SNAPSHOT_HEIGHT, SNAPSHOT_HEIGHT)
+  }
+
+  @Test
+  fun `renders snapshot into cache with no footer about how it is drawn`() = runComposeUiTest {
     val gate = CompletableDeferred<Unit>()
     var renderCalls = 0
     val renderer = object : SnapshotRenderer {
@@ -61,7 +269,6 @@ class Tier2SnapshotMessageTest {
       }
     }
     val cache = SnapshotCache(maxBytes = 10L * 1_024L * 1_024L)
-    val footerLabel = runBlocking { getString(Res.string.web_view_footer) }
 
     setContent {
       GlorianaTheme(WidthClass.of(400.dp)) {
@@ -80,16 +287,17 @@ class Tier2SnapshotMessageTest {
     }
 
     waitUntil(timeoutMillis = 5_000L) { renderCalls == 1 }
-    onNodeWithText(footerLabel).assertExists()
+    assertEquals(emptyList(), allRenderedTexts())
 
     gate.complete(Unit)
     waitUntil(timeoutMillis = 5_000L) { runBlocking { cache.entryCount() } == 1 }
-    onNodeWithText(footerLabel).assertExists()
+    waitForIdle()
+    assertEquals(emptyList(), allRenderedTexts())
     assertEquals(1, renderCalls)
   }
 
   @Test
-  fun `scripted message shows scripts off footer`() = runComposeUiTest {
+  fun `scripted message with scripts off draws no footer`() = runComposeUiTest {
     val renderer = object : SnapshotRenderer {
       override suspend fun render(request: SnapshotRequest): SnapshotResult {
         val width = request.environment.widthPx
@@ -97,7 +305,6 @@ class Tier2SnapshotMessageTest {
       }
     }
     val cache = SnapshotCache(maxBytes = 10L * 1_024L * 1_024L)
-    val scriptsOffLabel = runBlocking { getString(Res.string.web_view_footer_scripts_off) }
 
     setContent {
       GlorianaTheme(WidthClass.of(400.dp)) {
@@ -116,7 +323,8 @@ class Tier2SnapshotMessageTest {
     }
 
     waitUntil(timeoutMillis = 5_000L) { runBlocking { cache.entryCount() } == 1 }
-    onNodeWithText(scriptsOffLabel).assertExists()
+    waitForIdle()
+    assertEquals(emptyList(), allRenderedTexts())
   }
 
   @Test
@@ -280,7 +488,6 @@ class Tier2SnapshotMessageTest {
   fun `MessageBody default webTier plugs into Koin SnapshotRenderer and SnapshotCache`() = runComposeUiTest {
     LiveLibrary.use { library ->
       var renderCalls = 0
-      val footerLabel = runBlocking { getString(Res.string.web_view_footer) }
       library.snapshotRenderer = object : SnapshotRenderer {
         override suspend fun render(request: SnapshotRequest): SnapshotResult {
           renderCalls++
@@ -304,7 +511,6 @@ class Tier2SnapshotMessageTest {
       }
 
       waitUntil(timeoutMillis = 5_000L) { renderCalls == 1 }
-      onNodeWithText(footerLabel).assertExists()
     }
   }
 

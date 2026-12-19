@@ -42,7 +42,12 @@ internal data class NativeRenderContext(
   val onLinkClick: (String) -> Unit,
   val defaultAlign: TextAlign? = null,
   val blockStates: BlockStates,
+  val sectionStyle: TextStyle,
+  val summaryStyle: TextStyle,
+  val listLook: ListLook = ListLook.Message,
 )
+
+internal enum class ListLook { Message, Section }
 
 @Composable
 fun NativeMessage(
@@ -64,6 +69,8 @@ fun NativeMessage(
     highlights = highlights,
     onLinkClick = onLinkClick,
     blockStates = blockStates,
+    sectionStyle = GlorianaTheme.type.readingSmall,
+    summaryStyle = style,
   )
   if (blocks.isEmpty()) {
     if (writing) Box(modifier) { StreamingCursor() }
@@ -160,9 +167,9 @@ private fun ContainerBlockView(
   val blockBg = block.css.inline.background
   val nextSurface = blockBg ?: context.surface
   val nextColor = textColorOn(block.css.inline, blockBg ?: Color.Unspecified, nextSurface, context.baseColor)
-  val nextStyle = applyInlineCssToTextStyle(context.baseStyle, block.css.inline)
   val nextContext = context.copy(
-    baseStyle = nextStyle,
+    baseStyle = applyInlineCssToTextStyle(context.baseStyle, block.css.inline),
+    summaryStyle = applyInlineCssToTextStyle(context.summaryStyle, block.css.inline),
     baseColor = nextColor,
     surface = nextSurface,
     defaultAlign = block.css.textAlign ?: context.defaultAlign,

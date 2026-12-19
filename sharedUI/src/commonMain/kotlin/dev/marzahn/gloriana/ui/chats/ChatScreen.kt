@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -336,7 +335,7 @@ private fun chatActions(on: (ChatIntent) -> Unit, panel: PanelControl, navigatio
       on,
       navigation.onOpenLog,
       navigation.onOpenSummary,
-      onRunChatScripts = { on(ChatIntent.RunChatScripts) },
+      onRunChatScripts = { on(ChatIntent.RunChatScripts(it)) },
       onSetBlockOpen = { kind, open -> on(ChatIntent.SetBlockOpen(kind, open)) },
     ),
     composer = ComposerActions(
@@ -396,7 +395,7 @@ internal fun ChatContent(
   rendering: MessageRendering = MessageRendering(),
   regexSlot: ChatRegexPanelSlot = ChatRegexPanelSlot.None,
 ) {
-  val list = rememberLazyListState()
+  val list = rememberChatListState()
   val showingSends = remember(actions, list) { actions.beforeEverySend(list::showLatestMessage) }
   val page = ui.state.page
   val on = actions.messages.on

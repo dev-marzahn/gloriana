@@ -3,59 +3,40 @@ package dev.marzahn.gloriana.ui.rendering.web.live
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.size
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.unit.dp
-import dev.marzahn.gloriana.ui.rendering.pipeline.TierOverrideSource
+import androidx.compose.ui.platform.LocalFocusManager
+import dev.marzahn.gloriana.ui.rendering.web.document.SectionMotion
 import dev.marzahn.gloriana.ui.rendering.web.document.WebPage
 import dev.marzahn.gloriana.ui.rendering.web.snapshots.SnapshotEnvironment
 import dev.marzahn.gloriana.ui.rendering.web.snapshots.SnapshotKey
-import dev.marzahn.gloriana.ui.resources.Res
-import dev.marzahn.gloriana.ui.resources.ic_bolt
-import dev.marzahn.gloriana.ui.resources.web_view_footer_live_chat_override_scripts_off
-import dev.marzahn.gloriana.ui.resources.web_view_footer_live_chat_override_scripts_running
-import dev.marzahn.gloriana.ui.resources.web_view_footer_live_message_override_scripts_off
-import dev.marzahn.gloriana.ui.resources.web_view_footer_live_message_override_scripts_running
-import dev.marzahn.gloriana.ui.resources.web_view_footer_live_scripts_off
-import dev.marzahn.gloriana.ui.resources.web_view_footer_live_scripts_running
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import dev.marzahn.gloriana.ui.theme.fadeInLayout
 import dev.marzahn.gloriana.ui.theme.fadeOutLayout
-import org.jetbrains.compose.resources.StringResource
-import org.jetbrains.compose.resources.painterResource
-import org.jetbrains.compose.resources.stringResource
-
-private val LiveFooterIconSize = 14.dp
 
 internal class LiveWebSessionWiring(
   val token: LiveWebToken,
   val coordinator: LiveWebCoordinator,
   val host: LiveWebViewHost,
-  val onRunScripts: () -> Unit,
 )
 
 internal enum class LiveActivationStage {
@@ -66,31 +47,17 @@ internal enum class LiveActivationStage {
 }
 
 @Composable
-internal fun rememberRunScriptsAndGoLive(
-  token: LiveWebToken,
-  stage: LiveActivationStage,
-  liveCoordinator: LiveWebCoordinator,
-  liveHost: LiveWebViewHost,
-  onRunScripts: () -> Unit,
-): () -> Unit {
-  val latestOnRunScripts by rememberUpdatedState(onRunScripts)
-  var pendingLive by remember(token) { mutableStateOf(false) }
-
-  LaunchedEffect(stage, pendingLive) {
+internal fun GoLiveOnceScriptsRun(live: LiveWebSessionWiring, stage: LiveActivationStage) {
+  val awaiting by live.coordinator.awaitingScripts.collectAsState()
+  val ownerKey = live.token.ownerKey
+  DisposableEffect(live.coordinator, ownerKey) { onDispose { live.coordinator.stopAwaitingScripts(ownerKey) } }
+  val request = awaiting?.takeIf { it.owner == ownerKey } ?: return
+  LaunchedEffect(stage, request) {
     when {
-      pendingLive && stage == LiveActivationStage.ReadyWithScripts -> {
-        pendingLive = false
-        if (liveHost.isSupported) liveCoordinator.activate(token)
-      }
-      stage == LiveActivationStage.BlockedOrFailed -> {
-        pendingLive = false
-      }
+      !live.host.isSupported || stage == LiveActivationStage.BlockedOrFailed ->
+        live.coordinator.stopAwaitingScripts(ownerKey)
+      stage == LiveActivationStage.ReadyWithScripts -> live.coordinator.runIfSaved(request, live.token)
     }
-  }
-
-  return {
-    pendingLive = true
-    latestOnRunScripts()
   }
 }
 
@@ -100,14 +67,21 @@ internal fun rememberLiveWebRequest(
   key: SnapshotKey,
   environment: SnapshotEnvironment,
   buildPage: suspend () -> WebPage,
+  sections: LiveSections,
+  motion: SectionMotion?,
 ): LiveWebRequest? {
   val latestBuildPage by rememberUpdatedState(buildPage)
+  val latestSections = rememberUpdatedState(sections)
+  val input = remember(isLive, key, environment, motion) {
+    if (isLive && sections.hasSections) SectionInput(latestSections, SectionToggles.of(motion)) else null
+  }
   val liveRequest by produceState<LiveWebRequest?>(null, isLive, key, environment) {
     value = if (isLive) {
       LiveWebRequest(
         page = latestBuildPage(),
         environment = environment,
         javaScriptRequested = key.javaScriptRequested,
+        sections = input,
       )
     } else {
       null
@@ -125,7 +99,7 @@ internal fun LiveOverlaySlot(
   coordinator: LiveWebCoordinator,
   host: LiveWebViewHost,
   request: LiveWebRequest?,
-  heightPx: Int,
+  initialHeightPx: Int,
   onStateChange: (LiveWebState) -> Unit,
   onLinkTap: (String) -> Unit,
   liveState: LiveWebState,
@@ -143,13 +117,19 @@ internal fun LiveOverlaySlot(
         coordinator = coordinator,
         host = host,
         request = current,
-        heightPx = heightPx,
+        initialHeightPx = initialHeightPx,
         liveState = liveState,
         onStateChange = onStateChange,
         onLinkTap = onLinkTap,
       )
     }
   }
+}
+
+private suspend fun staysTrueForAFrame(condition: () -> Boolean): Boolean {
+  if (!condition()) return false
+  withFrameNanos {}
+  return condition()
 }
 
 @Composable
@@ -159,15 +139,18 @@ internal fun LiveWebOverlay(
   coordinator: LiveWebCoordinator,
   host: LiveWebViewHost,
   request: LiveWebRequest,
-  heightPx: Int,
+  initialHeightPx: Int,
   liveState: LiveWebState,
   onStateChange: (LiveWebState) -> Unit,
   onLinkTap: (String) -> Unit,
   modifier: Modifier = Modifier,
 ) {
   val latestStateChange by rememberUpdatedState(onStateChange)
-  val heightDp = with(LocalDensity.current) { heightPx.toDp() }
   val shape = GlorianaTheme.shapes.control
+
+  var scrolledAway by remember(token) { mutableStateOf(false) }
+  var pageFocused by remember(token) { mutableStateOf(false) }
+  val hostShown = rememberHostShownUntilFocusLeaves(isActive, pageFocused)
 
   DisposableEffect(token, coordinator) {
     onDispose {
@@ -175,25 +158,28 @@ internal fun LiveWebOverlay(
     }
   }
 
+  LaunchedEffect(scrolledAway, isActive) {
+    if (isActive && staysTrueForAFrame { scrolledAway }) coordinator.deactivate(token)
+  }
+
   Box(
     modifier
       .fillMaxWidth()
-      .height(heightDp)
       .clip(shape)
+      .onFocusChanged { focus -> pageFocused = focus.hasFocus }
       .onGloballyPositioned { coords ->
-        if (isActive && coords.size.height > 0) {
-          val visible = coords.boundsInWindow(clipBounds = true)
-          if (!LiveViewport.isVisible(visible.top, visible.bottom)) {
-            coordinator.deactivate(token)
-          }
-        }
+        val visible = coords.boundsInWindow(clipBounds = true)
+        scrolledAway = coords.size.height > 0 && !LiveViewport.isVisible(visible.top, visible.bottom)
       },
   ) {
-    if (isActive) {
-      val contentAlpha = if (liveState is LiveWebState.Active) 1f else 0f
+    if (hostShown) {
+      val pageShown = liveState is LiveWebState.Active
+      val loadingHeight = with(LocalDensity.current) {
+        liveHeightPx(initialHeightPx, request.environment.widthPx).toDp()
+      }
       host.Content(
         request = request,
-        heightPx = heightPx,
+        initialHeightPx = initialHeightPx,
         onStateChange = { next ->
           latestStateChange(next)
           if (next is LiveWebState.Failed) {
@@ -201,51 +187,27 @@ internal fun LiveWebOverlay(
           }
         },
         onLinkTap = onLinkTap,
-        modifier = Modifier
-          .fillMaxWidth()
-          .height(heightDp)
-          .alpha(contentAlpha),
+        modifier = if (pageShown) {
+          Modifier.fillMaxWidth()
+        } else {
+          Modifier.fillMaxWidth().height(loadingHeight).alpha(0f)
+        },
       )
     }
   }
 }
 
 @Composable
-internal fun LiveWebFooter(
-  javaScriptRunning: Boolean,
-  overrideSource: TierOverrideSource = TierOverrideSource.None,
-) {
-  val colors = GlorianaTheme.colors
-  val label = stringResource(liveWebFooterLabel(overrideSource, javaScriptRunning))
-  Column(verticalArrangement = Arrangement.spacedBy(GlorianaTheme.spacing.s6)) {
-    HorizontalDivider(thickness = 1.dp, color = colors.borderSubtle)
-    Row(
-      horizontalArrangement = Arrangement.spacedBy(GlorianaTheme.spacing.s6),
-      verticalAlignment = Alignment.CenterVertically,
-    ) {
-      Icon(
-        painter = painterResource(Res.drawable.ic_bolt),
-        contentDescription = null,
-        modifier = Modifier.size(LiveFooterIconSize),
-        tint = colors.accentText,
-      )
-      Text(
-        text = label,
-        style = GlorianaTheme.type.material.labelSmall,
-        color = colors.accentText,
-      )
+private fun rememberHostShownUntilFocusLeaves(isActive: Boolean, pageFocused: Boolean): Boolean {
+  val focusManager = LocalFocusManager.current
+  val latestPageFocused by rememberUpdatedState(pageFocused)
+  var hostShown by remember { mutableStateOf(isActive) }
+  LaunchedEffect(isActive) {
+    if (!isActive && latestPageFocused) {
+      focusManager.clearFocus(force = true)
+      withFrameNanos {}
     }
+    hostShown = isActive
   }
+  return hostShown
 }
-
-private val LiveWebFooterLabels: Map<Pair<TierOverrideSource, Boolean>, StringResource> = mapOf(
-  (TierOverrideSource.None to false) to Res.string.web_view_footer_live_scripts_off,
-  (TierOverrideSource.None to true) to Res.string.web_view_footer_live_scripts_running,
-  (TierOverrideSource.Message to false) to Res.string.web_view_footer_live_message_override_scripts_off,
-  (TierOverrideSource.Message to true) to Res.string.web_view_footer_live_message_override_scripts_running,
-  (TierOverrideSource.Chat to false) to Res.string.web_view_footer_live_chat_override_scripts_off,
-  (TierOverrideSource.Chat to true) to Res.string.web_view_footer_live_chat_override_scripts_running,
-)
-
-internal fun liveWebFooterLabel(overrideSource: TierOverrideSource, javaScriptRunning: Boolean): StringResource =
-  LiveWebFooterLabels.getValue(overrideSource to javaScriptRunning)

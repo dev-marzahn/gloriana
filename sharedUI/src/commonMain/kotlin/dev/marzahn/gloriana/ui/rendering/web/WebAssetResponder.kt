@@ -4,7 +4,9 @@ import dev.marzahn.gloriana.logic.images.AllowedWebImages
 import dev.marzahn.gloriana.logic.images.ImageFetchResult
 import dev.marzahn.gloriana.logic.images.ImageFetcher
 import dev.marzahn.gloriana.ui.rendering.web.document.WebDocument
+import dev.marzahn.gloriana.ui.rendering.web.document.WebFont
 import dev.marzahn.gloriana.ui.rendering.web.document.WebPage
+import dev.marzahn.gloriana.ui.resources.Res
 
 sealed interface WebAssetResponse {
   class Served(
@@ -27,6 +29,8 @@ object WebAssetResponder {
 
   val StandardHeaders: Map<String, String> = WebDocument.Headers + ImageFetcher.ResponseHeaders + NoCacheHeaders
 
+  val FontHeaders: Map<String, String> = StandardHeaders + ("Access-Control-Allow-Origin" to "*")
+
   suspend fun respond(
     url: String,
     method: String,
@@ -41,8 +45,15 @@ object WebAssetResponder {
       body = page.html.encodeToByteArray(),
     )
     page.remoteImages[url] != null -> serveImage(url, page.remoteImages, fetchImage)
-    else -> WebAssetResponse.Refused
+    else -> WebFont.atUrl(url)?.let { serveFont(it) } ?: WebAssetResponse.Refused
   }
+
+  private suspend fun serveFont(font: WebFont): WebAssetResponse = WebAssetResponse.Served(
+    mimeType = WebFont.MIME_TYPE,
+    encoding = null,
+    headers = FontHeaders,
+    body = Res.readBytes(font.resourcePath),
+  )
 
   private fun isAssetOriginUrl(url: String): Boolean {
     val origin = WebDocument.ASSET_ORIGIN

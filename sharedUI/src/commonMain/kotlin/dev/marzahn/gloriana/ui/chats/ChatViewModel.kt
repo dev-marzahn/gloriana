@@ -152,7 +152,7 @@ sealed interface ChatIntent {
 
   data class SetChatScriptsAllowed(val allowed: Boolean) : DrawWrite
 
-  data object RunChatScripts : DrawWrite
+  class RunChatScripts(val onComplete: (Boolean) -> Unit) : DrawWrite
 
   data class SetBlockOpen(val kind: BlockKind, val open: Boolean) : Display
 }

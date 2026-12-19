@@ -1,0 +1,175 @@
+package dev.marzahn.gloriana.ui.rendering.web.live
+
+import dev.marzahn.gloriana.ui.rendering.web.SectionClose
+import dev.marzahn.gloriana.ui.rendering.web.document.CssEasing
+import dev.marzahn.gloriana.ui.rendering.web.document.SectionMotion
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.TestTimeSource
+
+class LivePageHeightTest {
+  private val clock = TestTimeSource()
+  private val toggles = SectionToggles(window = 1000.milliseconds, clock = clock)
+  private val linear = CssEasing(durationMs = 200, stops = listOf(0f, 1f))
+
+  @Test
+  fun `a viewport plus one line stops growing and still responds to a collapse`() {
+    val page = LivePageHeight(initial = 100, limit = 12_288, toggles = toggles)
+    repeat(10) { page.follow(page.current + 24) }
+    val settled = page.current
+    assertEquals(100 + 4 * 24, settled)
+    repeat(10) { page.follow(page.current + 24) }
+    assertEquals(settled, page.current)
+    page.follow(48)
+    assertEquals(48, page.current)
+  }
+
+  @Test
+  fun `while a section moves the height follows every frame, repeated steps too, and settles where the page does`() {
+    val page = LivePageHeight(initial = 100, limit = 12_288, toggles = toggles)
+    val growingFrames = listOf(104, 116, 128, 150, 172, 194, 207, 211, 212)
+
+    toggles.toggled()
+    clock += 400.milliseconds
+    val resizes = growingFrames.count { page.follow(it) }
+    val settledFrameResizes = page.follow(212)
+
+    assertEquals(growingFrames.size, resizes)
+    assertFalse(settledFrameResizes)
+    assertEquals(212, page.current)
+  }
+
+  @Test
+  fun `while a toggled section moves a closing page follows every frame down`() {
+    val page = LivePageHeight(initial = 212, limit = 12_288, toggles = toggles)
+    val frames = listOf(200, 180, 160, 140, 120, 104, 100)
+
+    toggles.toggled()
+    val resizes = frames.count { page.follow(it) }
+
+    assertEquals(frames.size, resizes)
+    assertEquals(100, page.current)
+  }
+
+  @Test
+  fun `while a toggled section moves a page growing with its viewport is held after the same passes as at rest`() {
+    val page = LivePageHeight(initial = 100, limit = 12_288, toggles = toggles)
+
+    toggles.toggled()
+    clock += 100.milliseconds
+    repeat(40) { page.follow(page.current + 24) }
+
+    assertEquals(100 + 4 * 24, page.current)
+  }
+
+  @Test
+  fun `once the section motion is over a page growing with its viewport is held again`() {
+    val page = LivePageHeight(initial = 100, limit = 12_288, toggles = toggles)
+
+    toggles.toggled()
+    clock += 1001.milliseconds
+    repeat(10) { page.follow(page.current + 24) }
+
+    assertEquals(100 + 4 * 24, page.current)
+  }
+
+  @Test
+  fun `a running close ignores the taller page the browser still reports and still follows it down`() {
+    val page = LivePageHeight(initial = 400, limit = 12_288, toggles = toggles)
+    val close = page.close(shrinkPx = 250, easing = linear, close = SectionClose(400))
+
+    close.step(100)
+    val staleReportResizes = page.follow(400)
+    val heldAt = page.current
+    page.follow(heldAt - 10)
+
+    assertFalse(staleReportResizes)
+    assertEquals(275, heldAt)
+    assertEquals(265, page.current)
+  }
+
+  @Test
+  fun `once its curve ends a close lets a taller page through`() {
+    val page = LivePageHeight(initial = 400, limit = 12_288, toggles = toggles)
+    val close = page.close(shrinkPx = 250, easing = linear, close = SectionClose(400))
+
+    close.step(100)
+    page.follow(300)
+    val stillRunning = close.step(200)
+    val reopenResizes = page.follow(450)
+
+    assertFalse(stillRunning)
+    assertTrue(reopenResizes)
+    assertEquals(450, page.current)
+  }
+
+  @Test
+  fun `a close ended by the next tap lets the reopened section through`() {
+    val page = LivePageHeight(initial = 400, limit = 12_288, toggles = toggles)
+    val shown = SectionClose(400)
+    val close = page.close(shrinkPx = 250, easing = linear, close = shown)
+
+    close.step(100)
+    shown.end()
+    val reopenResizes = page.follow(400)
+
+    assertFalse(close.step(150))
+    assertTrue(reopenResizes)
+    assertEquals(400, page.current)
+  }
+
+  @Test
+  fun `a close follows the section easing from the open height to the closed one and ends with its curve`() {
+    val easing = CssEasing(durationMs = 200, stops = listOf(0f, 0.8f, 1.1f, 1f))
+    val page = LivePageHeight(initial = 400, limit = 12_288, toggles = toggles)
+    val shown = SectionClose(400)
+    val close = page.close(shrinkPx = 300, easing = easing, close = shown)
+
+    close.step(0)
+    val atStart = shown.shownPx
+    close.step(100)
+    val halfway = shown.shownPx
+    val runningBeforeItsEnd = close.step(199)
+    val runningAtItsEnd = close.step(200)
+
+    assertEquals(400, atStart)
+    assertEquals(115, halfway)
+    assertTrue(runningBeforeItsEnd)
+    assertFalse(runningAtItsEnd)
+    assertEquals(100, shown.shownPx)
+    assertTrue(shown.ended)
+  }
+
+  @Test
+  fun `under reduced motion a close lands on the closed height at once`() {
+    val page = LivePageHeight(initial = 400, limit = 12_288, toggles = toggles)
+    val shown = SectionClose(400)
+    val close = page.close(shrinkPx = 300, easing = null, close = shown)
+
+    close.step(0)
+
+    assertEquals(100, page.current)
+    assertEquals(100, shown.shownPx)
+    assertTrue(shown.ended)
+  }
+
+  @Test
+  fun `the motion window lasts as long as the spatial motion and does not open under reduced motion`() {
+    val easing = CssEasing(durationMs = 350, stops = listOf(0f, 1f))
+    val moving = SectionToggles.of(SectionMotion(spatial = easing, effects = easing), clock)
+    val reduced = SectionToggles.of(motion = null, clock)
+
+    moving.toggled()
+    reduced.toggled()
+    clock += 349.milliseconds
+    val movingDuringMotion = moving.moving
+    clock += 1.milliseconds
+
+    assertTrue(movingDuringMotion)
+    assertFalse(moving.moving)
+    assertFalse(reduced.moving)
+  }
+}

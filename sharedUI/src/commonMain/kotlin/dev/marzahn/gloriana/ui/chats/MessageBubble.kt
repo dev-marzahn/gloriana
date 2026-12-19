@@ -37,7 +37,9 @@ import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.SemanticsPropertyReceiver
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
@@ -47,6 +49,7 @@ import dev.marzahn.gloriana.ui.navigation.noMotion
 import dev.marzahn.gloriana.ui.rendering.blocks.BlockStates
 import dev.marzahn.gloriana.ui.rendering.blocks.ReasoningBlock
 import dev.marzahn.gloriana.ui.rendering.blocks.rememberBlockStates
+import dev.marzahn.gloriana.ui.rendering.native.containsDetails
 import dev.marzahn.gloriana.ui.rendering.native.NativeSpokenLabels
 import dev.marzahn.gloriana.ui.rendering.native.spokenNativeText
 import dev.marzahn.gloriana.ui.rendering.native.walkNativeTree
@@ -97,11 +100,11 @@ internal fun MessageBubble(
   modifier: Modifier = Modifier,
 ) {
   val frame = movingTo(bubbleFrame(message))
-  val live = isBubbleLive(message.liveOwnerKey, editing != null, context)
+  EndLivePageWhileSelecting(message.liveOwnerKey, context)
   Column(
     modifier
       .then(if (editing != null) Modifier.width(context.maxWidth) else Modifier.widthIn(max = context.maxWidth))
-      .bubbleLook(frame, message, selected, live = live)
+      .bubbleLook(frame, message, selected)
       .padding(frame.padding),
     verticalArrangement = Arrangement.spacedBy(PartGap),
   ) {
@@ -126,14 +129,17 @@ internal fun MessageBubble(
         rememberRenderedMessage(shown, context)
       }
       Column(verticalArrangement = Arrangement.spacedBy(GlorianaTheme.spacing.s8)) {
+        val highlights = if (shown.hidden) Highlights(frame.content, frame.content) else GlorianaTheme.chat.highlights
         if (shown.reasoning.isNotEmpty()) {
           ReasoningBlock(
             reasoning = shown.reasoning,
-            streaming = shown.look.streaming && shown.text.isEmpty(),
+            streaming = shown.reasoningStreaming,
             blockStates = blockStates,
+            color = frame.content,
+            highlights = highlights,
           )
         }
-        MessageText(shown, shownRendered, frame, context, blockStates, shown.liveOwnerKey)
+        MessageText(shown, shownRendered, frame, context, blockStates, highlights)
       }
     }
     MessageEnd(message, context)
@@ -153,6 +159,9 @@ private fun bubbleFrame(message: ShownMessage): Bubble {
   }
 }
 
+private val ShownMessage.reasoningStreaming: Boolean
+  get() = look.streaming && text.isEmpty() && reasoning.isNotEmpty()
+
 @Composable
 private fun movingTo(target: Bubble): Bubble {
   val swap: AnimationSpec<Color> =
@@ -168,7 +177,6 @@ private fun Modifier.bubbleLook(
   frame: Bubble,
   message: ShownMessage,
   selected: Boolean,
-  live: Boolean,
 ): Modifier {
   val colors = GlorianaTheme.colors
   val chat = GlorianaTheme.chat
@@ -179,7 +187,7 @@ private fun Modifier.bubbleLook(
     else -> lookShadow(GlorianaTheme.shadows.soft, frame.shape).background(fill, frame.shape)
   }
   return when {
-    selected || live -> filled.border(AccentOutline, colors.accent, frame.shape)
+    selected -> filled.border(AccentOutline, colors.accent, frame.shape)
     message.hidden -> filled.dashedOutline(frame.border, frame.shape)
     else -> filled.border(RestOutline, frame.border, frame.shape)
   }
@@ -241,23 +249,17 @@ private fun MessageText(
   frame: Bubble,
   context: BubbleContext,
   blockStates: BlockStates,
-  liveKey: LiveOwnerKey,
+  highlights: Highlights,
 ) {
-  val streaming = message.look.streaming
+  val streaming = message.look.streaming && !message.reasoningStreaming
   if (message.text.isEmpty() && !streaming) return
   val display = context.page.display
   val semanticsModifier = messageSemanticsModifier(message, current, context.speakerName)
-  val overrideSource = display.overrideSourceFor(message.id)
-  val webTierDisplay = WebTierDisplay(
-    javaScript = display.javaScript,
-    overrideSource = overrideSource,
-    onRunScripts = context.actions.onRunChatScripts,
-    blockStates = blockStates,
-  )
+  val webTierDisplay = WebTierDisplay(javaScript = display.javaScript, blockStates = blockStates)
   val selecting = context.work.selection != null
   if (current == null) {
     Box(semanticsModifier) {
-      Text(message.text, style = GlorianaTheme.type.message, color = frame.content)
+      Text(message.text, ReservesSpaceOnly, style = GlorianaTheme.type.message, color = frame.content)
     }
   } else {
     Box {
@@ -267,9 +269,8 @@ private fun MessageText(
         color = frame.content,
         contentModifier = semanticsModifier,
         writing = streaming,
-        highlights = if (message.hidden) Highlights(frame.content, frame.content) else GlorianaTheme.chat.highlights,
+        highlights = highlights,
         panel = frame.container,
-        overrideSource = overrideSource,
         blockStates = blockStates,
         webTier = {
           Tier2SnapshotMessage(
@@ -279,7 +280,7 @@ private fun MessageText(
             contentModifier = semanticsModifier,
             display = webTierDisplay,
             liveCoordinator = context.rendering.liveCoordinator,
-            liveOwnerKey = liveKey,
+            liveOwnerKey = message.liveOwnerKey,
             loadImages = display.loadImages,
           )
         },
@@ -296,6 +297,11 @@ private fun MessageText(
   }
 }
 
+private val ReservesSpaceOnly: Modifier = Modifier.layout { measurable, constraints ->
+  val unrendered = measurable.measure(constraints)
+  layout(unrendered.width, unrendered.height) {}
+}
+
 @Composable
 private fun messageSemanticsModifier(
   message: ShownMessage,
@@ -308,19 +314,27 @@ private fun messageSemanticsModifier(
     taskDone = stringResource(Res.string.task_done),
     taskNotDone = stringResource(Res.string.task_not_done),
   )
-  val words = remember(current, message.text, labels) {
-    when (current) {
-      is RenderedMessage.Rendered -> spokenNativeText(walkNativeTree(current.tree), labels)
-      is RenderedMessage.Failed -> current.rawText
-      null -> message.text
+  val blocks = remember(current) { (current as? RenderedMessage.Rendered)?.let { walkNativeTree(it.tree) } }
+  val hasSections = remember(blocks) { blocks?.any { it.containsDetails() } == true }
+  val tier = (current as? RenderedMessage.Rendered)?.shownTier(message.look.streaming)
+  val words = remember(current, message.text, labels, tier) {
+    when {
+      blocks == null -> (current as? RenderedMessage.Failed)?.rawText ?: message.text
+      hasSections && tier == Tier.Native -> ""
+      else -> spokenNativeText(blocks, labels)
     }
   }
   val spokenAs = if (message.hidden) Res.string.hidden_spoken else Res.string.message_spoken
   val spoken = if (words.isEmpty()) speaker else stringResource(spokenAs, speaker, words)
   val progress = streamingState(message.look)
-  return Modifier.clearAndSetSemantics {
+  val describe: SemanticsPropertyReceiver.() -> Unit = {
     contentDescription = spoken
     if (progress != null) stateDescription = progress
+  }
+  return if (hasSections) {
+    Modifier.semantics(properties = describe)
+  } else {
+    Modifier.clearAndSetSemantics(describe)
   }
 }
 
@@ -331,5 +345,5 @@ private fun streamingState(look: MessageLook): String? = when (look) {
   else -> null
 }
 
-private val ShownMessage.liveOwnerKey: LiveOwnerKey.Message
+internal val ShownMessage.liveOwnerKey: LiveOwnerKey.Message
   get() = LiveOwnerKey.Message(id, shownSwipeIndex)
