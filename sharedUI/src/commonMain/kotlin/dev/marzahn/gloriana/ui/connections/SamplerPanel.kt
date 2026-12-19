@@ -1,9 +1,6 @@
 package dev.marzahn.gloriana.ui.connections
 
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.material3.Text
@@ -17,14 +14,15 @@ import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.sampler_kept
 import dev.marzahn.gloriana.ui.resources.samplers_pick_format
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
+import dev.marzahn.gloriana.ui.theme.crossfadeLayout
 import org.jetbrains.compose.resources.stringResource
 
 @Composable
 internal fun SamplerRows(editing: FormEditing) {
-  val standard = GlorianaTheme.motion.standard
+  val motion = GlorianaTheme.motion
   AnimatedContent(
     targetState = editing.form.format,
-    transitionSpec = { fadeIn(standard.tween()) togetherWith fadeOut(standard.tween()) },
+    transitionSpec = { motion.crossfadeLayout() },
   ) { format ->
     if (format == null) {
       MutedLine(stringResource(Res.string.samplers_pick_format))

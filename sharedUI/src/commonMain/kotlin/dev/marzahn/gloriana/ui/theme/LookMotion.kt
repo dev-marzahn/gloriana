@@ -1,40 +1,56 @@
 package dev.marzahn.gloriana.ui.theme
 
-import androidx.compose.animation.core.Easing
 import androidx.compose.animation.core.FiniteAnimationSpec
 import androidx.compose.animation.core.SpringSpec
-import androidx.compose.animation.core.TweenSpec
 import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
 import androidx.compose.material3.MotionScheme
 import androidx.compose.runtime.Immutable
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.Dp
 
 @Immutable
-data class MotionToken(val durationMillis: Int, val easing: Easing) {
-  fun <T> tween(): TweenSpec<T> = tween(durationMillis, easing = easing)
+data class MotionSpring(val dampingRatio: Float, val stiffness: Float, val mayOvershoot: Boolean) {
+  fun <T> spec(visibilityThreshold: T? = null): FiniteAnimationSpec<T> =
+    if (mayOvershoot) springSpec(visibilityThreshold) else specWithoutOvershoot(visibilityThreshold)
+
+  fun <T> specWithoutOvershoot(visibilityThreshold: T? = null): FiniteAnimationSpec<T> =
+    NoOvershootSpec(springSpec(visibilityThreshold))
+
+  private fun <T> springSpec(visibilityThreshold: T?): SpringSpec<T> =
+    spring(dampingRatio = dampingRatio, stiffness = stiffness, visibilityThreshold = visibilityThreshold)
 }
 
 @Immutable
-data class SpringToken(val dampingRatio: Float, val stiffness: Float) {
-  fun <T> spec(): SpringSpec<T> = spring(dampingRatio = dampingRatio, stiffness = stiffness)
-}
+data class MotionSprings(val fast: MotionSpring, val default: MotionSpring, val slow: MotionSpring)
 
 @Immutable
 data class LookMotion(
-  val standard: MotionToken,
-  val enter: MotionToken,
-  val exit: MotionToken,
-  val emphasized: MotionToken,
-  val scheme: MotionScheme,
-  val screen: SpringToken,
+  val spatial: MotionSprings,
+  val effects: MotionSprings,
+  val settleBounds: Dp,
+  val settleAlpha: Float,
 ) {
-  fun <T> spatialFast(): FiniteAnimationSpec<T> = scheme.fastSpatialSpec()
+  val scheme: MotionScheme = SpringMotionScheme(this)
 
-  fun <T> spatial(): FiniteAnimationSpec<T> = scheme.defaultSpatialSpec()
+  fun fade(pace: MotionSprings.() -> MotionSpring): FiniteAnimationSpec<Float> = effects.pace().spec(settleAlpha)
 
-  fun <T> screen(): SpringSpec<T> = screen.spec()
+  fun boundsSettleThreshold(density: Density): Rect {
+    val px = with(density) { settleBounds.toPx() }
+    return Rect(px, px, px, px)
+  }
+}
 
-  fun <T> effectsFast(): FiniteAnimationSpec<T> = scheme.fastEffectsSpec()
+private class SpringMotionScheme(private val motion: LookMotion) : MotionScheme {
+  override fun <T> fastSpatialSpec(): FiniteAnimationSpec<T> = motion.spatial.fast.spec()
 
-  fun <T> effects(): FiniteAnimationSpec<T> = scheme.defaultEffectsSpec()
+  override fun <T> defaultSpatialSpec(): FiniteAnimationSpec<T> = motion.spatial.default.spec()
+
+  override fun <T> slowSpatialSpec(): FiniteAnimationSpec<T> = motion.spatial.slow.spec()
+
+  override fun <T> fastEffectsSpec(): FiniteAnimationSpec<T> = motion.effects.fast.spec()
+
+  override fun <T> defaultEffectsSpec(): FiniteAnimationSpec<T> = motion.effects.default.spec()
+
+  override fun <T> slowEffectsSpec(): FiniteAnimationSpec<T> = motion.effects.slow.spec()
 }

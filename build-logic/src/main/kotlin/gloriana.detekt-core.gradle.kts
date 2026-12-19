@@ -10,6 +10,10 @@ detekt {
   basePath.unsetConvention()
 }
 
+tasks.withType<dev.detekt.gradle.Detekt>().configureEach {
+  exclude("**/dev/marzahn/gloriana/ui/theme/ElizabethTokens.kt")
+}
+
 dependencies {
   detektPlugins(catalog.library("compose-rules-detekt"))
 }

@@ -1,9 +1,6 @@
 package dev.marzahn.gloriana.ui.presets
 
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -47,6 +44,7 @@ import dev.marzahn.gloriana.ui.resources.more_for
 import dev.marzahn.gloriana.ui.resources.rename
 import dev.marzahn.gloriana.ui.resources.unfold_group
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
+import dev.marzahn.gloriana.ui.theme.crossfadeControl
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 
@@ -154,10 +152,10 @@ internal fun GroupRow(
       verticalAlignment = Alignment.CenterVertically,
     ) {
       DragHandle(handleModifier)
-      val standard = GlorianaTheme.motion.standard
+      val motion = GlorianaTheme.motion
       AnimatedContent(
         folded,
-        transitionSpec = { fadeIn(standard.tween()) togetherWith fadeOut(standard.tween()) },
+        transitionSpec = { motion.crossfadeControl() },
       ) { shownFolded ->
         GlorianaIconButton(
           if (shownFolded) Res.drawable.ic_chevron_right else Res.drawable.ic_expand_more,

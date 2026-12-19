@@ -43,6 +43,8 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 private val PhoneColumn = 379.dp
+private const val MID_SLIDE_MILLIS = 60L
+private const val SETTLE_MILLIS = 1_000L
 
 @OptIn(ExperimentalTestApi::class)
 class SegmentedControlTest {
@@ -121,16 +123,14 @@ class SegmentedControlTest {
 
   @HeavyUi
   @Test
-  fun switchingTabsSlidesOnePillOverEmphasizedAndKeepsTrackColourSteady() =
+  fun switchingTabsSlidesOnePillAndKeepsTrackColourSteady() =
     runSkikoComposeUiTest(Size(400f, 120f), Density(1f)) {
       val tabs = listOf(Segment("a", "Trending 24 hours"), Segment("b", "Trending this week"))
       var selected by mutableStateOf("a")
       lateinit var colors: LookColors
-      var emphasizedMillis = 0
       setContent {
         GlorianaTheme(WidthClass.of(400.dp)) {
           colors = GlorianaTheme.colors
-          emphasizedMillis = GlorianaTheme.motion.emphasized.durationMillis
           Box(Modifier.width(400.dp)) {
             SegmentedControl(tabs, selected = selected, onSelect = { selected = it }, width = SegmentWidth.Scrolling)
           }
@@ -164,14 +164,14 @@ class SegmentedControlTest {
 
       mainClock.autoAdvance = false
       selected = "b"
-      mainClock.advanceTimeBy(emphasizedMillis / 3L)
+      mainClock.advanceTimeBy(MID_SLIDE_MILLIS)
       val midSpan = pillHorizontalSpan()
       assertTrue(
         midSpan.first > initialSpan.first + 5 && midSpan.first < secondBounds.left.value.roundToInt() - 5,
         "Expected pill mid-slide between ${initialSpan.first} and ${secondBounds.left.value}, got $midSpan",
       )
 
-      mainClock.advanceTimeBy(emphasizedMillis.toLong())
+      mainClock.advanceTimeBy(SETTLE_MILLIS)
       val landedSpan = pillHorizontalSpan()
       assertTrue(
         abs(landedSpan.first - secondBounds.left.value.roundToInt()) <= 4,
@@ -185,13 +185,11 @@ class SegmentedControlTest {
 
   @HeavyUi
   @Test
-  fun scrollingSwitchMovesStripOverEmphasizedAndRetargetsMidSlide() = runComposeUiTest {
+  fun scrollingSwitchMovesStripAndRetargetsMidSlide() = runComposeUiTest {
     val scroll = ScrollState(0)
     var selected by mutableIntStateOf(1)
-    var emphasizedMillis = 0
     setContent {
       GlorianaTheme(WidthClass.of(300.dp)) {
-        emphasizedMillis = GlorianaTheme.motion.emphasized.durationMillis
         Box(Modifier.width(300.dp)) {
           SegmentedControl(segments, selected = selected, onSelect = { selected = it }, scrollState = scroll)
         }
@@ -203,7 +201,7 @@ class SegmentedControlTest {
 
     mainClock.autoAdvance = false
     selected = 8
-    mainClock.advanceTimeBy(emphasizedMillis / 3L)
+    mainClock.advanceTimeBy(MID_SLIDE_MILLIS)
     val midScroll = scroll.value
     assertTrue(
       midScroll in 1 until scroll.maxValue,
@@ -211,13 +209,13 @@ class SegmentedControlTest {
     )
 
     selected = 1
-    mainClock.advanceTimeBy(emphasizedMillis / 3L)
+    mainClock.advanceTimeBy(MID_SLIDE_MILLIS * 3)
     assertTrue(
       scroll.value < midScroll,
       "Expected retargeted scroll to move back toward start from $midScroll, got ${scroll.value}",
     )
 
-    mainClock.advanceTimeBy(emphasizedMillis.toLong())
+    mainClock.advanceTimeBy(SETTLE_MILLIS)
     assertEquals(0, scroll.value)
   }
 
@@ -237,11 +235,9 @@ class SegmentedControlTest {
         val scroll = ScrollState(0)
         var selected by mutableIntStateOf(1)
         lateinit var colors: LookColors
-        var emphasizedMillis = 0
         setContent {
           GlorianaTheme(WidthClass.of(300.dp), reducedMotion = reducedMotion) {
             colors = GlorianaTheme.colors
-            emphasizedMillis = GlorianaTheme.motion.emphasized.durationMillis
             Box(Modifier.width(300.dp)) {
               SegmentedControl(segments, selected = selected, onSelect = { selected = it }, scrollState = scroll)
             }
@@ -266,7 +262,7 @@ class SegmentedControlTest {
           mainClock.advanceTimeByFrame()
           mainClock.advanceTimeByFrame()
         } else {
-          mainClock.advanceTimeBy(emphasizedMillis.toLong() + 100L)
+          mainClock.advanceTimeBy(SETTLE_MILLIS)
         }
         val scrollAfterLast = scroll.value
         val spanAfterLast = pillSpanOn("Segment number 8")
@@ -276,7 +272,7 @@ class SegmentedControlTest {
           mainClock.advanceTimeByFrame()
           mainClock.advanceTimeByFrame()
         } else {
-          mainClock.advanceTimeBy(emphasizedMillis.toLong() + 100L)
+          mainClock.advanceTimeBy(SETTLE_MILLIS)
         }
         result = SwitchResult(scrollAfterLast, spanAfterLast, scroll.value, pillSpanOn("Segment number 7"))
       }
@@ -373,10 +369,8 @@ class SegmentedControlTest {
     val scroll = ScrollState(0)
     var selected by mutableIntStateOf(1)
     var stripWidth by mutableStateOf(300.dp)
-    var emphasizedMillis = 0
     setContent {
       GlorianaTheme(WidthClass.of(300.dp)) {
-        emphasizedMillis = GlorianaTheme.motion.emphasized.durationMillis
         Box(Modifier.width(stripWidth)) {
           SegmentedControl(segments, selected = selected, onSelect = { selected = it }, scrollState = scroll)
         }
@@ -387,11 +381,11 @@ class SegmentedControlTest {
 
     mainClock.autoAdvance = false
     selected = 8
-    mainClock.advanceTimeBy(emphasizedMillis / 3L)
+    mainClock.advanceTimeBy(MID_SLIDE_MILLIS)
     assertTrue(scroll.value in 1 until scroll.maxValue)
 
     stripWidth = 280.dp
-    mainClock.advanceTimeBy(emphasizedMillis.toLong())
+    mainClock.advanceTimeBy(SETTLE_MILLIS)
     waitForIdle()
     assertEquals(scroll.maxValue, scroll.value)
   }

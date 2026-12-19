@@ -14,6 +14,7 @@ data class LookTokens(
   val dark: LookSet,
   val fonts: LookFonts,
   val baseRadius: Dp,
+  val pressedRadii: PressedRadii,
   val spacing: Spacing,
   val motion: LookMotion,
 ) {
@@ -21,10 +22,13 @@ data class LookTokens(
 }
 
 @Immutable
+data class PressedRadii(val control: Dp, val circle: Dp, val smallCircle: Dp, val pill: Dp)
+
+@Immutable
 data class LookSet(val colors: LookColors, val shadows: LookShadows, val chat: ChatLook)
 
 @Immutable
-data class LookFonts(val display: FontFamily, val ui: FontFamily)
+data class LookFonts(val display: FontFamily, val ui: FontFamily, val mono: FontFamily)
 
 @Immutable
 sealed interface ChatBackground {

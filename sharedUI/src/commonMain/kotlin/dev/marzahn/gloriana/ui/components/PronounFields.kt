@@ -83,6 +83,7 @@ private val PronounForm.copy: PronounCopy
     }
   }
 
+@Composable
 private fun PronounOwner.helper(form: PronounForm): AnnotatedString = code(macro(form))
 
 @Composable
@@ -117,9 +118,10 @@ private fun layoutFor(owner: PronounOwner, width: Dp): PronounLayout {
   val examples = PronounForm.entries.map { stringResource(it.copy.example) }
   val measurer = rememberTextMeasurer()
   val density = LocalDensity.current
-  val widest = remember(owner, examples, helperStyle, placeholderStyle, density) {
+  val helpers = PronounForm.entries.map { owner.helper(it) }
+  val widest = remember(helpers, examples, helperStyle, placeholderStyle, density) {
     WidestCopy(
-      helper = PronounForm.entries.maxOf { measurer.widthOf(owner.helper(it), helperStyle, density) },
+      helper = helpers.maxOf { measurer.widthOf(it, helperStyle, density) },
       example = examples.maxOf { measurer.widthOf(AnnotatedString(it), placeholderStyle, density) },
     )
   }

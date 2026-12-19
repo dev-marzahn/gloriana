@@ -239,7 +239,7 @@ private fun UrlBox(link: MessageLinkUrl, modifier: Modifier = Modifier) {
   ) {
     Text(
       text = styled,
-      style = GlorianaTheme.type.codeSmall,
+      style = GlorianaTheme.type.material.bodySmall.copy(fontFamily = GlorianaTheme.fonts.mono),
     )
   }
 }

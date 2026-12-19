@@ -240,7 +240,7 @@ internal fun PinnedHeaderSeparator(scroll: ScrollableState, modifier: Modifier =
   val scrolled by remember(scroll) { derivedStateOf { scroll.canScrollBackward } }
   val alpha by animateFloatAsState(
     targetValue = if (scrolled) 1f else 0f,
-    animationSpec = GlorianaTheme.motion.standard.tween(),
+    animationSpec = GlorianaTheme.motion.fade { fast },
   )
   if (alpha > 0f) {
     HorizontalDivider(

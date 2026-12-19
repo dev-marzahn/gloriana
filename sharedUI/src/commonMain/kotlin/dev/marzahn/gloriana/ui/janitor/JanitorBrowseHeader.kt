@@ -6,8 +6,6 @@ import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.core.animate
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -87,7 +85,10 @@ import dev.marzahn.gloriana.ui.resources.janitor_signed_in
 import dev.marzahn.gloriana.ui.resources.janitor_signed_out
 import dev.marzahn.gloriana.ui.resources.janitor_title
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
-import dev.marzahn.gloriana.ui.theme.MotionToken
+import dev.marzahn.gloriana.ui.theme.LookMotion
+import dev.marzahn.gloriana.ui.theme.crossfadeLayout
+import dev.marzahn.gloriana.ui.theme.fadeInLayout
+import dev.marzahn.gloriana.ui.theme.fadeOutLayout
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
@@ -145,7 +146,7 @@ internal class JanitorPinnedHeaderState(
     return consumeVertical(deltaY)
   }
 
-  internal suspend fun snap(motion: MotionToken, reducedMotion: Boolean) {
+  internal suspend fun snap(motion: LookMotion, reducedMotion: Boolean) {
     if (collapseLimitPx <= 0f || collapsedPx <= 0f || collapsedPx >= collapseLimitPx) return
     val target = if (collapsedPx >= collapseLimitPx / 2f) collapseLimitPx else 0f
     if (reducedMotion) {
@@ -156,7 +157,7 @@ internal class JanitorPinnedHeaderState(
     animate(
       initialValue = collapsedPx,
       targetValue = target,
-      animationSpec = motion.tween(),
+      animationSpec = motion.spatial.default.spec(),
     ) { value, _ ->
       collapsedPx = value.coerceIn(0f, collapseLimitPx)
       savedFraction = collapsedFraction
@@ -185,7 +186,7 @@ internal fun rememberJanitorPinnedHeaderState(): JanitorPinnedHeaderState =
 
 @Composable
 internal fun rememberJanitorNestedScrollConnection(headerState: JanitorPinnedHeaderState): NestedScrollConnection {
-  val motion by rememberUpdatedState(GlorianaTheme.motion.standard)
+  val motion by rememberUpdatedState(GlorianaTheme.motion)
   val reducedMotion by rememberUpdatedState(GlorianaTheme.reducedMotion)
   return remember(headerState) {
     object : NestedScrollConnection {
@@ -288,7 +289,7 @@ private fun JanitorTopBar(
   onSignOut: () -> Unit,
   onSearchAction: () -> Unit,
 ) {
-  val standard = GlorianaTheme.motion.standard
+  val motion = GlorianaTheme.motion
   val reducedMotion = GlorianaTheme.reducedMotion
   val menuItem = if (signedIn) {
     MenuItem(stringResource(Res.string.janitor_sign_out), Res.drawable.ic_logout_20, onSignOut)
@@ -313,8 +314,8 @@ private fun JanitorTopBar(
     )
     AnimatedVisibility(
       visible = showSearchAction,
-      enter = if (reducedMotion) EnterTransition.None else fadeIn(standard.tween()),
-      exit = if (reducedMotion) ExitTransition.None else fadeOut(standard.tween()),
+      enter = if (reducedMotion) EnterTransition.None else motion.fadeInLayout(),
+      exit = if (reducedMotion) ExitTransition.None else motion.fadeOutLayout(),
     ) {
       GlorianaIconButton(
         icon = Res.drawable.ic_search,
@@ -334,7 +335,7 @@ private fun JanitorTopBarLeading(
   onBack: () -> Unit,
   modifier: Modifier = Modifier,
 ) {
-  val standard = GlorianaTheme.motion.standard
+  val motion = GlorianaTheme.motion
   val reducedMotion = GlorianaTheme.reducedMotion
   val allCharacters = stringResource(Res.string.all_characters)
   val title = stringResource(Res.string.janitor_title)
@@ -342,12 +343,11 @@ private fun JanitorTopBarLeading(
     targetState = collapsed,
     modifier = modifier,
     transitionSpec = {
-      val transform = if (reducedMotion) {
-        EnterTransition.None togetherWith ExitTransition.None
+      if (reducedMotion) {
+        EnterTransition.None togetherWith ExitTransition.None using SizeTransform(clip = false)
       } else {
-        fadeIn(standard.tween()) togetherWith fadeOut(standard.tween())
+        motion.crossfadeLayout() using SizeTransform(clip = false) { _, _ -> motion.spatial.default.spec() }
       }
-      transform using SizeTransform(clip = false)
     },
     label = "janitor-bar-title",
   ) { isCollapsed ->

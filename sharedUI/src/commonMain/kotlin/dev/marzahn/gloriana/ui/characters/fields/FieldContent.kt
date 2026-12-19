@@ -93,8 +93,8 @@ private fun ItemListView(list: FieldBlock.ItemList, panel: Color) {
   }
 }
 
-internal fun codeBlockStyle(reading: TextStyle): TextStyle =
-  reading.copy(fontFamily = FontFamily.Monospace, fontSize = reading.fontSize * CODE_BLOCK)
+internal fun codeBlockStyle(reading: TextStyle, mono: FontFamily): TextStyle =
+  reading.copy(fontFamily = mono, fontSize = reading.fontSize * CODE_BLOCK)
 
 @Composable
 private fun Preformatted(text: String) {
@@ -110,7 +110,7 @@ private fun Preformatted(text: String) {
   ) {
     Text(
       text,
-      style = codeBlockStyle(GlorianaTheme.type.reading),
+      style = codeBlockStyle(GlorianaTheme.type.reading, GlorianaTheme.fonts.mono),
       color = colors.text,
       softWrap = false,
     )

@@ -61,7 +61,6 @@ private val MenuIconSize = 20.dp
 private val MenuOutlineWidth = 1.dp
 private val MenuDividerWidth = 1.dp
 private val MenuDividerPadding = 4.dp
-private val MenuShadowElevation = 6.dp
 private val MenuVerticalPadding = 8.dp
 private val MenuVerticalMargin = 48.dp
 private val MenuMaxWidth = 280.dp
@@ -219,7 +218,7 @@ fun GlorianaMenu(
       modifier = modifier.widthIn(max = maxWidth).heightIn(max = maxHeight),
       shape = MenuDefaults.shape,
       color = GlorianaTheme.colors.raised,
-      shadowElevation = MenuShadowElevation,
+      shadowElevation = GlorianaTheme.shadows.popupElevation,
       border = menuOutline(),
     ) {
       Column(
@@ -346,7 +345,7 @@ fun <T> GlorianaDropdownField(
       expanded,
       { expanded = false },
       containerColor = colors.raised,
-      shadowElevation = MenuShadowElevation,
+      shadowElevation = GlorianaTheme.shadows.popupElevation,
       border = menuOutline(),
     ) {
       options.forEach { option ->

@@ -2,8 +2,6 @@ package dev.marzahn.gloriana.ui.connections
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -71,6 +69,8 @@ import dev.marzahn.gloriana.ui.resources.testing
 import dev.marzahn.gloriana.ui.resources.this_connection
 import dev.marzahn.gloriana.ui.text.withOneDecimal
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
+import dev.marzahn.gloriana.ui.theme.fadeInLayout
+import dev.marzahn.gloriana.ui.theme.fadeOutLayout
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
@@ -206,13 +206,9 @@ private fun ConnectionPageState.Shown.outcomeKey(): ConnectionNoticeKey? =
 
 @Composable
 private fun OutcomeSlot(page: ConnectionPageState.Shown, onIntent: (PageIntent) -> Unit) {
-  val standard = GlorianaTheme.motion.standard
-  Column(Modifier.animateContentSize(standard.tween())) {
-    AnimatedVisibility(
-      page.showsOutcome,
-      enter = fadeIn(standard.tween()),
-      exit = fadeOut(standard.tween()),
-    ) {
+  val motion = GlorianaTheme.motion
+  Column(Modifier.animateContentSize(motion.spatial.default.spec())) {
+    AnimatedVisibility(page.showsOutcome, enter = motion.fadeInLayout(), exit = motion.fadeOutLayout()) {
       Box(Modifier.padding(bottom = GlorianaTheme.spacing.s8)) { Outcome(page, onIntent) }
     }
   }

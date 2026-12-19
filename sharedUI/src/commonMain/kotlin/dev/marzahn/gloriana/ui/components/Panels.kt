@@ -75,7 +75,7 @@ fun FoldablePanel(
   intro: String? = null,
 ) {
   PanelSection(icon, title, modifier, intro) {
-    PanelFrame(Modifier.animateContentSize(GlorianaTheme.motion.standard.tween())) {
+    PanelFrame(Modifier.animateContentSize(GlorianaTheme.motion.spatial.default.spec())) {
       val radius = GlorianaTheme.shapes.panelRadius
       val shape = if (fold.unfolded) {
         RoundedCornerShape(topStart = radius, topEnd = radius)

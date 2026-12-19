@@ -335,7 +335,7 @@ private class TrackColors(
 ) {
   companion object {
     fun of(colors: LookColors, enabled: Boolean) = TrackColors(
-      rest = colors.surface3.disabledUnless(enabled),
+      rest = colors.textSubtle.disabledUnless(enabled),
       active = colors.accent.disabledUnless(enabled),
       ring = colors.raised,
       muted = colors.textSubtle.disabledUnless(enabled),

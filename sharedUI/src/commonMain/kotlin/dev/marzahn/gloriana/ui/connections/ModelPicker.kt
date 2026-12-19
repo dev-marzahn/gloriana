@@ -106,10 +106,10 @@ private fun ModelRow(match: PickerMatch<HostModel>, current: Boolean, onPick: (H
       val name = model.shownName
       val id = highlighted(model.id, match.inLine)
       if (name == null) {
-        Text(id, style = type.code, color = colors.text)
+        Text(id, style = type.material.bodyLarge.copy(fontFamily = GlorianaTheme.fonts.mono), color = colors.text)
       } else {
         Text(highlighted(name, match.inName), style = type.material.bodyLarge, color = colors.text)
-        Text(id, style = type.codeSmall, color = colors.textSubtle)
+        Text(id, style = type.material.bodySmall.copy(fontFamily = GlorianaTheme.fonts.mono), color = colors.textSubtle)
       }
     }
   }

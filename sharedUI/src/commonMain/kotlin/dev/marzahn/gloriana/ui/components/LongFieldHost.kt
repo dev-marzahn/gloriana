@@ -101,7 +101,7 @@ internal fun LongFieldHost(
 private fun DockedBar(bar: (@Composable () -> Unit)?) {
   val colors = GlorianaTheme.colors
   val reduced = GlorianaTheme.reducedMotion
-  val spatial = GlorianaTheme.motion.spatial<IntOffset>()
+  val spatial = GlorianaTheme.motion.spatial.default.spec<IntOffset>()
   AnimatedContent(
     targetState = bar,
     modifier = Modifier.fillMaxWidth().clip(ReachingAbove).claimFocusPress(LocalFocusPresses.current),

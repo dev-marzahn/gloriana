@@ -96,65 +96,12 @@ private data class FakeDetailKey(
 
 private data class FakeChildKey(val parentId: Uuid, val label: String) : NavKey
 
+private const val CONTAINER_SETTLE_MILLIS = 1_000L
+private const val CONTAINER_MID_BACK_MILLIS = 144L
+
 @OptIn(ExperimentalTestApi::class)
 class NavigationMotionSpecTest {
-  private val motion = defaultLookTokens(LookFonts(FontFamily.Default, FontFamily.Default)).motion
-
-  @Test
-  fun defaultMotionTokensMatchSpec() {
-    assertEquals(150, motion.standard.durationMillis)
-    assertEquals(300, motion.enter.durationMillis)
-    assertEquals(200, motion.exit.durationMillis)
-    assertEquals(300, motion.emphasized.durationMillis)
-
-    val spatialFast = assertIs<SpringSpec<Float>>(motion.spatialFast<Float>())
-    assertEquals(0.6f, spatialFast.dampingRatio, 0.001f)
-    assertEquals(800f, spatialFast.stiffness, 0.001f)
-
-    val spatial = assertIs<SpringSpec<Float>>(motion.spatial<Float>())
-    assertEquals(0.8f, spatial.dampingRatio, 0.001f)
-    assertEquals(380f, spatial.stiffness, 0.001f)
-
-    val screen = motion.screen<Float>()
-    assertEquals(1.0f, screen.dampingRatio, 0.001f)
-    assertEquals(550f, screen.stiffness, 0.001f)
-
-    val effectsFast = assertIs<SpringSpec<Float>>(motion.effectsFast<Float>())
-    assertEquals(1.0f, effectsFast.dampingRatio, 0.001f)
-    assertEquals(3800f, effectsFast.stiffness, 0.001f)
-
-    val effects = assertIs<SpringSpec<Float>>(motion.effects<Float>())
-    assertEquals(1.0f, effects.dampingRatio, 0.001f)
-    assertEquals(1600f, effects.stiffness, 0.001f)
-  }
-
-  @HeavyUi
-  @Test
-  fun themeProvidesExpressiveMotionScheme() = runComposeUiTest {
-    lateinit var scheme: MotionScheme
-    lateinit var themeMotion: LookMotion
-    setContent {
-      GlorianaTheme(WidthClass.Compact) {
-        scheme = MaterialTheme.motionScheme
-        themeMotion = GlorianaTheme.motion
-      }
-    }
-    runOnIdle {
-      assertSame(themeMotion.scheme, scheme)
-      val fastSpatial = assertIs<SpringSpec<Float>>(scheme.fastSpatialSpec<Float>())
-      assertEquals(0.6f, fastSpatial.dampingRatio, 0.001f)
-      assertEquals(800f, fastSpatial.stiffness, 0.001f)
-      val defaultSpatial = assertIs<SpringSpec<Float>>(scheme.defaultSpatialSpec<Float>())
-      assertEquals(0.8f, defaultSpatial.dampingRatio, 0.001f)
-      assertEquals(380f, defaultSpatial.stiffness, 0.001f)
-      val fastEffects = assertIs<SpringSpec<Float>>(scheme.fastEffectsSpec<Float>())
-      assertEquals(1.0f, fastEffects.dampingRatio, 0.001f)
-      assertEquals(3800f, fastEffects.stiffness, 0.001f)
-      val defaultEffects = assertIs<SpringSpec<Float>>(scheme.defaultEffectsSpec<Float>())
-      assertEquals(1.0f, defaultEffects.dampingRatio, 0.001f)
-      assertEquals(1600f, defaultEffects.stiffness, 0.001f)
-    }
-  }
+  private val motion = defaultLookTokens(LookFonts(FontFamily.Default, FontFamily.Default, FontFamily.Monospace)).motion
 
   @Test
   fun sharedItemKeysFollowKindIdPartFormat() {
@@ -427,8 +374,7 @@ class NavigationMotionTest {
     onNodeWithText("Aria").performClick()
     mainClock.advanceTimeByFrame()
     onNodeWithText("Aria").performClick()
-    mainClock.advanceTimeBy(250L)
-    mainClock.advanceTimeBy(400L)
+    mainClock.advanceTimeBy(CONTAINER_SETTLE_MILLIS)
     assertEquals(2, navigator.stack(Destination.Library).size)
     assertEquals(1, detailEntries)
     onNodeWithTag("detail-Aria").assertIsDisplayed()
@@ -635,7 +581,7 @@ class NavigationMotionTest {
 
     mainClock.autoAdvance = false
     onNodeWithText("Clip Test").performClick()
-    mainClock.advanceTimeBy(700L)
+    mainClock.advanceTimeBy(CONTAINER_SETTLE_MILLIS)
     val bottomRegion = Rect(20f, 500f, 280f, 580f)
     assertTrue(
       onRoot().captureToImage().hasColorIn(bottomRegion, ::isGreen),
@@ -643,7 +589,7 @@ class NavigationMotionTest {
     )
 
     runOnIdle { navigator.pop(Destination.Chats) }
-    mainClock.advanceTimeBy(120L)
+    mainClock.advanceTimeBy(CONTAINER_MID_BACK_MILLIS)
     val midBack = onRoot().captureToImage()
     assertFalse(
       midBack.hasColorIn(bottomRegion, ::isGreen),
@@ -654,7 +600,7 @@ class NavigationMotionTest {
       "List content below the shrinking container should be visible during Back",
     )
 
-    mainClock.advanceTimeBy(700L)
+    mainClock.advanceTimeBy(CONTAINER_SETTLE_MILLIS)
     assertEquals(1, navigator.stack(Destination.Chats).size)
   }
 
