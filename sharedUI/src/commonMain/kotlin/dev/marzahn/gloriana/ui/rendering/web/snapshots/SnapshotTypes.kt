@@ -64,6 +64,8 @@ data class SnapshotLinkRect(
     xPx in leftPx..rightPx && yPx in topPx..bottomPx
 }
 
+data class SummaryRow(val id: String, val open: Boolean, val bounds: androidx.compose.ui.geometry.Rect, val row: Int)
+
 class SnapshotBitmap(
   val image: ImageBitmap,
   val widthPx: Int,
@@ -71,6 +73,8 @@ class SnapshotBitmap(
   val contentHeightPx: Int,
   val offsetYPx: Int = 0,
   val links: List<SnapshotLinkRect> = emptyList(),
+  val summaries: List<SummaryRow> = emptyList(),
+  val probeLimitReached: Boolean = false,
 ) {
   init {
     require(widthPx > 0) { "widthPx must be positive" }

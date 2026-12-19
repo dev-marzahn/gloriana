@@ -17,6 +17,8 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.click
@@ -26,9 +28,9 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performMouseInput
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.pressKey
-import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.dp
 import dev.marzahn.gloriana.logic.debug.RenderingFixtures
@@ -569,7 +571,7 @@ class DesktopLiveWebViewHostJcefTest {
                 style = GlorianaTheme.type.message,
                 color = GlorianaTheme.colors.text,
                 modifier = Modifier.testTag(tag),
-                contentModifier = Modifier.onSizeChanged { height.value = it.height },
+                contentModifier = Modifier.testTag("section-page").onSizeChanged { height.value = it.height },
                 renderer = snapshotRenderer,
                 cache = cache,
                 liveCoordinator = coordinator,
@@ -586,7 +588,7 @@ class DesktopLiveWebViewHostJcefTest {
     try {
       val snapshotHeight = awaitSignal { drawn.first { it > 0 } }
       awaitSignal { height.first { it == snapshotHeight } }
-      toggleSection()
+      onNodeWithTag("section-page").performSemanticsAction(SemanticsActions.OnClick)
       awaitSignal { liveState.first { it is LiveWebState.Active } }
       awaitSignal { height.first { it == snapshotHeight } }
 

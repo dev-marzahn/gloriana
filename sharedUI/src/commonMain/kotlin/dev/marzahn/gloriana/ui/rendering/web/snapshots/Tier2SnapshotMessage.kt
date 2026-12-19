@@ -2,7 +2,6 @@ package dev.marzahn.gloriana.ui.rendering.web.snapshots
 
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.snap
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -30,7 +29,6 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
@@ -39,7 +37,9 @@ import androidx.compose.ui.unit.sp
 import dev.marzahn.gloriana.ui.components.ButtonKind
 import dev.marzahn.gloriana.ui.components.ButtonSize
 import dev.marzahn.gloriana.ui.components.GlorianaButton
-import dev.marzahn.gloriana.ui.rendering.blocks.applyBlockStates
+import dev.marzahn.gloriana.ui.rendering.blocks.indexWebDetails
+import dev.marzahn.gloriana.ui.rendering.web.live.LiveSections
+import dev.marzahn.gloriana.ui.resources.details_summary
 import dev.marzahn.gloriana.ui.rendering.blocks.rememberLocalBlockStates
 import dev.marzahn.gloriana.ui.rendering.links.LocalMessageLinkTap
 import dev.marzahn.gloriana.ui.rendering.pipeline.RenderedMessage
@@ -201,6 +201,13 @@ private fun rememberSnapshotUiState(
   return state
 }
 
+private fun SnapshotUiState.activationStage(requested: Boolean, status: WebScriptStatus) = when {
+  this is SnapshotUiState.Loading -> LiveActivationStage.Loading
+  this is SnapshotUiState.Ready && requested -> LiveActivationStage.ReadyWithScripts
+  this is SnapshotUiState.Ready && status == WebScriptStatus.AskToRun -> LiveActivationStage.WaitingForAllowance
+  else -> LiveActivationStage.BlockedOrFailed
+}
+
 @Composable
 private fun SnapshotContent(
   rendered: RenderedMessage.Rendered,
@@ -220,9 +227,13 @@ private fun SnapshotContent(
 ) {
   val token = remember(liveOwnerKey) { LiveWebToken(liveOwnerKey) }
   val scriptStatus = display.javaScript.scriptStatus(hasScript)
-  val effectiveTree = remember(rendered.tree, display.blockStates) {
-    applyBlockStates(rendered.tree, display.blockStates)
-  }
+  val activeToken by liveCoordinator.activeToken.collectAsState()
+  val isLive = activeToken === token && liveHost.isSupported
+  val fallback = stringResource(Res.string.details_summary)
+  val details = remember(rendered.tree, fallback) { indexWebDetails(rendered.tree, fallback) }
+  val sections = remember(details, display.blockStates) { LiveSections(details, display.blockStates) }
+  val snapshotChoices = if (isLive) null else sections.choices
+  val effectiveTree = remember(details, snapshotChoices, environment) { sections.tree }
   val effectiveHtmlHash = remember(rendered.htmlHash, effectiveTree) {
     if (effectiveTree === rendered.tree) rendered.htmlHash else sha256Hex(effectiveTree.html)
   }
@@ -236,19 +247,8 @@ private fun SnapshotContent(
     }
   }
   val state = rememberSnapshotUiState(key, environment, memoizedPage::get, renderer, cache)
-  val activationStage = when {
-    state is SnapshotUiState.Loading -> LiveActivationStage.Loading
-    state is SnapshotUiState.Ready && key.javaScriptRequested -> LiveActivationStage.ReadyWithScripts
-    state is SnapshotUiState.Ready && scriptStatus == WebScriptStatus.AskToRun ->
-      LiveActivationStage.WaitingForAllowance
-    else -> LiveActivationStage.BlockedOrFailed
-  }
   val onRunScripts = rememberRunScriptsAndGoLive(
-    token = token,
-    stage = activationStage,
-    liveCoordinator = liveCoordinator,
-    liveHost = liveHost,
-    onRunScripts = display.onRunScripts,
+    token, state.activationStage(jsRequested, scriptStatus), liveCoordinator, liveHost, display.onRunScripts,
   )
   val liveWiring = LiveWebSessionWiring(token, liveCoordinator, liveHost, onRunScripts)
   when (state) {
@@ -269,6 +269,8 @@ private fun SnapshotContent(
       renderer = renderer,
       cache = cache,
       live = liveWiring,
+      isLive = isLive,
+      sections = sections,
       modifier = modifier,
       contentModifier = contentModifier,
     )
@@ -289,41 +291,31 @@ private fun ReadyWebMessage(
   renderer: SnapshotRenderer,
   cache: SnapshotCache,
   live: LiveWebSessionWiring,
+  isLive: Boolean,
+  sections: LiveSections,
   modifier: Modifier = Modifier,
   contentModifier: Modifier = Modifier,
 ) {
   val onLinkTap = LocalMessageLinkTap.current
-  val activeToken by live.coordinator.activeToken.collectAsState()
-  val isLive = activeToken === live.token && live.host.isSupported
   var liveState by remember(key, environment, isLive) { mutableStateOf<LiveWebState>(LiveWebState.Loading) }
   LaunchedEffect(isLive, key.javaScriptRequested, liveState) {
     if (isLive && !key.javaScriptRequested && (liveState as? LiveWebState.Active)?.javaScriptRunning == true) {
       live.coordinator.deactivate(live.token)
     }
   }
-  val liveRequest = rememberLiveWebRequest(isLive, key, environment, buildPage)
+  val liveRequest = rememberLiveWebRequest(isLive, key, environment, buildPage, sections)
   val reduced = GlorianaTheme.reducedMotion
   val livePageShown = isLive && liveState is LiveWebState.Active
   val javaScriptRunning = (liveState as? LiveWebState.Active)?.javaScriptRunning == true
-  val tapModifier = snapshotTapModifier(
-    bitmap = bitmap,
-    isLive = isLive,
-    liveSupported = live.host.isSupported,
-    onLinkTap = onLinkTap,
-    onGoLive = { live.coordinator.activate(live.token) },
+  val actions = if (isLive) null else SnapshotActions(
+    sections, onLinkTap,
+    goLive = if (live.host.isSupported) ({ live.coordinator.activate(live.token) }) else null,
   )
 
   Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(GlorianaTheme.spacing.s6)) {
-    Box(Modifier.fillMaxWidth().then(contentModifier).then(tapModifier)) {
+    Box(Modifier.fillMaxWidth().then(contentModifier).snapshotActivation(actions)) {
       if (!livePageShown) {
-        SnapshotPicture(
-          key = key,
-          bitmap = bitmap,
-          environment = environment,
-          buildPage = buildPage,
-          renderer = renderer,
-          cache = cache,
-        )
+        SnapshotPicture(key, bitmap, environment, buildPage, renderer, cache, actions)
       }
       LiveOverlaySlot(
         visible = isLive && liveRequest != null,
@@ -380,6 +372,7 @@ private fun SnapshotPicture(
   buildPage: suspend () -> WebPage,
   renderer: SnapshotRenderer,
   cache: SnapshotCache,
+  actions: SnapshotActions?,
   modifier: Modifier = Modifier,
 ) {
   val density = LocalDensity.current
@@ -391,6 +384,7 @@ private fun SnapshotPicture(
       environment = environment,
       contentHeightPx = bitmap.contentHeightPx,
       initialTile0 = bitmap,
+      actions = actions,
       buildPage = buildPage,
       renderer = renderer,
       cache = cache,
@@ -398,10 +392,8 @@ private fun SnapshotPicture(
     )
   } else {
     val heightDp = with(density) { bitmap.heightPx.toDp() }
-    Image(
-      bitmap = bitmap.image,
-      contentDescription = null,
-      contentScale = ContentScale.FillWidth,
+    SnapshotTile(
+      bitmap, actions,
       modifier = modifier
         .fillMaxWidth()
         .height(heightDp)

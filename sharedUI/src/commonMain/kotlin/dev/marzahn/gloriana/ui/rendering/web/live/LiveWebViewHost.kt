@@ -15,6 +15,7 @@ data class LiveWebRequest(
   val page: WebPage,
   val environment: SnapshotEnvironment,
   val javaScriptRequested: Boolean,
+  val sections: SectionInput? = null,
 )
 
 sealed interface LiveWebState {

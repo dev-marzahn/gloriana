@@ -97,6 +97,7 @@ class DesktopLiveWebViewHost(
     val focusRequester = remember { FocusRequester() }
     val session = remember(request) { DesktopLiveSession() }
     val activeRenderer = session.renderer
+    val taps = request.rememberSectionTaps(activeRenderer) { evaluateString(it) }
     val frame = session.frame
     val pageHeightPx = frame?.height ?: liveHeightPx(initialHeightPx, request.environment.widthPx)
 
@@ -114,9 +115,9 @@ class DesktopLiveWebViewHost(
         .height(with(LocalDensity.current) { pageHeightPx.toDp() })
         .focusRequester(focusRequester)
         .onFocusChanged { state -> activeRenderer?.browser?.setFocus(state.isFocused) }
+        .onKeyEvent { event -> forwardDesktopKeyEvent(activeRenderer, event, taps) }
         .focusable()
-        .desktopLivePointerInput(activeRenderer, request.environment.density, focusRequester)
-        .onKeyEvent { event -> forwardDesktopKeyEvent(activeRenderer, event) },
+        .desktopLivePointerInput(activeRenderer, request.environment.density, focusRequester, taps),
     ) {
       frame?.let { current ->
         Image(
@@ -253,9 +254,10 @@ private fun Modifier.desktopLivePointerInput(
   renderer: DesktopWebRenderer?,
   density: Float,
   focusRequester: FocusRequester,
+  taps: SectionTaps?,
 ): Modifier {
   if (renderer == null) return this
-  return pointerInput(renderer, density) {
+  return pointerInput(renderer, density, taps) {
     var primaryDown = false
     val wheelAccumulator = WheelDeltaAccumulator()
     awaitPointerEventScope {
@@ -263,6 +265,12 @@ private fun Modifier.desktopLivePointerInput(
         val event = awaitPointerEvent()
         val change = event.changes.firstOrNull()
         if (!event.buttons.isSecondaryPressed && change != null) {
+          when (event.type) {
+            PointerEventType.Press -> taps?.start(change.position, change.uptimeMillis)
+            PointerEventType.Release -> taps?.finish(change.position, change.uptimeMillis)
+            PointerEventType.Move -> taps?.move(change.position)
+            else -> taps?.cancel()
+          }
           val x = (change.position.x / density).roundToInt().coerceAtLeast(0)
           val y = (change.position.y / density).roundToInt().coerceAtLeast(0)
           primaryDown = if (event.type == PointerEventType.Scroll) {
@@ -376,11 +384,14 @@ private fun syntheticMouseEvent(
   button: Int,
 ): MouseEvent = MouseEvent(SyntheticAwtComponent, id, uptimeMillis, modifiers, x, y, clickCount, false, button)
 
-private fun forwardDesktopKeyEvent(renderer: DesktopWebRenderer?, event: KeyEvent): Boolean {
+private fun forwardDesktopKeyEvent(renderer: DesktopWebRenderer?, event: KeyEvent, taps: SectionTaps?): Boolean {
   val nativeEvent = event.nativeKeyEvent as? AwtKeyEvent
   val isNavigationEscape = event.key == Key.Tab || event.key == Key.Escape
   val handled = nativeEvent != null && renderer != null && !isNavigationEscape
   if (handled) {
+    val enter = nativeEvent.keyCode == AwtKeyEvent.VK_ENTER && nativeEvent.id == AwtKeyEvent.KEY_PRESSED
+    val space = nativeEvent.keyCode == AwtKeyEvent.VK_SPACE && nativeEvent.id == AwtKeyEvent.KEY_RELEASED
+    if (enter || space) taps?.activateFocused()
     renderer.browser.sendKeyEvent(nativeEvent)
   }
   return handled

@@ -103,14 +103,20 @@ internal fun rememberLiveWebRequest(
   key: SnapshotKey,
   environment: SnapshotEnvironment,
   buildPage: suspend () -> WebPage,
+  sections: LiveSections,
 ): LiveWebRequest? {
   val latestBuildPage by rememberUpdatedState(buildPage)
+  val latestSections = rememberUpdatedState(sections)
+  val input = remember(isLive, key, environment) {
+    if (isLive && sections.hasSections) SectionInput(latestSections) else null
+  }
   val liveRequest by produceState<LiveWebRequest?>(null, isLive, key, environment) {
     value = if (isLive) {
       LiveWebRequest(
         page = latestBuildPage(),
         environment = environment,
         javaScriptRequested = key.javaScriptRequested,
+        sections = input,
       )
     } else {
       null

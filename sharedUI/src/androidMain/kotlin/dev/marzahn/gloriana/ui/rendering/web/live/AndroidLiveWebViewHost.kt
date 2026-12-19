@@ -2,8 +2,14 @@ package dev.marzahn.gloriana.ui.rendering.web.live
 
 import android.content.Context
 import android.graphics.Color
+import android.graphics.Rect
+import android.os.Bundle
+import android.view.KeyEvent
+import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
+import android.view.accessibility.AccessibilityNodeInfo
+import android.view.accessibility.AccessibilityNodeProvider
 import android.webkit.WebView
 import android.widget.FrameLayout
 import androidx.compose.foundation.layout.height
@@ -16,10 +22,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.viewinterop.AndroidView
 import dev.marzahn.gloriana.ui.rendering.web.AndroidWebRenderer
 import dev.marzahn.gloriana.ui.rendering.web.WebRendererPool
+import dev.marzahn.gloriana.ui.rendering.web.snapshots.PageReader
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -75,10 +83,16 @@ class AndroidLiveWebViewHost(
       )
     }
 
+    val renderer = activeRenderer
+    val reader = remember(renderer) { renderer?.let { PageReader(it.webView) } }
+    val taps = request.rememberSectionTaps(reader) { read(it) }
     AndroidView(
       factory = { context -> PageHeightFrame(context) },
       modifier = modifier.height(with(LocalDensity.current) { pageHeightPx.toDp() }),
-      update = { container -> attachWebView(container, activeRenderer?.webView, followPageHeight) },
+      update = { container ->
+        container.taps = taps
+        attachWebView(container, renderer?.webView, followPageHeight)
+      },
       onRelease = { container -> detachAll(container, followPageHeight) },
     )
   }
@@ -124,8 +138,65 @@ class AndroidLiveWebViewHost(
   }
 }
 
+internal class SectionWebView(context: Context) : WebView(context) {
+  override fun getAccessibilityNodeProvider(): AccessibilityNodeProvider? {
+    val provider = super.getAccessibilityNodeProvider()
+    val frame = parent as? PageHeightFrame
+    if (provider == null || frame?.taps == null) return provider
+    return object : AccessibilityNodeProvider() {
+      override fun createAccessibilityNodeInfo(id: Int) = provider.createAccessibilityNodeInfo(id)
+      override fun findFocus(focus: Int) = provider.findFocus(focus)
+      override fun findAccessibilityNodeInfosByText(text: String, id: Int) =
+        provider.findAccessibilityNodeInfosByText(text, id)
+
+      override fun addExtraDataToAccessibilityNodeInfo(
+        id: Int, info: AccessibilityNodeInfo, key: String, args: Bundle?,
+      ) = provider.addExtraDataToAccessibilityNodeInfo(id, info, key, args)
+
+      override fun performAction(id: Int, action: Int, args: Bundle?): Boolean {
+        fun dispatch() = provider.performAction(id, action, args)
+        val taps = frame.taps
+        val center = if (action == AccessibilityNodeInfo.ACTION_CLICK) clickCenter(id) else null
+        return if (taps != null && center != null) taps.activateAt(center, ::dispatch) else dispatch()
+      }
+
+      private fun clickCenter(id: Int): Offset? {
+        val bounds = Rect()
+        provider.createAccessibilityNodeInfo(id)?.getBoundsInScreen(bounds)
+        if (bounds.isEmpty) return null
+        val origin = IntArray(2)
+        getLocationOnScreen(origin)
+        return Offset(bounds.exactCenterX() - origin[0], bounds.exactCenterY() - origin[1])
+      }
+    }
+  }
+}
+
 private class PageHeightFrame(context: Context) : FrameLayout(context) {
   private var sizing: LivePageHeight? = null
+  var taps: SectionTaps? = null
+
+  override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+    val activates = when (event.keyCode) {
+      KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER, KeyEvent.KEYCODE_DPAD_CENTER ->
+        event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0
+      KeyEvent.KEYCODE_SPACE -> event.action == KeyEvent.ACTION_UP && !event.isCanceled
+      else -> false
+    }
+    if (activates) taps?.activateFocused()
+    return super.dispatchKeyEvent(event)
+  }
+
+  override fun dispatchTouchEvent(event: MotionEvent): Boolean {
+    val position = Offset(event.x, event.y)
+    when (event.actionMasked) {
+      MotionEvent.ACTION_DOWN -> taps?.start(position, event.eventTime)
+      MotionEvent.ACTION_MOVE -> taps?.move(position)
+      MotionEvent.ACTION_UP -> taps?.finish(position, event.eventTime)
+      else -> taps?.cancel()
+    }
+    return super.dispatchTouchEvent(event)
+  }
 
   override fun onViewRemoved(child: View) {
     sizing = null

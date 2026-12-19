@@ -1,0 +1,158 @@
+package dev.marzahn.gloriana.ui.rendering.web.live
+
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.platform.LocalViewConfiguration
+import dev.marzahn.gloriana.ui.rendering.blocks.BlockStates
+import dev.marzahn.gloriana.ui.rendering.blocks.DETAIL_KEY
+import dev.marzahn.gloriana.ui.rendering.blocks.WebDetails
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.async
+import kotlinx.coroutines.launch
+
+internal class LiveSections(details: WebDetails, states: BlockStates) {
+  val choices = details.choices(states)
+  val tree by lazy { details.withChoices(choices) }
+  private val kinds = details.kinds
+  private val toggleDisplayed = states::toggleDisplayed
+  val hasSections = kinds.isNotEmpty()
+
+  fun label(id: String): String? = kinds[id]?.summary
+
+  fun toggle(id: String, open: Boolean): Boolean {
+    val kind = kinds[id] ?: return false
+    toggleDisplayed(kind, open)
+    return true
+  }
+}
+
+class SectionInput internal constructor(internal val latest: State<LiveSections>) {
+  internal val initial = latest.value.choices
+}
+
+@Composable
+internal fun <R : Any> LiveWebRequest.rememberSectionTaps(
+  renderer: R?,
+  evaluate: suspend R.(String) -> String?,
+): SectionTaps? {
+  val input = sections
+  if (renderer == null || input == null) return null
+  val current by input.latest
+  val density = environment.density
+  val config = LocalViewConfiguration.current
+  val scope = rememberCoroutineScope()
+  val taps = remember(renderer, density, config, input) {
+    SectionTaps(
+      scope, density, config.touchSlop, config.longPressTimeoutMillis,
+      evaluate = { renderer.evaluate(it) },
+      repeatChoice = { id, open -> current.toggle(id, open) && current.choices[id] == !open },
+    )
+  }
+  LaunchedEffect(taps) {
+    var previous = input.initial
+    snapshotFlow { current.choices }.collect { choices ->
+      val changes = choices.filter { (id, open) -> previous[id] != open }
+      if (changes.isNotEmpty()) taps.applyChoices(changes)
+      previous = choices
+    }
+  }
+  return taps
+}
+
+internal class SectionTaps(
+  private val scope: CoroutineScope,
+  private val density: Float,
+  private val slop: Float,
+  private val timeout: Long,
+  private val evaluate: suspend (String) -> String?,
+  private val repeatChoice: (String, Boolean) -> Boolean,
+) {
+  private var down = Offset.Zero
+  private var started = 0L
+  private var hit: Deferred<String?>? = null
+  private var lastTap: Pair<String, Boolean>? = null
+
+  fun start(position: Offset, time: Long) {
+    cancel()
+    down = position
+    started = time
+    hit = sampleAt(position)
+  }
+
+  fun activateFocused() = commit(sample("document.activeElement"))
+
+  fun activateAt(position: Offset, dispatch: () -> Boolean): Boolean {
+    val pending = sampleAt(position)
+    val handled = dispatch()
+    if (handled) commit(pending, skipNativeToggle = false) else pending.cancel()
+    return handled
+  }
+
+  private fun sampleAt(position: Offset) =
+    sample("document.elementFromPoint(${position.x / density},${position.y / density})")
+
+  private fun sample(node: String): Deferred<String?> {
+    val expression = """
+      (() => {
+        const node = $node;
+        if (!node || node.closest('a[href],button,input,select,textarea')) return '';
+        const row = node.closest('details[$DETAIL_KEY]>summary:first-of-type');
+        if (!row) return '';
+        const d = row.parentElement;
+        document.querySelectorAll('details[data-gloriana-tapped]').forEach(x => x.removeAttribute('data-gloriana-tapped'));
+        d.setAttribute('data-gloriana-tapped', '');
+        return (d.open ? '1' : '0') + d.getAttribute('$DETAIL_KEY');
+      })()
+    """
+    return scope.async(start = CoroutineStart.UNDISPATCHED) { evaluate(expression) }
+  }
+
+  fun move(position: Offset) {
+    if ((position - down).getDistance() > slop) cancel()
+  }
+
+  fun cancel() {
+    hit?.cancel()
+    hit = null
+  }
+
+  fun finish(position: Offset, time: Long) {
+    move(position)
+    val pending = hit ?: return
+    hit = null
+    if (time - started >= timeout) {
+      pending.cancel()
+      return
+    }
+    commit(pending)
+  }
+
+  private fun commit(pending: Deferred<String?>, skipNativeToggle: Boolean = true) {
+    scope.launch {
+      val value = pending.await() ?: return@launch
+      if (value.startsWith('1') || value.startsWith('0')) {
+        val id = value.drop(1)
+        val open = value.startsWith('1')
+        lastTap = if (skipNativeToggle) id to !open else null
+        if (repeatChoice(id, open)) applyChoices(mapOf(id to !open))
+      }
+    }
+  }
+
+  suspend fun applyChoices(changes: Map<String, Boolean>) {
+    val updates = changes.entries.joinToString("\n") { (id, open) ->
+      val skipNativeToggle = if (lastTap == id to open) ":not([data-gloriana-tapped])" else ""
+      "document.querySelectorAll('details[$DETAIL_KEY=\"$id\"]$skipNativeToggle').forEach(d => d.open = $open);"
+    }
+    lastTap = null
+    evaluate("(() => { $updates })()")
+  }
+}

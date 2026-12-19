@@ -89,9 +89,17 @@ class AndroidLiveChatListDeviceTest {
     assertTrue(coordinator.activeToken.value == null)
 
     runBlocking(Dispatchers.Main) { list.scrollToItem(index = 0) }
-    message.awaitView { it == null }
+    message.awaitExpandedSnapshot(baseline)
+    val summaryOffset = compose.runOnIdle {
+      val item = list.layoutInfo.visibleItemsInfo.first { it.index == 0 }
+      item.size - list.layoutInfo.viewportSize.height
+    }
+    runBlocking(Dispatchers.Main) { list.scrollToItem(index = 0, scrollOffset = summaryOffset) }
+    compose.runOnIdle { assertTrue(list.firstVisibleItemScrollOffset == summaryOffset) }
+    message.tapSummary()
+    runBlocking(Dispatchers.Main) { list.scrollToItem(index = 0) }
     message.awaitHeight { it == baseline }
-    message.assertReturnedSnapshot()
+    message.assertReturnedSnapshot(baseline)
   }
 
   @Test

@@ -25,6 +25,34 @@ import kotlin.math.ceil
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 
+internal class PageReader(private val view: WebView) {
+  private val enabled = view.settings.javaScriptEnabled
+  private var pending = 0
+
+  @SuppressLint("SetJavaScriptEnabled")
+  suspend fun read(script: String): String? {
+    if (!enabled && pending == 0) view.settings.javaScriptEnabled = true
+    pending++
+    val raw = try {
+      withTimeoutOrNull(VISUAL_STATE_TIMEOUT) {
+        suspendCancellableCoroutine<String?> { continuation ->
+          view.evaluateJavascript(script) { value ->
+            if (continuation.isActive) continuation.resume(value)
+          }
+        }
+      }
+    } finally {
+      pending--
+      if (!enabled && pending == 0) view.settings.javaScriptEnabled = false
+    }
+    return try {
+      raw?.let { JSONTokener(it).nextValue() as? String }
+    } catch (_: JSONException) {
+      null
+    }
+  }
+}
+
 private const val INITIAL_LAYOUT_HEIGHT_PX = 1
 private val SNAPSHOT_LOAD_TIMEOUT: Duration = 10.seconds
 private val VISUAL_STATE_TIMEOUT: Duration = 2.seconds
@@ -87,7 +115,8 @@ class AndroidSnapshotRenderer(
     val canvas = Canvas(bitmap)
     canvas.translate(0f, -webView.scrollY.toFloat())
     webView.draw(canvas)
-    val links = collectLinkRects(webView, request.environment.density)
+    val raw = PageReader(webView).read(SnapshotLinkRects.EXTRACT_LINKS_SCRIPT)
+    val targets = SnapshotLinkRects.parseLines(raw, request.environment.density)
 
     SnapshotResult.Ready(
       SnapshotBitmap(
@@ -96,7 +125,9 @@ class AndroidSnapshotRenderer(
         heightPx = snapshotHeightPx,
         contentHeightPx = contentHeightPx,
         offsetYPx = request.offsetYPx,
-        links = links,
+        links = targets.links,
+        summaries = targets.summaries,
+        probeLimitReached = targets.probeLimitReached,
       ),
     )
   }
@@ -114,39 +145,6 @@ class AndroidSnapshotRenderer(
     val heightSpec = View.MeasureSpec.makeMeasureSpec(heightPx, View.MeasureSpec.EXACTLY)
     webView.measure(widthSpec, heightSpec)
     webView.layout(0, 0, widthPx, heightPx)
-  }
-
-  private suspend fun collectLinkRects(webView: WebView, density: Float): List<SnapshotLinkRect> {
-    val raw = evaluateWithTemporaryJs(webView, SnapshotLinkRects.EXTRACT_LINKS_SCRIPT)
-    val decoded = decodeAndroidJsString(raw)
-    return SnapshotLinkRects.parseLines(decoded, density)
-  }
-
-  @SuppressLint("SetJavaScriptEnabled")
-  private suspend fun evaluateWithTemporaryJs(webView: WebView, script: String): String? {
-    val previousJs = webView.settings.javaScriptEnabled
-    return try {
-      if (!previousJs) webView.settings.javaScriptEnabled = true
-      withTimeoutOrNull(VISUAL_STATE_TIMEOUT) {
-        suspendCancellableCoroutine<String?> { continuation ->
-          webView.evaluateJavascript(script) { value ->
-            if (continuation.isActive) continuation.resume(value)
-          }
-        }
-      }
-    } finally {
-      if (!previousJs) webView.settings.javaScriptEnabled = false
-    }
-  }
-
-  private fun decodeAndroidJsString(raw: String?): String? = if (raw.isNullOrBlank() || raw == "null") {
-    null
-  } else {
-    try {
-      JSONTokener(raw).nextValue() as? String
-    } catch (_: JSONException) {
-      null
-    }
   }
 
   private suspend fun awaitVisualState(webView: WebView) {

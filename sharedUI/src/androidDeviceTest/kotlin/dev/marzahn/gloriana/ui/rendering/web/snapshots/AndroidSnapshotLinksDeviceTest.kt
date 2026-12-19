@@ -28,6 +28,42 @@ class AndroidSnapshotLinksDeviceTest {
     val markup = """<style>.b{display:grid;}</style><div class="b">""" +
       """<a href="$targetUrl" style="display:block;width:200px;height:60px;">Buy ticket</a>""" +
       """<div style="height:120px;">Plain area</div></div>"""
+    val bitmap = render(markup)
+    val rect = assertNotNull(bitmap.links.firstOrNull { it.url == targetUrl })
+    assertEquals(
+      targetUrl,
+      bitmap.linkAt((rect.leftPx + rect.rightPx) / 2f, (rect.topPx + rect.bottomPx) / 2f),
+    )
+    assertNull(bitmap.linkAt(bitmap.widthPx - EDGE_INSET_PX, bitmap.heightPx - EDGE_INSET_PX))
+  }
+
+  @Test
+  fun onlyThePaintedSummaryIsHittableUnderAClippedRowAndOverACoveredRow() = runBlocking {
+    fun row(label: String) = "<details data-gloriana-section='$label'><summary>$label</summary></details>"
+    val bitmap = render(
+      "<style>summary{display:block;height:48px}</style>" +
+        "<div style='overflow:hidden;height:0'>${row("Status")}</div>" +
+        "<div style='position:absolute;width:100%'>${row("Hidden")}</div>" +
+        "<div style='position:relative;background:white'>${row("Notebook")}</div>",
+    )
+    assertEquals(listOf("Notebook"), bitmap.summaries.map { it.id })
+  }
+
+  @Test
+  fun aDenseGridReportsTruncationAndKeepsEarlierTargets() = runBlocking {
+    val grid = (1..130).joinToString("") {
+      "<i style='position:absolute;left:${it}px;top:${it}px;width:1px;height:1px'></i>"
+    }
+    val bitmap = render(
+      "<style>summary{display:block;height:180px;position:relative}</style>" +
+        "<a href='https://example.org'>Link</a>" +
+        "<details data-gloriana-section='status'><summary>Status$grid</summary></details>",
+    )
+    assertEquals(true, bitmap.probeLimitReached)
+    assertEquals("https://example.org/", bitmap.links.first().url)
+  }
+
+  private suspend fun render(markup: String): SnapshotBitmap {
     val density = InstrumentationRegistry.getInstrumentation().targetContext.resources.displayMetrics.density
     val rendered = assertIs<RenderedMessage.Rendered>(MessagePipeline.renderStandalone(markup))
     val environment = SnapshotEnvironment(
@@ -39,18 +75,13 @@ class AndroidSnapshotLinksDeviceTest {
     )
     val page = WebDocument.build(rendered.tree, SnapshotDocument.baseStylesheet(environment, TEXT_COLOR_ARGB))
 
+    lateinit var bitmap: SnapshotBitmap
     withLiveWebViewEnvironment { env ->
       val snapshotRenderer = AndroidSnapshotRenderer(env.pool)
-      val bitmap = assertIs<SnapshotResult.Ready>(
+      bitmap = assertIs<SnapshotResult.Ready>(
         snapshotRenderer.render(SnapshotRequest(page = page, environment = environment, javaScriptRequested = false)),
       ).bitmap
-
-      val rect = assertNotNull(bitmap.links.firstOrNull { it.url == targetUrl })
-      assertEquals(
-        targetUrl,
-        bitmap.linkAt((rect.leftPx + rect.rightPx) / 2f, (rect.topPx + rect.bottomPx) / 2f),
-      )
-      assertNull(bitmap.linkAt(bitmap.widthPx - EDGE_INSET_PX, bitmap.heightPx - EDGE_INSET_PX))
     }
+    return bitmap
   }
 }

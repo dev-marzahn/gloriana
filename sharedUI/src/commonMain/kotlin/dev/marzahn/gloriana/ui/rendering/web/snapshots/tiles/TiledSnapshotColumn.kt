@@ -1,6 +1,5 @@
 package dev.marzahn.gloriana.ui.rendering.web.snapshots.tiles
 
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -16,13 +15,13 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import dev.marzahn.gloriana.ui.rendering.web.document.WebPage
+import dev.marzahn.gloriana.ui.rendering.web.snapshots.SnapshotActions
 import dev.marzahn.gloriana.ui.rendering.web.snapshots.SnapshotBitmap
 import dev.marzahn.gloriana.ui.rendering.web.snapshots.SnapshotCache
 import dev.marzahn.gloriana.ui.rendering.web.snapshots.SnapshotEnvironment
@@ -30,6 +29,7 @@ import dev.marzahn.gloriana.ui.rendering.web.snapshots.SnapshotKey
 import dev.marzahn.gloriana.ui.rendering.web.snapshots.SnapshotRenderer
 import dev.marzahn.gloriana.ui.rendering.web.snapshots.SnapshotRequest
 import dev.marzahn.gloriana.ui.rendering.web.snapshots.SnapshotResult
+import dev.marzahn.gloriana.ui.rendering.web.snapshots.SnapshotTile
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 
 @Composable
@@ -40,6 +40,7 @@ internal fun TiledSnapshotColumn(
   environment: SnapshotEnvironment,
   contentHeightPx: Int,
   initialTile0: SnapshotBitmap,
+  actions: SnapshotActions?,
   buildPage: suspend () -> WebPage,
   renderer: SnapshotRenderer,
   cache: SnapshotCache,
@@ -91,7 +92,7 @@ internal fun TiledSnapshotColumn(
       },
   ) {
     for (slice in slices) {
-      TileSlot(slice = slice, bitmap = loadedTiles[slice.index])
+      TileSlot(slice, loadedTiles[slice.index], actions)
     }
   }
 }
@@ -100,13 +101,12 @@ internal fun TiledSnapshotColumn(
 private fun TileSlot(
   slice: TileSlice,
   bitmap: SnapshotBitmap?,
+  actions: SnapshotActions?,
 ) {
   val tileHeightDp = with(LocalDensity.current) { slice.heightPx.toDp() }
   if (bitmap != null) {
-    Image(
-      bitmap = bitmap.image,
-      contentDescription = null,
-      contentScale = ContentScale.FillWidth,
+    SnapshotTile(
+      bitmap, actions,
       modifier = Modifier
         .fillMaxWidth()
         .height(tileHeightDp)

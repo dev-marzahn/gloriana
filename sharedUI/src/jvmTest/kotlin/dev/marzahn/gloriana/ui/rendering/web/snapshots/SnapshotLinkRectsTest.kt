@@ -59,10 +59,10 @@ class SnapshotLinkRectsTest {
       "10\t10\t10\t20\thttps://example.org/zero",
     ).joinToString("\n")
 
-    val rects = SnapshotLinkRects.parseLines(raw, density = 2f)
-    assertEquals(listOf(SnapshotLinkRect(sampleUrl, 20f, 40f, 220f, 100f)), rects)
-    assertEquals(emptyList(), SnapshotLinkRects.parseLines(null, density = 2f))
-    assertEquals(emptyList(), SnapshotLinkRects.parseLines("", density = 2f))
+    val targets = SnapshotLinkRects.parseLines(raw, density = 2f)
+    assertEquals(listOf(SnapshotLinkRect(sampleUrl, 20f, 40f, 220f, 100f)), targets.links)
+    assertEquals(emptyList(), SnapshotLinkRects.parseLines(null, density = 2f).links)
+    assertEquals(emptyList(), SnapshotLinkRects.parseLines("", density = 2f).links)
   }
 
   @HeavyUi
