@@ -72,6 +72,7 @@ internal class PushTransitions(
   private val reducedMotion: Boolean,
 ) {
   private val ltr = direction == LayoutDirection.Ltr
+  @Suppress("RawAnimationDuration")
   private val linearSlide: FiniteAnimationSpec<IntOffset> = tween(SCRUB_DURATION_MILLIS, easing = LinearEasing)
 
   fun forward(): ContentTransform = if (reducedMotion) {

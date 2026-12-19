@@ -128,6 +128,9 @@ class HardcodedUiTextTest {
   fun passesATextCallOnAReceiver() = assertPasses("send(Frame.Text(\"ping\"))")
 
   @Test
+  fun passesATextMethodOnAVariable() = assertPasses("scope.Text(\"Hi\")")
+
+  @Test
   fun passesANamedTextOfANodeFinder() = assertPasses("onNodeWithText(text = \"Hello\")")
 
   @Test

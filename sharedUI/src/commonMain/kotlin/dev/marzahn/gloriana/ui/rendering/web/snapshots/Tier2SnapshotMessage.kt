@@ -34,8 +34,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.isSpecified
-import androidx.compose.ui.unit.sp
+import androidx.compose.ui.unit.takeOrElse
 import dev.marzahn.gloriana.ui.components.ButtonKind
 import dev.marzahn.gloriana.ui.components.ButtonSize
 import dev.marzahn.gloriana.ui.components.GlorianaButton
@@ -91,7 +90,6 @@ import org.koin.compose.koinInject
 private val DefaultPlaceholderHeight = 120.dp
 private val FooterIconSize = 14.dp
 private val ErrorIconSize = 16.dp
-private val FallbackFontSize = 16.sp
 
 private sealed interface SnapshotUiState {
   data class Loading(val lastKnownHeightPx: Int?) : SnapshotUiState
@@ -121,7 +119,7 @@ fun Tier2SnapshotMessage(
   val density = LocalDensity.current
   val colors = GlorianaTheme.colors
   val dark = GlorianaTheme.dark
-  val fontSize = if (style.fontSize.isSpecified) style.fontSize else FallbackFontSize
+  val fontSize = style.fontSize.takeOrElse { GlorianaTheme.type.message.fontSize }
   val fontSizeCssPx = with(density) { fontSize.toPx() } / density.density
   val theme = SnapshotTheme(
     dark = dark,

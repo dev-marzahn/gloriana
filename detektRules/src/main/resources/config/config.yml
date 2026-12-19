@@ -6,3 +6,15 @@ gloriana:
       - '**/src/*Test/**'
       - '**/sharedLogic/**'
       - '**/stubHost/**'
+  RawColor:
+    active: true
+    excludes: &outsideTheScreens
+      - '**/src/test/**'
+      - '**/src/*Test/**'
+      - '**/dev/marzahn/gloriana/ui/theme/**'
+  RawFontSize:
+    active: true
+    excludes: *outsideTheScreens
+  RawAnimationDuration:
+    active: true
+    excludes: *outsideTheScreens
