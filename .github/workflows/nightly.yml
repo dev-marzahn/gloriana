@@ -8,7 +8,6 @@ on:
     paths:
       - ".github/workflows/nightly.yml"
       - ".github/workflows/package-apps.yml"
-      - ".github/workflows/publish-release.yml"
       - ".github/actions/setup/**"
       - ".github/scripts/**"
       - "androidApp/build.gradle.kts"
@@ -41,14 +40,24 @@ jobs:
             exit 0
           fi
 
-          .github/scripts/nightly-runs.sh require-main
-
-          if .github/scripts/nightly-runs.sh already-tested >/dev/null; then
+          if [ "$GITHUB_REF" != refs/heads/main ]; then
+            echo "::error::Nightly runs only on main"
+            exit 1
+          fi
+          green_run=$(.github/scripts/nightly-runs.sh --published)
+          if [ -n "$green_run" ]; then
             echo "should_run=false" >> "$GITHUB_OUTPUT"
-            echo "Skipped nightly: \`main\` is still at \`${GITHUB_SHA}\`, already tested by the last nightly run." >> "$GITHUB_STEP_SUMMARY"
+            echo "Skipped nightly: a green nightly already exists for ${GITHUB_SHA}." >> "$GITHUB_STEP_SUMMARY"
           else
             echo "should_run=true" >> "$GITHUB_OUTPUT"
           fi
+
+  version:
+    needs: check
+    if: needs.check.outputs.should_run == 'true'
+    permissions:
+      contents: read
+    uses: dev-marzahn/release-workflows/.github/workflows/prerelease-version.yml@v1.0.0
 
   heavy-test:
     name: heavy-test
@@ -84,22 +93,24 @@ jobs:
         run: python3 .github/scripts/lint-report.py
 
   package-pr:
-    needs: [heavy-test]
+    needs: [version, heavy-test]
     if: github.event_name == 'pull_request'
     permissions:
       contents: read
     uses: ./.github/workflows/package-apps.yml
     with:
       channel: nightly
+      version_label: ${{ needs.version.outputs.version }}
 
   package:
-    needs: [heavy-test]
+    needs: [version, heavy-test]
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     permissions:
       contents: read
     uses: ./.github/workflows/package-apps.yml
     with:
       channel: nightly
+      version_label: ${{ needs.version.outputs.version }}
       release_build: true
     secrets:
       ANDROID_RELEASE_KEYSTORE_BASE64: ${{ secrets.ANDROID_RELEASE_KEYSTORE_BASE64 }}
@@ -108,11 +119,13 @@ jobs:
       ANDROID_RELEASE_KEY_PASSWORD: ${{ secrets.ANDROID_RELEASE_KEY_PASSWORD }}
 
   publish:
-    needs: [package]
-    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    needs: [version, heavy-test, package]
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && needs.package.outputs.checked_attempt == github.run_attempt
     permissions:
       contents: write
-    uses: ./.github/workflows/publish-release.yml
+    uses: dev-marzahn/release-workflows/.github/workflows/publish-prerelease.yml@v1.0.0
     with:
       channel: nightly
-      version: ${{ needs.package.outputs.version }}
+      app-name: Gloriana
+      assets-artifact: release-assets
+      built-version: ${{ needs.version.outputs.version }}

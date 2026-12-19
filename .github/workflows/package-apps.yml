@@ -7,6 +7,9 @@ on:
         description: Release channel (canary, nightly, or release)
         required: true
         type: string
+      version_label:
+        description: Android versionName for rolling prereleases
+        type: string
       release_build:
         description: Sign Android APKs, generate tagged changelog, and upload release-assets artifact
         required: false
@@ -25,6 +28,9 @@ on:
       version:
         description: Validated application version from gradle.properties
         value: ${{ jobs.version.outputs.version }}
+      checked_attempt:
+        description: Run attempt that verified the channel can advance
+        value: ${{ jobs.bundle.outputs.checked_attempt }}
 
 permissions:
   contents: read
@@ -78,6 +84,8 @@ jobs:
       - name: Build Android release APKs
         env:
           VERSION: ${{ needs.version.outputs.version }}
+          VERSION_LABEL: ${{ inputs.version_label }}
+          CHANNEL: ${{ inputs.channel }}
           SIGN: ${{ inputs.release_build }}
           ANDROID_RELEASE_KEYSTORE_BASE64: ${{ inputs.release_build && secrets.ANDROID_RELEASE_KEYSTORE_BASE64 || '' }}
           GLORIANA_SIGNING_STORE_PASSWORD: ${{ inputs.release_build && secrets.ANDROID_RELEASE_KEYSTORE_PASSWORD || '' }}
@@ -112,7 +120,11 @@ jobs:
           fi
           unset ANDROID_RELEASE_KEYSTORE_BASE64
 
-          ./gradlew :androidApp:assembleRelease
+          args=(:androidApp:assembleRelease)
+          if [ "$CHANNEL" != release ]; then
+            args+=("-Pgloriana.versionLabel=${VERSION_LABEL:?Missing prerelease version}")
+          fi
+          ./gradlew "${args[@]}"
 
           apksigner=""
           if [ "${SIGN}" = "true" ]; then
@@ -392,6 +404,8 @@ jobs:
           if-no-files-found: error
 
   bundle:
+    outputs:
+      checked_attempt: ${{ steps.guard.outputs.attempt }}
     needs: [version, android, android-unsigned, desktop, changelog]
     if: '!cancelled() && !failure()'
     runs-on: ubuntu-latest
@@ -406,32 +420,40 @@ jobs:
           pattern: desktop-*
           merge-multiple: true
           path: ${{ runner.temp }}/release
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          sparse-checkout: .github/scripts
+      - name: Check channel ancestry
+        id: guard
+        if: inputs.release_build && inputs.channel != 'release'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          CHANNEL: ${{ inputs.channel }}
+        run: |
+          bash .github/scripts/channel.sh "$CHANNEL"
+          echo "attempt=$GITHUB_RUN_ATTEMPT" >> "$GITHUB_OUTPUT"
       - name: Verify assets and write SHA256SUMS
         env:
           VERSION: ${{ needs.version.outputs.version }}
+          CHANNEL: ${{ inputs.channel }}
         run: |
           set -euo pipefail
-          files=()
-          for abi in ${ANDROID_ABIS}; do
-            files+=("gloriana-${VERSION}-${abi}.apk")
-          done
-          files+=(
-            "gloriana-${VERSION}-linux-x64.AppImage"
-            "gloriana-${VERSION}-linux-x64.deb"
-            "gloriana-${VERSION}-macos-arm64.dmg"
-            "gloriana-${VERSION}-macos-x64.dmg"
-            "gloriana-${VERSION}-windows-x64.msi"
-          )
-          IFS=$'\n' read -r -d '' -a files < <(printf '%s\n' "${files[@]}" | LC_ALL=C sort && printf '\0')
-
+          names=$(bash .github/scripts/package-names.sh "$VERSION")
           cd "${RUNNER_TEMP}/release"
-          for file in "${files[@]}"; do
+          assets=()
+          while IFS= read -r file; do
             if [ ! -f "$file" ]; then
               echo "::error::Expected release asset not found: ${file}"
               exit 1
             fi
-          done
-          LC_ALL=C sha256sum "${files[@]}" > SHA256SUMS
+            if [ "$CHANNEL" != release ]; then
+              asset=${file/"$VERSION"/"$CHANNEL"}
+              mv "$file" "$asset"
+              file=$asset
+            fi
+            assets+=("$file")
+          done <<< "$names"
+          LC_ALL=C sha256sum "${assets[@]}" > SHA256SUMS
           cat SHA256SUMS
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: inputs.release_build

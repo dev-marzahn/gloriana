@@ -7,7 +7,6 @@ on:
     paths:
       - ".github/workflows/canary.yml"
       - ".github/workflows/package-apps.yml"
-      - ".github/workflows/publish-release.yml"
       - ".github/actions/setup/**"
       - ".github/scripts/**"
       - "androidApp/build.gradle.kts"
@@ -17,21 +16,29 @@ permissions:
   contents: read
 
 concurrency:
-  group: canary-${{ github.event_name == 'pull_request' && github.ref || 'main' }}
+  group: canary-${{ github.ref }}
+  queue: ${{ github.event_name == 'pull_request' && 'single' || 'max' }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  version:
+    uses: dev-marzahn/release-workflows/.github/workflows/prerelease-version.yml@v1.0.0
+
   package-pr:
+    needs: version
     if: github.event_name == 'pull_request'
     uses: ./.github/workflows/package-apps.yml
     with:
       channel: canary
+      version_label: ${{ needs.version.outputs.version }}
 
   package:
+    needs: version
     if: github.event_name == 'push'
     uses: ./.github/workflows/package-apps.yml
     with:
       channel: canary
+      version_label: ${{ needs.version.outputs.version }}
       release_build: true
     secrets:
       ANDROID_RELEASE_KEYSTORE_BASE64: ${{ secrets.ANDROID_RELEASE_KEYSTORE_BASE64 }}
@@ -40,11 +47,13 @@ jobs:
       ANDROID_RELEASE_KEY_PASSWORD: ${{ secrets.ANDROID_RELEASE_KEY_PASSWORD }}
 
   publish:
-    needs: [package]
-    if: github.event_name == 'push'
+    needs: [version, package]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.package.outputs.checked_attempt == github.run_attempt
     permissions:
       contents: write
-    uses: ./.github/workflows/publish-release.yml
+    uses: dev-marzahn/release-workflows/.github/workflows/publish-prerelease.yml@v1.0.0
     with:
       channel: canary
-      version: ${{ needs.package.outputs.version }}
+      app-name: Gloriana
+      assets-artifact: release-assets
+      built-version: ${{ needs.version.outputs.version }}

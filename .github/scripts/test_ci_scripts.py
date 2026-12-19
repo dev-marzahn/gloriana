@@ -28,6 +28,9 @@ def make_stub_gh(bin_dir: Path, routes: dict[str, dict]) -> Path:
         "if endpoint not in routes:\n"
         "    sys.stderr.write(f'unexpected endpoint: {endpoint}\\n')\n"
         "    sys.exit(2)\n"
+        "if routes[endpoint] is None:\n"
+        "    print(json.dumps({'status': '404'}))\n"
+        "    sys.exit(1)\n"
         "print(json.dumps(routes[endpoint]))\n",
         encoding="utf-8",
     )
@@ -35,23 +38,13 @@ def make_stub_gh(bin_dir: Path, routes: dict[str, dict]) -> Path:
     return calls_file
 
 
-def make_recording_gh(bin_dir: Path, existing_assets: list[str] | None) -> Path:
-    state_file = bin_dir / "state.json"
+def make_recording_gh(bin_dir: Path) -> Path:
     calls_file = bin_dir / "gh_calls.jsonl"
-    state_file.write_text(json.dumps({"existing_assets": existing_assets}), encoding="utf-8")
     gh_path = bin_dir / "gh"
     gh_path.write_text(
         "#!/usr/bin/env python3\n"
         "import json, sys\n"
-        f"state = json.loads(open({str(state_file)!r}, encoding='utf-8').read())\n"
-        f"open({str(calls_file)!r}, 'a', encoding='utf-8').write(json.dumps(sys.argv[1:]) + '\\n')\n"
-        "if sys.argv[1:3] == ['release', 'view']:\n"
-        "    if state['existing_assets'] is None:\n"
-        "        sys.exit(1)\n"
-        "    for name in state['existing_assets']:\n"
-        "        print(name)\n"
-        "    sys.exit(0)\n"
-        "sys.exit(0)\n",
+        f"open({str(calls_file)!r}, 'a', encoding='utf-8').write(json.dumps(sys.argv[1:]) + '\\n')\n",
         encoding="utf-8",
     )
     gh_path.chmod(gh_path.stat().st_mode | stat.S_IEXEC)
@@ -126,17 +119,17 @@ class ReadVersionScriptTests(unittest.TestCase):
             self.assertIn("::error::", res.stdout + res.stderr)
 
 
-class NightlyRunsScriptTests(unittest.TestCase):
-    def run_script(self, args: list[str], routes: dict[str, dict], extra_env: dict[str, str]):
+class ChannelTests(unittest.TestCase):
+    def run_script(self, routes: dict, sha: str, *args, script="nightly-runs.sh"):
         with tempfile.TemporaryDirectory() as tmp:
             bin_dir = Path(tmp)
             calls_file = make_stub_gh(bin_dir, routes)
             env = os.environ.copy()
             env["PATH"] = f"{bin_dir}:{env['PATH']}"
             env["GITHUB_REPOSITORY"] = "dev-marzahn/gloriana"
-            env.update(extra_env)
+            env["GITHUB_SHA"] = sha
             res = subprocess.run(
-                [str(SCRIPTS_DIR / "nightly-runs.sh"), *args],
+                ["bash", str(SCRIPTS_DIR / script), *args],
                 capture_output=True,
                 text=True,
                 env=env,
@@ -145,15 +138,17 @@ class NightlyRunsScriptTests(unittest.TestCase):
             calls = calls_file.read_text(encoding="utf-8").splitlines() if calls_file.exists() else []
             return res, calls
 
-    def test_require_main_accepts_main_ref(self):
-        res, _ = self.run_script(["require-main"], {}, {"GITHUB_REF": "refs/heads/main"})
-        self.assertEqual(res.returncode, 0, res.stderr)
-
-    def test_require_main_rejects_non_main_refs(self):
-        for bad_ref in ("refs/heads/feat/branch", "refs/tags/v1.0.0", ""):
-            res, _ = self.run_script(["require-main"], {}, {"GITHUB_REF": bad_ref})
-            self.assertNotEqual(res.returncode, 0)
-            self.assertIn("::error::", res.stderr)
+    def test_only_forward_channel_moves_are_allowed(self):
+        repo = "repos/dev-marzahn/gloriana"
+        for channel in ("canary", "nightly"):
+            for status in ("ahead", "behind", "diverged", "identical", None):
+                with self.subTest(channel=channel, status=status):
+                    routes = {
+                        f"{repo}/git/ref/tags/{channel}": {"object": {"sha": "published"}} if status else None,
+                        f"{repo}/compare/published...candidate": {"status": status},
+                    }
+                    res, _ = self.run_script(routes, "candidate", channel, script="channel.sh")
+                    self.assertEqual(res.returncode == 0, status in (None, "ahead", "identical"), res.stderr)
 
     def test_verify_green_rejects_feature_branch_run_and_queries_main(self):
         sha = "abc1234"
@@ -174,8 +169,9 @@ class NightlyRunsScriptTests(unittest.TestCase):
                 "jobs": [{"name": "heavy-test", "conclusion": "success"}]
             },
         }
-        res, calls = self.run_script(["verify-green"], routes, {"GITHUB_SHA": sha})
-        self.assertNotEqual(res.returncode, 0)
+        res, calls = self.run_script(routes, sha)
+        self.assertEqual(res.returncode, 0, res.stderr)
+        self.assertEqual(res.stdout, "")
         self.assertIn(runs_ep, calls)
 
     def test_verify_green_accepts_main_green_heavy_test(self):
@@ -197,57 +193,43 @@ class NightlyRunsScriptTests(unittest.TestCase):
                 "jobs": [{"name": "heavy-test", "conclusion": "success"}]
             },
         }
-        res, _ = self.run_script(["verify-green"], routes, {"GITHUB_SHA": sha})
+        res, _ = self.run_script(routes, sha)
         self.assertEqual(res.returncode, 0, res.stderr)
         self.assertEqual(res.stdout.strip(), "202")
 
-    def test_already_tested_is_false_when_heavy_test_passed_but_package_failed(self):
-        sha = "def5678"
-        runs_ep = "repos/dev-marzahn/gloriana/actions/workflows/nightly.yml/runs?branch=main&status=completed&per_page=30"
-        routes = {
-            runs_ep: {
-                "workflow_runs": [
-                    {
-                        "id": 301,
-                        "head_sha": sha,
-                        "head_branch": "main",
-                        "event": "schedule",
-                        "conclusion": "failure",
-                    }
-                ]
-            },
-            "repos/dev-marzahn/gloriana/actions/runs/301/jobs?per_page=100": {
-                "jobs": [
-                    {"name": "heavy-test", "conclusion": "success"},
-                    {"name": "package", "conclusion": "failure"},
-                ]
-            },
-        }
-        res, _ = self.run_script(["already-tested"], routes, {"GITHUB_SHA": sha, "GITHUB_RUN_ID": "999"})
-        self.assertNotEqual(res.returncode, 0)
+        names = ["SHA256SUMS"] + [f"gloriana-nightly-{suffix}" for suffix in (
+            "arm64-v8a.apk", "armeabi-v7a.apk", "x86_64.apk", "linux-x64.AppImage", "linux-x64.deb",
+            "macos-arm64.dmg", "macos-x64.dmg", "windows-x64.msi",
+        )]
+        assets = [dict(name=name, state="uploaded", size=42, label=f"{name} ({sha})") for name in names]
+        live = dict(tag_name="nightly", draft=False, prerelease=True, target_commitish=sha, assets=assets)
+        for tag, release in (
+            (sha, None), ("older", live), (sha, dict(live, target_commitish="older")),
+            (sha, dict(live, assets=assets[1:])), (sha, dict(live, assets=[dict(assets[0], label="old"), *assets[1:]])),
+            (sha, live),
+        ):
+            with self.subTest(tag=tag, release=release):
+                routes["repos/dev-marzahn/gloriana/git/ref/tags/nightly"] = {"object": {"sha": tag}}
+                routes["repos/dev-marzahn/gloriana/releases/tags/nightly"] = release
+                res, _ = self.run_script(routes, sha, "--published")
+                self.assertEqual(res.returncode, 0, res.stderr)
+                self.assertEqual(res.stdout.strip(), "202" if tag == sha and release is live else "")
 
-    def test_already_tested_is_true_when_run_succeeded_or_heavy_test_failed(self):
+    def test_failed_runs_and_skipped_suites_do_not_count_as_green(self):
         sha = "def5678"
-        runs_ep = "repos/dev-marzahn/gloriana/actions/workflows/nightly.yml/runs?branch=main&status=completed&per_page=30"
-        for run_conc, job_conc in (("success", "success"), ("failure", "failure")):
+        runs_ep = f"repos/dev-marzahn/gloriana/actions/workflows/nightly.yml/runs?branch=main&head_sha={sha}&status=completed&per_page=100"
+        for run, job in (("failure", "success"), ("failure", "failure"), ("success", "skipped")):
             routes = {
-                runs_ep: {
-                    "workflow_runs": [
-                        {
-                            "id": 401,
-                            "head_sha": sha,
-                            "head_branch": "main",
-                            "event": "workflow_dispatch",
-                            "conclusion": run_conc,
-                        }
-                    ]
-                },
-                "repos/dev-marzahn/gloriana/actions/runs/401/jobs?per_page=100": {
-                    "jobs": [{"name": "heavy-test", "conclusion": job_conc}]
+                runs_ep: {"workflow_runs": [
+                    {"id": 301, "head_sha": sha, "head_branch": "main", "event": "schedule", "conclusion": run}
+                ]},
+                "repos/dev-marzahn/gloriana/actions/runs/301/jobs?per_page=100": {
+                    "jobs": [{"name": "heavy-test", "conclusion": job}]
                 },
             }
-            res, _ = self.run_script(["already-tested"], routes, {"GITHUB_SHA": sha, "GITHUB_RUN_ID": "999"})
-            self.assertEqual(res.returncode, 0, f"expected already-tested for {run_conc}/{job_conc}: {res.stderr}")
+            res, _ = self.run_script(routes, sha)
+            self.assertEqual(res.returncode, 0, res.stderr)
+            self.assertEqual(res.stdout, "", f"expected no green run for {run}/{job}")
 
 
 class XmlReportHelperTests(unittest.TestCase):
@@ -461,33 +443,24 @@ class LintReportScriptTests(unittest.TestCase):
 
 
 class PublishReleaseScriptTests(unittest.TestCase):
-    def run_script(
-        self,
-        channel: str,
-        version: str,
-        asset_names: list[str],
-        existing_assets: list[str] | None,
-    ) -> tuple[subprocess.CompletedProcess, list[list[str]]]:
+    def test_release_channel_creates_tagged_release_with_changelog(self):
         with tempfile.TemporaryDirectory() as tmp:
             tmp_path = Path(tmp)
             bin_dir = tmp_path / "bin"
             bin_dir.mkdir()
-            calls_file = make_recording_gh(bin_dir, existing_assets)
+            calls_file = make_recording_gh(bin_dir)
             assets_dir = tmp_path / "assets"
             assets_dir.mkdir()
-            for name in asset_names:
-                (assets_dir / name).write_text("data", encoding="utf-8")
+            (assets_dir / "SHA256SUMS").write_text("data", encoding="utf-8")
             changelog = tmp_path / "CHANGELOG.md"
             changelog.write_text("## Changes\n", encoding="utf-8")
             env = os.environ.copy()
             env["PATH"] = f"{bin_dir}:{env['PATH']}"
             env["GITHUB_REPOSITORY"] = "dev-marzahn/gloriana"
-            env["GITHUB_SHA"] = "deadbeef1234"
             res = subprocess.run(
                 [
                     str(SCRIPTS_DIR / "publish-release.sh"),
-                    channel,
-                    version,
+                    "1.2.3",
                     str(assets_dir),
                     str(changelog),
                 ],
@@ -501,54 +474,9 @@ class PublishReleaseScriptTests(unittest.TestCase):
                 if calls_file.exists()
                 else []
             )
-            return res, calls
-
-    def test_existing_prerelease_updates_in_place_and_deletes_stale_assets(self):
-        res, calls = self.run_script(
-            channel="canary",
-            version="1.0.0",
-            asset_names=["SHA256SUMS", "gloriana-1.0.0-arm64-v8a.apk"],
-            existing_assets=["SHA256SUMS", "gloriana-0.9.0-arm64-v8a.apk"],
-        )
-        self.assertEqual(res.returncode, 0, res.stderr)
-        commands = [c[:2] for c in calls]
-        self.assertNotIn(["release", "delete"], commands)
-        self.assertEqual(
-            commands,
-            [
-                ["release", "view"],
-                ["release", "upload"],
-                ["api", "-X"],
-                ["release", "edit"],
-                ["release", "delete-asset"],
-            ],
-        )
-        self.assertIn("--clobber", calls[1])
-        self.assertIn("repos/dev-marzahn/gloriana/git/refs/tags/canary", calls[2])
-        self.assertIn("gloriana-0.9.0-arm64-v8a.apk", calls[4])
-
-    def test_missing_prerelease_creates_new_prerelease(self):
-        res, calls = self.run_script(
-            channel="nightly",
-            version="1.0.0",
-            asset_names=["SHA256SUMS"],
-            existing_assets=None,
-        )
-        self.assertEqual(res.returncode, 0, res.stderr)
-        self.assertEqual([c[:2] for c in calls], [["release", "view"], ["release", "create"]])
-        self.assertIn("--prerelease", calls[1])
-        self.assertIn("--latest=false", calls[1])
-        self.assertIn("Gloriana Nightly", calls[1])
-
-    def test_release_channel_creates_tagged_release_with_changelog(self):
-        res, calls = self.run_script(
-            channel="release",
-            version="1.2.3",
-            asset_names=["SHA256SUMS"],
-            existing_assets=None,
-        )
         self.assertEqual(res.returncode, 0, res.stderr)
         self.assertEqual(len(calls), 1)
+        self.assertIn("SHA256SUMS", calls[0])
         self.assertEqual(calls[0][:3], ["release", "create", "v1.2.3"])
         self.assertIn("--verify-tag", calls[0])
         self.assertIn("--notes-file", calls[0])
