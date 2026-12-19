@@ -247,9 +247,8 @@ private fun BarDivider() {
 
 @Composable
 private fun ShortcutChip(fields: ShortcutFields, enabled: Boolean, onInsert: (String, Int) -> Unit) {
-  val start = fields.textOnOneLine
-  val reason = if (enabled) start else stringResource(Res.string.improve_writing_busy_reason)
-  GlorianaTooltip(reason) {
+  val description = if (enabled) fields.textOnOneLine else stringResource(Res.string.improve_writing_busy_reason)
+  GlorianaTooltip(description, singleLine = enabled) {
     GlorianaButton(
       fields.label,
       { onInsert(fields.text, fields.caretIndex) },
@@ -257,7 +256,7 @@ private fun ShortcutChip(fields: ShortcutFields, enabled: Boolean, onInsert: (St
       kind = ButtonKind.Secondary,
       size = ButtonSize.ExtraSmall,
       enabled = enabled,
-      stateDescription = reason,
+      stateDescription = description,
       spokenLabel = stringResource(Res.string.shortcut_insert_spoken, fields.label),
       labelLines = 1,
     )

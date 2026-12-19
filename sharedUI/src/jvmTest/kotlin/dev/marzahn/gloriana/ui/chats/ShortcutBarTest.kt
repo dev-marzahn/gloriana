@@ -52,6 +52,7 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
@@ -72,6 +73,7 @@ import dev.marzahn.gloriana.ui.resources.message_not_while_reply
 import dev.marzahn.gloriana.ui.resources.shortcut_add
 import dev.marzahn.gloriana.ui.resources.shortcut_insert_spoken
 import dev.marzahn.gloriana.ui.testing.WithoutSystemBars
+import dev.marzahn.gloriana.ui.testing.textLayoutOf
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import dev.marzahn.gloriana.ui.theme.WidthClass
 import kotlinx.coroutines.flow.emptyFlow
@@ -730,6 +732,24 @@ class ShortcutBarTest {
     onNode(spoken(sceneBreak))
       .assertIsNotEnabled()
       .assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, busy))
+      .performMouseInput { enter(center) }
     onNode(hasContentDescription(runBlocking { getString(Res.string.message_not_while_reply) })).assertIsNotEnabled()
+    val reason = textLayoutOf(busy)
+    assertTrue(reason.lineCount > 1)
+    assertEquals(busy.length, reason.getLineEnd(reason.lineCount - 1, visibleEnd = true))
+  }
+
+  @HeavyUi
+  @Test
+  fun aLongShortcutPreviewEndsInAnEllipsisOnTheFirstLine() = runComposeUiTest {
+    val text = "The scene shifts to the other side of the river, just before dawn."
+    val shortcut = ShortcutButton(Uuid.random(), ShortcutFields("Next scene", text))
+    show(TextFieldState(), shortcuts = listOf(shortcut))
+
+    onNode(spoken(shortcut)).performMouseInput { enter(center) }
+
+    val preview = textLayoutOf(text)
+    assertEquals(1, preview.lineCount)
+    assertEquals(TextOverflow.Ellipsis, preview.layoutInput.overflow)
   }
 }
