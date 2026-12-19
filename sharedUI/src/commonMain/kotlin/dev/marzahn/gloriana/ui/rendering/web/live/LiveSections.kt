@@ -162,6 +162,15 @@ internal object SectionTapScripts {
     })()
   """
 
+  fun showsTapped(open: Boolean): String = """
+    (() => {
+      const d = document.querySelector('details[$TAPPED]');
+      if (!d) return 'false';
+      const moving = document.getAnimations().some(a => a instanceof CSSTransition && a.effect?.target?.closest?.('details'));
+      return String(d.open === $open && !moving);
+    })()
+  """
+
   fun apply(changes: Map<String, Boolean>, toggledByThePage: Pair<String, Boolean>?): String {
     val updates = changes.entries.joinToString("\n") { (id, open) ->
       val skipTheTapped = if (toggledByThePage == id to open) ":not([$TAPPED])" else ""

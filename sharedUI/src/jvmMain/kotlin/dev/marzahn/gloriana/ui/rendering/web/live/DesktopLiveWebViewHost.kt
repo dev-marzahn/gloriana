@@ -58,11 +58,14 @@ import kotlin.math.roundToInt
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
+import kotlin.time.TimeMark
+import kotlin.time.TimeSource
 import java.awt.event.KeyEvent as AwtKeyEvent
 
 private val LIVE_LOAD_TIMEOUT: Duration = 10.seconds
 private val LIVE_PAINT_TIMEOUT: Duration = 5.seconds
 private val UNSETTLED_FRAME_RECHECK: Duration = 150.milliseconds
+private val LIVE_TOGGLE_PATIENCE: Duration = 5.seconds
 private const val PIXELS_PER_SCROLL_UNIT = 40f
 
 internal class WheelDeltaAccumulator(
@@ -107,7 +110,9 @@ class DesktopLiveWebViewHost(
     val moving = remember(request) { SectionMoving() }
     val moveScope = rememberCoroutineScope()
     val deadlines = request.sectionToggles.moveDeadlines
-    val onTap = remember(moving, moveScope) { moving.onTap(moveScope, deadlines) { shownHeightPx } }
+    val onTap = remember(moving, moveScope, session) {
+      moving.onTap(moveScope, deadlines, pageTapped = session::tapped) { shownHeightPx }
+    }
     val settled = session.settled
     DisposableEffect(moving) { onDispose(moving::end) }
     SideEffect {
@@ -146,18 +151,66 @@ class DesktopLiveWebViewHost(
   }
 }
 
-private class DesktopLiveSession {
+internal class DesktopLiveSession(private val clock: TimeSource = TimeSource.Monotonic) {
+  private class Drawing(val frame: ImageBitmap?, val settled: Boolean)
+
+  private sealed interface LastTap {
+    class Pending : LastTap
+
+    class AwaitingToggle(val opens: Boolean, val decidedAt: TimeMark) : LastTap
+
+    data object Shown : LastTap
+  }
+
   var renderer by mutableStateOf<DesktopWebRenderer?>(null)
-  var frame by mutableStateOf<ImageBitmap?>(null)
-  var settled by mutableStateOf(true)
+  private var drawing by mutableStateOf(Drawing(frame = null, settled = true))
+  private val lock = Any()
+  private var lastTap: LastTap = LastTap.Shown
+
+  val frame: ImageBitmap? get() = drawing.frame
+  val settled: Boolean get() = drawing.settled
+
+  fun loaded(initial: ImageBitmap?) = synchronized(lock) {
+    drawing = Drawing(initial, drawing.settled)
+  }
+
+  fun tapped(tap: SectionTap) {
+    val pending = LastTap.Pending()
+    synchronized(lock) {
+      lastTap = pending
+      drawing = Drawing(drawing.frame, settled = false)
+    }
+    tap.whenDecided { decided(pending, tap.section) }
+  }
+
+  private fun decided(pending: LastTap.Pending, hit: SectionHit?) = synchronized(lock) {
+    if (lastTap !== pending) return@synchronized
+    lastTap = if (hit == null) LastTap.Shown else LastTap.AwaitingToggle(opens = !hit.open, decidedAt = clock.markNow())
+  }
+
+  suspend fun showsLastTap(evaluate: suspend (String) -> String?): Boolean {
+    val toggle = synchronized(lock) { lastTap as? LastTap.AwaitingToggle ?: return lastTap is LastTap.Shown }
+    val shown = toggle.decidedAt.elapsedNow() >= LIVE_TOGGLE_PATIENCE ||
+      evaluate(SectionTapScripts.showsTapped(toggle.opens)) == true.toString()
+    return synchronized(lock) {
+      if (shown && lastTap === toggle) lastTap = LastTap.Shown
+      lastTap is LastTap.Shown
+    }
+  }
+
+  fun drawn(shown: ImageBitmap?, resized: Boolean, lastTapShown: Boolean) = synchronized(lock) {
+    drawing = Drawing(shown ?: drawing.frame, settled = !resized && lastTapShown && lastTap is LastTap.Shown)
+  }
 }
 
 internal fun SectionMoving.onTap(
   scope: CoroutineScope,
   deadlines: MoveDeadlines,
   wait: suspend (Duration) -> Unit = ::waitInRealTime,
+  pageTapped: (SectionTap) -> Unit = {},
   shownHeightPx: () -> Int,
 ): (SectionTap) -> Unit = { tap ->
+  pageTapped(tap)
   val move = start(shownHeightPx())
   tap.whenDecided { if (tap.section == null) move.end() }
   scope.launch { deadlines.endInTime(move, wait) }
@@ -193,7 +246,7 @@ private fun DesktopLiveSessionEffect(
         val initial = loadInitialDesktopFrame(renderer, request, viewport) { url ->
           scope.launch { latestLinkTap(url) }
         }
-        session.frame = initial
+        session.loaded(initial)
         initial != null
       },
       onReady = { renderer ->
@@ -220,7 +273,6 @@ private class LiveFrameFollower(
   private val session: DesktopLiveSession,
 ) {
   private val hold = ResizedFrameHold()
-  private var settled = true
 
   @OptIn(ExperimentalCoroutinesApi::class)
   suspend fun follow(frames: ReceiveChannel<RawPaintFrame>) {
@@ -230,21 +282,21 @@ private class LiveFrameFollower(
         onTimeout(UNSETTLED_FRAME_RECHECK) { null }
       }
       when {
-        next == null -> if (!settled) repaintAtPageHeight()
+        next == null -> if (!session.settled) repaintAtPageHeight()
         next.isClosed -> return
-        else -> {
-          settled = showIfSettled(next.getOrThrow())
-          session.settled = settled
-        }
+        else -> show(next.getOrThrow())
       }
     }
   }
 
-  private suspend fun showIfSettled(raw: RawPaintFrame): Boolean {
-    if (!viewport.matches(raw)) return false
-    val resized = viewport.followPage(renderer)
-    if (hold.shows(resized)) session.frame = raw.toImageBitmap()
-    return !resized
+  private suspend fun show(raw: RawPaintFrame) {
+    val lastTapShown = session.showsLastTap { renderer.evaluateString(it) }
+    if (viewport.matches(raw)) {
+      val resized = viewport.followPage(renderer)
+      session.drawn(shown = raw.takeIf { hold.shows(resized) }?.toImageBitmap(), resized, lastTapShown)
+    } else {
+      session.drawn(shown = null, resized = true, lastTapShown)
+    }
   }
 
   private suspend fun repaintAtPageHeight() {

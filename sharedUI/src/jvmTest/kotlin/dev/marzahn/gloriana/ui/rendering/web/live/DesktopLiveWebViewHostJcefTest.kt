@@ -115,6 +115,17 @@ private fun sampledAgainstClosedProbe(twins: Boolean) = """
     return sample.split('|')[1] + '|' + closedPage;
   })()
 """
+private val SHOWS_TAPPED_WITH_AND_WITHOUT_MARKER_PROBE = """
+  (() => {
+    const d = document.querySelector('details');
+    document.querySelectorAll('details').forEach(x => x.removeAttribute('${SectionTapScripts.TAPPED}'));
+    const unmarked = ${SectionTapScripts.showsTapped(open = false)};
+    d.setAttribute('${SectionTapScripts.TAPPED}', '');
+    const marked = ${SectionTapScripts.showsTapped(open = false)};
+    d.removeAttribute('${SectionTapScripts.TAPPED}');
+    return unmarked + '|' + marked;
+  })()
+"""
 private val EXTENT_BELOW_THE_VIEWPORT_PROBE = """
   (() => {
     const d = document.querySelector('details');
@@ -609,6 +620,15 @@ class DesktopLiveWebViewHostJcefTest {
     val (extent, bottom, viewport) = measured.split('|').map(String::toFloat)
     assertEquals(bottom, extent, absoluteTolerance = 1f, message = measured)
     assertTrue(extent < viewport, measured)
+  }
+
+  @Test
+  fun `a page that lost the tapped section's marker does not read as showing the toggle`() {
+    var measured = ""
+    checkSection(".s{color:inherit;}") { live ->
+      measured = requireNotNull(evalString(live, SHOWS_TAPPED_WITH_AND_WITHOUT_MARKER_PROBE))
+    }
+    assertEquals("false|true", measured)
   }
 
   private class RecordedMoves {
