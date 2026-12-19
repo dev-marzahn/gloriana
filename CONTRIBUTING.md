@@ -140,6 +140,20 @@ Android resource; `LauncherLabelTest` keeps it equal to the Compose `app_name`.
 
 ## Look
 
+The default theme uses [Elizabeth Design](https://github.com/dev-marzahn/elizabeth-design). To update the pin,
+generated `ElizabethTokens.kt`, Android launch colours, static fonts and licences together, run this from the repo
+root with the new release tag:
+
+```sh
+bash build-logic/elizabeth.sh v1.0.0
+```
+
+A full commit SHA works for an untagged release. If the release lacks a file or its launch colours can't be read,
+the command stops before changing anything. Review the diff, update third-party notices if versions changed,
+and commit the files together. Without an argument the same command compares them with `build-logic/elizabeth.version`
+using Git, as CI does. Normal builds use the checked-in files offline. Don't edit the generated file: change the
+source upstream or adjust how `ui/theme` maps it into the default `LookTokens`.
+
 - **Tokens only.** No screen names a colour, font, radius, spacing, shadow or duration: it reads them through
   `GlorianaTheme` (`colors`, `fonts`, `shapes`, `shadows`, `type`, `spacing`, `motion`, `avatarGradients`, `chat`).
   `LookTokens` holds a light and a dark `LookSet` with all of them, Material's container and fixed roles included, so a
@@ -180,7 +194,7 @@ Android resource; `LauncherLabelTest` keeps it equal to the Compose `app_name`.
 - **Detail pages** are built from `DetailPage` (scroll, padding, the back button by width), `DetailHeader` or
   `PageTitle`, `SaveButton` and `DetailSkeleton` in `ui/components`; a key, value or address inside copy goes
   through `textWithCode`, which sets it in monospace.
-- **Fonts and icons** are bundled resources: Literata and Inter as static TTF files in `composeResources/font`, and
+- **Fonts and icons** are bundled resources: Literata, Inter and JetBrains Mono as static TTF files in `composeResources/font`, and
   Material Symbols Outlined (weight 400, grade 0) as vector drawables in `composeResources/drawable`, copied one by
   one as screens need them. Licence texts live in `composeResources/files/licenses` and `THIRD_PARTY_NOTICES.md`.
 

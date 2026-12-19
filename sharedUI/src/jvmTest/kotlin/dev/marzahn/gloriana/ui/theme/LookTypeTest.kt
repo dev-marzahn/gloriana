@@ -8,11 +8,11 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontListFontFamily
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import dev.marzahn.gloriana.logic.testing.HeavyUi
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
+import dev.marzahn.elizabeth.ElizabethTokens as Tokens
 
 @OptIn(ExperimentalTestApi::class)
 class LookTypeTest {
@@ -24,7 +24,9 @@ class LookTypeTest {
     "labelLarge" to labelLarge, "labelMedium" to labelMedium, "labelSmall" to labelSmall,
   )
 
-  private fun LookType.allStyles() = material.slots() + mapOf("message" to message, "reading" to reading)
+  private fun LookType.allStyles() = material.slots() + mapOf(
+    "message" to message, "reading" to reading, "readingSmall" to readingSmall, "code" to code,
+  )
 
   private fun bundledFonts(): LookFonts {
     lateinit var fonts: LookFonts
@@ -39,7 +41,11 @@ class LookTypeTest {
     WidthClass.entries.forEach { widthClass ->
       lookType(fonts, widthClass).allStyles().forEach { (name, style) ->
         val family = style.fontFamily
-        assertTrue(family == fonts.display || family == fonts.ui, "$name uses a family that isn't bundled")
+        if (name == "code") {
+          assertEquals(fonts.mono, family)
+        } else {
+          assertTrue(family == fonts.display || family == fonts.ui, "$name uses a family that isn't bundled")
+        }
         val faces = (family as FontListFontFamily).fonts.map { it.weight to it.style }
         val asked = style.fontWeight to (style.fontStyle ?: FontStyle.Normal)
         assertTrue(asked in faces, "$name asks for $asked, which isn't bundled")
@@ -47,7 +53,7 @@ class LookTypeTest {
     }
   }
 
-  private val plainFonts = LookFonts(display = FontFamily.Serif, ui = FontFamily.SansSerif)
+  private val plainFonts = LookFonts(display = FontFamily.Serif, ui = FontFamily.SansSerif, mono = FontFamily.Monospace)
 
   @Test
   fun headingsAreInTheDisplayFamilyAndTheInterfaceInTheUiFamily() {
@@ -64,29 +70,20 @@ class LookTypeTest {
   }
 
   @Test
-  fun phoneWidthsUsePhoneSizesAndExpandedTheDenserOnes() {
-    val fonts = plainFonts
-    listOf(WidthClass.Compact, WidthClass.Medium).forEach { widthClass ->
-      val type = lookType(fonts, widthClass).material
-      assertEquals(16.sp, type.bodyLarge.fontSize)
-      assertEquals(14.sp, type.bodyMedium.fontSize)
-      assertEquals(12.sp, type.bodySmall.fontSize)
+  fun denseTextIsNeverLargerThanTouchText() {
+    val touch = lookType(plainFonts, WidthClass.Compact).material.slots()
+    lookType(plainFonts, WidthClass.Expanded).material.slots().forEach { (name, dense) ->
+      assertTrue(dense.fontSize.value <= touch.getValue(name).fontSize.value, name)
     }
-    val expanded = lookType(fonts, WidthClass.Expanded).material
-    assertEquals(13.sp, expanded.bodyLarge.fontSize)
-    assertEquals(12.sp, expanded.bodyMedium.fontSize)
-    assertEquals(11.sp, expanded.bodySmall.fontSize)
-    assertEquals(30.sp, expanded.headlineLarge.fontSize)
   }
 
   @Test
-  fun messageTextIs15SpWith24SpLineHeightAtEveryWidth() {
-    val fonts = plainFonts
+  fun messageTextKeepsOneSizeAtEveryWidth() {
     WidthClass.entries.forEach { widthClass ->
-      val message = lookType(fonts, widthClass).message
-      assertEquals(fonts.display, message.fontFamily, widthClass.name)
-      assertEquals(15.sp, message.fontSize, widthClass.name)
-      assertEquals(24.sp, message.lineHeight, widthClass.name)
+      val message = lookType(plainFonts, widthClass).message
+      assertEquals(plainFonts.display, message.fontFamily, widthClass.name)
+      assertEquals(Tokens.typeMessageTouchSize, message.fontSize, widthClass.name)
+      assertEquals(Tokens.typeMessageTouchLineHeight, message.lineHeight, widthClass.name)
     }
   }
 

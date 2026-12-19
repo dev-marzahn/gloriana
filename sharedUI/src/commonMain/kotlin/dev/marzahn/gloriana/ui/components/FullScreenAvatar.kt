@@ -102,7 +102,7 @@ private fun Viewer(name: String, avatarPath: String?, bitmap: ImageBitmap?, onCl
   BoxWithConstraints(
     Modifier
       .fillMaxSize()
-      .background(colors.pictureShade)
+      .background(colors.pictureShade.copy(alpha = 1f))
       .onKeyEvent { event -> (event.key == Key.Escape).also { if (it) onClose() } },
   ) {
     val maxSidePx = with(LocalDensity.current) { maxOf(maxWidth, maxHeight).roundToPx() * 2 }
@@ -149,10 +149,12 @@ private fun Viewer(name: String, avatarPath: String?, bitmap: ImageBitmap?, onCl
 
 @Composable
 private fun TopBar(name: String, onClose: () -> Unit, modifier: Modifier = Modifier) {
-  val onImage = GlorianaTheme.colors.onAvatar
+  val colors = GlorianaTheme.colors
+  val onImage = colors.onAvatar
   Row(
     modifier
       .fillMaxWidth()
+      .background(colors.pictureShade)
       .windowInsetsPadding(ShellInsets.safeArea)
       .heightIn(min = CloseSize)
       .padding(horizontal = GlorianaTheme.spacing.s8),

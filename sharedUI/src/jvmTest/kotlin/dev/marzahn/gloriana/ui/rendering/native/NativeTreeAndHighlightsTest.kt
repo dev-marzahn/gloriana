@@ -10,6 +10,7 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import dev.marzahn.gloriana.ui.rendering.tree.RenderTree
 import dev.marzahn.gloriana.ui.rendering.tree.RenderTreeResult
+import dev.marzahn.gloriana.ui.testing.SentinelMono
 import dev.marzahn.gloriana.ui.theme.Highlights
 import dev.marzahn.gloriana.ui.theme.LightLookColors
 import kotlin.test.Test
@@ -43,6 +44,7 @@ class NativeTreeAndHighlightsTest {
       taskDone = "Done",
       taskNotDone = "Not done",
       onLinkClick = {},
+      mono = SentinelMono,
     ),
   )
 

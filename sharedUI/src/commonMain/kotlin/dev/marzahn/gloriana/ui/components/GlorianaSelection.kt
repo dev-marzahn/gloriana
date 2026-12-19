@@ -27,10 +27,10 @@ fun GlorianaCheckbox(
       enabled = enabled,
       colors = CheckboxDefaults.colors(
         checkedColor = colors.accent,
-        uncheckedColor = colors.borderStrong,
+        uncheckedColor = colors.textSubtle,
         checkmarkColor = colors.accentFg,
         disabledCheckedColor = colors.accent.disabled(),
-        disabledUncheckedColor = colors.borderStrong.disabled(),
+        disabledUncheckedColor = colors.textSubtle.disabled(),
       ),
       interactionSource = interactionSource,
     )
@@ -53,9 +53,9 @@ fun GlorianaRadioButton(
       enabled = enabled,
       colors = RadioButtonDefaults.colors(
         selectedColor = colors.accent,
-        unselectedColor = colors.borderStrong,
+        unselectedColor = colors.textSubtle,
         disabledSelectedColor = colors.accent.disabled(),
-        disabledUnselectedColor = colors.borderStrong.disabled(),
+        disabledUnselectedColor = colors.textSubtle.disabled(),
       ),
       interactionSource = interactionSource,
     )

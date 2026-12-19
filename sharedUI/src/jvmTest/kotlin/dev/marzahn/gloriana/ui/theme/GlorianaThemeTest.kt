@@ -28,6 +28,24 @@ class GlorianaThemeTest {
   }
 
   @Test
+  fun suppliedAccentReachesComponentsAndMaterialInBothModes() = runComposeUiTest {
+    setContent {
+      val defaults = rememberDefaultLookTokens()
+      val custom = defaults.copy(
+        light = defaults.light.copy(colors = LightLookColors.copy(accent = LightLookColors.text)),
+        dark = defaults.dark.copy(colors = DarkLookColors.copy(accent = DarkLookColors.text)),
+      )
+      for (dark in listOf(false, true)) {
+        GlorianaTheme(WidthClass.Compact, tokens = custom, dark = dark) {
+          val expected = defaults.forMode(dark).colors.text
+          assertEquals(expected, GlorianaTheme.colors.accent)
+          assertEquals(expected, MaterialTheme.colorScheme.primary)
+        }
+      }
+    }
+  }
+
+  @Test
   fun lightModePicksTheLightSet() = runComposeUiTest {
     lateinit var colors: LookColors
     setContent { GlorianaTheme(WidthClass.Expanded, dark = false) { colors = GlorianaTheme.colors } }

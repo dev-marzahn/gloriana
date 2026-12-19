@@ -24,7 +24,7 @@ data class LookTokens(
 data class LookSet(val colors: LookColors, val shadows: LookShadows, val chat: ChatLook)
 
 @Immutable
-data class LookFonts(val display: FontFamily, val ui: FontFamily)
+data class LookFonts(val display: FontFamily, val ui: FontFamily, val mono: FontFamily)
 
 @Immutable
 sealed interface ChatBackground {

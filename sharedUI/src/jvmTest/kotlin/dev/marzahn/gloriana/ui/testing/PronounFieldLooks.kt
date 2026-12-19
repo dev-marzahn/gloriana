@@ -30,6 +30,7 @@ import dev.marzahn.gloriana.ui.resources.pronoun_possessive_pronoun_spoken
 import dev.marzahn.gloriana.ui.resources.pronoun_possessive_spoken
 import dev.marzahn.gloriana.ui.resources.pronoun_reflexive_spoken
 import dev.marzahn.gloriana.ui.resources.pronoun_subjective_spoken
+import androidx.compose.ui.text.font.FontFamily
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import dev.marzahn.gloriana.ui.theme.WidthClass
 import org.jetbrains.compose.resources.StringResource
@@ -68,15 +69,18 @@ fun pronounField(owner: PronounOwner, form: PronounForm): SemanticsMatcher =
   ShownPronounForms.getValue(form).field(owner)
 
 @OptIn(ExperimentalTestApi::class)
-fun ComposeUiTest.showPronounFields(owner: PronounOwner, pronouns: Pronouns, fontScale: Float = 1f) {
+fun ComposeUiTest.showPronounFields(owner: PronounOwner, pronouns: Pronouns, fontScale: Float = 1f): FontFamily {
+  lateinit var mono: FontFamily
   setContent {
     val density = LocalDensity.current
     CompositionLocalProvider(LocalDensity provides Density(density.density, fontScale)) {
       GlorianaTheme(WidthClass.Compact) {
+        mono = GlorianaTheme.fonts.mono
         Box(Modifier.width(PhoneWidth)) { PronounFields(pronouns, owner, { _, _ -> }) }
       }
     }
   }
+  return runOnIdle { mono }
 }
 
 private fun unheard(copy: String): SemanticsMatcher =
@@ -109,13 +113,13 @@ private fun ComposeUiTest.stateOf(field: SemanticsMatcher): String? =
 
 @OptIn(ExperimentalTestApi::class)
 fun ComposeUiTest.assertEachFieldShowsItsFormAboveAndItsMacroAsCodeBelow(owner: PronounOwner) {
-  showPronounFields(owner, Pronouns())
+  val mono = showPronounFields(owner, Pronouns())
   ShownPronounForms.forEach { (form, shown) ->
     val field = boundsOf(shown.field(owner))
     val label = boundsOf(unheard(shown.label))
     val helperNode = node(unheard(owner.macro(form)))
     val helper = helperNode.boundsInRoot
-    assertCodeAlone(helperNode.config[UnheardCopy], owner.macro(form))
+    assertCodeAlone(helperNode.config[UnheardCopy], owner.macro(form), mono)
     assertTrue(label.bottom <= field.top && helper.top >= field.bottom, "${shown.label} brackets its field")
     assertEquals(field.left, label.left)
     assertEquals(field.left, helper.left)

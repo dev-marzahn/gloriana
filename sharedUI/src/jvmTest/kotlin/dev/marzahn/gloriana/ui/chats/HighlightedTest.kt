@@ -10,6 +10,7 @@ import dev.marzahn.gloriana.ui.rendering.native.walkNativeTree
 import dev.marzahn.gloriana.ui.rendering.tree.RenderTree
 import dev.marzahn.gloriana.ui.rendering.tree.RenderTreeResult
 import dev.marzahn.gloriana.ui.theme.Highlights
+import dev.marzahn.gloriana.ui.testing.SentinelMono
 import dev.marzahn.gloriana.ui.theme.LightLookColors
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -36,6 +37,7 @@ class HighlightedTest {
         taskDone = "Done",
         taskNotDone = "Not done",
         onLinkClick = {},
+        mono = SentinelMono,
       ),
     ).text
   }

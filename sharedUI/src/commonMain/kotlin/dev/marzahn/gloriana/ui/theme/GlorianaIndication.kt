@@ -20,7 +20,7 @@ import androidx.compose.ui.node.DelegatableNode
 import androidx.compose.ui.node.DrawModifierNode
 import androidx.compose.ui.node.currentValueOf
 import androidx.compose.ui.node.invalidateDraw
-import androidx.compose.ui.unit.dp
+import dev.marzahn.elizabeth.ElizabethTokens
 import kotlinx.coroutines.launch
 
 data class GlorianaIndication(val shape: Shape) : IndicationNodeFactory {
@@ -36,8 +36,8 @@ private data class GlorianaFocusRing(val shape: Shape) : IndicationNodeFactory {
 fun Modifier.focusRing(interactionSource: InteractionSource, shape: Shape): Modifier =
   indication(interactionSource, GlorianaFocusRing(shape))
 
-private val RingGap = 2.dp
-private val RingWidth = 2.dp
+private val RingGap = ElizabethTokens.focusOffset
+private val RingWidth = ElizabethTokens.focusWidth
 
 private class IndicationNode(
   private val interactionSource: InteractionSource,

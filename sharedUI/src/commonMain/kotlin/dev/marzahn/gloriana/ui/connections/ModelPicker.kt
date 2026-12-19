@@ -19,7 +19,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import dev.marzahn.gloriana.logic.connection.api.HostModel
 import dev.marzahn.gloriana.ui.components.GlorianaButton
@@ -132,10 +131,10 @@ private fun ModelRow(match: PickerMatch<HostModel>, current: Boolean, onPick: (H
       val name = model.shownName
       val id = highlighted(model.id, match.inLine)
       if (name == null) {
-        Text(id, style = type.bodyLarge.copy(fontFamily = FontFamily.Monospace), color = colors.text)
+        Text(id, style = type.bodyLarge.copy(fontFamily = GlorianaTheme.fonts.mono), color = colors.text)
       } else {
         Text(highlighted(name, match.inName), style = type.bodyLarge, color = colors.text)
-        Text(id, style = type.bodySmall.copy(fontFamily = FontFamily.Monospace), color = colors.textSubtle)
+        Text(id, style = type.bodySmall.copy(fontFamily = GlorianaTheme.fonts.mono), color = colors.textSubtle)
       }
     }
     if (current) Icon(painterResource(Res.drawable.ic_check_20), null, tint = colors.accentText)

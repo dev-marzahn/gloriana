@@ -95,7 +95,7 @@ private fun ModalPanelSheet(drawer: DrawerState, width: Dp, content: @Composable
   val shape = RoundedCornerShape(topEnd = radius, bottomEnd = radius)
   var laidOutWidthPx by remember { mutableStateOf<Int?>(null) }
   val sheetVisible by remember(drawer) { derivedStateOf { drawer.showsPartOfSheet(laidOutWidthPx) } }
-  val shadow = if (sheetVisible) Modifier.lookShadow(GlorianaTheme.shadows.elevated, shape) else Modifier
+  val shadow = if (sheetVisible) Modifier.lookShadow(GlorianaTheme.shadows.overlay, shape) else Modifier
   ModalDrawerSheet(
     drawerState = drawer,
     modifier = Modifier.onSizeChanged { laidOutWidthPx = it.width }.width(width).then(shadow),

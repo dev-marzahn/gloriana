@@ -7,6 +7,7 @@ Gloriana bundles these works. Their full licence texts ship with the app in
 | --- | --- | --- | --- |
 | [Literata](https://github.com/googlefonts/literata) | 3.103 | SIL Open Font License 1.1 | `Literata-OFL.txt` |
 | [Inter](https://github.com/rsms/inter) | 4.1 | SIL Open Font License 1.1 | `Inter-LICENSE.txt` |
+| [JetBrains Mono](https://github.com/JetBrains/JetBrainsMono) | 2.304 | SIL Open Font License 1.1 | `JetBrainsMono-OFL.txt` |
 | [Material Symbols](https://github.com/google/material-design-icons) | Outlined, weight 400, grade 0 | Apache License 2.0 | `MaterialSymbols-LICENSE.txt` |
 
 ## Libraries compiled into the apps

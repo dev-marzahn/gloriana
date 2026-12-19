@@ -372,7 +372,7 @@ private fun SheetOrDialog(
           .then(host)
           .padding(spacing.s24)
           .widthIn(max = DialogMaxWidth)
-          .lookShadow(GlorianaTheme.shadows.elevated, shapes.panel)
+          .lookShadow(GlorianaTheme.shadows.overlay, shapes.panel)
           .background(colors.raised, shapes.panel)
           .padding(spacing.s24),
         content = body,

@@ -8,12 +8,13 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MotionScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.dp
+import dev.marzahn.elizabeth.ElizabethTokens as Tokens
+import dev.marzahn.gloriana.ui.resources.inter_semibold
+import dev.marzahn.gloriana.ui.resources.jetbrains_mono_regular
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.inter_medium
 import dev.marzahn.gloriana.ui.resources.inter_regular
@@ -23,21 +24,18 @@ import dev.marzahn.gloriana.ui.resources.literata_italic
 import dev.marzahn.gloriana.ui.resources.literata_regular
 import org.jetbrains.compose.resources.Font
 
-private val WarmShadow = Color(0xFF3C322D)
-private val BaseRadius = 16.dp
-
 private val DefaultSpacing = Spacing(
-  s4 = 4.dp,
-  s6 = 6.dp,
-  s8 = 8.dp,
-  s10 = 10.dp,
-  s12 = 12.dp,
-  s14 = 14.dp,
-  s16 = 16.dp,
-  s20 = 20.dp,
-  s24 = 24.dp,
-  gutter = 16.dp,
-  expandedGutter = 20.dp,
+  s4 = Tokens.space4,
+  s6 = Tokens.space6,
+  s8 = Tokens.space8,
+  s10 = Tokens.space10,
+  s12 = Tokens.space12,
+  s14 = Tokens.space14,
+  s16 = Tokens.space16,
+  s20 = Tokens.space20,
+  s24 = Tokens.space24,
+  gutter = Tokens.gutterTouch,
+  expandedGutter = Tokens.gutterDetail,
 )
 
 private val StandardEasing = CubicBezierEasing(0.2f, 0f, 0f, 1f)
@@ -67,7 +65,9 @@ fun bundledLookFonts(): LookFonts = LookFonts(
   ui = FontFamily(
     Font(Res.font.inter_regular, FontWeight.Normal),
     Font(Res.font.inter_medium, FontWeight.Medium),
+    Font(Res.font.inter_semibold, FontWeight.SemiBold),
   ),
+  mono = FontFamily(Font(Res.font.jetbrains_mono_regular)),
 )
 
 @Composable
@@ -77,36 +77,30 @@ fun rememberDefaultLookTokens(): LookTokens {
 }
 
 fun defaultLookTokens(fonts: LookFonts): LookTokens = LookTokens(
-  light = defaultLookSet(
-    LightLookColors,
-    LookShadows(
-      soft = LookShadow(1.dp, WarmShadow),
-      elevated = LookShadow(12.dp, WarmShadow.copy(alpha = 0.12f)),
-    ),
-  ),
-  dark = defaultLookSet(
-    DarkLookColors,
-    LookShadows(
-      soft = LookShadow(1.dp, Color.Black),
-      elevated = LookShadow(12.dp, Color.Black.copy(alpha = 0.55f)),
-    ),
-  ),
+  light = defaultLookSet(LightLookColors),
+  dark = defaultLookSet(DarkLookColors),
   fonts = fonts,
-  baseRadius = BaseRadius,
+  baseRadius = Tokens.radiusBrandLg,
   spacing = DefaultSpacing,
   motion = DefaultMotion,
 )
 
-private fun defaultLookSet(colors: LookColors, shadows: LookShadows): LookSet {
-  val bubbleShape = RoundedCornerShape(BaseRadius)
-  val bubblePadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp)
+private fun defaultLookSet(colors: LookColors): LookSet {
+  val scheme = colors.scheme
+  val bubbleShape = RoundedCornerShape(Tokens.radiusBrandLg)
+  val bubblePadding = PaddingValues(horizontal = Tokens.space16, vertical = Tokens.space12)
   return LookSet(
     colors = colors,
-    shadows = shadows,
+    shadows = LookShadows(
+      soft = LookShadow(Tokens.elevationSoft, scheme.shadowSoft.single().color),
+      elevated = LookShadow(Tokens.elevationElevated, scheme.shadowElevated.single().color),
+      overlay = LookShadow(Tokens.elevationElev, scheme.shadowElev.last().color),
+      popupElevation = Tokens.elevationElevPopup,
+    ),
     chat = ChatLook(
       background = ChatBackground.Plain(colors.canvas),
       containerAlpha = 1f,
-      blurRadius = 0.dp,
+      blurRadius = Tokens.space0,
       characterBubble = Bubble(colors.raised, colors.text, colors.border, bubbleShape, bubblePadding),
       userBubble = Bubble(colors.accentSoft, colors.text, colors.accentRing, bubbleShape, bubblePadding),
       highlights = Highlights(dialogue = colors.accentText, narration = colors.textMuted),

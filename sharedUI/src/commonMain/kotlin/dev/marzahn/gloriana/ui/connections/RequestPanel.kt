@@ -10,10 +10,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import dev.marzahn.gloriana.logic.connection.api.reportsUsageOnRequest
 import dev.marzahn.gloriana.ui.components.GlorianaSwitch
 import dev.marzahn.gloriana.ui.components.GlorianaTextField
@@ -35,7 +33,6 @@ import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import org.jetbrains.compose.resources.stringResource
 
 private val TimeoutFieldWidth = 140.dp
-private val CodeFontSize = 14.sp
 private const val CUSTOM_BODY_LINES = 4
 private const val INCLUDE_USAGE_KEY = "stream_options.include_usage"
 private const val CUSTOM_BODY_REMOVES = "null"
@@ -113,10 +110,7 @@ private fun CustomBodyRow(editing: FormEditing) {
       placeholder = CUSTOM_BODY_EXAMPLE,
       singleLine = false,
       minLines = CUSTOM_BODY_LINES,
-      textStyle = GlorianaTheme.type.material.bodyMedium.copy(
-        fontFamily = FontFamily.Monospace,
-        fontSize = CodeFontSize,
-      ),
+      textStyle = GlorianaTheme.type.code,
     )
   }
 }

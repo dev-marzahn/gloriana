@@ -96,7 +96,7 @@ private data class FakeChildKey(val parentId: Uuid, val label: String) : NavKey
 
 @OptIn(ExperimentalTestApi::class)
 class NavigationMotionSpecTest {
-  private val motion = defaultLookTokens(LookFonts(FontFamily.Default, FontFamily.Default)).motion
+  private val motion = defaultLookTokens(LookFonts(FontFamily.Default, FontFamily.Default, FontFamily.Monospace)).motion
 
   @Test
   fun defaultMotionTokensMatchSpec() {
