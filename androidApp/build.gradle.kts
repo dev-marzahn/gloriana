@@ -12,7 +12,7 @@ android {
   defaultConfig {
     applicationId = "dev.marzahn.gloriana"
     versionCode = appVersion.code
-    versionName = appVersion.toString()
+    versionName = appVersion.versionName
   }
   splits {
     abi {

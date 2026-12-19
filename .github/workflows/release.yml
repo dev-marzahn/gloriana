@@ -46,7 +46,11 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
-          verified_run_id=$(.github/scripts/nightly-runs.sh verify-green)
+          verified_run_id=$(.github/scripts/nightly-runs.sh)
+          if [ -z "$verified_run_id" ]; then
+            echo "::error::No successful nightly on main for ${GITHUB_SHA}. Wait for or trigger a green nightly before tagging."
+            exit 1
+          fi
           echo "Verified green nightly run ${verified_run_id} for commit ${GITHUB_SHA}"
 
   package-pr:
@@ -80,5 +84,4 @@ jobs:
       contents: write
     uses: ./.github/workflows/publish-release.yml
     with:
-      channel: release
       version: ${{ needs.package.outputs.version }}

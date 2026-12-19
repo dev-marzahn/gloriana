@@ -1,7 +1,10 @@
 import org.gradle.api.Project
 
 val Project.appVersion: AppVersion
-  get() = AppVersion.parse(providers.gradleProperty("gloriana.version").get())
+  get() = AppVersion.parse(
+    providers.gradleProperty("gloriana.version").get(),
+    providers.gradleProperty("gloriana.versionLabel").orNull,
+  )
 
 enum class Abi(val id: String, val slot: Int) {
   ArmeabiV7a("armeabi-v7a", 1),
@@ -20,7 +23,9 @@ enum class Abi(val id: String, val slot: Int) {
   }
 }
 
-data class AppVersion(val major: Int, val minor: Int, val patch: Int) {
+data class AppVersion(val major: Int, val minor: Int, val patch: Int, private val label: String? = null) {
+  val versionName: String get() = label ?: toString()
+
   init {
     require(major >= 0) { "major must not be negative: $this" }
     require(minor in 0 until PART_SLOTS && patch in 0 until PART_SLOTS) {
@@ -46,10 +51,10 @@ data class AppVersion(val major: Int, val minor: Int, val patch: Int) {
 
     private val pattern = Regex("""(\d+)\.(\d+)\.(\d+)""")
 
-    fun parse(text: String): AppVersion {
+    fun parse(text: String, label: String? = null): AppVersion {
       val parts = requireNotNull(pattern.matchEntire(text)) { "The app version must be X.Y.Z; it's $text" }
         .groupValues.drop(1).map(String::toInt)
-      return AppVersion(parts[0], parts[1], parts[2])
+      return AppVersion(parts[0], parts[1], parts[2], label)
     }
   }
 }
