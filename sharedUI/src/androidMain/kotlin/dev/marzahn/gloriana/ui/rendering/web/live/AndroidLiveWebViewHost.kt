@@ -105,7 +105,12 @@ class AndroidLiveWebViewHost(
 
     val renderer = activeRenderer
     val reader = remember(renderer) { renderer?.let { PageReader(it.webView) } }
-    val taps = request.rememberSectionTaps(reader) { read(it) }
+    val touchRetargeting = remember(renderer) {
+      TapTargeting.RetargetedByThePage {
+        withContext(mainDispatcher) { renderer?.webView?.awaitVisualState(LIVE_SHOW_TIMEOUT) }
+      }
+    }
+    val taps = request.rememberSectionTaps(reader, touchRetargeting) { read(it) }
     val startHeightPx = liveHeightPx(initialHeightPx, widthPx)
     var pageHeightPx by remember(request) { mutableIntStateOf(startHeightPx) }
     val anchor = LocalSectionMoveAnchor.current
@@ -214,22 +219,26 @@ private class PageHeightFrame(context: Context, var startHeightPx: Int) : FrameL
   var taps: SectionTaps? = null
   override var toggles: SectionToggles? = null
   var onPageHeight: (Int) -> Unit = {}
+  private val heldKeys = HeldKeys<KeyEvent> { super.dispatchKeyEvent(it) }
 
   override val host: View get() = this
   override val page: WebView? get() = getChildAt(0) as? WebView
 
   override fun dispatchKeyEvent(event: KeyEvent): Boolean {
-    val activates = when (event.keyCode) {
-      KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER, KeyEvent.KEYCODE_DPAD_CENTER ->
-        event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0
-      KeyEvent.KEYCODE_SPACE -> event.action == KeyEvent.ACTION_UP && !event.isCanceled
-      else -> false
+    val read = taps?.takeIf { event.activatesFocus() }?.let { activating ->
+      SectionRead { onRead ->
+        moving.end()
+        activating.activateFocused { post(onRead) }
+      }
     }
-    if (activates) {
-      moving.end()
-      taps?.activateFocused()
-    }
-    return super.dispatchKeyEvent(event)
+    return heldKeys.hold(KeyEvent(event), read) || super.dispatchKeyEvent(event)
+  }
+
+  private fun KeyEvent.activatesFocus(): Boolean = when (keyCode) {
+    KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER, KeyEvent.KEYCODE_DPAD_CENTER ->
+      action == KeyEvent.ACTION_DOWN && repeatCount == 0
+    KeyEvent.KEYCODE_SPACE -> action == KeyEvent.ACTION_UP && !isCanceled
+    else -> false
   }
 
   override fun dispatchTouchEvent(event: MotionEvent): Boolean {
@@ -258,11 +267,10 @@ private class PageHeightFrame(context: Context, var startHeightPx: Int) : FrameL
     onPageHeight(heightPx)
   }
 
-  override fun measurePageNow(): Int {
-    val page = getChildAt(0) ?: return 0
-    page.measure(exactWidth(width), MeasureSpec.makeMeasureSpec(liveHeightLimit(width), MeasureSpec.AT_MOST))
-    return page.measuredHeight
-  }
+  override fun measurePageNow(): Int = getChildAt(0)?.heightWithin(width, liveHeightLimit(width)) ?: 0
+
+  override fun measureWholePageNow(): Int =
+    getChildAt(0)?.heightWithin(width, maxHeightPx = null)?.also { measurePageNow() } ?: 0
 
   override fun onViewRemoved(child: View) {
     moving.end()
@@ -285,13 +293,16 @@ private class PageHeightFrame(context: Context, var startHeightPx: Int) : FrameL
   private fun measurePage(width: Int): Int {
     val page = getChildAt(0) ?: return startHeightPx
     val bounds = sizing ?: LivePageHeight(startHeightPx, liveHeightLimit(width), toggles).also { sizing = it }
-    page.measure(exactWidth(width), MeasureSpec.makeMeasureSpec(liveHeightLimit(width), MeasureSpec.AT_MOST))
-    if (page.measuredHeight > 0 && !moving.active) bounds.follow(page.measuredHeight)
-    if (page.measuredHeight > bounds.surfaceHeight) {
-      page.measure(exactWidth(width), MeasureSpec.makeMeasureSpec(bounds.surfaceHeight, MeasureSpec.AT_MOST))
-    }
+    val pageHeight = page.heightWithin(width, liveHeightLimit(width))
+    if (pageHeight > 0 && !moving.active) bounds.follow(pageHeight)
+    if (pageHeight > bounds.surfaceHeight) page.heightWithin(width, bounds.surfaceHeight)
     return driver.shownPx ?: bounds.current
   }
+}
 
-  private fun exactWidth(width: Int) = MeasureSpec.makeMeasureSpec(width, MeasureSpec.EXACTLY)
+private fun View.heightWithin(widthPx: Int, maxHeightPx: Int?): Int {
+  val height = maxHeightPx?.let { View.MeasureSpec.makeMeasureSpec(it, View.MeasureSpec.AT_MOST) }
+    ?: View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)
+  measure(View.MeasureSpec.makeMeasureSpec(widthPx, View.MeasureSpec.EXACTLY), height)
+  return measuredHeight
 }

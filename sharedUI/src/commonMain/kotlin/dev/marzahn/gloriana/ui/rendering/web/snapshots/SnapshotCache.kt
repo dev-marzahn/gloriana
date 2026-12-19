@@ -36,7 +36,7 @@ class SnapshotCache(budget: SnapshotCacheBudget) {
     key: SnapshotKey,
     environment: SnapshotEnvironment,
     bitmap: SnapshotBitmap,
-  ): Boolean = mutex.withLock {
+  ): Boolean = bitmap.heightMeasured && mutex.withLock {
     val current = activeEnvironment
     if (current != null && current != environment) {
       return@withLock false

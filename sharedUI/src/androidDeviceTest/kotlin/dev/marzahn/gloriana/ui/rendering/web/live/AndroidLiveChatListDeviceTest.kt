@@ -56,14 +56,14 @@ class AndroidLiveChatListDeviceTest {
     }
 
     val initialItemHeight = compose.runOnIdle { list.onlyItemHeight() }
-    message.tapSummary()
+    message.tapLiveSummary()
     message.awaitHeight { it > snapshotHeight * OPEN_SECTION_GROWTH }
     compose.runOnIdle {
       assertTrue(list.onlyItemHeight() > initialItemHeight * OPEN_SECTION_GROWTH)
       assertTrue(list.canScrollForward)
       list.dispatchRawDelta(SCROLL_TO_OLDEST_PX)
     }
-    message.tapSummary()
+    message.tapLiveSummary()
     message.awaitHeight { abs(it - snapshotHeight) <= HEIGHT_TOLERANCE_PX }
     compose.runOnIdle {
       assertTrue(abs(list.onlyItemHeight() - initialItemHeight) <= HEIGHT_TOLERANCE_PX)
@@ -81,7 +81,7 @@ class AndroidLiveChatListDeviceTest {
       LookaheadChatList(list, content, olderMessagesHeight = OLDER_MESSAGES_HEIGHT)
     }
 
-    message.tapSummary()
+    message.tapLiveSummary()
     message.awaitView { it?.focused == true }
     message.awaitHeight { it > baseline * OPEN_SECTION_GROWTH }
     runBlocking(Dispatchers.Main) { list.scrollToItem(index = 1, scrollOffset = OLDER_MESSAGES_SCROLL_PX) }
@@ -96,7 +96,7 @@ class AndroidLiveChatListDeviceTest {
     }
     runBlocking(Dispatchers.Main) { list.scrollToItem(index = 0, scrollOffset = summaryOffset) }
     compose.runOnIdle { assertTrue(list.firstVisibleItemScrollOffset == summaryOffset) }
-    message.tapSummary()
+    message.tapSnapshotSection("Status")
     runBlocking(Dispatchers.Main) { list.scrollToItem(index = 0) }
     message.awaitHeight { it == baseline }
     message.assertReturnedSnapshot(baseline)
@@ -110,7 +110,7 @@ class AndroidLiveChatListDeviceTest {
       LookaheadChatList(list, content, olderMessagesHeight = OLDER_MESSAGES_HEIGHT)
     }
 
-    message.tapSummary()
+    message.tapLiveSummary()
     message.awaitView { it?.focused == true }
     coordinator.clear()
     message.awaitView { it == null }

@@ -96,6 +96,7 @@ import kotlin.time.Duration.Companion.seconds
 private val DEVTOOLS_TIMEOUT = 5.seconds
 private const val WAIT_TIMEOUT_MS = 15_000L
 private const val SAMPLE_SETTLE_MS = 150L
+private const val SUMMARY_TOP_PROBE = "String(document.querySelector('summary').getBoundingClientRect().top)"
 private val SAMPLED_AGAINST_CLOSED_PROBE = """
   (() => {
     const still = document.createElement('style');
@@ -107,12 +108,12 @@ private val SAMPLED_AGAINST_CLOSED_PROBE = """
     d.after(below);
     d.open = true;
     const openTop = below.getBoundingClientRect().top;
-    const sample = ${sectionHitScript("document.querySelector('details>summary')")};
+    const sample = ${SectionTapScripts.press("document.querySelector('details>summary')")};
     d.open = false;
     const closedTop = below.getBoundingClientRect().top;
     below.remove();
     still.remove();
-    d.removeAttribute('data-gloriana-tapped');
+    d.removeAttribute('${SectionTapScripts.TAPPED}');
     return sample.split('|')[1] + '|' + (openTop - closedTop);
   })()
 """
@@ -543,6 +544,10 @@ class DesktopLiveWebViewHostJcefTest {
     checkSection(".s{color:inherit;}")
 
   @Test
+  fun `a click just above a summary leaves its section closed, so the next click on the summary opens it`() =
+    checkSection(".s{color:inherit;}", clickAboveTheSummaryFirst = true)
+
+  @Test
   fun `visible overflow grows and shrinks even with a fixed root height`() =
     checkSection("html,body{height:60px;overflow:visible}")
 
@@ -604,6 +609,7 @@ class DesktopLiveWebViewHostJcefTest {
     css: String,
     oversized: Boolean = false,
     moves: RecordedMoves = RecordedMoves(),
+    clickAboveTheSummaryFirst: Boolean = false,
     onLive: suspend (DesktopWebRenderer) -> Unit = {},
   ) = runComposeUiTest {
     val lines = (1..40).joinToString("<br>") { "Status line $it" }
@@ -647,8 +653,6 @@ class DesktopLiveWebViewHostJcefTest {
       }
     }
 
-    fun toggleSection() = onNodeWithTag(tag).performTouchInput { click(Offset(40f, 12f)) }
-
     try {
       val snapshotHeight = awaitSignal { drawn.first { it > 0 } }
       awaitSignal { height.first { it == snapshotHeight } }
@@ -657,7 +661,7 @@ class DesktopLiveWebViewHostJcefTest {
       awaitSignal { height.first { it == snapshotHeight } }
       awaitSignal { onLive(requireNotNull(lastAcquiredRenderer)) }
 
-      toggleSection()
+      openSection(tag, clickAboveTheSummaryFirst)
       val expanded = awaitSignal { height.first { it > snapshotHeight * 3 } }
       if (oversized) assertTrue(expanded < 16_383)
 
@@ -673,6 +677,16 @@ class DesktopLiveWebViewHostJcefTest {
       coordinator.clear()
       awaitSignal { inUseCount.first { it == 0 } }
     }
+  }
+
+  private fun ComposeUiTest.openSection(tag: String, clickAboveTheSummaryFirst: Boolean) {
+    if (clickAboveTheSummaryFirst) {
+      val live = requireNotNull(lastAcquiredRenderer)
+      val summaryTopCss = awaitSignal { evalString(live, SUMMARY_TOP_PROBE) }?.toFloatOrNull()
+      assertTrue(summaryTopCss != null && summaryTopCss > 0f, "No room above the summary: $summaryTopCss")
+      onNodeWithTag(tag).performTouchInput { click(Offset(40f, summaryTopCss / 2 * density)) }
+    }
+    onNodeWithTag(tag).performTouchInput { click(Offset(40f, 12f)) }
   }
 
   private fun <T> ComposeUiTest.awaitSignal(signal: suspend () -> T): T = runBlocking {

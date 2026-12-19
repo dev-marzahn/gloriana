@@ -20,9 +20,6 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.input.key.Key
-import androidx.compose.ui.input.key.KeyEvent
-import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.pointer.PointerEvent
 import androidx.compose.ui.input.pointer.PointerEventType
@@ -110,7 +107,8 @@ class DesktopLiveWebViewHost(
     val focusRequester = remember { FocusRequester() }
     val session = remember(request) { DesktopLiveSession() }
     val activeRenderer = session.renderer
-    val taps = request.rememberSectionTaps(activeRenderer) { evaluateString(it) }
+    val taps = request.rememberSectionTaps(activeRenderer, TapTargeting.UnderThePointer) { evaluateString(it) }
+    val heldKeys = remember(activeRenderer) { HeldKeys<AwtKeyEvent> { activeRenderer?.browser?.sendKeyEvent(it) } }
     val frame = session.frame
     val pageHeightPx = frame?.height ?: liveHeightPx(initialHeightPx, request.environment.widthPx)
     val anchor = LocalSectionMoveAnchor.current
@@ -141,7 +139,7 @@ class DesktopLiveWebViewHost(
         .height(with(LocalDensity.current) { pageHeightPx.toDp() })
         .focusRequester(focusRequester)
         .onFocusChanged { state -> activeRenderer?.browser?.setFocus(state.isFocused) }
-        .onKeyEvent { event -> forwardDesktopKeyEvent(activeRenderer, event, taps) }
+        .onKeyEvent { event -> forwardDesktopKeyEvent(activeRenderer, event, taps, heldKeys) }
         .focusable()
         .desktopLivePointerInput(activeRenderer, request.environment.density, focusRequester, taps, onTap),
     ) {
@@ -469,16 +467,3 @@ private fun syntheticMouseEvent(
   clickCount: Int,
   button: Int,
 ): MouseEvent = MouseEvent(SyntheticAwtComponent, id, uptimeMillis, modifiers, x, y, clickCount, false, button)
-
-private fun forwardDesktopKeyEvent(renderer: DesktopWebRenderer?, event: KeyEvent, taps: SectionTaps?): Boolean {
-  val nativeEvent = event.nativeKeyEvent as? AwtKeyEvent
-  val isNavigationEscape = event.key == Key.Tab || event.key == Key.Escape
-  val handled = nativeEvent != null && renderer != null && !isNavigationEscape
-  if (handled) {
-    val enter = nativeEvent.keyCode == AwtKeyEvent.VK_ENTER && nativeEvent.id == AwtKeyEvent.KEY_PRESSED
-    val space = nativeEvent.keyCode == AwtKeyEvent.VK_SPACE && nativeEvent.id == AwtKeyEvent.KEY_RELEASED
-    if (enter || space) taps?.activateFocused()
-    renderer.browser.sendKeyEvent(nativeEvent)
-  }
-  return handled
-}

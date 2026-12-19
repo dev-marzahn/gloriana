@@ -57,6 +57,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.runBlocking
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicInteger
 import kotlin.math.abs
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
@@ -65,8 +66,7 @@ internal const val WAIT_MS = 20_000L
 internal const val HEIGHT_TOLERANCE_PX = 3
 internal const val OPEN_SECTION_GROWTH = 3
 private const val MESSAGE_TAG = "web-message"
-private const val SUMMARY_TAP_Y_PX = 12f
-private const val SUMMARY_TAP_X_PX = 40f
+private const val SUMMARY_LABEL_X_CSS_PX = 16
 private const val SECTION_LINES = 40
 
 internal val SECTION_TEXT = (1..SECTION_LINES).joinToString("<br>") { "Line $it of the section." }
@@ -78,6 +78,7 @@ internal class LiveWebMessageDriver(
   private val env: LiveWebViewEnvironment,
 ) {
   private val height = MutableStateFlow(0)
+  private val lowestHeight = AtomicInteger(Int.MAX_VALUE)
   private val delegate = AndroidSnapshotRenderer(env.pool)
   private val drawnHeight = MutableStateFlow(0)
   private val renderer = object : SnapshotRenderer {
@@ -96,11 +97,16 @@ internal class LiveWebMessageDriver(
     compose.setContent {
       GlorianaTheme(WidthClass.of(400.dp)) {
         val states = rememberLocalBlockStates()
-        container { WebMessage(env, rendered, javaScript, coordinator, renderer, states) { height.value = it } }
+        container {
+          WebMessage(env, rendered, javaScript, coordinator, renderer, states) {
+            height.value = it
+            lowestHeight.accumulateAndGet(it, ::minOf)
+          }
+        }
       }
     }
     awaitHeight { it > 0 && it == drawnHeight.value }
-    val snapshotHeight = messageHeight()
+    val snapshotHeight = messageHeight
     compose.onNode(hasClickAction() and hasTestTag("page")).performSemanticsAction(SemanticsActions.OnClick)
     awaitView { it?.shown == true }
     val page = compose.runOnUiThread { checkNotNull(findWebView(compose.activity.window.decorView)) }
@@ -114,9 +120,15 @@ internal class LiveWebMessageDriver(
     compose.waitForIdle()
   }
 
+  fun lowestHeightWhile(action: () -> Unit): Int {
+    compose.runOnIdle { lowestHeight.set(height.value) }
+    action()
+    return compose.runOnIdle { lowestHeight.get() }
+  }
+
   data class Page(val shown: Boolean, val focused: Boolean, val title: String?, val scrollable: Boolean)
 
-  fun webView(): Page? = compose.runOnUiThread { observedPage }
+  val shownPage: Page? get() = compose.runOnUiThread { observedPage }
 
   private val observedPage: Page?
     get() = findWebView(compose.activity.window.decorView)?.let {
@@ -181,21 +193,57 @@ internal class LiveWebMessageDriver(
     }
   }
 
-  fun tapSummary() {
-    compose.onNodeWithTag(MESSAGE_TAG).performTouchInput {
-      click(Offset(SUMMARY_TAP_X_PX, SUMMARY_TAP_Y_PX))
-    }
+  fun tapSnapshotSection(label: String) {
+    awaitView { it == null }
+    compose.onNodeWithContentDescription(label).performTouchInput { click() }
   }
 
-  fun messageHeight(): Int =
-    compose.onNodeWithTag("page").fetchSemanticsNode().size.height
+  fun tapLiveSummary(at: SummaryTap = SummaryTap.OnTheRow) {
+    val page = compose.runOnUiThread {
+      checkNotNull(findWebView(compose.activity.window.decorView)?.takeIf { it.isShown }) { "No live page shown" }
+    }
+    val summary = page.summaryInWindow(at)
+    val message = compose.onNodeWithTag(MESSAGE_TAG).fetchSemanticsNode().positionInWindow
+    compose.onNodeWithTag(MESSAGE_TAG).performTouchInput { click(summary - message) }
+  }
+
+  val messageHeight: Int get() = compose.onNodeWithTag("page").fetchSemanticsNode().size.height
 
   fun assertMessageShown() {
     compose.onNodeWithTag(MESSAGE_TAG).assertIsDisplayed()
   }
 }
 
-private fun findWebView(view: View): WebView? = when (view) {
+internal enum class SummaryTap { OnTheRow, AboveTheRow }
+
+private fun WebView.summaryInWindow(at: SummaryTap): Offset = runBlocking(Dispatchers.Main) {
+  val origin = IntArray(2).also(::getLocationInWindow)
+  val density = resources.displayMetrics.density
+  val row = PageReader(this@summaryInWindow).read(
+    "(() => { const r = document.querySelector('summary').getBoundingClientRect();" +
+      " return r.left + ',' + r.top + ',' + r.height; })()",
+  )
+  val (left, top, height) = checkNotNull(row).split(',').map(String::toFloat)
+  val y = when (at) {
+    SummaryTap.OnTheRow -> top + height / 2
+    SummaryTap.AboveTheRow -> top / 2
+  }
+  check(y >= 0 && (at == SummaryTap.OnTheRow || top > 0)) { "No room above the summary to tap" }
+  Offset(origin[0] + (left + SUMMARY_LABEL_X_CSS_PX) * density, origin[1] + y * density)
+}
+
+internal fun WebView.firstSectionOpen(): Boolean = runBlocking(Dispatchers.Main) {
+  awaitVisualState()
+  PageReader(this@firstSectionOpen).read("String(document.querySelector('details').open)") == "true"
+}
+
+internal fun WebView.everySectionOpen(): Boolean = runBlocking(Dispatchers.Main) {
+  awaitVisualState()
+  val everyOpen = "String([...document.querySelectorAll('details')].every(d => d.open))"
+  PageReader(this@everySectionOpen).read(everyOpen) == "true"
+}
+
+internal fun findWebView(view: View): WebView? = when (view) {
   is WebView -> view
   is ViewGroup -> (0 until view.childCount).firstNotNullOfOrNull { findWebView(view.getChildAt(it)) }
   else -> null

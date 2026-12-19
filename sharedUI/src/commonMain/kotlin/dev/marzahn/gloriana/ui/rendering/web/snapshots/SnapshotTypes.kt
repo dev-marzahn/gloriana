@@ -78,6 +78,7 @@ class SnapshotBitmap(
   val links: List<SnapshotLinkRect> = emptyList(),
   val summaries: List<SummaryRow> = emptyList(),
   val probeLimitReached: Boolean = false,
+  val heightMeasured: Boolean = true,
 ) {
   init {
     require(widthPx > 0) { "widthPx must be positive" }

@@ -8,6 +8,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -34,6 +35,7 @@ class SectionTapsTest {
         false
       },
       toggles = SectionToggles.of(motion = null),
+      targeting = TapTargeting.UnderThePointer,
     )
     launch(start = CoroutineStart.UNDISPATCHED) { taps.applyChoices(mapOf("notebook" to false)) }
     taps.start(Offset.Zero, 0L)
@@ -97,6 +99,90 @@ class SectionTapsTest {
   }
 
   @Test
+  fun `a press beside every summary that the page still toggles is remembered once the release is drawn`() =
+    runTest {
+      val drawn = CompletableDeferred<Unit>()
+      val answers = ArrayDeque(listOf("", "0|0|status"))
+      val remembered = mutableListOf<Pair<String, Boolean>>()
+      val taps = SectionTaps(
+        this, 2f, 8f, 500L,
+        evaluate = { answers.removeFirstOrNull() },
+        repeatChoice = { id, open ->
+          remembered += id to !open
+          false
+        },
+        toggles = SectionToggles.of(motion = null),
+        targeting = TapTargeting.RetargetedByThePage { drawn.await() },
+      )
+
+      taps.start(Offset.Zero, 0L)
+      taps.finish(Offset.Zero, 100L)
+      testScheduler.advanceUntilIdle()
+      val beforeDrawn = remembered.toList()
+      drawn.complete(Unit)
+      testScheduler.advanceUntilIdle()
+
+      assertEquals(emptyList(), beforeDrawn)
+      assertEquals(listOf("status" to true), remembered)
+    }
+
+  @Test
+  fun `a key that activates the focused summary is let through only once its section has been read`() = runTest {
+    val answer = CompletableDeferred<String?>()
+    val remembered = mutableListOf<Pair<String, Boolean>>()
+    val taps = SectionTaps(
+      this, 2f, 8f, 500L,
+      evaluate = { answer.await() },
+      repeatChoice = { id, open ->
+        remembered += id to !open
+        false
+      },
+      toggles = SectionToggles.of(motion = null),
+      targeting = TapTargeting.UnderThePointer,
+    )
+    var keyDelivered = false
+
+    taps.activateFocused { keyDelivered = true }
+    testScheduler.advanceUntilIdle()
+    val deliveredBeforeTheRead = keyDelivered
+    answer.complete("0|0|status")
+    testScheduler.advanceUntilIdle()
+
+    assertFalse(deliveredBeforeTheRead)
+    assertTrue(keyDelivered)
+    assertEquals(listOf("status" to true), remembered)
+  }
+
+  @Test
+  fun `keys after an activating key wait with it until its section is read, then reach the page in order`() =
+    runTest {
+      val answer = CompletableDeferred<String?>()
+      val taps = SectionTaps(
+        this, 2f, 8f, 500L,
+        evaluate = { answer.await() },
+        repeatChoice = { _, _ -> false },
+        toggles = SectionToggles.of(motion = null),
+        targeting = TapTargeting.UnderThePointer,
+      )
+      val delivered = mutableListOf<String>()
+      val keys = HeldKeys<String> { delivered += it }
+      val enter = SectionRead(taps::activateFocused)
+
+      val passedBefore = keys.hold("tab", readFirst = null)
+      keys.hold("enter down", enter)
+      keys.hold("enter up", readFirst = null)
+      keys.hold("enter down again", enter)
+      testScheduler.advanceUntilIdle()
+      val deliveredBeforeTheRead = delivered.toList()
+      answer.complete("0|0|status")
+      testScheduler.advanceUntilIdle()
+
+      assertFalse(passedBefore)
+      assertEquals(emptyList(), deliveredBeforeTheRead)
+      assertEquals(listOf("enter down", "enter up", "enter down again"), delivered)
+    }
+
+  @Test
   fun `a sample reads as the section, whether it was open, and its closing shrink`() {
     val open = SectionHit.parse("1|40|notes|more")
     val closed = SectionHit.parse("0|0|status")
@@ -114,5 +200,6 @@ class SectionTapsTest {
     evaluate = { sample() },
     repeatChoice = { _, _ -> false },
     toggles = SectionToggles.of(motion = null),
+    targeting = TapTargeting.UnderThePointer,
   )
 }

@@ -94,20 +94,40 @@ class AndroidLivePageHeightDeviceTest {
   fun closingScriptOpenedDuplicatesAppliesEvenWhenAlreadyRememberedClosed() {
     assumeTrue(runBlocking { env.gate.evaluate().isAllowed })
     val markup = STYLED_SECTION.replace("<details ", "<details open ").repeat(2) +
-      "<script>document.addEventListener('click', function reopen() {" +
-      "document.removeEventListener('click', reopen);" +
-      "const rows = document.querySelectorAll('details');" +
-      "rows[1].addEventListener('toggle', () => {" +
+      "<script>document.addEventListener('toggle', function reopen() {" +
+      "const rows = [...document.querySelectorAll('details')];" +
+      "if (rows.some(row => row.open)) return;" +
+      "document.removeEventListener('toggle', reopen, true);" +
       "rows.forEach(row => row.open = true); document.title = 'reopened';" +
-      "}, {once:true}); });</script>"
+      "}, true);</script>"
     val baseline = message.goLive(
       markup, JavaScriptPolicy(level = JavaScriptLevel.Everywhere, gateAllowed = true), LiveWebCoordinator(),
     )
-    message.tapSummary()
+    val page = compose.runOnUiThread { checkNotNull(findWebView(compose.activity.window.decorView)) }
+    message.tapLiveSummary()
     message.awaitView { it?.title == "reopened" }
-    message.awaitHeight { abs(it - baseline) <= HEIGHT_TOLERANCE_PX }
-    message.tapSummary()
+    assertTrue(page.everySectionOpen(), "The script's reopen did not leave both rows open")
+    message.tapLiveSummary()
     message.awaitHeight { it < baseline / OPEN_SECTION_GROWTH }
+  }
+
+  @Test
+  fun aTapJustAboveTheSummaryIsRememberedExactlyWhenItTogglesTheSection() {
+    val coordinator = LiveWebCoordinator()
+    val baseline = message.goLive(STYLED_SECTION, JavaScriptPolicy(), coordinator)
+    val page = compose.runOnUiThread { checkNotNull(findWebView(compose.activity.window.decorView)) }
+
+    message.tapLiveSummary(SummaryTap.AboveTheRow)
+    compose.waitForIdle()
+    val toggled = page.firstSectionOpen()
+    coordinator.clear()
+
+    if (toggled) {
+      message.awaitExpandedSnapshot(baseline)
+    } else {
+      message.awaitView { it == null }
+      message.awaitHeight { abs(it - baseline) <= HEIGHT_TOLERANCE_PX }
+    }
   }
 
   @Test
@@ -116,7 +136,7 @@ class AndroidLivePageHeightDeviceTest {
     val openSection = STYLED_SECTION.replace("<details ", "<details open ")
     val snapshotHeight = message.goLive(openSection, JavaScriptPolicy(), coordinator)
 
-    message.tapSummary()
+    message.tapLiveSummary()
     message.awaitHeight { it < snapshotHeight / OPEN_SECTION_GROWTH }
   }
 
@@ -124,30 +144,33 @@ class AndroidLivePageHeightDeviceTest {
   fun oversizedContentHasABoundedScrollableViewport() {
     val markup = STYLED_SECTION.replace(SECTION_TEXT, "<div style='height:300000px'>Tall</div>")
     val baseline = message.goLive(markup, JavaScriptPolicy(), LiveWebCoordinator())
-    message.tapSummary()
+    message.tapLiveSummary()
     message.awaitHeight { it > baseline * OPEN_SECTION_GROWTH }
-    assertTrue(message.messageHeight() < COMPOSE_SAFE_HEIGHT_BOUND)
-    assertTrue(message.webView()?.scrollable == true)
-    message.tapSummary()
-    message.awaitHeight { abs(it - baseline) <= HEIGHT_TOLERANCE_PX }
+    assertTrue(message.messageHeight < COMPOSE_SAFE_HEIGHT_BOUND)
+    assertTrue(message.shownPage?.scrollable == true)
+    val lowestWhileClosing = message.lowestHeightWhile {
+      message.tapLiveSummary()
+      message.awaitHeight { abs(it - baseline) <= HEIGHT_TOLERANCE_PX }
+    }
+    assertTrue(lowestWhileClosing >= baseline - HEIGHT_TOLERANCE_PX, "shrank to $lowestWhileClosing px")
   }
 
   private fun assertBubbleFollowsThePage(javaScript: JavaScriptPolicy, scriptsRun: Boolean) {
     val coordinator = LiveWebCoordinator()
     val snapshotHeight = message.goLive(TOGGLE_PROBE, javaScript, coordinator)
 
-    message.tapSummary()
+    message.tapLiveSummary()
     message.awaitHeight { it > snapshotHeight * OPEN_SECTION_GROWTH }
 
-    message.tapSummary()
+    message.tapLiveSummary()
     message.awaitHeight { abs(it - snapshotHeight) <= HEIGHT_TOLERANCE_PX }
 
-    message.tapSummary()
+    message.tapLiveSummary()
     message.awaitHeight { it > snapshotHeight * OPEN_SECTION_GROWTH }
-    assertEquals(scriptsRun, message.webView()?.title == "toggled")
+    assertEquals(scriptsRun, message.shownPage?.title == "toggled")
     coordinator.clear()
     message.awaitExpandedSnapshot(snapshotHeight)
-    if (scriptsRun) message.tapSummary() else message.activateStatus("Expanded")
+    if (scriptsRun) message.tapSnapshotSection("Status") else message.activateStatus("Expanded")
     message.awaitHeight { abs(it - snapshotHeight) <= HEIGHT_TOLERANCE_PX }
     assertTrue(coordinator.activeToken.value == null)
   }

@@ -79,7 +79,7 @@ class LivePageHeightTest {
   @Test
   fun `a running close is shown along its curve whatever height the browser reports meanwhile`() {
     val page = LivePageHeight(initial = 400, limit = 12_288, toggles = toggles)
-    val close = page.close(shrinkPx = 250, easing = linear, move = SectionMove(400))
+    val close = page.close(closedPagePx = 150, easing = linear, move = SectionMove(400))
 
     close.step(100)
     val tallerResizes = page.follow(400)
@@ -94,7 +94,7 @@ class LivePageHeightTest {
   fun `after its curve a close holds out a taller page until its move ends`() {
     val page = LivePageHeight(initial = 400, limit = 12_288, toggles = toggles)
     val move = SectionMove(400)
-    val close = page.close(shrinkPx = 250, easing = linear, move = move)
+    val close = page.close(closedPagePx = 150, easing = linear, move = move)
 
     close.step(100)
     val stillRunning = close.step(200)
@@ -112,7 +112,7 @@ class LivePageHeightTest {
   fun `a close ended by the next tap lets the reopened section through`() {
     val page = LivePageHeight(initial = 400, limit = 12_288, toggles = toggles)
     val move = SectionMove(400)
-    val close = page.close(shrinkPx = 250, easing = linear, move = move)
+    val close = page.close(closedPagePx = 150, easing = linear, move = move)
 
     close.step(100)
     move.end()
@@ -127,7 +127,7 @@ class LivePageHeightTest {
   fun `a close follows the section easing from the open height to the closed one and ends with its curve`() {
     val easing = CssEasing(durationMs = 200, stops = listOf(0f, 0.8f, 1.1f, 1f))
     val page = LivePageHeight(initial = 400, limit = 12_288, toggles = toggles)
-    val close = page.close(shrinkPx = 300, easing = easing, move = SectionMove(400))
+    val close = page.close(closedPagePx = 100, easing = easing, move = SectionMove(400))
 
     close.step(0)
     val atStart = page.current
@@ -147,7 +147,7 @@ class LivePageHeightTest {
   fun `a close whose easing overshoots never goes below the closed height`() {
     val easing = CssEasing(durationMs = 200, stops = listOf(0f, 1.2f, 1f))
     val page = LivePageHeight(initial = 400, limit = 12_288, toggles = toggles)
-    val close = page.close(shrinkPx = 300, easing = easing, move = SectionMove(400))
+    val close = page.close(closedPagePx = 100, easing = easing, move = SectionMove(400))
 
     val heights = (0L..200L step 10).map { elapsed ->
       close.step(elapsed)
@@ -161,7 +161,7 @@ class LivePageHeightTest {
   fun `while a close holds, the page surface keeps its open height so the browser keeps reporting`() {
     val page = LivePageHeight(initial = 400, limit = 12_288, toggles = toggles)
     val move = SectionMove(400)
-    val close = page.close(shrinkPx = 300, easing = linear, move = move)
+    val close = page.close(closedPagePx = 100, easing = linear, move = move)
 
     close.step(100)
     val heldSurface = page.surfaceHeight
@@ -174,7 +174,7 @@ class LivePageHeightTest {
   @Test
   fun `under reduced motion a close lands on the closed height at once`() {
     val page = LivePageHeight(initial = 400, limit = 12_288, toggles = toggles)
-    val close = page.close(shrinkPx = 300, easing = null, move = SectionMove(400))
+    val close = page.close(closedPagePx = 100, easing = null, move = SectionMove(400))
 
     val running = close.step(0)
 

@@ -15,6 +15,8 @@ internal interface LivePageSurface {
 
   fun measurePageNow(): Int
 
+  fun measureWholePageNow(): Int
+
   fun resizeBeforeTheListFollows(heightPx: Int)
 
   fun deliverRelease(event: MotionEvent)
@@ -48,7 +50,7 @@ internal class LiveSectionDriver(private val surface: LivePageSurface) {
     val move = moving.start(bounds.current)
     val easing = surface.toggles?.easing
     val shrinkPx = tap.closingShrinkPx()?.takeUnless { release.sent }
-    val close = shrinkPx?.let { bounds.close(it, easing, move) }
+    val close = shrinkPx?.let { bounds.close(surface.measureWholePageNow() - it, easing, move) }
     val section = LiveSectionMove(bounds, move, surface.toggles, close).also { section = it }
     SectionFrames(section).frame()
     pageTogglesTwoFramesBehindACurve(curving = close != null && easing != null) {
@@ -72,7 +74,7 @@ internal class LiveSectionDriver(private val surface: LivePageSurface) {
         awaitDrawn { section.drawn(heightPx) }
       }
       surface.page?.invalidate()
-      if (going) host.postOnAnimation(::frame)
+      if (going) host.postOnAnimation(::frame) else host.requestLayout()
     }
   }
 

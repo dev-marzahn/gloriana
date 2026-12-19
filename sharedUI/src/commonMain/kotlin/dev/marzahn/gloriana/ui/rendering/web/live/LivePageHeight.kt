@@ -113,8 +113,8 @@ internal class LivePageHeight(
 
   val surfaceHeight: Int get() = heldBy?.let { maxOf(current, it.openHeightPx) } ?: current
 
-  fun close(shrinkPx: Int, easing: CssEasing?, move: SectionMove): LiveClose {
-    val heights = ClosingHeight(current, (current - shrinkPx).coerceIn(1, limit), easing)
+  fun close(closedPagePx: Int, easing: CssEasing?, move: SectionMove): LiveClose {
+    val heights = ClosingHeight(current, closedPagePx.coerceIn(1, current), easing)
     return LiveClose(move, heights, ::holdAt).also { closing = it }
   }
 

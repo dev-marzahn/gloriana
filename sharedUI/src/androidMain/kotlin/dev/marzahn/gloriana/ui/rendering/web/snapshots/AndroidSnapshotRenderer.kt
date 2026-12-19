@@ -89,11 +89,13 @@ class AndroidSnapshotRenderer(
 
     webView.awaitVisualState(VISUAL_STATE_TIMEOUT)
     val fallbackHeightPx = ceil(request.environment.fontSizeCssPx * request.environment.density).toInt()
-    val contentHeightPx = SnapshotHeightSettler.resolveContentHeightPx(
-      contentHeightCss = webView.contentHeight,
+    val contentHeight = SnapshotHeightSettler.settleContentHeight(
+      contentHeightCss = webView::getContentHeight,
+      nextFrame = { webView.awaitVisualState(VISUAL_STATE_TIMEOUT) },
       density = request.environment.density,
       fallbackHeightPx = fallbackHeightPx,
     )
+    val contentHeightPx = contentHeight.px
     if (request.offsetYPx >= contentHeightPx) {
       return@withContext SnapshotResult.Failed
     }
@@ -126,6 +128,7 @@ class AndroidSnapshotRenderer(
         links = targets.links,
         summaries = targets.summaries,
         probeLimitReached = targets.probeLimitReached,
+        heightMeasured = contentHeight.measured,
       ),
     )
   }

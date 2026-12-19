@@ -111,12 +111,32 @@ class LiveSectionMoveTest {
   fun `a close is shown along its curve and not by the taller page the browser still reports`() {
     val page = LivePageHeight(initial = 400, limit = 12_288, toggles = null)
     val move = SectionMove(400)
-    val close = page.close(shrinkPx = 300, easing = linear, move = move)
+    val close = page.close(closedPagePx = 100, easing = linear, move = move)
     val section = LiveSectionMove(page, move, toggles = null, close = close)
 
     section.frame(elapsedMs = 100, pagePx = 400) {}
 
     assertEquals(250, move.shownPx)
+  }
+
+  @Test
+  fun `closing a section taller than the height cap never shows the page shorter than it closes to`() {
+    val limit = 12_288
+    val page = LivePageHeight(initial = limit, limit = limit, toggles = null)
+    val move = SectionMove(limit)
+    val closedPx = 600
+    val close = page.close(closedPagePx = closedPx, easing = linear, move = move)
+    val section = LiveSectionMove(page, move, toggles = null, close = close)
+    val resizes = mutableListOf<Int>()
+
+    for (elapsedMs in 0L..200L step 16) section.frame(elapsedMs, pagePx = limit) { resizes += it }
+    section.toggleDrawn()
+    section.frame(elapsedMs = 216, pagePx = closedPx) { resizes += it }
+    section.frame(elapsedMs = 232, pagePx = closedPx) { resizes += it }
+
+    assertTrue(move.ended)
+    assertTrue(resizes.all { it >= closedPx }, "resized to ${resizes.min()}")
+    assertEquals(closedPx, resizes.last())
   }
 
   private val linear = CssEasing(durationMs = 200, stops = listOf(0f, 1f))
