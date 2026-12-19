@@ -65,12 +65,13 @@ internal class LivePageHeight(initial: Int, private val limit: Int, private val 
   private fun followSection(next: Int): Boolean {
     rejectedHeight = null
     val step = next - current
-    if (step == 0) return false
     val repeatsGrowth = step > 0 && step == lastStep
-    if (repeatsGrowth && remainingResizes == 0) return false
-    remainingResizes = if (repeatsGrowth) remainingResizes - 1 else MAX_RESIZE_PASSES - 1
-    lastStep = step
-    current = next
-    return true
+    val resize = step != 0 && !(repeatsGrowth && remainingResizes == 0)
+    if (resize) {
+      remainingResizes = if (repeatsGrowth) remainingResizes - 1 else MAX_RESIZE_PASSES - 1
+      lastStep = step
+      current = next
+    }
+    return resize
   }
 }

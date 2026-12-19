@@ -26,7 +26,7 @@ class LivePageHeightTest {
   }
 
   @Test
-  fun `while a toggled section moves the height follows every frame, repeated steps too, and settles where the page does`() {
+  fun `while a section moves the height follows every frame, repeated steps too, and settles where the page does`() {
     val page = LivePageHeight(initial = 100, limit = 12_288, toggles = toggles)
     val growingFrames = listOf(104, 116, 128, 150, 172, 194, 207, 211, 212)
 
