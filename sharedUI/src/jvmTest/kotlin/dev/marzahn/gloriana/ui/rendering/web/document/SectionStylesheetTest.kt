@@ -92,6 +92,15 @@ class SectionStylesheetTest {
   }
 
   @Test
+  fun `section lists use the native bullet glyph and muted markers without overriding message list styles`() {
+    val bySelector = rules().toMap()
+
+    assertEquals("list-style-type:\"• \";", bySelector.getValue(":where(details ul)"))
+    assertEquals("list-style-type:decimal;", bySelector.getValue(":where(details ol)"))
+    assertEquals("color:rgba(87,78,71,0.60);", bySelector.getValue(":where(details li)::marker"))
+  }
+
+  @Test
   fun `the chevron points right when closed and down when open`() {
     val bySelector = rules().toMap()
 

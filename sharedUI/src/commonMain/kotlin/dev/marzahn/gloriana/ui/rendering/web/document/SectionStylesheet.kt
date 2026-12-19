@@ -50,6 +50,7 @@ enum class WebFont(val fileName: String, val weight: Int, val italic: Boolean) {
   }
 }
 
+private const val EN_SPACE = ' '
 private const val CHEVRON_RIGHT_PATH = "M504-480 320-664l56-56 240 240-240 240-56-56 184-184Z"
 private const val EXPAND_MORE_PATH = "M480-345 240-585l56-56 184 184 184-184 56 56-240 240Z"
 
@@ -86,7 +87,7 @@ object SectionStylesheet {
     append(":where(details :is(p,ul,ol) + :is(p,ul,ol)){margin-top:8px;}")
     append(":where(details li + li){margin-top:4px;}")
     append(":where(details :is(ul,ol)){padding-inline-start:18px;list-style-position:outside;}")
-    append(":where(details ul){list-style-type:disc;}")
+    append(":where(details ul){list-style-type:\"•$EN_SPACE\";}")
     append(":where(details ol){list-style-type:decimal;}")
     append(":where(details li)::marker{color:").append(muted).append(";}")
   }
