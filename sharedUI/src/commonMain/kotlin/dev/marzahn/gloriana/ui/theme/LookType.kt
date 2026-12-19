@@ -12,6 +12,7 @@ import androidx.compose.ui.unit.sp
 data class LookType(
   val material: Typography,
   val message: TextStyle,
+  val messageDetail: TextStyle,
   val reading: TextStyle,
   val readingSmall: TextStyle,
 )
@@ -68,6 +69,7 @@ private val LabelLarge = ui(FontWeight.Medium, touch = Touch14, dense = Dense13)
 private val LabelMedium = ui(FontWeight.Medium, touch = Size12)
 private val LabelSmall = ui(FontWeight.Normal, touch = Size12, dense = Dense11)
 private val Message = literata(size = 15, line = 24)
+private val MessageDetail = literata(size = 14, line = 22)
 private val Reading = literata(size = 16, line = 25)
 private val ReadingSmall = literata(size = 15, line = 25)
 
@@ -93,6 +95,7 @@ fun lookType(fonts: LookFonts, widthClass: WidthClass): LookType {
       labelSmall = LabelSmall.resolve(),
     ),
     message = Message.resolve(),
+    messageDetail = MessageDetail.resolve(),
     reading = Reading.resolve(),
     readingSmall = ReadingSmall.resolve(),
   )

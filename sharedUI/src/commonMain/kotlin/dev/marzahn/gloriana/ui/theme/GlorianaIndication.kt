@@ -21,20 +21,23 @@ import androidx.compose.ui.node.DrawModifierNode
 import androidx.compose.ui.node.currentValueOf
 import androidx.compose.ui.node.invalidateDraw
 import androidx.compose.ui.unit.dp
+import androidx.compose.animation.core.snap
+import dev.marzahn.gloriana.ui.theme.GlorianaIndication.Feedback
 import kotlinx.coroutines.launch
 
-data class GlorianaIndication(val shape: Shape) : IndicationNodeFactory {
-  override fun create(interactionSource: InteractionSource): DelegatableNode =
-    IndicationNode(interactionSource, shape, fills = true)
-}
+data class GlorianaIndication(val shape: Shape, val feedback: Feedback = Feedback.Standard) : IndicationNodeFactory {
+  enum class Feedback(val hoverFill: InteractionState?, val drawsFocusRing: Boolean) {
+    Standard(InteractionState.Hovered, drawsFocusRing = true),
+    RaisedFillOnly(InteractionState.Pressed, drawsFocusRing = false),
+    FocusOnly(null, drawsFocusRing = true),
+  }
 
-private data class GlorianaFocusRing(val shape: Shape) : IndicationNodeFactory {
   override fun create(interactionSource: InteractionSource): DelegatableNode =
-    IndicationNode(interactionSource, shape, fills = false)
+    IndicationNode(interactionSource, shape, feedback)
 }
 
 fun Modifier.focusRing(interactionSource: InteractionSource, shape: Shape): Modifier =
-  indication(interactionSource, GlorianaFocusRing(shape))
+  indication(interactionSource, GlorianaIndication(shape, Feedback.FocusOnly))
 
 private val RingGap = 2.dp
 private val RingWidth = 2.dp
@@ -42,7 +45,7 @@ private val RingWidth = 2.dp
 private class IndicationNode(
   private val interactionSource: InteractionSource,
   private val shape: Shape,
-  private val fills: Boolean,
+  private val feedback: Feedback,
 ) : Modifier.Node(), DrawModifierNode, CompositionLocalConsumerModifierNode {
   private val hovers = mutableSetOf<HoverInteraction.Enter>()
   private val presses = mutableSetOf<PressInteraction.Press>()
@@ -55,10 +58,11 @@ private class IndicationNode(
   override fun onAttach() {
     coroutineScope.launch {
       interactionSource.interactions.collect { interaction ->
-        record(interaction)
-        invalidateDraw()
-        if (fills) {
-          val spec = look.tokens.motion.standard.tween<Float>()
+        if (interaction is FocusInteraction) {
+          if (feedback.drawsFocusRing) recordFocus(interaction)
+        } else if (feedback.hoverFill != null) {
+          recordFill(interaction)
+          val spec = if (look.reducedMotion) snap() else look.tokens.motion.standard.tween<Float>()
           launch { hovered.animateTo(if (hovers.isEmpty()) 0f else 1f, spec) }
           launch { pressed.animateTo(if (presses.isEmpty()) 0f else 1f, spec) }
         }
@@ -66,23 +70,29 @@ private class IndicationNode(
     }
   }
 
-  private fun record(interaction: Interaction) {
+  private fun recordFocus(interaction: FocusInteraction) {
+    when (interaction) {
+      is FocusInteraction.Focus -> focuses += interaction
+      is FocusInteraction.Unfocus -> focuses -= interaction.focus
+    }
+    invalidateDraw()
+  }
+
+  private fun recordFill(interaction: Interaction) {
     when (interaction) {
       is HoverInteraction.Enter -> hovers += interaction
       is HoverInteraction.Exit -> hovers -= interaction.enter
       is PressInteraction.Press -> presses += interaction
       is PressInteraction.Release -> presses -= interaction.press
       is PressInteraction.Cancel -> presses -= interaction.press
-      is FocusInteraction.Focus -> focuses += interaction
-      is FocusInteraction.Unfocus -> focuses -= interaction.focus
     }
   }
 
   override fun ContentDrawScope.draw() {
     val colors = look.set.colors
-    if (fills) {
+    feedback.hoverFill?.let { hover ->
       val outline = shape.createOutline(size, layoutDirection, this)
-      drawOutline(outline, colors.fillFor(InteractionState.Hovered), alpha = hovered.value)
+      drawOutline(outline, colors.fillFor(hover), alpha = hovered.value)
       drawOutline(outline, colors.fillFor(InteractionState.Pressed), alpha = pressed.value)
     }
     drawContent()

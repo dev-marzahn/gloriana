@@ -16,7 +16,7 @@ internal class MessageDrawOverrides(
   private val chatScriptsAllowed: ChatScriptsAllowed,
   private val prompts: ChatPrompts,
   private val scope: CoroutineScope,
-  private val runStored: (Uuid, MessageWrite.Stored) -> Unit,
+  private val runStored: (Uuid, MessageWrite.Stored, onComplete: (Boolean) -> Unit) -> Unit,
 ) {
   fun on(page: ChatPage, intent: MessageIntent.Drawing) {
     when (intent) {
@@ -26,12 +26,13 @@ internal class MessageDrawOverrides(
   }
 
   fun onDisplay(page: ChatPage, intent: ChatIntent.DrawWrite) {
-    val write = when (intent) {
-      is ChatIntent.SetChatTierOverride -> MessageWrite.ChatTierOverride(intent.tier)
-      is ChatIntent.SetChatScriptsAllowed -> MessageWrite.ChatScriptsAllowed(intent.allowed)
-      ChatIntent.RunChatScripts -> MessageWrite.ChatScriptsAllowed(allowed = true)
+    when (intent) {
+      is ChatIntent.SetChatTierOverride -> runStored(page.chat.id, MessageWrite.ChatTierOverride(intent.tier), {})
+      is ChatIntent.SetChatScriptsAllowed ->
+        runStored(page.chat.id, MessageWrite.ChatScriptsAllowed(intent.allowed), {})
+      is ChatIntent.RunChatScripts ->
+        runStored(page.chat.id, MessageWrite.ChatScriptsAllowed(allowed = true), intent.onComplete)
     }
-    runStored(page.chat.id, write)
   }
 
   suspend fun save(chatId: Uuid, messageId: Uuid, tier: RenderingTier?): MessageActionResult =

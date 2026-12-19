@@ -195,7 +195,7 @@ class WebDetailsStateTest {
                 style = GlorianaTheme.type.message,
                 color = GlorianaTheme.colors.text,
                 contentModifier = Modifier.testTag("web-details-msg"),
-                display = WebTierDisplay(onRunScripts = {}, blockStates = states),
+                display = WebTierDisplay(blockStates = states),
                 renderer = renderer,
                 cache = cache,
                 liveCoordinator = coordinator,

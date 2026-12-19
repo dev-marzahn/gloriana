@@ -106,6 +106,16 @@ sealed interface NativeBlock {
   ) : NativeBlock
 }
 
+internal fun NativeBlock.containsDetails(): Boolean = when (this) {
+  is NativeBlock.Details -> true
+  is NativeBlock.Container -> blocks.any(NativeBlock::containsDetails)
+  is NativeBlock.Quote -> blocks.any(NativeBlock::containsDetails)
+  is NativeBlock.ItemList -> items.any { item -> item.blocks.any(NativeBlock::containsDetails) }
+  is NativeBlock.Table -> rows.any { row -> row.cells.any { cell -> cell.blocks.any(NativeBlock::containsDetails) } }
+  is NativeBlock.TextBlock, is NativeBlock.Preformatted, is NativeBlock.Rule,
+  is NativeBlock.Image, is NativeBlock.AsWritten -> false
+}
+
 data class NativeInlineStyle(
   val fontWeight: FontWeight? = null,
   val fontStyle: FontStyle? = null,

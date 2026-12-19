@@ -13,7 +13,6 @@ import dev.marzahn.gloriana.logic.tasks.ProcessHold
 import dev.marzahn.gloriana.logic.writing.LiveWritingImprovement
 import dev.marzahn.gloriana.ui.files.ExportState
 import dev.marzahn.gloriana.ui.lorebooks.attach.ChatLorebooks
-import dev.marzahn.gloriana.ui.rendering.pipeline.TierOverrideSource
 import dev.marzahn.gloriana.ui.rendering.web.snapshots.JavaScriptPolicy
 import kotlin.uuid.Uuid
 
@@ -148,12 +147,6 @@ data class ChatDisplayState(
   val attachedRegexSets: List<RegexSet> = emptyList(),
   val loadImages: Boolean = false,
 ) {
-  fun overrideSourceFor(messageId: Uuid): TierOverrideSource = when {
-    messageId in messageOverrides -> TierOverrideSource.Message
-    chatOverride != null -> TierOverrideSource.Chat
-    else -> TierOverrideSource.None
-  }
-
   fun effectiveOverrideFor(messageId: Uuid): RenderingTier? =
     messageOverrides[messageId] ?: chatOverride
 }

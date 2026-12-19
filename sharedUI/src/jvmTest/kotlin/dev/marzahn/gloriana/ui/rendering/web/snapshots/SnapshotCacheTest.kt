@@ -15,8 +15,8 @@ import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
 class SnapshotCacheTest {
-  private val lightTheme = SnapshotTheme(dark = false, linkColorArgb = 0xFF93405A.toInt())
-  private val darkTheme = SnapshotTheme(dark = true, linkColorArgb = 0xFFEBA8BC.toInt())
+  private val lightTheme = testSnapshotTheme(dark = false, linkColorArgb = 0xFF93405A.toInt())
+  private val darkTheme = testSnapshotTheme(dark = true, linkColorArgb = 0xFFEBA8BC.toInt())
   private val charTextColor = 0xFF1F1A17.toInt()
 
   private val baseEnv = SnapshotEnvironment(

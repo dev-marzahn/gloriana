@@ -36,7 +36,7 @@ import dev.marzahn.gloriana.ui.rendering.web.snapshots.SnapshotEnvironment
 import dev.marzahn.gloriana.ui.rendering.web.snapshots.SnapshotRenderer
 import dev.marzahn.gloriana.ui.rendering.web.snapshots.SnapshotRequest
 import dev.marzahn.gloriana.ui.rendering.web.snapshots.SnapshotResult
-import dev.marzahn.gloriana.ui.rendering.web.snapshots.SnapshotTheme
+import dev.marzahn.gloriana.ui.rendering.web.snapshots.testSnapshotTheme
 import dev.marzahn.gloriana.ui.rendering.web.snapshots.TestTier2SnapshotMessage
 import dev.marzahn.gloriana.ui.testing.LiveLibrary
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
@@ -324,7 +324,7 @@ class DesktopJcefLiveTest {
       SnapshotRequest(
         page = colorPage,
         environment = SnapshotEnvironment(
-          theme = SnapshotTheme(dark = false, linkColorArgb = 0xFF0000FF.toInt()),
+          theme = testSnapshotTheme(dark = false, linkColorArgb = 0xFF0000FF.toInt()),
           fontSizeCssPx = 16f,
           density = 1f,
           widthPx = 200,
@@ -355,7 +355,7 @@ class DesktopJcefLiveTest {
       SnapshotRequest(
         page = cardPage,
         environment = SnapshotEnvironment(
-          theme = SnapshotTheme(dark = true, linkColorArgb = 0xFF60A5FA.toInt()),
+          theme = testSnapshotTheme(dark = true, linkColorArgb = 0xFF60A5FA.toInt()),
           fontSizeCssPx = 16f,
           density = 1f,
           widthPx = 360,
@@ -401,7 +401,7 @@ class DesktopJcefLiveTest {
           SnapshotRequest(
             page = fastPage,
             environment = SnapshotEnvironment(
-              theme = SnapshotTheme(dark = false, linkColorArgb = 0xFF0000FF.toInt()),
+              theme = testSnapshotTheme(dark = false, linkColorArgb = 0xFF0000FF.toInt()),
               fontSizeCssPx = 16f,
               density = 1f,
               widthPx = 200,
@@ -636,7 +636,7 @@ class DesktopJcefLiveTest {
         """<div style="height:120px;">Plain area</div>""",
     )
     val env = SnapshotEnvironment(
-      theme = SnapshotTheme(dark = false, linkColorArgb = 0xFF0000EE.toInt()),
+      theme = testSnapshotTheme(dark = false, linkColorArgb = 0xFF0000EE.toInt()),
       fontSizeCssPx = 16f,
       density = 1f,
       widthPx = 360,

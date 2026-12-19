@@ -10,7 +10,11 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
+import dev.marzahn.gloriana.logic.rendering.storage.BlockKind
+import dev.marzahn.gloriana.ui.rendering.blocks.BlockStates
+import kotlin.test.assertTrue
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.hasText
@@ -18,6 +22,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
+import com.fleeksoft.ksoup.Ksoup
 import dev.marzahn.gloriana.logic.images.ImageLoading
 import dev.marzahn.gloriana.logic.testing.HeavyUi
 import dev.marzahn.gloriana.ui.chats.MessageBody
@@ -27,9 +32,8 @@ import dev.marzahn.gloriana.ui.rendering.web.live.LiveWebCoordinator
 import dev.marzahn.gloriana.ui.rendering.web.live.UnsupportedLiveWebViewHost
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.render_error_web_view
-import dev.marzahn.gloriana.ui.resources.web_view_footer
-import dev.marzahn.gloriana.ui.resources.web_view_footer_scripts_off
 import dev.marzahn.gloriana.ui.testing.LiveLibrary
+import dev.marzahn.gloriana.ui.testing.allRenderedTexts
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import dev.marzahn.gloriana.ui.theme.WidthClass
 import kotlinx.coroutines.CompletableDeferred
@@ -49,7 +53,58 @@ class Tier2SnapshotMessageTest {
     assertIs(MessagePipeline.renderStandalone(markup))
 
   @Test
-  fun `renders snapshot into cache and shows Web view footer`() = runComposeUiTest {
+  fun `delayed section redraw keeps the previous height then animates unless motion is reduced`() = runComposeUiTest {
+    val rendered = renderWeb("$webFixture<details><summary>Status</summary>Ready</details>")
+    val heights = mutableListOf<Int>()
+    val cache = SnapshotCache(maxBytes = 1L)
+    val coordinator = LiveWebCoordinator()
+    var open by mutableStateOf(false)
+    var reduced by mutableStateOf(false)
+    var gate = CompletableDeferred(Unit)
+    var started = 0
+    val renderer = object : SnapshotRenderer {
+      override suspend fun render(request: SnapshotRequest): SnapshotResult {
+        started++
+        gate.await()
+        val width = request.environment.widthPx
+        val height = if (Ksoup.parse(request.page.html).select("details[open]").isEmpty()) 220 else 360
+        return SnapshotResult.Ready(SnapshotBitmap(ImageBitmap(width, height), width, height, height))
+      }
+    }
+    setContent {
+      CompositionLocalProvider(LocalDensity provides Density(1f)) {
+        GlorianaTheme(WidthClass.of(400.dp), reducedMotion = reduced) {
+          val states = BlockStates(mapOf(BlockKind.Html("Status") to open)) { _, _ -> }
+          Tier2SnapshotMessage(
+            rendered, GlorianaTheme.type.message, GlorianaTheme.colors.text, loadImages = false,
+            modifier = Modifier.onSizeChanged { heights.add(it.height) },
+            display = WebTierDisplay(blockStates = states), renderer = renderer, cache = cache,
+            liveCoordinator = coordinator, liveHost = UnsupportedLiveWebViewHost,
+          )
+        }
+      }
+    }
+    waitUntil(timeoutMillis = 5_000L) { heights.lastOrNull() == 220 }
+    for (attempt in 1..4) {
+      val previous = heights.last()
+      runOnIdle {
+        heights.clear()
+        gate = CompletableDeferred()
+        reduced = attempt > 2
+        open = !open
+      }
+      waitUntil(timeoutMillis = 5_000L) { started == attempt + 1 }
+      waitForIdle()
+      assertTrue(heights.all { it == previous }, "While rendering: $heights")
+      gate.complete(Unit)
+      val target = if (open) 360 else 220
+      waitUntil(timeoutMillis = 5_000L) { heights.lastOrNull() == target }
+      assertEquals(!reduced, heights.any { it in 221..359 }, "$heights")
+    }
+  }
+
+  @Test
+  fun `renders snapshot into cache with no footer about how it is drawn`() = runComposeUiTest {
     val gate = CompletableDeferred<Unit>()
     var renderCalls = 0
     val renderer = object : SnapshotRenderer {
@@ -61,7 +116,6 @@ class Tier2SnapshotMessageTest {
       }
     }
     val cache = SnapshotCache(maxBytes = 10L * 1_024L * 1_024L)
-    val footerLabel = runBlocking { getString(Res.string.web_view_footer) }
 
     setContent {
       GlorianaTheme(WidthClass.of(400.dp)) {
@@ -80,16 +134,17 @@ class Tier2SnapshotMessageTest {
     }
 
     waitUntil(timeoutMillis = 5_000L) { renderCalls == 1 }
-    onNodeWithText(footerLabel).assertExists()
+    assertEquals(emptyList(), allRenderedTexts())
 
     gate.complete(Unit)
     waitUntil(timeoutMillis = 5_000L) { runBlocking { cache.entryCount() } == 1 }
-    onNodeWithText(footerLabel).assertExists()
+    waitForIdle()
+    assertEquals(emptyList(), allRenderedTexts())
     assertEquals(1, renderCalls)
   }
 
   @Test
-  fun `scripted message shows scripts off footer`() = runComposeUiTest {
+  fun `scripted message with scripts off draws no footer`() = runComposeUiTest {
     val renderer = object : SnapshotRenderer {
       override suspend fun render(request: SnapshotRequest): SnapshotResult {
         val width = request.environment.widthPx
@@ -97,7 +152,6 @@ class Tier2SnapshotMessageTest {
       }
     }
     val cache = SnapshotCache(maxBytes = 10L * 1_024L * 1_024L)
-    val scriptsOffLabel = runBlocking { getString(Res.string.web_view_footer_scripts_off) }
 
     setContent {
       GlorianaTheme(WidthClass.of(400.dp)) {
@@ -116,7 +170,8 @@ class Tier2SnapshotMessageTest {
     }
 
     waitUntil(timeoutMillis = 5_000L) { runBlocking { cache.entryCount() } == 1 }
-    onNodeWithText(scriptsOffLabel).assertExists()
+    waitForIdle()
+    assertEquals(emptyList(), allRenderedTexts())
   }
 
   @Test
@@ -280,7 +335,6 @@ class Tier2SnapshotMessageTest {
   fun `MessageBody default webTier plugs into Koin SnapshotRenderer and SnapshotCache`() = runComposeUiTest {
     LiveLibrary.use { library ->
       var renderCalls = 0
-      val footerLabel = runBlocking { getString(Res.string.web_view_footer) }
       library.snapshotRenderer = object : SnapshotRenderer {
         override suspend fun render(request: SnapshotRequest): SnapshotResult {
           renderCalls++
@@ -304,7 +358,6 @@ class Tier2SnapshotMessageTest {
       }
 
       waitUntil(timeoutMillis = 5_000L) { renderCalls == 1 }
-      onNodeWithText(footerLabel).assertExists()
     }
   }
 

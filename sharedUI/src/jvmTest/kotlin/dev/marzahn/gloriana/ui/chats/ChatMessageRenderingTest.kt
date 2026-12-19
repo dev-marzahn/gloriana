@@ -46,7 +46,6 @@ import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.link_prompt_open
 import dev.marzahn.gloriana.ui.resources.link_prompt_title
 import dev.marzahn.gloriana.ui.resources.render_error_ejs
-import dev.marzahn.gloriana.ui.resources.web_view_footer
 import dev.marzahn.gloriana.ui.testing.allRenderedTexts
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import dev.marzahn.gloriana.ui.theme.WidthClass
@@ -406,7 +405,6 @@ class ChatMessageRenderingTest {
     )
     assertEquals(Tier.Native, nativeRendered.tier)
     assertEquals(Tier.Web, webRendered.tier)
-    val webViewFooter = runBlocking { getString(Res.string.web_view_footer) }
 
     try {
       setContent {
@@ -429,7 +427,7 @@ class ChatMessageRenderingTest {
       waitForIdle()
 
       onNode(hasContentDescription("Harbour", substring = true), useUnmergedTree = true).assertExists()
-      assertEquals(listOf(webViewFooter, "Hello world"), allRenderedTexts())
+      assertEquals(listOf("Hello world"), allRenderedTexts())
     } finally {
       koinApp.close()
     }

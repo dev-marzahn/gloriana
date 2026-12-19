@@ -67,7 +67,7 @@ class AndroidSnapshotLinksDeviceTest {
     val density = InstrumentationRegistry.getInstrumentation().targetContext.resources.displayMetrics.density
     val rendered = assertIs<RenderedMessage.Rendered>(MessagePipeline.renderStandalone(markup))
     val environment = SnapshotEnvironment(
-      theme = SnapshotTheme(dark = false, linkColorArgb = LINK_COLOR_ARGB),
+      theme = testSnapshotTheme(dark = false, linkColorArgb = LINK_COLOR_ARGB),
       fontSizeCssPx = TEST_FONT_SIZE_CSS_PX,
       density = density,
       widthPx = TEST_WIDTH_PX,

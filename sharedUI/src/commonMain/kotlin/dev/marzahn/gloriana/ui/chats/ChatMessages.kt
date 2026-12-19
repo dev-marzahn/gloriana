@@ -77,7 +77,7 @@ class BubbleActions(
   val on: (MessageIntent) -> Unit,
   val onOpenLog: (Uuid) -> Unit,
   val onOpenSummary: () -> Unit,
-  val onRunChatScripts: () -> Unit,
+  val onRunChatScripts: (onComplete: (Boolean) -> Unit) -> Unit,
   val onSetBlockOpen: (BlockKind, Boolean) -> Unit,
 )
 

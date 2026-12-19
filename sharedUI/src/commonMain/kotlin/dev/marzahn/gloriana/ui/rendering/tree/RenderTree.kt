@@ -42,6 +42,8 @@ data class PositionedRenderTree(
 data class RenderTree(
   val html: String,
 ) {
+  val containsScript: Boolean by lazy { ScriptMarkup.appearsIn(freshBody()) }
+
   fun freshBody(): Element = freshDocument().body()
 
   fun freshDocument(): Document = parseFragment(html, Parser.htmlParser())

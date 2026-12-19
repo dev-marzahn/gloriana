@@ -12,7 +12,7 @@ import dev.marzahn.gloriana.ui.rendering.web.snapshots.SnapshotDocument
 import dev.marzahn.gloriana.ui.rendering.web.snapshots.SnapshotEnvironment
 import dev.marzahn.gloriana.ui.rendering.web.snapshots.SnapshotRequest
 import dev.marzahn.gloriana.ui.rendering.web.snapshots.SnapshotResult
-import dev.marzahn.gloriana.ui.rendering.web.snapshots.SnapshotTheme
+import dev.marzahn.gloriana.ui.rendering.web.snapshots.testSnapshotTheme
 import dev.marzahn.gloriana.ui.rendering.web.withLiveWebViewEnvironment
 import kotlinx.coroutines.runBlocking
 import org.junit.Test
@@ -39,7 +39,7 @@ class AndroidTiledSnapshotDeviceTest {
     val density = InstrumentationRegistry.getInstrumentation().targetContext.resources.displayMetrics.density
     val rendered = assertIs<RenderedMessage.Rendered>(MessagePipeline.renderStandalone(tallBandedMarkup(density)))
     val environment = SnapshotEnvironment(
-      theme = SnapshotTheme(dark = false, linkColorArgb = LINK_COLOR_ARGB),
+      theme = testSnapshotTheme(dark = false, linkColorArgb = LINK_COLOR_ARGB),
       fontSizeCssPx = TEST_FONT_SIZE_CSS_PX,
       density = density,
       widthPx = TEST_WIDTH_PX,

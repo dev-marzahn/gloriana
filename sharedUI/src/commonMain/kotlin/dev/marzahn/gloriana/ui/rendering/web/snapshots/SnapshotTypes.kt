@@ -3,7 +3,8 @@ package dev.marzahn.gloriana.ui.rendering.web.snapshots
 import androidx.compose.ui.graphics.ImageBitmap
 import dev.marzahn.gloriana.logic.settings.JavaScriptLevel
 import dev.marzahn.gloriana.ui.rendering.blocks.BlockStates
-import dev.marzahn.gloriana.ui.rendering.pipeline.TierOverrideSource
+import dev.marzahn.gloriana.ui.rendering.web.document.HighlightLook
+import dev.marzahn.gloriana.ui.rendering.web.document.SectionLook
 import dev.marzahn.gloriana.ui.rendering.web.document.WebPage
 
 object SnapshotConstants {
@@ -25,6 +26,8 @@ fun interface SnapshotCacheBudget {
 data class SnapshotTheme(
   val dark: Boolean,
   val linkColorArgb: Int,
+  val sections: SectionLook,
+  val highlights: HighlightLook,
 )
 
 data class SnapshotEnvironment(
@@ -146,7 +149,5 @@ data class JavaScriptPolicy(
 
 data class WebTierDisplay(
   val javaScript: JavaScriptPolicy = JavaScriptPolicy(),
-  val overrideSource: TierOverrideSource = TierOverrideSource.None,
-  val onRunScripts: () -> Unit,
   val blockStates: BlockStates,
 )

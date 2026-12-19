@@ -145,7 +145,7 @@ internal class MessageWork(
     }
   }
 
-  private fun write(chatId: Uuid, write: MessageWrite.Stored) {
+  private fun write(chatId: Uuid, write: MessageWrite.Stored, onComplete: (Boolean) -> Unit = {}) {
     scope.launch {
       val result = when (write) {
         is MessageWrite.Hide -> actions.setHidden(chatId, write.ids, write.hidden)
@@ -156,6 +156,7 @@ internal class MessageWork(
         is MessageWrite.ChatScriptsAllowed -> drawOverrides.saveChatScriptsAllowed(chatId, write.allowed)
       }
       if (result.failed) prompts.note.value = ChatNote.NotDone(write, result.storageFull)
+      onComplete(result == MessageActionResult.Done)
     }
   }
 

@@ -6,17 +6,19 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import dev.marzahn.gloriana.logic.rendering.storage.BlockKind
 import dev.marzahn.gloriana.ui.chats.StreamingCursor
 import dev.marzahn.gloriana.ui.rendering.blocks.CollapsibleBlock
-import dev.marzahn.gloriana.ui.rendering.blocks.collapsibleBodyStyle
 import dev.marzahn.gloriana.ui.rendering.blocks.detailsSummaryKey
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.details_summary
@@ -25,10 +27,10 @@ import dev.marzahn.gloriana.ui.resources.ic_check_box_outline_blank
 import dev.marzahn.gloriana.ui.resources.task_done
 import dev.marzahn.gloriana.ui.resources.task_not_done
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
-import dev.marzahn.gloriana.ui.theme.Highlights
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 
+private val SectionListIndent = 18.dp
 private val TaskCheckboxSize = 18.dp
 private val TaskIconTopOffset = 2.dp
 
@@ -38,12 +40,11 @@ internal fun ItemListBlockView(
   context: NativeRenderContext,
   appendCursor: Boolean,
 ) {
-  val spacing = GlorianaTheme.spacing
   val colors = GlorianaTheme.colors
   var nextNumber = list.start
   Column(
     Modifier.fillMaxWidth().blockBox(list.css, colors.border),
-    verticalArrangement = Arrangement.spacedBy(spacing.s6),
+    verticalArrangement = Arrangement.spacedBy(listItemGap(context.listLook)),
   ) {
     list.items.forEachIndexed { index, item ->
       val currentNumber = item.markerValue ?: nextNumber
@@ -76,10 +77,32 @@ private fun ListItemRow(
     return
   }
   val marker = if (ordered) formatOrderedMarker(number, type) else "•"
-  Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(GlorianaTheme.spacing.s8)) {
-    Text(marker, style = context.baseStyle, color = GlorianaTheme.colors.textMuted)
+  Row(Modifier.fillMaxWidth()) {
+    ListMarker(marker, context)
     NativeBlocksColumn(item.blocks, context, appendCursor = appendCursor, modifier = Modifier.weight(1f))
   }
+}
+
+@Composable
+private fun ListMarker(marker: String, context: NativeRenderContext) {
+  val (slot, align) = when (context.listLook) {
+    ListLook.Message -> Modifier.padding(end = GlorianaTheme.spacing.s8) to TextAlign.Start
+    ListLook.Section -> Modifier.widthIn(min = SectionListIndent) to TextAlign.Center
+  }
+  Text(
+    marker,
+    slot,
+    style = context.baseStyle,
+    color = GlorianaTheme.colors.textMuted,
+    textAlign = align,
+    softWrap = false,
+  )
+}
+
+@Composable
+private fun listItemGap(look: ListLook): Dp = when (look) {
+  ListLook.Message -> GlorianaTheme.spacing.s6
+  ListLook.Section -> GlorianaTheme.spacing.s4
 }
 
 @Composable
@@ -115,40 +138,29 @@ internal fun DetailsBlockView(
 ) {
   val kind = BlockKind.Html(detailsSummaryKey(details.summary))
   val open = context.blockStates.isOpen(kind, details.openByDefault)
-  val colors = GlorianaTheme.colors
-  val spacing = GlorianaTheme.spacing
-  val labelStyle = GlorianaTheme.type.material.labelLarge
+  val surface = GlorianaTheme.colors.surface2
   CollapsibleBlock(
     open = open,
     onToggle = { context.blockStates.toggle(kind, details.openByDefault) },
-    header = {
-      if (details.summary.isEmpty()) {
-        Text(stringResource(Res.string.details_summary), style = labelStyle, color = colors.textMuted)
-      } else {
-        NativeRichText(
-          inlines = details.summary,
-          style = labelStyle,
-          color = colors.textMuted,
-          surface = colors.canvas,
-          highlights = Highlights(colors.textMuted, colors.textMuted),
-          textAlign = null,
-          onLinkClick = context.onLinkClick,
-          appendCursor = false,
-        )
-      }
+    summary = {
+      val summary = details.summary.ifEmpty { listOf(NativeInline.Text(stringResource(Res.string.details_summary))) }
+      NativeRichText(
+        inlines = summary,
+        style = context.summaryStyle,
+        color = context.baseColor,
+        surface = surface,
+        highlights = context.highlights,
+        textAlign = null,
+        onLinkClick = context.onLinkClick,
+        appendCursor = false,
+      )
     },
     modifier = Modifier.marginOf(details.css.margin),
   ) {
-    val bodyContext = context.copy(
-      baseStyle = collapsibleBodyStyle(),
-      baseColor = colors.textMuted,
-      surface = colors.canvas,
-    )
     NativeBlocksColumn(
       blocks = details.blocks,
-      context = bodyContext,
+      context = context.copy(baseStyle = context.sectionStyle, surface = surface, listLook = ListLook.Section),
       appendCursor = appendCursor,
-      modifier = Modifier.padding(spacing.s10),
     )
   }
   if (appendCursor && !open) StreamingCursor()

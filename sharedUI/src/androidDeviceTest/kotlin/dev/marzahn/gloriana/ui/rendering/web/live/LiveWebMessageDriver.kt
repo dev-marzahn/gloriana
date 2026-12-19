@@ -227,7 +227,6 @@ private fun WebMessage(
     contentModifier = Modifier.testTag("page").onSizeChanged { onHeight(it.height) },
     display = WebTierDisplay(
       javaScript = javaScript,
-      onRunScripts = {},
       blockStates = states,
     ),
     renderer = renderer,

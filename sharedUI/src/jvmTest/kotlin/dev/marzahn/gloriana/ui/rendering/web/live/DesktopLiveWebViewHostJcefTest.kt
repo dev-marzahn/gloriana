@@ -66,9 +66,6 @@ import dev.marzahn.gloriana.ui.rendering.web.snapshots.TestTier2SnapshotMessage
 import dev.marzahn.gloriana.ui.rendering.web.snapshots.WebTierDisplay
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.link_prompt_title
-import dev.marzahn.gloriana.ui.resources.web_view_footer
-import dev.marzahn.gloriana.ui.resources.web_view_footer_live_scripts_off
-import dev.marzahn.gloriana.ui.resources.web_view_footer_live_scripts_running
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import dev.marzahn.gloriana.ui.theme.WidthClass
 import kotlinx.coroutines.Dispatchers
@@ -182,8 +179,6 @@ class DesktopLiveWebViewHostJcefTest {
       val coordinator = LiveWebCoordinator()
       var liveState: LiveWebState? = null
       val liveHost = trackingLiveHost(jsAllowedPool) { liveState = it }
-      val snapshotFooter = runBlocking { getString(Res.string.web_view_footer) }
-      val liveRunningFooter = runBlocking { getString(Res.string.web_view_footer_live_scripts_running) }
 
       setContent {
         GlorianaTheme(WidthClass.Expanded) {
@@ -196,7 +191,6 @@ class DesktopLiveWebViewHostJcefTest {
                 modifier = Modifier.testTag("desktop-live-scripted"),
                 display = WebTierDisplay(
                   javaScript = JavaScriptPolicy(level = JavaScriptLevel.Everywhere, gateAllowed = true),
-                  onRunScripts = {},
                   blockStates = rememberLocalBlockStates(),
                 ),
                 renderer = snapshotRenderer,
@@ -211,14 +205,10 @@ class DesktopLiveWebViewHostJcefTest {
 
       try {
         waitUntil(timeoutMillis = WAIT_TIMEOUT_MS) { runBlocking { cache.entryCount() } == 1 }
-        onNodeWithText(snapshotFooter).assertExists()
 
         onNodeWithTag("desktop-live-scripted").performClick()
         waitUntil(timeoutMillis = WAIT_TIMEOUT_MS) { liveState is LiveWebState.Active }
         assertEquals(LiveWebState.Active(javaScriptRunning = true), liveState)
-        waitUntil(timeoutMillis = WAIT_TIMEOUT_MS) {
-          onAllNodes(hasText(liveRunningFooter)).fetchSemanticsNodes().isNotEmpty()
-        }
         val active = requireNotNull(lastAcquiredRenderer)
         assertEquals("1", runBlocking { evalString(active, "document.getElementById('bell-count')?.textContent") })
       } finally {
@@ -251,7 +241,6 @@ class DesktopLiveWebViewHostJcefTest {
     val scriptMarkup = RenderingFixtures.byName("javascript")
       .card["data"]!!.jsonObject["first_mes"]!!.jsonPrimitive.content
     val rendered: RenderedMessage.Rendered = assertIs(MessagePipeline.renderStandalone(scriptMarkup))
-    val liveOffFooter = runBlocking { getString(Res.string.web_view_footer_live_scripts_off) }
     val snapshotRenderer = DesktopSnapshotRenderer(pool)
     val cache = SnapshotCache(SnapshotCacheBudget { SnapshotConstants.DESKTOP_CACHE_BUDGET_BYTES })
     val coordinator = LiveWebCoordinator()
@@ -269,7 +258,6 @@ class DesktopLiveWebViewHostJcefTest {
               modifier = Modifier.testTag(tag),
               display = WebTierDisplay(
                 javaScript = policy,
-                onRunScripts = {},
                 blockStates = rememberLocalBlockStates(),
               ),
               renderer = snapshotRenderer,
@@ -287,9 +275,6 @@ class DesktopLiveWebViewHostJcefTest {
       onNodeWithTag(tag).performClick()
       waitUntil(timeoutMillis = WAIT_TIMEOUT_MS) { liveState is LiveWebState.Active }
       assertEquals(LiveWebState.Active(javaScriptRunning = false), liveState)
-      waitUntil(timeoutMillis = WAIT_TIMEOUT_MS) {
-        onAllNodes(hasText(liveOffFooter)).fetchSemanticsNodes().isNotEmpty()
-      }
       val active = requireNotNull(lastAcquiredRenderer)
       assertEquals("0", runBlocking { evalString(active, "document.getElementById('bell-count')?.textContent") })
     } finally {
@@ -315,7 +300,6 @@ class DesktopLiveWebViewHostJcefTest {
     var liveState: LiveWebState? = null
     val liveHost = trackingLiveHost(blockedGatePool) { liveState = it }
     val promptTitle = runBlocking { getString(Res.string.link_prompt_title) }
-    val liveOffFooter = runBlocking { getString(Res.string.web_view_footer_live_scripts_off) }
 
     setContent {
       GlorianaTheme(WidthClass.Expanded) {
@@ -340,9 +324,7 @@ class DesktopLiveWebViewHostJcefTest {
       waitUntil(timeoutMillis = WAIT_TIMEOUT_MS) { runBlocking { cache.entryCount() } == 1 }
       onNodeWithTag("desktop-live-link").performTouchInput { click(Offset(20f, 10f)) }
       waitUntil(timeoutMillis = WAIT_TIMEOUT_MS) { liveState is LiveWebState.Active }
-      waitUntil(timeoutMillis = WAIT_TIMEOUT_MS) {
-        onAllNodes(hasText(liveOffFooter)).fetchSemanticsNodes().isNotEmpty()
-      }
+      waitForIdle()
 
       onNodeWithTag("desktop-live-link").performTouchInput { click(Offset(80f, 80f)) }
       waitUntil(timeoutMillis = WAIT_TIMEOUT_MS) {

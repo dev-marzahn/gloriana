@@ -1,0 +1,101 @@
+package dev.marzahn.gloriana.ui.rendering.web.document
+
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import dev.marzahn.gloriana.ui.theme.LightLookColors
+import dev.marzahn.gloriana.ui.theme.LookFonts
+import dev.marzahn.gloriana.ui.theme.WidthClass
+import dev.marzahn.gloriana.ui.theme.lookType
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+
+private const val LARGE_TEXT_SP_TO_DP = 1.5f
+
+class SectionStylesheetTest {
+  private val look = SectionLook(
+    surfaceArgb = 0xFFF1EBE4.toInt(),
+    hoverArgb = 0xFFE8E0D7.toInt(),
+    mutedArgb = 0x99574E47.toInt(),
+    summary = CssType(sizePx = 15f, linePx = 24f),
+    detail = CssType(sizePx = 14f * 1.15f, linePx = 22f * 1.15f),
+  )
+  private val css = SectionStylesheet.css(look)
+
+  private fun rules(): List<Pair<String, String>> = css.split('}')
+    .filter { it.isNotBlank() }
+    .map { it.substringBefore('{') to it.substringAfter('{') }
+
+  @Test
+  fun `every section rule has zero specificity so a message's own details CSS wins`() {
+    val selectors = rules().map { it.first }.filterNot { it == "@font-face" }
+
+    assertTrue(selectors.isNotEmpty())
+    selectors.forEach { selector -> assertTrue(selector.startsWith(":where("), selector) }
+  }
+
+  @Test
+  fun `the card takes the app surface and the summary row the hover fill and muted chevron`() {
+    val bySelector = rules().toMap()
+
+    assertTrue("background:rgb(241,235,228)" in bySelector.getValue(":where(details)"))
+    assertTrue("border-radius:10px" in bySelector.getValue(":where(details)"))
+    assertEquals("background:rgb(232,224,215);", bySelector.getValue(":where(summary:hover,summary:active)"))
+    assertTrue("background:rgba(87,78,71,0.60)" in bySelector.getValue(":where(summary)::after"))
+    assertTrue("min-height:48px" in bySelector.getValue(":where(summary)"))
+  }
+
+  @Test
+  fun `summary and open text use Literata at the app sizes scaled by the font scale`() {
+    val bySelector = rules().toMap()
+
+    assertTrue("font-family:Literata,serif;font-size:15px;line-height:24px;" in bySelector.getValue(":where(summary)"))
+    assertTrue(
+      "font-family:Literata,serif;font-size:16.1px;line-height:25.3px;" in bySelector.getValue(":where(details)"),
+    )
+    WebFont.entries.forEach { font -> assertTrue("src:url(\"${font.url}\")" in css, font.name) }
+  }
+
+  @Test
+  fun `section sizes and line heights convert sp through the density, not a linear font scale`() {
+    val density = object : Density {
+      override val density: Float = 2.5f
+      override val fontScale: Float = 2f
+
+      override fun TextUnit.toDp(): Dp = (value * LARGE_TEXT_SP_TO_DP).dp
+    }
+    val style = TextStyle(fontSize = 14.sp, lineHeight = 22.sp)
+
+    val type = CssType.of(style, density)
+
+    assertEquals(14f * LARGE_TEXT_SP_TO_DP, type.sizePx, 0.001f)
+    assertEquals(22f * LARGE_TEXT_SP_TO_DP, type.linePx, 0.001f)
+  }
+
+  @Test
+  fun `the section look at a large text scale grows summary and detail by that scale`() {
+    val density = Density(density = 2f, fontScale = 2f)
+    val type = lookType(LookFonts(FontFamily.Serif, FontFamily.SansSerif), WidthClass.of(400.dp))
+
+    val large = SectionLook.of(LightLookColors, type, density)
+    val normal = SectionLook.of(LightLookColors, type, Density(density = 2f, fontScale = 1f))
+
+    assertEquals(normal.summary.sizePx * 2f, large.summary.sizePx, 0.001f)
+    assertEquals(normal.summary.linePx * 2f, large.summary.linePx, 0.001f)
+    assertEquals(normal.detail.sizePx * 2f, large.detail.sizePx, 0.001f)
+    assertEquals(normal.detail.linePx * 2f, large.detail.linePx, 0.001f)
+  }
+
+  @Test
+  fun `the chevron points right when closed and down when open`() {
+    val bySelector = rules().toMap()
+
+    assertTrue("M504-480" in bySelector.getValue(":where(summary)::after"))
+    assertTrue("M480-345" in bySelector.getValue(":where(details[open] > summary)::after"))
+  }
+}
