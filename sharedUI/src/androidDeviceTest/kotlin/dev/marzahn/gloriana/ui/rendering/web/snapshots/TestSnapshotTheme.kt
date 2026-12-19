@@ -13,6 +13,7 @@ import dev.marzahn.gloriana.ui.theme.WidthClass
 import dev.marzahn.gloriana.ui.theme.lookType
 
 private val PhoneWidth = 400.dp
+private val TestFonts = LookFonts(FontFamily.Serif, FontFamily.SansSerif, FontFamily.Monospace)
 
 fun testSnapshotTheme(dark: Boolean, linkColorArgb: Int): SnapshotTheme {
   val colors = if (dark) DarkLookColors else LightLookColors
@@ -21,7 +22,7 @@ fun testSnapshotTheme(dark: Boolean, linkColorArgb: Int): SnapshotTheme {
     linkColorArgb = linkColorArgb,
     sections = SectionLook.of(
       colors = colors,
-      type = lookType(LookFonts(FontFamily.Serif, FontFamily.SansSerif, FontFamily.Monospace), WidthClass.of(PhoneWidth)),
+      type = lookType(TestFonts, WidthClass.of(PhoneWidth)),
       density = Density(density = 1f, fontScale = 1f),
     ),
     highlights = HighlightLook.of(

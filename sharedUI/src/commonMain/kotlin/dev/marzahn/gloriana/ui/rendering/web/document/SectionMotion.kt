@@ -29,7 +29,9 @@ data class CssEasing(val durationMs: Long, val stops: List<Float>) {
 
 data class SectionMotion(val spatial: CssEasing, val effects: CssEasing) {
   companion object {
-    fun of(motion: LookMotion): SectionMotion =
-      SectionMotion(spatial = CssEasing.of(motion.spatial.default.spec()), effects = CssEasing.of(motion.fade { default }))
+    fun of(motion: LookMotion): SectionMotion = SectionMotion(
+      spatial = CssEasing.of(motion.spatial.default.spec()),
+      effects = CssEasing.of(motion.fade { default }),
+    )
   }
 }

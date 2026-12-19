@@ -8,7 +8,6 @@ import androidx.compose.animation.core.FiniteAnimationSpec
 import androidx.compose.animation.core.TargetBasedAnimation
 import androidx.compose.animation.core.VectorConverter
 import androidx.compose.animation.core.snap
-import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
@@ -72,6 +71,8 @@ import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.ic_error
 import dev.marzahn.gloriana.ui.resources.render_error_web_view
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
+import dev.marzahn.gloriana.ui.theme.fadeInLayout
+import dev.marzahn.gloriana.ui.theme.fadeOutLayout
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
@@ -337,18 +338,20 @@ private fun SnapshotCrossFade(
       val from = initialState.bitmap.contentHeightPx
       val to = targetState.bitmap.contentHeightPx
       val swap = when {
-        to < from -> EnterTransition.None togetherWith fadeOut(snap(delayMillis = followMillis(heightSpec, from, to)))
+        to < from -> EnterTransition.None togetherWith fadeOut(holdWhileHeightFollows(heightSpec, from, to))
         reducedMotion -> EnterTransition.None togetherWith fadeOut(snap())
-        else -> fadeIn(motion.fade { default }) togetherWith fadeOut(motion.fade { default })
+        else -> motion.fadeInLayout() togetherWith motion.fadeOutLayout()
       }
       swap using SizeTransform(clip = false) { _, _ -> snap() }
     },
   ) { picture -> content(picture, transition.targetState == EnterExitState.PostExit) }
 }
 
-private fun followMillis(spec: FiniteAnimationSpec<Int>?, from: Int, to: Int): Int {
-  val follow = spec ?: return 0
-  return (TargetBasedAnimation(follow, Int.VectorConverter, from, to).durationNanos / NANOS_PER_MILLI).toInt()
+@Suppress("RawAnimationDuration")
+private fun holdWhileHeightFollows(spec: FiniteAnimationSpec<Int>?, from: Int, to: Int): FiniteAnimationSpec<Float> {
+  val follow = spec ?: return snap()
+  val followMillis = TargetBasedAnimation(follow, Int.VectorConverter, from, to).durationNanos / NANOS_PER_MILLI
+  return snap(delayMillis = followMillis.toInt())
 }
 
 @Composable

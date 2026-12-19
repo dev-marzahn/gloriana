@@ -2,12 +2,6 @@ package dev.marzahn.gloriana.ui.rendering.blocks
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.EnterTransition
-import androidx.compose.animation.ExitTransition
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -38,6 +32,10 @@ import dev.marzahn.gloriana.ui.resources.ic_chevron_right
 import dev.marzahn.gloriana.ui.resources.ic_expand_more
 import dev.marzahn.gloriana.ui.theme.GlorianaIndication
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
+import dev.marzahn.gloriana.ui.theme.collapseOut
+import dev.marzahn.gloriana.ui.theme.expandIn
+import dev.marzahn.gloriana.ui.theme.fadeInLayout
+import dev.marzahn.gloriana.ui.theme.fadeOutLayout
 import dev.marzahn.gloriana.ui.theme.focusRing
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
@@ -72,22 +70,14 @@ fun CollapsibleBlock(
     if (GlorianaTheme.reducedMotion) {
       if (open) body()
     } else {
-      AnimatedVisibility(open, enter = sectionEnter(), exit = sectionExit()) { body() }
+      val motion = GlorianaTheme.motion
+      AnimatedVisibility(
+        open,
+        enter = motion.expandIn(from = Alignment.Top),
+        exit = motion.collapseOut(towards = Alignment.Top),
+      ) { body() }
     }
   }
-}
-
-@Composable
-private fun sectionEnter(): EnterTransition {
-  val motion = GlorianaTheme.motion
-  return expandVertically(motion.spatial.default.spec(), expandFrom = Alignment.Top) + fadeIn(motion.fade { default })
-}
-
-@Composable
-private fun sectionExit(): ExitTransition {
-  val motion = GlorianaTheme.motion
-  return shrinkVertically(motion.spatial.default.spec(), shrinkTowards = Alignment.Top) +
-    fadeOut(motion.fade { default })
 }
 
 @Composable
@@ -131,7 +121,7 @@ private fun Chevron(open: Boolean) {
   AnimatedContent(
     targetState = open,
     transitionSpec = {
-      if (reduced) noMotion() else fadeIn(motion.fade { default }) togetherWith fadeOut(motion.fade { default })
+      if (reduced) noMotion() else motion.fadeInLayout() togetherWith motion.fadeOutLayout()
     },
   ) { expanded ->
     val icon = if (expanded) Res.drawable.ic_expand_more else Res.drawable.ic_chevron_right
