@@ -18,6 +18,7 @@ fun GlorianaTooltip(
   text: String,
   modifier: Modifier = Modifier,
   side: TooltipSide = TooltipSide.Below,
+  singleLine: Boolean = false,
   content: @Composable () -> Unit,
 ) {
   val anchor = when (side) {
@@ -28,7 +29,7 @@ fun GlorianaTooltip(
     positionProvider = TooltipDefaults.rememberTooltipPositionProvider(anchor),
     tooltip = {
       PlainTooltip(containerColor = GlorianaTheme.colors.inverse, contentColor = GlorianaTheme.colors.inverseFg) {
-        Text(text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        if (singleLine) Text(text, maxLines = 1, overflow = TextOverflow.Ellipsis) else Text(text)
       }
     },
     state = rememberTooltipState(),
