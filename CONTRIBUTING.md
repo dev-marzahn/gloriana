@@ -355,13 +355,19 @@ It compiles every module for every target and runs every unit test (`build-logic
 Android module, and detekt on every module. Warnings are errors in the Kotlin compiler, lint and detekt.
 
 - detekt runs its default rules plus the Compose rules, from `config/detekt/detekt.yml`. That file lists only where the
-  project differs: `@Composable` functions are named in PascalCase, and Material 2 is refused, since the app is
-  Material 3 only.
+  project differs: `@Composable` functions are named in PascalCase; Material 2 is refused, since the app is Material 3
+  only; `TooManyFunctions` skips Room's `@Dao` and `@Database` classes, `logicTesting` and every test source set but
+  `androidDeviceTest`; and a `CompositionLocal` must be on the file's allowlist.
 - detekt also runs the project's own rules from `detektRules`, switched on in that module's bundled
   `config/config.yml`. `HardcodedUiText` fails on a string literal passed as UI text: `Text`, `BasicText`, the
   `contentDescription` of `Icon`, `Image` or any named argument or assignment, a desktop `Notification`, and an Android
   notification's title, text, ticker, big text, summary or action title. Test sources, `sharedLogic` and `stubHost` are
-  out of its scope.
+  out of its scope. `RawColor` fails on a colour literal: `Color(0x…)`, `Color` or `Color.hsv`/`hsl`/`rgb`/`argb`
+  from numbers, or a named hue such as `Color.Red`; `Color.Black`, `Color.White` and `Color.Transparent` pass.
+  `RawFontSize` fails on a raw `sp` size: `16.sp` or `TextUnit(…, TextUnitType.Sp)`. `RawAnimationDuration` fails on a
+  timed animation: `tween`, `keyframes`, or `snap` with a delay. Each finding names the theme token to use instead:
+  `GlorianaTheme.colors`, a `GlorianaTheme.type` style, a `GlorianaTheme.motion` spring. Test sources and the theme
+  package (`ui/theme/`) are out of their scope.
 - Lint ignores the checks that compare dependencies with the newest releases (`lint.xml`): a release elsewhere must
   not fail a build that passed. The app also skips `ChromeOsAbiSupport`, which can't read the ABI list from
   `Abi` (the list holds `x86_64`).
