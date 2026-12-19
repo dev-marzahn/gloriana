@@ -57,7 +57,7 @@ jobs:
     if: needs.check.outputs.should_run == 'true'
     permissions:
       contents: read
-    uses: dev-marzahn/release-workflows/.github/workflows/prerelease-version.yml@v1.0.0
+    uses: dev-marzahn/conventions/.github/workflows/prerelease-version.yml@100.0.0
 
   heavy-test:
     name: heavy-test
@@ -123,9 +123,8 @@ jobs:
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && needs.package.outputs.checked_attempt == github.run_attempt
     permissions:
       contents: write
-    uses: dev-marzahn/release-workflows/.github/workflows/publish-prerelease.yml@v1.0.0
+    uses: dev-marzahn/conventions/.github/workflows/publish-prerelease.yml@100.0.0
     with:
       channel: nightly
-      app-name: Gloriana
       assets-artifact: release-assets
       built-version: ${{ needs.version.outputs.version }}
