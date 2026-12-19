@@ -58,6 +58,13 @@ class SectionStylesheetTest {
   }
 
   @Test
+  fun `a tapped summary shows only the hover fill, never the browser tap highlight`() {
+    val bySelector = rules().toMap()
+
+    assertTrue("-webkit-tap-highlight-color:transparent" in bySelector.getValue(SUMMARY))
+  }
+
+  @Test
   fun `summary and open text use Literata at the app sizes scaled by the font scale`() {
     val bySelector = rules().toMap()
 

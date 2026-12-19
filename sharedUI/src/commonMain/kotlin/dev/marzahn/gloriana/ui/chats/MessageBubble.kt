@@ -41,6 +41,7 @@ import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.SemanticsPropertyReceiver
 import androidx.compose.ui.semantics.contentDescription
@@ -255,7 +256,7 @@ private fun MessageText(
   val selecting = context.work.selection != null
   if (current == null) {
     Box(semanticsModifier) {
-      Text(message.text, style = GlorianaTheme.type.message, color = frame.content)
+      Text(message.text, ReservesSpaceOnly, style = GlorianaTheme.type.message, color = frame.content)
     }
   } else {
     Box {
@@ -291,6 +292,11 @@ private fun MessageText(
       }
     }
   }
+}
+
+private val ReservesSpaceOnly: Modifier = Modifier.layout { measurable, constraints ->
+  val unrendered = measurable.measure(constraints)
+  layout(unrendered.width, unrendered.height) {}
 }
 
 @Composable

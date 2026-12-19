@@ -35,6 +35,7 @@ Compose:
       - LocalSafeArea
       - LocalSafeWindowHeightPx
       - LocalScreenInsets
+      - LocalSectionCloseAnchor
       - LocalSharedTransitionScope
       - LocalShellNavigator
       - LocalWorkbenchPanes

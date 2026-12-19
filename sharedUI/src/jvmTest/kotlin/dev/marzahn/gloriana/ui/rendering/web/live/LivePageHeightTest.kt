@@ -1,5 +1,6 @@
 package dev.marzahn.gloriana.ui.rendering.web.live
 
+import dev.marzahn.gloriana.ui.rendering.web.SectionClose
 import dev.marzahn.gloriana.ui.rendering.web.document.CssEasing
 import dev.marzahn.gloriana.ui.rendering.web.document.SectionMotion
 import kotlin.test.Test
@@ -12,6 +13,7 @@ import kotlin.time.TestTimeSource
 class LivePageHeightTest {
   private val clock = TestTimeSource()
   private val toggles = SectionToggles(window = 1000.milliseconds, clock = clock)
+  private val linear = CssEasing(durationMs = 200, stops = listOf(0f, 1f))
 
   @Test
   fun `a viewport plus one line stops growing and still responds to a collapse`() {
@@ -72,6 +74,86 @@ class LivePageHeightTest {
     repeat(10) { page.follow(page.current + 24) }
 
     assertEquals(100 + 4 * 24, page.current)
+  }
+
+  @Test
+  fun `a running close ignores the taller page the browser still reports and still follows it down`() {
+    val page = LivePageHeight(initial = 400, limit = 12_288, toggles = toggles)
+    val close = page.close(shrinkPx = 250, easing = linear, close = SectionClose(400))
+
+    close.step(100)
+    val staleReportResizes = page.follow(400)
+    val heldAt = page.current
+    page.follow(heldAt - 10)
+
+    assertFalse(staleReportResizes)
+    assertEquals(275, heldAt)
+    assertEquals(265, page.current)
+  }
+
+  @Test
+  fun `once its curve ends a close lets a taller page through`() {
+    val page = LivePageHeight(initial = 400, limit = 12_288, toggles = toggles)
+    val close = page.close(shrinkPx = 250, easing = linear, close = SectionClose(400))
+
+    close.step(100)
+    page.follow(300)
+    val stillRunning = close.step(200)
+    val reopenResizes = page.follow(450)
+
+    assertFalse(stillRunning)
+    assertTrue(reopenResizes)
+    assertEquals(450, page.current)
+  }
+
+  @Test
+  fun `a close ended by the next tap lets the reopened section through`() {
+    val page = LivePageHeight(initial = 400, limit = 12_288, toggles = toggles)
+    val shown = SectionClose(400)
+    val close = page.close(shrinkPx = 250, easing = linear, close = shown)
+
+    close.step(100)
+    shown.end()
+    val reopenResizes = page.follow(400)
+
+    assertFalse(close.step(150))
+    assertTrue(reopenResizes)
+    assertEquals(400, page.current)
+  }
+
+  @Test
+  fun `a close follows the section easing from the open height to the closed one and ends with its curve`() {
+    val easing = CssEasing(durationMs = 200, stops = listOf(0f, 0.8f, 1.1f, 1f))
+    val page = LivePageHeight(initial = 400, limit = 12_288, toggles = toggles)
+    val shown = SectionClose(400)
+    val close = page.close(shrinkPx = 300, easing = easing, close = shown)
+
+    close.step(0)
+    val atStart = shown.shownPx
+    close.step(100)
+    val halfway = shown.shownPx
+    val runningBeforeItsEnd = close.step(199)
+    val runningAtItsEnd = close.step(200)
+
+    assertEquals(400, atStart)
+    assertEquals(115, halfway)
+    assertTrue(runningBeforeItsEnd)
+    assertFalse(runningAtItsEnd)
+    assertEquals(100, shown.shownPx)
+    assertTrue(shown.ended)
+  }
+
+  @Test
+  fun `under reduced motion a close lands on the closed height at once`() {
+    val page = LivePageHeight(initial = 400, limit = 12_288, toggles = toggles)
+    val shown = SectionClose(400)
+    val close = page.close(shrinkPx = 300, easing = null, close = shown)
+
+    close.step(0)
+
+    assertEquals(100, page.current)
+    assertEquals(100, shown.shownPx)
+    assertTrue(shown.ended)
   }
 
   @Test

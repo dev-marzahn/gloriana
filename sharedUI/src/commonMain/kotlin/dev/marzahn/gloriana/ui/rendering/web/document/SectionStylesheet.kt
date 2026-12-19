@@ -82,7 +82,7 @@ object SectionStylesheet {
     append(":where(summary){position:relative;display:block;box-sizing:border-box;min-height:48px;")
     append("margin:0 -12px;padding:12px;padding-inline-end:40px;font-family:").append(family)
     appendType(look.summary)
-    append("cursor:pointer;list-style:none;border-radius:10px;}")
+    append("cursor:pointer;list-style:none;border-radius:10px;-webkit-tap-highlight-color:transparent;}")
     append(":where(summary:hover,summary:active){background:").append(CssColor.of(look.hoverArgb)).append(";}")
     append(":where(summary)::-webkit-details-marker{display:none;}")
     append("$CHEVRON_LAYERS{content:\"\";position:absolute;width:20px;height:20px;")

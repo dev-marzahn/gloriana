@@ -12,6 +12,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Button
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.key.Key
@@ -52,6 +53,9 @@ import dev.marzahn.gloriana.ui.rendering.web.DesktopWebRenderer
 import dev.marzahn.gloriana.ui.rendering.web.JavaScriptGate
 import dev.marzahn.gloriana.ui.rendering.web.JavaScriptGateDecision
 import dev.marzahn.gloriana.ui.rendering.web.JavaScriptGateStatus
+import dev.marzahn.gloriana.ui.rendering.web.LocalSectionCloseAnchor
+import dev.marzahn.gloriana.ui.rendering.web.SectionClose
+import dev.marzahn.gloriana.ui.rendering.web.SectionCloseAnchor
 import dev.marzahn.gloriana.ui.rendering.web.WebRendererPool
 import dev.marzahn.gloriana.ui.rendering.web.createDesktopWebRenderer
 import dev.marzahn.gloriana.ui.rendering.web.evaluateString
@@ -91,6 +95,27 @@ import kotlin.time.Duration.Companion.seconds
 
 private val DEVTOOLS_TIMEOUT = 5.seconds
 private const val WAIT_TIMEOUT_MS = 15_000L
+private const val SAMPLE_SETTLE_MS = 150L
+private val SAMPLED_AGAINST_CLOSED_PROBE = """
+  (() => {
+    const still = document.createElement('style');
+    still.textContent = '*,*::before,*::after{transition:none!important} ::details-content{transition:none!important}';
+    document.head.appendChild(still);
+    const d = document.querySelector('details');
+    const below = document.createElement('div');
+    below.style.height = '1px';
+    d.after(below);
+    d.open = true;
+    const openTop = below.getBoundingClientRect().top;
+    const sample = ${sectionHitScript("document.querySelector('details>summary')")};
+    d.open = false;
+    const closedTop = below.getBoundingClientRect().top;
+    below.remove();
+    still.remove();
+    d.removeAttribute('data-gloriana-tapped');
+    return sample.split('|')[1] + '|' + (openTop - closedTop);
+  })()
+"""
 
 @OptIn(ExperimentalTestApi::class)
 @HeavyE2e
@@ -526,6 +551,41 @@ class DesktopLiveWebViewHostJcefTest {
     checkSection(".s div{height:18000px}", oversized = true)
 
   @Test
+  fun `closing a desktop live section tells the list each shrink it shows and ends once the page settles`() {
+    val closes = RecordedCloses()
+    checkSection(".s{color:inherit;}", closes = closes)
+    val close = closes.started.single()
+    assertTrue(close.ended)
+    assertEquals(close.fromPx - close.shownPx, closes.shrunkPx)
+    assertEquals(closes.closedPx, close.shownPx)
+  }
+
+  @Test
+  fun `the shrink sampled from a tap on an open section is how far the page closes`() =
+    assertSampledShrinkCloses(".s{color:inherit;}")
+
+  @Test
+  fun `the sampled shrink holds for a section with its own padding, border and summary margin`() =
+    assertSampledShrinkCloses(".s{padding:0 10px 6px;border:3px solid}.s summary{margin-bottom:4px}")
+
+  private fun assertSampledShrinkCloses(css: String) {
+    var measured = ""
+    checkSection(css) { live -> measured = requireNotNull(evalString(live, SAMPLED_AGAINST_CLOSED_PROBE)) }
+    val (sampledShrink, closedBy) = measured.split('|').map(String::toFloat)
+    assertEquals(closedBy, sampledShrink, absoluteTolerance = 1f, message = measured)
+    assertTrue(closedBy > 0f, measured)
+  }
+
+  private class RecordedCloses {
+    val started = mutableListOf<SectionClose>()
+    var shrunkPx = 0
+    var closedPx = 0
+    val anchor = SectionCloseAnchor { fromPx ->
+      SectionClose(fromPx, onHeightChange = { changePx -> shrunkPx -= changePx }).also { started += it }
+    }
+  }
+
+  @Test
   fun `desktop live page moves a section's content with the size transition`() =
     checkSection(".s{color:inherit;}") { live ->
       val probe = """
@@ -540,6 +600,7 @@ class DesktopLiveWebViewHostJcefTest {
   private fun checkSection(
     css: String,
     oversized: Boolean = false,
+    closes: RecordedCloses = RecordedCloses(),
     onLive: suspend (DesktopWebRenderer) -> Unit = {},
   ) = runComposeUiTest {
     val lines = (1..40).joinToString("<br>") { "Status line $it" }
@@ -564,17 +625,19 @@ class DesktopLiveWebViewHostJcefTest {
         MessageLinkHost {
           LazyColumn(Modifier.size(360.dp, 240.dp)) {
             item {
-              TestTier2SnapshotMessage(
-                rendered = rendered,
-                style = GlorianaTheme.type.message,
-                color = GlorianaTheme.colors.text,
-                modifier = Modifier.testTag(tag),
-                contentModifier = Modifier.testTag("section-page").onSizeChanged { height.value = it.height },
-                renderer = snapshotRenderer,
-                cache = cache,
-                liveCoordinator = coordinator,
-                liveHost = liveHost,
-              )
+              CompositionLocalProvider(LocalSectionCloseAnchor provides closes.anchor) {
+                TestTier2SnapshotMessage(
+                  rendered = rendered,
+                  style = GlorianaTheme.type.message,
+                  color = GlorianaTheme.colors.text,
+                  modifier = Modifier.testTag(tag),
+                  contentModifier = Modifier.testTag("section-page").onSizeChanged { height.value = it.height },
+                  renderer = snapshotRenderer,
+                  cache = cache,
+                  liveCoordinator = coordinator,
+                  liveHost = liveHost,
+                )
+              }
             }
           }
         }
@@ -595,8 +658,14 @@ class DesktopLiveWebViewHostJcefTest {
       val expanded = awaitSignal { height.first { it > snapshotHeight * 3 } }
       if (oversized) assertTrue(expanded < 16_383)
 
-      toggleSection()
+      mainClock.autoAdvance = false
+      onNodeWithTag(tag).performTouchInput { down(Offset(40f, 12f)) }
+      awaitSignal { delay(SAMPLE_SETTLE_MS) }
+      onNodeWithTag(tag).performTouchInput { up() }
+      mainClock.autoAdvance = true
       awaitSignal { height.first { it == snapshotHeight } }
+      waitUntil(timeoutMillis = WAIT_TIMEOUT_MS) { closes.started.all { it.ended } }
+      closes.closedPx = snapshotHeight
     } finally {
       coordinator.clear()
       awaitSignal { inUseCount.first { it == 0 } }

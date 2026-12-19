@@ -58,7 +58,6 @@ import dev.marzahn.gloriana.ui.resources.message_spoken
 import dev.marzahn.gloriana.ui.resources.reply_writing
 import dev.marzahn.gloriana.ui.theme.Bubble
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
-import dev.marzahn.gloriana.ui.theme.MotionToken
 import dev.marzahn.gloriana.ui.theme.lookShadow
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -111,7 +110,9 @@ internal fun ChatMessages(
   PinLatestBeforeNextMeasureWhenOneArrives(list, atLatest, newestKey = newestFirst.firstOrNull()?.id)
   val spacing = GlorianaTheme.spacing
   val copier = rememberMessageCopier { actions.on(MessageIntent.Copied(it)) }
-  val motion = GlorianaTheme.motion.standard.takeUnless { GlorianaTheme.reducedMotion }
+  val change = GlorianaTheme.motion.standard.takeUnless { GlorianaTheme.reducedMotion }
+  val closes = rememberSectionCloses(list)
+  val motion = RowMotion(change, placement = change.takeUnless { closes.inProgress })
   val gutter = GlorianaTheme.gutter
   BoxWithConstraints(modifier) {
     val context = BubbleContext(
@@ -134,19 +135,19 @@ internal fun ChatMessages(
     ) {
       if (lastCovered == null) {
         if (newestFirst.isNotEmpty()) {
-          latestMessageRow(newestFirst.first(), context, motion, list)
-          messageRows(newestFirst.drop(1), context, motion)
+          latestMessageRow(newestFirst.first(), context, motion, closes)
+          messageRows(newestFirst.drop(1), context, motion, closes)
         }
       } else {
         val (verbatim, covered) = newestFirst.partition { it.position == null || it.position > lastCovered }
         if (verbatim.isNotEmpty()) {
-          latestMessageRow(verbatim.first(), context, motion, list)
-          messageRows(verbatim.drop(1), context, motion)
+          latestMessageRow(verbatim.first(), context, motion, closes)
+          messageRows(verbatim.drop(1), context, motion, closes)
         }
         item(key = "summary-divider") {
           SummaryDivider(page.summary.countdown, actions.onOpenSummary, animatedItem(motion))
         }
-        messageRows(covered, context, motion)
+        messageRows(covered, context, motion, closes)
       }
       if (newestFirst.isEmpty()) item(key = "no-greeting") { NoGreeting(context.speakerName) }
     }
@@ -157,17 +158,20 @@ internal fun ChatMessages(
 private fun LazyListScope.messageRows(
   messages: List<ShownMessage>,
   context: BubbleContext,
-  motion: MotionToken?,
+  motion: RowMotion,
+  closes: SectionCloses,
 ) {
   items(messages, key = { it.id.toString() }) { message ->
-    MessageRow(message, context, animatedItem(motion))
+    KeepHeaderWhileClosing(closes) {
+      MessageRow(message, context, animatedItem(motion))
+    }
   }
 }
 
-internal fun LazyItemScope.animatedItem(motion: MotionToken?): Modifier = Modifier.animateItem(
-  fadeInSpec = motion?.tween<Float>(),
-  placementSpec = motion?.tween<IntOffset>(),
-  fadeOutSpec = motion?.tween<Float>(),
+internal fun LazyItemScope.animatedItem(motion: RowMotion): Modifier = Modifier.animateItem(
+  fadeInSpec = motion.change?.tween<Float>(),
+  placementSpec = motion.placement?.tween<IntOffset>(),
+  fadeOutSpec = motion.change?.tween<Float>(),
 )
 
 @Composable

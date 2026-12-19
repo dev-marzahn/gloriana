@@ -48,6 +48,7 @@ import dev.marzahn.gloriana.ui.theme.Highlights
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
+import kotlin.uuid.Uuid
 
 private val ErrorIconSize = 16.dp
 
@@ -60,7 +61,7 @@ internal fun rememberMessageRendering(): MessageRendering {
   }
 }
 
-private class RenderedForMessage(val messageId: kotlin.uuid.Uuid, val rendered: RenderedMessage) {
+private class RenderedForMessage(val messageId: Uuid, val rendered: RenderedMessage) {
   fun forMessage(message: ShownMessage): RenderedMessage? =
     rendered.takeIf { messageId == message.id && (message.look.streaming || rendered.rawText == message.text) }
 }

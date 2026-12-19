@@ -39,12 +39,12 @@ internal class SnapshotActions(
   val sections: LiveSections,
   val onLinkTap: (String) -> Unit,
   val goLive: (() -> Unit)?,
-  private val prepareToggle: (id: String, open: Boolean) -> Unit,
+  private val variants: SnapshotVariants,
 ) {
   fun press(bitmap: SnapshotBitmap, offset: Offset) {
     if (bitmap.linkAt(offset.x, offset.y) != null) return
     val row = bitmap.summaryAt(offset) ?: return
-    prepareToggle(row.id, !row.open)
+    variants.prefetch(toggled(row.id, row.open))
   }
 
   fun tap(bitmap: SnapshotBitmap, offset: Offset) {
@@ -52,10 +52,17 @@ internal class SnapshotActions(
     val row = bitmap.summaryAt(offset)
     when {
       url != null -> onLinkTap(url)
-      row != null -> sections.toggle(row.id, row.open)
+      row != null -> toggle(row.id, row.open)
       else -> goLive?.invoke()
     }
   }
+
+  fun toggle(id: String, open: Boolean): Boolean {
+    val towards = toggled(id, open)
+    return sections.toggle(id, open).also { toggled -> if (toggled) variants.tapped(towards) }
+  }
+
+  private fun toggled(id: String, open: Boolean) = sections.choices + (id to !open)
 
   private fun SnapshotBitmap.summaryAt(offset: Offset) = summaries.firstOrNull { offset in it.bounds }
 }
@@ -66,13 +73,13 @@ internal fun SnapshotTile(bitmap: SnapshotBitmap, actions: SnapshotActions?, mod
     Image(bitmap.image, null, Modifier.matchParentSize(), contentScale = ContentScale.FillWidth)
     if (actions != null) {
       val overlay = Modifier.matchParentSize().snapshotTap(bitmap, actions)
-      if (bitmap.summaries.isEmpty()) Spacer(overlay) else SnapshotSummaryButtons(bitmap, actions.sections, overlay)
+      if (bitmap.summaries.isEmpty()) Spacer(overlay) else SnapshotSummaryButtons(bitmap, actions, overlay)
     }
   }
 }
 
 @Composable
-private fun SnapshotSummaryButtons(bitmap: SnapshotBitmap, sections: LiveSections, modifier: Modifier = Modifier) {
+private fun SnapshotSummaryButtons(bitmap: SnapshotBitmap, actions: SnapshotActions, modifier: Modifier = Modifier) {
   val rows = remember(bitmap) {
     bitmap.summaries.groupBy { it.row }.values.map { parts -> parts.maxBy { it.bounds.width * it.bounds.height } }
   }
@@ -80,7 +87,7 @@ private fun SnapshotSummaryButtons(bitmap: SnapshotBitmap, sections: LiveSection
   val density = LocalDensity.current
   Box(modifier) {
     for (row in rows) {
-      val label = sections.label(row.id)?.ifBlank { fallback } ?: continue
+      val label = actions.sections.label(row.id)?.ifBlank { fallback } ?: continue
       val state = stringResource(if (row.open) Res.string.details_expanded else Res.string.details_collapsed)
       val bounds = row.bounds
       Spacer(
@@ -90,7 +97,7 @@ private fun SnapshotSummaryButtons(bitmap: SnapshotBitmap, sections: LiveSection
             role = Role.Button
             contentDescription = label
             stateDescription = state
-            onClick { sections.toggle(row.id, row.open) }
+            onClick { actions.toggle(row.id, row.open) }
           },
       )
     }

@@ -11,6 +11,12 @@ private const val NANOS_PER_MILLI = 1_000_000L
 data class CssEasing(val durationMs: Long, val stops: List<Float>) {
   val css: String get() = "${durationMs}ms linear(${stops.joinToString(",") { CssNumber.thousandths(it) }})"
 
+  fun at(fraction: Float): Float {
+    val position = fraction.coerceIn(0f, 1f) * stops.lastIndex
+    val index = position.toInt().coerceAtMost(stops.lastIndex - 1)
+    return stops[index] + (stops[index + 1] - stops[index]) * (position - index)
+  }
+
   companion object {
     fun of(spec: FiniteAnimationSpec<Float>): CssEasing {
       val animation = TargetBasedAnimation(spec, Float.VectorConverter, 0f, 1f)

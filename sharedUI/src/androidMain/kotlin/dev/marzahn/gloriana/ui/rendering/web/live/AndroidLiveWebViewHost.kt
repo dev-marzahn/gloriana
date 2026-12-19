@@ -4,6 +4,7 @@ import android.content.Context
 import android.graphics.Color
 import android.graphics.Rect
 import android.os.Bundle
+import android.os.SystemClock
 import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View
@@ -25,6 +26,8 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.viewinterop.AndroidView
 import dev.marzahn.gloriana.ui.rendering.web.AndroidWebRenderer
+import dev.marzahn.gloriana.ui.rendering.web.LocalSectionCloseAnchor
+import dev.marzahn.gloriana.ui.rendering.web.SectionClosing
 import dev.marzahn.gloriana.ui.rendering.web.WebRendererPool
 import dev.marzahn.gloriana.ui.rendering.web.snapshots.PageReader
 import dev.marzahn.gloriana.ui.rendering.web.snapshots.awaitVisualState
@@ -106,11 +109,13 @@ class AndroidLiveWebViewHost(
     val taps = request.rememberSectionTaps(reader) { read(it) }
     val startHeightPx = liveHeightPx(initialHeightPx, widthPx)
     var pageHeightPx by remember(request) { mutableIntStateOf(startHeightPx) }
+    val anchor = LocalSectionCloseAnchor.current
     AndroidView(
-      factory = { context -> PageHeightFrame(context) },
+      factory = { context -> PageHeightFrame(context, startHeightPx) },
       modifier = modifier.sizedByPage { pageHeightPx },
       update = { container ->
         container.onPageHeight = { pageHeightPx = it }
+        container.closing.anchor = anchor
         container.taps = taps
         container.toggles = request.sectionToggles
         container.startHeightPx = startHeightPx
@@ -180,6 +185,7 @@ internal class SectionWebView(context: Context) : WebView(context) {
         fun dispatch() = provider.performAction(id, action, args)
         val taps = frame.taps
         val center = if (action == AccessibilityNodeInfo.ACTION_CLICK) clickCenter(id) else null
+        if (center != null) frame.closing.end()
         return if (taps != null && center != null) taps.activateAt(center, ::dispatch) else dispatch()
       }
 
@@ -200,11 +206,11 @@ private fun Modifier.sizedByPage(pageHeightPx: () -> Int): Modifier = layout { m
   layout(frame.width, pageHeightPx()) { frame.place(0, 0) }
 }
 
-private class PageHeightFrame(context: Context) : FrameLayout(context) {
+private class PageHeightFrame(context: Context, var startHeightPx: Int) : FrameLayout(context) {
   private var sizing: LivePageHeight? = null
+  val closing = SectionClosing()
   var taps: SectionTaps? = null
   var toggles: SectionToggles? = null
-  var startHeightPx: Int = 1
   var onPageHeight: (Int) -> Unit = {}
 
   override fun dispatchKeyEvent(event: KeyEvent): Boolean {
@@ -214,7 +220,10 @@ private class PageHeightFrame(context: Context) : FrameLayout(context) {
       KeyEvent.KEYCODE_SPACE -> event.action == KeyEvent.ACTION_UP && !event.isCanceled
       else -> false
     }
-    if (activates) taps?.activateFocused()
+    if (activates) {
+      closing.end()
+      taps?.activateFocused()
+    }
     return super.dispatchKeyEvent(event)
   }
 
@@ -223,13 +232,42 @@ private class PageHeightFrame(context: Context) : FrameLayout(context) {
     when (event.actionMasked) {
       MotionEvent.ACTION_DOWN -> taps?.start(position, event.eventTime)
       MotionEvent.ACTION_MOVE -> taps?.move(position)
-      MotionEvent.ACTION_UP -> taps?.finish(position, event.eventTime)
+      MotionEvent.ACTION_UP -> taps?.finish(position, event.eventTime)?.let { tap ->
+        closing.end()
+        val shrinkPx = tap.closingShrinkPx
+        if (shrinkPx != null && closeBy(shrinkPx)) return releaseAfterFrameShrinks(event)
+      }
       else -> taps?.cancel()
     }
     return super.dispatchTouchEvent(event)
   }
 
+  private fun closeBy(shrinkPx: Int): Boolean {
+    val bounds = sizing ?: return false
+    val close = bounds.close(shrinkPx, toggles?.easing, closing.start(bounds.current))
+    val started = SystemClock.uptimeMillis()
+    fun step() {
+      val going = close.step(SystemClock.uptimeMillis() - started)
+      requestLayout()
+      if (going) postOnAnimation(::step)
+    }
+    step()
+    return true
+  }
+
+  private fun releaseAfterFrameShrinks(event: MotionEvent): Boolean {
+    val release = MotionEvent.obtain(event)
+    postOnAnimation {
+      postOnAnimation {
+        super.dispatchTouchEvent(release)
+        release.recycle()
+      }
+    }
+    return true
+  }
+
   override fun onViewRemoved(child: View) {
+    closing.end()
     sizing = null
     super.onViewRemoved(child)
   }

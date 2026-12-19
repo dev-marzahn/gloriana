@@ -17,8 +17,12 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.v2.runComposeUiTest
@@ -63,6 +67,9 @@ import kotlin.test.assertIs
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.uuid.Uuid
+
+private const val SHORT_SCROLL_PX = 240f
+private const val LONG_SCROLL_PX = 3_200f
 
 @OptIn(ExperimentalTestApi::class)
 class ChatMessageRenderingTest {
@@ -119,6 +126,87 @@ class ChatMessageRenderingTest {
       onAllNodes(hasText("Marker NEW here"), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
     }
     onNodeWithText("Marker NEW here", useUnmergedTree = true).assertExists()
+  }
+
+  @HeavyUi
+  @Test
+  fun `rows a short scroll brings back on screen are still rendered and never show raw markup`() = runComposeUiTest {
+    val renders = CompletableDeferred<Unit>()
+    var rendersHeld = false
+    val pipeline = MessagePipeline(
+      displayRegex = DisplayRegex { swipe, _ ->
+        if (rendersHeld) renders.await()
+        DisplayRegexResult.Applied(swipe.text)
+      },
+    )
+    val messages = (1..60).map { n ->
+      shownMessage(Uuid.random(), byUser = n % 2 == 0, text = "**Line $n**", look = MessageLook.Complete)
+    }
+    showChat(messages, rendering = MessageRendering(pipeline = pipeline))
+    waitUntil(timeoutMillis = 5_000L) {
+      onAllNodes(hasText("Line 60", substring = true), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
+    }
+    repeat(3) {
+      scrollBy(SHORT_SCROLL_PX)
+      waitForIdle()
+    }
+    val newestBefore = onScreenLines().keys.max()
+
+    rendersHeld = true
+    scrollBy(-SHORT_SCROLL_PX)
+    waitForIdle()
+
+    val shown = onScreenLines()
+    assertTrue(shown.keys.max() > newestBefore + 2, "the list did not scroll back: $shown")
+    assertTrue(shown.values.none { "**" in it }, "raw markup on screen: $shown")
+    renders.complete(Unit)
+  }
+
+  @HeavyUi
+  @Test
+  fun `rows a long scroll composes for the first time draw nothing until rendered, never raw markup`() =
+    runComposeUiTest {
+      val renders = CompletableDeferred<Unit>()
+      var rendersHeld = false
+      val pipeline = MessagePipeline(
+        displayRegex = DisplayRegex { swipe, _ ->
+          if (rendersHeld) renders.await()
+          DisplayRegexResult.Applied(swipe.text)
+        },
+      )
+      val messages = (1..120).map { n ->
+        shownMessage(Uuid.random(), byUser = n % 2 == 0, text = "**Line $n**", look = MessageLook.Complete)
+      }
+      showChat(messages, rendering = MessageRendering(pipeline = pipeline))
+      waitUntil(timeoutMillis = 5_000L) {
+        onAllNodes(hasText("Line 120", substring = true), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
+      }
+      val oldestBefore = onScreenLines().keys.min()
+
+      rendersHeld = true
+      scrollBy(LONG_SCROLL_PX)
+      waitForIdle()
+
+      val pending = onScreenLines()
+      assertTrue(pending.values.none { "**" in it }, "raw markup on screen: $pending")
+      renders.complete(Unit)
+      waitUntil(timeoutMillis = 5_000L) { onScreenLines().isNotEmpty() }
+      val rendered = onScreenLines()
+      assertTrue(rendered.keys.max() < oldestBefore - 2, "the list did not scroll past the composed rows: $rendered")
+      assertTrue(rendered.values.none { "**" in it }, "raw markup after rendering: $rendered")
+    }
+
+  private fun ComposeUiTest.scrollBy(olderPx: Float) {
+    onNode(hasScrollToIndexAction()).performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, olderPx) }
+  }
+
+  private fun ComposeUiTest.onScreenLines(): Map<Int, String> {
+    val list = onNode(hasScrollToIndexAction()).getBoundsInRoot()
+    return onAllNodes(hasText("Line ", substring = true), useUnmergedTree = true).fetchSemanticsNodes()
+      .filter { it.layoutInfo.isPlaced }
+      .filter { it.boundsInRoot.bottom > list.top.value && it.boundsInRoot.top < list.bottom.value }
+      .flatMap { node -> node.config[SemanticsProperties.Text].map { it.text } }
+      .associateBy { text -> text.filter(Char::isDigit).toInt() }
   }
 
   @HeavyUi

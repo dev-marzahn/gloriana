@@ -6,7 +6,9 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -31,7 +33,9 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import dev.marzahn.gloriana.ui.rendering.web.DesktopWebRenderer
+import dev.marzahn.gloriana.ui.rendering.web.LocalSectionCloseAnchor
 import dev.marzahn.gloriana.ui.rendering.web.RawPaintFrame
+import dev.marzahn.gloriana.ui.rendering.web.SectionClosing
 import dev.marzahn.gloriana.ui.rendering.web.WebRendererPool
 import dev.marzahn.gloriana.ui.rendering.web.evaluateString
 import dev.marzahn.gloriana.ui.rendering.web.snapshots.SnapshotEnvironment
@@ -107,6 +111,17 @@ class DesktopLiveWebViewHost(
     val taps = request.rememberSectionTaps(activeRenderer) { evaluateString(it) }
     val frame = session.frame
     val pageHeightPx = frame?.height ?: liveHeightPx(initialHeightPx, request.environment.widthPx)
+    val anchor = LocalSectionCloseAnchor.current
+    val shownHeightPx by rememberUpdatedState(pageHeightPx)
+    val closing = remember(request) { SectionClosing() }
+    val onTap = remember(closing) { closing.onTap { shownHeightPx } }
+    val settled = session.settled
+    DisposableEffect(closing) { onDispose(closing::end) }
+    SideEffect {
+      closing.anchor = anchor
+      closing.show(pageHeightPx)
+      if (settled) closing.endOnceShrunk()
+    }
 
     DesktopLiveSessionEffect(
       pool = pool,
@@ -124,7 +139,7 @@ class DesktopLiveWebViewHost(
         .onFocusChanged { state -> activeRenderer?.browser?.setFocus(state.isFocused) }
         .onKeyEvent { event -> forwardDesktopKeyEvent(activeRenderer, event, taps) }
         .focusable()
-        .desktopLivePointerInput(activeRenderer, request.environment.density, focusRequester, taps),
+        .desktopLivePointerInput(activeRenderer, request.environment.density, focusRequester, taps, onTap),
     ) {
       frame?.let { current ->
         Image(
@@ -141,6 +156,11 @@ class DesktopLiveWebViewHost(
 private class DesktopLiveSession {
   var renderer by mutableStateOf<DesktopWebRenderer?>(null)
   var frame by mutableStateOf<ImageBitmap?>(null)
+  var settled by mutableStateOf(true)
+}
+
+internal fun SectionClosing.onTap(shownHeightPx: () -> Int): (SectionTap) -> Unit = { tap ->
+  if (tap.closingShrinkPx == null) end() else start(shownHeightPx())
 }
 
 @Composable
@@ -210,7 +230,10 @@ private class LiveFrameFollower(
       when {
         next == null -> if (!settled) repaintAtPageHeight()
         next.isClosed -> return
-        else -> settled = showIfSettled(next.getOrThrow())
+        else -> {
+          settled = showIfSettled(next.getOrThrow())
+          session.settled = settled
+        }
       }
     }
   }
@@ -304,9 +327,10 @@ private fun Modifier.desktopLivePointerInput(
   density: Float,
   focusRequester: FocusRequester,
   taps: SectionTaps?,
+  onTap: (SectionTap) -> Unit,
 ): Modifier {
   if (renderer == null) return this
-  return pointerInput(renderer, density, taps) {
+  return pointerInput(renderer, density, taps, onTap) {
     var primaryDown = false
     val wheelAccumulator = WheelDeltaAccumulator()
     awaitPointerEventScope {
@@ -316,7 +340,7 @@ private fun Modifier.desktopLivePointerInput(
         if (!event.buttons.isSecondaryPressed && change != null) {
           when (event.type) {
             PointerEventType.Press -> taps?.start(change.position, change.uptimeMillis)
-            PointerEventType.Release -> taps?.finish(change.position, change.uptimeMillis)
+            PointerEventType.Release -> taps?.finish(change.position, change.uptimeMillis)?.let(onTap)
             PointerEventType.Move -> taps?.move(change.position)
             else -> taps?.cancel()
           }

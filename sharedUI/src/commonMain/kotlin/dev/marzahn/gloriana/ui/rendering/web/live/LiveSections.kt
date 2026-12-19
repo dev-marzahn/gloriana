@@ -15,8 +15,10 @@ import dev.marzahn.gloriana.ui.rendering.blocks.WebDetails
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
+import kotlin.math.roundToInt
 
 internal class LiveSections(details: WebDetails, states: BlockStates) {
   val choices = details.choices(states)
@@ -73,6 +75,50 @@ internal fun <R : Any> LiveWebRequest.rememberSectionTaps(
   return taps
 }
 
+internal class SectionHit(val id: String, val open: Boolean, private val shrinkCssPx: Float) {
+  fun closingShrinkPx(density: Float): Int? = (shrinkCssPx * density).roundToInt().takeIf { open && it > 0 }
+
+  companion object {
+    private const val SAMPLE_FIELDS = 3
+    private val OPEN_BY_STATE = mapOf("1" to true, "0" to false)
+
+    fun parse(sample: String?): SectionHit? {
+      val (state, shrink, id) = sample?.split('|', limit = SAMPLE_FIELDS)?.takeIf { it.size == SAMPLE_FIELDS }
+        ?: return null
+      return OPEN_BY_STATE[state]?.let { open -> SectionHit(id, open, shrink.toFloatOrNull() ?: 0f) }
+    }
+  }
+}
+
+internal class SectionTap(val closingShrinkPx: Int?)
+
+internal fun sectionHitScript(node: String): String = """
+  (() => {
+    const node = $node;
+    if (!node || node.closest('a[href],button,input,select,textarea')) return '';
+    const row = node.closest('details[$DETAIL_KEY]>summary:first-of-type');
+    if (!row) return '';
+    const d = row.parentElement;
+    let shrink = 0;
+    if (d.open) {
+      const open = d.getBoundingClientRect();
+      const closed = d.cloneNode(true);
+      closed.removeAttribute('open');
+      closed.style.cssText += ';position:absolute;visibility:hidden;margin:0;box-sizing:border-box;width:' + open.width + 'px';
+      d.after(closed);
+      shrink = Math.max(0, open.height - closed.getBoundingClientRect().height);
+      closed.remove();
+    }
+    document.querySelectorAll('details[data-gloriana-tapped]').forEach(x => x.removeAttribute('data-gloriana-tapped'));
+    d.setAttribute('data-gloriana-tapped', '');
+    return (d.open ? '1' : '0') + '|' + shrink + '|' + d.getAttribute('$DETAIL_KEY');
+  })()
+"""
+
+@OptIn(ExperimentalCoroutinesApi::class)
+private fun Deferred<String?>.knownHit(): SectionHit? =
+  if (isCompleted && !isCancelled) SectionHit.parse(getCompleted()) else null
+
 internal class SectionTaps(
   private val scope: CoroutineScope,
   private val density: Float,
@@ -106,21 +152,8 @@ internal class SectionTaps(
   private fun sampleAt(position: Offset) =
     sample("document.elementFromPoint(${position.x / density},${position.y / density})")
 
-  private fun sample(node: String): Deferred<String?> {
-    val expression = """
-      (() => {
-        const node = $node;
-        if (!node || node.closest('a[href],button,input,select,textarea')) return '';
-        const row = node.closest('details[$DETAIL_KEY]>summary:first-of-type');
-        if (!row) return '';
-        const d = row.parentElement;
-        document.querySelectorAll('details[data-gloriana-tapped]').forEach(x => x.removeAttribute('data-gloriana-tapped'));
-        d.setAttribute('data-gloriana-tapped', '');
-        return (d.open ? '1' : '0') + d.getAttribute('$DETAIL_KEY');
-      })()
-    """
-    return scope.async(start = CoroutineStart.UNDISPATCHED) { evaluate(expression) }
-  }
+  private fun sample(node: String): Deferred<String?> =
+    scope.async(start = CoroutineStart.UNDISPATCHED) { evaluate(sectionHitScript(node)) }
 
   fun move(position: Offset) {
     if ((position - down).getDistance() > slop) cancel()
@@ -131,27 +164,23 @@ internal class SectionTaps(
     hit = null
   }
 
-  fun finish(position: Offset, time: Long) {
+  fun finish(position: Offset, time: Long): SectionTap? {
     move(position)
-    val pending = hit ?: return
+    val pending = hit ?: return null
     hit = null
-    if (time - started >= timeout) {
-      pending.cancel()
-      return
-    }
-    commit(pending)
+    val held = time - started >= timeout
+    if (held) pending.cancel() else commit(pending)
+    val known = pending.knownHit()
+    val beside = pending.isCompleted && known == null
+    return if (held || beside) null else SectionTap(known?.closingShrinkPx(density))
   }
 
   private fun commit(pending: Deferred<String?>, skipNativeToggle: Boolean = true) {
     scope.launch {
-      val value = pending.await() ?: return@launch
-      if (value.startsWith('1') || value.startsWith('0')) {
-        val id = value.drop(1)
-        val open = value.startsWith('1')
-        toggles.toggled()
-        lastTap = if (skipNativeToggle) id to !open else null
-        if (repeatChoice(id, open)) applyChoices(mapOf(id to !open))
-      }
+      val hit = SectionHit.parse(pending.await()) ?: return@launch
+      toggles.toggled()
+      lastTap = if (skipNativeToggle) hit.id to !hit.open else null
+      if (repeatChoice(hit.id, hit.open)) applyChoices(mapOf(hit.id to !hit.open))
     }
   }
 

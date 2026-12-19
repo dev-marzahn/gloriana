@@ -1,14 +1,17 @@
 package dev.marzahn.gloriana.ui.rendering.web.snapshots
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.EnterExitState
+import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.SizeTransform
-import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.FiniteAnimationSpec
+import androidx.compose.animation.core.TargetBasedAnimation
+import androidx.compose.animation.core.VectorConverter
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
-import androidx.compose.runtime.key
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -24,6 +27,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -32,9 +36,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.isSpecified
@@ -44,8 +51,9 @@ import dev.marzahn.gloriana.ui.rendering.web.live.LiveSections
 import dev.marzahn.gloriana.ui.resources.details_summary
 import dev.marzahn.gloriana.ui.rendering.blocks.rememberLocalBlockStates
 import dev.marzahn.gloriana.ui.rendering.links.LocalMessageLinkTap
-import dev.marzahn.gloriana.ui.navigation.noMotion
 import dev.marzahn.gloriana.ui.rendering.pipeline.RenderedMessage
+import dev.marzahn.gloriana.ui.rendering.web.LocalSectionCloseAnchor
+import dev.marzahn.gloriana.ui.rendering.web.SectionCloseAnchor
 import dev.marzahn.gloriana.ui.rendering.web.document.HighlightLook
 import dev.marzahn.gloriana.ui.rendering.web.document.SectionLook
 import dev.marzahn.gloriana.ui.rendering.web.document.SectionMotion
@@ -72,16 +80,23 @@ import org.koin.compose.koinInject
 private val DefaultPlaceholderHeight = 120.dp
 private val ErrorIconSize = 16.dp
 private val FallbackFontSize = 16.sp
+private const val NANOS_PER_MILLI = 1_000_000L
 
 private sealed interface SnapshotUiState {
   data class Loading(val lastKnownHeightPx: Int?) : SnapshotUiState
 
-  data class Ready(val variant: SnapshotVariant, val bitmap: SnapshotBitmap) : SnapshotUiState
+  data class Ready(
+    val variant: SnapshotVariant,
+    val bitmap: SnapshotBitmap,
+    val height: HeightChange = HeightChange.Snaps,
+  ) : SnapshotUiState
 
   data object Failed : SnapshotUiState
 
   data object Unavailable : SnapshotUiState
 }
+
+private enum class HeightChange { Snaps, FollowsTap }
 
 @Composable
 fun Tier2SnapshotMessage(
@@ -155,8 +170,13 @@ private fun rememberSnapshotUiState(
     if (loading != null && loading.lastKnownHeightPx == null) {
       value = SnapshotUiState.Loading(cache.lastKnownHeightPx(variant.key.htmlHash, environment))
     }
-    value = when (val result = variants.render(variant)) {
-      is SnapshotResult.Ready -> SnapshotUiState.Ready(variant, result.bitmap)
+    val result = variants.render(variant)
+    val tapped = variants.takeTapped(variant)
+    value = when (result) {
+      is SnapshotResult.Ready -> {
+        val followsTap = tapped && value is SnapshotUiState.Ready
+        SnapshotUiState.Ready(variant, result.bitmap, if (followsTap) HeightChange.FollowsTap else HeightChange.Snaps)
+      }
       SnapshotResult.Failed -> SnapshotUiState.Failed
       SnapshotResult.Unavailable -> SnapshotUiState.Unavailable
     }
@@ -194,6 +214,7 @@ private fun SnapshotContent(
   val isLive = activeToken === token && liveHost.isSupported
   val fallback = stringResource(Res.string.details_summary)
   val details = remember(rendered.tree, fallback) { indexWebDetails(rendered.tree, fallback) }
+  val rowAnchor = LocalSectionCloseAnchor.current
   val sections = remember(details, display.blockStates) { LiveSections(details, display.blockStates) }
   val snapshotChoices = if (isLive) null else sections.choices
   val jsRequested = display.javaScript.requestsJavaScript(hasScript)
@@ -208,21 +229,24 @@ private fun SnapshotContent(
   }
   val liveWiring = LiveWebSessionWiring(token, liveCoordinator, liveHost)
   GoLiveOnceScriptsRun(liveWiring, state.activationStage(jsRequested, scriptStatus))
-  val frame = if (isLive || GlorianaTheme.reducedMotion) modifier else
-    modifier.animateContentSize(GlorianaTheme.motion.spatial())
+  val followsTap = (state as? SnapshotUiState.Ready)?.height == HeightChange.FollowsTap
+  val spec = GlorianaTheme.motion.spatial<Int>().takeIf { followsTap && !GlorianaTheme.reducedMotion }
+  val anchor = if (followsTap) rowAnchor else SectionCloseAnchor.Unanchored
+  val frame = if (isLive) modifier else modifier.followHeight(spec, anchor)
   Box(frame) {
     when (state) {
       is SnapshotUiState.Loading -> SnapshotPlaceholder(state.lastKnownHeightPx, contentModifier)
       is SnapshotUiState.Ready -> ReadyWebMessage(
         variant = variant,
         shown = state,
+        heightSpec = spec,
         environment = environment,
         renderer = renderer,
         cache = cache,
         live = liveWiring,
         isLive = isLive,
         sections = sections,
-        prepareToggle = { id, open -> variants.prefetch(sections.choices + (id to open)) },
+        variants = variants,
         contentModifier = contentModifier,
       )
       SnapshotUiState.Failed -> SnapshotFallback(rendered.rawText, style, color, contentModifier)
@@ -236,13 +260,14 @@ private fun SnapshotContent(
 private fun ReadyWebMessage(
   variant: SnapshotVariant,
   shown: SnapshotUiState.Ready,
+  heightSpec: FiniteAnimationSpec<Int>?,
   environment: SnapshotEnvironment,
   renderer: SnapshotRenderer,
   cache: SnapshotCache,
   live: LiveWebSessionWiring,
   isLive: Boolean,
   sections: LiveSections,
-  prepareToggle: (id: String, open: Boolean) -> Unit,
+  variants: SnapshotVariants,
   modifier: Modifier = Modifier,
   contentModifier: Modifier = Modifier,
 ) {
@@ -263,13 +288,15 @@ private fun ReadyWebMessage(
   val actions = if (isLive) null else SnapshotActions(
     sections, onLinkTap,
     goLive = if (live.host.isSupported) ({ live.coordinator.activate(live.token) }) else null,
-    prepareToggle = prepareToggle,
+    variants = variants,
   )
 
   Box(modifier.fillMaxWidth().then(contentModifier).snapshotActivation(actions)) {
     if (!livePageShown) {
-      SnapshotCrossFade(shown, reduced) { picture ->
-        SnapshotPicture(picture.variant, picture.bitmap, environment, renderer, cache, actions)
+      SnapshotCrossFade(shown, reduced, heightSpec) { picture, outgoing ->
+        val pictureActions = actions.takeUnless { outgoing }
+        val placement = if (outgoing) Modifier.outgoing(picture.bitmap, shown.bitmap) else Modifier
+        SnapshotPicture(picture.variant, picture.bitmap, environment, renderer, cache, pictureActions, placement)
       }
     }
     LiveOverlaySlot(
@@ -288,11 +315,20 @@ private fun ReadyWebMessage(
   }
 }
 
+private fun Modifier.outgoing(picture: SnapshotBitmap, incoming: SnapshotBitmap): Modifier {
+  val silent = clearAndSetSemantics {}
+  val incomingBottom = incoming.contentHeightPx.toFloat()
+  val closing = picture.contentHeightPx > incoming.contentHeightPx
+  if (!closing) return silent
+  return silent.drawWithContent { clipRect(top = incomingBottom) { this@drawWithContent.drawContent() } }
+}
+
 @Composable
 private fun SnapshotCrossFade(
   shown: SnapshotUiState.Ready,
   reducedMotion: Boolean,
-  content: @Composable (SnapshotUiState.Ready) -> Unit,
+  heightSpec: FiniteAnimationSpec<Int>?,
+  content: @Composable (picture: SnapshotUiState.Ready, outgoing: Boolean) -> Unit,
 ) {
   val motion = GlorianaTheme.motion
   AnimatedContent(
@@ -300,11 +336,21 @@ private fun SnapshotCrossFade(
     contentKey = { it.variant.key },
     contentAlignment = Alignment.TopStart,
     transitionSpec = {
-      val swap = if (reducedMotion) noMotion() else
-        fadeIn(motion.effects()) togetherWith fadeOut(motion.effects())
+      val from = initialState.bitmap.contentHeightPx
+      val to = targetState.bitmap.contentHeightPx
+      val swap = when {
+        to < from -> EnterTransition.None togetherWith fadeOut(snap(delayMillis = followMillis(heightSpec, from, to)))
+        reducedMotion -> EnterTransition.None togetherWith fadeOut(snap())
+        else -> fadeIn(motion.effects()) togetherWith fadeOut(motion.effects())
+      }
       swap using SizeTransform(clip = false) { _, _ -> snap() }
     },
-  ) { picture -> content(picture) }
+  ) { picture -> content(picture, transition.targetState == EnterExitState.PostExit) }
+}
+
+private fun followMillis(spec: FiniteAnimationSpec<Int>?, from: Int, to: Int): Int {
+  val follow = spec ?: return 0
+  return (TargetBasedAnimation(follow, Int.VectorConverter, from, to).durationNanos / NANOS_PER_MILLI).toInt()
 }
 
 @Composable

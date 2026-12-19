@@ -16,7 +16,12 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-internal class SnapshotVariant(val key: SnapshotKey, private val tree: RenderTree, private val stylesheet: String) {
+internal class SnapshotVariant(
+  val key: SnapshotKey,
+  val choices: Map<String, Boolean>,
+  private val tree: RenderTree,
+  private val stylesheet: String,
+) {
   private val page = AsyncLazy { build(stylesheet) }
 
   suspend fun page(): WebPage = page.get()
@@ -38,13 +43,20 @@ internal class SnapshotVariants(
   private val scope: CoroutineScope,
 ) {
   private val pending = mutableMapOf<SnapshotKey, Deferred<SnapshotResult>>()
+  private var tappedTo: Map<String, Boolean>? = null
 
   fun variant(choices: Map<String, Boolean>): SnapshotVariant {
     val tree = details.withChoices(choices)
     val hash = if (tree === rendered.tree) rendered.htmlHash else sha256Hex(tree.html)
     val stylesheet = SnapshotDocument.baseStylesheet(environment, messageKey.textColorArgb)
-    return SnapshotVariant(messageKey.copy(htmlHash = hash), tree, stylesheet)
+    return SnapshotVariant(messageKey.copy(htmlHash = hash), choices, tree, stylesheet)
   }
+
+  fun tapped(towards: Map<String, Boolean>) {
+    tappedTo = towards
+  }
+
+  fun takeTapped(variant: SnapshotVariant): Boolean = (variant.choices == tappedTo).also { tappedTo = null }
 
   suspend fun render(variant: SnapshotVariant): SnapshotResult {
     cache.get(variant.key, environment)?.let { return SnapshotResult.Ready(it) }
