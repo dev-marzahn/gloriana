@@ -358,10 +358,9 @@ private fun ReadyWebFooter(
   overrideSource: TierOverrideSource,
   onRunScripts: () -> Unit,
 ) {
-  val standard = GlorianaTheme.motion.standard
   Crossfade(
     targetState = isLive,
-    animationSpec = if (reduced) snap() else standard.tween(),
+    animationSpec = if (reduced) snap() else GlorianaTheme.motion.fade { default },
   ) { live ->
     if (live) {
       LiveWebFooter(javaScriptRunning = javaScriptRunning, overrideSource = overrideSource)

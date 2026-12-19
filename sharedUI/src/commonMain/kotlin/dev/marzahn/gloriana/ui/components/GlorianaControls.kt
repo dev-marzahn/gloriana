@@ -6,6 +6,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.CornerBasedShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.OutlinedIconButton
@@ -17,7 +18,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.semantics.Role
@@ -39,6 +39,7 @@ import dev.marzahn.gloriana.ui.theme.fillFor
 import dev.marzahn.gloriana.ui.theme.interactionState
 import dev.marzahn.gloriana.ui.theme.lookShadow
 import dev.marzahn.gloriana.ui.theme.pick
+import dev.marzahn.gloriana.ui.theme.pressedCorners
 import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
@@ -52,7 +53,8 @@ private const val TONAL_PRESS_OVERLAY_ALPHA = 0.14f
 internal fun iconButtonInset(desired: Dp): Dp = GlorianaTheme.widthClass.gapPast(IconButtonSize, desired)
 
 private class IconButtonLook(
-  val shape: Shape,
+  val corners: CornerBasedShape,
+  val pressedRadius: Dp,
   val container: Color,
   val disabledContainer: Color,
   val border: Color?,
@@ -67,26 +69,30 @@ private fun LookColors.tonalContainer(state: InteractionState): Color = when (st
 }
 
 @Composable
-private fun iconButtonLook(kind: IconButtonKind, state: InteractionState): IconButtonLook {
+private fun iconButtonLook(kind: IconButtonKind, state: InteractionState, size: Dp): IconButtonLook {
   val colors = GlorianaTheme.colors
   val shapes = GlorianaTheme.shapes
+  val pressedCircleRadius = if (size < IconButtonSize) shapes.pressed.smallCircle else shapes.pressed.circle
   return when (kind) {
     IconButtonKind.Ghost -> IconButtonLook(
-      shape = shapes.control,
+      corners = shapes.control,
+      pressedRadius = shapes.pressed.control,
       container = colors.fillFor(state),
       disabledContainer = Color.Transparent,
       border = null,
       shadow = null,
     )
     IconButtonKind.Outlined -> IconButtonLook(
-      shape = shapes.pill,
+      corners = shapes.pill,
+      pressedRadius = pressedCircleRadius,
       container = state.pick(colors.raised, colors.fillFor(state)),
       disabledContainer = colors.raised.disabled(),
       border = colors.borderStrong,
       shadow = GlorianaTheme.shadows.soft,
     )
     IconButtonKind.Tonal -> IconButtonLook(
-      shape = shapes.pill,
+      corners = shapes.pill,
+      pressedRadius = pressedCircleRadius,
       container = colors.tonalContainer(state),
       disabledContainer = colors.surface3.disabled(),
       border = null,
@@ -130,19 +136,20 @@ fun GlorianaIconButton(
 ) {
   val interactionSource = remember { MutableInteractionSource() }
   val colors = GlorianaTheme.colors
-  val look = iconButtonLook(kind, interactionSource.interactionState())
+  val look = iconButtonLook(kind, interactionSource.interactionState(), size)
+  val corners = interactionSource.pressedCorners(look.corners, look.pressedRadius)
   val container by animateLookColor(look.container)
   val shadow = if (enabled) look.shadow else null
   val border = look.border?.let { BorderStroke(1.dp, it.disabledUnless(enabled)) }
-  ControlFrame(interactionSource, look.shape, modifier) {
+  ControlFrame(interactionSource, corners.drawShape, modifier) {
     OutlinedIconButton(
       onClick = onClick,
       modifier = Modifier
-        .then(if (shadow != null) Modifier.lookShadow(shadow, look.shape) else Modifier)
+        .then(if (shadow != null) Modifier.lookShadow(shadow, corners.clipShape) else Modifier)
         .size(size)
         .describingState(stateDescription),
       enabled = enabled,
-      shape = look.shape,
+      shape = corners.clipShape,
       colors = IconButtonDefaults.outlinedIconButtonColors(
         containerColor = container,
         contentColor = colors.textMuted,

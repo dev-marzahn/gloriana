@@ -19,13 +19,13 @@ private const val DEFAULT_NAME = "Default"
 
 @Composable
 fun DefaultMark(show: Boolean, modifier: Modifier = Modifier, growRowHeight: Boolean = true) {
-  val standard = GlorianaTheme.motion.standard
+  val motion = GlorianaTheme.motion
   val markModifier = if (growRowHeight) modifier else modifier.centeredWithoutGrowingRow()
   AnimatedVisibility(
     show,
     markModifier,
-    enter = fadeIn(standard.tween()) + expandHorizontally(standard.tween()),
-    exit = fadeOut(standard.tween()) + shrinkHorizontally(standard.tween()),
+    enter = fadeIn(motion.fade { fast }) + expandHorizontally(motion.spatial.default.spec()),
+    exit = fadeOut(motion.fade { fast }) + shrinkHorizontally(motion.spatial.default.spec()),
   ) {
     Mark(stringResource(Res.string.default_mark))
   }

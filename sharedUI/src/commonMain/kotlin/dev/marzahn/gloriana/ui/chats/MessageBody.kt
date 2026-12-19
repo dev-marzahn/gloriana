@@ -1,9 +1,6 @@
 package dev.marzahn.gloriana.ui.chats
 
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -48,6 +45,7 @@ import dev.marzahn.gloriana.ui.resources.render_error_ejs
 import dev.marzahn.gloriana.ui.resources.render_error_html
 import dev.marzahn.gloriana.ui.resources.render_error_regex
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
+import dev.marzahn.gloriana.ui.theme.crossfadeLayout
 import dev.marzahn.gloriana.ui.theme.Highlights
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
@@ -130,7 +128,7 @@ internal fun MessageBody(
   },
 ) {
   val reduced = GlorianaTheme.reducedMotion
-  val standard = GlorianaTheme.motion.standard
+  val motion = GlorianaTheme.motion
   val onLinkClick = LocalMessageLinkTap.current
   Column(modifier, verticalArrangement = Arrangement.spacedBy(GlorianaTheme.spacing.s6)) {
     when (rendered) {
@@ -142,7 +140,7 @@ internal fun MessageBody(
             if (reduced) {
               noMotion()
             } else {
-              fadeIn(standard.tween()) togetherWith fadeOut(standard.tween())
+              motion.crossfadeLayout()
             }
           },
         ) { tier ->

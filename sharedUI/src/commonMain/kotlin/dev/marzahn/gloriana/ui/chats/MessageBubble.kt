@@ -8,13 +8,9 @@ import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.AnimationSpec
 import androidx.compose.animation.core.snap
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
@@ -74,6 +70,10 @@ import dev.marzahn.gloriana.ui.theme.Bubble
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import dev.marzahn.gloriana.ui.theme.Highlights
 import dev.marzahn.gloriana.ui.theme.LookMotion
+import dev.marzahn.gloriana.ui.theme.collapseOut
+import dev.marzahn.gloriana.ui.theme.expandIn
+import dev.marzahn.gloriana.ui.theme.fadeInLayout
+import dev.marzahn.gloriana.ui.theme.fadeOutLayout
 import dev.marzahn.gloriana.ui.theme.lookShadow
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
@@ -109,11 +109,12 @@ internal fun MessageBubble(
       MessageEditor(editing, context.actions.on)
       return@Column
     }
-    val swap = GlorianaTheme.motion.standard.takeUnless { GlorianaTheme.reducedMotion }
+    val reduced = GlorianaTheme.reducedMotion
+    val motion = GlorianaTheme.motion
     AnimatedVisibility(
       message.hidden,
-      enter = swap?.let { expandVertically(it.tween()) + fadeIn(it.tween()) } ?: EnterTransition.None,
-      exit = swap?.let { shrinkVertically(it.tween()) + fadeOut(it.tween()) } ?: ExitTransition.None,
+      enter = if (reduced) EnterTransition.None else motion.expandIn(),
+      exit = if (reduced) ExitTransition.None else motion.collapseOut(),
     ) {
       HiddenLabel()
     }
@@ -155,7 +156,7 @@ private fun bubbleFrame(message: ShownMessage): Bubble {
 @Composable
 private fun movingTo(target: Bubble): Bubble {
   val swap: AnimationSpec<Color> =
-    if (GlorianaTheme.reducedMotion) snap() else GlorianaTheme.motion.standard.tween()
+    if (GlorianaTheme.reducedMotion) snap() else GlorianaTheme.motion.effects.fast.spec()
   val container by animateColorAsState(target.container, swap)
   val content by animateColorAsState(target.content, swap)
   val border by animateColorAsState(target.border, swap)
@@ -227,9 +228,11 @@ private fun SwipeTransition(message: ShownMessage, content: @Composable (ShownMe
   ) { shown -> content(shown) }
 }
 
-private fun sharedAxisX(motion: LookMotion, leavingBy: Int): ContentTransform =
-  (slideInHorizontally(motion.enter.tween()) { -leavingBy } + fadeIn(motion.enter.tween())) togetherWith
-    (slideOutHorizontally(motion.exit.tween()) { leavingBy } + fadeOut(motion.exit.tween()))
+private fun sharedAxisX(motion: LookMotion, leavingBy: Int): ContentTransform = ContentTransform(
+  slideInHorizontally(motion.spatial.default.spec()) { -leavingBy } + motion.fadeInLayout(),
+  slideOutHorizontally(motion.spatial.default.spec()) { leavingBy } + motion.fadeOutLayout(),
+  sizeTransform = SizeTransform { _, _ -> motion.spatial.default.spec() },
+)
 
 @Composable
 private fun MessageText(

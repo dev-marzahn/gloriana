@@ -269,7 +269,7 @@ private fun HowItsSent(
         }
       },
       {
-        Column(Modifier.animateContentSize(GlorianaTheme.motion.standard.tween())) {
+        Column(Modifier.animateContentSize(GlorianaTheme.motion.spatial.default.spec())) {
           Text(stringResource(Res.string.entry_where), style = type.bodyLarge, color = colors.text)
           PlacementChoice(
             stringResource(Res.string.entry_in_order_title),

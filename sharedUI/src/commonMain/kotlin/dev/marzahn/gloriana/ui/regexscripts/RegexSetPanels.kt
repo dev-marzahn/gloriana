@@ -173,7 +173,7 @@ private fun rememberScriptReorderState(
   val places = remember(viewport) { ColumnRowPlaces<Uuid>(viewport) }
   val scope = rememberCoroutineScope()
   val lift = remember(places, scope) { RowLift(places, scope) }
-  val settleSpec = GlorianaTheme.motion.spatialFast<Float>()
+  val settleSpec = GlorianaTheme.motion.spatial.default.spec<Float>()
   val unnamed = stringResource(Res.string.regex_replacement_new)
   val byId = remember(scripts) { scripts.associateBy(RegexScript::id) }
   val arranged = remember(scripts) { scripts.map(RegexScript::id) }

@@ -28,6 +28,7 @@ import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import dev.marzahn.gloriana.ui.theme.animateLookColor
 import dev.marzahn.gloriana.ui.theme.interactionState
 import dev.marzahn.gloriana.ui.theme.pick
+import dev.marzahn.gloriana.ui.theme.pressedCorners
 import org.jetbrains.compose.resources.painterResource
 
 private val BackButtonFillMinHeight = 40.dp
@@ -39,6 +40,9 @@ fun BackButton(label: String, onBack: () -> Unit, modifier: Modifier = Modifier)
   val gutter = GlorianaTheme.gutter
   val colors = GlorianaTheme.colors
   val interactionSource = remember { MutableInteractionSource() }
+  val shapes = GlorianaTheme.shapes
+  val corners = interactionSource.pressedCorners(shapes.control, shapes.pressed.control)
+  val fill = remember(corners) { GlorianaIndication(corners.drawShape) }
   val contentColor by animateLookColor(
     interactionSource.interactionState().pick(colors.textMuted, colors.text),
   )
@@ -57,7 +61,7 @@ fun BackButton(label: String, onBack: () -> Unit, modifier: Modifier = Modifier)
     Row(
       Modifier
         .heightIn(min = BackButtonFillMinHeight)
-        .indication(interactionSource, GlorianaIndication(GlorianaTheme.shapes.control))
+        .indication(interactionSource, fill)
         .padding(start = spacing.s8, end = spacing.s12, top = spacing.s10, bottom = spacing.s10),
       horizontalArrangement = Arrangement.spacedBy(spacing.s12),
       verticalAlignment = Alignment.CenterVertically,

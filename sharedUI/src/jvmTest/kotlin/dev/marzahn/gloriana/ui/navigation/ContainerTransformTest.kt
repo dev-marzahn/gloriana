@@ -52,8 +52,8 @@ private val ListFooterHeight = 400.dp
 private val PageHeaderHeight = 40.dp
 private val PageBodyHeight = 500.dp
 private const val PROBE_MARGIN_X = 20f
-private const val MID_BACK_ADVANCE_MILLIS = 96L
-private const val SETTLE_ADVANCE_MILLIS = 700L
+private const val MID_BACK_ADVANCE_MILLIS = 144L
+private const val SETTLE_ADVANCE_MILLIS = 1_000L
 
 private data class ClipDetailKey(val id: Uuid, val label: String, val kind: SharedItemKind) : SharedContainerRoute {
   override val sharedContainerKey: String get() = SharedItem(kind, id).containerKey

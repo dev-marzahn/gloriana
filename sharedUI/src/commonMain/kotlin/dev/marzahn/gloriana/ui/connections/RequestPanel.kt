@@ -49,7 +49,7 @@ internal fun requestRows(page: ConnectionPageState.Shown, editing: FormEditing):
 private fun StreamingRows(editing: FormEditing) {
   val form = editing.form
   Column(
-    Modifier.animateContentSize(GlorianaTheme.motion.standard.tween()),
+    Modifier.animateContentSize(GlorianaTheme.motion.spatial.default.spec()),
     verticalArrangement = Arrangement.spacedBy(GlorianaTheme.spacing.s14),
   ) {
     val streamingHint = AnnotatedString(stringResource(Res.string.streaming_hint))

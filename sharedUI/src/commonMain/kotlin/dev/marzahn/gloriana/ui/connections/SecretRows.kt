@@ -1,9 +1,6 @@
 package dev.marzahn.gloriana.ui.connections
 
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
@@ -46,6 +43,7 @@ import dev.marzahn.gloriana.ui.resources.show_key
 import dev.marzahn.gloriana.ui.resources.undo
 import dev.marzahn.gloriana.ui.resources.unlock
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
+import dev.marzahn.gloriana.ui.theme.crossfadeLayout
 import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.painterResource
@@ -108,7 +106,7 @@ private fun KeyShown.hint(form: ConnectionForm): String? = when (this) {
 fun KeyRow(page: ConnectionPageState.Shown, editing: FormEditing, modifier: Modifier = Modifier) {
   val shown = editing.form.keyShown(page.secrets)
   val error = editing.error(FormField.Key)?.text()
-  val swap = GlorianaTheme.motion.standard
+  val motion = GlorianaTheme.motion
   LabelledField(
     stringResource(Res.string.field_key),
     modifier,
@@ -118,7 +116,7 @@ fun KeyRow(page: ConnectionPageState.Shown, editing: FormEditing, modifier: Modi
   ) {
     AnimatedContent(
       targetState = shown,
-      transitionSpec = { fadeIn(swap.tween()) togetherWith fadeOut(swap.tween()) },
+      transitionSpec = { motion.crossfadeLayout() },
       contentKey = { it::class },
     ) { state -> KeyControls(state, editing, error) }
   }

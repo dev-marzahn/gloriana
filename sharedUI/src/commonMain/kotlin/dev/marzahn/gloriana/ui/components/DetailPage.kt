@@ -418,7 +418,7 @@ private object DetailPinnedTop {
 
   @Composable
   fun RevealNotice(noticeKey: Any?, viewport: ScrollViewport, geometry: PinnedTopGeometry) {
-    val standard = GlorianaTheme.motion.standard
+    val settle = GlorianaTheme.motion.spatial.default
     val reducedMotion = GlorianaTheme.reducedMotion
     var lastNoticeKey by remember { mutableStateOf(noticeKey) }
     LaunchedEffect(noticeKey) {
@@ -430,7 +430,7 @@ private object DetailPinnedTop {
           if (reducedMotion) {
             viewport.scroll.scrollTo(target)
           } else {
-            viewport.scroll.animateScrollTo(target, standard.tween())
+            viewport.scroll.animateScrollTo(target, settle.specWithoutOvershoot())
           }
         }
       }

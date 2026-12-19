@@ -43,7 +43,7 @@ fun Folding(
     Layout(
       content = content,
       modifier = Modifier
-        .animateContentSize(GlorianaTheme.motion.standard.tween())
+        .animateContentSize(GlorianaTheme.motion.spatial.default.spec())
         .clipToBounds()
         .drawWithContent {
           drawContent()

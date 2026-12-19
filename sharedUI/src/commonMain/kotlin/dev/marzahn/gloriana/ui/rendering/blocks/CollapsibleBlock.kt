@@ -2,9 +2,6 @@ package dev.marzahn.gloriana.ui.rendering.blocks
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateContentSize
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -35,6 +32,7 @@ import dev.marzahn.gloriana.ui.resources.details_expanded
 import dev.marzahn.gloriana.ui.resources.ic_chevron_right
 import dev.marzahn.gloriana.ui.resources.ic_expand_more
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
+import dev.marzahn.gloriana.ui.theme.crossfadeControl
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 
@@ -62,13 +60,13 @@ fun CollapsibleBlock(
   val colors = GlorianaTheme.colors
   val shape = GlorianaTheme.shapes.control
   val reduced = GlorianaTheme.reducedMotion
-  val standard = GlorianaTheme.motion.standard
+  val resize = GlorianaTheme.motion.spatial.default
   val containerModifier = modifier
     .fillMaxWidth()
     .clip(shape)
     .background(colors.canvas, shape)
     .border(1.dp, colors.border, shape)
-    .then(if (reduced) Modifier else Modifier.animateContentSize(standard.tween()))
+    .then(if (reduced) Modifier else Modifier.animateContentSize(resize.spec()))
   Column(containerModifier) {
     CollapsibleHeaderRow(open, onToggle, header)
     if (open) {
@@ -88,7 +86,7 @@ private fun CollapsibleHeaderRow(
   val shape = GlorianaTheme.shapes.control
   val spacing = GlorianaTheme.spacing
   val reduced = GlorianaTheme.reducedMotion
-  val standard = GlorianaTheme.motion.standard
+  val motion = GlorianaTheme.motion
   val minRowHeight = if (GlorianaTheme.widthClass.pointerDense) SummaryRowMinHeight else SummaryRowTouchHeight
   val stateText = stringResource(if (open) Res.string.details_expanded else Res.string.details_collapsed)
   Row(
@@ -107,7 +105,7 @@ private fun CollapsibleHeaderRow(
     AnimatedContent(
       targetState = open,
       transitionSpec = {
-        if (reduced) noMotion() else fadeIn(standard.tween()) togetherWith fadeOut(standard.tween())
+        if (reduced) noMotion() else motion.crossfadeControl()
       },
     ) { expanded ->
       val icon = if (expanded) Res.drawable.ic_expand_more else Res.drawable.ic_chevron_right

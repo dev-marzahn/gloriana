@@ -43,7 +43,7 @@ import dev.marzahn.gloriana.logic.storage.UuidV7IdFactory
 import dev.marzahn.gloriana.logic.testing.HeavyUi
 import dev.marzahn.gloriana.ui.App
 import dev.marzahn.gloriana.ui.components.IsSkeleton
-import dev.marzahn.gloriana.ui.components.SKELETON_WAIT_MILLIS
+import dev.marzahn.gloriana.ui.components.SkeletonWait
 import dev.marzahn.gloriana.ui.files.ExportState
 import dev.marzahn.gloriana.ui.files.SaveTarget
 import dev.marzahn.gloriana.ui.lists.DeleteImpact
@@ -191,7 +191,7 @@ class LorebookScreensTest {
       showList(library, Listing.Loading)
 
       onNode(SemanticsMatcher.keyIsDefined(IsSkeleton)).assertDoesNotExist()
-      mainClock.advanceTimeBy(SKELETON_WAIT_MILLIS + 1)
+      mainClock.advanceTimeBy(SkeletonWait.inWholeMilliseconds + 1)
       onNode(SemanticsMatcher.keyIsDefined(IsSkeleton)).assertExists()
     }
   }
@@ -286,7 +286,7 @@ class LorebookScreensTest {
       showPage(library, LorebookPageState.Loading)
 
       onNode(SemanticsMatcher.keyIsDefined(IsSkeleton)).assertDoesNotExist()
-      mainClock.advanceTimeBy(SKELETON_WAIT_MILLIS + 1)
+      mainClock.advanceTimeBy(SkeletonWait.inWholeMilliseconds + 1)
       onNode(SemanticsMatcher.keyIsDefined(IsSkeleton)).assertExists()
     }
   }

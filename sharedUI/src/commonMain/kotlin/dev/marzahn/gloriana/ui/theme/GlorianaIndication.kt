@@ -58,7 +58,7 @@ private class IndicationNode(
         record(interaction)
         invalidateDraw()
         if (fills) {
-          val spec = look.tokens.motion.standard.tween<Float>()
+          val spec = look.tokens.motion.fade { fast }
           launch { hovered.animateTo(if (hovers.isEmpty()) 0f else 1f, spec) }
           launch { pressed.animateTo(if (presses.isEmpty()) 0f else 1f, spec) }
         }

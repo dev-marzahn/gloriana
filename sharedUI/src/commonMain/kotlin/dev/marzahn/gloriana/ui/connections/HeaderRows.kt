@@ -69,7 +69,7 @@ fun HeaderRows(page: ConnectionPageState.Shown, editing: FormEditing, modifier: 
   val spacing = GlorianaTheme.spacing
   var added by rememberSaveable { mutableStateOf<Int?>(null) }
   Column(
-    modifier.animateContentSize(GlorianaTheme.motion.standard.tween()),
+    modifier.animateContentSize(GlorianaTheme.motion.spatial.default.spec()),
     verticalArrangement = Arrangement.spacedBy(spacing.s10),
   ) {
     Text(

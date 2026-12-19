@@ -141,7 +141,7 @@ internal fun ShortcutBar(
   edgePadding: Dp = 0.dp,
 ) {
   val scroll = rememberScrollState()
-  val fadeSpec = if (GlorianaTheme.reducedMotion) snap() else GlorianaTheme.motion.standard.tween<Float>()
+  val fadeSpec = if (GlorianaTheme.reducedMotion) snap() else GlorianaTheme.motion.fade { fast }
   val startFade by animateFloatAsState(if (scroll.canScrollBackward) 1f else 0f, fadeSpec, label = "startFade")
   val endFade by animateFloatAsState(if (scroll.canScrollForward) 1f else 0f, fadeSpec, label = "endFade")
   val fadeWidthPx = with(LocalDensity.current) { EdgeFadeWidth.toPx() }

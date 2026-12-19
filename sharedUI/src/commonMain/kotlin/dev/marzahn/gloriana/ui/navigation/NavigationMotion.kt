@@ -56,15 +56,15 @@ internal fun fadeAndScale(motion: LookMotion, reducedMotion: Boolean): ContentTr
   if (reducedMotion) {
     noMotion()
   } else {
-    (fadeIn(motion.effects()) + scaleIn(motion.spatial(), initialScale = FADE_AND_SCALE_INITIAL))
-      .togetherWith(fadeOut(motion.effectsFast()))
+    (fadeIn(motion.fade { slow }) + scaleIn(motion.spatial.slow.spec(), initialScale = FADE_AND_SCALE_INITIAL))
+      .togetherWith(fadeOut(motion.fade { slow }))
   }
 
 internal fun barEnter(motion: LookMotion): EnterTransition =
-  slideInVertically(motion.screen()) { it } + expandVertically(motion.screen())
+  slideInVertically(motion.spatial.default.spec()) { it } + expandVertically(motion.spatial.default.spec())
 
 internal fun barExit(motion: LookMotion): ExitTransition =
-  slideOutVertically(motion.screen()) { it } + shrinkVertically(motion.screen())
+  slideOutVertically(motion.spatial.default.spec()) { it } + shrinkVertically(motion.spatial.default.spec())
 
 internal class PushTransitions(
   direction: LayoutDirection,
@@ -77,11 +77,11 @@ internal class PushTransitions(
   fun forward(): ContentTransform = if (reducedMotion) {
     noMotion()
   } else {
-    slideInHorizontally(motion.screen()) { full(it) } togetherWith
-      slideOutHorizontally(motion.screen()) { -quarter(it) }
+    slideInHorizontally(motion.spatial.slow.spec()) { full(it) } togetherWith
+      slideOutHorizontally(motion.spatial.slow.spec()) { -quarter(it) }
   }
 
-  fun backward(): ContentTransform = backwardSlide(motion.screen())
+  fun backward(): ContentTransform = backwardSlide(motion.spatial.slow.spec())
 
   fun scrubbedBackward(): ContentTransform = if (reducedMotion) {
     stillUnderGesture()
@@ -126,8 +126,8 @@ internal class DetailPaneTransitions(
         DetailPaneMove.Push -> push.forward()
         DetailPaneMove.Back -> push.backward()
         DetailPaneMove.Switch ->
-          (fadeIn(motion.effects()) + slideInVertically(motion.spatial()) { risePx })
-            .togetherWith(fadeOut(motion.effectsFast()))
+          (fadeIn(motion.fade { default }) + slideInVertically(motion.spatial.default.spec()) { risePx })
+            .togetherWith(fadeOut(motion.fade { fast }))
       }
     }
 

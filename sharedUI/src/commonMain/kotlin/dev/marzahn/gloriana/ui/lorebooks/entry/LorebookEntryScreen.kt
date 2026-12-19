@@ -142,7 +142,7 @@ private fun EntryPageBody(page: EntryPage, numbers: EntryNumbers, actions: Entry
     TextPanel(input)
     WhereItGoesPanel(input)
     Column(
-      Modifier.animateContentSize(GlorianaTheme.motion.standard.tween()),
+      Modifier.animateContentSize(GlorianaTheme.motion.spatial.default.spec()),
       verticalArrangement = Arrangement.spacedBy(GlorianaTheme.spacing.s24),
     ) {
       MoreSettingsFold(unfolded, { unfolded = !unfolded })

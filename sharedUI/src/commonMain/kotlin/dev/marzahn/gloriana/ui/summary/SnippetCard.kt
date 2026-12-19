@@ -65,6 +65,8 @@ import dev.marzahn.gloriana.ui.resources.summary_stale_snippet
 import dev.marzahn.gloriana.ui.resources.summary_tag_edited
 import dev.marzahn.gloriana.ui.resources.summary_tag_stale
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
+import dev.marzahn.gloriana.ui.theme.collapseOut
+import dev.marzahn.gloriana.ui.theme.expandIn
 import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.painterResource
@@ -166,7 +168,7 @@ private fun SnippetCardBody(
     val bodySize = GlorianaTheme.type.material.bodyMedium.fontSize
     val readingStyle = GlorianaTheme.type.reading.copy(fontSize = bodySize)
     Folding(lines = FOLD_LINES, panel = panelColor) {
-      Crossfade(targetState = snippet.text, animationSpec = GlorianaTheme.motion.standard.tween()) { shown ->
+      Crossfade(targetState = snippet.text, animationSpec = GlorianaTheme.motion.fade { default }) { shown ->
         Text(shown, style = readingStyle, color = GlorianaTheme.colors.text)
       }
     }
@@ -296,7 +298,8 @@ private fun BuiltFromSection(
       size = ButtonSize.Small,
       labelEdge = LabelEdge.FlushStart,
     )
-    AnimatedVisibility(expanded) {
+    val motion = GlorianaTheme.motion
+    AnimatedVisibility(expanded, enter = motion.expandIn(), exit = motion.collapseOut()) {
       Column(
         Modifier.padding(vertical = GlorianaTheme.spacing.s8),
         verticalArrangement = Arrangement.spacedBy(GlorianaTheme.spacing.s8),

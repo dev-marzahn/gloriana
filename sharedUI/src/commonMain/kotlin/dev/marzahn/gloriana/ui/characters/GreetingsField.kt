@@ -3,7 +3,6 @@ package dev.marzahn.gloriana.ui.characters
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.animateBounds
 import androidx.compose.animation.core.AnimationSpec
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -161,7 +160,7 @@ internal fun GreetingsField(
     lift = lift,
     enabled = enabled,
     labels = greetingLabels(list, arranged.size),
-    settle = GlorianaTheme.motion.standard.tween(),
+    settle = GlorianaTheme.motion.spatial.default.spec(),
     onEdit = onEdit,
     onSaid = { said = SaidNews(it, (said?.serial ?: 0) + 1) },
     onAim = { aim = it },
@@ -218,7 +217,7 @@ private fun LookaheadScope.GreetingBlock(
   } else {
     Modifier.animateBounds(
       this,
-      boundsTransform = { _, _ -> tween(motion.emphasized.durationMillis, easing = motion.emphasized.easing) },
+      boundsTransform = { _, _ -> motion.spatial.default.spec() },
     )
   }
   Column(
