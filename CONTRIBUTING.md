@@ -266,8 +266,9 @@ Keys and custom header values go through `KeyVault` (`logic.keys`) and nothing e
 
 `ModelApi` (`logic.connection.api`) is the one way to ask a saved Connection for a reply: it takes the prompt as
 role-tagged sections and a `Connection`, opens the key and header values from `KeyVault` just for the request, and
-returns a flow of events (text, reasoning, usage, then one finish or one failure). Every failure of the host or the
-vault is a `ModelApiError`, and only a host that can't be reached reads as `Unreachable`; a bug is not caught.
+returns a flow of events (text, reasoning, usage, then one finish or one failure). `VaultModelApi.reply` rethrows
+`CancellationException` and any `Throwable` that isn't an `Exception`. For other exceptions from the vault,
+sampler settings or reply flow, it emits `ModelEvent.Failed(ModelApiError.Unexpected)`.
 `ConnectionProbe` (same package) is the one way to try a Connection form before or without saving: Test and the
 host's model list take a `ConnectionDraft` and the stored `Connection`, if any, refuse what the save would refuse
 (the name aside; the model list also lets an empty model through), and store nothing.
@@ -292,9 +293,10 @@ host's model list take a `ConnectionDraft` and the stored `Connection`, if any, 
   around a header value, so the checks look at the trimmed value, the draft check stores keys and header values
   trimmed, and the scrubber learns the trimmed form. A key of only spaces is refused; a header value of only spaces
   is sent empty, which HTTP allows.
-- `HostCalls` sends every request, streamed or whole, and returns every failure as a `ModelApiError` (`HostReply`,
-  `HostEvent`); nothing it calls throws past it. It reads an event stream from the response body itself
-  (`readEventData`), because Ktor's SSE plugin ends its flow quietly on a read error. The Connection's timeout is the
+- `HostCalls` catches `IOException` when sending a request or reading a response. It reports network failures as a
+  `ModelApiError` in `HostReply.Failed` for whole replies or `HostEvent.Failed` for streams. Other exceptions
+  propagate to the caller. `HostCalls` reads the stream from the response body with `readEventData` because Ktor's
+  SSE plugin ends its flow quietly on a read error. The Connection's timeout is the
   connect and idle timeout, with no total timeout, and no redirect is followed. A request that isn't a chat reply (a
   model list) is built with `hostRequest` and sent through it too.
 - Every host body that becomes an error (`KeyRejected`, `RateLimited`, `HostError`) goes through `Scrubber` where the
@@ -333,8 +335,7 @@ rules, `checkNoHttpLogging`, the Konsist architecture tests (`:sharedLogic:archT
 Typed detekt needs the Android app's release compilation even in `fastCheck`.
 
 **Android Lint runs separately.** Run `./gradlew lint` from the repo root to check your changes locally.
-Neither `check` nor `fastCheck` runs Lint. The nightly and release workflows require both Lint and the heavy
-JVM tests to pass before publication.
+Neither `check` nor `fastCheck` runs Lint.
 
 - Configure detekt and the Compose rules in `config/detekt/detekt.yml`. For example, use Material 3 instead of
   Material 2 and add any `CompositionLocal` to the allowlist.
@@ -358,8 +359,11 @@ Use `./gradlew heavyTest` for the heavy tier alone.
 Set `BUILD_SLOT_CPUS` to the build's CPU budget (defaults to 2 when unset); parallel test forks run at half the slot's
 CPUs (rounding up, so 1 at 2 CPUs, 3 at 5, 4 at 8). Every test JVM runs with a heap cap from the convention plugins.
 
-For changes covered by instrumented tests, attach a device or emulator and run
-`./gradlew connectedCheck androidConnectedCheck` for the app and libraries.
+To run the instrumented tests for `androidApp`, `sharedLogic` and `sharedUI`, connect an Android device or
+start an emulator, then run `./gradlew deviceTest` from the repo root.
+
+The nightly and release workflows run the device tests on emulators. Both workflows fail before publication
+if a device test or heavy JVM test fails or Android Lint reports an error.
 
 ### Test tiers
 
@@ -393,10 +397,10 @@ GitHub Actions runs the workflows in `.github/workflows`:
 | `build.yml` | Pull request or push to `main` | `fastCheck`, an Elizabeth Design comparison and the shared conventions drift check |
 | `canary.yml` | Push to `main` | Rolling `canary` prerelease without waiting for the heavy tests |
 | `nightly.yml` | Daily at 03:00 UTC or manual dispatch on `main` | Rolling `nightly` prerelease after the [checks](#checks) for publication |
-| `release.yml` | Push of a tag matching `v[0-9]*.[0-9]*.[0-9]*` | Versioned GitHub Release after the tagged commit passes its own [publication checks](#checks) |
+| `release.yml` | Push of a tag matching `v[0-9]*.[0-9]*.[0-9]*` | Versioned GitHub Release after the tagged commit passes the [publication checks](#checks) |
 
-A scheduled nightly skips a commit only if a successful nightly published it and the tag, prerelease and complete
-set of downloads still match. To rebuild the same commit, run the nightly manually on `main`.
+If a nightly passed on the same commit, the scheduled nightly skips it and the release workflow reuses that
+result instead of rerunning the checks. To rebuild the same commit, run the nightly manually on `main`.
 
 Canary, nightly and release use `package-apps.yml` for APKs, desktop installers and `SHA256SUMS`. Pull requests
 that match the packaging workflows' path filters run CI script tests and unsigned builds without publishing.
