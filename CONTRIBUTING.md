@@ -198,10 +198,11 @@ default `LookTokens`.
     `disabledControlColors(hasContainer, hasBorder)` to split container and border (`states.disabledContainerAlpha`)
     from content (`states.disabledAlpha`), or `Color.disabled()` / `disabledUnless(enabled)` on individual colours.
   - **Busy.** `BusyContent(busy, modifier, trailing, spacing, indicator, content)` keeps `content` visible and
-    cross-fades `trailing` to `indicator` (default `RunningDot()`) in a slot separated by `spacing` (default
-    `spacing.s8`) on `motion.fade { fast }` (snapping under `reducedMotion`), reserving the full row width so the
-    control doesn't resize. When `trailing` is null, `content` sits centred at rest and slides to make room for
-    `indicator` after it, on the same transition. Pass `busy` and `busyDescription` to `Modifier.tappable` (or
+    cross-fades `trailing` to `indicator` (default `RunningDot(color = LocalContentColor.current)`) in a slot separated
+    by `spacing` (default `spacing.s8`) on `motion.fade { fast }` (snapping under `reducedMotion`), reserving the full
+    row width so the control doesn't resize. The default dot draws in the content colour, so a caller on a coloured
+    container needs no indicator of its own. When `trailing` is null, `content` sits centred at rest and slides to make
+    room for `indicator` after it, on the same transition. Pass `busy` and `busyDescription` to `Modifier.tappable` (or
     `paddedTarget`) to ignore repeat activations and announce progress through a polite live region without dropping
     focus.
 - **Work while a list is shown.** A top-level list that acts on the shell from background work (an import opening the
