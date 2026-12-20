@@ -87,7 +87,7 @@ class AndroidSnapshotRenderer(
     )
     if (!loaded) return@withContext SnapshotResult.Failed
 
-    webView.awaitVisualState(VISUAL_STATE_TIMEOUT)
+    if (!webView.awaitVisualState(VISUAL_STATE_TIMEOUT)) return@withContext SnapshotResult.Failed
     val fallbackHeightPx = ceil(request.environment.fontSizeCssPx * request.environment.density).toInt()
     val contentHeight = SnapshotHeightSettler.settleContentHeight(
       contentHeightCss = webView::getContentHeight,
@@ -107,14 +107,18 @@ class AndroidSnapshotRenderer(
     }
     val snapshotHeightPx = minOf(maxForOffsetPx, remainingHeightPx)
     layoutWebView(webView, widthPx, snapshotHeightPx)
+    if (request.offsetYPx > 0 && !webView.awaitVisualState(VISUAL_STATE_TIMEOUT)) {
+      return@withContext SnapshotResult.Failed
+    }
     webView.scrollTo(0, request.offsetYPx)
     webView.invalidate()
-    webView.awaitVisualState(VISUAL_STATE_TIMEOUT)
+    if (!webView.awaitVisualState(VISUAL_STATE_TIMEOUT)) return@withContext SnapshotResult.Failed
 
     val bitmap = createBitmap(widthPx, snapshotHeightPx)
     val canvas = Canvas(bitmap)
     canvas.translate(0f, -webView.scrollY.toFloat())
     webView.draw(canvas)
+    if (!webView.awaitVisualState(VISUAL_STATE_TIMEOUT)) return@withContext SnapshotResult.Failed
     val raw = PageReader(webView).read(SnapshotLinkRects.EXTRACT_LINKS_SCRIPT)
     val targets = SnapshotLinkRects.parseLines(raw, request.environment.density)
 

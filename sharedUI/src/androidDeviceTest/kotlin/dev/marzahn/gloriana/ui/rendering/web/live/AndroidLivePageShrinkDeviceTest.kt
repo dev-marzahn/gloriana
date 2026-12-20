@@ -73,7 +73,7 @@ class AndroidLivePageShrinkDeviceTest {
   @Test
   fun closingSectionsThatShareASummaryMovesInOneCurveToTheClosedPage() {
     val openTwins = STYLED_SECTION.replace("<details ", "<details open ").repeat(2)
-    val openHeight = message.goLive(openTwins, JavaScriptPolicy(), LiveWebCoordinator())
+    val openHeight = message.goLive(openTwins, JavaScriptPolicy(), LiveWebCoordinator(), reducedMotion = false)
     val page = message.livePage
     val heights = message.heightsWhile {
       message.tapLiveSummary()

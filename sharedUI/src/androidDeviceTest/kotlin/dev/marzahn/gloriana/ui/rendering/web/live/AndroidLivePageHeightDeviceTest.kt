@@ -114,7 +114,8 @@ class AndroidLivePageHeightDeviceTest {
   @Test
   fun aTapJustAboveTheSummaryIsRememberedExactlyWhenItTogglesTheSection() {
     val coordinator = LiveWebCoordinator()
-    val baseline = message.goLive(STYLED_SECTION, JavaScriptPolicy(), coordinator)
+    val markup = "<style>details{margin-top:8px}</style>$STYLED_SECTION"
+    val baseline = message.goLive(markup, JavaScriptPolicy(), coordinator)
     val page = message.livePage
 
     message.tapLiveSummary(SummaryTap.AboveTheRow)

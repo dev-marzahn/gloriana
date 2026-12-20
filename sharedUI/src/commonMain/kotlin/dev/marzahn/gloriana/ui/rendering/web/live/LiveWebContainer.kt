@@ -1,8 +1,6 @@
 package dev.marzahn.gloriana.ui.rendering.web.live
 
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.EnterTransition
-import androidx.compose.animation.ExitTransition
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -20,11 +18,10 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalFocusManager
+import dev.marzahn.gloriana.ui.components.rememberClearFocus
 import dev.marzahn.gloriana.ui.rendering.web.LiveReveal
 import dev.marzahn.gloriana.ui.rendering.web.document.SectionMotion
 import dev.marzahn.gloriana.ui.rendering.web.document.WebPage
@@ -112,12 +109,12 @@ internal fun LiveOverlaySlot(
   liveState: LiveWebState,
 ) {
   val motion = GlorianaTheme.motion
-  AnimatedVisibility(
-    visible = visible,
-    enter = if (reducedMotion) EnterTransition.None else motion.fadeInLayout(),
-    exit = if (reducedMotion) ExitTransition.None else motion.fadeOutLayout(),
-  ) {
-    request?.let { current ->
+  var heldRequest by remember(token) { mutableStateOf(request) }
+  if (request != null) heldRequest = request
+  val slotVisible = rememberSlotVisibleUntilFocusLeaves(visible && request != null)
+  if (!slotVisible && request == null) heldRequest = null
+  val content: @Composable () -> Unit = {
+    heldRequest?.let { current ->
       LiveWebOverlay(
         token = token,
         isActive = isActive,
@@ -129,6 +126,17 @@ internal fun LiveOverlaySlot(
         onStateChange = onStateChange,
         onLinkTap = onLinkTap,
       )
+    }
+  }
+  if (reducedMotion) {
+    if (slotVisible) content()
+  } else {
+    AnimatedVisibility(
+      visible = slotVisible,
+      enter = motion.fadeInLayout(),
+      exit = motion.fadeOutLayout(),
+    ) {
+      content()
     }
   }
 }
@@ -156,8 +164,6 @@ internal fun LiveWebOverlay(
   val shape = GlorianaTheme.shapes.control
 
   var scrolledAway by remember(token) { mutableStateOf(false) }
-  var pageFocused by remember(token) { mutableStateOf(false) }
-  val hostShown = rememberHostShownUntilFocusLeaves(isActive, pageFocused)
 
   DisposableEffect(token, coordinator) {
     onDispose {
@@ -173,48 +179,44 @@ internal fun LiveWebOverlay(
     modifier
       .fillMaxWidth()
       .clip(shape)
-      .onFocusChanged { focus -> pageFocused = focus.hasFocus }
       .onGloballyPositioned { coords ->
         val visible = coords.boundsInWindow(clipBounds = true)
         scrolledAway = coords.size.height > 0 && !LiveViewport.isVisible(visible.top, visible.bottom)
       },
   ) {
-    if (hostShown) {
-      val pageShown = liveState is LiveWebState.Active
-      val loadingHeight = with(LocalDensity.current) {
-        liveHeightPx(initialHeightPx, request.environment.widthPx).toDp()
-      }
-      host.Content(
-        request = request,
-        initialHeightPx = initialHeightPx,
-        onStateChange = { next ->
-          latestStateChange(next)
-          if (next is LiveWebState.Failed) {
-            coordinator.deactivate(token)
-          }
-        },
-        onLinkTap = onLinkTap,
-        modifier = if (pageShown) {
-          Modifier.fillMaxWidth()
-        } else {
-          Modifier.fillMaxWidth().height(loadingHeight).alpha(0f)
-        },
-      )
+    val pageShown = liveState is LiveWebState.Active
+    val loadingHeight = with(LocalDensity.current) {
+      liveHeightPx(initialHeightPx, request.environment.widthPx).toDp()
     }
+    host.Content(
+      request = request,
+      initialHeightPx = initialHeightPx,
+      onStateChange = { next ->
+        latestStateChange(next)
+        if (next is LiveWebState.Failed) {
+          coordinator.deactivate(token)
+        }
+      },
+      onLinkTap = onLinkTap,
+      modifier = if (pageShown) {
+        Modifier.fillMaxWidth()
+      } else {
+        Modifier.fillMaxWidth().height(loadingHeight).alpha(0f)
+      },
+    )
   }
 }
 
 @Composable
-private fun rememberHostShownUntilFocusLeaves(isActive: Boolean, pageFocused: Boolean): Boolean {
-  val focusManager = LocalFocusManager.current
-  val latestPageFocused by rememberUpdatedState(pageFocused)
-  var hostShown by remember { mutableStateOf(isActive) }
-  LaunchedEffect(isActive) {
-    if (!isActive && latestPageFocused) {
-      focusManager.clearFocus(force = true)
+private fun rememberSlotVisibleUntilFocusLeaves(visible: Boolean): Boolean {
+  val clearFocus = rememberClearFocus()
+  var slotVisible by remember { mutableStateOf(visible) }
+  LaunchedEffect(visible) {
+    if (!visible && slotVisible) {
+      clearFocus()
       withFrameNanos {}
     }
-    hostShown = isActive
+    slotVisible = visible
   }
-  return hostShown
+  return slotVisible
 }

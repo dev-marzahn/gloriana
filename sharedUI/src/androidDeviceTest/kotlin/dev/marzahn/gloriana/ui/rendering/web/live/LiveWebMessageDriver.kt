@@ -36,6 +36,7 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import dev.marzahn.gloriana.ui.components.WindowFocusHost
 import dev.marzahn.gloriana.ui.rendering.blocks.rememberLocalBlockStates
 import dev.marzahn.gloriana.ui.rendering.pipeline.MessagePipeline
 import dev.marzahn.gloriana.ui.rendering.pipeline.RenderedMessage
@@ -91,16 +92,24 @@ internal class LiveWebMessageDriver(
     markup: String,
     javaScript: JavaScriptPolicy,
     coordinator: LiveWebCoordinator,
+    reducedMotion: Boolean? = null,
     container: @Composable (@Composable () -> Unit) -> Unit = { message -> ScrollingColumn(message) },
   ): Int {
     val rendered = assertIs<RenderedMessage.Rendered>(MessagePipeline.renderStandalone(markup))
     compose.setContent {
-      GlorianaTheme(WidthClass.of(400.dp)) {
-        val states = rememberLocalBlockStates()
-        container {
-          WebMessage(env, rendered, javaScript, coordinator, renderer, states) {
-            height.value = it
-            shownHeights += it
+      GlorianaTheme(
+        WidthClass.of(400.dp),
+        reducedMotion = reducedMotion ?: dev.marzahn.gloriana.ui.theme.rememberReducedMotion(),
+      ) {
+        WindowFocusHost { hostModifier ->
+          androidx.compose.foundation.layout.Box(hostModifier) {
+            val states = rememberLocalBlockStates()
+            container {
+              WebMessage(env, rendered, javaScript, coordinator, renderer, states) {
+                height.value = it
+                shownHeights += it
+              }
+            }
           }
         }
       }

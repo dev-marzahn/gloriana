@@ -442,4 +442,153 @@ class FormKeyboardFlowTest {
     search.performKeyInput { pressKey(Key.Enter) }
     search.assertIsNotFocused()
   }
+
+  @Test
+  fun imeClosingImmediatelyAfterFocusNextClearsFocusAfterHandoffBound() = runComposeUiTest {
+    var rawImeVisible by mutableStateOf(false)
+    setContent {
+      Box(Modifier.size(400.dp, 600.dp)) {
+        GlorianaTheme(WidthClass.Compact) {
+          WindowFocusHost { host ->
+            CompositionLocalProvider(LocalImeVisible provides rawImeVisible) {
+              FormScope {
+                Column(Modifier.fillMaxSize().then(host)) {
+                  GlorianaTextField(value = "first", onValueChange = {}, modifier = Modifier.testTag("first"))
+                  GlorianaTextField(value = "second", onValueChange = {}, modifier = Modifier.testTag("second"))
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+    waitForIdle()
+
+    val first = onNodeWithTag("first")
+    val second = onNodeWithTag("second")
+
+    first.performClick()
+    first.assertIsFocused()
+    rawImeVisible = true
+    waitForIdle()
+
+    mainClock.autoAdvance = false
+    first.performImeAction()
+    mainClock.advanceTimeByFrame()
+    second.assertIsFocused()
+
+    rawImeVisible = false
+    mainClock.advanceTimeByFrame()
+    second.assertIsFocused()
+
+    mainClock.advanceTimeBy(300)
+    mainClock.advanceTimeByFrame()
+    second.assertIsNotFocused()
+  }
+
+  @Test
+  fun transientImeDipDuringFocusNextKeepsFocusAndLaterCloseClearsImmediately() = runComposeUiTest {
+    var rawImeVisible by mutableStateOf(false)
+    setContent {
+      Box(Modifier.size(400.dp, 600.dp)) {
+        GlorianaTheme(WidthClass.Compact) {
+          WindowFocusHost { host ->
+            CompositionLocalProvider(LocalImeVisible provides rawImeVisible) {
+              FormScope {
+                Column(Modifier.fillMaxSize().then(host)) {
+                  GlorianaTextField(value = "first", onValueChange = {}, modifier = Modifier.testTag("first"))
+                  GlorianaTextField(value = "second", onValueChange = {}, modifier = Modifier.testTag("second"))
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+    waitForIdle()
+
+    val first = onNodeWithTag("first")
+    val second = onNodeWithTag("second")
+
+    first.performClick()
+    first.assertIsFocused()
+    rawImeVisible = true
+    waitForIdle()
+
+    mainClock.autoAdvance = false
+    first.performImeAction()
+    mainClock.advanceTimeByFrame()
+    second.assertIsFocused()
+
+    rawImeVisible = false
+    mainClock.advanceTimeBy(20)
+    second.assertIsFocused()
+
+    rawImeVisible = true
+    mainClock.advanceTimeBy(20)
+    second.assertIsFocused()
+
+    rawImeVisible = false
+    mainClock.advanceTimeByFrame()
+    second.assertIsNotFocused()
+  }
+
+  @Test
+  fun overlappingFocusNextHandoffsKeepFocusUntilAllDipsSettle() = runComposeUiTest {
+    var rawImeVisible by mutableStateOf(false)
+    setContent {
+      Box(Modifier.size(400.dp, 600.dp)) {
+        GlorianaTheme(WidthClass.Compact) {
+          WindowFocusHost { host ->
+            CompositionLocalProvider(LocalImeVisible provides rawImeVisible) {
+              FormScope {
+                Column(Modifier.fillMaxSize().then(host)) {
+                  GlorianaTextField(value = "first", onValueChange = {}, modifier = Modifier.testTag("first"))
+                  GlorianaTextField(value = "second", onValueChange = {}, modifier = Modifier.testTag("second"))
+                  GlorianaTextField(value = "third", onValueChange = {}, modifier = Modifier.testTag("third"))
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+    waitForIdle()
+
+    val first = onNodeWithTag("first")
+    val second = onNodeWithTag("second")
+    val third = onNodeWithTag("third")
+
+    first.performClick()
+    first.assertIsFocused()
+    rawImeVisible = true
+    waitForIdle()
+
+    mainClock.autoAdvance = false
+    first.performImeAction()
+    mainClock.advanceTimeByFrame()
+    second.assertIsFocused()
+
+    rawImeVisible = false
+    mainClock.advanceTimeBy(15)
+    second.performImeAction()
+    mainClock.advanceTimeByFrame()
+    third.assertIsFocused()
+
+    rawImeVisible = true
+    mainClock.advanceTimeBy(15)
+    third.assertIsFocused()
+
+    rawImeVisible = false
+    mainClock.advanceTimeBy(15)
+    third.assertIsFocused()
+
+    rawImeVisible = true
+    mainClock.advanceTimeBy(15)
+    third.assertIsFocused()
+
+    rawImeVisible = false
+    mainClock.advanceTimeByFrame()
+    third.assertIsNotFocused()
+  }
 }

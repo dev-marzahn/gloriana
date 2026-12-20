@@ -3,6 +3,8 @@ package dev.marzahn.gloriana.ui.rendering.web.live
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.SideEffect
@@ -197,7 +199,7 @@ private fun CoordinatedAndroidPair(
   val host = remember { AndroidLiveWebViewHost(env.pool) }
   GlorianaTheme(WidthClass.of(400.dp), reducedMotion = true) {
     CompositionLocalProvider(LocalSectionMoveAnchor provides anchor) {
-      Column(Modifier.fillMaxWidth().drawWithContent { drawContent(); onFrameDraw() }) {
+      Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).drawWithContent { drawContent(); onFrameDraw() }) {
         Tier2SnapshotMessage(
           rendered = snapRendered,
           style = TextStyle(fontSize = 16.sp),

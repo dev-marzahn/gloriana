@@ -122,6 +122,8 @@ class AndroidLiveWebViewHost(
       },
       onRelease = { container ->
         if (frameRef[0] === container) frameRef[0] = null
+        container.descendantFocusability = ViewGroup.FOCUS_BLOCK_DESCENDANTS
+        container.clearFocus()
         container.removeAllViews()
       },
     )
