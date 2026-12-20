@@ -96,15 +96,17 @@ fun PronounFields(
 ) {
   val spacing = GlorianaTheme.spacing
   LabelledField(stringResource(Res.string.field_pronouns), modifier, optional = true) {
-    BoxWithConstraints {
-      val layout = layoutFor(owner, maxWidth)
-      Column(verticalArrangement = Arrangement.spacedBy(spacing.s16)) {
-        layout.rows.forEach { forms ->
-          PronounGroup(forms, owner, layout.columns) { form, cell ->
-            PronounField(pronouns, form, owner, onForm, enabled, cell)
+    WithoutHostedFieldLabel {
+      BoxWithConstraints {
+        val layout = layoutFor(owner, maxWidth)
+        Column(verticalArrangement = Arrangement.spacedBy(spacing.s16)) {
+          layout.rows.forEach { forms ->
+            PronounGroup(forms, owner, layout.columns) { form, cell ->
+              PronounField(pronouns, form, owner, onForm, enabled, cell)
+            }
           }
+          FieldNote(AnnotatedString(stringResource(Res.string.pronouns_hint)), error = null)
         }
-        FieldNote(AnnotatedString(stringResource(Res.string.pronouns_hint)), error = null)
       }
     }
   }

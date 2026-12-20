@@ -43,6 +43,7 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.unit.dp
+import dev.marzahn.elizabeth.ElizabethTokens
 import dev.marzahn.gloriana.logic.testing.HeavyUi
 import dev.marzahn.gloriana.ui.components.BarLine
 import dev.marzahn.gloriana.ui.components.CaretClearance
@@ -117,8 +118,8 @@ class LongTextFieldTest {
     val layouts = mutableListOf<TextLayoutResult>()
     node.config[SemanticsActions.GetTextLayoutResult].action?.invoke(layouts)
     val layout = layouts.single()
-    val evenPadding = (node.size.height - layout.size.height) / 2f
-    return node.positionInRoot.y + evenPadding + layout.getCursorRect(selection().end).bottom
+    val textTop = node.size.height - px(ElizabethTokens.space8) - layout.size.height
+    return node.positionInRoot.y + textTop + layout.getCursorRect(selection().end).bottom
   }
 
   private fun ComposeUiTest.macroRowShown() = onAllNodes(hasTestTag(MACRO_ROW_TAG)).fetchSemanticsNodes().isNotEmpty()

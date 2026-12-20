@@ -283,6 +283,7 @@
     <string name="list_keys_space_drop">space drop</string>
     <string name="list_keys_esc_put_back">esc put back</string>
     <string name="slider_not_sent">Not sent</string>
+    <string name="slider_unset_value">—</string>
     <string name="slider_out_of_range">%1$s, out of range</string>
     <string name="slider_unset">Unset %1$s</string>
     <string name="slider_unset_action">Unset</string>

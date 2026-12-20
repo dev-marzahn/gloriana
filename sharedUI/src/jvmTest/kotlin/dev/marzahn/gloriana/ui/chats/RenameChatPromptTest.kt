@@ -29,6 +29,7 @@ import dev.marzahn.gloriana.logic.testing.HeavyUi
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.rename
 import dev.marzahn.gloriana.ui.resources.rename_chat_empty
+import dev.marzahn.gloriana.ui.resources.rename_chat_field
 import dev.marzahn.gloriana.ui.resources.rename_chat_line
 import dev.marzahn.gloriana.ui.resources.rename_chat_line_kept
 import dev.marzahn.gloriana.ui.resources.rename_chat_storage_full
@@ -77,7 +78,7 @@ class RenameChatPromptTest {
   fun `the field holds the title, focused with all of it selected`() = runComposeUiTest {
     show()
     waitForIdle()
-    field().assertTextEquals("Ada").assertIsFocused()
+    field().assertTextEquals(text(Res.string.rename_chat_field), "Ada").assertIsFocused()
     assertEquals(TextRange(0, 3), field().fetchSemanticsNode().config[SemanticsProperties.TextSelectionRange])
     onNodeWithText(text(Res.string.rename_chat_line, "Ada")).assertExists()
     onNodeWithText("3 of 100").assertExists()
@@ -96,7 +97,7 @@ class RenameChatPromptTest {
   fun `a pasted line break becomes a space and leaves the caret at the end`() = runComposeUiTest {
     val shown = show()
     field().performTextReplacement("Our\nstory")
-    field().assertTextEquals("Our story")
+    field().assertTextEquals(text(Res.string.rename_chat_field), "Our story")
     assertEquals(TextRange(9), field().fetchSemanticsNode().config[SemanticsProperties.TextSelectionRange])
     renameButton().performClick()
     assertEquals(listOf("Our story"), shown.renamed)
@@ -154,7 +155,7 @@ class RenameChatPromptTest {
     waitForIdle()
     shown.prompt = ChatAsk.Rename(failure = RenameFailure.StorageFull)
     onNodeWithText(text(Res.string.rename_chat_storage_full), substring = true).assertExists()
-    field().assertTextEquals("A walk with Ada")
+    field().assertTextEquals(text(Res.string.rename_chat_field), "A walk with Ada")
   }
 
   @Test

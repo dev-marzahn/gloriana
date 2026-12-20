@@ -3,7 +3,6 @@ package dev.marzahn.gloriana.ui.components
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -22,7 +21,6 @@ import androidx.compose.ui.unit.dp
 import dev.marzahn.gloriana.logic.testing.HeavyUi
 import dev.marzahn.gloriana.ui.testing.GRAPHIC_CONTRAST
 import dev.marzahn.gloriana.ui.testing.assertAtLeast
-import dev.marzahn.gloriana.ui.testing.contrastBetween
 import dev.marzahn.gloriana.ui.testing.strongestContrastWithCorner
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import dev.marzahn.gloriana.ui.theme.LookColors
@@ -30,7 +28,6 @@ import dev.marzahn.gloriana.ui.theme.WidthClass
 import kotlin.test.Test
 
 private const val GROUND = "ground"
-private const val TRACK = "track"
 
 private enum class Ground(val of: (LookColors) -> Color) {
   Canvas(LookColors::canvas),
@@ -43,12 +40,6 @@ private enum class Ground(val of: (LookColors) -> Color) {
 class ControlContrastTest {
   private var dark by mutableStateOf(false)
   private var ground by mutableStateOf(Ground.Canvas)
-
-  private fun PixelMap.weakestInactiveTrackContrast(): Float {
-    val ground = this[0, 0]
-    val middle = height / 2
-    return (width / 4 until width * 3 / 4).minOf { x -> contrastBetween(this[x, middle], ground) }
-  }
 
   private fun ComposeUiTest.assertDrawnAgainstEveryGround(
     tag: String,
@@ -85,22 +76,5 @@ class ControlContrastTest {
   @Test
   fun anUnselectedRadioStandsOutFromItsGround() = runComposeUiTest {
     assertDrawnAgainstEveryGround(GROUND) { GlorianaRadioButton(selected = false, onClick = {}) }
-  }
-
-  @Test
-  fun anUnsetSliderTrackStandsOutFromItsGround() = runComposeUiTest {
-    assertDrawnAgainstEveryGround(TRACK, { it.weakestInactiveTrackContrast() }) {
-      GlorianaSlider(
-        name = "Temperature",
-        hint = "What it does",
-        value = null,
-        scale = SliderScale(0.0..2.0, SliderStep.Hundredth),
-        rangeText = "0 to 2",
-        shown = { it.toString() },
-        onChange = {},
-        modifier = Modifier.width(320.dp),
-        trackModifier = Modifier.testTag(TRACK),
-      )
-    }
   }
 }

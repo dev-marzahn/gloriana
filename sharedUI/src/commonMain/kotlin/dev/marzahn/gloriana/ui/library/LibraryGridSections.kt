@@ -18,6 +18,7 @@ import dev.marzahn.gloriana.ui.components.InfoBox
 import dev.marzahn.gloriana.ui.components.ListDensity
 import dev.marzahn.gloriana.ui.components.RetryNote
 import dev.marzahn.gloriana.ui.components.SearchField
+import dev.marzahn.gloriana.ui.components.searchShortcutHint
 import dev.marzahn.gloriana.ui.components.gridMotion
 import dev.marzahn.gloriana.ui.folders.EmptyFolderText
 import dev.marzahn.gloriana.ui.folders.FilterRowActions
@@ -92,6 +93,7 @@ private fun LazyGridScope.searchAndFilterHeader(
       modifier = Modifier.fillMaxWidth().focusRequester(searchFocus),
       density = density,
       onEscapeWhenEmpty = { state.filters.hasFilters.also { if (it) actions.onClearFilters() } },
+      shortcutHint = searchShortcutHint(),
     )
   }
   wide("filter-row") {

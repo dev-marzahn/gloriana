@@ -59,6 +59,7 @@ import dev.marzahn.gloriana.ui.components.GlorianaMoreMenu
 import dev.marzahn.gloriana.ui.components.ListDensity
 import dev.marzahn.gloriana.ui.components.MenuItem
 import dev.marzahn.gloriana.ui.components.SearchField
+import dev.marzahn.gloriana.ui.components.searchShortcutHint
 import dev.marzahn.gloriana.ui.components.Segment
 import dev.marzahn.gloriana.ui.components.SegmentWidth
 import dev.marzahn.gloriana.ui.components.SegmentedControl
@@ -425,6 +426,7 @@ private fun JanitorSearchField(
     density = search.density,
     enabled = state.signedIn,
     onSearch = { onIntent(JanitorBrowseIntent.SubmitSearch) },
+    shortcutHint = searchShortcutHint(),
   )
 }
 

@@ -25,6 +25,7 @@ import dev.marzahn.gloriana.logic.tags.TagWithCount
 import dev.marzahn.gloriana.ui.components.ListDensity
 import dev.marzahn.gloriana.ui.components.RetryNote
 import dev.marzahn.gloriana.ui.components.SearchField
+import dev.marzahn.gloriana.ui.components.searchShortcutHint
 import dev.marzahn.gloriana.ui.lists.drawnBoxInset
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.folder_delete_failed_detail
@@ -119,7 +120,7 @@ fun <Sort> LazyListScope.librarySearchAndFolderHeader(
         .padding(horizontal = drawnBoxInset(density))
         .padding(bottom = GlorianaTheme.spacing.s8)
         .focusRequester(searchFocus),
-      density = density,
+      density = density, shortcutHint = searchShortcutHint(),
       onEscapeWhenEmpty = { browse.filters.hasFilters.also { if (it) actions.onClearFilters() } },
     )
   }

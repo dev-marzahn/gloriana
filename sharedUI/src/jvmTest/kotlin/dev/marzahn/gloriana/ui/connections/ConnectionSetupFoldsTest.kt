@@ -34,9 +34,11 @@ import dev.marzahn.gloriana.ui.resources.create_connection
 import dev.marzahn.gloriana.ui.resources.destination_settings
 import dev.marzahn.gloriana.ui.resources.details_collapsed
 import dev.marzahn.gloriana.ui.resources.details_expanded
+import dev.marzahn.gloriana.ui.resources.field_custom_body
+import dev.marzahn.gloriana.ui.resources.field_model
+import dev.marzahn.gloriana.ui.resources.field_optional
 import dev.marzahn.gloriana.ui.resources.field_streaming
 import dev.marzahn.gloriana.ui.resources.field_timeout
-import dev.marzahn.gloriana.ui.resources.model_placeholder
 import dev.marzahn.gloriana.ui.resources.request_fold_detail
 import dev.marzahn.gloriana.ui.resources.request_fold_label
 import dev.marzahn.gloriana.ui.resources.sampler_seed
@@ -60,7 +62,6 @@ import kotlin.test.assertTrue
 
 private const val WAIT_MILLIS = 10_000L
 private const val DEFAULT_TIMEOUT = "60"
-private const val CUSTOM_BODY_EXAMPLE = "{ \"min_p\": 0.05 }"
 
 @OptIn(ExperimentalTestApi::class)
 @HeavyUi
@@ -169,7 +170,7 @@ class ConnectionSetupFoldsTest {
         field(DEFAULT_TIMEOUT).performScrollTo().performTextReplacement("45")
         onNode(requestFold()).performScrollTo().performClick()
 
-        field(getString(Res.string.model_placeholder)).performScrollTo().performTextReplacement("gpt-test")
+        field(getString(Res.string.field_model)).performScrollTo().performTextReplacement("gpt-test")
         tap(Res.string.save)
 
         waitUntil(timeoutMillis = WAIT_MILLIS) { library.connections().isNotEmpty() }
@@ -186,11 +187,12 @@ class ConnectionSetupFoldsTest {
     runComposeUiTest {
       openFromSetup(library)
       onNode(requestFold()).performScrollTo().performClick()
-      field(CUSTOM_BODY_EXAMPLE).performScrollTo().performTextReplacement("{")
+      val customBodyLabel = getString(Res.string.field_optional, getString(Res.string.field_custom_body))
+      field(customBodyLabel).performScrollTo().performTextReplacement("{")
       onNode(requestFold()).performScrollTo().performClick()
       onNode(requestFold()).assert(hasStateDescription(getString(Res.string.details_collapsed)))
 
-      field(getString(Res.string.model_placeholder)).performScrollTo().performTextReplacement("gpt-test")
+      field(getString(Res.string.field_model)).performScrollTo().performTextReplacement("gpt-test")
       tap(Res.string.save)
 
       val requestExpanded = requestFold() and hasStateDescription(getString(Res.string.details_expanded))
@@ -206,7 +208,7 @@ class ConnectionSetupFoldsTest {
   fun keyboardNextSkipsFieldsInFoldedPanels() = LiveLibrary.use(firstSetupShown = true) { library ->
     runComposeUiTest {
       openFromSetup(library)
-      val model = field(getString(Res.string.model_placeholder))
+      val model = field(getString(Res.string.field_model))
       assertEquals(ImeAction.Done, model.imeAction())
 
       onNode(requestFold()).performScrollTo().performClick()

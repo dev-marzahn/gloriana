@@ -1,11 +1,15 @@
 package dev.marzahn.gloriana.ui.components
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.indication
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -33,10 +37,15 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.IntOffset
@@ -45,14 +54,18 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.PopupProperties
+import dev.marzahn.elizabeth.ElizabethTokens
 import dev.marzahn.gloriana.ui.navigation.ShellInsets
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.delete
 import dev.marzahn.gloriana.ui.resources.ic_arrow_drop_down
+import dev.marzahn.gloriana.ui.resources.ic_check_20
 import dev.marzahn.gloriana.ui.resources.ic_delete
 import dev.marzahn.gloriana.ui.resources.ic_more_horiz
+import dev.marzahn.gloriana.ui.theme.GlorianaIndication
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import dev.marzahn.gloriana.ui.theme.disabled
+import dev.marzahn.gloriana.ui.theme.disabledUnless
 import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
@@ -65,6 +78,8 @@ private val MenuVerticalPadding = 8.dp
 private val MenuVerticalMargin = 48.dp
 private val MenuMaxWidth = 280.dp
 private const val MENU_DETAIL_MAX_LINES = 2
+internal const val SELECT_MENU_TAG = "select-menu"
+internal const val SELECT_CHECK_TAG = "select-check"
 
 internal fun menuBounds(
   windowSize: IntSize,
@@ -117,34 +132,34 @@ internal class MenuPositionProvider(
     transformOrigin = menuTransformOrigin(anchorBounds, menuRect)
     return IntOffset(x, y)
   }
-}
 
-private fun fitOrClamp(preferred: Int, fallback: Int, min: Int, max: Int): Int = when {
-  preferred in min..max -> preferred
-  fallback in min..max -> fallback
-  else -> preferred.coerceIn(min, max)
-}
+  private fun fitOrClamp(preferred: Int, fallback: Int, min: Int, max: Int): Int = when {
+    preferred in min..max -> preferred
+    fallback in min..max -> fallback
+    else -> preferred.coerceIn(min, max)
+  }
 
-private fun menuTransformOrigin(anchorBounds: IntRect, menuRect: IntRect): TransformOrigin {
-  val pivotX = when {
-    menuRect.left >= anchorBounds.right -> 0f
-    menuRect.right <= anchorBounds.left -> 1f
-    menuRect.width == 0 -> 0f
-    else -> {
-      val overlapCenter = (maxOf(anchorBounds.left, menuRect.left) + minOf(anchorBounds.right, menuRect.right)) / 2
-      (overlapCenter - menuRect.left).toFloat() / menuRect.width
+  private fun menuTransformOrigin(anchorBounds: IntRect, menuRect: IntRect): TransformOrigin {
+    val pivotX = when {
+      menuRect.left >= anchorBounds.right -> 0f
+      menuRect.right <= anchorBounds.left -> 1f
+      menuRect.width == 0 -> 0f
+      else -> {
+        val overlapCenter = (maxOf(anchorBounds.left, menuRect.left) + minOf(anchorBounds.right, menuRect.right)) / 2
+        (overlapCenter - menuRect.left).toFloat() / menuRect.width
+      }
     }
-  }
-  val pivotY = when {
-    menuRect.top >= anchorBounds.bottom -> 0f
-    menuRect.bottom <= anchorBounds.top -> 1f
-    menuRect.height == 0 -> 0f
-    else -> {
-      val overlapCenter = (maxOf(anchorBounds.top, menuRect.top) + minOf(anchorBounds.bottom, menuRect.bottom)) / 2
-      (overlapCenter - menuRect.top).toFloat() / menuRect.height
+    val pivotY = when {
+      menuRect.top >= anchorBounds.bottom -> 0f
+      menuRect.bottom <= anchorBounds.top -> 1f
+      menuRect.height == 0 -> 0f
+      else -> {
+        val overlapCenter = (maxOf(anchorBounds.top, menuRect.top) + minOf(anchorBounds.bottom, menuRect.bottom)) / 2
+        (overlapCenter - menuRect.top).toFloat() / menuRect.height
+      }
     }
+    return TransformOrigin(pivotX, pivotY)
   }
-  return TransformOrigin(pivotX, pivotY)
 }
 
 @Composable
@@ -327,42 +342,88 @@ fun <T> GlorianaDropdownField(
   error: String? = null,
   enabled: Boolean = true,
   detail: (@Composable (T) -> String)? = null,
+  fieldLabel: String? = null,
+  loading: Boolean = false,
 ) {
   var expanded by rememberSaveable { mutableStateOf(false) }
   val colors = GlorianaTheme.colors
-  ExposedDropdownMenuBox(expanded, { expanded = it && enabled }, modifier) {
+  val canPick = enabled && !loading && options.isNotEmpty()
+  val arrowTint = if (error != null) colors.dangerText else colors.textSubtle.disabledUnless(canPick)
+  ExposedDropdownMenuBox(expanded && canPick, { expanded = it && canPick }, modifier) {
     GlorianaTextField(
       value = selected?.let { label(it) }.orEmpty(),
       onValueChange = {},
-      modifier = Modifier.fillMaxWidth().menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable, enabled),
-      enabled = enabled,
+      modifier = Modifier
+        .fillMaxWidth()
+        .defaultMinSize(minHeight = ElizabethTokens.targetTouch)
+        .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable, canPick),
+      enabled = canPick,
       readOnly = true,
       placeholder = placeholder,
       error = error,
-      trailing = { Icon(painterResource(Res.drawable.ic_arrow_drop_down), null, tint = colors.textMuted) },
+      trailing = { Icon(painterResource(Res.drawable.ic_arrow_drop_down), null, tint = arrowTint) },
+      label = fieldLabel,
     )
     ExposedDropdownMenu(
-      expanded,
+      expanded && canPick,
       { expanded = false },
+      modifier = Modifier.testTag(SELECT_MENU_TAG),
       containerColor = colors.raised,
       shadowElevation = GlorianaTheme.shadows.popupElevation,
       border = menuOutline(),
     ) {
       options.forEach { option ->
-        DropdownMenuItem(
-          text = {
-            Column {
-              Text(label(option), style = GlorianaTheme.type.material.bodyLarge)
-              detail?.let { Text(it(option), style = GlorianaTheme.type.material.bodySmall, color = colors.textSubtle) }
-            }
-          },
+        SelectMenuOption(
+          label = label(option),
+          detail = detail?.let { it(option) },
+          isSelected = option == selected,
           onClick = {
             expanded = false
             onSelect(option)
           },
-          colors = MenuDefaults.itemColors(textColor = colors.text),
         )
       }
     }
   }
+}
+
+@Composable
+private fun SelectMenuOption(
+  label: String,
+  detail: String?,
+  isSelected: Boolean,
+  onClick: () -> Unit,
+) {
+  val colors = GlorianaTheme.colors
+  val itemInteraction = remember { MutableInteractionSource() }
+  DropdownMenuItem(
+    text = {
+      Column {
+        Text(label, style = GlorianaTheme.type.material.bodyLarge)
+        detail?.let { Text(it, style = GlorianaTheme.type.material.bodySmall, color = colors.textSubtle) }
+      }
+    },
+    onClick = onClick,
+    modifier = Modifier
+      .background(if (isSelected) colors.accentSoft else Color.Transparent)
+      .indication(itemInteraction, GlorianaIndication(RectangleShape, GlorianaIndication.Feedback.LayerOnly))
+      .semantics { this.selected = isSelected },
+    trailingIcon = if (isSelected) {
+      {
+        Icon(
+          painterResource(Res.drawable.ic_check_20),
+          null,
+          Modifier.size(MenuIconSize).testTag(SELECT_CHECK_TAG),
+          tint = colors.accentText,
+        )
+      }
+    } else {
+      null
+    },
+    colors = MenuDefaults.itemColors(
+      textColor = if (isSelected) colors.accentText else colors.text,
+      trailingIconColor = colors.accentText,
+    ),
+    interactionSource = itemInteraction,
+  )
 }

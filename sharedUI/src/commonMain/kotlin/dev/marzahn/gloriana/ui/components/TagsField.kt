@@ -92,26 +92,28 @@ fun TagsField(
     ?.unknownTagMessage
   val hintText = hint ?: stringResource(Res.string.tags_field_hint)
   LabelledField(label, modifier, hint = AnnotatedString(hintText), optional = true) {
-    Column(verticalArrangement = Arrangement.spacedBy(GlorianaTheme.spacing.s8)) {
-      if (tags.isNotEmpty()) {
-        TagChipsRow(
-          tags = tags,
-          isSubtle = { tag -> !vocabulary.isKnown(tag) },
-          selectedLast = state.selectedLast,
-          enabled = enabled,
-          onRemove = { index ->
-            state.selectedLast = false
-            onChange(tags.filterIndexed { i, _ -> i != index })
-          },
-        )
-      }
-      TagsInputBox(state, tags, enabled, vocabulary, onChange)
-      if (unknownMessage != null) {
-        Text(
-          unknownMessage,
-          style = GlorianaTheme.type.material.bodySmall,
-          color = GlorianaTheme.colors.textSubtle,
-        )
+    WithoutHostedFieldLabel {
+      Column(verticalArrangement = Arrangement.spacedBy(GlorianaTheme.spacing.s8)) {
+        if (tags.isNotEmpty()) {
+          TagChipsRow(
+            tags = tags,
+            isSubtle = { tag -> !vocabulary.isKnown(tag) },
+            selectedLast = state.selectedLast,
+            enabled = enabled,
+            onRemove = { index ->
+              state.selectedLast = false
+              onChange(tags.filterIndexed { i, _ -> i != index })
+            },
+          )
+        }
+        TagsInputBox(state, tags, enabled, vocabulary, onChange)
+        if (unknownMessage != null) {
+          Text(
+            unknownMessage,
+            style = GlorianaTheme.type.material.bodySmall,
+            color = GlorianaTheme.colors.textSubtle,
+          )
+        }
       }
     }
   }

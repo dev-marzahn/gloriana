@@ -27,6 +27,7 @@ import dev.marzahn.gloriana.ui.components.GlorianaFilterChip
 import dev.marzahn.gloriana.ui.components.ListDensity
 import dev.marzahn.gloriana.ui.components.RowTile
 import dev.marzahn.gloriana.ui.components.SearchField
+import dev.marzahn.gloriana.ui.components.searchShortcutHint
 import dev.marzahn.gloriana.ui.components.highlighted
 import dev.marzahn.gloriana.ui.folders.SearchCountLine
 import dev.marzahn.gloriana.ui.lists.drawnBoxInset
@@ -96,6 +97,7 @@ internal fun ChatSearchHeader(
       modifier = Modifier.fillMaxWidth().focusRequester(searchFocus),
       density = density,
       onEscapeWhenEmpty = { (state.filterCharacter != null).also { if (it) actions.onSelectCharacter(null) } },
+      shortcutHint = searchShortcutHint(),
     )
     CharacterFilterChip(
       selected = state.filterCharacter,

@@ -1,5 +1,8 @@
 package dev.marzahn.gloriana.ui.components
 
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -11,7 +14,11 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PixelMap
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -27,6 +34,7 @@ import androidx.compose.ui.test.click
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performTouchInput
@@ -35,6 +43,7 @@ import androidx.compose.ui.test.requestFocus
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import dev.marzahn.elizabeth.ElizabethTokens
 import dev.marzahn.gloriana.logic.testing.HeavyUi
 import dev.marzahn.gloriana.ui.testing.setProgress
 import dev.marzahn.gloriana.ui.testing.sliderNamed
@@ -44,6 +53,7 @@ import dev.marzahn.gloriana.ui.theme.WidthClass
 import kotlin.math.abs
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -90,6 +100,72 @@ class GlorianaSliderTest {
     onNode(sliderNamed(NAME) and described).assertExists()
     onNode(sliderNamed(NAME) and hasMergedText("What it does")).assertExists()
     onNodeWithContentDescription("Unset $NAME").assertDoesNotExist()
+  }
+
+  @Test
+  fun anUnsetSliderShowsEmDashInValueBoxAndNotSentBetweenBounds() = runComposeUiTest {
+    show(null)
+    val valueBox = onNodeWithTag(SLIDER_VALUE_BOX_TAG, useUnmergedTree = true)
+    valueBox.assertExists()
+    onNodeWithText("—", useUnmergedTree = true).assertExists()
+    val minBounds = onNodeWithText("0.0", useUnmergedTree = true).getBoundsInRoot()
+    val maxBounds = onNodeWithText("2.0", useUnmergedTree = true).getBoundsInRoot()
+    val noteBounds = onNodeWithText("Not sent", useUnmergedTree = true).getBoundsInRoot()
+    assertTrue(noteBounds.left > minBounds.right, "Not sent note should sit after min bound")
+    assertTrue(noteBounds.right < maxBounds.left, "Not sent note should sit before max bound")
+  }
+
+  @Test
+  fun aVerticalSwipeOverTheTrackLeavesTheValueUnchangedAndUnconsumed() = runComposeUiTest {
+    var touchSlop = 0f
+    var sawUnconsumedVerticalMove = false
+    var anyConsumed = false
+    value = null
+    setContent {
+      GlorianaTheme(WidthClass.Compact) {
+        touchSlop = LocalViewConfiguration.current.touchSlop
+        Box(
+          Modifier.pointerInput(Unit) {
+            awaitEachGesture {
+              awaitFirstDown(requireUnconsumed = false)
+              while (true) {
+                val event = awaitPointerEvent(PointerEventPass.Main)
+                event.changes.forEach { change ->
+                  if (change.isConsumed) anyConsumed = true
+                  if (change.positionChange().y != 0f && !change.isConsumed) {
+                    sawUnconsumedVerticalMove = true
+                  }
+                }
+                if (event.changes.none { it.pressed }) break
+              }
+            }
+          },
+        ) {
+          GlorianaSlider(
+            name = NAME,
+            hint = "What it does",
+            value = value,
+            scale = SliderScale(0.0..2.0, SliderStep.Hundredth),
+            rangeText = "0 to 2",
+            shown = { it.toString() },
+            onChange = { value = it },
+            modifier = Modifier.width(width),
+            trackModifier = Modifier.testTag(TRACK),
+          )
+        }
+      }
+    }
+    val stepY = touchSlop * 2f
+    track().performTouchInput {
+      down(Offset(centerX, centerY))
+      moveBy(Offset(2f, stepY))
+      moveBy(Offset(2f, stepY))
+      up()
+    }
+    waitForIdle()
+    assertNull(value)
+    assertTrue(sawUnconsumedVerticalMove, "parent should receive the vertical move unconsumed")
+    assertFalse(anyConsumed, "vertical swipe should not be consumed by the slider")
   }
 
   @Test
@@ -199,11 +275,83 @@ class GlorianaSliderTest {
   }
 
   @Test
-  fun theTrackDraws40dpTallAndATouchJustOutsideStillLands() = runComposeUiTest {
+  fun theTrackDrawsAtTouchHeightIgnoresTapsOutsideAndAcceptsTapsBelowTheGroove() = runComposeUiTest {
     show(null)
-    track().assertHeightIsEqualTo(40.dp)
+    track().assertHeightIsEqualTo(ElizabethTokens.targetTouch)
+    onNodeWithText("0.0", useUnmergedTree = true).assertExists()
+    onNodeWithText("2.0", useUnmergedTree = true).assertExists()
     track().performTouchInput { click(Offset(right, bottom + 3.dp.toPx())) }
+    assertNull(value)
+    track().performTouchInput { click(Offset(right, bottom - 1.dp.toPx())) }
     assertEquals(2.0, value)
+  }
+
+  @Test
+  fun pressingNarrowsTheHandleShowsTheIndicatorFollowingDragAndRestoresOnRelease() = runComposeUiTest {
+    var accent = Color.Unspecified
+    value = 1.0
+    setContent {
+      GlorianaTheme(WidthClass.Compact) {
+        accent = GlorianaTheme.colors.accent
+        GlorianaSlider(
+          name = NAME,
+          hint = null,
+          value = value,
+          scale = SliderScale(0.0..2.0, SliderStep.Hundredth),
+          rangeText = "0 to 2",
+          shown = { it.toString() },
+          onChange = { value = it },
+          modifier = Modifier.width(320.dp),
+          trackModifier = Modifier.testTag(TRACK),
+        )
+      }
+    }
+    waitForIdle()
+    val restHandleWidth = handleBarWidthPx(track().captureToImage().toPixelMap(), accent)
+    assertTrue(restHandleWidth >= 3, "expected resting handle width >= 3px, was $restHandleWidth")
+
+    track().performTouchInput { down(Offset(centerX, centerY)) }
+    waitForIdle()
+    val pressedHandleWidth = handleBarWidthPx(track().captureToImage().toPixelMap(), accent)
+    assertTrue(
+      pressedHandleWidth < restHandleWidth,
+      "pressing should narrow the handle (rest=$restHandleWidth, pressed=$pressedHandleWidth)",
+    )
+    val initialBubble = onNodeWithTag(SLIDER_VALUE_INDICATOR_TAG)
+    initialBubble.assertExists()
+    val initialLeft = initialBubble.getBoundsInRoot().left
+
+    track().performTouchInput { moveTo(Offset(centerX + 80.dp.toPx(), centerY)) }
+    waitForIdle()
+    val movedLeft = onNodeWithTag(SLIDER_VALUE_INDICATOR_TAG).getBoundsInRoot().left
+    assertTrue(movedLeft > initialLeft, "value indicator should follow drag ($initialLeft -> $movedLeft)")
+
+    mainClock.autoAdvance = false
+    track().performTouchInput { up() }
+    mainClock.advanceTimeByFrame()
+    val midReleaseWidth = handleBarWidthPx(track().captureToImage().toPixelMap(), accent)
+    assertTrue(
+      midReleaseWidth < restHandleWidth,
+      "handle should animate on release rather than snapping immediately (mid=$midReleaseWidth, rest=$restHandleWidth)",
+    )
+
+    mainClock.autoAdvance = true
+    waitForIdle()
+    val restoredHandleWidth = handleBarWidthPx(track().captureToImage().toPixelMap(), accent)
+    assertTrue(
+      restoredHandleWidth > pressedHandleWidth,
+      "releasing should restore the handle width (pressed=$pressedHandleWidth, restored=$restoredHandleWidth)",
+    )
+    onNodeWithTag(SLIDER_VALUE_INDICATOR_TAG).assertDoesNotExist()
+  }
+
+  private fun handleBarWidthPx(pixels: PixelMap, accent: Color): Int {
+    val y = pixels.height / 4
+    var count = 0
+    for (x in 0 until pixels.width) {
+      if (pixels[x, y].matches(accent)) count++
+    }
+    return count
   }
 
   @Test

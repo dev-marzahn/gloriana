@@ -15,12 +15,17 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertHeightIsEqualTo
+import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.v2.runComposeUiTest
@@ -31,6 +36,7 @@ import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import dev.marzahn.elizabeth.ElizabethTokens
 import dev.marzahn.gloriana.logic.testing.HeavyScreenshot
 import dev.marzahn.gloriana.logic.testing.HeavyUi
 import dev.marzahn.gloriana.ui.resources.Res
@@ -452,5 +458,70 @@ class GlorianaMenusTest {
     val middle = pixels.height / 2
     val edges = listOf(pixels[0, middle], pixels[pixels.width - 1, middle])
     assertTrue(edges.all { it.near(outline) }, "the menu's sides are $edges, expected the outline $outline")
+  }
+
+  @HeavyUi
+  @Test
+  fun selectMarksChosenOptionWithSemanticsCheckAndTintAndStaysTouchHeightOnExpanded() = runComposeUiTest {
+    var accentSoft = Color.Unspecified
+    var selected by mutableStateOf<String?>("Alpha")
+    setContent {
+      GlorianaTheme(WidthClass.Expanded) {
+        accentSoft = GlorianaTheme.colors.accentSoft
+        GlorianaDropdownField(
+          selected = selected,
+          options = listOf("Alpha", "Beta"),
+          label = { it },
+          onSelect = { selected = it },
+          placeholder = PLACEHOLDER,
+          modifier = Modifier.testTag("select-field"),
+        )
+      }
+    }
+    onNodeWithTag("select-field").assertHeightIsEqualTo(ElizabethTokens.targetTouch)
+    onNode(hasText("Alpha")).performClick()
+    waitForIdle()
+    val chosen = onAllNodes(hasText("Alpha") and hasClickAction())[1]
+    val other = onNode(hasText("Beta") and hasClickAction())
+    chosen.assertIsSelected()
+    other.assertIsNotSelected()
+    onNodeWithTag(SELECT_CHECK_TAG, useUnmergedTree = true).assertExists()
+    val chosenPixels = chosen.captureToImage().toPixelMap()
+    assertTrue(chosenPixels.containsNear(accentSoft), "chosen option should keep accentSoft fill")
+  }
+
+  @HeavyUi
+  @Test
+  fun selectDoesNotOpenWhenLoadingOrEmpty() = runComposeUiTest {
+    var loading by mutableStateOf(true)
+    var options by mutableStateOf(listOf("Alpha"))
+    setContent {
+      GlorianaTheme(WidthClass.Compact) {
+        GlorianaDropdownField(
+          selected = null,
+          options = options,
+          label = { it },
+          onSelect = {},
+          placeholder = PLACEHOLDER,
+          loading = loading,
+        )
+      }
+    }
+    onNode(hasText(PLACEHOLDER)).performClick()
+    waitForIdle()
+    onNodeWithTag(SELECT_MENU_TAG).assertDoesNotExist()
+
+    loading = false
+    options = emptyList()
+    waitForIdle()
+    onNode(hasText(PLACEHOLDER)).performClick()
+    waitForIdle()
+    onNodeWithTag(SELECT_MENU_TAG).assertDoesNotExist()
+
+    options = listOf("Alpha")
+    waitForIdle()
+    onNode(hasText(PLACEHOLDER)).performClick()
+    waitForIdle()
+    onNodeWithTag(SELECT_MENU_TAG).assertExists()
   }
 }

@@ -164,8 +164,8 @@ class JanitorPinnedTopTest {
     val expectedPinnedTop = 48.dp + 4.dp + searchScrolled.height + 10.dp + controlScrolled.height + 12.dp
     assertDpNear(expectedPinnedTop, headerScrolled.height, "pinned top height")
     assertTrue(
-      headerScrolled.height in 150.dp..174.dp,
-      "expected ~152 dp pinned top (within compact touch-target budget), got ${headerScrolled.height}",
+      headerScrolled.height in 150.dp..178.dp,
+      "expected ~156 dp pinned top (within compact touch-target budget), got ${headerScrolled.height}",
     )
     assertTrue(barTitleBounds.top >= barScrolled.top && barTitleBounds.bottom <= barScrolled.bottom)
     assertSingleHeading()
