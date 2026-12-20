@@ -3,15 +3,20 @@ package dev.marzahn.gloriana.ui.rendering.web.snapshots
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import androidx.webkit.WebViewFeature
 import dev.marzahn.gloriana.ui.rendering.pipeline.MessagePipeline
 import dev.marzahn.gloriana.ui.rendering.pipeline.RenderedMessage
+import dev.marzahn.gloriana.ui.rendering.web.AndroidWebRenderer
+import dev.marzahn.gloriana.ui.rendering.web.WebRendererPool
 import dev.marzahn.gloriana.ui.rendering.web.document.WebDocument
 import dev.marzahn.gloriana.ui.rendering.web.withLiveWebViewEnvironment
 import kotlinx.coroutines.runBlocking
+import org.junit.Assume.assumeTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
+import kotlin.test.assertNotSame
 
 private const val TEST_WIDTH_PX = 360
 private const val TEST_FONT_SIZE_CSS_PX = 16f
@@ -48,10 +53,27 @@ class AndroidSnapshotDarkModeDeviceTest {
     }
 
     withLiveWebViewEnvironment { env ->
-      val snapshotRenderer = AndroidSnapshotRenderer(env.pool)
+      val acquiredModes = mutableListOf<Boolean>()
+      val acquiredRenderers = mutableListOf<AndroidWebRenderer>()
+      val recordingPool = object : WebRendererPool<AndroidWebRenderer> by env.pool {
+        override suspend fun acquire(dark: Boolean): AndroidWebRenderer {
+          acquiredModes += dark
+          return env.pool.acquire(dark).also { acquiredRenderers += it }
+        }
+      }
+      val snapshotRenderer = AndroidSnapshotRenderer(recordingPool)
       assertEquals(LIGHT_SWATCH_ARGB, renderInMode(snapshotRenderer, dark = false))
-      assertEquals(DARK_SWATCH_ARGB, renderInMode(snapshotRenderer, dark = true))
+      val darkPixel = renderInMode(snapshotRenderer, dark = true)
       assertEquals(LIGHT_SWATCH_ARGB, renderInMode(snapshotRenderer, dark = false))
+      assertEquals(listOf(false, true, false), acquiredModes)
+      assertEquals(listOf(false, true, false), acquiredRenderers.map { it.dark })
+      assertNotSame(acquiredRenderers[0], acquiredRenderers[1])
+      assertNotSame(acquiredRenderers[1], acquiredRenderers[2])
+      assumeTrue(
+        "WebView does not support FORCE_DARK (requires Chromium 76+)",
+        WebViewFeature.isFeatureSupported(WebViewFeature.FORCE_DARK),
+      )
+      assertEquals(DARK_SWATCH_ARGB, darkPixel)
     }
   }
 }

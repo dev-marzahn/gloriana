@@ -130,10 +130,9 @@ internal sealed class ActivityAppearance {
   private var appliedDark: Boolean? = null
   private val detectDarkMode: (Resources) -> Boolean = { dark }
 
-  open fun attachBaseContext(base: Context): Configuration? {
+  fun attachBaseContext(base: Context) {
     choice = OpeningAppearanceStore.readOrSeed(base, ::seedOpeningAppearance)
     systemDark = base.resources.configuration.isNightMode
-    return null
   }
 
   fun onCreate(activity: ComponentActivity) {
@@ -186,15 +185,11 @@ private class Api31ActivityAppearance : ActivityAppearance() {
 }
 
 private class PreApi31ActivityAppearance : ActivityAppearance() {
-  override fun attachBaseContext(base: Context): Configuration {
-    super.attachBaseContext(base)
-    return Configuration().apply { uiMode = base.resources.configuration.uiMode }.withNightMode(dark)
-  }
-
   override fun applyPlatformMode(activity: ComponentActivity) {
     if (activity.resources.configuration.isNightMode == dark) return
     val updated = Configuration(activity.resources.configuration).withNightMode(dark)
     @Suppress("DEPRECATION")
     activity.resources.updateConfiguration(updated, activity.resources.displayMetrics)
+    activity.setTheme(R.style.Theme_Gloriana)
   }
 }

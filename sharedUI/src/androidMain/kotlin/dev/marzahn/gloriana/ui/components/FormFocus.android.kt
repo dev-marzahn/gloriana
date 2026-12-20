@@ -1,5 +1,6 @@
 package dev.marzahn.gloriana.ui.components
 
+import android.os.Build
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalFocusManager
@@ -12,7 +13,8 @@ internal actual fun rememberClearFocus(): () -> Unit {
   val park = LocalFocusPresses.current?.park
   return remember(focusManager, view, park) {
     {
-      if (view.isInTouchMode || park == null || !park.park()) {
+      val needsPark = !view.isInTouchMode || Build.VERSION.SDK_INT < Build.VERSION_CODES.P
+      if (!needsPark || park == null || !park.park()) {
         focusManager.clearFocus()
       }
     }

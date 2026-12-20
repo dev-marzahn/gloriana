@@ -27,6 +27,14 @@ tasks.register("deviceTest") {
   )
 }
 
+project(":sharedUI").tasks.matching { it.name == "connectedAndroidDeviceTest" }.configureEach {
+  mustRunAfter(":sharedLogic:connectedAndroidDeviceTest")
+}
+
+project(":androidApp").tasks.matching { it.name == "connectedDebugAndroidTest" }.configureEach {
+  mustRunAfter(":sharedUI:connectedAndroidDeviceTest", ":sharedLogic:connectedAndroidDeviceTest")
+}
+
 tasks.wrapper {
   gradleVersion = conventions.versions.gradle.get()
 }

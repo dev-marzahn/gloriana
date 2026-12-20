@@ -48,7 +48,7 @@ class CharacterPageBackWithKeyboardTest {
   private val compose = createAndroidComposeRule<ComponentActivity>()
 
   @get:Rule
-  val rules: RuleChain = RuleChain.outerRule(ShowSoftKeyboard()).around(compose)
+  val rules: RuleChain = edgeToEdgeKeyboardRules(compose)
 
   @Test
   fun backAfterWalkingToDescriptionWithEnterClosesKeyboardAndLeavesNoFieldFocused() {
