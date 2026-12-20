@@ -158,29 +158,49 @@ Compose `app_name`.
 
 ## Look
 
-The default theme uses [Elizabeth Design](https://github.com/dev-marzahn/elizabeth-design). From the repo root,
-check the generated `ElizabethTokens.kt`, Android launch colours, static fonts and licences against the upstream
-revision in `build-logic/elizabeth.version`:
+The default theme uses [Elizabeth Design](https://github.com/dev-marzahn/elizabeth-design), pinned to the release in
+`build-logic/elizabeth.version`. From the repo root, check the generated `ElizabethTokens.kt`, Android launch colours,
+static fonts and licences against the pinned release:
 
 ```sh
 bash build-logic/elizabeth.sh
 ```
 
-To update the pin and those files together, pass the script a release tag in `v1.2.3` format or a full lowercase
-commit SHA. Review the diff, update third-party notices if versions changed, and commit the files together.
-Normal builds use the checked-in files. Don't edit the generated file: change the source upstream or adjust how
-`ui/theme` maps it into the default `LookTokens`.
+To update the pin and those files together, pass a release tag (`v<major>.<minor>.<patch>`) or a full 40-character
+lowercase commit SHA:
 
-- **Tokens only.** Don't hardcode colours, fonts, radii, spacing, shadows or durations in screens. Read them through
-  `GlorianaTheme` (`colors`, `fonts`, `shapes`, `shadows`, `type`, `spacing`, `gutter`, `motion`, `chat`).
-  `LookTokens` holds fonts, radii, spacing and motion. Its light and dark `LookSet` values each supply colours,
-  shadows and chat styling.
-- **Wrappers only.** Screens use the `components` wrappers (`GlorianaButton`, `GlorianaIconButton`, `GlorianaSwitch`,
-  `ListRow`, `SearchField`, `GlorianaSheet` and the rest), never the Material component directly: the wrappers give
-  each one its token colours, its hover and pressed fills and its keyboard focus ring (`Modifier.focusRing`), and keep
-  its shadow and ring on the drawn shape, inside the touch target. Material's ripple is off; a plain clickable takes
-  `GlorianaIndication(shape)` for its own shape. A disabled control draws with `Color.disabled()` (or
-  `disabledUnless(enabled)`).
+```sh
+bash build-logic/elizabeth.sh v100.0.0
+```
+
+Review the diff, update third-party notices if versions changed, and commit the files together. Normal builds use the
+checked-in files. Don't edit the generated file: change the source upstream or adjust how `ui/theme` maps it into the
+default `LookTokens`.
+
+- **Tokens only.** Don't hardcode colours, fonts, radii, spacing, sizes, shadows, state alphas or durations in screens.
+  Read them through `GlorianaTheme` (`colors`, `fonts`, `shapes`, `shadows`, `type`, `spacing`, `gutter`, `motion`,
+  `sizes`, `states`, `chat`). `LookTokens` holds fonts, radii (`shapes`), spacing, motion, sizes and states. Its light
+  and dark `LookSet` values each supply colours, shadows and chat styling.
+- **Wrappers and shared states.** Use the `components` wrappers (`GlorianaButton`, `GlorianaIconButton`,
+  `GlorianaSwitch`, `ListRow`, `SearchField`, `GlorianaSheet` and the rest) in screens, never the Material component
+  directly: they supply token colours and keep the shadow and focus outline on the drawn shape, inside the touch target
+  (`ControlFrame`). Material's ripple is off; `GlorianaTheme` sets `GlorianaIndication(shapes.control)` as
+  `LocalIndication`.
+  - **State layer and focus outline.** `GlorianaIndication(shape, feedback, onInverse)` draws a state layer in the
+    control's live `LocalContentColor` over its fill at `states.stateLayerHover`, `states.stateLayerFocus` and
+    `states.stateLayerPressed` (press winning over focus and hover), and a keyboard focus outline in `colors.accent`
+    (`colors.inverseAccent` when `onInverse` is true) that appears at once on keyboard focus. The state layer and focus
+    outline removal animate on `motion.fade { fast }` and snap under `reducedMotion`. Use `Feedback.LayerOnly` for a
+    state layer alone, `Modifier.focusRing(interactionSource, shape, onInverse)` for `Feedback.FocusOnly`, and
+    `Modifier.tappable(shape, …)` or `GlorianaIndication(shape)` for a plain clickable.
+  - **Disabled.** A disabled control takes no events. Use `Modifier.fadeWhenDisabled(enabled)` to fade a control as a
+    whole to `states.disabledAlpha` (animating on `motion.fade { fast }`, snapping under `reducedMotion`),
+    `disabledControlColors(hasContainer, hasBorder)` to split container and border (`states.disabledContainerAlpha`)
+    from content (`states.disabledAlpha`), or `Color.disabled()` / `disabledUnless(enabled)` on individual colours.
+  - **Busy.** `BusyContent(busy, modifier, indicator)` cross-fades the indicator over the content on
+    `motion.fade { fast }` (snapping under `reducedMotion`) while keeping the control's width. Pass `busy` and
+    `busyDescription` to `Modifier.tappable` (or `paddedTarget`) to ignore repeat activations and announce progress
+    through a polite live region without dropping focus.
 - **Work while a list is shown.** A top-level list that acts on the shell from background work (an import opening the
   page it made) runs that work in `WhileRootShown(destination)`: it runs only while that destination is current and
   its root is on screen, not while it fades out or a pushed screen slides over it. Pages go through a `PageOpener`,
