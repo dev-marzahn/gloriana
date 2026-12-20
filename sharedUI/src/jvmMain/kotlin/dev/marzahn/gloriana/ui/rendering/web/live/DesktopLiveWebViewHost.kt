@@ -169,18 +169,19 @@ class DesktopLiveWebViewHost internal constructor(
   }
 }
 
-private suspend fun applyCoordinatedDesktop(
+internal suspend fun applyCoordinatedDesktop(
   live: LiveReveal?,
   session: DesktopLiveSession,
   apply: suspend () -> Unit,
+  paintTimeout: Duration = LIVE_PAINT_TIMEOUT,
 ) {
   var stage: DesktopLiveSession.CoordinatedStage? = null
   try {
     stage = session.beginCoordinatedPaint()
     apply()
-    session.repaintForCoordinatedUpdate()
     stage.markApplied()
-    val bitmap = withTimeoutOrNull(LIVE_PAINT_TIMEOUT) { stage.ready.await() }
+    session.repaintForCoordinatedUpdate()
+    val bitmap = withTimeoutOrNull(paintTimeout) { stage.ready.await() }
     session.commitCoordinatedPaint(stage, bitmap)
     live?.release()
     Snapshot.sendApplyNotifications()
@@ -214,7 +215,7 @@ internal class DesktopLiveSession(
   }
 
   var renderer by mutableStateOf<DesktopWebRenderer?>(null)
-  internal var onCoordinatedRepaint: (suspend () -> Unit)? = null
+  internal var onCoordinatedRepaint: (() -> Unit)? = null
   private var drawing by mutableStateOf(Drawing(frame = null, settled = true))
   private val lock = Any()
   private var lastTap: LastTap = LastTap.Shown
@@ -223,6 +224,8 @@ internal class DesktopLiveSession(
   val frame: ImageBitmap? get() = drawing.frame
   val settled: Boolean get() = drawing.settled
   val isStaging: Boolean get() = synchronized(lock) { staged != null }
+  val needsRecheck: Boolean
+    get() = synchronized(lock) { !drawing.settled && (staged == null || staged?.applied?.isCompleted == true) }
 
   fun appliedStage(): CoordinatedStage? = synchronized(lock) {
     staged?.takeIf { it.applied.isCompleted }
@@ -230,21 +233,28 @@ internal class DesktopLiveSession(
 
   fun beginCoordinatedPaint(): CoordinatedStage = synchronized(lock) {
     staged?.ready?.complete(null)
+    drawing = Drawing(drawing.frame, settled = false)
     CoordinatedStage().also { staged = it }
   }
 
-  suspend fun repaintForCoordinatedUpdate() {
+  fun repaintForCoordinatedUpdate() {
     onCoordinatedRepaint?.invoke()
   }
 
   fun commitCoordinatedPaint(stage: CoordinatedStage, bitmap: ImageBitmap?) {
-    synchronized(lock) {
-      if (staged === stage) staged = null
+    val painted = synchronized(lock) {
+      if (staged !== stage) return@synchronized false
+      staged = null
       if (bitmap != null) {
+        lastTap = LastTap.Shown
         drawing = Drawing(bitmap, settled = true)
+        true
+      } else {
+        drawing = Drawing(drawing.frame, settled = false)
+        false
       }
     }
-    if (bitmap != null) onFramePainted()
+    if (painted) onFramePainted()
   }
 
   fun cancelCoordinatedPaint(stage: CoordinatedStage) = synchronized(lock) {
@@ -333,14 +343,15 @@ private fun DesktopLiveSessionEffect(
 
   LaunchedEffect(request) {
     val viewport = LiveViewportSize(request.environment, initialHeightPx, request.sectionToggles)
-    val frames = Channel<RawPaintFrame>(Channel.CONFLATED)
+    val frames = Channel<ReceivedFrame>(Channel.CONFLATED)
+    val repaintRequests = Channel<Unit>(Channel.CONFLATED)
     var followJob: Job? = null
     runPooledLiveSession(
       pool = pool,
       dark = request.environment.theme.dark,
       prepare = { renderer ->
-        withContext(Dispatchers.IO) { viewport.applyTo(renderer) }
-        renderer.setLiveFrameSink { frames.trySend(it) }
+        withContext(Dispatchers.IO) { viewport.applyTo(renderer::configureViewport) }
+        renderer.setLiveFrameSink { raw -> frames.trySend(ReceivedFrame(raw, session.appliedStage())) }
       },
       loadAndAwait = { renderer ->
         val initial = loadInitialDesktopFrame(renderer, request, viewport) { url ->
@@ -352,12 +363,16 @@ private fun DesktopLiveSessionEffect(
       onReady = { renderer ->
         session.renderer = renderer
         if (renderer != null) {
-          session.onCoordinatedRepaint = {
-            withContext(Dispatchers.IO) {
-              if (!viewport.followPage(renderer)) renderer.browser.invalidate()
-            }
+          session.onCoordinatedRepaint = { repaintRequests.trySend(Unit) }
+          followJob = launch(Dispatchers.IO) {
+            LiveFrameFollower(
+              viewport = viewport,
+              session = session,
+              evaluate = renderer::evaluateString,
+              configureViewport = renderer::configureViewport,
+              invalidate = renderer.browser::invalidate,
+            ).follow(frames, repaintRequests)
           }
-          followJob = launch(Dispatchers.IO) { LiveFrameFollower(renderer, viewport, session).follow(frames) }
         }
       },
       onCleanup = { renderer ->
@@ -365,6 +380,7 @@ private fun DesktopLiveSessionEffect(
         followJob?.cancelAndJoin()
         renderer.setLiveFrameSink(null)
         frames.close()
+        repaintRequests.close()
         withContext(Dispatchers.IO) { renderer.browser.setFocus(false) }
       },
       onStateChange = { latestStateChange(it) },
@@ -373,33 +389,56 @@ private fun DesktopLiveSessionEffect(
   }
 }
 
-private class LiveFrameFollower(
-  private val renderer: DesktopWebRenderer,
+internal class ReceivedFrame(
+  val raw: RawPaintFrame,
+  val forStage: DesktopLiveSession.CoordinatedStage?,
+)
+
+internal class LiveFrameFollower(
   private val viewport: LiveViewportSize,
   private val session: DesktopLiveSession,
+  private val evaluate: suspend (String) -> String?,
+  private val configureViewport: (Int, Int, Float) -> Unit,
+  private val invalidate: () -> Unit,
 ) {
+  private sealed interface FollowEvent {
+    data class Repaint(val closed: Boolean) : FollowEvent
+
+    data class Frame(val result: ChannelResult<ReceivedFrame>) : FollowEvent
+
+    data object Recheck : FollowEvent
+  }
+
   private val hold = ResizedFrameHold()
 
   @OptIn(ExperimentalCoroutinesApi::class)
-  suspend fun follow(frames: ReceiveChannel<RawPaintFrame>) {
+  suspend fun follow(
+    frames: ReceiveChannel<ReceivedFrame>,
+    repaintRequests: ReceiveChannel<Unit>,
+  ) {
     while (true) {
-      val next = select<ChannelResult<RawPaintFrame>?> {
-        frames.onReceiveCatching { it }
-        onTimeout(UNSETTLED_FRAME_RECHECK) { null }
+      val event = select<FollowEvent> {
+        repaintRequests.onReceiveCatching { FollowEvent.Repaint(it.isClosed) }
+        frames.onReceiveCatching { FollowEvent.Frame(it) }
+        onTimeout(UNSETTLED_FRAME_RECHECK) { FollowEvent.Recheck }
       }
-      when {
-        next == null -> if (!session.settled) repaintAtPageHeight()
-        next.isClosed -> return
-        else -> show(next.getOrThrow())
+      when (event) {
+        is FollowEvent.Repaint -> if (event.closed) return else repaintAtPageHeight()
+        is FollowEvent.Frame -> {
+          if (event.result.isClosed) return
+          show(event.result.getOrThrow())
+        }
+        FollowEvent.Recheck -> if (session.needsRecheck) repaintAtPageHeight()
       }
     }
   }
 
-  private suspend fun show(raw: RawPaintFrame) {
-    val stage = session.appliedStage()
-    val lastTapShown = session.showsLastTap { renderer.evaluateString(it) }
+  private suspend fun show(received: ReceivedFrame) {
+    val raw = received.raw
+    val stage = received.forStage
+    val lastTapShown = session.showsLastTap(evaluate)
     if (viewport.matches(raw)) {
-      val resized = viewport.followPage(renderer)
+      val resized = followPage()
       val bitmap = if (session.isStaging) {
         if (!resized) raw.toImageBitmap() else null
       } else {
@@ -412,8 +451,14 @@ private class LiveFrameFollower(
   }
 
   private suspend fun repaintAtPageHeight() {
-    if (!viewport.followPage(renderer)) renderer.browser.invalidate()
+    if (!followPage()) invalidate()
   }
+
+  private suspend fun followPage(): Boolean = viewport.followPage(
+    measurePageHeightCss = { PageExtent.wholeCssPx(evaluate(PageExtent.READ)) },
+    configureViewport = configureViewport,
+    invalidate = invalidate,
+  )
 }
 
 internal class ResizedFrameHold {
@@ -426,7 +471,7 @@ internal class ResizedFrameHold {
   }
 }
 
-private class LiveViewportSize(environment: SnapshotEnvironment, initialHeightPx: Int, toggles: SectionToggles?) {
+internal class LiveViewportSize(environment: SnapshotEnvironment, initialHeightPx: Int, toggles: SectionToggles?) {
   private val density = environment.density
   private val logicalWidth = ceil(environment.widthPx / density).toInt().coerceAtLeast(1)
   private val widthPx = environment.widthPx
@@ -441,15 +486,19 @@ private class LiveViewportSize(environment: SnapshotEnvironment, initialHeightPx
 
   fun matches(raw: RawPaintFrame): Boolean = raw.widthPx in widthPx..surfaceWidth && raw.heightPx == heightPx
 
-  fun applyTo(renderer: DesktopWebRenderer) {
-    renderer.configureViewport(logicalWidth, logicalHeight, density)
+  fun applyTo(configureViewport: (Int, Int, Float) -> Unit) {
+    configureViewport(logicalWidth, logicalHeight, density)
   }
 
-  suspend fun followPage(renderer: DesktopWebRenderer): Boolean {
-    val pageHeight = renderer.measurePageHeightCss()
+  suspend fun followPage(
+    measurePageHeightCss: suspend () -> Int?,
+    configureViewport: (Int, Int, Float) -> Unit,
+    invalidate: () -> Unit,
+  ): Boolean {
+    val pageHeight = measurePageHeightCss()
     if (pageHeight == null || !sizing.follow(pageHeight)) return false
-    applyTo(renderer)
-    renderer.browser.invalidate()
+    applyTo(configureViewport)
+    invalidate()
     return true
   }
 
@@ -462,9 +511,6 @@ private class LiveViewportSize(environment: SnapshotEnvironment, initialHeightPx
     timeout = LIVE_PAINT_TIMEOUT,
   )?.bitmap
 }
-
-private suspend fun DesktopWebRenderer.measurePageHeightCss(): Int? =
-  PageExtent.wholeCssPx(evaluateString(PageExtent.READ))
 
 private suspend fun loadInitialDesktopFrame(
   renderer: DesktopWebRenderer,
@@ -479,7 +525,11 @@ private suspend fun loadInitialDesktopFrame(
     onLinkTap = onLinkTap,
   )
   if (loaded) {
-    viewport.followPage(renderer)
+    viewport.followPage(
+      measurePageHeightCss = { PageExtent.wholeCssPx(renderer.evaluateString(PageExtent.READ)) },
+      configureViewport = renderer::configureViewport,
+      invalidate = renderer.browser::invalidate,
+    )
     viewport.capturePaint(renderer)
   } else {
     null
@@ -501,7 +551,7 @@ private fun Modifier.desktopLivePointerInput(
   if (renderer == null) return this
   return pointerInput(renderer, density, taps, onTap, coordinated, scope, onPressSample) {
     var primaryDown = false
-    val releases = DesktopReleaseCoordinator(renderer, onTap, coordinated, scope)
+    val releases = DesktopReleaseCoordinator(renderer.browser::sendMouseEvent, onTap, coordinated, scope)
     val wheelAccumulator = WheelDeltaAccumulator()
     awaitPointerEventScope {
       while (true) {
@@ -541,8 +591,8 @@ private fun Modifier.desktopLivePointerInput(
   }
 }
 
-private class DesktopReleaseCoordinator(
-  private val renderer: DesktopWebRenderer,
+internal class DesktopReleaseCoordinator(
+  private val sendMouseEvent: (MouseEvent) -> Unit,
   private val onTap: (SectionTap) -> Unit,
   private val coordinated: Boolean,
   private val scope: CoroutineScope,
@@ -553,13 +603,20 @@ private class DesktopReleaseCoordinator(
     val x: Int,
     val y: Int,
     val uptime: Long,
+    var flushedUndecided: Boolean = false,
   )
 
   private var pending: PendingRelease? = null
 
   fun flush() {
     val held = pending ?: return
-    settlePending(held, held.tap.section)
+    if (held.tap.decided) {
+      settlePending(held, held.tap.section)
+    } else {
+      pending = null
+      held.flushedUndecided = true
+      cancelNativePress(held)
+    }
   }
 
   fun handle(tap: SectionTap, wasDown: Boolean, x: Int, y: Int, uptime: Long) {
@@ -569,7 +626,14 @@ private class DesktopReleaseCoordinator(
       tap.decided -> settle(release, tap.section)
       else -> {
         pending = release
-        scope.launch { settlePending(release, tap.awaitDecided()) }
+        scope.launch {
+          val hit = tap.awaitDecided()
+          if (release.flushedUndecided) {
+            if (hit != null) coordinate(release)
+          } else {
+            settlePending(release, hit)
+          }
+        }
       }
     }
   }
@@ -586,7 +650,7 @@ private class DesktopReleaseCoordinator(
 
   private fun releaseToPage(release: PendingRelease) {
     if (release.wasDown) {
-      renderer.browser.sendMouseEvent(
+      sendMouseEvent(
         syntheticMouseEvent(MouseEvent.MOUSE_RELEASED, release.uptime, 0, release.x, release.y, 1, MouseEvent.BUTTON1),
       )
     }
@@ -595,14 +659,23 @@ private class DesktopReleaseCoordinator(
   }
 
   private fun cancelPressedAndCoordinate(release: PendingRelease) {
+    cancelNativePress(release)
+    coordinate(release)
+  }
+
+  private fun cancelNativePress(release: PendingRelease) {
     if (release.wasDown) {
-      renderer.browser.sendMouseEvent(
+      sendMouseEvent(
         syntheticMouseEvent(MouseEvent.MOUSE_EXITED, release.uptime, 0, release.x, release.y, 0, MouseEvent.NOBUTTON),
       )
-      renderer.browser.sendMouseEvent(
+      sendMouseEvent(
         syntheticMouseEvent(MouseEvent.MOUSE_RELEASED, release.uptime, 0, -1, -1, 1, MouseEvent.BUTTON1),
       )
     }
+  }
+
+  private fun coordinate(release: PendingRelease) {
+    onTap(release.tap)
     release.tap.commitCoordinated()
   }
 }
