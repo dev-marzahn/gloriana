@@ -44,6 +44,8 @@ import androidx.compose.ui.graphics.toComposeImageBitmap
 import kotlin.test.Test
 import kotlin.test.assertIs
 
+private const val WAIT_TIMEOUT_MS = 5_000L
+
 @OptIn(ExperimentalTestApi::class)
 @HeavyUi
 class Tier2CoordinatedRevealTest {
@@ -59,13 +61,13 @@ class Tier2CoordinatedRevealTest {
         mapOf(BlockKind.Html("Status") to open, BlockKind.Html("Notebook") to unrelated)
       }
 
-      waitUntil(timeoutMillis = 5_000L) { shownColor("fast") == Color.Red && shownColor("slow") == Color.Red }
+      waitUntil(timeoutMillis = WAIT_TIMEOUT_MS) { shownColor("fast") == Color.Red && shownColor("slow") == Color.Red }
 
       val first = reveal.begin()!!
       runOnIdle { open = true }
       waitForIdle()
       reveal.seal(first)
-      waitUntil(timeoutMillis = 5_000L) { slowStarted.isCompleted }
+      waitUntil(timeoutMillis = WAIT_TIMEOUT_MS) { slowStarted.isCompleted }
 
       val second = reveal.begin()!!
       runOnIdle { unrelated = true }
@@ -73,7 +75,7 @@ class Tier2CoordinatedRevealTest {
       reveal.seal(second)
 
       releaseSlow.complete(Unit)
-      waitUntil(timeoutMillis = 5_000L) {
+      waitUntil(timeoutMillis = WAIT_TIMEOUT_MS) {
         second.isCompleted && shownColor("fast") == Color.Blue && shownColor("slow") == Color.Blue
       }
     }

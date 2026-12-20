@@ -197,6 +197,49 @@ class DesktopLiveSessionTest {
     }
 
   @Test
+  fun `a second release handled after flushing an undecided release settles independently without being clobbered`() =
+    runTest {
+      val firstSample = CompletableDeferred<String?>()
+      val secondSample = CompletableDeferred<String?>()
+      var firstCoordinated = false
+      var secondNative = false
+      val firstTap = SectionTap(hit = firstSample, density = 1f) { _, native, _ ->
+        if (!native) firstCoordinated = true
+      }
+      val secondTap = SectionTap(hit = secondSample, density = 1f) { _, native, _ ->
+        if (native) secondNative = true
+      }
+      val events = mutableListOf<MouseEvent>()
+      var onTapCalls = 0
+      val coordinator = DesktopReleaseCoordinator(
+        sendMouseEvent = { events += it },
+        onTap = { onTapCalls++ },
+        coordinated = true,
+        scope = this,
+      )
+
+      coordinator.handle(firstTap, wasDown = true, x = 40, y = 12, uptime = 100L)
+      coordinator.flush()
+      coordinator.handle(secondTap, wasDown = true, x = 80, y = 24, uptime = 200L)
+
+      firstSample.complete("1|120|status")
+      testScheduler.advanceUntilIdle()
+
+      assertTrue(firstCoordinated)
+      assertFalse(secondNative)
+      assertEquals(1, onTapCalls)
+      assertTrue(events.any { it.id == MouseEvent.MOUSE_RELEASED && it.x == -1 && it.y == -1 })
+      assertTrue(events.none { it.id == MouseEvent.MOUSE_RELEASED && it.x == 80 && it.y == 24 })
+
+      secondSample.complete("")
+      coordinator.flush()
+
+      assertTrue(secondNative)
+      assertEquals(2, onTapCalls)
+      assertTrue(events.any { it.id == MouseEvent.MOUSE_RELEASED && it.x == 80 && it.y == 24 })
+    }
+
+  @Test
   fun `coordinated tap starts a SectionMove so the list receives the shrink report`() = runTest {
     val tap = tapOn("1|120|status")
     val moving = SectionMoving()

@@ -41,6 +41,8 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.uuid.Uuid
 
+private const val WAIT_TIMEOUT_MS = 5_000L
+
 class SectionTapsTest {
   @Test
   fun `a pending page update cannot delay sampling until after native activation`() = runTest {
@@ -389,18 +391,18 @@ class SectionTapsTest {
     runComposeUiTest {
       val harness = StagedCoordinatedDomHarness()
       setContent { harness.Content() }
-      waitUntil(timeoutMillis = 5_000L) { harness.shown != null }
+      waitUntil(timeoutMillis = WAIT_TIMEOUT_MS) { harness.shown != null }
 
       runOnIdle { harness.shown!!.visible.toggle(BlockKind.Html("Status"), defaultOpen = false) }
-      waitUntil(timeoutMillis = 5_000L) { harness.tickets.size == 1 }
+      waitUntil(timeoutMillis = WAIT_TIMEOUT_MS) { harness.tickets.size == 1 }
       assertEquals(mapOf(harness.statusId to false, harness.notebookId to false), harness.dom)
 
       runOnIdle { harness.shown!!.visible.toggle(BlockKind.Html("Notebook"), defaultOpen = false) }
-      waitUntil(timeoutMillis = 5_000L) { harness.tickets.size == 2 }
+      waitUntil(timeoutMillis = WAIT_TIMEOUT_MS) { harness.tickets.size == 2 }
       assertEquals(mapOf(harness.statusId to false, harness.notebookId to false), harness.dom)
 
       harness.releaseSecondSnapshot.complete(Unit)
-      waitUntil(timeoutMillis = 5_000L) {
+      waitUntil(timeoutMillis = WAIT_TIMEOUT_MS) {
         harness.dom[harness.statusId] == true && harness.dom[harness.notebookId] == true
       }
 

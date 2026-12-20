@@ -206,7 +206,8 @@ private class SnapshotPublication(initial: SnapshotUiState) {
     renderer: SnapshotRenderer,
     cache: SnapshotCache,
   ): SnapshotUiState {
-    if ((published as? SnapshotUiState.Loading)?.takeIf { it.lastKnownHeightPx == null } != null) {
+    val current = published
+    if (current is SnapshotUiState.Loading && current.lastKnownHeightPx == null) {
       published = SnapshotUiState.Loading(cache.lastKnownHeightPx(variant.key.htmlHash, environment))
     }
     return loadSnapshotState(

@@ -3,6 +3,7 @@ package dev.marzahn.gloriana.ui.rendering.web
 import androidx.compose.ui.graphics.toComposeImageBitmap
 import dev.marzahn.gloriana.ui.rendering.web.document.WebDocument
 import dev.marzahn.gloriana.ui.rendering.web.document.WebPage
+import dev.marzahn.gloriana.ui.rendering.web.live.LiveViewportSurface
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancel
@@ -31,7 +32,7 @@ class DesktopWebRenderer internal constructor(
   private val loadSignals: DesktopLoadSignals,
   private val fetchScope: CoroutineScope,
   private val evaluateJavaScript: suspend () -> JavaScriptGateDecision,
-) : WebRenderer {
+) : WebRenderer, LiveViewportSurface {
   @Volatile private var jsEnabled: Boolean = false
   @Volatile private var hasDeviceMetricsOverride: Boolean = false
 
@@ -63,15 +64,16 @@ class DesktopWebRenderer internal constructor(
     }
   }
 
-  internal fun configureViewport(logicalWidth: Int, logicalHeight: Int, density: Float) {
+  override suspend fun evaluate(script: String): String? = evaluateString(script)
+
+  override fun configureViewport(logicalWidth: Int, logicalHeight: Int, density: Float) {
     renderHandler.configureViewport(logicalWidth, logicalHeight, density)
     browser.notifyScreenInfoChanged()
     browser.wasResized(logicalWidth.coerceAtLeast(1), logicalHeight.coerceAtLeast(1))
   }
 
-  internal suspend fun measureContentHeightCss(): Int {
-    val raw = browser.executeDevToolsMethod("Page.getLayoutMetrics")
-    return DesktopJcefConfig.parseLayoutMetricsHeightCss(raw)
+  override fun invalidate() {
+    browser.invalidate()
   }
 
   internal suspend fun captureSnapshot(
@@ -123,26 +125,6 @@ class DesktopWebRenderer internal constructor(
     return DesktopJcefConfig.parseScreenshotPng(raw)?.let { bytes ->
       withContext(Dispatchers.IO) { decodePngFrame(bytes) }
     }
-  }
-
-  internal suspend fun capturePaint(
-    logicalWidth: Int,
-    logicalHeight: Int,
-    density: Float,
-    expectedWidthPx: Int,
-    expectedHeightPx: Int,
-    timeout: Duration,
-  ): PaintedFrame? = awaitTargetPaint(
-    renderHandler = renderHandler,
-    expectedWidthPx = expectedWidthPx,
-    expectedHeightPx = expectedHeightPx,
-    maxWidthPx = maxOf(expectedWidthPx, expectedOsrSizePx(logicalWidth, density)),
-    maxHeightPx = maxOf(expectedHeightPx, expectedOsrSizePx(logicalHeight, density)),
-    timeout = timeout,
-    retryInterval = PAINT_RETRY_INTERVAL,
-  ) {
-    configureViewport(logicalWidth, logicalHeight, density)
-    browser.invalidate()
   }
 
   internal fun setLiveFrameSink(sink: ((RawPaintFrame) -> Unit)?) {
@@ -213,6 +195,31 @@ private fun decodePngFrame(pngBytes: ByteArray): PaintedFrame? = try {
   }
 } catch (_: IllegalArgumentException) {
   null
+}
+
+internal suspend fun DesktopWebRenderer.measureContentHeightCss(): Int {
+  val raw = browser.executeDevToolsMethod("Page.getLayoutMetrics")
+  return DesktopJcefConfig.parseLayoutMetricsHeightCss(raw)
+}
+
+internal suspend fun DesktopWebRenderer.capturePaint(
+  logicalWidth: Int,
+  logicalHeight: Int,
+  density: Float,
+  expectedWidthPx: Int,
+  expectedHeightPx: Int,
+  timeout: Duration,
+): PaintedFrame? = awaitTargetPaint(
+  renderHandler = renderHandler,
+  expectedWidthPx = expectedWidthPx,
+  expectedHeightPx = expectedHeightPx,
+  maxWidthPx = maxOf(expectedWidthPx, expectedOsrSizePx(logicalWidth, density)),
+  maxHeightPx = maxOf(expectedHeightPx, expectedOsrSizePx(logicalHeight, density)),
+  timeout = timeout,
+  retryInterval = PAINT_RETRY_INTERVAL,
+) {
+  configureViewport(logicalWidth, logicalHeight, density)
+  browser.invalidate()
 }
 
 internal suspend fun DesktopWebRenderer.awaitPaintReady(

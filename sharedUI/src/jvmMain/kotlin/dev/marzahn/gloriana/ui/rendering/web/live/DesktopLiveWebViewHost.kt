@@ -36,7 +36,7 @@ import dev.marzahn.gloriana.ui.rendering.web.LocalSectionMoveAnchor
 import dev.marzahn.gloriana.ui.rendering.web.RawPaintFrame
 import dev.marzahn.gloriana.ui.rendering.web.SectionMoving
 import dev.marzahn.gloriana.ui.rendering.web.WebRendererPool
-import dev.marzahn.gloriana.ui.rendering.web.evaluateString
+import dev.marzahn.gloriana.ui.rendering.web.capturePaint
 import dev.marzahn.gloriana.ui.rendering.web.snapshots.SnapshotEnvironment
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
@@ -117,7 +117,7 @@ class DesktopLiveWebViewHost internal constructor(
     } else {
       null
     }
-    val taps = request.rememberSectionTaps(activeRenderer, TapTargeting.UnderThePointer, onApply) { evaluateString(it) }
+    val taps = request.rememberSectionTaps(activeRenderer, TapTargeting.UnderThePointer, onApply) { evaluate(it) }
     val heldKeys = remember(activeRenderer) { HeldKeys<AwtKeyEvent> { activeRenderer?.browser?.sendKeyEvent(it) } }
     val frame = session.frame
     val pageHeightPx = frame?.height ?: liveHeightPx(initialHeightPx, request.environment.widthPx)
@@ -354,7 +354,7 @@ private fun DesktopLiveSessionEffect(
       pool = pool,
       dark = request.environment.theme.dark,
       prepare = { renderer ->
-        withContext(Dispatchers.IO) { viewport.applyTo(renderer.asViewportSurface()) }
+        withContext(Dispatchers.IO) { viewport.applyTo(renderer) }
         renderer.setLiveFrameSink { raw -> frames.trySend(ReceivedFrame(raw, session.appliedStage())) }
       },
       loadAndAwait = { renderer ->
@@ -369,7 +369,7 @@ private fun DesktopLiveSessionEffect(
         if (renderer != null) {
           session.onCoordinatedRepaint = { repaintRequests.trySend(Unit) }
           followJob = launch(Dispatchers.IO) {
-            LiveFrameFollower(viewport, session, renderer.asViewportSurface()).follow(frames, repaintRequests)
+            LiveFrameFollower(viewport, session, renderer).follow(frames, repaintRequests)
           }
         }
       },
@@ -387,20 +387,14 @@ private fun DesktopLiveSessionEffect(
   }
 }
 
-internal interface LiveViewportSurface {
+interface LiveViewportSurface {
   suspend fun evaluate(script: String): String?
   fun configureViewport(logicalWidth: Int, logicalHeight: Int, density: Float)
   fun invalidate()
-
-  suspend fun measurePageHeightCss(): Int? = PageExtent.wholeCssPx(evaluate(PageExtent.READ))
 }
 
-private fun DesktopWebRenderer.asViewportSurface(): LiveViewportSurface = object : LiveViewportSurface {
-  override suspend fun evaluate(script: String): String? = evaluateString(script)
-  override fun configureViewport(logicalWidth: Int, logicalHeight: Int, density: Float) =
-    this@asViewportSurface.configureViewport(logicalWidth, logicalHeight, density)
-  override fun invalidate() = browser.invalidate()
-}
+internal suspend fun LiveViewportSurface.measurePageHeightCss(): Int? =
+  PageExtent.wholeCssPx(evaluate(PageExtent.READ))
 
 internal class ReceivedFrame(
   val raw: RawPaintFrame,
@@ -526,7 +520,7 @@ private suspend fun loadInitialDesktopFrame(
     onLinkTap = onLinkTap,
   )
   if (loaded) {
-    viewport.followPage(renderer.asViewportSurface())
+    viewport.followPage(renderer)
     viewport.capturePaint(renderer)
   } else {
     null

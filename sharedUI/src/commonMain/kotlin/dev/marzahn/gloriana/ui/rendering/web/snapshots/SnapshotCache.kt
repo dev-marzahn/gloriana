@@ -11,12 +11,11 @@ import kotlinx.coroutines.withContext
 
 private const val MAX_REMEMBERED_HEIGHTS = 512
 
-class SnapshotCache(budget: SnapshotCacheBudget) {
+class SnapshotCache(
+  budget: SnapshotCacheBudget,
+  inFlightMutex: Mutex = Mutex(),
+) {
   constructor(maxBytes: Long) : this(SnapshotCacheBudget { maxBytes })
-
-  internal constructor(budget: SnapshotCacheBudget, inFlightMutex: Mutex) : this(budget) {
-    renders = InFlightRenders(this, inFlightMutex)
-  }
 
   val maxBytes: Long = budget.budgetBytes().also {
     require(it > 0L) { "Snapshot cache budget must be positive" }
@@ -27,8 +26,7 @@ class SnapshotCache(budget: SnapshotCacheBudget) {
   private val lastKnownHeights = LinkedHashMap<String, Int>()
   private var activeEnvironment: SnapshotEnvironment? = null
   private var usedBytesCount: Long = 0L
-  internal var renders = InFlightRenders(this)
-    private set
+  internal val renders = InFlightRenders(this, inFlightMutex)
 
   fun seenBeforeNow(key: SnapshotKey, environment: SnapshotEnvironment): SnapshotSeenBefore? {
     if (!mutex.tryLock()) return null
