@@ -95,7 +95,7 @@ private fun SummaryRow(
       .heightIn(min = SummaryRowMinHeight)
       .clickable(
         interactionSource = source,
-        indication = GlorianaIndication(GlorianaTheme.shapes.control, GlorianaIndication.Feedback.RaisedFillOnly),
+        indication = GlorianaIndication(GlorianaTheme.shapes.control, GlorianaIndication.Feedback.LayerOnly),
         role = Role.Button,
         onClick = onToggle,
       )

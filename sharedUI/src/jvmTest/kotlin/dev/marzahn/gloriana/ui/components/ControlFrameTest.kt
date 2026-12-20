@@ -1,0 +1,310 @@
+package dev.marzahn.gloriana.ui.components
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.interaction.FocusInteraction
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.PressInteraction
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.Text
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.v2.runComposeUiTest
+import androidx.compose.ui.unit.dp
+import dev.marzahn.elizabeth.ElizabethTokens
+import dev.marzahn.gloriana.logic.testing.HeavyScreenshot
+import dev.marzahn.gloriana.logic.testing.HeavyUi
+import dev.marzahn.gloriana.ui.theme.DarkLookColors
+import dev.marzahn.gloriana.ui.theme.DisabledControlColors
+import dev.marzahn.gloriana.ui.theme.GlorianaIndication
+import dev.marzahn.gloriana.ui.theme.GlorianaTheme
+import dev.marzahn.gloriana.ui.theme.LightLookColors
+import dev.marzahn.gloriana.ui.theme.WidthClass
+import dev.marzahn.gloriana.ui.theme.disabledControlColors
+import kotlin.math.abs
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+private const val CONTROL_TAG = "shared-control"
+private const val FRAME_MILLIS = 16L
+private const val COLOR_TOLERANCE = 0.03f
+private const val MID_EPSILON = 0.005f
+private val RingCenterOffset = ElizabethTokens.focusOffset + ElizabethTokens.focusWidth / 2
+
+private fun channelDistance(a: Color, b: Color): Float =
+  maxOf(abs(a.red - b.red), abs(a.green - b.green), abs(a.blue - b.blue))
+
+private fun assertColorNear(expected: Color, actual: Color, label: String = "") {
+  assertTrue(
+    abs(expected.red - actual.red) <= COLOR_TOLERANCE &&
+      abs(expected.green - actual.green) <= COLOR_TOLERANCE &&
+      abs(expected.blue - actual.blue) <= COLOR_TOLERANCE,
+    "$label expected=$expected actual=$actual",
+  )
+}
+
+@OptIn(ExperimentalTestApi::class)
+class ControlFrameTest {
+  @HeavyUi
+  @Test
+  fun `disabledControlColors splits container and edge at disabledContainerAlpha and content at disabledAlpha`() =
+    runComposeUiTest {
+      lateinit var filled: DisabledControlColors
+      lateinit var outlined: DisabledControlColors
+      lateinit var textOnly: DisabledControlColors
+      lateinit var darkFilled: DisabledControlColors
+      setContent {
+        GlorianaTheme(WidthClass.Compact, dark = false) {
+          filled = disabledControlColors(hasContainer = true, hasBorder = false)
+          outlined = disabledControlColors(hasContainer = false, hasBorder = true)
+          textOnly = disabledControlColors(hasContainer = false, hasBorder = false)
+        }
+        GlorianaTheme(WidthClass.Compact, dark = true) {
+          darkFilled = disabledControlColors(hasContainer = true, hasBorder = false)
+        }
+      }
+      val containerAlpha = ElizabethTokens.disabledContainerAlpha
+      val contentAlpha = ElizabethTokens.disabledAlpha
+      assertEquals(LightLookColors.text.copy(alpha = containerAlpha), filled.container)
+      assertEquals(Color.Transparent, filled.border)
+      assertEquals(LightLookColors.text.copy(alpha = contentAlpha), filled.content)
+
+      assertEquals(Color.Transparent, outlined.container)
+      assertEquals(LightLookColors.text.copy(alpha = containerAlpha), outlined.border)
+      assertEquals(LightLookColors.text.copy(alpha = contentAlpha), outlined.content)
+
+      assertEquals(Color.Transparent, textOnly.container)
+      assertEquals(Color.Transparent, textOnly.border)
+      assertEquals(LightLookColors.text.copy(alpha = contentAlpha), textOnly.content)
+
+      assertEquals(DarkLookColors.text.copy(alpha = containerAlpha), darkFilled.container)
+      assertEquals(DarkLookColors.text.copy(alpha = contentAlpha), darkFilled.content)
+    }
+
+  @HeavyScreenshot
+  @Test
+  fun `a disabled tappable control takes no events and fades to disabledAlpha`() = runComposeUiTest {
+    var clicks = 0
+    setContent {
+      GlorianaTheme(WidthClass.Compact, dark = false, reducedMotion = true) {
+        val colors = GlorianaTheme.colors
+        Box(Modifier.background(colors.canvas).padding(16.dp)) {
+          Box(
+            Modifier
+              .size(48.dp)
+              .testTag(CONTROL_TAG)
+              .fadeWhenDisabled(enabled = false)
+              .tappable(RectangleShape, enabled = false) { clicks++ }
+              .background(colors.accent),
+          )
+        }
+      }
+    }
+    onNodeWithTag(CONTROL_TAG).performClick()
+    assertEquals(0, clicks)
+
+    val bounds = onNodeWithTag(CONTROL_TAG).fetchSemanticsNode().boundsInRoot
+    val cx = ((bounds.left + bounds.right) / 2).toInt()
+    val cy = ((bounds.top + bounds.bottom) / 2).toInt()
+    val expected = LightLookColors.accent
+      .copy(alpha = ElizabethTokens.disabledAlpha)
+      .compositeOver(LightLookColors.canvas)
+    assertColorNear(expected, onRoot().captureToImage().toPixelMap()[cx, cy], "disabled alpha")
+  }
+
+  @HeavyUi
+  @Test
+  fun `a busy control keeps its width announces progress and ignores a second activation`() = runComposeUiTest {
+    var busy by mutableStateOf(false)
+    var clicks = 0
+    setContent {
+      GlorianaTheme(WidthClass.Compact, dark = false, reducedMotion = true) {
+        Box(
+          Modifier
+            .testTag(CONTROL_TAG)
+            .tappable(RectangleShape, busy = busy, busyDescription = "Saving") { clicks++ }
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+        ) {
+          BusyContent(busy = busy) {
+            Text("Save changes")
+          }
+        }
+      }
+    }
+    val restingBounds = onNodeWithTag(CONTROL_TAG).fetchSemanticsNode().boundsInRoot
+    assertNull(onNodeWithTag(CONTROL_TAG).fetchSemanticsNode().config.getOrNull(SemanticsProperties.StateDescription))
+
+    onNodeWithTag(CONTROL_TAG).performClick()
+    assertEquals(1, clicks)
+
+    busy = true
+    waitForIdle()
+    val busyNode = onNodeWithTag(CONTROL_TAG).fetchSemanticsNode()
+    assertEquals(restingBounds.width, busyNode.boundsInRoot.width)
+    assertEquals("Saving", busyNode.config.getOrNull(SemanticsProperties.StateDescription))
+    assertEquals(LiveRegionMode.Polite, busyNode.config.getOrNull(SemanticsProperties.LiveRegion))
+
+    onNodeWithTag(CONTROL_TAG).performClick()
+    assertEquals(1, clicks)
+
+    busy = false
+    waitForIdle()
+    onNodeWithTag(CONTROL_TAG).performClick()
+    assertEquals(2, clicks)
+  }
+
+  @HeavyUi
+  @Test
+  fun `paddedTarget announces progress and ignores repeats when busy`() = runComposeUiTest {
+    val source = MutableInteractionSource()
+    var busy by mutableStateOf(true)
+    var clicks = 0
+    setContent {
+      GlorianaTheme(WidthClass.Compact, dark = false, reducedMotion = true) {
+        Box(
+          Modifier
+            .size(48.dp)
+            .testTag(CONTROL_TAG)
+            .paddedTarget(
+              interactionSource = source,
+              padding = PaddingValues(0.dp),
+              enabled = true,
+              takesFocus = true,
+              onClick = { clicks++ },
+              busy = busy,
+              busyDescription = "Working",
+            ),
+        )
+      }
+    }
+    val busyNode = onNodeWithTag(CONTROL_TAG).fetchSemanticsNode()
+    assertEquals("Working", busyNode.config.getOrNull(SemanticsProperties.StateDescription))
+    assertEquals(LiveRegionMode.Polite, busyNode.config.getOrNull(SemanticsProperties.LiveRegion))
+
+    onNodeWithTag(CONTROL_TAG).performClick()
+    assertEquals(0, clicks)
+
+    busy = false
+    waitForIdle()
+    assertNull(onNodeWithTag(CONTROL_TAG).fetchSemanticsNode().config.getOrNull(SemanticsProperties.StateDescription))
+    onNodeWithTag(CONTROL_TAG).performClick()
+    assertEquals(1, clicks)
+  }
+
+  @HeavyScreenshot
+  @Test
+  fun `ControlFrame draws state layer in contentColor and keeps focus ring across selection changes`() =
+    runComposeUiTest {
+      val source = MutableInteractionSource()
+      var selected by mutableStateOf(false)
+      setContent {
+        GlorianaTheme(WidthClass.Compact, dark = false, reducedMotion = true) {
+          val colors = GlorianaTheme.colors
+          val fill = if (selected) colors.accent else colors.raised
+          val content = if (selected) colors.accentFg else colors.text
+          Box(Modifier.background(colors.canvas).padding(16.dp)) {
+            ControlFrame(
+              interactionSource = source,
+              shape = RectangleShape,
+              feedback = GlorianaIndication.Feedback.Standard,
+              contentColor = content,
+            ) {
+              Box(Modifier.size(48.dp).testTag(CONTROL_TAG).background(fill))
+            }
+          }
+        }
+      }
+      val bounds = onNodeWithTag(CONTROL_TAG).fetchSemanticsNode().boundsInRoot
+      val cx = ((bounds.left + bounds.right) / 2).toInt()
+      val cy = ((bounds.top + bounds.bottom) / 2).toInt()
+      val ringY = (bounds.top - with(density) { RingCenterOffset.toPx() }).toInt()
+
+      source.tryEmit(FocusInteraction.Focus())
+      source.tryEmit(PressInteraction.Press(Offset.Zero))
+      waitForIdle()
+      val unselectedPixels = onRoot().captureToImage().toPixelMap()
+      assertColorNear(
+        LightLookColors.text.copy(alpha = ElizabethTokens.stateLayerPressed).compositeOver(LightLookColors.raised),
+        unselectedPixels[cx, cy],
+        "unselected state layer",
+      )
+      assertColorNear(LightLookColors.accent, unselectedPixels[cx, ringY], "focus ring before selection")
+
+      selected = true
+      waitForIdle()
+      val selectedPixels = onRoot().captureToImage().toPixelMap()
+      assertColorNear(
+        LightLookColors.accentFg.copy(alpha = ElizabethTokens.stateLayerPressed).compositeOver(LightLookColors.accent),
+        selectedPixels[cx, cy],
+        "selected state layer in accentFg",
+      )
+      assertColorNear(LightLookColors.accent, selectedPixels[cx, ringY], "focus ring kept after selection")
+    }
+
+  @HeavyScreenshot
+  @Test
+  fun `ListRow selection colour animates on effects fast and snaps under reduced motion`() {
+    fun sampleMidRowPixel(reducedMotion: Boolean): Color {
+      var pixel = Color.Unspecified
+      runComposeUiTest {
+        mainClock.autoAdvance = false
+        var selected by mutableStateOf(false)
+        setContent {
+          GlorianaTheme(WidthClass.Compact, dark = false, reducedMotion = reducedMotion) {
+            Box(Modifier.size(200.dp, 64.dp).background(GlorianaTheme.colors.canvas)) {
+              ListRow(
+                name = AnnotatedString("Row"),
+                line = null,
+                onClick = {},
+                avatar = { Box(Modifier.size(24.dp)) },
+                selection = if (selected) RowSelection.Selected else RowSelection.Unselected,
+                modifier = Modifier.testTag(CONTROL_TAG),
+              )
+            }
+          }
+        }
+        mainClock.advanceTimeBy(FRAME_MILLIS)
+        val bounds = onNodeWithTag(CONTROL_TAG).fetchSemanticsNode().boundsInRoot
+        val px = (bounds.right - with(density) { 12.dp.toPx() }).toInt()
+        val py = ((bounds.top + bounds.bottom) / 2).toInt()
+        selected = true
+        repeat(3) { mainClock.advanceTimeBy(FRAME_MILLIS) }
+        pixel = onRoot().captureToImage().toPixelMap()[px, py]
+      }
+      return pixel
+    }
+
+    val animated = sampleMidRowPixel(reducedMotion = false)
+    assertTrue(
+      channelDistance(animated, LightLookColors.canvas) > MID_EPSILON &&
+        channelDistance(animated, LightLookColors.accentSoft) > MID_EPSILON,
+      "ListRow selection colour should be mid-animation: $animated",
+    )
+    assertColorNear(
+      LightLookColors.accentSoft,
+      sampleMidRowPixel(reducedMotion = true),
+      "ListRow selection colour snaps under reduced motion",
+    )
+  }
+}

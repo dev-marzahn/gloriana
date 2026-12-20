@@ -8,11 +8,17 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Text
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusManager
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PixelMap
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.ui.input.InputMode
+import androidx.compose.ui.input.InputModeManager
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
@@ -37,6 +43,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.height
+import dev.marzahn.elizabeth.ElizabethTokens
 import dev.marzahn.gloriana.logic.testing.HeavyScreenshot
 import dev.marzahn.gloriana.logic.testing.HeavyUi
 import dev.marzahn.gloriana.ui.testing.assertOn
@@ -64,7 +71,11 @@ class BackButtonTest {
   @Test
   fun pressingHoveringAndFocusingCoverArrowAndWordsAsOneControl() = runComposeUiTest {
     val canvas = LightLookColors.canvas
+    lateinit var focusManager: FocusManager
+    lateinit var inputModeManager: InputModeManager
     setContent {
+      focusManager = LocalFocusManager.current
+      inputModeManager = LocalInputModeManager.current
       GlorianaTheme(WidthClass.Compact, dark = false) {
         Box(Modifier.width(phone).background(canvas).padding(horizontal = gutter)) {
           BackButton(label, onBack = {})
@@ -82,26 +93,37 @@ class BackButtonTest {
     assertColorNear(canvas, atRest.at(fillStartSampleX, midY, density))
     assertColorNear(canvas, atRest.at(fillEndSampleX, midY, density))
 
+    val pressedFill = LightLookColors.text.copy(alpha = ElizabethTokens.stateLayerPressed).compositeOver(canvas)
+    val hoveredFill = LightLookColors.text.copy(alpha = ElizabethTokens.stateLayerHover).compositeOver(canvas)
+
+    runOnIdle { inputModeManager.requestInputMode(InputMode.Touch) }
     onRoot().performTouchInput { down(Offset(with(density) { wordsX.toPx() }, with(density) { midY.toPx() })) }
     mainClock.advanceTimeBy(500)
     val pressed = onRoot().captureToImage().toPixelMap()
-    assertColorNear(LightLookColors.surface3, pressed.at(fillStartSampleX, midY, density))
-    assertColorNear(LightLookColors.surface3, pressed.at(fillEndSampleX, midY, density))
-    assertColorNear(LightLookColors.surface3, pressed.at(wordsX, 6.dp, density))
-    assertColorNear(LightLookColors.surface3, pressed.at(wordsX, 42.dp, density))
+    assertColorNear(pressedFill, pressed.at(fillStartSampleX, midY, density))
+    assertColorNear(pressedFill, pressed.at(fillEndSampleX, midY, density))
+    assertColorNear(pressedFill, pressed.at(wordsX, 6.dp, density))
+    assertColorNear(pressedFill, pressed.at(wordsX, 42.dp, density))
     assertColorNear(canvas, pressed.at(7.dp, midY, density))
     assertColorNear(canvas, pressed.at(wordsX, 3.dp, density))
     onRoot().performTouchInput { up() }
     mainClock.advanceTimeBy(500)
+    val afterRelease = onRoot().captureToImage().toPixelMap()
+    assertColorNear(canvas, afterRelease.at(fillStartSampleX, midY, density))
+    assertColorNear(canvas, afterRelease.at(5.dp, midY, density))
 
     onRoot().performMouseInput { moveTo(Offset(with(density) { wordsX.toPx() }, with(density) { midY.toPx() })) }
     mainClock.advanceTimeBy(500)
     val hovered = onRoot().captureToImage().toPixelMap()
-    assertColorNear(LightLookColors.surface2, hovered.at(fillStartSampleX, midY, density))
-    assertColorNear(LightLookColors.surface2, hovered.at(fillEndSampleX, midY, density))
+    assertColorNear(hoveredFill, hovered.at(fillStartSampleX, midY, density))
+    assertColorNear(hoveredFill, hovered.at(fillEndSampleX, midY, density))
     onRoot().performMouseInput { exit() }
     mainClock.advanceTimeBy(500)
 
+    runOnIdle {
+      focusManager.clearFocus(force = true)
+      inputModeManager.requestInputMode(InputMode.Keyboard)
+    }
     button.requestFocus()
     waitForIdle()
     val focused = onRoot().captureToImage().toPixelMap()
@@ -238,7 +260,9 @@ class BackButtonTest {
     val pixels = onRoot().captureToImage().toPixelMap()
     val sampleX = with(density) { wordsX.toPx() }.roundToInt().coerceIn(0, pixels.width - 1)
     val rowBottomPx = with(density) { bounds.height.toPx() }.roundToInt().coerceAtMost(pixels.height)
-    val fillYs = (0 until rowBottomPx).filter { y -> pixels[sampleX, y].near(LightLookColors.surface3) }
+    val pressedFill =
+      LightLookColors.text.copy(alpha = ElizabethTokens.stateLayerPressed).compositeOver(LightLookColors.canvas)
+    val fillYs = (0 until rowBottomPx).filter { y -> pixels[sampleX, y].near(pressedFill) }
     assertTrue(fillYs.isNotEmpty(), "pressed fill should be drawn at 200% text")
 
     val fillTop = with(density) { fillYs.first().toDp() }

@@ -1,25 +1,54 @@
 package dev.marzahn.gloriana.ui.components
 
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.updateTransition
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.indication
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.isSpecified
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.Dp
-import dev.marzahn.gloriana.ui.theme.focusRing
+import dev.marzahn.gloriana.ui.theme.GlorianaIndication
+import dev.marzahn.gloriana.ui.theme.GlorianaTheme
+import dev.marzahn.gloriana.ui.theme.animateControlAlpha
 
-internal fun Modifier.describingState(description: String?): Modifier =
-  if (description == null) this else semantics { stateDescription = description }
+@Composable
+fun Modifier.fadeWhenDisabled(enabled: Boolean): Modifier {
+  val alpha by animateControlAlpha(if (enabled) 1f else GlorianaTheme.states.disabledAlpha, label = "disabled-alpha")
+  return graphicsLayer { this.alpha = alpha }
+}
+
+internal fun guardBusy(busy: Boolean, onClick: () -> Unit): () -> Unit =
+  if (busy) ({}) else onClick
+
+internal fun Modifier.describingState(description: String?, live: Boolean = false): Modifier =
+  if (description == null) {
+    this
+  } else {
+    semantics {
+      stateDescription = description
+      if (live) liveRegion = LiveRegionMode.Polite
+    }
+  }
 
 internal fun Modifier.paddedTarget(
   interactionSource: MutableInteractionSource,
@@ -27,20 +56,65 @@ internal fun Modifier.paddedTarget(
   enabled: Boolean,
   takesFocus: Boolean,
   onClick: () -> Unit,
+  busy: Boolean = false,
+  busyDescription: String? = null,
 ): Modifier = unfocusableUnless(takesFocus)
-  .clickable(interactionSource, indication = null, enabled = enabled, role = Role.Button, onClick = onClick)
+  .describingState(if (busy) busyDescription else null, live = busy)
+  .clickable(
+    interactionSource,
+    indication = null,
+    enabled = enabled,
+    role = Role.Button,
+    onClick = guardBusy(busy, onClick),
+  )
   .padding(padding)
+
+@Composable
+fun BusyContent(
+  busy: Boolean,
+  modifier: Modifier = Modifier,
+  indicator: @Composable () -> Unit = { RunningDot() },
+  content: @Composable () -> Unit,
+) {
+  val reduced = GlorianaTheme.reducedMotion
+  val fadeSpec = GlorianaTheme.motion.fade { fast }
+  val transition = updateTransition(busy, label = "busy")
+  val progress = transition.animateFloat(
+    transitionSpec = { if (reduced) snap() else fadeSpec },
+    label = "busy-progress",
+  ) { if (it) 1f else 0f }
+  Box(modifier, contentAlignment = Alignment.Center) {
+    Box(Modifier.graphicsLayer { alpha = 1f - progress.value }) { content() }
+    if (transition.currentState || transition.targetState) {
+      Box(Modifier.matchParentSize().graphicsLayer { alpha = progress.value }, contentAlignment = Alignment.Center) {
+        indicator()
+      }
+    }
+  }
+}
 
 @Composable
 internal fun ControlFrame(
   interactionSource: MutableInteractionSource,
   shape: Shape,
   modifier: Modifier = Modifier,
+  feedback: GlorianaIndication.Feedback = GlorianaIndication.Feedback.FocusOnly,
+  contentColor: Color = Color.Unspecified,
+  onInverse: Boolean = false,
   content: @Composable () -> Unit,
 ) {
   Box(modifier.minimumInteractiveComponentSize(), contentAlignment = Alignment.Center, propagateMinConstraints = true) {
-    Box(Modifier.focusRing(interactionSource, shape), propagateMinConstraints = true) {
-      CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides Dp.Unspecified, content = content)
+    val resolvedContentColor = if (contentColor.isSpecified) contentColor else LocalContentColor.current
+    CompositionLocalProvider(
+      LocalMinimumInteractiveComponentSize provides Dp.Unspecified,
+      LocalContentColor provides resolvedContentColor,
+    ) {
+      Box(
+        Modifier.indication(interactionSource, GlorianaIndication(shape, feedback, onInverse)),
+        propagateMinConstraints = true,
+      ) {
+        content()
+      }
     }
   }
 }
