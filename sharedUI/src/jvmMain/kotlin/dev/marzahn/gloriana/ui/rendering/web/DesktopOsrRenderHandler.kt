@@ -13,6 +13,7 @@ import org.jetbrains.skia.ImageInfo
 import java.awt.Point
 import java.awt.Rectangle
 import java.nio.ByteBuffer
+import kotlin.math.ceil
 
 private const val DEFAULT_VIEWPORT_WIDTH = 640
 private const val DEFAULT_VIEWPORT_HEIGHT = 120
@@ -48,22 +49,58 @@ internal class RawPaintFrame(
   ).use { it.toComposeImageBitmap() }
 }
 
+internal fun effectiveOsrScale(density: Float): Double = density.toDouble().coerceAtLeast(1.0)
+
+internal fun expectedOsrSizePx(logicalSize: Int, density: Float): Int =
+  ceil(logicalSize.coerceAtLeast(1) * effectiveOsrScale(density)).toInt().coerceAtLeast(1)
+
+private class TargetBounds(
+  val minWidthPx: Int,
+  val maxWidthPx: Int,
+  val minHeightPx: Int,
+  val maxHeightPx: Int,
+) {
+  fun matches(width: Int, height: Int): Boolean =
+    width in minWidthPx..maxWidthPx && height in minHeightPx..maxHeightPx
+}
+
+private fun targetBounds(
+  expectedWidthPx: Int,
+  expectedHeightPx: Int,
+  maxWidthPx: Int,
+  maxHeightPx: Int,
+): TargetBounds {
+  val minW = expectedWidthPx.coerceAtLeast(1)
+  val minH = expectedHeightPx.coerceAtLeast(1)
+  return TargetBounds(minW, maxWidthPx.coerceAtLeast(minW), minH, maxHeightPx.coerceAtLeast(minH))
+}
+
+private sealed interface PaintWait {
+  val bounds: TargetBounds
+
+  class Frame(
+    override val bounds: TargetBounds,
+    val deferred: CompletableDeferred<PaintedFrame>,
+  ) : PaintWait
+
+  class Ready(
+    override val bounds: TargetBounds,
+    val deferred: CompletableDeferred<Unit>,
+  ) : PaintWait
+}
+
 internal class DesktopOsrRenderHandler : CefRenderHandlerAdapter() {
   @Volatile private var viewWidth: Int = DEFAULT_VIEWPORT_WIDTH
   @Volatile private var viewHeight: Int = DEFAULT_VIEWPORT_HEIGHT
   @Volatile private var scaleFactor: Double = 1.0
-  @Volatile private var targetMinWidthPx: Int = 1
-  @Volatile private var targetMaxWidthPx: Int = Int.MAX_VALUE
-  @Volatile private var targetMinHeightPx: Int = 1
-  @Volatile private var targetMaxHeightPx: Int = Int.MAX_VALUE
-  @Volatile private var paintDeferred: CompletableDeferred<PaintedFrame>? = null
+  @Volatile private var paintWait: PaintWait? = null
   @Volatile private var transparentFallback: RawPaintFrame? = null
   @Volatile private var liveFrameSink: ((RawPaintFrame) -> Unit)? = null
 
   fun configureViewport(logicalWidth: Int, logicalHeight: Int, density: Float) {
     viewWidth = logicalWidth.coerceAtLeast(1)
     viewHeight = logicalHeight.coerceAtLeast(1)
-    scaleFactor = density.toDouble().coerceAtLeast(1.0)
+    scaleFactor = effectiveOsrScale(density)
   }
 
   fun armPaintWait(
@@ -71,19 +108,23 @@ internal class DesktopOsrRenderHandler : CefRenderHandlerAdapter() {
     expectedHeightPx: Int,
     maxWidthPx: Int = expectedWidthPx,
     maxHeightPx: Int = expectedHeightPx,
-  ): CompletableDeferred<PaintedFrame> {
-    targetMinWidthPx = expectedWidthPx.coerceAtLeast(1)
-    targetMaxWidthPx = maxWidthPx.coerceAtLeast(targetMinWidthPx)
-    targetMinHeightPx = expectedHeightPx.coerceAtLeast(1)
-    targetMaxHeightPx = maxHeightPx.coerceAtLeast(targetMinHeightPx)
+  ): CompletableDeferred<PaintedFrame> = CompletableDeferred<PaintedFrame>().also { deferred ->
     transparentFallback = null
-    val deferred = CompletableDeferred<PaintedFrame>()
-    paintDeferred = deferred
-    return deferred
+    paintWait = PaintWait.Frame(targetBounds(expectedWidthPx, expectedHeightPx, maxWidthPx, maxHeightPx), deferred)
+  }
+
+  fun armPaintReadyWait(
+    expectedWidthPx: Int,
+    expectedHeightPx: Int,
+    maxWidthPx: Int = expectedWidthPx,
+    maxHeightPx: Int = expectedHeightPx,
+  ): CompletableDeferred<Unit> = CompletableDeferred<Unit>().also { deferred ->
+    transparentFallback = null
+    paintWait = PaintWait.Ready(targetBounds(expectedWidthPx, expectedHeightPx, maxWidthPx, maxHeightPx), deferred)
   }
 
   fun clearPaintWait() {
-    paintDeferred = null
+    paintWait = null
     transparentFallback = null
   }
 
@@ -123,15 +164,19 @@ internal class DesktopOsrRenderHandler : CefRenderHandlerAdapter() {
     width: Int,
     height: Int,
   ) {
-    val pending = pendingCaptureIfMatched(width, height)
+    if (popup || buffer == null || !hasValidFrameDimensions(buffer, width, height)) return
+    val wait = paintWait?.takeIf { it.bounds.matches(width, height) }
+    if (wait is PaintWait.Ready && wait.deferred.complete(Unit)) {
+      paintWait = null
+    }
+    val frameWait = wait as? PaintWait.Frame
     val sink = liveFrameSink
-    val wantsFrame = pending != null || sink != null
-    val raw = if (!popup && buffer != null && wantsFrame) copyRawFrame(buffer, width, height) else null
-    if (raw != null) {
-      if (pending != null) {
+    if (frameWait != null || sink != null) {
+      val raw = copyRawFrame(buffer, width, height)
+      if (frameWait != null) {
         if (raw.hasOpaquePixel()) {
-          if (pending.complete(PaintedFrame(raw.toImageBitmap(), raw.widthPx, raw.heightPx))) {
-            paintDeferred = null
+          if (frameWait.deferred.complete(PaintedFrame(raw.toImageBitmap(), raw.widthPx, raw.heightPx))) {
+            paintWait = null
             transparentFallback = null
           }
         } else {
@@ -141,16 +186,15 @@ internal class DesktopOsrRenderHandler : CefRenderHandlerAdapter() {
       sink?.invoke(raw)
     }
   }
-
-  private fun pendingCaptureIfMatched(width: Int, height: Int): CompletableDeferred<PaintedFrame>? =
-    paintDeferred?.takeIf {
-      width in targetMinWidthPx..targetMaxWidthPx && height in targetMinHeightPx..targetMaxHeightPx
-    }
 }
 
-private fun copyRawFrame(buffer: ByteBuffer, width: Int, height: Int): RawPaintFrame? {
+private fun hasValidFrameDimensions(buffer: ByteBuffer, width: Int, height: Int): Boolean {
   val byteCount = width.toLong() * height.toLong() * BYTES_PER_PIXEL
-  if (width <= 0 || height <= 0 || buffer.capacity().toLong() < byteCount) return null
+  return width > 0 && height > 0 && buffer.capacity().toLong() >= byteCount
+}
+
+private fun copyRawFrame(buffer: ByteBuffer, width: Int, height: Int): RawPaintFrame {
+  val byteCount = width.toLong() * height.toLong() * BYTES_PER_PIXEL
   val bytes = ByteArray(byteCount.toInt())
   val view = buffer.duplicate()
   view.clear()

@@ -8,7 +8,6 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
@@ -62,7 +61,6 @@ import org.junit.jupiter.api.TestInstance
 import kotlin.test.Test
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
-import kotlin.time.Duration.Companion.seconds
 
 private const val COORDINATED_WAIT_TIMEOUT_MS = 15_000L
 
@@ -135,6 +133,7 @@ class DesktopCoordinatedRevealJcefTest {
         val openSnapHeight = snapHeight.value
         onNodeWithTag("live-page").performSemanticsAction(SemanticsActions.OnClick)
         waitUntil(timeoutMillis = COORDINATED_WAIT_TIMEOUT_MS) { liveState.value is LiveWebState.Active }
+        waitForIdle()
         recording = true
         onNodeWithTag("live-shared").performTouchInput { click(Offset(40f, 12f)) }
         waitUntil(timeoutMillis = COORDINATED_WAIT_TIMEOUT_MS) {
@@ -189,9 +188,8 @@ class DesktopCoordinatedRevealJcefTest {
     onFrameDraw: () -> Unit,
   ) {
     val snapshotRenderer = remember { DesktopSnapshotRenderer(pool) }
-    val scope = rememberCoroutineScope()
     var open by remember { mutableStateOf(true) }
-    val currentReveal = remember(scope) { SectionReveal(scope = scope, timeout = 10.seconds) }
+    val currentReveal = remember { SectionReveal(coordinated = true) }
     val pendingGen = remember { arrayOfNulls<SectionReveal.Generation>(1) }
     val anchor = remember(currentReveal) {
       object : SectionMoveAnchor {

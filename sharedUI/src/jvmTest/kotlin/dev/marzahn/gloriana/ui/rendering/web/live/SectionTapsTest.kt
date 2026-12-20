@@ -539,6 +539,40 @@ class SectionTapsTest {
     }
   }
 
+  @Test
+  fun `the deferred returned by start completes only on that press sample and surfaces null on evaluation error`() =
+    runTest {
+      val applyGate = CompletableDeferred<String?>()
+      val pressGate = CompletableDeferred<String?>()
+      var calls = 0
+      val taps = SectionTaps(
+        this, 1f, 8f, 500L,
+        evaluate = {
+          when (++calls) {
+            1 -> applyGate.await()
+            2 -> pressGate.await()
+            else -> null
+          }
+        },
+        repeatChoice = { _, _ -> false },
+        toggles = SectionToggles.of(motion = null),
+        targeting = TapTargeting.UnderThePointer,
+      )
+      val applyJob = launch(start = CoroutineStart.UNDISPATCHED) {
+        taps.applyChoices(mapOf("status" to true))
+      }
+      val sample = taps.start(Offset.Zero, 0L)
+      applyGate.complete("")
+      applyJob.join()
+      assertFalse(sample.isCompleted)
+
+      pressGate.complete("1|40|status")
+      assertEquals("1|40|status", sample.await())
+
+      val failedSample = taps.start(Offset.Zero, 100L)
+      assertNull(failedSample.await())
+    }
+
   private fun tapsSampling(scope: CoroutineScope, sample: suspend () -> String?) = SectionTaps(
     scope, 2f, 8f, 500L,
     evaluate = { sample() },

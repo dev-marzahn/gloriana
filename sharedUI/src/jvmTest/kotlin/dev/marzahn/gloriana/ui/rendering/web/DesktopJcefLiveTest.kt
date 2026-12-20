@@ -44,7 +44,6 @@ import dev.marzahn.gloriana.ui.theme.WidthClass
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
@@ -81,17 +80,13 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
-import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 
 private const val HOSTILE_WEB_SCRIPT_FIXTURE = "hostile-web-script"
 private const val REMOTE_FONT_AND_SCRIPT_FIXTURE = "remote-font-and-script"
 private const val UNSUPPORTED_CSS_FIXTURE = "unsupported-css"
 private const val RUNTIME_FAKE_ASSET_IMAGE = "${WebDocument.ASSET_ORIGIN}/remote-images/99"
-private const val PROBE_POLL_ATTEMPTS = 40
-private val PROBE_POLL_INTERVAL = 100.milliseconds
 private val LOAD_TIMEOUT = 15.seconds
-private val DEVTOOLS_TIMEOUT = 5.seconds
 private const val DEVTOOLS_TIMEOUT_MS = 5_000L
 private const val COLOR_PROBE_ARGB = (0xFF shl 24) or (18 shl 16) or (52 shl 8) or 86
 private const val REMOTE_IMAGE_SIDE_PX = 64
@@ -198,6 +193,10 @@ class DesktopJcefLiveTest {
         renderer.loadAndAwaitFinished(page, javaScriptRequested = true, timeout = LOAD_TIMEOUT, onLinkTap = null),
       )
       assertTrue(renderer.javaScriptEnabled)
+      assertEquals(
+        "1",
+        renderer.evalStringOnce("document.documentElement.dataset.hostileScriptStarted ?? ''"),
+      )
 
       val results = awaitProbeJson(renderer, "probe-results")
       assertEquals(
@@ -230,8 +229,13 @@ class DesktopJcefLiveTest {
         renderer.loadAndAwaitFinished(page, javaScriptRequested = true, timeout = LOAD_TIMEOUT, onLinkTap = null),
       )
       assertFalse(renderer.javaScriptEnabled)
-      delay(300.milliseconds)
-      val text = evalString(renderer, "document.getElementById('probe-results')?.textContent ?? ''")
+      assertEquals(
+        "",
+        renderer.evalStringOnce("document.documentElement.dataset.hostileScriptStarted ?? ''"),
+      )
+      val text = renderer.evalStringOnce(
+        "document.fonts.ready.then(() => document.getElementById('probe-results')?.textContent ?? '')",
+      )
       assertEquals("pending", text)
     }
   }
@@ -246,7 +250,7 @@ class DesktopJcefLiveTest {
       assertTrue(
         renderer.loadAndAwaitFinished(page, javaScriptRequested = true, timeout = LOAD_TIMEOUT, onLinkTap = null),
       )
-      delay(300.milliseconds)
+      assertEquals("ready", renderer.evalStringOnce("document.fonts.ready.then(() => 'ready')"))
       val served = interceptedRequests.filter { it.statusCode == WebAssetResponder.STATUS_OK }.map { it.url }
       assertEquals(listOf(WebDocument.DOCUMENT_URL), served)
       assertTrue(
@@ -257,11 +261,11 @@ class DesktopJcefLiveTest {
       )
       assertEquals(
         "script-not-loaded",
-        evalString(renderer, "document.getElementById('remote-script-status')?.textContent ?? ''"),
+        renderer.evalStringOnce("document.getElementById('remote-script-status')?.textContent ?? ''"),
       )
       assertEquals(
         "0",
-        evalString(renderer, "String(Array.from(document.fonts).filter(f => f.status === 'loaded').length)"),
+        renderer.evalStringOnce("String(Array.from(document.fonts).filter(f => f.status === 'loaded').length)"),
       )
     }
   }
@@ -366,6 +370,38 @@ class DesktopJcefLiveTest {
     val cardReady = assertIs<SnapshotResult.Ready>(cardResult)
     assertEquals(360, cardReady.bitmap.widthPx)
     assertTrue(cardReady.bitmap.heightPx > 20)
+  }
+
+  @Test
+  fun desktopSnapshotRendererCapturesFrameWhenDensityIsBelowOne() = runBlocking {
+    val renderer = DesktopSnapshotRenderer(productionGatePool)
+    val colorTree = assertIs<RenderTreeResult.Parsed>(
+      RenderTree.parseHtml("<div style=\"width:400px;height:125px;background:rgb(18,52,86);\"></div>"),
+    ).tree
+    val colorPage = WebDocument.build(
+      colorTree,
+      headStyle = "html,body{margin:0;padding:0;background:rgb(18,52,86);}",
+    )
+    val result = renderer.render(
+      SnapshotRequest(
+        page = colorPage,
+        environment = SnapshotEnvironment(
+          theme = testSnapshotTheme(dark = false, linkColorArgb = 0xFF0000FF.toInt()),
+          fontSizeCssPx = 16f,
+          density = 0.8f,
+          widthPx = 320,
+          loadImages = false,
+        ),
+      ),
+    )
+    val ready = assertIs<SnapshotResult.Ready>(result, "Expected sub-1x density snapshot to succeed")
+    assertEquals(320, ready.bitmap.widthPx, "Unexpected sub-1x snapshot width")
+    assertTrue(ready.bitmap.heightPx >= 100, "Expected sub-1x snapshot height >= 100, got ${ready.bitmap.heightPx}")
+    val pixels = IntArray(ready.bitmap.widthPx * ready.bitmap.heightPx)
+    ready.bitmap.image.readPixels(pixels)
+    val centerRow = (ready.bitmap.heightPx / 2) * ready.bitmap.widthPx
+    val centerPixel = pixels[centerRow + (ready.bitmap.widthPx / 2)]
+    assertEquals(COLOR_PROBE_ARGB, centerPixel)
   }
 
   @Test
@@ -611,14 +647,12 @@ class DesktopJcefLiveTest {
         "Expected link document to finish loading",
       )
       assertTrue(
-        renderer.capturePaint(
+        renderer.awaitPaintReady(
           logicalWidth = 400,
           logicalHeight = 200,
           density = 1f,
-          expectedWidthPx = 400,
-          expectedHeightPx = 200,
           timeout = LOAD_TIMEOUT,
-        ) != null,
+        ),
         "Expected link document to paint before clicking",
       )
       dispatchMouseClick(renderer, x = 40, y = 40)
@@ -684,19 +718,28 @@ class DesktopJcefLiveTest {
   }
 
   private suspend fun awaitProbeJson(renderer: DesktopWebRenderer, elementId: String): Map<String, String> {
-    repeat(PROBE_POLL_ATTEMPTS) {
-      val text = evalString(renderer, "document.getElementById('$elementId')?.textContent ?? ''")
-      if (!text.isNullOrBlank() && text != "pending") {
-        val obj = Json.parseToJsonElement(text).jsonObject
-        return obj.mapValues { (_, v) -> v.jsonPrimitive.content }
-      }
-      delay(PROBE_POLL_INTERVAL)
-    }
-    error("Timed out waiting for probe results in #$elementId")
+    val text = renderer.evalStringOnce(probeReadyExpression(elementId), timeout = LOAD_TIMEOUT)
+    require(!text.isNullOrBlank()) { "Timed out waiting for probe results in #$elementId" }
+    val obj = Json.parseToJsonElement(text).jsonObject
+    return obj.mapValues { (_, v) -> v.jsonPrimitive.content }
   }
 
-  private suspend fun evalString(renderer: DesktopWebRenderer, expression: String): String? =
-    renderer.evaluateString(expression, timeout = DEVTOOLS_TIMEOUT, awaitPromise = true)
+  private fun probeReadyExpression(elementId: String): String = """
+    new Promise(resolve => {
+      const el = document.getElementById('$elementId');
+      const read = () => {
+        const text = el?.textContent?.trim() ?? '';
+        return text && text !== 'pending' ? text : null;
+      };
+      const current = read();
+      if (current) { resolve(current); return; }
+      const observer = new MutationObserver(() => {
+        const next = read();
+        if (next) { observer.disconnect(); resolve(next); }
+      });
+      observer.observe(el, { childList: true, characterData: true, subtree: true });
+    })
+  """.trimIndent()
 
   private fun buildLocalTrapHtml(localOrigin: String, keyFilePath: String): String {
     val normalizedPath = keyFilePath.replace("\\", "/")

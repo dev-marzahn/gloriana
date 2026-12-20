@@ -26,18 +26,57 @@ internal suspend fun CefBrowser.executeDevToolsMethod(
   devToolsClient?.executeDevToolsMethod(method, params)
 }
 
+internal suspend fun CefBrowser.executeDevToolsMethodOnce(
+  method: String,
+  params: String? = null,
+  timeout: Duration = DEFAULT_DEVTOOLS_TIMEOUT,
+): String? = awaitSingleDevToolsResult(timeout) {
+  devToolsClient?.executeDevToolsMethod(method, params)
+}
+
 internal suspend fun DesktopWebRenderer.evaluateString(
   expression: String,
   timeout: Duration = DEFAULT_DEVTOOLS_TIMEOUT,
   awaitPromise: Boolean = false,
 ): String? {
-  val params = buildJsonObject {
-    put("expression", expression)
-    put("returnByValue", true)
-    if (awaitPromise) put("awaitPromise", true)
-  }.toString()
-  val raw = browser.executeDevToolsMethod("Runtime.evaluate", params, timeout)
+  val raw = browser.executeDevToolsMethod(
+    method = "Runtime.evaluate",
+    params = runtimeEvaluateParams(expression, awaitPromise),
+    timeout = timeout,
+  )
   return parseEvalStringValue(raw)
+}
+
+internal suspend fun DesktopWebRenderer.evalStringOnce(
+  expression: String,
+  timeout: Duration = DEFAULT_DEVTOOLS_TIMEOUT,
+  awaitPromise: Boolean = true,
+): String? {
+  val raw = browser.executeDevToolsMethodOnce(
+    method = "Runtime.evaluate",
+    params = runtimeEvaluateParams(expression, awaitPromise),
+    timeout = timeout,
+  )
+  return parseEvalStringValue(raw)
+}
+
+private fun runtimeEvaluateParams(expression: String, awaitPromise: Boolean): String = buildJsonObject {
+  put("expression", expression)
+  put("returnByValue", true)
+  if (awaitPromise) put("awaitPromise", true)
+}.toString()
+
+internal suspend fun awaitSingleDevToolsResult(
+  timeout: Duration,
+  invoke: () -> CompletableFuture<String>?,
+): String? {
+  val future = if (timeout > Duration.ZERO) invoke() else null
+  if (future == null) return null
+  val result = CompletableDeferred<String?>()
+  future.whenComplete { value, error ->
+    result.complete(if (error == null) value else null)
+  }
+  return withTimeoutOrNull(timeout) { result.await() }
 }
 
 internal suspend fun awaitDevToolsResult(

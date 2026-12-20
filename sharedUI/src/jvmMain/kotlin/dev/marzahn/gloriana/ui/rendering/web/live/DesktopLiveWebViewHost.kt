@@ -40,6 +40,7 @@ import dev.marzahn.gloriana.ui.rendering.web.evaluateString
 import dev.marzahn.gloriana.ui.rendering.web.snapshots.SnapshotEnvironment
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
@@ -89,9 +90,13 @@ internal class WheelDeltaAccumulator(
   }
 }
 
-class DesktopLiveWebViewHost(
+class DesktopLiveWebViewHost internal constructor(
   private val pool: WebRendererPool<DesktopWebRenderer>,
+  private val onPressSample: (Deferred<String?>) -> Unit,
+  private val onFramePainted: () -> Unit = {},
 ) : LiveWebViewHost {
+  constructor(pool: WebRendererPool<DesktopWebRenderer>) : this(pool, onPressSample = {}, onFramePainted = {})
+
   override val isSupported: Boolean = true
 
   @Composable
@@ -103,7 +108,7 @@ class DesktopLiveWebViewHost(
     modifier: Modifier,
   ) {
     val focusRequester = remember { FocusRequester() }
-    val session = remember(request) { DesktopLiveSession() }
+    val session = remember(request) { DesktopLiveSession(onFramePainted = onFramePainted) }
     val activeRenderer = session.renderer
     val anchor = LocalSectionMoveAnchor.current
     val coordinated = anchor.reveal.coordinated && request.sectionToggles?.easing == null
@@ -148,7 +153,8 @@ class DesktopLiveWebViewHost(
         .onKeyEvent { event -> forwardDesktopKeyEvent(activeRenderer, event, taps, heldKeys) }
         .focusable()
         .desktopLivePointerInput(
-          activeRenderer, request.environment.density, focusRequester, taps, onTap, coordinated, moveScope,
+          activeRenderer, request.environment.density, focusRequester, taps,
+          onTap, coordinated, moveScope, onPressSample,
         ),
     ) {
       frame?.let { current ->
@@ -184,7 +190,10 @@ private suspend fun applyCoordinatedDesktop(
   }
 }
 
-internal class DesktopLiveSession(private val clock: TimeSource = TimeSource.Monotonic) {
+internal class DesktopLiveSession(
+  private val clock: TimeSource = TimeSource.Monotonic,
+  private val onFramePainted: () -> Unit = {},
+) {
   private class Drawing(val frame: ImageBitmap?, val settled: Boolean)
 
   internal class CoordinatedStage {
@@ -228,11 +237,14 @@ internal class DesktopLiveSession(private val clock: TimeSource = TimeSource.Mon
     onCoordinatedRepaint?.invoke()
   }
 
-  fun commitCoordinatedPaint(stage: CoordinatedStage, bitmap: ImageBitmap?) = synchronized(lock) {
-    if (staged === stage) staged = null
-    if (bitmap != null) {
-      drawing = Drawing(bitmap, settled = true)
+  fun commitCoordinatedPaint(stage: CoordinatedStage, bitmap: ImageBitmap?) {
+    synchronized(lock) {
+      if (staged === stage) staged = null
+      if (bitmap != null) {
+        drawing = Drawing(bitmap, settled = true)
+      }
     }
+    if (bitmap != null) onFramePainted()
   }
 
   fun cancelCoordinatedPaint(stage: CoordinatedStage) = synchronized(lock) {
@@ -275,15 +287,19 @@ internal class DesktopLiveSession(private val clock: TimeSource = TimeSource.Mon
     resized: Boolean,
     lastTapShown: Boolean,
     forStage: CoordinatedStage? = null,
-  ) = synchronized(lock) {
-    val activeStage = staged
-    if (activeStage != null) {
-      if (activeStage === forStage && !resized && shown != null) {
-        activeStage.ready.complete(shown)
+  ) {
+    val painted = synchronized(lock) {
+      val activeStage = staged
+      if (activeStage != null) {
+        if (activeStage === forStage && !resized && shown != null) {
+          activeStage.ready.complete(shown)
+        }
+        return@synchronized false
       }
-      return@synchronized
+      drawing = Drawing(shown ?: drawing.frame, settled = !resized && lastTapShown && lastTap is LastTap.Shown)
+      shown != null
     }
-    drawing = Drawing(shown ?: drawing.frame, settled = !resized && lastTapShown && lastTap is LastTap.Shown)
+    if (painted) onFramePainted()
   }
 }
 
@@ -480,9 +496,10 @@ private fun Modifier.desktopLivePointerInput(
   onTap: (SectionTap) -> Unit,
   coordinated: Boolean,
   scope: CoroutineScope,
+  onPressSample: (Deferred<String?>) -> Unit,
 ): Modifier {
   if (renderer == null) return this
-  return pointerInput(renderer, density, taps, onTap, coordinated, scope) {
+  return pointerInput(renderer, density, taps, onTap, coordinated, scope, onPressSample) {
     var primaryDown = false
     val releases = DesktopReleaseCoordinator(renderer, onTap, coordinated, scope)
     val wheelAccumulator = WheelDeltaAccumulator()
@@ -506,7 +523,7 @@ private fun Modifier.desktopLivePointerInput(
             when (event.type) {
               PointerEventType.Press -> {
                 releases.flush()
-                taps?.start(change.position, change.uptimeMillis)
+                taps?.start(change.position, change.uptimeMillis)?.let(onPressSample)
               }
               PointerEventType.Move -> taps?.move(change.position)
               else -> taps?.cancel()
