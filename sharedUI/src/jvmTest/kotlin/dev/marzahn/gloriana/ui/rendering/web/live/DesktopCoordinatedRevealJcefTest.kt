@@ -140,6 +140,7 @@ class DesktopCoordinatedRevealJcefTest {
         waitUntil(timeoutMillis = COORDINATED_WAIT_TIMEOUT_MS) {
           liveHeight.value < openLiveHeight / 2 && snapHeight.value < openSnapHeight * 3 / 4
         }
+        recording = false
         assertTrue(
           pairedHeights.none { (live, snap) -> snap < openSnapHeight && live >= openLiveHeight },
           "Snapshot shrank before live JCEF frame committed: $pairedHeights",
@@ -189,9 +190,9 @@ class DesktopCoordinatedRevealJcefTest {
     onFrameDraw: () -> Unit,
   ) {
     val snapshotRenderer = remember { DesktopSnapshotRenderer(pool) }
-    val scope = rememberCoroutineScope()
+    val realTimeScope = rememberCoroutineScope { Dispatchers.Default }
     var open by remember { mutableStateOf(true) }
-    val currentReveal = remember(scope) { SectionReveal(scope = scope, timeout = 10.seconds) }
+    val currentReveal = remember(realTimeScope) { SectionReveal(scope = realTimeScope, timeout = 10.seconds) }
     val pendingGen = remember { arrayOfNulls<SectionReveal.Generation>(1) }
     val anchor = remember(currentReveal) {
       object : SectionMoveAnchor {
