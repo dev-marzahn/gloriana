@@ -1,0 +1,31 @@
+name: heavy-test
+
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  heavy-test:
+    name: heavy-test
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: ./.github/actions/setup
+      - name: Run heavy tests
+        id: heavy_test
+        timeout-minutes: 300
+        run: xvfb-run --auto-servernum ./gradlew heavyTest --continue
+      - name: Report setup failure
+        if: ${{ failure() && steps.heavy_test.outcome == 'skipped' }}
+        run: |
+          {
+            echo "### Heavy tests failed before they ran"
+            echo ""
+            echo "Check the job log for checkout or setup errors."
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Report failing tests
+        if: ${{ failure() && steps.heavy_test.outcome == 'failure' }}
+        run: python3 .github/scripts/junit-report.py

@@ -15,9 +15,26 @@ lookup() {
   fi
 }
 
+nightly_passed() {
+  local runs ids id jobs published
+  runs=$(lookup "actions/workflows/nightly.yml/runs?branch=main&head_sha=$GITHUB_SHA&status=success&per_page=100") || return 1
+  ids=$(jq -r --arg sha "$GITHUB_SHA" '
+    .workflow_runs[] | select(.head_branch == "main" and .head_sha == $sha and .conclusion == "success"
+      and (.event == "schedule" or .event == "workflow_dispatch")) | .id
+  ' <<< "$runs") || return 1
+  while read -r id; do
+    [[ -n $id ]] || continue
+    jobs=$(lookup "actions/runs/$id/jobs?per_page=100") || return 1
+    published=$(jq 'any(.jobs[]; .name == "publish / Publish the nightly prerelease" and .conclusion == "success")' \
+      <<< "$jobs") || return 1
+    [[ $published == true ]] && return 0
+  done <<< "$ids"
+  return 1
+}
+
 ref=$(lookup "git/ref/tags/$channel")
 if [[ ${2:-} == --published ]]; then
-  if [[ $(jq -r '.object.sha' <<< "$ref") != "$GITHUB_SHA" ]]; then
+  if [[ $(jq -r '.object.sha' <<< "$ref") != "$GITHUB_SHA" ]] || { [[ $channel == nightly ]] && ! nightly_passed; }; then
     printf 'false\n'
     exit 0
   fi

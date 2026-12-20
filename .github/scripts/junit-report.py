@@ -32,7 +32,7 @@ SPEC = ReportSpec(
     item_singular="failing test",
     item_plural="failing tests",
     unreadable_label="XML",
-    fallback_heading="Nightly failed with no failing test cases recorded",
+    fallback_heading="Heavy tests failed with no failing test cases recorded",
     fallback_body="Check the job log for compilation, setup, or runtime errors.",
 )
 

@@ -14,9 +14,8 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 SCRIPTS_DIR = REPO_ROOT / ".github" / "scripts"
 
 
-def make_stub_gh(bin_dir: Path, routes: dict[str, dict]) -> Path:
+def make_stub_gh(bin_dir: Path, routes: dict[str, dict]) -> None:
     routes_file = bin_dir / "routes.json"
-    calls_file = bin_dir / "calls.log"
     routes_file.write_text(json.dumps(routes), encoding="utf-8")
     gh_path = bin_dir / "gh"
     gh_path.write_text(
@@ -24,7 +23,6 @@ def make_stub_gh(bin_dir: Path, routes: dict[str, dict]) -> Path:
         "import json, sys\n"
         f"routes = json.loads(open({str(routes_file)!r}, encoding='utf-8').read())\n"
         "endpoint = sys.argv[2] if len(sys.argv) > 2 and sys.argv[1] == 'api' else ''\n"
-        f"open({str(calls_file)!r}, 'a', encoding='utf-8').write(endpoint + '\\n')\n"
         "if endpoint not in routes:\n"
         "    sys.stderr.write(f'unexpected endpoint: {endpoint}\\n')\n"
         "    sys.exit(2)\n"
@@ -35,20 +33,6 @@ def make_stub_gh(bin_dir: Path, routes: dict[str, dict]) -> Path:
         encoding="utf-8",
     )
     gh_path.chmod(gh_path.stat().st_mode | stat.S_IEXEC)
-    return calls_file
-
-
-def make_recording_gh(bin_dir: Path) -> Path:
-    calls_file = bin_dir / "gh_calls.jsonl"
-    gh_path = bin_dir / "gh"
-    gh_path.write_text(
-        "#!/usr/bin/env python3\n"
-        "import json, sys\n"
-        f"open({str(calls_file)!r}, 'a', encoding='utf-8').write(json.dumps(sys.argv[1:]) + '\\n')\n",
-        encoding="utf-8",
-    )
-    gh_path.chmod(gh_path.stat().st_mode | stat.S_IEXEC)
-    return calls_file
 
 
 def make_stub_hdiutil(bin_dir: Path, outcomes: list[dict]) -> Path:
@@ -120,23 +104,21 @@ class ReadVersionScriptTests(unittest.TestCase):
 
 
 class ChannelTests(unittest.TestCase):
-    def run_script(self, routes: dict, sha: str, *args, script="nightly-runs.sh"):
+    def run_script(self, routes: dict, sha: str, *args) -> subprocess.CompletedProcess:
         with tempfile.TemporaryDirectory() as tmp:
             bin_dir = Path(tmp)
-            calls_file = make_stub_gh(bin_dir, routes)
+            make_stub_gh(bin_dir, routes)
             env = os.environ.copy()
             env["PATH"] = f"{bin_dir}:{env['PATH']}"
             env["GITHUB_REPOSITORY"] = "dev-marzahn/gloriana"
             env["GITHUB_SHA"] = sha
-            res = subprocess.run(
-                ["bash", str(SCRIPTS_DIR / script), *args],
+            return subprocess.run(
+                ["bash", str(SCRIPTS_DIR / "channel.sh"), *args],
                 capture_output=True,
                 text=True,
                 env=env,
                 check=False,
             )
-            calls = calls_file.read_text(encoding="utf-8").splitlines() if calls_file.exists() else []
-            return res, calls
 
     def test_only_forward_channel_moves_are_allowed(self):
         repo = "repos/dev-marzahn/gloriana"
@@ -147,62 +129,43 @@ class ChannelTests(unittest.TestCase):
                         f"{repo}/git/ref/tags/{channel}": {"object": {"sha": "published"}} if status else None,
                         f"{repo}/compare/published...candidate": {"status": status},
                     }
-                    res, _ = self.run_script(routes, "candidate", channel, script="channel.sh")
+                    res = self.run_script(routes, "candidate", channel)
                     self.assertEqual(res.returncode == 0, status in (None, "ahead", "identical"), res.stderr)
 
-    def test_verify_green_rejects_feature_branch_run_and_queries_main(self):
-        sha = "abc1234"
-        runs_ep = f"repos/dev-marzahn/gloriana/actions/workflows/nightly.yml/runs?branch=main&head_sha={sha}&status=completed&per_page=100"
-        routes = {
-            runs_ep: {
-                "workflow_runs": [
-                    {
-                        "id": 101,
-                        "head_sha": sha,
-                        "head_branch": "feat/unmerged",
-                        "event": "workflow_dispatch",
-                        "conclusion": "success",
-                    }
-                ]
-            },
-            "repos/dev-marzahn/gloriana/actions/runs/101/jobs?per_page=100": {
-                "jobs": [{"name": "heavy-test", "conclusion": "success"}]
-            },
-        }
-        res, calls = self.run_script(routes, sha)
-        self.assertEqual(res.returncode, 0, res.stderr)
-        self.assertEqual(res.stdout, "")
-        self.assertIn(runs_ep, calls)
+    repo = "repos/dev-marzahn/gloriana"
+    jobs_url = f"{repo}/actions/runs/42/jobs?per_page=100"
 
-    def test_verify_green_accepts_main_green_heavy_test(self):
-        sha = "abc1234"
-        runs_ep = f"repos/dev-marzahn/gloriana/actions/workflows/nightly.yml/runs?branch=main&head_sha={sha}&status=completed&per_page=100"
-        routes = {
-            runs_ep: {
-                "workflow_runs": [
-                    {
-                        "id": 202,
-                        "head_sha": sha,
-                        "head_branch": "main",
-                        "event": "schedule",
-                        "conclusion": "success",
-                    }
-                ]
-            },
-            "repos/dev-marzahn/gloriana/actions/runs/202/jobs?per_page=100": {
-                "jobs": [{"name": "heavy-test", "conclusion": "success"}]
-            },
-        }
-        res, _ = self.run_script(routes, sha)
-        self.assertEqual(res.returncode, 0, res.stderr)
-        self.assertEqual(res.stdout.strip(), "202")
-
+    def live_nightly(self, sha, run_result="success", publish_result="success", event="workflow_dispatch"):
+        run = dict(id=42, head_branch="main", head_sha=sha, event=event, conclusion=run_result)
+        publish = dict(name="publish / Publish the nightly prerelease", conclusion=publish_result)
+        runs = f"{self.repo}/actions/workflows/nightly.yml/runs?branch=main&head_sha={sha}&status=success&per_page=100"
         names = ["SHA256SUMS"] + [f"gloriana-nightly-{suffix}" for suffix in (
             "arm64-v8a.apk", "armeabi-v7a.apk", "x86_64.apk", "linux-x64.AppImage", "linux-x64.deb",
             "macos-arm64.dmg", "macos-x64.dmg", "windows-x64.msi",
         )]
         assets = [dict(name=name, state="uploaded", size=42, label=f"{name} ({sha})") for name in names]
         live = dict(tag_name="nightly", draft=False, prerelease=True, target_commitish=sha, assets=assets)
+        return {
+            f"{self.repo}/git/ref/tags/nightly": {"object": {"sha": sha}},
+            f"{self.repo}/releases/tags/nightly": live,
+            runs: {"workflow_runs": [run]},
+            self.jobs_url: {"jobs": [publish]} if publish_result else None,
+        }
+
+    def test_live_assets_do_not_qualify_a_failed_nightly_for_a_skip(self):
+        sha = "abc1234"
+        for run, publish in (("failure", "failure"), ("failure", "success"), ("success", "skipped"), ("success", None)):
+            with self.subTest(run=run, publish=publish):
+                routes = self.live_nightly(sha, run, publish, event="schedule")
+                res = self.run_script(routes, sha, "nightly", "--published")
+                self.assertEqual(res.returncode, 0, res.stderr)
+                self.assertEqual(res.stdout.strip(), "false")
+
+    def test_published_only_when_the_live_nightly_holds_every_asset_of_this_commit(self):
+        sha = "abc1234"
+        routes = self.live_nightly(sha)
+        live = routes[f"{self.repo}/releases/tags/nightly"]
+        assets = live["assets"]
         for tag, release in (
             (sha, None), ("older", live), (sha, dict(live, target_commitish="older")),
             (sha, dict(live, assets=assets[1:])), (sha, dict(live, assets=[dict(assets[0], label="old"), *assets[1:]])),
@@ -211,25 +174,9 @@ class ChannelTests(unittest.TestCase):
             with self.subTest(tag=tag, release=release):
                 routes["repos/dev-marzahn/gloriana/git/ref/tags/nightly"] = {"object": {"sha": tag}}
                 routes["repos/dev-marzahn/gloriana/releases/tags/nightly"] = release
-                res, _ = self.run_script(routes, sha, "--published")
+                res = self.run_script(routes, sha, "nightly", "--published")
                 self.assertEqual(res.returncode, 0, res.stderr)
-                self.assertEqual(res.stdout.strip(), "202" if tag == sha and release is live else "")
-
-    def test_failed_runs_and_skipped_suites_do_not_count_as_green(self):
-        sha = "def5678"
-        runs_ep = f"repos/dev-marzahn/gloriana/actions/workflows/nightly.yml/runs?branch=main&head_sha={sha}&status=completed&per_page=100"
-        for run, job in (("failure", "success"), ("failure", "failure"), ("success", "skipped")):
-            routes = {
-                runs_ep: {"workflow_runs": [
-                    {"id": 301, "head_sha": sha, "head_branch": "main", "event": "schedule", "conclusion": run}
-                ]},
-                "repos/dev-marzahn/gloriana/actions/runs/301/jobs?per_page=100": {
-                    "jobs": [{"name": "heavy-test", "conclusion": job}]
-                },
-            }
-            res, _ = self.run_script(routes, sha)
-            self.assertEqual(res.returncode, 0, res.stderr)
-            self.assertEqual(res.stdout, "", f"expected no green run for {run}/{job}")
+                self.assertEqual(res.stdout.strip(), "true" if tag == sha and release is live else "false")
 
 
 class XmlReportHelperTests(unittest.TestCase):
@@ -440,46 +387,6 @@ class LintReportScriptTests(unittest.TestCase):
             self.assertEqual(res.returncode, 0, res.stderr)
             text = summary.read_text(encoding="utf-8")
             self.assertIn("### Android lint failed", text)
-
-
-class PublishReleaseScriptTests(unittest.TestCase):
-    def test_release_channel_creates_tagged_release_with_changelog(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            tmp_path = Path(tmp)
-            bin_dir = tmp_path / "bin"
-            bin_dir.mkdir()
-            calls_file = make_recording_gh(bin_dir)
-            assets_dir = tmp_path / "assets"
-            assets_dir.mkdir()
-            (assets_dir / "SHA256SUMS").write_text("data", encoding="utf-8")
-            changelog = tmp_path / "CHANGELOG.md"
-            changelog.write_text("## Changes\n", encoding="utf-8")
-            env = os.environ.copy()
-            env["PATH"] = f"{bin_dir}:{env['PATH']}"
-            env["GITHUB_REPOSITORY"] = "dev-marzahn/gloriana"
-            res = subprocess.run(
-                [
-                    str(SCRIPTS_DIR / "publish-release.sh"),
-                    "1.2.3",
-                    str(assets_dir),
-                    str(changelog),
-                ],
-                capture_output=True,
-                text=True,
-                env=env,
-                check=False,
-            )
-            calls = (
-                [json.loads(line) for line in calls_file.read_text(encoding="utf-8").splitlines()]
-                if calls_file.exists()
-                else []
-            )
-        self.assertEqual(res.returncode, 0, res.stderr)
-        self.assertEqual(len(calls), 1)
-        self.assertIn("SHA256SUMS", calls[0])
-        self.assertEqual(calls[0][:3], ["release", "create", "v1.2.3"])
-        self.assertIn("--verify-tag", calls[0])
-        self.assertIn("--notes-file", calls[0])
 
 
 class CreateDmgRunResult(NamedTuple):

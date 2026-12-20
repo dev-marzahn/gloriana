@@ -8,16 +8,13 @@ on:
     paths:
       - ".github/workflows/release.yml"
       - ".github/workflows/package-apps.yml"
-      - ".github/workflows/publish-release.yml"
       - ".github/actions/setup/**"
       - ".github/scripts/**"
-      - "cliff.toml"
       - "androidApp/build.gradle.kts"
       - "desktopApp/build.gradle.kts"
 
 permissions:
   contents: read
-  actions: read
 
 concurrency:
   group: release-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
@@ -40,18 +37,6 @@ jobs:
               exit 1
             fi
           fi
-      - name: Verify green nightly on commit
-        if: github.event_name == 'push'
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          set -euo pipefail
-          verified_run_id=$(.github/scripts/nightly-runs.sh)
-          if [ -z "$verified_run_id" ]; then
-            echo "::error::No successful nightly on main for ${GITHUB_SHA}. Wait for or trigger a green nightly before tagging."
-            exit 1
-          fi
-          echo "Verified green nightly run ${verified_run_id} for commit ${GITHUB_SHA}"
 
   package-pr:
     needs: [verify]
@@ -62,8 +47,13 @@ jobs:
     with:
       channel: release
 
-  package:
+  heavy-test:
     needs: [verify]
+    if: github.event_name == 'push'
+    uses: ./.github/workflows/heavy-test.yml
+
+  package:
+    needs: [heavy-test]
     if: github.event_name == 'push'
     permissions:
       contents: read
@@ -77,11 +67,13 @@ jobs:
       ANDROID_RELEASE_KEY_ALIAS: ${{ secrets.ANDROID_RELEASE_KEY_ALIAS }}
       ANDROID_RELEASE_KEY_PASSWORD: ${{ secrets.ANDROID_RELEASE_KEY_PASSWORD }}
 
-  publish:
+  lint-and-publish:
     needs: [package]
     if: github.event_name == 'push'
     permissions:
       contents: write
-    uses: ./.github/workflows/publish-release.yml
+    uses: dev-marzahn/conventions/.github/workflows/release.yml@100.0.0
     with:
-      version: ${{ needs.package.outputs.version }}
+      lint-task: lint
+      java-version: "25.0.5+8"
+      assets-artifact: release-assets

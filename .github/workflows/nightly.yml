@@ -7,6 +7,7 @@ on:
   pull_request:
     paths:
       - ".github/workflows/nightly.yml"
+      - ".github/workflows/heavy-test.yml"
       - ".github/workflows/package-apps.yml"
       - ".github/actions/setup/**"
       - ".github/scripts/**"
@@ -15,7 +16,6 @@ on:
 
 permissions:
   contents: read
-  actions: read
 
 concurrency:
   group: nightly-${{ github.event_name == 'pull_request' && github.ref || 'main' }}
@@ -23,31 +23,28 @@ concurrency:
 
 jobs:
   check:
+    permissions:
+      contents: read
+      actions: read
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
       should_run: ${{ steps.decide.outputs.should_run }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-      - name: Check branch and whether main changed since the last nightly
+      - name: Check the branch, and whether a scheduled run already published this commit
         id: decide
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
-          if [ "${GITHUB_EVENT_NAME}" = "pull_request" ]; then
-            echo "should_run=true" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-
-          if [ "$GITHUB_REF" != refs/heads/main ]; then
+          if [ "$GITHUB_EVENT_NAME" != pull_request ] && [ "$GITHUB_REF" != refs/heads/main ]; then
             echo "::error::Nightly runs only on main"
             exit 1
           fi
-          green_run=$(.github/scripts/nightly-runs.sh --published)
-          if [ -n "$green_run" ]; then
+          if [ "$GITHUB_EVENT_NAME" = schedule ] && [ "$(bash .github/scripts/channel.sh nightly --published)" = true ]; then
             echo "should_run=false" >> "$GITHUB_OUTPUT"
-            echo "Skipped nightly: a green nightly already exists for ${GITHUB_SHA}." >> "$GITHUB_STEP_SUMMARY"
+            echo "Skipped nightly: the nightly prerelease is already published from ${GITHUB_SHA}." >> "$GITHUB_STEP_SUMMARY"
           else
             echo "should_run=true" >> "$GITHUB_OUTPUT"
           fi
@@ -60,40 +57,28 @@ jobs:
     uses: dev-marzahn/conventions/.github/workflows/prerelease-version.yml@100.0.0
 
   heavy-test:
-    name: heavy-test
-    needs: [check]
+    needs: check
+    if: needs.check.outputs.should_run == 'true'
+    uses: ./.github/workflows/heavy-test.yml
+
+  android-lint:
+    needs: check
     if: needs.check.outputs.should_run == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 360
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
       - uses: ./.github/actions/setup
-      - name: Run heavy tests
-        id: heavy_test
-        timeout-minutes: 300
-        run: xvfb-run --auto-servernum ./gradlew heavyTest --continue
-      - name: Run Android lint
+      - name: Run Android Lint
         id: lint
-        if: ${{ !cancelled() && steps.heavy_test.outcome != 'skipped' }}
-        timeout-minutes: 30
+        timeout-minutes: 45
         run: ./gradlew lint --continue
-      - name: Report setup failure
-        if: ${{ failure() && steps.heavy_test.outcome == 'skipped' }}
-        run: |
-          {
-            echo "### Nightly failed before tests ran"
-            echo ""
-            echo "Check the job log for checkout or setup errors."
-          } >> "$GITHUB_STEP_SUMMARY"
-      - name: Report failing tests
-        if: ${{ failure() && steps.heavy_test.outcome == 'failure' }}
-        run: python3 .github/scripts/junit-report.py
       - name: Report lint failures
         if: ${{ failure() && steps.lint.outcome == 'failure' }}
         run: python3 .github/scripts/lint-report.py
 
   package-pr:
-    needs: [version, heavy-test]
+    needs: [version, heavy-test, android-lint]
     if: github.event_name == 'pull_request'
     permissions:
       contents: read
@@ -103,8 +88,8 @@ jobs:
       version_label: ${{ needs.version.outputs.version }}
 
   package:
-    needs: [version, heavy-test]
-    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    needs: [version, heavy-test, android-lint]
+    if: github.event_name != 'pull_request'
     permissions:
       contents: read
     uses: ./.github/workflows/package-apps.yml
@@ -119,8 +104,8 @@ jobs:
       ANDROID_RELEASE_KEY_PASSWORD: ${{ secrets.ANDROID_RELEASE_KEY_PASSWORD }}
 
   publish:
-    needs: [version, heavy-test, package]
-    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && needs.package.outputs.checked_attempt == github.run_attempt
+    needs: [version, heavy-test, android-lint, package]
+    if: github.event_name != 'pull_request' && needs.package.outputs.checked_attempt == github.run_attempt
     permissions:
       contents: write
     uses: dev-marzahn/conventions/.github/workflows/publish-prerelease.yml@100.0.0
