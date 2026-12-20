@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -28,6 +29,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import dev.marzahn.gloriana.ui.components.AppMark
@@ -40,10 +42,13 @@ import dev.marzahn.gloriana.ui.theme.focusRing
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 
-private val RailWidth = 80.dp
+internal val RailWidth = 80.dp
 private val RailEdge = 12.dp
 private val MarkToFirstItem = 14.dp
 private val RailItemGap = 6.dp
+
+@Composable
+private fun Modifier.railBesideSafeArea(): Modifier = windowInsetsPadding(ShellInsets.rail).width(RailWidth)
 
 @Composable
 private fun Modifier.destinationFocusRing(
@@ -115,11 +120,11 @@ internal fun LabelledNavigationRail(
 ) {
   val colors = GlorianaTheme.colors
   val itemColors = colors.railItemColors()
-  Row(modifier.fillMaxHeight()) {
+  Row(modifier.fillMaxHeight().background(colors.rail)) {
     NavigationRail(
-      modifier = Modifier.width(RailWidth),
-      containerColor = colors.rail,
-      windowInsets = ShellInsets.rail,
+      modifier = Modifier.railBesideSafeArea(),
+      containerColor = Color.Transparent,
+      windowInsets = WindowInsets(0),
     ) {
       Destination.entries.forEach { destination ->
         val selected = destination == current
@@ -150,8 +155,7 @@ internal fun WorkbenchRail(current: Destination, onSelect: (Destination) -> Unit
     Column(
       Modifier
         .fillMaxHeight()
-        .width(RailWidth)
-        .windowInsetsPadding(ShellInsets.rail)
+        .railBesideSafeArea()
         .padding(vertical = RailEdge)
         .selectableGroup(),
       horizontalAlignment = Alignment.CenterHorizontally,
