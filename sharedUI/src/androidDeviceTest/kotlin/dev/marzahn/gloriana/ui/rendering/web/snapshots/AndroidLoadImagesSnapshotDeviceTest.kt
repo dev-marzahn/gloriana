@@ -67,7 +67,7 @@ class AndroidLoadImagesSnapshotDeviceTest {
       val renderer = AndroidSnapshotRenderer(pool)
       val cache = SnapshotCache(maxBytes = CACHE_BYTES)
       val offEnv = SnapshotEnvironment(
-        theme = SnapshotTheme(dark = false, linkColorArgb = LINK_COLOR_ARGB),
+        theme = testSnapshotTheme(dark = false, linkColorArgb = LINK_COLOR_ARGB),
         fontSizeCssPx = TEST_FONT_SIZE_CSS_PX,
         density = context.resources.displayMetrics.density,
         widthPx = TEST_WIDTH_PX,

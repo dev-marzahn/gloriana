@@ -5,6 +5,7 @@ import dev.marzahn.gloriana.logic.images.ImageFetchResult
 import dev.marzahn.gloriana.logic.images.ImageFetcher
 import dev.marzahn.gloriana.logic.images.ImageRefusalReason
 import dev.marzahn.gloriana.ui.rendering.web.document.WebDocument
+import dev.marzahn.gloriana.ui.rendering.web.document.WebFont
 import dev.marzahn.gloriana.ui.rendering.web.document.WebPage
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
@@ -128,5 +129,29 @@ class WebAssetResponderTest {
       fetchImage = { _, _ -> ImageFetchResult.Failed },
     )
     assertEquals(WebAssetResponse.Refused, failedImage)
+  }
+
+  @Test
+  fun bundledSectionFontsAreServedAsTrueTypeAndOtherFontPathsAreRefused() = runTest {
+    WebFont.entries.forEach { font ->
+      val served = assertIs<WebAssetResponse.Served>(
+        WebAssetResponder.respond(font.url, "GET", page) { _, _ -> error("Fonts never reach the image fetcher") },
+      )
+      assertEquals("font/ttf", served.mimeType)
+      assertEquals(WebAssetResponder.StandardHeaders + ("Access-Control-Allow-Origin" to "*"), served.headers)
+      assertContentEquals(TRUE_TYPE_MAGIC, served.body.copyOfRange(0, TRUE_TYPE_MAGIC.size), font.fileName)
+    }
+
+    val unbundled = WebAssetResponder.respond(
+      url = "${WebDocument.ASSET_ORIGIN}/fonts/inter_regular.ttf",
+      method = "GET",
+      page = page,
+      fetchImage = { _, _ -> error("Unlisted font must not reach the fetcher") },
+    )
+    assertEquals(WebAssetResponse.Refused, unbundled)
+  }
+
+  private companion object {
+    val TRUE_TYPE_MAGIC = byteArrayOf(0x00, 0x01, 0x00, 0x00)
   }
 }

@@ -16,7 +16,11 @@ class BlockStates(
   fun isOpen(kind: BlockKind, defaultOpen: Boolean): Boolean = remembered[kind] ?: defaultOpen
 
   fun toggle(kind: BlockKind, defaultOpen: Boolean) {
-    onToggle(kind, !isOpen(kind, defaultOpen))
+    toggleDisplayed(kind, isOpen(kind, defaultOpen))
+  }
+
+  internal fun toggleDisplayed(kind: BlockKind, open: Boolean) {
+    onToggle(kind, !open)
   }
 }
 

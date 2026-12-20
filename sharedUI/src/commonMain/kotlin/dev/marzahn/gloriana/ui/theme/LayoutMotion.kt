@@ -8,12 +8,13 @@ import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.ui.Alignment
 
-fun LookMotion.expandIn(): EnterTransition =
-  fadeIn(fade { default }) + expandVertically(spatial.default.spec())
+fun LookMotion.expandIn(from: Alignment.Vertical = Alignment.Bottom): EnterTransition =
+  fadeIn(fade { default }) + expandVertically(spatial.default.spec(), expandFrom = from)
 
-fun LookMotion.collapseOut(): ExitTransition =
-  fadeOut(fade { default }) + shrinkVertically(spatial.default.spec())
+fun LookMotion.collapseOut(towards: Alignment.Vertical = Alignment.Bottom): ExitTransition =
+  fadeOut(fade { default }) + shrinkVertically(spatial.default.spec(), shrinkTowards = towards)
 
 fun LookMotion.fadeInLayout(): EnterTransition = fadeIn(fade { default })
 

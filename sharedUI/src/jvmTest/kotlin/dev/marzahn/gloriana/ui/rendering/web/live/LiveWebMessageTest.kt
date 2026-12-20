@@ -17,7 +17,6 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -25,9 +24,11 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.test.ExperimentalTestApi
-import androidx.compose.ui.test.assertCountEquals
-import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -43,7 +44,6 @@ import dev.marzahn.gloriana.ui.rendering.blocks.rememberLocalBlockStates
 import dev.marzahn.gloriana.ui.rendering.links.MessageLinkHost
 import dev.marzahn.gloriana.ui.rendering.pipeline.MessagePipeline
 import dev.marzahn.gloriana.ui.rendering.pipeline.RenderedMessage
-import dev.marzahn.gloriana.ui.rendering.pipeline.TierOverrideSource
 import dev.marzahn.gloriana.ui.rendering.web.BoundedWebRendererPool
 import dev.marzahn.gloriana.ui.rendering.web.WebRenderer
 import dev.marzahn.gloriana.ui.rendering.web.document.WebPage
@@ -57,14 +57,6 @@ import dev.marzahn.gloriana.ui.rendering.web.snapshots.TestTier2SnapshotMessage
 import dev.marzahn.gloriana.ui.rendering.web.snapshots.WebTierDisplay
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.link_prompt_title
-import dev.marzahn.gloriana.ui.resources.run_scripts_in_chat
-import dev.marzahn.gloriana.ui.resources.web_view_footer
-import dev.marzahn.gloriana.ui.resources.web_view_footer_live_chat_override_scripts_off
-import dev.marzahn.gloriana.ui.resources.web_view_footer_live_chat_override_scripts_running
-import dev.marzahn.gloriana.ui.resources.web_view_footer_live_message_override_scripts_off
-import dev.marzahn.gloriana.ui.resources.web_view_footer_live_message_override_scripts_running
-import dev.marzahn.gloriana.ui.resources.web_view_footer_live_scripts_off
-import dev.marzahn.gloriana.ui.resources.web_view_footer_live_scripts_running
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import dev.marzahn.gloriana.ui.theme.WidthClass
 import kotlinx.coroutines.CompletableDeferred
@@ -81,6 +73,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
@@ -99,7 +92,7 @@ private class FakeLiveWebViewHost(
   @Composable
   override fun Content(
     request: LiveWebRequest,
-    heightPx: Int,
+    initialHeightPx: Int,
     onStateChange: (LiveWebState) -> Unit,
     onLinkTap: (String) -> Unit,
     modifier: Modifier,
@@ -154,6 +147,29 @@ class LiveWebMessageTest {
   }
 
   @Test
+  fun `a pending scripts run follows the latest request and ends on any newer activation`() {
+    val coordinator = LiveWebCoordinator()
+    val first = LiveOwnerKey.Message(Uuid.random(), 0)
+    val second = LiveOwnerKey.Message(Uuid.random(), 0)
+    val other = LiveWebToken(LiveOwnerKey.Message(Uuid.random(), 0))
+
+    coordinator.goLiveOnceScriptsRun(first)
+    coordinator.stopAwaitingScripts(second)
+    assertEquals(first, coordinator.awaitingScripts.value?.owner)
+
+    coordinator.goLiveOnceScriptsRun(second)
+    assertEquals(second, coordinator.awaitingScripts.value?.owner)
+
+    coordinator.activate(other)
+    assertNull(coordinator.awaitingScripts.value)
+    assertSame(other, coordinator.activeToken.value)
+
+    coordinator.goLiveOnceScriptsRun(first)
+    coordinator.clear()
+    assertNull(coordinator.awaitingScripts.value)
+  }
+
+  @Test
   fun `viewport visibility check detects clipped empty bounds`() {
     assertTrue(LiveViewport.isVisible(clippedTopPx = 100f, clippedBottomPx = 300f))
     assertFalse(LiveViewport.isVisible(clippedTopPx = 100f, clippedBottomPx = 100f))
@@ -161,7 +177,7 @@ class LiveWebMessageTest {
   }
 
   @Test
-  fun `pooled live session waits for page load before emitting Active and fails on timeout`() = runBlocking {
+  fun `pooled live session goes Active only once loaded and drawn and fails on timeout`() = runBlocking {
     var resetCount = 0
     val pool = BoundedWebRendererPool(capacity = 1) {
       object : WebRenderer {
@@ -175,6 +191,7 @@ class LiveWebMessageTest {
     }
 
     val loadGate = CompletableDeferred<Boolean>()
+    val drawnGate = CompletableDeferred<Unit>()
     val states = mutableListOf<LiveWebState>()
     var readyRenderer: WebRenderer? = null
     val job = launch {
@@ -184,6 +201,7 @@ class LiveWebMessageTest {
         prepare = {},
         loadAndAwait = { loadGate.await() },
         onReady = { readyRenderer = it },
+        awaitShown = { drawnGate.await() },
         onCleanup = {},
         onStateChange = { states += it },
       )
@@ -194,6 +212,10 @@ class LiveWebMessageTest {
     assertNull(readyRenderer)
 
     loadGate.complete(true)
+    while (readyRenderer == null) kotlinx.coroutines.yield()
+    assertEquals(listOf<LiveWebState>(LiveWebState.Loading), states)
+
+    drawnGate.complete(Unit)
     while (states.size < 2) kotlinx.coroutines.yield()
     assertEquals(LiveWebState.Active(javaScriptRunning = false), states.last())
     assertTrue(readyRenderer != null)
@@ -271,7 +293,7 @@ class LiveWebMessageTest {
       @Composable
       override fun Content(
         request: LiveWebRequest,
-        heightPx: Int,
+        initialHeightPx: Int,
         onStateChange: (LiveWebState) -> Unit,
         onLinkTap: (String) -> Unit,
         modifier: Modifier,
@@ -285,8 +307,6 @@ class LiveWebMessageTest {
         Box(modifier)
       }
     }
-    val snapshotFooter = runBlocking { getString(Res.string.web_view_footer) }
-
     setContent {
       GlorianaTheme(WidthClass.of(400.dp)) {
         Box(Modifier.size(320.dp, 300.dp)) {
@@ -310,7 +330,6 @@ class LiveWebMessageTest {
 
     loadGate.complete(false)
     waitUntil(timeoutMillis = 5_000L) { coordinator.activeToken.value == null }
-    onNodeWithText(snapshotFooter).assertExists()
   }
 
   @HeavyUi
@@ -330,8 +349,6 @@ class LiveWebMessageTest {
     val cache = SnapshotCache(maxBytes = 10L * 1_024L * 1_024L)
     val coordinator = LiveWebCoordinator()
     val liveHost = FakeLiveWebViewHost(gateAllowed = false)
-    val liveFooterLabel = runBlocking { getString(Res.string.web_view_footer_live_scripts_off) }
-    val snapshotFooter = runBlocking { getString(Res.string.web_view_footer) }
 
     setContent {
       GlorianaTheme(WidthClass.of(400.dp)) {
@@ -341,6 +358,7 @@ class LiveWebMessageTest {
             style = GlorianaTheme.type.message,
             color = GlorianaTheme.colors.text,
             modifier = Modifier.testTag("first-msg"),
+            contentModifier = Modifier.semantics { contentDescription = "First message" },
             renderer = renderer,
             cache = cache,
             liveCoordinator = coordinator,
@@ -361,13 +379,14 @@ class LiveWebMessageTest {
     }
 
     waitUntil(timeoutMillis = 5_000L) { renderCounts["first"] == 1 && renderCounts["second"] == 1 }
-    onAllNodes(hasText(snapshotFooter)).assertCountEquals(2)
+    assertEquals(0, liveHost.totalMounts)
 
+    val description = onNodeWithContentDescription("First message")
+    val snapshotId = description.fetchSemanticsNode().id
     onNodeWithTag("first-msg").performClick()
     waitUntil(timeoutMillis = 5_000L) { liveHost.activeMounts == 1 }
-    onAllNodes(hasText(liveFooterLabel)).assertCountEquals(1)
-    onAllNodes(hasText(snapshotFooter)).assertCountEquals(1)
 
+    assertEquals(snapshotId, description.fetchSemanticsNode().id)
     onNodeWithTag("second-msg").performClick()
     waitUntil(timeoutMillis = 5_000L) {
       liveHost.totalMounts == 2 && liveHost.activeMounts == 1
@@ -377,8 +396,6 @@ class LiveWebMessageTest {
     assertEquals(1, liveHost.maxConcurrentMounts)
     assertEquals(1, renderCounts["first"])
     assertEquals(1, renderCounts["second"])
-    onAllNodes(hasText(liveFooterLabel)).assertCountEquals(1)
-    onAllNodes(hasText(snapshotFooter)).assertCountEquals(1)
   }
 
   @HeavyUi
@@ -441,8 +458,6 @@ class LiveWebMessageTest {
     val cache = SnapshotCache(maxBytes = 10L * 1_024L * 1_024L)
     val coordinator = LiveWebCoordinator()
     val liveHost = FakeLiveWebViewHost(gateAllowed = false)
-    val liveScriptsOffLabel = runBlocking { getString(Res.string.web_view_footer_live_scripts_off) }
-    val snapshotFooter = runBlocking { getString(Res.string.web_view_footer) }
     lateinit var listState: LazyListState
 
     setContent {
@@ -475,11 +490,9 @@ class LiveWebMessageTest {
     }
 
     waitUntil(timeoutMillis = 5_000L) { renderCalls == 1 }
-    onNodeWithText(snapshotFooter).assertExists()
 
     onNodeWithTag("live-scroll-msg").performClick()
     waitUntil(timeoutMillis = 5_000L) { liveHost.activeMounts == 1 }
-    onNodeWithText(liveScriptsOffLabel).assertExists()
 
     runBlocking { listState.scrollToItem(15) }
     waitUntil(timeoutMillis = 5_000L) {
@@ -488,38 +501,16 @@ class LiveWebMessageTest {
 
     runBlocking { listState.scrollToItem(0) }
     waitUntil(timeoutMillis = 5_000L) {
-      onAllNodes(hasText(snapshotFooter)).fetchSemanticsNodes().isNotEmpty()
+      onAllNodes(hasTestTag("live-scroll-msg")).fetchSemanticsNodes().isNotEmpty()
     }
+    waitForIdle()
     assertEquals(0, liveHost.activeMounts)
     assertNull(coordinator.activeToken.value)
-  }
+    assertEquals(1, renderCalls)
 
-  @Test
-  fun `live footer label covers every override and script combination`() {
-    assertEquals(
-      Res.string.web_view_footer_live_scripts_off,
-      liveWebFooterLabel(TierOverrideSource.None, javaScriptRunning = false),
-    )
-    assertEquals(
-      Res.string.web_view_footer_live_scripts_running,
-      liveWebFooterLabel(TierOverrideSource.None, javaScriptRunning = true),
-    )
-    assertEquals(
-      Res.string.web_view_footer_live_message_override_scripts_off,
-      liveWebFooterLabel(TierOverrideSource.Message, javaScriptRunning = false),
-    )
-    assertEquals(
-      Res.string.web_view_footer_live_message_override_scripts_running,
-      liveWebFooterLabel(TierOverrideSource.Message, javaScriptRunning = true),
-    )
-    assertEquals(
-      Res.string.web_view_footer_live_chat_override_scripts_off,
-      liveWebFooterLabel(TierOverrideSource.Chat, javaScriptRunning = false),
-    )
-    assertEquals(
-      Res.string.web_view_footer_live_chat_override_scripts_running,
-      liveWebFooterLabel(TierOverrideSource.Chat, javaScriptRunning = true),
-    )
+    onNodeWithTag("live-scroll-msg").performClick()
+    waitUntil(timeoutMillis = 5_000L) { liveHost.activeMounts == 1 }
+    assertNotNull(coordinator.activeToken.value)
   }
 
   private fun constantSnapshotRenderer(heightPx: Int = 120): SnapshotRenderer = object : SnapshotRenderer {
@@ -541,8 +532,6 @@ class LiveWebMessageTest {
     val coordinator = LiveWebCoordinator()
     val allowedHost = FakeLiveWebViewHost(gateAllowed = true)
     val blockedHost = FakeLiveWebViewHost(gateAllowed = false)
-    val runningLabel = runBlocking { getString(Res.string.web_view_footer_live_scripts_running) }
-    val offLabel = runBlocking { getString(Res.string.web_view_footer_live_scripts_off) }
     val allowedKey = LiveOwnerKey.Message(Uuid.random(), 0)
     val levelOffKey = LiveOwnerKey.Message(Uuid.random(), 1)
     val gateOffKey = LiveOwnerKey.Message(Uuid.random(), 2)
@@ -565,7 +554,7 @@ class LiveWebMessageTest {
               style = GlorianaTheme.type.message,
               color = GlorianaTheme.colors.text,
               modifier = Modifier.testTag(tag),
-              display = WebTierDisplay(policy, onRunScripts = {}, blockStates = rememberLocalBlockStates()),
+              display = WebTierDisplay(policy, blockStates = rememberLocalBlockStates()),
               renderer = renderer,
               cache = cache,
               liveCoordinator = coordinator,
@@ -582,25 +571,22 @@ class LiveWebMessageTest {
     onNodeWithTag("js-allowed").performClick()
     waitUntil(timeoutMillis = 5_000L) { allowedHost.activeMounts == 1 }
     assertEquals(true, allowedHost.lastRequest?.javaScriptRequested)
-    onNodeWithText(runningLabel).assertExists()
     assertEquals(allowedKey, coordinator.activeToken.value?.ownerKey)
 
     onNodeWithTag("js-level-off").performClick()
     waitUntil(timeoutMillis = 5_000L) { allowedHost.totalMounts == 2 && allowedHost.activeMounts == 1 }
     assertEquals(false, allowedHost.lastRequest?.javaScriptRequested)
-    onNodeWithText(offLabel).assertExists()
     assertEquals(levelOffKey, coordinator.activeToken.value?.ownerKey)
 
     onNodeWithTag("js-gate-off").performClick()
     waitUntil(timeoutMillis = 5_000L) { blockedHost.activeMounts == 1 }
     assertEquals(false, blockedHost.lastRequest?.javaScriptRequested)
-    onNodeWithText(offLabel).assertExists()
     assertEquals(gateOffKey, coordinator.activeToken.value?.ownerKey)
   }
 
   @HeavyUi
   @Test
-  fun `run scripts button activates live mode and invokes callback`() = runComposeUiTest {
+  fun `run scripts goes live once the scripted snapshot is ready`() = runComposeUiTest {
     val rendered = scriptedFixtureRendered()
     val jsSnapshotStarted = CompletableDeferred<Unit>()
     val jsSnapshotGate = CompletableDeferred<Unit>()
@@ -617,12 +603,9 @@ class LiveWebMessageTest {
     val cache = SnapshotCache(maxBytes = 10L * 1_024L * 1_024L)
     val coordinator = LiveWebCoordinator()
     val liveHost = FakeLiveWebViewHost(gateAllowed = true)
-    var runScriptsClicks = 0
-    val runScriptsLabel = runBlocking { getString(Res.string.run_scripts_in_chat) }
-    val runningLabel = runBlocking { getString(Res.string.web_view_footer_live_scripts_running) }
+    var chatScriptsAllowed by mutableStateOf(false)
 
     setContent {
-      var chatScriptsAllowed by remember { mutableStateOf(false) }
       GlorianaTheme(WidthClass.of(400.dp)) {
         Box(Modifier.size(320.dp, 300.dp)) {
           TestTier2SnapshotMessage(
@@ -635,10 +618,6 @@ class LiveWebMessageTest {
                 chatScriptsAllowed = chatScriptsAllowed,
                 gateAllowed = true,
               ),
-              onRunScripts = {
-                runScriptsClicks++
-                chatScriptsAllowed = true
-              },
               blockStates = rememberLocalBlockStates(),
             ),
             renderer = renderer,
@@ -651,16 +630,121 @@ class LiveWebMessageTest {
     }
 
     waitUntil(timeoutMillis = 5_000L) { runBlocking { cache.entryCount() } == 1 }
-    onNodeWithText(runScriptsLabel).performClick()
+    assertEquals(0, liveHost.totalMounts)
+
+    val complete = coordinator.goLiveOnceScriptsRun(LiveOwnerKey.Standalone)
+    chatScriptsAllowed = true
     waitUntil(timeoutMillis = 5_000L) { jsSnapshotStarted.isCompleted }
     waitForIdle()
+    assertEquals(0, liveHost.totalMounts)
     jsSnapshotGate.complete(Unit)
     waitUntil(timeoutMillis = 5_000L) { runBlocking { cache.entryCount() } == 2 }
     waitForIdle()
-    assertEquals(1, runScriptsClicks)
+    assertEquals(0, liveHost.totalMounts)
+    complete(true)
+    waitUntil(timeoutMillis = 5_000L) { liveHost.activeMounts == 1 }
     assertEquals(1, liveHost.activeMounts)
     assertEquals(true, liveHost.lastRequest?.javaScriptRequested)
-    onNodeWithText(runningLabel).assertExists()
+    assertNull(coordinator.awaitingScripts.value)
+  }
+
+  @HeavyUi
+  @Test
+  fun `a pending scripts run ends when its message leaves the screen and cannot fire on its return`() =
+    runComposeUiTest {
+      val rendered = scriptedFixtureRendered()
+      val cache = SnapshotCache(maxBytes = 10L * 1_024L * 1_024L)
+      val coordinator = LiveWebCoordinator()
+      val liveHost = FakeLiveWebViewHost(gateAllowed = true)
+      val owner = LiveOwnerKey.Message(Uuid.random(), 0)
+      var shown by mutableStateOf(true)
+      var chatScriptsAllowed by mutableStateOf(false)
+
+      setContent {
+        GlorianaTheme(WidthClass.of(400.dp)) {
+          Box(Modifier.size(320.dp, 300.dp)) {
+            if (shown) {
+              TestTier2SnapshotMessage(
+                rendered = rendered,
+                style = GlorianaTheme.type.message,
+                color = GlorianaTheme.colors.text,
+                display = WebTierDisplay(
+                  javaScript = JavaScriptPolicy(
+                    level = JavaScriptLevel.ChatAfterFirstScript,
+                    chatScriptsAllowed = chatScriptsAllowed,
+                    gateAllowed = true,
+                  ),
+                  blockStates = rememberLocalBlockStates(),
+                ),
+                renderer = constantSnapshotRenderer(),
+                cache = cache,
+                liveCoordinator = coordinator,
+                liveHost = liveHost,
+                liveOwnerKey = owner,
+              )
+            }
+          }
+        }
+      }
+
+      waitUntil(timeoutMillis = 5_000L) { runBlocking { cache.entryCount() } == 1 }
+      val finishWrite = coordinator.goLiveOnceScriptsRun(owner)
+      waitForIdle()
+      assertEquals(owner, coordinator.awaitingScripts.value?.owner)
+
+      shown = false
+      waitForIdle()
+      assertNull(coordinator.awaitingScripts.value)
+
+      finishWrite(true)
+      chatScriptsAllowed = true
+      shown = true
+      waitUntil(timeoutMillis = 5_000L) { runBlocking { cache.entryCount() } == 2 }
+      waitForIdle()
+      assertEquals(0, liveHost.totalMounts)
+      assertNull(coordinator.activeToken.value)
+    }
+
+  @HeavyUi
+  @Test
+  fun `a message tapped live while its scripts run is pending ends the pending run`() = runComposeUiTest {
+    val rendered = scriptedFixtureRendered()
+    val cache = SnapshotCache(maxBytes = 10L * 1_024L * 1_024L)
+    val coordinator = LiveWebCoordinator()
+    val liveHost = FakeLiveWebViewHost(gateAllowed = true)
+    val waiting = LiveOwnerKey.Message(Uuid.random(), 0)
+    val tapped = LiveOwnerKey.Message(Uuid.random(), 0)
+    val asksFirst =
+      JavaScriptPolicy(JavaScriptLevel.ChatAfterFirstScript, chatScriptsAllowed = false, gateAllowed = true)
+    setContent {
+      GlorianaTheme(WidthClass.of(400.dp)) {
+        Column(Modifier.size(320.dp, 600.dp)) {
+          listOf("waiting" to waiting, "tapped" to tapped).forEach { (tag, owner) ->
+            TestTier2SnapshotMessage(
+              rendered = rendered,
+              style = GlorianaTheme.type.message,
+              color = GlorianaTheme.colors.text,
+              modifier = Modifier.testTag(tag),
+              display = WebTierDisplay(asksFirst, blockStates = rememberLocalBlockStates()),
+              renderer = constantSnapshotRenderer(),
+              cache = cache,
+              liveCoordinator = coordinator,
+              liveHost = liveHost,
+              liveOwnerKey = owner,
+            )
+          }
+        }
+      }
+    }
+
+    waitUntil(timeoutMillis = 5_000L) { runBlocking { cache.entryCount() } >= 1 }
+    waitForIdle()
+    coordinator.goLiveOnceScriptsRun(waiting)
+    onNodeWithTag("tapped").performClick()
+    waitUntil(timeoutMillis = 5_000L) { liveHost.activeMounts == 1 }
+
+    assertEquals(tapped, coordinator.activeToken.value?.ownerKey)
+    assertNull(coordinator.awaitingScripts.value)
   }
 
   @HeavyUi

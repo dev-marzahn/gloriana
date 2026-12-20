@@ -25,13 +25,17 @@ import dev.marzahn.gloriana.ui.rendering.native.NativeBlock
 import dev.marzahn.gloriana.ui.rendering.native.walkNativeTree
 import dev.marzahn.gloriana.ui.rendering.pipeline.MessagePipeline
 import dev.marzahn.gloriana.ui.rendering.pipeline.RenderedMessage
+import dev.marzahn.gloriana.ui.rendering.pipeline.sha256Hex
 import dev.marzahn.gloriana.ui.rendering.tree.RenderTree
 import dev.marzahn.gloriana.ui.rendering.tree.RenderTreeResult
 import dev.marzahn.gloriana.ui.rendering.web.document.WebDocument
+import dev.marzahn.gloriana.ui.rendering.web.live.LiveSections
 import dev.marzahn.gloriana.ui.rendering.web.live.LiveWebCoordinator
 import dev.marzahn.gloriana.ui.rendering.web.live.LiveWebRequest
 import dev.marzahn.gloriana.ui.rendering.web.live.LiveWebState
 import dev.marzahn.gloriana.ui.rendering.web.live.LiveWebViewHost
+import dev.marzahn.gloriana.ui.rendering.web.live.SectionInput
+import dev.marzahn.gloriana.ui.rendering.web.live.SectionToggles
 import dev.marzahn.gloriana.ui.rendering.web.snapshots.SnapshotBitmap
 import dev.marzahn.gloriana.ui.rendering.web.snapshots.SnapshotCache
 import dev.marzahn.gloriana.ui.rendering.web.snapshots.SnapshotRenderer
@@ -47,7 +51,6 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
-import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
 @OptIn(ExperimentalTestApi::class)
@@ -60,11 +63,12 @@ class WebDetailsStateTest {
       "</div>"
 
   @Test
-  fun `applyBlockStates sets and clears open attributes per summary without mutating source tree`() {
+  fun `web sections follow remembered summaries without mutating the source tree`() {
     val parsed = assertIs<RenderTreeResult.Parsed>(RenderTree.parseHtml(webDetailsMarkup))
     val sourceTree = parsed.tree
 
-    assertSame(sourceTree, applyBlockStates(sourceTree, BlockStates(emptyMap()) { _, _ -> }))
+    val defaults = LiveSections(indexWebDetails(sourceTree, "Details"), BlockStates(emptyMap()) { _, _ -> })
+    assertEquals(listOf(false, true), defaults.tree.freshBody().select("details").map { it.hasAttr("open") })
 
     val states = BlockStates(
       mapOf(
@@ -72,7 +76,7 @@ class WebDetailsStateTest {
         BlockKind.Html("Ledger") to false,
       ),
     ) { _, _ -> }
-    val updated = applyBlockStates(sourceTree, states)
+    val updated = LiveSections(indexWebDetails(sourceTree, "Details"), states).tree
 
     val sourceDetails = sourceTree.freshBody().select("details")
     assertFalse(sourceDetails[0].hasAttr("open"))
@@ -83,6 +87,19 @@ class WebDetailsStateTest {
     assertEquals(2, built.size)
     assertTrue(built[0].hasAttr("open"))
     assertFalse(built[1].hasAttr("open"))
+  }
+
+  @Test
+  fun `named sections can both stay open on redraw and in the next reply`() {
+    val states = BlockStates(mapOf(BlockKind.Html("Status") to true, BlockKind.Html("Notebook") to true)) { _, _ -> }
+    fun section(label: String) = "<details name='group'><summary>$label</summary></details>"
+    val status = section("Status")
+    val notebook = section("Notebook")
+    for (reply in listOf(status + notebook, notebook + status)) {
+      val source = assertIs<RenderTreeResult.Parsed>(RenderTree.parseHtml(reply)).tree
+      val document = WebDocument.build(LiveSections(indexWebDetails(source, "Details"), states).tree)
+      assertEquals(2, Ksoup.parse(document.html).select("details[open]:not([name])").size)
+    }
   }
 
   @Test
@@ -110,17 +127,43 @@ class WebDetailsStateTest {
         BlockKind.Html(secondNativeKey) to true,
       ),
     ) { _, _ -> }
-    val updated = applyBlockStates(parsed.tree, states).freshBody().select("details")
+    val updated = LiveSections(indexWebDetails(parsed.tree, "Details"), states).tree.freshBody().select("details")
     assertTrue(updated[0].hasAttr("open"))
     assertTrue(updated[1].hasAttr("open"))
   }
 
   @Test
-  fun `live web host contract has no write path back to stored block states`() {
-    val liveContractTypes = LiveWebViewHost::class.java.declaredMethods.flatMap { it.parameterTypes.toList() } +
-      LiveWebRequest::class.java.declaredFields.map { it.type }
-    assertTrue(liveContractTypes.none { it == BlockKind::class.java || it == BlockStates::class.java })
-    assertTrue(liveContractTypes.none { it == BlockStateRepository::class.java })
+  fun `a tap inverts the displayed state only for a known summary and follows it across replies`() {
+    val source = assertIs<RenderTreeResult.Parsed>(RenderTree.parseHtml(webDetailsMarkup)).tree
+    val spoiler = BlockKind.Html("Spoiler")
+    val writes = mutableListOf<Pair<BlockKind, Boolean>>()
+    val states = BlockStates(mapOf(spoiler to false)) { kind, open -> writes += kind to open }
+    val details = indexWebDetails(source, "Details")
+    val sections = LiveSections(details, states)
+    sections.toggle("unknown", open = false)
+    assertTrue(writes.isEmpty())
+    val id = details.tree.freshBody().select("details")[0].attr(DETAIL_KEY)
+    sections.toggle(id, open = true)
+    assertEquals(listOf<Pair<BlockKind, Boolean>>(spoiler to false), writes)
+    sections.toggle(id, open = false)
+    val next = "<details><summary>Ledger</summary></details>" +
+      "<details><summary><b>Spoiler</b></summary></details>".repeat(2)
+    val tree = assertIs<RenderTreeResult.Parsed>(RenderTree.parseHtml(next)).tree
+    val saved = BlockStates(writes.toMap()) { _, _ -> }
+    val rows = LiveSections(indexWebDetails(tree, "Details"), saved).tree.freshBody().select("details")
+    assertEquals(listOf(false, true, true), rows.map { it.hasAttr("open") })
+  }
+
+  @Test
+  fun `the live page cannot read or change another pages choices even with its real digest`() {
+    val source = assertIs<RenderTreeResult.Parsed>(RenderTree.parseHtml(webDetailsMarkup)).tree
+    val states = BlockStates(mapOf(BlockKind.Html("Private") to true, BlockKind.Html("Ledger") to false)) { _, _ ->
+      error("A foreign summary reached storage")
+    }
+    val details = indexWebDetails(source, "Details")
+    val input = SectionInput(mutableStateOf(LiveSections(details, states)), SectionToggles.of(motion = null))
+    assertEquals(mapOf(sha256Hex("Ledger") to false), input.initial)
+    assertFalse(input.latest.value.toggle(sha256Hex("Private"), open = true))
   }
 
   @HeavyUi
@@ -153,7 +196,7 @@ class WebDetailsStateTest {
                 style = GlorianaTheme.type.message,
                 color = GlorianaTheme.colors.text,
                 contentModifier = Modifier.testTag("web-details-msg"),
-                display = WebTierDisplay(onRunScripts = {}, blockStates = states),
+                display = WebTierDisplay(blockStates = states),
                 renderer = renderer,
                 cache = cache,
                 liveCoordinator = coordinator,
@@ -209,7 +252,7 @@ private class RecordingLiveWebViewHost : LiveWebViewHost {
   @Composable
   override fun Content(
     request: LiveWebRequest,
-    heightPx: Int,
+    initialHeightPx: Int,
     onStateChange: (LiveWebState) -> Unit,
     onLinkTap: (String) -> Unit,
     modifier: Modifier,

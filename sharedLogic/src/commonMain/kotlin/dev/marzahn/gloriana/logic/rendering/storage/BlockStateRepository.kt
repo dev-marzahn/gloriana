@@ -7,6 +7,8 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlin.uuid.Uuid
 
+data class StoredBlockState(val open: Boolean, val updatedAt: Long)
+
 class BlockStateRepository internal constructor(
   private val database: GlorianaDatabase,
   private val dao: RenderingStorageDao,
@@ -14,7 +16,12 @@ class BlockStateRepository internal constructor(
   private val clock: UpdatedAtClock,
 ) {
   fun observeForChat(chatId: Uuid): Flow<Map<BlockKind, Boolean>> =
-    dao.observeBlockStates(chatId).map { rows -> rows.associate { it.toBlockKind() to it.open } }
+    observeStored(chatId).map { states -> states.mapValues { it.value.open } }
+
+  fun observeStored(chatId: Uuid): Flow<Map<BlockKind, StoredBlockState>> =
+    dao.observeBlockStates(chatId).map { rows ->
+      rows.associate { it.toBlockKind() to StoredBlockState(it.open, it.updatedAt) }
+    }
 
   suspend fun statesForChat(chatId: Uuid): Map<BlockKind, Boolean> =
     dao.blockStatesOfChat(chatId).associate { it.toBlockKind() to it.open }
@@ -24,9 +31,9 @@ class BlockStateRepository internal constructor(
     return dao.findBlockState(chatId, kindKey, summary)?.open
   }
 
-  suspend fun setOpen(chatId: Uuid, kind: BlockKind, open: Boolean) {
+  suspend fun setOpen(chatId: Uuid, kind: BlockKind, open: Boolean): Long {
     val (kindKey, summary) = ChatBlockStateEntity.keyOf(kind)
-    database.upsertByKey(
+    return database.upsertByKey(
       ids = ids,
       clock = clock,
       find = { dao.findBlockState(chatId, kindKey, summary) },

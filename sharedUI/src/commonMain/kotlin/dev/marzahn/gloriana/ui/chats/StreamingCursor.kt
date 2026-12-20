@@ -10,12 +10,14 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import kotlinx.coroutines.delay
 import dev.marzahn.elizabeth.ElizabethTokens as Tokens
 
+internal const val STREAMING_CURSOR_TAG = "streaming-cursor"
 private val CursorWidth = 2.dp
 
 private val AlwaysShown: () -> Boolean = { true }
@@ -37,5 +39,5 @@ fun StreamingCursor(modifier: Modifier = Modifier) {
   val shown = if (GlorianaTheme.reducedMotion) AlwaysShown else rememberBlink()
   val color = GlorianaTheme.colors.accent
   val height = with(LocalDensity.current) { GlorianaTheme.type.message.lineHeight.toPx().toDp() }
-  Box(modifier.size(CursorWidth, height).drawBehind { if (shown()) drawRect(color) })
+  Box(modifier.size(CursorWidth, height).testTag(STREAMING_CURSOR_TAG).drawBehind { if (shown()) drawRect(color) })
 }

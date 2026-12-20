@@ -1,0 +1,232 @@
+package dev.marzahn.gloriana.ui.rendering.web.live
+
+import androidx.activity.ComponentActivity
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.fleeksoft.ksoup.Ksoup
+import dev.marzahn.gloriana.logic.rendering.storage.BlockKind
+import dev.marzahn.gloriana.ui.rendering.blocks.BlockStates
+import dev.marzahn.gloriana.ui.rendering.pipeline.MessagePipeline
+import dev.marzahn.gloriana.ui.rendering.pipeline.RenderedMessage
+import dev.marzahn.gloriana.ui.rendering.web.LiveWebViewEnvironment
+import dev.marzahn.gloriana.ui.rendering.web.LocalSectionMoveAnchor
+import dev.marzahn.gloriana.ui.rendering.web.SectionMove
+import dev.marzahn.gloriana.ui.rendering.web.SectionMoveAnchor
+import dev.marzahn.gloriana.ui.rendering.web.SectionReveal
+import dev.marzahn.gloriana.ui.rendering.web.awaitVisualState
+import dev.marzahn.gloriana.ui.rendering.web.snapshots.AndroidSnapshotBudget
+import dev.marzahn.gloriana.ui.rendering.web.snapshots.AndroidSnapshotRenderer
+import dev.marzahn.gloriana.ui.rendering.web.snapshots.JavaScriptPolicy
+import dev.marzahn.gloriana.ui.rendering.web.snapshots.PageReader
+import dev.marzahn.gloriana.ui.rendering.web.snapshots.SnapshotCache
+import dev.marzahn.gloriana.ui.rendering.web.snapshots.SnapshotRenderer
+import dev.marzahn.gloriana.ui.rendering.web.snapshots.SnapshotRequest
+import dev.marzahn.gloriana.ui.rendering.web.snapshots.SnapshotResult
+import dev.marzahn.gloriana.ui.rendering.web.snapshots.Tier2SnapshotMessage
+import dev.marzahn.gloriana.ui.rendering.web.snapshots.WebTierDisplay
+import dev.marzahn.gloriana.ui.theme.GlorianaTheme
+import dev.marzahn.gloriana.ui.theme.WidthClass
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.runBlocking
+import org.junit.After
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import kotlin.test.assertFalse
+import kotlin.test.assertIs
+import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.seconds
+
+private const val LIVE_TAG = "web-message"
+private const val LIVE_PAGE_TAG = "page"
+private const val SNAP_TAG = "snap-message"
+
+class AndroidCoordinatedRevealDeviceTest {
+  @get:Rule
+  val compose = createAndroidComposeRule<ComponentActivity>()
+
+  private lateinit var env: LiveWebViewEnvironment
+  private lateinit var driver: LiveWebMessageDriver
+
+  @Before
+  fun setUp() = runBlocking {
+    env = LiveWebViewEnvironment.create()
+    driver = LiveWebMessageDriver(compose, env)
+  }
+
+  @After
+  fun tearDown() = runBlocking { env.close() }
+
+  @Test
+  fun coordinatedReducedMotionLiveCloseHoldsDomAndHeightUntilSharedSnapshotIsReady() {
+    val snapLines = (1..8).joinToString("<br>") { "Older line $it." }
+    val liveLines = (1..8).joinToString("<br>") { "Status line $it." }
+    val snapRendered = renderSection("<details class=\"s\" open><summary>Status</summary>$snapLines</details>")
+    val liveDetails = "<details class=\"s\" open><summary>Status</summary>$liveLines</details>"
+    val liveRendered = renderSection(liveDetails.repeat(2))
+    val closedSnapRequested = CompletableDeferred<Unit>()
+    val releaseClosedSnap = CompletableDeferred<Unit>()
+    val initialRenders = MutableStateFlow(0)
+    val gatedRenderer = gatedSnapshotRenderer(
+      AndroidSnapshotRenderer(env.pool), closedSnapRequested, releaseClosedSnap, initialRenders,
+    )
+    val liveHeight = MutableStateFlow(0)
+    val snapHeight = MutableStateFlow(0)
+    val pairedHeights = mutableListOf<Pair<Int, Int>>()
+    var recording = false
+    val coordinator = LiveWebCoordinator()
+
+    compose.setContent {
+      CoordinatedAndroidPair(
+        env, snapRendered, liveRendered, gatedRenderer, coordinator,
+        onSnapHeight = { snapHeight.value = it },
+        onLiveHeight = { liveHeight.value = it },
+        onFrameDraw = { if (recording) pairedHeights += liveHeight.value to snapHeight.value },
+      )
+    }
+
+    compose.waitUntil(WAIT_MS) {
+      initialRenders.value >= 2 &&
+        compose.onAllNodes(hasClickAction() and hasTestTag(LIVE_PAGE_TAG)).fetchSemanticsNodes().size == 1 &&
+        liveHeight.value > 0 &&
+        snapHeight.value > 0
+    }
+    compose.waitForIdle()
+    val openLiveHeight = liveHeight.value
+    val openSnapHeight = snapHeight.value
+
+    compose.onNode(hasClickAction() and hasTestTag(LIVE_PAGE_TAG)).performSemanticsAction(SemanticsActions.OnClick)
+    driver.awaitView { it?.shown == true }
+    runBlocking { driver.livePage.awaitVisualState() }
+
+    recording = true
+    driver.tapLiveSummary()
+    compose.waitUntil(WAIT_MS) { closedSnapRequested.isCompleted }
+    compose.waitForIdle()
+
+    assertTrue(driver.livePage.everySectionOpen(), "Live DOM closed before shared snapshot was ready")
+    assertTrue(liveHeight.value >= openLiveHeight - HEIGHT_TOLERANCE_PX, "Live height shrank early")
+
+    releaseClosedSnap.complete(Unit)
+    compose.waitUntil(WAIT_MS) { liveHeight.value < openLiveHeight / 2 && snapHeight.value < openSnapHeight / 2 }
+    assertFalse(anySectionOpen(), "Both duplicate sections must be closed after coordinated reveal")
+    assertTrue(
+      pairedHeights.none { (live, snap) -> snap < openSnapHeight && live >= openLiveHeight },
+      "Snapshot shrank before live page committed its height: $pairedHeights",
+    )
+    coordinator.clear()
+  }
+
+  private fun renderSection(details: String): RenderedMessage.Rendered =
+    assertIs(MessagePipeline.renderStandalone("<style>.s{color:inherit;}</style>$details"))
+
+  private fun anySectionOpen(): Boolean = runBlocking(Dispatchers.Main) {
+    driver.livePage.awaitVisualState()
+    PageReader(driver.livePage).read("String([...document.querySelectorAll('details')].some(d => d.open))") == "true"
+  }
+  private fun gatedSnapshotRenderer(
+    delegate: SnapshotRenderer,
+    closedRequested: CompletableDeferred<Unit>,
+    releaseClosed: CompletableDeferred<Unit>,
+    initialRenders: MutableStateFlow<Int>,
+  ): SnapshotRenderer = object : SnapshotRenderer {
+    override suspend fun render(request: SnapshotRequest): SnapshotResult {
+      val hasOpen = Ksoup.parse(request.page.html).select("details[open]").isNotEmpty()
+      if (!hasOpen) {
+        closedRequested.complete(Unit)
+        releaseClosed.await()
+      }
+      return delegate.render(request).also { if (hasOpen) initialRenders.value += 1 }
+    }
+  }
+}
+
+@Composable
+private fun CoordinatedAndroidPair(
+  env: LiveWebViewEnvironment,
+  snapRendered: RenderedMessage.Rendered,
+  liveRendered: RenderedMessage.Rendered,
+  renderer: SnapshotRenderer,
+  coordinator: LiveWebCoordinator,
+  onSnapHeight: (Int) -> Unit,
+  onLiveHeight: (Int) -> Unit,
+  onFrameDraw: () -> Unit,
+) {
+  val scope = rememberCoroutineScope()
+  val reveal = remember(scope) { SectionReveal(scope = scope, timeout = 10.seconds) }
+  var open by remember { mutableStateOf(true) }
+  var stagedOpen by remember { mutableStateOf(true) }
+  var generation by remember { mutableStateOf<SectionReveal.Generation?>(null) }
+  if (open != stagedOpen) {
+    SideEffect {
+      stagedOpen = open
+      generation = reveal.begin()
+    }
+  }
+  val anchor = remember(reveal) {
+    object : SectionMoveAnchor {
+      override val reveal: SectionReveal = reveal
+      override fun moving(fromPx: Int): SectionMove = SectionMove(fromPx)
+    }
+  }
+  val states = BlockStates(mapOf(BlockKind.Html("Status") to stagedOpen)) { _, next -> open = next }
+  val cache = remember { SnapshotCache(AndroidSnapshotBudget(env.context)) }
+  val host = remember { AndroidLiveWebViewHost(env.pool) }
+  GlorianaTheme(WidthClass.of(400.dp), reducedMotion = true) {
+    CompositionLocalProvider(LocalSectionMoveAnchor provides anchor) {
+      Column(Modifier.fillMaxWidth().drawWithContent { drawContent(); onFrameDraw() }) {
+        Tier2SnapshotMessage(
+          rendered = snapRendered,
+          style = TextStyle(fontSize = 16.sp),
+          color = Color.Black,
+          loadImages = false,
+          modifier = Modifier.testTag(SNAP_TAG).onSizeChanged { onSnapHeight(it.height) },
+          display = WebTierDisplay(javaScript = JavaScriptPolicy(), blockStates = states),
+          renderer = renderer,
+          cache = cache,
+          liveCoordinator = coordinator,
+          liveHost = host,
+        )
+        Tier2SnapshotMessage(
+          rendered = liveRendered,
+          style = TextStyle(fontSize = 16.sp),
+          color = Color.Black,
+          loadImages = false,
+          modifier = Modifier.testTag(LIVE_TAG),
+          contentModifier = Modifier.testTag(LIVE_PAGE_TAG).onSizeChanged { onLiveHeight(it.height) },
+          display = WebTierDisplay(javaScript = JavaScriptPolicy(), blockStates = states),
+          renderer = renderer,
+          cache = cache,
+          liveCoordinator = coordinator,
+          liveHost = host,
+        )
+      }
+    }
+  }
+  generation?.let { active ->
+    SideEffect { reveal.seal(active) }
+  }
+}

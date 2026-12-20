@@ -12,15 +12,18 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ComposeUiTest
+import androidx.compose.ui.test.ComposeTimeoutException
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.click
+import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.isRoot
+import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
@@ -49,6 +52,7 @@ import dev.marzahn.gloriana.ui.rendering.web.JavaScriptGate
 import dev.marzahn.gloriana.ui.rendering.web.JavaScriptGateDecision
 import dev.marzahn.gloriana.ui.rendering.web.JavaScriptGateStatus
 import dev.marzahn.gloriana.ui.rendering.web.isAllowedOrFalse
+import dev.marzahn.gloriana.ui.rendering.web.live.LiveWebCoordinator
 import dev.marzahn.gloriana.ui.rendering.web.snapshots.JavaScriptPolicy
 import dev.marzahn.gloriana.ui.rendering.web.snapshots.SnapshotBitmap
 import dev.marzahn.gloriana.ui.rendering.web.snapshots.SnapshotRenderer
@@ -68,17 +72,12 @@ import dev.marzahn.gloriana.ui.resources.draw_tier_native
 import dev.marzahn.gloriana.ui.resources.draw_tier_web
 import dev.marzahn.gloriana.ui.resources.message_draw_as
 import dev.marzahn.gloriana.ui.resources.message_more
-import dev.marzahn.gloriana.ui.resources.override_footer_native_message
 import dev.marzahn.gloriana.ui.resources.run_scripts_in_chat
 import dev.marzahn.gloriana.ui.resources.scripts_in_this_chat
 import dev.marzahn.gloriana.ui.resources.scripts_in_this_chat_ask
 import dev.marzahn.gloriana.ui.resources.scripts_in_this_chat_running
-import dev.marzahn.gloriana.ui.resources.web_view_footer
-import dev.marzahn.gloriana.ui.resources.web_view_footer_chat_override
-import dev.marzahn.gloriana.ui.resources.web_view_footer_gate_blocked
-import dev.marzahn.gloriana.ui.resources.web_view_footer_script_waiting
-import dev.marzahn.gloriana.ui.resources.web_view_footer_scripts_off
 import dev.marzahn.gloriana.ui.testing.LiveLibrary
+import dev.marzahn.gloriana.ui.testing.allRenderedTexts
 import dev.marzahn.gloriana.ui.testing.tap
 import dev.marzahn.gloriana.ui.testing.text
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
@@ -91,6 +90,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.uuid.Uuid
 
@@ -105,20 +105,80 @@ private const val NATIVE_FIXTURE = "The lantern glows steady."
 private fun jsonString(text: String): String =
   "\"${text.replace("\\", "\\\\").replace("\"", "\\\"").replace("\n", "\\n")}\""
 
+private enum class ScriptsLine { Hidden, Asks, Running }
+
 private class RecordingSnapshotRenderer : SnapshotRenderer {
   val requests = mutableListOf<SnapshotRequest>()
 
   override suspend fun render(request: SnapshotRequest): SnapshotResult {
     requests += request
     val width = request.environment.widthPx
-    return SnapshotResult.Ready(SnapshotBitmap(ImageBitmap(width, 96), width, 96, 96))
+    val height = if (request.javaScriptRequested) 168 else 96
+    return SnapshotResult.Ready(SnapshotBitmap(ImageBitmap(width, height), width, height, height))
   }
 }
 
 @OptIn(ExperimentalTestApi::class)
 class JavaScriptLevelAndOverridesTest {
   private fun ComposeUiTest.waitFor(matcher: SemanticsMatcher) {
-    waitUntil(timeoutMillis = WAIT_MILLIS) { onAllNodes(matcher).fetchSemanticsNodes().isNotEmpty() }
+    try {
+      waitUntil(timeoutMillis = WAIT_MILLIS) { onAllNodes(matcher).fetchSemanticsNodes().isNotEmpty() }
+    } catch (timeout: ComposeTimeoutException) {
+      throw AssertionError("never appeared: ${matcher.description}; shown: ${allRenderedTexts()}", timeout)
+    }
+  }
+
+  private fun ComposeUiTest.drawsAsText(fragment: String): Boolean = allRenderedTexts().any { fragment in it }
+
+  private fun ComposeUiTest.shows(text: String): Boolean = onAllNodes(hasText(text)).fetchSemanticsNodes().isNotEmpty()
+
+  private fun ComposeUiTest.scriptsLine(): ScriptsLine = when {
+    shows(text(Res.string.scripts_in_this_chat_running)) -> ScriptsLine.Running
+    shows(text(Res.string.scripts_in_this_chat_ask)) -> ScriptsLine.Asks
+    else -> ScriptsLine.Hidden
+  }
+
+  private fun ComposeUiTest.awaitScriptsLine(expected: ScriptsLine) {
+    waitUntil(timeoutMillis = WAIT_MILLIS) { scriptsLine() == expected }
+  }
+
+  private fun ComposeUiTest.closePanel() {
+    onRoot().performTouchInput { click(Offset(width * 0.5f, centerY)) }
+    waitForIdle()
+  }
+
+  private fun ComposeUiTest.closeMenu() {
+    onAllNodes(isRoot()).onLast().performTouchInput { click(Offset(2f, 2f)) }
+    waitUntil(timeoutMillis = WAIT_MILLIS) { !shows(text(Res.string.message_draw_as)) }
+  }
+
+  private fun ComposeUiTest.openSettings() {
+    tap(hasContentDescription(text(Res.string.chat_settings)))
+    waitFor(hasText(text(Res.string.draw_messages)))
+  }
+
+  private fun ComposeUiTest.runOffered(): Boolean {
+    tap(hasContentDescription(text(Res.string.message_more)))
+    waitFor(hasText(text(Res.string.message_draw_as)))
+    val offered = shows(text(Res.string.run_scripts_in_chat))
+    closeMenu()
+    return offered
+  }
+
+  private fun ComposeUiTest.awaitSnapshot(running: Boolean) {
+    val message = hasContentDescription("Signal Counter", substring = true)
+    val height = if (running) 168 else 96
+    waitForIdle()
+    waitUntil(timeoutMillis = WAIT_MILLIS) {
+      onAllNodes(message, useUnmergedTree = true).fetchSemanticsNodes().any { it.size.height == height }
+    }
+  }
+
+  private fun ComposeUiTest.assertDisplayed(line: ScriptsLine, runOffered: Boolean) {
+    openSettings()
+    awaitScriptsLine(line)
+    closePanel()
+    assertEquals(runOffered, runOffered())
   }
 
   private fun radio(label: String) =
@@ -211,32 +271,46 @@ class JavaScriptLevelAndOverridesTest {
     runComposeUiTest {
       openChat(library, "Signal Keeper")
 
-      waitFor(hasText(text(Res.string.web_view_footer_scripts_off)))
-      assertEquals(false, renderer.requests.last().javaScriptRequested)
+      awaitSnapshot(running = false)
+      assertDisplayed(ScriptsLine.Hidden, runOffered = false)
 
       runBlocking { levels.choose(JavaScriptLevel.ChatAfterFirstScript) }
-      waitFor(hasText(text(Res.string.web_view_footer_script_waiting)))
+      assertDisplayed(ScriptsLine.Asks, runOffered = true)
+      awaitSnapshot(running = false)
+      waitFor(hasContentDescription(text(Res.string.message_more)))
+      tap(hasContentDescription(text(Res.string.message_more)))
       waitFor(hasText(text(Res.string.run_scripts_in_chat)))
-      assertEquals(false, renderer.requests.last().javaScriptRequested)
+      assertEquals(
+        onNode(hasText(text(Res.string.message_draw_as)) and hasClickAction()).getBoundsInRoot().bottom,
+        onNode(hasText(text(Res.string.run_scripts_in_chat)) and hasClickAction()).getBoundsInRoot().top,
+      )
 
       tap(hasText(text(Res.string.run_scripts_in_chat)))
-      waitFor(hasText(text(Res.string.web_view_footer)))
-      waitUntil(timeoutMillis = WAIT_MILLIS) { renderer.requests.lastOrNull()?.javaScriptRequested == true }
+      assertDisplayed(ScriptsLine.Running, runOffered = false)
+      awaitSnapshot(running = true)
       assertTrue(runBlocking { scriptsAllowed.isAllowed(chatId) })
 
-      tap(hasContentDescription(text(Res.string.chat_settings)))
-      waitFor(hasText(text(Res.string.scripts_in_this_chat)))
-      waitFor(hasText(text(Res.string.scripts_in_this_chat_running)))
+      openSettings()
       tap(hasText(text(Res.string.scripts_in_this_chat)))
-
-      waitFor(hasText(text(Res.string.scripts_in_this_chat_ask)))
+      awaitScriptsLine(ScriptsLine.Asks)
+      closePanel()
       assertFalse(runBlocking { scriptsAllowed.isAllowed(chatId) })
+      assertTrue(runOffered())
+      awaitSnapshot(running = false)
+      val cachedCount = renderer.requests.size
 
       runBlocking { levels.choose(JavaScriptLevel.Everywhere) }
-      waitUntil(timeoutMillis = WAIT_MILLIS) {
-        onAllNodes(hasText(text(Res.string.scripts_in_this_chat))).fetchSemanticsNodes().isEmpty()
-      }
-      waitFor(hasText(text(Res.string.web_view_footer)))
+      assertDisplayed(ScriptsLine.Hidden, runOffered = false)
+      awaitSnapshot(running = true)
+
+      runBlocking { levels.choose(JavaScriptLevel.Off) }
+      assertDisplayed(ScriptsLine.Hidden, runOffered = false)
+      awaitSnapshot(running = false)
+
+      runBlocking { levels.choose(JavaScriptLevel.ChatAfterFirstScript) }
+      assertDisplayed(ScriptsLine.Asks, runOffered = true)
+      awaitSnapshot(running = false)
+      assertEquals(cachedCount, renderer.requests.size)
     }
   }
 
@@ -252,7 +326,8 @@ class JavaScriptLevelAndOverridesTest {
     runComposeUiTest {
       openChat(library, "Gated Keeper")
 
-      waitFor(hasText(text(Res.string.web_view_footer_gate_blocked)))
+      waitUntil(timeoutMillis = WAIT_MILLIS) { renderer.requests.isNotEmpty() }
+      waitForIdle()
       assertEquals(false, renderer.requests.last().javaScriptRequested)
     }
   }
@@ -276,7 +351,7 @@ class JavaScriptLevelAndOverridesTest {
     runComposeUiTest {
       openChat(library, "Harbour")
 
-      waitFor(hasText(text(Res.string.web_view_footer_scripts_off)))
+      waitUntil(timeoutMillis = WAIT_MILLIS) { renderer.requests.any { "Signal Counter" in it.page.html } }
 
       tap(hasContentDescription(text(Res.string.message_more)))
       waitFor(hasText(text(Res.string.message_draw_as)))
@@ -285,7 +360,7 @@ class JavaScriptLevelAndOverridesTest {
       waitFor(radio(text(Res.string.draw_tier_native)))
       tap(radio(text(Res.string.draw_tier_native)))
 
-      waitFor(hasText(text(Res.string.override_footer_native_message)))
+      waitUntil(timeoutMillis = WAIT_MILLIS) { drawsAsText("Signal Counter") }
       assertEquals(RenderingTier.Native, runBlocking { overrides.messageOverride(webMessageId) })
 
       tap(hasContentDescription(text(Res.string.chat_settings)))
@@ -294,9 +369,9 @@ class JavaScriptLevelAndOverridesTest {
       waitFor(radio(text(Res.string.draw_tier_web)))
       tap(radio(text(Res.string.draw_tier_web)))
 
-      waitFor(hasText(text(Res.string.web_view_footer_chat_override)))
+      waitUntil(timeoutMillis = WAIT_MILLIS) { renderer.requests.any { NATIVE_FIXTURE in it.page.html } }
       assertEquals(RenderingTier.Web, runBlocking { overrides.chatOverride(chatId) })
-      onNodeWithText(text(Res.string.override_footer_native_message)).assertExists()
+      assertTrue(drawsAsText("Signal Counter"))
       assertEquals(null, runBlocking { overrides.messageOverride(userMessageId) })
 
       onRoot().performTouchInput { click(Offset(width * 0.5f, centerY)) }
@@ -310,9 +385,7 @@ class JavaScriptLevelAndOverridesTest {
       waitFor(radio(text(Res.string.draw_message_same_as_chat)))
       tap(radio(text(Res.string.draw_message_same_as_chat)))
 
-      waitUntil(timeoutMillis = WAIT_MILLIS) {
-        onAllNodes(hasText(text(Res.string.override_footer_native_message))).fetchSemanticsNodes().isEmpty()
-      }
+      waitUntil(timeoutMillis = WAIT_MILLIS) { !drawsAsText("Signal Counter") }
       assertEquals(null, runBlocking { overrides.messageOverride(webMessageId) })
     }
   }
@@ -329,9 +402,13 @@ class JavaScriptLevelAndOverridesTest {
     runComposeUiTest {
       openChat(library, "Failing Display")
 
+      waitUntil(timeoutMillis = WAIT_MILLIS) { renderer.requests.isNotEmpty() }
+      tap(hasContentDescription(text(Res.string.message_more)))
       waitFor(hasText(text(Res.string.run_scripts_in_chat)))
       tap(hasText(text(Res.string.run_scripts_in_chat)))
       waitFor(hasText(text(Res.string.chat_scripts_not_saved), substring = true))
+      waitForIdle()
+      assertNull(library.koin.get<LiveWebCoordinator>().awaitingScripts.value)
 
       library.allowChangesAgain()
       library.refuseChangesTo("chat_tier_overrides")

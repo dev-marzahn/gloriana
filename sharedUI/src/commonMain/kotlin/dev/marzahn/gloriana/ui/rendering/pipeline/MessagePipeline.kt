@@ -71,6 +71,13 @@ class MessagePipeline(
   private val dispatcher: CoroutineDispatcher = Dispatchers.Default,
   private val greetingEjs: GreetingEjsCheck = GreetingEjsCheck.None,
 ) {
+  private val recent = RecentRenders()
+
+  fun renderedBefore(inputs: RenderInputs): RenderedMessage? = recent.ofNow(inputs)
+
+  suspend fun render(inputs: RenderInputs): RenderedMessage =
+    render(inputs.swipe, inputs.chat).also { recent.keep(inputs, it) }
+
   suspend fun render(swipe: MessageSwipe, chat: Chat): RenderedMessage {
     if (swipe.isGreeting && greetingEjs.hasError(swipe.text, chat)) {
       return RenderedMessage.Failed(

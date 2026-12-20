@@ -151,8 +151,17 @@ class ChatScreenTest {
   }
 
   private fun ComposeUiTest.assertScrolledBack() {
-    onNodeWithText(longChat.last().text.trim(), substring = true, useUnmergedTree = true).assertDoesNotExist()
+    assertOffScreen(longChat.last().text.trim())
     onNodeWithContentDescription(text(Res.string.jump_to_latest)).assertExists()
+  }
+
+  private fun ComposeUiTest.assertOffScreen(text: String) {
+    val list = onNode(hasScrollToIndexAction()).getBoundsInRoot()
+    val kept = onAllNodesWithText(text, substring = true, useUnmergedTree = true).fetchSemanticsNodes()
+    val shown = kept.filter {
+      it.layoutInfo.isPlaced && it.boundsInRoot.bottom > list.top.value && it.boundsInRoot.top < list.bottom.value
+    }
+    assertTrue(shown.isEmpty(), "$text shown at ${shown.map { it.boundsInRoot }}, messages at $list")
   }
 
   @HeavyUi @Test
@@ -463,7 +472,7 @@ class ChatScreenTest {
       chat.messages = longChat + later
       waitForIdle()
       assertScrolledBack()
-      onNodeWithText(later.text, useUnmergedTree = true).assertDoesNotExist()
+      assertOffScreen(later.text)
     }
 
   @HeavyUi @Test
@@ -490,7 +499,7 @@ class ChatScreenTest {
       chat.messages = longChat + restored
       waitForIdle()
       assertScrolledBack()
-      onNodeWithText(restored.text, useUnmergedTree = true).assertDoesNotExist()
+      assertOffScreen(restored.text)
     }
 
   @HeavyUi @Test

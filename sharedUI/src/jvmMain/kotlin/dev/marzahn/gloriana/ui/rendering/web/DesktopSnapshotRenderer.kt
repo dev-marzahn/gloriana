@@ -48,11 +48,12 @@ class DesktopSnapshotRenderer(
 
     val contentHeightCss = renderer.measureContentHeightCss()
     val fallbackHeightPx = ceil(env.fontSizeCssPx * env.density).toInt()
-    val contentHeightPx = SnapshotHeightSettler.resolveContentHeightPx(
+    val contentHeight = SnapshotHeightSettler.resolveContentHeight(
       contentHeightCss = contentHeightCss,
       density = env.density,
       fallbackHeightPx = fallbackHeightPx,
     )
+    val contentHeightPx = contentHeight.px
     val snapshotHeightPx = contentHeightPx.coerceIn(1, request.maxHeightPx)
     val logicalHeight = ceil(snapshotHeightPx / env.density).toInt().coerceAtLeast(1)
 
@@ -69,7 +70,7 @@ class DesktopSnapshotRenderer(
         expression = SnapshotLinkRects.EXTRACT_LINKS_SCRIPT,
         timeout = LINK_EVAL_TIMEOUT,
       )
-      val links = SnapshotLinkRects.parseLines(rawLinks, env.density)
+      val targets = SnapshotLinkRects.parseLines(rawLinks, env.density)
       val finalContentHeightPx = maxOf(contentHeightPx, painted.heightPx)
       SnapshotResult.Ready(
         SnapshotBitmap(
@@ -77,7 +78,10 @@ class DesktopSnapshotRenderer(
           widthPx = painted.widthPx,
           heightPx = painted.heightPx,
           contentHeightPx = finalContentHeightPx,
-          links = links,
+          links = targets.links,
+          summaries = targets.summaries,
+          probeLimitReached = targets.probeLimitReached,
+          heightMeasured = contentHeight.measured,
         ),
       )
     }

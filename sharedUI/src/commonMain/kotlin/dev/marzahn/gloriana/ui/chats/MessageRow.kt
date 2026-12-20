@@ -159,8 +159,7 @@ private fun MessageColumn(
   val acting = context.work.selection == null && editing == null
   val moves = message.swipeControl?.let { SwipeMoves(message, it, context, switchable = acting) }
   val rendered = rememberRenderedMessage(message, context)
-  val drawnTier = (rendered as? RenderedMessage.Rendered)?.tier
-  val menu = rememberMessageRowMenu(if (acting) messageMenu(message, context, drawnTier) else emptyList())
+  val menu = rememberMessageRowMenu(if (acting) messageMenu(message, context, rendered) else emptyList())
   val hover = remember { MutableInteractionSource() }
   val hovered by hover.collectIsHoveredAsState()
   var focusedWithin by remember { mutableStateOf(false) }

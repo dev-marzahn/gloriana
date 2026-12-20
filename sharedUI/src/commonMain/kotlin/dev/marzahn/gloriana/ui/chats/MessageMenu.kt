@@ -1,13 +1,19 @@
 package dev.marzahn.gloriana.ui.chats
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import dev.marzahn.gloriana.logic.rendering.storage.RenderingTier
 import dev.marzahn.gloriana.ui.components.MenuGroup
 import dev.marzahn.gloriana.ui.components.MenuItem
 import dev.marzahn.gloriana.ui.components.deleteMenuItem
+import dev.marzahn.gloriana.ui.rendering.pipeline.RenderedMessage
 import dev.marzahn.gloriana.ui.rendering.pipeline.Tier
+import dev.marzahn.gloriana.ui.rendering.web.snapshots.JavaScriptPolicy
+import dev.marzahn.gloriana.ui.rendering.web.snapshots.WebScriptStatus
 import dev.marzahn.gloriana.ui.resources.Res
+import dev.marzahn.gloriana.ui.resources.ic_play_arrow_20
+import dev.marzahn.gloriana.ui.resources.run_scripts_in_chat
 import dev.marzahn.gloriana.ui.resources.draw_as_native_for_message
 import dev.marzahn.gloriana.ui.resources.draw_as_native_same_as_chat
 import dev.marzahn.gloriana.ui.resources.draw_as_web_for_message
@@ -41,12 +47,16 @@ import org.jetbrains.compose.resources.stringResource
 import kotlin.uuid.Uuid
 
 @Composable
-internal fun messageMenu(message: ShownMessage, context: BubbleContext, drawnTier: Tier? = null): List<MenuGroup> {
+internal fun messageMenu(
+  message: ShownMessage,
+  context: BubbleContext,
+  rendered: RenderedMessage? = null,
+): List<MenuGroup> {
   val notWhileWritten = stringResource(Res.string.message_not_while_written)
   val changeBlocked = notWhileWritten.takeIf { message.beingWritten }
   return listOf(
     textGroup(message, context, notWhileWritten, changeBlocked),
-    messageGroup(message, context, drawnTier, changeBlocked),
+    messageGroup(message, context, rendered, changeBlocked),
     fromHereGroup(message, context),
     MenuGroup(listOf(deleteMenuItem { context.actions.on(MessageIntent.AskToDelete(message.id)) })),
   )
@@ -82,13 +92,14 @@ private fun textGroup(
 private fun messageGroup(
   message: ShownMessage,
   context: BubbleContext,
-  drawnTier: Tier?,
+  rendered: RenderedMessage?,
   changeBlocked: String?,
 ): MenuGroup {
   val on = context.actions.on
   val id = message.id
+  val drawnTier = (rendered as? RenderedMessage.Rendered)?.tier
   return MenuGroup(
-    listOf(
+    listOfNotNull(
       MenuItem(
         label = stringResource(Res.string.message_draw_as),
         icon = Res.drawable.ic_wysiwyg_20,
@@ -96,6 +107,7 @@ private fun messageGroup(
         enabled = changeBlocked == null,
         detail = changeBlocked ?: drawAsValue(context.page.display, id, drawnTier),
       ),
+      runScriptsItem(message, context, rendered),
       if (message.hidden) {
         menuItem(Res.string.message_unhide, Res.drawable.ic_visibility, changeBlocked) {
           on(MessageIntent.SetHidden(id, false))
@@ -109,6 +121,24 @@ private fun messageGroup(
     ),
   )
 }
+
+@Composable
+private fun runScriptsItem(message: ShownMessage, context: BubbleContext, rendered: RenderedMessage?): MenuItem? {
+  val javaScript = context.page.display.javaScript
+  val streaming = message.look.streaming
+  val waiting = remember(rendered, streaming, javaScript) { rendered.scriptWaitsUnder(streaming, javaScript) }
+  if (!waiting) return null
+  val coordinator = context.rendering.liveCoordinator
+  val ownerKey = message.liveOwnerKey
+  return menuItem(Res.string.run_scripts_in_chat, Res.drawable.ic_play_arrow_20) {
+    context.actions.onRunChatScripts(coordinator.goLiveOnceScriptsRun(ownerKey))
+  }
+}
+
+private fun RenderedMessage?.scriptWaitsUnder(streaming: Boolean, javaScript: JavaScriptPolicy): Boolean =
+  this is RenderedMessage.Rendered &&
+    shownTier(streaming) == Tier.Web &&
+    javaScript.scriptStatus(tree.containsScript) == WebScriptStatus.AskToRun
 
 @Composable
 private fun fromHereGroup(message: ShownMessage, context: BubbleContext): MenuGroup {

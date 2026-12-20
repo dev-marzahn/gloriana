@@ -35,6 +35,19 @@ class RenderTreeTest {
   }
 
   @Test
+  fun `script tags and real event handlers count as scripts but unrelated attributes do not`() {
+    fun treeOf(html: String) = assertIs<RenderTreeResult.Parsed>(RenderTree.parseMarkdown(html)).tree
+
+    val scripted = treeOf("<div>hi</div><script>x()</script>")
+    val handled = treeOf("<button onclick=\"x()\">Tap</button>")
+    val plain = treeOf("<div one=\"1\" only=\"yes\">Plain</div>")
+
+    assertTrue(scripted.containsScript)
+    assertTrue(handled.containsScript)
+    assertFalse(plain.containsScript)
+  }
+
+  @Test
   fun `leading style and script stay in body for classification`() {
     val html = "<style>.a { color: red; }</style><script>alert(1)</script><p>hi</p>"
     val parsed = assertIs<RenderTreeResult.Parsed>(RenderTree.parseHtml(html))
