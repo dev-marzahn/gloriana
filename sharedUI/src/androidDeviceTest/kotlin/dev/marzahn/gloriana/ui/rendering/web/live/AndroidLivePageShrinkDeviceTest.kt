@@ -13,7 +13,6 @@ import kotlin.math.abs
 import kotlin.test.assertTrue
 
 private const val COMPOSE_SAFE_HEIGHT_BOUND = 16_383
-private const val CURVE_STEP_SHARE = 4
 
 class AndroidLivePageShrinkDeviceTest {
   @get:Rule
@@ -49,10 +48,10 @@ class AndroidLivePageShrinkDeviceTest {
     message.awaitHeight { it > baseline * OPEN_SECTION_GROWTH }
     assertTrue(message.messageHeight < COMPOSE_SAFE_HEIGHT_BOUND)
     assertTrue(message.shownPage?.scrollable == true)
-    val lowestWhileClosing = message.heightsWhile {
+    val lowestWhileClosing = message.heightSamplesWhile {
       message.tapLiveSummary()
       message.awaitHeight { abs(it - baseline) <= HEIGHT_TOLERANCE_PX }
-    }.min()
+    }.minOf(HeightSample::heightPx)
     assertTrue(lowestWhileClosing >= baseline - HEIGHT_TOLERANCE_PX, "shrank to $lowestWhileClosing px")
   }
 
@@ -75,14 +74,23 @@ class AndroidLivePageShrinkDeviceTest {
     val openTwins = STYLED_SECTION.replace("<details ", "<details open ").repeat(2)
     val openHeight = message.goLive(openTwins, JavaScriptPolicy(), LiveWebCoordinator(), reducedMotion = false)
     val page = message.livePage
-    val heights = message.heightsWhile {
-      message.tapLiveSummary()
+    var tapAtMs = 0L
+    val samples = message.heightSamplesWhile {
+      tapAtMs = message.tapLiveSummary()
       message.awaitHeight { it < openHeight / OPEN_SECTION_GROWTH }
       message.awaitHeight(page::atTheDocumentsExtent)
     }
-    val steps = heights.zipWithNext { before, after -> before - after }
-    val travel = heights.first() - heights.last()
-    assertTrue(steps.all { it >= -HEIGHT_TOLERANCE_PX }, "Grew while closing: $heights")
-    assertTrue(steps.max() < travel / CURVE_STEP_SHARE, "Jumped while closing: $heights")
+    val steps = samples.zipWithNext { before, after -> before.heightPx - after.heightPx }
+    val closedHeight = samples.last().heightPx
+    val moving = samples.dropWhile { it.heightPx == samples.first().heightPx }
+    assertTrue(steps.all { it >= -HEIGHT_TOLERANCE_PX }, "Grew while closing: $samples")
+    assertTrue(
+      moving.any { it.heightPx > closedHeight + HEIGHT_TOLERANCE_PX },
+      "Closed without intermediate curve frames: $samples",
+    )
+    assertTrue(
+      followsClosingCurve(samples, tapAtMs = tapAtMs, easing = message.spatialEasing),
+      "Departed from closing curve (tapAtMs=$tapAtMs): $samples",
+    )
   }
 }
