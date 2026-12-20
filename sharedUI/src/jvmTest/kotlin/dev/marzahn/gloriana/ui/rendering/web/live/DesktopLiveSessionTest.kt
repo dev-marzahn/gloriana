@@ -144,9 +144,9 @@ class DesktopLiveSessionTest {
       coordinator.handle(tap, wasDown = true, x = 40, y = 12, uptime = 100L)
       coordinator.flush()
 
+      assertTrue(events.isEmpty())
       assertFalse(nativeCommitted)
-      assertTrue(events.none { it.id == MouseEvent.MOUSE_RELEASED && it.x == 40 && it.y == 12 })
-      assertTrue(events.any { it.id == MouseEvent.MOUSE_RELEASED && it.x == -1 && it.y == -1 })
+      assertFalse(coordinatedCommitted)
 
       sample.complete("1|120|status")
       testScheduler.advanceUntilIdle()
@@ -154,6 +154,46 @@ class DesktopLiveSessionTest {
       assertFalse(nativeCommitted)
       assertTrue(coordinatedCommitted)
       assertEquals(1, onTapCalls)
+      assertTrue(events.none { it.id == MouseEvent.MOUSE_RELEASED && it.x == 40 && it.y == 12 })
+      assertTrue(events.any { it.id == MouseEvent.MOUSE_RELEASED && it.x == -1 && it.y == -1 })
+    }
+
+  @Test
+  fun `flushing an undecided coordinated release that resolves to a miss releases to the page`() =
+    runTest {
+      val sample = CompletableDeferred<String?>()
+      var nativeCommitted = false
+      var coordinatedCommitted = false
+      val tap = SectionTap(
+        hit = sample,
+        density = 1f,
+      ) { _, native, _ ->
+        if (native) nativeCommitted = true else coordinatedCommitted = true
+      }
+      val events = mutableListOf<MouseEvent>()
+      var onTapCalls = 0
+      val coordinator = DesktopReleaseCoordinator(
+        sendMouseEvent = { events += it },
+        onTap = { onTapCalls++ },
+        coordinated = true,
+        scope = this,
+      )
+
+      coordinator.handle(tap, wasDown = true, x = 40, y = 12, uptime = 100L)
+      coordinator.flush()
+
+      assertTrue(events.isEmpty())
+      assertFalse(nativeCommitted)
+      assertFalse(coordinatedCommitted)
+
+      sample.complete("")
+      testScheduler.advanceUntilIdle()
+
+      assertTrue(nativeCommitted)
+      assertFalse(coordinatedCommitted)
+      assertEquals(1, onTapCalls)
+      assertTrue(events.any { it.id == MouseEvent.MOUSE_RELEASED && it.x == 40 && it.y == 12 })
+      assertTrue(events.none { it.id == MouseEvent.MOUSE_RELEASED && it.x == -1 && it.y == -1 })
     }
 
   @Test
@@ -195,21 +235,24 @@ class DesktopLiveSessionTest {
       var activeMeasures = 0
       var maxConcurrentMeasures = 0
       val configuredHeights = mutableListOf<Int>()
-      val follower = LiveFrameFollower(
-        viewport = viewport,
-        session = session,
-        evaluate = {
+      val surface = object : LiveViewportSurface {
+        override suspend fun evaluate(script: String): String {
           activeMeasures++
           maxConcurrentMeasures = maxOf(maxConcurrentMeasures, activeMeasures)
-          try {
+          return try {
             "120"
           } finally {
             activeMeasures--
           }
-        },
-        configureViewport = { _, height, _ -> configuredHeights += height },
-        invalidate = {},
-      )
+        }
+
+        override fun configureViewport(logicalWidth: Int, logicalHeight: Int, density: Float) {
+          configuredHeights += logicalHeight
+        }
+
+        override fun invalidate() = Unit
+      }
+      val follower = LiveFrameFollower(viewport, session, surface)
       val job = launch { follower.follow(frames, repaintRequests) }
       try {
         val stage = session.beginCoordinatedPaint()
