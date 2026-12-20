@@ -48,6 +48,41 @@ private val DefaultMotion = LookMotion(
   ),
   settleBounds = Tokens.motionSettleBounds,
   settleAlpha = Tokens.motionSettleAlpha,
+  snackbarTimeout = Tokens.motionSnackbarTimeout,
+)
+
+private val DefaultSizes = LookSizes(
+  iconStroke = Tokens.iconStroke,
+  listRowTouch = Tokens.listRowTouch,
+  listRowDense = Tokens.listRowDense,
+  listPane = Tokens.listPane,
+  avatarTouch = Tokens.avatarTouch,
+  avatarDense = Tokens.avatarDense,
+  imageTile = Tokens.imageTile,
+  switchWidth = Tokens.switchWidth,
+  switchHeight = Tokens.switchHeight,
+  switchThumbOff = Tokens.switchThumbOff,
+  switchThumbOn = Tokens.switchThumbOn,
+  switchThumbPressed = Tokens.switchThumbPressed,
+  choiceSize = Tokens.choiceSize,
+  choiceRadio = Tokens.choiceRadio,
+  choiceDot = Tokens.choiceDot,
+  sliderGrooveTouch = Tokens.sliderGrooveTouch,
+  sliderGrooveDense = Tokens.sliderGrooveDense,
+  sliderHandleTouch = Tokens.sliderHandleTouch,
+  sliderHandleDense = Tokens.sliderHandleDense,
+  sliderHandleWidth = Tokens.sliderHandleWidth,
+  sliderHandlePressedWidth = Tokens.sliderHandlePressedWidth,
+  sliderHandleGap = Tokens.sliderHandleGap,
+  sliderStop = Tokens.sliderStop,
+)
+
+private val DefaultStates = LookStates(
+  disabledAlpha = Tokens.disabledAlpha,
+  disabledContainerAlpha = Tokens.disabledContainerAlpha,
+  stateLayerHover = Tokens.stateLayerHover,
+  stateLayerFocus = Tokens.stateLayerFocus,
+  stateLayerPressed = Tokens.stateLayerPressed,
 )
 
 private val DefaultPressedRadii = PressedRadii(
@@ -91,6 +126,8 @@ fun defaultLookTokens(fonts: LookFonts): LookTokens = LookTokens(
   pressedRadii = DefaultPressedRadii,
   spacing = DefaultSpacing,
   motion = DefaultMotion,
+  sizes = DefaultSizes,
+  states = DefaultStates,
 )
 
 private fun defaultLookSet(colors: LookColors): LookSet {
@@ -101,8 +138,7 @@ private fun defaultLookSet(colors: LookColors): LookSet {
     colors = colors,
     shadows = LookShadows(
       soft = LookShadow(Tokens.elevationSoft, scheme.shadowSoft.single().color),
-      elevated = LookShadow(Tokens.elevationElevated, scheme.shadowElevated.single().color),
-      overlay = LookShadow(Tokens.elevationElev, scheme.shadowElev.last().color),
+      overlay = LookShadow(Tokens.elevationElev, scheme.shadowInk),
       popupElevation = Tokens.elevationElevPopup,
     ),
     chat = ChatLook(

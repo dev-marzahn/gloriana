@@ -176,25 +176,53 @@ object ElizabethTokens {
   val iconDefault: Dp = 24.dp
   val iconSmall: Dp = 20.dp
   val iconInline: Dp = 16.dp
+  val iconStroke: Dp = 2.dp
   val targetTouch: Dp = 48.dp
   val targetDense: Dp = 32.dp
+  val listRowTouch: Dp = 72.dp
+  val listRowDense: Dp = 56.dp
+  val listPane: Dp = 330.dp
+  val avatarTouch: Dp = 48.dp
+  val avatarDense: Dp = 36.dp
+  val imageTile: Dp = 56.dp
+  val switchWidth: Dp = 40.dp
+  val switchHeight: Dp = 24.dp
+  val switchThumbOff: Dp = 12.dp
+  val switchThumbOn: Dp = 16.dp
+  val switchThumbPressed: Dp = 20.dp
+  val choiceSize: Dp = 18.dp
+  val choiceRadio: Dp = 20.dp
+  val choiceDot: Dp = 10.dp
+  val sliderGrooveTouch: Dp = 16.dp
+  val sliderGrooveDense: Dp = 12.dp
+  val sliderHandleTouch: Dp = 44.dp
+  val sliderHandleDense: Dp = 32.dp
+  val sliderHandleWidth: Dp = 4.dp
+  val sliderHandlePressedWidth: Dp = 2.dp
+  val sliderHandleGap: Dp = 6.dp
+  val sliderStop: Dp = 4.dp
   val radiusNone: Dp = 0.dp
   val radiusTag: Dp = 4.dp
+  val radiusSmall: Dp = 8.dp
+  val radiusMedium: Dp = 12.dp
   val radiusBrand: Dp = 10.dp
   val radiusBrandLg: Dp = 16.dp
   val radiusPill: Dp = 9999.dp
-  val segmentInset: Dp = 3.dp
-  val segmentRadius: Dp = 7.dp
+  val segmentInset: Dp = 4.dp
+  val segmentRadius: Dp = 8.dp
   val disabledAlpha: Float = 0.38f
+  val disabledContainerAlpha: Float = 0.12f
+  val stateLayerHover: Float = 0.08f
+  val stateLayerFocus: Float = 0.1f
+  val stateLayerPressed: Float = 0.1f
   val focusWidth: Dp = 2.dp
   val focusOffset: Dp = 2.dp
   val elevationSoft: Dp = 1.dp
-  val elevationElevated: Dp = 12.dp
   val elevationElev: Dp = 12.dp
   val elevationElevPopup: Dp = 6.dp
-  val elevationWarmFlat: Dp = 0.dp
   val motionSkeletonDelay: Duration = 300.milliseconds
   val motionCopyFeedback: Duration = 1200.milliseconds
+  val motionSnackbarTimeout: Duration = 4000.milliseconds
   val motionCursorHalfPeriod: Duration = 500.milliseconds
   val motionSpatialFastDampingRatio: Float = 0.6f
   val motionSpatialFastStiffness: Float = 800f
@@ -249,8 +277,14 @@ class ElizabethScheme(
   val info: Color,
   val infoText: Color,
   val pausedText: Color,
+  val successSoft: Color,
+  val warningSoft: Color,
+  val infoSoft: Color,
+  val pausedSoft: Color,
   val danger: Color,
   val onDanger: Color,
+  val dangerContainer: Color,
+  val onDangerContainer: Color,
   val dangerText: Color,
   val dangerSoft: Color,
   val dangerBorder: Color,
@@ -262,7 +296,6 @@ class ElizabethScheme(
   val containerDim: Color,
   val containerBright: Color,
   val shadowSoft: List<ElizabethShadow>,
-  val shadowElevated: List<ElizabethShadow>,
   val shadowElev: List<ElizabethShadow>,
   val accent: Color,
   val accentHover: Color,
@@ -271,12 +304,13 @@ class ElizabethScheme(
   val accentRing: Color,
   val accentText: Color,
   val accentChip: Color,
+  val accentContainer: Color,
+  val onAccentContainer: Color,
   val inverseAccent: Color,
   val primaryFixed: Color,
   val primaryFixedDim: Color,
   val onPrimaryFixed: Color,
   val onPrimaryFixedVariant: Color,
-  val shadowWarm: List<ElizabethShadow>,
 )
 
 val ElizabethLight: ElizabethScheme = ElizabethScheme(
@@ -315,9 +349,15 @@ val ElizabethLight: ElizabethScheme = ElizabethScheme(
   info = Color(0xFF0EA5E9),
   infoText = Color(0xFF0369A1),
   pausedText = Color(0xFF4D4B48),
-  danger = Color(0xFFDC2626),
+  successSoft = Color(0xFFE4F3EC),
+  warningSoft = Color(0xFFFCEFDD),
+  infoSoft = Color(0xFFE3F0F8),
+  pausedSoft = Color(0xFFE7E4DF),
+  danger = Color(0xFFB2403D),
   onDanger = Color(0xFFFFFFFF),
-  dangerText = Color(0xFFB91C1C),
+  dangerContainer = Color(0xFFFFDFDC),
+  onDangerContainer = Color(0xFF521615),
+  dangerText = Color(0xFF9D3533),
   dangerSoft = Color(0xFFFCEEEC),
   dangerBorder = Color(0xFFFECACA),
   containerLowest = Color(0xFFFFFFFF),
@@ -328,7 +368,6 @@ val ElizabethLight: ElizabethScheme = ElizabethScheme(
   containerDim = Color(0xFFE7E4DF),
   containerBright = Color(0xFFFFFFFF),
   shadowSoft = listOf(ElizabethShadow(Color(0x0A383331), 0.dp, 1.dp, 2.dp, 0.dp, inset = false)),
-  shadowElevated = listOf(ElizabethShadow(Color(0x26383331), 0.dp, 12.dp, 28.dp, (-8).dp, inset = false)),
   shadowElev = listOf(ElizabethShadow(Color(0xCCFFFFFF), 0.dp, 1.dp, 0.dp, 0.dp, inset = true), ElizabethShadow(Color(0x0A383331), 0.dp, 1.dp, 2.dp, 0.dp, inset = false), ElizabethShadow(Color(0x1F383331), 0.dp, 12.dp, 36.dp, (-8).dp, inset = false)),
   accent = Color(0xFF5B4A9E),
   accentHover = Color(0xFF493886),
@@ -337,12 +376,13 @@ val ElizabethLight: ElizabethScheme = ElizabethScheme(
   accentRing = Color(0x595B4A9E),
   accentText = Color(0xFF493886),
   accentChip = Color(0x2EFFFFFF),
+  accentContainer = Color(0xFFE4DDFF),
+  onAccentContainer = Color(0xFF1C123D),
   inverseAccent = Color(0xFFBFB0FF),
   primaryFixed = Color(0xFFE4DDFF),
   primaryFixedDim = Color(0xFFBFB0FF),
   onPrimaryFixed = Color(0xFF1C123D),
   onPrimaryFixedVariant = Color(0xFF493886),
-  shadowWarm = listOf(ElizabethShadow(Color(0xB35B4A9E), 0.dp, 4.dp, 14.dp, (-4).dp, inset = false)),
 )
 
 val ElizabethDark: ElizabethScheme = ElizabethScheme(
@@ -381,9 +421,15 @@ val ElizabethDark: ElizabethScheme = ElizabethScheme(
   info = Color(0xFF0EA5E9),
   infoText = Color(0xFF38BDF8),
   pausedText = Color(0xFFB5B3B0),
-  danger = Color(0xFFEF4444),
-  onDanger = Color(0xFF1B1918),
-  dangerText = Color(0xFFF87171),
+  successSoft = Color(0xFF15291F),
+  warningSoft = Color(0xFF2E2412),
+  infoSoft = Color(0xFF13252F),
+  pausedSoft = Color(0xFF2B2928),
+  danger = Color(0xFFF2A7A1),
+  onDanger = Color(0xFF461211),
+  dangerContainer = Color(0xFF642724),
+  onDangerContainer = Color(0xFFFBDCD9),
+  dangerText = Color(0xFFF2A7A1),
   dangerSoft = Color(0xFF2A1514),
   dangerBorder = Color(0xFF4B1E1C),
   containerLowest = Color(0xFF0E0D0D),
@@ -394,7 +440,6 @@ val ElizabethDark: ElizabethScheme = ElizabethScheme(
   containerDim = Color(0xFF0E0D0D),
   containerBright = Color(0xFF2B2928),
   shadowSoft = listOf(ElizabethShadow(Color(0x4D000000), 0.dp, 1.dp, 2.dp, 0.dp, inset = false)),
-  shadowElevated = listOf(ElizabethShadow(Color(0x80000000), 0.dp, 12.dp, 28.dp, (-8).dp, inset = false)),
   shadowElev = listOf(ElizabethShadow(Color(0x0DFFFFFF), 0.dp, 1.dp, 0.dp, 0.dp, inset = true), ElizabethShadow(Color(0x66000000), 0.dp, 1.dp, 2.dp, 0.dp, inset = false), ElizabethShadow(Color(0x8C000000), 0.dp, 16.dp, 48.dp, (-8).dp, inset = false)),
   accent = Color(0xFFBFB0FF),
   accentHover = Color(0xFFD1C6FF),
@@ -403,10 +448,11 @@ val ElizabethDark: ElizabethScheme = ElizabethScheme(
   accentRing = Color(0x66BFB0FF),
   accentText = Color(0xFFD1C6FF),
   accentChip = Color(0x241C123D),
+  accentContainer = Color(0xFF493886),
+  onAccentContainer = Color(0xFFE4DDFF),
   inverseAccent = Color(0xFF5B4A9E),
   primaryFixed = Color(0xFFE4DDFF),
   primaryFixedDim = Color(0xFFBFB0FF),
   onPrimaryFixed = Color(0xFF1C123D),
   onPrimaryFixedVariant = Color(0xFF493886),
-  shadowWarm = listOf(ElizabethShadow(Color(0x59BFB0FF), 0.dp, 4.dp, 14.dp, (-4).dp, inset = false)),
 )

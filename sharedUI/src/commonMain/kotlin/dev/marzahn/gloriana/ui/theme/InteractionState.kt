@@ -1,6 +1,7 @@
 package dev.marzahn.gloriana.ui.theme
 
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.snap
 import androidx.compose.foundation.interaction.InteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -31,5 +32,9 @@ internal fun InteractionSource.interactionState(): InteractionState {
 }
 
 @Composable
-internal fun animateLookColor(target: Color): State<Color> =
-  animateColorAsState(target, GlorianaTheme.motion.effects.fast.spec(), label = "fill")
+internal fun animateLookColor(target: Color, label: String = "fill"): State<Color> =
+  animateColorAsState(
+    targetValue = target,
+    animationSpec = if (GlorianaTheme.reducedMotion) snap() else GlorianaTheme.motion.effects.fast.spec(),
+    label = label,
+  )

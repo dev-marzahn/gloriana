@@ -1,6 +1,7 @@
 package dev.marzahn.gloriana.ui.testing
 
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.PixelMap
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.test.ComposeUiTest
@@ -57,7 +58,7 @@ private class Ground(fill: Color, outside: Color) {
 }
 
 private val PixelTolerance = 1.dp
-private const val COLOR_TOLERANCE = 0.02f
+const val COLOR_TOLERANCE = 0.02f
 
 fun assertOn(expected: Dp, actual: Dp, what: String) {
   assertTrue(abs((actual - expected).value) <= PixelTolerance.value, "$what at $actual, expected $expected")
@@ -67,10 +68,27 @@ fun pixelsMatch(first: PixelMap, second: PixelMap): Boolean =
   first.width == second.width && first.height == second.height &&
     (0 until first.width).all { x -> (0 until first.height).all { y -> first[x, y] == second[x, y] } }
 
+fun channelDistance(a: Color, b: Color): Float =
+  maxOf(abs(a.red - b.red), abs(a.green - b.green), abs(a.blue - b.blue))
+
 fun Color.near(other: Color, tolerance: Float = COLOR_TOLERANCE): Boolean =
-  abs(red - other.red) <= tolerance &&
-    abs(green - other.green) <= tolerance &&
-    abs(blue - other.blue) <= tolerance
+  channelDistance(this, other) <= tolerance
+
+fun assertColorNear(expected: Color, actual: Color, label: String = "", tolerance: Float = COLOR_TOLERANCE) {
+  assertTrue(actual.near(expected, tolerance), "$label expected=$expected actual=$actual")
+}
+
+fun ImageBitmap.assertPixelNear(
+  x: Int,
+  y: Int,
+  expected: Color,
+  label: String,
+  tolerance: Float = COLOR_TOLERANCE,
+) {
+  assertTrue(x in 0 until width && y in 0 until height, "$label outside image ($x, $y) in ${width}x$height")
+  val actual = toPixelMap()[x, y]
+  assertColorNear(expected, actual, "$label at ($x, $y):", tolerance)
+}
 
 fun PixelMap.containsNear(target: Color, tolerance: Float = COLOR_TOLERANCE): Boolean =
   (0 until width).any { x -> (0 until height).any { y -> this[x, y].near(target, tolerance) } }
