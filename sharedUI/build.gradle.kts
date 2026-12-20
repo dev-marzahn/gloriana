@@ -70,7 +70,7 @@ kotlin {
   }
 }
 
-tasks.named<Test>("jvmTest") {
+tasks.withType<Test>().configureEach {
   val catalogLibraries = project.extensions
     .getByType<VersionCatalogsExtension>()
     .flatMap { it.libraryAliases }
