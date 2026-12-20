@@ -3,6 +3,7 @@ package dev.marzahn.gloriana.ui.rendering.web
 import android.annotation.SuppressLint
 import android.content.Context
 import android.content.res.Configuration
+import android.graphics.Bitmap
 import android.graphics.Color
 import android.view.ContextThemeWrapper
 import android.view.View
@@ -67,11 +68,7 @@ class AndroidWebRenderer internal constructor(
 
   override suspend fun reset() {
     withContext(mainDispatcher) {
-      client.activePage = null
-      client.onLinkTap = null
-      client.onPageFinished = null
-      client.onRenderProcessGone = null
-      jsEnabled = false
+      clearSession()
       check(!client.renderProcessGone) { "WebView render process exited" }
       webView.settings.javaScriptEnabled = false
       webView.setBackgroundColor(Color.TRANSPARENT)
@@ -85,14 +82,15 @@ class AndroidWebRenderer internal constructor(
 
   override suspend fun destroy() {
     withContext(mainDispatcher) {
-      client.activePage = null
-      client.onLinkTap = null
-      client.onPageFinished = null
-      client.onRenderProcessGone = null
-      jsEnabled = false
+      clearSession()
       webView.stopLoading()
       webView.destroy()
     }
+  }
+
+  private fun clearSession() {
+    client.clear()
+    jsEnabled = false
   }
 
   @SuppressLint("SetJavaScriptEnabled")
@@ -103,25 +101,58 @@ class AndroidWebRenderer internal constructor(
   ) {
     jsEnabled = allowJs
     webView.settings.javaScriptEnabled = allowJs
-    client.allowScripts = allowJs
-    client.activePage = page
-    client.onLinkTap = onLinkTap
+    client.beginLoad(page, allowJs, onLinkTap)
     webView.loadUrl(WebDocument.DOCUMENT_URL)
   }
+}
+
+private class ActiveDocumentLoad(
+  val page: WebPage,
+  val allowScripts: Boolean,
+  val onLinkTap: ((String) -> Unit)?,
+) {
+  @Volatile var served = false
+  @Volatile var started = false
 }
 
 internal class PoolWebViewClient(
   private val fetchImage: suspend (String, AllowedWebImages) -> ImageFetchResult,
 ) : WebViewClient(), WebViewLoadClient {
-  @Volatile var allowScripts = false
-  @Volatile var activePage: WebPage? = null
-  @Volatile var onLinkTap: ((String) -> Unit)? = null
+  @Volatile private var currentLoad: ActiveDocumentLoad? = null
   @Volatile override var onPageFinished: ((String?) -> Unit)? = null
   @Volatile override var renderProcessGone: Boolean = false
   @Volatile override var onRenderProcessGone: (() -> Unit)? = null
+  @Volatile var onBeforeRespond: (() -> Unit)? = null
+
+  fun clear() {
+    currentLoad = null
+    onPageFinished = null
+    onRenderProcessGone = null
+  }
+
+  fun beginLoad(page: WebPage, allowJs: Boolean, linkTap: ((String) -> Unit)?) {
+    currentLoad = ActiveDocumentLoad(page, allowJs, linkTap)
+  }
+
+  override fun onPageStarted(view: WebView, url: String?, favicon: Bitmap?) {
+    if (url == WebDocument.DOCUMENT_URL) {
+      currentLoad?.started = true
+    }
+  }
 
   override fun onPageFinished(view: WebView, url: String?) {
-    onPageFinished?.invoke(url)
+    val isCurrentDocument = url == WebDocument.DOCUMENT_URL
+    val load = currentLoad
+    if (!isCurrentDocument || (load?.served == true && load.started)) {
+      onPageFinished?.invoke(url)
+    }
+  }
+
+  override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
+    if (request.isForMainFrame && request.hasGesture()) {
+      MessageLinkUrl.parse(request.url.toString())?.let { currentLoad?.onLinkTap?.invoke(it.raw) }
+    }
+    return true
   }
 
   override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
@@ -130,15 +161,14 @@ internal class PoolWebViewClient(
     return true
   }
 
-  override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
-    if (request.isForMainFrame && request.hasGesture()) {
-      MessageLinkUrl.parse(request.url.toString())?.let { onLinkTap?.invoke(it.raw) }
+  override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse {
+    val load = currentLoad
+    val activePage = load?.page
+    if (load != null && request.url.toString() == WebDocument.DOCUMENT_URL) {
+      load.served = true
     }
-    return true
-  }
-
-  override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse =
-    runBlocking {
+    onBeforeRespond?.invoke()
+    return runBlocking {
       WebAssetResponder.respond(
         url = request.url.toString(),
         method = request.method.orEmpty(),
@@ -146,11 +176,12 @@ internal class PoolWebViewClient(
         fetchImage = fetchImage,
       )
     }.toAndroidResponse().apply {
-      if (!allowScripts && request.url.toString() == WebDocument.DOCUMENT_URL) {
+      if (load?.allowScripts != true && request.url.toString() == WebDocument.DOCUMENT_URL) {
         val policy = WebDocument.ContentSecurityPolicy + ", script-src 'none'"
         responseHeaders = responseHeaders + ("Content-Security-Policy" to policy)
       }
     }
+  }
 }
 
 private fun Context.withNightMode(dark: Boolean): Context {

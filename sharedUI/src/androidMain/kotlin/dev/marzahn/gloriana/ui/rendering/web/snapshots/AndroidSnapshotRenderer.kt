@@ -9,6 +9,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.core.graphics.createBitmap
 import dev.marzahn.gloriana.ui.rendering.web.AndroidWebRenderer
 import dev.marzahn.gloriana.ui.rendering.web.WebRendererPool
+import dev.marzahn.gloriana.ui.rendering.web.live.PageExtent
 import dev.marzahn.gloriana.ui.rendering.web.snapshots.tiles.TileLayout
 import dev.marzahn.gloriana.ui.rendering.web.useRenderer
 import kotlinx.coroutines.CancellationException
@@ -94,13 +95,7 @@ class AndroidSnapshotRenderer internal constructor(
     if (!loaded) return@withContext SnapshotResult.Failed
 
     if (!waitForVisualState(webView, VISUAL_STATE_TIMEOUT)) return@withContext SnapshotResult.Failed
-    val fallbackHeightPx = ceil(request.environment.fontSizeCssPx * request.environment.density).toInt()
-    val contentHeight = SnapshotHeightSettler.settleContentHeight(
-      contentHeightCss = webView::getContentHeight,
-      nextFrame = { waitForVisualState(webView, VISUAL_STATE_TIMEOUT) },
-      density = request.environment.density,
-      fallbackHeightPx = fallbackHeightPx,
-    )
+    val contentHeight = measureContentHeight(webView, request.environment)
     val contentHeightPx = contentHeight.px
     if (request.offsetYPx >= contentHeightPx) {
       return@withContext SnapshotResult.Failed
@@ -140,6 +135,20 @@ class AndroidSnapshotRenderer internal constructor(
         probeLimitReached = targets.probeLimitReached,
         heightMeasured = contentHeight.measured,
       ),
+    )
+  }
+
+  private suspend fun measureContentHeight(webView: WebView, environment: SnapshotEnvironment): ContentHeight {
+    val extentPx = PageExtent.devicePx(PageReader(webView).read(PageExtent.READ), environment.density)
+    if (extentPx != null) {
+      return ContentHeight(maxOf(extentPx, 1), measured = true)
+    }
+    val fallbackHeightPx = ceil(environment.fontSizeCssPx * environment.density).toInt()
+    return SnapshotHeightSettler.settleContentHeight(
+      contentHeightCss = webView::getContentHeight,
+      nextFrame = { waitForVisualState(webView, VISUAL_STATE_TIMEOUT) },
+      density = environment.density,
+      fallbackHeightPx = fallbackHeightPx,
     )
   }
 

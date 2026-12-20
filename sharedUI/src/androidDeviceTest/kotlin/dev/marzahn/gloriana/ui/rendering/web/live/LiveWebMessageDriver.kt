@@ -120,6 +120,7 @@ internal class LiveWebMessageDriver(
         }
       }
     }
+    compose.waitUntil(WAIT_MS) { compose.activity.hasWindowFocus() }
     awaitHeight { it > 0 && it == drawnHeight.value }
     val snapshotHeight = messageHeight
     compose.onNode(hasClickAction() and hasTestTag("page")).performSemanticsAction(SemanticsActions.OnClick)
@@ -199,10 +200,13 @@ internal class LiveWebMessageDriver(
   fun pressEnterOnSummary() {
     val page = livePage
     compose.runOnUiThread { page.requestFocus() }
+    awaitView { it?.focused == true }
     runBlocking(Dispatchers.Main) {
-      val reader = PageReader(page)
-      reader.read("document.querySelector('summary').focus()")
-      assertEquals("SUMMARY", reader.read("document.activeElement.tagName"))
+      val focused = PageReader(page).read(
+        "(() => { const s = document.querySelector('summary'); s.focus();" +
+          " return document.activeElement ? document.activeElement.tagName : null; })()",
+      )
+      assertEquals("SUMMARY", focused)
     }
     compose.runOnUiThread {
       val frame = page.parent as View

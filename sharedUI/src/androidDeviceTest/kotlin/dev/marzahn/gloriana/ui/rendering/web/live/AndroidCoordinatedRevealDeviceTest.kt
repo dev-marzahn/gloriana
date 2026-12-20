@@ -53,6 +53,7 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import org.junit.After
 import org.junit.Before
 import org.junit.Rule
@@ -125,14 +126,16 @@ class AndroidCoordinatedRevealDeviceTest {
     runBlocking { driver.livePage.awaitVisualState() }
 
     recording = true
-    driver.tapLiveSummary()
-    compose.waitUntil(WAIT_MS) { closedSnapRequested.isCompleted }
-    compose.waitForIdle()
+    try {
+      driver.tapLiveSummary()
+      compose.waitUntil(WAIT_MS) { closedSnapRequested.isCompleted }
+      compose.waitForIdle()
 
-    assertTrue(driver.livePage.everySectionOpen(), "Live DOM closed before shared snapshot was ready")
-    assertTrue(liveHeight.value >= openLiveHeight - HEIGHT_TOLERANCE_PX, "Live height shrank early")
-
-    releaseClosedSnap.complete(Unit)
+      assertTrue(driver.livePage.everySectionOpen(), "Live DOM closed before shared snapshot was ready")
+      assertTrue(liveHeight.value >= openLiveHeight - HEIGHT_TOLERANCE_PX, "Live height shrank early")
+    } finally {
+      releaseClosedSnap.complete(Unit)
+    }
     compose.waitUntil(WAIT_MS) { liveHeight.value < openLiveHeight / 2 && snapHeight.value < openSnapHeight / 2 }
     assertFalse(anySectionOpen(), "Both duplicate sections must be closed after coordinated reveal")
     assertTrue(
@@ -159,7 +162,7 @@ class AndroidCoordinatedRevealDeviceTest {
       val hasOpen = Ksoup.parse(request.page.html).select("details[open]").isNotEmpty()
       if (!hasOpen) {
         closedRequested.complete(Unit)
-        releaseClosed.await()
+        withTimeout(WAIT_MS) { releaseClosed.await() }
       }
       return delegate.render(request).also { if (hasOpen) initialRenders.value += 1 }
     }

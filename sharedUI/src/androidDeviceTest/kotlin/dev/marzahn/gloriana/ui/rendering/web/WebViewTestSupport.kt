@@ -202,9 +202,11 @@ internal fun buildWebPageFromMarkdown(markdown: String, headStyle: String = ""):
 }
 
 internal suspend fun WebView.evaluateJs(script: String): String? = withContext(Dispatchers.Main.immediate) {
-  suspendCancellableCoroutine { continuation ->
-    evaluateJavascript(script) { value ->
-      if (continuation.isActive) continuation.resume(value)
+  withTimeout(VISUAL_STATE_TIMEOUT) {
+    suspendCancellableCoroutine { continuation ->
+      evaluateJavascript(script) { value ->
+        if (continuation.isActive) continuation.resume(value)
+      }
     }
   }
 }

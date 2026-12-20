@@ -19,6 +19,7 @@ pluginManager.withPlugin("com.android.kotlin.multiplatform.library") {
     .configureEach {
       withDeviceTest {
         instrumentationRunner = ANDROID_TEST_RUNNER
+        instrumentationRunnerArguments["timeout_msec"] = ANDROID_DEVICE_TEST_TIMEOUT_MSEC
       }
     }
 }

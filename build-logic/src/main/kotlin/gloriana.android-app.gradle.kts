@@ -5,6 +5,7 @@ pluginManager.withPlugin("com.android.application") {
     defaultConfig {
       testInstrumentationRunner = ANDROID_TEST_RUNNER
       testInstrumentationRunnerArguments["clearPackageData"] = "true"
+      testInstrumentationRunnerArguments["timeout_msec"] = ANDROID_DEVICE_TEST_TIMEOUT_MSEC
     }
     dependenciesInfo {
       includeInApk = false
