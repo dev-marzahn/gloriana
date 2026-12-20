@@ -51,7 +51,6 @@ import dev.marzahn.gloriana.ui.rendering.web.LocalSectionMoveAnchor
 import dev.marzahn.gloriana.ui.rendering.web.SectionMove
 import dev.marzahn.gloriana.ui.rendering.web.SectionMoveAnchor
 import dev.marzahn.gloriana.ui.rendering.web.SectionReveal
-import dev.marzahn.gloriana.ui.testing.advanceFramesUntil
 import dev.marzahn.gloriana.ui.rendering.web.live.LiveWebCoordinator
 import dev.marzahn.gloriana.ui.rendering.web.live.UnsupportedLiveWebViewHost
 import dev.marzahn.gloriana.ui.resources.Res
@@ -408,6 +407,14 @@ class Tier2SnapshotMessageTest {
         }
       }
     }
+  }
+
+  private fun ComposeUiTest.advanceFramesUntil(maxFrames: Int = 30, condition: () -> Boolean) {
+    repeat(maxFrames) {
+      if (condition()) return
+      mainClock.advanceTimeByFrame()
+    }
+    assertTrue(condition(), "Condition not reached within $maxFrames frames")
   }
 
   @Test

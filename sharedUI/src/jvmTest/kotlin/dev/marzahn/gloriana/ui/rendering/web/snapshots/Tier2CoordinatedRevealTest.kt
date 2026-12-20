@@ -32,7 +32,6 @@ import dev.marzahn.gloriana.ui.rendering.web.SectionMoveAnchor
 import dev.marzahn.gloriana.ui.rendering.web.SectionReveal
 import dev.marzahn.gloriana.ui.rendering.web.live.LiveWebCoordinator
 import dev.marzahn.gloriana.ui.rendering.web.live.UnsupportedLiveWebViewHost
-import dev.marzahn.gloriana.ui.testing.advanceFramesUntil
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import dev.marzahn.gloriana.ui.theme.WidthClass
 import kotlinx.coroutines.CompletableDeferred
@@ -60,22 +59,21 @@ class Tier2CoordinatedRevealTest {
         mapOf(BlockKind.Html("Status") to open, BlockKind.Html("Notebook") to unrelated)
       }
 
-      mainClock.autoAdvance = false
-      advanceFramesUntil { shownColor("fast") == Color.Red && shownColor("slow") == Color.Red }
+      waitUntil(timeoutMillis = 5_000L) { shownColor("fast") == Color.Red && shownColor("slow") == Color.Red }
 
       val first = reveal.begin()!!
       runOnIdle { open = true }
-      mainClock.advanceTimeByFrame()
+      waitForIdle()
       reveal.seal(first)
-      advanceFramesUntil { slowStarted.isCompleted }
+      waitUntil(timeoutMillis = 5_000L) { slowStarted.isCompleted }
 
       val second = reveal.begin()!!
       runOnIdle { unrelated = true }
-      mainClock.advanceTimeByFrame()
+      waitForIdle()
       reveal.seal(second)
 
       releaseSlow.complete(Unit)
-      advanceFramesUntil {
+      waitUntil(timeoutMillis = 5_000L) {
         second.isCompleted && shownColor("fast") == Color.Blue && shownColor("slow") == Color.Blue
       }
     }

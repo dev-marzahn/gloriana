@@ -27,7 +27,6 @@ import dev.marzahn.gloriana.ui.rendering.web.SectionReveal
 import dev.marzahn.gloriana.ui.rendering.web.document.WebPage
 import dev.marzahn.gloriana.ui.rendering.web.snapshots.SnapshotEnvironment
 import dev.marzahn.gloriana.ui.rendering.web.snapshots.testSnapshotTheme
-import dev.marzahn.gloriana.ui.testing.advanceFramesUntil
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
@@ -390,19 +389,18 @@ class SectionTapsTest {
     runComposeUiTest {
       val harness = StagedCoordinatedDomHarness()
       setContent { harness.Content() }
-      mainClock.autoAdvance = false
-      advanceFramesUntil { harness.shown != null }
+      waitUntil(timeoutMillis = 5_000L) { harness.shown != null }
 
       runOnIdle { harness.shown!!.visible.toggle(BlockKind.Html("Status"), defaultOpen = false) }
-      advanceFramesUntil { harness.tickets.size == 1 }
+      waitUntil(timeoutMillis = 5_000L) { harness.tickets.size == 1 }
       assertEquals(mapOf(harness.statusId to false, harness.notebookId to false), harness.dom)
 
       runOnIdle { harness.shown!!.visible.toggle(BlockKind.Html("Notebook"), defaultOpen = false) }
-      advanceFramesUntil { harness.tickets.size == 2 }
+      waitUntil(timeoutMillis = 5_000L) { harness.tickets.size == 2 }
       assertEquals(mapOf(harness.statusId to false, harness.notebookId to false), harness.dom)
 
       harness.releaseSecondSnapshot.complete(Unit)
-      advanceFramesUntil {
+      waitUntil(timeoutMillis = 5_000L) {
         harness.dom[harness.statusId] == true && harness.dom[harness.notebookId] == true
       }
 
