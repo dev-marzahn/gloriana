@@ -227,7 +227,7 @@ class MessageActionsTest {
     val bubble = onNode(bubble(sent)).getBoundsInRoot()
     val button = replyButton().getBoundsInRoot()
 
-    val touchTop = button.top - (MinimumTouchTarget - ButtonSize.Regular.minHeight) / 2
+    val touchTop = button.top - (MinimumTouchTarget - ButtonSize.S.minHeight) / 2
     assertEquals(8.dp, touchTop - bubble.bottom)
     replyButton().performClick()
     assertEquals(1, screen.retried)

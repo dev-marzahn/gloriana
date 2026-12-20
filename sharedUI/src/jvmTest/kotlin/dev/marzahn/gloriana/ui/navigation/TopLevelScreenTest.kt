@@ -212,7 +212,7 @@ class TopLevelScreenTest {
       TitleActions(
         create = TitleCreate({ taps.add("create") }, Res.string.create, Res.string.create_preset),
         reorder = null,
-        size = ButtonSize.Regular,
+        size = ButtonSize.S,
         onNewFolder = { taps.add("folder") },
       )
     }

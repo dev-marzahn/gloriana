@@ -199,12 +199,14 @@ class ShortcutBarTest {
     assertEquals(ShortcutControlSize, bounds.right - bounds.left)
     assertEquals(ShortcutControlSize, bounds.bottom - bounds.top)
 
-    button.performClick()
-    assertEquals(1, taps.impersonated)
-
     button.performMouseInput { enter(center) }
     waitForIdle()
     onNode(hasText(label)).assertIsDisplayed()
+    button.performMouseInput { exit() }
+    waitForIdle()
+
+    button.performClick()
+    assertEquals(1, taps.impersonated)
   }
 
   @HeavyUi

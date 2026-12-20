@@ -44,6 +44,7 @@ import dev.marzahn.gloriana.ui.chats.ChatPage
 import dev.marzahn.gloriana.ui.chats.ChatRegexPanelSlot
 import dev.marzahn.gloriana.ui.chats.PanelRow
 import dev.marzahn.gloriana.ui.components.AddRow
+import dev.marzahn.gloriana.ui.components.AddRowSize
 import dev.marzahn.gloriana.ui.components.GlorianaIconButton
 import dev.marzahn.gloriana.ui.components.ListDensity
 import dev.marzahn.gloriana.ui.components.NoteCard
@@ -314,7 +315,7 @@ internal fun ColumnScope.ChatRegexSetsListContent(
           RowDivider()
         }
       }
-      AddRow(stringResource(Res.string.attach_a_regex_set), onAttach, Modifier.padding(spacing.s8))
+      AddRow(stringResource(Res.string.attach_a_regex_set), onAttach, AddRowSize.S, Modifier.padding(spacing.s8))
     }
     SubtleLine(stringResource(Res.string.chat_regex_sets_footer), Modifier.padding(top = spacing.s12))
   }

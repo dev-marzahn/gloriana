@@ -8,6 +8,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
@@ -31,6 +32,7 @@ import androidx.compose.ui.test.requestFocus
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.height
+import dev.marzahn.elizabeth.ElizabethTokens
 import dev.marzahn.gloriana.logic.connection.ApiFormat
 import dev.marzahn.gloriana.logic.connection.Connection
 import dev.marzahn.gloriana.logic.connection.ConnectionFields
@@ -41,6 +43,7 @@ import dev.marzahn.gloriana.logic.summary.SummaryCountdown
 import dev.marzahn.gloriana.logic.summary.SummaryFailure
 import dev.marzahn.gloriana.logic.testing.HeavyUi
 import dev.marzahn.gloriana.ui.components.ButtonSize
+import dev.marzahn.gloriana.ui.testing.near
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.destination_settings
 import dev.marzahn.gloriana.ui.resources.edit
@@ -353,7 +356,7 @@ class SummaryScreenTest {
     val textLeft = onNodeWithText("Merged overview of the early scenes.", useUnmergedTree = true).getBoundsInRoot().left
     val builtFromLabelLeft = onNodeWithText("Built from 1 Snippet", useUnmergedTree = true).getBoundsInRoot().left
     val editLabelLeft = onNodeWithText(editLabel, useUnmergedTree = true).getBoundsInRoot().left
-    val touchTargetSlack = (48.dp - ButtonSize.Small.minHeight) / 2 + (48.dp - ButtonSize.Regular.minHeight) / 2
+    val touchTargetSlack = (48.dp - ButtonSize.XS.minHeight) / 2 + (48.dp - ButtonSize.S.minHeight) / 2
 
     val gap = edit.top - builtFrom.bottom
     assertTrue(abs((gap - touchTargetSlack).value) <= 1f, "gap $gap, touch-target slack $touchTargetSlack")
@@ -421,7 +424,6 @@ class SummaryScreenTest {
     }
 
     assertBorderIntact("resting")
-    val hoverColor = colors.fillFor(InteractionState.Hovered)
     listOf("Built from 1 Snippet", editLabel).forEach { label ->
       val button = onNode(hasText(label) and hasClickAction())
       button.performMouseInput { enter(center) }
@@ -433,7 +435,12 @@ class SummaryScreenTest {
       val midY = ((bounds.top + bounds.bottom) / 2f).roundToInt()
       val gap = (lineCols.last + 1) until textLeftPx
       assertTrue(gap.any { x -> pixels[x, midY] == colors.accent }, "dark=$dark $label: no focus ring")
-      assertEquals(hoverColor, pixels[textLeftPx - 2, midY], "dark=$dark $label: expected Ghost hover fill")
+      val expectedFill =
+        colors.text.copy(alpha = ElizabethTokens.stateLayerFocus).compositeOver(resting[textLeftPx - 2, midY])
+      assertTrue(
+        pixels[textLeftPx - 2, midY].near(expectedFill),
+        "dark=$dark $label: expected Ghost focus layer $expectedFill, was ${pixels[textLeftPx - 2, midY]}",
+      )
       assertBorderIntact("hovered+focused $label")
       button.performMouseInput { exit() }
     }

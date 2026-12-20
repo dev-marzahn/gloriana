@@ -22,30 +22,55 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import dev.marzahn.gloriana.ui.resources.Res
+import dev.marzahn.gloriana.ui.resources.back
 import dev.marzahn.gloriana.ui.resources.ic_arrow_back_tight
 import dev.marzahn.gloriana.ui.theme.GlorianaIndication
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import dev.marzahn.gloriana.ui.theme.animateLookColor
-import dev.marzahn.gloriana.ui.theme.interactionState
-import dev.marzahn.gloriana.ui.theme.pick
+import dev.marzahn.gloriana.ui.theme.disabledControlColors
 import dev.marzahn.gloriana.ui.theme.pressedCorners
 import org.jetbrains.compose.resources.painterResource
+import org.jetbrains.compose.resources.stringResource
 
-private val BackButtonFillMinHeight = 40.dp
+private val BackButtonFillMinHeight = ButtonSize.S.minHeight
 private val BackButtonTargetVerticalPadding = 4.dp
 
 @Composable
-fun BackButton(label: String, onBack: () -> Unit, modifier: Modifier = Modifier) {
+fun BackButton(
+  label: String?,
+  onBack: () -> Unit,
+  modifier: Modifier = Modifier,
+  enabled: Boolean = true,
+) {
+  val destination = label?.takeIf { it.isNotBlank() }
+  val backText = if (destination == null) stringResource(Res.string.back) else null
+  val button: @Composable () -> Unit = {
+    BackButtonFace(destination, backText, onBack, enabled, modifier)
+  }
+  if (backText != null) {
+    GlorianaTooltip(backText) { button() }
+  } else {
+    button()
+  }
+}
+
+@Composable
+private fun BackButtonFace(
+  label: String?,
+  backText: String?,
+  onBack: () -> Unit,
+  enabled: Boolean,
+  modifier: Modifier = Modifier,
+) {
   val spacing = GlorianaTheme.spacing
   val gutter = GlorianaTheme.gutter
   val colors = GlorianaTheme.colors
   val interactionSource = remember { MutableInteractionSource() }
   val shapes = GlorianaTheme.shapes
-  val corners = interactionSource.pressedCorners(shapes.control, shapes.pressed.control)
+  val corners = interactionSource.pressedCorners(shapes.pill, shapes.radiusMedium)
   val fill = remember(corners) { GlorianaIndication(corners.drawShape) }
-  val contentColor by animateLookColor(
-    interactionSource.interactionState().pick(colors.textMuted, colors.text),
-  )
+  val disabled = disabledControlColors(hasContainer = false)
+  val contentColor by animateLookColor(if (enabled) colors.text else disabled.content)
   val fillStartInset = gutter - spacing.s8
   Box(
     modifier
@@ -53,10 +78,15 @@ fun BackButton(label: String, onBack: () -> Unit, modifier: Modifier = Modifier)
       .clickable(
         interactionSource = interactionSource,
         indication = null,
+        enabled = enabled,
         role = Role.Button,
         onClick = onBack,
       )
-      .padding(start = fillStartInset, top = BackButtonTargetVerticalPadding, bottom = BackButtonTargetVerticalPadding),
+      .padding(
+        start = fillStartInset,
+        top = BackButtonTargetVerticalPadding,
+        bottom = BackButtonTargetVerticalPadding,
+      ),
   ) {
     Row(
       Modifier
@@ -66,15 +96,17 @@ fun BackButton(label: String, onBack: () -> Unit, modifier: Modifier = Modifier)
       horizontalArrangement = Arrangement.spacedBy(spacing.s12),
       verticalAlignment = Alignment.CenterVertically,
     ) {
-      Icon(painterResource(Res.drawable.ic_arrow_back_tight), contentDescription = null, tint = contentColor)
-      Text(
-        label,
-        style = GlorianaTheme.type.material.labelLarge,
-        color = contentColor,
-        maxLines = 1,
-        softWrap = false,
-        overflow = TextOverflow.Ellipsis,
-      )
+      Icon(painterResource(Res.drawable.ic_arrow_back_tight), contentDescription = backText, tint = contentColor)
+      if (label != null) {
+        Text(
+          label,
+          style = GlorianaTheme.type.material.labelLarge,
+          color = contentColor,
+          maxLines = 1,
+          softWrap = false,
+          overflow = TextOverflow.Ellipsis,
+        )
+      }
     }
   }
 }

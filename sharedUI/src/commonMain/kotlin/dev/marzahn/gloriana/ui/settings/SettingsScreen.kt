@@ -19,6 +19,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation3.runtime.NavKey
 import dev.marzahn.gloriana.logic.storage.IdFactory
 import dev.marzahn.gloriana.ui.components.AddRow
+import dev.marzahn.gloriana.ui.components.AddRowSize
 import dev.marzahn.gloriana.ui.components.DefaultDeletion
 import dev.marzahn.gloriana.ui.components.DefaultMark
 import dev.marzahn.gloriana.ui.components.EmptyAction
@@ -291,11 +292,11 @@ private fun LazyItemScope.Item(scope: ListScope, item: SettingsItem) = with(scop
     SettingsItem.Add -> AddRow(
       stringResource(Res.string.create_connection),
       actions.onCreate,
+      AddRowSize.forDensity(density),
       listMotion()
         .padding(top = spacing.s8)
         .padding(horizontal = drawnBoxInset(density))
         .then(focusModifier(item)),
-      density,
     )
     SettingsItem.Empty -> EmptyState(
       connectionsEmptyBlock(actions.onCreate),

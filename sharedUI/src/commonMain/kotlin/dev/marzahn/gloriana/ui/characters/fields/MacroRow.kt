@@ -73,7 +73,7 @@ private fun MacroChip(macro: FieldMacro, target: PaddingValues, onInsert: (Field
     macro.written,
     { onInsert(macro) },
     kind = ButtonKind.Secondary,
-    size = ButtonSize.ExtraSmall,
+    size = ButtonSize.Shortcut,
     spokenLabel = stringResource(Res.string.long_field_macro_spoken, macro.spokenName(), stringResource(macro.meaning)),
     labelLines = 1,
     targetPadding = target,

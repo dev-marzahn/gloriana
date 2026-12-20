@@ -11,6 +11,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import dev.marzahn.gloriana.logic.lorebook.LorebookItem
 import dev.marzahn.gloriana.ui.components.AddRow
+import dev.marzahn.gloriana.ui.components.AddRowSize
 import dev.marzahn.gloriana.ui.components.GroupLabel
 import dev.marzahn.gloriana.ui.components.NoteCard
 import dev.marzahn.gloriana.ui.components.NoteLine
@@ -87,6 +88,7 @@ private fun ThisChatsGroup(attached: List<LorebookItem>, actions: ChatLorebooksA
     AddRow(
       stringResource(Res.string.attach_a_lorebook),
       actions.onAttach,
+      AddRowSize.S,
       Modifier.padding(GlorianaTheme.spacing.s8),
     )
   }

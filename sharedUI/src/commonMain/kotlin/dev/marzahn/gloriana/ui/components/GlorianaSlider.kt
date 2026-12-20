@@ -198,9 +198,7 @@ private fun SliderHeader(
     Box(Modifier.size(slotSize), contentAlignment = Alignment.Center) {
       if (state !is SliderState.NotSent) {
         val unsetLabel = stringResource(Res.string.slider_unset, name)
-        GlorianaTooltip(unsetLabel) {
-          GlorianaIconButton(Res.drawable.ic_close, unsetLabel, onUnset, enabled = enabled, size = UnsetButtonSize)
-        }
+        GlorianaIconButton(Res.drawable.ic_close, unsetLabel, onUnset, enabled = enabled, size = UnsetButtonSize)
       }
     }
     Spacer(Modifier.width(widthClass.gapPast(UnsetButtonSize, UnsetBoxGap)))

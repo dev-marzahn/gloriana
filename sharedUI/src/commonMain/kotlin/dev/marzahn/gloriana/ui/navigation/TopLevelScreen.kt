@@ -229,7 +229,7 @@ private fun TopBar(destination: Destination, content: TopLevelContent) {
         style = GlorianaTheme.type.material.titleLarge,
         color = colors.text,
       )
-      TitleActions(content.create, content.reorder, ButtonSize.Small, content.onNewFolder)
+      TitleActions(content.create, content.reorder, ButtonSize.XS, content.onNewFolder)
     }
     HorizontalDivider(color = colors.border)
   }
@@ -266,6 +266,6 @@ private fun TitleRow(destination: Destination, content: TopLevelContent, inset: 
       style = GlorianaTheme.type.material.headlineLarge,
       color = GlorianaTheme.colors.text,
     )
-    TitleActions(content.create, content.reorder, ButtonSize.Regular, content.onNewFolder)
+    TitleActions(content.create, content.reorder, ButtonSize.S, content.onNewFolder)
   }
 }

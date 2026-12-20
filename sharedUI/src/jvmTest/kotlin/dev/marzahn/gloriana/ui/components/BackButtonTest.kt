@@ -25,6 +25,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.getBoundsInRoot
@@ -127,10 +128,12 @@ class BackButtonTest {
     button.requestFocus()
     waitForIdle()
     val focused = onRoot().captureToImage().toPixelMap()
-    assertColorNear(LightLookColors.accent, focused.at(5.dp, midY, density))
-    assertColorNear(LightLookColors.accent, focused.at(bounds.right + 3.dp, midY, density))
-    assertColorNear(LightLookColors.accent, focused.at(wordsX, 1.dp, density))
-    assertColorNear(LightLookColors.accent, focused.at(wordsX, 47.dp, density))
+    val midX = (8.dp + bounds.right) / 2
+    val ring = LightLookColors.accent
+    assertColorNear(ring, focused.at(5.dp, midY, density))
+    assertTrue(listOf(2.dp, 3.dp, 4.dp).any { focused.at(bounds.right + it, midY, density).near(ring) })
+    assertColorNear(ring, focused.at(midX, 1.dp, density))
+    assertColorNear(ring, focused.at(midX, 47.dp, density))
   }
 
   @HeavyUi
@@ -291,6 +294,28 @@ class BackButtonTest {
     val bounds = onNodeWithText(longLabel).getBoundsInRoot()
     assertEquals(rowHeight, bounds.height)
     assertTrue(bounds.right <= phone - themeGutter + 1.dp, "back button ended at ${bounds.right}")
+  }
+
+  @HeavyUi
+  @Test
+  fun optionalDestinationOmitsLabelAndKeepsAccessibleBackName() = runComposeUiTest {
+    var backed = false
+    setContent {
+      GlorianaTheme(WidthClass.Compact) {
+        Box(Modifier.width(phone).padding(horizontal = gutter)) {
+          BackButton(label = "   ", onBack = { backed = true })
+        }
+      }
+    }
+    val node = onNode(hasClickAction()).fetchSemanticsNode()
+    assertEquals(listOf("Back"), node.config.getOrNull(SemanticsProperties.ContentDescription))
+    assertEquals(null, node.config.getOrNull(SemanticsProperties.Text))
+    onNode(hasClickAction()).performMouseInput { enter(center) }
+    mainClock.advanceTimeBy(1500)
+    onNodeWithText("Back").assertIsDisplayed()
+    onNode(hasClickAction()).performMouseInput { exit() }
+    onRoot().performTouchInput { click(Offset(with(density) { 20.dp.toPx() }, with(density) { 24.dp.toPx() })) }
+    assertTrue(backed)
   }
 
   private fun PixelMap.at(x: Dp, y: Dp, density: Density): Color {

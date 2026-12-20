@@ -15,6 +15,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.marzahn.gloriana.logic.regexscripts.storage.ListedRegexSet
 import dev.marzahn.gloriana.logic.storage.IdFactory
 import dev.marzahn.gloriana.ui.components.AddRow
+import dev.marzahn.gloriana.ui.components.AddRowSize
 import dev.marzahn.gloriana.ui.components.DefaultDeletion
 import dev.marzahn.gloriana.ui.components.EmptyAction
 import dev.marzahn.gloriana.ui.components.EmptyBlock
@@ -275,11 +276,11 @@ private fun LazyListScope.loadedRegexSetItems(
     AddRow(
       stringResource(Res.string.create_regex_set),
       actions.onCreate,
+      AddRowSize.forDensity(density),
       listMotion()
         .padding(top = GlorianaTheme.spacing.s8)
         .padding(horizontal = drawnBoxInset(density))
         .then(focusModifier(ADD_ROW_KEY)),
-      density,
     )
   }
 }

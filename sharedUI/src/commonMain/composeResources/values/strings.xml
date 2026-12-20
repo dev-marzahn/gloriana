@@ -9,6 +9,7 @@
     <string name="retry">Retry</string>
     <string name="reply_to_message">Reply</string>
     <string name="close">Close</string>
+    <string name="back">Back</string>
     <string name="open">Open</string>
     <string name="search_clear">Clear search</string>
     <string name="default_mark">Default</string>

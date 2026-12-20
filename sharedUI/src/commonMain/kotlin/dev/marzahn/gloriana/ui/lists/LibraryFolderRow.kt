@@ -52,11 +52,11 @@ internal fun FavouriteHeaderToggle(
       )
     }
     GlorianaIconToggle(
-      icon = painterResource(if (isFavourite) Res.drawable.ic_favorite_filled else Res.drawable.ic_favorite),
+      icon = Res.drawable.ic_favorite,
+      checkedIcon = Res.drawable.ic_favorite_filled,
       contentDescription = stringResource(Res.string.favourite),
       checked = isFavourite,
       onCheckedChange = { onToggle() },
-      tint = if (isFavourite) GlorianaTheme.colors.accentText else GlorianaTheme.colors.textMuted,
     )
   }
 }

@@ -27,10 +27,10 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.dp
 import dev.marzahn.gloriana.logic.keys.HeaderName
 import dev.marzahn.gloriana.ui.components.AddRow
+import dev.marzahn.gloriana.ui.components.AddRowSize
 import dev.marzahn.gloriana.ui.components.FieldNote
 import dev.marzahn.gloriana.ui.components.GlorianaIconButton
 import dev.marzahn.gloriana.ui.components.GlorianaTextField
-import dev.marzahn.gloriana.ui.components.ListDensity
 import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.add_header
 import dev.marzahn.gloriana.ui.resources.cancel_replace_value
@@ -94,7 +94,7 @@ fun HeaderRows(page: ConnectionPageState.Shown, editing: FormEditing, modifier: 
     AddRow(
       stringResource(Res.string.add_header),
       { added = editing.addHeader() },
-      density = ListDensity.Pane,
+      AddRowSize.S,
     )
     FieldNote(AnnotatedString(stringResource(Res.string.headers_hint)), null)
   }

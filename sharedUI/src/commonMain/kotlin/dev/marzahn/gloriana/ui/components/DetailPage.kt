@@ -219,7 +219,7 @@ private data class PinnedTopConfig(
         centerInPane = LocalDetailColumnInset.current > 0.dp,
         topPaddingPx = with(density) { spacing.s8.roundToPx() },
         stuckTopPx = with(density) { (if (widthClass.pointerDense) spacing.s8 else 0.dp).roundToPx() },
-        stuckBottomPadPx = with(density) { widthClass.gapPast(ButtonSize.Regular.minHeight, spacing.s12).roundToPx() },
+        stuckBottomPadPx = with(density) { widthClass.gapPast(ButtonSize.S.minHeight, spacing.s12).roundToPx() },
         safeWindowHeightPx = LocalSafeWindowHeightPx.current,
       )
     }

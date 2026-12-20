@@ -18,6 +18,7 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.dp
 import dev.marzahn.gloriana.logic.lorebook.LorebookItem
 import dev.marzahn.gloriana.ui.components.AddRow
+import dev.marzahn.gloriana.ui.components.AddRowSize
 import dev.marzahn.gloriana.ui.components.EditPencil
 import dev.marzahn.gloriana.ui.components.GlorianaIconButton
 import dev.marzahn.gloriana.ui.components.LabelledField
@@ -68,7 +69,7 @@ internal fun LorebookAttachments(
           DetachButton(lorebook.name, enabled) { onEdit(AttachEdit.Detach(lorebook.id)) }
         }
       }
-      AddRow(stringResource(Res.string.attach_a_lorebook), { picking = true }, enabled = enabled)
+      AddRow(stringResource(Res.string.attach_a_lorebook), { picking = true }, AddRowSize.S, enabled = enabled)
     }
   }
   if (picking) {

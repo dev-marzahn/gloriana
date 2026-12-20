@@ -73,7 +73,7 @@ internal fun PromptPart(state: ContextLogPageState.Shown, onIntent: (ContextLogI
         { onIntent(ContextLogIntent.FoldAll) },
         kind = ButtonKind.Ghost,
         icon = if (state.allFolded) Res.drawable.ic_unfold_more else Res.drawable.ic_unfold_less,
-        size = ButtonSize.Small,
+        size = ButtonSize.XS,
       )
     }
     Text(

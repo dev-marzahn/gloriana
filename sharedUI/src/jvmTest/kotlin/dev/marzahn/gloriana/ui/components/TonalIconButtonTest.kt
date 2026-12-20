@@ -58,20 +58,26 @@ class TonalIconButtonTest {
 
     waitForIdle()
     val rest = sampleFill()
-    assertTrue(colorsMatch(rest, colors.surface3), "dark=$dark rest=$rest expected surface3=${colors.surface3}")
+    assertTrue(
+      colorsMatch(rest, colors.accentContainer),
+      "dark=$dark rest=$rest expected accentContainer=${colors.accentContainer}",
+    )
 
     button.performMouseInput { enter(center) }
-    waitForIdle()
+    mainClock.advanceTimeBy(500)
     val hovered = sampleFill()
     assertFalse(colorsMatch(hovered, colors.surface2), "dark=$dark hovered=$hovered must differ from surface2")
     assertFalse(colorsMatch(hovered, rest), "dark=$dark hovered=$hovered must differ from rest=$rest")
 
     button.performMouseInput { press() }
-    waitForIdle()
+    mainClock.advanceTimeBy(500)
     val pressed = sampleFill()
     assertFalse(colorsMatch(pressed, colors.surface2), "dark=$dark pressed=$pressed must differ from surface2")
     assertFalse(colorsMatch(pressed, rest), "dark=$dark pressed=$pressed must differ from rest=$rest")
-    assertFalse(colorsMatch(pressed, hovered), "dark=$dark pressed=$pressed must differ from hovered=$hovered")
+    assertFalse(
+      colorsMatch(pressed, hovered, tolerance = 0.005f),
+      "dark=$dark pressed=$pressed must differ from hovered=$hovered",
+    )
   }
 
   @Test

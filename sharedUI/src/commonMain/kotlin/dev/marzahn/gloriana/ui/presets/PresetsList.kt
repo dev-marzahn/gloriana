@@ -33,6 +33,7 @@ import dev.marzahn.gloriana.logic.presets.PresetImportFailure
 import dev.marzahn.gloriana.logic.presets.PresetSummary
 import dev.marzahn.gloriana.logic.storage.IdFactory
 import dev.marzahn.gloriana.ui.components.AddRow
+import dev.marzahn.gloriana.ui.components.AddRowSize
 import dev.marzahn.gloriana.ui.components.DefaultMark
 import dev.marzahn.gloriana.ui.components.EmptyAction
 import dev.marzahn.gloriana.ui.components.EmptyBlock
@@ -441,7 +442,8 @@ private fun ReorderableListScope<PresetSummary>.loadedPresetRows(
           .padding(top = GlorianaTheme.spacing.s8)
           .padding(horizontal = drawnBoxInset(density)),
       ) {
-        AddRow(stringResource(Res.string.create_preset), actions.onCreate, focusModifier(ADD_ROW_KEY), density)
+        val size = AddRowSize.forDensity(density)
+        AddRow(stringResource(Res.string.create_preset), actions.onCreate, size, focusModifier(ADD_ROW_KEY))
       }
     }
   }

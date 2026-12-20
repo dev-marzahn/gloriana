@@ -14,10 +14,15 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import dev.marzahn.gloriana.logic.testing.HeavyUi
+import dev.marzahn.gloriana.ui.resources.Res
+import dev.marzahn.gloriana.ui.resources.ic_arrow_back_tight
+import dev.marzahn.gloriana.ui.resources.ic_right_panel_close_tight
+import dev.marzahn.gloriana.ui.resources.ic_right_panel_open_tight
 import dev.marzahn.gloriana.ui.testing.assertOn
 import dev.marzahn.gloriana.ui.testing.inkOf
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import dev.marzahn.gloriana.ui.theme.WidthClass
+import org.jetbrains.compose.resources.DrawableResource
 import kotlin.test.Test
 import kotlin.test.assertTrue
 
@@ -28,11 +33,16 @@ class EdgeIconButtonTest {
 
   @Test
   fun `every edge icon draws its ink on its inset at either edge, on touch and pointer widths, in either direction`() {
-    val cases = EdgeIcon.entries.flatMap { icon ->
+    val icons = listOf(
+      "Back" to Res.drawable.ic_arrow_back_tight,
+      "PanelOpen" to Res.drawable.ic_right_panel_open_tight,
+      "PanelClose" to Res.drawable.ic_right_panel_close_tight,
+    )
+    val cases = icons.flatMap { (name, icon) ->
       Edge.entries.flatMap { edge ->
         listOf(400.dp, 1000.dp).flatMap { width ->
           LayoutDirection.entries.flatMap { direction ->
-            Control.entries.map { control -> Case(icon, edge, width, direction, control) }
+            Control.entries.map { control -> Case(name, icon, edge, width, direction, control) }
           }
         }
       }
@@ -43,7 +53,8 @@ class EdgeIconButtonTest {
   private enum class Control { Button, ToggleOff, ToggleOn }
 
   private class Case(
-    val icon: EdgeIcon,
+    val name: String,
+    val icon: DrawableResource,
     val edge: Edge,
     val width: Dp,
     val direction: LayoutDirection,
@@ -51,7 +62,7 @@ class EdgeIconButtonTest {
   ) {
     val atLeft = (edge == Edge.Start) == (direction == LayoutDirection.Ltr)
 
-    override fun toString() = "$icon $control at $edge, $width wide, $direction"
+    override fun toString() = "$name $control at $edge, $width wide, $direction"
   }
 
   private fun assertDrawnOnInset(case: Case) = runComposeUiTest {
@@ -61,9 +72,12 @@ class EdgeIconButtonTest {
           Row(Modifier.width(case.width)) {
             if (case.edge == Edge.End) Spacer(Modifier.weight(1f))
             when (case.control) {
-              Control.Button -> EdgeIconButton(case.icon, "edge", {}, case.edge, inset)
-              Control.ToggleOff -> EdgeIconToggle(case.icon, "edge", false, {}, case.edge, inset)
-              Control.ToggleOn -> EdgeIconToggle(case.icon, "edge", true, {}, case.edge, inset)
+              Control.Button ->
+                GlorianaIconButton(case.icon, "edge", {}, edge = EdgeAlignment(case.edge, inset))
+              Control.ToggleOff ->
+                GlorianaIconToggle(case.icon, "edge", false, {}, edge = EdgeAlignment(case.edge, inset))
+              Control.ToggleOn ->
+                GlorianaIconToggle(case.icon, "edge", true, {}, edge = EdgeAlignment(case.edge, inset))
             }
           }
         }

@@ -26,7 +26,7 @@ fun ImportStatusLine(status: RunningStatus, onChoose: (() -> Unit)?, modifier: M
         Text(stringResource(Res.string.import_waiting), style = type.bodySmall, color = colors.textSubtle)
       RunningStatus.NeedsAnswer -> {
         Text(stringResource(Res.string.import_needs_answer), style = type.bodySmall, color = colors.accentText)
-        onChoose?.let { GlorianaButton(stringResource(Res.string.import_choose), it, size = ButtonSize.Small) }
+        onChoose?.let { GlorianaButton(stringResource(Res.string.import_choose), it, size = ButtonSize.XS) }
       }
     }
   }
