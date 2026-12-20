@@ -38,6 +38,7 @@ import dev.marzahn.gloriana.logic.rendering.storage.BlockKind
 import dev.marzahn.gloriana.logic.testing.HeavyUi
 import dev.marzahn.gloriana.ui.rendering.blocks.BlockStates
 import dev.marzahn.gloriana.ui.rendering.web.SectionReveal
+import dev.marzahn.gloriana.ui.testing.advanceFramesUntil
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -235,13 +236,5 @@ class ShownBlockStatesTest {
 
     reveal.seal(generation)
     advanceFramesUntil { current.visible.isOpen(status, defaultOpen = false) }
-  }
-
-  private fun ComposeUiTest.advanceFramesUntil(maxFrames: Int = 20, condition: () -> Boolean) {
-    repeat(maxFrames) {
-      if (condition()) return
-      mainClock.advanceTimeByFrame()
-    }
-    assertTrue(condition())
   }
 }

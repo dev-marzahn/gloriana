@@ -149,72 +149,21 @@ private val EXTENT_BELOW_THE_VIEWPORT_PROBE = """
 @Tag(JCEF_LIVE_TAG)
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 class DesktopLiveWebViewHostJcefTest {
-  private val refusingFetcher: suspend (String, AllowedWebImages) -> ImageFetchResult = { _, _ ->
-    ImageFetchResult.Refused(ImageRefusalReason.NotAllowed)
-  }
   private val allowJsGate = object : JavaScriptGate {
     override suspend fun evaluate(): JavaScriptGateDecision =
       JavaScriptGateDecision(JavaScriptGateStatus.Allowed)
   }
   private val inUseCount = MutableStateFlow(0)
   private var lastAcquiredRenderer: DesktopWebRenderer? = null
-  private val jsAllowedPool = trackingPool(allowJsGate)
-  private val blockedGatePool = trackingPool(BlockedJavaScriptGate)
-
-  private fun trackingPool(gate: JavaScriptGate): WebRendererPool<DesktopWebRenderer> {
-    val delegate = BoundedWebRendererPool(DesktopJcefConfig.DESKTOP_POOL_CAPACITY) {
-      withContext(Dispatchers.IO) {
-        createDesktopWebRenderer(fetchImage = refusingFetcher, gate = gate)
-      }
-    }
-    return object : WebRendererPool<DesktopWebRenderer> by delegate {
-      override suspend fun acquire(dark: Boolean): DesktopWebRenderer =
-        delegate.acquire(dark).also {
-          inUseCount.update { count -> count + 1 }
-          lastAcquiredRenderer = it
-        }
-
-      override suspend fun release(renderer: DesktopWebRenderer) {
-        try {
-          delegate.release(renderer)
-        } finally {
-          inUseCount.update { it - 1 }
-        }
-      }
-    }
-  }
+  private val jsAllowedPool = trackingDesktopJcefPool(allowJsGate, inUseCount) { lastAcquiredRenderer = it }
+  private val blockedGatePool = trackingDesktopJcefPool(BlockedJavaScriptGate, inUseCount) { lastAcquiredRenderer = it }
 
   private fun trackingLiveHost(
     pool: WebRendererPool<DesktopWebRenderer>,
     onPressSample: (Deferred<String?>) -> Unit = {},
     onFramePainted: () -> Unit = {},
     onState: (LiveWebState) -> Unit,
-  ): LiveWebViewHost {
-    val delegate = DesktopLiveWebViewHost(pool, onPressSample, onFramePainted)
-    return object : LiveWebViewHost {
-      override val isSupported: Boolean = delegate.isSupported
-
-      @Composable
-      override fun Content(
-        request: LiveWebRequest,
-        initialHeightPx: Int,
-        onStateChange: (LiveWebState) -> Unit,
-        onLinkTap: (String) -> Unit,
-        modifier: Modifier,
-      ) {
-        delegate.Content(
-          request = request,
-          initialHeightPx = initialHeightPx,
-          onStateChange = { state ->
-            onState(state)
-            onStateChange(state)
-          },
-          onLinkTap = onLinkTap,
-          modifier = modifier,
-        )
-      }
-    }
-  }
+  ): LiveWebViewHost = trackingDesktopLiveHost(pool, onPressSample, onFramePainted, onState)
 
   @AfterAll
   fun tearDown() = runBlocking {
@@ -791,6 +740,69 @@ class DesktopLiveWebViewHostJcefTest {
       result.await()
     } finally {
       result.cancel()
+    }
+  }
+}
+
+private val refusingImageFetcher: suspend (String, AllowedWebImages) -> ImageFetchResult = { _, _ ->
+  ImageFetchResult.Refused(ImageRefusalReason.NotAllowed)
+}
+
+internal fun trackingDesktopJcefPool(
+  gate: JavaScriptGate,
+  inUseCount: MutableStateFlow<Int>,
+  onAcquire: (DesktopWebRenderer) -> Unit = {},
+): WebRendererPool<DesktopWebRenderer> {
+  val delegate = BoundedWebRendererPool(DesktopJcefConfig.DESKTOP_POOL_CAPACITY) {
+    withContext(Dispatchers.IO) {
+      createDesktopWebRenderer(fetchImage = refusingImageFetcher, gate = gate)
+    }
+  }
+  return object : WebRendererPool<DesktopWebRenderer> by delegate {
+    override suspend fun acquire(dark: Boolean): DesktopWebRenderer =
+      delegate.acquire(dark).also {
+        inUseCount.update { count -> count + 1 }
+        onAcquire(it)
+      }
+
+    override suspend fun release(renderer: DesktopWebRenderer) {
+      try {
+        delegate.release(renderer)
+      } finally {
+        inUseCount.update { it - 1 }
+      }
+    }
+  }
+}
+
+internal fun trackingDesktopLiveHost(
+  pool: WebRendererPool<DesktopWebRenderer>,
+  onPressSample: (Deferred<String?>) -> Unit = {},
+  onFramePainted: () -> Unit = {},
+  onState: (LiveWebState) -> Unit,
+): LiveWebViewHost {
+  val delegate = DesktopLiveWebViewHost(pool, onPressSample, onFramePainted)
+  return object : LiveWebViewHost {
+    override val isSupported: Boolean = delegate.isSupported
+
+    @Composable
+    override fun Content(
+      request: LiveWebRequest,
+      initialHeightPx: Int,
+      onStateChange: (LiveWebState) -> Unit,
+      onLinkTap: (String) -> Unit,
+      modifier: Modifier,
+    ) {
+      delegate.Content(
+        request = request,
+        initialHeightPx = initialHeightPx,
+        onStateChange = { state ->
+          onState(state)
+          onStateChange(state)
+        },
+        onLinkTap = onLinkTap,
+        modifier = modifier,
+      )
     }
   }
 }
