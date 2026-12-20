@@ -1,4 +1,5 @@
 import com.android.build.api.dsl.ApplicationExtension
+import com.android.build.api.variant.ApplicationAndroidComponentsExtension
 
 pluginManager.withPlugin("com.android.application") {
   extensions.configure<ApplicationExtension> {
@@ -29,6 +30,25 @@ pluginManager.withPlugin("com.android.application") {
       }
     }
   }
+
+  val androidComponents = extensions.getByType<ApplicationAndroidComponentsExtension>()
+  val debugTargetPackages = objects.listProperty<String>().convention(emptyList())
+  androidComponents.onVariants(androidComponents.selector().withBuildType("debug")) { variant ->
+    val appId = variant.applicationId
+    val testAppId = variant.androidTest?.applicationId
+    if (testAppId != null) {
+      debugTargetPackages.set(
+        appId.zip(testAppId) { app, test -> listOf(app, test).filter(String::isNotBlank).distinct() },
+      )
+    } else {
+      debugTargetPackages.set(appId.map { listOf(it).filter(String::isNotBlank) })
+    }
+  }
+  configureDeviceTestWatchdog(
+    taskName = "connectedDebugAndroidTest",
+    targetPackages = debugTargetPackages,
+    adbExecutable = androidComponents.sdkComponents.adb.map { it.asFile.absolutePath },
+  )
 
   dependencies {
     "androidTestUtil"(catalog.library("androidx-test-orchestrator"))
