@@ -3,6 +3,8 @@ package dev.marzahn.gloriana.ui.rendering.web.snapshots
 import androidx.compose.ui.geometry.Rect
 import dev.marzahn.gloriana.ui.rendering.blocks.DETAIL_KEY
 import dev.marzahn.gloriana.ui.rendering.links.MessageLinkUrl
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.seconds
 
 internal class SnapshotTargets(
   val links: List<SnapshotLinkRect>,
@@ -11,6 +13,7 @@ internal class SnapshotTargets(
 )
 
 internal object SnapshotLinkRects {
+  val LINK_EVAL_TIMEOUT: Duration = 10.seconds
   private const val FIELD_COUNT = 5
 
   private const val PROBE_LIMIT = 16_384

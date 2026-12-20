@@ -26,31 +26,47 @@ import kotlin.math.ceil
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 
+internal sealed interface PageRead {
+  data class Value(val text: String?) : PageRead
+
+  data object TimedOut : PageRead
+}
+
 internal class PageReader(private val view: WebView) {
   private val enabled = view.settings.javaScriptEnabled
   private var pending = 0
 
+  suspend fun read(script: String): String? = when (val result = readResult(script)) {
+    is PageRead.Value -> result.text
+    PageRead.TimedOut -> null
+  }
+
   @SuppressLint("SetJavaScriptEnabled")
-  suspend fun read(script: String): String? {
+  suspend fun readResult(script: String, timeout: Duration = VISUAL_STATE_TIMEOUT): PageRead {
     if (!enabled && pending == 0) view.settings.javaScriptEnabled = true
     pending++
-    val raw = try {
-      withTimeoutOrNull(VISUAL_STATE_TIMEOUT) {
-        suspendCancellableCoroutine<String?> { continuation ->
-          view.evaluateJavascript(script) { value ->
-            if (continuation.isActive) continuation.resume(value)
-          }
-        }
-      }
+    return try {
+      withTimeoutOrNull(timeout) {
+        PageRead.Value(
+          decodeJsString(
+            suspendCancellableCoroutine<String?> { continuation ->
+              view.evaluateJavascript(script) { value ->
+                if (continuation.isActive) continuation.resume(value)
+              }
+            },
+          ),
+        )
+      } ?: PageRead.TimedOut
     } finally {
       pending--
       if (!enabled && pending == 0) view.settings.javaScriptEnabled = false
     }
-    return try {
-      raw?.let { JSONTokener(it).nextValue() as? String }
-    } catch (_: JSONException) {
-      null
-    }
+  }
+
+  private fun decodeJsString(raw: String?): String? = try {
+    raw?.let { JSONTokener(it).nextValue() as? String }
+  } catch (_: JSONException) {
+    null
   }
 }
 
@@ -61,12 +77,14 @@ private val VISUAL_STATE_TIMEOUT: Duration = 2.seconds
 class AndroidSnapshotRenderer internal constructor(
   private val pool: WebRendererPool<AndroidWebRenderer>,
   private val mainDispatcher: CoroutineDispatcher = Dispatchers.Main.immediate,
+  private val linkEvalTimeout: Duration = SnapshotLinkRects.LINK_EVAL_TIMEOUT,
   private val waitForVisualState: suspend (WebView, Duration) -> Boolean,
 ) : SnapshotRenderer {
   constructor(
     pool: WebRendererPool<AndroidWebRenderer>,
     mainDispatcher: CoroutineDispatcher = Dispatchers.Main.immediate,
-  ) : this(pool, mainDispatcher, WebView::awaitVisualState)
+    linkEvalTimeout: Duration = SnapshotLinkRects.LINK_EVAL_TIMEOUT,
+  ) : this(pool, mainDispatcher, linkEvalTimeout, WebView::awaitVisualState)
 
   @Suppress("TooGenericExceptionCaught")
   override suspend fun render(request: SnapshotRequest): SnapshotResult = try {
@@ -120,8 +138,9 @@ class AndroidSnapshotRenderer internal constructor(
     canvas.translate(0f, -webView.scrollY.toFloat())
     webView.draw(canvas)
     if (!waitForVisualState(webView, VISUAL_STATE_TIMEOUT)) return@withContext SnapshotResult.Failed
-    val raw = PageReader(webView).read(SnapshotLinkRects.EXTRACT_LINKS_SCRIPT)
-    val targets = SnapshotLinkRects.parseLines(raw, request.environment.density)
+    val linkRead = PageReader(webView).readResult(SnapshotLinkRects.EXTRACT_LINKS_SCRIPT, linkEvalTimeout)
+    if (linkRead !is PageRead.Value) return@withContext SnapshotResult.Failed
+    val targets = SnapshotLinkRects.parseLines(linkRead.text, request.environment.density)
 
     SnapshotResult.Ready(
       SnapshotBitmap(

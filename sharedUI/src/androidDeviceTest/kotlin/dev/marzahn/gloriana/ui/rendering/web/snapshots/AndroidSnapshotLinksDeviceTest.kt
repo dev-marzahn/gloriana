@@ -13,6 +13,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
+import kotlin.time.Duration
 
 private const val TEST_WIDTH_PX = 720
 private const val TEST_FONT_SIZE_CSS_PX = 16f
@@ -63,7 +64,22 @@ class AndroidSnapshotLinksDeviceTest {
     assertEquals("https://example.org/", bitmap.links.first().url)
   }
 
-  private suspend fun render(markup: String): SnapshotBitmap {
+  @Test
+  fun linkReadTimeoutReturnsFailed(): Unit = runBlocking {
+    val result = renderResult(
+      markup = "<a href='https://example.org'>Link</a>",
+      linkEvalTimeout = Duration.ZERO,
+    )
+    assertIs<SnapshotResult.Failed>(result)
+  }
+
+  private suspend fun render(markup: String): SnapshotBitmap =
+    assertIs<SnapshotResult.Ready>(renderResult(markup)).bitmap
+
+  private suspend fun renderResult(
+    markup: String,
+    linkEvalTimeout: Duration = SnapshotLinkRects.LINK_EVAL_TIMEOUT,
+  ): SnapshotResult {
     val density = InstrumentationRegistry.getInstrumentation().targetContext.resources.displayMetrics.density
     val rendered = assertIs<RenderedMessage.Rendered>(MessagePipeline.renderStandalone(markup))
     val environment = SnapshotEnvironment(
@@ -75,13 +91,13 @@ class AndroidSnapshotLinksDeviceTest {
     )
     val page = WebDocument.build(rendered.tree, SnapshotDocument.baseStylesheet(environment, TEXT_COLOR_ARGB))
 
-    lateinit var bitmap: SnapshotBitmap
+    lateinit var result: SnapshotResult
     withLiveWebViewEnvironment { env ->
-      val snapshotRenderer = AndroidSnapshotRenderer(env.pool)
-      bitmap = assertIs<SnapshotResult.Ready>(
-        snapshotRenderer.render(SnapshotRequest(page = page, environment = environment, javaScriptRequested = false)),
-      ).bitmap
+      val snapshotRenderer = AndroidSnapshotRenderer(env.pool, linkEvalTimeout = linkEvalTimeout)
+      result = snapshotRenderer.render(
+        SnapshotRequest(page = page, environment = environment, javaScriptRequested = false),
+      )
     }
-    return bitmap
+    return result
   }
 }
