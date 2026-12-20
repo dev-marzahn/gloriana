@@ -146,6 +146,7 @@ data class ChatDisplayState(
   val blockStates: Map<BlockKind, Boolean> = emptyMap(),
   val attachedRegexSets: List<RegexSet> = emptyList(),
   val loadImages: Boolean = false,
+  val blockRevisions: Map<BlockKind, Long> = emptyMap(),
 ) {
   fun effectiveOverrideFor(messageId: Uuid): RenderingTier? =
     messageOverrides[messageId] ?: chatOverride

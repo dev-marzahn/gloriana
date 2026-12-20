@@ -382,7 +382,7 @@ class FocusParkDeviceTest {
         onOpenLog = {},
         onOpenSummary = {},
         onRunChatScripts = {},
-        onSetBlockOpen = { _, _ -> },
+        onSetBlockOpen = {},
       ),
       copy = {},
     )

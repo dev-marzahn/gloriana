@@ -30,7 +30,35 @@ import dev.marzahn.gloriana.ui.rendering.web.snapshots.SnapshotRenderer
 import dev.marzahn.gloriana.ui.rendering.web.snapshots.SnapshotRequest
 import dev.marzahn.gloriana.ui.rendering.web.snapshots.SnapshotResult
 import dev.marzahn.gloriana.ui.rendering.web.snapshots.SnapshotTile
+import dev.marzahn.gloriana.ui.rendering.web.snapshots.SnapshotVariant
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
+
+internal class SnapshotTiles(first: SnapshotBitmap) {
+  val slices = TileLayout.slicesFor(first.contentHeightPx)
+  val loaded = mutableStateMapOf<Int, SnapshotBitmap>()
+
+  init {
+    if (first.offsetYPx == 0 && first.heightPx == slices.first().heightPx) loaded[0] = first
+  }
+
+  suspend fun prepare(
+    previous: SnapshotTiles,
+    variant: SnapshotVariant,
+    environment: SnapshotEnvironment,
+    renderer: SnapshotRenderer,
+    cache: SnapshotCache,
+  ): Boolean {
+    val key = variant.key
+    val visible = previous.loaded.keys.filter { it in slices.indices }
+    if (visible.isEmpty()) return true
+    val range = visible.min()..visible.max()
+    syncActiveTiles(
+      slices, range, key.htmlHash, key.textColorArgb, key.javaScriptRequested, environment,
+      variant::page, renderer, cache, loaded,
+    )
+    return range.all { it in loaded }
+  }
+}
 
 @Composable
 internal fun TiledSnapshotColumn(
@@ -38,8 +66,7 @@ internal fun TiledSnapshotColumn(
   textColorArgb: Int,
   javaScriptRequested: Boolean,
   environment: SnapshotEnvironment,
-  contentHeightPx: Int,
-  initialTile0: SnapshotBitmap,
+  tiles: SnapshotTiles,
   actions: SnapshotActions?,
   buildPage: suspend () -> WebPage,
   renderer: SnapshotRenderer,
@@ -47,16 +74,11 @@ internal fun TiledSnapshotColumn(
   modifier: Modifier = Modifier,
 ) {
   val latestBuildPage by rememberUpdatedState(buildPage)
-  val slices = remember(contentHeightPx) { TileLayout.slicesFor(contentHeightPx) }
-  val loadedTiles = remember(htmlHash, textColorArgb, javaScriptRequested, environment, slices) {
-    mutableStateMapOf<Int, SnapshotBitmap>().apply {
-      if (initialTile0.offsetYPx == 0 && initialTile0.heightPx == slices.first().heightPx) {
-        put(0, initialTile0)
-      }
-    }
-  }
-  var activeRange by remember(slices) {
-    mutableStateOf(0..minOf(1, slices.lastIndex))
+  val slices = tiles.slices
+  val loadedTiles = tiles.loaded
+  var activeRange by remember(tiles) {
+    val ready = loadedTiles.keys
+    mutableStateOf(if (ready.isEmpty()) 0..1 else ready.min()..ready.max())
   }
 
   LaunchedEffect(activeRange, htmlHash, textColorArgb, javaScriptRequested, environment) {

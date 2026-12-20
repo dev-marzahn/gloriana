@@ -56,7 +56,9 @@ internal class SnapshotVariants(
     tappedTo = towards
   }
 
-  fun takeTapped(variant: SnapshotVariant): Boolean = (variant.choices == tappedTo).also { tappedTo = null }
+  fun tappedTowards(variant: SnapshotVariant): Boolean = variant.choices == tappedTo
+
+  fun takeTapped(variant: SnapshotVariant): Boolean = tappedTowards(variant).also { tappedTo = null }
 
   suspend fun render(variant: SnapshotVariant): SnapshotResult {
     cache.get(variant.key, environment)?.let { return SnapshotResult.Ready(it) }

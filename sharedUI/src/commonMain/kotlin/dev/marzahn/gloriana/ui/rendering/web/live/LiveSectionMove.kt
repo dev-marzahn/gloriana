@@ -44,7 +44,8 @@ internal class LiveSectionMove(
     move.show(shownPx)
     val pageStill = pagePx == lastPagePx
     lastPagePx = pagePx
-    val waiting = close?.curveRunning == true || toggles?.moving == true || shownPx != bounds.current
-    if (toggleDrawn && pageStill && !waiting) move.end()
+    val settled = toggleDrawn && pageStill && toggles?.moving != true
+    val reachedTarget = close == null || bounds.atClosedHeight(pagePx)
+    if (settled && reachedTarget && shownPx == bounds.current) move.end()
   }
 }

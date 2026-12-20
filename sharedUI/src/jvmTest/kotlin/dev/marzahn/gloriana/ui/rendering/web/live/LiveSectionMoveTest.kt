@@ -139,5 +139,54 @@ class LiveSectionMoveTest {
     assertEquals(closedPx, resizes.last())
   }
 
+  @Test
+  fun `an instant close holds until the browser reports the closed page, so the open height never comes back`() {
+    val page = LivePageHeight(initial = 400, limit = 12_288, toggles = null)
+    val move = SectionMove(400)
+    val close = page.close(closedPagePx = 100, easing = null, move = move)
+    val section = LiveSectionMove(page, move, toggles = null, close = close)
+
+    section.frame(elapsedMs = 0, pagePx = 400) {}
+    section.toggleDrawn()
+    section.frame(elapsedMs = 16, pagePx = 400) {}
+    section.frame(elapsedMs = 32, pagePx = 400) {}
+    val endedOnTheOpenPage = move.ended
+    section.frame(elapsedMs = 48, pagePx = 100) {}
+    section.frame(elapsedMs = 64, pagePx = 100) {}
+
+    assertFalse(endedOnTheOpenPage)
+    assertTrue(move.ended)
+    assertEquals(100, page.current)
+  }
+
+  @Test
+  fun `a repeated intermediate extent does not release a closed height`() {
+    val page = LivePageHeight(400, 12_288, null)
+    val move = SectionMove(400)
+    val close = page.close(100, null, move)
+    val section = LiveSectionMove(page, move, null, close)
+    section.frame(0, 400) {}
+    section.toggleDrawn()
+    section.frame(16, 250) {}
+    section.frame(32, 250) {}
+    assertFalse(move.ended)
+    section.frame(48, 100) {}
+    section.frame(64, 100) {}
+    assertTrue(move.ended)
+  }
+
+  @Test
+  fun `an unchanged closed extent settles after the toggle draws`() {
+    val page = LivePageHeight(400, 12_288, null)
+    val move = SectionMove(400)
+    val close = page.close(400, null, move)
+    val section = LiveSectionMove(page, move, null, close)
+    section.frame(0, 400) {}
+    section.toggleDrawn()
+    section.frame(16, 400) {}
+    section.frame(32, 400) {}
+    assertTrue(move.ended)
+  }
+
   private val linear = CssEasing(durationMs = 200, stops = listOf(0f, 1f))
 }

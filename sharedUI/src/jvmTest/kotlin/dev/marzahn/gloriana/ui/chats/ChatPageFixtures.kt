@@ -102,7 +102,7 @@ internal fun testBubbleActions(
   onOpenLog = onOpenLog,
   onOpenSummary = onOpenSummary,
   onRunChatScripts = onRunChatScripts,
-  onSetBlockOpen = onSetBlockOpen,
+  onSetBlockOpen = { onSetBlockOpen(it.kind, it.open) },
 )
 
 internal fun testComposerActions(

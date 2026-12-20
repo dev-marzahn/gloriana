@@ -132,7 +132,7 @@ class CollapsibleBlocksUiTest {
 
   private fun actions(onSetBlockOpen: (BlockKind, Boolean) -> Unit) = ChatScreenActions(
     header = HeaderActions({}, { _, _ -> }),
-    messages = BubbleActions({}, {}, {}, {}, {}, {}, onSetBlockOpen = onSetBlockOpen),
+    messages = BubbleActions({}, {}, {}, {}, {}, {}) { onSetBlockOpen(it.kind, it.open) },
     composer = ComposerActions({}, {}, {}, {}, {}, {}),
     notes = NoteActions({}, {}, {}, {}, {}, {}, SummaryNoteActions({}, {}, {}, {}, {}, {}), {}),
     panel = { testPanelActions() },

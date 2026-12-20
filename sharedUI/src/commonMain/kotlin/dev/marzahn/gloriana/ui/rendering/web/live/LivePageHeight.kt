@@ -165,10 +165,12 @@ internal class LivePageHeight(
     current = height.coerceIn(1, limit)
   }
 
+  fun atClosedHeight(measured: Int?): Boolean =
+    measured != null && heldBy?.curveRunning == false && measured.coerceIn(1, limit) <= current + ROUNDING_SLACK_PX
+
   fun follow(measured: Int): Boolean {
     val next = measured.coerceIn(1, limit)
-    val hold = heldBy
-    if (hold != null && (hold.curveRunning || next > current + ROUNDING_SLACK_PX)) return false
+    if (heldBy != null && !atClosedHeight(next)) return false
     return if (toggles?.moving == true) followSection(next) else followGuarded(next)
   }
 

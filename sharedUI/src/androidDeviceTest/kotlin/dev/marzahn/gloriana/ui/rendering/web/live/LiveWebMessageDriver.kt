@@ -249,6 +249,17 @@ internal fun WebView.firstSectionOpen(): Boolean = runBlocking(Dispatchers.Main)
   PageReader(this@firstSectionOpen).read("String(document.querySelector('details').open)") == "true"
 }
 
+internal fun WebView.summaryFill(): String? = runBlocking(Dispatchers.Main) {
+  awaitVisualState()
+  PageReader(this@summaryFill).read("getComputedStyle(document.querySelector('summary')).backgroundColor")
+}
+
+internal fun WebView.summaryFocusedByKeyboard(): Boolean = runBlocking(Dispatchers.Main) {
+  awaitVisualState()
+  val focused = "String(document.activeElement.matches('summary:focus-visible'))"
+  PageReader(this@summaryFocusedByKeyboard).read(focused) == "true"
+}
+
 internal fun WebView.everySectionOpen(): Boolean = runBlocking(Dispatchers.Main) {
   awaitVisualState()
   val everyOpen = "String([...document.querySelectorAll('details')].every(d => d.open))"

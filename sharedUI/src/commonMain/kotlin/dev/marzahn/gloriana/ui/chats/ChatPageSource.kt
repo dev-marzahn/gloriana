@@ -159,11 +159,14 @@ class ChatPageSource(
     return combine(
       overrides,
       policy,
-      blockStates.observeForChat(chatId).catch { emit(emptyMap()) },
+      blockStates.observeStored(chatId).catch { emit(emptyMap()) },
       attachedRegexSets,
       imageLoading.allowed.catch { emit(false) },
     ) { (chatOverride, messageOverrides), jsPolicy, blocks, sets, loadsImages ->
-      ChatDisplayState(chatOverride, messageOverrides, jsPolicy, blocks, sets, loadsImages)
+      ChatDisplayState(
+        chatOverride, messageOverrides, jsPolicy, blocks.mapValues { it.value.open }, sets, loadsImages,
+        blockRevisions = blocks.mapValues { it.value.updatedAt },
+      )
     }
   }
 

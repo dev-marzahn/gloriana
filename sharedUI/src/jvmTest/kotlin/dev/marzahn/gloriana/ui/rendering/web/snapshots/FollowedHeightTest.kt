@@ -19,6 +19,7 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
+import dev.marzahn.gloriana.logic.testing.HeavyUi
 import dev.marzahn.gloriana.ui.rendering.web.SectionMove
 import dev.marzahn.gloriana.ui.rendering.web.SectionMoveAnchor
 import kotlin.test.Test
@@ -26,6 +27,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 @OptIn(ExperimentalTestApi::class)
+@HeavyUi
 class FollowedHeightTest {
   private class Moves {
     var total = 0
@@ -45,8 +47,9 @@ class FollowedHeightTest {
     var lowest = Int.MAX_VALUE
   }
 
-  private fun ComposeUiTest.follow(spec: FiniteAnimationSpec<Int>?): Follow {
+  private fun ComposeUiTest.follow(spec: FiniteAnimationSpec<Int>?, anchored: Boolean = true): Follow {
     val follow = Follow()
+    val anchor = follow.moves.anchor.takeIf { anchored }
     mainClock.autoAdvance = false
     setContent {
       CompositionLocalProvider(LocalDensity provides Density(1f)) {
@@ -57,7 +60,7 @@ class FollowedHeightTest {
                 follow.shown = it.height
                 follow.lowest = minOf(follow.lowest, it.height)
               }
-              .followHeight(spec, follow.moves.anchor),
+              .followHeight(spec, anchor),
           ) {
             Box(Modifier.width(100.dp).height(follow.content.dp))
           }
@@ -98,6 +101,21 @@ class FollowedHeightTest {
     assertEquals(100, follow.shown)
     assertEquals(-200, follow.moves.total)
     assertEquals(1, follow.moves.ended)
+  }
+
+  @Test
+  fun `a frame no tap moves takes its content's height in the frame the content changes`() = runComposeUiTest {
+    val follow = follow(spec = null, anchored = false)
+
+    follow.content = 100
+    mainClock.advanceTimeByFrame()
+    val shrunk = follow.shown
+    follow.content = 300
+    mainClock.advanceTimeByFrame()
+
+    assertEquals(100, shrunk)
+    assertEquals(300, follow.shown)
+    assertEquals(0, follow.moves.started)
   }
 
   @Test

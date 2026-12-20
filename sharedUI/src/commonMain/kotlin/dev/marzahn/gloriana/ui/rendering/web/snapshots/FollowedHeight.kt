@@ -18,25 +18,26 @@ import dev.marzahn.gloriana.ui.rendering.web.SectionMoving
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
-internal fun Modifier.followHeight(spec: FiniteAnimationSpec<Int>?, anchor: SectionMoveAnchor): Modifier =
+internal fun Modifier.followHeight(spec: FiniteAnimationSpec<Int>?, anchor: SectionMoveAnchor?): Modifier =
   clipToBounds() then FollowedHeightElement(spec, anchor)
 
 private data class FollowedHeightElement(
   val spec: FiniteAnimationSpec<Int>?,
-  val anchor: SectionMoveAnchor,
+  val anchor: SectionMoveAnchor?,
 ) : ModifierNodeElement<FollowedHeightNode>() {
-  override fun create() = FollowedHeightNode(spec, SectionMoving(anchor))
+  override fun create() = FollowedHeightNode(spec, anchor)
 
   override fun update(node: FollowedHeightNode) {
     node.spec = spec
-    node.moving.anchor = anchor
+    node.anchor = anchor
   }
 }
 
 private class FollowedHeightNode(
   var spec: FiniteAnimationSpec<Int>?,
-  val moving: SectionMoving,
+  var anchor: SectionMoveAnchor?,
 ) : Modifier.Node(), LayoutModifierNode {
+  private val moving = SectionMoving()
   private var shown: Animatable<Int, AnimationVector1D>? = null
   private var target = 0
   private var lookaheadLeads = false
@@ -55,19 +56,28 @@ private class FollowedHeightNode(
   }
 
   private fun heightFor(next: Int, setsTarget: Boolean): Int {
-    val current = shown ?: return next.also {
-      target = next
-      shown = Animatable(next, Int.VectorConverter)
+    val current = shown
+    val moves = setsTarget && next != target
+    val followedBy = anchor.takeIf { moves }
+    return when {
+      current == null -> land(next)
+      followedBy != null -> follow(current, next, followedBy)
+      moves -> land(next)
+      else -> current.value
     }
-    if (setsTarget && next != target) {
-      target = next
-      follow(current, next)
-    }
-    return current.value
   }
 
-  private fun follow(height: Animatable<Int, AnimationVector1D>, next: Int) {
+  private fun land(height: Int): Int {
     following?.cancel()
+    target = height
+    shown = Animatable(height, Int.VectorConverter)
+    return height
+  }
+
+  private fun follow(height: Animatable<Int, AnimationVector1D>, next: Int, anchor: SectionMoveAnchor): Int {
+    following?.cancel()
+    target = next
+    moving.anchor = anchor
     val spec = spec
     following = coroutineScope.launch {
       val move = moving.start(height.value)
@@ -79,5 +89,6 @@ private class FollowedHeightNode(
         move.end()
       }
     }
+    return height.value
   }
 }

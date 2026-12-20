@@ -48,7 +48,6 @@ import androidx.compose.ui.unit.dp
 import dev.marzahn.gloriana.ui.navigation.noMotion
 import dev.marzahn.gloriana.ui.rendering.blocks.BlockStates
 import dev.marzahn.gloriana.ui.rendering.blocks.ReasoningBlock
-import dev.marzahn.gloriana.ui.rendering.blocks.rememberBlockStates
 import dev.marzahn.gloriana.ui.rendering.native.containsDetails
 import dev.marzahn.gloriana.ui.rendering.native.NativeSpokenLabels
 import dev.marzahn.gloriana.ui.rendering.native.spokenNativeText
@@ -121,7 +120,7 @@ internal fun MessageBubble(
     ) {
       HiddenLabel()
     }
-    val blockStates = rememberBlockStates(context.page.display.blockStates, context.actions.onSetBlockOpen)
+    val blockStates = context.blockStates
     SwipeTransition(message) { shown ->
       val shownRendered = if (shown.id == message.id && shown.shownSwipeIndex == message.shownSwipeIndex) {
         rendered

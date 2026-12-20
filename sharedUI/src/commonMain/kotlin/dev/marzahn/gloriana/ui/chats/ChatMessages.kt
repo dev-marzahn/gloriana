@@ -36,13 +36,13 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import dev.marzahn.gloriana.logic.rendering.storage.BlockKind
 import dev.marzahn.gloriana.ui.components.GlorianaIconButton
 import dev.marzahn.gloriana.ui.components.GlorianaTooltip
 import dev.marzahn.gloriana.ui.components.IconButtonKind
 import dev.marzahn.gloriana.ui.components.Skeleton
 import dev.marzahn.gloriana.ui.components.SkeletonBlock
 import dev.marzahn.gloriana.ui.components.iconButtonInset
+import dev.marzahn.gloriana.ui.rendering.blocks.BlockStates
 import dev.marzahn.gloriana.ui.rendering.pipeline.MessagePipeline
 import dev.marzahn.gloriana.ui.rendering.web.live.LiveWebCoordinator
 import dev.marzahn.gloriana.ui.resources.Res
@@ -76,7 +76,7 @@ class BubbleActions(
   val onOpenLog: (Uuid) -> Unit,
   val onOpenSummary: () -> Unit,
   val onRunChatScripts: (onComplete: (Boolean) -> Unit) -> Unit,
-  val onSetBlockOpen: (BlockKind, Boolean) -> Unit,
+  val onSetBlockOpen: (ChatIntent.SetBlockOpen) -> Unit,
 )
 
 internal class MessageRendering(
@@ -93,6 +93,9 @@ internal class BubbleContext(
   val actions: BubbleActions,
   val copy: (ShownMessage) -> Unit,
   val rendering: MessageRendering = MessageRendering(),
+  val blockStates: BlockStates = BlockStates(page.display.blockStates) { kind, open ->
+    actions.onSetBlockOpen(ChatIntent.SetBlockOpen(kind, open))
+  },
 )
 
 @Composable
@@ -113,6 +116,7 @@ internal fun ChatMessages(
   val moves = rememberSectionMoves(list)
   val motion = RowMotion(look?.effects?.default, placement = look?.spatial?.default.takeUnless { moves.inProgress })
   val gutter = GlorianaTheme.gutter
+  val blockStates = rememberShownBlockStates(page.chat.id, page.display, actions.onSetBlockOpen)
   BoxWithConstraints(modifier) {
     val context = BubbleContext(
       speakerName = page.speakerName(),
@@ -123,6 +127,7 @@ internal fun ChatMessages(
       actions = actions,
       copy = { copier(listOf(it), CopiedText.OneMessage) },
       rendering = rendering,
+      blockStates = blockStates,
     )
     val lastCovered = page.summary.lastCoveredPosition.takeIf { page.summary.hasDivider }
     LazyColumn(

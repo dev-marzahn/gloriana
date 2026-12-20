@@ -83,7 +83,9 @@ object SectionStylesheet {
     append("margin:0 -12px;padding:12px;padding-inline-end:40px;font-family:").append(family)
     appendType(look.summary)
     append("cursor:pointer;list-style:none;border-radius:10px;-webkit-tap-highlight-color:transparent;}")
-    append(":where(summary:hover,summary:active){background:").append(CssColor.of(look.hoverArgb)).append(";}")
+    val pressedFill = "{background:${CssColor.of(look.hoverArgb)};}"
+    append(":where(summary:active,summary:focus-visible)").append(pressedFill)
+    append("@media (hover:hover){:where(summary:hover)").append(pressedFill).append("}")
     append(":where(summary)::-webkit-details-marker{display:none;}")
     append("$CHEVRON_LAYERS{content:\"\";position:absolute;width:20px;height:20px;")
     append("inset-inline-end:12px;top:50%;transform:translateY(-50%);background:").append(muted).append(";}")

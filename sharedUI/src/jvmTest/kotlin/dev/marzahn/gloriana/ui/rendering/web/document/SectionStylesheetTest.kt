@@ -23,6 +23,7 @@ private const val OPEN_SUMMARY = ":where(details[open] > summary)"
 private const val CLOSED_LAYER = "::before"
 private const val OPEN_LAYER = "::after"
 private const val CHEVRON_LAYERS = "$SUMMARY$CLOSED_LAYER,$SUMMARY$OPEN_LAYER"
+private const val HOVERING_POINTER = "@media (hover:hover) "
 
 class SectionStylesheetTest {
   private val look = SectionLook(
@@ -36,11 +37,11 @@ class SectionStylesheetTest {
 
   private fun rules(): List<Pair<String, String>> = css.split('}')
     .filter { it.isNotBlank() }
-    .map { it.substringBefore('{') to it.substringAfter('{') }
+    .map { it.substringBeforeLast('{').replace("{", " ") to it.substringAfterLast('{') }
 
   @Test
   fun `every section rule has zero specificity so a message's own details CSS wins`() {
-    val selectors = rules().map { it.first }.filterNot { it == "@font-face" }
+    val selectors = rules().map { it.first.removePrefix(HOVERING_POINTER) }.filterNot { it == "@font-face" }
 
     assertTrue(selectors.isNotEmpty())
     selectors.forEach { selector -> assertTrue(selector.startsWith(":where("), selector) }
@@ -52,7 +53,8 @@ class SectionStylesheetTest {
 
     assertTrue("background:rgb(241,235,228)" in bySelector.getValue(":where(details)"))
     assertTrue("border-radius:10px" in bySelector.getValue(":where(details)"))
-    assertEquals("background:rgb(232,224,215);", bySelector.getValue(":where(summary:hover,summary:active)"))
+    assertEquals("background:rgb(232,224,215);", bySelector.getValue(":where(summary:active,summary:focus-visible)"))
+    assertEquals("background:rgb(232,224,215);", bySelector.getValue("$HOVERING_POINTER:where(summary:hover)"))
     assertTrue("background:rgba(87,78,71,0.60)" in bySelector.getValue(CHEVRON_LAYERS))
     assertTrue("min-height:48px" in bySelector.getValue(":where(summary)"))
   }

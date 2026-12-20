@@ -1,6 +1,8 @@
 package dev.marzahn.gloriana.ui.rendering.web.snapshots
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.CompositionLocalProvider
@@ -61,8 +63,7 @@ import kotlin.test.assertIs
 
 private const val MESSAGE = "message"
 private const val SNAPSHOT_HEIGHT = 160
-private const val CROSS_FADE_FRAMES = 30
-private const val HALF_DRAWN = 0.5f
+private const val SWAP_FRAMES = 30
 
 @OptIn(ExperimentalTestApi::class)
 @HeavyUi
@@ -202,7 +203,7 @@ class Tier2SnapshotMessageTest {
   }
 
   @Test
-  fun `an opened section of the same height fades the new picture in over the old one still drawn`() =
+  fun `a section opened from another message blends pictures without exposing the background`() =
     runComposeUiTest {
       var open by mutableStateOf(false)
       val renderer = object : SnapshotRenderer {
@@ -217,15 +218,15 @@ class Tier2SnapshotMessageTest {
 
       mainClock.autoAdvance = false
       runOnIdle { open = true }
-      val shown = List(CROSS_FADE_FRAMES) {
+      val shown = List(SWAP_FRAMES) {
         mainClock.advanceTimeByFrame()
         shownColor()
       }
       mainClock.autoAdvance = true
 
-      assertTrue(shown.any { it != Color.Red && it != Color.Blue }, "no cross-fade: $shown")
-      assertTrue(shown.all { it.alpha >= HALF_DRAWN }, "the old picture vanished before the new one was drawn: $shown")
-      waitUntil(timeoutMillis = 5_000L) { shownColor() == Color.Blue }
+      assertTrue(shown.all { it.alpha == 1f && it.green == 0f && it.red + it.blue >= 0.99f }, "$shown")
+      assertTrue(shown.any { it.red > 0f && it.blue > 0f }, "$shown")
+      assertEquals(Color.Blue, shown.last())
     }
 
   @Test
@@ -267,16 +268,78 @@ class Tier2SnapshotMessageTest {
     assertEquals(Color.Red, shownColor())
   }
 
-  private fun ComposeUiTest.showPicture(renderer: SnapshotRenderer, open: () -> Boolean) {
+  @Test
+  fun `a shared toggle keeps the visible second tile until its replacement arrives`() = runComposeUiTest {
+    var open by mutableStateOf(false)
+    val requested = CompletableDeferred<Unit>()
+    val release = CompletableDeferred<Unit>()
+    val renderer = object : SnapshotRenderer {
+      override suspend fun render(request: SnapshotRequest): SnapshotResult {
+        val expanded = Ksoup.parse(request.page.html).select("details[open]").isNotEmpty()
+        if (expanded && request.offsetYPx == 2048) {
+          requested.complete(Unit)
+          release.await()
+        }
+        val color = if (expanded) Color.Blue else Color.Red
+        return SnapshotResult.Ready(tiledSnapshot(request.environment.widthPx, request.offsetYPx, color))
+      }
+    }
+    val scroll = ScrollState(0)
+    showPicture(renderer, scroll) { open }
+    waitUntil(timeoutMillis = 5_000L) { scroll.maxValue == 5744 }
+    runOnIdle { scroll.dispatchRawDelta(2200f) }
+    waitUntil(timeoutMillis = 5_000L) { shownColor() == Color.Red }
+    runOnIdle { open = true }
+    waitUntil(timeoutMillis = 5_000L) { requested.isCompleted }
+    waitForIdle()
+    assertEquals(Color.Red, shownColor())
+    release.complete(Unit)
+    waitUntil(timeoutMillis = 5_000L) { shownColor() == Color.Blue }
+  }
+
+  @Test
+  fun `a failing replacement tile shows the fallback instead of keeping the old picture`() = runComposeUiTest {
+    val errorLine = runBlocking { getString(Res.string.render_error_web_view) }
+    var open by mutableStateOf(false)
+    val renderer = object : SnapshotRenderer {
+      override suspend fun render(request: SnapshotRequest): SnapshotResult {
+        val expanded = Ksoup.parse(request.page.html).select("details[open]").isNotEmpty()
+        if (expanded && request.offsetYPx == 2048) return SnapshotResult.Failed
+        val color = if (expanded) Color.Blue else Color.Red
+        return SnapshotResult.Ready(tiledSnapshot(request.environment.widthPx, request.offsetYPx, color))
+      }
+    }
+    val scroll = ScrollState(0)
+    showPicture(renderer, scroll) { open }
+    waitUntil(timeoutMillis = 5_000L) { scroll.maxValue == 5744 }
+    runOnIdle { scroll.dispatchRawDelta(2200f) }
+    waitUntil(timeoutMillis = 5_000L) { shownColor() == Color.Red }
+
+    runOnIdle { open = true }
+
+    waitUntil(timeoutMillis = 5_000L) {
+      onAllNodes(hasText(errorLine)).fetchSemanticsNodes().isNotEmpty()
+    }
+    onNodeWithText(errorLine).assertExists()
+  }
+
+  private fun tiledSnapshot(width: Int, offsetYPx: Int, color: Color): SnapshotBitmap {
+    val image = ImageBitmap(width, 2048)
+    Canvas(image).drawRect(0f, 0f, width.toFloat(), 2048f, Paint().apply { this.color = color })
+    return SnapshotBitmap(image, width, 2048, 6144, offsetYPx)
+  }
+
+  private fun ComposeUiTest.showPicture(renderer: SnapshotRenderer, scroll: ScrollState? = null, open: () -> Boolean) {
     val rendered = renderWeb("$webFixture<details><summary>Status</summary>Ready</details>")
     setContent {
       CompositionLocalProvider(LocalDensity provides Density(1f)) {
         GlorianaTheme(WidthClass.of(400.dp)) {
           val states = BlockStates(mapOf(BlockKind.Html("Status") to open())) { _, _ -> }
-          Box(Modifier.size(320.dp, 400.dp)) {
+          val viewport = Modifier.size(320.dp, 400.dp)
+          Box(if (scroll == null) viewport else viewport.testTag(MESSAGE).verticalScroll(scroll)) {
             Tier2SnapshotMessage(
               rendered, GlorianaTheme.type.message, GlorianaTheme.colors.text, loadImages = false,
-              modifier = Modifier.testTag(MESSAGE),
+              modifier = if (scroll == null) Modifier.testTag(MESSAGE) else Modifier,
               display = WebTierDisplay(blockStates = states), renderer = renderer,
               cache = SnapshotCache(maxBytes = 10L * 1_024L * 1_024L),
               liveCoordinator = LiveWebCoordinator(), liveHost = UnsupportedLiveWebViewHost,

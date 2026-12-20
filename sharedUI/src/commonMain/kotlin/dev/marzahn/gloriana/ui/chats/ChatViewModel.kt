@@ -50,6 +50,8 @@ import kotlinx.coroutines.flow.runningFold
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import org.jetbrains.compose.resources.getString
 import kotlin.uuid.Uuid
 
@@ -154,7 +156,7 @@ sealed interface ChatIntent {
 
   class RunChatScripts(val onComplete: (Boolean) -> Unit) : DrawWrite
 
-  data class SetBlockOpen(val kind: BlockKind, val open: Boolean) : Display
+  class SetBlockOpen(val kind: BlockKind, val open: Boolean, val onSaved: (Long?) -> Unit = {}) : Display
 }
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -183,6 +185,7 @@ class ChatViewModel(
   keys: KeysUnlock,
   saved: SavedStateHandle,
 ) : ViewModel() {
+  private val blockWrites = Mutex()
   private val showing = MutableStateFlow<Showing?>(null)
   private val savedDrafts = SavedDrafts(drafts, saved, viewModelScope).also(::addCloseable)
   private val prompts = ChatPrompts(messages)
@@ -300,9 +303,13 @@ class ChatViewModel(
     when (intent) {
       is ChatIntent.DrawWrite -> work.drawOverrides.onDisplay(page, intent)
       is ChatIntent.SetBlockOpen -> viewModelScope.launch {
-        failingAs({ problems.record("Block state could not be saved", it) }) {
-          blockStates.setOpen(page.chat.id, intent.kind, intent.open)
+        val revision = failingAs<Long?>({
+          problems.record("Block state could not be saved", it)
+          null
+        }) {
+          blockWrites.withLock { blockStates.setOpen(page.chat.id, intent.kind, intent.open) }
         }
+        intent.onSaved(revision)
       }
     }
   }
