@@ -43,8 +43,12 @@ import androidx.compose.ui.unit.dp
 import dev.marzahn.elizabeth.ElizabethTokens
 import dev.marzahn.gloriana.logic.testing.HeavyScreenshot
 import dev.marzahn.gloriana.logic.testing.HeavyUi
+import dev.marzahn.gloriana.ui.testing.COLOR_TOLERANCE
+import dev.marzahn.gloriana.ui.testing.assertColorNear
+import dev.marzahn.gloriana.ui.testing.channelDistance
 import dev.marzahn.gloriana.ui.theme.DarkLookColors
 import dev.marzahn.gloriana.ui.theme.DisabledControlColors
+import dev.marzahn.gloriana.ui.theme.FocusRingCenterOffset
 import dev.marzahn.gloriana.ui.theme.GlorianaIndication
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import dev.marzahn.gloriana.ui.theme.LightLookColors
@@ -62,14 +66,9 @@ private const val INDICATOR_TAG = "busy-indicator"
 private const val TRAILING_DESC = "Action icon"
 private const val INDICATOR_DESC = "Busy indicator"
 private const val FRAME_MILLIS = 16L
-private const val COLOR_TOLERANCE = 0.03f
 private const val MID_EPSILON = 0.005f
 private const val MIN_INDICATOR_CONTRAST = 3f
 private const val WCAG_LUMINANCE_OFFSET = 0.05f
-private val RingCenterOffset = ElizabethTokens.focusOffset + ElizabethTokens.focusWidth / 2
-
-private fun channelDistance(a: Color, b: Color): Float =
-  maxOf(abs(a.red - b.red), abs(a.green - b.green), abs(a.blue - b.blue))
 
 private fun contrastRatio(a: Color, b: Color): Float {
   val lighter = maxOf(a.luminance(), b.luminance())
@@ -114,15 +113,6 @@ private fun PixelMap.sampleRenderedHalo(
 
 private fun PixelMap.atCenter(rect: Rect): Color =
   this[((rect.left + rect.right) / 2).toInt(), ((rect.top + rect.bottom) / 2).toInt()]
-
-private fun assertColorNear(expected: Color, actual: Color, label: String = "") {
-  assertTrue(
-    abs(expected.red - actual.red) <= COLOR_TOLERANCE &&
-      abs(expected.green - actual.green) <= COLOR_TOLERANCE &&
-      abs(expected.blue - actual.blue) <= COLOR_TOLERANCE,
-    "$label expected=$expected actual=$actual",
-  )
-}
 
 private data class BusySurfaceCase(
   val name: String,
@@ -462,7 +452,7 @@ class ControlFrameTest {
       val bounds = onNodeWithTag(CONTROL_TAG).fetchSemanticsNode().boundsInRoot
       val cx = ((bounds.left + bounds.right) / 2).toInt()
       val cy = ((bounds.top + bounds.bottom) / 2).toInt()
-      val ringY = (bounds.top - with(density) { RingCenterOffset.toPx() }).toInt()
+      val ringY = (bounds.top - with(density) { FocusRingCenterOffset.toPx() }).toInt()
 
       source.tryEmit(FocusInteraction.Focus())
       source.tryEmit(PressInteraction.Press(Offset.Zero))
