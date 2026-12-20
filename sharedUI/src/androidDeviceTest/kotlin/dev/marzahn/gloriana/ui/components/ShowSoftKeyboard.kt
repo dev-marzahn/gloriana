@@ -36,6 +36,7 @@ internal class ShowSoftKeyboard : ExternalResource() {
   }
 
   override fun after() {
+    InstrumentationRegistry.getInstrumentation().setInTouchMode(true)
     val prior = previous
     if (prior.isNullOrEmpty() || prior == "null") {
       runShell("settings delete secure show_ime_with_hard_keyboard")
