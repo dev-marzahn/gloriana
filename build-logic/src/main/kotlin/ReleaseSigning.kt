@@ -11,10 +11,10 @@ class ReleaseSigning(
   override fun toString(): String = "ReleaseSigning(configured)"
 
   companion object {
-    private const val STORE_FILE = "GLORIANA_SIGNING_STORE_FILE"
-    private const val STORE_PASSWORD = "GLORIANA_SIGNING_STORE_PASSWORD"
-    private const val KEY_ALIAS = "GLORIANA_SIGNING_KEY_ALIAS"
-    private const val KEY_PASSWORD = "GLORIANA_SIGNING_KEY_PASSWORD"
+    private const val STORE_FILE = "ANDROID_KEYSTORE_FILE"
+    private const val STORE_PASSWORD = "ANDROID_KEYSTORE_PASSWORD"
+    private const val KEY_ALIAS = "ANDROID_KEY_ALIAS"
+    private const val KEY_PASSWORD = "ANDROID_KEY_PASSWORD"
 
     private val ENV_VARS = listOf(STORE_FILE, STORE_PASSWORD, KEY_ALIAS, KEY_PASSWORD)
 

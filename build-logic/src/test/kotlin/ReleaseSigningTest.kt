@@ -15,10 +15,10 @@ class ReleaseSigningTest {
   private val baseDir = File("/workspace/gloriana")
 
   private val complete = mapOf(
-    "GLORIANA_SIGNING_STORE_FILE" to "/secret/path/release.keystore",
-    "GLORIANA_SIGNING_STORE_PASSWORD" to "super-secret-store-pass",
-    "GLORIANA_SIGNING_KEY_ALIAS" to "secret-alias",
-    "GLORIANA_SIGNING_KEY_PASSWORD" to "super-secret-key-pass",
+    "ANDROID_KEYSTORE_FILE" to "/secret/path/release.keystore",
+    "ANDROID_KEYSTORE_PASSWORD" to "super-secret-store-pass",
+    "ANDROID_KEY_ALIAS" to "secret-alias",
+    "ANDROID_KEY_PASSWORD" to "super-secret-key-pass",
   )
 
   @Test
@@ -48,7 +48,7 @@ class ReleaseSigningTest {
 
   @Test
   fun resolvesRelativeStoreFileAgainstBaseDir() {
-    val relative = complete + ("GLORIANA_SIGNING_STORE_FILE" to "keys/release.jks")
+    val relative = complete + ("ANDROID_KEYSTORE_FILE" to "keys/release.jks")
     val signing = assertNotNull(ReleaseSigning.from(relative::get, baseDir))
 
     assertEquals(File("/workspace/gloriana/keys/release.jks"), signing.storeFile)
@@ -57,19 +57,19 @@ class ReleaseSigningTest {
   @Test
   fun failsNamingEachMissingEmptyOrBlankVariableWithoutLeakingValues() {
     val partial = mapOf(
-      "GLORIANA_SIGNING_STORE_FILE" to "/secret/path/release.keystore",
-      "GLORIANA_SIGNING_KEY_ALIAS" to "",
-      "GLORIANA_SIGNING_STORE_PASSWORD" to "   ",
+      "ANDROID_KEYSTORE_FILE" to "/secret/path/release.keystore",
+      "ANDROID_KEY_ALIAS" to "",
+      "ANDROID_KEYSTORE_PASSWORD" to "   ",
     )
 
     val error = assertFailsWith<GradleException> { ReleaseSigning.from(partial::get, baseDir) }
     val message = error.message.orEmpty()
 
     assertTrue("missing or blank" in message, message)
-    assertTrue("GLORIANA_SIGNING_STORE_PASSWORD" in message, message)
-    assertTrue("GLORIANA_SIGNING_KEY_ALIAS" in message, message)
-    assertTrue("GLORIANA_SIGNING_KEY_PASSWORD" in message, message)
-    assertFalse("GLORIANA_SIGNING_STORE_FILE" in message, message)
+    assertTrue("ANDROID_KEYSTORE_PASSWORD" in message, message)
+    assertTrue("ANDROID_KEY_ALIAS" in message, message)
+    assertTrue("ANDROID_KEY_PASSWORD" in message, message)
+    assertFalse("ANDROID_KEYSTORE_FILE" in message, message)
     assertFalse("/secret/path/release.keystore" in message, message)
   }
 
