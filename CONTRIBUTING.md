@@ -197,10 +197,13 @@ default `LookTokens`.
     whole to `states.disabledAlpha` (animating on `motion.fade { fast }`, snapping under `reducedMotion`),
     `disabledControlColors(hasContainer, hasBorder)` to split container and border (`states.disabledContainerAlpha`)
     from content (`states.disabledAlpha`), or `Color.disabled()` / `disabledUnless(enabled)` on individual colours.
-  - **Busy.** `BusyContent(busy, modifier, indicator)` cross-fades the indicator over the content on
-    `motion.fade { fast }` (snapping under `reducedMotion`) while keeping the control's width. Pass `busy` and
-    `busyDescription` to `Modifier.tappable` (or `paddedTarget`) to ignore repeat activations and announce progress
-    through a polite live region without dropping focus.
+  - **Busy.** `BusyContent(busy, modifier, trailing, spacing, indicator, content)` keeps `content` visible and
+    cross-fades `trailing` to `indicator` (default `RunningDot()`) in a slot separated by `spacing` (default
+    `spacing.s8`) on `motion.fade { fast }` (snapping under `reducedMotion`), reserving the full row width so the
+    control doesn't resize. When `trailing` is null, `content` sits centred at rest and slides to make room for
+    `indicator` after it, on the same transition. Pass `busy` and `busyDescription` to `Modifier.tappable` (or
+    `paddedTarget`) to ignore repeat activations and announce progress through a polite live region without dropping
+    focus.
 - **Work while a list is shown.** A top-level list that acts on the shell from background work (an import opening the
   page it made) runs that work in `WhileRootShown(destination)`: it runs only while that destination is current and
   its root is on screen, not while it fades out or a pushed screen slides over it. Pages go through a `PageOpener`,
