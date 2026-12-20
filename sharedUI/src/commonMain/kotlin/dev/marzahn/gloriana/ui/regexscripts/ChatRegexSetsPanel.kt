@@ -55,6 +55,7 @@ import dev.marzahn.gloriana.ui.components.boldThenPlain
 import dev.marzahn.gloriana.ui.components.highlighted
 import dev.marzahn.gloriana.ui.components.tappable
 import dev.marzahn.gloriana.ui.lists.ColumnRowPlaces
+import dev.marzahn.gloriana.ui.lists.trackRow
 import dev.marzahn.gloriana.ui.lists.ReorderHandle
 import dev.marzahn.gloriana.ui.lists.ReorderNews
 import dev.marzahn.gloriana.ui.lists.RowLift
@@ -307,7 +308,7 @@ internal fun ColumnScope.ChatRegexSetsListContent(
             rows = reorder.rows,
             onEdit = { onEdit(set.id) },
             onDetach = { onDetach(set) },
-            modifier = reorder.places.row(set.id)
+            modifier = Modifier.trackRow(reorder.places, set.id)
               .zIndex(if (lifted) 1f else 0f)
               .graphicsLayer { translationY = lift.translation(set.id) },
           )

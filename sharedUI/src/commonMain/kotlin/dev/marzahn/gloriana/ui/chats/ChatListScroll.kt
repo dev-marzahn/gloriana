@@ -8,6 +8,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.onGloballyPositioned
 import dev.marzahn.gloriana.ui.theme.LookMotion
 
@@ -19,7 +20,7 @@ internal fun LazyListScope.latestMessageRow(
 ) {
   item(key = message.id.toString()) {
     var height by remember(message.id) { mutableIntStateOf(0) }
-    val anchor = animatedItem(motion).onGloballyPositioned { coordinates ->
+    val anchor = Modifier.animatedItem(this, motion).onGloballyPositioned { coordinates ->
       val previous = height
       height = coordinates.size.height
       val growth = height - previous

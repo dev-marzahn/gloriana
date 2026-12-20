@@ -136,7 +136,7 @@ class ColumnRowPlaces<K>(private val viewport: ScrollViewport) : RowPlaces<K> {
     viewport.scroll.scrollBy(distance)
   }
 
-  fun row(key: K): Modifier = Modifier.onGloballyPositioned { coordinates ->
+  internal fun recordRow(key: K, coordinates: LayoutCoordinates) {
     viewport.topOf(coordinates)?.let { top ->
       val known = rows[key]
       if (known?.top != top || known.size != coordinates.size.height) rows[key] = Placed(top, coordinates.size.height)
@@ -147,3 +147,6 @@ class ColumnRowPlaces<K>(private val viewport: ScrollViewport) : RowPlaces<K> {
     rows.keys.retainAll(keys.toSet())
   }
 }
+
+fun <K> Modifier.trackRow(places: ColumnRowPlaces<K>, key: K): Modifier =
+  onGloballyPositioned { coordinates -> places.recordRow(key, coordinates) }

@@ -275,9 +275,6 @@ private fun SettingsList(
 }
 
 @Composable
-private fun ListScope.focusModifier(item: SettingsItem): Modifier = focus(item.key)
-
-@Composable
 private fun LazyItemScope.Item(scope: ListScope, item: SettingsItem) = with(scope) {
   val spacing = GlorianaTheme.spacing
   when (item) {
@@ -291,16 +288,16 @@ private fun LazyItemScope.Item(scope: ListScope, item: SettingsItem) = with(scop
     SettingsItem.Add -> AddRow(
       stringResource(Res.string.create_connection),
       actions.onCreate,
-      listMotion()
+      Modifier.listMotion(this@Item)
         .padding(top = spacing.s8)
         .padding(horizontal = drawnBoxInset(density))
-        .then(focusModifier(item)),
+        .then(focus(item.key)),
       density,
     )
     SettingsItem.Empty -> EmptyState(
       connectionsEmptyBlock(actions.onCreate),
       Modifier.fillMaxWidth().padding(vertical = spacing.s24),
-      actionModifier = focusModifier(item),
+      actionModifier = focus(item.key),
     )
     is SettingsItem.Row -> SettingRowItem(item)
   }

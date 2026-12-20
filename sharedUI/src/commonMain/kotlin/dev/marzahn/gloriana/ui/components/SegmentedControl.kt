@@ -206,11 +206,11 @@ private class TrackState<T> {
     measured = MeasuredTrack(spans, contentWidth, contentOffsetPx)
   }
 
-  fun publishModifier(
+  fun Modifier.publishTrack(
     segmentCount: Int,
     selectedIndex: Int,
     scrollDriver: TrackScrollDriver,
-  ): Modifier = Modifier.layout { measurable, constraints ->
+  ): Modifier = layout { measurable, constraints ->
     val placeable = measurable.measure(constraints)
     layout(placeable.width, placeable.height) {
       publish(scrollDriver.viewportWidth(placeable.width), segmentCount, selectedIndex, scrollDriver)
@@ -298,7 +298,7 @@ private fun <T> FixedSegmentedControl(
     width = SegmentWidth.Filling,
     state = state,
     edgePadding = 0.dp,
-    modifier = modifier.then(state.publishModifier(segments.size, selectedIndex, NoOpScrollDriver)),
+    modifier = with(state) { modifier.publishTrack(segments.size, selectedIndex, NoOpScrollDriver) },
   )
 }
 
@@ -318,10 +318,12 @@ private fun <T> ScrollingSegmentedControl(
   val peekPx = with(LocalDensity.current) { NeighbourPeek.roundToPx() }
   val scrollDriver = remember(scroll, peekPx) { StateScrollDriver(scroll, peekPx) }
   SyncPillAndScroll(selected, selectedIndex, segments.size, state, scrollDriver)
-  val scrollModifier = Modifier
-    .fillMaxWidth()
-    .then(state.publishModifier(segments.size, selectedIndex, scrollDriver))
-    .horizontalScroll(scroll)
+  val scrollModifier = with(state) {
+    Modifier
+      .fillMaxWidth()
+      .publishTrack(segments.size, selectedIndex, scrollDriver)
+      .horizontalScroll(scroll)
+  }
   Box(modifier.then(scrollModifier), propagateMinConstraints = fillWhereItFits) {
     SegmentedTrack(
       segments = segments,

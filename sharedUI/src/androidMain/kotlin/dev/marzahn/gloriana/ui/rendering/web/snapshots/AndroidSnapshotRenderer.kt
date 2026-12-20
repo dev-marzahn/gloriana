@@ -1,12 +1,12 @@
 package dev.marzahn.gloriana.ui.rendering.web.snapshots
 
 import android.annotation.SuppressLint
-import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
 import android.view.View
 import android.webkit.WebView
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.core.graphics.createBitmap
 import dev.marzahn.gloriana.ui.rendering.web.AndroidWebRenderer
 import dev.marzahn.gloriana.ui.rendering.web.WebRendererPool
 import dev.marzahn.gloriana.ui.rendering.web.snapshots.tiles.TileLayout
@@ -83,7 +83,7 @@ class AndroidSnapshotRenderer(
     webView.invalidate()
     awaitVisualState(webView)
 
-    val bitmap = Bitmap.createBitmap(widthPx, snapshotHeightPx, Bitmap.Config.ARGB_8888)
+    val bitmap = createBitmap(widthPx, snapshotHeightPx)
     val canvas = Canvas(bitmap)
     canvas.translate(0f, -webView.scrollY.toFloat())
     webView.draw(canvas)

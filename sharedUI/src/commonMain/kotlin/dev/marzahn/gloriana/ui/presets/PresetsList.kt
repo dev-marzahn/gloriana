@@ -307,7 +307,7 @@ private fun LazyListScope.importRows(
   density: ListDensity,
 ) {
   items(imports.failures, key = { "failure-${it.importId}" }) { failure ->
-    FailureNote(failure, otherImportRunning, actions, listMotion())
+    FailureNote(failure, otherImportRunning, actions, Modifier.listMotion(this))
   }
   items(listOfNotNull(imports.running) + imports.waiting, key = { "import-${it.id}" }) { queued ->
     val line = if (queued == imports.running) {
@@ -319,7 +319,7 @@ private fun LazyListScope.importRows(
       queued.fileName,
       line,
       onClick = null,
-      modifier = listMotion(),
+      modifier = Modifier.listMotion(this),
       density = density,
       avatar = { RowTile(Res.drawable.ic_draft, density) },
     )
@@ -403,7 +403,7 @@ private fun ReorderableListScope<PresetSummary>.loadedPresetRows(
         onRename = actions.onRenameFolder,
         onMove = actions.onMoveFolder,
         onDelete = actions.onDeleteFolder,
-        modifier = listMotion(),
+        modifier = Modifier.listMotion(this),
       )
     }
   }
@@ -437,7 +437,7 @@ private fun ReorderableListScope<PresetSummary>.loadedPresetRows(
   if (hasContent && !reordering) {
     item(key = ADD_ROW_KEY) {
       Column(
-        listMotion()
+        Modifier.listMotion(this)
           .padding(top = GlorianaTheme.spacing.s8)
           .padding(horizontal = drawnBoxInset(density)),
       ) {

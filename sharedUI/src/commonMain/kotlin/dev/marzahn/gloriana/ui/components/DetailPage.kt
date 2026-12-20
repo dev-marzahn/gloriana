@@ -289,8 +289,8 @@ private class ClearOfPinnedTop(private val topInset: () -> Float) : BringIntoVie
 }
 
 private object DetailPinnedTop {
-  private fun columnWidth(centerInPane: Boolean): Modifier =
-    if (centerInPane) Modifier.widthIn(max = DetailMaxWidth).fillMaxWidth() else Modifier.fillMaxWidth()
+  private fun Modifier.columnWidth(centerInPane: Boolean): Modifier =
+    if (centerInPane) widthIn(max = DetailMaxWidth).fillMaxWidth() else fillMaxWidth()
 
   @Composable
   fun BackBar(
@@ -309,7 +309,7 @@ private object DetailPinnedTop {
       contentAlignment = Alignment.TopCenter,
     ) {
       Row(
-        columnWidth(centerInPane).padding(horizontal = GlorianaTheme.gutter),
+        Modifier.columnWidth(centerInPane).padding(horizontal = GlorianaTheme.gutter),
         verticalAlignment = Alignment.CenterVertically,
       ) {
         Box(Modifier.weight(1f)) {
@@ -364,7 +364,7 @@ private object DetailPinnedTop {
     ) {
       if (header != null) {
         Column(
-          columnWidth(geometry.config.centerInPane).padding(horizontal = gutter),
+          Modifier.columnWidth(geometry.config.centerInPane).padding(horizontal = gutter),
           verticalArrangement = Arrangement.spacedBy(spacing.s16),
           content = header,
         )
@@ -373,7 +373,7 @@ private object DetailPinnedTop {
         ActionsRow(pinnedActions, actionsRowHeaderActions, viewport, geometry, onMeasure, onActionsFocus)
       }
       Column(
-        columnWidth(geometry.config.centerInPane)
+        Modifier.columnWidth(geometry.config.centerInPane)
           .padding(horizontal = gutter)
           .onPlaced { coordinates ->
             val top = coordinates.positionInParent().y.roundToInt()
@@ -421,7 +421,7 @@ private object DetailPinnedTop {
       contentAlignment = Alignment.TopCenter,
     ) {
       Row(
-        columnWidth(geometry.config.centerInPane)
+        Modifier.columnWidth(geometry.config.centerInPane)
           .padding(horizontal = GlorianaTheme.gutter)
           .testTag(DETAIL_PINNED_ACTIONS_TAG),
       ) {

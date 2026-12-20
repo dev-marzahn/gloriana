@@ -332,7 +332,8 @@ private fun LookaheadScope.PanelRow(row: PresetRow, owner: PresetGroup?, state: 
   ) {
     HorizontalDivider(thickness = 1.dp, color = GlorianaTheme.colors.borderSubtle)
     when (row) {
-      is PresetEntry -> EntryRow(row, indented = owner != null, actions, handleModifier, movesModifier)
+      is PresetEntry ->
+        EntryRow(row, owner != null, actions, handleModifier = handleModifier, movesModifier = movesModifier)
       is PresetGroup -> GroupRow(
         row,
         state.layout().rows.entriesUnder(row.id),

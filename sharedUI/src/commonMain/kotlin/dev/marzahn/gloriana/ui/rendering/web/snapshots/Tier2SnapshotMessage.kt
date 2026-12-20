@@ -303,7 +303,7 @@ private fun ReadyWebMessage(
   val reduced = GlorianaTheme.reducedMotion
   val snapshotAlpha = if (isLive && liveState is LiveWebState.Active) 0f else 1f
   val javaScriptRunning = (liveState as? LiveWebState.Active)?.javaScriptRunning == true
-  val tapModifier = snapshotTapModifier(
+  val tapModifier = contentModifier.snapshotTapModifier(
     bitmap = bitmap,
     isLive = isLive,
     liveSupported = live.host.isSupported,
@@ -320,7 +320,7 @@ private fun ReadyWebMessage(
         buildPage = buildPage,
         renderer = renderer,
         cache = cache,
-        modifier = contentModifier.then(tapModifier).alpha(snapshotAlpha),
+        modifier = tapModifier.alpha(snapshotAlpha),
       )
       LiveOverlaySlot(
         visible = isLive && liveRequest != null,

@@ -258,7 +258,10 @@ private fun LazyListScope.loadedRegexSetItems(
       export,
       onExportAgain = { actions.onExport(listed) },
       onDismiss = { actions.onDismissExport(listed.set.id) },
-      modifier = listMotion().padding(horizontal = drawnBoxInset(density)).padding(bottom = GlorianaTheme.spacing.s8),
+      modifier = Modifier
+        .listMotion(this)
+        .padding(horizontal = drawnBoxInset(density))
+        .padding(bottom = GlorianaTheme.spacing.s8),
     )
   }
   items(sets, key = { it.set.id.toString() }) { listed ->
@@ -268,14 +271,14 @@ private fun LazyListScope.loadedRegexSetItems(
       density = density,
       actions = actions,
       export = exports[listed.set.id],
-      modifier = listMotion().then(focusModifier(listed.set.id.toString())),
+      modifier = Modifier.listMotion(this).then(focusModifier(listed.set.id.toString())),
     )
   }
   item(key = ADD_ROW_KEY) {
     AddRow(
       stringResource(Res.string.create_regex_set),
       actions.onCreate,
-      listMotion()
+      Modifier.listMotion(this)
         .padding(top = GlorianaTheme.spacing.s8)
         .padding(horizontal = drawnBoxInset(density))
         .then(focusModifier(ADD_ROW_KEY)),

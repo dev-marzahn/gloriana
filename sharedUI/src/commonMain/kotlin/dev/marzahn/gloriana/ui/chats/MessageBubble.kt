@@ -246,7 +246,7 @@ private fun MessageText(
   val streaming = message.look.streaming
   if (message.text.isEmpty() && !streaming) return
   val display = context.page.display
-  val semanticsModifier = messageSemanticsModifier(message, current, context.speakerName)
+  val semanticsModifier = Modifier.messageSemantics(message, current, context.speakerName)
   val overrideSource = display.overrideSourceFor(message.id)
   val webTierDisplay = WebTierDisplay(
     javaScript = display.javaScript,
@@ -297,7 +297,7 @@ private fun MessageText(
 }
 
 @Composable
-private fun messageSemanticsModifier(
+private fun Modifier.messageSemantics(
   message: ShownMessage,
   current: RenderedMessage?,
   speakerName: String,
@@ -318,7 +318,7 @@ private fun messageSemanticsModifier(
   val spokenAs = if (message.hidden) Res.string.hidden_spoken else Res.string.message_spoken
   val spoken = if (words.isEmpty()) speaker else stringResource(spokenAs, speaker, words)
   val progress = streamingState(message.look)
-  return Modifier.clearAndSetSemantics {
+  return clearAndSetSemantics {
     contentDescription = spoken
     if (progress != null) stateDescription = progress
   }

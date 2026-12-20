@@ -6,6 +6,7 @@ import android.content.res.Configuration
 import android.graphics.Color
 import android.view.ContextThemeWrapper
 import android.view.View
+import android.webkit.RenderProcessGoneDetail
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import android.webkit.WebView
@@ -21,11 +22,8 @@ import dev.marzahn.gloriana.ui.rendering.web.document.WebPage
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
-import kotlinx.coroutines.withTimeoutOrNull
 import java.util.concurrent.atomic.AtomicBoolean
-import kotlin.coroutines.resume
 import kotlin.time.Duration
 
 private val slowWholeDocumentDrawEnabled = AtomicBoolean(false)
@@ -38,19 +36,25 @@ class AndroidWebRenderer internal constructor(
   private val mainDispatcher: CoroutineDispatcher,
 ) : WebRenderer {
   @Volatile private var jsEnabled: Boolean = false
+  private val loadController = WebViewLoadController(
+    client = client,
+    evaluateJavaScript = evaluateJavaScript,
+    mainDispatcher = mainDispatcher,
+    applyLoad = ::applyLoad,
+  )
 
   override val javaScriptEnabled: Boolean
     get() = jsEnabled
+
+  internal val isRenderProcessGone: Boolean
+    get() = client.renderProcessGone
 
   override suspend fun load(
     page: WebPage,
     javaScriptRequested: Boolean,
     onLinkTap: ((String) -> Unit)?,
   ) {
-    val allowJs = resolveAllowJs(javaScriptRequested)
-    withContext(mainDispatcher) {
-      applyLoad(page, allowJs, onLinkTap)
-    }
+    loadController.load(page, javaScriptRequested, onLinkTap)
   }
 
   internal suspend fun loadAndAwaitFinished(
@@ -58,34 +62,16 @@ class AndroidWebRenderer internal constructor(
     javaScriptRequested: Boolean,
     timeout: Duration,
     onLinkTap: ((String) -> Unit)? = null,
-  ): Boolean {
-    val allowJs = resolveAllowJs(javaScriptRequested)
-    return withContext(mainDispatcher) {
-      try {
-        withTimeoutOrNull(timeout) {
-          suspendCancellableCoroutine { continuation ->
-            client.onPageFinished = { url ->
-              if (url == WebDocument.DOCUMENT_URL && continuation.isActive) {
-                client.onPageFinished = null
-                continuation.resume(Unit)
-              }
-            }
-            continuation.invokeOnCancellation { client.onPageFinished = null }
-            applyLoad(page, allowJs, onLinkTap)
-          }
-        } != null
-      } finally {
-        client.onPageFinished = null
-      }
-    }
-  }
+  ): Boolean = loadController.loadAndAwaitFinished(page, javaScriptRequested, timeout, onLinkTap)
 
   override suspend fun reset() {
     withContext(mainDispatcher) {
       client.activePage = null
       client.onLinkTap = null
       client.onPageFinished = null
+      client.onRenderProcessGone = null
       jsEnabled = false
+      check(!client.renderProcessGone) { "WebView render process exited" }
       webView.settings.javaScriptEnabled = false
       webView.setBackgroundColor(Color.TRANSPARENT)
       webView.setLayerType(View.LAYER_TYPE_NONE, null)
@@ -101,18 +87,12 @@ class AndroidWebRenderer internal constructor(
       client.activePage = null
       client.onLinkTap = null
       client.onPageFinished = null
+      client.onRenderProcessGone = null
       jsEnabled = false
       webView.stopLoading()
       webView.destroy()
     }
   }
-
-  private suspend fun resolveAllowJs(javaScriptRequested: Boolean): Boolean =
-    if (javaScriptRequested) {
-      evaluateJavaScript().allowsJavaScript(requested = true)
-    } else {
-      false
-    }
 
   @SuppressLint("SetJavaScriptEnabled")
   private fun applyLoad(
@@ -130,13 +110,21 @@ class AndroidWebRenderer internal constructor(
 
 internal class PoolWebViewClient(
   private val fetchImage: suspend (String, AllowedWebImages) -> ImageFetchResult,
-) : WebViewClient() {
+) : WebViewClient(), WebViewLoadClient {
   @Volatile var activePage: WebPage? = null
   @Volatile var onLinkTap: ((String) -> Unit)? = null
-  @Volatile var onPageFinished: ((String?) -> Unit)? = null
+  @Volatile override var onPageFinished: ((String?) -> Unit)? = null
+  @Volatile override var renderProcessGone: Boolean = false
+  @Volatile override var onRenderProcessGone: (() -> Unit)? = null
 
   override fun onPageFinished(view: WebView, url: String?) {
     onPageFinished?.invoke(url)
+  }
+
+  override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
+    renderProcessGone = true
+    onRenderProcessGone?.invoke()
+    return true
   }
 
   override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
@@ -199,7 +187,7 @@ fun androidWebViewPool(
     capacity = capacity,
     gate = gate,
     deadProxy = deadProxy,
-    matches = { renderer, dark -> renderer.dark == dark },
+    matches = { renderer, dark -> renderer.dark == dark && !renderer.isRenderProcessGone },
   ) { dark, evaluateJavaScript ->
     withContext(mainDispatcher) {
       if (slowWholeDocumentDrawEnabled.compareAndSet(false, true)) {

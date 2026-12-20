@@ -143,7 +143,7 @@ internal fun ChatMessages(
           messageRows(verbatim.drop(1), context, motion)
         }
         item(key = "summary-divider") {
-          SummaryDivider(page.summary.countdown, actions.onOpenSummary, animatedItem(motion))
+          SummaryDivider(page.summary.countdown, actions.onOpenSummary, Modifier.animatedItem(this, motion))
         }
         messageRows(covered, context, motion)
       }
@@ -159,15 +159,17 @@ private fun LazyListScope.messageRows(
   motion: LookMotion?,
 ) {
   items(messages, key = { it.id.toString() }) { message ->
-    MessageRow(message, context, animatedItem(motion))
+    MessageRow(message, context, Modifier.animatedItem(this, motion))
   }
 }
 
-internal fun LazyItemScope.animatedItem(motion: LookMotion?): Modifier = Modifier.animateItem(
-  fadeInSpec = motion?.effects?.default?.spec(),
-  placementSpec = motion?.spatial?.default?.spec(),
-  fadeOutSpec = motion?.effects?.default?.spec(),
-)
+internal fun Modifier.animatedItem(scope: LazyItemScope, motion: LookMotion?): Modifier = with(scope) {
+  animateItem(
+    fadeInSpec = motion?.effects?.default?.spec(),
+    placementSpec = motion?.spatial?.default?.spec(),
+    fadeOutSpec = motion?.effects?.default?.spec(),
+  )
+}
 
 @Composable
 private fun PinLatestBeforeNextMeasureWhenOneArrives(list: LazyListState, atLatest: Boolean, newestKey: Uuid?) {

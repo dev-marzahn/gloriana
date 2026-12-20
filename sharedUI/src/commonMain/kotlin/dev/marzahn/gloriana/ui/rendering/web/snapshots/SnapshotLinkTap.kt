@@ -17,7 +17,7 @@ import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
 
 @Composable
-internal fun snapshotTapModifier(
+internal fun Modifier.snapshotTapModifier(
   bitmap: SnapshotBitmap,
   isLive: Boolean,
   liveSupported: Boolean,
@@ -26,8 +26,8 @@ internal fun snapshotTapModifier(
 ): Modifier {
   val canTapLink = !isLive && bitmap.links.isNotEmpty()
   val canGoLive = liveSupported && !isLive
-  if (!canTapLink && !canGoLive) return Modifier
-  val hover = if (canGoLive) Modifier.pointerHoverIcon(PointerIcon.Hand) else Modifier
+  if (!canTapLink && !canGoLive) return this
+  val hover = if (canGoLive) pointerHoverIcon(PointerIcon.Hand) else this
   val distinctUrls = bitmap.links.mapTo(LinkedHashSet()) { it.url }.toList()
   return hover.snapshotTap(
     onTapAt = { offset ->

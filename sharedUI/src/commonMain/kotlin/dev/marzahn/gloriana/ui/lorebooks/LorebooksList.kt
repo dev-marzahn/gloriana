@@ -217,7 +217,7 @@ private fun LorebookRows(
             density = density,
             actions = actions,
             export = exports[listed.item.id],
-            modifier = listMotion().then(focusModifier(listed.item.id.toString())),
+            modifier = Modifier.listMotion(this).then(focusModifier(listed.item.id.toString())),
           )
         }
       },
@@ -230,7 +230,7 @@ private fun LorebookRows(
           actions = actions,
           export = exports[listed.item.id],
           searchQuery = browse.filters.searchText,
-          modifier = listMotion(),
+          modifier = Modifier.listMotion(this),
         )
       },
     )
@@ -247,7 +247,7 @@ private fun LazyListScope.lorebookExportNotes(
       export,
       onExportAgain = { actions.onExport(listed) },
       onDismiss = { actions.onDismissExport(listed.item.id) },
-      modifier = listMotion()
+      modifier = Modifier.listMotion(this)
         .padding(horizontal = drawnBoxInset(density))
         .padding(bottom = GlorianaTheme.spacing.s8),
     )
