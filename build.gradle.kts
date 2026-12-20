@@ -17,6 +17,16 @@ tasks.register("fastCheck") {
   dependsOn(buildLogicCheck)
 }
 
+tasks.register("deviceTest") {
+  group = "verification"
+  description = "Runs the instrumented tests for the Android app and KMP libraries."
+  dependsOn(
+    ":androidApp:connectedCheck",
+    ":sharedUI:androidConnectedCheck",
+    ":sharedLogic:androidConnectedCheck",
+  )
+}
+
 tasks.wrapper {
   gradleVersion = conventions.versions.gradle.get()
 }

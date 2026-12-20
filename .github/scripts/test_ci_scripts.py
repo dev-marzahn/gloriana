@@ -1,12 +1,11 @@
 #!/usr/bin/env python3
 import json
 import os
+import re
 import stat
 import subprocess
-import sys
 import tempfile
 import unittest
-import xml.etree.ElementTree as ET
 from pathlib import Path
 from typing import NamedTuple
 
@@ -132,262 +131,6 @@ class ChannelTests(unittest.TestCase):
                     res = self.run_script(routes, "candidate", channel)
                     self.assertEqual(res.returncode == 0, status in (None, "ahead", "identical"), res.stderr)
 
-    repo = "repos/dev-marzahn/gloriana"
-    jobs_url = f"{repo}/actions/runs/42/jobs?per_page=100"
-
-    def live_nightly(self, sha, run_result="success", publish_result="success", event="workflow_dispatch"):
-        run = dict(id=42, head_branch="main", head_sha=sha, event=event, conclusion=run_result)
-        publish = dict(name="publish / Publish the nightly prerelease", conclusion=publish_result)
-        runs = f"{self.repo}/actions/workflows/nightly.yml/runs?branch=main&head_sha={sha}&status=success&per_page=100"
-        names = ["SHA256SUMS"] + [f"gloriana-nightly-{suffix}" for suffix in (
-            "arm64-v8a.apk", "armeabi-v7a.apk", "x86_64.apk", "linux-x64.AppImage", "linux-x64.deb",
-            "macos-arm64.dmg", "macos-x64.dmg", "windows-x64.msi",
-        )]
-        assets = [dict(name=name, state="uploaded", size=42, label=f"{name} ({sha})") for name in names]
-        live = dict(tag_name="nightly", draft=False, prerelease=True, target_commitish=sha, assets=assets)
-        return {
-            f"{self.repo}/git/ref/tags/nightly": {"object": {"sha": sha}},
-            f"{self.repo}/releases/tags/nightly": live,
-            runs: {"workflow_runs": [run]},
-            self.jobs_url: {"jobs": [publish]} if publish_result else None,
-        }
-
-    def test_live_assets_do_not_qualify_a_failed_nightly_for_a_skip(self):
-        sha = "abc1234"
-        for run, publish in (("failure", "failure"), ("failure", "success"), ("success", "skipped"), ("success", None)):
-            with self.subTest(run=run, publish=publish):
-                routes = self.live_nightly(sha, run, publish, event="schedule")
-                res = self.run_script(routes, sha, "nightly", "--published")
-                self.assertEqual(res.returncode, 0, res.stderr)
-                self.assertEqual(res.stdout.strip(), "false")
-
-    def test_published_only_when_the_live_nightly_holds_every_asset_of_this_commit(self):
-        sha = "abc1234"
-        routes = self.live_nightly(sha)
-        live = routes[f"{self.repo}/releases/tags/nightly"]
-        assets = live["assets"]
-        for tag, release in (
-            (sha, None), ("older", live), (sha, dict(live, target_commitish="older")),
-            (sha, dict(live, assets=assets[1:])), (sha, dict(live, assets=[dict(assets[0], label="old"), *assets[1:]])),
-            (sha, live),
-        ):
-            with self.subTest(tag=tag, release=release):
-                routes["repos/dev-marzahn/gloriana/git/ref/tags/nightly"] = {"object": {"sha": tag}}
-                routes["repos/dev-marzahn/gloriana/releases/tags/nightly"] = release
-                res = self.run_script(routes, sha, "nightly", "--published")
-                self.assertEqual(res.returncode, 0, res.stderr)
-                self.assertEqual(res.stdout.strip(), "true" if tag == sha and release is live else "false")
-
-
-class XmlReportHelperTests(unittest.TestCase):
-    def test_shared_helper_collects_items_flags_unreadable_and_writes_fallback(self):
-        if str(SCRIPTS_DIR) not in sys.path:
-            sys.path.insert(0, str(SCRIPTS_DIR))
-        import xml_report
-
-        class Item(NamedTuple):
-            key: str
-
-        def extract(xml_root: ET.Element, _root: Path):
-            for node in xml_root.iter("entry"):
-                yield Item(key=node.attrib["name"])
-
-        spec = xml_report.ReportSpec(
-            glob_pattern="**/report-*.xml",
-            extract=extract,
-            format_item=lambda item: f"`{item.key}`",
-            item_singular="item",
-            item_plural="items",
-            unreadable_label="custom XML",
-            fallback_heading="Nothing parsed",
-            fallback_body="Check the log.",
-        )
-
-        with tempfile.TemporaryDirectory() as tmp:
-            root = Path(tmp)
-            (root / "report-b.xml").write_text('<entries><entry name="beta"/></entries>', encoding="utf-8")
-            (root / "report-a.xml").write_text("<entries><broken", encoding="utf-8")
-            items, unreadable = xml_report.collect_items(root, spec)
-            self.assertEqual(items, [Item(key="beta")])
-            self.assertEqual(unreadable, ["report-a.xml"])
-
-            summary = root / "summary.md"
-            xml_report.write_summary(summary, items, unreadable, spec)
-            text = summary.read_text(encoding="utf-8")
-            self.assertIn("### 1 item", text)
-            self.assertIn("- `beta`", text)
-            self.assertIn("### 1 unreadable custom XML report", text)
-            self.assertIn("- `report-a.xml`", text)
-
-            fallback_summary = root / "fallback.md"
-            xml_report.write_summary(fallback_summary, [], [], spec)
-            fallback_text = fallback_summary.read_text(encoding="utf-8")
-            self.assertIn("### Nothing parsed", fallback_text)
-            self.assertIn("Check the log.", fallback_text)
-
-
-class JunitReportScriptTests(unittest.TestCase):
-    def test_failures_report_separates_unreadable_xml_from_failing_testcases(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            root = Path(tmp)
-            results = root / "sharedLogic" / "build" / "test-results" / "jvmTest"
-            results.mkdir(parents=True)
-            (results / "TEST-suite.xml").write_text(
-                "<testsuite>"
-                '<testcase classname="pkg.A" name="passes"/>'
-                '<testcase classname="pkg.A" name="fails"><failure message="boom"/></testcase>'
-                '<testcase classname="pkg.B" name="errors"><error message="err"/></testcase>'
-                '<testcase classname="pkg.C" name="skips"><skipped/></testcase>'
-                "</testsuite>",
-                encoding="utf-8",
-            )
-            (results / "TEST-corrupt.xml").write_text("<testsuite><broken", encoding="utf-8")
-            summary = root / "summary.md"
-            res = subprocess.run(
-                [
-                    "python3",
-                    str(SCRIPTS_DIR / "junit-report.py"),
-                    "--root",
-                    str(root),
-                    "--summary",
-                    str(summary),
-                ],
-                capture_output=True,
-                text=True,
-                check=False,
-            )
-            self.assertEqual(res.returncode, 0, res.stderr)
-            text = summary.read_text(encoding="utf-8")
-            self.assertIn("### 2 failing tests", text)
-            self.assertIn("- `pkg.A` — `fails`", text)
-            self.assertIn("- `pkg.B` — `errors`", text)
-            self.assertIn("### 1 unreadable XML report", text)
-            self.assertIn("TEST-corrupt.xml", text)
-            self.assertNotIn("unreadable XML report`", text)
-
-
-class LintReportScriptTests(unittest.TestCase):
-    def run_report(self, root: Path, summary: Path) -> subprocess.CompletedProcess:
-        return subprocess.run(
-            [
-                "python3",
-                str(SCRIPTS_DIR / "lint-report.py"),
-                "--root",
-                str(root),
-                "--summary",
-                str(summary),
-            ],
-            capture_output=True,
-            text=True,
-            check=False,
-        )
-
-    def test_lint_report_lists_failing_issues_skips_hints_and_flags_corrupt_xml(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            root = Path(tmp)
-            kmp_reports = root / "sharedUI" / "build" / "reports"
-            kmp_reports.mkdir(parents=True)
-            app_reports = root / "androidApp" / "build" / "reports"
-            app_reports.mkdir(parents=True)
-            corrupt_reports = root / "sharedLogic" / "build" / "reports"
-            corrupt_reports.mkdir(parents=True)
-
-            kmp_source = (
-                root
-                / "sharedUI"
-                / "src"
-                / "commonMain"
-                / "kotlin"
-                / "dev"
-                / "marzahn"
-                / "gloriana"
-                / "ui"
-                / "components"
-                / "Sheets.kt"
-            )
-            app_source = (
-                root
-                / "androidApp"
-                / "src"
-                / "main"
-                / "kotlin"
-                / "dev"
-                / "marzahn"
-                / "gloriana"
-                / "android"
-                / "MainActivity.kt"
-            )
-            (kmp_reports / "lint-results-androidMain.xml").write_text(
-                '<?xml version="1.0" encoding="UTF-8"?>\n'
-                '<issues format="6" by="lint 9.5.1">\n'
-                '    <issue id="AutoboxingStateCreation" severity="Hint"'
-                ' message="Prefer `mutableFloatStateOf` instead of `mutableStateOf`"'
-                ' category="Performance" priority="3"'
-                ' summary="`State&lt;T>` will autobox values assigned to this state."'
-                ' explanation="Use a specialized state type."'
-                ' errorLine1="  var partialOffset by mutableStateOf(initialOffset)"'
-                ' errorLine2="                       ~~~~~~~~~~~~~~">\n'
-                f'        <location file="{kmp_source}" line="107" column="24"/>\n'
-                "    </issue>\n"
-                '    <issue id="MissingOnRenderProcessGone" severity="Warning"'
-                ' message="WebViewClient should implement `onRenderProcessGone`"'
-                ' category="Correctness" priority="5"'
-                ' summary="WebViewClient does not implement onRenderProcessGone"'
-                ' explanation="Handle render process termination."'
-                ' errorLine1="      webView.webViewClient = object : WebViewClient() {"'
-                ' errorLine2="                              ~~~~~~">\n'
-                f'        <location file="{kmp_source}" line="96" column="31"/>\n'
-                "    </issue>\n"
-                "</issues>\n",
-                encoding="utf-8",
-            )
-            (app_reports / "lint-results-debug.xml").write_text(
-                '<?xml version="1.0" encoding="UTF-8"?>\n'
-                '<issues format="6" by="lint 9.5.1">\n'
-                '    <issue id="NewApi" severity="Error"'
-                ' message="Call requires API level 31"'
-                ' category="Correctness" priority="6"'
-                ' summary="Calling new methods on older versions"'
-                ' explanation="Guard calls with SDK_INT."'
-                ' errorLine1="    doApi31Call()"'
-                ' errorLine2="    ~~~~~~~~~~~~~">\n'
-                f'        <location file="{app_source}" line="42" column="5"/>\n'
-                "    </issue>\n"
-                "</issues>\n",
-                encoding="utf-8",
-            )
-            (corrupt_reports / "lint-results-androidMain.xml").write_text(
-                "<issues><broken",
-                encoding="utf-8",
-            )
-            summary = root / "summary.md"
-
-            res = self.run_report(root, summary)
-            self.assertEqual(res.returncode, 0, res.stderr)
-            text = summary.read_text(encoding="utf-8")
-            self.assertIn("### 2 Android lint issues", text)
-            self.assertIn(
-                "`NewApi` (Error) at `androidApp/src/main/kotlin/dev/marzahn/gloriana/android/MainActivity.kt:42`",
-                text,
-            )
-            self.assertIn(
-                "`MissingOnRenderProcessGone` (Warning) at `sharedUI/src/commonMain/kotlin/dev/marzahn/gloriana/ui/components/Sheets.kt:96`",
-                text,
-            )
-            self.assertNotIn("AutoboxingStateCreation", text)
-            self.assertIn("### 1 unreadable lint XML report", text)
-            self.assertIn("sharedLogic/build/reports/lint-results-androidMain.xml", text)
-
-    def test_lint_report_writes_fallback_when_no_xml_issues_exist(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            root = Path(tmp)
-            summary = root / "summary.md"
-
-            res = self.run_report(root, summary)
-            self.assertEqual(res.returncode, 0, res.stderr)
-            text = summary.read_text(encoding="utf-8")
-            self.assertIn("### Android lint failed", text)
-
 
 class CreateDmgRunResult(NamedTuple):
     process: subprocess.CompletedProcess
@@ -487,6 +230,47 @@ class CreateDmgScriptTests(unittest.TestCase):
         self.assertEqual(run.sleeps, ["5", "5", "5", "5"])
         self.assertIsNone(run.dmg_content)
         self.assertIn("hdiutil: create failed - Resource busy", run.process.stderr)
+
+
+class DeviceTestWorkflowTests(unittest.TestCase):
+    def test_nightly_and_release_device_test_task_aggregates_all_instrumented_modules(self):
+        workflows_dir = REPO_ROOT / ".github" / "workflows"
+        tasks = {}
+        for name in ("nightly.yml", "release.yml"):
+            text = (workflows_dir / name).read_text(encoding="utf-8")
+            match = re.search(r"^\s*device-test-task:\s*(\S+)\s*$", text, re.MULTILINE)
+            self.assertIsNotNone(match, f"{name} must set device-test-task")
+            tasks[name] = match.group(1)
+
+        self.assertEqual(tasks["nightly.yml"], tasks["release.yml"])
+        task_name = tasks["nightly.yml"]
+        self.assertNotIn(" ", task_name)
+
+        root_build = (REPO_ROOT / "build.gradle.kts").read_text(encoding="utf-8")
+        task_block = re.search(
+            rf'tasks\.register\("{re.escape(task_name)}"\)\s*\{{(?P<body>.*?)\n\}}',
+            root_build,
+            re.DOTALL,
+        )
+        self.assertIsNotNone(
+            task_block,
+            f"build.gradle.kts must register aggregate task {task_name!r}",
+        )
+        body = task_block.group("body")
+
+        instrumented_modules = sorted(
+            path.parent.parent.name
+            for pattern in ("*/src/androidTest", "*/src/androidDeviceTest")
+            for path in REPO_ROOT.glob(pattern)
+            if path.is_dir()
+        )
+        self.assertGreaterEqual(len(instrumented_modules), 3)
+        for module in instrumented_modules:
+            self.assertRegex(
+                body,
+                rf'":{re.escape(module)}:(connected|androidConnected)[A-Za-z]*"',
+                f"{task_name} in build.gradle.kts must depend on :{module}'s device test task",
+            )
 
 
 if __name__ == "__main__":

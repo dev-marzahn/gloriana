@@ -47,13 +47,8 @@ jobs:
     with:
       channel: release
 
-  heavy-test:
-    needs: [verify]
-    if: github.event_name == 'push'
-    uses: ./.github/workflows/heavy-test.yml
-
   package:
-    needs: [heavy-test]
+    needs: [verify]
     if: github.event_name == 'push'
     permissions:
       contents: read
@@ -67,13 +62,18 @@ jobs:
       ANDROID_RELEASE_KEY_ALIAS: ${{ secrets.ANDROID_RELEASE_KEY_ALIAS }}
       ANDROID_RELEASE_KEY_PASSWORD: ${{ secrets.ANDROID_RELEASE_KEY_PASSWORD }}
 
-  lint-and-publish:
+  release:
     needs: [package]
     if: github.event_name == 'push'
     permissions:
+      actions: read
       contents: write
-    uses: dev-marzahn/conventions/.github/workflows/release.yml@100.0.0
+    uses: dev-marzahn/conventions/.github/workflows/release.yml@100.1.1
     with:
+      heavy-test-task: heavyTest
       lint-task: lint
+      device-test-task: deviceTest
+      device-api-levels: '[26, "37.0"]'
+      nightly-workflow: nightly.yml
       java-version: "25.0.5+8"
       assets-artifact: release-assets
