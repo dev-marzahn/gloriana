@@ -79,7 +79,7 @@ fun BusyContent(
   modifier: Modifier = Modifier,
   trailing: (@Composable () -> Unit)? = null,
   spacing: Dp = GlorianaTheme.spacing.s8,
-  indicator: @Composable () -> Unit = { RunningDot() },
+  indicator: @Composable () -> Unit = { RunningDot(color = LocalContentColor.current) },
   content: @Composable () -> Unit,
 ) {
   val reduced = GlorianaTheme.reducedMotion

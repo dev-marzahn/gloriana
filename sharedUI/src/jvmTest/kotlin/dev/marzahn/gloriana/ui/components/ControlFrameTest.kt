@@ -5,11 +5,14 @@ import androidx.compose.foundation.interaction.FocusInteraction
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -20,6 +23,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PixelMap
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -60,10 +64,53 @@ private const val INDICATOR_DESC = "Busy indicator"
 private const val FRAME_MILLIS = 16L
 private const val COLOR_TOLERANCE = 0.03f
 private const val MID_EPSILON = 0.005f
+private const val MIN_INDICATOR_CONTRAST = 3f
+private const val WCAG_LUMINANCE_OFFSET = 0.05f
 private val RingCenterOffset = ElizabethTokens.focusOffset + ElizabethTokens.focusWidth / 2
 
 private fun channelDistance(a: Color, b: Color): Float =
   maxOf(abs(a.red - b.red), abs(a.green - b.green), abs(a.blue - b.blue))
+
+private fun contrastRatio(a: Color, b: Color): Float {
+  val lighter = maxOf(a.luminance(), b.luminance())
+  val darker = minOf(a.luminance(), b.luminance())
+  return (lighter + WCAG_LUMINANCE_OFFSET) / (darker + WCAG_LUMINANCE_OFFSET)
+}
+
+private fun assertTranslucentBlend(container: Color, content: Color, actual: Color, label: String) {
+  assertTrue(
+    channelDistance(actual, container) > MID_EPSILON &&
+      channelDistance(actual, content) > MID_EPSILON,
+    "$label should blend container=$container and content=$content, actual=$actual",
+  )
+  listOf(
+    Triple(container.red, content.red, actual.red),
+    Triple(container.green, content.green, actual.green),
+    Triple(container.blue, content.blue, actual.blue),
+  ).forEach { (from, to, value) ->
+    assertTrue(
+      value in (minOf(from, to) - COLOR_TOLERANCE)..(maxOf(from, to) + COLOR_TOLERANCE),
+      "$label channel out of container..content bounds: container=$container content=$content actual=$actual",
+    )
+  }
+}
+
+private fun PixelMap.sampleRenderedHalo(
+  radialXs: IntRange,
+  centerY: Int,
+  dotPixel: Color,
+  containerPixel: Color,
+  label: String,
+): Color {
+  val dotOuterX = radialXs.takeWhile { channelDistance(this[it, centerY], dotPixel) <= COLOR_TOLERANCE }.last()
+  val haloOuterX = radialXs.last { channelDistance(this[it, centerY], containerPixel) > MID_EPSILON }
+  val haloInnerX = dotOuterX + 1
+  assertTrue(
+    haloOuterX > haloInnerX,
+    "$label should render a halo beyond the dot: dotOuterX=$dotOuterX haloOuterX=$haloOuterX",
+  )
+  return this[(haloInnerX + haloOuterX) / 2, centerY]
+}
 
 private fun PixelMap.atCenter(rect: Rect): Color =
   this[((rect.left + rect.right) / 2).toInt(), ((rect.top + rect.bottom) / 2).toInt()]
@@ -76,6 +123,13 @@ private fun assertColorNear(expected: Color, actual: Color, label: String = "") 
     "$label expected=$expected actual=$actual",
   )
 }
+
+private data class BusySurfaceCase(
+  val name: String,
+  val dark: Boolean,
+  val container: Color,
+  val content: Color,
+)
 
 private data class BusySample(
   val restingControlCenterX: Float,
@@ -477,4 +531,65 @@ class ControlFrameTest {
       "ListRow selection colour snaps under reduced motion",
     )
   }
+
+  @HeavyScreenshot
+  @Test
+  fun `BusyContent default indicator draws in LocalContentColor and contrasts on filled containers`() =
+    runComposeUiTest {
+      val cases = listOf(
+        Triple(false, "light", LightLookColors),
+        Triple(true, "dark", DarkLookColors),
+      ).flatMap { (dark, mode, colors) ->
+        listOf(
+          BusySurfaceCase("$mode-accent", dark, colors.accent, colors.accentFg),
+          BusySurfaceCase("$mode-danger", dark, colors.danger, colors.onDanger),
+          BusySurfaceCase("$mode-inverse", dark, colors.inverse, colors.inverseFg),
+          BusySurfaceCase("$mode-neutral", dark, colors.raised, colors.text),
+        )
+      }
+
+      setContent {
+        Column {
+          cases.forEach { surface ->
+            GlorianaTheme(WidthClass.Compact, dark = surface.dark, reducedMotion = true) {
+              Box(Modifier.background(surface.container).padding(8.dp)) {
+                CompositionLocalProvider(LocalContentColor provides surface.content) {
+                  BusyContent(busy = true, modifier = Modifier.testTag("$CONTROL_TAG-${surface.name}")) {
+                    Box(Modifier.size(40.dp, 16.dp).testTag("$LABEL_TAG-${surface.name}"))
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+
+      waitForIdle()
+      val gapPx = with(density) { ElizabethTokens.space8.toPx() }
+      val containerInsetPx = with(density) { 4.dp.toPx() }.toInt()
+      val pixels = onRoot().captureToImage().toPixelMap()
+      cases.forEach { surface ->
+        val controlBounds = onNodeWithTag("$CONTROL_TAG-${surface.name}").fetchSemanticsNode().boundsInRoot
+        val labelBounds = onNodeWithTag("$LABEL_TAG-${surface.name}").fetchSemanticsNode().boundsInRoot
+        val indicatorLeft = labelBounds.right + gapPx
+        val indicatorCenterX = ((indicatorLeft + controlBounds.right) / 2f).toInt()
+        val dotCenterY = ((controlBounds.top + controlBounds.bottom) / 2f).toInt()
+        val containerPixel = pixels[(controlBounds.left - containerInsetPx).toInt(), dotCenterY]
+        val dotPixel = pixels[indicatorCenterX, dotCenterY]
+        assertColorNear(surface.container, containerPixel, "${surface.name} container")
+        assertColorNear(surface.content, dotPixel, "${surface.name} busy dot")
+        assertTrue(
+          contrastRatio(dotPixel, containerPixel) >= MIN_INDICATOR_CONTRAST,
+          "${surface.name} busy dot should contrast against container: dot=$dotPixel container=$containerPixel",
+        )
+        val haloPixel = pixels.sampleRenderedHalo(
+          radialXs = indicatorCenterX..controlBounds.right.toInt(),
+          centerY = dotCenterY,
+          dotPixel = dotPixel,
+          containerPixel = containerPixel,
+          label = "${surface.name} busy halo",
+        )
+        assertTranslucentBlend(containerPixel, dotPixel, haloPixel, "${surface.name} busy halo")
+      }
+    }
 }

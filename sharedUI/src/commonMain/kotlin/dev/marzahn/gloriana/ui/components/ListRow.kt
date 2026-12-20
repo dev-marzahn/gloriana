@@ -267,11 +267,15 @@ fun RowTile(icon: DrawableResource, density: ListDensity, modifier: Modifier = M
 }
 
 @Composable
-fun RunningDot(modifier: Modifier = Modifier) {
-  val colors = GlorianaTheme.colors
+fun RunningDot(
+  modifier: Modifier = Modifier,
+  color: Color = GlorianaTheme.colors.accent,
+) {
+  val haloAlpha = GlorianaTheme.colors.accentRing.alpha
+  val halo = color.copy(alpha = color.alpha * haloAlpha)
   Box(modifier.size(DotSlot), contentAlignment = Alignment.Center) {
-    Box(Modifier.size(Dot + DotHalo * 2).background(colors.accentRing, GlorianaTheme.shapes.pill))
-    Box(Modifier.size(Dot).background(colors.accent, GlorianaTheme.shapes.pill))
+    Box(Modifier.size(Dot + DotHalo * 2).background(halo, GlorianaTheme.shapes.pill))
+    Box(Modifier.size(Dot).background(color, GlorianaTheme.shapes.pill))
   }
 }
 
