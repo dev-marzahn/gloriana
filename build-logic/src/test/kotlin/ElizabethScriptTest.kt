@@ -119,4 +119,18 @@ class ElizabethScriptTest {
 
     assertNotEquals(0, runScript())
   }
+
+  @Test
+  fun aReleaseTagPinsChecksAndFailsWhenTokensDrift() {
+    givenProject()
+    givenUpstream()
+    git(upstream, "tag", "v100.0.0")
+
+    assertEquals(0, runScript("v100.0.0"))
+    assertEquals("v100.0.0\n", File(project, "build-logic/elizabeth.version").readText())
+    assertEquals(0, runScript())
+
+    write(project, tokensPath, tokens("FAF8F7", "000000"))
+    assertNotEquals(0, runScript())
+  }
 }

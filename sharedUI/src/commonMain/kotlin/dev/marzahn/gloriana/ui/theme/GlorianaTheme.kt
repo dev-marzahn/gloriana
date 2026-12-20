@@ -17,7 +17,7 @@ import androidx.compose.ui.unit.Dp
 @Immutable
 class Look(val tokens: LookTokens, val dark: Boolean, val widthClass: WidthClass, val reducedMotion: Boolean) {
   val set: LookSet = tokens.forMode(dark)
-  val shapes = LookShapes(tokens.baseRadius, tokens.pressedRadii)
+  val shapes = tokens.shapes
   val type = lookType(tokens.fonts, widthClass)
 }
 
@@ -73,6 +73,12 @@ object GlorianaTheme {
 
   val motion: LookMotion
     @Composable @ReadOnlyComposable get() = LocalLook.current.tokens.motion
+
+  val sizes: LookSizes
+    @Composable @ReadOnlyComposable get() = LocalLook.current.tokens.sizes
+
+  val states: LookStates
+    @Composable @ReadOnlyComposable get() = LocalLook.current.tokens.states
 
   val chat: ChatLook
     @Composable @ReadOnlyComposable get() = LocalLook.current.set.chat

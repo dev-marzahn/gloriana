@@ -293,7 +293,7 @@ private fun LookaheadScope.PanelRow(row: PresetRow, owner: PresetGroup?, state: 
   val motion = GlorianaTheme.motion
   val lifted = drag.dragging == row.id
   val lift by animateFloatAsState(if (lifted) 1f else 0f, motion.effects.fast.spec())
-  val elevated = GlorianaTheme.shadows.elevated
+  val elevated = GlorianaTheme.shadows.overlay
   val placement = if (lifted || drag.settling == row.id) {
     Modifier
       .zIndex(1f)

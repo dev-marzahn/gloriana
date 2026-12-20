@@ -13,7 +13,6 @@ data class LookShadow(val elevation: Dp, val color: Color)
 @Immutable
 data class LookShadows(
   val soft: LookShadow,
-  val elevated: LookShadow,
   val overlay: LookShadow,
   val popupElevation: Dp,
 )
