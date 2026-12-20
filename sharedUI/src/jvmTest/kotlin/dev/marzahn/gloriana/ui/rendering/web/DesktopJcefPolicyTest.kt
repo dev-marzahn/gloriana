@@ -534,6 +534,117 @@ class DesktopJcefPolicyTest {
     assertNull(timedOut)
   }
 
+  @Test
+  fun awaitSingleDevToolsResultDispatchesOnceForSlowPromiseAndFailsWithoutRetry() = runTest {
+    val slowFuture = CompletableFuture<String>()
+    var slowAttempts = 0
+    val completer = launch {
+      delay(3.seconds)
+      slowFuture.complete("settled")
+    }
+    val slowResult = awaitSingleDevToolsResult(timeout = 5.seconds) {
+      slowAttempts++
+      slowFuture
+    }
+    completer.join()
+    assertEquals("settled", slowResult)
+    assertEquals(1, slowAttempts)
+
+    var failedAttempts = 0
+    val failedResult = awaitSingleDevToolsResult(timeout = 2.seconds) {
+      failedAttempts++
+      if (failedAttempts == 1) {
+        CompletableFuture.failedFuture(IllegalStateException("boom"))
+      } else {
+        CompletableFuture.completedFuture("recovered")
+      }
+    }
+    assertNull(failedResult)
+    assertEquals(1, failedAttempts)
+  }
+
+  @Test
+  fun awaitTargetPaintReadyAwaitsDelayedAndTransparentPaintsWithOneRequest() = runTest {
+    val handler = DesktopOsrRenderHandler()
+    var delayedRequests = 0
+    val delayedPaint = launch {
+      delay(40.milliseconds)
+      handler.onPaint(null, false, null, solidBgraBuffer(100, 50), 100, 50)
+      delay(40.milliseconds)
+      handler.onPaint(null, false, null, solidBgraBuffer(200, 100), 200, 100)
+    }
+    val delayedReady = awaitTargetPaintReady(
+      renderHandler = handler,
+      logicalWidth = 200,
+      logicalHeight = 100,
+      density = 1f,
+      timeout = 500.milliseconds,
+    ) {
+      delayedRequests++
+      true
+    }
+    delayedPaint.join()
+    assertTrue(delayedReady)
+    assertEquals(1, delayedRequests)
+
+    val transparentHandler = DesktopOsrRenderHandler()
+    var transparentRequests = 0
+    val transparentReady = awaitTargetPaintReady(
+      renderHandler = transparentHandler,
+      logicalWidth = 200,
+      logicalHeight = 100,
+      density = 1f,
+      timeout = 500.milliseconds,
+    ) {
+      transparentRequests++
+      transparentHandler.onPaint(null, false, null, ByteBuffer.allocate(200 * 100 * 4), 200, 100)
+      true
+    }
+    assertTrue(transparentReady)
+    assertEquals(1, transparentRequests)
+
+    val timeoutHandler = DesktopOsrRenderHandler()
+    var timedOutRequests = 0
+    val timedOut = awaitTargetPaintReady(
+      renderHandler = timeoutHandler,
+      logicalWidth = 200,
+      logicalHeight = 100,
+      density = 1f,
+      timeout = 50.milliseconds,
+    ) {
+      timedOutRequests++
+      timeoutHandler.onPaint(null, false, null, solidBgraBuffer(100, 50), 100, 50)
+      true
+    }
+    assertFalse(timedOut)
+    assertEquals(1, timedOutRequests)
+  }
+
+  @Test
+  fun awaitTargetPaintReadyMatchesOsrViewportWhenDensityIsBelowOne() = runTest {
+    val handler = DesktopOsrRenderHandler()
+    val logicalWidth = 400
+    val logicalHeight = 125
+    val density = 0.8f
+    var requests = 0
+    val ready = awaitTargetPaintReady(
+      renderHandler = handler,
+      logicalWidth = logicalWidth,
+      logicalHeight = logicalHeight,
+      density = density,
+      timeout = 100.milliseconds,
+    ) {
+      requests++
+      handler.configureViewport(logicalWidth, logicalHeight, density)
+      val paintedWidth = (logicalWidth * handler.getDeviceScaleFactor(null)).toInt()
+      val paintedHeight = (logicalHeight * handler.getDeviceScaleFactor(null)).toInt()
+      handler.onPaint(null, false, null, solidBgraBuffer(paintedWidth, paintedHeight), paintedWidth, paintedHeight)
+      true
+    }
+    assertTrue(ready)
+    assertEquals(1, requests)
+  }
+
   private fun solidBgraBuffer(width: Int, height: Int): ByteBuffer =
     ByteBuffer.wrap(ByteArray(width * height * 4) { index -> if (index % 4 == 3) 0xFF.toByte() else 0x40.toByte() })
 }

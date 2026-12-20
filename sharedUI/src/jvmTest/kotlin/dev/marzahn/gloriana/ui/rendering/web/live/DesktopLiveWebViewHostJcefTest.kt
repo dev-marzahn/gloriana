@@ -58,7 +58,7 @@ import dev.marzahn.gloriana.ui.rendering.web.SectionMove
 import dev.marzahn.gloriana.ui.rendering.web.SectionMoveAnchor
 import dev.marzahn.gloriana.ui.rendering.web.WebRendererPool
 import dev.marzahn.gloriana.ui.rendering.web.createDesktopWebRenderer
-import dev.marzahn.gloriana.ui.rendering.web.evaluateString
+import dev.marzahn.gloriana.ui.rendering.web.evalStringOnce
 import dev.marzahn.gloriana.ui.rendering.web.snapshots.JavaScriptPolicy
 import dev.marzahn.gloriana.ui.rendering.web.snapshots.SnapshotCache
 import dev.marzahn.gloriana.ui.rendering.web.snapshots.SnapshotCacheBudget
@@ -72,9 +72,10 @@ import dev.marzahn.gloriana.ui.resources.Res
 import dev.marzahn.gloriana.ui.resources.link_prompt_title
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import dev.marzahn.gloriana.ui.theme.WidthClass
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
-import kotlinx.coroutines.delay
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
@@ -90,13 +91,13 @@ import org.junit.jupiter.api.TestInstance
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
+import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
-import kotlin.time.Duration.Companion.seconds
+import kotlin.time.Duration.Companion.milliseconds
 
-private val DEVTOOLS_TIMEOUT = 5.seconds
 private const val WAIT_TIMEOUT_MS = 15_000L
-private const val SAMPLE_SETTLE_MS = 150L
 private const val SUMMARY_TOP_PROBE = "String(document.querySelector('summary').getBoundingClientRect().top)"
+private const val SCROLLER_TOP_PROBE = "String(document.getElementById('scroller')?.scrollTop ?? 0)"
 private fun sampledAgainstClosedProbe(twins: Boolean) = """
   (() => {
     const still = document.createElement('style');
@@ -185,9 +186,11 @@ class DesktopLiveWebViewHostJcefTest {
 
   private fun trackingLiveHost(
     pool: WebRendererPool<DesktopWebRenderer>,
+    onPressSample: (Deferred<String?>) -> Unit = {},
+    onFramePainted: () -> Unit = {},
     onState: (LiveWebState) -> Unit,
   ): LiveWebViewHost {
-    val delegate = DesktopLiveWebViewHost(pool)
+    val delegate = DesktopLiveWebViewHost(pool, onPressSample, onFramePainted)
     return object : LiveWebViewHost {
       override val isSupported: Boolean = delegate.isSupported
 
@@ -261,7 +264,7 @@ class DesktopLiveWebViewHostJcefTest {
         waitUntil(timeoutMillis = WAIT_TIMEOUT_MS) { liveState is LiveWebState.Active }
         assertEquals(LiveWebState.Active(javaScriptRunning = true), liveState)
         val active = requireNotNull(lastAcquiredRenderer)
-        assertEquals("1", runBlocking { evalString(active, "document.getElementById('bell-count')?.textContent") })
+        assertEquals("1", runBlocking { active.evalStringOnce("document.getElementById('bell-count')?.textContent") })
       } finally {
         coordinator.clear()
         awaitSignal { inUseCount.first { it == 0 } }
@@ -327,7 +330,7 @@ class DesktopLiveWebViewHostJcefTest {
       waitUntil(timeoutMillis = WAIT_TIMEOUT_MS) { liveState is LiveWebState.Active }
       assertEquals(LiveWebState.Active(javaScriptRunning = false), liveState)
       val active = requireNotNull(lastAcquiredRenderer)
-      assertEquals("0", runBlocking { evalString(active, "document.getElementById('bell-count')?.textContent") })
+      assertEquals("0", runBlocking { active.evalStringOnce("document.getElementById('bell-count')?.textContent") })
     } finally {
       coordinator.clear()
       awaitSignal { inUseCount.first { it == 0 } }
@@ -349,7 +352,11 @@ class DesktopLiveWebViewHostJcefTest {
     val cache = SnapshotCache(SnapshotCacheBudget { SnapshotConstants.DESKTOP_CACHE_BUDGET_BYTES })
     val coordinator = LiveWebCoordinator()
     var liveState: LiveWebState? = null
-    val liveHost = trackingLiveHost(blockedGatePool) { liveState = it }
+    val paintedFrames = Channel<Unit>(Channel.CONFLATED)
+    val liveHost = trackingLiveHost(
+      pool = blockedGatePool,
+      onFramePainted = { paintedFrames.trySend(Unit) },
+    ) { liveState = it }
     val promptTitle = runBlocking { getString(Res.string.link_prompt_title) }
 
     setContent {
@@ -401,7 +408,11 @@ class DesktopLiveWebViewHostJcefTest {
     val cache = SnapshotCache(SnapshotCacheBudget { SnapshotConstants.DESKTOP_CACHE_BUDGET_BYTES })
     val coordinator = LiveWebCoordinator()
     var liveState: LiveWebState? = null
-    val liveHost = trackingLiveHost(blockedGatePool) { liveState = it }
+    val paintedFrames = Channel<Unit>(Channel.CONFLATED)
+    val liveHost = trackingLiveHost(
+      pool = blockedGatePool,
+      onFramePainted = { paintedFrames.trySend(Unit) },
+    ) { liveState = it }
 
     setContent {
       GlorianaTheme(WidthClass.Expanded) {
@@ -429,6 +440,7 @@ class DesktopLiveWebViewHostJcefTest {
       waitUntil(timeoutMillis = WAIT_TIMEOUT_MS) { runBlocking { cache.entryCount() } == 1 }
       onNodeWithTag("desktop-live-keys").performClick()
       waitUntil(timeoutMillis = WAIT_TIMEOUT_MS) { liveState is LiveWebState.Active }
+      waitForIdle()
 
       onNodeWithTag("desktop-live-keys").performTouchInput { click(Offset(80f, 20f)) }
       onNodeWithTag("desktop-live-keys").performKeyInput {
@@ -458,7 +470,11 @@ class DesktopLiveWebViewHostJcefTest {
     val cache = SnapshotCache(SnapshotCacheBudget { SnapshotConstants.DESKTOP_CACHE_BUDGET_BYTES })
     val coordinator = LiveWebCoordinator()
     var liveState: LiveWebState? = null
-    val liveHost = trackingLiveHost(blockedGatePool) { liveState = it }
+    val paintedFrames = Channel<Unit>(Channel.CONFLATED)
+    val liveHost = trackingLiveHost(
+      pool = blockedGatePool,
+      onFramePainted = { paintedFrames.trySend(Unit) },
+    ) { liveState = it }
 
     setContent {
       GlorianaTheme(WidthClass.Expanded) {
@@ -483,24 +499,19 @@ class DesktopLiveWebViewHostJcefTest {
       waitUntil(timeoutMillis = WAIT_TIMEOUT_MS) { runBlocking { cache.entryCount() } == 1 }
       onNodeWithTag("desktop-live-scroll").performClick()
       waitUntil(timeoutMillis = WAIT_TIMEOUT_MS) { liveState is LiveWebState.Active }
+      waitForIdle()
 
       val active = requireNotNull(lastAcquiredRenderer)
+      paintedFrames.tryReceive()
       onNodeWithTag("desktop-live-scroll").performTouchInput { click(Offset(80f, 50f)) }
       onNodeWithTag("desktop-live-scroll").performMouseInput {
         moveTo(Offset(80f, 50f))
         scroll(3f)
       }
-      val scrolled = runBlocking {
-        withTimeoutOrNull(WAIT_TIMEOUT_MS) {
-          while (true) {
-            val top = evalString(active, "String(document.getElementById('scroller')?.scrollTop ?? 0)")
-            if ((top?.toDoubleOrNull() ?: 0.0) > 0.0) return@withTimeoutOrNull true
-            delay(50)
-          }
-        }
-      } == true
+      val scrolled = awaitSignal { awaitScrollerMoved(active, paintedFrames) }
       assertTrue(scrolled, "Expected live view wheel scroll to advance #scroller.scrollTop")
     } finally {
+      paintedFrames.close()
       coordinator.clear()
       awaitSignal { inUseCount.first { it == 0 } }
     }
@@ -514,7 +525,11 @@ class DesktopLiveWebViewHostJcefTest {
     val cache = SnapshotCache(SnapshotCacheBudget { SnapshotConstants.DESKTOP_CACHE_BUDGET_BYTES })
     val coordinator = LiveWebCoordinator()
     var liveState: LiveWebState? = null
-    val liveHost = trackingLiveHost(blockedGatePool) { liveState = it }
+    val paintedFrames = Channel<Unit>(Channel.CONFLATED)
+    val liveHost = trackingLiveHost(
+      pool = blockedGatePool,
+      onFramePainted = { paintedFrames.trySend(Unit) },
+    ) { liveState = it }
     lateinit var listState: LazyListState
 
     setContent {
@@ -550,6 +565,7 @@ class DesktopLiveWebViewHostJcefTest {
       waitUntil(timeoutMillis = WAIT_TIMEOUT_MS) { runBlocking { cache.entryCount() } == 1 }
       onNodeWithTag("desktop-live-static").performClick()
       waitUntil(timeoutMillis = WAIT_TIMEOUT_MS) { liveState is LiveWebState.Active }
+      waitForIdle()
 
       onNodeWithTag("desktop-live-static").performMouseInput {
         moveTo(Offset(80f, 50f))
@@ -605,7 +621,7 @@ class DesktopLiveWebViewHostJcefTest {
 
   private fun assertSampledClosedPage(css: String, twins: Boolean = false) {
     var measured = ""
-    checkSection(css) { live -> measured = requireNotNull(evalString(live, sampledAgainstClosedProbe(twins))) }
+    checkSection(css) { live -> measured = requireNotNull(live.evalStringOnce(sampledAgainstClosedProbe(twins))) }
     val (sampled, closedPage) = measured.split('|').map(String::toFloat)
     assertEquals(closedPage, sampled, absoluteTolerance = 1f, message = measured)
     assertTrue(closedPage > 0f, measured)
@@ -615,7 +631,7 @@ class DesktopLiveWebViewHostJcefTest {
   fun `the page's extent is the document's own height when it is shorter than the viewport`() {
     var measured = ""
     checkSection(".s{color:inherit;}") { live ->
-      measured = requireNotNull(evalString(live, EXTENT_BELOW_THE_VIEWPORT_PROBE))
+      measured = requireNotNull(live.evalStringOnce(EXTENT_BELOW_THE_VIEWPORT_PROBE))
     }
     val (extent, bottom, viewport) = measured.split('|').map(String::toFloat)
     assertEquals(bottom, extent, absoluteTolerance = 1f, message = measured)
@@ -626,7 +642,7 @@ class DesktopLiveWebViewHostJcefTest {
   fun `a page that lost the tapped section's marker does not read as showing the toggle`() {
     var measured = ""
     checkSection(".s{color:inherit;}") { live ->
-      measured = requireNotNull(evalString(live, SHOWS_TAPPED_WITH_AND_WITHOUT_MARKER_PROBE))
+      measured = requireNotNull(live.evalStringOnce(SHOWS_TAPPED_WITH_AND_WITHOUT_MARKER_PROBE))
     }
     assertEquals("false|true", measured)
   }
@@ -649,7 +665,7 @@ class DesktopLiveWebViewHostJcefTest {
         [CSS.supports('interpolate-size', 'allow-keywords'),
          getComputedStyle(document.querySelector('details'), '::details-content').transitionProperty].join('|')
       """
-      val (sizesKeywords, transitioned) = requireNotNull(evalString(live, probe)).split('|')
+      val (sizesKeywords, transitioned) = requireNotNull(live.evalStringOnce(probe)).split('|')
       assertEquals("true", sizesKeywords)
       assertTrue("block-size" in transitioned && "content-visibility" in transitioned, transitioned)
     }
@@ -675,7 +691,8 @@ class DesktopLiveWebViewHostJcefTest {
     val cache = SnapshotCache(SnapshotCacheBudget { SnapshotConstants.DESKTOP_CACHE_BUDGET_BYTES })
     val coordinator = LiveWebCoordinator()
     val liveState = MutableStateFlow<LiveWebState?>(null)
-    val liveHost = trackingLiveHost(blockedGatePool) { liveState.value = it }
+    val pressSamples = Channel<Deferred<String?>>(Channel.UNLIMITED)
+    val liveHost = trackingLiveHost(blockedGatePool, { pressSamples.trySend(it) }) { liveState.value = it }
     val tag = "desktop-live-details"
 
     setContent {
@@ -707,43 +724,73 @@ class DesktopLiveWebViewHostJcefTest {
       awaitSignal { height.first { it == snapshotHeight } }
       onNodeWithTag("section-page").performSemanticsAction(SemanticsActions.OnClick)
       awaitSignal { liveState.first { it is LiveWebState.Active } }
+      waitForIdle()
       awaitSignal { height.first { it == snapshotHeight } }
       awaitSignal { onLive(requireNotNull(lastAcquiredRenderer)) }
 
-      openSection(tag, clickAboveTheSummaryFirst)
+      openSection(tag, clickAboveTheSummaryFirst, pressSamples)
       val expanded = awaitSignal { height.first { it > snapshotHeight * 3 } }
       if (oversized) assertTrue(expanded < 16_383)
+      waitUntil(timeoutMillis = WAIT_TIMEOUT_MS) { moves.started.all { it.ended } }
 
-      mainClock.autoAdvance = false
-      onNodeWithTag(tag).performTouchInput { down(Offset(40f, 12f)) }
-      awaitSignal { delay(SAMPLE_SETTLE_MS) }
-      onNodeWithTag(tag).performTouchInput { up() }
-      mainClock.autoAdvance = true
+      tapLiveSection(tag, Offset(40f, 12f), pressSamples)
       awaitSignal { height.first { it == snapshotHeight } }
       waitUntil(timeoutMillis = WAIT_TIMEOUT_MS) { moves.started.all { it.ended } }
       moves.closedPx = snapshotHeight
     } finally {
+      pressSamples.close()
       coordinator.clear()
       awaitSignal { inUseCount.first { it == 0 } }
     }
   }
 
-  private fun ComposeUiTest.openSection(tag: String, clickAboveTheSummaryFirst: Boolean) {
+  private fun ComposeUiTest.openSection(
+    tag: String,
+    clickAboveTheSummaryFirst: Boolean,
+    pressSamples: Channel<Deferred<String?>>,
+  ) {
     if (clickAboveTheSummaryFirst) {
       val live = requireNotNull(lastAcquiredRenderer)
-      val summaryTopCss = awaitSignal { evalString(live, SUMMARY_TOP_PROBE) }?.toFloatOrNull()
+      val summaryTopCss = awaitSignal { live.evalStringOnce(SUMMARY_TOP_PROBE) }?.toFloatOrNull()
       assertTrue(summaryTopCss != null && summaryTopCss > 0f, "No room above the summary: $summaryTopCss")
-      onNodeWithTag(tag).performTouchInput { click(Offset(40f, summaryTopCss / 2 * density)) }
+      tapLiveSection(tag, Offset(40f, summaryTopCss / 2 * density.density), pressSamples)
     }
-    onNodeWithTag(tag).performTouchInput { click(Offset(40f, 12f)) }
+    tapLiveSection(tag, Offset(40f, 12f), pressSamples)
   }
+
+  private fun ComposeUiTest.tapLiveSection(
+    tag: String,
+    offset: Offset,
+    pressSamples: Channel<Deferred<String?>>,
+  ) {
+    mainClock.autoAdvance = false
+    onNodeWithTag(tag).performTouchInput { down(offset) }
+    val sample = awaitSignal { pressSamples.receive() }
+    val result = awaitSignal { sample.await() }
+    assertNotNull(result, "Section press sample evaluation failed on $tag at $offset")
+    onNodeWithTag(tag).performTouchInput { up() }
+    mainClock.autoAdvance = true
+  }
+
+  private suspend fun awaitScrollerMoved(
+    renderer: DesktopWebRenderer,
+    paintedFrames: Channel<Unit>,
+  ): Boolean = withTimeoutOrNull(WAIT_TIMEOUT_MS.milliseconds) {
+    var scrollTop = renderer.evalStringOnce(SCROLLER_TOP_PROBE, awaitPromise = false)?.toDoubleOrNull() ?: 0.0
+    while (scrollTop <= 0.0) {
+      paintedFrames.receive()
+      scrollTop = renderer.evalStringOnce(SCROLLER_TOP_PROBE, awaitPromise = false)?.toDoubleOrNull() ?: 0.0
+    }
+    true
+  } == true
 
   private fun <T> ComposeUiTest.awaitSignal(signal: suspend () -> T): T = runBlocking {
     val result = async(Dispatchers.Default) { signal() }
-    waitUntil(timeoutMillis = WAIT_TIMEOUT_MS) { result.isCompleted }
-    result.await()
+    try {
+      waitUntil(timeoutMillis = WAIT_TIMEOUT_MS) { result.isCompleted }
+      result.await()
+    } finally {
+      result.cancel()
+    }
   }
-
-  private suspend fun evalString(renderer: DesktopWebRenderer, expression: String): String? =
-    renderer.evaluateString(expression, timeout = DEVTOOLS_TIMEOUT, awaitPromise = true)
 }

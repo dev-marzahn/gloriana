@@ -37,6 +37,7 @@ import dev.marzahn.gloriana.ui.rendering.web.WebRendererPool
 import dev.marzahn.gloriana.ui.rendering.web.evaluateString
 import dev.marzahn.gloriana.ui.rendering.web.snapshots.SnapshotEnvironment
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
@@ -85,9 +86,13 @@ internal class WheelDeltaAccumulator(
   }
 }
 
-class DesktopLiveWebViewHost(
+class DesktopLiveWebViewHost internal constructor(
   private val pool: WebRendererPool<DesktopWebRenderer>,
+  private val onPressSample: (Deferred<String?>) -> Unit,
+  private val onFramePainted: () -> Unit = {},
 ) : LiveWebViewHost {
+  constructor(pool: WebRendererPool<DesktopWebRenderer>) : this(pool, onPressSample = {}, onFramePainted = {})
+
   override val isSupported: Boolean = true
 
   @Composable
@@ -99,9 +104,11 @@ class DesktopLiveWebViewHost(
     modifier: Modifier,
   ) {
     val focusRequester = remember { FocusRequester() }
-    val session = remember(request) { DesktopLiveSession() }
+    val session = remember(request) { DesktopLiveSession(onFramePainted = onFramePainted) }
     val activeRenderer = session.renderer
-    val taps = request.rememberSectionTaps(activeRenderer, TapTargeting.UnderThePointer) { evaluateString(it) }
+    val taps = request.rememberSectionTaps(activeRenderer, TapTargeting.UnderThePointer) { script ->
+      evaluateString(script)
+    }
     val heldKeys = remember(activeRenderer) { HeldKeys<AwtKeyEvent> { activeRenderer?.browser?.sendKeyEvent(it) } }
     val frame = session.frame
     val pageHeightPx = frame?.height ?: liveHeightPx(initialHeightPx, request.environment.widthPx)
@@ -137,7 +144,14 @@ class DesktopLiveWebViewHost(
         .onFocusChanged { state -> activeRenderer?.browser?.setFocus(state.isFocused) }
         .onKeyEvent { event -> forwardDesktopKeyEvent(activeRenderer, event, taps, heldKeys) }
         .focusable()
-        .desktopLivePointerInput(activeRenderer, request.environment.density, focusRequester, taps, onTap),
+        .desktopLivePointerInput(
+          activeRenderer,
+          request.environment.density,
+          focusRequester,
+          taps,
+          onTap,
+          onPressSample,
+        ),
     ) {
       frame?.let { current ->
         Image(
@@ -151,7 +165,10 @@ class DesktopLiveWebViewHost(
   }
 }
 
-internal class DesktopLiveSession(private val clock: TimeSource = TimeSource.Monotonic) {
+internal class DesktopLiveSession(
+  private val clock: TimeSource = TimeSource.Monotonic,
+  private val onFramePainted: () -> Unit = {},
+) {
   private class Drawing(val frame: ImageBitmap?, val settled: Boolean)
 
   private sealed interface LastTap {
@@ -198,8 +215,11 @@ internal class DesktopLiveSession(private val clock: TimeSource = TimeSource.Mon
     }
   }
 
-  fun drawn(shown: ImageBitmap?, resized: Boolean, lastTapShown: Boolean) = synchronized(lock) {
-    drawing = Drawing(shown ?: drawing.frame, settled = !resized && lastTapShown && lastTap is LastTap.Shown)
+  fun drawn(shown: ImageBitmap?, resized: Boolean, lastTapShown: Boolean) {
+    synchronized(lock) {
+      drawing = Drawing(shown ?: drawing.frame, settled = !resized && lastTapShown && lastTap is LastTap.Shown)
+    }
+    if (shown != null) onFramePainted()
   }
 }
 
@@ -382,9 +402,10 @@ private fun Modifier.desktopLivePointerInput(
   focusRequester: FocusRequester,
   taps: SectionTaps?,
   onTap: (SectionTap) -> Unit,
+  onPressSample: (Deferred<String?>) -> Unit,
 ): Modifier {
   if (renderer == null) return this
-  return pointerInput(renderer, density, taps, onTap) {
+  return pointerInput(renderer, density, taps, onTap, onPressSample) {
     var primaryDown = false
     val wheelAccumulator = WheelDeltaAccumulator()
     awaitPointerEventScope {
@@ -393,7 +414,7 @@ private fun Modifier.desktopLivePointerInput(
         val change = event.changes.firstOrNull()
         if (!event.buttons.isSecondaryPressed && change != null) {
           when (event.type) {
-            PointerEventType.Press -> taps?.start(change.position, change.uptimeMillis)
+            PointerEventType.Press -> taps?.start(change.position, change.uptimeMillis)?.let(onPressSample)
             PointerEventType.Release -> taps?.finish(change.position, change.uptimeMillis)?.let(onTap)
             PointerEventType.Move -> taps?.move(change.position)
             else -> taps?.cancel()
