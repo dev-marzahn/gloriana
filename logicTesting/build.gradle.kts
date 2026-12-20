@@ -1,11 +1,12 @@
 plugins {
-  id("gloriana.kotlin-jvm")
+  id("conventions.kotlin-jvm")
   id("gloriana.detekt")
+  id("gloriana.test-jvm")
 }
 
 dependencies {
   api(projects.sharedLogic)
-  api(platform(libs.junit.bom))
-  api(libs.kotlin.test.junit5)
-  implementation(libs.kotlinx.coroutines.core)
+  api(platform(conventions.junit.bom))
+  api(conventions.kotlin.test.junit5)
+  implementation(conventions.kotlinx.coroutines.core)
 }

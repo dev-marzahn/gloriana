@@ -1,7 +1,8 @@
 plugins {
-  id("gloriana.kotlin-jvm")
+  id("conventions.kotlin-jvm")
+  alias(conventions.plugins.kotlin.serialization)
   id("gloriana.detekt")
-  id("gloriana.serialization")
+  id("gloriana.test-jvm")
   application
 }
 
@@ -10,8 +11,8 @@ application {
 }
 
 dependencies {
-  implementation(libs.ktor.server.core)
-  implementation(libs.ktor.server.cio)
-  implementation(libs.kotlinx.serialization.json)
-  testImplementation(libs.ktor.server.test.host)
+  implementation(conventions.ktor.server.core)
+  implementation(conventions.ktor.server.cio)
+  implementation(conventions.kotlinx.serialization.json)
+  testImplementation(conventions.ktor.server.test.host)
 }

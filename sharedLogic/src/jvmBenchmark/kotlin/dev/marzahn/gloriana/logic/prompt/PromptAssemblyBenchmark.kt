@@ -124,7 +124,7 @@ private fun message(index: Int) = ChatMessage(
   role = if (index % 2 == 0) MessageRole.User else MessageRole.Character,
   speakingCharacterId = null,
   hidden = false,
-  shown = Swipe(0, messageText(index), "", SwipeEnd.Complete),
+  shown = Swipe(Uuid.random(), 0, messageText(index), "", SwipeEnd.Complete),
   swipeCount = 1,
   failedNewSwipe = null,
 )

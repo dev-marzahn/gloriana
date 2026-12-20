@@ -1,8 +1,11 @@
 import com.android.build.api.variant.FilterConfiguration
 
 plugins {
+  id("conventions.android-app")
+  alias(conventions.plugins.kotlin.compose)
   id("gloriana.android-app")
   id("gloriana.detekt")
+  id("gloriana.test-jvm")
   id("gloriana.no-http-logging")
 }
 
@@ -54,18 +57,18 @@ tasks.withType<Test>().configureEach {
 
 dependencies {
   implementation(projects.sharedUI)
-  implementation(libs.androidx.activity.compose)
-  implementation(libs.koin.android)
-  implementation(libs.kotlinx.serialization.json)
+  implementation(conventions.androidx.activity.compose)
+  implementation(conventions.koin.android)
+  implementation(conventions.kotlinx.serialization.json)
 
-  testImplementation(libs.koin.test)
-  testImplementation(libs.kotlinx.coroutines.test)
+  testImplementation(conventions.koin.test)
+  testImplementation(conventions.kotlinx.coroutines.test)
 
-  androidTestImplementation(libs.kotlin.test)
-  androidTestImplementation(libs.androidx.test.runner)
-  androidTestImplementation(libs.androidx.test.ext.junit)
+  androidTestImplementation(conventions.kotlin.test)
+  androidTestImplementation(conventions.androidx.test.runner)
+  androidTestImplementation(conventions.androidx.test.ext.junit)
   androidTestImplementation(libs.androidx.test.espresso.core)
-  androidTestImplementation(libs.compose.ui.test.junit4)
-  androidTestImplementation(libs.compose.components.resources)
-  androidTestImplementation(libs.compose.foundation)
+  androidTestImplementation(conventions.compose.ui.test.junit4)
+  androidTestImplementation(conventions.compose.components.resources)
+  androidTestImplementation(conventions.compose.foundation)
 }

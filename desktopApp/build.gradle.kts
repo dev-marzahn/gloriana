@@ -3,9 +3,10 @@ import org.jetbrains.compose.desktop.application.tasks.AbstractJLinkTask
 import org.jetbrains.compose.desktop.application.tasks.AbstractJPackageTask
 
 plugins {
-  id("gloriana.kotlin-jvm")
+  id("conventions.kotlin-jvm")
   id("gloriana.compose")
   id("gloriana.detekt")
+  id("gloriana.test-jvm")
   id("gloriana.no-http-logging")
   id("gloriana.jcef")
 }
@@ -15,16 +16,16 @@ private val jbr = extensions.getByType(typeOf<Provider<JbrLayout>>()).get()
 dependencies {
   implementation(projects.sharedUI)
   implementation(compose.desktop.currentOs)
-  implementation(libs.compose.components.resources)
-  implementation(libs.kotlinx.coroutines.swing)
-  implementation(libs.kotlinx.serialization.json)
-  implementation(libs.java.keyring)
-  implementation(libs.jna)
+  implementation(conventions.compose.components.resources)
+  implementation(conventions.kotlinx.coroutines.swing)
+  implementation(conventions.kotlinx.serialization.json)
+  implementation(conventions.java.keyring)
+  implementation(conventions.jna)
   testImplementation(projects.logicTesting)
-  testImplementation(libs.koin.test)
-  testImplementation(libs.kotlinx.coroutines.test)
-  testImplementation(libs.compose.ui.test)
-  testImplementation(libs.jetbrains.lifecycle.viewmodel.savedstate)
+  testImplementation(conventions.koin.test)
+  testImplementation(conventions.kotlinx.coroutines.test)
+  testImplementation(conventions.compose.ui.test)
+  testImplementation(conventions.jetbrains.lifecycle.viewmodel.savedstate)
 }
 
 compose.desktop {
