@@ -2,10 +2,12 @@ package dev.marzahn.gloriana.ui.rendering.web.snapshots
 
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 
 private const val MAX_REMEMBERED_HEIGHTS = 512
 
@@ -112,7 +114,7 @@ class SnapshotCache(budget: SnapshotCacheBudget) {
 }
 
 internal class InFlightRenders(private val cache: SnapshotCache) {
-  private val mutex = Mutex()
+  internal val mutex = Mutex()
   private val active = mutableMapOf<Pair<SnapshotKey, SnapshotEnvironment>, CompletableDeferred<SnapshotResult>>()
 
   suspend fun getOrRender(
@@ -163,17 +165,29 @@ internal class InFlightRenders(private val cache: SnapshotCache) {
     key: SnapshotKey,
     environment: SnapshotEnvironment,
     render: suspend () -> SnapshotResult,
-  ): SnapshotResult = try {
-    val result = render()
-    if (result is SnapshotResult.Ready) cache.put(key, environment, result.bitmap)
-    deferred.complete(result)
-    result
-  } catch (error: Throwable) {
-    if (error is CancellationException) deferred.cancel(error) else deferred.completeExceptionally(error)
-    throw error
-  } finally {
-    mutex.withLock {
-      if (active[slot] === deferred) active.remove(slot)
+  ): SnapshotResult {
+    var result: SnapshotResult? = null
+    var failure: Throwable? = null
+    try {
+      result = render().also {
+        if (it is SnapshotResult.Ready) cache.put(key, environment, it.bitmap)
+      }
+      return result
+    } catch (error: Throwable) {
+      failure = error
+      throw error
+    } finally {
+      withContext(NonCancellable) {
+        mutex.withLock {
+          if (active[slot] === deferred) active.remove(slot)
+        }
+      }
+      when {
+        result != null -> deferred.complete(result)
+        failure is CancellationException -> deferred.cancel(failure)
+        failure != null -> deferred.completeExceptionally(failure)
+        else -> deferred.cancel()
+      }
     }
   }
 }

@@ -6,9 +6,13 @@ import dev.marzahn.gloriana.ui.rendering.tree.RenderTreeResult
 import dev.marzahn.gloriana.ui.rendering.web.document.WebDocument
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeout
+import kotlin.time.Duration.Companion.seconds
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -175,6 +179,37 @@ class SnapshotCacheTest {
     val result = assertIs<SnapshotResult.Ready>(waiter.await())
     assertEquals(2, renders)
     assertSame(bitmap, result.bitmap)
+  }
+
+  @Test
+  fun `a cancelled owner still removes its in-flight slot when the mutex is contended`() = runTest {
+    val cache = SnapshotCache(maxBytes = 10_000L)
+    val key = SnapshotKey("hash-contended-cancel", charTextColor)
+    val started = CompletableDeferred<Unit>()
+    val gate = CompletableDeferred<Unit>()
+    val bitmap = fakeBitmap(widthPx = 10, heightPx = 10)
+
+    val owner = launch(start = CoroutineStart.UNDISPATCHED) {
+      cache.getOrRender(key, baseEnv) {
+        started.complete(Unit)
+        gate.await()
+        SnapshotResult.Ready(bitmap)
+      }
+    }
+    started.await()
+
+    cache.renders.mutex.lock()
+    owner.cancel()
+    testScheduler.runCurrent()
+    cache.renders.mutex.unlock()
+    owner.join()
+
+    val result = withContext(Dispatchers.Default) {
+      withTimeout(1.seconds) {
+        cache.getOrRender(key, baseEnv) { SnapshotResult.Ready(bitmap) }
+      }
+    }
+    assertSame(bitmap, assertIs<SnapshotResult.Ready>(result).bitmap)
   }
 
   @Test
