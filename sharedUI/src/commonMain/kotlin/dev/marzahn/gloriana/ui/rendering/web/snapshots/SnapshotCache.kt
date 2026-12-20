@@ -14,6 +14,10 @@ private const val MAX_REMEMBERED_HEIGHTS = 512
 class SnapshotCache(budget: SnapshotCacheBudget) {
   constructor(maxBytes: Long) : this(SnapshotCacheBudget { maxBytes })
 
+  internal constructor(budget: SnapshotCacheBudget, inFlightMutex: Mutex) : this(budget) {
+    renders = InFlightRenders(this, inFlightMutex)
+  }
+
   val maxBytes: Long = budget.budgetBytes().also {
     require(it > 0L) { "Snapshot cache budget must be positive" }
   }
@@ -23,7 +27,8 @@ class SnapshotCache(budget: SnapshotCacheBudget) {
   private val lastKnownHeights = LinkedHashMap<String, Int>()
   private var activeEnvironment: SnapshotEnvironment? = null
   private var usedBytesCount: Long = 0L
-  internal val renders = InFlightRenders(this)
+  internal var renders = InFlightRenders(this)
+    private set
 
   fun seenBeforeNow(key: SnapshotKey, environment: SnapshotEnvironment): SnapshotSeenBefore? {
     if (!mutex.tryLock()) return null
@@ -113,8 +118,10 @@ class SnapshotCache(budget: SnapshotCacheBudget) {
   }
 }
 
-internal class InFlightRenders(private val cache: SnapshotCache) {
-  internal val mutex = Mutex()
+internal class InFlightRenders(
+  private val cache: SnapshotCache,
+  private val mutex: Mutex = Mutex(),
+) {
   private val active = mutableMapOf<Pair<SnapshotKey, SnapshotEnvironment>, CompletableDeferred<SnapshotResult>>()
 
   suspend fun getOrRender(
@@ -165,30 +172,29 @@ internal class InFlightRenders(private val cache: SnapshotCache) {
     key: SnapshotKey,
     environment: SnapshotEnvironment,
     render: suspend () -> SnapshotResult,
-  ): SnapshotResult {
-    var result: SnapshotResult? = null
-    var failure: Throwable? = null
-    try {
-      result = render().also {
-        if (it is SnapshotResult.Ready) cache.put(key, environment, it.bitmap)
-      }
-      return result
-    } catch (error: Throwable) {
-      failure = error
-      throw error
-    } finally {
-      withContext(NonCancellable) {
-        mutex.withLock {
-          if (active[slot] === deferred) active.remove(slot)
-        }
-      }
-      when {
-        result != null -> deferred.complete(result)
-        failure is CancellationException -> deferred.cancel(failure)
-        failure != null -> deferred.completeExceptionally(failure)
-        else -> deferred.cancel()
-      }
+  ): SnapshotResult = try {
+    val result = render().also {
+      if (it is SnapshotResult.Ready) cache.put(key, environment, it.bitmap)
     }
+    finishSlot(slot, deferred) { deferred.complete(result) }
+    result
+  } catch (cancelled: CancellationException) {
+    finishSlot(slot, deferred) { deferred.cancel(cancelled) }
+    throw cancelled
+  } catch (error: Throwable) {
+    finishSlot(slot, deferred) { deferred.completeExceptionally(error) }
+    throw error
+  }
+
+  private suspend fun finishSlot(
+    slot: Pair<SnapshotKey, SnapshotEnvironment>,
+    deferred: CompletableDeferred<SnapshotResult>,
+    complete: () -> Unit,
+  ) = withContext(NonCancellable) {
+    mutex.withLock {
+      if (active[slot] === deferred) active.remove(slot)
+    }
+    complete()
   }
 }
 

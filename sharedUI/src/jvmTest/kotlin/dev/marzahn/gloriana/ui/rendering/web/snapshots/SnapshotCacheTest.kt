@@ -9,6 +9,7 @@ import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
@@ -183,7 +184,8 @@ class SnapshotCacheTest {
 
   @Test
   fun `a cancelled owner still removes its in-flight slot when the mutex is contended`() = runTest {
-    val cache = SnapshotCache(maxBytes = 10_000L)
+    val inFlightMutex = Mutex()
+    val cache = SnapshotCache(SnapshotCacheBudget { 10_000L }, inFlightMutex)
     val key = SnapshotKey("hash-contended-cancel", charTextColor)
     val started = CompletableDeferred<Unit>()
     val gate = CompletableDeferred<Unit>()
@@ -198,10 +200,10 @@ class SnapshotCacheTest {
     }
     started.await()
 
-    cache.renders.mutex.lock()
+    inFlightMutex.lock()
     owner.cancel()
     testScheduler.runCurrent()
-    cache.renders.mutex.unlock()
+    inFlightMutex.unlock()
     owner.join()
 
     val result = withContext(Dispatchers.Default) {
