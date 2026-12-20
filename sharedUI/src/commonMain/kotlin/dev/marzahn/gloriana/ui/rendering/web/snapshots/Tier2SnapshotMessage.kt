@@ -30,7 +30,6 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -199,7 +198,8 @@ private fun rememberSnapshotUiState(
   val seen = remember(variant.key, variants) { cache.seenBeforeNow(variant.key, environment) }
   val cached = remember(variant, seen) { seen?.bitmap?.let { SnapshotUiState.Ready(variant, it) } }
   val initial = cached ?: SnapshotUiState.Loading(seen?.lastKnownHeightPx)
-  val shownRef = remember(variants) { arrayOfNulls<SnapshotUiState.Ready>(1) }
+  val shownRef = remember { arrayOfNulls<SnapshotUiState.Ready>(1) }
+  var published by remember { mutableStateOf<SnapshotUiState>(initial) }
   val openGeneration = generation?.takeUnless { it.isCompleted }
   val ticket = remember(variant.key, variants, openGeneration) {
     val previous = shownRef[0]
@@ -209,23 +209,27 @@ private fun rememberSnapshotUiState(
   DisposableEffect(ticket) {
     onDispose { ticket?.cancel() }
   }
-  val state by produceState<SnapshotUiState>(initial, variant.key, variants) {
+  var resolved by remember(variant.key, variants) { mutableStateOf<SnapshotUiState?>(null) }
+  LaunchedEffect(variant.key, variants) {
+    if (published is SnapshotUiState.Loading && (published as SnapshotUiState.Loading).lastKnownHeightPx == null) {
+      published = SnapshotUiState.Loading(cache.lastKnownHeightPx(variant.key.htmlHash, environment))
+    }
+    val previous = published as? SnapshotUiState.Ready
+    resolved = loadSnapshotState(
+      cached, variant, previous, visibleBand.current, variants, environment, renderer, cache,
+    )
+  }
+  LaunchedEffect(variant.key, variants, ticket, resolved) {
+    val ready = resolved ?: return@LaunchedEffect
     try {
-      if (value is SnapshotUiState.Loading && (value as SnapshotUiState.Loading).lastKnownHeightPx == null) {
-        value = SnapshotUiState.Loading(cache.lastKnownHeightPx(variant.key.htmlHash, environment))
-      }
-      val previous = value as? SnapshotUiState.Ready
-      val resolved = loadSnapshotState(
-        cached, variant, previous, visibleBand.current, variants, environment, renderer, cache,
-      )
-      val outcome = ticket?.awaitOrCancel(resolved is SnapshotUiState.Ready) ?: RevealOutcome.Publish
-      if (outcome != RevealOutcome.Superseded) value = resolved
+      val outcome = ticket?.awaitOrCancel(ready is SnapshotUiState.Ready) ?: RevealOutcome.Publish
+      if (outcome != RevealOutcome.Superseded) published = ready
     } finally {
       ticket?.cancel()
     }
   }
-  val immediate = ticket == null && cached?.canShowImmediately(state, variants) == true
-  val shown = if (immediate) cached else state
+  val immediate = ticket == null && cached?.canShowImmediately(published, variants) == true
+  val shown = if (immediate) cached else published
   (shown as? SnapshotUiState.Ready)?.let { shownRef[0] = it }
   return shown
 }
