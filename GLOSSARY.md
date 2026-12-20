@@ -1,6 +1,6 @@
 # Gloriana
 
-A local-first app for roleplay chats with AI models, using the user's own provider keys.
+[Gloriana](README.md) terms for the library, chats and model requests.
 
 ## Language
 
@@ -25,17 +25,17 @@ A description of a Persona that only the user sees, to tell Personas apart.
 _Avoid_: Helper description
 
 **Lorebook**:
-A collection of entries injected into the prompt when their keywords appear in the chat.
+A collection of entries that can add details to the prompt, for example when a keyword appears in the chat.
 _Avoid_: World Info, world book
 
 ## Memory
 
 **Verbatim Window**:
-The most recent messages of a chat, sent to the model word for word.
+The recent part of a chat that the Summary doesn't cover. The prompt draws on individual messages here.
 _Avoid_: History limit, context window
 
 **Snippet**:
-A summary of one batch of messages, or of older Snippets, that have left the Verbatim Window.
+A summary of a batch of messages or of a set of older Snippets.
 _Avoid_: Summary (for one piece), memory entry
 
 **Layer**:
@@ -43,11 +43,14 @@ The depth of a Snippet: Layer 0 summarises messages, each deeper Layer summarise
 _Avoid_: Level, tier
 
 **Summary**:
-The assembled block of all Layers that stands in for every message outside the Verbatim Window.
+A block of Snippets from across Layers that covers older chat history. The model sees it only if the Preset
+includes it in the prompt.
 _Avoid_: Memory, long-term memory
 
 **Stale Snippet**:
-A Snippet whose messages or source Snippets changed after it was written.
+A Snippet whose source messages or Snippets changed, or whose messages the user recalled.
+
+## Chats
 
 **Swipe**:
 An alternative message at the same point in a chat, sibling to the one shown.
@@ -58,12 +61,10 @@ A new, independent chat that starts as a copy of an existing chat up to a chosen
 _Avoid_: Branch, copy, clone
 
 **Hidden Message**:
-A message kept in the chat but left out of every prompt and Snippet.
+A message the user keeps in the chat but excludes from prompt history and from the input to new Snippets.
 _Avoid_: Ghosted message, excluded message
 
-**Connection**:
-A saved way to reach a model: its API format, base URL, key, model and sampler settings.
-_Avoid_: API, provider, endpoint
+## Prompts
 
 **Preset**:
 An ordered set of prompt entries that decides how a prompt is assembled.
@@ -71,13 +72,19 @@ _Avoid_: Prompt template, jailbreak
 
 **Group**:
 A named header among a Preset's entries that organises the list only: it sends nothing, and an entry belongs to
-the nearest group above it. Not a group chat (a chat with several Characters), which is a different thing.
+the nearest Group above it, if any.
 _Avoid_: Folder, section, group header
 
 **Wrapper prompt**:
 A Preset's text that wraps one piece of the prompt, such as the Persona's description or the scenario, or stands
 in for a step like Impersonate or Continue.
 _Avoid_: Utility prompt, format string
+
+## Connections
+
+**Connection**:
+A saved way to reach a model: its API format, base URL, model, sampler settings and optional key.
+_Avoid_: API, provider, endpoint
 
 **Connection template**:
 A starting point for a new Connection that fills in its API format and base URL for a known host.
@@ -88,17 +95,15 @@ The words the user sets to protect the stored keys where the device has no keych
 _Avoid_: Password, master password
 
 **Start over**:
-Erasing every stored key and header value and making new key protection, when the saved keys can no longer be
-opened; the user then enters each key again.
-_Avoid_: Reset (which is for a forgotten Passphrase), wipe
+The recovery option when the keychain can't unlock saved secrets. It erases Connection keys and header values
+and signs the user out of JanitorAI.
+_Avoid_: Reset (for Passphrase recovery), wipe
+
+## Library organisation
 
 **Tag**:
-A label that any Character, Persona, Lorebook or preset can carry many of, used for filtering.
+One of the labels a user can give a Character, Persona, Lorebook or Preset to filter the library.
 
 **Folder**:
-A nestable container that holds each item in exactly one place, used for browsing.
-_Avoid_: Category, Group (a Group is a header among a Preset's entries)
-
-**Side Chat**:
-An out-of-character conversation beside a chat whose messages never enter that chat's prompt or Summary.
-_Avoid_: OOC chat
+A container for one kind of library item. Folders can nest, and an item can belong to at most one Folder.
+_Avoid_: Category, Group

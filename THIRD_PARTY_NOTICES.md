@@ -1,47 +1,74 @@
 # Third-party notices
 
-Gloriana bundles these works. Their full licence texts ship with the app in
-`sharedUI/src/commonMain/composeResources/files/licenses/`.
+The filenames below refer to the [licence texts bundled with Gloriana](sharedUI/src/commonMain/composeResources/files/licenses/).
 
-| Work | Version | Licence | Licence text |
+## Fonts and icons
+
+| Work | Licence | Licence text |
+| --- | --- | --- |
+| Literata | SIL Open Font License 1.1 | `Literata-OFL.txt` |
+| Inter | SIL Open Font License 1.1 | `Inter-LICENSE.txt` |
+| JetBrains Mono | SIL Open Font License 1.1 | `JetBrainsMono-OFL.txt` |
+| Material Symbols | Apache License 2.0 | `MaterialSymbols-LICENSE.txt` |
+
+## Apache License 2.0
+
+[Apache-2.0.txt](sharedUI/src/commonMain/composeResources/files/licenses/Apache-2.0.txt) covers these libraries:
+
+| Apps | Libraries |
+| --- | --- |
+| Android and desktop | Kotlin standard library, kotlinx.coroutines (including the SLF4J integration), kotlinx.serialization, kotlinx-io, kotlinx-datetime |
+| Android and desktop | Compose Multiplatform, Material 3, AndroidX (including Lifecycle, Navigation 3, Paging, Room and SQLite), Koin, Stately |
+| Android and desktop | Coil, JetBrains Markdown, Fleeksoft IO and Charset |
+| Android and desktop | Ktor, OkHttp, Okio, urlencoder, Gson, kaml, snakeyaml-engine-kmp |
+| Android and desktop | Tink, JSpecify, JetBrains annotations, Error Prone annotations, JSR 305 annotations |
+| Android and desktop | quickjs-kt and EJS |
+| Android | Accompanist Drawable Painter, Guava ListenableFuture, AndroidX Activity and WebKit |
+| Desktop | JNA and JNA Platform, HKDF, Skiko, JetBrains Runtime API, kotlinx-atomicfu |
+
+The bundled SQLite engine is in the [public domain](https://www.sqlite.org/copyright.html).
+
+## Desktop runtimes
+
+The desktop packages include JetBrains Runtime with JCEF. The Linux AppImage also includes the AppImage Type 2 runtime.
+Its [licence file](https://github.com/AppImage/type2-runtime/blob/20251108/LICENSE) gives the MIT terms for the runtime
+and lists separate terms for the libraries linked into it.
+
+## Other library licences
+
+| Library | Licence | Licence text | Apps |
 | --- | --- | --- | --- |
-| [Literata](https://github.com/googlefonts/literata) | 3.103 | SIL Open Font License 1.1 | `Literata-OFL.txt` |
-| [Inter](https://github.com/rsms/inter) | 4.1 | SIL Open Font License 1.1 | `Inter-LICENSE.txt` |
-| [JetBrains Mono](https://github.com/JetBrains/JetBrainsMono) | 2.304 | SIL Open Font License 1.1 | `JetBrainsMono-OFL.txt` |
-| [Material Symbols](https://github.com/google/material-design-icons) | Outlined, weight 400, grade 0 | Apache License 2.0 | `MaterialSymbols-LICENSE.txt` |
+| Protocol Buffers (part of Tink on Android) | BSD 3-Clause | `protobuf-LICENSE.txt` | Android, desktop |
+| Bouncy Castle | Bouncy Castle Licence (MIT) | `BouncyCastle-LICENSE.txt` | Android, desktop |
+| java-keyring | BSD 3-Clause | `java-keyring-LICENSE.txt` | desktop |
+| jkeychain | BSD 2-Clause | `jkeychain-LICENSE.txt` | desktop |
+| secret-service | MIT | `secret-service-LICENSE.txt` | desktop |
+| dbus-java | MIT | `dbus-java-LICENSE.txt` | desktop |
+| SLF4J API | MIT | `slf4j-LICENSE.txt` | Android, desktop |
+| JTokkit | MIT | `jtokkit-LICENSE.txt` | Android, desktop |
+| QuickJS (part of quickjs-kt) | MIT | `QuickJS-LICENSE.txt` | Android, desktop |
+| c-vector (part of quickjs-kt) | MIT | `c-vector-LICENSE.txt` | Android, desktop |
+| winpthreads (part of quickjs-kt on Windows) | MIT and BSD 3-Clause | `winpthreads-LICENSE.txt` | Windows |
+| Ksoup | MIT | [Upstream licence](https://github.com/fleeksoft/ksoup/blob/0.2.6/LICENSE) | Android, desktop |
 
-## Libraries compiled into the apps
+### Ksoup
 
-These libraries, and the ones they bring in, are compiled into the apps. Their licence texts ship in the same
-folder.
+Copyright (c) 2009-2025 Jonathan Hedley <https://jsoup.org/>
 
-| Library | Version | Licence | Licence text | Apps |
-| --- | --- | --- | --- | --- |
-| [Tink](https://github.com/tink-crypto/tink-java) | 1.24.0 | Apache License 2.0 | `Apache-2.0.txt` | Android, desktop |
-| [Protocol Buffers](https://github.com/protocolbuffers/protobuf) (inside Tink on Android) | 4.33.6 | BSD 3-Clause | `protobuf-LICENSE.txt` | Android, desktop |
-| [Gson](https://github.com/google/gson) | 2.13.2 | Apache License 2.0 | `Apache-2.0.txt` | Android, desktop |
-| [Error Prone annotations](https://github.com/google/error-prone) | 2.41.0 | Apache License 2.0 | `Apache-2.0.txt` | Android, desktop |
-| [JSR 305 annotations](https://github.com/findbugsproject/findbugs) | 3.0.2 | Apache License 2.0 | `Apache-2.0.txt` | Android, desktop |
-| [Bouncy Castle](https://www.bouncycastle.org/) | 1.87 | Bouncy Castle Licence (MIT) | `BouncyCastle-LICENSE.txt` | Android, desktop |
-| [java-keyring](https://github.com/javakeyring/java-keyring) | 1.0.4 | BSD 3-Clause | `java-keyring-LICENSE.txt` | desktop |
-| [JNA and JNA Platform](https://github.com/java-native-access/jna) | 5.13.0 | Apache License 2.0 | `Apache-2.0.txt` | desktop |
-| [jkeychain](https://github.com/davidafsilva/jkeychain) | 1.1.0 | BSD 2-Clause | `jkeychain-LICENSE.txt` | desktop |
-| [secret-service](https://github.com/swiesend/secret-service) | 1.8.1 | MIT | `secret-service-LICENSE.txt` | desktop |
-| [HKDF](https://github.com/patrickfav/hkdf) | 1.1.0 | Apache License 2.0 | `Apache-2.0.txt` | desktop |
-| [dbus-java](https://github.com/hypfvieh/dbus-java) | 4.2.1 | MIT | `dbus-java-LICENSE.txt` | desktop |
-| [SLF4J API](https://github.com/qos-ch/slf4j) | 2.0.20 | MIT | `slf4j-LICENSE.txt` | Android, desktop |
-| [Ktor](https://github.com/ktorio/ktor) | 3.6.2 | Apache License 2.0 | `Apache-2.0.txt` | Android, desktop |
-| [OkHttp](https://github.com/square/okhttp) | 5.5.1 | Apache License 2.0 | `Apache-2.0.txt` | Android, desktop |
-| [Okio](https://github.com/square/okio) | 3.18.2 | Apache License 2.0 | `Apache-2.0.txt` | Android, desktop |
-| [kotlinx-io](https://github.com/Kotlin/kotlinx-io) | 0.9.3 | Apache License 2.0 | `Apache-2.0.txt` | Android, desktop |
-| [kotlinx-datetime](https://github.com/Kotlin/kotlinx-datetime) | 0.6.2 | Apache License 2.0 | `Apache-2.0.txt` | Android |
-| [kotlinx-coroutines-slf4j](https://github.com/Kotlin/kotlinx.coroutines) | 1.11.0 | Apache License 2.0 | `Apache-2.0.txt` | Android, desktop |
-| [kaml](https://github.com/charleskorn/kaml) | 0.79.0 | Apache License 2.0 | `Apache-2.0.txt` | Android, desktop |
-| [snakeyaml-engine-kmp](https://github.com/krzema12/snakeyaml-engine-kmp) | 3.1.1 | Apache License 2.0 | `Apache-2.0.txt` | Android, desktop |
-| [urlencoder](https://github.com/ethauvin/urlencoder) | 1.6.0 | Apache License 2.0 | `Apache-2.0.txt` | Android, desktop |
-| [JTokkit](https://github.com/knuddelsgmbh/jtokkit) | 1.1.0 | MIT | `jtokkit-LICENSE.txt` | Android, desktop |
-| [quickjs-kt](https://github.com/dokar3/quickjs-kt) | 1.1.0 | Apache License 2.0 | `Apache-2.0.txt` | Android, desktop |
-| [QuickJS](https://github.com/bellard/quickjs) (inside quickjs-kt) | 2026-06-04, commit `2519774` | MIT | `QuickJS-LICENSE.txt` | Android, desktop |
-| [c-vector](https://github.com/eteran/c-vector) (inside quickjs-kt) | quickjs-kt 1.1.0's copy | MIT | `c-vector-LICENSE.txt` | Android, desktop |
-| [winpthreads](https://github.com/mingw-w64/mingw-w64) (inside quickjs-kt on Windows) | quickjs-kt 1.1.0's copy | MIT and BSD 3-Clause | `winpthreads-LICENSE.txt` | desktop |
-| [EJS](https://github.com/mde/ejs) | 3.1.10 | Apache License 2.0 | `Apache-2.0.txt` | Android, desktop |
+Ksoup port Copyright (c) 2023–2025 FLEEK SOFT
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notices and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED “AS IS”, WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO
+THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT,
+TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
