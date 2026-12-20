@@ -1,3 +1,6 @@
+import org.gradle.api.artifacts.VersionCatalogsExtension
+import org.gradle.api.tasks.testing.Test
+
 plugins {
   id("conventions.kmp-library")
   alias(conventions.plugins.kotlin.serialization)
@@ -68,4 +71,16 @@ kotlin {
       implementation(conventions.kotlinx.serialization.json)
     }
   }
+}
+
+val catalogLibraries = extensions
+  .getByType<VersionCatalogsExtension>()
+  .flatMap { it.libraryAliases }
+  .map { it.replace('.', '-') }
+  .distinct()
+  .sorted()
+  .joinToString(",")
+
+tasks.named<Test>("jvmTest") {
+  systemProperty("gloriana.catalogLibraries", catalogLibraries)
 }

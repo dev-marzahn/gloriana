@@ -7,7 +7,6 @@ import java.nio.file.Files
 import java.nio.file.Path
 import kotlin.io.path.listDirectoryEntries
 import kotlin.io.path.name
-import kotlin.io.path.readLines
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
@@ -16,7 +15,6 @@ import kotlin.test.assertTrue
 class BundledLicencesTest {
   private val commonLicencesDir: Path = Path.of("src/commonMain/composeResources/files/licenses")
   private val jvmLicencesDir: Path = Path.of("src/jvmMain/composeResources/files/licenses")
-  private val versionCatalog: Path = Path.of("../gradle/libs.versions.toml")
 
   @Test
   fun commonMainAndJvmMainLicencesAreDisjointAndPackagedWithoutBlanks() {
@@ -38,14 +36,14 @@ class BundledLicencesTest {
 
   @Test
   fun everyShippedCatalogLibraryMapsToBundledLicenceTexts() {
-    val catalogAliases = parseCatalogLibraryAliases()
+    val catalogAliases = readCatalogLibraryAliases()
     val knownAliases = SHIPPED_LIBRARY_LICENCES.keys + TEST_OR_BUILD_ONLY_LIBRARIES
 
     val unmapped = (catalogAliases - knownAliases).sorted()
     assertEquals(
       emptyList(),
       unmapped,
-      "Unmapped libraries in gradle/libs.versions.toml; bundle their licence text and map them here",
+      "Unmapped libraries in the version catalogs; bundle their licence text and map them here",
     )
 
     val stale = (knownAliases - catalogAliases).sorted()
@@ -82,17 +80,18 @@ class BundledLicencesTest {
       .map(Path::name)
       .toSet()
 
-  private fun parseCatalogLibraryAliases(): Set<String> =
-    versionCatalog.readLines()
-      .asSequence()
+  private fun readCatalogLibraryAliases(): Set<String> {
+    val raw = checkNotNull(System.getProperty(CATALOG_LIBRARIES_PROPERTY)) {
+      "Missing $CATALOG_LIBRARIES_PROPERTY system property; run through Gradle :sharedUI:jvmTest"
+    }
+    return raw.split(',')
       .map(String::trim)
-      .dropWhile { it != "[libraries]" }
-      .drop(1)
-      .takeWhile { !it.startsWith("[") }
-      .filter { it.isNotEmpty() && !it.startsWith("#") }
-      .map { it.substringBefore('=').trim() }
       .filter(String::isNotEmpty)
       .toSet()
+      .also { aliases ->
+        assertTrue(aliases.isNotEmpty(), "$CATALOG_LIBRARIES_PROPERTY must list the catalog library aliases")
+      }
+  }
 
   private fun discoverBundledLicenceFiles(): Set<String> =
     javaClass.classLoader
@@ -135,6 +134,7 @@ class BundledLicencesTest {
   )
 
   private companion object {
+    const val CATALOG_LIBRARIES_PROPERTY = "gloriana.catalogLibraries"
     const val LICENCES_RESOURCE_PREFIX = "composeResources/dev.marzahn.gloriana.ui.resources/files/licenses/"
     const val APACHE_2 = "Apache-2.0.txt"
 
