@@ -9,22 +9,28 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.PixelMap
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
@@ -47,6 +53,10 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 private const val CONTROL_TAG = "shared-control"
+private const val LABEL_TAG = "busy-label"
+private const val INDICATOR_TAG = "busy-indicator"
+private const val TRAILING_DESC = "Action icon"
+private const val INDICATOR_DESC = "Busy indicator"
 private const val FRAME_MILLIS = 16L
 private const val COLOR_TOLERANCE = 0.03f
 private const val MID_EPSILON = 0.005f
@@ -55,6 +65,9 @@ private val RingCenterOffset = ElizabethTokens.focusOffset + ElizabethTokens.foc
 private fun channelDistance(a: Color, b: Color): Float =
   maxOf(abs(a.red - b.red), abs(a.green - b.green), abs(a.blue - b.blue))
 
+private fun PixelMap.atCenter(rect: Rect): Color =
+  this[((rect.left + rect.right) / 2).toInt(), ((rect.top + rect.bottom) / 2).toInt()]
+
 private fun assertColorNear(expected: Color, actual: Color, label: String = "") {
   assertTrue(
     abs(expected.red - actual.red) <= COLOR_TOLERANCE &&
@@ -62,6 +75,103 @@ private fun assertColorNear(expected: Color, actual: Color, label: String = "") 
       abs(expected.blue - actual.blue) <= COLOR_TOLERANCE,
     "$label expected=$expected actual=$actual",
   )
+}
+
+private data class BusySample(
+  val restingControlCenterX: Float,
+  val restingWidth: Float,
+  val midWidth: Float,
+  val settledWidth: Float,
+  val restingLabelCenterX: Float,
+  val midLabelCenterX: Float,
+  val settledLabelCenterX: Float,
+  val settledLabelRight: Float,
+  val settledIndicatorLeft: Float,
+  val restingLabel: Color,
+  val restingSlot: Color,
+  val midLabel: Color,
+  val midSlot: Color,
+  val settledLabel: Color,
+  val settledSlot: Color,
+)
+
+@Composable
+private fun BusyContentFixture(busy: Boolean, reducedMotion: Boolean, hasTrailing: Boolean) {
+  GlorianaTheme(WidthClass.Compact, dark = false, reducedMotion = reducedMotion) {
+    val colors = GlorianaTheme.colors
+    val trailing: (@Composable () -> Unit)? = if (hasTrailing) {
+      { Box(Modifier.size(18.dp).semantics { contentDescription = TRAILING_DESC }.background(colors.danger)) }
+    } else {
+      null
+    }
+    Box(Modifier.background(colors.canvas).padding(16.dp)) {
+      BusyContent(
+        busy = busy,
+        modifier = Modifier.testTag(CONTROL_TAG),
+        trailing = trailing,
+        indicator = {
+          Box(
+            Modifier
+              .size(14.dp)
+              .testTag(INDICATOR_TAG)
+              .semantics { contentDescription = INDICATOR_DESC }
+              .background(colors.accent),
+          )
+        },
+      ) {
+        Box(Modifier.size(40.dp, 16.dp).testTag(LABEL_TAG).background(colors.text))
+      }
+    }
+  }
+}
+
+@OptIn(ExperimentalTestApi::class)
+private fun sampleBusyContent(reducedMotion: Boolean, hasTrailing: Boolean): BusySample {
+  lateinit var result: BusySample
+  runComposeUiTest {
+    mainClock.autoAdvance = false
+    var busy by mutableStateOf(false)
+    setContent { BusyContentFixture(busy, reducedMotion, hasTrailing) }
+    mainClock.advanceTimeBy(FRAME_MILLIS)
+    val restingControl = onNodeWithTag(CONTROL_TAG).fetchSemanticsNode().boundsInRoot
+    val restingLabel = onNodeWithTag(LABEL_TAG).fetchSemanticsNode().boundsInRoot
+    if (hasTrailing) onNodeWithContentDescription(TRAILING_DESC).assertExists()
+    onNodeWithContentDescription(INDICATOR_DESC).assertDoesNotExist()
+    val restingPixels = onRoot().captureToImage().toPixelMap()
+
+    busy = true
+    repeat(3) { mainClock.advanceTimeBy(FRAME_MILLIS) }
+    val midWidth = onNodeWithTag(CONTROL_TAG).fetchSemanticsNode().boundsInRoot.width
+    val midLabel = onNodeWithTag(LABEL_TAG).fetchSemanticsNode().boundsInRoot
+    val midPixels = onRoot().captureToImage().toPixelMap()
+
+    mainClock.advanceTimeBy(1_000L)
+    val settledWidth = onNodeWithTag(CONTROL_TAG).fetchSemanticsNode().boundsInRoot.width
+    val settledLabel = onNodeWithTag(LABEL_TAG).fetchSemanticsNode().boundsInRoot
+    val settledIndicator = onNodeWithTag(INDICATOR_TAG).fetchSemanticsNode().boundsInRoot
+    onNodeWithContentDescription(TRAILING_DESC).assertDoesNotExist()
+    onNodeWithContentDescription(INDICATOR_DESC).assertExists()
+    val settledPixels = onRoot().captureToImage().toPixelMap()
+
+    result = BusySample(
+      restingControlCenterX = restingControl.center.x,
+      restingWidth = restingControl.width,
+      midWidth = midWidth,
+      settledWidth = settledWidth,
+      restingLabelCenterX = restingLabel.center.x,
+      midLabelCenterX = midLabel.center.x,
+      settledLabelCenterX = settledLabel.center.x,
+      settledLabelRight = settledLabel.right,
+      settledIndicatorLeft = settledIndicator.left,
+      restingLabel = restingPixels.atCenter(restingLabel),
+      restingSlot = restingPixels.atCenter(settledIndicator),
+      midLabel = midPixels.atCenter(midLabel),
+      midSlot = midPixels.atCenter(settledIndicator),
+      settledLabel = settledPixels.atCenter(settledLabel),
+      settledSlot = settledPixels.atCenter(settledIndicator),
+    )
+  }
+  return result
 }
 
 @OptIn(ExperimentalTestApi::class)
@@ -172,6 +282,66 @@ class ControlFrameTest {
     waitForIdle()
     onNodeWithTag(CONTROL_TAG).performClick()
     assertEquals(2, clicks)
+  }
+
+  @HeavyScreenshot
+  @Test
+  fun `BusyContent keeps label visible and cross-fades only the trailing slot on effects fast`() {
+    val animated = sampleBusyContent(reducedMotion = false, hasTrailing = true)
+    assertEquals(animated.restingWidth, animated.midWidth)
+    assertEquals(animated.restingWidth, animated.settledWidth)
+    assertColorNear(LightLookColors.text, animated.restingLabel, "resting label")
+    assertColorNear(LightLookColors.danger, animated.restingSlot, "resting trailing icon")
+    assertColorNear(LightLookColors.text, animated.midLabel, "mid-transition label stays visible")
+    assertTrue(
+      channelDistance(animated.midSlot, LightLookColors.danger) > MID_EPSILON &&
+        channelDistance(animated.midSlot, LightLookColors.accent) > MID_EPSILON,
+      "trailing slot should cross-fade on effects.fast: ${animated.midSlot}",
+    )
+    assertColorNear(LightLookColors.text, animated.settledLabel, "busy label stays visible")
+    assertColorNear(LightLookColors.accent, animated.settledSlot, "busy indicator replaces trailing icon")
+
+    val reduced = sampleBusyContent(reducedMotion = true, hasTrailing = true)
+    assertEquals(reduced.restingWidth, reduced.midWidth)
+    assertColorNear(LightLookColors.text, reduced.midLabel, "reduced-motion label stays visible")
+    assertColorNear(LightLookColors.accent, reduced.midSlot, "reduced-motion trailing slot snaps")
+  }
+
+  @HeavyScreenshot
+  @Test
+  fun `BusyContent centres label at rest without a trailing icon and slides it before the busy indicator`() {
+    val animated = sampleBusyContent(reducedMotion = false, hasTrailing = false)
+    assertEquals(animated.restingWidth, animated.midWidth)
+    assertEquals(animated.restingWidth, animated.settledWidth)
+    assertTrue(
+      abs(animated.restingLabelCenterX - animated.restingControlCenterX) <= 1f,
+      "label without trailing icon should be centred at rest",
+    )
+    assertTrue(
+      animated.midLabelCenterX < animated.restingLabelCenterX &&
+        animated.midLabelCenterX > animated.settledLabelCenterX,
+      "label without trailing icon should slide toward busy position",
+    )
+    assertTrue(
+      animated.settledLabelRight < animated.settledIndicatorLeft,
+      "label without trailing icon should sit before indicator when busy",
+    )
+    assertColorNear(LightLookColors.text, animated.restingLabel, "no-trailing resting label")
+    assertColorNear(LightLookColors.canvas, animated.restingSlot, "no-trailing resting slot empty")
+    assertColorNear(LightLookColors.text, animated.midLabel, "no-trailing mid-transition label visible")
+    assertTrue(
+      channelDistance(animated.midSlot, LightLookColors.canvas) > MID_EPSILON &&
+        channelDistance(animated.midSlot, LightLookColors.accent) > MID_EPSILON,
+      "no-trailing indicator should fade in on effects.fast: ${animated.midSlot}",
+    )
+    assertColorNear(LightLookColors.text, animated.settledLabel, "no-trailing busy label visible")
+    assertColorNear(LightLookColors.accent, animated.settledSlot, "no-trailing busy indicator shown")
+
+    val reduced = sampleBusyContent(reducedMotion = true, hasTrailing = false)
+    assertEquals(reduced.restingWidth, reduced.midWidth)
+    assertEquals(reduced.settledLabelCenterX, reduced.midLabelCenterX)
+    assertColorNear(LightLookColors.text, reduced.midLabel, "no-trailing reduced-motion label visible")
+    assertColorNear(LightLookColors.accent, reduced.midSlot, "no-trailing reduced-motion indicator snaps")
   }
 
   @HeavyUi

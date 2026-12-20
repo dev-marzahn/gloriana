@@ -21,15 +21,19 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.isSpecified
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import dev.marzahn.gloriana.ui.theme.GlorianaIndication
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import dev.marzahn.gloriana.ui.theme.animateControlAlpha
+import kotlin.math.roundToInt
 
 @Composable
 fun Modifier.fadeWhenDisabled(enabled: Boolean): Modifier {
@@ -73,6 +77,8 @@ internal fun Modifier.paddedTarget(
 fun BusyContent(
   busy: Boolean,
   modifier: Modifier = Modifier,
+  trailing: (@Composable () -> Unit)? = null,
+  spacing: Dp = GlorianaTheme.spacing.s8,
   indicator: @Composable () -> Unit = { RunningDot() },
   content: @Composable () -> Unit,
 ) {
@@ -83,15 +89,56 @@ fun BusyContent(
     transitionSpec = { if (reduced) snap() else fadeSpec },
     label = "busy-progress",
   ) { if (it) 1f else 0f }
-  Box(modifier, contentAlignment = Alignment.Center) {
-    Box(Modifier.graphicsLayer { alpha = 1f - progress.value }) { content() }
-    if (transition.currentState || transition.targetState) {
-      Box(Modifier.matchParentSize().graphicsLayer { alpha = progress.value }, contentAlignment = Alignment.Center) {
+  val trailingHidden = transition.currentState && transition.targetState
+  val indicatorHidden = !transition.currentState && !transition.targetState
+  Layout(
+    content = {
+      Box { content() }
+      Box(Modifier.hiddenSemantics(trailingHidden).graphicsLayer { alpha = 1f - progress.value }) {
+        trailing?.invoke()
+      }
+      Box(Modifier.hiddenSemantics(indicatorHidden).graphicsLayer { alpha = progress.value }) {
         indicator()
       }
+    },
+    modifier = modifier,
+  ) { measurables, constraints ->
+    val (labelMeasurable, trailingMeasurable, indicatorMeasurable) = measurables
+    val loose = constraints.copy(minWidth = 0, minHeight = 0)
+    val trailingPlaceable = trailingMeasurable.measure(loose)
+    val indicatorPlaceable = indicatorMeasurable.measure(loose)
+    val slotWidth = maxOf(trailingPlaceable.width, indicatorPlaceable.width)
+    val gapPx = spacing.roundToPx()
+    val labelMaxWidth = if (constraints.hasBoundedWidth) {
+      (constraints.maxWidth - gapPx - slotWidth).coerceAtLeast(0)
+    } else {
+      Constraints.Infinity
+    }
+    val labelPlaceable = labelMeasurable.measure(loose.copy(maxWidth = labelMaxWidth))
+    val rowWidth = labelPlaceable.width + gapPx + slotWidth
+    val width = rowWidth.coerceIn(constraints.minWidth, constraints.maxWidth)
+    val height = maxOf(labelPlaceable.height, trailingPlaceable.height, indicatorPlaceable.height)
+      .coerceIn(constraints.minHeight, constraints.maxHeight)
+    val busyStart = (width - rowWidth) / 2
+    val restStart = if (trailing == null) (width - labelPlaceable.width) / 2 else busyStart
+    val slotStart = busyStart + labelPlaceable.width + gapPx
+    layout(width, height) {
+      val labelX = (restStart + (busyStart - restStart) * progress.value).roundToInt()
+      labelPlaceable.placeRelative(labelX, (height - labelPlaceable.height) / 2)
+      trailingPlaceable.placeRelative(
+        slotStart + (slotWidth - trailingPlaceable.width) / 2,
+        (height - trailingPlaceable.height) / 2,
+      )
+      indicatorPlaceable.placeRelative(
+        slotStart + (slotWidth - indicatorPlaceable.width) / 2,
+        (height - indicatorPlaceable.height) / 2,
+      )
     }
   }
 }
+
+private fun Modifier.hiddenSemantics(hidden: Boolean): Modifier =
+  if (hidden) clearAndSetSemantics {} else this
 
 @Composable
 internal fun ControlFrame(
