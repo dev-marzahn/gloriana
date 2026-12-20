@@ -1,49 +1,50 @@
 # Prompt goldens
 
-Gloriana's prompt assembly follows SillyTavern. The prompt golden tests in `sharedLogic/src/jvmTest` compare
-Gloriana's requests with requests that SillyTavern itself sent for the same setup. This folder holds the script that
-captures those requests.
+Use [PromptGoldenTest](../../sharedLogic/src/jvmTest/kotlin/dev/marzahn/gloriana/logic/generation/PromptGoldenTest.kt)
+to compare Gloriana's requests with the expected requests in each [case folder](../../sharedLogic/src/jvmTest/resources/promptGoldens/).
 
-## Run it
+## Capture requests
+
+From the repository root, pass the names of the cases to capture. Playwright drives SillyTavern's UI and answers
+its model requests with a local stub. Each capture overwrites the case's `golden.json`.
 
 ```sh
-tools/prompt-goldens/capture.sh                  # every case
-tools/prompt-goldens/capture.sh lorebook-budget  # named cases only
+tools/prompt-goldens/capture.sh lorebook-budget
 ```
 
-It needs Docker and nothing else on the host. Each case starts a fresh SillyTavern container and a Playwright
-container, drives SillyTavern's own UI code to build the case, and writes the requests it sends to
-`sharedLogic/src/jvmTest/resources/promptGoldens/<case>/golden.json`. The Playwright container answers those requests
-as a stub host, so nothing leaves the machine. Running it again against the same release rewrites every golden with no
-diff.
+**Keep the Summary goldens out of a refresh.** The Gloriana test reads `summaryEntry` and each step's `snippets`.
+The SillyTavern capture ignores both. With no arguments the runner selects every case, including those with
+Gloriana-specific expectations:
 
-## The pinned release
+```sh
+tools/prompt-goldens/capture.sh
+```
 
-| Image | Version | Digest |
-| --- | --- | --- |
-| `ghcr.io/sillytavern/sillytavern` | 1.19.1 | `sha256:660d1a23c70517fa6d5b9b76f4456ee11f002cd911007d838569e4a771a096bc` |
-| `mcr.microsoft.com/playwright` | v1.55.0-noble | `sha256:b27e719ecbfef153e13fd24e8341736733bf2658b229677eb21ff57ff5d7fb29` |
+## Shared capture runner
 
-The Playwright container installs `playwright@1.55.0` from the npm registry via `tools/sillytavern-capture`. Moving to a
-new SillyTavern release means changing its digest in `tools/sillytavern-capture/compose.yaml` and this table, then
-running the script and reviewing the golden diff.
+For prompt and rendering captures, use a POSIX shell and Docker with Compose. Allow network access for image pulls
+and the npm install in the Playwright container. Run one capture script at a time: the [runner](../sillytavern-capture/run.sh)
+tears down the Compose project and starts fresh SillyTavern and Playwright containers for each item.
+
+Find the image digests in [compose.yaml](../sillytavern-capture/compose.yaml) and the Playwright package version
+in [package.json](../sillytavern-capture/package.json). Review the golden diff after each capture.
 
 ## A case
 
-Each case folder holds a `case.json`. All cases share `promptGoldens/preset.json`, Gloriana's shipped preset with
-the prompts SillyTavern keeps outside a preset written out at Gloriana's defaults.
+Each case folder holds a `case.json`. The cases share [preset.json](../../sharedLogic/src/jvmTest/resources/promptGoldens/preset.json),
+Gloriana's shipped preset with its default Wrapper prompts written out.
 
 | Field | Meaning |
 | --- | --- |
 | `format` | `openai` or `claude`, the chat completion source |
-| `contextTokens`, `replyTokens` | the context size and the reply length, when the case needs them |
-| `characters` | `name`, `description`, `greeting`; the first one is the chat's Character |
-| `chats` | how many chats the first Character has, 1 when left out |
+| `contextTokens`, `replyTokens` | the context size and reply length, when the case needs them |
+| `characters` | `name`, `description`, `greeting` and `exampleMessages`; the first Character owns the chats |
+| `chats` | how many chats to create, 1 when left out |
 | `lorebooks` | `name`, `attach` and `book`, a Lorebook in SillyTavern's file format |
-| `steps` | `send` with `text`, `swipe`, `continue` or `impersonate`, each with an optional `chat` index |
+| `steps` | `action` (`send` with `text`, `swipe`, `continue` or `impersonate`) and an optional `chat` index, default 0 |
 
-`attach` is `global`, `persona`, `character:<name>` or `chat:<index>`. A Character's first Lorebook is its primary
-one; the rest are its additional ones.
+Set `attach` to `global`, `persona`, `character:<name>` or `chat:<index>`. A Character's first Lorebook is its
+primary one; the rest are additional ones.
 
-Every step sends one request. The golden holds one entry per step: the request's `messages` for `openai`, and for
-`claude` its `system` text and messages with their text blocks joined by a blank line.
+Each step sends one request. For `openai`, the capture keeps the request's `messages`. For `claude`, it keeps
+`system` and the messages, joining each message's text blocks with a blank line.

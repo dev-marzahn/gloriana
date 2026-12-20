@@ -1,34 +1,30 @@
 # Import and search fixtures
 
-Deterministic, synthetic fixtures for import and search tests and manual verification.
-All text is generated; no real chat content or personal data is included.
-
-## Committed root
-
-`sharedLogic/src/jvmTest/resources/importSearchFixtures/` holds the committed fixtures and manifests:
-
-- `sillytavern-data/`: a SillyTavern 1.19.1 data directory with `characters/`, `worlds/`, `OpenAI Settings/`,
-  `User Avatars/`, `chats/`, `group chats/`, `groups/`, `themes/`, `settings.json`, `secrets.json`, and `manifest.json`.
-- `tavo-exports/`: per-item exports (Character Card PNG, Lorebook JSON, Preset JSON, Regex JSON, and a synthetic
-  Tavo theme JSON `other-theme.json` carrying `tavoThemeVersion`, `themeName` and `accentHex` to exercise skipping
-  non-library per-item exports alongside SillyTavern's `main_text_color`/`blur_tint_color` theme JSONs) with
-  `manifest.json`.
-- `search-corpus/manifest.json`: declarative specification of 1,010 Character Cards (including CJK names and embedded
-  Lorebooks), 30 Personas, 30 Lorebooks, 208 Chats (with and without Summaries), nested Folders, Tags, favourites, and
-  expected query results.
-- `bulk-500/manifest.json`: specification of the 500-card bulk import zip.
-
-## Generating the full bundle on disk
+From the repository root, generate a bundle of synthetic data for import and search tests.
+**Choose a disposable output directory.** The generator deletes it and everything in it before writing the bundle.
 
 ```sh
 node tools/import-search-fixtures/generate.mjs --out /tmp/gloriana-fixtures
 ```
 
-This writes the SillyTavern data directory, Tavo exports, `search-corpus/characters.zip`,
-`search-corpus/sillytavern-data/`, `search-corpus/chats.json`, `search-corpus/manifest.json`, and
-`bulk-500/bulk-500-characters.zip`.
+The generator copies two directories from [the test resources](../../sharedLogic/src/jvmTest/resources/importSearchFixtures/):
 
-To regenerate the committed SillyTavern and Tavo fixture files under `sharedLogic/src/jvmTest/resources/importSearchFixtures/` (`search-corpus/manifest.json` and `bulk-500/manifest.json` are the committed sources the script reads):
+- `sillytavern-data/`: a SillyTavern data directory with Characters, chats, groups, Lorebooks, Presets, avatars,
+  themes, settings and dummy secrets.
+- `tavo-exports/`: a Character Card PNG, Lorebook, Preset and regex JSON files, plus `other-theme.json` to test
+  skipping a theme during import.
+
+It copies the manifests below and builds the remaining files from them:
+
+| Input | Output beside the manifest |
+| --- | --- |
+| `search-corpus/manifest.json` | `characters.zip`, `sillytavern-data/`, `chats.json` |
+| `bulk-500/manifest.json` | `bulk-500-characters.zip` |
+
+Use `expectedQueries` in the search manifest to check your results.
+
+To rebuild the **checked-in** `sillytavern-data/` and `tavo-exports/` directories from the generator sources,
+run the command below. It deletes and recreates both directories and leaves the search and bulk manifests alone.
 
 ```sh
 node tools/import-search-fixtures/generate.mjs --update-committed

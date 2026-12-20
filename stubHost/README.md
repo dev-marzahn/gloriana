@@ -1,26 +1,26 @@
 # The stub host
 
-A local test host that speaks the three API formats Gloriana's Connections use, so slow, failing and refusing hosts
-can be tried on demand. It records every request it gets. It is a test tool only and never part of an app.
+Use dummy keys and synthetic messages. Anyone who can reach the host can read request headers and bodies at
+[`/record`](#the-record).
 
 ## Running it
 
+From the repository root, choose one command: start on a free port, start on port 8787 with short pauses and a
+named record file, or print the options and defaults.
+
 ```sh
 ./gradlew :stubHost:run
-./gradlew :stubHost:run --args="--port 8787 --record /tmp/record.jsonl --delay-ms 90000"
+./gradlew :stubHost:run --args="--port 8787 --record /tmp/record.jsonl --delay-ms 50 --slow-ms 10"
 ./gradlew :stubHost:run --args="--help"
 ```
 
-It listens on `127.0.0.1` only and prints its address and the record file's path on start. `--help` lists the
-options and their defaults: `--port`, `--record`, `--delay-ms` (the `delay` mode's pause) and `--slow-ms` (the `slow`
-mode's pause). A bad option, or a record file that can't be written, stops it with the reason.
-
-From an Android emulator, the host's `127.0.0.1` is `10.0.2.2`; forward a device's port with
-`adb reverse tcp:8787 tcp:8787`.
+Look for the listening address and record path in the startup output. The host binds to `127.0.0.1`.
+From the Android emulator, use `10.0.2.2` in place of `127.0.0.1`.
 
 ## Base URLs and modes
 
-A Connection's base URL is `http://127.0.0.1:<port>/[<label>/...]<mode>/v1`. The format's own path follows it:
+For a normal reply on port 8787, set the Connection's base URL to `http://127.0.0.1:8787/normal/v1`.
+The client appends the format's path and sends a POST:
 
 | Format | Path | Key |
 | --- | --- | --- |
@@ -28,8 +28,8 @@ A Connection's base URL is `http://127.0.0.1:<port>/[<label>/...]<mode>/v1`. The
 | OpenAI Chat Completions | `{base}/chat/completions` | `Authorization: Bearer` |
 | OpenAI Responses | `{base}/responses` | `Authorization: Bearer` |
 
-The segment before `v1` picks the mode. Any segments before it are a free label, so two Connections in the same mode
-still get their own base URLs and the record tells them apart: `/chat/normal/v1` and `/summary/normal/v1`.
+Change the segment before `v1` to pick a mode. Add a label before the mode to distinguish Connections in the
+record, for example `/chat/normal/v1` and `/summary/normal/v1`. Avoid the [JanitorAI routes](#janitorai-stub).
 
 | Mode | Answers |
 | --- | --- |
@@ -44,70 +44,72 @@ still get their own base URLs and the record tells them apart: `/chat/normal/v1`
 | `length` | a short reply stopped at the token limit: Anthropic `max_tokens`, Chat Completions `length`, Responses `incomplete` with `max_output_tokens` |
 | `cut-off` | streamed: the normal reply's text, then the stream closes without its closing events; whole: the normal reply |
 | `stall` | the normal reply, streamed with a `--delay-ms` pause halfway through its events |
-| `linger` | the normal reply, then the connection stays open for `--delay-ms` after the last event |
+| `linger` | the normal streamed reply with a `--delay-ms` pause after the last event |
 | `bad-type` | the normal reply under a malformed `Content-Type` |
 | `redirect` | 307 to the same path in `normal` mode |
 | `stream-error` | streamed: the normal reply's text, then the format's error in the stream (Anthropic `error`, a Chat Completions `error` chunk with no `[DONE]`, Responses `response.failed`); whole: `500` |
 | `empty-list` | the normal reply; its model list is empty |
 | `no-list` | the normal reply; its model list answers 404 in the format's error shape |
 
-A request body needs `model`, which the reply names again. A reply streams when the body has `"stream": true` and
-comes whole when it is `false`, `null` or missing; any other value is refused. Both carry usage; a streamed Chat
-Completions reply sends its usage chunk only when the body sets `stream_options.include_usage`. A body that isn't such
-a request gets 400 in the format's error shape. A format's path with an unknown mode, or a method other than POST, gets
-404 in that format's error shape; any other path gets 404 with how to call the host.
+Send a JSON object with a `model` string. Set `stream` to `true` for a stream, or omit it for a whole reply
+(`false` and `null` work too). For a usage chunk in a normal Chat Completions stream, set
+`stream_options.include_usage` to `true`.
+
+A missing `model` or invalid `stream` value gives a 400. An unknown mode or wrong method on a generation path
+gives a 404. Both errors use the requested format.
 
 ## The model list
 
-`GET {base}/models` answers with two models, `stub-model-large` and `stub-model-small`. A request that carries
-`anthropic-version` gets an Anthropic model page, any other an OpenAI list:
+Use `GET {base}/models` to list `stub-model-large` and `stub-model-small`. Include the `anthropic-version`
+header for an Anthropic model page or omit it for an OpenAI list.
 
-```json
-{"data":[{"type":"model","id":"stub-model-large","display_name":"Stub Model Large","created_at":"2026-01-01T00:00:00Z"},…],"has_more":false,"first_id":"stub-model-large","last_id":"stub-model-small"}
-{"object":"list","data":[{"id":"stub-model-large","object":"model","created":1767225600,"owned_by":"stub-host"},…]}
-```
-
-`empty-list` lists no models and `no-list` answers 404, as above. A failing mode (`401`, `403`, `429`, `500`,
-`stream-error`, `key-echo`, `key-echo-429`) answers with its failure in that shape, `delay` pauses first, and
-`redirect` redirects. Every other mode lists the two models: `slow`, `stall`, `linger`, `bad-type` and `cut-off` change
-nothing here.
+The list follows the failure, key echo, delay and redirect modes above. `stream-error` gives a 500. Apart from
+`empty-list` and `no-list`, the remaining modes return the normal list.
 
 ## JanitorAI stub
 
-Set `janitor.api.baseUrl` and `janitor.avatar.baseUrl` in `debug/hooks.properties` to `http://127.0.0.1:<port>/janitor/<mode>` (or `http://10.0.2.2:<port>/janitor/<mode>` from an emulator):
+In a debuggable build, set `janitor.api.baseUrl` and `janitor.avatar.baseUrl` in `debug/hooks.properties` under
+the library directory. Use `http://127.0.0.1:8787/janitor/normal` and change the last segment to select a mode:
 
 | Mode | Answers |
 | --- | --- |
-| `normal` | Recorded public list (`list_popular_page1.json`), Following pages 1 and 2 (`list_following_page1.json`, `list_following_page2.json`), card details, hidden-definition probe routes (`POST /hampter/chats`, messages, `GET`, `POST /generateAlpha`, `DELETE`), stub PNG avatars, and `/login` |
-| `following-empty` | Same as `normal`, except `following=true` returns `list_following_empty.json` |
-| `500` | HTTP 500 JSON error |
-| `html-check` | HTTP 403 HTML check page |
-| `401` | HTTP 401 unauthorized JSON error |
+| `normal` | Popular page 1, Following pages 1 and 2, card and script details, chat probes, PNG avatars and sign-in pages |
+| `following-empty` | As above, with an empty Following list |
+| `500` | HTTP 500 JSON error on all routes under this prefix |
+| `html-check` | HTTP 403 HTML check page on all routes under this prefix |
+| `401` | HTTP 401 JSON error on all routes under this prefix |
 
-Root routing: `/login`, `/home`, `/generateAlpha`, `/hampter/...`, and `/bot-avatars/...` are also served directly at the origin root (`http://10.0.2.2:<port>`) in `normal` mode. This is required when driving the in-app sign-in WebView against the stub host, because the sign-in host policy and settled-URL check require the login URL's path to be `/login` at the origin root rather than under a `/janitor/<mode>` prefix.
+On `/hampter/characters`, send `Authorization: Bearer dummy` for `following=true`, `page` above 1 or a `search`
+parameter. Pages beyond the [fixtures](src/main/resources/janitor/) have no results. Chat probes under
+`/hampter/chats` and `/generateAlpha` need a bearer token too.
+
+For the sign-in WebView, use the origin without a prefix so the login path is `/login`. The host serves `/login`,
+`/home`, `/generateAlpha`, `/hampter/...` and `/bot-avatars/...` at the root in `normal` mode.
 
 ## The record
 
-Every request, to any path but `/record`, is one JSON line appended to the record file:
+Each request except `/record` adds a JSON line to the file. `GET /record` serves the same lines as
+`application/x-ndjson`. With the host running on port 8787, send a marker and find it in the record:
 
-```json
-{"receivedAt":"2026-01-01T12:00:00Z","method":"POST","path":"/summary/normal/v1/messages","query":"","headers":{"x-api-key":["MARKER-KEY-1"]},"body":{"model":"…"}}
+```sh
+curl -s -H 'x-api-key: MARKER-1' -d '{"model":"stub-model-small"}' http://127.0.0.1:8787/summary/normal/v1/messages
+curl -s http://127.0.0.1:8787/record | grep MARKER-
 ```
 
-`query` is the text after `?`, empty when there is none. Header names are lower case, each with its list of values.
-`body` is the parsed JSON, the raw text when it isn't JSON, or `null` when empty. `GET /record` serves the same lines
-(`application/x-ndjson`), so a marker string can be searched for with
-`curl -s http://127.0.0.1:<port>/record | grep MARKER-`.
+Look for `receivedAt`, `method`, `path`, `query` (the text after `?` or an empty string), `headers` (lowercase
+names with lists of values) and `body` (parsed JSON, raw text for non-JSON, or `null` for an empty body).
 
 A record file named with `--record` is appended to, never cleared, so it also holds earlier runs' requests. Use a new
 file, or the default temporary one, for a search that must see only this run.
 
 ## In a test
 
-`startStubHost(recordFile)` starts the host in the test's own JVM on a free port and returns its `address`,
-`baseUrl(mode)` and `recorded()`; `close()` stops it.
+Call the suspending [startStubHost](src/main/kotlin/dev/marzahn/gloriana/stubhost/RunningStubHost.kt) with a
+record file path to start the host on a free port in the test JVM. Use the returned host's `baseUrl` or
+`janitorBaseUrl` with a mode name, read the record with `recorded` and stop the host with `close`.
 
-## Tests
+To check the modes, JanitorAI routes, records, model lists and launch options from the repository root:
 
-`./gradlew :stubHost:test` sends every mode through every format, streamed and whole, checks each stream's events in
-order against the format's grammar, and checks the record.
+```sh
+./gradlew :stubHost:test --tests '*EveryModeTest' --tests '*JanitorStubTest' --tests '*RequestRecordTest' --tests '*ModelListTest' --tests '*LaunchOptionsTest'
+```
