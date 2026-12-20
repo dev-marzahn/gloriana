@@ -1,14 +1,35 @@
 package dev.marzahn.gloriana.ui.chats
 
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.ui.graphics.Canvas
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.Paint
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
+import com.fleeksoft.ksoup.Ksoup
+import dev.marzahn.gloriana.ui.rendering.web.snapshots.SnapshotBitmap
+import dev.marzahn.gloriana.ui.rendering.web.snapshots.SnapshotRenderer
+import dev.marzahn.gloriana.ui.rendering.web.snapshots.SnapshotRequest
+import dev.marzahn.gloriana.ui.rendering.web.snapshots.SnapshotResult
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import dev.marzahn.gloriana.ui.theme.WidthClass
+import kotlinx.coroutines.CompletableDeferred
+import org.koin.core.context.startKoin
+import org.koin.core.context.stopKoin
+import org.koin.dsl.module
+import dev.marzahn.gloriana.ui.rendering.web.snapshots.SnapshotCache
+import dev.marzahn.gloriana.ui.rendering.web.live.LiveWebViewHost
+import dev.marzahn.gloriana.ui.rendering.web.live.UnsupportedLiveWebViewHost
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.ExperimentalTestApi
@@ -16,9 +37,11 @@ import androidx.compose.ui.test.v2.runComposeUiTest
 import dev.marzahn.gloriana.logic.rendering.storage.BlockKind
 import dev.marzahn.gloriana.logic.testing.HeavyUi
 import dev.marzahn.gloriana.ui.rendering.blocks.BlockStates
+import dev.marzahn.gloriana.ui.rendering.web.SectionReveal
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 import kotlin.uuid.Uuid
 
@@ -37,7 +60,7 @@ class ShownBlockStatesTest {
   fun `a toggle shows in the next frame before the saved states come back`() = runComposeUiTest {
     val saves = mutableListOf<ChatIntent.SetBlockOpen>()
     lateinit var shown: BlockStates
-    setContent { shown = rememberShownBlockStates(chat, stored(true, 1)) { saves += it } }
+    setContent { shown = rememberShownBlockStates(chat, stored(true, 1)) { saves += it }.visible }
     waitForIdle()
     mainClock.autoAdvance = false
     runOnIdle { shown.toggle(status, defaultOpen = true) }
@@ -52,7 +75,7 @@ class ShownBlockStatesTest {
     var saved by mutableStateOf(stored(true, 1))
     val saves = mutableListOf<ChatIntent.SetBlockOpen>()
     lateinit var shown: BlockStates
-    setContent { shown = rememberShownBlockStates(chat, saved) { saves += it } }
+    setContent { shown = rememberShownBlockStates(chat, saved) { saves += it }.visible }
     runOnIdle { shown.toggle(status, defaultOpen = true) }
     runOnIdle { shown.toggle(status, defaultOpen = true) }
     runOnIdle {
@@ -71,7 +94,7 @@ class ShownBlockStatesTest {
   fun `a rejected reversal restores the last successful write even before its read arrives`() = runComposeUiTest {
     val saves = mutableListOf<ChatIntent.SetBlockOpen>()
     lateinit var shown: BlockStates
-    setContent { shown = rememberShownBlockStates(chat, stored(true, 1)) { saves += it } }
+    setContent { shown = rememberShownBlockStates(chat, stored(true, 1)) { saves += it }.visible }
     runOnIdle { shown.toggle(status, defaultOpen = true) }
     runOnIdle { shown.toggle(status, defaultOpen = true) }
     runOnIdle { saves.first().onSaved(2) }
@@ -108,5 +131,117 @@ class ShownBlockStatesTest {
       top()
     }
     assertTrue(positions.any { it > before && it < positions.last() }, "$before -> $positions")
+  }
+
+  @Test
+  fun `under reduced motion a native block publishes on the same frame as a web snapshot sharing its summary`() =
+    runComposeUiTest {
+      val webOpenRequested = CompletableDeferred<Unit>()
+      val releaseWebOpen = CompletableDeferred<Unit>()
+      var webOpenPublished = false
+      val renderer = object : SnapshotRenderer {
+        override suspend fun render(request: SnapshotRequest): SnapshotResult {
+          val isOpen = Ksoup.parse(request.page.html).select("details[open]").isNotEmpty()
+          if (isOpen) {
+            webOpenRequested.complete(Unit)
+            releaseWebOpen.await()
+            webOpenPublished = true
+          }
+          val w = request.environment.widthPx
+          val image = ImageBitmap(w, 120)
+          val color = if (isOpen) Color.Blue else Color.Red
+          Canvas(image).drawRect(0f, 0f, w.toFloat(), 120f, Paint().apply { this.color = color })
+          return SnapshotResult.Ready(SnapshotBitmap(image, w, 120, 120))
+        }
+      }
+      val cache = SnapshotCache(maxBytes = 10L * 1_024L * 1_024L)
+      stopKoin()
+      startKoin {
+        modules(
+          module {
+            single<SnapshotRenderer> { renderer }
+            single { cache }
+            single<LiveWebViewHost> { UnsupportedLiveWebViewHost }
+          },
+        )
+      }
+      try {
+        fun reply(text: String) = shownMessage(Uuid.random(), false, text, MessageLook.Complete)
+        val webHtml = "<style>.w{display:grid;}</style><div class=\"w\">" +
+          "<details><summary>Status</summary>WebBody</details></div>"
+        val webMessage = reply(webHtml)
+        val nativeMessage = reply("<details><summary>Status</summary>NativeBody</details>")
+        val page = testChatPage(listOf(webMessage, nativeMessage))
+        val actions = BubbleActions({}, {}, {}, {}, {}, {}) { it.onSaved(1L) }
+
+        setContent {
+          CompositionLocalProvider(LocalDensity provides Density(1f)) {
+            GlorianaTheme(WidthClass.of(400.dp), reducedMotion = true) {
+              val rendering = remember { MessageRendering() }
+              ChatMessages(page, MessageWorkUi.Idle, actions, rememberLazyListState(), rendering = rendering)
+            }
+          }
+        }
+        mainClock.autoAdvance = false
+        advanceFramesUntil {
+          onAllNodes(hasContentDescription("Status", substring = true), useUnmergedTree = true)
+            .fetchSemanticsNodes().isNotEmpty()
+        }
+        onNodeWithText("NativeBody").assertDoesNotExist()
+
+        onNodeWithText("Status").performClick()
+        advanceFramesUntil { webOpenRequested.isCompleted }
+        onNodeWithText("NativeBody").assertDoesNotExist()
+
+        releaseWebOpen.complete(Unit)
+        var sawOpen = false
+        repeat(10) {
+          mainClock.advanceTimeByFrame()
+          if (onAllNodes(hasText("NativeBody")).fetchSemanticsNodes().isNotEmpty()) {
+            assertTrue(webOpenPublished)
+            sawOpen = true
+          }
+        }
+        assertTrue(sawOpen)
+      } finally {
+        stopKoin()
+      }
+    }
+
+  @Test
+  fun `under coordinated reveal staged state and generation advance together after SideEffect`() = runComposeUiTest {
+    val reveal = SectionReveal()
+    val observed = mutableListOf<Triple<Boolean, Boolean, SectionReveal.Generation?>>()
+    lateinit var current: ShownBlockStates
+    setContent {
+      current = rememberShownBlockStates(chat, stored(false, 1), reveal) { it.onSaved(2) }
+      observed += Triple(
+        current.visible.isOpen(status, defaultOpen = false),
+        current.staged.isOpen(status, defaultOpen = false),
+        current.generation,
+      )
+    }
+    waitForIdle()
+    observed.clear()
+
+    mainClock.autoAdvance = false
+    runOnIdle { current.visible.toggle(status, defaultOpen = false) }
+    advanceFramesUntil { current.generation != null }
+
+    assertTrue(observed.none { (_, stagedOpen, gen) -> stagedOpen && gen == null }, "$observed")
+    val generation = assertNotNull(current.generation)
+    assertTrue(current.staged.isOpen(status, defaultOpen = false))
+    assertFalse(current.visible.isOpen(status, defaultOpen = false))
+
+    reveal.seal(generation)
+    advanceFramesUntil { current.visible.isOpen(status, defaultOpen = false) }
+  }
+
+  private fun ComposeUiTest.advanceFramesUntil(maxFrames: Int = 20, condition: () -> Boolean) {
+    repeat(maxFrames) {
+      if (condition()) return
+      mainClock.advanceTimeByFrame()
+    }
+    assertTrue(condition())
   }
 }

@@ -11,6 +11,8 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
@@ -45,6 +47,10 @@ import dev.marzahn.gloriana.logic.testing.HeavyUi
 import dev.marzahn.gloriana.ui.chats.MessageBody
 import dev.marzahn.gloriana.ui.rendering.pipeline.MessagePipeline
 import dev.marzahn.gloriana.ui.rendering.pipeline.RenderedMessage
+import dev.marzahn.gloriana.ui.rendering.web.LocalSectionMoveAnchor
+import dev.marzahn.gloriana.ui.rendering.web.SectionMove
+import dev.marzahn.gloriana.ui.rendering.web.SectionMoveAnchor
+import dev.marzahn.gloriana.ui.rendering.web.SectionReveal
 import dev.marzahn.gloriana.ui.rendering.web.live.LiveWebCoordinator
 import dev.marzahn.gloriana.ui.rendering.web.live.UnsupportedLiveWebViewHost
 import dev.marzahn.gloriana.ui.resources.Res
@@ -54,12 +60,14 @@ import dev.marzahn.gloriana.ui.testing.allRenderedTexts
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import dev.marzahn.gloriana.ui.theme.WidthClass
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.runBlocking
 import org.jetbrains.compose.resources.getString
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
+import kotlin.time.Duration.Companion.milliseconds
 
 private const val MESSAGE = "message"
 private const val SNAPSHOT_HEIGHT = 160
@@ -104,12 +112,12 @@ class Tier2SnapshotMessageTest {
     showSections(sections)
     runOnIdle { sections.failsOpen = true }
     onNodeWithContentDescription("Status").performSemanticsAction(SemanticsActions.OnClick)
-    waitUntil(timeoutMillis = 5_000L) { sections.started == 2 }
+    advanceFramesUntil { sections.started == 2 }
     runOnIdle {
       sections.failsOpen = false
       sections.open = false
     }
-    waitUntil(timeoutMillis = 5_000L) { sections.started == 3 && sections.heights.lastOrNull() == 220 }
+    advanceFramesUntil(maxFrames = 60) { sections.started == 3 && sections.heights.lastOrNull() == 220 }
 
     val heights = redraw(sections, attempt = 3) { sections.open = true }
 
@@ -148,13 +156,15 @@ class Tier2SnapshotMessageTest {
       sections.gate = CompletableDeferred()
       toggle()
     }
-    waitUntil(timeoutMillis = 5_000L) { sections.started == attempt + 1 }
-    waitForIdle()
+    advanceFramesUntil { sections.started == attempt + 1 }
     assertTrue(sections.heights.all { it == previous }, "While rendering: ${sections.heights}")
     sections.gate.complete(Unit)
     val target = if (sections.open) 360 else 220
-    waitUntil(timeoutMillis = 5_000L) { sections.heights.lastOrNull() == target }
-    return sections.heights.toList()
+    advanceFramesUntil(maxFrames = 60) { sections.heights.lastOrNull() == target }
+    val recorded = sections.heights.toList()
+    mainClock.advanceTimeBy(1_000L)
+    mainClock.advanceTimeByFrame()
+    return recorded
   }
 
   private fun ComposeUiTest.showSections(sections: SectionRedraws) {
@@ -172,7 +182,8 @@ class Tier2SnapshotMessageTest {
         }
       }
     }
-    waitUntil(timeoutMillis = 5_000L) { sections.heights.lastOrNull() == 220 }
+    mainClock.autoAdvance = false
+    advanceFramesUntil { sections.heights.lastOrNull() == 220 }
   }
 
   @Test
@@ -191,15 +202,15 @@ class Tier2SnapshotMessageTest {
       }
     }
     showPicture(renderer) { open }
-    waitUntil(timeoutMillis = 5_000L) { shownColor() == Color.Red }
+    mainClock.autoAdvance = false
+    advanceFramesUntil { shownColor() == Color.Red }
 
     runOnIdle { open = true }
-    waitUntil(timeoutMillis = 5_000L) { openRequested }
-    waitForIdle()
+    advanceFramesUntil { openRequested }
     assertEquals(Color.Red, shownColor())
 
     opened.complete(Unit)
-    waitUntil(timeoutMillis = 5_000L) { shownColor() == Color.Blue }
+    advanceFramesUntil(maxFrames = 60) { shownColor() == Color.Blue }
   }
 
   @Test
@@ -214,20 +225,197 @@ class Tier2SnapshotMessageTest {
         }
       }
       showPicture(renderer) { open }
-      waitUntil(timeoutMillis = 5_000L) { shownColor() == Color.Red }
-
       mainClock.autoAdvance = false
+      advanceFramesUntil { shownColor() == Color.Red }
+
       runOnIdle { open = true }
       val shown = List(SWAP_FRAMES) {
         mainClock.advanceTimeByFrame()
         shownColor()
       }
-      mainClock.autoAdvance = true
 
       assertTrue(shown.all { it.alpha == 1f && it.green == 0f && it.red + it.blue >= 0.99f }, "$shown")
       assertTrue(shown.any { it.red > 0f && it.blue > 0f }, "$shown")
       assertEquals(Color.Blue, shown.last())
     }
+
+  @Test
+  fun `a section opened from another message grows without exposing the background in the new area`() =
+    runComposeUiTest {
+      var open by mutableStateOf(false)
+      val renderer = object : SnapshotRenderer {
+        override suspend fun render(request: SnapshotRequest): SnapshotResult {
+          val isOpen = Ksoup.parse(request.page.html).select("details[open]").isNotEmpty()
+          val height = if (isOpen) 360 else SNAPSHOT_HEIGHT
+          val color = if (isOpen) Color.Blue else Color.Red
+          return SnapshotResult.Ready(filledSnapshot(request.environment.widthPx, color, height))
+        }
+      }
+      showPicture(renderer) { open }
+      mainClock.autoAdvance = false
+      advanceFramesUntil { shownColor() == Color.Red }
+
+      runOnIdle { open = true }
+      val bottomColors = List(SWAP_FRAMES) {
+        mainClock.advanceTimeByFrame()
+        val pixels = onNodeWithTag(MESSAGE).captureToImage().toPixelMap()
+        pixels[pixels.width / 2, pixels.height - 20]
+      }
+
+      assertTrue(bottomColors.all { it == Color.Red || it == Color.Blue }, "$bottomColors")
+      assertEquals(Color.Blue, bottomColors.last())
+    }
+
+  @Test
+  fun `a shared toggle growing from untiled to tiled keeps the old picture until the bottom tile is ready`() =
+    runComposeUiTest {
+      var open by mutableStateOf(false)
+      val bottomRequested = CompletableDeferred<Unit>()
+      val releaseBottom = CompletableDeferred<Unit>()
+      val renderer = object : SnapshotRenderer {
+        override suspend fun render(request: SnapshotRequest): SnapshotResult {
+          val expanded = Ksoup.parse(request.page.html).select("details[open]").isNotEmpty()
+          if (!expanded) {
+            return SnapshotResult.Ready(filledSnapshot(request.environment.widthPx, Color.Red, height = 400))
+          }
+          if (request.offsetYPx == 4096) {
+            bottomRequested.complete(Unit)
+            releaseBottom.await()
+          }
+          return SnapshotResult.Ready(tiledSnapshot(request.environment.widthPx, request.offsetYPx, Color.Blue))
+        }
+      }
+      val scroll = ScrollState(0)
+      showPicture(renderer, scroll) { open }
+      mainClock.autoAdvance = false
+      advanceFramesUntil { shownColor() == Color.Red }
+
+      runOnIdle { open = true }
+      advanceFramesUntil { bottomRequested.isCompleted }
+      assertEquals(Color.Red, shownColor())
+
+      releaseBottom.complete(Unit)
+      advanceFramesUntil { scroll.maxValue == 5744 }
+      runOnIdle { scroll.dispatchRawDelta(5744f) }
+      advanceFramesUntil { shownColor() == Color.Blue }
+    }
+
+  @Test
+  fun `under reduced motion two messages with different render times swap on the same frame`() = runComposeUiTest {
+    var open by mutableStateOf(false)
+    val slowStarted = CompletableDeferred<Unit>()
+    val releaseSlow = CompletableDeferred<Unit>()
+    val reveal = SectionReveal()
+    showCoordinatedPair(slowStarted, releaseSlow, { reveal }, { open })
+    mainClock.autoAdvance = false
+    advanceFramesUntil { shownColor("fast") == Color.Red && shownColor("slow") == Color.Red }
+
+    val generation = reveal.begin()!!
+    runOnIdle { open = true }
+    mainClock.advanceTimeByFrame()
+    reveal.seal(generation)
+    advanceFramesUntil { slowStarted.isCompleted }
+    assertEquals(Color.Red, shownColor("fast"))
+    assertEquals(Color.Red, shownColor("slow"))
+
+    releaseSlow.complete(Unit)
+    val pairs = List(10) {
+      mainClock.advanceTimeByFrame()
+      shownColor("fast") to shownColor("slow")
+    }
+
+    assertTrue(pairs.all { it == (Color.Red to Color.Red) || it == (Color.Blue to Color.Blue) }, "$pairs")
+    assertEquals(Color.Blue to Color.Blue, pairs.last())
+  }
+
+  @Test
+  fun `under reduced motion a slow snapshot keeps its previous picture on timeout then shows the late render`() =
+    runComposeUiTest {
+      var open by mutableStateOf(false)
+      val slowStarted = CompletableDeferred<Unit>()
+      val releaseSlow = CompletableDeferred<Unit>()
+      lateinit var reveal: SectionReveal
+      showCoordinatedPair(
+        slowStarted,
+        releaseSlow,
+        revealFactory = { scope -> SectionReveal(scope = scope, timeout = 200.milliseconds).also { reveal = it } },
+        open = { open },
+      )
+      mainClock.autoAdvance = false
+      advanceFramesUntil { shownColor("fast") == Color.Red && shownColor("slow") == Color.Red }
+
+      val generation = reveal.begin()!!
+      runOnIdle { open = true }
+      mainClock.advanceTimeByFrame()
+      reveal.seal(generation)
+      advanceFramesUntil { slowStarted.isCompleted }
+
+      mainClock.advanceTimeBy(250L)
+      advanceFramesUntil { shownColor("fast") == Color.Blue }
+      assertEquals(Color.Red, shownColor("slow"))
+
+      releaseSlow.complete(Unit)
+      advanceFramesUntil { shownColor("slow") == Color.Blue }
+    }
+
+  private fun ComposeUiTest.showCoordinatedPair(
+    slowStarted: CompletableDeferred<Unit>,
+    releaseSlow: CompletableDeferred<Unit>,
+    revealFactory: (CoroutineScope) -> SectionReveal,
+    open: () -> Boolean,
+  ) {
+    val fast = renderWeb("$webFixture<p>Fast</p><details><summary>Status</summary>One</details>")
+    val slow = renderWeb("$webFixture<p>Slow</p><details><summary>Status</summary>Two</details>")
+    val renderer = object : SnapshotRenderer {
+      override suspend fun render(request: SnapshotRequest): SnapshotResult {
+        val isOpen = Ksoup.parse(request.page.html).select("details[open]").isNotEmpty()
+        if (isOpen && request.page.html.contains("Slow")) {
+          slowStarted.complete(Unit)
+          releaseSlow.await()
+        }
+        val color = if (isOpen) Color.Blue else Color.Red
+        return SnapshotResult.Ready(filledSnapshot(request.environment.widthPx, color))
+      }
+    }
+    val cache = SnapshotCache(maxBytes = 10L * 1_024L * 1_024L)
+    setContent {
+      val scope = rememberCoroutineScope()
+      val reveal = remember(scope) { revealFactory(scope) }
+      val anchor = remember(reveal) {
+        object : SectionMoveAnchor {
+          override val reveal: SectionReveal = reveal
+          override fun moving(fromPx: Int): SectionMove = SectionMove(fromPx)
+        }
+      }
+      CompositionLocalProvider(LocalDensity provides Density(1f), LocalSectionMoveAnchor provides anchor) {
+        GlorianaTheme(WidthClass.of(400.dp), reducedMotion = true) {
+          val states = BlockStates(mapOf(BlockKind.Html("Status") to open())) { _, _ -> }
+          Column(Modifier.size(320.dp, 400.dp)) {
+            Tier2SnapshotMessage(
+              fast, GlorianaTheme.type.message, GlorianaTheme.colors.text, loadImages = false,
+              modifier = Modifier.testTag("fast"),
+              display = WebTierDisplay(blockStates = states), renderer = renderer, cache = cache,
+              liveCoordinator = LiveWebCoordinator(), liveHost = UnsupportedLiveWebViewHost,
+            )
+            Tier2SnapshotMessage(
+              slow, GlorianaTheme.type.message, GlorianaTheme.colors.text, loadImages = false,
+              modifier = Modifier.testTag("slow"),
+              display = WebTierDisplay(blockStates = states), renderer = renderer, cache = cache,
+              liveCoordinator = LiveWebCoordinator(), liveHost = UnsupportedLiveWebViewHost,
+            )
+          }
+        }
+      }
+    }
+  }
+
+  private fun ComposeUiTest.advanceFramesUntil(maxFrames: Int = 30, condition: () -> Boolean) {
+    repeat(maxFrames) {
+      if (condition()) return
+      mainClock.advanceTimeByFrame()
+    }
+    assertTrue(condition(), "Condition not reached within $maxFrames frames")
+  }
 
   @Test
   fun `a message coming back into view draws its cached picture in its first frame`() = runComposeUiTest {
@@ -256,9 +444,9 @@ class Tier2SnapshotMessageTest {
         }
       }
     }
-    waitUntil(timeoutMillis = 5_000L) { shownColor() == Color.Red }
-
     mainClock.autoAdvance = false
+    advanceFramesUntil { shownColor() == Color.Red }
+
     runOnIdle {
       drawing = false
       shownTimes = 2
@@ -286,15 +474,15 @@ class Tier2SnapshotMessageTest {
     }
     val scroll = ScrollState(0)
     showPicture(renderer, scroll) { open }
-    waitUntil(timeoutMillis = 5_000L) { scroll.maxValue == 5744 }
+    mainClock.autoAdvance = false
+    advanceFramesUntil { scroll.maxValue == 5744 }
     runOnIdle { scroll.dispatchRawDelta(2200f) }
-    waitUntil(timeoutMillis = 5_000L) { shownColor() == Color.Red }
+    advanceFramesUntil { shownColor() == Color.Red }
     runOnIdle { open = true }
-    waitUntil(timeoutMillis = 5_000L) { requested.isCompleted }
-    waitForIdle()
+    advanceFramesUntil { requested.isCompleted }
     assertEquals(Color.Red, shownColor())
     release.complete(Unit)
-    waitUntil(timeoutMillis = 5_000L) { shownColor() == Color.Blue }
+    advanceFramesUntil(maxFrames = 60) { shownColor() == Color.Blue }
   }
 
   @Test
@@ -311,13 +499,14 @@ class Tier2SnapshotMessageTest {
     }
     val scroll = ScrollState(0)
     showPicture(renderer, scroll) { open }
-    waitUntil(timeoutMillis = 5_000L) { scroll.maxValue == 5744 }
+    mainClock.autoAdvance = false
+    advanceFramesUntil { scroll.maxValue == 5744 }
     runOnIdle { scroll.dispatchRawDelta(2200f) }
-    waitUntil(timeoutMillis = 5_000L) { shownColor() == Color.Red }
+    advanceFramesUntil { shownColor() == Color.Red }
 
     runOnIdle { open = true }
 
-    waitUntil(timeoutMillis = 5_000L) {
+    advanceFramesUntil {
       onAllNodes(hasText(errorLine)).fetchSemanticsNodes().isNotEmpty()
     }
     onNodeWithText(errorLine).assertExists()
@@ -350,15 +539,15 @@ class Tier2SnapshotMessageTest {
     }
   }
 
-  private fun ComposeUiTest.shownColor(): Color {
-    val pixels = onNodeWithTag(MESSAGE).captureToImage().toPixelMap()
+  private fun ComposeUiTest.shownColor(tag: String = MESSAGE): Color {
+    val pixels = onNodeWithTag(tag).captureToImage().toPixelMap()
     return pixels[pixels.width / 2, pixels.height / 2]
   }
 
-  private fun filledSnapshot(width: Int, color: Color): SnapshotBitmap {
-    val image = ImageBitmap(width, SNAPSHOT_HEIGHT)
-    Canvas(image).drawRect(0f, 0f, width.toFloat(), SNAPSHOT_HEIGHT.toFloat(), Paint().apply { this.color = color })
-    return SnapshotBitmap(image, width, SNAPSHOT_HEIGHT, SNAPSHOT_HEIGHT)
+  private fun filledSnapshot(width: Int, color: Color, height: Int = SNAPSHOT_HEIGHT): SnapshotBitmap {
+    val image = ImageBitmap(width, height)
+    Canvas(image).drawRect(0f, 0f, width.toFloat(), height.toFloat(), Paint().apply { this.color = color })
+    return SnapshotBitmap(image, width, height, height)
   }
 
   @Test
@@ -391,12 +580,12 @@ class Tier2SnapshotMessageTest {
       }
     }
 
-    waitUntil(timeoutMillis = 5_000L) { renderCalls == 1 }
+    mainClock.autoAdvance = false
+    advanceFramesUntil { renderCalls == 1 }
     assertEquals(emptyList(), allRenderedTexts())
 
     gate.complete(Unit)
-    waitUntil(timeoutMillis = 5_000L) { runBlocking { cache.entryCount() } == 1 }
-    waitForIdle()
+    advanceFramesUntil { runBlocking { cache.entryCount() } == 1 }
     assertEquals(emptyList(), allRenderedTexts())
     assertEquals(1, renderCalls)
   }
@@ -427,8 +616,8 @@ class Tier2SnapshotMessageTest {
       }
     }
 
-    waitUntil(timeoutMillis = 5_000L) { runBlocking { cache.entryCount() } == 1 }
-    waitForIdle()
+    mainClock.autoAdvance = false
+    advanceFramesUntil { runBlocking { cache.entryCount() } == 1 }
     assertEquals(emptyList(), allRenderedTexts())
   }
 
@@ -466,16 +655,17 @@ class Tier2SnapshotMessageTest {
       }
     }
 
-    waitUntil(timeoutMillis = 5_000L) { seenEnvironments.size == 1 }
+    mainClock.autoAdvance = false
+    advanceFramesUntil { seenEnvironments.size == 1 }
 
     dark = true
-    waitUntil(timeoutMillis = 5_000L) { seenEnvironments.size == 2 }
+    advanceFramesUntil { seenEnvironments.size == 2 }
 
     fontScale = 1.3f
-    waitUntil(timeoutMillis = 5_000L) { seenEnvironments.size == 3 }
+    advanceFramesUntil { seenEnvironments.size == 3 }
 
     widthDp = 360.dp
-    waitUntil(timeoutMillis = 5_000L) { seenEnvironments.size == 4 }
+    advanceFramesUntil { seenEnvironments.size == 4 }
 
     assertEquals(false, seenEnvironments[0].theme.dark)
     assertEquals(true, seenEnvironments[1].theme.dark)
@@ -524,8 +714,8 @@ class Tier2SnapshotMessageTest {
       }
     }
 
-    waitUntil(timeoutMillis = 5_000L) { runBlocking { cache.entryCount() } == 2 }
-    waitForIdle()
+    mainClock.autoAdvance = false
+    advanceFramesUntil { runBlocking { cache.entryCount() } == 2 }
     assertEquals(2, renderCalls)
     assertEquals(2, runBlocking { cache.entryCount() })
   }
@@ -554,7 +744,8 @@ class Tier2SnapshotMessageTest {
       }
     }
 
-    waitUntil(timeoutMillis = 5_000L) {
+    mainClock.autoAdvance = false
+    advanceFramesUntil {
       onAllNodes(hasText(errorLine)).fetchSemanticsNodes().isNotEmpty()
     }
     onNodeWithText(webFixture).assertExists()
@@ -582,7 +773,8 @@ class Tier2SnapshotMessageTest {
       }
     }
 
-    waitUntil(timeoutMillis = 5_000L) {
+    mainClock.autoAdvance = false
+    advanceFramesUntil {
       onAllNodes(hasText(webFixture)).fetchSemanticsNodes().isNotEmpty()
     }
     onNodeWithText(webFixture).assertExists()

@@ -254,7 +254,7 @@ private fun MessageText(
   if (message.text.isEmpty() && !streaming) return
   val display = context.page.display
   val semanticsModifier = messageSemanticsModifier(message, current, context.speakerName)
-  val webTierDisplay = WebTierDisplay(javaScript = display.javaScript, blockStates = blockStates)
+  val webTierDisplay = WebTierDisplay(javaScript = display.javaScript, blockStates = context.webBlockStates)
   val selecting = context.work.selection != null
   if (current == null) {
     Box(semanticsModifier) {

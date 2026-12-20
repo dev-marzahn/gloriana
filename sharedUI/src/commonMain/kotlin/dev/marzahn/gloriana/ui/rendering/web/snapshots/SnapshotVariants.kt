@@ -10,9 +10,7 @@ import dev.marzahn.gloriana.ui.rendering.web.document.WebDocument
 import dev.marzahn.gloriana.ui.rendering.web.document.WebPage
 import dev.marzahn.gloriana.ui.rendering.web.live.AsyncLazy
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -42,7 +40,6 @@ internal class SnapshotVariants(
   private val cache: SnapshotCache,
   private val scope: CoroutineScope,
 ) {
-  private val pending = mutableMapOf<SnapshotKey, Deferred<SnapshotResult>>()
   private var tappedTo: Map<String, Boolean>? = null
 
   fun variant(choices: Map<String, Boolean>): SnapshotVariant {
@@ -60,21 +57,12 @@ internal class SnapshotVariants(
 
   fun takeTapped(variant: SnapshotVariant): Boolean = tappedTowards(variant).also { tappedTo = null }
 
-  suspend fun render(variant: SnapshotVariant): SnapshotResult {
-    cache.get(variant.key, environment)?.let { return SnapshotResult.Ready(it) }
-    return pending.getOrPut(variant.key) { scope.async { renderFresh(variant) } }.await()
+  suspend fun render(variant: SnapshotVariant): SnapshotResult = cache.getOrRender(variant.key, environment) {
+    val request = SnapshotRequest(variant.page(), environment, variant.key.javaScriptRequested)
+    renderer.render(request)
   }
 
   fun prefetch(choices: Map<String, Boolean>) {
     scope.launch { render(withContext(Dispatchers.Default) { variant(choices) }) }
-  }
-
-  private suspend fun renderFresh(variant: SnapshotVariant): SnapshotResult = try {
-    val request = SnapshotRequest(variant.page(), environment, variant.key.javaScriptRequested)
-    renderer.render(request).also { result ->
-      if (result is SnapshotResult.Ready) cache.put(variant.key, environment, result.bitmap)
-    }
-  } finally {
-    pending.remove(variant.key)
   }
 }

@@ -24,6 +24,7 @@ import dev.marzahn.gloriana.ui.rendering.web.document.WebPage
 import dev.marzahn.gloriana.ui.rendering.web.snapshots.SnapshotActions
 import dev.marzahn.gloriana.ui.rendering.web.snapshots.SnapshotBitmap
 import dev.marzahn.gloriana.ui.rendering.web.snapshots.SnapshotCache
+import dev.marzahn.gloriana.ui.rendering.web.snapshots.SnapshotConstants
 import dev.marzahn.gloriana.ui.rendering.web.snapshots.SnapshotEnvironment
 import dev.marzahn.gloriana.ui.rendering.web.snapshots.SnapshotKey
 import dev.marzahn.gloriana.ui.rendering.web.snapshots.SnapshotRenderer
@@ -32,6 +33,12 @@ import dev.marzahn.gloriana.ui.rendering.web.snapshots.SnapshotResult
 import dev.marzahn.gloriana.ui.rendering.web.snapshots.SnapshotTile
 import dev.marzahn.gloriana.ui.rendering.web.snapshots.SnapshotVariant
 import dev.marzahn.gloriana.ui.theme.GlorianaTheme
+
+internal data class VisibleBand(
+  val localTopPx: Float,
+  val localBottomPx: Float,
+  val viewportHeightPx: Float,
+)
 
 internal class SnapshotTiles(first: SnapshotBitmap) {
   val slices = TileLayout.slicesFor(first.contentHeightPx)
@@ -42,21 +49,65 @@ internal class SnapshotTiles(first: SnapshotBitmap) {
   }
 
   suspend fun prepare(
-    previous: SnapshotTiles,
+    previousHeightPx: Int,
+    visibleBand: VisibleBand?,
     variant: SnapshotVariant,
     environment: SnapshotEnvironment,
     renderer: SnapshotRenderer,
     cache: SnapshotCache,
   ): Boolean {
     val key = variant.key
-    val visible = previous.loaded.keys.filter { it in slices.indices }
-    if (visible.isEmpty()) return true
-    val range = visible.min()..visible.max()
-    syncActiveTiles(
-      slices, range, key.htmlHash, key.textColorArgb, key.javaScriptRequested, environment,
-      variant::page, renderer, cache, loaded,
-    )
-    return range.all { it in loaded }
+    val targets = requiredSliceRanges(slices, previousHeightPx, visibleBand)
+    if (targets.isEmpty()) return true
+    for (range in targets) {
+      syncActiveTiles(
+        slices, range, key.htmlHash, key.textColorArgb, key.javaScriptRequested, environment,
+        variant::page, renderer, cache, loaded, evictOutside = false,
+      )
+    }
+    return targets.all { range -> range.all { it in loaded } }
+  }
+
+  companion object {
+    fun requiredSliceRanges(
+      slices: List<TileSlice>,
+      previousHeightPx: Int,
+      visibleBand: VisibleBand?,
+    ): List<IntRange> {
+      if (slices.isEmpty()) return emptyList()
+      val nextHeightPx = slices.last().bottomPx.toFloat()
+      return if (visibleBand == null) {
+        val fallback = SnapshotConstants.MAX_SNAPSHOT_HEIGHT_PX.toFloat()
+        val bottomStart = (nextHeightPx - fallback).coerceAtLeast(0f)
+        distinctNonEmpty(
+          TileLayout.activeSliceIndices(slices, 0f, fallback, prefetchPx = 0f),
+          TileLayout.activeSliceIndices(slices, bottomStart, nextHeightPx, prefetchPx = 0f),
+        )
+      } else {
+        val visibleHeight = (visibleBand.localBottomPx - visibleBand.localTopPx)
+          .coerceAtLeast(visibleBand.viewportHeightPx)
+          .coerceAtLeast(1f)
+        val topRange = TileLayout.activeSliceIndices(
+          slices = slices,
+          visibleLocalTopPx = visibleBand.localTopPx.coerceIn(0f, nextHeightPx),
+          visibleLocalBottomPx = (visibleBand.localTopPx + visibleHeight).coerceAtMost(nextHeightPx),
+          prefetchPx = 0f,
+        )
+        val distFromBottom = (previousHeightPx - visibleBand.localBottomPx).coerceAtLeast(0f)
+        val bottomEnd = (nextHeightPx - distFromBottom).coerceIn(0f, nextHeightPx)
+        val bottomStart = (bottomEnd - visibleHeight).coerceAtLeast(0f)
+        val bottomRange = TileLayout.activeSliceIndices(
+          slices = slices,
+          visibleLocalTopPx = bottomStart,
+          visibleLocalBottomPx = bottomEnd,
+          prefetchPx = 0f,
+        )
+        distinctNonEmpty(topRange, bottomRange)
+      }
+    }
+
+    private fun distinctNonEmpty(vararg ranges: IntRange): List<IntRange> =
+      ranges.filterNot { it.isEmpty() }.distinct()
   }
 }
 
@@ -76,24 +127,23 @@ internal fun TiledSnapshotColumn(
   val latestBuildPage by rememberUpdatedState(buildPage)
   val slices = tiles.slices
   val loadedTiles = tiles.loaded
-  var activeRange by remember(tiles) {
-    val ready = loadedTiles.keys
-    mutableStateOf(if (ready.isEmpty()) 0..1 else ready.min()..ready.max())
-  }
+  var activeRange by remember(tiles) { mutableStateOf(IntRange.EMPTY) }
 
   LaunchedEffect(activeRange, htmlHash, textColorArgb, javaScriptRequested, environment) {
-    syncActiveTiles(
-      slices = slices,
-      activeRange = activeRange,
-      htmlHash = htmlHash,
-      textColorArgb = textColorArgb,
-      javaScriptRequested = javaScriptRequested,
-      environment = environment,
-      buildPage = latestBuildPage,
-      renderer = renderer,
-      cache = cache,
-      loadedTiles = loadedTiles,
-    )
+    if (!activeRange.isEmpty()) {
+      syncActiveTiles(
+        slices = slices,
+        activeRange = activeRange,
+        htmlHash = htmlHash,
+        textColorArgb = textColorArgb,
+        javaScriptRequested = javaScriptRequested,
+        environment = environment,
+        buildPage = latestBuildPage,
+        renderer = renderer,
+        cache = cache,
+        loadedTiles = loadedTiles,
+      )
+    }
   }
 
   Column(
@@ -156,8 +206,11 @@ private suspend fun syncActiveTiles(
   renderer: SnapshotRenderer,
   cache: SnapshotCache,
   loadedTiles: MutableMap<Int, SnapshotBitmap>,
+  evictOutside: Boolean = true,
 ) {
-  loadedTiles.keys.toList().filter { it !in activeRange }.forEach { loadedTiles.remove(it) }
+  if (evictOutside) {
+    loadedTiles.keys.toList().filter { it !in activeRange }.forEach { loadedTiles.remove(it) }
+  }
   var builtPage: WebPage? = null
   for (index in activeRange) {
     val slice = slices.getOrNull(index) ?: continue

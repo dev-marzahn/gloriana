@@ -151,10 +151,26 @@ internal class LivePageHeight(
   private var rejectedHeight: Int? = null
   private var lastStep = 0
   private var closing: LiveClose? = null
+  private var pendingSurfaceHeight: Int? = null
 
   private val heldBy: LiveClose? get() = closing?.takeIf { it.holding }
 
-  val surfaceHeight: Int get() = heldBy?.let { maxOf(current, it.openHeightPx) } ?: current
+  val surfaceHeight: Int get() = pendingSurfaceHeight?.let { maxOf(current, it) }
+    ?: heldBy?.let { maxOf(current, it.openHeightPx) }
+    ?: current
+
+  fun prepareSurface(heightPx: Int) {
+    pendingSurfaceHeight = heightPx.coerceIn(1, limit)
+  }
+
+  fun snapTo(heightPx: Int) {
+    pendingSurfaceHeight = null
+    closing = null
+    rejectedHeight = null
+    remainingResizes = MAX_RESIZE_PASSES
+    lastStep = 0
+    current = heightPx.coerceIn(1, limit)
+  }
 
   fun close(closedPagePx: Int, easing: CssEasing?, move: SectionMove): LiveClose {
     val heights = ClosingHeight(current, closedPagePx.coerceIn(1, current), easing)

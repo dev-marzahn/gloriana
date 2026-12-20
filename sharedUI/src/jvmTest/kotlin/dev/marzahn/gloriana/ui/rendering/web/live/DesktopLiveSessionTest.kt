@@ -1,9 +1,11 @@
 package dev.marzahn.gloriana.ui.rendering.web.live
 
+import androidx.compose.ui.graphics.ImageBitmap
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertFalse
+import kotlin.test.assertSame
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.TestTimeSource
@@ -45,6 +47,35 @@ class DesktopLiveSessionTest {
 
     clock += 5.seconds
     session.drawStill(pageShowsTheToggle = false)
+    assertTrue(session.settled)
+  }
+
+  @Test
+  fun `coordinated paint stages a delayed resized frame and keeps the old bitmap until commit`() {
+    val session = DesktopLiveSession()
+    val oldFrame = ImageBitmap(100, 300)
+    val resizedFrame = ImageBitmap(100, 120)
+    session.loaded(oldFrame)
+
+    val stage = session.beginCoordinatedPaint()
+    val beforeApplied = session.appliedStage()
+    session.drawn(shown = ImageBitmap(100, 300), resized = false, lastTapShown = true, forStage = beforeApplied)
+    assertFalse(stage.ready.isCompleted)
+    assertSame(oldFrame, session.frame)
+
+    stage.markApplied()
+    session.drawn(shown = ImageBitmap(100, 300), resized = false, lastTapShown = true, forStage = beforeApplied)
+    assertFalse(stage.ready.isCompleted)
+    session.drawn(shown = null, resized = true, lastTapShown = true, forStage = session.appliedStage())
+    assertFalse(stage.ready.isCompleted)
+    assertSame(oldFrame, session.frame)
+
+    session.drawn(shown = resizedFrame, resized = false, lastTapShown = true, forStage = session.appliedStage())
+    assertTrue(stage.ready.isCompleted)
+    assertSame(oldFrame, session.frame)
+
+    session.commitCoordinatedPaint(stage, resizedFrame)
+    assertSame(resizedFrame, session.frame)
     assertTrue(session.settled)
   }
 }

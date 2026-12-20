@@ -1,5 +1,9 @@
 package dev.marzahn.gloriana.ui.rendering.web.snapshots
 
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
@@ -17,6 +21,7 @@ class SnapshotCache(budget: SnapshotCacheBudget) {
   private val lastKnownHeights = LinkedHashMap<String, Int>()
   private var activeEnvironment: SnapshotEnvironment? = null
   private var usedBytesCount: Long = 0L
+  internal val renders = InFlightRenders(this)
 
   fun seenBeforeNow(key: SnapshotKey, environment: SnapshotEnvironment): SnapshotSeenBefore? {
     if (!mutex.tryLock()) return null
@@ -106,7 +111,80 @@ class SnapshotCache(budget: SnapshotCacheBudget) {
   }
 }
 
+internal class InFlightRenders(private val cache: SnapshotCache) {
+  private val mutex = Mutex()
+  private val active = mutableMapOf<Pair<SnapshotKey, SnapshotEnvironment>, CompletableDeferred<SnapshotResult>>()
+
+  suspend fun getOrRender(
+    key: SnapshotKey,
+    environment: SnapshotEnvironment,
+    render: suspend () -> SnapshotResult,
+  ): SnapshotResult {
+    cache.get(key, environment)?.let { return SnapshotResult.Ready(it) }
+    val slot = key to environment
+    var outcome: SnapshotResult? = null
+    while (outcome == null) {
+      val (deferred, isOwner) = acquire(slot)
+      outcome = if (isOwner) {
+        renderAsOwner(slot, deferred, key, environment, render)
+      } else {
+        awaitShared(deferred, key, environment)
+      }
+    }
+    return outcome
+  }
+
+  private suspend fun acquire(
+    slot: Pair<SnapshotKey, SnapshotEnvironment>,
+  ): Pair<CompletableDeferred<SnapshotResult>, Boolean> = mutex.withLock {
+    val existing = active[slot]
+    if (existing != null) {
+      existing to false
+    } else {
+      CompletableDeferred<SnapshotResult>().also { active[slot] = it } to true
+    }
+  }
+
+  private suspend fun awaitShared(
+    deferred: CompletableDeferred<SnapshotResult>,
+    key: SnapshotKey,
+    environment: SnapshotEnvironment,
+  ): SnapshotResult? = try {
+    deferred.await()
+  } catch (cancelled: CancellationException) {
+    if (!currentCoroutineContext().isActive) throw cancelled
+    cache.get(key, environment)?.let { SnapshotResult.Ready(it) }
+  }
+
+  @Suppress("TooGenericExceptionCaught")
+  private suspend fun renderAsOwner(
+    slot: Pair<SnapshotKey, SnapshotEnvironment>,
+    deferred: CompletableDeferred<SnapshotResult>,
+    key: SnapshotKey,
+    environment: SnapshotEnvironment,
+    render: suspend () -> SnapshotResult,
+  ): SnapshotResult = try {
+    val result = render()
+    if (result is SnapshotResult.Ready) cache.put(key, environment, result.bitmap)
+    deferred.complete(result)
+    result
+  } catch (error: Throwable) {
+    if (error is CancellationException) deferred.cancel(error) else deferred.completeExceptionally(error)
+    throw error
+  } finally {
+    mutex.withLock {
+      if (active[slot] === deferred) active.remove(slot)
+    }
+  }
+}
+
 class SnapshotSeenBefore(val bitmap: SnapshotBitmap?, val lastKnownHeightPx: Int?)
+
+internal suspend fun SnapshotCache.getOrRender(
+  key: SnapshotKey,
+  environment: SnapshotEnvironment,
+  render: suspend () -> SnapshotResult,
+): SnapshotResult = renders.getOrRender(key, environment, render)
 
 private fun heightsInvalidated(previous: SnapshotEnvironment, current: SnapshotEnvironment): Boolean =
   previous.widthPx != current.widthPx ||

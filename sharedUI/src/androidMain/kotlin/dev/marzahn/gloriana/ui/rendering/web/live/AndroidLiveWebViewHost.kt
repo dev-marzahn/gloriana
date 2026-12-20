@@ -1,6 +1,7 @@
 package dev.marzahn.gloriana.ui.rendering.web.live
 
 import android.content.Context
+import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Rect
@@ -26,8 +27,10 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.viewinterop.AndroidView
 import dev.marzahn.gloriana.ui.rendering.web.AndroidWebRenderer
+import dev.marzahn.gloriana.ui.rendering.web.LiveReveal
 import dev.marzahn.gloriana.ui.rendering.web.LocalSectionMoveAnchor
 import dev.marzahn.gloriana.ui.rendering.web.SectionMoving
+import dev.marzahn.gloriana.ui.rendering.web.SectionReveal
 import dev.marzahn.gloriana.ui.rendering.web.WebRendererPool
 import dev.marzahn.gloriana.ui.rendering.web.snapshots.PageReader
 import dev.marzahn.gloriana.ui.rendering.web.snapshots.awaitVisualState
@@ -74,11 +77,66 @@ class AndroidLiveWebViewHost(
     onLinkTap: (String) -> Unit,
     modifier: Modifier,
   ) {
+    val widthPx = request.environment.widthPx
+    val renderer = rememberLiveRenderer(request, initialHeightPx, onStateChange, onLinkTap)
+    val reader = remember(renderer) { renderer?.let { PageReader(it.webView) } }
+    val density = request.environment.density
+    val extent = remember(reader, density) { reader?.let { PageExtentReads(density, it::read) } }
+    var extentPx by remember(extent) { mutableStateOf<Int?>(null) }
+    LaunchedEffect(extent) { withContext(mainDispatcher) { extent?.follow { extentPx = it } } }
+    val touchRetargeting = remember(renderer) {
+      TapTargeting.RetargetedByThePage {
+        withContext(mainDispatcher) { renderer?.webView?.awaitVisualState(LIVE_SHOW_TIMEOUT) }
+      }
+    }
+    val anchor = LocalSectionMoveAnchor.current
+    val reveal = anchor.reveal
+    val coordinated = reveal.coordinated && request.sectionToggles?.easing == null
+    val frameRef = remember(request) { arrayOfNulls<PageHeightFrame>(1) }
+    val taps = request.rememberSectionTaps(
+      renderer = reader,
+      targeting = touchRetargeting,
+      onApply = if (coordinated) {
+        { live, apply -> applyCoordinatedSection(live, frameRef[0], renderer?.webView, reader, density, apply) }
+      } else {
+        null
+      },
+    ) { read(it) }
+    val startHeightPx = liveHeightPx(initialHeightPx, widthPx)
+    var pageHeightPx by remember(request) { mutableIntStateOf(startHeightPx) }
+    AndroidView(
+      factory = { context -> PageHeightFrame(context, startHeightPx) },
+      modifier = modifier.sizedByPage { pageHeightPx },
+      update = { container ->
+        frameRef[0] = container
+        container.onPageHeight = { pageHeightPx = it }
+        container.moving.anchor = anchor
+        container.reveal = reveal
+        container.taps = taps
+        container.toggles = request.sectionToggles
+        container.startHeightPx = startHeightPx
+        attachWebView(container, renderer?.webView)
+        container.onPageDrawn = { extent?.request() }
+        container.pageExtentPx = extentPx
+      },
+      onRelease = { container ->
+        if (frameRef[0] === container) frameRef[0] = null
+        container.removeAllViews()
+      },
+    )
+  }
+
+  @Composable
+  private fun rememberLiveRenderer(
+    request: LiveWebRequest,
+    initialHeightPx: Int,
+    onStateChange: (LiveWebState) -> Unit,
+    onLinkTap: (String) -> Unit,
+  ): AndroidWebRenderer? {
     val latestCallback by rememberUpdatedState(onStateChange)
     val latestLinkTap by rememberUpdatedState(onLinkTap)
     var activeRenderer by remember { mutableStateOf<AndroidWebRenderer?>(null) }
     val widthPx = request.environment.widthPx
-
     LaunchedEffect(request) {
       runPooledLiveSession(
         pool = pool,
@@ -96,44 +154,48 @@ class AndroidLiveWebViewHost(
         },
         onReady = { activeRenderer = it },
         awaitShown = { renderer -> withContext(mainDispatcher) { awaitDrawnInPlace(renderer.webView) } },
-        onCleanup = { renderer ->
-          withContext(mainDispatcher) { detachFromParent(renderer.webView) }
-        },
+        onCleanup = { renderer -> withContext(mainDispatcher) { detachFromParent(renderer.webView) } },
         onStateChange = { latestCallback(it) },
         releasePolicy = LiveReleasePolicy.Discard,
       )
     }
+    return activeRenderer
+  }
 
-    val renderer = activeRenderer
-    val reader = remember(renderer) { renderer?.let { PageReader(it.webView) } }
-    val density = request.environment.density
-    val extent = remember(reader, density) { reader?.let { PageExtentReads(density, it::read) } }
-    var extentPx by remember(extent) { mutableStateOf<Int?>(null) }
-    LaunchedEffect(extent) { withContext(mainDispatcher) { extent?.follow { extentPx = it } } }
-    val touchRetargeting = remember(renderer) {
-      TapTargeting.RetargetedByThePage {
-        withContext(mainDispatcher) { renderer?.webView?.awaitVisualState(LIVE_SHOW_TIMEOUT) }
+  private suspend fun applyCoordinatedSection(
+    live: LiveReveal?,
+    container: PageHeightFrame?,
+    webView: WebView?,
+    reader: PageReader?,
+    density: Float,
+    apply: suspend () -> Unit,
+  ) {
+    try {
+      withContext(mainDispatcher) { container?.freezePicture() }
+      apply()
+      val nextPx = withContext(mainDispatcher) {
+        PageExtent.devicePx(reader?.read(PageExtent.READ), density)
+      }
+      withContext(mainDispatcher) {
+        if (nextPx != null && container != null && webView != null) {
+          val surfacePx = container.prepareCoordinatedHeight(nextPx)
+          if (surfacePx != null && webView.height < surfacePx) {
+            webView.awaitHeightAtLeast(surfacePx, LIVE_SHOW_TIMEOUT)
+          }
+          webView.awaitVisualState(LIVE_SHOW_TIMEOUT)
+          container.commitCoordinatedHeight(nextPx)
+        } else {
+          webView?.awaitVisualState(LIVE_SHOW_TIMEOUT)
+          container?.unfreezePicture()
+        }
+        live?.release()
+      }
+    } finally {
+      withContext(mainDispatcher) {
+        container?.unfreezePicture()
+        live?.cancel()
       }
     }
-    val taps = request.rememberSectionTaps(reader, touchRetargeting) { read(it) }
-    val startHeightPx = liveHeightPx(initialHeightPx, widthPx)
-    var pageHeightPx by remember(request) { mutableIntStateOf(startHeightPx) }
-    val anchor = LocalSectionMoveAnchor.current
-    AndroidView(
-      factory = { context -> PageHeightFrame(context, startHeightPx) },
-      modifier = modifier.sizedByPage { pageHeightPx },
-      update = { container ->
-        container.onPageHeight = { pageHeightPx = it }
-        container.moving.anchor = anchor
-        container.taps = taps
-        container.toggles = request.sectionToggles
-        container.startHeightPx = startHeightPx
-        attachWebView(container, renderer?.webView)
-        container.onPageDrawn = { extent?.request() }
-        container.pageExtentPx = extentPx
-      },
-      onRelease = { container -> container.removeAllViews() },
-    )
   }
 
   private suspend fun prepareLiveWebView(webView: WebView, widthPx: Int, heightPx: Int) {
@@ -228,6 +290,11 @@ private class PageHeightFrame(context: Context, var startHeightPx: Int) : FrameL
     private set
   private val driver = LiveSectionDriver(this)
   val moving: SectionMoving get() = driver.moving
+  var reveal: SectionReveal
+    get() = driver.reveal
+    set(value) {
+      driver.reveal = value
+    }
   var taps: SectionTaps? = null
   override var toggles: SectionToggles? = null
   var onPageHeight: (Int) -> Unit = {}
@@ -238,6 +305,7 @@ private class PageHeightFrame(context: Context, var startHeightPx: Int) : FrameL
       field = px
       requestLayout()
     }
+  private val frozenOverlay = FrozenOverlay()
   private val heldKeys = HeldKeys<KeyEvent> { super.dispatchKeyEvent(it) }
 
   override val host: View get() = this
@@ -251,13 +319,6 @@ private class PageHeightFrame(context: Context, var startHeightPx: Int) : FrameL
       }
     }
     return heldKeys.hold(KeyEvent(event), read) || super.dispatchKeyEvent(event)
-  }
-
-  private fun KeyEvent.activatesFocus(): Boolean = when (keyCode) {
-    KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER, KeyEvent.KEYCODE_DPAD_CENTER ->
-      action == KeyEvent.ACTION_DOWN && repeatCount == 0
-    KeyEvent.KEYCODE_SPACE -> action == KeyEvent.ACTION_UP && !isCanceled
-    else -> false
   }
 
   override fun dispatchTouchEvent(event: MotionEvent): Boolean {
@@ -286,15 +347,56 @@ private class PageHeightFrame(context: Context, var startHeightPx: Int) : FrameL
     onPageHeight(heightPx)
   }
 
-  override fun onViewRemoved(child: View) {
+  override fun freezePicture() {
+    val webView = page ?: return
+    val bounds = sizing ?: return
+    if (frozenOverlay.freeze(webView, width, bounds.current)) invalidate()
+  }
+
+  override fun unfreezePicture() {
+    if (frozenOverlay.unfreeze()) invalidate()
+  }
+
+  override fun dispatchDraw(canvas: Canvas) {
+    if (!frozenOverlay.draw(canvas)) super.dispatchDraw(canvas)
+  }
+
+  fun prepareCoordinatedHeight(nextPx: Int): Int? {
+    val bounds = sizing ?: return null
+    moving.start(bounds.current)
+    bounds.prepareSurface(nextPx)
+    requestLayout()
+    return bounds.surfaceHeight
+  }
+
+  fun commitCoordinatedHeight(nextPx: Int) {
+    val bounds = sizing ?: return
+    bounds.snapTo(nextPx)
+    pageExtentPx = bounds.current
+    unfreezePicture()
+    resizeBeforeTheListFollows(bounds.current)
+    moving.show(bounds.current)
     moving.end()
+  }
+
+  override fun onViewRemoved(child: View) {
+    unfreezePicture()
+    driver.detach()
     sizing = null
     super.onViewRemoved(child)
   }
 
   override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
     val width = MeasureSpec.getSize(widthMeasureSpec)
-    val pageHeight = measurePage(width)
+    val page = getChildAt(0)
+    val pageHeight = if (page == null) {
+      startHeightPx
+    } else {
+      val bounds = sizing ?: LivePageHeight(startHeightPx, liveHeightLimit(width), toggles).also { sizing = it }
+      pageExtentPx?.takeUnless { moving.active }?.let(bounds::follow)
+      page.measure(exactly(width), exactly(bounds.surfaceHeight))
+      driver.shownPx ?: bounds.current
+    }
     val height = if (MeasureSpec.getMode(heightMeasureSpec) == MeasureSpec.EXACTLY) {
       MeasureSpec.getSize(heightMeasureSpec)
     } else {
@@ -303,13 +405,43 @@ private class PageHeightFrame(context: Context, var startHeightPx: Int) : FrameL
     setMeasuredDimension(width, height)
     onPageHeight(height)
   }
+}
 
-  private fun measurePage(width: Int): Int {
-    val page = getChildAt(0) ?: return startHeightPx
-    val bounds = sizing ?: LivePageHeight(startHeightPx, liveHeightLimit(width), toggles).also { sizing = it }
-    pageExtentPx?.takeUnless { moving.active }?.let(bounds::follow)
-    page.measure(exactly(width), exactly(bounds.surfaceHeight))
-    return driver.shownPx ?: bounds.current
+private fun KeyEvent.activatesFocus(): Boolean = when (keyCode) {
+  KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER, KeyEvent.KEYCODE_DPAD_CENTER ->
+    action == KeyEvent.ACTION_DOWN && repeatCount == 0
+  KeyEvent.KEYCODE_SPACE -> action == KeyEvent.ACTION_UP && !isCanceled
+  else -> false
+}
+
+private class FrozenOverlay {
+  private var bitmap: Bitmap? = null
+
+  fun freeze(webView: WebView, hostWidth: Int, shownHeight: Int): Boolean {
+    val captureWidth = (hostWidth.takeIf { it > 0 } ?: webView.width).takeIf { it > 0 }
+    val captureHeight = shownHeight.coerceAtMost(webView.height).takeIf { it > 0 }
+    val valid = bitmap == null && captureWidth != null && captureHeight != null
+    if (valid) {
+      val captured = Bitmap.createBitmap(captureWidth, captureHeight, Bitmap.Config.ARGB_8888)
+      val canvas = Canvas(captured)
+      canvas.translate(0f, -webView.scrollY.toFloat())
+      webView.draw(canvas)
+      bitmap = captured
+    }
+    return valid
+  }
+
+  fun unfreeze(): Boolean {
+    val old = bitmap ?: return false
+    bitmap = null
+    old.recycle()
+    return true
+  }
+
+  fun draw(canvas: Canvas): Boolean {
+    val current = bitmap ?: return false
+    canvas.drawBitmap(current, 0f, 0f, null)
+    return true
   }
 }
 

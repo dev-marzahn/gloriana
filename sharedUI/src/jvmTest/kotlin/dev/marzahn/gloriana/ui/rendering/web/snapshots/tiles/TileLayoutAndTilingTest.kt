@@ -82,6 +82,21 @@ class TileLayoutAndTilingTest {
   }
 
   @Test
+  fun `requiredSliceRanges covers the real bottom-anchored viewport including a short final tile`() {
+    val slices = TileLayout.slicesFor(10_241)
+    assertEquals(6, slices.size)
+    assertEquals(1, slices.last().heightPx)
+
+    val ranges = SnapshotTiles.requiredSliceRanges(
+      slices = slices,
+      previousHeightPx = 400,
+      visibleBand = VisibleBand(localTopPx = 0f, localBottomPx = 400f, viewportHeightPx = 2_300f),
+    )
+
+    assertTrue(ranges.any { 3 in it && 4 in it && 5 in it }, "$ranges")
+  }
+
+  @Test
   fun `activeSliceIndices selects visible tiles plus prefetch band`() {
     val slices = TileLayout.slicesFor(6_144)
 

@@ -227,4 +227,19 @@ class LivePageHeightTest {
     assertEquals(2, reads)
     assertEquals(listOf(201, 120), followed)
   }
+
+  @Test
+  fun `preparing a taller surface keeps the shown height until snapped`() {
+    val page = LivePageHeight(initial = 200, limit = 12_288, toggles = toggles)
+
+    page.prepareSurface(500)
+    val shownWhilePreparing = page.current
+    val surfaceWhilePreparing = page.surfaceHeight
+    page.snapTo(500)
+
+    assertEquals(200, shownWhilePreparing)
+    assertEquals(500, surfaceWhilePreparing)
+    assertEquals(500, page.current)
+    assertEquals(500, page.surfaceHeight)
+  }
 }

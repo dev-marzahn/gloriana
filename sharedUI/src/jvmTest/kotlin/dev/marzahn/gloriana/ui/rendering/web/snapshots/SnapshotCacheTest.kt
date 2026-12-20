@@ -4,6 +4,10 @@ import androidx.compose.ui.graphics.ImageBitmap
 import dev.marzahn.gloriana.ui.rendering.tree.RenderTree
 import dev.marzahn.gloriana.ui.rendering.tree.RenderTreeResult
 import dev.marzahn.gloriana.ui.rendering.web.document.WebDocument
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.async
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -106,6 +110,71 @@ class SnapshotCacheTest {
     assertEquals(0, cache.entryCount())
     assertEquals(0L, cache.usedBytes())
     assertNull(cache.lastKnownHeightPx("hash-width", widerEnv))
+  }
+
+  @Test
+  fun `concurrent callers share one in-flight render even when the bitmap exceeds the cache budget`() = runTest {
+    val cache = SnapshotCache(maxBytes = 100L)
+    val key = SnapshotKey("hash-oversized", charTextColor)
+    val started = CompletableDeferred<Unit>()
+    val release = CompletableDeferred<Unit>()
+    var renders = 0
+    val bitmap = fakeBitmap(widthPx = 10, heightPx = 50)
+
+    val first = async(start = CoroutineStart.UNDISPATCHED) {
+      cache.getOrRender(key, baseEnv) {
+        renders++
+        started.complete(Unit)
+        release.await()
+        SnapshotResult.Ready(bitmap)
+      }
+    }
+    started.await()
+    val second = async(start = CoroutineStart.UNDISPATCHED) {
+      cache.getOrRender(key, baseEnv) {
+        renders++
+        SnapshotResult.Ready(bitmap)
+      }
+    }
+    release.complete(Unit)
+
+    val r1 = assertIs<SnapshotResult.Ready>(first.await())
+    val r2 = assertIs<SnapshotResult.Ready>(second.await())
+    assertEquals(1, renders)
+    assertSame(bitmap, r1.bitmap)
+    assertSame(bitmap, r2.bitmap)
+    assertEquals(0, cache.entryCount())
+  }
+
+  @Test
+  fun `a waiting caller renders on its own if the in-flight owner cancels`() = runTest {
+    val cache = SnapshotCache(maxBytes = 10_000L)
+    val key = SnapshotKey("hash-cancel", charTextColor)
+    val started = CompletableDeferred<Unit>()
+    val gate = CompletableDeferred<Unit>()
+    var renders = 0
+    val bitmap = fakeBitmap(widthPx = 10, heightPx = 10)
+
+    val owner = launch(start = CoroutineStart.UNDISPATCHED) {
+      cache.getOrRender(key, baseEnv) {
+        renders++
+        started.complete(Unit)
+        gate.await()
+        SnapshotResult.Ready(bitmap)
+      }
+    }
+    started.await()
+    val waiter = async(start = CoroutineStart.UNDISPATCHED) {
+      cache.getOrRender(key, baseEnv) {
+        renders++
+        SnapshotResult.Ready(bitmap)
+      }
+    }
+    owner.cancel()
+
+    val result = assertIs<SnapshotResult.Ready>(waiter.await())
+    assertEquals(2, renders)
+    assertSame(bitmap, result.bitmap)
   }
 
   @Test

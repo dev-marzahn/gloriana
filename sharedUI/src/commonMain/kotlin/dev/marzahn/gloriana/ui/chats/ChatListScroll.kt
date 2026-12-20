@@ -25,6 +25,7 @@ import dev.marzahn.gloriana.ui.rendering.web.LocalSectionMoveAnchor
 import dev.marzahn.gloriana.ui.rendering.web.SectionMove
 import dev.marzahn.gloriana.ui.rendering.web.SectionMoveAnchor
 import dev.marzahn.gloriana.ui.rendering.web.SectionMoving
+import dev.marzahn.gloriana.ui.rendering.web.SectionReveal
 import dev.marzahn.gloriana.ui.theme.MotionSpring
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
@@ -65,13 +66,19 @@ internal fun rememberChatListState(): LazyListState = rememberLazyListState(
 )
 
 @Composable
-internal fun rememberSectionMoves(list: LazyListState): SectionMoves {
+internal fun rememberSectionMoves(list: LazyListState, reducedMotion: Boolean = false): SectionMoves {
   val frames = rememberCoroutineScope()
-  return remember(list, frames) { SectionMoves(list, frames) }
+  return remember(list, frames, reducedMotion) {
+    SectionMoves(list, frames, if (reducedMotion) SectionReveal(scope = frames) else SectionReveal.Immediate)
+  }
 }
 
 @Stable
-internal class SectionMoves(val list: LazyListState, private val frames: CoroutineScope) {
+internal class SectionMoves(
+  val list: LazyListState,
+  private val frames: CoroutineScope,
+  val reveal: SectionReveal = SectionReveal.Immediate,
+) {
   private var active by mutableStateOf<SectionMove?>(null)
   val inProgress: Boolean get() = active != null
 
@@ -142,6 +149,7 @@ internal fun KeepHeaderWhileSectionsMove(moves: SectionMoves, rowKey: Any, conte
 }
 
 private class RowMoves(moves: SectionMoves, rowKey: Any) : SectionMoveAnchor {
+  override val reveal: SectionReveal = moves.reveal
   private val moving = SectionMoving(anchor = { fromPx -> moves.start(fromPx, rowKey) })
 
   override fun moving(fromPx: Int): SectionMove = moving.start(fromPx)

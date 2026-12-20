@@ -22,6 +22,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -96,6 +97,7 @@ internal class BubbleContext(
   val blockStates: BlockStates = BlockStates(page.display.blockStates) { kind, open ->
     actions.onSetBlockOpen(ChatIntent.SetBlockOpen(kind, open))
   },
+  val webBlockStates: BlockStates = blockStates,
 )
 
 @Composable
@@ -112,11 +114,16 @@ internal fun ChatMessages(
   PinLatestBeforeNextMeasureWhenOneArrives(list, atLatest, newestKey = newestFirst.firstOrNull()?.id)
   val spacing = GlorianaTheme.spacing
   val copier = rememberMessageCopier { actions.on(MessageIntent.Copied(it)) }
-  val look = GlorianaTheme.motion.takeUnless { GlorianaTheme.reducedMotion }
-  val moves = rememberSectionMoves(list)
+  val reducedMotion = GlorianaTheme.reducedMotion
+  val look = GlorianaTheme.motion.takeUnless { reducedMotion }
+  val moves = rememberSectionMoves(list, reducedMotion)
   val motion = RowMotion(look?.effects?.default, placement = look?.spatial?.default.takeUnless { moves.inProgress })
   val gutter = GlorianaTheme.gutter
-  val blockStates = rememberShownBlockStates(page.chat.id, page.display, actions.onSetBlockOpen)
+  val blockStates = rememberShownBlockStates(page.chat.id, page.display, moves.reveal, actions.onSetBlockOpen)
+  val generation = blockStates.generation
+  LaunchedEffect(generation) {
+    if (generation != null) moves.reveal.seal(generation)
+  }
   BoxWithConstraints(modifier) {
     val context = BubbleContext(
       speakerName = page.speakerName(),
@@ -127,11 +134,12 @@ internal fun ChatMessages(
       actions = actions,
       copy = { copier(listOf(it), CopiedText.OneMessage) },
       rendering = rendering,
-      blockStates = blockStates,
+      blockStates = blockStates.visible,
+      webBlockStates = blockStates.staged,
     )
     val lastCovered = page.summary.lastCoveredPosition.takeIf { page.summary.hasDivider }
     LazyColumn(
-      Modifier.fillMaxSize(),
+      Modifier.fillMaxSize().sealAfterMeasure(moves.reveal, generation),
       state = list,
       contentPadding = PaddingValues(start = gutter, end = gutter, top = spacing.s16, bottom = spacing.s6),
       reverseLayout = true,

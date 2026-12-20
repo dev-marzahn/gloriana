@@ -3,6 +3,8 @@ package dev.marzahn.gloriana.ui.rendering.web
 import androidx.compose.runtime.staticCompositionLocalOf
 
 internal fun interface SectionMoveAnchor {
+  val reveal: SectionReveal get() = SectionReveal.Immediate
+
   fun moving(fromPx: Int): SectionMove
 
   companion object {
