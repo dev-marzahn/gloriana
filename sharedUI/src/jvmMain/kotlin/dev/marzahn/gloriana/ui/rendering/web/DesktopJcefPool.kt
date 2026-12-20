@@ -72,6 +72,7 @@ internal suspend fun createDesktopWebRenderer(
 
     attachHardenedHandlers(client, requestState, resourceHandler, loadSignals, created)
 
+    val initialLoad = loadSignals.armLoadWait(DesktopJcefConfig.ABOUT_BLANK)
     val createdBrowser = client.createBrowser(
       DesktopJcefConfig.ABOUT_BLANK,
       CefRendering.CefRenderingWithHandler(renderHandler, null),
@@ -79,8 +80,15 @@ internal suspend fun createDesktopWebRenderer(
     )
     browser = createdBrowser
     createdBrowser.createImmediately()
-    val ready = withTimeoutOrNull(BROWSER_CREATE_TIMEOUT) { created.await() }
-    checkNotNull(ready) { "Timed out waiting for JCEF browser creation" }
+    val ready = try {
+      withTimeoutOrNull(BROWSER_CREATE_TIMEOUT) {
+        created.await()
+        initialLoad.await()
+      }
+    } finally {
+      loadSignals.clearLoadWait()
+    }
+    check(ready == true) { "Timed out waiting for JCEF browser creation" }
     return DesktopWebRenderer(
       client = client,
       browser = createdBrowser,

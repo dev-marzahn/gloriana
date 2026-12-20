@@ -251,11 +251,11 @@ internal class SectionTaps(
   private var hit: Deferred<String?>? = null
   private var lastTap: Pair<String, Boolean>? = null
 
-  fun start(position: Offset, time: Long) {
+  fun start(position: Offset, time: Long): Deferred<String?> {
     cancel()
     down = position
     started = time
-    hit = sampleAt(position)
+    return sampleAt(position).also { hit = it }
   }
 
   fun activateFocused(deliverKey: () -> Unit) {

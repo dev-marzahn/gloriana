@@ -23,9 +23,6 @@ import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.dp
-import dev.marzahn.gloriana.logic.images.AllowedWebImages
-import dev.marzahn.gloriana.logic.images.ImageFetchResult
-import dev.marzahn.gloriana.logic.images.ImageRefusalReason
 import dev.marzahn.gloriana.logic.rendering.storage.BlockKind
 import dev.marzahn.gloriana.logic.testing.HeavyE2e
 import dev.marzahn.gloriana.logic.testing.JCEF_LIVE_TAG
@@ -34,8 +31,6 @@ import dev.marzahn.gloriana.ui.rendering.links.MessageLinkHost
 import dev.marzahn.gloriana.ui.rendering.pipeline.MessagePipeline
 import dev.marzahn.gloriana.ui.rendering.pipeline.RenderedMessage
 import dev.marzahn.gloriana.ui.rendering.web.BlockedJavaScriptGate
-import dev.marzahn.gloriana.ui.rendering.web.BoundedWebRendererPool
-import dev.marzahn.gloriana.ui.rendering.web.DesktopJcefConfig
 import dev.marzahn.gloriana.ui.rendering.web.DesktopSnapshotRenderer
 import dev.marzahn.gloriana.ui.rendering.web.DesktopWebRenderer
 import dev.marzahn.gloriana.ui.rendering.web.LocalSectionMoveAnchor
@@ -43,7 +38,6 @@ import dev.marzahn.gloriana.ui.rendering.web.SectionMove
 import dev.marzahn.gloriana.ui.rendering.web.SectionMoveAnchor
 import dev.marzahn.gloriana.ui.rendering.web.SectionReveal
 import dev.marzahn.gloriana.ui.rendering.web.WebRendererPool
-import dev.marzahn.gloriana.ui.rendering.web.createDesktopWebRenderer
 import dev.marzahn.gloriana.ui.rendering.web.snapshots.SnapshotCache
 import dev.marzahn.gloriana.ui.rendering.web.snapshots.SnapshotCacheBudget
 import dev.marzahn.gloriana.ui.rendering.web.snapshots.SnapshotConstants
@@ -53,9 +47,7 @@ import dev.marzahn.gloriana.ui.theme.GlorianaTheme
 import dev.marzahn.gloriana.ui.theme.WidthClass
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.withContext
 import org.junit.jupiter.api.AfterAll
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.TestInstance
@@ -71,29 +63,8 @@ private const val COORDINATED_WAIT_TIMEOUT_MS = 15_000L
 @Tag(JCEF_LIVE_TAG)
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 class DesktopCoordinatedRevealJcefTest {
-  private val refusingFetcher: suspend (String, AllowedWebImages) -> ImageFetchResult = { _, _ ->
-    ImageFetchResult.Refused(ImageRefusalReason.NotAllowed)
-  }
   private val inUseCount = MutableStateFlow(0)
-  private val pool: WebRendererPool<DesktopWebRenderer> = run {
-    val delegate = BoundedWebRendererPool(DesktopJcefConfig.DESKTOP_POOL_CAPACITY) {
-      withContext(Dispatchers.IO) {
-        createDesktopWebRenderer(fetchImage = refusingFetcher, gate = BlockedJavaScriptGate)
-      }
-    }
-    object : WebRendererPool<DesktopWebRenderer> by delegate {
-      override suspend fun acquire(dark: Boolean): DesktopWebRenderer =
-        delegate.acquire(dark).also { inUseCount.update { count -> count + 1 } }
-
-      override suspend fun release(renderer: DesktopWebRenderer) {
-        try {
-          delegate.release(renderer)
-        } finally {
-          inUseCount.update { it - 1 }
-        }
-      }
-    }
-  }
+  private val pool: WebRendererPool<DesktopWebRenderer> = trackingDesktopJcefPool(BlockedJavaScriptGate, inUseCount)
 
   @AfterAll
   fun tearDown() = runBlocking { pool.close() }
@@ -122,19 +93,23 @@ class DesktopCoordinatedRevealJcefTest {
           liveRendered = liveRendered,
           cache = cache,
           coordinator = coordinator,
-          liveHost = trackingHost { liveState.value = it },
+          liveHost = trackingDesktopLiveHost(pool) { liveState.value = it },
           onSnapHeight = { snapHeight.value = it },
           onLiveHeight = { liveHeight.value = it },
           onFrameDraw = { if (recording) pairedHeights += liveHeight.value to snapHeight.value },
         )
       }
       try {
-        waitUntil(timeoutMillis = COORDINATED_WAIT_TIMEOUT_MS) { liveHeight.value > 150 }
-        val openLiveHeight = liveHeight.value
-        waitUntil(timeoutMillis = COORDINATED_WAIT_TIMEOUT_MS) { snapHeight.value > 90 }
-        val openSnapHeight = snapHeight.value
+        waitUntil(timeoutMillis = COORDINATED_WAIT_TIMEOUT_MS) { liveHeight.value > 150 && snapHeight.value > 90 }
         onNodeWithTag("live-page").performSemanticsAction(SemanticsActions.OnClick)
         waitUntil(timeoutMillis = COORDINATED_WAIT_TIMEOUT_MS) { liveState.value is LiveWebState.Active }
+        waitForIdle()
+        val openLiveHeight = liveHeight.value
+        val openSnapHeight = snapHeight.value
+        assertTrue(
+          openLiveHeight > 150 && openSnapHeight > 90,
+          "Unexpected open baseline: $openLiveHeight, $openSnapHeight",
+        )
         recording = true
         onNodeWithTag("live-shared").performTouchInput { click(Offset(40f, 12f)) }
         waitUntil(timeoutMillis = COORDINATED_WAIT_TIMEOUT_MS) {
@@ -142,41 +117,18 @@ class DesktopCoordinatedRevealJcefTest {
         }
         recording = false
         assertTrue(
-          pairedHeights.none { (live, snap) -> snap < openSnapHeight && live >= openLiveHeight },
-          "Snapshot shrank before live JCEF frame committed: $pairedHeights",
+          pairedHeights.any { (live, snap) -> live < openLiveHeight && snap < openSnapHeight },
+          "No draw observed both rows shrunk: $pairedHeights",
+        )
+        assertTrue(
+          pairedHeights.none { (live, snap) -> (live < openLiveHeight) != (snap < openSnapHeight) },
+          "Rows changed on different draws (openLive=$openLiveHeight, openSnap=$openSnapHeight): $pairedHeights",
         )
       } finally {
         coordinator.clear()
         waitUntil(timeoutMillis = COORDINATED_WAIT_TIMEOUT_MS) { inUseCount.value == 0 }
       }
     }
-
-  private fun trackingHost(onState: (LiveWebState) -> Unit): LiveWebViewHost {
-    val delegate = DesktopLiveWebViewHost(pool)
-    return object : LiveWebViewHost {
-      override val isSupported: Boolean = delegate.isSupported
-
-      @Composable
-      override fun Content(
-        request: LiveWebRequest,
-        initialHeightPx: Int,
-        onStateChange: (LiveWebState) -> Unit,
-        onLinkTap: (String) -> Unit,
-        modifier: Modifier,
-      ) {
-        delegate.Content(
-          request = request,
-          initialHeightPx = initialHeightPx,
-          onStateChange = { state ->
-            onState(state)
-            onStateChange(state)
-          },
-          onLinkTap = onLinkTap,
-          modifier = modifier,
-        )
-      }
-    }
-  }
 
   @Composable
   private fun CoordinatedLiveAndSnapshot(
