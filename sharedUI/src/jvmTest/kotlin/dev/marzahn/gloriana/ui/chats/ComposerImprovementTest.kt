@@ -37,6 +37,7 @@ import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.yield
 import org.koin.core.parameter.parametersOf
 import org.koin.dsl.module
@@ -49,9 +50,12 @@ import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlin.test.fail
+import kotlin.time.Duration.Companion.seconds
 import kotlin.uuid.Uuid
 
 private const val PASSPHRASE = "correct horse"
+private val SAVED_DRAFT_TIMEOUT = 5.seconds
 
 private class ScriptedModelApi : ModelApi {
   private val handlers = ArrayDeque<(List<PromptSection>, Connection) -> Flow<ModelEvent>>()
@@ -103,6 +107,20 @@ class ComposerImprovementTest {
 
     suspend fun awaitUi(until: (ChatUi) -> Boolean): ChatUi = chat.ui.first(until)
 
+    suspend fun assertSavedDraftBecomes(expected: String) {
+      withContext(Dispatchers.Main) { Snapshot.sendApplyNotifications() }
+      val flow = saved.getStateFlow<String?>(savedDraftKey(id), null)
+      val reached = withContext(Dispatchers.Default) {
+        withTimeoutOrNull(SAVED_DRAFT_TIMEOUT) { flow.first { it == expected } }
+      }
+      if (reached == null) {
+        fail(
+          "Saved draft did not become <$expected> within $SAVED_DRAFT_TIMEOUT; " +
+            "last saved value was <${flow.value}>",
+        )
+      }
+    }
+
     suspend fun stored(chatId: Uuid = id, until: (List<ChatMessage>) -> Boolean = { true }): List<ChatMessage> =
       library.koin.get<ChatRepository>().messages(chatId).first(until)
 
@@ -146,14 +164,13 @@ class ComposerImprovementTest {
 
     opened.awaitUi { it.work.improved }
     assertEquals("Hello, I ran quickly.", opened.draft)
-    assertEquals("Hello, I ran quickly.", opened.saved.get<String>(savedDraftKey(opened.id)))
+    opened.assertSavedDraftBecomes("Hello, I ran quickly.")
 
     opened.act(MessageIntent.UndoImproveWriting)
 
     opened.awaitUi { !it.work.improved }
-    Snapshot.sendApplyNotifications()
     assertEquals("helo i ran fast", opened.draft)
-    assertEquals("helo i ran fast", opened.saved.get<String>(savedDraftKey(opened.id)))
+    opened.assertSavedDraftBecomes("helo i ran fast")
   }
 
   @Test
